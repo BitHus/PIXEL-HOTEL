@@ -46,10 +46,10 @@ export function beatPieces(kind: BeatKind, amount: number, inAir: number): GemSt
   return gemStacks(n, kind === 'small' ? 1 : Math.min(BEAT_SPRITES_MAX, room));
 }
 
-/** Count-up length by the size of the amount: 300 ms for 1-9, 500 for 10-99, 700 for 100-999, 900 max. */
+/** Count-up length by the size of the amount (G4, vault gem spec): 250 ms for 1-9, 370 for 10-99, 490 for 100-999, 600 max. */
 export function countUpMs(n: number): number {
   const v = Math.max(1, Math.floor(Math.abs(n)));
-  return Math.min(900, 300 + 200 * Math.floor(Math.log10(v)));
+  return Math.min(600, 250 + 120 * Math.floor(Math.log10(v)));
 }
 
 /** The number shown at share k (0..1) of a count from `from` to `to`: ease-out quart, whole numbers, ends exactly on `to`. */

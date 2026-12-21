@@ -68,7 +68,7 @@ export function createHarvestGems() {
       return gains.filter(g => g.itemId !== GEMS_GAIN_ID);
     },
     draw(now: number, me: Position, gem: (amount: number, x: number, y: number, z: number, spin: number, scale: number, sparkle: number) => void,
-      fly: (amount: number) => void) {
+      fly: (amount: number) => void, spot?: (amount: number, x: number, groundY: number, z: number, scale: number) => void) {
       for (const chip of chips) {
         const age = Math.max(0, now - chip.born);
         if (age >= CATCH_MS) {
@@ -87,6 +87,8 @@ export function createHarvestGems() {
         const ground = k * Math.max(0, 1 - c.p * 2);
         gem(chip.amount, x + (me.x - x) * c.p, y + (me.y + 0.9 - y) * c.p + c.lift,
           z + (me.z - z) * c.p, age / 115, (1.55 + 0.5 * ground) * c.scale, 0.9 * ground);
+        // G3: its coloured light spot on the block top while it sits there (gone as it leaves for the avatar)
+        if (ground > 0.3) spot?.(chip.amount, x, chip.at.y + 1, z, 1.6);
       }
     },
   };

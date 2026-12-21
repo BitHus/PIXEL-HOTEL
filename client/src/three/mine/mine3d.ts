@@ -157,8 +157,9 @@ export function setupMine3d(h: Mine3dHooks) {
   const gearSaid = new Set<MineGearId>();
   const mobs = new MineMobs3d(scene);
   const rig = createCameraRig({ x: 0, z: 0 });
-  // 2.26 EUI9: a picked-up gem sends a "+N" chip into the RUN money pill (.run-gems: run coins + gems, runCorner3d oneRunMoney).
-  mobs.gemField.onArrive = (v, p) => runMoneyFly.fly(rig.toScreen(p), v);
+  // G4 GEM FLIGHT CLARIFIED (owner 21 Dec): a picked-up gem vanishes at the avatar; the RUN money pill (.run-gems) kicks at that moment
+  // (runCorner3d oneRunMoney sets its number). Nothing flies to the HUD.
+  mobs.gemField.onArrive = (v) => runMoneyFly.arrive(v);
   // DIG + FIGHT FEEL: rare loot hops out of the rock with a burst of sparks in its rank colour (common loot just hops).
   mobs.onPop = (x, z, rank) => {
     if (rank !== 'common') fx.sparkle(x, 0.45, z, PALETTE[RANK_COLORS[rank]] ?? '#ffffff', rank === 'rare' ? 8 : 16, rank === 'rare' ? 0.8 : 1.2);

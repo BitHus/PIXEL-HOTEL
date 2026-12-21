@@ -171,8 +171,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   /** BIG-CRYPT-1: the open rune gate's Ward / Mend card (gateCard3d.ts). */
   const gateCard = new GateCard3d(h.ui, (pick) => input({ t: 'gate', pick }));
   const rig = createCameraRig({ x: 0, z: 0 });
-  // 2.26 EUI9: a picked-up gem sends a "+N" chip into the RUN money pill (.run-gems: run coins + gems, runCorner3d oneRunMoney).
-  mobs.gemField.onArrive = (v, p) => runMoneyFly.fly(rig.toScreen(p), v);
+  // G4 GEM FLIGHT CLARIFIED (owner 21 Dec): a picked-up gem vanishes at the avatar; the RUN money pill (.run-gems) kicks at that moment
+  // (runCorner3d oneRunMoney sets its number). Nothing flies to the HUD.
+  mobs.gemField.onArrive = (v) => runMoneyFly.arrive(v);
   h.stage.onResize((w, hh) => rig.setSize(w, hh));
   const ray = new THREE.Raycaster();
   const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);

@@ -36,6 +36,8 @@ export interface Prefs {
   reduceShake: boolean | null;
   /** Settings 'Find effects': the chime, the small sparkle and the legendary slow-down and burst on a good find (findMoment.ts). */
   findEffects: boolean;
+  /** G4 (21 Dec): Settings 'Gem tinks': the tiny tink per gem picked up (default on). */
+  gemTink: boolean;
   /** PICKUP FILTER (idea 13): 'all' = the magnet takes every ground drop; 'rare' = Rare and better only (common ones are picked by walking onto them). */
   pickup: 'all' | 'rare';
   /** 3D STICK IN ROOMS: Settings 'Move with'; null = not chosen (Both everywhere since AUDIT 2 DEC: defaultMode). */
@@ -75,7 +77,7 @@ export interface Prefs {
 /** The old device key of 'Find effects' (before it moved into prefs); read once as a fallback, then removed. */
 export const LEGACY_FIND_EFFECTS_KEY = 'pb_find_effects';
 
-export const DEFAULT_PREFS: Prefs = { sound: true, volume: SOUND_DEFAULT_VOLUME, musicVolume: MUSIC_DEFAULT_VOLUME, ambienceVolume: AMBIENCE_DEFAULT_VOLUME, lighting: true, cellGrid: true, popups: true, nameTags: true, doorHintSeen: false, reduceEffects: false, hintsSeen: [], bigTaps: null, reduceShake: null, findEffects: true, pickup: 'all', moveWith: null, controls: null, leftHand: false, stickHintDone: false, stickHintRuns: 0, mugTowerBest: 0, barrelBowlingBest: 0, bardBeatBest: 0, dartsBest: 0, dartsWeek: -1, dartsWeekBest: 0, quickBreak: false, sweep: true, cameraSnap: false, nameplates: NAMEPLATE_DEFAULT_MODE, autoCarry: false };
+export const DEFAULT_PREFS: Prefs = { sound: true, volume: SOUND_DEFAULT_VOLUME, musicVolume: MUSIC_DEFAULT_VOLUME, ambienceVolume: AMBIENCE_DEFAULT_VOLUME, lighting: true, cellGrid: true, popups: true, nameTags: true, doorHintSeen: false, reduceEffects: false, hintsSeen: [], bigTaps: null, reduceShake: null, findEffects: true, gemTink: true, pickup: 'all', moveWith: null, controls: null, leftHand: false, stickHintDone: false, stickHintRuns: 0, mugTowerBest: 0, barrelBowlingBest: 0, bardBeatBest: 0, dartsBest: 0, dartsWeek: -1, dartsWeekBest: 0, quickBreak: false, sweep: true, cameraSnap: false, nameplates: NAMEPLATE_DEFAULT_MODE, autoCarry: false };
 
 /** J4: the effective Reduce shake: the player's choice, else on when the device asks for reduced motion. */
 export function reduceShakeOn(pref: boolean | null, reducedMotion: boolean = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches): boolean {
@@ -107,6 +109,7 @@ export function parsePrefs(text: string | null): Prefs {
     bigTaps: typeof o.bigTaps === 'boolean' ? o.bigTaps : null,
     reduceShake: typeof o.reduceShake === 'boolean' ? o.reduceShake : null,
     findEffects: typeof o.findEffects === 'boolean' ? o.findEffects : DEFAULT_PREFS.findEffects,
+    gemTink: typeof o.gemTink === 'boolean' ? o.gemTink : DEFAULT_PREFS.gemTink,
     pickup: o.pickup === 'rare' ? 'rare' : 'all',
     mugTowerBest: typeof o.mugTowerBest === 'number' && Number.isFinite(o.mugTowerBest) ? Math.max(0, Math.min(999, Math.floor(o.mugTowerBest))) : 0,
     barrelBowlingBest: typeof o.barrelBowlingBest === 'number' && Number.isFinite(o.barrelBowlingBest) ? Math.max(0, Math.min(999, Math.floor(o.barrelBowlingBest))) : 0,

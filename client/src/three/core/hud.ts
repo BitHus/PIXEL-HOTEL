@@ -7,6 +7,7 @@ import { createToast, type Toast } from '../../ui/toast.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { pixelIcon } from '../../ui/pixelIcons.ts';
 import { gemLanding } from '../../ui/gemCrystal.ts';
+import { pillGemSpin } from '../../ui/gemSpin.ts';
 import { loadPrefs } from '../../api/prefs.ts';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { prefixedStorage } from './storage3d.ts';
@@ -265,19 +266,19 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
     };
     step();
   };
-  // Let one catch finish when several pieces land together. The number still follows each landing.
+  // G4 (owner 21 Dec 'GEM FLIGHT CLARIFIED'): when a stone reaches the character, the pill's gem icon turns once (the stone's baked
+  // 12-frame strip, steps(12)), swells by the stone's size, the number flashes and counts up (ui/gemSpin.ts); a running turn is never cut.
   const gemIcon = gems.b.querySelector('.pixel-icon, img');
   const crystal = gemIcon?.querySelector('image');
-  let catching: Animation | undefined;
-  const hopGem = (): void => {
-    if (!gemIcon || countReduced() || typeof gemIcon.animate !== 'function' || catching?.playState === 'running') return;
-    catching = gemIcon.animate([
-      { transform: 'none', filter: 'brightness(1)' },
-      { transform: 'translateY(1px) scale(1.06, .94)', filter: 'brightness(1.12)', offset: 0.18 },
-      { transform: 'translateY(-2px) scale(1.06)', filter: 'brightness(1.18)', offset: 0.48 },
-      { transform: 'none', filter: 'brightness(1)' },
-    ], { duration: 240, easing: 'ease-out' });
+  const catchGem = pillGemSpin(gemIcon, crystal, gems.text);
+  let lastLandAt = -Infinity;
+  const hopGem = (piece: number): void => {
+    if (!gemIcon || countReduced()) return;
+    catchGem(piece);
   };
+  money.onLand((amount) => {
+    if (amount > 0) lastLandAt = performance.now();
+  });
   money.onLand(gemLanding(crystal, showGems, hopGem, countReduced));
   // GM-1: a gem gain that nobody flew (a commission, a deed, a gift, a Book step, any later source) still flies into the pill: when the
   // total rises with nothing in the air, wait GAIN_WAIT_MS for the source's own fly(); whatever is still unflown then flies from the
@@ -306,17 +307,21 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
       gems.text.textContent = String(g);
       return;
     }
-    if (gemShown === null || rise <= 0 || countReduced() || (pending() > 0 && gainTimer === 0) || !money.canFly()) {
+    // G4: a gem that already reached the character (arrive) just before this total: it is that gem, count up now.
+    if (gemShown === null || rise <= 0 || countReduced() || (pending() > 0 && gainTimer === 0) || !money.canFly() || performance.now() - lastLandAt < GAIN_WAIT_MS) {
       showGems();
       return;
     }
     gainSum += rise;
     window.clearTimeout(gainTimer);
+    const waitFrom = performance.now();
     gainTimer = window.setTimeout(() => {
       gainTimer = 0;
       const unseen = Math.min(gainSum, gemTarget - (gemShown ?? gemTarget)) - pending();
       gainSum = 0;
-      if (unseen >= 1 && money.canFly()) money.fly({ x: innerWidth / 2, y: Math.round(innerHeight * 0.45) }, unseen);
+      // G4 GEM FLIGHT CLARIFIED: nothing flies up to the HUD; a gain with no effect of its own reaches the character: the pill turns
+      // the stone, clinks and counts up. A landing during the wait was this gain's own effect: just count.
+      if (unseen >= 1 && lastLandAt < waitFrom) money.arrive(unseen, { clink: true });
       showGems();
     }, GAIN_WAIT_MS);
   };
