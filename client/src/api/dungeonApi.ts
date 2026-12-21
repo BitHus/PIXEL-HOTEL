@@ -5,6 +5,7 @@ import {
   gain,
   gainsFromRunEvents,
   grantRunSurprises,
+  grantRunChest,
   DUNGEON_HINT,
   RECIPES,
   RUN_SAVE_EVERY_MS,
@@ -180,12 +181,14 @@ export const dungeonApi = {
     const before = h.state.player; // before the pouches: a new Book entry of theirs may give the level-up the result shows
     const pouches = grantRunSurprises(h.state, next, h.rng, h.now());
     h.state = pouches.state;
-    const surprises = pouches.opened.length > 0 ? { surprises: pouches.opened } : {};
     if (next.status === 'left' || next.status === 'dead') {
       const banked0 = finishRun({ ...h.state, run: null }, next, h.now()) ?? { ...h.state, run: null };
       // RT2 TODAY'S CRYPT: the day's first clear pays the crypt shards (ledger 'daily_crypt').
       const daily = claimDailyShards(banked0, next, h.now());
-      const banked = daily.state;
+      // SURPRISE LADDER V4: every crypt run ends with its chest, paid home in the same commit as the bank.
+      const chest = grantRunChest(daily.state, next, h.rng, h.now());
+      const banked = chest.state;
+      const opened = chest.opened ? [...pouches.opened, chest.opened] : pouches.opened;
       h.commit(banked);
       const result: RunResult = {
         status: next.status,
@@ -201,7 +204,7 @@ export const dungeonApi = {
         ...(daily.shards > 0 ? { shards: daily.shards } : {}),
       };
       const shardGain = daily.shards > 0 ? [gain(CRYPT_SHARD, daily.shards)] : [];
-      return { run: next, result, gains: [...gainsFromRunEvents(next.events), ...shardGain], ...surprises };
+      return { run: next, result, gains: [...gainsFromRunEvents(next.events), ...shardGain], ...(opened.length > 0 ? { surprises: opened } : {}) };
     }
     const worth = next.events.some((e) => e.t !== 'windup') || next.status !== h.state.run?.status;
     // MINE LIFT: arriving at a new mine depth is remembered at once (Player.mineDeepest), not only when the visit ends.
@@ -212,6 +215,6 @@ export const dungeonApi = {
     } else {
       h.state = { ...h.state, run: next };
     }
-    return { run: next, result: null, gains: gainsFromRunEvents(next.events), ...surprises };
+    return { run: next, result: null, gains: gainsFromRunEvents(next.events), ...(pouches.opened.length > 0 ? { surprises: pouches.opened } : {}) };
   },
 };

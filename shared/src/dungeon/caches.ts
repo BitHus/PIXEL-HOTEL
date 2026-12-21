@@ -14,6 +14,8 @@ export interface CacheState {
   opened: number;
   /** Items opened caches paid this run (all floors), merged per item: kept on death. */
   kept: Loot[];
+  /** A floor before this one was left with a cache unopened (the run chest's extra roll is gone; runChest.ts). */
+  missed?: true;
 }
 
 /** Gold and gems never count as cache items (they are not kept on death). */
@@ -38,7 +40,12 @@ export function floorCacheTotal(chests: readonly { opened: boolean }[], stash: u
 
 /** A new floor's counts; the kept items of the floors before stay. */
 export function startCacheFloor(prev: CacheState | undefined, floor: number, chests: readonly { opened: boolean }[], stash: unknown): CacheState {
-  return { floor, total: floorCacheTotal(chests, stash), opened: 0, kept: prev ? mergeItems(prev.kept) : [] };
+  return { floor, total: floorCacheTotal(chests, stash), opened: 0, kept: prev ? mergeItems(prev.kept) : [], ...(prev && (prev.missed || prev.opened < prev.total) ? { missed: true as const } : {}) };
+}
+
+/** True while every cache of every floor visited so far is open (and there was one). */
+export function allCachesOpen(s: Pick<CacheState, 'total' | 'opened' | 'missed'> | undefined): boolean {
+  return s !== undefined && s.missed !== true && s.total > 0 && s.opened >= s.total;
 }
 
 /** A cache opened (or a mimic sprung, loot []): one more opened (never past the total), its items join the kept list. */

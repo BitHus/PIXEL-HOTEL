@@ -9,6 +9,7 @@ export * from './step.ts';
 export { actionMeaning, actionTarget, attackTarget, canDodge, dodgeDirection, dodgeReadyProgress, isDodgeSafe, isRolling, useTarget, type ActionKeep, type ActionMeaning, type UseTarget } from './combat.ts';
 export * from './bank.ts';
 export { fallPreview, fallPreviewLine, type FallPreview } from './fallPreview.ts';
+export { grantRunChest, runChestLine, runEndOf } from './runChest.ts';
 export * from './dailyTwists.ts';
 export * from './dailyRun.ts';
 export { aimLineOf, beamCharge, distToSegment, isRangedKind, rangedWindupOf, rayEnd, tellMs } from './ranged.ts';

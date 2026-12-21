@@ -324,7 +324,7 @@ export interface RunUpdate {
   result: RunResult | null;
   /** What this call put in the run bag (chest, kill drop, mimic, rock), not what did not fit (step BG3). */
   gains: GainList;
-  /** SURPRISE LADDER V3: the pouches this call opened; their contents are in the bag at home already. Missing = none. */
+  /** SURPRISE LADDER V3: the pouches (V4: and the crypt's run chest) this call opened; their contents are in the bag at home already. Missing = none. */
   surprises?: RunSurprise[];
 }
 

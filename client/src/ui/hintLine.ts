@@ -10,7 +10,7 @@ export type HintKind = 'warn' | 'chance';
 
 /** A plain note that is a pointer line (not the goal or worth lines): the fall warning, the bar's use, the almost-a-dish. */
 export function isHintNote(text: string): boolean {
-  return /^(If you fall|Almost|Copper bar|Iron bar|Mithril bar|Steel bar|[A-Z][a-z ]+ bar)\b/.test(text);
+  return /^(If you fall|Run chest|Almost|Copper bar|Iron bar|Mithril bar|Steel bar|[A-Z][a-z ]+ bar)\b/.test(text);
 }
 
 /** The keyword is everything before the first colon (when it is short), else nothing. */
@@ -22,6 +22,8 @@ export function splitHint(text: string): { key: string; rest: string } {
 
 export function hintIcon(text: string): IconName {
   if (text.startsWith('If you fall')) return 'dungeon';
+  // SURPRISE LADDER V4: the chest in the (lowest) tier the line names.
+  if (text.startsWith('Run chest')) return `surprise_chest_${/Bronze|Silver|Gold|Diamond/.exec(text)?.[0].toLowerCase() ?? 'bronze'}` as IconName;
   if (text.startsWith('Almost')) return 'fish';
   if (/ bar\b/.test(text.slice(0, 20))) return 'pickaxe';
   return 'bag';

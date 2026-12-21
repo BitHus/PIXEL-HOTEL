@@ -64,6 +64,29 @@ describe('mine pouches (surprise ladder V3)', () => {
   });
 });
 
+describe('run chest (surprise ladder V4)', () => {
+  it('leaving pays one chest home, saved with the bank and reported once; the first is bronze', async () => {
+    const { api, storage } = open(stateWith(100, { run: handRun({ status: 'exit_choice' }) }));
+    await api.dungeonResume();
+    const u = (await api.dungeonInput({ t: 'choose_exit', choice: 'leave' }))!;
+    expect(u.result?.status).toBe('left');
+    expect(u.surprises).toHaveLength(1);
+    expect(u.surprises![0]).toMatchObject({ source: 'run_chest', tier: 'bronze', first: true, end: { how: 'left', floor: 1 } });
+    expect(await api.dungeonAdvance(200)).toBeNull();
+    const again = await LocalGameAPI.open(storage, clock, seededRng(9)).api.getPlayer();
+    expect(again.wardrobe.tallow_lantern).toBe(1);
+    expect(again.materials.bone).toBe(2);
+  });
+
+  it('giving up at the door pays none', async () => {
+    const { api } = open(stateWith(100, { run: handRun() }));
+    await api.dungeonResume();
+    const u = (await api.dungeonInput({ t: 'abandon' }))!;
+    expect(u.result?.status).toBe('dead');
+    expect(u.surprises).toBeUndefined();
+  });
+});
+
 describe('dungeonStart', () => {
   it('takes exactly 10 gold with 10 or more, through the ledger', async () => {
     const { api } = open(stateWith(10));
@@ -244,7 +267,7 @@ describe('a run in the game', () => {
     expect(u.gains).toEqual([]); // the finds were shown when they were found
     const check = async (a: LocalGameAPI) => {
       const inv = await a.getInventory();
-      expect(inv.materials.bone).toBe(7);
+      expect(inv.materials.bone).toBe(7 + 2); // + the first run chest's 2 bones (surprise ladder V4)
       expect(inv.furniture.filter((i) => i.typeId === 'skull_lamp')).toHaveLength(1);
       expect((await a.getPlayer()).wallet.gems).toBe(83);
       expect(await a.getRun()).toBeNull();
@@ -267,11 +290,14 @@ describe('a run in the game', () => {
     const u = (await api.dungeonAdvance(2000))!;
     expect(u.result).toMatchObject({ status: 'dead', lastHitBy: 'skeleton', xpGained: 6 });
     const inv = await api.getInventory();
-    expect(totalMaterials(inv.materials)).toBe(totalMaterials(s.player.materials));
+    // Only the run chest comes home (surprise ladder V4: always one, also after a fall): the first holds 2 bones and 1 cloth.
+    expect(u.surprises!.flatMap((x) => x.loot.filter((l) => l.kind === 'floor'))).toEqual([{ item: 'bone', qty: 2, kind: 'floor' }, { item: 'cloth', qty: 1, kind: 'floor' }]);
+    expect(inv.materials.crystal ?? 0).toBe(s.player.materials.crystal ?? 0);
+    expect(totalMaterials(inv.materials)).toBe(totalMaterials(s.player.materials) + 3);
     expect(inv.furniture).toEqual([]);
     const p = await api.getPlayer();
     expect(p.wallet.gems).toBe(40 + 10);
-    expect(p.xp).toBe(6);
+    expect(p.xp).toBe(6 + 2 * 2); // + the run chest's two new Book entries (bone, tallow lantern; ledger.ts book_entry)
     expect(await api.getRun()).toBeNull();
   });
 

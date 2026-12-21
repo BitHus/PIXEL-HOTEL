@@ -3,7 +3,7 @@
 // always gives its FLOOR (fixed rolls on useful materials of its mode) and then ONE theme roll (a set piece or decor).
 // The ladder never pays gems, gold, tickets or tokens. Sources and odds: shared/data/surprises.json; loot tables:
 // shared/data/loot.json (ids ladder_<mode>_<tier>, field "ladder": true). Rules: shared/src/surprise.ts.
-// In play: the mine pouches (V3). Still to wire: V4 crypt, V5 fishing, V8 tavern, V9 land.
+// In play: the mine pouches (V3), the crypt run chest (V4). Still to wire: V5 fishing, V8 tavern, V9 land.
 
 /** The four tiers, lowest first. Player text: Bronze, Silver, Gold, Diamond. */
 export const SURPRISE_TIERS = ['bronze', 'silver', 'gold', 'diamond'] as const;
