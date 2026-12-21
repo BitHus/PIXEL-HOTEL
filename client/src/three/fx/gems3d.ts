@@ -1,7 +1,8 @@
-// 3D GEMS + PICKUP POPS (owner 2 Dec): five code-built faceted gems, one CUT per denomination (GS2, fx/gemShapes.ts) (fx/gemLook.ts: 1 blue, 5 green, 25 violet,
-// 100 amber, 500 crimson, growing with value), drawn INSTANCED: one InstancedMesh per denomination (5 draw calls for any number of gems),
-// shared geometry and materials made once per layer, nothing allocated per gem or per frame. A twinkle (instanced glints) and the
-// COLLECT POP (instanced particles, pooled) live here too.
+// 3D GEMS + PICKUP POPS (owner 2 Dec): five code-built faceted gems, one CUT per denomination (GS2, fx/gemShapes.ts) (fx/gemLook.ts: 1 blue, 5 green, 10 violet,
+// 50 amber, 100 crimson, growing with value), drawn INSTANCED in G2 FAKE GLASS (21 Dec): per denomination a back-face mesh (the inside) and
+// a front mesh sharing one instance buffer (2 draw calls per denomination present, none for an absent one), ONE glass material per layer,
+// geometry made once per layer, nothing allocated per gem or per frame. A twinkle (instanced glints), the light spots under lying gems
+// and the COLLECT POP (instanced particles, pooled) live here too. Low quality: front only, fixed opacity, no spots, no sweep.
 //
 // GemField = what a scene uses: sync(list) each frame with the gems lying (or pulled) now; a gem that leaves the list hops into the avatar
 // on flyCurve and pops. Draws only: positions come from the rules (dungeon run pickups / drops).
@@ -9,16 +10,155 @@ import * as THREE from 'three';
 import { GEM_DENOMS, PALETTE, PALETTE_NAMES, type GemDenom, type PaletteName } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { gemShapeGeometry } from './gemShapes.ts';
-import { FLY_IN_S, flyCurve, followK, GEM_BASE_RADIUS, GEM_LOOKS, gemBob, gemLookOf, sparkleOf } from './gemLook.ts';
+import { FLY_IN_S, flyCurve, followK, GEM_BASE_RADIUS, GEM_GLASS, GEM_LOOKS, gemBob, gemLookOf, gemValueScale, sparkleOf } from './gemLook.ts';
+import { activeQuality } from '../core/qualityStage3d.ts';
 
 const hexOf = (n: PaletteName): string => PALETTE[PALETTE_NAMES.indexOf(n)]!;
 /** Light from the top-left, a little toward the camera. */
 const LIGHT = new THREE.Vector3(-0.6, 0.75, 0.35).normalize();
 
-/** GS2: the in-world gem of a denomination (fx/gemShapes.ts: 1 round chip, 5 baguette, 25 tall kite, 100 wide brilliant, 500 heart), flat facets in its ramp. */
+/** GS2: the in-world gem of a denomination (fx/gemShapes.ts: 1 round chip, 5 baguette, 10 tall kite, 50 double point, 100 crown stone), flat facets in its ramp. */
 export function gemGeometry(denom: GemDenom): THREE.BufferGeometry {
   const look = GEM_LOOKS[denom];
-  return gemShapeGeometry(denom, look.ramp, LIGHT, { deep: look.deep });
+  return gemShapeGeometry(denom, look.ramp, LIGHT, { deep: look.deep, lightCut: look.lightCut });
+}
+
+/**
+ * G2 FAKE GLASS, the inner layer: the same cut, drawn from the BACK faces first, so the far facets show through the half-clear front
+ * (the inside the plastic look lacked). Deep tone everywhere, the ramp's dark on the facets on the key side (the lit side stays the
+ * lighter one: nothing on the shadow side outshines it).
+ */
+export function gemBackGeometry(denom: GemDenom): THREE.BufferGeometry {
+  const look = GEM_LOOKS[denom];
+  const g = gemGeometry(denom);
+  const deep = new THREE.Color(hexOf(look.deep));
+  const dark = new THREE.Color(hexOf(look.ramp[0]));
+  const nrm = g.getAttribute('normal');
+  const col = g.getAttribute('color');
+  const n = new THREE.Vector3();
+  for (let i = 0; i < nrm.count; i++) {
+    n.fromBufferAttribute(nrm, i);
+    const c = n.dot(LIGHT) > 0.3 ? dark : deep;
+    col.setXYZ(i, c.r, c.g, c.b);
+  }
+  return g;
+}
+
+/** G2: the front layer's extra attributes: the ramp's light step per vertex (the rim tone) and a per-gem sweep phase (instanced). */
+function frontGeometry(denom: GemDenom, capacity: number): THREE.BufferGeometry {
+  const g = gemGeometry(denom);
+  const light = new THREE.Color(hexOf(GEM_LOOKS[denom].ramp[2]));
+  const n = g.getAttribute('position').count;
+  const rim = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) rim.set([light.r, light.g, light.b], i * 3);
+  g.setAttribute('gemLight', new THREE.Float32BufferAttribute(rim, 3));
+  g.setAttribute('gemPhase', new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1));
+  return g;
+}
+
+/**
+ * G2 FAKE GLASS (vault spec 'Materiaal: nepglas'): ONE material for all five cuts (they differ only by vertex colours). No transmission,
+ * no refraction, no environment map, no extra render target: a standard material with a small shader addition:
+ *  - core glow: the facet tone as self-light (GEM_GLASS.core) so a gem keeps its colour in the dark crypt;
+ *  - fresnel: a facet seen face-on is GEM_GLASS.centreAlpha clear (the floor and the inner layer show through), a facet at the rim is
+ *    nearly solid and takes the ramp's light tone, but only on the key side (the shadow side never outshines the lit side);
+ *  - the sweep: a white band crossing the gem for GEM_GLASS.sweepS every GEM_GLASS.periodS (shared clock uGemTime, own phase per gem);
+ *  - low quality (uGemLow): one fixed opacity, no sweep.
+ */
+export function gemGlassMaterial(): THREE.MeshStandardMaterial & { userData: { uniforms: { uGemTime: { value: number }; uGemLow: { value: number } } } } {
+  const m = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    flatShading: true,
+    roughness: 0.22,
+    metalness: 0.1,
+    transparent: true,
+    depthWrite: false,
+  });
+  const uniforms = { uGemTime: { value: 0 }, uGemLow: { value: 0 } };
+  m.userData.uniforms = uniforms;
+  const f = (x: number): string => x.toFixed(3);
+  const key = LIGHT;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uniforms);
+    sh.vertexShader = sh.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+attribute vec3 gemLight;
+attribute float gemPhase;
+varying vec3 vGemLight;
+varying float vGemPhase;
+varying float vGemSweep;
+varying float vGemKey;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+vGemLight = gemLight;
+vGemPhase = gemPhase;
+vGemSweep = (position.x - position.y) * 0.5;
+mat3 gemM = mat3(modelMatrix);
+#ifdef USE_INSTANCING
+gemM = gemM * mat3(instanceMatrix);
+#endif
+vGemKey = dot(normalize(gemM * objectNormal), vec3(${f(key.x)}, ${f(key.y)}, ${f(key.z)}));`,
+      );
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+uniform float uGemTime;
+uniform float uGemLow;
+varying vec3 vGemLight;
+varying float vGemPhase;
+varying float vGemSweep;
+varying float vGemKey;`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+#ifdef USE_COLOR
+totalEmissiveRadiance += vColor.rgb * ${f(GEM_GLASS.core)};
+#endif`,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `float gemRim = smoothstep(0.35, 0.8, 1.0 - clamp(dot(normal, geometryViewDir), 0.0, 1.0));
+float gemA = mix(${f(GEM_GLASS.centreAlpha)}, ${f(GEM_GLASS.rimAlpha)}, gemRim);
+outgoingLight = mix(outgoingLight, vGemLight, gemRim * 0.55 * smoothstep(0.0, 0.45, vGemKey));
+if (uGemLow > 0.5) {
+  gemA = ${f(GEM_GLASS.lowAlpha)};
+} else {
+  float gemC = mod(uGemTime + vGemPhase, ${f(GEM_GLASS.periodS)});
+  if (gemC < ${f(GEM_GLASS.sweepS)}) {
+    float gemB = gemC / ${f(GEM_GLASS.sweepS)} * 3.4 - 1.7;
+    outgoingLight = mix(outgoingLight, vec3(1.0), 0.8 * step(abs(vGemSweep - gemB), 0.16));
+    gemA = max(gemA, 0.9 * step(abs(vGemSweep - gemB), 0.16));
+  }
+}
+gl_FragColor = vec4(outgoingLight, gemA * diffuseColor.a);`,
+      );
+  };
+  m.customProgramCacheKey = () => 'gem-glass-g2';
+  return m as ReturnType<typeof gemGlassMaterial>;
+}
+
+/** G2: the light spot under a lying gem: a soft round disc (two rings, hard steps: no blur), 16 x 16 alpha. */
+function spotTexture(): THREE.DataTexture {
+  const S = 16;
+  const data = new Uint8Array(S * S * 4);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const d = Math.hypot(x + 0.5 - S / 2, y + 0.5 - S / 2) / (S / 2);
+      const a = d < 0.55 ? 255 : d < 1 ? 130 : 0;
+      data.set([a, a, a, 255], (y * S + x) * 4);
+    }
+  }
+  const t = new THREE.DataTexture(data, S, S, THREE.RGBAFormat);
+  t.magFilter = THREE.NearestFilter;
+  t.minFilter = THREE.NearestFilter;
+  t.needsUpdate = true;
+  return t;
 }
 
 interface Particle {
@@ -40,15 +180,26 @@ const PARTICLES_PER_POP = 7;
 export class GemLayer {
   readonly group = new THREE.Group();
   private readonly meshes = new Map<GemDenom, THREE.InstancedMesh>();
+  /** G2: the inner layer per denomination (back faces), sharing the front mesh's instance buffer. */
+  private readonly backs = new Map<GemDenom, THREE.InstancedMesh>();
+  private readonly phases = new Map<GemDenom, THREE.InstancedBufferAttribute>();
+  private readonly glass = gemGlassMaterial();
+  private readonly backMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, transparent: true, opacity: GEM_GLASS.backAlpha, depthWrite: false });
   /** GS2: per cut, the lowest point (the gem rests on it) and the height (the glint sits above the top), in unit-gem space. */
   private readonly rest = new Map<GemDenom, { low: number; high: number }>();
   private readonly counts = new Map<GemDenom, number>();
   private readonly glints: THREE.InstancedMesh;
   private glintCount = 0;
+  private readonly spots: THREE.InstancedMesh;
+  private spotCount = 0;
+  private readonly spotColor = new THREE.Color();
   private readonly sparks: THREE.InstancedMesh;
   private readonly particles: Particle[] = [];
   private readonly free: Particle[] = [];
   private readonly o = new THREE.Object3D();
+  private clock = 0;
+  /** G2: null = follow the page's quality tier (core/qualityStage3d.ts); true / false = force low / full (tests, icon bakes). */
+  forceLow: boolean | null = null;
 
   constructor(
     parent: THREE.Object3D,
@@ -56,30 +207,38 @@ export class GemLayer {
   ) {
     this.group.name = 'gems';
     for (const d of GEM_DENOMS) {
-      const look = GEM_LOOKS[d];
-      const material = new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        flatShading: true,
-        roughness: 0.21,
-        metalness: 0.15,
-        emissive: new THREE.Color(hexOf(look.ramp[1])),
-        emissiveIntensity: 0.18,
-        transparent: true,
-        // Match the front and back facets of the baked icon in a single front-face pass.
-        opacity: 0.8,
-        depthWrite: false,
-      });
-      const geo = gemGeometry(d);
+      const geo = frontGeometry(d, capacity);
       const box = geo.boundingBox!;
       this.rest.set(d, { low: box.min.y, high: box.max.y });
-      const m = new THREE.InstancedMesh(geo, material, capacity);
+      const m = new THREE.InstancedMesh(geo, this.glass, capacity);
       m.count = 0;
       m.frustumCulled = false;
       m.name = `gem${d}`;
+      m.renderOrder = 2;
+      const back = new THREE.InstancedMesh(gemBackGeometry(d), this.backMaterial, capacity);
+      back.instanceMatrix = m.instanceMatrix; // one instance buffer, written once for both layers
+      back.count = 0;
+      back.frustumCulled = false;
+      back.name = `gemBack${d}`;
+      back.renderOrder = 1;
       this.meshes.set(d, m);
+      this.backs.set(d, back);
+      this.phases.set(d, geo.getAttribute('gemPhase') as THREE.InstancedBufferAttribute);
       this.counts.set(d, 0);
-      this.group.add(m);
+      this.group.add(back, m);
     }
+    const spotGeo = new THREE.PlaneGeometry(2, 2);
+    spotGeo.rotateX(-Math.PI / 2);
+    this.spots = new THREE.InstancedMesh(
+      spotGeo,
+      new THREE.MeshBasicMaterial({ color: 0xffffff, alphaMap: spotTexture(), transparent: true, opacity: GEM_GLASS.spotAlpha, depthWrite: false, blending: THREE.AdditiveBlending }),
+      capacity,
+    );
+    this.spots.count = 0;
+    this.spots.frustumCulled = false;
+    this.spots.name = 'gemSpots';
+    this.spots.setColorAt(0, this.spotColor.set(0xffffff));
+    this.group.add(this.spots);
     const glintGeo = new THREE.OctahedronGeometry(1, 0);
     glintGeo.scale(0.18, 1, 0.18);
     this.glints = new THREE.InstancedMesh(glintGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }), capacity * 2);
@@ -97,21 +256,31 @@ export class GemLayer {
   begin(): void {
     for (const d of GEM_DENOMS) this.counts.set(d, 0);
     this.glintCount = 0;
+    this.spotCount = 0;
   }
 
-  /** One gem worth `value` at (x, y, z) (y = its lowest point), turned by `spin`, sized by `scale` (1 = its own size). */
-  gem(value: number, x: number, y: number, z: number, spin: number, scale = 1, sparkle = 0): void {
+  /** True while the gems draw the low-quality look (front only, fixed opacity, no spots, no sweep). */
+  get low(): boolean {
+    return this.forceLow ?? activeQuality()?.tier === 'low';
+  }
+
+  /**
+   * One gem worth `value` at (x, y, z) (y = its lowest point), turned by `spin`, sized by `scale` (1 = its own size); `phase` (s) shifts
+   * its glass sweep so gems side by side do not flash together (G2).
+   */
+  gem(value: number, x: number, y: number, z: number, spin: number, scale = 1, sparkle = 0, phase = 0): void {
     const look = gemLookOf(value);
     const m = this.meshes.get(look.denom)!;
     const i = this.counts.get(look.denom)!;
     if (i >= this.capacity) return;
-    const r = GEM_BASE_RADIUS * look.scale * scale;
+    const r = GEM_BASE_RADIUS * look.scale * scale * gemValueScale(value);
     const rest = this.rest.get(look.denom)!;
     this.o.position.set(x, y - rest.low * r * 1.05, z);
     this.o.rotation.set(0, spin, 0);
     this.o.scale.set(r, r * 1.05, r);
     this.o.updateMatrix();
     m.setMatrixAt(i, this.o.matrix);
+    this.phases.get(look.denom)!.setX(i, phase);
     this.counts.set(look.denom, i + 1);
     if (sparkle > 0.02 && this.glintCount + 2 <= this.capacity * 2) {
       const s = r * 0.9 * sparkle;
@@ -125,6 +294,23 @@ export class GemLayer {
         this.glints.setMatrixAt(this.glintCount++, this.o.matrix);
       }
     }
+  }
+
+  /**
+   * G2: the light spot under a LYING gem worth `value` (its mid tone, additive, GEM_GLASS.spotRadius x the gem): the cheapest sign that
+   * light falls THROUGH the stone. One draw call for all spots, 2 triangles each; none on low quality. `groundY` = the floor under it.
+   */
+  spot(value: number, x: number, groundY: number, z: number): void {
+    if (this.spotCount >= this.capacity || this.low) return;
+    const look = gemLookOf(value);
+    const r = GEM_BASE_RADIUS * look.scale * gemValueScale(value) * GEM_GLASS.spotRadius;
+    this.o.position.set(x, groundY + 0.012, z);
+    this.o.rotation.set(0, 0, 0);
+    this.o.scale.set(r, 1, r);
+    this.o.updateMatrix();
+    this.spots.setMatrixAt(this.spotCount, this.o.matrix);
+    this.spots.setColorAt(this.spotCount, this.spotColor.set(hexOf(look.ramp[1])));
+    this.spotCount++;
   }
 
   /** The collect pop: a few small bits of `color` burst out and fall (pooled; no allocation once warm). */
@@ -148,11 +334,25 @@ export class GemLayer {
 
   /** Writes the counts and moves the pop bits on by dtS. */
   end(dtS: number): void {
+    const low = this.low;
+    this.clock += dtS;
+    this.glass.userData.uniforms.uGemTime.value = this.clock % 1000;
+    this.glass.userData.uniforms.uGemLow.value = low ? 1 : 0;
     for (const d of GEM_DENOMS) {
       const m = this.meshes.get(d)!;
-      m.count = this.counts.get(d)!;
+      const n = this.counts.get(d)!;
+      m.count = n;
+      m.visible = n > 0; // an absent denomination draws nothing (crypt: draw calls are tight)
       m.instanceMatrix.needsUpdate = true;
+      this.phases.get(d)!.needsUpdate = true;
+      const back = this.backs.get(d)!;
+      back.count = n;
+      back.visible = n > 0 && !low;
     }
+    this.spots.count = this.spotCount;
+    this.spots.visible = this.spotCount > 0;
+    this.spots.instanceMatrix.needsUpdate = true;
+    if (this.spots.instanceColor) this.spots.instanceColor.needsUpdate = true;
     this.glints.count = this.glintCount;
     this.glints.instanceMatrix.needsUpdate = true;
     let k = 0;
@@ -196,12 +396,15 @@ export class GemLayer {
 
   dispose(): void {
     this.group.removeFromParent();
-    for (const m of [...this.meshes.values(), this.glints, this.sparks]) {
+    for (const m of [...this.meshes.values(), ...this.backs.values(), this.glints, this.sparks, this.spots]) {
       m.geometry.dispose();
-      (m.material as THREE.Material).dispose();
+      const mat = m.material as THREE.Material & { alphaMap?: THREE.Texture | null };
+      mat.alphaMap?.dispose();
+      mat.dispose(); // shared glass / back materials: dispose() twice is harmless
       m.dispose();
     }
     this.meshes.clear();
+    this.backs.clear();
     this.particles.length = 0;
     this.free.length = 0;
   }
@@ -217,6 +420,9 @@ export interface GemSpot {
   y?: number;
   lift?: number;
 }
+
+/** G2: a gem's own sweep phase (s), spread over the sweep period by the golden ratio so neighbours never flash together. */
+export const sweepPhase = (seed: number): number => ((seed * 0.618034) % 1) * GEM_GLASS.periodS;
 
 interface FieldView {
   value: number;
@@ -263,7 +469,8 @@ export class GemField {
       v.z += (s.z - v.z) * k;
       v.y = s.y ?? 0;
       const lift = s.lift ?? 0;
-      L.gem(v.value, v.x, v.y + 0.05 + lift + (lift > 0 ? 0 : gemBob(t, v.seed)), v.z, t * 1.3 + v.seed, 1, sparkleOf(t, v.seed));
+      L.gem(v.value, v.x, v.y + 0.05 + lift + (lift > 0 ? 0 : gemBob(t, v.seed)), v.z, t * 1.3 + v.seed, 1, sparkleOf(t, v.seed), sweepPhase(v.seed));
+      if (lift <= 0) L.spot(v.value, v.x, v.y, v.z); // G2: light through the stone, only while it lies
     }
     const ay = avatar.y ?? 0;
     for (const [id, v] of this.views) {
@@ -281,7 +488,7 @@ export class GemField {
         this.views.delete(id);
         continue;
       }
-      L.gem(v.value, x, y, z, t * 6 + v.seed, c.scale);
+      L.gem(v.value, x, y, z, t * 6 + v.seed, c.scale, 0, sweepPhase(v.seed));
     }
     L.end(dtS);
   }

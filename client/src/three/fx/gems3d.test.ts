@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { DROP_MAGNET_PX, GEM_DENOMS, PALETTE, PALETTE_NAMES } from '@pixel-hotel/shared';
 import { facetTone } from './gemShapes.ts';
 import { inPalette } from '../core/ramps.ts';
-import { FLY_IN_S, flyCurve, followK, GEM_LOOKS, gemLookOf, magnetLift, sparkleOf } from './gemLook.ts';
-import { GemField, GemLayer, gemGeometry } from './gems3d.ts';
+import { FLY_IN_S, flyCurve, followK, GEM_GLASS, GEM_LOOKS, gemLookOf, gemValueScale, magnetLift, sparkleOf, sweepAt } from './gemLook.ts';
+import { GemField, GemLayer, gemBackGeometry, gemGeometry, sweepPhase } from './gems3d.ts';
 
 describe('gem looks (owner 2 Dec)', () => {
   it('five looks, each its own colour family, growing with value (0.55 .. 1.2 of the base)', () => {
@@ -74,12 +74,65 @@ describe('gem looks (owner 2 Dec)', () => {
       g.dispose();
       return s;
     };
-    const one = size(1), five = size(5), kite = size(10), wide = size(50);
+    const one = size(1), five = size(5), kite = size(10), dbl = size(50), crown = size(100);
     expect(one.x / one.y).toBeGreaterThan(1.1);
     expect(one.x / one.y).toBeLessThan(1.45);
     expect(five.x / five.z).toBeGreaterThan(2.2); // the long gem
     expect(kite.y / kite.x).toBeGreaterThan(1.8); // tall
-    expect(wide.x / wide.y).toBeGreaterThan(1.6); // wide
+    // G2: the double point stands (taller than wide, less than the kite), the crown stone is wide
+    expect(dbl.y / dbl.x).toBeGreaterThan(1.25);
+    expect(dbl.y / dbl.x).toBeLessThan(kite.y / kite.x);
+    expect(crown.x / crown.y).toBeGreaterThan(1.3);
+  });
+
+  it('G2: triangle budget per cut (vault spec: 1 = 48, 5 = 36, 10 = 36, 50 = 64, 100 <= 96)', () => {
+    const tris = (d: (typeof GEM_DENOMS)[number]): number => {
+      const g = gemGeometry(d);
+      const n = g.getAttribute('position').count / 3;
+      g.dispose();
+      return n;
+    };
+    expect([1, 5, 10, 50].map((d) => tris(d as 1))).toEqual([48, 36, 36, 64]);
+    expect(tris(100)).toBeLessThanOrEqual(96);
+  });
+
+  it('G2: the 50 double point is amber, its light gold covers at most a sixth of the surface (never reads as rank gold)', () => {
+    const g = gemGeometry(50);
+    const pos = g.getAttribute('position');
+    const col = g.getAttribute('color');
+    const gold = `#${new THREE.Color(PALETTE[PALETTE_NAMES.indexOf('gold')]!).getHexString()}`;
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+    let all = 0, lit = 0;
+    for (let i = 0; i < pos.count; i += 3) {
+      a.fromBufferAttribute(pos, i);
+      b.fromBufferAttribute(pos, i + 1).sub(a);
+      c.fromBufferAttribute(pos, i + 2).sub(a);
+      const area = b.cross(c).length() / 2;
+      all += area;
+      if (`#${new THREE.Color(col.getX(i), col.getY(i), col.getZ(i)).getHexString()}` === gold) lit += area;
+    }
+    expect(lit / all).toBeLessThanOrEqual(1 / 6);
+    g.dispose();
+  });
+
+  it('G2: the inner layer uses only the deep and dark tones (the shadow side never outshines the lit side)', () => {
+    for (const d of GEM_DENOMS) {
+      const g = gemBackGeometry(d);
+      const col = g.getAttribute('color');
+      const ok = new Set([GEM_LOOKS[d].deep, GEM_LOOKS[d].ramp[0]].map((n) => `#${new THREE.Color(PALETTE[PALETTE_NAMES.indexOf(n)]!).getHexString()}`));
+      for (let i = 0; i < col.count; i++) expect(ok.has(`#${new THREE.Color(col.getX(i), col.getY(i), col.getZ(i)).getHexString()}`)).toBe(true);
+      g.dispose();
+    }
+  });
+
+  it('G2: a crown stone over 100 grows with its value, at most 1.2 x; the sweep crosses for 0.3 s of every 2.4 s', () => {
+    expect(gemValueScale(100)).toBe(1);
+    expect(gemValueScale(300)).toBeCloseTo(1.1);
+    expect(gemValueScale(5000)).toBeCloseTo(1.2);
+    let on = 0;
+    for (let t = 0; t < 24; t += 0.01) if (sweepAt(t, 0.7) >= 0) on++;
+    expect(on / 2400).toBeCloseTo(GEM_GLASS.sweepS / GEM_GLASS.periodS, 2);
+    expect(sweepPhase(1)).not.toBeCloseTo(sweepPhase(2));
   });
 });
 
@@ -133,7 +186,16 @@ describe('GemLayer / GemField (instanced, pooled)', () => {
     f.sync(spots, { x: 3, z: 0 }, 1 / 60, 0);
     expect(f.layer.drawn).toBe(5);
     const instanced = f.layer.group.children.filter((c) => c instanceof THREE.InstancedMesh);
-    expect(instanced.length).toBe(5 + 2);
+    expect(instanced.length).toBe(5 * 2 + 3); // G2: front + inner layer per cut, glints, light spots, pop bits
+    // G2: only the cuts present draw (two layers each), every lying gem has its light spot
+    const drawing = instanced.filter((m) => m.visible && /^gem(Back)?\d+$/.test(m.name)).map((m) => m.name).sort();
+    expect(drawing).toEqual(['gem100', 'gem5', 'gemBack100', 'gemBack5']);
+    expect((f.layer.group.getObjectByName('gemSpots') as THREE.InstancedMesh).count).toBe(5);
+    f.layer.forceLow = true;
+    f.sync(spots, { x: 3, z: 0 }, 1 / 60, 0);
+    expect((f.layer.group.getObjectByName('gemSpots') as THREE.InstancedMesh).count).toBe(0);
+    expect(f.layer.group.getObjectByName('gemBack5')!.visible).toBe(false);
+    f.layer.forceLow = null;
     // All picked up: they fly for FLY_IN_S, then pop.
     let t = 0;
     for (let i = 0; i < Math.ceil(FLY_IN_S * 60) + 2; i++) f.sync([], { x: 3, z: 0 }, 1 / 60, (t += 1 / 60));

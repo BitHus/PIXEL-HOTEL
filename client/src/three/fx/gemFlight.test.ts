@@ -38,8 +38,10 @@ it.each(GEM_DENOMS)('uses the same translucent cut %i in the world, in flight an
   layer.gem(denom, 0, 0, 0, 0);
   layer.end(0);
   expect(layer.group.getObjectByName('gem' + denom)).toMatchObject({
-    count: 1, material: { transparent: true, opacity: .8, depthWrite: false, vertexColors: true },
+    count: 1, material: { transparent: true, depthWrite: false, vertexColors: true },
   });
+  // G2 fake glass: the inner layer (back faces) of the same cut draws under it
+  expect(layer.group.getObjectByName('gemBack' + denom)).toMatchObject({ count: 1, visible: true });
   layer.dispose();
   const { fly, chips, image, amounts } = setup();
   fly.fly(head, denom);
