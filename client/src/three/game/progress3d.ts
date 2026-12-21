@@ -20,7 +20,7 @@ import {
   barrelStateEvents, barrelStepsAside, BREW_STILL_LINE, GUIDE_COLLECT_STEP, guideV2CurrentAside, LAND_DEED_KEY, GUIDE_TURN_STEP, skipTurnStep, turnAdd, turnedEnough, turnStepLapses, guideV2CanDoNow, landDeedDue, onOwnLand, isDrinkId, isFoodId,
   GUIDE_FIRST_SEED_KEY, GUIDE_END_TRYNEXT_MS, GUIDE_FROG_MS, GUIDE_STUCK_MS, GUIDE_V2_SEED_STEP, firstSeedPityStep, firstSeedPityUndo, isSeedId, parseFirstSeedPity, serializeFirstSeedPity,
   bookLandOn, guideTaught, landFacts, withoutHintRows,
-  type FirstTenStep, type FurnitureItem, type GameAPI, type GuideStock, type Player, type Room, type RoomKind, type TavernView,
+  type FirstTenStep, type GainList, type SurpriseTier, type FurnitureItem, type GameAPI, type GuideStock, type Player, type Room, type RoomKind, type TavernView,
   jewelMadeLine,
   SEVENFOLD,
 } from '@pixel-hotel/shared';
@@ -45,6 +45,9 @@ import { hudReveal } from './hudReveal.ts';
 import { freeArea } from '../core/freeArea.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { audio3d } from '../audio/audio3d.ts';
+import { showMade } from '../../ui/packBoxes.ts';
+import { madeMoment } from '../../ui/packBoxesPlan.ts';
+import { gainIconUrl } from '../../ui/itemIcon.ts';
 import { decorateAway, decorateLine, decoratePhase, decorateTarget, decorPieceInBag, tavernPieceCount } from './decorateTarget.ts';
 import { SERVE_FIRST_LINE, cellarReturn, cheerWord, guideCovered, guideTeaching, type CookGarden, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, type CookPhase, panelMarkSelectors, recoverCookStep, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
 import { hudColumnLeft, PEEK_IDLE, peekEase, peekSafeRect, peekShift, peekStep, peekZoom, peekZoomDoor } from './guidePeek.ts';
@@ -156,18 +159,30 @@ export function setupProgress3d(h: Progress3dHooks) {
     await refreshHint();
   };
 
+  /** R21-PW-E (ui/packBoxes.ts showMade): one short reveal for a rare-or-better thing made for the first time; nothing for the rest. */
+  const madeReveal = async (gains: GainList, seenBefore: Player['seen'], name: string, line: string, ring: boolean): Promise<void> => {
+    const g = madeMoment(gains, seenBefore);
+    if (!g) return;
+    await showMade(ui, { name, rank: g.rank, icon: gainIconUrl(g.itemId, g.rank), line, ...(ring ? { sound: (t: SurpriseTier) => audio3d.surprise(t) } : {}) });
+  };
+
   // ---------- Workshop (as game/craftPanels.ts) ----------
   const workshop = createWorkshopPanel(ui, {
     craft: (recipe, qty = 1) => {
       void (async () => {
         let made = 0;
+        const seenBefore = (await api.getPlayer()).seen;
+        const gained: GainList = [];
         for (let i = 0; i < qty; i++) {
           const ok = await api.craft(recipe.id);
           if (!ok) break;
           popups.show(ok);
+          gained.push(...ok);
           made++;
         }
         if (made > 0) haptic('craft'); // HF1
+        // R21-PW-E: the first make of a rare-or-better piece gets its own moment (a jewel keeps its own ceremony tone).
+        await madeReveal(gained, seenBefore, recipeName(recipe), recipe.makesKind === 'furniture' || recipe.makesKind === 'material' ? 'It is in your bag.' : 'It is yours now.', jewelMadeLine(recipe.makes) === null);
         // RB3 JEWEL MOMENT: setting a jewel gets its own line and the precious ceremony tone (the gain popup sparkles it gold).
         const jewelLine = made > 0 ? jewelMadeLine(recipe.makes) : null;
         if (jewelLine) {
@@ -211,10 +226,12 @@ export function setupProgress3d(h: Progress3dHooks) {
         .map(([b, n]) => `${n} ${getMaterialType(b as never).name}`)
         .join(' and ')}.`;
       if (!(await confirmBuy(ui, { name: piece.name, detail, price: null, yes: 'Forge' }))) return;
+      const seenBefore = (await api.getPlayer()).seen;
       const ok = await api.forge(piece.id);
       if (ok) {
         popups.show(ok);
         haptic('craft'); // HF1
+        await madeReveal(ok, seenBefore, piece.name, 'Yours forever.', true);
       }
       toast(ok ? `${piece.name}: yours forever.` : 'You need more bars.');
       await after();

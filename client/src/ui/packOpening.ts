@@ -1,12 +1,14 @@
-// Opening a pack and selling a spare (step BG8): ask first (confirmBuy, in gems), play the pop, float what came above the
-// head (BG3 popups, rank colours, sparkle) and say in a toast what is new ("New!" with a Wear it button) and what is a
-// spare ("Spare x2"). Rendering and wiring only; the rules and the numbers come from the API.
+// Opening a pack and selling a spare (step BG8): ask first (confirmBuy, in gems), then the parcels the player taps open one by
+// one (R21-PW-D, ui/packBoxes.ts; the rolls were decided at Buy), then float what came above the head (BG3 popups, rank colours,
+// sparkle) and say in a toast what is new ("New!" with a Wear it button) and what is a spare ("Spare x2"). Rendering and wiring
+// only; the rules and the numbers come from the API.
 
-import { RANKS, getClothing, isMaterialId, type MaterialId, type GameAPI, type PackFind, type PackType, type Rank } from '@pixel-hotel/shared';
+import { RANKS, getClothing, isMaterialId, type MaterialId, type GameAPI, type PackFind, type PackType, type Rank, type SurpriseTier } from '@pixel-hotel/shared';
 import { confirmBuy } from './confirmBuy.ts';
 import type { GainPopups } from './gainPopups.ts';
 import { pixelIconUrl } from './pixelIcons.ts';
-import { playPackPop } from './packPop.ts';
+import { gainIconUrl } from './itemIcon.ts';
+import { openPackBoxes } from './packBoxes.ts';
 import { packCoverUrl } from './shopArt.ts';
 import type { Toast } from './toast.ts';
 import { moneyWords } from './moneyWord.ts';
@@ -22,6 +24,10 @@ export interface PackFlowDeps {
   offerSeed?(id: MaterialId, message: string): Promise<void>;
   /** Refreshes the bag, the wallet and the panels after the change. */
   refresh(): Promise<void>;
+  /** R21-PW-D: the shared surprise opening's sound, one per parcel. */
+  sound?(tier: SurpriseTier): void;
+  /** The device's 'reduce effects' choice (prefers-reduced-motion is read by the parcels themselves). */
+  reduced?(): boolean;
 }
 
 /** The rarest rank among the finds (for the burst's colour). */
@@ -79,7 +85,15 @@ export function createPackFlow(d: PackFlowDeps): { open(pack: PackType): Promise
           d.toast(`Not enough ${moneyWords()}.`);
           return;
         }
-        await playPackPop(d.ui, packCoverUrl(pack.id) ?? pixelIconUrl('packs'), bestRank(res.finds));
+        // Everything is in the bag already; the bag and the wallet are redrawn behind the parcels.
+        void d.refresh();
+        await openPackBoxes(d.ui, {
+          title: pack.name,
+          finds: res.finds,
+          iconOf: (f) => gainIconUrl(f.id, f.rank),
+          ...(d.sound ? { sound: d.sound } : {}),
+          ...(d.reduced ? { reduced: d.reduced } : {}),
+        });
         d.popups.show(res.gains);
         const t = packToast(pack, res.finds);
         if (t.seed && d.offerSeed) {

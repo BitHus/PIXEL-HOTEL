@@ -24,6 +24,7 @@ import { stylePreviewUrl } from '../../render/stylePaint.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
 import { askGoSquare, shopPacksOnly } from '../square/squareFlag.ts';
 import { haptic } from '../core/haptics3d.ts';
+import { audio3d } from '../audio/audio3d.ts';
 import './shop3d.css';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { eventTopLineFor } from './eventTop.ts';
@@ -109,6 +110,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
     wear: () => panels.show('avatar'),
     offerSeed: offerStack,
     refresh: () => h.refresh(),
+    sound: (t) => audio3d.surprise(t),
   });
 
   /** The GameAPI calls the buy flows end in. Direct = the catalog's own; at a stall (CS4) = buyAtStall, which refuses what the stall does
