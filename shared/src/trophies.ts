@@ -26,6 +26,7 @@ import { LANDMARKS } from './realm/landmarks.ts';
 import { LANTERN_HUNT_COUNT, lanternsFound } from './realm/lanternHunt.ts';
 import { LIFE_FLAGS_DEFAULT } from './realm/lifeFlags.ts';
 import { isRareFindPiece } from './rareFinds.ts';
+import { setPieceOf } from './surprise.ts';
 import { RETIRED_TABLE } from './retireRoundTable.ts';
 import { enemyKey } from './seen.ts';
 import { isTrophy } from './trophyIds.ts';
@@ -114,6 +115,7 @@ export function trophyExcluded(id: string): boolean {
   if (isFamilyBlock(id) || isFamilySeed(id)) return true; // SPLICE TREE S1: the tree's blocks get their own completion (S2); old sets never move
   if (JEWEL_IDS_SET.has(id)) return true; // RB2: the jewels get their own completion (the Book's Jewels page; RB7 Sevenfold); old sets never move
   if (isWildFindId(id)) return true; // BIG-LAND-4: the wild finds live in the Land tab (no counters on the land); old sets never move
+  if (setPieceOf(id)) return true; // SURPRISE LADDER V6: the ladder set pieces get their own completion (the set itself; Book Finds V7, a trophy per set V10); old sets never move
   const src = sourceOf(id);
   if (src.includes(midwinterData.label) || /carnival/i.test(src)) return true;
   // A ripened tier of an event-only drink (pinewarm_cider_aged ...) is event-only too.

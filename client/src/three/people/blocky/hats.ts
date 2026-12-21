@@ -400,3 +400,55 @@ HATS.glowcap_helm = { hides: 'front', fallback: ['slate', 'cyan'], build: (f, a,
   f.spike('head', 0.14, 0.17, 0.07, b, 0, y + 0.07, hd + 0.09, { kind: 'glow' });
   f.add('head', oval(0.045, 0.045, 6), 'white', -0.02, y + 0.12, hd + 0.115, { kind: 'glow' });
 } };
+
+// ---------- SURPRISE LADDER V6 (22 Dec): the three set hats (the other set pieces: setPieces.ts) ----------
+// gold (Old Mooring, navy + cyan, TWINKLE + GLOW): the LANTERNFISH HOOD: the head of a deep-sea fish worn as a hood, pale round eyes
+// with a lit pupil, a row of teeth over the brow, a fin out past each cheek and a crest along the top, and its LURE: a stalk
+// arching up and forward off the forehead with a glowing bulb high over the face (the outline); two glints beside the light.
+HATS.lanternfish_hood = { hides: 'front', fallback: ['navy', 'cyan'], build: (f, a, b) => {
+  const { hw, hd, t, d } = dims(f);
+  const y = seat(f) + 0.01;
+  slab(f, a, 0.045, y, t + 0.1, { r: dims(f).r + 0.05, top: 0.2, bot: 0.03, s: 2 }, -0.02);
+  for (const sx of [-1, 1]) {
+    f.span('head', 0.07, 0.2, y + 0.02, d * 0.62, a, sx * (hw + 0.012), -0.1, { r: 0.035, top: 0.02, bot: 0.035, s: 1 });
+    f.ball('head', 0.085, 'white', sx * hw * 0.66, t - 0.015, hd * 0.82, 1, 1, 0.6, 1);
+    f.ball('head', 0.042, b, sx * hw * 0.66, t - 0.015, hd * 0.82 + 0.045, 1, 1, 0.6, 1, { kind: 'glow' });
+    f.spike('head', 0.07, 0.3, 0.2, 'sky', sx * (hw + 0.03), t * 0.5, -0.06, { rz: -sx * 1.2 });
+  }
+  for (let i = -2; i <= 2; i++) f.spike('head', 0.07, 0.075, 0.045, 'white', i * 0.115, y + 0.008, hd + 0.035, { rx: Math.PI });
+  for (let i = 0; i < 3; i++) f.spike('head', 0.06, 0.17 - i * 0.03, 0.16, 'sky', 0, t + 0.075, -0.06 - i * 0.14, { rx: -0.35 });
+  const lz = hd * 0.5;
+  f.box('head', 0.034, 0.32, 0.034, a, 0, t + 0.23, lz, { s: 0, rx: 0.45 });
+  f.box('head', 0.034, 0.16, 0.034, a, 0, t + 0.385, lz + 0.135, { s: 0, rx: 1.25 });
+  f.ball('head', 0.085, b, 0, t + 0.39, lz + 0.26, 1, 1, 1, 2, { kind: 'glow' });
+  for (const [x, yy, seed] of [[-0.16, 0.5, 84], [0.17, 0.44, 85]] as const) f.add('head', glintGeo(0.05, seed), 'white', x, t + yy, lz + 0.24, { kind: 'spark' });
+} };
+// silver (Lodestar, slate + butter, SHEEN): the CANDLE-BRIM HELM: an iron kettle helm with a wide brim (the outline) and three tallow
+// candles standing on it, each with a lit flame; ONE brass band round the crown (sheen).
+HATS.candle_brim_helm = { hides: 'front', fallback: ['slate', 'butter'], build: (f, a, b) => {
+  const { hw, hd } = dims(f);
+  const y = seat(f) + 0.03;
+  brim(f, a, 0.15, 0.045, -0.1, y);
+  slab(f, a, 0.02, y, y + 0.21, { r: dims(f).r + 0.02, top: 0.15, bot: 0.016, s: 2, kind: 'metal' }, -0.012);
+  slab(f, 'gold', 0.03, y + 0.022, y + 0.062, { kind: 'sheen' }, -0.012);
+  for (const [x, z] of [[-(hw + 0.07), 0.03], [hw + 0.07, 0.03], [0, hd + 0.075]] as const) {
+    f.box('head', 0.065, 0.13, 0.065, 'cream', x, y + 0.1, z, { r: 0.02, s: 0 });
+    f.spike('head', 0.065, 0.11, 0.065, b, x, y + 0.165, z, { kind: 'glow' });
+  }
+} };
+// silver (Gravewarden, dusk + silver, SHEEN): the WARDEN'S COWL: a deep dusk hood round the whole head with a tall point that leans
+// back over the crown (the outline), a mantle on the shoulders ending in two points on the chest; a silver band round the face opening (the sheen).
+HATS.wardens_cowl = { hides: 'all', fallback: ['dusk', 'silver'], build: (f, a, b) => {
+  const { hw, hd, t, d } = dims(f);
+  const P = f.P;
+  slab(f, a, 0.05, t - 0.14, t + 0.1, { r: P.headR + 0.08, top: 0.18, bot: 0.03, s: 2, taperTop: 0.7 }, -0.03);
+  f.span('head', P.headW + 0.09, -0.01, t - 0.05, hd + 0.05, a, 0, -hd / 2 - 0.032, { r: 0.18, top: 0.08, bot: 0.06, s: 1 });
+  for (const sx of [-1, 1]) {
+    f.span('head', 0.1, -0.005, t - 0.08, d + 0.052, a, sx * (hw - 0.004), 0.002, { r: 0.05, top: 0.05, bot: 0.05, s: 1 });
+    f.spike('head', 0.15, 0.15, 0.04, a, sx * 0.12, -0.11, P.torsoD / 2 + 0.07, { rx: Math.PI });
+    f.add('head', flatPoly([[-0.018, 0.03], [0.018, 0.03], [0.018, t - 0.15], [-0.018, t - 0.15]]), b, sx * (hw - 0.004), 0, (d + 0.052) / 2 + 0.004, { kind: 'sheen' });
+  }
+  f.spike('head', 0.34, 0.4, 0.3, a, 0, t + 0.04, -0.07, { rx: -0.5 });
+  f.box('head', P.headW - 0.06, 0.045, 0.05, b, 0, t - 0.125, hd + 0.03, { s: 0, rx: -0.15, kind: 'sheen' });
+  f.span('head', P.torsoW + 0.16, -0.13, 0.03, P.torsoD + 0.15, a, 0, -0.012, { r: 0.15, top: 0.07, bot: 0.02, s: 1, taperTop: 0.8 });
+} };

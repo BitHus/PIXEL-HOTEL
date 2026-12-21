@@ -98,6 +98,20 @@ export const GARMENT_VIEWS: Readonly<Record<string, GarmentView>> = {
   // M-E mine gear (19 Dec): the boots from the side like the other boots, the coat square on
   surefoot_boots: { turn: 1.2, lift: -0.25 },
   padded_mine_coat: { turn: 0.12, lift: -0.4 },
+  // SURPRISE LADDER V6 (22 Dec): boots from the side, masks square on, back pieces from behind (the shell and the cloak are their
+  // backs), the motes and glints left out of the still
+  wader_boots: { turn: 0.9, lift: -0.25 },
+  ashcloth_wraps: { turn: 0.5, lift: -0.25 },
+  grit_kerchief: { turn: 0, lift: -0.55 },
+  hollow_mask: { turn: 0, lift: -0.5, noFx: true },
+  pearlscale_mantle: { turn: PI, lift: -0.45, noFx: true },
+  vigil_cloak: { turn: PI - 0.45, lift: -0.3, noFx: true },
+  ore_sling_pack: { turn: PI - 0.35, lift: -0.25 },
+  starseam_lantern: { turn: 0.2, noFx: true },
+  geode_pauldrons: { turn: 0.12, lift: -0.4, noFx: true },
+  lanternfish_hood: { turn: 0.45, lift: -0.3, noFx: true },
+  wardens_cowl: { turn: 0.35, lift: -0.4, fullHead: true },
+  oilskin_slicker: { turn: 0.12, lift: -0.4 },
 };
 
 function lookFor(id: string, skin: PaletteName): Look {

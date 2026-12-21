@@ -8,6 +8,7 @@ import type { BlockyBuilder } from './builder.ts';
 import { addDrape, addDrapeBands, drapeBackZ, type DrapeSpec } from './drape.ts';
 import { emberGeo, glintGeo } from './rarityFx.ts';
 import { flatPoly, oval, ring } from './shapes.ts';
+import { SET_OUTER } from './setPieces.ts';
 
 type F = BlockyBuilder;
 type Part = (f: F, L: Look) => void;
@@ -1093,3 +1094,6 @@ Object.assign(OUTER, {
     f.box('hips', P.torsoW + 0.05, H, P.torsoD + 0.05, a, 0, 0.03 - H / 2, 0, { r: 0.03, s: 0 });
   },
 } satisfies Record<string, (f: F, a: PaletteName, b: PaletteName) => void>);
+
+// SURPRISE LADDER V6 (setPieces.ts): the oilskin slicker (Old Mooring) and the geode pauldrons (Lodestar).
+Object.assign(OUTER, SET_OUTER);

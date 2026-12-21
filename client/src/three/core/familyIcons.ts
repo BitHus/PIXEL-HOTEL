@@ -185,6 +185,10 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'chewing_straw', 'dust_goggles', 'moon_mask', 'hobnail_boots', 'steel_sabatons', 'starstep_boots', 'mason_apron', 'herald_sash', 'mason_trowel',
   // M-E mine gear (19 Dec, --set=clothes --ids=...): forge-made clothes
   'glowcap_helm', 'padded_mine_coat', 'surefoot_boots',
+  // SURPRISE LADDER V6 (22 Dec, --set=clothes --ids=...): the set pieces of Old Mooring, Lodestar and Gravewarden
+  'mooring_net', 'oilskin_slicker', 'wader_boots', 'lanternfish_hood', 'pearlscale_mantle',
+  'grit_kerchief', 'candle_brim_helm', 'ore_sling_pack', 'geode_pauldrons', 'starseam_lantern',
+  'tallow_lantern', 'wardens_cowl', 'ashcloth_wraps', 'hollow_mask', 'vigil_cloak',
   // SPLICE TREE S1 (17 Dec): the 24 tree blocks and their seeds; CODE PLACEHOLDERS (tools/blockIconPlaceholder.ts) until the cube and pod bake runs
   ...FAMILY_BLOCKS.flatMap((b) => [b.id as string, `${b.id}_seed`]),
 ];

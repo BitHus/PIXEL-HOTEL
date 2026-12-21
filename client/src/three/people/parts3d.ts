@@ -663,3 +663,6 @@ Object.assign(OUTER, { mason_apron: OUTER.belt!, herald_sash: OUTER.tabard! });
 // M-E mine gear: the old Blender body maps the glowcap helm to the miner lamp cap and the padded mine coat to the tabard.
 Object.assign(HATS, { glowcap_helm: HATS.miner_lamp_cap! });
 Object.assign(OUTER, { padded_mine_coat: OUTER.tabard! });
+// SURPRISE LADDER V6: the old Blender body (off: BLOCKY_CHARACTERS) maps the set pieces to its nearest shapes.
+Object.assign(HATS, { lanternfish_hood: HATS.hood_coif!, candle_brim_helm: HATS.kettle_helm!, wardens_cowl: HATS.hood_coif! });
+Object.assign(OUTER, { oilskin_slicker: OUTER.cloak!, geode_pauldrons: OUTER.tabard! });

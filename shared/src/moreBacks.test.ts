@@ -40,9 +40,10 @@ describe('MI-6 on your back', () => {
       expect(c.free, id).toBe(false);
       expect(CLOTHING.filter((o) => o.name.toLowerCase() === c.name.toLowerCase()), id).toHaveLength(1);
     }
-    // back 3 -> 11; MI-10: + the peddler's pack = 12; EI-A3 piece 19: + the keg pack (renown rank 2) = 13; the moth wings stay the only legendary back piece
-    expect(CLOTHING.filter((c) => c.slot === 'back')).toHaveLength(13);
-    expect(CLOTHING.filter((c) => c.slot === 'back' && c.rank === 'legendary').map((c) => c.id)).toEqual(['moth_wings']);
+    // back 3 -> 11; MI-10: + the peddler's pack = 12; EI-A3 piece 19: + the keg pack (renown rank 2) = 13; the moth wings were the only legendary back piece until V6
+    // SURPRISE LADDER V6: + the ore-sling pack, the pearlscale mantle and the vigil cloak (ladder set pieces, from containers only) = 16
+    expect(CLOTHING.filter((c) => c.slot === 'back')).toHaveLength(16);
+    expect(CLOTHING.filter((c) => c.slot === 'back' && c.rank === 'legendary').map((c) => c.id)).toEqual(['moth_wings', 'pearlscale_mantle', 'vigil_cloak']);
   });
 
   it('the tailor sells the seed basket for baseValue x 3, nothing else of the batch', () => {
