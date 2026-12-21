@@ -66,3 +66,10 @@ export function markGlowed(glowed: readonly string[], keys: readonly string[]): 
   for (const k of keys) if (!out.includes(k)) out.push(k);
   return out;
 }
+
+/** The other seeds of a seed's could-try pairs (keys "a+b"), sorted by id: what to try it with. Pure. */
+export function couldTryPartners(seed: SeedId, keys: readonly string[]): SeedId[] {
+  const out = new Set<SeedId>();
+  for (const k of keys) for (const s of k.split('+')) if (s !== seed) out.add(s as SeedId);
+  return [...out].sort();
+}
