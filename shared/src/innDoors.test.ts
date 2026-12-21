@@ -84,17 +84,17 @@ describe('Inn door data', () => {
       for (const l of LEVELS) {
         const grown = createRoom(roomOfKind(s, 'shop').id, 'shop', l, s.player.id, sh.id);
         const items = s.items.filter((i) => i.roomId === grown.id && i.onItemUid === null && !getFurnitureType(i.typeId).wall);
-        const zones = [
-          ...items.map((i) => footprintRect(i, getFurnitureType(i.typeId))),
-          ...items.filter((i) => getFurnitureType(i.typeId).servedFromBehind).map((i) => staffZone(i, getFurnitureType(i.typeId))),
-        ];
+        const feet = items.map((i) => footprintRect(i, getFurnitureType(i.typeId)));
+        const staff = items.filter((i) => getFurnitureType(i.typeId).servedFromBehind).map((i) => staffZone(i, getFurnitureType(i.typeId)));
+        // R21-LAYOUT-1a: the cellar stairs' foot lies ON the staff strip behind the bar by design (walkable, nothing stands there).
+        const zonesOf = (stairs: boolean): typeof feet => (stairs ? feet : [...feet, ...staff]);
         const kitchen = kitchenZone(grown);
         const grid = buildNavGrid(grown, roomBlockers(grown, s.items));
         const door = cellAt(grid, doorPoint(grown));
         const reach = reachableCells(grid, door.r * grid.cols + door.c);
         for (const d of innDoorSpots(grown)) {
           const spot = d.spot;
-          expect(zones.some((z) => rectsOverlap(spot, z)), `${sh.id} L${l}`).toBe(false);
+          expect(zonesOf(d.stairs === true).some((z) => rectsOverlap(spot, z)), `${sh.id} L${l}`).toBe(false);
           // KITCHEN-ABOVE (19 Nov): the cellar stairs are in the kitchen's back wall (staff only anyway); the suite and garden doors stay out of the kitchen.
           // KITCHEN APART (SAVE 56): the cellar door is in the brewhouse and the garden door in the kitchen room (both staff only); the suite door in the hall.
           const apart = grown.backRooms === 'apart';
@@ -367,6 +367,16 @@ describe('doorTapAt (owner bug 19 Nov: tapping the door picture did nothing)', (
           continue;
         }
         const mid = d.spot.x + d.spot.w / 2;
+        if (d.stairs) {
+          // R21-LAYOUT-1a: the stairs behind the bar answer only on the arch: never the stair foot, the floor beside (the tap stand) or a margin.
+          expect(doorTapAt(room, { x: mid, y: d.doorway.y + 4 })?.id).toBe(d.id);
+          expect(doorTapAt(room, { x: d.doorway.x + 2, y: d.doorway.y + d.doorway.h - 2 })?.id).toBe(d.id);
+          expect(doorTapAt(room, { x: mid, y: d.spot.y + 8 })).toBeNull();
+          expect(doorTapAt(room, { x: mid, y: d.spot.y + 8 }, 12)).toBeNull();
+          expect(doorTapAt(room, { x: d.doorway.x - 8, y: d.doorway.y + 30 })).toBeNull();
+          expect(doorTapAt(room, { x: d.spot.x - 24, y: d.spot.y + 8 })).toBeNull();
+          continue;
+        }
         expect(doorTapAt(room, { x: mid, y: d.spot.y + 8 })?.id).toBe(d.id); // on the spot
         expect(doorTapAt(room, { x: mid, y: d.doorway.y + 4 })?.id).toBe(d.id); // top of the arch
         expect(doorTapAt(room, { x: d.doorway.x - 8, y: d.doorway.y + 30 })?.id).toBe(d.id); // the arch frame (sprite wider than the doorway)

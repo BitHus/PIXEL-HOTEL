@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import {
   BLOCK_HIT_COOLDOWN_MS, HIT_QUEUE_MAX, hitDueIn, queueHit, BLOCK_REACH, BUILD_CELL, blockInCell, blockKey, blockProblem, blockReachOf, bonusesOf, blockStack, isSoil, blockTapAction, cellOf, getBlockType, getClothing, inReach, isSeedId, plantInCell, plantProblem, rankOf,
-  isPreciousBlock, jewelPlaceLine, PRECIOUS_HOLD_MS, roomBlocksProblem, roomSweepPreview, sweepTierOf, type SweepTier, HAND_KIT, toolKitOf, type ToolKit, roomSongNote, roomToyAt, isTapToy, roomTapToyAt, TOY_BREAK_HOLD_MS, type ToyResult, splice, splicePreciousAsk, isTurnableId, placeFacingFrom, shapeOf as blockShapeOf, topTurnable, turnFacing, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
+  isPreciousBlock, jewelPlaceLine, PLANT_REFUSALS, PRECIOUS_HOLD_MS, roomBlocksProblem, roomSweepPreview, sweepTierOf, type SweepTier, HAND_KIT, toolKitOf, type ToolKit, roomSongNote, roomToyAt, isTapToy, roomTapToyAt, TOY_BREAK_HOLD_MS, type ToyResult, splice, splicePreciousAsk, isTurnableId, placeFacingFrom, shapeOf as blockShapeOf, topTurnable, turnFacing, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { HoldControl, type HoldResult, type HoldTarget } from '../../input/holdControl.ts';
@@ -55,6 +55,7 @@ const REFUSALS: Partial<Record<string, string>> = {
   already_spliced: 'This cell already holds two seeds.',
   needs_soil: 'This seed needs soil or a block that holds soil (dirt, rich soil).',
   too_many_plants: 'This room cannot hold more plants.',
+  too_dark: PLANT_REFUSALS.too_dark,
   stack_full: 'The stack is as high as it goes.',
   stairs: 'Nothing fits on top of stairs.',
   no_top: 'Nothing fits on top of that.',

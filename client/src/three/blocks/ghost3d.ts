@@ -207,6 +207,7 @@ export const REFUSAL_TAGS: Partial<Record<string, string>> = {
   no_soil: 'Needs soil',
   needs_soil: 'Needs soil',
   too_many_plants: 'Room full of plants',
+  too_dark: 'Too dark for this seed',
   taken: 'Taken',
   empty: 'None left',
   planted: 'Has a plant',

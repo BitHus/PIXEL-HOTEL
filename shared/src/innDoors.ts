@@ -32,10 +32,15 @@ export interface InnDoorData {
    * the back wall (the spot is the w x 1 row of cells below it).
    */
   side?: 'west';
+  /**
+   * R21-LAYOUT-1a: the cellar STAIRS behind the bar (planV 2). Its spot is the busiest staff cell, so only a tap on the arch itself travels
+   * (doorTapAt: no side cells, no front rows, no margin); walking over the stair foot never does.
+   */
+  stairs?: true;
 }
 
 /** The room fields the doors depend on. */
-export type DoorRoom = Pick<Room, 'kind' | 'shape' | 'level'> & { annexAbove?: boolean; backRooms?: 'apart' };
+export type DoorRoom = Pick<Room, 'kind' | 'shape' | 'level'> & { annexAbove?: boolean; backRooms?: 'apart'; planV?: 1 | 2 };
 
 /** A door of a room in world px. */
 export interface InnDoorSpot extends InnDoorData {
@@ -64,7 +69,8 @@ export type InnTravelProblem = 'no_door' | 'in_run' | 'no_room';
  */
 export function innDoorSpots(room: DoorRoom): InnDoorSpot[] {
   // KITCHEN APART (SAVE 56): an apart tavern has its own doors (the suite door in the hall's west wall, the cellar door in the brewhouse's).
-  const kind = room.kind === 'shop' && roomApart(room) ? 'shopApart' : room.kind === 'shop' && room.annexAbove !== true ? 'shopLegacy' : room.kind;
+  // R21-LAYOUT-1a: planV 2 = the cellar stairs behind the bar (shopApartV2).
+  const kind = room.kind === 'shop' && roomApart(room) ? (room.planV === 2 ? 'shopApartV2' : 'shopApart') : room.kind === 'shop' && room.annexAbove !== true ? 'shopLegacy' : room.kind;
   const shape = FILE.rooms[kind]?.[room.shape];
   const list = shape?.[room.level - 1] ?? [];
   return list.map((d) =>
@@ -141,10 +147,12 @@ export function doorTapAt(room: DoorRoom, p: Point, margin = 0): InnDoorSpot | n
       }
       continue;
     }
-    const x0 = d.doorway.x - side - margin;
-    const x1 = d.doorway.x + d.doorway.w + side + margin;
-    const y0 = d.doorway.y - margin;
-    const y1 = d.spot.y + d.spot.h + DOOR_TAP_FRONT_CELLS * BUILD_CELL + margin;
+    // R21-LAYOUT-1a: the stairs behind the bar answer only on the arch itself (the tap stand stands right beside it).
+    const s = d.stairs === true;
+    const x0 = d.doorway.x - (s ? 0 : side + margin);
+    const x1 = d.doorway.x + d.doorway.w + (s ? 0 : side + margin);
+    const y0 = d.doorway.y - (s ? 0 : margin);
+    const y1 = s ? d.doorway.y + d.doorway.h : d.spot.y + d.spot.h + DOOR_TAP_FRONT_CELLS * BUILD_CELL + margin;
     if (p.x < x0 || p.x >= x1 || p.y < y0 || p.y >= y1) continue;
     const dist = Math.abs(p.x - (d.spot.x + d.spot.w / 2));
     if (dist < bestD) {
@@ -209,7 +217,8 @@ export function innTravel(state: Pick<GameState, 'run' | 'rooms' | 'player'>, fr
     roomId: to.id,
     cell: { c: arrive.col, r: arrive.row },
     point,
-    stepTo: west ? { x: point.x + BUILD_CELL, y: point.y } : { x: point.x, y: point.y + BUILD_CELL },
+    // R21-LAYOUT-1a: up the cellar stairs the avatar steps LEFT along the staff strip, beside the taps (the bar stands right below the stair foot).
+    stepTo: arrive.stairs === true ? { x: point.x - BUILD_CELL, y: point.y } : west ? { x: point.x + BUILD_CELL, y: point.y } : { x: point.x, y: point.y + BUILD_CELL },
     facing: west ? 'right' : 'down',
   };
 }

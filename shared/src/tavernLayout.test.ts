@@ -13,7 +13,7 @@ import { guestZones, npcGrid } from './npcNav.ts';
 import { cellOnFloor, floorStyleAt, roomApart, roomAtLevel, wallBands, type Room } from './room.ts';
 import { readSave } from './save.ts';
 import { tavernSeats } from './tavern.ts';
-import { chooseTavernLayout, layoutOfferRoom } from './tavernLayout.ts';
+import { chooseTavernLayout, layoutOfferRoom, stairsOfferRoom, tavernOfferKind } from './tavernLayout.ts';
 import { openAnnexStart, save41Start } from './tavernTest.ts';
 import { wallPieces } from './wallFaces.ts';
 import { canHangOnSide } from './freePlace.ts';
@@ -120,10 +120,14 @@ describe('the apart tavern (new game)', () => {
     for (const seat of seats) expect(seat.y > zone.y + zone.h).toBe(true);
   });
 
-  it('doors: the suite door in the hall west wall, the cellar door in the brewhouse west wall, the garden door in the kitchen back wall', () => {
+  it('doors: the suite door in the hall west wall, the cellar STAIRS behind the bar (R21-LAYOUT-1a, planV 2), the garden door in the kitchen back wall', () => {
     const by = Object.fromEntries(innDoorSpots(room).map((d) => [d.id, d]));
+    expect(room.planV).toBe(2);
     expect(by.tavern_to_suite).toMatchObject({ side: 'west', col: 0, row: 8 });
-    expect(by.tavern_to_cellar).toMatchObject({ side: 'west', col: 0, row: 2 });
+    expect(by.tavern_to_cellar).toMatchObject({ col: 8, row: 6, stairs: true });
+    expect(by.tavern_to_cellar!.side).toBeUndefined();
+    // the old side door is still the plan of a tavern that kept it (planV 1)
+    expect(innDoorSpots({ ...room, planV: 1 }).find((d) => d.id === 'tavern_to_cellar')).toMatchObject({ side: 'west', col: 0, row: 2 });
     expect(by.tavern_to_garden).toMatchObject({ col: 15, row: 0 });
     expect(by.tavern_to_suite!.spot).toEqual({ x: 0, y: 8 * BUILD_CELL, w: BUILD_CELL, h: 2 * BUILD_CELL });
     expect(doorAt(room, { c: 0, r: 9 })?.id).toBe('tavern_to_suite');
@@ -274,3 +278,67 @@ describe('migration 55 -> 56 and the choice', () => {
     expect(s.ledger[s.ledger.length - 1]?.reason).toBe('block_return');
   });
 });
+
+describe('R21-LAYOUT-1a: the cellar stairs behind the bar (planV)', () => {
+  const fresh = createNewPlayer(undefined, 0);
+  /** An apart tavern from before the stairs: no plan version. */
+  const before = (): GameState => ({ ...fresh, rooms: fresh.rooms.map((r) => (r.id === fresh.tavern.roomId ? (({ planV: _p, ...rest }) => rest)(r) : r)) });
+  const count = (s: GameState): number => s.items.length;
+
+  it('a new tavern starts with the stairs and no card; an apart tavern without planV gets the stairs card', () => {
+    expect(tavernOfferKind(fresh)).toBeNull();
+    const s = before();
+    expect(tavernOfferKind(s)).toBe('stairs');
+    expect(stairsOfferRoom(s)?.id).toBe(s.tavern.roomId);
+    expect(innDoorSpots(tavernOf(s)).find((d) => d.id === 'tavern_to_cellar')?.side).toBe('west');
+  });
+
+  it("'Keep the side door' = planV 1: nothing moves, never asked again", () => {
+    const s = before();
+    const next = chooseTavernLayout(s, 'sidedoor', 5)!;
+    expect(tavernOf(next).planV).toBe(1);
+    expect(next.items).toEqual(s.items);
+    expect(tavernOfferKind(next)).toBeNull();
+    expect(chooseTavernLayout(next, 'stairs', 6)).toBeNull();
+  });
+
+  it("'Move the stairs': a piece on the stair foot moves aside, nothing is lost, the bar and taps stay, every door is reachable; twice = the same", () => {
+    const s0 = before();
+    const room = tavernOf(s0);
+    const t = getFurnitureType('barrel');
+    const chair = { ...s0.items[0]!, typeId: 'barrel', onItemUid: null, roomId: room.id };
+    const pose = { x: 8 * BUILD_CELL + BUILD_CELL / 2, y: 7 * BUILD_CELL };
+    const s: GameState = { ...s0, items: [...s0.items, { ...chair, uid: 9999, x: pose.x, y: pose.y, facing: 'down' }] };
+    // (the bar's staff strip refuses new pieces, but an old save may hold one there)
+    expect(room.planV).toBeUndefined();
+    const next = chooseTavernLayout(s, 'stairs', 7)!;
+    const moved = tavernOf(next);
+    expect(moved.planV).toBe(2);
+    expect(count(next)).toBe(count(s));
+    const stairs = innDoorSpots(moved).find((d) => d.id === 'tavern_to_cellar')!;
+    const placed = next.items.find((i) => i.uid === 9999)!;
+    expect(placed.roomId === null || !rectsOverlapFp(footprintRect(placed, t), stairs.spot)).toBe(true);
+    for (const id of ['bar', 'tap_stand', 'register']) {
+      for (const i of s.items.filter((x) => x.typeId === id)) expect(next.items.find((x) => x.uid === i.uid)).toMatchObject({ x: i.x, y: i.y, roomId: i.roomId });
+    }
+    const grid = gridOf(next, moved);
+    const reach = reachFrom(grid, doorIn(moved));
+    for (const d of innDoorSpots(moved)) expect(reached(grid, reach, { x: d.spot.x + BUILD_CELL / 2, y: d.spot.y + BUILD_CELL / 2 }), d.id).toBe(true);
+    expect(chooseTavernLayout(next, 'stairs', 8)).toBeNull();
+    // travel: up the stairs the avatar stays on the stair foot (the bar is right below it)
+    expect(stairs).toMatchObject({ col: 8, row: 6, stairs: true });
+  });
+
+  it('an old open-kitchen tavern that answers the apart card gets the stairs at once (no second card)', () => {
+    const r = readSave(JSON.stringify({ version: 55, savedAt: 1, state: save55() }));
+    if (!r.ok) throw new Error('fixture');
+    const s = r.state;
+    expect(tavernOfferKind(s)).toBe('apart');
+    const next = chooseTavernLayout(s, 'rearrange', 3)!;
+    expect(tavernOf(next).planV).toBe(2);
+    expect(tavernOfferKind(next)).toBeNull();
+  });
+});
+
+const rectsOverlapFp = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }): boolean =>
+  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;

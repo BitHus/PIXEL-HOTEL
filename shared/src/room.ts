@@ -82,6 +82,12 @@ export interface Room {
   backRooms?: 'apart';
   /** KITCHEN APART (SAVE 56): true = this old tavern still waits for the player's 'Rearrange for me / Keep mine' choice (migration 55 -> 56). */
   apartOffer?: true;
+  /**
+   * R21-LAYOUT-1a (optional, no SAVE bump): the tavern's building-plan version. 2 = the cellar stairs are an arch in the back wall right
+   * behind the bar (innDoors.json shopApartV2); 1 = the player kept the old side door in the brewhouse; absent on an apart tavern = not asked
+   * yet (the 'Move the stairs / Keep the side door' card; tavernLayout.ts). Only an apart tavern reads it.
+   */
+  planV?: 1 | 2;
   /** ROOM DROPS (SAVE 46): items lying on the floor (roomDrops.ts). Absent = none (rooms made since 46 may leave it out). */
   drops?: RoomDrop[];
   /** WORLD TYPE TAG (R5-1, TW0; worldType.ts): one type for a visitable room ('trade', ...). Absent = none (optional: no SAVE bump). */
@@ -279,7 +285,7 @@ export function createRoom(id: number, kind: RoomKind, level: RoomLevel, ownerId
   const b = boundsOf(levelRects(shape, level, kind, above, apart));
   return {
     ...(above ? { annexAbove: true } : {}),
-    ...(apart ? { backRooms: 'apart' as const } : {}),
+    ...(apart ? { backRooms: 'apart' as const, planV: 2 as const } : {}),
     id,
     kind,
     level,

@@ -6,7 +6,7 @@
 // (SEED_YIELD blocks or crops by rank, a chance for the seed back, a chance for gems); an unripe plant is
 // never harmed. Everything that changes the bag or the wallet goes through ledger.applyChange. Pure.
 
-import { BASIC_SEED_GUARANTEED, BUILD_CELL, PLANT_ROOMS, PLANT_SPROUT_SHARE, SEED_YIELD, SPLICE_BONUS_CHANCE, SOIL_STYLE, WATER_HARVEST_GEMS } from './config.ts';
+import { BASIC_SEED_GUARANTEED, BUILD_CELL, CELLAR_LOAM_CELLS, PLANT_ROOMS, PLANT_SPROUT_SHARE, SEED_YIELD, SPLICE_BONUS_CHANCE, SOIL_STYLE, WATER_HARVEST_GEMS } from './config.ts';
 import { blockReachOf, bonusesOf, growMsScaled, harvestQtyOf, blockHitCooldownOf, plantCapOf, seedBackChanceOf, basicSeedExtraChanceOf, spliceBlockSeedChanceOf } from './skillRules.ts';
 import type { Bonuses } from './stats.ts';
 import { cellProblem, inReach, roomOf, withRoom, type BlockContext, type BlockProblem } from './blocks.ts';
@@ -37,9 +37,27 @@ export { seedGrows, seedGrowMs, seedProduct, seedRank } from './seeds.ts';
 
 // ---------- Soil ----------
 
-/** True if this cell is floor with the soil style (the only place a seed can go). */
+/** True if this cell is floor with the soil style (the only place a seed can go); in the cellar: one of its fixed loam cells (R21-CELLAR-1a). */
 export function isSoil(room: Room, c: number, r: number): boolean {
+  if (room.kind === 'cellar') return isCellarLoam(room, c, r);
   return room.kind === 'farm' && cellOnFloor(room, c, r) && floorStyleAt(room, c, r) === SOIL_STYLE;
+}
+
+/** R21-CELLAR-1a: the cellar's loam bed cells at its level (config CELLAR_LOAM_CELLS; only those on its floor). Empty for any other room. */
+export function cellarLoamCells(room: Room): { c: number; r: number }[] {
+  if (room.kind !== 'cellar') return [];
+  const list = CELLAR_LOAM_CELLS[room.level - 1] ?? [];
+  return list.map(([c, r]) => ({ c, r })).filter(({ c, r }) => cellOnFloor(room, c, r));
+}
+
+/** R21-CELLAR-1a: true if this cellar cell is loam. */
+export function isCellarLoam(room: Room, c: number, r: number): boolean {
+  return room.kind === 'cellar' && (CELLAR_LOAM_CELLS[room.level - 1] ?? []).some(([lc, lr]) => lc === c && lr === r) && cellOnFloor(room, c, r);
+}
+
+/** R21-CELLAR-1a: a seed whose crop likes the dark (crops.json `dark`: the mushrooms). Only these grow in the cellar. */
+export function isDarkSeed(seed: string): boolean {
+  return CROP_TYPES.some((t) => t.seed === seed && t.dark === true);
 }
 
 /** Every soil cell of a farm room (with or without a plant). */
@@ -92,12 +110,13 @@ export function plantProblem(
   if (room.kind === 'lakeside') return 'not_buildable';
   if (!PLANT_ROOMS.includes(room.kind as (typeof PLANT_ROOMS)[number])) return 'wrong_room';
   if (seed !== undefined && isSaplingId(seed)) return 'wrong_room'; // WG1: a sapling grows a tree in the realm only (realm/trees.ts)
+  if (room.kind === 'cellar' && seed !== undefined && cellOnFloor(room, c, r) && !isDarkSeed(seed)) return 'too_dark'; // R21-CELLAR-1a
   const host = blockInCell(room, c, r);
   if (!host && cellOnFloor(room, c, r) && !isSoil(room, c, r)) return 'no_soil';
   if (host && seed !== undefined && isFoodSeed(seed) && !getBlockType(host.id).soilHost) return 'needs_soil';
   const problem = cellProblem(room, items, PLANT_ROOMS, c, r, ctx, types, true);
   if (problem) return problem;
-  if (plantList(room).length >= plantCapOf(room.kind as 'farm' | 'hotel' | 'shop', skills)) return 'too_many_plants';
+  if (plantList(room).length >= plantCapOf(room.kind as 'farm' | 'hotel' | 'shop' | 'cellar', skills)) return 'too_many_plants';
   return null;
 }
 
@@ -143,6 +162,7 @@ export function spliceSeed(state: GameState, roomId: number, c: number, r: numbe
   if (!Number.isInteger(c) || !Number.isInteger(r) || !isSeedId(seed)) return { ok: false, problem: 'no_plant' };
   const plant = plantInCell(room, c, r);
   if (!plant) return { ok: false, problem: 'no_plant' };
+  if (room.kind === 'cellar') return { ok: false, problem: 'nothing_happens' }; // R21-CELLAR-1a: no splicing in the dark (first version)
   if (plant.with) return { ok: false, problem: 'already_spliced' };
   if (isRipe(plant, at)) return { ok: false, problem: 'ripe' };
   if ((state.player.materials[seed] ?? 0) < 1) return { ok: false, problem: 'empty' };

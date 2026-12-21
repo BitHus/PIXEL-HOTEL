@@ -41,6 +41,8 @@ export interface CropType {
   specialOnly?: boolean;
   /** True = the seed never takes part in a splice. */
   noSplice?: boolean;
+  /** R21-CELLAR-1a: true = it likes the dark (the mushrooms): it also grows on the cellar's loam (farm.ts isDarkSeed). */
+  dark?: boolean;
 }
 
 export type FoodEffect =

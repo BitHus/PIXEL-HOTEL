@@ -134,7 +134,7 @@ import {
   signatureView,
   type SignatureView,
   chooseTavernLayout,
-  layoutOfferRoom,
+  tavernOfferKind,
   type LayoutChoice,
   type Room,
 } from '@pixel-hotel/shared';
@@ -338,8 +338,8 @@ export const tavernApi = {
   },
 
   /** KITCHEN APART (shared/src/tavernLayout.ts): the old tavern still waits for the player's layout choice. */
-  async tavernLayoutOffer(h: LocalGameAPI): Promise<boolean> {
-    return layoutOfferRoom(h.state) !== null;
+  async tavernLayoutOffer(h: LocalGameAPI): Promise<'apart' | 'stairs' | false> {
+    return tavernOfferKind(h.state) ?? false; // R21-LAYOUT-1a: the stairs card after the apart one
   },
 
   /** KITCHEN APART: the choice; the grids are rebuilt (the room's floor changed), the client opens the room again. */

@@ -312,6 +312,7 @@ export * from './innFurnishing.ts';
 export * from './starterTidy.ts';
 export * from './kitchenFixtures.ts';
 export * from './cellarFurnishing.ts';
+export * from './cellarSprouts.ts';
 export * from './rodUpgrades.ts';
 export * from './pickUpgrades.ts';
 export * from './mineGear.ts';

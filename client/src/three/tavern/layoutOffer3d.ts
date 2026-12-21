@@ -17,15 +17,36 @@ export const LAYOUT_OFFER_TEXT = {
   done: { rearrange: 'Your tavern is set up anew.' },
 } as const;
 
+/** R21-LAYOUT-1a: the cellar stairs card (an apart tavern made before the stairs). 'Keep the side door' is never asked again; a close asks next visit. */
+export const STAIRS_OFFER_TEXT = {
+  title: 'Stairs behind the bar',
+  lead: 'Your cellar can open right behind the bar: one step from the taps instead of through the brewhouse.',
+  rearrange: 'Move the stairs',
+  rearrangeSub: 'The cellar door becomes a stair arch behind the bar. Anything standing at its foot moves aside or goes to your bag.',
+  keep: 'Keep the side door',
+  keepSub: 'The cellar stays behind the door in the brewhouse.',
+  done: 'The cellar stairs are behind your bar now.',
+} as const;
+
 let asking = false;
 
 /** On entering the tavern: asks when the offer stands; after a choice calls `reopen` with the new room (the room switch redraws it). */
 export async function maybeAskLayout(o: { api: GameAPI; ui: HTMLElement; toast: Toast; reopen: (room: Room) => Promise<void> }): Promise<void> {
-  if (asking || !(await o.api.tavernLayoutOffer())) return;
+  if (asking) return;
+  const kind = await o.api.tavernLayoutOffer();
+  if (!kind) return;
   asking = true;
-  const mode = await ask(o.ui);
+  const answer = await ask(o.ui, kind === 'stairs' ? STAIRS_OFFER_TEXT : LAYOUT_OFFER_TEXT);
   asking = false;
-  if (!mode) return;
+  if (!answer) return;
+  if (kind === 'stairs') {
+    const room = await o.api.chooseTavernLayout(answer === 'rearrange' ? 'stairs' : 'sidedoor');
+    if (!room) return;
+    if (answer === 'rearrange') o.toast(STAIRS_OFFER_TEXT.done);
+    await o.reopen(room);
+    return;
+  }
+  const mode = answer;
   const bagBefore = (await o.api.getInventory()).furniture;
   const room = await o.api.chooseTavernLayout(mode);
   if (!room) return;
@@ -35,8 +56,9 @@ export async function maybeAskLayout(o: { api: GameAPI; ui: HTMLElement; toast: 
   await o.reopen(room);
 }
 
-function ask(parent: HTMLElement): Promise<'rearrange' | 'keep' | null> {
-  const t = LAYOUT_OFFER_TEXT;
+type OfferText = { title: string; lead: string; rearrange: string; rearrangeSub: string; keep: string; keepSub: string };
+
+function ask(parent: HTMLElement, t: OfferText): Promise<'rearrange' | 'keep' | null> {
   return new Promise((resolve) => {
     const shade = el('div', 'confirm-shade');
     const box = el('div', 'ui-panel confirm-panel layout-offer');

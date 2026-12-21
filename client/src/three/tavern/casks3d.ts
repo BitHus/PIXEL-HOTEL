@@ -3,7 +3,7 @@
 // watch them ripen (fresh, vintage, reserve in a cellar of level 2+), collect them. Every button is one GameAPI call (fillCask,
 // collectCask); the panel draws the tavern view the store read. cellarPlace() is the cellar's Place3d: racks first, then seats.
 import type * as THREE from 'three';
-import { CASK_REACH_PX, caskSlotsOf, tapCapOf, getDrinkType, getFurnitureType, getMaterialType, type FurnitureItem, type GameAPI, type Point } from '@pixel-hotel/shared';
+import { CASK_REACH_PX, caskSlotsOf, caskTier, tapCapOf, getDrinkType, getFurnitureType, getMaterialType, type FurnitureItem, type GameAPI, type Point } from '@pixel-hotel/shared';
 import { createCaskPanel } from '../../ui/caskPanel.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -13,6 +13,7 @@ import type { Place3d } from '../game/places3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { caskTapHint } from './tapCarry.ts';
+import { CaskLabels3d, caskLabelSpots } from './caskLabels3d.ts';
 import type { TavernStore } from './tavernStore.ts';
 
 export interface Casks3dHooks {
@@ -96,7 +97,17 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
   const sync = (): void => {
     panel.update(store.view.casks, store.inv.materials, store.view.caskCaps, caskSlotsOf(store.skills));
   };
+  // R21-CELLAR-1a: a stage label on every filled cask (caskLabels3d.ts), redrawn on a store change and about once a second.
+  const labels = new CaskLabels3d(h.room.group);
+  const syncLabels = (): void => {
+    const here = h.room.room.id;
+    const racks = new Set(h.room.items.filter((i) => i.roomId === here && getFurnitureType(i.typeId).casks === true).map((i) => i.uid));
+    const now = Date.now();
+    const filled = racks.size === 0 ? [] : store.view.casks.map((c) => ({ rackUid: c.rackUid, slot: c.slot, tier: caskTier(c, now, store.view.caskCaps[c.rackUid] ?? 'vintage', store.skills) }));
+    labels.sync(caskLabelSpots(filled, racks, caskSlotsOf(store.skills)), (uid) => h.room.topOf(uid));
+  };
   store.onChange(() => {
+    syncLabels();
     if (panels.open === 'casks') sync();
   });
 
@@ -130,6 +141,7 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
     tapRack,
     sync,
     tick() {
+      syncLabels();
       if (panels.open === 'casks') panel.tick();
     },
     cellarPlace(fallback) {

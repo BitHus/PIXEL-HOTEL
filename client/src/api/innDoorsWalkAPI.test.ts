@@ -45,14 +45,18 @@ async function walkAllDoors(api: Api): Promise<string[]> {
       const left = { x: d.doorway.x - 20, y: d.spot.y - 8 };
       const right = { x: d.doorway.x + d.doorway.w + 20, y: d.spot.y - 8 };
       const lonely = (p: { x: number }) => doors.every((o) => o.id === d.id || Math.abs(o.spot.x + o.spot.w / 2 - p.x) > 96);
-      if (lonely(left)) aims.push(left);
+      // R21-LAYOUT-1a: the cellar stairs behind the bar answer only on the arch itself (never the stair foot or the wall beside: the taps).
+      if (d.stairs) aims.splice(0, 1);
+      else if (d.side === 'west') { /* a west door: no wall beside it in the band */ }
+      else if (lonely(left)) aims.push(left);
       else if (lonely(right)) aims.push(right);
       for (const aim of aims) {
         const rs = await api.enterRoom(id);
         const tag = `${kind} ${d.id} aim ${aim.x},${aim.y}`;
         if (doorGoalAt(rs.room, aim) !== d.id) bad.push(`${tag}: doorGoalAt`);
         const goal = doorWalkGoal(rs.room, aim);
-        if (walkDoorGoal(rs.room, goal, true, true) !== d.id) bad.push(`${tag}: the walk goal is no door`);
+        // (the stairs: the 3D tap walks to the spot itself, places3d walkToDoor; the frozen 2D goal rule never sees a stairs door)
+        if (!d.stairs && walkDoorGoal(rs.room, goal, true, true) !== d.id) bad.push(`${tag}: the walk goal is no door`);
         const path = await api.walk(goal);
         const end = path?.[path.length - 1];
         if (!end) bad.push(`${tag}: no path from ${rs.avatars[0]?.x},${rs.avatars[0]?.y}`);
@@ -67,7 +71,8 @@ async function walkAllDoors(api: Api): Promise<string[]> {
       const me = trip.avatars[0]!;
       const at = `${kind} ${d.id} -> ${trip.room.kind} at ${me.x},${me.y}`;
       if (doorAt(trip.room, cellOf(me)) !== null) bad.push(`${at}: arrived on a door spot`);
-      if (doorTapAt(trip.room, me) === null) bad.push(`${at}: arrived away from the door`);
+      const upStairs = innDoorSpots(trip.room).some((o) => o.stairs === true && o.id === 'tavern_to_cellar' && trip.room.kind === 'shop');
+      if (!upStairs && doorTapAt(trip.room, me) === null) bad.push(`${at}: arrived away from the door`);
       if (me.state !== 'idle') bad.push(`${at}: arrived walking`);
       if (!(await api.walk({ x: me.x, y: me.y + 64 }))) bad.push(`${at}: cannot step away from the arrival`);
     }
