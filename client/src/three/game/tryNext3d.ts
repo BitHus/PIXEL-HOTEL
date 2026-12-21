@@ -11,6 +11,7 @@ import { pixelIcon, type IconName } from '../../ui/pixelIcons.ts';
 import { renderedIcon } from '../../ui/tabIcons.ts';
 import { furnitureIconUrl } from '../../ui/itemIcon.ts';
 import { HUD_ICON, type HudIcon } from '../core/hudIcons.ts';
+import { seedBarrowRoute, worldsPanel } from '../square/worldsRoute.ts';
 import './tryNext3d.css';
 
 // Match each goal to the picture on its menu tile or the station in the catalog.
@@ -36,6 +37,7 @@ export interface TryNext3dHooks {
   addToMenu(icon: HudIcon, label: string, title: string, on: () => void): HTMLButtonElement;
   /** Opens the tavern's commission board. */
   openCommissions(): void;
+  seedWalk?(title: string): (() => void) | undefined;
 }
 
 // T14-2: exclude hidden farm goals before ranking so another goal can fill the third slot.
@@ -88,6 +90,7 @@ export function setupTryNext3d(h: TryNext3dHooks) {
     } else if (g.go === 'land') {
       goToLand({ panels, toast, landDoor: landDoor() }, g.loop === 'plant' ? 'then punch the ripe plants' : 'then plant your seeds');
     } else if (g.go === 'square') {
+      if (worldsPanel() === 'townMap') return panels.show('townMap');
       // T14-2: the Seed Barrow stands on the castle square, out of the tavern's front door.
       panels.close();
       toast("Leave through the front door of your tavern. Buy seeds at the Seed Barrow in the castle square.");
@@ -125,11 +128,15 @@ export function setupTryNext3d(h: TryNext3dHooks) {
         title.append(goalIcon(g.loop), g.title);
         text.append(title, el('div', 'tn-why', g.why));
         const directions = g.go === 'tavern' || g.go === 'square' || (g.go === 'land' && landDoor());
-        const label = directions ? 'Where?' : g.go === 'travel' || g.go === 'land' ? 'Map' : 'Open';
+        const supply = g.go === 'square' && g.loop === 'supply';
+        const seeds = supply ? seedBarrowRoute(inv.materials) : undefined;
+        const walk = seeds ?? (supply ? h.seedWalk?.(g.title) : undefined);
+        const label = seeds ? 'Walk to seeds' : walk ? 'Walk to door' : supply && worldsPanel() === 'townMap' ? 'Map' : directions ? 'Where?' : g.go === 'travel' || g.go === 'land' ? 'Map' : 'Open';
         const b = el('button', 'btn small tn-go', label);
         b.type = 'button';
+        if (walk) b.style.cssText = 'max-width:92px;height:auto;white-space:normal;overflow-wrap:anywhere';
         b.setAttribute('aria-label', `${label} — ${g.title}`);
-        b.addEventListener('click', () => go(g));
+        b.addEventListener('click', walk ?? (() => go(g)));
         row.append(text, b);
         return row;
       }),

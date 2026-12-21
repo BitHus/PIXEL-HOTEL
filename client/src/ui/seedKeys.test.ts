@@ -25,6 +25,7 @@ class Part extends EventTarget {
     return this.all().find(n => n.closest(section!) && n.dataset.seed === id!.split('"')[1]);
   }
   focus() { if (!this.disabled) active = this; }
+  scrollIntoView() {}
   click() { if (!this.disabled) this.dispatchEvent(new Event('click')); }
   remove() {
     if (this.contains(active)) active = body;
@@ -120,11 +121,11 @@ it.each(['Escape', 'Cancel', 'Buy 5 for 10', 'Buy 1 for 2'])('restores focus aft
     } },
     walkToTavernDoor: walk,
   } as unknown as StallPanelHooks);
-  await panel.open('seed_barrow');
+  await panel.open('seed_barrow', 'turnip_seed');
   const root = panel.el as unknown as Part;
   const seed = () => root.querySelector('.stall-all [data-seed="turnip_seed"]')!;
   const original = seed();
-  original.focus();
+  expect(active).toBe(original);
   original.click();
   press('Enter', true);
   expect(body.contains(active)).toBe(true);

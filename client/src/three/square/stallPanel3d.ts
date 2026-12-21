@@ -55,7 +55,7 @@ export interface StallPanelHooks {
 }
 
 export interface StallPanel {
-  open(id: StallId): Promise<void>;
+  open(id: StallId, seed?: string): Promise<void>;
   readonly el: HTMLElement;
 }
 
@@ -288,14 +288,19 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
 
   return {
     el: shell.el,
-    async open(id) {
-      visit++;
+    async open(id, seed) {
+      const started = ++visit;
       shell.strip.replaceChildren();
       current = id;
       query = '';
       shell.body.replaceChildren();
       h.panels.show('stall');
       await draw();
+      if (seed && id === 'seed_barrow' && started === visit && h.panels.open === 'stall') {
+        const target = shell.body.querySelector<HTMLButtonElement>(`.stall-all [data-seed="${seed}"]`);
+        target?.focus({ preventScroll: true });
+        target?.scrollIntoView({ block: 'center' });
+      }
     },
   };
 }

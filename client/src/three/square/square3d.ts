@@ -179,7 +179,11 @@ export function setupSquare3d(h: Square3dHooks) {
   });
 
   // TOWN MAP slice 1: on the square the Worlds button opens the town map; a pin walks there.
-  setWorldsRoute(() => scene !== null);
+  setWorldsRoute(() => scene !== null, seed => {
+    if (!scene || h.panels.open !== 'trynext') return;
+    h.panels.close();
+    void talk('seed_barrow', seed);
+  });
   const townMap = createTownMap3d({
     ui: h.ui,
     panels: h.panels,
@@ -223,8 +227,9 @@ export function setupSquare3d(h: Square3dHooks) {
     return !!h.goPark && h.park?.() === true;
   }
 
-  function walkThen(to: Point, then: (() => void) | null): void {
+  function walkThen(to: Point, then: (() => void) | null, valid?: () => boolean): void {
     void api.walk(to).then((path) => {
+      if (valid && !valid()) return;
       if (!path) return toast('There is no way there.');
       if (path.length <= 1) return then?.();
       me.follow(path, then, true);
@@ -232,17 +237,22 @@ export function setupSquare3d(h: Square3dHooks) {
   }
 
   /** Talk to a stall: walk to the front of its counter, the seller waves, then its panel (or the setting-up line). */
-  async function talk(id: StallId): Promise<void> {
+  async function talk(id: StallId, seed?: string): Promise<void> {
     const s = getStall(id);
     const front = stallFront(id);
     if (!s || !front) return;
+    const here = scene, route = me.c.route;
+    const active = () => here === scene && !h.panels.open;
+    const current = () => active() && route === me.c.route;
     const v = (await api.getSquare()).stalls.find((x) => x.id === id);
+    if (seed && !current()) return;
     walkThen(front, () => {
+      if (seed && !active()) return;
       me.c.face(YAW.up);
       stalls?.greet(id);
       if (!v?.open) return toast(`${s.sign}: ${s.seller.name} is still setting up. Opens soon.`);
-      void panel.open(id);
-    });
+      void panel.open(id, seed);
+    }, seed ? current : undefined);
   }
 
   /** BIG-ALL-6 THE EVENT STALL (the festival's own booth while its event stall is open): the booth of this visit, null = none. */

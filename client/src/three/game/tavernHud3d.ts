@@ -34,6 +34,8 @@ import { readyFlags, readyTitle } from '../core/readyBadge.ts';
 import { setupMidwinter3d } from './midwinter3d.ts';
 import { WORLD_MODE_KEY, landDoorOn, worldModeOf } from './oneWorld.ts';
 import { goToLand, setupTryNext3d } from './tryNext3d.ts';
+import { seedDoor } from './seedDoor.ts';
+import { squareEnabled } from '../square/squareFlag.ts';
 import { setupPondPanel3d } from '../realm/pondPanel3d.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
 import { worldsPanel } from '../square/worldsRoute.ts';
@@ -125,7 +127,32 @@ export async function setupTavernHud3d(h: TavernHud3dHooks) {
   setupPondPanel3d({ api, ui, panels, toast, addToMenu: hud.addToMenu, bagChanged: h.bagChanged });
   const oneWorld = worldModeOf(new URLSearchParams(pageSearch()).get('world'), storage.get(WORLD_MODE_KEY)) === 'one';
   const landDoor = landDoorOn(oneWorld ? 'one' : 'worlds');
-  setupTryNext3d({ api, ui, panels, toast, oneWorld, landDoor, addToMenu: hud.addToMenu, openCommissions: () => void tavern.openCommissions() });
+  setupTryNext3d({ api, ui, panels, toast, oneWorld, landDoor, addToMenu: hud.addToMenu, openCommissions: () => void tavern.openCommissions(),
+    seedWalk(title) {
+      const { view, me } = h;
+      const roomId = view.room.id;
+      const ready = () => squareEnabled() && !ui.classList.contains('away-from-tavern')
+        && !ui.querySelector('.build-frame:not([hidden])')
+        && !document.body.classList.contains('in-realm3d') && roomId === view.room.id
+        && !me.c.walking && !tavern.pour.control.waiting;
+      const target = () => ready() ? seedDoor(view.room, me.pos, tavern.store.view, tavern.store.inv.materials, title) : undefined;
+      if (!target()) return;
+      return () => {
+        if (panels.open !== 'trynext') return;
+        const mat = target();
+        if (!mat) return toast('Check your bag and finish serving first.');
+        panels.close();
+        const route = me.c.route;
+        const current = () => ready() && !panels.open && me.c.route === route;
+        const blocked = () => { if (current()) toast('There is no way to that door.'); };
+        void api.walk(mat).then(path => {
+          if (!current()) return;
+          if (!path) return blocked();
+          me.follow(path, null, true);
+        }, blocked);
+      };
+    },
+  });
   // WELCOME BACK CARD (2.4): after a gap of 2 h or more, one warm card of what happened; a line that can open something is a button.
   // UPDATE LETTER (owner 3 Dec): first, when a newer letter is waiting; the welcome card waits for it.
   // LF1: a save younger than a day gets the welcome letter instead of the update letters.

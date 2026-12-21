@@ -7,20 +7,25 @@ import type { Rank } from '@pixel-hotel/shared';
 import { el } from './dom.ts';
 import { rarityNameEl } from './rarityName.ts';
 import { gemImg } from './panelShell.ts';
+import { gemCrystalUrl } from './gemCrystal.ts';
+import { moneyWords } from './moneyWord.ts';
 import { pixelIcon, type IconName } from './pixelIcons.ts';
 import { TOAST_HOLD_MS, TOAST_RECHECK_MS, placeClear, type Rect } from './layers.ts';
 import { toastDropped, type ToastSource } from './toastSource.ts';
 
 /** The banner's look from its words (a pure view choice: the text is all the caller gives). good = gold edge, warn = crimson edge. */
-export function toastKind(text: string): { icon: IconName | 'gem'; tone: 'good' | 'warn' | 'info' } {
+export function toastKind(text: string): { icon: IconName | 'gem'; tone: 'good' | 'warn' | 'info'; reward?: number } {
   const t = text.toLowerCase();
   if (t.startsWith('caught: ')) return { icon: 'star', tone: 'good' };
   if (/no enemy|enemy in reach/.test(t)) return { icon: 'sword', tone: 'info' }; // S-19: a miss in a fight is not a book
   // T15-3: a cheer is never an error ("House mark: Full House! +10 xp" matched 'full' and showed the red X).
   if (/full house|house mark|cheers|\+\d+ xp/.test(t)) return { icon: 'star', tone: 'good' };
   if (/not enough|cannot|can't|nothing|refused|too |no .* left|need more|you need|full|blocked|not grown|opens at/.test(t)) return { icon: 'refused', tone: 'warn' };
-  if (/gem/.test(t)) return { icon: 'gem', tone: 'good' };
-  if (/gold|sold|coin/.test(t)) return { icon: 'coin', tone: 'good' };
+  // Only these five reward messages report a gem grant. Gold, sale and price notices keep their own icons.
+  const grant = /^(?:book reward|quest done|job done|commission done|guide): \+([1-9]\d*) (\w+)\b/.exec(t);
+  if (grant && grant[2] === moneyWords()) return { icon: 'gem', tone: 'good', reward: Number(grant[1]) };
+  if (/\bgems?\b/.test(t)) return { icon: 'gem', tone: 'good' };
+  if (/\b(?:gold|sold|coins?)\b/.test(t)) return { icon: 'coin', tone: 'good' };
   if (/book|recipe/.test(t)) return { icon: 'book', tone: 'good' };
   if (/level|unlocked|new /.test(t)) return { icon: 'level', tone: 'good' };
   return { icon: 'journal', tone: 'info' };
@@ -231,6 +236,7 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
     // (toastLane3d.css .toast-long.toast-chip) so the line is never cut with '...'.
     box.className = `ui-hud toast toast-${kind.tone}${action ? ' toast-chip' : ''}${action && text.length > TOAST_CHIP_LONG ? ' toast-long' : ''}`;
     const icon = kind.icon === 'gem' ? gemImg() : pixelIcon(kind.icon);
+    if (kind.reward) icon.setAttribute('src', gemCrystalUrl(kind.reward));
     icon.classList.add('toast-icon');
     const words = el('span', 'toast-text');
     words.append(...toastNodes(input));
