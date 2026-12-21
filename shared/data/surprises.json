@@ -1,0 +1,50 @@
+{
+  "sources": [
+    { "id": "tavern_pouch", "carrier": "pouch", "mode": "tavern", "theme": "last_call", "trigger": { "streak": 12, "firstAfterGuests": 5 }, "tiers": [ { "odds": [85, 14, 1, 0] } ] },
+    { "id": "night_crate", "carrier": "chest", "mode": "tavern", "theme": "last_call", "trigger": { "servedFor": [8, 14, 20] } },
+    { "id": "fish_chest", "carrier": "chest", "mode": "fish", "theme": "old_mooring", "trigger": { "perCast": 0.0333 }, "tiers": [ { "odds": [60, 28, 10, 2] } ] },
+    { "id": "mine_pouch", "carrier": "pouch", "mode": "mine", "theme": "lodestar", "trigger": { "ore": 0.0357, "stone": 0.025, "capPerFloor": 2, "firstWithinOre": 12 }, "tiers": [ { "depthTo": 3, "odds": [82, 16, 2, 0] }, { "depthTo": 7, "odds": [70, 23, 6, 1] }, { "depthTo": 10, "odds": [58, 28, 11, 3] } ] },
+    { "id": "run_chest", "carrier": "chest", "mode": "crypt", "theme": "gravewarden", "trigger": { "everyRun": true }, "outcomes": { "fell_1": [100, 0, 0, 0], "left_1": [80, 18, 2, 0], "left_2": [55, 35, 9, 1], "boss": [0, 50, 42, 8] } },
+    { "id": "seed_pouch", "carrier": "pouch", "mode": "farm", "theme": "seedkeeper", "trigger": { "perFoodHarvest": 0.0125 }, "tiers": [ { "odds": [88, 11, 1, 0] } ] },
+    { "id": "splice_chest", "carrier": "chest", "mode": "farm", "theme": "seedkeeper", "trigger": { "firstSplice": true }, "fixedTier": "silver" },
+    { "id": "buried_chest", "carrier": "chest", "mode": "realm", "theme": "groundbreaker", "trigger": { "perPlot": 0.1667 }, "tiers": [ { "odds": [70, 22, 7, 1] } ] }
+  ],
+  "themes": {
+    "last_call": { "mode": "tavern", "name": "Last Call", "decor": ["mug_shelf", "keg_rack", "menu_board"], "pieces": [
+      { "id": "bar_towel", "name": "Bar towel", "slot": "hand", "tier": "bronze" },
+      { "id": "cellarmans_cap", "name": "Cellarman's cap", "slot": "hat", "tier": "silver" },
+      { "id": "cask_stave_apron", "name": "Cask-stave apron", "slot": "outer", "tier": "silver" },
+      { "id": "spigot_key_necklace", "name": "Spigot-key necklace", "slot": "face", "tier": "gold" },
+      { "id": "last_orders_bell", "name": "Last-orders bell", "slot": "back", "tier": "diamond" } ] },
+    "old_mooring": { "mode": "fish", "name": "Old Mooring", "decor": ["fishing_net", "mounted_fish", "shell_lamp"], "pieces": [
+      { "id": "mooring_net", "name": "Mooring net", "slot": "hand", "tier": "bronze" },
+      { "id": "oilskin_slicker", "name": "Oilskin slicker", "slot": "outer", "tier": "silver" },
+      { "id": "wader_boots", "name": "Wader boots", "slot": "shoes", "tier": "silver" },
+      { "id": "lanternfish_hood", "name": "Lanternfish hood", "slot": "hat", "tier": "gold" },
+      { "id": "pearlscale_mantle", "name": "Pearlscale mantle", "slot": "back", "tier": "diamond" } ] },
+    "lodestar": { "mode": "mine", "name": "Lodestar", "decor": ["crate", "barrel", "curio_shelf"], "pieces": [
+      { "id": "grit_kerchief", "name": "Grit kerchief", "slot": "face", "tier": "bronze" },
+      { "id": "candle_brim_helm", "name": "Candle-brim helm", "slot": "hat", "tier": "silver" },
+      { "id": "ore_sling_pack", "name": "Ore-sling pack", "slot": "back", "tier": "silver" },
+      { "id": "geode_pauldrons", "name": "Geode pauldrons", "slot": "outer", "tier": "gold" },
+      { "id": "starseam_lantern", "name": "Starseam lantern", "slot": "hand", "tier": "diamond" } ] },
+    "gravewarden": { "mode": "crypt", "name": "Gravewarden", "decor": ["skull_lamp", "wall_torch", "skull_trophy"], "pieces": [
+      { "id": "tallow_lantern", "name": "Tallow lantern", "slot": "hand", "tier": "bronze" },
+      { "id": "wardens_cowl", "name": "Warden's cowl", "slot": "hat", "tier": "silver" },
+      { "id": "ashcloth_wraps", "name": "Ashcloth wraps", "slot": "shoes", "tier": "silver" },
+      { "id": "hollow_mask", "name": "Hollow mask", "slot": "face", "tier": "gold" },
+      { "id": "vigil_cloak", "name": "Vigil cloak", "slot": "back", "tier": "diamond" } ] },
+    "seedkeeper": { "mode": "farm", "name": "Seedkeeper", "decor": ["scarecrow", "straw_bale", "farm_barrel"], "pieces": [
+      { "id": "mud_clogs", "name": "Mud clogs", "slot": "shoes", "tier": "bronze" },
+      { "id": "sprout_bonnet", "name": "Sprout bonnet", "slot": "hat", "tier": "silver" },
+      { "id": "burlap_pinafore", "name": "Burlap pinafore", "slot": "outer", "tier": "silver" },
+      { "id": "beanstalk_sash", "name": "Beanstalk sash", "slot": "back", "tier": "gold" },
+      { "id": "harvest_moon_sickle", "name": "Harvest-moon sickle", "slot": "hand", "tier": "diamond" } ] },
+    "groundbreaker": { "mode": "realm", "name": "Groundbreaker", "decor": ["shard_lantern", "jewel_plinth", "curio_shelf"], "pieces": [
+      { "id": "root_twine_boots", "name": "Root-twine boots", "slot": "shoes", "tier": "bronze" },
+      { "id": "mole_goggles", "name": "Mole goggles", "slot": "face", "tier": "silver" },
+      { "id": "spade_pack", "name": "Spade pack", "slot": "back", "tier": "silver" },
+      { "id": "sod_cap", "name": "Sod cap", "slot": "hat", "tier": "gold" },
+      { "id": "skyroot_cloak", "name": "Skyroot cloak", "slot": "outer", "tier": "diamond" } ] }
+  }
+}
