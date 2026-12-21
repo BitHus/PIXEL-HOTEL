@@ -60,7 +60,7 @@ import { OreCart3d } from './oreCart3d.ts';
 import { MineFinds3d } from './mineFinds3d.ts';
 import { createMineDepth3d } from './mineDepth3d.ts';
 import { canProspect, prospectNote } from './prospect.ts';
-import { forgeHint } from './forgeHint.ts';
+import { barLeadNote, forgeHint } from './forgeHint.ts';
 import { cryptTripBag } from '../crypt/cryptLoot.ts';
 import { lanternPlan } from './lanternPlan.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
@@ -869,6 +869,8 @@ export function setupMine3d(h: Mine3dHooks) {
     if (pair) notes.push(pair);
     const hint = await forgeHint(result.banked, stageOpen('workshop'), () => api.getPlayer());
     if (hint) notes.push(hint);
+    const lead = await barLeadNote(result.banked, stageOpen('workshop'), () => api.getPlayer());
+    if (lead) notes.push(lead);
     // 19 DEC C: a cave visit's card ends with tomorrow's seam (same for everyone), a calm reason to come back.
     const tomorrow = run?.dig?.cave && run.seam ? seamTomorrowLine(Date.now()) : null;
     if (tomorrow) notes.push(tomorrow);
