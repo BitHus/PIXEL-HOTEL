@@ -7,6 +7,7 @@
 // later). "New!" marks what was first seen since the Book was last opened.
 
 import {
+  bookFinds,
   jewelBook,
   legendaryRoad,
   workRuleCards,
@@ -90,6 +91,7 @@ import {
 import './bookTrophies.css';
 import './bookSilhouette.css';
 import { discoverySheet, knownMixes, mixChecklist, relatedMixes } from './bookMixes.ts';
+import { FINDS_INFO, findsSets } from './bookFindsView.ts';
 import './bookChase.css';
 import './bookMixes.css';
 import { landCardFacts, landCardStatus } from './bookLandText.ts';
@@ -129,7 +131,7 @@ export interface BookPanelOptions {
 const TREASURE_REFUSED = 'Only a treasure you still have (in the bag, on a plinth or in a room) can go on your card.';
 
 /** G4 REGULARS: an extra Book view (no rewards, not in the Book percent): the six locals, met or not. */
-type BookView = BookTab | 'regulars' | 'land' | 'trophies' | 'works' | 'jewels';
+type BookView = BookTab | 'regulars' | 'land' | 'trophies' | 'works' | 'jewels' | 'finds';
 
 /** LW13: one picture per land group (placeholders from the house icon set until the artist draws each entry). */
 const LAND_ICONS: Record<LandGroup, IconName> = { landmark: 'map', wild: 'sprout', find: 'shovel', critter: 'sprout', weather: 'look' };
@@ -290,11 +292,11 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     });
   };
   /** The sheet's head: the icon, the name in its rank colour. */
-  const sheetHead = (url: string, name: string, id: string, rank: BookEntry['rank'] | null): HTMLElement => {
+  const sheetHead = (url: string, name: string, id: string, rank: BookEntry['rank'] | null, seen = true): HTMLElement => {
     const h = el('div', 'book-sheet-head');
     const n = rank ? rankName('div', 'book-name', name, id) : el('div', 'book-name', name);
     if (rank) setRank(n, id, rank);
-    h.append(icon(url, true), n);
+    h.append(icon(url, seen), n);
     return h;
   };
   const factList = (facts: readonly BookFact[]): HTMLElement => {
@@ -612,6 +614,23 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     mark(tab);
   };
 
+  // ---------- SURPRISE LADDER V7: the Finds page (shared bookFinds.ts, drawn by bookFindsView.ts); no percent, no reward ----------
+  const drawFinds = (p: Player): void => {
+    head.replaceChildren(el('div', 'catalog-name', 'Finds'), el('div', 'panel-info', FINDS_INFO));
+    grid.replaceChildren(...findsSets(bookFinds(p), {
+      icon,
+      nameOf: nameOfItem,
+      sheetHead: (url, name, seen) => sheetHead(url, name, name, null, seen),
+      factList,
+      // The sheet takes the lower half of the panel: the tapped cell scrolls clear of it.
+      tappable(c, key, build) {
+        tappable(c, key, build);
+        c.addEventListener('click', () => c.scrollIntoView({ block: 'nearest' }));
+      },
+    }));
+    mark(tab);
+  };
+
   const drawRegulars = (p: Player): void => {
     const line = el('div', 'book-progress');
     line.append(el('span', 'book-found', `${regularsMet(p.seen)} / ${REGULARS.length} met`));
@@ -768,6 +787,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     cards.clear();
     grid.classList.toggle('trophy-list', tab === 'trophies');
     grid.classList.toggle('works-list', tab === 'works');
+    grid.classList.toggle('finds-list', tab === 'finds');
     if (tab === 'trophies') {
       drawTrophies();
       return keepSheet();
@@ -778,6 +798,10 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     }
     if (tab === 'jewels') {
       drawJewels(p);
+      return keepSheet();
+    }
+    if (tab === 'finds') {
+      drawFinds(p);
       return keepSheet();
     }
     if (tab === 'regulars') {
@@ -836,7 +860,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
   const mark = tabBar(
     shell.tabs,
     // TESTER 19 DEC R3 L2: Jewels right after Blocks (at the end of the row it sat far off a phone screen).
-    [...BOOK_TABS.flatMap((t): (readonly [BookView, IconName, string])[] => (t === 'blocks' ? [[t, TAB_ICONS[t], BOOK_TAB_NAMES[t]], ['jewels', 'gem-small', 'Jewels']] : [[t, TAB_ICONS[t], BOOK_TAB_NAMES[t]]])), ...(opts.land ? [['land', 'map', LAND_TAB_NAME] as const] : []), ...(opts.trophies ? [['trophies', 'level', 'Trophies'] as const] : []), ['works', 'board', 'Block works'] as const, ['regulars', 'heart', 'Regulars'] as const],
+    [...BOOK_TABS.flatMap((t): (readonly [BookView, IconName, string])[] => (t === 'blocks' ? [[t, TAB_ICONS[t], BOOK_TAB_NAMES[t]], ['jewels', 'gem-small', 'Jewels'], ...(bookFinds({ seen: {}, wardrobe: {} }).length > 0 ? [['finds', 'surprise_chest_gold', 'Finds'] as const] : [])] : [[t, TAB_ICONS[t], BOOK_TAB_NAMES[t]]])), ...(opts.land ? [['land', 'map', LAND_TAB_NAME] as const] : []), ...(opts.trophies ? [['trophies', 'level', 'Trophies'] as const] : []), ['works', 'board', 'Block works'] as const, ['regulars', 'heart', 'Regulars'] as const],
     (t) => {
       tab = t;
       closeSheet();

@@ -13,6 +13,9 @@ import type { DungeonRun } from './dungeon/run.ts';
 
 export const surpriseSeenKey = (mode: SurpriseMode): string => `surprise:${mode}`;
 
+/** V7: opened containers per source and tier, for the Book's Finds page (bookFinds.ts; no Book entry of its own, no SAVE field). */
+export const surpriseTierSeenKey = (source: SurpriseSourceId, tier: SurpriseTier): string => `surprise:${source}:${tier}`;
+
 /** True while the player never opened a container of this mode. */
 export const firstSurprisePending = (seen: SeenMap, mode: SurpriseMode): boolean => seenCount(seen, surpriseSeenKey(mode)) === 0;
 
@@ -43,7 +46,7 @@ export function grantSurprise(state: GameState, s: { source: SurpriseSourceId; t
   }
   const paid =
     applyChange(state, { reason: 'pickup', materials, ...(addClothing.length > 0 ? { addClothing } : {}), ...(addFurniture.length > 0 ? { addFurniture } : {}), note: `surprise ${s.source} ${s.tier}` }, at) ?? state;
-  const next = { ...paid, player: { ...paid.player, seen: addSeen(paid.player.seen, surpriseSeenKey(src.mode), 1, at) } };
+  const next = { ...paid, player: { ...paid.player, seen: addSeen(addSeen(paid.player.seen, surpriseSeenKey(src.mode), 1, at), surpriseTierSeenKey(s.source, s.tier), 1, at) } };
   return { state: next, opened: { source: s.source, tier: s.tier, first, loot, seenBefore: loot.map((l) => l.item).filter((id) => isSeen(p.seen, id)), ownedBefore } };
 }
 
