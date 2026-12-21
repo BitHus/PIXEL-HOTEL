@@ -59,7 +59,7 @@ import type { DailyCryptView } from './dungeon/dailyRun.ts';
 import type { ShopGearId } from './gear.ts';
 import type { MineGearId } from './mineGear.ts';
 import type { GainList } from './gains.ts';
-import type { RunSurprise } from './surpriseGrant.ts';
+import type { GrantedSurprise, RunSurprise } from './surpriseGrant.ts';
 import type { PackFind } from './packs.ts';
 import type { BlockProblem } from './blocks.ts';
 import type { UndoCell } from './blockUndo.ts';
@@ -397,6 +397,10 @@ export interface FishUpdate {
   /** F-C WEEKLY WEIGH-IN (weighIn.ts): this week's target fish was landed: whether it is the week's best and the marks it newly passed
    *  (with what each paid). Absent for any other catch. */
   weighIn?: { best: boolean; bestG: number; marks: { id: 'bronze' | 'silver' | 'gold'; prize: string }[] };
+  /** SURPRISE LADDER V5 (fishChest.ts): the line brought up a chest instead of a catch (`caught` is null): opened and paid, as the card shows it. */
+  surprise?: GrantedSurprise;
+  /** V5: a chest was on the line and got away (missed, escaped): the casts it still waits for in this water (0 = gone). */
+  chestLeft?: number;
 }
 
 /**

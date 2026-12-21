@@ -42,6 +42,7 @@ import {
   seasonLookAt,
   skyAt,
   waterBiomeOf,
+  castFishChest,
   type FishConditions,
   type Face,
   type FishBait,
@@ -166,7 +167,7 @@ export const realmWaterApi = {
       h.commit(paid);
     }
     homeCast.set(h, !body.natural);
-    return s;
+    return castFishChest(s, h.fishChestMemo, 'realm', h.state.player.seen, h.rng); // SURPRISE LADDER V5 (fishChest.ts)
   },
 
   /** True when the running (or just finished) cast went into a made body. */

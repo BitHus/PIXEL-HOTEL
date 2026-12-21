@@ -4,7 +4,7 @@
 // pick at gold and diamond, then ONE theme roll (SURPRISE_THEME_ROLL). The odds sheet is computed from the SAME data,
 // so it cannot drift from the roll. Never gems, gold, tickets or tokens. Every trigger returns null and draws no
 // random number while the kill switch (SURPRISES_ENABLED or the source's switch) is off.
-// In play: V3 mine pouches (dungeon/minePouch.ts), V4 the crypt run chest (dungeon/runChest.ts); V5 fishing, V8 tavern and V9 land follow. surpriseGrant.ts
+// In play: V3 mine pouches (dungeon/minePouch.ts), V4 the crypt run chest (dungeon/runChest.ts), V5 the chest on the fishing line (fishChest.ts); V8 tavern and V9 land follow. surpriseGrant.ts
 // pays the loot through the ledger with an existing reason.
 
 import lootData from '../data/loot.json';

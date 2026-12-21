@@ -101,6 +101,8 @@ interface Wanderer {
 
 export function createFishWater() {
   const geo = shadowGeometry();
+  // V5 THE CHEST ON THE LINE: its shadow is a square (1 unit a side; the scale sets the size).
+  const boxGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   // THE fish (the one on this line).
   const mat = new THREE.MeshBasicMaterial({ color: SHADOW_COLOR.clone(), transparent: true, opacity: 0, depthWrite: false });
   const one = new THREE.Mesh(geo, mat);
@@ -176,8 +178,9 @@ export function createFishWater() {
       });
       amb.instanceMatrix.needsUpdate = true;
     },
-    /** Sets this cast's fish look: length (world units) and shimmer colour (null = a plain shadow). */
-    castLook(len: number, shimmerHex: string | null): void {
+    /** Sets this cast's fish look: length (world units) and shimmer colour (null = a plain shadow); `square` = a chest's shadow. */
+    castLook(len: number, shimmerHex: string | null, square = false): void {
+      one.geometry = square ? boxGeo : geo;
       one.scale.set(len, 1, len);
       shimmerOn = shimmerHex !== null;
       if (shimmerHex) shimmer.set(shimmerHex);
@@ -197,6 +200,7 @@ export function createFishWater() {
     },
     dispose(): void {
       geo.dispose();
+      boxGeo.dispose();
       mat.dispose();
       ambMat.dispose();
     },

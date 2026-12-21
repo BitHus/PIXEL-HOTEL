@@ -7,9 +7,9 @@
 // all hold (they react on the press and the release, not on a click). ✗ stops. The bar only shows;
 // the rules are in shared/src/fishing.ts and the session is run by lakeside/lakesideScreen.ts.
 
-import { FISH_BAR, FISH_REEL_FULL, type FishPhase, type Rank } from '@pixel-hotel/shared';
+import { FISH_BAR, FISH_REEL_FULL, type FishPhase, type Rank, type SurpriseTier } from '@pixel-hotel/shared';
 import { el, textButton, typing } from './dom.ts';
-import { pixelIcon } from './pixelIcons.ts';
+import { pixelIcon, type IconName } from './pixelIcons.ts';
 import { createFishSprite } from '../render/fishSprite.ts';
 import { setRank } from './rank.ts';
 
@@ -38,6 +38,9 @@ export interface FishBar {
   nibble(): void;
   /** FISHING 10 Dec: a small second line under the text ('' = hidden): the pond's Book tally while waiting, the kind of fight in the reel. */
   note(text: string): void;
+  /** SURPRISE LADDER V5: a chest of this tier is on the line (its picture rides the track, `reelText` replaces the reel line); null = a
+   *  fish again. A new show() clears it. */
+  chest(tier: SurpriseTier | null, reelText?: string): void;
 }
 
 const TEXT: Record<FishPhase, string> = {
@@ -69,6 +72,8 @@ export function createFishBar(parent: HTMLElement, hooks: FishBarHooks): FishBar
   const swimmer = createFishSprite(['orange', 'gold']);
   fish.appendChild(swimmer.el);
   let lastFishPos = -1;
+  let chestIcon: Element | null = null;
+  let chestText = '';
   track.append(box, fish);
   const meter = el('div', 'fish-meter');
   const fill = el('div', 'fish-fill');
@@ -125,12 +130,13 @@ export function createFishBar(parent: HTMLElement, hooks: FishBarHooks): FishBar
       root.hidden = !on;
       parent.classList.toggle('fishing', on);
       nibbling = false;
+      this.chest(null);
       if (!on) hold(false);
       if (on) this.set('wait', 'common');
     },
     set(phase, rank, reel, feedback) {
       if (phase !== 'wait') nibbling = false;
-      text.textContent = nibbling ? NIBBLE_TEXT : TEXT[phase];
+      text.textContent = nibbling ? NIBBLE_TEXT : phase === 'reel' && chestText ? chestText : TEXT[phase];
       root.dataset.phase = phase;
       const inReel = phase === 'reel' && reel !== undefined;
       track.hidden = !inReel;
@@ -161,6 +167,14 @@ export function createFishBar(parent: HTMLElement, hooks: FishBarHooks): FishBar
     nibble() {
       nibbling = true;
       if (root.dataset.phase === 'wait') text.textContent = NIBBLE_TEXT;
+    },
+    chest(tier, reelText = '') {
+      chestIcon?.remove();
+      chestIcon = tier ? pixelIcon(`surprise_chest_${tier}` as IconName) : null;
+      if (chestIcon) fish.appendChild(chestIcon);
+      swimmer.el.style.display = tier ? 'none' : '';
+      chestText = tier ? reelText : '';
+      root.classList.toggle('fish-chest', tier !== null);
     },
     note(t) {
       if (noteEl.textContent !== t) noteEl.textContent = t;

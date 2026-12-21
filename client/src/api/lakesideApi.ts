@@ -46,10 +46,16 @@ import {
   type LakesideView,
   type Point,
   hasTool,
+  castFishChest,
+  fishChestAfter,
+  landFishChest,
 } from '@pixel-hotel/shared';
 import { finitePoint } from './apiShared.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 import { realmWaterApi } from './realmWaterApi.ts';
+
+/** The water a chest that got away waits in (fishChest.ts): the park lake or the land. */
+const chestPlace = (h: LocalGameAPI): string => (h.inRealm ? 'realm' : 'lake');
 
 export const lakesideApi = {
   async getLakeside(h: LocalGameAPI): Promise<LakesideView> {
@@ -116,7 +122,10 @@ export const lakesideApi = {
       const cast = FISH_DEPTH_ENABLED && h.fishCastAt ? castWaterAt(h.fishCastAt, h.now()) : null;
       const s = newWaterSession('lake', h.rng, h.state.player.gear, bonusesOf(h.state.player), cast ? castPool(cast, pool) : pool);
       const lake = FISH_DEPTH_ENABLED ? lakeCastSession(s, cast, h.fishStreak) : s;
-      h.fish = bait ? { ...lake, bait: bait.dish } : lake; // BAIT KEPT (fishEscape.ts): remembered for a perfect escape
+      // SURPRISE LADDER V5: about one cast in 30 a chest is on the line instead of the catch (a remembered one comes back first; the
+      // land's water: realmWaterApi.bodySession).
+      const line = castFishChest(lake, h.fishChestMemo, 'lake', h.state.player.seen, h.rng);
+      h.fish = bait ? { ...line, bait: bait.dish } : line; // BAIT KEPT (fishEscape.ts): remembered for a perfect escape
     }
     return structuredClone(h.fish);
   },
@@ -131,8 +140,19 @@ export const lakesideApi = {
     let streak: number | undefined;
     let baitBack: string | undefined;
     let weighIn: FishUpdate['weighIn'];
+    let surprise: FishUpdate['surprise'];
+    let chestLeft: number | undefined;
     if (next.phase === 'done') {
       h.fish = null;
+      // SURPRISE LADDER V5: a landed chest opens at once (items only, through the ledger); one that got away waits for the next casts.
+      h.fishChestMemo = fishChestAfter(next, h.fishChestMemo, chestPlace(h));
+      if (next.chest && (next.outcome === 'missed' || next.outcome === 'escaped')) chestLeft = h.fishChestMemo?.left ?? 0;
+      const chest = landFishChest(h.state, next, h.rng, h.now());
+      if (chest) {
+        gains = gainsSince(h.state, chest.state);
+        h.commit(chest.state);
+        surprise = chest.opened;
+      }
       if (next.outcome === 'early') h.fishEarlyAt = h.now();
       // BAIT KEPT (fishEscape.ts): a perfect hook that got away gives the dish back (only what the cast used).
       const keep = baitKept(next);
@@ -148,7 +168,7 @@ export const lakesideApi = {
         h.fishStreak = nextStreak(h.fishStreak, next.outcome, next.quick === true);
         streak = h.fishStreak;
       }
-      if (next.outcome === 'caught') {
+      if (next.outcome === 'caught' && !next.chest) {
         const res = bankCatchResult(h.state, next, h.now(), h.rng, { noGems: h.inRealm, realm: h.inRealm }); // WG5: realm water pays no gems; LW2: the note marks a land catch
         if (res) {
           gains = gainsSince(h.state, res.state);
@@ -173,7 +193,7 @@ export const lakesideApi = {
         }
       }
     }
-    return { session: structuredClone(next), caught, gains, ...(pondRenown ? { pondRenown } : {}), ...(streak !== undefined ? { streak } : {}), ...(baitBack ? { baitBack } : {}), ...(weighIn ? { weighIn } : {}) };
+    return { session: structuredClone(next), caught, gains, ...(pondRenown ? { pondRenown } : {}), ...(streak !== undefined ? { streak } : {}), ...(baitBack ? { baitBack } : {}), ...(weighIn ? { weighIn } : {}), ...(surprise ? { surprise } : {}), ...(chestLeft !== undefined ? { chestLeft } : {}) };
   },
 
   async fishStop(h: LocalGameAPI): Promise<void> {

@@ -290,6 +290,7 @@ async function start(): Promise<void> {
     storage: storage3d,
     guideOn: () => progress?.guideOn() ?? true,
     enterRealm: async () => (realmRef ? realmRef.enter() : false),
+    surprise: (r) => (showSurprise ? showSurprise(r) : void earlySurprises.push(r)), // V5: the chest on the fishing line
     refresh: () => inventory.refresh(),
     placeTool: (kind, quiet) => {
       const held = inventory.placeTool(kind === 'lakeside' ? 'rod' : null);

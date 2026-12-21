@@ -17,7 +17,7 @@ import {
   configForChoice, SAVE_BACKUP_KEY, START_CROPS, applyChange, cleanChatText, createNewPlayer, pickUpItem, readSave,
   saveKey, saveSummary, arrangeState, hotbarToBag, moveSlot, toSaveText, type BookClaim, type TrophyRow, type QuestBoard, type SurveyBoard, type SkillsView, type GainList, type BarId, type GearId, type MineGearId,
   type PackOpenResult, type BlockResult, type ToyResult, type CastPlan, type FishBait, type ChopUpdate, type FishInput, type FishSession,
-  type FishUpdate, type LakesideView, type BookTab, type FarmView, type FoodId, type SeedId, type DungeonInput,
+  type FishUpdate, type FishChestMemo, type LakesideView, type BookTab, type FarmView, type FoodId, type SeedId, type DungeonInput,
   type DungeonRun, type DailyCryptView, type RunUpdate, type RunView, type ShopGearId, type MaterialId, type TavernClientEvent,
   type TavernEvent, type TavernView, type DrinkTier, type TavernWorld, type CaskView, type DrinkId, type MenuRowView, type BuyResult,
   type StyleKind, type WorldType, type ShowcaseView, type Rng, type NewPlayerChoice, type ServeResult, type SplicePreview,
@@ -551,6 +551,8 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   fishCastAt: Point | null = null;
   /** F2: lake catches in a row (not saved: a reload starts again). */
   fishStreak = 0;
+  /** SURPRISE LADDER V5: a chest that got away waits in its water for the next casts (fishChest.ts; not saved). */
+  fishChestMemo: FishChestMemo | null = null;
 
   lakesideView(): LakesideView { return lakesideApi.lakesideView(this); }
 
