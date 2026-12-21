@@ -359,12 +359,14 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
       const meta: HTMLElement[] = [has ? el('span', 'hub-owned', 'Owned') : priceTag(g.price, purse(g), 'gems', 'payGem')];
       if (n > 0) meta.push(el('span', 'hub-own', `Own ${n}`));
       if (!has && short > 0) meta.push(el('span', 'hub-short price-short', `Need ${moneyText(short)} more`));
+      const tryOn = g.kind === 'style' && !has ? (hooks.tryStyle?.() ?? null) : null;
       bar.set({
         picture: goodPicture(g),
         name: g.rank === null ? g.name : rankName('span', '', g.name, g.id),
         line: lineOf(g),
         meta,
         back: goBack,
+        second: tryOn && { label: 'Try it on', run: () => tryOn(...(g.id.split(':') as [StyleKind, string])) },
         action: has ? { label: 'Owned', run: () => undefined, off: true } : { label: 'Buy', run: () => buy(g), off: short > 0 },
       });
       return;

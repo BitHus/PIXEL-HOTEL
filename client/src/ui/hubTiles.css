@@ -292,6 +292,7 @@
 #ui .hub-info.no-acts .hub-info-acts { display: none; }
 #ui .hub-info-acts .btn { flex: 1 1 0; min-height: 44px; min-width: 44px; margin: 0; font-family: var(--font), sans-serif; white-space: nowrap; }
 #ui .hub-info-acts .hub-info-act { flex: 2 1 0; }
+#ui .hub-info-acts .hub-info-second { flex: 1.3 1 0; padding-inline: 6px; }
 #ui .hub-info-acts .btn:disabled { opacity: 0.55; }
 /* Wide panel: the buttons sit BESIDE the words, on one row. */
 @container hub-foot (min-width: 520px) {

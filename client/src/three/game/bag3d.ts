@@ -111,6 +111,7 @@ export async function setupBag3d(h: Bag3dHooks) {
         view.setRoom(r, it);
         h.roomRedrawn();
       }),
+    wear: (trial) => view.setTrial(trial),
     startPlacing: (id) => build.startPlacing(id),
   });
   inv = inventory;
