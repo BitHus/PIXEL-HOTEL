@@ -17,7 +17,8 @@ const DIR = 'art-src/ui-icons/charms-r1';
 const OLD = 'art-src/ui-icons/old/charms-r1';
 const ASSETS = 'client/src/assets';
 fs.mkdirSync(DIR, { recursive: true });
-const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+// PB_GPU=1: render on the GPU (lighter on a busy PC)
+const browser = await chromium.launch({ args: process.env.PB_GPU ? ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'] : ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));

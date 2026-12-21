@@ -423,32 +423,39 @@ HATS.lanternfish_hood = { hides: 'front', fallback: ['navy', 'cyan'], build: (f,
   f.ball('head', 0.085, b, 0, t + 0.39, lz + 0.26, 1, 1, 1, 2, { kind: 'glow' });
   for (const [x, yy, seed] of [[-0.16, 0.5, 84], [0.17, 0.44, 85]] as const) f.add('head', glintGeo(0.05, seed), 'white', x, t + yy, lz + 0.24, { kind: 'spark' });
 } };
-// silver (Lodestar, slate + butter, SHEEN): the CANDLE-BRIM HELM: an iron kettle helm with a wide brim (the outline) and three tallow
-// candles standing on it, each with a lit flame; ONE brass band round the crown (sheen).
-HATS.candle_brim_helm = { hides: 'front', fallback: ['slate', 'butter'], build: (f, a, b) => {
-  const { hw, hd } = dims(f);
-  const y = seat(f) + 0.03;
-  brim(f, a, 0.15, 0.045, -0.1, y);
-  slab(f, a, 0.02, y, y + 0.21, { r: dims(f).r + 0.02, top: 0.15, bot: 0.016, s: 2, kind: 'metal' }, -0.012);
-  slab(f, 'gold', 0.03, y + 0.022, y + 0.062, { kind: 'sheen' }, -0.012);
-  for (const [x, z] of [[-(hw + 0.07), 0.03], [hw + 0.07, 0.03], [0, hd + 0.075]] as const) {
-    f.box('head', 0.065, 0.13, 0.065, 'cream', x, y + 0.1, z, { r: 0.02, s: 0 });
-    f.spike('head', 0.065, 0.11, 0.065, b, x, y + 0.165, z, { kind: 'glow' });
+// silver (Lodestar, slate + butter, SHEEN): the CANDLE-BRIM HELM: an iron kettle helm pulled DOWN over the brow, a round dome that
+// follows the head, a wide brim low round it (the outline) and three tallow candles standing on the brim (front and both sides),
+// each with a lit flame; ONE brass band round the crown (sheen). ART PASS 22 Dec: the helm sat on top of the head like a tray.
+HATS.candle_brim_helm = { hides: 'front', fallback: ['slate', 'butter'], low: (f) => seat(f) - 0.03, build: (f, a, b) => {
+  const { hw, hd, t } = dims(f);
+  const y = seat(f) - 0.04;
+  // the brim slopes down and out like a kettle hat's (a flat one read as a tray)
+  slab(f, a, 0.12, y, y + 0.075, { r: 0.27, taperTop: 0.8, s: 1, rx: -0.07 }, -0.012);
+  slab(f, a, 0.022, y + 0.05, t + 0.16, { r: dims(f).r + 0.035, top: 0.26, bot: 0.016, s: 2, taperTop: 0.84, kind: 'metal' }, -0.012);
+  slab(f, 'gold', 0.034, y + 0.075, y + 0.118, { kind: 'sheen', taperTop: 0.97 }, -0.012);
+  for (const [x, z] of [[-(hw + 0.07), -0.02], [hw + 0.07, -0.02], [0, hd + 0.07]] as const) {
+    const cy = y + 0.05 - z * 0.07;
+    f.box('head', 0.07, 0.14, 0.07, 'cream', x, cy + 0.07, z, { r: 0.02, s: 0 });
+    f.spike('head', 0.075, 0.12, 0.075, b, x, cy + 0.14, z, { kind: 'glow' });
   }
 } };
-// silver (Gravewarden, dusk + silver, SHEEN): the WARDEN'S COWL: a deep dusk hood round the whole head with a tall point that leans
-// back over the crown (the outline), a mantle on the shoulders ending in two points on the chest; a silver band round the face opening (the sheen).
+// silver (Gravewarden, dusk + silver, SHEEN): the WARDEN'S COWL: a deep soft hood: a round dome over the crown that narrows to a
+// point leaning back (the outline), round cheeks that close in toward the chin, a lip of cloth hanging over the brow, a mantle on
+// the shoulders ending in two points on the chest; a silver brow band and a silver clasp at the throat (the sheen).
+// ART PASS 22 Dec: it was a square box with a hole; every part is rounder and the opening is an arch.
 HATS.wardens_cowl = { hides: 'all', fallback: ['dusk', 'silver'], build: (f, a, b) => {
-  const { hw, hd, t, d } = dims(f);
+  const { hd, t, w, d } = dims(f);
   const P = f.P;
-  slab(f, a, 0.05, t - 0.14, t + 0.1, { r: P.headR + 0.08, top: 0.18, bot: 0.03, s: 2, taperTop: 0.7 }, -0.03);
-  f.span('head', P.headW + 0.09, -0.01, t - 0.05, hd + 0.05, a, 0, -hd / 2 - 0.032, { r: 0.18, top: 0.08, bot: 0.06, s: 1 });
-  for (const sx of [-1, 1]) {
-    f.span('head', 0.1, -0.005, t - 0.08, d + 0.052, a, sx * (hw - 0.004), 0.002, { r: 0.05, top: 0.05, bot: 0.05, s: 1 });
-    f.spike('head', 0.15, 0.15, 0.04, a, sx * 0.12, -0.11, P.torsoD / 2 + 0.07, { rx: Math.PI });
-    f.add('head', flatPoly([[-0.018, 0.03], [0.018, 0.03], [0.018, t - 0.15], [-0.018, t - 0.15]]), b, sx * (hw - 0.004), 0, (d + 0.052) / 2 + 0.004, { kind: 'sheen' });
-  }
-  f.spike('head', 0.34, 0.4, 0.3, a, 0, t + 0.04, -0.07, { rx: -0.5 });
-  f.box('head', P.headW - 0.06, 0.045, 0.05, b, 0, t - 0.125, hd + 0.03, { s: 0, rx: -0.15, kind: 'sheen' });
-  f.span('head', P.torsoW + 0.16, -0.13, 0.03, P.torsoD + 0.15, a, 0, -0.012, { r: 0.15, top: 0.07, bot: 0.02, s: 1, taperTop: 0.8 });
+  // ONE soft shell round the whole head that stops just behind the face: the face looks out of a dark frame (no panels, no seams)
+  f.span('head', w + 0.12, -0.005, t + 0.11, d + 0.065, a, 0, -0.0475, { r: 0.2, top: 0.25, bot: 0.05, s: 2, taperTop: 0.88 });
+  // the lip of cloth over the brow and the silver band under it
+  f.box('head', w - 0.03, 0.085, 0.12, a, 0, t - 0.1, hd - 0.005, { r: 0.04, flat: true, rx: 0.28 });
+  f.box('head', w - 0.14, 0.03, 0.03, b, 0, t - 0.165, hd + 0.022, { s: 0, kind: 'sheen' });
+  // the point: a cone that rises out of the crown and leans back, its tip flopping down behind
+  // (closed shapes: an open cone showed its hollow from behind)
+  f.box('head', 0.5, 0.36, 0.46, a, 0, t + 0.1, -0.12, { s: 0, taperTop: 0.3, rx: -0.45 });
+  f.box('head', 0.16, 0.3, 0.15, a, 0, t + 0.2, -0.33, { s: 0, taperTop: 0.12, rx: -2.1 });
+  f.span('head', P.torsoW + 0.18, -0.13, 0.03, P.torsoD + 0.16, a, 0, -0.012, { r: 0.15, top: 0.07, bot: 0.02, s: 1, taperTop: 0.8 });
+  for (const sx of [-1, 1]) f.spike('head', 0.17, 0.16, 0.04, a, sx * 0.12, -0.11, P.torsoD / 2 + 0.075, { rx: Math.PI });
+  f.add('head', oval(0.085, 0.085, 6), b, 0, -0.06, (P.torsoD + 0.16) / 2 + 0.002, { kind: 'sheen' });
 } };

@@ -66,99 +66,131 @@ const oilskin_slicker: Piece = (f, a, b) => {
   f.add('chest', oval(0.08, 0.08, 6), 'gold', 0, h * 0.72, (P.torsoD + 0.2) / 2 + 0.005, { rx: -0.25, kind: 'sheen' });
 };
 
-/** silver (pine + butter): WADER BOOTS: green waders up over the knee, each with its butter top folded down and standing out on the outer side
- *  (the outline) and a brass buckle on the shin (the sheen). */
+/** silver (pine + butter): WADER BOOTS: green rubber waders over the whole leg with a big round rubber foot (the outline:
+ *  the foot is longer and wider than any other boot), the top rolled down into a fat butter cuff on each thigh and a brass buckle
+ *  under it (the sheen). ART PASS 22 Dec: the cuff was a flat butter flap sticking out of the ankle. */
 const wader_boots: Piece = (f, a, b) => {
   const y = -shinLen(f);
-  const w = f.P.legW + 0.03;
+  const w = f.P.legW + 0.04;
   for (const [s, sx] of SIDES) {
-    f.span(`shin${s}`, w, y, y + 0.12, w + 0.11, a, 0, 0.05, { r: 0.05, top: 0.045, bot: 0.012, s: 1 });
-    f.span(`shin${s}`, w, y + 0.1, 0.0, w, a, 0, 0, { r: 0.04, s: 0 });
-    f.span(`thigh${s}`, w, -0.14, -0.045, w, a, 0, 0, { r: 0.04, s: 0 });
-    // the folded-down top is a flap on the OUTER side only (a ring round each short leg read as one plate round both)
-    f.box(`shin${s}`, 0.17, 0.045, w + 0.03, b, sx * (w / 2 + 0.065), -0.035, 0, { r: 0.02, s: 0, rz: -sx * 0.45 });
-        f.add(`shin${s}`, quad(0.07, 0.05), 'gold', 0, y + 0.19, w / 2 + 0.006, { kind: 'sheen' });
+    f.span(`shin${s}`, w + 0.075, y, y + 0.15, w + 0.2, a, sx * 0.042, 0.07, { r: 0.085, top: 0.075, bot: 0.02, s: 1 });
+    // the leg and its rolled-down top: a fat roll, deeper than wide (the hands hang right beside it) and narrow enough that the
+    // two legs stay two (one wide cuff read as a plank across both)
+    f.span(`thigh${s}`, w - 0.02, -0.15, -0.03, w, a, sx * 0.004, 0, { s: 0 });
+    f.span(`thigh${s}`, w - 0.004, -0.085, -0.025, w + 0.08, b, sx * 0.014, 0, { r: 0.03, flat: true });
+    f.add(`thigh${s}`, quad(0.06, 0.04), 'gold', sx * 0.004, -0.115, w / 2 + 0.005, { kind: 'sheen' });
   }
 };
 
-/** diamond (silver + cyan): the PEARLSCALE MANTLE, a shape no other piece has: a great scallop shell open behind the head and
- *  shoulders, seven touching ribs of pearl and silver fanning out from the nape, each ending in a glowing lobe (the scalloped rim), a silver collar with a
- *  cyan stone at the throat, motes rising like bubbles. */
+/** diamond (silver + cyan): the PEARLSCALE MANTLE, a shape no other piece has: a mantle of pearl scales lying on the shoulders and
+ *  falling to the knee in three rows (pearl, silver, a glowing cyan hem that scallops by itself), and on each shoulder an open
+ *  SCALLOP SHELL: three ribs fanning out and up beside the head, each ending in a glowing lobe. A silver collar with a cyan stone at
+ *  the throat, motes rising like bubbles. ART PASS 22 Dec: it was one great fan behind the head (a paper fan that hid the head from
+ *  behind); now the head stays free and the piece sits on the body. */
 const pearlscale_mantle: Piece = (f, a, b) => {
   const P = f.P;
   const h = P.torsoH;
-  const z = -(P.headD / 2 + 0.045);
-  const cy = h * 0.55;
-  const lobes: PaletteName[] = [b, 'rose', 'white', 'butter', 'white', 'rose', b];
-  for (let i = 0; i < 7; i++) {
-    const ang = -1.26 + i * 0.42;
-    const len = 0.82 - Math.abs(ang) * 0.12;
-    const [sx, sy] = [Math.sin(ang), Math.cos(ang)];
-    const pearl = i % 2 === 1;
-    // the ribs touch at the rim (a closed shell, not a hand of cards); every rib ends in a round lobe: the scalloped edge
-    const rim = 2 * len * Math.tan(0.21) * 1.04;
-    f.box('chest', rim, len, 0.04, pearl ? 'white' : a, (sx * len) / 2, cy + (sy * len) / 2, z - (pearl ? 0.014 : 0), { r: 0.012, s: 0, rz: -ang, taperBot: 0.12, kind: pearl ? 'glow' : 'metal' });
-    f.ball('chest', rim / 2, lobes[i]!, sx * len, cy + sy * len, z - 0.005, 1, 0.6, 0.3, 1, { rz: -ang, kind: 'glow' });
+  const back = (P.torsoD * P.taper) / 2;
+  addDrapeBands(
+    f,
+    'cape',
+    {
+      a0: -1.45,
+      a1: 1.45,
+      top: { rx: P.torsoW / 2 + 0.16, rz: back + 0.06, y: 0.0 },
+      hem: { rx: P.torsoW / 2 + 0.42, rz: back + 0.32, y: -(h + P.hipY * 0.5) },
+      folds: 5,
+      depth: 0.05,
+      cz: back + 0.025,
+      rows: [0, 0.56, 0.82, 1],
+    },
+    // deep water, a row of pearl scales, the glowing foam (the blue also carries the icon on the cream card: all pale failed its gate)
+    ['sky', 'white', [b, 'glow']],
+    'steel',
+  );
+  // the pearl yoke on the shoulders with its cyan edge, a stone at the throat
+  f.span('chest', P.torsoW + 0.42, h - 0.12, h + 0.005, P.torsoD + 0.22, a, 0, -0.01, { r: 0.14, top: 0.04, bot: 0.02, s: 1, taperTop: 0.62, kind: 'metal' });
+  f.box('chest', P.torsoW + 0.435, 0.03, P.torsoD + 0.235, b, 0, h - 0.108, -0.01, { s: 0, kind: 'glow' });
+  f.add('chest', oval(0.1, 0.1, 6), b, 0, h - 0.055, (P.torsoD + 0.22) / 2 - 0.035, { rx: -0.3, kind: 'glow' });
+  // the shells: they open beside the head, never over it; the ribs touch (a closed shell), every rib ends in a round lobe
+  for (const [, sx] of SIDES) {
+    const ox = sx * 0.3;
+    const oy = h - 0.03;
+    const ribs: [number, number, PaletteName, PaletteName][] = [[0.6, 0.36, 'white', b], [0.93, 0.41, a, 'rose'], [1.26, 0.41, 'white', 'butter'], [1.59, 0.35, a, b]];
+    for (const [ang, len, c, lobe] of ribs) {
+      const [ux, uy] = [sx * Math.sin(ang), Math.cos(ang)];
+      const rim = 2 * len * Math.tan(0.165) * 1.4;
+      const pearl = c === 'white';
+      f.box('chest', rim, len, 0.05, c, ox + (ux * len) / 2, oy + (uy * len) / 2, -0.06 - (pearl ? 0.012 : 0), { r: 0.012, s: 0, rz: -sx * ang, taperBot: 0.3, kind: pearl ? 'glow' : 'metal' });
+      f.ball('chest', rim * 0.42, lobe, ox + ux * len, oy + uy * len, -0.055, 1, 0.8, 0.5, 1, { rz: -sx * ang, kind: 'glow' });
+    }
   }
-  // the hinge of the shell and the collar that carries it
-  f.ball('chest', 0.12, a, 0, cy, z + 0.03, 1.3, 0.8, 0.6, 1, { kind: 'metal' });
-  f.span('chest', P.torsoW * P.taper + 0.1, h - 0.09, h + 0.0, P.torsoD * P.taper + 0.1, a, 0, 0, { r: 0.12, top: 0.03, bot: 0.02, s: 0, kind: 'metal' });
-  f.add('chest', oval(0.085, 0.085, 6), b, 0, h - 0.06, (P.torsoD * P.taper) / 2 + 0.058, { kind: 'glow' });
-  const at: [number, number][] = [[-0.74, 0.5], [-0.5, 0.9], [-0.2, 1.06], [0.16, 1.1], [0.5, 0.92], [0.76, 0.54], [-0.62, 0.2], [0.64, 0.24]];
-  at.forEach(([x, y], i) => mote(f, 'chest', i % 2 ? 'white' : b, (i * 0.131 + 0.07) % 1, x, y, z + 0.05));
+  const at: [number, number][] = [[-0.74, 0.5], [-0.56, 0.72], [-0.82, 0.24], [0.6, 0.76], [0.78, 0.46], [0.84, 0.2], [-0.5, -0.1], [0.54, -0.06]];
+  at.forEach(([x, y], i) => mote(f, 'chest', i % 2 ? 'white' : b, (i * 0.131 + 0.07) % 1, x, y, 0));
 };
 
 // ====================== LODESTAR (mine pouches) ======================
 
-/** bronze (clay + slate): a GRIT KERCHIEF tied over nose and mouth against the dust, two slate stripes across it, its knot and two
- *  tails standing out behind the right cheek (the one part outside the head). */
+/** bronze (clay + slate): a GRIT KERCHIEF: a clay cloth WOUND ROUND the lower head under the eyes (it follows the head's round
+ *  corners), its point hanging down over the chin, two slate stripes on the front, the knot and two tails standing out behind the
+ *  right cheek (the one part outside the head). ART PASS 22 Dec: it was a flat board in front of the face. */
 const grit_kerchief: Piece = (f, a, b) => {
   const P = f.P;
   const F = faceLines(P);
-  const z = P.headD / 2 + 0.014;
-  const w = F.eyeX + 0.17;
-  const top = F.eyeY - 0.065;
-  f.add('head', flatPoly([[-w, top], [-w * 0.95, top - 0.15], [0, top - 0.23], [w * 0.95, top - 0.15], [w, top]]), a, 0, 0, z);
-  for (const dy of [-0.045, -0.105]) f.box('head', w * 1.75, 0.024, 0.01, b, 0, top + dy, z + 0.004, { s: 0 });
-  const kx = P.headW / 2 + 0.035;
-  f.ball('head', 0.055, a, kx, top - 0.04, -0.04, 1, 1, 1, 1);
-  f.spike('head', 0.08, 0.22, 0.035, a, kx, top - 0.04, -0.04, { rz: -2.05 });
-  f.spike('head', 0.07, 0.17, 0.035, a, kx, top - 0.04, -0.04, { rz: -1.25 });
+  const top = F.eyeY - 0.072;
+  const z = P.headD / 2 + 0.012;
+  f.span('head', P.headW + 0.024, 0.012, top, P.headD + 0.024, a, 0, 0, { r: P.headR + 0.012, flat: true });
+  f.add('head', flatPoly([[-0.2, 0.03], [0, -0.17], [0.2, 0.03]]), a, 0, 0, z + 0.004);
+  for (const dy of [-0.04, -0.09]) f.add('head', quad(0.34, 0.022), b, 0, top + dy, z + 0.006);
+  const kx = P.headW / 2 + 0.03;
+  f.ball('head', 0.06, a, kx, top - 0.06, -0.1, 1, 1, 1, 1);
+  f.spike('head', 0.09, 0.22, 0.04, a, kx, top - 0.06, -0.1, { rz: -2.05 });
+  f.spike('head', 0.08, 0.17, 0.04, a, kx, top - 0.06, -0.1, { rz: -1.25 });
 };
 
-/** silver (oak + orange): an ORE-SLING PACK: an oak frame pack with a carrying pole through its top, far wider than the arms (the
- *  outline), a rope sling and a basket on each end, grey stone and ONE bright copper nugget in each (sheen). */
+/** silver (oak + orange): an ORE-SLING PACK: an oak frame pack on the back and a short stout yoke across the shoulders behind the
+ *  neck, just wider than the head (the outline), an oak ore bucket hung tight under each end beside the arm, grey stone and ONE
+ *  bright copper nugget in each (sheen). ART PASS 22 Dec: the pole was twice as long, on thin ropes, and cluttered the doll. */
 const ore_sling_pack: Piece = (f, a, b) => {
   const P = f.P;
   const h = P.torsoH;
   const z = backZ(f) - 0.09;
   f.box('chest', P.torsoW * 0.82, h * 0.85, 0.16, a, 0, h * 0.44, z, { r: 0.04, s: 1 });
   f.box('chest', P.torsoW * 0.6, 0.06, 0.03, 'walnut', 0, h * 0.5, z - 0.085, { s: 0 });
-  const py = h * 0.9;
-  const pz = -(P.headD / 2 + 0.07);
-  f.box('chest', 1.28, 0.055, 0.055, 'walnut', 0, py, pz, { s: 0 });
+  const py = h + 0.01;
+  const pz = -(P.headD / 2 + 0.045);
+  f.box('chest', 0.075, 0.98, 0.075, 'walnut', 0, py, pz, { r: 0.025, flat: true, rz: PI / 2 });
   for (const [, sx] of SIDES) {
-    const x = sx * 0.58;
-    f.box('chest', 0.022, 0.26, 0.022, 'tan', x, py - 0.13, pz, { s: 0 });
-    f.box('chest', 0.21, 0.15, 0.21, a, x, py - 0.33, pz, { r: 0.05, s: 1, taperBot: 0.78 });
-    f.box('chest', 0.225, 0.03, 0.225, 'walnut', x, py - 0.265, pz, { s: 0 });
-    f.ball('chest', 0.075, 'slate', x - 0.035, py - 0.23, pz - 0.01, 1, 0.8, 1, 1);
-    f.ball('chest', 0.06, b, x + 0.04, py - 0.215, pz + 0.03, 1, 0.9, 1, 1, { kind: 'sheen' });
+    const x = sx * 0.465;
+    f.box('chest', 0.04, 0.1, 0.085, 'tan', x, py - 0.04, pz, { s: 0 });
+    f.box('chest', 0.26, 0.19, 0.26, a, x, py - 0.18, pz, { r: 0.07, s: 1, taperBot: 0.76 });
+    f.box('chest', 0.275, 0.04, 0.275, 'walnut', x, py - 0.1, pz, { s: 0 });
+    f.ball('chest', 0.1, 'slate', x - 0.045, py - 0.06, pz - 0.025, 1, 0.8, 1, 1);
+    f.ball('chest', 0.085, b, x + 0.045, py - 0.04, pz + 0.04, 1, 0.9, 1, 1, { kind: 'sheen' });
     f.box('chest', 0.055, h * 0.95, 0.02, 'walnut', sx * 0.12, h * 0.5, frontZ(f) + 0.012, { s: 0, rx: -0.12 });
   }
 };
 
-/** gold (slate + orchid): GEODE PAULDRONS: a split grey geode on each shoulder with a white crust in the crack, a cluster of glowing orchid crystals growing up and
- *  out of it far past the arm (the outline), a harness strap with a gold buckle, three glints in the crystals. */
+/** gold (slate + orchid): GEODE PAULDRONS: a split grey geode sitting on each shoulder with a white crust in the crack and three
+ *  FAT glowing orchid crystals growing OUT of it sideways, far past the arm (the outline), a harness strap with a gold buckle, three
+ *  glints in the crystals. ART PASS 22 Dec: the crystals were thin blades that rose in front of the face; they are six-sided
+ *  columns with a point now and stay beside the head. */
 const geode_pauldrons: Piece = (f, a, b) => {
   const P = f.P;
   const h = P.torsoH;
   for (const [s, sx] of SIDES) {
-    f.ball(`arm${s}`, 0.22, a, sx * 0.05, 0.02, 0, 1.2, 0.8, 1.15, 1);
-    f.ball(`arm${s}`, 0.13, 'white', sx * 0.07, 0.1, 0.02, 1.2, 0.45, 1.1, 1);
-    const shards: [number, number, number, number, PaletteName][] = [[0.06, 0.1, 0.34, 0.45, b], [0.16, 0.06, 0.27, 1.05, b], [-0.02, 0.11, 0.22, -0.1, 'rose']];
-    for (const [dx, dy, len, out, c] of shards) f.spike(`arm${s}`, 0.14, len, 0.14, c, sx * dx, dy, 0.01, { rz: -sx * out, kind: 'glow' });
-    glint(f, `arm${s}`, s === 'L' ? 81 : 82, sx * 0.3, 0.3, 0.06);
+    f.ball(`arm${s}`, 0.2, a, sx * 0.04, 0.0, 0, 1.15, 0.9, 1.25, 1);
+    f.ball(`arm${s}`, 0.13, 'white', sx * 0.1, 0.07, 0, 1.1, 0.6, 1.15, 1);
+    // the big crystal: a shaded column with a glowing point; [from x, from y, thickness, length, lean out from straight up]
+    const [dx, dy, wd, len, out] = [0.1, 0.06, 0.13, 0.42, 1.0];
+    const [ux, uy] = [sx * Math.sin(out), Math.cos(out)];
+    const col = len * 0.55;
+    f.box(`arm${s}`, wd, col, wd, b, sx * dx + (ux * col) / 2, dy + (uy * col) / 2, 0.01, { s: 0, rz: -sx * out, ry: PI / 4, taperBot: 0.75 });
+    f.spike(`arm${s}`, wd * 1.02, len - col, wd * 1.02, 'rose', sx * dx + ux * col, dy + uy * col, 0.01, { rz: -sx * out, kind: 'glow' });
+    // two smaller points beside it
+    f.spike(`arm${s}`, 0.13, 0.26, 0.13, 'rose', sx * 0.08, 0.1, -0.03, { rz: -sx * 0.5, kind: 'glow' });
+    f.spike(`arm${s}`, 0.12, 0.26, 0.12, b, sx * 0.14, 0.0, 0.05, { rz: -sx * 1.5, kind: 'glow' });
+    glint(f, `arm${s}`, s === 'L' ? 81 : 82, sx * 0.42, 0.32, 0.06);
   }
   f.box('chest', 0.06, h * 1.25, 0.02, 'walnut', 0, h * 0.5, frontZ(f) + 0.016, { s: 0, rz: 0.72, rx: -0.1 });
   f.add('chest', oval(0.08, 0.08, 6), 'gold', 0.02, h * 0.52, frontZ(f) + 0.034, { kind: 'metal' });
@@ -210,25 +242,24 @@ const tallow_lantern: Piece = (f, a, b) => {
   f.spike('handL', 0.05, 0.075, 0.05, 'butter', 0, y + 0.03, 0, { kind: 'glow' });
 };
 
-/** silver (silver + slate): ASHCLOTH WRAPS: pale ash-grey grave cloth wound round foot and shin with a dark band, two loose ends
- *  lifting out from each ankle past the leg (the outline) and a small gold pin holding each wrap (the sheen). */
+/** silver (silver + slate): ASHCLOTH WRAPS: pale ash-grey grave cloth wound round foot and shin, two dark windings slanting across
+ *  the shin, and at each outer ankle a KNOT whose loose end is a wide ribbon that stands out past the leg and then hangs down to the
+ *  floor with a dark tip (the outline); a small gold pin holds each wrap (the sheen). ART PASS 22 Dec: the loose ends were thin
+ *  flat slivers that read as sticks; a ribbon has width and a bend. */
 const ashcloth_wraps: Piece = (f, a, b) => {
   const y = -shinLen(f);
   const w = f.P.legW + 0.02;
-  const tail = (len: number, wd: number, sx: number): ReturnType<typeof flatPoly> => {
-    const pts: [number, number][] = [[0, -wd / 2], [sx * len, -wd * 0.2], [sx * len * 0.92, wd * 0.55], [0, wd / 2]];
-    return flatPoly(sx > 0 ? pts : [...pts].reverse());
-  };
   for (const [s, sx] of SIDES) {
     f.span(`shin${s}`, w, y, y + 0.09, w + 0.075, a, 0, 0.032, { r: 0.04, top: 0.035, bot: 0.012, s: 1 });
-    f.span(`shin${s}`, w + 0.012, y + 0.08, y + 0.22, w + 0.012, a, 0, 0, { r: 0.04, s: 0 });
-    f.span(`shin${s}`, w + 0.02, y + 0.115, y + 0.155, w + 0.02, b, 0, 0, { r: 0.04, s: 0 });
-    // the loose ends: seen from the front and from behind (two sheets back to back)
-    for (const [len, wd, dy, rz, c, dz] of [[0.28, 0.075, 0.1, 0.5, a, -0.03], [0.2, 0.055, 0.05, 0.12, b, -0.05]] as const) {
-      f.add(`shin${s}`, tail(len, wd, sx), c, sx * (w / 2 - 0.01), y + dy, dz, { rz: sx * rz });
-      f.add(`shin${s}`, tail(len, wd, -sx), c, sx * (w / 2 - 0.01), y + dy, dz - 0.002, { rz: -sx * rz, ry: PI });
-    }
-    f.add(`shin${s}`, quad(0.055, 0.055), 'gold', 0, y + 0.185, (w + 0.012) / 2 + 0.004, { rz: PI / 4, kind: 'sheen' });
+    f.span(`shin${s}`, w + 0.014, y + 0.08, y + 0.23, w + 0.014, a, 0, 0, { r: 0.04, s: 0 });
+    for (const [dy, rz] of [[0.125, 0.4], [0.185, -0.4]] as const) f.add(`shin${s}`, quad(w + 0.03, 0.026), b, 0, y + dy, (w + 0.014) / 2 + 0.004, { rz: sx * rz });
+    // the bow at the outer ankle: a dark knot, two fat loops and one hanging end
+    const kx = sx * (w / 2 + 0.035);
+    const ky = y + 0.085;
+    f.ball(`shin${s}`, 0.045, b, kx, ky, 0, 1, 1, 1, 1);
+    f.ball(`shin${s}`, 0.1, a, kx + sx * 0.085, ky + 0.045, 0, 1, 0.62, 0.6, 1, { rz: sx * 0.5 });
+    f.ball(`shin${s}`, 0.085, a, kx + sx * 0.08, ky - 0.04, 0.0, 1, 0.55, 0.6, 1, { rz: -sx * 0.55 });
+    f.add(`shin${s}`, quad(0.055, 0.055), 'gold', 0, y + 0.05, (w + 0.075) / 2 + 0.036, { rz: PI / 4, kind: 'sheen' });
   }
 };
 
@@ -255,20 +286,23 @@ const hollow_mask: Piece = (f, a, b) => {
   glint(f, 'head', 92, w * 0.8 + 0.1, F.eyeY + 0.62, z - 0.05);
 };
 
-/** diamond (dusk + butter): the VIGIL CLOAK, a shape no other piece has: a great dusk cloak that spreads from the shoulders to the
- *  floor far past the arms with a glowing hem, peaked shoulders, and a ring of seven lit candles that floats round the wearer. */
+/** diamond (dusk + butter): the VIGIL CLOAK, a shape no other piece has: a great dusk cloak hung from a broad shoulder yoke, wider
+ *  than the head, falling to the floor far past the arms with a glowing hem, and SIX lit candles standing on the yoke, three on each
+ *  shoulder beside the head, the tallest nearest the head. ART PASS 22 Dec: the candles floated round the head in a ring; they
+ *  stand on the cloak now. */
 const vigil_cloak: Piece = (f, a, b) => {
   const P = f.P;
   const h = P.torsoH;
   const back = (P.torsoD * P.taper) / 2;
+  const reach = P.headW / 2 + 0.3;
   addDrapeBands(
     f,
     'cape',
     {
-      a0: -1.35,
-      a1: 1.35,
-      top: { rx: (P.torsoW * P.taper) / 2 + 0.12, rz: back + 0.03, y: 0.02 },
-      hem: { rx: P.torsoW / 2 + 0.5, rz: back + 0.3, y: -(h + P.hipY * 0.86) },
+      a0: -1.4,
+      a1: 1.4,
+      top: { rx: reach - 0.03, rz: back + 0.08, y: 0.0 },
+      hem: { rx: P.torsoW / 2 + 0.56, rz: back + 0.32, y: -(h + P.hipY * 0.86) },
       folds: 5,
       depth: 0.05,
       cz: back + 0.025,
@@ -278,22 +312,22 @@ const vigil_cloak: Piece = (f, a, b) => {
     [a, a, [b, 'glow']],
     'night',
   );
+  f.add('chest', oval(0.09, 0.09, 6), b, 0, h - 0.06, frontZ(f) + 0.03, { kind: 'glow' });
+  f.box('chest', 0.3, 0.024, 0.014, b, 0, h - 0.06, frontZ(f) + 0.026, { s: 0, kind: 'glow' });
   for (const [, sx] of SIDES) {
-    f.spike('chest', 0.24, 0.3, 0.2, a, sx * (P.torsoW / 2 + 0.06), h - 0.1, -0.04, { rz: -sx * 1.05 });
-    f.add('chest', oval(0.075, 0.075, 6), b, sx * 0.1, h - 0.07, frontZ(f) + 0.03, { kind: 'glow' });
+    // a padded shoulder: a soft mound that slopes down and out, the candles stand in it
+    f.ball('chest', 0.27, a, sx * (reach - 0.25), h - 0.05, -0.03, 1, 0.42, 0.78, 2);
+    for (const [dx, tall, dy, dz] of [[0.07, 0.25, 0.03, -0.02], [0.165, 0.18, 0.01, 0.03], [0.25, 0.12, -0.03, -0.04]] as const) {
+      const x = sx * (P.headW / 2 + dx);
+      const z = -0.03 + dz;
+      const y0 = h + dy;
+      f.box('chest', 0.075, tall, 0.075, 'cream', x, y0 + tall / 2, z, { r: 0.02, s: 0 });
+      f.spike('chest', 0.08, 0.14, 0.08, b, x, y0 + tall, z, { kind: 'glow' });
+      f.ball('chest', 0.03, 'white', x, y0 + tall + 0.035, z + 0.025, 1, 1.2, 1, 1, { kind: 'glow' });
+      mote(f, 'chest', dx > 0.1 ? 'white' : b, (dx * 3.1 + (sx > 0 ? 0.4 : 0.05)) % 1, x, y0 + tall + 0.2, z);
+    }
   }
-  f.box('chest', 0.2, 0.02, 0.014, b, 0, h - 0.08, frontZ(f) + 0.028, { s: 0, kind: 'glow' });
-  // the vigil: seven candles on a ring round the head, the back ones higher so all seven show
-  for (let i = 0; i < 7; i++) {
-    const t = -1.5 + i * 0.5;
-    const x = Math.sin(t) * 0.66;
-    const y = h + 0.34 + Math.cos(t) * 0.42;
-    const z = -0.1 - Math.cos(t) * 0.12;
-    f.box('chest', 0.055, 0.13, 0.055, 'cream', x, y, z, { r: 0.02, s: 0 });
-    f.spike('chest', 0.07, 0.13, 0.07, b, x, y + 0.065, z, { kind: 'glow' });
-    f.ball('chest', 0.028, 'white', x, y + 0.09, z + 0.02, 1, 1.2, 1, 1, { kind: 'glow' });
-    mote(f, 'chest', i % 2 ? 'white' : b, (i * 0.139 + 0.05) % 1, x, y + 0.16, z);
-  }
+  mote(f, 'chest', b, 0.71, 0, h + 0.75, -0.2);
 };
 
 export const SET_BACK: Record<string, Piece> = { pearlscale_mantle, ore_sling_pack, vigil_cloak };
