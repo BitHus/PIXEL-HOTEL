@@ -41,11 +41,11 @@ function listText(names: readonly string[]): string {
 
 /** Why-reason order: a tie goes to the first here. */
 const WHY_ORDER: readonly UnhappyWhy[] = ['wait', 'seat', 'stock', 'price'];
-const WHY_TEXT: Record<UnhappyWhy, { one: string; most: string; fix?: NightFix }> = {
-  wait: { one: 'they waited too long for their order', most: 'they waited too long' },
-  seat: { one: 'there was no free seat', most: 'there was no free seat', fix: 'add_seats' },
-  stock: { one: 'nothing they wanted was in stock', most: 'things ran out', fix: 'refill_taps' },
-  price: { one: 'the prices were too steep', most: 'the prices were too steep', fix: 'menu' },
+const WHY_TEXT: Record<UnhappyWhy, { what: string; tip: string; fix?: NightFix }> = {
+  wait: { what: 'waited too long', tip: 'serve the longest wait first' },
+  seat: { what: 'found no free seat', tip: 'add a table or stools', fix: 'add_seats' },
+  stock: { what: 'found nothing in stock', tip: 'refill taps and stash', fix: 'refill_taps' },
+  price: { what: 'thought it too dear', tip: 'check the menu', fix: 'menu' },
 };
 
 export function nightWhyLines(n: NightWhyInput): NightWhyLine[] {
@@ -59,17 +59,16 @@ export function nightWhyLines(n: NightWhyInput): NightWhyLine[] {
   const stash = ran.filter((r) => r.where === 'stash').map((r) => nameOf(r.item));
   if (taps.length > 0) out.push({ kind: 'ran_out', text: `${listText(taps)} ran dry on the taps: refill them before the rush.`, fix: 'refill_taps' });
   if (stash.length > 0) out.push({ kind: 'ran_out', text: `${listText(stash)} ran out in the food stash: refill it before the rush.`, fix: 'refill_stash' });
-  // Who left unhappy: the count and the main reason.
+  // Who left unhappy: ONE line per reason (most first, a tie by WHY_ORDER) with the count and one tip.
   const left = n.leftUnhappy ?? {};
-  const total = WHY_ORDER.reduce((a, w) => a + (left[w] ?? 0), 0);
-  if (total > 0) {
-    const main = WHY_ORDER.reduce((best, w) => ((left[w] ?? 0) > (left[best] ?? 0) ? w : best), WHY_ORDER[0]!);
-    const only = WHY_ORDER.filter((w) => (left[w] ?? 0) > 0).length === 1;
-    const t = WHY_TEXT[main];
-    const who = total === 1 ? '1 guest' : `${total} guests`;
-    const text = only ? `${who} left unhappy: ${t.one}.` : `${who} left unhappy, most because ${t.most}.`;
-    out.push(t.fix ? { kind: 'unhappy', text, fix: t.fix } : { kind: 'unhappy', text });
-  }
+  WHY_ORDER.filter((w) => (left[w] ?? 0) > 0)
+    .sort((x, y) => (left[y] ?? 0) - (left[x] ?? 0))
+    .forEach((w) => {
+      const t = WHY_TEXT[w];
+      const k = left[w] ?? 0;
+      const text = `${k === 1 ? '1 guest' : `${k} guests`} ${t.what}. Tip: ${t.tip}.`;
+      out.push(t.fix ? { kind: 'unhappy', text, fix: t.fix } : { kind: 'unhappy', text });
+    });
   // D-TR2: how the house cheer stood at the end (positive words only).
   if (n.cheer !== undefined) out.push({ kind: 'cheer', text: nightCheerLine(n.cheer) });
   const regs = nightRegularsLine(n.regulars);
