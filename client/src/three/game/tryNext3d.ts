@@ -35,6 +35,8 @@ export interface TryNext3dHooks {
   oneWorld?: boolean;
   /** FH-C1: the tavern's garden door opens the land (oneWorld.ts landDoorOn): Go on a land goal says the way instead of opening the map. */
   landDoor?: boolean;
+  /** The current tavern has a working garden door even before the Travel pin unlocks. */
+  gardenHere?(): boolean;
   addToMenu(icon: HudIcon, label: string, title: string, on: () => void): HTMLButtonElement;
   /** Opens the tavern's commission board. */
   openCommissions(): void;
@@ -43,9 +45,9 @@ export interface TryNext3dHooks {
 
 // T14-2: exclude hidden farm goals before ranking so another goal can fill the third slot.
 // The garden door still reaches land in one-world mode, even though neither pin is shown.
-export function nextLandGoals(farm: TryNextFacts['farm'], materials: Partial<Record<MaterialId, number>>, stage: StageView, oneWorld = false, land?: TryNextFacts['land']) {
+export function nextLandGoals(farm: TryNextFacts['farm'], materials: Partial<Record<MaterialId, number>>, stage: StageView, oneWorld = false, land?: TryNextFacts['land'], gardenHere = false) {
   const landOpen = (!stage.staged || stage.open.includes('land')) && stageOpen('land');
-  return { farm: landOpen && !oneWorld ? farm : null, supply: supplyGoal(materials, landOpen), land: landOpen ? (land ?? null) : null };
+  return { farm: landOpen && !oneWorld ? farm : null, supply: supplyGoal(materials, landOpen || gardenHere), land: landOpen ? (land ?? null) : null };
 }
 
 /** FH-C1: the way to your land, for Try next and the welcome card: through the garden door (said as a toast) or the Travel map. */
@@ -102,7 +104,7 @@ export function setupTryNext3d(h: TryNext3dHooks) {
   async function refresh(): Promise<void> {
     const tz = new Date().getTimezoneOffset();
     const [p, inv, t, farm, board, quests, stage] = await Promise.all([api.getPlayer(), api.getInventory(), api.getTavern(), api.getFarm(), api.getCommissionBoard(tz), api.getQuestBoard(tz), api.getStaging()]);
-    const landGoals = nextLandGoals(farm, inv.materials, stage, h.oneWorld, farm.land);
+    const landGoals = nextLandGoals(farm, inv.materials, stage, h.oneWorld, farm.land, h.gardenHere?.());
     const doorTitle = landGoals.supply?.title;
     let planning = inv.materials;
     if (landGoals.supply && landGoals.land && (landGoals.land.growing || landGoals.land.ripe)) {

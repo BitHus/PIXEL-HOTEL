@@ -5,10 +5,10 @@
 // first-minutes cards) draws each order as a small card (ordersCards.css): the drink or dish on a plate with a patience ring, the guest's
 // face, a state look (waiting / going / pouring / ready / hurry), a wooden tray with sockets, a celebration when an order is served.
 
-import { TRAY_MAX, type MaterialId, type OrderChip } from '@pixel-hotel/shared';
+import { TRAY_MAX, type Tap, type MaterialId, type OrderChip } from '@pixel-hotel/shared';
 import { el } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
-import { MATCHING_NEXT, ORDERS_LEARN_CAP, bestGuestForTrayItem, cardsThatFit, chipLeadWord, chipMood, chipTitle, chipVerb, followingGuest, leadChip, matchingOrder, perfectReady, showGrabAll, showServeAll, trayBlockWidth, visibleOrders, type Delivery } from './ordersStripLogic.ts';
+import { MATCHING_NEXT, ORDERS_LEARN_CAP, bestGuestForTrayItem, cardsThatFit, chipLeadWord, chipMood, chipTitle, chipVerb, followingGuest, leadChip, matchingOrder, needsTapRefill, perfectReady, showGrabAll, showServeAll, trayBlockWidth, visibleOrders, type Delivery } from './ordersStripLogic.ts';
 import './ordersStrip.css';
 import './ordersCards.css';
 
@@ -33,6 +33,7 @@ export interface OrderWho {
 export interface OrdersLearn {
   on: boolean;
   name(item: MaterialId): string;
+  taps?: readonly Tap[];
 }
 
 export function createOrdersStrip(
@@ -251,19 +252,20 @@ export function createOrdersStrip(
         s.button.dataset.where = c.where;
         s.badge.textContent = c.where === 'bar' ? 'B' : 'T';
         s.button.classList.toggle('mixed-target', targets.has(c));
+        const refill = needsTapRefill(c, allChips, learn?.taps);
         const matching = learning && matchingOrder(c, chips);
         const following = !matching && delivery?.nextId === c.guestId;
         s.button.classList.toggle('matching-order', matching);
         s.button.classList.toggle('next-guest', following);
-        s.button.title = (targets.has(c) ? 'Mixed round · ' : '') + (c === next ? 'Serve next · ' : '') + chipTitle(c);
+        s.button.title = (targets.has(c) ? 'Mixed round · ' : '') + (c === next ? 'Serve next · ' : '') + chipTitle(c, refill);
         // SERVE 17 DEC: the everyday cards wear one short state word each (Pour / Going / Hold / Serve), the next ready one 'Next'.
         // CALM SCREEN 20 DEC: the everyday row has ONE speaking card (the next to serve, else the first) saying what a tap does
         // ('Tap to pour' / 'Tap to serve' / 'Hold to pour'); the other cards wear no word.
-        let verbText = learning && learn ? chipVerb(c, learn.name(c.item), chips) : c === leadChip(chips, next) ? chipLeadWord(c) : '';
+        let verbText = learning && learn ? chipVerb(c, learn.name(c.item), chips, refill) : c === leadChip(chips, next) ? chipLeadWord(c, refill) : '';
         if (learning && c === next) verbText = matching ? MATCHING_NEXT : `Next · ${verbText}`;
         if (following && learn) {
           const who = chips.length === 1 ? `Next guest · ${learn.name(c.item)}` : 'Next guest';
-          verbText = `${who}\n${chipLeadWord(c)}`;
+          verbText = `${who}\n${chipLeadWord(c, refill)}`;
         }
         if (s.verb.textContent !== verbText) s.verb.textContent = verbText;
         s.verb.hidden = verbText === '';

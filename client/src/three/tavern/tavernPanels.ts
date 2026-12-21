@@ -9,7 +9,7 @@ import { cookTimeText, createCookingPanel } from '../../ui/cookingPanel.ts';
 import { createMenuPanel } from '../../ui/menuPanel.ts';
 import { textButton } from '../../ui/dom.ts';
 import { createOrdersStrip } from '../../ui/ordersStrip.ts';
-import { grabAllSay, ordersLearning } from '../../ui/ordersStripLogic.ts';
+import { grabAllSay, needsTapRefill, ordersLearning } from '../../ui/ordersStripLogic.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { createStashPanel, type HatchTarget } from '../../ui/stashPanel.ts';
 import { createTapsPanel } from '../../ui/tapsPanel.ts';
@@ -22,6 +22,7 @@ import { guestLook3dOf } from './regularLook3d.ts';
 import type { TavernStore } from './tavernStore.ts';
 import { showVarietyLine } from './varietyLine3d.ts';
 import { ingredientHint } from './kitchenText.ts';
+import { sharedGarden } from './sharedGarden.ts';
 
 export interface TavernPanels {
   readonly readyGuests: readonly number[];
@@ -251,6 +252,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     menu.update(openOrders(), menuRows, store.view.serveQueue, store.view.taps, ordersStrip(store.view));
     showVarietyLine(menu.el, menuRows);
     h.decorateMenu?.(menu.el, menuRows);
+    if (panels.open === 'menu') sharedWalk.refresh();
   };
   const refreshMenu = async (): Promise<void> => {
     menuRows = await api.getMenu();
@@ -268,7 +270,14 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     toggle: (id, on) => void changeMenu(id, { on }),
     openTaps: () => tp.openTaps(),
   });
-  panels.add('menu', menu.el);
+  const sharedWalk = sharedGarden(menu.el, api, () => store.inv.materials,
+    () => panels.open === 'menu' && !!garden?.available(), () => {
+      if (store.view.tray.length || store.view.serveQueue.length || store.view.toTap || pouring) return toast('Finish serving first.');
+      panels.close();
+      garden?.walk();
+    });
+  let pouring = false;
+  panels.add('menu', menu.el, sharedWalk.open, sharedWalk.close);
 
   // Only a visit from Regulars gets this route. The normal till still prioritises Serve.
   let back: HTMLButtonElement | undefined;
@@ -320,7 +329,13 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
 
   let readyGuests: number[] = [];
   const strip = createOrdersStrip(ui, {
-    onChip: (id) => h.serveTap(id),
+    onChip: (id) => {
+      // A card can outlive a delivery or a refill. Use the current tickets, never the state at pointerdown.
+      const chips = ordersStrip(store.view);
+      const ticket = chips.find(c => c.guestId === id);
+      if (ticket && needsTapRefill(ticket, chips, store.view.taps)) return tp.openTaps();
+      h.serveTap(id);
+    },
     onChipPress: (id) => h.chipPress?.(id) ?? false,
     onChipRelease: () => h.chipRelease?.(),
     // ORDERS UI 9 DEC: the face on an order card wears the guest's own skin and top colours (look only).
@@ -482,10 +497,11 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       void refreshMenu().then(() => panels.show('menu'));
     },
     sync(pouringId) {
+      pouring = pouringId !== null;
       // FIRST MINUTES: while the tavern is new the chips are cards with a verb line ("Wants Root ale: tap here", "Hold anywhere to pour").
       const chips = ordersStrip(store.view, pouringId);
       readyGuests = chips.filter(c => c.state === 'ready').map(c => c.guestId);
-      strip.sync(chips, store.view.tray.map((m) => m.item), { on: ordersLearning(store.view.renown.renown), name: (id) => getMaterialType(id).name }, store.view.tray.map((m) => m.perfect === true), store.view.trayMax, h.mixedTickets?.()); // D22: the big tray's sockets
+      strip.sync(chips, store.view.tray.map((m) => m.item), { on: ordersLearning(store.view.renown.renown), name: (id) => getMaterialType(id).name, taps: store.view.taps }, store.view.tray.map((m) => m.perfect === true), store.view.trayMax, h.mixedTickets?.()); // D22: the big tray's sockets
       if (panels.open === 'brewing') {
         brewing.refresh(store.inv.materials);
         brewing.setBrews(store.view.brews);

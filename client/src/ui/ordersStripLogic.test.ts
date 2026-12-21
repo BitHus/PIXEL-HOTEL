@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OrderChip } from '@pixel-hotel/shared';
-import { CARD_PITCH, MORE_BADGE_W, ORDERS_LEARN_RENOWN, trayBlockWidth, bestGuestForTrayItem, cardsThatFit, chipLeadWord, chipMood, chipShort, leadChip, grabAllSay, chipTitle, followingGuest, matchingOrder, perfectReady, chipVerb, ordersLearning, showGrabAll, showServeAll, visibleOrders } from './ordersStripLogic.ts';
+import { CARD_PITCH, MORE_BADGE_W, ORDERS_LEARN_RENOWN, trayBlockWidth, bestGuestForTrayItem, cardsThatFit, chipLeadWord, chipMood, chipShort, leadChip, grabAllSay, chipTitle, needsTapRefill, followingGuest, matchingOrder, perfectReady, chipVerb, ordersLearning, showGrabAll, showServeAll, visibleOrders } from './ordersStripLogic.ts';
 
 const chip = (guestId: number, item: string, state: OrderChip['state'], where: OrderChip['where'] = 'table'): OrderChip =>
   ({ guestId, item: item as OrderChip['item'], patience: 0.5, urgent: false, state, where });
@@ -216,4 +216,15 @@ describe('grabAllSay (serve 17 Dec)', () => {
     expect(grabAllSay(1, 'Potato stew', false)).toBe('1 × Potato stew: going to the hatch.');
     expect(grabAllSay(0, 'Root ale', true)).toBe('Finish this round first.');
   });
+});
+
+it('only suggests refilling an uncovered drink order with known empty taps', () => {
+  const c = chip(-1, 'root_ale', 'waiting', 'bar');
+  expect(needsTapRefill(c, [c])).toBe(false);
+  expect(needsTapRefill(c, [c], [])).toBe(true);
+  expect(needsTapRefill(c, [c, chip(-2, 'root_ale', 'ready')], [])).toBe(false);
+  expect(needsTapRefill({ ...c, riddle: 'Which drink?' }, [c], [])).toBe(false);
+  expect(needsTapRefill({ ...c, state: 'pouring' }, [c], [])).toBe(false);
+  expect(needsTapRefill(chip(-3, 'potato_stew', 'waiting'), [c], [])).toBe(false);
+  expect(chipVerb(c, 'Root ale', [c, chip(-4, 'root_ale', 'waiting')], true)).toBe('Bar · Refill');
 });

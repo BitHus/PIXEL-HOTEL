@@ -9,7 +9,7 @@ afterEach(() => {
   setStageView(null);
 });
 
-async function fixture(id: 'land' | 'workshop' = 'land') {
+async function fixture(id: 'land' | 'workshop' | 'lake' = 'land', inGarden = false) {
   class Node extends EventTarget {
     hidden = false;
     children: Node[] = [];
@@ -19,7 +19,7 @@ async function fixture(id: 'land' | 'workshop' = 'land') {
     append(...nodes: Node[]) { this.children.push(...nodes); }
   }
   vi.stubGlobal('document', { createElement: () => new Node() });
-  let land = false;
+  let land = inGarden;
   const defaultView = new EventTarget();
   vi.stubGlobal('window', defaultView);
   const body = {classList:{contains:(name:string) => land && name === 'in-realm3d'}};
@@ -42,7 +42,7 @@ async function fixture(id: 'land' | 'workshop' = 'land') {
   const [title,ok] = [ui.children[0]!.children[1]!, ui.children[0]!.children[4]!];
   const card = ui.children[0]!;
   if (id === 'land') expect(title.textContent).toBe('Your land');
-  expect(card.hidden).toBe(false);
+  expect(card.hidden).toBe(inGarden && id !== 'land');
   return {
     api, stage, card, data, ok: () => ok.dispatchEvent(new Event('click')),
     tips: card.children[5]!, title, how: card.children[3]!,
@@ -99,6 +99,25 @@ it('keeps a manual fold through panels and a manual reopen through the first act
   t.tips.dispatchEvent(new Event('click'));
   t.act('planted');
   expect(t.title.hidden).toBe(false);
+});
+
+it('keeps Town park off the crop beds and restores the unread card on return', async () => {
+  const t = await fixture('lake', true);
+  t.act('harvested');
+  t.stage.tick(2);
+  expect(t.card.hidden).toBe(true);
+  t.act('refused', false);
+  t.stage.tick(3);
+  expect(t.title.textContent).toBe('Town park');
+  expect(t.card.hidden).toBe(false);
+  t.act('planted');
+  t.stage.tick(4);
+  t.ok();
+  expect(t.data.size).toBe(0);
+  t.act('refused', false);
+  t.stage.tick(5);
+  t.ok();
+  expect(t.data.get(STAGE_SEEN_KEY)).toBe('lake');
 });
 
 it('leaves other New cards alone', async () => {

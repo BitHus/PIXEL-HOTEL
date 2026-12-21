@@ -1,4 +1,4 @@
-// node e2e/tools/tonight-play.mjs [drink|food|request|serve|pair]. Fresh saves, local Vite, real menu actions.
+// node e2e/tools/tonight-play.mjs [drink|food|request|serve|pair]. Use pair --garden to follow a shared shortage. Fresh saves, local Vite, real menu actions.
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import { fileURLToPath } from 'node:url';
@@ -116,6 +116,7 @@ async function play(browser, url, { name, item, viewport, touch }) {
     if (pair) {
       // Tam and Hob can each start a recipe. Together they need three of each crop.
       const shortfall = tonight.locator('.tonight-shortfall');
+      const garden = tonight.locator('.tonight-garden');
       const recipe = id => tonight.locator(`[data-request="${id}"] .tonight-prepare`);
       // Playwright considers a clipped button visible and scrolls it into view on click.
       // Measure before touching the list, both on entry and after tapping the active tab.
@@ -180,7 +181,31 @@ async function play(browser, url, { name, item, viewport, touch }) {
           await checkShortfall(hint);
           if (turnip_seed && potato_seed) await shot('both-seeds');
         }
+        assert.equal(await garden.count(), qty < 3 && (turnip_seed || potato_seed) ? 1 : 0);
         assert.ok(await original.evaluate(button => button.isConnected), 'Changing stock replaced a recipe button');
+      }
+      if (process.argv.includes('--garden')) {
+        // Both dishes still fit separately. Only the combined turnip stock is short.
+        await page.evaluate(async () => {
+          const { api, tavern } = window.__ph3d;
+          const s = api.state;
+          api.commit({ ...s, player: { ...s.player, materials: { ...s.player.materials, potato: 3 } } });
+          await tavern.store.refresh();
+        });
+        await page.waitForFunction(() => document.querySelector('.tonight-shortfall')?.textContent ===
+          'For both recipes, add 1 Turnip. Turnip seeds in bag.');
+        assert.equal(await garden.innerText(), 'Walk to garden');
+        await garden.scrollIntoViewIfNeeded();
+        await shot('garden-offer');
+        await press(garden);
+        await page.waitForFunction(() => window.__ph3d.realm.active && !window.__ph3d.doorPush.busy,
+          null, { timeout: 90000 });
+        assert.deepEqual(await stock(), [2, 3, 0, 0]);
+        assert.equal(await page.evaluate(() => window.__ph3d.api.state.player.materials.turnip_seed), 3);
+        assert.equal(await menu.isVisible(), false);
+        await shot('garden');
+        assert.deepEqual(errors, []);
+        return;
       }
       const brew = item === 'root_ale';
       for (const commit of [false, true]) {

@@ -19,7 +19,7 @@ import { setupTavernLife3d } from '../tavern/tavernLife3d.ts';
 import { setupTrade3d } from './trade3d.ts';
 import { setupGoldExchange3d } from '../ui/goldExchange3d.ts';
 import { setupUpdateLetter3d } from './updateLetter3d.ts';
-import { saveStartMs } from '@pixel-hotel/shared';
+import { innDoorWalkSpot, saveStartMs } from '@pixel-hotel/shared';
 import { setupWelcomeBack3d, type WelcomeExtra } from './welcomeBack3d.ts';
 import { giftAwayLine } from '../online/giftsModel.ts';
 import { onlineLinks } from '../online/onlineLinks.ts';
@@ -32,7 +32,7 @@ async function giftAwayExtra(): Promise<WelcomeExtra[]> {
 }
 import { readyFlags, readyTitle } from '../core/readyBadge.ts';
 import { setupMidwinter3d } from './midwinter3d.ts';
-import { WORLD_MODE_KEY, landDoorOn, worldModeOf } from './oneWorld.ts';
+import { REALM_DOOR_ID, WORLD_MODE_KEY, landDoorOn, worldModeOf } from './oneWorld.ts';
 import { goToLand, setupTryNext3d } from './tryNext3d.ts';
 import { seedDoor } from './seedDoor.ts';
 import { squareEnabled } from '../square/squareFlag.ts';
@@ -128,6 +128,9 @@ export async function setupTavernHud3d(h: TavernHud3dHooks) {
   const oneWorld = worldModeOf(new URLSearchParams(pageSearch()).get('world'), storage.get(WORLD_MODE_KEY)) === 'one';
   const landDoor = landDoorOn(oneWorld ? 'one' : 'worlds');
   setupTryNext3d({ api, ui, panels, toast, oneWorld, landDoor, addToMenu: hud.addToMenu, openCommissions: () => void tavern.openCommissions(),
+    gardenHere: () => landDoor && h.view.room.kind === 'shop' && h.view.room.id === tavern.store.view.roomId
+      && !ui.classList.contains('away-from-tavern') && !document.body.classList.contains('in-realm3d')
+      && innDoorWalkSpot(h.view.room, REALM_DOOR_ID) !== null,
     seedWalk(title) {
       const { view, me } = h;
       const roomId = view.room.id;

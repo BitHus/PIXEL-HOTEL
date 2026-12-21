@@ -72,7 +72,7 @@ export function nightPlan(card: Pick<NightCard, 'ended' | 'regulars'>, at: numbe
 }
 
 /** Compare one batch of each requested recipe. Never count a possible Thrifty cook saving in advance. */
-export function jointShortfall(today: ReturnType<typeof tonightRows>['today'], bag: Inventory['materials']): string {
+export function jointShortfall(today: ReturnType<typeof tonightRows>['today'], bag: Inventory['materials'], missingSeeds?: MaterialId[]): string {
   const requests = today.filter(t => t.row.request);
   const [a, b] = requests;
   if (requests.length !== 2 || !a || !b || a.item === b.item) return '';
@@ -93,6 +93,7 @@ export function jointShortfall(today: ReturnType<typeof tonightRows>['today'], b
     if (extra <= 0) continue;
     missing.push(extra + ' ' + getMaterialType(id).name);
     const crop = CROP_TYPES.find(c => c.id === id);
+    if (crop) missingSeeds?.push(crop.seed);
     if (crop && (bag[crop.seed] ?? 0) > 0) seeds.push(crop.seedName);
   }
   if (!missing.length) return '';
@@ -101,11 +102,17 @@ export function jointShortfall(today: ReturnType<typeof tonightRows>['today'], b
   return 'For both recipes, add ' + missing.join(' + ') + '.' + hint;
 }
 
-function updateShortfall(group: HTMLElement, text: string) {
-  const line = group.querySelector('.tonight-shortfall');
-  if (!text) line?.remove();
-  else if (!line) group.append(el('div', 'catalog-sub tonight-shortfall', text));
-  else if (line.textContent !== text) line.textContent = text;
+function updateShortfall(group: HTMLElement, text: string, missingSeeds: MaterialId[]) {
+  let line = group.querySelector<HTMLElement>('.tonight-shortfall');
+  if (!text) {
+    line?.remove();
+    group.querySelector('.tonight-garden')?.remove();
+    return;
+  }
+  if (!line) group.append(line = el('div', 'catalog-sub tonight-shortfall'));
+  if (line.textContent !== text) line.textContent = text;
+  const seeds = missingSeeds.join(' ');
+  if (line.dataset.seeds !== seeds) line.dataset.seeds = seeds;
 }
 
 /** Use one shared head renderer for the open fold. Its pictures survive disposal.
@@ -158,14 +165,15 @@ export function createTonightList() {
       ...t, action: t.row.onMenu ? undefined : prepare?.(t.item),
     })) : [];
     const finds = requestedFinds(seen, rows, bag);
-    const shortfall = jointShortfall(today, bag);
+    const missingSeeds: MaterialId[] = [];
+    const shortfall = jointShortfall(today, bag, missingSeeds);
     latest = [...today, ...future];
     const next = JSON.stringify([finds, evening?.day, chosen, today.length, latest.map(t => [t.row.id, t.row.request, t.row.timing, t.row.later, t.row.onMenu, t.action?.label]),
       others.map(r => [r.id, r.request, r.timing, r.onMenu])]);
     if (list === drawn && next === key) {
       // Changing only the crop counts must not replace a button under a finger.
       const group = list.querySelector<HTMLElement>('.regulars-tonight');
-      if (group) updateShortfall(group, shortfall);
+      if (group) updateShortfall(group, shortfall, missingSeeds);
       return;
     }
     drawn = list;
@@ -234,7 +242,7 @@ export function createTonightList() {
         }
         group.append(line);
       }
-      if (!ahead) updateShortfall(group, shortfall);
+      if (!ahead) updateShortfall(group, shortfall, missingSeeds);
       list.append(group);
       if (list.closest('details[open]')) showTonightFaces(group);
     };

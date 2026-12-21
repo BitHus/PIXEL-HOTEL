@@ -16,6 +16,7 @@ import { rankName } from './rank.ts';
 import { TAPS_HINT, mugGauge } from './tapsPanel.ts';
 import { moneyWords } from './moneyWord.ts';
 import { serveChoice } from './serveChoice.ts';
+import { needsTapRefill } from './ordersStripLogic.ts';
 
 export type MenuTab = 'serve' | 'menu';
 
@@ -68,6 +69,7 @@ export function createMenuPanel(parent: HTMLElement, hooks: MenuHooks): MenuPane
   let rows: readonly MenuRowView[] = [];
   let queued: readonly number[] = [];
   let taps: readonly Tap[] = [];
+  let stockKnown = false;
   let chips: readonly OrderChip[] = [];
   const mark = tabBar(
     shell.tabs,
@@ -105,11 +107,18 @@ export function createMenuPanel(parent: HTMLElement, hooks: MenuHooks): MenuPane
     info.append(rankName('div', 'catalog-name', getMaterialType(item).name, item));
     const choice = serveChoice(g, orders, chips, queued);
     const blocked = taken && !choice?.canRedirect;
-    const action = blocked ? (choice ? 'Queued' : 'On the way') : ready ? (bar ? 'Hand over' : 'Deliver') : 'Serve';
-    const b = textButton(action, () => hooks.serve(g.id));
-    if (choice) {
+    const refill = !taken && chip && needsTapRefill(chip, chips, stockKnown ? taps : undefined);
+    const action = refill ? 'Taps' : blocked ? (choice ? 'Queued' : 'On the way') : ready ? (bar ? 'Hand over' : 'Deliver') : 'Serve';
+    const b = textButton(action, () => {
+      if (!list.contains(row)) return;
+      if (refill) hooks.openTaps();
+      else hooks.serve(g.id);
+    }, refill ? 'serve-taps' : '');
+    if (choice || refill) {
       info.id = 'serve-for-' + g.id;
-      info.append(el('div', 'catalog-sub', choice.who), el('div', 'catalog-sub', choice.status));
+      const who = choice?.who ?? (bar ? 'Bar' : 'Table');
+      const detail = refill ? [g.order!.request && 'Request', 'Tap empty', (g.warned || chip?.urgent) && 'Urgent'].filter(Boolean).join(' · ') : choice!.status;
+      info.append(el('div', 'catalog-sub', who), el('div', 'catalog-sub', detail));
       b.setAttribute('aria-describedby', info.id);
     } else info.append(el('div', 'catalog-sub', (ready || taken) && g.warned ? status + ' ' + waiting : status));
     b.disabled = blocked;
@@ -190,6 +199,6 @@ export function createMenuPanel(parent: HTMLElement, hooks: MenuHooks): MenuPane
   return {
     el: shell.el,
     setTab(t) { pressedInside = false; tab = t; draw(); },
-    update(o, r, q, t, c = []) { orders = o; rows = r; queued = q; chips = c; if (t) taps = t; draw(); },
+    update(o, r, q, t, c = []) { orders = o; rows = r; queued = q; chips = c; stockKnown = !!t; if (t) taps = t; draw(); },
   };
 }

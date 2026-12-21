@@ -1,6 +1,6 @@
 // TF-7: the pure choices of the orders strip (which buttons show, which guest a tray icon serves). No DOM here.
 
-import { TRAY_MAX, isFoodId, type MaterialId, type OrderChip } from '@pixel-hotel/shared';
+import { TRAY_MAX, isFoodId, isDrinkId, tapFor, type Tap, type MaterialId, type OrderChip } from '@pixel-hotel/shared';
 
 /** Keep the remaining Mixed round guests visible even under the two-card phone cap.
  * Fill spare slots by patience, retaining the original order for tray actions. */
@@ -53,10 +53,17 @@ export function matchingOrder(c: ChipAction, visible: readonly ChipAction[]): bo
     other.riddle === undefined && other.item === c.item);
 }
 
+/** A matching mug can still go to any guest, even if a different ticket wears the ready mark. */
+export function needsTapRefill(c: ChipAction, chips: readonly OrderChip[], taps?: readonly Tap[]): boolean {
+  return c.state === 'waiting' && c.riddle === undefined && isDrinkId(c.item) &&
+    taps !== undefined && !tapFor(taps, c.item) && !chips.some(o => o.item === c.item && o.state === 'ready');
+}
+
 /** The chip's hover text. Keep the type of a mystery order hidden too. */
-export function chipTitle(c: ChipAction): string {
+export function chipTitle(c: ChipAction, refill = false): string {
   const where = c.where === 'bar' ? 'at the bar' : 'at a table';
   if (c.riddle !== undefined) return c.usual ? `Tap to guess the usual (${where})` : `Tap to guess the order (${where})`;
+  if (refill) return `Open Taps to refill (${where})`;
   if (isFoodId(c.item)) {
     if (c.state === 'ready') return `Plate ready for delivery (${where})`;
     if (c.state === 'waiting') return `Tap to serve this dish (${where})`;
@@ -154,8 +161,9 @@ export function chipShort(c: Pick<OrderChip, 'item' | 'state' | 'riddle'>): stri
  * everyday row only ONE card speaks, the lead one, and it says what a tap does; the other cards wear no word (the mug, the patience ring
  * and the state colour stay). '' = no word (a mug already on its way to the tap).
  */
-export function chipLeadWord(c: Pick<OrderChip, 'item' | 'state' | 'riddle'>): string {
+export function chipLeadWord(c: Pick<OrderChip, 'item' | 'state' | 'riddle'>, refill = false): string {
   if (c.riddle !== undefined && c.state === 'waiting') return 'Tap to guess';
+  if (refill) return 'Refill tap';
   if (c.state === 'ready') return 'Tap to serve';
   if (c.state === 'pouring') return 'Hold to pour';
   if (c.state === 'queued') return '';
@@ -186,10 +194,11 @@ export function followingGuest(delivery: Delivery | null, orders: readonly Order
 }
 
 /** The chip card's verb line: what the order is and the ONE thing to do now. `name` = the item's name ("Root ale"). */
-export function chipVerb(c: ChipAction, name: string, visible: readonly ChipAction[] = []): string {
+export function chipVerb(c: ChipAction, name: string, visible: readonly ChipAction[] = [], refill = false): string {
   // Learning cards hide the usual destination badges. Never reveal a riddle by matching its item.
   if (matchingOrder(c, visible)) {
     const destination = c.where === 'bar' ? 'Bar' : 'Table';
+    if (refill) return `${destination} · Refill`;
     // Tester 19 Dec D (360 px: 'Table: Root ale · tap' broke over 2 lines): one short line; the glowing card itself says tap.
     if (c.state === 'waiting') return `${destination}: ${name}`;
     if (c.state === 'ready') return `Serve at ${destination.toLowerCase()}`;
@@ -198,6 +207,7 @@ export function chipVerb(c: ChipAction, name: string, visible: readonly ChipActi
     if (c.state === 'queued') return 'To the tap...';
   }
   if (c.riddle !== undefined && c.state === 'waiting') return c.usual ? 'The usual: tap here' : 'Guess the order: tap here';
+  if (refill) return 'Refill tap';
   // The waiter carries a plate straight to the table after fetching it.
   if (isFoodId(c.item) && c.state !== 'waiting') return c.state === 'ready' ? 'Plate ready for the table' : 'Going to the serving hatch...';
   if (c.state === 'ready') return c.where === 'bar' ? 'Tap here to hand it over' : 'Tap here to carry it over';

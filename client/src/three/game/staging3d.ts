@@ -175,18 +175,20 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
     return stageCardNow({ now: clock(), lastAt, guideOn: h.guideOn?.() ?? false, served, orderWaiting: guestBusy, busy: h.busy(), ...(age !== undefined ? { guideStepAgeMs: age } : {}) });
   };
 
+  // Leave the beds tappable during a garden visit. Keep other discoveries unread until the player returns.
+  const waitsForReturn = (id: StageId) => id !== 'land' && h.ui.ownerDocument.body.classList.contains('in-realm3d');
   const showNext = (): void => {
     if (showing !== null) {
       // A panel, the guide or an order came back: the card waits, it is not lost. T13C-4 (tester 13 Dec C): a WAITING card comes back
       // like a new one (the guide step's quiet time too): it hid for the barrel's panel, the step moved on, and it popped up beside the
       // new step at once. A card on screen stays.
-      card.hidden = !canShow(holdsStepQuiet(true, card.hidden === true));
+      card.hidden = waitsForReturn(showing) || !canShow(holdsStepQuiet(true, card.hidden === true));
       return;
     }
     const worlds = h.worldsShown?.() ?? true;
     const taught = h.taught?.() ?? [];
     const next = due.find((id) => !seen.includes(id) && !taught.includes(id) && !waitsForWorlds(stageStep(id).how, worlds));
-    if (!next || !canShow(true)) return;
+    if (!next || waitsForReturn(next) || !canShow(true)) return;
     const s = stageStep(next);
     showing = next;
     title.textContent = s.title;

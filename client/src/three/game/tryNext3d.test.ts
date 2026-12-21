@@ -13,6 +13,17 @@ const opened: StageView = { ...locked, open: ['land'] };
 describe('Try next land destinations', () => {
   afterEach(() => setStageView(null));
 
+  it('uses the working garden door for starter seeds after cooking, keeping hidden map goals out', () => {
+    setStageView(locked);
+    const bag = { turnip: 1, potato: 1, turnip_seed: 3 };
+    const goals = nextLandGoals(ripe, bag, locked, false, ripe, true);
+    expect(goals).toMatchObject({ farm: null, land: null, supply: { go: 'land', crop: 'turnip' } });
+    expect(goals.supply?.why).toContain('Plant your 3 turnip seeds');
+    expect(goals.supply?.why).not.toContain('Seed Barrow');
+    expect(nextLandGoals(null, bag, locked, false, null, false).supply?.go).toBe('square');
+    expect(nextLandGoals(null, { turnip: 3 }, locked, false, null, true).supply).toMatchObject({ go: 'square', crop: 'potato' });
+  });
+
   it('only offers a ripe harvest when Travel shows the farm', () => {
     for (const stage of [old, locked, opened]) for (const oneWorld of [false, true]) {
       setStageView(stage);
