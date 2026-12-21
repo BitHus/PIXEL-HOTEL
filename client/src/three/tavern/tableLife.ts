@@ -4,6 +4,7 @@
 // guest list and the clock (a hash per group and time slot, no rng): the same moment always gives the same beat. No rules, no pay.
 import { DRINK_TYPES, type Guest } from '@pixel-hotel/shared';
 import { YAW } from '../core/facing.ts';
+import { TOAST_RANGE_PX, toastReady } from './ideasToast.ts';
 
 /** One talk turn (s): a new talker (or a quiet moment) every slot. */
 export const TALK_SLOT_S = 3.4;
@@ -64,13 +65,37 @@ export function turnToward(g: Guest, to: { x: number; y: number }): number {
 
 const centre = (gs: readonly Guest[]): { x: number; y: number } => ({ x: gs.reduce((s, g) => s + g.x, 0) / gs.length, y: gs.reduce((s, g) => s + g.y, 0) / gs.length });
 
+export interface TableInvite { startS: number; ids: number[] }
+
+/** One player toast invites the closest party with at least two served drinks. */
+export function inviteTable(guests: readonly Guest[], from: { x: number; y: number }, t: number, last: TableInvite | null) {
+  if (!toastReady(t * 1000, last ? last.startS * 1000 : null)) return last;
+  const near = guests.filter(g => joinsIn(g) && drinking(g) && Math.hypot(g.x - from.x, g.y - from.y) <= TOAST_RANGE_PX);
+  const distance = (g: Guest) => Math.hypot(g.x - from.x, g.y - from.y);
+  near.sort((a, b) => distance(a) - distance(b) || a.id - b.id);
+  for (const guest of near) {
+    const party = near.filter(g => g.groupId === guest.groupId);
+    if (party.length >= 2) return { startS: t, ids: party.map(g => g.id) };
+  }
+  return last;
+}
+
 /** The beats of every guest who joins in at time `t` (s, any clock). Guests not in the map do their own thing (drink, eat, wait). */
-export function tableLife(guests: readonly Guest[], t: number): TableLife {
+export function tableLife(guests: readonly Guest[], t: number, invite: TableInvite | null = null): TableLife {
   const beats = new Map<number, TableBeat>();
   const toasts: TableLife['toasts'] = [];
   const inn = guests.filter(joinsIn);
+  // Recheck the mugs each frame. A reorder or a departure can end the toast early.
+  if (invite && t >= invite.startS && t - invite.startS < TOAST_S) {
+    const party = inn.filter(g => invite.ids.includes(g.id) && drinking(g));
+    if (party.length >= 2) {
+      const c = centre(party);
+      for (const g of party) beats.set(g.id, { g: 'toast', turn: turnToward(g, c) });
+      toasts.push({ key: `player:${invite.startS}`, ...c, n: party.length, round: false, startS: invite.startS });
+    }
+  }
   // The toast round: the whole room's drinks go up together.
-  const up = inn.filter(drinking);
+  const up = inn.filter(g => drinking(g) && !beats.has(g.id));
   if (up.length >= ROUND_MIN) {
     const slot = Math.floor(t / ROUND_SLOT_S);
     const into = t - slot * ROUND_SLOT_S;

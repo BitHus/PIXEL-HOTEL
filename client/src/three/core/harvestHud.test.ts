@@ -10,13 +10,13 @@ const f = vi.hoisted(() => {
     if (cls === 'hud3d-pill-n') labels.push(n);
     return n;
   };
-  return { labels, node, pending: 0, landed: () => {}, fallback: vi.fn() };
+  return { labels, node, pending: 0, landed: () => {}, fallback: vi.fn(), announce: vi.fn() };
 });
 vi.mock('../../ui/dom.ts', () => ({ el: f.node, iconButton: f.node }));
 vi.mock('../../ui/toast.ts', () => ({ createToast: vi.fn() }));
 vi.mock('../../ui/pixelIcons.ts', () => ({ pixelIcon: f.node }));
 vi.mock('./gameMenu3d.ts', () => ({ createGameMenu: () => ({ addSetting() {}, addTile() {} }) }));
-vi.mock('./eventPennant3d.ts', () => ({ mountEventPennant() {} }));
+vi.mock('./eventPennant3d.ts', () => ({ mountEventPennant() {}, announceEvent: f.announce }));
 vi.mock('./hudBadges.ts', () => ({ setupHudBadges() {} }));
 vi.mock('../fx/moneyFly3d.ts', () => ({
   moneyFly: () => ({ pending: () => f.pending, onLand: (cb: () => void) => { f.landed = cb; }, canFly: () => true, fly: f.fallback }),
@@ -46,6 +46,18 @@ afterEach(() => {
   harvestGems.clear();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+
+it('does not announce extra arrivals over a restored last round or the night card', () => {
+  const hud = createHud(f.node() as never, {} as never, {} as never);
+  f.announce.mockClear();
+  hud.setNight(2000, true);
+  hud.setNight(0, true);
+  hud.setNight(null, false);
+  expect(f.announce).not.toHaveBeenCalled();
+  hud.setNight(360000, false);
+  hud.setNight(359000, false);
+  expect(f.announce).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: 'night' }));
 });
 
 it('does not count before a harvest flight lands even when both wallet sources refresh before its confirmation', () => {

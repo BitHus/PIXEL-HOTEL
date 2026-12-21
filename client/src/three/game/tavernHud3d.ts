@@ -119,7 +119,7 @@ export async function setupTavernHud3d(h: TavernHud3dHooks) {
   void readyPoll();
   window.setInterval(() => void readyPoll(), 6000);
   // EV3-1 MIDWINTER LIGHTS: the festival card's Menu tile (hidden outside the festival; ?season=midwinter shows it early).
-  setupMidwinter3d({ api, ui, panels, toast, addToMenu: hud.addToMenu, bagChanged: h.bagChanged });
+  setupMidwinter3d({ api, ui, panels, toast, addToMenu: hud.addToMenu, bagChanged: h.bagChanged, warmRoute: tavern.warmRoute });
   // GP3-1 TRY NEXT: the Menu tile + card of the three nearest goals from different loops.
   // WG8 POND STOCKING: the Pond card (Menu tile, only once a bucket is forged).
   setupPondPanel3d({ api, ui, panels, toast, addToMenu: hud.addToMenu, bagChanged: h.bagChanged });

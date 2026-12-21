@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Guest } from '@pixel-hotel/shared';
-import { hash01, joinsIn, LAUGH_S, ROUND_MIN, ROUND_SLOT_S, tableLife, TALK_SLOT_S, TOAST_S, TOAST_SLOT_S, TURN_MAX, turnToward } from './tableLife.ts';
+import { hash01, inviteTable, joinsIn, LAUGH_S, ROUND_MIN, ROUND_SLOT_S, tableLife, TALK_SLOT_S, TOAST_S, TOAST_SLOT_S, TURN_MAX, turnToward } from './tableLife.ts';
 
 const guest = (id: number, o: Partial<Guest> = {}): Guest =>
   ({ id, groupId: -1, x: 100, y: 100, facing: 'down', seated: true, path: [], phase: 'order', order: null, warned: false, ...o }) as unknown as Guest;
@@ -11,6 +11,36 @@ const diner = (id: number, o: Partial<Guest> = {}): Guest => guest(id, { phase: 
 const times = (from: number, to: number, step = 0.1): number[] => Array.from({ length: Math.round((to - from) / step) }, (_, i) => from + i * step);
 
 describe('tableLife', () => {
+  it('lets the player toast the nearest served party without changing orders or joining another party', () => {
+    const guests = [drinker(-7, { groupId: -7 }), drinker(-3, { x: 120 }), drinker(-4, { x: 160 }),
+      drinker(-5, { x: 310, groupId: -5 }), drinker(-6, { x: 340, groupId: -5 }), diner(-8), guest(-9)];
+    const before = structuredClone(guests);
+    const invited = inviteTable(guests, {x: 100, y: 100}, 9, null);
+    expect(invited).toEqual({startS: 9, ids: [-3, -4]});
+    const life = tableLife(guests, 9.7, invited);
+    expect(life.toasts.find(k => k.key === 'player:9')).toMatchObject({x: 140, y: 100, n: 2, round: false});
+    expect(life.beats.get(-3)?.g).toBe('toast');
+    expect(life.beats.get(-4)?.g).toBe('toast');
+    expect(guests).toEqual(before);
+  });
+
+  it('stops at a new order or departure, rings once and leaves ordinary table life alone after the toast', () => {
+    const a = drinker(-1), b = drinker(-2);
+    const invited = inviteTable([a,b], a, 1, null);
+    expect(invited).not.toBeNull();
+    for (const t of [1, 1.65, 2.45]) expect(tableLife([a,b], t, invited).toasts.map(k => k.key)).toEqual(['player:1']);
+    for (const rest of [[], [guest(-2)], [diner(-2)]]) expect(tableLife([a,...rest], 1.3, invited).toasts).toEqual([]);
+    expect(tableLife([a,b], 3, invited)).toEqual(tableLife([a,b], 3));
+    expect(inviteTable([a,b], a, 20, invited)).toBe(invited);
+    expect(inviteTable([a,b], a, 21, invited)?.startS).toBe(21);
+  });
+
+  it('skips unrelated mugs, dishes, orders, bar stools, distant or upset guests', () => {
+    const a = drinker(-1);
+    const others = [drinker(-2, {groupId:-2}), diner(-3), guest(-4), drinker(-5, {kind2:'bar'}),
+      drinker(-6, {x: 470}), drinker(-7, {warned:true})];
+    expect(inviteTable([a,...others], a, 4, null)).toBeNull();
+  });
   it('hash01 is stable and in 0..1', () => {
     expect(hash01(3, 4)).toBe(hash01(3, 4));
     for (let i = 0; i < 50; i++) {

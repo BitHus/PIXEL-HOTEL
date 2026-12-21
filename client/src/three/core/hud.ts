@@ -393,7 +393,8 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
       signWrap.hidden = !on;
     },
     setNight(leftMs, last, rush) {
-      if (leftMs !== null && !nightOn) announceEvent({ kind: 'night', key: String(Math.floor(Date.now() / 3_600_000)), text: 'Tavern night: guests come twice as often' });
+      // Reloading during the last round must not advertise arrivals over the closing card.
+      if (leftMs !== null && !last && !nightOn) announceEvent({ kind: 'night', key: String(Math.floor(Date.now() / 3_600_000)), text: 'Tavern night: guests come twice as often' });
       if (nightOn !== (leftMs !== null)) {
         cancelPress();
         nightOn = leftMs !== null;

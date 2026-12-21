@@ -12,7 +12,6 @@ import {
   midwinterOf,
   midwinterOpen,
   MIDWINTER_SERVE_GOAL,
-  type MidwinterServeNote,
   midwinterStallView,
   midwinterView,
   MIDWINTER,
@@ -28,6 +27,7 @@ import {
   type MidwinterStallProblem,
 } from '@pixel-hotel/shared';
 import type { LocalGameAPI } from './localGameAPI.ts';
+import type { LocalServeNote } from './midwinterServe.ts';
 import { realmApi } from './realmApi.ts';
 
 const forced = (h: LocalGameAPI): boolean => h.seasonForce === 'midwinter';
@@ -44,7 +44,7 @@ export const eventsApi = {
   },
 
   /** A guest was handed `item`: the serve task counts it and the order pays its event tickets (EV3; pure, no-op outside the event). */
-  served(h: LocalGameAPI, s: GameState, item: MaterialId): { state: GameState; note?: MidwinterServeNote } {
+  served(h: LocalGameAPI, s: GameState, item: MaterialId): { state: GameState; note?: LocalServeNote } {
     const counted = noteMidwinterServe(s, item, h.now(), forced(h));
     const paid = earnMidwinterTickets(counted, item, h.now(), forced(h));
     // MW2: what the serve did, for the serve toast (absent when it did nothing for the event).
@@ -53,7 +53,7 @@ export const eventsApi = {
     const warm = after > before ? after : null;
     // MW3: a new staged save before its land opens sees no Midwinter card yet, so the serve says nothing about it (tickets still pay).
     if ((paid.tickets === 0 && warm === null) || midwinterLandWaits(paid.state) !== null) return { state: paid.state };
-    return { state: paid.state, note: { tickets: paid.tickets, warm, need: MIDWINTER_SERVE_GOAL } };
+    return { state: paid.state, note: { tickets: paid.tickets, warm, need: MIDWINTER_SERVE_GOAL, streakCount: paid.streak } };
   },
 
   /** A realm tree was felled: the pine boughs of the event (pure, no-op outside it). */

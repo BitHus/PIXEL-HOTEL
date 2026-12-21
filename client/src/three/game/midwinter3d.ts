@@ -4,6 +4,7 @@
 // 13). Every number comes from api.getMidwinter(); the rules are shared/src/events/midwinter.ts.
 import { announceEvent } from '../core/eventPennant3d.ts';
 import {
+  MIDWINTER_STREAK_BONUS, MIDWINTER_STREAK_EVERY, MIDWINTER_STREAK_GAP_MS,
   getDrinkType,
   getFurnitureType,
   getMaterialType,
@@ -22,10 +23,12 @@ import { audio3d } from '../audio/audio3d.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
 import { clothingIconUrl, furnitureIconUrl } from '../../ui/itemIcon.ts';
 import { eventTopLine, setEventTopLine } from './eventTop.ts';
-import { midwinterGoal } from './midwinterGoal.ts';
+import { firstWinterDecor, midwinterGoal } from './midwinterGoal.ts';
+import { warmTaskOpen } from '../tavern/warmRecipe.ts';
 import './midwinter3d.css';
 
 export interface Midwinter3dHooks {
+  warmRoute?(): { name: string; run(): void } | undefined;
   api: GameAPI;
   ui: HTMLElement;
   panels: Panels;
@@ -86,8 +89,11 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
   // BIG-ALL-6: the prizes come first (the top line, the reward and the stall), then the tasks, the recipe and the long intro.
   const top = el('div', 'mw-top');
   top.setAttribute('role', 'status');
-  shell.body.append(top, reward, take, stall, land, tasks, recipe, intro);
-  panels.add('midwinter', shell.el);
+  const showDecor = el('button', 'btn mw-show-decor');
+  showDecor.type = 'button';
+  showDecor.hidden = true;
+  shell.body.append(top, showDecor, reward, take, stall, land, tasks, recipe, intro);
+  panels.add('midwinter', shell.el, () => { if (!showDecor.hidden) shell.body.scrollTop = 0; });
   const tile = h.addToMenu('midwinter', 'Midwinter', 'Midwinter Lights: the winter festival card', () => open());
   tile.style.display = 'none';
 
@@ -115,6 +121,16 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
     }
     tasks.replaceChildren(
       ...v.tasks.map((t) => {
+        const recipe = t.id === 'serve' && warmTaskOpen(v) ? h.warmRoute?.() : undefined;
+        if (recipe) {
+          const action = el('button', 'mw-task mw-warm-recipe');
+          action.type = 'button';
+          const text = el('span', 'mw-text', 'Serve warm drinks or hot dishes');
+          text.append(el('span', 'mw-warm-link', 'Stove: ' + recipe.name));
+          action.append(el('span', 'mw-mark'), text, el('span', 'mw-count', `${t.have} / ${t.need}`));
+          action.addEventListener('click', recipe.run);
+          return action;
+        }
         const row = el('div', `mw-task${t.done ? ' done' : ''}`);
         row.append(el('span', 'mw-mark', t.done ? '✓' : '•'), el('span', 'mw-text', midwinterTaskText(t)), el('span', 'mw-count', `${t.have} / ${t.need}`));
         return row;
@@ -137,10 +153,12 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
 
   let goalId: string | undefined;
   const drawStall = (s: MidwinterStallView): void => {
+    showDecor.hidden = true;
+    showDecor.onclick = null;
     stall.style.display = s.open ? '' : 'none';
     if (!s.open) return;
     const head = el('div', 'catalog-name', `${s.seller.name}'s ${s.seller.role.toLowerCase()}`);
-    const line = el('div', 'catalog-sub mw-stall-line', `"${s.seller.line}" Every order earns a ticket. Serve several in quick succession for a bonus.`);
+    const line = el('div', 'catalog-sub mw-stall-line', `"${s.seller.line}" Every order earns a ticket. Warm orders earn more. Serve ${MIDWINTER_STREAK_EVERY} in a row for ${MIDWINTER_STREAK_BONUS} extra tickets. Leave at most ${MIDWINTER_STREAK_GAP_MS / 1000}s between orders.`);
     const have = el('div', 'catalog-sub mw-stall-tickets', `Midwinter tickets: ${s.tickets}`);
     const hint = el('div', 'catalog-sub mw-stall-line', 'Tap a picture or name to choose your goal.');
     const note = el('div', 'mw-goal-note');
@@ -188,6 +206,18 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
     }
 
     select(goalId);
+    const piece = firstWinterDecor(s);
+    const target = piece && rows.find(item => item.id === piece.id);
+    if (piece && target) {
+      showDecor.textContent = `Show ${piece.name} · ${piece.price} tickets`;
+      showDecor.hidden = false;
+      showDecor.onclick = () => {
+        // The name and the price remain separate controls. Holding Enter must not select or buy.
+        target.row.tabIndex = -1;
+        target.row.focus({ preventScroll: true });
+        target.row.scrollIntoView({ block: 'center' });
+      };
+    }
     stall.replaceChildren(head, line, have, hint, ...rows.map(item => item.row), el('div', 'renown-unlock', `${s.label}: limited pieces for tickets only, never for coins or money.`));
   };
 

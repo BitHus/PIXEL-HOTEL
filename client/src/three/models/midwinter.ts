@@ -3,9 +3,9 @@
 // a foot tassel), a pine sprig with two berries at each hook and a dab of snow on every cap. Fires have light 0: the event piece never adds a
 // point light, so the tavern's light rig stays as it is.
 import type { PaletteName } from '@pixel-hotel/shared';
-import { brass, cy, fire, glow, rod, type Build } from './common.ts';
+import { brass, cy, fire, glow, ring, rod, type Build } from './common.ts';
 import { lanternPost, rb, sph } from './chunky.ts';
-import { dot } from './chunky2.ts';
+import { disc, dot } from './chunky2.ts';
 import { matLook } from '../kit.ts';
 
 const WALL = -0.06;
@@ -72,8 +72,29 @@ function midwinterLanternPost(base: Parameters<Build>[0]): void {
   dot(g, 0.06, 'red', 0, 1.42, 0.13);
 }
 
+/** Wren's snowberries. Three pale berries against spruce, a turned pot and a single brass hoop. */
+function snowberryPot(g: Parameters<Build>[0]): void {
+  cy(g, 0.235, 0.207, 0.078, 'walnut', 0, 0, 0, 12);
+  cy(g, 0.296, 0.212, 0.33, 'tan', 0, 0.06, 0, 12);
+  ring(g, 0.262, 0.034, matLook('gold', { rough: 0.55, metal: 0.4 }), 0, 0.245, 0, 12);
+  cy(g, 0.327, 0.313, 0.095, 'oak', 0, 0.351, 0, 12);
+  disc(g, 0.054, 0.031, 'steel', 0, 0.248, 0.295, 8);
+  sph(g, 0.234, 'pine', 0, 0.51, 0).scale.y = 0.84;
+  for (const s of [-1, 1]) {
+    const leaf = sph(g, 0.124, 'forest', s * 0.216, 0.561, 0.036);
+    leaf.scale.set(1.72, 0.62, 1.05);
+    leaf.rotation.z = s * 0.44;
+    const tip = dot(g, 0.116, 'pine', 0.01, 0.58, s * 0.195);
+    tip.scale.set(1.02, 0.65, 1.63);
+    tip.rotation.x = -s * 0.4;
+    sph(g, 0.115, 'cream', 0.09 + s * 0.128, 0.712, 0.09 - s * 0.128);
+  }
+  sph(g, 0.137, 'cream', -0.07, 0.8, -0.07);
+}
+
 /** Midwinter event furniture by type id. */
 export const MIDWINTER_MODELS: Record<string, Build> = {
+  midwinter_snowberry_pot: snowberryPot,
   midwinter_lantern_string: lanternString,
   midwinter_lantern_post: midwinterLanternPost,
 };

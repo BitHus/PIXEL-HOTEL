@@ -3,12 +3,13 @@
 // loadTap, addToStash...), and the view draws what comes back and what the tavern events say. A tap in the room goes through tap().
 import * as THREE from 'three';
 import { perfectPour } from '../../api/tablePayment.ts';
+import { ticketLine } from '../../api/midwinterServe.ts';
 import { tableStops } from '../../api/tableStops.ts';
 import { queueMaxOf, showTray } from './pitcher3d.ts';
 import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import {
   BARREL_REACH_PX, stoves, type CropId, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
-  tapCapOf, stashPieces, supplyGoal, supplyHint, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, midwinterServeLine, firstGuestsPatient, type FurnitureItem, type GameAPI, type MaterialId, type MenuRowView, type Point, type Room,
+  tapCapOf, stashPieces, supplyGoal, supplyHint, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, firstGuestsPatient, type FurnitureItem, type GameAPI, type MaterialId, type MenuRowView, type Point, type Room,
 } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -24,6 +25,7 @@ import { brewFoam } from './brewBubbles.ts';
 import { brewWalk } from './brewWalk.ts';
 import { tapBrew } from './tapBrew.ts';
 import { favouriteStop } from './prepareFavourite.ts';
+import { warmRecipe, warmTaskOpen } from './warmRecipe.ts';
 import { carryMenuAction } from './carryMenu.ts';
 import { quickRefill } from './quickRefill.ts';
 import { hatchSupper, type DrySlot } from './hatchSupper.ts';
@@ -884,7 +886,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         {
           // MW2: a serve that pays Midwinter tickets or ticks the warm task says so in the same toast (reading pace by the toast itself).
           const mixed = night.served(e.guestId, e.item) ?? '';
-          const mw = e.midwinter ? midwinterServeLine(e.midwinter) : '';
+          const mw = e.midwinter ? ticketLine(e.midwinter, e.item) : '';
           const learn = store.view.renown.renown < ORDERS_LEARN_RENOWN ? (isDrinkId(e.item) ? 'Served! Your guest pays after the drink.' : 'Served! Your guest pays after the dish.') : '';
           const supper = catchSupper.served(e.item) ? 'Catch supper complete!' : '';
           const say = [mixed, supper, (mixed || supper) && learn ? 'Coins after dining.' : learn, mw].filter((s) => s !== '').join(' ');
@@ -1030,6 +1032,43 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     /** TAVERN 19 DEC C: the regulars' name tags (e2e looks call say()). */
     regulars,
     panels,
+    warmRoute() {
+      const trip = carryTrip, roomId = store.view.roomId;
+      const here = () => trip === carryTrip && roomNow().id === roomId && store.view.roomId === roomId
+        && !h.ui.classList.contains('away-from-tavern');
+      const busy = () => store.view.tray.length || store.view.serveQueue.length || store.view.toTap || pour.control.waiting;
+      if (!here() || busy()) return;
+      const plan = () => warmRecipe(room.items, store.view, store.player);
+      const visit = plan();
+      if (!visit) return;
+      const { stove, dish } = visit;
+      const unchanged = () => {
+        const next = plan();
+        return next?.stove.uid === stove.uid && next.dish.id === dish.id;
+      };
+      return { name: dish.name, run() {
+        if (!here() || h.panels.open !== 'midwinter') return;
+        if (busy()) return toast('Finish serving first.');
+        if (!unchanged()) return toast('Check the stove and ingredients again.');
+        h.panels.close();
+        walkNear(stove, STOVE_REACH_PX, 'stove', () => {
+          const route = me.c.route;
+          const stillAtStove = () => {
+            if (!here() || h.panels.open || me.c.walking || route !== me.c.route || busy()) return false;
+            const pos = room.centreOf(stove.uid);
+            return !!pos && Math.hypot(me.pos.x - pos.x, me.pos.y - pos.y) <= STOVE_REACH_PX;
+          };
+          void Promise.all([store.refresh(), api.getMidwinter()]).then(([, event]) => {
+            if (!stillAtStove()) return;
+            if (!warmTaskOpen(event)) return toast('The warm serving task has ended.');
+            if (!unchanged()) return toast('Check the stove and ingredients again.');
+            panels.openCooking(stove.uid, dish.id);
+          }, () => {
+            if (stillAtStove()) toast('Could not check the Midwinter recipe. Try again.');
+          });
+        });
+      } };
+    },
     // T14-2. The garden shortcut is a visit, never a request to collect or start a batch.
     async visitKitchen(crop: CropId) {
       const roomId = roomNow().id;
@@ -1174,7 +1213,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       return true;
     },
     update(dt: number, t: number, cameraYaw: number): void {
-      guests.update(dt, t, me.pos);
+      guests.update(dt, t, me.pos, me.c.gestureNow === 'toast');
       if (t - kitchenSoundAt >= KITCHEN_SOUND_S) {
         kitchenSoundAt = t;
         const now = Date.now();

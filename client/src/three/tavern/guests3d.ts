@@ -13,7 +13,7 @@ import { floatAbove } from '../people/blocky/heights.ts';
 import { BLOCKY } from '../people/blocky/proportions.ts';
 import { gestureOf, guestPose, moodOf } from './guestPose.ts';
 import type { Gesture } from '../character.ts';
-import { CLINK_AT_S, tableLife, turnToward, type TableLife } from './tableLife.ts';
+import { CLINK_AT_S, inviteTable, tableLife, turnToward, type TableInvite, type TableLife } from './tableLife.ts';
 import { createTableMap3d } from './tableMap3d.ts';
 import { catchTurn } from './catchGlance.ts';
 import { mapPair } from './tableMapPlan.ts';
@@ -149,6 +149,8 @@ export class GuestViews3d {
   /** D6: true while the game counts order patience down (the tavern sets it: false while the first guests are still patient, CR7). */
   patienceRuns = true;
   private guests: readonly Guest[] = [];
+  private invited: TableInvite | null = null;
+  private avatarToasting = false;
   private now = 0;
   private readonly rung = new Set<string>();
 
@@ -159,6 +161,7 @@ export class GuestViews3d {
   /** Guests show only while the player is in the tavern. */
   setVisible(on: boolean): void {
     this.root.visible = on;
+    if (!on) this.invited = null;
     if (!on && this.map) this.map.visible = false;
   }
 
@@ -258,9 +261,14 @@ export class GuestViews3d {
   }
 
   /** Animates walking; `avatar` = the own avatar's feet (world px). The order marks are the world mark family's (tavernMarks.ts, drawn by core/worldMarks3d.ts). */
-  update(dt: number, t: number, avatar: { x: number; y: number } | null = null): void {
+  update(dt: number, t: number, avatar: { x: number; y: number } | null = null, toasting = false): void {
     const ease = Math.min(1, dt * GAP_RATE);
     this.now = t;
+    if (toasting && !this.avatarToasting && avatar && this.root.visible && !reducedMotion()) {
+      const seated = [...this.views.values()].filter(v => v.c.seated && !v.toasting && !v.moment);
+      this.invited = inviteTable(seated.map(v => v.g), avatar, t, this.invited);
+    }
+    this.avatarToasting = toasting;
     this.tableBeats(t);
     this.spacing(dt);
     for (const v of this.views.values()) {
@@ -316,7 +324,7 @@ export class GuestViews3d {
    * hand), else eating or drinking; seated guests turn their shoulders toward whom they talk to. A toast rings its clink once.
    */
   private tableBeats(t: number): void {
-    const life = tableLife(this.guests, t);
+    const life = tableLife(this.guests, t, this.invited);
     this.readMap(t, life);
     for (const [id, v] of this.views) {
       if (v.moment && t >= v.moment.until) v.moment = null;
