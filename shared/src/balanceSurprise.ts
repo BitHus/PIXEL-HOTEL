@@ -13,6 +13,7 @@ import {
   walletGemsPerHour,
   type Stage,
 } from './balance.ts';
+import { VAULT_CHANCE, VAULT_FROM_DEPTH } from './config.ts';
 import { SURPRISE_GATES, SURPRISE_SET_VALUE, SURPRISE_THEME_ROLL, SURPRISE_TIERS, type SurpriseTier } from './config/surprise.ts';
 import { CATCH_TYPES } from './fish.ts';
 import { FURNITURE_TYPES } from './furniture.ts';
@@ -23,6 +24,7 @@ import {
   getSurpriseSource,
   runChestOdds,
   setPieceOf,
+  sourceExtraRoll,
   spliceMilestoneTier,
   type RunEnd,
   type SurpriseMode,
@@ -36,6 +38,10 @@ import {
 export const MINE_NODES_PER_HOUR = 150;
 export const MINE_ORE_SHARE = 0.3;
 export const MINE_NODES_PER_FLOOR = 50;
+/** The mine chest (R21-CHEST-1c): the share of a floor's vaults a player finds and breaks open (the cracked wall sits in a bedrock notch
+ *  away from the entrance, VAULT_WALL_HITS hits); the model takes VAULT_CHANCE as the share of floors with a vault (a floor without a
+ *  fitting notch has none, so this is the high side). */
+export const MINE_VAULT_FOUND_SHARE = 0.6;
 /** Mine depth played at a stage (the mine opens at level 3). */
 export const MINE_DEPTH: Record<Stage, number> = { new: 0, level3: 2, level8: 5 };
 /** Farm: the share of harvests that are food crops (block seeds never drop a pouch). */
@@ -96,9 +102,9 @@ export function containerValue(mode: SurpriseMode, tier: SurpriseTier, extraFloo
 }
 
 /** Expected value of a container with tier odds (percent). */
-export function oddsValue(mode: SurpriseMode, odds: TierOdds): number {
+export function oddsValue(mode: SurpriseMode, odds: TierOdds, extraFloorRoll = false): number {
   const total = odds.reduce((a, b) => a + b, 0);
-  return SURPRISE_TIERS.reduce((a, t, i) => a + (odds[i]! / total) * containerValue(mode, t), 0);
+  return SURPRISE_TIERS.reduce((a, t, i) => a + (odds[i]! / total) * containerValue(mode, t, extraFloorRoll), 0);
 }
 
 /**
@@ -187,6 +193,13 @@ export function sourceRows(stage: Stage): SourceRow[] {
     const mineF = (MINE_NODES_PER_HOUR / MINE_NODES_PER_FLOOR) * cappedPoissonMean(perFloor, mine.trigger.capPerFloor as number);
     const mineOdds = bandOdds(mine, MINE_DEPTH[stage]);
     rows.push({ id: 'mine_pouch', mode: 'mine', activity: 'mine', focused: mineF, mixed: mineF / acts, odds: mineOdds, value: oddsValue('mine', mineOdds) });
+    // The mine chest: one in a floor's vault (deep floors only), with one extra floor roll.
+    if (MINE_DEPTH[stage] >= VAULT_FROM_DEPTH) {
+      const chest = getSurpriseSource('mine_chest');
+      const chestF = (MINE_NODES_PER_HOUR / MINE_NODES_PER_FLOOR) * VAULT_CHANCE * MINE_VAULT_FOUND_SHARE;
+      const chestOdds = bandOdds(chest, MINE_DEPTH[stage]);
+      rows.push({ id: 'mine_chest', mode: 'mine', activity: 'mine', focused: chestF, mixed: chestF / acts, odds: chestOdds, value: oddsValue('mine', chestOdds, sourceExtraRoll('mine_chest')) });
+    }
   }
   // Crypt: one run chest per run, the odds mixed over how runs end.
   const runOdds = [0, 1, 2, 3].map((i) => RUN_ENDS[stage].reduce((a, r) => a + r.share * runChestOdds(r.end)[i]!, 0)) as unknown as TierOdds;

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { DROP_LIFE_MS } from '../config.ts';
+import { DROP_LIFE_MS, DUNGEON_BLOCK } from '../config.ts';
+import { SURPRISE_TIERS } from '../config/surprise.ts';
+import { bandOdds, containerSheet, getSurpriseSource, mineChestTier, setPieceOf } from '../surprise.ts';
+import { openFind } from './rockFinds.ts';
 import { giveBasicTools } from '../toolNeed.ts';
 import { createNewPlayer } from '../newPlayer.ts';
 import { seededRng } from '../rng.ts';
@@ -7,7 +10,7 @@ import { firstSurprisePending, grantRunSurprises } from '../surpriseGrant.ts';
 import type { GameState } from '../gameState.ts';
 import { finishRun, startMine } from './bank.ts';
 import { actionMeaning } from './combat.ts';
-import { hidePouches, pouchInReach, pouchNodeKind, pouchOnBreak } from './minePouch.ts';
+import { hidePouches, openPouch, pouchInReach, pouchNodeKind, pouchOnBreak } from './minePouch.ts';
 import { digCellCenter } from './mineStep.ts';
 import { newCaveRun, type DungeonRun } from './run.ts';
 import { step } from './step.ts';
@@ -133,5 +136,85 @@ describe('mine pouches: paid at home', () => {
     expect(g.opened[0]!.ownedBefore).toEqual(['candle_brim_helm', 'ore_sling_pack']);
     expect(g.state.player.wardrobe.geode_pauldrons).toBe(1);
     expect(grantRunSurprises(had, { events: [], floor: 1 }, () => { throw new Error('no rng'); }, 5).state).toBe(had);
+  });
+});
+
+describe('the mine chest (R21-CHEST-1c): one ladder chest in the vault', () => {
+  /** A deep floor with a vault, and its cracked wall. */
+  const vaulted = (depth = 5): { r: DungeonRun; wall: number; cells: number[] } => {
+    for (let seed = 1; seed <= 400; seed++) {
+      const r = quiet(cave(seed, false, depth));
+      const wall = Object.entries(r.dig!.finds ?? {}).find(([, f]) => f.kind === 'vault');
+      if (wall) return { r, wall: Number(wall[0]), cells: wall[1].cells! };
+    }
+    throw new Error('no vault in 400 seeds');
+  };
+  const chests = (r: DungeonRun) => r.pouches!.ground.filter((p) => p.chest);
+
+  it('stands closed in its tier when the wall gives way: the floor own tier, in the vault, outside the cap of the pouches', () => {
+    const { r, wall, cells } = vaulted();
+    const full: DungeonRun = { ...r, events: [], pouches: { ...r.pouches!, popped: 2 } };
+    expect(openFind(full, wall, full.dig!.finds![wall]!, 0, seededRng(1), { addLoot: () => {}, gainXp: () => {} } as never, { x: 0, y: 0 })).toBe(true);
+    const [c] = chests(full);
+    expect(c).toMatchObject({ tier: mineChestTier(r.seed, 5), chest: true });
+    expect(full.pouches!.popped).toBe(2);
+    expect(cells).toContain(Math.floor(c!.y / DUNGEON_BLOCK) * full.map.cols + Math.floor(c!.x / DUNGEON_BLOCK));
+    expect(full.events.filter((e) => e.t === 'pouch_drop')).toEqual([{ t: 'pouch_drop', id: c!.id, tier: c!.tier, cell: cells[1], chest: true }]);
+    // It opens like a pouch and says it is the chest; leaving the floor opens it too.
+    const used = { ...full, events: [] as DungeonRun['events'] };
+    openPouch(used, c!);
+    expect(opens(used)[0]).toMatchObject({ chest: true, tier: c!.tier });
+    const left = step({ ...full, status: 'exit_choice' }, [{ t: 'choose_exit', choice: 'deeper' }], 0, seededRng(1));
+    expect(opens(left)[0]).toMatchObject({ chest: true, left: true });
+  });
+
+  it('the vault roll and the run rng are as before: a visit without pouches opens the same vault with the same loot, and no chest', () => {
+    const { r, wall } = vaulted();
+    const loot = (from: DungeonRun): unknown[] => {
+      const run = from;
+      run.dig = { ...r.dig! }; // openFind takes the find off the floor's list: each run its own copy
+      const got: unknown[] = [];
+      const rng = seededRng(9);
+      openFind(run, wall, run.dig!.finds![wall]!, 0, rng, { addLoot: (l: unknown) => got.push(l), gainXp: () => {} } as never, { x: 0, y: 0 });
+      return [got, rng()];
+    };
+    const { pouches: _p, ...plain } = { ...r, events: [] as DungeonRun['events'] };
+    const withChest = { ...r, events: [] as DungeonRun['events'] };
+    expect(loot(withChest)).toEqual(loot(plain as DungeonRun));
+    expect(withChest.events.some((e) => e.t === 'pouch_drop')).toBe(true);
+    expect((plain as DungeonRun).pouches).toBeUndefined();
+    expect((plain as DungeonRun).events.some((e) => e.t === 'pouch_drop')).toBe(false);
+  });
+
+  it('the tier follows the odds sheet per depth band, fixed per floor; switched off = none', () => {
+    const src = getSurpriseSource('mine_chest');
+    expect(src).toMatchObject({ carrier: 'chest', mode: 'mine', theme: 'lodestar' });
+    for (const depth of [5, 9]) {
+      const n = { bronze: 0, silver: 0, gold: 0, diamond: 0 };
+      for (let seed = 1; seed <= 20000; seed++) n[mineChestTier(seed, depth)!]++;
+      const odds = bandOdds(src, depth);
+      SURPRISE_TIERS.forEach((t, i) => expect(Math.abs(n[t] / 20000 - odds[i]! / 100), `${depth} ${t}`).toBeLessThan(0.012));
+      expect(mineChestTier(77, depth)).toBe(mineChestTier(77, depth));
+    }
+    expect(mineChestTier(77, 5, false)).toBeNull();
+  });
+
+  it('is paid at home as a mine chest: the mine table with one floor roll more, never gems, the card gets the extra roll', () => {
+    const s = giveBasicTools(createNewPlayer(undefined, 0));
+    const events: DungeonRun['events'] = [{ t: 'pouch_open', id: 3, tier: 'silver', x: 40, y: 50, chest: true }];
+    const g = grantRunSurprises(s, { events, floor: 5 }, seededRng(4), 5);
+    expect(g.opened[0]).toMatchObject({ source: 'mine_chest', tier: 'silver', depth: 5, first: false, extraFloorRoll: true });
+    expect(g.state.player.wallet).toEqual(s.player.wallet);
+    expect(g.state.ledger.at(-1)).toMatchObject({ reason: 'pickup', note: 'surprise mine_chest silver' });
+    // One floor roll more than a pouch of the same tier, on average.
+    const mean = (extra: boolean): number => containerSheet('mine', 'silver', { extraFloorRoll: extra }).filter((l) => !setPieceOf(l.item)).reduce((a, l) => a + l.mean, 0);
+    expect(mean(true)).toBeGreaterThan(mean(false));
+    let qty = 0, plain = 0;
+    for (let seed = 1; seed <= 400; seed++) {
+      qty += grantRunSurprises(s, { events, floor: 5 }, seededRng(seed), 5).opened[0]!.loot.filter((l) => l.kind === 'floor').reduce((a, l) => a + l.qty, 0);
+      plain += grantRunSurprises(s, { events: [{ ...events[0]!, chest: undefined } as never], floor: 5 }, seededRng(seed), 5).opened[0]!.loot.filter((l) => l.kind === 'floor').reduce((a, l) => a + l.qty, 0);
+    }
+    expect(Math.abs(qty / 400 - mean(true))).toBeLessThan(0.5);
+    expect(Math.abs(plain / 400 - mean(false))).toBeLessThan(0.5);
   });
 });

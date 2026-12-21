@@ -7,7 +7,7 @@ import type { SurpriseTier } from './config/surprise.ts';
 import { applyChange } from './ledger.ts';
 import type { GameState } from './gameState.ts';
 import { addSeen, isSeen, seenCount } from './seen.ts';
-import { firstSurprise, getSurpriseSource, type RunEnd, openSurprise, SURPRISE_THEMES, type SurpriseLoot, type SurpriseMode, type SurpriseSourceId } from './surprise.ts';
+import { firstSurprise, getSurpriseSource, type RunEnd, openSurprise, sourceExtraRoll, SURPRISE_THEMES, type SurpriseLoot, type SurpriseMode, type SurpriseSourceId } from './surprise.ts';
 import type { MaterialId, Rng, SeenMap } from './types.ts';
 import type { DungeonRun } from './dungeon/run.ts';
 
@@ -53,22 +53,24 @@ export interface RunSurprise extends GrantedSurprise {
   x: number;
   y: number;
   left?: true;
-  /** Run chest (dungeon/runChest.ts): how the run ended (its odds), and whether every cache was open (one extra floor roll). */
+  /** Run chest (dungeon/runChest.ts): how the run ended (its odds), and whether every cache was open (one extra floor roll; the mine chest: always). */
   end?: RunEnd;
   extraFloorRoll?: true;
 }
 
-/** Pays every pouch the last step opened (its 'pouch_open' events), in order. No such event = the same state and no rng drawn. */
+/** Pays every pouch and mine chest the last step opened (its 'pouch_open' events), in order. No such event = the same state and no rng drawn. */
 export function grantRunSurprises(state: GameState, run: Pick<DungeonRun, 'events' | 'floor'>, rng: Rng, at: number): { state: GameState; opened: RunSurprise[] } {
   const opened: RunSurprise[] = [];
   let s = state;
   for (const e of run.events) {
     if (e.t !== 'pouch_open') continue;
-    const g = grantSurprise(s, { source: 'mine_pouch', tier: e.tier, ...(e.first ? { first: true } : {}) }, rng, at);
+    const source = e.chest ? 'mine_chest' : 'mine_pouch'; // R21-CHEST-1c: the vault's chest rolls one floor roll more
+    const extra = sourceExtraRoll(source);
+    const g = grantSurprise(s, { source, tier: e.tier, ...(e.first ? { first: true } : {}), ...(extra ? { extraFloorRoll: true } : {}) }, rng, at);
     s = g.state;
     // Swept on the way down: it came from the floor above, whose odds the card shows.
     const swept = run.events.some((x) => x.t === 'stairs') && e.left === true;
-    opened.push({ ...g.opened, depth: run.floor - (swept ? 1 : 0), x: e.x, y: e.y, ...(e.left ? { left: true as const } : {}) });
+    opened.push({ ...g.opened, depth: run.floor - (swept ? 1 : 0), x: e.x, y: e.y, ...(e.left ? { left: true as const } : {}), ...(extra ? { extraFloorRoll: true as const } : {}) });
   }
   return { state: s, opened };
 }

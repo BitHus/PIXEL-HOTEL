@@ -18,6 +18,7 @@ import { ActionAim, actionLabel } from '../crypt/actionAim.ts';
 import { ActionRing3d } from '../crypt/actionRing3d.ts';
 import { FogMemory } from '../../dungeon/fog.ts';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
+import { containerTitle } from '../../ui/surpriseCardText.ts';
 import { liftPicker } from './mineLift3d.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import { flashScreen, showExitChoice, showResume, showRunResult } from '../../ui/runScreens.ts';
@@ -482,6 +483,7 @@ export function setupMine3d(h: Mine3dHooks) {
       mode: src.mode, tier: s.tier, carrier: src.carrier, theme: src.theme, loot: s.loot, odds: bandOdds(src, s.depth), first: s.first,
       had: { seen: (id) => s.seenBefore.includes(id), owned: (id) => s.ownedBefore.includes(id) },
       owned: new Set(s.ownedBefore),
+      ...(s.extraFloorRoll ? { extraFloorRoll: true } : {}), // the mine chest: its odds sheet counts the extra roll
       at: s.left ? null : { x: s.x / U, y: 0, z: s.y / U },
       here: () => active && run?.map.n === n && run.map.seed === seed,
     });
@@ -562,8 +564,9 @@ export function setupMine3d(h: Mine3dHooks) {
           const cols = r.map.cols;
           mobs.holdDrops((e.cell % cols) + 0.5, Math.floor(e.cell / cols) + 0.5, clockS + hitMs / 1000, Math.max(0.3, map.nodeTop(e.cell)));
         }
-        const pouch = r.events.find((x) => x.t === 'pouch_drop' && x.cell === e.cell);
-        if (pouch?.t === 'pouch_drop') pouches.hold(pouch.id, clockS + hitMs / 1000, Math.max(0.3, map.nodeTop(e.cell)));
+        // R21-CHEST-1c: the vault's chest waits for the same impact, then just stands there (no hop).
+        const pouch = r.events.find((x) => x.t === 'pouch_drop' && (x.cell === e.cell || (x.chest === true && e.find === 'vault')));
+        if (pouch?.t === 'pouch_drop') pouches.hold(pouch.id, clockS + hitMs / 1000, pouch.chest ? -1 : Math.max(0.3, map.nodeTop(e.cell)));
         const floorN = r.map.n;
         void waitImpact(hitMs).then(() => {
           map.unlinger(e.cell);
@@ -605,7 +608,9 @@ export function setupMine3d(h: Mine3dHooks) {
         for (const c of e.cells) fx.sparkle((c % cols) + 0.5, 0.4, Math.floor(c / cols) + 0.5, hex('gold'), 10, 1.1);
         shake = Math.max(shake, 0.15);
         haptic('break');
-        toast('The cracked wall gives way: a hidden vault!');
+        // R21-CHEST-1c: the floor's ladder chest stands in it, closed, in its tier.
+        const chest = r.events.find((x) => x.t === 'pouch_drop' && x.chest);
+        toast(chest?.t === 'pouch_drop' ? `The cracked wall gives way: a hidden vault with a ${containerTitle(chest.tier, 'chest')}!` : 'The cracked wall gives way: a hidden vault!');
       } else if (e.t === 'gas_hiss') {
         finds.gas(e.cell, r.map.cols);
         shake = Math.max(shake, 0.08);

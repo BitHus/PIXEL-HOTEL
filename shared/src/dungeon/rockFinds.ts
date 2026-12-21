@@ -34,6 +34,7 @@ import { getMineBlock, type MineBlockId } from './mineBlocks.ts';
 import type { DigState, DungeonBlock, DungeonRun, RockFind } from './run.ts';
 import { blockCenter } from './grid.ts';
 import { vaultLoot, vaultWallHits } from './mineBands.ts';
+import { vaultChest } from './minePouch.ts';
 import type { Loot } from './loot.ts';
 
 /** Where a floor's finds may go: the built floor's kinds, its rare cells, the ladder, the vein cells (lodes and seam) and the spawn. */
@@ -167,6 +168,7 @@ export function openFind(r: DungeonRun, cell: number, find: RockFind, now: numbe
       hooks.addLoot(loot, { x: inside.reduce((a, p) => a + p.x, 0) / inside.length, y: inside.reduce((a, p) => a + p.y, 0) / inside.length });
       hooks.gainXp(xpFor({ t: 'rare_block' }));
     }
+    vaultChest(r, cells); // R21-CHEST-1c: the floor's ladder chest stands in the vault (its own rng: the roll above is as before)
     return true;
   }
   if (find.kind === 'crate') {

@@ -53,7 +53,7 @@ export * from './oldHand.ts';
 export * from './rarityView.ts';
 export { castFishChest, fishChestAfter, landFishChest, withFishChest, type FishChestMemo } from './fishChest.ts';
 export { firstSurprisePending, grantRunSurprises, grantSurprise, type GrantedSurprise, type RunSurprise } from './surpriseGrant.ts';
-export { containerSheet, getSurpriseSource, missingPieces, oddsSheet, openSurprise, firstSurprise, setPieceOf, bandOdds, runChestOdds, SURPRISE_SOURCES, SURPRISE_THEMES, type OddsSheet, type SetPiece, type SheetLine, type Surprise, type SurpriseCarrier, type SurpriseLoot, type SurpriseMode, type SurpriseSource, type SurpriseSourceId, type SurpriseTheme, type TierOdds } from './surprise.ts';
+export { containerSheet, getSurpriseSource, mineChestTier, sourceExtraRoll, missingPieces, oddsSheet, openSurprise, firstSurprise, setPieceOf, bandOdds, runChestOdds, SURPRISE_SOURCES, SURPRISE_THEMES, type OddsSheet, type SetPiece, type SheetLine, type Surprise, type SurpriseCarrier, type SurpriseLoot, type SurpriseMode, type SurpriseSource, type SurpriseSourceId, type SurpriseTheme, type TierOdds } from './surprise.ts';
 export * from './gains.ts';
 export * from './seen.ts';
 export * from './fish.ts';

@@ -98,7 +98,7 @@ export function startMine(state: GameState, seed: number, depth = 1, at?: number
   const visit = p.mineVisits + 1;
   const opts = { seed, xp: p.xp, gear: p.gear, potions: p.potions, skills: bonusesOf(p), worn: wornClothing(state.look) }; // M-E: worn mine gear
   const seam = at === undefined ? null : seamAt(at);
-  const run = MINE_CAVES_ENABLED ? newCaveRun({ ...opts, depth, seam, ...(surpriseOn('mine_pouch') ? { pouches: { first: firstSurprisePending(p.seen, 'mine') } } : {}) }) : newDigRun(opts); // MINE CAVES: on since slice 3 (kill switch)
+  const run = MINE_CAVES_ENABLED ? newCaveRun({ ...opts, depth, seam, ...(surpriseOn('mine_pouch') || surpriseOn('mine_chest') ? { pouches: { first: firstSurprisePending(p.seen, 'mine') } } : {}) }) : newDigRun(opts); // MINE CAVES: on since slice 3 (kill switch)
   return { state: grantEarnedHats({ ...state, player: { ...p, potions: 0, mineVisits: visit } }, at ?? 0), run };
 }
 

@@ -52,6 +52,16 @@ describe('surprise ladder balance (V1 gates, vault Verrassingsladder section 7)'
     expect(cappedPoissonMean(0, 2)).toBe(0);
   });
 
+  it('the mine chest (R21-CHEST-1c) is a rare deep find: under one a focused hour, only from the vault depth, worth more than a pouch', () => {
+    expect(sourceRows('level3').some((r) => r.id === 'mine_chest')).toBe(false);
+    const rows = sourceRows('level8');
+    const chest = rows.find((r) => r.id === 'mine_chest')!;
+    const pouch = rows.find((r) => r.id === 'mine_pouch')!;
+    expect(chest.focused).toBeGreaterThan(0.3);
+    expect(chest.focused).toBeLessThan(1);
+    expect(chest.value).toBeGreaterThan(pouch.value * 1.5);
+  });
+
   it('every hourly source is reachable: a top piece comes in finite time', () => {
     for (const s of STAGES) {
       expect(sourceRows(s).every((r) => r.focused > 0 && r.value > 0)).toBe(true);

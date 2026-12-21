@@ -4,7 +4,7 @@
 // pick at gold and diamond, then ONE theme roll (SURPRISE_THEME_ROLL). The odds sheet is computed from the SAME data,
 // so it cannot drift from the roll. Never gems, gold, tickets or tokens. Every trigger returns null and draws no
 // random number while the kill switch (SURPRISES_ENABLED or the source's switch) is off.
-// In play: V3 mine pouches (dungeon/minePouch.ts), V4 the crypt run chest (dungeon/runChest.ts), V5 the chest on the fishing line (fishChest.ts); V8 tavern and V9 land follow. surpriseGrant.ts
+// In play: V3 mine pouches and the mine chest in a vault (dungeon/minePouch.ts), V4 the crypt run chest (dungeon/runChest.ts), V5 the chest on the fishing line (fishChest.ts); V8 tavern and V9 land follow. surpriseGrant.ts
 // pays the loot through the ledger with an existing reason.
 
 import lootData from '../data/loot.json';
@@ -24,7 +24,7 @@ export { SURPRISE_TIERS, type SurpriseTier };
 
 export type SurpriseMode = 'tavern' | 'fish' | 'mine' | 'crypt' | 'farm' | 'realm';
 export type SurpriseCarrier = 'pouch' | 'chest' | 'geode';
-export type SurpriseSourceId = 'tavern_pouch' | 'night_crate' | 'fish_chest' | 'mine_pouch' | 'run_chest' | 'seed_pouch' | 'splice_chest' | 'buried_chest';
+export type SurpriseSourceId = 'tavern_pouch' | 'night_crate' | 'fish_chest' | 'mine_pouch' | 'mine_chest' | 'run_chest' | 'seed_pouch' | 'splice_chest' | 'buried_chest';
 /** Odds per tier in percent: bronze, silver, gold, diamond. */
 export type TierOdds = readonly [number, number, number, number];
 
@@ -209,6 +209,8 @@ export type MineNodeKind = 'ore' | 'stone' | 'fill';
  * (surprise.test.ts checks every floorRng(seed, N + depth) in shared/src/dungeon).
  */
 export const MINE_POUCH_SALT = 5000;
+/** The mine chest's tier stream (6000 + depth: free as well, the same test). */
+export const MINE_CHEST_SALT = 6000;
 export const BURIED_CHEST_SALT = 9000;
 
 /**
@@ -229,6 +231,20 @@ export function placeMinePouches(seed: number, depth: number, nodes: readonly Mi
   }
   return out;
 }
+
+/**
+ * R21-CHEST-1c THE MINE CHEST: the ladder chest that stands in a floor's hidden vault (mineBands.ts planVault: from
+ * VAULT_FROM_DEPTH, behind the cracked wall). Its tier is fixed by the floor (seed and depth, its OWN rng stream), so
+ * the same floor always holds the same chest and no other roll moves; the odds per depth band are surprises.json
+ * 'mine_chest'. Null = switched off.
+ */
+export function mineChestTier(seed: number, depth: number, master?: boolean): SurpriseTier | null {
+  if (!surpriseOn('mine_chest', master)) return null;
+  return rollTier(bandOdds(getSurpriseSource('mine_chest'), depth), floorRng(seed, MINE_CHEST_SALT + depth));
+}
+
+/** True when a container of this source rolls one extra floor roll, always (the mine chest: bigger than a pouch of its tier). */
+export const sourceExtraRoll = (id: SurpriseSourceId): boolean => getSurpriseSource(id).trigger.extraFloorRoll === true;
 
 /** The crypt run chest: one after EVERY run, also after a fall on floor 1 (never empty). */
 export function runChest(end: RunEnd, rng: Rng, master?: boolean): Surprise | null {

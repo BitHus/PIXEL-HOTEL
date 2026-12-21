@@ -11,6 +11,7 @@ import { seededRng } from './rng.ts';
 import {
   BURIED_CHEST_SALT,
   LADDER_TABLES,
+  MINE_CHEST_SALT,
   MINE_POUCH_SALT,
   SURPRISE_SOURCES,
   spliceMilestoneTier,
@@ -191,7 +192,8 @@ describe('sources', () => {
       for (const m of text.matchAll(/floorRng\(\s*[a-zA-Z]+\s*,\s*(\d+)\s*\+/g)) salts.add(Number(m[1]));
     }
     expect(salts.has(4000)).toBe(true); // mineBands: the scan sees the mine streams
-    for (const own of [MINE_POUCH_SALT, BURIED_CHEST_SALT]) for (const s of salts) expect(Math.abs(own - s), `salt ${own} vs ${s}`).toBeGreaterThanOrEqual(1000);
+    expect(Math.abs(MINE_CHEST_SALT - MINE_POUCH_SALT)).toBeGreaterThanOrEqual(1000);
+    for (const own of [MINE_POUCH_SALT, MINE_CHEST_SALT, BURIED_CHEST_SALT]) for (const s of salts) expect(Math.abs(own - s), `salt ${own} vs ${s}`).toBeGreaterThanOrEqual(1000);
     // And the streams differ in fact: the pouch stream of a depth never equals a mine stream of any depth.
     for (let d = 1; d <= 10; d++) {
       const mine = floorRng(42, MINE_POUCH_SALT + d)();

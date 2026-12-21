@@ -549,9 +549,9 @@ export type RunEvent =
   | { t: 'gate_pick'; pick: GatePick; healed: number }
   | { t: 'ward_kept'; items: number }
   /** SURPRISE LADDER V3 (minePouch.ts): a closed pouch popped out of the node at `cell`; one opened (surpriseGrant.ts pays it; left = its
-   *  floor was left with the pouch still lying there). */
-  | { t: 'pouch_drop'; id: number; tier: SurpriseTier; cell: number }
-  | { t: 'pouch_open'; id: number; tier: SurpriseTier; x: number; y: number; first?: true; left?: true }
+   *  floor was left with the pouch still lying there). `chest` = the mine chest of the floor's vault (R21-CHEST-1c; `cell` = where it stands). */
+  | { t: 'pouch_drop'; id: number; tier: SurpriseTier; cell: number; chest?: true }
+  | { t: 'pouch_open'; id: number; tier: SurpriseTier; x: number; y: number; first?: true; left?: true; chest?: true }
   | { t: 'died' }
   | { t: 'left' };
 

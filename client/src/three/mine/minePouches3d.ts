@@ -1,6 +1,7 @@
 // SURPRISE LADDER V3: the closed loot pouches lying in the mine (rules: shared dungeon/minePouch.ts). One carrier model per pouch
 // (fx/surpriseCarrier3d.ts, its tier look): it waits inside the rock until the pickaxe lands, hops out like the ore (fx/lootPop.ts) and
-// lies there with its glint. An opened one disappears here; the shared opening (fx/surpriseOpen3d.ts) takes over on the same spot.
+// lies there with its glint. R21-CHEST-1c: the mine chest of a vault (GroundPouch.chest) is the chest model, standing in the open vault.
+// An opened one disappears here; the shared opening (fx/surpriseOpen3d.ts) takes over on the same spot.
 import * as THREE from 'three';
 import { DUNGEON_BLOCK, SURPRISE_TIER_RANK, type DungeonRun, type GroundPouch } from '@pixel-hotel/shared';
 import { TIER_LOOK } from '../fx/surpriseOpen.ts';
@@ -22,7 +23,7 @@ export class MinePouches3d {
 
   constructor(private readonly parent: THREE.Object3D) {}
 
-  /** Pouch `id` stays in its rock until `until` (s), then hops out from `fromH` units high. */
+  /** Pouch `id` stays in its rock until `until` (s), then hops out from `fromH` units high (under 0 = no hop: the vault's chest just stands there). */
   hold(id: number, until: number, fromH: number): void {
     this.held.set(id, { until, fromH });
   }
@@ -63,7 +64,7 @@ export class MinePouches3d {
         const hold = this.held.get(p.id);
         this.held.delete(p.id);
         // No hold = a saved visit that came back: it just lies there.
-        v = { carrier: createCarrier3d('pouch', p.tier), born: hold?.until ?? -Infinity, fromH: hold?.fromH ?? 0 };
+        v = { carrier: createCarrier3d(p.chest ? 'chest' : 'pouch', p.tier), born: hold?.until ?? -Infinity, fromH: hold?.fromH ?? 0 };
         this.views.set(p.id, v);
         this.parent.add(v.carrier.root);
       }
@@ -71,7 +72,7 @@ export class MinePouches3d {
       const root = v.carrier.root;
       root.visible = age >= 0 && seen.has(Math.floor(p.y / U) * run.map.cols + Math.floor(p.x / U));
       if (!root.visible) continue;
-      const pop = lootPop(age, SURPRISE_TIER_RANK[p.tier], v.fromH, reduced);
+      const pop = v.fromH < 0 ? { lift: 0, scale: 1 } : lootPop(age, SURPRISE_TIER_RANK[p.tier], v.fromH, reduced);
       root.position.set(p.x / U, pop.lift, p.y / U);
       root.scale.setScalar(TIER_LOOK[p.tier].scale * pop.scale);
       v.carrier.lie(t * 1000, reduced);

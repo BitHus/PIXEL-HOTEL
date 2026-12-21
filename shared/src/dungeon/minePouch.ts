@@ -4,17 +4,22 @@
 // broken node pops its pouch, at most capPerFloor (2) a floor; it lies closed in its tier look until the player walks onto it, taps it
 // in reach ('use') or DROP_LIFE_MS passes; leaving the floor in ANY way opens what still lies there (what is in it is never lost).
 // This file only says WHEN one opens ('pouch_open'); surpriseGrant.ts rolls and pays it. The first pouch ever is sure: within the first
-// firstWithinOre (12) ore nodes of a visit, bronze. Pure.
+// firstWithinOre (12) ore nodes of a visit, bronze.
+// R21-CHEST-1c THE MINE CHEST: a floor's hidden vault (mineBands.ts, behind the cracked wall, from VAULT_FROM_DEPTH) holds ONE ladder
+// chest. It stands closed in its tier look the moment the wall gives way (vaultChest), opens and is paid exactly like a pouch (walk
+// onto it, tap or Use in reach, DROP_LIFE_MS, leaving the floor), and never counts for the pouches' cap. Its tier is the floor's own
+// (surprise.ts mineChestTier), its contents the mine ladder table with one extra floor roll. Pure.
 
 import { CHEST_OPEN_REACH, DIG_REACH_PX, DROP_LIFE_MS, DROP_PICKUP_DELAY_MS } from '../config.ts';
 import type { SurpriseTier } from '../config/surprise.ts';
 import type { Point } from '../types.ts';
-import { getSurpriseSource, MINE_POUCH_SALT, placeMinePouches, type MineNodeKind } from '../surprise.ts';
+import { getSurpriseSource, mineChestTier, MINE_POUCH_SALT, placeMinePouches, surpriseOn, type MineNodeKind } from '../surprise.ts';
+import { blockCenter } from './grid.ts';
 import { floorRng } from './layoutCommon.ts';
 import { getMineBlock, type MineBlockId } from './mineBlocks.ts';
 import type { DigState, DungeonRun } from './run.ts';
 
-/** A closed pouch on the floor (world px). */
+/** A closed pouch (or the vault's chest) on the floor (world px). */
 export interface GroundPouch {
   id: number;
   tier: SurpriseTier;
@@ -24,6 +29,8 @@ export interface GroundPouch {
   bornMs: number;
   /** The player's first mine pouch ever: fixed contents. */
   first?: true;
+  /** R21-CHEST-1c: the mine chest of the floor's vault (source 'mine_chest'), not a pouch. */
+  chest?: true;
 }
 
 /** The pouches of a mine visit (DungeonRun.pouches). */
@@ -62,7 +69,7 @@ export function startPouches(seed: number, depth: number, dig: DigState, first: 
     popped: 0,
     made: 0,
     ground: [],
-    ...(first ? { firstIn: 1 + Math.floor(floorRng(seed, MINE_POUCH_SALT)() * within) } : {}),
+    ...(first && surpriseOn('mine_pouch') ? { firstIn: 1 + Math.floor(floorRng(seed, MINE_POUCH_SALT)() * within) } : {}),
   };
 }
 
@@ -86,11 +93,26 @@ export function pouchOnBreak(r: DungeonRun, cell: number, kind: MineBlockId, at:
   r.events.push({ t: 'pouch_drop', id: p.id, tier: p.tier, cell });
 }
 
+/**
+ * R21-CHEST-1c: the vault behind the cracked wall just opened (`cells` = its floor cells, rockFinds.ts): the floor's mine chest stands
+ * in it, closed, in its tier. The cell straight behind the wall's own (cells[1]), so it shows through the gap. Not a pop of the cap.
+ */
+export function vaultChest(r: DungeonRun, cells: readonly number[]): void {
+  const s = r.pouches;
+  const tier = s && r.dig && cells.length > 0 ? mineChestTier(r.seed, r.dig.depth) : null;
+  if (!s || !tier) return;
+  const cell = cells[Math.min(1, cells.length - 1)]!;
+  const at = blockCenter(cell % r.map.cols, Math.floor(cell / r.map.cols));
+  const p: GroundPouch = { id: s.made + 1, tier, x: at.x, y: at.y, bornMs: r.timeMs, chest: true };
+  r.pouches = { ...s, made: p.id, ground: [...s.ground, p] };
+  r.events.push({ t: 'pouch_drop', id: p.id, tier, cell, chest: true });
+}
+
 /** Opens one pouch: it leaves the floor and the 'pouch_open' event asks for its contents. */
 export function openPouch(r: DungeonRun, p: GroundPouch, left = false): void {
   if (!r.pouches) return;
   r.pouches = { ...r.pouches, ground: r.pouches.ground.filter((x) => x.id !== p.id) };
-  r.events.push({ t: 'pouch_open', id: p.id, tier: p.tier, x: p.x, y: p.y, ...(p.first ? { first: true as const } : {}), ...(left ? { left: true as const } : {}) });
+  r.events.push({ t: 'pouch_open', id: p.id, tier: p.tier, x: p.x, y: p.y, ...(p.first ? { first: true as const } : {}), ...(left ? { left: true as const } : {}), ...(p.chest ? { chest: true as const } : {}) });
 }
 
 /** One tick: a pouch walked onto (after the pop was seen), or lying there for DROP_LIFE_MS, opens. */
