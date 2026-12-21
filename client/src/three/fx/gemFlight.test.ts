@@ -93,3 +93,17 @@ it('shows only the still incoming cut for reduced motion and never repeats a cre
   expect(amounts).toEqual([25]);
   expect(image.setAttribute).toHaveBeenCalledTimes(2);
 });
+
+it('G4 arrive: a gem that reached the character pops the pill at once: no sprite flies, nothing pending, the stone shows', () => {
+  const { fly, chips, hop, amounts, image } = setup();
+  fly.arrive(50);
+  expect(chips).toHaveLength(0);
+  expect(fly.pending()).toBe(0);
+  expect(amounts).toEqual([50]);
+  expect(hop).toHaveBeenCalledWith(50);
+  expect(image.setAttribute).toHaveBeenLastCalledWith('href', gemCrystalUrl(50));
+  vi.advanceTimersByTime(600);
+  expect(image.setAttribute).toHaveBeenLastCalledWith('href', gemCrystalUrl(1));
+  fly.arrive(0.5);
+  expect(amounts).toEqual([50]);
+});

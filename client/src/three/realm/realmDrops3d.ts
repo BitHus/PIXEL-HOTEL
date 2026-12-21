@@ -16,6 +16,7 @@ import { InstancedParts, setInstColor } from './instancedParts.ts';
 import { FLY_IN_S, flyCurve, followK, HOP_S, hopLift, magnetLift } from '../fx/gemLook.ts';
 import { harvestGems } from '../fx/harvestGems.ts';
 import { moneyFly } from '../fx/moneyFly3d.ts';
+import { audio3d } from '../audio/audio3d.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { GemLayer } from '../fx/gems3d.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
@@ -99,7 +100,12 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
   /** The collect pop (instanced, pooled particles; fx/gems3d.ts). */
   const fx = new GemLayer(group, 48);
   const gem = fx.gem.bind(fx);
-  const collect = (amount: number) => moneyFly().fly(h.gemHead(), amount, 0, { singlePiece: true });
+  // G4 GEM FLIGHT CLARIFIED: the harvest gem reaches the avatar and vanishes; the pill turns the stone and counts up (no flight to the HUD).
+  const collect = (amount: number) => {
+    audio3d.gemPickup(amount);
+    moneyFly().arrive(amount);
+  };
+  const spot = fx.spot.bind(fx);
   const parts = new InstancedParts(group);
   const hunt = createLanternHunt3d(group, h.avatar); // DC15
   const views = new Map<number, View>();
@@ -175,7 +181,7 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
       fx.begin();
       if (harvestGems.pending()) {
         if (document.hidden || prefersReducedMotion() || !moneyFly().canFly()) harvestGems.clear();
-        else harvestGems.draw(performance.now(), me, gem, collect);
+        else harvestGems.draw(performance.now(), me, gem, collect, spot);
       }
       for (const d of drops) {
         here.add(d.id);

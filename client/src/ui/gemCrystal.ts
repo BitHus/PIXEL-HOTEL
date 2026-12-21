@@ -16,15 +16,18 @@ export function gemCrystalUrl(amount = 1): string {
 
 /** Only the visible piece chooses the cut. Unseen money may have joined the same landing.
  * The existing HUD reads the authoritative balance once, including on a zero-value recovery. */
+/** G4: the arriving stone stays in the pill this long (ms), then the blue chip is back. */
+export const PILL_SHOW_MS = 500;
+
 export function gemLanding(image: Pick<SVGImageElement, 'setAttribute'> | null | undefined,
-  sync: () => void, hop: () => void, reduced: () => boolean) {
+  sync: () => void, hop: (piece: number) => void, reduced: () => boolean) {
   let reset: ReturnType<typeof setTimeout> | undefined;
   return (amount: number, piece = amount) => {
     if (piece > 0 && image) {
       clearTimeout(reset);
       image.setAttribute('href', gemCrystalUrl(piece));
-      reset = setTimeout(() => image.setAttribute('href', gemCrystalUrl()), 580);
-      if (!reduced()) hop();
+      reset = setTimeout(() => image.setAttribute('href', gemCrystalUrl()), PILL_SHOW_MS);
+      if (!reduced()) hop(piece);
     }
     sync();
   };

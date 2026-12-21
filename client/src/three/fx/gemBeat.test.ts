@@ -59,12 +59,12 @@ describe('GS1 gem sizes: the payment split into sized gems', () => {
 });
 
 describe('RJ1 count-up', () => {
-  it('300 / 500 / 700 / 900 ms by size', () => {
-    expect(countUpMs(5)).toBe(300);
-    expect(countUpMs(42)).toBe(500);
-    expect(countUpMs(420)).toBe(700);
-    expect(countUpMs(4200)).toBe(900);
-    expect(countUpMs(99999)).toBe(900);
+  it('G4: 250 / 370 / 490 / 600 ms by size, never longer', () => {
+    expect(countUpMs(5)).toBe(250);
+    expect(countUpMs(42)).toBe(370);
+    expect(countUpMs(420)).toBe(490);
+    expect(countUpMs(4200)).toBe(600);
+    expect(countUpMs(99999)).toBe(600);
   });
   it('ends exactly on the true total, whole numbers, never back, never past (fast-check)', () => {
     fc.assert(

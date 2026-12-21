@@ -150,12 +150,12 @@ async function start(): Promise<void> {
   if (game.fresh) void api.getPlayer().then((p) => playArrival3d(rig, ui, p.innName)); // INTRO POLISH (title/arrival3d.ts): a new game only
 
   const panels = createPanels();
-  // GB1: gems from quests, the guide and finds fly as the gem beat from your head into the pill (one "+N"), not as boxed chips; in a run
-  // (its own pill) they stay chips.
+  // GB1 + G4 GEM FLIGHT CLARIFIED (owner 21 Dec): gems from quests, the guide and finds reach YOU: the pill turns the stone, clinks and
+  // counts up at once (nothing flies up to the HUD), not boxed chips; in a run (its own pill) they stay chips.
   const popups = createGainPopups(ui, true, (n, head) => {
     const at = head();
     if (!at || mine.active || crypt.active || !moneyFly().canFly()) return false;
-    moneyFly().fly(at, n, 0, { track: head });
+    moneyFly().arrive(n, { clink: true });
     return true;
   });
   // 2.19 THE CHAT BUS (core/chatBus.ts): the chat drawer's lines (your phrases and typed lines, guests near you, important system lines).
