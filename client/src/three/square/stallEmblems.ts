@@ -16,7 +16,8 @@ const EMBLEM = 28;
 /** The board's top-left in a sign whose post stands on the LEFT (a 'right' sign is the mirror image, the emblem is never mirrored). */
 const BOARD_X = 8;
 const BOARD_Y = 14;
-/** Frame rings: 0 outline, 1-2 wood, 3 the painted pinstripe, then the field. The emblem box sits EMBLEM_IN inside the board. */
+/** Frame rings: 0 outline, 1-2 wood, 3-4 the painted band (22 Dec: 2 px, the stall's colour reads from the far camera), then the field.
+ * The emblem box sits EMBLEM_IN inside the board. */
 const EMBLEM_IN = 5;
 const ARM_Y = 6;
 
@@ -39,8 +40,11 @@ export type BoardShape = 'arch' | 'round' | 'shield' | 'notch';
 export interface StallEmblem {
   /** What the picture shows (the sheet caption, an aria hint). */
   what: string;
-  /** The board's field: a dark shade of the stall's hue (a light emblem on it passes the grayscale test). */
+  /** The board's field: the stall's AWNING colour where that is dark enough, else the dark shade of the same hue (22 Dec, R21-LOOK-W5:
+   * roof, sign and counter cloth say one colour); a light emblem on it passes the grayscale test. */
   field: PaletteName;
+  /** The painted band round the field when the field itself IS the awning colour (a band in the same colour would not show). */
+  ring?: PaletteName;
   /** The board's outline shape and the side its iron post stands on. */
   shape: BoardShape;
   post: 'left' | 'right';
@@ -76,6 +80,7 @@ export const STALL_EMBLEMS: Record<StallId, StallEmblem> = {
   plank_peg: {
     what: 'a ladder-back chair',
     field: 'crimson',
+    ring: 'red',
     shape: 'round',
     post: 'right',
     ops: [
@@ -110,7 +115,7 @@ export const STALL_EMBLEMS: Record<StallId, StallEmblem> = {
   },
   chip_chisel: {
     what: 'stacked stone blocks and a chisel',
-    field: 'night',
+    field: 'dusk',
     shape: 'round',
     post: 'right',
     ops: [
@@ -127,6 +132,7 @@ export const STALL_EMBLEMS: Record<StallId, StallEmblem> = {
   loose_thread: {
     what: 'a spool of thread and a needle',
     field: 'plum',
+    ring: 'orchid',
     shape: 'notch',
     post: 'left',
     ops: [
@@ -145,7 +151,8 @@ export const STALL_EMBLEMS: Record<StallId, StallEmblem> = {
   },
   square_anvil: {
     what: 'an anvil and a hammer',
-    field: 'night',
+    field: 'navy',
+    ring: 'steel',
     shape: 'shield',
     post: 'right',
     ops: [
@@ -178,7 +185,7 @@ export const STALL_EMBLEMS: Record<StallId, StallEmblem> = {
   },
   parcel_counter: {
     what: 'a tied parcel with a bow',
-    field: 'dusk',
+    field: 'walnut',
     shape: 'round',
     post: 'right',
     ops: [
@@ -216,7 +223,8 @@ export const STALL_EMBLEMS: Record<StallId, StallEmblem> = {
   },
   tinker_rack: {
     what: 'a hanging lantern',
-    field: 'ink',
+    field: 'rust',
+    ring: 'gold',
     shape: 'arch',
     post: 'right',
     ops: [
@@ -232,7 +240,7 @@ export const STALL_EMBLEMS: Record<StallId, StallEmblem> = {
   },
   bolt_bobbin: {
     what: 'a rolled rug hanging open',
-    field: 'night',
+    field: 'outline',
     shape: 'notch',
     post: 'left',
     ops: [
@@ -241,7 +249,7 @@ export const STALL_EMBLEMS: Record<StallId, StallEmblem> = {
       rect(5, 18, 19, 20.5, 'cream'), rect(5, 14, 19, 15, 'gold'),
       rect(5, 24.5, 19, 26.5, 'cream'),
       // The roll: a fat cylinder across the top, its big spiral end on the right.
-      rect(3, 3, 20, 12, 'red'),
+      rect(3, 3, 20, 12, 'rose'),
       rect(3, 6.5, 20, 8, 'cream'),
       ell(21, 7.5, 4.6, 5.2, 'rose'),
       ell(21, 7.5, 3, 3.5, 'red'),
@@ -383,7 +391,7 @@ function boardGrid(shape: BoardShape, field: PaletteName, ring: PaletteName): Fi
   const mask = g.map((row, y) => row.map((_, x) => inBoard(shape, x, y)));
   // Chebyshev depth from the outside (so diagonals keep an even frame).
   const depth: number[][] = mask.map((row) => row.map((m) => (m ? 99 : 0)));
-  for (let pass = 1; pass < 6; pass++)
+  for (let pass = 1; pass < 7; pass++)
     for (let y = 0; y < BOARD; y++)
       for (let x = 0; x < BOARD; x++) {
         if (depth[y]![x]! < pass) continue;
@@ -399,7 +407,7 @@ function boardGrid(shape: BoardShape, field: PaletteName, ring: PaletteName): Fi
       if (d === 1) g[y]![x] = 'outline';
       else if (d === 2) g[y]![x] = lit ? 'sand' : 'oak';
       else if (d === 3) g[y]![x] = lit ? 'tan' : 'walnut';
-      else if (d === 4) g[y]![x] = ring;
+      else if (d === 4 || d === 5) g[y]![x] = ring;
       else g[y]![x] = field;
     }
   // Two nail heads in the top frame where the chains hold.
@@ -452,7 +460,7 @@ export function stallSign(id: StallId, ring: PaletteName, closed = false): Fill[
   outline(light(iron)).forEach((row, y) => row.forEach((c, x) => void (c && (s[y]![x] = c))));
   // The board over it.
   const bx = flip ? SIGN_W - BOARD_X - BOARD : BOARD_X;
-  const board = boardGrid(e.shape, closed ? 'dusk' : e.field, closed ? 'steel' : ring);
+  const board = boardGrid(e.shape, closed ? 'dusk' : e.field, closed ? 'steel' : (e.ring ?? ring));
   board.forEach((row, y) => row.forEach((c, x) => void (c && (s[BOARD_Y + y]![bx + x] = c))));
   // The emblem on the field only (a shaped board's edge is never painted over).
   const field = closed ? 'dusk' : e.field;

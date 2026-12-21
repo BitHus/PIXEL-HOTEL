@@ -47,7 +47,7 @@ export const BOOTHS: Readonly<Record<StallId, Booth>> = {
   square_anvil: { counter: 'stone', roof: 'slate', wood: 'outline', mark: 'forge' },
   odd_shelf: { counter: 'wagon', roof: 'awning', wood: 'walnut', mark: 'lanternstring' },
   parcel_counter: { counter: 'plank', roof: 'awning', wood: 'oak', mark: 'bunting' },
-  hook_kettle: { counter: 'ice', roof: 'hull', wood: 'walnut', mark: 'fishrail' },
+  hook_kettle: { counter: 'plank', roof: 'hull', wood: 'walnut', mark: 'fishrail' },
   tinker_rack: { counter: 'plank', roof: 'awning', wood: 'outline', mark: 'lamprack' },
   bolt_bobbin: { counter: 'cloth', roof: 'awning', wood: 'oak', mark: 'drapes' },
 };
@@ -206,11 +206,6 @@ const MARKS: Record<string, (t: T, color: PaletteName) => void> = {
       box(t, 0.02, 0.3, 0.02, 'tan', x, AWNING_FRONT - 0.62, AWNING_EDGE, 0);
       for (let k = 0; k < 2; k++) ball(t, 0.07, i % 2 ? 'cream' : 'orchid', x, AWNING_FRONT - 0.6 - k * 0.12, AWNING_EDGE, 0);
     }
-    // Sprouting trays on the counter's right end.
-    for (let k = 0; k < 2; k++) {
-      box(t, 0.5, 0.07, 0.24, 'walnut', 2.5, COUNTER_H + k * 0.0, COUNTER_BACK + 0.14 + k * 0.3, 0);
-      for (let i = 0; i < 4; i++) box(t, 0.05, 0.12, 0.05, k ? 'lime' : 'green', 2.32 + i * 0.12, COUNTER_H + 0.07, COUNTER_BACK + 0.14 + k * 0.3, 0);
-    }
   },
   /** The carpenter: long planks leaning against the roof, a ladder, a sawhorse with a board half sawn. */
   planks(t) {
@@ -351,7 +346,7 @@ const MARKS: Record<string, (t: T, color: PaletteName) => void> = {
 };
 export const MARK_KINDS: readonly string[] = Object.keys(MARKS);
 
-/** The whole booth of a stall: posts, back shelf, its counter, lantern posts, its roof and its signature piece. */
+/** The whole booth of a stall: posts, back shelf, its counter, two hanging lanterns, its roof and its signature piece. */
 export function booth(t: T, b: Booth, awningColor: PaletteName, covered: boolean, shape: AwningShape = 'lean', cloth: AwningCloth = 'stripe'): void {
   for (const x of [0.14, W - 0.14]) {
     box(t, 0.16, AWNING_BACK, 0.16, b.wood, x, 0, 0.14, 0);
@@ -360,12 +355,14 @@ export function booth(t: T, b: Booth, awningColor: PaletteName, covered: boolean
     brace.position.set(x, AWNING_FRONT - 0.18, AWNING_EDGE / 2 + 0.1);
   }
   counter(t, b.counter, awningColor);
-  // Short posts with lanterns at the counter's ends.
-  for (const x of [0.12, W - 0.12]) {
-    box(t, 0.12, 1.5, 0.12, b.wood, x, 0, STALL_D - 0.18, 0);
-    box(t, 0.2, 0.05, 0.2, 'outline', x, 1.5, STALL_D - 0.18, 0);
-    box(t, 0.15, 0.2, 0.15, covered ? 'gold' : mat('gold', 1.6), x, 1.55, STALL_D - 0.18, 0);
-    box(t, 0.21, 0.05, 0.21, 'outline', x, 1.75, STALL_D - 0.18, 0);
+  // 22 Dec: the two lanterns HANG from the roof braces over the counter's ends (they stood on short posts at the counter's front corners:
+  // from the first view the right post stood exactly in front of the hero ware). The counter's front is clear now.
+  const lz = AWNING_EDGE - 0.04;
+  for (const x of [0.14, W - 0.14]) {
+    box(t, 0.03, 0.22, 0.03, 'outline', x, AWNING_FRONT - 0.44, lz, 0);
+    box(t, 0.21, 0.05, 0.21, 'outline', x, AWNING_FRONT - 0.48, lz, 0);
+    box(t, 0.15, 0.2, 0.15, covered ? 'gold' : mat('gold', 1.6), x, AWNING_FRONT - 0.68, lz, 0);
+    box(t, 0.2, 0.05, 0.2, 'outline', x, AWNING_FRONT - 0.73, lz, 0);
   }
   // Back shelf (the seller stands between it and the counter).
   box(t, W - 0.3, 1.5, 0.2, b.wood === 'outline' ? 'walnut' : b.wood, W / 2, 0, 0.12, 0);

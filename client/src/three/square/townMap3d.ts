@@ -15,6 +15,7 @@
 // label rule re-run with the zoomed sizes) and the level of detail caps the stall words (the opening overview: only the key places).
 import {
   exitLegend, exitText, houseTipBox, isCarnivalExit, readingMs, townBoardLayout, townExits, townFestivalMarks, townHere, townMap, townPct, type Point, type ShopSign, type TownBuildingView,
+  isPaletteName, paletteColor, STALLS, type StallId,
   stormBottleProgress, weeklyBeachOffer, type FestivalStall, type SeenMap, type TownExitView, type TownFestivalMarks, type TownPin,
 } from '@pixel-hotel/shared';
 import { eventTopLineFor } from '../game/eventTop.ts';
@@ -23,6 +24,7 @@ import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { guidePin } from '../game/guidePin.ts';
 import { squareFestival } from './squareFestival3d.ts';
+import { emblemGrid, STALL_EMBLEMS } from './stallEmblems.ts';
 import { labelShift, slideClear, type TownZoomLook, type ViewBox, townFillZoom, townOpenScroll, townZoomLook } from './townMapView.ts';
 import './townMap3d.css';
 import { TRAVEL_SHEET_TITLE, travelTabStrip, travelTabsShown } from '../game/travelTabs.ts';
@@ -587,11 +589,40 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     return btn;
   };
 
+  /** R21-TR-3: a stall's map pin is a round badge with the SAME emblem as its hanging sign, on the sign's field, ringed in the stall's awning
+   * colour (the sign's pixels drawn twice the size, so the browser scales a 56 px picture down to the badge). One picture per stall, made once. */
+  const emblemUrls = new Map<StallId, string>();
+  const emblemUrl = (id: StallId): string => {
+    let url = emblemUrls.get(id);
+    if (url === undefined) {
+      const grid = emblemGrid(id);
+      const c = document.createElement('canvas');
+      c.width = c.height = grid.length * 2;
+      const g = c.getContext('2d');
+      if (g) grid.forEach((row, y) => row.forEach((col, x) => {
+        if (!col) return;
+        g.fillStyle = paletteColor(col);
+        g.fillRect(x * 2, y * 2, 2, 2);
+      }));
+      try { url = g ? c.toDataURL('image/png') : ''; } catch { url = ''; }
+      emblemUrls.set(id, url);
+    }
+    return url;
+  };
+
   const pinButton = (p: TownPin): HTMLButtonElement => {
     const b = el('button', `tw-pin pin-${p.id} kind-${p.kind}`);
     b.type = 'button';
     const dot = el('span', 'tw-dot');
     dot.setAttribute('aria-hidden', 'true');
+    const def = p.kind === 'stall' && p.stall ? STALLS.find((x) => x.id === p.stall) : undefined;
+    const url = def ? emblemUrl(def.id) : '';
+    if (def && url) {
+      dot.classList.add('tw-emblem');
+      dot.style.backgroundColor = paletteColor(STALL_EMBLEMS[def.id].field);
+      dot.style.backgroundImage = `url(${url})`;
+      if (isPaletteName(def.awning)) dot.style.borderColor = paletteColor(def.awning);
+    }
     b.append(dot);
     // BIG-ALL-6: the event stall's pin says the event's top line (days left, tickets, pieces in reach) once the card has looked.
     const sub = (p.event ? eventTopLineFor(p.event) : undefined) || p.sub;
