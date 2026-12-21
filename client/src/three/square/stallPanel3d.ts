@@ -8,7 +8,7 @@
 // The soft day cap (stallCap.ts) shows a number only from SQUARE_CAP_SHOW_AT down; at 0 the card says "Back tomorrow".
 // CS4: a stall's buys may go through GameAPI.buyAtStall (hooks.buysAt). CS5 THE ODD SHELF: Pim's fixed claw cabinet + this week's shelf of
 // other stalls' goods (each card names its home stall; normal prices) + next week's names.
-import { DUNGEON_KEY_COST, PACK_TYPES, SQUARE_CAP_SHOW_AT, type OddRow, type PackType, type StallId, type StallRow, type StallView, type StyleKind } from '@pixel-hotel/shared';
+import { DUNGEON_KEY_COST, PACK_TYPES, SQUARE_CAP_SHOW_AT, stallWares, type OddRow, type PackType, type StallId, type StallRow, type StallView, type StyleKind } from '@pixel-hotel/shared';
 import { stylePreviewUrl } from '../../render/stylePaint.ts';
 import { el, textButton } from '../../ui/dom.ts';
 import { clothingIconUrl, furnitureIconUrl, materialIconUrl, potionIconUrl } from '../../ui/itemIcon.ts';
@@ -249,7 +249,7 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
       portrait.hidden = true;
     }
     const who = el('div', 'stall-who');
-    who.append(el('span', 'stall-seller', v.seller.name), el('q', 'stall-line', v.seller.line));
+    who.append(el('span', 'stall-seller', v.seller.name), el('span', 'stall-wares', stallWares(v.id)), el('q', 'stall-line', v.seller.line));
     head.append(portrait, who);
     const purse = el('div', 'purse-strip');
     purse.append(el('span', 'purse-label', 'Your purse'), gemImg(), el('span', 'purse-amount', String(gems)));

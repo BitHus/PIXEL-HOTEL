@@ -41,6 +41,8 @@ export interface StallDef {
   id: StallId;
   /** The hanging sign's words. */
   sign: string;
+  /** One short line of what the stall sells (shown in the stall panel under the seller). */
+  wares: string;
   /** Palette name of the awning. */
   awning: string;
   /** The CS slice that opens it; later ones stand covered. */
@@ -406,6 +408,9 @@ export const STALL_D = 2;
 export function getStall(id: string): StallDef | null {
   return STALLS.find((s) => s.id === id) ?? null;
 }
+
+/** The one-line trade of a stall ('' for an unknown id). */
+export const stallWares = (id: string): string => getStall(id)?.wares ?? '';
 
 export const stallOpen = (s: StallDef): boolean => s.slice <= SQUARE_OPEN_SLICE;
 

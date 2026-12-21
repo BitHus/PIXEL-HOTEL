@@ -5,6 +5,7 @@
     {
       "id": "seed_barrow",
       "sign": "The Seed Barrow",
+      "wares": "Seeds to plant",
       "awning": "green",
       "slice": 1,
       "seller": {
@@ -36,6 +37,7 @@
     {
       "id": "plank_peg",
       "sign": "Plank & Peg",
+      "wares": "Furniture for your rooms",
       "awning": "crimson",
       "slice": 1,
       "seller": {
@@ -72,6 +74,7 @@
     {
       "id": "hoop_stave",
       "sign": "Hoop & Stave",
+      "wares": "Taps, barrels and stoves",
       "awning": "orange",
       "slice": 3,
       "seller": {
@@ -125,6 +128,7 @@
     {
       "id": "chip_chisel",
       "sign": "Chip & Chisel",
+      "wares": "Blocks and finishes",
       "awning": "slate",
       "slice": 3,
       "seller": {
@@ -168,6 +172,7 @@
     {
       "id": "loose_thread",
       "sign": "The Loose Thread",
+      "wares": "Hats and clothes",
       "awning": "plum",
       "slice": 3,
       "seller": {
@@ -208,6 +213,7 @@
     {
       "id": "square_anvil",
       "sign": "The Square Anvil",
+      "wares": "Tools and gear",
       "awning": "navy",
       "slice": 3,
       "seller": {
@@ -242,6 +248,7 @@
     {
       "id": "odd_shelf",
       "sign": "The Odd Shelf",
+      "wares": "Claw machine and a weekly pick",
       "awning": "cyan",
       "slice": 5,
       "seller": {
@@ -278,6 +285,7 @@
     {
       "id": "parcel_counter",
       "sign": "The Parcel Counter",
+      "wares": "Packs to open",
       "awning": "gold",
       "slice": 3,
       "seller": {
@@ -315,6 +323,7 @@
     {
       "id": "hook_kettle",
       "sign": "Hook & Kettle",
+      "wares": "Tables and bar fittings",
       "awning": "sky",
       "slice": 5,
       "seller": {
@@ -357,6 +366,7 @@
     {
       "id": "tinker_rack",
       "sign": "The Tinker's Rack",
+      "wares": "Lamps, posts and racks",
       "awning": "rust",
       "slice": 5,
       "seller": {
@@ -402,6 +412,7 @@
     {
       "id": "bolt_bobbin",
       "sign": "Bolt & Bobbin",
+      "wares": "Rugs, curtains, banners",
       "awning": "rose",
       "slice": 5,
       "seller": {
