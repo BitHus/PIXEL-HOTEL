@@ -43,10 +43,10 @@ const BURST: Readonly<Record<Exclude<Rank, 'common'>, number>> = { rare: 6, ultr
 
 /** Hand-picked emblems for the rare+ blocks of today (blocks.json); a block added later falls back on its rank (rareFxOf). */
 const TABLE: Readonly<Record<string, readonly [RareEmblem, PaletteName, PaletteName, RareMotes]>> = {
-  cinder_block: ['cracks', 'orange', 'butter', 'embers'],
-  lava_glass: ['cracks', 'orange', 'butter', 'embers'],
-  obsidian: ['facets', 'orchid', 'white', 'sparks'],
-  quartz: ['facets', 'cyan', 'white', 'sparks'],
+  cinder_block: ['glint', 'orange', 'butter', 'embers'], // B1: the Y crack is in its face (b1Faces.ts); the bars doubled it
+  lava_glass: ['glint', 'orange', 'butter', 'embers'],
+  obsidian: ['glint', 'orchid', 'white', 'sparks'],
+  quartz: ['glint', 'white', 'white', 'sparks'],
   glass: ['glint', 'white', 'white', 'none'],
   lantern_block: ['star', 'butter', 'white', 'none'],
   mossy_stone: ['moss', 'lime', 'butter', 'none'],
@@ -54,7 +54,7 @@ const TABLE: Readonly<Record<string, readonly [RareEmblem, PaletteName, PaletteN
   marble: ['vein', 'gold', 'butter', 'none'],
   frost_brick: ['flake', 'white', 'cyan', 'none'],
   rune_stone: ['glyph', 'cyan', 'white', 'none'],
-  amber_block: ['bubble', 'butter', 'white', 'none'],
+  amber_block: ['glint', 'butter', 'white', 'none'], // B1: the leaf inside is the mark; the bubble emblem read as a stray dot
   song_block: ['star', 'gold', 'butter', 'none'],
   spring_cushion: ['star', 'gold', 'butter', 'none'],
   // LEGENDARY ROAD 9 DEC: these five wear their own emblem face (blockTextures sunburst / starfield / tide / hearth / moon): only a glint here
@@ -71,7 +71,7 @@ const TABLE: Readonly<Record<string, readonly [RareEmblem, PaletteName, PaletteN
   banner_block: ['star', 'gold', 'butter', 'none'],
   star_lantern: ['star', 'butter', 'white', 'none'],
   firefly_hedge: ['glint', 'butter', 'white', 'none'],
-  glowshroom: ['bubble', 'cyan', 'white', 'motes'],
+  glowshroom: ['glint', 'cyan', 'white', 'motes'],
   aurora_glass: ['glint', 'white', 'cyan', 'sparks'],
   // SPLICE TREE art pass 17 Dec: the six rare worked blocks wear their material's emblem (marble's gold vein, mossy stone's moss), the
   // two polished tile floors a white glint (the default sky star read as a stray blue cross on stone)

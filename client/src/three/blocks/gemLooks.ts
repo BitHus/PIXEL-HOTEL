@@ -8,7 +8,9 @@
 // draw call or triangle); reduced motion parks it off the face.
 import type { PaletteName, Rank } from '@pixel-hotel/shared';
 
-export const GEM_KINDS = ['ruby', 'sapphire', 'emerald', 'amethyst', 'crystal', 'topaz', 'prism'] as const;
+// B1 (21 Dec): two dark SETTINGS for the ultra rare blocks whose table is dark: charcoal (cinder, lava glass, glowshroom: black volcanic rock)
+// and onyx (obsidian: an orchid top-left rim line on black glass)
+export const GEM_KINDS = ['ruby', 'sapphire', 'emerald', 'amethyst', 'crystal', 'topaz', 'prism', 'charcoal', 'onyx'] as const;
 export type GemKind = (typeof GEM_KINDS)[number];
 
 export function isGemKind(v: unknown): v is GemKind {
@@ -42,6 +44,8 @@ export const GEM_RAMPS: Readonly<Record<GemKind, GemRamp>> = {
   topaz: { rim: 'walnut', deep: 'rust', shadow: 'rust', face: 'orange', mid: 'gold', light: 'butter', glint: 'white' },
   // the legendary one: every bevel facet its own gem colour round the wheel, an opal table with fire flecks (blockTextures 'gem')
   prism: { rim: 'ink', deep: 'plum', shadow: 'navy', face: 'silver', mid: 'white', light: 'butter', glint: 'white' },
+  charcoal: { rim: 'ink', deep: 'ink', shadow: 'night', face: 'night', mid: 'dusk', light: 'slate', glint: 'butter' },
+  onyx: { rim: 'ink', deep: 'ink', shadow: 'night', face: 'ink', mid: 'plum', light: 'orchid', glint: 'white' },
 };
 
 /** PRISM: the colour of each outer bevel facet, round the wheel from the lit top (warm lights top-left, cool shades bottom-right). */
@@ -62,6 +66,8 @@ export const GEM_LOOKS: Readonly<Record<GemKind, { gem: GemKind; base: PaletteNa
   crystal: { gem: 'crystal', base: 'silver', detail: 'cyan', top: 'silver', shine: 0.95, opacity: 0.74 },
   topaz: { gem: 'topaz', base: 'orange', detail: 'gold', top: 'orange', shine: 0.85 },
   prism: { gem: 'prism', base: 'silver', detail: 'white', top: 'silver', shine: 0.95, glow: 0.25 },
+  charcoal: { gem: 'charcoal', base: 'night', detail: 'dusk', top: 'night', shine: 0.5 },
+  onyx: { gem: 'onyx', base: 'ink', detail: 'orchid', top: 'ink', shine: 0.85 },
 };
 
 // ---------- the cut (32 x 32 face, pure) ----------

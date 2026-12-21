@@ -17,6 +17,7 @@ import { blockLook, type BlockLook } from './blockLooks.ts';
 import { drawPattern, shade } from './blockTextures.ts';
 import { stairGeometry } from './stairGeo.ts';
 import { shapeGeometry, type ShapeKind } from './shapeGeo.ts';
+import { GEM_TOPPER_H, gemShapeCached, gemShapeOf, type GemShapeKind } from './gemShapes.ts';
 import { rareFxOf } from './rareBlockFx.ts';
 import { RareBlocks3d } from './rareBlocks3d.ts';
 
@@ -28,6 +29,8 @@ const TINT = [0.6, 0.6, 1.06, 0.5, 0.82, 0.82];
 const FILL = 0.84;
 /** B0 (21 Dec): every non-cube shape (fence, pane, post, slab, trellis, stairs) fills at least this share of the frame (its larger side), standing on the cube's foot line. */
 const SHAPE_FILL = 0.74;
+/** B1: a legendary / ultra topper may reach this share of the frame (the guide: up to 94%). */
+const TOPPER_FILL = 0.94;
 /** B0: the lit rim on the two front top edges of a cube, drawn in final device px (alpha of white). */
 const RIM = 0.5;
 
@@ -136,6 +139,7 @@ function iconHint(g: CanvasRenderingContext2D, look: BlockLook, top: boolean, S:
  *  iconHint redraws their structure as a few clean, regular lines (brick courses, board seams). Other looks keep SOFT. */
 function calmOf(look: BlockLook): number {
   if (SOFT === 0) return 0;
+  if (look.gem) return Math.min(SOFT, 0.12);
   if (look.pattern === 'brick' || look.overlay === 'frost') return Math.max(SOFT, 0.72);
   if (look.pattern === 'planks') return Math.max(SOFT, 0.62);
   return SOFT;
@@ -151,7 +155,8 @@ function iconTexture(look: BlockLook, top: boolean): THREE.CanvasTexture {
   const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
   drawPattern(g, rnd, look, top);
   const face = hex(top ? look.top : look.base);
-  const dark = luma(face) < DARK;
+  // B1: a gem-cut look keeps its own dark (the cut's lit top-left bevel already separates it from the slot) and is calmed less: the emblem is the point
+  const dark = luma(face) < DARK && look.gem === null;
   if (SOFT > 0 || dark) {
     // a dark look (ink: obsidian, cinder, black glass) is lifted a little toward steel and gets a lit 2-texel edge on the top and left of
     // every face: it stays a DARK block but its cube edges read on the dark bag wells (D6 value test)
@@ -183,6 +188,30 @@ function geoOf(shape: string | undefined): THREE.BufferGeometry {
   return cube;
 }
 
+/** B1 (21 Dec): the chamfered cut and the toppers of the ultra rare and legendary blocks (gemShapes.ts), lifted onto y 0 and shaded per
+ *  vertex by the same studio light as the cube's face tints (top 1.06, screen-left 0.82, screen-right 0.6): a flame or a crystal point
+ *  gets its own lit and shaded sides. */
+const gemGeos = new Map<GemShapeKind, THREE.BufferGeometry>();
+function gemIconGeo(kind: GemShapeKind): THREE.BufferGeometry {
+  let g = gemGeos.get(kind);
+  if (!g) {
+    g = gemShapeCached(kind).clone().translate(0, BLOCK_H / 2, 0);
+    const n = g.getAttribute('normal');
+    const cols: number[] = [];
+    for (let i = 0; i < n.count; i++) {
+      const t = 0.6 + 0.46 * Math.max(0, n.getY(i)) + 0.22 * Math.max(0, n.getZ(i)) - 0.1 * Math.max(0, -n.getY(i));
+      cols.push(t, t, t);
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    gemGeos.set(kind, g);
+  }
+  return g;
+}
+/** The gem shape of a block's icon (null = not a gem shape: a stair, a slab, a common or rare block). */
+function gemOf(id: string, shape: string | undefined): GemShapeKind | null {
+  return shape ? null : gemShapeOf(id);
+}
+
 function blockMesh(id: string, shape: string | undefined): THREE.Group {
   const look = blockLook(id);
   const side = iconTexture(look, false);
@@ -190,11 +219,13 @@ function blockMesh(id: string, shape: string | undefined): THREE.Group {
   const glass = look.opacity < 1;
   // glow blocks light themselves: the shade faces stay brighter
   const lift = look.glow > 0 ? Math.min(0.25, look.glow * 0.18) : 0;
+  const gem = gemOf(id, shape);
   const mats = TINT.map((t, i) => {
-    const k = Math.min(1.08, t + lift * (1 - t) * 2);
-    return new THREE.MeshBasicMaterial({ map: i === 2 ? top : side, color: new THREE.Color(k, k, k), transparent: glass, opacity: glass ? Math.max(0.64, look.opacity) : 1, depthWrite: !glass });
+    // a gem shape is shaded per vertex (gemIconGeo); the glow lift stays per material
+    const k = gem ? Math.min(1.08, 1 + lift * 0.4) : Math.min(1.08, t + lift * (1 - t) * 2);
+    return new THREE.MeshBasicMaterial({ map: i === 2 ? top : side, color: new THREE.Color(k, k, k), vertexColors: gem !== null, transparent: glass, opacity: glass ? Math.max(0.64, look.opacity) : 1, depthWrite: !glass });
   });
-  const geo = geoOf(roomMeshKind(id, shape));
+  const geo = gem ? gemIconGeo(gem) : geoOf(roomMeshKind(id, shape));
   const g = new THREE.Group();
   if (glass) {
     // the far inner walls of the glass, darker: the pane reads as a clear box, not a flat tile
@@ -231,8 +262,21 @@ function toFrame(x: number, y: number, z: number): [number, number] {
   return [proj.x, proj.y];
 }
 /** B0: the frame of one block: the cube frame, or for a smaller shape the same foot line with the shape scaled up until its larger side is SHAPE_FILL. */
-function frameFor(geo: THREE.BufferGeometry, isCube: boolean): void {
+function frameFor(geo: THREE.BufferGeometry, isCube: boolean, topper = 0): void {
   Object.assign(camera, CUBE_FRAME);
+  if (topper > 0) {
+    // B1: a topper (flame crown, crystal points) rises out of the frame: the whole block shrinks until it fills TOPPER_FILL, the foot
+    // keeps the cube's bottom margin
+    const [, top] = toFrame(0, BLOCK_H + topper, 0);
+    const span0 = CUBE_FRAME.right - CUBE_FRAME.left;
+    const foot = CUBE_FRAME.bottom + ((1 - FILL) / 2) * span0;
+    const need = (top - foot) / TOPPER_FILL;
+    if (need > span0) {
+      const cx = (CUBE_FRAME.left + CUBE_FRAME.right) / 2;
+      const bottom = foot - ((1 - TOPPER_FILL) / 2) * need;
+      Object.assign(camera, { left: cx - need / 2, right: cx + need / 2, bottom, top: bottom + need });
+    }
+  }
   if (!isCube) {
     geo.computeBoundingBox();
     const bb = geo.boundingBox!;
@@ -281,15 +325,17 @@ function bake(id: string, shape: string | undefined): Record<number, string> {
   scene.add(g);
   const mk = roomMeshKind(id, shape);
   const isCube = !mk || mk === 'cube';
-  frameFor(geoOf(mk), isCube);
-  rares.set(!shape && rareFxOf(id) ? [{ id, x: 0, y: 0, z: 0 }] : []);
+  const gem = gemOf(id, shape);
+  frameFor(geoOf(mk), isCube, gem ? GEM_TOPPER_H[gem] : 0);
+  // B1: a gem-cut block shows its own emblem in the face; the small world emblems (under 6 px at 32) stay out of its icon
+  rares.set(!shape && !gem && rareFxOf(id) ? [{ id, x: 0, y: 0, z: 0 }] : []);
   rares.update(0, 0, null, false, true);
   const out: Record<number, string> = {};
   for (const size of SIZES) {
     renderer.setSize(size * 4, size * 4, false);
     renderer.render(scene, camera);
     const half = halve(renderer.domElement, size * 2);
-    if (isCube) rimLines(half.getContext('2d')!, size * 2);
+    if (isCube && !gem) rimLines(half.getContext('2d')!, size * 2); // B1: the chamfer is the gem shape's lit edge
     out[size] = halve(half, size).toDataURL('image/png');
   }
   scene.remove(g);
