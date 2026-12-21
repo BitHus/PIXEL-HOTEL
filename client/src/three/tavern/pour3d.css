@@ -29,6 +29,9 @@
 #ui:has(.gm3d-back:not([hidden])) .visitor-tags {
   display: none !important;
 }
+#ui .pour3d-cue[hidden] {
+  display: none;
+}
 #ui .pour3d-cue {
   min-height: 30px;
   box-sizing: border-box;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { POUR_MAX_FILL, POUR_PERFECT_RANGE } from '@pixel-hotel/shared';
-import { clampAnchor, pourAnchor, pourBand, pourCue, pourGradePop, pourPhase } from './pourLook.ts';
+import { clampAnchor, cueRepeatsCard, pourAnchor, pourBand, pourCue, pourGradePop, pourPhase } from './pourLook.ts';
 
 const R = POUR_PERFECT_RANGE;
 
@@ -53,5 +53,13 @@ describe('pourLook', () => {
     expect(at(207, 249)).toEqual({ x: 159, y: 237 });
     expect(at(144, 249)).toEqual({ x: 192, y: 237 });
     expect(pourAnchor({ x: 207, y: 281 }, null, 360, 640, 96, 132, 104)).toEqual({ x: 207, y: 269 });
+  });
+});
+
+describe('cueRepeatsCard', () => {
+  it('hides a cue that a card already says', () => {
+    expect(cueRepeatsCard('Hold anywhere to pour', ['Wants Root ale: tap here', 'Hold anywhere to pour'])).toBe(true);
+    expect(cueRepeatsCard('Hold anywhere to pour', ['Tap here to carry it'])).toBe(false);
+    expect(cueRepeatsCard('', ['x'])).toBe(false);
   });
 });
