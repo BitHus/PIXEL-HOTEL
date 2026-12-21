@@ -894,9 +894,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
           const mw = e.midwinter ? ticketLine(e.midwinter, e.item) : '';
           const learn = store.view.renown.renown < ORDERS_LEARN_RENOWN ? (isDrinkId(e.item) ? 'Served! Your guest pays after the drink.' : 'Served! Your guest pays after the dish.') : '';
           const supper = catchSupper.served(e.item) ? 'Catch supper complete!' : '';
-          const say = [mixed, supper, (mixed || supper) && learn ? 'Coins after dining.' : learn, mw].filter((s) => s !== '').join(' ');
+          const say = [mixed, supper, (mixed || supper) && learn ? 'Gems after dining.' : learn, mw].filter((s) => s !== '').join(' ');
           // Pitcher deliveries share a refresh. Keep the last nonempty line and show a single toast.
-          if (say) serveLine = { normal: say, reward: [mixed, supper, learn ? 'Coins after dining.' : '', mw].filter(Boolean).join(' ') };
+          if (say) serveLine = { normal: say, reward: [mixed, supper, learn ? 'Gems after dining.' : '', mw].filter(Boolean).join(' ') };
           const sequence = ++serveSequence;
           // The guide labels its own gift. A simultaneous payment can belong to another table.
           void store.refresh().then(() => {

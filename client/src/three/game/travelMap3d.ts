@@ -12,8 +12,8 @@ import './travelMap3d.css';
 import { guidePin } from './guidePin.ts';
 import { type LabelBox, placeTravelLabels } from './travelLabels.ts';
 import { type MapArt, mapArtImg, paintWorldBoard } from './mapArt.ts';
-import { TOWN_PARK_NAME, stageStep, type StageId } from '@pixel-hotel/shared';
-import { stageOpen } from './stageStore.ts';
+import { TOWN_PARK_NAME, stageStep, type StageId, type StageView } from '@pixel-hotel/shared';
+import { stageOpen, stageViewNow } from './stageStore.ts';
 import { EMPTY_LINES } from '../../ui/emptyLines.ts';
 import { TRAVEL_SHEET_TITLE, travelTabStrip, travelTabsShown } from './travelTabs.ts';
 
@@ -92,7 +92,7 @@ export function shortLock(locked: string): string {
 }
 
 /** The pins for these cards. W3: in one-world mode the farm shares Your land, also reached through the tavern. Flag off: every card shows. */
-export function travelPins(cards: readonly PlaceCard[], oneWorld: boolean, grand: GrandPin | null = null, square: GrandPin | null = null, open: (id: StageId) => boolean = () => true, park = false): Pin[] {
+export function travelPins(cards: readonly PlaceCard[], oneWorld: boolean, grand: GrandPin | null = null, square: GrandPin | null = null, open: (id: StageId) => boolean = () => true, park = false, next?: StageView['next']): Pin[] {
   const byPlace = new Map(cards.map((c) => [c.place, c] as const));
   const pins: Pin[] = [];
   for (const id of ORDER) {
@@ -114,7 +114,11 @@ export function travelPins(cards: readonly PlaceCard[], oneWorld: boolean, grand
     // A card the host did not make (the realm before its run exists) is not a pin.
     if (!c) continue;
     if (closed && stage) {
-      const lock = stageLock(stage);
+      // The mine has two gates. Don't repeat a requirement the player has met.
+      const lock = stage !== 'mine' ? stageLock(stage)
+        : !c.locked ? { locked: 'Serve more guests at your tavern to open it.', hint: 'Serve more guests' }
+        : next?.id === stage && next.renownLeft === 0 ? { locked: c.locked, hint: shortLock(c.locked) }
+        : stageLock(stage);
       pins.push({ id, place: l.place, name: l.name, status: c.status || l.status, locked: lock.locked, hint: lock.hint, staged: true, here: false, x: l.x, y: l.y });
       continue;
     }
@@ -245,7 +249,7 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
   };
 
   function mapTab(): HTMLElement[] {
-    const pins = travelPins(lastCards, opts.oneWorld, opts.grand ? { status: opts.grand.status(), here: opts.grand.here() } : null, opts.square ? { status: opts.square.status(), here: opts.square.here() } : null, stageOpen, opts.park === true);
+    const pins = travelPins(lastCards, opts.oneWorld, opts.grand ? { status: opts.grand.status(), here: opts.grand.here() } : null, opts.square ? { status: opts.square.status(), here: opts.square.here() } : null, stageOpen, opts.park === true, stageViewNow()?.next);
     const park = opts.park === true;
     // The guide's place is picked when the map opens, so one tap on Go there follows the guide.
     const guided = pins.find((p) => p.id === guidePin() && !p.here);

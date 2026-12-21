@@ -54,7 +54,7 @@ describe('N1 last round', () => {
     for (const text of [quiet.line, s.line, again.line, ...s.rows.flat()]) expect(text.toLowerCase()).not.toMatch(/fail|lost|gem|coin|gold/);
   });
   it('the menu row line says what it is and that it pays nothing', () => {
-    expect(roundRowLine({ ok: true }, NONE, 0)).toContain('no extra coins');
+    expect(roundRowLine({ ok: true }, NONE, 0)).toContain('no extra gems');
     expect(roundRowLine({ ok: true }, { roundStreak: 3, roundServed: 7 }, 0)).toContain('Best: 7 served, streak 3');
     expect(roundRowLine({ ok: false, reason: 'quiet', restMs: 0 }, NONE, 0)).toContain('2 guests');
     expect(roundRowLine({ ok: false, reason: 'rest', restMs: 61_000 }, NONE, 0)).toContain('2 min');

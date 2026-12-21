@@ -114,5 +114,5 @@ export function roundRowLine(can: ReturnType<typeof roundCanStart>, bests: Ideas
   if (!can.ok && can.reason === 'rest') return `The room rests for ${Math.ceil(can.restMs / 60_000)} min.`;
   if (!can.ok) return `For a busy room: come back when ${ROUND_MIN_GUESTS} guests or more are in.`;
   const best = bests.roundServed > 0 ? ` Best: ${bests.roundServed} served, streak ${bests.roundStreak}.` : '';
-  return `90 seconds of pouring in a row, just for fun: no extra coins, nothing to lose.${best}`;
+  return `90 seconds of pouring in a row, just for fun: no extra gems, nothing to lose.${best}`;
 }

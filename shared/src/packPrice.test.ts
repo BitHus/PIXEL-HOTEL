@@ -15,7 +15,7 @@ describe('the Block Seeds Pack price line', () => {
   });
 
   it('uses the money word the client passes (the card says coins, FIXLIST tester 3 Dec evening #3)', () => {
-    expect(samePriceLine({ id: 'basic_seeds', gemPrice: 240 }, (n) => `${n} coins`)).toBe('Same price for everyone today: 240 coins');
+    expect(samePriceLine({ id: 'basic_seeds', gemPrice: 240 }, (n) => `${n} gems`)).toBe('Same price for everyone today: 240 gems');
   });
 
   it('is shown on no other pack card', () => {

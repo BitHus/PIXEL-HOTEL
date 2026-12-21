@@ -190,8 +190,8 @@ describe('MW2/MW3/MW4/MW8 card and toast facts', () => {
   });
 
   it('MW3: a staged save before the land waits; at the land renown or an old save nothing waits', () => {
-    expect(midwinterView(staged(20), IN).landWaits).toEqual({ renown: 20, need: 80 });
-    expect(midwinterView(staged(80), IN).landWaits).toBeNull();
+    expect(midwinterView(staged(0), IN).landWaits).toEqual({ renown: 0, need: 10 });
+    expect(midwinterView(staged(10), IN).landWaits).toBeNull();
     const old = fresh();
     expect(midwinterView({ ...old, player: { ...old.player, staged: undefined } }, IN).landWaits).toBeNull();
   });

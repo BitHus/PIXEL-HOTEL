@@ -5,6 +5,18 @@ import { pickLine, ROOMS_EMPTY, roomsView, shortLock, travelLabel, travelPins, t
 const card = (place: PlaceCard['place'], locked: string | null = null, here = false): PlaceCard => ({ place, status: 's', locked, here });
 const cards = [card('realm'), card('hotel'), card('shop', null, true), card('farm'), card('lakeside'), card('mine', 'Opens at level 3'), card('dungeon')];
 
+it('names only the remaining mine gate, and leaves both destinations usable at level 3 after serving', () => {
+  const next = { id: 'mine' as const, level: 3, renownLeft: 0 };
+  const early = travelPins(cards, false, null, null, id => id !== 'mine', false, next);
+  expect(early.find(p => p.id === 'mine')).toMatchObject({ staged: true, hint: 'Level 3' });
+  const high = [card('mine'), card('dungeon')];
+  const before = travelPins(high, false, null, null, () => false);
+  expect(before.find(p => p.id === 'mine')?.hint).toBe('Serve more guests');
+  const after = travelPins(high, false, null, null, id => id === 'mine' || id === 'crypt');
+  expect(after.find(p => p.id === 'mine')).toMatchObject({ name: 'Mine tunnel', locked: null });
+  expect(after.find(p => p.id === 'dungeon')).toMatchObject({ name: 'The crypt', locked: null });
+});
+
 describe('travelPins', () => {
   it('shows the required level on a locked pin without changing the tap explanation', () => {
     const mine = travelPins(cards, true).find(p => p.id === 'mine')!;

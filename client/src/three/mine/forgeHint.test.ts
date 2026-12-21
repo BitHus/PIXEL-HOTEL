@@ -10,15 +10,15 @@ const player = (materials: Player['materials'], gems: number) => async () => ({ 
 it('uses current inventory without counting banked ore twice or suggesting ore from an earlier trip', async () => {
   const read = player({ copper_ore: 12, iron_ore: 2 }, 9);
   expect(await forgeHint(haul('coal', 'iron_ore'), true, read))
-    .toBe('Workshop → Forge · Iron bar needs 1 more iron ore. Smelting costs 4 coins.');
+    .toBe('Workshop → Forge · Iron bar needs 1 more iron ore. Smelting costs 4 gems.');
 });
 
 it('prefers one affordable bar and explains a short wallet when none is affordable', async () => {
   const read = player({ copper_ore: 1, iron_ore: 3 }, 4);
   expect(await forgeHint(haul('copper_ore', 'iron_ore'), true, read))
-    .toBe('Workshop → Forge · Iron bar ready to smelt for 3 iron ore and 4 coins.');
+    .toBe('Workshop → Forge · Iron bar ready to smelt for 3 iron ore and 4 gems.');
   expect(await forgeHint(haul('mithril_ore'), true, player({ mithril_ore: 3 }, 7)))
-    .toBe('Workshop → Forge · Mithril bar costs 8 coins. You need 1 coin more.');
+    .toBe('Workshop → Forge · Mithril bar costs 8 gems. You need 1 gem more.');
 });
 
 it('skips locked workshops and non-smeltable hauls and tolerates a failed read', async () => {

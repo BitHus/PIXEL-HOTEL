@@ -45,11 +45,11 @@ it('dismisses only the original put-away notice, leaving later messages and acti
 
 describe('toastKind', () => {
   it.each([
-    ['Book reward: +500 coins.', 500, 500],
-    ['Quest done: +25 coins, +1 carnival ticket.', 25, 25],
-    ['Job done: +100 coins, +1 Turnip.', 100, 100],
+    ['Book reward: +500 gems.', 500, 500],
+    ['Quest done: +25 gems, +1 carnival ticket.', 25, 25],
+    ['Job done: +100 gems, +1 Turnip.', 100, 100],
     [handInToast(22,16,1), 22, 5],
-    ['Guide: +1 coins.', 1, 1],
+    ['Guide: +1 gems.', 1, 1],
   ] as const)('shows the received gem for %s', (text, reward, tier) => {
     const kind = toastKind(text);
     expect(kind).toEqual({ icon:'gem', tone:'good', reward });
@@ -64,8 +64,8 @@ describe('toastKind', () => {
     expect(toastKind('Quest done: +25 gold.').reward).toBeUndefined();
     expect(toastKind('Quest done: +1 carnival ticket.').reward).toBeUndefined();
     expect(toastKind('Job done: +1 Gem.').reward).toBeUndefined();
-    expect(toastKind('Not enough coins.').icon).toBe('refused');
-    expect(toastKind('Sold for 500 coins.').reward).toBeUndefined();
+    expect(toastKind('Not enough gems.').icon).toBe('refused');
+    expect(toastKind('Sold for 500 gems.').reward).toBeUndefined();
   });
   it('a rusty key opening nothing is still a catch', () => {
     expect(toastKind('Caught: Rusty key. It opens nothing you know of. Yet.').tone).toBe('good');

@@ -304,7 +304,7 @@ describe('LocalGameAPI tavern (step 7, S1: the shop is the tavern)', () => {
     expect(await api.buyCatalog('counter')).toBeNull();
     await api.enterRoom(1);
     await api.placeItem(first!.uid, { center: { x: 100, y: 100 }, facing: 'down', snap: true });
-    expect(await api.currentHint()).toMatch(/coins/);
+    expect(await api.currentHint()).toMatch(/gems/);
     expect(await api.buyStyle('floor', 'wood_planks')).toBe(true);
     expect((await api.getPlayer()).wallet.gems).toBe(100 - 15 - 15 - 30 + 2 * GEMS.quest.min * GEM_DROP_MULT); // the first two quests pay gems
     expect((await api.applyStyle(1, 'floor', 'wood_planks'))?.floorStyle).toBe('wood_planks');

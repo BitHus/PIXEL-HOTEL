@@ -31,8 +31,8 @@ describe('tavern night texts', () => {
     expect(bestSeatName(3, [], null)).toBeNull();
   });
   it('card rows and the end line', () => {
-    // Slice A quiet shift: served, coins, claw tries when earned, the regulars; no tips, bonus, pours, renown or best seat.
-    expect(nightCardRows({ ...card, tokens: 0 })).toEqual([['Guests served', '12'], ['Coins', '140']]);
+    // Slice A quiet shift: served, gems, claw tries when earned, the regulars; no tips, bonus, pours, renown or best seat.
+    expect(nightCardRows({ ...card, tokens: 0 })).toEqual([['Guests served', '12'], ['Gems', '140']]);
     expect(nightCardRows(card)).toContainEqual(['Claw tries', '+1']);
     expect(nightCardRows(card).map(([k]) => k)).not.toContain('Best seat');
     expect(nightCardRows(card).map(([k]) => k)).not.toContain('Renown');

@@ -1,3 +1,9 @@
+## PC handoff · 21 December 2026
+
+The active player-facing game is the Three.js 3D game (`client/src/three`, served at `/`). The last published client is `4d003d1a` (`8548991ed65effe6`), server `81a021ac`, SAVE 69. The active area is the tavern; keep its Goal running until the roadmap and playable checks show it is complete. Fishing, mining, crypt, blocks, items and clothing follow in that order. The integrated local meal fix passes touch and desktop, including the board's centre, top and handle. Early pillar gates are locally 10/20/30/40 renown; mine also needs level 3. Full checks and a real-browser unlock route are pending; nothing is live.
+
+At startup, read `AGENTS.md`, `docs/team/STUDIO.md` (“Resume here”), `docs/STATUS.md`, the top of `docs/NEWS.md`, and the active tavern section in `docs/ROADMAP.md`. Check the live Goal and Git refs before editing. The Game vault is `%USERPROFILE%\VST-Studio\Obsidian\Game`; read `START.md`, `Team.md`, then `Overdracht.md`, and use `Werkbank.base` for the source and proof route. Validate links/search with `node tools/out/check-game.cjs` and `node tools/out/game-search-test.cjs`. Keep local, published and live evidence distinct. The longer brief below contains historical entries; follow current status and dated owner decisions where older snapshots differ.
+
 PROJECT BRIEF (short form)
 PC 18:00 (owner 3 Dec): start with docs/team/PC-HANDOVER-3DEC.md (auto deploy secrets, deploy, real-phone look, deeper research).
 PINNED (owner 3 Dec, PC TODO, keep on top until done): AUTO DEPLOY to pocketbarrel.com is PREPARED (.github/workflows/deploy-pocketbarrel.yml) but inert: the owner adds 3 GitHub secrets on the PC (docs/OPS.md AUTO DEPLOY, 5 min). Until then pocketbarrel.com lags main: deploy from the PC with tools/deploy.sh. Remove this line when the first workflow run is green.

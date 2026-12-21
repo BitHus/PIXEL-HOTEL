@@ -70,7 +70,7 @@ const STAT_TEXT: Record<string, (v: number) => string> = {
   caveTellMs: (v) => `Cave-in warning ${sign(v)} ms`,
   appealPlus: (v) => `Tavern appeal ${sign(v)}`,
   decorTypeCapPlus: (v) => `${sign(v)} copy of each decor type counts in full for appeal`,
-  questGemsPct: (v) => `Quest coins ${pct(v)}`,
+  questGemsPct: (v) => `Quest gems ${pct(v)}`,
   offlineHoursPlus: (v) => `Away catch-up ${sign(v)} h`,
   lunchBoxPlus: (v) => `${sign(v)} lunch box slot`,
   catVisitPct: (v) => `The cat visits ${pct(v)} more`,

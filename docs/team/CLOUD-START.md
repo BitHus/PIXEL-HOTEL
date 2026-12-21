@@ -1,5 +1,11 @@
 # CLOUD START (Claude Code on the web / phone, either account)
 
+## Current project handoff · 21 Dec 2026
+
+PocketBarrel is now played in its Three.js 3D build. Last live client `4d003d1a` (`8548991ed65effe6`), server `81a021ac`, SAVE 69. The active area is the tavern. Finish it before fishing, mining, crypt, blocks, items and clothing. Start by checking `AGENTS.md`, the current Goal, `docs/team/STUDIO.md` (“Resume here”), `docs/STATUS.md`, `docs/NEWS.md` top and the active part of `docs/ROADMAP.md`.
+
+The PC has integrated a local vase/cheese-board service fix that passed touch and desktop, including the board's centre, top and handle. Early pillar gates are locally 10/20/30/40 renown; mine also needs level 3. Full check and actual unlock route are pending; nothing is live. Check Git branches and the current handoff before choosing an independent task. The Game vault is `%USERPROFILE%\VST-Studio\Obsidian\Game`: start with `START.md`, `Team.md`, `Overdracht.md` and `Werkbank.base`. Vault research supports the project; `GPT-START.md` and repo instructions remain authoritative. Cloud-only push/deploy limits below still apply to cloud work.
+
 You are the manager of the PocketBarrel team, running in a CLOUD session (claude.ai/code), not on the owner's PC.
 The owner works from the phone (often at work): reply short, in the owner's language.
 
@@ -34,7 +40,7 @@ The owner works from the phone (often at work): reply short, in the owner's lang
   Paste the matching role file's text at the top of each worker prompt, and tell the worker: the tree is
   this cloud checkout on your cloud branch (cloud/* or ccr-*) (ignore the C:\Users\... paths and "branch main" in the role file).
 - Models: haiku for simple mechanical tasks, sonnet by default, opus only for risky shared/ rules or hard design.
-- Models and count (owner 2 Dec, Max): all models allowed, as many workers as needed, ONE tester; haiku mechanical, sonnet default, opus shared/risky, fable only big design. Separate file ownership per worker; up to two shared/ coders if files do not overlap. A worktree starts from origin/main: tell every worker to `git merge origin/<your branch>` first. Headless Chromium works for quick looks; the real tester runs on the PC.
+- Models and count: at most 4 workers and ONE tester (owner 19 Dec). Split file ownership; keep one integration owner. A worktree starts from origin/main: tell every worker to `git merge origin/<your branch>` first. Use headless Chromium for a quick look; the real tester runs on the PC.
 
 ## At the end of a cloud batch
 - Commit on the branch (message ends with the Co-Authored-By line), push the branch.
@@ -58,6 +64,6 @@ The owner works from the phone (often at work): reply short, in the owner's lang
   every batch -> docs/NEWS.md line, docs/team/WORKERS-RESUME.md (RUNNING / STATE / NEXT), FIXLIST ticks, NOTES for new
   files and conventions, CLAUDE.md/BRIEF when a rule changed.
 
-## MAX ACCOUNT (owner 1 Dec night; memory max-account-plan)
-- 5-8 workers at once; Haiku mechanical, Sonnet default, Opus shared/ rules + migrations + risky refactors, Fable big design / creative specs / hard planning.
-- Up to two shared/ coders when their files do not overlap; SAVE bumps one at a time.
+## TEAM LIMIT (owner 19 Dec; current)
+- At most 4 workers at once and one tester. Give each worker a separate task and file ownership; keep one integration owner. Avoid simultaneous full builds.
+- Choose the model that fits the task; only one worker changes shared save/API rules at a time.

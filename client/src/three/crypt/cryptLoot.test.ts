@@ -20,7 +20,7 @@ describe('crypt loot after the king', () => {
     const run = { bag: loot, banked: empty };
     expect(cryptLootLines(run)).toBeUndefined();
     expect(cryptTripBag(run)).toBe(loot);
-    expect(cryptLootLines({ bag: empty, banked: { ...empty, gems: 1 } })).toEqual(['Secured · 0 slots · 1 coin', 'At risk · 0 slots · 0 coins']);
+    expect(cryptLootLines({ bag: empty, banked: { ...empty, gems: 1 } })).toEqual(['Secured · 0 slots · 1 gem', 'At risk · 0 slots · 0 gems']);
   });
 
   it('retains the goal after banking and counts later finds once without changing either bag', () => {
@@ -32,7 +32,7 @@ describe('crypt loot after the king', () => {
     const combined = cryptTripBag(run);
     expect(card.hudLine(combined)).toContain('all 4 parts');
     expect(card.exitNotes(combined, true).join(' ')).toContain('Total haul is worth');
-    expect(cryptLootLines(run)).toEqual(['Secured · 1 slot · 9 coins', 'At risk · 1 slot · 1 coin']);
+    expect(cryptLootLines(run)).toEqual(['Secured · 1 slot · 9 gems', 'At risk · 1 slot · 1 gem']);
     expect(combined).toEqual({ slots: [...loot.slots, ...bag.slots], gold: 3, gems: 7 });
   });
 });

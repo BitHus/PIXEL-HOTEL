@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { createNewPlayer } from './newPlayer.ts';
+import { MINE_UNLOCK_LEVEL, RENOWN_BASE } from './config.ts';
 import { readSave, toSaveText } from './save.ts';
 import { goodsRows } from './square.ts';
 import {
@@ -174,6 +175,20 @@ describe('staged discovery: the tailor gate on a stall BUY (EI-R2)', () => {
 });
 
 describe('BIG-ALL-0 the six pillars first (owner 18 Dec)', () => {
+  it('opens one pillar per ordinary serving, keeping level 3 for the mine', () => {
+    const start = fresh();
+    expect(unlocked(withRenown(start, 0, 3))).toEqual([]);
+    expect(unlocked(withRenown(start, RENOWN_BASE, 1))).toEqual(['land']);
+    expect(unlocked(withRenown(start, 2 * RENOWN_BASE, 1))).toEqual(['land', 'lake']);
+    expect(unlocked(withRenown(start, 3 * RENOWN_BASE, 1))).toEqual(['land', 'lake', 'crypt']);
+    expect(stageStep('mine').level).toBe(MINE_UNLOCK_LEVEL);
+    expect(stageView(withRenown(start, 4 * RENOWN_BASE, 2)).next).toEqual({id:'mine', renownLeft:0, level:3});
+    for (const renown of [4 * RENOWN_BASE, 84, 168]) {
+      const { open } = stageView(withRenown(start, renown, 3));
+      expect(open).toEqual([...PILLAR_STAGES]);
+      expect(stageCardsDue(true, open, ['lake'], ['land'])).toEqual(['crypt', 'mine']);
+    }
+  });
   it('the four pillar places (land, lake, crypt, mine) are the first four ladder steps; every side feature comes after them', () => {
     expect(STAGE_LADDER.slice(0, PILLAR_STAGES.length).map((s) => s.id)).toEqual([...PILLAR_STAGES]);
     const lastPillar = Math.max(...PILLAR_STAGES.map((id) => stageStep(id).renown));

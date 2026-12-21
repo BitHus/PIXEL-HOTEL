@@ -42,7 +42,7 @@ export function bellLine(night: { leftMs: number; lastRound: boolean } | null, r
 }
 
 /**
- * The night card's rows [label, value]. PLAN-TAVERN-FEEL Slice A (quiet shift): guests served, coins and the regulars who came (the warm
+ * The night card's rows [label, value]. PLAN-TAVERN-FEEL Slice A (quiet shift): guests served, gems and the regulars who came (the warm
  * line); claw tries stay when some were earned (a thing to collect is never hidden). Tips, house bonus, pours, renown and the best seat left.
  */
 export function nightCardRows(card: NightCard): [string, string][] {

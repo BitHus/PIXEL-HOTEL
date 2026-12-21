@@ -76,14 +76,20 @@ export class LivingTables3d {
   private readonly shown = new Map<string, Shown>();
   /** TAVERN 10 DEC: guests whose mug is up in the hand for a toast (their table mug is hidden meanwhile). */
   private readonly lifted = new Set<number>();
+  private lastGuests: readonly Guest[] = [];
+  private lastMess: readonly Mess[] = [];
 
   constructor(scene: THREE.Scene, private readonly layout?: {
     room: Room;
     items: readonly FurnitureItem[];
     setTableware?(settings: Iterable<Want>): void;
+    onTableLayout?: () => void;
   }) {
     this.root.add(this.batch);
     scene.add(this.root);
+    if (layout?.setTableware) layout.onTableLayout = () => {
+      if (this.root.visible) this.sync(this.lastGuests, this.lastMess);
+    };
   }
 
   /** The merged layer that is drawn (tests: the draw-call budget). */
@@ -148,6 +154,8 @@ export class LivingTables3d {
 
   /** Shows the served items of eating guests and the leftovers of `mess`; call with every guest or mess change. */
   sync(guests: readonly Guest[], mess: readonly Mess[]): void {
+    this.lastGuests = guests;
+    this.lastMess = mess;
     const want = new Map<string, Want>();
     const layout = this.layout;
     const seats = layout?.room.kind === 'shop' ? tavernSeats(layout.items, layout.room.id, kitchenZone(layout.room)) : [];

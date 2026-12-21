@@ -10,7 +10,7 @@ const bag: RunBag = { gold: 0, gems: 0, slots: [
 it('counts two carried stacks and home supplies once without guessing what the next break will drop', () => {
   expect(lanternPlan('copper', {}, bag)).toBe('Ore 2/3 · Coal 0/1');
   expect(lanternPlan('coal', { copper_ore: 1 }, bag)).toBe('Forge + coal + glass');
-  expect(lanternPlan('copper', { copper_ore: 1, coal: 4, glass: 1 }, bag)).toBe('Forge · 2 coins');
+  expect(lanternPlan('copper', { copper_ore: 1, coal: 4, glass: 1 }, bag)).toBe('Forge · 2 gems');
   expect(lanternPlan('coal', { copper_bar: 1, coal: 1 }, bag)).toBe('Need glass');
   expect(lanternPlan('coal', { copper_bar: 1, coal: 1, glass: 2 }, bag)).toBe('Carpentry at home');
 });

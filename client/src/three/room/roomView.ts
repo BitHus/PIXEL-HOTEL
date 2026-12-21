@@ -21,7 +21,7 @@ import { lightPoolPlan } from './shell/lightPoolPlan.ts';
 import { backWallsShow, freeYaw, itemPose3d, WALL_FACE, WALL_YAW, wallShows, wallSideOf } from './itemPose.ts';
 import { isRugType, rugLifts } from './rugStack.ts';
 import { liftWallDecor } from './wallLift.ts';
-import { isTableVase, vaseOffsets } from '../tavern/vaseMotion.ts';
+import { vaseSlideStarts, isTableProp, vaseOffsets } from '../tavern/vaseMotion.ts';
 
 /** Surface height when the models do not name one (world units). */
 export const SURFACE_FALLBACK = 0.8;
@@ -113,10 +113,15 @@ export class RoomView3d {
   /** The staff zones behind the bar and the kitchen annex (world px): the working bar pieces never fade while the avatar stands there. */
   private behindBarZones: Rect[] = [];
   private steps: BarStep[] = [];
-  // Only a tabletop vase moves. Its original position is also the exact Build and picking anchor.
+  // Vases slide. Cheese boards free the place until the plate is cleared. Its original position is also the exact Build and picking anchor.
   private readonly vases = new Map<number, { model: THREE.Group; home: THREE.Vector3; tucked: boolean }>();
   private shifts: ReturnType<typeof vaseOffsets> = new Map();
   private settingKey?: string;
+  private repainted = false;
+  /** Reproject a current meal after building or repainting, even without a new guest event. */
+  onTableLayout?: () => void;
+  private checkSlides = false;
+  private dishes: Parameters<typeof vaseSlideStarts>[3] = [];
 
   setTableware(settings: Parameters<typeof vaseOffsets>[1]): void {
     if (!this.vases.size) return;
@@ -126,11 +131,16 @@ export class RoomView3d {
     if (key === this.settingKey) return;
     this.settingKey = key;
     this.shifts = vaseOffsets(this.items, dishes);
+    this.dishes = dishes;
+    this.checkSlides = true;
   }
 
   updateVases(dt: number, building: boolean, still: boolean): void {
     if (!this.vases.size) return;
-    const blend = building || still ? 1 : 1 - Math.exp(-dt * 17);
+    const step = building || still || this.repainted ? 1 : 1 - Math.exp(-dt * 17);
+    this.repainted = false;
+    const starts = step < 1 && this.checkSlides ? vaseSlideStarts(this.items, this.vases, this.shifts, this.dishes) : undefined;
+    this.checkSlides = building;
     for (const [uid, vase] of this.vases) {
       const shift = building ? undefined : this.shifts.get(uid);
       const { model } = vase;
@@ -139,10 +149,12 @@ export class RoomView3d {
       const x = vase.home.x + (shift?.x ?? 0), y = vase.home.y + (shift?.dy ?? 0), z = vase.home.z + (shift?.z ?? 0);
       const p = model.position;
       if (p.x === x && p.y === y && p.z === z) continue;
-      if (blend === 1 || vase.tucked || Math.abs(p.x - x) + Math.abs(p.y - y) + Math.abs(p.z - z) < 0.0005) p.set(x, y, z);
+      const blend = Math.max(step, starts?.get(uid) ?? 0);
+      if (blend === 1 || vase.tucked || Math.abs(p.x - x) + Math.abs(p.z - z) < 0.0005) p.set(x, y, z);
       else {
         p.x += (x - p.x) * blend;
-        p.y += (y - p.y) * blend;
+        // Clear the raised runner before sliding on, and settle only once back on the wood.
+        p.y = Math.max(p.y, y);
         p.z += (z - p.z) * blend;
       }
       model.updateMatrixWorld(true);
@@ -210,6 +222,7 @@ export class RoomView3d {
 
   /** Swaps in another room (or the same room after an upgrade or new style): the building is rebuilt, the items follow. */
   setRoom(room: Room, items: readonly FurnitureItem[]): void {
+    const sameRoom = room.id === this.room.id;
     this.group.remove(this.world.group, this.doors);
     disposeGeometry(this.world.group);
     disposeGeometry(this.doors);
@@ -227,6 +240,7 @@ export class RoomView3d {
     this.doors = buildDoors(room);
     this.group.add(this.world.group, this.doors);
     this.setItems(items);
+    this.repainted = sameRoom && this.shifts.size > 0;
     this.onWorldRebuilt?.(); // T13C-5: the new room's night look and sky (a cellar's dark backdrop) follow at once
   }
 
@@ -235,6 +249,7 @@ export class RoomView3d {
     const items = all.filter((i) => i.roomId === this.room.id);
     this.items = items.map((i) => ({ ...i }));
     this.syncModels();
+    if (this.vases.size) this.onTableLayout?.();
   }
 
   private syncModels(): void {
@@ -264,7 +279,7 @@ export class RoomView3d {
       this.group.add(model);
       this.vases.delete(item.uid);
       this.shifts.delete(item.uid);
-      const movable = this.room.kind === 'shop' && isTableVase(item);
+      const movable = this.room.kind === 'shop' && isTableProp(item);
       if (movable) this.vases.set(item.uid, { model, home: model.position.clone(), tucked: false });
       const parts = type.wall === true || movable ? [] : occluderPartsOf(model);
       this.models.set(item.uid, { model, key, wall: type.wall === true, placedY: model.position.y, side, typeId: item.typeId, tall: parts.length > 0, parts });
