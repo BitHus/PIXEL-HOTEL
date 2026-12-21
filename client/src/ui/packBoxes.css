@@ -1,0 +1,157 @@
+/* R21-PW-D / R21-PW-E (ui/packBoxes.ts): the pack's parcels and the moment of a rare made thing. Lantern Dark tokens (skin.css); the
+   rank colour comes in as --rank (shared rarityStyle). The scrim is the game's .confirm-shade. Phone 360 px first: 5 parcels fit one row. */
+#ui .pbx-shade { z-index: 14; background: rgba(24, 20, 37, 0.62); }
+#ui .pbx.ui-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 12px;
+  border-radius: var(--r-m);
+  box-shadow: var(--ui-surface);
+  font-family: var(--font), sans-serif;
+  color: var(--ui-text);
+  text-align: center;
+  animation: pbx-in 160ms ease-out both;
+}
+@keyframes pbx-in { from { opacity: 0; transform: translateY(8px); } }
+#ui .pbx .pbx-title { flex: none; font-size: 16px; line-height: 24px; color: var(--ui-accent); }
+#ui .pbx .pbx-hint { flex: none; min-height: 20px; font-size: 14px; line-height: 20px; }
+
+/* ---------- the parcels ---------- */
+#ui .pbx-pack { --box: 76px; }
+#ui .pbx-pack[data-rolls='4'], #ui .pbx-pack[data-rolls='5'] { --box: 56px; }
+#ui .pbx .pbx-grid { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 14px 0 12px; }
+#ui .pbx .pbx-box {
+  position: relative;
+  flex: none;
+  width: var(--box);
+  height: var(--box);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-s);
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  will-change: transform;
+}
+#ui .pbx .pbx-box:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
+/* Brown paper, a twine cross, a 1 px ink outline, light from the top left. */
+#ui .pbx .pbx-paper {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-s);
+  background:
+    linear-gradient(90deg, transparent calc(50% - 2px), #ead4aa calc(50% - 2px), #ead4aa calc(50% + 2px), transparent calc(50% + 2px)),
+    linear-gradient(0deg, transparent calc(50% - 2px), #ead4aa calc(50% - 2px), #ead4aa calc(50% + 2px), transparent calc(50% + 2px)),
+    linear-gradient(135deg, #e4a672 0%, #b86f50 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.22), inset 0 -3px 0 rgba(24, 20, 37, 0.28), 0 0 0 1px var(--ui-line), 0 3px 0 var(--ui-line);
+}
+/* The wax seal in the rank's colour: the one thing that tells a rare parcel before it opens. */
+#ui .pbx .pbx-seal {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 42%;
+  height: 42%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--rank);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), inset 0 -2px 0 rgba(24, 20, 37, 0.35), 0 0 0 1px var(--ui-line);
+}
+#ui .pbx .pbx-seal::after { content: ''; position: absolute; inset: 28%; border-radius: 50%; box-shadow: 0 0 0 1px rgba(24, 20, 37, 0.45); }
+#ui .pbx .pbx-box[data-rank='rare'] .pbx-seal { animation: pbx-glint 3s ease-in-out infinite; }
+#ui .pbx .pbx-box[data-rank='ultra_rare'] .pbx-seal { box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), inset 0 -2px 0 rgba(24, 20, 37, 0.35), 0 0 0 1px var(--ui-line), 0 0 10px 3px var(--rank); animation: pbx-glint 3s ease-in-out infinite; }
+#ui .pbx .pbx-box[data-rank='legendary'] .pbx-seal {
+  background: conic-gradient(#e43b44, #feae34, #fee761, #63c74d, #0099db, #b55088, #e43b44);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), 0 0 0 1px var(--ui-line), 0 0 12px 4px rgba(255, 255, 255, 0.75);
+  animation: pbx-turn 4s linear infinite;
+}
+@keyframes pbx-glint { 0%, 80%, 100% { filter: brightness(1); } 90% { filter: brightness(1.7); } }
+@keyframes pbx-turn { to { transform: translate(-50%, -50%) rotate(360deg); } }
+/* Diamond tier: a slit of light across the parcel while it wiggles. */
+#ui .pbx .pbx-box.pbx-slit .pbx-paper::after { content: ''; position: absolute; left: 6%; right: 6%; top: calc(50% - 2px); height: 4px; border-radius: 2px; background: #ffffff; box-shadow: 0 0 12px 4px #ffffff; }
+
+/* Open: the paper is gone, the thing sits in an ink well with its rank ring. */
+#ui .pbx .pbx-box.pbx-open { cursor: default; }
+#ui .pbx .pbx-box.pbx-open .pbx-paper { background: var(--ui-well); box-shadow: inset 0 0 0 2px var(--rank), 0 0 0 1px var(--ui-line); }
+#ui .pbx .pbx-box.pbx-open[data-rank='common'] .pbx-paper { box-shadow: inset 0 0 0 1px var(--ui-lit), 0 0 0 1px var(--ui-line); }
+#ui .pbx .pbx-box.pbx-open:is([data-rank='ultra_rare'], [data-rank='legendary']) .pbx-paper { box-shadow: inset 0 0 0 2px var(--rank), 0 0 0 1px var(--ui-line), 0 0 12px 2px var(--rank); }
+#ui .pbx .pbx-box.pbx-open[data-rank='legendary'] .pbx-paper { animation: pbx-hue 6s linear infinite; }
+@keyframes pbx-hue { to { filter: hue-rotate(360deg); } }
+#ui .pbx .pbx-box.pbx-open .pbx-seal { display: none; }
+#ui .pbx .pbx-item { position: absolute; inset: 12%; width: 76%; height: 76%; object-fit: contain; pointer-events: none; animation: pbx-pop 240ms cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+@keyframes pbx-pop { from { transform: scale(0.3); opacity: 0; } }
+#ui .pbx .pbx-spark { position: absolute; left: calc(50% - 3px); top: calc(50% - 3px); width: 6px; height: 6px; background: var(--rank); pointer-events: none; animation: pbx-spark 600ms ease-out both; }
+#ui .pbx .pbx-box[data-rank='legendary'] .pbx-spark { background: #ffffff; }
+@keyframes pbx-spark { from { transform: translate(0, 0); opacity: 1; } to { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
+
+/* ---------- the closing row: room for every roll from the start, so nothing jumps ---------- */
+#ui .pbx .pbx-list { flex: 0 1 auto; min-height: calc(var(--rows, 3) * 40px); margin: 0; padding: 0; list-style: none; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; text-align: left; }
+#ui .pbx .pbx-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  margin-bottom: 4px;
+  padding: 0 8px 0 6px;
+  border-radius: var(--r-s);
+  background: rgba(24, 20, 37, 0.55);
+  box-shadow: inset 3px 0 0 var(--rank);
+  font-size: 14px;
+  line-height: 18px;
+  animation: pbx-in 160ms ease-out both;
+}
+#ui .pbx .pbx-row[data-rank='common'] { box-shadow: none; }
+#ui .pbx .pbx-row .rk-name { min-width: 0; margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ui .pbx .pbx-row-icon { flex: none; width: 28px; height: 28px; object-fit: contain; }
+#ui .pbx :is(.pbx-tag, .pbx-qty) { flex: none; font-size: 12px; }
+#ui .pbx .pbx-qty { font-size: 14px; }
+#ui .pbx .pbx-new { color: var(--ui-accent); }
+#ui .pbx .pbx-new::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; background: currentColor; }
+
+#ui .pbx .pbx-foot { flex: none; display: flex; margin-top: 8px; }
+#ui .pbx .btn.pbx-btn {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-image: none;
+  border-radius: var(--r-s);
+  background: var(--ui-lit);
+  box-shadow: 0 0 0 1px var(--ui-line);
+  color: var(--ui-text);
+  font-family: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+#ui .pbx .btn.pbx-done { background: var(--ui-accent); color: var(--ui-ink); }
+
+/* ---------- R21-PW-E: a rare thing you made ---------- */
+#ui .pbx-made .pbx-stage { position: relative; flex: none; height: 168px; margin: 8px 0 4px; border-radius: var(--r-s); background: var(--ui-well); overflow: hidden; }
+#ui .pbx-made .pbx-beam {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 96px;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, transparent, var(--rank) 50%, transparent);
+  opacity: 0.45;
+  animation: pbx-beam 2.4s ease-in-out infinite;
+}
+#ui .pbx-made[data-rank='legendary'] .pbx-beam { background: linear-gradient(90deg, transparent, #ffffff 50%, transparent); opacity: 0.6; }
+@keyframes pbx-beam { 50% { opacity: 0.7; width: 112px; } }
+#ui .pbx-made .pbx-made-item { position: absolute; left: calc(50% - 44px); top: calc(50% - 44px); width: 88px; height: 88px; object-fit: contain; filter: drop-shadow(0 0 6px var(--rank)); animation: pbx-pop 320ms cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+#ui .pbx-made .pbx-rain { position: absolute; left: calc(50% + var(--x)); top: -28px; width: var(--s); height: var(--s); object-fit: contain; opacity: 0.85; animation: pbx-rain 1.6s linear var(--d) infinite both; }
+@keyframes pbx-rain { from { transform: translateY(0) rotate(0); } to { transform: translateY(210px) rotate(220deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  #ui .pbx.ui-panel, #ui .pbx .pbx-item, #ui .pbx .pbx-row, #ui .pbx .pbx-seal, #ui .pbx .pbx-paper, #ui .pbx-made .pbx-beam, #ui .pbx-made .pbx-made-item { animation: none !important; }
+  #ui .pbx .pbx-spark, #ui .pbx-made .pbx-rain { display: none; }
+}
