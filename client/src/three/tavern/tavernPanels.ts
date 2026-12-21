@@ -89,7 +89,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     harvestDrink: () => harvestDrink,
     skills: () => store.skills,
     splicesFound: () => store.player.splicesFound,
-    ingredientHint: (inputs) => ingredientHint(inputs, store.inv.materials),
+    ingredientHint: (id) => ingredientHint(id, store.inv.materials, stageOpen('land')),
     eventDrinks: () => eventDrinks,
     start: (barrelUid, drink) =>
       void api.startBrew(barrelUid, drink).then(async (ok) => {
@@ -123,7 +123,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
         garden.walk();
       };
     },
-    ingredientHint: (inputs) => ingredientHint(inputs, store.player.materials),
+    ingredientHint: (id) => ingredientHint(id, store.player.materials, stageOpen('land')),
     start: (stoveUid, food, qty, drink) =>
       void api.startCook(stoveUid, food.id, qty).then(async (ok) => {
         if (ok) {

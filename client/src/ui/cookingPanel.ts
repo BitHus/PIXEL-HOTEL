@@ -73,7 +73,8 @@ export interface CookingHooks {
   gardenWalk?(): (() => void) | null;
   barrelRecipe?(drink: DrinkId): (() => void) | undefined;
   craved?(id: FoodType['id']): boolean;
-  ingredientHint?(inputs: readonly RecipeInput[]): string | null;
+  /** Where a missing ingredient comes from, in a few words. */
+  ingredientHint?(id: MaterialId): string | null;
   /** Start a batch of `qty` dishes on the open stove. */
   start(stoveUid: number, food: FoodType, qty: number, harvestDrink?: DrinkId): void;
   /** Collect the finished batch of the open stove. */
@@ -132,14 +133,49 @@ export function batchShortage(food: FoodType, materials: Player['materials'], re
   return 'For ' + requested + ' portions, add ' + items.join(', ');
 }
 
-/** An ingredient chip: its picture and have/need; red when short (UI round 5). */
+/** An ingredient tile: its picture with have / need under it, red when short (R21-PW-A). The name is the tooltip and the label. */
 export function needChip(id: MaterialId, have: number, need: number): HTMLElement {
   const chip = el('span', have < need ? 'need short' : 'need ok');
   const img = el('img', 'need-icon');
   img.src = materialIconUrl(id);
   img.alt = '';
-  chip.append(img, el('span', '', `${getMaterialType(id).name} ${have}/${need}`));
+  const name = getMaterialType(id).name;
+  chip.title = name;
+  chip.setAttribute('role', 'img');
+  chip.setAttribute('aria-label', `${name}: ${have} of ${need}`);
+  chip.append(img, el('span', '', `${have}/${need}`));
   return chip;
+}
+
+/** What is still missing and where to get it, one entry per place (two crops from the same stall share one). */
+export function shortages(inputs: readonly RecipeInput[], where?: (id: MaterialId) => string | null): { need: string; from: string }[] {
+  const places = new Map<string, string[]>();
+  for (const i of inputs) {
+    if (i.have >= i.need) continue;
+    const from = where?.(i.id) ?? '';
+    const names = places.get(from) ?? [];
+    names.push(`${i.need - i.have} \u00d7 ${getMaterialType(i.id).name.toLowerCase()}`);
+    places.set(from, names);
+  }
+  return [...places].map(([from, names]) => ({ need: `Need ${names.join(', ')}`, from }));
+}
+
+export function shortageLines(inputs: readonly RecipeInput[], where?: (id: MaterialId) => string | null): HTMLElement[] {
+  return shortages(inputs, where).map(({ need, from }) => {
+    const line = el('div', 'catalog-sub recipe-short');
+    line.append(el('strong', '', need));
+    if (from) line.append(el('span', '', from));
+    return line;
+  });
+}
+
+/** The top of a recipe card: the dish or drink with the time it takes beside it. */
+export function recipeHead(id: MaterialId, ms: number): HTMLElement {
+  const head = el('div', 'recipe-head');
+  const time = el('span', 'recipe-time', cookTimeText(ms));
+  time.title = 'Time to make';
+  head.append(iconBox(materialIconUrl(id)), time);
+  return head;
 }
 
 /** A progress bar drawn as a vessel (a pot or a tankard) that fills in stepped segments; icon sits at its left. */
@@ -179,7 +215,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     const n = Math.min(qty, can);
     const r = el('div', `catalog-row recipe-card${can0 ? ' ready' : ' cant'}`);
     r.dataset.food = f.id;
-    const slot = iconBox(materialIconUrl(f.id));
+    const slot = recipeHead(f.id, cookMs(f, skills));
     const needs = el('div', 'recipe-needs');
     const inputs: RecipeInput[] = [];
     for (const [id, need] of Object.entries(batchInputs(f, n || 1)) as [MaterialId, number][]) {
@@ -192,6 +228,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     const owned = p.materials[f.id] ?? 0;
     const info = el('div', 'catalog-info');
     info.append(rankName('div', 'catalog-name', !stock && owned > 0 ? `${f.name} (${owned})` : f.name, f.id));
+    info.append(needs, ...shortageLines(inputs, hooks.ingredientHint));
     if (hooks.craved?.(f.id)) info.append(recipeCraving(f.name));
     if (request) info.append(el('div', 'catalog-sub recipe-request', request));
     if (stock) {
@@ -206,12 +243,9 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     const ingredient = variant && premium > 0 ? getMaterialType(variant.member as MaterialId).name.toLowerCase() : '';
     info.append(
       el('div', 'catalog-sub', `${moneyText(f.baseValue)} each${ingredient ? `. Includes +${premium} for ${ingredient}.` : ''}`),
-      el('div', 'catalog-sub', `${variant ? `Free slot: ${slotFamily(variant.template.family).label}. ` : ''}${foodEffectText(f.effect)} Ready in ${cookTimeText(cookMs(f, skills))}.`),
-      needs,
+      el('div', 'catalog-sub', `${variant ? `Free slot: ${slotFamily(variant.template.family).label}. ` : ''}${foodEffectText(f.effect)}`),
     );
-    if (crop && n < qty) info.append(el('div', 'catalog-sub cook-missing', batchShortage(f, p.materials, qty)));
-    const hint = !can0 && hooks.ingredientHint?.(inputs);
-    if (hint) info.append(el('div', 'catalog-sub', hint));
+    if (crop && n < qty && (can0 || qty > 1)) info.append(el('div', 'catalog-sub cook-missing', batchShortage(f, p.materials, qty)));
     if (can0 && (bonus > 0 || n < qty)) {
       info.append(el('div', 'catalog-sub', `Makes ${cookYield({ qty: n, bonus })} for this batch${bonus ? ` (+${bonus} included)` : ''}.`));
     }
@@ -238,7 +272,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
       alt.append(el('span', '', 'Cook x' + smaller + plates), el('span', '', note));
       r.append(alt);
     }
-    if (can < 1) b.title = shortText(inputs); // S-6: the chips already say what is missing
+    if (can < 1) b.title = shortText(inputs); // S-6: the lines above already say what is missing
     return r;
   };
 

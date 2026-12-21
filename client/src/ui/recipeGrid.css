@@ -36,6 +36,20 @@
 .recipe-grid .recipe-card > .slot,
 .recipe-grid .recipe-card > .icon-box { align-self: flex-start; }
 
+/* R21-PW-A: the dish and its time on one row; under it each ingredient picture with have / need below it, then what is still missing. */
+.recipe-card .recipe-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.recipe-card .recipe-time { min-width: 0; font-size: var(--fs-sm); text-align: right; color: var(--ui-text, #f4e9d0); }
+.recipe-grid .recipe-needs .need {
+  flex-direction: column;
+  gap: 1px;
+  box-sizing: border-box;
+  min-width: 44px;
+  padding: 3px 4px 1px;
+}
+.recipe-grid .recipe-needs .need-icon { width: 24px; height: 24px; object-fit: contain; }
+.recipe-grid .recipe-card .recipe-short { line-height: 1.35; overflow-wrap: anywhere; color: var(--ui-cream, #fff1d6); }
+.recipe-short strong { display: block; color: #ffb3a8; }
+
 .recipe-grid .recipe-card .catalog-info { flex: 1 1 auto; min-width: 0; }
 .recipe-grid .recipe-card .catalog-name { overflow-wrap: anywhere; }
 .recipe-grid .recipe-card .catalog-sub { font-size: var(--fs-sm); }
