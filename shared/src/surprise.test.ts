@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { floorRng } from './dungeon/layoutCommon.ts';
 import surpriseData from '../data/surprises.json';
 import { CLOTHING } from './clothing.ts';
 import { SURPRISE_TIERS } from './config/surprise.ts';
@@ -8,8 +9,11 @@ import { FURNITURE_TYPES } from './furniture.ts';
 import { CROP_TYPES, MATERIAL_TYPES } from './materials.ts';
 import { seededRng } from './rng.ts';
 import {
+  BURIED_CHEST_SALT,
   LADDER_TABLES,
+  MINE_POUCH_SALT,
   SURPRISE_SOURCES,
+  spliceMilestoneTier,
   SURPRISE_THEMES,
   allSetPieces,
   bandOdds,
@@ -173,6 +177,32 @@ describe('sources', () => {
     expect(placeMinePouches(5, 2, Array.from({ length: 400 }, () => 'fill' as const)).size).toBe(0);
   });
 
+  it('the ladder rng streams share no salt with any other floorRng(seed, N + depth) stream in shared/src', () => {
+    // Every source file as text (Vite glob; the ImportMeta.glob type is declared in events/eventFrame.test.ts).
+    const files = import.meta.glob('./**/*.ts', { eager: true, query: '?raw', import: 'default' });
+    const salts = new Set<number>();
+    for (const [f, text] of Object.entries(files)) {
+      if (f.endsWith('.test.ts') || f.endsWith('/surprise.ts')) continue;
+      for (const m of text.matchAll(/floorRng\(\s*[a-zA-Z]+\s*,\s*(\d+)\s*\+/g)) salts.add(Number(m[1]));
+    }
+    expect(salts.has(4000)).toBe(true); // mineBands: the scan sees the mine streams
+    for (const own of [MINE_POUCH_SALT, BURIED_CHEST_SALT]) for (const s of salts) expect(Math.abs(own - s), `salt ${own} vs ${s}`).toBeGreaterThanOrEqual(1000);
+    // And the streams differ in fact: the pouch stream of a depth never equals a mine stream of any depth.
+    for (let d = 1; d <= 10; d++) {
+      const mine = floorRng(42, MINE_POUCH_SALT + d)();
+      for (const s of salts) for (let e = 1; e <= 10; e++) expect(floorRng(42, s + e)()).not.toBe(mine);
+    }
+  });
+
+  it('a diamond gives a missing silver or gold piece, uniform among the 3', () => {
+    const n = new Map<string, number>();
+    for (let seed = 1; seed <= 3000; seed++) {
+      for (const l of openSurprise({ mode: 'mine', tier: 'diamond' }, seededRng(seed))) if (l.kind === 'set' && l.item !== 'starseam_lantern') n.set(l.item, (n.get(l.item) ?? 0) + 1);
+    }
+    expect([...n.keys()].sort()).toEqual(['candle_brim_helm', 'geode_pauldrons', 'ore_sling_pack']);
+    for (const c of n.values()) expect(Math.abs(c / 3000 - 1 / 3)).toBeLessThan(0.03);
+  });
+
   it('deeper mine bands give better odds', () => {
     const mine = SURPRISE_SOURCES.find((s) => s.id === 'mine_pouch')!;
     expect(bandOdds(mine, 1)).toEqual([82, 16, 2, 0]);
@@ -185,8 +215,10 @@ describe('sources', () => {
     expect(tavernPouch(12, seededRng(1))?.carrier).toBe('pouch');
     expect([nightCrateTier(7), nightCrateTier(8), nightCrateTier(14), nightCrateTier(20), nightCrateTier(40)]).toEqual([null, 'bronze', 'silver', 'gold', 'gold']);
     expect(nightCrate(3)).toBeNull();
-    expect(spliceChest(true)?.tier).toBe('silver');
-    expect(spliceChest(false)).toBeNull();
+    const tiers = [1, 2, 5, 10, 20, 25, 30, 50, 60, 100, 110].map(spliceMilestoneTier);
+    expect(tiers).toEqual(['silver', null, 'silver', 'silver', 'silver', 'gold', 'silver', 'gold', 'silver', 'gold', 'silver']);
+    expect(spliceChest(25)?.tier).toBe('gold');
+    expect(spliceChest(3)).toBeNull();
     let found = 0;
     for (let p = 0; p < 600; p++) {
       const a = buriedChestAt(77, p);
@@ -212,7 +244,7 @@ describe('kill switch: off = everything exactly as now', () => {
     expect(placeMinePouches(1, 1, ['ore', 'ore', 'stone'], false).size).toBe(0);
     expect(runChest({ how: 'boss', floor: 3 }, rng, false)).toBeNull();
     expect(seedPouch(true, rng, false)).toBeNull();
-    expect(spliceChest(true, false)).toBeNull();
+    expect(spliceChest(1, false)).toBeNull();
     expect(buriedChestAt(1, 1, false)).toBeNull();
     expect(draws).toBe(0);
     // Switched on, the same calls do drop (rng 0 = under every chance).

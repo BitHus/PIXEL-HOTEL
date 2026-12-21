@@ -13,7 +13,7 @@ import {
   walletGemsPerHour,
   type Stage,
 } from './balance.ts';
-import { SURPRISE_GATES, SURPRISE_SET_VALUE, SURPRISE_TIERS, type SurpriseTier } from './config/surprise.ts';
+import { SURPRISE_GATES, SURPRISE_SET_VALUE, SURPRISE_THEME_ROLL, SURPRISE_TIERS, type SurpriseTier } from './config/surprise.ts';
 import { CATCH_TYPES } from './fish.ts';
 import { FURNITURE_TYPES } from './furniture.ts';
 import { CROP_TYPES, MATERIAL_TYPES } from './materials.ts';
@@ -23,6 +23,7 @@ import {
   getSurpriseSource,
   runChestOdds,
   setPieceOf,
+  spliceMilestoneTier,
   type RunEnd,
   type SurpriseMode,
   type SurpriseSourceId,
@@ -39,9 +40,12 @@ export const MINE_NODES_PER_FLOOR = 50;
 export const MINE_DEPTH: Record<Stage, number> = { new: 0, level3: 2, level8: 5 };
 /** Farm: the share of harvests that are food crops (block seeds never drop a pouch). */
 export const FOOD_HARVEST_SHARE = 0.5;
-/** Tavern Nights in a focused tavern hour (a night is 6 min + 20 min rest) and the crate tier they reach per stage. */
-export const NIGHTS_PER_FOCUSED_HOUR = 1;
-export const NIGHT_TIER: Record<Stage, SurpriseTier> = { new: 'bronze', level3: 'silver', level8: 'gold' };
+/** Tavern Nights in a focused tavern hour (a night is 6 min + 20 min rest: back to back) and the crate tier they reach per stage. */
+export const NIGHTS_PER_FOCUSED_HOUR = 60 / 26;
+// The flow model of balance.ts serves only about 3 to 5 guests in a 6-minute night (supply-limited: guestGoldPerHour with
+// NIGHT_ARRIVAL_MULT); the crate's 8 / 14 / 20 need mugs stocked on the taps before the bell. Assumed: a stocked
+// tavern reaches bronze, a later one silver; gold stays the exception (not modelled as the usual night).
+export const NIGHT_TIER: Record<Stage, SurpriseTier> = { new: 'bronze', level3: 'silver', level8: 'silver' };
 /** Crypt: how runs end per stage (shares add up to 1). */
 export const RUN_ENDS: Record<Stage, { end: RunEnd; share: number }[]> = {
   new: [
@@ -64,9 +68,10 @@ export const RUN_ENDS: Record<Stage, { end: RunEnd; share: number }[]> = {
     { end: { how: 'boss', floor: 3 }, share: 0.4 },
   ],
 };
-/** Finite sources a day: new splices found, land plots opened (buried chests about 1 in 6 plots). */
-export const NEW_SPLICES_PER_DAY = 2;
+/** The finite daily source: land plots opened a day (buried chests about 1 in 6 plots). */
 export const PLOTS_PER_DAY = 6;
+/** Book splice counts the lifetime line of the splice milestone chests is printed for. */
+export const SPLICE_LIFETIME_COUNTS = [10, 50, 100, 200] as const;
 
 // ---------- values ----------
 
@@ -96,10 +101,36 @@ export function oddsValue(mode: SurpriseMode, odds: TierOdds): number {
   return SURPRISE_TIERS.reduce((a, t, i) => a + (odds[i]! / total) * containerValue(mode, t), 0);
 }
 
-/** Chance (0..1) that one container with these odds gives the GOLD top piece (diamond: the piece you still miss = the top piece). */
+/**
+ * Chance (0..1) that one container with these odds gives the GOLD top piece, for a player who owns none of the silver
+ * and gold pieces: gold = the top roll; diamond = a missing piece uniform among the 3 missing (1 in 3 is the top piece).
+ */
 export function topPieceChance(odds: TierOdds): number {
   const total = odds.reduce((a, b) => a + b, 0);
-  return (odds[2] / total) * 0.35 + odds[3] / total;
+  return (odds[2] / total) * SURPRISE_THEME_ROLL.gold.top + odds[3] / total / 3;
+}
+
+/** Expected pouches of one mine floor: Poisson with mean `mean`, at most `cap` (E[min(X, cap)]). */
+export function cappedPoissonMean(mean: number, cap: number): number {
+  let p = Math.exp(-mean);
+  let below = 0;
+  for (let k = 0; k < cap; k++) {
+    below += (cap - k) * p;
+    p *= mean / (k + 1);
+  }
+  return cap - below;
+}
+
+/** The splice milestone chests up to a Book splice count: how many and their value (finite, lifetime). */
+export function spliceLifetime(count: number): { chests: number; silver: number; gold: number; value: number } {
+  let silver = 0;
+  let gold = 0;
+  for (let n = 1; n <= count; n++) {
+    const t = spliceMilestoneTier(n);
+    if (t === 'silver') silver++;
+    else if (t === 'gold') gold++;
+  }
+  return { chests: silver + gold, silver, gold, value: silver * containerValue('farm', 'silver') + gold * containerValue('farm', 'gold') };
 }
 
 // ---------- per source ----------
@@ -152,8 +183,8 @@ export function sourceRows(stage: Stage): SourceRow[] {
   // Mine: nodes, at most capPerFloor a floor.
   if (MINE_DEPTH[stage] > 0) {
     const mine = getSurpriseSource('mine_pouch');
-    const per = MINE_NODES_PER_HOUR * (MINE_ORE_SHARE * (mine.trigger.ore as number) + (1 - MINE_ORE_SHARE) * (mine.trigger.stone as number));
-    const mineF = Math.min(per, (MINE_NODES_PER_HOUR / MINE_NODES_PER_FLOOR) * (mine.trigger.capPerFloor as number));
+    const perFloor = MINE_NODES_PER_FLOOR * (MINE_ORE_SHARE * (mine.trigger.ore as number) + (1 - MINE_ORE_SHARE) * (mine.trigger.stone as number));
+    const mineF = (MINE_NODES_PER_HOUR / MINE_NODES_PER_FLOOR) * cappedPoissonMean(perFloor, mine.trigger.capPerFloor as number);
     const mineOdds = bandOdds(mine, MINE_DEPTH[stage]);
     rows.push({ id: 'mine_pouch', mode: 'mine', activity: 'mine', focused: mineF, mixed: mineF / acts, odds: mineOdds, value: oddsValue('mine', mineOdds) });
   }
@@ -201,12 +232,11 @@ export function hoursToTopPiece(stage: Stage): Map<SurpriseMode, number> {
 
 /**
  * The item value of the finite source a day (buried chests: spec 7 gate, like the daily finds) in minutes of the mixed
- * gem-hour. The splice chest is a ONE-OFF per newly found splice (progress, not a daily source): reported apart.
+ * gem-hour. The splice chest is a MILESTONE on the Book splice count (finite by nature): spliceLifetime.
  */
-export function finiteDayValue(stage: Stage): { value: number; minutes: number; splicePerDay: number } {
+export function finiteDayValue(stage: Stage): { value: number; minutes: number } {
   const buried = PLOTS_PER_DAY * (getSurpriseSource('buried_chest').trigger.perPlot as number) * oddsValue('realm', bandOdds(getSurpriseSource('buried_chest')));
-  const splicePerDay = NEW_SPLICES_PER_DAY * containerValue('farm', getSurpriseSource('splice_chest').fixedTier ?? 'silver');
-  return { value: buried, minutes: (buried / walletGemsPerHour(stage)) * 60, splicePerDay };
+  return { value: buried, minutes: (buried / walletGemsPerHour(stage)) * 60 };
 }
 
 /** Every gate of SURPRISE_GATES at every stage: the list of what is over (empty = all fine). */

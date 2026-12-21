@@ -435,10 +435,11 @@ console.log('Hours of mixed play to a level: ' + [2, 3, 5, 8, 12, 15, 20, 25, 30
   for (const st of ['new', 'level3', 'level8'] as const) {
     const h = S.surpriseMixedHour(st);
     const fin = S.finiteDayValue(st);
-    console.log(`${st}: mixed hour ${h.containers.toFixed(2)} containers, value ${Math.round(h.value)} (${(h.valueShare * 100).toFixed(1)}% of ${Math.round(h.gemHour)} gems/h); buried chests ${fin.minutes.toFixed(1)} min a day; splice chests ${Math.round(fin.splicePerDay)} value a day (one-off per new splice)`);
+    console.log(`${st}: mixed hour ${h.containers.toFixed(2)} containers, value ${Math.round(h.value)} (${(h.valueShare * 100).toFixed(1)}% of ${Math.round(h.gemHour)} gems/h); buried chests ${fin.minutes.toFixed(1)} min a day`);
     console.log('  per source (focused / mixed per hour, value each): ' + S.sourceRows(st).map((r) => `${r.id} ${r.focused.toFixed(2)} / ${r.mixed.toFixed(2)}, ${Math.round(r.value)}`).join('; '));
     console.log('  focused hours to the first gold top piece: ' + [...S.hoursToTopPiece(st)].map(([m, x]) => `${m} ${f1s(x)}`).join(', '));
   }
+  console.log('Splice milestone chests, lifetime (finite, not a daily source): ' + S.SPLICE_LIFETIME_COUNTS.map((n) => { const x = S.spliceLifetime(n); return `${n} splices = ${x.chests} chests (${x.silver} silver, ${x.gold} gold), value ${Math.round(x.value)}`; }).join('; '));
   const bad = S.surpriseGateFailures();
   console.log(bad.length ? 'GATES OVER: ' + bad.join('; ') : 'All ladder gates hold.');
 }

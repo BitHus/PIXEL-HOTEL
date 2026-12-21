@@ -204,6 +204,14 @@ export function fishChest(rng: Rng, master?: boolean): Surprise | null {
 export type MineNodeKind = 'ore' | 'stone' | 'fill';
 
 /**
+ * The floorRng salts of the ladder's own streams. The mine floor already uses 1000 (mineGen), 2000 (caveGen),
+ * 3000 (rockFinds), 4000 (mineBands), 7000 (mineHollow), 8000 (minePocket) + depth: 5000 + depth is free
+ * (surprise.test.ts checks every floorRng(seed, N + depth) in shared/src/dungeon).
+ */
+export const MINE_POUCH_SALT = 5000;
+export const BURIED_CHEST_SALT = 9000;
+
+/**
  * Mine pouches of one floor, laid out with their OWN seeded rng (like rockFinds.ts), so the floor's nodes, ladder and
  * mobs stay exactly the same: per node index the tier of the pouch it holds. Ore 1 in 28, stone 1 in 40, fill never;
  * at most capPerFloor (2) a floor.
@@ -212,7 +220,7 @@ export function placeMinePouches(seed: number, depth: number, nodes: readonly Mi
   const out = new Map<number, SurpriseTier>();
   if (!surpriseOn('mine_pouch', master)) return out;
   const s = getSurpriseSource('mine_pouch');
-  const rng = floorRng(seed, 4000 + depth);
+  const rng = floorRng(seed, MINE_POUCH_SALT + depth);
   const cap = s.trigger.capPerFloor as number;
   for (let i = 0; i < nodes.length && out.size < cap; i++) {
     const k = nodes[i];
@@ -237,17 +245,30 @@ export function seedPouch(foodCrop: boolean, rng: Rng, master?: boolean): Surpri
   return make('seed_pouch', rollTier(bandOdds(s), rng));
 }
 
-/** The chest of a first splice: silver, once per newly found splice (no rng). */
-export function spliceChest(newSplice: boolean, master?: boolean): Surprise | null {
-  if (!surpriseOn('splice_chest', master) || !newSplice) return null;
-  return make('splice_chest', getSurpriseSource('splice_chest').fixedTier ?? 'silver');
+/**
+ * The splice MILESTONE chest's tier at a Book splice count (the count just reached): silver at the 1st, 5th, 10th and
+ * every 10th after; gold at the 25th, 50th and 100th (gold wins). Any other count: null. Finite by nature.
+ */
+export function spliceMilestoneTier(count: number): SurpriseTier | null {
+  const t = getSurpriseSource('splice_chest').trigger;
+  if ((t.goldAt as number[]).includes(count)) return 'gold';
+  if ((t.silverAt as number[]).includes(count)) return 'silver';
+  const every = t.silverEvery as number;
+  return count > 0 && count % every === 0 ? 'silver' : null;
+}
+
+/** The splice milestone chest when the Book splice count reaches `count` (no rng). */
+export function spliceChest(count: number, master?: boolean): Surprise | null {
+  if (!surpriseOn('splice_chest', master)) return null;
+  const tier = spliceMilestoneTier(count);
+  return tier ? make('splice_chest', tier) : null;
 }
 
 /** The buried chest of a land plot, fixed by the world seed (about 1 plot in 6); null = none there. */
 export function buriedChestAt(worldSeed: number, plot: number, master?: boolean): Surprise | null {
   if (!surpriseOn('buried_chest', master)) return null;
   const s = getSurpriseSource('buried_chest');
-  const rng = floorRng(worldSeed, 9000 + plot);
+  const rng = floorRng(worldSeed, BURIED_CHEST_SALT + plot);
   if (rng() >= (s.trigger.perPlot as number)) return null;
   return make('buried_chest', rollTier(bandOdds(s), rng));
 }
@@ -272,9 +293,12 @@ function themeOf(table: LadderTable): SurpriseTheme {
 
 const piecesAt = (theme: SurpriseTheme, tier: SurpriseTier): SetPiece[] => theme.pieces.filter((p) => p.tier === tier);
 
-/** Diamond: the pieces the player still misses (bronze, silver, gold); all owned = the gold top piece as a spare. */
+/**
+ * Diamond: uniform among the up to 3 pieces the player still misses of silver and gold (the bronze piece comes with the
+ * mode's first container); all owned = the gold top piece as a spare.
+ */
 export function missingPieces(theme: SurpriseTheme, owned: ReadonlySet<string>): SetPiece[] {
-  const miss = theme.pieces.filter((p) => p.tier !== 'diamond' && !owned.has(p.id));
+  const miss = theme.pieces.filter((p) => (p.tier === 'silver' || p.tier === 'gold') && !owned.has(p.id));
   return miss.length > 0 ? miss : piecesAt(theme, 'gold');
 }
 

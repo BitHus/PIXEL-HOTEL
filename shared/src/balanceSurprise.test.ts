@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { STAGES } from './balance.ts';
 import {
+  cappedPoissonMean,
+  spliceLifetime,
   containerValue,
   finiteDayValue,
   focusedPerActivity,
@@ -37,6 +39,17 @@ describe('surprise ladder balance (V1 gates, vault Verrassingsladder section 7)'
       for (const n of focusedPerActivity(s).values()) expect(n).toBeLessThanOrEqual(SURPRISE_GATES.maxPerFocusedHour);
       expect(finiteDayValue(s).minutes).toBeLessThanOrEqual(SURPRISE_GATES.maxFiniteDayMinutes);
     }
+  });
+
+  it('splice milestone chests are finite: 100 splices = 13 chests (10 silver, 3 gold)', () => {
+    expect(spliceLifetime(100)).toMatchObject({ chests: 13, silver: 10, gold: 3 });
+    expect(spliceLifetime(1).chests).toBe(1);
+  });
+
+  it('the capped mine mean is below the plain mean and below the cap', () => {
+    expect(cappedPoissonMean(1.5, 2)).toBeLessThan(1.5);
+    expect(cappedPoissonMean(50, 2)).toBeCloseTo(2, 5);
+    expect(cappedPoissonMean(0, 2)).toBe(0);
   });
 
   it('every hourly source is reachable: a top piece comes in finite time', () => {
