@@ -20,6 +20,7 @@ import { fishNeed, fishSupper } from '../../ui/fishSupper.ts';
 import { createFishBar, type ReelView } from '../../ui/fishBar.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
+import { lacksTool, offerTool } from './toolTake3d.ts';
 import type { Screen } from '../core/input.ts';
 import { ball, cyl, U } from '../kit.ts';
 import { leafyTree } from '../outdoors/outdoorKit.ts';
@@ -105,6 +106,7 @@ export interface PondCast {
 
 export function setupLake3d(h: Lake3dHooks) {
   const { api, me, toast } = h;
+  const takeHooks = { api, toast, afterTake: () => h.afterChange() };
   const group = new THREE.Group();
   const show = setupCatchShow3d({ scene: h.scene, ui: h.ui, anchor: () => me.c.root.position });
   let lake: LakesideView | null = null;
@@ -175,6 +177,10 @@ export function setupLake3d(h: Lake3dHooks) {
   /** One swing. 'go' = hold on, 'stop' = felled or not choppable, 'walk' = walking to the tree first. */
   const swing = async (i: number): Promise<'go' | 'stop' | 'walk'> => {
     const r = await api.chopTree(i);
+    if (!r && (await lacksTool(api, 'axe'))) {
+      offerTool(takeHooks, 'axe'); // TOOLS 21 DEC: no axe = one hint with 'Take it', never a dead tap
+      return 'stop';
+    }
     if (!r) {
       const ok = await walkTo(treeStand(i));
       return ok ? 'walk' : 'stop';
@@ -393,6 +399,7 @@ export function setupLake3d(h: Lake3dHooks) {
   const tapWater = async (p: Point): Promise<void> => {
     if (!fishRecastReady(earlyAt, performance.now())) return;
     const plan = await api.castAt(p);
+    if (!plan && (await lacksTool(api, 'rod'))) return offerTool(takeHooks, 'rod'); // TOOLS 21 DEC
     if (!plan) return toast('There is no way to the water there.');
     const my = beginCast(at3(plan.bobber, WATER_Y));
     inPond = false;

@@ -15,7 +15,7 @@ import { setSquareFestival } from './squareFestival3d.ts';
 import { frustumOf, LONG_SPAN, OUTSKIRTS, OUTSKIRTS_MARGIN, TOWN_COLS, TOWN_ROWS, windowCamera } from './squareQuadrants.ts';
 import { BACKDROP_PARTS } from './townBackdrop3d.ts';
 import { ringOn } from './outerRing3d.ts';
-import { squareRoom } from '@pixel-hotel/shared';
+import { bigRoadIds, lineCells, roadCells, squareRoom, TAPSTRAAT } from '@pixel-hotel/shared';
 import { spanZoomFloor } from '../core/isoCamera.ts';
 import { squareZoomSpan } from '../outdoors/arrivalView.ts';
 
@@ -83,17 +83,18 @@ interface Built {
 }
 
 describe('castle square triangle budget', () => {
-  const build = async (force: string | null, hour?: number): Promise<Built> => {
+  const build = async (force: string | null, hour?: number, big = false): Promise<Built> => {
     const base = applyChange({ ...createNewPlayer(undefined, 0), playerCreated: true }, { reason: 'debug', gems: 500 }, 0)!;
     const api = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(base, 0) }), () => 1000, () => 0.5).api;
     const festival = squareFestivalAt(Date.UTC(2026, 6, 15), force);
     setSquareFestival(festival);
     const parent = new THREE.Group();
-    const world = buildSquareWorld(squareRoom());
+    // W1b: `big` = the big world's room (the Tappoort, the road to the land bridge, the walkers on the Tapstraat).
+    const world = buildSquareWorld(squareRoom(big));
     parent.add(world.group);
     buildStalls(parent, { ...(await api.getSquare()), festival });
     // SQ9: the plaza's people by the hour (plazaHours.ts); no hour = no clock here = the honey day (midday, the busiest hour).
-    buildSquareLife(parent, squareScene(), 1, null, hour === undefined ? {} : { hour: () => hour });
+    buildSquareLife(parent, squareScene(big), 1, null, hour === undefined ? {} : { hour: () => hour });
     setSquareFestival(null);
     parent.updateMatrixWorld(true);
     return {
@@ -107,8 +108,9 @@ describe('castle square triangle budget', () => {
   };
 
   /** The worst window over every walkable cell and a full turn of the camera. */
-  const worst = (b: Built, aspect: number, zoom = PLAY_ZOOM, every = 1): { tris: number; calls: number; at: string; maxCalls: number; dolls: number } => {
-    const grid = squareGrid(squareScene());
+  const worst = (b: Built, aspect: number, zoom = PLAY_ZOOM, every = 1, only?: ReadonlySet<string>): { tris: number; calls: number; at: string; maxCalls: number; dolls: number } => {
+    // W0: `only` = just these cells ('c,r'), on the big world's grid (the walked roads of ?world=big, shared townRoads.ts).
+    const grid = squareGrid(squareScene(!!only));
     let top = { tris: 0, calls: 0, at: '' };
     /** SQ3: the most draw calls of ANY window (not only of the one with the most triangles). */
     let maxCalls = 0;
@@ -120,6 +122,7 @@ describe('castle square triangle budget', () => {
     for (let r = 0; r < grid.rows; r += every)
       for (let c = 0; c < grid.cols; c += every) {
         if (grid.blocked[r * grid.cols + c]) continue;
+        if (only && !only.has(`${c},${r}`)) continue;
         for (const yaw of YAWS) {
           const cam = windowCamera({ x: c + 0.5, z: r + 0.5 }, yaw, zoom, aspect);
           b.cull(cam);
@@ -222,6 +225,34 @@ describe('castle square triangle budget', () => {
       }
     }
     console.info('square zoomed out midwinter', out);
+  }, 240_000);
+
+  it('W0 BIG WORLD: standing on the walked roads (?world=big) the worst windows stay under the SAME caps as the town (no new geometry)', async () => {
+    // The roads are the outer ring's own lines (ringPlan.ts ROADS from stalls.json town.roads): W1a adds walking, not geometry. A camera on
+    // a road cell sees the ring bins (each culled alone) and the town's edge parts. Measured on this tree 21 Dec: see the console line.
+    const road = new Set(bigRoadIds().flatMap((id) => roadCells(id).map(([c, r]) => `${c},${r}`)));
+    // W1b: the Tapstraat's own cells inside the wall (past your door and under the Tappoort) count too.
+    for (const k of lineCells(TAPSTRAAT.street.slice(TAPSTRAAT.doorAt), 2)) road.add(k);
+    expect(road.size).toBeGreaterThan(20);
+    const out: Record<string, unknown> = {};
+    for (const hour of [undefined, 8]) {
+      const b = await build(null, hour, true);
+      const play = worst(b, SCREENS.phone, PLAY_ZOOM, 1, road);
+      out[`${hour ?? 'midday'} phone play`] = play;
+      expect(play.tris).toBeGreaterThan(0);
+      expect(play.tris).toBeLessThan(SQ3_PHONE_ROOM);
+      expect(play.maxCalls).toBeLessThanOrEqual(PHONE_CALLS_CAP);
+      const zoom = spanZoomFloor(squareZoomSpan(), 360, 780);
+      const far = worst(b, 360 / 780, zoom, 1, road);
+      out[`${hour ?? 'midday'} 360x780 z${zoom.toFixed(2)}`] = far;
+      expect(far.tris).toBeLessThan(ZOOMED_OUT_CAPS.tris);
+      expect(far.maxCalls).toBeLessThanOrEqual(ZOOMED_OUT_CAPS.calls);
+    }
+    const w = await build('midwinter', undefined, true);
+    const winter = worst(w, SCREENS.phone, PLAY_ZOOM, 1, road);
+    out['midwinter phone play'] = winter;
+    expect(winter.tris).toBeLessThan(WINDOW_CAPS.winterPhone);
+    console.info('square tris on the roads (W0)', out);
   }, 240_000);
 
   it('TM3: the town is TOWN_COLS x TOWN_ROWS part meshes that stay inside their part, one outskirts mesh and one glow mesh', async () => {

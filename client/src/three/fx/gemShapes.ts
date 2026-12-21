@@ -3,8 +3,9 @@
 //   1   ROUND CHIP   blue    a small round brilliant, as wide as tall (also the price / pill icon: the ONLY gem on prices)
 //   5   BAGUETTE     green   the 'long gem': a step-cut bar lying flat, about 2.6 x as long as deep
 //   10  TALL KITE    violet  an upright 6-sided crystal, short crown, long point down (taller than wide)
-//   50  WIDE BRILLIANT amber a low, wide 10-sided brilliant with a big table (wider than tall)
-//   100 (crimson) shares the wide brilliant until G2 (21 Dec) draws the new 10 / 50 / 100 shapes; the 500 heart is gone
+//   50  DOUBLE POINT amber   an upright 8-sided bipyramid, narrow girdle, top and bottom alike (G2 21 Dec)
+//   100 CROWN STONE crimson  a wide 10-sided brilliant whose table rim rises into five crown points (G2 21 Dec; the 500 heart is gone)
+//   Triangles (G2, vault spec 'Gem-uiterlijk en vlucht'): 1 = 48, 5 = 36, 10 = 36, 50 = 64, 100 = 80.
 // Flat facets coloured from ONE Endesga ramp (dark, mid, light) by how much each facet faces the key light (top-left); the table stays
 // mid so the light step stays a few small facets. Used by the instanced 3D drops (fx/gems3d.ts) AND the baked icons (fx/gemIconBake.ts),
 // so the icon and the ground gem are the same drawing (GEM LOOK 4 DEC: brilliant star + girdle facets on 1 and 100; GEM LIGHT FIX: ONE top-left light, the underside lifted to mid on the key side and deepest bottom-right, never a glow on the shadow side). Cheap: 48 .. 112 triangles a gem (instanced, one draw call per denomination).
@@ -76,17 +77,28 @@ function brilliantPavilion(gb: THREE.Vector3[], l: THREE.Vector3[], out: GemFace
   }
 }
 
-/** 1: a round brilliant chip. 8-sided table, 16-sided girdle radius 1, height 1.67 (y -1.05 .. 0.62), a rounded pavilion to a point. */
+/** Triangles zig-zagging between two rings of the same length, `b` turned half a step against `a` (an antiprism band: 2n triangles). */
+function zig(a: THREE.Vector3[], b: THREE.Vector3[], out: GemFacet[]): void {
+  const n = a.length;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    out.push({ pts: [a[i]!, b[i]!, a[j]!] }, { pts: [a[j]!, b[i]!, b[j]!] });
+  }
+}
+
+/**
+ * 1: the round chip (G2 21 Dec: 48 triangles, was 96; the most common gem, at 12 px extra facets do not show). An 8-sided table of
+ * wedges, an 8-sided crown zig-zag down to an 8-sided girdle (turned half a step), the same zig-zag below and a point:
+ * 8 + 16 + 16 + 8 = 48. Width 2, height 1.67 (y -1.05 .. 0.62).
+ */
 function roundChip(): GemFacet[] {
   const f: GemFacet[] = [];
   const table = ring(8, 0.56, 0.62, 0.5);
-  const girdle = ring(16, 1, 0.14);
-  const gBot = ring(16, 1, 0.0);
-  const low = ring(8, 0.62, -0.5, 0.5);
+  const girdle = ring(8, 1, 0.1, 1); // half a step past the table (zig: b[i] between a[i] and a[i + 1])
+  const low = ring(8, 0.6, -0.48, 1.5);
   brilliantTable(table, V(0, 0.62, 0), f);
-  brilliantCrown(table, girdle, f);
-  band(girdle, gBot, f);
-  brilliantPavilion(gBot, low, f);
+  zig(table, girdle, f);
+  zig(girdle, low, f);
   fan(low, V(0, -1.05, 0), f);
   return f;
 }
@@ -122,20 +134,42 @@ function tallKite(): GemFacet[] {
   return f;
 }
 
-/** 100: the wide brilliant, 10-sided table, 20-sided girdle radius 1.3, height 1.55: low crown with a big table, a deep point below (wider than tall). */
-function wideBrilliant(): GemFacet[] {
+/**
+ * 50 (G2 21 Dec): the DOUBLE POINT, an upright 8-sided bipyramid with a narrow girdle, top and bottom the same: a point, a zig-zag to
+ * the narrow girdle band, the same below and a point: 8 + 16 + 16 + 16 + 8 = 64 triangles. Width 2, height 2.8 (stands on its point).
+ */
+function doublePoint(): GemFacet[] {
   const f: GemFacet[] = [];
-  const table = ring(10, 0.7, 0.5, 0.5);
-  const girdle = ring(20, 1.3, 0.12);
-  const gBot = ring(20, 1.3, 0.0);
-  brilliantTable(table, V(0, 0.5, 0), f);
-  brilliantCrown(table, girdle, f);
-  band(girdle, gBot, f);
-  fan(gBot, V(0, -1.05, 0), f);
+  const upper = ring(8, 0.6, 0.6, 0.5);
+  const gTop = ring(8, 1, 0.08, 1);
+  const gBot = ring(8, 1, -0.08, 1);
+  const lower = ring(8, 0.6, -0.6, 1.5);
+  fan(upper, V(0, 1.4, 0), f);
+  zig(upper, gTop, f);
+  band(gTop, gBot, f);
+  zig(gBot, lower, f);
+  fan(lower, V(0, -1.4, 0), f);
   return f;
 }
 
-const BUILDERS: Record<GemDenom, () => GemFacet[]> = { 1: roundChip, 5: baguette, 10: tallKite, 50: wideBrilliant, 100: wideBrilliant };
+/**
+ * 100 (G2 21 Dec): the CROWN STONE, a wide 10-sided brilliant whose table edge rises into FIVE crown points (every other table corner
+ * lifted and pushed out: a jagged rim, the silhouette no other gem has), a 20-sided girdle radius 1.3, a brilliant pavilion to a
+ * shallow point: 10 + 30 + 30 + 10 = 80 triangles. Width 2.6, height about 1.8 (wider than tall).
+ */
+function crownStone(): GemFacet[] {
+  const f: GemFacet[] = [];
+  const table = ring(10, 0.7, 0.5, 0.5).map((p, i) => (i % 2 === 0 ? V(p.x * 1.18, 0.98, p.z * 1.18) : p));
+  const girdle = ring(20, 1.3, 0.1);
+  const low = ring(10, 0.8, -0.42, 0.5);
+  brilliantTable(table, V(0, 0.5, 0), f);
+  brilliantCrown(table, girdle, f);
+  brilliantPavilion(girdle, low, f);
+  fan(low, V(0, -0.82, 0), f);
+  return f;
+}
+
+const BUILDERS: Record<GemDenom, () => GemFacet[]> = { 1: roundChip, 5: baguette, 10: tallKite, 50: doublePoint, 100: crownStone };
 
 /** The facets of a denomination's gem in its own space (y up; the baguette lies along X). */
 export const gemFacets = (denom: GemDenom): GemFacet[] => BUILDERS[denom]();
@@ -226,8 +260,8 @@ const GLINT_AT: Record<GemDenom, { at: [number, number, number]; normal: 'y' | '
   1: { at: [-0.2, 0.63, -0.16], normal: 'y' },
   5: { at: [-0.55, 0.59, -0.06], normal: 'y' },
   10: { at: [-0.08, 1.11, -0.06], normal: 'y' },
-  50: { at: [-0.28, 0.51, -0.2], normal: 'y' },
-  100: { at: [-0.28, 0.51, -0.2], normal: 'y' },
+  50: { at: [-0.2, 0.72, -0.1], normal: 'y' }, // on the upper point's key side
+  100: { at: [-0.24, 0.53, -0.18], normal: 'y' }, // in the bowl of the crown
 };
 
 /** The icon glint: a small slanted white chip lying on the table near its top-left (unlit), placed per cut, then turned by orient. */

@@ -425,3 +425,21 @@ console.log('Hours of mixed play to a level: ' + [2, 3, 5, 8, 12, 15, 20, 25, 30
   const o = B.farmOrderValue(1);
   console.log(`farmOrderValue: ${o.gemsPerDay} gems a day (commission cap ${o.commissionCap}), crops in ${o.cropValueIn} value vs seeds out ${o.seedValueOut}, ${o.renownPerWeek} renown a week.`);
 }
+// SURPRISE LADDER V1 (vault 03 Ontwerp/Verrassingsladder.md section 7): containers per hour per source, value per hour, hours to the first top piece.
+{
+  const S = await import('../shared/src/balanceSurprise.ts');
+  const C = await import('../shared/src/config/surprise.ts');
+  const f1s = (x: number): string => (Number.isFinite(x) ? x.toFixed(1) : 'never');
+  console.log('\n=== SURPRISE LADDER (V1; enabled ' + C.SURPRISES_ENABLED + '; 0 gems, 0 gold; gates: <= ' + C.SURPRISE_GATES.maxPerMixedHour + ' a mixed hour, value <= ' + C.SURPRISE_GATES.maxValueShare * 100 + '% of the gem-hour, <= ' + C.SURPRISE_GATES.maxPerFocusedHour + ' a focused hour) ===');
+  console.log('Value of one container bronze / silver / gold / diamond (guide ' + C.SURPRISE_TIERS.map((t) => C.SURPRISE_VALUE_GUIDE[t]).join(' / ') + '): ' + (['tavern', 'fish', 'mine', 'crypt', 'farm', 'realm'] as const).map((m) => m + ' ' + C.SURPRISE_TIERS.map((t) => Math.round(S.containerValue(m, t))).join('/')).join(', '));
+  for (const st of ['new', 'level3', 'level8'] as const) {
+    const h = S.surpriseMixedHour(st);
+    const fin = S.finiteDayValue(st);
+    console.log(`${st}: mixed hour ${h.containers.toFixed(2)} containers, value ${Math.round(h.value)} (${(h.valueShare * 100).toFixed(1)}% of ${Math.round(h.gemHour)} gems/h); buried chests ${fin.minutes.toFixed(1)} min a day`);
+    console.log('  per source (focused / mixed per hour, value each): ' + S.sourceRows(st).map((r) => `${r.id} ${r.focused.toFixed(2)} / ${r.mixed.toFixed(2)}, ${Math.round(r.value)}`).join('; '));
+    console.log('  focused hours to the first gold top piece: ' + [...S.hoursToTopPiece(st)].map(([m, x]) => `${m} ${f1s(x)}`).join(', '));
+  }
+  console.log('Splice milestone chests, lifetime (finite, not a daily source): ' + S.SPLICE_LIFETIME_COUNTS.map((n) => { const x = S.spliceLifetime(n); return `${n} splices = ${x.chests} chests (${x.silver} silver, ${x.gold} gold), value ${Math.round(x.value)}`; }).join('; '));
+  const bad = S.surpriseGateFailures();
+  console.log(bad.length ? 'GATES OVER: ' + bad.join('; ') : 'All ladder gates hold.');
+}

@@ -45,6 +45,7 @@ import {
   type FishUpdate,
   type LakesideView,
   type Point,
+  hasTool,
 } from '@pixel-hotel/shared';
 import { finitePoint } from './apiShared.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
@@ -77,6 +78,7 @@ export const lakesideApi = {
 
   async castAt(h: LocalGameAPI, target: Point): Promise<CastPlan | null> {
     if (h.room().kind !== 'lakeside' || !finitePoint(target)) return null;
+    if (!hasTool(h.state.player.gear, 'rod')) return null; // TOOLS 21 DEC: no rod, no cast (toolNeed.ts; the client shows the hint first)
     const avatar = h.standingAvatar(target);
     const spot = nearestCastSpot(h.grid, avatar, target);
     if (!spot) return null;
@@ -93,6 +95,7 @@ export const lakesideApi = {
     // WG5 (was W6 pond only): in the realm the body must stand on the bank of a fishable water body (realmWaterApi.sessionHere: the
     // body's tier, region and wait); the lakeside fishes the lake.
     if (!h.inRealm && h.room().kind !== 'lakeside') return null;
+    if (!hasTool(h.state.player.gear, 'rod')) return null; // TOOLS 21 DEC (park and land)
     if (h.fish && !fishDone(h.fish)) return structuredClone(h.fish);
     if (!fishRecastReady(h.fishEarlyAt, h.now())) return null; // J10: an early pull-up locks the next cast for a moment
     if (h.inRealm) {

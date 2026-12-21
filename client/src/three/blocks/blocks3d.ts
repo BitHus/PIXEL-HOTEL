@@ -12,6 +12,7 @@ import { crackTexture, lookFaces } from './blockTextures.ts';
 import { roomTone } from './heightReads.ts';
 import { landingGeometry, stairGeometry } from './stairGeo.ts';
 import { shapeGeometry, type ShapeKind } from './shapeGeo.ts';
+import { gemShapeCached, gemShapeOf, type GemShapeKind } from './gemShapes.ts';
 import { RareBlocks3d } from './rareBlocks3d.ts';
 import { addGemShimmer, updateGemShimmer } from './gemShimmer3d.ts';
 import { HEARTS, JEWEL_LIGHT_SHARE } from './gemHearts.ts';
@@ -40,7 +41,14 @@ const stairCrackGeo = stairGeometry(0.012);
 const STAIRS = '|stairs';
 /** D16: the group key suffix of a fence, slab or pane ('|fence' ...): one instanced mesh per look + shape, like the stairs. */
 const SHAPED = /\|(fence|trellis|slab|pane|post)$/;
-const shapeSuffix = (b: BlockInstance): string => (b.stairs ? STAIRS : b.shape ? `|${b.shape}` : '');
+/** B1 (21 Dec): the group key suffix of an ultra rare / legendary cube: its gem shape (gemShapes.ts; a topper only on the top of a stack). */
+const GEM_SHAPED = /\|gem-(bevel|crown|bowl|spires|caps)$/;
+const shapeSuffix = (b: BlockInstance, open = true): string => {
+  if (b.stairs) return STAIRS;
+  if (b.shape) return `|${b.shape}`;
+  const gem = gemShapeOf(b.id, open);
+  return gem ? `|gem-${gem}` : '';
+};
 /** DB-3: the group key prefix of the tap toys (one instanced REAL model per toy kind, blocks/toyModels3d.ts). */
 const TOY = 'toy:';
 /** FARM 19 DEC B: the group key prefix of a placed wild find with nothing on top (one instanced find model per kind, blocks/findModels3d.ts). */
@@ -171,11 +179,13 @@ export class BlockLayer3d {
     const lookOf = new Map<string, BlockLook>();
     for (const b of list) if (!lookOf.has(b.id)) lookOf.set(b.id, blockLook(b.id));
     this.noteDoors(room, list);
-    const byLook = groupBy(list, (b) => (b.toy ? TOY + b.toy : b.find ? FIND + b.id : lookOf.get(b.id)!.key + shapeSuffix(b)));
+    const byLook = groupBy(list, (b) => (b.toy ? TOY + b.toy : b.find ? FIND + b.id : lookOf.get(b.id)!.key + shapeSuffix(b, isTopOfStack(room, b))));
     const looks = new Map([...lookOf.values()].map((l) => [l.key, l]));
     this.apply(this.ids, byLook, (key) => {
       if (key.startsWith(TOY)) return { geo: toyModel(key.slice(TOY.length) as ToyKind).body, mat: toyBodyMaterial(), shadow: true };
       if (key.startsWith(FIND)) return { geo: findModel(key.slice(FIND.length)) ?? geo, mat: toyBodyMaterial(), shadow: true };
+      const gemmed = GEM_SHAPED.exec(key);
+      if (gemmed) return { geo: gemShapeCached(gemmed[1] as GemShapeKind), mat: materialsOf(looks.get(key.slice(0, gemmed.index))!), shadow: true };
       const stairs = key.endsWith(STAIRS);
       const shaped = SHAPED.exec(key);
       if (shaped) return { geo: shapeGeometry(shaped[1] as ShapeKind), mat: materialsOf(looks.get(key.slice(0, shaped.index))!), shadow: true };
@@ -190,7 +200,7 @@ export class BlockLayer3d {
     this.fires = list.filter((b) => b.toy === 'campfire').slice(0, MAX_FLAMES);
     this.writeFlames(0);
     this.apply(this.crackMeshes, groupBy(list.filter((b) => b.crack > 0 && !b.find), (b) => `${b.crack}${shapeSuffix(b)}`), (key) => ({
-      geo: key.endsWith(STAIRS) ? stairCrackGeo : SHAPED.test(key) ? shapeGeometry(SHAPED.exec(key)![1] as ShapeKind, 0.012) : crackGeo,
+      geo: key.endsWith(STAIRS) ? stairCrackGeo : SHAPED.test(key) ? shapeGeometry(SHAPED.exec(key)![1] as ShapeKind, 0.012) : GEM_SHAPED.test(key) ? gemShapeCached('bevel', 0.012) : crackGeo,
       mat: new THREE.MeshBasicMaterial({ map: crackTexture(Math.min(BLOCK_CRACK_STAGES - 1, parseInt(key, 10))), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
       shadow: false,
     }));

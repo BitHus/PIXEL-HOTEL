@@ -38,8 +38,10 @@ it.each(GEM_DENOMS)('uses the same translucent cut %i in the world, in flight an
   layer.gem(denom, 0, 0, 0, 0);
   layer.end(0);
   expect(layer.group.getObjectByName('gem' + denom)).toMatchObject({
-    count: 1, material: { transparent: true, opacity: .8, depthWrite: false, vertexColors: true },
+    count: 1, material: { transparent: true, depthWrite: false, vertexColors: true },
   });
+  // G2 fake glass: the inner layer (back faces) of the same cut draws under it
+  expect(layer.group.getObjectByName('gemBack' + denom)).toMatchObject({ count: 1, visible: true });
   layer.dispose();
   const { fly, chips, image, amounts } = setup();
   fly.fly(head, denom);
@@ -90,4 +92,18 @@ it('shows only the still incoming cut for reduced motion and never repeats a cre
   vi.advanceTimersByTime(4500);
   expect(amounts).toEqual([25]);
   expect(image.setAttribute).toHaveBeenCalledTimes(2);
+});
+
+it('G4 arrive: a gem that reached the character pops the pill at once: no sprite flies, nothing pending, the stone shows', () => {
+  const { fly, chips, hop, amounts, image } = setup();
+  fly.arrive(50);
+  expect(chips).toHaveLength(0);
+  expect(fly.pending()).toBe(0);
+  expect(amounts).toEqual([50]);
+  expect(hop).toHaveBeenCalledWith(50);
+  expect(image.setAttribute).toHaveBeenLastCalledWith('href', gemCrystalUrl(50));
+  vi.advanceTimersByTime(600);
+  expect(image.setAttribute).toHaveBeenLastCalledWith('href', gemCrystalUrl(1));
+  fly.arrive(0.5);
+  expect(amounts).toEqual([50]);
 });

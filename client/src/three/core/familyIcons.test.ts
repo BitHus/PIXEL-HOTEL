@@ -23,7 +23,7 @@ describe('3D family item icons', () => {
   it('shows distinct starter art before the first forged upgrade', () => {
     installFamilyIcons();
     const urls = familyIconUrls();
-    const entries = starterTools([]);
+    const entries = starterTools(['basic_rod', 'basic_pickaxe', 'basic_axe']);
     expect(entries).toHaveLength(4);
     for (const { id, icon } of entries) expect(icon).toBe(urls.get(id));
   });

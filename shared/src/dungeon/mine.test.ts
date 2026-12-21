@@ -12,6 +12,7 @@ import { blockCenter, isFloorBlock } from './grid.ts';
 import type { DungeonRun, Rock } from './run.ts';
 import { step } from './step.ts';
 import { enemyAt, testRun } from './testRun.ts';
+import { giveBasicTools } from '../toolNeed.ts';
 
 const start = blockCenter(5, 5);
 const rockAt = (id: number, kind: RockKind, dx = 30): Rock => ({ id, kind, hitsLeft: ROCK_HITS[kind], x: start.x + dx, y: start.y });
@@ -37,7 +38,7 @@ function mineOut(r: DungeonRun, id: number): { run: DungeonRun; swings: number; 
 }
 
 const level3 = (): GameState => {
-  const s = createNewPlayer(undefined, 0);
+  const s = giveBasicTools(createNewPlayer(undefined, 0));
   return { ...s, player: { ...s.player, level: 3, xp: 40 } };
 };
 
@@ -151,7 +152,7 @@ describe('ending a visit', () => {
   });
 
   it('a visit is free, opens at level 3, counts visits, and banks the ore through the ledger', () => {
-    expect(startMine(createNewPlayer(undefined, 0), 1)).toBeNull();
+    expect(startMine(giveBasicTools(createNewPlayer(undefined, 0)), 1)).toBeNull();
     const s0 = applyChange(level3(), { reason: 'debug', gold: 0 }, 0)!;
     const started = startMine({ ...s0, player: { ...s0.player, potions: 2 } }, 9)!;
     expect(started.run.place).toBe('mine');

@@ -1259,7 +1259,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     panels.show('workshop');
   };
   window.addEventListener('forge-open', openForge); // T13B-7: Try next's tool goal (tryNext3d.ts)
-  return { onPlayer, guide, refreshHint, tick, openForge, steps: FIRST_TEN_STEPS.length };
+  return { onPlayer, guide, guideOn: v2On, refreshHint, tick, openForge, steps: FIRST_TEN_STEPS.length };
 }
 
 export type Progress3d = ReturnType<typeof setupProgress3d>;

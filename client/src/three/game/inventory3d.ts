@@ -8,7 +8,7 @@ import type { BagOutfit } from '../charMaker/avatar3d.ts';
 import {
   chainLine, countInInventory, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, hotbarAutoFill, hotbarBare, hotbarPutSlot, HOTBAR_SLOTS, isBlockId, isMaterialId, isSeedId, rankOf,
   roomDropsHere, type GameAPI, type Inventory, type MaterialId, type Player, type Room,
-  GEAR_PIECES, getClothing, isCompanionPet, couldTryPairs, couldTryPartners, glowingSeeds, markGlowed,
+  GEAR_PIECES, isBasicTool, getClothing, isCompanionPet, couldTryPairs, couldTryPartners, glowingSeeds, markGlowed,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
@@ -127,9 +127,12 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   /** REALM WATER 3D + FV7: the slots that show a tool now (index -> tool id) and the tool in the hand (null = none). */
   let toolAt = new Map<number, string>();
   let toolHeld: string | null = null;
+  /** TOOLS 21 DEC: the tool the PLACE put in the hand (placeTool), kept in the hand even when it is not on the hotbar; null = none. */
+  let autoHeld: string | null = null;
   const dropTool = (): void => {
     if (toolHeld === null) return;
     toolHeld = null;
+    autoHeld = null;
     h.holdTool(null);
     h.pickTool?.(null);
   };
@@ -550,7 +553,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     }
     setItemCardLineage(() => ({ found: p.splicesFound, seen: p.seen }));
     const liveTools = h.toolSlots?.() ?? [];
-    const tools = GEAR_PIECES.filter(g => p.gear.includes(g.id)).map(g => {
+    const tools = GEAR_PIECES.filter(g => p.gear.includes(g.id) && !isBasicTool(g.id)).map(g => { // TOOLS 21 DEC: a basic tier shows as its starter row
       const live = liveTools.find(t => t.id === toolKey(g.id));
       return { id: g.id, name: g.name, icon: live?.icon ?? gearIconUrl(g.id), title: live?.title ?? 'Used automatically' };
     });
@@ -581,7 +584,9 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     }
     if (toolHeld !== null) {
       const slot = slots.findIndex(e => e && toolKey(e.id) === toolHeld);
-      if (slot < 0 || (toolHeld.startsWith('@') && !at.has(slot))) { dropTool(); select(null); }
+      const autoKept = slot < 0 && toolHeld === autoHeld && stacks.some(e => toolKey(e.id) === toolHeld); // TOOLS 21 DEC: hand only, the bar unchanged
+      if (autoKept) select(null);
+      else if (slot < 0 || (toolHeld.startsWith('@') && !at.has(slot))) { dropTool(); select(null); }
       else select(slot);
     } else if (selected !== null && (!slots[selected] || selected === before || toolAt.has(selected))) select(null);
     toolAt = at;
@@ -664,6 +669,30 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       placing = on;
       applyMode();
       if (!on) select(material === null ? null : selected);
+    },
+    /**
+     * TOOLS 21 DEC (spec R5 'slimme hand'): entering a place puts its tool in the hand (the park: the rod), never through pinQuick: no
+     * stack moves to the bag and nothing is written to the save; the hotbar slot is selected only when the tool already shows there.
+     * A block, seed or tool the player holds wins. null (leaving the place) puts an auto tool away again.
+     */
+    placeTool(slot: 'rod' | 'axe' | 'pickaxe' | null): boolean {
+      if (slot === null) {
+        if (autoHeld !== null && toolHeld === autoHeld) { dropTool(); select(null); }
+        autoHeld = null;
+        return false;
+      }
+      if (browsing() || material !== null || toolHeld !== null) return false;
+      const e = stacks.find(s => s.kind === 'tool' && (starterTool(s.id)?.slot ?? GEAR_PIECES.find(g => g.id === s.id)?.slot) === slot);
+      const tool = e ? handTool(e.id) : null;
+      if (!e || !tool) return false;
+      toolHeld = toolKey(e.id);
+      autoHeld = toolHeld;
+      h.holdTool(tool.model);
+      const shown = [...toolAt].find(([, v]) => v === toolHeld)?.[0] ?? (quickId === e.id ? quickSlot : null);
+      const onBar = rendered.findIndex(r => r?.id === e.id);
+      select(shown ?? (onBar >= 0 ? onBar : null));
+      drawer.refresh(stacks);
+      return true;
     },
     /** Square, beach, castle and carnival share the public inventory. */
     setSquare(on: boolean) {

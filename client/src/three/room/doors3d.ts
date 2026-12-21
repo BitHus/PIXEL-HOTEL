@@ -11,6 +11,22 @@ import { buildDoorMats } from './doorMats3d.ts';
 
 export const DOOR_H = 1.75;
 
+/** The stair foot (the worn step in front of the arch) lies below this height: a tap there is a floor tap, never the door. */
+export const STAIR_FOOT_TOP = 0.06;
+
+/** The Inn door whose picture the ray hits, or null. A stairs door answers only above its foot slab (shared doorTapAt: only the arch travels). */
+export function pickDoorId(doors: THREE.Group, ray: THREE.Raycaster): string | null {
+  const shown = doors.children.filter((d) => d.visible);
+  if (!doors.visible || !shown.length) return null;
+  for (const hit of ray.intersectObjects(shown, true)) {
+    let o: THREE.Object3D | null = hit.object;
+    while (o && o.userData.doorId === undefined) o = o.parent;
+    if (o?.userData.stairs && hit.point.y <= STAIR_FOOT_TOP) continue;
+    return o ? (o.userData.doorId as string) : null;
+  }
+  return null;
+}
+
 export function buildDoors(room: Room): THREE.Group {
   const group = new THREE.Group();
   // L5: a door is static, so its dozen parts merge (picking walks up to userData.doorId); the tavern and shared rooms merge lite.
@@ -30,6 +46,7 @@ export function buildDoors(room: Room): THREE.Group {
     // CELLAR 13 DEC (plan A5): the cellar stair door (both sides) is a low stone arch with an iron-banded door and a hanging key.
     if (shellOn() && d.id.includes('cellar')) {
       if (d.stairs) {
+        g.userData.stairs = true; // pickDoorId: its foot slab is floor
         stairsArch(g, w);
         // R21-LAYOUT-1a: flush in the wall behind the bar it casts nothing worth a shadow-pass call (tavern budget: 120 calls).
         g.traverse((o) => (o.castShadow = false));
@@ -247,7 +264,7 @@ function stairsArch(g: THREE.Group, w: number): void {
   // The iron hook and a small lantern on the right.
   box(g, 0.03, 0.03, 0.12, 'ink', w / 2 + 0.12, 1.12, 0.06, 0);
   box(g, 0.09, 0.12, 0.09, 'sand', w / 2 + 0.12, 0.96, 0.12, 0);
-  // A worn stone step at the foot: the spot you stand on.
+  // A worn stone step at the foot: the spot you stand on (never a pick target: its top stays under STAIR_FOOT_TOP).
   box(g, w - 0.3, 0.04, 0.6, 'tan', 0, 0, 0.45, 0.02);
 }
 

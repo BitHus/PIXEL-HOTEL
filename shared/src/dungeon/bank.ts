@@ -19,6 +19,7 @@ import { newCaveRun, newDigRun, newRun, type DungeonRoundId, type DungeonRun } f
 import { leaveNow } from './step.ts';
 import { seamAt } from './mineSeam.ts';
 import { elderTierOpen } from './elders.ts';
+import { hasTool } from '../toolNeed.ts';
 
 /** True if the next run is free (the player has less gold than the key costs). */
 export function runIsFree(state: GameState): boolean {
@@ -90,6 +91,7 @@ export function noteMineDepth(state: GameState, depth: number): GameState {
 export function startMine(state: GameState, seed: number, depth = 1, at?: number): { state: GameState; run: DungeonRun } | null {
   const p = state.player;
   if (p.level < MINE_UNLOCK_LEVEL) return null;
+  if (!hasTool(p.gear, 'pickaxe')) return null; // TOOLS 21 DEC: no pickaxe, no mine visit (toolNeed.ts; the client offers the free one)
   if (!liftDepths(p).includes(depth)) return null;
   const visit = p.mineVisits + 1;
   const opts = { seed, xp: p.xp, gear: p.gear, potions: p.potions, skills: bonusesOf(p), worn: wornClothing(state.look) }; // M-E: worn mine gear

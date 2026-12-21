@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import {
   barkLine, BUILD_CELL, canChat, carriesCrate, fountainRect, TOWN, SQUARE_BOARD_CELL, SQUARE_ERRAND_CELL, squareTavernArrival, squareTavernDoorRect, folkChat, folkIdleLine, folkNext, folkStops, guestLook, noticeStart, noticeStep, PLAZA_HOUR_CHECK_MS,
   plazaFolkPool, plazaHourAt, plazaSpots, readingMs, rimSitter, squareFolk, squareGrid, squareHotelDoorRect, squarePath, TOWN_DAY_HOUR, TOWN_NIGHT_HOUR, type CrierNews, type NoticeState, type PlazaHour, type Point,
-  type SquareScene, type StallId,
+  type SquareScene, type StallId, BIG_SQUARE_SHAPE,
 } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { YAW } from '../core/facing.ts';
@@ -22,6 +22,7 @@ import { createPlazaRoles } from './plazaRoles3d.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
 import type { RoadTavern } from '../realm/roadFolkPlan.ts';
 import { createTavernWalk } from './tavernWalk3d.ts';
+import { tapRoutes } from './tavernWalk.ts';
 
 export type SquareSpot = 'board' | 'hotel' | 'errand' | 'tavern';
 
@@ -463,9 +464,13 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
   }
 
   // TW-NPC: the guests on their way to your tavern's door, and a passer-by at the closed door (tavernWalk3d.ts; looks only).
+  // W1c BIG WORLD (?world=big, shared tapstraat.ts): walkers follow the Tapstraat: from a way into town to the fountain ring, then down the
+  // street to your door (two ways in three), or in from the land bridge under the Tappoort (one in three: wayIndex on the guest's id).
+  const streetRoutes = scene.room.shape === BIG_SQUARE_SHAPE ? tapRoutes(spots.exits, (a, b) => squarePath(scene, a, b, grid)) : undefined;
   const tavernWalk = createTavernWalk({
     group,
     ways: spots.exits,
+    ...(streetRoutes ? { streetRoutes } : {}),
     front: squareTavernArrival(),
     inside: { x: tav.x + tav.w / 2, y: tav.y + tav.h / 2 },
     path: (a, b) => squarePath(scene, a, b, grid),

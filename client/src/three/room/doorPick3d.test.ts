@@ -1,0 +1,50 @@
+// Review 21 Dec: a floor tap on the cellar stair foot is a floor tap; only the arch itself travels (shared doorTapAt has the same rule).
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { BUILD_CELL, createRoom, type InnDoorSpot, innDoorSpots, type Room } from '@pixel-hotel/shared';
+import { buildDoors, pickDoorId } from './doors3d.ts';
+
+const at = (d: InnDoorSpot, fx: number, fz: number): THREE.Vector3 =>
+  new THREE.Vector3((d.spot.x + d.spot.w * fx) / BUILD_CELL, 0, (d.spot.y + d.spot.h * fz) / BUILD_CELL);
+
+/** A ray like the play camera's: from in front and above, aimed at `to`. */
+function aim(to: THREE.Vector3, pitchDeg: number): THREE.Raycaster {
+  const a = (pitchDeg * Math.PI) / 180;
+  const from = to.clone().add(new THREE.Vector3(0, Math.sin(a) * 12, Math.cos(a) * 12));
+  return new THREE.Raycaster(from, to.clone().sub(from).normalize());
+}
+
+const doorsOf = (room: Room): THREE.Group => {
+  const g = buildDoors(room);
+  g.updateMatrixWorld(true);
+  return g;
+};
+
+describe('picking the cellar stairs', () => {
+  const room: Room = { ...createRoom(2, 'shop', 1, 1), planV: 2 };
+  const stairs = innDoorSpots(room).find((d) => d.id === 'tavern_to_cellar')!;
+
+  it('the whole stair foot is floor at every camera pitch', () => {
+    expect(stairs.stairs).toBe(true);
+    const doors = doorsOf(room);
+    for (const pitch of [30, 45, 60, 85]) {
+      for (const fx of [0.1, 0.3, 0.5, 0.7, 0.9]) for (const fz of [0.3, 0.5, 0.7, 0.95]) expect(pickDoorId(doors, aim(at(stairs, fx, fz), pitch)), `${pitch} ${fx} ${fz}`).toBeNull();
+    }
+  });
+
+  it('the arch above the foot is the door, at every tavern level', () => {
+    for (const level of [1, 2, 3] as const) {
+      const r: Room = { ...createRoom(2, 'shop', level, 1), planV: 2 };
+      const d = innDoorSpots(r).find((s) => s.id === 'tavern_to_cellar')!;
+      const doors = doorsOf(r);
+      for (const y of [0.3, 0.8, 1.2]) expect(pickDoorId(doors, aim(at(d, 0.5, 0.1).setY(y), 35)), `level ${level} y ${y}`).toBe('tavern_to_cellar');
+      doors.visible = false;
+      expect(pickDoorId(doors, aim(at(d, 0.5, 0.1).setY(0.8), 35))).toBeNull();
+    }
+  });
+
+  it('the other doors keep their whole picture', () => {
+    const garden = innDoorSpots(room).find((d) => d.id === 'tavern_to_garden')!;
+    expect(pickDoorId(doorsOf(room), aim(at(garden, 0.5, 0.1).setY(0.8), 35))).toBe('tavern_to_garden');
+  });
+});

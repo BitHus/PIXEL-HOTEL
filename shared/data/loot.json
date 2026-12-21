@@ -95,5 +95,307 @@
       {"item": "crown_shard", "min": 1, "max": 1, "weight": 1, "rank": "ultra_rare"},
       {"item": "kings_heart", "min": 1, "max": 1, "weight": 1, "rank": "legendary"}
     ]
+  },
+  {
+    "id": "ladder_tavern_first", "ladder": true, "theme": "last_call", "tier": "bronze", "rolls": 0,
+    "fixed": [{"item": "turnip_seed", "qty": 2}, {"item": "cloth", "qty": 1}, {"item": "bar_towel", "qty": 1}],
+    "floor": []
+  },
+  {
+    "id": "ladder_tavern_bronze", "ladder": true, "theme": "last_call", "tier": "bronze", "rolls": 2,
+    "floor": [
+      {"item": "turnip_seed", "min": 2, "max": 3, "weight": 4},
+      {"item": "barley", "min": 1, "max": 2, "weight": 3},
+      {"item": "cloth", "min": 1, "max": 1, "weight": 3},
+      {"item": "wood", "min": 2, "max": 3, "weight": 2}
+    ]
+  },
+  {
+    "id": "ladder_tavern_silver", "ladder": true, "theme": "last_call", "tier": "silver", "rolls": 3,
+    "floor": [
+      {"item": "potato", "min": 1, "max": 1, "weight": 3},
+      {"item": "barley", "min": 1, "max": 2, "weight": 3},
+      {"item": "cloth", "min": 2, "max": 2, "weight": 2},
+      {"item": "cabbage", "min": 1, "max": 1, "weight": 2}
+    ]
+  },
+  {
+    "id": "ladder_tavern_gold", "ladder": true, "theme": "last_call", "tier": "gold", "rolls": 3,
+    "floor": [
+      {"item": "carrot", "min": 1, "max": 1, "weight": 3},
+      {"item": "cloth", "min": 2, "max": 3, "weight": 3},
+      {"item": "berry", "min": 1, "max": 1, "weight": 1},
+      {"item": "barley", "min": 1, "max": 2, "weight": 3}
+    ],
+    "sure": [
+      {"item": "pumpkin", "min": 1, "max": 1, "weight": 1},
+      {"item": "pepper", "min": 1, "max": 2, "weight": 1},
+      {"item": "crystal", "min": 1, "max": 2, "weight": 1}
+    ]
+  },
+  {
+    "id": "ladder_tavern_diamond", "ladder": true, "theme": "last_call", "tier": "diamond", "rolls": 4,
+    "floor": [
+      {"item": "pumpkin", "min": 1, "max": 2, "weight": 2},
+      {"item": "berry", "min": 2, "max": 3, "weight": 2},
+      {"item": "hedge_plum", "min": 2, "max": 3, "weight": 2},
+      {"item": "pepper", "min": 2, "max": 3, "weight": 2}
+    ],
+    "sure": [
+      {"item": "honey_root", "min": 1, "max": 2, "weight": 1},
+      {"item": "sunmelon", "min": 1, "max": 1, "weight": 1},
+      {"item": "amber", "min": 1, "max": 1, "weight": 1}
+    ]
+  },
+  {
+    "id": "ladder_fish_first", "ladder": true, "theme": "old_mooring", "tier": "bronze", "rolls": 0,
+    "fixed": [{"item": "driftwood", "qty": 2}, {"item": "cork_float", "qty": 2}, {"item": "mooring_net", "qty": 1}],
+    "floor": []
+  },
+  {
+    "id": "ladder_fish_bronze", "ladder": true, "theme": "old_mooring", "tier": "bronze", "rolls": 2,
+    "floor": [
+      {"item": "driftwood", "min": 2, "max": 3, "weight": 4},
+      {"item": "cork_float", "min": 2, "max": 3, "weight": 3},
+      {"item": "wood", "min": 2, "max": 3, "weight": 3},
+      {"item": "cloth", "min": 1, "max": 1, "weight": 2}
+    ]
+  },
+  {
+    "id": "ladder_fish_silver", "ladder": true, "theme": "old_mooring", "tier": "silver", "rolls": 3,
+    "floor": [
+      {"item": "driftwood", "min": 3, "max": 4, "weight": 3},
+      {"item": "shell", "min": 1, "max": 1, "weight": 2},
+      {"item": "cloth", "min": 2, "max": 3, "weight": 2},
+      {"item": "wood", "min": 3, "max": 4, "weight": 2},
+      {"item": "glass_bottle", "min": 1, "max": 1, "weight": 2}
+    ]
+  },
+  {
+    "id": "ladder_fish_gold", "ladder": true, "theme": "old_mooring", "tier": "gold", "rolls": 3,
+    "floor": [
+      {"item": "shell", "min": 1, "max": 2, "weight": 3},
+      {"item": "glass_bottle", "min": 1, "max": 2, "weight": 2},
+      {"item": "cloth", "min": 3, "max": 4, "weight": 2},
+      {"item": "resin", "min": 1, "max": 2, "weight": 2}
+    ],
+    "sure": [
+      {"item": "crystal", "min": 1, "max": 2, "weight": 1},
+      {"item": "shell", "min": 2, "max": 3, "weight": 1}
+    ]
+  },
+  {
+    "id": "ladder_fish_diamond", "ladder": true, "theme": "old_mooring", "tier": "diamond", "rolls": 4,
+    "floor": [
+      {"item": "shell", "min": 2, "max": 3, "weight": 2},
+      {"item": "resin", "min": 2, "max": 3, "weight": 2},
+      {"item": "crystal", "min": 1, "max": 2, "weight": 2},
+      {"item": "glass_bottle", "min": 2, "max": 3, "weight": 1}
+    ],
+    "sure": [
+      {"item": "pearl", "min": 1, "max": 1, "weight": 1},
+      {"item": "amber", "min": 1, "max": 2, "weight": 1}
+    ]
+  },
+  {
+    "id": "ladder_mine_first", "ladder": true, "theme": "lodestar", "tier": "bronze", "rolls": 0,
+    "fixed": [{"item": "copper_ore", "qty": 3}, {"item": "coal", "qty": 2}, {"item": "grit_kerchief", "qty": 1}],
+    "floor": []
+  },
+  {
+    "id": "ladder_mine_bronze", "ladder": true, "theme": "lodestar", "tier": "bronze", "rolls": 2,
+    "floor": [
+      {"item": "copper_ore", "min": 2, "max": 3, "weight": 4},
+      {"item": "coal", "min": 2, "max": 3, "weight": 3},
+      {"item": "iron_ore", "min": 1, "max": 1, "weight": 2}
+    ]
+  },
+  {
+    "id": "ladder_mine_silver", "ladder": true, "theme": "lodestar", "tier": "silver", "rolls": 3,
+    "floor": [
+      {"item": "copper_ore", "min": 3, "max": 5, "weight": 3},
+      {"item": "iron_ore", "min": 2, "max": 3, "weight": 3},
+      {"item": "coal", "min": 2, "max": 4, "weight": 2},
+      {"item": "copper_bar", "min": 1, "max": 1, "weight": 1}
+    ]
+  },
+  {
+    "id": "ladder_mine_gold", "ladder": true, "theme": "lodestar", "tier": "gold", "rolls": 3,
+    "floor": [
+      {"item": "iron_ore", "min": 3, "max": 5, "weight": 3},
+      {"item": "copper_bar", "min": 1, "max": 2, "weight": 2},
+      {"item": "mithril_ore", "min": 1, "max": 2, "weight": 2},
+      {"item": "coal", "min": 3, "max": 5, "weight": 2}
+    ],
+    "sure": [
+      {"item": "gold_nugget", "min": 1, "max": 2, "weight": 1},
+      {"item": "mithril_ore", "min": 2, "max": 3, "weight": 1}
+    ]
+  },
+  {
+    "id": "ladder_mine_diamond", "ladder": true, "theme": "lodestar", "tier": "diamond", "rolls": 4,
+    "floor": [
+      {"item": "iron_bar", "min": 1, "max": 2, "weight": 2},
+      {"item": "mithril_ore", "min": 2, "max": 4, "weight": 2},
+      {"item": "gold_nugget", "min": 1, "max": 2, "weight": 2},
+      {"item": "copper_bar", "min": 2, "max": 3, "weight": 2}
+    ],
+    "sure": [
+      {"item": "diamond", "min": 1, "max": 1, "weight": 1},
+      {"item": "mithril_bar", "min": 1, "max": 1, "weight": 1}
+    ]
+  },
+  {
+    "id": "ladder_crypt_first", "ladder": true, "theme": "gravewarden", "tier": "bronze", "rolls": 0,
+    "fixed": [{"item": "bone", "qty": 2}, {"item": "cloth", "qty": 1}, {"item": "tallow_lantern", "qty": 1}],
+    "floor": []
+  },
+  {
+    "id": "ladder_crypt_bronze", "ladder": true, "theme": "gravewarden", "tier": "bronze", "rolls": 2,
+    "floor": [
+      {"item": "bone", "min": 1, "max": 3, "weight": 4},
+      {"item": "cloth", "min": 1, "max": 2, "weight": 3},
+      {"item": "wood", "min": 1, "max": 3, "weight": 3},
+      {"item": "crystal", "min": 1, "max": 1, "weight": 1}
+    ]
+  },
+  {
+    "id": "ladder_crypt_silver", "ladder": true, "theme": "gravewarden", "tier": "silver", "rolls": 3,
+    "floor": [
+      {"item": "bone", "min": 2, "max": 4, "weight": 3},
+      {"item": "bone_dust", "min": 2, "max": 3, "weight": 2},
+      {"item": "cloth", "min": 2, "max": 3, "weight": 2},
+      {"item": "crystal", "min": 1, "max": 1, "weight": 2},
+      {"item": "rusty_buckle", "min": 1, "max": 1, "weight": 1}
+    ]
+  },
+  {
+    "id": "ladder_crypt_gold", "ladder": true, "theme": "gravewarden", "tier": "gold", "rolls": 3,
+    "floor": [
+      {"item": "crystal", "min": 1, "max": 2, "weight": 3},
+      {"item": "rusty_buckle", "min": 1, "max": 2, "weight": 2},
+      {"item": "chest_hinge", "min": 2, "max": 3, "weight": 2},
+      {"item": "bone", "min": 3, "max": 5, "weight": 2}
+    ],
+    "sure": [
+      {"item": "echo_fang", "min": 1, "max": 1, "weight": 1},
+      {"item": "mimic_tongue", "min": 1, "max": 1, "weight": 1},
+      {"item": "crypt_shard", "min": 1, "max": 2, "weight": 1}
+    ]
+  },
+  {
+    "id": "ladder_crypt_diamond", "ladder": true, "theme": "gravewarden", "tier": "diamond", "rolls": 4,
+    "floor": [
+      {"item": "crystal", "min": 2, "max": 3, "weight": 2},
+      {"item": "king_seal", "min": 1, "max": 1, "weight": 2},
+      {"item": "rusty_buckle", "min": 2, "max": 3, "weight": 2},
+      {"item": "mimic_tongue", "min": 1, "max": 2, "weight": 2}
+    ],
+    "sure": [
+      {"item": "grave_ring", "min": 1, "max": 1, "weight": 1},
+      {"item": "gilded_lock", "min": 1, "max": 1, "weight": 1},
+      {"item": "crown_shard", "min": 1, "max": 1, "weight": 1}
+    ]
+  },
+  {
+    "id": "ladder_farm_first", "ladder": true, "theme": "seedkeeper", "tier": "bronze", "rolls": 0,
+    "fixed": [{"item": "turnip_seed", "qty": 2}, {"item": "onion_seed", "qty": 2}, {"item": "mud_clogs", "qty": 1}],
+    "floor": []
+  },
+  {
+    "id": "ladder_farm_bronze", "ladder": true, "theme": "seedkeeper", "tier": "bronze", "rolls": 2,
+    "floor": [
+      {"item": "turnip_seed", "min": 2, "max": 3, "weight": 3},
+      {"item": "onion_seed", "min": 2, "max": 3, "weight": 3},
+      {"item": "beet_seed", "min": 2, "max": 3, "weight": 3},
+      {"item": "leek_seed", "min": 1, "max": 2, "weight": 2}
+    ]
+  },
+  {
+    "id": "ladder_farm_silver", "ladder": true, "theme": "seedkeeper", "tier": "silver", "rolls": 3,
+    "floor": [
+      {"item": "carrot_seed", "min": 2, "max": 3, "weight": 3},
+      {"item": "potato_seed", "min": 2, "max": 3, "weight": 3},
+      {"item": "parsnip_seed", "min": 2, "max": 3, "weight": 2},
+      {"item": "cabbage_seed", "min": 2, "max": 3, "weight": 2}
+    ]
+  },
+  {
+    "id": "ladder_farm_gold", "ladder": true, "theme": "seedkeeper", "tier": "gold", "rolls": 3,
+    "floor": [
+      {"item": "pepper_seed", "min": 1, "max": 2, "weight": 2},
+      {"item": "berry_seed", "min": 1, "max": 2, "weight": 2},
+      {"item": "brown_cap_seed", "min": 1, "max": 2, "weight": 2},
+      {"item": "carrot_seed", "min": 3, "max": 4, "weight": 3}
+    ],
+    "sure": [
+      {"item": "pumpkin_seed", "min": 1, "max": 2, "weight": 1},
+      {"item": "butter_squash_seed", "min": 1, "max": 2, "weight": 1},
+      {"item": "hedge_plum_seed", "min": 1, "max": 2, "weight": 1}
+    ]
+  },
+  {
+    "id": "ladder_farm_diamond", "ladder": true, "theme": "seedkeeper", "tier": "diamond", "rolls": 4,
+    "floor": [
+      {"item": "pumpkin_seed", "min": 2, "max": 3, "weight": 2},
+      {"item": "butter_squash_seed", "min": 2, "max": 3, "weight": 2},
+      {"item": "hedge_plum_seed", "min": 2, "max": 3, "weight": 2},
+      {"item": "berry_seed", "min": 2, "max": 3, "weight": 2}
+    ],
+    "sure": [
+      {"item": "sunmelon_seed", "min": 1, "max": 2, "weight": 1},
+      {"item": "honey_root_seed", "min": 1, "max": 2, "weight": 1},
+      {"item": "emberroot_seed", "min": 1, "max": 2, "weight": 1},
+      {"item": "glowcap_spore", "min": 1, "max": 2, "weight": 1}
+    ]
+  },
+  {
+    "id": "ladder_realm_first", "ladder": true, "theme": "groundbreaker", "tier": "bronze", "rolls": 0,
+    "fixed": [{"item": "wood", "qty": 3}, {"item": "coal", "qty": 1}, {"item": "root_twine_boots", "qty": 1}],
+    "floor": []
+  },
+  {
+    "id": "ladder_realm_bronze", "ladder": true, "theme": "groundbreaker", "tier": "bronze", "rolls": 2,
+    "floor": [
+      {"item": "wood", "min": 2, "max": 4, "weight": 4},
+      {"item": "pine_bough", "min": 2, "max": 4, "weight": 3},
+      {"item": "coal", "min": 1, "max": 2, "weight": 2},
+      {"item": "copper_ore", "min": 1, "max": 2, "weight": 2}
+    ]
+  },
+  {
+    "id": "ladder_realm_silver", "ladder": true, "theme": "groundbreaker", "tier": "silver", "rolls": 3,
+    "floor": [
+      {"item": "wood", "min": 3, "max": 5, "weight": 3},
+      {"item": "resin", "min": 1, "max": 1, "weight": 2},
+      {"item": "coal", "min": 2, "max": 3, "weight": 2},
+      {"item": "copper_ore", "min": 2, "max": 3, "weight": 2}
+    ]
+  },
+  {
+    "id": "ladder_realm_gold", "ladder": true, "theme": "groundbreaker", "tier": "gold", "rolls": 3,
+    "floor": [
+      {"item": "resin", "min": 1, "max": 2, "weight": 3},
+      {"item": "crystal", "min": 1, "max": 2, "weight": 2},
+      {"item": "iron_ore", "min": 2, "max": 4, "weight": 2},
+      {"item": "wood", "min": 4, "max": 6, "weight": 2}
+    ],
+    "sure": [
+      {"item": "gold_nugget", "min": 1, "max": 1, "weight": 1},
+      {"item": "resin", "min": 2, "max": 3, "weight": 1}
+    ]
+  },
+  {
+    "id": "ladder_realm_diamond", "ladder": true, "theme": "groundbreaker", "tier": "diamond", "rolls": 4,
+    "floor": [
+      {"item": "resin", "min": 2, "max": 3, "weight": 2},
+      {"item": "crystal", "min": 2, "max": 3, "weight": 2},
+      {"item": "gold_nugget", "min": 1, "max": 2, "weight": 2},
+      {"item": "iron_bar", "min": 1, "max": 1, "weight": 2}
+    ],
+    "sure": [
+      {"item": "amber", "min": 1, "max": 2, "weight": 1},
+      {"item": "diamond", "min": 1, "max": 1, "weight": 1}
+    ]
   }
 ]

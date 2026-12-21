@@ -8,6 +8,7 @@
 //     and walks on. Pure in (seed, count): no rng, no clock.
 import { roadGroupLook, type RoadTavern } from '../realm/roadFolkPlan.ts';
 import { critterHash } from '../realm/critterPlan.ts';
+import { tapGateToDoor, tapStreetToDoor, type Point } from '@pixel-hotel/shared';
 
 /** Walk speed of a guest on the square (px/s; tavern guests walk 72 px/s). */
 export const TW_WALK_PX_S = 72;
@@ -127,6 +128,23 @@ export function peekWho(seed: number, k: number): { look: number; line: string }
 /** Which way in a walker uses (index into the ways, by its id): never the same order for everyone. */
 export function wayIndex(id: number, ways: number): number {
   return ways <= 1 ? 0 : Math.floor(critterHash(id, ways, 0x3a7) * ways) % ways;
+}
+
+/**
+ * W1c BIG WORLD (?world=big): the tavern walkers' ways along the Tapstraat (shared tapstraat.ts). One per way into town: the square's path
+ * to the street's start at the fountain ring, then the street line down to the point in front of your door; then ONE way in from the land
+ * bridge under the Tappoort. With two ways into town that is two in three from the town and one in three from outside (wayIndex).
+ * A way into town without a path to the fountain ring is dropped.
+ */
+export function tapRoutes(ways: readonly Point[], path: (a: Point, b: Point) => Point[] | null): Point[][] {
+  const street = tapStreetToDoor();
+  const out: Point[][] = [];
+  for (const w of ways) {
+    const p = path(w, street[0]!);
+    if (p && p.length >= 1) out.push([{ ...w }, ...p.slice(1), ...street.slice(1)]);
+  }
+  out.push(tapGateToDoor());
+  return out;
 }
 
 /** The walk time (ms) of a path of points (px). */

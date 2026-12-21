@@ -7,8 +7,9 @@ import { seededRng } from './rng.ts';
 import type { GameState } from './gameState.ts';
 import { TREE_COUNT } from './lakeLayout.ts';
 import { chop, emptyLakeside, fellLoot, growTrees, isStump, regrowInMs, TREE_RANK_DROPS } from './woodcut.ts';
+import { giveBasicTools } from './toolNeed.ts';
 
-const fresh = (): GameState => createNewPlayer(undefined, 0);
+const fresh = (): GameState => giveBasicTools(createNewPlayer(undefined, 0));
 
 /** Swings at tree 0 every AXE_COOLDOWN_MS until it falls. Returns the state and the time of the felling swing. */
 function fell(s: GameState, start: number, rng = seededRng(1)): { state: GameState; at: number } {
@@ -134,7 +135,7 @@ describe('woodcutting (section 10d, step 9f)', () => {
 
 describe('gems from a felled tree (step BG4)', () => {
   const fell = (rng: () => number) => {
-    let s = createNewPlayer(undefined, 0);
+    let s = giveBasicTools(createNewPlayer(undefined, 0));
     let now = 1000;
     for (let i = 0; i < TREE_HITS; i++) {
       const r = chop(s, 0, now, rng)!;
@@ -155,7 +156,7 @@ describe('gems from a felled tree (step BG4)', () => {
     const s = fell(() => 0.9999);
     expect(s.player.wallet.gems).toBe(100);
     expect(s.ledger[s.ledger.length - 1]!.gemsDelta).toBeUndefined();
-    const hit = chop(createNewPlayer(undefined, 0), 0, 1000, () => 0)!;
+    const hit = chop(giveBasicTools(createNewPlayer(undefined, 0)), 0, 1000, () => 0)!;
     expect(hit.state.player.wallet.gems).toBe(100);
   });
 });

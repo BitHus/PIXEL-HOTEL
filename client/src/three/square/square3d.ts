@@ -21,6 +21,7 @@ import {
   castleGateMid, castleGateRect, castleSquareArrival, onCastleGate, townTalkLine,
   wardrobeSpares,
   festivalStallFront, festivalWithStall, withFestivalStall, type FestivalStall, doorstepTapWins,
+  onRoadEnd, roadArrival, roadEndMid, roadEndRect, type Rect,
 } from '@pixel-hotel/shared';
 import type { CrierNews } from '@pixel-hotel/shared';
 import type { Panels } from '../../ui/panels.ts';
@@ -55,6 +56,7 @@ import { setWorldsRoute } from './worldsRoute.ts';
 import { setCastleGateOpen } from './castleFront3d.ts';
 import { createDoorWatch, type DoorHere, OUT_DOWN, OUT_UP } from '../game/doorIntent.ts';
 import { TRAVEL_ROOMS_EVENT } from '../game/travelTabs.ts';
+import { bigWorld } from './worldFlag.ts';
 
 export interface Square3dHooks {
   api: GameAPI;
@@ -106,14 +108,20 @@ export function setupSquare3d(h: Square3dHooks) {
   const { api, toast, view, me } = h;
   const guard = createPublicGuard(api);
   const shore = setupBeach(h.ui, h.panels, api, () => me.c.look, h.bagChanged, () => h.goTavern());
+  /** W1a BIG WORLD (?world=big, worldFlag.ts): set on each visit. The way to South Beach is then the END of the south road (townRoads.ts),
+   *  the arch is a plain gate you walk through; the fair grounds' hand-over is the end of the east road. Off = the arch and the gate cells. */
+  let big = false;
+  const southRect = (): Rect => (big ? (roadEndRect('south') ?? squareArchRect()) : squareArchRect());
+  const onSouth = (p: Point): boolean => (big && roadEndRect('south') ? onRoadEnd('south', p) : onSquareArch(p));
+  const onFairRoad = (p: Point): boolean => (big && roadEndRect('east') ? onRoadEnd('east', p) : onCarnivalTownExit(p));
   function beach(): void {
     if (!scene) return;
     h.panels.close();
-    if (onSquareArch(me.pos)) return shore();
-    const a = squareArchRect();
+    if (onSouth(me.pos)) return shore();
+    const a = southRect();
     const here = scene;
     walkThen({ x: a.x + a.w / 2, y: a.y + a.h / 2 }, () => {
-      if (scene === here && !h.panels.open && onSquareArch(me.pos)) shore();
+      if (scene === here && !h.panels.open && onSouth(me.pos)) shore();
     });
   }
   let scene: SquareScene | null = null;
@@ -203,10 +211,12 @@ export function setupSquare3d(h: Square3dHooks) {
       h.panels.close();
       if (id === 'south') return beach();
       // L2c: with the carnival on its road is an open exit: the walk ends on the road cells and update() below enters the grounds.
-      const to = townExitWalk(id, fairRoad(), parkRoad());
+      // W1a: in the big world the open east exit walks to the END of its road (the hand-over there).
+      const fairEnd = big && id === 'east' && fairRoad() ? roadEndMid('east') : null;
+      const to = fairEnd ?? townExitWalk(id, fairRoad(), parkRoad());
       if (!to) return;
       if (h.goPark && parkRoad() && onParkTownExit(to) && onParkTownExit(me.pos)) return void h.goPark();
-      if (h.goCarnival && fairRoad() && onCarnivalTownExit(to) && onCarnivalTownExit(me.pos)) return void h.goCarnival(); // already standing on the road
+      if (h.goCarnival && fairRoad() && onFairRoad(to) && onFairRoad(me.pos)) return void h.goCarnival(); // already standing on the road
       walkThen(to, null);
     },
     travel: () => h.panels.show('travel'),
@@ -280,7 +290,7 @@ export function setupSquare3d(h: Square3dHooks) {
   /** DOOR INTENT: the door the avatar stands on now (null = none; the roads are no doors). */
   function doorHere(): DoorHere | null {
     const p = me.pos;
-    if (onSquareArch(p)) return ARCH;
+    if (onSouth(p)) return ARCH;
     if (onSquareHotelDoor(p)) return HOTEL;
     if (onSquareTavernDoor(p)) return TAVERN;
     if (h.goCastle && h.castleOpen?.() && onCastleGate(p)) return CASTLE;
@@ -372,7 +382,7 @@ export function setupSquare3d(h: Square3dHooks) {
         return true;
       }
       if (!ground) return true;
-      if (onSquareArch(ground) && onSquareArch(me.pos) && !me.c.walking) {
+      if (onSouth(ground) && onSouth(me.pos) && !me.c.walking) {
         beach();
         return true;
       }
@@ -414,7 +424,7 @@ export function setupSquare3d(h: Square3dHooks) {
       setTownAvatar({ x: me.pos.x / U, z: me.pos.y / U });
       doorWatch.frame(doorHere(), me.c.walking, dt, h.panels.open === null);
       if (h.goCarnival && fairRoad()) {
-        const atRoad = onCarnivalTownExit(me.pos);
+        const atRoad = onFairRoad(me.pos);
         if (atRoad && carnivalArmed) {
           carnivalArmed = false;
           h.goCarnival();
@@ -525,7 +535,10 @@ export function setupSquare3d(h: Square3dHooks) {
   async function enter(from: 'arch' | 'hotel' | 'tavern' | 'carnival' | 'park' | 'castle' = 'arch'): Promise<void> {
     // SQ10: the portcullis is up while the great hall is open to you (baked into the square's static mesh: set before the world is built).
     setCastleGateOpen(!!h.goCastle && h.castleOpen?.() === true);
-    const at = from === 'hotel' ? squareHotelArrival() : from === 'tavern' ? squareTavernArrival() : from === 'carnival' ? (carnivalTownArrival() ?? squareArrival()) : from === 'park' ? (parkTownArrival() ?? squareArrival()) : from === 'castle' ? (castleSquareArrival() ?? squareArrival()) : squareArrival();
+    const wasBig = big;
+    big = bigWorld();
+    const fairBack = big ? roadArrival('east') : carnivalTownArrival();
+    const at = from === 'hotel' ? squareHotelArrival() : from === 'tavern' ? squareTavernArrival() : from === 'carnival' ? (fairBack ?? squareArrival()) : from === 'park' ? (parkTownArrival() ?? squareArrival()) : from === 'castle' ? (castleSquareArrival() ?? squareArrival()) : squareArrival();
     // CS7: the festival of the day must be known before the world is built (it bakes into the square's static mesh).
     const v0 = await api.getSquare();
     // BIG-ALL-6: the festival's own stall stands only while its event stall is open (a later year's season shows no booth).
@@ -533,12 +546,13 @@ export function setupSquare3d(h: Square3dHooks) {
     const v = { ...v0, festival: festivalWithStall(v0.festival, evOpen) };
     setSquareFestival(v.festival);
     // The booth blocks walking like a stall piece (the guard's grid, the townsfolk and the snowballs read the scene).
-    const next = withFestivalStall(squareScene(), v.festival);
+    const next = withFestivalStall(squareScene(big), v.festival);
     const viewItems = squareViewItems(next);
     hail = await keeperHail();
     crierNews = { craving: v.board.cravingsOpen && v.board.weeks[0] ? { drink: v.board.weeks[0].drink, dish: v.board.weeks[0].dish } : null, festival: v.festival?.name ?? null };
     guard.enter(next, () => me.pos, { lookup: squareLookup, viewItems, anchor: at });
     if (!(await h.show(next.room, viewItems, at))) {
+      big = wasBig;
       if (!scene) guard.exit();
       return;
     }
@@ -557,7 +571,7 @@ export function setupSquare3d(h: Square3dHooks) {
     doorMats?.geometry.dispose();
     // DOORS D5: the castle gate lights too while it is open (a closed portcullis gives no light: PLAN-DOORS 5, 'closed = no glow').
     const gate = h.goCastle && h.castleOpen?.() ? castleGateRect() : null;
-    doorMats = matsMesh([stepMat('tavern', squareTavernDoorRect(), 'up'), stepMat('landing', squareHotelDoorRect(), 'up'), stepMat('square', squareArchRect(), 'down'), ...(gate ? [stepMat('hall', gate, 'up')] : [])]);
+    doorMats = matsMesh([stepMat('tavern', squareTavernDoorRect(), 'up'), stepMat('landing', squareHotelDoorRect(), 'up'), stepMat('square', southRect(), 'down'), ...(gate ? [stepMat('hall', gate, 'up')] : [])]);
     if (doorMats) parent.add(doorMats);
     if (v.festival?.snow) {
       snow = createSnowfall3d(parent as THREE.Scene);
@@ -604,7 +618,7 @@ export function setupSquare3d(h: Square3dHooks) {
     openTownMap: (): void => townMap.open(),
     /** The arch's middle (e2e: walk out to South Beach). */
     archMid: (): Point => {
-      const r = squareArchRect();
+      const r = southRect();
       return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
     },
     /** Out of the square (another room opens): props gone, the api is the real one again. */

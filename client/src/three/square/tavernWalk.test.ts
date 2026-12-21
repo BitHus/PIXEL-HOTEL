@@ -1,7 +1,8 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { RoadTavern } from '../realm/roadFolkPlan.ts';
-import { guestWalkNow, leaversOf, outsideMaxFor, pathMs, pathSlice, peekGapMs, peekWho, TW_LATE_MAX_MS, TW_OUTSIDE_MAX, TW_OUTSIDE_MAX_PHONE, TW_SHOW_MIN_MS, TW_PEEK_FIRST_MS, TW_PEEK_GAP_MS, TW_PEEK_LINES, TW_WALK_MAX_MS, TW_WALK_PX_S, TW_WALKERS_MAX, wayIndex } from './tavernWalk.ts';
+import { guestWalkNow, leaversOf, outsideMaxFor, pathMs, pathSlice, peekGapMs, peekWho, TW_LATE_MAX_MS, TW_OUTSIDE_MAX, TW_OUTSIDE_MAX_PHONE, TW_SHOW_MIN_MS, TW_PEEK_FIRST_MS, TW_PEEK_GAP_MS, TW_PEEK_LINES, TW_WALK_MAX_MS, TW_WALK_PX_S, TW_WALKERS_MAX, tapRoutes, wayIndex } from './tavernWalk.ts';
+import { BUILD_CELL, cellAt, isCellFree, plazaSpots, SQUARE_W, squareGrid, squarePath, squareScene, squareTavernArrival } from '@pixel-hotel/shared';
 
 const open = (inMs: number, nextId = -5, room = 3): RoadTavern => ({ open: true, arrival: { inMs, nextId }, room });
 
@@ -89,5 +90,38 @@ describe('TW-NPC a passer-by at the closed door', () => {
     }
     expect(wayIndex(7, 1)).toBe(0);
     expect(pathMs([{ x: 0, y: 0 }, { x: TW_WALK_PX_S, y: 0 }, { x: TW_WALK_PX_S, y: TW_WALK_PX_S }])).toBeCloseTo(2000);
+  });
+});
+
+describe('W1c guests over the Tapstraat (?world=big)', () => {
+  const scene = squareScene(true);
+  const grid = squareGrid(scene);
+  const ways = plazaSpots(scene, grid).exits;
+  const routes = tapRoutes(ways, (a, b) => squarePath(scene, a, b, grid));
+
+  it('every way ends in front of your door; the last one comes in from the land bridge under the Tappoort', () => {
+    expect(routes.length).toBe(ways.length + 1);
+    for (const r of routes) expect(r[r.length - 1]).toEqual(squareTavernArrival());
+    const gate = routes[routes.length - 1]!;
+    expect(gate[0]!.x / BUILD_CELL).toBeGreaterThan(SQUARE_W + 10);
+    // Inside the town the town ways follow the street line, never a diagonal over a block: every point on a free cell.
+    for (const r of routes)
+      for (let i = 0; i + 1 < r.length; i++)
+        for (let k = 0; k <= 8; k++) {
+          const p = { x: r[i]!.x + ((r[i + 1]!.x - r[i]!.x) * k) / 8, y: r[i]!.y + ((r[i + 1]!.y - r[i]!.y) * k) / 8 };
+          const c = cellAt(grid, p);
+          expect(isCellFree(grid, c.c, c.r), `${c.c},${c.r}`).toBe(true);
+        }
+  });
+
+  it('about one guest in three comes through the Tappoort (wayIndex on the id, no new randomness)', () => {
+    let gate = 0;
+    for (let id = -1; id >= -600; id--) if (wayIndex(id, routes.length) === routes.length - 1) gate++;
+    expect(gate / 600).toBeGreaterThan(0.25);
+    expect(gate / 600).toBeLessThan(0.42);
+  });
+
+  it('a walk in stays under TW_WALK_MAX_MS, so it is shown', () => {
+    for (const r of routes) expect(pathMs(r)).toBeLessThan(TW_WALK_MAX_MS);
   });
 });

@@ -30,6 +30,7 @@ import {
 } from '../config/realmTrees.ts';
 import type { GameState } from '../gameState.ts';
 import { ownedAxe } from '../gear.ts';
+import { hasTool } from '../toolNeed.ts';
 import { treeHitsNeeded } from '../sweep.ts';
 import { applyChange } from '../ledger.ts';
 import { blockReachOf, bonusesOf, chopCooldownOf, growMsScaled, treeRegrowMsOf } from '../skillRules.ts';
@@ -315,6 +316,7 @@ export function chopRealmTree(state: GameState, g: RealmGrid, host: RealmCell, a
   if (body && !inRealmReach(feetCell(body), trunkOf(host), reachBonus(state))) return { ok: false, problem: 'reach' };
   if (tree.stage === 'stump') return { ok: false, problem: 'regrowing', leftMs: tree.readyInMs };
   if (tree.stage !== 'grown') return { ok: false, problem: 'growing', leftMs: tree.readyInMs };
+  if (!hasTool(state.player.gear, 'axe')) return { ok: false, problem: 'no_axe' }; // TOOLS 21 DEC (toolNeed.ts)
   const skills = bonusesOf(state.player);
   if (at - lastChopAt < chopCooldownOf(skills)) return { ok: false, problem: 'cooldown' };
   const key = tree.key;

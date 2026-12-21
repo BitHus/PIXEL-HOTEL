@@ -511,9 +511,20 @@ class Audio3d {
   /** GS3: one run gem reached the hand (fx/gems3d.ts GemField arrive): a tiny tick at its denomination's pitch (the pill clinks on landing). */
   private readonly gemLadder = new BurstLadder(6, 300, 600);
   gemPickup(value: number): void {
+    if (this.prefs?.gemTink === false) return; // G4: Settings 'Gem tinks: off'
     const step = this.gemLadder.next(performance.now());
     if (step !== null) this.cue(gemTick(chipLookOf(value).pitch, step), { key: 'gemtick' });
   }
+
+  /** G3 merge: the same tink five semitones up and half as loud (-6 dB), at most one per 200 ms (vault gem spec, Geluid). */
+  gemMerge(): void {
+    if (this.prefs?.gemTink === false) return;
+    const now = performance.now();
+    if (now - this.gemMergeAt < 200) return;
+    this.gemMergeAt = now;
+    this.cue(gemTick(0, 5).map((p) => ('g' in p && typeof p.g === 'number' ? { ...p, g: p.g / 2 } : p)), { key: 'gemmerge' });
+  }
+  private gemMergeAt = -Infinity;
 
   /** D19 kitchen one-shots for the kitchen build: the pass bell, a swing gate, a cask thunk on a collected brew, a pan clank on a batch start. */
   kitchenCue(kind: 'passBell' | 'gate' | 'cask' | 'pan'): void {
@@ -691,6 +702,20 @@ class Audio3d {
       findLabel();
     });
     effects.append(finds);
+    // G4: the tiny gem tink on every stone you pick up (rising in a quick row); quiet, on by default.
+    const tinks = document.createElement('button');
+    tinks.type = 'button';
+    tinks.className = 'btn small';
+    const tinkLabel = (): void => {
+      tinks.textContent = p.gemTink ? 'Gem tinks: on' : 'Gem tinks: off';
+    };
+    tinkLabel();
+    tinks.addEventListener('click', () => {
+      p.gemTink = !p.gemTink;
+      tinkLabel();
+      save();
+    });
+    effects.append(tinks);
     box.append(
       toggle,
       slider('Sound fx', p.volume, (v) => {

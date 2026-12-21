@@ -14,6 +14,7 @@ import { digHitProgress, digHoldReady, glintingCells, glintingChests, ladderHint
 import { getMineBlock } from './mineBlocks.ts';
 import { newCaveRun, newDigRun, type DungeonRun } from './run.ts';
 import { step } from './step.ts';
+import { giveBasicTools } from '../toolNeed.ts';
 
 const idx = (c: number, r: number): number => r * DIG_COLS + c;
 
@@ -341,7 +342,7 @@ describe('what the mining skills show', () => {
 
 describe('the dig mine as a visit', () => {
   it('startMine gives a dig run (free, no lantern), a saved run survives JSON, and Leave banks the ore through the ledger', () => {
-    const s0 = createNewPlayer(undefined, 0);
+    const s0 = giveBasicTools(createNewPlayer(undefined, 0));
     const lvl3 = applyChange({ ...s0, player: { ...s0.player, level: 3, xp: 40 } }, { reason: 'debug', gold: 0 }, 0)!;
     const started = startMine(lvl3, 9)!;
     expect(started.run.dig).toBeDefined();

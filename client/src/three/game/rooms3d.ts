@@ -5,6 +5,7 @@ import type { GameAPI, Room } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
+import type { SaveStorage } from '../../api/saveStorage.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import type { Build3d } from '../build/build3d.ts';
 import { setupPaint3d } from '../build/paint3d.ts';
@@ -32,7 +33,12 @@ import type { RoomDrops3d } from './roomDrops3d.ts';
 import type { Places3dHooks } from './places3d.ts';
 
 export interface Rooms3dHooks {
+  /** TOOLS 21 DEC: a room opened: the place's tool goes in the hand (the park: the rod) or an auto tool is put away. */
+  placeTool?(kind: Room['kind']): void;
   api: GameAPI;
+  storage: SaveStorage;
+  /** True while the 0-100 guide runs (also before the progress part exists). */
+  guideOn(): boolean;
   ui: HTMLElement;
   panels: Panels;
   toast: Toast;
@@ -84,11 +90,12 @@ export function setupRooms3d(h: Rooms3dHooks) {
       h.hud.showOpenSign(state.room.kind === 'shop');
       audio3d.setPlace(state.room.kind);
       if (state.room.kind === 'cellar') void maybeStartRats({ api, ui, toast });
-      // KITCHEN APART (SAVE 56): an old tavern is asked once per visit how it moves into the new rooms (tavern/layoutOffer3d.ts).
-      if (state.room.kind === 'shop') void maybeAskLayout({ api, ui, toast, reopen: (room) => places.open(room.id) });
+      // KITCHEN APART (SAVE 56): an old tavern is asked once per visit how it moves into the new rooms; the stairs card once (tavern/layoutOffer3d.ts).
+      if (state.room.kind === 'shop') void maybeAskLayout({ api, ui, toast, storage: h.storage, guideOn: h.guideOn, reopen: (room) => places.open(room.id) });
       h.first.arrived(state.room);
       if (state.room.kind === 'hotel') void api.getPlayer().then((p) => maybeShapeHint(state.room, next, p.hotelRoomId, toast)); // FH-S
       await h.refresh();
+      h.placeTool?.(state.room.kind);
       await roomPanel.refresh();
     },
   });
