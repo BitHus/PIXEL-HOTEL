@@ -27,6 +27,7 @@ import type { HouseView } from './houseView.ts';
 import type { Crumb } from './tableTidy.ts';
 import type { SignatureView } from './signature.ts';
 import type { CommissionBoard, CommissionRefusal } from './commissions.ts';
+import type { EveningGift, EveningGuestView, EveningRefusal } from './eveningGuest.ts';
 import type { WeekCravings } from './cravings.ts';
 import type { CalendarWeek, WeeklyRoundUp } from './tavernCalendar.ts';
 import type { GoodsKind, SquareView, StallId } from './square.ts';
@@ -674,6 +675,10 @@ export interface GameAPI extends RealmGameAPI {
   handInCommission(slot: number, tzOffsetMin: number): Promise<{ gems: number; renown: number; tickets?: number; tokensLost?: number } | { refused: CommissionRefusal }>;
   /** K1 slice 5: hands in every request the bag and today's cap allow. */
   handInAllCommissions(tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[]; tickets?: number; tokensLost?: number }>;
+  /** GUEST OF THE EVENING (eveningGuest.ts): today's guest and wish for the Regulars fold; null = none (nobody known yet, or no place open). Read only. */
+  getEveningGuest(): Promise<EveningGuestView | null>;
+  /** GUEST OF THE EVENING: hands the wish over from the bag (ledger 'keepsake'; friendship, a story step or memory, maybe their keepsake), or why not. Never gems. */
+  giveEveningWish(): Promise<EveningGift | { refused: EveningRefusal }>;
   /** K1 slice 6: the cravings chalkboard: this week and the next two (shown from renown rank 2; open = the pay counts). */
   getCravings(): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }>;
   /** D-TR7 + EE6: the tavern calendar wall (CALENDAR_WEEKS weeks of cravings + festivals) and last week's round-up line; read only. */

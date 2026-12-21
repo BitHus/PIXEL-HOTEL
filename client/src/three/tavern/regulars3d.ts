@@ -13,6 +13,7 @@ import { el } from '../../ui/dom.ts';
 import { heartRow } from '../../ui/regularHearts.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { heartsUpText, keepsakeText, regularArrivalText, regularsFoldTitle, regularTagText, storyStepText, tagLeft } from './regularsText.ts';
+import { createEveningCard, type EveningCardHooks } from './eveningGuest3d.ts';
 import { createTonightList, nightPlan, showTonightFaces, type PrepareFavourite } from './tonight.ts';
 import { type Box, tagDodgeX } from './tagDodge.ts';
 import type { TavernStore } from './tavernStore.ts';
@@ -27,6 +28,8 @@ export interface Regulars3dHooks {
   /** The ids guests can order now (menu rows on and in stock). */
   menuIds(): string[];
   prepareFavourite?: PrepareFavourite;
+  /** GUEST OF THE EVENING: the card on top of the fold (eveningGuest3d.ts); absent = no card. */
+  evening?: Pick<EveningCardHooks, 'api' | 'changed'>;
   /** TAVERN 19 DEC C: screen rects (viewport CSS px) a tag keeps clear of (the pour gauge); a tag slides aside or hides (tagDodge.ts). */
   avoid?(): readonly Box[];
 }
@@ -162,6 +165,7 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
   sync();
 
   const drawRegulars = createTonightList();
+  const evening = h.evening ? createEveningCard({ ...h.evening, toast: h.toast, faces: showTonightFaces }) : null;
   /** The "Regulars" fold in the bar's Menu panel (menuGroups3d puts it after the renown row). */
   const decorateMenu = (panel: HTMLElement): void => {
     const list = panel.querySelector('.catalog-list');
@@ -170,7 +174,7 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
     if (!fold) {
       fold = document.createElement('details');
       fold.className = 'menu-fold regulars-fold';
-      fold.append(document.createElement('summary'), el('div', 'regulars-list'));
+      fold.append(document.createElement('summary'), el('div', 'evening-guest'), el('div', 'regulars-list'));
       // Only a newly opened fold moves the menu. Leave the player's scroll alone on later refreshes.
       const details = fold;
       details.addEventListener('toggle', () => {
@@ -191,6 +195,8 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
     const menu = h.menuIds();
     const rows = regularRows(h.store.player.seen, menu);
     fold.querySelector('summary')!.textContent = regularsFoldTitle(rows);
+    const card = fold.querySelector<HTMLElement>('.evening-guest');
+    if (card && evening) evening.draw(card);
     drawRegulars(fold.querySelector<HTMLElement>('.regulars-list')!, Date.now(), h.store.player.seen, rows, menu,
       h.prepareFavourite, h.store.inv.materials, h.store.view.guests);
   };

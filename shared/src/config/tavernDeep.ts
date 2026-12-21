@@ -154,6 +154,15 @@ export const REGULAR_REQUEST_POINTS = 3;
 export const REGULAR_USUAL_HEARTS = 3;
 /** ... and only when guests can order at least this many things now (with one thing on the menu there is nothing to remember). */
 export const REGULAR_USUAL_MIN_OFFERS = 2;
+// GUEST OF THE EVENING (eveningGuest.ts, owner 22 Dec): each UTC day ONE met regular has a wish from the lake, the mine or your land.
+/** Kill switch. */
+export const EVENING_GUEST_ENABLED = true;
+/** A regular counts as known (may be the guest of the evening) from this many visits. */
+export const EVENING_GUEST_MIN_VISITS = 2;
+/** A wish handed over is worth this many friendship points (the same as a request served): hearts, story, keepsake. Never money. */
+export const EVENING_WISH_POINTS = 3;
+/** How many of the thing the wish asks for, by kind. */
+export const EVENING_WISH_QTY = { fish_dish: 1, mine: 2, crop: 2 } as const;
 /** A regular with hearts asks for their next request on every n-th visit ("now and then"). */
 export const REGULAR_REQUEST_EVERY = 2;
 // B13 KEEPSAKE SEAT (IDEAS-14DEC B13, keepsakeSeat.ts): a regular whose keepsake stands in your tavern sits by it. Looks and words only, no money.
