@@ -498,20 +498,20 @@ FurnitureItem: { uid, typeId, ownerId, roomId (null = in inventory), x, y, facin
   tile-based movement, so the simulation in step 8 must be run again.) Enemy hp on floor n
   is multiplied by (1 + 0.25 * (n - 1)), rounded up; not the Bone King's, which always has 60
   hp (owner's decision after step 8, config BOSS_HP_FLOOR_SCALING = false). Each floor has 3 to 5 wooden chests and
-  a 40% chance of one golden chest. Surviving is the job: enemies are the danger, chests are
+  a 40% chance of one banded chest. Surviving is the job: enemies are the danger, chests are
   the reward.
 - Loot tables are data in shared/data/loot.json: { id, rolls, drops: [{ item, min, max,
   weight }] }. Rolls use an rng that is passed in.
 - DROPS BY RANK (owner's decision, step 9e): every drop row in a loot table has a rank. A roll
   first picks a rank (config RANK_WEIGHTS: common 75%, rare 20%, ultra_rare 4.5%, legendary
-  0.5%, times the table's rankMultiplier: golden chests, mimics and bosses shift the odds up),
+  0.5%, times the table's rankMultiplier: banded chests, mimics and bosses shift the odds up),
   then one of the table's drops of that rank by weight. A rank a table does not have falls to
   the next lower one.
 - Loot: wooden chests roll 2 drops each (mostly gold, then materials; rare: a bigger pile of
-  gold or a crystal; ultra rare: a crypt furniture item, 5%). A golden chest rolls 3 drops with
+  gold or a crystal; ultra rare: a crypt furniture item, 5%). A banded chest (id golden_chest, shown as "Banded chest") rolls 3 drops with
   better odds (more crystal, about 11% crypt furniture). 1 in 8 wooden chests is a mimic: it looks like a normal chest, but when walked
-  onto it turns into a skeleton, and when it dies it drops a golden chest's loot. The boss
-  floor always ends with a golden chest next to the exit, and the Bone King also drops 1 to
+  onto it turns into a skeleton, and when it dies it drops a banded chest's loot. The boss
+  floor always ends with a banded chest next to the exit, and the Bone King also drops 1 to
   2 throne_piece. Each kill gives xp (slime 3, bat 4,
   skeleton 5, mimic 8, Bone King 40) and has a 10% chance (RARE_DROP_CHANCE) of one drop from
   the enemy's own table (step 9e; the Bone King always drops): one new material per rank.

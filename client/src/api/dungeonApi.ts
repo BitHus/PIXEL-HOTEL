@@ -196,7 +196,8 @@ export const dungeonApi = {
         lanternOut: next.events.some((e) => e.t === 'lantern_out'),
         banked: next.banked,
         lost: next.lost,
-        xpGained: next.xpGained,
+        // All the xp this end paid: the run's own plus the new Book entries of what came home (bank, daily shards, run chest).
+        xpGained: banked.player.xp - before.xp,
         levelBefore: before.level,
         levelAfter: banked.player.level,
         floor: next.floor,

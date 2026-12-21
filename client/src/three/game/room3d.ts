@@ -3,7 +3,7 @@
 // once), Paint cells / Paint soil (build/paint3d.ts), and in the tavern and cellar the Rooms cards (open the tavern or the cellar,
 // build the cellar). Every change is one GameAPI call; the caller redraws the room that comes back. No rules here.
 import { themeLine } from '../../ui/themeLine.ts';
-import { CELLAR_BUILD_COST, CELLAR_RACK_MAX_BY_LEVEL, pondCharmLine, roomScore, upgradeCost, type FurnitureItem, type GameAPI, type Room } from '@pixel-hotel/shared';
+import { CELLAR_BUILD_COST, CELLAR_RACK_MAX_BY_LEVEL, innDoorSpots, pondCharmLine, roomScore, upgradeCost, type DoorRoom, type FurnitureItem, type GameAPI, type Room } from '@pixel-hotel/shared';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { ROOM_NAMES } from '../../ui/infoPanel.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -37,6 +37,14 @@ export interface Room3dHooks {
 export interface Room3d {
   /** Redraws the panel when it is open (a room opened, the wallet changed). */
   refresh(): Promise<void>;
+}
+
+/** The toast after building the cellar: where THIS tavern has the way down (stairs behind the bar, the brewhouse's side door, the back wall). */
+export function cellarBuiltLine(tavern: DoorRoom): string {
+  const door = innDoorSpots(tavern).find((d) => d.id === 'tavern_to_cellar');
+  if (door?.stairs) return 'Cellar built! The stairs down are behind the bar.';
+  if (door?.side === 'west') return 'Cellar built! Its door is in the side wall of the brewhouse.';
+  return `Cellar built! Its door is in the back wall of the ${tavern.annexAbove ? 'kitchen' : 'tavern'}.`;
 }
 
 export function setupRoom3d(h: Room3dHooks): Room3d {
@@ -78,7 +86,7 @@ export function setupRoom3d(h: Room3dHooks): Room3d {
       if (!(await confirmBuy(h.ui, { name: 'The cellar', detail, price: CELLAR_BUILD_COST, yes: 'Build', gold: gems }))) return;
       const room = await api.buildCellar();
       if (!room) return toast('The cellar cannot be built yet.');
-      toast('Cellar built! Its door is in the tavern back wall.');
+      toast(cellarBuiltLine(h.room()));
       panels.close();
       await h.refresh();
       await h.openRoom(room.id);

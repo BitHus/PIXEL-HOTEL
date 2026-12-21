@@ -33,7 +33,7 @@ import { el } from '/src/ui/dom.ts';
 import { confirmBuy } from '/src/ui/confirmBuy.ts';
 import { playPackPop } from '/src/ui/packPop.ts';
 import { packCoverUrl } from '/src/ui/shopArt.ts';
-window.__confirm = (id) => confirmBuy(ui, { name: 'Rare Clothes Pack', detail: 'Gives 3 things. The odds are on the card. Duplicates are possible: extra clothes are kept as spares.', price: 225, image: packCoverUrl(id), cls: 'buy-sheet buy-sheet-pack', gold: 185, currency: 'gems', title: 'Open this pack?', yes: 'Open' });
+window.__confirm = (id) => confirmBuy(ui, { name: 'Rare Clothes pack', detail: 'Gives 3 things. The odds are on the card. Duplicates are possible: extra clothes are kept as spares.', price: 225, image: packCoverUrl(id), cls: 'buy-sheet buy-sheet-pack', gold: 185, currency: 'gems', title: 'Open this pack?', yes: 'Open' });
 window.__pop = (id) => { playPackPop(ui, packCoverUrl(id), 'legendary'); };
 const q = new URLSearchParams(location.search);
 const ui = document.getElementById('ui');

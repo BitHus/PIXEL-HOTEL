@@ -307,6 +307,7 @@ export interface RunResult {
   banked: RunBag;
   /** What died with the player or was left behind (full bag). */
   lost: RunBag;
+  /** All the xp paid at the end: the run's own plus the new Book entries of what came home, the run chest's too. */
   xpGained: number;
   levelBefore: number;
   levelAfter: number;
