@@ -305,7 +305,7 @@ export function washingLine(p: P, line: TownLine, index: number): void {
 }
 
 /** Every prop and washing line of the town data. */
-export function townProps(p: P, snow = false): void {
-  TOWN.props.forEach((prop, i) => townProp(p, prop, i, snow));
+export function townProps(p: P, snow = false, props: readonly TownProp[] = TOWN.props): void {
+  props.forEach((prop, i) => townProp(p, prop, i, snow)); // W1b: the big world passes its props (tapstraat.ts tapProps: two moved aside)
   TOWN.lines.forEach((l, i) => washingLine(p, l, i));
 }

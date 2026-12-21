@@ -209,6 +209,8 @@ export interface GroundDress {
   snow?: boolean;
   /** Autumn: leaf colours scattered over the ground. */
   leaves?: readonly PaletteName[];
+  /** W1b BIG WORLD (?world=big): extra street cells ('c,r', the Tapstraat past your door and under the Tappoort). */
+  streets?: ReadonlySet<string>;
 }
 
 /** OP-12: the tone a cell is laid in, or null (water, plank bridge: their own look). Pure, for tests. */
@@ -229,7 +231,7 @@ export function townGroundTexture(cols: number, rows: number, dress: GroundDress
   for (let r = 0; r < rows; r++) {
     kinds.push([]);
     for (let c = 0; c < cols; c++) {
-      const k = townGround(c, r);
+      const k: TownGroundAt = dress.streets?.has(`${c},${r}`) ? 'street' : townGround(c, r);
       kinds[r]!.push(k);
       if (k === 'water') {
         g.fillStyle = hex('navy');

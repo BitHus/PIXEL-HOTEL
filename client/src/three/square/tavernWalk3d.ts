@@ -29,6 +29,9 @@ export interface TavernWalkHooks {
   seed: number;
   /** GUEST RAMP D: how many tavern figures may be out at once (default: 4, 3 on a phone-wide screen). */
   outsideMax?(): number;
+  /** W1c BIG WORLD (?world=big): whole ways in along the street (px, way in first, the point in front of the door last), used instead of
+   *  `ways` + `path`; a leaver walks its way back out (squareLife3d.ts: town ways down the Tapstraat, one through the Tappoort). */
+  streetRoutes?: readonly (readonly Point[])[];
 }
 
 export interface TavernWalk3d {
@@ -59,9 +62,9 @@ interface Slot {
 
 export function createTavernWalk(h: TavernWalkHooks): TavernWalk3d {
   // The way in per start point: the path to the door front plus the step through the door (null = no way: dropped).
-  const routes = h.ways
-    .map((w) => {
-      const p = h.path(w, h.front);
+  const routes = (h.streetRoutes ? h.streetRoutes.map((r) => r[0]!) : h.ways)
+    .map((w, k) => {
+      const p = h.streetRoutes ? h.streetRoutes[k]!.map((q) => ({ ...q })) : h.path(w, h.front);
       if (!p || p.length < 2) return null;
       const pts = [{ ...w }, ...p.slice(1), { ...h.inside }];
       return { from: w, pts, ms: pathMs(pts) };
@@ -109,7 +112,8 @@ export function createTavernWalk(h: TavernWalkHooks): TavernWalk3d {
     const s = free();
     if (!s) return;
     const r = routes[(wayIndex(id, routes.length) + 1) % routes.length]!;
-    const p = h.path(h.front, r.from);
+    // W1c: on the street a leaver walks its way back out (down the Tapstraat, or out through the Tappoort).
+    const p = h.streetRoutes ? r.pts.slice(0, -1).reverse() : h.path(h.front, r.from);
     if (!p || p.length < 2) return;
     const pts = pathSlice([{ ...h.inside }, ...p], 0, TW_LEAVE_MAX_MS);
     if (pts.length < 2) return;

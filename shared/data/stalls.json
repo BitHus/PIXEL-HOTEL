@@ -863,8 +863,26 @@
           "exit": "east",
           "w": 2,
           "pts": [[48.4, 15], [56, 15], [60, 14.4]]
+        },
+        {
+          "id": "tap",
+          "exit": "tap",
+          "w": 2,
+          "pts": [[48.4, 4], [55, 3.2], [58, 5.6], [59, 10]]
         }
       ],
+      "tapstraat": {
+        "note": "W1b big world only (?world=big): Tap lane runs on past your door to the TAPPOORT, the Watch house turned gatehouse (the road passes under its south rows), out along road 'tap' to the land bridge (closed gate). street = the town part, fountain ring first, a point = cells (x, z); doorAt = the point in front of your tavern's door.",
+        "road": "tap",
+        "gateHouse": "Watch house",
+        "gateRows": [3, 4],
+        "street": [[28, 13], [31, 9], [34, 6.5], [36, 5.5], [38.5, 4], [48, 4]],
+        "doorAt": 3,
+        "moveProps": [
+          { "col": 39, "row": 3, "toCol": 39, "toRow": 2 },
+          { "col": 42, "row": 4, "toCol": 42, "toRow": 5 }
+        ]
+      },
       "buildings": [
         {
           "col": 0,

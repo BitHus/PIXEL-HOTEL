@@ -3,14 +3,16 @@ import { BUILD_CELL, SQUARE_H, SQUARE_W } from './config.ts';
 import { cellAt, isCellFree } from './nav.ts';
 import { liveSpaceDef, liveWalk } from './net/liveSpace.ts';
 import { squareArchRect, squareGrid, squarePath, squareRoom, squareScene, squareTavernArrival, TOWN } from './square.ts';
+import { TAPSTRAAT, tapGatePassage } from './tapstraat.ts';
 import { bigRoadIds, bigSquareSize, onRoadEnd, roadArrival, roadCells, roadEndMid, roadEndRect, roadLength, roadWalkable, TOWN_ROADS } from './townRoads.ts';
 
 const pathLen = (p: readonly { x: number; y: number }[]): number => p.slice(1).reduce((n, q, i) => n + Math.hypot(q.x - p[i]!.x, q.y - p[i]!.y), 0);
 
 describe('W1a town roads (open gates, ?world=big)', () => {
   it('every road leaves by a town exit, its first point at that exit', () => {
-    expect(TOWN_ROADS.map((r) => r.id).sort()).toEqual(['east', 'south', 'west']);
-    for (const r of TOWN_ROADS) {
+    expect(TOWN_ROADS.map((r) => r.id).sort()).toEqual(['east', 'south', 'tap', 'west']);
+    // W1b: 'tap' leaves by the Tappoort (big world only, no town exit; tapstraat.test.ts checks it starts where the street ends).
+    for (const r of TOWN_ROADS.filter((x) => x.id !== TAPSTRAAT.road)) {
       const e = TOWN.exits.find((x) => x.id === r.exit);
       expect(e, r.id).toBeDefined();
       expect(Math.hypot(r.pts[0]![0] - e!.col, r.pts[0]![1] - e!.row), r.id).toBeLessThanOrEqual(1);
@@ -21,7 +23,7 @@ describe('W1a town roads (open gates, ?world=big)', () => {
     expect(roadWalkable('south')).toBe(true);
     expect(roadWalkable('east')).toBe(true);
     expect(roadWalkable('west')).toBe(false);
-    expect(bigRoadIds().sort()).toEqual(['east', 'south']);
+    expect(bigRoadIds().sort()).toEqual(['east', 'south', 'tap']);
   });
 
   it('the walked roads run 11.5 to 20 cells out of the gate with a bend or a turn', () => {
@@ -49,9 +51,14 @@ describe('W1a town roads (open gates, ?world=big)', () => {
     const small = squareGrid(squareScene());
     const big = squareGrid(squareScene(true));
     const road = new Set(bigRoadIds().flatMap((id) => roadCells(id).map(([c, r]) => `${c},${r}`)));
+    // W1b: inside the town only the Tappoort's passage and the moved street props differ (tapstraat.test.ts checks those cells).
+    const gate = tapGatePassage(TOWN.buildings)!;
+    const moved = new Set(TAPSTRAAT.moveProps.flatMap((m) => [`${m.col},${m.row}`, `${m.toCol},${m.toRow}`]));
+    const under = (c: number, r: number): boolean => c >= gate.c0 && c <= gate.c1 && r >= gate.r0 && r <= gate.r1;
     for (let r = 0; r < big.rows; r++)
       for (let c = 0; c < big.cols; c++) {
         const free = isCellFree(big, c, r);
+        if (under(c, r) || moved.has(`${c},${r}`)) continue;
         if (c < SQUARE_W && r < SQUARE_H) expect(free, `${c},${r}`).toBe(isCellFree(small, c, r));
         else expect(free, `${c},${r}`).toBe(road.has(`${c},${r}`));
       }

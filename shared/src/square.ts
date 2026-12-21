@@ -27,6 +27,7 @@ import type { Facing, FurnitureItem, FurnitureType, Point, Rank, Rect } from './
 import { clothingCount } from './wardrobe.ts';
 import { TAILOR_GOODS, tailorPrice } from './tailorStall.ts';
 import { bigRoadIds, bigSquareSize, roadCells } from './townRoads.ts';
+import { tapBuildings, tapProps } from './tapstraat.ts';
 
 export type StallId = 'seed_barrow' | 'plank_peg' | 'hoop_stave' | 'chip_chisel' | 'loose_thread' | 'square_anvil' | 'odd_shelf' | 'parcel_counter' | 'hook_kettle' | 'tinker_rack' | 'bolt_bobbin';
 /** What a stall row is: the GameAPI buy it goes through follows from it (seeds = buySeeds, furniture = buyCatalog, ...). */
@@ -667,10 +668,11 @@ export function squareScene(big = false): SquareScene {
   for (const s of STALLS) add(stallUid(s.id), 'square_stall', s.cell.c, s.cell.r, 'down');
   data.square.items.forEach((s, i) => add(-3100 - i, s.typeId, s.col, s.row, s.facing as Facing));
   // TOWN MAP slice 1: the houses (blocking local pieces; never entered, only the tavern's door is a way in).
-  TOWN.buildings.forEach((b, i) => add(-3300 - i, b.typeId, b.col, b.row, 'down'));
+  // W1b (big only, tapstraat.ts): the Watch house keeps its north rows (the road passes under the Tappoort), the street props move aside.
+  (big ? tapBuildings(TOWN.buildings) : TOWN.buildings).forEach((b, i) => add(-3300 - i, b.typeId, b.col, b.row, 'down'));
   // TM6 TOWN CITY: the canal's open water (runs along the rows), the blocking street props and the stalls' side yards.
   waterRuns().forEach((x, i) => add(-3500 - i, waterTypeId(x.n), x.c, x.r, 'down'));
-  TOWN.props.forEach((p, i) => add(-3700 - i, propTypeId(p.w ?? 1, p.d ?? 1), p.col, p.row, 'down'));
+  (big ? tapProps(TOWN.props) : TOWN.props).forEach((p, i) => add(-3700 - i, propTypeId(p.w ?? 1, p.d ?? 1), p.col, p.row, 'down'));
   STALLS.forEach((s, i) => {
     const y = stallYard(s);
     if (y) add(-3900 - i, propTypeId(1, 2), y.c, y.r, 'down');
