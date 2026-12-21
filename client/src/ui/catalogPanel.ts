@@ -56,6 +56,8 @@ export interface CatalogOptions {
 export interface CatalogHooks {
   buyItem(typeId: string): void;
   buyStyle(kind: StyleKind, id: string): void;
+  /** TRY IT ON (3D): your room wears the style before you buy it; null = not in this room. */
+  tryStyle?(): ((kind: StyleKind, id: string) => void) | null;
   /** Asks first; the confirm panel offers 1 or a pack. */
   buySeeds(seed: SeedId): void;
   /** Asks first; the confirm panel offers 1 or a pack (step BG5). */

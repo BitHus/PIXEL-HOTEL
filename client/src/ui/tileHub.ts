@@ -139,6 +139,8 @@ export interface HubInfo {
   back?: (() => void) | null;
   /** The one action (Buy). `off` = shown greyed out with this label. */
   action?: { label: string; run(): void; off?: boolean } | null;
+  /** A quiet second choice between Back and the action ('Try it on'). */
+  second?: { label: string; run(): void } | null;
 }
 
 export interface HubInfoBar {
@@ -171,6 +173,12 @@ export function hubInfoBar(): HubInfoBar {
         back.type = 'button';
         back.addEventListener('click', info.back);
         acts.appendChild(back);
+      }
+      if (info.second) {
+        const second = el('button', 'btn hub-info-second', info.second.label);
+        second.type = 'button';
+        second.addEventListener('click', info.second.run);
+        acts.appendChild(second);
       }
       if (info.action) {
         const act = el('button', 'btn primary hub-info-act', info.action.label);

@@ -21,6 +21,7 @@ import { lightPoolPlan } from './shell/lightPoolPlan.ts';
 import { backWallsShow, freeYaw, itemPose3d, WALL_FACE, WALL_YAW, wallShows, wallSideOf } from './itemPose.ts';
 import { isRugType, rugLifts } from './rugStack.ts';
 import { liftWallDecor } from './wallLift.ts';
+import { wearsTrial, wornRoom, type StyleTrial } from '../build/styleTrial.ts';
 import { vaseSlideStarts, isTableProp, vaseOffsets } from '../tavern/vaseMotion.ts';
 
 /** Surface height when the models do not name one (world units). */
@@ -190,6 +191,8 @@ export class RoomView3d {
   private readonly batchTall = new THREE.Group();
   private readonly batchWall: Record<WallSide, THREE.Group> = { back: new THREE.Group(), front: new THREE.Group(), left: new THREE.Group(), right: new THREE.Group() };
   items: FurnitureItem[] = [];
+  /** TRY IT ON (build/styleTrial3d.ts): a style the building wears on this screen only; `room` always stays the stored room. */
+  private trial: StyleTrial | null = null;
   private rackOutfits = new Map<number, { look: AvatarLook; key: string }>();
 
   /** Local, ownership-checked outfits from the wardrobe. A model change must not signal a new inventory. */
@@ -236,12 +239,22 @@ export class RoomView3d {
     this.fadePending = false;
     this.fadeLast.x = Number.NaN;
     this.room = room;
-    this.world = buildWorld(room);
-    this.doors = buildDoors(room);
+    // A trial never follows into another room, and ends once the stored room wears it.
+    if (this.trial && (!sameRoom || wearsTrial(room, this.trial))) this.trial = null;
+    const worn = wornRoom(room, this.trial);
+    this.world = buildWorld(worn);
+    this.doors = buildDoors(worn);
     this.group.add(this.world.group, this.doors);
     this.setItems(items);
     this.repainted = sameRoom && this.shifts.size > 0;
     this.onWorldRebuilt?.(); // T13C-5: the new room's night look and sky (a cellar's dark backdrop) follow at once
+  }
+
+  /** TRY IT ON: draws this room with a style on, or as it is stored (null). */
+  setTrial(trial: StyleTrial | null): void {
+    if (trial === this.trial) return;
+    this.trial = trial;
+    this.setRoom(this.room, this.items);
   }
 
   /** Shows these items of the current room (only changed ones are rebuilt). Items of other rooms and the bag are kept for lookups only. */
@@ -327,7 +340,7 @@ export class RoomView3d {
     if (this.world.shellKey !== undefined && shellPlanKey(shellPlan(this.room, items)) !== this.world.shellKey) {
       this.group.remove(this.world.group);
       disposeGeometry(this.world.group);
-      this.world = buildWorld(this.room, items);
+      this.world = buildWorld(wornRoom(this.room, this.trial), items);
       this.group.add(this.world.group);
       this.onWorldRebuilt?.();
     }

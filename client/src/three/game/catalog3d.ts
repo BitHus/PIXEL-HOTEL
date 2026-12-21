@@ -27,6 +27,8 @@ import { askGoSquare, shopPacksOnly } from '../square/squareFlag.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import './shop3d.css';
+import { setupStyleTrial3d } from '../build/styleTrial3d.ts';
+import type { StyleTrial } from '../build/styleTrial.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { eventTopLineFor } from './eventTop.ts';
 
@@ -69,6 +71,8 @@ export interface Catalog3dHooks {
   refresh(): Promise<void>;
   /** A style went onto the room you are in (redraw it). */
   roomChanged(room: Room): void;
+  /** TRY IT ON: draws the room you are in with a style on (this screen only), or as it is stored (null). */
+  wear(trial: StyleTrial | null): void;
   startPlacing(typeId: string): boolean;
 }
 
@@ -344,6 +348,9 @@ export function setupCatalog3d(h: Catalog3dHooks) {
     };
   };
   const buys = makeBuys(direct);
+  // TRY IT ON (R21-HB-A): only from the Catalog, in a room of your own (a stall on the square has no room to dress).
+  const trial = setupStyleTrial3d({ api, ui, panels, room: h.room, gold: h.gold, canUseHere: h.canUseHere, wear: h.wear, buy: buys.buyStyle });
+  const hubHooks = { ...buys, tryStyle: () => (trial.canTry() ? trial.start : null) };
   // CS4 SHOP SHRINK (flag SHOP_PACKS_ONLY or ?packsonly=1, only with the square on): the Shop = Packs + Find it (which stall sells X).
   const packsOnly = shopPacksOnly();
   const squareOpts = packsOnly ? {
@@ -358,7 +365,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
   // UI-HUB (owner 4 Dec): the Catalog opens on a hub of picture tiles (ui/shopHubPanel.ts). The old tab view below is the fallback
   // (?shophub=0, or localStorage pb_shop_hub = 0) until the tester has seen the hub; delete that branch then.
   const catalog = shopHubEnabled()
-    ? createShopHubPanel(ui, buys, {
+    ? createShopHubPanel(ui, hubHooks, {
         ...squareOpts,
         // The season's stall tile shows while a season with an event runs (the Midwinter card owns the stall itself).
         season: () => {
@@ -387,6 +394,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
     stallBuys: (stall: StallId) => makeBuys(atStall(stall)),
     /** Redraws prices, tags and the purse (call after any wallet or room change). */
     refresh(p: Player, owned: Record<string, number>) {
+      trial.refresh();
       const draw = (): void =>
         catalog.refresh(p.wallet.gems, p.unlockedStyles, h.room(), { gems: p.wallet.gems, unlocked: ownedClothing(p), spares: wardrobeSpares(p), owned, placed });
       draw();
