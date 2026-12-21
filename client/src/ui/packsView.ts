@@ -55,7 +55,7 @@ export function packCard(pack: PackType, d: PacksData, hooks: PacksHooks): HTMLE
   const info = el('div', 'pack-info');
   info.append(
     el('div', 'catalog-name', pack.name),
-    el('div', 'catalog-sub', pack.pool === 'seeds' ? `${pack.rolls} random block seeds` : `${pack.rolls} things per pack`),
+    el('div', 'catalog-sub', pack.pool === 'seeds' ? `${pack.rolls} random block seeds` : pack.pool === 'blocks' ? `${pack.rolls} random blocks` : `${pack.rolls} things per pack`),
     priceTag(pack.gemPrice, d.gems, 'gems'),
   );
   const priceLine = samePriceLine(pack, moneyText);
@@ -139,7 +139,7 @@ export function spareCard(d: PacksData): HTMLElement {
 }
 
 /** Fills the Packs tab. */
-export function drawPacks(list: HTMLElement, d: PacksData, hooks: PacksHooks): void {
-  for (const pack of PACK_TYPES) list.appendChild(packCard(pack, d, hooks));
+export function drawPacks(list: HTMLElement, d: PacksData, hooks: PacksHooks, packs: readonly PackType[] = PACK_TYPES): void {
+  for (const pack of packs) list.appendChild(packCard(pack, d, hooks));
   list.appendChild(spareCard(d));
 }

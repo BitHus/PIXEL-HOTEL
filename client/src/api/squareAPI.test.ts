@@ -82,7 +82,7 @@ describe('GameAPI buyAtStall (CS4: the stall seam for P5)', () => {
 
   it('packs never go through it (they open with openPack and their card); an unknown thing is refused', async () => {
     const api = open(fresh(5000));
-    expect(await api.buyAtStall('parcel_counter', 'packs', 'basic_seeds')).toBeNull();
+    expect(await api.buyAtStall('seed_barrow', 'packs', 'basic_seeds')).toBeNull();
     expect(await api.buyAtStall('plank_peg', 'furniture', 'no_such_piece')).toBeNull();
     expect(api.snapshot().player.wallet.gems).toBe(5000);
   });

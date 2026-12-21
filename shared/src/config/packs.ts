@@ -4,8 +4,12 @@
  * Clothes Pack should be about an hour of play). The contents and the rank odds are in shared/data/packs.json.
  */
 export const PACKS = {
+  /** Shown as "Common Blocks pack" / "Common Seeds pack" since R21-PACK-1; the ids stay (saves count them in packsOpened). */
   random_blocks: { gemPrice: 320, rolls: 5 },
   basic_seeds: { gemPrice: 240, rolls: 5 },
+  /** R21-PACK-1: never a common roll; three times the common pack's price, like the clothes packs. */
+  rare_blocks: { gemPrice: 960, rolls: 3 },
+  rare_seeds: { gemPrice: 720, rolls: 3 },
   common_clothes: { gemPrice: 600, rolls: 3 },
   rare_clothes: { gemPrice: 1800, rolls: 3 },
 } as const;
@@ -18,6 +22,8 @@ export const PACK_POP_MS = 700;
 export const BALANCE_TARGETS = {
   /** The first (cheapest) pack is affordable within this many minutes of a new game (the first-run quest gems count). */
   firstPackMaxMin: 45,
+  /** R21-PACK-1: a Rare Blocks or Rare Seeds pack is a goal for later, not a first pack: at most this many hours of mixed play for a new player. */
+  rareMaterialPackMaxHours: 2,
   /** A Common Clothes Pack is about this many hours (1 -> 1.1 on 30 Nov: room blocks pay no gems now) of mixed play for a level 3 player. */
   commonClothesHours: 1.1,
   /** A Rare Clothes Pack is about this many hours (3 -> 3.5 on 30 Nov: room blocks pay no gems now) of mixed play for a level 3 player. */

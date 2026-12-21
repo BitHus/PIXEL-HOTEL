@@ -174,15 +174,11 @@ function parcel(t: THREE.Object3D, w: number, h: number, d: number, paper: Palet
   box(t, 0.025, h + 0.01, d + 0.01, string, x, y - 0.005, z, 0);
 }
 
-/** The Parcel Counter: the four parcels on the counter (a crate, a seed sack, two cloth bundles), a scale, a card stand; stacks on the shelf. */
+/** The Parcel Counter: the cloth bundles on the counter (R21-PACK-1: clothes packs only; blocks and seeds have their own stalls), a scale, a card stand; stacks on the shelf. */
 export function parcelGoods(t: THREE.Object3D): void {
-  // Random blocks: a little crate.
-  box(t, 0.28, 0.22, 0.24, 'oak', 0.34, TOP, FRONT, 0);
-  box(t, 0.3, 0.03, 0.26, 'walnut', 0.34, TOP + 0.12, FRONT, 0);
-  // Basic seeds: a tied sack.
-  cyl(t, 0.1, 0.13, 0.22, 'sand', 0.74, TOP, FRONT + 0.05, 8);
-  ball(t, 0.05, 'tan', 0.74, TOP + 0.25, FRONT + 0.05, 0);
-  // Clothes: two cloth bundles (common, rare).
+  // Clothes: cloth bundles, plain ones left (common), the fine ones right (rare).
+  parcel(t, 0.3, 0.14, 0.22, 'sky', 'cream', 0.36, TOP, FRONT);
+  parcel(t, 0.26, 0.12, 0.2, 'forest', 'cream', 0.76, TOP, FRONT + 0.03);
   parcel(t, 0.3, 0.14, 0.22, 'plum', 'gold', 2.2, TOP, FRONT);
   parcel(t, 0.26, 0.12, 0.2, 'gold', 'crimson', 2.62, TOP, FRONT + 0.03);
   // The odds board: every parcel's contents and odds are there to read. SQ 13 DEC: a small framed chalk slate on two feet (a thin cream

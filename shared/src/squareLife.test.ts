@@ -8,7 +8,7 @@ import { blockedWords } from './net/chatFilter.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import {
   frontTable, onSquareArch, onSquareHotelDoor, squareArrival, squareGrid, squareHotelArrival, squareHotelDoorRect, squarePath, squareScene,
-  STALL_IDS, stallGoods,
+  STALL_IDS, spotlightIds, stallGoods,
 } from './square.ts';
 import {
   folkNext, folkStops, lineFits, SQUARE_FOLK_MIN, SQUARE_LINES, squareBoard, squareDayOf, squareFolk, squareView, sellerCtx, sellerLine, type SellerCtx,
@@ -92,7 +92,7 @@ describe('square seller lines (CS2)', () => {
 describe('weekly front table (CS2, CQ3)', () => {
   it('one cycle shows every good of the stall; weeks differ; small stalls show everything', () => {
     for (const id of STALL_IDS) {
-      const goods = stallGoods(id).map((g) => g.id);
+      const goods = spotlightIds(id); // R21-PACK-1: packs have their own rows, never the front table
       if (goods.length <= SQUARE_FRONT_TABLE) {
         expect(frontTable(id, 1)).toEqual(goods);
         expect(frontTable(id, 2)).toEqual(goods);

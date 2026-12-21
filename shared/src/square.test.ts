@@ -10,7 +10,7 @@ import { allOpen } from './staging.ts';
 import { rectInsideFloor } from './room.ts';
 import {
   everythingForSale, frontTable, getStall, goodsPrice, isSquareRoomId, onSquareArch, squareArchRect, squareArrival, squareArrivalFor, squareArrivalSpots, squareGrid, squarePath, squareScene,
-  onSquareTavernDoor, squareLookup, squareTavernArrival, squareViewItems, STALL_D, STALL_IDS, STALL_W, stallFront, stallGoods, stallOfItem, stallOpen, stallRect, stallStock, stallWares, STALLS,
+  onSquareTavernDoor, squareLookup, squareTavernArrival, squareViewItems, STALL_D, STALL_IDS, STALL_W, stallFront, spotlightIds, stallGoods, stallOfItem, stallOpen, stallRect, stallStock, stallWares, STALLS,
 } from './square.ts';
 import { folkStops, squareView } from './squareLife.ts';
 import { planSit, seatSpots } from './seats.ts';
@@ -57,7 +57,10 @@ describe('castle square stalls (CS1)', () => {
     expect(stallOfItem('styles', 'floor:wood_planks')).toBe('chip_chisel');
     expect(stallOfItem('hats', 'straw_hat')).toBe('loose_thread');
     expect(stallOfItem('gear', 'health_potion')).toBe('square_anvil');
-    expect(stallOfItem('packs', 'basic_seeds')).toBe('parcel_counter');
+    // R21-PACK-1: block packs at the mason, seed packs at the seed barrow, clothes packs at the parcel counter.
+    for (const id of ['basic_seeds', 'rare_seeds']) expect(stallOfItem('packs', id), id).toBe('seed_barrow');
+    for (const id of ['random_blocks', 'rare_blocks']) expect(stallOfItem('packs', id), id).toBe('chip_chisel');
+    for (const id of ['common_clothes', 'rare_clothes']) expect(stallOfItem('packs', id), id).toBe('parcel_counter');
     // Owner 3 Dec: more stalls, the same catalog goods split by theme (dining, hardware, cloth); the carpenter keeps the rest.
     expect(stallOfItem('furniture', 'feast_long_table')).toBe('hook_kettle');
     expect(stallOfItem('furniture', 'hanging_lantern')).toBe('tinker_rack');
@@ -109,7 +112,7 @@ describe('castle square stalls (CS1)', () => {
   it('stall stock: names, prices, what you have and what you can afford', () => {
     const s = state();
     const rows = stallStock('seed_barrow', s);
-    expect(rows.map((r) => r.id)).toEqual(seedsForSale().map((c) => c.seed));
+    expect(rows.map((r) => r.id)).toEqual([...seedsForSale().map((c) => c.seed), 'basic_seeds', 'rare_seeds']);
     const turnip = rows.find((r) => r.id === 'turnip_seed')!;
     expect(turnip.name.length).toBeGreaterThan(0);
     expect(turnip.canAfford).toBe(s.player.wallet.gems >= turnip.price);
@@ -126,7 +129,10 @@ describe('castle square stalls (CS1)', () => {
   it('front table: a weekly spotlight of distinct goods, the same for every player', () => {
     for (const id of STALL_IDS) {
       const f = frontTable(id, 2900);
-      expect(f.length).toBe(Math.min(SQUARE_FRONT_TABLE, stallGoods(id).length));
+      const loose = spotlightIds(id);
+      if (id !== 'parcel_counter') expect(stallGoods(id).filter((g) => g.kind === 'packs').some((g) => loose.includes(g.id))).toBe(false);
+      expect(f.length).toBe(Math.min(SQUARE_FRONT_TABLE, loose.length));
+      for (const x of f) expect(loose).toContain(x);
       expect(new Set(f).size).toBe(f.length);
       expect(frontTable(id, 2900)).toEqual(f);
     }

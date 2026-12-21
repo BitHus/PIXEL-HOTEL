@@ -23,7 +23,9 @@ const GLOW = HUB
     { furniture: '#feae34', styles: '#c0cbdc', blocks: '#63c74d', seeds: '#63c74d', hats: '#0099db', first_buys: '#f77622' }
   : {
       random_blocks: '#feae34',
+      rare_blocks: '#c0cbdc',
       basic_seeds: '#63c74d',
+      rare_seeds: '#c0cbdc',
       common_clothes: '#0099db',
       rare_clothes: '#b55088',
     };

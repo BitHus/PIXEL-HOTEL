@@ -190,8 +190,16 @@ describe('pack timing targets (mixed play)', () => {
   it('the first (cheapest) pack is within the first-pack target for a new player, quest gems counted', () => {
     expect(hoursToAfford(cheapestPack, 'new') * 60).toBeLessThanOrEqual(BALANCE_TARGETS.firstPackMaxMin);
   });
-  it('even the dearest first-hour pack of blocks or seeds is within the target', () => {
-    for (const pack of PACK_TYPES.filter((p) => p.pool !== 'clothing')) expect(hoursToAfford(pack.gemPrice, 'new') * 60, pack.id).toBeLessThanOrEqual(BALANCE_TARGETS.firstPackMaxMin);
+  it('even the dearest common pack of blocks or seeds is within the first-pack target', () => {
+    for (const pack of PACK_TYPES.filter((p) => p.pool !== 'clothing' && p.rankWeights.common !== 0)) expect(hoursToAfford(pack.gemPrice, 'new') * 60, pack.id).toBeLessThanOrEqual(BALANCE_TARGETS.firstPackMaxMin);
+  });
+  it('R21-PACK-1: a rare pack of blocks or seeds is a goal after the first packs, still inside its own target for a new player', () => {
+    const rare = PACK_TYPES.filter((p) => p.pool !== 'clothing' && p.rankWeights.common === 0);
+    expect(rare.map((p) => p.id)).toEqual(['rare_blocks', 'rare_seeds']);
+    for (const pack of rare) {
+      expect(hoursToAfford(pack.gemPrice, 'new') * 60, pack.id).toBeGreaterThan(BALANCE_TARGETS.firstPackMaxMin);
+      expect(hoursToAfford(pack.gemPrice, 'new'), pack.id).toBeLessThanOrEqual(BALANCE_TARGETS.rareMaterialPackMaxHours);
+    }
   });
   it('a Common Clothes Pack is about an hour at level 3 (within 20 %)', () => {
     expect(hoursToAfford(PACKS.common_clothes.gemPrice, 'level3')).toBeCloseTo(BALANCE_TARGETS.commonClothesHours, 0);

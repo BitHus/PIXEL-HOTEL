@@ -5,7 +5,7 @@
     {
       "id": "seed_barrow",
       "sign": "The Seed Barrow",
-      "wares": "Seeds to plant",
+      "wares": "Seeds and seed packs",
       "awning": "green",
       "slice": 1,
       "seller": {
@@ -20,6 +20,13 @@
       "sells": [
         {
           "kind": "seeds"
+        },
+        {
+          "kind": "packs",
+          "ids": [
+            "basic_seeds",
+            "rare_seeds"
+          ]
         }
       ],
       "dress": {
@@ -128,7 +135,7 @@
     {
       "id": "chip_chisel",
       "sign": "Chip & Chisel",
-      "wares": "Blocks and finishes",
+      "wares": "Blocks, finishes and block packs",
       "awning": "slate",
       "slice": 3,
       "seller": {
@@ -146,6 +153,13 @@
         },
         {
           "kind": "styles"
+        },
+        {
+          "kind": "packs",
+          "ids": [
+            "random_blocks",
+            "rare_blocks"
+          ]
         }
       ],
       "fixed": [
@@ -285,7 +299,7 @@
     {
       "id": "parcel_counter",
       "sign": "The Parcel Counter",
-      "wares": "Packs to open",
+      "wares": "Clothes packs to open",
       "awning": "gold",
       "slice": 3,
       "seller": {
@@ -299,12 +313,14 @@
       },
       "sells": [
         {
-          "kind": "packs"
+          "kind": "packs",
+          "ids": [
+            "common_clothes",
+            "rare_clothes"
+          ]
         }
       ],
       "fixed": [
-        "basic_seeds",
-        "random_blocks",
         "common_clothes",
         "rare_clothes"
       ],

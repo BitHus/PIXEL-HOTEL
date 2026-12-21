@@ -449,8 +449,8 @@ function allOfKind(kind: GoodsKind): string[] {
 /** The ids one spec of a stall sells, in the catalog's shelf order. */
 function specIds(stall: StallId, spec: SellSpec): string[] {
   const all = allOfKind(spec.kind);
-  if (spec.kind !== 'furniture') return all;
   if (spec.ids) return spec.ids.filter((id) => all.includes(id));
+  if (spec.kind !== 'furniture') return all;
   const cats = spec.categories ?? [];
   return all.filter((id) => cats.includes(getFurnitureType(id).category) && (EXPLICIT.get(id) ?? stall) === stall);
 }
@@ -590,11 +590,18 @@ function frontCycle(id: StallId, ids: readonly string[], cycle: number): string[
     .map((o) => o.x);
 }
 
+/** The goods a weekly spotlight may pick (R21-PACK-1: loose goods only, a pack has its own rows; a stall with nothing but packs shows those). */
+export function spotlightIds(id: StallId): string[] {
+  const all = stallGoods(id);
+  const loose = all.filter((g) => g.kind !== 'packs');
+  return (loose.length > 0 ? loose : all).map((g) => g.id);
+}
+
 /** The FRONT TABLE of a week (CS2, owner CQ3: a weekly spotlight, the same for everyone, next week shown too): SQUARE_FRONT_TABLE goods of the
  * stall, a seeded rotation by week index where one cycle of ceil(n / 6) weeks shows every good at least once. A stall with 6 goods or fewer
  * shows all of them. Everything stays in the Everything list at its normal price: the front table is only a spotlight. */
 export function frontTable(id: StallId, week = 0): string[] {
-  const ids = stallGoods(id).map((g) => g.id);
+  const ids = spotlightIds(id);
   const k = SQUARE_FRONT_TABLE;
   if (ids.length <= k) return ids;
   const weeks = Math.ceil(ids.length / k);
@@ -621,7 +628,7 @@ export function fixedGoods(id: StallId): string[] {
 export function weeklyPick(id: StallId, week = 0): string | null {
   const fixed = fixedGoods(id);
   if (fixed.length === 0) return null;
-  const rest = stallGoods(id).map((g) => g.id).filter((x) => !fixed.includes(x));
+  const rest = spotlightIds(id).filter((x) => !fixed.includes(x));
   if (rest.length === 0) return null;
   const cycle = Math.floor(week / rest.length);
   return frontCycle(id, rest, cycle)[week - cycle * rest.length]!;

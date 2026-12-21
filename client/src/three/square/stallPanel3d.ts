@@ -4,7 +4,7 @@
 // prices and ledger reasons). Cards are the catalog's shop-card look; 44 px targets. No rules here.
 // CS3 (RESEARCH-NEXT-BUILDS-3DEC Q4): a stall with FIXED rows shows "Always here" + ONE "This week" row (next week named) + "Also here" (the
 // rest, so everything stays for sale); every kind buys through its catalog flow (blocks, styles, hats, the potion); The Square Anvil opens the
-// Forge tab of the Workshop and names the crypt key; The Parcel Counter shows the catalog's pack cards WITH the odds before buying.
+// Forge tab of the Workshop and names the crypt key; The Parcel Counter shows the clothes pack cards WITH the odds before buying; R21-PACK-1: block and seed packs sit at the mason and the seed barrow (packSection).
 // The soft day cap (stallCap.ts) shows a number only from SQUARE_CAP_SHOW_AT down; at 0 the card says "Back tomorrow".
 // CS4: a stall's buys may go through GameAPI.buyAtStall (hooks.buysAt). CS5 THE ODD SHELF: Pim's fixed claw cabinet + this week's shelf of
 // other stalls' goods (each card names its home stall; normal prices) + next week's names.
@@ -13,7 +13,8 @@ import { stylePreviewUrl } from '../../render/stylePaint.ts';
 import { el, textButton } from '../../ui/dom.ts';
 import { clothingIconUrl, furnitureIconUrl, materialIconUrl, potionIconUrl } from '../../ui/itemIcon.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
-import { drawPacks } from '../../ui/packsView.ts';
+import { drawPacks, packCard } from '../../ui/packsView.ts';
+import { packCoverUrl } from '../../ui/shopArt.ts';
 import { panelShell, priceTag } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { rankName, setRank } from '../../ui/rank.ts';
@@ -68,6 +69,8 @@ function iconOf(r: StallRow): string {
       return clothingIconUrl(r.id);
     case 'gear':
       return potionIconUrl(r.id as never);
+    case 'packs':
+      return packCoverUrl(r.id) ?? '';
     case 'styles': {
       const [kind, id] = r.id.split(':') as [StyleKind, string];
       return stylePreviewUrl(kind, id);
@@ -86,7 +89,7 @@ const NOTE: Record<StallId, string> = {
   loose_thread: 'Hats and clothes are counted: every copy is yours to wear or trade. Wear them from Menu, then Avatar.',
   square_anvil: 'Potions go with you into the dungeon and the mine.',
   odd_shelf: 'Goes into your bag. The claw cabinet stands in your tavern.',
-  parcel_counter: 'Every parcel shows what it may hold and the odds before you buy. Paid only with coins earned in play.',
+  parcel_counter: 'Clothes only: block packs are at the mason, seed packs at the seed barrow. Every parcel shows what it may hold and the odds before you buy. Paid only with coins earned in play.',
   hook_kettle: 'Goes into your bag. Tables and benches seat your guests; place them from Build mode.',
   tinker_rack: 'Goes into your bag. Lanterns and racks: place them from Build mode at home.',
   bolt_bobbin: 'Goes into your bag. Rugs, banners and curtains: place them from Build mode at home.',
@@ -96,6 +99,7 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
   const shell = panelShell(h.ui, 'stall-panel', 'Stall');
   let current: StallId | null = null;
   let query = '';
+  let openPackId: string | null = null; // R21-PACK-1: the pack row whose card (odds + Buy) is unfolded
   let visit = 0;
   // A held confirmation key must not activate the newly focused seed or return button.
   shell.el.addEventListener('keydown', e => {
@@ -136,12 +140,63 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
     else if (r.kind === 'styles') {
       const [kind, id] = r.id.split(':') as [StyleKind, string];
       await b.buyStyle(kind, id);
-    } else if (r.kind === 'packs') {
-      const p = PACK_TYPES.find((x) => x.id === r.id);
-      if (p) await h.buys.openPack(p);
     }
     // The panel may have been closed by the buy flow (first piece -> placing); else redraw the prices and counts.
     if (started === visit && current && h.panels.open === 'stall') await draw(r, source);
+  }
+
+  const packsOf = (v: StallView): PackType[] => v.rows.flatMap((r) => (r.kind === 'packs' ? PACK_TYPES.filter((p) => p.id === r.id) : []));
+  const buyPack = (p: PackType): void => {
+    const at = current;
+    void h.buys.openPack(p).then(() => (current === at && h.panels.open === 'stall' ? draw() : undefined));
+  };
+
+  /** SHOP VIEW 21 DEC: the rank odds stay on the card (the fairness rule); the long lists of every possible piece fold under one tap per rank,
+   * so a phone sees more than one parcel's price and Buy before it scrolls. */
+  function foldPieces(box: HTMLElement): void {
+    for (const row of box.querySelectorAll<HTMLElement>('.pack-odds-row')) {
+      const chips = row.querySelector<HTMLElement>('.pack-chips');
+      if (!chips) continue;
+      const more = el('details', 'pack-more');
+      more.append(el('summary', 'pack-more-sum', 'Show every piece'), ...Array.from(row.querySelectorAll<HTMLElement>(':scope > .pack-note')), chips);
+      row.append(more);
+    }
+  }
+
+  /** R21-PACK-1: the packs of a stall that also sells loose goods (blocks, seeds): one slim row per pack with its price; a tap unfolds the pack's
+   * own card under it. Only that card has the Buy button, so the odds are always seen before buying (CLAUDE.md 13). */
+  function packSection(v: StallView, gems: number): HTMLElement[] {
+    const packs = packsOf(v);
+    if (packs.length === 0) return [];
+    const rows = el('div', 'card-grid stall-pack-rows');
+    const box = el('div', 'stall-packs');
+    const fill = (): void => {
+      const pack = packs.find((p) => p.id === openPackId);
+      box.replaceChildren(...(pack ? [packCard(pack, { gems, unlocked: [], spares: {} }, { open: buyPack })] : []));
+      if (pack) foldPieces(box);
+      box.hidden = !pack;
+      rows.replaceChildren(...packs.map((p) => {
+        const on = p === pack;
+        const c = el('button', `shop-card stall-pack${gems < p.gemPrice ? ' poor' : ''}${on ? ' on' : ''}`);
+        c.type = 'button';
+        c.dataset.pack = p.id;
+        const icon = el('img', 'shop-card-icon');
+        icon.src = packCoverUrl(p.id) ?? '';
+        icon.alt = '';
+        icon.draggable = false;
+        c.append(icon, el('span', 'shop-card-name', p.name), priceTag(p.gemPrice, gems), el('span', 'shop-card-buy', on ? 'Close' : 'Odds'));
+        c.setAttribute('aria-expanded', String(on));
+        c.setAttribute('aria-label', `${p.name}, ${p.gemPrice} ${moneyWords()}, ${on ? 'close the card' : 'see the odds and buy'}`);
+        c.addEventListener('click', () => {
+          openPackId = on ? null : p.id;
+          fill();
+          rows.querySelector<HTMLButtonElement>(`[data-pack="${p.id}"]`)?.focus({ preventScroll: true });
+        });
+        return c;
+      }));
+    };
+    fill();
+    return [el('h3', 'stall-sub', 'Packs'), rows, box];
   }
 
   const grid = (rows: readonly StallRow[], gems: number, cls = ''): HTMLElement => {
@@ -202,16 +257,8 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
       // The catalog's own pack cards: every possible thing and the rank odds in percent, before buying (CLAUDE.md 13).
       const box = el('div', 'stall-packs');
       const w = (await h.wardrobe?.()) ?? { unlocked: [], spares: {} };
-      drawPacks(box, { gems, unlocked: w.unlocked, spares: w.spares }, { open: (p) => void h.buys.openPack(p).then(() => (current === v.id && h.panels.open === 'stall' ? draw() : undefined)) });
-      // SHOP VIEW 21 DEC: the rank odds stay on the card (the fairness rule); the long lists of every possible piece fold under one tap per rank,
-      // so a phone sees more than one parcel's price and Buy before it scrolls.
-      for (const row of box.querySelectorAll<HTMLElement>('.pack-odds-row')) {
-        const chips = row.querySelector<HTMLElement>('.pack-chips');
-        if (!chips) continue;
-        const more = el('details', 'pack-more');
-        more.append(el('summary', 'pack-more-sum', 'Show every piece'), ...Array.from(row.querySelectorAll<HTMLElement>(':scope > .pack-note')), chips);
-        row.append(more);
-      }
+      drawPacks(box, { gems, unlocked: w.unlocked, spares: w.spares }, { open: buyPack }, packsOf(v));
+      foldPieces(box);
       out.push(el('h3', 'stall-sub', 'Parcels'), box);
       return out;
     }
@@ -244,9 +291,12 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
   async function draw(picked?: StallRow, source?: HTMLButtonElement): Promise<void> {
     if (!current) return;
     const started = visit;
-    const v = await h.stall(current);
-    if (!v) return;
+    const all = await h.stall(current);
+    if (!all) return;
     const gems = h.gems();
+    // R21-PACK-1: packs have their own rows; the loose goods lists never hold them (the parcel counter shows only packs).
+    const v = all.opens === 'packs' ? all : { ...all, rows: all.rows.filter((r) => r.kind !== 'packs') };
+    const packs = all.opens === 'packs' ? [] : packSection(all, gems);
     shell.title.textContent = v.sign;
     const head = el('div', 'stall-head');
     const portrait = el('img', 'stall-portrait');
@@ -282,7 +332,7 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
       destination = back;
     }
     const note = el('p', 'panel-info stall-note', `${NOTE[v.id]} Prices are the same for everyone.`);
-    shell.body.replaceChildren(head, ...(box ? [box] : []), ...body, note);
+    shell.body.replaceChildren(head, ...packs, ...(box ? [box] : []), ...body, note);
     if (restore) {
       const card = shell.body.querySelector<HTMLButtonElement>(`${section} [data-seed="${picked.id}"]`);
       (destination ?? card)?.focus({ preventScroll: true });
@@ -294,6 +344,7 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
     shell.strip.replaceChildren();
     current = null;
     query = '';
+    openPackId = null;
   });
 
   return {
@@ -303,6 +354,7 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
       shell.strip.replaceChildren();
       current = id;
       query = '';
+      openPackId = null;
       shell.body.replaceChildren();
       h.panels.show('stall');
       await draw();

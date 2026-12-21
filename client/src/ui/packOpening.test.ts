@@ -25,7 +25,7 @@ describe('pack opening texts', () => {
       { kind: 'material', id: 'dirt', name: 'Dirt', rank: 'common', isNew: false, copies: 0 },
       { kind: 'material', id: 'clay', name: 'Clay', rank: 'common', isNew: false, copies: 0 },
     ];
-    expect(packToast(getPack('random_blocks')!, finds)).toEqual({ text: 'Random Blocks Pack: 2 things are in your bag.', wear: null });
+    expect(packToast(getPack('random_blocks')!, finds)).toEqual({ text: 'Common Blocks pack: 2 things are in your bag.', wear: null });
   });
 
   it('the burst takes the colour of the best rank', () => {
