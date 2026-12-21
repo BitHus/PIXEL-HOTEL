@@ -3,6 +3,7 @@
 // Usage: node e2e/tools/block-icon-bake.mjs [--live] [--soft=0.35] [port]   (needs `npx vite --port <port>` in client/; default 5393)
 //   always: art-src/ui-icons/r13-blocks/<id>-{32,48,64,128}.png (smooth renders; 32 = the shipped game file) + <id>-32p.png (Endesga 32 snapped,
 //           hard alpha, so the pixelated bag / hotbar shows clean flat faces and tools/check-palette.mjs passes)
+//   B0: also <id>-96.png; --live --size=96 ships that (smooth, shown with image-rendering auto: ui/smoothIcons.ts)
 //   --live: copies <id>-32.png (or with --snap <id>-32p.png) to client/src/assets/sprites/icons/<id>.png (same ids, 32 x 32: spriteAssets.test); the old files are kept
 //           once in art-src/ui-icons/old/r13/ (the sheet's 'old' column)
 import fs from 'fs';
@@ -12,7 +13,8 @@ import { PNG } from 'pngjs';
 
 const args = process.argv.slice(2);
 const live = args.includes('--live');
-const SHIP = args.includes("--snap") ? "32p" : "32"; // the file shipped as the game icon: the smooth render (default, D2) or the palette-snapped one
+const SIZE = (args.find((a) => a.startsWith('--size=')) ?? '--size=32').slice(7); // B0 (21 Dec): --size=96 ships the smooth 96 px icon (3 device px per css px)
+const SHIP = args.includes("--snap") ? "32p" : SIZE; // the file shipped as the game icon: the smooth render (default, D2) or the palette-snapped one
 const soft = (args.find((a) => a.startsWith('--soft=')) ?? '--soft=0.35').slice(7);
 const ids = (args.find((a) => a.startsWith('--ids=')) ?? '').slice(6); // D16: --ids=a,b bakes (and with --live ships) only those blocks
 const SHEET = (args.find((a) => a.startsWith('--sheet=')) ?? '--sheet=docs/art-sheets/block-icons-r1.png').slice(8);

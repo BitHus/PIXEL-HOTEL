@@ -119,8 +119,8 @@ export const QUEST_CARD_POP_MS = 120;
 export const GESTURE_MS = 280;
 
 // ---------- Ranks and the collection book (step 9e) ----------
-/** The colour of each rank (palette indices: grey-brown, blue, purple, gold): slot borders and names. */
-export const RANK_COLORS = { common: 5, rare: 16, ultra_rare: 27, legendary: 10 } as const;
+/** The colour of each rank (palette indices: grey-brown, silver, gold, magenta fallback for the rainbow; B0 21 Dec: one set everywhere): slot borders and names. */
+export const RANK_COLORS = { common: 5, rare: 20, ultra_rare: 10, legendary: 26 } as const;
 /** The base odds when a loot table rolls a rank (a table's rankMultiplier shifts them). */
 export const RANK_WEIGHTS = { common: 75, rare: 20, ultra_rare: 4.5, legendary: 0.5 } as const;
 /** The sparkle on the drop text of an ultra_rare or legendary drop lasts this long, ms (client only). */

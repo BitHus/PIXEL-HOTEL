@@ -7,7 +7,7 @@
 //   MOTES     a few particles near the avatar: embers rise, frost flakes drift, sparks twinkle (ultra rare and up; rare only a rare glint);
 //   HALO      a soft additive glow round its foot at night (ultra rare and up), in the RANK colour;
 //   BURST     a break throws rank-coloured sparks (rare 6, ultra rare 12, legendary 18).
-// RANK COLOURS in the world = the UI's slot colours (lantern.css --rank-*): rare sky, ultra rare orchid, legendary gold (cycling hue).
+// RANK COLOURS in the world = the UI's slot colours (lantern.css --rank-*): B0 (21 Dec): ONE set everywhere: rare silver, ultra rare gold, legendary rainbow (the base here is gold; its hue cycles).
 // RANK_COLORS (config, 2D borders) are their darker siblings navy / plum / gold. docs/NOTES.md RARE BLOCK LOOK.
 import { familyCell, formOf, getBlockType, isBlockId, type PaletteName, type Rank } from '@pixel-hotel/shared';
 import { BLOCK_LOOK_DATA } from './blockLooks.ts';
@@ -38,7 +38,7 @@ export interface RareFx {
 }
 
 /** The world rank colours (UI slot colours). */
-export const RARE_RANK_COLOR: Readonly<Record<Exclude<Rank, 'common'>, PaletteName>> = { rare: 'sky', ultra_rare: 'orchid', legendary: 'gold' };
+export const RARE_RANK_COLOR: Readonly<Record<Exclude<Rank, 'common'>, PaletteName>> = { rare: 'silver', ultra_rare: 'gold', legendary: 'gold' };
 const BURST: Readonly<Record<Exclude<Rank, 'common'>, number>> = { rare: 6, ultra_rare: 12, legendary: 18 };
 
 /** Hand-picked emblems for the rare+ blocks of today (blocks.json); a block added later falls back on its rank (rareFxOf). */

@@ -1,0 +1,20 @@
+/* B0: baked 96 px icons (data-hires, ui/smoothIcons.ts) are shown smooth; the rest of the UI keeps its crisp pixel look. */
+#ui img[data-hires] { image-rendering: auto !important; }
+
+/* B0: ONE set of rank colours (silver / gold / rainbow, shared RANK_COLORS): a legendary slot wears a slow rainbow ring (colour = rank, never alone: the pip stays). */
+#ui .slot.rank-legendary::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 2px;
+  background: linear-gradient(135deg, #ff4d4d, #ffb020, #f6e84a, #4ade80, #38bdf8, #a78bfa, #f472b6, #ff4d4d);
+  background-size: 300% 300%;
+  animation: b0-rainbow 6s linear infinite;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+@keyframes b0-rainbow { to { background-position: 300% 300%; } }
+@media (prefers-reduced-motion: reduce) { #ui .slot.rank-legendary::before { animation: none; } }
