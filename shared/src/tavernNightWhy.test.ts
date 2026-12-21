@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { getMaterialType } from './materials.ts';
 import { regularOf, REGULARS } from './regulars.ts';
 import { nightCard, noteNightRanOut, noteNightServed, noteNightUnhappy, startNight } from './tavernNight.ts';
-import { nightWhyLines } from './tavernNightWhy.ts';
+import { NIGHT_BEST_SOLD_MAX, nightBestSold, nightWhyLines } from './tavernNightWhy.ts';
 import { menuOffers } from './tavern.ts';
 import { withAle } from './tavernTest.ts';
 
@@ -55,6 +55,24 @@ describe('nightWhyLines', () => {
     const lines = nightWhyLines({ sold: { root_ale: 5 }, ranOut: [{ item: 'root_ale', where: 'tap' }], leftUnhappy: { wait: 2 }, regulars: [REGULARS[0]!.id] });
     expect(lines.map((l) => l.kind)).toEqual(['best', 'ran_out', 'unhappy', 'regulars']);
     for (const l of lines) expect(l.text.length).toBeLessThanOrEqual(90);
+  });
+});
+
+describe('nightBestSold (R21-TR-4)', () => {
+  it('most sold first, a tie by id, nothing for an empty night', () => {
+    expect(nightBestSold(undefined)).toEqual([]);
+    expect(nightBestSold({ root_ale: 0 })).toEqual([]);
+    expect(nightBestSold({ root_ale: 2, carrot_soup: 5, roasted_turnip: 2 })).toEqual([
+      { item: 'carrot_soup', count: 5 },
+      { item: 'roasted_turnip', count: 2 },
+      { item: 'root_ale', count: 2 },
+    ]);
+  });
+
+  it('shows at most four and skips an id the game does not know, without losing a place', () => {
+    const sold = { gone_drink: 99, root_ale: 5, carrot_soup: 4, roasted_turnip: 3, glowcap_tonic: 2, mistveil_soup: 1 };
+    expect(NIGHT_BEST_SOLD_MAX).toBe(4);
+    expect(nightBestSold(sold).map((b) => b.item)).toEqual(['root_ale', 'carrot_soup', 'roasted_turnip', 'glowcap_tonic']);
   });
 });
 
