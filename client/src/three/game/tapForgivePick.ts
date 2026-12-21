@@ -36,15 +36,17 @@ export function boxScreenRect(min: Vec3, max: Vec3, toScreen: (p: Vec3) => Point
 export type TapType = Pick<FurnitureType, 'servedFromBehind' | 'till' | 'taps' | 'stash' | 'cooks' | 'brews' | 'casks' | 'use' | 'seats'>;
 
 /** The state of a piece for a tap (null = a tap has no use for it: a plain table, a rug, a wall picture). Same mapping as 2D game/tapForgive.ts. */
-export function itemTapState(t: TapType, s: { ready?: boolean; pourWaiting?: boolean } = {}): InteractState | null {
+export function itemTapState(t: TapType, s: { ready?: boolean; pourWaiting?: boolean; needsLoad?: boolean } = {}): InteractState | null {
   if (t.cooks) return { kind: 'stove', ready: !!s.ready };
   if (t.brews) return { kind: 'barrel', ready: !!s.ready };
   if (t.casks) return { kind: 'cask' };
   if (t.stash) return { kind: 'stash' };
-  if (t.taps) return s.pourWaiting ? { kind: 'pour' } : { kind: 'taps' };
+  // MISCLICK 21 DEC: a stand with a dry / low slot is urgent, so a tap near it beats the register and bar pieces beside it.
+  if (t.taps) return s.pourWaiting ? { kind: 'pour' } : s.needsLoad ? { kind: 'taps', ready: true } : { kind: 'taps' };
   // SERVE 17 DEC (tester 17 Dec): open orders no longer make the bar URGENT: its big box swallowed taps on the tap stand, the barrel behind
   // it and the floor beside it (the Bar panel opened); the guests who order are urgent targets themselves.
-  if (t.servedFromBehind || t.till) return { kind: 'bar' };
+  if (t.till) return { kind: 'register' };
+  if (t.servedFromBehind) return { kind: 'bar' };
   if (t.seats.length > 0) return { kind: 'seat' };
   if (isUsable(t)) return { kind: 'use' };
   return null;

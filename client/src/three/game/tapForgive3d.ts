@@ -69,6 +69,7 @@ export function setupTapForgive3d(h: TapForgive3dHooks) {
       : itemTapState(getFurnitureType(item.typeId), {
       ready: ready?.get(item.uid) === 'ready',
       pourWaiting: h.pourWaiting?.() ?? false,
+      needsLoad: !!tv?.lowStock?.some((m) => m.kind === 'tap' && m.uid === item.uid),
     });
 
   /** Every usable thing on screen with its projected box and state. */
@@ -80,6 +81,8 @@ export function setupTapForgive3d(h: TapForgive3dHooks) {
     for (const item of h.view.items) {
       const state = stateOf(item, tv, ready);
       if (!state) continue;
+      // MISCLICK 21 DEC: the register is never pulled toward by forgiveness; it answers only an exact hit (the tap stand beside it stays safe).
+      if (getFurnitureType(item.typeId).till) continue;
       const m = h.view.model(item.uid);
       if (!m || !m.visible) continue;
       box.setFromObject(m);
