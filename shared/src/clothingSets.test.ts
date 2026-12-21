@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { CLOTHING, getClothing, SLOT_FIELD } from './clothing.ts';
-import { CLOTHING_SETS, setProgress, validateSets, wornSet } from './clothingSets.ts';
+import { CLOTHING_SETS, setNotice, setNoticeText, setProgress, validateSets, wornSet } from './clothingSets.ts';
 import { START_LOOK } from './config.ts';
 import type { AvatarLook } from './avatar.ts';
 
@@ -50,5 +50,32 @@ describe('EI-R2 outfit sets', () => {
         if (s) for (const id of s.pieces) expect(Object.values(look)).toContain(id);
       }),
     );
+  });
+});
+
+describe('R21-CLOTH set notice', () => {
+  const set = CLOTHING_SETS[0]!;
+  const [last, ...rest] = [...set.pieces].reverse();
+  it('says full set when the last piece goes on, with the set name and colour', () => {
+    const before = wear(rest);
+    const n = setNotice(before, wear(set.pieces), {});
+    expect(n?.kind).toBe('complete');
+    expect(setNoticeText(n!)).toContain(set.name);
+    expect(setNoticeText(n!)).toContain(set.color);
+    expect(last).toBeTruthy();
+  });
+  it('says undone when a piece comes off a complete set', () => {
+    const n = setNotice(wear(set.pieces), wear(set.pieces.slice(1)), {});
+    expect(n?.kind).toBe('broken');
+  });
+  it('names the one piece left, and whether it is owned', () => {
+    const some = set.pieces.slice(0, -1);
+    const gone = set.pieces[set.pieces.length - 1]!;
+    const n = setNotice(wear(some.slice(0, -1)), wear(some), { [gone]: 1 });
+    expect(n).toMatchObject({ kind: 'one_to_go', pieceId: gone, owned: true });
+    expect(setNoticeText(n!)).toContain('wear');
+  });
+  it('stays quiet for a change that moves no set closer', () => {
+    expect(setNotice(START_LOOK, START_LOOK, {})).toBeNull();
   });
 });

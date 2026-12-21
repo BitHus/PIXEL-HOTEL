@@ -1,3 +1,4 @@
+2026-12-21 [Clothing] Wardrobe: put on the last piece of an outfit set and the line says 'Full set' with its sparkle colour. Take one off and it says undone. One piece short names it, and whether you own it. No save change, looks only.
 2026-12-21 [Land] Seeds on your hotbar glow turquoise when they make something new with another seed in your bag. Tap one to see which seed it has not met yet; the glow then stops.
 2026-12-21 [Town] Each castle square stall panel now says in one line what it sells (Seeds to plant, Hats and clothes, Tools and gear ...) under the seller, so a hanging sign is understood without its title. New stalls.json field wares, pure stallWares(id), test in square.test.ts. No save, API or price change.
 2026-12-21 [Crypt] On the stairs card, see what a fall would cost before you choose Go deeper: items kept by opened chests and coins kept or lost. The guide hint now says a crypt run costs 10 gems, free below 10. No SAVE bump, no new action.
