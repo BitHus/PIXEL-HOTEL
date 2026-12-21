@@ -288,6 +288,7 @@ export * from './squareFestival.ts';
 export * from './townMap.ts';
 export * from './townPark.ts';
 export * from './townRoads.ts';
+export * from './tapstraat.ts';
 export * from './parkSeats.ts';
 export * from './townLook.ts';
 export * from './townLife.ts';

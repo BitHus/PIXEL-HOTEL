@@ -19,7 +19,7 @@
 import { keptLamps } from './lampKeep.ts';
 import * as THREE from 'three';
 import {
-  BUILD_CELL, SQUARE_H, SQUARE_W, canalCells, fountainRect, lampBanner, onPlaza, SQUARE_ARCH_COL, SQUARE_BOARD_CELL, SQUARE_HOTEL_DOOR, squareLookup, squareScene, TOWN, townFacades, type LampBanner, type PaletteName, type Room,
+  BIG_SQUARE_SHAPE, BUILD_CELL, SQUARE_H, SQUARE_W, TAPSTRAAT, canalCells, facadeLook, lineCells, tapBuildings, tapGatePassage, tapProps, fountainRect, lampBanner, onPlaza, SQUARE_ARCH_COL, SQUARE_BOARD_CELL, SQUARE_HOTEL_DOOR, squareLookup, squareScene, TOWN, townFacades, type LampBanner, type PaletteName, type Room,
 } from '@pixel-hotel/shared';
 import { box, cyl, hex, mat, reducedMotion, U } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
@@ -31,6 +31,7 @@ import { canalBed, canalBridges, canalGates, canalHole, canalPosts, wheelMount, 
 import { stepTownFade, townBlocks, type FadeBlock } from './townFade3d.ts';
 import { townGroundGeometry, townGroundTexture } from './townGround3d.ts';
 import { townProps } from './townProps3d.ts';
+import { buildTapstraat } from './tapstraat3d.ts';
 import { frustumOf, LONG, OUTSKIRTS, splitTown } from './squareQuadrants.ts';
 import { BoxCull, setTownCull } from './squareCull.ts';
 
@@ -216,7 +217,11 @@ export function buildSquareWorld(room: Room): World {
   const w = (cols * BUILD_CELL) / U;
   const h = (rows * BUILD_CELL) / U;
   const midX = w / 2;
-  const scene = squareScene();
+  // W1b (big only, shared tapstraat.ts): the Tapstraat runs on under the Tappoort (the Watch house keeps its north rows), two props move aside.
+  const big = room.shape === BIG_SQUARE_SHAPE;
+  const scene = squareScene(big);
+  const buildings = big ? tapBuildings(TOWN.buildings) : TOWN.buildings;
+  const tapGate = big ? tapGatePassage(TOWN.buildings) : null;
 
   // THE GROUND (TM6, townGround3d.ts): one mesh, the floor the taps hit: a texture of the district grounds, the bent streets and the
   // round plaza's rings, cut out where the canal's water lies.
@@ -228,7 +233,8 @@ export function buildSquareWorld(room: Room): World {
   // SQ6: autumn scatters its own fallen leaves when the festival brings none.
   const fallen = seasonTint().fallen;
   const leaves = (fest as { leaves?: PaletteName[] } | null)?.leaves ?? (fallen.length > 0 && !snowy ? fallen : undefined);
-  const groundMat = new THREE.MeshStandardMaterial({ map: townGroundTexture(cols, rows, { snow: snowy, ...(leaves ? { leaves } : {}) }), roughness: 0.95 });
+  const streets = big ? lineCells(TAPSTRAAT.street.slice(TAPSTRAAT.doorAt), 2) : null;
+  const groundMat = new THREE.MeshStandardMaterial({ map: townGroundTexture(cols, rows, { snow: snowy, ...(leaves ? { leaves } : {}), ...(streets ? { streets } : {}) }), roughness: 0.95 });
   groundMat.userData.ownTexture = true; // roomView frees it with the world
   const ground = new THREE.Mesh(townGroundGeometry(cols, rows, canalHole), groundMat);
   ground.receiveShadow = true;
@@ -242,6 +248,7 @@ export function buildSquareWorld(room: Room): World {
   // CS-1 TOWN WALL (townWall3d.ts, 18 Dec): the whole town wall (castle curtain, south wall with its gatehouse at the arch, side walls with
   // gate piers, interval and corner towers) in one ashlar look: the bodies are ONE textured mesh, the small pieces bake with the town.
   const sideExits = TOWN.exits.filter((x) => x.dir === 'left' || x.dir === 'right').map((x) => ({ dir: x.dir as 'left' | 'right', row: x.row }));
+  if (tapGate) sideExits.push({ dir: 'right', row: (tapGate.r0 + tapGate.r1 + 1) / 2 }); // W1b: the east wall opens behind the Tappoort
   const outCells = [...canalCells()].map((k) => k.split(',').map(Number) as [number, number]).filter(([, r]) => r === h - 1).map(([c]) => c);
   const wallMesh = buildTownWall(t, {
     w, h, northH: WALL_H, northGaps: castleWallGaps(front), sideExits, archL: SQUARE_ARCH_COL - 1, archR: SQUARE_ARCH_COL + 1,
@@ -265,7 +272,7 @@ export function buildSquareWorld(room: Room): World {
   canalGates(t, WALL_H, snowy);
   canalPosts(t);
   wheelMount(t);
-  townProps(t, snowy);
+  townProps(t, snowy, big ? tapProps(TOWN.props) : TOWN.props);
   const f = fountainRect();
   if (f) buildFountain(t, f, snowy);
   // ALL open water (the canal, the fountain's basin, bowl and falls) is ONE animated mesh; ice in a snowy festival is baked instead.
@@ -311,12 +318,13 @@ export function buildSquareWorld(room: Room): World {
   group.add(wallMesh);
   // TM7 REAL HOUSES (townHouses3d.ts): every BLOCK of houses is ONE baked mesh with its own material, culled on its own, and it fades
   // when one of its houses hides the avatar (townFade3d.ts). Lit windows go to the town's one glow mesh.
-  const looks = townFacades();
+  // W1b: the big world's gate house is shorter; its look is made from its own (shorter) footprint.
+  const looks = big ? buildings.map((b, i) => facadeLook(b, i)) : townFacades();
   const blocks: FadeBlock[] = [];
   const blockGlow: THREE.BufferGeometry[] = [];
-  for (const [id, list] of townBlocks(TOWN.buildings)) {
+  for (const [id, list] of townBlocks(buildings)) {
     const bt = new THREE.Group();
-    for (const i of list) houseFacade(bt, TOWN.buildings[i]!, looks[i]!, snowy, fest?.season === 'midwinter'); // BIG-TAV-3: the door wreath
+    for (const i of list) houseFacade(bt, buildings[i]!, looks[i]!, snowy, fest?.season === 'midwinter'); // BIG-TAV-3: the door wreath
     const bb = bakeParts(bt);
     freeTemplate(bt);
     if (bb.glow) blockGlow.push(bb.glow);
@@ -330,7 +338,24 @@ export function buildSquareWorld(room: Room): World {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     group.add(mesh);
-    blocks.push({ id, mesh, material, boxes: list.map((i) => houseBounds(TOWN.buildings[i]!)), v: 1, hiding: false });
+    blocks.push({ id, mesh, material, boxes: list.map((i) => houseBounds(buildings[i]!)), v: 1, hiding: false });
+  }
+  // W1b: the Tappoort, the road out to the land bridge and what stands along it: ONE baked mesh, big world only.
+  if (big) {
+    const tt = new THREE.Group();
+    buildTapstraat(tt, snowy);
+    const tb = bakeParts(tt);
+    freeTemplate(tt);
+    tb.glow?.dispose();
+    const geo = joinBaked(tb.solid.map((x) => x.geo));
+    if (geo) {
+      geo.computeBoundingSphere();
+      const tap = new THREE.Mesh(geo, bakedSolid);
+      tap.name = 'town-back-tapstraat';
+      tap.castShadow = true;
+      tap.receiveShadow = true;
+      group.add(tap);
+    }
   }
   const baked = bakeParts(t);
   freeTemplate(t);
