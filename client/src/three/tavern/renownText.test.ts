@@ -1,13 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { guestLimitLine, levelToast, rankUpText, renownBarLine, renownTitle } from './renownText.ts';
+import { guestLimitLine, levelToast, RAMP_START_TOAST, rankUpText, renownBarLine, renownTitle } from './renownText.ts';
 
 describe('renown texts', () => {
   it('shows actual capacity and announces only the increase, including a multi-level jump', () => {
-    expect(guestLimitLine({ guestBase: 2, renown: 0 }, 1)).toBe('Guest limit 2 at once. Level 2 adds one.');
-    expect(guestLimitLine({ guestBase: 9, renown: 1500 }, 7)).toBe('Guest limit 10 at once.');
-    expect(levelToast(1, 2, 0)).toBe('Level 2! +1 guest');
-    expect(levelToast(5, 8, 3)).toBe('Level 8! +2 guests, 3 skill points');
-    expect(levelToast(7, 8, 1)).toBe('Level 8! 1 skill point');
+    // Guest ramp off: the level rule of before.
+    expect(guestLimitLine({ guestBase: 2, renown: 0 }, 1, undefined, false, false)).toBe('Guest limit 2 at once. Level 2 adds one.');
+    expect(guestLimitLine({ guestBase: 9, renown: 1500 }, 7, undefined, false, false)).toBe('Guest limit 10 at once.');
+    expect(levelToast(1, 2, 0, false)).toBe('Level 2! +1 guest');
+    expect(levelToast(5, 8, 3, false)).toBe('Level 8! +2 guests, 3 skill points');
+    expect(levelToast(7, 8, 1, false)).toBe('Level 8! 1 skill point');
+  });
+
+  it('GUEST RAMP: the guest line names the next step, or the seats when they are the limit; level toasts only at 4, 7, 10', () => {
+    expect(guestLimitLine({ guestBase: 2, renown: 30 }, 1, 6)).toBe('Guest limit 2 at once. Next: rank Known door or level 4 adds one.');
+    expect(guestLimitLine({ guestBase: 3, renown: 150 }, 4, 6)).toBe('Guest limit 4 at once. Next: rank Warm stop or level 7 adds one.');
+    expect(guestLimitLine({ guestBase: 4, renown: 1500 }, 7, 6)).toBe('Guest limit 6 at once. Every seat is taken: add a table or stools for more guests.');
+    expect(guestLimitLine({ guestBase: 1, renown: 0 }, 1, 6, true)).toBe('Guest limit 1 at once. Serve your first guests and two may come at once.');
+    expect(guestLimitLine({ guestBase: 5, renown: 12000 }, 12, 20)).toBe('Guest limit 10 at once.');
+    expect(levelToast(1, 2, 0)).toBe('Level 2!');
+    expect(levelToast(3, 4, 1)).toBe('Level 4! One more guest at a time, 1 skill point');
+    expect(levelToast(3, 7, 0)).toBe('Level 7! 2 more guests at a time');
+    expect(RAMP_START_TOAST).toBe('Word is getting round: two guests at a time now.');
   });
 
   it('title and bar line', () => {
@@ -17,7 +30,7 @@ describe('renown texts', () => {
     expect(renownBarLine({ renown: 12400, next: null })).toBe('12,400 renown: the top rank');
   });
   it('the rank-up toast names the unlock', () => {
-    expect(rankUpText(3, 8)).toBe("Renown rank 3: Busy house! Guest limit 9, Gift: Regulars' tally board, Big tray: carry 5."); // D22
+    expect(rankUpText(3, 2)).toBe("Renown rank 3: Busy house! Guest limit 5, Gift: Regulars' tally board, Big tray: carry 5."); // D22
     expect(rankUpText(1, 8)).toContain('Commission board');
     expect(rankUpText(99, 8)).toBe('');
   });

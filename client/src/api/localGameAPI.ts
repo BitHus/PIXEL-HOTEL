@@ -126,6 +126,8 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   tavernGrid: NavGrid | null = null;
   /** TF: overrides config BAR_GUESTS_ENABLED for this API (tests that need table guests only). */
   barGuests: boolean | undefined = undefined;
+  /** GUEST RAMP: false = the guest rules of before (tests of other mechanics); undefined = GUEST_RAMP_ENABLED. */
+  guestRamp: boolean | undefined = undefined;
   clock = 0;
   /** A run loaded from a save waits for dungeonResume (the player taps Resume). */
   runPaused: boolean;

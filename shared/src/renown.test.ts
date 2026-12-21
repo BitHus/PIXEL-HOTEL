@@ -21,6 +21,8 @@ import {
   RENOWN_RANKS,
   seatTierOfGems,
   unlockLines,
+  rankGuestAdds,
+  guestLimitOf,
 } from './renown.ts';
 import { seededRng } from './rng.ts';
 import { guestMaxOf } from './skillRules.ts';
@@ -70,10 +72,25 @@ describe('renown: the ladder data (K1 slice 4)', () => {
     expect(rankSeats(1500)).toBe(1);
     expect(rankSeats(6999)).toBe(1);
     expect(rankSeats(7000)).toBe(2);
-    expect(unlockLines(3)).toEqual(["Guest limit 9", "Gift: Regulars' tally board", 'Big tray: carry 5']); // D22
-    expect(unlockLines(5)[0]).toBe('Guest limit 10');
-    expect(unlockLines(1)).toEqual(['Commission board']);
-    expect(unlockLines(2)).toEqual(['Gift: Keg pack', 'Weekly cravings chalkboard', 'Pitcher rounds: one pour serves a whole table']); // D22
+    // Guest ramp off: only the `seats` of ranks 3 and 5 count (the rule before 21 Dec).
+    expect(unlockLines(3, 8, false)).toEqual(["Guest limit 9", "Gift: Regulars' tally board", 'Big tray: carry 5']); // D22
+    expect(unlockLines(5, 8, false)[0]).toBe('Guest limit 10');
+    expect(unlockLines(1, 8, false)).toEqual(['Commission board']);
+    expect(unlockLines(2, 8, false)).toEqual(['Gift: Keg pack', 'Weekly cravings chalkboard', 'Pitcher rounds: one pour serves a whole table']); // D22
+  });
+
+  it('GUEST RAMP: rank cards count the guestStep of ranks 1, 2 and 4 (spec table: 3 at rank 1, 5 at rank 2 with level 4)', () => {
+    expect(unlockLines(1, 2, true)).toEqual(['Guest limit 3', 'Commission board']);
+    expect(unlockLines(2, 3, true)[0]).toBe('Guest limit 5'); // level 4 base 3: rank 1 + rank 2
+    expect(unlockLines(3, 4, true)[0]).toBe('Guest limit 7'); // level 7 base 4
+    expect(unlockLines(4, 4, true)[0]).toBe('Guest limit 8');
+    expect(unlockLines(5, 5, true)[0]).toBe('Guest limit 10'); // level 10 base 5
+    expect(unlockLines(6, 5, true)).not.toContain('Guest limit 11');
+    // While the first guests come one at a time (base 1) a card still speaks of the limit after them.
+    expect(unlockLines(1, 1, true)[0]).toBe('Guest limit 3');
+    expect(rankGuestAdds(600, true)).toBe(2);
+    expect(rankGuestAdds(600, false)).toBe(0);
+    expect(guestLimitOf({ guestBase: 2, renown: 150 }, true)).toBe(3);
   });
 
   it('guest limit with and without skills', () => {

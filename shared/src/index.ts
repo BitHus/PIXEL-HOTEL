@@ -161,6 +161,7 @@ export * from './signature.ts';
 export * from './queue.ts';
 export * from './tripLine.ts';
 export * from './renown.ts';
+export * from './guestRamp.ts';
 export * from './commissions.ts';
 export * from './tryNext.ts';
 export * from './claw.ts';

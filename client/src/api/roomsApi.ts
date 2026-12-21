@@ -62,6 +62,7 @@ import {
   type RoomState,
   ownedClothing,
 } from '@pixel-hotel/shared';
+import { tavernApi } from './tavernApi.ts';
 import { finitePoint } from './apiShared.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 
@@ -86,6 +87,7 @@ export const roomsApi = {
     const room = h.state.rooms.find((r) => r.id === roomId);
     if (!room) throw new Error(`no room ${roomId}`);
     if (h.state.currentRoomId !== roomId) h.commit({ ...h.state, currentRoomId: roomId });
+    tavernApi.settleOnEnter(h, roomId); // GUEST RAMP C: guests still walking up outside sit down at once
     h.debugRects = [];
     h.fish = null;
     h.walkState = h.doorWalk();
@@ -104,6 +106,7 @@ export const roomsApi = {
     const room = h.state.rooms.find((r) => r.id === trip.roomId);
     if (!room) return null;
     h.commit({ ...h.state, currentRoomId: trip.roomId });
+    tavernApi.settleOnEnter(h, trip.roomId); // GUEST RAMP C
     h.debugRects = [];
     const p = h.state.player;
     h.grid = h.buildGrid();

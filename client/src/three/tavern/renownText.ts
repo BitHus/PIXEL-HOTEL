@@ -1,15 +1,34 @@
 // K1 slice 4 THE RENOWN LADDER: the words of the Renown panel and the rank-up toast (pure, tested in renownText.test.ts). No rules: the numbers come from the GameAPI.
-import { guestBaseForLevel, guestLimitOf, RENOWN_RANKS, unlockLines, type RenownView } from '@pixel-hotel/shared';
+import { GUEST_RAMP_ENABLED, GUEST_RAMP_LEVELS, guestBaseForLevel, guestLimitOf, RENOWN_RANKS, unlockLines, type RenownView } from '@pixel-hotel/shared';
 
-export function guestLimitLine(v: Pick<RenownView, 'guestBase' | 'renown'>, level: number): string {
-  const cap = guestLimitOf(v);
-  return 'Guest limit ' + cap + (guestBaseForLevel(level + 1) > guestBaseForLevel(level) ? ' at once. Level ' + (level + 1) + ' adds one.' : ' at once.');
+/** GUEST RAMP: the toast when the first guests are served and the limit goes from one to two (shown once, when nobody is walking in). */
+export const RAMP_START_TOAST = 'Word is getting round: two guests at a time now.';
+
+/** The levels that add a guest between two levels (ramp: GUEST_RAMP_LEVELS; off: every level up to the cap). */
+const levelGuests = (previous: number, level: number, on: boolean): number =>
+  on ? GUEST_RAMP_LEVELS.filter((l) => l > previous && l <= level).length : guestBaseForLevel(level) - guestBaseForLevel(previous);
+
+/**
+ * The Renown panel's guest line, e.g. "Guest limit 3 at once. Next: rank Warm stop or level 4 adds one." When the seats are the
+ * limit it says so ("Every seat is taken: ..."): buying a table only helps then. seats = the tavern's guest seats (absent = unknown);
+ * learning = the first guests are still coming one at a time (firstGuestsPatient).
+ */
+export function guestLimitLine(v: Pick<RenownView, 'guestBase' | 'renown'>, level: number, seats?: number, learning = false, on = GUEST_RAMP_ENABLED): string {
+  const cap = guestLimitOf(v, on);
+  if (!on) return 'Guest limit ' + cap + (guestBaseForLevel(level + 1) > guestBaseForLevel(level) ? ' at once. Level ' + (level + 1) + ' adds one.' : ' at once.');
+  if (seats !== undefined && seats < cap) return `Guest limit ${seats} at once. Every seat is taken: add a table or stools for more guests.`;
+  if (learning) return `Guest limit ${cap} at once. Serve your first guests and two may come at once.`;
+  const rank = RENOWN_RANKS.find((k) => k.renown > v.renown && ((k.seats ?? 0) + (k.guestStep ?? 0)) > 0);
+  const lv = GUEST_RAMP_LEVELS.find((l) => l > level);
+  const next = [rank ? `rank ${rank.name}` : '', lv !== undefined ? `level ${lv}` : ''].filter(Boolean).join(' or ');
+  return `Guest limit ${cap} at once.` + (next ? ` Next: ${next} adds one.` : '');
 }
 
-export function levelToast(previous: number, level: number, points: number): string {
-  const extra = guestBaseForLevel(level) - guestBaseForLevel(previous);
-  return 'Level ' + level + '!' + (extra > 0 ? ' +' + extra + ' guest' + (extra === 1 ? '' : 's') : '') +
-    (points > 0 ? (extra > 0 ? ', ' : ' ') + points + ' skill point' + (points === 1 ? '' : 's') : '');
+/** The level-up toast, e.g. "Level 4! One more guest at a time, 1 skill point". */
+export function levelToast(previous: number, level: number, points: number, on = GUEST_RAMP_ENABLED): string {
+  const extra = levelGuests(previous, level, on);
+  const guests = extra <= 0 ? '' : on ? (extra === 1 ? ' One more guest at a time' : ` ${extra} more guests at a time`) : ' +' + extra + ' guest' + (extra === 1 ? '' : 's');
+  return 'Level ' + level + '!' + guests + (points > 0 ? (extra > 0 ? ', ' : ' ') + points + ' skill point' + (points === 1 ? '' : 's') : '');
 }
 
 /** The head line, e.g. "Rank 2: Warm stop" (before rank 1: "New tavern"). */

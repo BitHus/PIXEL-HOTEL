@@ -10,7 +10,7 @@ import { guestLook3d } from '../people/guestDress3d.ts';
 import type { RoadTavern } from '../realm/roadFolkPlan.ts';
 import { townLook3d } from './townDress3d.ts';
 import { cullDolls } from './squareQuadrants.ts';
-import { guestWalkNow, pathMs, peekGapMs, peekWho, TW_PEEK_HEAR_PX, TW_PEEK_READ_MS, TW_WALK_PX_S, TW_WALKERS_MAX, wayIndex } from './tavernWalk.ts';
+import { guestWalkNow, leaversOf, outsideMaxFor, pathMs, pathSlice, peekGapMs, peekWho, TW_LEAVE_MAX_MS, TW_OUTSIDE_MAX, TW_PEEK_HEAR_PX, TW_PEEK_READ_MS, TW_WALK_PX_S, wayIndex } from './tavernWalk.ts';
 
 export interface TavernWalkHooks {
   group: THREE.Object3D;
@@ -27,13 +27,15 @@ export interface TavernWalkHooks {
   reduced(): boolean;
   /** The visit's seed (the day). */
   seed: number;
+  /** GUEST RAMP D: how many tavern figures may be out at once (default: 4, 3 on a phone-wide screen). */
+  outsideMax?(): number;
 }
 
 export interface TavernWalk3d {
   /** The pool's dolls (for the merged contact shadows; hidden ones leave none). */
   readonly dolls: Character[];
   /** e2e / debug: what the pool does now. */
-  state(): { walking: number[]; peeking: boolean };
+  state(): { walking: number[]; leaving: number[]; peeking: boolean };
   update(dt: number, t: number): void;
   dispose(): void;
 }
@@ -49,6 +51,10 @@ interface Slot {
   id: number;
   way: number;
   line: string;
+  /** ms of the way in already behind a guest walker (GUEST RAMP D: the clock restarted short). */
+  skip: number;
+  /** A guest walking away from your tavern (GUEST RAMP D). */
+  leaver: boolean;
 }
 
 export function createTavernWalk(h: TavernWalkHooks): TavernWalk3d {
@@ -62,14 +68,20 @@ export function createTavernWalk(h: TavernWalkHooks): TavernWalk3d {
     })
     .filter((r): r is { from: Point; pts: Point[]; ms: number } => r !== null);
   const slots: Slot[] = [];
-  for (let k = 0; k < TW_WALKERS_MAX + 1; k++) {
+  for (let k = 0; k < TW_OUTSIDE_MAX; k++) {
     const c = new Character(guestLook3d(guestLook(1 + k)), { ...h.front }, TW_WALK_PX_S, 950 + k);
     c.root.traverse((o) => void (o.castShadow = false));
     c.root.visible = false;
     h.group.add(c.root);
     cullDolls(c.root);
-    slots.push({ c, mode: 'idle', t: 0, id: 0, way: 0, line: '' });
+    slots.push({ c, mode: 'idle', t: 0, id: 0, way: 0, line: '', skip: 0, leaver: false });
   }
+  /** A free doll, only while fewer than the cap are out (full = the walker is skipped; the guest is simply inside). */
+  const free = (): Slot | undefined => {
+    const max = h.outsideMax?.() ?? outsideMaxFor(typeof innerWidth === 'number' ? innerWidth : 1024);
+    return slots.filter((x) => x.mode !== 'idle').length < max ? slots.find((x) => x.mode === 'idle') : undefined;
+  };
+  let leavingBefore: number[] | null = null;
   let sentId: number | null = null;
   let decideT = 0;
   let peekN = 0;
@@ -79,18 +91,36 @@ export function createTavernWalk(h: TavernWalkHooks): TavernWalk3d {
     s.c.stop();
     s.c.root.visible = false;
     s.mode = 'idle';
+    s.leaver = false;
   };
   const setOut = (s: Slot): void => {
     const r = routes[s.way];
     if (!r) return hide(s);
-    s.c.pos = { ...r.from };
+    const pts = pathSlice(r.pts, s.skip);
+    if (pts.length < 2) return hide(s);
+    s.c.pos = { ...pts[0]! };
     s.c.root.visible = true;
     s.mode = 'walk';
     // A guest: in through the door, then gone (the guest is inside the tavern now).
-    s.c.walk(
-      r.pts.map((p) => ({ ...p })),
-      () => hide(s),
-    );
+    s.c.walk(pts, () => hide(s));
+  };
+  /** GUEST RAMP D: a guest who just left your tavern steps out of the door and walks off towards a way out of town (at most TW_LEAVE_MAX_MS). */
+  const walkOff = (id: number): void => {
+    const s = free();
+    if (!s) return;
+    const r = routes[(wayIndex(id, routes.length) + 1) % routes.length]!;
+    const p = h.path(h.front, r.from);
+    if (!p || p.length < 2) return;
+    const pts = pathSlice([{ ...h.inside }, ...p], 0, TW_LEAVE_MAX_MS);
+    if (pts.length < 2) return;
+    s.id = id;
+    s.line = '';
+    s.leaver = true;
+    s.c.setLook(guestLook3d(guestLook(id)));
+    s.c.pos = { ...pts[0]! };
+    s.c.root.visible = true;
+    s.mode = 'out';
+    s.c.walk(pts, () => hide(s));
   };
   /** A passer-by at the closed door: reads the sign, shrugs, says its line when you are near. */
   const readSign = (s: Slot): void => {
@@ -111,17 +141,24 @@ export function createTavernWalk(h: TavernWalkHooks): TavernWalk3d {
     if (routes.length === 0) return;
     const t = h.tavern();
     if (!t) return;
+    // GUEST RAMP D: guests gone from the 'on their way out' list since the last reading walk off on the square.
+    if (t.leaving) {
+      if (leavingBefore) for (const id of leaversOf(leavingBefore, t.leaving)) walkOff(id);
+      leavingBefore = t.leaving;
+    }
     if (t.open && t.arrival) {
       const way = wayIndex(t.arrival.nextId, routes.length);
       const go = guestWalkNow(h.seed, t, routes[way]!.ms, sentId);
       if (!go) return;
       sentId = t.arrival.nextId;
       go.ids.forEach((id, k) => {
-        const s = slots.find((x) => x.mode === 'idle');
+        const s = free();
         if (!s) return;
         s.id = id;
         s.way = way;
         s.line = '';
+        s.leaver = false;
+        s.skip = go.skipMs;
         s.c.setLook(guestLook3d(guestLook(id)));
         s.mode = 'wait';
         s.t = go.delays[k]!;
@@ -131,7 +168,7 @@ export function createTavernWalk(h: TavernWalkHooks): TavernWalk3d {
     if (t.open) return;
     // CLOSED: a passer-by now and then (one at a time).
     if (peekIn > 0 || slots.some((x) => x.line !== '' && x.mode !== 'idle')) return;
-    const s = slots.find((x) => x.mode === 'idle');
+    const s = free();
     if (!s) return;
     const who = peekWho(h.seed, peekN);
     s.id = who.look;
@@ -153,7 +190,7 @@ export function createTavernWalk(h: TavernWalkHooks): TavernWalk3d {
 
   return {
     dolls: slots.map((s) => s.c),
-    state: () => ({ walking: slots.filter((s) => s.line === '' && s.mode === 'walk').map((s) => s.id), peeking: slots.some((s) => s.line !== '' && s.mode !== 'idle') }),
+    state: () => ({ walking: slots.filter((s) => s.line === '' && s.mode === 'walk').map((s) => s.id), leaving: slots.filter((s) => s.leaver).map((s) => s.id), peeking: slots.some((s) => s.line !== '' && s.mode !== 'idle') }),
     update(dt, t) {
       const ms = dt * 1000;
       peekIn -= ms;

@@ -295,8 +295,8 @@ function withTavern(state: GameState, tavern: Partial<TavernState>): GameState {
 }
 
 /** ms between groups of guests: GUEST_BASE_INTERVAL_MS * 100 / (100 + appeal). */
-export function guestIntervalMs(appeal: number): number {
-  return (GUEST_BASE_INTERVAL_MS * CUSTOMER_APPEAL_BASE) / (CUSTOMER_APPEAL_BASE + appeal);
+export function guestIntervalMs(appeal: number, baseMs = GUEST_BASE_INTERVAL_MS): number {
+  return (baseMs * CUSTOMER_APPEAL_BASE) / (CUSTOMER_APPEAL_BASE + appeal);
 }
 
 // ---------- The menu ----------

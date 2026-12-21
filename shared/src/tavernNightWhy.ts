@@ -45,7 +45,8 @@ const WHY_TEXT: Record<UnhappyWhy, { what: string; tip: string; fix?: NightFix }
   wait: { what: 'waited too long', tip: 'serve the longest wait first' },
   seat: { what: 'found no free seat', tip: 'add a table or stools', fix: 'add_seats' },
   stock: { what: 'found nothing in stock', tip: 'refill taps and stash', fix: 'refill_taps' },
-  price: { what: 'thought it too dear', tip: 'check the menu', fix: 'menu' },
+  // GUEST RAMP (21 Dec, tolerance option A): every guest orders now, so only an old night card still carries this line; no menu button (no price to set, L21).
+  price: { what: 'thought it too dear', tip: 'every guest orders now' },
 };
 
 export function nightWhyLines(n: NightWhyInput): NightWhyLine[] {

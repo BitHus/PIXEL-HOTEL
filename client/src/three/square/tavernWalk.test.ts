@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { RoadTavern } from '../realm/roadFolkPlan.ts';
-import { guestWalkNow, pathMs, peekGapMs, peekWho, TW_LATE_MAX_MS, TW_PEEK_FIRST_MS, TW_PEEK_GAP_MS, TW_PEEK_LINES, TW_WALK_MAX_MS, TW_WALK_PX_S, TW_WALKERS_MAX, wayIndex } from './tavernWalk.ts';
+import { guestWalkNow, leaversOf, outsideMaxFor, pathMs, pathSlice, peekGapMs, peekWho, TW_LATE_MAX_MS, TW_OUTSIDE_MAX, TW_OUTSIDE_MAX_PHONE, TW_SHOW_MIN_MS, TW_PEEK_FIRST_MS, TW_PEEK_GAP_MS, TW_PEEK_LINES, TW_WALK_MAX_MS, TW_WALK_PX_S, TW_WALKERS_MAX, wayIndex } from './tavernWalk.ts';
 
 const open = (inMs: number, nextId = -5, room = 3): RoadTavern => ({ open: true, arrival: { inMs, nextId }, room });
 
@@ -13,13 +13,38 @@ describe('TW-NPC guests on the square (a picture of the tavern timer)', () => {
     expect(guestWalkNow(1, { open: true, arrival: null, room: 3 }, 10_000, null)).toBeNull();
   });
 
-  it('starts when the timer is down to the walk, never early, never long after, never twice', () => {
+  it('starts when the timer is down to the walk, never early, never twice', () => {
     expect(guestWalkNow(1, open(20_000), 10_000, null)).toBeNull();
     const go = guestWalkNow(1, open(10_000), 10_000, null);
     expect(go).not.toBeNull();
     expect(go!.ids[0]).toBe(-5);
+    expect(go!.skipMs).toBe(0);
     expect(guestWalkNow(1, open(10_000), 10_000, -5)).toBeNull();
-    expect(guestWalkNow(1, open(10_000 - TW_LATE_MAX_MS - 1), 10_000, null)).toBeNull();
+  });
+
+  it('GUEST RAMP D: a clock restarted at the 8 s lead still shows the walker part way along; a clock parked at 0 shows nobody', () => {
+    const go = guestWalkNow(1, open(8_000), 20_000, null);
+    expect(go).not.toBeNull();
+    expect(go!.skipMs).toBe(20_000 - TW_LATE_MAX_MS - 8_000); // it reaches the door as before: at most TW_LATE_MAX_MS after the guest is in
+    expect(guestWalkNow(1, open(0), 20_000, null)).toBeNull();
+    expect(guestWalkNow(1, open(TW_SHOW_MIN_MS - 1), 20_000, null)).toBeNull();
+    expect(guestWalkNow(1, open(-300), 20_000, null)).toBeNull(); // a parked clock counted down since the reading
+  });
+
+  it('GUEST RAMP D: leavers are the ids gone from the way-out list; at most 4 figures out, 3 on a phone', () => {
+    expect(leaversOf([-3, -4, -5], [-5, -6])).toEqual([-3, -4]);
+    expect(leaversOf([], [-1])).toEqual([]);
+    expect(outsideMaxFor(360)).toBe(TW_OUTSIDE_MAX_PHONE);
+    expect(outsideMaxFor(1280)).toBe(TW_OUTSIDE_MAX);
+    expect([TW_OUTSIDE_MAX, TW_OUTSIDE_MAX_PHONE]).toEqual([4, 3]);
+  });
+
+  it('pathSlice cuts a path by walking time (start part way, stop at a cap)', () => {
+    const path = [{ x: 0, y: 0 }, { x: TW_WALK_PX_S * 2, y: 0 }, { x: TW_WALK_PX_S * 2, y: TW_WALK_PX_S * 2 }];
+    expect(pathSlice(path, 1000)).toEqual([{ x: TW_WALK_PX_S, y: 0 }, { x: TW_WALK_PX_S * 2, y: 0 }, { x: TW_WALK_PX_S * 2, y: TW_WALK_PX_S * 2 }]);
+    expect(pathSlice(path, 0, 3000)).toEqual([{ x: 0, y: 0 }, { x: TW_WALK_PX_S * 2, y: 0 }, { x: TW_WALK_PX_S * 2, y: TW_WALK_PX_S }]);
+    expect(pathMs(pathSlice(path, 500, 2500))).toBeCloseTo(2000);
+    expect(pathSlice(path, 99_000)).toHaveLength(1);
   });
 
   it('a too long way shows nobody', () => {

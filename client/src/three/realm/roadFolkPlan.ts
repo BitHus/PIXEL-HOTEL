@@ -174,6 +174,8 @@ export interface RoadTavern {
   arrival: { inMs: number; nextId: number } | null;
   /** How many guests the rule could still let in now (0 = full, or enough open orders while the player is away). */
   room: number;
+  /** GUEST RAMP D: the ids of the guests on their way out now (the square walks them off once they are gone). Absent = unknown. */
+  leaving?: number[];
 }
 
 /** A walker on the road now. */
