@@ -27,7 +27,7 @@ export function shadowDistance(phase: 'wait' | 'bite' | 'reel' | 'done', waitMs:
   const k = clamp01(1 - waitMs / SHADOW_APPROACH_MS);
   const ease = k * k * (3 - 2 * k);
   const d = SHADOW_FAR + (SHADOW_NEAR - SHADOW_FAR) * ease;
-  return d * (1 - 0.6 * clamp01(nibble));
+  return d * (1 - 0.35 * clamp01(nibble));
 }
 
 /** The shadow's opacity: faint while far, clear near the bobber (0.2 .. 0.55). */

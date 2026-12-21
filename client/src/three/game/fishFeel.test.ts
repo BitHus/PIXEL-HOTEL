@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CATCH_LEAP_MS, fightLeapNow, LEAP_GAP_MS, LEAP_GLOW, leapArc, lineHum, lineSag, ROD_MAX, ROD_MIN, rodKick, rodLoad, springStep, thrashSplash, type RodSpring,
+  BITE_DROP, bobberPose, NIBBLE_WOBBLE_MS, sagStep, waterRing, CATCH_LEAP_MS, fightLeapNow, LEAP_GAP_MS, LEAP_GLOW, leapArc, lineHum, lineSag, ROD_MAX, ROD_MIN, rodKick, rodLoad, springStep, thrashSplash, type RodSpring,
 } from './fishFeel.ts';
 
 const settle = (target: number, ms = 3000): RodSpring => {
@@ -66,6 +66,40 @@ describe('line', () => {
       expect(Math.abs(lineHum(1, 0.5, t))).toBeLessThanOrEqual(0.03);
     }
     expect(Math.max(...Array.from({ length: 50 }, (_, i) => Math.abs(lineHum(1, 0.5, i * 0.011))))).toBeGreaterThan(0.02);
+  });
+});
+
+describe('R21-FISH-2 a nibble never looks like the bite', () => {
+  const ages = Array.from({ length: 33 }, (_, i) => (i / 32) * NIBBLE_WOBBLE_MS);
+  it('the bobber stays afloat on a nibble and is gone at the bite, also without motion', () => {
+    for (const still of [false, true])
+      for (const a of ages) expect(bobberPose('nibble', a, 0, still).drop).toBeLessThan(BITE_DROP / 5);
+    // Gone from the first frame, stick and all (the model is 0.165 high), back up when the window closes.
+    expect(bobberPose('under', 1e9, 1).drop).toBeGreaterThan(0.165);
+    expect(bobberPose('under', 1e9, 0).drop).toBe(0);
+  });
+  it('the wobble starts and ends upright and outlives the rule pulse without a jump', () => {
+    expect(bobberPose('nibble', 0, 0).tilt).toBeCloseTo(0, 9);
+    expect(Math.abs(bobberPose('float', NIBBLE_WOBBLE_MS - 1, 0).tilt)).toBeLessThan(0.02);
+    expect(bobberPose('float', NIBBLE_WOBBLE_MS, 0)).toEqual({ drop: 0, tilt: 0 });
+  });
+  it('only the bite draws the line straight and bends the rod deep', () => {
+    expect(lineSag('nibble', 4)).toBeGreaterThan(lineSag('under', 4) * 5);
+    expect(rodLoad('under')).toBeGreaterThan(rodLoad('nibble') * 3);
+    expect(rodKick('bite')).toBeGreaterThan(rodKick('nibble') * 3);
+  });
+  it('the line eases into its belly and snaps tight on the bite', () => {
+    expect(sagStep(0.2, 0.1, 'nibble', 16)).toBeGreaterThan(0.18);
+    expect(sagStep(0.2, 0.01, 'under', 100)).toBeLessThan(0.02);
+    expect(sagStep(0.2, 0.1, 'float', 5000)).toBeCloseTo(0.1, 6);
+  });
+  it('the nibble ring stays small and faint, the wide ring is wide and bright', () => {
+    for (let ms = 0; ms <= 700; ms += 20) {
+      expect(waterRing('small', ms).scale).toBeLessThanOrEqual(1.7);
+      expect(waterRing('small', ms).opacity).toBeLessThanOrEqual(waterRing('wide', ms).opacity);
+    }
+    expect(waterRing('wide', 700)).toEqual({ scale: 4.5, opacity: 0 });
+    expect(waterRing('wide', 1e9).opacity).toBe(0);
   });
 });
 

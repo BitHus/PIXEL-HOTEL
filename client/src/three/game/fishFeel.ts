@@ -34,7 +34,7 @@ export type BobberLook = 'float' | 'nibble' | 'under' | 'reel' | 'none';
  *  in the reel a load that grows with the line strain (0..1); a heavy pull or a dive loads it a little more. */
 export function rodLoad(look: BobberLook, strain = 0, mood?: string): number {
   if (look === 'float') return 0.06;
-  if (look === 'nibble') return 0.2;
+  if (look === 'nibble') return 0.12;
   if (look === 'under') return 0.5;
   if (look === 'reel') return 0.3 + 0.5 * clamp01(strain) + (mood === 'pull' || mood === 'dive' ? 0.15 : 0);
   return 0;
@@ -45,7 +45,7 @@ export function rodLoad(look: BobberLook, strain = 0, mood?: string): number {
 export function rodKick(t: 'nibble' | 'bite' | 'hooked' | 'tug' | 'caught' | 'escaped'): number {
   switch (t) {
     case 'nibble':
-      return 2.5;
+      return 1.5;
     case 'bite':
       return 6;
     case 'hooked':
@@ -59,14 +59,44 @@ export function rodKick(t: 'nibble' | 'bite' | 'hooked' | 'tug' | 'caught' | 'es
   }
 }
 
-/** The line's sag (world units, at its middle): slack while waiting (more over a longer line), almost none on a nibble (the fish takes up
- *  the slack), taut in the bite, and in the reel the strain pulls it straight. */
+/** The line's sag (world units, at its middle): a small belly while waiting (more over a longer line), only a tick shallower on a nibble
+ *  (R21-FISH-2: a straight line means the real bite and nothing else), taut in the bite, and in the reel the strain pulls it straight. */
 export function lineSag(look: BobberLook, length: number, strain = 0): number {
-  if (look === 'float') return 0.06 + 0.05 * Math.max(0, length);
-  if (look === 'nibble') return 0.03;
+  const belly = 0.05 + 0.035 * Math.max(0, length);
+  if (look === 'float') return belly;
+  if (look === 'nibble') return belly * 0.75;
   if (look === 'under') return 0.01;
   if (look === 'reel') return 0.05 * (1 - clamp01(strain));
   return 0.1;
+}
+
+/** R21-FISH-2: the drawn sag eases to its target instead of jumping (a jumping belly read as a loose line): the bite and the reel snap it
+ *  tight, everything else settles softly. */
+export function sagStep(sag: number, target: number, look: BobberLook, dtMs: number): number {
+  const tau = look === 'under' || look === 'reel' ? 25 : 110;
+  return target + (sag - target) * Math.exp(-Math.max(0, dtMs) / tau);
+}
+
+/** R21-FISH-2 READABLE BITE: what the bobber does on the water. A NIBBLE = it stays afloat and only wobbles (one small dip and a sway,
+ *  back upright within NIBBLE_WOBBLE_MS); the BITE = it is gone, stick and all, and comes back up over the last quarter of the window.
+ *  `drop` = how far it sinks (model units, times the bobber's scale), `tilt` = radians. `still` = reduced motion: one lean, no sway. */
+export const NIBBLE_WOBBLE_MS = 320;
+export const NIBBLE_DROP = 0.025;
+export const BITE_DROP = 0.2;
+export function bobberPose(look: BobberLook, nibbleAgeMs: number, underFrac: number, still = false): { drop: number; tilt: number } {
+  if (look === 'under') return { drop: BITE_DROP * Math.min(1, Math.max(0, underFrac) * 4), tilt: 0 };
+  if (look === 'reel' || look === 'none' || nibbleAgeMs < 0 || nibbleAgeMs >= NIBBLE_WOBBLE_MS) return { drop: 0, tilt: 0 };
+  const k = nibbleAgeMs / NIBBLE_WOBBLE_MS;
+  const hump = Math.sin(k * Math.PI);
+  return { drop: NIBBLE_DROP * hump, tilt: still ? 0.2 * hump : 0.4 * Math.sin(k * Math.PI * 2) * (1 - 0.4 * k) };
+}
+
+/** R21-FISH-2: the ring on the water at `ageMs`: a nibble makes one small faint ring close to the bobber, the bite (and a landing) the
+ *  wide bright one. */
+export function waterRing(kind: 'small' | 'wide', ageMs: number): { scale: number; opacity: number } {
+  const ms = kind === 'small' ? 300 : 700;
+  const k = clamp01(ageMs / ms);
+  return kind === 'small' ? { scale: 1 + 0.7 * k, opacity: 0.4 * (1 - k) } : { scale: 1 + 3.5 * k, opacity: 0.8 * (1 - k) };
 }
 
 /** The line's hum: a small sideways standing wave at point k (0 = rod tip, 1 = bobber) that grows with the strain; zero below HUM_FROM. */
