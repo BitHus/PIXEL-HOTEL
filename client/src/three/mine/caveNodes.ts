@@ -14,6 +14,10 @@ import { cellHash } from './mineLayout.ts';
 const CRYSTALS: ReadonlySet<string> = new Set(['crystal', 'diamond']);
 /** Kinds that are plain rock or clods (no studs). */
 const PLAIN: ReadonlySet<string> = new Set(['stone', 'dirt', 'clay']);
+/** CAVES LOOK 22 DEC: the host rock of slate-based nodes (stone and the ores): the cave wall's warm grey, its lit and its dark face. */
+const HOST_ROCK = '#5a4e5c';
+const HOST_LIGHT = '#7a6872';
+const HOST_DARK = '#2e2638';
 
 function hashAt(x: number, y: number, z: number, salt: number): number {
   return cellHash(Math.round(x * 97) * 7919 + Math.round(y * 89) * 104729 + Math.round(z * 83) * 1299709, salt);
@@ -66,17 +70,20 @@ function studsGeometry(colour: string): THREE.BufferGeometry {
     [0.18, 0.78, 0.18, 0.11], [-0.2, 0.7, 0.14, 0.1], [0.02, 0.9, -0.12, 0.09], [0.26, 0.55, -0.2, 0.08], [-0.24, 0.6, -0.22, 0.09], [-0.02, 0.62, 0.34, 0.08],
   ];
   for (const [x, y, z, r] of spots) {
-    // MINE 10 Dec: studs a quarter bigger, so an ore rock reads as ore from the default zoom on a phone.
-    const g = new THREE.OctahedronGeometry(r * 1.25, 0);
+    // MINE 10 Dec: studs a quarter bigger. CAVES LOOK 22 DEC: the three on top are chunks (x 1.9), the rest x 1.5: the ore is the
+    // first thing you read on the rock at phone zoom, not a dusting of dots.
+    const g = new THREE.OctahedronGeometry(r * (y > 0.65 ? 1.9 : 1.5), 0);
     g.scale(1, 0.85, 1);
     g.rotateY(hashAt(x, y, z, 13) * 3);
     g.translate(x, y, z);
     parts.push(g);
   }
   const merged = mergeParts(parts);
-  const c = new THREE.Color(colour);
-  const hi = c.clone().lerp(new THREE.Color('#ffffff'), 0.35);
-  colourFaces(merged, (f, cy) => (cy > 0.7 || f % 3 === 0 ? hi : c));
+  // CAVES LOOK 22 DEC: the ore's own colour, held back (x 0.62) so the lantern does not bleach it to cream (copper read pink, coal
+  // grey); only the top facets take a small highlight. The colour it loses in the dark comes back from the studs' own glow.
+  const c = new THREE.Color(colour).multiplyScalar(0.62);
+  const hi = c.clone().lerp(new THREE.Color('#ffffff'), 0.14);
+  colourFaces(merged, (_f, cy) => (cy > 0.78 ? hi : c));
   return merged;
 }
 
@@ -129,11 +136,18 @@ export function nodeGeometry(kind: MineBlockId, look: BlockLook): THREE.BufferGe
   if (g) return g;
   if (CRYSTALS.has(kind)) g = crystalGeometry(hex(look.base), hex(look.detail));
   else {
-    const rock = rockGeometry(hex(look.base), hex(look.top), rampShade(hex(look.base), -0.5));
+    // CAVES LOOK 22 DEC: a slate host rock takes the cave wall's own warm grey (blue slate went olive under the lantern and every
+    // ore looked alike); a kind with its own host colour (mithril's navy) keeps it, that IS its tell.
+    const host = look.base === 'slate';
+    const rock = host ? rockGeometry(HOST_ROCK, HOST_LIGHT, HOST_DARK) : rockGeometry(hex(look.base), hex(look.top), rampShade(hex(look.base), -0.5));
     if (PLAIN.has(kind)) g = rock;
     else {
       const stud = studsGeometry(hex(look.detail));
       g = mergeColoured([rock, stud]);
+      // The studs carry aGlow 1 (the rock 0): nodeMaterial lets them shine by themselves, stronger for a rarer ore.
+      const glow = new Float32Array(g.attributes.position!.count);
+      glow.fill(1, rock.attributes.position!.count);
+      g.setAttribute('aGlow', new THREE.BufferAttribute(glow, 1));
     }
   }
   geos.set(kind, g);
@@ -165,8 +179,26 @@ export function nodeMaterial(kind: MineBlockId, look: BlockLook): THREE.MeshStan
   if (CRYSTALS.has(kind)) {
     m.emissive = new THREE.Color(hex(look.base));
     m.emissiveIntensity = Math.max(0.35, look.glow * 0.8);
-  }
+  } else if (!PLAIN.has(kind)) oreGlow(m, ORE_GLOW_BASE + look.glow * ORE_GLOW_PER);
   return m;
+}
+
+/** CAVES LOOK 22 DEC: an ore's studs shine a little by themselves, in their own colour (rock stays unlit), so ore reads at the edge of
+ *  the lantern light and a rarer ore (mineLooks.json glow) reads brighter. One shader patch, no extra mesh, light or draw call. */
+const ORE_GLOW_BASE = 0.2;
+const ORE_GLOW_PER = 1.1;
+function oreGlow(m: THREE.MeshStandardMaterial, k: number): void {
+  const u = { value: k };
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uOreGlow = u;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aGlow;\nvarying float vOreGlow;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vOreGlow = aGlow;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vOreGlow;\nuniform float uOreGlow;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * (vOreGlow * uOreGlow);');
+  };
+  m.customProgramCacheKey = () => 'mine-ore-glow';
 }
 
 // (WALLS 17 DEC: the cave rims are chunky rock walls now, drawn instanced in mineMap3d.ts updateRocks.)

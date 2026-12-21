@@ -85,22 +85,25 @@ function rimTop(look: BlockLook, src: THREE.CanvasTexture): THREE.CanvasTexture 
 /** RUN 3D-3 #4: the dug-out floor = dark packed earth and gravel, no brick or slab lines (so it never looks like the rock). */
 function caveFloorTexture(): THREE.CanvasTexture {
   return pixelTexture(32, (g, rnd) => {
-    g.fillStyle = '#3e2731';
+    // CAVES LOOK 22 DEC (R21-LOOK-W10): calm trodden earth. Broad soft patches in two near tones carry the texture; the old 136
+    // loose dots (rust squares most of all) made the walk area a red static under the lantern.
+    g.fillStyle = '#42302f';
     g.fillRect(0, 0, 32, 32);
     const dots = (c: string, n: number, w: number, h: number): void => {
       g.fillStyle = c;
       for (let i = 0; i < n; i++) g.fillRect(Math.floor(rnd() * 32), Math.floor(rnd() * 32), w, h);
     };
-    dots('#181425', 70, 2, 1);
-    dots('#262b44', 40, 1, 1);
-    dots('#733e39', 26, 2, 2);
+    for (let i = 0; i < 7; i++) dots('#3b2a2b', 1, 4 + Math.floor(rnd() * 5), 2 + Math.floor(rnd() * 2));
+    for (let i = 0; i < 6; i++) dots('#4a3632', 1, 3 + Math.floor(rnd() * 4), 1 + Math.floor(rnd() * 2));
+    dots('#2e2227', 14, 2, 1);
+    dots('#5a4038', 8, 1, 1);
     // Pebbles: a light top-left pixel on a dark one.
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 4; i++) {
       const x = Math.floor(rnd() * 30);
       const y = Math.floor(rnd() * 30);
-      g.fillStyle = '#181425';
+      g.fillStyle = '#241c22';
       g.fillRect(x, y + 1, 2, 1);
-      g.fillStyle = '#5a6988';
+      g.fillStyle = '#6e5a58';
       g.fillRect(x, y, 2, 1);
     }
   });
@@ -340,7 +343,7 @@ export class MineMap3d {
       if (wallAt(cell + cols)) walls++;
       // LOOK 21 DEC point 10: the floor a step lighter and warmer than the walls, a darker foot where it meets a wall (walk area readable without a lantern)
       const fl = (0.95 + ((cell * 7) % 5) * 0.025) * (1 - walls * 0.2) * 1.06;
-      this.floor.setColorAt(i, this.tint.setRGB(fl * 1.1, fl, fl * 0.88));
+      this.floor.setColorAt(i, this.tint.setRGB(fl * 1.06, fl, fl * 0.9));
     });
     if (this.floor.instanceColor) this.floor.instanceColor.needsUpdate = true;
     this.floor.count = open.length;

@@ -34,7 +34,8 @@ const CHUNK = 8;
 const tileGeo = new THREE.BoxGeometry(1, 0.06, 1).translate(0, -0.03, 0);
 const wallGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
 /** WALLS 17 DEC: a wall block with softly chamfered top edges (chunky rounded, like the game's blocks); groups: 0 sides, 1 top. */
-const blockGeo = rockGeometry(0.06, CRYPT_CHAMFER, 0);
+// CAVES LOOK 22 DEC (R21-LOOK-W9): half the inset (was 0.06), so the caps of a wall run read as one top with a fine joint, not as loose tiles.
+const blockGeo = rockGeometry(0.03, CRYPT_CHAMFER, 0);
 /** WALLS 17 DEC round 2: free-standing pillars (cryptLayout.pillarCells) as columns, and the stump a cut pillar drops to. */
 const pillarGeo = pillarGeometry(false);
 const stumpGeo = pillarGeometry(true);
@@ -102,10 +103,10 @@ function wallBannerGeos(): { rod: THREE.BufferGeometry; cloth: THREE.BufferGeome
 /** RUN 3D-3 #6: floor patches (3 x 3 blocks) get one of a few stone tones so big rooms are no longer one sea of slabs. */
 const FLOOR_TONES: readonly [number, number, number][] = [
   [1, 1, 1],
-  [0.86, 0.92, 1.08],
-  [0.94, 1.04, 0.88],
-  [1.08, 0.97, 0.92],
-  [0.8, 0.82, 0.9],
+  [0.93, 0.96, 1.04],
+  [0.97, 1.02, 0.94],
+  [1.05, 0.99, 0.95],
+  [0.86, 0.87, 0.91],
 ];
 
 /** Pools of warm light on the floor (baked look: one additive radial gradient, instanced: one draw call, no extra lights). */
@@ -165,7 +166,7 @@ interface FireSpot {
 
 export class CryptMap3d {
   readonly group = new THREE.Group();
-  private readonly floorMat = new THREE.MeshStandardMaterial({ map: stoneTexture('#2c3350', '#1c1a30', '#3e4870', false), roughness: 1 });
+  private readonly floorMat = new THREE.MeshStandardMaterial({ map: stoneTexture('#31323f', '#25242f', '#3b3c4b', false), roughness: 1 });
   private readonly wallMats: THREE.MeshStandardMaterial[];
   private floor = instanced(tileGeo, this.floorMat, 1);
   private walls = instanced(blockGeo, new THREE.MeshBasicMaterial(), 1);

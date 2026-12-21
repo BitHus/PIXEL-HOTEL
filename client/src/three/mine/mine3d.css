@@ -333,3 +333,32 @@ body.in-mine3d .guide-pointer {
 }
 #ui .mine3d-route-mark.entry:not(.target) { background: #a7f070; }
 #ui .mine3d-route-mark.entry.target { box-shadow: 0 0 0 3px #a7f070, 0 0 0 5px #181425; }
+
+/* CAVES LOOK 22 DEC (R21-LOOK-W10): on a phone the top left of the mine is TWO rows while you dig: the hp bar with the name of the
+   depth beside it, and the ore row (its two sample slots are the count; Trace and Entry sit in that row). The counts and the goal
+   still open on a tap on the name (core/runTopFold3d.ts) and then take their own rows. */
+@media (max-width: 680px) {
+  #ui .mine3d-top .mine3d-hp {
+    width: 104px;
+  }
+  #ui .mine3d-top:not(.awake) .mine3d-depth:not(.run3d-trip) {
+    flex-basis: auto;
+    max-width: calc(100vw - 16px - 104px - 12px);
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  #ui .mine3d-top .mine3d-pair:not([hidden]) {
+    flex-basis: auto;
+    order: 2;
+  }
+  #ui .mine3d-top .mine3d-entry:not([hidden]) {
+    order: 3;
+  }
+}
+/* Wider screens: the depth, its counts and the goal run on in ONE row beside the hp bar (was a 200 px column of three lines). */
+@media (min-width: 681px) {
+  #ui .mine3d-top .mine3d-depth:not(.run3d-trip) {
+    flex-basis: auto;
+    max-width: min(600px, 60vw);
+  }
+}
