@@ -19,6 +19,9 @@
   z-index: 30;
 }
 #ui .evp3d[hidden] { display: none; }
+/* Leave the panel readable through its closing fade. The status still reaches
+   screen readers and folds into Menu on the usual clock. */
+#ui:has(.panel:not([hidden]), .gm3d-back:not([hidden])) .evp3d { clip-path: inset(50%); }
 #ui .gm3d-flags { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0; }
 #ui .gm3d-flags:empty { display: none; }
 #ui .evp3d-chip {

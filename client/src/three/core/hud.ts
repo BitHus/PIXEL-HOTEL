@@ -192,7 +192,9 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   const menu = createGameMenu(ui, panels);
   top.append(signWrap, gems.b, gold.b, menu.button);
   // ST3-13 EVENT PENNANT: event notices unfurl under the top bar, then fold into a flag chip inside the Menu popup (no new button).
-  mountEventPennant(ui, menu.flags, (f) => menu.onChange(() => menu.isOpen && f()));
+  mountEventPennant(ui, menu.flags, (read) => menu.onChange(() => {
+    if (!menu.isOpen && !menu.flags.hidden) read();
+  }));
   announceNewCravingsWeek();
 
   // Settings page rows (RUN 3D-1 #13: Pixel look says what it does; the stage draws at a third of the resolution).

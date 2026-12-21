@@ -156,3 +156,23 @@
   .cooking-panel .cook-batch { gap: 4px; flex-wrap: wrap; }
   .cooking-panel .cook-qty { min-width: 28px; }
 }
+
+/* A single crop, two uses. Keep the name, ingredients and choice together above the details. */
+@media (max-width: 349px) {
+  .cooking-panel .cook-top:has(.cook-barrel) + .recipe-grid .recipe-card:has(.show-first) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .cook-top:has(.cook-barrel) + .recipe-grid .recipe-card:has(.show-first) > .catalog-info {
+    display: contents;
+  }
+  .cook-top:has(.cook-barrel) + .recipe-grid .recipe-card:has(.show-first) .catalog-info > * {
+    grid-column: 1 / -1;
+  }
+  .cook-top:has(.cook-barrel) + .recipe-grid .recipe-card:has(.show-first) .catalog-info > .catalog-name {
+    grid-area: 1 / 2;
+    align-self: center;
+  }
+  .cook-top:has(.cook-barrel) + .recipe-grid .recipe-card:has(.show-first) .recipe-needs { grid-row: 2; }
+  .cook-top:has(.cook-barrel) + .recipe-grid .recipe-card:has(.show-first) > .btn.primary { grid-area: 3 / 1 / 4 / -1; }
+}

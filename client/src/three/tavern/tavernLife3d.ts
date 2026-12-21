@@ -513,7 +513,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         });
       } };
     },
-    brewTrip(drink, seasonal) {
+    brewTrip(drink, seasonal, focusRecipe) {
       const trip = carryTrip;
       const roomId = store.view.roomId;
       const here = () => trip === carryTrip && roomNow().id === roomId && store.view.roomId === roomId
@@ -523,16 +523,21 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       if (!plan()) return;
       let used = false;
       return () => {
-        if (used || !here() || (h.panels.open && h.panels.open !== 'cooking')) return;
+        if (used || !here() || (h.panels.open !== 'cooking' && (focusRecipe || h.panels.open))) return;
         used = true;
         const barrel = plan();
         if (!barrel) return toast('Check the barrel and ingredients again.');
         if (h.panels.open === 'cooking') h.panels.close();
         walkNear(barrel, BARREL_REACH_PX, 'barrel', () => {
+          const route = me.c.route;
           void store.refresh().then(() => {
-            if (!here() || h.panels.open) return;
+            if (!here() || h.panels.open || me.c.walking || route !== me.c.route) return;
+            const pos = room.centreOf(barrel.uid);
+            if (!pos || Math.hypot(me.pos.x - pos.x, me.pos.y - pos.y) > BARREL_REACH_PX) return;
             if (!plan(barrel.uid)) return toast('Check the barrel and ingredients again.');
-            panels.openBrewing(barrel.uid);
+            panels.openBrewing(barrel.uid, focusRecipe ? drink : undefined);
+          }, () => {
+            if (here() && !h.panels.open && !me.c.walking && route === me.c.route) toast('Could not check the barrel. Try again.');
           });
         });
       };

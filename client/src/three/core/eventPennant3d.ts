@@ -12,8 +12,8 @@ export function announceEvent(e: PennantEvent): void {
   if (queue.push(e)) wake?.();
 }
 
-/** Mounts the pennant in `ui`; `flags` is the chip row inside the Menu popup; `onMenuOpen` registers a callback for the menu opening. */
-export function mountEventPennant(ui: HTMLElement, flags: HTMLElement, onMenuOpen: (f: () => void) => void): () => void {
+/** Mounts the pennant in `ui`; `flags` is the chip row inside the Menu popup. */
+export function mountEventPennant(ui: HTMLElement, flags: HTMLElement, onMenuRead: (f: () => void) => void): () => void {
   const flag = el('div', 'evp3d');
   flag.hidden = true;
   flag.setAttribute('role', 'status');
@@ -51,8 +51,8 @@ export function mountEventPennant(ui: HTMLElement, flags: HTMLElement, onMenuOpe
   wake = (): void => {
     if (!raf) raf = requestAnimationFrame(frame);
   };
-  // Looking at the Menu reads the flags.
-  onMenuOpen(() => {
+  // Keep the chips visible until the player closes the Menu.
+  onMenuRead(() => {
     queue.clearChips();
     drawChips();
   });

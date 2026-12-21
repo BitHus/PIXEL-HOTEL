@@ -54,7 +54,7 @@ export interface TavernPanelHooks {
   serveTap(guestId: number): void;
   emptyDish?: import('../../ui/stashPanel.ts').StashHooks['emptyDish'];
   emptyTap?(uid: number, slot: number, item: MaterialId, seasonal: boolean): { label: string; run(): void } | undefined;
-  brewTrip?(drink: DrinkId, seasonal: boolean): (() => void) | undefined;
+  brewTrip?(drink: DrinkId, seasonal: boolean, focusRecipe?: boolean): (() => void) | undefined;
   carryBatch(item: FoodId | DrinkId, qty: number): void;
   /** The page's one set of panels (one open at a time). */
   panels: Panels;
@@ -113,6 +113,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     craved,
     availablePlates: dish => stashStockFor(store.view, dish),
     eventDrinks: () => stoveEvent,
+    barrelRecipe: drink => h.brewTrip?.(drink, false, true),
     gardenWalk: () => {
       if (!garden?.available() || !needsTurnips()) return null;
       return () => {

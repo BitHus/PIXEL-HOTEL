@@ -5,7 +5,7 @@
 import type { PaletteName } from '@pixel-hotel/shared';
 import { brass, cy, fire, glow, ring, rod, type Build } from './common.ts';
 import { lanternPost, rb, sph } from './chunky.ts';
-import { disc, dot } from './chunky2.ts';
+import { disc, dot, ex } from './chunky2.ts';
 import { matLook } from '../kit.ts';
 
 const WALL = -0.06;
@@ -74,26 +74,49 @@ function midwinterLanternPost(base: Parameters<Build>[0]): void {
 
 /** Wren's snowberries. Three pale berries against spruce, a turned pot and a single brass hoop. */
 function snowberryPot(g: Parameters<Build>[0]): void {
-  cy(g, 0.235, 0.207, 0.078, 'walnut', 0, 0, 0, 12);
-  cy(g, 0.296, 0.212, 0.33, 'tan', 0, 0.06, 0, 12);
-  ring(g, 0.262, 0.034, matLook('gold', { rough: 0.55, metal: 0.4 }), 0, 0.245, 0, 12);
-  cy(g, 0.327, 0.313, 0.095, 'oak', 0, 0.351, 0, 12);
-  disc(g, 0.054, 0.031, 'steel', 0, 0.248, 0.295, 8);
-  sph(g, 0.234, 'pine', 0, 0.51, 0).scale.y = 0.84;
+  // A low bowl keeps the far guest visible. Leave daylight between the three snowberries.
+  cy(g, 0.123, 0.109, 0.04, 'oak', 0, 0, 0, 12);
+  cy(g, 0.149, 0.116, 0.124, 'tan', 0, 0.027, 0, 12);
+  ring(g, 0.136, 0.019, matLook('gold', { rough: 0.55, metal: 0.4 }), 0, 0.104, 0, 12);
+  cy(g, 0.163, 0.157, 0.054, 'oak', 0, 0.138, 0, 12);
+  disc(g, 0.027, 0.016, 'steel', 0, 0.103, 0.155, 8);
+  sph(g, 0.125, 'pine', 0, 0.21, 0).scale.y = 0.72;
   for (const s of [-1, 1]) {
-    const leaf = sph(g, 0.124, 'forest', s * 0.216, 0.561, 0.036);
+    const leaf = sph(g, 0.064, 'forest', s * 0.113, 0.228, 0.018);
     leaf.scale.set(1.72, 0.62, 1.05);
-    leaf.rotation.z = s * 0.44;
-    const tip = dot(g, 0.116, 'pine', 0.01, 0.58, s * 0.195);
+    leaf.rotation.z = s * 0.36;
+    const tip = dot(g, 0.059, 'pine', 0, 0.231, s * 0.101);
     tip.scale.set(1.02, 0.65, 1.63);
-    tip.rotation.x = -s * 0.4;
-    sph(g, 0.115, 'cream', 0.09 + s * 0.128, 0.712, 0.09 - s * 0.128);
+    tip.rotation.x = -s * 0.34;
+    sph(g, 0.068, 'white', 0.049 + s * 0.08, 0.302, 0.049 - s * 0.08);
   }
-  sph(g, 0.137, 'cream', -0.07, 0.8, -0.07);
+  sph(g, 0.079, 'white', -0.035, 0.349, -0.035);
+}
+
+/** Wren's three hanging fir tips, tied with a madder bow and the pot's pale berries. */
+function pineSprigs(g: Parameters<Build>[0]): void {
+  rb(g, 0.145, 0.135, 0.118, 'walnut', 0, 1.235, WALL + 0.059, 0.03);
+  rod(g, [0, 1.325, 0.035], [0, 0.87, 0.035], 0.035, 'oak', 7);
+  const tip: [number, number][] = [[0, 0], [0.128, -0.212], [0.07, -0.195], [0.142, -0.354],
+    [0.068, -0.335], [0.113, -0.48], [0.047, -0.451], [0, -0.61], [-0.047, -0.451],
+    [-0.113, -0.48], [-0.068, -0.335], [-0.142, -0.354], [-0.07, -0.195], [-0.128, -0.212]];
+  for (const s of [-1, 1]) {
+    const branch = ex(g, tip, 0.084, 'pine', s * 0.018, 1.235, -0.036, 0.012);
+    branch.rotation.z = s * 0.55;
+    branch.scale.y = 0.91;
+    const loop = sph(g, 0.106, 'crimson', s * 0.122, 1.213, 0.105);
+    loop.scale.set(1.25, 0.78, 0.58);
+    loop.rotation.z = s * 0.32;
+    dot(g, 0.056, 'cream', s * 0.084, 1.07, 0.147);
+  }
+  ex(g, tip, 0.074, 'forest', 0, 1.237, 0.039, 0.012);
+  dot(g, 0.081, 'crimson', 0, 1.202, 0.134);
+  dot(g, 0.063, 'cream', 0, 0.988, 0.138);
 }
 
 /** Midwinter event furniture by type id. */
 export const MIDWINTER_MODELS: Record<string, Build> = {
+  midwinter_pine_sprigs: pineSprigs,
   midwinter_snowberry_pot: snowberryPot,
   midwinter_lantern_string: lanternString,
   midwinter_lantern_post: midwinterLanternPost,

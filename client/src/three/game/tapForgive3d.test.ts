@@ -152,6 +152,17 @@ function scene(items: FurnitureItem[], tv: TavernView | null = null, portrait = 
 const item = (uid: number, typeId: string, x: number, y: number): FurnitureItem => ({ uid, typeId, roomId: 1, x, y, facing: 'down', onItemUid: null }) as FurnitureItem;
 
 describe('setupTapForgive3d', () => {
+  it.each(['bar', 'chair', 'bar_stool'])('leaves a distant aisle tap free beside the %s on a phone', type => {
+    const s = scene([item(1, type, 240, 256)], null, true);
+    const centre = s.toScreen(new THREE.Vector3(240 / U, 0.5, 256 / U));
+    const floor = { x: centre.x, y: centre.y + 52 };
+    const near = { x: centre.x, y: centre.y + 26 };
+    expect(s.view.pick(s.rayAt(floor))).toBeNull();
+    expect(forgivePick(floor, s.f.candidates(), s.f.options())?.hit).toBe(false);
+    expect(s.f.aim(floor)).toEqual(floor);
+    expect(s.view.pick(s.rayAt(s.f.aim(near)))?.typeId).toBe(type);
+    expect(s.f.choose(centre)).toBe('exact');
+  });
   it('keeps clear front mat taps on the floor, even in reach of a seat on a narrow phone', () => {
     const z = doorZoneRect(shop);
     const chair = item(1, 'chair', z.x - 16, z.y - 80);

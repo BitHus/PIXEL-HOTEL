@@ -10,13 +10,18 @@ const f = vi.hoisted(() => {
     if (cls === 'hud3d-pill-n') labels.push(n);
     return n;
   };
-  return { labels, node, pending: 0, landed: () => {}, fallback: vi.fn(), announce: vi.fn() };
+  const menu = { isOpen: false, flags: { hidden: false }, addSetting() {}, addTile() {}, changed() {},
+    onChange(cb: () => void) { this.changed = cb; } };
+  return { menu, read: vi.fn(), labels, node, pending: 0, landed: () => {}, fallback: vi.fn(), announce: vi.fn() };
 });
 vi.mock('../../ui/dom.ts', () => ({ el: f.node, iconButton: f.node }));
 vi.mock('../../ui/toast.ts', () => ({ createToast: vi.fn() }));
 vi.mock('../../ui/pixelIcons.ts', () => ({ pixelIcon: f.node }));
-vi.mock('./gameMenu3d.ts', () => ({ createGameMenu: () => ({ addSetting() {}, addTile() {} }) }));
-vi.mock('./eventPennant3d.ts', () => ({ mountEventPennant() {}, announceEvent: f.announce }));
+vi.mock('./gameMenu3d.ts', () => ({ createGameMenu: () => f.menu }));
+vi.mock('./eventPennant3d.ts', () => ({
+  mountEventPennant(_ui: unknown, _flags: unknown, onRead: (read: () => void) => void) { onRead(f.read); },
+  announceEvent: f.announce,
+}));
 vi.mock('./hudBadges.ts', () => ({ setupHudBadges() {} }));
 vi.mock('../fx/moneyFly3d.ts', () => ({
   moneyFly: () => ({ pending: () => f.pending, onLand: (cb: () => void) => { f.landed = cb; }, canFly: () => true, fly: f.fallback }),
@@ -46,6 +51,23 @@ afterEach(() => {
   harvestGems.clear();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+
+it('keeps folded notices until the visible Menu row closes, including after a Settings-only visit', () => {
+  createHud(f.node() as never, {} as never, {} as never);
+  f.read.mockClear();
+  f.menu.flags.hidden = true;
+  f.menu.isOpen = true;
+  f.menu.changed();
+  f.menu.isOpen = false;
+  f.menu.changed();
+  f.menu.flags.hidden = false;
+  f.menu.isOpen = true;
+  f.menu.changed();
+  expect(f.read).not.toHaveBeenCalled();
+  f.menu.isOpen = false;
+  f.menu.changed();
+  expect(f.read).toHaveBeenCalledTimes(1);
 });
 
 it('does not announce extra arrivals over a restored last round or the night card', () => {

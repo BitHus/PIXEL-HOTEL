@@ -5,6 +5,7 @@
 // Dishes stack in the bag, go on the menu and the stall, and into the dungeon in the lunch box.
 
 import { splitHarvest } from './splitHarvest.ts';
+import { lastHarvest } from './lastHarvest.ts';
 import { cropWarning, showCropHint } from './showFirst.ts';
 import { cropPair } from './cropPair.ts';
 import { moneyText } from './moneyWord.ts';
@@ -70,6 +71,7 @@ export interface CookingHooks {
   availablePlates?(dish: FoodType['id']): number;
   eventDrinks?(): boolean;
   gardenWalk?(): (() => void) | null;
+  barrelRecipe?(drink: DrinkId): (() => void) | undefined;
   craved?(id: FoodType['id']): boolean;
   ingredientHint?(inputs: readonly RecipeInput[]): string | null;
   /** Start a batch of `qty` dishes on the open stove. */
@@ -170,7 +172,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
   const lastBatch = new Map<number, { food: string; qty: number }>();
   const batchMax = (): number => stoveBatchMaxOf(bonusesOf(player ?? { skills: undefined }));
 
-  const row = (f: FoodType, p: Player, request?: string, stock?: { bag: number; hatch: number }): HTMLElement => {
+  const row = (f: FoodType, p: Player, request?: string, stock?: { bag: number; hatch: number }, choice = ''): HTMLElement => {
     const skills = bonusesOf(p);
     const can = maxBatchWith(p.materials, f, stoveBatchMaxOf(skills));
     const can0 = can > 0;
@@ -220,7 +222,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     const b = textButton(n > 1 ? `Cook x${n}` : 'Cook', () => start(n), can0 ? 'primary' : '');
     b.disabled = can < 1;
     const lastCrop = warning(f.inputs, n);
-    showCropHint(b, lastCrop);
+    showCropHint(b, lastCrop || choice);
     r.append(slot, info, b);
     // Reuse a smaller batch that already saves a drink. One alternative per card.
     const saveCrop = lastCrop && n > 1;
@@ -285,8 +287,8 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     const againBtn = last && againN > 0 && (!crop || Object.hasOwn(getFoodType(last.food as never).inputs, crop)) ? textButton(`Again: ${againN} x ${getFoodType(last.food as never).name}`, () => uid !== null && hooks.start(uid, getFoodType(last.food as never), againN), 'primary cook-again') : null;
     // The long help is folded behind a small "?" so the recipes show first (TESTER RUN 2: 5 lines before the first recipe).
     const help = helpFold(bonus > 0 ? `Prep tables next to this stove add ${bonus} dish${bonus === 1 ? '' : 'es'} to every batch, free.` : 'A prep table next to a stove in the kitchen annex adds a dish to every batch.', `A stove cooks one batch at a time, up to ${batchMax()} dishes of one recipe. Nothing is collected for you: tap the stove when it is ready. Use crops from your bag; take dishes into the dungeon in your lunch box (up to 3), or serve them to guests.`);
-    if (againBtn && last) showCropHint(againBtn, warning(getFoodType(last.food as never).inputs, againN));
     const gardenFocused = panel.querySelector('.cook-garden:focus');
+    const barrelFocused = panel.querySelector('.cook-barrel:focus');
     const prior = top.querySelector<HTMLElement>('.cook-crops');
     const scroll = prior?.scrollLeft ?? 0;
     top.replaceChildren(...(againBtn ? [againBtn] : []), step, help);
@@ -325,13 +327,24 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
       top.append(strip);
       strip.scrollLeft = scroll;
     }
+    const brew = crop && hooks.barrelRecipe && lastHarvest(crop, p.materials);
+    const visit = brew && hooks.barrelRecipe?.(brew);
+    // Both repeat and recipe buttons spend the filtered crop. The cook skill can still spare it.
+    const choice = visit && brew && crop && p.materials[crop] === 1
+      ? 'Last ' + getMaterialType(crop).name.toLowerCase() + '. Cook or brew ' + getDrinkType(brew).name + '.' : '';
+    if (againBtn && last) showCropHint(againBtn, warning(getFoodType(last.food as never).inputs, againN) || choice);
+    if (visit && brew) {
+      const button = textButton('Walk to barrel: ' + getDrinkType(brew).name, visit, 'recipe-jump cook-barrel');
+      top.append(button);
+      if (barrelFocused) button.focus({ preventScroll: true });
+    }
     const { ready, missing } = filterStoveRecipes(recipes, crop);
     const visible = [...ready, ...missing];
     const requests = recipeRequestHints(p.seen, visible);
     const pair = cropPair(crop, visible, ready, requests, p.materials, hooks.availablePlates);
     const focused = list.querySelector<HTMLElement>('.recipe-card:focus')?.dataset.food;
     // Choose the catch shortcut in the original ready-first order before promoting a requested dish.
-    const cards = visible.map(food => row(food, p, requests.get(food.id), pair.get(food.id)));
+    const cards = visible.map(food => row(food, p, requests.get(food.id), pair.get(food.id), choice));
     // A recipe jump can leave the garden shortcut several screens above the player.
     // Keep a single route, including after seasonal recipes refresh the grid.
     const garden = walk && !crop ? textButton('', walk, 'cook-garden') : null;

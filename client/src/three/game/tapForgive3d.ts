@@ -8,7 +8,7 @@
 // (the caller skips aim while a block or seed is selected); build mode stays exact (build.tap runs first).
 
 import * as THREE from 'three';
-import { bigTapsOn, getFurnitureType, GUIDE_DOOR_TAP_PX, guestsTrayCanServe, interactPriority, machineStates, onMainDoor, tapOptions, type FurnitureItem, type Point, type TavernView } from '@pixel-hotel/shared';
+import { bigTapsOn, distanceToRect, getFurnitureType, GUIDE_DOOR_TAP_PX, guestsTrayCanServe, interactPriority, machineStates, onMainDoor, pointOnFloor, tapOptions, type FurnitureItem, type Point, type TavernView } from '@pixel-hotel/shared';
 import { loadPrefs } from '../../api/prefs.ts';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { U } from '../kit.ts';
@@ -16,7 +16,7 @@ import type { RoomView3d } from '../room/roomView.ts';
 import { HEIGHTS } from '../people/blocky/heights.ts';
 import { guestPose } from '../tavern/guestPose.ts';
 import { guideTarget, placedMarkOf } from '../core/worldMarkStore.ts';
-import { markThing, withTouchBox } from '../core/worldMarks.ts';
+import { MARK, markThing, withTouchBox } from '../core/worldMarks.ts';
 import { aimSamples, boxScreenRect, candPriority, chooseTap3d, forgivePick, itemTapState, type ForgivePick, type TapCandidate, type Vec3 } from './tapForgivePick.ts';
 
 /** What a forgiving tap can pick: a placed piece or a guest. */
@@ -174,9 +174,14 @@ export function setupTapForgive3d(h: TapForgive3dHooks) {
       const choice = chooseTap3d(exact, forgivePick(at, all, opts()), onDoor);
       // On a narrow phone the enlarged chair target reaches across the front mat.
       // Leave clear mat taps to the existing walk / second-tap exit handler.
-      if (!hit && choice && choice !== 'exact' && choice.cand.state.kind === 'seat' && h.view.room.kind === 'shop') {
+      if (!hit && choice && choice !== 'exact' && (choice.cand.state.kind === 'seat' || choice.cand.state.kind === 'bar') && h.view.room.kind === 'shop') {
+        const { kind } = choice.cand.state;
         const p = h.view.groundPoint(ray);
-        if (p && onMainDoor(h.view.room, p)) return null;
+        if (kind === 'seat' && p && onMainDoor(h.view.room, p)) return null;
+        // A finger can land in the aisle between the bar and tables, outside both
+        // enlarged targets. Don't pull it more than half a touch box off clear floor.
+        if (!walking && touch() && !choice.hit && !choice.cand.guide
+          && distanceToRect(at, choice.cand.bounds) > MARK.touch / 2 && p && pointOnFloor(h.view.room, p)) return null;
       }
       // T15B-6: during a walk the camera can carry the stand off the finger. A missed ray may
       // select a neighbouring bar section. Only redirect a direct hit on the stand's own counter.
