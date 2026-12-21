@@ -16,3 +16,11 @@ r-diffs/
 e2e/visual/diffs/
 *.keystore
 *.jks
+
+# tester shot dumps stay out of git (FIXLIST AU-12): keep only the sheet a doc needs, in docs/art-sheets
+/r*-shots/
+/ui*-shots/
+/misclick-shots/
+/test-results-*/
+/.tmp-*.png
+/*.log

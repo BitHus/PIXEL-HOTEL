@@ -20,11 +20,6 @@
 .book-group-name {
   font-weight: 700;
 }
-.book-group-count {
-  font-size: var(--fs-xs);
-  opacity: 0.8;
-  white-space: nowrap;
-}
 
 /* A sighting (critters, weather: kept on this device, never counted) reads a little lighter than a counted find: a dashed frame. */
 .book-card.book-sighting {
@@ -76,10 +71,6 @@
 }
 
 /* Milestones: words instead of an amount, never wider than their box. */
-.book-land-steps .book-reward-gold {
-  font-size: var(--fs-xs);
-  white-space: nowrap;
-}
 
 /* SPLICE TREE S1 RULE CARD (artist 17 Dec): the Book's Splice tab "Block works" box (ui/bookPanel.ts worksBox). A recessed ink cell in
    the Lantern Dark frame (1 px ink outline, lit slate top edge), the title in candle, one row per work with a small mortar-coloured stone

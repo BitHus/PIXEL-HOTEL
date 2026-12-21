@@ -1,1 +1,0 @@
-body after intro: Welcome to your tavern! Guests sit and order: tap them to serve. Tap the register for the menu and the tap stand to load drinks; tap the barrel to brew. 100 0 OPEN Tester Welcome! Scroll the mouse wheel to zoom in and out and look around. Then tap the floor to walk. × 1 2 3 4 5 6
