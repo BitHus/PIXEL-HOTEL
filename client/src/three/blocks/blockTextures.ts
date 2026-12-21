@@ -7,6 +7,7 @@ import { bevelEdge } from './bevel.ts';
 import type { BlockLook } from './blockLooks.ts';
 import { GEM_RAMPS, GEM_S, GLINT_AT, PRISM_FIRE, PRISM_OPAL, gemCutColor, gemZone, type GemKind } from './gemLooks.ts';
 import { HEART_GLOW, heartGlowShares, heartTexels, type HeartKind } from './gemHearts.ts';
+import { drawB1Face } from './b1Faces.ts';
 
 const S = 32;
 type G = CanvasRenderingContext2D;
@@ -187,84 +188,12 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
   const mortar = look.mortar ? hex(look.mortar) : dark;
   g.fillStyle = base;
   g.fillRect(0, 0, S, S);
-  switch (look.pattern) {
+  // B1 (21 Dec): the ultra rare and legendary emblem faces and amber live in b1Faces.ts
+  if (!drawB1Face(g, look, top)) switch (look.pattern) {
     case 'gem':
       // GEM BLOCKS 19 DEC: the table of a full gem face (the cut follows below)
       gemTable(g, look.gem ?? 'crystal', look.heart);
       break;
-    // LEGENDARY ROAD 9 DEC: the five precious blocks each get their own emblem face (precious blocks must look it).
-    case 'sunburst': {
-      // sunstone: a sun with 8 rays on warm glass
-      const c = S / 2 - 0.5;
-      for (let y = 0; y < S; y++)
-        for (let x = 0; x < S; x++) {
-          const dx = x - c, dy = y - c, r = Math.hypot(dx, dy);
-          const ray = Math.abs(Math.sin(Math.atan2(dy, dx) * 4)) < 0.22 && r > 6 && r < 14;
-          if (ray) { g.fillStyle = detail; g.fillRect(x, y, 1, 1); }
-          if (r < 6) { g.fillStyle = r < 3 ? hex('white') : r < 5 ? hex('butter') : detail; g.fillRect(x, y, 1, 1); }
-        }
-      break;
-    }
-    case 'starfield': {
-      // starcore: night glass with a field of tiny stars and one bright four-point star at the heart
-      speckle(g, rnd, shade(detail, -0.1), 10);
-      speckle(g, rnd, hex('white'), 4);
-      g.fillStyle = detail;
-      g.fillRect(15, 6, 2, 20);
-      g.fillRect(6, 15, 20, 2);
-      g.fillRect(13, 12, 6, 8);
-      g.fillRect(12, 13, 8, 6);
-      g.fillStyle = hex('white');
-      g.fillRect(14, 14, 4, 4);
-      break;
-    }
-    case 'tide': {
-      // tidestone: three rolling waves with foam on the crests
-      for (let x = 0; x < S; x++)
-        for (const y0 of [6, 16, 26]) {
-          const y = Math.round(y0 + Math.sin((x / S) * Math.PI * 4) * 2.5);
-          g.fillStyle = detail;
-          g.fillRect(x, y, 1, 2);
-          g.fillStyle = shade(base, 0.2);
-          g.fillRect(x, y + 2, 1, 1);
-          if (Math.sin((x / S) * Math.PI * 4) > 0.85) { g.fillStyle = hex('white'); g.fillRect(x, y - 1, 1, 1); }
-        }
-      break;
-    }
-    case 'hearth': {
-      // hearthstar: a gold frame round a radiant eight-point star with a white heart
-      g.fillStyle = detail;
-      g.fillRect(3, 3, S - 6, 2);
-      g.fillRect(3, S - 5, S - 6, 2);
-      g.fillRect(3, 3, 2, S - 6);
-      g.fillRect(S - 5, 3, 2, S - 6);
-      const c = S / 2 - 0.5;
-      for (let y = 6; y < S - 6; y++)
-        for (let x = 6; x < S - 6; x++) {
-          const dx = x - c, dy = y - c, r = Math.hypot(dx, dy);
-          const a = Math.atan2(dy, dx);
-          const edge = 3.5 + 6 * Math.pow(Math.abs(Math.cos(a * 4)), 6);
-          if (r < edge) { g.fillStyle = r < 2.6 ? hex('white') : r < 4.4 ? hex('butter') : hex('orange'); g.fillRect(x, y, 1, 1); }
-        }
-      break;
-    }
-    case 'moon': {
-      // moonwell: a silver crescent over still water rings, two small stars
-      const cx = 15.5, cy = 12.5;
-      for (let y = 0; y < S; y++)
-        for (let x = 0; x < S; x++) {
-          const r1 = Math.hypot(x - cx, y - cy);
-          const r2 = Math.hypot(x - cx - 3, y - cy + 2);
-          if (r1 < 7.5 && r2 > 6.5) { g.fillStyle = r1 < 6 ? detail : hex('white'); g.fillRect(x, y, 1, 1); }
-          const ring = Math.hypot((x - 15.5) / 1.8, y - 26);
-          if (Math.abs(ring - 3) < 0.6 || Math.abs(ring - 5.6) < 0.6) { g.fillStyle = shade(base, 0.35); g.fillRect(x, y, 1, 1); }
-        }
-      g.fillStyle = hex('white');
-      for (const [x, y] of [[5, 5], [26, 8], [7, 18]] as const) { g.fillRect(x, y, 1, 1); }
-      g.fillStyle = detail;
-      g.fillRect(25, 18, 1, 1);
-      break;
-    }
     case 'scallop': {
       // Mirrored half shell. Each tessera takes two texels, with cream grout between the ribs.
       speckle(g, rnd, hex('sand'), 22);
@@ -1441,30 +1370,6 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
         for (let y = cy! - r!; y <= cy! + r!; y++) for (let x = cx! - r!; x <= cx! + r!; x++) if (Math.hypot(x - cx!, y - cy!) <= r! - 0.2) g.fillRect(x, y, 1, 1);
       break;
     }
-    case 'glowshroom': {
-      // a night-dark block grown over with small glowing caps and spores (only the caps and spores glow: glowOnly)
-      g.fillStyle = shade(base, 0.1);
-      for (let i = 0; i < 14; i++) g.fillRect(Math.floor(rnd() * S), Math.floor(rnd() * S), 2, 1);
-      const cap = (x: number, y: number, w: number): void => {
-        if (!top) {
-          g.fillStyle = hex('cream');
-          g.fillRect(x + Math.floor(w / 2) - 1, y + 3, 2, 5);
-        }
-        g.fillStyle = shade(detail, -0.3);
-        g.fillRect(x, y + 3, w, 1);
-        g.fillStyle = detail;
-        g.fillRect(x + 2, y, w - 4, 1);
-        g.fillRect(x + 1, y + 1, w - 2, 1);
-        g.fillRect(x, y + 2, w, 1);
-        g.fillStyle = hex('white');
-        g.fillRect(x + 2, y + 1, 2, 1);
-        g.fillRect(x + w - 3, y + 2, 1, 1);
-      };
-      for (const [x, y, w] of [[2, 3, 10], [17, 7, 7], [25, 1, 6], [6, 15, 8], [19, 18, 10], [2, 25, 7], [13, 26, 6]] as const) cap(x, y, w);
-      g.fillStyle = hex('sky');
-      for (const [x, y] of [[12, 3], [29, 12], [2, 13], [13, 22], [28, 29], [10, 11]] as const) g.fillRect(x, y, 1, 1);
-      break;
-    }
     // ---- cosy and festive ----
     case 'gift': {
       // wrapping paper with a fine diagonal stripe, a ribbon cross on every face, a bow on top
@@ -1566,27 +1471,6 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
       for (const [x, y] of [[7, 7], [24, 9], [9, 25]] as const) { g.fillRect(x, y - 1, 1, 3); g.fillRect(x - 1, y, 3, 1); }
       break;
     }
-    case 'aurora':
-      // night glass with three slow bands of northern light (lime, cyan, orchid) and a few stars (the bands and stars glow: glowOnly)
-      g.fillStyle = shade(base, -0.2);
-      g.fillRect(0, 0, S, S / 2);
-      for (let x = 0; x < S; x++) {
-        // three curtains: a bright crest, a glowing body and a dim tail that hangs down
-        const bands = [[5, 2.5, 0, 'lime'], [14, 3, 1.7, 'cyan'], [23, 2.5, 3.4, 'orchid']] as const;
-        for (const [y0, amp, ph, c] of bands) {
-          const y = Math.round(y0 + Math.sin((x / S) * Math.PI * 2 + ph) * amp);
-          g.fillStyle = shade(hex(c), -0.35);
-          g.fillRect(x, y + 4, 1, 3);
-          g.fillStyle = hex(c);
-          g.fillRect(x, y, 1, 4);
-          if ((x + Math.round(ph * 3)) % 5 === 0) g.fillRect(x, y + 4, 1, 2);
-          g.fillStyle = shiftStep(hex(c), 1);
-          g.fillRect(x, y, 1, 1);
-        }
-      }
-      g.fillStyle = hex('white');
-      for (const [x, y] of [[4, 2], [21, 3], [28, 27], [10, 28]] as const) g.fillRect(x, y, 1, 1);
-      break;
     case 'plain':
       // a clean face: one light band on top, one shade band at the foot of a side
       g.fillStyle = shade(base, 0.12);
@@ -1976,12 +1860,13 @@ export function isGlowPixel(r: number, g: number, b: number, glow: readonly stri
 }
 
 /** MORE BLOCKS 10 DEC: an emissive mask of a face: its glowing colours kept, everything else black (so only the lights glow). */
-function glowMask(src: THREE.CanvasTexture, glow: readonly string[]): THREE.CanvasTexture {
+function glowMask(src: THREE.CanvasTexture, glow: readonly string[], tableOnly = false): THREE.CanvasTexture {
   const from = src.image as HTMLCanvasElement;
   return pixelTexture(S, (g) => {
     const img = from.getContext('2d')!.getImageData(0, 0, S, S);
     const d = img.data;
-    for (let i = 0; i < d.length; i += 4) if (!isGlowPixel(d[i]!, d[i + 1]!, d[i + 2]!, glow)) d[i] = d[i + 1] = d[i + 2] = 0;
+    // B1: a gem-cut look glows only in its table (the emblem), never in the cut round it
+    for (let i = 0; i < d.length; i += 4) if (!isGlowPixel(d[i]!, d[i + 1]!, d[i + 2]!, glow) || (tableOnly && gemZone((i / 4) % S, Math.floor(i / 4 / S)).zone !== 'table')) d[i] = d[i + 1] = d[i + 2] = 0;
     g.putImageData(img, 0, 0);
   });
 }
@@ -2010,8 +1895,8 @@ export function lookFaces(look: BlockLook): LookFaces {
     f = { side: pixelTexture(S, (g, rnd) => drawPattern(g, rnd, look, false)), top: pixelTexture(S, (g, rnd) => drawPattern(g, rnd, look, true)) };
     if (look.glowOnly.length > 0) {
       const glow = look.glowOnly.map((n) => hex(n).toLowerCase());
-      f.glowSide = glowMask(f.side, glow);
-      f.glowTop = glowMask(f.top, glow);
+      f.glowSide = glowMask(f.side, glow, look.gem !== null);
+      f.glowTop = glowMask(f.top, glow, look.gem !== null);
     } else if (look.heart) {
       f.glowSide = heartGlow(f.side, look.heart);
       f.glowTop = heartGlow(f.top, look.heart);
