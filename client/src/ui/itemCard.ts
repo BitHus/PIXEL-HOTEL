@@ -1,6 +1,6 @@
 // ITEM CARD (IT 7, docs/RESEARCH-ITEMS.md): a compact card for any item: icon, name in rarity style, rank, a one-line description and
 // the three sections Made from / Used in / Found in (ui/itemLinks.ts, at most CARD_MAX_LINES each then "+N more"). Read only.
-import { GEAR_PIECES, companionLine, firstFoundText, lineageText, spliceLineage, RANK_NAMES, REALM_ISLAND_W, getClothing, getFurnitureType, getMineGear, goldPieceValue, isMaterialId, isRoofBlock, type GearId, type MaterialId } from '@pixel-hotel/shared';
+import { GEAR_PIECES, companionLine, firstFoundText, lineageText, provenanceText, spliceLineage, RANK_NAMES, REALM_ISLAND_W, getClothing, getFurnitureType, getMineGear, goldPieceValue, isMaterialId, isRoofBlock, type GearId, type MaterialId } from '@pixel-hotel/shared';
 import './itemCard.css';
 import './gardenBorder.css';
 import { cropSupper } from './fishSupper.ts';
@@ -273,7 +273,7 @@ export function buildItemCard(id: string, close: () => void, pair?: PairAction):
   const names = (seed: string) => itemFacts(seed).name;
   if (pd && lin) lin.lines = lin.lines.filter(line => line.found);
   const linText = pair && !pair.experiment ? `Grown from ${names(pair.a)} + ${names(pair.b)}` : lin ? lineageText(lin, names) : null;
-  const firstText = lin ? firstFoundText(lin) : null;
+  const firstText = (lin ? firstFoundText(lin) : null) ?? (pd ? provenanceText(pd.seen, id) : null); // R21-ITEM-2: every item says since when it is yours
   const supper = cardStock && cropSupper(id, cardStock);
   const companion = companionLine(id, (x) => itemFacts(x).name.replace(/ seeds?$/i, ''));
   body.append(

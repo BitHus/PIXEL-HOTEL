@@ -102,6 +102,7 @@ export * from './seeds.ts';
 export * from './treeData.ts';
 export * from './splice.ts';
 export * from './spliceLineage.ts';
+export * from './provenance.ts';
 export * from './spliceAsk.ts';
 export * from './spliceClue.ts';
 export * from './legendaryRoad.ts';
