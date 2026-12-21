@@ -81,3 +81,37 @@ export function setProgress(set: ClothingSet, wardrobe: Readonly<Record<string, 
   const worn = set.pieces.filter((id) => isWorn(look, id)).length;
   return { id: set.id, owned, worn, total: set.pieces.length, complete: worn === set.pieces.length };
 }
+
+export type SetNotice =
+  | { kind: 'complete'; set: ClothingSet }
+  | { kind: 'broken'; set: ClothingSet }
+  | { kind: 'one_to_go'; set: ClothingSet; pieceId: string; owned: boolean };
+
+/**
+ * R21-CLOTH recognisable set notice (pattern: Habbo "show off" looks, own form): what a change of look means for the outfit sets.
+ * Complete wins, then broken, then the set the change moved closest (ONE piece left; `owned` = a copy is in the wardrobe).
+ * Pure; the panel only says it. Looks-only, never a stat.
+ */
+export function setNotice(before: AvatarLook, after: AvatarLook, wardrobe: Readonly<Record<string, number>>): SetNotice | null {
+  const was = wornSet(before);
+  const now = wornSet(after);
+  if (now && now.id !== was?.id) return { kind: 'complete', set: now };
+  if (was && !now) return { kind: 'broken', set: was };
+  let best: SetNotice | null = null;
+  for (const set of CLOTHING_SETS) {
+    const left = set.pieces.filter((id) => !isWorn(after, id));
+    const leftBefore = set.pieces.filter((id) => !isWorn(before, id));
+    if (left.length !== 1 || leftBefore.length <= 1) continue;
+    best = { kind: 'one_to_go', set, pieceId: left[0]!, owned: (wardrobe[left[0]!] ?? 0) >= 1 };
+    break;
+  }
+  return best;
+}
+
+/** One short line for a set notice (the wardrobe's tap line). */
+export function setNoticeText(n: SetNotice): string {
+  if (n.kind === 'complete') return `Full set: ${n.set.name}. A ${n.set.color} sparkle follows your steps.`;
+  if (n.kind === 'broken') return `${n.set.name} is undone.`;
+  const name = getClothing(n.pieceId)?.name ?? n.pieceId;
+  return n.owned ? `One to go for ${n.set.name}: wear ${name}.` : `One to go for ${n.set.name}: ${name}.`;
+}

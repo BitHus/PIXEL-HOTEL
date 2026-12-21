@@ -9,7 +9,7 @@
 // a MINE GEAR line (the worn forge pieces and what each does on the next mine visit; also on the tap line of such a piece).
 import './charMaker3d.css';
 import './wardrobe3d.css';
-import { CLOTHING_SETS, TIDY_ENABLED, TRAY_MAX, getClothing, lastTableProgress, type SeenMap, paletteColor, tidyLook, wornClothing, type AvatarLook, type Rank } from '@pixel-hotel/shared';
+import { CLOTHING_SETS, TIDY_ENABLED, TRAY_MAX, getClothing, lastTableProgress, setNotice, setNoticeText, type SeenMap, paletteColor, tidyLook, wornClothing, type AvatarLook, type Rank } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { mineGearLine } from '../../ui/itemCard.ts';
 import { clothingIconUrl } from '../../ui/itemIcon.ts';
@@ -196,11 +196,13 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
         c.addEventListener('click', () => {
           if (!look) return;
           const next = togglePiece(look, p.id);
+          const was = look;
           if (!next) return;
           void put(next, (ok) => {
             const line = `${RANK_WORD[p.rank]}, ${p.count} ${p.count === 1 ? 'copy' : 'copies'}, ${p.spares} spare. `;
             const gear = ok && !p.worn ? mineGearLine(p.id) : null;
-            say(ok ? line + (p.worn ? 'Taken off.' : 'Wearing it.') + (gear ? ` ${gear}` : '') : `${line}Cannot wear that now.`, rarityNameEl(p.name, p.rank));
+            const sn = ok && look && was ? setNotice(was, look, wardrobe) : null;
+            say(ok ? line + (p.worn ? 'Taken off.' : 'Wearing it.') + (gear ? ` ${gear}` : '') + (sn ? ` ${setNoticeText(sn)}` : '') : `${line}Cannot wear that now.`, rarityNameEl(p.name, p.rank));
           });
         });
         grid.append(c);
