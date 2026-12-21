@@ -35,6 +35,8 @@ export interface Pin {
   staged?: true;
   here: boolean;
   badge?: string;
+  /** GUEST OF THE EVENING: who has an open wish for something from here ('Nell would love 2 copper ore.'); absent = no line. */
+  wish?: string;
   /** Position on the board, in percent. */
   x: number;
   y: number;
@@ -180,6 +182,8 @@ export interface TravelMapOptions {
   park?: boolean;
   /** P4 ONE TRAVEL SHEET: the Town tab (shown while here() = on the castle square) swaps to the town map. */
   town?: { here(): boolean; open(): void };
+  /** GUEST OF THE EVENING: at most one line per place, who a wish is for (tavern/eveningGuestText.ts eveningPlaceLines). */
+  wishes?(): Partial<Record<Place, string>>;
 }
 
 export interface TravelMap {
@@ -251,6 +255,8 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
   function mapTab(): HTMLElement[] {
     const pins = travelPins(lastCards, opts.oneWorld, opts.grand ? { status: opts.grand.status(), here: opts.grand.here() } : null, opts.square ? { status: opts.square.status(), here: opts.square.here() } : null, stageOpen, opts.park === true, stageViewNow()?.next);
     const park = opts.park === true;
+    const wishes = opts.wishes?.() ?? {};
+    for (const p of pins) if (p.place && !p.locked && wishes[p.place]) p.wish = wishes[p.place];
     // The guide's place is picked when the map opens, so one tap on Go there follows the guide.
     const guided = pins.find((p) => p.id === guidePin() && !p.here);
     if (guided && sel !== guided.id) sel = guided.id;
@@ -280,7 +286,8 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
     const pickName = el('span', 'tm-pick-name');
     const pickLineEl = el('span', 'tm-pick-line');
     const pickText = el('span', 'tm-pick-text');
-    pickText.append(pickName, pickLineEl);
+    const pickWish = el('span', 'tm-wish');
+    pickText.append(pickName, pickLineEl, pickWish);
     const go = el('button', 'btn primary tm-go', 'Go there');
     go.type = 'button';
     pick.append(pickPic, pickText, go);
@@ -290,6 +297,9 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
       const p = pins.find((x) => x.id === sel);
       for (const b of pinEls) b.classList.toggle('sel', b.dataset.pin === sel);
       for (const r of rowEls) r.hidden = r.dataset.pin === sel;
+      pickWish.textContent = p?.wish ?? '';
+      pickWish.hidden = !p?.wish;
+      pickLineEl.hidden = !!p?.wish && note === undefined; // the wish is the reason to go: one line, the card keeps its height
       if (!p) {
         pickPic.replaceChildren(mapArtImg('compass', ART_SCALE));
         pickName.textContent = here ? `You are at ${here.name}` : 'Where to?';
@@ -414,6 +424,7 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
       r.append(mapArtImg(p.locked ? 'cloud' : p.id === 'lakeside' && park ? 'park' : PIC[p.id], 1, 'tm-row-pic'));
       const t = el('span', 'tm-row-text');
       t.append(el('span', 'tm-row-name', p.name), el('span', 'tm-row-sub', p.locked ?? (p.here ? 'You are here' : p.status)));
+      if (p.wish) t.append(el('span', 'tm-wish', p.wish));
       r.append(t);
       if (p.locked) r.append(el('span', 'lock-tag', p.place === null ? 'Soon' : 'Locked'));
       if (p.here) r.append(el('span', 'plate here-tag', 'Here'));

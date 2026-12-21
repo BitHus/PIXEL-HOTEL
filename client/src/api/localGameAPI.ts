@@ -32,7 +32,7 @@ import { carnivalApi } from './carnivalApi.ts';
 import { carnivalOn } from './carnivalFlag.ts';
 import { cheatsAllowed } from './cheatGate.ts';
 import { seasonForceFrom, squareView, type CastleView, type GoodsKind, type StallBuyResult, type StallId, type LanternProblem, type MidwinterView, type MidwinterStallView, type MidwinterStallProblem, type SeasonLook } from '@pixel-hotel/shared';
-import type { EveningGift, EveningGuestView, EveningRefusal } from '@pixel-hotel/shared';
+import type { EveningGift, EveningGuestView, EveningRefusal, EveningWhich } from '@pixel-hotel/shared';
 import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, NightRefusal, CommissionBoard, CommissionRefusal, WeekCravings, CalendarWeek, WeeklyRoundUp, ClawInput, ClawOutcome, ClawRefusal, ClawView, AwaySummary, VisitorsView, SquareView } from '@pixel-hotel/shared';
 import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED, realmSeedFrom, retireDigRun, DIG_RUN_RETIRED_NOTICE, SAVE_COALESCE_MS } from '@pixel-hotel/shared';
 import { memoryStorage, type SaveStorage } from './saveStorage.ts';
@@ -453,7 +453,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async claimRenownRank(rank: number): Promise<{ gift: string | null; wear?: string; tokensLost?: number } | null> { return tavernApi.claimRenownRank(this, rank); }
   async getCommissionBoard(tzOffsetMin: number): Promise<CommissionBoard> { return tavernApi.getCommissionBoard(this, tzOffsetMin); }
   async getEveningGuest(): Promise<EveningGuestView | null> { return tavernApi.getEveningGuest(this); }
-  async giveEveningWish(): Promise<EveningGift | { refused: EveningRefusal }> { return tavernApi.giveEveningWish(this); }
+  async giveEveningWish(which?: EveningWhich): Promise<EveningGift | { refused: EveningRefusal }> { return tavernApi.giveEveningWish(this, which); }
   async handInCommission(slot: number, tzOffsetMin: number): Promise<{ gems: number; renown: number; tickets?: number; tokensLost?: number } | { refused: CommissionRefusal }> { return tavernApi.handInCommission(this, slot, tzOffsetMin); }
   async handInAllCommissions(tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[]; tickets?: number; tokensLost?: number }> { return tavernApi.handInAllCommissions(this, tzOffsetMin); }
   async getCravings(): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }> { return tavernApi.getCravings(this); }

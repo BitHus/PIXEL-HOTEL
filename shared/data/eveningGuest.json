@@ -1,5 +1,5 @@
 {
-  "_doc": "GUEST OF THE EVENING (shared/src/eveningGuest.ts, owner 22 Dec). wish / thanks = lines by wish kind, fills {item} (the thing, lower case), {qty}. where = the card's short hint. memory = a small extra bit of the regular's story, said when a wish is handed over and no story step is due.",
+  "_doc": "GUEST OF THE EVENING (shared/src/eveningGuest.ts, owner 22 Dec). wish / thanks = lines by wish kind, fills {item} (the thing, lower case), {qty}. where = the card's short hint. noHurry = the line on the one missed wish that stays open. memory = a small extra bit of the regular's story, said when a wish is handed over and no story step is due.",
   "wish": {
     "fish_dish": [
       "I've had the smell of {item} in my nose all day. Made with a fish you caught yourself, mind.",
@@ -32,6 +32,11 @@
     "fish_dish": "Catch the fish, cook it at your stove",
     "mine": "From the mine",
     "crop": "Grow it on your land"
+  },
+  "noHurry": {
+    "fish_dish": "No hurry. Whenever you cook one again.",
+    "mine": "No hurry. Whenever you're down there anyway.",
+    "crop": "No hurry. Whenever some are ripe."
   },
   "memory": {
     "hob_wicket": [

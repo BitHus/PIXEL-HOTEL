@@ -96,6 +96,8 @@ import {
   type EveningGift,
   type EveningGuestView,
   type EveningRefusal,
+  type EveningWhich,
+  noteEveningWish,
   type WeekCravings,
   rampGuestLimit,
   settleOnEnter,
@@ -408,14 +410,16 @@ export const tavernApi = {
     return { gems: r.gems, renown: r.renown, ...(r.tickets > 0 ? { tickets: r.tickets } : {}), ...(lost > 0 ? { tokensLost: lost } : {}) };
   },
 
-  /** GUEST OF THE EVENING (eveningGuest.ts): today's guest and wish (read only). */
+  /** GUEST OF THE EVENING (eveningGuest.ts): today's guest and wish, plus the one missed wish; the first look of a day notes the wish (it can stay open). */
   async getEveningGuest(h: LocalGameAPI): Promise<EveningGuestView | null> {
+    const next = noteEveningWish(h.state, h.now());
+    if (next !== h.state) h.commit(next);
     return structuredClone(eveningGuestView(h.state, h.now()));
   },
 
   /** GUEST OF THE EVENING: the wish leaves the bag (ledger 'keepsake'); friendship, a story step or a memory, maybe the keepsake. */
-  async giveEveningWish(h: LocalGameAPI): Promise<EveningGift | { refused: EveningRefusal }> {
-    const r = giveEveningWish(h.state, h.now());
+  async giveEveningWish(h: LocalGameAPI, which: EveningWhich = 'today'): Promise<EveningGift | { refused: EveningRefusal }> {
+    const r = giveEveningWish(h.state, h.now(), undefined, which);
     if ('refused' in r) return r;
     const { state, ...gift } = r;
     h.commit(state);

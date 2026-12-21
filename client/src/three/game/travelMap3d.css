@@ -68,6 +68,10 @@
 #ui .travel-map .tm-pick-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 #ui .travel-map .tm-pick-name { font-family: var(--font), sans-serif; font-size: 16px; line-height: 19px; color: var(--ui-text, #ead4aa); }
 #ui .travel-map .tm-pick-line { font-family: var(--font), sans-serif; font-size: 13px; line-height: 16px; color: #c0cbdc; }
+/* GUEST OF THE EVENING: who a wish from this place is for (one line, only while it is open). */
+#ui .travel-map .tm-wish { font-family: var(--font), sans-serif; font-size: 13px; line-height: 16px; color: var(--ui-accent, #feae34); }
+#ui .travel-map .tm-wish[hidden] { display: none; }
+#ui .travel-map .tm-row.here .tm-wish { color: inherit; }
 #ui .travel-map .tm-go { flex: none; min-height: 44px; padding: 0 14px; font-family: var(--font), sans-serif; font-size: 15px; }
 #ui .travel-map .tm-go[hidden] { display: none; }
 
