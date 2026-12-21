@@ -412,13 +412,13 @@ export function buildStairs(g: THREE.Group): THREE.MeshBasicMaterial {
   return beamMat;
 }
 
-/** A chest: wooden (oak and iron) or golden. The lid is a child named 'lid' (hinged at the back). */
+/** A chest: wooden (oak in copper, the ladder's bronze look; the mimic in mobs/beasts.ts wears the same) or 'golden', the BANDED chest (surprise ladder V4: dark wood in silver bands, so gold stays rare; the id stays). The lid is a child named 'lid' (hinged at the back). */
 export function buildChest(kind: 'wooden' | 'golden'): THREE.Group {
   const g = new THREE.Group();
-  const body = kind === 'golden' ? 'gold' : 'oak';
-  const band = kind === 'golden' ? 'butter' : 'dusk';
-  // RUN 3D-3 #6: gold-trimmed corners and lid rim with a faint glow, so a chest stands out on dark stone (a warm thing in the cold).
-  const trim = glow(kind === 'golden' ? 'butter' : 'gold', kind === 'golden' ? 0.7 : 0.45);
+  const body = kind === 'golden' ? 'walnut' : 'oak';
+  const band = kind === 'golden' ? 'silver' : 'dusk';
+  // RUN 3D-3 #6: trimmed corners and lid rim with a faint glow, so a chest stands out on dark stone (a warm thing in the cold).
+  const trim = glow(kind === 'golden' ? 'silver' : 'clay', 0.45);
   bx(g, 0.62, 0.36, 0.42, body, 0, 0, 0, 0.03);
   for (const s of [-1, 1]) bx(g, 0.06, 0.37, 0.44, iron(band), s * 0.22, 0, 0, 0.01);
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) bx(g, 0.05, 0.37, 0.05, trim, x * 0.3, 0, z * 0.2, 0.01);
@@ -428,11 +428,11 @@ export function buildChest(kind: 'wooden' | 'golden'): THREE.Group {
   lid.userData.dynamic = true;
   lid.position.set(0, 0.36, -0.21);
   bx(lid, 0.64, 0.16, 0.44, body, 0, 0, 0.21, 0.05);
-  bx(lid, 0.66, 0.035, 0.46, trim, 0, 0.13, 0.21, 0.01);
-  bx(lid, 0.12, 0.14, 0.05, glow('gold', 0.9), 0, -0.05, 0.44, 0.01);
+  bx(lid, 0.66, 0.035, 0.46, trim, 0, 0.03, 0.21, 0.01); // low: the lid's planks show from above, never a whole metal lid
+  bx(lid, 0.12, 0.14, 0.05, glow(kind === 'golden' ? 'white' : 'sand', 0.6), 0, -0.05, 0.44, 0.01);
   g.add(lid);
   mergeStatic(g);
-  rimAll(g, kind === 'golden' ? '#ffd45a' : '#ffa040', 0.85, 2);
+  rimAll(g, kind === 'golden' ? '#c0cbdc' : '#ffa040', 0.85, 2);
   return g;
 }
 

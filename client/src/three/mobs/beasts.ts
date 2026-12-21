@@ -166,8 +166,8 @@ export const mimic: MobBuilder = (k) => {
   const base = k.joint(k.pose, 'base', 0, 0, 0);
   k.box(base, 0.62, 0.36, 0.42, 'oak', 0, 0.18, 0, { r: 0.035 });
   for (const s of [-1, 1]) k.box(base, 0.06, 0.37, 0.44, 'dusk', s * 0.22, 0.185, 0, { r: 0.012, outline: false });
-  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) k.box(base, 0.05, 0.37, 0.05, 'gold', x * 0.3, 0.185, z * 0.2, { r: 0.012, outline: false });
-  k.box(base, 0.64, 0.035, 0.44, 'gold', 0, 0.345, 0, { r: 0.012, outline: false });
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) k.box(base, 0.05, 0.37, 0.05, 'clay', x * 0.3, 0.185, z * 0.2, { r: 0.012, outline: false });
+  k.box(base, 0.64, 0.035, 0.44, 'clay', 0, 0.345, 0, { r: 0.012, outline: false });
   // The mouth: dark red inside, a row of teeth, the tongue (inside the box while closed).
   const gums = k.joint(base, 'gums', 0, 0.36, 0);
   k.box(gums, 0.56, 0.03, 0.36, 'crimson', 0, 0.006, 0, { r: 0.012, outline: false });
@@ -181,8 +181,8 @@ export const mimic: MobBuilder = (k) => {
   const lid = k.joint(base, 'lid', 0, 0.36, -0.21);
   k.box(lid, 0.64, 0.17, 0.44, 'oak', 0, 0.085, 0.21, { r: 0.065, soft: true });
   for (const s of [-1, 1]) k.box(lid, 0.06, 0.18, 0.455, 'dusk', s * 0.22, 0.087, 0.21, { r: 0.02, outline: false });
-  k.box(lid, 0.66, 0.035, 0.46, 'gold', 0, 0.135, 0.21, { r: 0.012, outline: false });
-  k.box(lid, 0.12, 0.14, 0.05, 'gold', 0, 0.02, 0.44, { r: 0.015, outline: false });
+  k.box(lid, 0.66, 0.035, 0.46, 'clay', 0, 0.048, 0.21, { r: 0.012, outline: false });
+  k.box(lid, 0.12, 0.14, 0.05, 'sand', 0, 0.02, 0.44, { r: 0.015, outline: false });
   const fangs = k.joint(lid, 'fangs', 0, 0, 0);
   k.box(fangs, 0.56, 0.02, 0.36, 'crimson', 0, 0.002, 0.2, { r: 0.008, outline: false });
   for (let i = 0; i < 5; i++) k.spike(fangs, 0.045, i === 1 || i === 3 ? 0.17 : 0.1, 'white', -0.19 + i * 0.096, 0.005, 0.37, { rot: [Math.PI, 0, 0], sides: 4, outline: false });

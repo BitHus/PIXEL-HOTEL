@@ -1,0 +1,117 @@
+// SURPRISE LADDER V4: the crypt run chest.
+import { describe, expect, it } from 'vitest';
+import { createNewPlayer } from '../newPlayer.ts';
+import type { GameState } from '../gameState.ts';
+import { seededRng } from '../rng.ts';
+import { addSeen } from '../seen.ts';
+import { runChestOdds, SURPRISE_TIERS } from '../surprise.ts';
+import { firstSurprisePending, surpriseSeenKey } from '../surpriseGrant.ts';
+import { finishRun } from './bank.ts';
+import { allCachesOpen, openCache, startCacheFloor } from './caches.ts';
+import type { DungeonRun } from './run.ts';
+import { grantRunChest, runChestLine, runEndOf } from './runChest.ts';
+import { step } from './step.ts';
+import { testRun } from './testRun.ts';
+
+const noRng = (): number => {
+  throw new Error('no rng');
+};
+const run = (p: Partial<DungeonRun>): DungeonRun => ({ ...testRun({}), status: 'left', xpGained: 5, ...p });
+const newcomer = (): GameState => createNewPlayer(undefined, 0);
+const veteran = (): GameState => {
+  const s = newcomer();
+  return { ...s, player: { ...s.player, seen: addSeen(s.player.seen, surpriseSeenKey('crypt'), 1, 0) } };
+};
+const caches = { floor: 1, total: 2, opened: 2, kept: [] };
+
+describe('run chest: how a run ended', () => {
+  it('left, fell and the king; still going or a mine visit = none', () => {
+    expect(runEndOf(run({ floor: 2 }))).toEqual({ how: 'left', floor: 2 });
+    expect(runEndOf(run({ status: 'dead', floor: 3 }))).toEqual({ how: 'fell', floor: 3 });
+    expect(runEndOf(run({ status: 'dead', floor: 3, bossDefeated: true }))).toEqual({ how: 'boss', floor: 3 });
+    expect(runEndOf(run({ status: 'active' }))).toBeNull();
+    expect(runEndOf(run({ place: 'mine' }))).toBeNull();
+  });
+
+  it('an Abandon at the door gives none; a fall on floor 1 does, and so does an Abandon after a hit, a kill or a cache', () => {
+    const quit = step({ ...testRun({}), xpGained: 0 }, [{ t: 'abandon' }], 0, seededRng(1));
+    expect(quit.status).toBe('dead');
+    expect(runEndOf(quit)).toBeNull();
+    const s = veteran();
+    expect(grantRunChest(s, quit, noRng, 1)).toEqual({ state: s, opened: null });
+    for (const p of [{ lastHitBy: 'slime' }, { xpGained: 3 }, { caches: { ...caches, opened: 1 } }, { floor: 2 }]) {
+      expect(runEndOf({ ...quit, ...p })?.how).toBe('fell');
+    }
+  });
+});
+
+describe('run chest: paid at home', () => {
+  const ends: Partial<DungeonRun>[] = [{ floor: 1 }, { floor: 2 }, { floor: 3, bossDefeated: true }, { status: 'dead', floor: 1 }, { status: 'dead', floor: 2 }, { status: 'dead', floor: 3 }];
+
+  it('never empty, never money, a tier its odds allow, for every end and many seeds', () => {
+    const s = veteran();
+    for (const p of ends) {
+      for (let seed = 1; seed <= 60; seed++) {
+        const g = grantRunChest(s, run(p), seededRng(seed), 9);
+        expect(g.opened!.loot.length).toBeGreaterThan(0);
+        expect(runChestOdds(g.opened!.end!)[SURPRISE_TIERS.indexOf(g.opened!.tier)]).toBeGreaterThan(0);
+        expect(g.state.player.wallet).toEqual(s.player.wallet);
+        expect(g.state.ledger.at(-1)).toMatchObject({ reason: 'pickup', note: `surprise run_chest ${g.opened!.tier}` });
+      }
+    }
+  });
+
+  it('the first ever is bronze with fixed contents, also after the king; then it rolls', () => {
+    const s = newcomer();
+    const g = grantRunChest(s, run({ floor: 3, bossDefeated: true, caches }), noRng, 9);
+    expect(g.opened).toMatchObject({ tier: 'bronze', first: true });
+    expect(g.opened!.extraFloorRoll).toBeUndefined();
+    expect(g.state.player.wardrobe.tallow_lantern).toBe(1);
+    expect(firstSurprisePending(g.state.player.seen, 'crypt')).toBe(false);
+    expect(grantRunChest(g.state, run({ floor: 3, bossDefeated: true }), seededRng(1), 10).opened!.tier).not.toBe('bronze');
+  });
+
+  it('a fall takes the bag, never the chest', () => {
+    const dead = run({ status: 'dead', floor: 1 });
+    const home = finishRun(veteran(), dead, 5)!;
+    const g = grantRunChest(home, dead, seededRng(3), 5);
+    const floor = g.opened!.loot.filter((l) => l.kind === 'floor');
+    for (const l of floor) expect(g.state.player.materials[l.item as 'bone']! - (home.player.materials[l.item as 'bone'] ?? 0)).toBe(l.qty);
+  });
+
+  it('every cache of every floor open = one extra floor roll; one missed floor ends that', () => {
+    const count = (c: DungeonRun['caches']): number => {
+      let n = 0;
+      for (let seed = 1; seed <= 200; seed++) {
+        const g = grantRunChest(veteran(), run({ status: 'dead', floor: 1, ...(c ? { caches: c } : {}) }), seededRng(seed), 9);
+        n += g.opened!.loot.filter((l) => l.kind === 'floor').reduce((a, l) => a + l.qty, 0);
+      }
+      return n;
+    };
+    expect(count(caches)).toBeGreaterThan(count({ ...caches, opened: 1 }) * 1.3);
+    const chest = [{ opened: false }];
+    const full = openCache(startCacheFloor(undefined, 1, chest, null), []);
+    const second = startCacheFloor(full, 2, chest, null);
+    expect(allCachesOpen(second)).toBe(false);
+    expect(allCachesOpen(openCache(second, []))).toBe(true);
+    const skipped = startCacheFloor(startCacheFloor(undefined, 1, chest, null), 2, chest, null);
+    expect(allCachesOpen(openCache(skipped, []))).toBe(false);
+    expect(allCachesOpen(openCache(startCacheFloor(openCache(skipped, []), 3, chest, null), []))).toBe(false);
+    expect(allCachesOpen(undefined)).toBe(false);
+  });
+});
+
+describe('run chest: the stairs card line', () => {
+  it('says the odds now and after a fall further down, from the same table as the roll', () => {
+    const r = { floor: 1, maxFloors: 3, bossDefeated: false };
+    expect(runChestLine(r, false)).toBe('Run chest: Bronze 80%, Silver 18%, Gold 2%. A fall: one tier lower.');
+    // 'One tier lower' is exactly the table of a fall on the next floor.
+    for (const floor of [1, 2]) {
+      const [b, s, g, d] = runChestOdds({ how: 'left', floor });
+      expect(runChestOdds({ how: 'fell', floor: floor + 1 })).toEqual([b + s, g, d, 0]);
+    }
+    expect(runChestLine({ ...r, floor: 3, bossDefeated: true }, false)).toBe('Run chest: Silver 50%, Gold 42%, Diamond 8%.');
+    expect(runChestLine(r, false, false)).toBe('Run chest: Bronze 80%, Silver 18%, Gold 2%.');
+    expect(runChestLine(r, true)).toBe('Run chest: your first is always Bronze, also after a fall.');
+  });
+});

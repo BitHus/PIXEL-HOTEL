@@ -109,6 +109,7 @@ export function setupRuns3d(h: Runs3dHooks) {
     busy: () => mine.active,
     thumbs,
     ping,
+    surprise: h.surprise,
     entered: () => {
       audio3d.setPlace('crypt');
       places.beat.arrive(placeTitle('crypt'));

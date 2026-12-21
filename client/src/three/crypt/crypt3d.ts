@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import {
   ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, steerCellChange,
-  dungeonNavGrid, fallPreview, fallPreviewLine, floorLandmark, landmarkNear, landmarkWhisper, runesSealed, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
+  dungeonNavGrid, fallPreview, fallPreviewLine, firstSurprisePending, getSurpriseSource, runChestLine, runChestOdds, type RunSurprise, floorLandmark, landmarkNear, landmarkWhisper, runesSealed, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
 } from '@pixel-hotel/shared';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { ActionAim, actionLabel } from './actionAim.ts';
@@ -45,6 +45,8 @@ import { CryptMap3d } from './cryptMap3d.ts';
 import { CryptMobs3d } from './cryptMobs3d.ts';
 import { CryptFx3d } from './cryptFx3d.ts';
 import { bossBar } from './cryptBeats.ts';
+import { TIER_WORD } from '../../ui/surpriseCardText.ts';
+import type { OpenRequest } from '../fx/surpriseOpen3d.ts';
 import { DodgeFx3d } from './dodgeFx3d.ts';
 import { CryptLife3d, SMASH_BURST, SMASH_TONES, smashOnRelease } from './cryptLife3d.ts';
 import { cryptSightPx } from './darkEyes.ts';
@@ -102,6 +104,8 @@ export interface Crypt3dHooks {
   /** True while another run (the mine) is going: the crypt does not start. */
   busy?(): boolean;
   entered?(): void;
+  /** SURPRISE LADDER V4: shows the run chest (the shared opening; its contents are paid already). */
+  surprise?(r: OpenRequest): void;
   /** The run ended (banked or dead): the caller refreshes the bag and the room HUD. */
   done(result: RunResult): void | Promise<void>;
 }
@@ -405,7 +409,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     hud.refresh(u.run);
     fight.refresh(u.run);
     trip?.hudUpdate(cryptTripBag(u.run), hud.trip);
-    if (u.result) void finish(u.result);
+    if (u.result) void finish(u.result, u.surprises?.find((s) => s.source === 'run_chest') ?? null);
     else checkStatus();
   }
 
@@ -525,8 +529,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           const c = map.chestAt(e.chestId);
           if (c) {
             burst(c, 8);
-            // CRYPT 10 DEC: a gold light pillar rises out of it (a gilded chest: taller).
-            fx.pillar(c, '#feae34', r.chests.find((x) => x.id === e.chestId)?.kind === 'golden' ? 1.5 : 1);
+            // CRYPT 10 DEC: a gold light pillar rises out of it (a banded chest: silver and taller).
+            const banded = r.chests.find((x) => x.id === e.chestId)?.kind === 'golden';
+            fx.pillar(c, banded ? '#c0cbdc' : '#feae34', banded ? 1.5 : 1);
           }
           break;
         }
@@ -721,6 +726,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     // FALL PREVIEW: what a fall would cost right now, only when 'Go deeper' is on offer.
     const fall = r.floor < r.maxFloors ? fallPreviewLine(fallPreview(r)) : null;
     if (fall) notes.push(fall);
+    // SURPRISE LADDER V4: the chest that waits at the end, with its odds now and after a fall further down.
+    const chest = runChestLine(r, entryPlayer !== null && firstSurprisePending(entryPlayer.seen, 'crypt'), r.floor < r.maxFloors && !runesSealed(r));
+    if (chest) notes.push(chest);
     void showExitChoice(h.ui, { floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold + r.bag.gems, bagLines, notes, ...(runesSealed(r) && r.runes ? { sealed: { got: r.runes.got, need: r.runes.need } } : {}) }).then((choice) => {
       // CRYPT 10 DEC STAIRS VEIL: going deeper fades to dark first; the new floor fades in under its name (newFloor).
       const go = (): void => {
@@ -734,7 +742,19 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     });
   }
 
-  async function finish(result: RunResult): Promise<void> {
+  /** SURPRISE LADDER V4: the run chest opens beside the avatar once you are back in the room. */
+  function openRunChest(s: RunSurprise): void {
+    const src = getSurpriseSource(s.source);
+    h.surprise?.({
+      mode: src.mode, tier: s.tier, carrier: src.carrier, theme: src.theme, loot: s.loot, odds: s.end ? runChestOdds(s.end) : null, first: s.first,
+      had: { seen: (id) => s.seenBefore.includes(id), owned: (id) => s.ownedBefore.includes(id) },
+      owned: new Set(s.ownedBefore),
+      ...(s.extraFloorRoll ? { extraFloorRoll: true } : {}),
+      at: null,
+    });
+  }
+
+  async function finish(result: RunResult, chest: RunSurprise | null): Promise<void> {
     halted = true;
     press = null;
     // A short beat on death before the screen (the flash and shake play).
@@ -751,6 +771,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     const wearables = player ? newCryptWearables(entryPlayer, player) : [];
     const trophy = player && skullTrophyHint(result.banked, player.materials);
     if (trophy) notes.push(trophy);
+    if (chest) notes.push(`Run chest: ${TIER_WORD[chest.tier]}${chest.extraFloorRoll ? ', with extra for opening every cache' : ''}. It opens when you are back.`);
     // TESTER 19 DEC LIVE L5: an Abandon ends the run as a death (shared step die), so the HUD behind the card read 'hp 0 / 36' as if
     // you died; the run HUD goes before the card on an Abandon.
     if (abandoned) hud.show(false);
@@ -794,6 +815,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     me.c.speed = roomSpeed;
     h.popups.clear();
     await h.done(result);
+    if (chest) openRunChest(chest);
   }
 
   function steer(at: Screen): void {

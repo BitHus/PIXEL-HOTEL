@@ -7,7 +7,7 @@ import type { SurpriseTier } from './config/surprise.ts';
 import { applyChange } from './ledger.ts';
 import type { GameState } from './gameState.ts';
 import { addSeen, isSeen, seenCount } from './seen.ts';
-import { firstSurprise, getSurpriseSource, openSurprise, SURPRISE_THEMES, type SurpriseLoot, type SurpriseMode, type SurpriseSourceId } from './surprise.ts';
+import { firstSurprise, getSurpriseSource, type RunEnd, openSurprise, SURPRISE_THEMES, type SurpriseLoot, type SurpriseMode, type SurpriseSourceId } from './surprise.ts';
 import type { MaterialId, Rng, SeenMap } from './types.ts';
 import type { DungeonRun } from './dungeon/run.ts';
 
@@ -28,12 +28,12 @@ export interface GrantedSurprise {
   ownedBefore: string[];
 }
 
-export function grantSurprise(state: GameState, s: { source: SurpriseSourceId; tier: SurpriseTier; first?: boolean }, rng: Rng, at: number): { state: GameState; opened: GrantedSurprise } {
+export function grantSurprise(state: GameState, s: { source: SurpriseSourceId; tier: SurpriseTier; first?: boolean; extraFloorRoll?: boolean }, rng: Rng, at: number): { state: GameState; opened: GrantedSurprise } {
   const src = getSurpriseSource(s.source);
   const p = state.player;
   const first = s.first === true && firstSurprisePending(p.seen, src.mode);
   const ownedBefore = (SURPRISE_THEMES[src.theme]?.pieces ?? []).map((x) => x.id).filter((id) => (p.wardrobe[id] ?? 0) > 0);
-  const loot = first ? firstSurprise(src.mode).loot : openSurprise({ mode: src.mode, tier: s.tier }, rng, { owned: new Set(ownedBefore) });
+  const loot = first ? firstSurprise(src.mode).loot : openSurprise({ mode: src.mode, tier: s.tier }, rng, { owned: new Set(ownedBefore), ...(s.extraFloorRoll ? { extraFloorRoll: true } : {}) });
   const materials: Partial<Record<MaterialId, number>> = {};
   const addClothing: string[] = [];
   const addFurniture: string[] = [];
@@ -47,12 +47,15 @@ export function grantSurprise(state: GameState, s: { source: SurpriseSourceId; t
   return { state: next, opened: { source: s.source, tier: s.tier, first, loot, seenBefore: loot.map((l) => l.item).filter((id) => isSeen(p.seen, id)), ownedBefore } };
 }
 
-/** A pouch a run just opened; x, y = where it lay (world px), `left` = its floor is gone (show it beside the avatar). */
+/** A pouch or run chest a run just gave; x, y = where it lay (world px), `left` = its floor is gone (show it beside the avatar). */
 export interface RunSurprise extends GrantedSurprise {
   depth: number;
   x: number;
   y: number;
   left?: true;
+  /** Run chest (dungeon/runChest.ts): how the run ended (its odds), and whether every cache was open (one extra floor roll). */
+  end?: RunEnd;
+  extraFloorRoll?: true;
 }
 
 /** Pays every pouch the last step opened (its 'pouch_open' events), in order. No such event = the same state and no rng drawn. */
