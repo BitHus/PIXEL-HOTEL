@@ -10,6 +10,11 @@ import { loadPrefs } from '../api/prefs.ts';
 import { browserStorage } from '../api/saveStorage.ts';
 import { createGainPopups } from '../ui/gainPopups.ts';
 import { moneyFly } from './fx/moneyFly3d.ts';
+import { setupSurprise3d } from './fx/surpriseOpen3d.ts';
+import { foeNear } from './fx/surpriseOpen.ts';
+import { createSurpriseCard } from '../ui/surpriseCard.ts';
+import { anyItemIconUrl } from '../ui/itemCard.ts';
+import { itemName } from '../ui/itemLinks.ts';
 import { createPanels } from '../ui/panels.ts';
 import { audio3d } from './audio/audio3d.ts';
 import { setupBuild3d } from './build/build3d.ts';
@@ -41,7 +46,7 @@ import { createMoveModes3d, setupInputRouter3d } from './core/inputRouter3d.ts';
 import { createStickHint3d } from './core/stickHint3d.ts';
 import { zoneOf } from './core/thumbs.ts';
 import { runStickOn } from './core/moveMode.ts';
-import { Particles3d, readEffects } from './core/particles3d.ts';
+import { Particles3d, readEffects, reducedMotion } from './core/particles3d.ts';
 import { addLamps, createStage } from './core/stage.ts';
 import { prefixedStorage } from './core/storage3d.ts';
 import { plateTrialOn, plateTrialState, sandboxStorage, trialEnv } from './core/plateTrial.ts';
@@ -530,8 +535,19 @@ async function start(): Promise<void> {
   // FREE ROTATION: the on-screen rotate control (turn left, compass, turn right) drives whichever camera is on (room, run or realm).
   const rotate = setupRotateControl3d(ui, () => runOn() ?? rig);
 
+  // SURPRISE LADDER V2 (fx/surpriseOpen3d.ts + ui/surpriseCard.ts): the one opening for every pouch and chest; V3..V9 call surprise.open(). Draws only.
+  const surprise = setupSurprise3d({
+    scene: () => me.c.root.parent ?? stage.scene,
+    avatar: () => me.c.root.position,
+    busy: () => tavern.pour.waiting || panels.open !== null || hud.menu.isOpen || inventory.drawer.isOpen || build.busy || paint.active || chat.isOpen ||
+      foeNear(mine.active ? mine.run : crypt.active ? crypt.run : null) || ui.querySelector('.confirm-shade') !== null,
+    reduced: () => reducedMotion() || loadPrefs(storage3d).reduceEffects,
+    sound: (t) => audio3d.surprise(t),
+    card: createSurpriseCard({ ui, nameOf: itemName, iconOf: anyItemIconUrl }),
+  });
+
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).
-  if (new URLSearchParams(pageSearch()).has('e2e')) Object.assign(window, { __ph3d: { toast, particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, doorPush: runs.push, cat, usables, interactive, showcase, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer, bigCatch, companion } });
+  if (new URLSearchParams(pageSearch()).has('e2e')) Object.assign(window, { __ph3d: { toast, surprise, particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, doorPush: runs.push, cat, usables, interactive, showcase, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer, bigCatch, companion } });
 
   // A4 OUT OF SUPPLY LINE (game/supplyHint3d.ts): one line in the tavern when nothing can be served ("Out of turnips: grow more on your land").
   const supply = setupSupplyHint3d({ api, ui,
@@ -549,7 +565,7 @@ async function start(): Promise<void> {
     api, stage, rig, view, me, panels, first, input, stats, mine, crypt, realm, places, build, blocks, particles, roomDrops, usables, cat, popups, emotes,
     controls: modes.controls,
     viewFocus: () => lake.focus(),
-    ticks: [bagLift, usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now)],
+    ticks: [bagLift, usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
   });
   // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).
   // CR2 (cold reader 8 Dec): a player who never served a guest stays in the tavern (renown 0); the square is a later guide step.
