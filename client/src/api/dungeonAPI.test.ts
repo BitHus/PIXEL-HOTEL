@@ -78,8 +78,8 @@ describe('run chest (surprise ladder V4)', () => {
     expect(again.materials.bone).toBe(2);
   });
 
-  it('giving up at the door pays none', async () => {
-    const { api } = open(stateWith(100, { run: handRun() }));
+  it('giving up on floor 1 pays none, also after a hit and xp', async () => {
+    const { api } = open(stateWith(100, { run: handRun({ lastHitBy: 'slime', xpGained: 4 }) }));
     await api.dungeonResume();
     const u = (await api.dungeonInput({ t: 'abandon' }))!;
     expect(u.result?.status).toBe('dead');

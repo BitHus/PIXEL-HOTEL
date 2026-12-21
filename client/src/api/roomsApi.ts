@@ -64,6 +64,7 @@ import {
 } from '@pixel-hotel/shared';
 import { tavernApi } from './tavernApi.ts';
 import { finitePoint } from './apiShared.ts';
+import { takeLineIn } from './fishLine.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 
 /** FP1: the free placement parts of a PlaceAt (the turn of small decor, the side wall of a wall piece), as the placing session wants them. */
@@ -89,7 +90,7 @@ export const roomsApi = {
     if (h.state.currentRoomId !== roomId) h.commit({ ...h.state, currentRoomId: roomId });
     tavernApi.settleOnEnter(h, roomId); // GUEST RAMP C: guests still walking up outside sit down at once
     h.debugRects = [];
-    h.fish = null;
+    takeLineIn(h);
     h.walkState = h.doorWalk();
     h.grid = h.buildGrid();
     return {

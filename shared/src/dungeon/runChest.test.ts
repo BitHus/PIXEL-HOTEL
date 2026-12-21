@@ -33,14 +33,24 @@ describe('run chest: how a run ended', () => {
     expect(runEndOf(run({ place: 'mine' }))).toBeNull();
   });
 
-  it('an Abandon at the door gives none; a fall on floor 1 does, and so does an Abandon after a hit, a kill or a cache', () => {
-    const quit = step({ ...testRun({}), xpGained: 0 }, [{ t: 'abandon' }], 0, seededRng(1));
-    expect(quit.status).toBe('dead');
-    expect(runEndOf(quit)).toBeNull();
-    const s = veteran();
-    expect(grantRunChest(s, quit, noRng, 1)).toEqual({ state: s, opened: null });
-    for (const p of [{ lastHitBy: 'slime' }, { xpGained: 3 }, { caches: { ...caches, opened: 1 } }, { floor: 2 }]) {
-      expect(runEndOf({ ...quit, ...p })?.how).toBe('fell');
+  it('an Abandon on floor 1 gives none, whatever happened before it, and leaves the first-ever chest waiting', () => {
+    const before: Partial<DungeonRun>[] = [{ xpGained: 0 }, { lastHitBy: 'slime' }, { xpGained: 3 }, { caches: { ...caches, opened: 1 } }];
+    for (const p of before) {
+      const quit = step({ ...testRun({}), ...p }, [{ t: 'abandon' }], 0, seededRng(1));
+      expect(quit.status).toBe('dead');
+      expect(runEndOf(quit)).toBeNull();
+      for (const s of [veteran(), newcomer()]) expect(grantRunChest(s, quit, noRng, 1)).toEqual({ state: s, opened: null });
+    }
+    expect(firstSurprisePending(newcomer().player.seen, 'crypt')).toBe(true);
+  });
+
+  it('a death on floor 1 still gives bronze, also untouched by any count; an Abandon deeper counts as a fall there', () => {
+    const fell = run({ status: 'dead', floor: 1, lastHitBy: null, xpGained: 0 });
+    for (let seed = 1; seed <= 30; seed++) expect(grantRunChest(veteran(), fell, seededRng(seed), 9).opened!.tier).toBe('bronze');
+    for (const floor of [2, 3]) {
+      const quit = step({ ...testRun({}), floor }, [{ t: 'abandon' }], 0, seededRng(1));
+      expect(runEndOf(quit)).toEqual({ how: 'fell', floor });
+      expect(grantRunChest(newcomer(), quit, noRng, 9).opened).toMatchObject({ tier: 'bronze', first: true });
     }
   });
 });

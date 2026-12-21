@@ -221,7 +221,9 @@ function applyInput(r: DungeonRun, input: DungeonInput, rng: Rng): void {
   } else if (input.t === 'rope_up') {
     ropeUpInput(r, now);
   } else if (input.t === 'abandon') {
-    if (r.place === 'crypt') die(r);
+    if (r.place !== 'crypt') return;
+    r.abandoned = true;
+    die(r);
   } else if (input.t === 'click_point') {
     const path = findPath(grid, p, { x: input.x, y: input.y });
     if (!path) return;

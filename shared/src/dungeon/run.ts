@@ -638,6 +638,8 @@ export interface DungeonRun {
   bossDefeated: boolean;
   /** What dealt the last hit to the player: an enemy kind, or 'mimic' (for the death screen). */
   lastHitBy: string | null;
+  /** The player gave the run up (Abandon): it ends like a defeat, but on floor 1 it pays no run chest (runChest.ts). */
+  abandoned?: true;
   status: RunStatus;
   /** Run time in ms (whole ticks). */
   timeMs: number;
