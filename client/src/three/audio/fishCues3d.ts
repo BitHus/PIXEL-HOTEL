@@ -5,12 +5,20 @@ import type { CuePart, Rng } from './cues3d.ts';
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 
-/** A nibble: a tiny wet plip (the bobber ticks down). */
+/** A nibble: one tiny soft tick on the float (R21-FISH-2: quieter and shorter than the bite, never two notes). */
 export function nibblePlip(rng: Rng): CuePart[] {
-  const hz = 900 + rng() * 200;
+  const hz = 620 + rng() * 80;
   return [
-    { t: 'tone', wave: 'sine', f0: hz, f1: hz * 0.55, s: 0.06, g: 0.05 },
-    { t: 'hiss', s: 0.04, g: 0.015, filter: 'bandpass', freq: 2400 },
+    { t: 'tone', wave: 'sine', f0: hz, f1: hz * 0.7, s: 0.05, g: 0.035 },
+    { t: 'hiss', s: 0.03, g: 0.01, filter: 'bandpass', freq: 2400 },
+  ];
+}
+
+/** R21-FISH-2: the bite: a deep gulp as the bobber is pulled under (audio3d plays the two rising 'bite' blips on top of it). */
+export function bitePlunge(): CuePart[] {
+  return [
+    { t: 'tone', wave: 'sine', f0: 290, f1: 85, s: 0.2, g: 0.12 },
+    { t: 'hiss', s: 0.16, g: 0.06, filter: 'lowpass', freq: 1100 },
   ];
 }
 

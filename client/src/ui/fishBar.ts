@@ -34,6 +34,8 @@ export interface FishBar {
   show(on: boolean): void;
   /** The bobber state: phase and the fish's rank (its colour on the catch bar), and the reel while a fish is hooked. */
   set(phase: FishPhase, rank: Rank, reel?: ReelView, feedback?: { catching: boolean; draining: boolean; tension: number }): void;
+  /** R21-FISH-2: the fish started nibbling (the wait line says so until the bite; a new cast or phase clears it). */
+  nibble(): void;
   /** FISHING 10 Dec: a small second line under the text ('' = hidden): the pond's Book tally while waiting, the kind of fight in the reel. */
   note(text: string): void;
 }
@@ -44,6 +46,9 @@ const TEXT: Record<FishPhase, string> = {
   reel: 'Keep the box on the fish!',
   done: '',
 };
+
+/** R21-FISH-2: the wait line once the fish nibbles. It stays until the bite (no flicker per nibble). */
+const NIBBLE_TEXT = 'Just a nibble. Not yet...';
 
 export function createFishBar(parent: HTMLElement, hooks: FishBarHooks): FishBar {
   const root = el('div', 'ui-panel fish-bar');
@@ -71,6 +76,7 @@ export function createFishBar(parent: HTMLElement, hooks: FishBarHooks): FishBar
 
   // Hold: on the press and the release, so every push counts and a held finger keeps pushing.
   let holding = false;
+  let nibbling = false;
   const hold = (on: boolean): void => {
     if (on === holding) return;
     holding = on;
@@ -118,11 +124,13 @@ export function createFishBar(parent: HTMLElement, hooks: FishBarHooks): FishBar
     show(on) {
       root.hidden = !on;
       parent.classList.toggle('fishing', on);
+      nibbling = false;
       if (!on) hold(false);
       if (on) this.set('wait', 'common');
     },
     set(phase, rank, reel, feedback) {
-      text.textContent = TEXT[phase];
+      if (phase !== 'wait') nibbling = false;
+      text.textContent = nibbling ? NIBBLE_TEXT : TEXT[phase];
       root.dataset.phase = phase;
       const inReel = phase === 'reel' && reel !== undefined;
       track.hidden = !inReel;
@@ -149,6 +157,10 @@ export function createFishBar(parent: HTMLElement, hooks: FishBarHooks): FishBar
       track.classList.toggle('catching', f.catching);
       track.classList.toggle('draining', f.draining);
       track.style.setProperty('--tension', f.tension.toFixed(2));
+    },
+    nibble() {
+      nibbling = true;
+      if (root.dataset.phase === 'wait') text.textContent = NIBBLE_TEXT;
     },
     note(t) {
       if (noteEl.textContent !== t) noteEl.textContent = t;
