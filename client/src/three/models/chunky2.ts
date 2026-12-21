@@ -85,8 +85,11 @@ function unit(g: THREE.Group, w: number, h: number, shelves: number, wood: Palet
   // TESTER 21 DEC #6: seen from behind (the shelf stands free in the hall) the dark walnut back was one black slab: oak planks with seams.
   rb(g, w * 0.92, h - 0.1, 0.06, 'oak', 0, 0.06, -0.37, 0.02);
   for (let i = 1; i < 5; i++) bx(g, 0.02, h - 0.22, 0.02, 'walnut', -w * 0.46 + i * w * 0.184, 0.12, -0.41, 0);
+  // 21 Dec look round (point 10): two walnut battens across the back (top and bottom) so a free-standing shelf has a silhouette from behind.
+  for (const y of [0.22, h - 0.3]) rb(g, w * 0.9, 0.12, 0.05, 'walnut', 0, y, -0.4, 0.02);
   for (const s of [-1, 1]) rb(g, 0.14, h, 0.62, wood, s * (w / 2 - 0.07), 0, -0.1, 0.05);
   rb(g, w + 0.08, 0.13, 0.7, cap, 0, h - 0.02, -0.1, 0.055, 2);
+  rb(g, w + 0.1, 0.035, 0.1, 'tan', 0, h - 0.02, -0.4, 0.015);
   const step = (h - 0.14) / shelves;
   for (let i = 0; i < shelves; i++) {
     const y = 0.12 + i * step;
@@ -124,7 +127,9 @@ function pantry(g: THREE.Group, w: number): void {
     dot(g, 0.045, brass(), s * 0.09, 0.44, 0.33);
     rb(g, 0.14, 1.06, 0.52, 'oak', s * (w / 2 - 0.08), 0.85, -0.14, 0.05);
   }
-  rb(g, w * 0.92, 1.02, 0.06, 'walnut', 0, 0.85, -0.37, 0.02);
+  rb(g, w * 0.92, 1.02, 0.06, 'oak', 0, 0.85, -0.37, 0.02);
+  for (const y of [0.95, 1.7]) rb(g, w * 0.9, 0.12, 0.05, 'walnut', 0, y, -0.4, 0.02);
+  for (let i = 1; i < 4; i++) bx(g, 0.02, 0.8, 0.02, 'walnut', -w * 0.46 + i * w * 0.23, 0.95, -0.405, 0);
   rb(g, w * 0.88, 0.07, 0.48, 'oak', 0, 1.3, -0.14, 0.025);
   rb(g, w + 0.04, 0.13, 0.6, 'clay', 0, 1.86, -0.14, 0.055, 2);
   for (const [x, c] of [[-0.58, 'lime'], [-0.3, 'orange'], [-0.02, 'butter']] as const) jar(g, x, 0.87, -0.1, c, 0.12, 0.22);

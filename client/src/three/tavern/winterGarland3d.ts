@@ -56,7 +56,7 @@ export function backWallUp(yaw: number): boolean {
   return -Math.cos(yaw) <= LOWER_DOT;
 }
 
-const BULB_COLORS = [hex('gold'), hex('crimson'), hex('butter')];
+const BULB_COLORS = [hex('butter'), hex('crimson')];
 
 export class WinterGarland3d {
   private readonly group = new THREE.Group();
@@ -123,7 +123,7 @@ export class WinterGarland3d {
       const prev = run[i - 1];
       return prev && prev.r === r && prev.c + 1 === c && prev.cabinet !== cabinet;
     });
-    const beads = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.075, 0), mat('pine'), run.length * BEADS + bends.length * 2);
+    const beads = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.045, 0), mat('pine'), run.length * BEADS + bends.length * 2);
     const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffffff }); // unlit: each bulb glows in its own instance colour
     const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 6, 4), bulbMat, run.length * 2);
     const m4 = new THREE.Matrix4();
@@ -141,13 +141,14 @@ export class WinterGarland3d {
       for (let i = 0; i < BEADS; i++) {
         const t = (i + 0.5) / BEADS;
         q.setFromEuler(e.set(i * 1.3, i * 0.7, 0));
-        m4.compose(v.set(c + t, top - Math.sin(Math.PI * t) * sag, z), q, s.set(1.25, 0.9, 1));
+        m4.compose(v.set(c + t, top - Math.sin(Math.PI * t) * sag, z), q, s.set(1.4, 0.9, 0.9));
         beads.setMatrixAt(b++, m4);
       }
+      // 21 Dec look round (point 8): fewer lights, butter and a red berry in turn, hung near the strand (it was two gold / crimson / butter).
       for (const t of [0.3, 0.7]) {
-        m4.compose(v.set(c + t, top - Math.sin(Math.PI * t) * sag - 0.07, z + 0.05), q.identity(), s.setScalar(1));
+        m4.compose(v.set(c + t, top - Math.sin(Math.PI * t) * sag - 0.04, z + 0.03), q.identity(), s.setScalar(0.85));
         bulbs.setMatrixAt(k, m4);
-        bulbs.setColorAt(k, col.set(BULB_COLORS[k % BULB_COLORS.length]!));
+        bulbs.setColorAt(k, col.set(BULB_COLORS[k % 2]!));
         k++;
       }
     }

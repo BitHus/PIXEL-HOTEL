@@ -194,12 +194,16 @@ function bench(g: THREE.Group, w: number, top: PaletteName = 'oak', leg: Palette
 
 /** 21 Dec salon look: the plain bench is a warm oak bench with slab ends, two back posts, a low back rail and one red seat pad (same footprint, seat top 0.46 as before). */
 function plainBench(g: THREE.Group, w: number): void {
-  rb(g, w * 0.96, 0.13, 0.52, 'oak', 0, 0.27, 0.02, 0.06, 2);
-  for (const x of [-w / 2 + 0.22, w / 2 - 0.22]) rb(g, 0.15, 0.3, 0.44, 'walnut', x, 0, 0.02, 0.05);
-  rb(g, w - 0.5, 0.08, 0.08, 'walnut', 0, 0.1, 0.02, 0.03);
-  for (const x of [-w / 2 + 0.16, w / 2 - 0.16]) rb(g, 0.12, 0.5, 0.12, 'walnut', x, 0.34, -0.2, 0.05);
-  rb(g, w * 0.94, 0.3, 0.1, 'oak', 0, 0.58, -0.2, 0.05, 2);
-  rb(g, w * 0.74, 0.06, 0.4, 'crimson', 0, 0.4, 0.05, 0.03, 2);
+  rb(g, w * 0.96, 0.13, 0.52, 'oak', 0, 0.27, 0.02, 0.06, 1);
+  bx(g, w * 0.94, 0.04, 0.07, 'tan', 0, 0.38, 0.265, 0);
+  for (const x of [-w / 2 + 0.22, w / 2 - 0.22]) rb(g, 0.15, 0.3, 0.44, 'walnut', x, 0, 0.02, 0.05, 1);
+  bx(g, w - 0.5, 0.08, 0.08, 'walnut', 0, 0.1, 0.02, 0);
+  for (const x of [-w / 2 + 0.16, w / 2 - 0.16]) bx(g, 0.12, 0.5, 0.12, 'walnut', x, 0.34, -0.2, 0);
+  rb(g, w * 0.94, 0.3, 0.1, 'oak', 0, 0.58, -0.2, 0.05, 1);
+  bx(g, w * 0.94, 0.035, 0.1, 'tan', 0, 0.86, -0.2, 0);
+  rb(g, w * 0.74, 0.06, 0.4, 'crimson', 0, 0.4, 0.05, 0.03, 1);
+  // Two wooden pegs on each end slab: a plain piece, well made (no metal at common rank).
+  for (const s of [-1, 1]) for (const y of [0.08, 0.22]) cy(g, 0.022, 0.022, 0.02, 'sand', s * (w / 2 - 0.22 + 0.085), y, 0.02, 5).rotation.z = Math.PI / 2;
 }
 
 /** ICONS R12: the plank bench = THREE loose boards with gaps and iron nail heads on walnut slab ends (the plain bench is one sand slab). Top 0.46. */
@@ -354,27 +358,43 @@ function stove(g: THREE.Group, w: number): void {
   fire(g, -0.4, 0.22, 0.48, 0.1, 2.5, 3.2);
 }
 
-/** The serving hatch owns its low canopy and bell. Stocked plates stand on the 0.90 high worktop. */
+/** The serving hatch owns its low canopy and bell. Stocked plates stand on the 0.90 high worktop.
+ *  21 Dec look round (point 2): an oak worktop with a worn tan front edge, plank seams on back and sides, a real crimson awning with a
+ *  scalloped cream edge front and back, a brass bell on a visible hook and one empty wooden dish as the sign of the place. */
 function hatch(g: THREE.Group, w: number): void {
   rb(g, w * 0.95, 0.8, 0.8, 'oak', 0, 0, 0, 0.05);
   for (const x of [-w / 4, w / 4]) {
     rb(g, w * 0.4, 0.54, 0.07, 'walnut', x, 0.14, 0.39, 0.05);
     sph(g, 0.045, brass(), x + (x < 0 ? 1 : -1) * w * 0.14, 0.44, 0.44);
   }
+  // Plank seams on the back and both ends (no plain slab seen from behind).
+  for (const x of [-w * 0.24, 0, w * 0.24]) bx(g, 0.025, 0.66, 0.02, 'walnut', x, 0.08, -0.405, 0);
+  for (const s of [-1, 1]) for (const z of [-0.14, 0.14]) bx(g, 0.02, 0.66, 0.025, 'walnut', s * (w * 0.475 + 0.005), 0.08, z, 0);
   bx(g, w * 0.92, 0.04, 0.035, brass(), 0, 0.72, 0.406, 0);
-  rb(g, w * 0.99, 0.12, 0.92, 'tan', 0, 0.78, 0, 0.05, 2);
+  rb(g, w * 0.99, 0.1, 0.92, 'oak', 0, 0.78, 0, 0.05, 2);
+  rb(g, w * 0.99, 0.045, 0.1, 'tan', 0, 0.865, 0.44, 0.02);
   for (const x of [-w / 2 + 0.13, w / 2 - 0.13]) {
     rb(g, 0.15, 0.78, 0.15, 'walnut', x, 0.88, -0.3, 0.05);
     bx(g, 0.17, 0.06, 0.17, brass(), x, 1.43, -0.3, 0);
   }
   rb(g, w * 0.98, 0.14, 0.26, 'oak', 0, 1.56, -0.3, 0.04);
-  // A short folded valance leaves a clear view of the food from the hall.
-  const shade = rb(g, w * 0.98, 0.085, 0.54, 'crimson', 0, 1.57, -0.025, 0.035);
+  // The awning: a sloping crimson cloth over the worktop, a cream scalloped fringe front and back.
+  const shade = rb(g, w * 0.97, 0.07, 0.62, 'crimson', 0, 1.57, -0.02, 0.03);
   shade.rotation.x = 0.26;
-  bx(g, w * 0.98, 0.1, 0.075, 'walnut', 0, 1.455, 0.23, 0);
-  bx(g, w * 0.96, 0.028, 0.023, brass(), 0, 1.48, 0.273, 0);
-  cy(g, 0.04, 0.105, 0.13, brass(), w * 0.36, 1.34, 0.22, 8);
-  cy(g, 0.032, 0.032, 0.05, brass(), w * 0.36, 1.3, 0.22, 6);
+  const n = Math.max(4, Math.round(w * 4));
+  for (let i = 0; i < n; i++) {
+    const x = -w * 0.46 + ((i + 0.5) * w * 0.92) / n;
+    const sw = (w * 0.92) / n;
+    bx(g, sw * 0.96, 0.07, 0.03, i % 2 ? 'cream' : 'crimson', x, 1.5, 0.3, 0);
+    bx(g, sw * 0.96, 0.07, 0.03, i % 2 ? 'cream' : 'crimson', x, 1.64, -0.31, 0);
+  }
+  bx(g, w * 0.98, 0.07, 0.07, 'walnut', 0, 1.455, 0.23, 0);
+  // The bell hangs on a brass hook off the front post-beam; the only glint.
+  rod(g, [w * 0.36, 1.455, 0.23], [w * 0.36, 1.455, 0.32], 0.02, brass(), 5);
+  cy(g, 0.04, 0.105, 0.13, brass(), w * 0.36, 1.31, 0.32, 8);
+  cy(g, 0.032, 0.032, 0.05, brass(), w * 0.36, 1.27, 0.32, 6);
+  // One empty wooden dish: a sign of use, off to the side of the real plate.
+  cy(g, 0.17, 0.12, 0.05, 'walnut', -w * 0.3, 0.88, 0.1, 10);
 }
 
 function brewing(g: THREE.Group): void {
@@ -574,11 +594,14 @@ function trestleBench(g: THREE.Group, w: number): void {
 }
 
 function roundTable(g: THREE.Group, w: number): void {
+  // 21 Dec look round (point 7): an OAK top (was a bleached sand disc) with a worn tan rim and two plank seams, a walnut foot.
   const r = w * 0.47;
-  cy(g, r, r, 0.1, 'sand', 0, 0.7, 0, 22);
-  cy(g, r * 0.9, r, 0.022, 'sand', 0, 0.798, 0, 22);
-  cy(g, r * 0.9, r * 0.8, 0.07, 'oak', 0, 0.63, 0, 22);
-  cy(g, 0.17, 0.22, 0.64, 'oak', 0, 0, 0, 12);
+  cy(g, r, r, 0.1, 'oak', 0, 0.7, 0, 22);
+  cy(g, r * 0.9, r, 0.022, 'oak', 0, 0.798, 0, 22);
+  cy(g, r * 1.01, r * 1.01, 0.03, 'tan', 0, 0.7, 0, 22);
+  for (const x of [-r * 0.34, r * 0.34]) bx(g, 0.02, 0.006, r * 2 * Math.sqrt(1 - (x / r) ** 2) * 0.86, 'walnut', x, 0.82, 0, 0);
+  cy(g, r * 0.9, r * 0.8, 0.07, 'walnut', 0, 0.63, 0, 22);
+  cy(g, 0.17, 0.22, 0.64, 'walnut', 0, 0, 0, 12);
   cy(g, 0.42, 0.46, 0.08, 'walnut', 0, 0, 0, 14);
   fatCandle(g, 0, 0.82, 0, 0.2);
 }
