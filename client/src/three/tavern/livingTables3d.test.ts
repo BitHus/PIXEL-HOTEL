@@ -112,3 +112,21 @@ describe('table settings', () => {
     expect(points()[1]).toEqual(new THREE.Vector3(1, 0.82, 2));
   });
 });
+
+describe('settings on a plain table and on a crate', () => {
+  const state = createNewPlayer(undefined, 0);
+  const room = state.rooms.find(r => r.id === state.tavern.roomId)!;
+  const base = state.items.find(i => i.typeId === 'table')!;
+  for (const typeId of ['glazed_table', 'table_for_two', 'plank_table'] as const) {
+    it(`keeps four full ${typeId} plates apart and on the top`, () => {
+      const table = { ...base, typeId };
+      const items = state.items.map(i => i.uid === base.uid ? table : i);
+      const places = tavernSeats(items, room.id, kitchenZone(room)).filter(s => s.tableUid === table.uid);
+      const tables = new LivingTables3d(new THREE.Scene(), { room, items });
+      tables.sync(places.map(s => ({ ...guest(s.uid, 'eat'), seat: { uid: s.uid, index: s.index }, x: s.x, y: s.y, facing: s.facing }) as Guest), []);
+      const pts = (tables as unknown as { hold: THREE.Group }).hold.children.map(c => c.position);
+      expect(pts).toHaveLength(places.length);
+      for (const [i, p] of pts.entries()) for (const q of pts.slice(i + 1)) expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeGreaterThan(0.41);
+    });
+  }
+});

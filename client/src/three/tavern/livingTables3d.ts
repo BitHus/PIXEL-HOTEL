@@ -9,6 +9,7 @@ import { U } from '../kit.ts';
 import { surfaceY } from '../room/roomView.ts';
 import { bakedCarryModel, mergeBaked } from './carryModels3d.ts';
 import { servedItem } from './guestPose.ts';
+import { spreadPlates, type PlateSlot } from './plateSpacing.ts';
 
 /** How far in front of a seated guest the item lies (world units), at a table and on the bar. */
 const REACH_TABLE = 0.72;
@@ -57,6 +58,7 @@ interface Want {
   y: number;
   z: number;
   spin: number;
+  top?: PlateSlot['top'];
 }
 
 const poolKey = (item: MaterialId, empty: boolean): string => `${item}:${empty ? 'e' : 'f'}`;
@@ -164,7 +166,9 @@ export class LivingTables3d {
       // A moved chair must not pull old dishes away from their pickup point.
       if (!seat || (spot && (spot.x !== seat.spot.x || spot.y !== seat.spot.y))) return;
       const table = layout?.items.find(i => i.uid === seat.tableUid);
-      if (table) return servedPose(seat, false, table);
+      if (!table) return;
+      const r = footprintRect(table);
+      return { ...servedPose(seat, false, table), top: { x0: r.x / U, x1: (r.x + r.w) / U, z0: r.y / U, z1: (r.y + r.h) / U } };
     };
     for (const g of guests) {
       const item = servedItem(g);
@@ -178,9 +182,12 @@ export class LivingTables3d {
       const pose = !bar ? setting(m.seatUid, m.seatIndex, m) : undefined;
       want.set(`m${m.id}`, {
         item: m.dish, empty: true, spin: m.id * 1.7,
-        x: pose?.x ?? m.x / U, y: pose?.y ?? surfaceY(bar ? 'bar' : 'table'), z: pose?.z ?? m.y / U,
+        x: pose?.x ?? m.x / U, y: pose?.y ?? surfaceY(bar ? 'bar' : 'table'), z: pose?.z ?? m.y / U, ...(pose ? { top: pose.top } : {}),
       });
     }
+    // Settings of one table never overlap and stay on its top (a corner pair, a sofa beside a table).
+    const spread = spreadPlates([...want.values()] as (Want & PlateSlot)[]);
+    [...want.keys()].forEach((k, i) => want.set(k, spread[i]!));
     // Reserve the same space through a toast and the empty-plate phase.
     if (this.root.visible) layout?.setTableware?.(want.values());
     for (const [k, s] of this.shown) {

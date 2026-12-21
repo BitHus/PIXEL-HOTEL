@@ -54,3 +54,16 @@ it('leaves floor vases and distant decorations alone, hides only while no safe p
   expect(vaseOffsets(items, settings).get(vase.uid)?.hidden).not.toBe(true);
   expect(vaseOffsets(items, []).size).toBe(0);
 });
+
+it('also moves a vase off the plate on a crate (a plain surface that is not called table)', () => {
+  const crate: FurnitureItem = { ...table, uid: 800, typeId: 'crate', x: 208, y: 352, facing: 'down' };
+  const seat = { x: 208, y: 304, facing: 'down' as const };
+  const dish = { ...servedPose(seat, false, crate), item: 'roasted_turnip' as const, empty: false };
+  const v: FurnitureItem = { ...vase, uid: 801, x: 208, y: 344, onItemUid: crate.uid };
+  const shift = vaseOffsets([crate, v], [dish]).get(v.uid)!;
+  expect(shift).toBeDefined();
+  if (!shift.hidden) {
+    expect(Math.hypot(208 / 32 + shift.x - dish.x, 328 / 32 + shift.z - dish.z)).toBeGreaterThanOrEqual(VASE_PLATE_GAP);
+  }
+  expect(vaseOffsets([crate, v], [])).toHaveLength(0);
+});

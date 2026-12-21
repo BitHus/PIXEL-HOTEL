@@ -33,7 +33,7 @@ function boardTouches(board: FurnitureItem, x: number, z: number, dishes: readon
 }
 
 // Offsets in unturned model space. Use the actual tops and fixed props from chunky, chunky2 and chunky5.
-function clearTop(id: string, x: number, z: number): boolean {
+function clearTop(id: string, x: number, z: number, half: Point): boolean {
   const inside = (a: number, b: number) => Math.abs(x) <= a - EDGE && Math.abs(z) <= b - EDGE;
   const away = (a: number, b: number, r: number) => sq(x - a) + sq(z - b) >= sq(EDGE + r);
   switch (id) {
@@ -47,8 +47,15 @@ function clearTop(id: string, x: number, z: number): boolean {
       && away(-.552, 0, .15) && away(.552, 0, .15);
     case 'prep_table': return inside(.98, .46) && away(-.3, .02, .34)
       && away(.26, -.08, .09) && away(.46, .02, .09) && away(.34, .12, .09);
-    default: return false;
+    // Plain tops without fixed props (crate, barrel, desk, a chest): the whole top minus the rim.
+    default: return inside(half.x, half.z);
   }
+}
+
+/** A table or any plain eating surface (crate, barrel, desk); never the bar, whose settings are served from behind. */
+function isDiningTop(table: FurnitureItem): boolean {
+  const type = getFurnitureType(table.typeId);
+  return !!type.surface && !type.servedFromBehind && !type.onSurface;
 }
 
 /** Missing uid means the exact placed pose. Nothing is written to the inventory or to the room. */
@@ -60,7 +67,7 @@ export function vaseOffsets(items: readonly FurnitureItem[], settings: Iterable<
   const touches = (x: number, z: number) => dishes.some(d => sq(d.x - x) + sq(d.z - z) < sq(VASE_PLATE_GAP));
   const tops = new Set(vases.map(v => v.onItemUid));
   for (const table of items) {
-    if (!tops.has(table.uid) || !table.typeId.includes('table')) continue;
+    if (!tops.has(table.uid) || !isDiningTop(table)) continue;
     const top = topRect(table, getFurnitureType(table.typeId));
     if (!top) continue;
     const cx = (top.x + top.w / 2) / U, cz = (top.y + top.h / 2) / U;
@@ -95,7 +102,7 @@ export function vaseOffsets(items: readonly FurnitureItem[], settings: Iterable<
           const x = cx + dx, z = cz + dz, distance = sq(x - ox) + sq(z - oz);
           if (distance >= best) continue;
           const along = sign * (side ? dz : dx), across = sign * (side ? -dx : dz);
-          if (!clearTop(table.typeId, along, across) || touches(x, z)) continue;
+          if (!clearTop(table.typeId, along, across, side ? { x: top.h / 2 / U, z: top.w / 2 / U } : { x: top.w / 2 / U, z: top.h / 2 / U }) || touches(x, z)) continue;
           if (occupied.some(p => sq(x - p.x) + sq(z - p.z) < sq(p.gap))) continue;
           best = distance;
           shift = { x: x - ox, z: z - oz, dy: table.typeId === 'table' && Math.abs(along) <= .48 ? .017 : 0 };
