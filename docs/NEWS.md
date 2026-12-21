@@ -1,3 +1,4 @@
+2026-12-21 [Crypt] On the stairs card, see what a fall would cost before you choose Go deeper: items kept by opened chests and coins kept or lost. The guide hint now says a crypt run costs 10 gems, free below 10. No SAVE bump, no new action.
 2026-12-21 [Mine] The climb-out card now says what your bar is FOR: a line like 'Copper bar → Glowcap helm (Forge): still needs 3 crystal.' (nearest unowned mine piece, pick fitting or Lantern block; shared/src/barLead.ts, no save change).
 2026-12-21 [Tavern] Walk behind a free-standing shelf: its back is now oak with plank seams, no longer one black slab. The phone start view is width-bound (the room is wider than 360 px at the must-see zoom), so a half-cut hearth at the left stays a zoom choice for the owner.
 2026-12-21 [Fishing] Catch a fish with no dish ready and the card now says what is missing, e.g. "Almost: Grilled perch needs 1 more turnip". Walk to the stove and cook it when you have it.
