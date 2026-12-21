@@ -29,6 +29,7 @@ import { packPool } from './packs.ts';
 import { PICK_UPGRADES } from './pickUpgrades.ts';
 import { ledgerMaterials } from './testState.ts';
 import type { MaterialId } from './types.ts';
+import { giveBasicTools } from './toolNeed.ts';
 
 const ALL = MINE_GEAR.map((g) => g.id);
 /** What the mine itself gives: the drops of its blocks (crystal ...), fossil bone and the deep band blocks. */
@@ -36,7 +37,7 @@ const MINE_FINDS = new Set<string>([...MINE_BLOCKS.flatMap((b) => (b.drop ? [b.d
 const BARS = new Set(['copper_bar', 'iron_bar', 'mithril_bar']);
 
 function withMaterials(materials: Partial<Record<MaterialId, number>>): GameState {
-  return applyChange(createNewPlayer(), { reason: 'debug', materials }, 0)!;
+  return applyChange(giveBasicTools(createNewPlayer()), { reason: 'debug', materials }, 0)!;
 }
 const enough = (): GameState => withMaterials({ copper_bar: 9, iron_bar: 9, crystal: 9, quartz: 9, bone: 20, marble: 9, obsidian: 9 });
 
@@ -110,8 +111,8 @@ describe('mine gear: making a piece at the Forge', () => {
   });
 
   it('refuses without the things, unknown ids and with the switch off', () => {
-    expect(mineGearProblem(createNewPlayer(), 'glowcap_helm')).toBe('missing');
-    expect(applyMineGear(createNewPlayer(), 'glowcap_helm', 0)).toBeNull();
+    expect(mineGearProblem(giveBasicTools(createNewPlayer()), 'glowcap_helm')).toBe('missing');
+    expect(applyMineGear(giveBasicTools(createNewPlayer()), 'glowcap_helm', 0)).toBeNull();
     expect(mineGearProblem(enough(), 'pickup_pry_wedge')).toBe('unknown');
     expect(isMineGearId('pickup_pry_wedge')).toBe(false);
     expect(mineGearProblem(enough(), 'glowcap_helm', false)).toBe('off');

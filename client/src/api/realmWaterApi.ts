@@ -56,6 +56,7 @@ import {
   type WaterBody,
   type RealmWaterResult,
   type WaterBodyView,
+  hasTool,
 } from '@pixel-hotel/shared';
 import type { LocalGameAPI } from './localGameAPI.ts';
 import { lifeFlags } from './lifeFlags.ts';
@@ -175,6 +176,7 @@ export const realmWaterApi = {
 
   async realmFish(h: LocalGameAPI, cell: RealmCell, bait?: FishBait): Promise<RealmFishResult> {
     if (!h.inRealm) return { kind: 'refused', problem: 'outside' };
+    if (!hasTool(h.state.player.gear, 'rod')) return { kind: 'refused', problem: 'no_rod' }; // TOOLS 21 DEC (toolNeed.ts)
     const g = realmApi.grid(h);
     const top = waterTopAt(g, cell);
     const body = top ? waterBodyAt(h.state.realm, g, top) : null;

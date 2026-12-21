@@ -29,6 +29,7 @@ import type { GameState } from './gameState.ts';
 import { REALM_GEN } from './config/realm.ts';
 import { migrateWardrobe } from './wardrobe.ts';
 import { markApartOffer } from './tavernLayout.ts';
+import { grantLegacyTools } from './toolNeed.ts';
 
 export interface SaveFile {
   version: number;
@@ -708,7 +709,10 @@ export function readSave(text: string, upTo = SAVE_VERSION): LoadResult {
   const version = file.version;
   if (version > SAVE_VERSION) return { ok: false, problem: 'too_new', version };
   try {
-    return migrateAndCheck(file.state, version, upTo);
+    const r = migrateAndCheck(file.state, version, upTo);
+    // TOOLS 21 DEC: a save from before the tools release keeps fishing, chopping and mining (the basic tiers fill empty slots; no SAVE bump).
+    if (!r.ok || upTo < SAVE_VERSION) return r;
+    return { ...r, state: grantLegacyTools(r.state, typeof file.savedAt === 'number' ? file.savedAt : undefined) };
   } catch {
     return { ok: false, problem: 'invalid', version };
   }

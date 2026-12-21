@@ -32,6 +32,8 @@ import type { RoomDrops3d } from './roomDrops3d.ts';
 import type { Places3dHooks } from './places3d.ts';
 
 export interface Rooms3dHooks {
+  /** TOOLS 21 DEC: a room opened: the place's tool goes in the hand (the park: the rod) or an auto tool is put away. */
+  placeTool?(kind: Room['kind']): void;
   api: GameAPI;
   ui: HTMLElement;
   panels: Panels;
@@ -89,6 +91,7 @@ export function setupRooms3d(h: Rooms3dHooks) {
       h.first.arrived(state.room);
       if (state.room.kind === 'hotel') void api.getPlayer().then((p) => maybeShapeHint(state.room, next, p.hotelRoomId, toast)); // FH-S
       await h.refresh();
+      h.placeTool?.(state.room.kind);
       await roomPanel.refresh();
     },
   });

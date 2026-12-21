@@ -175,6 +175,7 @@ import { hexRgb, hourOverrideFrom, precipOf, type SkyLook, skyLook, sunOffset, W
 import { pageSearch } from '../../api/pageQuery.ts';
 import { duskGlow } from '../fx/duskGlow.ts';
 import { RealmGlow3d } from './realmGlow3d.ts';
+import { offerTool } from '../game/toolTake3d.ts';
 
 /** LW7: the sun's distance from the avatar (the WG3 offset's length; the sky clock only turns it). */
 const SUN_LEN = Math.hypot(REALM_SUN_OFFSET.x, REALM_SUN_OFFSET.y, REALM_SUN_OFFSET.z);
@@ -1159,6 +1160,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   type Kind = 'punch' | 'place' | 'plant' | 'chop';
   /** What a refusal says (not while repeating: a held press must not nag). */
   function refused(problem: string, quiet: boolean, cell?: RealmCell): void {
+    if (problem === 'no_axe') return offerTool({ api, toast, afterTake: () => h.bagChanged() }, 'axe'); // TOOLS 21 DEC: also while holding
     if (quiet) return;
     const plot = problem === 'protected' && grid && cell ? protectedPlot(grid, cell.x, cell.z) : null;
     const text = plot ? PROTECTED_TEXT[plot] : REALM_REFUSALS[problem];

@@ -68,6 +68,7 @@ import { el } from '../../ui/dom.ts';
 import { stageOpen } from '../game/stageStore.ts';
 import { fallenSince, fallShake, newRareSightings, oreSparkle, sightingLine } from './mineMoments.ts';
 import { nodeLook } from './mineLayout.ts';
+import { needsTool } from '../game/toolTake3d.ts';
 
 const U = DUNGEON_BLOCK;
 /** Finger slack for tapping an enemy (CSS px). */
@@ -954,6 +955,7 @@ export function setupMine3d(h: Mine3dHooks) {
       const deepest = p.mineDeepest ?? 1;
       const lift = liftPicker(liftDepths(p), deepest);
       const aim = tripEntryLine(p, 'mine');
+      if (await needsTool({ api, toast }, 'pickaxe')) return; // TOOLS 21 DEC: the free pickaxe first ('Take it'), then Enter again
       if (!(await confirmBuy(h.ui, { name: 'The mine', detail: `${detail} ${MINE_FINDS_LINE}${aim ? ` ${aim}` : ''}`, price: null, yes: 'Enter', extra: lift.el }))) return;
       const r = await api.mineStart(lift.depth());
       if (!r) return toast('The mine cannot be entered now.');

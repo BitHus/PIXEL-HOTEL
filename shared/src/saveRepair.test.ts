@@ -5,8 +5,9 @@ import { fuzzParams } from './fuzz.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { readSave, toSaveText } from './save.ts';
 import type { GameState } from './gameState.ts';
+import { giveBasicTools } from './toolNeed.ts';
 
-const base = (): GameState => ({ ...createNewPlayer(undefined, 1000), playerCreated: true });
+const base = (): GameState => giveBasicTools({ ...createNewPlayer(undefined, 1000), playerCreated: true }); // TOOLS 21 DEC: an old save gets them on load
 
 /** A good save with one thing broken, optionally claiming to be an older version. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

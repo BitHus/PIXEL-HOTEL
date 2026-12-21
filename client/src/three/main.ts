@@ -63,6 +63,7 @@ import { REALM_DOOR_ID, WORLD_MODE_KEY, landDoorOn, worldModeOf } from './game/o
 import { setupProgress3d, type Progress3d } from './game/progress3d.ts';
 import { setupRoomDrops3d } from './game/roomDrops3d.ts';
 import { setupRooms3d } from './game/rooms3d.ts';
+import { placeToolNote } from './game/toolTake3d.ts';
 import { resumeRun3d, setupRuns3d } from './game/runs3d.ts';
 import { setupSoundWire3d } from './game/soundWire3d.ts';
 import { apartZoneAt } from './tavern/apartZones3d.ts';
@@ -277,6 +278,10 @@ async function start(): Promise<void> {
     gold: () => gold,
     enterRealm: async () => (realmRef ? realmRef.enter() : false),
     refresh: () => inventory.refresh(),
+    placeTool: (kind) => {
+      const note = placeToolNote(storage3d, inventory.placeTool(kind === 'lakeside' ? 'rod' : null));
+      if (note) toast(note);
+    },
     setPlacing: (on) => invRef?.setPlacing(on),
     // CS1 THE CASTLE SQUARE (flag off by default; ?square=1 or Settings > Debug): its stalls buy through the catalog's own flows.
     ...(squareEnabled()
