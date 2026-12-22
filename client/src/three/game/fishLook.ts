@@ -87,7 +87,7 @@ export function redLineNote(was: boolean, tension: number | undefined): boolean 
 }
 
 /** D3: how far (world units) the bobber is pulled under while the fish dives (look only). */
-export const DIVE_DIP = 0.16;
+export const DIVE_DIP = 0.34; // F4: was 0.16 (the bobber now really goes under)
 
 /** THE BOOK NUDGE: how many of the pond's catches (the base table: the lakeside and the tavern pond) the Book has, and of how many. */
 export function pondTally(seen: SeenMap): { found: number; total: number } {
@@ -105,11 +105,11 @@ export function pondTallyText(t: { found: number; total: number }): string {
 export const STYLE_NOTE = { heavy: 'A heavy one: it drags.', dart: 'A darter: quick dashes!', dive: 'A diver: it plunges!' } as const;
 
 /** The reel line under the bar text: what kind of fight it is (the bar's frame already shows the rank colour). D3: the fight style
- *  (when there is one) for every rank under ultra rare. */
+ *  (when there is one) for a rare fish. F4: a common one is in within seconds: you read it in the water (fishFeel openingMove), not here. */
 export function reelNote(rank: Rank, power: number, style?: keyof typeof STYLE_NOTE): string {
   if (rank === 'legendary') return 'Something huge is on the line!';
   if (rank === 'ultra_rare') return style ? `A rare one! ${STYLE_NOTE[style].split(':')[0]}.` : 'A rare one! Hold steady.';
-  if (style) return STYLE_NOTE[style];
+  if (style && rank === 'rare') return STYLE_NOTE[style];
   if (power >= 1 + FISH_SIZE_POWER * 0.75) return 'A big one: it pulls hard.';
   if (rank === 'rare') return 'A strong one!';
   return '';

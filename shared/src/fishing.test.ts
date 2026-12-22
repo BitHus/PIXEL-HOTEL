@@ -341,6 +341,21 @@ describe('FISH-2 the strength by rank and rod (bots of shared/src/fishingSim.ts;
     for (const bot of [casual, average, sharp]) expect(botWinRate('common', bot)).toBe(1);
   });
 
+  it('F4: a common fish is short (3 to 5 s for an average player), a rarer one takes longer', () => {
+    const median = (rank: Rank): number => {
+      const ms: number[] = [];
+      for (let seed = 1; seed <= 100; seed++) {
+        const s = botPlay(botSession(rank, seed), average, seed * 7 + 3);
+        if (s.outcome === 'caught') ms.push(s.reelMs);
+      }
+      return ms.sort((a, b) => a - b)[ms.length >> 1]!;
+    };
+    expect(median('common')).toBeGreaterThanOrEqual(3000);
+    expect(median('common')).toBeLessThanOrEqual(5000);
+    expect(median('rare')).toBeGreaterThan(median('common') * 1.5);
+    expect(median('ultra_rare')).toBeGreaterThan(median('rare'));
+  });
+
   it('basic rod: rare is fair, ultra rare is hard, a legendary is near impossible even for a sharp player', () => {
     expect(botWinRate('rare', casual)).toBeGreaterThan(0.65);
     expect(botWinRate('rare', average)).toBeGreaterThan(0.9);

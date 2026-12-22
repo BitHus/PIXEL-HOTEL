@@ -118,6 +118,19 @@ export const LEAP_CHANCE = 0.6;
 export function fightLeapNow(prevMood: string | undefined, mood: string | undefined, sinceLastMs: number, roll: number): boolean {
   return mood === 'burst' && prevMood !== 'burst' && sinceLastMs >= LEAP_GAP_MS && roll < LEAP_CHANCE;
 }
+/** F4: YOU READ THE FISH IN THE WATER: right after the hook every fish shows how it fights, once, within OPENING_MS: a diver pulls the
+ *  bobber under, a heavy one tows it slowly out, a darter zigzags (and leaps at OPENING_LEAP_MS). `dip` = down, `out` = away from the
+ *  angler, `side` = across, all world units. Look only: the bar and its fish do not change. */
+export const OPENING_MS = 1000;
+export const OPENING_LEAP_MS = 320;
+export function openingMove(style: 'heavy' | 'dart' | 'dive' | undefined, ms: number): { dip: number; out: number; side: number } {
+  const k = ms / OPENING_MS;
+  if (!style || k <= 0 || k >= 1) return { dip: 0, out: 0, side: 0 };
+  const hump = Math.sin(k * Math.PI);
+  if (style === 'dive') return { dip: 0.42 * Math.min(1, hump * 1.6), out: 0, side: 0 };
+  if (style === 'heavy') return { dip: 0.05 * hump, out: 0.55 * hump, side: 0 };
+  return { dip: 0, out: 0, side: 0.4 * Math.sin(k * Math.PI * 4) * hump };
+}
 export const FIGHT_LEAP_MS = 520;
 export const FIGHT_LEAP_HEIGHT = 0.55;
 

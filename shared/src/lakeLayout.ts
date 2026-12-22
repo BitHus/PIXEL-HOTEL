@@ -3,7 +3,7 @@
 // 3 deep); a cell whose four corners are all water (2+) is a WATER cell and blocks walking (the pier cells do not); the shore
 // cells (some corners water, some land) stay walkable. The cast spots are the free cells next to the water and the pier. Pure.
 
-import { CAST_AIM_WEIGHT, CAST_MIN_PX, CAST_REACH_PX, LAKE_CELL, LAKE_LEVELS, LAKE_PIER, LAKE_TREES, PIER_CLEAR_PX, TREE_FOOTPRINT } from './config.ts';
+import { CAST_AIM_WEIGHT, CAST_CLEAR_WALK_PX, CAST_MIN_PX, CAST_REACH_PX, LAKE_CELL, LAKE_LEVELS, LAKE_PIER, LAKE_TREES, LINE_OVER_PIER_PX, LINE_PIER_PAD_PX, PIER_CLEAR_PX, TREE_FOOTPRINT } from './config.ts';
 import { cellCenter, cellAt, isCellFree, pathCosts, type NavGrid } from './nav.ts';
 import type { Room } from './room.ts';
 import type { Point, Rect } from './types.ts';
@@ -193,22 +193,70 @@ export function castSpots(grid: NavGrid): Point[] {
  * A3 (owner bug: tapping the water walked all around it): the cast spot for a tap on the water at `target`, walking from
  * `from`: the reachable spot with the least path length (px) + CAST_AIM_WEIGHT x its straight distance to the tap. So the
  * avatar walks to the NEAREST shore or pier spot BY PATH (turned a little toward the tap) and casts from there; standing on
- * a cast spot it casts at once. Null when `from` is not a free cell or no spot can be reached.
+ * a cast spot it casts at once. F3: a spot whose line to the bobber is clear of the pier wins while it is at most CAST_CLEAR_WALK_PX
+ * farther than the nearest one (never a walk round the pond). Null when `from` is not a free cell or no spot can be reached.
  */
 export function nearestCastSpot(grid: NavGrid, from: Point, target: Point): Point | null {
   const sc = cellAt(grid, from);
   if (!isCellFree(grid, sc.c, sc.r)) return null;
   const costs = pathCosts(grid, sc.r * grid.cols + sc.c);
-  let best: Point | null = null;
+  const all = castSpots(grid)
+    .map((p) => {
+      const c = cellAt(grid, p);
+      const walk = costs[c.r * grid.cols + c.c]! * grid.cell;
+      return { p, walk, score: walk + CAST_AIM_WEIGHT * Math.hypot(p.x - target.x, p.y - target.y) };
+    })
+    .filter((s) => Number.isFinite(s.walk))
+    .sort((a, b) => a.score - b.score);
+  const first = all[0];
+  if (!first) return null;
+  const reach = Math.max(first.walk, Math.min(...all.map((s) => s.walk)) + CAST_CLEAR_WALK_PX) + 0.01;
+  return (all.find((s) => s.walk <= reach && lineClearOfPier(s.p, clearOfPier(s.p, castPoint(s.p, target)))) ?? first).p;
+}
+
+/** How many px of the straight line a -> b lie over `rect` (0 = it never crosses it). */
+function pxOver(a: Point, b: Point, rect: Rect): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  let t0 = 0;
+  let t1 = 1;
+  for (const [d, from, lo, hi] of [[dx, a.x, rect.x, rect.x + rect.w], [dy, a.y, rect.y, rect.y + rect.h]] as const) {
+    if (d === 0) {
+      if (from <= lo || from >= hi) return 0;
+      continue;
+    }
+    t0 = Math.max(t0, Math.min((lo - from) / d, (hi - from) / d));
+    t1 = Math.min(t1, Math.max((lo - from) / d, (hi - from) / d));
+  }
+  return Math.max(0, t1 - t0) * Math.hypot(dx, dy);
+}
+
+/** F3: true when a line from `spot` to a bobber at `p` keeps off the pier: from the shore it never passes over the planks, from the
+ *  pier itself it goes off the nearest edge (at most LINE_OVER_PIER_PX of planks). */
+export function lineClearOfPier(spot: Point, p: Point): boolean {
+  if (onPier(spot)) return pxOver(spot, p, LAKE_PIER) <= LINE_OVER_PIER_PX;
+  const k = LINE_PIER_PAD_PX;
+  return pxOver(spot, p, { x: LAKE_PIER.x - k, y: LAKE_PIER.y - k, w: LAKE_PIER.w + 2 * k, h: LAKE_PIER.h + 2 * k }) === 0;
+}
+
+/** F3: the bobber point nearest to `want` that a clear line from `spot` reaches: in the water, CAST_MIN_PX out (else as far out as the
+ *  water there lets it) and PIER_CLEAR_PX off the pier. `want` itself when it is fine, or when there is no such point. */
+function clearBobber(spot: Point, want: Point): Point {
+  if (lineClearOfPier(spot, want)) return want;
+  const pier = LAKE_PIER;
+  let best = want;
   let bestScore = Infinity;
-  for (const p of castSpots(grid)) {
-    const c = cellAt(grid, p);
-    const walk = costs[c.r * grid.cols + c.c]!;
-    if (!Number.isFinite(walk)) continue;
-    const score = walk * grid.cell + CAST_AIM_WEIGHT * Math.hypot(p.x - target.x, p.y - target.y);
-    if (score < bestScore) {
-      bestScore = score;
-      best = p;
+  const step = LAKE_CELL / 4;
+  for (let y = step / 2; y < LAKE_ROWS * LAKE_CELL; y += step) {
+    for (let x = step / 2; x < LAKE_COLS * LAKE_CELL; x += step) {
+      const p = { x, y };
+      if (!isWater(p) || distToRect(p, pier) < PIER_CLEAR_PX || !lineClearOfPier(spot, p)) continue;
+      const short = Math.max(0, CAST_MIN_PX - Math.hypot(x - spot.x, y - spot.y));
+      const score = Math.hypot(x - want.x, y - want.y) + short * 10;
+      if (score < bestScore) {
+        bestScore = score;
+        best = p;
+      }
     }
   }
   return best;
@@ -217,10 +265,10 @@ export function nearestCastSpot(grid: NavGrid, from: Point, target: Point): Poin
 /**
  * Where the bobber lands for a cast from `spot` at a tapped water point: the nearest water point to the tap, but at least
  * CAST_MIN_PX out from the avatar (along the line to the tap, or straight into the pond when the tap is right at the feet)
- * so the bobber never sits on the avatar.
+ * so the bobber never sits on the avatar. F3: never across the pier (clearBobber).
  */
 export function bobberPoint(spot: Point, target: Point): Point {
-  return clearOfPier(spot, castPoint(spot, target));
+  return clearBobber(spot, clearOfPier(spot, castPoint(spot, target)));
 }
 
 /**
@@ -238,6 +286,16 @@ export function clearOfPier(spot: Point, p: Point): Point {
   const before = Math.hypot(p.x - spot.x, p.y - spot.y);
   const after = Math.hypot(q.x - spot.x, q.y - spot.y);
   return isWater(q) && after >= Math.min(CAST_MIN_PX, before) - PIER_CLEAR_PX ? q : p;
+}
+
+/** F3: how far (0..max, px) a fish may drag the bobber at `p` along the unit direction `dir` before it leaves the water or comes within
+ *  half PIER_CLEAR_PX of the pier (look only: the reel's side pull). */
+export function dragRoom(p: Point, dir: Point, max: number): number {
+  for (let d = 2; d <= max; d += 2) {
+    const q = { x: p.x + dir.x * d, y: p.y + dir.y * d };
+    if (!isWater(q) || distToRect(q, LAKE_PIER) < PIER_CLEAR_PX / 2) return d - 2;
+  }
+  return max;
 }
 
 function castPoint(spot: Point, target: Point): Point {

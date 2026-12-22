@@ -131,8 +131,8 @@ export const GEMS = {
   rock: { chance: 0.6, min: 1, max: 1 },
   /** A felled tree (the rank the tree rolled for its extra drop). */
   chop: { chance: 0.45, min: 1, max: 1 },
-  /** A fish or fished-up thing (its own rank). */
-  fish: { chance: 0.6, min: 1, max: 2 },
+  /** A fish or fished-up thing (its own rank). 0.6 -> 0.58 (F4 22 Dec): common reels are shorter, a mixed hour pays the same. */
+  fish: { chance: 0.58, min: 1, max: 2 },
   /** A finished first-run quest (a hint): always. */
   quest: { chance: 1, min: 2, max: 2 },
   /** A Book reward (the tier's rank: BOOK_GEM_RANK). */
