@@ -172,6 +172,7 @@ export * from './tryNext.ts';
 export * from './claw.ts';
 export * from './trophies.ts';
 export * from './showcase.ts';
+export * from './placedPlaces.ts';
 export * from './fishShow.ts';
 export * from './carnival.ts';
 export * from './companion.ts';

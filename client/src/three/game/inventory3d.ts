@@ -7,7 +7,7 @@ import type { BagOutfit } from '../charMaker/avatar3d.ts';
 // long press and the Drop button go through the GameAPI.
 import {
   chainLine, countInInventory, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, hotbarAutoFill, hotbarBare, hotbarPutSlot, HOTBAR_SLOTS, isBlockId, isMaterialId, isSeedId, rankOf,
-  roomDropsHere, type GameAPI, type Inventory, type MaterialId, type Player, type Room,
+  roomDropsHere, type PlacedPlace, type GameAPI, type Inventory, type MaterialId, type Player, type Room,
   GEAR_PIECES, isBasicTool, getClothing, isCompanionPet, couldTryPairs, couldTryPartners, glowingSeeds, markGlowed,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
@@ -28,6 +28,7 @@ import { furnitureMix } from './furnitureMix.ts';
 
 import { pairSlots } from './pairSlots.ts';
 import { cardPair } from './knownPair.ts';
+import { whereIs } from './whereIs.ts';
 import { inventoryEntries, type InvEntry } from './inventoryModel3d.ts';
 
 export interface Inventory3dHooks {
@@ -53,6 +54,8 @@ export interface Inventory3dHooks {
   /** May the inventory drawer open now (no run owns the screen, not placing or painting)? Default yes. */
   canOpenDrawer?(): boolean;
   drawerOpened?(): void;
+  /** R21-HB-E: points at the things of this id in the room on screen. False = none here. */
+  showPlaced?(id: string): boolean;
   /** THE BLOCK REALM: true while every block and seed works where the player is (no room kind greys them out). */
   anywhere?(): boolean;
   /**
@@ -412,7 +415,12 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   /** SPLICE READY (GP3-4 COULD TRY): seeds in the bag that make something with another bag seed in a pair never found glow until you pick them up once (this visit only). */
   let glowed: string[] = [];
   const couldTry = () => couldTryPairs(Object.keys(inv.materials).filter(k => isSeedId(k) && (inv.materials[k as MaterialId] ?? 0) > 0) as never, foundMixes);
+  /** R21-HB-E WHERE IS IT: what stands in your rooms (read with every refresh while the bag is open). */
+  let placed: Record<string, PlacedPlace[]> = {};
+  let playerId: number | null = null;
   const drawer = createInventoryDrawer({
+    whereIs: (query) => whereIs(query, placed, browsing() || h.anywhere?.() === true || h.room().ownerId !== playerId ? null : h.room().id),
+    showPlaced: (id) => { if (h.showPlaced?.(id) === false) toast('It is not here any more.'); },
     furnitureMix: id => furnitureMix(id, foundMixes, inv.materials),
     next: (id) => chainLine({ materials: inv.materials as Record<string, number | undefined>, gear: gearNow }, id),
     ui: h.ui,
@@ -585,6 +593,8 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     await autoFill();
     const p = await api.getPlayer();
     gearNow = p.gear;
+    playerId = p.id;
+    if (drawer.isOpen) placed = await api.getPlacedPlaces();
     foundMixes = p.splicesFound ?? [];
     h.onPlayer(p);
     const m = inv.materials;

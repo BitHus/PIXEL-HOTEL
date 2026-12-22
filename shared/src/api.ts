@@ -9,6 +9,7 @@ import type { SkillsView } from './skills.ts';
 import type { StageView } from './staging.ts';
 import type { BookTab } from './book.ts';
 import type { BarId, CropId, DrinkId, DrinkTier, FoodId, FurnitureItem, GearId, MaterialId, Player, Point, Facing, Rank, SeedId, StyleKind } from './types.ts';
+import type { PlacedPlace } from './placedPlaces.ts';
 import type { FishInput, FishSession } from './fishing.ts';
 import type { FishFamily } from './fish.ts';
 import type { FishSpot } from './fishSpots.ts';
@@ -465,6 +466,8 @@ export interface GameAPI extends RealmGameAPI {
   getItems(): Promise<FurnitureItem[]>;
   /** R21-GT-3 (read only): how many of each furniture type and block stand in ALL your rooms, by id (the buy card's 'You have 4 (1 placed)'). */
   getPlacedCounts(): Promise<Record<string, number>>;
+  /** R21-HB-E (read only): in which of your rooms each furniture type, block and thing on show stands, by id (the bag's 'Not in your bag. 2 in your tavern.'). */
+  getPlacedPlaces(): Promise<Record<string, PlacedPlace[]>>;
   /** Place an inventory item in the current room. */
   placeItem(uid: number, at: PlaceAt): Promise<ItemsResult>;
   /** Move a placed item (items standing on it come along). */

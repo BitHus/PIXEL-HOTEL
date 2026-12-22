@@ -43,6 +43,7 @@ export interface Bag3dHooks {
   /** TOOLS 21 DEC: the tool card's 'Go there' and 'Forge' (null = not open yet). */
   travel?: Inventory3dHooks['travel'];
   forge?: Inventory3dHooks['forge'];
+  showPlaced?: Inventory3dHooks['showPlaced'];
 }
 
 export async function setupBag3d(h: Bag3dHooks) {
@@ -83,6 +84,7 @@ export async function setupBag3d(h: Bag3dHooks) {
     ...(h.companion ? { companion: h.companion } : {}),
     ...(h.travel ? { travel: h.travel } : {}),
     ...(h.forge ? { forge: h.forge } : {}),
+    ...(h.showPlaced ? { showPlaced: h.showPlaced } : {}),
     dropped: h.dropped,
     canOpenDrawer: () => h.canOpenDrawer(true),
     drawerOpened: () => { if (build.idleInTavern) build.build.set(false); },

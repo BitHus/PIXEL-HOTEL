@@ -21,6 +21,10 @@ export interface PackBoxesOptions {
   sound?(tier: SurpriseTier): void;
   /** Device 'reduce effects' on top of prefers-reduced-motion. */
   reduced?(): boolean;
+  /** Blocks and seeds never held before this pack (packBoxesPlan newMaterials): NEW in the closing row. */
+  newIds?: ReadonlySet<string>;
+  /** Has this thing a page in the Book that may open now? A NEW row then gets 'See in Book' once every parcel is open. */
+  inBook?(id: string): boolean;
 }
 
 const systemReduced = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -50,11 +54,11 @@ function shade(parent: HTMLElement, cls: string, label: string): { shade: HTMLEl
   return { shade: s, panel };
 }
 
-/** Shows the parcels; resolves when the player pressed Done (every parcel is open by then). */
-export function openPackBoxes(parent: HTMLElement, o: PackBoxesOptions): Promise<void> {
+/** Shows the parcels; resolves when the player pressed Done (null) or 'See in Book' on a find (its id); every parcel is open by then. */
+export function openPackBoxes(parent: HTMLElement, o: PackBoxesOptions): Promise<string | null> {
   const quick = systemReduced() || (o.reduced?.() ?? false);
   const total = o.finds.length;
-  if (total === 0) return Promise.resolve();
+  if (total === 0) return Promise.resolve(null);
   const { shade: scrim, panel } = shade(parent, 'pbx-pack', o.title);
   panel.dataset.rolls = String(total);
   const hint = el('div', 'pbx-hint');
@@ -72,10 +76,10 @@ export function openPackBoxes(parent: HTMLElement, o: PackBoxesOptions): Promise
   const boxes: HTMLButtonElement[] = [];
   const timers = new Set<number>();
   let raf = 0;
-  let done: () => void = () => {};
+  let done: (book?: string) => void = () => {};
 
   const drawList = (): void => {
-    list.replaceChildren(...closingRows(order).map((r) => {
+    list.replaceChildren(...closingRows(order, o.newIds).map((r) => {
       const li = el('li', 'pbx-row');
       li.style.setProperty('--rank', rarityStyle(r.rank).color);
       li.dataset.rank = r.rank;
@@ -85,6 +89,11 @@ export function openPackBoxes(parent: HTMLElement, o: PackBoxesOptions): Promise
       li.append(pic, rarityNameEl(r.name, r.rank));
       if (r.tag) li.append(el('span', r.tag.fresh ? 'pbx-tag pbx-new' : 'pbx-tag', r.tag.text));
       if (r.qty > 1) li.append(el('span', 'pbx-qty', `x${r.qty}`));
+      if (order.length === total && r.tag?.fresh && o.inBook?.(r.id)) {
+        const b = textButton('See in Book', () => done(r.id), 'pbx-book');
+        b.setAttribute('aria-label', `See ${r.name} in the Book`);
+        li.append(b);
+      }
       return li;
     }));
   };
@@ -194,12 +203,12 @@ export function openPackBoxes(parent: HTMLElement, o: PackBoxesOptions): Promise
   else boxes[0]!.focus({ preventScroll: true });
 
   return new Promise((resolve) => {
-    done = () => {
+    done = (book) => {
       if (order.length < total) return;
       if (raf) cancelAnimationFrame(raf);
       window.removeEventListener('keydown', onKey, true);
       scrim.remove();
-      resolve();
+      resolve(book ?? null);
     };
   });
 }

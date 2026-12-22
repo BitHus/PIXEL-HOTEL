@@ -115,6 +115,24 @@
 #ui .pbx .pbx-new { color: var(--ui-accent); }
 #ui .pbx .pbx-new::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; background: currentColor; }
 
+/* 'See in Book' on a NEW find: a full touch target inside the row. */
+#ui .pbx .pbx-book {
+  flex: none;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-image: none;
+  background: none;
+  box-shadow: none;
+  color: var(--ui-text);
+  font-family: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+#ui .pbx .pbx-row:has(.pbx-book) { padding-right: 0; }
+
 #ui .pbx .pbx-foot { flex: none; display: flex; margin-top: 8px; }
 #ui .pbx .btn.pbx-btn {
   flex: 1 1 auto;

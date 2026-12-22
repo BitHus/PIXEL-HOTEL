@@ -309,6 +309,13 @@ export function setupProgress3d(h: Progress3dHooks) {
   startLandSightings(() => Date.now()); // LW13: critters and weather seen on the land (this device only; behind ?life=1)
   // A pickup can immediately offer Hotbar. Keep the harvest shortcut independent of that toast.
   let pendingMix: string | null = null;
+  /** R21-PW-D: 'See in Book' in a pack's closing row (catalog3d.ts sends 'book-item'): the card to unfold once the Book is drawn. */
+  let pendingItem: string | null = null;
+  window.addEventListener('book-item', (event) => {
+    if (!stageOpen('book')) return;
+    pendingItem = (event as CustomEvent<string>).detail;
+    panels.show('book');
+  });
   let bookVisit = 0;
   let notice: { button: HTMLButtonElement; place: string; until: number } | null = null;
   const placeKey = () => h.inRealm?.() ? 'land' : h.runOn() ?? 'room-' + h.room().id;
@@ -344,6 +351,8 @@ export function setupProgress3d(h: Progress3dHooks) {
   panels.add('book', book.el, () => {
     const mix = pendingMix;
     pendingMix = null;
+    const item = pendingItem;
+    pendingItem = null;
     const visit = ++bookVisit;
     void api.getPlayer().then(async (p) => {
       // LW13 BOOK OF THE LAND: the land facts of the save + this device's sightings (read when the Book opens).
@@ -352,6 +361,7 @@ export function setupProgress3d(h: Progress3dHooks) {
       if (panels.open !== 'book' || visit !== bookVisit) return;
       book.refresh(p, true);
       if (mix && stageOpen('book')) book.showDiscovery(mix);
+      else if (item) book.showItem(item);
       await api.bookOpened();
       bookBtn.querySelector<HTMLElement>('.new-dot')!.hidden = ready === 0; // a ready trophy keeps the dot until it is taken
     });

@@ -22,7 +22,7 @@ import {
   type TavernEvent, type TavernView, type DrinkTier, type TavernWorld, type CaskView, type DrinkId, type MenuRowView, type BuyResult,
   type StyleKind, type WorldType, type ShowcaseView, type Rng, type NewPlayerChoice, type ServeResult, type SplicePreview,
   type Avatar, type AvatarLook, type BagTab, type SlotLayout, type SlotRef, type ChatLine, type FurnitureItem,
-  type GameAPI, type GameState, type Inventory, type ItemsResult, type NavGrid, type PlaceAt, type PlacingSession, type SnapMode,
+  type GameAPI, type GameState, type Inventory, type ItemsResult, type NavGrid, type PlaceAt, type PlacedPlace, type PlacingSession, type SnapMode,
   type Player, type Point, type Rect, type Room, type RoomState, type SitResult,
   type RatsRound,
 } from '@pixel-hotel/shared';
@@ -315,6 +315,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async getItems(): Promise<FurnitureItem[]> { return roomsApi.getItems(this); }
 
   async getPlacedCounts(): Promise<Record<string, number>> { return roomsApi.getPlacedCounts(this); }
+  async getPlacedPlaces(): Promise<Record<string, PlacedPlace[]>> { return roomsApi.getPlacedPlaces(this); }
   async placeItem(uid: number, at: PlaceAt): Promise<ItemsResult> { return roomsApi.placeItem(this, uid, at); }
   async moveItem(uid: number, at: PlaceAt): Promise<ItemsResult> { return roomsApi.moveItem(this, uid, at); }
   async rotateItem(uid: number, quarter?: boolean): Promise<ItemsResult> { return roomsApi.rotateItem(this, uid, quarter); }

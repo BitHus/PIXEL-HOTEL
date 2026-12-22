@@ -70,11 +70,18 @@ export interface ClosingRow {
   tag: { text: string; fresh: boolean } | null;
 }
 
-/** The closing row for the finds opened so far, rarest first (the order inside a rank = the order they were opened). */
-export function closingRows(opened: readonly PackFind[]): ClosingRow[] {
+const NONE: ReadonlySet<string> = new Set();
+
+/** The blocks and seeds of a pack never held before it (`seen` = the Book's ids from BEFORE the pack); clothes carry their own isNew. */
+export function newMaterials(finds: readonly PackFind[], seen: Readonly<Record<string, unknown>>): Set<string> {
+  return new Set(finds.filter((f) => f.kind === 'material' && seen[f.id] === undefined).map((f) => f.id));
+}
+
+/** The closing row for the finds opened so far, rarest first (the order inside a rank = the order they were opened). `newIds` = newMaterials. */
+export function closingRows(opened: readonly PackFind[], newIds: ReadonlySet<string> = NONE): ClosingRow[] {
   const rows: ClosingRow[] = [];
   for (const f of opened) {
-    const tag = boxTag(f);
+    const tag = boxTag(f) ?? (newIds.has(f.id) ? { text: 'NEW', fresh: true } : null);
     const same = rows.find((r) => r.id === f.id);
     if (!same) {
       rows.push({ id: f.id, name: f.name, rank: f.rank, qty: 1, tag });

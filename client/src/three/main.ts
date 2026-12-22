@@ -86,6 +86,7 @@ import { buildLakeWorld } from './outdoors/lakeScene.ts';
 import { OwnAvatar3d } from './people/ownAvatar.ts';
 import type { Realm3d } from './realm/realm3d.ts';
 import { setupDowsing3d } from './game/dowsing3d.ts';
+import { setupPlacedMark3d } from './game/placedMark3d.ts';
 import { RoomView3d } from './room/roomView.ts';
 import { runTitle3d } from './title/title3d.ts';
 import { playArrival3d } from './title/arrival3d.ts';
@@ -254,6 +255,8 @@ async function start(): Promise<void> {
   let progress: Progress3d | null = null;
   /** The player level (the mine's Worlds card gate). */
   let level = 1;
+  // R21-HB-E SHOW ME (game/placedMark3d.ts): the bag's search points at a thing that stands in this room.
+  const placedMark = setupPlacedMark3d({ scene: stage.scene, ui, view, rig, avatar: () => me.c.root.position, bagOwnsView: () => bagOwnsView(ui, rig) });
   // THE BAG AND THE CATALOG (game/bag3d.ts): hotbar, bag drawer, catalog.
   const { inventory, catalog } = await setupBag3d({
     holdTool: id => me.c.equipTool(id),
@@ -266,6 +269,7 @@ async function start(): Promise<void> {
     api, ui, panels, toast, info: hud.info, view, build, blocks,
     realm: () => realmRef,
     gold: () => gold,
+    showPlaced: (id) => placedMark.show(id),
     dropped: () => roomDrops.poke(),
     canOpenDrawer: (bag) => !mine.active && !crypt.active && (!build.busy || (bag && build.idleInTavern)) && !paint.active,
     wallet: (p) => {
@@ -448,7 +452,7 @@ async function start(): Promise<void> {
     roomItems: () => view.items,
     itemTop: (uid) => view.topOf(uid),
     nudge: (dx, dy) => rig.pan(dx, dy, true),
-    bagOwnsView: () => bagOwnsView(ui, rig),
+    bagOwnsView: () => bagOwnsView(ui, rig) || placedMark.looking,
     yaw: () => rig.yaw, // TURN STEP (13 Dec): the guide ticks a real turn of the view
     zoomOut: (f) => rig.zoomEased(f),
     guestTop: () => tavern.guideGuest(),
@@ -585,7 +589,7 @@ async function start(): Promise<void> {
     api, stage, rig, view, me, panels, first, input, stats, mine, crypt, realm, places, build, blocks, particles, roomDrops, usables, cat, popups, emotes,
     controls: modes.controls,
     viewFocus: () => lake.focus(),
-    ticks: [bagLift, usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
+    ticks: [bagLift, (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
   });
   // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).
   // CR2 (cold reader 8 Dec): a player who never served a guest stays in the tavern (renown 0); the square is a later guide step.
