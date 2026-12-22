@@ -2,6 +2,8 @@
 // class method of the same name did (R1 split: no change in behaviour; the class delegates here).
 
 import {
+  placedPlaces,
+  type PlacedPlace,
   furnishInn, furnishCellar, plantCellarSprouts, tidyStarterInn, tidyKitchen18, tidyFront19, grantRankWear,
   emoteAllowed,
   emoteAfterState,
@@ -132,6 +134,10 @@ export const roomsApi = {
     for (const i of h.state.items) if (i.roomId !== null && i.ownerId === h.state.player.id) n[i.typeId] = (n[i.typeId] ?? 0) + 1;
     for (const r of h.state.rooms) for (const stack of Object.values(r.blocks ?? {})) for (const b of stack) n[b.id] = (n[b.id] ?? 0) + 1;
     return n;
+  },
+
+  async getPlacedPlaces(h: LocalGameAPI): Promise<Record<string, PlacedPlace[]>> {
+    return placedPlaces(h.state);
   },
 
   async placeItem(h: LocalGameAPI, uid: number, at: PlaceAt): Promise<ItemsResult> {

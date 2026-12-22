@@ -9,6 +9,7 @@ import type { GainPopups } from './gainPopups.ts';
 import { pixelIconUrl } from './pixelIcons.ts';
 import { gainIconUrl } from './itemIcon.ts';
 import { openPackBoxes } from './packBoxes.ts';
+import { newMaterials } from './packBoxesPlan.ts';
 import { packFacts } from './packsView.ts';
 import { packCoverUrl } from './shopArt.ts';
 import type { Toast } from './toast.ts';
@@ -25,6 +26,8 @@ export interface PackFlowDeps {
   offerSeed?(id: MaterialId, message: string): Promise<void>;
   /** Refreshes the bag, the wallet and the panels after the change. */
   refresh(): Promise<void>;
+  /** 'See in Book' in the closing row: can the Book show this thing now, and open it there. */
+  book?: { has(id: string): boolean; show(id: string): void };
   /** R21-PW-D: the shared surprise opening's sound, one per parcel. */
   sound?(tier: SurpriseTier): void;
   /** The device's 'reduce effects' choice (prefers-reduced-motion is read by the parcels themselves). */
@@ -91,13 +94,17 @@ export function createPackFlow(d: PackFlowDeps): { open(pack: PackType): Promise
         }
         // Everything is in the bag already; the bag and the wallet are redrawn behind the parcels.
         void d.refresh();
-        await openPackBoxes(d.ui, {
+        const book = await openPackBoxes(d.ui, {
           title: pack.name,
           finds: res.finds,
           iconOf: (f) => gainIconUrl(f.id, f.rank),
+          newIds: newMaterials(res.finds, player.seen),
+          ...(d.book ? { inBook: d.book.has } : {}),
           ...(d.sound ? { sound: d.sound } : {}),
           ...(d.reduced ? { reduced: d.reduced } : {}),
         });
+        // The Book takes the screen: no float or toast over it (all of it was named in the row they just left).
+        if (book !== null) return d.book?.show(book);
         d.popups.show(res.gains);
         const t = packToast(pack, res.finds);
         if (t.seed && d.offerSeed) {

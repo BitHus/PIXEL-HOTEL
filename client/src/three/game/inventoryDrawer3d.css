@@ -448,3 +448,13 @@
 #ui .inv3d-bait, #ui .inv3d-bait-goal { grid-column: 1 / -1; min-width: 0; }
 #ui .inv3d-bait { display: flex; align-items: center; gap: 6px; justify-content: space-between; font-size: var(--fs-sm); padding: 5px 0; }
 #ui .inv3d-info:has(> .inv3d-act) .inv3d-info-sub { white-space: normal; }
+
+/* R21-HB-E: not in the bag, but in one of your rooms. */
+#ui .inv3d-empty.found { padding: 8px 4px; text-align: left; }
+#ui .inv3d-where-head { margin-bottom: 4px; }
+#ui .inv3d-where { display: flex; align-items: center; gap: 8px; min-height: 48px; }
+#ui .inv3d-where-icon { flex: none; width: 32px; height: 32px; object-fit: contain; }
+#ui .inv3d-where-words { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; color: var(--ui-text); }
+#ui .inv3d-where-line { color: var(--ui-muted, #8b9bb4); }
+#ui .inv3d-where .inv3d-act { flex: none; }
+#ui .inv3d-where-more { margin-top: 4px; }

@@ -102,6 +102,12 @@ export function inventoryEntries(
 /** Folds a search word for matching: lower case, accents off. */
 const fold = (s: string): string => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
+/** Does this name hold every word of the search? */
+export function nameHas(name: string, query: string): boolean {
+  const folded = fold(name);
+  return fold(query).split(/\s+/).every((w) => folded.includes(w));
+}
+
 /** Bait is a view of eligible Food stacks. Use the same family and value checks as baitOffers. */
 export function eligibleBaitFamily(e: InvEntry) {
   if (e.tab !== 'food' || e.kind !== 'material' || e.count < 1) return null;
@@ -120,10 +126,9 @@ export function ownedBlockKits(entries: readonly InvEntry[]): BlockKit[] {
 
 /** The entries of a tab whose name holds the search text (every word of it). */
 export function filterEntries(entries: readonly InvEntry[], tab: InvTab, query = '', kit: BlockKit | null = null): InvEntry[] {
-  const words = fold(query).split(/\s+/).filter((w) => w !== '');
   return entries.filter((e) => (tab === 'all' || e.tab === tab || (tab === 'bait' && eligibleBaitFamily(e) !== null))
     && (tab !== 'blocks' || !kit || (e.count > 0 && kits.get(kit)?.has(e.id)))
-    && words.every((w) => fold(e.name).includes(w)));
+    && nameHas(e.name, query));
 }
 
 /** How many stacks each tab holds (for the tab badges; 'all' = everything). */

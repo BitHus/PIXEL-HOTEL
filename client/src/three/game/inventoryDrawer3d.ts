@@ -21,6 +21,7 @@ import {
 } from './inventoryMeta3d.ts';
 import './inventoryDrawer3d.css';
 import { EMPTY_LINES } from '../../ui/emptyLines.ts';
+import { WHERE_HEAD, WHERE_NOTHING, whereMore, type WhereAnswer, type WhereHit } from './whereIs.ts';
 
 
 /** The top bar's height plus a gap: the lifted hotbar never goes under it (CSS px). */
@@ -68,6 +69,10 @@ export interface InventoryDrawerHooks {
   drop(id: string): void;
   /** Can this material be dropped here (a room with floor drops, not noDrop)? */
   canDrop(id: string): boolean;
+  /** R21-HB-E: a search with no hit in the bag: what of that name stands in your rooms (game/whereIs.ts). */
+  whereIs(query: string): WhereAnswer;
+  /** R21-HB-E: 'Show me' on a thing in this room (the drawer closed already). */
+  showPlaced(id: string): void;
   /** Is this furniture placeable in the room now (dims the cell otherwise)? */
   usable(id: string): boolean;
 }
@@ -163,6 +168,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     drawInfo();
   }, tipOptions);
   const empty = el('div', 'inv3d-empty');
+  empty.setAttribute('role', 'status');
   const info = el('div', 'inv3d-info');
   sheet.append(head, rowEl, grid, info);
   h.ui.append(back, sheet);
@@ -322,6 +328,31 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     info.replaceChildren(icon, words, acts, ...(nextEl ? [nextEl] : []));
   }
 
+  /** R21-HB-E: one thing that stands in your rooms: name, where, and Show me when it is in this one. */
+  function whereRow(hit: WhereHit): HTMLElement {
+    const row = el('div', 'inv3d-where');
+    const pic = el('img', 'inv3d-where-icon');
+    pic.src = hit.kind === 'material' ? materialIconUrl(hit.id as MaterialId) : furnitureIconUrl(hit.id);
+    pic.alt = '';
+    const words = el('span', 'inv3d-where-words');
+    words.append(rarityNameEl(hit.name, hit.rank), el('span', 'inv3d-where-line', `${hit.line}.`));
+    row.append(pic, words);
+    if (hit.here) row.append(button('Show me', `Show me the ${hit.name}`, () => {
+      d.close();
+      h.showPlaced(hit.id);
+    }, 'primary'));
+    return row;
+  }
+
+  /** The grid without a hit: an empty bag, or where the thing you look for stands. */
+  function drawEmpty(): void {
+    const found = query.trim() === '' ? null : h.whereIs(query);
+    const more = found ? whereMore(found.more) : null;
+    empty.classList.toggle('found', !!found && found.hits.length > 0);
+    if (!found || found.hits.length === 0) empty.textContent = found ? WHERE_NOTHING : EMPTY_LINES.bagTab;
+    else empty.replaceChildren(el('div', 'inv3d-where-head', WHERE_HEAD), ...found.hits.map(whereRow), ...(more ? [el('div', 'inv3d-where-more', more)] : []));
+  }
+
   function draw(): void {
     const visible = bagGrid(sortEntries(entries, meta.sort, meta), query);
     total.textContent = 'Bag ' + visible.length;
@@ -376,7 +407,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       });
       return c;
     };
-    empty.textContent = entries.length === 0 ? EMPTY_LINES.bagTab : 'Nothing by that name.';
+    if (visible.length === 0) drawEmpty();
     const nodes: HTMLElement[] = [];
     if (fishing) {
       const header = el('div', 'inv3d-bait');

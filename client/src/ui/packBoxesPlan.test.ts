@@ -1,7 +1,7 @@
 import type { PackFind } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import { OPEN_MAX_MS } from '../three/fx/surpriseOpen.ts';
-import { bestTier, boxesHint, boxLabel, boxOpenMs, boxTag, closingRows, madeMoment, rankTier } from './packBoxesPlan.ts';
+import { bestTier, boxesHint, boxLabel, boxOpenMs, boxTag, closingRows, madeMoment, newMaterials, rankTier } from './packBoxesPlan.ts';
 
 const cloth = (id: string, rank: PackFind['rank'], isNew: boolean, copies: number): PackFind => ({ kind: 'clothing', id, name: id, rank, isNew, copies });
 const block = (id: string, rank: PackFind['rank']): PackFind => ({ kind: 'material', id, name: id, rank, isNew: false, copies: 0 });
@@ -35,6 +35,13 @@ describe('pack boxes plan (R21-PW-D)', () => {
   it('a closed parcel never tells what is inside', () => {
     expect(boxLabel(null, 1, 3)).toBe('Closed parcel 2 of 3');
     expect(boxLabel(cloth('kilt', 'rare', true, 1), 1, 3)).toBe('kilt, Rare, NEW');
+  });
+
+  it('a block never held before is NEW in the closing row, once for equal finds', () => {
+    const finds = [block('oak_block', 'common'), block('stone', 'common'), block('oak_block', 'common'), cloth('kilt', 'rare', true, 1)];
+    const fresh = newMaterials(finds, { stone: {} });
+    expect([...fresh]).toEqual(['oak_block']);
+    expect(closingRows(finds, fresh).map((r) => [r.id, r.qty, r.tag?.text ?? null])).toEqual([['kilt', 1, 'NEW'], ['oak_block', 2, 'NEW'], ['stone', 1, null]]);
   });
 
   it('the closing row merges equal finds and puts the rarest first', () => {

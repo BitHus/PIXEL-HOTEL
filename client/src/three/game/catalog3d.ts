@@ -18,6 +18,8 @@ import { createShopHubPanel } from '../../ui/shopHubPanel.ts';
 import { createGainPopups } from '../../ui/gainPopups.ts';
 import { clothingIconUrl, furnitureIconUrl, materialIconUrl, potionIconUrl } from '../../ui/itemIcon.ts';
 import { createPackFlow } from '../../ui/packOpening.ts';
+import { bookPageOf } from '../../ui/bookPage.ts';
+import { stageOpen } from './stageStore.ts';
 import { gearEffect } from '../../ui/workshopPanel.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -116,6 +118,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
     offerSeed: offerStack,
     refresh: () => h.refresh(),
     sound: (t) => audio3d.surprise(t),
+    book: { has: (id) => stageOpen('book') && bookPageOf(id) !== null, show: (id) => void window.dispatchEvent(new CustomEvent('book-item', { detail: id })) },
   });
 
   /** The GameAPI calls the buy flows end in. Direct = the catalog's own; at a stall (CS4) = buyAtStall, which refuses what the stall does

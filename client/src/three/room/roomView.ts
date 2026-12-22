@@ -632,6 +632,12 @@ export class RoomView3d {
     return new THREE.Vector3((box.min.x + box.max.x) / 2, box.max.y, (box.min.z + box.max.z) / 2);
   }
 
+  /** The world bounds of a placed item, null when it is not drawn here. */
+  boundsOf(uid: number): THREE.Box3 | null {
+    const m = this.models.get(uid)?.model;
+    return m ? new THREE.Box3().setFromObject(m) : null;
+  }
+
   /** Where an item stands on the floor (its footprint centre), world px. */
   centreOf(uid: number): Point | null {
     const m = this.models.get(uid)?.model;

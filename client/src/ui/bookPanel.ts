@@ -94,6 +94,7 @@ import { discoverySheet, knownMixes, mixChecklist, relatedMixes } from './bookMi
 import { FINDS_INFO, findsSets } from './bookFindsView.ts';
 import './bookChase.css';
 import './bookMixes.css';
+import { bookPageOf } from './bookPage.ts';
 import { landCardFacts, landCardStatus } from './bookLandText.ts';
 import { el, textButton } from './dom.ts';
 import { friendFacts, friendStatus, storyLines } from './bookRegularsText.ts';
@@ -109,6 +110,8 @@ export interface BookPanel {
   /** Draws the book for this player. `fresh` = just opened: remember what is new now. */
   refresh(player: Player, fresh?: boolean): void;
   showDiscovery(key: string): void;
+  /** R21-PW-D: opens the page with this thing's card and unfolds it (nothing when it has none, bookPage.ts). */
+  showItem(id: string): void;
   /** LW13: the facts of the Land tab (the save's land facts + this device's sightings); set before refresh. Only with opts.land. */
   setLand(facts: LandFacts | null): void;
   /** TP2: the Trophies rows (GameAPI getTrophies) + the facts their missing members are read from; redraws when that tab is open. Only with opts.trophies. */
@@ -889,6 +892,18 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
       showSheet(target);
       sheet.scrollTop = 0;
       cards.get(target)?.scrollIntoView({ block: 'start' });
+      sheet.querySelector<HTMLButtonElement>('.book-sheet-close')?.focus({ preventScroll: true });
+    },
+    showItem(id) {
+      const page = player && bookPageOf(id);
+      if (!page) return;
+      closeSheet();
+      tab = page.tab;
+      unfolded.clear();
+      draw();
+      showSheet(page.key);
+      sheet.scrollTop = 0;
+      cards.get(page.key)?.scrollIntoView({ block: 'start' });
       sheet.querySelector<HTMLButtonElement>('.book-sheet-close')?.focus({ preventScroll: true });
     },
     setLand(facts) {
