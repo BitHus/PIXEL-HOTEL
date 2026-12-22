@@ -59,6 +59,9 @@ try {
   }
   await page.screenshot({ path: `${out}/1-panel-${vw}.png` });
   report.filled = await page.evaluate(() => window.__ph3d.api.state.tavern.stash);
+  await press(panel.locator('.stash-slot:not(.empty)').nth(1)); // take back
+  await page.waitForTimeout(500);
+  report.afterTake = await page.evaluate(() => ({ slots: window.__ph3d.api.state.tavern.stash.map((s) => s.slot), turnips: window.__ph3d.api.state.player.materials.roasted_turnip }));
   await press(panel.locator('.panel-close').first());
   await page.waitForTimeout(800);
   await page.screenshot({ path: `${out}/2-counter-${vw}.png` });
@@ -73,12 +76,6 @@ try {
   await page.waitForFunction(() => window.__ph3d.api.state.tavern.guests.some((g) => g.phase === 'eat'), null, { timeout: 20000 });
   report.phase = await page.evaluate(() => window.__ph3d.api.state.tavern.guests.map((g) => g.phase));
   report.afterServe = await page.evaluate(() => window.__ph3d.api.state.tavern.stash);
-  await page.waitForTimeout(600);
-  await tapAt(await spot());
-  await panel.waitFor({ timeout: 8000 });
-  await press(panel.locator('.stash-slot:not(.empty)').first());
-  await page.waitForTimeout(500);
-  report.afterTake = await page.evaluate(() => ({ stash: window.__ph3d.api.state.tavern.stash, turnips: window.__ph3d.api.state.player.materials.roasted_turnip }));
 } catch (e) {
   report.fail = String(e);
   await page.screenshot({ path: `${out}/fail-${vw}.png` }).catch(() => {});

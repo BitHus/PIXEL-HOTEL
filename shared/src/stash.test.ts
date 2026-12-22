@@ -1,7 +1,7 @@
 // 3e FOOD STASH: dishes are served from the serving hatch, one click each way, the menu reads the stash.
 import { describe, expect, it } from 'vitest';
 import { SHOP_TICK_MS, STASH_CAP, STASH_SLOTS } from './config.ts';
-import { behindPoint, footprintRect, getFurnitureType, pickUpItem, standPointFor } from './furniture.ts';
+import { behindPoint, footprintRect, getFurnitureType, pickUpItem, snapToSurface, standPointFor } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { stepTavern } from './guests.ts';
 import { kitchenZone, rectInZone } from './kitchen.ts';
@@ -161,6 +161,16 @@ describe('THE TAVERN LOOP: the food counter on the bar', () => {
     const bar = s.items.find((i) => i.roomId === s.tavern.roomId && getFurnitureType(i.typeId).servedFromBehind && !taken.has(i.uid))!;
     return { ...s, items: [...s.items, { ...bar, uid: 900, typeId: 'food_counter', facing: 'down', onItemUid: bar.uid }] };
   };
+
+  it('can be placed on a free bar piece like a tap stand, and only one per piece', () => {
+    const s = fresh();
+    const room = s.rooms.find((r) => r.id === s.tavern.roomId)!;
+    const taken = new Set(s.items.map((i) => i.onItemUid));
+    const bar = s.items.find((i) => i.roomId === room.id && getFurnitureType(i.typeId).servedFromBehind && !taken.has(i.uid))!;
+    const counter = getFurnitureType('food_counter');
+    expect(snapToSurface(room, s.items, counter, bar.x, bar.y, 'down')).toMatchObject({ onItemUid: bar.uid });
+    expect(snapToSurface(room, withCounter().items, counter, bar.x, bar.y, 'down')?.onItemUid).not.toBe(bar.uid);
+  });
 
   it('is filled before the hatch; what does not fit goes on to the hatch', () => {
     let s = give(withCounter(), { roasted_turnip: STASH_CAP * STASH_SLOTS + 1 });
