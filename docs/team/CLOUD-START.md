@@ -1,5 +1,13 @@
 # CLOUD START (Claude Code on the web / phone, either account)
 
+## NIEUWSTE STAND 22 december ~08:00 (wint van alle blokken hieronder, ook van de overdracht van ~07:00)
+- Samengevoegd in de bundel sindsdien: nieuwe herberg (kelderdeur links van de bar, linkervleugel weg, start 1 tafel en 1 stoel, naambord; oude saves kiezen zelf; geen SAVE-bump; 119-120 van 120 tekenopdrachten).
+- Lopend: mine3, mobs1, town1, woods1, loop1 (buffet bij de bar, rijpende kaas, overzicht).
+- Volgorde hierna: draw1 (slimmer tekenen: samenvoegen, kopieen, texturen, gebakken schaduwen) -> ALLES SAMEN testen en LIVE -> story1 (kikker) -> staff1 -> vibe1 (sfeer overal).
+- Engine blijft Three.js (manager, 22 dec): eerst het tekenen verbeteren en meten.
+- Spin: advertentieblokker aan; Fandom en wiki.gg weigeren bezoek (blokkade laten staan); wikis die mogen: Wikipedia, minecraft.wiki, habborator, help.habbo.com.
+
+
 ## OVERDRACHT 22 december ~07:00 (als het gebruik opraakt: hier beginnen)
 
 **Live:** 784fdd40. **Niet live:** bundel `claude/bundle-21dec` in C:\Users\ajren\pb-agent-bundle (alleen op deze pc, niet gepusht; cloud-sessies zien hem niet). Erin: mijn M1+M2, keuken, crypte-zicht (fight2), vissen F3+F4, markt M2, eigen land, 3D-gem, hotbar-knipper. Daarop nog GEEN volle check.

@@ -1,5 +1,7 @@
 # PocketBarrel 3D roadmap
 
+**ORDER (22 Dec ~08:00):** running mine3, mobs1, town1, woods1, loop1 - then draw1 (draw calls, textures, baked shadows) - then test everything and release in one go - then frog story, hired staff, vibe everywhere. New tavern is merged.
+
 **WHO LEADS WHAT (owner 22 Dec):** Growtopia, Pixel Worlds, Cubic Castles = blocks, gameplay, events, socials; Habbo = currency and socials; Travellers Rest = look, tavern, town and nature.
 
 **TAVERN LOOP (owner 22 Dec):** gather - cook (several stoves) - brew - age in the cellar - refill a food counter at the bar - take out at max or earlier - guests buy. Missing today: the food counter, cheese and other ripening goods, a glance view of ripe / low / wanted, staff (vault 03 Ontwerp/De herberglus.md).
