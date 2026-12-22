@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { createRoom, roomAnnex } from '@pixel-hotel/shared';
 import { innDoorCells } from '../doorCells.ts';
-import { buildKitchenShell, HEARTH_SPILL, kitchenLayout, RAIL_MIN, type AnnexUnits } from './kitchenShell.ts';
+import { buildKitchenShell, FOOT_H, HEARTH_SPILL, kitchenLayout, RAIL_MIN, type AnnexUnits } from './kitchenShell.ts';
 import { SHELL_DEPTH } from './shellKit.ts';
 import { shellOnFrom } from './shellFlags.ts';
 
@@ -138,6 +138,21 @@ describe('TAVERN LOOK kitchen shell', () => {
             for (const c of lay.hearth) expect(doors).not.toContain(c);
           }
       }
+  });
+
+  it('K1: nothing of the oven leaves the wall line, and its foot stands inside the wall and under FOOT_H', () => {
+    for (const shape of SHAPES) {
+      const { a, doors } = annexOf(shape, 1);
+      const p = { north: new THREE.Group(), west: new THREE.Group(), east: new THREE.Group(), stat: new THREE.Group(), foot: new THREE.Group(), glass: new THREE.MeshStandardMaterial() };
+      buildKitchenShell(a, { ...kitchenLayout(a, doors), hearth: [] }, p);
+      p.west.updateMatrixWorld(true);
+      expect(new THREE.Box3().setFromObject(p.west).min.x, shape).toBeGreaterThanOrEqual(a.x0 - 0.21);
+      const foot = new THREE.Box3().setFromObject(p.foot);
+      expect(foot.isEmpty()).toBe(false);
+      expect(foot.min.x).toBeGreaterThanOrEqual(a.x0 - 0.2);
+      expect(foot.max.x).toBeLessThanOrEqual(a.x0 + SHELL_DEPTH);
+      expect(foot.max.y).toBeLessThanOrEqual(FOOT_H + 0.011);
+    }
   });
 
   it('?shell=0 turns the shell off', () => {

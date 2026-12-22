@@ -20,7 +20,7 @@ describe('landSign', () => {
     expect(box.max.y).toBeLessThanOrEqual(H + (w / 2 - 0.12) + 1e-6);
   });
 
-  it('lights the two lantern glasses and the sign face with ONE material (one draw call)', () => {
+  it('lights the two lantern glasses with ONE material (one draw call); the light behind the sign stands in the arch', () => {
     const lit: THREE.Mesh[] = [];
     const glowing = new Set<THREE.Material>();
     g.traverse((o) => {
@@ -29,7 +29,7 @@ describe('landSign', () => {
       if (o.material.emissiveIntensity === LAND_LANTERN_GLOW) lit.push(o);
     });
     expect(glowing.size).toBe(1);
-    expect(lit).toHaveLength(3);
+    expect(lit).toHaveLength(2);
     const posts = lit.filter((m) => Math.abs(m.position.x) > 0.5);
     expect(posts).toHaveLength(2);
     expect(Math.sign(posts[0]!.position.x)).not.toBe(Math.sign(posts[1]!.position.x));

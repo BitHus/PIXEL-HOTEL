@@ -128,8 +128,16 @@ function pantry(g: THREE.Group, w: number): void {
     rb(g, 0.14, 1.06, 0.52, 'oak', s * (w / 2 - 0.08), 0.85, -0.14, 0.05);
   }
   rb(g, w * 0.92, 1.02, 0.06, 'oak', 0, 0.85, -0.37, 0.02);
-  for (const y of [0.95, 1.7]) rb(g, w * 0.9, 0.12, 0.05, 'walnut', 0, y, -0.4, 0.02);
-  for (let i = 1; i < 4; i++) bx(g, 0.02, 0.8, 0.02, 'walnut', -w * 0.46 + i * w * 0.23, 0.95, -0.405, 0);
+  // K1 22 DEC: the back is a planked cupboard back, never a bare panel: boards in two browns, two dark battens over them, and on a peg a flour
+  // sack and a string of onions (all within the footprint).
+  for (let i = 0; i < 6; i++) bx(g, w * 0.147, 1.72, 0.03, i % 2 ? 'tan' : 'oak', -w * 0.3875 + i * w * 0.155, 0.08, -0.405, 0);
+  for (const y of [0.3, 1.46]) rb(g, w * 0.94, 0.14, 0.05, 'walnut', 0, y, -0.435, 0.02);
+  bx(g, 0.3, 0.06, 0.08, brass(), -w * 0.2, 1.36, -0.45, 0);
+  sph(g, 0.24, 'sand', -w * 0.2, 0.98, -0.44).scale.set(1, 1.2, 0.24);
+  sph(g, 0.1, 'cream', -w * 0.2, 1.3, -0.44).scale.set(1, 0.9, 0.5);
+  for (let i = 0; i < 4; i++) sph(g, 0.085, i % 2 ? 'clay' : 'orange', w * 0.24 + (i % 2 ? 0.05 : -0.05), 1.32 - i * 0.14, -0.45).scale.z = 0.55;
+  // The ends: a cross batten on each side.
+  for (const s of [-1, 1]) for (const y of [0.16, 0.58]) bx(g, 0.03, 0.12, 0.56, 'walnut', s * (w * 0.48 + 0.005), y, -0.06, 0);
   rb(g, w * 0.88, 0.07, 0.48, 'oak', 0, 1.3, -0.14, 0.025);
   rb(g, w + 0.04, 0.13, 0.6, 'clay', 0, 1.86, -0.14, 0.055, 2);
   for (const [x, c] of [[-0.58, 'lime'], [-0.3, 'orange'], [-0.02, 'butter']] as const) jar(g, x, 0.87, -0.1, c, 0.12, 0.22);

@@ -97,6 +97,8 @@ export interface KitchenShellParts {
   west: THREE.Group;
   east: THREE.Group;
   stat: THREE.Group;
+  /** K1 22 DEC: parts of wall pieces that keep standing (at most FOOT_H high) when their wall is cut away; absent = none. */
+  foot?: THREE.Group;
   /** Lit glass (the windows' material): embers and the oven mouth share it (no new draw call). */
   glass: THREE.Material;
   /** KITCHEN APART (SAVE 56): apartShell.ts trims the open kitchen floor. */
@@ -123,7 +125,12 @@ export function buildKitchenShell(a: AnnexUnits, lay: KitchenLayout, p: KitchenS
   const flames = cx === null ? [] : hearth(north, cx, p.glass, yields);
   // The bread oven and its herbs stand at the north end of the WEST wall (the north wall is the hearth's and the cellar door's).
   const oz = a.z0 + 0.95;
-  if (lay.oven !== false) oven(west, -oz, p.glass);
+  if (lay.oven !== false) {
+    oven(west, -oz, p.glass);
+    if (p.foot) ovenFoot(wallFrame(p.foot, -1, 0, a.x0, 0), -oz);
+  }
+  // The hearth's firebox stands outside the wall: a brick base carries it down to the grass (it hung over the void when the wall was cut).
+  if (cx !== null && p.foot) slab(wallFrame(p.foot, 0, -1, 0, a.z0), 2.9, 0.64, 0.66, 'oak', cx, -0.65, -0.54);
   const seed = p.seed ?? 0;
   if (!p.low) herbs(yields.chunk(west, 'west'), -oz, seed);
   if (lay.rail) potRail(yields.chunk(north, 'north'), lay.rail[0], lay.rail[1]);
@@ -227,7 +234,23 @@ function hearth(f: THREE.Group, cx: number, glass: THREE.Material, y: YieldBatch
   ];
 }
 
-/** K2 THE BREAD OVEN: a stone front with an arched top on the wall face, a glowing mouth, a log store; the dome sits outside the wall. */
+/** K1 22 DEC: the most a standing foot rises over the floor (units). */
+export const FOOT_H = 0.5;
+
+/**
+ * K1 22 DEC: what is left of the bread oven when its wall folds down: the stone base with a low ring of stones round glowing coals. It hides
+ * inside the whole oven while the wall stands (1 to 4 cm smaller on every side) and never leaves the wall's own thickness.
+ */
+function ovenFoot(f: THREE.Group, ox: number): void {
+  slab(f, 1.14, 0.41, 0.42, 'tan', ox, 0, 0.035);
+  slab(f, 0.9, 0.02, 0.32, 'outline', ox, 0.41, 0.035);
+  for (const [dx, dz, r, c] of [[-0.26, 0.03, 0.12, 'gold'], [-0.05, 0.08, 0.13, 'orange'], [0.12, 0, 0.12, 'gold'], [0.28, 0.07, 0.11, 'orange']] as const) lump(f, r, 0.07, r * 0.8, c, ox + dx, 0.43, dz);
+  slab(f, 0.98, 0.09, 0.08, 'sand', ox, 0.41, -0.135);
+  for (const s of [-1, 1]) slab(f, 0.12, 0.09, 0.36, 'sand', ox + s * 0.45, 0.41, 0.04);
+}
+
+/** K2 THE BREAD OVEN: a stone front with an arched top on the wall face, a glowing mouth, a log store. K1 22 DEC: nothing outside the wall
+ *  line any more (the dome and its base folded down to a pink plate over the grass). */
 function oven(f: THREE.Group, ox: number, glass: THREE.Material): void {
   const D = SHELL_DEPTH;
   slab(f, 1.2, 0.42, 0.2 + D, 'tan', ox, 0, D / 2 - 0.1);
@@ -241,13 +264,6 @@ function oven(f: THREE.Group, ox: number, glass: THREE.Material): void {
   archTop(f, 0.22, 0.02, 'outline', ox, 0.76, D - 0.03, 6);
   slab(f, 0.36, 0.05, 0.02, glass, ox, 0.53, D - 0.015);
   slab(f, 0.56, 0.05, 0.05, 'oak', ox, 0.47, D - 0.03);
-  // The dome outside the wall.
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.7, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2), mat('tan'));
-  dome.position.set(ox, 0.6, -0.75);
-  dome.castShadow = true;
-  dome.receiveShadow = true;
-  f.add(dome);
-  slab(f, 1.45, 0.6, 1.0, 'tan', ox, 0, -0.72);
 }
 
 /** Flat details face into the room from an existing wall prop, sharing its cutaway and palette batch. */

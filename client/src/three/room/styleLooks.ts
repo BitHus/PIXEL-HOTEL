@@ -6,7 +6,7 @@ import { registerStylePreview } from '../../render/stylePaint.ts';
 import { hex, pixelTexture } from '../kit.ts';
 import data from './styleLooks.json';
 
-export const FLOOR_PATTERNS = ['planks', 'tiles', 'carpet', 'flagstones', 'grass', 'soil', 'pebbles', 'basket', 'checker', 'rush', 'slate', 'glaze', 'pavers'] as const;
+export const FLOOR_PATTERNS = ['planks', 'tiles', 'carpet', 'flagstones', 'grass', 'soil', 'pebbles', 'basket', 'checker', 'rush', 'slate', 'glaze', 'pavers', 'quarry'] as const;
 export const WALL_PATTERNS = ['plaster', 'panels', 'brick', 'bone', 'hedge', 'reed', 'stone', 'batten', 'fieldstone', 'wainscot', 'ivy', 'copper', 'nightsky'] as const;
 
 /**
@@ -14,7 +14,7 @@ export const WALL_PATTERNS = ['plaster', 'panels', 'brick', 'bone', 'hedge', 're
  * (texture repeat 1/4 on the 2-cell floor UVs, still 32 px per cell), every plank, tile and stone with its own quiet tone, so the eye
  * finds no 2-cell rhythm. Contrast stays low (tones within about +-6%).
  */
-export const BIG_FLOORS: readonly string[] = ['basket', 'checker', 'rush', 'slate', 'glaze', 'pavers'];
+export const BIG_FLOORS: readonly string[] = ['basket', 'checker', 'rush', 'slate', 'glaze', 'pavers', 'quarry'];
 const BIG = 256;
 export type StyleKind = 'floor' | 'wall';
 
@@ -348,6 +348,20 @@ const PAINT: Record<string, (g: G, rnd: () => number, c: StyleLook['colors'], n:
       disc(cx, cy, r);
       g.fillStyle = 'rgba(255,255,255,0.05)';
       disc(cx - 2, cy - 2, Math.max(2, r - 7));
+    }
+  },
+  quarry(g, rnd, [a, b, grout], n) {
+    // KITCHEN K1 (22 Dec): fired clay floor tiles laid on the diagonal (22 px a side), close warm tones, a soft joint: the floor stays
+    // calmer and darker than the stove and the serving hatch that stand on it.
+    g.fillStyle = tone(grout, 0.9);
+    g.fillRect(0, 0, n, n);
+    for (let gy = 0; gy < n; gy += 16) for (let gx = (gy / 16) % 2 ? 16 : 0; gx < n; gx += 32) {
+      g.fillStyle = rnd() < 0.3 ? tone(b, 0.8 + rnd() * 0.06) : tone(a, 0.66 + rnd() * 0.1);
+      for (let dy = -14; dy <= 14; dy++) {
+        const half = 14 - Math.abs(dy);
+        // Tiles on the edge wrap round, so the texture repeats without a seam.
+        for (const ox of [0, n]) for (const oy of [0, n]) g.fillRect(gx - half + ox, gy + dy + oy, half * 2 + 1, 1);
+      }
     }
   },
   // ---- MI-4 walls (32 px per cell, low contrast) ----

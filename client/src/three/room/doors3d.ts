@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { innDoorSpots, isPublicRoomId, type InnDoorSpot, type Room } from '@pixel-hotel/shared';
 import { box, cyl, mat, U } from '../kit.ts';
-import { archTop } from './shell/shellKit.ts';
+import { archTop, disc, lump } from './shell/shellKit.ts';
 import { shellOn } from './shell/shellFlags.ts';
 import { WALL_FACE } from './itemPose.ts';
 import { mergeStatic } from './mergeStatic.ts';
@@ -113,19 +113,23 @@ function mugSign(g: THREE.Group): void {
 function gardenArch(g: THREE.Group, w: number): void {
   const H = DOOR_H - 0.45;
   const R = w / 2 - 0.12;
-  // What you see through it: sky above a hedge (a cut in the wall, so the land outside reads).
-  // BIG-TAV-0 slice B (20 Dec): a calm slate evening sky (a sheet of bright sky glowed blue at night), a forest and pine hedge,
-  // ivy forest and green (lime only as a tip), flowers crimson, cream and gold (ART-TAVERN-STYLE 2 living accents).
-  box(g, w - 0.36, H, 0.04, 'slate', 0, 0, 0.01, 0);
-  box(g, w - 0.36, 0.75, 0.05, 'pine', 0, 0, 0.02, 0);
-  for (const x of [-0.5, -0.17, 0.17, 0.5]) box(g, 0.34, 0.16, 0.05, 'forest', x * (w / 2 - 0.2) * 2, 0.7, 0.025, 0);
+  // K1 22 DEC: a garden seen through the arch: low golden light, a round tree and rows of leafy bushes in front of it (the flat slate sheet
+  // read as a dark blue panel). The light is the lanterns' own lit material (no new draw call).
+  const lit = mat('butter', LAND_LANTERN_GLOW);
+  box(g, w - 0.36, 0.6, 0.04, lit, 0, H - 0.6, 0.01, 0);
+  box(g, w - 0.36, 0.72, 0.03, 'forest', 0, 0, 0.02, 0);
+  box(g, 0.1, 0.6, 0.02, 'oak', -0.44, 0.5, 0.035, 0);
+  for (const [x, y, r, c, z] of [[-0.44, 1.3, 0.34, 'forest', 0.036], [-0.52, 1.38, 0.2, 'green', 0.05], [-0.2, 0.72, 0.26, 'forest', 0.04], [0.24, 0.78, 0.3, 'forest', 0.04],
+    [0.62, 0.8, 0.26, 'forest', 0.04], [-0.6, 0.66, 0.22, 'green', 0.05], [0.02, 0.62, 0.24, 'green', 0.05], [0.46, 0.64, 0.26, 'green', 0.05]] as const) disc(g, r, 0.02, c, x, y, z, 9);
+  for (const [x, y, c] of [[-0.55, 0.72, 'crimson'], [0.06, 0.7, 'butter'], [0.4, 0.74, 'crimson'], [0.58, 0.66, 'butter']] as const) disc(g, 0.05, 0.02, c, x, y, 0.066, 6);
   // Posts and the arch.
   for (const s of [-1, 1]) {
     box(g, 0.18, H, 0.16, 'oak', s * (w / 2 - 0.12), 0, 0.07, 0);
     box(g, 0.26, 0.18, 0.2, 'tan', s * (w / 2 - 0.12), 0, 0.08, 0);
   }
   archTop(g, R + 0.04, 0.14, 'oak', 0, H, 0.03, 10);
-  archTop(g, R - 0.12, 0.15, 'slate', 0, H, 0.035, 10);
+  const sky = archTop(g, R - 0.12, 0.15, 'cream', 0, H, 0.035, 10);
+  sky.material = lit;
   // Ivy up the posts and along the arch, flowers in it.
   const leaf = (x: number, y: number, c: 'forest' | 'green' | 'lime', r = 0.6): void => {
     const m = box(g, 0.13, 0.09, 0.04, c, x, y, 0.17, 0);
@@ -145,8 +149,8 @@ function gardenArch(g: THREE.Group, w: number): void {
   const gw = (w - 0.4) / 2 - 0.03;
   for (const s of [-1, 1]) {
     const cx = s * (gw / 2 + 0.03);
-    for (const y of [0.18, 0.5]) box(g, gw, 0.06, 0.04, 'walnut', cx, y, 0.1, 0);
-    for (let i = 0; i < 4; i++) box(g, 0.07, 0.72, 0.04, 'oak', cx - gw / 2 + 0.06 + ((gw - 0.12) / 3) * i, 0.02, 0.12, 0);
+    for (const y of [0.18, 0.5]) box(g, gw, 0.07, 0.04, 'tan', cx, y, 0.1, 0);
+    for (let i = 0; i < 4; i++) box(g, 0.1, 0.62, 0.04, 'sand', cx - gw / 2 + 0.06 + ((gw - 0.12) / 3) * i, 0.02, 0.12, 0);
   }
   box(g, 0.1, 0.04, 0.04, 'dusk', 0, 0.5, 0.15, 0);
   // A worn plank step: the spot you walk onto (the light mat lies over it).
@@ -155,7 +159,7 @@ function gardenArch(g: THREE.Group, w: number): void {
 }
 
 /**
- * PHONE VIEW 20 DEC: the lantern glass AND the sign's face of the garden arch share ONE lit material (a warm butter glow), so the land door
+ * PHONE VIEW 20 DEC: the lantern glass AND the evening light in the garden arch share ONE lit material (a warm butter glow), so the land door
  * adds a single draw call (the tavern's phone budget, tavernBudget.test.ts); everything else on the sign uses the arch's own colours.
  */
 export const LAND_LANTERN_GLOW = 0.7;
@@ -169,19 +173,18 @@ export const LAND_LANTERN_GLOW = 0.7;
 export function landSign(g: THREE.Group, w: number, H: number): void {
   const y = H + 0.06;
   const lit = mat('butter', LAND_LANTERN_GLOW);
-  // Chains from the crown, the board (walnut rim, a lit face, so it reads in the dark kitchen corner).
+  // Chains from the crown, the board (walnut rim, a pale face: K1 22 Dec, the light now stands behind it in the arch).
   for (const s of [-1, 1]) box(g, 0.025, 0.3, 0.025, 'dusk', s * 0.3, y + 0.44, 0.2, 0);
-  box(g, 0.88, 0.48, 0.05, 'walnut', 0, y, 0.2, 0);
-  box(g, 0.8, 0.4, 0.02, lit, 0, y + 0.04, 0.23, 0);
-  // The picture: a soil mound with a seedling (stem and two leaves) and a sun-gold seed beside it.
-  box(g, 0.42, 0.08, 0.03, 'walnut', 0, y + 0.07, 0.245, 0.02);
-  box(g, 0.24, 0.06, 0.03, 'walnut', 0, y + 0.14, 0.245, 0.02);
-  box(g, 0.05, 0.17, 0.03, 'forest', 0, y + 0.18, 0.25, 0);
-  for (const s of [-1, 1]) {
-    const leaf = box(g, 0.19, 0.09, 0.03, s < 0 ? 'forest' : 'green', s * 0.1, y + 0.29, 0.25, 0.02);
-    leaf.rotation.z = s * 0.45;
+  box(g, 0.68, 0.48, 0.05, 'walnut', 0, y, 0.2, 0);
+  box(g, 0.58, 0.38, 0.02, 'cream', 0, y + 0.05, 0.23, 0);
+  // K1 22 DEC: a fat turnip with its leaves (the seedling on a soil mound read as a black little man).
+  const root = disc(g, 0.13, 0.03, 'crimson', 0, y + 0.19, 0.25, 9);
+  root.scale.x = 1.2;
+  disc(g, 0.075, 0.03, 'cream', 0, y + 0.13, 0.262, 7);
+  for (const [s, c] of [[-1, 'forest'], [1, 'forest'], [0, 'green']] as const) {
+    const leaf = box(g, 0.08, 0.17, 0.03, c, s * 0.085, y + 0.28, 0.25 + (s ? 0 : 0.01), 0.02);
+    leaf.rotation.z = -s * 0.7;
   }
-  box(g, 0.07, 0.07, 0.03, 'gold', 0.27, y + 0.1, 0.25, 0.01);
   // A lit lantern on each post: an iron bracket out of the post, a cap, glowing glass, a base.
   for (const s of [-1, 1]) {
     const x = s * (w / 2 - 0.12);
@@ -241,31 +244,79 @@ function cellarDoor(g: THREE.Group, w: number): void {
 }
 
 /**
- * R21-LAYOUT-1a: the cellar STAIRS behind the bar (planV 2): the same low stone arch, but open: a dark stairwell with four stone treads going
- * down into the wall, the oak hatch folded back against the wall on the left, an iron hook with a small lantern on the right. Placeholder geometry
- * (the artist's package 4 replaces it); one merged group like every door, four materials only (tavern draw-call budget).
+ * R21-LAYOUT-1a: the cellar STAIRS behind the bar (planV 2): the same low stone arch, but open. K1 22 DEC: the opening is really open up to
+ * the crown (a full stone disc hid it, so it read as a black gap): stone treads run away into it, each one narrower and darker, side walls
+ * close in, and a cool green light hangs at the bottom of the stairs. The hatch leans open on the left, a big lit lantern hangs on the right.
+ * The bar hides everything under about 0.9 from the front, so the picture sits high. One merged group; nothing leaves the wall by over 0.3.
  */
-function stairsArch(g: THREE.Group, w: number): void {
+export function stairsArch(g: THREE.Group, w: number): void {
   const H = DOOR_H - 0.45;
   const R = w / 2 - 0.16;
   for (const s of [-1, 1]) {
     box(g, 0.22, H, 0.16, 'tan', s * (w / 2 - 0.13), 0, 0.06, 0);
     for (const y of [0.3, 0.85]) box(g, 0.26, 0.2, 0.17, 'sand', s * (w / 2 - 0.13), y, 0.065, 0);
   }
-  archTop(g, R + 0.2, 0.12, 'tan', 0, H, 0.03, 10);
-  archTop(g, R, 0.03, 'ink', 0, H, 0.02, 10);
-  // The dark stairwell, and four treads stepping down and back into it.
-  box(g, w - 0.44, H, 0.04, 'ink', 0, 0, -0.02, 0);
-  for (let i = 0; i < 4; i++) box(g, w - 0.5, 0.06, 0.16, i % 2 ? 'tan' : 'sand', 0, 0.36 - i * 0.1, 0.05 - i * 0.02, 0);
+  // The arch: seven wedge stones round the opening, the keystone lighter.
+  for (let i = 0; i < 7; i++) {
+    const a = ((i + 0.5) / 7) * Math.PI;
+    const stone = box(g, 0.25, 0.41, 0.15, i === 3 ? 'sand' : i % 2 ? 'clay' : 'tan', 0, 0, 0.06, 0);
+    stone.position.set(Math.cos(a) * (R + 0.06), H + Math.sin(a) * (R + 0.06), 0.06);
+    stone.rotation.z = a;
+  }
+  // The well: dark stone to the crown, the cool light low in the distance, side walls closing in.
+  box(g, w - 0.44, H, 0.03, 'outline', 0, 0, -0.005, 0);
+  archTop(g, R, 0.03, 'outline', 0, H, -0.005, 10);
+  // Plain palette colours in here (no glow material: the tavern has no draw call to spare).
+  archTop(g, 0.4, 0.02, 'pine', 0, 1.24, 0.015, 8);
+  archTop(g, 0.27, 0.02, 'forest', 0, 1.24, 0.025, 8);
+  const TREADS = ['sand', 'sand', 'tan', 'tan', 'oak', 'oak'] as const;
+  TREADS.forEach((c, i) => {
+    const y = i * 0.21;
+    const tw = w - 0.48 - i * 0.14;
+    const out = 0.05 + (5 - i) * 0.018;
+    box(g, tw, 0.21, out - 0.015, 'walnut', 0, y, 0.02, 0);
+    box(g, tw, 0.13, out, c, 0, y + 0.08, 0.02, 0);
+  });
   // The oak hatch, folded open against the wall left of the arch.
   box(g, 0.08, H - 0.2, 0.05, 'walnut', -w / 2 - 0.12, 0.05, 0.06, 0);
   box(g, 0.1, 0.06, 0.06, 'ink', -w / 2 - 0.12, 0.4, 0.09, 0);
   box(g, 0.1, 0.06, 0.06, 'ink', -w / 2 - 0.12, 0.9, 0.09, 0);
-  // The iron hook and a small lantern on the right.
-  box(g, 0.03, 0.03, 0.12, 'ink', w / 2 + 0.12, 1.12, 0.06, 0);
-  box(g, 0.09, 0.12, 0.09, 'sand', w / 2 + 0.12, 0.96, 0.12, 0);
+  // A lantern on an iron hook, high on the right post where the bar never hides it. Its lit glass is stairsLantern (the wall's batch).
+  const lx = w / 2 - STAIRS_LANTERN.inset;
+  box(g, 0.05, 0.05, 0.24, 'outline', lx, 1.5, 0.16, 0);
+  box(g, 0.2, 0.05, 0.2, 'outline', lx, 1.4, 0.24, 0);
+  box(g, 0.19, 0.04, 0.19, 'outline', lx, 1.14, 0.24, 0);
   // A worn stone step at the foot: the spot you stand on (never a pick target: its top stays under STAIR_FOOT_TOP).
   box(g, w - 0.3, 0.04, 0.6, 'tan', 0, 0, 0.45, 0.02);
+}
+
+/** K1 22 DEC: where the stairs lantern hangs: from the doorway's right edge inward, up and out of the wall face (units). */
+export const STAIRS_LANTERN = { inset: 0.1, y: 1.18, out: 0.24 };
+
+/** The stairs lantern's lit glass: world.ts hands it to the back wall's own glass batch, so the light costs no draw call. */
+export function stairsLantern(wall: THREE.Object3D, spot: InnDoorSpot['spot'], glass: THREE.Material): void {
+  box(wall, 0.15, 0.22, 0.15, glass, (spot.x + spot.w) / U - STAIRS_LANTERN.inset, STAIRS_LANTERN.y, spot.y / U + WALL_FACE + STAIRS_LANTERN.out, 0);
+}
+
+/**
+ * K1 22 DEC: the garden's edge outside the land door (world.ts puts it in the static batch): two stone steps down to the grass between two
+ * round bushes and a bit of fence. It stays when the wall is cut away, so the way to the garden also reads from behind. Origin = the middle
+ * of the doorway on the wall line, -z = outside; the grass lies at GRASS_Y.
+ */
+export function gardenEdge(p: THREE.Object3D, x: number, z: number): void {
+  const G = -0.65;
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  p.add(g);
+  box(g, 1.5, 0.45, 0.42, 'tan', 0, G, -0.42, 0);
+  box(g, 1.7, 0.22, 0.42, 'sand', 0, G, -0.84, 0);
+  for (const s of [-1, 1]) {
+    lump(g, 0.42, 0.5, 0.4, 'forest', s * 1.18, G + 0.36, -0.62, 1);
+    lump(g, 0.27, 0.32, 0.26, 'green', s * 1.05, G + 0.62, -0.72, 1);
+    for (const [dx, dy, dz] of [[0.02, 0.82, -0.88], [0.3, 0.52, -0.98], [-0.2, 0.44, -0.96]] as const) lump(g, 0.07, 0.07, 0.07, s < 0 ? 'crimson' : 'gold', s * (1.1 + dx), G + dy, dz);
+    for (const dx of [1.75, 2.1]) box(g, 0.12, 0.75, 0.1, 'oak', s * dx, G, -0.5, 0);
+    for (const y of [0.28, 0.54]) box(g, 0.72, 0.08, 0.06, 'tan', s * 1.92, G + y, -0.5, 0);
+  }
 }
 
 /**
