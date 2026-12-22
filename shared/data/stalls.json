@@ -480,8 +480,8 @@
       "row": 28
     },
     "board": {
-      "col": 26,
-      "row": 4
+      "col": 17,
+      "row": 22
     },
     "errand": {
       "col": 21,
@@ -900,654 +900,115 @@
         ]
       },
       "buildings": [
-        {
-          "col": 0,
-          "row": 0,
-          "w": 4,
-          "d": 4,
-          "floors": 2,
-          "front": "down",
-          "roof": "dusk",
-          "name": "Rope house",
-          "block": "bank_n"
-        },
-        {
-          "col": 4,
-          "row": 0,
-          "w": 4,
-          "d": 3,
-          "floors": 3,
-          "front": "down",
-          "roof": "crimson",
-          "name": "Net house",
-          "block": "bank_n",
-          "extras": [
-            "jetty",
-            "dormer"
-          ]
-        },
-        {
-          "col": 12,
-          "row": 0,
-          "w": 4,
-          "d": 3,
-          "floors": 3,
-          "front": "down",
-          "roof": "red",
-          "name": "Cooper's row",
-          "block": "north_w",
-          "sign": "barrel",
-          "extras": [
-            "jetty",
-            "balcony"
-          ]
-        },
-        {
-          "col": 28,
-          "row": 0,
-          "w": 4,
-          "d": 4,
-          "floors": 3,
-          "front": "down",
-          "roof": "crimson",
-          "name": "Weigh house",
-          "block": "north_e",
-          "gable": true,
-          "extras": [
-            "jetty"
-          ]
-        },
-        {
-          "typeId": "town_tavern",
-          "col": 33,
-          "row": 0,
-          "w": 6,
-          "d": 3,
-          "floors": 2,
-          "roof": "plum",
-          "name": "Your tavern",
-          "block": "tavern"
-        },
-        {
-          "col": 40,
-          "row": 0,
-          "w": 4,
-          "d": 3,
-          "floors": 2,
-          "front": "down",
-          "roof": "rust",
-          "name": "Corner house",
-          "block": "north_e2",
-          "extras": [
-            "dormer"
-          ]
-        },
-        {
-          "col": 44,
-          "row": 0,
-          "w": 4,
-          "d": 5,
-          "floors": 3,
-          "front": "left",
-          "roof": "dusk",
-          "name": "Watch house",
-          "block": "north_e2",
-          "gable": true
-        },
-        {
-          "col": 0,
-          "row": 5,
-          "w": 4,
-          "d": 4,
-          "floors": 2,
-          "front": "right",
-          "roof": "red",
-          "name": "Candle house",
-          "block": "bank_n",
-          "sign": "candle",
-          "extras": [
-            "balcony"
-          ]
-        },
-        {
-          "col": 0,
-          "row": 10,
-          "w": 4,
-          "d": 4,
-          "floors": 3,
-          "front": "right",
-          "roof": "rust",
-          "name": "Ferry house",
-          "block": "bank_m",
-          "gable": true,
-          "extras": [
-            "jetty"
-          ]
-        },
-        {
-          "col": 0,
-          "row": 16,
-          "w": 4,
-          "d": 4,
-          "floors": 1,
-          "front": "right",
-          "roof": "shingle",
-          "name": "Boat shed",
-          "block": "bank_m"
-        },
-        {
-          "col": 0,
-          "row": 26,
-          "w": 5,
-          "d": 4,
-          "floors": 2,
-          "front": "right",
-          "roof": "shingle",
-          "name": "Mill house",
-          "block": "bank_s",
-          "extras": [
-            "dormer"
-          ]
-        },
-        {
-          "col": 0,
-          "row": 30,
-          "w": 5,
-          "d": 6,
-          "floors": 2,
-          "front": "right",
-          "roof": "rust",
-          "name": "Lock house",
-          "block": "bank_s",
-          "gable": true
-        },
-        {
-          "col": 38,
-          "row": 5,
-          "w": 4,
-          "d": 3,
-          "floors": 2,
-          "front": "down",
-          "roof": "crimson",
-          "name": "Dye house",
-          "block": "east_n",
-          "sign": "cloth",
-          "extras": [
-            "balcony"
-          ]
-        },
-        {
-          "col": 43,
-          "row": 6,
-          "w": 4,
-          "d": 4,
-          "floors": 3,
-          "front": "left",
-          "roof": "rust",
-          "name": "Lantern house",
-          "block": "east_n",
-          "extras": [
-            "jetty",
-            "dormer"
-          ]
-        },
-        {
-          "col": 44,
-          "row": 11,
-          "w": 4,
-          "d": 3,
-          "floors": 1,
-          "front": "down",
-          "roof": "shingle",
-          "name": "Toll house",
-          "block": "east_n"
-        },
-        {
-          "col": 37,
-          "row": 19,
-          "w": 5,
-          "d": 4,
-          "floors": 3,
-          "front": "right",
-          "roof": "crimson",
-          "name": "Dyers' hall",
-          "block": "east_m",
-          "extras": [
-            "jetty",
-            "dormer",
-            "balcony"
-          ]
-        },
-        {
-          "col": 45,
-          "row": 17,
-          "w": 3,
-          "d": 4,
-          "floors": 2,
-          "front": "left",
-          "roof": "slate",
-          "name": "Wall house",
-          "block": "east_m",
-          "gable": true
-        },
-        {
-          "col": 45,
-          "row": 22,
-          "w": 3,
-          "d": 4,
-          "floors": 1,
-          "front": "left",
-          "roof": "rust",
-          "name": "Glover's house",
-          "block": "east_m"
-        },
-        {
-          "col": 28,
-          "row": 32,
-          "w": 4,
-          "d": 4,
-          "floors": 2,
-          "front": "up",
-          "roof": "crimson",
-          "name": "Guard house",
-          "block": "south_e",
-          "extras": [
-            "dormer"
-          ]
-        },
-        {
-          "col": 32,
-          "row": 32,
-          "w": 5,
-          "d": 4,
-          "floors": 1,
-          "front": "up",
-          "roof": "thatch",
-          "name": "Stable",
-          "block": "south_e",
-          "extras": [
-            "shed"
-          ]
-        },
-        {
-          "col": 37,
-          "row": 29,
-          "w": 4,
-          "d": 3,
-          "floors": 2,
-          "front": "up",
-          "roof": "rust",
-          "name": "Inkwell house",
-          "block": "south_e2",
-          "sign": "ink"
-        },
-        {
-          "col": 44,
-          "row": 28,
-          "w": 4,
-          "d": 4,
-          "floors": 2,
-          "front": "left",
-          "roof": "dusk",
-          "name": "East gate house",
-          "block": "south_e2",
-          "extras": [
-            "dormer"
-          ]
-        },
-        {
-          "col": 37,
-          "row": 32,
-          "w": 5,
-          "d": 4,
-          "floors": 1,
-          "front": "up",
-          "roof": "shingle",
-          "name": "Carter's house",
-          "block": "south_e2"
-        },
-        {
-          "col": 42,
-          "row": 32,
-          "w": 6,
-          "d": 4,
-          "floors": 1,
-          "front": "up",
-          "roof": "thatch",
-          "name": "Wall barn",
-          "block": "south_e2"
-        },
-        {
-          "col": 8,
-          "row": 30,
-          "w": 4,
-          "d": 4,
-          "floors": 2,
-          "front": "up",
-          "roof": "shingle",
-          "name": "Net loft",
-          "block": "south_w",
-          "extras": [
-            "balcony"
-          ]
-        },
-        {
-          "col": 16,
-          "row": 32,
-          "w": 4,
-          "d": 4,
-          "floors": 2,
-          "front": "up",
-          "roof": "red",
-          "name": "Gate keeper's house",
-          "block": "south_w",
-          "gable": true
-        }
+        {"col": 0, "row": 0, "w": 4, "d": 4, "floors": 2, "front": "down", "roof": "dusk", "name": "Rope house", "block": "bank_n"},
+        {"col": 12, "row": 0, "w": 4, "d": 3, "floors": 2, "front": "down", "roof": "shingle", "name": "Cooper's row", "block": "north_w", "sign": "barrel", "shape": "workshop"},
+        {"col": 28, "row": 0, "w": 4, "d": 4, "floors": 3, "front": "down", "roof": "crimson", "name": "Weigh house", "block": "north_e", "gable": true, "extras": ["jetty"]},
+        {"typeId": "town_tavern", "col": 33, "row": 0, "w": 6, "d": 3, "floors": 2, "roof": "plum", "name": "Your tavern", "block": "tavern"},
+        {"col": 40, "row": 0, "w": 4, "d": 3, "floors": 1, "front": "down", "roof": "thatch", "name": "Corner house", "block": "north_e2", "shape": "cottage"},
+        {"col": 44, "row": 0, "w": 4, "d": 5, "floors": 3, "front": "left", "roof": "dusk", "name": "Watch house", "block": "north_e2", "gable": true},
+        {"col": 0, "row": 5, "w": 4, "d": 4, "floors": 2, "front": "right", "roof": "red", "name": "Candle house", "block": "bank_n", "sign": "candle", "extras": ["balcony"]},
+        {"col": 0, "row": 10, "w": 4, "d": 4, "floors": 2, "front": "right", "roof": "rust", "name": "Ferry house", "block": "bank_m", "gable": true, "extras": ["jetty"]},
+        {"col": 0, "row": 16, "w": 4, "d": 4, "floors": 1, "front": "right", "roof": "shingle", "name": "Boat shed", "block": "bank_m", "shape": "barn", "gable": true},
+        {"col": 0, "row": 26, "w": 5, "d": 4, "floors": 2, "front": "right", "roof": "shingle", "name": "Mill house", "block": "bank_s", "extras": ["dormer"]},
+        {"col": 38, "row": 5, "w": 4, "d": 3, "floors": 2, "front": "down", "roof": "crimson", "name": "Dye house", "block": "east_n", "sign": "cloth", "extras": ["balcony"]},
+        {"col": 43, "row": 6, "w": 4, "d": 4, "floors": 2, "front": "left", "roof": "red", "name": "Windmill", "block": "east_n", "shape": "windmill"},
+        {"col": 44, "row": 11, "w": 4, "d": 3, "floors": 1, "front": "down", "roof": "rust", "name": "Toll house", "block": "east_n", "shape": "cottage"},
+        {"col": 37, "row": 19, "w": 5, "d": 4, "floors": 2, "front": "right", "roof": "crimson", "name": "Dyers' hall", "block": "east_m", "extras": ["jetty", "dormer", "balcony"]},
+        {"col": 45, "row": 17, "w": 3, "d": 4, "floors": 1, "front": "left", "roof": "slate", "name": "Chapel", "block": "east_m", "gable": true, "shape": "chapel"},
+        {"col": 45, "row": 22, "w": 3, "d": 4, "floors": 1, "front": "left", "roof": "thatch", "name": "Glover's house", "block": "east_m", "shape": "cottage"},
+        {"col": 28, "row": 32, "w": 4, "d": 4, "floors": 1, "front": "up", "roof": "red", "name": "Guard house", "block": "south_e"},
+        {"col": 32, "row": 32, "w": 5, "d": 4, "floors": 1, "front": "up", "roof": "thatch", "name": "Stable", "block": "south_e", "shape": "barn"},
+        {"col": 37, "row": 29, "w": 4, "d": 3, "floors": 1, "front": "up", "roof": "crimson", "name": "Inkwell house", "block": "south_e2", "sign": "ink"},
+        {"col": 8, "row": 30, "w": 4, "d": 4, "floors": 1, "front": "up", "roof": "thatch", "name": "Net loft", "block": "south_w", "shape": "cottage"},
+        {"col": 16, "row": 32, "w": 4, "d": 4, "floors": 1, "front": "up", "roof": "rust", "name": "Gate keeper's house", "block": "south_w", "shape": "cottage"}
       ],
       "props": [
-        {
-          "kind": "planter",
-          "col": 18,
-          "row": 16
-        },
-        {
-          "kind": "castle",
-          "col": 16,
-          "row": 0,
-          "w": 2
-        },
-        {
-          "kind": "castle",
-          "col": 20,
-          "row": 0,
-          "w": 3
-        },
-        {
-          "kind": "castle",
-          "col": 25,
-          "row": 0,
-          "w": 3
-        },
-        {
-          "kind": "planter",
-          "col": 29,
-          "row": 16
-        },
-        {
-          "kind": "planter",
-          "col": 18,
-          "row": 21
-        },
-        {
-          "kind": "planter",
-          "col": 29,
-          "row": 21
-        },
-        {
-          "kind": "planter",
-          "col": 21,
-          "row": 13
-        },
-        {
-          "kind": "planter",
-          "col": 26,
-          "row": 13
-        },
-        {
-          "kind": "planter",
-          "col": 21,
-          "row": 24
-        },
-        {
-          "kind": "planter",
-          "col": 26,
-          "row": 24
-        },
-        {
-          "kind": "hay",
-          "col": 26,
-          "row": 34,
-          "w": 2,
-          "d": 2
-        },
-        {
-          "kind": "handcart",
-          "col": 20,
-          "row": 34,
-          "w": 2
-        },
-        {
-          "kind": "trough",
-          "col": 27,
-          "row": 32
-        },
-        {
-          "kind": "logcart",
-          "col": 14,
-          "row": 4,
-          "w": 2
-        },
-        {
-          "kind": "timber",
-          "col": 17,
-          "row": 4,
-          "w": 2
-        },
-        {
-          "kind": "barrels",
-          "col": 12,
-          "row": 3
-        },
-        {
-          "kind": "crates",
-          "col": 8,
-          "row": 0,
-          "d": 2
-        },
-        {
-          "kind": "crates",
-          "col": 5,
-          "row": 12
-        },
-        {
-          "kind": "nets",
-          "col": 9,
-          "row": 17,
-          "w": 2,
-          "d": 2
-        },
-        {
-          "kind": "cart",
-          "col": 25,
-          "row": 10,
-          "w": 2
-        },
-        {
-          "kind": "barrels",
-          "col": 21,
-          "row": 11
-        },
-        {
-          "kind": "crates",
-          "col": 34,
-          "row": 23
-        },
-        {
-          "kind": "barrels",
-          "col": 17,
-          "row": 23
-        },
-        {
-          "kind": "barrels",
-          "col": 36,
-          "row": 13
-        },
-        {
-          "kind": "well",
-          "col": 29,
-          "row": 4,
-          "w": 2,
-          "d": 2
-        },
-        {
-          "kind": "tubs",
-          "col": 36,
-          "row": 21,
-          "d": 2
-        },
-        {
-          "kind": "bench",
-          "col": 6,
-          "row": 3,
-          "w": 2
-        },
-        {
-          "kind": "bench",
-          "col": 31,
-          "row": 6,
-          "w": 2
-        },
-        {
-          "kind": "bench",
-          "col": 40,
-          "row": 16,
-          "w": 2
-        },
-        {
-          "kind": "bench",
-          "col": 12,
-          "row": 26,
-          "w": 2
-        },
-        {
-          "kind": "bench",
-          "col": 10,
-          "row": 13,
-          "w": 2
-        },
-        {
-          "kind": "bench",
-          "col": 1,
-          "row": 24,
-          "w": 2
-        },
-        {
-          "kind": "pots",
-          "col": 4,
-          "row": 4
-        },
-        {
-          "kind": "pots",
-          "col": 42,
-          "row": 4
-        },
-        {
-          "kind": "pots",
-          "col": 30,
-          "row": 26
-        },
-        {
-          "kind": "woodpile",
-          "col": 20,
-          "row": 8
-        },
-        {
-          "kind": "woodpile",
-          "col": 46,
-          "row": 27
-        },
-        {
-          "kind": "woodpile",
-          "col": 1,
-          "row": 14
-        },
-        {
-          "kind": "woodpile",
-          "col": 10,
-          "row": 34
-        },
-        {
-          "kind": "table",
-          "col": 33,
-          "row": 3
-        },
-        {
-          "kind": "table",
-          "col": 39,
-          "row": 3
-        },
-        {
-          "kind": "signpost",
-          "col": 22,
-          "row": 9
-        },
-        {
-          "kind": "signpost",
-          "col": 22,
-          "row": 26
-        },
-        {
-          "kind": "shrub",
-          "col": 4,
-          "row": 9
-        },
-        {
-          "kind": "shrub",
-          "col": 0,
-          "row": 20
-        },
-        {
-          "kind": "shrub",
-          "col": 0,
-          "row": 23
-        },
-        {
-          "kind": "shrub",
-          "col": 14,
-          "row": 35
-        }
+        {"kind": "castle", "col": 16, "row": 0, "w": 2},
+        {"kind": "castle", "col": 20, "row": 0, "w": 3},
+        {"kind": "castle", "col": 25, "row": 0, "w": 3},
+        {"kind": "handcart", "col": 20, "row": 34, "w": 2},
+        {"kind": "trough", "col": 27, "row": 32},
+        {"kind": "logcart", "col": 14, "row": 4, "w": 2},
+        {"kind": "timber", "col": 17, "row": 4, "w": 2},
+        {"kind": "barrels", "col": 12, "row": 3},
+        {"kind": "crates", "col": 8, "row": 0, "d": 2},
+        {"kind": "crates", "col": 5, "row": 12},
+        {"kind": "nets", "col": 9, "row": 17, "w": 2, "d": 2},
+        {"kind": "horsecart", "col": 25, "row": 10, "w": 3},
+        {"kind": "barrels", "col": 21, "row": 11},
+        {"kind": "crates", "col": 34, "row": 23},
+        {"kind": "barrels", "col": 17, "row": 23},
+        {"kind": "barrels", "col": 36, "row": 13},
+        {"kind": "well", "col": 29, "row": 4, "w": 2, "d": 2},
+        {"kind": "tubs", "col": 36, "row": 21, "d": 2},
+        {"kind": "bench", "col": 6, "row": 3, "w": 2},
+        {"kind": "bench", "col": 31, "row": 6, "w": 2},
+        {"kind": "bench", "col": 40, "row": 16, "w": 2},
+        {"kind": "bench", "col": 12, "row": 26, "w": 2},
+        {"kind": "bench", "col": 10, "row": 13, "w": 2},
+        {"kind": "bench", "col": 1, "row": 24, "w": 2},
+        {"kind": "pots", "col": 4, "row": 4},
+        {"kind": "pots", "col": 42, "row": 4},
+        {"kind": "pots", "col": 30, "row": 26},
+        {"kind": "woodpile", "col": 20, "row": 8},
+        {"kind": "woodpile", "col": 1, "row": 14},
+        {"kind": "woodpile", "col": 10, "row": 34},
+        {"kind": "table", "col": 33, "row": 3},
+        {"kind": "table", "col": 39, "row": 3},
+        {"kind": "signpost", "col": 22, "row": 9},
+        {"kind": "shrub", "col": 0, "row": 20},
+        {"kind": "shrub", "col": 0, "row": 23},
+        {"kind": "posy", "col": 21, "row": 13},
+        {"kind": "posy", "col": 18, "row": 15, "d": 2},
+        {"kind": "posy", "col": 26, "row": 13},
+        {"kind": "posy", "col": 29, "row": 15, "d": 2},
+        {"kind": "posy", "col": 18, "row": 21},
+        {"kind": "posy", "col": 20, "row": 24, "w": 2},
+        {"kind": "posy", "col": 29, "row": 21, "d": 2},
+        {"kind": "posy", "col": 26, "row": 24, "w": 2},
+        {"kind": "apple", "col": 5, "row": 1},
+        {"kind": "apple", "col": 7, "row": 2},
+        {"kind": "birch", "col": 12, "row": 9},
+        {"kind": "oak", "col": 20, "row": 6},
+        {"kind": "bush", "col": 21, "row": 4},
+        {"kind": "birch", "col": 27, "row": 5},
+        {"kind": "birch", "col": 36, "row": 11},
+        {"kind": "garden", "col": 37, "row": 12, "w": 3, "d": 2},
+        {"kind": "oak", "col": 42, "row": 11},
+        {"kind": "birch", "col": 5, "row": 9},
+        {"kind": "rock", "col": 6, "row": 11},
+        {"kind": "oak", "col": 16, "row": 15},
+        {"kind": "oak", "col": 12, "row": 23},
+        {"kind": "birch", "col": 15, "row": 21},
+        {"kind": "bush", "col": 11, "row": 17},
+        {"kind": "pine", "col": 3, "row": 24},
+        {"kind": "apple", "col": 1, "row": 31},
+        {"kind": "apple", "col": 3, "row": 32},
+        {"kind": "apple", "col": 1, "row": 34},
+        {"kind": "apple", "col": 3, "row": 35},
+        {"kind": "bush", "col": 4, "row": 30},
+        {"kind": "garden", "col": 12, "row": 34, "w": 3, "d": 2},
+        {"kind": "donkey", "col": 26, "row": 33, "w": 2},
+        {"kind": "hay", "col": 37, "row": 32, "w": 2, "d": 2},
+        {"kind": "garden", "col": 40, "row": 33, "w": 4, "d": 2},
+        {"kind": "oak", "col": 45, "row": 28},
+        {"kind": "pine", "col": 43, "row": 30},
+        {"kind": "pine", "col": 46, "row": 31},
+        {"kind": "oak", "col": 46, "row": 34},
+        {"kind": "bush", "col": 47, "row": 29},
+        {"kind": "stump", "col": 44, "row": 31},
+        {"kind": "log", "col": 41, "row": 31, "w": 2},
+        {"kind": "birch", "col": 34, "row": 21},
+        {"kind": "bush", "col": 38, "row": 17},
+        {"kind": "garden", "col": 37, "row": 24, "w": 3, "d": 2},
+        {"kind": "birch", "col": 17, "row": 27},
+        {"kind": "bush", "col": 47, "row": 26},
+        {"kind": "rock", "col": 42, "row": 28}
       ],
       "lines": [
-        {
-          "from": [
-            42,
-            20.5
-          ],
-          "to": [
-            45,
-            20.5
-          ]
-        },
-        {
-          "from": [
-            40.5,
-            2.9
-          ],
-          "to": [
-            40.5,
-            5.1
-          ]
-        },
-        {
-          "from": [
-            45.5,
-            25.9
-          ],
-          "to": [
-            45.5,
-            28.1
-          ]
-        },
-        {
-          "from": [
-            11.9,
-            33
-          ],
-          "to": [
-            16.1,
-            33
-          ]
-        }
+        {"from": [42, 20.5], "to": [45, 20.5]},
+        {"from": [40.5, 2.9], "to": [40.5, 5.1]},
+        {"from": [11.9, 33], "to": [16.1, 33]}
       ],
       "standers": [
         {
@@ -1642,8 +1103,8 @@
       },
       {
         "typeId": "square_board",
-        "col": 26,
-        "row": 4,
+        "col": 17,
+        "row": 22,
         "facing": "down"
       },
       {

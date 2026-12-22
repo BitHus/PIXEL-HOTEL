@@ -11,7 +11,7 @@ import { seasonLeaf } from './townSeason3d.ts';
 import { facadeLook, type PaletteName, type TownExit } from '@pixel-hotel/shared';
 import { box, cyl, hex } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
-import { bakeParts, bakedGlow, bakedSolid, freeTemplate, joinBaked } from './squareBake.ts';
+import { bakeParts, bakedGlow, bakedNorth, bakedSolid, freeTemplate, joinBaked } from './squareBake.ts';
 import { buildLandscape, landBlocked, roadSeed, roadSway } from './townLandscape3d.ts';
 import { houseFacade } from './townHouses3d.ts';
 import { OUTSKIRT_GAP, outskirtHouses, type OutskirtHouse } from './townOutskirts.ts';
@@ -329,7 +329,7 @@ export function buildTownBackdrop(w: number, h: number, exits: readonly TownExit
       const geo = joinBaked(list);
       if (!geo) return;
       geo.computeBoundingSphere();
-      const m = new THREE.Mesh(geo, bakedSolid);
+      const m = new THREE.Mesh(geo, bakedNorth);
       m.name = `town-back-${side}-${i}`;
       m.castShadow = false;
       m.receiveShadow = true;

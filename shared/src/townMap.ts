@@ -314,7 +314,7 @@ export function layoutLabels(board: { w: number; h: number }, asks: readonly Lab
           else if (side === 'right') x = a.x + d;
           else x = a.x - d - o.w;
           if (side === 'below' || side === 'above') x = clamp(x, g, board.w - g - o.w);
-          const box: PxBox = { x: Math.round(x), y: Math.round(y), w: o.w, h: o.h };
+          const box: PxBox = { x: Math.round(x), y: side === 'above' ? Math.floor(y) : side === 'below' ? Math.ceil(y) : Math.round(y), w: o.w, h: o.h };
           if (box.x < g || box.y < g || box.x + box.w > board.w - g || box.y + box.h > board.h - g) continue;
           const wide = grown(box);
           if (obstacles.some((b) => boxesOverlap(wide, b)) || placed.some((b) => boxesOverlap(wide, b))) continue;
@@ -424,7 +424,7 @@ export const HERE_TEXT = 'You are here';
 
 /** The whole board at one size: the spots and the labels that fit. `measure` = the width in px of a text INCLUDING its padding (big =
  * the larger type of your tavern / the Grand Hotel); `here` = the avatar's dot (px): labels keep clear of it and its word is a label too (id 'here').
- * Order of room: your tavern, the Grand Hotel, the fountain, the notice board, the event stall (BIG-ALL-6, `event`), 'You are here', the exits (data order; one named like a pin shows no
+ * Order of room: your tavern, the Grand Hotel, the fountain, 'You are here' (before the notice board since 22 Dec: that stands by the arrival now), the notice board, the event stall (BIG-ALL-6, `event`), the exits (data order; one named like a pin shows no
  * word of its own), then the stalls in data order (short sign words): on a narrow board the later stalls hide first. */
 export function townBoardLayout(
   board: { w: number; h: number }, measure: (text: string, big: boolean) => number, here: { x: number; y: number } | null = null,
@@ -461,7 +461,7 @@ export function townBoardLayout(
   });
   if (here) {
     obstacles.push({ x: here.x - px.here, y: here.y - px.here, w: 2 * px.here, h: 2 * px.here });
-    asks.push({ id: 'here', x: here.x, y: here.y, r: px.here, priority: 5, options: [{ text: HERE_TEXT, w: Math.ceil(measure(HERE_TEXT, false)), h: px.labelH }] });
+    asks.push({ id: 'here', x: here.x, y: here.y, r: px.here, priority: 2.5, options: [{ text: HERE_TEXT, w: Math.ceil(measure(HERE_TEXT, false)), h: px.labelH }] });
   }
   return { pins: spots.pins, exits: spots.exits, labels: layoutLabels(board, asks, obstacles) };
 }

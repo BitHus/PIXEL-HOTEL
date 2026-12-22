@@ -2,6 +2,7 @@
 // vertex-coloured geometry (the tavernFront3d.ts pattern), plus one geometry of the glowing parts (lantern glass, embers). Textures are
 // dropped: each face keeps its material's colour. No rules here.
 import * as THREE from 'three';
+import { natureMaterial, patternOfColour } from '../nature/paint3d.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export interface Baked {
@@ -107,6 +108,8 @@ function part(mesh: THREE.Mesh, toRoot: THREE.Matrix4, group: { start: number; c
   const src0 = own ? geo.getAttribute('color') : null;
   for (let i = 0; i < n; i++) a.set(src0 ? [c.r * src0.getX(i), c.g * src0.getY(i), c.b * src0.getZ(i)] : [c.r, c.g, c.b], i * 3);
   geo.setAttribute('color', new THREE.BufferAttribute(a, 3));
+  // VILLAGE 22 DEC: which painted pattern lies on it (nature/paint3d.ts): the mesh says so, else a brown is planks and a grey is stone.
+  if (!glow) geo.setAttribute('pat', new THREE.BufferAttribute(new Float32Array(n).fill((mesh.userData.pat as number | undefined) ?? (own ? 0 : patternOfColour(c))), 1));
   return { geo, glow };
 }
 
@@ -122,6 +125,8 @@ export interface BakedPart {
 /** Merges baked geometries into one (null when the list is empty) and frees the pieces. */
 export function joinBaked(list: readonly THREE.BufferGeometry[]): THREE.BufferGeometry | null {
   if (list.length === 0) return null;
+  // A piece built without a pattern (the land, the ring) is plain where it joins painted ones.
+  if (list.some((g) => g.getAttribute('pat'))) for (const g of list) if (!g.getAttribute('pat')) g.setAttribute('pat', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count), 1));
   const out = mergeGeometries([...list], false);
   for (const g of list) g.dispose();
   return out;
@@ -160,7 +165,11 @@ export function bake(root: THREE.Object3D): Baked {
 }
 
 /** The one solid material of the square (vertex colours, soft) and the one glow material (unlit). */
-export const bakedSolid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0 });
+export const bakedSolid = natureMaterial();
+/** The same for what stands on the castle side (north): it sinks to a low wall while the camera looks from behind it. */
+export const bakedNorth = natureMaterial({ cut: true });
+/** Plain vertex colours, no paint: for baked pieces that move or turn (the mill wheel, the falls), where a world-laid pattern would swim. */
+export const bakedPlain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0 });
 export const bakedGlow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
 
 /** Frees the geometry of a template group after baking (shared kit materials stay; furniture models share cached geometry: kept). */

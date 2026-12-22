@@ -150,8 +150,9 @@ describe('TOWN MAP slice 1: the layout', () => {
     }
     // Owner 4 Dec: too many houses inside the gates (36): the town keeps a lived-in ring but the square, stalls and tavern route breathe;
     // the near land outside the walls carries normal-size houses instead (client three/square/townOutskirts.ts).
-    expect(TOWN.buildings.length).toBeGreaterThanOrEqual(24);
-    expect(TOWN.buildings.length).toBeLessThanOrEqual(30);
+    // VILLAGE 22 DEC (owner: a village inside nature): five more made room for orchards, gardens and a grove.
+    expect(TOWN.buildings.length).toBeGreaterThanOrEqual(18);
+    expect(TOWN.buildings.length).toBeLessThanOrEqual(24);
     expect(TOWN.buildings.filter((b) => b.typeId === 'town_tavern')).toHaveLength(1);
     expect(sc.items.filter((i) => i.typeId.startsWith('town_'))).toHaveLength(TOWN.buildings.length);
     // The foreground (south and east of the default camera) stays low: no 3-floor house in the two southern rows of blocks.
