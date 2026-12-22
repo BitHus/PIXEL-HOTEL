@@ -1,3 +1,4 @@
+2026-12-22 [Woods look] The woodland wears the town's season (woods/woodsSeason.ts: Midwinter snow on ground, crowns, bridge and signs with ice floes and falling snow; otherwise the town's spring / summer / autumn / winter leaves), and forest trees on the camera's side of you stand low as saplings, so no wall of crowns fills the phone screen at any camera angle. Draw only: no rule, SAVE or GameAPI change. Look: e2e/tools/woods-look-22dec.mjs.
 2026-12-22 [Release] LIVE 7c5e4846 (~07:15, server + site + GitHub main, SAVE 69, full check 13,166 green): mine M1 to M4, kitchen, crypt you can see with new monsters and halls, fishing, market, own land, new tavern, village town. Not in it: woods1 (SAVE 70 coming) and draw1.
 2026-12-22 [Docs] ROADMAP NOW, order of work, matrix status and the ticks of the redesign packages follow that release. Crawler finds of 22 Dec are sorted into ideas per area (Game vault, 03 Ontwerp). No code change.
 

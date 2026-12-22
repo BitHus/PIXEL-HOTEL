@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { WOODS_NODES, woodsRegrowMs, type Point, type WoodsNode, type WoodsNodeView } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 import { type WoodKind, woodGeometry, woodHash } from '../outdoors/woodlandKit.ts';
-import { NODE_CUT_R, woodsMaterial, type WoodsView } from './woodsScene.ts';
+import { NODE_CUT_R, SNOW_NODES, SNOW_TREES, woodsMaterial, type WoodsView } from './woodsScene.ts';
+import { seasonGreens, snowUps } from './woodsSeason.ts';
 import { inCutHole } from './woodsLand.ts';
 import { herbGeometry, mushroomGeometry, oreRockGeometry, rubbleGeometry, stumpGeometry } from './woodsModels.ts';
 
@@ -49,9 +50,19 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
   const group = new THREE.Group();
   group.name = 'woods-nodes';
   view.group.add(group);
-  const leaves = woodsMaterial(view.uniforms, { sway: 0.03, hole: NODE_CUT_R });
-  const solid = woodsMaterial(view.uniforms, { sway: 0, hole: NODE_CUT_R });
+  const snow = view.dress.snow;
+  const leaves = woodsMaterial(view.uniforms, { sway: 0.03, hole: NODE_CUT_R, ...(snow ? { snow: SNOW_TREES } : {}) });
+  const solid = woodsMaterial(view.uniforms, { sway: 0, hole: NODE_CUT_R, ...(snow ? { snow: SNOW_NODES } : {}) });
   const geos: THREE.BufferGeometry[] = [];
+  /** A tree or bush in the town's season (spruces stay green). */
+  const wood = (kind: WoodKind): THREE.BufferGeometry => {
+    const g = woodGeometry(kind, 1);
+    if (kind === 'spruce') return g;
+    const col = Array.from(g.getAttribute('color').array);
+    seasonGreens(col, 0, view.dress);
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    return g;
+  };
   const pool = new Map<string, { nodes: number[]; geo: () => THREE.BufferGeometry; m: THREE.Material }>();
   const want = (key: string, i: number, geo: () => THREE.BufferGeometry, m: THREE.Material): string => {
     const p = pool.get(key) ?? { nodes: [], geo, m };
@@ -64,16 +75,17 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
       const north = n.y < 19 * 32;
       const h = woodHash(i, 5, 2);
       const kind = north ? (h < 0.45 ? 'spruce' : h < 0.75 ? 'tall' : 'birch') : h < 0.45 ? 'round' : h < 0.75 ? 'birch' : 'tall';
-      return [want(`tree-${kind}`, i, () => woodGeometry(kind as (typeof TREE_KINDS)[number], 1), leaves), want('stump', i, stumpGeometry, solid)];
+      return [want(`tree-${kind}`, i, () => wood(kind as (typeof TREE_KINDS)[number]), leaves), want('stump', i, stumpGeometry, solid)];
     }
     if (n.kind === 'rock') return [want('rock', i, oreRockGeometry, solid), want('rubble', i, rubbleGeometry, solid)];
-    if (n.forage === 'berry') return [want('berry', i, () => woodGeometry('berry', 1), leaves), want('bush', i, () => woodGeometry('bush', 1), leaves)];
+    if (n.forage === 'berry') return [want('berry', i, () => wood('berry'), leaves), want('bush', i, () => wood('bush'), leaves)];
     if (n.forage === 'mushroom') return [want('mushroom', i, () => mushroomGeometry(), solid), want('mushroom-0', i, () => mushroomGeometry(true), solid)];
     return [want('herb', i, () => herbGeometry(), leaves), want('herb-0', i, () => herbGeometry(true), leaves)];
   });
   const meshes = new Map<string, THREE.InstancedMesh>();
   for (const [key, p] of pool) {
     const g = p.geo();
+    if (snow) g.setAttribute('aUp', new THREE.Float32BufferAttribute(snowUps(g.getAttribute('normal').array, g.getAttribute('color').array, key === 'tree-spruce'), 1));
     geos.push(g);
     const mesh = new THREE.InstancedMesh(g, p.m, p.nodes.length);
     mesh.castShadow = mesh.receiveShadow = true;

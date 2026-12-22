@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { pathDist, riverEdge, WOODS, WOODS_NODES, woodsBlocked, woodsBridge, woodsRoom } from '@pixel-hotel/shared';
+import { pathDist, riverEdge, squareFestivalAt, WOODS, WOODS_NODES, woodsBlocked, woodsBridge, woodsRoom } from '@pixel-hotel/shared';
 import { bankEdge, groundY, RIVER_Y, woodsScatter } from './woodsLand.ts';
+import { hex } from '../kit.ts';
 import { buildWoodsWorld } from './woodsScene.ts';
+import { seasonGreens, woodsDress } from './woodsSeason.ts';
 
 const tris = (m: THREE.Mesh): number => {
   const g = m.geometry;
@@ -32,8 +34,35 @@ describe('the woodland picture', () => {
     expect(new Set(s.growth.map((g) => g.kind)).size).toBeGreaterThanOrEqual(5);
   });
 
-  it('stays in budget: what one phone view can hold, and the whole wood', () => {
-    const w = buildWoodsWorld(woodsRoom());
+  it('wears the season of the town: snow on Midwinter, green in July, one colour ramp in autumn', () => {
+    expect(woodsDress(Date.UTC(2026, 11, 22))).toEqual({ snow: squareFestivalAt(Date.UTC(2026, 11, 22))?.snow ?? false, season: 'winter' });
+    expect(woodsDress(Date.UTC(2026, 11, 22)).snow).toBe(true);
+    expect(woodsDress(Date.UTC(2026, 6, 15))).toEqual({ snow: false, season: 'summer' });
+    const green = new THREE.Color(hex('green'));
+    const at = (d: Parameters<typeof seasonGreens>[2]): THREE.Color => {
+      const c = [green.r, green.g, green.b];
+      seasonGreens(c, 0, d);
+      return new THREE.Color(...(c as [number, number, number]));
+    };
+    expect(at({ snow: false, season: 'summer' }).getHex()).toBe(green.getHex());
+    expect(at({ snow: true, season: 'winter' }).getHex()).toBe(green.getHex());
+    expect(at({ snow: false, season: 'autumn' }).getHex()).toBe(new THREE.Color(hex('orange')).getHex());
+  });
+
+  it('gives every forest tree point its foot, so the trees on the camera side can stand low', () => {
+    const w = buildWoodsWorld(woodsRoom(), { snow: true, season: 'winter' });
+    const trees = w.group.children.filter((o): o is THREE.Mesh => o instanceof THREE.Mesh && o.name === 'woods-trees');
+    expect(trees.length).toBeGreaterThan(10);
+    for (const m of trees) {
+      const n = m.geometry.getAttribute('position').count;
+      expect(m.geometry.getAttribute('aFoot').count).toBe(n);
+      expect(m.geometry.getAttribute('aLow').count).toBe(n);
+      expect(m.customDepthMaterial).toBeDefined();
+    }
+  });
+
+  it.each([{ snow: false, season: 'summer' }, { snow: true, season: 'winter' }] as const)('stays in budget: what one phone view can hold, and the whole wood (%o)', (dress) => {
+    const w = buildWoodsWorld(woodsRoom(), dress);
     w.group.updateMatrixWorld(true);
     let all = 0;
     let calls = 0;

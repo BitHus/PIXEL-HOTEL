@@ -1,10 +1,12 @@
 // R22-PLACE THE WOODLAND, the World (registered for the room shape 'woodland'): one painted ground (paths, meadow tones, forest floor, river
 // bank and bed from a small distance field), the shared water, and a dense forest merged per 10-cell chunk so the camera and the sun's
 // shadow box only draw what they see. Trees between the camera and the avatar open in a soft hole (a dither, like the land's cut-away),
-// so the free camera works in the thickest wood. Draws only; the trees, rocks and patches you use are woodsNodes.ts.
+// and the forest's trees on the camera's side stand low as saplings
+// (each shrinks about its own foot, shadow too), so no wall of crowns fills the phone's lower half at any camera angle. The season is the
+// town's (woodsSeason.ts). Draws only; the trees, rocks and patches you use are woodsNodes.ts.
 import * as THREE from 'three';
-import { WOODS, WOODS_PATHS, woodsBridge, woodsJetty, type Room } from '@pixel-hotel/shared';
-import { GROUND_PAINT_GLSL } from '../fx/groundPaint.ts';
+import { TOWN_SEASON_TINTS, WOODS, WOODS_PATHS, woodsBridge, woodsJetty, type PaletteName, type Room } from '@pixel-hotel/shared';
+import { GROUND_PAINT_GLSL, PATH_HALF } from '../fx/groundPaint.ts';
 import { createWaterLook, tagWater } from '../fx/waterLook3d.ts';
 import { hex, reducedMotion } from '../kit.ts';
 import { createSkyBackdrop } from '../fx/skyDome3d.ts';
@@ -15,29 +17,56 @@ import { createHourGrade, townHour } from '../square/townNight3d.ts';
 import type { World } from '../world.ts';
 import { bankEdge, groundY, LAND_PAD, landField, RIVER_Y, woodsScatter } from './woodsLand.ts';
 import { addBoulder, addFlower, addPad, addReed, emptyTri, lantern, logPile, mixCol, plankJetty, signpost, stoneBridge } from './woodsModels.ts';
+import { seasonGreens, SNOW_CAP_GLSL, snowOn, snowRgb, snowUps, woodsDress, type WoodsDress } from './woodsSeason.ts';
 
 const CHUNK = 10;
 /** The see-through hole round the avatar (cells) and how soft its rim is. */
-export const CUT_R = 3;
+export const CUT_R = 1.25;
 const CUT_SOFT = 0.4;
+/** Snow lies on what faces up more than this (world normal y): a cap on crowns, a dust on the things you use. */
+export const SNOW_TREES = 0.46;
+export const SNOW_NODES = 0.72;
 /** The trees you chop open less: only what covers the avatar itself. */
 export const NODE_CUT_R = 0.95;
+
+/** The forest between you and the camera: from this far in front (cells, start and end of the ease) a tree stands at LOW of its size. */
+const LOW_FROM = 0.5;
+const LOW_TO = 2.8;
+const LOW = 0.4;
+const LOW_GLSL = `
+  {
+    float lowK = smoothstep(${LOW_FROM.toFixed(2)}, ${LOW_TO.toFixed(2)}, dot(aFoot.xz - uMe.xz, normalize(uToCam.xz)));
+    transformed = mix(transformed, aFoot + (transformed - aFoot) * ${LOW.toFixed(2)}, lowK * aLow);
+  }`;
+const LOW_DECL = 'attribute vec3 aFoot;\nattribute float aLow;\nuniform vec3 uMe;\nuniform vec3 uToCam;';
+/** The shadow of the trees that stand low. */
+function lowDepth(u: WoodsUniforms): THREE.MeshDepthMaterial {
+  const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  m.customProgramCacheKey = () => 'woods-low-depth';
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${LOW_DECL}`).replace('#include <begin_vertex>', `#include <begin_vertex>${LOW_GLSL}`);
+  };
+  return m;
+}
 
 /** Shared by every material of the wood: the clock, the avatar and the way to the camera. */
 export interface WoodsUniforms { uT: { value: number }; uMe: { value: THREE.Vector3 }; uToCam: { value: THREE.Vector3 } }
 
 /** The wood's vertex-colour material: leaves sway with their height, and what hides the avatar opens. */
-export function woodsMaterial(u: WoodsUniforms, o: { sway?: number; cut?: boolean; hole?: number } = {}): THREE.MeshStandardMaterial {
+export function woodsMaterial(u: WoodsUniforms, o: { sway?: number; cut?: boolean; hole?: number; low?: boolean; snow?: number } = {}): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
   const sway = o.sway ?? 0.035;
   const cut = o.cut !== false;
   const hole = o.hole ?? CUT_R;
-  m.customProgramCacheKey = () => `woods:${sway}:${cut}:${hole}`;
+  const low = o.low === true;
+  const snow = o.snow;
+  m.customProgramCacheKey = () => `woods:${sway}:${cut}:${hole}:${low}:${snow}`;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uT;\nvarying vec3 vWoods;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      .replace('#include <common>', `#include <common>\nuniform float uT;\nvarying vec3 vWoods;\n${snow === undefined ? '' : 'attribute float aUp;\nvarying float vUp;\n'}${low ? LOW_DECL : ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>${low ? LOW_GLSL : ''}
   {
     vec4 wp = vec4(transformed, 1.0);
     #ifdef USE_INSTANCING
@@ -48,7 +77,10 @@ export function woodsMaterial(u: WoodsUniforms, o: { sway?: number; cut?: boolea
     transformed.x += sin(uT * 1.25 + wp.x * 0.45 + wp.z * 0.3) * lift * ${sway.toFixed(3)};
     transformed.z += sin(uT * 0.95 + wp.z * 0.5 + 1.7) * lift * ${(sway * 0.7).toFixed(3)};
     vWoods = wp.xyz;
-  }`);
+${snow === undefined ? '' : '    vUp = aUp;\n'}  }`);
+    if (snow !== undefined) sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying float vUp;${cut ? '' : '\nvarying vec3 vWoods;'}\n${SNOW_CAP_GLSL}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, ${snowRgb()}, snowCap(vUp, vWoods, ${snow.toFixed(2)}));`);
     if (!cut) return;
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWoods;\nuniform vec3 uMe;\nuniform vec3 uToCam;')
@@ -68,7 +100,25 @@ export function woodsMaterial(u: WoodsUniforms, o: { sway?: number; cut?: boolea
 
 const rgb = (c: THREE.Color): string => `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`;
 
-function groundMesh(): { mesh: THREE.Mesh; tex: THREE.DataTexture } {
+/** Snow over the painted ground: open drifts with green between them, thin under the trees, the road trodden bare, white banks. */
+const snowGround = (): string => `
+    float sn = gNoise(p * 0.42 + 3.0) * 0.62 + n1 * 0.26 + n2 * 0.12;
+    float bare = mix(0.36, 0.5, smoothstep(0.0, -0.6, shade));
+    float edge = smoothstep(${(PATH_HALF + 0.02).toFixed(2)}, ${(PATH_HALF + 0.3).toFixed(2)}, dirtEdge(p, land.r));
+    float cov = smoothstep(bare, bare + 0.03, sn) * edge * smoothstep(0.16, 0.22, e);
+    float rim = smoothstep(bare - 0.05, bare - 0.02, sn) * edge * smoothstep(0.1, 0.14, e);
+    g = mix(g, g * vec3(0.72, 0.8, 0.86), rim);
+    vec3 snowC = mix(${snowRgb()}, ${rgb(mixCol('silver', 'sky', 0.12))}, smoothstep(0.5, 0.53, gDrift(p * 1.6 + 8.0)) * 0.55);
+    g = mix(g, snowC, cov);`;
+/** The season's fallen leaves near the trees: small flecks in its colours. */
+const fallenGround = (cols: readonly PaletteName[]): string => (cols.length === 0 ? '' : `
+    vec2 fc = p * 3.4;
+    float fh = gHash(floor(fc) + 71.0);
+    vec2 fo = fract(fc) - 0.5 - (vec2(gHash(floor(fc) + 5.0), gHash(floor(fc) + 9.0)) - 0.5) * 0.5;
+    vec3 fallen = mix(${rgb(mixCol(cols[0]!, cols[0]!, 0))}, ${rgb(mixCol(cols[1] ?? cols[0]!, cols[0]!, 0))}, step(0.5, gHash(floor(fc) + 33.0)));
+    g = mix(g, fallen, step(fh, 0.34 * smoothstep(2.2, 0.0, land.b)) * step(length(fo * vec2(1.0, 1.7)), 0.2) * step(0.45, e));`);
+
+function groundMesh(d: WoodsDress): { mesh: THREE.Mesh; tex: THREE.DataTexture } {
   const f = landField(2);
   const half = new Uint16Array(f.data.length);
   for (let i = 0; i < half.length; i++) half[i] = THREE.DataUtils.toHalfFloat(f.data[i]!);
@@ -82,7 +132,7 @@ function groundMesh(): { mesh: THREE.Mesh; tex: THREE.DataTexture } {
   for (let i = 0; i < p.count; i++) p.setY(i, groundY(p.getX(i), p.getZ(i)));
   geo.computeVertexNormals();
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96 });
-  m.customProgramCacheKey = () => 'woods-ground';
+  m.customProgramCacheKey = () => `woods-ground:${d.snow}:${d.season}`;
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uLand = { value: tex };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWoods;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWoods = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -114,6 +164,7 @@ function groundMesh(): { mesh: THREE.Mesh; tex: THREE.DataTexture } {
     g = mix(g, ${rgb(mixCol('sand', 'cream', 0.45))} * (0.8 + 0.14 * step(0.5, n2)), smoothstep(0.27, 0.2, e));
     g = mix(g, ${rgb(mixCol('oak', 'tan', 0.35))}, smoothstep(-0.05, -0.35, e));
     g = mix(g, ${rgb(mixCol('walnut', 'slate', 0.5))}, smoothstep(-0.6, -1.5, e));
+${d.snow ? snowGround() : fallenGround(TOWN_SEASON_TINTS[d.season].fallen)}
     diffuseColor.rgb = g;
   }`);
   };
@@ -149,11 +200,11 @@ function riverMesh(): THREE.BufferGeometry {
 }
 
 /** What the place (woods3d.ts) reaches of the World it stands in. */
-export interface WoodsView { group: THREE.Group; uniforms: WoodsUniforms; dark(): number }
+export interface WoodsView { group: THREE.Group; uniforms: WoodsUniforms; dress: WoodsDress; dark(): number }
 let view: WoodsView | null = null;
 export const woodsView3d = (): WoodsView | null => view;
 
-export function buildWoodsWorld(_room: Room): World {
+export function buildWoodsWorld(_room: Room, dress: WoodsDress = woodsDress()): World {
   const group = new THREE.Group();
   group.name = 'woodland';
   const uniforms: WoodsUniforms = {
@@ -162,7 +213,7 @@ export function buildWoodsWorld(_room: Room): World {
     uToCam: { value: new THREE.Vector3(1, 1, 1).normalize() },
   };
   createSkyBackdrop(group, -9);
-  const ground = groundMesh();
+  const ground = groundMesh(dress);
   group.add(ground.mesh);
   /** The flat ground you tap (never drawn). */
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(WOODS.w, WOODS.h).rotateX(-Math.PI / 2).translate(WOODS.w / 2, 0, WOODS.h / 2), new THREE.MeshBasicMaterial());
@@ -197,21 +248,67 @@ export function buildWoodsWorld(_room: Room): World {
       t.col[i + 2]! *= 1 - 0.4 * k;
     }
   };
+  // Each point of the tall mesh knows its tree's foot, and whether it stands low on the camera's side (bushes and boulders never do).
+  const feet = new Map<TriMesh, { foot: number[]; low: number[]; up: number[] }>();
+  const footed = (t: TriMesh, x: number, y: number, z: number, low: number, spruce = false): void => {
+    let f = feet.get(t);
+    if (!f) feet.set(t, (f = { foot: [], low: [], up: [] }));
+    if (dress.snow) f.up.push(...snowUps(t.nrm, t.col, spruce, f.foot.length));
+    while (f.foot.length < t.pos.length) {
+      f.foot.push(x, y, z);
+      f.low.push(low);
+    }
+  };
   for (const g of s.growth) {
     const t = chunk(tall, g.x, g.z);
     const from = t.col.length;
     addWood(t, g.kind, g.v, g.x, g.y, g.z, g.yaw, g.s, g.tone * 1.1);
     tinted(t, from, Math.max(-0.6, Math.min(1, 0.75 * Math.sin(g.x * 0.33 + g.z * 0.21) + 1.5 * (g.yaw / 6.28 - 0.5))));
+    if (g.kind !== 'spruce') seasonGreens(t.col, from, dress);
+    footed(t, g.x, g.y, g.z, g.kind === 'bush' || g.kind === 'berry' ? 0 : 1, g.kind === 'spruce');
   }
-  s.boulders.forEach((b, i) => addBoulder(chunk(tall, b.x, b.z), b.x, b.y, b.z, b.k, i % 9));
-  for (const g of s.grass) addWood(chunk(low, g.x, g.z), g.kind, g.v, g.x, g.y, g.z, g.yaw, g.s, g.tone * 1.18);
-  for (const f of s.flowers) addFlower(chunk(low, f.x, f.z), f.x, f.z, f.k);
+  s.boulders.forEach((b, i) => {
+    const t = chunk(tall, b.x, b.z);
+    addBoulder(t, b.x, b.y, b.z, b.k, i % 9);
+    footed(t, b.x, b.y, b.z, 0);
+  });
+  // Under snow the meadow is thin and frosted, no flowers, and small ice floes lie where the lily pads were.
+  const frost = (t: TriMesh, from: number, k: number): void => {
+    const w = new THREE.Color(hex('white'));
+    for (let i = from; i < t.col.length; i += 3) {
+      t.col[i]! += (w.r - t.col[i]!) * k;
+      t.col[i + 1]! += (w.g - t.col[i + 1]!) * k;
+      t.col[i + 2]! += (w.b - t.col[i + 2]!) * k;
+    }
+  };
+  s.grass.forEach((g, i) => {
+    if (dress.snow && i % 5 > 1) return;
+    const t = chunk(low, g.x, g.z);
+    const from = t.col.length;
+    addWood(t, g.kind, g.v, g.x, g.y, g.z, g.yaw, g.s * (dress.snow ? 0.8 : 1), g.tone * 1.18);
+    if (dress.snow) frost(t, from, 0.22);
+  });
+  if (!dress.snow) for (const f of s.flowers) addFlower(chunk(low, f.x, f.z), f.x, f.z, f.k);
   for (const r of s.reeds) addReed(chunk(low, r.x, r.z), r.x, r.y, r.z, r.k);
-  for (const p of s.pads) addPad(chunk(low, p.x, p.z), p.x, p.y, p.z, p.k);
-  const leaves = woodsMaterial(uniforms, { sway: reducedMotion() ? 0 : 0.03 });
+  for (const p of s.pads) {
+    const t = chunk(low, p.x, p.z);
+    const from = t.col.length;
+    addPad(t, p.x, p.y, p.z, dress.snow ? 0.3 + p.k * 0.7 : p.k);
+    if (dress.snow) frost(t, from, 0.86);
+  }
+  const leaves = woodsMaterial(uniforms, { sway: reducedMotion() ? 0 : 0.03, low: true, ...(dress.snow ? { snow: SNOW_TREES } : {}) });
+  const lowShadow = lowDepth(uniforms);
   const blades = woodsMaterial(uniforms, { sway: reducedMotion() ? 0 : 0.12, cut: false });
   for (const [map, m, shadow] of [[tall, leaves, true], [low, blades, false]] as const) for (const t of map.values()) {
-    const mesh = new THREE.Mesh(triGeometry(t), m);
+    const geo = triGeometry(t);
+    const f = feet.get(t);
+    if (shadow && f) {
+      geo.setAttribute('aFoot', new THREE.Float32BufferAttribute(f.foot, 3));
+      geo.setAttribute('aLow', new THREE.Float32BufferAttribute(f.low, 1));
+      if (dress.snow) geo.setAttribute('aUp', new THREE.Float32BufferAttribute(f.up, 1));
+    }
+    const mesh = new THREE.Mesh(geo, m);
+    if (shadow) mesh.customDepthMaterial = lowShadow;
     mesh.castShadow = shadow;
     mesh.receiveShadow = true;
     mesh.name = shadow ? 'woods-trees' : 'woods-grass';
@@ -253,6 +350,7 @@ export function buildWoodsWorld(_room: Room): World {
     built.add(p);
   }
   mergeStatic(built, { palette: true });
+  if (dress.snow) snowOn(built, 0.95, glass);
   group.add(built);
 
   // Warm pools under the lanterns (one instanced mesh, only seen as it gets dark).
@@ -282,13 +380,14 @@ export function buildWoodsWorld(_room: Room): World {
 
   // The hour of the day is the town's (the same clock, so the road from town never jumps to another time).
   const grade = createHourGrade(group, townHour);
-  const me: WoodsView = { group, uniforms, dark: () => grade.dark };
+  const me: WoodsView = { group, uniforms, dress, dark: () => grade.dark };
   view = me;
   group.addEventListener('removed', () => {
     grade.restore();
     look.dispose();
     ground.tex.dispose();
     poolTex.dispose();
+    lowShadow.dispose();
     if (view === me) view = null;
   });
 
@@ -310,14 +409,14 @@ export function buildWoodsWorld(_room: Room): World {
       poolMat.opacity = 0.62 * dark;
       pools.visible = dark > 0.02;
       const day = dark < 0.5;
-      moths.group.visible = flies.group.visible = day;
-      if (day) {
+      moths.group.visible = flies.group.visible = day && !dress.snow;
+      if (moths.group.visible) {
         moths.update(t);
         flies.update(t);
       }
       for (const g of glow) {
-        g.group.visible = !day;
-        if (!day) g.update(t);
+        g.group.visible = !day && !dress.snow;
+        if (g.group.visible) g.update(t);
       }
     },
     cull(camera) {
