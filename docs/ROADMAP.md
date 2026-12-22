@@ -86,7 +86,7 @@
   - [ ] R22-KITCHEN-4 (K4) FROM MINE TO CELLAR: spores from the mine grow in the cellar. S. After R22-MINE-4.
   - [ ] R22-KITCHEN-5 (K5) TESTER over all tavern kinds and old layouts, four angles. S.
 - PLACES WITHOUT A DESIGN (manager's look 22 Dec; each needs a short spec in the vault before anyone builds)
-  - [ ] R22-PLACE-1 OWN LAND LOOK: richer ground, plants in groups instead of confetti, water that looks like water, one focal point on arrival, a free top third. Extends R21-LOOK-W2 and W3. M-L. art.
+  - [~] R22-PLACE-1 OWN LAND LOOK (22 Dec built: ground, path, light, open sea with islets; open: finds in groups, a focal point on arrival, a free top third): richer ground, plants in groups instead of confetti, water that looks like water, one focal point on arrival, a free top third. Extends R21-LOOK-W2 and W3. M-L. art.
   - [ ] R22-PLACE-2 THE OLD FARM: a purpose, or finish BIG-LAND-6 and let it merge into the land. Decide first. S to decide.
   - [ ] R22-PLACE-3 THE HOTEL ROOM: a visible reason to be there and a first corner that is furnished. Start from Habbo rooms, R21-HB-G and R22-VISIT-2. M.
   - [ ] R22-PLACE-4 NO ISLAND IN A VOID: what you see past the edge of tavern, hotel, park and farm. Goes with R21-WORLD-1 and the rest of R21-LOOK-W3. M. three+art.

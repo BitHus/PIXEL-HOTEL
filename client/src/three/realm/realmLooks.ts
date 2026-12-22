@@ -27,13 +27,13 @@ export const BASE_COLORS: Readonly<Record<number, BlockColors>> = {
 };
 
 /** Gen 2 terrain kinds (shared/src/realm/kinds.ts TERRAIN_ALIAS used to make them all read as dirt, stone or planks): each its own warm or cool read.
- * Sand = pale, path = warm tan, tilled = dark rich soil, moss = green over stone grey, heath = dusty plum-brown, cobble = lighter cool stone, fence = planks. */
+ * Sand = pale, path = warm tan, tilled = dark rich soil, moss = green over stone grey, heath = heather mauve (R22-PLACE; plum with tan read as red brick), cobble = lighter cool stone, fence = planks. */
 const GEN2_COLORS: Readonly<Record<string, BlockColors>> = {
   't:sand': { top: mix(rgb('sand'), rgb('cream'), 0.3 + REALM_TOY.topLift), side: mix(rgb('sand'), rgb('tan'), 0.45) },
   't:path': { top: mix(rgb('sand'), rgb('tan'), 0.55 + REALM_TOY.topLift), side: mix(rgb('tan'), rgb('oak'), 0.5) },
   't:tilled': { top: mix(rgb('walnut'), rgb('oak'), 0.3 + REALM_TOY.topLift), side: mix(rgb('walnut'), rgb('oak'), 0.15) },
   't:moss': { top: mix(rgb('forest'), rgb('green'), 0.45 + REALM_TOY.topLift), side: mix(rgb('steel'), rgb('slate'), 0.4) },
-  't:heath': { top: mix(rgb('plum'), rgb('tan'), 0.5 + REALM_TOY.topLift), side: mix(rgb('oak'), rgb('walnut'), 0.4) },
+  't:heath': { top: mix(mix(rgb('plum'), rgb('orchid'), 0.35), rgb('silver'), 0.24 + REALM_TOY.topLift), side: mix(rgb('oak'), rgb('walnut'), 0.4) },
   't:cobble': { top: mix(rgb('silver'), rgb('steel'), 0.4 + REALM_TOY.topLift), side: mix(rgb('steel'), rgb('slate'), 0.2) },
 };
 

@@ -473,6 +473,9 @@ export function treeGeometry(kind: TreeArtKind, stage: TreeStage, fruit?: TreeFr
 /** Feed these every frame: time in seconds, amp in blocks at the crown top (0 = still, e.g. reduced motion). */
 export const TREE_SWAY = { time: { value: 0 }, amp: { value: 0.04 } };
 
+/** R22-PLACE: Midwinter snow on the crowns: 0 = none (the plain look), 1 = full caps on every upward face. The land sets it (realm3d applySeason). */
+export const TREE_SNOW = { amount: { value: 0 } };
+
 let shared: THREE.MeshStandardMaterial | null = null;
 
 /** The ONE material of every tree (white base, the vertex colours times the instance tint). The crown sways in the vertex shader. */
@@ -482,12 +485,14 @@ export function treeMaterial(): THREE.MeshStandardMaterial {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTreeTime = TREE_SWAY.time;
     sh.uniforms.uTreeAmp = TREE_SWAY.amp;
+    sh.uniforms.uTreeSnow = TREE_SNOW.amount;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float sway;\nuniform float uTreeTime;\nuniform float uTreeAmp;')
+      .replace('#include <common>', '#include <common>\nattribute float sway;\nuniform float uTreeTime;\nuniform float uTreeAmp;\nvarying float vTreeUp;')
       .replace(
         '#include <begin_vertex>',
         [
           '#include <begin_vertex>',
+          'vTreeUp = normal.y;',
           'float treePh = 0.0;',
           '#ifdef USE_INSTANCING',
           'treePh = instanceMatrix[3].x * 0.71 + instanceMatrix[3].z * 1.37;',
@@ -496,8 +501,11 @@ export function treeMaterial(): THREE.MeshStandardMaterial {
           'transformed.z += cos(uTreeTime * 1.2 + treePh * 1.3) * uTreeAmp * 0.6 * sway;',
         ].join('\n'),
       );
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uTreeSnow;\nvarying float vTreeUp;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.92), uTreeSnow * smoothstep(0.50, 0.68, vTreeUp));');
   };
-  m.customProgramCacheKey = () => 'tree-sway-1';
+  m.customProgramCacheKey = () => 'tree-sway-2';
   shared = m;
   return m;
 }

@@ -17,7 +17,7 @@ export interface Decal {
   z: number;
   /** Turn around the vertical axis, radians. */
   rot: number;
-  /** Size multiplier 0.8..1.2. */
+  /** Size multiplier 0.8..1.2; a tuft in the middle of a drift grows to 1.9 (tall grass). */
   scale: number;
   /** Tone multiplier 0.9..1.1 (a half-step of the ramp). */
   tone: number;
@@ -60,10 +60,28 @@ export function decalHash(seed: number, x: number, z: number, salt: number): num
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
+/**
+ * R22-PLACE MEADOWS: how thick the little things stand on grass at (x, z), 0.15..2.2 with a mean near 1: they grow in drifts of about six
+ * blocks with calm grass between them, not evenly like confetti. The rate of DECAL_RATES stays the mean.
+ */
+export function meadowShare(seed: number, x: number, z: number): number {
+  const S = 6;
+  const gx = Math.floor(x / S);
+  const gz = Math.floor(z / S);
+  const ease = (t: number): number => t * t * (3 - 2 * t);
+  const fx = ease(x / S - gx);
+  const fz = ease(z / S - gz);
+  const at = (i: number, j: number): number => decalHash(seed, i, j, 77);
+  const a = at(gx, gz) + (at(gx + 1, gz) - at(gx, gz)) * fx;
+  const b = at(gx, gz + 1) + (at(gx + 1, gz + 1) - at(gx, gz + 1)) * fx;
+  const n = a + (b - a) * fz;
+  return 0.15 + 2.05 * ease(Math.max(0, Math.min(1, (n - 0.3) / 0.45)));
+}
+
 /** The decals of ONE top face (0 or 1: at most one per cell keeps it calm). `y` = the block's top height. */
 export function decalsForCell(seed: number, x: number, z: number, y: number, ground: DecalGround): Decal[] {
   const spec = DECAL_RATES[ground];
-  if (decalHash(seed, x, z, 1) >= spec.rate) return [];
+  if (decalHash(seed, x, z, 1) >= spec.rate * (ground === 'grass' ? meadowShare(seed, x, z) : 1)) return [];
   let r = decalHash(seed, x, z, 2);
   let kind: DecalKind = spec.mix[spec.mix.length - 1]![0];
   for (const [k, w] of spec.mix) {
@@ -80,7 +98,7 @@ export function decalsForCell(seed: number, x: number, z: number, y: number, gro
       y,
       z: z + 0.2 + decalHash(seed, x, z, 4) * 0.6,
       rot: decalHash(seed, x, z, 5) * Math.PI * 2,
-      scale: 0.8 + decalHash(seed, x, z, 6) * 0.4,
+      scale: 0.8 + decalHash(seed, x, z, 6) * 0.4 + (kind === 'tuft' ? Math.max(0, meadowShare(seed, x, z) - 1.2) * 0.7 : 0),
       tone: 0.9 + decalHash(seed, x, z, 7) * 0.2,
       variant: Math.min(2, Math.floor(decalHash(seed, x, z, 8) * 3)),
     },
