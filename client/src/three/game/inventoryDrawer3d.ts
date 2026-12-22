@@ -179,6 +179,19 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
   handle.title = 'Inventory (I): drag up';
   handle.append(el('span', 'inv3d-grip'));
   h.hotbar.append(handle);
+  // A mouse drags a stack from the bag straight onto the real hotbar.
+  const cellAt = (ev: Event): number => Number((ev.target as HTMLElement).closest<HTMLElement>('.hotbar-slot')?.dataset.index ?? -1);
+  h.hotbar.addEventListener('dragover', (ev) => {
+    if (dragId && cellAt(ev) >= 0) ev.preventDefault();
+  });
+  h.hotbar.addEventListener('drop', (ev) => {
+    const i = cellAt(ev);
+    const stack = entries.find((x) => x.id === dragId);
+    dragId = null;
+    if (i < 0 || !stack || !hotbarable(stack)) return;
+    ev.preventDefault();
+    h.toHotbar(stack, i);
+  });
 
   let query = '';
   let entries: readonly InvEntry[] = [];

@@ -253,9 +253,10 @@
 }
 
 /* SH3: the hotbar slots as the bag's first row + the Sort button (44 px targets; 6 x 44 + 5 x 4 + sort fits 360 wide). */
+/* ONE HOTBAR (owner 22 Dec): the in-sheet row showed a second hotbar on a mouse screen; hidden everywhere, a drag drops on the real one. */
 #ui .inv3d-hotrow {
   flex: none;
-  display: flex;
+  display: none;
   align-items: center;
   gap: 6px;
   min-height: 44px;
@@ -343,7 +344,7 @@
   color: #e43b44;
 }
 #ui .inv3d-sort-head {
-  display: none;
+  display: flex;
 }
 /* Phone width too (tester 3 Dec B 6): the real hotbar rides right above the sheet and takes the slot taps while a stack waits (assignTo),
    so the in-sheet slot row would be a second hotbar. A mouse screen keeps it (drag a stack onto a slot). */
