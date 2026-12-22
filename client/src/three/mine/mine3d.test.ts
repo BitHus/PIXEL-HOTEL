@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { DUNGEON_BLOCK, MINE_BLOCKS, MINE_CAVES, generateCaveFloor, generateDigMine, type DungeonRun } from '@pixel-hotel/shared';
-import { caveFloorCells, cellAtPx, cutsView, diggableCell, isCaveRun, kindCounts, ladderOpen, nodeCells, nodeCounts, nodeLook, rimCells, rimChunkOf, RIM_CHUNK, ROCK_CUT_H, ROCK_FRONT_H, ROCK_H, rockFace, rockHeight, rockTimber, seenCells } from './mineLayout.ts';
+import { DUNGEON_BLOCK, MINE_BLOCKS, MINE_CAVES, MINE_DEEP_BANDS, generateCaveFloor, generateDigMine, type DungeonRun } from '@pixel-hotel/shared';
+import { caveFloorCells, cellAtPx, clearHeight, cutsView, diggableCell, isCaveRun, kindCounts, ladderOpen, massCells, MASS_ACROSS, MASS_ALONG, nodeCells, nodeCounts, nodeLook, rimCells, rimChunkOf, RIM_CHUNK, ROCK_CUT_H, ROCK_FRONT_H, ROCK_H, rockFace, rockHeight, rockTimber, seenCells, viewCells, VIEW_STEPS } from './mineLayout.ts';
+import { bandDressKind, MINE_BAND_LOOKS, mineBandAt, mistHex } from './mineBand.ts';
+import { nodeGeometry } from './caveNodes.ts';
+import { massGeometry } from './bandStone3d.ts';
+import { rockGeometry } from '../fx/wallStone3d.ts';
 import { caveLightLook, mineBlockLook } from './mineLooks.ts';
 
 function digRun(): DungeonRun {
@@ -129,7 +133,8 @@ describe('3D cave rock walls (WALLS 17 DEC)', () => {
     expect(rockHeight(run, cell, cx, cz - 1, g)).toBe(ROCK_CUT_H);
     for (const r of rims) {
       const h = rockHeight(run, r, -100, -100, g);
-      expect(h === ROCK_FRONT_H || (h >= ROCK_H * 0.86 - 1e-9 && h <= ROCK_H * 1.14 + 1e-9)).toBe(true);
+      expect(h).toBeGreaterThanOrEqual(ROCK_FRONT_H);
+      expect(h).toBeLessThanOrEqual(ROCK_H * 1.14 + 1e-9);
     }
   });
   it('a front rock has cave on its far side from the camera; the face points at cave; timber is stable and rare', () => {
@@ -148,5 +153,58 @@ describe('3D cave rock walls (WALLS 17 DEC)', () => {
     const share = rims.filter(rockTimber).length / rims.length;
     expect(share).toBeGreaterThan(0.05);
     expect(share).toBeLessThan(0.35);
+  });
+});
+
+describe('M1 22 DEC: depth bands, the shown cave and the rock mass', () => {
+  it('every depth has one band, on the borders of the shared deep bands; no mist is black and no two bands look alike', () => {
+    for (let d = 1; d <= 12; d++) expect(MINE_BAND_LOOKS.filter((b) => d >= b.from && d <= b.to).length).toBe(1);
+    for (const b of MINE_DEEP_BANDS) expect(mineBandAt(b.from).id).toBe(b.block);
+    const four = [1, 4, 7, 9].map(mineBandAt);
+    expect(new Set(four.map(mistHex)).size).toBe(4);
+    expect(new Set(four.map((b) => b.wall.body.join())).size).toBe(4);
+    for (const b of four) expect(Math.max(...[1, 3, 5].map((i) => parseInt(mistHex(b).slice(i, i + 2), 16)))).toBeGreaterThan(0x28);
+  });
+  it('nothing grows in the obsidian; the earth has brown caps, the quartz glow caps', () => {
+    expect([1, 7, 9].map((d) => bandDressKind('mushroom', mineBandAt(d).id))).toEqual(['brown_cap', 'glow_cap', 'ember']);
+  });
+  const run = caveRun();
+  const { cols } = run.map;
+  const spawn = Math.floor(run.map.spawn.y / DUNGEON_BLOCK) * cols + Math.floor(run.map.spawn.x / DUNGEON_BLOCK);
+  it('the cave round the avatar shows with its walls, only cells you can reach within the view steps', () => {
+    const shown = new Set<number>();
+    const hint = viewCells(run, spawn, shown);
+    expect(shown.has(spawn)).toBe(true);
+    expect(rimCells(run, shown).length).toBeGreaterThan(8);
+    for (const cell of shown) {
+      const steps = Math.abs((cell % cols) - (spawn % cols)) + Math.abs(Math.floor(cell / cols) - Math.floor(spawn / cols));
+      expect(steps).toBeLessThanOrEqual(VIEW_STEPS + 2);
+    }
+    for (const cell of hint) expect(shown.has(cell) || run.dig!.kinds[cell] === 'bedrock').toBe(false);
+  });
+  it('rock never hides shown floor: low in front of it, a step higher per cell, full height away from it', () => {
+    const g = { x: 0, z: 1 };
+    const isCave = (_c: number, r: number): boolean => r === 0;
+    const hs = [1, 2, 3, 4, 5].map((r) => clearHeight(isCave, 0, r, g));
+    expect(hs[0]).toBe(ROCK_FRONT_H);
+    expect(hs[4]).toBe(ROCK_H);
+    for (let i = 1; i < 5; i++) expect(hs[i]!).toBeGreaterThanOrEqual(hs[i - 1]!);
+    hs.forEach((h, i) => expect(h * 1.73).toBeLessThanOrEqual(i + 1.01));
+  });
+  it('triangle budget: the rock mass, every wall, floor and node of a whole depth 10 floor stay under 45k', () => {
+    const deep = caveRun(77, 10);
+    const tris = (g: { attributes: Record<string, { count: number } | undefined> }): number => g.attributes.position!.count / 3;
+    const mass = massCells(20, 20, { x: 0.7, z: 0.7 }, () => false, () => false);
+    expect(mass.length).toBeLessThanOrEqual(Math.PI * (MASS_ACROSS + 1) * (MASS_ALONG + 1));
+    let n = mass.length * tris(massGeometry());
+    const every = new Set(deep.dig!.kinds.map((_, i) => i));
+    n += rimCells(deep, every).length * tris(rockGeometry()) + caveFloorCells(deep, every).length * 2;
+    const band = mineBandAt(10);
+    for (const [id, count] of nodeCounts(deep)) {
+      const t = tris(nodeGeometry(id, mineBlockLook(id), band));
+      expect(t, id).toBeLessThanOrEqual(320);
+      n += t * count;
+    }
+    expect(n).toBeLessThan(45000);
   });
 });

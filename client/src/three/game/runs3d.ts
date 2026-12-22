@@ -90,7 +90,6 @@ export function setupRuns3d(h: Runs3dHooks) {
     steerOk: h.steerOk,
     sfx: (n) => audio3d.sfx(n),
     block: (kind, id, progress) => audio3d.block(kind === 'hit' ? 'cracked' : 'broken', { id, progress }),
-    placeControls: () => h.runStick(),
     thumbs,
     ping,
     surprise: h.surprise,

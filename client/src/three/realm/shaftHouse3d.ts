@@ -11,16 +11,12 @@
 import { askCryptRun } from '../crypt/dailyCryptCard.ts';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { DUNGEON_KEY_COST, MINE_CAVES_ENABLED, bonusesOf, lunchBoxMaxOf, type DungeonRun, type FoodId, type GameAPI, type RealmGrid } from '@pixel-hotel/shared';
-import { caveMineDebug } from '../../api/caveDebug.ts';
-import { confirmBuy } from '../../ui/confirmBuy.ts';
+import { DUNGEON_KEY_COST, bonusesOf, lunchBoxMaxOf, type DungeonRun, type FoodId, type GameAPI, type RealmGrid } from '@pixel-hotel/shared';
 import { createLunchPicker } from '../../ui/lunchPicker.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
-import { MINE_FINDS_LINE } from '../crypt/entryLines.ts';
-import { tripEntryLine } from '../core/tripCard3d.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { rampHex } from '../core/ramps.ts';
-import { liftPicker } from '../mine/mineLift3d.ts';
+import { askMineEntry } from '../mine/mineLift3d.ts';
 import { withCut, type CutUniforms } from './realmChunks.ts';
 import { applyRoofFade, easeRoof } from './roofFade3d.ts';
 import { roofOpacity } from './tavernFrontPlan.ts';
@@ -388,16 +384,11 @@ export function createShaftHouseSlot(h: ShaftHouseHooks): ShaftHouseSlot {
     const p = await h.api.getPlayer();
     const lock = mineLockText(p.level);
     if (lock) return h.toast(lock);
-    // The same words as mine3d askEnter.
-    const detail = MINE_CAVES_ENABLED || caveMineDebug()
-      ? 'Free. Break rocks for ore. The ladder down hides under one of them: look for the glint, and follow the arrow if you are lost. Mind the cracking floor, and tap Climb out any time to leave with everything.'
-      : 'Free. Dig through the rock with your pickaxe: tap a block, or hold to keep digging. Find the glowing portal to go deeper, mind the cracking floor, and tap Climb out any time to leave with everything.';
-    const lift = liftPicker(p);
-    const aim = tripEntryLine(p, 'mine');
     if (await needsTool({ api: h.api, toast: h.toast, afterTake: () => void goMine() }, 'pickaxe')) return; // TOOLS 21 DEC: the free pickaxe first ('Take it')
-    if (!(await confirmBuy(h.ui, { name: 'The mine', detail: `${detail} ${MINE_FINDS_LINE}${aim ? ` ${aim}` : ''}`, price: null, yes: 'Enter', extra: lift.el }))) return;
+    const depth = await askMineEntry(h.ui, p);
+    if (depth === null) return;
     await h.leaveRealm();
-    const r = await h.api.mineStart(lift.depth());
+    const r = await h.api.mineStart(depth);
     if (!r) return h.toast('The mine cannot be entered now.');
     await h.mine.enter(r, false);
   }

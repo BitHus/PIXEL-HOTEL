@@ -7,6 +7,8 @@ import type { DungeonRun } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 import { DRESS_MAX, dressPlan, type DressKind, type DressPiece } from './caveDress.ts';
 import { CAVE_DRESS } from './mineLooks.ts';
+import { bandDress, mineBandAt } from './mineBand.ts';
+import { mist } from './mineMist3d.ts';
 
 type Part = THREE.BufferGeometry;
 
@@ -45,6 +47,14 @@ export function merge(parts: Part[]): THREE.BufferGeometry {
 const cone = (r: number, h: number, sides = 5): THREE.BufferGeometry => new THREE.CylinderGeometry(0.015, r, h, sides, 1).translate(0, h / 2, 0);
 const boxG = (w: number, h: number, d: number): THREE.BufferGeometry => new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0);
 
+/** A clump of three round-capped mushrooms (stalk and / or cap colour; null = leave that part out). */
+function caps(stalk: string | null, cap: string | null, k: number): Part[] {
+  return ([[0, 0, 0.3, 0.19], [0.2, 0.08, 0.18, 0.13], [-0.16, 0.13, 0.14, 0.11]] as const).flatMap(([x, z, h, r]) => [
+    ...(stalk ? [part(new THREE.CylinderGeometry(r * 0.35 * k, r * 0.42 * k, h * k, 6).translate(0, (h * k) / 2, 0), stalk, x, 0, z)] : []),
+    ...(cap ? [part(new THREE.SphereGeometry(r * k, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2), cap, x, h * k, z)] : []),
+  ]);
+}
+
 /** The models: [lit parts, glow parts] per kind. */
 function models(): Record<DressKind, [Part[], Part[]]> {
   const slate = hex('slate');
@@ -53,6 +63,7 @@ function models(): Record<DressKind, [Part[], Part[]]> {
   const walnut = hex('walnut');
   const oak = hex('oak');
   const outline = hex('outline');
+  const white = hex('white');
   // R21-LOOK-W10: one cell of cart track (rails along z, three sleepers), flat on the floor; the buffer stop adds two posts, a beam
   // across and two braces at +z. 72 and 132 triangles.
   const rails = (): Part[] => [
@@ -73,7 +84,11 @@ function models(): Record<DressKind, [Part[], Part[]]> {
       ],
       [],
     ],
-    stalagmite: [[part(cone(0.13, 0.62), slate), part(cone(0.08, 0.38), steel, 0.13, 0, 0.06), part(cone(0.06, 0.26), slate, -0.1, 0, -0.08)], []],
+    stalagmite: [[part(cone(0.18, 0.85), white), part(cone(0.12, 0.5), white, 0.18, 0, 0.08), part(cone(0.09, 0.34), white, -0.15, 0, -0.1)], []],
+    // M1 22 DEC, per band: fat brown caps in the earth, tall glowing caps in the quartz, a glowing crack in the obsidian floor.
+    brown_cap: [caps(hex('cream'), hex('oak'), 1), []],
+    glow_cap: [caps(hex('silver'), null, 1.25), caps(null, hex('cyan'), 1.25)],
+    ember: [[], [part(boxG(0.7, 0.03, 0.07), hex('orange'), 0, -0.03, 0), part(boxG(0.34, 0.03, 0.06).rotateY(0.9), hex('gold'), 0.12, -0.028, 0.1), part(boxG(0.3, 0.03, 0.05).rotateY(-0.8), hex('orange'), -0.2, -0.028, -0.08)]],
     mushroom: [
       [part(new THREE.CylinderGeometry(0.025, 0.03, 0.16, 5).translate(0, 0.08, 0), hex('sand')), part(new THREE.CylinderGeometry(0.02, 0.025, 0.1, 5).translate(0, 0.05, 0), hex('sand'), 0.12, 0, 0.05)],
       [part(new THREE.SphereGeometry(0.09, 7, 3, 0, Math.PI * 2, 0, Math.PI / 2), hex('lime'), 0, 0.15, 0), part(new THREE.SphereGeometry(0.06, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2), hex('green'), 0.12, 0.09, 0.05), part(new THREE.SphereGeometry(0.03, 5, 3), hex('lime'), -0.08, 0.02, 0.07)],
@@ -113,7 +128,7 @@ function models(): Record<DressKind, [Part[], Part[]]> {
   };
 }
 
-const KINDS: DressKind[] = ['stalagmite', 'mushroom', 'timber', 'shard', 'puddle', 'lantern', 'crate', 'campfire', 'track', 'buffer'];
+const KINDS: DressKind[] = ['stalagmite', 'mushroom', 'timber', 'shard', 'puddle', 'lantern', 'crate', 'campfire', 'track', 'buffer', 'brown_cap', 'glow_cap', 'ember'];
 
 export class CaveDress3d {
   readonly group = new THREE.Group();
@@ -128,12 +143,13 @@ export class CaveDress3d {
   private readonly v = new THREE.Vector3();
   private readonly s = new THREE.Vector3();
   private readonly up = new THREE.Vector3(0, 1, 0);
+  private readonly stone = new THREE.Color();
 
   constructor(parent: THREE.Object3D) {
     parent.add(this.group);
-    const lit = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 });
+    const lit = mist(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 }), 0.8);
     const wet = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.15, metalness: 0.4, transparent: true, opacity: 0.85, depthWrite: false });
-    const glow = new THREE.MeshBasicMaterial({ vertexColors: true });
+    const glow = mist(new THREE.MeshBasicMaterial({ vertexColors: true }), 0.4);
     const all = models();
     for (const kind of KINDS) {
       const [solid, shine] = all[kind];
@@ -154,7 +170,10 @@ export class CaveDress3d {
 
   /** A new floor: the plan of its dressing (nothing shows until seen). */
   setFloor(run: DungeonRun): void {
-    this.plan = dressPlan(run, CAVE_DRESS);
+    // M1 22 DEC: the depth band decides what grows, and the stalagmites stand in the band's own stone.
+    const band = mineBandAt(run.floor);
+    this.plan = bandDress(dressPlan(run, CAVE_DRESS), band.id);
+    this.stone.set(hex(band.host.light));
     this.fire = this.plan.find((p) => p.kind === 'campfire') ?? null;
     this.shownKey = '';
     for (const list of this.meshes.values()) for (const m of list) m.count = 0;
@@ -183,7 +202,9 @@ export class CaveDress3d {
           this.s.setScalar(kind === 'lantern' || kind === 'campfire' ? 1 : p.scale);
           this.m.compose(this.v, this.q, this.s);
           mesh.setMatrixAt(i, this.m);
+          if (kind === 'stalagmite') mesh.setColorAt(i, this.stone);
         });
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
         mesh.count = pieces.length;
         mesh.instanceMatrix.needsUpdate = true;
       }

@@ -9,7 +9,7 @@
 import { DUNGEON_BLOCK, type DungeonRun } from '@pixel-hotel/shared';
 import { cellHash } from './mineLayout.ts';
 
-export type DressKind = 'stalagmite' | 'mushroom' | 'timber' | 'shard' | 'puddle' | 'lantern' | 'crate' | 'campfire' | 'track' | 'buffer';
+export type DressKind = 'stalagmite' | 'mushroom' | 'timber' | 'shard' | 'puddle' | 'lantern' | 'crate' | 'campfire' | 'track' | 'buffer' | 'brown_cap' | 'glow_cap' | 'ember';
 
 export interface DressPiece {
   kind: DressKind;

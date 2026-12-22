@@ -193,45 +193,45 @@ body.thumbs-on #ui .fb3d-attack[data-act]::before {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 0 3px #fee761, 0 0 14px 4px rgba(254, 231, 97, 0.65);
 }
 
-/* C1 FIGHT 2 (22 Dec, manager choice C3-3), CRYPT ONLY (the mine keeps its layout): the main action sits in the thumb corner, Leave is
+/* C1 FIGHT 2 (22 Dec, manager choice C3-3), and since M2 (22 Dec) the mine too, so both runs share one place per button: the main action sits in the thumb corner, Leave is
    far from it. ATTACK 72 px at the right edge, ROLL left of it, Potion and Food (48 px) in a column above the Attack disc, LEAVE 44 px
    top right under the top bar (the place the two-thumbs trial already uses). body.thumbs-on has its own cluster (core/thumbs3d.css). */
-body.in-crypt3d:not(.thumbs-on) #ui .fb3d-crypt {
+body:is(.in-crypt3d, .in-mine3d):not(.thumbs-on) #ui .fb3d {
   right: calc(var(--edge, 10px) + 2px + env(safe-area-inset-right));
 }
-body.in-crypt3d:not(.thumbs-on) #ui .fb3d-crypt .fb3d-attack {
+body:is(.in-crypt3d, .in-mine3d):not(.thumbs-on) #ui .fb3d .fb3d-attack {
   width: 72px;
   height: 72px;
 }
-body.in-crypt3d:not(.thumbs-on) #ui .fb3d-crypt .fb3d-attack > .pixel-icon,
-body.in-crypt3d:not(.thumbs-on) #ui .fb3d-crypt .fb3d-attack[data-act]::before {
+body:is(.in-crypt3d, .in-mine3d):not(.thumbs-on) #ui .fb3d .fb3d-attack > .pixel-icon,
+body:is(.in-crypt3d, .in-mine3d):not(.thumbs-on) #ui .fb3d .fb3d-attack[data-act]::before {
   width: 44px;
   height: 44px;
 }
-body.in-crypt3d:not(.thumbs-on) #ui .hud3d-col.run3d-crypt {
+body:is(.in-crypt3d, .in-mine3d):not(.thumbs-on) #ui .hud3d-col.run3d-corner {
   inset: 0;
   top: 0;
   bottom: 0;
   width: auto;
   pointer-events: none;
 }
-body.in-crypt3d:not(.thumbs-on) #ui .run3d-crypt > * {
+body:is(.in-crypt3d, .in-mine3d):not(.thumbs-on) #ui .run3d-corner > * {
   position: absolute;
   pointer-events: auto;
 }
-body.in-crypt3d:not(.thumbs-on) #ui .run3d-crypt .icon-btn {
+body:is(.in-crypt3d, .in-mine3d):not(.thumbs-on) #ui .run3d-corner .icon-btn {
   position: absolute;
   width: 48px;
   height: 48px;
 }
-body.in-crypt3d:not(.thumbs-on) #ui .run3d-crypt .potion-btn {
+body:is(.in-crypt3d, .in-mine3d):not(.thumbs-on) #ui .run3d-corner .potion-btn {
   right: calc(var(--edge, 10px) + 14px + env(safe-area-inset-right));
   bottom: calc(var(--bottom-clear, 64px) + 4px + 26px + 72px + 10px);
 }
-body.in-crypt3d:not(.thumbs-on) #ui .run3d-crypt .food-btn {
+body:is(.in-crypt3d, .in-mine3d):not(.thumbs-on) #ui .run3d-corner .food-btn {
   bottom: calc(var(--bottom-clear, 64px) + 4px + 26px + 72px + 10px + 54px);
 }
-body.in-crypt3d:not(.thumbs-on) #ui .run3d-crypt .run-leave {
+body:is(.in-crypt3d, .in-mine3d):not(.thumbs-on) #ui .run3d-corner .run-leave {
   width: 44px;
   height: 44px;
   left: auto;
@@ -239,10 +239,37 @@ body.in-crypt3d:not(.thumbs-on) #ui .run3d-crypt .run-leave {
   top: calc(var(--hud3d-top-h, 52px) + 4px + env(safe-area-inset-top));
 }
 @media (min-width: 681px) {
-  body.in-crypt3d:not(.thumbs-on) #ui .run3d-crypt .potion-btn {
+  body:is(.in-crypt3d, .in-mine3d):not(.thumbs-on) #ui .run3d-corner .potion-btn {
     bottom: calc(12px + env(safe-area-inset-bottom) + 26px + 72px + 10px);
   }
-  body.in-crypt3d:not(.thumbs-on) #ui .run3d-crypt .food-btn {
+  body:is(.in-crypt3d, .in-mine3d):not(.thumbs-on) #ui .run3d-corner .food-btn {
     bottom: calc(12px + env(safe-area-inset-bottom) + 26px + 72px + 10px + 54px);
+  }
+}
+
+/* M2 (22 Dec): in the mine the disc without a target is still a pickaxe (dimmed), and the sword pops in when an enemy comes in reach. */
+#ui .fb3d-mine .fb3d-attack[data-act='none'] > .pixel-icon {
+  visibility: hidden;
+}
+#ui .fb3d-mine .fb3d-attack[data-act='none']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 40px;
+  height: 40px;
+  background: url('../../assets/ui/icons/pickaxe.png') center / contain no-repeat;
+  pointer-events: none;
+}
+#ui .fb3d-mine .fb3d-attack[data-act='attack'] {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 0 0 2px #e43b44, 0 3px 0 2px rgba(24, 20, 37, 0.55);
+}
+#ui .fb3d-mine .fb3d-attack[data-act='attack'] > .pixel-icon {
+  animation: fb3d-act-hit 0.18s ease-out;
+}
+@keyframes fb3d-act-hit { from { transform: scale(0.7); opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) {
+  #ui .fb3d-mine .fb3d-attack[data-act='attack'] > .pixel-icon {
+    animation: none;
   }
 }
