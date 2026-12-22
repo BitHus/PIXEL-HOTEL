@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DUNGEON_BLOCK, generateCaveFloor, MINE_BLOCKS, PALETTE, RANK_COLORS, type DungeonRun, type MineBlockId } from '@pixel-hotel/shared';
-import { DRESS_MAX, dressPlan } from './caveDress.ts';
+import { DRESS_MAX, TRACK_FLOOR_MAX, TRACK_RUN_MAX, TRACK_RUN_MIN, dressPlan } from './caveDress.ts';
 import { CAVE_DRESS } from './mineLooks.ts';
 import { fallenSince, fallShake, isRareNode, newRareSightings, oreSparkle, sightingLine } from './mineMoments.ts';
 
@@ -93,6 +93,31 @@ describe('cave dressing plan', () => {
     expect(dressPlan(caveRun(77, 1), CAVE_DRESS)).toEqual(a);
     expect(a.some((p) => p.kind === 'campfire')).toBe(true);
     expect(a.length).toBeGreaterThan(3);
+  });
+  it('a cart track is one straight run of 3 to 6 cells with one buffer stop at an end, within the floor cap (R21-LOOK-W10)', () => {
+    let floors = 0;
+    for (const seed of [3, 77, 501, 9001, 1011]) {
+      for (const depth of [1, 3, 6]) {
+        const r = caveRun(seed, depth);
+        const cols = r.map.cols;
+        const plan = dressPlan(r, CAVE_DRESS);
+        const cells = plan.filter((p) => p.kind === 'track' || p.kind === 'buffer');
+        expect(cells.length).toBeLessThanOrEqual(TRACK_FLOOR_MAX);
+        if (cells.length > 0) floors++;
+        for (const b of plan.filter((p) => p.kind === 'buffer')) {
+          // Walk from the buffer away from its beam (the model's +z): the run is unbroken track, straight, 2 to 5 more cells.
+          const dc = -Math.round(Math.sin(b.yaw));
+          const dr = -Math.round(Math.cos(b.yaw));
+          expect(Math.abs(dc) + Math.abs(dr)).toBe(1);
+          let n = 1;
+          for (let cell = b.cell + dr * cols + dc; plan.some((p) => p.kind === 'track' && p.cell === cell); cell += dr * cols + dc) n++;
+          expect(n).toBeGreaterThanOrEqual(TRACK_RUN_MIN);
+          expect(n).toBeLessThanOrEqual(TRACK_RUN_MAX);
+        }
+        expect(plan.filter((p) => p.kind === 'buffer').length).toBeGreaterThanOrEqual(cells.length > 0 ? 1 : 0);
+      }
+    }
+    expect(floors).toBeGreaterThan(0);
   });
   it('an old dig run gets nothing', () => {
     const r = caveRun();

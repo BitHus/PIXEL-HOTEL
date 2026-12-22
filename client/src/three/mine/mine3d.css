@@ -144,16 +144,72 @@ body.in-mine3d .guide-pointer {
   transform: rotate(45deg);
 }
 
+/* R21-TR-7: the stops are a LIST (one row each, top = shallowest), so a row has room for its signs at the right. */
 .mine-lift-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px 6px;
+  flex-direction: column;
+  gap: 10px;
   margin-top: 4px;
 }
 
 .mine-lift-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   min-height: 44px;
-  flex: 1 1 auto;
+  width: 100%;
+  text-align: left;
+}
+
+/* A pouch or chest in its tier: a find you have not opened yet can come from this stretch of depths. */
+.mine-lift-signs {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.mine-lift-sign {
+  width: 28px;
+  height: 28px;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 1px 0 #181425);
+}
+
+/* The first pouch is a sure find: a warm ring round it. */
+.mine-lift-sign.first {
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(254, 174, 52, 0.5) 0, rgba(254, 174, 52, 0) 70%);
+}
+
+.mine-lift-locked {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 2px dashed #5a6988;
+  border-radius: 8px;
+  color: #8b9bb4;
+  font-size: var(--fs-xs);
+}
+
+/* What waits at the picked stop, in words (one line; with one stop only its sign sits before it). */
+.mine-lift-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.mine-lift-foot[hidden] {
+  display: none;
+}
+
+.mine-lift-waits {
+  color: #c0cbdc;
+  font-size: var(--fs-xs);
+  line-height: 1.35;
 }
 
 .mine-lift-btn.on {

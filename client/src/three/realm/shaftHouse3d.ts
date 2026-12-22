@@ -11,7 +11,7 @@
 import { askCryptRun } from '../crypt/dailyCryptCard.ts';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { DUNGEON_KEY_COST, MINE_CAVES_ENABLED, bonusesOf, liftDepths, lunchBoxMaxOf, type DungeonRun, type FoodId, type GameAPI, type RealmGrid } from '@pixel-hotel/shared';
+import { DUNGEON_KEY_COST, MINE_CAVES_ENABLED, bonusesOf, lunchBoxMaxOf, type DungeonRun, type FoodId, type GameAPI, type RealmGrid } from '@pixel-hotel/shared';
 import { caveMineDebug } from '../../api/caveDebug.ts';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { createLunchPicker } from '../../ui/lunchPicker.ts';
@@ -392,7 +392,7 @@ export function createShaftHouseSlot(h: ShaftHouseHooks): ShaftHouseSlot {
     const detail = MINE_CAVES_ENABLED || caveMineDebug()
       ? 'Free. Break rocks for ore. The ladder down hides under one of them: look for the glint, and follow the arrow if you are lost. Mind the cracking floor, and tap Climb out any time to leave with everything.'
       : 'Free. Dig through the rock with your pickaxe: tap a block, or hold to keep digging. Find the glowing portal to go deeper, mind the cracking floor, and tap Climb out any time to leave with everything.';
-    const lift = liftPicker(liftDepths(p), p.mineDeepest ?? 1);
+    const lift = liftPicker(p);
     const aim = tripEntryLine(p, 'mine');
     if (await needsTool({ api: h.api, toast: h.toast, afterTake: () => void goMine() }, 'pickaxe')) return; // TOOLS 21 DEC: the free pickaxe first ('Take it')
     if (!(await confirmBuy(h.ui, { name: 'The mine', detail: `${detail} ${MINE_FINDS_LINE}${aim ? ` ${aim}` : ''}`, price: null, yes: 'Enter', extra: lift.el }))) return;

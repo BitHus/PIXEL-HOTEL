@@ -17,6 +17,7 @@ export { applyDodge, dodgeEnemiesOnOf, laserRoomEmitters, LASER_ROOMS, type Lase
 export * from './mineBlocks.ts';
 export { blockSteps, cheapestRoute, DIG_GEOM, digDistances, generateDigMine, placePortal, type DigCave, type DigPlan, type GenGeom } from './mineGen.ts';
 export { digCellCenter, digHitProgress, digHoldReady, glintingCells, glintingChests, helmGlintCells, runGlintBlocks, ladderHintOn, portalHint, runLadderHint, runPortalHint, type DigHooks, type PortalHint } from './mineStep.ts';
+export { liftLockedLine, liftStopLine, liftStops, type LiftFindSource, type LiftSign, type LiftStop } from './liftFinds.ts';
 export { seamArrivalLine, seamAt, seamBonus, seamBonusFor, seamCount, seamLabel, seamLine, seamOfDay, seamTomorrowLine, type MineSeam } from './mineSeam.ts';
 export { generateHollow, hollowChest, hollowLabel, hollowLit, hollowTap, isHollowDepth, ringFlip, ringSolve, ringStart, HOLLOW_NOTES, type MineHollow } from './mineHollow.ts';
 export { planPocket, pocketDepth, withPocket } from './minePocket.ts';

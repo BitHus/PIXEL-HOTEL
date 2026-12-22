@@ -1,0 +1,22 @@
+{
+ "lift-list": {
+  "calls": 93,
+  "tris": 72838
+ },
+ "lift-list-depth4": {
+  "calls": 93,
+  "tris": 72838
+ },
+ "d1-entry": {
+  "calls": 34,
+  "tris": 4488
+ },
+ "d1-track": {
+  "calls": 31,
+  "tris": 4404
+ },
+ "d1-coal": {
+  "calls": 37,
+  "tris": 7813
+ }
+}
