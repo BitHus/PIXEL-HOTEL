@@ -49,7 +49,7 @@ export function rodKick(t: 'nibble' | 'bite' | 'hooked' | 'tug' | 'caught' | 'es
     case 'bite':
       return 6;
     case 'hooked':
-      return -10;
+      return -17; // F1: the bite bends the rod deeper, so the strike whips harder
     case 'tug':
       return 5;
     case 'caught':
