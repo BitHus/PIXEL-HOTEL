@@ -23,7 +23,7 @@ import {
   type FirstTenStep, type GainList, type SurpriseTier, type FurnitureItem, type GameAPI, type GuideStock, type Player, type Room, type RoomKind, type TavernView,
   jewelMadeLine,
   SEVENFOLD,
-  CARNIVAL_ROOM_ID, CASTLE_ROOM_ID, type StageId,
+  CARNIVAL_ROOM_ID, CASTLE_ROOM_ID, WOODS_ROOM_ID, type StageId,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { everyMs } from './frameClock.ts';
@@ -1281,6 +1281,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     const id = h.room().id;
     if (id === CASTLE_ROOM_ID) return 'castle';
     if (id === CARNIVAL_ROOM_ID) return 'carnival';
+    if (id === WOODS_ROOM_ID) return 'woods';
     const kind = h.roomKind();
     return kind === 'lakeside' ? 'lake' : kind === 'cellar' ? 'cellar' : null;
   };

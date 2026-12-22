@@ -14,6 +14,7 @@ import type { FishInput, FishSession } from './fishing.ts';
 import type { FishFamily } from './fish.ts';
 import type { FishSpot } from './fishSpots.ts';
 import type { ChopKind } from './woodcut.ts';
+import type { WoodsHitResult, WoodsNodeView } from './woods.ts';
 import type { RoomLevel } from './config.ts';
 import type { NewPlayerChoice } from './newPlayer.ts';
 import type { Avatar, AvatarLook } from './avatar.ts';
@@ -822,6 +823,14 @@ export interface GameAPI extends RealmGameAPI {
   startCook(stoveUid: number, food: FoodId, qty: number): Promise<boolean>;
   /** Collects the dishes of a ready batch from a stove (nothing is collected by itself). Null if it is not ready. */
   collectCook(stoveUid: number): Promise<{ food: FoodId; qty: number; gains: GainList } | null>;
+  // ---------- R22-PLACE THE WOODLAND (woods.ts): session flag; the client says where the avatar stands (it checks the reach) ----------
+  /** Walked into / out of the woodland. In: its trees, rocks and patches as they are now. Out: the line comes in, [] . */
+  woodsVisit(inside: boolean): Promise<WoodsNodeView[]>;
+  getWoods(): Promise<WoodsNodeView[]>;
+  /** One swing at a tree or rock, or one pick at a patch, from where the avatar stands (px). */
+  hitWoods(id: string, from: Point): Promise<{ result: WoodsHitResult; gains: GainList }>;
+  /** Casts into the river from where the avatar stands; fishStep / fishStop run on as everywhere. Null = no rod, no water in reach, bait refused. */
+  woodsFish(target: Point, from: Point, bait?: FishBait): Promise<FishSession | null>;
   // ---------- Step 9f: the lakeside (woodcutting and fishing) ----------
   getLakeside(): Promise<LakesideView>;
   /** JOYS D5 (ducks.ts): one handful of grain from the bag for the park ducks; the item taken, or null (none in the bag). */

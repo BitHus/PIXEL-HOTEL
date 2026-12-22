@@ -9,7 +9,7 @@ import { FISHER_LIE_TOP, FISHER_SEAT_TOP } from '../models/fishersRest.ts';
 import * as THREE from 'three';
 import {
   CELLAR_BUILD_COST, farmPlaceShown, parkArrival, CELLAR_RACK_MAX_BY_LEVEL, CELLAR_UNLOCK_LEVEL, doorTapAt, doorWalkPoint, getFurnitureType, innDoorHint, innDoorWalkSpot, isPublicRoomId,
-  isMaterialId, suiteArrival, type AvatarLook, type FurnitureItem, type GameAPI, type Inventory, type Point, type PublicScene, type Room, type RoomKind, type RoomState, type StallId,
+  isMaterialId, suiteArrival, type AvatarLook, type FurnitureItem, type GameAPI, type Inventory, type Point, type PublicScene, type Room, type RoomKind, type RoomState, type StallId, WOODS_ROOM_ID,
 } from '@pixel-hotel/shared';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -33,6 +33,8 @@ import type { StallBuys } from '../square/stallPanel3d.ts';
 import { SQUARE_GO_EVENT, squareGoFrom } from '../square/squareFlag.ts';
 import { setupCarnival3d, type Carnival3d } from '../carnival/carnival3d.ts';
 import { setupCastle3d, type Castle3d } from '../castle/castle3d.ts';
+import { setupWoods3d, type Woods3d } from '../woods/woods3d.ts';
+import type { Lake3d } from './lakePlay3d.ts';
 import { hallOn } from '../castle/hallFlag.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import { lakeName, parkOn } from '../square/parkFlag.ts';
@@ -50,6 +52,16 @@ export interface Place3d {
   /** True when the EXACT tap ray hits something this place owns (a market stall): the router then skips tap forgiveness, so a piece
    * near it (a bench in front of a stall) never steals the tap. A real hit wins (CLAUDE.md INPUT). */
   claims?(ray: THREE.Raycaster): boolean;
+  /** R22-PLACE: a place in a data room that owns a press (hold to chop, the reel): true = claimed, then move and release follow. */
+  hands?: {
+    press(ray: THREE.Raycaster, ground: Point | null): boolean;
+    move(ray: THREE.Raycaster, ground: Point | null): void;
+    release(): void;
+    /** A held press here never walks (water: a tap casts). */
+    holdBlocked(ground: Point | null): boolean;
+    /** The stick or the keys moved the avatar. */
+    walkedAway(): void;
+  };
 }
 
 /** ONLINE S2: a visited room shown as a data room (online/visit3d.ts). */
@@ -92,6 +104,8 @@ export interface Places3dHooks {
   square?: { buys: StallBuys; buysAt?(stall: StallId): StallBuys; hudForSquare(on: boolean): void; sunFollow?(at: { x: number; z: number } | null): void };
   /** L2c THE CARNIVAL GROUNDS (flag on: api/carnivalFlag.ts carnivalOn; needs the square, its road leaves from the town): absent = no carnival. */
   carnival?: { popups?: GainPopups; bagChanged?(): void };
+  /** R22-PLACE THE WOODLAND: gain pop-ups and the fishing (made after the places). */
+  woods?: { popups?: GainPopups; pond(): Lake3d['pond'] | null };
   /** P1: the shared place beat (dusk fade + name ribbon); absent = its own. */
   beat?: PlaceBeat;
 }
@@ -141,20 +155,22 @@ export function setupPlaces3d(h: Places3dHooks) {
   let carnival: Carnival3d | null = null;
   /** SQ10 THE CASTLE GREAT HALL (castle/castle3d.ts): set up below when its flag and the square are on. */
   let castle: Castle3d | null = null;
+  /** R22-PLACE THE WOODLAND (woods/woods3d.ts): set up below. */
+  let woods: Woods3d | null = null;
   /** ONLINE S2: a visited room (online/visit3d.ts) while one is shown; set by attachVisit. */
   let visit: VisitPlace3d | null = null;
   const current = (): Place3d =>
-    visit?.inside ? visit.place : carnival?.inGrounds ? carnival.place : castle?.inHall ? castle.place : square?.inSquare ? square.place : hotel && isPublicRoomId(view.room.id) ? hotel.place : placeOf(view.room.kind);
+    visit?.inside ? visit.place : woods?.inWoods ? woods.place : carnival?.inGrounds ? carnival.place : castle?.inHall ? castle.place : square?.inSquare ? square.place : hotel && isPublicRoomId(view.room.id) ? hotel.place : placeOf(view.room.kind);
 
   // POLISH 7 DEC P1: every place switch fades through dusk and names the place on a ribbon (core/placeBeat3d.ts).
   const beat = h.beat ?? createPlaceBeat(h.ui);
   /** The place the view shows now (after a switch): its ribbon words. */
   const keyNow = (): PlaceKey =>
-    visit?.inside ? 'visit' : carnival?.inGrounds ? 'carnival' : castle?.inHall ? 'castle' : square?.inSquare ? 'square' : hotel && isPublicRoomId(view.room.id) ? 'grand' : view.room.kind;
+    visit?.inside ? 'visit' : view.room.id === WOODS_ROOM_ID ? 'woods' : carnival?.inGrounds ? 'carnival' : castle?.inHall ? 'castle' : square?.inSquare ? 'square' : hotel && isPublicRoomId(view.room.id) ? 'grand' : view.room.kind;
   const titleNow = (): string => (keyNow() === 'lakeside' ? lakeName() : placeTitle(keyNow()));
 
   /** A data place (no saved room under it) is in now: the castle square, the carnival grounds, a Grand Hotel public room, a visit. */
-  const dataPlaceIn = (): boolean => (visit?.inside ?? false) || (carnival?.inGrounds ?? false) || (castle?.inHall ?? false) || (square?.inSquare ?? false) || (hotel?.inHotel ?? false);
+  const dataPlaceIn = (): boolean => (visit?.inside ?? false) || (woods?.inWoods ?? false) || (carnival?.inGrounds ?? false) || (castle?.inHall ?? false) || (square?.inSquare ?? false) || (hotel?.inHotel ?? false);
   /** Out of every data place: their props go, their guards end and the api is the real one again. */
   function exitDataPlaces(): void {
     visit?.exit();
@@ -162,6 +178,7 @@ export function setupPlaces3d(h: Places3dHooks) {
     square?.exit();
     carnival?.exit();
     castle?.exit();
+    woods?.exit();
   }
 
   /** Opens a room: the view, the avatar where the API put it, the place's enter. */
@@ -291,6 +308,7 @@ export function setupPlaces3d(h: Places3dHooks) {
       .then(() => there.leave?.())
       .then(next);
   const goPlace = (place: Place): void => {
+    if (place === 'woods') return goWoods();
     const kind = CARD_KIND[place];
     const run = runs.get(place);
     const there = away();
@@ -313,6 +331,14 @@ export function setupPlaces3d(h: Places3dHooks) {
     void openKind(kind);
   };
   // H1: the Worlds panel is the TRAVEL map (pins + Rooms tab); the plain card list stays in the 2D game (ui/travelPanel.ts).
+  /** R22-PLACE: into the woodland from anywhere (the land is left first, under the dusk cover). */
+  const goWoods = (from: 'town' | 'land' = 'town'): void => {
+    if (!woods || busy || woods.inWoods) return;
+    panels.close();
+    const there = away();
+    if (there) return leaveThen(there, () => enterWoods(from));
+    void enterWoods(from);
+  };
   /** Into the Grand Hotel lobby by its front door (leaves the realm first). */
   const goGrand = (): void => {
     panels.close();
@@ -469,6 +495,26 @@ export function setupPlaces3d(h: Places3dHooks) {
       });
     }
   }
+  if (h.woods) {
+    const pond = h.woods.pond;
+    woods = setupWoods3d({
+      api, toast, view, me, pond,
+      show: showData,
+      leave: (gate) => (gate === 'land' && stageOpen('land') && runs.has('realm') ? goPlace('realm') : square ? goSquare() : goPlace('shop')),
+      hudForPublic: (on) => h.square?.hudForSquare(on),
+      ...(h.square?.sunFollow ? { sunFollow: h.square.sunFollow } : {}),
+      ...(h.woods.popups ? { popups: h.woods.popups } : {}),
+      bagChanged: h.bagChanged,
+      playing: () => panels.open === null && !busy,
+    });
+  }
+  /** R22-PLACE: every other data place ends first (their props and guards), then the wood opens. */
+  async function enterWoods(from: 'town' | 'land' = 'town'): Promise<void> {
+    if (!woods || busy) return;
+    await beat.dark();
+    exitDataPlaces();
+    await woods.enter(from);
+  }
   /** L2e TOWN PARK: from the square's west road into the park = the lakeside room (the square's props go inside open()). */
   async function enterPark(): Promise<void> {
     if (busy) return;
@@ -496,7 +542,8 @@ export function setupPlaces3d(h: Places3dHooks) {
     if (!(await carnival.enter()) && wasSquare) void square?.enter('carnival');
   }
   const cards = (): PlaceCard[] =>
-    (['realm', 'hotel', 'shop', 'farm', 'lakeside', 'mine', 'dungeon'] as const).flatMap((place) => {
+    (['realm', 'hotel', 'shop', 'farm', 'lakeside', 'woods', 'mine', 'dungeon'] as const).flatMap((place): PlaceCard[] => {
+      if (place === 'woods') return woods ? [{ place, status: '', locked: null, here: woods.inWoods && away() === null }] : [];
       if (place === 'farm' && !farmInUse) return [];
       const kind = CARD_KIND[place];
       const run = runs.get(place);
@@ -555,6 +602,9 @@ export function setupPlaces3d(h: Places3dHooks) {
     /** L2c: the carnival grounds (null while the carnival is off); e2e uses it. */
     carnival: (): Carnival3d | null => carnival,
     enterCarnival,
+    /** R22-PLACE: the woodland; e2e and the Travel pin use it. */
+    woods: (): Woods3d | null => woods,
+    enterWoods,
     /** SQ10: the great hall (null while the hall or the square is off); e2e uses it. */
     castle: (): Castle3d | null => castle,
     enterCastle,

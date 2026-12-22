@@ -15,7 +15,7 @@ import { isBasicTool } from './toolNeed.ts';
 export const ALWAYS_OPEN = ['tavern', 'square', 'hotel', 'online'] as const;
 export type AlwaysOpenId = (typeof ALWAYS_OPEN)[number];
 
-export const STAGE_IDS = ['land', 'lake', 'crypt', 'mine', 'commissions', 'workshop', 'quests', 'castle', 'tailor', 'book', 'cellar', 'cravings', 'skills', 'carnival', 'claw', 'photo', 'showcase', 'bench', 'trophies', 'bardsBeat'] as const;
+export const STAGE_IDS = ['land', 'lake', 'crypt', 'mine', 'woods', 'commissions', 'workshop', 'quests', 'castle', 'tailor', 'book', 'cellar', 'cravings', 'skills', 'carnival', 'claw', 'photo', 'showcase', 'bench', 'trophies', 'bardsBeat'] as const;
 export type StageId = (typeof STAGE_IDS)[number];
 
 /**
@@ -93,6 +93,7 @@ export function stageFacts(state: GameState): StageFacts {
   if (Object.keys(p.biggest ?? {}).length > 0 || Object.keys(p.fishRecords ?? {}).length > 0) used.push('lake');
   if (Object.keys(p.seen ?? {}).some((k) => k.startsWith('enemy:')) || p.dailyCrypt !== undefined) used.push('crypt');
   if (p.mineVisits > 0) used.push('mine');
+  if (state.woods) used.push('woods'); // R22-PLACE: walked in once
   // An owned claw cabinet or showcase piece (placed or in the bag) is the thing itself: open at once.
   for (const i of state.items ?? []) {
     const st = furnitureStage(i.typeId);
@@ -130,7 +131,7 @@ export function isUnlocked(open: readonly StageId[], id: StageId | AlwaysOpenId)
 
 /** TESTER 22 DEC #5: the staged things you GO to. Once used (stageFacts `used`) a New card for one is old news; a feature (a bench find,
  *  a won hat) keeps its card, there the evidence is what opened it. */
-export const PLACE_STAGES: readonly StageId[] = ['land', 'lake', 'crypt', 'mine', 'cellar', 'castle', 'carnival'];
+export const PLACE_STAGES: readonly StageId[] = ['land', 'lake', 'crypt', 'mine', 'woods', 'cellar', 'castle', 'carnival'];
 
 /**
  * The New cards still to show, in ladder order: open things not seen before. A save that is not staged shows none (nothing is new to it).

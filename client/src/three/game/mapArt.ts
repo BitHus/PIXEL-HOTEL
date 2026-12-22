@@ -13,7 +13,7 @@ const E = {
   grey3: P(22), grey4: P(23), black: P(25), rose: P(29), skin: P(30), skin2: P(31),
 };
 
-export type MapArt = 'tavern' | 'square' | 'land' | 'mine' | 'crypt' | 'lake' | 'park' | 'hotel' | 'cloud' | 'doll' | 'compass' | 'fountain' | 'tree' | 'pine';
+export type MapArt = 'tavern' | 'square' | 'land' | 'mine' | 'crypt' | 'lake' | 'park' | 'woods' | 'hotel' | 'cloud' | 'doll' | 'compass' | 'fountain' | 'tree' | 'pine';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -104,6 +104,18 @@ const DRAW: Record<MapArt, () => HTMLCanvasElement | null> = {
     ell(x, 17, 15, 5, 2, E.blue);
     tree(5, 12, 5); tree(19, 10, 4); tree(11, 8, 4);
     R(x, 6, 15, 7, 1, E.brown1); R(x, 6, 16, 1, 2, E.brown2); R(x, 12, 16, 1, 2, E.brown2);
+  }),
+  // R22-PLACE: three spruces and a round oak, a path to a little stone bridge over the river.
+  woods: () => sprite(26, 20, (x) => {
+    const pine = (X: number, Y: number): void => {
+      R(x, X, Y, 2, 3, E.brown2);
+      for (let k = 0; k < 9; k++) { const s = 1 + (k % 3) + Math.floor(k / 3); R(x, X + 1 - s, Y - 9 + k, 2 * s, 1, E.green3); R(x, X + 1 - s, Y - 9 + k, s, 1, E.green2); }
+    };
+    ell(x, 12, 14, 12, 5, E.green2); ell(x, 11, 13, 10, 4, E.green);
+    pine(4, 9); pine(12, 7); R(x, 20, 7, 2, 4, E.brown2); ell(x, 21, 4, 4, 4, E.green3); ell(x, 20, 3, 3, 3, E.green2);
+    R(x, 1, 13, 24, 3, E.blue); R(x, 3, 14, 3, 1, E.white); R(x, 19, 14, 3, 1, E.cyan);
+    R(x, 11, 12, 5, 5, E.grey1); R(x, 11, 12, 1, 5, E.grey2); R(x, 15, 12, 1, 5, E.grey3); R(x, 12, 17, 4, 2, E.tan); R(x, 12, 10, 3, 2, E.tan);
+    pine(7, 15);
   }),
   hotel: () => sprite(20, 24, (x) => {
     R(x, 1, 6, 18, 18, E.skin); R(x, 1, 6, 3, 18, E.parch);

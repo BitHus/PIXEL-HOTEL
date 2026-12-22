@@ -4,9 +4,9 @@
 // for a moment (RUN 3D-1 #11). LF4 / LF14 / LF17: every arrival but the square's fills the free area with the room and what matters
 // (core/arrivalFrame.ts), never the doormat with the outside strip under it. No rules here.
 import * as THREE from 'three';
-import { arrivalDoorMat, doorZoneRect, HOTEL_LOBBY_ID, isSquareRoomId, type Room } from '@pixel-hotel/shared';
+import { arrivalDoorMat, doorZoneRect, HOTEL_LOBBY_ID, isSquareRoomId, isWoodsRoomId, type Room } from '@pixel-hotel/shared';
 import { U } from '../kit.ts';
-import { ARRIVAL_MAX_ZOOM, arrivalFree, arrivalKeepsZoom, arrivalPoints, frameArrival, SQUARE_ARRIVAL_YAW, squareArrivalYaw, squareZoomSpan } from '../outdoors/arrivalView.ts';
+import { ARRIVAL_MAX_ZOOM, arrivalFree, arrivalKeepsZoom, arrivalPoints, frameArrival, frameWoods, SQUARE_ARRIVAL_YAW, squareArrivalYaw, squareZoomSpan } from '../outdoors/arrivalView.ts';
 import { arrivalShift, arrivalZoom, LOW_THIRD_WEIGHT, type Pt, screenBox } from './arrivalFrame.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
@@ -307,7 +307,8 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
       followHoldUntil = performance.now() + ARRIVAL_FOLLOW_HOLD_MS;
       // SQ2: frameArrival keeps you and the fountain in when the whole frame does not fit at the square's zoom floor. TESTER 3 DEC
       // EVENING #7: the square's arrival frame IS the first view; the zoom stays free after it.
-      if (arrive && arrivalKeepsZoom(room)) frameArrival(rig, room, me.pos, arrivalFree(room, innerWidth, innerHeight));
+      if (isWoodsRoomId(room.id)) frameWoods(rig, me.pos, freeArea(innerWidth, innerHeight));
+      else if (arrive && arrivalKeepsZoom(room)) frameArrival(rig, room, me.pos, arrivalFree(room, innerWidth, innerHeight));
       // T15B-5: back in the tavern (from the square) the barrel, taps and stove come on screen with the avatar at the door.
       // 18E-4 (tester 18 Dec E): an own hotel room (not the lobby) frames its floor and walls too, not only the avatar (an empty suite
       // showed planks and one wall strip); its phone floor is SUITE_PHONE_ZOOM.

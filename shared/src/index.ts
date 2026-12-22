@@ -179,6 +179,7 @@ export * from './companion.ts';
 export * from './carnivalPrizes.ts';
 export * from './carnivalGames.ts';
 export * from './carnivalGrounds.ts';
+export * from './woods.ts';
 export * from './castle.ts';
 export * from './cravings.ts';
 export * from './tavernCalendar.ts';

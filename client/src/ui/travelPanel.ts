@@ -8,7 +8,7 @@ import { el } from './dom.ts';
 import { panelShell } from './panelShell.ts';
 import { worldArtUrl } from './worldArt.ts';
 
-export type Place = 'realm' | 'hotel' | 'shop' | 'farm' | 'lakeside' | 'mine' | 'dungeon';
+export type Place = 'realm' | 'hotel' | 'shop' | 'farm' | 'lakeside' | 'woods' | 'mine' | 'dungeon';
 
 export interface PlaceCard {
   place: Place;
@@ -32,6 +32,7 @@ const NAMES: Record<Place, string> = {
   shop: 'Tavern',
   farm: 'Farm',
   lakeside: 'Lakeside',
+  woods: 'The woodland',
   mine: 'Mine',
   dungeon: 'The crypt',
 };
@@ -51,7 +52,7 @@ export function createTravelPanel(parent: HTMLElement, go: (place: Place) => voi
           b.type = 'button';
           const pic = el('div', 'world-pic');
           const img = el('img', 'world-img');
-          img.src = worldArtUrl(c.place);
+          img.src = worldArtUrl(c.place === 'woods' ? 'lakeside' : c.place);
           img.alt = '';
           img.draggable = false;
           pic.append(img);

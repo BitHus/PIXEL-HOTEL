@@ -19,7 +19,7 @@ import { TRAVEL_SHEET_TITLE, travelTabStrip, travelTabsShown } from './travelTab
 
 /** The map pins: the six places of the plan; 'grand' is the Grand Hotel (H2), 'farm' only outside one-world mode. */
 /** 'square' = the castle square market (CS1), only while its flag is on. */
-export type PinId = 'tavern' | 'realm' | 'farm' | 'grand' | 'square' | 'lakeside' | 'mine' | 'dungeon';
+export type PinId = 'tavern' | 'realm' | 'farm' | 'grand' | 'square' | 'lakeside' | 'woods' | 'mine' | 'dungeon';
 
 export interface Pin {
   id: PinId;
@@ -58,6 +58,7 @@ const LAYOUT: Record<PinId, { place: Place | null; name: string; x: number; y: n
   tavern: { place: 'shop', name: 'Your tavern', x: 50, y: 42, status: 'Earn by serving food and drinks' },
   mine: { place: 'mine', name: 'Mine tunnel', x: 78, y: 62, status: 'Mine ore for the forge' },
   lakeside: { place: 'lakeside', name: 'Lake and woods', x: 22, y: 72, status: 'Fish and chop wood' },
+  woods: { place: 'woods', name: 'The woodland', x: 22, y: 86, status: 'Chop, gather, break rocks and fish the river' },
   dungeon: { place: 'dungeon', name: 'The crypt', x: 52, y: 88, status: 'Fight and bring loot home' },
 };
 
@@ -67,7 +68,7 @@ const LAYOUT: Record<PinId, { place: Place | null; name: string; x: number; y: n
  * castle's road; at 24 / 28 the word fits right under its own picture. */
 const PARK_PIN = { place: 'lakeside' as Place, name: TOWN_PARK_NAME, x: 24, y: 28, status: 'West of the castle square, over the stone bridge: fish and chop wood' };
 
-const ORDER: readonly PinId[] = ['farm', 'grand', 'square', 'realm', 'tavern', 'mine', 'lakeside', 'dungeon'];
+const ORDER: readonly PinId[] = ['farm', 'grand', 'square', 'realm', 'tavern', 'mine', 'lakeside', 'woods', 'dungeon'];
 
 /** The Grand Hotel pin's live state (H2): its status line and whether the player is in it. Absent = Coming soon. */
 export interface GrandPin {
@@ -77,7 +78,7 @@ export interface GrandPin {
 
 /** STAGED DISCOVERY (shared staging.ts): the staged thing behind each place pin. BIG-ALL-8 THE MAPS (owner 18 Dec): a place whose thing
  *  is not open yet stays on the map as a CLOUD with a short hint (it still opens nothing; the ladder decides when it opens). */
-export const PIN_STAGE: Partial<Record<PinId, StageId>> = { realm: 'land', farm: 'land', lakeside: 'lake', mine: 'mine', dungeon: 'crypt' };
+export const PIN_STAGE: Partial<Record<PinId, StageId>> = { realm: 'land', farm: 'land', lakeside: 'lake', woods: 'woods', mine: 'mine', dungeon: 'crypt' };
 
 /** A staged place's lock: the full line (the card and the list) and the few words under its cloud. Renown comes from serving guests. */
 export function stageLock(stage: StageId): { locked: string; hint: string } {
@@ -197,7 +198,7 @@ export interface TravelMap {
 type View = 'map' | 'rooms';
 
 /** BIG-ALL-8: the drawing of each place on the World page (the lakeside reads as the town park while the park is on). */
-const PIC: Record<PinId, MapArt> = { tavern: 'tavern', realm: 'land', farm: 'land', grand: 'hotel', square: 'square', lakeside: 'lake', mine: 'mine', dungeon: 'crypt' };
+const PIC: Record<PinId, MapArt> = { tavern: 'tavern', realm: 'land', farm: 'land', grand: 'hotel', square: 'square', lakeside: 'lake', woods: 'woods', mine: 'mine', dungeon: 'crypt' };
 /** css px per art px of the World page's drawings and parchment (crisp, whole px). */
 const ART_SCALE = 2;
 /** Half the box of a place's drawing on the board (px): the words keep clear of it. */
@@ -210,7 +211,7 @@ export function travelRoadPairs(pins: readonly Pin[], park: boolean): [Pin, Pin]
   const roads: [Pin, Pin][] = [];
   for (const pin of pins) {
     if (pin.id === 'tavern' || pin.staged) continue;
-    const origin = pin.id === 'farm' ? 'realm' : pin.id === 'lakeside' && park ? 'square' : 'tavern';
+    const origin = pin.id === 'farm' || pin.id === 'woods' ? 'realm' : pin.id === 'lakeside' && park ? 'square' : 'tavern';
     const from = byId.get(origin);
     if (from) roads.push([from, pin]);
   }

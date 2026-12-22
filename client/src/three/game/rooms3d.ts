@@ -1,7 +1,7 @@
 // THE ROOMS (3D, split out of main.ts, NOTES MAIN SPLIT): the room switch (places + its Worlds cards), what follows a room change, the
 // paint mode, the Room panel and the lakeside. The tavern, the cellar, the lakeside and the farm register their place here. No rules here.
 import type * as THREE from 'three';
-import type { GameAPI, Room } from '@pixel-hotel/shared';
+import { WOODS_ROOM_ID, type GameAPI, type Room } from '@pixel-hotel/shared';
 import type { OpenRequest } from '../fx/surpriseOpen3d.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -75,6 +75,8 @@ export interface Rooms3dHooks {
 
 export function setupRooms3d(h: Rooms3dHooks) {
   const { api, ui, panels, toast, view, me, build, blocks } = h;
+  /** The fishing, made after the places (the woodland's river asks it). */
+  let lakeRef: ReturnType<typeof setupLake3d> | null = null;
   const places = setupPlaces3d({
     api, ui, panels, toast, view, me,
     gold: h.gold,
@@ -86,6 +88,7 @@ export function setupRooms3d(h: Rooms3dHooks) {
     ...(h.square ? { square: h.square } : {}),
     // L2c THE CARNIVAL GROUNDS: only while the carnival is on for this page (CARNIVAL_ENABLED or ?carnival=1) and the town is there to leave from.
     ...(h.square && carnivalOn() ? { carnival: { popups: h.popups, bagChanged: () => void h.refresh() } } : {}),
+    woods: { popups: h.popups, pond: () => lakeRef?.pond ?? null },
     opened: async (state, next) => {
       paint.setRoom(state.room);
       blocks.setRoom(state.room);
@@ -94,7 +97,7 @@ export function setupRooms3d(h: Rooms3dHooks) {
       build.setRoom(state.room);
       build.setItems(next);
       h.hud.showOpenSign(state.room.kind === 'shop');
-      audio3d.setPlace(state.room.kind);
+      audio3d.setPlace(state.room.id === WOODS_ROOM_ID ? 'lakeside' : state.room.kind); // R22-PLACE: the wood sounds like the lake and woods (birds, wind, grass)
       if (state.room.kind === 'cellar') void maybeStartRats({ api, ui, toast });
       // KITCHEN APART (SAVE 56): an old tavern is asked once per visit how it moves into the new rooms; the stairs card once (tavern/layoutOffer3d.ts).
       if (state.room.kind === 'shop') void maybeAskLayout({ api, ui, toast, storage: h.storage, guideOn: h.guideOn, reopen: (room) => places.open(room.id) });
@@ -171,6 +174,7 @@ export function setupRooms3d(h: Rooms3dHooks) {
       void places.openKind('shop');
     },
   });
+  lakeRef = lake;
   addDuckFeeding(lake, { api, me, toast, afterChange: () => void h.refresh() });
   addPondJoys(lake, { api, me, toast, scene: h.scene }); // D27 skip a stone + D25 the frog (outdoors/pondJoys3d.ts)
   addPierBoard(lake, { api, toast, scene: h.scene }); // F-C pier board: this week's weigh-in fish (outdoors/pierBoard3d.ts)

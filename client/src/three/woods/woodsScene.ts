@@ -1,0 +1,328 @@
+// R22-PLACE THE WOODLAND, the World (registered for the room shape 'woodland'): one painted ground (paths, meadow tones, forest floor, river
+// bank and bed from a small distance field), the shared water, and a dense forest merged per 10-cell chunk so the camera and the sun's
+// shadow box only draw what they see. Trees between the camera and the avatar open in a soft hole (a dither, like the land's cut-away),
+// so the free camera works in the thickest wood. Draws only; the trees, rocks and patches you use are woodsNodes.ts.
+import * as THREE from 'three';
+import { WOODS, WOODS_PATHS, woodsBridge, woodsJetty, type Room } from '@pixel-hotel/shared';
+import { GROUND_PAINT_GLSL } from '../fx/groundPaint.ts';
+import { createWaterLook, tagWater } from '../fx/waterLook3d.ts';
+import { hex, reducedMotion } from '../kit.ts';
+import { createSkyBackdrop } from '../fx/skyDome3d.ts';
+import { Fireflies, Flyers, instanced, placeAt } from '../outdoors/outdoorKit.ts';
+import { addWood, type TriMesh, triGeometry } from '../outdoors/woodlandKit.ts';
+import { mergeStatic } from '../room/mergeStatic.ts';
+import { createHourGrade, townHour } from '../square/townNight3d.ts';
+import type { World } from '../world.ts';
+import { bankEdge, groundY, LAND_PAD, landField, RIVER_Y, woodsScatter } from './woodsLand.ts';
+import { addBoulder, addFlower, addPad, addReed, emptyTri, lantern, logPile, mixCol, plankJetty, signpost, stoneBridge } from './woodsModels.ts';
+
+const CHUNK = 10;
+/** The see-through hole round the avatar (cells) and how soft its rim is. */
+export const CUT_R = 3;
+const CUT_SOFT = 0.4;
+/** The trees you chop open less: only what covers the avatar itself. */
+export const NODE_CUT_R = 0.95;
+
+/** Shared by every material of the wood: the clock, the avatar and the way to the camera. */
+export interface WoodsUniforms { uT: { value: number }; uMe: { value: THREE.Vector3 }; uToCam: { value: THREE.Vector3 } }
+
+/** The wood's vertex-colour material: leaves sway with their height, and what hides the avatar opens. */
+export function woodsMaterial(u: WoodsUniforms, o: { sway?: number; cut?: boolean; hole?: number } = {}): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
+  const sway = o.sway ?? 0.035;
+  const cut = o.cut !== false;
+  const hole = o.hole ?? CUT_R;
+  m.customProgramCacheKey = () => `woods:${sway}:${cut}:${hole}`;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uT;\nvarying vec3 vWoods;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+  {
+    vec4 wp = vec4(transformed, 1.0);
+    #ifdef USE_INSTANCING
+      wp = instanceMatrix * wp;
+    #endif
+    wp = modelMatrix * wp;
+    float lift = max(0.0, transformed.y - 0.12);
+    transformed.x += sin(uT * 1.25 + wp.x * 0.45 + wp.z * 0.3) * lift * ${sway.toFixed(3)};
+    transformed.z += sin(uT * 0.95 + wp.z * 0.5 + 1.7) * lift * ${(sway * 0.7).toFixed(3)};
+    vWoods = wp.xyz;
+  }`);
+    if (!cut) return;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWoods;\nuniform vec3 uMe;\nuniform vec3 uToCam;')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+  {
+    vec3 cv = vWoods - uMe;
+    float ct = dot(cv, uToCam);
+    if (ct > 0.35 && vWoods.y > uMe.y - 0.72) {
+      float edge = (${hole.toFixed(2)} - length(cv - uToCam * ct)) / ${CUT_SOFT.toFixed(2)};
+      float dz = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+      if (edge > dz) discard;
+    }
+  }`);
+  };
+  return m;
+}
+
+const rgb = (c: THREE.Color): string => `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`;
+
+function groundMesh(): { mesh: THREE.Mesh; tex: THREE.DataTexture } {
+  const f = landField(2);
+  const half = new Uint16Array(f.data.length);
+  for (let i = 0; i < half.length; i++) half[i] = THREE.DataUtils.toHalfFloat(f.data[i]!);
+  const tex = new THREE.DataTexture(half, f.w, f.h, THREE.RGBAFormat, THREE.HalfFloatType);
+  tex.magFilter = tex.minFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  const W = WOODS.w + 2 * LAND_PAD;
+  const H = WOODS.h + 2 * LAND_PAD;
+  const geo = new THREE.PlaneGeometry(W, H, Math.round(W * 1.45), Math.round(H * 1.45)).rotateX(-Math.PI / 2).translate(WOODS.w / 2, 0, WOODS.h / 2);
+  const p = geo.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) p.setY(i, groundY(p.getX(i), p.getZ(i)));
+  geo.computeVertexNormals();
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96 });
+  m.customProgramCacheKey = () => 'woods-ground';
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uLand = { value: tex };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWoods;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWoods = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWoods;\nuniform sampler2D uLand;\n${GROUND_PAINT_GLSL}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  {
+    vec2 p = vWoods.xz;
+    vec4 land = texture2D(uLand, (p + ${LAND_PAD.toFixed(1)}) / vec2(${W.toFixed(1)}, ${H.toFixed(1)}));
+    float n1 = gNoise(p * 2.1);
+    float n2 = gNoise(p * 6.3 + 5.0);
+    vec3 g = ${rgb(mixCol('green', 'lime', 0.62))} * meadowTone(p);
+    // short blades: small upright flecks, two tones
+    vec2 b = p * vec2(5.2, 3.6);
+    float bh = gHash(floor(b) + 7.0);
+    vec2 bl = fract(b) - 0.5;
+    g *= 1.0 + (step(0.8, bh) - step(bh, 0.17) * 0.8) * 0.15 * step(abs(bl.x), 0.13) * step(abs(bl.y), 0.34);
+    // under the trees: dark earth and needles, a crisp ragged edge
+    float shade = land.b + (n1 - 0.5) * 0.9 + (n2 - 0.5) * 0.3;
+    vec3 wood = mix(${rgb(mixCol('forest', 'pine', 0.35))}, ${rgb(mixCol('walnut', 'forest', 0.55))}, step(0.56, gNoise(p * 1.1 + 40.0)) * 0.6) * (0.86 + 0.22 * n2);
+    g = mix(g, g * vec3(0.62, 0.74, 0.66), smoothstep(0.5, 0.42, shade));
+    g = mix(g, wood, smoothstep(-0.2, -0.32, shade));
+    g = dirtPath(g, p, land.r);
+    // a little cooler than the land's path: trodden ochre, not orange
+    g = mix(g, vec3(dot(g, vec3(0.3, 0.59, 0.11))), dirtK(p, land.r) * 0.2);
+    // the bank: a dark turf lip, sand, wet sand, the bed
+    float e = land.g + (n1 - 0.5) * 0.24;
+    g = mix(g, ${rgb(mixCol('walnut', 'oak', 0.35))} * (0.9 + 0.2 * n2), smoothstep(0.44, 0.38, e));
+    g = mix(g, ${rgb(mixCol('sand', 'cream', 0.45))} * (0.8 + 0.14 * step(0.5, n2)), smoothstep(0.27, 0.2, e));
+    g = mix(g, ${rgb(mixCol('oak', 'tan', 0.35))}, smoothstep(-0.05, -0.35, e));
+    g = mix(g, ${rgb(mixCol('walnut', 'slate', 0.5))}, smoothstep(-0.6, -1.5, e));
+    diffuseColor.rgb = g;
+  }`);
+  };
+  const mesh = new THREE.Mesh(geo, m);
+  mesh.receiveShadow = true;
+  mesh.name = 'woods-ground';
+  return { mesh, tex };
+}
+
+function riverMesh(): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const edge: number[] = [];
+  const idx: number[] = [];
+  const S = 0.5;
+  for (let z = 8; z < 32; z += S) for (let x = -LAND_PAD; x < WOODS.w + LAND_PAD; x += S) {
+    const c = [[x, z], [x, z + S], [x + S, z + S], [x + S, z]] as const;
+    const e = c.map(([a, b]) => bankEdge(a, b));
+    if (Math.min(...e) > 0.3) continue;
+    const at = pos.length / 3;
+    c.forEach(([a, b], k) => {
+      pos.push(a, RIVER_Y, b);
+      edge.push(e[k]!);
+    });
+    idx.push(at, at + 1, at + 2, at, at + 2, at + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_v, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.setAttribute('aEdge', new THREE.Float32BufferAttribute(edge, 1));
+  g.setIndex(idx);
+  g.computeBoundingSphere();
+  return g;
+}
+
+/** What the place (woods3d.ts) reaches of the World it stands in. */
+export interface WoodsView { group: THREE.Group; uniforms: WoodsUniforms; dark(): number }
+let view: WoodsView | null = null;
+export const woodsView3d = (): WoodsView | null => view;
+
+export function buildWoodsWorld(_room: Room): World {
+  const group = new THREE.Group();
+  group.name = 'woodland';
+  const uniforms: WoodsUniforms = {
+    uT: { value: 0 },
+    uMe: { value: new THREE.Vector3(WOODS.arrival.x, 0.6, WOODS.arrival.y) },
+    uToCam: { value: new THREE.Vector3(1, 1, 1).normalize() },
+  };
+  createSkyBackdrop(group, -9);
+  const ground = groundMesh();
+  group.add(ground.mesh);
+  /** The flat ground you tap (never drawn). */
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(WOODS.w, WOODS.h).rotateX(-Math.PI / 2).translate(WOODS.w / 2, 0, WOODS.h / 2), new THREE.MeshBasicMaterial());
+  floor.visible = false;
+  group.add(floor);
+
+  const look = createWaterLook(
+    { key: 'woods', vDecl: 'attribute float aEdge;\nvarying float vEdge;', vBody: 'vEdge = aEdge;', fDecl: 'varying float vEdge;', fBody: 'wShore = max(-vEdge + 0.08, 0.0);\n    wDeep = clamp((-vEdge - 0.15) / 1.7, 0.0, 1.0);\n    wStreak = 0.2;' },
+    { tone: 'clear', foam: 0.2 },
+  );
+  look.setCalm(reducedMotion());
+  const river = tagWater(new THREE.Mesh(riverMesh(), look.material));
+  river.renderOrder = 1;
+  river.receiveShadow = true;
+  group.add(river);
+
+  // ---------- the forest, merged per chunk ----------
+  const s = woodsScatter();
+  const tall = new Map<string, TriMesh>();
+  const low = new Map<string, TriMesh>();
+  const chunk = (m: Map<string, TriMesh>, x: number, z: number): TriMesh => {
+    const k = `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`;
+    let t = m.get(k);
+    if (!t) m.set(k, (t = emptyTri()));
+    return t;
+  };
+  // Every tree its own green: some to the yellow, some to the blue (the kit has one green a kind).
+  const tinted = (t: TriMesh, from: number, k: number): void => {
+    for (let i = from; i < t.col.length; i += 3) {
+      t.col[i]! *= 1 + 0.55 * k;
+      t.col[i + 1]! *= 1 + 0.1 * k;
+      t.col[i + 2]! *= 1 - 0.4 * k;
+    }
+  };
+  for (const g of s.growth) {
+    const t = chunk(tall, g.x, g.z);
+    const from = t.col.length;
+    addWood(t, g.kind, g.v, g.x, g.y, g.z, g.yaw, g.s, g.tone * 1.1);
+    tinted(t, from, Math.max(-0.6, Math.min(1, 0.75 * Math.sin(g.x * 0.33 + g.z * 0.21) + 1.5 * (g.yaw / 6.28 - 0.5))));
+  }
+  s.boulders.forEach((b, i) => addBoulder(chunk(tall, b.x, b.z), b.x, b.y, b.z, b.k, i % 9));
+  for (const g of s.grass) addWood(chunk(low, g.x, g.z), g.kind, g.v, g.x, g.y, g.z, g.yaw, g.s, g.tone * 1.18);
+  for (const f of s.flowers) addFlower(chunk(low, f.x, f.z), f.x, f.z, f.k);
+  for (const r of s.reeds) addReed(chunk(low, r.x, r.z), r.x, r.y, r.z, r.k);
+  for (const p of s.pads) addPad(chunk(low, p.x, p.z), p.x, p.y, p.z, p.k);
+  const leaves = woodsMaterial(uniforms, { sway: reducedMotion() ? 0 : 0.03 });
+  const blades = woodsMaterial(uniforms, { sway: reducedMotion() ? 0 : 0.12, cut: false });
+  for (const [map, m, shadow] of [[tall, leaves, true], [low, blades, false]] as const) for (const t of map.values()) {
+    const mesh = new THREE.Mesh(triGeometry(t), m);
+    mesh.castShadow = shadow;
+    mesh.receiveShadow = true;
+    mesh.name = shadow ? 'woods-trees' : 'woods-grass';
+    group.add(mesh);
+  }
+  // Loose flat stones beside the paths (one instanced mesh).
+  const stones: THREE.Matrix4[] = [];
+  const stoneCols: string[] = [];
+  WOODS_PATHS.forEach((line, n) => line.forEach(([x, z], i) => {
+    if (i % 3 || bankEdge(x, z) < 1 || x < -8 || x > WOODS.w + 6) return;
+    const side = (i + n) % 2 ? 1 : -1;
+    const next = line[Math.min(i + 1, line.length - 1)]!;
+    const a = Math.atan2(next[1] - z, next[0] - x) + Math.PI / 2;
+    const r = 0.1 + ((i * 7 + n) % 5) * 0.022;
+    stones.push(placeAt(x + Math.cos(a) * side * 1.02, 0.02, z + Math.sin(a) * side * 1.02, r * 1.3, r * 0.7, r, i));
+    stoneCols.push(i % 2 ? hex('steel') : hex('silver'));
+  }));
+  group.add(instanced(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 0.95 }), stones, stoneCols, false));
+
+  // ---------- made by hands: the bridge, the jetty, signs, a log pile, lanterns on the road ----------
+  const glass = new THREE.MeshStandardMaterial({ color: hex('butter'), emissive: new THREE.Color(hex('gold')), emissiveIntensity: 0.4, roughness: 0.5 });
+  const built = new THREE.Group();
+  const bridge = woodsBridge();
+  const jetty = woodsJetty();
+  built.add(stoneBridge(bridge, RIVER_Y, glass), plankJetty(jetty, -1.1));
+  const [tx, tz] = [WOODS.exits.town.c - 0.55, WOODS.exits.town.r - 1.6];
+  const [lx, lz] = [WOODS.exits.land.c - 1.6, WOODS.exits.land.r - 0.62];
+  built.add(signpost(tx, tz, Math.PI / 2 + Math.PI, glass), signpost(lx, lz, 0, glass), logPile(18.4, 34.2, 0.5), logPile(37.2, 34.6, -0.3));
+  const posts = [[22.2, 27.4], [27.6, 14.6 - 2.2], [13.2, 25.6]] as const;
+  for (const [x, z] of posts) {
+    const p = new THREE.Group();
+    p.position.set(x, 0, z);
+    for (const [w, y, h] of [[0.12, 0, 1.45]] as const) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.6, w * 0.8, h, 7).translate(0, y + h / 2, 0), new THREE.MeshStandardMaterial({ color: hex('walnut'), roughness: 0.9 }));
+      pole.castShadow = true;
+      p.add(pole);
+    }
+    lantern(p, 0, 1.45, 0, glass);
+    built.add(p);
+  }
+  mergeStatic(built, { palette: true });
+  group.add(built);
+
+  // Warm pools under the lanterns (one instanced mesh, only seen as it gets dark).
+  const poolTex = (() => {
+    const N = 32;
+    const d = new Uint8Array(N * N * 4);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const k = Math.max(0, 1 - Math.hypot(i + 0.5 - N / 2, j + 0.5 - N / 2) / (N / 2));
+      d.set([255, 190, 105, Math.round(255 * k * k)], (j * N + i) * 4);
+    }
+    const t = new THREE.DataTexture(d, N, N);
+    t.magFilter = THREE.LinearFilter;
+    t.needsUpdate = true;
+    return t;
+  })();
+  const poolMat = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
+  const lamps = [...posts, [tx, tz], [lx, lz], [bridge.c - 0.2, bridge.r + bridge.h - 0.35], [bridge.c + bridge.w + 0.2, bridge.r + 0.35]] as const;
+  const pools = instanced(new THREE.PlaneGeometry(5.2, 5.2).rotateX(-Math.PI / 2), poolMat, lamps.map(([x, z]) => placeAt(x, 0.05, z)), undefined, false);
+  pools.receiveShadow = false;
+  pools.renderOrder = 2;
+  group.add(pools);
+
+  const moths = new Flyers([{ x: 22, z: 33 }, { x: 27, z: 30 }, { x: 11, z: 11 }, { x: 25, z: 8 }, { x: 39, z: 28 }], [hex('butter'), hex('orchid'), hex('white')], 2, 0.8);
+  const flies = new Flyers([{ x: 9, z: 22 }, { x: 30, z: 18 }], [hex('cyan')], 1.6, 0.35, 'dragonfly');
+  const glow = [new Fireflies({ x0: 18, z0: 25, x1: 31, z1: 36 }, 16, 3), new Fireflies({ x0: 5, z0: 6, x1: 16, z1: 15 }, 12, 4), new Fireflies({ x0: 19, z0: 4, x1: 31, z1: 14 }, 10, 5), new Fireflies({ x0: 34, z0: 25, x1: 45, z1: 34 }, 10, 6)];
+  group.add(moths.group, flies.group, ...glow.map((g) => g.group));
+
+  // The hour of the day is the town's (the same clock, so the road from town never jumps to another time).
+  const grade = createHourGrade(group, townHour);
+  const me: WoodsView = { group, uniforms, dark: () => grade.dark };
+  view = me;
+  group.addEventListener('removed', () => {
+    grade.restore();
+    look.dispose();
+    ground.tex.dispose();
+    poolTex.dispose();
+    if (view === me) view = null;
+  });
+
+  let last = -1;
+  const toCam = new THREE.Vector3();
+  return {
+    group,
+    floor: [floor],
+    windowGlass: new THREE.MeshStandardMaterial(),
+    cutaway() {},
+    animate(t) {
+      grade.update(last < 0 ? 0 : Math.min(0.25, Math.max(0, t - last)));
+      last = t;
+      if (!reducedMotion()) uniforms.uT.value = t;
+      look.update(t);
+      const dark = grade.dark;
+      look.setNight(dark);
+      glass.emissiveIntensity = 0.35 + 2.2 * dark;
+      poolMat.opacity = 0.62 * dark;
+      pools.visible = dark > 0.02;
+      const day = dark < 0.5;
+      moths.group.visible = flies.group.visible = day;
+      if (day) {
+        moths.update(t);
+        flies.update(t);
+      }
+      for (const g of glow) {
+        g.group.visible = !day;
+        if (!day) g.update(t);
+      }
+    },
+    cull(camera) {
+      camera.getWorldDirection(toCam);
+      uniforms.uToCam.value.copy(toCam).negate();
+    },
+  };
+}

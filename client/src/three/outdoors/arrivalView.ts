@@ -87,6 +87,15 @@ export function sideRoadAhead(at: { x: number; y: number }): { x: number; z: num
   return null;
 }
 
+/** R22-PLACE THE WOODLAND: how near the camera stands in the wood (the path, the next clearing and the trees round you). */
+export const WOODS_ZOOM = 0.92;
+/** The woodland's arrival frame: you in the middle of the free area at WOODS_ZOOM. */
+export function frameWoods(rig: CameraRig, at: { x: number; y: number }, free: FreeArea): void {
+  const me: THREE.Vector3[] = [];
+  corners(me, at.x / U - AV_PAD, at.y / U - AV_PAD, 2 * AV_PAD, AV_H);
+  rig.frame(me, free, WOODS_ZOOM);
+}
+
 /** True when the arrival frame of `room` is the whole picture: no phone zoom-in to the avatar after it (the square shows its stalls;
  *  TESTER 19 DEC D #2: the park / lakeside frames itself round you, frameLakeside). */
 export function arrivalKeepsZoom(room: Room): boolean {

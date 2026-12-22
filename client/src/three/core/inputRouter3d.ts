@@ -270,10 +270,11 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       h.walked();
       rig.acted();
       if (view.room.kind === 'lakeside') lake.walkedAway();
+      places.current.hands?.walkedAway();
     },
   });
   /** Who owns the press now: the pour, building, the lake, the blocks or the paint. */
-  let owner: 'pour' | 'build' | 'lake' | 'blocks' | 'paint' | null = null;
+  let owner: 'pour' | 'build' | 'lake' | 'place' | 'blocks' | 'paint' | null = null;
   /** The camera a held Z / C spins (REVIEW L2). */
   let spunOn: { spin(dir: -1 | 0 | 1): void } | null = null;
   attachInput(h.canvas, {
@@ -295,6 +296,10 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
         const r = rayAt(at);
         // L2e S2 ONLINE: a press on another player (the park is live) is theirs (the card on the tap), never the tree behind them.
         if (!h.people?.under?.(r.ray) && lake.press(at, r, view.groundPoint(r))) owner = 'lake';
+      } else if (places.current.hands) {
+        // R22-PLACE THE WOODLAND: the place owns its things (hold to chop) and the reel; nothing to punch here otherwise.
+        const r = rayAt(at);
+        if (places.current.hands.press(r, view.groundPoint(r))) owner = 'place';
       } else if (blocks.press(at)) owner = 'blocks';
       // FREE LOOK: pouring, punching or fishing is acting: a look around eases back onto the avatar (building keeps the view).
       if (owner !== null && owner !== 'build') rig.acted();
@@ -310,6 +315,10 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
         const r = rayAt(at);
         lake.move(at, r, view.groundPoint(r));
       }
+      if (owner === 'place') {
+        const r = rayAt(at);
+        places.current.hands?.move(r, view.groundPoint(r));
+      }
     },
     release: (at, tap) => {
       const rn = h.runOn();
@@ -319,6 +328,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       if (owner === 'build') build.release(at, tap);
       if (owner === 'blocks') blocks.release();
       if (owner === 'lake') lake.release();
+      if (owner === 'place') places.current.hands?.release();
       owner = null;
     },
     blocked: () => panels.open !== null,
@@ -373,6 +383,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       if (build.busy || h.glass?.on()) return;
       // A press on the pond never hold-walks (a tap casts); with a block selected a hold places a line.
       if (view.room.kind === 'lakeside' && lake.waterAt(view.groundPoint(rayAt(at)))) return;
+      if (places.current.hands?.holdBlocked(view.groundPoint(rayAt(at)))) return;
       if (blocks.holdPlace(at)) return;
       // Hold-to-walk only exists with tap-to-walk on (Tap or Both).
       if (!tapWalkOn(moveMode())) return;

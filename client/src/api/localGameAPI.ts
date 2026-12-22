@@ -66,6 +66,8 @@ import { castleApi } from './castleApi.ts';
 import { eventsApi } from './eventsApi.ts';
 import { realmApi } from './realmApi.ts';
 import { realmForageApi } from './realmForageApi.ts';
+import { woodsApi } from './woodsApi.ts';
+import type { WoodsHitResult, WoodsNodeView } from '@pixel-hotel/shared';
 import { realmFindsApi } from './realmFindsApi.ts';
 import { realmWildApi } from './realmWildApi.ts';
 import { realmWaterApi } from './realmWaterApi.ts';
@@ -794,6 +796,12 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   wateringOn(): boolean { return this.watering ?? WATERING_ENABLED; }
   async realmPlantTree(host: RealmCell, sapling: SeedId): Promise<RealmResult> { return realmApi.realmPlantTree(this, host, sapling); }
   async getRealmTrees(): Promise<RealmTreeView[]> { return realmApi.getRealmTrees(this); }
+  // R22-PLACE THE WOODLAND (client/src/api/woodsApi.ts). True while the player is there (session only).
+  inWoods = false;
+  async woodsVisit(inside: boolean): Promise<WoodsNodeView[]> { return woodsApi.woodsVisit(this, inside); }
+  async getWoods(): Promise<WoodsNodeView[]> { return woodsApi.getWoods(this); }
+  async hitWoods(id: string, from: Point): Promise<{ result: WoodsHitResult; gains: GainList }> { return woodsApi.hitWoods(this, id, from); }
+  async woodsFish(target: Point, from: Point, bait?: FishBait): Promise<FishSession | null> { return woodsApi.woodsFish(this, target, from, bait); }
   // G6 WILD PATCHES (client/src/api/realmForageApi.ts).
   async getRealmForage(): Promise<ForageView[]> { return realmForageApi.getRealmForage(this); }
   async realmForage(cell: RealmCell): Promise<RealmForageResult> { return realmForageApi.realmForage(this, cell); }

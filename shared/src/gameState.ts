@@ -7,6 +7,7 @@ import type { Room } from './room.ts';
 import type { FurnitureItem, LedgerEntry, Player } from './types.ts';
 import type { DungeonRun } from './dungeon/run.ts';
 import type { LakesideState } from './woodcut.ts';
+import type { WoodsState } from './woods.ts';
 import type { TavernState } from './tavern.ts';
 import type { RealmState } from './realm/state.ts';
 import type { EventsState } from './events/midwinter.ts';
@@ -42,6 +43,8 @@ export interface GameState {
   realm: RealmState;
   /** EV3-1 (optional, no SAVE bump): progress in seasonal events (events/midwinter.ts). Missing = nothing done yet. */
   events?: EventsState;
+  /** R22-PLACE THE WOODLAND (optional, no SAVE bump): its used trees, rocks and patches (woods.ts). Missing = never been there. */
+  woods?: WoodsState;
 }
 
 /** One chat message (not saved). */
