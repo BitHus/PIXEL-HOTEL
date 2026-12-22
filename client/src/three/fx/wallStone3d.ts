@@ -3,7 +3,7 @@
 //   texture was stretched on full walls and squashed into flat lines on stubs. This patch keeps the side texture at world scale
 //   (v times the instance's y scale), so every wall shows the same stone courses at any height.
 // - Chunky textures (32 px per unit like the floors, light from the top-left, rounded stone corners): crypt masonry sides and a
-//   seamless flagstone cap (no per-cell rim, so a wall run reads as ONE top); mine rock sides with strata and a rough lit rock top.
+//   seamless flagstone cap (no per-cell rim, so a wall run reads as ONE top); the mine's band stone lives in mine/bandStone3d.ts.
 // - rockGeometry: a chunky rock wall block with chamfered top edges and an uneven top (rounded blocky, never a sharp slab).
 // Draws only, no rules.
 import * as THREE from 'three';
@@ -80,64 +80,6 @@ export function cryptCapTexture(): THREE.CanvasTexture {
     g.fillRect(3, 14, 12, 1);
     g.fillRect(21, 4, 1, 9);
     g.fillRect(24, 24, 5, 1);
-  });
-}
-
-/**
- * Mine rock sides: natural rock, NOT masonry: overlapping round boulders of different sizes (each lit on its top-left, shaded on its
- * bottom-right, a dark crack round it) in warm slate, a thin earth seam and grit. Seamless both ways (every pixel wraps).
- */
-export function mineRockFace(): THREE.CanvasTexture {
-  return pixelTexture(32, (g, rnd) => {
-    const px = (x: number, y: number, c: string): void => {
-      g.fillStyle = c;
-      g.fillRect(((x % 32) + 32) % 32, ((y % 32) + 32) % 32, 1, 1);
-    };
-    g.fillStyle = '#2e2638';
-    g.fillRect(0, 0, 32, 32);
-    const bodies = ['#4a4050', '#524656', '#564852', '#4e4458'];
-    const boulders: [number, number, number, number][] = [
-      [6, 5, 7, 5],
-      [21, 4, 9, 6],
-      [13, 14, 6, 5],
-      [28, 15, 5, 6],
-      [4, 22, 8, 6],
-      [19, 25, 9, 5],
-      [11, 30, 4, 3],
-    ];
-    boulders.forEach(([cx, cy, rx, ry], i) => {
-      const body = bodies[i % bodies.length]!;
-      for (let y = -ry - 1; y <= ry + 1; y++) {
-        for (let x = -rx - 1; x <= rx + 1; x++) {
-          const d = (x * x) / (rx * rx) + (y * y) / (ry * ry);
-          if (d > 1.25) continue;
-          if (d > 1) px(cx + x, cy + y, '#1d1a2a');
-          else if (d > 0.62 && x + y < 0) px(cx + x, cy + y, '#6e5a62');
-          else if (d > 0.62 && x + y > 1) px(cx + x, cy + y, '#3a3044');
-          else px(cx + x, cy + y, body);
-        }
-      }
-    });
-    // A thin warm earth seam and grit.
-    for (let x = 0; x < 32; x++) if (rnd() < 0.3) px(x, 19 + Math.round(Math.sin(x / 5) * 1.5), '#5a3a3c');
-    for (let i = 0; i < 8; i++) px(Math.floor(rnd() * 32), Math.floor(rnd() * 32), '#3e2731');
-  });
-}
-
-/** Mine rock top: lit rough rock with grit and a little moss, seamless, matte. */
-export function mineRockTop(): THREE.CanvasTexture {
-  return pixelTexture(32, (g, rnd) => {
-    g.fillStyle = '#5a4e5c';
-    g.fillRect(0, 0, 32, 32);
-    const dots = (c: string, n: number, w: number, h: number): void => {
-      g.fillStyle = c;
-      for (let i = 0; i < n; i++) g.fillRect(Math.floor(rnd() * 32), Math.floor(rnd() * 32), w, h);
-    };
-    // CAVES LOOK 22 DEC (R21-LOOK-W10): fewer, broader marks (the cap was a salt-and-pepper of 100 dots); moss stays as a rare accent.
-    dots('#524656', 16, 4, 2);
-    dots('#6a5c68', 12, 2, 1);
-    dots('#463c4a', 8, 1, 1);
-    dots('#3e5a3a', 4, 2, 1);
   });
 }
 

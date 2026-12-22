@@ -4,12 +4,11 @@
 import * as THREE from 'three';
 import { mineDepthLook, type MineDepthLook } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
+import { mineBandAt, mistHex } from './mineBand.ts';
+import { setMistColour } from './mineMist3d.ts';
 
-/** How strongly the depth's tint colours the sky light (0 = the old blue-grey, 1 = all tint). */
-const TINT_MIX = 0.7; // LOOK 21 DEC point 10: each depth reads as its own place (was 0.45)
-/** How bright the far dark is (share of the depth's deep colour; the rest is black). */
-const DEEP_BRIGHT = 0.16;
-const BASE_SKY = new THREE.Color('#5a5f8a');
+/** M1 22 DEC: the BAND sets the light and the mist (mineBand.ts); the depth's own tint colours the sky light by this share. */
+const TINT_MIX = 0.3;
 
 export interface MineDepth3d {
   /** A new depth: the lights, the background and the sign (at the spawn, world units). */
@@ -62,9 +61,13 @@ export function createMineDepth3d(scene: THREE.Scene, hemi: THREE.HemisphereLigh
   return {
     set(depth, spawn) {
       const look = mineDepthLook(depth);
-      hemi.color.copy(BASE_SKY).lerp(new THREE.Color(hex(look.tint)), TINT_MIX);
-      hemi.groundColor.set(hex(look.deep)).multiplyScalar(0.35);
-      if (scene.background instanceof THREE.Color) scene.background.set(hex(look.deep)).multiplyScalar(DEEP_BRIGHT);
+      const band = mineBandAt(depth);
+      hemi.color.set(hex(band.sky)).lerp(new THREE.Color(hex(look.tint)), TINT_MIX);
+      hemi.groundColor.set(hex(band.ground));
+      hemi.intensity = band.hemi;
+      const far = mistHex(band);
+      setMistColour(far);
+      if (scene.background instanceof THREE.Color) scene.background.set(far);
       drawSign(canvas, look);
       tex.needsUpdate = true;
       at = { ...spawn };

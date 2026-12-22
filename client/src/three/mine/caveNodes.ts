@@ -9,15 +9,16 @@ import { rampShade } from '../core/ramps.ts';
 import { hex, mat, pixelTexture } from '../kit.ts';
 import { mergeInto } from '../room/mergeStatic.ts';
 import { cellHash } from './mineLayout.ts';
+import type { MineBandLook } from './mineBand.ts';
+import { mist, patchMaterial } from './mineMist3d.ts';
 
-/** Kinds drawn as crystal prisms (emissive); every other kind is a rock (ore kinds get studs). */
-const CRYSTALS: ReadonlySet<string> = new Set(['crystal', 'diamond']);
-/** Kinds that are plain rock or clods (no studs). */
+/** Kinds drawn whole as crystal prisms (emissive); every other kind sits on a rock. */
+const CRYSTALS: ReadonlySet<string> = new Set(['crystal']);
+/** Kinds that are plain rock or clods (no ore on them). */
 const PLAIN: ReadonlySet<string> = new Set(['stone', 'dirt', 'clay']);
-/** CAVES LOOK 22 DEC: the host rock of slate-based nodes (stone and the ores): the cave wall's warm grey, its lit and its dark face. */
-const HOST_ROCK = '#5a4e5c';
-const HOST_LIGHT = '#7a6872';
-const HOST_DARK = '#2e2638';
+/** M1 22 DEC: an ore node stands a quarter bigger than plain rock, so it reads first. */
+export const ORE_SCALE = 1.25;
+export const isOreKind = (kind: string): boolean => !PLAIN.has(kind) && kind !== 'bedrock';
 
 function hashAt(x: number, y: number, z: number, salt: number): number {
   return cellHash(Math.round(x * 97) * 7919 + Math.round(y * 89) * 104729 + Math.round(z * 83) * 1299709, salt);
@@ -63,37 +64,74 @@ function rockGeometry(base: string, light: string, dark: string): THREE.BufferGe
   return geo;
 }
 
-/** Small ore studs sitting on the upper half of a rock (octahedra, hashed places), merged into one geometry in the stud colour. */
-function studsGeometry(colour: string, coal = false): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  const spots: [number, number, number, number][] = [
-    [0.18, 0.78, 0.18, 0.11], [-0.2, 0.7, 0.14, 0.1], [0.02, 0.9, -0.12, 0.09], [0.26, 0.55, -0.2, 0.08], [-0.24, 0.6, -0.22, 0.09], [-0.02, 0.62, 0.34, 0.08],
-  ];
-  for (const [x, y, z, r] of spots) {
-    // MINE 10 Dec: studs a quarter bigger. CAVES LOOK 22 DEC: the three on top are chunks (x 1.9), the rest x 1.5: the ore is the
-    // first thing you read on the rock at phone zoom, not a dusting of dots.
-    const g = new THREE.OctahedronGeometry(r * (y > 0.65 ? 1.9 : 1.5), 0);
-    g.scale(1, 0.85, 1);
-    g.rotateY(hashAt(x, y, z, 13) * 3);
-    g.translate(x, y, z);
-    parts.push(g);
+type Lump = { g: THREE.BufferGeometry; c: string; top?: string };
+
+/**
+ * M1 22 DEC: every ore has its OWN SHAPE and colour, readable from across the cave (they were the same dots on the same rock):
+ * coal = jagged black chunks with cold glints, copper = round orange knobs with a green one, iron = flat rusty plates, mithril = thin
+ * blue-silver needles, a gold vein = one thick band right across the stone, a diamond = one big cut stone.
+ */
+function oreLumps(kind: string, look: BlockLook): Lump[] {
+  const out: Lump[] = [];
+  const put = (g: THREE.BufferGeometry, c: string, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, top?: string): void => {
+    out.push({ g: g.rotateX(rx).rotateY(ry).rotateZ(rz).translate(x, y, z), c, top });
+  };
+  if (kind === 'coal') {
+    const jet = hex('ink');
+    for (const [x, y, z, r] of [[0, 0.86, 0, 0.3], [0.3, 0.6, 0.16, 0.22], [-0.3, 0.62, 0.1, 0.24], [0.04, 0.6, -0.34, 0.22], [0.02, 0.52, 0.4, 0.18]] as const) {
+      put(new THREE.BoxGeometry(r * 1.5, r * 1.3, r * 1.3), jet, x, y, z, x * 2 + 0.5, z * 5 + 0.4, 0.5, hex('night'));
+    }
+    for (const [x, y, z] of [[0.1, 1.04, 0.14], [-0.3, 0.8, 0.2], [0.34, 0.76, 0.02]] as const) put(new THREE.OctahedronGeometry(0.075, 0), hex('silver'), x, y, z);
+  } else if (kind === 'copper') {
+    for (const [x, y, z, r, c] of [[0.02, 0.88, 0, 0.25, 'orange'], [0.31, 0.66, 0.12, 0.2, 'orange'], [-0.28, 0.68, 0.16, 0.2, 'green'], [-0.1, 0.62, -0.34, 0.19, 'orange'], [0.08, 0.5, 0.42, 0.17, 'orange']] as const) {
+      put(new THREE.SphereGeometry(r, 7, 5), c === 'orange' ? hex('clay') : hex('forest'), x, y, z, 0, 0, 0, hex(c));
+    }
+  } else if (kind === 'iron') {
+    // Leaning plates, like a stack of roof tiles.
+    for (const [x, y, z, w, ry, rz] of [[0, 0.95, 0, 0.6, 0.3, 0.12], [0.22, 0.74, 0.2, 0.52, 1.1, -0.3], [-0.24, 0.74, 0.14, 0.5, -0.5, 0.34], [-0.02, 0.62, -0.3, 0.5, 2, -0.12]] as const) {
+      put(new THREE.BoxGeometry(w, 0.13, w * 0.62), hex('crimson'), x, y, z, 0.1, ry, rz, hex('rust'));
+    }
+  } else if (kind === 'mithril') {
+    for (const [x, z, h, lx, lz] of [[0, 0, 1.0, 0.05, 0], [0.2, 0.1, 0.78, 0.4, 0.15], [-0.2, 0.08, 0.84, -0.38, 0.12], [0.05, -0.2, 0.7, 0.1, -0.45], [0.02, 0.24, 0.62, -0.1, 0.5]] as const) {
+      put(new THREE.ConeGeometry(0.085, h, 4).translate(0, h / 2, 0), hex('sky'), x, 0.6, z, lz, 0, -lx, hex('white'));
+    }
+  } else if (kind === 'gold_vein') {
+    // One band over the whole stone (an arch standing proud of the rock), and two nuggets.
+    put(new THREE.TorusGeometry(0.5, 0.12, 5, 9, Math.PI), hex('gold'), 0, 0.42, 0, 0, 0.5, 0.12, hex('butter'));
+    put(new THREE.DodecahedronGeometry(0.15, 0), hex('gold'), 0.2, 0.78, 0.24, 0, 0, 0, hex('butter'));
+    put(new THREE.DodecahedronGeometry(0.13, 0), hex('gold'), -0.26, 0.72, -0.2, 0, 0, 0, hex('butter'));
+  } else if (kind === 'diamond') {
+    // One cut stone: a wide girdle, a flat table, the point down in the rock.
+    put(new THREE.CylinderGeometry(0.2, 0.4, 0.22, 8), hex('silver'), 0, 1.16, 0, 0.12, 0, 0.1, hex('white'));
+    put(new THREE.CylinderGeometry(0.4, 0.05, 0.5, 8), hex('cyan'), 0, 0.81, 0, 0.12, 0, 0.1);
+  } else {
+    for (const [x, y, z, r] of [[0.1, 0.86, 0.1, 0.2], [-0.24, 0.7, 0.14, 0.17], [0.02, 0.66, -0.3, 0.16]] as const) put(new THREE.OctahedronGeometry(r, 0), hex(look.detail), x, y, z);
   }
-  const merged = mergeParts(parts);
-  // CAVES LOOK 22 DEC: the ore's own colour, held back (x 0.62) so the lantern does not bleach it to cream (copper read pink, coal
-  // grey); only the top facets take a small highlight. The colour it loses in the dark comes back from the studs' own glow.
-  const c = new THREE.Color(colour).multiplyScalar(0.62);
-  const hi = c.clone().lerp(new THREE.Color('#ffffff'), 0.14);
-  if (coal) {
-    // R21-LOOK-W10: coal is black, so darker never reads on dark rock: its chunks are jet with COLD GLINTING facets (about one in
-    // three, and every top facet), the one ore that sparkles blue-white instead of showing a colour.
-    const jet = new THREE.Color(colour).multiplyScalar(0.55);
-    const glint = new THREE.Color('#8b9bb4');
-    const top = new THREE.Color('#c0cbdc');
-    colourFaces(merged, (f, cy) => (cy > 0.86 ? top : hashAt(f, 2, 9, 15) > 0.64 ? glint : jet));
-    return merged;
-  }
-  colourFaces(merged, (_f, cy) => (cy > 0.78 ? hi : c));
-  return merged;
+  return out;
+}
+
+function oreGeometry(kind: string, look: BlockLook): THREE.BufferGeometry {
+  return mergeColoured(
+    oreLumps(kind, look).map(({ g, c, top }) => {
+      const m = mergeParts([g]);
+      const n = m.attributes.normal as THREE.BufferAttribute;
+      const base = new THREE.Color(c);
+      const lit = new THREE.Color(top ?? c);
+      // Upward facets take the light step of the ore's own colours.
+      colourFaces(m, (f) => (n.getY(f * 3) > 0.62 ? lit : base));
+      return m;
+    }),
+  );
+}
+
+/** M1: the ore flecks in the wall beside a vein's node (one unit, in the middle of a +z wall face; the instance colour is the ore's). */
+export function fleckGeometry(): THREE.BufferGeometry {
+  const parts = ([[-0.2, 0.3, 0.13], [0.12, 0.52, 0.17], [0.27, 0.2, 0.1], [-0.12, 0.76, 0.11]] as const).map(([x, y, r]) => new THREE.OctahedronGeometry(r, 0).scale(1, 1, 0.6).translate(x, y, 0.53));
+  const g = mergeParts(parts);
+  const n = g.attributes.position!.count;
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
+  g.setAttribute('aGlow', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1));
+  return g;
 }
 
 /** Crystal prisms: a cluster of three tapered hexagonal prisms leaning a little, two colours. */
@@ -139,27 +177,28 @@ function mergeParts(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
 
 const geos = new Map<string, THREE.BufferGeometry>();
 
-/** The geometry of a node kind (cached): rock (+ studs for ore), or prisms for crystals. Bottom at y 0, about 1 tall (see nodeLook). */
-export function nodeGeometry(kind: MineBlockId, look: BlockLook): THREE.BufferGeometry {
-  let g = geos.get(kind);
+/** The geometry of a node kind in a band (cached): the band's own rock (+ the ore's shape), or prisms for crystals. Bottom at y 0. */
+export function nodeGeometry(kind: MineBlockId, look: BlockLook, band: MineBandLook): THREE.BufferGeometry {
+  const key = `${kind}|${band.id}`;
+  let g = geos.get(key);
   if (g) return g;
   if (CRYSTALS.has(kind)) g = crystalGeometry(hex(look.base), hex(look.detail));
   else {
-    // CAVES LOOK 22 DEC: a slate host rock takes the cave wall's own warm grey (blue slate went olive under the lantern and every
-    // ore looked alike); a kind with its own host colour (mithril's navy) keeps it, that IS its tell.
-    const host = look.base === 'slate';
-    const rock = host ? rockGeometry(HOST_ROCK, HOST_LIGHT, HOST_DARK) : rockGeometry(hex(look.base), hex(look.top), rampShade(hex(look.base), -0.5));
+    // Dirt and clay keep their own earth; stone and every ore sit in the band's rock.
+    const own = kind === 'dirt' || kind === 'clay';
+    // In the deeper bands mostly the band's rock: a red clod in the slate read as iron ore.
+    const soil = (n: string): string => `#${new THREE.Color(n).lerp(new THREE.Color(hex(band.host.dark)), band.decor === 'timber' ? 0.3 : 0.75).getHexString()}`;
+    const rock = own ? rockGeometry(soil(hex(look.base)), soil(hex(look.top)), rampShade(hex(look.base), -0.5)) : rockGeometry(hex(band.host.base), hex(band.host.light), hex(band.host.dark));
     if (PLAIN.has(kind)) g = rock;
     else {
-      const stud = studsGeometry(hex(look.detail), kind === 'coal');
-      g = mergeColoured([rock, stud]);
-      // The studs carry aGlow 1 (the rock 0): nodeMaterial lets them shine by themselves, stronger for a rarer ore.
+      g = mergeColoured([rock, oreGeometry(kind, look)]);
+      // The ore carries aGlow 1 (the rock 0): nodeMaterial lets it shine by itself, stronger for a rarer ore.
       const glow = new Float32Array(g.attributes.position!.count);
       glow.fill(1, rock.attributes.position!.count);
       g.setAttribute('aGlow', new THREE.BufferAttribute(glow, 1));
     }
   }
-  geos.set(kind, g);
+  geos.set(key, g);
   return g;
 }
 
@@ -182,32 +221,35 @@ function mergeColoured(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
   return out;
 }
 
-/** The material of a node kind: vertex colours, flat shaded; crystals and gems glow (the look's glow), shiny ore a little smoother. */
+const mats = new Map<string, THREE.MeshStandardMaterial>();
+
+/** The material of a node kind (cached): vertex colours, flat shaded; crystals glow, ore shines a little; the mist never swallows ore. */
 export function nodeMaterial(kind: MineBlockId, look: BlockLook): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 - look.shine * 0.55, metalness: look.shine > 0.6 ? 0.25 : 0 });
+  let m = mats.get(kind);
+  if (m) return m;
+  m = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 - look.shine * 0.55, metalness: look.shine > 0.6 ? 0.15 : 0 });
   if (CRYSTALS.has(kind)) {
     m.emissive = new THREE.Color(hex(look.base));
     m.emissiveIntensity = Math.max(0.35, look.glow * 0.8);
-  } else if (!PLAIN.has(kind)) oreGlow(m, ORE_GLOW_BASE + look.glow * ORE_GLOW_PER);
+  } else if (!PLAIN.has(kind)) glowPatch(m, kind === 'coal' ? 0.25 : ORE_GLOW_BASE + look.glow * ORE_GLOW_PER);
+  mist(m, isOreKind(kind) ? 0.45 : 0.8);
+  mats.set(kind, m);
   return m;
 }
 
-/** CAVES LOOK 22 DEC: an ore's studs shine a little by themselves, in their own colour (rock stays unlit), so ore reads at the edge of
- *  the lantern light and a rarer ore (mineLooks.json glow) reads brighter. One shader patch, no extra mesh, light or draw call. */
-const ORE_GLOW_BASE = 0.2;
+/** CAVES LOOK 22 DEC: vertices with aGlow shine by themselves in their own colour, so ore reads outside the lantern light and a rarer
+ *  ore (mineLooks.json glow) reads brighter. One shader patch, no extra mesh, light or draw call. */
+const ORE_GLOW_BASE = 0.3;
 const ORE_GLOW_PER = 1.1;
-function oreGlow(m: THREE.MeshStandardMaterial, k: number): void {
-  const u = { value: k };
-  m.onBeforeCompile = (sh) => {
-    sh.uniforms.uOreGlow = u;
+export function glowPatch(m: THREE.MeshStandardMaterial, k: number): void {
+  patchMaterial(m, `mine-glow${k.toFixed(2)}`, (sh) => {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aGlow;\nvarying float vOreGlow;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vOreGlow = aGlow;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vOreGlow;\nuniform float uOreGlow;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * (vOreGlow * uOreGlow);');
-  };
-  m.customProgramCacheKey = () => 'mine-ore-glow';
+      .replace('#include <common>', '#include <common>\nvarying float vOreGlow;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * (vOreGlow * ${k.toFixed(3)});`);
+  });
 }
 
 // (WALLS 17 DEC: the cave rims are chunky rock walls now, drawn instanced in mineMap3d.ts updateRocks.)
@@ -256,6 +298,19 @@ export function buildLadder(): LadderLook {
   group.add(parts, light);
   parts.visible = false;
   return { group, parts, light };
+}
+
+/** M1 22 DEC: a soft column of light that rises from the ladder (additive, open, fading upward and at its sides). */
+export function buildBeam(): THREE.Mesh {
+  const geo = new THREE.CylinderGeometry(0.3, 0.42, 6, 10, 1, true).translate(0, 3, 0);
+  const pos = geo.attributes.position!;
+  const col = new Float32Array(pos.count * 3);
+  const c = new THREE.Color(hex('butter')).multiplyScalar(0.07);
+  for (let i = 0; i < pos.count; i++) if (pos.getY(i) < 1) c.toArray(col, i * 3);
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  m.visible = false;
+  return m;
 }
 
 /** A soft warm pool of light on the floor (one additive radial disc; the crypt's pattern). */

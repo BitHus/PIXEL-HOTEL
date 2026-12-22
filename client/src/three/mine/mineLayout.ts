@@ -150,7 +150,7 @@ export function ladderOpen(run: DungeonRun): boolean {
 
 /** Rock wall height behind and beside the avatar, the low height of a FRONT rock (its far side, seen from the camera, is cave) and of a
  *  rock cut away between the avatar and the camera (world units). */
-export const ROCK_H = 1.15;
+export const ROCK_H = 2;
 export const ROCK_FRONT_H = 0.42;
 export const ROCK_CUT_H = 0.24;
 
@@ -162,19 +162,96 @@ function caveAt(run: DungeonRun, c: number, r: number): boolean {
 }
 
 /**
- * The drawn height of a rim rock (cell index): cut low between the avatar and the camera (cutsView), low as a FRONT rock when the
- * cell one step away from the camera is cave (it would hide that floor), else full with a little hashed variety. g = ground direction
- * from the view's target toward the camera (unit length).
+ * M1 22 DEC: the highest a block at (c, r) may stand without hiding cave floor behind it (seen from the camera): the camera looks down 30
+ * degrees, so a block hides 1.73 times its height. ROCK_FRONT_H right in front of cave, then up a step per cell, ROCK_H when nothing is near.
+ */
+export function clearHeight(isCave: (c: number, r: number) => boolean, c: number, r: number, g: { x: number; z: number }): number {
+  const sx = Math.abs(g.x) > 0.2 ? Math.sign(g.x) : 0;
+  const sz = Math.abs(g.z) > 0.2 ? Math.sign(g.z) : 0;
+  if ((sx !== 0 && isCave(c - sx, r)) || (sz !== 0 && isCave(c, r - sz)) || (sx !== 0 && sz !== 0 && isCave(c - sx, r - sz))) return ROCK_FRONT_H;
+  for (let d = 1.6; d <= 3.6; d += 0.5) {
+    if (isCave(Math.floor(c + 0.5 - g.x * d), Math.floor(r + 0.5 - g.z * d))) return Math.max(ROCK_FRONT_H, (d - 0.5) / 1.73);
+  }
+  return ROCK_H;
+}
+
+/**
+ * The drawn height of a rim rock (cell index): cut low between the avatar and the camera (cutsView), low as a FRONT rock when it would
+ * hide cave floor (clearHeight), else two blocks tall with a ragged top. g = ground direction from the view's target toward the camera.
  */
 export function rockHeight(run: DungeonRun, cell: number, ax: number, az: number, g: { x: number; z: number }): number {
   const cols = run.map.cols;
   const c = cell % cols;
   const r = Math.floor(cell / cols);
   if (cutsView(c, r, ax, az, g)) return ROCK_CUT_H;
-  const sx = Math.abs(g.x) > 0.2 ? Math.sign(g.x) : 0;
-  const sz = Math.abs(g.z) > 0.2 ? Math.sign(g.z) : 0;
-  if ((sx !== 0 && caveAt(run, c - sx, r)) || (sz !== 0 && caveAt(run, c, r - sz)) || (sx !== 0 && sz !== 0 && caveAt(run, c - sx, r - sz))) return ROCK_FRONT_H;
-  return ROCK_H * (0.86 + cellHash(cell, 21) * 0.28);
+  const h = clearHeight((cc, rr) => caveAt(run, cc, rr), c, r, g);
+  return h < ROCK_H ? h : ROCK_H * (0.86 + cellHash(cell, 21) * 0.28);
+}
+
+// ---------- M1 22 DEC: the whole cave you stand in shows, and rock fills the rest of the screen ----------
+
+/** How far (steps over the cave floor) the cave shows round the avatar, and how far on the way ahead is hinted (a dark flat patch). */
+export const VIEW_STEPS = 11;
+export const HINT_STEPS = 3;
+
+/** Adds every cave cell within VIEW_STEPS of the avatar, with the bedrock round it, to `into`; returns the hinted cells past that. */
+export function viewCells(run: DungeonRun, from: number, into: Set<number>): number[] {
+  const { cols, rows } = run.map;
+  const kinds = run.dig?.kinds ?? [];
+  const hint: number[] = [];
+  if (from < 0 || from >= kinds.length || kinds[from] === 'bedrock') return hint;
+  const done = new Set([from]);
+  let ring = [from];
+  for (let step = 0; ring.length > 0 && step <= VIEW_STEPS + HINT_STEPS; step++) {
+    const next: number[] = [];
+    for (const cell of ring) {
+      const c = cell % cols;
+      const r = Math.floor(cell / cols);
+      if (step > VIEW_STEPS) {
+        if (!into.has(cell)) hint.push(cell);
+      } else into.add(cell);
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (c + dc < 0 || r + dr < 0 || c + dc >= cols || r + dr >= rows) continue;
+          const n = (r + dr) * cols + c + dc;
+          if (kinds[n] === 'bedrock') {
+            if (step <= VIEW_STEPS) into.add(n);
+          } else if ((dr === 0 || dc === 0) && !done.has(n)) {
+            done.add(n);
+            next.push(n);
+          }
+        }
+      }
+    }
+    ring = next;
+  }
+  return hint;
+}
+
+/** Half axes (world units) of the rock mass round the avatar: across the screen and along the view (foreshortened by half). */
+export const MASS_ACROSS = 13;
+export const MASS_ALONG = 23;
+
+/**
+ * The rock mass: every cell round the avatar that is not drawn as cave or rim, also off the map, with its height: big lumps of 3 x 3 cells
+ * in three steps, never so tall that they hide shown floor. `taken(c, r)` = drawn already; `isCave` = shown cave.
+ */
+export function massCells(ax: number, az: number, g: { x: number; z: number }, taken: (c: number, r: number) => boolean, isCave: (c: number, r: number) => boolean): { c: number; r: number; h: number }[] {
+  const out: { c: number; r: number; h: number }[] = [];
+  const c0 = Math.floor(ax);
+  const r0 = Math.floor(az);
+  for (let r = r0 - MASS_ALONG; r <= r0 + MASS_ALONG; r++) {
+    for (let c = c0 - MASS_ALONG; c <= c0 + MASS_ALONG; c++) {
+      const dx = c - c0;
+      const dz = r - r0;
+      const along = (dx * g.x + dz * g.z) / MASS_ALONG;
+      const across = (dx * g.z - dz * g.x) / MASS_ACROSS;
+      if (along * along + across * across > 1 || taken(c, r)) continue;
+      const lump = cellHash((Math.floor(r / 3) + 40) * 200 + Math.floor((c + Math.floor(r / 3)) / 3) + 40, 27);
+      out.push({ c, r, h: Math.min(clearHeight(isCave, c, r, g), ROCK_H * (0.8 + Math.floor(lump * 3) * 0.11)) });
+    }
+  }
+  return out;
 }
 
 /** The side of a rim rock that faces cave (0 north r-1, 1 south r+1, 2 west c-1, 3 east c+1), the first found; -1 = none (a corner). */

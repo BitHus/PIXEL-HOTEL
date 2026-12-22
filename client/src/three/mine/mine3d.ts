@@ -52,6 +52,7 @@ import { MINE_FINDS_LINE } from '../crypt/entryLines.ts';
 import { tripCard, tripEntryLine, type TripCard } from '../core/tripCard3d.ts';
 import { mineBlockLook } from './mineLooks.ts';
 import { MineMap3d } from './mineMap3d.ts';
+import { mineBandAt } from './mineBand.ts';
 import { MineMobs3d } from './mineMobs3d.ts';
 import { createMoneyFly } from '../fx/moneyFly3d.ts';
 import { stepToward } from './mineReach.ts';
@@ -314,9 +315,11 @@ export function setupMine3d(h: Mine3dHooks) {
   const blockUnder = (s: Screen): number | null => {
     if (!run) return null;
     const hit = map.pick(rayAt(s));
-    if (hit !== null) return diggableCell(run, hit, fog.seen);
+    // M1 22 DEC: ore shown further off than the light reaches can be tapped too (the avatar walks there).
+    const shown = map.viewSeen(run, fog.seen, { x: disp.x / U, z: disp.y / U });
+    if (hit !== null) return diggableCell(run, hit, shown);
     const p = floorPx(s);
-    return p ? diggableCell(run, cellAtPx(run, p.x, p.y), fog.seen) : null;
+    return p ? diggableCell(run, cellAtPx(run, p.x, p.y), shown) : null;
   };
 
   function input(i: DungeonInput): void {
@@ -347,6 +350,7 @@ export function setupMine3d(h: Mine3dHooks) {
     fx.clear();
     finds.clear();
     pouches.clear();
+    lantern.color.set(hex(mineBandAt(r.floor).lantern));
     depthLook.set(r.floor, { x: r.map.spawn.x / U, z: r.map.spawn.y / U });
     hazardSeen.clear();
     announced.clear();
@@ -443,7 +447,7 @@ export function setupMine3d(h: Mine3dHooks) {
     }
     digWant = null;
     if (!r.dig?.kinds[w.cell] || r.status !== 'active') return;
-    const step = stepToward(r, fog.seen, r.player, w.cell);
+    const step = stepToward(r, map.viewSeen(r, fog.seen, { x: disp.x / U, z: disp.y / U }), r.player, w.cell);
     if (step !== null) {
       if (press?.kind === 'dig' && press.cell === w.cell) press.via = step;
       sendDig(step);
@@ -1138,7 +1142,8 @@ export function setupMine3d(h: Mine3dHooks) {
       const lightPx = digLightPxOf(r.player.skill);
       fog.update(r.map, disp, lightPx);
       const g = rig.ground();
-      map.refresh(r, fog.seen, fog.seen.size, { x: ax, z: az }, g);
+      const shown = map.viewSeen(r, fog.seen, { x: ax, z: az });
+      map.refresh(r, shown, shown.size, { x: ax, z: az }, g);
       const hint = ladderHintAfterGuardian(r); // a cave floor: the ladder hint; an old dig run: the portal hint
       map.setView(rig.camera.quaternion);
       map.update(dt, t, { x: ax, z: az }, hint?.near ?? 0);
@@ -1166,16 +1171,16 @@ export function setupMine3d(h: Mine3dHooks) {
       // MINE 10 Dec: dressing, ore twinkles, rare sightings, the cave-in drizzle and rockfall, then the effects move.
       const reduced = prefersReducedMotion();
       fx.setReduced(reduced);
-      dress.refresh(fog.seen);
+      dress.refresh(shown);
       dress.update(t, reduced);
-      cart.refresh(r, fog.seen, Math.floor(az) * r.map.cols + Math.floor(ax));
+      cart.refresh(r, shown, Math.floor(az) * r.map.cols + Math.floor(ax));
       const cartBeat = cart.update(dt, reduced);
       if (cartBeat === 'roll') fx.puff(cart.mesh.position.x, 0.1, cart.mesh.position.z, 6, 0.2);
       else if (cartBeat === 'gone') fx.sparkle(cart.mesh.position.x, 1.4, cart.mesh.position.z, hex('gold'), 14, 0.8);
       caveMoments(r, dt, ax, az);
       finds.refresh(r, fog.seen, (cell) => map.nodeTop(cell));
       finds.update(dt, t, reduced);
-      pouches.update(r, t, fog.seen, reduced);
+      pouches.update(r, t, shown, reduced);
       depthLook.face(rig.camera);
       fx.setView(rig.camera.quaternion);
       fx.update(dt, t, { x: ax, z: az });

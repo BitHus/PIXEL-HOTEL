@@ -236,7 +236,10 @@ export class MineMobs3d {
       v.tell.update(v.root.visible ? e.windupMs : 0, t);
       if (e.id === gid) this.drawGuardian(v, run.dig!.guardian!.phase, t);
       if (v.mob) {
+        const inLight = v.root.visible;
         v.mob.update(livePose(t, windupProgressOf(run, e), t - v.hitAt, speed, e.dazedMs));
+        // M1 22 DEC: the model's own update shows it again (createMob.ts); an enemy out of the light stays hidden.
+        v.root.visible = inLight && v.root.visible;
         continue;
       }
       // The wind-up flashes white (the tell to step away); a hit squashes it.
