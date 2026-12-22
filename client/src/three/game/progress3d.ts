@@ -49,6 +49,7 @@ import { showMade } from '../../ui/packBoxes.ts';
 import { madeMoment } from '../../ui/packBoxesPlan.ts';
 import { gainIconUrl } from '../../ui/itemIcon.ts';
 import { decorateAway, decorateLine, decoratePhase, decorateTarget, decorPieceInBag, tavernPieceCount } from './decorateTarget.ts';
+import { createGuideWay } from '../square/townWay.ts';
 import { SERVE_FIRST_LINE, cellarReturn, cheerWord, guideCovered, guideTeaching, type CookGarden, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, type CookPhase, panelMarkSelectors, recoverCookStep, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
 import { hudColumnLeft, PEEK_IDLE, peekEase, peekSafeRect, peekShift, peekStep, peekZoom, peekZoomDoor } from './guidePeek.ts';
 import { type FirstGuestView, firstGuestHint } from './firstGuestWait.ts';
@@ -820,6 +821,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   let v2WallId: string | null = null;
   let v2Dish = false;
   let v2Garden: CookGarden = null;
+  const guideWay = createGuideWay();
   /** OW-2: the stove batches (polled), for the cook step's phase line (guideFocus.ts cookPhase). */
   let v2Cooks: TavernView['cooks'] = [];
   // W8 "YOUR LAND" + FCC2 DEED MOMENT: is the avatar on the player's OWN land (the claim, not the wilds)? Rule: shared/src/landDeed.ts.
@@ -1105,7 +1107,9 @@ export function setupProgress3d(h: Progress3dHooks) {
     v2ServeFirst = sf.on;
     v2ServeFirstAt = sf.lastAt;
     // The travel line (garden door, square) would win over SERVE FIRST on the card: it waits while a guest can be served first.
-    v2Card.setSquare(inRealm && garden ? null : v2ServeFirst && leaveWait ? null : (there?.line ?? null));
+    // 22 Dec THE WAY IN WORDS (square/townWay.ts): on the square the line names the fountain while it stands between you and your tavern.
+    const travelLine = guideWay(there?.line ?? null, there?.pin ?? null, onSquare, { col: h.avatar().x, row: h.avatar().z });
+    v2Card.setSquare(inRealm && garden ? null : v2ServeFirst && leaveWait ? null : travelLine);
     // T13C-2: away from the tavern a piece waiting in the bag says go inside (it only goes up there).
     const decNow = !v2ServeFirst && decPh !== null && (ghost !== null || inTavernNow || decorateAway(decPh, inTavernNow)) ? decorateLine(decPh, inTavernNow || ghost !== null) : null;
     // OW-2: in the tavern the cook step names the press of its phase (Cook at the stove / it cooks, N s / take the dish / the hatch).

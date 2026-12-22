@@ -96,7 +96,7 @@ export function setupTryNext3d(h: TryNext3dHooks) {
       if (worldsPanel() === 'townMap') return panels.show('townMap');
       // T14-2: the Seed Barrow stands on the castle square, out of the tavern's front door.
       panels.close();
-      toast("Leave through the front door of your tavern. Buy seeds at the Seed Barrow in the castle square.");
+      toast("Leave through the front door of your tavern. Buy seeds at the Seed Barrow on the castle square: the green seed sack sign by the notice board.");
     } else if (g.go === 'forge') window.dispatchEvent(new CustomEvent('forge-open')); // T13B-7: the Workshop on its Forge tab (progress3d.ts)
     else panels.show(g.go);
   };

@@ -93,7 +93,7 @@ export type CookPhase = 'start' | 'cooking' | 'ready' | 'stock';
 /** Seeds stay in the bag until chosen. Only a selected seed with the drawer
  * closed is ready to plant. Never put it in a slot on the player's behalf. */
 export function turnipPrompt(bag: { count: number; held: boolean; open: boolean }, slotVisible: boolean, filtered: boolean) {
-  if (bag.count < 1) return { aim: 'none', line: 'Buy turnip seeds at the Seed Barrow' } as const;
+  if (bag.count < 1) return { aim: 'none', line: 'Buy turnip seeds: Seed Barrow, green sign' } as const;
   if (bag.held) return bag.open ? { aim: 'bag', line: 'Tap the bag button to close your bag' } as const : null;
   if (bag.open && filtered) return { aim: 'search', line: 'Clear the search to see turnip seeds' } as const;
   if (bag.open) return { aim: 'cell', line: 'Tap the turnip seeds in your bag' } as const;

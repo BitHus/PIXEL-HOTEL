@@ -13,9 +13,11 @@
 // dot); the label rule runs on the stage's size, so a bigger stage shows more stall words. Desktop opens at the whole town (zoom 1).
 // TOWN MAP ZOOM (owner 4 Dec): the words and pins follow the zoom (townMapView.ts townZoomLook: a clamped font, stage CSS variables, the
 // label rule re-run with the zoomed sizes) and the level of detail caps the stall words (the opening overview: only the key places).
+// TOWN LIST (22 Dec, vault 'De weg vinden' action 4): every place as a row too (the same tap as its pin, the way there in words: townWay.ts).
+// A wide window shows the list beside the board; a narrower one swaps board and list with the List / Map button in the tool row.
 import {
   exitLegend, exitText, houseTipBox, isCarnivalExit, readingMs, townBoardLayout, townExits, townFestivalMarks, townHere, townMap, townPct, type Point, type ShopSign, type TownBuildingView,
-  isPaletteName, paletteColor, STALLS, type StallId,
+  isPaletteName, paletteColor, STALLS, stallWares, BUILD_CELL, type StallId,
   stormBottleProgress, weeklyBeachOffer, type FestivalStall, type SeenMap, type TownExitView, type TownFestivalMarks, type TownPin,
 } from '@pixel-hotel/shared';
 import { eventTopLineFor } from '../game/eventTop.ts';
@@ -26,6 +28,7 @@ import { guidePin } from '../game/guidePin.ts';
 import { squareFestival } from './squareFestival3d.ts';
 import { emblemGrid, STALL_EMBLEMS } from './stallEmblems.ts';
 import { labelShift, slideClear, type TownZoomLook, type ViewBox, townFillZoom, townOpenScroll, townZoomLook } from './townMapView.ts';
+import { townRows, type TownRow } from './townWay.ts';
 import './townMap3d.css';
 import { TRAVEL_SHEET_TITLE, travelTabStrip, travelTabsShown } from '../game/travelTabs.ts';
 import { mapArtImg } from '../game/mapArt.ts';
@@ -241,10 +244,27 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   let legendSet = false;
   // The tool row under the board (never over the map): zoom out, zoom in, find me, then the hint.
   const tools = el('div', 'tw-tools');
-  tools.append(zOut, zIn, zMe, note);
+  // TOWN LIST: the rows, and the button that swaps them with the board where there is no room for both (the choice stays while the page is open).
+  const list = el('div', 'tw-list');
+  list.setAttribute('role', 'group');
+  list.setAttribute('aria-label', 'Places in town');
+  const swap = zoomBtn('tw-swap', 'List', 'Show every place as a list');
+  let listOn = false;
+  const showList = (on: boolean): void => {
+    listOn = on;
+    shell.body.classList.toggle('tw-list-on', on);
+    swap.textContent = on ? 'Map' : 'List';
+    swap.title = on ? 'Show the town map' : 'Show every place as a list';
+    swap.setAttribute('aria-label', swap.title);
+  };
+  swap.addEventListener('click', () => {
+    showList(!listOn);
+    if (!listOn) sizeStage(); // the board was not laid out while the list stood in its place
+  });
+  tools.append(zOut, zIn, zMe, swap, note);
   const routes = el('div', 'tw-routes');
   routes.append(beach);
-  shell.body.append(sheetTabs.el, board, tools, legend, routes);
+  shell.body.append(sheetTabs.el, board, list, tools, legend, routes);
 
   let pinEls: HTMLButtonElement[] = [];
   /** The town's width / height in cells (the stage keeps it). */
@@ -350,6 +370,9 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     const vy = scroller.scrollTop - stage.offsetTop;
     const vw = scroller.clientWidth;
     const vh = scroller.clientHeight;
+    const marks = [...lay.pins, ...lay.exits].map((p) => ({ x: p.x - SLIDE_OBSTACLE_R, y: p.y - SLIDE_OBSTACLE_R, w: 2 * SLIDE_OBSTACLE_R, h: 2 * SLIDE_OBSTACLE_R }));
+    // 22 Dec: nor on another word ('Midwinter stall' lay under 'Chip & Chisel' at 360 wide). Words already seen here count where they stand now.
+    const words = lay.labels.map((l) => ({ x: l.x, y: l.y, w: l.w, h: l.h }));
     lay.labels.forEach((l, i) => {
       const e = labels.children[i] as HTMLElement | undefined;
       if (!e) return;
@@ -361,9 +384,10 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
       let sy = dy;
       if (!away && (dx !== 0 || dy !== 0)) {
         // T19-3: the slide must not land on a pin or an arrow (the hotel's word hid its own pin at 360 wide).
-        const clear = slideClear({ x: l.x, y: l.y, w: l.w, h: l.h }, dx, dy, { x: vx, y: vy, w: vw, h: vh }, [...lay.pins, ...lay.exits].map((p) => ({ x: p.x - SLIDE_OBSTACLE_R, y: p.y - SLIDE_OBSTACLE_R, w: 2 * SLIDE_OBSTACLE_R, h: 2 * SLIDE_OBSTACLE_R })));
+        const clear = slideClear({ x: l.x, y: l.y, w: l.w, h: l.h }, dx, dy, { x: vx, y: vy, w: vw, h: vh }, [...marks, ...words.filter((_, j) => j !== i)]);
         if (clear) { sx = clear.dx; sy = clear.dy; } else away = true;
       }
+      words[i] = away ? { x: -1e6, y: -1e6, w: 0, h: 0 } : { x: l.x + sx, y: l.y + sy, w: l.w, h: l.h };
       const t = away || (sx === 0 && sy === 0) ? '' : `translate(${sx}px, ${sy}px)`;
       if (e.style.transform !== t) e.style.transform = t;
       const vis = away ? 'hidden' : '';
@@ -610,9 +634,8 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     return url;
   };
 
-  const pinButton = (p: TownPin): HTMLButtonElement => {
-    const b = el('button', `tw-pin pin-${p.id} kind-${p.kind}`);
-    b.type = 'button';
+  /** A pin's drawn mark (the board and the list show the same one). */
+  const pinDot = (p: TownPin): HTMLElement => {
     const dot = el('span', 'tw-dot');
     dot.setAttribute('aria-hidden', 'true');
     const def = p.kind === 'stall' && p.stall ? STALLS.find((x) => x.id === p.stall) : undefined;
@@ -623,9 +646,16 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
       dot.style.backgroundImage = `url(${url})`;
       if (isPaletteName(def.awning)) dot.style.borderColor = paletteColor(def.awning);
     }
-    b.append(dot);
-    // BIG-ALL-6: the event stall's pin says the event's top line (days left, tickets, pieces in reach) once the card has looked.
-    const sub = (p.event ? eventTopLineFor(p.event) : undefined) || p.sub;
+    return dot;
+  };
+  /** BIG-ALL-6: the event stall's pin says the event's top line (days left, tickets, pieces in reach) once the card has looked. */
+  const pinSub = (p: TownPin): string => (p.event ? eventTopLineFor(p.event) : undefined) || p.sub;
+
+  const pinButton = (p: TownPin): HTMLButtonElement => {
+    const b = el('button', `tw-pin pin-${p.id} kind-${p.kind}`);
+    b.type = 'button';
+    b.append(pinDot(p));
+    const sub = pinSub(p);
     b.title = `${p.name}: ${sub}`;
     b.setAttribute('aria-label', `${p.name}. ${sub}`);
     if (p.id === 'tavern' && guidePin() === 'tavern') b.classList.add('g2-hl');
@@ -643,6 +673,25 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     b.title = exitText(e);
     b.setAttribute('aria-label', e.open ? `${e.label}: walk there` : `${e.label}: a road for later`);
     b.addEventListener('click', () => h.goExit(e.id));
+    return b;
+  };
+
+  /** TOWN LIST: one row = the pin's (or the arrow's) own mark, the name, what is there and the way in words. The tap is the pin's own tap. */
+  const listRow = (r: TownRow): HTMLButtonElement => {
+    const id = r.kind === 'pin' ? r.pin.id : `exit-${r.exit.id}`;
+    const b = el('button', `tw-row row-${id}`);
+    b.type = 'button';
+    const mark = el('span', `tw-row-mark${r.kind === 'pin' ? ` tw-pin kind-${r.pin.kind}` : ` tw-exit${isCarnivalExit(r.exit) ? ' fair' : ''}`}`);
+    mark.setAttribute('aria-hidden', 'true');
+    mark.append(r.kind === 'pin' ? pinDot(r.pin) : el('span', 'tw-arrow', ARROW[r.exit.dir]));
+    const text = el('span', 'tw-row-text');
+    const sub = r.kind === 'exit' ? '' : r.pin.stall ? stallWares(r.pin.stall) : pinSub(r.pin);
+    text.append(el('span', 'tw-row-name', r.kind === 'pin' ? r.pin.name : r.exit.label));
+    if (sub && r.kind === 'pin' && r.pin.kind !== 'fountain') text.append(el('span', 'tw-row-sub', sub));
+    text.append(el('span', 'tw-row-way', r.way));
+    b.append(mark, text);
+    if (id === 'tavern' && guidePin() === 'tavern') b.classList.add('g2-hl');
+    b.addEventListener('click', () => (r.kind === 'pin' ? h.goPin(r.pin) : h.goExit(r.exit.id)));
     return b;
   };
 
@@ -718,6 +767,9 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     hideTip();
     pinEls = v.pins.map(pinButton);
     exitEls = exits.map(exitButton);
+    const at = h.me();
+    list.replaceChildren(...townRows({ col: at.x / BUILD_CELL, row: at.y / BUILD_CELL }, v.pins, exits).map(listRow));
+    list.scrollTop = 0;
     board.classList.toggle('festival', fest !== null);
     board.classList.toggle('snow', fest?.snow === true);
     // Order = who wins a shared spot: houses under everything, then the arrows, the pins, the words, the avatar's dot, the tooltip.
