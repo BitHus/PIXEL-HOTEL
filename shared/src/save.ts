@@ -498,6 +498,9 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // 68 -> 69 (RB7 SEVENFOLD + RB6 DOWSING LANTERN, 20 Dec): no shape change. One block (sevenfold, no seed) and one plain bag item
   // (dowsing_lantern): an older build would drop the block (OLD CLIENT GUARD, saveIds.test.ts).
   68: (state) => state,
+  // 69 -> 70 (R22-PLACE THE WOODLAND, 22 Dec): new optional GameState.woods (used trees, rocks and patches, woods.ts). Missing = never been
+  // there, so an older save needs nothing filled in (filling it would count the staged step as used). No new repair ids.
+  69: (state) => state,
   // 45 -> 46 (ROOM DROPS, owner 30 Nov): rooms keep ground items (Room.drops, roomDrops.ts). Every room starts with none.
   45: (state) => {
     if (!isObject(state) || !Array.isArray(state.rooms)) return state;

@@ -1,7 +1,7 @@
 // R22-PLACE THE WOODLAND (owner 22 Dec: "town, forest, paths, style"): winding paths, a river with a stone bridge, dense forest. A DATA ROOM
 // like the castle square (negative id, never saved). You chop its trees, break its rocks, pick its berries, mushrooms and herbs, and fish
 // in the river, with the tools and items the game already has: wood and tree finds as at the lake, coal and ore, the wild patches of the land.
-// Nothing here pays gems. What was used rests in GameState.woods (optional like `events`: no SAVE bump) and grows back in real time.
+// Nothing here pays gems. What was used rests in GameState.woods (optional, SAVE 70) and grows back in real time.
 // Pure: the time and the rng are passed in; every item goes through applyChange (ledger 'chop' / 'pickup'). The look is client three/woods/.
 import data from '../data/woods.json';
 import { AXE_COOLDOWN_MS, BUILD_CELL, TREE_HITS } from './config.ts';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SAVE_VERSION, craft, createNewPlayer, getRecipe, readSave, toSaveText } from './index.ts';
+import { SAVE_VERSION, WOODS_NODES, craft, createNewPlayer, getRecipe, readSave, toSaveText } from './index.ts';
 import { idsFingerprint, repairKnownIds } from './saveIds.ts';
 
 /**
@@ -22,7 +22,10 @@ const KNOWN_IDS_AT: Record<number, string> = {
   67: '917:f218eb34', // + RB2 / RB5 JEWEL BLOCKS: 6 blocks (cinderheart, tarnwater, fernlight, honeyknot, sunvault, stillfrost), no seeds
   68: '918:1902055d', // + RB4 JEWEL PLINTH: 1 furniture type (jewel_plinth)
   69: '919:e4d8ce9a', // + RB7 SEVENFOLD: 1 block (sevenfold), no seed (RB6 dowsing_lantern is a plain bag item: not a repair id)
+  70: '919:e4d8ce9a', // R22-PLACE THE WOODLAND: a shape bump (GameState.woods), no new ids
 };
+/** Bumps for a changed GameState shape only: these repeat the id list of the version before them. */
+const SHAPE_ONLY = [70];
 
 describe('old client guard', () => {
   it('the ids save repair keeps are pinned for this SAVE_VERSION (a new id needs a bump)', () => {
@@ -31,7 +34,8 @@ describe('old client guard', () => {
   });
 
   it('a version line is never reused: every pinned version has its own list', () => {
-    const lines = Object.values(KNOWN_IDS_AT);
+    for (const v of SHAPE_ONLY) expect(KNOWN_IDS_AT[v], `SAVE ${v}`).toBe(KNOWN_IDS_AT[v - 1]);
+    const lines = Object.entries(KNOWN_IDS_AT).filter(([v]) => !SHAPE_ONLY.includes(Number(v))).map(([, ids]) => ids);
     expect(new Set(lines).size).toBe(lines.length);
     expect(Math.max(...Object.keys(KNOWN_IDS_AT).map(Number))).toBe(SAVE_VERSION);
   });
@@ -248,5 +252,29 @@ describe('RB7 SEVENFOLD save', () => {
     expect(r.ok && r.migrated).toBe(true);
     if (!r.ok) return;
     expect(r.state).toEqual(s);
+  });
+});
+
+describe('R22-PLACE THE WOODLAND save (69 -> 70)', () => {
+  const loadAt = (version: number, s: ReturnType<typeof createNewPlayer>) => {
+    const file = JSON.parse(toSaveText(s, 2_000)) as { version: number };
+    file.version = version;
+    return readSave(JSON.stringify(file));
+  };
+  it('a SAVE 69 save loads at 70 unchanged and has not been in the wood', () => {
+    const s = createNewPlayer(undefined, 1_000);
+    const r = loadAt(69, s);
+    expect(r.ok && r.migrated).toBe(true);
+    expect(r.ok && r.dropped).toBe(0);
+    if (!r.ok) return;
+    expect(r.state).toEqual(s);
+    expect(r.state.woods).toBeUndefined();
+  });
+  it('used trees and patches survive a save and load, from a 69 test save too', () => {
+    const s = { ...createNewPlayer(undefined, 1_000), woods: { nodes: { [WOODS_NODES[0]!.id]: { hits: 2 }, [WOODS_NODES[1]!.id]: { at: 1_500 } }, readyAt: 1_600 } };
+    for (const v of [69, SAVE_VERSION]) {
+      const r = loadAt(v, s);
+      expect(r.ok && r.state.woods, `from ${v}`).toEqual(s.woods);
+    }
   });
 });

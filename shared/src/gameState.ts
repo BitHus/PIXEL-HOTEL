@@ -43,7 +43,7 @@ export interface GameState {
   realm: RealmState;
   /** EV3-1 (optional, no SAVE bump): progress in seasonal events (events/midwinter.ts). Missing = nothing done yet. */
   events?: EventsState;
-  /** R22-PLACE THE WOODLAND (optional, no SAVE bump): its used trees, rocks and patches (woods.ts). Missing = never been there. */
+  /** R22-PLACE THE WOODLAND (optional, SAVE 70): its used trees, rocks and patches (woods.ts). Missing = never been there. */
   woods?: WoodsState;
 }
 
