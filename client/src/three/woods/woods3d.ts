@@ -13,6 +13,7 @@ import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { YAW } from '../core/facing.ts';
+import { readEffects } from '../core/particles3d.ts';
 import { createDoorWatch, OUT_DOWN, type DoorHere } from '../game/doorIntent.ts';
 import type { Lake3d } from '../game/lakePlay3d.ts';
 import type { Place3d } from '../game/places3d.ts';
@@ -20,6 +21,7 @@ import { lacksTool, offerTool } from '../game/toolTake3d.ts';
 import { createPublicGuard } from '../hotel/publicGuard.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { waitImpact } from '../people/strike.ts';
+import { createSnowfall3d } from '../realm/snowfall3d.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { registerShapeWorld } from '../world.ts';
 import { RIVER_Y } from './woodsLand.ts';
@@ -51,9 +53,11 @@ const yawTo = (a: Point, b: Point): number => Math.atan2(b.x - a.x, b.y - a.y);
 
 export function setupWoods3d(h: Woods3dHooks) {
   const { api, toast, view, me } = h;
-  registerShapeWorld('woodland', buildWoodsWorld);
+  registerShapeWorld('woodland', (room) => buildWoodsWorld(room));
   const guard = createPublicGuard(api);
   let nodes: WoodsNodes3d | null = null;
+  /** Falling snow while the town has it (Effects Full, motion not reduced). */
+  let snow: ReturnType<typeof createSnowfall3d> | null = null;
   /** Counts visits and casts, so an answer that comes late is dropped. */
   let visit = 0;
   let castGen = 0;
@@ -208,6 +212,7 @@ export function setupWoods3d(h: Woods3dHooks) {
       hold.tick();
       nodes.update(dt * 1000);
       const p = me.c.root.position;
+      snow?.update(dt, t, { x: p.x, y: 0, z: p.z });
       h.sunFollow?.({ x: p.x, z: p.z });
       woodsView3d()?.uniforms.uMe.value.set(p.x, p.y + 0.62, p.z);
       const pond = h.pond();
@@ -227,6 +232,8 @@ export function setupWoods3d(h: Woods3dHooks) {
       watch.reset();
       nodes?.dispose();
       nodes = null;
+      snow?.dispose();
+      snow = null;
       if (toolUntil) me.c.hold(null);
       toolUntil = 0;
       h.sunFollow?.(null);
@@ -246,6 +253,10 @@ export function setupWoods3d(h: Woods3dHooks) {
     const world = woodsView3d();
     if (!world) return false;
     nodes = createWoodsNodes(world);
+    if (world.dress.snow) {
+      snow = createSnowfall3d((world.group.parent ?? world.group) as THREE.Scene);
+      snow.setOn(readEffects() === 'full' && !prefersReducedMotion());
+    }
     world.uniforms.uMe.value.set(at.x / 32, 0.62, at.y / 32);
     nodes.set(await api.woodsVisit(true));
     me.c.face(from === 'land' ? YAW.left : YAW.up);
