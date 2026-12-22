@@ -35,6 +35,10 @@ export function shadowOpacity(distance: number): number {
   return 0.2 + 0.35 * (1 - clamp01((distance - SHADOW_NEAR) / (SHADOW_FAR - SHADOW_NEAR)));
 }
 
+/** F1 (22 Dec): the hooked fish's shadow is darker and a bit bigger than the waiting one: it is what the player watches. */
+export const REEL_SHADOW_OPACITY = 0.72;
+export const REEL_SHADOW_K = 1.25;
+
 /** The shadow length (world units) of a catch: from its cm (a 10 cm minnow is small, a 150 cm sturgeon big); a thing (cm null) a blob. */
 export function shadowLength(cm: number | null): number {
   if (cm === null) return 0.4;

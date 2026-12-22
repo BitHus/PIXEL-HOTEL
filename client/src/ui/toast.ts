@@ -12,6 +12,7 @@ import { moneyWords } from './moneyWord.ts';
 import { pixelIcon, type IconName } from './pixelIcons.ts';
 import { TOAST_HOLD_MS, TOAST_RECHECK_MS, placeClear, type Rect } from './layers.ts';
 import { guardOver, heldNow, watchHeld } from './pressGuard.ts';
+import { holdPush, onToastHold, toastsHeld, type HeldToast } from './toastHold.ts';
 import { toastDropped, type ToastSource } from './toastSource.ts';
 
 /** The banner's look from its words (a pure view choice: the text is all the caller gives). good = gold edge, warn = crimson edge. */
@@ -248,8 +249,30 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
     new MutationObserver(() => { if (box.hidden) stopPlacing(); }).observe(box, { attributes: true, attributeFilter: ['hidden'] });
   }
   let currentParts: readonly ToastPart[] | null = null;
+  // F2 (toastHold.ts): lines that came while a catch card was up; they show one by one once it closed.
+  let waiting: HeldToast<Parameters<Toast>>[] = [];
+  let drainTimer = 0;
+  const drain = (): void => {
+    window.clearTimeout(drainTimer);
+    if (toastsHeld() || waiting.length === 0) return;
+    if (box.hidden) {
+      const [next, ...rest] = waiting;
+      waiting = rest;
+      show(...next!.item);
+    }
+    if (waiting.length > 0) drainTimer = window.setTimeout(drain, 250);
+  };
+  onToastHold((held) => {
+    if (!held) return drain();
+    window.clearTimeout(drainTimer);
+    if (!box.hidden) hide();
+  });
   const show: Toast = (input, action, source) => {
     if (source !== undefined && toastDropped(source, sceneOf(parent))) return;
+    if (toastsHeld()) {
+      waiting = holdPush(waiting, { key: toastPlain(input), hasAction: action !== undefined, item: [input, action, source] });
+      return;
+    }
     currentParts = typeof input === 'string' || action ? null : input;
     window.clearTimeout(guardTimer);
     guardAt = null;
@@ -352,6 +375,7 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
     tryPlace();
   };
   show.clear = (only) => {
+    if (only === undefined) waiting = [];
     if (only !== undefined && currentParts !== only) return;
     currentParts = null;
     window.clearTimeout(showTimer);

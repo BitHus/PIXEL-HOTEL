@@ -1,15 +1,18 @@
-// Catch showcase (owner 30 Nov): a banked fish is held up above the avatar as a small chunky 3D model,
-// spinning slowly, with a card (name in the rank style, length, weight, rank). Never blocks input
-// (the card ignores the pointer; any tap just ends it early). Ultra rare and legendary get a sparkle
-// burst and stay longer. One shared group, reused for every catch.
+// Catch showcase (owner 30 Nov; F2 22 Dec: THE CATCH IS ONE MOMENT): the fish flies in, the avatar holds it up over the head, side to the
+// camera, and ONE card at the bottom says it all: the fish's picture in a rank frame, name, stars, size, the Book line and the cook line,
+// with 'Cast again' big at the bottom and 'To tavern' small in the card's top corner, away from the reeling thumb. The buttons are dead
+// until the thumb is up and quiet (pressGuard.ts); every other toast waits until the card is gone (toastHold.ts). A tap beside the card
+// ends it and goes to the game. Rare and up: glow, sparks and a longer stay. One shared group, reused for every catch.
 
 import * as THREE from 'three';
-import { PALETTE, PALETTE_NAMES, RANK_COLORS, RANK_NAMES, fishWeightG, formatWeight, getCatchType, paletteColor, readingMs, type PaletteName, type Rank } from '@pixel-hotel/shared';
+import { PALETTE, PALETTE_NAMES, RANK_COLORS, RANK_NAMES, type MaterialId, fishWeightG, formatWeight, getCatchType, paletteColor, readingMs, type PaletteName, type Rank } from '@pixel-hotel/shared';
 import { C as CHARM, withCharmDetail } from '../fx/charmGeo.ts';
 import { fishCharmParts } from '../fx/fishCharms3d.ts';
 import { starText } from '../outdoors/fishShowCatch3d.ts';
 import { hintLine } from '../../ui/hintLine.ts';
-import './catchShow3d.css';
+import { materialIconUrl } from '../../ui/itemIcon.ts';
+import { guardOver, heldNow, watchHeld } from '../../ui/pressGuard.ts';
+import { holdToasts } from '../../ui/toastHold.ts';
 
 export interface CatchInfo {
   id: string;
@@ -25,14 +28,27 @@ export interface CatchInfo {
   stars?: number;
   /** D14: how long the card and the held-up fish stay at least (ms; the avatar holds it up that long). */
   holdMs?: number;
+  /** F2: one more small line (the three casts tally). */
+  note?: string;
+  /** F2: the card and the held fish wait this long (the fish is still in the air). */
+  delayMs?: number;
+  /** F2: the two ways on; absent = no such button. */
+  again?: () => void;
+  tavern?: () => void;
+  /** F2: the fish is in the hands (true) / the card closed (false). */
+  held?: (on: boolean) => void;
 }
+/** F2: the buttons listen this long after the thumb is up ('Cast again'; 'To tavern' leaves the place, so it waits longer). */
+export const AGAIN_GUARD_MS = 400;
+export const TAVERN_GUARD_MS = 700;
 
-const SHOW_MS = 2500;
-const BIG_MS = 4000;
 const SPARKS = 14;
+/** F2: the held fish is this much bigger than the 30 Nov one (it is the picture now). */
+const HELD_K = 1.3;
 /** FISHING 10 Dec (rare things must look rare): sparks and stay per rank; rare gets a small burst, ultra rare a full one, legendary the banner too. */
 const RANK_SPARKS: Record<Rank, number> = { common: 0, rare: 6, ultra_rare: 12, legendary: SPARKS };
-const RANK_MS: Record<Rank, number> = { common: SHOW_MS, rare: 3000, ultra_rare: 3600, legendary: BIG_MS };
+/** F2: the card has buttons, so it stays long enough to read and choose; a tap beside it ends it at once. */
+export const RANK_MS: Record<Rank, number> = { common: 6000, rare: 7500, ultra_rare: 9500, legendary: 12000 };
 
 const pal = (n: string | undefined, fallback: PaletteName): PaletteName => (n && PALETTE_NAMES.includes(n as PaletteName) ? (n as PaletteName) : fallback);
 
@@ -66,7 +82,7 @@ function fishMat(c: string, flat: boolean): THREE.Material {
   return m;
 }
 
-export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; anchor: () => THREE.Vector3 }) {
+export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; anchor: () => THREE.Vector3; /** The top of the avatar's head (world y). */ headTop: () => number }) {
   const root = new THREE.Group();
   root.visible = false;
   h.scene.add(root);
@@ -78,6 +94,14 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
   let life = 0;
   let burst = 0;
   let sparkMat: THREE.MeshBasicMaterial | null = null;
+  let now: CatchInfo | null = null;
+  /** The buttons still asleep, with their quiet time; and when the card came up (performance.now()). */
+  let asleep: { b: HTMLButtonElement; quietMs: number }[] = [];
+  let upAt = 0;
+  /** Where the angler stood then: walking off (keys, stick, any place) ends the moment. */
+  const stood = new THREE.Vector3();
+  const holder = {};
+  watchHeld();
 
   const clear = (): void => {
     if (fishObj) {
@@ -93,26 +117,86 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
     sparkMat = null;
     card?.remove();
     card = null;
+    asleep = [];
     root.visible = false;
     life = 0;
+    h.ui.classList.remove('catch-on');
+    holdToasts(holder, false);
+    const was = now;
+    now = null;
+    was?.held?.(false);
   };
 
-  const onTap = (): void => {
-    if (life > 0 && age > 400) age = Math.max(age, life - 250);
+  // A tap beside the card ends it and stays a game tap (cast there, walk there); on the card only its buttons act.
+  const onTap = (e: Event): void => {
+    if (life <= 0 || age <= AGAIN_GUARD_MS || (e.target instanceof Element && card?.contains(e.target))) return;
+    age = Math.max(age, life - 250);
+  };
+  const onKey = (e: KeyboardEvent): void => {
+    if (life > 0 && age > 0 && e.key === 'Escape') age = Math.max(age, life - 250);
   };
   window.addEventListener('pointerdown', onTap, { capture: true, passive: true });
+  window.addEventListener('keydown', onKey);
+
+  const line = (cls: string, words: string): HTMLElement => {
+    const el = document.createElement('div');
+    el.className = cls;
+    el.textContent = words;
+    return el;
+  };
+  const button = (cls: string, words: string, quietMs: number, run: () => void): HTMLButtonElement => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `btn ${cls} toast-wait`;
+    b.textContent = words;
+    b.setAttribute('aria-disabled', 'true');
+    let pressOk = false;
+    const awake = (): boolean => !asleep.some((x) => x.b === b);
+    b.addEventListener('pointerdown', () => (pressOk = awake()));
+    b.addEventListener('click', (e) => {
+      if (!awake() || (!pressOk && e.detail !== 0)) return; // detail 0 = the keyboard
+      clear();
+      run();
+    });
+    asleep.push({ b, quietMs });
+    return b;
+  };
+  /** The card and the fish come up (after the leap). */
+  const reveal = (): void => {
+    if (!now || !card) return;
+    root.visible = true;
+    h.ui.appendChild(card);
+    upAt = performance.now();
+    stood.copy(h.anchor());
+    now.held?.(true);
+  };
 
   return {
+    /** A catch is on show or on its way to the hands. */
+    get busy(): boolean {
+      return life > 0;
+    },
+    /** Still the reeling thumb's moment: presses do nothing yet. */
+    get quiet(): boolean {
+      return life > 0 && age < AGAIN_GUARD_MS;
+    },
+    /** Ends the card at once (a new cast, a walk away). */
+    close(): void {
+      if (life > 0) clear();
+    },
     show(c: CatchInfo): (recipe: string, lead?: string) => void {
       clear();
+      now = c;
       const type = getCatchType(c.id);
       const big = c.rank === 'legendary';
       const rankHex = PALETTE[RANK_COLORS[c.rank]] ?? '#ffffff';
-      fishObj = buildFish3d(c.id, type.icon.colors);
-      const len = c.cm ?? type.minCm ?? 20;
-      const sc = Math.max(0.45, Math.min(1.1, 0.4 + len / 150)) * (big ? 1.15 : 1);
-      fishObj.scale.setScalar(sc);
-      root.add(fishObj);
+      // Only a fish is held up; a boot or a bottle is on the card alone (its model would be a fish silhouette).
+      if (type.kind === 'fish') {
+        fishObj = buildFish3d(c.id, type.icon.colors);
+        const len = c.cm ?? type.minCm ?? 20;
+        fishObj.scale.setScalar(Math.max(0.5, Math.min(1.1, 0.42 + len / 150)) * (big ? 1.15 : 1) * HELD_K);
+        root.add(fishObj);
+      }
       const nSparks = RANK_SPARKS[c.rank];
       if (nSparks > 0) {
         sparkMat = new THREE.MeshBasicMaterial({ color: rankHex });
@@ -126,84 +210,79 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
       }
       const w = c.cm !== null ? fishWeightG(c.id, c.cm) : null;
       const el = document.createElement('div');
-      el.className = `catch-show rk-card-${c.rank}${big ? ' big' : ''}${c.record ? ' record' : ''}`;
+      el.className = `ui-panel catch-show rk-card-${c.rank}${big ? ' big' : ''}${c.record ? ' record' : ''}`;
       el.style.setProperty('--rank-color', rankHex);
-      const rk = document.createElement('div');
-      rk.className = `catch-rank rk-${c.rank}`;
-      rk.textContent = `${RANK_NAMES[c.rank]}${c.recordKind === 'first' ? ' - first catch!' : c.record ? ' - new record!' : ''}`;
-      const nm = document.createElement('div');
-      nm.className = `catch-name rk-${c.rank}`;
-      nm.textContent = type.name;
-      const st = document.createElement('div');
-      st.className = 'catch-stats';
-      st.textContent = [c.cm !== null ? `${c.cm} cm` : '', w !== null ? formatWeight(w) : ''].filter(Boolean).join(' · ');
+      el.setAttribute('role', 'status');
+      const pic = document.createElement('div');
+      pic.className = 'catch-pic';
+      const img = document.createElement('img');
+      img.src = materialIconUrl(c.id as MaterialId, c.rank);
+      img.alt = '';
+      pic.append(img);
+      const words = document.createElement('div');
+      words.className = 'catch-words';
+      const st = line('catch-stats', [c.cm !== null ? `${c.cm} cm` : '', w !== null ? formatWeight(w) : ''].filter(Boolean).join(' · '));
       if (c.stars && c.stars > 0) {
-        // D14: size stars (outdoors/fishShowCatch3d.ts starText), in the rank colour.
+        // D14: size stars (outdoors/fishShowCatch3d.ts starText).
         const sr = document.createElement('span');
         sr.className = 'catch-stars';
-        sr.style.color = rankHex;
         sr.textContent = `${starText(c.stars)} `;
         sr.setAttribute('aria-label', `${c.stars} of 3 stars for size`);
         st.prepend(sr);
       }
-      if (big) {
-        const bn = document.createElement('div');
-        bn.className = 'catch-banner';
-        bn.textContent = 'LEGENDARY!';
-        el.append(bn);
-      }
-      if (c.badge) {
-        const label = document.createElement('div');
-        label.className = 'catch-weekly';
-        label.textContent = c.badge;
-        el.append(label);
-      }
-      el.append(rk, nm, st);
+      words.append(line('catch-rank', `${big ? 'LEGENDARY!' : RANK_NAMES[c.rank]}${c.recordKind === 'first' ? ' - first catch!' : c.record ? ' - new record!' : ''}`), line('catch-name', type.name));
+      if (st.textContent) words.append(st);
+      el.append(pic, words);
+      if (c.tavern) el.append(button('catch-tavern', 'To tavern', TAVERN_GUARD_MS, c.tavern));
+      const more = document.createElement('div');
+      more.className = 'catch-more';
+      if (c.badge) more.append(line('catch-weekly', c.badge));
       // MI-12: a fished-up thing's own line (fish.json `line`: the message bottle's note, the rusty key), at reading pace.
       const said = type.line ?? null;
-      if (said) {
-        const ln = document.createElement('div');
-        ln.className = 'catch-extra catch-line';
-        ln.textContent = said;
-        el.append(ln);
-      }
-      if (c.extra) {
-        const ex = document.createElement('div');
-        ex.className = 'catch-extra';
-        ex.textContent = c.extra;
-        el.append(ex);
-      }
-      h.ui.appendChild(el);
+      if (said) more.append(line('catch-extra catch-line', said));
+      if (c.extra) more.append(line('catch-extra', c.extra));
+      if (c.note) more.append(line('catch-extra catch-line', c.note));
+      el.append(more);
+      if (c.again) el.append(button('primary catch-again', 'Cast again', AGAIN_GUARD_MS, c.again));
       card = el;
-      age = 0;
-      life = Math.max(RANK_MS[c.rank] + (c.extra ? 600 : 0) + (said ? readingMs(said) : 0), c.holdMs ?? 0);
+      h.ui.classList.add('catch-on');
+      holdToasts(holder, true);
+      age = -(c.delayMs ?? 0);
+      life = Math.max(RANK_MS[c.rank] + (said ? readingMs(said) : 0), c.holdMs ?? 0);
       burst = nSparks > 0 ? 1 : 0;
-      root.visible = true;
+      if (age >= 0) reveal();
       // Inventory arrives after the catch. Never attach the line to a later catch.
       return (recipe, lead = 'Cook now: ') => {
         if (card !== el || age >= life - 250) return;
         // LOOK 21 DEC: the 'Almost' line takes the shared pointer-line form; 'Cook now' stays the green supper line.
-        if (lead.startsWith('Almost')) {
-          el.append(hintLine(lead + recipe));
-        } else {
-          const supper = document.createElement('div');
-          supper.className = 'catch-supper';
-          supper.textContent = lead + recipe;
-          el.append(supper);
-        }
-        life += 650;
+        if (lead.startsWith('Almost')) more.append(hintLine(lead + recipe));
+        else more.append(line('catch-supper', lead + recipe));
       };
     },
-    update(dtMs: number, t: number): void {
+    update(dtMs: number, t: number, yaw = 0): void {
       if (life <= 0) return;
+      const waited = age < 0;
       age += dtMs;
       if (age >= life) return clear();
-      const k = Math.min(1, age / 300);
+      if (age < 0) return;
+      if (waited) reveal();
+      if (asleep.length > 0) {
+        const at = performance.now();
+        asleep = asleep.filter(({ b, quietMs }) => {
+          if (!guardOver(heldNow(), upAt, at, quietMs)) return true;
+          b.classList.remove('toast-wait');
+          b.removeAttribute('aria-disabled');
+          return false;
+        });
+      }
+      const k = Math.min(1, age / 220);
       const p = h.anchor();
-      root.position.set(p.x, p.y + 2.9 + Math.sin(t * 2) * 0.05 - (1 - k) * 0.8, p.z);
+      if (Math.hypot(p.x - stood.x, p.z - stood.z) > 0.4) return clear();
+      root.position.set(p.x, h.headTop() + 0.5 + Math.sin(t * 2) * 0.03 - (1 - k) * 0.25, p.z);
       if (fishObj) {
-        fishObj.rotation.y = t * 1.1;
-        fishObj.rotation.z = Math.sin(t * 3) * 0.1;
+        // Its side to the camera, a slow sway: the fish is always a fish, never a thin edge.
+        fishObj.rotation.y = yaw + Math.sin(t * 1.6) * 0.35;
+        fishObj.rotation.z = Math.sin(t * 3) * 0.08;
       }
       if (burst > 0) {
         burst = Math.max(0, 1 - age / 900);
@@ -219,6 +298,7 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
     dispose(): void {
       clear();
       window.removeEventListener('pointerdown', onTap, true);
+      window.removeEventListener('keydown', onKey);
       sparkGeo.dispose();
       h.scene.remove(root);
     },

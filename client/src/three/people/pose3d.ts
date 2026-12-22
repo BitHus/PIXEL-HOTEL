@@ -9,7 +9,7 @@ import { applyEmote, isEmoteGesture, type EmoteGesture } from './emotePoses.ts';
 
 export type BodyState = 'idle' | 'walk' | 'sit' | 'lie';
 /** TAVERN 10 DEC: 'talk' = hands that tell a story (table talk), 'toast' = the mug raised, clinked and lowered (tavern/tableLife.ts, TOAST_S). */
-export type Gesture = 'wave' | 'cheer' | 'eat' | 'drink' | 'swing' | 'chop' | 'punch' | 'death' | 'talk' | 'toast' | 'floorsit' | GuestGesture | EmoteGesture;
+export type Gesture = 'wave' | 'cheer' | 'holdup' | 'eat' | 'drink' | 'swing' | 'chop' | 'punch' | 'death' | 'talk' | 'toast' | 'floorsit' | GuestGesture | EmoteGesture;
 /** D6 (owner 14 Dec) tavern guests: the waiting posture (shared waitPosture.ts: 'drum' = fingers tap the table and the eyes wander,
  *  'call' = head up and a wave now and then) and the odd guests' gags ('warm' = rubs and blows on cold hands, 'knit'). Loops. */
 export type GuestGesture = 'drum' | 'call' | 'warm' | 'knit';
@@ -376,6 +376,15 @@ export function poseFor(p: PoseIn): Pose {
       r.head.x = -0.15;
       break;
     }
+    case 'holdup': {
+      // F2 THE CATCH: both arms straight up under the fish, a slow proud sway (no hop: the fish stays on the hands).
+      const sway = Math.sin(t * 2) * 0.04;
+      r.armL.z = -2.85 + sway;
+      r.armR.z = 2.85 + sway;
+      r.armL.x = r.armR.x = -0.12;
+      r.head.x = -0.12;
+      break;
+    }
     case 'eat':
     case 'drink': {
       // The right hand comes up to the mouth every ~1.6 s and stays a moment.
@@ -566,7 +575,7 @@ export function faceFor(mood: Mood, gesture: Gesture | null, blink: boolean, t: 
     default:
       break;
   }
-  if (gesture === 'cheer') {
+  if (gesture === 'cheer' || gesture === 'holdup') {
     f.joy = true;
     f.mouth = 'o';
   } else if (gesture === 'wave') {

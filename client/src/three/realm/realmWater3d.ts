@@ -186,7 +186,7 @@ export function createRealmWater3d(h: RealmWater3dHooks) {
     h.walker()?.faceTo(b.x + 0.5, b.z + 0.5);
     // BAIT 4 DEC: water whose tier bites commons only takes no bait (the API keeps the dish in the bag): say so once per cast.
     if (bait && !baited) h.toast(pondBaitHint(bait.family, res.water.surface.length));
-    pond.castAt({ scene: h.scene, at: { x: b.x + 0.5, y: b.y + WATER_TOP, z: b.z + 0.5 }, baited });
+    pond.castAt({ scene: h.scene, at: { x: b.x + 0.5, y: b.y + WATER_TOP, z: b.z + 0.5 }, baited, again: () => void fish(cell, true, post) });
   }
 
   /** The water cell in front of / under the avatar the Action button scoops at (the top of a column), or null. */
