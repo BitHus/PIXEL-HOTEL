@@ -13,12 +13,14 @@ import type { RoomView3d } from '../room/roomView.ts';
 import type { CameraRig } from './cameraRig.ts';
 import { hasChosenYaw } from './cameraPrefs.ts';
 import { convexHull, ROOM_WALL_UNITS } from './viewSettle.ts';
-import { edgeArea, FREE_BOTTOM, freeArea } from './freeArea.ts';
+import { FREE_BOTTOM, freeArea } from './freeArea.ts';
 import type { Stage } from './stage.ts';
 import { keepArea, tavernArea, tavernShift, tavernZoom } from './tavernFit.ts';
 
 /** First view: half the width (world units) of the box kept round the own avatar. */
 const AV_PAD = 0.7;
+/** TAVERN VIEW 22 DEC: the avatar left its framed spot once it is this far (world px, half a cell) from it. */
+const FRAME_LEAVE_PX = 16;
 /** How long after an outdoor arrival frame the camera does not follow the avatar (its arrival step). */
 const ARRIVAL_FOLLOW_HOLD_MS = 600;
 /** VS 3 (phone framing): on a phone-size screen (shorter side at most this, CSS px) the rooms never sit below PHONE_ROOM_ZOOM. */
@@ -30,13 +32,17 @@ const PHONE_ROOM_ZOOM = 1.05;
  * TESTER 18 DEC E 18E-1 (360x780 and 412x915): the tap stand and the barrel sat on the right edge (under where the corner stack comes): each
  * working piece is framed with this much room round it (units), and the tavern frames into the area clear of the right column (edgeArea).
  */
-const WORK_PAD = 0.45;
+const WORK_PAD = 0.25;
+/** TAVERN VIEW 22 DEC: half the width (units) kept round the own avatar in the tavern frame (its body; AV_PAD is roomier). */
+const TAVERN_AV_PAD = 0.42;
 /** PHONE VIEW 20 DEC: the guest tables the tavern's first view keeps on screen, and half the side (units) of the box round one (its chairs). */
 const GUEST_TABLE_TYPES: ReadonlySet<string> = new Set(['table', 'round_table']);
 const TABLE_HALF = 1.4;
 /** PHONE VIEW 20 DEC: half the side (units) of the box kept round the front doorway's middle. */
 const DOOR_HALF = 0.6;
 const WORK_TYPES: ReadonlySet<string> = new Set(['bar', 'tap_stand', 'register', 'brewing_barrel']);
+/** TAVERN VIEW 22 DEC: the bar line, what the tavern frame never lets go of (the barrel in the back room joins while it costs little zoom). */
+const BAR_TYPES: ReadonlySet<string> = new Set(['bar', 'tap_stand', 'register']);
 /**
  * T15B-5 (tester 15 Dec B, 412x915): in the apart tavern the phone zoom 1.05 cut the right half of the bar off at the start and showed only
  * the door on a re-entry. In the tavern a phone runs the arrival search (avatar always in) over the bar, taps, register and barrel, and may
@@ -48,9 +54,10 @@ export const TAVERN_PHONE_ZOOM = 0.56;
 /**
  * TESTER 19 DEC T19-1 (412x915 and 360x780): at 0.56 the tavern is wider than the screen (front door and left rug cut at the left edge,
  * the bar end at the right edge). The first view now fits the whole room outline (floor and back walls) with the work line, as far out as
- * this floor (the avatar stays readable, about 0.4 at 412 wide, a little less at 360).
+ * this floor. TAVERN VIEW 22 DEC (manager and owner: figures small, dark bands above and below): 0.55, was 0.4; the bar line, the avatar and
+ * the nearest table decide the zoom (about 0.72 at 390 wide, where the room fills the band from the top HUD to the hotbar).
  */
-export const TAVERN_FIT_ZOOM_MIN = 0.4;
+export const TAVERN_FIT_ZOOM_MIN = 0.55;
 /** The phone zoom floor of a room: the tavern frames its whole work line, every other room keeps VS 3. */
 export function phoneFloorOf(kind: string): number {
   return kind === 'shop' ? TAVERN_FIT_ZOOM_MIN : PHONE_ROOM_ZOOM;
@@ -92,22 +99,28 @@ export interface FirstView3d {
 export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomView3d; me: OwnAvatar3d; focus: { x: number; z: number } | null }): FirstView3d {
   const { rig, view, me } = h;
   let focus = h.focus;
+  // TAVERN VIEW 22 DEC: a view settle in the tavern (after a turn or a stop) keeps the bar line on screen beside the avatar (core/viewSettle.ts).
+  rig.setInterest(() => (view.room.kind === 'shop' ? piecePoints(BAR_TYPES) : []));
   /** RUN 3D-1 #11: no follow until this time (ms, performance.now), so the outdoor arrival frame stays put. */
   let followHoldUntil = 0;
+  /** TAVERN VIEW 22 DEC: where the avatar stood when the tavern was framed; the follow waits until it really leaves that spot (its arrival step pulled the frame off). */
+  let framedAt: { x: number; y: number } | null = null;
   /** VS 3: too far out on a phone = close in to PHONE_ROOM_ZOOM and centre on the avatar (the lock takes over from there). */
   /** RUN 3D-5 #9 / TESTER 2 DEC #10: the phone first view centres the box of the avatar and the tavern's working pieces (bar, taps, register, stove), so they are seen together, not the avatar alone. */
   /** The box points of the avatar (body and head) and the tavern's working pieces, in world units. */
-  const avatarPoints = (): THREE.Vector3[] => {
+  const avatarPoints = (pad = AV_PAD): THREE.Vector3[] => {
     const pts: THREE.Vector3[] = [];
-    for (const [ox, oz] of [[-AV_PAD, -AV_PAD], [AV_PAD, AV_PAD], [-AV_PAD, AV_PAD], [AV_PAD, -AV_PAD]] as const) {
+    for (const [ox, oz] of [[-pad, -pad], [pad, pad], [-pad, pad], [pad, -pad]] as const) {
       pts.push(new THREE.Vector3(me.pos.x / U + ox, 0, me.pos.y / U + oz), new THREE.Vector3(me.pos.x / U + ox, 2, me.pos.y / U + oz));
     }
     return pts;
   };
-  const workPoints = (): THREE.Vector3[] => {
-    const pts = avatarPoints();
+  const workPoints = (): THREE.Vector3[] => [...avatarPoints(), ...piecePoints(WORK_TYPES)];
+  /** The box points of the bar pieces and the placed pieces of these types. */
+  const piecePoints = (types: ReadonlySet<string>): THREE.Vector3[] => {
+    const pts: THREE.Vector3[] = [];
     for (const i of view.items) {
-      if (!WORK_TYPES.has(i.typeId) && !i.typeId.startsWith('bar_')) continue;
+      if (!types.has(i.typeId) && !i.typeId.startsWith('bar_')) continue;
       const c = view.centreOf(i.uid);
       if (!c) continue;
       for (const [ox, oz] of [[-WORK_PAD, -WORK_PAD], [WORK_PAD, WORK_PAD], [-WORK_PAD, WORK_PAD], [WORK_PAD, -WORK_PAD]] as const) {
@@ -126,10 +139,6 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
   };
   const phoneZoom = (): void => {
     if (!isPhoneSize() || rig.camera.zoom >= PHONE_ROOM_ZOOM) return;
-    if (view.room.kind === 'shop') {
-      tavernPhoneFrame();
-      return;
-    }
     if (!focus) {
       // TESTER 3 DEC #1: zoom in on the avatar + work pieces only as far as they ALL fit the free area (the avatar was cut off at the left
       // edge when the box was wider than the screen at PHONE_ROOM_ZOOM): frame the box with PHONE_ROOM_ZOOM as the ceiling.
@@ -151,6 +160,7 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
     return [...pts, ...avatarPoints()];
   };
   const frameRoom = (): void => {
+    if (view.room.kind === 'shop') return tavernFrame();
     rig.frame(roomPoints(), freeArea(innerWidth, innerHeight));
     phoneZoom();
   };
@@ -178,8 +188,7 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
    */
   const settleArrival = (interest: THREE.Vector3[], cap: number, keep: THREE.Vector3[] = [], phoneFloor = PHONE_ROOM_ZOOM): void => {
     const phone = isPhoneSize();
-    // 18E-1: the tavern on a phone keeps the right column clear (the corner stack and the compass come there).
-    const free = phone && view.room.kind === 'shop' ? edgeArea(innerWidth, innerHeight) : freeArea(innerWidth, innerHeight);
+    const free = freeArea(innerWidth, innerHeight);
     const fit = rig.frame([...interest, ...keep], free, phone ? Math.max(cap, phoneFloor) : cap);
     const z = arrivalZoom(phone, fit, phone ? Math.max(cap, phoneFloor) : cap, phoneFloor);
     if (Math.abs(z - rig.camera.zoom) > 1e-6) rig.zoomBy(z / rig.camera.zoom);
@@ -223,27 +232,48 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
     }
     return pts;
   };
+  /** TAVERN VIEW 22 DEC: the guest table nearest the avatar with its chairs, a seat you can read from the first second. */
+  const nearestTable = (): THREE.Vector3[] => {
+    let best: { x: number; y: number } | null = null;
+    let bestD = Infinity;
+    for (const i of view.items) {
+      const c = GUEST_TABLE_TYPES.has(i.typeId) ? view.centreOf(i.uid) : null;
+      const d = c ? Math.hypot(c.x - me.pos.x, c.y - me.pos.y) : Infinity;
+      if (c && d < bestD) {
+        best = c;
+        bestD = d;
+      }
+    }
+    if (!best) return [];
+    const { x, y } = best;
+    return [[-1, -1], [1, 1], [-1, 1], [1, -1]].flatMap(([ox, oz]) => [0, 1.2].map((h) => new THREE.Vector3(x / U + (ox as number), h, y / U + (oz as number))));
+  };
   /**
-   * T19-2 (owner 19 Dec, 412x915 and 360x780: the tavern sat low with ~45% empty sky, the left rug on the edge): the phone tavern view.
-   * Must be seen: the work line (bar, taps, register, brewing barrel) with the avatar, the front doorway, the guest tables (PHONE VIEW
-   * 20 DEC: no longer the rugs) and, on a bar start, the first guest's table (about zoom 0.52 on 412 and 360 wide, 0.67 on 412x720). The stove side, then the whole room, join while they cost little zoom (the
-   * stove needs about 0.31, the whole room about 0.25: the avatar would be a speck, core/tavernFit.ts). Then the room box sits in the
-   * middle of the band between the top HUD and the hotbar, slid only as far as keeps the must-see part on screen.
+   * TAVERN VIEW 22 DEC (manager and owner on a 390x780 phone: the picture small between two dark bands; before it T19-2 and PHONE VIEW 20 DEC
+   * fitted the barrel, the door and every table too, zoom 0.58): the tavern frame on every screen. What must be seen is the avatar with the
+   * whole bar line (register, taps, bar) and, on a bar start, the first guest's table; the nearest table, then the door and the other
+   * tables, the back rooms and the whole room join while they cost little zoom (core/tavernFit.ts). The room box then sits in the middle
+   * of the band between the top HUD and the hotbar, slid only as far as keeps the must-see part on screen, the avatar before all.
    */
-  const tavernPhoneFrame = (): void => {
+  const tavernFrame = (): void => {
+    framedAt = { x: me.pos.x, y: me.pos.y };
     const keepIn = keepArea(tavernArea(innerWidth, innerHeight));
-    const need = [...workPoints(), ...tavernExtras()];
+    const cap = isPhoneSize() ? PHONE_ROOM_ZOOM : 1;
+    const av = avatarPoints(TAVERN_AV_PAD);
+    const need = [...av, ...piecePoints(BAR_TYPES)];
     if (focus) need.push(new THREE.Vector3(2 * focus.x - me.pos.x / U, 0, 2 * focus.z - me.pos.y / U), new THREE.Vector3(2 * focus.x - me.pos.x / U, 1.2, 2 * focus.z - me.pos.y / U));
     const wh = wallHOf(view.room.kind);
-    const whole = floorPoints().flatMap((p) => [p, new THREE.Vector3(p.x, wh, p.z)]);
-    const withKitchen = [...need, ...kitchenPoints()];
-    const fits = [need, withKitchen, [...withKitchen, ...whole]].map((pts) => rig.frame(pts, keepIn, PHONE_ROOM_ZOOM));
-    const z = tavernZoom(fits, PHONE_ROOM_ZOOM, TAVERN_FIT_ZOOM_MIN);
+    const sets = [need];
+    for (const more of [nearestTable(), tavernExtras(), [...piecePoints(WORK_TYPES), ...kitchenPoints()], floorPoints().flatMap((p) => [p, new THREE.Vector3(p.x, wh, p.z)])]) {
+      sets.push([...(sets[sets.length - 1] as THREE.Vector3[]), ...more]);
+    }
+    const z = tavernZoom(sets.map((pts) => rig.frame(pts, keepIn, cap)), cap, TAVERN_FIT_ZOOM_MIN);
     if (Math.abs(z - rig.camera.zoom) > 1e-6) rig.zoomBy(z / rig.camera.zoom);
     const room = screenBox(outline());
     const must = screenBox(project(need));
-    if (!room || !must) return;
-    const s = tavernShift(keepIn, room, must);
+    const body = screenBox(project(av));
+    if (!room || !must || !body) return;
+    const s = tavernShift(keepIn, room, must, body);
     if (Math.abs(s.dx) > 0.5 || Math.abs(s.dy) > 0.5) rig.pan(s.dx, s.dy, true);
   };
   /** DB-5: in the Grand Hotel lobby, arriving by the front door, the mat's corners (ground) stay on screen with the avatar (it was cut off). */
@@ -254,10 +284,15 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
   };
   const fv: FirstView3d = {
     walked: false,
-    followOn: (now) => now >= followHoldUntil,
+    followOn(now) {
+      if (framedAt && Math.hypot(me.pos.x - framedAt.x, me.pos.y - framedAt.y) < FRAME_LEAVE_PX) return false;
+      framedAt = null;
+      return now >= followHoldUntil;
+    },
     arrived(room) {
       rig.setBounds(view.room.w / U, view.room.h / U, wallHOf(room.kind));
       focus = null;
+      framedAt = null;
       // SQ2: the castle square has a zoom floor (town wall + a ring, S-21) and looks north when you come in by the arch (SQ-Q1: the plan's
       // recommendation); every other place drops both. The yaw goes first: the frame below measures along the view it settles on.
       const square = isSquareRoomId(room.id);
@@ -277,9 +312,9 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
       // 18E-4 (tester 18 Dec E): an own hotel room (not the lobby) frames its floor and walls too, not only the avatar (an empty suite
       // showed planks and one wall strip); its phone floor is SUITE_PHONE_ZOOM.
       else if (!arrive && isOwnRoom(room)) settleArrival([...roomPoints(), ...floorPoints(), ...floorPoints().map((p) => new THREE.Vector3(p.x, wallHOf(room.kind), p.z))], 1, [], SUITE_PHONE_ZOOM);
-      // T19-2: the tavern on a phone (first view and every arrival) uses the tavern fit.
-      else if (!arrive && room.kind === 'shop' && isPhoneSize()) tavernPhoneFrame();
-      else settleArrival(arrive ?? (room.kind === 'shop' ? [...workPoints(), ...tavernExtras()] : roomPoints()), arrive ? ARRIVAL_MAX_ZOOM : 1, lobbyMat(room), arrive ? PHONE_ROOM_ZOOM : phoneFloorOf(room.kind));
+      // T19-2 / TAVERN VIEW 22 DEC: the tavern (first view and every arrival, phone and desktop) uses the tavern fit.
+      else if (!arrive && room.kind === 'shop') tavernFrame();
+      else settleArrival(arrive ?? roomPoints(), arrive ? ARRIVAL_MAX_ZOOM : 1, lobbyMat(room), arrive ? PHONE_ROOM_ZOOM : phoneFloorOf(room.kind));
     },
   };
   h.stage.onResize((w, hh) => {

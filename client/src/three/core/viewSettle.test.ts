@@ -49,6 +49,16 @@ describe('settleShift', () => {
     expect(s).not.toBeNull();
     expect(av.x0 + (s?.dx ?? 0)).toBeGreaterThanOrEqual(free.x + free.w * SETTLE_SIDE_SHARE - 1e-6);
   });
+  it('TAVERN VIEW 22 DEC: a turned view slides to bring the bar line on screen, the avatar still in', () => {
+    const av = box(206, 420);
+    const bar = [{ x: -60, y: 400 }, { x: 60, y: 430 }];
+    const big = diamond(206, 460, 900, 700);
+    expect(settleShift(free, fill, big, av)).toBeNull();
+    const s = settleShift(free, fill, big, av, bar);
+    expect(s).not.toBeNull();
+    for (const p of bar) expect(p.x + (s?.dx ?? 0)).toBeGreaterThanOrEqual(free.x);
+    expect(av.x1 + (s?.dx ?? 0)).toBeLessThanOrEqual(free.x + free.w);
+  });
   it('needs a floor polygon', () => {
     expect(settleShift(free, fill, [], box(200, 400))).toBeNull();
   });

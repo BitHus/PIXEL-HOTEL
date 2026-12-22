@@ -193,3 +193,11 @@ describe('peekZoomDoor (serve 17 Dec: the garden door across the hall at 412)', 
     expect(peekZoomDoor({ x: 150, y: 430 }, me, r)).toBe(1);
   });
 });
+
+describe('TAVERN VIEW 22 DEC: the framed first view stays put', () => {
+  const r = { x: 36, y: 168, w: 288, h: 360 };
+  it('a target well inside the rect with the avatar just past its side moves nothing; an avatar further out still does', () => {
+    expect(peekShift({ x: 90, y: 480 }, { x: 32, y: 500 }, r, true)).toEqual({ dx: 0, dy: 0 });
+    expect(peekShift({ x: 90, y: 480 }, { x: 10, y: 500 }, r, true).dx).toBeGreaterThan(0);
+  });
+});

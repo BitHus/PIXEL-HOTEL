@@ -67,6 +67,12 @@ export const PEEK_HUD_GAP = 72;
 /** Room kept round the avatar's middle point (half a body) when it is framed with the target. */
 export const PEEK_AVATAR_PAD = 28;
 
+/**
+ * TAVERN VIEW 22 DEC: the avatar's middle may stand this far outside the rect while the target is already well inside it: no move (the walk
+ * step's ring pulled the framed first view 30 px sideways and the bar's end off a 360 px screen).
+ */
+export const PEEK_AVATAR_SLACK = 12;
+
 export interface PeekRect {
   x: number;
   y: number;
@@ -128,6 +134,9 @@ export function peekShift(target: { x: number; y: number }, avatar: { x: number;
   const y0 = r.y;
   const y1 = r.y + r.h;
   if (avatar) {
+    const targetIn = target.x >= x0 && target.x <= x1 && target.y >= y0 && target.y <= y1;
+    const k = PEEK_AVATAR_SLACK;
+    if (targetIn && avatar.x >= x0 - k && avatar.x <= x1 + k && avatar.y >= y0 - k && avatar.y <= y1 + k) return { dx: 0, dy: 0 };
     const lo = { x: Math.min(target.x, avatar.x - PEEK_AVATAR_PAD), y: Math.min(target.y, avatar.y - PEEK_AVATAR_PAD) };
     const hi = { x: Math.max(target.x, avatar.x + PEEK_AVATAR_PAD), y: Math.max(target.y, avatar.y + PEEK_AVATAR_PAD) };
     if (hi.x - lo.x <= r.w && hi.y - lo.y <= r.h) return { dx: axisShift(lo.x, hi.x, x0, x1), dy: axisShift(lo.y, hi.y, y0, y1) };

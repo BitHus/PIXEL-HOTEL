@@ -44,6 +44,9 @@ export interface TapForgive3dHooks {
   now?: () => number;
 }
 
+/** TAVERN VIEW 22 DEC: on the plain counter the stand's touch box counts this much bigger (the counter's front under the stand is the stand's). */
+const STAND_BOX_GROW = 1.3;
+
 const coarse = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 export function setupTapForgive3d(h: TapForgive3dHooks) {
@@ -174,6 +177,15 @@ export function setupTapForgive3d(h: TapForgive3dHooks) {
       const exact = state ? { priority: candPriority({ state }) } : null;
       const onDoor = !hit && h.view.pickDoor(ray) !== null;
       const all = candidates();
+      // TAVERN VIEW 22 DEC (owner: refilling a tap kept opening the register's panel): the counter right under and round a tap stand opens the
+      // same Bar panel as the register. A tap on the counter inside the stand's own touch box is meant for the stand.
+      if (state && (state.kind === 'bar' || state.kind === 'register')) {
+        const o = opts();
+        const wide = state.kind === 'bar' ? { ...o, minSize: o.minSize * STAND_BOX_GROW } : o;
+        const stand = forgivePick(at, all.filter((c) => c.state.kind === 'taps' || c.state.kind === 'pour'), wide);
+        const urgent = forgivePick(at, all, o);
+        if (stand?.hit && !(urgent?.hit && urgent.priority > stand.priority)) return stand;
+      }
       const choice = chooseTap3d(exact, forgivePick(at, all, opts()), onDoor);
       // On a narrow phone the enlarged chair target reaches across the front mat.
       // Leave clear mat taps to the existing walk / second-tap exit handler.

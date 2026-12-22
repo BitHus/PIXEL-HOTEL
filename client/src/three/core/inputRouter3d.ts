@@ -32,7 +32,7 @@ import { createStick3d } from './stick3d.ts';
 import { secondFingerOnClaim } from './gestures.ts';
 import { type ThumbCtx, type ThumbPlace, zoneOf } from './thumbs.ts';
 import { PALM_PX } from './thumbsConfig.ts';
-import { type PourPassTarget, pourPasses } from '../tavern/pourPass.ts';
+import { beatsStand, type PourPassTarget, pourPasses } from '../tavern/pourPass.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { placedMarks } from './worldMarkStore.ts';
 import { MARK, type PlacedMark } from './worldMarks.ts';
@@ -435,7 +435,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
     else if (c && c !== 'exact') {
       const ref = c.cand.ref;
       if (ref.kind === 'guest') target = { kind: 'guest', id: ref.id };
-      else if (ref.item.typeId === 'tap_stand' && hit && hit.typeId !== 'tap_stand' && forgive.candidates().some((x) => x.ref.kind === 'item' && x.ref.item.uid === hit.uid)) {
+      else if (ref.item.typeId === 'tap_stand' && hit && beatsStand(hit.typeId) && forgive.candidates().some((x) => x.ref.kind === 'item' && x.ref.item.uid === hit.uid)) {
         target = { kind: 'item', typeId: hit.typeId };
         exact = true;
       } else target = { kind: 'item', typeId: ref.item.typeId };

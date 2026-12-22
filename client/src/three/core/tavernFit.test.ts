@@ -48,6 +48,11 @@ describe('T19-2 tavern shift', () => {
     expect(need.x1 + s.dx).toBeLessThanOrEqual(area.x + area.w + 1e-9);
     expect((room.y0 + room.y1) / 2 + s.dy).toBeCloseTo(area.y + area.h / 2);
   });
+  it('TAVERN VIEW 22 DEC: an avatar far from the bar still comes wholly in when both do not fit', () => {
+    const avatar = { x0: 0, y0: 340, x1: 50, y1: 400 };
+    const s = tavernShift(area, { x0: -100, y0: 300, x1: 600, y1: 400 }, { x0: 0, y0: 300, x1: 500, y1: 400 }, avatar);
+    expect(avatar.x0 + s.dx).toBeGreaterThanOrEqual(area.x);
+  });
   it('a must-see part wider than the area is centred on it', () => {
     const need = { x0: 0, y0: 300, x1: 500, y1: 400 };
     const s = tavernShift(area, { x0: -100, y0: 300, x1: 600, y1: 400 }, need);
