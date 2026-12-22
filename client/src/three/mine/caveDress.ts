@@ -65,6 +65,7 @@ export function dressPlan(run: DungeonRun, table: DressTable): DressPiece[] {
   banned.add(run.map.exit.r * cols + run.map.exit.c);
   if (d.ladder != null) banned.add(d.ladder);
   for (const h of d.hazards) banned.add(h.r * cols + h.c);
+  for (const v of d.walls ?? []) banned.add(v.trunk[0]! * 2 - v.trunk[1]!); // M3: nothing stands in front of a vein in the wall
   const free = (cell: number): boolean => !banned.has(cell) && !kinds[cell] && run.map.blocks[cell] === 'floor';
   const out: DressPiece[] = [];
   const used = new Set<number>();

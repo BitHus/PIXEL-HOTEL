@@ -122,7 +122,7 @@ function decide(r: DungeonRun, detourMax: number, banned: Set<number>, rhythm = 
   d.kinds.forEach((k, cell) => {
     // D4 M2: a buried crate is worth the detour; a geode only to a bot that taps on the beat.
     const find = d.finds?.[cell]?.kind;
-    if (k === '' || banned.has(cell) || !canBreak(k) || (getMineBlock(k).filler && find !== 'crate') || (find === 'geode' && !rhythm)) return;
+    if (k === '' || banned.has(cell) || !canBreak(k) || (getMineBlock(k).filler && find !== 'crate' && find !== 'cap') || (find === 'geode' && !rhythm)) return;
     if (cost[cell]! <= detourMax && cost[cell]! < best) {
       best = cost[cell]!;
       goal = cell;
@@ -199,6 +199,8 @@ export function simulateMine(o: MineSimOptions): MineSimResult {
     const input = decide(run, detourMax, banned, o.rhythm === true);
     const before = { x: run.player.x, y: run.player.y };
     run = step(run, input ? [input] : [], DUNGEON_TICK_MS, rng);
+    // M3: no falling roof either (a wall vein's rich side lays its cave-in tiles while it is dug).
+    if (run.dig?.hazards.some((h) => h.loose)) run = { ...run, dig: { ...run.dig, hazards: run.dig.hazards.filter((h) => !h.loose) } };
     t += DUNGEON_TICK_MS;
     if (run.player.x !== before.x || run.player.y !== before.y) lastProgress = t; // walking is progress too (long walks to the ladder)
     countValue(out, run.events);

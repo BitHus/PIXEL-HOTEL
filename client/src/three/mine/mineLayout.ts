@@ -1,6 +1,7 @@
 // Pure layout helpers of the 3D dig mine (no three.js, tested): which seen cells hold which kind, which walls in front of the avatar
 // are cut low so it never hides behind them, and the cell under a world point. 1 block = 1 world unit (DUNGEON_BLOCK px).
 import { DUNGEON_BLOCK, type DungeonRun, type MineBlockId } from '@pixel-hotel/shared';
+import { wallKindCounts } from './wallVeins.ts';
 
 /** Height of a mine wall block (world units) and of a wall cut low in front of the avatar. */
 export const WALL_H = 0.9;
@@ -106,13 +107,13 @@ export function rimCells(run: DungeonRun, seen: ReadonlySet<number>): number[] {
   return out;
 }
 
-/** The seen NODE cells of a cave floor by kind (rocks and ore standing on floor; never bedrock). */
+/** The seen NODE cells of a cave floor by kind (rocks and ore standing on floor; never bedrock, never a cap). */
 export function nodeCells(run: DungeonRun, seen: ReadonlySet<number>): Map<MineBlockId, number[]> {
   const out = new Map<MineBlockId, number[]>();
   const kinds = run.dig?.kinds ?? [];
   for (const cell of seen) {
     const k = kinds[cell];
-    if (!k || k === 'bedrock') continue;
+    if (!k || k === 'bedrock' || run.dig?.finds?.[cell]?.kind === 'cap') continue; // M4: a cap is drawn as a mushroom (mineFinds3d.ts), not as dirt
     let list = out.get(k);
     if (!list) out.set(k, (list = []));
     list.push(cell);
@@ -132,6 +133,7 @@ export function caveFloorCells(run: DungeonRun, seen: ReadonlySet<number>): numb
 export function nodeCounts(run: DungeonRun): Map<MineBlockId, number> {
   const out = kindCounts(run);
   out.delete('bedrock');
+  for (const [k, n] of wallKindCounts(run)) out.set(k, (out.get(k) ?? 0) + n); // M3: ore that comes free in the wall
   return out;
 }
 
