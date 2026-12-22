@@ -8,10 +8,11 @@ import type * as THREE from 'three';
 import type { PaletteName, StallId } from '@pixel-hotel/shared';
 import { ball, box, cyl, mat } from '../kit.ts';
 import { cube, parcel } from './stallWares3d.ts';
+import { STOCK_BOARDS } from './stallBooths3d.ts';
 
 type T = THREE.Object3D;
 /** The two shelf boards (their top faces) and the shelf's middle (z). */
-const SHELF = [0.61, 1.11] as const;
+const SHELF = STOCK_BOARDS;
 const SZ = 0.26;
 
 /** A small barrel: an oak body and two iron hoops. */
@@ -63,7 +64,7 @@ const SHELVES: Record<StallId, (t: T) => void> = {
       b.position.set(0.55 + i * 0.72, SHELF[0] + 0.09, SZ);
     });
     (['rose', 'lime', 'gold', 'cream'] as const).forEach((c, i) => ball(t, 0.09, c, 0.45 + i * 0.6, SHELF[1] + 0.09, SZ, 0));
-    ball(t, 0.13, 'forest', 2.45, SHELF[1] + 0.5, 0.2, 0);
+    ball(t, 0.13, 'forest', 2.45, SHELF[1] + 0.13, 0.24, 0);
   },
   /** The Square Anvil: a pickaxe head, tongs, a shield on the back. */
   square_anvil(t) {

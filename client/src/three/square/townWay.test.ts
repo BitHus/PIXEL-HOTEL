@@ -27,7 +27,7 @@ describe('the way in words', () => {
     expect(pinWay(GATE, pin('seed_barrow'))).toBe('Past the fountain, the green seed sack sign');
     expect(pinWay(DOOR, pin('seed_barrow'))).toBe('By the notice board, the green seed sack sign');
     expect(pinWay({ col: 28, row: 10 }, pin('seed_barrow'))).toBe('Close by, the green seed sack sign');
-    expect(pinWay(GATE, pin('hook_kettle'))).toBe('By the canal, the blue fish sign');
+    expect(pinWay(GATE, pin('hook_kettle'))).toBe('By the canal, the blue kettle sign');
     expect(pinWay(GATE, pin('bolt_bobbin'))).toBe('On this side of the fountain, the pink rug sign');
     expect(pinWay(GATE, pin('tavern'))).toBe('Past the fountain, the lit door');
     // Both ways round, and never for a place on your own side of it.

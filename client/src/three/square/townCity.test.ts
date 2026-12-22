@@ -12,7 +12,7 @@ import { chimneyTop, facadeBox, houseBounds, houseFacade } from './townHouses3d.
 import { hazeAt, LAND_REACH, LAND_Y, townLandGeometry } from './townBackdrop3d.ts';
 import { PROP_KINDS, washingLine } from './townProps3d.ts';
 import { CANAL_SUB, canalSurface, createTownWater, FOUNTAIN_WATER, townWaterBuffer } from './townWater3d.ts';
-import { booth, BOOTHS, COUNTER_BACK, COUNTER_FRONT, COUNTER_H, MARK_KINDS, SELLER_CLEAR } from './stallBooths3d.ts';
+import { booth, BOOTHS, COUNTER_BACK, COUNTER_FRONT, COUNTER_H, MARK_KINDS, SELLER_CLEAR, SELLER_STEP } from './stallBooths3d.ts';
 import { IDLE_LOOK_MS, PAIR_CHAT_MS, PAIR_HEAR_PX, standerSeed } from './squareLife3d.ts';
 
 const tris = (g: THREE.BufferGeometry): number => (g.index ? g.index.count : g.getAttribute('position').count) / 3;
@@ -325,7 +325,9 @@ describe('owner 4 Dec: every stall is its own booth', () => {
         if (!m.isMesh) return;
         const bb = new THREE.Box3().setFromObject(m);
         const c = bb.getCenter(new THREE.Vector3());
-        // A piece with its middle in the seller's gap would stand in the seller (the roof and what hangs high above do not count).
+        // A piece with its middle in the seller's gap would stand in the seller (the roof and what hangs high above do not count;
+        // MARKET M1: nor does the low step the seller stands ON).
+        if (bb.max.y <= SELLER_STEP + 0.01) return;
         if (c.x > SELLER_CLEAR.x0 && c.x < SELLER_CLEAR.x1 && c.z > SELLER_CLEAR.z0 + 0.12 && c.z < SELLER_CLEAR.z1 - 0.12) expect(bb.min.y, `${s.id} piece in the seller gap`).toBeGreaterThan(1.9);
         if (Math.abs(bb.max.y - COUNTER_H) < 0.05 && bb.min.z > COUNTER_BACK - 0.06 && bb.max.z < COUNTER_FRONT + 0.06 && bb.max.x - bb.min.x > 2) top = true;
       });

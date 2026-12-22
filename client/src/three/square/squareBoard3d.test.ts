@@ -1,5 +1,5 @@
-// JOB 9 THE TODAY BOARD's placement: on a real plaza lamp (its own blocked cell, so no new nav piece), the cell in front walkable and
-// reachable from the arrival, the model inside the lamp's cell and under its banner, and cheap (baked, under 100 triangles).
+// JOB 9 THE TODAY BOARD's placement, MARKET M1 the posting barrel: in a real plaza lamp's cell (its own blocked cell, so no new nav piece),
+// the cell in front walkable and reachable from the arrival, the model inside that cell, taller than a doll, round, and cheap (baked).
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { BUILD_CELL, onPlaza, squareArrival, squareGrid, squarePath, squareScene } from '@pixel-hotel/shared';
@@ -29,16 +29,19 @@ describe('square today board: placement', () => {
     expect(grid.blocked[Math.floor(f.y / BUILD_CELL) * grid.cols + Math.floor(f.x / BUILD_CELL)]).toBeFalsy();
     expect(squarePath(scene, squareArrival(), f, grid)).not.toBeNull();
   });
-  it('the model stays in the lamp cell, under the lamp banner (y 1.1), and costs under 100 triangles (snow cap too)', () => {
+  it('the barrel stays in the lamp cell, stands taller than a doll (1.36) and lower than a stall roof, is as wide one way as the other, and costs under 300 triangles (snow cap too)', () => {
     for (const snowy of [false, true]) {
       const g = new THREE.Group();
       bakeTodayBoard(g, snowy);
       const b = new THREE.Box3().setFromObject(g);
       expect(b.min.x).toBeGreaterThanOrEqual(TODAY_BOARD_LAMP.col);
       expect(b.max.x).toBeLessThanOrEqual(TODAY_BOARD_LAMP.col + 1);
+      expect(b.min.z).toBeGreaterThanOrEqual(TODAY_BOARD_LAMP.row);
       expect(b.max.z).toBeLessThanOrEqual(TODAY_BOARD_LAMP.row + 1);
-      expect(b.max.y).toBeLessThan(1.1);
-      expect(tris(g)).toBeLessThan(100);
+      expect(b.max.y).toBeGreaterThan(2.2);
+      expect(b.max.y).toBeLessThan(2.75);
+      expect(Math.abs(b.max.x - b.min.x - (b.max.z - b.min.z))).toBeLessThan(0.12);
+      expect(tris(g)).toBeLessThan(300);
     }
   });
   it('a ray at the board picks it; a ray beside it does not', () => {
