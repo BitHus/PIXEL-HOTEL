@@ -86,14 +86,14 @@ describe('gem looks (owner 2 Dec)', () => {
     expect(crown.x / crown.y).toBeGreaterThan(1.3);
   });
 
-  it('G2: triangle budget per cut (vault spec: 1 = 48, 5 = 36, 10 = 36, 50 = 64, 100 <= 96)', () => {
+  it('G2: triangle budget per cut (GEM 22 DEC: 1 = 24 (hex chip), 5 = 36, 10 = 36, 50 = 64, 100 <= 96)', () => {
     const tris = (d: (typeof GEM_DENOMS)[number]): number => {
       const g = gemGeometry(d);
       const n = g.getAttribute('position').count / 3;
       g.dispose();
       return n;
     };
-    expect([1, 5, 10, 50].map((d) => tris(d as 1))).toEqual([48, 36, 36, 64]);
+    expect([1, 5, 10, 50].map((d) => tris(d as 1))).toEqual([24, 36, 36, 64]);
     expect(tris(100)).toBeLessThanOrEqual(96);
   });
 

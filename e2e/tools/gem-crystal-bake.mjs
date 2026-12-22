@@ -1,4 +1,6 @@
 ﻿// From the project root: node e2e/tools/gem-crystal-bake.mjs [--out=dir | --live]
+// GEM 22 DEC: the icons and strips in the client are now drawn by e2e/tools/gem-chunky-bake.mjs (outlined vector facets). Do NOT run this
+// with --live any more (it would put the outline-less glass renders back); --out still shows the real 3D drop cuts.
 // G2 (21 Dec): renders the five gem cuts with the REAL in-game layer (fx/gems3d.ts GemLayer: the same geometry, the inner back-face
 // layer and the shared fake-glass material as the drops on the ground), so the HUD pill, prices, catalog and the drops are ONE gem.
 //   gem-crystal-<1|5|10|50|100>.png  64 px icon per cut (pill, prices: only the 1; flights and the pill moment: the rest)
