@@ -38,6 +38,7 @@ describe('tavern night texts', () => {
     expect(nightCardRows(card).map(([k]) => k)).not.toContain('Renown');
     expect(nightCardRows({ ...card, regulars: ['hob_wicket', 'nobody'] })).toContainEqual(['Regulars', 'Hob Wicket']);
     expect(nightEndText(card)).toContain('6:00');
+    expect(nightEndText({ ...card, served: 0 })).toBe('The night is over after 6:00.');
     expect(nightEndText({ ...card, ended: 'left', playedMs: 90_000 })).toContain('left the tavern');
   });
   it('2.7 why lines: no regulars or best seller duplicate, fix labels, refill toasts', () => {

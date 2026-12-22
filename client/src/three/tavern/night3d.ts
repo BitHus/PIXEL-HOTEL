@@ -2,7 +2,7 @@
 // "Last round!", a warm light that swells over the tavern while the night runs, and the NIGHT CARD (one panelShell panel) at the end.
 // Every number comes from the GameAPI (TavernView.night / nightCard / nightRestMs); the rules are shared/src/tavernNight.ts.
 import * as THREE from 'three';
-import { getMaterialType, nightBestSold, type MaterialId, MIXED_ROUND_ENABLED, NIGHT_GOALS_ENABLED, NIGHT_LAST_ROUND_MS, NIGHT_MS, RUSH_REMATCH_ENABLED, RUSH_MS, RUSH_TARGET, canReplayRush, openingRush, replayRush, serveRushRound, type RushRound, type GameAPI, type NightFix } from '@pixel-hotel/shared';
+import { getMaterialType, NIGHT_QUIET_LINE, nightBestSold, nightGuest, nightPlate, regularLook, regularOf, type Guest, type NightCard, type NightPlate, type MaterialId, MIXED_ROUND_ENABLED, NIGHT_GOALS_ENABLED, NIGHT_LAST_ROUND_MS, NIGHT_MS, RUSH_REMATCH_ENABLED, RUSH_MS, RUSH_TARGET, canReplayRush, openingRush, replayRush, serveRushRound, type RushRound, type GameAPI, type NightFix } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { panelShell } from '../../ui/panelShell.ts';
@@ -11,6 +11,8 @@ import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { carryMenuAction } from './carryMenu.ts';
 import { tillRefill } from './quickRefill.ts';
+import { disposeThumbs, thumbOfLook } from '../charMaker/thumbs3d.ts';
+import { lookOf, type Look } from '../people/look3d.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
 import { hatchStocked } from './hatchStocked.ts';
 import { catchSupper } from '../game/catchSupper.ts';
@@ -33,6 +35,8 @@ export interface Night3dHooks {
   menuIds(): readonly MaterialId[];
   planGuest(): { id: string; label: string } | null | undefined;
   openRegulars(guestId: string, button: HTMLButtonElement): void;
+  /** The guest as drawn in the room (clothes and season included). */
+  guestLook(g: Guest): Look;
   /** The HUD chip under the OPEN sign (null = no night). */
   setChip(leftMs: number | null, lastRound: boolean, rush?: string | null): void;
 }
@@ -97,6 +101,9 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
   let rush: RushRound | null = null;
   let mixed: MixedRound | null = null;
   let invited = false;
+  // R22-TAV-1: what we saw each guest get this night, and how they looked. Not saved: after a reload the card says less, never something untrue.
+  let plates: NightPlate[] = [];
+  const looks = new Map<number, Look>();
   let offered: MixedRound | null = null;
   const targets = (round: MixedRound) => [
     ...round.tickets.map(t => getMaterialType(t.item).name),
@@ -108,7 +115,7 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
   const shell = panelShell(ui, 'night-card-panel', 'Tavern night');
   const list = el('div', 'catalog-list night-card');
   const end = el('div', 'catalog-sub');
-  shell.body.append(end, list);
+  shell.body.append(list);
   const close = el('button', 'btn', 'Close');
   close.type = 'button';
   close.addEventListener('click', () => panels.close());
@@ -137,6 +144,33 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
     row.append(el('div', 'night-k', 'Best sold tonight'), items);
     return row;
   };
+  /** R22-TAV-1: the card opens with one guest of tonight (face, name, their line, what they had); a night without guests gets one mild line. */
+  const guestRow = (card: NightCard): HTMLElement | null => {
+    const g = nightGuest(card, plates);
+    if (!g) return card.served > 0 || nightBestSold(card.sold, 1).length > 0 ? null : el('div', 'night-guest night-guest-quiet', NIGHT_QUIET_LINE);
+    const row = el('div', 'night-guest');
+    const regular = regularOf(g.regular);
+    const look = (g.guestId !== undefined ? looks.get(g.guestId) : undefined) ?? (regular?.look ? lookOf(regularLook(regular)) : undefined);
+    if (look) {
+      // A phone without a spare WebGL context keeps the name and the line.
+      try {
+        const face = el('img', 'night-guest-face');
+        face.src = thumbOfLook(look, 'head');
+        face.alt = '';
+        face.draggable = false;
+        row.append(face);
+      } catch {
+        // no picture
+      } finally {
+        disposeThumbs();
+      }
+    }
+    const text = el('div', 'night-guest-text');
+    text.append(el('strong', 'night-guest-name', g.name), el('span', 'night-guest-quote', `"${g.quote}"`));
+    if (g.had) text.append(el('span', 'night-guest-had', `Had tonight: ${g.had}`));
+    row.append(text);
+    return row;
+  };
   const showCard = (): void => {
     const card = store.view.nightCard;
     if (!card) return;
@@ -160,9 +194,14 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
       score.append(el('span', '', 'Night goals'), el('strong', '', `${achieved}/${goals.length}`));
       summary.append(score);
     }
+    const guest = guestRow(card);
     const bestSold = bestSoldRow(card.sold);
     // PLAN-TAVERN-FEEL Slice A (quiet shift): no rush, mixed-round or signature rows on the card; three lines and the why lines.
+    // R22-TAV-1: a person first, then what sold, then the numbers, then at most one tip.
     list.replaceChildren(
+      ...(guest ? [guest] : []),
+      ...(bestSold ? [bestSold] : []),
+      end,
       summary,
       ...goals.map(({ label, count, target }) => {
         const done = count >= target;
@@ -175,9 +214,8 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
         row.append(el('span', k.startsWith('of it') ? 'night-k sub' : 'night-k', k), el('span', 'night-v', v));
         return row;
       }),
-      ...(bestSold ? [bestSold] : []),
       // 2.7 WHY LINES: one sentence each, with a one-tap fix where there is one.
-      ...nightWhyRows(card).slice(0, bestSold ? 2 : 3).map((line) => {
+      ...nightWhyRows(card).slice(0, 1).map((line) => {
         const row = el('div', `night-why night-why-${line.kind}`);
         // LOOK 21 DEC: a reason line reads count (tabular), reason, tip on its own muted line; the rest stays one sentence.
         const m = /^(\d+) guests? (.*?\.) Tip: (.*)$/.exec(line.text);
@@ -388,6 +426,11 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
     },
     served(guestId: number, item: MaterialId): string | undefined {
       const left = leftNow();
+      const guest = left !== null && left > 0 ? store.view.guests.find((g) => g.id === guestId) : undefined;
+      if (guest) {
+        plates.push(nightPlate(guest, item));
+        looks.set(guestId, h.guestLook(guest));
+      }
       if (mixed?.phase === 'active') {
         const next = mixedStep(mixed, left, { guestId, item });
         if (next === mixed) return;
@@ -406,6 +449,8 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
       audio3d.night(phase);
       if (phase === 'start') {
         invited = false;
+        plates = [];
+        looks.clear();
         rush = openingRush();
         mixed = offered = null;
       }
