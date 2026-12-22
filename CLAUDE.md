@@ -4,6 +4,8 @@ Rewritten 22 Dec 2026 (owner's yes). The older, longer text is word for word in 
 "Owner" = the owner decided it; do not change it without him. Numbers live in code, not here. If a line here disagrees with the code or a newer dated owner decision, those win: report it and fix the line.
 Section numbers match docs/BRIEF.md (long text per topic, partly older); code comments point to them.
 
+- BUILD MUCH, TEST SHORT (owner 22 Dec): make and improve as much of the game as possible; unit tests plus one short look, one full check per bundle; only saves, online and safety always checked properly.
+
 ## Where things are
 - State, live version, order of work: docs/ROADMAP.md (NOW). Running agents: C:\Users\ajren\pixel-hotel-team\WORKERS-RESUME.md (top block). Queue: AREA-QUEUE.md there. Never copy versions or test counts into this file.
 - Your task: the note and spec of your area in the Game vault (C:\Users\ajren\VST-Studio\Obsidian\Game, `03 Ontwerp` for specs) and pixel-hotel-team\AGENT-TOOLS.md. That is enough reading; search the rest when you need it.
