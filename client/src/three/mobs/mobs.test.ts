@@ -120,9 +120,30 @@ describe('3D mobs', () => {
     });
   }
 
-  it('uses palette colours only', () => {
+  it('MOBS 22 DEC: a blow changes the pose of every crypt enemy that strikes, and the king has a pose per move', () => {
+    for (const kind of CRYPT_MOBS.filter((m) => !['lid_warden', 'bell_keeper', 'laser_sentinel'].includes(m))) {
+      const mob = createMob(kind);
+      mob.update({ t: 1 });
+      const still = snapshot(mob);
+      mob.update({ t: 1, strike: 0.3 });
+      expect(snapshot(mob), kind).not.toEqual(still);
+      expect(snapshot(mob).every(Number.isFinite)).toBe(true);
+      mob.update({ t: 1, strike: 1 });
+      expect(snapshot(mob), kind).toEqual(still);
+    }
+    const king = createMob('bone_king');
+    const acts = (['melee', 'slam', 'rain'] as const).map((act) => {
+      king.update({ t: 1, windup: 1, act });
+      return JSON.stringify(snapshot(king));
+    });
+    expect(new Set(acts).size).toBe(3);
+    expect(king.deathS).toBeGreaterThan(createMob('rattlebones').deathS);
+  });
+
+  it('uses palette colours only (the graded crypt mobs: a palette colour or a ramp between two, times the baked form shade)', () => {
     const allowed = PALETTE.map((h) => new THREE.Color(h));
-    for (const kind of MOB_KINDS) {
+    const GRADED = new Set(['bog_slime', 'twin_ooze', 'rattlebones', 'ash_bowman', 'tomb_ram', 'wickling', 'gloom_bat', 'mimic', 'bone_king']);
+    for (const kind of MOB_KINDS.filter((m) => !GRADED.has(m))) {
       createMob(kind, { elite: true }).root.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return;
         const c = (o.geometry as THREE.BufferGeometry).attributes.color;

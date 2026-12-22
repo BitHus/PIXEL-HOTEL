@@ -39,6 +39,10 @@ export interface MobPose {
   move?: number;
   /** 0..1 the wind-up (the tell): 0 = none, 1 = the moment the hit lands. */
   windup?: number;
+  /** 0..1 the blow after the wind-up (0 = none): the swing, the lunge, back to rest at 1. */
+  strike?: number;
+  /** The Bone King's move being wound up (his phases): picks his pose. Others ignore it. */
+  act?: 'melee' | 'slam' | 'rain';
   /** 0..1 hurt strength: 1 = just hit; the caller lets it fall to 0 (about 0.2 s). */
   hurt?: number;
   /** 0..1 dying; at 1 nothing is left. */
@@ -67,6 +71,8 @@ export interface Mob {
   readonly height: number;
   /** Rough body radius on the ground (units): tap targets and ground rings. */
   readonly radius: number;
+  /** How long the death pose runs (s) in the crypt. */
+  readonly deathS: number;
   update(pose: MobPose): void;
   /** Frees this mob's own geometry and materials. */
   dispose(): void;

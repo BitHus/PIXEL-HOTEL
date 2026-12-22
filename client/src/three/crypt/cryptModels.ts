@@ -6,6 +6,7 @@ import { PALETTE, RANK_COLORS, type EnemyKind, type PaletteName, type Rank } fro
 import { bean, capsule, heightShade, SoftPart, softMat } from '../models/softBake.ts';
 import { mat } from '../kit.ts';
 import { mergeStatic } from '../room/mergeStatic.ts';
+import { lumpGeo } from '../mobs/mobKit.ts';
 import { flameMesh } from '../fx/flame3d.ts';
 import { bl, bx, cy, iron, glow, rod } from '../models/common.ts';
 import type { PropLook } from './cryptLayout.ts';
@@ -14,6 +15,34 @@ export type Fire = { x: number; y: number; z: number; size: number };
 
 const stone = (): THREE.Material => mat('slate');
 const dark = (): THREE.Material => mat('dusk');
+
+/** MOBS + WORLD 22 DEC: the props' stone in the warm greys of the walls (the palette's slate / steel read as blue plastic beside them). */
+const ROCK = { deep: '#4a4450', mid: '#6b6570', lit: '#8d8690', pale: '#b5adb0' } as const;
+const rockMats = new Map<string, THREE.MeshStandardMaterial>();
+function rock(tone: keyof typeof ROCK): THREE.MeshStandardMaterial {
+  let m = rockMats.get(tone);
+  if (!m) rockMats.set(tone, (m = new THREE.MeshStandardMaterial({ color: ROCK[tone], roughness: 0.95 })));
+  return m;
+}
+/** The soft-baked stone (gates, the guardian) pulled from blue to the same warm grey. */
+let warmSoft: THREE.MeshStandardMaterial | null = null;
+function warmStone(): THREE.MeshStandardMaterial {
+  if (!warmSoft) {
+    warmSoft = softMat(0.92).clone() as THREE.MeshStandardMaterial;
+    warmSoft.color.set('#ffe2c4');
+  }
+  return warmSoft;
+}
+/** An old skull with sockets, looking along `yaw`. */
+function skullProp(g: THREE.Object3D, x: number, y: number, z: number, s: number, yaw: number): void {
+  const k = new THREE.Group();
+  k.position.set(x, y, z);
+  k.rotation.y = yaw;
+  k.add(new THREE.Mesh(lumpGeo(0.24 * s, 0.21 * s, 0.23 * s, 2.7, 7, 4).translate(0, 0.13 * s, 0), mat('cream')));
+  bx(k, 0.14 * s, 0.08 * s, 0.1 * s, 'sand', 0, 0, 0.05 * s, 0);
+  for (const e of [-1, 1]) bx(k, 0.06 * s, 0.065 * s, 0.03 * s, 'outline', e * 0.052 * s, 0.09 * s, 0.105 * s, 0);
+  g.add(k);
+}
 
 /** RUN 3D-4 #6: a fresnel RIM on a standard material (the silhouette edge glows `color`, so a dim thing reads on dark stone; no extra draw calls). */
 export function addRim(m: THREE.MeshStandardMaterial, color: string, strength = 0.9, power = 2.2): void {
@@ -78,7 +107,7 @@ function cryptGuardian(y0: number): THREE.Mesh {
     cap.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()));
     s.add(cap, stoneTone, [(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2]);
   }
-  const m = s.mesh(softMat(0.9), heightShade(0, 1.2, 0.72, 1.05));
+  const m = s.mesh(warmStone(), heightShade(0, 1.2, 0.72, 1.05));
   m.position.y = y0;
   // S-20: never merged into the prop chunk (mergeStatic keeps only position / normal / uv: the vertex colours would be dropped).
   m.userData.dynamic = true;
@@ -144,7 +173,7 @@ export function gateMesh(low: boolean): THREE.Mesh {
     geo = m.geometry;
     gateGeos.set(key, geo);
   }
-  const mesh = new THREE.Mesh(geo, softMat(0.92));
+  const mesh = new THREE.Mesh(geo, warmStone());
   mesh.userData.dynamic = true;
   return mesh;
 }
@@ -235,16 +264,29 @@ export function buildProp(g: THREE.Group, look: PropLook, seed: number, acrossX 
       break;
     }
     case 'shelf':
-      bx(g, 0.9, 1.4, 0.34, 'walnut', 0, 0, -0.26, 0.03);
-      for (const y of [0.35, 0.75, 1.1]) {
-        bx(g, 0.84, 0.05, 0.3, 'oak', 0, y, -0.22, 0.01);
-        for (let i = 0; i < 4; i++) bx(g, 0.1, 0.22, 0.18, (['crimson', 'navy', 'forest', 'plum'] as const)[(i + seed) % 4]!, -0.3 + i * 0.18, y + 0.05, -0.22, 0.01);
-      }
+      // A free-standing bookcase, open on both sides (the camera goes round it): sides, top, foot, a middle board, three rows of books.
+      for (const sx of [-1, 1]) bx(g, 0.07, 1.42, 0.42, 'oak', sx * 0.43, 0, 0, 0.012);
+      bx(g, 1.0, 0.09, 0.48, 'oak', 0, 1.4, 0, 0.02);
+      bx(g, 0.94, 0.1, 0.44, 'walnut', 0, 0, 0, 0.012);
+      bx(g, 0.8, 1.34, 0.03, 'walnut', 0, 0.06, 0, 0);
+      [0.1, 0.53, 0.96].forEach((y, row) => {
+        if (row) bx(g, 0.8, 0.05, 0.4, 'walnut', 0, y - 0.05, 0, 0);
+        for (const side of [-1, 1]) {
+          let x = -0.39;
+          for (let i = 0; x < 0.32; i++) {
+            const k = (i * 5 + row * 3 + seed + (side > 0 ? 2 : 0)) % 11;
+            const w = 0.13 + (k % 3) * 0.035;
+            if (k !== 6) bx(g, w - 0.01, 0.25 + (k % 4) * 0.028, 0.15, (['crimson', 'navy', 'forest', 'plum', 'tan', 'pine'] as const)[k % 6]!, x + w / 2, y, side * 0.1, 0);
+            x += w;
+          }
+        }
+      });
+      skullProp(g, 0.2, 1.49, 0, 0.9, 0.3);
       break;
     case 'statue':
       // STATUE R1: a hooded stone guardian on a plinth, both hands on a sword planted point-down (cryptGuardian, one soft mesh).
-      bx(g, 0.62, 0.28, 0.62, 'slate', 0, 0, 0, 0.04);
-      bx(g, 0.52, 0.06, 0.52, 'steel', 0, 0.28, 0, 0.02);
+      bx(g, 0.62, 0.28, 0.62, rock('mid'), 0, 0, 0, 0.04);
+      bx(g, 0.52, 0.06, 0.52, rock('lit'), 0, 0.28, 0, 0.02);
       g.add(cryptGuardian(0.34));
       break;
     case 'brazier':
@@ -267,41 +309,62 @@ export function buildProp(g: THREE.Group, look: PropLook, seed: number, acrossX 
       fires.push({ x: 0, y: 0.12, z: 0, size: 0.18 });
       break;
     case 'sarcophagus':
-      bx(g, 0.62, 0.5, 0.92, 'slate', 0, 0, 0, 0.04);
-      bx(g, 0.68, 0.12, 0.98, 'steel', 0, 0.5, 0, 0.03);
-      bx(g, 0.26, 0.06, 0.5, 'silver', 0, 0.62, 0.05, 0.02);
-      bl(g, 0.1, 'silver', 0, 0.68, -0.3, 0);
+      // A stone coffin on a step: panelled sides, a heavy lid with somebody asleep on it, hands on his sword.
+      bx(g, 0.78, 0.09, 1.0, rock('deep'), 0, 0, 0, 0.02);
+      bx(g, 0.6, 0.38, 0.86, rock('mid'), 0, 0.09, 0, 0.03);
+      for (const sx of [-1, 1]) for (const z of [-0.27, 0, 0.27]) bx(g, 0.02, 0.22, 0.18, rock('deep'), sx * 0.302, 0.17, z, 0);
+      for (const sz of [-1, 1]) bx(g, 0.36, 0.22, 0.02, rock('deep'), 0, 0.17, sz * 0.432, 0);
+      bx(g, 0.72, 0.1, 0.98, rock('lit'), 0, 0.47, 0, 0.03);
+      g.add(new THREE.Mesh(lumpGeo(0.38, 0.2, 0.58, 2.8, 9, 5).translate(0, 0.6, 0.12), rock('pale')));
+      g.add(new THREE.Mesh(lumpGeo(0.24, 0.2, 0.24, 2.4, 8, 5).translate(0, 0.65, -0.28), rock('pale')));
+      bx(g, 0.34, 0.06, 0.24, rock('mid'), 0, 0.56, -0.32, 0.02);
+      bx(g, 0.05, 0.03, 0.5, 'silver', 0, 0.695, 0.16, 0);
+      bx(g, 0.2, 0.035, 0.05, 'gold', 0, 0.695, -0.06, 0);
       break;
     case 'fountain':
-      cy(g, 0.46, 0.5, 0.3, 'slate', 0, 0, 0, 14);
+      cy(g, 0.46, 0.5, 0.3, rock('mid'), 0, 0, 0, 14);
       cy(g, 0.4, 0.4, 0.04, glow('cyan', 0.5), 0, 0.27, 0, 14);
-      cy(g, 0.08, 0.1, 0.7, 'steel', 0, 0.3, 0, 8);
-      cy(g, 0.2, 0.06, 0.08, 'steel', 0, 0.95, 0, 10);
+      cy(g, 0.08, 0.1, 0.7, rock('lit'), 0, 0.3, 0, 8);
+      cy(g, 0.2, 0.06, 0.08, rock('lit'), 0, 0.95, 0, 10);
       break;
     case 'pillar':
-      bx(g, 0.46, 0.14, 0.46, 'dusk', 0, 0, 0, 0.02);
-      cy(g, 0.17, 0.19, 1.7, 'slate', 0, 0.12, 0, 10);
-      bx(g, 0.44, 0.14, 0.44, 'dusk', 0, 1.8, 0, 0.02);
+      bx(g, 0.56, 0.12, 0.56, rock('deep'), 0, 0, 0, 0.02);
+      cy(g, 0.22, 0.26, 0.1, rock('lit'), 0, 0.12, 0, 10);
+      cy(g, 0.17, 0.2, 1.5, rock('mid'), 0, 0.2, 0, 10);
+      cy(g, 0.205, 0.205, 0.06, rock('lit'), 0, 0.92, 0, 10);
+      cy(g, 0.26, 0.18, 0.12, rock('lit'), 0, 1.68, 0, 10);
+      bx(g, 0.56, 0.12, 0.56, rock('deep'), 0, 1.8, 0, 0.02);
       break;
     case 'candles':
-      cy(g, 0.03, 0.03, 0.9, iron('dusk'), 0, 0, 0, 6);
-      cy(g, 0.16, 0.12, 0.05, iron('dusk'), 0, 0, 0, 8);
-      for (const [x, z, h] of [[0, 0, 0.18], [0.1, 0.04, 0.12], [-0.09, 0.05, 0.14]] as const) {
-        cy(g, 0.03, 0.03, h, 'cream', x, 0.9, z, 6);
-        fires.push({ x, y: 0.9 + h, z, size: 0.05 });
+      // A tall iron stand with three candles round a fat one, wax run down over the plate.
+      cy(g, 0.035, 0.035, 0.84, iron('dusk'), 0, 0, 0, 6);
+      cy(g, 0.17, 0.2, 0.05, iron('dusk'), 0, 0, 0, 8);
+      cy(g, 0.2, 0.08, 0.07, iron('dusk'), 0, 0.82, 0, 8);
+      cy(g, 0.17, 0.19, 0.03, 'sand', 0, 0.885, 0, 8);
+      for (const [x, z, h, r] of [[0, 0, 0.26, 0.05], [0.13, 0.05, 0.13, 0.033], [-0.12, 0.07, 0.17, 0.035], [0.03, -0.13, 0.15, 0.033]] as const) {
+        cy(g, r, r * 1.15, h, 'cream', x, 0.9, z, 6);
+        if (x > -0.1) fires.push({ x, y: 0.9 + h, z, size: r > 0.04 ? 0.075 : 0.05 }); // one has gone out
       }
       break;
     case 'bones':
       for (let i = 0; i < 4; i++) {
         const t = seed * 1.3 + i * 1.9;
-        rod(g, [Math.cos(t) * 0.25, 0.03, Math.sin(t) * 0.25], [Math.cos(t + 2.2) * 0.12, 0.04, Math.sin(t + 2.2) * 0.12], 0.025, mat('cream'));
+        const [ax, az, bxx, bz] = [Math.cos(t) * 0.27, Math.sin(t) * 0.27, Math.cos(t + 2.2) * 0.14, Math.sin(t + 2.2) * 0.14];
+        rod(g, [ax, 0.035, az], [bxx, 0.045, bz], 0.026, mat('cream'), 4);
+        for (const [x, z] of [[ax, az], [bxx, bz]] as const) bx(g, 0.07, 0.06, 0.07, 'cream', x, 0.005, z, 0);
       }
-      bl(g, 0.09, 'cream', 0.08, 0.08, -0.06, 1);
-      bl(g, 0.022, 'outline', 0.05, 0.1, 0.02, 0);
-      bl(g, 0.022, 'outline', 0.11, 0.1, 0.02, 0);
+      skullProp(g, 0.06, 0, -0.04, 1, seed);
+      if (seed % 3 === 0) {
+        skullProp(g, -0.17, 0, 0.1, 0.9, seed + 2);
+        skullProp(g, -0.05, 0.17, 0.03, 0.85, seed + 1);
+      }
       break;
     case 'rubble':
-      for (let i = 0; i < 5; i++) bl(g, 0.07 + ((seed + i) % 3) * 0.03, i % 2 ? 'slate' : 'dusk', Math.cos(i * 2.4 + seed) * 0.25, 0.04, Math.sin(i * 2.4 + seed) * 0.25, 0);
+      for (let i = 0; i < 6; i++) {
+        const w = 0.13 + ((seed + i * 3) % 4) * 0.045;
+        const b = bx(g, w, w * 0.62, w * 0.8, rock(i % 3 === 0 ? 'lit' : i % 3 === 1 ? 'mid' : 'deep'), Math.cos(i * 2.4 + seed) * (0.06 + i * 0.045), 0, Math.sin(i * 2.4 + seed) * (0.06 + i * 0.045), 0.02);
+        b.rotation.y = i * 1.3 + seed;
+      }
       break;
     case 'web': {
       const m = new THREE.MeshStandardMaterial({ color: PALETTE[19], transparent: true, opacity: 0.35, roughness: 1, side: THREE.DoubleSide, depthWrite: false });

@@ -1,0 +1,372 @@
+// MOBS + WORLD 22 DEC: the crypt's stone, drawn once on small canvases and kept as TEXTURE ARRAYS, so every floor cell and every wall
+// can show its own tile while the whole floor stays one instanced draw call (no atlas bleeding, real mip levels). Which cell shows which
+// layer: cryptRooms.ts. Floor tiles are 32 px a cell seen from above (canvas top = north); wall faces are 32 x 64 px, the foot at the
+// bottom, two units high, at world scale on walls of any height. Greys are warm and a little worn; the mood's tint lies over them.
+import * as THREE from 'three';
+import { ROOM_KINDS, TILE_COUNT, TILE_FAMILIES, WALL_VARIANTS, type RoomKind, type TileFamily } from './cryptRooms.ts';
+
+const S = 32;
+type G = CanvasRenderingContext2D;
+type Rnd = () => number;
+type Tones = { body: readonly string[]; lit: string; dark: string; gap: string };
+
+const rngOf = (n: number): Rnd => {
+  let s = 1 + n * 7919;
+  return () => (s = (s * 16807) % 2147483647) / 2147483647;
+};
+
+const GREY: Tones = { body: ['#625d68', '#5a5661', '#6b6570', '#57535f'], lit: '#7c7682', dark: '#443f4c', gap: '#2b2733' };
+const PALE: Tones = { body: ['#8d8690', '#958d95', '#857e8a'], lit: '#aca3a8', dark: '#665f6c', gap: '#3a3541' };
+const DARK: Tones = { body: ['#3c3846', '#423d4b', '#383440'], lit: '#544e5e', dark: '#2b2733', gap: '#1f1c27' };
+const EARTH: Tones = { body: ['#5b4a45', '#54443f', '#614f48'], lit: '#75615a', dark: '#40332f', gap: '#2a2122' };
+const BRICK: Tones = { body: ['#7d5449', '#744c43', '#865d50', '#6b463f'], lit: '#9d7364', dark: '#523430', gap: '#30222a' };
+const WOOD: Tones = { body: ['#6d4a3c', '#654437', '#745041'], lit: '#8b6550', dark: '#4a3029', gap: '#2c1e22' };
+const RED: Tones = { body: ['#8f2f3c', '#882b39'], lit: '#ab4148', dark: '#611f2e', gap: '#3c1622' };
+const MOSS = ['#4c6b45', '#5d8050', '#3c553c'] as const;
+const BONE = ['#cbb799', '#b8a285', '#ddcfb0'] as const;
+
+/** One stone: body, lit top-left edge, dark bottom-right edge, bitten corners, a few chips. */
+function stone(g: G, rnd: Rnd, x: number, y: number, w: number, h: number, t: Tones): void {
+  const px = (a: number, b: number, c: number, d: number, col: string): void => {
+    g.fillStyle = col;
+    g.fillRect(a, b, c, d);
+  };
+  px(x, y, w, h, t.body[Math.floor(rnd() * t.body.length)]!);
+  px(x, y, w, 1, t.lit);
+  px(x, y, 1, h, t.lit);
+  px(x, y + h - 1, w, 1, t.dark);
+  px(x + w - 1, y, 1, h, t.dark);
+  for (const [a, b] of [[x, y], [x + w - 1, y], [x, y + h - 1], [x + w - 1, y + h - 1]] as const) px(a, b, 1, 1, t.gap);
+  for (let i = Math.floor((w * h) / 55); i > 0; i--) px(x + 2 + Math.floor(rnd() * Math.max(1, w - 5)), y + 2 + Math.floor(rnd() * Math.max(1, h - 4)), 2, 1, rnd() < 0.5 ? t.dark : t.lit);
+}
+
+const fill = (g: G, c: string, h = S): void => {
+  g.fillStyle = c;
+  g.fillRect(0, 0, S, h);
+};
+/** A crack: a short walk of dark pixels. */
+function crack(g: G, rnd: Rnd, c: string, x = 6 + rnd() * 18, y = 4 + rnd() * 10, n = 14): void {
+  g.fillStyle = c;
+  for (let i = 0; i < n; i++) {
+    g.fillRect(Math.round(x), Math.round(y), 1, 1);
+    x += rnd() * 2 - 0.8;
+    y += rnd() * 1.5;
+  }
+}
+/** Tufts of moss: small round clumps in three greens. */
+function moss(g: G, rnd: Rnd, n: number, y0 = 0, y1 = S): void {
+  for (let i = 0; i < n; i++) {
+    const x = Math.floor(rnd() * 29);
+    const y = y0 + Math.floor(rnd() * (y1 - y0 - 3));
+    g.fillStyle = MOSS[2];
+    g.fillRect(x, y + 1, 5, 2);
+    g.fillStyle = MOSS[0];
+    g.fillRect(x + 1, y, 3, 2);
+    g.fillStyle = MOSS[1];
+    g.fillRect(x + 1, y, 2, 1);
+  }
+}
+
+/** Uneven flagstones: a few layouts of rectangles that fill the cell with one-pixel gaps. */
+const FLAGS: readonly (readonly (readonly [number, number, number, number])[])[] = [
+  [[0, 0, 18, 13], [19, 0, 12, 19], [0, 14, 9, 17], [10, 14, 8, 17], [19, 20, 12, 11]],
+  [[0, 0, 11, 20], [12, 0, 19, 9], [12, 10, 19, 21], [0, 21, 11, 10]],
+  [[0, 0, 31, 14], [0, 15, 14, 16], [15, 15, 16, 16]],
+  [[0, 0, 14, 10], [15, 0, 16, 15], [0, 11, 14, 20], [15, 16, 8, 15], [24, 16, 7, 15]],
+  [[0, 0, 20, 31], [21, 0, 10, 14], [21, 15, 10, 16]],
+  [[0, 0, 31, 31]],
+];
+const lay = (g: G, rnd: Rnd, i: number, t: Tones): void => {
+  fill(g, t.gap);
+  for (const [x, y, w, h] of FLAGS[i % FLAGS.length]!) stone(g, rnd, x, y, w, h, t);
+};
+
+/** A bone or a skull pressed into the earth. */
+function bonesIn(g: G, rnd: Rnd, n: number): void {
+  for (let i = 0; i < n; i++) {
+    const x = 3 + Math.floor(rnd() * 20);
+    const y = 3 + Math.floor(rnd() * 21);
+    g.fillStyle = '#2f2424';
+    if (rnd() < 0.45) {
+      g.fillRect(x - 1, y - 1, 8, 8);
+      g.fillStyle = BONE[0];
+      g.fillRect(x, y, 6, 5);
+      g.fillRect(x + 1, y + 5, 4, 1);
+      g.fillStyle = BONE[2];
+      g.fillRect(x + 1, y, 3, 1);
+      g.fillStyle = '#2f2424';
+      g.fillRect(x + 1, y + 2, 1, 2);
+      g.fillRect(x + 4, y + 2, 1, 2);
+    } else {
+      const flat = rnd() < 0.5;
+      g.fillRect(x - 1, y - 1, flat ? 11 : 5, flat ? 5 : 11);
+      g.fillStyle = BONE[1];
+      g.fillRect(x + (flat ? 0 : 1), y + (flat ? 1 : 0), flat ? 9 : 1, flat ? 1 : 9);
+      g.fillStyle = BONE[2];
+      for (const k of [0, 8]) g.fillRect(x + (flat ? k - (k ? 1 : 0) : 0), y + (flat ? 0 : k - (k ? 1 : 0)), flat ? 2 : 3, flat ? 3 : 2);
+    }
+  }
+}
+
+/** The 64 px seal of the chapel and the throne room, cut in four tiles: a sun with eight rays inside two rings. */
+function seal(g: G, i: number): void {
+  const ox = (i % 2) * S;
+  const oy = Math.floor(i / 2) * S;
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const dx = x + ox - 31.5;
+      const dy = y + oy - 31.5;
+      const d = Math.hypot(dx, dy);
+      const a = Math.atan2(dy, dx);
+      const ray = Math.abs(((a / (Math.PI / 4) + 16.5) % 1) - 0.5);
+      let c = (x + ox + y + oy) % 16 === 0 && d > 29 ? '#443f4c' : '#5a5661';
+      if (d < 30) c = '#3c3846';
+      if (d < 30 && d > 27) c = '#a8824a';
+      if (d < 25 && ray < 0.26 * (1 - d / 27)) c = dx + dy < 0 ? '#c79f58' : '#93703f';
+      if (d < 17.5 && d > 16) c = '#7a5c3c';
+      if (d < 7.5) c = '#93703f';
+      if (d < 6) c = dx + dy < 0 ? '#e0bd74' : '#c79f58';
+      if (d < 2.4) c = '#3c3846';
+      g.fillStyle = c;
+      g.fillRect(x, y, 1, 1);
+    }
+  }
+}
+
+const FLOOR: Readonly<Record<TileFamily, (g: G, rnd: Rnd, i: number) => void>> = {
+  flag: (g, rnd, i) => {
+    lay(g, rnd, i, GREY);
+    if (i % 3 === 0) crack(g, rnd, GREY.gap);
+  },
+  checkA: (g, rnd, i) => {
+    fill(g, PALE.gap);
+    stone(g, rnd, 0, 0, 31, 31, PALE);
+    if (i) crack(g, rnd, PALE.dark);
+  },
+  checkB: (g, rnd, i) => {
+    fill(g, DARK.gap);
+    stone(g, rnd, 0, 0, 31, 31, DARK);
+    if (i) crack(g, rnd, DARK.gap);
+  },
+  // One big slab over 2 x 2 cells with a carved border and a worn cross.
+  slab: (g, rnd, i) => {
+    const [ox, oy] = [(i % 2) * S, Math.floor(i / 2) * S];
+    const px = (x: number, y: number, w: number, h: number, c: string): void => {
+      g.fillStyle = c;
+      g.fillRect(x - ox, y - oy, w, h);
+    };
+    px(0, 0, 64, 64, GREY.gap);
+    px(1, 1, 62, 62, '#5f5a66');
+    px(1, 1, 62, 1, GREY.lit);
+    px(1, 1, 1, 62, GREY.lit);
+    px(1, 62, 62, 1, GREY.dark);
+    px(62, 1, 1, 62, GREY.dark);
+    for (const [x, y, w, h] of [[6, 6, 52, 2], [6, 56, 52, 2], [6, 6, 2, 52], [56, 6, 2, 52]] as const) px(x, y, w, h, '#4b4653');
+    px(29, 14, 6, 36, '#4b4653');
+    px(20, 22, 24, 6, '#4b4653');
+    px(29, 14, 1, 36, '#37323f');
+    px(20, 22, 24, 1, '#37323f');
+    for (let n = 0; n < 9; n++) px(ox + Math.floor(rnd() * 30), oy + Math.floor(rnd() * 31), 2, 1, n % 2 ? '#6d6773' : '#524d5a');
+    if (i === 3) crack(g, rnd, GREY.gap, 8, 6, 20);
+  },
+  bones: (g, rnd, i) => {
+    fill(g, EARTH.body[i % 3]!);
+    for (let n = 0; n < 26; n++) {
+      g.fillStyle = [EARTH.lit, EARTH.dark, EARTH.body[1]!][n % 3]!;
+      g.fillRect(Math.floor(rnd() * 31), Math.floor(rnd() * 32), 2, 1);
+    }
+    bonesIn(g, rnd, 2 + (i % 2));
+  },
+  plank: (g, rnd, i) => {
+    fill(g, WOOD.gap);
+    for (let y = 0; y < 4; y++) {
+      const cut = [9, 22, 14, 27][(y + i) % 4]!;
+      stone(g, rnd, 0, y * 8, cut, 7, WOOD);
+      stone(g, rnd, cut + 1, y * 8, S - cut - 1, 7, WOOD);
+      g.fillStyle = WOOD.gap;
+      for (const x of [1, cut - 2, cut + 2, 30]) g.fillRect(x, y * 8 + 3, 1, 1);
+    }
+  },
+  cobble: (g, rnd, i) => {
+    fill(g, GREY.gap);
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) stone(g, rnd, x * 8 + ((y + i) % 2 ? 3 : 0) - (x === 3 && (y + i) % 2 ? 0 : 0), y * 8, x === 3 && (y + i) % 2 ? 5 : 7, 7, GREY);
+    g.fillStyle = GREY.body[1]!;
+    for (let y = 0; y < 4; y++) if ((y + i) % 2) g.fillRect(0, y * 8 + 1, 2, 5);
+  },
+  brick: (g, rnd) => {
+    fill(g, BRICK.gap);
+    // Herringbone of 16 x 8 bricks.
+    for (const [x, y, w, h] of [[0, 0, 15, 7], [16, 0, 7, 15], [24, 0, 8, 7], [0, 8, 7, 15], [8, 8, 7, 7], [24, 8, 7, 15], [8, 16, 15, 7], [0, 24, 15, 7], [16, 24, 15, 7]] as const) stone(g, rnd, x, y, w, h, BRICK);
+  },
+  moss: (g, rnd, i) => {
+    lay(g, rnd, i + 1, GREY);
+    moss(g, rnd, 6 + i);
+  },
+  royal: (g, rnd, i) => {
+    fill(g, DARK.gap);
+    stone(g, rnd, 0, 0, 31, 31, DARK);
+    g.fillStyle = '#7a5c3c';
+    for (const [x, y] of [[2, 2], [26, 2], [2, 26], [26, 26]] as const) g.fillRect(x, y, 3, 3);
+    if (i === 1) crack(g, rnd, DARK.gap);
+  },
+  carpetX: (g, rnd, i) => carpet(g, rnd, i, true),
+  carpetZ: (g, rnd, i) => carpet(g, rnd, i, false),
+  seal: (g, _rnd, i) => seal(g, i),
+};
+
+/** Half of a two-cell runner: its outer edge has the gold braid (i = 0: the north / west half). */
+function carpet(g: G, rnd: Rnd, i: number, alongX: boolean): void {
+  const px = (a: number, b: number, w: number, h: number, c: string): void => {
+    g.fillStyle = c;
+    if (alongX) g.fillRect(a, b, w, h);
+    else g.fillRect(b, a, h, w);
+  };
+  const at = (b: number, h: number): number => (i ? S - b - h : b);
+  px(0, 0, S, S, RED.body[0]!);
+  for (let n = 0; n < 40; n++) px(Math.floor(rnd() * 31), Math.floor(rnd() * 32), 2, 1, n % 3 ? RED.body[1]! : RED.lit);
+  px(0, at(0, 4), S, 4, DARK.body[0]!);
+  px(0, at(4, 1), S, 1, RED.gap);
+  px(0, at(5, 3), S, 3, '#b48a4a');
+  px(0, at(5, 1), S, 1, '#dcb56a');
+  px(0, at(8, 1), S, 1, RED.dark);
+  for (let x = 4; x < S; x += 8) for (let k = 0; k < 3; k++) px(x - k, at(16 + k - 1, 1), 1 + k * 2, 1, '#b48a4a');
+}
+
+/** Courses of masonry down a wall face of 64 px: heights from the TOP, each row cut in uneven blocks. */
+function courses(g: G, rnd: Rnd, t: Tones, rows: readonly number[], minW: number, y0 = 0): void {
+  let y = y0;
+  rows.forEach((h, n) => {
+    let x = n % 2 ? -Math.floor(minW / 2) : 0;
+    while (x < S) {
+      const w = Math.min(minW + Math.floor(rnd() * 5), S + minW);
+      const x0 = Math.max(0, x);
+      const x1 = Math.min(S, x + w);
+      if (x1 - x0 > 2) stone(g, rnd, x0, y, x1 - x0 - (x1 === S ? 0 : 1), h - 1, t);
+      x += w;
+    }
+    y += h;
+  });
+}
+
+const WALL: Readonly<Record<RoomKind, (g: G, rnd: Rnd, i: number) => void>> = {
+  passage: (g, rnd, i) => {
+    courses(g, rnd, GREY, [16, 16, 16, 16], 12);
+    if (i) moss(g, rnd, 4, 46, 64);
+  },
+  camp: (g, rnd) => {
+    courses(g, rnd, GREY, [12, 14, 11, 14, 13], 9);
+    moss(g, rnd, 6, 44, 64);
+  },
+  throne: (g, rnd) => {
+    courses(g, rnd, DARK, [16, 16, 16, 16], 15);
+    g.fillStyle = '#7a5c3c';
+    g.fillRect(0, 34, S, 3);
+    g.fillStyle = '#b48a4a';
+    g.fillRect(0, 34, S, 1);
+  },
+  ossuary: (g, rnd) => {
+    courses(g, rnd, EARTH, [16, 16, 16, 16], 13);
+    bonesIn(g, rnd, 1);
+  },
+  chapel: (g, rnd) => {
+    courses(g, rnd, PALE, [20, 20, 24], 15);
+  },
+  tomb: (g, rnd) => {
+    courses(g, rnd, GREY, [22, 20, 22], 18);
+    // A carved band of knots.
+    g.fillStyle = GREY.dark;
+    g.fillRect(0, 36, S, 6);
+    g.fillStyle = GREY.lit;
+    for (let x = 1; x < S; x += 8) {
+      g.fillRect(x, 38, 5, 1);
+      g.fillRect(x + 2, 37, 1, 4);
+    }
+  },
+  library: (g, rnd) => {
+    courses(g, rnd, GREY, [16, 16, 32], 12);
+    fillRect(g, 0, 32, S, 32, WOOD.gap);
+    for (let x = 0; x < 4; x++) stone(g, rnd, x * 8, 34, 7, 30, WOOD);
+    fillRect(g, 0, 32, S, 2, WOOD.lit);
+  },
+  guard: (g, rnd) => {
+    courses(g, rnd, GREY, [16, 16, 16, 16], 14);
+    fillRect(g, 0, 35, S, 4, '#38343f');
+    fillRect(g, 0, 35, S, 1, '#5b5666');
+    for (let x = 3; x < S; x += 8) fillRect(g, x, 36, 2, 2, '#8b8494');
+  },
+  flooded: (g, rnd) => {
+    courses(g, rnd, GREY, [16, 16, 16, 16], 12);
+    for (let x = 0; x < S; x += 2) fillRect(g, x, 46 - Math.floor(rnd() * 7), 2, 24, MOSS[2]);
+    moss(g, rnd, 16, 40, 64);
+  },
+  cellar: (g, rnd) => {
+    courses(g, rnd, BRICK, [8, 8, 8, 8, 8, 8, 8, 8], 11);
+  },
+};
+function fillRect(g: G, x: number, y: number, w: number, h: number, c: string): void {
+  g.fillStyle = c;
+  g.fillRect(x, y, w, h);
+}
+
+function arrayOf(w: number, h: number, draws: readonly ((g: G, rnd: Rnd) => void)[]): THREE.DataArrayTexture {
+  const data = new Uint8Array(w * h * 4 * draws.length);
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const g = canvas.getContext('2d', { willReadFrequently: true })!;
+  draws.forEach((draw, n) => {
+    g.clearRect(0, 0, w, h);
+    draw(g, rngOf(n));
+    const src = g.getImageData(0, 0, w, h).data;
+    // v runs up: the canvas's last row is the texture's first.
+    for (let y = 0; y < h; y++) data.set(src.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), (n * h + y) * w * 4);
+  });
+  const t = new THREE.DataArrayTexture(data, w, h, draws.length);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.NearestFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  return t;
+}
+
+export function floorTiles(): THREE.DataArrayTexture {
+  const draws = TILE_FAMILIES.flatMap(([f, n]) => Array.from({ length: n }, (_, i) => (g: G, rnd: Rnd) => FLOOR[f](g, rnd, i)));
+  if (draws.length !== TILE_COUNT) throw new Error('crypt tiles');
+  return arrayOf(S, S, draws);
+}
+
+export function wallTiles(): THREE.DataArrayTexture {
+  return arrayOf(S, S * 2, ROOM_KINDS.flatMap((k) => Array.from({ length: WALL_VARIANTS }, (_, i) => (g: G, rnd: Rnd) => WALL[k](g, rnd, i))));
+}
+
+/**
+ * A material that takes its colour from one layer of a texture array, the layer per instance (attribute aLayer). `wall` = the height runs
+ * at world scale over two units, whatever the instance's height. Chain it after fadeToFog.
+ */
+export function layered(mat: THREE.Material, tiles: THREE.DataArrayTexture, wall: boolean): void {
+  const prev = mat.onBeforeCompile;
+  const prevKey = mat.customProgramCacheKey();
+  mat.onBeforeCompile = (sh, r) => {
+    prev.call(mat, sh, r);
+    sh.uniforms.uTiles = { value: tiles };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aLayer;\nvarying vec2 vTileUv;\nflat varying float vLayer;')
+      .replace('#include <uv_vertex>', `#include <uv_vertex>\n  vLayer = aLayer;\n  vTileUv = uv;${wall ? '\n  vTileUv.y *= length(instanceMatrix[1].xyz) * 0.5;' : ''}`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform mediump sampler2DArray uTiles;\nvarying vec2 vTileUv;\nflat varying float vLayer;')
+      .replace('#include <map_fragment>', 'diffuseColor *= texture(uTiles, vec3(vTileUv, floor(vLayer + 0.5)));');
+  };
+  mat.customProgramCacheKey = () => `${prevKey}|layer-${wall ? 'w' : 'f'}`;
+}
+
+/** Gives an instanced mesh's own copy of a geometry the per-instance layer. */
+export function layerAttr(geo: THREE.BufferGeometry, cap: number): { geo: THREE.BufferGeometry; layer: THREE.InstancedBufferAttribute } {
+  const g = geo.clone();
+  const layer = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, cap)), 1);
+  layer.setUsage(THREE.DynamicDrawUsage);
+  g.setAttribute('aLayer', layer);
+  return { geo: g, layer };
+}
