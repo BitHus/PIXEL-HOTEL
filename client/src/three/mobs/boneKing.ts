@@ -43,7 +43,7 @@ export const boneKing: MobBuilder = (k) => {
     k.tube(pad, [[s * 0.13, 0.06, -0.06], [s * 0.27, 0.15, -0.08], [s * 0.3, 0.28, -0.08]], [0.06, 0.04, 0.008], 'steel', { sides: 4, outline: false, to: 'white' });
   }
   const plate = k.joint(f.chest, 'armor_breastplate', 0, 0.12, 0.13);
-  k.box(plate, 0.46, 0.14, 0.13, 'dusk', 0, 0, 0.02, { r: 0.045, to: 'steel' });
+  k.box(plate, 0.46, 0.14, 0.13, 'dusk', 0, 0, 0.02, { r: 0.045, outline: false, to: 'steel' });
   k.box(plate, 0.5, 0.045, 0.15, 'gold', 0, 0.075, 0.02, { r: 0.018, outline: false });
   k.spike(plate, 0.08, 0.13, 'gold', 0, 0.07, 0.08, { rot: [0.25, 0, 0], sides: 4, outline: false });
   const belt = k.joint(f.chest, 'armor_belt', 0, -0.01, 0);
@@ -59,7 +59,7 @@ export const boneKing: MobBuilder = (k) => {
   const mace = k.joint(f.hands[1]!, 'mace', 0.02, 0, 0.02);
   k.tube(mace, [[0, 0, -0.3], [0, 0, 0.55]], [0.045, 0.045], 'walnut', { sides: 6, outline: false, to: 'oak' });
   k.box(mace, 0.4, 0.17, 0.36, 'slate', 0, 0, 0.62, { r: 0.03, outline: false, to: 'silver' });
-  k.lump(mace, 0.4, 0.17, 0.38, 'slate', 0, 0, 0.8, { n: 3.2, seg: [8, 5], to: 'silver' });
+  k.lump(mace, 0.4, 0.17, 0.38, 'slate', 0, 0, 0.8, { n: 3.2, seg: [8, 5], outline: false, to: 'silver' });
   for (const s of [-1, 1]) {
     k.box(mace, 0.045, 0.016, 0.27, 'night', 0, s * 0.088, 0.74, { outline: false, r: 0 });
     k.box(mace, 0.17, 0.016, 0.045, 'night', 0, s * 0.088, 0.79, { outline: false, r: 0 });
