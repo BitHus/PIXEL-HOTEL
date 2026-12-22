@@ -223,3 +223,13 @@ STILL OPEN (not answered): Lake and Woods becomes the town park (L2e), with the 
 ## L21 (13 Dec, owner): NO PRICE SETTING, AND THE TUTORIAL TEACHES TURNING
 - Price setting goes ENTIRELY (10 Dec "no set prices yet", 13 Dec "no, that must go completely"): no price buttons or price editing anywhere (the Menu panel shows the price as information), no GameAPI path that changes a price (setMenuEntry takes on/off only), every sale at the default price (the baseValue); saves with custom prices sell at the default (the stored field is ignored, no SAVE bump). The guide's prices step, the dear / cheap menu remarks and the old guide's "set prices" text are gone. Choosing WHAT is on the menu stays.
 - The first seconds teach BOTH tap to walk AND turning the view: a guide step right after the walk (phone: twist with two fingers; PC: right-drag or Z / C), ticked by a real turn of about 30 degrees, never blocking (it gives way when a guest waits, away from the tavern, or after 20 s); existing runs past the walk never see it.
+
+## L22 (22 Dec, owner): RULES CLEANUP, PUBLISHING, BLENDER
+- Owner "ja doe al die dingen voor 5.6": short and current CLAUDE.md, role files on opus, and everywhere the same rule: push and deploy only after the owner's yes, once per bundle.
+- Owner: Blender (headless scripts) is approved by default, no need to ask.
+- Owner "kies zelf bij deze vragen". The five below are the MANAGER'S CHOICE on his request; he may change them:
+  1. 3D colours: Endesga 32 stays the base palette; in-between shades are allowed for 3D materials and light. Pixel icons stay strict.
+  2. Indoor lighting: the approved look stays the reference; small changes are allowed with a before / after sheet.
+  3. The money word on screen is "gems". Remaining "coins" texts: ROADMAP R21-WORD-1.
+  4. Blender headless belongs to the art tools (see above).
+  5. SAVE and GameAPI changes: allowed without asking when there is a tested migration and nothing can be lost, always reported. Ask first when saves could be lost or the live server is affected in a risky way. Deploying still needs the owner's yes.

@@ -1,29 +1,13 @@
 # PocketBarrel 3D
 
-## Continuity for the owner's ongoing development sessions
+The rules are in CLAUDE.md; read it first. The state and the order of work are in docs/ROADMAP.md (NOW). Then read only what your task needs: the note and spec of your area in the Game vault, and C:\Users\ajren\pixel-hotel-team\AGENT-TOOLS.md. Use the actual checkout and live checks to resolve stale dates.
 
-The owner asked the manager to use Goals and continue after every batch. Read
-the current thread Goal and "Resume here" in docs/team/STUDIO.md at startup.
-Respect a pause, cancellation, changed scope or budget limit. Never replace
-another active goal. When resuming authorised development with no active goal,
-use the owner's standing request to set one goal for the current area.
+**Keep going.** The owner wants continuous work: after a finished task take the next one from the queue. Respect a pause, cancellation, changed scope or budget limit, and never replace another active goal. If your tool has Goals, keep one for the current task. All areas are worked on at once; the tavern always has an agent.
 
-Before each handoff record the verified local commit, remaining work, evidence
-and next player action. Keep the area goal active while there are actionable
-items in scope. Assign the next independent tasks and continue in this session.
-Only mark the area complete after checking the roadmap and the playable result.
-The owner explicitly requests that the manager create and start the next
-authorised Goal immediately after completing an area, before ending the turn.
-Verify that it is active and assign its first task. If Goals are unavailable,
-record that fact and continue authorised work manually. Follow the latest
-release instruction. Ship each completed green bundle and verify live.
+**Publishing.** Push and deploy only after the owner's yes, once per bundle (owner, confirmed 22 Dec 2026). Agents commit on their own branch and never push or deploy; the manager publishes, never with a red check.
 
-Read CLAUDE.md, docs/team/STUDIO.md, the top of docs/STATUS.md and docs/NEWS.md, then the active section of docs/ROADMAP.md. Use the actual checkout and live checks to resolve stale dates. Preserve the owner's current scope and any work already in progress.
+**Teamwork.** Split independent work across the available slots and respect the worker limit. Each file has one owner at a time; keep one integration owner for shared files. Avoid overlapping edits and simultaneous full builds. Preserve work already in progress.
 
-For team sessions delegate independent work within one game area to subagents. Split gameplay, art, animation, interface and playtesting across available slots. Respect the session's worker limit. Keep one integration owner for shared files. Reassign completed roles to uncovered steps, regression checks or review. Avoid overlapping edits and simultaneous full builds.
+**The work.** Plan a complete player action with an observable result: gameplay, looks and controls together. Inspect the existing game in play before designing it. Judge looks by area: docs/team/STUDIO-STYLE.md is for the tavern only; other areas follow their own mood in Art direction and the area spec. The same everywhere: dolls, scale, camera, controls and panel style. Compare before and after on a narrow touch screen and desktop. Verify rules with Vitest and the interaction with real browser input. Report what remains untested.
 
-Plan a complete player action with an observable result. Inspect the existing game in play before designing it. Use docs/team/STUDIO-STYLE.md for visual review. Compare before and after on desktop and a narrow touch screen. Verify rules with Vitest and the interaction with real browser input. Report what remains untested.
-
-The manager integrates, checks the combined build, records the next playable step, and handles releases under the owner's instructions. Use the existing deployment rules. Keep local bundles separate from released builds. Respond to this owner in short, plain Dutch.
-
-When the local Obsidian Game vault is available, use START, Team and your own handoff. Give each worker a relevant note and an observable player action. Compare the current build with the previous evidence. Each round the manager updates the matching play check and Codex handoff, keeping raw logs in the project. Verify links and record local and live results separately.
+**Handoff.** Give the verified local commit, remaining work, evidence and next player action. Update your own existing vault note and keep raw logs in the project. Record local, published and live results separately. Respond to the owner in short, plain Dutch.
