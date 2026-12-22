@@ -15,7 +15,7 @@ export interface RodSpring {
 export const ROD_STIFF = 170;
 export const ROD_DAMP = 14;
 /** The bend never goes past these (radians over the whole pole): a hard pull, a whip back. */
-export const ROD_MAX = 1.1;
+export const ROD_MAX = 1.5;
 export const ROD_MIN = -0.5;
 
 /** One step of the rod spring toward `target` (dtMs is capped, so a slow frame never throws it). */
@@ -35,8 +35,8 @@ export type BobberLook = 'float' | 'nibble' | 'under' | 'reel' | 'none';
 export function rodLoad(look: BobberLook, strain = 0, mood?: string): number {
   if (look === 'float') return 0.06;
   if (look === 'nibble') return 0.12;
-  if (look === 'under') return 0.5;
-  if (look === 'reel') return 0.3 + 0.5 * clamp01(strain) + (mood === 'pull' || mood === 'dive' ? 0.15 : 0);
+  if (look === 'under') return 0.75;
+  if (look === 'reel') return 0.45 + 0.75 * clamp01(strain) + (mood === 'pull' || mood === 'dive' ? 0.15 : 0);
   return 0;
 }
 

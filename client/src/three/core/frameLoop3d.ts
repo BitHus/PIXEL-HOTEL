@@ -27,6 +27,7 @@ import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { Realm3d } from '../realm/realm3d.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import type { CameraRig } from './cameraRig.ts';
+import type { FishShot } from '../game/fishShot.ts';
 import type { FirstView3d } from './firstView3d.ts';
 import type { InputRouter3d } from './inputRouter3d.ts';
 import { FOLLOW_DEADZONE } from './isoCamera.ts';
@@ -65,6 +66,8 @@ export interface FrameLoop3dHooks {
   ticks: readonly ((now: number) => void)[];
   /** FISHING 10 Dec: a point (world x, z) the standing view eases to (the lake: between the angler and the bobber), null = none. */
   viewFocus?(): { x: number; z: number } | null;
+  /** F1: the close fishing view (line out, catch held up), null = none (or switched off: viewFocus only). */
+  fishShot?(): FishShot | null;
 }
 
 export function startFrameLoop3d(h: FrameLoop3dHooks): void {
@@ -154,6 +157,7 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     homeAt.hold = build.busy;
     // FISHING 10 Dec: standing with a line out, the view eases to frame the angler AND the bobber (no slack: it centres on the pair).
     const focus = follow ? null : (h.viewFocus?.() ?? null);
+    rig.setShot(follow ? null : (h.fishShot?.() ?? null));
     rig.update(dt, follow ? avatarAt : focus, focus ? 0 : FOLLOW_DEADZONE * Math.min(1, innerWidth / innerHeight), homeAt);
     runTicks(now); // after the camera step; a guide peek nudge lands before the marks below project
     const g = rig.ground();

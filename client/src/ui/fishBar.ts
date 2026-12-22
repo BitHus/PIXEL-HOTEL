@@ -7,7 +7,7 @@
 // all hold (they react on the press and the release, not on a click). ✗ stops. The bar only shows;
 // the rules are in shared/src/fishing.ts and the session is run by lakeside/lakesideScreen.ts.
 
-import { FISH_BAR, FISH_REEL_FULL, type FishPhase, type Rank, type SurpriseTier } from '@pixel-hotel/shared';
+import { FISH_BAR, FISH_REEL_FULL, readingMs, type FishPhase, type Rank, type SurpriseTier } from '@pixel-hotel/shared';
 import { el, textButton, typing } from './dom.ts';
 import { pixelIcon, type IconName } from './pixelIcons.ts';
 import { createFishSprite } from '../render/fishSprite.ts';
@@ -53,6 +53,14 @@ const TEXT: Record<FishPhase, string> = {
 /** R21-FISH-2: the wait line once the fish nibbles. It stays until the bite (no flicker per nibble). */
 const NIBBLE_TEXT = 'Just a nibble. Not yet...';
 
+/** F1: this many reels of a session start with the plain how-to line; after that the kind of fight comes first. */
+export const TEACH_REELS = 3;
+/** F1: what the reel says, in order, one short line at a time: how to (the first reels), then the fight's own note. */
+export function reelLines(howTo: string, note: string, reels: number): string[] {
+  if (note === '') return [howTo];
+  return reels <= TEACH_REELS ? [howTo, note] : [note];
+}
+
 export function createFishBar(parent: HTMLElement, hooks: FishBarHooks): FishBar {
   const root = el('div', 'ui-panel fish-bar');
   root.hidden = true;
@@ -78,6 +86,21 @@ export function createFishBar(parent: HTMLElement, hooks: FishBarHooks): FishBar
   const meter = el('div', 'fish-meter');
   const fill = el('div', 'fish-fill');
   meter.appendChild(fill);
+
+  // F1 (22 Dec) ONE SHORT LINE in the reel: the lines take turns at reading pace, then the text steps aside (.fish-read): eyes on the water.
+  let reels = 0;
+  let noteNow = '';
+  let lineTimer = 0;
+  let shownNow = '';
+  const say = (lines: readonly string[]): void => {
+    window.clearTimeout(lineTimer);
+    const [first, ...rest] = lines;
+    root.classList.toggle('fish-read', first === undefined);
+    if (first === undefined) return;
+    shownNow = first;
+    text.textContent = first;
+    lineTimer = window.setTimeout(() => say(rest), readingMs(first));
+  };
 
   // Hold: on the press and the release, so every push counts and a held finger keeps pushing.
   let holding = false;
@@ -131,13 +154,21 @@ export function createFishBar(parent: HTMLElement, hooks: FishBarHooks): FishBar
       parent.classList.toggle('fishing', on);
       nibbling = false;
       this.chest(null);
+      window.clearTimeout(lineTimer);
+      root.classList.remove('fish-read');
       if (!on) hold(false);
       if (on) this.set('wait', 'common');
     },
     set(phase, rank, reel, feedback) {
       if (phase !== 'wait') nibbling = false;
-      text.textContent = nibbling ? NIBBLE_TEXT : phase === 'reel' && chestText ? chestText : TEXT[phase];
+      const started = phase === 'reel' && root.dataset.phase !== 'reel';
       root.dataset.phase = phase;
+      if (started) say(reelLines(chestText || TEXT.reel, noteNow, ++reels));
+      else if (phase !== 'reel') {
+        window.clearTimeout(lineTimer);
+        root.classList.remove('fish-read');
+        text.textContent = nibbling ? NIBBLE_TEXT : TEXT[phase];
+      }
       const inReel = phase === 'reel' && reel !== undefined;
       track.hidden = !inReel;
       meter.hidden = !inReel;
@@ -177,6 +208,8 @@ export function createFishBar(parent: HTMLElement, hooks: FishBarHooks): FishBar
       root.classList.toggle('fish-chest', tier !== null);
     },
     note(t) {
+      if (root.dataset.phase === 'reel' && t !== '' && t !== noteNow && t !== shownNow) say([t]);
+      noteNow = t;
       if (noteEl.textContent !== t) noteEl.textContent = t;
       noteEl.hidden = t === '';
     },

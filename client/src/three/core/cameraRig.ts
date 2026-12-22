@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { cameraSnap, followShared, rememberYaw, sessionYaw, yawSync } from './cameraPrefs.ts';
 import { cameraOffset, clampZoom, DRAG_TURN_RAD_PER_PX, FOLLOW_DEADZONE, followTarget, frameZoom, ISO_DISTANCE, ISO_VIEW_H, ISO_YAW0, panGround, spanZoomFloor, turnAbout } from './isoCamera.ts';
+import type { FishShot } from '../game/fishShot.ts';
 import { FREE_BOTTOM, freeArea } from './freeArea.ts';
 import { screenBox } from './arrivalFrame.ts';
 import { convexHull, settleApplies, settleShift } from './viewSettle.ts';
@@ -80,9 +81,18 @@ export interface CameraRig {
   setLift(px: number): void;
   /** T15-6: the lift (CSS px) shown now (eased toward the last setLift). */
   readonly lift: number;
+  /**
+   * F1 FISHING (game/fishShot.ts): while a shot is set, the view eases to hold its points in its free screen rectangle at any yaw (turning
+   * stays free). A zoom or a pan by the player wins (the zoom until the next shot key); null = the zoom from before and the avatar again.
+   * Set every frame before update.
+   */
+  setShot(s: FishShot | null): void;
   /** Jumps the view to this ground point (a room change). */
   jumpTo(p: { x: number; z: number }): void;
 }
+
+/** F1: the fishing view's ease in and out (the zoom and the move travel together). */
+const SHOT_SMOOTH_S = 0.3;
 
 export function createCameraRig(start: { x: number; z: number }): CameraRig {
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, ISO_DISTANCE * 2.5);
@@ -132,11 +142,16 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
   let settleTurn = false;
   /** The settle's goal; it holds the follow target until reached, the player acts or a guide peek takes the view. */
   let settleAt: { x: number; z: number } | null = null;
+  /** F1 the held fishing view: the shot, the zoom goal from before it, and whether the player zoomed by hand since this cast. */
+  let shot: FishShot | null = null;
+  let shotBefore = 1;
+  let shotOwnZoom = false;
+  let shotCut = false;
   /** fix/first-view 18 Dec: the avatar walked last frame (a stop in a small place settles the view too). */
   let wasMoving = false;
   const swing = (before: number): void => {
     const d = yawCtl.yaw - before;
-    if (!pivotTurn || d === 0 || !home || look.on || recentring) return;
+    if (!pivotTurn || d === 0 || !home || look.on || recentring || shot) return;
     shown = turnAbout(shown, home, d);
     target = turnAbout(target, home, d);
     const v = turnAbout(shownVel, { x: 0, z: 0 }, d);
@@ -186,6 +201,37 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
     target = { ...shown };
     shownVel = { x: 0, z: 0 };
     place();
+  };
+
+  /** The zoom the points need in `free`, the zoom taken (at most maxZoom, or `fixed`) and the ground point to look at, for this yaw. */
+  const solveFrame = (points: readonly { x: number; y: number; z: number }[], free: { x: number; y: number; w: number; h: number }, maxZoom: number, yaw: number, fixed?: number): { fit: number; zoom: number; x: number; z: number } => {
+    // The camera's screen axes on the world at this yaw.
+    const o = cameraOffset(yaw);
+    const f = new THREE.Vector3(-o.x, -o.y, -o.z).normalize();
+    const r = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0)).normalize();
+    const u = new THREE.Vector3().crossVectors(r, f);
+    let rx0 = Infinity;
+    let rx1 = -Infinity;
+    let uy0 = Infinity;
+    let uy1 = -Infinity;
+    for (const p of points) {
+      const a = p.x * r.x + p.y * r.y + p.z * r.z;
+      const b = p.x * u.x + p.y * u.y + p.z * u.z;
+      rx0 = Math.min(rx0, a);
+      rx1 = Math.max(rx1, a);
+      uy0 = Math.min(uy0, b);
+      uy1 = Math.max(uy1, b);
+    }
+    const fit = frameZoom(rx1 - rx0, uy1 - uy0, free.w, free.h, h);
+    const z = fixed ?? clampZ(Math.min(maxZoom, fit));
+    const ppu = (h * z) / ISO_VIEW_H;
+    // The middle of the points lands on the middle of the free rectangle; then slide along the view line down to the ground.
+    const mid = r.clone().multiplyScalar((rx0 + rx1) / 2).add(u.clone().multiplyScalar((uy0 + uy1) / 2));
+    const ox = free.x + free.w / 2 - w / 2;
+    const oy = free.y + free.h / 2 - (h / 2 - lift); // T15-6: the look point sits `lift` px above the middle
+    const c = mid.sub(r.multiplyScalar(ox / ppu)).add(u.multiplyScalar(oy / ppu));
+    c.add(f.multiplyScalar(-c.y / f.y));
+    return { fit, zoom: z, x: c.x, z: c.z };
   };
 
   /** Scratch for the settle's projections. */
@@ -323,12 +369,14 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       wallH = wh;
     },
     zoomBy(f) {
+      shotOwnZoom = true;
       zoom = clampZ(zoom * f);
       zoomGoal = zoom;
       zoomVel = 0;
       frustum();
     },
     zoomEased(f, pinch = false) {
+      shotOwnZoom = true;
       zoomGoal = clampZ(zoomGoal * f);
       zoomSmooth = pinch ? PINCH_ZOOM_SMOOTH_S : WHEEL_ZOOM_SMOOTH_S;
     },
@@ -363,6 +411,17 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
         if (Math.abs(liftGoal - lift) < 0.5) lift = liftGoal;
         frustum();
       }
+      // F1: the fishing view: solved at this frame's yaw, so a turn keeps both in the picture.
+      const held = shot && !look.on ? solveFrame(shot.points, shot.free, shot.maxZoom, yawCtl.yaw, shotOwnZoom ? zoomGoal : undefined) : null;
+      if (held && !shotOwnZoom) {
+        zoomGoal = held.zoom;
+        zoomSmooth = SHOT_SMOOTH_S;
+      }
+      if (shotCut && zoom !== zoomGoal && !shotOwnZoom) {
+        zoom = zoomGoal;
+        zoomVel = 0;
+        frustum();
+      }
       // Eased zoom (wheel / pinch): critically damped in log space.
       if (zoom !== zoomGoal) {
         const z = smoothZoom({ value: zoom, vel: zoomVel }, zoomGoal, zoomSmooth, dtS);
@@ -392,8 +451,17 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       }
       if (recentring && home) target = { ...home };
       else if (avatar && !look.on) target = followTarget(target, avatar, visible * deadzone);
+      if (held) {
+        settleAt = null;
+        target = { x: held.x, z: held.z };
+      }
+      if (shotCut && !look.on && !recentring) {
+        shown = { ...target };
+        shownVel = { x: 0, z: 0 };
+      }
+      if (!shot) shotCut = false;
       // The follow: critically damped, so any frame rate gives the same glide (no stop-start).
-      const ease = recentring ? RECENTRE_SMOOTH_S : FOLLOW_SMOOTH_S;
+      const ease = recentring ? RECENTRE_SMOOTH_S : held ? SHOT_SMOOTH_S : FOLLOW_SMOOTH_S;
       const sx = smoothDamp({ value: shown.x, vel: shownVel.x }, target.x, ease, dtS);
       const sz = smoothDamp({ value: shown.z, vel: shownVel.z }, target.z, ease, dtS);
       shown = { x: sx.value, z: sz.value };
@@ -419,35 +487,13 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
     frame(points, free, maxZoom = 1) {
       if (points.length === 0) return zoom;
       follow();
-      // The camera's screen axes on the world at the view this turn settles on.
-      const y0 = yawCtl.dragging ? yawCtl.yaw : yawCtl.goal;
-      const o = cameraOffset(y0);
-      const f = new THREE.Vector3(-o.x, -o.y, -o.z).normalize();
-      const r = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0)).normalize();
-      const u = new THREE.Vector3().crossVectors(r, f);
-      let rx0 = Infinity;
-      let rx1 = -Infinity;
-      let uy0 = Infinity;
-      let uy1 = -Infinity;
-      for (const p of points) {
-        rx0 = Math.min(rx0, p.dot(r));
-        rx1 = Math.max(rx1, p.dot(r));
-        uy0 = Math.min(uy0, p.dot(u));
-        uy1 = Math.max(uy1, p.dot(u));
-      }
-      const fit = frameZoom(rx1 - rx0, uy1 - uy0, free.w, free.h, h);
-      zoom = clampZ(Math.min(maxZoom, fit));
+      // At the view this turn settles on.
+      const c = solveFrame(points, free, maxZoom, yawCtl.dragging ? yawCtl.yaw : yawCtl.goal);
+      zoom = c.zoom;
       zoomGoal = zoom;
       zoomVel = 0;
       frustum();
-      const ppu = (h * zoom) / ISO_VIEW_H;
-      // The middle of the points lands on the middle of the free rectangle; then slide along the view line down to the ground.
-      const mid = r.clone().multiplyScalar((rx0 + rx1) / 2).add(u.clone().multiplyScalar((uy0 + uy1) / 2));
-      const ox = free.x + free.w / 2 - w / 2;
-      const oy = free.y + free.h / 2 - (h / 2 - lift); // T15-6: the look point sits `lift` px above the middle
-      const c = mid.sub(r.clone().multiplyScalar(ox / ppu)).add(u.clone().multiplyScalar(oy / ppu));
-      const t = -c.y / f.y;
-      c.add(f.clone().multiplyScalar(t));
+      shot = null;
       endLook();
       settleAt = null;
       pivotTurn = false;
@@ -455,7 +501,22 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       shown = { ...target };
       shownVel = { x: 0, z: 0 };
       place();
-      return fit;
+      return c.fit;
+    },
+    setShot(s) {
+      if (s) {
+        if (!shot) shotBefore = zoomGoal;
+        if (!shot || shot.key !== s.key) shotOwnZoom = false;
+        shotCut = s.cut;
+      } else if (shot) {
+        // Back out: the zoom from before the cast (unless the player chose one), the avatar in the middle.
+        if (!shotOwnZoom) {
+          zoomGoal = clampZ(shotBefore);
+          zoomSmooth = SHOT_SMOOTH_S;
+        }
+        if (home && !look.on) target = { ...home };
+      }
+      shot = s;
     },
     setZoomSpan(v) {
       span = v;
@@ -491,6 +552,7 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
     },
     jumpTo(p) {
       endLook();
+      shot = null;
       settleAt = null;
       pivotTurn = false;
       target = { ...p };

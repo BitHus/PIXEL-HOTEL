@@ -23,8 +23,8 @@ export function heldStep(h: Held, kind: 'down' | 'up' | 'clear', id: number, now
 }
 
 /** May a guarded button that shows since `shownAt` wake up now? */
-export function guardOver(h: Held, shownAt: number, now: number): boolean {
-  return h.down.size === 0 && now - Math.max(shownAt, h.lastUpAt) >= ACTION_GUARD_MS;
+export function guardOver(h: Held, shownAt: number, now: number, quietMs = ACTION_GUARD_MS): boolean {
+  return h.down.size === 0 && now - Math.max(shownAt, h.lastUpAt) >= quietMs;
 }
 
 let held: Held = NO_HELD;

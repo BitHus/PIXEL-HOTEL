@@ -165,12 +165,12 @@ export const ROD_SEGS = 5;
 function rodModel(): THREE.Group {
   const g = new THREE.Group();
   const wood = mat('oak');
-  const reel = new THREE.Mesh(C(0.04, 0.04, 0.04, 8).rotateX(Math.PI / 2), metal('slate'));
+  const reel = new THREE.Mesh(C(0.065, 0.065, 0.06, 10).rotateX(Math.PI / 2), metal('slate'));
   reel.position.set(0, ROD_BUTT_Y + 0.1, 0.1);
   reel.castShadow = true;
   g.add(reel);
   const seg = ROD_LEN / ROD_SEGS;
-  const r = (k: number): number => 0.028 + (0.012 - 0.028) * k;
+  const r = (k: number): number => 0.042 + (0.02 - 0.042) * k; // F1: thick enough to read the bend on a phone
   let parent: THREE.Object3D = g;
   for (let i = 0; i < ROD_SEGS; i++) {
     const j = new THREE.Group();

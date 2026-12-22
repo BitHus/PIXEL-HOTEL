@@ -1,0 +1,127 @@
+/* F1 + F2 (22 Dec): THE WATER HAS THE SCREEN. While a line is out (#ui.fishing) or a catch is held up (#ui.catch-on) the HUD that has
+   nothing to do with it steps aside; the player chip, the gems and the Menu stay. The fishing bar is one slim strip at the bottom edge,
+   the catch one card in the same place. */
+#ui > :is(.g2, .hotbar, .side-buttons, .rot3d, .letter-env, .orders-strip) { transition: opacity 200ms; }
+#ui:is(.fishing, .catch-on) > :is(.g2, .hotbar, .side-buttons, .rot3d, .letter-env, .orders-strip) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+#ui.fishing .fish-bar.ui-panel {
+  left: 50%;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  width: min(420px, calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  grid-template: 'head head' auto 'note note' auto 'track tap' 34px 'meter tap' 10px / 1fr 64px;
+  gap: 4px 8px;
+  padding: 6px 8px 8px;
+  border-radius: 10px;
+}
+#ui .fish-bar .fish-head { grid-area: head; min-height: 24px; padding-right: 36px; }
+#ui .fish-bar .fish-text { font-size: 14px; line-height: 1.2; transition: opacity 250ms; }
+#ui .fish-bar.fish-read .fish-text { opacity: 0; }
+#ui .fish-bar .fish-note { grid-area: note; margin: 0; }
+/* One short line at a time once a fish bites (ui/fishBar.ts reelLines). */
+#ui .fish-bar:is([data-phase='bite'], [data-phase='reel']) .fish-note { display: none; }
+#ui .fish-bar .fish-track { grid-area: track; height: 34px; }
+#ui .fish-bar .fish-meter { grid-area: meter; height: 10px; border-width: 1px; }
+/* The Hold button: small, at the side; a press anywhere does the same. */
+#ui .fish-bar .fish-tap { grid-area: tap; flex-direction: column; gap: 0; min-height: 48px; min-width: 0; padding: 0; font-size: 13px; letter-spacing: 0; }
+#ui .fish-bar .fish-tap .pixel-icon { width: 20px; height: 20px; }
+#ui .fish-bar[data-phase='bite'] .fish-tap { grid-area: 3 / 1 / 5 / 3; flex-direction: row; gap: 8px; }
+#ui.fishing .fish-bar.ui-panel:is([data-phase='wait'], [data-phase='done']) { grid-template: 'head' auto 'note' auto / 1fr; }
+@media (max-width: 680px) {
+  #ui:has(.fish-bar:not([hidden])) { --fish-bar-h: 108px; }
+  #ui.fishing .toast.toast.ui-hud:not([hidden]) { bottom: calc(128px + env(safe-area-inset-bottom)); }
+}
+
+/* ---------- The catch card ---------- */
+#ui .catch-show {
+  position: fixed;
+  left: 50%;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: var(--z-sheet, 40);
+  box-sizing: border-box;
+  width: min(400px, calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  display: grid;
+  grid-template-columns: 72px 1fr auto;
+  gap: 8px 10px;
+  align-items: center;
+  padding: 10px;
+  pointer-events: auto;
+  font-family: var(--font);
+  color: var(--ui-text);
+  background: var(--ui-bg-solid);
+  border: 2px solid var(--catch-edge);
+  border-radius: 12px;
+  animation: catch-pop 220ms ease-out both;
+  --catch-edge: var(--rank-color, #c0cbdc);
+  --catch-ink: color-mix(in srgb, var(--rank-color, #fff) 45%, #fff);
+}
+/* The common rank is a dark brown: on night it is the light slate of every panel. */
+#ui .catch-show.rk-card-common { --catch-edge: #5a6988; --catch-ink: #ead4aa; }
+#ui .catch-show.out { opacity: 0; transition: opacity 250ms; }
+.catch-pic {
+  width: 72px;
+  height: 72px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--catch-edge);
+  border-radius: 10px;
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--catch-edge) 35%, #181425), #181425 75%);
+}
+.catch-pic img { width: 60px; height: 60px; object-fit: contain; }
+.catch-words { min-width: 0; align-self: center; }
+.catch-rank { font-size: 12px; line-height: 1.25; color: var(--catch-ink); }
+.catch-name { font-size: 18px; line-height: 1.15; font-weight: bold; color: var(--catch-ink); overflow-wrap: anywhere; }
+.catch-stats { margin-top: 3px; font-size: 14px; color: var(--ui-text); }
+.catch-stars { color: #feae34; }
+.catch-more { grid-column: 1 / -1; display: grid; gap: 3px; font-size: 13px; line-height: 1.3; }
+.catch-more:empty { display: none; }
+.catch-extra { color: #fee761; }
+.catch-line { color: var(--ui-text); }
+.catch-weekly { justify-self: start; padding: 2px 8px; border-radius: 4px; background: #24495b; color: #abf3d9; }
+.catch-supper { color: #b6f5bd; }
+/* The 'Almost' line is the point of this card: every word shows (the shared line stops at two rows). */
+.catch-show .hint-line .hint-words { display: block; overflow: visible; }
+#ui .catch-show .btn { min-height: 44px; border: 0; border-image: none; text-shadow: none; transition: opacity 150ms; }
+#ui .catch-show .btn.toast-wait { opacity: 0.45; }
+#ui .catch-show .catch-again {
+  grid-column: 1 / -1;
+  min-height: 54px;
+  font-size: 18px;
+  background: var(--ui-accent);
+  color: var(--ui-line);
+  box-shadow: inset 0 1px 0 #fee761, 0 0 0 1px var(--ui-line);
+}
+#ui .catch-show .catch-tavern {
+  align-self: start;
+  padding: 0 10px;
+  font-size: 13px;
+  background: none;
+  color: var(--ui-text);
+  box-shadow: 0 0 0 1px var(--ui-lit);
+}
+@media (max-width: 340px) {
+  #ui .catch-show { grid-template-columns: 60px 1fr auto; column-gap: 8px; }
+  .catch-pic { width: 60px; height: 60px; }
+  .catch-pic img { width: 50px; height: 50px; }
+  .catch-name { font-size: 16px; }
+  .catch-stats { font-size: 12px; }
+  #ui .catch-show .catch-tavern { padding: 0 7px; font-size: 12px; }
+}
+/* Rare things look rare: a glow from rare up, a slow shine from ultra rare up; a new record a gold ribbon edge. */
+#ui .catch-show.rk-card-rare { box-shadow: 0 0 14px color-mix(in srgb, var(--rank-color) 65%, transparent); }
+#ui .catch-show:is(.rk-card-ultra_rare, .rk-card-legendary) { animation: catch-pop 220ms ease-out both, catch-shine 1.6s ease-in-out 220ms infinite; }
+#ui .catch-show.big { border-width: 3px; }
+#ui .catch-show.record .catch-pic { box-shadow: 0 0 0 2px #fee761; }
+@keyframes catch-pop { from { transform: translate(-50%, 30px); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
+@keyframes catch-shine {
+  0%, 100% { box-shadow: 0 0 10px var(--rank-color); }
+  50% { box-shadow: 0 0 26px var(--rank-color); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #ui .catch-show { animation: none; }
+  #ui .catch-show:is(.rk-card-ultra_rare, .rk-card-legendary) { animation: none; box-shadow: 0 0 18px var(--rank-color); }
+}

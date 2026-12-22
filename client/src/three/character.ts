@@ -212,6 +212,7 @@ export class Character {
 
   /** Plays a gesture (null stops it); `ms` = how long, else until stopped. */
   gesture(g: Gesture | null, ms?: number): void {
+    if (this.heldObj) this.heldObj.visible = g !== 'holdup'; // F2: both hands hold the fish, the rod waits
     this.gest = g;
     this.gestAt = this.now;
     this.gestUntil = g && ms !== undefined ? this.now + ms / 1000 : Infinity;

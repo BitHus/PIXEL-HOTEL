@@ -161,7 +161,8 @@ export function createWordPop() {
       age = 0;
       sprite.visible = true;
     },
-    update(dtMs: number): void {
+    /** `size` = smaller in the close fishing view (F1), so the word stays in the picture. */
+    update(dtMs: number, size = 1): void {
       if (!sprite.visible) return;
       age += dtMs;
       if (age >= POP_MS) {
@@ -170,7 +171,7 @@ export function createWordPop() {
       }
       const k = age / POP_MS;
       const pop = k < 0.15 ? 0.6 + (k / 0.15) * 0.5 : k < 0.25 ? 1.1 - ((k - 0.15) / 0.1) * 0.1 : 1;
-      sprite.scale.set(2.4 * pop, 0.6 * pop, 1);
+      sprite.scale.set(2.4 * pop * size, 0.6 * pop * size, 1);
       sprite.position.set(from.x, from.y + 0.55 + k * 0.35, from.z);
       mat.opacity = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
     },

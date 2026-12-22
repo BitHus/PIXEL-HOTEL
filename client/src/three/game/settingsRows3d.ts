@@ -156,6 +156,13 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
     'Free: turn the room to any angle (two-finger twist, right-drag, Z / C). Snap: a turn settles on the nearest quarter view',
     'Controls',
   );
+  // F1 FISHING VIEW (22 Dec): the camera eases in on the angler and the bobber while a line is out, and back.
+  menu.addSetting(
+    () => `Fishing close-up: ${loadPrefs(storage).fishCamera ? 'on' : 'off'}`,
+    () => savePrefs(storage, { ...loadPrefs(storage), fishCamera: !loadPrefs(storage).fishCamera }),
+    'On: the view moves in on you and the bobber while you fish, and back afterwards. Turning and zooming stay yours',
+    'Controls',
+  );
   // ST3-3 NAMEPLATES: Names: Near / All / Off (default Near).
   menu.addSetting(
     () => h.names.label(),

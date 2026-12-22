@@ -22,6 +22,7 @@ import { addDuckFeeding } from '../outdoors/duckFeed3d.ts';
 import { addParkTalk } from '../outdoors/parkTalk3d.ts';
 import { addPondJoys } from '../outdoors/pondJoys3d.ts';
 import { addPierBoard } from '../outdoors/pierBoard3d.ts';
+import { loadPrefs } from '../../api/prefs.ts';
 import { setupLake3d } from './lakePlay3d.ts';
 import { REALM_DOOR_ID, type WorldMode, doorOpensRealm } from './oneWorld.ts';
 import { setupPlaces3d } from './places3d.ts';
@@ -163,6 +164,7 @@ export function setupRooms3d(h: Rooms3dHooks) {
       await h.refresh();
       if (slot === 'rod' && view.room.kind === 'lakeside') h.placeTool?.('lakeside', true); // the new rod goes straight into the hand
     },
+    closeUp: () => loadPrefs(h.storage).fishCamera,
     toTavern() {
       if (view.room.kind !== 'lakeside' || places.away() || places.dataPlaceIn()) return;
       panels.close();
