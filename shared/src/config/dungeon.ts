@@ -158,6 +158,24 @@ export const CHEST_OPEN_REACH = 20;
 export const ENEMY_STOP_PX = 24;
 /** A chasing enemy without line of sight finds a new path this often (ms). */
 export const ENEMY_REPATH_MS = 500;
+/**
+ * C1 'DE KLAP' (22 Dec, vault note 'Crypt vechten opnieuw'): the crypt's new hit rules, only in a run started with the switch
+ * (run.fight2; the mine and every older saved run keep the old hit). A 3-HIT COMBO: a hit within COMBO_WINDOW_MS of the one before
+ * is the next step, the third is the FINISHER: damage x FINISHER_MULT (rounded up), it hits every enemy within FINISHER_REACH inside
+ * the ACTION_CONE_DEG cone around the target, pushes them FINISHER_PUSH_PX (a plain hit HIT_PUSH_PX; it stops at walls) and staggers
+ * them STAGGER_MS (a running wind-up is broken; an elder half as long; the Bone King only with his armour off), then the weapon
+ * rests FINISHER_RECOVER_MS longer. Enemies stop FIGHT2_STOP_PX from the player (was ENEMY_STOP_PX), so they stand beside the doll.
+ * Numbers are the manager's to tune.
+ */
+export const FIGHT2_ENABLED = true;
+export const COMBO_WINDOW_MS = 700;
+export const FINISHER_MULT = 1.5;
+export const FINISHER_REACH = 48;
+export const FINISHER_RECOVER_MS = 150;
+export const HIT_PUSH_PX = 6;
+export const FINISHER_PUSH_PX = 24;
+export const STAGGER_MS = 500;
+export const FIGHT2_STOP_PX = 32;
 
 /** Chests are spread: at least this many blocks from every other chest, and from the spawn room (diagonals count as 1). */
 export const CHEST_SPACING = 3;

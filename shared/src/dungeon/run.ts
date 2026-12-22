@@ -219,6 +219,8 @@ export interface Enemy {
   headDone?: boolean;
   /** D17 CRYPT 3 (bossPhases.ts, run.bossPhases only): the Bone King's phase, the armour off, the move being wound up. Missing = phase 1. */
   boss?: BossState;
+  /** C1 FIGHT 2 (fight2.ts, run.fight2 only): ms it still reels from a finisher: it neither walks nor attacks. Missing = not staggered. */
+  staggerMs?: number;
   /** C-C ELDER (elders.ts, a run started with elders): an old, bigger version of its kind (more hp, one harder hit, one changed move). */
   elder?: true;
 }
@@ -428,13 +430,17 @@ export interface RunPlayer {
   ward?: boolean;
   /** D23 SHRINE 'swift_roll': this run's roll cooldown (ms); missing = DODGE_COOLDOWN_MS. */
   dodgeCooldownMs?: number;
+  /** C1 FIGHT 2 (run.fight2 only): the last hit's combo step and its run time (ms); missing = no hit yet. */
+  combo?: { step: 1 | 2 | 3; at: number };
 }
 
 /** 'exit_choice' pauses the run until choose_exit; 'dead' and 'left' end it. */
 export type RunStatus = 'active' | 'exit_choice' | 'dead' | 'left';
 
 export type RunEvent =
-  | { t: 'hit'; enemyId: number; damage: number }
+  /** C1 FIGHT 2 (run.fight2 only): step = the combo step; finisher = the third hit, ids = every enemy it hit (the target first);
+   *  cleave = this enemy was hit by that finisher beside its target (it has its own event for its damage). */
+  | { t: 'hit'; enemyId: number; damage: number; step?: 1 | 2 | 3; finisher?: true; ids?: number[]; cleave?: true }
   /** ms: the whole wind-up just started (per enemy kind + Parry; PER-ENEMY WIND-UP), for the client tell. */
   | { t: 'windup'; enemyId: number; ms: number }
   | { t: 'enemy_hit'; enemyId: number; damage: number }
@@ -581,6 +587,8 @@ export interface DungeonRun {
   daily?: { day: number; twist: string };
   /** D2 CRYPT LIFE (cryptLife.ts): set only on a crypt run started with CRYPT_LIFE_ENABLED: personality, breakables, landmark choice. */
   life?: true;
+  /** C1 FIGHT 2 (fight2.ts): set only on a crypt run started with FIGHT2_ENABLED: combo, finisher, real knockback, stagger, the wider stop. */
+  fight2?: true;
   /** D2 C3: this floor's breakables (life runs only). */
   smash?: SmashState;
   /** D2 M10: the floor whose landmark gift was taken, and which. */
@@ -736,6 +744,8 @@ export interface NewRunOptions {
   elders?: boolean;
   /** THE ELDER CRYPT (with elders): every enemy with an elder type becomes one, on every floor. Missing = the normal elders. */
   elderTier?: boolean;
+  /** C1 FIGHT 2 (crypt only): true = the new hit rules (bank.ts startRun passes FIGHT2_ENABLED; missing = the old hit, so tests and the simulation's old columns play as before). */
+  fight2?: boolean;
 }
 
 /** A food buff (step 9b): +attack, +max hp, or a shorter attack cooldown, once per run each. */
@@ -769,7 +779,8 @@ export function newRun(o: NewRunOptions): DungeonRun {
 }
 
 /** D2 CRYPT LIFE: a run started with o.life gets the mark and floor 1's breakables (one wooden chest carved into them). */
-function withLife(run: DungeonRun, o: NewRunOptions): DungeonRun {
+function withLife(run0: DungeonRun, o: NewRunOptions): DungeonRun {
+  const run: DungeonRun = o.fight2 ? { ...run0, fight2: true } : run0; // C1 FIGHT 2
   if (!o.life) return run;
   const s = applySmash({ map: run.map, enemies: run.enemies, chests: run.chests, rocks: run.rocks }, o.seed, 1);
   // D23: floor 1's shrine (its own rng; not solid, so nothing else moves).

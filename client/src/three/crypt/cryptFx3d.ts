@@ -162,6 +162,31 @@ export class CryptFx3d {
     this.dust.push({ mesh: ring, age: 0 });
   }
 
+  /** C1 FIGHT 2: hit sparks from the struck body (units): `n` small white and gold bits flung along the blow, in the shard pool
+   *  (no extra draw call). Reduced motion: 2. */
+  sparks(at: { x: number; y: number; z: number }, dx: number, dz: number, n: number, reduced: boolean): void {
+    const d = Math.hypot(dx, dz) || 1;
+    const count = reduced ? Math.min(2, n) : n;
+    for (let i = 0; i < count; i++) {
+      if (this.shards.length >= SHARD_MAX) this.shards.shift();
+      const a = (i / count) * Math.PI * 2 + i * 0.7;
+      const out = 0.5 + (i % 3) * 0.3;
+      this.shards.push({
+        ox: at.x,
+        oy: Math.max(0.3, at.y * 0.7),
+        oz: at.z,
+        vx: Math.cos(a) * out + (dx / d) * 1.9,
+        vy: 1.6 + (i % 4) * 0.5,
+        vz: Math.sin(a) * out + (dz / d) * 1.9,
+        spin: 10 + (i % 3) * 4,
+        size: 0.05 + (i % 2) * 0.02,
+        age: 0,
+        color: new THREE.Color(i % 3 === 0 ? '#fee761' : '#ffffff'),
+        long: i % 2 === 0 ? 2.4 : 1,
+      });
+    }
+  }
+
   /** D11 D2-ART: a puff of dust at a floor point: a few soft balls that rise, swell and fade (one ball under reduced motion). */
   puff(at: { x: number; z: number }, color: string, reduced: boolean): void {
     const n = reduced ? 1 : PUFF_BALLS;

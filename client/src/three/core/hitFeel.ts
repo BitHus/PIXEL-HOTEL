@@ -5,10 +5,10 @@
 // NO camera move in the tavern, ever (dizziness note in the reviews): feelOn('tavern') is false. The rooms' camera is not moved by
 // hits at all (blocks squash and puff instead, AF5); the crypt and the mine use the nudge.
 
-export type FeelKind = 'hit' | 'kill' | 'dig' | 'break' | 'hurt' | 'bump';
+export type FeelKind = 'hit' | 'kill' | 'dig' | 'break' | 'hurt' | 'bump' | 'finisher';
 
 /** How long the enemies freeze (ms): your hit, a killing blow. Kept in the 30-70 ms band (longer reads as lag). */
-export const HIT_STOP_MS: Record<FeelKind, number> = { hit: 45, kill: 70, dig: 0, break: 0, hurt: 0, bump: 0 };
+export const HIT_STOP_MS: Record<FeelKind, number> = { hit: 45, kill: 70, dig: 0, break: 0, hurt: 0, bump: 0, finisher: 70 }; // C1 FIGHT 2: the finisher holds as long as a kill (top of the band)
 
 /** Nudge size (world units) and length (ms) per moment. hurt is the biggest everyday one; a plain dig is a whisper. */
 export const NUDGE: Record<FeelKind, { u: number; ms: number }> = {
@@ -18,6 +18,7 @@ export const NUDGE: Record<FeelKind, { u: number; ms: number }> = {
   break: { u: 0.06, ms: 150 },
   hurt: { u: 0.11, ms: 190 },
   bump: { u: 0.03, ms: 120 },
+  finisher: { u: 0.08, ms: 170 },
 };
 
 /** Share of the nudge spent going out (the rest eases back). */

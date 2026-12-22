@@ -3,7 +3,7 @@
 // health bar once hurt; ground drops (OB-8 run.drops: pop arc from shared popHeight, bob, magnet, then a fly into the avatar) and gem
 // piles. Draws only: positions and states come from the run (shared/ rules).
 import * as THREE from 'three';
-import { CRYPT_EYES_PX, DUNGEON_BLOCK, popHeight, windupProgressOf, type DungeonRun, type Enemy, type Rank } from '@pixel-hotel/shared';
+import { CRYPT_EYES_PX, DUNGEON_BLOCK, ENEMY_MISS_RANGE, isNewMobKind, isRangedKind, popHeight, windupProgressOf, type DungeonRun, type Enemy, type Rank } from '@pixel-hotel/shared';
 import { disposeGeometry, disposeOwn } from '../core/disposeTree.ts';
 import { FLY_IN_S, flyCurve, followK, magnetLift } from '../fx/gemLook.ts';
 import { GemField, type GemSpot } from '../fx/gems3d.ts';
@@ -30,6 +30,8 @@ export interface MobDraw {
   frozen?: boolean;
 }
 const red = new THREE.Color('#e43b44');
+/** C1 FIGHT 2: the hit flash of a fight2 run (red stays for danger only). */
+const white = new THREE.Color('#ffffff');
 /** D11: one eye's width / depth and height (world units) and the half gap between the two (OPEN VISUALS 18 Dec: bigger, cube-like). */
 const EYE_W = 0.13;
 const EYE_H = 0.1;
@@ -213,7 +215,7 @@ export class CryptMobs3d {
       let v = this.mobs.get(e.id);
       if (!v) {
         // C-C ELDER (shared elders.ts): the mob's elite look (outline + circling gold embers, mobs/createMob.ts) and a bigger body.
-        const mob = BLOCKY_MOBS ? createMob(mobKindOf(e, false), { seed: e.id, small: e.kind === 'ooze_bit', ...(e.elder ? { elite: true } : {}) }) : undefined;
+        const mob = BLOCKY_MOBS ? createMob(mobKindOf(e, false), { seed: e.id, small: e.kind === 'ooze_bit', ...(e.elder ? { elite: true } : {}), ...(run.fight2 ? { hurtTone: 'white' as const } : {}) }) : undefined;
         const root = mob ? mob.root : buildEnemy(e.kind, e.mimic);
         if (e.elder) root.scale.setScalar(ELDER_SCALE);
         // The wind-up ring needs a body to outline: the blocky mob has its own flash, so the ring gets an empty group.
@@ -239,7 +241,10 @@ export class CryptMobs3d {
           tag.visible = false;
           root.add(tag);
         }
-        const tell = createWindTell(body, e.kind === 'bone_king' ? 1.6 : e.kind === 'slime' ? 1 : 1.15);
+        // C1 FIGHT 2: a plain melee enemy's ground tell is the HONEST circle: the rule's miss range (stand outside it = the blow misses).
+        // The king, bowmen, sentinels, Wicklings and rams have their own shapes and keep the old ring.
+        const honest = run.fight2 && e.kind !== 'bone_king' && !isRangedKind(e.kind) && !isNewMobKind(e.kind) ? { radiusU: ENEMY_MISS_RANGE / U, rootScale: e.elder ? ELDER_SCALE : 1 } : undefined;
+        const tell = createWindTell(body, e.kind === 'bone_king' ? 1.6 : e.kind === 'slime' ? 1 : 1.15, honest);
         root.add(tell.ground);
         v = { root, body, wings: [body.getObjectByName('wingL'), body.getObjectByName('wingR')].filter((w): w is THREE.Object3D => !!w), mats, base: mats.map((m) => m.emissive.clone()), bar, tag, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind, top, tell, kx: 0, kz: 0, mob, sleep: run.life && e.kind === 'bat' && !e.awake ? 1 : 0 };
         this.mobs.set(e.id, v);
@@ -270,11 +275,11 @@ export class CryptMobs3d {
       v.root.visible = isLit && inSight;
       // D11: beyond the light, an awake enemy in sight shows two glinting eyes (darkEyes.ts) that look at the avatar.
       if (eyesShown < EYES_MAX && eyesInDark(run, e, v.root.visible, inSight, { x: avatar.x * U, y: avatar.z * U })) this.eyePair(eyesShown++, v, e.id, t, avatar);
-      v.tell.update(v.root.visible ? e.windupMs : 0, t);
+      v.tell.update(v.root.visible ? e.windupMs : 0, t, !v.root.visible || (e.staggerMs ?? 0) > 0);
       if (v.mob) {
         // Blocky mob: the wind-up swell, hurt squash and flashes all come from its pose (mobs/createMob.ts).
         // MOB-19: a dazed Tomb Ram (run dazedMs) wobbles with the three circling stars over its head.
-        const pose = livePose(t, windupProgressOf(run, e), t - v.hitAt, speed, e.dazedMs);
+        const pose = livePose(t, windupProgressOf(run, e), t - v.hitAt, speed, e.dazedMs ?? e.staggerMs); // C1 FIGHT 2: reeling from a finisher = the dazed wobble
         // D2 M2 (shared cryptLife.ts): a sleeping bat hangs wrapped in its wings until it wakes; a headless skeleton shows no head.
         if (run.life && e.kind === 'bat') {
           v.sleep += ((e.awake ? 0 : 1) - v.sleep) * Math.min(1, dtS * 6);
@@ -297,7 +302,7 @@ export class CryptMobs3d {
       const since = t - v.hitAt;
       const flashHit = since < 0.12;
       v.mats.forEach((m, i) => {
-        if (flashHit) m.emissive.copy(red).multiplyScalar(0.9);
+        if (flashHit) m.emissive.copy(run.fight2 ? white : red).multiplyScalar(0.9);
         else if (wind) m.emissive.copy(hot).multiplyScalar(0.35 + 0.35 * Math.sin(t * 40));
         else m.emissive.copy(v.base[i]!);
       });

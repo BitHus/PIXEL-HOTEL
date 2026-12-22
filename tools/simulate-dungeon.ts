@@ -22,6 +22,10 @@
 // C5 RUNE GATE: a third argument `runes` (or `runes-only`) adds one section: the live crypt run without and with rune keys, per player
 // level: deaths, value per run, floors reached, run minutes. The bot walks over every key before the stairs (sealed stairs = it leaves).
 //   npm run simulate:dungeon -- 200 2 runes-only
+// C1 FIGHT 2: a third argument `fight2` (or `fight2-only`) adds one section: the live crypt run WITHOUT and WITH the new hit rules (combo,
+// finisher, push, stagger, stop 32 px), per player level, for the click bot and a bot that holds the Attack button: survival, deaths, fight
+// seconds per kill, kills, run minutes, value per run. Every other table plays without fight2 (the old columns).
+//   npm run simulate:dungeon -- 200 2 fight2-only
 
 import {
   DODGE_ENEMIES_ENABLED,
@@ -64,7 +68,7 @@ import {
 const RUNS = Number(process.argv[2] ?? 1000);
 const ROUNDS: DungeonRoundId[] = process.argv[3] ? [Number(process.argv[3]) as DungeonRoundId] : [1, 2];
 /** L7: `dodge-only` as the third argument prints just the L7 table. */
-const ONLY_DODGE = process.argv[4] === 'dodge-only' || process.argv[4] === 'crypt2-only' || process.argv[4] === 'crypt3-only' || process.argv[4] === 'caches-only' || process.argv[4] === 'runes-only' || process.argv[4] === 'depth-only' || process.argv[4] === 'elders-only' || process.argv[4] === 'elder-tier-only';
+const ONLY_DODGE = process.argv[4] === 'dodge-only' || process.argv[4] === 'crypt2-only' || process.argv[4] === 'crypt3-only' || process.argv[4] === 'caches-only' || process.argv[4] === 'runes-only' || process.argv[4] === 'depth-only' || process.argv[4] === 'elders-only' || process.argv[4] === 'elder-tier-only' || process.argv[4] === 'fight2-only';
 /** C-C ELDERS: `elders` / `elders-only` adds the without / with elders section. */
 const ELDERS_SIM = process.argv[4] === 'elders' || process.argv[4] === 'elders-only';
 /** THE ELDER CRYPT (19 Dec C): `elder-tier` / `elder-tier-only` adds the normal (with elders) vs all-elder tier section. */
@@ -80,6 +84,8 @@ const CRYPT2 = process.argv[4] === 'crypt2' || process.argv[4] === 'crypt2-only'
 /** D17: `crypt3` / `crypt3-only` adds the boss phases + traps section. */
 const CRYPT3 = process.argv[4] === 'crypt3' || process.argv[4] === 'crypt3-only';
 const CHAIN = 10;
+/** C1 FIGHT 2: `fight2` / `fight2-only` adds the section at the end: the live crypt run WITHOUT and WITH the new hit rules (combo, finisher, push, stagger, stop 32). */
+const FIGHT2_SIM = process.argv[4] === 'fight2' || process.argv[4] === 'fight2-only';
 const MAX_RUN_MS = 20 * 60 * 1000;
 
 interface BotState {
@@ -668,6 +674,87 @@ if (ELDER_TIER_SIM) {
       const off = cell(false);
       const on = cell(true);
       console.log(`${String(level).padEnd(8)}${pct(off.dead).padStart(12)} ${pct(on.dead).padStart(5)}   ${num(off.value).padStart(17)} ${num(on.value).padStart(6)}   ${(on.value / Math.max(1, off.value)).toFixed(3).padStart(5)}   ${on.felled.toFixed(2).padStart(17)}   ${off.xp.toFixed(0).padStart(13)} ${on.xp.toFixed(0).padStart(4)}`);
+    }
+  }
+}
+
+// ---------- C1 FIGHT 2 (argument `fight2`): the live crypt run WITHOUT vs WITH the new hit rules. Two bots: the usual 500 ms click bot
+// (rolling), and a BUTTON bot that holds the attack button on the nearest enemy within ATTACK_AUTO_REACH (how a player holds it).
+// Fight length = run time from the first hit on an enemy to its kill. Gate (vault note): survival within 3 points. ----------
+if (FIGHT2_SIM) {
+  const xpOfLevel = (level: number): number => {
+    let xp = 0;
+    while (levelForXp(xp) < level) xp += 5;
+    return xp;
+  };
+  const LIVE = { mobs: true, life: true, runes: true, runeOneFloor: true, moodRules: true, elders: true };
+  const one = (seed: number, round: DungeonRoundId, xp: number, fight2: boolean, button: boolean) => {
+    const clickMs = 500;
+    const rng = seededRng(seed * 7 + clickMs);
+    let run = newRun({ seed, round, xp, gear: [], potions: 0, dodge: true, ...LIVE, ...(fight2 ? { fight2: true } : {}) });
+    const bot: BotState = { goal: null };
+    const first = new Map<number, number>();
+    let fights = 0;
+    let fightMs = 0;
+    let hits = 0;
+    let finishers = 0;
+    let cleaves = 0;
+    while ((run.status === 'active' || run.status === 'exit_choice') && run.timeMs < MAX_RUN_MS) {
+      const roll = dodgeInput(run, clickMs);
+      if (roll) bot.goal = null;
+      let inputs: DungeonInput[] = roll ? [roll] : botInputs(run, bot);
+      if (button && !roll && run.status === 'active') {
+        const p = run.player;
+        const near = run.enemies.filter((e) => e.hp > 0 && distance(e, p) <= 56).sort((a, b) => distance(a, p) - distance(b, p))[0];
+        if (near && p.hp >= p.maxHp * 0.4) {
+          bot.goal = null;
+          inputs = p.attackHold && p.targetEnemyId === near.id ? [] : [{ t: 'attack', id: near.id, hold: true }];
+        }
+      }
+      run = step(run, inputs, clickMs, rng);
+      for (const e of run.events) {
+        if (e.t === 'hit') {
+          hits++;
+          if (e.finisher) finishers++;
+          if (e.cleave) cleaves++;
+          if (!first.has(e.enemyId)) first.set(e.enemyId, run.timeMs);
+        } else if (e.t === 'kill') {
+          fights++;
+          fightMs += run.timeMs - (first.get(e.enemyId) ?? run.timeMs);
+          first.delete(e.enemyId);
+        }
+      }
+    }
+    return { run, fights, fightMs, hits, finishers, cleaves };
+  };
+  for (const round of ROUNDS) {
+    for (const button of [false, true]) {
+      console.log(`\n=== C1 FIGHT 2, round ${round}, ${button ? 'BUTTON bot (holds attack, 500 ms reactions, rolls)' : '500 ms click bot (rolls)'}: live crypt WITHOUT vs WITH fight2, bare gear, no potions, ${RUNS} runs per cell ===`);
+      console.log('level   survive: old  new   dead: old  new   fight s/kill: old   new   kills/run: old   new   run min: old  new   value/run: old   new   finishers/run  cleaves/run');
+      for (const level of [1, 3, 5, 8, 12]) {
+        const xp = xpOfLevel(level);
+        const cell = (fight2: boolean) => {
+          const a = { left: 0, dead: 0, fights: 0, fightMs: 0, ms: 0, value: 0, fin: 0, cl: 0 };
+          for (let i = 0; i < RUNS; i++) {
+            const o = one(i + 1, round, xp, fight2, button);
+            if (o.run.status === 'left') a.left++;
+            if (o.run.status === 'dead') a.dead++;
+            a.fights += o.fights;
+            a.fightMs += o.fightMs;
+            a.ms += o.run.timeMs;
+            a.value += bagValue(o.run.banked);
+            a.fin += o.finishers;
+            a.cl += o.cleaves;
+          }
+          return a;
+        };
+        const off = cell(false);
+        const on = cell(true);
+        const sec = (c: typeof off) => (c.fightMs / Math.max(1, c.fights) / 1000).toFixed(2).padStart(5);
+        console.log(
+          `${String(level).padEnd(8)}${pct(off.left / RUNS).padStart(12)} ${pct(on.left / RUNS)}   ${pct(off.dead / RUNS).padStart(9)} ${pct(on.dead / RUNS)}   ${sec(off).padStart(17)} ${sec(on)}   ${(off.fights / RUNS).toFixed(1).padStart(14)} ${(on.fights / RUNS).toFixed(1).padStart(5)}   ${(off.ms / RUNS / 60000).toFixed(1).padStart(12)} ${(on.ms / RUNS / 60000).toFixed(1).padStart(4)}   ${num(off.value / RUNS).padStart(14)} ${num(on.value / RUNS)}   ${(on.fin / RUNS).toFixed(1).padStart(13)}  ${(on.cl / RUNS).toFixed(2).padStart(11)}`,
+        );
+      }
     }
   }
 }

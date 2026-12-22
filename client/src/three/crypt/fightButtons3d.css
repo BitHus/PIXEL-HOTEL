@@ -187,3 +187,57 @@ body.thumbs-on #ui .fb3d-attack[data-act]::before {
   width: 44px;
   height: 44px;
 }
+
+/* C1 FIGHT 2 (22 Dec, manager choice C3-3), CRYPT ONLY (the mine keeps its layout): the main action sits in the thumb corner, Leave is
+   far from it. ATTACK 72 px at the right edge, ROLL left of it, Potion and Food (48 px) in a column above the Attack disc, LEAVE 44 px
+   top right under the top bar (the place the two-thumbs trial already uses). body.thumbs-on has its own cluster (core/thumbs3d.css). */
+body.in-crypt3d:not(.thumbs-on) #ui .fb3d-crypt {
+  right: calc(var(--edge, 10px) + 2px + env(safe-area-inset-right));
+}
+body.in-crypt3d:not(.thumbs-on) #ui .fb3d-crypt .fb3d-attack {
+  width: 72px;
+  height: 72px;
+}
+body.in-crypt3d:not(.thumbs-on) #ui .fb3d-crypt .fb3d-attack > .pixel-icon,
+body.in-crypt3d:not(.thumbs-on) #ui .fb3d-crypt .fb3d-attack[data-act]::before {
+  width: 44px;
+  height: 44px;
+}
+body.in-crypt3d:not(.thumbs-on) #ui .hud3d-col.run3d-crypt {
+  inset: 0;
+  top: 0;
+  bottom: 0;
+  width: auto;
+  pointer-events: none;
+}
+body.in-crypt3d:not(.thumbs-on) #ui .run3d-crypt > * {
+  position: absolute;
+  pointer-events: auto;
+}
+body.in-crypt3d:not(.thumbs-on) #ui .run3d-crypt .icon-btn {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+}
+body.in-crypt3d:not(.thumbs-on) #ui .run3d-crypt .potion-btn {
+  right: calc(var(--edge, 10px) + 14px + env(safe-area-inset-right));
+  bottom: calc(var(--bottom-clear, 64px) + 4px + 26px + 72px + 10px);
+}
+body.in-crypt3d:not(.thumbs-on) #ui .run3d-crypt .food-btn {
+  bottom: calc(var(--bottom-clear, 64px) + 4px + 26px + 72px + 10px + 54px);
+}
+body.in-crypt3d:not(.thumbs-on) #ui .run3d-crypt .run-leave {
+  width: 44px;
+  height: 44px;
+  left: auto;
+  right: calc(10px + env(safe-area-inset-right));
+  top: calc(var(--hud3d-top-h, 52px) + 4px + env(safe-area-inset-top));
+}
+@media (min-width: 681px) {
+  body.in-crypt3d:not(.thumbs-on) #ui .run3d-crypt .potion-btn {
+    bottom: calc(12px + env(safe-area-inset-bottom) + 26px + 72px + 10px);
+  }
+  body.in-crypt3d:not(.thumbs-on) #ui .run3d-crypt .food-btn {
+    bottom: calc(12px + env(safe-area-inset-bottom) + 26px + 72px + 10px + 54px);
+  }
+}

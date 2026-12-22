@@ -72,7 +72,7 @@ export function startDodge(r: DungeonRun, now: number, dx?: number, dy?: number)
 }
 
 /** Moves the player by `len` px along (dx, dy), in small steps, stopping before a blocked cell (slides along one axis when it can). */
-function slide(p: Point, dx: number, dy: number, len: number, grid: NavGrid): void {
+export function slide(p: Point, dx: number, dy: number, len: number, grid: NavGrid): void {
   const STEP = 2;
   let left = len;
   const free = (x: number, y: number): boolean => {

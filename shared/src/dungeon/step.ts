@@ -29,6 +29,7 @@ import {
   ENEMY_MISS_RANGE,
   ENEMY_REPATH_MS,
   ENEMY_STOP_PX,
+  FINISHER_RECOVER_MS,
   MIMIC_WAKE_MS,
   TWIN_OOZE_SPLIT_COUNT,
   TWIN_OOZE_SPLIT_SPREAD_PX,
@@ -83,6 +84,7 @@ import { openCache, splitOnDeath, startCacheFloor } from './caches.ts';
 import { floorRunes, noRunes, runeTick, runesSealed } from './runeGate.ts';
 import { gateInput, hasWard, wardPicks } from './gateChoice.ts';
 import { moodRuleOf } from './floorMood.ts';
+import { comboStepOf, enemyStopPx, finisherDamage, finisherTargets, pushEnemy, pushPxOf, stagger, staggerTick } from './fight2.ts';
 import { tallyBonus, withTally } from './mineTally.ts';
 import { generateHollow, isHollowDepth } from './mineHollow.ts';
 import { withPocket } from './minePocket.ts';
@@ -471,6 +473,7 @@ function digHooks(r: DungeonRun, rng: Rng): DigHooks {
 }
 
 function hit(r: DungeonRun, e: Enemy, now: number, rng: Rng): void {
+  if (r.fight2) return hit2(r, e, now, rng); // C1 FIGHT 2: combo, finisher, real knockback, stagger
   const p = r.player;
   p.hitCount = (p.hitCount ?? 0) + 1;
   const damage = rngInt(rng, p.attackMin, p.attackMax) * (heavyHitOf(p.hitCount, p.skill) ? 2 : 1) + firstStrikePlus(r, e) + bossExposedPlus(r, e); // Bone breaker; D23 'first_strike'; D17 armour off
@@ -482,6 +485,34 @@ function hit(r: DungeonRun, e: Enemy, now: number, rng: Rng): void {
   else {
     headOff(r, e); // D2 M2: a skeleton at half hp loses its head
     bossAfterHit(r, e); // D17: the king's next phase (armour falls off)
+  }
+}
+
+/** C1 FIGHT 2 (fight2.ts): the hit of a run started with the switch. ONE damage roll, also when the finisher hits more than one. */
+function hit2(r: DungeonRun, e: Enemy, now: number, rng: Rng): void {
+  const p = r.player;
+  p.hitCount = (p.hitCount ?? 0) + 1;
+  const stepNo = comboStepOf(p, now);
+  const finisher = stepNo === 3;
+  const rolled = rngInt(rng, p.attackMin, p.attackMax) * (heavyHitOf(p.hitCount, p.skill) ? 2 : 1); // Bone breaker
+  const base = finisher ? finisherDamage(rolled) : rolled;
+  const targets = finisher ? finisherTargets(r, e) : [e];
+  p.combo = { step: stepNo, at: now };
+  p.attackReadyAt = now + p.attackCooldownMs + (finisher ? FINISHER_RECOVER_MS : 0);
+  p.pendingHit = false;
+  const grid = dungeonNavGrid(r.map);
+  for (const t of targets) {
+    const damage = base + firstStrikePlus(r, t) + bossExposedPlus(r, t); // D23 'first_strike'; D17 armour off
+    t.hp -= damage;
+    r.events.push(t === e ? { t: 'hit', enemyId: t.id, damage, step: stepNo, ...(finisher ? { finisher: true as const, ids: targets.map((x) => x.id) } : {}) } : { t: 'hit', enemyId: t.id, damage, step: stepNo, cleave: true });
+    if (t.hp <= 0) {
+      kill(r, t, rng);
+      continue;
+    }
+    pushEnemy(r, t, pushPxOf(finisher), grid);
+    if (finisher) stagger(r, t);
+    headOff(r, t); // D2 M2: a skeleton at half hp loses its head
+    bossAfterHit(r, t); // D17: the king's next phase (armour falls off)
   }
 }
 
@@ -1025,6 +1056,8 @@ function hurtPlayer(r: DungeonRun, raw: number, by: string, enemyId: number): vo
 }
 
 function enemyTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
+  // C1 FIGHT 2: an enemy reeling from a finisher does nothing (only a fight2 run ever sets it).
+  if (staggerTick(e)) return;
   // L7: the Ash Bowman and the Laser Sentinel have their own tick (ranged.ts).
   if (isRangedKind(e.kind)) return rangedEnemyTick(r, e, grid, rng);
   // 3.2b: the Wickling and the Tomb Ram have their own tick (newMobs.ts); they walk with the usual chase.
@@ -1074,7 +1107,8 @@ function chase(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
   const type = enemyTypeOf(e);
   if (!r.met.includes(type)) r.met.push(type);
   if (e.elder) noteElder(r, e.kind, false); // BOOK ELDERS: met
-  if (d <= ENEMY_STOP_PX) return;
+  const stop = enemyStopPx(r); // C1 FIGHT 2: beside the doll, not inside it
+  if (d <= stop) return;
   const move = (stats.speed * elderSpeedMult(e) * (mood?.enemySpeed ?? 1) * TICK) / 1000; // C-C: a Moss Elder creeps faster
   const wander = elderWander(e); // C-C: a Pale Elder never flutters off course
   if (wander > 0 && rng() < wander) {
@@ -1088,7 +1122,7 @@ function chase(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
   }
   if (lineOfSight(grid, e, p)) {
     e.path = [];
-    walk(e, [{ x: p.x, y: p.y }], Math.min(move, d - ENEMY_STOP_PX));
+    walk(e, [{ x: p.x, y: p.y }], Math.min(move, d - stop));
     return;
   }
   e.repathMs -= TICK;

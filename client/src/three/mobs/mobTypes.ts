@@ -26,6 +26,8 @@ export interface MobOpts {
   small?: boolean;
   /** Shifts the idle phase so a group does not move in step (use the enemy id). */
   seed?: number;
+  /** C1 FIGHT 2 (crypt): 'white' = the hurt flash is white (red stays for danger only). Missing = the red flash. */
+  hurtTone?: 'white';
 }
 
 export interface MobPose {

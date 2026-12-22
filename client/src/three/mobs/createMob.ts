@@ -71,7 +71,7 @@ export function createMob(kind: MobKind, opts: MobOpts = {}): Mob {
   }
 
   const tellColor = new THREE.Color(hex(model.tell));
-  const hurtColor = new THREE.Color(hex('red'));
+  const hurtColor = opts.hurtTone === 'white' ? new THREE.Color(1, 1, 1) : new THREE.Color(hex('red'));
   const eliteColor = new THREE.Color(hex('orange'));
   const phase = ((opts.seed ?? 0) * 1.618) % (Math.PI * 2);
   const lit = [kit.mats.lit, kit.mats.jelly] as const;
