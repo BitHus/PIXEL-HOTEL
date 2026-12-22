@@ -12,7 +12,9 @@ const tavern = start.rooms.find((room) => room.id === start.tavern.roomId)!;
 describe('back bar on the staff wall', () => {
   it('frames the starter window between the brewhouse gate and the pass', () => {
     // R21-LAYOUT-1a: the cellar stairs take the bay at column 9 (the arch behind the bar); the back bar keeps the bay left of it.
-    expect(backBarBays(tavern)).toEqual([{ x: 6, z: 6, wide: true }]);
+    expect(backBarBays({ ...tavern, planV: 2 })).toEqual([{ x: 6, z: 6, wide: true }]);
+    // TAVERN 22 DEC: the cellar door stands left of the bar, so both bays are back.
+    expect(backBarBays(tavern)).toEqual([{ x: 6, z: 6, wide: true }, { x: 9, z: 6, wide: true }]);
     expect(backBarBays({ ...tavern, planV: 1 })).toEqual([{ x: 6, z: 6, wide: true }, { x: 9, z: 6, wide: true }]);
     expect(backBarBays(createRoom(1, 'hotel', 1, 1, 'square'))).toEqual([]);
     expect(backBarBays(createRoom(1, 'shop', 1, 1, 'long'))).toEqual([]);
@@ -57,8 +59,8 @@ describe('back bar on the staff wall', () => {
       buildBackBar(room, north, batch);
       const mesh = batch.finish(north)!;
       expect(north.children).toEqual([mesh]);
-      expect(mesh.geometry.attributes.position!.count / 3).toBeLessThan(1000);
-      expect(batch.boxes.length).toBe(1);
+      expect(mesh.geometry.attributes.position!.count / 3).toBeLessThan(1000 * 2);
+      expect(batch.boxes.length).toBe(2);
       for (const b of batch.boxes) {
         expect(b.minZ).toBeCloseTo(6);
         expect(b.maxZ - b.minZ).toBeLessThanOrEqual(SHELL_DEPTH);
@@ -71,7 +73,7 @@ describe('back bar on the staff wall', () => {
       expect(batch.yieldTo([batch.boxes[0]!])).toBe(1);
       expect(batch.hiddenCount).toBe(1);
       batch.setLowered('north', true);
-      expect(batch.hiddenCount).toBe(1);
+      expect(batch.hiddenCount).toBe(2);
       batch.setLowered('north', false);
       expect(batch.hiddenCount).toBe(1);
       expect(batch.yieldTo([])).toBe(0);

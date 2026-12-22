@@ -26,6 +26,8 @@ export interface UnitRect {
 }
 
 export interface ApartUnits {
+  /** planV 3: `brew` is the cask corner on the hall floor, not a room with walls. */
+  nook: boolean;
   brew: UnitRect;
   kitchen: UnitRect;
   gates: UnitRect[];
@@ -42,7 +44,7 @@ const units = (r: Rect): UnitRect => ({ x0: r.x / U, z0: r.y / U, x1: (r.x + r.w
 export function apartUnits(back: ApartRooms): ApartUnits {
   const thresholdRow = back.shift / U - 1;
   const z = units(back.zone);
-  return { brew: units(back.brewhouse), kitchen: units(back.kitchen), gates: back.gates.map(units), pass: units(back.pass), thresholdRow, staff: { x0: z.x0, z0: thresholdRow + 1, x1: z.x1, z1: z.z1 } };
+  return { nook: back.nook, brew: units(back.brewhouse), kitchen: units(back.kitchen), gates: back.gates.map(units), pass: units(back.pass), thresholdRow, staff: { x0: z.x0, z0: thresholdRow + 1, x1: z.x1, z1: z.z1 } };
 }
 
 const inside = (q: UnitRect, c: number, r: number): boolean => c >= q.x0 && c < q.x1 && r >= q.z0 && r < q.z1;
@@ -111,7 +113,7 @@ export interface ApartShell {
 export function buildApartShell(u: ApartUnits, vat: number | null, p: ApartShellParts): ApartShell {
   const pools: ApartPool[] = [];
   // Flat oak edging with a brass inlay. The serving hatch is the only upright fixture here.
-  for (const q of [u.brew, u.kitchen]) {
+  for (const q of u.nook ? [u.kitchen] : [u.brew, u.kitchen]) {
     const x = (q.x0 + q.x1) / 2;
     const w = q.x1 - q.x0;
     slab(p.stat, w, 0.012, 0.18, 'oak', x, 0, u.staff.z0).castShadow = false;
@@ -125,6 +127,13 @@ export function buildApartShell(u: ApartUnits, vat: number | null, p: ApartShell
   pools.push({ x: pc, z: u.thresholdRow + 1.2, r: 1.5, s: 0.34, color: color('gold', 'butter', 0.3) });
   pools.push({ x: pc, z: u.thresholdRow - 0.4, r: 1.2, s: 0.22, color: color('gold', 'orange', 0.3) });
   const vz = vat !== null ? vat + 1 : (u.brew.z0 + u.brew.z1) / 2;
+  if (u.nook) {
+    // TAVERN 22 DEC: a warm pool on the casks, a bright one on the cellar doorstep (its two lanterns), so the door is found at a glance.
+    pools.push({ x: u.brew.x0 + 1.7, z: u.brew.z0 + 1.1, r: 1.6, s: 0.16, color: color('gold', 'orange', 0.4) });
+    pools.push({ x: u.brew.x1 + 1, z: u.brew.z0 + 0.9, r: 1.5, s: 0.3, color: color('gold', 'butter', 0.4) });
+    pools.push({ x: (u.kitchen.x0 + u.kitchen.x1) / 2, z: u.kitchen.z1 - 1.2, r: 2.0, s: 0.12, color: color('orange', 'red', 0.25) });
+    return { pools };
+  }
   pools.push({ x: u.brew.x1 - 1.0, z: vz, r: 1.7, s: 0.16, color: color('lime', 'gold', 0.55) });
   pools.push({ x: u.brew.x0 + 1.1, z: u.brew.z0 + 2.5, r: 1.5, s: 0.1, color: color('butter', 'sky', 0.35) });
   pools.push({ x: (u.kitchen.x0 + u.kitchen.x1) / 2, z: u.kitchen.z1 - 1.2, r: 2.0, s: 0.12, color: color('orange', 'red', 0.25) });

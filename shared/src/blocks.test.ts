@@ -8,7 +8,7 @@ import type { GameState } from './gameState.ts';
 import { gainsSince } from './gains.ts';
 import { blockGemDrop, gemDrop, gemPieces } from './gems.ts';
 import { applyChange } from './ledger.ts';
-import { createNewPlayer } from './newPlayer.ts';
+import { createNewPlayer, OPENING_BEFORE_22DEC } from './newPlayer.ts';
 import { blockInCell, blockKey, blockList, cellOf, type Room } from './room.ts';
 import { buildNavGrid, findPath, lineOfSight } from './nav.ts';
 import { stallOfItem } from './square.ts';
@@ -214,7 +214,7 @@ describe('blocks block walking', () => {
   it('the tavern: the last block that would cut a reachable seat off from the door is refused (seat_blocked)', () => {
     // The left chair of the start tavern stands on cell (4, 11); the table is on columns 5-6, row 11 and the back chair on (5, 10) (KITCHEN APART, SAVE 56).
     // Its free neighbours are the six cells around it that the table and the back chair do not hold (diagonals too); with all six shut, no guest could get within reach of the seat.
-    let st = rich();
+    let st = applyChange(createNewPlayer(OPENING_BEFORE_22DEC, 0), { reason: 'debug', materials: { dirt: 60 } }, 0)!;
     const id = st.player.shopRoomId;
     const ring = [[3, 10], [4, 10], [3, 11], [3, 12], [4, 12], [5, 12]] as const;
     for (const [c, r] of ring.slice(0, 5)) st = put(st, id, c, r, 'dirt');

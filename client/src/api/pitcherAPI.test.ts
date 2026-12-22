@@ -6,7 +6,7 @@ import {
   POUR_FULL_MS,
   RENOWN_RANKS,
   TRAY_MAX,
-  createNewPlayer,
+  createNewPlayer, OPENING_BEFORE_22DEC,
   guestLook,
   saveKey,
   tavernSeats,
@@ -31,7 +31,7 @@ function seeded(seed: number): Rng {
 
 /** A new game whose start table (3 stools) holds one group of 3 who all ordered root ale, at this renown. */
 function withTable(renown: number): GameState {
-  const s = createNewPlayer(undefined, 1_000_000);
+  const s = createNewPlayer(OPENING_BEFORE_22DEC, 1_000_000);
   const seats = tavernSeats(s.items, s.tavern.roomId).slice(0, 3);
   const mk = (id: number, k: number): Guest => ({
     id, kind: 'chatty', look: guestLook(-id), x: seats[k]!.x, y: seats[k]!.y, facing: seats[k]!.facing, path: [], speed: 72, phase: 'order', groupId: 40, seat: { uid: seats[k]!.uid, index: seats[k]!.index }, seated: true,

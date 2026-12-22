@@ -1,7 +1,7 @@
 // Taps through the GameAPI (step T1): loading, the pour step in the serving chain, an empty tap, the menu, a save.
 
 import { describe, expect, it } from 'vitest';
-import { POUR_FULL_MS, pourTip, TAP_CAP, applyChange, createNewPlayer, saveKey, toSaveText, type Rng, type TavernClientEvent } from '@pixel-hotel/shared';
+import { POUR_FULL_MS, pourTip, TAP_CAP, applyChange, createNewPlayer, OPENING_BEFORE_22DEC, saveKey, toSaveText, type Rng, type TavernClientEvent } from '@pixel-hotel/shared';
 import { ledgerMaterials } from '../../../shared/src/testState.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
@@ -19,7 +19,7 @@ function seeded(seed: number): Rng {
 /** A storage holding a new game with these materials in the bag. */
 function storageWith(materials: Record<string, number>) {
   const storage = memoryStorage();
-  const state = applyChange(createNewPlayer(undefined, 1_000_000), { reason: 'debug', materials }, 1_000_000)!;
+  const state = applyChange(createNewPlayer(OPENING_BEFORE_22DEC, 1_000_000), { reason: 'debug', materials }, 1_000_000)!;
   storage.set(saveKey(), toSaveText({ ...state, playerCreated: true }, 1_000_000));
   return storage;
 }

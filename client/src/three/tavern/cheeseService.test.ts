@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { expect, it, vi } from 'vitest';
-import { createNewPlayer, kitchenZone, planGhost, rotateInPlace, startNewPlacing, tavernSeats, type FurnitureItem, type Guest } from '@pixel-hotel/shared';
+import { createNewPlayer, OPENING_BEFORE_22DEC, kitchenZone, planGhost, rotateInPlace, startNewPlacing, tavernSeats, type FurnitureItem, type Guest } from '@pixel-hotel/shared';
 import { RoomView3d } from '../room/roomView.ts';
 import { LivingTables3d } from './livingTables3d.ts';
 
@@ -8,7 +8,7 @@ it('restores a cheese board and its pick area through service, moving, rotating,
   const ctx = new Proxy({}, { get: (_, p) => p === 'canvas' ? undefined : () => ({ data: new Uint8ClampedArray(64 * 64 * 4), width: 64 }) });
   vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx }) });
   try {
-    const state = createNewPlayer(undefined, 0);
+    const state = createNewPlayer(OPENING_BEFORE_22DEC, 0);
     const room = state.rooms.find(r => r.id === state.tavern.roomId)!;
     const items = state.items.filter(i => i.uid !== 10 && i.uid !== 11);
     const table = items.find(i => i.uid === 7)!;

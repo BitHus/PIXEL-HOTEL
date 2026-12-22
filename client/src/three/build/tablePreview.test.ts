@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { createNewPlayer, kitchenZone, planGhost, startNewPlacing, tavernSeats, type FurnitureItem } from '@pixel-hotel/shared';
+import { createNewPlayer, OPENING_BEFORE_22DEC, kitchenZone, planGhost, startNewPlacing, tavernSeats, type FurnitureItem } from '@pixel-hotel/shared';
 import { servedPose } from '../tavern/livingTables3d.ts';
 import { TablePreview3d } from './tablePreview.ts';
 
 function fixture() {
-  const state = createNewPlayer(undefined, 0);
+  const state = createNewPlayer(OPENING_BEFORE_22DEC, 0);
   const items = state.items;
   const room = state.rooms.find(r => r.id === state.tavern.roomId)!;
   const table = items.find(i => i.typeId === 'table')!;

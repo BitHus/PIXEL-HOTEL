@@ -43,6 +43,7 @@ export interface Room3d {
 export function cellarBuiltLine(tavern: DoorRoom): string {
   const door = innDoorSpots(tavern).find((d) => d.id === 'tavern_to_cellar');
   if (door?.stairs) return 'Cellar built! The stairs down are behind the bar.';
+  if (door?.tight) return 'Cellar built! Its door is left of the bar.';
   if (door?.side === 'west') return 'Cellar built! Its door is in the side wall of the brewhouse.';
   return `Cellar built! Its door is in the back wall of the ${tavern.annexAbove ? 'kitchen' : 'tavern'}.`;
 }

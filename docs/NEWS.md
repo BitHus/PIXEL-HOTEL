@@ -1,3 +1,5 @@
+2026-12-22 [Tavern] A tavern of your own (owner): a NEW game opens almost empty and warm: the bar, one table with ONE chair, a bench and rug by the hearth, and a board over the fire with the tavern's own name. Every seat you buy brings a guest (First buys starts with a chair). The cellar door stands in the wall left of the bar, the brewhouse wing is gone, the hall has banners.
+  Older taverns change nothing by themselves: one card asks 'Move the door' or 'Keep my brewhouse'; no item is lost. Room.planV 3, no SAVE bump; the start set of before 22 Dec lives on as OPENING_BEFORE_22DEC for the tests of old saves.
 2026-12-22 [Land] R22-PLACE look: your land lies in an open sea with rocks and wooded islets instead of a cut slab in the sky (realm/openSea3d.ts), meadow in soft green drifts, a winding dirt path with stones (fx/groundPaint.ts, reusable), tall grass in drifts, heather heath, snow in soft shapes with caps on the trees, stronger sun; cheap forest shapes for a wood in outdoors/woodlandKit.ts.
 
 22 Dec (manager): owner direction recorded everywhere (Travellers Rest look, one table start, frog story, staff later).

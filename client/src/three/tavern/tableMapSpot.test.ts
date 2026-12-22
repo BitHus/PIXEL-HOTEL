@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { createNewPlayer, footprintRect, guestLook, kitchenZone, tavernSeats, type Guest } from '@pixel-hotel/shared';
+import { createNewPlayer, OPENING_BEFORE_22DEC, footprintRect, guestLook, kitchenZone, tavernSeats, type Guest } from '@pixel-hotel/shared';
 import { U } from '../kit.ts';
 import { GuestViews3d, tableMapSpot } from './guests3d.ts';
 
 function starterTable() {
-  const { items, rooms, tavern } = createNewPlayer();
+  const { items, rooms, tavern } = createNewPlayer(OPENING_BEFORE_22DEC);
   const room = rooms.find((r) => r.id === tavern.roomId)!;
   const table = items.find((i) => i.roomId === room.id && i.typeId === 'table')!;
   const seats = tavernSeats(items, room.id, kitchenZone(room)).filter((s) => s.tableUid === table.uid);

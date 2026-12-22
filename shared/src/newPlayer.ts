@@ -27,6 +27,7 @@ import { FARM_START_SOIL, SOIL_STYLE,
   SHOP_START_ITEMS,
   TAVERN_START_DISH,
   TAVERN_START_DRINK,
+  TAVERN_FULL_ITEMS,
   TAVERN_START_ITEMS,
   TAVERN_START_RIDERS,
   TAVERN_START_BAR_PIECES,
@@ -75,6 +76,8 @@ export interface NewPlayerConfig {
   realmSeed?: number;
   /** TRIAL (owner Q85): 'bar' = the shabby START BEHIND YOUR BAR tavern (startBar.ts barStart); missing = today's start. */
   start?: StartVariant;
+  /** Set only to rebuild a game from before 22 Dec 2026 (OPENING_BEFORE_22DEC). */
+  opening?: 'before22dec';
 }
 
 export const DEFAULT_NEW_PLAYER: NewPlayerConfig = {
@@ -91,6 +94,9 @@ export const DEFAULT_NEW_PLAYER: NewPlayerConfig = {
   hotelShape: defaultShape('hotel'),
   shopShape: defaultShape('shop'),
 };
+
+/** The game as it opened before 22 Dec 2026: the tavern with the brewhouse wing and the full opening set (six seats). For the tests of saves from then. */
+export const OPENING_BEFORE_22DEC: NewPlayerConfig = { ...DEFAULT_NEW_PLAYER, opening: 'before22dec' };
 
 /** What the player chooses when a new game starts (character creation and the room shapes). */
 export interface NewPlayerChoice {
@@ -140,8 +146,9 @@ function startMenu(): Record<string, { on: boolean; price: number }> {
 }
 
 export function createNewPlayer(config: NewPlayerConfig = DEFAULT_NEW_PLAYER, at = 0): GameState {
+  const old = config.opening === 'before22dec';
   // KITCHEN APART (SAVE 56): a shape with back rooms builds the tavern apart (createRoom) and uses its own start spots.
-  const shopStart = startSpotsOf({ shape: config.shopShape, ...(shapeHasApart(config.shopShape) ? { backRooms: 'apart' as const } : {}) });
+  const shopStart = startSpotsOf({ shape: config.shopShape, ...(shapeHasApart(config.shopShape) ? { backRooms: 'apart' as const, ...(old ? {} : { planV: 3 as const }) } : {}) });
   // MODULAR BAR (19 Nov): the bar = one-cell pieces from shopStart.bar to bar_end (facing down, the kitchen annex behind it), then the dining table with its
   // chairs, the bar stools, the brewing barrel and the stove.
   const first = shopStart?.bar ?? { x: BUILD_CELL * 4 + BUILD_CELL / 2, y: BUILD_CELL * 7 };
@@ -150,7 +157,7 @@ export function createNewPlayer(config: NewPlayerConfig = DEFAULT_NEW_PLAYER, at
   const startItems: FurnitureItem[] = [
     ...barCells.map((at) => ({ typeId: BAR_PIECE as string, at, facing: 'down' as Facing })),
     // A shape without a spot for a piece (a short bar has room for one bar stool or none) leaves it out.
-    ...TAVERN_START_ITEMS.filter((s) => !shopStart || shopStart[s.key] !== undefined).map((s) => ({ typeId: s.typeId as string, at: shopStart?.[s.key] ?? { x: s.x, y: s.y }, facing: s.facing as Facing })),
+    ...(old ? TAVERN_FULL_ITEMS : TAVERN_START_ITEMS).filter((s) => !shopStart || shopStart[s.key] !== undefined).map((s) => ({ typeId: s.typeId as string, at: shopStart?.[s.key] ?? { x: s.x, y: s.y }, facing: s.facing as Facing })),
   ].map((s, k) => ({ uid: k + 1, typeId: s.typeId, ownerId: config.playerId, roomId: config.shopRoomId, x: s.at.x, y: s.at.y, facing: s.facing, onItemUid: null }));
   // The register stands ON the first bar piece (the checkout end), the tap stand on the shape's tap_stand piece (step T1); the start ale is loaded on its first tap.
   const pieces = startItems.filter((i) => i.typeId === BAR_PIECE);
@@ -164,6 +171,7 @@ export function createNewPlayer(config: NewPlayerConfig = DEFAULT_NEW_PLAYER, at
   const stand = riders[1]!;
   // 3e FOOD STASH: the serving hatch stands in the kitchen annex next to the stove (dishes are served from it; it starts empty).
   const shopRoom = createRoom(config.shopRoomId, 'shop', 1, config.playerId, config.shopShape);
+  if (old) delete shopRoom.planV;
   const stove = startItems.find((i) => i.typeId === 'stove');
   const hatchSpot = shopStart?.[STASH_PIECE];
   const hatchAt = hatchSpot ? { ...hatchSpot, facing: 'down' as const } : stashSpot(shopRoom, startItems, stove ? footprintCenter(stove, stove.typeId) : null);

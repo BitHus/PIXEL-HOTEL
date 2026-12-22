@@ -37,10 +37,12 @@ export interface InnDoorData {
    * (doorTapAt: no side cells, no front rows, no margin); walking over the stair foot never does.
    */
   stairs?: true;
+  /** TAVERN 22 DEC (planV 3): a door between the bar and the cask corner: a tap counts on the doorway and its own spot only (no side cells, front rows or margin). */
+  tight?: true;
 }
 
 /** The room fields the doors depend on. */
-export type DoorRoom = Pick<Room, 'kind' | 'shape' | 'level'> & { annexAbove?: boolean; backRooms?: 'apart'; planV?: 1 | 2 };
+export type DoorRoom = Pick<Room, 'kind' | 'shape' | 'level'> & { annexAbove?: boolean; backRooms?: 'apart'; planV?: 1 | 2 | 3 };
 
 /** A door of a room in world px. */
 export interface InnDoorSpot extends InnDoorData {
@@ -69,8 +71,8 @@ export type InnTravelProblem = 'no_door' | 'in_run' | 'no_room';
  */
 export function innDoorSpots(room: DoorRoom): InnDoorSpot[] {
   // KITCHEN APART (SAVE 56): an apart tavern has its own doors (the suite door in the hall's west wall, the cellar door in the brewhouse's).
-  // R21-LAYOUT-1a: planV 2 = the cellar stairs behind the bar (shopApartV2).
-  const kind = room.kind === 'shop' && roomApart(room) ? (room.planV === 2 ? 'shopApartV2' : 'shopApart') : room.kind === 'shop' && room.annexAbove !== true ? 'shopLegacy' : room.kind;
+  // R21-LAYOUT-1a: planV 2 = the cellar stairs behind the bar (shopApartV2); 3 = the cellar door in the wall left of the bar (shopApartV3).
+  const kind = room.kind === 'shop' && roomApart(room) ? (room.planV === 3 ? 'shopApartV3' : room.planV === 2 ? 'shopApartV2' : 'shopApart') : room.kind === 'shop' && room.annexAbove !== true ? 'shopLegacy' : room.kind;
   const shape = FILE.rooms[kind]?.[room.shape];
   const list = shape?.[room.level - 1] ?? [];
   return list.map((d) =>
@@ -149,10 +151,11 @@ export function doorTapAt(room: DoorRoom, p: Point, margin = 0): InnDoorSpot | n
     }
     // R21-LAYOUT-1a: the stairs behind the bar answer only on the arch itself (the tap stand stands right beside it).
     const s = d.stairs === true;
-    const x0 = d.doorway.x - (s ? 0 : side + margin);
-    const x1 = d.doorway.x + d.doorway.w + (s ? 0 : side + margin);
-    const y0 = d.doorway.y - (s ? 0 : margin);
-    const y1 = s ? d.doorway.y + d.doorway.h : d.spot.y + d.spot.h + DOOR_TAP_FRONT_CELLS * BUILD_CELL + margin;
+    const t = s || d.tight === true;
+    const x0 = d.doorway.x - (t ? 0 : side + margin);
+    const x1 = d.doorway.x + d.doorway.w + (t ? 0 : side + margin);
+    const y0 = d.doorway.y - (t ? 0 : margin);
+    const y1 = s ? d.doorway.y + d.doorway.h : d.tight ? d.spot.y + d.spot.h : d.spot.y + d.spot.h + DOOR_TAP_FRONT_CELLS * BUILD_CELL + margin;
     if (p.x < x0 || p.x >= x1 || p.y < y0 || p.y >= y1) continue;
     const dist = Math.abs(p.x - (d.spot.x + d.spot.w / 2));
     if (dist < bestD) {
