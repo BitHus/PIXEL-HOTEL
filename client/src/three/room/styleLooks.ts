@@ -6,7 +6,7 @@ import { registerStylePreview } from '../../render/stylePaint.ts';
 import { hex, pixelTexture } from '../kit.ts';
 import data from './styleLooks.json';
 
-export const FLOOR_PATTERNS = ['planks', 'tiles', 'carpet', 'flagstones', 'grass', 'soil', 'pebbles', 'basket', 'checker', 'rush', 'slate', 'glaze', 'pavers', 'quarry'] as const;
+export const FLOOR_PATTERNS = ['planks', 'tiles', 'carpet', 'flagstones', 'grass', 'soil', 'pebbles', 'basket', 'checker', 'rush', 'slate', 'glaze', 'pavers', 'quarry', 'boards'] as const;
 export const WALL_PATTERNS = ['plaster', 'panels', 'brick', 'bone', 'hedge', 'reed', 'stone', 'batten', 'fieldstone', 'wainscot', 'ivy', 'copper', 'nightsky'] as const;
 
 /**
@@ -14,7 +14,7 @@ export const WALL_PATTERNS = ['plaster', 'panels', 'brick', 'bone', 'hedge', 're
  * (texture repeat 1/4 on the 2-cell floor UVs, still 32 px per cell), every plank, tile and stone with its own quiet tone, so the eye
  * finds no 2-cell rhythm. Contrast stays low (tones within about +-6%).
  */
-export const BIG_FLOORS: readonly string[] = ['basket', 'checker', 'rush', 'slate', 'glaze', 'pavers', 'quarry'];
+export const BIG_FLOORS: readonly string[] = ['basket', 'checker', 'rush', 'slate', 'glaze', 'pavers', 'quarry', 'boards'];
 const BIG = 256;
 export type StyleKind = 'floor' | 'wall';
 
@@ -86,6 +86,36 @@ const PAINT: Record<string, (g: G, rnd: () => number, c: StyleLook['colors'], n:
       g.fillRect((row * 23 + 9) % n, row * 16, 1, 16);
       g.fillStyle = 'rgba(255,200,150,0.07)';
       for (let i = 0; i < 7; i++) g.fillRect(Math.floor(rnd() * (n - 8)), row * 16 + 2 + Math.floor(rnd() * 12), 3 + Math.floor(rnd() * 8), 1);
+    }
+  },
+  boards(g, rnd, [a, line, b], n) {
+    // The tavern's floor (DRAW1b 22 Dec): wide boards that read on a phone: every board its own tone, two-pixel seams, a lit edge, nails.
+    const mix = (k: number, t: number): string => `#${new THREE.Color(hex(a)).lerp(new THREE.Color(hex(b)), t).multiplyScalar(k).getHexString()}`;
+    const tones = [mix(0.82, 0), mix(1, 0.08), mix(1, 0.2), mix(1, 0.34), mix(0.92, 0.14), mix(1.05, 0.26)];
+    let last = -1;
+    for (let y = 0; y < n; y += 16) {
+      let x = Math.floor(rnd() * 60);
+      const stop = x + n;
+      while (x < stop) {
+        const w = stop - x < 130 ? stop - x : 64 + Math.floor(rnd() * 50);
+        let k = Math.floor(rnd() * tones.length);
+        if (k === last) k = (k + 1) % tones.length;
+        last = k;
+        // A board over the edge of the picture goes on at the other side, so the floor tiles.
+        for (const ox of [x, x - n]) {
+          g.fillStyle = tones[k]!;
+          g.fillRect(ox, y, w, 16);
+          g.fillStyle = 'rgba(255,205,150,0.16)';
+          g.fillRect(ox + 2, y + 2, w - 2, 1);
+          g.fillStyle = 'rgba(30,12,16,0.22)';
+          for (const [gx, gy, gw] of [[0.1, 6, 0.34], [0.5, 9, 0.4], [0.18, 12, 0.3]] as const) g.fillRect(ox + Math.round(w * gx), y + gy, Math.round(w * gw), 1);
+          g.fillStyle = hex(line);
+          g.fillRect(ox, y, w, 2);
+          g.fillRect(ox, y, 2, 16);
+          for (const nx of [4, w - 4]) for (const ny of [5, 12]) g.fillRect(ox + nx, y + ny, 1, 1);
+        }
+        x += w;
+      }
     }
   },
   tiles(g, rnd, [a, b, grout], n) {

@@ -78,6 +78,9 @@ export function registerShapeWorld(shape: string, build: (room: Room) => World):
   BY_SHAPE.set(shape, build);
 }
 
+/** DRAW1b 22 Dec: the tavern's own bare floor, wide boards that read at phone size. */
+const TAVERN_BOARDS: StyleLook = { pattern: 'boards', colors: ['walnut', 'outline', 'oak'] };
+
 /** Wall upper-part materials: the tavern's bare wall alternates sand / tan, a style (or the hotel and cellar interior) is one textured material. */
 function wallUppers(room: Room): THREE.Material[] {
   if (room.wallStyle === 'bare' && room.kind === 'shop') return [mat('sand'), mat('tan')];
@@ -180,14 +183,14 @@ function wallPiece(p: THREE.Object3D, nx: number, nz: number, x: number, z: numb
 }
 
 /**
- * TAVERN LOOK 13 DEC SLICE 2: a bar-room wall piece in the TIMBER FRAME (plan A1, A2, A6): a clay brick footing under the walnut band,
+ * TAVERN LOOK 13 DEC SLICE 2: a bar-room wall piece in the TIMBER FRAME (plan A1, A2, A6): a fieldstone footing under the walnut band,
  * the oak rail, the daub above, a walnut WALL PLATE on top; every third piece a walnut POST on a stone plinth with a knee BRACE to the
  * plate, every sixth an iron SCONCE with a candle (its tip shares the windows' lit glass: no new draw call). Never deeper than 0.3.
  */
 function framePiece(group: THREE.Group, i: number, hasWindow: boolean, glass: THREE.Material, uppers: THREE.Material[], doorway: boolean, back: boolean, sconce = true, brace = true): void {
-  box(group, 1.02, 0.3, 0.21, 'clay', 0, 0, -0.095, 0);
-  for (const [w, sx, sy] of [[0.3, -0.3, 0.04], [0.26, 0.12, 0.04], [0.28, -0.1, 0.16], [0.24, 0.34, 0.16]] as const) box(group, w, 0.1, 0.02, (i + sx * 10) % 3 > 1 ? 'oak' : 'rust', sx + ((i % 2) * 0.08 - 0.04), sy, 0.02, 0);
-  box(group, 1.02, 0.45, 0.2, 'walnut', 0, 0.3, -0.1, 0);
+  // DRAW1b 22 Dec: two courses of painted fieldstone (0.22 each, houseMaterial.ts) under upright boards; the loose bricks were specks on a phone.
+  box(group, 1.02, 0.44, 0.23, 'tan', 0, 0, -0.085, 0);
+  box(group, 1.02, 0.31, 0.2, 'walnut', 0, 0.44, -0.1, 0);
   box(group, 1.02, WALL_H - 0.75, 0.18, uppers[i % uppers.length]!, 0, 0.75, -0.1, 0);
   if (!doorway) box(group, 1.04, 0.1, 0.26, 'oak', 0, 0.74, -0.08, 0);
   box(group, 1.04, 0.2, 0.3, 'walnut', 0, WALL_H - 0.18, -0.07, 0);
@@ -494,7 +497,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
       // TAVERN LOOK 13 DEC: kitchen tiles are warm stone now (styleLooks.json); ?shell=0 shows the old cold slate for the comparison.
       // KITCHEN APART step 2: the apart tavern's staff zone (shared: all kitchen_tiles) gets three looks: cobble, pale tile, runner.
       const apartLook = apart && shell && style === 'kitchen_tiles' ? apartFloorLook(apart, c, r) : null;
-      const look = apartLook ?? (!shell && style === 'kitchen_tiles' ? OLD_KITCHEN_TILES : !shell && cellar && style === 'bare' ? OLD_CELLAR.floor : lookFor('floor', style, room.kind));
+      const look = apartLook ?? (!shell && style === 'kitchen_tiles' ? OLD_KITCHEN_TILES : !shell && cellar && style === 'bare' ? OLD_CELLAR.floor : tavern && shell && style === 'bare' ? TAVERN_BOARDS : lookFor('floor', style, room.kind));
       const tile = new THREE.Mesh(floorCell(c, r, on), styleMaterial('floor', look));
       tile.receiveShadow = true;
       wear?.(tile, c, r, style);

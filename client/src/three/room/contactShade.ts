@@ -15,16 +15,29 @@ export interface ShadeSpot {
 }
 
 /** How dark the middle is, how far the soft rim reaches out and in (units). */
-const DARK = 0.5;
-const OUT = 0.2;
+const DARK = 0.75;
+const OUT = 0.42;
 const IN = 0.14;
+/** Along the foot of a wall: how dark at the wall, how far into the room. */
+const WALL_DARK = 0.72;
+const WALL_OUT = 0.9;
+
+/** The foot of a wall from (x0, z0) to (x1, z1); (nx, nz) points into the room. */
+export interface ShadeWall {
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  nx: number;
+  nz: number;
+}
 
 const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
 mat.name = 'contactShade';
 
 /** The patches as one mesh, null when nothing stands here. Exported for the tests. */
-export function contactShades(spots: readonly ShadeSpot[]): THREE.Mesh | null {
-  if (!spots.length) return null;
+export function contactShades(spots: readonly ShadeSpot[], walls: readonly ShadeWall[] = []): THREE.Mesh | null {
+  if (!spots.length && !walls.length) return null;
   const c = new THREE.Color(hex('ink'));
   const pos: number[] = [];
   const col: number[] = [];
@@ -55,13 +68,24 @@ export function contactShades(spots: readonly ShadeSpot[]): THREE.Mesh | null {
       }
     }
   }
+  for (const w of walls) {
+    const base = pos.length / 3;
+    for (const [d, a] of [[0, WALL_DARK], [0.3, WALL_DARK * 0.4], [1, 0]] as const)
+      for (const [x, z] of [[w.x0, w.z0], [w.x1, w.z1]] as const) {
+        pos.push(x + w.nx * d * WALL_OUT, 0.005, z + w.nz * d * WALL_OUT);
+        col.push(c.r, c.g, c.b, a);
+      }
+    // Faces up whichever way the wall runs.
+    const flip = (w.x1 - w.x0) * w.nz - (w.z1 - w.z0) * w.nx > 0;
+    for (const k of [base, base + 2]) idx.push(...(flip ? [k, k + 2, k + 1, k + 1, k + 2, k + 3] : [k, k + 1, k + 2, k + 1, k + 3, k + 2]));
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
   g.setIndex(idx);
   const mesh = new THREE.Mesh(g, mat);
   mesh.name = 'contactShades';
-  mesh.renderOrder = 1; // over the light pools on the floor, or they wash it out
+  mesh.renderOrder = 1.5; // after the light pools on the floor (1), or they wash it out
   mesh.raycast = () => {};
   return mesh;
 }

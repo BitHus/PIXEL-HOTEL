@@ -4,7 +4,7 @@ import type { PaletteName } from '@pixel-hotel/shared';
 import { mat } from '../kit.ts';
 import { PAT } from '../nature/paint3d.ts';
 import { contactShades, shadeSpotOf } from './contactShade.ts';
-import { fitsHouse, houseMaterial, housePattern, houseVertices } from './houseMaterial.ts';
+import { fitsHouse, houseMaterial, housePattern, housePatternAt, houseVertices } from './houseMaterial.ts';
 import { mergeStatic } from './mergeStatic.ts';
 import { RoomBatch } from './roomBatch.ts';
 
@@ -99,6 +99,22 @@ it('lays one soft patch under every standing piece, turned with it, and none und
   const mesh = contactShades([s, { ...s, x: 6 }])!;
   mesh.geometry.computeBoundingBox();
   const b = mesh.geometry.boundingBox!;
-  expect(b.max.z - b.min.z).toBeCloseTo(1.4); // the long side now lies along z, with a soft rim of 0.2
+  expect(b.max.z - b.min.z).toBeCloseTo(1.84); // the long side now lies along z, with a soft rim of 0.42
   expect(contactShades([])).toBeNull();
+});
+
+it('lays a soft strip along the foot of every wall that faces up on all four sides', () => {
+  const sides = [[0, 1], [0, -1], [1, 0], [-1, 0]] as const;
+  for (const [nx, nz] of sides) {
+    const g = contactShades([], [{ x0: 0, z0: 0, x1: nz ? 4 : 0, z1: nx ? 4 : 0, nx, nz }])!.geometry;
+    const p = (k: number): THREE.Vector3 => new THREE.Vector3().fromBufferAttribute(g.attributes.position!, g.index!.getX(k));
+    for (let k = 0; k < g.index!.count; k += 3) expect(p(k + 1).sub(p(k)).cross(p(k + 2).sub(p(k))).y).toBeGreaterThan(0);
+  }
+});
+
+it('paints seams that are clearly darker and boards that differ in tone', () => {
+  const board = [0, 1, 2, 3].map((b) => housePatternAt(PAT.planks, b * 16 + 5, 60));
+  expect(new Set(board).size).toBe(4);
+  expect(housePatternAt(PAT.planks, 0, 60)).toBeLessThan(Math.min(...board) * 0.6);
+  expect(housePatternAt(PAT.stone, 10, 0)).toBeLessThan(housePatternAt(PAT.stone, 10, 6) * 0.6);
 });

@@ -2,14 +2,14 @@
 // Any room kind uses it (tavern, hotel, cellar; farm and lake later): setRoom swaps the whole room in place. Picking: which item, floor
 // point, surface top or back-wall point is under a ray. Wall items hide with their wall when it is cut away. No rules here.
 import * as THREE from 'three';
-import { footprintRect, getFurnitureType, rectsOverlap, hasOnOff, inStaffZone, isPublicRoomId, kitchenZone, staffZones, topRect, wallHookBlocked, wallRuns, WALL_SIDES, type AvatarLook, type FurnitureItem, type Point, type Rect, type Room, type WallRun, type WallSide } from '@pixel-hotel/shared';
+import { BUILD_CELL, footprintRect, getFurnitureType, rectsOverlap, hasOnOff, inStaffZone, isPublicRoomId, kitchenZone, staffZones, topRect, wallHookBlocked, wallRuns, WALL_SIDES, type AvatarLook, type FurnitureItem, type Point, type Rect, type Room, type WallRun, type WallSide } from '@pixel-hotel/shared';
 import { dropFlames, U } from '../kit.ts';
 import { furnitureModel, SURFACE_Y } from '../models.ts';
 import { outfitDummy3d } from '../people/outfitDummy3d.ts';
 import { YAW } from '../core/facing.ts';
 import { buildWorld, shellPlan, shellPlanKey, type World } from '../world.ts';
 import { buildDoors, pickDoorId } from './doors3d.ts';
-import { contactShades, shadeSpotOf, type ShadeSpot } from './contactShade.ts';
+import { contactShades, shadeSpotOf, type ShadeSpot, type ShadeWall } from './contactShade.ts';
 import { RoomBatch } from './roomBatch.ts';
 import { type MergeOptions, mergeInto, ROOM_CHUNK, staticMeshes } from './mergeStatic.ts';
 import { disposeGlowParts, markGlowParts } from './glowParts.ts';
@@ -474,7 +474,13 @@ export class RoomView3d {
       const s = shadeSpotOf(m.model, y);
       if (s) spots.push(s);
     }
-    const mesh = contactShades(spots);
+    const walls = wallRuns(this.room).map((r): ShadeWall => {
+      const [l, a, b] = [r.line / BUILD_CELL, r.from / BUILD_CELL, r.to / BUILD_CELL];
+      const flat = r.side === 'back' || r.side === 'front';
+      const into = r.side === 'back' || r.side === 'left' ? 1 : -1;
+      return flat ? { x0: a, z0: l, x1: b, z1: l, nx: 0, nz: into } : { x0: l, z0: a, x1: l, z1: b, nx: into, nz: 0 };
+    });
+    const mesh = contactShades(spots, walls);
     if (mesh) this.batchFloor.add(mesh);
   }
 

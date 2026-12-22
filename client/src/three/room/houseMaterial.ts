@@ -5,13 +5,66 @@
 // userData.live = true and keeps its own call.
 import * as THREE from 'three';
 import { hex } from '../kit.ts';
-import { PAT, patternOfColour, patternTexture } from '../nature/paint3d.ts';
+import { PAT, patternAt, patternOfColour } from '../nature/paint3d.ts';
 
 let house: THREE.MeshStandardMaterial | null = null;
 
-/** How strongly the painted grain and joints show (1 = as in the town), and how often a set of four boards repeats per unit. */
-const STRENGTH = 0.7;
-const WOOD_SCALE = 1.1;
+/** How often a pattern repeats per unit: four boards (each 0.29 wide), five stone courses (each 0.22 high), the plaster's patches. */
+const WOOD_SCALE = 0.85;
+const STONE_SCALE = 0.92;
+const PLASTER_SCALE = 0.5;
+
+/**
+ * DRAW1b 22 Dec: the room's own paint, drawn for a phone (one unit is about 36 px there, a texel about 0.65 px): joints of three to four texels and
+ * a clear tone per board and stone. The town's finer patterns (nature/paint3d.ts) went grey at that size. 1 = the plain colour. Pure.
+ */
+export function housePatternAt(layer: number, x: number, y: number): number {
+  if (layer === PAT.planks) {
+    const b = Math.floor(x / 16);
+    const u = x % 16;
+    const end = (y - ((b * 23 + 9) % PN) + PN) % PN; // one board end per repeat, staggered
+    if (u < 3 || end < 3) return 0.42;
+    if (u === 3 || end === 3) return 1.24;
+    const grain = (u === 7 && (y + b * 11) % 40 < 22) || (u === 11 && (y + b * 17) % 48 < 26) ? 0.8 : 1;
+    return [0.84, 1.14, 0.96, 1.24][b]! * grain;
+  }
+  if (layer === PAT.stone) {
+    const course = Math.min(4, Math.floor(y / 13));
+    const h = course === 4 ? 12 : 13;
+    const v = y - course * 13;
+    const xx = (x + [0, 11, 5, 16, 8][course]!) % PN;
+    const cuts = [0, 19 + (course % 2) * 4, 42 - (course % 3) * 2, PN];
+    const i = xx < cuts[1]! ? 0 : xx < cuts[2]! ? 1 : 2;
+    const u = xx - cuts[i]!;
+    const side = Math.min(u, cuts[i + 1]! - 1 - u);
+    const lie = Math.min(v, h - 1 - v);
+    if (side < 2 || lie < 1 || side + lie < 4) return 0.42;
+    const t = [0.86, 1.14, 0.98, 1.22, 0.92][(i * 2 + course * 3) % 5]!;
+    return v >= h - 4 ? t * 1.18 : v < 3 ? t * 0.8 : t; // v runs up: the top edge catches the light
+  }
+  if (layer === PAT.plaster) return 1 + (patternAt(layer, x, y) - 1) * 1.8;
+  return 1;
+}
+
+const PN = 64;
+let paint: THREE.DataArrayTexture | null = null;
+/** The room's pattern texture (64 x 64, one channel: value / 2), one layer per PAT number up to plaster. Never freed. */
+function housePaint(): THREE.DataArrayTexture {
+  if (paint) return paint;
+  const layers = PAT.plaster + 1;
+  const data = new Uint8Array(PN * PN * layers);
+  for (let l = 0; l < layers; l++) for (let y = 0; y < PN; y++) for (let x = 0; x < PN; x++) data[(l * PN + y) * PN + x] = Math.max(0, Math.min(255, Math.round(housePatternAt(l, x, y) * 127.5)));
+  paint = new THREE.DataArrayTexture(data, PN, PN, layers);
+  paint.format = THREE.RedFormat;
+  paint.wrapS = paint.wrapT = THREE.RepeatWrapping;
+  paint.magFilter = THREE.LinearFilter;
+  paint.minFilter = THREE.LinearMipmapLinearFilter;
+  paint.generateMipmaps = true;
+  paint.anisotropy = 4;
+  paint.unpackAlignment = 1;
+  paint.needsUpdate = true;
+  return paint;
+}
 
 const size = new THREE.Vector3();
 const box = new THREE.Box3();
@@ -38,7 +91,7 @@ export function housePattern(o: THREE.Mesh, kind: 'shell' | 'furniture'): number
   if (kind === 'shell' && m.color.getHex() === new THREE.Color(hex('tan')).getHex()) pat = size.y > 0.9 ? PAT.plaster : PAT.stone;
   if (long < (clayTop ? 0.7 : pat === PAT.planks ? 0.35 : 0.9)) return 0;
   if (kind === 'furniture') return 8 + pat + (size.x >= size.z ? 0 : 0.5);
-  const panel = size.y > 0.5 && Math.max(size.x, size.z) > 0.5;
+  const panel = size.y > 0.3 && Math.max(size.x, size.z) > 0.5;
   return pat + (panel || pat !== PAT.planks || size.y === long ? 0.25 : size.x === long ? 0 : 0.5);
 }
 
@@ -50,7 +103,7 @@ export function houseMaterial(): THREE.MeshStandardMaterial {
   house = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
   house.name = 'house';
   house.onBeforeCompile = (s) => {
-    s.uniforms.uPat = { value: patternTexture() };
+    s.uniforms.uPat = { value: housePaint() };
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 fin;\nattribute vec3 emi;\nvarying vec4 vFin;\nvarying vec3 vEmi;\nvarying vec3 vHouP;\nvarying vec3 vHouN;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -75,10 +128,10 @@ export function houseMaterial(): THREE.MeshStandardMaterial {
           vec3 houA = houW < 0.5 ? vec3(1.0, 0.0, 0.0) : houW < 1.5 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
           vec3 houB = cross(houA, houN);
           // No paint on the cut end of a beam, nor on a furniture's sides.
-          float houK = step(0.5, length(houB)) * mix(1.0, step(0.94, houN.y), houTop) * ${STRENGTH.toFixed(2)};
+          float houK = step(0.5, length(houB)) * mix(1.0, step(0.94, houN.y), houTop);
           vec2 houUv = vec2(dot(vHouP, houB), dot(vHouP, houA));
-          float houS = houL < 1.5 ? ${WOOD_SCALE.toFixed(2)} : houL < 2.5 ? 0.62 : 0.5;
-          float houT = texture(uPat, vec3(houUv * houS, houL)).r * 2.0;
+          float houS = houL < 1.5 ? ${WOOD_SCALE.toFixed(2)} : houL < 2.5 ? ${STONE_SCALE.toFixed(2)} : ${PLASTER_SCALE.toFixed(2)};
+          float houT = texture(uPat, vec3(houUv * houS, houL), -0.6).r * 2.0;
           diffuseColor.rgb *= mix(1.0, houT, houK);
         }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vFin.x;')
@@ -86,7 +139,7 @@ export function houseMaterial(): THREE.MeshStandardMaterial {
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vEmi;')
       .replace('#include <lights_fragment_begin>', SHADOW_CHUNK);
   };
-  house.customProgramCacheKey = () => 'house2';
+  house.customProgramCacheKey = () => 'house3';
   return house;
 }
 
