@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { cameraSnap, followShared, rememberYaw, sessionYaw, yawSync } from './cameraPrefs.ts';
 import { cameraOffset, clampZoom, DRAG_TURN_RAD_PER_PX, FOLLOW_DEADZONE, followTarget, frameZoom, ISO_DISTANCE, ISO_VIEW_H, ISO_YAW0, panGround, spanZoomFloor, turnAbout } from './isoCamera.ts';
 import type { FishShot } from '../game/fishShot.ts';
-import { FREE_BOTTOM, freeArea } from './freeArea.ts';
+import { FREE_BOTTOM, freeArea, PHONE_MAX_W, STACK_H } from './freeArea.ts';
 import { screenBox } from './arrivalFrame.ts';
 import { convexHull, settleApplies, settleShift } from './viewSettle.ts';
 import { YawCtl } from './yawCtl.ts';
@@ -42,6 +42,8 @@ export interface CameraRig {
   pan(dx: number, dy: number, unclamped?: boolean): void;
   /** The room's size in world units: panning stays within PAN_MARGIN of it. `wallH` (indoors) = its back walls' height, for the view settle. */
   setBounds(w: number, d: number, wallH?: number): void;
+  /** TAVERN VIEW 22 DEC: the world points a view settle (after a turn or a stop) brings on screen beside the avatar (the tavern's bar line); empty = none. */
+  setInterest(points: () => readonly THREE.Vector3[]): void;
   /** Multiplies the zoom at once (callers that read camera.zoom right after). */
   zoomBy(f: number): void;
   /** PC MOUSE: multiplies the zoom GOAL; the zoom eases to it (critically damped, frame-rate independent). `pinch` = a tighter ease. */
@@ -138,6 +140,7 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
    * looks elsewhere) and an ease back still turn round the view's middle. A place's own yaw, a frame or a jump turn no pivot.
    */
   let pivotTurn = false;
+  let interest: () => readonly THREE.Vector3[] = () => [];
   /** T18-1: a player turn (or a compass reset) ended; when the yaw settles the view slides to show more floor (core/viewSettle.ts). */
   let settleTurn = false;
   /** The settle's goal; it holds the follow target until reached, the player acts or a guide peek takes the view. */
@@ -244,19 +247,21 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
    * The ground goal of a view settle (core/viewSettle.ts) with the avatar at `at`: the room's floor (the bounds) covers more of the free
    * area, the avatar stays in its middle; null = a big place, or no clear gain.
    */
-  const settleGoal = (at: { x: number; z: number }): { x: number; z: number } | null => {
+  const settleGoal = (at: { x: number; z: number }, keep: readonly THREE.Vector3[] = []): { x: number; z: number } | null => {
     if (!settleApplies(bounds, ISO_VIEW_H / zoom)) return null;
     place();
     // The room box (floor + back wall height): what lies above the floor's far edges is wall, not sky.
     const corners = [[0, 0], [bounds.w, 0], [bounds.w, bounds.d], [0, bounds.d]] as const;
     const floor = convexHull(corners.flatMap(([x, z]) => [screenOf(x, 0, z), screenOf(x, wallH, z)]));
-    const pad = 0.7;
+    const pad = keep.length > 0 ? 0.42 : 0.7;
     const body = [];
     for (const [ox, oz] of [[-pad, -pad], [pad, pad], [-pad, pad], [pad, -pad]] as const) body.push(screenOf(at.x + ox, 0, at.z + oz), screenOf(at.x + ox, 2, at.z + oz));
     const box = screenBox(body);
     if (!box) return null;
-    const free = freeArea(w, h);
-    const s = settleShift(free, { ...free, h: Math.max(free.h, h - free.y - FREE_BOTTOM) }, floor, box);
+    const area = freeArea(w, h);
+    // With the bar line to keep, the avatar may stand half the corner stack lower: the room sits in the middle, not high over an empty band.
+    const free = keep.length > 0 && w <= PHONE_MAX_W ? { ...area, h: area.h + STACK_H / 2 } : area;
+    const s = settleShift(free, { ...free, h: Math.max(free.h, h - free.y - FREE_BOTTOM) }, floor, box, keep.map((p) => screenOf(p.x, p.y, p.z)));
     if (!s) return null;
     const g = panGround(s.dx, s.dy, yawCtl.yaw, ISO_VIEW_H / zoom / h);
     return { x: shown.x + g.x, z: shown.z + g.z };
@@ -368,6 +373,9 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       bounds = { w: bw, d: bd };
       wallH = wh;
     },
+    setInterest(points) {
+      interest = points;
+    },
     zoomBy(f) {
       shotOwnZoom = true;
       zoom = clampZ(zoom * f);
@@ -443,7 +451,7 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       if (turned) settleTurn = false;
       const stopped = wasMoving && !avatar && here !== undefined;
       wasMoving = avatar !== null && here !== undefined;
-      if ((turned || stopped) && here && !here.hold && !avatar && !look.on && !recentring) settleAt = settleGoal(here.at);
+      if ((turned || stopped) && here && !here.hold && !avatar && !look.on && !recentring) settleAt = settleGoal(here.at, interest());
       if (settleAt && (avatar || look.on || recentring)) settleAt = null;
       if (settleAt) {
         target = { ...settleAt };

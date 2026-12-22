@@ -10,6 +10,17 @@ export const POUR_PASS_FLOOR_PX = 110;
 /** Piece types that belong to the pour itself (a tap on them never leaves it). */
 const POUR_OWN = new Set(['tap_stand']);
 
+/** The counter the stand stands on: inside the stand's touch box it is the stand, never a panel of its own. */
+const COUNTER = new Set(['bar', 'register']);
+
+/**
+ * TAVERN VIEW 22 DEC (owner: a tap at the taps kept opening the register's panel): inside the stand's touch box a direct hit on another piece
+ * (the barrel beside it) wins over the stand, but not on the counter itself.
+ */
+export function beatsStand(typeId: string): boolean {
+  return !POUR_OWN.has(typeId) && !COUNTER.has(typeId);
+}
+
 export type PourPassTarget = { kind: 'guest'; id: number } | { kind: 'item'; typeId: string } | null;
 
 /** True = this quick tap leaves the pour and acts as a normal room tap. `standPx` = distance to the nearest tap stand on screen (null = none shown). */

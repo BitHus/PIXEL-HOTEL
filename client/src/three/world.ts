@@ -679,9 +679,13 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const cz = room.h / U / 2;
   const radius = Math.hypot(cx, cz) + 3.4;
   // CELLAR 13 DEC: the cellar is dug into dark earth (no grass, no pines, no flowers, no fireflies: it is under the tavern).
-  cyl(stat, radius, radius - 0.4, 0.5, cellarShellOn ? 'outline' : 'forest', cx, -1.15, cz, 40).castShadow = false;
+  // TAVERN VIEW 22 DEC (manager: large dark empty areas round the tavern on a phone): the tavern stands in a wide meadow that melts into the
+  // sky far outside the picture, not on a small island in the void. Same draw calls (the disc and the haze ring are only wider).
+  const meadow = tavern ? 15 : 0;
+  if (meadow > 0) cyl(stat, radius + meadow, radius + meadow, 0.5, 'green', cx, -1.15, cz, 40).castShadow = false;
+  else cyl(stat, radius, radius - 0.4, 0.5, cellarShellOn ? 'outline' : 'forest', cx, -1.15, cz, 40).castShadow = false;
   // T13C-5 (artist 17 Dec): the cellar has no floating rock under it: its earth melts into the dark backdrop (World.backdrop).
-  if (!cellarShellOn) {
+  if (!cellarShellOn && meadow === 0) {
     cyl(stat, radius - 0.4, radius * 0.45, 3.2, 'walnut', cx, -4.35, cz, 11);
     cyl(stat, radius * 0.45, 0.2, 2.2, 'outline', cx, -6.55, cz, 9);
   }
@@ -689,7 +693,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   // the sky colour (stage.ts setNight: the scene background; night() below follows it): clear over the grass, full at the rim, clear
   // again over the void, so the edge melts into the fog instead of a black cut. Not tone mapped, so it matches the background exactly.
   const haze = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, fog: false });
-  const hazeMesh = new THREE.Mesh(hazeRing(radius - 1.1, radius + 0.25, radius + 2.6, 56), haze);
+  const hazeMesh = new THREE.Mesh(meadow > 0 ? hazeRing(radius + 1.5, radius + meadow - 0.6, radius + meadow + 2, 56) : hazeRing(radius - 1.1, radius + 0.25, radius + 2.6, 56), haze);
   hazeMesh.position.set(cx, -0.62, cz);
   hazeMesh.renderOrder = 2;
   hazeMesh.raycast = () => {};
@@ -736,9 +740,18 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
       }
     }
   }
+  // The meadow's far pines, in the dark corners a phone shows above and below the house; never on the path to the front door.
+  for (let i = 0; i < (meadow > 0 ? 16 : 0); i++) {
+    const a = (i / 16) * Math.PI * 2 + (rnd() - 0.5) * 0.25;
+    const d = radius + 0.8 + rnd() * 5;
+    const x = cx + Math.cos(a) * d;
+    const z = cz + Math.sin(a) * d;
+    if (Math.abs(x - doorCx) < 2.2 && z > doorZ) continue;
+    treeSpots.push({ x, z, s: 0.8 + rnd() * 0.6 });
+  }
   // GH-NEXT (Grand Hotel, public rooms): seen looking south the stones ran to the rim over dark grass and read as a STAIRCASE IN THE SKY.
   // There they lie on a dirt bed and stop well inside the island, ending in a few tufts.
-  const pathEnd = isPublicRoomId(room.id) ? Math.min(radius - 2.6, doorZ + 3.1 - cz) : radius - 0.5;
+  const pathEnd = isPublicRoomId(room.id) ? Math.min(radius - 2.6, doorZ + 3.1 - cz) : radius + (meadow > 0 ? 6 : -0.5);
   let lastStone = doorZ;
   for (let z = doorZ + 0.7; !cellar && Math.hypot(0, z - cz) < pathEnd; z += 0.75) {
     box(outside, 1.1 + rnd() * 0.3, 0.08, 0.55, 'tan', doorCx + (rnd() - 0.5) * 0.35, 0, z).castShadow = false;

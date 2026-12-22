@@ -216,13 +216,15 @@ describe('setupTapForgive3d', () => {
     expect(s.f.choose({ x: 200, y: 200 })).toBe('exact');
     expect(s.view.pick(s.rayAt(s.f.aim({ x: 232, y: 200 })))?.uid).toBe(2);
   });
-  it('while walking a finger drifting onto the counter still gets Taps, leaving the rest of the bar alone', () => {
+  it('a finger on the counter close to the stand gets Taps, standing still or walking, leaving the rest of the bar alone', () => {
     const tv = { guests: [], tray: [], cooks: [], brews: [] } as unknown as TavernView;
     const bar = item(1, 'bar', 32, 0);
     const stand = { ...item(2, 'tap_stand', 0, 0), onItemUid: bar.uid };
     const s = scene([bar, stand], tv);
     const drift = { x: 219, y: 200 };
-    expect(s.view.pick(s.rayAt(s.f.aim(drift)))?.uid).toBe(bar.uid);
+    // TAVERN VIEW 22 DEC: also standing still (it opened the Bar panel, the same one the register opens).
+    expect(s.view.pick(s.rayAt(s.f.aim(drift)))?.uid).toBe(stand.uid);
+    expect(s.view.pick(s.rayAt(s.f.aim({ x: 232, y: 200 })))?.uid).toBe(bar.uid);
     expect(s.view.pick(s.rayAt(s.f.aim(drift, true)))?.uid).toBe(stand.uid);
     expect(s.view.pick(s.rayAt(s.f.aim({ x: 232, y: 200 }, true)))?.uid).toBe(bar.uid);
   });
@@ -293,6 +295,16 @@ describe('serve 17 Dec: taps land on the thing the player means', () => {
     expect(s.f.choose(at)).toBeNull();
     expect(s.f.guideDoorAt(at)).not.toBeNull();
     expect(s.f.guideDoorAt({ x: 380, y: 380 })).toBeNull();
+  });
+});
+
+describe('TAVERN VIEW 22 DEC: the register beside the stand', () => {
+  const tv = { guests: [], tray: [], cooks: [], brews: [] } as unknown as TavernView;
+  it('a direct tap on the register inside the stand box uses the stand; past the box the register answers', () => {
+    const s = scene([item(1, 'register', 32, 0), item(2, 'tap_stand', 0, 0)], tv);
+    expect(s.view.pick(s.rayAt({ x: 218, y: 200 }))?.uid).toBe(1);
+    expect(s.view.pick(s.rayAt(s.f.aim({ x: 218, y: 200 })))?.uid).toBe(2);
+    expect(s.f.choose({ x: 236, y: 200 })).toBe('exact');
   });
 });
 
