@@ -4,7 +4,7 @@ The rules are in CLAUDE.md; read it first. The state and the order of work are i
 
 **Keep going.** The owner wants continuous work: after a finished task take the next one from the queue. Respect a pause, cancellation, changed scope or budget limit, and never replace another active goal. If your tool has Goals, keep one for the current task. All areas are worked on at once; the tavern always has an agent.
 
-**Publishing.** Push and deploy only after the owner's yes, once per bundle (owner, confirmed 22 Dec 2026). Agents commit on their own branch and never push or deploy; the manager publishes, never with a red check.
+**Publishing.** The manager may push and deploy a finished, checked bundle without asking again, not too often, to save tokens (owner, later on 22 Dec 2026; replaces 'only after the owner's yes'). Agents commit on their own branch and never push or deploy; the manager publishes, never with a red check.
 
 **Teamwork.** Split independent work across the available slots and respect the worker limit. Each file has one owner at a time; keep one integration owner for shared files. Avoid overlapping edits and simultaneous full builds. Preserve work already in progress.
 

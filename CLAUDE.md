@@ -12,7 +12,7 @@ Section numbers match docs/BRIEF.md (long text per topic, partly older); code co
 - Owner decisions: docs/OWNER-DECISIONS.md. Technique per topic: docs/NOTES.md (very large: search by heading, never read whole).
 
 ## Publishing (owner, confirmed 22 Dec 2026)
-- PUSH AND DEPLOY ONLY AFTER THE OWNER'S YES, ONCE PER BUNDLE. Agents commit on their own branch and never push or deploy. Only the manager publishes, one big bundle at a time, never with a red check. A push to main is a release: GitHub Pages builds from it, and pocketbarrel.com too once the owner has added the three GitHub secrets (docs/OPS.md AUTO DEPLOY; until then tools/deploy.sh from the PC).
+- THE MANAGER MAY PUSH AND DEPLOY A FINISHED, CHECKED BUNDLE WITHOUT ASKING, NOT TOO OFTEN (owner, later 22 Dec 2026: 'niet te vaak om te besparen op token'). Agents commit on their own branch and never push or deploy. Only the manager publishes, one big bundle at a time, never with a red check. A push to main is a release: GitHub Pages builds from it, and pocketbarrel.com too once the owner has added the three GitHub secrets (docs/OPS.md AUTO DEPLOY; until then tools/deploy.sh from the PC).
 - A SAVE bump or server change: database backup, then server first, then client. Verify live and record that apart from local results.
 
 ## 1. The game
@@ -97,7 +97,7 @@ TypeScript; npm workspaces client/, server/, shared/. Client: Vite + Three.js, H
 
 ## 14. Working rules
 - DELIVER ONE COMPLETE RESULT FOR THE PLAYER: gameplay, looks and controls together. The plan is as long as it needs to be. You may redesign a weak part inside your area; write down why. Outside your area: report it, do not change it.
-- The manager decides design and balance and writes it down (owner 22 Dec). Still ask the owner: publishing, real money, anything that can lose saves. Do not remove or quieten features unasked.
+- The manager decides design and balance and writes it down (owner 22 Dec). Still ask the owner: real money, anything that can lose saves. Do not remove or quieten features unasked.
 - If a request conflicts with a rule here, say so; do not silently change the rule. For an error: find the cause first, then fix it.
 - Tests for rules come first or together with them. While working run your own tests; `npm run check` once at the end (read the exit code yourself). One short look in the real game for anything visible. Say honestly what you did not see or test.
 - Team: at most 5 agents, of which one tester and one researcher (owner 21 Dec). Agree who owns which files; re-read a shared file just before editing it.
