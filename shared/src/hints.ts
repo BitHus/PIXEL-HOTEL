@@ -15,6 +15,7 @@ export interface ContextHint {
 export const CONTEXT_HINTS: readonly ContextHint[] = [
   { key: 'register', typeId: 'register', text: 'Menu, prices and selling' },
   { key: 'tap_stand', typeId: 'tap_stand', text: 'Load mugs on the taps' },
+  { key: 'food_counter', typeId: 'food_counter', text: 'Put your dishes out here' },
   { key: 'brewing_barrel', typeId: 'brewing_barrel', text: 'Brew more drinks' },
   { key: 'stove', typeId: 'stove', text: 'Cook dishes' },
 ];

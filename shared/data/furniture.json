@@ -4141,6 +4141,48 @@
     }
   },
   {
+    "id": "food_counter",
+    "name": "Food counter",
+    "category": "shop_furniture",
+    "theme": "tavern",
+    "placeIn": "shop",
+    "appeal": 6,
+    "w": 32,
+    "d": 32,
+    "height": 44,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "wall": false,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 34,
+    "rank": "common",
+    "inCatalog": true,
+    "stash": true,
+    "foodCounter": true,
+    "art": {
+      "boxes": [
+        { "dx": -14, "dy": 0, "w": 28, "d": 12, "z": 0, "h": 4, "color": 5 },
+        { "dx": -14, "dy": -12, "w": 28, "d": 12, "z": 0, "h": 12, "color": 4 }
+      ]
+    },
+    "icon": {
+      "shape": "plate",
+      "colors": [
+        "oak",
+        "cream"
+      ]
+    }
+  },
+  {
     "id": "prep_table",
     "name": "Prep table",
     "category": "shop_furniture",

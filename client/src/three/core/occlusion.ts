@@ -45,7 +45,7 @@ export const FADE_REBUILD_MS = 500;
 export const FADE_SCAN_MOVE = 0.05;
 export const FADE_SCAN_TURN = 0.01;
 /** The working pieces of the bar: never see-through while the avatar works behind the bar or in the kitchen (tester 2 Dec evening). */
-export const FADE_KEEP_BEHIND_BAR: ReadonlySet<string> = new Set(['bar', 'counter', 'counter_ext', 'register', 'tap_stand', 'serving_hatch']);
+export const FADE_KEEP_BEHIND_BAR: ReadonlySet<string> = new Set(['bar', 'counter', 'counter_ext', 'register', 'tap_stand', 'food_counter', 'serving_hatch']);
 
 /** One slab of the ray test; returns the narrowed [near, far] in the scratch pair, or false when the ray misses this axis. */
 const span = { near: 0, far: 0 };

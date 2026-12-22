@@ -23,6 +23,7 @@ const KNOWN_IDS_AT: Record<number, string> = {
   68: '918:1902055d', // + RB4 JEWEL PLINTH: 1 furniture type (jewel_plinth)
   69: '919:e4d8ce9a', // + RB7 SEVENFOLD: 1 block (sevenfold), no seed (RB6 dowsing_lantern is a plain bag item: not a repair id)
   70: '919:e4d8ce9a', // R22-PLACE THE WOODLAND: a shape bump (GameState.woods), no new ids
+  71: '920:706218cb', // + THE TAVERN LOOP: 1 furniture type (food_counter)
 };
 /** Bumps for a changed GameState shape only: these repeat the id list of the version before them. */
 const SHAPE_ONLY = [70];
@@ -276,5 +277,26 @@ describe('R22-PLACE THE WOODLAND save (69 -> 70)', () => {
       const r = loadAt(v, s);
       expect(r.ok && r.state.woods, `from ${v}`).toEqual(s.woods);
     }
+  });
+});
+
+describe('THE TAVERN LOOP save (70 -> 71)', () => {
+  it('a SAVE 70 save loads at 71 unchanged, and a placed food counter with its plates survives a save and load', () => {
+    const s = createNewPlayer(undefined, 1_000);
+    const file = JSON.parse(toSaveText(s, 2_000)) as { version: number };
+    file.version = 70;
+    const old = readSave(JSON.stringify(file));
+    expect(old.ok && old.migrated).toBe(true);
+    expect(old.ok && old.dropped).toBe(0);
+    if (!old.ok) return;
+    expect(old.state).toEqual(s);
+    const tap = s.items.find((i) => i.typeId === 'tap_stand')!;
+    const uid = Math.max(...s.items.map((i) => i.uid)) + 1;
+    const with1 = { ...s, items: [...s.items.filter((i) => i.uid !== tap.uid), { ...tap, uid, typeId: 'food_counter' }], tavern: { ...s.tavern, taps: [], stash: [{ pieceUid: uid, slot: 2, dish: 'potato_stew' as const, plates: 3 }] } };
+    const r = readSave(toSaveText(with1, 2_000));
+    expect(r.ok && r.dropped).toBe(0);
+    if (!r.ok) return;
+    expect(r.state.items.find((i) => i.uid === uid)).toMatchObject({ typeId: 'food_counter', onItemUid: tap.onItemUid });
+    expect(r.state.tavern.stash).toEqual(with1.tavern.stash);
   });
 });

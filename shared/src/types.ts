@@ -144,6 +144,8 @@ export interface FurnitureType {
   taps?: boolean;
   /** 3e FOOD STASH: true for the serving hatch: STASH_SLOTS slots, each holds plates of ONE cooked dish (stash.ts). A dish is on the menu only while a slot holds it. */
   stash?: boolean;
+  /** THE TAVERN LOOP: true for the food counter: a stash piece that stands ON the bar. It is filled first and guests are served from it before the hatch (stash.ts). */
+  foodCounter?: boolean;
   /** True for the register (step T1): the till on the bar; a tap opens Serve / Menu / Sell and collected coins fly into it. */
   till?: boolean;
   /** True for the prep table (step T1): inside the kitchen zone and next to a stove it adds dishes to a batch (kitchen.ts). */

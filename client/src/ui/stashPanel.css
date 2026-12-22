@@ -21,6 +21,7 @@
 .stash-slot .stash-name { grid-column: 2; min-width: 0; white-space: normal; overflow-wrap: break-word; line-height: 1.2; font-size: var(--fs-sm, 13px); }
 .stash-slot .stash-count { grid-column: 2; font-size: var(--fs-xs, 11px); color: var(--ui-accent, #fee761); }
 .stash-slot.low .stash-count { color: #f6757a; }
+.stash-slots .stash-shelf { grid-column: 1 / -1; }
 .stash-refill { min-height: 44px; }
 .stash-bag-head { margin-top: 2px; }
 .stash-waiting { padding: 8px; border-radius: 8px; background: #302333; color: #ffe4a3; }
