@@ -7,7 +7,7 @@
 // and turn. The exit choice and the result use the 2D run screens. No rule here: the run is only drawn and fed inputs.
 import * as THREE from 'three';
 import {
-  ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, MINE_CAVES_ENABLED, MINE_UNLOCK_LEVEL, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, liftDepths, runLadderHint, steerCellChange,
+  ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, MINE_CAVES_ENABLED, MINE_UNLOCK_LEVEL, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, runLadderHint, steerCellChange,
   dungeonNavGrid, type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type Player, type RunResult, type RunUpdate,
   PICKAXE_COOLDOWN_MS, useTarget, deepBandAt, getBlockType, tallyCount, PALETTE, RANK_COLORS, cartBanksHere, isCartDepth, DIG_DEPTH_MAX,
   helmGlintCells, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, seamArrivalLine, seamTomorrowLine,
@@ -984,8 +984,7 @@ export function setupMine3d(h: Mine3dHooks) {
         ? 'Free. Break rocks for ore. Tap again just as the pick comes back up: a timed tap hits plain rock twice. The ladder down hides under one of the rocks: look for the glint, and follow the arrow if you are lost. Mind the cracking floor and hissing gas, and tap Climb out any time to leave with everything.' + cartLine()
         : 'Free. Dig through the rock with your pickaxe: tap a block, or hold to keep digging. Find the glowing portal to go deeper, mind the cracking floor, and tap Climb out any time to leave with everything.';
       // MINE LIFT (slice 4): a free start at depth 4 or 7 once reached; "Deepest: N" always.
-      const deepest = p.mineDeepest ?? 1;
-      const lift = liftPicker(liftDepths(p), deepest);
+      const lift = liftPicker(p);
       const aim = tripEntryLine(p, 'mine');
       if (await needsTool({ api, toast, afterTake: () => void askEnter() }, 'pickaxe')) return; // TOOLS 21 DEC: the free pickaxe first ('Take it'), then this question
       if (!(await confirmBuy(h.ui, { name: 'The mine', detail: `${detail} ${MINE_FINDS_LINE}${aim ? ` ${aim}` : ''}`, price: null, yes: 'Enter', extra: lift.el }))) return;

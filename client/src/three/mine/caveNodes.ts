@@ -64,7 +64,7 @@ function rockGeometry(base: string, light: string, dark: string): THREE.BufferGe
 }
 
 /** Small ore studs sitting on the upper half of a rock (octahedra, hashed places), merged into one geometry in the stud colour. */
-function studsGeometry(colour: string): THREE.BufferGeometry {
+function studsGeometry(colour: string, coal = false): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   const spots: [number, number, number, number][] = [
     [0.18, 0.78, 0.18, 0.11], [-0.2, 0.7, 0.14, 0.1], [0.02, 0.9, -0.12, 0.09], [0.26, 0.55, -0.2, 0.08], [-0.24, 0.6, -0.22, 0.09], [-0.02, 0.62, 0.34, 0.08],
@@ -83,6 +83,15 @@ function studsGeometry(colour: string): THREE.BufferGeometry {
   // grey); only the top facets take a small highlight. The colour it loses in the dark comes back from the studs' own glow.
   const c = new THREE.Color(colour).multiplyScalar(0.62);
   const hi = c.clone().lerp(new THREE.Color('#ffffff'), 0.14);
+  if (coal) {
+    // R21-LOOK-W10: coal is black, so darker never reads on dark rock: its chunks are jet with COLD GLINTING facets (about one in
+    // three, and every top facet), the one ore that sparkles blue-white instead of showing a colour.
+    const jet = new THREE.Color(colour).multiplyScalar(0.55);
+    const glint = new THREE.Color('#8b9bb4');
+    const top = new THREE.Color('#c0cbdc');
+    colourFaces(merged, (f, cy) => (cy > 0.86 ? top : hashAt(f, 2, 9, 15) > 0.64 ? glint : jet));
+    return merged;
+  }
   colourFaces(merged, (_f, cy) => (cy > 0.78 ? hi : c));
   return merged;
 }
@@ -142,7 +151,7 @@ export function nodeGeometry(kind: MineBlockId, look: BlockLook): THREE.BufferGe
     const rock = host ? rockGeometry(HOST_ROCK, HOST_LIGHT, HOST_DARK) : rockGeometry(hex(look.base), hex(look.top), rampShade(hex(look.base), -0.5));
     if (PLAIN.has(kind)) g = rock;
     else {
-      const stud = studsGeometry(hex(look.detail));
+      const stud = studsGeometry(hex(look.detail), kind === 'coal');
       g = mergeColoured([rock, stud]);
       // The studs carry aGlow 1 (the rock 0): nodeMaterial lets them shine by themselves, stronger for a rarer ore.
       const glow = new Float32Array(g.attributes.position!.count);

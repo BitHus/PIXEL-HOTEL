@@ -4,7 +4,7 @@
     "stone": { "pattern": "stone", "base": "slate", "detail": "steel", "top": "steel" },
     "dirt": { "pattern": "soil", "base": "outline", "detail": "walnut", "top": "walnut" },
     "clay": { "pattern": "plain", "base": "walnut", "detail": "rust", "top": "oak", "overlay": "bands" },
-    "coal": { "pattern": "stone", "base": "slate", "detail": "ink", "top": "steel", "overlay": "speckle" },
+    "coal": { "pattern": "stone", "base": "slate", "detail": "ink", "top": "steel", "overlay": "speckle", "shine": 0.45 },
     "copper": { "pattern": "stone", "base": "slate", "detail": "orange", "top": "steel", "overlay": "veins", "glow": 0.15, "shine": 0.35 },
     "iron": { "pattern": "stone", "base": "slate", "detail": "silver", "top": "steel", "overlay": "veins", "glow": 0.12, "shine": 0.4 },
     "mithril": { "pattern": "stone", "base": "navy", "detail": "cyan", "top": "slate", "overlay": "veins", "glow": 0.35, "shine": 0.6 },
@@ -17,11 +17,11 @@
     "hollow_chest": { "pattern": "plain", "base": "oak", "detail": "gold", "top": "walnut", "overlay": "bands", "shine": 0.5 }
   },
   "dress": {
-    "_doc": "MINE 10 Dec (caveDress.ts dressPlan): per mineCaves.json id, the small look-only pieces along the rim (kinds, about per10 per 10 open rim cells; puddles go anywhere at half that) and a lantern post at the lit middle (lantern true).",
-    "entry": { "kinds": ["timber", "stalagmite"], "per10": 2, "lantern": true },
+    "_doc": "MINE 10 Dec (caveDress.ts dressPlan): per mineCaves.json id, the small look-only pieces along the rim (kinds, about per10 per 10 open rim cells; puddles go anywhere at half that), a lantern post at the lit middle (lantern true) and a short cart track with a buffer stop (track true, R21-LOOK-W10).",
+    "entry": { "kinds": ["timber", "stalagmite"], "per10": 2, "lantern": true, "track": true },
     "echo_hall": { "kinds": ["stalagmite", "stalagmite", "timber"], "per10": 2.5, "lantern": true },
     "mushroom_grotto": { "kinds": ["mushroom", "mushroom", "stalagmite"], "per10": 4 },
-    "collapsed_gallery": { "kinds": ["timber", "timber", "stalagmite"], "per10": 2.5, "lantern": true },
+    "collapsed_gallery": { "kinds": ["timber", "timber", "stalagmite"], "per10": 2.5, "lantern": true, "track": true },
     "crystal_vault": { "kinds": ["shard", "shard", "stalagmite"], "per10": 4 },
     "flooded_pocket": { "kinds": ["puddle", "puddle", "stalagmite"], "per10": 3 }
   },

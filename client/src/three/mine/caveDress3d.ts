@@ -53,7 +53,26 @@ function models(): Record<DressKind, [Part[], Part[]]> {
   const walnut = hex('walnut');
   const oak = hex('oak');
   const outline = hex('outline');
+  // R21-LOOK-W10: one cell of cart track (rails along z, three sleepers), flat on the floor; the buffer stop adds two posts, a beam
+  // across and two braces at +z. 72 and 132 triangles.
+  const rails = (): Part[] => [
+    ...[-0.33, 0, 0.33].map((z) => part(boxG(0.62, 0.035, 0.13), walnut, 0, 0, z)),
+    part(boxG(0.05, 0.05, 1), steel, -0.2, 0.03, 0),
+    part(boxG(0.05, 0.05, 1), steel, 0.2, 0.03, 0),
+  ];
   return {
+    track: [rails(), []],
+    buffer: [
+      [
+        ...rails(),
+        part(boxG(0.1, 0.42, 0.1), walnut, -0.2, 0, 0.34),
+        part(boxG(0.1, 0.42, 0.1), walnut, 0.2, 0, 0.34),
+        part(boxG(0.64, 0.13, 0.12), oak, 0, 0.26, 0.3),
+        part(boxG(0.06, 0.4, 0.06), walnut, -0.2, 0.02, 0.04, 0.7),
+        part(boxG(0.06, 0.4, 0.06), walnut, 0.2, 0.02, 0.04, 0.7),
+      ],
+      [],
+    ],
     stalagmite: [[part(cone(0.13, 0.62), slate), part(cone(0.08, 0.38), steel, 0.13, 0, 0.06), part(cone(0.06, 0.26), slate, -0.1, 0, -0.08)], []],
     mushroom: [
       [part(new THREE.CylinderGeometry(0.025, 0.03, 0.16, 5).translate(0, 0.08, 0), hex('sand')), part(new THREE.CylinderGeometry(0.02, 0.025, 0.1, 5).translate(0, 0.05, 0), hex('sand'), 0.12, 0, 0.05)],
@@ -94,7 +113,7 @@ function models(): Record<DressKind, [Part[], Part[]]> {
   };
 }
 
-const KINDS: DressKind[] = ['stalagmite', 'mushroom', 'timber', 'shard', 'puddle', 'lantern', 'crate', 'campfire'];
+const KINDS: DressKind[] = ['stalagmite', 'mushroom', 'timber', 'shard', 'puddle', 'lantern', 'crate', 'campfire', 'track', 'buffer'];
 
 export class CaveDress3d {
   readonly group = new THREE.Group();

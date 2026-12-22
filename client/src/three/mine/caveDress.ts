@@ -2,12 +2,14 @@
 // small pieces by its type (mineLooks.json "dress": stalagmites in the echo halls, glowing mushrooms in the grottos, timber props in the
 // collapsed galleries and the entrance, crystal shards in the vaults, puddles in the flooded pockets) and a LANTERN POST at the cave's
 // lit middle (caves with a light). The miner's CAMP (a crate, a pick and a small fire, look only) sits in the entrance cave near the
-// start. Pieces stand on open floor that touches the bedrock rim (pushed toward it, so they hug the wall and never stand in the way);
+// start. R21-LOOK-W10 (22 Dec): the worked caves (mineLooks.json "track": true) get a short CART TRACK: one straight run of 3 to
+// TRACK_RUN_MAX free cells with a BUFFER STOP at the end nearest the rock; flat on the floor, so it never hides or blocks anything.
+// Pieces stand on open floor that touches the bedrock rim (pushed toward it, so they hug the wall and never stand in the way);
 // never on the spawn cell or next to it, the ladder, the exit, a cave-in tile or a node. Hashed per cell, so a floor always looks the same.
 import { DUNGEON_BLOCK, type DungeonRun } from '@pixel-hotel/shared';
 import { cellHash } from './mineLayout.ts';
 
-export type DressKind = 'stalagmite' | 'mushroom' | 'timber' | 'shard' | 'puddle' | 'lantern' | 'crate' | 'campfire';
+export type DressKind = 'stalagmite' | 'mushroom' | 'timber' | 'shard' | 'puddle' | 'lantern' | 'crate' | 'campfire' | 'track' | 'buffer';
 
 export interface DressPiece {
   kind: DressKind;
@@ -21,10 +23,14 @@ export interface DressPiece {
 }
 
 /** Per cave type: which pieces and how many per 10 edge cells (mineLooks.json "dress"). */
-export type DressTable = Record<string, { kinds: DressKind[]; per10: number; lantern?: boolean }>;
+export type DressTable = Record<string, { kinds: DressKind[]; per10: number; lantern?: boolean; track?: boolean }>;
 
 /** The most pieces on one floor (the instanced meshes' caps). */
-export const DRESS_MAX = 90;
+export const DRESS_MAX = 110;
+/** A cart track run: its shortest and longest length in cells, and the most track cells on one floor. */
+export const TRACK_RUN_MIN = 3;
+export const TRACK_RUN_MAX = 6;
+export const TRACK_FLOOR_MAX = 18;
 
 /** True when the open cell (c, r) touches bedrock among its 4 neighbours; returns the push toward it (units) or null. */
 function rimPush(run: DungeonRun, c: number, r: number): { dx: number; dz: number } | null {
@@ -150,5 +156,49 @@ export function dressPlan(run: DungeonRun, table: DressTable): DressPiece[] {
       }
     }
   }
+  // The cart tracks, last (so the camp and the rim pieces keep their cells): per worked cave the longest straight run of free, unused
+  // cells (rows and columns; a tie goes by hash), cut to TRACK_RUN_MAX from the end that meets the rock, where the buffer stop stands.
+  let laid = 0;
+  (run.map.caveTypes ?? []).forEach((type, i) => {
+    const area = run.map.rooms[i];
+    if (!area || !table[type]?.track) return;
+    const ok = (c: number, r: number): boolean => c >= area.x && r >= area.y && c < area.x + area.w && r < area.y + area.h && free(r * cols + c) && !used.has(r * cols + c);
+    let best: { cells: number[]; dc: number; dr: number; key: number } | null = null;
+    for (const [dc, dr] of [[1, 0], [0, 1]] as [number, number][]) {
+      for (let r = area.y; r < area.y + area.h; r++) {
+        for (let c = area.x; c < area.x + area.w; c++) {
+          if (!ok(c, r) || ok(c - dc, r - dr)) continue; // a run starts where the cell before it is not free
+          const cells: number[] = [];
+          for (let cc = c, rr = r; ok(cc, rr); cc += dc, rr += dr) cells.push(rr * cols + cc);
+          const key = cells.length + cellHash(cells[0]!, 45) * 0.5;
+          if (cells.length >= TRACK_RUN_MIN && (!best || key > best.key)) best = { cells, dc, dr, key };
+        }
+      }
+    }
+    if (!best) return;
+    // The buffer end: the run's end whose next cell is rock (bedrock or a node); the first end when both or neither are.
+    const { dc, dr } = best;
+    const last = best.cells[best.cells.length - 1]!;
+    const beyond = last + dr * cols + dc;
+    const rockAfter = kinds[beyond] !== '' && kinds[beyond] !== undefined;
+    const before = best.cells[0]! - dr * cols - dc;
+    const rockBefore = kinds[before] !== '' && kinds[before] !== undefined;
+    const atEnd = rockAfter && !rockBefore;
+    const ordered = atEnd ? [...best.cells].reverse() : best.cells;
+    const cells = ordered.slice(0, Math.min(TRACK_RUN_MAX, TRACK_FLOOR_MAX - laid));
+    if (cells.length < TRACK_RUN_MIN || out.length + cells.length > DRESS_MAX) return;
+    laid += cells.length;
+    const yaw = dc !== 0 ? Math.PI / 2 : 0;
+    // The first cell is the BUFFER STOP (its model carries its own piece of track; one piece per cell): its beam is across the
+    // rails at the rock side (the model's +z).
+    const head = cells[0]!;
+    used.add(head);
+    for (const cell of cells.slice(1)) {
+      used.add(cell);
+      out.push({ kind: 'track', cell, x: (cell % cols) + 0.5, z: Math.floor(cell / cols) + 0.5, yaw, scale: 1 });
+    }
+    const sign = atEnd ? 1 : -1;
+    out.push({ kind: 'buffer', cell: head, x: (head % cols) + 0.5, z: Math.floor(head / cols) + 0.5, yaw: Math.atan2(dc * sign, dr * sign), scale: 1 });
+  });
   return out;
 }
