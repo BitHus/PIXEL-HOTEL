@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { box, cyl, mat } from '../../kit.ts';
+import { houseMaterial, houseVertices } from '../houseMaterial.ts';
 
 /** The most a shell part may stand into the room from a wall's inner face (units; plan S2). */
 export const SHELL_DEPTH = 0.3;
@@ -138,7 +139,10 @@ export class YieldBatch {
     for (const g of geos) g.dispose();
     this.rest = (merged.attributes.position as THREE.BufferAttribute).array.slice() as Float32Array;
     this.hidden = this.ranges.map(() => false);
-    const mesh = new THREE.Mesh(merged, this.material);
+    // DRAW1 22 Dec: the plain chunks wear the house material, so the room batch (roomBatch.ts) can take them.
+    const housed = this.material === YIELD_MAT;
+    if (housed) houseVertices(merged, YIELD_MAT, true);
+    const mesh = new THREE.Mesh(merged, housed ? houseMaterial() : this.material);
     mesh.castShadow = false;
     mesh.receiveShadow = true;
     mesh.userData.shellYield = true;

@@ -12,6 +12,7 @@ import { KitchenDishes3d } from './kitchenDishes3d.ts';
 import { STASH_SLOTS, createNewPlayer, getRoomShape, OPENING_BEFORE_22DEC, TAVERN_FULL_ITEMS, type GameState, DRINK_TYPES, kitchenZone, tavernSeats, FOOD_TYPES, GUEST_MAX, TIER_DRINK_TYPES, type Guest, type MaterialId, type Mess } from '@pixel-hotel/shared';
 import { SHADOW_ONLY_LAYER } from '../room/mergeStatic.ts';
 import { frustumOf, windowCamera } from '../square/squareQuadrants.ts';
+import { RoomBatch } from '../room/roomBatch.ts';
 import { RoomView3d } from '../room/roomView.ts';
 import { bakedCarryModel, carryModel, drawCalls, fillTray, setCarryEmpty, waiterTray } from './carryModels3d.ts';
 import { LivingTables3d } from './livingTables3d.ts';
@@ -23,6 +24,8 @@ const ctx = new Proxy({}, { get: (_t, k) => (k === 'measureText' ? () => ({ widt
 
 /** The phone budget (the castle square's and the great hall's cap). */
 const CALLS_MAX = 120;
+/** DRAW1 22 DEC: what the one-batch room reached at the peak (was 119-120); room for new looks, never back to the cap by accident. */
+const CALLS_GUARD = 80;
 const TRIS_MAX = 90_000;
 /** Measured per person in the browser (412 x 915, 10 Dec): a doll = 2 skinned meshes, ~1,200 triangles, main + shadow pass. Rounded up. */
 const PERSON = { calls: 5, tris: 2_500 };
@@ -39,7 +42,12 @@ const LIVE = { calls: 14, tris: 3_000 };
 
 const ids = [...DRINK_TYPES, ...TIER_DRINK_TYPES, ...FOOD_TYPES].map((t) => t.id as MaterialId);
 
+/** What a room batch draws (roomBatch.ts): its shown parts. One multi-draw = one call in renderer.info, the triangles are the parts the camera keeps. */
+const partsOf = (m: THREE.Object3D) => (m.parent instanceof RoomBatch ? m.parent.drawnBy(m) : null);
+
 function trisOf(m: THREE.Mesh): number {
+  const parts = partsOf(m);
+  if (parts) return parts.reduce((n, p) => n + p.tris, 0);
   const g = m.geometry as THREE.BufferGeometry;
   const per = g.index ? g.index.count : (g.getAttribute('position')?.count ?? 0);
   return (per / 3) * ((m as THREE.InstancedMesh).isInstancedMesh ? (m as THREE.InstancedMesh).count : 1);
@@ -58,7 +66,7 @@ function cost(root: THREE.Object3D): { calls: number; tris: number; main: number
       main++;
       tris += t;
     }
-    if (m.castShadow) {
+    if (m.castShadow && (m.material as THREE.Material).visible) {
       shadow++;
       tris += t;
     }
@@ -163,8 +171,10 @@ describe('TAVPERF the tavern stays inside the phone budget', () => {
           let mainTris = 0;
           for (const m of meshes) {
             if (m.frustumCulled && !f.intersectsObject(m)) continue;
+            const parts = partsOf(m)?.filter((p) => f.intersectsObject(p.src));
+            if (parts?.length === 0) continue;
             main++;
-            mainTris += trisOf(m);
+            mainTris += parts ? parts.reduce((k, p) => k + p.tris, 0) : trisOf(m);
           }
           worst = { main: Math.max(worst.main, main), mainTris: Math.max(worst.mainTris, mainTris) };
         }
@@ -196,7 +206,8 @@ describe('TAVPERF the tavern stays inside the phone budget', () => {
       `tavern peak: room ${roomCost.main} + ${roomCost.shadow} calls / ${roomCost.tris} tris; tables + tray + tip jar ${things.calls - roomCost.calls} calls / ${things.tris - roomCost.tris} tris; ` +
         `people ${people} x ${PERSON.calls} / ${PERSON.tris}; live ${LIVE.calls} / ${LIVE.tris}; whole ${calls} calls, ${tris} triangles`,
     );
-    expect(calls).toBeLessThanOrEqual(CALLS_MAX);
+    expect(calls).toBeLessThanOrEqual(CALLS_GUARD);
+    expect(CALLS_GUARD).toBeLessThanOrEqual(CALLS_MAX);
     expect(tris).toBeLessThanOrEqual(TRIS_GUARD);
     expect(TRIS_GUARD).toBeGreaterThanOrEqual(TRIS_MAX);
     // The tables and the tray never cost more than a dozen calls, however many things lie on them.

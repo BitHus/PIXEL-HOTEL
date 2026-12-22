@@ -49,7 +49,7 @@ it('keeps the tavern sign full size beside the doorway as the front wall lowers 
   expect(drawCalls(sign)).toEqual({ main: 1, shadow: 1 });
   let triangles = 0;
   sign.traverseVisible(o => {
-    if (o instanceof Mesh) triangles += (o.geometry.index?.count ?? o.geometry.getAttribute('position').count) / 3;
+    if (o instanceof Mesh && !o.userData.shadowProxy) triangles += (o.geometry.index?.count ?? o.geometry.getAttribute('position').count) / 3;
   });
   // The sign uses 12 plain boxes. A rounded bevel on every part used to cost 940 triangles per pass.
   expect(triangles).toBeLessThanOrEqual(16 * 12);

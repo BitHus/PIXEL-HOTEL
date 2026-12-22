@@ -9,6 +9,7 @@ import { outfitDummy3d } from '../people/outfitDummy3d.ts';
 import { YAW } from '../core/facing.ts';
 import { buildWorld, shellPlan, shellPlanKey, type World } from '../world.ts';
 import { buildDoors, pickDoorId } from './doors3d.ts';
+import { RoomBatch } from './roomBatch.ts';
 import { type MergeOptions, mergeInto, ROOM_CHUNK, staticMeshes } from './mergeStatic.ts';
 import { disposeGlowParts, markGlowParts } from './glowParts.ts';
 import { FADE_REBUILD_MS, fadeKept, fadeScanDue, fadeWantedParts, prepTableHidesBody, occluderBoxes, type Box3u } from '../core/occlusion.ts';
@@ -190,6 +191,11 @@ export class RoomView3d {
   private readonly batchFloor = new THREE.Group();
   private readonly batchTall = new THREE.Group();
   private readonly batchWall: Record<WallSide, THREE.Group> = { back: new THREE.Group(), front: new THREE.Group(), left: new THREE.Group(), right: new THREE.Group() };
+  /**
+   * DRAW1 22 DEC: the tavern's shell, doors, low pieces and wall pieces drawn as one (roomBatch.ts). The tall pieces stay their own batch: they
+   * are merged again while you walk (a piece in front of you fades), and that must stay cheap.
+   */
+  private readonly still = new RoomBatch(() => (this.room.kind === 'shop' ? [this.world.group, this.doors, this.batchFloor, ...Object.values(this.batchWall)] : []));
   items: FurnitureItem[] = [];
   /** TRY IT ON (build/styleTrial3d.ts): a style the building wears on this screen only; `room` always stays the stored room. */
   private trial: StyleTrial | null = null;
@@ -218,7 +224,7 @@ export class RoomView3d {
   ) {
     this.world = buildWorld(room);
     this.doors = buildDoors(room);
-    this.group.add(this.world.group, this.doors, this.batchFloor, this.batchTall, ...Object.values(this.batchWall));
+    this.group.add(this.world.group, this.doors, this.batchFloor, this.batchTall, ...Object.values(this.batchWall), this.still);
     scene.add(this.group);
     this.setItems(items);
   }
@@ -226,6 +232,7 @@ export class RoomView3d {
   /** Swaps in another room (or the same room after an upgrade or new style): the building is rebuilt, the items follow. */
   setRoom(room: Room, items: readonly FurnitureItem[]): void {
     const sameRoom = room.id === this.room.id;
+    this.still.release();
     this.group.remove(this.world.group, this.doors);
     disposeGeometry(this.world.group);
     disposeGeometry(this.doors);
@@ -342,6 +349,7 @@ export class RoomView3d {
       disposeGeometry(this.world.group);
       this.world = buildWorld(wornRoom(this.room, this.trial), items);
       this.group.add(this.world.group);
+      this.still.refresh();
       this.onWorldRebuilt?.();
     }
     this.shellBoxes = items;
@@ -410,6 +418,7 @@ export class RoomView3d {
   }
 
   private clearBatch(): void {
+    this.still.release();
     RoomView3d.clear(this.batchFloor);
     RoomView3d.clear(this.batchTall);
     for (const s of WALL_SIDES) RoomView3d.clear(this.batchWall[s]);
@@ -423,7 +432,7 @@ export class RoomView3d {
     // CELLAR 13 DEC: the tavern's furniture merges lean too, untiled (its budget is short of draw calls, not triangles).
     const tavern = (this.room.kind === 'shop' || this.room.kind === 'cellar') && tavernLeanOn();
     const lean = this.room.shape === 'grand_lobby' || this.room.shape === 'grand_landing' || tavern;
-    return lite ? { lite, lean, chunk: ROOM_CHUNK, untiled: tavern } : { lite };
+    return lite ? { lite, lean, chunk: ROOM_CHUNK, untiled: tavern, house: this.room.kind === 'shop' } : { lite };
   }
 
   /** Rebuilds all merged item meshes (after items or the hidden set change; never per frame). */
@@ -447,6 +456,7 @@ export class RoomView3d {
     mergeInto(floor, this.batchFloor, lite);
     for (const s of WALL_SIDES) mergeInto(wall[s], this.batchWall[s], lite);
     this.rebuildTall();
+    this.still.refresh();
   }
 
   /** Rebuilds only the tall floor pieces' batch: a see-through piece is drawn as its own meshes with the faded copies, the rest merged. */

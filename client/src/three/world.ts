@@ -9,6 +9,7 @@ import { apartFloorLook, apartUnits, buildApartShell, VAT_LINTEL_Y, vatAlcove, Y
 import { ball, box, cyl, flame, flameFactor, hex, mat, reducedMotion, U } from './kit.ts';
 import { flameInstanced } from './fx/flame3d.ts';
 import { fatBarrel } from './models/chunky.ts';
+import { houseMaterial, houseVertices } from './room/houseMaterial.ts';
 import { mergeStatic, ROOM_CHUNK } from './room/mergeStatic.ts';
 import { buildCellarShell, type CellarLayout, cellarLayout, type CellarShell } from './room/shell/cellarShell.ts';
 import { buildKitchenShell, HEARTH_LINTEL_Y, type KitchenLayout, kitchenLayout, type KitchenShell, type ShellFlame } from './room/shell/kitchenShell.ts';
@@ -225,23 +226,20 @@ function wallLamp(group: THREE.Group, glass: THREE.Material): void {
   box(group, 0.2, 0.04, 0.2, 'ink', 0, 1.21, 0.24, 0);
 }
 
-/** Every island tree as THREE instanced meshes (trunk, pine cones, top cone); sway() bends them each frame. */
+/** Every island tree as ONE instanced mesh (trunk, pine cones, top cone; the colours in the vertices, DRAW1 22 Dec: six calls -> two); sway() bends them each frame. */
 function trees(p: THREE.Object3D, spots: { x: number; z: number; s: number }[]): (t: number) => void {
   if (!spots.length) return () => {};
   const cone = (r: number, y: number): THREE.BufferGeometry => new THREE.ConeGeometry(r, 1.1, 8).translate(0, y + 0.45, 0);
-  const parts: [THREE.BufferGeometry, THREE.Material][] = [
+  const parts: [THREE.BufferGeometry, THREE.MeshStandardMaterial][] = [
     [new THREE.CylinderGeometry(0.14, 0.22, 1.0, 7).translate(0, 0.5, 0), mat('walnut')],
     [mergeGeometries([cone(0.95, 0.8), cone(0.75, 1.5)], false)!, mat('pine')],
     [cone(0.5, 2.15), mat('forest')],
   ];
-  const meshes = parts.map(([g, m]) => {
-    const im = new THREE.InstancedMesh(g, m, spots.length);
-    im.castShadow = true;
-    im.receiveShadow = true;
-    im.frustumCulled = false;
-    p.add(im);
-    return im;
-  });
+  const im = new THREE.InstancedMesh(mergeGeometries(parts.map(([g, m]) => houseVertices(g, m, true)), false)!, houseMaterial(), spots.length);
+  im.castShadow = true;
+  im.receiveShadow = true;
+  im.frustumCulled = false;
+  p.add(im);
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const e = new THREE.Euler();
@@ -251,9 +249,9 @@ function trees(p: THREE.Object3D, spots: { x: number; z: number; s: number }[]):
     for (const [i, sp] of spots.entries()) {
       q.setFromEuler(e.set(0, 0, Math.sin(t * 0.9 + i) * 0.025));
       m4.compose(v.set(sp.x, 0, sp.z), q, sc.setScalar(sp.s));
-      for (const im of meshes) im.setMatrixAt(i, m4);
+      im.setMatrixAt(i, m4);
     }
-    for (const im of meshes) im.instanceMatrix.needsUpdate = true;
+    im.instanceMatrix.needsUpdate = true;
   };
 }
 
@@ -441,6 +439,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const tavern = room.kind === 'shop';
   const cellar = room.kind === 'cellar';
   const glass = new THREE.MeshStandardMaterial({ color: hex('gold'), emissive: new THREE.Color(hex('orange')), emissiveIntensity: 1.1, roughness: 0.4 });
+  glass.userData.live = true; // night and day change its light: never baked into the house batch
   const on = (c: number, r: number): boolean => rectInsideFloor(room, { x: c * BUILD_CELL, y: r * BUILD_CELL, w: BUILD_CELL, h: BUILD_CELL });
   const cols = Math.ceil(room.w / U);
   const rows = Math.ceil(room.h / U);
@@ -586,7 +585,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     box(sign, 0.1, 0.13, 0.19, 'walnut', 0.18, -0.57, 0, 0);
     box(sign, 0.34, 0.36, 0.2, 'gold', -0.07, -0.7, 0, 0);
     box(sign, 0.4, 0.11, 0.22, 'cream', -0.07, -0.38, 0, 0);
-    mergeStatic(sign, { palette: true });
+    mergeStatic(sign, { lite: true, house: true });
     group.add(sign);
   }
   const signBlocked = (items: readonly YieldBox[]) => wallSpans(items.filter((b) => !b.floor), 'south', doorZ, signX - 0.52, signX + 0.52).length > 0;
@@ -826,7 +825,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   // L5 (tester 7 Dec): the tavern, the first room every player sees, merges lite too.
   // HOTEL 10 DEC: the player's own hotel room too (its walls alone were ~60k triangles in two passes).
   // CELLAR 13 DEC: the tavern merges LEAN too (hidden and down-facing faces gone, part shadows; same picture), untiled (draw calls are short).
-  const lite = isPublicRoomId(room.id) || tavern || room.kind === 'hotel' || cellarShellOn ? { lite: true, chunk: ROOM_CHUNK, lean: room.shape.startsWith('grand_') || ((tavern || cellarShellOn) && tavernLeanOn()), untiled: tavern || cellarShellOn } : { lite: false };
+  const lite = isPublicRoomId(room.id) || tavern || room.kind === 'hotel' || cellarShellOn ? { lite: true, chunk: ROOM_CHUNK, lean: room.shape.startsWith('grand_') || ((tavern || cellarShellOn) && tavernLeanOn()), untiled: tavern || cellarShellOn, house: tavern } : { lite: false };
   // R21-CELLAR-1a: the loam beds (farm.ts cellarLoamCells): dark damp earth a hair above the stone, a low oak rim round each cell. Placeholder
   // geometry in the room's static batch (walnut and oak are already there: no new call); the artist's package 4 makes the real bed.
   for (const { c, r } of cellarLoamCells(room)) {

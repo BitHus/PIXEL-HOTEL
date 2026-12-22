@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { U, mat } from '../kit.ts';
 import { SURFACE_Y } from '../models.ts';
+import { mergeStatic } from '../room/mergeStatic.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 
 /** Table pieces that get a candle (guest tables; not prep tables, the bar or the cask / barrel tables, which carry work). */
@@ -31,6 +32,7 @@ function candle(): THREE.Group {
   const berry = new THREE.Mesh(new THREE.SphereGeometry(0.022, 5, 4), mat('crimson'));
   berry.position.set(0.02, 0.06, 0.1);
   g.add(berry);
+  mergeStatic(g, { house: true }); // DRAW1 22 Dec: six calls a candle -> one
   return g;
 }
 
