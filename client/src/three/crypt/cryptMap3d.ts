@@ -6,12 +6,12 @@
 import { calmTint, MOOD_FLOOR_KEEP, MOOD_WALL_KEEP } from './moodCalm.ts';
 import * as THREE from 'three';
 import { moodDressing, moodPropLook, type DecorProp, type MoodDressing, type DungeonRun, type FloorMood } from '@pixel-hotel/shared';
-import { hex, pixelTexture, reducedMotion } from '../kit.ts';
+import { hex, reducedMotion } from '../kit.ts';
 import { CryptPuddles3d } from './cryptPuddles3d.ts';
 import { flameInstanced } from '../fx/flame3d.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mergeInto, staticMeshes } from '../room/mergeStatic.ts';
-import { CRYPT_CHAMFER, CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, evenLowRuns, ghostCells, pillarCells, cellHash, frontWall, floorCells, gateAcrossX, lowWall, propBurns, propFloorCells, propLook, torchCells, wallCells, wallCut, wallNorth, type Cell, type PropLook } from './cryptLayout.ts';
+import { CRYPT_CHAMFER, CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, evenLowRuns, ghostCells, pillarCells, cellHash, frontWall, floorCells, gateAcrossX, lowWall, propBurns, propFloorCells, propLook, torchCells, SIDES, wallCells, wallCut, wallNorth, type Cell, type PropLook } from './cryptLayout.ts';
 import { moodOf, moodScatter } from './cryptMood.ts';
 import { buildChest, buildProp, buildStairs, gateMesh, type Fire } from './cryptModels.ts';
 import { fadeTwin } from './propFade3d.ts';
@@ -19,6 +19,11 @@ import { CryptGround3d, fadeToFog, fadeUniforms } from './cryptGround3d.ts';
 import { CRYPT_LOOK, cryptLook, type CryptLook } from './cryptLook.ts';
 import { CryptDressing3d, paletteHex } from './cryptDressing3d.ts';
 import { cryptCapTexture, cryptStoneFace, pillarGeometry, rockGeometry, worldScaleSides } from '../fx/wallStone3d.ts';
+import { createWaterLook, tagWater, type WaterLook } from '../fx/waterLook3d.ts';
+import { CryptBays3d } from './cryptBays3d.ts';
+import { CryptClutter3d, type ClutterBreak } from './cryptClutter3d.ts';
+import { PUDDLE_ROOMS, clutterSpots, floorTile, roomCells, wallBays, wallLayer, waterCells, type Bay, type RoomCell } from './cryptRooms.ts';
+import { floorTiles, layerAttr, layered, wallTiles } from './cryptTiles3d.ts';
 
 /** RT1: dim rock silhouettes stand this tall behind the room (units); on the camera side they stay as low as a front wall. */
 const GHOST_H = 1.85;
@@ -31,8 +36,14 @@ function isUnder(o: THREE.Object3D, p: THREE.Object3D): boolean {
   return false;
 }
 const CHUNK = 8;
+/** From the middle of a chunk: its corners lie 5.7 further in, so nothing nearer than 12 is left out. */
+const PROP_REACH = 18;
 
 const tileGeo = new THREE.BoxGeometry(1, 0.06, 1).translate(0, -0.03, 0);
+// No underside (nobody sees it): 10 triangles a cell.
+tileGeo.setIndex([...Array.from(tileGeo.index!.array.slice(0, 18)), ...Array.from(tileGeo.index!.array.slice(24, 36))]);
+/** Walls further from you than this (units) are lost in the fog on every screen: not drawn. */
+const WALL_REACH = 17;
 const wallGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
 /** WALLS 17 DEC: a wall block with softly chamfered top edges (chunky rounded, like the game's blocks); groups: 0 sides, 1 top. */
 // CAVES LOOK 22 DEC (R21-LOOK-W9): half the inset (was 0.06), so the caps of a wall run read as one top with a fine joint, not as loose tiles.
@@ -51,27 +62,6 @@ function cryptFlames(): THREE.InstancedMesh {
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   m.frustumCulled = false;
   return m;
-}
-
-function stoneTexture(base: string, line: string, spot: string, bricks: boolean): THREE.CanvasTexture {
-  return pixelTexture(32, (g, rnd) => {
-    g.fillStyle = base;
-    g.fillRect(0, 0, 32, 32);
-    g.fillStyle = spot;
-    for (let i = 0; i < 26; i++) g.fillRect(Math.floor(rnd() * 32), Math.floor(rnd() * 32), 2, 1);
-    g.fillStyle = line;
-    if (bricks) {
-      for (let y = 0; y < 32; y += 8) {
-        g.fillRect(0, y, 32, 1);
-        for (let x = (y / 8) % 2 ? 4 : 12; x < 32; x += 16) g.fillRect(x, y, 1, 8);
-      }
-    } else {
-      g.fillRect(0, 0, 32, 1);
-      g.fillRect(0, 0, 1, 32);
-      g.fillRect(0, 16, 16, 1);
-      g.fillRect(16, 9, 1, 23);
-    }
-  });
 }
 
 /**
@@ -100,15 +90,6 @@ function wallBannerGeos(): { rod: THREE.BufferGeometry; cloth: THREE.BufferGeome
   const gold = mergeGeometries([new THREE.BoxGeometry(0.48, 0.05, 0.035).translate(0, 1.43, z + 0.006).toNonIndexed(), dia.toNonIndexed()])!;
   return { rod, cloth: cloth.index ? cloth.toNonIndexed() : cloth, gold };
 }
-
-/** RUN 3D-3 #6: floor patches (3 x 3 blocks) get one of a few stone tones so big rooms are no longer one sea of slabs. */
-const FLOOR_TONES: readonly [number, number, number][] = [
-  [1, 1, 1],
-  [0.93, 0.96, 1.04],
-  [0.97, 1.02, 0.94],
-  [1.05, 0.99, 0.95],
-  [0.86, 0.87, 0.91],
-];
 
 /** Pools of warm light on the floor (baked look: one additive radial gradient, instanced: one draw call, no extra lights). */
 function poolTexture(): THREE.CanvasTexture {
@@ -146,6 +127,9 @@ interface Chunk {
   group: THREE.Group | null;
   props: PropRec[];
   shown: number;
+  /** Its middle (units): a chunk further off than PROP_REACH is not drawn. */
+  x: number;
+  z: number;
 }
 
 /** FIXLIST S-20: a gate arch, drawn full while its walls stand, as two pillar feet when a wall beside it (or it) is cut low. */
@@ -163,12 +147,28 @@ interface FireSpot {
   y: number;
   z: number;
   cell: number;
+  /** A fire on a wall: which way it throws its light out into the room (missing = south, the wall torches). */
+  out?: readonly [number, number];
 }
+
+/** The flooded room's water lies this high: just under the walking floor, over its sunken tiles. */
+const WATER_Y = -0.006;
+/** At most this many candle niches light up a floor pool. */
+const NICHE_FIRES = 14;
 
 export class CryptMap3d {
   readonly group = new THREE.Group();
-  private readonly floorMat = new THREE.MeshStandardMaterial({ map: stoneTexture('#31323f', '#25242f', '#3b3c4b', false), roughness: 1 });
+  private readonly floorMat = new THREE.MeshStandardMaterial({ roughness: 1 });
   private readonly wallMats: THREE.MeshStandardMaterial[];
+  /** MOBS + WORLD 22 DEC: the kind of place of every cell, and the layer of the tile / wall textures per instance (cryptTiles3d.ts). */
+  private places: RoomCell[] = [];
+  private bays: Bay[] = [];
+  private readonly layers = new Map<THREE.InstancedMesh, THREE.InstancedBufferAttribute>();
+  private readonly bays3d: CryptBays3d;
+  private readonly clutter: CryptClutter3d;
+  private readonly waterLook: WaterLook;
+  private water: THREE.InstancedMesh | null = null;
+  private waterAt: Cell[] = [];
   private floor = instanced(tileGeo, this.floorMat, 1);
   private walls = instanced(blockGeo, new THREE.MeshBasicMaterial(), 1);
   /** RUN 3D-5 #10: cut stubs and front walls (one more draw call). WALLS 17 DEC: the same stone and cap as the full walls, a shade darker
@@ -237,20 +237,20 @@ export class CryptMap3d {
 
   constructor(parent: THREE.Object3D) {
     parent.add(this.group);
-    // WALLS 17 DEC: chunky rounded masonry at world scale (worldScaleSides: never stretched on full walls or squashed on stubs).
+    // MOBS + WORLD 22 DEC: the wall faces come from the layered textures (cryptTiles3d.ts), at world scale on walls and stubs alike.
     const face = cryptStoneFace();
-    const side = new THREE.MeshStandardMaterial({ map: face, roughness: 1 });
+    const side = new THREE.MeshStandardMaterial({ roughness: 1 });
     this.ground = new CryptGround3d(this.group, this.fade);
     // RT1: the dim rock is ONE plain material (one draw call, no glowing caps): the wall's own stone, darker, fading into the fog.
-    this.ghostMat = new THREE.MeshLambertMaterial({ map: face, color: '#6a7090' });
+    this.ghostMat = new THREE.MeshLambertMaterial({ map: face, color: '#6d6878' });
     fadeToFog(this.ghostMat, this.fade);
     worldScaleSides(this.ghostMat, 'crypt-ghost');
     // RUN 3D-1 #6: the cap lighter than the sides (top-lit) so walls and floor read apart. WALLS 17 DEC: one seamless matte flagstone
     // cap (the old per-cell pale rim + glow made every wall top its own glowing tile); low walls share it, a shade darker.
     const capMap = cryptCapTexture();
-    const top = new THREE.MeshStandardMaterial({ map: capMap, emissiveMap: capMap, emissive: '#ffffff', emissiveIntensity: 0.16, roughness: 1 });
+    const top = new THREE.MeshStandardMaterial({ map: capMap, emissiveMap: capMap, emissive: '#ffffff', emissiveIntensity: 0.1, roughness: 1 });
     this.wallMats = [side, top];
-    const lowTop = new THREE.MeshStandardMaterial({ map: capMap, emissiveMap: capMap, emissive: '#ffffff', emissiveIntensity: 0.12, color: '#e0e4ec', roughness: 1 });
+    const lowTop = new THREE.MeshStandardMaterial({ map: capMap, emissiveMap: capMap, emissive: '#ffffff', emissiveIntensity: 0.08, color: '#e6e2e8', roughness: 1 });
     this.lowWallMats = [side, lowTop];
     const cloth = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95 });
     this.bannerMeshes = [
@@ -270,7 +270,14 @@ export class CryptMap3d {
       this.group.add(l);
     }
     for (const m of new Set([this.floorMat, ...this.wallMats, ...this.lowWallMats])) fadeToFog(m, this.dim);
-    worldScaleSides(side, 'crypt-side');
+    layered(side, wallTiles(), true);
+    layered(this.floorMat, floorTiles(), false);
+    this.bays3d = new CryptBays3d(this.group, this.dim);
+    this.clutter = new CryptClutter3d(this.group, this.dim);
+    this.waterLook = createWaterLook(
+      { key: 'crypt-pool', vDecl: 'attribute float aShore;\nvarying float vShore;', vBody: 'vShore = aShore;', fDecl: 'varying float vShore;', fBody: 'wShore = 2.0;\n    wDeep = 0.35;' },
+      { tone: 'crypt' },
+    );
     for (const m of [top, lowTop]) this.glows.push({ m, base: m.emissiveIntensity });
     this.dressing = new CryptDressing3d(this.group, this.dim);
   }
@@ -299,27 +306,28 @@ export class CryptMap3d {
     this.flameTint.setRGB(mood.flame[0], mood.flame[1], mood.flame[2]);
     for (const l of this.lights) l.color.set(mood.fire);
     const start = { c: Math.floor(run.player.x / 32), r: Math.floor(run.player.y / 32) };
-    this.puddles.setFloor(m, start, mood.puddles);
     this.cols = m.cols;
     this.group.remove(this.floor, this.walls, this.lowWalls, this.ghosts, this.pillars, this.stumps);
-    this.floor.dispose();
-    this.walls.dispose();
-    this.lowWalls.dispose();
-    this.pillars.dispose();
-    this.stumps.dispose();
     this.ghosts.dispose();
+    for (const mesh of [this.floor, this.walls, this.lowWalls, this.pillars, this.stumps]) {
+      if (this.layers.has(mesh)) mesh.geometry.dispose(); // its own copy (layerAttr)
+      mesh.dispose();
+    }
+    this.layers.clear();
+    this.places = roomCells(m);
+    this.puddles.setFloor(m, start, mood.puddles, (cell) => PUDDLE_ROOMS.has(this.places[cell]!.kind));
     this.ground.setFloor(m.cols, m.rows);
     this.ghostAt = [];
     this.floorsAt.length = 0;
     this.floorsAt.push(...floorCells(m), ...propFloorCells(m));
     this.wallsAt = wallCells(m);
-    this.floor = instanced(tileGeo, this.floorMat, this.floorsAt.length);
-    this.walls = instanced(blockGeo, this.wallMats, this.wallsAt.length);
-    this.lowWalls = instanced(blockGeo, this.lowWallMats, this.wallsAt.length);
+    this.floor = this.tiled(tileGeo, this.floorMat, this.floorsAt.length);
+    this.walls = this.tiled(blockGeo, this.wallMats, this.wallsAt.length);
+    this.lowWalls = this.tiled(blockGeo, this.lowWallMats, this.wallsAt.length);
     this.ghosts = instanced(wallGeo, this.ghostMat, m.cols * m.rows);
     this.pillarSet = pillarCells(m);
-    this.pillars = instanced(pillarGeo, this.wallMats, this.pillarSet.size);
-    this.stumps = instanced(stumpGeo, this.wallMats, this.pillarSet.size);
+    this.pillars = this.tiled(pillarGeo, this.wallMats, this.pillarSet.size);
+    this.stumps = this.tiled(stumpGeo, this.wallMats, this.pillarSet.size);
     this.group.add(this.floor, this.walls, this.lowWalls, this.ghosts, this.pillars, this.stumps);
     this.lowCells = new Set();
     this.wallBanners = [];
@@ -356,7 +364,7 @@ export class CryptMap3d {
       }
       const k =`${Math.floor(d.c / CHUNK)},${Math.floor(d.r / CHUNK)}`;
       let ch = byChunk.get(k);
-      if (!ch) byChunk.set(k, (ch = { group: null, props: [], shown: 0 }));
+      if (!ch) byChunk.set(k, (ch = { group: null, props: [], shown: 0, x: (Math.floor(d.c / CHUNK) + 0.5) * CHUNK, z: (Math.floor(d.r / CHUNK) + 0.5) * CHUNK }));
       const g = new THREE.Group();
       g.position.set(d.c + 0.5, 0, d.r + 0.5);
       // Small turns for loose decor; wall pieces keep their line (gates are drawn apart, above).
@@ -384,6 +392,19 @@ export class CryptMap3d {
     const busy = new Set([...this.torches.map((t) => t.r * m.cols + t.c), ...this.wallBanners.map((b) => (b.r - 1) * m.cols + b.c)]);
     // BIG-CRYPT-1 19 Dec: the mood's own wall dressing (how many chains / sconces / webs, web and flame colours, banner cloths).
     this.moodDress = moodDressing(mood);
+    this.bays = wallBays(m, this.places, busy);
+    this.bays3d.setFloor(this.bays);
+    let niches = 0;
+    for (const b of this.bays) {
+      if (!b.piece) continue;
+      busy.add(b.r * m.cols + b.c); // chains, sconces and webs keep off a dressed wall
+      if (b.piece !== 'candles' || niches >= NICHE_FIRES) continue;
+      niches++;
+      const [dc, dr] = SIDES[b.side]!;
+      this.fires.push({ x: b.c + 0.5 + dc * 0.62, y: 1.15, z: b.r + 0.5 + dr * 0.62, cell: (b.r + dr) * m.cols + b.c + dc, out: [dc, dr] });
+    }
+    this.setClutter(run, start);
+    this.setWater(m);
     this.dressing.setFloor(m, busy, plain ? hex('gold') : mood.fire, this.look.torchReach, this.look.dark, this.moodDress);
     this.group.remove(this.pools);
     this.pools.dispose();
@@ -403,6 +424,51 @@ export class CryptMap3d {
     }
     this.key = '';
     this.cutKey = '';
+  }
+
+  /** An instanced mesh whose material shows one texture layer per instance. */
+  private tiled(geo: THREE.BufferGeometry, mat: THREE.Material | THREE.Material[], cap: number): THREE.InstancedMesh {
+    const l = layerAttr(geo, cap);
+    const mesh = instanced(l.geo, mat, cap);
+    this.layers.set(mesh, l.layer);
+    return mesh;
+  }
+
+  /** The breakable scenery keeps off everything that means something: decor, chests, loot breakables, the stairs, the way in. */
+  private setClutter(run: DungeonRun, start: { c: number; r: number }): void {
+    const m = run.map;
+    const skip = new Set<number>();
+    const add = (c: number, r: number, grow = 0): void => {
+      for (let dr = -grow; dr <= grow; dr++) for (let dc = -grow; dc <= grow; dc++) skip.add((r + dr) * m.cols + c + dc);
+    };
+    for (const d of m.decor ?? []) add(d.c, d.r);
+    for (const c of run.chests) add(Math.floor(c.x / 32), Math.floor(c.y / 32), 1);
+    for (const b of run.smash?.items ?? []) add(Math.floor(b.x / 32), Math.floor(b.y / 32));
+    add(m.exit.c, m.exit.r, 1);
+    add(start.c, start.r, 1);
+    this.clutter.setFloor(clutterSpots(m, this.places, skip));
+  }
+
+  /** What you walk or swing into breaks (cryptClutter3d.ts); the caller plays the burst. */
+  breakClutter(at: { x: number; z: number }, swing: { x: number; z: number } | null, seen: ReadonlySet<number>): ClutterBreak[] {
+    return this.clutter.hit(at, swing, seen);
+  }
+
+  private setWater(m: DungeonRun['map']): void {
+    if (this.water) {
+      this.group.remove(this.water);
+      this.water.geometry.dispose();
+      this.water.dispose();
+      this.water = null;
+    }
+    this.waterAt = waterCells(m, this.places);
+    if (this.waterAt.length === 0) return;
+    const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    geo.setAttribute('aShore', new THREE.Float32BufferAttribute([1, 1, 1, 1], 1));
+    this.water = tagWater(instanced(geo, this.waterLook.material, this.waterAt.length));
+    this.water.name = 'crypt-pool';
+    this.water.renderOrder = 1;
+    this.group.add(this.water);
   }
 
   /** A chest opened: its lid swings up (the loot pop is drawn by the caller). */
@@ -431,12 +497,15 @@ export class CryptMap3d {
     if (key !== this.key) {
       this.key = key;
       let n = 0;
+      const tiles = this.layers.get(this.floor)!;
       for (const f of this.floorsAt) {
         if (!seen.has(f.r * this.cols + f.c)) continue;
-        this.m.makeTranslation(f.c + 0.5, 0, f.r + 0.5);
+        // MOBS + WORLD 22 DEC: the tile belongs to the kind of room (cryptRooms.floorTile); worn stones lie a little lower.
+        const tile = floorTile(run.map, this.places, f.c, f.r);
+        tiles.setX(n, tile.layer);
+        this.m.makeTranslation(f.c + 0.5, -tile.sink, f.r + 0.5);
         this.floor.setMatrixAt(n, this.m);
-        const h = 0.82 + (cellHash(f.c, f.r, 2) % 5) * 0.05;
-        const tone = FLOOR_TONES[cellHash(Math.floor(f.c / 3), Math.floor(f.r / 3), 9) % FLOOR_TONES.length]!;
+        const h = 0.92 + (cellHash(f.c, f.r, 2) % 5) * 0.03;
         const ft = calmTint(this.mood?.floorTint ?? [1, 1, 1], MOOD_FLOOR_KEEP);
         // WALLS 17 DEC round 2: a contact shadow at the foot of walls and pillars (walls and floor read apart, blocks sit ON the floor).
         const bl = run.map.blocks;
@@ -446,19 +515,26 @@ export class CryptMap3d {
           if (f.c + dc >= 0 && f.c + dc < this.cols && bl[k] !== undefined && bl[k] !== 'floor') sides++;
         }
         const ao = h * (1 - Math.min(2, sides) * FOOT_SHADE);
-        this.floor.setColorAt(n, this.tint.setRGB(tone[0] * ao * ft[0], tone[1] * ao * ft[1], tone[2] * ao * ft[2]));
+        this.floor.setColorAt(n, this.tint.setRGB(ao * ft[0], ao * ft[1], ao * ft[2]));
         n++;
       }
       this.floor.count = n;
       this.floor.instanceMatrix.needsUpdate = true;
+      tiles.needsUpdate = true;
+      if (this.water) {
+        let wn = 0;
+        for (const w of this.waterAt) if (seen.has(w.r * this.cols + w.c)) this.water.setMatrixAt(wn++, this.m.makeTranslation(w.c + 0.5, WATER_Y, w.r + 0.5));
+        this.water.count = wn;
+        this.water.instanceMatrix.needsUpdate = true;
+      }
       if (this.floor.instanceColor) this.floor.instanceColor.needsUpdate = true;
       // Light pools: one soft warm disc on the floor at every seen fire (wall torches throw theirs out into the room), plus the cold exit glow.
       let pn = 0;
       for (const f of this.fires) {
         if (!seen.has(f.cell) || pn >= this.fires.length) continue;
         const wall = f.y > 1.1;
-        const r = (wall ? 4.2 : 3.4) * this.look.pool;
-        this.m.compose(this.v.set(f.x, 0.075, f.z + (wall ? 0.55 : 0)), this.q, this.s.set(r, 1, r));
+        const r = (f.out ? 3 : wall ? 4.2 : 3.4) * this.look.pool;
+        this.m.compose(this.v.set(f.x + (f.out?.[0] ?? 0) * 0.45, 0.075, f.z + (wall ? (f.out ? f.out[1] * 0.45 : 0.55) : 0)), this.q, this.s.set(r, 1, r));
         this.pools.setMatrixAt(pn, this.m);
         this.pools.setColorAt(pn++, this.tint.copy(wall ? this.poolWall : this.poolFloor).multiplyScalar(this.look.pool));
       }
@@ -489,7 +565,7 @@ export class CryptMap3d {
       for (const w of this.wallsAt) {
         let near = false;
         for (let dr = -1; dr <= 1 && !near; dr++) for (let dc = -1; dc <= 1 && !near; dc++) if (seen.has((w.r + dr) * cols + w.c + dc)) near = true;
-        if (!near) continue;
+        if (!near || Math.hypot(w.c + 0.5 - avatar.x, w.r + 0.5 - avatar.z) > WALL_REACH) continue;
         const cut = wallCut(w.c + 0.5, w.r + 0.5, avatar.x, avatar.z, g);
         const h = cut ? CRYPT_WALL_STUB : frontWall(run.map, w.c, w.r, g) ? CRYPT_WALL_FRONT : CRYPT_WALL_H + (cellHash(w.c, w.r, 4) % 3) * 0.04;
         raw.set(w.r * cols + w.c, h);
@@ -512,6 +588,7 @@ export class CryptMap3d {
           const mesh = stump ? this.stumps : this.pillars;
           const i = stump ? sn++ : pn++;
           mesh.setMatrixAt(i, this.m);
+          this.layers.get(mesh)!.setX(i, wallLayer(this.places[k]!.kind, c, r));
           const ps = 1.05 + (cellHash(c, r, 6) % 3) * 0.04;
           mesh.setColorAt(i, this.tint.setRGB(ps * wt[0], ps * wt[1], ps * wt[2]));
           continue;
@@ -522,6 +599,7 @@ export class CryptMap3d {
         const mesh = isLow ? this.lowWalls : this.walls;
         const i = mesh === this.walls ? n++ : low++;
         mesh.setMatrixAt(i, this.m);
+        this.layers.get(mesh)!.setX(i, wallLayer(this.places[k]!.kind, c, r));
         // CX-9: low walls share ONE shade (the per-block shade made every cap its own slab); full walls keep their stone variety.
         const ws = isLow ? 0.92 : 0.85 + (cellHash(c, r, 6) % 4) * 0.05;
         mesh.setColorAt(i, this.tint.setRGB(ws * wt[0], ws * wt[1], ws * wt[2]));
@@ -530,6 +608,9 @@ export class CryptMap3d {
       this.lowWalls.count = low;
       this.pillars.count = pn;
       this.stumps.count = sn;
+      for (const mesh of [this.walls, this.lowWalls, this.pillars, this.stumps]) this.layers.get(mesh)!.needsUpdate = true;
+      for (const ch of this.chunks) if (ch.group) ch.group.visible = Math.hypot(ch.x - avatar.x, ch.z - avatar.z) < PROP_REACH;
+      this.bays3d.layout(seen, cols, (k) => heights.has(k) && !this.lowCells.has(k), avatar, g, wt);
       // WALLS 17 DEC: the pale S-2 lips are gone: low walls are the same chunky stone as the full ones, their chamfer marks the edge.
       const solid = new Set(propFloorCells(run.map).map((p) => p.r * cols + p.c));
       // Pillars carry no rims, chains, sconces or webs (they hung off a square face that a round column does not have).
@@ -622,6 +703,9 @@ export class CryptMap3d {
   /** Per frame: flames flicker, the warm light pool follows the nearest seen fires, chest lids swing. */
   update(dtS: number, t: number, seen: ReadonlySet<number>, avatar: { x: number; z: number }): void {
     this.puddles.update(t, reducedMotion());
+    this.waterLook.setCalm(reducedMotion());
+    this.waterLook.update(t);
+    this.clutter.refresh(seen, avatar);
     let n = 0;
     for (let i = 0; i < this.torches.length && n < 64; i++) {
       const c = this.torches[i]!;

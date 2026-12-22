@@ -58,13 +58,13 @@ export function fadeToFog(mat: THREE.Material, u: FadeUniforms): void {
   mat.customProgramCacheKey = () => 'rt1-fade';
 }
 
-/** Rough crypt ground: dark slate set with loose rubble and a few bone-pale chips, light from the top-left (seamless 32 px tile). */
+/** Rough crypt ground: dark warm rock set with loose rubble and a few bone-pale chips, light from the top-left (seamless 32 px tile). */
 function rubbleTexture(): THREE.CanvasTexture {
   return pixelTexture(32, (g, rnd) => {
-    g.fillStyle = '#272c44';
+    g.fillStyle = '#211e28';
     g.fillRect(0, 0, 32, 32);
     // Broad worn patches (two slate values) so the tile never reads as one flat sheet.
-    g.fillStyle = '#2c324c';
+    g.fillStyle = '#26222d';
     for (let i = 0; i < 10; i++) g.fillRect(Math.floor(rnd() * 32), Math.floor(rnd() * 32), 3 + Math.floor(rnd() * 5), 2 + Math.floor(rnd() * 3));
     // Rubble stones: a body, a lit top-left edge, a dark bottom-right edge (wrapping at the tile edge keeps it seamless).
     const px = (x: number, y: number, w: number, h: number, c: string): void => {
@@ -76,15 +76,15 @@ function rubbleTexture(): THREE.CanvasTexture {
       const y = Math.floor(rnd() * 32);
       const w = 2 + Math.floor(rnd() * 3);
       const h = 2 + Math.floor(rnd() * 2);
-      px(x, y + h, w + 1, 1, '#141626');
-      px(x + w, y, 1, h + 1, '#141626');
-      px(x, y, w, h, rnd() < 0.5 ? '#3a4466' : '#353d5c');
-      px(x, y, w, 1, '#525d82');
-      px(x, y, 1, h, '#525d82');
+      px(x, y + h, w + 1, 1, '#121016');
+      px(x + w, y, 1, h + 1, '#121016');
+      px(x, y, w, h, rnd() < 0.5 ? '#37313f' : '#302b38');
+      px(x, y, w, 1, '#4a4352');
+      px(x, y, 1, h, '#4a4352');
     }
     // Pale chips (old bone and mortar) and dark cracks.
-    for (let i = 0; i < 5; i++) px(Math.floor(rnd() * 32), Math.floor(rnd() * 32), 1, 1, '#6f7896');
-    g.fillStyle = '#151827';
+    for (let i = 0; i < 5; i++) px(Math.floor(rnd() * 32), Math.floor(rnd() * 32), 1, 1, '#6b6370');
+    g.fillStyle = '#131118';
     for (let i = 0; i < 6; i++) {
       let x = Math.floor(rnd() * 32);
       let y = Math.floor(rnd() * 32);

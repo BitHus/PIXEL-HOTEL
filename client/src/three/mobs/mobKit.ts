@@ -23,6 +23,8 @@ export interface PartOpts {
   outline?: boolean;
   /** Part of an eye: its middle height; asleep the part folds onto that line (mobGlow.ts). */
   lid?: number;
+  /** The colour at the part's TOP (the part's own colour is at its foot): one soft ramp over its height. Only with kit.grade. */
+  to?: PaletteName;
 }
 
 /** How far the elite outline stands off a part (units). */
@@ -111,6 +113,93 @@ function boxGeo(w: number, h: number, d: number, o: PartOpts, grow: number): THR
   return geo;
 }
 
+type V3 = readonly [number, number, number];
+
+/**
+ * MOBS 22 DEC: a rounded lump (superellipsoid): n 2 = a ball, 3 = a soft pebble, 5 = nearly a box. Smooth normals. `cut` 0..1 = the share of
+ * the height kept from the top (0.6 = a dome with an open foot). ws x hs faces: 10 x 7 = 120 triangles.
+ */
+export function lumpGeo(w: number, h: number, d: number, n = 2.6, ws = 10, hs = 7, cut = 1): THREE.BufferGeometry {
+  const g = new THREE.SphereGeometry(1, ws, hs, 0, Math.PI * 2, 0, Math.PI * cut);
+  const p = g.attributes.position as THREE.BufferAttribute;
+  const nr = g.attributes.normal as THREE.BufferAttribute;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const r = (Math.abs(v.x) ** n + Math.abs(v.y) ** n + Math.abs(v.z) ** n) ** (-1 / n);
+    v.multiplyScalar(r);
+    p.setXYZ(i, (v.x * w) / 2, (v.y * h) / 2, (v.z * d) / 2);
+    const g1 = (a: number, s: number): number => (Math.sign(a) * Math.abs(a) ** (n - 1)) / s;
+    v.set(g1(v.x, w), g1(v.y, h), g1(v.z, d)).normalize();
+    nr.setXYZ(i, v.x, v.y, v.z);
+  }
+  return g;
+}
+
+/** A tapering tube through points (horns, tails, bones, claws): round joints, a pointed or flat end by its last radius. */
+export function tubeGeo(points: readonly V3[], radii: readonly number[], sides = 6): THREE.BufferGeometry {
+  const pts = points.map((q) => new THREE.Vector3(...q));
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const idx: number[] = [];
+  let side = new THREE.Vector3(1, 0, 0);
+  pts.forEach((q, i) => {
+    const dir = pts[Math.min(pts.length - 1, i + 1)]!.clone().sub(pts[Math.max(0, i - 1)]!).normalize();
+    if (Math.abs(dir.dot(side)) > 0.95) side = new THREE.Vector3(0, 0, 1);
+    const b = dir.clone().cross(side).normalize();
+    side = b.clone().cross(dir).normalize();
+    for (let k = 0; k < sides; k++) {
+      const a = (k / sides) * Math.PI * 2;
+      const n = side.clone().multiplyScalar(Math.cos(a)).addScaledVector(b, Math.sin(a));
+      const c = q.clone().addScaledVector(n, radii[i]!);
+      pos.push(c.x, c.y, c.z);
+      nor.push(n.x, n.y, n.z);
+      if (i === 0) continue;
+      const k2 = (k + 1) % sides;
+      const [r0, r1] = [(i - 1) * sides, i * sides];
+      idx.push(r0 + k, r0 + k2, r1 + k, r1 + k, r0 + k2, r1 + k2);
+    }
+  });
+  // The two ends closed with a point just past them.
+  for (const [i, j, ring] of [[0, 1, 0], [pts.length - 1, pts.length - 2, (pts.length - 1) * sides]] as const) {
+    const out = pts[i]!.clone().sub(pts[j]!).normalize();
+    const tip = pts[i]!.clone().addScaledVector(out, radii[i]! * 0.55);
+    const t = pos.length / 3;
+    pos.push(tip.x, tip.y, tip.z);
+    nor.push(out.x, out.y, out.z);
+    for (let k = 0; k < sides; k++) idx.push(...(i === 0 ? [t, ring + ((k + 1) % sides), ring + k] : [t, ring + k, ring + ((k + 1) % sides)]));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setIndex(idx);
+  return g;
+}
+
+/** A turned shape: [radius, height] from the foot up. */
+function turnGeo(profile: readonly (readonly [number, number])[], sides: number): THREE.BufferGeometry {
+  return new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), sides);
+}
+
+/** A flat sheet seen from both sides (wings, cloth, ears): the outline in x, y, lying in the plane z = 0. */
+function sheetGeo(outline: readonly (readonly [number, number])[]): THREE.BufferGeometry {
+  const tri = THREE.ShapeUtils.triangulateShape(outline.map(([x, y]) => new THREE.Vector2(x, y)), []);
+  const pos: number[] = [];
+  const nor: number[] = [];
+  for (const f of tri) {
+    const [a, b, c] = f.map((i) => outline[i]!) as [readonly [number, number], readonly [number, number], readonly [number, number]];
+    const ccw = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0;
+    for (const s of [1, -1]) {
+      for (const q of (s > 0) === ccw ? [a, b, c] : [a, c, b]) pos.push(q[0], q[1], s * 0.004);
+      for (let i = 0; i < 3; i++) nor.push(0, 0, s);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  return g;
+}
+
 interface Piece {
   joint: THREE.Group;
   layer: Layer;
@@ -138,6 +227,8 @@ export class MobKit {
   readonly mats: Mats;
   /** The mob's own light and its closed eyes (all 0 = the plain look). */
   readonly glow: MobGlow;
+  /** MOBS 22 DEC: baked form shading (undersides and feet of parts darker, tops lighter) and two-colour ramps (PartOpts.to). */
+  grade = false;
   private readonly pieces: Piece[] = [];
   private readonly joints: THREE.Object3D[] = [];
 
@@ -162,7 +253,7 @@ export class MobKit {
     return g;
   }
 
-  private put(joint: THREE.Group, geo: THREE.BufferGeometry, color: PaletteName, layer: Layer, at: readonly [number, number, number], rot?: readonly [number, number, number] | THREE.Quaternion, lid?: number): void {
+  private put(joint: THREE.Group, geo: THREE.BufferGeometry, color: PaletteName, layer: Layer, at: readonly [number, number, number], rot?: readonly [number, number, number] | THREE.Quaternion, lid?: number, to?: PaletteName): void {
     const flat = geo.index ? geo.toNonIndexed() : geo;
     if (flat !== geo) geo.dispose();
     for (const name of Object.keys(flat.attributes)) if (name !== 'position' && name !== 'normal') flat.deleteAttribute(name);
@@ -171,7 +262,21 @@ export class MobKit {
     const col = new THREE.Color(hex(color));
     const n = (flat.attributes.position as THREE.BufferAttribute).count;
     const colors = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) col.toArray(colors, i * 3);
+    if (this.grade && layer !== 'hull') {
+      const p = flat.attributes.position as THREE.BufferAttribute;
+      const nr = flat.attributes.normal as THREE.BufferAttribute;
+      flat.computeBoundingBox();
+      const { min, max } = flat.boundingBox!;
+      const high = Math.max(1e-4, max.y - min.y);
+      const top = to ? new THREE.Color(hex(to)) : col;
+      const mix = new THREE.Color();
+      for (let i = 0; i < n; i++) {
+        const k = (p.getY(i) - min.y) / high;
+        mix.copy(col).lerp(top, ease(k));
+        if (layer !== 'glow') mix.multiplyScalar(0.8 + 0.2 * nr.getY(i) + 0.14 * k);
+        mix.toArray(colors, i * 3);
+      }
+    } else for (let i = 0; i < n; i++) col.toArray(colors, i * 3);
     flat.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     const lids = new Float32Array(n * 2);
     if (lid !== undefined) for (let i = 0; i < n; i++) lids.set([lid, 1], i * 2);
@@ -185,7 +290,7 @@ export class MobKit {
 
   /** A rounded box centred at (x, y, z). */
   box(j: THREE.Group, w: number, h: number, d: number, color: PaletteName, x = 0, y = 0, z = 0, o: PartOpts = {}): void {
-    this.put(j, boxGeo(w, h, d, o, 0), color, o.layer ?? 'lit', [x, y, z], o.rot, o.lid);
+    this.put(j, boxGeo(w, h, d, o, 0), color, o.layer ?? 'lit', [x, y, z], o.rot, o.lid, o.to);
     if (this.outlined(o, Math.max(w, h, d))) this.put(j, boxGeo(w, h, d, o, HULL), 'orange', 'hull', [x, y, z], o.rot);
   }
 
@@ -198,7 +303,7 @@ export class MobKit {
     const len = dir.length();
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
     const at: [number, number, number] = [mid.x, mid.y, mid.z];
-    this.put(j, boxGeo(t, len, t, o, 0), color, o.layer ?? 'lit', at, q);
+    this.put(j, boxGeo(t, len, t, o, 0), color, o.layer ?? 'lit', at, q, undefined, o.to);
     if (this.outlined(o, len)) this.put(j, boxGeo(t, len, t, o, HULL), 'orange', 'hull', at, q);
   }
 
@@ -207,8 +312,32 @@ export class MobKit {
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...(o.rot ?? [0, 0, 0])));
     const mid = new THREE.Vector3(0, h / 2, 0).applyQuaternion(q).add(new THREE.Vector3(x, y, z));
     const sides = o.sides ?? 5;
-    this.put(j, new THREE.ConeGeometry(r, h, sides), color, o.layer ?? 'lit', [mid.x, mid.y, mid.z], q);
+    this.put(j, new THREE.ConeGeometry(r, h, sides), color, o.layer ?? 'lit', [mid.x, mid.y, mid.z], q, undefined, o.to);
     if (this.outlined(o, h)) this.put(j, new THREE.ConeGeometry(r + HULL, h + HULL * 2.4, sides), 'orange', 'hull', [mid.x, mid.y, mid.z], q);
+  }
+
+  /** A rounded lump centred at (x, y, z) (lumpGeo: n = how square, seg = faces round and up). */
+  lump(j: THREE.Group, w: number, h: number, d: number, color: PaletteName, x: number, y: number, z: number, o: PartOpts & { n?: number; seg?: readonly [number, number]; cut?: number } = {}): void {
+    const [ws, hs] = o.seg ?? [10, 7];
+    this.put(j, lumpGeo(w, h, d, o.n, ws, hs, o.cut), color, o.layer ?? 'lit', [x, y, z], o.rot, o.lid, o.to);
+    if (this.outlined(o, Math.max(w, h, d))) this.put(j, lumpGeo(w + HULL * 2, h + HULL * 2, d + HULL * 2, o.n, 8, 5), 'orange', 'hull', [x, y, z], o.rot);
+  }
+
+  /** A tapering tube through points in the joint's space. */
+  tube(j: THREE.Group, points: readonly V3[], radii: readonly number[], color: PaletteName, o: PartOpts & { sides?: number } = {}): void {
+    this.put(j, tubeGeo(points, radii, o.sides ?? 6), color, o.layer ?? 'lit', [0, 0, 0], undefined, undefined, o.to);
+    if (this.outlined(o, 1)) this.put(j, tubeGeo(points, radii.map((r) => r + HULL), 5), 'orange', 'hull', [0, 0, 0]);
+  }
+
+  /** A turned shape round y: [radius, height] points from the foot up. */
+  turn(j: THREE.Group, profile: readonly (readonly [number, number])[], color: PaletteName, x: number, y: number, z: number, o: PartOpts & { sides?: number } = {}): void {
+    this.put(j, turnGeo(profile, o.sides ?? 12), color, o.layer ?? 'lit', [x, y, z], o.rot, undefined, o.to);
+    if (this.outlined(o, 1)) this.put(j, turnGeo(profile.map(([r, h]) => [r + HULL, h] as const), 8), 'orange', 'hull', [x, y, z], o.rot);
+  }
+
+  /** A thin two-sided sheet (outline in x, y). */
+  sheet(j: THREE.Group, outline: readonly (readonly [number, number])[], color: PaletteName, x: number, y: number, z: number, o: PartOpts = {}): void {
+    this.put(j, sheetGeo(outline), color, o.layer ?? 'lit', [x, y, z], o.rot, undefined, o.to);
   }
 
   /** A gem or pebble (8 triangles) centred at (x, y, z). */
@@ -295,6 +424,27 @@ export function fall(o: THREE.Object3D, d: number, to: { x?: number; y?: number;
   if (to.rz !== undefined) o.rotation.z = lerp(o.rotation.z, to.rz, side);
 }
 
+/** A piece that flies off and lands: d 0..1 of the death, `s` its length in seconds; from where it is now, with one small bounce. */
+export function fling(o: THREE.Object3D, d: number, s: number, v: { x?: number; y?: number; z?: number }, floor: number, spin: { x?: number; y?: number; z?: number } = {}): void {
+  if (d <= 0) return;
+  const g = 11;
+  const vy = v.y ?? 1.6;
+  const y0 = o.position.y;
+  const land = (vy + Math.sqrt(Math.max(0, vy * vy + 2 * g * Math.max(0, y0 - floor)))) / g;
+  const t = d * s;
+  const run = Math.min(t, land) + Math.min(0.16, Math.max(0, t - land)) * 0.5;
+  o.position.x += (v.x ?? 0) * run;
+  o.position.z += (v.z ?? 0) * run;
+  const b = t - land;
+  o.position.y = b < 0 ? y0 + vy * t - (g / 2) * t * t : Math.max(floor, floor + 1.1 * b - (g / 2) * b * b);
+  o.rotation.x += (spin.x ?? 0) * run;
+  o.rotation.y += (spin.y ?? 0) * run;
+  o.rotation.z += (spin.z ?? 0) * run;
+}
+
+/** The blow itself as a pose: out fast (0..0.3), held, back to rest by 1. */
+export const lash = (s: number): number => (s <= 0 || s >= 1 ? 0 : s < 0.3 ? 1 - (1 - s / 0.3) ** 2 : 1 - span(s, 0.5, 1));
+
 /** What a kind's builder hands back. `animate` gets every pose value filled in (t already carries the seed). */
 export interface MobModel {
   height: number;
@@ -303,6 +453,10 @@ export interface MobModel {
   tell: PaletteName;
   /** Its SLEEPING shape as a share of its own fall (0..0.7): bones lie in a heap, a slime lies flat. Missing = it nods where it stands. */
   nap?: number;
+  /** How long its death runs in the crypt (s). */
+  deathS?: number;
+  /** It plays its own flinch (animate reads p.hurt): the shared squash and jolt are only half as strong. */
+  flinch?: boolean;
   animate(p: Required<import('./mobTypes.ts').MobPose>): void;
 }
 export type MobBuilder = (kit: MobKit, opts: import('./mobTypes.ts').MobOpts) => MobModel;

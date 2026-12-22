@@ -128,10 +128,10 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   const scene = new THREE.Scene();
   // RT1 CRYPT NOT A VOID: a cool blue-grey fog, never black (the colours and light powers are in cryptLook.ts; the dark twist lowers them).
   scene.background = new THREE.Color(CRYPT_LOOK.fog);
-  const fogged = new THREE.Fog(CRYPT_LOOK.fog, 10, 30);
+  const fogged = new THREE.Fog(CRYPT_LOOK.fog, 11, 32);
   scene.fog = fogged;
-  const hemi = new THREE.HemisphereLight('#7a8ac0', '#2a3050', CRYPT_LOOK.hemi);
-  const moon = new THREE.DirectionalLight('#8fa4d8', CRYPT_LOOK.moon);
+  const hemi = new THREE.HemisphereLight('#a39db2', '#3f3638', CRYPT_LOOK.hemi);
+  const moon = new THREE.DirectionalLight('#b9b8d0', CRYPT_LOOK.moon);
   moon.position.set(-4, 10, -2);
   // The avatar's torch: the one warm light that always goes with you (soft, a slow gentle flicker).
   const torch = new THREE.PointLight(hex('orange'), CRYPT_LOOK.torch, CRYPT_LOOK.torchReach, 1.7);
@@ -284,6 +284,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   /** AF10: the camera nudge along the last blow (core/hitFeel.ts) and the direction of your last hit (x, z ground units). */
   let nudge: Nudge | null = null;
   let hitDir = { x: 0, z: 0 };
+  /** MOBS + WORLD 22 DEC: a blow that landed this frame, for the breakable scenery beside its target (unit direction). */
+  let swung: { x: number; z: number } | null = null;
   let clockS = 0;
   const coins: Coin[] = [];
   let press: { kind: 'walk' | 'enemy' | 'chest' | 'smash'; id: number | null; at: Screen } | null = null;
@@ -485,6 +487,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           if (to) {
             me.c.face(Math.atan2(to.x - disp.x, to.y - disp.y));
             hitDir = { x: to.x - disp.x, z: to.y - disp.y };
+            const len = Math.hypot(hitDir.x, hitDir.z) || 1;
+            swung = { x: hitDir.x / len, z: hitDir.z / len };
             nudge = nextNudge(nudge, feel, hitDir.x, hitDir.z, clockS, prefersReducedMotion());
             if (f2) {
               slash.play(e.step ?? 1, disp.x / U, disp.y / U, hitDir.x, hitDir.z, clockS);
@@ -1091,6 +1095,11 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       const calm = !gate.busy(performance.now());
       map.refresh(r, fog.seen, { x: ax, z: az }, g);
       map.update(dt, t, fog.seen, { x: ax, z: az });
+      // The small scenery bursts when you walk, roll or strike through it (look only: no loot, no rule).
+      const broke = map.breakClutter({ x: ax, z: az }, swung, fog.seen);
+      swung = null;
+      for (const b of broke) fx.kill(b.tones, b.at, b.at.x - ax, b.at.z - az, prefersReducedMotion(), b.style);
+      if (broke.length > 0) h.sfx?.('break', 0.4);
       motes.update(dt, t, { x: ax, z: az }, prefersReducedMotion());
       mobs.update(dt, t, r, fog.lit, { x: ax, z: az }, { pos: (id) => mobTrails.at(id, rt), frozen: t < hitStopUntil });
       dodgeFx.update(t, r, fog.lit, prefersReducedMotion());

@@ -5,15 +5,21 @@
 // shared layers go on top: the wind-up flash, the hurt flash and squash, the dazed stars, the elite embers, the death fade-out.
 import * as THREE from 'three';
 import { hex } from '../kit.ts';
-import { ashBowman, bellKeeper, lidWarden, rattlebones } from './bones.ts';
+import { ashBowman } from './ashBowman.ts';
+import { bellKeeper, lidWarden } from './bones.ts';
 import { boneKing } from './boneKing.ts';
-import { caveBat, gloomBat } from './bats.ts';
-import { mimic, tombRam, wickling } from './beasts.ts';
+import { caveBat } from './bats.ts';
+import { mimic } from './beasts.ts';
+import { gloomBat } from './gloomBat.ts';
+import { rattlebones } from './rattlebones.ts';
+import { tombRam } from './tombRam.ts';
+import { wickling } from './wickling.ts';
 import { glintBeetle, pebbleMite, rockWorm } from './critters.ts';
 import { GLOW_ASLEEP, GLOW_RIM, selfLight } from './mobGlow.ts';
 import { clamp01, ease, MobKit, span, type MobBuilder } from './mobKit.ts';
 import { laserSentinel } from './sentinel.ts';
-import { bogSlime, caveSlime, twinOoze } from './slimes.ts';
+import { bogSlime, twinOoze } from './oozes.ts';
+import { caveSlime } from './slimes.ts';
 import type { Mob, MobKind, MobOpts, MobPose } from './mobTypes.ts';
 
 export * from './mobTypes.ts';
@@ -77,7 +83,7 @@ export function createMob(kind: MobKind, opts: MobOpts = {}): Mob {
   const nodder = root.getObjectByName('head');
   const phase = ((opts.seed ?? 0) * 1.618) % (Math.PI * 2);
   const lit = [kit.mats.lit, kit.mats.jelly] as const;
-  const full: Required<MobPose> = { t: 0, move: 0, windup: 0, hurt: 0, death: 0, hidden: 0, twitch: 0, dazed: 0, sleep: 0, far: 0 };
+  const full: Required<MobPose> = { t: 0, move: 0, windup: 0, strike: 0, act: 'melee', hurt: 0, death: 0, hidden: 0, twitch: 0, dazed: 0, sleep: 0, far: 0 };
 
   const update = (pose: MobPose): void => {
     const death = clamp01(pose.death ?? 0);
@@ -85,6 +91,8 @@ export function createMob(kind: MobKind, opts: MobOpts = {}): Mob {
     full.t = pose.t + phase;
     full.move = clamp01(pose.move ?? 0) * alive;
     full.windup = clamp01(pose.windup ?? 0) * alive;
+    full.strike = clamp01(pose.strike ?? 0) * alive;
+    full.act = pose.act ?? 'melee';
     full.hurt = clamp01(pose.hurt ?? 0);
     full.death = death;
     full.hidden = clamp01(pose.hidden ?? 0) * alive;
@@ -116,7 +124,7 @@ export function createMob(kind: MobKind, opts: MobOpts = {}): Mob {
     }
 
     // Hurt: a quick squash and a jolt backwards.
-    const jolt = full.hurt * alive;
+    const jolt = full.hurt * alive * (model.flinch ? 0.45 : 1);
     const p = kit.pose;
     p.scale.x *= 1 + 0.14 * jolt;
     p.scale.y *= 1 - 0.2 * jolt;
@@ -125,7 +133,7 @@ export function createMob(kind: MobKind, opts: MobOpts = {}): Mob {
     p.position.z -= 0.08 * jolt;
 
     // Death: after the fall the remains sink and shrink away.
-    const gone = span(death, 0.72, 1);
+    const gone = span(death, model.deathS ? 0.84 : 0.72, 1);
     root.visible = death < 1;
     if (gone > 0) {
       const s = Math.max(0.001, 1 - gone);
@@ -176,5 +184,5 @@ export function createMob(kind: MobKind, opts: MobOpts = {}): Mob {
   };
 
   update({ t: 0 });
-  return { kind, elite, root, height: model.height, radius: model.radius, update, dispose };
+  return { kind, elite, root, height: model.height, radius: model.radius, deathS: model.deathS ?? 0.45, update, dispose };
 }

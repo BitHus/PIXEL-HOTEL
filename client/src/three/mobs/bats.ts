@@ -95,21 +95,6 @@ function batAnimate(f: ReturnType<typeof batFrame>, p: Parameters<ReturnType<Mob
   }
 }
 
-export const gloomBat: MobBuilder = (k) => {
-  const f = batFrame(k, { fur: 'plum', wing: 'orchid', arm: 'night', eye: 'red' });
-  for (const s of [-1, 1]) {
-    k.spike(f.body, 0.09, 0.27, 'plum', s * 0.11, 0.13, 0, { rot: [0, 0, -s * 0.28], sides: 4 });
-    k.spike(f.body, 0.045, 0.16, 'rose', s * 0.115, 0.15, 0.04, { rot: [0, 0, -s * 0.28], sides: 4, outline: false });
-  }
-  k.eyes(f.body, 0.04, 0.165, 0.085, 0.085, 'red', { tall: 0.75, angry: 0.4 });
-  return {
-    height: 1.35, radius: 0.34, tell: 'red',
-    animate(p) {
-      batAnimate(f, p, 0);
-    },
-  };
-};
-
 export const caveBat: MobBuilder = (k) => {
   const f = batFrame(k, { fur: 'clay', wing: 'walnut', arm: 'outline', eye: 'butter' });
   for (const s of [-1, 1]) {

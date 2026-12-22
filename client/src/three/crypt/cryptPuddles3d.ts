@@ -91,9 +91,9 @@ export class CryptPuddles3d {
     parent.add(this.mesh);
   }
 
-  /** A new floor: its puddle scatter (none shown until seen). */
-  setFloor(m: DungeonMap, start: { c: number; r: number } | null, mult = 1): void {
-    this.spots = puddleSpots(m, start, mult);
+  /** A new floor: its puddle scatter (none shown until seen), only on cells that `fits` allows. */
+  setFloor(m: DungeonMap, start: { c: number; r: number } | null, mult = 1, fits: (cell: number) => boolean = () => true): void {
+    this.spots = puddleSpots(m, start, mult).filter((p) => fits(p.r * m.cols + p.c));
     this.key = -1;
     this.mesh.count = 0;
   }
