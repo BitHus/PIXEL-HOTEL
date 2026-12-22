@@ -1,5 +1,7 @@
 # PocketBarrel 3D roadmap
 
+**GAMEPLAY PER AREA (owner 22 Dec: it must be clear for everything):** for every area the player sees what to do, what the choice is and what it gives, and each area feeds another (vault 03 Ontwerp/Spelen per onderdeel.md). A feature is done only when that is visible without explanation.
+
 ## NOW / NEXT / LATER / OWNER QUESTIONS (22 Dec)
 
 **DIRECTION** (owner 21-22 Dec; wins over any older "tavern first" wording below)
