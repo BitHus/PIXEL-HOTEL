@@ -10,7 +10,7 @@
 // texture, no reflection or refraction pass, no render target (phone budget: the same draw calls as before). Under reduced motion the
 // clock stands still (setCalm): everything is drawn, nothing moves.
 // A place hands in only how ITS geometry tells the shader where the bank is (a short GLSL "site"): it must set wShore (blocks to the
-// nearest bank; 9.0 = open water), wDeep (0 shallow .. 1 deep), and may set wKind (0 surface, 1 falling stream, 2 sparkle ring,
+// nearest bank; 9.0 = open water), wDeep (0 shallow .. 1 deep), and may set wStreak (0 .. 1: the drifting light streaks) and wKind (0 surface, 1 falling stream, 2 sparkle ring,
 // 3 coin) and wShade (1 = a top face; less = a side face, which gets no foam or glints). Draws only, no rules.
 import * as THREE from 'three';
 import { type PaletteName } from '@pixel-hotel/shared';
@@ -103,7 +103,7 @@ export const WATER_LOOK_GLSL = `
       col = mix(col, uShallow * 1.3 + 0.06, smoothstep(0.9, 1.0, net) * (1.0 - dp) * 0.14 * (1.0 - uNight * 0.7) * top);
       // Slow soft light streaks drifting across (more over the deep).
       float s = sin(dot(p, vec2(0.9, 0.55)) * 3.4 + t * 0.55 + sin(p.y * 1.1 - t * 0.35) * 1.6);
-      col = mix(col, uGlint, smoothstep(0.82, 0.97, s) * (0.35 + 0.65 * dp) * 0.1 * top);
+      col = mix(col, uGlint, smoothstep(0.82, 0.97, s) * (0.35 + 0.65 * dp) * 0.1 * wStreak * top);
       // Night: cooler and deeper.
       col = mix(col, col * vec3(0.5, 0.62, 0.95), uNight * 0.45);
       col *= wShade;
@@ -210,6 +210,7 @@ export function createWaterLook(site: WaterSite, opts: { tone?: WaterToneName; c
     float wDeep = 0.5;
     float wKind = 0.0;
     float wShade = 1.0;
+    float wStreak = 1.0;
     ${site.fBody}
     ${WATER_LOOK_GLSL}
     ${site.fAfter ?? ''}

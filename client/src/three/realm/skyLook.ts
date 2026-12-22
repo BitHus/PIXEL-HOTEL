@@ -17,13 +17,14 @@ interface SkyRow {
   sunI: number;
 }
 
-/** The look per sky key. Day and night stay near the WG3 two presets (the approved day look); dawn, golden hour and dusk are new. PROPOSAL. */
+/** The look per sky key. R22-PLACE (22 Dec, "washed out"): less flat
+ * light from above and a stronger sun, so tops, sides and shadows part and the colours keep their own hue. */
 export const SKY_TABLE: Readonly<Record<SkyKey, SkyRow>> = {
-  night: { sky: ['night', 'navy', 0.15], hemi: ['steel', 'sky', 0.2], ground: ['outline', 'night', 0.25], hemiI: 1.6, sun: ['silver', 'sky', 0.3], sunI: 1.1 },
+  night: { sky: ['night', 'navy', 0.15], hemi: ['steel', 'sky', 0.2], ground: ['outline', 'night', 0.25], hemiI: 1.9, sun: ['silver', 'sky', 0.3], sunI: 1.6 },
   dawn: { sky: ['rose', 'steel', 0.45], hemi: ['rose', 'white', 0.55], ground: ['walnut', 'sand', 0.4], hemiI: 1.9, sun: ['orange', 'rose', 0.45], sunI: 1.6 },
-  day: { sky: ['sky', 'white', 0.45], hemi: ['cream', 'white', 0.55], ground: ['tan', 'cream', 0.35], hemiI: 2.3, sun: ['white', 'sand', 0.35], sunI: 2.3 },
-  golden: { sky: ['sand', 'sky', 0.35], hemi: ['gold', 'cream', 0.55], ground: ['oak', 'sand', 0.5], hemiI: 2.1, sun: ['gold', 'orange', 0.3], sunI: 2.0 },
-  dusk: { sky: ['plum', 'dusk', 0.5], hemi: ['orchid', 'steel', 0.5], ground: ['walnut', 'outline', 0.5], hemiI: 1.7, sun: ['orange', 'rose', 0.5], sunI: 1.3 },
+  day: { sky: ['sky', 'white', 0.35], hemi: ['sky', 'white', 0.72], ground: ['tan', 'cream', 0.35], hemiI: 1.75, sun: ['white', 'sand', 0.4], sunI: 3.0 },
+  golden: { sky: ['sand', 'sky', 0.35], hemi: ['gold', 'cream', 0.55], ground: ['oak', 'sand', 0.5], hemiI: 2.1, sun: ['gold', 'orange', 0.3], sunI: 2.4 },
+  dusk: { sky: ['plum', 'dusk', 0.5], hemi: ['orchid', 'steel', 0.5], ground: ['walnut', 'outline', 0.5], hemiI: 1.7, sun: ['orange', 'rose', 0.5], sunI: 1.9 },
 };
 
 /** MW6 SNOW LIGHT (Midwinter on the land): snow is the palest ground, so the warm rows above turn it into orange sand at golden hour and
@@ -34,10 +35,10 @@ export const SKY_TABLE: Readonly<Record<SkyKey, SkyRow>> = {
  * grey-lilac and a touch brighter, water keeps its own deep blue (its colour is blue, the light no longer is). Dusk leans the same way. */
 export const SNOW_LIGHT: Readonly<Partial<Record<SkyKey, Omit<SkyRow, 'sky'>>>> = {
   dawn: { hemi: ['orchid', 'white', 0.6], ground: ['slate', 'steel', 0.5], hemiI: 1.55, sun: ['rose', 'white', 0.45], sunI: 1.35 },
-  day: { hemi: ['sky', 'white', 0.7], ground: ['slate', 'silver', 0.5], hemiI: 1.75, sun: ['cream', 'white', 0.5], sunI: 1.95 },
-  golden: { hemi: ['silver', 'cream', 0.45], ground: ['steel', 'tan', 0.35], hemiI: 1.6, sun: ['skin', 'gold', 0.3], sunI: 1.75 },
-  dusk: { hemi: ['silver', 'orchid', 0.3], ground: ['slate', 'plum', 0.4], hemiI: 1.5, sun: ['rose', 'skin', 0.4], sunI: 1.05 },
-  night: { hemi: ['silver', 'orchid', 0.3], ground: ['night', 'plum', 0.35], hemiI: 1.05, sun: ['silver', 'cream', 0.35], sunI: 0.85 },
+  day: { hemi: ['sky', 'white', 0.62], ground: ['slate', 'silver', 0.5], hemiI: 1.35, sun: ['cream', 'white', 0.4], sunI: 2.6 },
+  golden: { hemi: ['sky', 'orchid', 0.35], ground: ['steel', 'tan', 0.35], hemiI: 1.25, sun: ['skin', 'gold', 0.35], sunI: 2.3 },
+  dusk: { hemi: ['silver', 'orchid', 0.28], ground: ['slate', 'plum', 0.4], hemiI: 1.9, sun: ['rose', 'skin', 0.6], sunI: 1.9 },
+  night: { hemi: ['silver', 'orchid', 0.16], ground: ['dusk', 'plum', 0.35], hemiI: 1.55, sun: ['silver', 'cream', 0.3], sunI: 1.5 },
 };
 
 /** How grey the sky turns, how much the sun weakens and how wet the ground reads at full weather (amount 1). */

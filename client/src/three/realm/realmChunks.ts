@@ -17,6 +17,7 @@ import { CHUNK, chunkSlab, lookTable, type MeshLook, type Rgb, touchedChunks } f
 import { type MeshClient, meshClient } from './realmMeshPool.ts';
 import { addGemChunks, gemUniforms, type GemUniforms, isGemRow, packGemAlpha, updateGemUniforms } from './realmGems.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
+import { GROUND_PAINT_GLSL, PATH_BEND } from '../fx/groundPaint.ts';
 
 /** The cut-away tube radius (world units) and how far in front of the avatar it starts. */
 export const CUT_RADIUS = 1.35;
@@ -145,52 +146,51 @@ export function snowCover(c: readonly [number, number, number], snow: readonly [
     return t * t * (3 - 2 * t);
   };
   const blue = ss(0.02, 0.1, c[2] - Math.max(c[0], c[1]));
-  const green = ss(0.0, 0.05, c[1] - Math.max(c[0], c[2]));
+  const heather = ss(0.01, 0.05, Math.min(c[0], c[2]) - c[1]); // R22-PLACE: the heath is plants too: a blanket, not a dusting
+  const green = Math.max(ss(0.0, 0.05, c[1] - Math.max(c[0], c[2])), heather);
   const k = (SNOW_BARE + (1 - SNOW_BARE) * green) * (1 - (1 - SNOW_WATER_KEEP) * blue);
   const m = amount * ss(0.55, 0.8, up) * k;
   return [0, 1, 2].map((i) => c[i]! + (snow[i]! * SNOW_GAIN - c[i]!) * m) as [number, number, number];
 }
 
 /** `roof` = a roof or wall top (tavern front, shaft house): it takes the full cover whatever its colour. */
-const PATH_COL = new THREE.Color(PALETTE[PALETTE_NAMES.indexOf('sand')]!);
 /** LOOK 21 DEC point 2 (ground, shader only, no geometry): snow lies in PATCHES (a quarter of the 3-cell patches let the grass show through, the
  * rest has two calm tones by cell), summer grass gets the same two-tone patches, and a trampled path (uPathA / uPathB) runs from the door.
- * The patch hash reads the world column, so it never changes with the camera. `roof` = a roof or wall top: full cover, no patches. */
+ * The patch hash reads the world column, so it never changes with the camera. `roof` = a roof or wall top: full cover, no patches.
+ * R22-PLACE (22 Dec, "washed out", hard 3-cell squares): the patches are SOFT SHAPES of a smooth world noise now. Meadow: deep green, green
+ * and sunny drifts with a crisp toon edge, the whole grass a step richer, and a winding dirt path with stones (fx/groundPaint.ts). Snow: a full white blanket with blue hollows, and
+ * melted spots with a thin shaded lip where the deep grass shows. */
 const snowCoverGlsl = (roof: boolean): string => `{
     vec3 c0 = diffuseColor.rgb;
     float sBlue = smoothstep(0.02, 0.1, c0.b - max(c0.r, c0.g));
     float sGreen = smoothstep(0.0, 0.05, c0.g - max(c0.r, c0.b));
-    float sK = ${roof ? '1.0' : `(${SNOW_BARE.toFixed(3)} + ${(1 - SNOW_BARE).toFixed(3)} * sGreen) * (1.0 - ${(1 - SNOW_WATER_KEEP).toFixed(3)} * sBlue)`};
-    float tone = 1.0;
+    float sPlant = max(sGreen, smoothstep(0.01, 0.05, min(c0.r, c0.b) - c0.g));
+    float sK = ${roof ? '1.0' : `(${SNOW_BARE.toFixed(3)} + ${(1 - SNOW_BARE).toFixed(3)} * sPlant) * (1.0 - ${(1 - SNOW_WATER_KEEP).toFixed(3)} * sBlue)`};
+    vec3 snowTone = vec3(1.0);
     ${
       roof
         ? ''
         : `vec2 pc = floor(vWPos.xz);
     float h1 = fract(sin(dot(pc, vec2(12.9898, 78.233))) * 43758.5453);
-    float h2 = fract(sin(dot(floor(vWPos.xz * 0.34), vec2(39.346, 11.135))) * 43758.5453);
+    float n1 = gDrift(vWPos.xz);
+    float n2 = gNoise(vWPos.xz * 0.23 + 41.0) * 0.65 + gNoise(vWPos.xz * 0.7 + 5.0) * 0.35;
     float up = smoothstep(0.55, 0.8, vUp);
-    float bare = step(0.76, h2) * sGreen;
-    sK *= 1.0 - 0.5 * bare;
-    tone = 1.0 - 0.07 * step(0.5, h1);
-    float pk = pathK(vWPos.xz, h1) * up * (1.0 - sBlue);
+    float bare = smoothstep(0.635, 0.665, n2) * sPlant;
+    float lip = smoothstep(0.585, 0.635, n2) * (1.0 - bare) * sPlant;
+    float hollow = smoothstep(0.42, 0.5, n1);
+    sK = mix(sK, min(1.0, sK * 1.32), sPlant) * (1.0 - 0.94 * bare);
+    snowTone = mix(vec3(1.0), vec3(0.72, 0.87, 1.10), hollow * 0.6 + lip * 0.6) * (1.0 - 0.035 * step(0.5, h1));
+    float pd = min(windD(vWPos.xz, uPathA, ${PATH_BEND.toFixed(2)}), windD(vWPos.xz, uPathB, ${PATH_BEND.toFixed(2)}));
+    float pk = dirtK(vWPos.xz, pd) * up * step(0.5, sPlant); // the path is trodden grass: never over a placed block
     sK *= 1.0 - 0.75 * pk;
-    c0 = mix(c0, c0 * (1.0 + sGreen * 0.09 * (step(0.5, fract(h2 * 7.0)) - 0.5) * 2.0), up);
-    c0 = mix(c0, vec3(${PATH_COL.r.toFixed(3)}, ${PATH_COL.g.toFixed(3)}, ${PATH_COL.b.toFixed(3)}) * 1.05, pk * 0.62);`
+c0 = mix(c0, c0 * mix(vec3(1.0), meadowTone(vWPos.xz) * (0.975 + 0.05 * h1), sGreen), up);
+    c0 = mix(c0, dirtPath(c0, vWPos.xz, pd), up * step(0.5, sPlant));`
     }
-    diffuseColor.rgb = mix(c0, uSnowCol * ${SNOW_GAIN.toFixed(3)} * tone, uSnow * smoothstep(0.55, 0.8, vUp) * sK) * uTint;
+    diffuseColor.rgb = mix(c0, uSnowCol * ${SNOW_GAIN.toFixed(3)} * snowTone, uSnow * smoothstep(0.55, 0.8, vUp) * sK) * uTint;
   }`;
 const PATH_FN = `uniform vec4 uPathA;
 uniform vec4 uPathB;
-float segD(vec2 p, vec4 s) {
-  vec2 a = s.xy; vec2 d = s.zw - a;
-  float l = dot(d, d);
-  if (l < 0.0001) return 99.0;
-  return length(p - a - d * clamp(dot(p - a, d) / l, 0.0, 1.0));
-}
-float pathK(vec2 p, float h) {
-  float d = min(segD(p, uPathA), segD(p, uPathB));
-  return 1.0 - smoothstep(0.3, 0.55, d + (h - 0.5) * 0.5);
-}`;
+${GROUND_PAINT_GLSL}`;
 
 /**
  * The cut-away tube + depth haze on a realm material, and (season = true, the default) the season cover: top faces (world normal up)

@@ -126,9 +126,10 @@ const SIDES = [
  * BIG-LAND-1b: with `flowAt` (the running stream), a running cell's surface stands by its LEVEL (flowTop: a thin film at the edge, as
  * full as a pond near its source), every surface corner is the mean of the surfaces around it (so a stream slopes smoothly and never
  * cracks), a sloped top carries its downhill way (the ripple) and a cell water FALLS into is a narrow column of drip faces; the cell a
- * fall lands in has its own pool surface. Without `flowAt` (or for still water) nothing changes: every surface sits at WATER_TOP.
+ * fall lands in has its own pool surface. `openSea` = the sea runs on past the window (openSea3d.ts): no outer side faces.
+ * Without `flowAt` (or for still water) nothing changes: every surface sits at WATER_TOP.
  */
-export function meshWater(g: RealmGrid, cx: number, cz: number, flowAt?: FlowAt): WaterMesh {
+export function meshWater(g: RealmGrid, cx: number, cz: number, flowAt?: FlowAt, openSea = false): WaterMesh {
   const m: WaterMesh = { pos: [], nrm: [], wave: [], edges: [], shade: [], deep: [], flow: [], kind: [], idx: [] };
   const x0 = cx * REALM_CHUNK;
   const z0 = cz * REALM_CHUNK;
@@ -203,7 +204,7 @@ export function meshWater(g: RealmGrid, cx: number, cz: number, flowAt?: FlowAt)
     const k = (y * g.d + z) * g.w + x;
     const hit = deepCache.get(k);
     if (hit !== undefined) return hit;
-    let v = 0;
+    let v = openSea && !inside(g, x, 0, z) ? 1 : 0;
     if (inside(g, x, 0, z) && isWater(g, x, y, z)) {
       let sd = DEEP_REACH + 1;
       for (let r = 1; r <= DEEP_REACH && sd > DEEP_REACH; r++)
@@ -296,6 +297,7 @@ export function meshWater(g: RealmGrid, cx: number, cz: number, flowAt?: FlowAt)
           // a fall's narrow column, which fills only the middle of its cell). Blocks hide it. Water beside it hides it, unless its surface
           // there stands lower than ours (a full cell over a running film): then only the step between them is drawn.
           const out = !inside(g, nx, 0, nz);
+          if (out && openSea) continue;
           const nCell = out ? R_AIR : getCell(g, nx, y, nz);
           let ba = y;
           let bb = y;
@@ -342,6 +344,8 @@ export interface Water3d {
   flowCount(): number;
   flowsAt(x: number, y: number, z: number): boolean;
   readonly group: THREE.Group;
+  /** The land's water material (the open sea round it shares it). */
+  readonly material: THREE.Material;
   /** The water of chunk (cx, cz) changed (its neighbours are redrawn too: side faces and foam look across the border). */
   dirtyChunk(cx: number, cz: number): void;
   /** A cell changed (water poured or scooped, a block beside water placed or broken). */
@@ -361,7 +365,7 @@ export interface Water3d {
   stats(): { meshes: number; quads: number; shown: number; buildMs: { last: number; max: number } };
 }
 
-export function createWater3d(g: RealmGrid, opts: { calm?: boolean; now?: () => number; cut?: WaterCut; onRecede?: () => void } = {}): Water3d {
+export function createWater3d(g: RealmGrid, opts: { calm?: boolean; now?: () => number; cut?: WaterCut; onRecede?: () => void; openSea?: boolean } = {}): Water3d {
   const group = new THREE.Group();
   group.name = 'realmWater';
   // WT1: the ONE shared water look (fx/waterLook3d.ts); this file only tells it where the bank is (per-cell edge flags, exact) and how
@@ -387,7 +391,9 @@ export function createWater3d(g: RealmGrid, opts: { calm?: boolean; now?: () => 
     wShore = min(wShore, mix(9.0, cl.x, step(0.5, vEdges.y)));
     wShore = min(wShore, mix(9.0, 1.0 - cl.y, step(0.5, vEdges.z)));
     wShore = min(wShore, mix(9.0, cl.y, step(0.5, vEdges.w)));
-    wKind = vKind;`,
+    wKind = vKind;
+    // R22-PLACE: the light streaks come and go in slow patches (on a whole screen of sea they were one striped sheet).
+    wStreak = 0.12 + 0.88 * smoothstep(0.1, 0.75, sin(vWaterPos.x * 0.31 + 1.3 + uTime * uLive * 0.04) * sin(vWaterPos.z * 0.27 + 0.4) + 0.25 * sin((vWaterPos.x + vWaterPos.z) * 0.6));`,
       // BIG-LAND-1b RIPPLE: on a sloped running surface, soft pale bands that run downhill (faster where it is steeper); still water has
       // no vFlow and stays as it was. Under reduced motion t stands still, so the bands do too.
       fAfter: `float fl = length(vFlow);
@@ -399,7 +405,8 @@ export function createWater3d(g: RealmGrid, opts: { calm?: boolean; now?: () => 
       float m = smoothstep(0.45, 1.0, rip) * min(1.0, fl * 3.0) * 0.28;
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.96, 1.0), m);
       diffuseColor.a = min(1.0, diffuseColor.a + m * 0.3);
-    }${opts.cut ? WATER_CUT_GLSL : ''}`,
+    }
+    if (vDeep.x > 1.5) diffuseColor.a = 1.0; // openSea3d.ts: no bed under the open sea${opts.cut ? WATER_CUT_GLSL : ''}`,
     },
     { tone: 'clear', calm: opts.calm, wave: WATER_WAVE.amp },
   );
@@ -427,7 +434,7 @@ export function createWater3d(g: RealmGrid, opts: { calm?: boolean; now?: () => 
       group.remove(old);
       meshes.delete(k);
     }
-    const w = meshWater(stream.view, cx, cz, stream.flowAt);
+    const w = meshWater(stream.view, cx, cz, stream.flowAt, opts.openSea);
     if (w.idx.length > 0) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(w.pos, 3));
@@ -484,6 +491,7 @@ export function createWater3d(g: RealmGrid, opts: { calm?: boolean; now?: () => 
 
   return {
     group,
+    material: mat,
     syncFlow,
     tickFlow() {
       if (flowNext === null || !flowRealm || !opts.now || opts.now() < flowNext) return;

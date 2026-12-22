@@ -170,6 +170,8 @@ import { setupBlockUndo3d } from '../game/blockUndo3d.ts';
 import { lifeFlags } from '../../api/lifeFlags.ts';
 import { createRainfall3d } from './rainfall3d.ts';
 import { setRealmSkyNow } from './realmSkyNow.ts';
+import { TREE_SNOW } from '../models/trees.ts';
+import { createOpenSea3d, type OpenSea3d } from './openSea3d.ts';
 import { createSkyBackdrop } from '../fx/skyDome3d.ts';
 import { setLandPaths } from './landPath.ts';
 import { hexRgb, hourOverrideFrom, precipOf, type SkyLook, skyLook, sunOffset, WET_DARKEN, weatherOverrideFrom } from './skyLook.ts';
@@ -571,6 +573,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   let decals: GroundDecals | null = null;
   let decalHosts = '';
   /** REALM WATER 3D: every water cell (natural + poured), water3d.ts. */
+  let openSea: OpenSea3d | null = null;
   let water: Water3d | null = null;
   /** WG8: stocked pond fish shadows (pondFish3d.ts). */
   let pondFish: PondFish3d | null = null;
@@ -789,6 +792,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     baseTint[1] = t[1];
     baseTint[2] = t[2];
     c.uTint.value.set(t[0], t[1], t[2]);
+    TREE_SNOW.amount.value = (season?.snow ?? 0) > 0 ? 1 : 0; // R22-PLACE: caps on the crowns
     if (skyLive) updateSky();
   }
 
@@ -885,10 +889,20 @@ export function setupRealm3d(h: Realm3dHooks) {
       scene.remove(water.group);
       water.dispose();
     }
-    water = createWater3d(grid, { calm: prefersReducedMotion(), now: apiNow, cut: chunks.cut, onRecede: () => audio3d.day('recede') }); // T19B-6: water in front of the avatar fades
+    water = createWater3d(grid, { calm: prefersReducedMotion(), now: apiNow, cut: chunks.cut, openSea: grid.gen !== REALM_GEN_PLATE, onRecede: () => audio3d.day('recede') }); // T19B-6: water in front of the avatar fades
     water.syncFlow(r, true);
     water.flush();
     scene.add(water.group);
+    // R22-PLACE: the sea runs on to the haze with islets in it (a plate floats in its own sky).
+    if (openSea) {
+      scene.remove(openSea.group);
+      openSea.dispose();
+      openSea = null;
+    }
+    if (grid.gen !== REALM_GEN_PLATE) {
+      openSea = createOpenSea3d(grid, water.material, chunks.cut);
+      scene.add(openSea.group);
+    }
     // WG8: shadows of the stocked pond fish.
     if (pondFish) {
       scene.remove(pondFish.group);
@@ -1892,6 +1906,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       water?.advanceFlow(dt * 1000);
       water?.flush();
       water?.cull(view.needs);
+      openSea?.cull(view.needs);
       pieces.cull(view.needs);
       if (skyClock) updateSky(); // LW7 (the shadow sweep uses the new sun direction from the next frame on: the sun moves 0.25 deg a minute)
       life.update(t, feet, skyNow ? skyNow.look.night : h.stage.night, view.needs, prefersReducedMotion());

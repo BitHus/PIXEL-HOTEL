@@ -15,9 +15,9 @@ export interface DecalMeshData {
 /** Lift above the top face (no z-fight with the ground). */
 const LIFT = 0.012;
 const GREENS: readonly (readonly [number, number, number])[] = [
-  [0.27, 0.5, 0.2],
-  [0.34, 0.58, 0.24],
-  [0.2, 0.42, 0.18],
+  [0.11, 0.3, 0.07],
+  [0.17, 0.38, 0.08],
+  [0.07, 0.22, 0.06],
 ];
 const FLOWERS: readonly (readonly [number, number, number])[] = [
   [0.96, 0.94, 0.86],
@@ -51,10 +51,14 @@ export function decalMeshData(decals: readonly Decal[]): DecalMeshData {
       const r = 0.07;
       quad([at(-r, 0, -r * 0.8), at(r, 0, -r * 0.8), at(r * 0.9, 0, r * 0.8), at(-r * 0.9, 0, r * 0.8)], GREYS[d.variant]!, d.tone);
     } else if (d.kind === 'tuft') {
-      // Two crossed blades, each a thin upright trapezoid.
+      // R22-PLACE: three pointed blades leaning apart (two pale crossed trapezoids read as little cones).
       const g = GREENS[d.variant]!;
-      quad([at(-0.07, 0, 0), at(0.07, 0, 0), at(0.02, 0.2, 0), at(-0.03, 0.2, 0)], g, d.tone);
-      quad([at(0, 0, -0.07), at(0, 0, 0.07), at(0, 0.15, 0.02), at(0, 0.15, -0.03)], g, d.tone * 1.08);
+      for (const [a, h, k] of [[0.3, 0.24, 1], [2.4, 0.2, 1.25], [4.5, 0.17, 0.85]] as const) {
+        const c = Math.cos(a);
+        const s1 = Math.sin(a);
+        const w = 0.045;
+        quad([at(c * 0.03 - s1 * w, 0, s1 * 0.03 + c * w), at(c * 0.03 + s1 * w, 0, s1 * 0.03 - c * w), at(c * 0.12 + s1 * 0.008, h, s1 * 0.12 - c * 0.008), at(c * 0.12 - s1 * 0.008, h, s1 * 0.12 + c * 0.008)], g, d.tone * k);
+      }
     } else {
       // A flower speck: a thin stem and a small flat head.
       quad([at(-0.012, 0, 0), at(0.012, 0, 0), at(0.012, 0.13, 0), at(-0.012, 0.13, 0)], GREENS[2]!, d.tone);
