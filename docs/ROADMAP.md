@@ -1,6 +1,6 @@
 # PocketBarrel 3D roadmap
 
-**ORDER (22 Dec ~08:00):** running mine3, mobs1, town1, woods1, loop1 - then draw1 (draw calls, textures, baked shadows) - then test everything and release in one go - then frog story, hired staff, vibe everywhere. New tavern is merged.
+**ORDER (22 Dec, after the release of ~07:15):** 1 finish woods1 (woodland, SAVE 70) and draw1 (tavern draw calls, stronger textures) - 2 merge both, full check, test the 69 -> 70 migration, next release - 3 loop1 (food counter, ripening goods, glance view) - 4 story1 (frog story) - 5 staff1 (hired staff) - 6 vibe1 (ambience everywhere). Team tool, owner's wish for 23 Dec: a viewer that shows the agents as robots carrying blocks and really delivering them (not part of the game).
 
 **WHO LEADS WHAT (owner 22 Dec):** Growtopia, Pixel Worlds, Cubic Castles = blocks, gameplay, events, socials; Habbo = currency and socials; Travellers Rest = look, tavern, town and nature.
 
@@ -18,32 +18,31 @@
 - THE WHOLE GAME needs work: gameplay, looks and UI, in every area. Weakest cells of the matrix first, every area gets a turn, one agent always on the tavern.
 - THE CAMERA IS FREE: judge every look at four angles (0 / 90 / 180 / 270), 360 x 780 first, then 1280 x 800. A thing without a finished back is not finished.
 - THE MANAGER DECIDES design and balance and writes it down; the owner adjusts later. Still the owner's: going live, real money, anything that can lose saves.
-- ONE BIG RELEASE LATER, all at once. Push and deploy only after the owner's yes. Until then work collects in claude/bundle-21dec.
+- RELEASES: finished, checked bundles, not too often, never red, by the manager only (CLAUDE.md, Publishing).
 - Team size, models and prompts: pixel-hotel-team/AREA-QUEUE.md. The old NOW block and round rules are word for word in ROADMAP-DONE.md, 'OLD NOW BLOCK, moved 22 Dec'.
 
 **NOW**
-- LIVE: 51cf6348 (21 Dec evening; server 81a021ac, SAVE 69).
-- BUNDLE: claude/bundle-21dec at 664a7b03, 94 commits past live, NOT pushed, SAVE still 69. Last full test run 515da096 (12,990 tests green). NOT covered by it: everything merged after that (list below). No tester on this head, nothing seen on a real phone.
-- MERGED SINCE THAT CHECK: crypt C1 (53dccfef), fishing F1 + F2 (78e51599, 1fc565ee), market M0 + M1 (33c619c1), new gem icon and value stones (7c0689a7, 1bca8947), bag search 'where is it' (b03db639), mine lift list (5a8af1a7), town list and the way in words (569e8b4a), night card with a guest (f10469f0).
-- IN BUILD (work trees with open changes, nothing merged): tavern first view (claude/tavview-22dec), mine M1 (claude/mine1-22dec).
-- NEXT IN LINE: finish wave 1 = merge those two, one full check, one tester. Then wave 2: crypt C2 + C3 and C4 + C5, market M2 / M3 / M5, mine M2 + M3, kitchen K1 + K2. Wave 3: one connected world, own land look, a purpose for farm and hotel room. Wave 4: events, online, audio, UI pass, a cold 30-minute first hour.
-- SHIP ORDER when the owner says yes: full `npm run check` on the final head, tester, database backup, deploy with DEPLOY_SERVER=1 (server first: new clothing ids), check /api/health, push main, smoke test (open a chest, wear a set piece, be seen in the square from a second account).
+- LIVE: 7c5e4846 (22 Dec ~07:15; server, site and GitHub main; SAVE 69; full check 13,166 green). In it: mine M1 to M4, kitchen K1, crypt visibility with new monsters and halls, fishing F1 to F4, market M1 + M2, own land look, the new tavern, the town as a village.
+- NOT LIVE: claude/woods1-22dec (woodland outside; its SAVE bump to 70 is being added) and claude/draw1-22dec (tavern at about 45 draw calls; textures being strengthened).
+- STARTED, STATE NOT CHECKED: loop1 (work tree pb-agent-loop1 holds a first 'foodCounter' field). Look there before starting again.
+- NEXT IN LINE: see ORDER at the top. After that, still open from the redesigns below: crypt C6 to C9, market M3 to M7, mine M5, kitchen K2 to K5, fishing F5 + F6, a purpose for farm and hotel room, one connected world, events, online, audio, UI pass, a cold 30-minute first hour.
+- SHIP ORDER for the SAVE 70 bundle: full `npm run check` on the final head, migration 69 -> 70 tested, short play test, database backup, deploy with DEPLOY_SERVER=1 (server first), /api/health, push main, load the site.
 
-**MATRIX** (22 Dec. From the design notes' own screenshots and the manager's look, pixel-hotel-team/shots/manager-22dec/OBSERVATIONS.md. '?' = nobody has judged it this round, not 'fine'.)
+**MATRIX** (22 Dec. The Gameplay / Looks / UI judgements were written BEFORE the release of 07:15 and nobody has judged the areas again; Next step and Status are current. From the design notes' own screenshots and the manager's look, pixel-hotel-team/shots/manager-22dec/OBSERVATIONS.md. '?' = nobody has judged it this round, not 'fine'.)
 
 | Area | Gameplay | Looks | UI | Next step | Status |
 | --- | --- | --- | --- | --- | --- |
-| Crypt | Weak: a fight is over in seconds, one button wins, all enemies act alike | Weak: most of the screen near black, enemies hard to see | Weak: small health bar, cards over the fight | R22-FIGHT-2 + 3, 4 + 5 | C1 in the bundle; C2 to C9 open |
-| Market | ? | Better since M1; all roofs alike, busy brown ground | Weak: full-screen panel, long lists | R22-MARKET-2, 3, 5 | M0 + M1 in the bundle |
-| Tavern hall | Best loop; more to do per evening wanted | Hall cut off in the first view, dark empty edges | ? | First view, then R21-TAV-1 | First view in build |
-| Kitchen | Weak: one action (the stove) | Weak: pale floor, blue tops, bare boxes from behind | Pantry and sink do nothing | R22-KITCHEN-1 | Designed, not built |
+| Crypt | Weak: a fight is over in seconds, one button wins, all enemies act alike | Weak: most of the screen near black, enemies hard to see | Weak: small health bar, cards over the fight | R22-FIGHT-6, 7 | C1 to C5, new enemy models and halls live; C6 to C9 open |
+| Market | ? | Better since M1; all roofs alike, busy brown ground | Weak: full-screen panel, long lists | R22-MARKET-3, 5 | M0 to M2 live |
+| Tavern hall | Best loop; more to do per evening wanted | Hall cut off in the first view, dark empty edges | ? | draw1, then loop1 | First view and new tavern live; draw1 on its branch |
+| Kitchen | Weak: one action (the stove) | Weak: pale floor, blue tops, bare boxes from behind | Pantry and sink do nothing | R22-KITCHEN-2, 3 | K1 live |
 | Cellar | Weak: two things, both tap and wait | Vault is good; beds read as red markers | Old cask card, floating signs | R22-KITCHEN-2 | Designed, not built |
-| Mine | Rich rules nobody sees; the wall does nothing | Weak: small brown island in black, depths look alike | Weak: four lines of text, a sword on the dig button | R22-MINE-1 | M1 in build |
-| Fishing | Every fish asks the same; no choice before the cast | Better since F1; rod and water edge open | Better since F2: one card, slim strip | R22-FISH-3 | F1 + F2 in the bundle |
+| Mine | Rich rules nobody sees; the wall does nothing | Weak: small brown island in black, depths look alike | Weak: four lines of text, a sword on the dig button | R22-MINE-5 | M1 to M4 live |
+| Fishing | Every fish asks the same; no choice before the cast | Better since F1; rod and water edge open | Better since F2: one card, slim strip | R22-FISH-5 | F1 to F4 live |
 | Farm (old place) | Weak: nothing to do beyond one strip | Weak: flat empty field | ? | R22-PLACE-2 (with BIG-LAND-6) | No design |
-| Own land | Strong base (break, splice, build); finds open | Weak: pale ground, scattered confetti, flat water | Card and guide cover the top third | R22-PLACE-1, BIG-LAND-4 | No look design |
+| Own land | Strong base (break, splice, build); finds open | Weak: pale ground, scattered confetti, flat water | Card and guide cover the top third | Rest of R22-PLACE-1, BIG-LAND-4 | First look pass live |
 | Hotel room | Weak: no visible purpose | Weak: huge empty floor, one door | ? | R22-PLACE-3 | No design |
-| Square, town, world | Places feel unconnected | Weak: islands in a dark void; the park is best | List and way in words built | R21-WORLD-2 (measure), then W2 | Tapstraat behind ?world=big |
+| Square, town, world | Places feel unconnected | Weak: islands in a dark void; the park is best | List and way in words built | woods1, then R21-WORLD-2 (measure) | Village town live; woodland on its branch; Tapstraat behind ?world=big |
 | Events | First feast task sits outside the tavern | Midwinter mark above the stall open | Pill built and fixed | R21-EVENT-5, R21-EVENT-0 | Part built |
 | Online | Little to do on a visit | ? | Room list without tabs | R22-VISIT-2, R21-HB-C | Open |
 | Audio | n/a | n/a | ? | R22-AUDIO-1 | Four crypt sounds in the bundle, nobody listened |
@@ -54,10 +53,10 @@
 **NEXT, THE REDESIGNS** (22 Dec; the specs are in the Game vault, 03 Ontwerp. A package = one session, gameplay + looks + UI at four angles. No SAVE bump in any of them; only K3 needs a new GameAPI action. All numbers are proposals until simulated.)
 - CRYPT, spec 'Crypt vechten opnieuw' (C1 to C9 there; not the C1 to C5 of R21-CRYPT-2..6). A normal fight should last 3 to 6 s, through groups and stagger, not more health. After each rule package: npm run simulate:dungeon and simulate.
   - [x] R22-FIGHT-1 (C1) THE HIT: three-hit combo, finisher that pushes and staggers, slash arc, honest danger circle, own sounds, Attack in the thumb corner. In the bundle, FIGHT2_ENABLED on. Survival 95 -> 96 / 94 -> 98 / 97 -> 99% at level 1 / 3 / 5; time per kill about the same, so C1 alone does not make a fight longer. Sound not listened to.
-  - [ ] R22-FIGHT-2 (C2) SEE WHAT YOU FIGHT: enemies glow a little, fight camera eases 12% in, enemies drawn 15% larger, a visible sword, props fade. M. three+art.
-  - [ ] R22-FIGHT-3 (C3) CALM SCREEN: large health bar, buttons on the thumb arc, no empty potion / food buttons, cards wait until the fight is over, one line on arrival. M. ui. Shared buttons: decide the mine's placement.
-  - [ ] R22-FIGHT-4 (C4) ROLL AND HIT BACK: a well-timed roll opens the enemy, the next hit is a finisher. S-M. shared+three. After C1.
-  - [ ] R22-FIGHT-5 (C5) GROUPS AND A ROOM WITH AN END: packs of 2 to 4 (at most 2 on floor 1), wake per room, loot bursts out when the last one falls. Same enemies, xp and loot per floor. M. shared+three.
+  - [x] R22-FIGHT-2 (C2, LIVE 22 Dec) SEE WHAT YOU FIGHT: enemies glow a little, fight camera eases 12% in, enemies drawn 15% larger, a visible sword, props fade. M. three+art.
+  - [x] R22-FIGHT-3 (C3, LIVE 22 Dec) CALM SCREEN: large health bar, buttons on the thumb arc, no empty potion / food buttons, cards wait until the fight is over, one line on arrival. M. ui. Shared buttons: decide the mine's placement.
+  - [x] R22-FIGHT-4 (C4, LIVE 22 Dec) ROLL AND HIT BACK: a well-timed roll opens the enemy, the next hit is a finisher. S-M. shared+three. After C1.
+  - [x] R22-FIGHT-5 (C5, LIVE 22 Dec) GROUPS AND A ROOM WITH AN END: packs of 2 to 4 (at most 2 on floor 1), wake per room, loot bursts out when the last one falls. Same enemies, xp and loot per floor. M. shared+three.
   - [ ] R22-FIGHT-6 (C6) EACH KIND ITS OWN ATTACK: slime leap (circle), skeleton sweep (cone), bat dive (line). L, one kind at a time. Teach the simulate bot to step out first.
   - [ ] R22-FIGHT-7 (C7) LOOT AND CARDS: xp sparks, a light pillar on rare drops, chest / stairs / end cards in one layout. M. ui+art.
   - [ ] R22-FIGHT-8 (C8) THE BONE KING IN EIGHT BEATS: look first, then build; keeps 60 health. M. After C6.
@@ -65,7 +64,7 @@
 - MARKET, spec 'Markt opnieuw'. Budget: at or under today's phone total.
   - [x] R22-MARKET-0 (M0) measuring: triangles per stall and a four-angle look tool. In the bundle.
   - [x] R22-MARKET-1 (M1) giant signs gone, stalls finished on all sides, 3D roof emblems, small two-sided signs, posting barrel. In the bundle; seen headless at 360 x 780, Midwinter only. Moved on: notice board against the castle wall (M4), lantern that means 'new' (M6).
-  - [ ] R22-MARKET-2 (M2) ELEVEN SILHOUETTES: own roof, body and back per stall; test = count eleven outlines in black. L, two sessions. art.
+  - [x] R22-MARKET-2 (M2, LIVE 22 Dec) ELEVEN SILHOUETTES: own roof, body and back per stall; test = count eleven outlines in black. L, two sessions. art.
   - [ ] R22-MARKET-3 (M3) GROUND AND TIDY: three calm ground tones, pitches instead of bright rugs, fewer lamps and benches, bunting. M. art+coder.
   - [ ] R22-MARKET-4 (M4) HORSESHOE: stalls turn to the fountain, view window. L. Only after M1 to M3 have been looked at.
   - [ ] R22-MARKET-5 (M5) STALL PANEL: header in the stall colour, affordable first, kinds and grid from 12 goods, compact odds. M. ui.
@@ -73,18 +72,18 @@
   - [ ] R22-MARKET-7 (M7) WARES, SELLERS, SEASONS: tilted trays, hanging goods, work gestures, other seasons and a real phone. M. art.
 - FISHING, spec 'Vissen opnieuw'.
   - [x] R22-FISH-1 (F1) THE FIGHT IN THE WATER and [x] R22-FISH-2 (F2) ONE CATCH MOMENT: in the bundle. Leftovers: the camera does not ease in on the land and other waters; on a far cast at 360 px the bobber is under the asked 40 px; from straight behind the head covers it.
-  - [ ] R22-FISH-3 (F3) CHOOSE BEFORE THE CAST: a small row with bait and goal, hot spots that show what they give, the line never over the pier. M. shared (small)+ui.
-  - [ ] R22-FISH-4 (F4) EVERY FISH FIGHTS ITS OWN WAY, a common fish in 3 to 5 s. M. shared+three. Manager: yes, after npm run simulate.
+  - [x] R22-FISH-3 (F3, LIVE 22 Dec) CHOOSE BEFORE THE CAST: a small row with bait and goal, hot spots that show what they give, the line never over the pier. M. shared (small)+ui.
+  - [x] R22-FISH-4 (F4, LIVE 22 Dec) EVERY FISH FIGHTS ITS OWN WAY, a common fish in 3 to 5 s. M. shared+three. Manager: yes, after npm run simulate.
   - [ ] R22-FISH-5 (F5) THE LAKE FROM EVERY ANGLE: rod, bobber, back of the pier board, reeds. S-M. art.
   - [ ] R22-FISH-6 (F6) then the older lines, in this order: R21-FISH-3, R21-FISH-1, R21-FISH-7; R21-FISH-5 (trap) needs a SAVE bump, later.
 - MINE, spec 'Mijn opnieuw'. M1 first, then M2 and M3 side by side.
-  - [~] R22-MINE-1 (M1) A CAVE YOU STAND IN: rock fills the screen, a colour world per depth band, each ore its own shape and colour, high far walls. M-L. art, look only. IN BUILD (claude/mine1-22dec). Takes over what is open in R21-LOOK-W10.
-  - [ ] R22-MINE-2 (M2) ONE LINE AND A PICKAXE: one status line, a pickaxe on the button that becomes a sword near an enemy, a three-line entry card. M. ui.
-  - [ ] R22-MINE-3 (M3) THE VEIN RUNS INTO THE WALL: 2 to 4 ore blocks deep, out of the floor's own ore budget, WALL_VEINS_ENABLED. M-L. shared+three, review before merge, simulate.
-  - [ ] R22-MINE-4 (M4) WHAT GROWS: mushrooms and glowcaps by hand, now and then a spore for the cellar. M. shared+art. Builds R21-MINE-SHROOM. After M3.
+  - [x] R22-MINE-1 (M1) A CAVE YOU STAND IN: rock fills the screen, a colour world per depth band, each ore its own shape and colour, high far walls. M-L. art, look only. LIVE 22 Dec. Takes over what is open in R21-LOOK-W10.
+  - [x] R22-MINE-2 (M2, LIVE 22 Dec) ONE LINE AND A PICKAXE: one status line, a pickaxe on the button that becomes a sword near an enemy, a three-line entry card. M. ui.
+  - [x] R22-MINE-3 (M3, LIVE 22 Dec) THE VEIN RUNS INTO THE WALL: 2 to 4 ore blocks deep, out of the floor's own ore budget, WALL_VEINS_ENABLED. M-L. shared+three, review before merge, simulate.
+  - [x] R22-MINE-4 (M4, LIVE 22 Dec) WHAT GROWS: mushrooms and glowcaps by hand, now and then a spore for the cellar. M. shared+art. Builds R21-MINE-SHROOM. After M3.
   - [ ] R22-MINE-5 (M5) WHAT IS HERE: on arrival a short sign with at most three pictures (vein of the day, cart, puzzle, warden, vault). S-M. ui. Any time.
 - KITCHEN AND CELLAR, spec 'Keuken en kelder opnieuw' (builds on 'Herberg, keuken en kelder opnieuw', of which the stairs, loam beds and cask labels are built). These are the open half of R21-LAYOUT-1 and R21-CELLAR-1.
-  - [ ] R22-KITCHEN-1 (K1) THE KITCHEN FROM ALL SIDES: warm floor, real backs, the oven foot stays when the wall folds away, a garden door that says garden, visible cellar stairs. L. art, look only. FIRST.
+  - [x] R22-KITCHEN-1 (K1, LIVE 22 Dec) THE KITCHEN FROM ALL SIDES: warm floor, real backs, the oven foot stays when the wall folds away, a garden door that says garden, visible cellar stairs. L. art, look only. FIRST.
   - [ ] R22-KITCHEN-2 (K2) EVERY PIECE DOES SOMETHING: pantry card, sink, cellar ledger board, tasting, new cask card. M. ui+coder, client only.
   - [ ] R22-KITCHEN-3 (K3) STIR AND HOT FIRE: one optional ring per pan (time only, no extra dishes or gems), coal makes it faster. M. shared. One new GameAPI action 'stir' and one extra choice on startCook. Manager: yes to stir, after K1 and K2.
   - [ ] R22-KITCHEN-4 (K4) FROM MINE TO CELLAR: spores from the mine grow in the cellar. S. After R22-MINE-4.
