@@ -1,5 +1,7 @@
 # PocketBarrel 3D roadmap
 
+**TAVERN GROWTH (owner 22 Dec):** start with one table and chair; upgrade the tavern block by block; hire a server, then a bartender, then kitchen help (wages; the player stays needed). Look: Travellers Rest leads everywhere (his favourite), game ideas from all five (vault 04 Onderzoek/Vijf games - personeel en groei 22 dec.md): 1-of-3 perk per level, daily jobs, fishing week, rare seasonal decor.
+
 **OWNER REFERENCES 22 Dec (Travellers Rest look, but 3D, original art; vault 04 Onderzoek/Voorbeelden van de eigenaar 22 dec.md):** 1 town square and village in nature (town1, running) - 2 warm full tavern with zones (tavern2, running), then order cards with ingredients - 3 tavern grows room by room with trophies you earn - 4 a woodland outside (river, bridge, paths; chop, gather, mine) linking land, mine and fishing - 5 stall detail with slanted crates of goods.
 
 **GAMEPLAY PER AREA (owner 22 Dec: it must be clear for everything):** for every area the player sees what to do, what the choice is and what it gives, and each area feeds another (vault 03 Ontwerp/Spelen per onderdeel.md). A feature is done only when that is visible without explanation.
