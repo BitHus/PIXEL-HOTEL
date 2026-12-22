@@ -108,7 +108,7 @@ export class Shrine3d {
   }
 
   /** Every frame: the shrine shows once its block was seen; the gem bobs and turns; the card shows while the choice is open. */
-  update(t: number, r: DungeonRun, seen: ReadonlySet<number>): void {
+  update(t: number, r: DungeonRun, seen: ReadonlySet<number>, calm = true): void {
     const s = r.shrine?.floor === r.floor ? r.shrine : undefined;
     if (!s) {
       this.showCard(false);
@@ -120,7 +120,7 @@ export class Shrine3d {
       this.gem.rotation.y = t * 0.9;
       this.glowMat.opacity = GLOW_ON + Math.sin(t * 1.7) * 0.05;
     }
-    const open = shrineChoiceOpen(r);
+    const open = calm && shrineChoiceOpen(r); // C3: no card over a fight
     if (open) {
       const key = shrineCardKey(s);
       if (key !== this.cardKey) {

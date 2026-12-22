@@ -28,6 +28,8 @@ export interface MobOpts {
   seed?: number;
   /** C1 FIGHT 2 (crypt): 'white' = the hurt flash is white (red stays for danger only). Missing = the red flash. */
   hurtTone?: 'white';
+  /** C2 (crypt fight2): it carries its own small light and a pale rim, so it stands out from a dark floor (mobGlow.ts). */
+  standout?: boolean;
 }
 
 export interface MobPose {
@@ -50,6 +52,10 @@ export interface MobPose {
   twitch?: number;
   /** 0..1 dazed (Tomb Ram after a wall; any mob: wobble and circling stars). */
   dazed?: number;
+  /** 0..1 asleep (a pack that has not woken): eyes shut, slumped or in a heap, slow breath. */
+  sleep?: number;
+  /** 0..1 how far outside the player's light it stands (standout only: farther = more light of its own). */
+  far?: number;
 }
 
 export interface Mob {

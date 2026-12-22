@@ -80,6 +80,9 @@ export interface CameraRig {
   setLift(px: number): void;
   /** T15-6: the lift (CSS px) shown now (eased toward the last setLift). */
   readonly lift: number;
+  /** C2 (the crypt's fight camera, crypt/fightCam.ts): a lean-in on top of the player's own view: zoom times `zoom`, the middle moved by
+   *  (x, z) units. The player's zoom, yaw and the follow stay as they are; (1, 0, 0) = none. Call before update(). */
+  setFocus(zoom: number, x: number, z: number): void;
   /** Jumps the view to this ground point (a room change). */
   jumpTo(p: { x: number; z: number }): void;
 }
@@ -147,6 +150,8 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
   /** T15-6: the picture lift (CSS px) now and its goal. */
   let lift = 0;
   let liftGoal = 0;
+  /** C2: the fight's lean-in (setFocus). */
+  let focus = { zoom: 1, x: 0, z: 0 };
   /** SQ2: the place's ground span cap (the zoom floor) and its first-view yaw (null = none / the usual one). */
   let span: number | null = null;
   let homeYaw: number | null = null;
@@ -165,15 +170,17 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
     const hh = ISO_VIEW_H / 2;
     const hw = hh * (w / h);
     // Three scales the frustum height around its centre. Shift that centre by exactly lift CSS px at any zoom.
-    const o = (lift / h) * (ISO_VIEW_H / zoom);
+    const o = (lift / h) * (ISO_VIEW_H / (zoom * focus.zoom));
     Object.assign(camera, { left: -hw, right: hw, top: hh - o, bottom: -hh - o });
-    camera.zoom = zoom;
+    camera.zoom = zoom * focus.zoom;
     camera.updateProjectionMatrix();
   };
   const place = (): void => {
     const o = cameraOffset(yawCtl.yaw);
-    camera.position.set(shown.x + o.x, o.y, shown.z + o.z);
-    camera.lookAt(shown.x, 0, shown.z);
+    const x = shown.x + focus.x;
+    const z = shown.z + focus.z;
+    camera.position.set(x + o.x, o.y, z + o.z);
+    camera.lookAt(x, 0, z);
     // MARKS JITTER FIX (4 Dec): lookAt refreshes the world matrix BEFORE it sets the new rotation, so toScreen (every mark, timer,
     // popup and nameplate) projected with the new position but last frame's yaw until the renderer redrew: marks swung while turning.
     camera.updateMatrixWorld();
@@ -400,6 +407,11 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       shownVel = { x: sx.vel, z: sz.vel };
       if (recentring && Math.hypot(target.x - shown.x, target.z - shown.z) < 0.01) recentring = false;
       place();
+    },
+    setFocus(z, x, zz) {
+      const zoomed = z !== focus.zoom;
+      focus = { zoom: z, x, z: zz };
+      if (zoomed) frustum();
     },
     ground() {
       return { x: Math.sin(yawCtl.yaw), z: Math.cos(yawCtl.yaw) };

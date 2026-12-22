@@ -47,7 +47,7 @@ describe('C1 slash arc: the time shape', () => {
     fx.update(10.05, 2.5, 3);
     expect(mesh.visible).toBe(true);
     expect(mesh.position.x).toBe(2.5);
-    expect((mesh.material as THREE.MeshBasicMaterial).blending).toBe(THREE.AdditiveBlending);
+    expect((mesh.material as THREE.MeshBasicMaterial).blending).toBe(THREE.NormalBlending); // C2: solid colour, no haze
     fx.update(10 + slashMs(3) / 1000 + 0.01, 2.5, 3);
     expect(mesh.visible).toBe(false);
     expect(scene.children).toHaveLength(1);

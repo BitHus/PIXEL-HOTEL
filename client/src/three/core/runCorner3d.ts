@@ -37,7 +37,7 @@ export function dockRunButtons(ui: HTMLElement, bar: HTMLElement, place: 'crypt'
  * RUN 3D-3 #13: Potion and Food at 0 look greyed (grayscale, dim) but stay tappable, and a tap says where to get them (`say` = the
  * toast). Call the returned function after runBar.refresh (it undoes the bar's `disabled` only for the 0-stock case).
  */
-export function emptyRunButtons(stack: HTMLElement, say: (text: string) => void): (run: DungeonRun) => void {
+export function emptyRunButtons(stack: HTMLElement, say: (text: string) => void, hide = false): (run: DungeonRun) => void {
   const why = (b: HTMLElement): string =>
     b.classList.contains('food-btn') ? 'Lunch box empty: pack food at the tavern door.' : 'No potions: buy them at the Blacksmith.';
   stack.addEventListener(
@@ -55,6 +55,7 @@ export function emptyRunButtons(stack: HTMLElement, say: (text: string) => void)
     for (const b of stack.querySelectorAll<HTMLButtonElement>('.potion-btn')) {
       const n = b.classList.contains('food-btn') ? run.player.food.length : run.player.potions;
       const empty = n <= 0 && run.status === 'active';
+      if (hide) b.hidden = n <= 0; // C3 (the crypt): no disc for what you do not have
       b.classList.toggle('run3d-empty', empty);
       b.style.filter = empty ? 'grayscale(1)' : '';
       b.style.opacity = empty ? '0.4' : '';

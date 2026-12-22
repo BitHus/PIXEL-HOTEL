@@ -17,7 +17,7 @@ export const rattlebones: MobBuilder = (k) => {
   k.box(blade, 0.072, 0.07, 0.46, 'white', 0, -0.05, 0.4, { r: 0.015, outline: false });
   k.box(blade, 0.075, 0.09, 0.12, 'rust', 0, 0.17, 0.5, { outline: false });
   return {
-    height: 1.4, radius: 0.34, tell: 'red',
+    height: 1.4, radius: 0.34, tell: 'red', nap: 0.66,
     animate(p) {
       boneIdle(f, p);
       const w = anticipate(p.windup);
@@ -63,7 +63,7 @@ export const ashBowman: MobBuilder = (k) => {
   k.spike(arrow, 0.07, 0.14, 'orange', 0, 0, 0.64, { rot: [Math.PI / 2, 0, 0], layer: 'glow', sides: 4 });
   for (const s of [-1, 1]) k.box(arrow, 0.015, 0.08, 0.12, 'butter', s * 0.025, 0, 0.05, { outline: false });
   return {
-    height: 1.7, radius: 0.34, tell: 'orange',
+    height: 1.7, radius: 0.34, tell: 'orange', nap: 0.66,
     animate(p) {
       boneIdle(f, p);
       const w = anticipate(p.windup);

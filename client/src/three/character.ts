@@ -8,7 +8,7 @@ import { U } from './kit.ts';
 import { prefersReducedMotion } from './core/drawer3d.ts';
 import { figureOf } from './people/figure3d.ts';
 import { bodyMesh, loadBody, onBody } from './people/body3d.ts';
-import { HELD_TIP, heldModel, ROD_JOINT, ROD_SEGS, STRIKE_TOOLS } from './people/held3d.ts';
+import { HELD_TIP, heldModel, isSword, ROD_JOINT, ROD_SEGS, STRIKE_TOOLS } from './people/held3d.ts';
 /** Scratch for Character.bendHeld. */
 const BEND_V = new THREE.Vector3();
 const BEND_AXIS = new THREE.Vector3();
@@ -338,7 +338,7 @@ export class Character {
     this.air += ((vy > 1.2 ? 1 : 0) - this.air) * Math.min(1, dt * 8);
 
     const lute = BLOCKY_CHARACTERS && this.look.hand === 'lute' && !this.heldId && !moving && !prefersReducedMotion();
-    const target = poseFor({ state: this.state, gesture: this.gest, carry: this.carrying, phase: this.phase, t, gt: t - this.gestAt, seed: this.seed, walkMix: this.walkMix, tool: this.heldId !== null && STRIKE_TOOLS.includes(this.heldId), sword: this.heldId === 'sword', lute, gdur: Number.isFinite(this.gestUntil) ? this.gestUntil - this.gestAt : undefined, amp: this.gestAmp, air: this.air });
+    const target = poseFor({ state: this.state, gesture: this.gest, carry: this.carrying, phase: this.phase, t, gt: t - this.gestAt, seed: this.seed, walkMix: this.walkMix, tool: this.heldId !== null && STRIKE_TOOLS.includes(this.heldId), sword: isSword(this.heldId), lute, gdur: Number.isFinite(this.gestUntil) ? this.gestUntil - this.gestAt : undefined, amp: this.gestAmp, air: this.air });
     if (BLOCKY_CHARACTERS && BLOCKY.id === 'dA') {
       seatLegs(target.rot, this.state === 'sit', this.look.shoesStyle, k, this.bone('thighL'), this.bone('thighR'));
     }

@@ -5,12 +5,13 @@ import { cacheLabel, runeLabel, type DungeonRun } from '@pixel-hotel/shared';
 import { moodHudWord } from './cryptDepthText.ts';
 import { cryptLootLines, stairHint } from './cryptLoot.ts';
 import { el } from '../../ui/dom.ts';
+import { pixelIcon } from '../../ui/pixelIcons.ts';
 import { createRunBar } from '../../ui/runBar.ts';
 import { dockRunButtons, edgeArrow, emptyRunButtons, lootClear, oneRunMoney } from '../core/runCorner3d.ts';
 import { runTopLane } from '../core/runTopLane3d.ts';
 import { runTopFold } from '../core/runTopFold3d.ts';
 
-export type FloatKind = 'dmg' | 'hurt' | 'heal' | 'miss' | 'xp' | 'hit' | 'fin' | 'clear'; // 'clear' = a room is clear / an enemy stands open (gold word); C1 FIGHT 2: 'hit' = your hit (white), 'fin' = the finisher (gold, bigger)
+export type FloatKind = 'dmg' | 'hurt' | 'heal' | 'miss' | 'xp' | 'hit' | 'fin' | 'clear' | 'sleep'; // 'clear' = a room is clear / an enemy stands open (gold word); C1 FIGHT 2: 'hit' = your hit (white), 'fin' = the finisher (gold, bigger)
 
 interface Float {
   node: HTMLElement;
@@ -18,6 +19,8 @@ interface Float {
   age: number;
   /** VISUAL 18 DEC: px this float sits higher, so two words born together at one spot ('dart!' + '-2') never print over each other. */
   lift: number;
+  /** C3: px to the side of its point. */
+  side: number;
 }
 
 export interface CryptHud3d {
@@ -38,6 +41,12 @@ export interface CryptHud3d {
   twist(text: string | null): void;
   /** TESTER 4 DEC DAY 3 #6: the screen points of the unopened chests in view; a corner disc over one goes see-through. */
   loot(pts: readonly { x: number; y: number }[]): void;
+  /** C3: you were hit: the hp bar shakes once. */
+  hurt(): void;
+  /** C3: xp from a kill: a short '+5 xp' beside the hp bar (kills in quick succession add up), never in the stack over the enemy. */
+  xp(n: number): void;
+  /** C3: one short line under the boss's bar for BOSS_HINT_MS (what to watch for in his new phase). */
+  bossHint(text: string): void;
   /** CRYPT 10 DEC: the boss bar (name + hp share) under the hp while the boss was seen and lives; null = hidden. */
   boss(b: { name: string; frac: number } | null): void;
   /** CRYPT 10 DEC STAIRS VEIL: the screen goes dark (`title` + `line` in the middle) or clears again (null). */
@@ -48,10 +57,23 @@ export interface CryptHud3d {
 const HP_LAG_MS = 260;
 
 const FLOAT_S = 0.9;
-/** VISUAL 18 DEC: floats this young and this close stack instead of overlapping; one line = FLOAT_LINE_PX. */
-const FLOAT_STACK_S = 0.35;
-const FLOAT_STACK_PX = 40;
-const FLOAT_LINE_PX = 24;
+/** C3: the xp tick stays this long after the last kill; the boss's hint line. */
+const XP_TICK_MS = 1600;
+const BOSS_HINT_MS = 5000;
+/** VISUAL 18 DEC / C3: floats this close never print over each other, whatever their age: a new one takes the lowest free line. */
+const FLOAT_STACK_PX = 44;
+const FLOAT_LINE_PX = 26;
+/** How far a float rises in its life (px). */
+const FLOAT_RISE_PX = 34;
+/** C3: damage to YOU stands left of the doll, your own blows over the enemy. */
+const HURT_SIDE_PX = -38;
+
+/** Pure: the lowest free height (px) for a new float among those already there (their heights now). */
+export function floatLift(taken: readonly number[]): number {
+  let lift = 0;
+  for (const h of [...taken].sort((a, b) => a - b)) if (Math.abs(h - lift) < FLOAT_LINE_PX) lift = h + FLOAT_LINE_PX;
+  return lift;
+}
 
 export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): void; abandon(): void }): CryptHud3d {
   const top = el('div', 'crypt3d-top');
@@ -65,7 +87,16 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
   const hpText = el('span', 'crypt3d-hp-text');
   // CRYPT 10 DEC: a hit leaves a pale chunk that drains after HP_LAG_MS (you SEE how much that blow took).
   const hpLag = el('div', 'crypt3d-hp-lag');
+  // C3: the bar is the loudest thing of the HUD: a heart on its left end, the xp tick at its right.
+  const hpRow = el('div', 'crypt3d-hp-row');
+  const heart = pixelIcon('heart');
+  heart.classList.add('crypt3d-hp-heart');
+  const xpTick = el('span', 'crypt3d-xp');
+  xpTick.hidden = true;
+  let xpSum = 0;
+  let xpTimer = 0;
   hpBar.append(hpLag, hpFill, hpText);
+  hpRow.append(hpBar, heart, xpTick);
   let hpShare = -1;
   let lagTimer = 0;
   const bossBox = el('div', 'crypt3d-boss');
@@ -73,7 +104,10 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
   const bossBar = el('div', 'crypt3d-boss-bar');
   const bossFill = el('div', 'crypt3d-boss-fill');
   bossBar.append(bossFill);
-  bossBox.append(bossName, bossBar);
+  const bossLine = el('div', 'crypt3d-boss-hint');
+  bossLine.hidden = true;
+  let bossTimer = 0;
+  bossBox.append(bossName, bossBar, bossLine);
   bossBox.hidden = true;
   const veilEl = el('div', 'crypt3d-veil');
   const veilTitle = el('div', 'crypt3d-veil-title');
@@ -95,11 +129,11 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
   wing.root.hidden = true;
   wing.retreat.textContent = 'Leave wing';
   wing.root.append(wing.line, wing.select, wing.retreat);
-  top.append(floor, twistChip, tripLine, lootLine, hpBar, bossBox, wisps, wing.root);
+  top.append(floor, twistChip, tripLine, lootLine, hpRow, bossBox, wisps, wing.root);
   top.hidden = true;
   const layer = el('div', 'crypt3d-floats');
   ui.append(top, layer, veilEl);
-  const fold = runTopFold(top, floorHead);
+  const fold = runTopFold(top, floorHead, undefined, true); // C3: one line on arrival, the rest behind a tap on it
   let lastFloor = -1;
   const noteFold = (): void => fold.note([floorCounts.textContent, twistChip.hidden ? '' : twistText.textContent, tripLine.hidden ? '' : tripLine.textContent].filter(Boolean).join('|'));
   runTopLane(ui, top); // FIXLIST CX-8: a run toast sits under this column, never over the Goal line or the twist chip
@@ -194,10 +228,31 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
       stairs.style.transform = `translate(${x}px, ${to.y - 35}px) translate(-50%, -100%)`;
     },
     empty(say) {
-      emptyHints = emptyRunButtons(corner, say);
+      emptyHints = emptyRunButtons(corner, say, true);
     },
     loot(pts) {
       clearLoot(pts);
+    },
+    hurt() {
+      hpRow.classList.remove('hit');
+      void hpRow.offsetWidth; // restart the shake
+      hpRow.classList.add('hit');
+    },
+    xp(n) {
+      xpSum += n;
+      xpTick.textContent = `+${xpSum} xp`;
+      xpTick.hidden = false;
+      window.clearTimeout(xpTimer);
+      xpTimer = window.setTimeout(() => {
+        xpTick.hidden = true;
+        xpSum = 0;
+      }, XP_TICK_MS);
+    },
+    bossHint(text) {
+      bossLine.textContent = text;
+      bossLine.hidden = false;
+      window.clearTimeout(bossTimer);
+      bossTimer = window.setTimeout(() => (bossLine.hidden = true), BOSS_HINT_MS);
     },
     boss(b) {
       bossBox.hidden = !b;
@@ -228,12 +283,13 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
       layer.append(node);
       // VISUAL 18 DEC: a word born next to a still-young float at the same spot stacks one line above it.
       const p = at();
-      let lift = 0;
+      const side = kind === 'hurt' && /^-/.test(text) ? HURT_SIDE_PX : 0;
+      const taken: number[] = [];
       if (p) for (const f of floats) {
         const q = f.at();
-        if (q && f.age < FLOAT_STACK_S && Math.abs(q.x - p.x) < FLOAT_STACK_PX && Math.abs(q.y - p.y) < FLOAT_STACK_PX) lift = Math.max(lift, f.lift + FLOAT_LINE_PX);
+        if (q && Math.abs(q.x + f.side - p.x - side) < FLOAT_STACK_PX) taken.push(p.y - q.y + f.lift + (f.age / FLOAT_S) * FLOAT_RISE_PX);
       }
-      floats.push({ node, at, age: 0, lift });
+      floats.push({ node, at, age: 0, lift: floatLift(taken), side });
     },
     update(dtS) {
       for (let i = floats.length - 1; i >= 0; i--) {
@@ -246,7 +302,7 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
           continue;
         }
         const k = f.age / FLOAT_S;
-        f.node.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y - 10 - f.lift - k * 34)}px) translate(-50%, -100%) scale(${k < 0.15 ? 0.7 + k * 3 : 1})`;
+        f.node.style.transform = `translate(${Math.round(p.x + f.side)}px, ${Math.round(p.y - 10 - f.lift - k * FLOAT_RISE_PX)}px) translate(-50%, -100%) scale(${k < 0.15 ? 0.7 + k * 3 : 1})`;
         f.node.style.opacity = String(k > 0.6 ? 1 - (k - 0.6) / 0.4 : 1);
       }
     },

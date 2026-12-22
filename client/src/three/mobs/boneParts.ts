@@ -51,7 +51,7 @@ export function boneFrame(k: MobKit, look: BoneLook): BoneFrame {
   // Deep sockets with a small glowing eye in each.
   for (const s of [-1, 1]) {
     k.box(head, 0.14, 0.13, 0.04, 'outline', s * 0.11, 0.21, 0.198, { r: 0.045, outline: false });
-    k.box(head, 0.065, 0.07, 0.025, look.eye, s * 0.1, 0.2, 0.222, { layer: 'glow', r: 0.02 });
+    k.box(head, 0.065, 0.07, 0.025, look.eye, s * 0.1, 0.2, 0.222, { layer: 'glow', r: 0.02, lid: 0.2 });
   }
   k.gem(head, 0.035, 'outline', 0, 0.115, 0.205);
   const jaw = k.joint(head, 'jaw', 0, 0.06, 0.02);

@@ -1,6 +1,6 @@
 // RT2 TODAY'S CRYPT, the render side: which light the crypt is drawn with and the name on the run HUD chip. The "dark floor" twist is a
 // LOOK only (dailyTwists.json `dark`): the same floors, the same enemies, the same reveal radius; the torches just burn low, so the
-// world is lit in a tight circle around you and falls off into a deeper blue. A plain run keeps RT1's values exactly. Pure.
+// world is lit in a tight circle around you and falls off into a deeper blue. A plain run is one step lighter than RT1 since C2. Pure.
 import { getDailyTwist, type DungeonRun } from '@pixel-hotel/shared';
 
 export interface CryptLook {
@@ -26,9 +26,10 @@ export interface CryptLook {
 export const CRYPT_LOOK: Readonly<CryptLook> = {
   dark: false,
   fog: '#1f2538',
-  hemi: 1.6,
-  moon: 0.6,
-  torch: 2.5,
+  // C2 (22 Dec): a step lighter than RT1 (1.6 / 0.6 / 2.5): the floor and walls read as stone, not as a hole.
+  hemi: 2.6,
+  moon: 1.3,
+  torch: 4.2,
   torchReach: 8,
   dim: { near: 3, far: 9, max: 0 },
   ground: { near: 5.5, far: 15 },

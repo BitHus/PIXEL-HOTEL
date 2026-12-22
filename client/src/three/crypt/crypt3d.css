@@ -267,6 +267,116 @@ body.in-crypt3d .guide-pointer {
 /* The boss bar sits on its own line right under the hp bar (above the floor title, clear of the toast lane). */
 #ui .crypt3d-boss {
   order: -1;
-  flex-basis: 100%;
+  flex: 0 0 min(260px, calc(100vw - 100px)); /* clear of the Leave disc */
   margin-top: 0;
+}
+
+/* C3 CALM SCREEN (22 Dec): your life is the loudest thing on the HUD. 200 x 24 px, a heart on its left end, 15 px figures; a blow shakes it
+   and the piece it took stands white a moment; under 30% the bar itself beats and the screen gets a thin red edge, no wash. */
+#ui .crypt3d-hp-row {
+  order: -2;
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-basis: 100%;
+  height: 28px;
+  padding-left: 12px;
+}
+#ui .crypt3d-hp-row .crypt3d-hp {
+  width: 200px;
+  height: 24px;
+  border-radius: 12px;
+  box-shadow: 0 0 0 2px #181425, inset 0 0 0 1px #3a4466;
+}
+#ui .crypt3d-hp-row .crypt3d-hp-text {
+  font-size: 15px;
+  line-height: 24px;
+}
+.crypt3d-hp-fill {
+  background: linear-gradient(#63c74d 0 38%, #3e8948 38%);
+}
+.crypt3d-hp.low .crypt3d-hp-fill {
+  background: linear-gradient(#f6757a 0 38%, #e43b44 38%);
+}
+.crypt3d-hp-lag {
+  background: #fff;
+}
+#ui .crypt3d-hp-heart {
+  position: absolute;
+  left: -2px;
+  top: -1px;
+  width: 30px;
+  height: 30px;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 2px 0 #181425);
+}
+.crypt3d-xp {
+  margin-left: 8px;
+  font-size: 14px;
+  color: #2ce8f5;
+  white-space: nowrap;
+  animation: crypt3d-xp-in 0.16s ease-out;
+}
+.crypt3d-xp[hidden],
+.crypt3d-boss-hint[hidden] {
+  display: none;
+}
+@keyframes crypt3d-xp-in {
+  from { transform: translateY(6px); opacity: 0; }
+}
+.crypt3d-boss-hint {
+  margin-top: 3px;
+  font-size: 14px;
+  color: #fee761;
+}
+#ui .crypt3d-hp-row.hit {
+  animation: crypt3d-hp-hit 0.26s linear;
+}
+@keyframes crypt3d-hp-hit {
+  0%, 100% { transform: none; }
+  20%, 60% { transform: translateX(-4px); }
+  40%, 80% { transform: translateX(4px); }
+}
+.crypt3d-hp-row:has(.crypt3d-hp.low) .crypt3d-hp-heart {
+  animation: crypt3d-heart 0.7s ease-in-out infinite;
+}
+@keyframes crypt3d-heart {
+  0%, 60%, 100% { transform: scale(1); }
+  20% { transform: scale(1.25); }
+}
+body.in-crypt3d #ui:has(.crypt3d-hp.low)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 3px rgba(228, 59, 68, 0.75), inset 0 0 22px rgba(228, 59, 68, 0.45);
+}
+/* Being hit: an edge, not a pink sheet over the fight. */
+body.in-crypt3d #ui .screen-flash.hurt {
+  background: none;
+  box-shadow: inset 0 0 0 6px #e43b44, inset 0 0 46px 6px rgba(228, 59, 68, 0.8);
+  animation-name: crypt3d-edge;
+}
+@keyframes crypt3d-edge {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+.crypt3d-float.sleep {
+  color: #c0cbdc;
+  font-size: 22px;
+}
+.crypt3d-float.fin {
+  font-size: 38px;
+}
+@media (prefers-reduced-motion: reduce) {
+  #ui .crypt3d-hp-row.hit,
+  .crypt3d-hp-row:has(.crypt3d-hp.low) .crypt3d-hp-heart,
+  .crypt3d-xp {
+    animation: none;
+  }
+}
+/* The arrival line stays one line, its '+' (more behind a tap) with it. */
+#ui .crypt3d-floor-head {
+  white-space: nowrap;
 }
