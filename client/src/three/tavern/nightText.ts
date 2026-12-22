@@ -89,6 +89,7 @@ export function whyRefillText(fix: 'refill_taps' | 'refill_stash', moved: number
 
 /** The card's closing line: how the night ended. */
 export function nightEndText(card: NightCard): string {
+  if (card.ended === 'done' && card.served === 0) return `The night is over after ${clockText(card.playedMs)}.`;
   if (card.ended === 'done') return `A fine night! ${clockText(card.playedMs)} of rush.`;
   if (card.ended === 'closed') return `The sign went to SHUT: the night ended early after ${clockText(card.playedMs)}.`;
   return `You left the tavern: the night ended early after ${clockText(card.playedMs)}.`;

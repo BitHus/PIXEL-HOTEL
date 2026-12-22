@@ -51,6 +51,7 @@ import { MARK_NEAR_PX } from '../core/worldMarks.ts';
 import { WorldMarks3d, type MarkSpot } from '../core/worldMarks3d.ts';
 import { catchInSight } from './catchGlance.ts';
 import { GuestViews3d, tableMapSpot } from './guests3d.ts';
+import { guestLook3dOf } from './regularLook3d.ts';
 import { LivingTables3d } from './livingTables3d.ts';
 import { setupCasks3d } from './casks3d.ts';
 import { createPour3d } from './pour3d.ts';
@@ -337,6 +338,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   const menuIds = () => menuRows.filter(r => r.on && r.stock > 0).map(r => r.id);
   const night = setupNight3d(h.ui, { api, store, panels: h.panels, toast, room, scene: h.scene, menuIds,
     planGuest: () => regulars.nightPlan(), openRegulars: (id, button) => panels.openRegulars(id, button),
+    guestLook: (g) => guestLook3dOf(g, guests.winter),
     bagChanged: () => h.bagChanged?.(), setChip: (ms, last, rush) => h.nightChip?.(ms, last, rush) });
   // K1 slice 4 THE RENOWN LADDER: the renown row in the bar's Menu panel, the Renown panel and the rank-up toast with Collect.
   const renown = setupRenown3d(h.ui, { api, store, panels: h.panels, toast, bagChanged: () => h.bagChanged?.(),

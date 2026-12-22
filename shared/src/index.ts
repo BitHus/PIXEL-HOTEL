@@ -157,6 +157,7 @@ export * from './tavernNight.ts';
 export * from './tavernRush.ts';
 export * from './tavernLayout.ts';
 export * from './tavernNightWhy.ts';
+export * from './nightGuest.ts';
 export * from './houseCheer.ts';
 export * from './packedHouse.ts';
 export * from './houseView.ts';
