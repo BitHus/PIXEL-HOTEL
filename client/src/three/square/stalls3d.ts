@@ -12,7 +12,7 @@ import { Character } from '../character.ts';
 import { YAW } from '../core/facing.ts';
 import { box, cyl, hex, U } from '../kit.ts';
 import { sellerLook } from './townDress3d.ts';
-import { bake, bakedGlow, bakedSolid, freeTemplate } from './squareBake.ts';
+import { bake, bakeHide, bakedGlow, bakedSolid, freeTemplate } from './squareBake.ts';
 import { cullDolls } from './squareQuadrants.ts';
 import { townCull } from './squareCull.ts';
 import { mergeDollShadows } from './dollShadows3d.ts';
@@ -20,8 +20,9 @@ import { stallFinial } from './stallFinial3d.ts';
 import { festivalSignPose } from './squareFestival3d.ts';
 import { stallShelf } from './stallGoods3d.ts';
 import { stallWares } from './stallWares3d.ts';
-import { APRON_DROP, AWNING_BACK, AWNING_EDGE, AWNING_FRONT } from './stallAwning3d.ts';
-import { booth, BOOTHS, COUNTER_H, PLAIN_BOOTH, roofBackY, SELLER_STEP, SELLER_Z, SMALL_SIGN } from './stallBooths3d.ts';
+import { AWNING_BACK, AWNING_EDGE, AWNING_FRONT, type AwningShape } from './stallAwning3d.ts';
+import { booth, BOOTHS, COUNTER_H, PLAIN_BOOTH, SELLER_STEP, SELLER_Z, SMALL_SIGN } from './stallBooths3d.ts';
+import { roofLook, type RoofKind } from './stallRoofs3d.ts';
 import { stallRug, stallYardClutter } from './stallClutter3d.ts';
 import { plate, tavernBoardPose } from './townHouses3d.ts';
 import { BADGE_H, BADGE_W, stallBadge } from './stallEmblems.ts';
@@ -44,10 +45,18 @@ export interface Stalls3d {
   dispose(): void;
 }
 
+/** Midwinter: a narrow rim of snow on a stall's own roof (its underside is never seen). */
+function roofSnow(t: THREE.Object3D, roof: RoofKind, shape: AwningShape): void {
+  const g = new THREE.Group();
+  roofLook(roof, shape).snow(g);
+  t.add(bakeHide(g, 'down'));
+}
+
 /** A "setting up" stall: the frame, a cloth over the counter, crates stacked in front of the shelf, a rolled-up awning. */
-function coveredTemplate(): THREE.Group {
+function coveredTemplate(snow: boolean): THREE.Group {
   const t = new THREE.Group();
   booth(t, PLAIN_BOOTH, 'tan', true);
+  if (snow) roofSnow(t, 'awning', 'lean');
   box(t, STALL_W - 0.06, 0.06, 0.82, 'sand', STALL_W / 2, COUNTER_H, STALL_D - 0.5, 0.02);
   box(t, STALL_W - 0.02, 0.5, 0.04, 'sand', STALL_W / 2, COUNTER_H - 0.44, STALL_D - 0.1, 0);
   for (const [x, y] of [[0.7, 0], [1.25, 0], [0.98, 0.48]] as const) {
@@ -170,6 +179,7 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
   const hitMat = new THREE.MeshBasicMaterial({ visible: false });
   owned.push(hitMat);
   const isOpen = (s: StallDef): boolean => view.stalls.find((v) => v.id === s.id)?.open ?? false;
+  const snowy = view.festival?.snow ?? false;
   const glows: THREE.BufferGeometry[] = [];
   const sellers = new Map<StallId, Character>();
   const culled: THREE.Object3D[] = [];
@@ -179,7 +189,7 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
   // Covered stalls: one baked template, instanced.
   const closed = STALLS.filter((s) => !isOpen(s));
   if (closed.length > 0) {
-    const tpl = coveredTemplate();
+    const tpl = coveredTemplate(snowy);
     const b = bake(tpl);
     freeTemplate(tpl);
     if (b.solid) {
@@ -205,10 +215,14 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
     if (s.dress?.rug) stallRug(tpl, s.dress.rug as PaletteName);
     stallYardClutter(tpl, s);
     // 22 Dec: ONE counter layout for every stall (stallWares3d.ts): the range on the left cloth with a drop in the awning
-    // colour; a few plain goods on the low stock rack at the back. MARKET M1: the hero ware is the ROOF EMBLEM (stallFinial3d.ts).
-    stallShelf(tpl, s.id);
-    stallWares(tpl, s.id, s.awning as PaletteName);
+    // colour; the stall's own stock side at the back (stallGoods3d.ts). MARKET M1: the hero ware is the ROOF EMBLEM (stallFinial3d.ts).
+    // Goods under the roof: the camera is always above them, their undersides are never seen (dropped by the bake).
+    const goods = new THREE.Group();
+    stallShelf(goods, s.id);
+    stallWares(goods, s.id, s.awning as PaletteName);
+    tpl.add(bakeHide(goods, 'down'));
     stallFinial(tpl, s.id);
+    if (snowy) roofSnow(tpl, (BOOTHS[s.id] ?? PLAIN_BOOTH).roof, s.dress?.awning ?? 'lean');
     const b = bake(tpl);
     // BOX NPCS 9 DEC: one bake, every good always (the old far bake made goods pop in and out as you walked; the camera is orthographic,
     // so a stall far from you is no smaller on screen).
@@ -286,13 +300,13 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
   owned.push(atlas.tex, signMat);
   const planes: THREE.BufferGeometry[] = [];
   // MARKET M1 SMALL SIGNS: per stall the sign under its iron arm, square to the counter (two faces: you read it walking along the row from
-  // either end), and the badge on the awning's front apron and on its back apron (two more planes). Four planes a stall, one draw call.
+  // either end), and the badge on the roof's front and back edge (stallRoofs3d.ts says where; two more planes). Four planes a stall, one draw call.
   STALLS.forEach((s, i) => {
     const r = atlas.plaque[i]!;
     const p = at(s);
     const open = isOpen(s);
     const b = open ? (BOOTHS[s.id] ?? PLAIN_BOOTH) : PLAIN_BOOTH;
-    const backY = roofBackY(b, open ? (s.dress?.awning ?? 'lean') : 'lean');
+    const { front, back } = roofLook(b.roof, open ? (s.dress?.awning ?? 'lean') : 'lean');
     const add = (w: number, h: number, yaw: number, x: number, y: number, z: number): void => {
       const g = atlasPlane(w, h, r);
       g.rotateY(yaw);
@@ -300,8 +314,8 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
       planes.push(g);
     };
     for (const side of [1, -1]) add(SMALL_SIGN.w, SMALL_SIGN.h, (side * Math.PI) / 2, 0.14 + side * 0.012, SMALL_SIGN.y + SMALL_SIGN.h / 2, SMALL_SIGN.z);
-    add(APRON_BADGE.w, APRON_BADGE.h, 0, STALL_W / 2, AWNING_FRONT - 0.2, AWNING_EDGE + 0.14);
-    add(APRON_BADGE.w, APRON_BADGE.h, Math.PI, STALL_W / 2, backY - APRON_DROP / 2 - 0.04, -0.17);
+    add(APRON_BADGE.w, APRON_BADGE.h, 0, STALL_W / 2, front.y, front.z);
+    add(APRON_BADGE.w, APRON_BADGE.h, Math.PI, STALL_W / 2, back.y, back.z);
   });
   if (fest) {
     const pose = festivalSignPose(fest);

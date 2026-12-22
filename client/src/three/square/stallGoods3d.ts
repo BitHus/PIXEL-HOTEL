@@ -1,122 +1,210 @@
-// THE STALLS' BACK SHELF GOODS in 3D (docs/PLAN-CASTLE-SQUARE.md 1.2: "the prop says what it sells"): kit-built props that the stall bake
-// merges into the stall's ONE mesh (stalls3d.ts). 22 Dec: the COUNTER is laid out by stallWares3d.ts (the range left, the hero right); here
-// only what stands on the two shelf boards behind the seller and at the stall's foot, FEW and plain (the shelf is under the roof from the
-// first view; it shows when the camera turns). Local stall space: x 0..STALL_W across, z 0 (back shelf) .. STALL_D (counter front), y up.
-// Low poly on purpose (plain boxes, 6 to 8 sided cylinders, detail-0 balls): the whole square stays under its triangle budget. Original
-// shapes and Endesga 32 names only. No rules here.
-import type * as THREE from 'three';
+// THE STALLS' STOCK SIDE in 3D. MARKET M2 (22 Dec, vault 'Markt opnieuw' 3, column "achterkant"): after half a turn of the camera you stand
+// BEHIND the market, so every stall's back is a second shop window of its own trade: seed sacks with a ribbon per kind, planks on sawhorses,
+// casks beside the vat, rough blocks as a stair, a clothes rail, a woodpile and a shield, the curio wagon's ledge of oddments, a heap of
+// parcels, a net with floats over kegs, copper pots on a rail, a row of cloth bolts. It took the place of the one shared stock rack (that
+// stays for a stall that is setting up: stallBooths3d.ts). LOW on purpose: at most about 1.2 high, so you look over it at the seller's back,
+// the counter and the pale roof lining. Local stall space: x 0..STALL_W, z about -0.2 .. SHELF_FRONT, y up; it never reaches into the
+// seller's gap. Few triangles (plain boxes, 6-sided cylinders); baked into the stall's ONE mesh: no draw call. Original shapes, Endesga 32
+// names only. No rules here.
+import * as THREE from 'three';
 import type { PaletteName, StallId } from '@pixel-hotel/shared';
-import { ball, box, cyl, mat } from '../kit.ts';
-import { cube, parcel } from './stallWares3d.ts';
-import { STOCK_BOARDS } from './stallBooths3d.ts';
+import { ball, box as roundBox, cyl, mat } from '../kit.ts';
+import { rock } from './stallRoofs3d.ts';
+import { parcel } from './stallWares3d.ts';
+import { disc, plate, poly, tint, tube, type Tone } from './townPieces3d.ts';
 
 type T = THREE.Object3D;
-/** The two shelf boards (their top faces) and the shelf's middle (z). */
-const SHELF = STOCK_BOARDS;
-const SZ = 0.26;
+const box = (p: T, w: number, h: number, d: number, c: Tone, x: number, y: number, z: number): THREE.Mesh => roundBox(p, w, h, d, c, x, y, z, 0);
+/** The stock side's middle, front to back. */
+const SZ = 0.12;
 
-/** A small barrel: an oak body and two iron hoops. */
-function barrel(t: T, x: number, y: number, z: number, r: number, h: number, wood: PaletteName = 'oak'): void {
-  cyl(t, r, r, h, wood, x, y, z, 8);
-  for (const k of [0.2, 0.8]) cyl(t, r * 1.04, r * 1.04, 0.04, 'steel', x, y + h * k - 0.02, z, 8);
+/** A cylinder lying along x or z (its middle at x, y, z). */
+function lying(t: T, r: number, len: number, c: Tone, x: number, y: number, z: number, along: 'x' | 'z', sides = 6): THREE.Mesh {
+  const m = cyl(t, r, r, len, c, 0, 0, 0, sides);
+  if (along === 'x') m.rotation.z = Math.PI / 2;
+  else m.rotation.x = Math.PI / 2;
+  m.position.set(x, y, z);
+  return m;
+}
+/** A cask standing up: an oak body, two iron hoops. */
+function cask(t: T, x: number, y: number, z: number, r: number, h: number, wood: PaletteName = 'oak'): void {
+  cyl(t, r, r * 0.92, h, wood, x, y, z, 8);
+  for (const k of [0.16, 0.74]) tube(t, r * 1.03, r * 1.03, h * 0.11, 'dusk', x, y + h * k, z, 8);
 }
 
-const SHELVES: Record<StallId, (t: T) => void> = {
-  /** The Seed Barrow: turnips and potatoes in a row, a bundle of carrots. */
+const STOCK: Record<StallId, (t: T) => void> = {
+  /** The Seed Barrow: two rows of fat seed sacks, each kind with its own ribbon. */
   seed_barrow(t) {
-    for (let i = 0; i < 3; i++) ball(t, 0.11, i % 2 ? 'cream' : 'rose', 0.4 + i * 0.5, SHELF[1] + 0.06, SZ - 0.02, 0);
-    for (let i = 0; i < 3; i++) ball(t, 0.1, i % 3 ? 'tan' : 'clay', 1.65 + i * 0.4, SHELF[1] + 0.05, SZ - 0.02, 0);
-    for (let i = 0; i < 3; i++) cyl(t, 0.06, 0.01, 0.36, 'orange', 0.5 + i * 0.16, SHELF[0] + 0.01, SZ + 0.02, 5).rotation.z = Math.PI / 2;
-  },
-  /** Plank & Peg: planks on the shelf, a saw and a mallet. */
-  plank_peg(t) {
-    for (let i = 0; i < 4; i++) box(t, 1.1, 0.05, 0.16, i % 2 ? 'oak' : 'tan', 0.85, SHELF[1] + 0.01 + i * 0.05, SZ, 0);
-    box(t, 0.6, 0.16, 0.02, 'silver', 2.05, SHELF[1] + 0.14, SZ - 0.02, 0);
-    box(t, 0.18, 0.12, 0.04, 'walnut', 2.4, SHELF[1] + 0.16, SZ - 0.02, 0);
-    box(t, 0.05, 0.36, 0.04, 'walnut', 1.7, SHELF[0] - 0.01, SZ - 0.02, 0);
-    box(t, 0.18, 0.12, 0.1, 'oak', 1.7, SHELF[0] + 0.29, SZ - 0.02, 0);
-  },
-  /** Hoop & Stave: staves and hoops on the lower board, two little casks above. */
-  hoop_stave(t) {
-    for (let i = 0; i < 5; i++) box(t, 0.09, 0.42, 0.05, i % 2 ? 'oak' : 'tan', 0.32 + i * 0.12, SHELF[0], SZ, 0);
-    for (let i = 0; i < 3; i++) cyl(t, 0.17 - i * 0.02, 0.17 - i * 0.02, 0.03, 'steel', 1.55 + i * 0.36, SHELF[0], SZ, 8);
-    for (let i = 0; i < 2; i++) barrel(t, 0.55 + i * 0.8, SHELF[1], SZ, 0.13, 0.26, i === 1 ? 'tan' : 'oak');
-    box(t, 0.5, 0.12, 0.1, 'oak', 2.3, SHELF[1], SZ, 0);
-  },
-  /** Chip & Chisel: little stacks of real block cubes, a mallet and a chisel. */
-  chip_chisel(t) {
-    const stack = (x: number, y: number, tones: readonly (readonly [PaletteName, PaletteName])[]): void => {
-      tones.forEach(([side, top], i) => cube(t, 0.17, side, top, x + (i === 1 ? 0.19 : 0), y + (i === 2 ? 0.17 : 0), SZ - 0.02));
+    const ribbons: PaletteName[] = ['orchid', 'orange', 'lime', 'red', 'butter', 'sky', 'rose'];
+    const sack = (x: number, y: number, k: number, s: number): void => {
+      cyl(t, 0.2 * s, 0.27 * s, 0.42 * s, k % 2 ? 'sand' : 'tan', x, y, SZ + (k % 2) * 0.05, 7);
+      tube(t, 0.17 * s, 0.215 * s, 0.09 * s, ribbons[k]!, x, y + 0.4 * s, SZ + (k % 2) * 0.05, 7);
+      cyl(t, 0.2 * s, 0.1 * s, 0.12 * s, k % 2 ? 'sand' : 'tan', x, y + 0.48 * s, SZ + (k % 2) * 0.05, 7);
     };
-    stack(0.36, SHELF[0], [['oak', 'tan'], ['walnut', 'oak'], ['tan', 'sand']]);
-    stack(1.12, SHELF[0], [['slate', 'steel'], ['steel', 'silver']]);
-    stack(0.36, SHELF[1], [['rust', 'clay'], ['clay', 'sand'], ['crimson', 'red']]);
-    stack(1.12, SHELF[1], [['cream', 'white'], ['silver', 'white']]);
-    box(t, 0.22, 0.12, 0.12, 'oak', 2.25, SHELF[0], SZ, 0);
-    box(t, 0.04, 0.04, 0.3, 'walnut', 2.25, SHELF[0] + 0.04, SZ + 0.16, 0);
-    box(t, 0.24, 0.03, 0.04, 'silver', 2.55, SHELF[0], SZ, 0);
+    for (let i = 0; i < 4; i++) sack(0.52 + i * 0.6, 0, i, 1.05);
+    for (let i = 0; i < 3; i++) sack(0.82 + i * 0.6, 0.52, i + 4, 0.9);
   },
-  /** The Loose Thread: cloth bolts lying down, balls of wool, a hood on a peg. */
+  /** Plank & Peg: a stack of planks on two sawhorses, a saw stuck in the top one, a coil of pegs. */
+  plank_peg(t) {
+    for (const x of [0.62, 1.72]) {
+      box(t, 0.1, 0.1, 0.5, 'walnut', x, 0.46, SZ);
+      for (const s of [-1, 1]) box(t, 0.08, 0.5, 0.07, 'walnut', x, 0, SZ + s * 0.2).rotation.x = s * -0.22;
+    }
+    const tones: Tone[] = ['tan', 'sand', 'oak', 'tan', 'sand'];
+    tones.forEach((c, i) => box(t, 1.76 - (i % 3) * 0.16, 0.075, 0.44 - (i % 2) * 0.06, c, 1.16 + ((i % 3) - 1) * 0.07, 0.56 + i * 0.08, SZ));
+    const saw = box(t, 0.62, 0.17, 0.02, 'silver', 1.0, 0.98, SZ);
+    saw.rotation.z = 0.22;
+    box(t, 0.14, 0.2, 0.05, 'crimson', 1.36, 1.05, SZ).rotation.z = 0.22;
+    cyl(t, 0.18, 0.14, 0.3, 'tan', 2.62, 0, SZ + 0.05, 7);
+    for (let i = 0; i < 4; i++) box(t, 0.05, 0.26, 0.05, i % 2 ? 'sand' : 'crimson', 2.54 + (i % 2) * 0.13, 0.22, SZ + Math.floor(i / 2) * 0.12, );
+  },
+  /** Hoop & Stave: casks on both sides of the vat, a bundle of new staves. */
+  hoop_stave(t) {
+    cask(t, 0.38, 0, 0.2, 0.27, 0.62);
+    cask(t, 0.36, 0.62, 0.2, 0.2, 0.44, 'tan');
+    cask(t, 2.62, 0, 0.2, 0.29, 0.7, 'tan');
+    for (let i = 0; i < 4; i++) box(t, 0.1, 1.1 - (i % 2) * 0.12, 0.04, i % 2 ? 'sand' : 'oak', 2.42 + i * 0.12, 0, 0.62 + (i % 2) * 0.05);
+    tube(t, 0.3, 0.3, 0.06, 'orange', 2.62, 0.72, 0.2, 8);
+  },
+  /** Chip & Chisel: rough blocks in three sizes as a stair, a mallet and a chisel on the top one. */
+  chip_chisel(t) {
+    const r = (x: number, w: number, h: number, side: Tone, top: Tone): void => rock(t, [[x - w / 2, SZ - 0.24], [x + w / 2 - 0.03, SZ - 0.2], [x + w / 2, SZ + 0.25], [x - w / 2 + 0.04, SZ + 0.22]], 0, h, 0.07, side, top);
+    r(0.86, 0.52, 0.36, 'rust', 'clay');
+    r(1.4, 0.54, 0.62, 'steel', 'silver');
+    r(1.95, 0.54, 0.92, 'silver', 'white');
+    r(2.38, 0.3, 0.26, 'tan', 'sand');
+    box(t, 0.32, 0.17, 0.17, 'oak', 1.9, 0.92, SZ + 0.02);
+    box(t, 0.05, 0.05, 0.34, 'tan', 1.9, 0.98, SZ - 0.18);
+    lying(t, 0.03, 0.34, 'dusk', 1.4, 0.66, SZ, 'x', 5);
+    lying(t, 0.045, 0.14, 'crimson', 1.18, 0.66, SZ, 'x', 5);
+  },
+  /** The Loose Thread: four tunics on a clothes rail, round hat boxes under it. */
   loose_thread(t) {
-    (['plum', 'sky', 'butter'] as const).forEach((c, i) => {
-      const b = cyl(t, 0.09, 0.09, 0.5, c, 0, 0, 0, 6);
-      b.rotation.z = Math.PI / 2;
-      b.position.set(0.55 + i * 0.72, SHELF[0] + 0.09, SZ);
+    for (const x of [0.62, 2.38]) {
+      box(t, 0.07, 1.26, 0.07, 'walnut', x, 0, SZ);
+      box(t, 0.09, 0.06, 0.46, 'walnut', x, 0, SZ);
+    }
+    box(t, 1.9, 0.06, 0.06, 'walnut', 1.5, 1.22, SZ);
+    (['crimson', 'sky', 'butter', 'forest'] as const).forEach((c, i) => {
+      const x = 0.88 + i * 0.41;
+      box(t, 0.04, 0.09, 0.03, 'dusk', x, 1.13, SZ);
+      box(t, 0.27, 0.52, 0.1, c, x, 0.62, SZ);
+      box(t, 0.4, 0.15, 0.09, c, x, 0.98, SZ);
+      box(t, 0.285, 0.06, 0.11, 'cream', x, 0.74, SZ);
     });
-    (['rose', 'lime', 'gold', 'cream'] as const).forEach((c, i) => ball(t, 0.09, c, 0.45 + i * 0.6, SHELF[1] + 0.09, SZ, 0));
-    ball(t, 0.13, 'forest', 2.45, SHELF[1] + 0.13, 0.24, 0);
+    (['orchid', 'cream', 'gold'] as const).forEach((c, i) => {
+      cyl(t, 0.21, 0.21, 0.2, c, 0.95 + i * 0.52, 0, SZ, 8);
+      cyl(t, 0.225, 0.225, 0.06, 'plum', 0.95 + i * 0.52, 0.2, SZ, 8);
+    });
   },
-  /** The Square Anvil: a pickaxe head, tongs, a shield on the back. */
+  /** The Square Anvil: a woodpile against the brick, a round shield, tongs. */
   square_anvil(t) {
-    box(t, 0.5, 0.07, 0.07, 'steel', 1.5, SHELF[0] + 0.02, SZ, 0);
-    box(t, 0.05, 0.05, 0.3, 'walnut', 1.5, SHELF[0] + 0.02, SZ + 0.14, 0);
-    for (const dx of [0, 0.08]) box(t, 0.04, 0.34, 0.04, 'outline', 2.2 + dx, SHELF[1], SZ - 0.02, 0);
-    const shield = cyl(t, 0.2, 0.2, 0.05, 'navy', 0, 0, 0, 7);
-    shield.rotation.x = Math.PI / 2;
-    shield.position.set(1.5, SHELF[1] + 0.22, SZ - 0.04);
-    ball(t, 0.06, 'gold', 1.5, SHELF[1] + 0.22, SZ, 0);
+    const r = 0.13;
+    for (let row = 0; row < 3; row++)
+      for (let i = 0; i < 5 - row; i++) {
+        const x = 1.12 + i * 0.265 + row * 0.13;
+        const y = r + row * 0.225;
+        lying(t, r, 0.5, 'walnut', x, y, SZ, 'z');
+        disc(t, r * 0.8, (i + row) % 2 ? 'tan' : 'sand', x, y, SZ - 0.256, 6).rotation.y = Math.PI;
+      }
+    const shield = cyl(t, 0.3, 0.3, 0.06, 'navy', 0, 0, 0, 8);
+    shield.rotation.x = Math.PI / 2 - 0.2;
+    shield.position.set(2.66, 0.32, -0.06);
+    const rim = cyl(t, 0.35, 0.35, 0.04, 'steel', 0, 0, 0, 8);
+    rim.rotation.x = Math.PI / 2 - 0.2;
+    rim.position.set(2.66, 0.32, -0.03);
+    ball(t, 0.09, 'gold', 2.66, 0.33, -0.1, 0);
   },
-  /** The Odd Shelf: jars of oddments, a stuffed owl, old books and a candle, a small chest at the foot. */
+  /** The Odd Shelf: the ledge under the wagon's open flap: jars, a stuffed owl, a skull of a lizard, books and a candle, a globe. */
   odd_shelf(t) {
-    (['green', 'orchid', 'orange'] as const).forEach((c, i) => {
-      cyl(t, 0.09, 0.09, 0.18, c, 0.42 + i * 0.36, SHELF[0], SZ, 6);
-      cyl(t, 0.065, 0.065, 0.03, 'walnut', 0.42 + i * 0.36, SHELF[0] + 0.18, SZ, 6);
+    box(t, 2.9, 0.06, 0.36, 'oak', 1.5, 0.92, 0.04);
+    const y = 0.98;
+    (['lime', 'orchid', 'orange'] as const).forEach((c, i) => {
+      cyl(t, 0.09, 0.1, 0.2 + (i % 2) * 0.08, c, 0.32 + i * 0.25, y, 0.03, 6);
+      cyl(t, 0.07, 0.07, 0.04, 'walnut', 0.32 + i * 0.25, y + 0.2 + (i % 2) * 0.08, 0.03, 6);
     });
-    ball(t, 0.12, 'tan', 2.3, SHELF[0] + 0.12, SZ, 0);
-    ball(t, 0.08, 'sand', 2.3, SHELF[0] + 0.28, SZ, 0);
-    for (const x of [2.26, 2.34]) box(t, 0.035, 0.035, 0.02, 'gold', x, SHELF[0] + 0.28, SZ + 0.075, 0);
-    for (let i = 0; i < 3; i++) box(t, 0.3, 0.06, 0.2, (['crimson', 'navy', 'green'] as const)[i]!, 0.7, SHELF[1] + i * 0.06, SZ, 0);
-    cyl(t, 0.04, 0.04, 0.16, 'cream', 1.6, SHELF[1], SZ, 6);
-    ball(t, 0.03, mat('gold', 1.6), 1.6, SHELF[1] + 0.2, SZ, 0);
+    // The owl looks out at the back.
+    cyl(t, 0.1, 0.14, 0.28, 'tan', 1.2, y, 0.03, 6);
+    box(t, 0.22, 0.17, 0.18, 'sand', 1.2, y + 0.26, 0.03);
+    for (const s of [-1, 1]) {
+      plate(t, 0.075, 0.075, 'gold', 1.2 + s * 0.055, y + 0.31, -0.063).rotation.y = Math.PI;
+      box(t, 0.05, 0.07, 0.05, 'tan', 1.2 + s * 0.08, y + 0.42, 0.03);
+    }
+    (['crimson', 'navy', 'green'] as const).forEach((c, i) => box(t, 0.36 - i * 0.04, 0.07, 0.24, c, 1.78, y + i * 0.07, 0.03));
+    cyl(t, 0.04, 0.05, 0.14, 'cream', 1.78, y + 0.21, 0.03, 5);
+    ball(t, 0.04, mat('gold', 1.6), 1.78, y + 0.4, 0.03, 0);
+    cyl(t, 0.05, 0.12, 0.1, 'walnut', 2.45, y, 0.03, 6);
+    ball(t, 0.16, 'sky', 2.45, y + 0.25, 0.03, 0);
+    tube(t, 0.185, 0.185, 0.03, 'gold', 2.45, y + 0.235, 0.03, 8);
   },
-  /** The Parcel Counter: brown-paper parcels on the shelf, a hanging scale. */
+  /** The Parcel Counter: a heap of parcels in three sizes. */
   parcel_counter(t) {
-    (['tan', 'sand', 'clay'] as const).forEach((c, i) => parcel(t, 0.36, 0.2, 0.26, c, i === 1 ? 'rust' : 'cream', 0.5 + i * 0.62, SHELF[0], SZ));
-    parcel(t, 0.3, 0.16, 0.22, 'sand', 'rust', 0.8, SHELF[1], SZ);
-    box(t, 0.04, 0.36, 0.04, 'outline', 2.5, SHELF[1], SZ - 0.04, 0);
-    box(t, 0.4, 0.03, 0.03, 'gold', 2.5, SHELF[1] + 0.34, SZ - 0.04, 0);
-    for (const x of [2.32, 2.68]) cyl(t, 0.08, 0.06, 0.03, 'gold', x, SHELF[1] + 0.12, SZ - 0.02, 6);
+    parcel(t, 0.62, 0.44, 0.44, 'tan', 'crimson', 0.56, 0, SZ);
+    parcel(t, 0.5, 0.36, 0.44, 'sand', 'navy', 1.18, 0, SZ);
+    parcel(t, 0.66, 0.4, 0.46, 'clay', 'cream', 1.84, 0, SZ);
+    parcel(t, 0.42, 0.32, 0.4, 'tan', 'green', 2.46, 0, SZ);
+    parcel(t, 0.44, 0.32, 0.38, 'cream', 'crimson', 0.72, 0.44, SZ);
+    parcel(t, 0.54, 0.3, 0.38, 'gold', 'crimson', 1.62, 0.4, SZ);
+    parcel(t, 0.28, 0.24, 0.28, 'sky', 'cream', 1.56, 0.7, SZ);
   },
-  /** The Hook & Kettle: tankards in a row, a stack of plates, a cheese board. */
+  /** The Hook & Kettle: kegs and stools of the bar trade, and a net with floats drying from the boat's rail. */
   hook_kettle(t) {
-    for (let i = 0; i < 3; i++) cyl(t, 0.07, 0.06, 0.15, i % 2 ? 'tan' : 'cream', 0.45 + i * 0.3, SHELF[1], SZ, 6);
-    cyl(t, 0.14, 0.11, 0.1, 'cream', 2.2, SHELF[1], SZ, 7);
-    box(t, 0.44, 0.04, 0.24, 'sand', 0.7, SHELF[0], SZ, 0);
-    cyl(t, 0.11, 0.11, 0.09, 'butter', 0.7, SHELF[0] + 0.04, SZ, 6);
+    for (const x of [1.62, 2.28]) {
+      lying(t, 0.27, 0.56, 'oak', x, 0.34, SZ, 'z', 8);
+      for (const z of [-0.06, 0.28]) lying(t, 0.285, 0.05, 'dusk', x, 0.34, z, 'z', 8);
+      disc(t, 0.2, 'tan', x, 0.34, SZ - 0.286, 8).rotation.y = Math.PI;
+      box(t, 0.07, 0.07, 0.12, 'gold', x, 0.22, SZ - 0.34);
+    }
+    box(t, 1.4, 0.08, 0.1, 'walnut', 1.95, 0, SZ - 0.18);
+    box(t, 1.4, 0.08, 0.1, 'walnut', 1.95, 0, SZ + 0.18);
+    // Three tankards on the kegs.
+    for (let i = 0; i < 3; i++) {
+      tube(t, 0.085, 0.075, 0.18, i % 2 ? 'silver' : 'tan', 1.6 + i * 0.34, 0.6 - (i === 1 ? 0.13 : 0), SZ, 6);
+      cyl(t, 0.095, 0.09, 0.06, 'white', 1.6 + i * 0.34, 0.77 - (i === 1 ? 0.13 : 0), SZ, 6);
+    }
+    // The net: a sagging sheet of thin ropes from the rail to the ground, a row of floats along its foot.
+    const at = (u: number, v: number): [number, number, number] => [0.24 + u * 0.96, 2.2 - v * 1.75 - Math.sin(u * Math.PI) * (1 - v) * 0.16, -0.15 - Math.sin(v * Math.PI) * 0.09];
+    const rope = (a: [number, number, number], b: [number, number, number], flat: boolean): void => {
+      const d = 0.018;
+      const pts: [number, number, number][] = flat ? [[a[0], a[1] - d, a[2]], [b[0], b[1] - d, b[2]], [b[0], b[1] + d, b[2]], [a[0], a[1] + d, a[2]]] : [[a[0] - d, a[1], a[2]], [a[0] + d, a[1], a[2]], [b[0] + d, b[1], b[2]], [b[0] - d, b[1], b[2]]];
+      poly(t, 'cream', pts, [0, 0, -1]);
+      poly(t, 'sand', pts, [0, 0, 1]);
+    };
+    for (let i = 0; i <= 4; i++) for (let k = 0; k < 2; k++) rope(at(i / 4, k / 2), at(i / 4, (k + 1) / 2), false);
+    for (let k = 1; k <= 5; k++) rope(at(0, k / 5), at(1, k / 5), true);
+    for (let i = 0; i < 4; i++) {
+      const p = at((i + 0.5) / 4, 1);
+      ball(t, 0.1, i % 2 ? 'white' : 'red', p[0], p[1] - 0.03, p[2], 0);
+    }
   },
-  /** The Tinker's Rack: clay pots and a spice rack. */
+  /** The Tinker's Rack: copper pots and a pan on a rail between the rack's back posts, an open tool chest. */
   tinker_rack(t) {
-    for (let i = 0; i < 3; i++) cyl(t, 0.08, 0.11, 0.2, i % 2 ? 'clay' : 'rust', 0.45 + i * 0.34, SHELF[0], SZ, 6);
-    box(t, 0.5, 0.2, 0.08, 'walnut', 2.2, SHELF[1], SZ - 0.04, 0);
-    (['red', 'lime', 'butter'] as const).forEach((c, i) => box(t, 0.1, 0.12, 0.08, c, 2.05 + i * 0.15, SHELF[1] + 0.04, SZ + 0.03, 0));
+    box(t, 1.5, 0.06, 0.06, 'dusk', 1.5, 1.14, 0.06);
+    ([[0.98, 0.14, 'rust'], [1.32, 0.11, 'clay'], [2.02, 0.15, 'rust']] as const).forEach(([x, r, c]) => {
+      box(t, 0.03, 0.12, 0.03, 'dusk', x, 1.03, 0.06);
+      cyl(t, r, r * 0.8, r * 1.7, c, x, 1.04 - r * 1.7, 0.06, 7);
+      tube(t, r * 1.08, r * 1.08, 0.04, 'gold', x, 1.0, 0.06, 7);
+    });
+    lying(t, 0.15, 0.05, 'dusk', 1.68, 0.76, 0.06, 'z', 8);
+    box(t, 0.05, 0.26, 0.04, 'walnut', 1.68, 0.9, 0.06);
+    box(t, 1.1, 0.34, 0.4, tint('rust', 'walnut', 0.45), 1.5, 0, 0.14);
+    box(t, 1.0, 0.03, 0.3, 'night', 1.5, 0.33, 0.14);
+    for (const x of [1.05, 1.95]) box(t, 0.07, 0.36, 0.42, 'gold', x, 0, 0.14);
+    for (let i = 0; i < 3; i++) box(t, 0.06, 0.24, 0.06, (['crimson', 'silver', 'butter'] as const)[i]!, 1.28 + i * 0.22, 0.3, 0.14).rotation.z = (i - 1) * 0.3;
+    cask(t, 0.4, 0, 0.16, 0.2, 0.46, 'tan');
   },
-  /** Bolt & Bobbin: bolts of cloth standing on the shelf. */
+  /** Bolt & Bobbin: bolts of cloth standing in a trough under the rolled-up rug. */
   bolt_bobbin(t) {
-    (['rose', 'cream', 'sky', 'butter'] as const).forEach((c, i) => cyl(t, 0.08, 0.08, 0.4, c, 0.45 + i * 0.6, SHELF[0], SZ, 6));
+    box(t, 2.4, 0.2, 0.42, 'oak', 1.5, 0, SZ + 0.04);
+    (['sky', 'butter', 'crimson', 'cream', 'orchid', 'lime', 'orange'] as const).forEach((c, i) => {
+      const h = 0.72 + ((i * 3) % 4) * 0.07;
+      cyl(t, 0.13, 0.13, h, c, 0.5 + i * 0.335, 0.08, SZ + 0.04 + (i % 2) * 0.08, 7);
+      cyl(t, 0.05, 0.05, 0.06, 'tan', 0.5 + i * 0.335, 0.08 + h, SZ + 0.04 + (i % 2) * 0.08, 5);
+    });
   },
 };
 
-/** The back shelf goods of a stall. */
+/** The stock side of a stall (nothing for a stall the table does not know). */
 export function stallShelf(t: T, id: StallId): void {
-  SHELVES[id]?.(t);
+  STOCK[id]?.(t);
 }
