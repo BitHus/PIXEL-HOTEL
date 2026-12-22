@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BITE_DROP, bobberPose, NIBBLE_WOBBLE_MS, sagStep, waterRing, CATCH_LEAP_MS, fightLeapNow, LEAP_GAP_MS, LEAP_GLOW, leapArc, lineHum, lineSag, ROD_MAX, ROD_MIN, rodKick, rodLoad, springStep, thrashSplash, type RodSpring,
+  BITE_DROP, bobberPose, NIBBLE_WOBBLE_MS, sagStep, waterRing, CATCH_LEAP_MS, fightLeapNow, openingMove, OPENING_MS, LEAP_GAP_MS, LEAP_GLOW, leapArc, lineHum, lineSag, ROD_MAX, ROD_MIN, rodKick, rodLoad, springStep, thrashSplash, type RodSpring,
 } from './fishFeel.ts';
 
 const settle = (target: number, ms = 3000): RodSpring => {
@@ -117,6 +117,19 @@ describe('leaps', () => {
     expect(fightLeapNow('swim', 'burst', LEAP_GAP_MS - 1, 0.1)).toBe(false);
     expect(fightLeapNow('swim', 'burst', LEAP_GAP_MS, 0.99)).toBe(false);
     expect(fightLeapNow('swim', 'dive', LEAP_GAP_MS, 0)).toBe(false);
+  });
+  it('F4: each fight style opens in its own way, starts and ends at rest; a thing does nothing', () => {
+    const peak = (style: 'heavy' | 'dart' | 'dive', part: 'dip' | 'out' | 'side'): number => {
+      let m = 0;
+      for (let ms = 0; ms <= OPENING_MS; ms += 10) m = Math.max(m, Math.abs(openingMove(style, ms)[part]));
+      return m;
+    };
+    expect(peak('dive', 'dip')).toBeGreaterThan(0.3);
+    expect(peak('heavy', 'out')).toBeGreaterThan(0.4);
+    expect(peak('dart', 'side')).toBeGreaterThan(0.25);
+    expect(peak('dart', 'dip') + peak('dive', 'side') + peak('heavy', 'side')).toBe(0);
+    expect(openingMove('dive', OPENING_MS)).toEqual({ dip: 0, out: 0, side: 0 });
+    expect(openingMove(undefined, 300)).toEqual({ dip: 0, out: 0, side: 0 });
   });
   it('rare things look rare: longer hang time and a stronger glow per rank', () => {
     const ranks = ['common', 'rare', 'ultra_rare', 'legendary'] as const;

@@ -3,7 +3,7 @@ import { BUILD_CELL, LAKE_CELL, LAKE_LEVELS, LAKE_PIER, LAKE_POND_DECOR, LAKE_TR
 import { doorPoint, doorReachesMiddle, roomBlockers } from './furniture.ts';
 import { fixedBlockers } from './farmLayout.ts';
 import {
-  bobberPoint, castSpots, clearOfPier, cellCorners, distToWater, isPierCell, isWater, isWaterCell, lakeBlockers, LAKE_COLS, LAKE_ROWS, nearestCastSpot, nearestWaterPoint,
+  bobberPoint, castSpots, dragRoom, lineClearOfPier, clearOfPier, cellCorners, distToWater, isPierCell, isWater, isWaterCell, lakeBlockers, LAKE_COLS, LAKE_ROWS, nearestCastSpot, nearestWaterPoint,
   treeAt, treeRect, treeStand, TREE_COUNT, waterRects,
 } from './lakeLayout.ts';
 import { buildNavGrid, cellAt, findPath, isCellFree, pathCosts } from './nav.ts';
@@ -240,6 +240,34 @@ describe('casting (A3: the nearest spot by path, never round the pond)', () => {
     expect(checked).toBeGreaterThan(20);
     // Far from the pier nothing moves.
     expect(clearOfPier({ x: 100, y: 100 }, { x: 480, y: 100 })).toEqual({ x: 480, y: 100 });
+  });
+
+  it('F3: from every shore and pier spot to every water cell the line never crosses the pier, and the bobber lies in the water off the feet', () => {
+    const spots = castSpots(grid);
+    let moved = 0;
+    for (const stand of spots) {
+      for (let r = 0; r < LAKE_ROWS; r++) {
+        for (let c = 0; c < LAKE_COLS; c++) {
+          const tap = { x: c * 32 + 16, y: r * 32 + 16 };
+          if (!isWater(tap)) continue;
+          const spot = nearestCastSpot(grid, stand, tap)!;
+          const b = bobberPoint(spot, tap);
+          const at = `${stand.x},${stand.y} -> ${tap.x},${tap.y}: from ${spot.x},${spot.y} to ${b.x},${b.y}`;
+          expect(lineClearOfPier(spot, b), at).toBe(true);
+          expect(isWater(b), at).toBe(true);
+          expect(Math.hypot(b.x - spot.x, b.y - spot.y), at).toBeGreaterThanOrEqual(CAST_MIN_PX - PIER_CLEAR_PX - 0.001);
+          expect(walkPx(stand, spot), at).toBeLessThanOrEqual(2 * 32 * Math.SQRT2 + 0.02);
+          if (Math.hypot(b.x - tap.x, b.y - tap.y) > 1) moved++;
+        }
+      }
+    }
+    expect(moved).toBeGreaterThan(0);
+  });
+
+  it('F3: a fish drags the bobber only over open water, never into the pier', () => {
+    const p = { x: 272, y: LAKE_PIER.y + LAKE_PIER.h + PIER_CLEAR_PX };
+    expect(dragRoom(p, { x: 0, y: -1 }, 22)).toBeLessThanOrEqual(PIER_CLEAR_PX / 2);
+    expect(dragRoom({ x: 432, y: 176 }, { x: 0, y: 1 }, 22)).toBe(22);
   });
 
   it('the lakeside takes no furniture (not buildable in v1) and cannot be upgraded or restyled', () => {

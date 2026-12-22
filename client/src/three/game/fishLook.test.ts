@@ -90,7 +90,8 @@ describe('D3 FISH FIGHT STYLES (look)', () => {
     expect(LET_GO_NOTE.length).toBeLessThan(24);
   });
   it('the reel note names the style in a few words (no text walls)', () => {
-    expect(reelNote('common', 1, 'heavy')).toBe(STYLE_NOTE.heavy);
+    expect(reelNote('common', 1, 'heavy')).toBe(''); // F4: read it in the water
+    expect(reelNote('rare', 1, 'heavy')).toBe(STYLE_NOTE.heavy);
     expect(reelNote('rare', 1, 'dart')).toBe(STYLE_NOTE.dart);
     expect(reelNote('ultra_rare', 1, 'dive')).toBe('A rare one! A diver.');
     expect(reelNote('legendary', 1, 'dive')).toMatch(/huge/);

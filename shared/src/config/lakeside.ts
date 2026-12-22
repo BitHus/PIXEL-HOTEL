@@ -72,6 +72,13 @@ export const CAST_AIM_WEIGHT = 0.5;
 export const CAST_MIN_PX = 80;
 /** FIXLIST FI-4: the bobber lands at least this far from the pier's edge (its posts stand on the edge), px. Look only: no catch odds or timing. */
 export const PIER_CLEAR_PX = 16;
+/** F3 (22 Dec) THE LINE NEVER CROSSES THE PIER: a shore cast passes the planks at least this far off, px (a hair of air beside the edge). */
+export const LINE_PIER_PAD_PX = 2;
+/** F3: a cast FROM the pier runs over the planks for at most this many px (from the middle of a cell straight or slanted off its edge). */
+export const LINE_OVER_PIER_PX = 24;
+/** F3: to get a clear line the avatar walks at most this much farther than to the nearest cast spot, px (two cells slanted); is there no clear
+ *  spot that near, the bobber lands on the avatar's own side of the pier. */
+export const CAST_CLEAR_WALK_PX = 64 * Math.SQRT2;
 /** The fishing session runs in fixed ticks, like the dungeon, ms (finer than the dungeon's 100: the reel is a moving bar). */
 export const FISH_TICK_MS = 50;
 /** The bobber floats this long before a bite (random between), ms. */
@@ -114,7 +121,8 @@ export const FISH_BOX_BASE = 26;
  * Common: slow, calm, long pauses, no bursts. Legendary: fast, short pauses, many bursts and jinks.
  */
 export const FISH_REEL = {
-  common: { speed: 16, turnMin: 1600, turnMax: 3000, burst: 0, burstMul: 1, pause: 0.3, pauseMin: 600, pauseMax: 1400, jink: 0, gain: 22, drain: 8 },
+  // F4 (22 Dec): a common fish is SHORT (gain 22 -> 34, drain 8 -> 6, speed 16 -> 14): 3 to 5 s for most players (was 4.5 to 8, slow players over 10).
+  common: { speed: 14, turnMin: 1600, turnMax: 3000, burst: 0, burstMul: 1, pause: 0.3, pauseMin: 600, pauseMax: 1400, jink: 0, gain: 34, drain: 6 },
   rare: { speed: 23, turnMin: 1100, turnMax: 2200, burst: 0.15, burstMul: 2, pause: 0.25, pauseMin: 400, pauseMax: 1000, jink: 0.12, gain: 20, drain: 10 },
   ultra_rare: { speed: 32, turnMin: 800, turnMax: 1600, burst: 0.25, burstMul: 2.4, pause: 0.2, pauseMin: 300, pauseMax: 800, jink: 0.35, gain: 17, drain: 17 },
   legendary: { speed: 44, turnMin: 500, turnMax: 1100, burst: 0.4, burstMul: 3, pause: 0.12, pauseMin: 200, pauseMax: 500, jink: 0.7, gain: 14, drain: 24 },

@@ -11,6 +11,7 @@ import { Fireflies, Flyers, forest, hash2, instanced, islandAround, placeAt, rin
 import { parkOn } from '../square/parkFlag.ts';
 import { mergeInto, mergeStatic, paletteFinish } from '../room/mergeStatic.ts';
 import { createHourGrade, townHour } from '../square/townNight3d.ts';
+import { cutForCatch } from './lakeSee3d.ts';
 import { buildParkDress } from './parkDress3d.ts';
 
 /** The water surface height (units); the pond floor dips below it. */
@@ -158,7 +159,8 @@ export function buildLakeWorld(room: Room): World {
     planks.push(placeAt(px + (i + 0.5) / 3, 0.06, pz + pd / 2, 1, 1, 1, 0));
     tones.push(i % 3 === 1 ? '#a0603e' : hex('oak'));
   }
-  group.add(instanced(new THREE.BoxGeometry(0.31, 0.07, pd + 0.1), new THREE.MeshStandardMaterial({ roughness: 0.85 }), planks, tones));
+  const deck = instanced(new THREE.BoxGeometry(0.31, 0.07, pd + 0.1), new THREE.MeshStandardMaterial({ roughness: 0.85 }), planks, tones);
+  group.add(deck);
   const posts: THREE.Matrix4[] = [];
   for (let i = 0; i <= pw; i += 1.25) for (const dz of [0.04, pd - 0.04]) posts.push(placeAt(px + Math.min(pw - 0.05, i + 0.05), -0.3, pz + dz, 1));
   group.add(instanced(new THREE.CylinderGeometry(0.06, 0.07, 0.8, 6), mat('walnut'), posts));
@@ -251,6 +253,8 @@ export function buildLakeWorld(room: Room): World {
   const loose = group.children.filter((o): o is THREE.Mesh => o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && o !== ground && o !== water && paletteFinish(o.material as THREE.Material) !== null);
   mergeInto(loose, group, { palette: true });
   for (const o of loose) o.removeFromParent();
+  // F3: what stands in front of a cast opens a window (lakeSee3d.ts); the ground, the water, the deck and the boat stay whole.
+  cutForCatch(group, new Set<THREE.Object3D>([ground, water, deck, ...(boat ? [boat] : [])]), new Set(park ? [park.glass] : []));
 
   // TOWN 10 DEC: the TOWN PARK follows the same clock as the castle square (square/townNight3d.ts createHourGrade): walking the west
   // road from a sunny square no longer lands in the evening. Lamps, pools, fireflies and the water ease with the dark; leaving the park

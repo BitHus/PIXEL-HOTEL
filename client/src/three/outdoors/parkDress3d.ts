@@ -12,6 +12,8 @@ import { parkPlan, type ParkPlan } from './parkPlan.ts';
 
 export interface ParkDress {
   group: THREE.Group;
+  /** The lamps' glass (its glow follows the hour: lakeSee3d.ts must not copy it). */
+  glass: THREE.Material;
   night(n: boolean): void;
   /** TOWN 10 DEC: the park follows the town's hour grade: lamps and their pools fade in with the dark (0 day .. 1 night). */
   dusk(dark: number): void;
@@ -205,6 +207,7 @@ export function buildParkDress(parent: THREE.Object3D, roomW: number, roomH: num
   parent.add(group);
   return {
     group,
+    glass,
     night(n) {
       glass.emissiveIntensity = n ? 2.2 : 0.25;
       pools.visible = n;

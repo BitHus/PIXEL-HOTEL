@@ -4,8 +4,9 @@
 // over the bobber, a canvas sprite redrawn per word (1 draw call).
 import * as THREE from 'three';
 import type { FishSpot } from '@pixel-hotel/shared';
-import { FISH_SPOT_RADIUS_PX } from '@pixel-hotel/shared';
+import { FISH_SPOT_RADIUS_PX, getCatchType } from '@pixel-hotel/shared';
 import { U } from '../kit.ts';
+import { shadowLength } from './fishLook.ts';
 import { FISH_WORDS, SPOT_BUBBLES, SPOT_FISH, SPOT_FISH_LAP_MS, SPOT_FISH_ORBIT, SPOT_RINGS, spotBubble, spotRing, type FishWord } from './fishSpotLook.ts';
 
 const MAX_SPOTS = 2;
@@ -42,7 +43,12 @@ export function createFishSpots(waterY: number) {
   const bubbles = new THREE.InstancedMesh(bubGeo, bubMat, MAX_SPOTS * SPOT_BUBBLES);
   bubbles.frustumCulled = false;
   group.add(rings, fish, bubbles);
-  let spots: { x: number; z: number; seed: number }[] = [];
+  /** F3: `len` = the shadows' length: as big as the fish this spot features (a carp shows big, a perch small). */
+  let spots: { x: number; z: number; seed: number; len: number }[] = [];
+  const lenOf = (id: string): number => {
+    const c = getCatchType(id);
+    return Math.min(1, shadowLength(((c.minCm ?? 15) + (c.maxCm ?? 30)) / 2));
+  };
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
@@ -57,7 +63,7 @@ export function createFishSpots(waterY: number) {
     group,
     /** The spots now (lake px; null or empty = none). */
     set(list: readonly FishSpot[] | null | undefined): void {
-      spots = (list ?? []).slice(0, MAX_SPOTS).map((s, i) => ({ x: s.x / U, z: s.y / U, seed: i * 1.7 + (s.x % 7) }));
+      spots = (list ?? []).slice(0, MAX_SPOTS).map((s, i) => ({ x: s.x / U, z: s.y / U, seed: i * 1.7 + (s.x % 7), len: lenOf(s.featured) }));
       group.visible = spots.length > 0;
     },
     /** Per frame (ms of the clock, `reduced` = reduce motion). */
@@ -89,7 +95,7 @@ export function createFishSpots(waterY: number) {
           const hx = -Math.sin(a) * dir;
           const hz = Math.cos(a) * dir;
           q.setFromAxisAngle(up, Math.atan2(-hz, hx) + (reduced ? 0 : Math.sin(ms / 160 + i) * 0.12));
-          m4.compose(v.set(x, waterY + 0.01, z), q, sc.setScalar(i % 2 ? 0.42 : 0.55));
+          m4.compose(v.set(x, waterY + 0.01, z), q, sc.setScalar(s.len * (i % 2 ? 0.75 : 1)));
           fish.setMatrixAt(f++, m4);
         }
         for (let i = 0; i < SPOT_BUBBLES; i++) {

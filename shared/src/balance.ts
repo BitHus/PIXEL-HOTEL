@@ -225,7 +225,8 @@ export function activities(stage: Stage): Activity[] {
     label: 'Lakeside (chop and fish)',
     lines: [
       { source: 'chop', perHour: stage === 'new' ? 25 : 30, mix: rolled, note: 'trees felled' },
-      { source: 'fish', perHour: stage === 'new' ? 30 : 40, mix: rolled, note: 'catches' },
+      // F4 (22 Dec): was 30 / 40; the short common reel saves about 4 s (a new player) or 1.5 s a catch.
+      { source: 'fish', perHour: stage === 'new' ? 31 : 41, mix: rolled, note: 'catches' },
     ],
   });
   return out;
