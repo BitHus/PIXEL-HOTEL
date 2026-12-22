@@ -1318,3 +1318,21 @@ body.in-realm3d #ui .quest-card.quest-card,
 #ui .signature-row { box-sizing: border-box; max-width: 100%; margin-bottom: 10px; }
 #ui .signature-row > .catalog-sub { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: normal; }
 #ui .menu-variety { margin: 4px 0 10px; line-height: 1.35; overflow-wrap: anywhere; }
+
+/* GEM 22 DEC (owner: the gem next to the number is not great): the pill is a solid dark plate with a faint warm rim, the chunky gem
+   (e2e/tools/gem-chunky-bake.mjs) sits 4 px bigger than the other HUD icons and the number one step up. Count-up, spin and hop unchanged. */
+#ui .hud3d-pill.hud3d-gems {
+  background: rgba(24, 20, 37, 0.92);
+  box-shadow: inset 0 0 0 1px rgba(234, 212, 170, 0.26), var(--ui-edge), var(--ui-ring), var(--ui-drop);
+  padding: 0 12px 0 5px;
+  gap: 5px;
+}
+#ui .hud3d-pill.hud3d-gems > :is(.pixel-icon, img) {
+  width: calc(var(--hud-gem) + 4px);
+  height: calc(var(--hud-gem) + 4px);
+  filter: drop-shadow(0 1px 0 rgba(24, 20, 37, 0.7));
+}
+#ui .hud3d-pill.hud3d-gems .hud3d-pill-n {
+  font-size: calc(var(--hud-num) + 2px);
+  color: #fff6e0;
+}
