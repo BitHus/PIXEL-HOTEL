@@ -33,8 +33,9 @@ export interface RunTopFold {
   wake(): void;
 }
 
-/** Marks `top` as a folding column: elements with the class 'run3d-extra' fold; `head` (the title line) becomes the tap to open / fold. */
-export function runTopFold(top: HTMLElement, head: HTMLElement, now: () => number = () => performance.now()): RunTopFold {
+/** Marks `top` as a folding column: elements with the class 'run3d-extra' fold; `head` (the title line) becomes the tap to open / fold.
+ *  quiet (C3, the crypt): nothing opens by itself, only the tap does. */
+export function runTopFold(top: HTMLElement, head: HTMLElement, now: () => number = () => performance.now(), quiet = false): RunTopFold {
   let s: FoldState = { key: '', until: 0 };
   let timer = 0;
   top.classList.add('run3d-fold');
@@ -62,12 +63,13 @@ export function runTopFold(top: HTMLElement, head: HTMLElement, now: () => numbe
   });
   return {
     note(key) {
-      const next = foldNote(s, key, now());
+      const next = quiet ? (key === s.key ? s : { ...s, key }) : foldNote(s, key, now());
       if (next === s) return;
       s = next;
       paint();
     },
     wake() {
+      if (quiet) return paint();
       s = { ...s, until: now() + RUN_TOP_HOLD_MS };
       paint();
     },

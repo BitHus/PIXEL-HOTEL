@@ -226,7 +226,7 @@ body:is(.in-crypt3d, .in-mine3d):not(.thumbs-on) #ui .run3d-corner .icon-btn {
 }
 body:is(.in-crypt3d, .in-mine3d):not(.thumbs-on) #ui .run3d-corner .potion-btn {
   right: calc(var(--edge, 10px) + 14px + env(safe-area-inset-right));
-  bottom: calc(var(--bottom-clear, 64px) + 4px + 26px + 72px + 10px);
+  bottom: calc(var(--bottom-clear, 64px) + 4px + 26px + 72px + 12px);
 }
 body:is(.in-crypt3d, .in-mine3d):not(.thumbs-on) #ui .run3d-corner .food-btn {
   bottom: calc(var(--bottom-clear, 64px) + 4px + 26px + 72px + 10px + 54px);
@@ -271,5 +271,34 @@ body:is(.in-crypt3d, .in-mine3d):not(.thumbs-on) #ui .run3d-corner .run-leave {
 @media (prefers-reduced-motion: reduce) {
   #ui .fb3d-mine .fb3d-attack[data-act='attack'] > .pixel-icon {
     animation: none;
+  }
+}
+
+/* C3 (22 Dec), crypt only: ROLL 56 px; a gold rim on ATTACK while a press would hit; a press into nothing shakes the disc. Potion and Food
+   show only when you carry one (cryptHud3d.ts), Food drops into the Potion's place when there is no potion. */
+body.in-crypt3d:not(.thumbs-on) #ui .fb3d-crypt .fb3d-dodge {
+  width: 56px;
+  height: 56px;
+}
+#ui .fb3d-crypt .fb3d-attack.ready:not(.open) {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 0 3px #feae34, 0 3px 0 3px rgba(24, 20, 37, 0.55);
+}
+#ui .fb3d-attack.miss {
+  animation: fb3d-miss 0.24s linear;
+}
+@keyframes fb3d-miss {
+  0%, 100% { translate: 0; }
+  20%, 60% { translate: -4px; }
+  40%, 80% { translate: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #ui .fb3d-attack.miss { animation: none; }
+}
+body.in-crypt3d:not(.thumbs-on) #ui .run3d-crypt .potion-btn[hidden] ~ .food-btn {
+  bottom: calc(var(--bottom-clear, 64px) + 4px + 26px + 72px + 12px);
+}
+@media (min-width: 681px) {
+  body.in-crypt3d:not(.thumbs-on) #ui .run3d-crypt .potion-btn[hidden] ~ .food-btn {
+    bottom: calc(12px + env(safe-area-inset-bottom) + 26px + 72px + 10px);
   }
 }

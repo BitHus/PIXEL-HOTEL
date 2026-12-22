@@ -4,6 +4,7 @@
 // added by the artist in people/pose3d.ts; an unknown gesture is a no-op there). The wind-up length is read from the run state (the
 // first windupMs seen when it starts), so each enemy's own length counts and no number is fixed here.
 import * as THREE from 'three';
+import { ACTION_MS } from '../people/pose3d.ts';
 
 /** How long one swing gesture lasts (ms; a sword arc / pickaxe chop). */
 export const SWING_MS = 220;
@@ -20,6 +21,12 @@ export function playSwing(c: { gesture: (g: never, ms?: number) => void }, g: 's
   } catch {
     /* an older pose set: no swing */
   }
+}
+
+/** C2: the slash of combo step 1..3 (people/pose3d.ts), as long as its follow-through should be seen (ms). */
+export function playSlash(c: { gesture: (g: never, ms?: number) => void }, step: number): void {
+  const g = step === 3 ? 'slash3' : step === 2 ? 'slash2' : 'slash1';
+  (c.gesture as (g: string, ms?: number) => void)(g, ACTION_MS[g]);
 }
 
 /** Q9: how long the roll's squash plays (s), about the rule's DODGE_ROLL_MS. */
@@ -75,15 +82,15 @@ export function honestInner(k: number): number {
 }
 
 const honestGeo = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
-/** One draw call: a faint disc (the zone), a strong band from the rim inward to uInner, a bright rim line. */
+/** One draw call: a faint disc (the zone), a strong band from the rim inward to uInner, a bright rim line. C2: it lies on the floor UNDER
+ *  the bodies (they stood drowned in red): depth-tested, pulled 0.55 toward the camera so floor slabs and low rubble never cover it. */
 function honestMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: { uInner: { value: 1 }, uColor: { value: new THREE.Color(RED) }, uAlpha: { value: 1 } },
-    vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    vertexShader: 'varying vec2 vP; void main() { vP = position.xz; vec4 c = modelViewMatrix * vec4(position, 1.0); c.z += 0.55; gl_Position = projectionMatrix * c; }',
     fragmentShader:
       'uniform float uInner; uniform vec3 uColor; uniform float uAlpha; varying vec2 vP; void main() { float r = length(vP); float rim = smoothstep(0.93, 0.95, r); float band = step(uInner, r); float a = max(rim * 0.95, max(band * 0.42, 0.13)); gl_FragColor = vec4(uColor, a * uAlpha); }',
     transparent: true,
-    depthTest: false,
     depthWrite: false,
   });
 }

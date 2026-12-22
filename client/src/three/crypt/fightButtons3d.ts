@@ -4,7 +4,7 @@
 // - DODGE (52 px disc with a cooldown ring): a short roll with a moment of safety (dungeonInput 'dodge'). PC: Space (or Shift).
 // Bottom-right, left of the run's corner stack (Potion, Food, Leave), under the right thumb. Shown only while that run is on.
 import './fightButtons3d.css';
-import { dodgeReadyProgress, type DungeonRun } from '@pixel-hotel/shared';
+import { attackTarget, dodgeReadyProgress, type DungeonRun } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import type { ActionLabel } from './actionAim.ts';
 import { pixelIcon } from '../../ui/pixelIcons.ts';
@@ -22,6 +22,8 @@ export interface FightButtons3d {
   show(on: boolean): void;
   /** After every run update: the dodge ring (ready share) and the run's place. */
   refresh(run: DungeonRun): void;
+  /** C3: a press found nothing to hit or use: a short shake of the disc, no words. */
+  miss(): void;
   /** TWO THUMBS: what ACTION does now (crypt/actionAim.ts actionLabel): data-act on the attack disc + a small word ('Use', 'Down', 'Dig');
    *  'none' dims it; null = the plain Attack disc (no word). */
   meaning(m: ActionLabel | null): void;
@@ -150,11 +152,18 @@ export function createFightButtons3d(ui: HTMLElement, place: 'crypt' | 'mine', h
         attack.classList.remove('down');
       }
     },
+    miss() {
+      attack.classList.remove('miss');
+      void attack.offsetWidth; // restart the shake
+      attack.classList.add('miss');
+    },
     refresh(run) {
       const k = dodgeReadyProgress(run.player, run.timeMs + run.carryMs);
       dodge.style.setProperty('--fb3d-ready', String(k));
       dodge.classList.toggle('cooling', k < 1);
       // C4 (fight2): while a roll has opened an enemy the Attack disc glows gold: the next hit is a finisher.
+      // C3 (the crypt): a gold rim while a press would hit something.
+      if (place === 'crypt') attack.classList.toggle('ready', run.status === 'active' && attackTarget(run) !== null);
       attack.classList.toggle('open', (run.player.openUntil ?? 0) > run.timeMs + run.carryMs);
     },
   };

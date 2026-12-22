@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import {
   ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, FINISHER_REACH, PLAYER_ATTACK_REACH, steerCellChange,
-  dungeonNavGrid, fallPreview, fallPreviewLine, firstSurprisePending, getSurpriseSource, runChestLine, runChestOdds, type RunSurprise, floorLandmark, landmarkNear, landmarkWhisper, runesSealed, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
+  dungeonNavGrid, fallPreview, fallPreviewLine, firstSurprisePending, getSurpriseSource, runChestLine, runChestOdds, type RunSurprise, floorLandmark, landmarkNear, landmarkWhisper, runesSealed, ownedWeapon, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
 } from '@pixel-hotel/shared';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { ActionAim, actionLabel } from './actionAim.ts';
@@ -58,7 +58,10 @@ import { Runes3d } from './runes3d.ts';
 import { GateCard3d } from './gateCard3d.ts';
 import { elderFelledText, elderFloorText, floorCardText, gatePickText, moodHudWord, runesDoneText, runesIntro, wardKeptText } from './cryptDepthText.ts';
 import { boonToast } from './shrineCards.ts';
-import { knockOffset, playSwing, rollSquash, ROLL_ANIM_S } from './runFeel3d.ts';
+import { knockOffset, playSlash, playSwing, rollSquash, ROLL_ANIM_S } from './runFeel3d.ts';
+import { CAM_FOE_BLOCKS, CAM_ZOOM, camK, FIGHT_CAM_OFF, fightOn, foeAsleep, foesNear, stepFightCam } from './fightCam.ts';
+import { PopupGate } from './popupGate.ts';
+import { setPropFade } from './propFade3d.ts';
 import { hitStopS, nextNudge, type Nudge, nudgeOffset, shakeAmp } from '../core/hitFeel.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { audio3d } from '../audio/audio3d.ts';
@@ -76,6 +79,9 @@ const CRYPT_PHONE_BLOCKS_WIDE = 7;
 const cryptZoom = (w: number, h: number): number => (w < h ? Math.min(CRYPT_ZOOM, (14 * (w / h)) / CRYPT_PHONE_BLOCKS_WIDE) : CRYPT_ZOOM);
 /** The camera's follow slack in the crypt (share of the view height, as the mine's MINE_FOLLOW_SLACK; the rooms use FOLLOW_DEADZONE 0.16). */
 const CRYPT_FOLLOW_SLACK = 0.08;
+/** C2: the avatar's torch burns this much higher and reaches this much further while a fight is on (the same one light). */
+const FIGHT_TORCH = 0.45;
+const FIGHT_TORCH_REACH = 0.2;
 /** At most this much real time goes into the run per frame (a stalled tab is paused by visibilitychange anyway). */
 const RUN_CATCHUP_MS = 500;
 
@@ -130,6 +136,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   // The avatar's torch: the one warm light that always goes with you (soft, a slow gentle flicker).
   const torch = new THREE.PointLight(hex('orange'), CRYPT_LOOK.torch, CRYPT_LOOK.torchReach, 1.7);
   let torchPower = CRYPT_LOOK.torch;
+  let torchReach = CRYPT_LOOK.torchReach;
   /** D11 LF18: the fog's light radius (px) of this run's torch (darkEyes.ts cryptSightPx). */
   let sightPx = cryptSightPx(CRYPT_LOOK.torchReach);
   /** RT2: the light and the HUD chip of this run's twist (a plain run = the values above). RT4: the floor's mood colours the fog,
@@ -146,7 +153,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     moon.intensity = look.moon;
     motes.setKind(mood.motes, { x: r.player.x / U, z: r.player.y / U });
     // D23 SHRINE 'long_torch' (look only): the torch and the fog's light reach further.
-    torch.distance = look.torchReach * torchMult(r);
+    torchReach = look.torchReach * torchMult(r);
     sightPx = Math.round(cryptSightPx(look.torchReach) * torchMult(r));
     torchPower = look.torch;
     hud.twist(twistChip(r));
@@ -194,6 +201,11 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     },
   });
   hud.empty((text) => toast(text));
+  /** C3 CALM SCREEN: what the crypt has to say waits until the fight is over (popupGate.ts). */
+  const gate = new PopupGate();
+  const say = (text: string): void => gate.say(() => toast(text), performance.now());
+  /** C2: the lean-in of the camera (fightCam.ts). */
+  let cam = { ...FIGHT_CAM_OFF };
   const wisps = new WispTrail3d(scene, hud.wisps);
   const wing = new BellWing3d(scene, hud.wing, () => active && !halted && !document.hidden && (h.steerOk?.() ?? true) ? run : null, wisps, toast);
   // Q9 + Q10: the Attack (hold repeats) and Dodge buttons, F / Space on a PC.
@@ -227,7 +239,6 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   });
   /** The roll's start on the frame clock (s), for the squash; -1 = none. */
   let rollAt = -1;
-  let noTargetAt = 0;
   /** The player chose Abandon (the result screen says so, RUN 3D-2 #8). */
   let abandoned = false;
   /** 3.1 TRIP LINE: the goal picked at entry (null until the player is read). */
@@ -243,6 +254,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   /** CRYPT 10 DEC: the avatar's draw-only knock when hurt (clock s, unit direction away from the foe). */
   let hurtAt = -9;
   let hurtDir = { x: 0, z: 0 };
+  /** C2: the doll steps into its own blow (draw only; clock s). */
+  let lungeAt = -9;
   let veilTimer = 0;
   /** CRYPT 10 DEC STAIRS VEIL: dark with a title, cleared after `ms` (a later call replaces the timer). */
   const veilFor = (title: string, line: string, ms: number): void => {
@@ -356,16 +369,18 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     // RUN 3D-4 #16: no waiter's apron in a run (it read as a pale card at the hip).
     me.setApron(false);
     setPeopleRim(RIM_COOL);
-    me.c.hold('sword');
+    me.c.hold(r.fight2 ? 'fight_sword' : 'sword');
     me.setRunMode(true);
+    gate.clear();
+    cam = { ...FIGHT_CAM_OFF };
     wing.clear();
     newFloor(r);
     // RT4: the first floor's mood line (deeper floors say it with the stairs toast); BIG-CRYPT-1 adds the mood's rule.
-    if (!paused) toast([floorCardText(r), elderFloorText(r.enemies)].filter((s) => s !== '').join(' ')); // C-C: a resumed elder floor says so
+    if (!paused) say([floorCardText(r), elderFloorText(r.enemies)].filter((s) => s !== '').join(' ')); // C-C: a resumed elder floor says so
     if (!paused && elderFloorText(r.enemies) !== '') audio3d.day('elderRise'); // 19 DEC SOUND
     // C5 RUNE GATE: a floor with keys says once what the glowing stones are for (BIG-CRYPT-1: the one gate floor says so).
     const intro = runesIntro(r);
-    if (!paused && intro) toast(intro);
+    if (!paused && intro) say(intro);
     rig.setSize(innerWidth, innerHeight);
     if (!zoomed) rig.zoomBy(cryptZoom(innerWidth, innerHeight));
     zoomed = true;
@@ -378,6 +393,11 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     hud.trip(null);
     void api.getPlayer().catch(() => null).then((p) => {
       if (!active || !p) return;
+      // C2: the blade in the colour of the weapon you carry.
+      const weapon = r.fight2 ? ownedWeapon(p.gear)?.id : undefined;
+      if (weapon === 'copper_sword') me.c.hold('fight_sword_copper');
+      else if (weapon === 'iron_sword') me.c.hold('fight_sword_iron');
+      else if (weapon === 'mithril_sword') me.c.hold('fight_sword_mithril');
       entryPlayer = { wardrobe: p.wardrobe, seen: p.seen };
       trip = tripCard(p, 'crypt');
       if (run) trip.hudUpdate(cryptTripBag(run), hud.trip);
@@ -443,7 +463,10 @@ export function setupCrypt3d(h: Crypt3dHooks) {
             if (struck) fx.sparks(struck, struck.x - disp.x / U, struck.z - disp.y / U, 6, prefersReducedMotion());
             break;
           }
-          playSwing(me.c, 'swing');
+          if (f2) {
+            playSlash(me.c, e.step ?? 1);
+            if (!prefersReducedMotion()) lungeAt = clockS;
+          } else playSwing(me.c, 'swing');
           // AF10: a short freeze of the enemies, a nudge toward the blow (was a random shake), a faint buzz.
           hitStopUntil = Math.max(hitStopUntil, clockS + hitStopS(feel, prefersReducedMotion()));
           aim.hit(e.enemyId, r.timeMs);
@@ -471,6 +494,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           break;
         }
         case 'enemy_hit': {
+          hud.hurt();
           hud.float(`-${e.damage}`, 'hurt', avatarAt(1.9));
           flashScreen(h.ui, 120, 'hurt');
           haptic('hurt');
@@ -512,7 +536,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           break;
         case 'room_clear': {
           const at = { x: e.x / U, z: e.y / U };
-          fx.pillar(at, '#fee761', 1.1);
+          fx.pillar(at, '#be4a2f', 0.7); // C2: a warm glow; the pale one was a white wall over the last blow
           hud.float('Room clear', 'clear', () => screenOf(new THREE.Vector3(at.x, 1.6, at.z)));
           audio3d.fight('clear');
           haptic('break');
@@ -540,15 +564,12 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           shake = Math.max(shake, e.hit ? 0.16 : 0.08);
           break;
         case 'no_target':
-          if (clockS - noTargetAt > 1.5) toast('No enemy in reach.');
-          noTargetAt = clockS;
+          fight.miss(); // C3: the disc shakes; no words over the fight
           break;
         case 'no_use':
-          if (clockS - noTargetAt > 1.5) toast('Nothing to use here.');
-          noTargetAt = clockS;
+          fight.miss();
           break;
         case 'kill': {
-          const at = enemyPoint(e.enemyId);
           // CRYPT 10 DEC: the body bursts into shards in its own colours, flung along the blow.
           const body = mobs.where(e.enemyId);
           if (body) fx.kill(e.kind, body, hitDir.x, hitDir.z, prefersReducedMotion());
@@ -559,8 +580,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           }
           life.headOn(e.enemyId);
           mobs.kill(e.enemyId);
-          hud.float(`+${e.xp} xp`, 'xp', at);
-          if (e.elder) { toast(elderFelledText(e.kind)); audio3d.day('elderFelled'); } // C-C + 19 DEC SOUND
+          hud.xp(e.xp);
+          if (e.elder) { say(elderFelledText(e.kind)); audio3d.day('elderFelled'); } // C-C + 19 DEC SOUND
           if (r.fight2) audio3d.fight('kill');
           else h.sfx?.('break');
           // AF10: the killing blow holds a little longer and pushes a little further.
@@ -583,7 +604,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         }
         case 'mimic':
           map.removeChest(e.chestId);
-          toast('A mimic! The chest bites back.');
+          hud.float('a mimic!', 'hurt', avatarAt(2.2));
           shake = Math.max(shake, 0.18);
           haptic('hurt');
           break;
@@ -598,12 +619,12 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           {
             // C-C: a floor with an elder says so after the mood line.
             const card = [floorCardText(r, e.floor), elderFloorText(r.enemies)].filter((s) => s !== '').join(' ');
-            toast(e.healed > 0 ? `${card} The stairs healed ${e.healed} hp.` : card);
+            say(e.healed > 0 ? `${card} The stairs healed ${e.healed} hp.` : card);
             if (elderFloorText(r.enemies) !== '') audio3d.day('elderRise'); // 19 DEC SOUND
           }
           {
             const intro = runesIntro(r); // BIG-CRYPT-1: arriving on the rune gate floor
-            if (intro) toast(intro);
+            if (intro) say(intro);
           }
           h.sfx?.('door');
           break;
@@ -617,19 +638,21 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           break;
         }
         case 'runes_done':
-          toast(runesDoneText(r));
+          say(runesDoneText(r));
           h.sfx?.('door');
           break;
         case 'level_up':
-          toast(`Level ${e.level}!`);
-          flashScreen(h.ui, 200);
-          haptic('levelUp');
+          gate.say(() => {
+            toast(`Level ${e.level}!`);
+            flashScreen(h.ui, 200);
+            haptic('levelUp');
+          }, performance.now());
           break;
         case 'drop_full':
-          toast('Bag full: that one stays on the ground.');
+          say('Bag full: that one stays on the ground.');
           break;
         case 'boss_banked':
-          toast('The Bone King falls! Your bag is safe.');
+          say('The Bone King falls! Your bag is safe.');
           break;
         case 'gem_pickup': {
           // EC14: a gem stack fires one event per piece: one clink per GEM_SFX_GAP_MS.
@@ -668,37 +691,37 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         }
         case 'landmark_pick':
           hud.float(e.pick === 'rest' ? (e.healed > 0 ? `+${e.healed}` : 'rested') : 'warded', 'heal', avatarAt(1.9));
-          toast(e.pick === 'rest' ? 'You rest by the stone. It hums softly.' : 'A cool ward settles on you. The next blow on this floor will miss.');
+          say(e.pick === 'rest' ? 'You rest by the stone. It hums softly.' : 'A cool ward settles on you. The next blow on this floor will miss.');
           if (landmark) fx.pillar({ x: landmark.c + 0.5, z: landmark.r + 0.5 }, '#2ce8f5', 0.8);
           break;
         case 'cache':
           // COUNTED CACHES: the count is on the floor line; the first one of a run says why it matters, the last one of a floor cheers.
-          if (e.opened === e.total) toast('Every cache on this floor found!');
-          else if (e.opened === 1 && r.floor === 1) toast('A cache! What caches give stays yours, even if you fall.');
+          if (e.opened === e.total) say('Every cache on this floor found!');
+          else if (e.opened === 1 && r.floor === 1) say('A cache! What caches give stays yours, even if you fall.');
           break;
         // BIG-CRYPT-1: the gate's gift taken (a warm pillar on the stairs), the ward's keep on death.
         case 'gate_pick':
           hud.float(e.pick === 'mend' && e.healed > 0 ? `+${e.healed}` : e.pick, 'heal', avatarAt(1.9));
-          toast(gatePickText(e.pick, e.healed));
+          say(gatePickText(e.pick, e.healed));
           fx.pillar({ x: r.map.exit.c + 0.5, z: r.map.exit.r + 0.5 }, '#2ce8f5', 0.9);
           h.sfx?.('collect');
           haptic('hit');
           break;
         case 'ward_kept':
-          toast(wardKeptText(e.items));
+          say(wardKeptText(e.items));
           break;
         case 'caches_kept':
-          toast(`The caches kept ${e.items} ${e.items === 1 ? 'thing' : 'things'} safe for you.`);
+          say(`The caches kept ${e.items} ${e.items === 1 ? 'thing' : 'things'} safe for you.`);
           break;
         case 'shrine_pick': {
           // D23: the boon's name over the head, its line as a toast, a warm light pillar on the shrine, the gem cools.
           hud.float(e.healed > 0 ? `+${e.healed}` : 'blessed', 'heal', avatarAt(1.9));
-          toast(boonToast(e.boon));
+          say(boonToast(e.boon));
           const at = shrine.where();
           if (at) fx.pillar(at, '#feae34', 0.9);
           shrine.dim(true);
           if (e.boon === 'long_torch') {
-            torch.distance = cryptLook(r).torchReach * torchMult(r);
+            torchReach = cryptLook(r).torchReach * torchMult(r);
             sightPx = Math.round(cryptSightPx(cryptLook(r).torchReach) * torchMult(r));
           }
           h.sfx?.('collect');
@@ -712,7 +735,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         case 'boss_phase':
           bossFx.drop(mobs.modelOf(e.enemyId), e.pieces, prefersReducedMotion());
           hud.float(e.phase === 2 ? 'armour cracks!' : 'armour falls!', 'xp', enemyPoint(e.enemyId));
-          toast(e.phase === 2 ? 'His shoulder plates fall! Watch for the slam.' : 'His armour is gone! Bones will rain: step out of the circles.');
+          hud.bossHint(e.phase === 2 ? 'Watch for the slam!' : 'Bones will rain: leave the circles!');
           h.sfx?.('break', 0.2);
           haptic('break');
           shake = Math.max(shake, 0.2);
@@ -763,6 +786,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     if (!r || halted || r.status !== 'exit_choice') return;
     halted = true;
     press = null;
+    gate.clear();
     toast.clear?.();
     // RUN 3D-3 #15: the same number as the run HUD's one money counter (coins + gems found).
     const bagLines = cryptLootLines(r);
@@ -809,6 +833,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       me.c.gesture('death');
       await new Promise((ok) => window.setTimeout(ok, 900));
     }
+    gate.clear();
     toast.clear?.();
     const notes = trip?.resultNotes(result) ?? [];
     const best = wispFloorNote(result.floor, wisps.bestMs);
@@ -848,6 +873,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     bossFx.clear();
     traps.clear();
     window.clearTimeout(veilTimer);
+    setPropFade(0, { x: 0, z: 0 }, null, { x: 0, z: 1 });
     hud.boss(null);
     for (const c of coins) scene.remove(c.mesh);
     coins.length = 0;
@@ -1030,7 +1056,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       const lp = trail.at(rt) ?? r.player;
       disp = { x: lp.x, y: lp.y };
       const kb = knockOffset(hurtAt, hurtDir.x, hurtDir.z, t);
-      const drawn = { x: disp.x + kb.x * U, y: disp.y + kb.z * U };
+      const hl = Math.hypot(hitDir.x, hitDir.z) || 1;
+      const lunge = knockOffset(lungeAt, hitDir.x / hl, hitDir.z / hl, t);
+      const drawn = { x: disp.x + (kb.x + lunge.x) * U, y: disp.y + (kb.z + lunge.z) * U };
       if (Math.hypot(drawn.x - me.c.pos.x, drawn.y - me.c.pos.y) > 0.05) {
         me.c.speed = 1e6;
         me.c.walk([me.c.pos, drawn]);
@@ -1050,6 +1078,17 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         else wisps.draw(r, fog.seen, prefersReducedMotion());
       }
       const g = rig.ground();
+      // C2 + C3: is a fight on? The camera leans in, the torch burns higher, what stands in the way goes see-through, messages wait.
+      const seen = (id: number): boolean => mobs.shown(id);
+      const fighting = r.status === 'active' && fightOn(r, seen);
+      gate.update(performance.now(), fighting);
+      const near = r.fight2 ? foesNear(r, seen, CAM_FOE_BLOCKS * U) : [];
+      cam = stepFightCam(cam, dt, r.player, near, prefersReducedMotion());
+      const lean = camK(cam);
+      rig.setFocus(1 + CAM_ZOOM * lean, cam.x * lean, cam.z * lean);
+      const foe = near.length > 0 ? near.reduce((a, b) => (Math.hypot(a.x - disp.x, a.y - disp.y) <= Math.hypot(b.x - disp.x, b.y - disp.y) ? a : b)) : null;
+      setPropFade(r.fight2 && fighting ? 1 : 0, { x: ax, z: az }, foe ? { x: foe.x / U, z: foe.y / U } : null, g);
+      const calm = !gate.busy(performance.now());
       map.refresh(r, fog.seen, { x: ax, z: az }, g);
       map.update(dt, t, fog.seen, { x: ax, z: az });
       motes.update(dt, t, { x: ax, z: az }, prefersReducedMotion());
@@ -1067,7 +1106,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       // arrow from then on (the way down before the stairs were seen). Look only.
       if (landmark && !woken && r.status === 'active' && landmarkNear(landmark, disp.x, disp.y, U)) {
         woken = true;
-        toast(landmarkWhisper(r.seed, r.floor, landmark.kind));
+        say(landmarkWhisper(r.seed, r.floor, landmark.kind));
         fx.pillar({ x: landmark.c + 0.5, z: landmark.r + 0.5 }, '#2ce8f5', 1.2);
         h.sfx?.('door');
         haptic('hit');
@@ -1076,7 +1115,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       const boss = bossBar(r, (id) => mobs.shown(id));
       if (boss && !bossSeen) {
         bossSeen = true;
-        toast([`${boss.name} rises!`, elderFloorText(r.enemies)].filter((t) => t !== '').join(' ')); // the Elder on the boss floor is named too
+        hud.bossHint([`${boss.name} rises!`, elderFloorText(r.enemies)].filter((t) => t !== '').join(' ')); // the Elder on the boss floor is named too
         if (elderFloorText(r.enemies) !== '') audio3d.day('elderRise'); // 19 DEC SOUND
         shake = Math.max(shake, 0.24);
         flashScreen(h.ui, 160, 'hurt');
@@ -1085,23 +1124,23 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       hud.boss(bossSeen ? bossBar(r, () => true) : null);
       fx.update(dt);
       slash.update(t, ax, az);
-      shrine.update(t, r, fog.seen);
+      shrine.update(t, r, fog.seen, calm);
       runes.update(t, r, fog.seen, prefersReducedMotion());
-      gateCard.update(r);
+      gateCard.update(r, calm);
       bossFx.update(dt, r, (id) => mobs.modelOf(id));
       traps.update(t, r, fog.seen, prefersReducedMotion());
-      life.update(dt, t, r, fog.seen, woken, new Set(r.enemies.filter((x) => x.head).map((x) => x.id)));
-      // D2 M2: a sleeping bat in sight breathes a small 'z' now and then.
-      if (r.life && t - zzzAt > 1.6) {
+      life.update(dt, t, r, fog.seen, woken, new Set(r.enemies.filter((x) => x.head).map((x) => x.id)), calm);
+      // D2 M2 / C5: a sleeper in sight (a bat, a pack that has not woken) breathes a small 'z' now and then.
+      if (r.life && !fighting && t - zzzAt > 1.6) {
         zzzAt = t;
         // CRYPT 18 DEC (FIXLIST T15-5, look only): no 'z' from a bat under or beside the Attack / Roll discs (it drifted through them
         // and read as an HUD glitch); the bat sleeps on as before.
         const fb = fight.el.hidden ? null : fight.el.getBoundingClientRect();
         const underDiscs = (p: { x: number; y: number } | null): boolean => !!fb && !!p && fb.width > 0 && p.y > fb.top - 60 && p.x > fb.left - 60 && p.x < fb.right + 60;
         for (const b of r.enemies) {
-          if (b.kind !== 'bat' || b.awake || !mobs.shown(b.id)) continue;
+          if (!foeAsleep(r, b) || !mobs.shown(b.id)) continue;
           const at = enemyPoint(b.id);
-          if (!underDiscs(at())) hud.float('z', 'miss', at);
+          if (!underDiscs(at())) hud.float('z', 'sleep', at);
         }
       }
       const seenStairs = r.map.exit.c >= 0 && fog.seen.has(r.map.exit.r * r.map.cols + r.map.exit.c);
@@ -1112,7 +1151,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       // TESTER 4 DEC DAY 3 #6: a corner disc (Potion / Food) over an unopened chest goes see-through and lets the tap through.
       hud.loot(r.chests.filter((c) => !c.opened && fog.seen.has(Math.floor(c.y / U) * r.map.cols + Math.floor(c.x / U))).map((c) => screenOf(new THREE.Vector3(c.x / U, 0.3, c.y / U))));
       torch.position.set(ax + 0.3, 2.7, az + 0.2);
-      torch.intensity = torchPower + Math.sin(t * 7) * 0.12 + Math.sin(t * 19) * 0.06;
+      torch.distance = torchReach * (1 + FIGHT_TORCH_REACH * lean);
+      torch.intensity = torchPower * (1 + FIGHT_TORCH * lean) + Math.sin(t * 7) * 0.12 + Math.sin(t * 19) * 0.06;
       for (let i = coins.length - 1; i >= 0; i--) {
         const c = coins[i]!;
         c.age += dt;

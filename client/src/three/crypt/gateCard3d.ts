@@ -33,8 +33,8 @@ export class GateCard3d {
   }
 
   /** Every frame: shown exactly while the gate's choice is open. */
-  update(r: DungeonRun): void {
-    const open = gateChoiceOpen(r);
+  update(r: DungeonRun, calm = true): void {
+    const open = calm && gateChoiceOpen(r); // C3: no card over a fight
     if (open === this.on) return;
     this.on = open;
     this.card.hidden = !open;

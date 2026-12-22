@@ -9,7 +9,7 @@ import { applyEmote, isEmoteGesture, type EmoteGesture } from './emotePoses.ts';
 
 export type BodyState = 'idle' | 'walk' | 'sit' | 'lie';
 /** TAVERN 10 DEC: 'talk' = hands that tell a story (table talk), 'toast' = the mug raised, clinked and lowered (tavern/tableLife.ts, TOAST_S). */
-export type Gesture = 'wave' | 'cheer' | 'holdup' | 'eat' | 'drink' | 'swing' | 'chop' | 'punch' | 'death' | 'talk' | 'toast' | 'floorsit' | GuestGesture | EmoteGesture;
+export type Gesture = 'wave' | 'cheer' | 'holdup' | 'eat' | 'drink' | ActionGesture | 'death' | 'talk' | 'toast' | 'floorsit' | GuestGesture | EmoteGesture;
 /** D6 (owner 14 Dec) tavern guests: the waiting posture (shared waitPosture.ts: 'drum' = fingers tap the table and the eyes wander,
  *  'call' = head up and a wave now and then) and the odd guests' gags ('warm' = rubs and blows on cold hands, 'knit'). Loops. */
 export type GuestGesture = 'drum' | 'call' | 'warm' | 'knit';
@@ -18,15 +18,16 @@ export const WAIT_CALL_WAVE_S = 1.2;
 export const WAIT_CALL_EVERY_S = 3;
 /** TAVERN 10 DEC: one toast's length (s): up 0.3, the clink at about 0.6, down from 1.2. */
 export const TOAST_POSE_S = 1.6;
-export type ActionGesture = 'swing' | 'chop' | 'punch';
+export type ActionGesture = 'swing' | 'chop' | 'punch' | 'slash1' | 'slash2' | 'slash3';
 
 /** How long one action plays (ms): call character.gesture(g, ACTION_MS[g]) on every hit, dig or punch. */
-export const ACTION_MS: Readonly<Record<ActionGesture, number>> = { swing: 260, chop: 400, punch: 250 };
+export const ACTION_MS: Readonly<Record<ActionGesture, number>> = { swing: 260, chop: 400, punch: 250, slash1: 300, slash2: 300, slash3: 440 };
 
 /** Joint blend rate (1/s) toward the pose: actions snap (the arc must read in 1/4 s), the death slump falls, the rest eases. */
 export function gestureBlend(g: Gesture | null): number {
   if (g === 'chop' || g === 'punch') return 60; // the strike is timed to the ms: follow it (one frame at 60 fps = the pose itself)
   if (g === 'swing') return 45;
+  if (g === 'slash1' || g === 'slash2' || g === 'slash3') return 55;
   if (g === 'death') return 9;
   if (isEmoteGesture(g)) return 28; // EMOTES 3D: the chuckle shake and the beats must not be smoothed away; loops ease in themselves
   return 12;
@@ -141,7 +142,6 @@ const PUNCH: Keys = [
   [0.7, { armR: [-1.3, 0.05, -0.05], foreR: [-0.3, 0, 0], chest: [0.04, 0.2, 0], armL: [-0.4, 0, -0.2], foreL: [-1.2, 0, 0] }],
   [1, REST2],
 ];
-const ACTIONS: Readonly<Record<ActionGesture, Keys>> = { swing: SWING, chop: CHOP, punch: PUNCH };
 
 /** O20 TOOL HOLD: ready carry: the fist low at the right side (arm a little out), the handle UP and 25 deg forward, upright seen from
  * the front (tool direction about (0, 0.91, 0.41): no sideways tilt; over the shoulder hid it behind the big doll head). Also the start
@@ -152,6 +152,32 @@ export const TOOL_HOLD = { armR: [-0.1, 0, 0.42], foreR: [-0.9, 0, 0], handR: [-
  * little OUT (blade about (0.29, 0.72, 0.63): a ready guard; straight up it crossed the big doll head); the slash starts and ends here. */
 export const SWORD_HOLD = { armR: [-0.1, 0, 0.42], foreR: [-0.9, 0, 0], handR: [-0.5, 0.3, 0.5] } as const satisfies Key;
 const SWING_HELD: Keys = [[0, { ...REST2, ...SWORD_HOLD }], ...SWING.slice(1, -1), [1, { ...REST2, ...SWORD_HOLD }]];
+/** C2 THE COMBO (22 Dec, crypt fight2): the blow has already landed when these start, so the wind-up is only a blink and the follow-through
+ * is HELD: that is the picture you see. 1 = flat across from the sword side, 2 = the way back, out wide, 3 = over the head with the whole
+ * body behind it, down to the floor. Each starts and ends in the sword hold. */
+const HOLD: Key = { ...REST2, ...SWORD_HOLD };
+const SLASH1: Keys = [
+  [0, HOLD],
+  [0.08, { ...REST2, armR: [-1.5, 0.3, 1.35], foreR: [-0.3, 0, 0], handR: [0.1, 0, 0], chest: [0, -0.55, 0], head: [0, 0.35, 0], armL: [0.3, 0, -0.5] }],
+  [0.3, { ...REST2, armR: [-1.35, -0.45, -0.75], foreR: [-0.05, 0, 0], handR: [0.25, 0, 0], chest: [0.14, 0.7, 0], head: [0.05, -0.4, 0], armL: [0.6, 0, -0.45], thighL: [-0.45, 0, 0], thighR: [0.35, 0, 0], shinL: [0.4, 0, 0], hipY: -0.05 }],
+  [0.68, { ...REST2, armR: [-1.2, -0.45, -0.85], foreR: [-0.1, 0, 0], handR: [0.2, 0, 0], chest: [0.12, 0.62, 0], head: [0.04, -0.36, 0], armL: [0.5, 0, -0.4], thighL: [-0.35, 0, 0], thighR: [0.28, 0, 0], shinL: [0.3, 0, 0], hipY: -0.04 }],
+  [1, HOLD],
+];
+const SLASH2: Keys = [
+  [0, HOLD],
+  [0.08, { ...REST2, armR: [-1.35, -0.45, -0.85], foreR: [-0.15, 0, 0], handR: [0.2, 0, 0], chest: [0.05, 0.65, 0], head: [0, -0.35, 0], armL: [0.3, 0, -0.3] }],
+  [0.3, { ...REST2, armR: [-1.4, 0.4, 1.45], foreR: [-0.05, 0, 0], handR: [0.2, 0, 0], chest: [0.12, -0.6, 0], head: [0.05, 0.38, 0], armL: [-0.7, 0, -0.35], thighL: [0.35, 0, 0], thighR: [-0.45, 0, 0], shinR: [0.4, 0, 0], hipY: -0.05 }],
+  [0.68, { ...REST2, armR: [-1.25, 0.35, 1.4], foreR: [-0.1, 0, 0], handR: [0.15, 0, 0], chest: [0.1, -0.52, 0], head: [0.04, 0.32, 0], armL: [-0.55, 0, -0.3], thighL: [0.28, 0, 0], thighR: [-0.35, 0, 0], shinR: [0.3, 0, 0], hipY: -0.04 }],
+  [1, HOLD],
+];
+const SLASH3: Keys = [
+  [0, HOLD],
+  [0.12, { ...REST2, armR: [-2.95, 0, 0.25], foreR: [-0.35, 0, 0], handR: [0, 0, 0], armL: [-2.4, 0, -0.2], foreL: [-0.4, 0, 0], chest: [-0.2, 0, 0], head: [-0.12, 0, 0], hipY: 0.05 }],
+  [0.3, { ...REST2, armR: [-0.75, 0, -0.12], foreR: [0, 0, 0], handR: [0.4, 0, 0], armL: [-0.6, 0, 0.1], foreL: [-0.1, 0, 0], chest: [0.5, 0.12, 0], head: [-0.1, 0, 0], thighL: [-0.7, 0, 0], thighR: [0.4, 0, 0], shinL: [0.8, 0, 0], shinR: [0.35, 0, 0], hipY: -0.12 }],
+  [0.72, { ...REST2, armR: [-0.7, 0, -0.1], foreR: [-0.05, 0, 0], handR: [0.35, 0, 0], armL: [-0.5, 0, 0.05], foreL: [-0.15, 0, 0], chest: [0.44, 0.1, 0], head: [-0.08, 0, 0], thighL: [-0.6, 0, 0], thighR: [0.35, 0, 0], shinL: [0.7, 0, 0], shinR: [0.3, 0, 0], hipY: -0.1 }],
+  [1, HOLD],
+];
+const ACTIONS: Readonly<Record<ActionGesture, Keys>> = { swing: SWING, chop: CHOP, punch: PUNCH, slash1: SLASH1, slash2: SLASH2, slash3: SLASH3 };
 interface StrikeKeys {
   rest: Key;
   wind: Key;
@@ -470,10 +496,13 @@ export function poseFor(p: PoseIn): Pose {
       r.head.y = Math.sin(t * 0.5 + p.seed) * 0.08;
       break;
     }
+    case 'slash1':
+    case 'slash2':
+    case 'slash3':
     case 'swing': {
       // One play over its time (it loops while the gesture is held without a time).
-      const dur = p.gdur ?? ACTION_MS.swing / 1000;
-      playKeys(o, ((p.gt ?? 0) % dur) / dur, p.sword ? SWING_HELD : ACTIONS.swing);
+      const dur = p.gdur ?? ACTION_MS[p.gesture] / 1000;
+      playKeys(o, ((p.gt ?? 0) % dur) / dur, p.gesture === 'swing' && p.sword ? SWING_HELD : ACTIONS[p.gesture]);
       break;
     }
     case 'chop':
@@ -601,7 +630,7 @@ export function faceFor(mood: Mood, gesture: Gesture | null, blink: boolean, t: 
   } else if (gesture === 'knit') {
     f.mouth = 'smile';
     f.eyes = blink ? 0.12 : 0.6;
-  } else if (gesture === 'swing' || gesture === 'chop' || gesture === 'punch') {
+  } else if (gesture === 'swing' || gesture === 'chop' || gesture === 'punch' || gesture === 'slash1' || gesture === 'slash2' || gesture === 'slash3') {
     f.mouth = 'o';
     f.brow = -0.25;
   } else if (gesture === 'laugh') {

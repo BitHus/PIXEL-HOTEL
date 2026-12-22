@@ -68,6 +68,11 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
     a(B(0.03, 0.46, 0.026), mat('white', 0.25), 0, 0.33, 0);
     a(B(0.057, 0.057, 0.022), metal('silver'), 0, 0.6, 0, 0, Math.PI / 4);
   },
+  // C2 (22 Dec): the crypt's sword, big enough to see on a phone, its blade in the colour of the weapon you carry.
+  fight_sword: (a) => fightSword(a, 'silver', 'white', 'walnut'),
+  fight_sword_copper: (a) => fightSword(a, 'orange', 'butter', 'oak'),
+  fight_sword_iron: (a) => fightSword(a, 'silver', 'white', 'steel'),
+  fight_sword_mithril: (a) => fightSword(a, 'cyan', 'white', 'navy'),
   lantern: (a) => {
     a(B(0.13, 0.16, 0.13), metal('slate'), 0, -0.16, 0.02);
     a(B(0.09, 0.11, 0.09), mat('butter', 1.4), 0, -0.16, 0.02);
@@ -124,10 +129,23 @@ function bucketParts(a: Add, full: boolean): void {
   a(B(0.1, 0.014, 0.014), metal('steel'), 0, -0.01, 0.03);
 }
 
+/** A broad blade (a third longer and wider than the everyday sword), a bright edge along both sides, a chunky gold guard. The blade has a
+ *  little light of its own, so it reads on the dark floor. */
+function fightSword(a: Add, blade: PaletteName, edge: PaletteName, grip: PaletteName): void {
+  a(B(0.055, 0.17, 0.055), grip, 0, 0, 0);
+  a(B(0.09, 0.07, 0.09), metal('gold'), 0, -0.11, 0);
+  a(B(0.38, 0.07, 0.1), mat('gold', 0.2), 0, 0.11, 0);
+  a(B(0.18, 0.76, 0.04), mat(edge, 0.55), 0, 0.52, 0);
+  a(B(0.095, 0.74, 0.05), mat(blade, 0.3), 0, 0.51, 0);
+  a(B(0.127, 0.127, 0.04), mat(edge, 0.55), 0, 0.9, 0, 0, Math.PI / 4);
+}
+/** The held things that are a sword: the raised guard and the slashes (pose3d.ts). */
+export const isSword = (id: HeldId | null): boolean => id === 'sword' || (id !== null && id.startsWith('fight_sword'));
+
 /** Turn (rx, radians) of a held item about the hand's x axis: built along +y, the blade continues the forearm 0.8 rad forward (the
  *  slash in pose3d.ts SWING reads with it). FIXLIST S-4: between slashes pose3d.ts SWORD_HOLD turns the wrist so the blade stands up. */
 export const SWORD_GRIP = Math.PI - 0.8;
-const GRIP: Partial<Record<HeldId, number>> = { sword: SWORD_GRIP };
+const GRIP: Partial<Record<HeldId, number>> = { sword: SWORD_GRIP, fight_sword: SWORD_GRIP, fight_sword_copper: SWORD_GRIP, fight_sword_iron: SWORD_GRIP, fight_sword_mithril: SWORD_GRIP };
 
 /** O20 TOOL GRIP (grip only, the models are unchanged): the handle leaves the fist TOOL_GRIP_ANGLE from the forearm line toward the
  * front (pi - angle about x), so the shoulder rest points the head up behind the shoulder and the strike lands it forward; the

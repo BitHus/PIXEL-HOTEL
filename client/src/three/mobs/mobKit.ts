@@ -6,6 +6,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
+import { mobGlow, type MobGlow } from './mobGlow.ts';
 
 export type Layer = 'lit' | 'jelly' | 'glow' | 'hull';
 
@@ -20,6 +21,8 @@ export interface PartOpts {
   layer?: Layer;
   /** false = no elite outline around this part. */
   outline?: boolean;
+  /** Part of an eye: its middle height; asleep the part folds onto that line (mobGlow.ts). */
+  lid?: number;
 }
 
 /** How far the elite outline stands off a part (units). */
@@ -133,6 +136,8 @@ export class MobKit {
   /** Everything of the body hangs under `pose` (hurt and death move it as a whole). */
   readonly pose: THREE.Group;
   readonly mats: Mats;
+  /** The mob's own light and its closed eyes (all 0 = the plain look). */
+  readonly glow: MobGlow;
   private readonly pieces: Piece[] = [];
   private readonly joints: THREE.Object3D[] = [];
 
@@ -143,6 +148,7 @@ export class MobKit {
       glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
       hull: new THREE.MeshBasicMaterial({ color: hex('orange'), side: THREE.BackSide, transparent: true, opacity: 0.95 }),
     };
+    this.glow = mobGlow([this.mats.lit, this.mats.jelly], this.mats.glow);
     this.pose = this.joint(this.root, 'pose');
   }
 
@@ -156,7 +162,7 @@ export class MobKit {
     return g;
   }
 
-  private put(joint: THREE.Group, geo: THREE.BufferGeometry, color: PaletteName, layer: Layer, at: readonly [number, number, number], rot?: readonly [number, number, number] | THREE.Quaternion): void {
+  private put(joint: THREE.Group, geo: THREE.BufferGeometry, color: PaletteName, layer: Layer, at: readonly [number, number, number], rot?: readonly [number, number, number] | THREE.Quaternion, lid?: number): void {
     const flat = geo.index ? geo.toNonIndexed() : geo;
     if (flat !== geo) geo.dispose();
     for (const name of Object.keys(flat.attributes)) if (name !== 'position' && name !== 'normal') flat.deleteAttribute(name);
@@ -167,6 +173,9 @@ export class MobKit {
     const colors = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) col.toArray(colors, i * 3);
     flat.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const lids = new Float32Array(n * 2);
+    if (lid !== undefined) for (let i = 0; i < n; i++) lids.set([lid, 1], i * 2);
+    flat.setAttribute('aLid', new THREE.BufferAttribute(lids, 2));
     this.pieces.push({ joint, layer, geo: flat });
   }
 
@@ -176,7 +185,7 @@ export class MobKit {
 
   /** A rounded box centred at (x, y, z). */
   box(j: THREE.Group, w: number, h: number, d: number, color: PaletteName, x = 0, y = 0, z = 0, o: PartOpts = {}): void {
-    this.put(j, boxGeo(w, h, d, o, 0), color, o.layer ?? 'lit', [x, y, z], o.rot);
+    this.put(j, boxGeo(w, h, d, o, 0), color, o.layer ?? 'lit', [x, y, z], o.rot, o.lid);
     if (this.outlined(o, Math.max(w, h, d))) this.put(j, boxGeo(w, h, d, o, HULL), 'orange', 'hull', [x, y, z], o.rot);
   }
 
@@ -224,10 +233,10 @@ export class MobKit {
       const x = (o.x ?? 0) + s * gap;
       const rot: [number, number, number] = [0, 0, s * (o.angry ?? 0)];
       if (look === 'white') {
-        this.box(j, size, size * tall, 0.04, 'white', x, y, z, { r: size * 0.3, rot, outline: false });
-        this.box(j, size * 0.52, size * tall * 0.6, 0.03, 'ink', x - s * size * 0.1, y - size * 0.1, z + 0.022, { r: size * 0.16, outline: false });
-        this.box(j, size * 0.18, size * 0.18, 0.012, 'white', x - s * size * 0.1 - size * 0.1, y + size * 0.06, z + 0.04, { layer: 'glow', r: 0 });
-      } else this.box(j, size, size * tall, 0.035, look, x, y, z, { r: size * 0.3, rot, layer: 'glow' });
+        this.box(j, size, size * tall, 0.04, 'white', x, y, z, { r: size * 0.3, rot, outline: false, lid: y });
+        this.box(j, size * 0.52, size * tall * 0.6, 0.03, 'ink', x - s * size * 0.1, y - size * 0.1, z + 0.022, { r: size * 0.16, outline: false, lid: y });
+        this.box(j, size * 0.18, size * 0.18, 0.012, 'white', x - s * size * 0.1 - size * 0.1, y + size * 0.06, z + 0.04, { layer: 'glow', r: 0, lid: y });
+      } else this.box(j, size, size * tall, 0.035, look, x, y, z, { r: size * 0.3, rot, layer: 'glow', lid: y });
     }
   }
 
@@ -292,6 +301,8 @@ export interface MobModel {
   radius: number;
   /** The colour the body flashes toward during the wind-up. */
   tell: PaletteName;
+  /** Its SLEEPING shape as a share of its own fall (0..0.7): bones lie in a heap, a slime lies flat. Missing = it nods where it stands. */
+  nap?: number;
   animate(p: Required<import('./mobTypes.ts').MobPose>): void;
 }
 export type MobBuilder = (kit: MobKit, opts: import('./mobTypes.ts').MobOpts) => MobModel;

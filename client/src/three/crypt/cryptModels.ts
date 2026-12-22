@@ -569,23 +569,3 @@ export function buildNameTag(text: string): THREE.Sprite {
   s.renderOrder = 12;
   return s;
 }
-
-export function buildHealthBar(): { root: THREE.Group; setFrac(f: number): void } {
-  const root = new THREE.Group();
-  const w = 0.62;
-  const back = new THREE.Sprite(new THREE.SpriteMaterial({ color: PALETTE[25], depthTest: false }));
-  back.scale.set(w + 0.06, 0.11, 1);
-  const front = new THREE.Sprite(new THREE.SpriteMaterial({ color: PALETTE[8], depthTest: false }));
-  front.center.set(0, 0.5);
-  front.scale.set(w, 0.07, 1);
-  front.position.x = -w / 2;
-  back.renderOrder = 10;
-  front.renderOrder = 11;
-  root.add(back, front);
-  return {
-    root,
-    setFrac(f) {
-      front.scale.x = Math.max(0.001, w * Math.min(1, Math.max(0, f)));
-    },
-  };
-}

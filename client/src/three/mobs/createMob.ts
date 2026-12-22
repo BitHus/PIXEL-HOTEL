@@ -10,7 +10,8 @@ import { boneKing } from './boneKing.ts';
 import { caveBat, gloomBat } from './bats.ts';
 import { mimic, tombRam, wickling } from './beasts.ts';
 import { glintBeetle, pebbleMite, rockWorm } from './critters.ts';
-import { clamp01, MobKit, span, type MobBuilder } from './mobKit.ts';
+import { GLOW_ASLEEP, GLOW_RIM, selfLight } from './mobGlow.ts';
+import { clamp01, ease, MobKit, span, type MobBuilder } from './mobKit.ts';
 import { laserSentinel } from './sentinel.ts';
 import { bogSlime, caveSlime, twinOoze } from './slimes.ts';
 import type { Mob, MobKind, MobOpts, MobPose } from './mobTypes.ts';
@@ -73,9 +74,10 @@ export function createMob(kind: MobKind, opts: MobOpts = {}): Mob {
   const tellColor = new THREE.Color(hex(model.tell));
   const hurtColor = opts.hurtTone === 'white' ? new THREE.Color(1, 1, 1) : new THREE.Color(hex('red'));
   const eliteColor = new THREE.Color(hex('orange'));
+  const nodder = root.getObjectByName('head');
   const phase = ((opts.seed ?? 0) * 1.618) % (Math.PI * 2);
   const lit = [kit.mats.lit, kit.mats.jelly] as const;
-  const full: Required<MobPose> = { t: 0, move: 0, windup: 0, hurt: 0, death: 0, hidden: 0, twitch: 0, dazed: 0 };
+  const full: Required<MobPose> = { t: 0, move: 0, windup: 0, hurt: 0, death: 0, hidden: 0, twitch: 0, dazed: 0, sleep: 0, far: 0 };
 
   const update = (pose: MobPose): void => {
     const death = clamp01(pose.death ?? 0);
@@ -88,13 +90,30 @@ export function createMob(kind: MobKind, opts: MobOpts = {}): Mob {
     full.hidden = clamp01(pose.hidden ?? 0) * alive;
     full.twitch = clamp01(pose.twitch ?? 0) * alive;
     full.dazed = clamp01(pose.dazed ?? 0) * alive;
+    full.sleep = clamp01(pose.sleep ?? 0) * alive;
+    full.far = clamp01(pose.far ?? 0);
     for (const r of rest) {
       r.o.position.copy(r.p);
       r.o.rotation.copy(r.r);
       r.o.scale.copy(r.s);
       r.o.visible = true;
     }
+    // Asleep: the start of its own fall (a heap of bones, a flat slime) or, for the others, a nod; it wakes by running that backwards.
+    const nap = ease(full.sleep);
+    if (nap > 0 && model.nap) full.death = model.nap * nap;
     model.animate(full);
+    full.death = death;
+    if (nap > 0) {
+      const breath = Math.sin(pose.t * 1.7 + phase) * 0.035 * nap;
+      kit.pose.scale.y *= 1 + breath - (model.nap ? 0 : 0.12 * nap);
+      kit.pose.scale.x *= 1 - breath * 0.5;
+      if (!model.nap && nodder) nodder.rotation.x += 0.5 * nap;
+    }
+    kit.glow.sleep.value = nap;
+    if (opts.standout) {
+      kit.glow.self.value = selfLight(full.far, nap) * (1 - death);
+      kit.glow.rim.value = GLOW_RIM * (1 - (1 - GLOW_ASLEEP) * nap) * (1 - death);
+    }
 
     // Hurt: a quick squash and a jolt backwards.
     const jolt = full.hurt * alive;
@@ -119,7 +138,7 @@ export function createMob(kind: MobKind, opts: MobOpts = {}): Mob {
     const blink = full.windup > 0.7 ? 0.5 + 0.5 * Math.sign(Math.sin(full.t * 38)) : 0;
     const wind = full.windup * 0.07 + blink * 0.17;
     for (const m of lit) {
-      if (full.hurt > 0.05) m.emissive.copy(hurtColor).multiplyScalar(full.hurt * 0.95);
+      if (full.hurt > 0.05) m.emissive.copy(hurtColor).multiplyScalar(full.hurt * (opts.standout ? 0.5 : 0.95));
       else if (wind > 0) m.emissive.copy(tellColor).multiplyScalar(wind);
       else if (elite) m.emissive.copy(eliteColor).multiplyScalar(0.025 + 0.02 * Math.sin(full.t * 4));
       else m.emissive.setRGB(0, 0, 0);

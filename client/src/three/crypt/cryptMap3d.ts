@@ -14,6 +14,7 @@ import { mergeInto, staticMeshes } from '../room/mergeStatic.ts';
 import { CRYPT_CHAMFER, CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, evenLowRuns, ghostCells, pillarCells, cellHash, frontWall, floorCells, gateAcrossX, lowWall, propBurns, propFloorCells, propLook, torchCells, wallCells, wallCut, wallNorth, type Cell, type PropLook } from './cryptLayout.ts';
 import { moodOf, moodScatter } from './cryptMood.ts';
 import { buildChest, buildProp, buildStairs, gateMesh, type Fire } from './cryptModels.ts';
+import { fadeTwin } from './propFade3d.ts';
 import { CryptGround3d, fadeToFog, fadeUniforms } from './cryptGround3d.ts';
 import { CRYPT_LOOK, cryptLook, type CryptLook } from './cryptLook.ts';
 import { CryptDressing3d, paletteHex } from './cryptDressing3d.ts';
@@ -601,6 +602,8 @@ export class CryptMap3d {
     this.group.add(into);
     into.updateMatrixWorld(true);
     mergeInto(on.flatMap((p) => p.stat), into);
+    // C2: the crypt's props use their own copy of each material, with the see-through-in-a-fight look (propFade3d.ts).
+    for (const o of into.children) if (o instanceof THREE.Mesh && !Array.isArray(o.material)) o.material = fadeTwin(o.material);
     for (const p of on) for (const o of p.dyn) into.attach(o);
     this.dropChunk(ch);
     ch.group = into;

@@ -8,6 +8,7 @@ import { el, textButton } from '../../ui/dom.ts';
 import { pixelIcon } from '../../ui/pixelIcons.ts';
 import { hex } from '../kit.ts';
 import type { BurstStyle } from './cryptFx3d.ts';
+import { addPropFade } from './propFade3d.ts';
 import './cryptLife3d.css';
 
 const U = DUNGEON_BLOCK;
@@ -38,6 +39,7 @@ const MATS = {
   // D11 D2-ART: a faint warm RIM round the body (a back-face shell, fog off) so a breakable reads in the dark beside the solid decor.
   rimGlow: new THREE.MeshBasicMaterial({ color: hex('butter'), side: THREE.BackSide, transparent: true, opacity: 0.3, depthWrite: false, fog: false }),
 };
+for (const m of Object.values(MATS)) addPropFade(m); // C2: one in the way of a fight goes see-through
 /** D11 D2-ART: the rim shell's size against the piece it wraps. */
 const RIM_SCALE = 1.14;
 /** D11 D2-ART: a breakable leans this much (rad, at most; seeded by id) and rattles for RATTLE_S every RATTLE_EVERY_S (as if something
@@ -345,7 +347,7 @@ export class CryptLife3d {
   }
 
   /** Every frame: breakables show once their block was seen; the loose heads roll; the blobs hop; the gift card shows while the choice is open. */
-  update(dt: number, t: number, r: DungeonRun, seen: ReadonlySet<number>, woken: boolean, sleepingHeads: ReadonlySet<number>): void {
+  update(dt: number, t: number, r: DungeonRun, seen: ReadonlySet<number>, woken: boolean, sleepingHeads: ReadonlySet<number>, calm = true): void {
     const cols = r.map.cols;
     // The ember cracks breathe slowly (one shared material, no cost per item); held still under reduced motion.
     MATS.glow.emissiveIntensity = REDUCED ? 0.6 : 0.55 + Math.sin(t * 2.4) * 0.25;
@@ -394,6 +396,6 @@ export class CryptLife3d {
         this.blobs.splice(i, 1);
       }
     }
-    this.showCard(woken && landmarkChoiceOpen(r));
+    this.showCard(calm && woken && landmarkChoiceOpen(r)); // C3: no card over a fight
   }
 }
