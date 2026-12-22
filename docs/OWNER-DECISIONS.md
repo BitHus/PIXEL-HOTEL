@@ -1,5 +1,13 @@
 # OWNER-BESLISSINGEN (30 nov 2026, 1 lijst, kort antwoord)
 
+## Aanvulling 22 december, later (manager)
+- Herberglus: halen (loot, boeren, vissen, mijnen, vechten), koken op meerdere fornuizen, brouwen, rijpen in de kelder, buffet bij de bar bijvullen, eruit halen op max of eerder, verkopen aan gasten.
+- Start: 1 of 2 tafels, weinig klanten. Alles verdienen, kopen, craften of upgraden. Ver genoeg = personeel inhuren, dan niet meer zelf barman/bediening.
+- Poppetjes blijven klein en zoals ze zijn. Stijlbeelden staan ook in de Game-vault: Beelden/stijl-referenties.
+- Wachtrij na het lopende werk: loop1 (buffet, rijpwaren, overzicht), woods1, story1 (kikker), staff1.
+- Vault: 03 Ontwerp 'De herberglus', 'Spelen per onderdeel', 'Verhaal met de kikker'.
+
+
 ## 22 december (eigenaar, in de chat)
 - Manager beslist al het ontwerp; het moet zijn als de vijf games.
 - Uiterlijk: Travellers Rest, in 3D, eigen kunst. Blokken: Cubic Castles, Growtopia, Pixel Worlds.

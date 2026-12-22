@@ -1,5 +1,13 @@
 # CLOUD START (Claude Code on the web / phone, either account)
 
+## Aanvulling 22 december, later (manager)
+- Herberglus: halen (loot, boeren, vissen, mijnen, vechten), koken op meerdere fornuizen, brouwen, rijpen in de kelder, buffet bij de bar bijvullen, eruit halen op max of eerder, verkopen aan gasten.
+- Start: 1 of 2 tafels, weinig klanten. Alles verdienen, kopen, craften of upgraden. Ver genoeg = personeel inhuren, dan niet meer zelf barman/bediening.
+- Poppetjes blijven klein en zoals ze zijn. Stijlbeelden staan ook in de Game-vault: Beelden/stijl-referenties.
+- Wachtrij na het lopende werk: loop1 (buffet, rijpwaren, overzicht), woods1, story1 (kikker), staff1.
+- Vault: 03 Ontwerp 'De herberglus', 'Spelen per onderdeel', 'Verhaal met de kikker'.
+
+
 ## STAND 22 december, ochtend (manager; wint van oudere blokken hieronder)
 
 **Versie:** LIVE = 784fdd40 (pocketbarrel.com en server). Bundel `claude/bundle-21dec` in pb-agent-bundle: mijn M1+M2, keuken, crypte-zicht, vissen F3+F4, markt M2, 3D-gem, rustiger hotbar. Nog niet live; eerst volle check en korte speeltest.
