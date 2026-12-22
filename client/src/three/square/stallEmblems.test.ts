@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isPaletteName, paletteColor, STALLS, type PaletteName } from '@pixel-hotel/shared';
-import { BOARD, emblemGrid, SIGN_H, SIGN_W, signBoardCentre, STALL_EMBLEMS, stallSign } from './stallEmblems.ts';
+import { BADGE_H, BADGE_W, BOARD, emblemCream, emblemGrid, SIGN_H, SIGN_W, signBoardCentre, STALL_EMBLEMS, stallBadge, stallSign } from './stallEmblems.ts';
 
 const lum = (n: PaletteName): number => {
   const h = paletteColor(n);
@@ -48,6 +48,28 @@ describe('stall hanging signs (BIG-TOWN-0)', () => {
         }
       expect(ink).toBeGreaterThan(28 * 28 * 0.25);
       expect(light / ink).toBeGreaterThan(0.5);
+    });
+
+    it(`${s.id}: the small sign (MARKET M1) is a ${BADGE_W} x ${BADGE_H} shield, the emblem alone in cream on the stall's field, no post or chain`, () => {
+      const field = STALL_EMBLEMS[s.id].field;
+      for (const closed of [false, true]) {
+        const p = stallBadge(s.id, s.awning as PaletteName, closed);
+        expect(p.length).toBe(BADGE_H);
+        for (const row of p) {
+          expect(row.length).toBe(BADGE_W);
+          for (const c of row) if (c !== null) expect(isPaletteName(c)).toBe(true);
+        }
+        // A shield: the top row is nearly full, the bottom row a point.
+        expect(p[0]!.filter((c) => c !== null).length).toBeGreaterThan(BADGE_W - 8);
+        expect(p[BADGE_H - 1]!.filter((c) => c !== null).length).toBeLessThan(BADGE_W / 2);
+      }
+      // One paint for all eleven: cream, sand and tan only, and it reads on the field.
+      const tones = new Set(emblemCream(s.id).flat().filter((c) => c !== null && c !== 'outline'));
+      for (const c of tones) expect(['cream', 'sand', 'tan']).toContain(c);
+      const p = stallBadge(s.id, s.awning as PaletteName).flat();
+      const cream = p.filter((c) => c === 'cream').length;
+      expect(cream).toBeGreaterThan(BADGE_W * BADGE_H * 0.1);
+      expect(lum('cream') - lum(field)).toBeGreaterThan(0.3);
     });
   }
 });

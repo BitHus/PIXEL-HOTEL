@@ -1,6 +1,6 @@
 // 22 Dec KNOW A STALL BY ITS WARES (R21-LOOK-W5, R21-TR-3): every stall's counter is laid out the SAME way, so the eye learns it once:
 // LEFT end = the stall's RANGE (two or three big wares of what it really sells, stalls.json `sells`), MIDDLE = clear for the seller,
-// RIGHT end = the ONE hero ware (stallHero3d.ts, the sign's emblem as an object). Both ends lie on a cream display cloth with a drop in the
+// RIGHT end = bare since MARKET M1 (the hero ware moved up: it is the ROOF EMBLEM, stallFinial3d.ts). The range lies on a cream display cloth with a drop in the
 // stall's awning colour: the roof, the sign's band and the counter say the same colour. Few and big instead of many and small: a ware is
 // 0.25 to 0.6 of a cell, so it still reads at 360 px wide. Built in the stall's own frame (x 0..3, counter top at COUNTER_H), baked into the
 // stall's mesh: no draw call. Flat-cornered boxes, 5 to 9 sided cylinders, detail-0 balls (the square's budget is thin: squareTris.test.ts).
@@ -22,9 +22,9 @@ const Z = 1.52;
 export const WARES_LEFT = { x0: 0.2, x1: 1.16 } as const;
 export const WARES_RIGHT = { x0: 2.06, x1: 2.92 } as const;
 
-/** The display cloths: cream on the counter top, a short drop in the awning colour down the counter's front. */
+/** The display cloth: cream on the counter top, a short drop in the awning colour down the counter's front. */
 function cloths(t: T, awning: PaletteName): void {
-  for (const { x0, x1 } of [WARES_LEFT, WARES_RIGHT]) {
+  for (const { x0, x1 } of [WARES_LEFT]) {
     const w = x1 - x0;
     const x = (x0 + x1) / 2;
     plate(t, w, 0.6, 'cream', x, TOP + 0.012, Z, 'y');
@@ -223,7 +223,7 @@ const RANGE: Record<StallId, (t: T) => void> = {
   },
 };
 
-/** The display cloths and the range of a stall (the hero ware on the right cloth is stallHero3d.ts). */
+/** The display cloth and the range of a stall. */
 export function stallWares(t: T, id: StallId, awning: PaletteName): void {
   cloths(t, awning);
   RANGE[id]?.(t);

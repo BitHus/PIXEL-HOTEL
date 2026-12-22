@@ -7,8 +7,9 @@ import { paletteColor, STALLS, type PaletteName } from '@pixel-hotel/shared';
 import { COUNTER_BACK, COUNTER_FRONT, COUNTER_H } from './stallBooths3d.ts';
 import { STALL_EMBLEMS } from './stallEmblems.ts';
 import { stallShelf } from './stallGoods3d.ts';
-import { stallHero } from './stallHero3d.ts';
-import { stallRange, stallWares, WARES_LEFT, WARES_RIGHT } from './stallWares3d.ts';
+import { FINIAL_AT, stallFinial } from './stallFinial3d.ts';
+import { AWNING_FRONT } from './stallAwning3d.ts';
+import { stallRange, stallWares, WARES_LEFT } from './stallWares3d.ts';
 
 const tris = (o: THREE.Object3D): number => {
   let n = 0;
@@ -36,9 +37,9 @@ const hue = (n: PaletteName): number => {
   return (x * 60 + 360) % 360;
 };
 
-describe('stall counters: the range left, the hero right (22 Dec)', () => {
+describe('stall counters: the range left; the hero is the roof emblem (MARKET M1)', () => {
   for (const s of STALLS) {
-    it(`${s.id}: a big range on the left cloth, the hero on the right cloth, the seller's stretch bare`, () => {
+    it(`${s.id}: a big range on the left cloth, the seller's stretch bare, one big emblem on the roof`, () => {
       const range = boxOf((t) => stallRange(t, s.id));
       expect(range.isEmpty(), 'has a range').toBe(false);
       expect(range.min.x).toBeGreaterThanOrEqual(WARES_LEFT.x0 - 0.02);
@@ -48,22 +49,27 @@ describe('stall counters: the range left, the hero right (22 Dec)', () => {
       expect(range.max.z).toBeLessThanOrEqual(COUNTER_FRONT + 0.02);
       // Big enough to read at 360 px: the range rises at least 0.3 of a cell over the counter.
       expect(range.max.y - COUNTER_H).toBeGreaterThanOrEqual(0.3);
-      const hero = boxOf((t) => stallHero(t, s.id));
-      expect(hero.isEmpty(), 'has a hero').toBe(false);
-      expect(hero.min.x).toBeGreaterThanOrEqual(WARES_RIGHT.x0 - 0.02);
-      expect(hero.max.x).toBeLessThan(3.12);
-      expect(hero.min.y).toBeGreaterThanOrEqual(COUNTER_H - 0.001);
-      expect(hero.max.y - COUNTER_H).toBeGreaterThanOrEqual(0.45);
+      // The roof emblem: on the roof (never lower than its front edge), 0.75 to 1.3 of a cell high, at most 150 triangles.
+      const fin = boxOf((t) => stallFinial(t, s.id));
+      expect(fin.isEmpty(), 'has a roof emblem').toBe(false);
+      expect(fin.min.y).toBeGreaterThanOrEqual(AWNING_FRONT);
+      expect(fin.min.y).toBeGreaterThanOrEqual(FINIAL_AT[s.id].y - 0.12);
+      expect(fin.min.y).toBeLessThanOrEqual(FINIAL_AT[s.id].y + 0.01);
+      expect(fin.max.y - fin.min.y).toBeGreaterThanOrEqual(0.75);
+      expect(fin.max.y - fin.min.y).toBeLessThanOrEqual(1.3);
+      const g = new THREE.Group();
+      stallFinial(g, s.id);
+      expect(tris(g)).toBeLessThanOrEqual(150);
     });
   }
 
-  it('few and plain: the counter wares, the hero and the shelf together stay under 700 triangles a stall (the furniture stall 1,400) and 6,600 in all', () => {
+  it('few and plain: the counter wares, the roof emblem and the stock rack goods together stay under 800 triangles a stall (the furniture stall 1,400) and 6,600 in all', () => {
     let sum = 0;
     for (const s of STALLS) {
       const g = new THREE.Group();
       stallShelf(g, s.id);
       stallWares(g, s.id, s.awning as PaletteName);
-      stallHero(g, s.id);
+      stallFinial(g, s.id);
       const n = tris(g);
       sum += n;
       expect(n, s.id).toBeLessThan(s.id === 'plank_peg' ? 1400 : 800);

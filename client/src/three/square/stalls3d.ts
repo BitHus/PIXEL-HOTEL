@@ -1,7 +1,10 @@
 // CS1 THE STALLS in 3D (docs/PLAN-CASTLE-SQUARE.md 1.2, 3.2): each OPEN stall = ONE baked vertex-coloured mesh (counter, posts, striped
 // awning, back shelf, crates and its goods: real furniture models at the carpenter, seed sacks and produce at the barrow) + its seller (a role
-// doll behind the counter); the covered stalls share ONE baked "setting up" mesh drawn instanced; every sign is one plane of ONE canvas
+// doll behind the counter); the covered stalls share ONE baked "setting up" mesh drawn instanced; every sign is planes of ONE canvas
 // atlas (one draw call); every lantern glass is one glow mesh. Invisible boxes are the tap targets. No rules here.
+// MARKET M1 (22 Dec, vault 'Markt opnieuw'): the giant sign board on the awning is gone. A stall is known by its roof, its ROOF EMBLEM
+// (stallFinial3d.ts, baked into the stall), a SMALL two-sided sign on an iron arm square to the counter, and the same badge on the
+// awning's front and back apron: from any side at least one of them shows.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BUILD_CELL, STALLS, STALL_D, STALL_W, TOWN, tavernFrontWords, type PaletteName, type Point, type StallDef, type StallId, type SquareView } from '@pixel-hotel/shared';
@@ -13,15 +16,15 @@ import { bake, bakedGlow, bakedSolid, freeTemplate } from './squareBake.ts';
 import { cullDolls } from './squareQuadrants.ts';
 import { townCull } from './squareCull.ts';
 import { mergeDollShadows } from './dollShadows3d.ts';
-import { stallHero } from './stallHero3d.ts';
+import { stallFinial } from './stallFinial3d.ts';
 import { festivalSignPose } from './squareFestival3d.ts';
 import { stallShelf } from './stallGoods3d.ts';
 import { stallWares } from './stallWares3d.ts';
-import { AWNING_BACK, AWNING_EDGE, AWNING_FRONT } from './stallAwning3d.ts';
-import { booth, BOOTHS, COUNTER_H, PLAIN_BOOTH, SELLER_Z } from './stallBooths3d.ts';
+import { APRON_DROP, AWNING_BACK, AWNING_EDGE, AWNING_FRONT } from './stallAwning3d.ts';
+import { booth, BOOTHS, COUNTER_H, PLAIN_BOOTH, roofBackY, SELLER_STEP, SELLER_Z, SMALL_SIGN } from './stallBooths3d.ts';
 import { stallRug, stallYardClutter } from './stallClutter3d.ts';
 import { plate, tavernBoardPose } from './townHouses3d.ts';
-import { SIGN_H, SIGN_W, signBoardCentre, stallSign } from './stallEmblems.ts';
+import { BADGE_H, BADGE_W, stallBadge } from './stallEmblems.ts';
 
 export { COUNTER_BACK, COUNTER_FRONT, SELLER_Z, SHELF_FRONT } from './stallBooths3d.ts';
 
@@ -64,16 +67,13 @@ interface SignBoard {
   big?: boolean;
 }
 
-/** BIG-TOWN-0: a stall's hanging sign is drawn PX_PER texels per art pixel in a CELL_W x CELL_H slot (a padding ring keeps mip levels apart). */
+/** A stall's small sign (stallEmblems.ts stallBadge) is drawn PX_PER texels per art pixel in a CELL_W x CELL_H slot (a padding ring keeps mip levels apart). */
 const PX_PER = 4;
-const CELL_W = SIGN_W * PX_PER + 16;
-const CELL_H = SIGN_H * PX_PER + 16;
+const CELL_W = BADGE_W * PX_PER + 16;
+const CELL_H = BADGE_H * PX_PER + 16;
 const EMBLEM_COLS = 4;
-/** One sign art pixel in world units (the old plaque was 0.029), the sign's size, its lean back and the old plaque's centre (the event board). */
-const SIGN_PX = 0.047; // 21 Dec: 1.3 x the old 0.036 (the board read at 30 px on the arrival zoom)
-const SIGN_WU = SIGN_W * SIGN_PX;
-const SIGN_HU = SIGN_H * SIGN_PX;
-const SIGN_LEAN = 0.32;
+/** The apron badge (the same picture as the small sign) and the event stall's word board height. */
+const APRON_BADGE = { w: 0.36, h: 0.4 } as const;
 const PLAQUE_Y = AWNING_FRONT + 0.5;
 /** A UV rectangle of the atlas (three's v: 0 = the canvas bottom). */
 interface UvRect {
@@ -101,14 +101,14 @@ function signAtlas(plaques: readonly { id: StallId; ring: PaletteName; closed: b
   const plaque = plaques.map((p, i) => {
     const x0 = (i % EMBLEM_COLS) * CELL_W + 8;
     const y0 = Math.floor(i / EMBLEM_COLS) * CELL_H + 8;
-    stallSign(p.id, p.ring, p.closed).forEach((row, y) =>
+    stallBadge(p.id, p.ring, p.closed).forEach((row, y) =>
       row.forEach((col, x) => {
         if (!col) return;
         g.fillStyle = hex(col);
         g.fillRect(x0 + x * PX_PER, y0 + y * PX_PER, PX_PER, PX_PER);
       }),
     );
-    return uv(x0, y0, SIGN_W * PX_PER, SIGN_H * PX_PER);
+    return uv(x0, y0, BADGE_W * PX_PER, BADGE_H * PX_PER);
   });
   const font = (typeof getComputedStyle === 'function' ? getComputedStyle(document.body).getPropertyValue('--font').trim() : '') || 'monospace';
   const word = words.map((s, i) => {
@@ -204,11 +204,11 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
     // TM8: the rug under the stall and the clutter in its side yard (stallClutter3d.ts).
     if (s.dress?.rug) stallRug(tpl, s.dress.rug as PaletteName);
     stallYardClutter(tpl, s);
-    // 22 Dec: ONE counter layout for every stall (stallWares3d.ts): the range on the left cloth, the hero ware (the sign's emblem as an
-    // object) on the right cloth, both with a drop in the awning colour; a few plain goods on the back shelf.
+    // 22 Dec: ONE counter layout for every stall (stallWares3d.ts): the range on the left cloth with a drop in the awning
+    // colour; a few plain goods on the low stock rack at the back. MARKET M1: the hero ware is the ROOF EMBLEM (stallFinial3d.ts).
     stallShelf(tpl, s.id);
     stallWares(tpl, s.id, s.awning as PaletteName);
-    stallHero(tpl, s.id);
+    stallFinial(tpl, s.id);
     const b = bake(tpl);
     // BOX NPCS 9 DEC: one bake, every good always (the old far bake made goods pop in and out as you walked; the camera is orthographic,
     // so a stall far from you is no smaller on screen).
@@ -234,6 +234,7 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
       const c = new Character(sellerLook(s.seller.role), { x: (s.cell.c + STALL_W / 2) * BUILD_CELL, y: (s.cell.r + SELLER_Z) * BUILD_CELL }, 0, 40 + STALLS.indexOf(s));
       c.face(YAW.down);
       c.root.rotation.y = YAW.down;
+      c.groundY = SELLER_STEP; // MARKET M1: on the step, chest and hands over the counter
       // CS2 budget: sellers stand under their canopy; contact shadow only (no shadow-map pass for the doll).
       c.root.traverse((o) => void (o.castShadow = false));
       group.add(c.root);
@@ -252,6 +253,7 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
       evSeller = new Character(sellerLook(ev.role), { x: (ev.col + STALL_W / 2) * BUILD_CELL, y: (ev.row + SELLER_Z) * BUILD_CELL }, 0, 40 + STALLS.length);
       evSeller.face(YAW.down);
       evSeller.root.rotation.y = YAW.down;
+      evSeller.groundY = SELLER_STEP;
       evSeller.root.traverse((o) => void (o.castShadow = false));
       group.add(evSeller.root);
       cullDolls(evSeller.root);
@@ -283,15 +285,23 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
   const signMat = new THREE.MeshStandardMaterial({ map: atlas.tex, roughness: 0.7, alphaTest: 0.5, emissive: 0xffffff, emissiveMap: atlas.tex, emissiveIntensity: 0.35 });
   owned.push(atlas.tex, signMat);
   const planes: THREE.BufferGeometry[] = [];
-  // BIG-TOWN-0 HANGING SIGNS: the plane's bottom edge (the iron post's foot) stands on the awning's front beam, it leans back a little,
-  // and it is shifted sideways so the BOARD (not the post) hangs over the stall's middle.
+  // MARKET M1 SMALL SIGNS: per stall the sign under its iron arm, square to the counter (two faces: you read it walking along the row from
+  // either end), and the badge on the awning's front apron and on its back apron (two more planes). Four planes a stall, one draw call.
   STALLS.forEach((s, i) => {
-    const g = atlasPlane(SIGN_WU, SIGN_HU, atlas.plaque[i]!);
+    const r = atlas.plaque[i]!;
     const p = at(s);
-    g.translate((SIGN_W / 2 - signBoardCentre(s.id)) * SIGN_PX, SIGN_HU / 2, 0);
-    g.rotateX(-SIGN_LEAN);
-    g.translate(p.x + STALL_W / 2, AWNING_FRONT - 0.02, p.z + AWNING_EDGE + 0.06);
-    planes.push(g);
+    const open = isOpen(s);
+    const b = open ? (BOOTHS[s.id] ?? PLAIN_BOOTH) : PLAIN_BOOTH;
+    const backY = roofBackY(b, open ? (s.dress?.awning ?? 'lean') : 'lean');
+    const add = (w: number, h: number, yaw: number, x: number, y: number, z: number): void => {
+      const g = atlasPlane(w, h, r);
+      g.rotateY(yaw);
+      g.translate(p.x + x, y, p.z + z);
+      planes.push(g);
+    };
+    for (const side of [1, -1]) add(SMALL_SIGN.w, SMALL_SIGN.h, (side * Math.PI) / 2, 0.14 + side * 0.012, SMALL_SIGN.y + SMALL_SIGN.h / 2, SMALL_SIGN.z);
+    add(APRON_BADGE.w, APRON_BADGE.h, 0, STALL_W / 2, AWNING_FRONT - 0.2, AWNING_EDGE + 0.14);
+    add(APRON_BADGE.w, APRON_BADGE.h, Math.PI, STALL_W / 2, backY - APRON_DROP / 2 - 0.04, -0.17);
   });
   if (fest) {
     const pose = festivalSignPose(fest);
@@ -318,8 +328,8 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
   group.add(signs);
   owned.push(signs.geometry);
 
-  // Tap targets: the whole stall box (counter to the plaque's top).
-  const hitH = Math.max(AWNING_BACK + 0.4, AWNING_FRONT + SIGN_HU * Math.cos(SIGN_LEAN) + 0.05);
+  // Tap targets: the whole stall box, up to the roof (MARKET M1: it reached the giant sign's top, about 4.8).
+  const hitH = AWNING_BACK + 0.4;
   for (const s of STALLS) {
     const p = at(s);
     const geo = new THREE.BoxGeometry(STALL_W, hitH, STALL_D + 0.1);

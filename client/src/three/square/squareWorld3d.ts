@@ -46,7 +46,7 @@ import { townDarkNow } from './townNight3d.ts';
 import { buildFountain, plazaBench } from './fountain3d.ts';
 import { buildCastleFront, castleWallGaps, WING } from './castleFront3d.ts';
 import { cone, shell, tube } from './townPieces3d.ts';
-import { bakeTodayBoard } from './squareBoard3d.ts';
+import { bakeTodayBoard, TODAY_BOARD_LAMP } from './squareBoard3d.ts';
 import { seasonLeaf, seasonOfPage, seasonTint, setTownSeason } from './townSeason3d.ts';
 
 /** The wall's height and the merlons on top (world units). */
@@ -78,7 +78,8 @@ function parkSign(p: THREE.Object3D, x: number, z: number, dir: 1 | -1): void {
   box(p, 0.2, 0.13, 0.1, 'green', x + dir * 0.22, 1.37, z, 0);
 }
 
-/** The notice board (CS2 fills it): two posts, a board with papers, a little roof. */
+/** The notice board (CS2 fills it): two posts, a board with papers, a little roof. MARKET M1: it stands free, so its BACK carries papers
+ * too (a flat thing in the open has no bare side). */
 function noticeBoard(p: THREE.Object3D, x: number, z: number): void {
   for (const sx of [-0.85, 0.85]) box(p, 0.12, 1.9, 0.12, 'walnut', x + sx, 0, z, 0.02);
   box(p, 1.65, 1.05, 0.08, 'oak', x, 0.75, z + 0.02, 0.02);
@@ -89,6 +90,10 @@ function noticeBoard(p: THREE.Object3D, x: number, z: number): void {
     plate(p, w, h, c, x + dx, y, z + 0.07);
     plate(p, 0.05, 0.05, 'red', x + dx, y + h - 0.08, z + 0.08);
   }
+  for (const [dx, y, w, h, c] of papers.slice(0, 3)) {
+    plate(p, w, h, c, x - dx, y, z - 0.03).rotation.y = Math.PI;
+    plate(p, 0.05, 0.05, 'red', x - dx, y + h - 0.08, z - 0.04).rotation.y = Math.PI;
+  }
 }
 
 /** An iron lamp post: a stone foot, a thin post, a lantern head with a glowing glass (baked into the glow mesh). Low-poly on purpose.
@@ -97,22 +102,25 @@ function noticeBoard(p: THREE.Object3D, x: number, z: number): void {
 function lampPost(p: THREE.Object3D, x: number, z: number, banner: LampBanner | null = null, _snow = false): void {
   shell(p, 0.32, 0.16, 0.32, 'slate', x, 0, z);
   // TM2: a small SEASONAL banner on an arm (shared townLook.ts lampBanner: the plain town cycles three cloths with a crest; a festival hangs
-  // its own from squareFestivals.json, Midwinter = a snow cross). SQ1: only the plaza's 8 lamps carry one; cloth, band and emblems are
+  // its own from squareFestivals.json, Midwinter = a SNOW STAR: owner 22 Dec, the white cross read as first aid). SQ1: only the plaza's 8 lamps carry one; cloth, band and emblems are
   // plates on both faces (the arm a 4-sided tube).
   if (banner) {
     const arm = tube(p, 0.025, 0.025, 0.5, 'dusk', 0, 0, 0, 4);
     arm.rotation.z = Math.PI / 2;
     arm.position.set(x + 0.25, 1.87, z);
     for (const s of [1, -1]) {
-      const face = (pw: number, ph: number, y: number, tone: PaletteName, lift: number): void => {
+      const face = (pw: number, ph: number, y: number, tone: PaletteName, lift: number, turn = 0): void => {
         const m = plate(p, pw, ph, tone, x + 0.35, y, z + s * lift);
         if (s < 0) m.rotation.y = Math.PI;
+        m.rotation.z = turn;
       };
       face(0.4, 0.7, 1.1, banner.cloth, 0.008);
       face(0.42, 0.08, 1.7, banner.band, 0.016);
       if (banner.mark === 'flake') {
-        face(0.24, 0.06, 1.39, banner.emblem, 0.017);
-        face(0.06, 0.24, 1.3, banner.emblem, 0.017);
+        // Eight arms: an upright cross and a thinner one turned an eighth.
+        face(0.26, 0.055, 1.3925, banner.emblem, 0.017);
+        face(0.055, 0.26, 1.29, banner.emblem, 0.017);
+        for (const turn of [Math.PI / 4, -Math.PI / 4]) face(0.2, 0.04, 1.4, banner.emblem, 0.018, turn);
       } else face(0.16, 0.18, 1.34, banner.emblem, 0.017);
       face(0.4, 0.05, 1.1, banner.emblem, 0.017);
     }
@@ -289,6 +297,11 @@ export function buildSquareWorld(room: Room): World {
     if (it.typeId === 'square_lamp') {
       const x = it.x / U;
       const z = (it.y - BUILD_CELL / 2) / U;
+      // MARKET M1: the posting barrel stands in this lamp's cell (its own lantern is the light); no post is drawn here.
+      if (Math.floor(x) === TODAY_BOARD_LAMP.col && Math.floor(z) === TODAY_BOARD_LAMP.row) {
+        if (lit.has(it)) lamps.push({ x, z });
+        continue;
+      }
       if (!lit.has(it)) {
         stubPost(t, x, z); // 21 Dec: half of the posts stay as a short unlit stone post (lampKeep.ts)
         continue;

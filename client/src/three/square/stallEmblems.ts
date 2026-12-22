@@ -2,11 +2,11 @@
 // stall wears a HANGING SHOP SIGN: an iron post standing on the awning's front beam, an arm with a scroll curl and a brace, two chains,
 // and a shaped wooden board (arch, round, shield or notched corners) with a light-and-dark wood frame, a painted pinstripe in the stall's
 // awning colour, a dark field of the stall's hue and a big painted trade EMBLEM (a seed sack, a chair, a barrel, stone blocks, needle and
-// thread, an anvil and hammer, a claw prize, a parcel, a fish on a hook, a lantern, a rolled rug). Light from the top-left: every shape
+// thread, an anvil and hammer, a claw prize, a parcel, a kettle and a mug, a lantern, a rolled rug). Light from the top-left: every shape
 // gets a light upper-left edge, a dark lower-right edge and a 1 px dark warm outline. Pure pixel data (palette names, no THREE, no canvas):
 // stalls3d.ts paints it into the ONE sign atlas as ONE plane per stall (the same count as before: no new triangles or draw calls).
 // Original shapes. The stall's NAME stays in the stall panel, the town map label and the seller's nameplate.
-import type { PaletteName, StallId } from '@pixel-hotel/shared';
+import { paletteColor, type PaletteName, type StallId } from '@pixel-hotel/shared';
 
 /** The sign is SIGN_W x SIGN_H art pixels (post, arm, chains and board); the board is BOARD x BOARD; the emblem box EMBLEM x EMBLEM. */
 export const SIGN_W = 48;
@@ -204,22 +204,26 @@ export const STALL_EMBLEMS: Record<StallId, StallEmblem> = {
     marks: [px(9, 7, 'rose'), px(16, 7, 'rose')],
   },
   hook_kettle: {
-    what: 'a fish on a hook',
+    what: 'a kettle and a mug',
     field: 'navy',
     shape: 'shield',
     post: 'left',
     ops: [
-      line([[6.5, 0], [6.5, 10]], 1, 'cream'), // the line
-      // The fish: tail, fins, body, belly.
-      poly([[19, 15], [26.5, 8.5], [25, 15], [26.5, 21.5]], 'sky'),
-      poly([[9, 10.5], [14.5, 7.5], [17.5, 11]], 'sky'),
-      poly([[11, 19.5], [15, 23], [16, 19]], 'sky'),
-      ell(12.5, 15, 9.6, 5.4, 'silver'),
-      ell(11.5, 17.2, 7, 2.4, 'white'),
-      // The hook through its lip.
-      line([[6.5, 9.5], [6.5, 13], [5, 14.5], [3.6, 13.2]], 1.2, 'silver'),
+      // The kettle's bail handle first (the body covers its ends), then the spout, the body, the lid and its knob.
+      line([[4.5, 12], [5.5, 5.5], [11, 3], [16.5, 5.5], [17.5, 12]], 1.6, 'sand'),
+      poly([[17, 15], [22.5, 8], [24.5, 9.5], [19.5, 19]], 'silver'),
+      ell(11, 17, 8.6, 7.2, 'silver', 0, 3),
+      rect(6, 23.5, 16, 25, 'steel'),
+      ell(11, 10.4, 5.4, 1.8, 'steel'),
+      ell(11, 8.2, 1.6, 1.5, 'gold'),
+      // The mug in front of it: a handle, the tankard with two bands, a head of foam.
+      line([[25, 18.5], [27, 19.5], [27, 23], [25, 24]], 1.4, 'sand'),
+      rect(18, 16.5, 25.5, 26, 'butter'),
+      rect(18, 19, 25.5, 20, 'oak'),
+      rect(18, 23.5, 25.5, 24.5, 'oak'),
+      ell(21.7, 16, 4.4, 2.1, 'white'),
     ],
-    marks: [px(8, 13, 'outline'), px(7, 13, 'white'), px(12, 12, 'steel'), px(13, 13, 'steel'), px(13, 14, 'steel'), px(12, 15, 'steel'), px(16, 12, 'sky'), px(19, 13, 'sky'), px(17, 15, 'sky'), px(4, 15, 'outline')],
+    marks: [px(7, 13, 'white'), px(8, 12, 'white'), px(7, 14, 'white'), px(19, 15, 'white'), px(24, 15, 'white')],
   },
   tinker_rack: {
     what: 'a hanging lantern',
@@ -476,4 +480,66 @@ export function stallSign(id: StallId, ring: PaletteName, closed = false): Fill[
   // The chains, over the arm's outline and down to the nails.
   for (const nx of [6, BOARD - 7]) chain(s, bx + nx, BOARD_Y + board.findIndex((row) => row[nx] === 'silver'));
   return s;
+}
+
+/** MARKET M1 (22 Dec): the SMALL two-sided stall sign and the awning's apron badge: a wooden shield of BADGE_W x BADGE_H art pixels. */
+export const BADGE_W = 36;
+export const BADGE_H = 40;
+const BADGE_IN = 4;
+
+const lum = (n: PaletteName): number => {
+  const h = paletteColor(n);
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+/** The emblem alone in the cream family (the small sign and the apron badge: one paint for all eleven; the coloured emblem is the UI's). */
+export function emblemCream(id: StallId): Fill[][] {
+  return emblemGrid(id).map((row) => row.map((c) => (c === null || c === 'outline' ? c : lum(c) >= 0.5 ? 'cream' : lum(c) >= 0.25 ? 'sand' : 'tan')));
+}
+
+/** Is badge pixel (x, y) inside the shield (square shoulders, a round point)? */
+function inBadge(x: number, y: number): boolean {
+  const cx = x + 0.5 - BADGE_W / 2;
+  const cy = y + 0.5;
+  const half = BADGE_W / 2;
+  const start = BADGE_H - 14;
+  if (cy > start) return (Math.abs(cx) / half) ** 2.2 + ((cy - start) / 14) ** 2.2 <= 1;
+  const dx = Math.max(0, Math.abs(cx) - (half - 3));
+  const dy = Math.max(0, 3 - cy);
+  return dx * dx + dy * dy <= 9;
+}
+
+/**
+ * The small sign of a stall: BADGE_H rows x BADGE_W palette names (null = see-through): a 1 px outline, a wood rim, a band in the stall's
+ * awning colour, the field (the awning colour where it is dark enough, else its dark shade) and the emblem in cream. `closed` = a covered
+ * stall: a dim field, a grey band, the emblem in greys. No post, no chains: the iron arm is a real piece of the booth (stallBooths3d.ts).
+ */
+export function stallBadge(id: StallId, ring: PaletteName, closed = false): Fill[][] {
+  const e = STALL_EMBLEMS[id];
+  const field: PaletteName = closed ? 'dusk' : e.field;
+  const band: PaletteName = closed ? 'steel' : (e.ring ?? ring);
+  const g = grid(BADGE_W, BADGE_H);
+  const depth: number[][] = g.map((row, y) => row.map((_, x) => (inBadge(x, y) ? 99 : 0)));
+  for (let pass = 1; pass < 5; pass++)
+    for (let y = 0; y < BADGE_H; y++)
+      for (let x = 0; x < BADGE_W; x++) {
+        if (depth[y]![x]! < pass) continue;
+        let edge = false;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((depth[y + dy]?.[x + dx] ?? 0) < pass) edge = true;
+        if (edge) depth[y]![x] = pass;
+      }
+  for (let y = 0; y < BADGE_H; y++)
+    for (let x = 0; x < BADGE_W; x++) {
+      const d = depth[y]![x]!;
+      if (d === 0) continue;
+      g[y]![x] = d === 1 ? 'outline' : d === 2 ? (x + y < BADGE_W - 1 ? 'sand' : 'oak') : d <= 4 ? band : field;
+    }
+  emblemCream(id).forEach((row, y) =>
+    row.forEach((c, x) => {
+      if (!c || g[BADGE_IN + 1 + y]?.[BADGE_IN + x] !== field) return;
+      g[BADGE_IN + 1 + y]![BADGE_IN + x] = closed && c !== 'outline' ? (c === 'cream' ? 'silver' : 'steel') : c;
+    }),
+  );
+  return g;
 }

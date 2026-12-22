@@ -20,7 +20,7 @@ export const SIGN_WORDS: Readonly<Record<StallId, string>> = {
   square_anvil: 'blue anvil sign',
   odd_shelf: 'light blue claw sign',
   parcel_counter: 'yellow parcel sign',
-  hook_kettle: 'blue fish sign',
+  hook_kettle: 'blue kettle sign',
   tinker_rack: 'orange lantern sign',
   bolt_bobbin: 'pink rug sign',
 };
