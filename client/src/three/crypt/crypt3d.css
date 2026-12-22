@@ -155,6 +155,11 @@ body.in-crypt3d .guide-pointer {
   font-size: 34px;
 }
 
+.crypt3d-float.clear {
+  color: #fee761;
+  font-size: 20px;
+}
+
 .crypt3d-float.hurt {
   color: #f6757a;
   font-size: 24px;

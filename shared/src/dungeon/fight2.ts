@@ -27,7 +27,8 @@ export function enemyStopPx(r: Pick<DungeonRun, 'fight2'>): number {
 }
 
 /** The combo step a hit landing at run time `now` is: the next one inside the window, else 1; after 3 comes 1. */
-export function comboStepOf(p: Pick<RunPlayer, 'combo'>, now: number): ComboStep {
+export function comboStepOf(p: Pick<RunPlayer, 'combo' | 'openUntil'>, now: number): ComboStep {
+  if (p.openUntil !== undefined && now <= p.openUntil) return 3; // C4: the enemy stands open after a roll through its blow
   const c = p.combo;
   if (!c || c.step === 3 || now - c.at > COMBO_WINDOW_MS || now < c.at) return 1;
   return (c.step + 1) as ComboStep;

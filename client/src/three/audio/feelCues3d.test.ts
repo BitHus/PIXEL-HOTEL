@@ -27,6 +27,8 @@ describe('D18 feel cues', () => {
     expect(fightStepPitch(3)).toBeGreaterThan(fightStepPitch(2));
     expect(fightCue('finisher', 3).length).toBeGreaterThan(fightCue('hit', 1).length);
     expect(new Set((['swing', 'hit', 'finisher', 'kill'] as const).map((k) => JSON.stringify(fightCue(k)))).size).toBe(4);
+    for (const k of ['wake', 'clear', 'open'] as const) soft(fightCue(k));
+    expect(new Set((['wake', 'clear', 'open', 'kill'] as const).map((k) => JSON.stringify(fightCue(k)))).size).toBe(4);
   });
   it('the ceremony tone and the drum roll are soft and short', () => {
     soft(ceremonyTone());

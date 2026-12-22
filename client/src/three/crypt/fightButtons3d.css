@@ -188,6 +188,11 @@ body.thumbs-on #ui .fb3d-attack[data-act]::before {
   height: 44px;
 }
 
+/* C4 (fight2): a roll opened an enemy: the Attack disc glows gold until the opening runs out (fightButtons3d.ts refresh). */
+#ui .fb3d-attack.open {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 0 3px #fee761, 0 0 14px 4px rgba(254, 231, 97, 0.65);
+}
+
 /* C1 FIGHT 2 (22 Dec, manager choice C3-3), CRYPT ONLY (the mine keeps its layout): the main action sits in the thumb corner, Leave is
    far from it. ATTACK 72 px at the right edge, ROLL left of it, Potion and Food (48 px) in a column above the Attack disc, LEAVE 44 px
    top right under the top bar (the place the two-thumbs trial already uses). body.thumbs-on has its own cluster (core/thumbs3d.css). */

@@ -176,6 +176,26 @@ export const HIT_PUSH_PX = 6;
 export const FINISHER_PUSH_PX = 24;
 export const STAGGER_MS = 500;
 export const FIGHT2_STOP_PX = 32;
+/**
+ * C5 PACKS (22 Dec, fight2 life runs; cryptFight.ts packFight, fight2Packs.ts): the floor's enemies are MOVED (never added) into packs
+ * of PACK_MIN to PACK_MAX (floor 1: at most PACK_MAX_FLOOR1) in about half of the fight rooms of at least PACK_ROOM_MIN_BLOCKS a side;
+ * the other rooms are calm. A pack sleeps until the player steps into its room (or one of it is hit), then all wake at once
+ * ('room_wake'); when the last falls the room is clear ('room_clear') and the pack's held loot pops together. At most
+ * PACK_WINDUPS_MAX enemies wind up at once; the next waits PACK_WINDUP_WAIT_MS. Manager's numbers.
+ */
+export const FIGHT2_PACKS_ENABLED = true;
+export const PACK_MIN = 2;
+export const PACK_MAX = 4;
+export const PACK_MAX_FLOOR1 = 2;
+export const PACK_ROOM_MIN_BLOCKS = 5;
+export const PACK_WINDUPS_MAX = 2;
+export const PACK_WINDUP_WAIT_MS = 400;
+/**
+ * C4 ROLL AND STRIKE BACK (fight2 runs): a roll THROUGH a melee blow ('dodged') opens the enemy: it reels DODGE_OPEN_STAGGER_MS and
+ * the player's next hit within DODGE_OPEN_MS is a finisher at once.
+ */
+export const DODGE_OPEN_MS = 1200;
+export const DODGE_OPEN_STAGGER_MS = 300;
 
 /** Chests are spread: at least this many blocks from every other chest, and from the spawn room (diagonals count as 1). */
 export const CHEST_SPACING = 3;
