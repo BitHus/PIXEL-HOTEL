@@ -1,6 +1,7 @@
 # CLOUD START (Claude Code on the web / phone, either account)
 
 > **STAND 22 dec ~07:45 (nieuwste, gaat voor alles hieronder)**
+> - MODELKEUZE (eigenaar 22 dec laat): Opus 5.6 voor regels, saves/online/veiligheid, 3D, art, UI, speelgevoel en al het bedenken (ontwerp, roadmap, ideeën). Sonnet 5.6 alleen voor docs bijwerken, samenvoegen en kleine duidelijke reparaties. Bij twijfel Opus.
 > - LIVE = 7c5e4846 (server, site, GitHub main), SAVE 69: mijn, keuken, crypte, vissen, markt, land, nieuwe herberg, stad als dorp.
 > - In de bundel claude/bundle-21dec (pb-agent-bundle), nog NIET live: bos (SAVE 70; back-up, server eerst), herbergtexturen en goedkoper tekenen. Eerst `npm run check`.
 > - Lopen nog: voedselbalie (pb-agent-loop1, SAVE 71) en bos-afwerking (pb-agent-woods2). Eerst git status/log daar.
