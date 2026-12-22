@@ -1,5 +1,14 @@
 # CLOUD START (Claude Code on the web / phone, either account)
 
+> **STAND 22 dec ~07:45 (nieuwste, gaat voor alles hieronder)**
+> - LIVE = 7c5e4846 (server, site, GitHub main), SAVE 69: mijn, keuken, crypte, vissen, markt, land, nieuwe herberg, stad als dorp.
+> - In de bundel claude/bundle-21dec (pb-agent-bundle), nog NIET live: bos (SAVE 70; back-up, server eerst), herbergtexturen en goedkoper tekenen. Eerst `npm run check`.
+> - Lopen nog: voedselbalie (pb-agent-loop1, SAVE 71) en bos-afwerking (pb-agent-woods2). Eerst git status/log daar.
+> - Gereedschap: Ponytail-skill (alleen tekst), TypeScript-hulp (typescript-lsp), Graphify-kaart (zie AGENT-TOOLS.md). Geen OmniRoute. CLAUDE.md: bestandenkaart staat nu in docs/FILE-MAP.md.
+> - Manager mag een gecheckte bundel live zetten, niet te vaak. Team tot 3 werkers, zuinig met gebruik.
+> - 23 dec: eigenaar wil een viewer van de agents (botjes die blokjes afleveren); eerst `/myoffice` laten zien.
+
+
 ## NIEUWSTE STAND 22 december ~08:00 (wint van alle blokken hieronder, ook van de overdracht van ~07:00)
 - Samengevoegd in de bundel sindsdien: nieuwe herberg (kelderdeur links van de bar, linkervleugel weg, start 1 tafel en 1 stoel, naambord; oude saves kiezen zelf; geen SAVE-bump; 119-120 van 120 tekenopdrachten).
 - Lopend: mine3, mobs1, town1, woods1, loop1 (buffet bij de bar, rijpende kaas, overzicht).

@@ -1,5 +1,7 @@
 # PocketBarrel 3D roadmap
 
+> 22 dec ~07:45: live 7c5e4846; in de bundel (niet live) bos + herbergtexturen; bezig: voedselbalie, bos-afwerking.
+
 **ORDER (22 Dec, after the release of ~07:15):** 1 finish woods1 (woodland, SAVE 70) and draw1 (tavern draw calls, stronger textures) - 2 merge both, full check, test the 69 -> 70 migration, next release - 3 loop1 (food counter, ripening goods, glance view) - 4 story1 (frog story) - 5 staff1 (hired staff) - 6 vibe1 (ambience everywhere). Team tool, owner's wish for 23 Dec: a viewer that shows the agents as robots carrying blocks and really delivering them (not part of the game).
 
 **WHO LEADS WHAT (owner 22 Dec):** Growtopia, Pixel Worlds, Cubic Castles = blocks, gameplay, events, socials; Habbo = currency and socials; Travellers Rest = look, tavern, town and nature.
