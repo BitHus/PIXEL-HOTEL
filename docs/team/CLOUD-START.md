@@ -1,5 +1,22 @@
 # CLOUD START (Claude Code on the web / phone, either account)
 
+## STAND 22 december, ochtend (manager; wint van oudere blokken hieronder)
+
+**Versie:** LIVE = 784fdd40 (pocketbarrel.com en server). Bundel `claude/bundle-21dec` in pb-agent-bundle: mijn M1+M2, keuken, crypte-zicht, vissen F3+F4, markt M2, 3D-gem, rustiger hotbar. Nog niet live; eerst volle check en korte speeltest.
+**In bouw (max 5):** tavern2 (kelderdeur, herberg opnieuw, start met 1 tafel en stoel, gezellig), town1 (rond plein, dorp in de natuur), mobs1 (vijandmodellen en cryptewereld), mine3 (aders en keuzes), land1 (eigen land). Daarna: woods1 (bos, rivier, brug), story1 (kikkerverhaal), staff1 (personeel), hotelkamers.
+
+**Richting van de eigenaar (22 dec):**
+- Manager beslist alles; het moet aanvoelen als de vijf games. Alleen echt geld en save-risico vragen.
+- Uiterlijk = Travellers Rest, in 3D, eigen kunst: stad, bos, paden, herberg ('deze style vind ik het mooiste'). Voorbeeldbeelden: pixel-hotel-team\reference-owner-22dec (nooit in de repo, nooit kopiëren).
+- Blokken en bouwen: Cubic Castles, Growtopia, Pixel Worlds.
+- Herberg: begin met 1 tafel en 1 stoel; de speler bouwt en richt zelf vol, blok voor blok; later serveerder en barman inhuren. Gezellig en persoonlijk.
+- Tutorial wordt een verhaal met de kikker; huisdier een eigen lijn.
+- Elk onderdeel: duidelijk wat je doet, wat je kiest, wat het oplevert.
+- Veel bouwen, kort testen.
+
+**Vault (alleen de Game-vault):** 03 Ontwerp 'Spelen per onderdeel', 'Verhaal met de kikker'; 04 Onderzoek 'Voorbeelden van de eigenaar 22 dec', 'Vijf games - personeel en groei 22 dec'.
+
+
 ## Current project handoff · 21 Dec 2026
 
 PocketBarrel is now played in its Three.js 3D build. Last live `1915b15a` (client `4e21c624ba5d9596`), server `81a021ac`, SAVE 69. Since 21 Dec (owner) EVERY area gets an agent, not the tavern alone: tavern, fishing, mine, crypt, town, blocks, items, clothing and on (PC: at most 5 agents, one tester, one researcher). Start by checking `AGENTS.md`, the current Goal, `docs/team/STUDIO.md` (“Resume here”), `docs/STATUS.md`, `docs/NEWS.md` top and the active part of `docs/ROADMAP.md`.
@@ -28,7 +45,7 @@ The owner works from the phone (often at work): reply short, in the owner's lang
 - Run `npm ci` then `npm run check` before every commit; never commit a red state.
 - Only ONE manager session works at a time (PC or cloud, either account). If another cloud manager may still be
   running (its branch got commits in the last hour), pick topics it does not list under RUNNING, and say so in NEWS.
-- SUBAGENTS are allowed in the cloud (owner 30 Nov): use the Agent tool with isolation "worktree", Sonnet by default,
+- SUBAGENTS are allowed in the cloud (owner 30 Nov): use the Agent tool with isolation "worktree", Opus by default,
   Haiku for easy tasks, Opus only when needed; one coder at a time on shared/ rules; cherry-pick their commits into
   your branch, run npm run check (timing tests in shared/src/dungeon flake under parallel load: re-run alone), push.
 - DEPLOY: pocketbarrel.com is deployed ONLY from the PC (SSH key). If the owner says "publish" in the cloud: explain

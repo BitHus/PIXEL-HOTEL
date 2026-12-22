@@ -1,3 +1,5 @@
+22 Dec (manager): owner direction recorded everywhere (Travellers Rest look, one table start, frog story, staff later).
+
 22 Dec: the gem icon is a real 3D cut stone (icons and turn strips, tools/gem-render.py).
 
 2026-12-22 [Crypt] C2 see the enemies + C3 calm screen (draw and UI only): mobs carry their own light, rim and shut eyes (mobs/mobGlow.ts, no extra lamp or draw call), packs that have not woken sleep (bone heaps, flat slimes, 'z'), fight camera leans in 18% (crypt/fightCam.ts, off with reduced motion), big sword in your weapon's colour with three slash poses and a solid crescent, danger circles lie under the bodies, props in the way go see-through; a plain crypt day is a step lighter (cryptLook.ts).

@@ -21,6 +21,7 @@ Section numbers match docs/BRIEF.md (long text per topic, partly older); code co
 - PocketBarrel (old working title Pixel Hotel; ids, save keys and the repo keep the old name) is a 3D browser game in Three.js, desktop and phone (owner 29 Nov). The 2D PixiJS game is frozen: do not develop it.
 - It combines Travellers Rest, Growtopia, Pixel Worlds, Cubic Castles and Habbo (owner 30 Nov): patterns only. Names, art, assets and wording are always original, never a copy (owner 18 Dec: no 1:1 copies either).
 - Places: tavern with kitchen, brewhouse and cellar; castle square, town and market; Grand Hotel and hotel room; town park with fishing; your own land (blocks, farming, splicing) and South Beach; mine; crypt; carnival.
+- LOOK (owner 22 Dec): Travellers Rest leads town, woods, paths and tavern, in 3D with our own art; blocks and building take from Cubic Castles, Growtopia, Pixel Worlds. The manager decides all design. A new tavern starts with one table and chair and the player fills it; cosy and personal. The tutorial becomes a story with the frog.
 - Six pillars (owner 18 Dec): mining, fighting, fishing, farming, blocks, tavern. A new player sees a simple start; the rest unlocks later. Hotel and online are open from the start.
 - ALL AREAS AT ONCE (owner 21 Dec; replaces "tavern first"): every area needs gameplay, looks and UI; one agent always works on the tavern. No feature has to serve the tavern (owner 3 Dec).
 - One world (owner 17 Dec): every place reuses the same player, camera, controls, bag and hotbar. Test the way there and back.
