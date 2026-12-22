@@ -257,7 +257,8 @@ export function setupPlaces3d(h: Places3dHooks) {
   /** `again` = open it even when it is the room the view shows (coming back from the realm). */
   /** `before` runs under the dusk cover before the room opens (leaving the land first, so the room never shows between). */
   async function openKind(kind: RoomKind, again = false, at?: Point, before?: () => Promise<void>): Promise<void> {
-    if ((kind === view.room.kind && !again) || busy) return;
+    // Data places (woods, square, a visit) carry a room kind too ('hotel'): being in one is not being in the player's own room.
+    if ((kind === view.room.kind && !again && !dataPlaceIn()) || busy) return;
     const p = await api.getPlayer();
     const id = kind === 'hotel' ? p.hotelRoomId : kind === 'shop' ? p.shopRoomId : kind === 'lakeside' ? p.lakesideRoomId : kind === 'farm' ? p.farmRoomId : p.cellarRoomId;
     if (id === undefined) return;
