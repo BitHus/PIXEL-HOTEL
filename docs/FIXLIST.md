@@ -1255,3 +1255,7 @@ NOT SEEN: (2) skip-stone throw and 'N skips' line (pile not found, T15C-3); (5) 
 - [x] T19-3 town map: slideClear keeps a slid word off pins and arrows (townMapView.ts + test).
 - [x] T19-4 checked in code: flowers skip tree cells (gen2/world.ts), a canopy overhangs in the view; not changed.
 - [x] T19-6 by design: the guide card 'Skip' skips the current step (skipOne); Settings skips the guide.
+
+## TESTER RUN 22 Dec (release check of claude/bundle-21dec e0d4099a, headless d3d11, production build with the deploy env, 360x780 touch + short 1280x800; no real phone)
+No blocker, no major. Server / online not tested (requests blocked). Shots: scratchpad rt/shots (session temp).
+- MINOR: new player after the brew: the guide pill says "Walk through the garden door in the kitchen" also after the land was visited (the pending step is plant_turnip); Cook comes only after the land chapter and the stove says the turnip must be planted first. Steps: new game, brew, visit the land, come back.
