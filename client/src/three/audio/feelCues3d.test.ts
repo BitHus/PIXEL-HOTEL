@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CuePart } from './cues3d.ts';
-import { ceremonyTone, drumRoll, rankBangCue } from './feelCues3d.ts';
+import { ceremonyTone, drumRoll, fightCue, fightStepPitch, rankBangCue } from './feelCues3d.ts';
 import { cueMs } from './voiceLimiter.ts';
 
 const soft = (parts: CuePart[]): void => {
@@ -19,6 +19,14 @@ describe('D18 feel cues', () => {
     expect(n[0]!).toBeLessThan(n[1]!);
     expect(n[1]!).toBeLessThan(n[2]!);
     for (const r of ['rare', 'ultra_rare', 'legendary'] as const) soft(rankBangCue(r));
+  });
+  it('C1 fight 2: four own fight sounds, soft and short, the pitch climbs with the combo step, the finisher is the heaviest', () => {
+    for (const k of ['swing', 'hit', 'finisher', 'kill'] as const) for (const s of [1, 2, 3]) soft(fightCue(k, s));
+    expect(fightStepPitch(1)).toBe(1);
+    expect(fightStepPitch(2)).toBeGreaterThan(fightStepPitch(1));
+    expect(fightStepPitch(3)).toBeGreaterThan(fightStepPitch(2));
+    expect(fightCue('finisher', 3).length).toBeGreaterThan(fightCue('hit', 1).length);
+    expect(new Set((['swing', 'hit', 'finisher', 'kill'] as const).map((k) => JSON.stringify(fightCue(k)))).size).toBe(4);
   });
   it('the ceremony tone and the drum roll are soft and short', () => {
     soft(ceremonyTone());

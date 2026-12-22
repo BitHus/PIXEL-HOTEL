@@ -18,7 +18,7 @@ import { areaSoundOn } from './areaSoundFlag.ts';
 import { lifeFlags } from '../../api/lifeFlags.ts';
 import { realmSkyNow } from '../realm/realmSkyNow.ts';
 import { soundZoneAt, ZoneHold, areaLandOf, type SoundZone } from './soundZone3d.ts';
-import { ceremonyTone, drumRoll, rankBangCue } from './feelCues3d.ts';
+import { ceremonyTone, drumRoll, fightCue, rankBangCue, type FightCue } from './feelCues3d.ts';
 import { surpriseCue } from './surpriseCues3d.ts';
 import { DAY_GAP_MS, dayParts, type DayCue } from './dayCues3d.ts';
 import { bubble, crowCaw, frogVoice, sizzle, toastClink, frogCroak, gullCry, millCreak, stoneHum, birdChirp, callBellDing, ripeChime, songChime, springBoing, toyDoor, ballKick, cheer, partyCheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, coinShower, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
@@ -378,6 +378,11 @@ class Audio3d {
   /** ARTIST 18 DEC: the guide frog's voice (cues3d frogVoice): a happy ribbit, an 'oops' hrm, a hello croak. */
   frog(kind: 'happy' | 'oops' | 'hello'): void {
     this.cue(frogVoice(kind, Math.random), { key: 'guidefrog', gapMs: 350 });
+  }
+
+  /** C1 FIGHT 2: the crypt's own fight sounds (feelCues3d fightCue); step = the combo step (the pitch climbs). */
+  fight(kind: FightCue, step = 1): void {
+    this.cue(fightCue(kind, step), { key: `fight_${kind}`, gapMs: 40 });
   }
 
   /** D18 FEEL PASS: a rare block's bang per rank, the precious ceremony's one tone, the drum roll before a new seed's name. */

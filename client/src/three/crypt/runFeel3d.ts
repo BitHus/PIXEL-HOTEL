@@ -59,24 +59,61 @@ const ringGeo = new THREE.RingGeometry(0.46, 0.56, 28).rotateX(-Math.PI / 2);
 const discGeo = new THREE.CircleGeometry(0.46, 28).rotateX(-Math.PI / 2);
 const RED = 0xe43b44;
 
+/** C1 FIGHT 2 'honest circle': the ground tell is the REAL danger zone. radiusU = the rule's miss range in world units (stand outside
+ *  it when the wind-up ends and the blow misses); rootScale = the scale of the root it hangs on (taken back out, so the circle keeps its
+ *  true size on a bigger elder). The circle fills from its rim inward and blinks white for HONEST_BLINK_S when the blow lands. */
+export interface HonestTell {
+  radiusU: number;
+  rootScale?: number;
+}
+export const HONEST_BLINK_S = 0.09;
+
+/** Pure: the honest circle at wind-up progress k (0..1): the red band's inner edge as a share of the radius (1 = only the rim, 0 = full). */
+export function honestInner(k: number): number {
+  const c = Math.min(1, Math.max(0, k));
+  return 1 - c;
+}
+
+const honestGeo = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
+/** One draw call: a faint disc (the zone), a strong band from the rim inward to uInner, a bright rim line. */
+function honestMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { uInner: { value: 1 }, uColor: { value: new THREE.Color(RED) }, uAlpha: { value: 1 } },
+    vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader:
+      'uniform float uInner; uniform vec3 uColor; uniform float uAlpha; varying vec2 vP; void main() { float r = length(vP); float rim = smoothstep(0.93, 0.95, r); float band = step(uInner, r); float a = max(rim * 0.95, max(band * 0.42, 0.13)); gl_FragColor = vec4(uColor, a * uAlpha); }',
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  });
+}
+
 export interface WindTell {
   /** Add to the enemy's root (it moves with it). */
   readonly ground: THREE.Group;
-  /** Each frame: windupMs from the run (0 = none), the clock (s), the body to outline. */
-  update(windupMs: number, t: number): void;
+  /** Each frame: windupMs from the run (0 = none), the clock (s), the body to outline. quiet = the wind-up was broken (a stagger): no blink. */
+  update(windupMs: number, t: number, quiet?: boolean): void;
 }
 
 /** The ground ring + the outline shell of one enemy body. */
-export function createWindTell(body: THREE.Object3D, size = 1): WindTell {
+export function createWindTell(body: THREE.Object3D, size = 1, honest?: HonestTell): WindTell {
   const ground = new THREE.Group();
-  ground.scale.setScalar(size);
+  ground.scale.setScalar(honest ? honest.radiusU / (honest.rootScale ?? 1) : size);
+  const zoneMat = honest ? honestMaterial() : null;
+  const zone = zoneMat ? new THREE.Mesh(honestGeo, zoneMat) : null;
+  if (zone) {
+    zone.renderOrder = 20;
+    zone.position.y = 0.03 / ground.scale.x;
+    zone.raycast = () => {};
+    ground.add(zone);
+  }
   const ringMat = new THREE.MeshBasicMaterial({ color: RED, transparent: true, opacity: 0.9, depthTest: false, depthWrite: false });
   const fillMat = new THREE.MeshBasicMaterial({ color: RED, transparent: true, opacity: 0.35, depthTest: false, depthWrite: false });
   const ring = new THREE.Mesh(ringGeo, ringMat);
   const fill = new THREE.Mesh(discGeo, fillMat);
   ring.renderOrder = fill.renderOrder = 20;
   ring.position.y = fill.position.y = 0.03;
-  ground.add(fill, ring);
+  if (!honest) ground.add(fill, ring);
   ground.visible = false;
   // The outline: an inverted hull (back faces of a slightly bigger copy) on every mesh of the body.
   const lineMat = new THREE.MeshBasicMaterial({ color: RED, side: THREE.BackSide, transparent: true, opacity: 0.9 });
@@ -95,16 +132,27 @@ export function createWindTell(body: THREE.Object3D, size = 1): WindTell {
   }
   let start = -1;
   let total = 0;
+  let blinkAt = -9;
   return {
     ground,
-    update(windupMs, t) {
+    update(windupMs, t, quiet = false) {
       const on = windupMs > 0;
       if (on && start < 0) {
         start = t;
         total = windupMs / 1000;
-      } else if (!on) start = -1;
-      ground.visible = on;
+      } else if (!on) {
+        // The blow lands now (the wind-up ran out, it was not broken): the honest circle blinks white once.
+        if (zoneMat && start >= 0 && !quiet && t - start >= total * 0.8) blinkAt = t;
+        start = -1;
+      }
+      const blink = zoneMat !== null && t - blinkAt < HONEST_BLINK_S;
+      ground.visible = on || blink;
       for (const s of shells) s.visible = on;
+      if (zoneMat) {
+        (zoneMat.uniforms.uColor!.value as THREE.Color).set(blink ? 0xffffff : RED);
+        zoneMat.uniforms.uInner!.value = blink ? 0 : honestInner((t - start) / Math.max(0.05, total));
+        zoneMat.uniforms.uAlpha!.value = blink ? 1 : 0.85 + 0.15 * Math.abs(Math.sin(t * 14));
+      }
       if (!on) return;
       const k = Math.min(1, (t - start) / Math.max(0.05, total));
       fill.scale.setScalar(0.15 + k * 0.85);

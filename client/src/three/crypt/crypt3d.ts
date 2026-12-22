@@ -8,7 +8,7 @@
 // rolls (toward the steering finger, else the rule's choice) with a squash; 'dodged!' floats when the roll's safe window saved you. The exit choice, Resume and the result (death) use the 2D run screens. No rule here.
 import * as THREE from 'three';
 import {
-  ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, steerCellChange,
+  ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, FINISHER_REACH, PLAYER_ATTACK_REACH, steerCellChange,
   dungeonNavGrid, fallPreview, fallPreviewLine, firstSurprisePending, getSurpriseSource, runChestLine, runChestOdds, type RunSurprise, floorLandmark, landmarkNear, landmarkWhisper, runesSealed, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
 } from '@pixel-hotel/shared';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
@@ -39,6 +39,7 @@ import { CRYPT_LOOK, cryptLook, twistChip } from './cryptLook.ts';
 import { moodFog, moodOf } from './cryptMood.ts';
 import { CryptMotes3d } from './cryptMotes3d.ts';
 import { createFightButtons3d } from './fightButtons3d.ts';
+import { createSlashFx3d } from './slashFx3d.ts';
 import { nearestOnScreen } from './cryptLayout.ts';
 import { buildDrop } from './cryptModels.ts';
 import { CryptMap3d } from './cryptMap3d.ts';
@@ -159,6 +160,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   const dodgeFx = new DodgeFx3d(scene);
   /** CRYPT 10 DEC: kill shards + dust, chest / landmark light pillars (cryptFx3d.ts). */
   const fx = new CryptFx3d(scene);
+  // C1 FIGHT 2: the visible slash arc of your hit (one mesh; its sizes are the rule's reaches).
+  const slash = createSlashFx3d(scene, PLAYER_ATTACK_REACH / U, FINISHER_REACH / U);
   // DIG + FIGHT FEEL: every drop hops out of the fallen enemy (cryptMobs3d + fx/lootPop.ts); rare loot adds a puff in its rank colour.
   mobs.onPop = (x, z, rank) => {
     if (rank !== 'common') fx.puff({ x, z }, PALETTE[RANK_COLORS[rank]] ?? '#ffffff', prefersReducedMotion());
@@ -318,6 +321,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     mobs.clear();
     dodgeFx.clear();
     fx.clear();
+    slash.clear();
     life.setFloor(r);
     shrine.setFloor(r);
     runes.setFloor(r);
@@ -427,22 +431,42 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     for (const e of r.events) {
       switch (e.t) {
         case 'hit': {
+          // C1 FIGHT 2 (run.fight2): the combo step and the finisher change the weight of everything below; red is danger only.
+          const f2 = r.fight2 === true;
+          const fin = e.finisher === true;
+          const feel = fin ? 'finisher' : 'hit';
           mobs.hit(e.enemyId, { x: disp.x / U, z: disp.y / U });
+          const struck = f2 ? mobs.where(e.enemyId) : null;
+          if (e.cleave) {
+            // An enemy beside the finisher's target: its own flash, number and sparks; the swing, sound and freeze came with the target.
+            hud.float(String(e.damage), 'fin', enemyPoint(e.enemyId));
+            if (struck) fx.sparks(struck, struck.x - disp.x / U, struck.z - disp.y / U, 6, prefersReducedMotion());
+            break;
+          }
           playSwing(me.c, 'swing');
           // AF10: a short freeze of the enemies, a nudge toward the blow (was a random shake), a faint buzz.
-          hitStopUntil = Math.max(hitStopUntil, clockS + hitStopS('hit', prefersReducedMotion()));
+          hitStopUntil = Math.max(hitStopUntil, clockS + hitStopS(feel, prefersReducedMotion()));
           aim.hit(e.enemyId, r.timeMs);
-          hud.float(String(e.damage), 'dmg', enemyPoint(e.enemyId));
-          h.sfx?.('punch');
+          hud.float(String(e.damage), f2 ? (fin ? 'fin' : 'hit') : 'dmg', enemyPoint(e.enemyId));
+          if (f2) {
+            audio3d.fight('swing', e.step ?? 1);
+            audio3d.fight(fin ? 'finisher' : 'hit', e.step ?? 1);
+          } else h.sfx?.('punch');
           // D2 M2: a slime squeaks when hit (a high pop).
           if (isSlimy(r, e.enemyId)) h.sfx?.('break', 0.95);
-          // A killing hit buzzes once, as the kill (the gap would swallow the second).
-          if (!r.events.some((k) => k.t === 'kill' && k.enemyId === e.enemyId)) haptic('hit');
+          // A killing hit buzzes once, as the kill (the gap would swallow the second). The finisher buzzes longer.
+          if (!r.events.some((k) => k.t === 'kill' && k.enemyId === e.enemyId)) haptic(fin ? 'break' : 'hit');
           const en = r.enemies.find((x) => x.id === e.enemyId);
-          if (en) {
-            me.c.face(Math.atan2(en.x - disp.x, en.y - disp.y));
-            hitDir = { x: en.x - disp.x, z: en.y - disp.y };
-            nudge = nextNudge(nudge, 'hit', hitDir.x, hitDir.z, clockS, prefersReducedMotion());
+          // The struck enemy's place (px): its run position, else (it just died) where its body was drawn.
+          const to = en ? { x: en.x, y: en.y } : struck ? { x: struck.x * U, y: struck.z * U } : null;
+          if (to) {
+            me.c.face(Math.atan2(to.x - disp.x, to.y - disp.y));
+            hitDir = { x: to.x - disp.x, z: to.y - disp.y };
+            nudge = nextNudge(nudge, feel, hitDir.x, hitDir.z, clockS, prefersReducedMotion());
+            if (f2) {
+              slash.play(e.step ?? 1, disp.x / U, disp.y / U, hitDir.x, hitDir.z, clockS);
+              if (struck) fx.sparks(struck, hitDir.x, hitDir.z, fin ? 12 : 5, prefersReducedMotion());
+            }
           }
           break;
         }
@@ -516,7 +540,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           mobs.kill(e.enemyId);
           hud.float(`+${e.xp} xp`, 'xp', at);
           if (e.elder) { toast(elderFelledText(e.kind)); audio3d.day('elderFelled'); } // C-C + 19 DEC SOUND
-          h.sfx?.('break');
+          if (r.fight2) audio3d.fight('kill');
+          else h.sfx?.('break');
           // AF10: the killing blow holds a little longer and pushes a little further.
           hitStopUntil = Math.max(hitStopUntil, clockS + hitStopS('kill', prefersReducedMotion()));
           nudge = nextNudge(nudge, 'kill', hitDir.x, hitDir.z, clockS, prefersReducedMotion());
@@ -793,6 +818,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     mobs.clear();
     dodgeFx.clear();
     fx.clear();
+    slash.clear();
     life.clear();
     shrine.clear();
     runes.clear();
@@ -1037,6 +1063,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       }
       hud.boss(bossSeen ? bossBar(r, () => true) : null);
       fx.update(dt);
+      slash.update(t, ax, az);
       shrine.update(t, r, fog.seen);
       runes.update(t, r, fog.seen, prefersReducedMotion());
       gateCard.update(r);

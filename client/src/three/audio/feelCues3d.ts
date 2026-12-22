@@ -35,6 +35,38 @@ export function rankBangCue(rank: Rank): CuePart[] {
   return [];
 }
 
+/** C1 FIGHT 2: the crypt's four own fight sounds (was the block 'punch' / 'break'). `step` 1..3 = the combo step: the pitch climbs.
+ *  swing = the blade through the air, hit = steel on the body, finisher = a heavy blow with a low thud and a ring, kill = a crack and a falling tone. */
+export type FightCue = 'swing' | 'hit' | 'finisher' | 'kill';
+export function fightStepPitch(step: number): number {
+  return 2 ** ((Math.max(1, Math.min(3, Math.round(step))) - 1) / 6); // two semitones a step
+}
+export function fightCue(kind: FightCue, step = 1): CuePart[] {
+  const k = fightStepPitch(step);
+  if (kind === 'swing') return [{ t: 'hiss', s: 0.09, g: 0.03, filter: 'bandpass', freq: 1700 * k }];
+  if (kind === 'hit') {
+    return [
+      { t: 'hiss', s: 0.05, g: 0.05, filter: 'highpass', freq: 2400 },
+      { t: 'tone', wave: 'triangle', f0: 620 * k, f1: 410 * k, s: 0.09, g: 0.05 },
+      { t: 'tone', wave: 'sine', f0: 180, f1: 110, s: 0.07, g: 0.04 },
+    ];
+  }
+  if (kind === 'finisher') {
+    return [
+      { t: 'tone', wave: 'sine', f0: 130, f1: 52, s: 0.22, g: 0.085 },
+      { t: 'hiss', s: 0.12, g: 0.06, filter: 'lowpass', freq: 900 },
+      { t: 'hiss', s: 0.06, g: 0.05, filter: 'highpass', freq: 2800 },
+      { t: 'tone', wave: 'triangle', f0: 880 * k, f1: 660 * k, s: 0.2, g: 0.045 },
+      { t: 'tone', wave: 'sine', f0: 1760 * k, f1: 1700 * k, s: 0.28, g: 0.02, delay: 0.02 },
+    ];
+  }
+  return [
+    { t: 'hiss', s: 0.08, g: 0.055, filter: 'bandpass', freq: 1300 },
+    { t: 'tone', wave: 'triangle', f0: 520, f1: 150, s: 0.2, g: 0.05 },
+    { t: 'tone', wave: 'sine', f0: 1320, f1: 1320, s: 0.16, g: 0.025, delay: 0.05 },
+  ];
+}
+
 /** A precious block lands: one clear bell-like tone with a soft air swell under it. */
 export function ceremonyTone(): CuePart[] {
   return [

@@ -10,7 +10,7 @@ import { dockRunButtons, edgeArrow, emptyRunButtons, lootClear, oneRunMoney } fr
 import { runTopLane } from '../core/runTopLane3d.ts';
 import { runTopFold } from '../core/runTopFold3d.ts';
 
-export type FloatKind = 'dmg' | 'hurt' | 'heal' | 'miss' | 'xp';
+export type FloatKind = 'dmg' | 'hurt' | 'heal' | 'miss' | 'xp' | 'hit' | 'fin'; // C1 FIGHT 2: 'hit' = your hit (white), 'fin' = the finisher (gold, bigger)
 
 interface Float {
   node: HTMLElement;

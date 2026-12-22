@@ -144,6 +144,17 @@ body.in-crypt3d .guide-pointer {
   font-size: 26px;
 }
 
+/* C1 FIGHT 2: red is danger only. Your own hit is white, the finisher gold and bigger. */
+.crypt3d-float.hit {
+  color: #fff;
+  font-size: 24px;
+}
+
+.crypt3d-float.fin {
+  color: #fee761;
+  font-size: 34px;
+}
+
 .crypt3d-float.hurt {
   color: #f6757a;
   font-size: 24px;
