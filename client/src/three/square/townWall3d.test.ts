@@ -1,9 +1,9 @@
 // CS-1 TOWN WALL (townWall3d.ts): the wall is LOOK ONLY. Guards: nothing of it reaches into the town's walkable rectangle (below head
 // height not at all; the wall walk's lip and tower caps above it by at most the old coping's 0.1), the textured bodies stay a small mesh
-// (they are drawn in every camera window), and the stone tile repeats without a seam.
+// (they are drawn in every camera window).
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { buildTownWall, courseStones, type WallPlan } from './townWall3d.ts';
+import { buildTownWall, LOW, type WallPlan } from './townWall3d.ts';
 
 const ctx = new Proxy({}, { get: () => () => {}, set: () => true });
 (globalThis as { document?: unknown }).document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx, style: {} }) };
@@ -45,7 +45,11 @@ describe('town wall', () => {
     });
   }
 
-  it('lays every course across the whole tile', () => {
-    for (let c = 0; c < 8; c++) expect(courseStones(c).reduce((a, b) => a + b, 0)).toBe(64);
+  it('is low on the three village sides: you look over it', () => {
+    const t = new THREE.Group();
+    const mesh = buildTownWall(t, plan(false));
+    const pos = mesh.geometry.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) if (pos.getZ(i) > 1) expect(pos.getY(i)).toBeLessThan(1.6);
+    expect(LOW.h + LOW.walkH).toBeLessThan(1);
   });
 });

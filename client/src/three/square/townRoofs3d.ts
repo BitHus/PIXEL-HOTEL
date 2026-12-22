@@ -1,14 +1,15 @@
 // HOUSE LOOK v2 ROOFS (owner 4 Dec: 'the roofs look like flat chunky pixel blocks'): a house's roof in its local frame.
 // Each slope is laid in stepped tile COURSES: every course is a few long runs of tiles in close shades, its lower edge lifted over the
-// course below, and a dark LIP under that edge, so the rows read as overlapping tiles (not a checker of blocks); a weathered tile or two.
+// course below, and a dark LIP under that edge, so the rows read as overlapping tiles (not a checker of blocks).
 // The roof overhangs the walls at the eaves (a fascia board) and at the gable ends (barge boards up each verge); a saddle RIDGE CAP
 // with closed ends runs along the top, some houses carry finials. Gable ends are plaster with TIMBER FRAMING (tie beam, king post,
 // two braces). Dormers are small gabled windows; chimneys come in three builds (brick with two pots, stone with a slab cap, a tall flue).
 // Snow lies as a thick sheet on each slope. Triangles are cheap pieces only (townPieces3d.ts); the town bakes them (squareBake.ts).
 // Original code-built art, Endesga palette names only. No rules here.
 import * as THREE from 'three';
-import { roofOddTile, type ChimneyKind, type FacadeLook, type PaletteName } from '@pixel-hotel/shared';
+import { type ChimneyKind, type FacadeLook, type PaletteName } from '@pixel-hotel/shared';
 import { mat } from '../kit.ts';
+import { painted } from '../nature/paint3d.ts';
 import { cone, plate, poly, shell, tint, tube, type Tone } from './townPieces3d.ts';
 
 /** The shape of a house in its own frame (townHouses3d.ts dims). */
@@ -50,9 +51,10 @@ function slope(r: THREE.Object3D, len: number, run: number, yAt: (u: number) => 
   const [t0, t1] = look.tiles;
   const shades: Tone[] = [mat(t0), tint(t0, t1, 0.28), mat(t0), tint(t0, t1, 0.55)];
   const lipTone = tint(t0, 'outline', 0.5);
-  const odd: PaletteName = roofOddTile(look.tiles);
-  const n = Math.max(5, Math.min(8, Math.round(run / 0.3)));
-  const runs = len > 4.2 ? 2 : 1;
+  // 22 DEC: the painted pattern (nature/paint3d.ts) draws the tiles, so a slope needs fewer, wider courses.
+  const pat = look.tiles[0] === 'sand' ? 'thatch' : 'tiles';
+  const n = Math.max(3, Math.min(5, Math.round(run / 0.5)));
+  const runs = 1;
   const x0 = -len / 2;
   const x1 = len / 2;
   const up: [number, number, number] = [0, 1, s * 0.6];
@@ -72,16 +74,10 @@ function slope(r: THREE.Object3D, len: number, run: number, yAt: (u: number) => 
     for (let j = 0; j + 1 < cuts.length; j++) {
       const a = cuts[j]!;
       const b = cuts[j + 1]!;
-      poly(r, shades[(seed * 5 + i * 3 + j * 7) % shades.length]!, [[a, ya, s * u0], [b, ya, s * u0], [b, yb, s * u1], [a, yb, s * u1]], up);
+      painted(poly(r, shades[(seed * 5 + i * 3 + j * 7) % shades.length]!, [[a, ya, s * u0], [b, ya, s * u0], [b, yb, s * u1], [a, yb, s * u1]], up), pat);
     }
     // The dark lip under the course's lower edge (the last course ends on the fascia instead).
     if (i < n - 1) poly(r, lipTone, [[x0, yb - LIP, s * u1], [x1, yb - LIP, s * u1], [x1, yb, s * u1], [x0, yb, s * u1]], [0, 0, s]);
-    // A weathered tile now and then.
-    if ((seed + i) % 3 === 0) {
-      const w = 0.3;
-      const c = x0 + 0.3 + (((seed * 37 + i * 53) % 97) / 97) * (len - 0.6);
-      poly(r, odd, [[c - w / 2, ya + 0.008, s * u0], [c + w / 2, ya + 0.008, s * u0], [c + w / 2, yb + 0.008, s * u1], [c - w / 2, yb + 0.008, s * u1]], up);
-    }
   }
   // The eave's fascia board and the barge boards up each verge (the roof is a slab with an edge, not a sheet).
   const ye = yAt(run);
@@ -91,11 +87,18 @@ function slope(r: THREE.Object3D, len: number, run: number, yAt: (u: number) => 
     poly(r, edge, [[x, yAt(0) + BASE + LIP + 0.04, 0], [x, ye + BASE + LIP + 0.03, s * (run + 0.004)], [x, ye - 0.15, s * (run + 0.004)], [x, yAt(0) - 0.14, 0]], [sx, 0, 0]);
   }
   if (snow) {
-    // DEEP SNOW: a thick sheet from the ridge almost to the eave, with its front edge showing.
-    const un = run * 0.88;
-    const ys = yAt(un) + BASE + LIP + 0.1;
-    poly(r, 'white', [[x0 - 0.02, yAt(0) + 0.14, 0], [x1 + 0.02, yAt(0) + 0.14, 0], [x1 + 0.02, ys, s * un], [x0 - 0.02, ys, s * un]], up);
-    poly(r, 'white', [[x0 - 0.02, ys - 0.12, s * un], [x1 + 0.02, ys - 0.12, s * un], [x1 + 0.02, ys, s * un], [x0 - 0.02, ys, s * un]], [0, 0, s]);
+    // DEEP SNOW, melted away unevenly at the eave (22 Dec: a whole white slab made every house the same white box): the tiles show under it.
+    const cuts = Math.max(3, Math.round(len / 0.9));
+    const at = (i: number): [number, number] => {
+      const u = run * (0.62 + (((seed * 29 + i * 47) % 83) / 83) * 0.13);
+      return [x0 - 0.02 + ((len + 0.04) * i) / cuts, u];
+    };
+    for (let i = 0; i < cuts; i++) {
+      const [[a, ua], [b, ub]] = [at(i), at(i + 1)];
+      const [ha, hb] = [yAt(ua) + BASE + LIP + 0.08, yAt(ub) + BASE + LIP + 0.08];
+      poly(r, 'white', [[a, yAt(0) + 0.13, 0], [b, yAt(0) + 0.13, 0], [b, hb, s * ub], [a, ha, s * ua]], up);
+      poly(r, tint('white', 'silver', 0.5), [[a, ha - 0.1, s * ua], [b, hb - 0.1, s * ub], [b, hb, s * ub], [a, ha, s * ua]], [0, 0, s]);
+    }
   }
 }
 
@@ -109,7 +112,7 @@ export function roof(p: THREE.Object3D, h: HouseDims, look: FacadeLook, seed: nu
   r.position.set(0, 0, h.jut / 2);
   const eaveY = h.wallH - (h.rise * h.eave) / h.half;
   const yAt = (u: number): number => h.ridgeY - ((h.ridgeY - eaveY) * u) / h.half;
-  const edge: Tone = snow ? 'white' : look.ridge;
+  const edge: Tone = look.ridge;
   slope(r, len, h.half, yAt, 1, look, seed, snow, edge);
   slope(r, len, h.half, yAt, -1, look, seed + 1, snow, edge);
   // The RIDGE CAP: a saddle of two boards over the top courses, closed at both ends.
@@ -129,7 +132,7 @@ export function roof(p: THREE.Object3D, h: HouseDims, look: FacadeLook, seed: nu
   for (const s of [1, -1] as const) {
     const x = s * gx;
     const o: [number, number, number] = [s, 0, 0];
-    poly(r, plaster, [[x, h.wallH, -span], [x, h.wallH, span], [x, h.ridgeY - 0.05, 0]], o);
+    painted(poly(r, plaster, [[x, h.wallH, -span], [x, h.wallH, span], [x, h.ridgeY - 0.05, 0]], o), look.landmark ? 'stone' : 'plaster');
     if (look.landmark) continue;
     const xf = x + s * 0.01;
     const yb = h.wallH + 0.02;

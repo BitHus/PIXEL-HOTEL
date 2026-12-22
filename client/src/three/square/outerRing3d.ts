@@ -15,7 +15,7 @@ import { RingBuilder } from './ringBuild.ts';
 import { buildRingCoast } from './ringCoast3d.ts';
 import { buildRingHills, ringTones } from './ringHills3d.ts';
 import { buildRingPlaces, FALL_PERIOD, fallStripes } from './ringPlaces3d.ts';
-import { bakedGlow, bakedSolid } from './squareBake.ts';
+import { bakedGlow, bakedPlain, bakedSolid } from './squareBake.ts';
 
 let cached: boolean | null = null;
 /** True when the outer ring stands round the square (default); `?ring=0` brings back the old outskirts (a dev comparison). */
@@ -73,7 +73,7 @@ export function buildOuterRing(w: number, h: number, snow: boolean): OuterRing {
     meshes.push(m);
   }
   const sg = fallStripes(snow);
-  const stripes = sg ? new THREE.Mesh(sg, bakedSolid) : null;
+  const stripes = sg ? new THREE.Mesh(sg, bakedPlain) : null;
   if (stripes) {
     stripes.name = 'town-ring-falls';
     stripes.castShadow = false;

@@ -137,6 +137,8 @@ interface ItemSpec {
 /** TOWN MAP slice 1 (docs/PLAN-TOWN-MAP.md): the town around the market, in cells. Read by townMap.ts and the 3D square.
  * TM6 TOWN CITY (docs/PLAN-TOWN-CITY.md): a house is a REAL footprint (w x d cells, 1 to 3 floors) that faces a street, in a block. */
 export type HouseFront = 'down' | 'up' | 'left' | 'right';
+/** The village's own house bodies: a thatched cottage, a plank barn, a turning windmill, a chapel, an open workshop. */
+export type HouseShape = 'cottage' | 'barn' | 'windmill' | 'chapel' | 'workshop';
 export interface TownBuilding {
   /** 'town_tavern' = YOUR TAVERN (the one door you walk in); every other house gets 'town_h_<w>x<d>' from its size. */
   typeId: string;
@@ -158,6 +160,8 @@ export interface TownBuilding {
   block: string;
   /** True = the gable end faces the street (the ridge runs front to back). */
   gable?: boolean;
+  /** VILLAGE 22 DEC: a body of its own (client townShapes3d.ts) instead of the timbered town house. Looks only. */
+  shape?: HouseShape;
   /** Looks only: 'jetty', 'dormer', 'balcony', 'shed'. */
   extras?: string[];
 }
@@ -271,6 +275,7 @@ function readBuilding(b: RawBuilding, i: number): TownBuilding {
   };
   if (b.sign) out.sign = b.sign;
   if (b.gable) out.gable = true;
+  if (b.shape) out.shape = b.shape;
   if (b.extras && b.extras.length > 0) out.extras = [...b.extras];
   return out;
 }

@@ -13,6 +13,8 @@ import * as THREE from 'three';
 import { chimneyKind, TAVERN_SMOKE_SCALE, TOWN, TOWN_LANDMARKS, townFacades, type FacadeLook, type PaletteName, type ShopSign, type TownBuilding } from '@pixel-hotel/shared';
 import { box, mat } from '../kit.ts';
 import { landmarkCrown, TOWER_W } from './townLandmarks3d.ts';
+import { painted } from '../nature/paint3d.ts';
+import { SAILS, shapedHouse } from './townShapes3d.ts';
 import { boxFaces, cone, disc, openBox, plate, poly, shell, tint, tube, type Tone } from './townPieces3d.ts';
 import { chimney, chimneyLocal, dormer, plasterOf, roof, type HouseDims } from './townRoofs3d.ts';
 
@@ -76,6 +78,14 @@ export function houseBounds(b: TownBuilding): { minX: number; maxX: number; minY
   return { minX: b.col + 0.05, maxX: b.col + b.w - 0.05, minY: 0, maxY: f.ridgeY - 0.25, minZ: b.row + 0.05, maxZ: b.row + b.d - 0.05 };
 }
 
+/** VILLAGE 22 DEC: the windmill's axle end in the world and the way it looks (radians); null without one. squareWorld3d.ts turns the sails. */
+export function sailsPose(buildings: readonly TownBuilding[] = TOWN.buildings): { x: number; y: number; z: number; yaw: number } | null {
+  const b = buildings.find((q) => q.shape === 'windmill');
+  if (!b) return null;
+  const yaw = YAW[b.front] ?? 0;
+  return { x: b.col + b.w / 2 + Math.sin(yaw) * SAILS.out, y: SAILS.y, z: b.row + b.d / 2 + Math.cos(yaw) * SAILS.out, yaw };
+}
+
 /** Where a house's chimney stands (its middle x / z) and its top (world units). */
 export function chimneyTop(b: TownBuilding): { x: number; y: number; z: number } {
   const h = dims(b, jettyOf(b));
@@ -110,9 +120,9 @@ function windowAt(p: THREE.Object3D, x: number, y: number, z: number, w: number,
 }
 
 /** A plain window for sides and backs: a frame and glass (4 triangles). */
-function plainWindow(p: THREE.Object3D, x: number, y: number, z: number, w = 0.44, h = 0.42, timber: PaletteName = 'walnut'): void {
+function plainWindow(p: THREE.Object3D, x: number, y: number, z: number, w = 0.44, h = 0.42, timber: PaletteName = 'walnut', glass: Tone = 'navy'): void {
   plate(p, w + 0.1, h + 0.1, timber, x, y - 0.05, z);
-  plate(p, w, h, 'navy', x, y, z + 0.01);
+  plate(p, w, h, glass, x, y, z + 0.01);
 }
 
 /** A window box under a window: a walnut trough, a bed of leaves and three blooms standing up out of it. */
@@ -334,19 +344,10 @@ export function tavernBoardPose(b: TownBuilding, which: 'plaque' | 'board'): { x
 
 /** The ground floor's build on a wall plane z (`len` long): STONE (silver with a few darker blocks) or BRICK (red with mortar courses
  * and a few paler bricks); nothing for plaster. */
-function groundBuild(p: THREE.Object3D, base: FacadeLook['base'], len: number, z: number, seed: number, front: boolean): void {
+function groundBuild(p: THREE.Object3D, base: FacadeLook['base'], len: number, z: number): void {
   if (base === 'plaster') return;
-  if (base === 'stone') {
-    plate(p, len, FLOOR_H0, 'silver', 0, 0, z);
-    if (!front) return;
-    const blocks: [number, number, number][] = [[-len / 2 + 0.4, 0.1, 0.5], [len / 2 - 0.45, 0.72, 0.6], [len / 8, 0.05, 0.44], [-len / 8, 0.95, 0.5]];
-    for (const [dx, y, bw] of blocks) plate(p, bw, 0.22, 'steel', dx, y, z + 0.004);
-    return;
-  }
-  plate(p, len, FLOOR_H0, tint('rust', 'clay', 0.15), 0, 0, z);
-  if (!front) return;
-  for (const y of [0.34, 0.7, 1.04]) plate(p, len, 0.025, tint('rust', 'outline', 0.35), 0, y, z + 0.003);
-  for (let i = 0; i < 4; i++) plate(p, 0.24, 0.1, 'clay', -len / 2 + 0.3 + (((seed * 31 + i * 47) % 89) / 89) * (len - 0.6), 0.12 + i * 0.27, z + 0.004);
+  // The painted pattern (nature/paint3d.ts) draws the stones and bricks: one plate a wall.
+  painted(plate(p, len, FLOOR_H0, base === 'stone' ? tint('silver', 'tan', 0.25) : tint('rust', 'clay', 0.35), 0, 0, z), base === 'stone' ? 'stone' : 'brick');
 }
 
 /** Timbers and plain windows on a side or the back: `face` is a group whose +z looks out of that wall; `len` = the wall's length. */
@@ -354,14 +355,14 @@ function plainWall(face: THREE.Object3D, len: number, h: HouseDims, floors: numb
   const z = 0.012;
   const lowBuilt = look.base !== 'plaster';
   const tim = look.timber;
-  groundBuild(face, look.base, len, z - 0.004, seed, false);
+  groundBuild(face, look.base, len, z - 0.004);
   for (const sx of [-len / 2 + 0.06, len / 2 - 0.06]) plate(face, 0.12, h.wallH - (lowBuilt ? FLOOR_H0 : 0), tim, sx, lowBuilt ? FLOOR_H0 : 0, z);
   for (let f = 1; f < floors; f++) plate(face, len, 0.11, tim, 0, FLOOR_H0 + (f - 1) * FLOOR_H - 0.05, z);
   plate(face, len, 0.11, tim, 0, h.wallH - 0.11, z);
   for (let f = 0; f < floors; f++) {
     if (f === 0 && seed % 2 === 0) continue;
     const y = f === 0 ? 0.6 : FLOOR_H0 + (f - 1) * FLOOR_H + 0.32;
-    plainWindow(face, ((seed + f) % 3 - 1) * len * 0.2, y, z + 0.004, 0.44, 0.42, tim);
+    plainWindow(face, ((seed + f) % 3 - 1) * len * 0.2, y, z + 0.004, 0.44, 0.42, tim, (seed + f) % 3 === 0 ? mat('orange', 1.05) : 'navy');
   }
 }
 
@@ -378,18 +379,25 @@ export function houseFacade(p: THREE.Object3D, b: TownBuilding, look: FacadeLook
   const plaster = plasterOf(look);
   const tim = look.timber;
   const built = look.base !== 'plaster' && !look.tavern;
+  // VILLAGE 22 DEC: cottages, barns, the windmill, the chapel and the workshop have bodies of their own (townShapes3d.ts).
+  if (b.shape) {
+    shapedHouse(g, b.shape, b, h, look, seed, snow);
+    if (look.sign) shopSign(g, W / 2 - 0.14, D / 2, look.sign);
+    return;
+  }
+  const lit = (i: number): Tone => ((seed + i * 2) % 5 < 3 ? mat('orange', 1.05) : 'navy');
   // The body: the ground floor, and the upper floors (standing out over the street when jettied). The ground floor's own sides are
   // hidden by the rest, so it is a box without its bottom (the bake drops it anyway); upper floors are shells.
   if (h.jut > 0) {
-    boxFaces(g, W - 0.06, FLOOR_H0, D - 0.06, plaster, 0, 0, 0, [0, 1, 2, 4, 5]);
+    painted(boxFaces(g, W - 0.06, FLOOR_H0, D - 0.06, plaster, 0, 0, 0, [0, 1, 2, 4, 5]), 'plaster');
     for (let f = 1; f < b.floors; f++) {
       const j = JETTY * f;
-      shell(g, W - 0.04, FLOOR_H, D - 0.06 + j, plaster, 0, FLOOR_H0 + (f - 1) * FLOOR_H, j / 2);
+      painted(shell(g, W - 0.04, FLOOR_H, D - 0.06 + j, plaster, 0, FLOOR_H0 + (f - 1) * FLOOR_H, j / 2), 'plaster');
       // The jetty's bressummer beam and two brackets under it.
       openBox(g, W, 0.13, 0.1, tim, 0, FLOOR_H0 + (f - 1) * FLOOR_H - 0.06, D / 2 + j - 0.03);
       for (const sx of [-W / 2 + 0.25, W / 2 - 0.25]) openBox(g, 0.1, 0.22, JETTY, tim, sx, FLOOR_H0 + (f - 1) * FLOOR_H - 0.28, D / 2 + j - JETTY / 2);
     }
-  } else shell(g, W - 0.06, wallH, D - 0.06, plaster, 0, 0, 0);
+  } else painted(shell(g, W - 0.06, wallH, D - 0.06, plaster, 0, 0, 0), 'plaster');
   roof(g, h, look, seed, snow);
   if (h.ridge === 'x' && look.dormers > 0 && look.landmark !== 'guild') for (const x of look.dormers === 1 ? [0] : [-W / 4, W / 4]) dormer(g, h, look, x, snow);
   if (look.chimney) chimney(g, h, look.chimneyKind, snow);
@@ -423,7 +431,7 @@ export function houseFacade(p: THREE.Object3D, b: TownBuilding, look: FacadeLook
   const gableFront = h.ridge === 'z';
   const doorX = look.variant === 'braced' || look.landmark ? 0 : -W / 4;
   const winX = look.variant === 'braced' || look.landmark ? W / 3.2 : W / 4;
-  groundBuild(g, look.base, W - 0.04, front + 0.006, seed, true);
+  groundBuild(g, look.base, W - 0.04, front + 0.006);
   if (built) plate(g, look.landmark ? 1.3 : 0.9, 0.14, 'steel', doorX, 1.1, front + 0.012);
   else {
     for (const sx of [-W / 2 + 0.06, W / 2 - 0.06]) plate(g, 0.12, FLOOR_H0, tim, sx, 0, lo);
@@ -432,7 +440,7 @@ export function houseFacade(p: THREE.Object3D, b: TownBuilding, look: FacadeLook
   }
   if (h.jut === 0) plate(g, W, 0.12, tim, 0, FLOOR_H0 - 0.06, lo);
   doorAt(g, doorX, lo, built ? 'walnut' : 'oak', tim, look.hood && !look.landmark ? (snow ? 'white' : look.tiles[0]) : null, !!look.landmark);
-  windowAt(g, winX, 0.62, lo + 0.004, 0.52, 0.44, 'navy', look.awning ? null : look.shutters, tim);
+  windowAt(g, winX, 0.62, lo + 0.004, 0.52, 0.44, lit(0), look.awning ? null : look.shutters, tim);
   if (look.boxes[0]) windowBox(g, winX, 0.62, lo - 0.01, look.boxes[0]);
   if (look.awning) awning(g, winX, lo, 0.92, look.awning);
   if (look.landmark && look.landmark !== 'tower') windowAt(g, -winX, 0.62, lo + 0.004, 0.52, 0.44, 'navy', look.shutters, tim);
@@ -457,7 +465,7 @@ export function houseFacade(p: THREE.Object3D, b: TownBuilding, look: FacadeLook
     for (const x of xs) {
       if (balcony && x === xs[xs.length - 1]) continue;
       if ((top && look.landmark === 'hall' && x === 0) || hidden(x)) continue;
-      windowAt(g, x, y0 + 0.36, z + 0.004, 0.46, 0.44, 'navy', look.shutters, tim);
+      windowAt(g, x, y0 + 0.36, z + 0.004, 0.46, 0.44, lit(f * 3 + xs.indexOf(x)), look.shutters, tim);
     }
     if (look.boxes[1] && f === 1) windowBox(g, xs[0]!, y0 + 0.36, z - 0.01, look.boxes[1]);
     if (balcony) {

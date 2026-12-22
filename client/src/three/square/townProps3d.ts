@@ -7,8 +7,8 @@ import * as THREE from 'three';
 import { TOWN, type PaletteName, type TownLine, type TownProp } from '@pixel-hotel/shared';
 import { ball, box, cyl, mat } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
-import { plate } from './townHouses3d.ts';
-import { cone, tube } from './townPieces3d.ts';
+import { NATURE_KINDS } from './townNature3d.ts';
+import { cone, plate, tube } from './townPieces3d.ts';
 import { seasonLeaf, seasonTint, townSeason } from './townSeason3d.ts';
 
 type P = THREE.Object3D;
@@ -16,8 +16,9 @@ type P = THREE.Object3D;
 /** A banded barrel standing at (x, z). */
 export function barrel(p: P, x: number, z: number, s = 1, wood: PaletteName = 'oak'): void {
   cyl(p, 0.26 * s, 0.24 * s, 0.62 * s, wood, x, 0, z, 8);
-  cyl(p, 0.275 * s, 0.275 * s, 0.05 * s, 'night', x, 0.16 * s, z, 8);
-  cyl(p, 0.275 * s, 0.275 * s, 0.05 * s, 'night', x, 0.44 * s, z, 8);
+  // The hoops are open rings (their lids never show).
+  tube(p, 0.278 * s, 0.278 * s, 0.05 * s, 'night', x, 0.16 * s, z, 8);
+  tube(p, 0.278 * s, 0.278 * s, 0.05 * s, 'night', x, 0.44 * s, z, 8);
 }
 
 /** A slatted crate, optionally heaped with round produce. */
@@ -65,6 +66,8 @@ const SUMMER_BLOOMS: readonly PaletteName[] = ['red', 'butter', 'orchid', 'white
 const blooms = (): readonly PaletteName[] => (townSeason() === 'summer' ? SUMMER_BLOOMS : seasonTint().blooms);
 
 const BUILD: Record<string, (p: P, x: number, z: number, w: number, d: number, seed: number, snow: boolean) => void> = {
+  // VILLAGE 22 DEC: trees, gardens, flower beds, the horse cart and the donkey (townNature3d.ts, from the shared nature kit).
+  ...NATURE_KINDS,
   /** SQ4: the cells under the castle gate's drum towers and the guest wing: castleFront3d.ts draws them, the prop only blocks. */
   castle() {},
   /** A round stone tub with a clipped bush and blooms (the plaza's ring). SQ1 PLAZA DRESS: the tub's lip is an open ring, the soil a disc,

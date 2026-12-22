@@ -25,7 +25,8 @@ describe('the way in words', () => {
 
   it('says past the fountain only when the fountain stands between', () => {
     expect(pinWay(GATE, pin('seed_barrow'))).toBe('Past the fountain, the green seed sack sign');
-    expect(pinWay(DOOR, pin('seed_barrow'))).toBe('By the notice board, the green seed sack sign');
+    expect(pinWay(DOOR, pin('seed_barrow'))).toBe('On this side of the fountain, the green seed sack sign');
+    expect(pinWay(GATE, pin('tinker_rack'))).toBe('By the notice board, the orange lantern sign'); // the board stands by the plaza's south-west since 22 Dec
     expect(pinWay({ col: 28, row: 10 }, pin('seed_barrow'))).toBe('Close by, the green seed sack sign');
     expect(pinWay(GATE, pin('hook_kettle'))).toBe('By the canal, the blue kettle sign');
     expect(pinWay(GATE, pin('bolt_bobbin'))).toBe('On this side of the fountain, the pink rug sign');

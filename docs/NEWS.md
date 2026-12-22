@@ -1,3 +1,6 @@
+2026-12-22 [Look] The town is a village in nature: grass, winding earth paths, a round cobbled plaza with our own Lantern Bearer, 21 houses of different shapes (barn, windmill, chapel, workshop, cottages), low mossy walls, gardens, a donkey and horse cart, and forest round the walls.
+  The notice board moved to the plaza's south-west (17,22). Reusable kit: client/src/three/nature/ (paint3d.ts, plants3d.ts, groundPaint.ts). Stalls keep their looks and cells; no SAVE or GameAPI change. Triangle and draw call caps in squareTris.test.ts raised a little, on purpose.
+
 22 Dec: the gem icon is a real 3D cut stone (icons and turn strips, tools/gem-render.py).
 
 2026-12-22 [Crypt] C2 see the enemies + C3 calm screen (draw and UI only): mobs carry their own light, rim and shut eyes (mobs/mobGlow.ts, no extra lamp or draw call), packs that have not woken sleep (bone heaps, flat slimes, 'z'), fight camera leans in 18% (crypt/fightCam.ts, off with reduced motion), big sword in your weapon's colour with three slash poses and a solid crescent, danger circles lie under the bodies, props in the way go see-through; a plain crypt day is a step lighter (cryptLook.ts).

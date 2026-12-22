@@ -31,6 +31,11 @@
 
 # NOTES
 
+## NATURE KIT 22 DEC (artist, branch claude/town1-22dec): trees, bushes, ground and paths for every outdoor place
+- client/src/three/nature/plants3d.ts: tree (oak, birch, apple, pine; far = cheaper), bush, grass, flowers, rock, stump, log, fence. groundPaint.ts: canvas grass, snow, dirt paths (windingLine), cobbles. paint3d.ts: painted(colour, PAT.x) + natureMaterial().
+- Patterns travel in the vertex attribute `pat` (squareBake.ts writes it). Material.clone() loses the natureMaterial patch: call natureMaterial() again.
+- Town use: square/townNature3d.ts (props, townGreens, townForest in FOREST_PARTS meshes, no shadow cast), square/townShapes3d.ts (house shapes; `shape` in stalls.json).
+
 ## RB10 CHASE ONE THING + RB11 SHOW THE TREASURE (coder 20 Dec, branch feat/chase-20dec; docs/RESEARCH-COLLECT-20DEC.md steps 1 + 2)
 - RULES: shared/src/chase.ts (pure + chase.test.ts): isChaseable(id) = a recipe makes it; chaseParts(id, bag) = have / need per input (two recipes that differ in ONE input = one part with `or`: the Sevenfold's Hearthstar or Moonwell; a Sevenfold SETTING not held opens up into its own inputs, a held one stays one part); chaseStatus, chasePartLine, chaseLine(memo, id, parts, now) = the one line ('Crystal 14 of 24'; the last part in = '<Thing>: every part is in. Off to the bench!'), at most once a CHASE_LINE_GAP_MS 60 s (config/jewels.ts); a gain inside the gap waits (waitMs) and is said later at its newest count; spent parts are remembered lower.
 - CHASE STORE: client/src/three/game/chase3d.ts (+ test): device key 'pixel-hotel.chase' (no SAVE); progress3d onPlayer -> chase.onPlayer (every bag refresh), one setTimeout for a waiting gain. Toast = the existing toast(). No HUD element.
