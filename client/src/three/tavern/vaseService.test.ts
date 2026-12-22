@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { expect, it, vi } from 'vitest';
-import { createNewPlayer, getFurnitureType, kitchenZone, planPlacement, tavernSeats, type FurnitureItem, type Guest } from '@pixel-hotel/shared';
+import { createNewPlayer, OPENING_BEFORE_22DEC, getFurnitureType, kitchenZone, planPlacement, tavernSeats, type FurnitureItem, type Guest } from '@pixel-hotel/shared';
 import { RoomView3d } from '../room/roomView.ts';
 import { LivingTables3d, servedPose } from './livingTables3d.ts';
 
@@ -8,7 +8,7 @@ it('keeps the vase and its hit area together through service, Build and clearing
   const ctx = new Proxy({}, { get: (_, p) => p === 'canvas' ? undefined : () => ({ data: new Uint8ClampedArray(64 * 64 * 4), width: 64 }) });
   vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx }) });
   try {
-    const state = createNewPlayer(undefined, 0);
+    const state = createNewPlayer(OPENING_BEFORE_22DEC, 0);
     const room = state.rooms.find(r => r.id === state.tavern.roomId)!;
     const table = state.items.find(i => i.typeId === 'table')!;
     const seats = tavernSeats(state.items, room.id, kitchenZone(room)).filter(s => s.tableUid === table.uid);

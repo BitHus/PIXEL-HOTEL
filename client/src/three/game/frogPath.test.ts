@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BUILD_CELL, createRoom, createNewPlayer, doorPoint, footprintRect, furnishInn, rectInsideFloor, rectsOverlap,
+  BUILD_CELL, createRoom, createNewPlayer, OPENING_BEFORE_22DEC, doorPoint, footprintRect, furnishInn, rectInsideFloor, rectsOverlap,
   roomBlockers, type FurnitureItem, type Room,
 } from '@pixel-hotel/shared';
 import { FROG_HOP_MAX, hopPose, type XZ } from './guideFrog.ts';
@@ -51,7 +51,7 @@ describe('guide frog floor routes', () => {
   });
 
   it('leaves the brewhouse through the hall instead of crossing the kitchen cutout', () => {
-    const r = createRoom(1, 'shop', 1, 1, 'square_shop');
+    const r = { ...createRoom(1, 'shop', 1, 1, 'square_shop'), planV: 1 as const }; // the kept brewhouse wing
     const nav = frogPath(r, []);
     const trip = nav.route({ x: 2, z: 2 }, { x: 14, z: 2 })!;
     expect(nav.clear(trip.start, trip.seat)).toBe(false);
@@ -103,7 +103,7 @@ describe('guide frog floor routes', () => {
   });
 
   it('checks the actual furnished inn from the entrance', () => {
-    const s = furnishInn(createNewPlayer(), 0);
+    const s = furnishInn(createNewPlayer(OPENING_BEFORE_22DEC), 0);
     const r = s.rooms.find(x => x.id === s.tavern.roomId)!;
     const { x, y } = doorPoint(r);
     const nav = frogPath(r, s.items);

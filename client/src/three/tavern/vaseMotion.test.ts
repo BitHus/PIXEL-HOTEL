@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest';
-import { createNewPlayer, kitchenZone, planGhost, startNewPlacing, tavernSeats, type FurnitureItem } from '@pixel-hotel/shared';
+import { createNewPlayer, OPENING_BEFORE_22DEC, kitchenZone, planGhost, startNewPlacing, tavernSeats, type FurnitureItem } from '@pixel-hotel/shared';
 import { servedPose } from './livingTables3d.ts';
 import { isTableVase, vaseOffsets, VASE_PLATE_GAP } from './vaseMotion.ts';
 
-const state = createNewPlayer(undefined, 0);
+const state = createNewPlayer(OPENING_BEFORE_22DEC, 0);
 const room = state.rooms.find(r => r.id === state.tavern.roomId)!;
 const table = state.items.find(i => i.typeId === 'table' && i.roomId === room.id)!;
 const settings = tavernSeats(state.items, room.id, kitchenZone(room)).filter(s => s.tableUid === table.uid)

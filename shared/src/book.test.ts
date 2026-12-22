@@ -35,7 +35,7 @@ describe('the seen list (Player.seen, step 9e)', () => {
     const s = fresh();
     // EI-R1: the start clothes are real copies, given through the ledger, so they are in the Book too (no clothes tab: no reward moves).
     // EI-R2: only the picked top and bottoms (the default look's).
-    expect(Object.keys(s.player.seen).sort()).toEqual(['bar', 'bar_stool', 'brewing_barrel', 'chair', 'cloth', 'register', 'serving_hatch', 'stove', 'table', 'tap_stand', 'wood', s.look.top, s.look.bottoms].sort());
+    expect(Object.keys(s.player.seen).sort()).toEqual(['bar', 'bench', 'brewing_barrel', 'chair', 'cloth', 'register', 'rug', 'serving_hatch', 'stove', 'table', 'tap_stand', 'wood', s.look.top, s.look.bottoms].sort());
     expect(s.player.seen.wood).toEqual({ count: 4, firstSeenAt: 1000 });
     expect(s.player.seen.bar).toEqual({ count: 6, firstSeenAt: 1000 }); // MODULAR BAR: six bar pieces
     expect(s.player.bookRewards).toEqual([]);
@@ -49,8 +49,8 @@ describe('the seen list (Player.seen, step 9e)', () => {
     // Using things up never lowers the count.
     expect(seenCount(s.player.seen, 'wood')).toBe(4);
     s = applyChange(s, { reason: 'debug', gold: 500 }, 3500)!;
-    const bought = buyCatalog(s, 'bench', 4000)!;
-    expect(bought.player.seen.bench).toEqual({ count: 1, firstSeenAt: 4000 });
+    const bought = buyCatalog(s, 'bar_stool', 4000)!;
+    expect(bought.player.seen.bar_stool).toEqual({ count: 1, firstSeenAt: 4000 });
   });
 
   it('crafting counts what is made', () => {
@@ -105,7 +105,7 @@ describe('the seen list (Player.seen, step 9e)', () => {
 
   it('ownedFinds counts materials and furniture', () => {
     const s = fresh();
-    expect(ownedFinds(s)).toEqual({ wood: 4, cloth: 2, bar: 6, table: 1, chair: 4, bar_stool: 2, brewing_barrel: 1, stove: 1, register: 1, tap_stand: 1, serving_hatch: 1 });
+    expect(ownedFinds(s)).toEqual({ wood: 4, cloth: 2, bar: 6, table: 1, chair: 1, bench: 1, rug: 1, brewing_barrel: 1, stove: 1, register: 1, tap_stand: 1, serving_hatch: 1 });
   });
 
   it('addSeen keeps the first time', () => {
@@ -157,11 +157,11 @@ describe('the Book (step 9e)', () => {
   it('counts found per tab and in total', () => {
     const s = fresh();
     expect(bookProgress(s.player.seen, 'materials')).toEqual({ found: 2, total: bookEntries('materials').filter((e) => !isBookKeepsake(e.id)).length }); // EF16: keepsakes are shown, not counted
-    expect(bookProgress(s.player.seen, 'furniture').found).toBe(9); // 3e: + the serving hatch
+    expect(bookProgress(s.player.seen, 'furniture').found).toBe(10); // 3e: + the serving hatch; 22 Dec: the bench and rug by the hearth, no bar stool
     expect(bookProgress(s.player.seen, 'enemies').found).toBe(0);
     const total = bookTotal(s.player.seen);
-    expect(total.found).toBe(11);
-    expect(total.percent).toBe(Math.floor(1100 / total.total)); // 11 found (was 1000: equal only while the Book had under 550 entries)
+    expect(total.found).toBe(12);
+    expect(total.percent).toBe(Math.floor(1200 / total.total)); // 12 found (was 1000: equal only while the Book had under 550 entries)
     let seen = s.player.seen;
     for (const tab of BOOK_TABS) for (const e of bookEntries(tab)) seen = addSeen(seen, e.kind === 'spliceSeed' ? e.id : e.key, 1, 5);
     expect(bookTotal(seen, bookEntries('splice').map((e) => e.key)).percent).toBe(100);

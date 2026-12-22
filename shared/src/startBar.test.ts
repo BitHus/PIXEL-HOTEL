@@ -45,13 +45,13 @@ describe('START BEHIND YOUR BAR: the shabby tavern', () => {
     expect(bar.tavern.taps[0]!.mugs).toBeGreaterThanOrEqual(FIRST_EVENING_GUESTS);
   });
 
-  it('has one table with three stools, no chairs, and still brews, cooks and serves', () => {
+  it('has one table with one stool (owner 22 Dec), no chairs, and still brews, cooks and serves', () => {
     expect(count(bar, 'table')).toBe(1);
     expect(count(bar, 'chair')).toBe(0);
-    expect(count(bar, 'bar_stool')).toBe(3);
+    expect(count(bar, 'bar_stool')).toBe(1);
     for (const id of ['brewing_barrel', 'stove', 'serving_hatch']) expect(count(bar, id)).toBe(1);
     const room = bar.rooms.find((r) => r.id === bar.tavern.roomId)!;
-    expect(tavernSeats(bar.items, room.id, roomAnnex(room))).toHaveLength(3);
+    expect(tavernSeats(bar.items, room.id, roomAnnex(room))).toHaveLength(1);
   });
 
   it('keeps every staff spot behind the bar reachable', () => {

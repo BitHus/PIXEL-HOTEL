@@ -8,7 +8,7 @@ import { footprintRect, getFurnitureType, wallItemRect } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { furnishInn } from './innFurnishing.ts';
 import { ovenCells, piecesInOven } from './kitchenFixtures.ts';
-import { createNewPlayer, DEFAULT_NEW_PLAYER } from './newPlayer.ts';
+import { createNewPlayer, OPENING_BEFORE_22DEC, DEFAULT_NEW_PLAYER } from './newPlayer.ts';
 import { cellOnFloor, roomAtLevel, shapesFor, type Room } from './room.ts';
 import { readSave } from './save.ts';
 import { FRONT_TIDY_MARK, KITCHEN_TIDY_MARK, tidyFront19, tidyKitchen18 } from './starterTidy.ts';
@@ -80,13 +80,13 @@ describe('tavern start layouts make physical sense (TAVERN CLUTTER 18 DEC)', () 
   }
   for (const level of [1, 2, 3] as const) {
     it(`the furnished apart tavern (opening furniture) at level ${level}`, () => {
-      const s = furnishInn(createNewPlayer(undefined, 0), 1);
+      const s = furnishInn(createNewPlayer(OPENING_BEFORE_22DEC, 0), 1);
       expect(s.items.length).toBeGreaterThan(30);
       expect(clutter(s, roomAtLevel(tavernOf(s), level))).toEqual([]);
     });
   }
   it('the kitchen oven has its cells and a new furnished tavern leaves them free', () => {
-    const s = furnishInn(createNewPlayer(undefined, 0), 1);
+    const s = furnishInn(createNewPlayer(OPENING_BEFORE_22DEC, 0), 1);
     expect(ovenCells(tavernOf(s))).toEqual([[10, 0], [10, 1]]);
     expect(piecesInOven(tavernOf(s), s.items)).toEqual([]);
   });
@@ -103,7 +103,7 @@ describe('tavern start layouts make physical sense (TAVERN CLUTTER 18 DEC)', () 
     });
   }
   it('the clutter check catches a chair on a table, a piece inside another, a wall item inside another and a piece in the oven', () => {
-    const s = furnishInn(createNewPlayer(undefined, 0), 1);
+    const s = furnishInn(createNewPlayer(OPENING_BEFORE_22DEC, 0), 1);
     const room = tavernOf(s);
     const table = s.items.find((i) => i.typeId === 'table' && i.roomId === room.id)!;
     const chair = s.items.find((i) => i.typeId === 'chair' && i.roomId === room.id)!;
@@ -121,7 +121,7 @@ describe('tavern start layouts make physical sense (TAVERN CLUTTER 18 DEC)', () 
 describe('kitchen tidy 18 Dec (an old furnished apart tavern, once)', () => {
   /** The kitchen as the opening furniture laid it out before 18 Dec: stove on cells 12-13, prep table in the oven corner, pantry on the west wall shelves. */
   function oldKitchen(): GameState {
-    const s = furnishInn(createNewPlayer(undefined, 0), 1);
+    const s = furnishInn(createNewPlayer(OPENING_BEFORE_22DEC, 0), 1);
     const pose = (id: string, x: number, y: number, facing: FurnitureItem['facing']) => (i: FurnitureItem) => (i.typeId === id ? { ...i, x, y, facing } : i);
     let items = s.items.map(pose('stove', 416, 32, 'down')).map(pose('prep_table', 352, 32, 'down')).map(pose('pantry', 336, 128, 'right'));
     items = items.filter(Boolean);
@@ -135,7 +135,7 @@ describe('kitchen tidy 18 Dec (an old furnished apart tavern, once)', () => {
     const old = oldKitchen();
     const after = tidyFront19(tidyKitchen18(old, 5), 5);
     expect(clutter(after, tavernOf(after))).toEqual([]);
-    const fresh = furnishInn(createNewPlayer(undefined, 0), 1);
+    const fresh = furnishInn(createNewPlayer(OPENING_BEFORE_22DEC, 0), 1);
     const sig = (st: GameState) => st.items.map((i) => [i.uid, i.typeId, i.x, i.y, i.facing].join(':')).sort();
     expect(sig(after)).toEqual(sig(fresh));
     expect(after.player.seen[KITCHEN_TIDY_MARK]).toBeDefined();
@@ -156,7 +156,7 @@ describe('front to view 19 Dec (opening pieces with a front show it in the first
   // turned to the camera, nothing standing free in the room.
   const FRONTED = ['pantry', 'shelf', 'sink', 'stove', 'prep_table'];
   it('every fronted opening piece faces the first view with its back on a wall', () => {
-    const s = furnishInn(createNewPlayer(undefined, 0), 1);
+    const s = furnishInn(createNewPlayer(OPENING_BEFORE_22DEC, 0), 1);
     const room = tavernOf(s);
     const bad: string[] = [];
     for (const i of s.items.filter((x) => x.roomId === room.id && FRONTED.includes(x.typeId))) {
@@ -171,7 +171,7 @@ describe('front to view 19 Dec (opening pieces with a front show it in the first
   });
   /** A furnished tavern as the opening furniture laid it out from 18 Dec: the pantry on the east wall, the shelf free in the hall. */
   function oldFront(): GameState {
-    const s = furnishInn(createNewPlayer(undefined, 0), 1);
+    const s = furnishInn(createNewPlayer(OPENING_BEFORE_22DEC, 0), 1);
     const pose = (id: string, x: number, y: number, facing: FurnitureItem['facing']) => (i: FurnitureItem) => (i.typeId === id ? { ...i, x, y, facing } : i);
     const items = s.items.map(pose('pantry', 560, 128, 'left')).map(pose('shelf', 544, 256, 'down'));
     return { ...s, items, player: { ...s.player, seen: Object.fromEntries(Object.entries(s.player.seen).filter(([k]) => k !== FRONT_TIDY_MARK)) } };
@@ -179,7 +179,7 @@ describe('front to view 19 Dec (opening pieces with a front show it in the first
   it('moves an untouched pantry and shelf to the new poses, nothing else; once', () => {
     const after = tidyFront19(oldFront(), 5);
     expect(clutter(after, tavernOf(after))).toEqual([]);
-    const fresh = furnishInn(createNewPlayer(undefined, 0), 1);
+    const fresh = furnishInn(createNewPlayer(OPENING_BEFORE_22DEC, 0), 1);
     const sig = (st: GameState) => st.items.map((i) => [i.uid, i.typeId, i.x, i.y, i.facing].join(':')).sort();
     expect(sig(after)).toEqual(sig(fresh));
     expect(after.player.seen[FRONT_TIDY_MARK]).toBeDefined();
@@ -193,7 +193,7 @@ describe('front to view 19 Dec (opening pieces with a front show it in the first
     expect(after.items.find((i) => i.typeId === 'pantry')).toMatchObject({ x: 336, y: 160, facing: 'right' });
   });
   it('a new game gets the mark without moving anything before the opening furniture', () => {
-    const s = createNewPlayer(undefined, 0);
+    const s = createNewPlayer(OPENING_BEFORE_22DEC, 0);
     const after = tidyFront19(s, 5);
     expect(after.items).toBe(s.items);
     expect(after.player.seen[FRONT_TIDY_MARK]).toBeDefined();

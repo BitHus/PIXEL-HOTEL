@@ -10,7 +10,7 @@ const cache = new Map<string, IndoorRect[]>();
 export function apartIndoorRects(room: Room): IndoorRect[] {
   const back = roomApart(room);
   if (!back) return [];
-  const key = `${room.shape}:${room.level}`;
+  const key = `${room.shape}:${room.level}:${room.planV ?? 0}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const wallRow = back.shift / BUILD_CELL - 1;
@@ -19,7 +19,7 @@ export function apartIndoorRects(room: Room): IndoorRect[] {
     x0: r.x / BUILD_CELL,
     y0: r.y / BUILD_CELL,
     x1: (r.x + r.w) / BUILD_CELL,
-    y1: wallRow + 1, // the gate / the pass under the room counts as the room
+    y1: Math.max(wallRow + 1, (r.y + r.h) / BUILD_CELL), // (planV 3: the cask corner lies in the hall) the gate / the pass under the room counts as the room
   });
   const out = [of('brewhouse', back.brewhouse), of('kitchen', back.kitchen)];
   cache.set(key, out);

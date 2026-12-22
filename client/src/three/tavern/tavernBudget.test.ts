@@ -5,10 +5,11 @@
 // they count by measured allowances (NOTES TAVPERF: e2e/_tav10_after.mjs on a production build). Headless: no WebGL.
 // Also: a mug or plate on the table / tray is BAKED (carryModels3d.ts) and the table layer is ONE merged batch (livingTables3d.ts),
 // so the count of things on the tables cannot grow the draw calls again (before: 11 meshes x 2 passes per mug).
+import { setTavernName } from '../room/shell/nameBoard.ts';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { KitchenDishes3d } from './kitchenDishes3d.ts';
-import { STASH_SLOTS, createNewPlayer, DRINK_TYPES, kitchenZone, tavernSeats, FOOD_TYPES, GUEST_MAX, TIER_DRINK_TYPES, type Guest, type MaterialId, type Mess } from '@pixel-hotel/shared';
+import { STASH_SLOTS, createNewPlayer, getRoomShape, OPENING_BEFORE_22DEC, TAVERN_FULL_ITEMS, type GameState, DRINK_TYPES, kitchenZone, tavernSeats, FOOD_TYPES, GUEST_MAX, TIER_DRINK_TYPES, type Guest, type MaterialId, type Mess } from '@pixel-hotel/shared';
 import { SHADOW_ONLY_LAYER } from '../room/mergeStatic.ts';
 import { frustumOf, windowCamera } from '../square/squareQuadrants.ts';
 import { RoomView3d } from '../room/roomView.ts';
@@ -83,6 +84,13 @@ const box = (o: THREE.Object3D): THREE.Box3 => {
   return b;
 };
 
+/** A new tavern (one chair, owner 22 Dec) after the player bought the seats the old opening came with. */
+function filled(s: GameState): GameState {
+  const at = getRoomShape('square_shop').apartStart!;
+  const add = TAVERN_FULL_ITEMS.filter((i) => /^(chair|bar_stool)_/.test(i.key) && i.key !== 'chair_left');
+  return { ...s, items: [...s.items, ...add.map((i, k) => ({ uid: 500 + k, typeId: i.typeId, ownerId: s.player.id, roomId: s.tavern.roomId, ...at[i.key]!, facing: i.facing, onItemUid: null }))] };
+}
+
 describe('TAVPERF the tavern stays inside the phone budget', () => {
   it('a baked mug or plate draws the same parts with at most 4 main calls and ONE shadow call', () => {
     for (const id of ids)
@@ -120,10 +128,11 @@ describe('TAVPERF the tavern stays inside the phone budget', () => {
     expect(cost(t.drawn).tris).toBe(c.tris);
   });
 
-  it(`the busiest start tavern stays under ${CALLS_MAX} draw calls (main + shadow pass), triangles held at the guard`, () => {
-    const state = createNewPlayer();
+  for (const opening of ['before 22 Dec', 'new, filled'] as const) it(`the busiest start tavern (${opening}) stays under ${CALLS_MAX} draw calls (main + shadow pass), triangles held at the guard`, () => {
+    const state = opening === 'new, filled' ? filled(createNewPlayer()) : createNewPlayer(OPENING_BEFORE_22DEC);
     const room = state.rooms.find((r) => r.id === state.player.shopRoomId)!;
     const scene = new THREE.Scene();
+    setTavernName("Sixteen Letters1's Tavern"); // the board over the hearth, the longest name
     const view = new RoomView3d(scene, room, state.items);
     const stoveUid = view.items.find(i => i.typeId === 'stove')!.uid;
     const barrelUid = view.items.find(i => i.typeId === 'brewing_barrel')!.uid;

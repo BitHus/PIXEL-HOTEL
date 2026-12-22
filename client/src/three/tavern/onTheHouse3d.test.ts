@@ -1,6 +1,6 @@
 // 2.27 ON THE HOUSE on the real GameAPI (the way the 3D client drives it) + the toast line.
 import { describe, expect, it } from 'vitest';
-import { canTreat, type Rng, type TavernClientEvent } from '@pixel-hotel/shared';
+import { canTreat, createNewPlayer, OPENING_BEFORE_22DEC, saveKey, toSaveText, type Rng, type TavernClientEvent } from '@pixel-hotel/shared';
 import { memoryStorage } from '../../api/saveStorage.ts';
 import { openGame3d } from '../core/boot.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
@@ -19,7 +19,9 @@ function seeded(seed: number): Rng {
 describe('on the house in the 3D tavern', () => {
   it('a spare mug on the tray goes free to a guest without an order: cheer event, no gems, no tray mug left', async () => {
     let now = 1_000_000;
-    const g = await openGame3d(prefixedStorage(memoryStorage()), () => now, seeded(5));
+    const storage = prefixedStorage(memoryStorage());
+    storage.set(saveKey(), toSaveText({ ...createNewPlayer(OPENING_BEFORE_22DEC, now), playerCreated: true }, now));
+    const g = await openGame3d(storage, () => now, seeded(5));
     const { api } = g;
     api.guestRamp = false; // about the treat, not the guest ramp
     const events: TavernClientEvent[] = [];

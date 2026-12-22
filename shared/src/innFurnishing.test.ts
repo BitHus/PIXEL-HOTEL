@@ -6,7 +6,7 @@ import { innDoorSpots } from './innDoors.ts';
 import { furnishInn } from './innFurnishing.ts';
 import { kitchenZone, prepTablesFor } from './kitchen.ts';
 import { buildNavGrid, cellAt, reachableCells } from './nav.ts';
-import { arrangeState, createNewPlayer } from './newPlayer.ts';
+import { arrangeState, createNewPlayer, OPENING_BEFORE_22DEC } from './newPlayer.ts';
 import { guestZones, npcGrid, npcPath } from './npcNav.ts';
 import { roomApart } from './room.ts';
 import { readSave, toSaveText } from './save.ts';
@@ -14,7 +14,7 @@ import { standReachable } from './stashStart.ts';
 import { tavernSeats } from './tavern.ts';
 
 describe('opening furniture in the starter inn', () => {
-  const original = createNewPlayer(undefined, 0);
+  const original = createNewPlayer(OPENING_BEFORE_22DEC, 0);
   const room = original.rooms.find(r => r.id === original.tavern.roomId)!;
   const inn = furnishInn(original, 1);
   const additions = inn.items.slice(original.items.length);

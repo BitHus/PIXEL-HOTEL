@@ -367,6 +367,15 @@ describe('doorTapAt (owner bug 19 Nov: tapping the door picture did nothing)', (
           continue;
         }
         const mid = d.spot.x + d.spot.w / 2;
+        if (d.tight) {
+          // TAVERN 22 DEC: the cellar door beside the bar answers on its picture and its own spot only, never beside it (the barrel, the register).
+          expect(doorTapAt(room, { x: mid, y: d.doorway.y + 4 })?.id).toBe(d.id);
+          expect(doorTapAt(room, { x: mid, y: d.spot.y + 8 })?.id).toBe(d.id);
+          expect(doorTapAt(room, { x: d.doorway.x - 8, y: d.doorway.y + 30 })).toBeNull();
+          expect(doorTapAt(room, { x: d.spot.x - 24, y: d.spot.y + 8 })).toBeNull();
+          expect(doorTapAt(room, { x: mid, y: d.spot.y + d.spot.h + 8 })).toBeNull();
+          continue;
+        }
         if (d.stairs) {
           // R21-LAYOUT-1a: the stairs behind the bar answer only on the arch: never the stair foot, the floor beside (the tap stand) or a margin.
           expect(doorTapAt(room, { x: mid, y: d.doorway.y + 4 })?.id).toBe(d.id);

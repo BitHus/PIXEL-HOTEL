@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { canPlace, footprintRect, getFurnitureType, poseAtCell } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { furnishInn } from './innFurnishing.ts';
-import { createNewPlayer, DEFAULT_NEW_PLAYER } from './newPlayer.ts';
+import { createNewPlayer, OPENING_BEFORE_22DEC, DEFAULT_NEW_PLAYER } from './newPlayer.ts';
 import { shapesFor } from './room.ts';
 import { TIDY_MARK, tidyStarterInn } from './starterTidy.ts';
 import { openAnnexStart } from './tavernTest.ts';
@@ -40,7 +40,9 @@ function untidy(state: GameState, roomId: number): string[] {
     const tr = rect(t);
     const mx = 2 * (tr.x + tr.w / 2) - (r.x + r.w / 2);
     const twin = floor.some((o) => o.typeId === 'chair' && o.facing === MIRROR[c.facing] && rect(o).x + rect(o).w / 2 === mx && rect(o).y === r.y);
-    if (!twin) out.push(`chair@${c.x},${c.y} ${c.facing} has no twin across its ${t.typeId}`);
+    // OWNER 22 DEC: a new tavern has ONE chair; an only chair at the table's end needs no twin.
+    const alone = floor.filter((o) => o.typeId === 'chair' && inside({ x: rect(o).x + STEP[o.facing][0] * 32, y: rect(o).y + STEP[o.facing][1] * 32, w: 32, h: 32 }, tr)).length === 1;
+    if (!twin && !alone) out.push(`chair@${c.x},${c.y} ${c.facing} has no twin across its ${t.typeId}`);
   }
   for (const rug of floor.filter((i) => !getFurnitureType(i.typeId).blocks)) {
     const rr = rect(rug);
@@ -61,8 +63,8 @@ describe('starter layouts are neat (OP-1)', () => {
     });
   }
   it('the furnished apart tavern (opening furniture)', () => {
-    const s = furnishInn(createNewPlayer(undefined, 0), 1);
-    expect(s.items.length).toBeGreaterThan(createNewPlayer(undefined, 0).items.length);
+    const s = furnishInn(createNewPlayer(OPENING_BEFORE_22DEC, 0), 1);
+    expect(s.items.length).toBeGreaterThan(createNewPlayer(OPENING_BEFORE_22DEC, 0).items.length);
     expect(untidy(s, s.tavern.roomId)).toEqual([]);
   });
   it('an old open-annex tavern laid out from the shape start spots', () => {
@@ -70,13 +72,13 @@ describe('starter layouts are neat (OP-1)', () => {
     expect(untidy(s, s.tavern.roomId)).toEqual([]);
   });
   it('the start room of a new save (hotel) holds nothing untidy', () => {
-    const s = createNewPlayer(undefined, 0);
+    const s = createNewPlayer(OPENING_BEFORE_22DEC, 0);
     expect(untidy(s, s.player.hotelRoomId)).toEqual([]);
   });
 });
 
 describe('tidyStarterInn (old untouched starter groups, once)', () => {
-  const fresh = furnishInn(createNewPlayer(undefined, 0), 1);
+  const fresh = furnishInn(createNewPlayer(OPENING_BEFORE_22DEC, 0), 1);
   const roomId = fresh.tavern.roomId;
   const pose = (typeId: string, c: number, r: number, facing: Facing = 'down') => ({ ...poseAtCell(getFurnitureType(typeId), facing, c, r), facing });
   /** The tavern as the old starter data laid it out: the pinwheel chairs and the rug under the round table. */

@@ -573,9 +573,9 @@ export interface TavernSetup {
   appeal: number;
 }
 
-/** What a typical player of a stage has built in the tavern (ASSUMPTION; the new game's setup is the real one: 6 seats (one table of 4 + 2 stools), 1 barrel, 1 stove). */
+/** What a typical player of a stage has built in the tavern (ASSUMPTION; the new game's setup is the real one: 1 table with 1 chair (owner 22 Dec), 1 barrel, 1 stove). */
 export function tavernSetup(stage: Stage): TavernSetup {
-  return stage === 'new' ? { seats: 6, barrels: 1, dishesPerHour: 6, appeal: 10 } : stage === 'level3' ? { seats: 6, barrels: 1, dishesPerHour: 8, appeal: 30 } : { seats: 6, barrels: 2, dishesPerHour: 9, appeal: 60 };
+  return stage === 'new' ? { seats: 1, barrels: 1, dishesPerHour: 6, appeal: 10 } : stage === 'level3' ? { seats: 6, barrels: 1, dishesPerHour: 8, appeal: 30 } : { seats: 6, barrels: 2, dishesPerHour: 9, appeal: 60 };
 }
 
 /** GUEST RAMP: the renown a typical player of a stage has (new = just past the learning phase, rank 0; level 3 = rank 1; level 8 = rank 2). */

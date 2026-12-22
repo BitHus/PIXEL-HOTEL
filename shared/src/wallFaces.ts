@@ -28,7 +28,10 @@ export function wallPieceHasWindow(kind: Room['kind'], n: number): boolean {
 
 /** Keep existing windows clear of saved decorations. The open row adds side pieces
  * where the old partitions ended. Give those a separate range with solid frames. */
-export function wallPieceIndex(room: Room, c: number, r: number, n: number): number {
+export function wallPieceIndex(room: Room, c: number, r: number, n: number, side: WallSide): number {
+  // TAVERN 22 DEC (planV 3): every wall that stood before the brewhouse wing went keeps its number, so no window or post jumps under a
+  // saved decoration. The new wall left of the bar: plain, a window, the cellar door (cols 2 and 3), plain.
+  if (room.kind === 'shop' && room.planV === 3 && room.backRooms === 'apart') return winglessNumbers(room).get(`${side}:${c},${r}`) ?? 12_001 + c;
   const back = roomApart(room);
   if (!back || r < back.shift / BUILD_CELL - 1) return n;
   const onRow = r === back.shift / BUILD_CELL - 1;
@@ -42,6 +45,18 @@ export function wallPieceIndex(room: Room, c: number, r: number, n: number): num
     }
   }
   return n;
+}
+
+const WINGLESS = new Map<string, Map<string, number>>();
+/** The piece numbers of the same tavern with its brewhouse wing (planV 1), per side and cell. */
+function winglessNumbers(room: Room): Map<string, number> {
+  const key = `${room.shape}:${room.level}`;
+  let m = WINGLESS.get(key);
+  if (!m) {
+    m = new Map(wallPieces({ ...room, planV: 1 }).map((p) => [`${p.side}:${p.c},${p.r}`, p.n]));
+    WINGLESS.set(key, m);
+  }
+  return m;
 }
 
 const DIRS: readonly [WallSide, number, number][] = [['back', 0, -1], ['front', 0, 1], ['left', -1, 0], ['right', 1, 0]];
@@ -62,7 +77,7 @@ export function wallPieces(room: Room): WallPiece[] {
       for (const [side, dx, dz] of DIRS) {
         if (on(c + dx, r + dz)) continue;
         if (dz === 1 && Math.abs(r + 1 - doorZ) < 0.1 && Math.abs(c + 0.5 - doorCx) < 1) continue;
-        const n = wallPieceIndex(room, c, r, index++);
+        const n = wallPieceIndex(room, c, r, index++, side);
         out.push({ side, c, r, n, window: wallPieceHasWindow(room.kind, n) });
       }
     }

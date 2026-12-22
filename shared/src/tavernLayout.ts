@@ -16,71 +16,133 @@
 //   'door_spot'); machines that went to the bag hand back their crops, casks and mugs (returnOrphan*). Nothing is ever lost.
 
 import { backToWall, facedTable, isSingleSeat, serviceProblems, sideCells, stationHome } from './apartLayoutCheck.ts';
-import { BUILD_CELL, TAVERN_START_ITEMS } from './config.ts';
+import { BUILD_CELL, TAVERN_FULL_ITEMS } from './config.ts';
 import { returnBlocks, returnPlants } from './economy.ts';
 import { ovenCells } from './kitchenFixtures.ts';
-import { canPlace, footprintRect, getFurnitureType, nearestValidPlacement, pickUpItem, poseAtCell, ridersOf, snapToWallSpot } from './furniture.ts';
+import { canPlace, footprintRect, getFurnitureType, nearestValidPlacement, pickUpItem, poseAtCell, ridersOf, snapToWallSpot, wallItemRect } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { clearDoorSpots } from './innDoorClear.ts';
-import { innDoorSpotRects, innDoorwayRects } from './innDoors.ts';
+import { innDoorSpotRects, innDoorSpots, innDoorwayRects } from './innDoors.ts';
 import { edgeAdjacent } from './kitchen.ts';
 import { returnOrphanBrews } from './brewing.ts';
 import { returnOrphanCasks } from './casks.ts';
 import { returnOrphanCooks } from './cooking.ts';
 import { returnOrphanStash } from './stash.ts';
 import { returnOrphanTaps } from './taps.ts';
-import { cellOnFloor, doorZoneRect, rectInsideFloor, rectsOverlap, roomAnnex, roomApart, roomAtLevel, shapeHasApart, startSpotsOf, type Room } from './room.ts';
+import { cellOnFloor, doorZoneRect, rectInsideFloor, rectsOverlap, roomAnnex, roomApart, roomAtLevel, shapeHasApart, startSpotsOf, wallBands, type Room } from './room.ts';
 import type { FurnitureItem, FurnitureType, Point, Rect } from './types.ts';
+import { runOf, wallRuns, wallSpanOf } from './wallFaces.ts';
 
-/** 'rearrange' / 'keep' answer the KITCHEN APART card; 'stairs' / 'sidedoor' answer the cellar stairs card (R21-LAYOUT-1a). */
-export type LayoutChoice = 'rearrange' | 'keep' | 'stairs' | 'sidedoor';
+/** 'rearrange' / 'keep' answer the KITCHEN APART card; 'cellar' / 'sidedoor' answer the cellar door card (TAVERN 22 DEC). */
+export type LayoutChoice = 'rearrange' | 'keep' | 'cellar' | 'sidedoor';
 
-/** Which card the tavern waits for: the apart layout first, then (an apart tavern that never answered it) the cellar stairs. */
-export function tavernOfferKind(state: Pick<GameState, 'rooms' | 'tavern'>): 'apart' | 'stairs' | null {
+/** Which card the tavern waits for: the apart layout first, then (an apart tavern with its brewhouse wing) the cellar door. */
+export function tavernOfferKind(state: Pick<GameState, 'rooms' | 'tavern'>): 'apart' | 'cellar' | null {
   if (layoutOfferRoom(state)) return 'apart';
-  return stairsOfferRoom(state) ? 'stairs' : null;
-}
-
-/** R21-LAYOUT-1a: an apart tavern without a plan version (made before the stairs) waits for 'Move the stairs / Keep the side door'. */
-export function stairsOfferRoom(state: Pick<GameState, 'rooms' | 'tavern'>): Room | null {
-  const room = state.rooms.find((r) => r.id === state.tavern.roomId);
-  return room && roomApart(room) && room.planV === undefined ? room : null;
+  return cellarOfferRoom(state) ? 'cellar' : null;
 }
 
 /**
- * R21-LAYOUT-1a, the answer on the stairs card. 'sidedoor' = planV 1 (the old door stays, nothing moves). 'stairs' = planV 2: the cellar
- * door becomes the stair arch behind the bar; a floor piece on the stair foot goes to the nearest free spot (else the bag), a wall piece over
- * the arch to the nearest free wall spot (else the bag), blocks and plants there come back through the ledger ('door_spot'). Machines keep
- * what they hold (brews, dishes and casks hang on the uid); one that had to go to the bag hands it back (returnOrphan*). The old door
- * cell becomes plain brewhouse floor. Repeatable: a tavern that already has a plan version is returned unchanged. Null = no apart tavern.
+ * TAVERN 22 DEC: an apart tavern whose cellar door was never settled waits for 'Move the door / Keep my brewhouse': no plan version (made
+ * before 21 Dec) or 2 (the stair arch behind the bar, retired: the owner found it in a strange place).
  */
-export function chooseCellarStairs(state: GameState, mode: 'stairs' | 'sidedoor', at: number): GameState | null {
-  const old = state.rooms.find((r) => r.id === state.tavern.roomId);
-  if (!old || !roomApart(old)) return null;
-  if (old.planV !== undefined) return state;
-  const room: Room = { ...old, planV: mode === 'stairs' ? 2 : 1 };
+export function cellarOfferRoom(state: Pick<GameState, 'rooms' | 'tavern'>): Room | null {
+  const room = state.rooms.find((r) => r.id === state.tavern.roomId);
+  return room && roomApart(room) && (room.planV === undefined || room.planV === 2) ? room : null;
+}
+
+/**
+ * Where the opening pieces of the brewhouse wing stand without it (col, row, facing; innFurnishing.ts uses the same table): the mug shelf on
+ * the west wall in the cask corner, the barrels and the crate as the kitchen's supplies in its south-east corner (a negative col counts from
+ * the kitchen's right edge: -1 = its last column).
+ */
+export const NOOK_SPOTS: Readonly<Record<string, readonly (readonly [number, number, FurnitureItem['facing']])[]>> = {
+  shelf: [[0, 6, 'right']],
+  barrel: [[-1, 3, 'down'], [-2, 4, 'down']],
+  crate: [[-1, 4, 'down']],
+};
+
+/**
+ * The answer on the cellar door card.
+ * - 'cellar' = planV 3: the brewhouse wing goes, the hall's back wall runs on to the west corner and carries the cellar door left of the
+ *   bar. Only what stood in the wing (or on the new door spot) moves: brewing barrels and cask racks into the cask corner beside the door,
+ *   else against a kitchen wall, else the nearest free spot; the opening shelf, barrels and crate to their new places (NOOK_SPOTS); any other
+ *   piece to the nearest free spot in the hall. Nowhere free = the bag. Hall and kitchen pieces, the bar and the taps never move.
+ * - 'sidedoor' = planV 1: the wing stays, the cellar door is the one in its west wall; only a tavern with the stair arch (planV 2) can have a
+ *   piece on that door spot, which then moves aside.
+ * Wall pieces that lost their wall go to the nearest free back wall spot, else the bag; blocks and plants off the floor or on the door spot
+ * come back through the ledger. Null also when the new door could not be reached (nothing changes then). Machines keep what they hold (it hangs on the uid); a bagged one hands it back (returnOrphan*).
+ */
+function chooseCellarDoor(state: GameState, mode: 'cellar' | 'sidedoor', at: number): GameState | null {
+  const old = cellarOfferRoom(state);
+  if (!old) return null;
+  const room: Room = roomAtLevel({ ...old, planV: mode === 'cellar' ? 3 : 1 }, old.level);
   const id = room.id;
+  const withRoom = (items: FurnitureItem[]): GameState => ({ ...state, items, rooms: state.rooms.map((r) => (r.id === id ? room : r)) });
+  if (mode === 'sidedoor' && old.planV === undefined) return withRoom(state.items.slice()); // the side door is where it was: nothing moves
+  const back = roomApart(room)!;
   let items = state.items.slice();
-  if (mode === 'stairs') {
-    const spots = innDoorSpotRects(room);
-    for (const it of items.filter((i) => i.roomId === id && i.onItemUid === null)) {
-      const t = getFurnitureType(it.typeId);
-      const fp = footprintRect(it, t);
-      const rest = items.filter((o) => o.uid !== it.uid && o.onItemUid !== it.uid);
-      if (t.wall) {
-        if (it.wallSide || !innDoorwayRects(room).some((d) => rectsOverlap(d, fp))) continue;
-        const p = snapToWallSpot(room, t, it.x, it.y);
-        items = p && canPlace(room, rest, t, p.x, p.y, it.facing) ? moveTo(items, it, { x: p.x, y: p.y, facing: it.facing }) : pickUpItem(items, it.uid);
-        continue;
-      }
-      if (!spots.some((s) => rectsOverlap(s, fp))) continue;
-      const pose = nearestValidPlacement(room, rest, t, it.facing, { x: it.x, y: it.y });
-      items = pose ? moveTo(items, it, pose) : toBag(room, items, it);
-    }
+  const doors = innDoorSpots(room);
+  const cellar = doors.find((d) => d.id === 'tavern_to_cellar')!;
+  const gone = (i: FurnitureItem): boolean => {
+    const fp = footprintRect(i, getFurnitureType(i.typeId));
+    return !rectInsideFloor(room, fp) || doors.some((d) => rectsOverlap(d.spot, fp));
+  };
+  /** Whether the player can still walk to the new cellar door. */
+  const doorOpen = (list: readonly FurnitureItem[]): boolean => !serviceProblems(room, list).some((q) => q.startsWith('door tavern_to_cellar'));
+  const floor = items.filter((i) => i.roomId === id && i.onItemUid === null && !getFurnitureType(i.typeId).wall);
+  const wing = new Set(floor.filter(gone).map((i) => i.uid));
+  // Only when the door would be walled in: the pieces right in front of it make room too (never the bar).
+  if (!doorOpen(items.filter((i) => !wing.has(i.uid)))) {
+    const front = { ...cellar.spot, y: cellar.spot.y + BUILD_CELL };
+    for (const i of floor) if (!isBar(getFurnitureType(i.typeId)) && rectsOverlap(front, footprintRect(i, getFurnitureType(i.typeId)))) wing.add(i.uid);
   }
-  let next: GameState = { ...state, items, rooms: state.rooms.map((r) => (r.id === id ? room : r)) };
-  if (mode === 'stairs') next = clearDoorSpots(next, id, at).state;
-  return returnOrphanStash(returnOrphanTaps(returnOrphanCasks(returnOrphanCooks(returnOrphanBrews(next, at), at), at), at), at);
+  const lost = floor
+    .filter((i) => wing.has(i.uid))
+    .sort((a, b) => Number(!homeOf(getFurnitureType(a.typeId))) - Number(!homeOf(getFurnitureType(b.typeId))) || a.uid - b.uid);
+  const lift = (it: FurnitureItem): void => void (items = moveTo(items, it, { x: -10000, y: -10000, facing: it.facing }));
+  for (const it of lost) lift(it);
+  const lastCol = (back.kitchen.x + back.kitchen.w) / BUILD_CELL - 1;
+  for (const was of lost) {
+    const cur = items.find((i) => i.uid === was.uid)!;
+    const t = getFurnitureType(cur.typeId);
+    const rest = items.filter((o) => o.uid !== cur.uid && o.onItemUid !== cur.uid);
+    let pose: { x: number; y: number; facing: FurnitureItem['facing'] } | null = null;
+    const home = homeOf(t);
+    if (home) pose = stationSpot(room, items, cur, back[home], back.nook) ?? (home === 'brewhouse' ? stationSpot(room, items, cur, back.kitchen, true) : null);
+    else if (back.nook) {
+      const before = new Set(serviceProblems(room, rest));
+      for (const [c, r, facing] of NOOK_SPOTS[cur.typeId] ?? []) {
+        const p = { ...poseAtCell(t, facing, c < 0 ? lastCol + 1 + c : c, r), facing };
+        if (!canPlace(room, rest, t, p.x, p.y, facing) || serviceProblems(room, [...rest, { ...cur, ...p }]).some((q) => !before.has(q))) continue;
+        pose = p;
+        break;
+      }
+    }
+    if (!pose && !home && t.blocks) pose = hallSpot(room, items, cur, { x: was.x, y: was.y });
+    pose ??= nearestValidPlacement(room, rest, t, cur.facing, { x: was.x, y: was.y });
+    items = pose ? moveTo(items, cur, pose) : toBag(room, items, cur);
+  }
+  // Wall pieces: the ones on a wall that is gone, or over the new doorway.
+  const runs = wallRuns(room);
+  for (const it of items.filter((i) => i.roomId === id && i.onItemUid === null && getFurnitureType(i.typeId).wall)) {
+    const t = getFurnitureType(it.typeId);
+    if (it.wallSide) {
+      const span = wallSpanOf(room, it, t, runs);
+      if (span && runOf(runs, span) && !innDoorSpots(room).some((d) => d.side === 'west' && it.wallSide === 'left' && span.from < d.doorway.y + d.doorway.h && span.to > d.doorway.y)) continue;
+    } else {
+      const wr = wallItemRect(it, t);
+      if (wallBands(room).some((b) => inside(b, wr)) && !innDoorwayRects(room).some((d) => rectsOverlap(d, wr))) continue;
+    }
+    const { wallSide: _side, z: _z, ...plain } = it;
+    const rest = items.filter((o) => o.uid !== it.uid);
+    const p = snapToWallSpot(room, t, it.x, it.y);
+    items = canPlace(room, rest, t, p.x, p.y, 'down')
+      ? items.map((i) => (i.uid === it.uid ? { ...plain, x: p.x, y: p.y, facing: 'down' as const } : i))
+      : pickUpItem(items, it.uid).map((i) => (i.uid === it.uid ? { ...plain, roomId: null } : i));
+  }
+  if (!doorOpen(items)) return null; // the player's own bar or furniture closes the corner off: nothing changes, the card says why
+  return settleFloor(withRoom(items), id, at);
 }
 
 /** Migration 55 -> 56: every old tavern (open annex) on a shape that has back rooms waits for the player's choice. Nothing moves. */
@@ -104,7 +166,7 @@ const START_KEYS: readonly (readonly [string, readonly string[]])[] = [
   ['stove', ['stove']],
   ['serving_hatch', ['serving_hatch']],
 ];
-const START_FACING = new Map<string, FurnitureItem['facing']>([...TAVERN_START_ITEMS.map((s) => [s.key, s.facing] as const), ['serving_hatch', 'down']]);
+const START_FACING = new Map<string, FurnitureItem['facing']>([...TAVERN_FULL_ITEMS.map((s) => [s.key, s.facing] as const), ['serving_hatch', 'down']]);
 /** Which back room a station belongs in (rearrange), or null for any other piece. */
 const homeOf = stationHome;
 
@@ -180,7 +242,7 @@ function stationSpot(room: Room, items: readonly FurnitureItem[], it: FurnitureI
         if (!inside(target, fp)) continue;
         const onPass = t.stash === true && inside(back.pass, fp);
         const backed = onPass || backToWall(fp, facing, area);
-        const sideOn = facing === 'down' && (fp.x === area.x || fp.x + fp.w === area.x + area.w);
+        const sideOn = facing === 'down' && (fp.x === area.x || (fp.x + fp.w === area.x + area.w && !(back.nook && area === back.brewhouse))); // (the cask corner has no east wall)
         if (facing !== 'down' && !backed) continue; // a turned piece only with its back to the west wall
         if (wallOnly && !backed && !sideOn) continue;
         const rank = (backed ? 0 : sideOn ? 2 : 4) + (t.preps === true && !stoves.some((s) => edgeAdjacent(fp, s)) ? 1 : 0) + (inOven(fp) ? 8 : 0);
@@ -199,6 +261,12 @@ function stationSpot(room: Room, items: readonly FurnitureItem[], it: FurnitureI
   return null;
 }
 
+/** planV 3: the cask corner and the hall cells right in front of it (the barrel is worked from there), or null. */
+function caskFront(room: Room): Rect | null {
+  const back = roomApart(room);
+  return back?.nook ? { x: back.brewhouse.x, y: back.brewhouse.y, w: back.brewhouse.w, h: back.brewhouse.h + BUILD_CELL } : null;
+}
+
 /**
  * Rearrange, any other blocking piece (a table, a chair, a cupboard): the free spot in the HALL (outside the staff zone: never in the
  * brewhouse, the kitchen, the wall row or the staff strip) nearest to `want`, that keeps the stations, the bar, the gates, the pass and
@@ -207,13 +275,14 @@ function stationSpot(room: Room, items: readonly FurnitureItem[], it: FurnitureI
 function hallSpot(room: Room, items: readonly FurnitureItem[], it: FurnitureItem, want: Point): { x: number; y: number; facing: FurnitureItem['facing'] } | null {
   const t = getFurnitureType(it.typeId);
   const zone = roomAnnex(room);
+  const front = caskFront(room);
   const rest = items.filter((o) => o.uid !== it.uid && o.onItemUid !== it.uid);
   const poses: { x: number; y: number; d: number }[] = [];
   for (let r = 0; r < room.h / BUILD_CELL; r++) {
     for (let c = 0; c < room.w / BUILD_CELL; c++) {
       const pose = poseAtCell(t, it.facing, c, r);
       const fp = footprintRect(pose, t);
-      if (zone && rectsOverlap(zone, fp)) continue;
+      if ((zone && rectsOverlap(zone, fp)) || (front && rectsOverlap(front, fp))) continue;
       poses.push({ x: pose.x, y: pose.y, d: (pose.x - want.x) ** 2 + (pose.y - want.y) ** 2 });
     }
   }
@@ -312,12 +381,13 @@ function keepStation(room: Room, back: NonNullable<ReturnType<typeof roomApart>>
  * `at` = the game clock (ledger entries, machines handing back their contents).
  */
 export function chooseTavernLayout(state: GameState, mode: LayoutChoice, at: number): GameState | null {
-  if (mode === 'stairs' || mode === 'sidedoor') return stairsOfferRoom(state) ? chooseCellarStairs(state, mode, at) : null;
+  if (mode === 'cellar' || mode === 'sidedoor') return chooseCellarDoor(state, mode, at);
   const old = layoutOfferRoom(state);
   if (!old) return null;
   const { apartOffer: _offer, ...plain } = old;
-  // R21-LAYOUT-1a: an old open-kitchen tavern moves straight into the plan with the stairs behind the bar (no second card).
-  const room: Room = roomAtLevel({ ...plain, backRooms: 'apart', planV: 2 }, old.level);
+  // TAVERN 22 DEC: one card only. Rearrange = like a new tavern (planV 3: the cellar door left of the bar, no brewhouse wing); Keep mine = the
+  // plan with the wing (planV 1): it has the most floor, so the most pieces stay where they are.
+  const room: Room = roomAtLevel({ ...plain, backRooms: 'apart', planV: mode === 'rearrange' ? 3 : 1 }, old.level);
   const back = roomApart(room);
   if (!back) return null;
   const id = room.id;
@@ -363,6 +433,12 @@ export function chooseTavernLayout(state: GameState, mode: LayoutChoice, at: num
     }
     // The other stations are lifted too (an old prep table must not hold the start stove's spot); they come back in their rooms below.
     for (const it of floorOf()) if (homeOf(getFurnitureType(it.typeId))) items = moveTo(items, it, { x: -10000, y: -10000, facing: it.facing });
+    // So is anything that stands in the staff zone or the cask corner (an old chair on the hatch's spot): step 3 gives it a place in the hall.
+    const staff = [roomAnnex(room), caskFront(room)];
+    for (const it of floorOf()) {
+      const t = getFurnitureType(it.typeId);
+      if (it.x >= 0 && t.blocks && !isBar(t) && staff.some((z) => z !== null && rectsOverlap(z, footprintRect(it, t)))) items = moveTo(items, it, { x: -10000, y: -10000, facing: it.facing });
+    }
     for (const l of lifted) {
       const cur = items.find((i) => i.uid === l.uid)!;
       const t = getFurnitureType(cur.typeId);
@@ -385,7 +461,9 @@ export function chooseTavernLayout(state: GameState, mode: LayoutChoice, at: num
       const cur = items.find((i) => i.uid === it.uid)!;
       if (stationSettled(room, back, items, cur)) continue;
       items = moveTo(items, cur, { x: -10000, y: -10000, facing: cur.facing }); // lifted, so it never stands in its own way
-      const spot = stationSpot(room, items, items.find((i) => i.uid === it.uid)!, area, !lifted.some((l) => l.uid === it.uid));
+      const up = items.find((i) => i.uid === it.uid)!;
+      const spot = stationSpot(room, items, up, area, !lifted.some((l) => l.uid === it.uid))
+        ?? (home === 'brewhouse' ? stationSpot(room, items, up, back.kitchen, true) : null); // the cask corner is small: more barrels line the kitchen walls
       if (spot) items = moveTo(items, items.find((i) => i.uid === it.uid)!, spot); // else: the bag in step 3 (its room has no wall spot left)
     }
   }
@@ -393,11 +471,12 @@ export function chooseTavernLayout(state: GameState, mode: LayoutChoice, at: num
   // 3. Everything else that no longer stands well: keep -> the bag; rearrange -> the nearest free spot (from where it stood), else the bag.
   const before = new Map(state.items.map((i) => [i.uid, i] as const));
   const zone = roomAnnex(room);
+  const front = caskFront(room);
   for (const it of floorOf()) {
     const cur = items.find((i) => i.uid === it.uid)!;
     const ct = getFurnitureType(cur.typeId);
     // Rearrange: a blocking piece that is no station leaves the staff zone (a table in the brewhouse, a chair in the kitchen) for the hall.
-    const inBack = mode === 'rearrange' && ct.blocks && !homeOf(ct) && !isBar(ct) && zone !== null && rectsOverlap(zone, footprintRect(cur, ct));
+    const inBack = mode === 'rearrange' && ct.blocks && !homeOf(ct) && !isBar(ct) && [zone, front].some((z) => z !== null && rectsOverlap(z, footprintRect(cur, ct)));
     if (cur.roomId !== id || (standsWell(room, items, cur) && !inBack)) continue;
     if (mode === 'keep') {
       items = keepStation(room, back, items, cur);
@@ -440,8 +519,16 @@ export function chooseTavernLayout(state: GameState, mode: LayoutChoice, at: num
       })
     : state.tavern.guests;
 
-  let next: GameState = { ...state, items, rooms: state.rooms.map((r) => (r.id === id ? room : r)), tavern: { ...state.tavern, guests } };
-  // 6. Blocks and plants on cells that are no floor any more come back (ledger 'block_return'); door spots and gates are cleared ('door_spot').
+  const next: GameState = { ...state, items, rooms: state.rooms.map((r) => (r.id === id ? room : r)), tavern: { ...state.tavern, guests } };
+  // 6. Blocks, plants and bagged machines.
+  return settleFloor(next, id, at);
+}
+
+/** After a floor change: blocks and plants on cells that are no floor any more come back (ledger 'block_return'), door spots and gates are
+ * cleared ('door_spot'), machines that went to the bag hand back what they held. */
+function settleFloor(state: GameState, id: number, at: number): GameState {
+  const room = state.rooms.find((r) => r.id === id)!;
+  let next = state;
   const offFloor = (k: string): boolean => {
     const [c, r] = k.split(',').map(Number) as [number, number];
     return !cellOnFloor(room, c, r);

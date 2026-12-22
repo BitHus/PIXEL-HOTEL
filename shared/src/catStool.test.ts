@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { catStools, petPerch, spawnPerch, stepCatPerch, type CatPerch, type CatPerchInput, type CatStool } from './catStool.ts';
 import { CAT_JUMP_MS, CAT_STOOL_STAY_MS, CAT_STOOL_WAIT_MS } from './config.ts';
-import { createNewPlayer } from './newPlayer.ts';
+import { createNewPlayer, OPENING_BEFORE_22DEC } from './newPlayer.ts';
 import type { Point } from './types.ts';
 
 const stool: CatStool = { uid: 7, index: 0, typeId: 'bar_stool', x: 100, y: 100 };
@@ -30,7 +30,7 @@ function run(perch: CatPerch, cat: Point, from: number, phase: CatPerch['phase']
 
 describe('the cat and an empty stool', () => {
   it('finds the stools of the start tavern', () => {
-    const s = createNewPlayer();
+    const s = createNewPlayer(OPENING_BEFORE_22DEC);
     expect(catStools(s.items, s.player.shopRoomId).length).toBeGreaterThan(0);
   });
 

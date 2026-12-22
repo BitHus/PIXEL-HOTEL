@@ -50,7 +50,8 @@ export function buildDoors(room: Room): THREE.Group {
         stairsArch(g, w);
         // R21-LAYOUT-1a: flush in the wall behind the bar it casts nothing worth a shadow-pass call (tavern budget: 120 calls).
         g.traverse((o) => (o.castShadow = false));
-      } else cellarDoor(g, w);
+      } else if (d.tight) cellarWallDoor(g, w);
+      else cellarDoor(g, w);
       mergeStatic(g, lite);
       group.add(g);
       continue;
@@ -241,6 +242,96 @@ function cellarDoor(g: THREE.Group, w: number): void {
   box(g, 0.025, 0.12, 0.015, 'gold', w / 2 + 0.12, 0.84, 0.08, 0);
   // A worn stone step: the spot you walk onto.
   box(g, w - 0.3, 0.04, 0.6, 'slate', 0, 0, 0.45, 0.02);
+}
+
+/**
+ * TAVERN 22 DEC (owner: "the cellar door on the wall left of the bar"): the cellar door of the planV 3 tavern. A round-topped oak door, lighter
+ * than the panelling so it stands out, in a ring of wedge stones; in its round top the head of a cask with a tap (the picture of what is
+ * behind it), under it planks on two long strap hinges and a ring; an iron lantern on each side, two worn steps at its foot. Nothing leaves
+ * the wall by over 0.35 and the door's width is the doorway's. The lit glass is cellarLanterns (the wall's own batch: no draw call).
+ */
+export function cellarWallDoor(g: THREE.Group, w: number): void {
+  const H = 1.22;
+  const R = w / 2 - 0.3;
+  for (const s of [-1, 1]) {
+    const x = s * (R + 0.12);
+    box(g, 0.26, H, 0.2, 'tan', x, 0, 0.07, 0);
+    for (const y of [0.02, 0.62]) box(g, 0.32, 0.27, 0.23, 'sand', x, y, 0.075, 0);
+  }
+  for (let i = 0; i < 9; i++) {
+    const a = ((i + 0.5) / 9) * Math.PI;
+    const stone = box(g, 0.27, 0.27, 0.21, i === 4 ? 'sand' : i % 2 ? 'clay' : 'tan', 0, 0, 0.07, 0);
+    stone.position.set(Math.cos(a) * (R + 0.12), H + Math.sin(a) * (R + 0.12), 0.075);
+    stone.rotation.z = a;
+  }
+  // The leaf: a dark back, five oak planks, the round top.
+  box(g, 2 * R, H, 0.04, 'outline', 0, 0, 0.02, 0);
+  archTop(g, R, 0.03, 'outline', 0, H, 0.02, 12);
+  const pw = (2 * R - 0.06) / 5;
+  for (let i = 0; i < 5; i++) box(g, pw - 0.025, H - 0.02, 0.05, i % 2 ? 'clay' : 'oak', -R + 0.03 + pw * (i + 0.5), 0.02, 0.055, 0);
+  // The cask head over the planks: hoop, staves, a brass tap.
+  disc(g, R - 0.05, 0.05, 'dusk', 0, H + 0.02, 0.075, 14);
+  disc(g, R - 0.13, 0.05, 'tan', 0, H + 0.02, 0.095, 14);
+  for (const x of [-0.27, 0, 0.27]) box(g, 0.025, 2 * Math.sqrt((R - 0.15) ** 2 - x * x), 0.02, 'walnut', x, H + 0.02 - Math.sqrt((R - 0.15) ** 2 - x * x), 0.115, 0);
+  box(g, 0.09, 0.09, 0.2, 'gold', 0, H - 0.2, 0.2, 0);
+  box(g, 0.07, 0.12, 0.07, 'gold', 0, H - 0.3, 0.27, 0);
+  box(g, 0.04, 0.12, 0.04, 'gold', 0, H - 0.12, 0.22, 0);
+  box(g, 0.2, 0.05, 0.05, 'gold', 0, H - 0.02, 0.22, 0);
+  // Long strap hinges with studs, the ring pull.
+  for (const y of [0.22, 0.52]) {
+    box(g, 2 * R - 0.24, 0.09, 0.03, 'ink', -0.09, y, 0.09, 0);
+    for (let i = 0; i < 4; i++) box(g, 0.05, 0.05, 0.02, 'steel', -R + 0.16 + i * 0.3, y + 0.02, 0.11, 0);
+  }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.02, 4, 10), mat('gold'));
+  ring.position.set(R - 0.16, 0.76, 0.11);
+  g.add(ring);
+  // The lanterns' iron: a plate, an arm, a cap and a base (their glass: cellarLanterns).
+  for (const s of [-1, 1]) {
+    const x = s * CELLAR_LANTERN.x;
+    box(g, 0.12, 0.2, 0.03, 'ink', x, 1.62, 0.02, 0);
+    box(g, 0.04, 0.04, CELLAR_LANTERN.out + 0.02, 'ink', x, 1.74, CELLAR_LANTERN.out / 2, 0);
+    box(g, 0.2, 0.05, 0.2, 'ink', x, CELLAR_LANTERN.y + 0.23, CELLAR_LANTERN.out, 0);
+    box(g, 0.19, 0.04, 0.19, 'ink', x, CELLAR_LANTERN.y - 0.04, CELLAR_LANTERN.out, 0);
+  }
+  box(g, 2 * R + 0.3, 0.06, 0.34, 'tan', 0, 0, 0.27, 0);
+  box(g, 2 * R + 0.06, 0.03, 0.62, 'sand', 0, 0, 0.42, 0);
+}
+
+/** TAVERN 22 DEC: the lanterns beside the planV 3 cellar door: from the doorway's middle, up, out of the wall face (units). */
+export const CELLAR_LANTERN = { x: 1.0, y: 1.42, out: 0.22 };
+
+/** Their lit glass, in the back wall's own glass batch. */
+export function cellarLanterns(wall: THREE.Object3D, spot: InnDoorSpot['spot'], glass: THREE.Material): void {
+  for (const s of [-1, 1]) box(wall, 0.15, 0.23, 0.15, glass, (spot.x + spot.w / 2) / U + s * CELLAR_LANTERN.x, CELLAR_LANTERN.y, spot.y / U + WALL_FACE + CELLAR_LANTERN.out, 0).castShadow = false;
+}
+
+/**
+ * TAVERN 22 DEC: the same door from behind (world.ts puts it in the static batch): the sloping cellar hatch outside against the footing,
+ * stone cheeks, two plank leaves with iron straps, a cask beside it. It stays when the wall is cut away, so the cellar also reads from the
+ * back. Origin = the middle of the doorway on the wall line, -z = outside.
+ */
+export function cellarHatch(p: THREE.Object3D, x: number, z: number): void {
+  const G = -0.65;
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  p.add(g);
+  for (const s of [-1, 1]) {
+    box(g, 0.24, 0.62, 0.62, 'tan', s * 0.92, G, -0.56, 0);
+    box(g, 0.24, 0.34, 0.55, 'sand', s * 0.92, G, -1.1, 0);
+  }
+  box(g, 2.08, 0.16, 0.2, 'sand', 0, G, -1.46, 0);
+  const slope = new THREE.Group();
+  slope.position.set(0, G + 0.36, -0.82);
+  slope.rotation.x = -0.42;
+  g.add(slope);
+  box(slope, 1.62, 0.05, 1.28, 'outline', 0, -0.05, 0, 0);
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 3; i++) box(slope, 0.24, 0.05, 1.24, i % 2 ? 'clay' : 'oak', s * (0.15 + i * 0.26), 0, 0, 0);
+    for (const dz of [-0.38, 0.38]) box(slope, 0.68, 0.03, 0.09, 'ink', s * 0.42, 0.05, dz, 0);
+    box(slope, 0.05, 0.05, 0.16, 'gold', s * 0.1, 0.05, 0, 0);
+  }
+  cyl(g, 0.27, 0.24, 0.66, 'oak', 1.5, G, -0.72, 9);
+  for (const y of [0.12, 0.48]) cyl(g, 0.29, 0.29, 0.06, 'dusk', 1.5, G + y, -0.72, 9);
 }
 
 /**

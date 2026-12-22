@@ -2,7 +2,7 @@
 // past its footprint into the next seat, counter or kitchen station.
 import { expect, it } from 'vitest';
 import * as THREE from 'three';
-import { createNewPlayer, DEFAULT_NEW_PLAYER, furnishInn, getFurnitureType, shapesFor, type GameState } from '@pixel-hotel/shared';
+import { createNewPlayer, OPENING_BEFORE_22DEC, DEFAULT_NEW_PLAYER, furnishInn, getFurnitureType, shapesFor, type GameState } from '@pixel-hotel/shared';
 import { openAnnexStart } from '../../../../shared/src/tavernTest.ts';
 import { YAW } from '../core/facing.ts';
 import { furnitureModel } from '../models.ts';
@@ -40,7 +40,7 @@ for (const shape of shapesFor('shop')) {
 
 it('keeps the old open annex and furnished inn clear and detects a chair inside a table', () => {
   expect(floorClashes(openAnnexStart())).toEqual([]);
-  const inn = furnishInn(createNewPlayer(undefined, 0), 1);
+  const inn = furnishInn(createNewPlayer(OPENING_BEFORE_22DEC, 0), 1);
   expect(floorClashes(inn)).toEqual([]);
   const table = inn.items.find(i => i.roomId === inn.tavern.roomId && i.typeId === 'round_table')!;
   const chair = inn.items.find(i => i.roomId === inn.tavern.roomId && i.typeId === 'chair')!;
