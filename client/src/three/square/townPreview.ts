@@ -63,7 +63,7 @@ async function main(): Promise<void> {
     scene.add(model);
   }
   let camera = windowCamera({ x: 24, z: 30 }, Math.PI / 4, 1, innerWidth / innerHeight);
-  const shot = (o: { at?: [number, number]; yaw?: number; zoom?: number; fade?: [number, number] | null }): void => {
+  const shot = (o: { at?: [number, number]; yaw?: number; zoom?: number; fade?: [number, number] | null; clear?: number | null }): void => {
     const at = o.at ?? [24, 30];
     const yaw = ((o.yaw ?? 45) * Math.PI) / 180;
     camera = windowCamera({ x: at[0], z: at[1] }, yaw, o.zoom ?? 1, innerWidth / innerHeight);
@@ -79,6 +79,8 @@ async function main(): Promise<void> {
       stalls.update(1 / 30, i / 30);
       life.update(1 / 30, i / 30);
     }
+    // `clear` = cut away everything nearer to the camera than this many cells before the spot (houses in front of a stall).
+    renderer.clippingPlanes = o.clear ? [new THREE.Plane(new THREE.Vector3(-g.x, 0, -g.z), at[0] * g.x + at[1] * g.z + o.clear)] : [];
     renderer.render(scene, camera);
   };
   shot({ at: pair(q.get('at'), [24, 30]), yaw: Number(q.get('yaw') ?? 45), zoom: Number(q.get('zoom') ?? 1), fade: q.get('fade') ? pair(q.get('fade'), [24, 30]) : null });

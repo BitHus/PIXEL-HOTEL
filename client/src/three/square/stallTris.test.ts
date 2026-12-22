@@ -6,7 +6,7 @@ import { STALLS, type PaletteName } from '@pixel-hotel/shared';
 import { booth, BOOTHS, PLAIN_BOOTH } from './stallBooths3d.ts';
 import { stallYardClutter } from './stallClutter3d.ts';
 import { stallFinial } from './stallFinial3d.ts';
-import { bake } from './squareBake.ts';
+import { bake, bakeHide } from './squareBake.ts';
 import { stallShelf } from './stallGoods3d.ts';
 import { stallWares } from './stallWares3d.ts';
 
@@ -32,6 +32,7 @@ describe('market: triangles per stall (M0)', () => {
       const wares = tris((t) => {
         stallShelf(t, s.id);
         stallWares(t, s.id, s.awning as PaletteName);
+        bakeHide(t, 'down'); // as stalls3d.ts bakes them
       });
       const emblem = tris((t) => stallFinial(t, s.id));
       const yard = tris((t) => stallYardClutter(t, s));

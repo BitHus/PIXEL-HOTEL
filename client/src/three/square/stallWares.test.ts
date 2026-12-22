@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { paletteColor, STALLS, type PaletteName } from '@pixel-hotel/shared';
 import { COUNTER_BACK, COUNTER_FRONT, COUNTER_H } from './stallBooths3d.ts';
+import { bake, bakeHide } from './squareBake.ts';
 import { STALL_EMBLEMS } from './stallEmblems.ts';
 import { stallShelf } from './stallGoods3d.ts';
 import { FINIAL_AT, stallFinial } from './stallFinial3d.ts';
@@ -69,8 +70,11 @@ describe('stall counters: the range left; the hero is the roof emblem (MARKET M1
       const g = new THREE.Group();
       stallShelf(g, s.id);
       stallWares(g, s.id, s.awning as PaletteName);
+      // MARKET M2: counted as the game draws them (stalls3d.ts: the goods' undersides are dropped by the bake).
+      bakeHide(g, 'down');
       stallFinial(g, s.id);
-      const n = tris(g);
+      const b = bake(g);
+      const n = [b.solid, b.glow].reduce((k, geo) => k + (geo ? geo.getAttribute('position').count / 3 : 0), 0);
       sum += n;
       expect(n, s.id).toBeLessThan(s.id === 'plank_peg' ? 1400 : 800);
     }
