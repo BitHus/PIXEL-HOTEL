@@ -196,3 +196,45 @@
 #ui .town-map .tw-routes .tw-beach { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
 #ui .town-map .tw-beach-task { font-size: var(--fs-xs, 11px); line-height: 1.15; }
 #ui .town-map .tw-beach-task:empty { display: none; }
+
+/* TOWN LIST (22 Dec): every place as a row, 44 px and up, the same marks as the board. Below 1000 px wide the List / Map button swaps it with
+   the board; from 1000 px it stands beside the board and the button goes. */
+#ui .town-map .tw-list {
+  display: none; flex: 1 1 auto; min-height: 120px; min-width: 0; flex-direction: column; gap: 4px; overflow-y: auto; overscroll-behavior: contain;
+  touch-action: pan-y; scrollbar-width: thin; scrollbar-color: #5a6988 transparent;
+}
+#ui .town-map .tw-zbtn.tw-swap { width: 60px; font-size: 13px; color: #feae34; }
+/* A phone: four buttons leave the hint too little room, so it takes its own line under them. */
+@media (max-width: 680px) {
+  #ui .town-map .panel-body:not(.tw-list-on) .tw-tools { flex-wrap: wrap; }
+  #ui .town-map .panel-body:not(.tw-list-on) .tw-tools .tw-note { flex-basis: 100%; }
+}
+#ui .town-map .tw-list-on .tw-list { display: flex; }
+#ui .town-map .tw-list-on .tw-board, #ui .town-map .tw-list-on .tw-legend,
+#ui .town-map .tw-list-on .tw-zin, #ui .town-map .tw-list-on .tw-zout, #ui .town-map .tw-list-on .tw-zme { display: none; }
+#ui .town-map .tw-row {
+  flex: none; display: flex; align-items: center; gap: 8px; min-height: 48px; width: 100%; box-sizing: border-box; padding: 4px 8px 4px 6px; text-align: left; cursor: pointer;
+  font-family: var(--font), sans-serif; color: var(--ui-text, #ead4aa); background: rgba(24, 20, 37, 0.55);
+  border: 1px solid var(--ui-line, #3a4466); border-radius: var(--r-s, 6px); -webkit-tap-highlight-color: transparent;
+}
+@media (hover: hover) { #ui .town-map .tw-row:hover { border-color: var(--ui-accent, #feae34); } }
+#ui .town-map .tw-row:active { background: rgba(24, 20, 37, 0.85); }
+#ui .town-map .tw-row:focus-visible { outline: 2px solid var(--ui-accent, #feae34); outline-offset: -2px; }
+#ui .town-map .tw-row .tw-row-mark { position: static; transform: none; flex: none; width: 32px; min-width: 32px; min-height: 32px; cursor: inherit; }
+#ui .town-map .tw-row-text { display: flex; flex-direction: column; min-width: 0; }
+#ui .town-map .tw-row-name { font-size: 15px; line-height: 18px; }
+#ui .town-map .tw-row-sub, #ui .town-map .tw-row-way { font-size: var(--fs-xs); line-height: 16px; overflow-wrap: anywhere; }
+#ui .town-map .tw-row-sub { color: var(--ui-text-dim, #b4bcd0); }
+#ui .town-map .tw-row-way { color: #feae34; }
+@media (min-width: 681px) {
+  #ui .town-map .tw-list { grid-column: 1 / -1; grid-row: 2; align-self: stretch; min-height: 0; }
+}
+@media (min-width: 681px) and (max-height: 499px) { #ui .town-map .tw-list { grid-column: 1; grid-row: 1 / -1; } }
+@media (min-width: 1000px) and (min-height: 500px) {
+  #ui .panel.town-map { width: min(900px, calc(100vw - var(--side-col, 64px) - 2 * var(--edge, 8px))); }
+  #ui .town-map .panel-body { grid-template-columns: 1fr auto auto 260px; }
+  #ui .town-map .tw-board, #ui .town-map .tw-list-on .tw-board { display: block; grid-column: 1 / 4; grid-row: 2; }
+  #ui .town-map .tw-list { display: flex; grid-column: 4; grid-row: 2 / 4; }
+  #ui .town-map .tw-swap { display: none; }
+  #ui .town-map .tw-list-on :is(.tw-legend, .tw-zin, .tw-zout, .tw-zme) { display: flex; }
+}

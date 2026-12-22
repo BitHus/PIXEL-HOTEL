@@ -65,7 +65,7 @@ const LAYOUT: Record<PinId, { place: Place | null; name: string; x: number; y: n
  * (NO CLUTTER 18 Dec: at 30 / 24 its 44 px button covered the farm and land pins on a phone; pins keep 12 % across or 15 % down apart).
  * TESTER 19 DEC R3 M1: at 36 / 28 its two-line word had no room under the cloud (the tavern) or over it (the castle) and sat on the
  * castle's road; at 24 / 28 the word fits right under its own picture. */
-const PARK_PIN = { place: 'lakeside' as Place, name: TOWN_PARK_NAME, x: 24, y: 28, status: 'By the castle square: fish and chop wood' };
+const PARK_PIN = { place: 'lakeside' as Place, name: TOWN_PARK_NAME, x: 24, y: 28, status: 'West of the castle square, over the stone bridge: fish and chop wood' };
 
 const ORDER: readonly PinId[] = ['farm', 'grand', 'square', 'realm', 'tavern', 'mine', 'lakeside', 'dungeon'];
 
