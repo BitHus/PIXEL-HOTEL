@@ -825,7 +825,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   // L5 (tester 7 Dec): the tavern, the first room every player sees, merges lite too.
   // HOTEL 10 DEC: the player's own hotel room too (its walls alone were ~60k triangles in two passes).
   // CELLAR 13 DEC: the tavern merges LEAN too (hidden and down-facing faces gone, part shadows; same picture), untiled (draw calls are short).
-  const lite = isPublicRoomId(room.id) || tavern || room.kind === 'hotel' || cellarShellOn ? { lite: true, chunk: ROOM_CHUNK, lean: room.shape.startsWith('grand_') || ((tavern || cellarShellOn) && tavernLeanOn()), untiled: tavern || cellarShellOn, house: tavern } : { lite: false };
+  const lite = isPublicRoomId(room.id) || tavern || room.kind === 'hotel' || cellarShellOn ? { lite: true, chunk: ROOM_CHUNK, lean: room.shape.startsWith('grand_') || ((tavern || cellarShellOn) && tavernLeanOn()), untiled: tavern || cellarShellOn, house: tavern, ...(tavern ? { paint: 'shell' as const } : {}) } : { lite: false };
   // R21-CELLAR-1a: the loam beds (farm.ts cellarLoamCells): dark damp earth a hair above the stone, a low oak rim round each cell. Placeholder
   // geometry in the room's static batch (walnut and oak are already there: no new call); the artist's package 4 makes the real bed.
   for (const { c, r } of cellarLoamCells(room)) {

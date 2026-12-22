@@ -4,8 +4,43 @@
 // The picture is the same: every value is constant over a part. A material that changes while playing (window glass, a lamp that can go out) says
 // userData.live = true and keeps its own call.
 import * as THREE from 'three';
+import { hex } from '../kit.ts';
+import { PAT, patternOfColour, patternTexture } from '../nature/paint3d.ts';
 
 let house: THREE.MeshStandardMaterial | null = null;
+
+/** How strongly the painted grain and joints show (1 = as in the town), and how often a set of four boards repeats per unit. */
+const STRENGTH = 0.7;
+const WOOD_SCALE = 1.1;
+
+const size = new THREE.Vector3();
+const box = new THREE.Box3();
+let plaster: Set<number> | null = null;
+
+/**
+ * The paint of a part: browns are boards with the grain along the part's longest side (a big panel: boards standing up), big grey faces are
+ * fieldstone, big limewashed faces plaster; 0 = plain (small parts, cloth, metal). `kind` furniture: only wooden tops, the grain along the piece.
+ */
+export function housePattern(o: THREE.Mesh, kind: 'shell' | 'furniture'): number {
+  const m = o.material as THREE.MeshStandardMaterial;
+  if (m.vertexColors || m.metalness > 0 || m.emissive.getHex() !== 0) return 0;
+  let pat = patternOfColour(m.color);
+  plaster ??= new Set([hex('sand'), hex('cream')].map((c) => new THREE.Color(c).getHex()));
+  if (plaster.has(m.color.getHex())) pat = PAT.plaster;
+  // Table tops are clay-coloured wood; a clay pot is smaller than this.
+  const clayTop = kind === 'furniture' && m.color.getHex() === new THREE.Color(hex('clay')).getHex();
+  if (clayTop) pat = PAT.planks;
+  if (!pat || (kind === 'furniture' && pat !== PAT.planks)) return 0;
+  if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+  box.copy(o.geometry.boundingBox!).applyMatrix4(o.matrixWorld).getSize(size);
+  const long = Math.max(size.x, size.y, size.z);
+  // In the tavern's walls tan is limewash (a tall panel) or stone (steps, the kitchen's low wall), not wood.
+  if (kind === 'shell' && m.color.getHex() === new THREE.Color(hex('tan')).getHex()) pat = size.y > 0.9 ? PAT.plaster : PAT.stone;
+  if (long < (clayTop ? 0.7 : pat === PAT.planks ? 0.35 : 0.9)) return 0;
+  if (kind === 'furniture') return 8 + pat + (size.x >= size.z ? 0 : 0.5);
+  const panel = size.y > 0.5 && Math.max(size.x, size.z) > 0.5;
+  return pat + (panel || pat !== PAT.planks || size.y === long ? 0.25 : size.x === long ? 0 : 0.5);
+}
 
 const SHADOW_CHUNK = THREE.ShaderChunk.lights_fragment_begin.replaceAll('&& receiveShadow )', '&& receiveShadow && vFin.z > 0.5 )');
 
@@ -15,17 +50,43 @@ export function houseMaterial(): THREE.MeshStandardMaterial {
   house = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
   house.name = 'house';
   house.onBeforeCompile = (s) => {
+    s.uniforms.uPat = { value: patternTexture() };
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 fin;\nattribute vec3 emi;\nvarying vec4 vFin;\nvarying vec3 vEmi;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFin = fin;\nvEmi = emi;');
+      .replace('#include <common>', '#include <common>\nattribute vec4 fin;\nattribute vec3 emi;\nvarying vec4 vFin;\nvarying vec3 vEmi;\nvarying vec3 vHouP;\nvarying vec3 vHouN;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vFin = fin;
+        vEmi = emi;
+        mat4 houM = modelMatrix;
+        #ifdef USE_BATCHING
+          houM = modelMatrix * batchingMatrix;
+        #endif
+        vHouP = (houM * vec4(position, 1.0)).xyz;
+        vHouN = mat3(houM) * normal;`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vFin;\nvarying vec3 vEmi;')
+      .replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;\nuniform sampler2DArray uPat;\nvarying vec4 vFin;\nvarying vec3 vEmi;\nvarying vec3 vHouP;\nvarying vec3 vHouN;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        if (vFin.w > 0.5) {
+          // vFin.w = pattern + way of the grain / 4 (0 x, 1 y, 2 z) + 8 for furniture (only its tops are painted).
+          float houTop = step(7.9, vFin.w);
+          float houC = vFin.w - houTop * 8.0;
+          float houL = floor(houC + 0.05);
+          float houW = floor((houC - houL) * 4.0 + 0.5);
+          vec3 houN = normalize(vHouN);
+          vec3 houA = houW < 0.5 ? vec3(1.0, 0.0, 0.0) : houW < 1.5 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
+          vec3 houB = cross(houA, houN);
+          // No paint on the cut end of a beam, nor on a furniture's sides.
+          float houK = step(0.5, length(houB)) * mix(1.0, step(0.94, houN.y), houTop) * ${STRENGTH.toFixed(2)};
+          vec2 houUv = vec2(dot(vHouP, houB), dot(vHouP, houA));
+          float houS = houL < 1.5 ? ${WOOD_SCALE.toFixed(2)} : houL < 2.5 ? 0.62 : 0.5;
+          float houT = texture(uPat, vec3(houUv * houS, houL)).r * 2.0;
+          diffuseColor.rgb *= mix(1.0, houT, houK);
+        }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vFin.x;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFin.y;')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vEmi;')
       .replace('#include <lights_fragment_begin>', SHADOW_CHUNK);
   };
-  house.customProgramCacheKey = () => 'house1';
+  house.customProgramCacheKey = () => 'house2';
   return house;
 }
 

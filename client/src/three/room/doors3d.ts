@@ -30,7 +30,7 @@ export function pickDoorId(doors: THREE.Group, ray: THREE.Raycaster): string | n
 export function buildDoors(room: Room): THREE.Group {
   const group = new THREE.Group();
   // L5: a door is static, so its dozen parts merge (picking walks up to userData.doorId); the tavern and shared rooms merge lite.
-  const lite = { lite: isPublicRoomId(room.id) || room.kind === 'shop' || room.kind === 'hotel', house: room.kind === 'shop' }; // HOTEL 10 DEC: own room too
+  const lite = { lite: isPublicRoomId(room.id) || room.kind === 'shop' || room.kind === 'hotel', house: room.kind === 'shop', ...(room.kind === 'shop' ? { paint: 'shell' as const } : {}) }; // HOTEL 10 DEC: own room too
   for (const d of innDoorSpots(room)) {
     const g = new THREE.Group();
     const w = (d.w * 32) / U;

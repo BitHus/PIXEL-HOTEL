@@ -8,7 +8,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { flames } from '../kit.ts';
 import { ISO_PITCH } from '../core/isoCamera.ts';
-import { fitsHouse, houseMaterial, houseVertices } from './houseMaterial.ts';
+import { fitsHouse, houseMaterial, housePattern, houseVertices } from './houseMaterial.ts';
 import { hasLean, hiddenIn, keepTriangles, leanLook, leanShadow, type Solid, solidOf } from '../models/leanTwin.ts';
 
 export interface MergeOptions {
@@ -32,6 +32,8 @@ export interface MergeOptions {
   untiled?: boolean;
   /** DRAW1 22 DEC: every plain solid part (any finish, any steady glow) in ONE batch with the shared house material (houseMaterial.ts). */
   house?: boolean;
+  /** DRAW1 22 DEC: with `house`: painted boards, stone and plaster (houseMaterial.ts housePattern). */
+  paint?: 'shell' | 'furniture';
 }
 
 /** HOTEL 13 DEC kill switch: false = a lean merge is a plain lite merge again (the before / after shots were made with it). */
@@ -268,7 +270,7 @@ export function mergeInto(meshes: readonly THREE.Mesh[], into: THREE.Object3D, o
       }
     }
     const housed = opts.house === true && fitsHouse(mat);
-    if (housed) houseVertices(geo, mat, o.receiveShadow);
+    if (housed) houseVertices(geo, mat, o.receiveShadow, opts.paint ? housePattern(o, opts.paint) : 0);
     const finish = !housed && (lite || opts.palette === true) ? paletteFinish(mat) : null;
     if (finish) paint(geo, (mat as THREE.MeshStandardMaterial).color);
     const drawn = housed ? houseMaterial() : finish ? paletteMaterial(finish, mat as THREE.MeshStandardMaterial) : mat;

@@ -1,6 +1,10 @@
 import { expect, it } from 'vitest';
 import * as THREE from 'three';
-import { fitsHouse, houseMaterial, houseVertices } from './houseMaterial.ts';
+import type { PaletteName } from '@pixel-hotel/shared';
+import { mat } from '../kit.ts';
+import { PAT } from '../nature/paint3d.ts';
+import { contactShades, shadeSpotOf } from './contactShade.ts';
+import { fitsHouse, houseMaterial, housePattern, houseVertices } from './houseMaterial.ts';
 import { mergeStatic } from './mergeStatic.ts';
 import { RoomBatch } from './roomBatch.ts';
 
@@ -68,4 +72,33 @@ it('keeps own vertex colours under a vertex-colour material', () => {
   houseVertices(g, new THREE.MeshStandardMaterial({ vertexColors: true }), false);
   expect(g.attributes.color!.getX(0)).toBe(0.5);
   expect(g.attributes.fin!.getZ(0)).toBe(0);
+});
+
+it('paints boards along a beam, stone and plaster on big faces, and leaves small parts plain', () => {
+  const p = (c: PaletteName, w: number, h: number, d: number, kind: 'shell' | 'furniture' = 'shell') => housePattern(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c)), kind);
+  expect(p('walnut', 2, 0.1, 0.1)).toBe(PAT.planks);
+  expect(p('walnut', 0.1, 2, 0.1)).toBe(PAT.planks + 0.25);
+  expect(p('walnut', 0.1, 0.1, 2)).toBe(PAT.planks + 0.5);
+  expect(p('walnut', 0.1, 0.1, 0.1)).toBe(0);
+  expect(p('tan', 1, 1.5, 0.2)).toBe(PAT.plaster + 0.25);
+  expect(p('tan', 1, 0.8, 0.2)).toBe(PAT.stone + 0.25);
+  expect(p('slate', 2, 1, 1, 'furniture')).toBe(0);
+  expect(p('walnut', 1, 0.1, 2, 'furniture')).toBe(8 + PAT.planks + 0.5);
+});
+
+it('lays one soft patch under every standing piece, turned with it, and none under a rug', () => {
+  const chair = new THREE.Group();
+  chair.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 0.5).translate(0, 0.5, 0)));
+  chair.position.set(3, 0, 4);
+  chair.rotation.y = Math.PI / 2;
+  const s = shadeSpotOf(chair, 0.01)!;
+  expect([s.x, s.z, s.hw, s.hd].map((v) => Math.round(v * 100) / 100)).toEqual([3, 4, 0.5, 0.25]);
+  const rug = new THREE.Group();
+  rug.add(new THREE.Mesh(new THREE.BoxGeometry(2, 0.05, 1)));
+  expect(shadeSpotOf(rug, 0)).toBeNull();
+  const mesh = contactShades([s, { ...s, x: 6 }])!;
+  mesh.geometry.computeBoundingBox();
+  const b = mesh.geometry.boundingBox!;
+  expect(b.max.z - b.min.z).toBeCloseTo(1.4); // the long side now lies along z, with a soft rim of 0.2
+  expect(contactShades([])).toBeNull();
 });
