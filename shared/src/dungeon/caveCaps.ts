@@ -1,7 +1,7 @@
 // M4 CAPS (22 Dec, vault 'Mijn opnieuw', package M4): mushrooms you pick by hand in the mine. A cap is a RockFind ('cap') on a plain DIRT node,
 // so no new block id reaches a save: a client that does not know it sees a clod of dirt. One tap picks it: one cap (the kitchen uses them),
 // and with CAP_SPORE_CHANCE a spore that grows in the cellar. Brown caps in the lantern galleries (and in every Mushroom Grotto above the
-// quartz), glowcaps in the quartz band. Own rng (salt 9700 + depth): it only marks dirt that stands there already. Pure.
+// quartz), glowcaps in the quartz band. Own rng (salt 10700 + depth): it only marks dirt that stands there already. Pure.
 
 import { CAP_CHANCE, CAP_GLOW_CHANCE, CAP_GROTTO_CHANCE, CAP_SPORE_CHANCE, CAPS_ENABLED, FINDS_SPAWN_CLEAR } from '../config.ts';
 import type { MaterialId, Rng } from '../types.ts';
@@ -30,7 +30,7 @@ export function withCaps<P extends { map: DungeonMap; dig: DigState }>(plan: P, 
   const grotto = (map.caveTypes ?? []).indexOf('mushroom_grotto');
   const rolls = capRolls(depth, grotto >= 0);
   if (!rolls) return plan;
-  const rng = floorRng(seed, 9700 + depth);
+  const rng = floorRng(seed, 10700 + depth);
   const s = blockAt(map.spawn);
   const room = grotto >= 0 ? map.rooms[grotto] : undefined;
   const inGrotto = (i: number): boolean => {

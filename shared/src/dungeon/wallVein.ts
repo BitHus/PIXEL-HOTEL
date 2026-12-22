@@ -6,7 +6,7 @@
 //          tell, WALL_LOOSE_TELL_MS longer): step in, step back, let it fall, go on. Its last cell is the HEART: WALL_HEART_ORE extra ore.
 // The cells ahead stay 'bedrock' in dig.kinds until they come free, so nothing draws, digs or walks there (and a client that does not know
 // this field just sees a one-cell vein). The ore comes OUT OF the floor's budget: WALL_BUDGET ordinary ore nodes per vein turn to stone.
-// Laid after the floor and its pocket with its own rng (salt 9000 + depth): nothing else on the floor moves. Pure: seed and rng passed in.
+// Laid after the floor and its pocket with its own rng (salt 10000 + depth): nothing else on the floor moves. Pure: seed and rng passed in.
 
 import {
   CAVE_FIRST_ORE_RADIUS, WALL_BUDGET, WALL_FIRM, WALL_HEART_ORE, WALL_LOOSE_KEEP, WALL_NEAR_PICK, WALL_RICH, WALL_RICH_KINDS, WALL_SPAWN_CLEAR, WALL_TRUNK, WALL_VEIN_GAP,
@@ -104,7 +104,7 @@ export const wallVeinCells = vein4;
 export function planWallVeins(seed: number, depth: number, map: Pick<DungeonMap, 'cols' | 'rows' | 'spawn'>, dig: Pick<DigState, 'kinds' | 'finds' | 'hollow' | 'hazards'>, on: boolean = WALL_VEINS_ENABLED): WallVein[] {
   const want = on ? wallVeinCount(depth) : 0;
   if (want === 0) return [];
-  const rng = floorRng(seed, 9000 + depth);
+  const rng = floorRng(seed, 10000 + depth);
   const { cols, rows } = map;
   const s = blockAt(map.spawn);
   // Never beside a vault's cells or a lantern ring.
@@ -143,7 +143,7 @@ export function withWallVeins<P extends { map: DungeonMap; dig: DigState }>(plan
   const kinds: Kind[] = plan.dig.kinds.slice();
   const blocks: DungeonBlock[] = plan.map.blocks.slice();
   // The ore budget: ordinary loose ore (never a lode, the seam or the first ore by the spawn) turns to plain stone.
-  const rng = floorRng(seed, 9500 + depth);
+  const rng = floorRng(seed, 10500 + depth);
   const keep = new Set([...(plan.dig.lodes ?? []).flat(), ...(plan.dig.seam ?? [])]);
   const s = blockAt(plan.map.spawn);
   const pool = kinds.flatMap((k, i) => {
