@@ -49,65 +49,6 @@ function melt(o: THREE.Object3D, d: number): void {
   o.rotation.x *= 1 - m;
 }
 
-export const bogSlime: MobBuilder = (k) => {
-  const b = blob(k, k.pose, 'jelly', 0, 1.08, 'green', 'forest', 'lime');
-  k.eyes(b.body, 0.31, 0.29, 0.13, 0.125, 'white', { tall: 1.15 });
-  k.box(b.body, 0.14, 0.035, 0.04, 'pine', 0, 0.18, 0.325, { outline: false });
-  // A lily pad worn as a hat, with a bud and a reed.
-  k.box(b.top, 0.34, 0.05, 0.3, 'lime', -0.04, 0.05, -0.03, { r: 0.025, rot: [0.08, 0.5, 0.1] });
-  k.box(b.top, 0.09, 0.08, 0.09, 'rose', -0.1, 0.11, -0.05);
-  k.gem(b.top, 0.035, 'butter', -0.1, 0.17, -0.05);
-  k.bar(b.top, [0.14, 0, -0.1], [0.23, 0.2, -0.14], 0.035, 'forest');
-  k.box(b.top, 0.06, 0.12, 0.06, 'walnut', 0.235, 0.23, -0.143);
-  return {
-    height: 0.82, radius: 0.4, tell: 'lime', nap: 0.24,
-    animate(p) {
-      b.body.position.y += jellyScale(b.body, p, 0);
-      b.top.rotation.z = Math.sin(p.t * 3.2) * 0.1;
-      melt(b.body, p.death);
-      b.top.position.y -= ease(p.death / 0.65) * 0.1;
-    },
-  };
-};
-
-export const twinOoze: MobBuilder = (k, opts) => {
-  const lobes: Blob[] = [];
-  const skins: [PaletteName, PaletteName][] = [['orchid', 'plum'], ['orchid', 'plum']];
-  const make = (x: number, s: number, i: number): void => {
-    const [skin, deep] = skins[i]!;
-    const b = blob(k, k.pose, `lobe${i}`, x, s, skin, deep, 'rose');
-    // Each twin has ONE big eye and its own horn nub: two faces = two to fight.
-    k.box(b.body, 0.2 * s, 0.2 * s, 0.05, 'white', 0, 0.31 * s, 0.285 * s, { r: 0.07 * s, outline: false, lid: 0.31 * s });
-    k.box(b.body, 0.1 * s, 0.11 * s, 0.035, 'ink', (i ? -0.02 : 0.02) * s, 0.295 * s, 0.285 * s + 0.028, { r: 0.03, outline: false, lid: 0.31 * s });
-    k.box(b.body, 0.035 * s, 0.035 * s, 0.012, 'white', -0.025 * s, 0.335 * s, 0.285 * s + 0.05, { layer: 'glow', r: 0, lid: 0.31 * s });
-    k.box(b.body, 0.16 * s, 0.035 * s, 0.04, 'ink', 0, 0.155 * s, 0.3 * s, { outline: false });
-    k.spike(b.top, 0.07 * s, 0.2 * s, 'rose', 0, -0.03 * s, 0, { rot: [0, 0, (i ? -1 : 1) * 0.42], layer: 'jelly' });
-    lobes.push(b);
-  };
-  if (opts.small) make(0, 0.72, 0);
-  else {
-    make(-0.27, 1.02, 0);
-    make(0.29, 0.86, 1);
-    const neck = k.joint(k.pose, 'neck', 0, 0, 0);
-    k.box(neck, 0.5, 0.15, 0.42, 'plum', 0, 0.075, 0, { r: 0.07, layer: 'jelly' });
-  }
-  return {
-    height: opts.small ? 0.52 : 0.72, radius: opts.small ? 0.28 : 0.58, tell: 'rose', nap: 0.2,
-    animate(p) {
-      lobes.forEach((b, i) => {
-        const side = lobes.length === 1 ? 0 : i === 0 ? -1 : 1;
-        b.body.position.y += jellyScale(b.body, p, i * 1.9);
-        const apart = span(p.windup, 0.3, 0.8);
-        b.body.position.x += side * apart * 0.1;
-        b.body.rotation.z = -side * apart * 0.24 + Math.sin(p.t * 2.4 + i * 2.5) * 0.05;
-        // Death: the two tear apart before they melt.
-        b.body.position.x += side * ease(p.death / 0.5) * 0.28;
-        melt(b.body, p.death);
-      });
-    },
-  };
-};
-
 export const caveSlime: MobBuilder = (k) => {
   const b = blob(k, k.pose, 'jelly', 0, 1, 'steel', 'slate', 'white');
   k.eyes(b.body, 0.28, 0.275, 0.12, 0.115, 'white', { tall: 0.9, angry: 0.18 });

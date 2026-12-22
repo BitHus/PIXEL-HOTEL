@@ -653,15 +653,15 @@ export interface GameAPI extends RealmGameAPI {
   getMenu(): Promise<MenuRowView[]>;
   /** Puts a drink or dish on or off the menu (owner 13 Dec: prices are fixed at the default, nothing sets them). The new rows, or null = refused. */
   /** KITCHEN APART (SAVE 56): true while the tavern waits for the 'Rearrange for me / Keep mine' choice (an old open-annex tavern). */
-  /** R21-LAYOUT-1a: 'apart' = that card; 'stairs' = an apart tavern waits for 'Move the stairs / Keep the side door'; false = no card. */
-  tavernLayoutOffer(): Promise<'apart' | 'stairs' | false>;
+  /** R21-LAYOUT-1a: 'apart' = that card; 'cellar' = an apart tavern with its brewhouse wing waits for 'Move the door / Keep my brewhouse'; false = no card. */
+  tavernLayoutOffer(): Promise<'apart' | 'cellar' | false>;
   /**
    * KITCHEN APART: builds the new tavern (brewhouse, kitchen and hall apart) for an old tavern. 'keep' = pieces stay where they still fit, the bar
    * moves to the new bar row, a station that no longer fits into its back room (T15B-2), what else no longer fits goes to the bag; 'rearrange' = set up like a new tavern (extras near where they stood, else the bag).
-   * R21-LAYOUT-1a: 'stairs' = the cellar door becomes the stair arch behind the bar (what stands on its foot moves aside), 'sidedoor' = the old door stays.
+   * R21-LAYOUT-1a: 'cellar' = the cellar door goes in the wall left of the bar and the brewhouse wing goes (its pieces move into the tavern), 'sidedoor' = the wing and its door stay.
    * The new tavern room (open it again: the avatar comes in at the door), or null = no offer.
    */
-  chooseTavernLayout(mode: 'rearrange' | 'keep' | 'stairs' | 'sidedoor'): Promise<Room | null>;
+  chooseTavernLayout(mode: 'rearrange' | 'keep' | 'cellar' | 'sidedoor'): Promise<Room | null>;
   /** OA-14: flips the OPEN / CLOSED sign of the tavern (closed = no new guests, the ones inside finish). Returns the new state (true = open). */
   setTavernOpen(open: boolean): Promise<boolean>;
   /**

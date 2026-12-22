@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MATERIAL_TYPES, SAVE_VERSION, TIDY_FRESH_LIFE_MS, addSeen, bagSlotsOf, applyChange, clothingCount, createNewPlayer, deliverOrder, deliverPitcher,
+  MATERIAL_TYPES, SAVE_VERSION, TIDY_FRESH_LIFE_MS, addSeen, bagSlotsOf, applyChange, clothingCount, createNewPlayer, OPENING_BEFORE_22DEC, deliverOrder, deliverPitcher,
   guestLook, handOver, isFresh, lastTableProgress, leaveCrumbs, pitcherMugs, readSave, recordServed, seatKey, takeFresh, tavernSeats,
   toSaveText, wipeCrumbs, type GameState, type Guest, type MaterialId,
 } from './index.ts';
@@ -12,7 +12,7 @@ const AT = 1_000_000;
 const rng = () => 0.4;
 const count = (s: GameState) => clothingCount(s.player, CAP);
 const grants = (s: GameState) => s.ledger.filter(e => e.reason === 'deed' && e.clothing?.[CAP] === 1);
-const fresh = () => createNewPlayer(undefined, AT - 1000);
+const fresh = () => createNewPlayer(OPENING_BEFORE_22DEC, AT - 1000);
 
 function order(s: GameState, item: MaterialId, n = 1): GameState {
   const guests = tavernSeats(s.items, s.tavern.roomId).slice(0, n).map((seat, i): Guest => ({

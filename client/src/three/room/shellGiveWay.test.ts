@@ -3,7 +3,7 @@
 // that plan. The player's item is never moved or refused. Headless: a no-op canvas, geometry only.
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { createNewPlayer, createRoom, type FurnitureItem } from '@pixel-hotel/shared';
+import { createNewPlayer, OPENING_BEFORE_22DEC, createRoom, type FurnitureItem } from '@pixel-hotel/shared';
 import { openAnnexStart } from '../../../../shared/src/tavernTest.ts';
 import { RoomView3d } from './roomView.ts';
 import { HEARTH_SPILL } from './shell/kitchenShell.ts';
@@ -52,7 +52,7 @@ describe('T13C-1 the room shell gives way to wall items', () => {
   });
 
   it('folds the complete back-bar lamp behind the winter sprigs and restores it when they move', () => {
-    const s = createNewPlayer();
+    const s = createNewPlayer(OPENING_BEFORE_22DEC);
     const room = s.rooms.find(r => r.id === s.player.shopRoomId)!;
     const view = new RoomView3d(new THREE.Scene(), room, s.items);
     const sprigs = { ...wallItem(90_009, 'midwinter_pine_sprigs', room.id, 240), y: 192 };
@@ -80,7 +80,7 @@ describe('T13C-1 the room shell gives way to wall items', () => {
   });
 
   it('a wall item elsewhere does not rebuild the building', () => {
-    const state = createNewPlayer();
+    const state = createNewPlayer(OPENING_BEFORE_22DEC);
     const room = state.rooms.find((r) => r.id === state.player.shopRoomId)!;
     const view = new RoomView3d(new THREE.Scene(), room, state.items);
     const first = view.world;

@@ -548,3 +548,49 @@ body.in-mine3d #ui .run-bar .run-drawer {
     transition: none;
   }
 }
+
+/* M3 22 DEC: the two signs at a vein's fork (forkSigns3d.ts): what each side holds and what its roof does. */
+.mine-fork {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px 5px 5px;
+  border-radius: 10px;
+  background: var(--ui-bg, rgba(24, 20, 37, 0.82));
+  box-shadow: 0 0 0 2px #63c74d;
+  color: #fff;
+  font: 13px / 1.2 var(--font), sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.mine-fork[hidden] {
+  display: none;
+}
+
+.mine-fork img {
+  width: 28px;
+  height: 28px;
+  image-rendering: pixelated;
+}
+
+.mine-fork strong,
+.mine-fork span {
+  display: block;
+}
+
+.mine-fork span {
+  color: #63c74d;
+}
+
+.mine-fork.risky {
+  box-shadow: 0 0 0 2px var(--ui-accent, #feae34);
+}
+
+.mine-fork.risky span {
+  color: var(--ui-accent, #feae34);
+}

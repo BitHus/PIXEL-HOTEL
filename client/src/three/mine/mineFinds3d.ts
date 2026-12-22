@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { GAS_RADIUS_PX, GAS_TELL_MS, DUNGEON_BLOCK, type DungeonRun, type RockFind } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
+import { capGeometry } from './caveDress3d.ts';
 
 const shard = new THREE.ConeGeometry(0.07, 0.3, 5);
 const fleck = new THREE.BoxGeometry(0.08, 0.08, 0.08);
@@ -27,11 +28,19 @@ interface Cloud {
   age: number;
 }
 
+/** M4: the stalks and the caps of a mushroom you can pick (the caps shine: they are not the dressing's). */
+const capStalkMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9 });
+const capTopMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.6, emissive: hex('orange'), emissiveIntensity: 0.35 });
+const glowTopMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+
 function marker(find: RockFind, cell: number): THREE.Group {
   const g = new THREE.Group();
   const spin = ((cell * 2654435761) >>> 0) / 4294967296;
   g.rotation.y = spin * Math.PI * 2;
-  if (find.kind === 'geode') {
+  if (find.kind === 'cap') {
+    const geo = capGeometry(find.cap ?? 'brown_cap');
+    g.add(new THREE.Mesh(geo.stalks, capStalkMat), new THREE.Mesh(geo.caps, find.cap === 'glowcap' ? glowTopMat : capTopMat));
+  } else if (find.kind === 'geode') {
     for (let i = 0; i < 5; i++) {
       const m = new THREE.Mesh(shard, geodeMat);
       const a = (i / 5) * Math.PI * 2;
@@ -114,7 +123,7 @@ export class MineFinds3d {
       const cell = Number(key);
       if (this.marks.has(cell) || !seen.has(cell) || !run.dig?.kinds[cell]) continue;
       const g = marker(finds[cell]!, cell);
-      g.position.set((cell % cols) + 0.5, top(cell), Math.floor(cell / cols) + 0.5);
+      g.position.set((cell % cols) + 0.5, finds[cell]!.kind === 'cap' ? 0 : top(cell), Math.floor(cell / cols) + 0.5);
       this.group.add(g);
       this.marks.set(cell, { g, kind: finds[cell]!.kind });
     }

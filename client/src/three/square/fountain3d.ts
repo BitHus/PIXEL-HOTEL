@@ -1,8 +1,8 @@
 // SQ1 PLAZA DRESS (docs/PLAN-SQUARE-POLISH.md SQ1): THE FOUNTAIN, the middle of the town. A WIDE two-tier fountain on its 6 x 6 data
 // footprint (stalls.json square_fountain; every size here comes from that rect, so the L2e district move only moves data): a low round
 // plinth, the wide basin whose broad pale RIM is a seat (8 seats in the shared seat rule: the four square_rim pieces of the data, seats on
-// the ring 2.2 to 2.95 from the middle, facing out), a fluted column carrying the big bowl, a small top bowl, and on it the lighter bronze
-// brewer (fountainStatue3d.ts). Clipped bushes with blooms fill the footprint's four corners. All the open water (basin, bowls, falls, the
+// the ring 2.2 to 2.95 from the middle, facing out), a fluted column carrying the big bowl, a small top bowl, and on it our lantern
+// bearer (fountainStatue3d.ts). Clipped bushes with blooms fill the footprint's four corners. All the open water (basin, bowls, falls, the
 // four arcing jets, the sparkle rings, the coin glints) is the town's ONE water mesh (townWater3d.ts); in a snowy festival the water is
 // baked ice here instead. Built from open tubes, flat rings and plates (no hidden caps): about 1k triangles with the statue, baked with
 // the town (squareBake.ts): no draw call of its own. Original code-built art. No rules here.
@@ -10,6 +10,8 @@ import * as THREE from 'three';
 import { BUILD_CELL, footprintRect, type CellRect, type FurnitureItem, type FurnitureType, type PaletteName } from '@pixel-hotel/shared';
 import { YAW } from '../core/facing.ts';
 import { box, cyl, mat } from '../kit.ts';
+import { bush } from '../nature/plants3d.ts';
+import { natureLook } from './townNature3d.ts';
 import { fountainStatue } from './fountainStatue3d.ts';
 import { cone, plate, shell, tube } from './townPieces3d.ts';
 import { FOUNTAIN_WATER } from './townWater3d.ts';
@@ -62,8 +64,6 @@ function icicles(p: THREE.Object3D, r: number, y: number, n: number, long: numbe
     cone(p, 0.05, h, k % 3 ? 'silver' : 'white', x + Math.sin(a) * r, y - h, z + Math.cos(a) * r, 4).rotation.x = Math.PI;
   }
 }
-
-const BLOOMS: readonly PaletteName[] = ['rose', 'butter', 'white', 'orchid', 'red', 'orange'];
 
 /** The seat height of a plaza bench (its plank's top), for the doll's sit (fountainSeats3d.ts). */
 export const PLAZA_BENCH_SEAT_Y = 0.46;
@@ -125,18 +125,12 @@ export function buildFountain(p: THREE.Object3D, f: CellRect, snow = false): voi
   // The drum is wide enough for the coat's flare and the barrel, so the statue stands on stone and the water shows all round it.
   tube(p, W.drumR, W.drumR + 0.04, W.drumH + 0.06, 'steel', x, W.topY - 0.06, z, 8);
   flat(p, W.drumR, 8, 'silver', x, W.topY + W.drumH, z);
-  fountainStatue(p, x, W.topY + W.drumH, z, Math.PI / 4, 0.8);
+  fountainStatue(p, x, W.topY + W.drumH, z, Math.PI / 4, 1.12);
   // The footprint's corners (outside the round plinth): a clipped bush each with a few blooms on top (plates: 2 triangles a bloom).
   for (const [dx, dz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) {
     const cx = x + dx * (f.w / 2 - 0.42);
     const cz = z + dz * (f.h / 2 - 0.42);
-    tube(p, 0.3, 0.36, 0.42, snow ? 'white' : 'green', cx, 0, cz, 6); // its top hides under the cone
-    cone(p, 0.31, 0.16, snow ? 'white' : 'forest', cx, 0.42, cz, 6);
-    if (snow) continue;
-    for (let k = 0; k < 3; k++) {
-      const a = k * 2.1 + dx + dz * 0.5;
-      plate(p, 0.13, 0.13, BLOOMS[(k + (dx > 0 ? 0 : 2) + (dz > 0 ? 1 : 0)) % BLOOMS.length]!, cx + Math.cos(a) * 0.18, 0.47 + (k % 2) * 0.05, cz + Math.sin(a) * 0.18, 'y');
-    }
+    bush(p, cx, cz, 0.62, Math.round(dx * 2 + dz + 4), natureLook(snow), true);
   }
   // Two pigeons on the rim, between the seats (a body, a head; baked with the town).
   const birds: readonly [number, number][] = [[0.62, 2.4], [3.9, -0.9]];

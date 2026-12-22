@@ -165,6 +165,12 @@
       { "brewhouse": { "x": 0, "y": 0, "w": 6, "h": 5 }, "kitchen": { "x": 10, "y": 0, "w": 12, "h": 5 }, "gates": [{ "x": 3, "y": 5, "w": 2, "h": 1 }, { "x": 12, "y": 5, "w": 1, "h": 1 }], "pass": { "x": 10, "y": 5, "w": 2, "h": 1 }, "staffRows": 1 },
       { "brewhouse": { "x": 0, "y": 0, "w": 7, "h": 5 }, "kitchen": { "x": 10, "y": 0, "w": 16, "h": 5 }, "gates": [{ "x": 3, "y": 5, "w": 2, "h": 1 }, { "x": 12, "y": 5, "w": 1, "h": 1 }], "pass": { "x": 10, "y": 5, "w": 2, "h": 1 }, "staffRows": 1 }
     ],
+    "apartNook": [
+      { "brewhouse": { "x": 0, "y": 6, "w": 2, "h": 2 }, "kitchen": { "x": 10, "y": 0, "w": 8, "h": 5 }, "gates": [{ "x": 12, "y": 5, "w": 1, "h": 1 }], "pass": { "x": 13, "y": 5, "w": 2, "h": 1 }, "staffRows": 1 },
+      { "brewhouse": { "x": 0, "y": 6, "w": 2, "h": 2 }, "kitchen": { "x": 10, "y": 0, "w": 12, "h": 5 }, "gates": [{ "x": 12, "y": 5, "w": 1, "h": 1 }], "pass": { "x": 13, "y": 5, "w": 2, "h": 1 }, "staffRows": 1 },
+      { "brewhouse": { "x": 0, "y": 6, "w": 2, "h": 2 }, "kitchen": { "x": 10, "y": 0, "w": 16, "h": 5 }, "gates": [{ "x": 12, "y": 5, "w": 1, "h": 1 }], "pass": { "x": 13, "y": 5, "w": 2, "h": 1 }, "staffRows": 1 }
+    ],
+    "apartNookStart": { "serving_hatch": { "x": 448, "y": 192 }, "hearth_rug": { "x": 80, "y": 448 }, "hearth_bench": { "x": 64, "y": 480 }, "brewing_barrel": { "x": 48, "y": 224 } },
     "apartStart": {
       "bar": { "x": 176, "y": 256 },
       "bar_end": { "x": 336, "y": 256 },

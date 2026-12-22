@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { innDoorCells } from './room/doorCells.ts';
-import { gardenEdge, stairsLantern } from './room/doors3d.ts';
+import { gardenEdge, stairsLantern, cellarHatch, cellarLanterns } from './room/doors3d.ts';
 import { suiteLanterns } from './room/doors3d.ts';
 import { BUILD_CELL, cellarLoamCells, doorX, doorY, floorStyleAt, innDoorSpots, isPublicRoomId, kitchenRoomRect, type PaletteName, rectInsideFloor, type Room, type RoomKind, roomApart, wallPieceHasWindow, wallPieceIndex, wallPieces } from '@pixel-hotel/shared';
 import { apartFloorLook, apartUnits, buildApartShell, VAT_LINTEL_Y, vatAlcove, YARD_VAT } from './room/shell/apartShell.ts';
@@ -18,7 +18,9 @@ import { buildEntryRunner } from './room/shell/entryRunner.ts';
 import { buildOuterDoor, buildOuterStep } from './room/shell/outerDoor.ts';
 import { buildHallInlay } from './room/shell/hallInlay.ts';
 import { createFloorWear } from './room/shell/floorWear.ts';
+import { buildHallBanners } from './room/shell/hallBanners.ts';
 import { hallHearth } from './room/shell/hallHearth.ts';
+import { buildNameBoard } from './room/shell/nameBoard.ts';
 import { braceFits, sconceFits, wallThings } from './room/shell/wallClutter.ts';
 import { shellLow, shellOn, tavernLeanOn } from './room/shell/shellFlags.ts';
 import { type PoolDisc, poolGeometry, poolMaterial, wallSpans, type YieldBox } from './room/shell/shellKit.ts';
@@ -371,7 +373,7 @@ export interface ShellPlan {
   /** KITCHEN APART step 2: the first row of the brewhouse's vat alcove (room/shell/apartShell.ts vatAlcove), absent / null = none. */
   vat?: number | null;
   hallFire?: boolean;
-  /** Columns of the staff wall where a placed piece covers a fixed iron lamp. */
+  /** Columns of the staff wall where a placed piece covers a fixed iron lamp (planV 3: a window). */
   coveredLamps?: number[];
 }
 
@@ -400,8 +402,8 @@ export function shellPlan(room: Room, boxes: readonly YieldBox[] = []): ShellPla
     // The back wall accepts old hooks even in a window bay. Omit the lamp with its glowing glass
     // while occupied. The shell key changes only when the set of occupied lamps changes.
     const z = u?.staff.z0 ?? 0;
-    const atBar = u && boxes.filter(b => b.maxY > 1.21 && b.minY < 1.68 && b.minZ < z + 0.35 && b.maxZ > z
-      && b.maxX > u.brew.x1 && b.minX < u.kitchen.x0);
+    const atBar = u ? boxes.filter(b => b.maxY > 1.21 && b.minY < 1.68 && b.minZ < z + 0.35 && b.maxZ > z
+      && b.maxX > (u.nook ? 0 : u.brew.x1) && b.minX < u.kitchen.x0) : null;
     const coveredLamps = atBar?.length ? wallPieces(room).filter(p => p.side === 'back' && p.r === z && p.window
       && atBar.some(b => b.minX < p.c + 0.61 && b.maxX > p.c + 0.39)).map(p => p.c) : [];
     return { hallFire, ...(coveredLamps.length ? { coveredLamps } : {}), kitchen: kitchenLayout(a, doorCols, wallSpans(boxes, 'north', a.z0, a.x0, a.x1), wallSpans(boxes, 'west', a.x0, a.z0, a.z1)), cellar: null, ...vat };
@@ -466,7 +468,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   // KITCHEN APART step 2 (room/shell/apartShell.ts): the apart tavern's back rooms in cells, the brewhouse test and the vat alcove's rows.
   const apartBack = tavern ? roomApart(room) : null;
   const apart = apartBack ? apartUnits(apartBack) : null;
-  const inBrew = (c: number, r: number): boolean => apart !== null && c >= apart.brew.x0 && c < apart.brew.x1 && r >= apart.brew.z0 && r < apart.brew.z1;
+  const inBrew = (c: number, r: number): boolean => apart !== null && !apart.nook && c >= apart.brew.x0 && c < apart.brew.x1 && r >= apart.brew.z0 && r < apart.brew.z1;
   const vatRow = apart ? (plan.vat ?? null) : null;
   // CELLAR 13 DEC (slice 4): the cellar's vault look (room/shell/cellarShell.ts), the same ?shell=0 switch.
   const cellarShellOn = cellar && shell;
@@ -507,7 +509,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
         const x = c + 0.5 + dx * 0.5;
         const z = r + 0.5 + dz * 0.5;
         if (!cellar && dz === 1 && Math.abs(r + 1 - doorZ) < 0.1 && Math.abs(c + 0.5 - doorCx) < 1) continue;
-        const piece = wallPieceIndex(room, c, r, n);
+        const piece = wallPieceIndex(room, c, r, n, dz === -1 ? 'back' : dz === 1 ? 'front' : dx === -1 ? 'left' : 'right');
         const hasWindow = wallPieceHasWindow(room.kind, piece);
         // The two jambs are consecutive wall pieces. If the right has glass the left is solid.
         if (tavern && hasWindow && dz === 1 && z === doorZ && Math.abs(x - signX) < 0.5) signX = doorCx - 1.64;
@@ -527,8 +529,9 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
         } else {
           // TC19-6 (artist 19 Dec): a hall piece that faces the yard between the back rooms is an inside partition (behind the bar, by the
           // pass): a lit window there read as a window in an inside wall. Its window spot carries a wall lantern instead (look only).
-          const inner = tavern && shell && apart !== null && c + dx >= apart.brew.x1 && c + dx < apart.kitchen.x0 && r + dz >= 0 && r + dz <= apart.thresholdRow;
-          const win = hasWindow && !(plan.hallFire && dx === -1 && x === 0 && Math.abs(z - hz) < 1.6);
+          const inner = tavern && shell && apart !== null && !apart.nook && c + dx >= apart.brew.x1 && c + dx < apart.kitchen.x0 && r + dz >= 0 && r + dz <= apart.thresholdRow;
+          const covered = dz === -1 && plan.coveredLamps?.includes(c) === true && apart?.nook === true && r === apart.staff.z0;
+          const win = hasWindow && !covered && !(plan.hallFire && dx === -1 && x === 0 && Math.abs(z - hz) < 1.6);
           wallPiece(dirGroup(dx, dz), dx, dz, x, z, piece, win && !inner, glass, uppers, trim, doorway, cellarShellOn && !doorway ? { cellar: true } : tavern && shell ? { frame: true, sconce: sconceFits(things, x, z, dx, dz), brace: braceFits(things, x, z, dx, dz), lamp: win && inner && !(dz === -1 && plan.coveredLamps?.includes(c)) } : {});
         }
         n++;
@@ -541,6 +544,10 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   if (tavern && shell) for (const d of innDoorSpots(room))
     if (d.id === 'tavern_to_garden' && d.side !== 'west') gardenEdge(stat, (d.spot.x + d.spot.w / 2) / U, d.spot.y / U);
     else if (d.stairs) stairsLantern(dirGroup(0, -1), d.spot, glass);
+    else if (d.tight) {
+      cellarLanterns(dirGroup(0, -1), d.spot, glass);
+      cellarHatch(stat, (d.spot.x + d.spot.w / 2) / U, d.spot.y / U);
+    }
   const apartPools = apart ? buildApartShell(apart, vatRow, { stat, east: dirGroup(1, 0) }).pools : [];
 
   // The front door: posts, lintel, two lanterns and (tavern only) a hanging sign.
@@ -643,6 +650,8 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   if (annex) {
     kitchen = buildKitchenShell(annex, layout!, { north: dirGroup(0, -1), west: dirGroup(-1, 0), east: dirGroup(1, 0), stat, foot: stat, glass, apart: apart !== null, seed: room.id, low: shellLow() });
     buildBackBar(room, dirGroup(0, -1), kitchen.yields);
+    buildHallBanners(room, dirGroup, kitchen.yields);
+    if (fireWall) buildNameBoard(fireWall, hz, kitchen.yields);
     for (const f of kitchen.flames) fireSpots.push({ ...f, kitchen: true });
   }
   /** Every hearth flame in one instanced mesh (the flame shader sways each; animate() breathes them; kitchen ones hide with their wall). */
@@ -868,6 +877,8 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
       if (kitchen) {
         kitchen.yields.setLowered('north', dirGroup(0, -1).scale.y < 0.6);
         kitchen.yields.setLowered('west', dirGroup(-1, 0).scale.y < 0.6);
+        kitchen.yields.setLowered('east', dirGroup(1, 0).scale.y < 0.6);
+        kitchen.yields.setLowered('south', dirGroup(0, 1).scale.y < 0.6);
       }
       if (vault) {
         for (const [tag, nx, nz] of [['north', 0, -1], ['west', -1, 0], ['east', 1, 0], ['south', 0, 1]] as const) {

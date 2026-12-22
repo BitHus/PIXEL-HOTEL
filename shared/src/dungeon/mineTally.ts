@@ -52,7 +52,10 @@ export function floorVeins(kinds: readonly (MineBlockId | '')[], cols: number, c
 /** A cave floor's dig state with its tally (an old dig floor, without dig.cave, is returned as it is). */
 export function withTally(dig: DigState, cols: number, canHard: boolean): DigState {
   if (!dig.cave) return dig;
-  return { ...dig, tally: { veins: floorVeins(dig.kinds, cols, canHard) } };
+  // M3: a vein in the wall is a choice, never a duty: it does not count.
+  const inWall = new Set((dig.walls ?? []).map((v) => v.trunk[0]));
+  const kinds = inWall.size > 0 ? dig.kinds.map((k, i) => (inWall.has(i) ? '' : k)) : dig.kinds;
+  return { ...dig, tally: { veins: floorVeins(kinds, cols, canHard) } };
 }
 
 /** Veins cleared and the total (null = no tally on this floor). */

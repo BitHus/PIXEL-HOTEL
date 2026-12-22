@@ -324,13 +324,15 @@ describe('castle square triangle budget', () => {
 // backdrop's south / west / east sides and the old landscape. Whole town 77.7k -> 105.8k plain (110.2k at the busiest hour), 79.8k ->
 // 104.4k Midwinter, calls 105 -> 151: the whole count is a far-zoomed 16:9 window's load (the ring is ~32-35k triangles in ~68 bins,
 // each culled alone). The PHONE worst windows below grew +3.4k (play zoom) and +5k-6.2k / +9 calls (zoomed all the way out).
-const WHOLE_CAPS = { plain: 114_000, winter: 114_000 };
+// VILLAGE IN NATURE 22 DEC (owner: forest, paths, trees): the wood round the walls (about 6k, never all in view) lifts the whole-town sum; the
+// windows a player really sees grew by at most 2.5k at the farthest zoom (the forest casts no shadow, five houses and the wall towers paid the rest).
+const WHOLE_CAPS = { plain: 120_000, winter: 120_000 };
 /** Draw calls: the whole town (TM5 had 72) and the phone's worst window (TM5 had 53: at most +10). */
 // 4 Dec critic pass: the backdrop sides are cut in three (each culled alone: the phone window lost 2.7k triangles and, with the
 // dolls' contact shadows culled, 11 calls), and the town's static mesh is cut in nine parts + one mesh of long pieces (walls, canal bed), so the whole town may count 120.
 // 4 Dec (landscape + night glow + critters merged): the whole town counts up to 130 (a 16:9 PC window draws it all); the PHONE window keeps its own cap below.
-const CALLS_CAP = 160;
-const PHONE_CALLS_CAP = 63;
+const CALLS_CAP = 164; // 22 Dec: the wood in 7 stretches, the windmill's sails and the castle lights are meshes of their own
+const PHONE_CALLS_CAP = 65; // 22 Dec: + 1 measured (a stretch of the wood in view)
 /** SQ3: the phone's worst plain window after the budget room (36.4k measured): the target was 38k or less. */
 // SQ4 CASTLE FRONT (7 Dec, same tree, before -> after): whole 82,055 -> 81,350, phone worst 36,743 -> 36,587, calls 105 -> 105 (the gatehouse,
 // keep and guest wing cost 1.27k; the old box keep, hotel door, wall banners, bunting and the Baker's house it replaced paid for it).
@@ -342,7 +344,7 @@ const PHONE_CALLS_CAP = 63;
 // full stalls by the fountain), most calls of any phone window 59 -> 56. So the room grows by 2k (still well under the 45k phone cap).
 // CS-1 OUTER RING (14 Dec): the phone's worst play-zoom window 36.8k -> 40.2k midday, 38.3k -> 43.1k at 8:00 (the busiest hours);
 // most calls of any phone window 55 -> 59 (62 at 19:30). The room grows by 5k for the ring (manager budget: +18k / +20 calls).
-const SQ3_PHONE_ROOM = 45_000;
+const SQ3_PHONE_ROOM = 46_000; // 22 Dec: + 0.7k for the village green (trees, beds, gardens)
 /** BOX NPCS 9 DEC: the worst window ZOOMED ALL THE WAY OUT on a phone (the square's zoom floor, SQ2 squareZoomSpan: zoom 0.54 at 412 x 915
  * and 360 x 780; a doll is then still ~32-38 CSS px tall, far too big for a box stand-in). Never tested before; with the box figures it
  * measured 47.9k-50.9k / at most 76 calls, now ~50.3k-52.2k / at most 70 calls. */
@@ -351,6 +353,6 @@ const SQ3_PHONE_ROOM = 45_000;
 // worst is 59.6k at 8:00). Paid by: the bake drops faces nobody sees (garland undersides, the bulbs' tops and undersides, snow cap
 // undersides: squareBake.ts bakeHide), snowy flower beds lie under a white blanket like the plaza tubs, one dune blade of three pokes out of
 // the snow, and the hills keep summer's layout under snow (no reshuffle). The rest is the booth seller (a doll, 1.5k) and the bulbs.
-const ZOOMED_OUT_CAPS = { tris: 60_000, winterTris: 62_500, calls: 82 };
+const ZOOMED_OUT_CAPS = { tris: 62_500, winterTris: 64_000, calls: 84 };
 /** The worst camera window: the phone is the real limit. */
 const WINDOW_CAPS = { plainPhone: 45_000, plainPc: WHOLE_CAPS.plain, winterPhone: 48_000, winterPc: WHOLE_CAPS.winter };

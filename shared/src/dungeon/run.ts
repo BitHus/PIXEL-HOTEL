@@ -34,6 +34,8 @@ import type { Rank, FoodId, GearId, MaterialId, Point } from '../types.ts';
 import { generateFloor, generateMine, type FloorPlan } from './generate.ts';
 import { generateCaveFloor } from './caveGen.ts';
 import { withPocket } from './minePocket.ts';
+import { withWallVeins, type WallVein } from './wallVein.ts';
+import { withCaps, type CapKind } from './caveCaps.ts';
 import { applyDodge } from './dodgeSpawn.ts';
 import { applyElders } from './elders.ts';
 import { applyNewMobs } from './newMobs.ts';
@@ -132,6 +134,8 @@ export interface DigHazard {
   state: 'armed' | 'cracking' | 'fallen';
   /** ms of the tell left while cracking. */
   crackMs: number;
+  /** M3: the loose roof of a wall vein's rich side (shown from the start; its tell lasts WALL_LOOSE_TELL_MS longer). */
+  loose?: true;
 }
 
 /** The dig mine's changing state (MG-3), plain JSON data (a saved run keeps it). The map's blocks say floor or wall; kinds say what a wall block is. */
@@ -177,16 +181,20 @@ export interface DigState {
   /** BIG-MINE-1 THE LANTERN HOLLOW (mineHollow.ts): the floor past the last depth: its lantern ring (cells in ring order), the chest cell,
    *  a flavour line index, and `open` once every lantern burned (the chest then breaks like a node). Missing = an ordinary floor. */
   hollow?: MineHollow;
+  /** M3 WALL VEINS (wallVein.ts): the veins that run into the rock; their cells ahead are 'bedrock' in kinds until they come free. Missing = none. */
+  walls?: WallVein[];
 }
 
 /** D4 M2: a geode (a rare node opened by GEODE_TAPS timed taps; `taps` so far), a gas pocket, a fossil (bone), or a buried crate holding
  *  the ore of the nodes it took (`holds`: their kinds); D12 M4: a cracked wall hiding a vault (`cells`). */
 export interface RockFind {
-  kind: 'geode' | 'gas' | 'fossil' | 'crate' | 'vault';
+  kind: 'geode' | 'gas' | 'fossil' | 'crate' | 'vault' | 'cap';
   taps?: number;
   holds?: MineBlockId[];
   /** D12 M4 (kind 'vault', on the cracked wall): the bedrock cells of the hidden vault behind it (they turn to floor when it breaks). */
   cells?: number[];
+  /** M4 (kind 'cap', on a dirt node; caveCaps.ts): the mushroom that grows there, picked by hand. */
+  cap?: CapKind;
 }
 
 export interface Enemy {
@@ -510,6 +518,11 @@ export type RunEvent =
   /** `saved` (M-E): hurt the worn Padded mine coat took off this burst (only when it took some). */
   | { t: 'gas_burst'; cell: number; damage: number; saved?: number }
   | { t: 'dig_too_hard'; cell: number }
+  /** M3 WALL VEINS: the vein in the wall forks (the first cell of each side); the side not taken shut; the heart of the rich side broke
+   *  (its extra ore lies there as the usual drop). */
+  | { t: 'wall_fork'; firm: number; rich: number }
+  | { t: 'wall_shut'; cell: number }
+  | { t: 'wall_heart'; cell: number; item: string; qty: number }
   /** MINE CAVES: the rock over the ladder broke (by a swing or a Blaster burst); the exit is open now. */
   | { t: 'ladder_found'; cell: number }
   /** GP3-8: the ladder rock cannot be dug while the cave guardian lives. */
@@ -519,7 +532,7 @@ export type RunEvent =
   /** GP3-8: the guardian fell; its fixed reward went to the ground. */
   | { t: 'guardian_down' }
   /** `held` (M-E): ms the worn Surefoot boots added to this crack's tell. */
-  | { t: 'cave_crack'; cell: number; held?: number }
+  | { t: 'cave_crack'; cell: number; held?: number; roof?: true }
   /** `saved` (M-E): hurt the worn Padded mine coat took off this cave-in. */
   | { t: 'cave_in'; cell: number; damage: number; saved?: number }
   | { t: 'lantern_out' }
@@ -822,12 +835,17 @@ export function newDigRun(o: NewRunOptions): DungeonRun {
   return { ...run, maxFloors: DIG_DEPTH_MAX, lanternEndsAt: null, dig: plan.dig };
 }
 
+/** A cave floor as it is played: the cave, its puzzle pocket, the veins in its walls (M3) and its caps (M4), each with its own rng. */
+export function caveFloor(seed: number, depth: number, seam: DungeonRun['seam'] | null, pockets: boolean) {
+  return withCaps(withWallVeins(withPocket(generateCaveFloor(seed, depth, seam), seed, depth, pockets), seed, depth), seed, depth);
+}
+
 /** MINE CAVES: a new cave visit at `depth` (default 1; the lift of slice 4 starts deeper): cave floors down to DIG_DEPTH_MAX. */
 export function newCaveRun(o: NewRunOptions & { depth?: number; seam?: DungeonRun['seam'] | null; hollow?: boolean; pocket?: boolean; pouches?: { first: boolean } }): DungeonRun {
   const depth = Math.max(1, Math.min(DIG_DEPTH_MAX, Math.floor(o.depth ?? 1)));
   // RT5 PUZZLE POCKET (minePocket.ts): laid after the floor is made (own rng); the run remembers it for the floors below.
   const pockets = MINE_POCKET_ENABLED && o.pocket !== false;
-  const plan = withPocket(generateCaveFloor(o.seed, depth, o.seam ?? null), o.seed, depth, pockets);
+  const plan = caveFloor(o.seed, depth, o.seam ?? null, pockets);
   const run = runFrom(o, plan, 1, 'mine');
   // MINE FLOOR TALLY: the floor's veins (no rng); the run remembers the choice for the floors below (dig.tally present or not).
   const dig = MINE_TALLY_ENABLED && o.tally !== false ? withTally(plan.dig, plan.map.cols, run.player.minesMithril) : plan.dig;

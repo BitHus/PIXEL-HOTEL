@@ -19,20 +19,23 @@
 import { keptLamps } from './lampKeep.ts';
 import * as THREE from 'three';
 import {
-  BIG_SQUARE_SHAPE, BUILD_CELL, SQUARE_H, SQUARE_W, TAPSTRAAT, canalCells, facadeLook, lineCells, tapBuildings, tapGatePassage, tapProps, fountainRect, lampBanner, onPlaza, SQUARE_ARCH_COL, SQUARE_BOARD_CELL, SQUARE_HOTEL_DOOR, squareLookup, squareScene, TOWN, townFacades, type LampBanner, type PaletteName, type Room,
+  BIG_SQUARE_SHAPE, BUILD_CELL, SQUARE_H, SQUARE_W, TAPSTRAAT, canalCells, facadeLook, tapBuildings, tapGatePassage, tapProps, fountainRect, lampBanner, onPlaza, SQUARE_ARCH_COL, SQUARE_BOARD_CELL, SQUARE_HOTEL_DOOR, squareLookup, squareScene, TOWN, townFacades, type LampBanner, type PaletteName, type Room,
 } from '@pixel-hotel/shared';
 import { box, cyl, hex, mat, reducedMotion, U } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 import type { World } from '../world.ts';
-import { bakeParts, bakedGlow, bakedSolid, freeTemplate, joinBaked } from './squareBake.ts';
+import { natureMaterial, setNearCut, setPeephole } from '../nature/paint3d.ts';
+import { bakeParts, bakedGlow, bakedNorth, bakedPlain, bakedSolid, freeTemplate, joinBaked } from './squareBake.ts';
 import { dressSquare, squareFestival } from './squareFestival3d.ts';
-import { houseBounds, houseFacade, plate, townChimneys } from './townHouses3d.ts';
+import { houseBounds, houseFacade, plate, sailsPose, townChimneys } from './townHouses3d.ts';
 import { canalBed, canalBridges, canalGates, canalHole, canalPosts, wheelMount, wheelPose, wheelTemplate } from './townCanal3d.ts';
-import { stepTownFade, townBlocks, type FadeBlock } from './townFade3d.ts';
+import { stepTownFade, townAvatar, townBlocks, type FadeBlock } from './townFade3d.ts';
 import { townGroundGeometry, townGroundTexture } from './townGround3d.ts';
+import { FOREST_PARTS, townForest, townGreens } from './townNature3d.ts';
+import { windmillSails } from './townShapes3d.ts';
 import { townProps } from './townProps3d.ts';
 import { buildTapstraat } from './tapstraat3d.ts';
-import { frustumOf, LONG, OUTSKIRTS, splitTown } from './squareQuadrants.ts';
+import { frustumOf, LONG, OUTSKIRTS, splitTown, TOWN_COLS } from './squareQuadrants.ts';
 import { BoxCull, setTownCull } from './squareCull.ts';
 
 /** SQ3: the static meshes the tight box cull may hide (names set below and in townBackdrop3d.ts). */
@@ -216,6 +219,37 @@ function hotelSign(): THREE.Mesh {
   return mesh;
 }
 
+/** Parts the glow triangles that stand on the castle side (z < 1) above a low wall from the rest. */
+function splitGlow(geo: THREE.BufferGeometry | null): [THREE.BufferGeometry | null, THREE.BufferGeometry | null] {
+  if (!geo) return [null, null];
+  const names = Object.keys(geo.attributes);
+  const pos = geo.getAttribute('position');
+  const pick: [number[], number[]] = [[], []];
+  for (let i = 0; i + 2 < pos.count; i += 3) {
+    // The braziers by the gate stand a step farther out.
+    const [z, y] = [pos.getZ(i), pos.getY(i)];
+    const gate = z < 2.2 && y > 1.3 && Math.abs(pos.getX(i) - SQUARE_W / 2) < 6;
+    pick[(z < 1 && y > 0.55) || gate ? 1 : 0].push(i, i + 1, i + 2);
+  }
+  const cut = (ids: number[]): THREE.BufferGeometry | null => {
+    if (ids.length === 0) return null;
+    const out = new THREE.BufferGeometry();
+    for (const n of names) {
+      const a = geo.getAttribute(n);
+      const v = new Float32Array(ids.length * a.itemSize);
+      ids.forEach((id, k) => {
+        for (let c = 0; c < a.itemSize; c++) v[k * a.itemSize + c] = a.getComponent(id, c);
+      });
+      out.setAttribute(n, new THREE.BufferAttribute(v, a.itemSize));
+    }
+    out.computeBoundingSphere();
+    return out;
+  };
+  const res: [THREE.BufferGeometry | null, THREE.BufferGeometry | null] = [cut(pick[0]), cut(pick[1])];
+  geo.dispose();
+  return res;
+}
+
 export function buildSquareWorld(room: Room): World {
   const group = new THREE.Group();
   // W1a BIG WORLD (?world=big): the big room also holds the walked roads (shared townRoads.ts); the town itself is always SQUARE_W x
@@ -241,8 +275,8 @@ export function buildSquareWorld(room: Room): World {
   // SQ6: autumn scatters its own fallen leaves when the festival brings none.
   const fallen = seasonTint().fallen;
   const leaves = (fest as { leaves?: PaletteName[] } | null)?.leaves ?? (fallen.length > 0 && !snowy ? fallen : undefined);
-  const streets = big ? lineCells(TAPSTRAAT.street.slice(TAPSTRAAT.doorAt), 2) : null;
-  const groundMat = new THREE.MeshStandardMaterial({ map: townGroundTexture(cols, rows, { snow: snowy, ...(leaves ? { leaves } : {}), ...(streets ? { streets } : {}) }), roughness: 0.95 });
+  const paths = big ? [{ pts: TAPSTRAAT.street.slice(TAPSTRAAT.doorAt), w: 2.2 }] : null;
+  const groundMat = new THREE.MeshStandardMaterial({ map: townGroundTexture(cols, rows, { snow: snowy, ...(leaves ? { leaves } : {}), ...(paths ? { paths } : {}) }), roughness: 0.95 });
   groundMat.userData.ownTexture = true; // roomView frees it with the world
   const ground = new THREE.Mesh(townGroundGeometry(cols, rows, canalHole), groundMat);
   ground.receiveShadow = true;
@@ -280,7 +314,9 @@ export function buildSquareWorld(room: Room): World {
   canalGates(t, WALL_H, snowy);
   canalPosts(t);
   wheelMount(t);
-  townProps(t, snowy, big ? tapProps(TOWN.props) : TOWN.props);
+  const props = big ? tapProps(TOWN.props) : TOWN.props;
+  townProps(t, snowy, props);
+  townGreens(t, props, snowy); // VILLAGE 22 DEC: tufts and flowers on the open grass
   const f = fountainRect();
   if (f) buildFountain(t, f, snowy);
   // ALL open water (the canal, the fountain's basin, bowl and falls) is ONE animated mesh; ice in a snowy festival is baked instead.
@@ -344,7 +380,7 @@ export function buildSquareWorld(room: Room): World {
     const geo = joinBaked(bb.solid.map((x) => x.geo));
     if (!geo) continue;
     geo.computeBoundingSphere();
-    const material = bakedSolid.clone();
+    const material = natureMaterial({ peep: false }); // the block fade shows you; clone() would lose the paint
     material.shadowSide = THREE.DoubleSide; // the roofs are plates: let them cast their shadow too
     const mesh = new THREE.Mesh(geo, material);
     mesh.name = `town-block-${id}`;
@@ -370,6 +406,21 @@ export function buildSquareWorld(room: Room): World {
       group.add(tap);
     }
   }
+  // VILLAGE 22 DEC: the wood round the walls, one baked mesh a stretch (each culled on its own).
+  for (let i = 0; i < FOREST_PARTS; i++) {
+    const ft = new THREE.Group();
+    townForest(ft, w, h, i, snowy);
+    const fb = bakeParts(ft);
+    freeTemplate(ft);
+    const geo = joinBaked(fb.solid.map((x) => x.geo));
+    if (!geo) continue;
+    geo.computeBoundingSphere();
+    const wood = new THREE.Mesh(geo, bakedSolid);
+    wood.name = `town-scape-forest-${i}`;
+    wood.castShadow = false; // its foot blots do (a second pass over a whole wood is too dear on a phone)
+    wood.receiveShadow = true;
+    group.add(wood);
+  }
   const baked = bakeParts(t);
   freeTemplate(t);
   const town = splitTown(baked.solid, w, h);
@@ -379,14 +430,19 @@ export function buildSquareWorld(room: Room): World {
   town[OUTSKIRTS]?.computeBoundingSphere();
   town.forEach((geo, q) => {
     if (!geo) return;
-    const solid = new THREE.Mesh(geo, bakedSolid);
+    // The castle side sinks while you look from behind it (paint3d.ts): the northern parts, the long pieces and the outskirts.
+    const solid = new THREE.Mesh(geo, q < TOWN_COLS || q >= OUTSKIRTS ? bakedNorth : bakedSolid);
     solid.name = q === OUTSKIRTS ? 'town-outskirts' : q === LONG ? 'town-long' : `town-q${q}`;
     solid.castShadow = q !== OUTSKIRTS; // the keep's shadow falls behind the wall, away from the town
     solid.receiveShadow = true;
     group.add(solid);
   });
-  const glow = joinBaked([...(baked.glow ? [baked.glow] : []), ...blockGlow]);
+  // The castle front's own lights are a mesh apart: they go out of sight with the castle when you look from behind it.
+  const [townGlow, castleGlow] = splitGlow(baked.glow);
+  const glow = joinBaked([...(townGlow ? [townGlow] : []), ...blockGlow]);
   if (glow) group.add(Object.assign(new THREE.Mesh(glow, bakedGlow), { name: 'town-glow' }));
+  const northGlow = castleGlow ? Object.assign(new THREE.Mesh(castleGlow, bakedGlow), { name: 'town-castle-lights' }) : null;
+  if (northGlow) group.add(northGlow);
   // TM9: the mill's water wheel: one small baked mesh turning on its axle (still under reduced motion).
   let wheel: THREE.Mesh | null = null;
   const wt = wheelTemplate();
@@ -398,11 +454,31 @@ export function buildSquareWorld(room: Room): World {
     const geo = joinBaked(wb.solid.map((x) => x.geo));
     if (geo) {
       geo.computeBoundingSphere();
-      wheel = new THREE.Mesh(geo, bakedSolid);
+      wheel = new THREE.Mesh(geo, bakedPlain);
       wheel.name = 'town-wheel';
       wheel.position.set(wp.x, wp.y, wp.z);
       wheel.castShadow = true;
       group.add(wheel);
+    }
+  }
+
+  // VILLAGE 22 DEC: the windmill's sails, one small baked mesh turning on its axle (still under reduced motion).
+  let sails: THREE.Mesh | null = null;
+  const sp = sailsPose(buildings);
+  if (sp) {
+    const st = new THREE.Group();
+    windmillSails(st);
+    const sb = bakeParts(st);
+    freeTemplate(st);
+    const geo = joinBaked(sb.solid.map((x) => x.geo));
+    if (geo) {
+      geo.computeBoundingSphere();
+      sails = new THREE.Mesh(geo, bakedPlain);
+      sails.name = 'town-sails';
+      sails.position.set(sp.x, sp.y, sp.z);
+      sails.rotation.set(0, sp.yaw, 0, 'YXZ');
+      sails.castShadow = true;
+      group.add(sails);
     }
   }
 
@@ -420,6 +496,8 @@ export function buildSquareWorld(room: Room): World {
   for (const o of group.children) if (TIGHT_CULL.test(o.name)) boxCull.add(o);
   setTownCull(boxCull);
 
+  let sink = 7.5;
+  setNearCut(99);
   return {
     group,
     floor: [ground],
@@ -432,11 +510,19 @@ export function buildSquareWorld(room: Room): World {
     cutaway(camX: number, camZ: number, dt: number) {
       const len = Math.hypot(camX, camZ) || 1;
       stepTownFade(blocks, { x: camX / len, z: camZ / len }, dt);
+      // CLEAR SIGHT (22 Dec): baked trees and props open round you; the castle side sinks to a low wall while the camera is behind it.
+      setPeephole(townAvatar());
+      const want = camZ / len < -0.25 ? 0.55 : 7.5;
+      sink += (want - sink) * (reducedMotion() ? 1 : 1 - Math.exp(-dt * 6));
+      setNearCut(sink > 7.3 ? 99 : sink);
+      sign.visible = sink > 3.4;
+      if (northGlow) northGlow.visible = sink > 3.4;
     },
     animate(tt: number) {
       smoke.update(tt);
       ring?.animate(tt);
       if (wheel && !reducedMotion()) wheel.rotation.x = tt * 0.45;
+      if (sails && !reducedMotion()) sails.rotation.z = tt * 0.5;
       if (water) {
         // WT1: the shared water look stands still under reduced motion (drawn, not moving).
         water.setCalm(reducedMotion());

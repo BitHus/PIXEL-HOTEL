@@ -47,9 +47,9 @@ describe('createNewPlayer (brief section 9)', () => {
     expect(s.hotbar).toEqual(Array(HOTBAR_SLOTS).fill(null));
   });
 
-  it('puts the modular bar (6 pieces, register on the first, tap stand on the third), 2 bar stools, a table with a chair on every side, and the barrel and stove in the kitchen above, at their fixed spots; no stall table (S3)', () => {
+  it('puts the modular bar (6 pieces, register on the first, tap stand on the third), a table with ONE chair (owner 22 Dec), a bench and rug by the hearth, and the barrel and stove in the kitchen above, at their fixed spots; no stall table (S3)', () => {
     const shop = s.items.filter((i) => i.roomId === s.player.shopRoomId);
-    expect(shop.map((i) => i.typeId).sort()).toEqual(['bar', 'bar', 'bar', 'bar', 'bar', 'bar', 'bar_stool', 'bar_stool', 'brewing_barrel', 'chair', 'chair', 'chair', 'chair', 'register', 'serving_hatch', 'stove', 'table', 'tap_stand']);
+    expect(shop.map((i) => i.typeId).sort()).toEqual(['bar', 'bar', 'bar', 'bar', 'bar', 'bar', 'bench', 'brewing_barrel', 'chair', 'register', 'rug', 'serving_hatch', 'stove', 'table', 'tap_stand']);
     const at = getRoomShape('square_shop').apartStart!.bar!; // the first bar piece: the shape's own start spot (KITCHEN APART: apartStart)
     expect(shop.find((i) => i.typeId === 'bar')).toMatchObject({ x: at.x, y: at.y, facing: 'down' });
     expect(shop.find((i) => i.typeId === 'register')!.onItemUid).toBe(shop.find((i) => i.typeId === 'bar')!.uid);
@@ -132,16 +132,15 @@ describe('a new player from character creation (step 7b)', () => {
     expect(lookAllowed(START_LOOK)).toBe(true);
   });
 
-  it('every shop shape has a modular bar (with room behind it) and a table with a chair on every side, all of it fits', () => {
+  it('every shop shape has a modular bar (with room behind it) and a table with one chair (owner 22 Dec), all of it fits', () => {
     for (const shape of shapesFor('shop')) {
       const s = createNewPlayer({ ...DEFAULT_NEW_PLAYER, shopShape: shape.id }, 0);
       const room = s.rooms.find((r) => r.id === s.player.shopRoomId)!;
       const shop = s.items.filter((i) => i.roomId === room.id);
       expect(shop.filter((i) => i.typeId === 'bar').length, shape.id).toBeGreaterThanOrEqual(3);
-      expect(shop.filter((i) => i.typeId === 'chair').length, shape.id).toBe(4);
-      // Four chairs at the table; bar stools (if the bar is long enough) sit at the bar.
+      expect(shop.filter((i) => i.typeId === 'chair').length, shape.id).toBe(1);
       const table = shop.find((i) => i.typeId === 'table')!;
-      expect(tavernSeats(s.items, room.id).filter((x) => x.tableUid === table.uid), shape.id).toHaveLength(4);
+      expect(tavernSeats(s.items, room.id).filter((x) => x.tableUid === table.uid), shape.id).toHaveLength(1);
       for (const i of shop) {
         const others = s.items.filter((o) => o.uid !== i.uid);
         expect(canPlace(room, others, getFurnitureType(i.typeId), i.x, i.y, i.facing), `${shape.id} ${i.typeId}`).toBe(true);

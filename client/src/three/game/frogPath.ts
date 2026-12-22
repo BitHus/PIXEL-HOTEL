@@ -152,7 +152,7 @@ export function createFrogNavigator(radius = FROG_RADIUS): (room: Room, items: r
       const type = getFurnitureType(i.typeId);
       if (type.blocks && !type.placeFree && !type.wall) footprints.push([i.x, i.y, i.facing, i.typeId].join(','));
     }
-    const next = [room.id, room.kind, room.shape, room.level, room.w, room.h, room.annexAbove, room.backRooms,
+    const next = [room.id, room.kind, room.shape, room.level, room.w, room.h, room.annexAbove, room.backRooms, room.planV,
       Object.keys(room.blocks).sort().join(';'), Object.keys(room.plants).sort().join(';'), footprints.sort().join(';')].join('|');
     if (!path || key !== next) {
       key = next;

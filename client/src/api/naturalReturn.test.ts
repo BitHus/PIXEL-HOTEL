@@ -1,5 +1,5 @@
 ﻿import { expect, it } from 'vitest';
-import { applyChange, createNewPlayer, POUR_FULL_MS, regularKey, requestKey, saveKey, seededRng, serveStops, toSaveText, type TavernClientEvent } from '@pixel-hotel/shared';
+import { applyChange, createNewPlayer, OPENING_BEFORE_22DEC, POUR_FULL_MS, regularKey, requestKey, saveKey, seededRng, serveStops, toSaveText, type TavernClientEvent } from '@pixel-hotel/shared';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { prepareInn } from './roomsApi.ts';
 import { memoryStorage } from './saveStorage.ts';
@@ -59,7 +59,7 @@ async function serveReturningHob() {
     return api;
   };
   // Only the ingredients are supplied. Both visits, all orders and the payout come from the game.
-  const start = { ...createNewPlayer(undefined, now), playerCreated: true };
+  const start = { ...createNewPlayer(OPENING_BEFORE_22DEC, now), playerCreated: true };
   const stocked = applyChange(start, { reason: 'debug', materials: { potato: 2, turnip: 1 } }, now)!;
   const first = await open(toSaveText(stocked, now), 1);
   const firstId = await closeAfterFirstVisit(first, advance);

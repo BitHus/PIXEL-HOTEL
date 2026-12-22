@@ -10,7 +10,7 @@ import './layoutOffer3d.css';
 
 export const LAYOUT_OFFER_TEXT = {
   title: 'More room behind the bar',
-  lead: 'Walk straight into the brewhouse on the left or the kitchen on the right. How should we set up your tavern?',
+  lead: 'The kitchen gets its own room on the right. How should we set up your tavern?',
   rearrange: 'Rearrange for me',
   rearrangeSub: 'Set up like a new tavern. Your other pieces go near where they stood.',
   keep: 'Keep mine',
@@ -18,22 +18,23 @@ export const LAYOUT_OFFER_TEXT = {
   done: { rearrange: 'Your tavern is set up anew.' },
 } as const;
 
-/** R21-LAYOUT-1a: the cellar stairs card (an apart tavern made before the stairs). Asked once: a choice or a close ends it on this device. */
-export const STAIRS_OFFER_TEXT = {
-  title: 'Stairs behind the bar',
-  lead: 'Your cellar can open right behind the bar: one step from the taps instead of through the brewhouse.',
-  rearrange: 'Move the stairs',
-  rearrangeSub: 'The cellar door becomes a stair arch behind the bar. Anything standing at its foot moves aside or goes to your bag.',
-  keep: 'Keep the side door',
-  keepSub: 'The cellar stays behind the door in the brewhouse.',
-  done: 'The cellar stairs are behind your bar now.',
+/** TAVERN 22 DEC: the cellar door card (an apart tavern that still has its brewhouse wing). Asked once: a choice or a close ends it on this device. */
+export const CELLAR_OFFER_TEXT = {
+  title: 'A door beside the bar',
+  lead: 'Your cellar can open in the wall left of the bar, with your brewing barrels beside it.',
+  rearrange: 'Move the door',
+  rearrangeSub: 'The brewhouse goes. Everything in it moves into the tavern, or to your bag if there is no room. The rest stays where it is.',
+  keep: 'Keep my brewhouse',
+  keepSub: 'The cellar door is in the brewhouse wall. Your pieces stay.',
+  done: 'Your cellar door is left of the bar now.',
+  blocked: 'Make some room on the floor left of the bar first.',
 } as const;
 
-/** Device key (3D storage): '1' = the stairs card was closed without a choice; it does not come back (the side door simply stays). */
-export const STAIRS_OFFER_CLOSED_KEY = 'pixel-hotel.stairs-offer-closed';
+/** Device key (3D storage): '1' = the cellar door card was closed without a choice; it does not come back (the side door simply stays). */
+export const CELLAR_OFFER_CLOSED_KEY = 'pixel-hotel.cellar-door-offer-closed';
 
-/** The stairs card waits until the guide is over or there is a cellar to walk to, and never returns after a close. Pure. */
-export function stairsCardDue(s: { guideOn: boolean; cellarBuilt: boolean; closed: boolean }): boolean {
+/** The cellar door card waits until the guide is over or there is a cellar to walk to, and never returns after a close. Pure. */
+export function cellarCardDue(s: { guideOn: boolean; cellarBuilt: boolean; closed: boolean }): boolean {
   return !s.closed && (s.cellarBuilt || !s.guideOn);
 }
 
@@ -49,21 +50,23 @@ export async function maybeAskLayout(o: {
   if (asking) return;
   const kind = await o.api.tavernLayoutOffer();
   if (!kind || asking) return;
-  if (kind === 'stairs') {
+  if (kind === 'cellar') {
     const cellarBuilt = (await o.api.getPlayer()).cellarRoomId !== undefined;
-    if (asking || !stairsCardDue({ guideOn: o.guideOn(), cellarBuilt, closed: o.storage.get(STAIRS_OFFER_CLOSED_KEY) === '1' })) return;
+    if (asking || !cellarCardDue({ guideOn: o.guideOn(), cellarBuilt, closed: o.storage.get(CELLAR_OFFER_CLOSED_KEY) === '1' })) return;
   }
   asking = true;
-  const answer = await ask(o.ui, kind === 'stairs' ? STAIRS_OFFER_TEXT : LAYOUT_OFFER_TEXT);
+  const answer = await ask(o.ui, kind === 'cellar' ? CELLAR_OFFER_TEXT : LAYOUT_OFFER_TEXT);
   asking = false;
   if (!answer) {
-    if (kind === 'stairs') o.storage.set(STAIRS_OFFER_CLOSED_KEY, '1');
+    if (kind === 'cellar') o.storage.set(CELLAR_OFFER_CLOSED_KEY, '1');
     return;
   }
-  if (kind === 'stairs') {
-    const room = await o.api.chooseTavernLayout(answer === 'rearrange' ? 'stairs' : 'sidedoor');
-    if (!room) return;
-    if (answer === 'rearrange') o.toast(STAIRS_OFFER_TEXT.done);
+  if (kind === 'cellar') {
+    const had = (await o.api.getInventory()).furniture;
+    const room = await o.api.chooseTavernLayout(answer === 'rearrange' ? 'cellar' : 'sidedoor');
+    if (!room) return void o.toast(CELLAR_OFFER_TEXT.blocked);
+    const inBag = bagGainNames(had, (await o.api.getInventory()).furniture, (id) => getFurnitureType(id).name);
+    if (answer === 'rearrange') o.toast(inBag ? `${CELLAR_OFFER_TEXT.done} In your bag: ${inBag}.` : CELLAR_OFFER_TEXT.done);
     await o.reopen(room);
     return;
   }

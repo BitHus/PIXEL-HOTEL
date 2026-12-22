@@ -25,10 +25,11 @@ export interface CryptLook {
 
 export const CRYPT_LOOK: Readonly<CryptLook> = {
   dark: false,
-  fog: '#1f2538',
+  fog: '#211f2c',
   // C2 (22 Dec): a step lighter than RT1 (1.6 / 0.6 / 2.5): the floor and walls read as stone, not as a hole.
-  hemi: 2.6,
-  moon: 1.3,
+  // MOBS + WORLD 22 DEC: a touch more, now that the light is neutral instead of blue (the dark floor too: 0.85 / 0.22 before).
+  hemi: 2.9,
+  moon: 1.2,
   torch: 4.2,
   torchReach: 8,
   dim: { near: 3, far: 9, max: 0 },
@@ -42,8 +43,8 @@ export const CRYPT_LOOK: Readonly<CryptLook> = {
 export const CRYPT_DARK_LOOK: Readonly<CryptLook> = {
   dark: true,
   fog: '#0e111d',
-  hemi: 0.85,
-  moon: 0.22,
+  hemi: 1.2,
+  moon: 0.34,
   torch: 3.4,
   torchReach: 5.5,
   dim: { near: 2.2, far: 6.5, max: 0.86 },

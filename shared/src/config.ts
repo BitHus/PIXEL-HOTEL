@@ -51,12 +51,23 @@ export * from './config/cryptLife.ts';
 
 // ---------- The tavern (step 9t) ----------
 /**
- * What a new tavern starts with besides the bar (START LAYOUT REDO, owner 19 Nov): a dining table with a chair on every side, two bar stools in front of the
- * bar (sit-down seats at the bar), the brewing barrel and the stove in the kitchen annex behind the bar. `key` is the spot in the shop shape's shopStart
- * (roomShapes.json, the bar pieces are there too: bar .. bar_end); x and y here are the square tavern's. The table stands 2 free rows away from the bar
- * front (the row where bar guests stand and one more), so the bar and the dining area never crowd each other.
+ * What a new tavern starts with besides the bar (OWNER 22 DEC: "you start of course with 1 table and a chair", "cosy, my own place"): the dining
+ * table with ONE chair, the brewing barrel, the stove, and a bench and a rug by the hearth (no table there: not a guest seat). The full tavern is
+ * what the player builds: every chair or stool he buys is a seat, more seats = more guests = more income. `key` is the spot in the shop shape's
+ * shopStart (roomShapes.json, the bar pieces are there too: bar .. bar_end); x and y here are the square tavern's. The old opening set (four
+ * chairs, two bar stools) is TAVERN_FULL_ITEMS: older saves keep it. Pieces with a spot only on some shapes are left out elsewhere.
  */
 export const TAVERN_START_ITEMS = [
+  // OB-2 (21 Nov): the bar is one row higher (the annex's bottom row, in line with the back wall), the dining group follows, the stove sits far from the taps.
+  { key: 'table', typeId: 'table', x: 192, y: 320, facing: 'down' },
+  { key: 'chair_left', typeId: 'chair', x: 144, y: 320, facing: 'right' },
+  { key: 'brewing_barrel', typeId: 'brewing_barrel', x: 144, y: 96, facing: 'down' },
+  { key: 'stove', typeId: 'stove', x: 320, y: 96, facing: 'down' },
+  { key: 'hearth_rug', typeId: 'rug', x: 80, y: 448, facing: 'down' },
+  { key: 'hearth_bench', typeId: 'bench', x: 64, y: 480, facing: 'up' },
+] as const;
+/** The opening set of a tavern made before 22 Dec 2026 (furnishInn recognises an untouched one; 'Rearrange for me' puts its pieces on these spots). */
+export const TAVERN_FULL_ITEMS = [
   // OB-2 (21 Nov): the bar is one row higher (the annex's bottom row, in line with the back wall), the dining group follows, the stove sits far from the taps.
   { key: 'table', typeId: 'table', x: 192, y: 320, facing: 'down' },
   { key: 'chair_left', typeId: 'chair', x: 144, y: 320, facing: 'right' },

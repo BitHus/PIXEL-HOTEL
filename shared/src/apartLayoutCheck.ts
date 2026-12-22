@@ -138,7 +138,8 @@ export function apartLayoutProblems(state: Pick<GameState, 'rooms' | 'items' | '
     const home = stationHome(t);
     if (!home) continue;
     const fp = footprintRect(it, t);
-    const area = back[home];
+    // planV 3: the cask corner is small, so a second barrel or a keg rack stands along the kitchen's walls.
+    const area = back.nook && home === 'brewhouse' && !insideRect(back.brewhouse, fp) ? back.kitchen : back[home];
     if (t.stash === true && insideRect(back.pass, fp)) continue; // the hatch on the pass: its sides are checked in serviceProblems
     if (!insideRect(area, fp)) out.push(`${it.typeId}#${it.uid}: not inside the ${home}`);
     else if (!againstWall(fp, it.facing, area)) out.push(`${it.typeId}#${it.uid}: not against a wall of the ${home}`);

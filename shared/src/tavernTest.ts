@@ -7,7 +7,7 @@ import { itemBlockers } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { deliverOrder, stepTavern, type TavernEvent, type TavernWorld } from './guests.ts';
 import { buildNavGrid } from './nav.ts';
-import { DEFAULT_NEW_PLAYER, createNewPlayer } from './newPlayer.ts';
+import { DEFAULT_NEW_PLAYER, OPENING_BEFORE_22DEC, createNewPlayer } from './newPlayer.ts';
 import { applyChange } from './ledger.ts';
 import { loadRoom, loadTap } from './taps.ts';
 import { clearDish, collectCoins, openOrders, pourOrder, requestServe } from './tavern.ts';
@@ -59,7 +59,7 @@ const SAVE41_START: Record<string, Record<'counter' | 'table' | 'stool_left' | '
  * uids 1..9 in the old order.
  */
 export function save41Start(shopShape = 'square_shop', at = 0): GameState {
-  const base = createNewPlayer({ ...DEFAULT_NEW_PLAYER, shopShape }, at);
+  const base = createNewPlayer({ ...OPENING_BEFORE_22DEC, shopShape }, at);
   const now = base.rooms.find((r) => r.id === base.tavern.roomId)!;
   const { annexAbove: _above, backRooms: _back, ...flat } = now;
   const room = roomAtLevel(flat as Room, now.level);
@@ -96,7 +96,7 @@ export function save41Start(shopShape = 'square_shop', at = 0): GameState {
  * kitchenAnnex.test.ts and modularBar.test.ts.
  */
 export function legacyStart(): GameState {
-  const base = createNewPlayer(undefined, 0);
+  const base = createNewPlayer(OPENING_BEFORE_22DEC, 0);
   const now = base.rooms.find((r) => r.id === base.tavern.roomId)!;
   const { annexAbove: _above, backRooms: _back, ...flat } = now;
   const room = roomAtLevel(flat as Room, now.level);
@@ -194,7 +194,7 @@ export function withHatch(s: GameState): GameState {
  * rebuilt from the shape's shopStart the way createNewPlayer laid it out then. Version 55.
  */
 export function openAnnexStart(): GameState {
-  const s = createNewPlayer(undefined, 0);
+  const s = createNewPlayer(OPENING_BEFORE_22DEC, 0);
   const now = s.rooms.find((r) => r.id === s.tavern.roomId)!;
   const { backRooms: _b, ...flat } = now;
   const room = roomAtLevel(flat as Room, now.level);

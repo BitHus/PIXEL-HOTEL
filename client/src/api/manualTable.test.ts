@@ -1,5 +1,5 @@
 ﻿import { describe, expect, it } from 'vitest';
-import { applyChange, clothingCount, guestLook, leaveCrumbs, readSave, seatKey, tavernSeats, toSaveText, wipeCrumbs, type Guest, type TavernClientEvent, type TrayMug } from '@pixel-hotel/shared';
+import { createNewPlayer, OPENING_BEFORE_22DEC, saveKey, applyChange, clothingCount, guestLook, leaveCrumbs, readSave, seatKey, tavernSeats, toSaveText, wipeCrumbs, type Guest, type TavernClientEvent, type TrayMug } from '@pixel-hotel/shared';
 import { tableStops } from './tableStops.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
@@ -8,7 +8,7 @@ const VEST = 'last_table_waistcoat';
 
 async function open(tray: TrayMug[] = [{ item: 'root_ale' }, { item: 'root_ale' }]) {
   let now = 1_000_000;
-  const { api } = LocalGameAPI.open(memoryStorage(), () => now, () => 0.4);
+  const { api } = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText({ ...createNewPlayer(OPENING_BEFORE_22DEC, now), playerCreated: true }, now) }), () => now, () => 0.4);
   const s = api.state;
   const t = s.tavern;
   const seats = tavernSeats(s.items, t.roomId);

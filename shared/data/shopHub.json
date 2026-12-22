@@ -4,9 +4,9 @@
   "featured": {
     "id": "first_buys",
     "name": "First buys",
-    "line": "Four things a young tavern is glad to have.",
+    "line": "Every seat brings a guest. Start here.",
     "tint": "ember",
-    "keys": ["furniture:bar_stool", "furniture:tap_stand", "furniture:long_table", "furniture:lamp"]
+    "keys": ["furniture:chair", "furniture:bar_stool", "furniture:long_table", "furniture:lamp"]
   },
   "event": {
     "id": "event",

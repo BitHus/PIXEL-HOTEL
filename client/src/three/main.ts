@@ -4,7 +4,8 @@
 import '../api/previewStorageInstall.ts';
 import './styles3d.ts';
 import * as THREE from 'three';
-import { BIG_SQUARE_SHAPE, LANTERN_GLASS_ENABLED, MINE_UNLOCK_LEVEL, startsOnSquare, type FurnitureItem, type StallId } from '@pixel-hotel/shared';
+import { setTavernName } from './room/shell/nameBoard.ts';
+import { BIG_SQUARE_SHAPE, defaultTavernName, LANTERN_GLASS_ENABLED, MINE_UNLOCK_LEVEL, startsOnSquare, type FurnitureItem, type StallId } from '@pixel-hotel/shared';
 import type { LocalGameAPI } from '../api/localGameAPI.ts';
 import { loadPrefs } from '../api/prefs.ts';
 import { browserStorage } from '../api/saveStorage.ts';
@@ -140,6 +141,9 @@ async function start(): Promise<void> {
   registerWorld(['lakeside'], buildLakeWorld);
   registerShapeWorld(BIG_SQUARE_SHAPE, buildSquareWorld); // W1a BIG WORLD (?world=big): the same town, its room also holds the walked roads
   registerShapeWorld('castle_square', buildSquareWorld); // CS1 THE CASTLE SQUARE (a data room, shown only while its flag is on)
+  // TAVERN 22 DEC: the board over the tavern's hearth carries the tavern's own name (known before the first room is built).
+  const own = await api.getPlayer();
+  setTavernName(own.innName.trim() || defaultTavernName(own.name));
   const view = new RoomView3d(stage.scene, room, items);
   /** Window glass and the world's own night pieces follow night and day (also after every room redraw). */
   const lightRoom = (): void => {

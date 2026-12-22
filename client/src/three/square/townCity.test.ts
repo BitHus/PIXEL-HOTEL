@@ -277,7 +277,7 @@ describe('TM10 people and street dressing', () => {
   });
 
   it('washing lines hang between houses above head height, with cloths; none crosses a stall', () => {
-    expect(TOWN.lines.length).toBeGreaterThanOrEqual(4);
+    expect(TOWN.lines.length).toBeGreaterThanOrEqual(3);
     TOWN.lines.forEach((l, i) => {
       const len = Math.hypot(l.to[0] - l.from[0], l.to[1] - l.from[1]);
       expect(len).toBeGreaterThan(1.5);

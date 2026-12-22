@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { TAVERN_START_DISH, TAVERN_START_DRINK } from './config.ts';
 import { itemBlockers } from './furniture.ts';
-import { DEFAULT_NEW_PLAYER, createNewPlayer } from './newPlayer.ts';
+import { DEFAULT_NEW_PLAYER, OPENING_BEFORE_22DEC, createNewPlayer } from './newPlayer.ts';
 import { buildNavGrid, findPath } from './nav.ts';
 import { doorPoint } from './furniture.ts';
 import { shapesFor } from './room.ts';
@@ -15,12 +15,12 @@ import { firstHourGold } from './balance.ts';
 import { addToStash } from './stash.ts';
 
 describe('a new tavern (step S3)', () => {
-  it('START LAYOUT REDO (19 Nov): at least four seats on every shop shape (a chair on every side of the table, bar stools at a long bar), all reachable from the door', () => {
+  it('OWNER 22 DEC: one table with one chair = one seat on every shop shape, reachable from the door', () => {
     for (const shape of shapesFor('shop')) {
       const s = createNewPlayer({ ...DEFAULT_NEW_PLAYER, shopShape: shape.id }, 0);
       const room = s.rooms.find((r) => r.id === s.player.shopRoomId)!;
       const seats = tavernSeats(s.items, room.id);
-      expect(seats.length, shape.id).toBeGreaterThanOrEqual(4);
+      expect(seats.length, shape.id).toBe(1);
       const grid = buildNavGrid(room, itemBlockers(s.items, room.id));
       for (const seat of seats) {
         // A guest walks to the cell beside the seat's stool (the seat itself is blocked by the stool): some path from the door must end near it.
@@ -34,8 +34,8 @@ describe('a new tavern (step S3)', () => {
     expect(createNewPlayer(undefined, 0).items.some((i) => i.typeId === 'stall_table')).toBe(false);
   });
 
-  it('owner 19 Nov: four chairs at the table and two bar stools at the bar (6 seats in the square tavern)', () => {
-    const s = createNewPlayer(undefined, 0);
+  it('a tavern from before 22 Dec opened with four chairs at the table and two bar stools at the bar (6 seats)', () => {
+    const s = createNewPlayer(OPENING_BEFORE_22DEC, 0);
     const bars = new Set(s.items.filter((i) => i.typeId === 'bar').map((i) => i.uid));
     const round = s.items.find((i) => i.typeId === 'table')!;
     const seats = tavernSeats(s.items, s.tavern.roomId);

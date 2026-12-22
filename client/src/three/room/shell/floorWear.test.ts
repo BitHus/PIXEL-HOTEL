@@ -4,7 +4,7 @@ import { BUILD_CELL, createRoom, doorX, doorY, floorStyleAt } from '@pixel-hotel
 import { mergeStatic } from '../mergeStatic.ts';
 import { createFloorWear } from './floorWear.ts';
 
-const room = createRoom(2, 'shop', 1, 1, 'square_shop');
+const room = { ...createRoom(2, 'shop', 1, 1, 'square_shop'), planV: 1 as const }; // the kept brewhouse wing
 const planks = new THREE.MeshStandardMaterial({ map: new THREE.Texture() });
 const entry = doorX(room) / BUILD_CELL;
 const front = doorY(room) / BUILD_CELL;

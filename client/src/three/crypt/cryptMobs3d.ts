@@ -8,7 +8,7 @@ import { disposeGeometry, disposeOwn } from '../core/disposeTree.ts';
 import { FLY_IN_S, flyCurve, followK, magnetLift } from '../fx/gemLook.ts';
 import { GemField, type GemSpot } from '../fx/gems3d.ts';
 import { createMob, type Mob } from '../mobs/createMob.ts';
-import { BLOCKY_MOBS, livePose, MOB_DEATH_S, mobKindOf, type DyingMob } from '../mobs/wire.ts';
+import { BLOCKY_MOBS, livePose, mobKindOf, type DyingMob } from '../mobs/wire.ts';
 import { canSee } from './cryptLayout.ts';
 import { buildDrop, buildEnemy, buildNameTag } from './cryptModels.ts';
 import { buildFoeBar, notchStep, type FoeBar } from './foeBar3d.ts';
@@ -50,6 +50,14 @@ const EYES_MAX = 16;
 const REDUCED_EYES = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const hot = new THREE.Color('#ffffff');
 
+/** MOBS 22 DEC: how long the blow's follow-through is drawn (s). */
+const STRIKE_S = 0.34;
+/** Turn a body towards an angle by share k, the short way round (no snapping). */
+function turnTo(o: THREE.Object3D, to: number, k: number): void {
+  const d = to - o.rotation.y;
+  o.rotation.y += Math.atan2(Math.sin(d), Math.cos(d)) * k;
+}
+
 interface MobView {
   root: THREE.Group;
   body: THREE.Object3D;
@@ -73,6 +81,9 @@ interface MobView {
   mob?: Mob;
   /** D2 M2 / C5: 0..1 how asleep it looks (a bat that hangs, a pack that has not woken; eases to the rule's state); the skeleton's head joint (null = none found). */
   sleep: number;
+  /** MOBS 22 DEC: the wind-up of the last frame (0..1) and when the blow began (s): the follow-through after it (MobPose.strike). */
+  wind: number;
+  struckAt: number;
   head?: THREE.Object3D | null;
 }
 
@@ -261,7 +272,7 @@ export class CryptMobs3d {
         const honest = run.fight2 && e.kind !== 'bone_king' && !isRangedKind(e.kind) && !isNewMobKind(e.kind) ? { radiusU: ENEMY_MISS_RANGE / U, rootScale: size } : undefined;
         const tell = createWindTell(body, e.kind === 'bone_king' ? 1.6 : e.kind === 'slime' ? 1 : 1.15, honest);
         root.add(tell.ground);
-        v = { root, body, wings: [body.getObjectByName('wingL'), body.getObjectByName('wingR')].filter((w): w is THREE.Object3D => !!w), mats, base: mats.map((m) => m.emissive.clone()), bar, tag, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind, top, tell, kx: 0, kz: 0, mob, sleep: foeAsleep(run, e) ? 1 : 0 };
+        v = { root, body, wings: [body.getObjectByName('wingL'), body.getObjectByName('wingR')].filter((w): w is THREE.Object3D => !!w), mats, base: mats.map((m) => m.emissive.clone()), bar, tag, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind, top, tell, kx: 0, kz: 0, mob, sleep: foeAsleep(run, e) ? 1 : 0, wind: 0, struckAt: -9 };
         this.mobs.set(e.id, v);
         this.group.add(root);
       }
@@ -278,7 +289,7 @@ export class CryptMobs3d {
       const speed = dtS > 0 ? Math.hypot(dx * kk, dz * kk) / dtS : 0;
       // L7: an aiming bowman / a charging sentinel looks along its line (the body points where the arrow or beam will go).
       if (e.aim && e.windupMs > 0) v.root.rotation.y = Math.atan2(e.aim.dx, e.aim.dy);
-      else if (Math.hypot(dx, dz) > 0.004) v.root.rotation.y = Math.atan2(dx, dz);
+      else if (Math.hypot(dx, dz) > 0.004) turnTo(v.root, Math.atan2(dx, dz), Math.min(1, dtS * (e.kind === 'bone_king' ? 7 : 14)));
       else if (!asleep) v.root.rotation.y += Math.atan2(Math.sin(Math.atan2(avatar.x - v.x, avatar.z - v.z) - v.root.rotation.y), Math.cos(Math.atan2(avatar.x - v.x, avatar.z - v.z) - v.root.rotation.y)) * k * 0.5;
       // Draw-only: never inside the avatar, and the knockback after a hit.
       const sep = e.kind === 'bat' ? { x: v.x, z: v.z } : pushOut(v.x, v.z, avatar.x, avatar.z, BODY_GAP);
@@ -303,6 +314,12 @@ export class CryptMobs3d {
         if (e.kind === 'bat') pose.hidden = v.sleep;
         pose.sleep = v.sleep;
         pose.far = (Math.hypot(v.x - avatar.x, v.z - avatar.z) - FAR_FROM) / (FAR_FULL - FAR_FROM);
+        // The blow: the wind-up ran out (not broken off by a finisher), so the body follows through.
+        if (v.wind > 0.8 && e.windupMs <= 0 && !((e.staggerMs ?? 0) > 0)) v.struckAt = t;
+        v.wind = pose.windup ?? 0;
+        const since = (t - v.struckAt) / STRIKE_S;
+        if (since >= 0 && since < 1 && !v.wind) pose.strike = Math.max(0.001, since);
+        if (e.boss) pose.act = e.boss.move;
         v.mob.update(pose);
         if (e.kind === 'skeleton' && !e.mimic) {
           if (v.head === undefined) v.head = v.mob.root.getObjectByName('head') ?? null;
@@ -419,8 +436,8 @@ export class CryptMobs3d {
     for (let i = this.dying.length - 1; i >= 0; i--) {
       const d = this.dying[i]!;
       d.age += dtS;
-      d.mob.update({ t, death: Math.min(1, d.age / MOB_DEATH_S) });
-      if (d.age >= MOB_DEATH_S) {
+      d.mob.update({ t, death: Math.min(1, d.age / d.mob.deathS) });
+      if (d.age >= d.mob.deathS) {
         d.mob.dispose();
         this.dying.splice(i, 1);
       }

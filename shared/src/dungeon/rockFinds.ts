@@ -35,6 +35,7 @@ import type { DigState, DungeonBlock, DungeonRun, RockFind } from './run.ts';
 import { blockCenter } from './grid.ts';
 import { vaultLoot, vaultWallHits } from './mineBands.ts';
 import { vaultChest } from './minePouch.ts';
+import { capLoot } from './caveCaps.ts';
 import type { Loot } from './loot.ts';
 
 /** Where a floor's finds may go: the built floor's kinds, its rare cells, the ladder, the vein cells (lodes and seam) and the spawn. */
@@ -150,6 +151,10 @@ export function openFind(r: DungeonRun, cell: number, find: RockFind, now: numbe
   }
   if (find.kind === 'fossil') {
     hooks.addLoot([{ item: 'bone', qty: FOSSIL_BONE }], at);
+    return true;
+  }
+  if (find.kind === 'cap') {
+    hooks.addLoot(capLoot(find.cap ?? 'brown_cap', rng), at); // M4
     return true;
   }
   if (find.kind === 'vault') {

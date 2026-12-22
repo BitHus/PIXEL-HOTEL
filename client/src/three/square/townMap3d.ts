@@ -129,22 +129,24 @@ function townArt(v: ReturnType<typeof townMap>, fest: TownFestivalMarks | null):
   const rect = (c: number, r: number, w: number, h: number, fill: string, extra = ''): string => `<rect x="${c}" y="${r}" width="${w}" height="${h}" fill="${fill}" ${extra}/>`;
   const parts: string[] = [];
   const snow = fest?.snow === true;
-  // TM6: district tints, then the bent streets as round-jointed strokes, the round plaza with its rings, the canal and its bridges.
-  for (const d of v.districts) {
-    const fill = GROUND_TINT[d.ground] ?? 'none';
-    if (fill === 'none') continue;
-    for (const x of d.rects) parts.push(rect(x.c, x.r, x.w, x.h, fill, 'opacity=".16"'));
-  }
+  // VILLAGE 22 DEC: green land with earth paths, the round cobbled plaza, the canal, trees and gardens, as the 3D town shows it.
+  parts.push(rect(0, 0, v.w, v.h, '#63c74d', 'opacity=".55"'), rect(0, 0, v.w, v.h, '#3e8948', 'opacity=".35"'));
   const path = (pts: readonly (readonly [number, number])[]): string => pts.map((q, i) => `${i ? 'L' : 'M'}${q[0]},${q[1]}`).join(' ');
-  for (const st of v.streets) parts.push(`<path d="${path(st.pts)}" fill="none" stroke="#c28569" stroke-width="${st.w}" stroke-linejoin="round" stroke-linecap="round" opacity=".55"/>`);
-  parts.push(`<circle cx="${v.plaza.col}" cy="${v.plaza.row}" r="${v.plaza.r}" fill="#d9a066" opacity=".6"/>`);
+  for (const [grow, tone] of [[0.5, '#b86f50'], [0, '#e4a672']] as const)
+    for (const st of v.streets) parts.push(`<path d="${path(st.pts)}" fill="none" stroke="${tone}" stroke-width="${st.w + grow}" stroke-linejoin="round" stroke-linecap="round"/>`);
+  parts.push(`<circle cx="${v.plaza.col}" cy="${v.plaza.row}" r="${v.plaza.r}" fill="#ead4aa" stroke="#8b9bb4" stroke-width=".5"/>`);
   for (const k of [0.98, 0.72, 0.46]) parts.push(`<circle cx="${v.plaza.col}" cy="${v.plaza.row}" r="${v.plaza.r * k}" fill="none" stroke="#3e2731" stroke-width=".14" opacity=".4"/>`);
   if (v.canal) {
     parts.push(`<path d="${path(v.canal.pts)}" fill="none" stroke="#124e89" stroke-width="${v.canal.w + 0.5}" stroke-linejoin="round" opacity=".55"/>`);
     parts.push(`<path d="${path(v.canal.pts)}" fill="none" stroke="#0099db" stroke-width="${v.canal.w}" stroke-linejoin="round" opacity=".8"/>`);
     for (const br of v.canal.bridges) parts.push(rect(br.c - 0.3, br.r, br.w + 0.6, br.h, br.kind === 'stone' ? '#c0cbdc' : '#b86f50', 'stroke="#3e2731" stroke-width=".18"'));
   }
-  for (const pr of v.props) if (pr.kind === 'planter') parts.push(`<circle cx="${pr.rect.c + 0.5}" cy="${pr.rect.r + 0.5}" r=".32" fill="#3e8948" opacity=".45"/>`);
+  const TREE: Record<string, [number, string]> = { oak: [1, '#265c42'], birch: [0.75, '#3e8948'], apple: [0.8, '#3e8948'], pine: [0.8, '#193c3e'], bush: [0.45, '#3e8948'], posy: [0.4, '#f6757a'] };
+  for (const pr of v.props) {
+    const t = TREE[pr.kind];
+    if (t) parts.push(`<circle cx="${pr.rect.c + pr.rect.w / 2}" cy="${pr.rect.r + pr.rect.h / 2}" r="${t[0]}" fill="${t[1]}" opacity=".85"/>`);
+    else if (pr.kind === 'garden') parts.push(rect(pr.rect.c + 0.1, pr.rect.r + 0.1, pr.rect.w - 0.2, pr.rect.h - 0.2, '#733e39', 'stroke="#b86f50" stroke-width=".2" opacity=".85"'));
+  }
   // Festival snow: a pale tint over the ground (under the houses, so roofs and pins keep their colours).
   if (snow) parts.push(rect(0, 0, v.w, v.h, '#ffffff', 'opacity=".3"'));
   if (v.fountain) {
@@ -173,7 +175,7 @@ function townArt(v: ReturnType<typeof townMap>, fest: TownFestivalMarks | null):
     if (snow) parts.push(rect(p.col - 1.25, p.row - 0.75, 2.5, 0.4, '#ffffff', 'opacity=".9"'));
   }
   // Walls: the castle wall on top, the battlement wall at the bottom, the low side walls; every exit of the data cuts its own gap.
-  const wall = '#5a6988';
+  const wall = '#8b9bb4';
   const side = (dir: TownExitView['dir']): TownExitView[] => v.exits.filter((e) => e.dir === dir);
   parts.push(rect(0, -0.2, v.w, 0.7, wall));
   // TM9: the water gate in the castle wall (the canal's first point).
@@ -181,7 +183,6 @@ function townArt(v: ReturnType<typeof townMap>, fest: TownFestivalMarks | null):
   const south = wallRuns(v.w, side('down').map((e) => e.col), 1.2);
   for (const [a, b] of south) {
     parts.push(rect(a, v.h - 0.5, b - a, 0.7, wall));
-    for (let x = a + 0.4; x + 0.8 <= b; x += 1.6) parts.push(rect(x, v.h - 0.95, 0.8, 0.5, wall));
   }
   for (const [a, b] of wallRuns(v.h, side('left').map((e) => e.row), 1.4)) parts.push(rect(0, a, 0.5, b - a, wall));
   for (const [a, b] of wallRuns(v.h, side('right').map((e) => e.row), 1.4)) parts.push(rect(v.w - 0.5, a, 0.5, b - a, wall));

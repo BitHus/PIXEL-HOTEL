@@ -1,223 +1,154 @@
-// TM6 TOWN CITY (docs/PLAN-TOWN-CITY.md 1): the town's GROUND. One canvas texture (16 texels a cell) paints what lies under every cell
-// (shared townGround), and on top the ROUND PLAZA drawn as a true circle. The ground MESH is the town's rectangle with the canal cut out
-// (the water lies lower, townCanal3d.ts), so the taps that hit it never land on water. Original code-drawn art, palette colours only.
-// No rules here.
-// OP-12 ONE CALM GROUND (owner 17 Dec: "different random stone patterns, it is not one whole"): ONE paving family for the whole town.
-// Every cell is laid in the same running-bond stone (8 x 8 texels, half a stone offset each course), on ONE stone grid that runs on
-// across cell and district edges, so the town reads as one floor. Two values only: the FIELD (every district: warm tan stones on oak
-// joints) and the WALKS (streets, plaza rings, stone bridges: pale skin stones on tan joints), so the paths that lead to the doors,
-// stalls and exits stand out by value alone, edged by one soft kerb (a pale kerbstone line and a soft shadow). No district patterns,
-// no puddles, worn patches or pebbles; a tidy moss strip at the foot of every house and of the town wall (snow-white in midwinter).
-// The district data (shared townGround) still exists for the town map; the 3D ground no longer paints it. Still one texture:
-// 0 triangles, 0 draw calls.
+// VILLAGE IN NATURE, THE GROUND (owner 22 Dec: "not a paved square but a village inside nature": it was one flat orange tile field). One canvas
+// texture (32 texels a cell) painted with the shared kit nature/groundPaint.ts: GRASS in soft patches everywhere, the data's streets as WINDING DIRT
+// PATHS (stalls.json square.town.streets, smoothed), little trodden paths from every house door and stall front to the nearest street, the ROUND
+// COBBLED PLAZA with a rim of big stones, loose cobbles where paths meet it, stone and plank bridge decks, a stone edge along the canal and a soft
+// dark contact shadow under every house, stall, tree and prop. Midwinter: drifts on the grass, trodden earth on the paths. The ground MESH is the
+// town's rectangle with the canal cut out (the water lies lower, townCanal3d.ts). 0 triangles, 0 draw calls more. Looks only, no rules.
 import * as THREE from 'three';
-import { isCanalWater, TOWN, townGround, type PaletteName, type TownGroundAt } from '@pixel-hotel/shared';
+import { fountainRect, isCanalWater, STALL_D, STALL_W, STALLS, TOWN, type HouseFront, type PaletteName, type TownBuilding, type TownGroundAt } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
+import { between, COBBLE_GREY, COBBLE_WARM, cobble, paintCobbles, paintFoot, paintGrass, paintPaths, paintRingCobbles, paintSnow, paintSpot, windingLine, type G, type Line } from '../nature/groundPaint.ts';
 
-const PX = 16;
-/** OP-12: one stone of the town paving, in texels (a cell holds 2 x 2), and the course offset of every other row. */
-export const STONE = 8;
-type G = CanvasRenderingContext2D;
+const PX = 32;
 
-/** OP-12: the two tones of the one paving: stones (most, then a rare second), the joint, the lit top edge. */
-interface Tone {
-  stone: PaletteName;
-  alt: PaletteName;
-  joint: PaletteName;
+/** What a cell of the data is painted as. Pure, for tests. */
+export type GroundLook = 'grass' | 'path' | 'cobbles' | 'deck' | 'water';
+export function groundLook(k: TownGroundAt): GroundLook {
+  return k === 'water' ? 'water' : k === 'bridge' ? 'deck' : k === 'plaza' ? 'cobbles' : k === 'street' ? 'path' : 'grass';
 }
-export const FIELD: Tone = { stone: 'tan', alt: 'oak', joint: 'oak' };
-export const WALK: Tone = { stone: 'skin', alt: 'sand', joint: 'tan' };
-/** OP-12: share of stones that take the second tone (low = calm). */
-export const ALT_SHARE = 0.16;
 
-/** OP-12 THE ONE PAVING: the cell's part of the town-wide running bond. A stone's joint is its left column and top row; its tone comes
- * from a hash of the stone's GLOBAL index, so a stone cut by a cell edge keeps one tone on both sides. */
-function paving(g: G, c: number, r: number, t: Tone): void {
-  const x0 = c * PX;
-  const y0 = r * PX;
-  g.fillStyle = hex(t.joint);
-  g.fillRect(x0, y0, PX, PX);
-  for (let row = 0; row < PX / STONE; row++) {
-    const gy = y0 + row * STONE; // the course's top texel (global)
-    const course = gy / STONE;
-    const off = course % 2 ? STONE / 2 : 0;
-    // Stones whose span touches this cell: global left edges off + k * STONE.
-    const k0 = Math.floor((x0 - off) / STONE);
-    const k1 = Math.floor((x0 + PX - 1 - off) / STONE);
-    for (let k = k0; k <= k1; k++) {
-      const sx = off + k * STONE;
-      const tone = hash2(k, course, 17) < ALT_SHARE ? t.alt : t.stone;
-      // The stone face: [sx + 1, sx + STONE) x [gy + 1, gy + STONE), clipped to the cell.
-      const a = Math.max(x0, sx + 1);
-      const b = Math.min(x0 + PX, sx + STONE);
-      if (b <= a) continue;
-      g.fillStyle = hex(tone);
-      g.fillRect(a, gy + 1, b - a, STONE - 1);
-      // Light from the top-left: a soft lit top row, a soft shade on the bottom row.
-      g.fillStyle = 'rgba(255,246,224,0.16)';
-      g.fillRect(a, gy + 1, b - a, 1);
-      g.fillStyle = 'rgba(62,39,49,0.1)';
-      g.fillRect(a, gy + STONE - 1, b - a, 1);
+const OUT: Record<HouseFront, readonly [number, number]> = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] };
+
+/** The nearest point of the streets (as winding lines) to a point, and how far it is. */
+function nearestStreet(x: number, y: number): { p: [number, number]; d: number } {
+  let best: { p: [number, number]; d: number } = { p: [x, y], d: Infinity };
+  for (const s of TOWN.streets)
+    for (const q of windingLine(s.pts)) {
+      const d = Math.hypot(q[0] - x, q[1] - y);
+      if (d < best.d) best = { p: q, d };
     }
-  }
+  return best;
 }
 
-/** A bridge deck: stone bridges are walks (the same paving); plank bridges keep their planks across the walking direction. */
-function deck(g: G, c: number, r: number): void {
-  const b = TOWN.canal?.bridges.find((x) => c >= x.c && c < x.c + x.w && r >= x.r && r < x.r + x.h);
-  if (b?.kind !== 'plank') {
-    paving(g, c, r, WALK);
-    return;
-  }
-  const x0 = c * PX;
-  const y0 = r * PX;
-  g.fillStyle = hex('walnut');
-  g.fillRect(x0, y0, PX, PX);
-  for (let i = 0; i < 4; i++) {
-    g.fillStyle = hex(hash2(c * 4 + i, r, 81) < 0.3 ? 'tan' : 'oak');
-    g.fillRect(x0 + i * 4, y0, 3, PX);
-  }
-}
-
-/** OP-12: which tone a ground kind is laid in (walks = streets, plaza, bridges; field = every district). */
-export const isWalk = (k: TownGroundAt): boolean => k === 'street' || k === 'plaza' || k === 'bridge';
-
-/** The round plaza, drawn as a true circle over the cells: kerb, ring courses with radial joints, the fountain's apron. OP-12: the rings
- * use the walk tones (skin, sand) on tan joints, the same stones as the streets that lead into it. */
-function plaza(g: G): void {
-  const p = TOWN.plaza;
-  const cx = p.col * PX;
-  const cy = p.row * PX;
-  const R = p.r * PX + 3;
-  const disc = (r: number, fill: string): void => {
-    g.beginPath();
-    g.arc(cx, cy, r, 0, Math.PI * 2);
-    g.fillStyle = fill;
-    g.fill();
+/** The little trodden paths: from every house door and every stall front to the nearest street (none when it already stands on one). Pure. */
+export function trodden(buildings: readonly TownBuilding[] = TOWN.buildings): { pts: Line; w: number }[] {
+  const out: { pts: Line; w: number }[] = [];
+  const join = (x: number, y: number, dx: number, dy: number, w: number): void => {
+    const a: [number, number] = [x + dx * 1.1, y + dy * 1.1];
+    const s = nearestStreet(a[0], a[1]);
+    if (s.d > 9) return;
+    const mid: [number, number] = [(a[0] + s.p[0]) / 2 + (s.p[1] - a[1]) * 0.12, (a[1] + s.p[1]) / 2 - (s.p[0] - a[0]) * 0.12];
+    out.push({ pts: s.d < 0.7 ? [[x, y], a] : [[x, y], a, mid, s.p], w });
   };
-  disc(R + 2, 'rgba(62,39,49,0.22)'); // the same soft kerb shadow as the streets
-  disc(R + 1, hex('cream')); // the kerbstone ring
-  disc(R - 1, hex(WALK.joint));
-  const course = STONE + 1;
-  const tones: PaletteName[] = [WALK.stone, WALK.stone, WALK.alt];
-  let ring = 0;
-  // The paving stops at the fountain's apron (its plinth is 2.95 cells; the apron ring shows 0.4 round it).
-  const inner = 3.35 * PX;
-  for (let r = R - 2; r > inner; r -= course, ring++) {
-    disc(r, hex(tones[ring % tones.length]!));
-    // The joint ring below the course.
-    g.beginPath();
-    g.arc(cx, cy, r - course + 1, 0, Math.PI * 2);
-    g.lineWidth = 1;
-    g.strokeStyle = hex(WALK.joint);
-    g.stroke();
-    // Radial joints: about one stone length apart, offset per ring (the same rhythm as the street stones).
-    const n = Math.max(10, Math.round((2 * Math.PI * r) / (STONE + 2)));
-    g.strokeStyle = 'rgba(194,133,105,0.85)';
-    for (let i = 0; i < n; i++) {
-      const a = ((i + (ring % 2) * 0.5) / n) * Math.PI * 2;
-      g.beginPath();
-      g.moveTo(cx + Math.cos(a) * (r - course + 1), cy + Math.sin(a) * (r - course + 1));
-      g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
-      g.stroke();
+  for (const b of buildings) {
+    const [dx, dy] = OUT[b.front] ?? OUT.down;
+    const tavern = b.typeId === 'town_tavern';
+    join(b.col + b.w / 2 + (dx * b.w) / 2, b.row + b.d / 2 + (dy * b.d) / 2, dx, dy, tavern ? 2 : 1);
+  }
+  for (const s of STALLS) {
+    const y = s.cell.r + STALL_D + 0.55;
+    out.push({ pts: [[s.cell.c + 0.2, y], [s.cell.c + STALL_W - 0.2, y]], w: 1.1 });
+    join(s.cell.c + STALL_W / 2, y - 0.6, 0, 1, 1);
+  }
+  return out;
+}
+
+/** The plaza: a dark bed, cobbles laid in circles, a rim of big pale stones, a ring of darker stones halfway, the fountain's apron. */
+function plaza(g: G): void {
+  const { col: x, row: y, r: R } = TOWN.plaza;
+  const inner = 3.05;
+  // Where paths come in, loose cobbles run out over the earth.
+  const onPath = TOWN.streets.flatMap((s) => windingLine(s.pts).map((p) => ({ p, w: s.w })));
+  paintCobbles(g, [x - R - 2.4, y - R - 2.4, x + R + 2.4, y + R + 2.4], PX, COBBLE_WARM, (cx, cy) => {
+    const d = Math.hypot(cx - x, cy - y);
+    if (d < R || d > R + 2.2) return 0;
+    if (!onPath.some((q) => Math.hypot(q.p[0] - cx, q.p[1] - cy) < q.w / 2 + 0.1)) return 0;
+    return 1 - (d - R) / 2.2;
+  }, 0.4, 5);
+  g.fillStyle = between('green', 'forest', 0.85, 0.8);
+  g.beginPath();
+  g.arc(x * PX, y * PX, (R + 0.32) * PX, 0, Math.PI * 2);
+  g.fill();
+  paintRingCobbles(g, x, y, inner, R - 0.35, PX, COBBLE_WARM, 0.42, 3);
+  paintRingCobbles(g, x, y, 4.75, 5.25, PX, COBBLE_GREY, 0.5, 9);
+  // The rim: one ring of big stones.
+  g.fillStyle = between('walnut', 'oak', 0.35);
+  g.beginPath();
+  g.arc(x * PX, y * PX, (R + 0.2) * PX, 0, Math.PI * 2);
+  g.arc(x * PX, y * PX, (R - 0.4) * PX, 0, Math.PI * 2, true);
+  g.fill();
+  const n = Math.round((Math.PI * 2 * R) / 0.72);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    cobble(g, (x + Math.cos(a) * (R - 0.1)) * PX, (y + Math.sin(a) * (R - 0.1)) * PX, 0.33 * PX, 0.25 * PX, a + Math.PI / 2, between('silver', i % 3 ? 'cream' : 'tan', 0.3 + hash2(i, 4, 4) * 0.3));
+  }
+  g.fillStyle = between('walnut', 'oak', 0.5);
+  g.beginPath();
+  g.arc(x * PX, y * PX, inner * PX, 0, Math.PI * 2);
+  g.fill();
+}
+
+/** Bridge decks: rounded stones on the stone bridge, planks across the walking way on the plank bridge. */
+function decks(g: G): void {
+  for (const b of TOWN.canal?.bridges ?? []) {
+    if (b.kind === 'plank') {
+      g.fillStyle = hex('walnut');
+      g.fillRect(b.c * PX, b.r * PX, b.w * PX, b.h * PX);
+      for (let i = 0; i < b.w * 4; i++) {
+        g.fillStyle = between('oak', 'tan', hash2(i, 3, 81) * 0.7);
+        g.fillRect((b.c + i / 4) * PX + 1, b.r * PX, PX / 4 - 2, b.h * PX);
+      }
+    } else {
+      g.fillStyle = COBBLE_GREY.joint;
+      g.fillRect(b.c * PX, b.r * PX, b.w * PX, b.h * PX);
+      paintCobbles(g, [b.c + 0.2, b.r + 0.2, b.c + b.w, b.r + b.h], PX, COBBLE_GREY, () => 2, 0.42, 7);
     }
   }
-  // The fountain's apron: one plain ring of pale sand with a thin gold edge (under the wide basin).
-  disc(inner, hex('sand'));
-  g.beginPath();
-  g.arc(cx, cy, inner, 0, Math.PI * 2);
-  g.lineWidth = 1;
-  g.strokeStyle = hex('gold');
-  g.stroke();
 }
 
-/** OP-12 KERBS: one soft edge where a walk meets the field (a pale kerbstone texel on the walk, a soft shadow on the field side), and a
- * pale coping with a dark lip where land meets the canal. */
-function kerbs(g: G, cols: number, rows: number, kinds: readonly (readonly TownGroundAt[])[]): void {
-  const at = (c: number, r: number): TownGroundAt | null => (c < 0 || r < 0 || c >= cols || r >= rows ? null : kinds[r]![c]!);
+/** The canal's edge: a row of flat stones on the land side, grass hanging over them. */
+function quay(g: G, cols: number, rows: number, snow: boolean): void {
+  const land = (c: number, r: number): boolean => c >= 0 && r >= 0 && c < cols && r < rows && !isCanalWater(c, r);
   for (let r = 0; r < rows; r++)
     for (let c = 0; c < cols; c++) {
-      const k = kinds[r]![c]!;
-      if (k === 'water') continue;
-      const x0 = c * PX;
-      const y0 = r * PX;
+      if (!isCanalWater(c, r)) continue;
       for (const [dc, dr] of [[0, -1], [0, 1], [-1, 0], [1, 0]] as const) {
-        const n = at(c + dc, r + dr);
-        if (n === null) continue;
-        // The edge texel row / column of this cell on that side, and the one inside it.
-        const edge = (d: number, fill: string): void => {
-          g.fillStyle = fill;
-          if (dc !== 0) g.fillRect(dc > 0 ? x0 + PX - 1 - d : x0 + d, y0, 1, PX);
-          else g.fillRect(x0, dr > 0 ? y0 + PX - 1 - d : y0 + d, PX, 1);
-        };
-        if (n === 'water') {
-          edge(3, hex('skin'));
-          edge(2, hex('cream'));
-          edge(1, hex('cream'));
-          edge(0, hex('walnut'));
-        } else if (isWalk(k) && k !== 'plaza' && !isWalk(n)) {
-          edge(0, hex('cream')); // the kerbstone
-        } else if (!isWalk(k) && isWalk(n) && n !== 'plaza') {
-          edge(0, 'rgba(62,39,49,0.22)'); // its soft shadow on the field
+        if (!land(c + dc, r + dr)) continue;
+        for (let k = 0; k < 2; k++) {
+          const u = k * 0.5 + 0.25;
+          const x = dc ? c + (dc > 0 ? 1.17 : -0.17) : c + u;
+          const y = dr ? r + (dr > 0 ? 1.17 : -0.17) : r + u;
+          const tone = snow ? between('white', 'silver', 0.35) : between('silver', 'tan', 0.15 + hash2(c * 2 + k, r + dc, 6) * 0.3);
+          g.fillStyle = between('slate', 'walnut', 0.5, 0.8);
+          g.fillRect((x - (dc ? 0.2 : 0.26)) * PX, (y - (dr ? 0.2 : 0.26)) * PX, (dc ? 0.4 : 0.52) * PX, (dr ? 0.4 : 0.52) * PX);
+          cobble(g, x * PX, y * PX, (dc ? 0.17 : 0.24) * PX, (dr ? 0.17 : 0.24) * PX, 0, tone);
         }
       }
     }
 }
 
-/** OP-12 MOSS: a tidy strip of moss at the foot of every house and of the town wall (snow in midwinter): 2 texels, a few 1-texel tufts
- * stepping out of it. Walks stay clean (they are the walk lanes). */
-function moss(g: G, cols: number, rows: number, kinds: readonly (readonly TownGroundAt[])[], snow: boolean): void {
-  const house = new Set<string>();
-  for (const b of TOWN.buildings) for (let r = b.row; r < b.row + b.d; r++) for (let c = b.col; c < b.col + b.w; c++) house.add(`${c},${r}`);
-  const wall = (c: number, r: number): boolean => c < 0 || r < 0 || c >= cols || r >= rows || house.has(`${c},${r}`);
-  const [base, tuft] = snow ? (['rgba(255,255,255,0.5)', hex('white')] as const) : ([hex('forest'), hex('green')] as const);
-  for (let r = 0; r < rows; r++)
-    for (let c = 0; c < cols; c++) {
-      const k = kinds[r]![c]!;
-      if (k === 'water' || isWalk(k) || house.has(`${c},${r}`)) continue;
-      const x0 = c * PX;
-      const y0 = r * PX;
-      for (const [dc, dr] of [[0, -1], [0, 1], [-1, 0], [1, 0]] as const) {
-        if (!wall(c + dc, r + dr)) continue;
-        g.fillStyle = base;
-        if (dr !== 0) g.fillRect(x0, dr < 0 ? y0 : y0 + PX - 2, PX, 2);
-        else g.fillRect(dc < 0 ? x0 : x0 + PX - 2, y0, 2, PX);
-        g.fillStyle = tuft;
-        for (let i = 0; i < 3; i++) {
-          const u = Math.floor(hash2(c * 3 + i, r * 5 + dc + dr * 2, 61) * (PX - 1));
-          if (dr !== 0) g.fillRect(x0 + u, dr < 0 ? y0 + 2 : y0 + PX - 3, 2, 1);
-          else g.fillRect(dc < 0 ? x0 + 2 : x0 + PX - 3, y0 + u, 1, 2);
-        }
-      }
-    }
-}
-
-/** A scatter of small marks over the land cells (autumn leaves; docs/PLAN-TOWN-CITY.md 8; the midwinter snow flecks). */
+/** A scatter of fallen leaves over the land cells (autumn). */
 function scatter(g: G, cols: number, rows: number, colours: readonly PaletteName[]): void {
   for (let i = 0; i < cols * rows * 2; i++) {
-    const x = Math.floor(hash2(i, 3, 91) * cols * PX);
-    const y = Math.floor(hash2(3, i, 92) * rows * PX);
-    if (isCanalWater(Math.floor(x / PX), Math.floor(y / PX))) continue;
+    const [x, y] = [hash2(i, 3, 91) * cols, hash2(3, i, 92) * rows];
+    if (isCanalWater(Math.floor(x), Math.floor(y))) continue;
     g.fillStyle = hex(colours[i % colours.length]!);
-    g.fillRect(x, y, 2, i % 3 === 0 ? 1 : 2);
+    g.fillRect(Math.floor(x * PX), Math.floor(y * PX), 4, i % 3 === 0 ? 2 : 4);
   }
 }
 
 export interface GroundDress {
-  /** Midwinter: a thin dusting of snow over the stones, snow on the moss strips. */
+  /** Midwinter: drifts over the grass. */
   snow?: boolean;
   /** Autumn: leaf colours scattered over the ground. */
   leaves?: readonly PaletteName[];
-  /** W1b BIG WORLD (?world=big): extra street cells ('c,r', the Tapstraat past your door and under the Tappoort). */
-  streets?: ReadonlySet<string>;
+  /** W1b BIG WORLD (?world=big): more paths (the Tapstraat past your door and under the Tappoort). */
+  paths?: readonly { pts: Line; w: number }[];
 }
 
-/** OP-12: the tone a cell is laid in, or null (water, plank bridge: their own look). Pure, for tests. */
-export function groundTone(k: TownGroundAt): Tone | null {
-  if (k === 'water') return null;
-  return isWalk(k) ? WALK : FIELD;
-}
+const NO_FOOT = new Set(['castle']);
+const ROUND_FOOT: Readonly<Record<string, number>> = { oak: 1.05, birch: 0.8, apple: 0.85, pine: 0.9, bush: 0.6, rock: 0.6, stump: 0.45, barrels: 0.6, pots: 0.5, signpost: 0.35, shrub: 0.5, table: 0.55 };
 
 /** The town's ground texture (cols x rows cells). */
 export function townGroundTexture(cols: number, rows: number, dress: GroundDress = {}): THREE.CanvasTexture {
@@ -225,34 +156,31 @@ export function townGroundTexture(cols: number, rows: number, dress: GroundDress
   canvas.width = cols * PX;
   canvas.height = rows * PX;
   const g = canvas.getContext('2d')!;
-  g.fillStyle = hex(FIELD.stone);
-  g.fillRect(0, 0, canvas.width, canvas.height);
-  const kinds: TownGroundAt[][] = [];
-  for (let r = 0; r < rows; r++) {
-    kinds.push([]);
-    for (let c = 0; c < cols; c++) {
-      const k: TownGroundAt = dress.streets?.has(`${c},${r}`) ? 'street' : townGround(c, r);
-      kinds[r]!.push(k);
-      if (k === 'water') {
-        g.fillStyle = hex('navy');
-        g.fillRect(c * PX, r * PX, PX, PX);
-      } else if (k === 'bridge') deck(g, c, r);
-      else paving(g, c, r, groundTone(k)!);
-    }
-  }
-  kerbs(g, cols, rows, kinds);
+  const snow = dress.snow === true;
+  paintGrass(g, cols, rows, PX, { snow });
+  if (snow) paintSnow(g, cols, rows, PX, 0.62);
+  paintPaths(g, [...TOWN.streets.map((s) => ({ pts: s.pts, w: s.w + 0.25 })), ...trodden(), ...(dress.paths ?? [])], PX, { snow });
   plaza(g);
-  moss(g, cols, rows, kinds, dress.snow === true);
+  decks(g);
+  quay(g, cols, rows, snow);
   if (dress.leaves && dress.leaves.length > 0) scatter(g, cols, rows, dress.leaves);
-  if (dress.snow) {
-    g.fillStyle = 'rgba(255,255,255,0.16)';
-    g.fillRect(0, 0, canvas.width, canvas.height);
-    scatter(g, cols, rows, ['white', 'white', 'silver']);
+  // CONTACT SHADOWS: everything stands on the ground, not over it.
+  for (const b of TOWN.buildings) paintFoot(g, b.col + 0.08, b.row + 0.08, b.w - 0.16, b.d - 0.16, PX, 0.6, 0.5);
+  for (const s of STALLS) paintFoot(g, s.cell.c + 0.1, s.cell.r + 0.1, STALL_W - 0.2, STALL_D - 0.2, PX, 0.45, 0.4);
+  for (const p of TOWN.props) {
+    if (NO_FOOT.has(p.kind) || p.kind === 'garden') continue;
+    const [w, d] = [p.w ?? 1, p.d ?? 1];
+    const round = ROUND_FOOT[p.kind];
+    if (round) paintSpot(g, p.col + w / 2, p.row + d / 2, round, PX, 0.46);
+    else paintFoot(g, p.col + 0.15, p.row + 0.15, w - 0.3, d - 0.3, PX, 0.3, 0.34);
   }
+  const f = fountainRect();
+  if (f) paintSpot(g, f.c + f.w / 2, f.r + f.h / 2, 3.7, PX, 0.4);
   const t = new THREE.CanvasTexture(canvas);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.magFilter = THREE.NearestFilter;
+  t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.anisotropy = 4;
   return t;
 }
 

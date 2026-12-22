@@ -1,7 +1,7 @@
 // Living tables: a served guest's mug shows, the leftover shows empty, both are removed, and the models are pooled (no new geometry per serve).
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { createNewPlayer, kitchenZone, tavernSeats, type Guest, type Mess } from '@pixel-hotel/shared';
+import { createNewPlayer, OPENING_BEFORE_22DEC, kitchenZone, tavernSeats, type Guest, type Mess } from '@pixel-hotel/shared';
 import { LivingTables3d, servedPose } from './livingTables3d.ts';
 
 const guest = (id: number, phase: Guest['phase']): Guest => ({ id, x: 100, y: 100, facing: 'down', seated: true, path: [], phase, order: { item: 'root_ale' } }) as unknown as Guest;
@@ -40,7 +40,7 @@ describe('LivingTables3d', () => {
 });
 
 describe('table settings', () => {
-  const state = createNewPlayer(undefined, 0);
+  const state = createNewPlayer(OPENING_BEFORE_22DEC, 0);
   const room = state.rooms.find(r => r.id === state.tavern.roomId)!;
   const items = state.items;
   const table = items.find(i => i.typeId === 'table')!;
@@ -114,7 +114,7 @@ describe('table settings', () => {
 });
 
 describe('settings on a plain table and on a crate', () => {
-  const state = createNewPlayer(undefined, 0);
+  const state = createNewPlayer(OPENING_BEFORE_22DEC, 0);
   const room = state.rooms.find(r => r.id === state.tavern.roomId)!;
   const base = state.items.find(i => i.typeId === 'table')!;
   for (const typeId of ['glazed_table', 'table_for_two', 'plank_table'] as const) {

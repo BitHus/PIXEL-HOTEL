@@ -47,6 +47,8 @@ async function walkAllDoors(api: Api): Promise<string[]> {
       const lonely = (p: { x: number }) => doors.every((o) => o.id === d.id || Math.abs(o.spot.x + o.spot.w / 2 - p.x) > 96);
       // R21-LAYOUT-1a: the cellar stairs behind the bar answer only on the arch itself (never the stair foot or the wall beside: the taps).
       if (d.stairs) aims.splice(0, 1);
+      // TAVERN 22 DEC: a tight door (the cellar door beside the bar) answers only on its picture and its own spot.
+      else if (d.tight) { /* nothing beside it */ }
       else if (d.side === 'west') { /* a west door: no wall beside it in the band */ }
       else if (lonely(left)) aims.push(left);
       else if (lonely(right)) aims.push(right);
@@ -71,7 +73,7 @@ async function walkAllDoors(api: Api): Promise<string[]> {
       const me = trip.avatars[0]!;
       const at = `${kind} ${d.id} -> ${trip.room.kind} at ${me.x},${me.y}`;
       if (doorAt(trip.room, cellOf(me)) !== null) bad.push(`${at}: arrived on a door spot`);
-      const upStairs = innDoorSpots(trip.room).some((o) => o.stairs === true && o.id === 'tavern_to_cellar' && trip.room.kind === 'shop');
+      const upStairs = innDoorSpots(trip.room).some((o) => (o.stairs === true || o.tight === true) && o.id === 'tavern_to_cellar' && trip.room.kind === 'shop');
       if (!upStairs && doorTapAt(trip.room, me) === null) bad.push(`${at}: arrived away from the door`);
       if (me.state !== 'idle') bad.push(`${at}: arrived walking`);
       if (!(await api.walk({ x: me.x, y: me.y + 64 }))) bad.push(`${at}: cannot step away from the arrival`);

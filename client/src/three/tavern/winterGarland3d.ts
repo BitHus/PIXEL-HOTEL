@@ -107,7 +107,7 @@ export class WinterGarland3d {
     const room = this.room();
     if (room.kind !== 'shop') return this.clear();
     const hearth = this.hearth?.();
-    const key = `${room.id}:${room.shape}:${room.level}:${room.w}x${room.h}:${!!room.backRooms}:${!!room.annexAbove}:${hearth?.join() ?? ''}`;
+    const key = `${room.id}:${room.shape}:${room.level}:${room.w}x${room.h}:${!!room.backRooms}:${room.planV ?? 0}:${!!room.annexAbove}:${hearth?.join() ?? ''}`;
     if (key === this.key && this.boxes === boxes) return;
     const run = garlandCells(room, hearth, boxes);
     const signature = run.map(({ c, r, cabinet }) => `${c},${r},${+cabinet}`).join(';');

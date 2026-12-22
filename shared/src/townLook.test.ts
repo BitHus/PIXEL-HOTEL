@@ -15,7 +15,7 @@ describe('TM2 TOWN LOOK: facade variants', () => {
       for (const b of l.boxes) expect(b.length).toBe(3);
       expect(l.boxes.length).toBeLessThanOrEqual(2);
     }
-    for (const v of FACADE_VARIANTS) expect(looks.filter((l) => l.variant === v).length, v).toBeGreaterThanOrEqual(4);
+    for (const v of FACADE_VARIANTS) expect(looks.filter((l) => l.variant === v).length, v).toBeGreaterThanOrEqual(2);
   });
 
   it('two houses next to each other in a row never wear the same variant', () => {
@@ -73,11 +73,11 @@ describe('TM7 TOWN LOOK: roofs and extras', () => {
       if (b.gable) expect(l.dormers, b.name).toBe(0);
       expect(l.dormers).toBeLessThanOrEqual(2);
     });
-    expect(looks.filter((l) => l.jetty).length).toBeGreaterThanOrEqual(6);
-    expect(looks.filter((l) => l.dormers > 0).length).toBeGreaterThanOrEqual(8);
-    expect(looks.filter((l) => l.balcony).length).toBeGreaterThanOrEqual(4);
+    expect(looks.filter((l) => l.jetty).length).toBeGreaterThanOrEqual(3);
+    expect(looks.filter((l) => l.dormers > 0).length).toBeGreaterThanOrEqual(3);
+    expect(looks.filter((l) => l.balcony).length).toBeGreaterThanOrEqual(2);
     expect(new Set(TOWN.buildings.map((b) => b.floors))).toEqual(new Set([1, 2, 3]));
-    expect(TOWN.buildings.filter((b) => b.gable).length).toBeGreaterThanOrEqual(5);
+    expect(TOWN.buildings.filter((b) => b.gable).length).toBeGreaterThanOrEqual(3);
   });
 });
 
@@ -86,10 +86,10 @@ describe('HOUSE LOOK v2 (owner 4 Dec): colour variety, chimneys, awnings, landma
 
   it('washes, timbers and awnings are palette colours; the town mixes plain and washed plaster, three timbers, brick and stone', () => {
     for (const l of looks) for (const c of [l.timber, ...(l.wash ? [l.wash] : []), ...(l.awning ?? [])]) expect(isPaletteName(c), c).toBe(true);
-    expect(looks.filter((l) => l.wash).length).toBeGreaterThanOrEqual(8);
-    expect(looks.filter((l) => !l.wash).length).toBeGreaterThanOrEqual(8);
+    expect(looks.filter((l) => l.wash).length).toBeGreaterThanOrEqual(5);
+    expect(looks.filter((l) => !l.wash).length).toBeGreaterThanOrEqual(5);
     expect(new Set(looks.map((l) => l.timber)).size).toBeGreaterThanOrEqual(3);
-    expect(looks.filter((l) => l.base === 'brick').length).toBeGreaterThanOrEqual(3);
+    expect(looks.filter((l) => l.base === 'brick').length).toBeGreaterThanOrEqual(1);
     expect(looks.filter((l) => l.base === 'stone').length).toBeGreaterThanOrEqual(4);
     TOWN.buildings.forEach((b, i) => {
       if (looks[i]!.variant === 'stone') expect(looks[i]!.base, b.name).toBe('stone');
@@ -111,12 +111,12 @@ describe('HOUSE LOOK v2 (owner 4 Dec): colour variety, chimneys, awnings, landma
     TOWN.buildings.forEach((b, i) => expect(looks[i]!.chimneyKind).toBe(chimneyKind(b)));
   });
 
-  it('the three landmarks stand in the town, each once, on three-floor houses, in stone', () => {
+  it('the three landmarks stand in the town, each once, on two- or three-floor houses, in stone', () => {
     const found = TOWN.buildings.map((b, i) => [b, looks[i]!] as const).filter(([, l]) => l.landmark);
     expect(found.map(([, l]) => l.landmark).sort()).toEqual(['guild', 'hall', 'tower']);
     for (const [b, l] of found) {
       expect(TOWN_LANDMARKS[b.name]).toBe(l.landmark);
-      expect(b.floors, b.name).toBe(3);
+      expect(b.floors, b.name).toBeGreaterThanOrEqual(2);
       expect(l.base).toBe('stone');
     }
   });

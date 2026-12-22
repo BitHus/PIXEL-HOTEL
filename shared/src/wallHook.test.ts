@@ -3,7 +3,7 @@ import { cancelPlacing, confirmPlacing, planGhost, startMovePlacing, startNewPla
 import { createRoom } from './room.ts';
 import type { FurnitureItem } from './types.ts';
 
-const shop = createRoom(1, 'shop', 1, 1, 'square_shop');
+const shop = { ...createRoom(1, 'shop', 1, 1, 'square_shop'), planV: 1 as const }; // the kept brewhouse wing
 const owner = { ownerId: 1, newUid: () => 3 };
 const shelf: FurnitureItem = { uid: 1, typeId: 'shelf', ownerId: 1, roomId: 1, x: 64, y: 32, facing: 'down', onItemUid: null };
 // Curtains can also hang over windows. Keep the tests independent of the window pattern.
