@@ -2,13 +2,15 @@
 // Any room kind uses it (tavern, hotel, cellar; farm and lake later): setRoom swaps the whole room in place. Picking: which item, floor
 // point, surface top or back-wall point is under a ray. Wall items hide with their wall when it is cut away. No rules here.
 import * as THREE from 'three';
-import { getFurnitureType, hasOnOff, inStaffZone, isPublicRoomId, kitchenZone, staffZones, topRect, wallHookBlocked, wallRuns, WALL_SIDES, type AvatarLook, type FurnitureItem, type Point, type Rect, type Room, type WallRun, type WallSide } from '@pixel-hotel/shared';
+import { BUILD_CELL, footprintRect, getFurnitureType, rectsOverlap, hasOnOff, inStaffZone, isPublicRoomId, kitchenZone, staffZones, topRect, wallHookBlocked, wallRuns, WALL_SIDES, type AvatarLook, type FurnitureItem, type Point, type Rect, type Room, type WallRun, type WallSide } from '@pixel-hotel/shared';
 import { dropFlames, U } from '../kit.ts';
 import { furnitureModel, SURFACE_Y } from '../models.ts';
 import { outfitDummy3d } from '../people/outfitDummy3d.ts';
 import { YAW } from '../core/facing.ts';
 import { buildWorld, shellPlan, shellPlanKey, type World } from '../world.ts';
 import { buildDoors, pickDoorId } from './doors3d.ts';
+import { contactShades, shadeSpotOf, type ShadeSpot, type ShadeWall } from './contactShade.ts';
+import { RoomBatch } from './roomBatch.ts';
 import { type MergeOptions, mergeInto, ROOM_CHUNK, staticMeshes } from './mergeStatic.ts';
 import { disposeGlowParts, markGlowParts } from './glowParts.ts';
 import { FADE_REBUILD_MS, fadeKept, fadeScanDue, fadeWantedParts, prepTableHidesBody, occluderBoxes, type Box3u } from '../core/occlusion.ts';
@@ -190,6 +192,11 @@ export class RoomView3d {
   private readonly batchFloor = new THREE.Group();
   private readonly batchTall = new THREE.Group();
   private readonly batchWall: Record<WallSide, THREE.Group> = { back: new THREE.Group(), front: new THREE.Group(), left: new THREE.Group(), right: new THREE.Group() };
+  /**
+   * DRAW1 22 DEC: the tavern's shell, doors, low pieces and wall pieces drawn as one (roomBatch.ts). The tall pieces stay their own batch: they
+   * are merged again while you walk (a piece in front of you fades), and that must stay cheap.
+   */
+  private readonly still = new RoomBatch(() => (this.room.kind === 'shop' ? [this.world.group, this.doors, this.batchFloor, ...Object.values(this.batchWall)] : []));
   items: FurnitureItem[] = [];
   /** TRY IT ON (build/styleTrial3d.ts): a style the building wears on this screen only; `room` always stays the stored room. */
   private trial: StyleTrial | null = null;
@@ -218,7 +225,7 @@ export class RoomView3d {
   ) {
     this.world = buildWorld(room);
     this.doors = buildDoors(room);
-    this.group.add(this.world.group, this.doors, this.batchFloor, this.batchTall, ...Object.values(this.batchWall));
+    this.group.add(this.world.group, this.doors, this.batchFloor, this.batchTall, ...Object.values(this.batchWall), this.still);
     scene.add(this.group);
     this.setItems(items);
   }
@@ -226,6 +233,7 @@ export class RoomView3d {
   /** Swaps in another room (or the same room after an upgrade or new style): the building is rebuilt, the items follow. */
   setRoom(room: Room, items: readonly FurnitureItem[]): void {
     const sameRoom = room.id === this.room.id;
+    this.still.release();
     this.group.remove(this.world.group, this.doors);
     disposeGeometry(this.world.group);
     disposeGeometry(this.doors);
@@ -342,6 +350,7 @@ export class RoomView3d {
       disposeGeometry(this.world.group);
       this.world = buildWorld(wornRoom(this.room, this.trial), items);
       this.group.add(this.world.group);
+      this.still.refresh();
       this.onWorldRebuilt?.();
     }
     this.shellBoxes = items;
@@ -410,6 +419,7 @@ export class RoomView3d {
   }
 
   private clearBatch(): void {
+    this.still.release();
     RoomView3d.clear(this.batchFloor);
     RoomView3d.clear(this.batchTall);
     for (const s of WALL_SIDES) RoomView3d.clear(this.batchWall[s]);
@@ -423,7 +433,7 @@ export class RoomView3d {
     // CELLAR 13 DEC: the tavern's furniture merges lean too, untiled (its budget is short of draw calls, not triangles).
     const tavern = (this.room.kind === 'shop' || this.room.kind === 'cellar') && tavernLeanOn();
     const lean = this.room.shape === 'grand_lobby' || this.room.shape === 'grand_landing' || tavern;
-    return lite ? { lite, lean, chunk: ROOM_CHUNK, untiled: tavern } : { lite };
+    return lite ? { lite, lean, chunk: ROOM_CHUNK, untiled: tavern, house: this.room.kind === 'shop', ...(this.room.kind === 'shop' ? { paint: 'furniture' as const } : {}) } : { lite };
   }
 
   /** Rebuilds all merged item meshes (after items or the hidden set change; never per frame). */
@@ -446,7 +456,32 @@ export class RoomView3d {
     const lite = this.lite();
     mergeInto(floor, this.batchFloor, lite);
     for (const s of WALL_SIDES) mergeInto(wall[s], this.batchWall[s], lite);
+    if (this.room.kind === 'shop') this.shade();
     this.rebuildTall();
+    this.still.refresh();
+  }
+
+  /** DRAW1 22 DEC: the soft contact shadows under the standing pieces (contactShade.ts), part of the low batch (cleared with it). */
+  private shade(): void {
+    const lifts = rugLifts(this.items, this.room.id, rugThick);
+    const rugs = this.items.filter((i) => i.onItemUid === null && isRugType(i.typeId) && !this.hidden.has(i.uid)).map((i) => ({ r: footprintRect(i), top: (lifts.get(i.uid) ?? 0) + rugThick(i.typeId) }));
+    const spots: ShadeSpot[] = [];
+    for (const i of this.items) {
+      const m = this.models.get(i.uid);
+      if (!m || m.wall || i.onItemUid !== null || isRugType(i.typeId) || this.hidden.has(i.uid)) continue;
+      const f = footprintRect(i);
+      const y = Math.max(0.006, ...rugs.filter((g) => rectsOverlap(g.r, f)).map((g) => g.top + 0.006));
+      const s = shadeSpotOf(m.model, y);
+      if (s) spots.push(s);
+    }
+    const walls = wallRuns(this.room).map((r): ShadeWall => {
+      const [l, a, b] = [r.line / BUILD_CELL, r.from / BUILD_CELL, r.to / BUILD_CELL];
+      const flat = r.side === 'back' || r.side === 'front';
+      const into = r.side === 'back' || r.side === 'left' ? 1 : -1;
+      return flat ? { x0: a, z0: l, x1: b, z1: l, nx: 0, nz: into } : { x0: l, z0: a, x1: l, z1: b, nx: into, nz: 0 };
+    });
+    const mesh = contactShades(spots, walls);
+    if (mesh) this.batchFloor.add(mesh);
   }
 
   /** Rebuilds only the tall floor pieces' batch: a see-through piece is drawn as its own meshes with the faded copies, the rest merged. */

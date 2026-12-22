@@ -1,3 +1,5 @@
+2026-12-22 [Tavern] The tavern draws in far fewer steps (fresh tavern 84 -> 47 draw calls, budget test peak 120 -> 79, guard now 80) and got painted wood, stone and plaster plus soft shadows under the furniture; look only, no SAVE or GameAPI change (room/houseMaterial.ts, roomBatch.ts, contactShade.ts; sheet docs/art-sheets/tavern-draw1-22dec.jpg).
+2026-12-22 [Tavern] Boards, stones and shadows read at phone size (look only): wide floor boards each in its own tone (floor pattern 'boards'), two courses of fieldstone under upright boards on the walls, soft shadows under furniture and along walls. Same draw calls. Sheet docs/art-sheets/tavern-draw1b-22dec.jpg.
 2026-12-22 [Release] LIVE 7c5e4846 (~07:15, server + site + GitHub main, SAVE 69, full check 13,166 green): mine M1 to M4, kitchen, crypt you can see with new monsters and halls, fishing, market, own land, new tavern, village town. Not in it: woods1 (SAVE 70 coming) and draw1.
 2026-12-22 [Docs] ROADMAP NOW, order of work, matrix status and the ticks of the redesign packages follow that release. Crawler finds of 22 Dec are sorted into ideas per area (Game vault, 03 Ontwerp). No code change.
 

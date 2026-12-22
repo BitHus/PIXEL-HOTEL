@@ -13,6 +13,7 @@ import { DRINK_HANDLE_ANGLE, drinkCharmLayers, type DrinkTier } from '../fx/drin
 import { DRINK_CHARMS } from '../fx/iconBakeList.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mat } from '../kit.ts';
+import { fitsHouse, houseMaterial, houseVertices } from '../room/houseMaterial.ts';
 import { clusterShape, paletteFinish, SHADOW_ONLY_LAYER } from '../room/mergeStatic.ts';
 
 export type DrinkVessel = 'glass' | 'pint' | 'goblet' | 'flask';
@@ -427,11 +428,14 @@ export function mergeBaked(models: readonly THREE.Object3D[], into: THREE.Object
       if (!mesh.isMesh || Array.isArray(mesh.material)) return;
       const proxy = mesh.userData.shadowProxy === true;
       const mat = mesh.material as THREE.Material;
-      const key = `${mat.uuid}:${proxy}`;
+      const housed = !proxy && fitsHouse(mat);
+      const drawn = housed ? houseMaterial() : mat;
+      const key = `${drawn.uuid}:${proxy}`;
       let g = groups.get(key);
-      if (!g) groups.set(key, (g = { mat, proxy, geos: [] }));
+      if (!g) groups.set(key, (g = { mat: drawn, proxy, geos: [] }));
       m4.multiplyMatrices(inv, mesh.matrixWorld);
-      g.geos.push((mesh.geometry as THREE.BufferGeometry).clone().applyMatrix4(m4));
+      const geo = (mesh.geometry as THREE.BufferGeometry).clone().applyMatrix4(m4);
+      g.geos.push(housed ? houseVertices(geo, mat, mesh.receiveShadow) : geo);
     });
   }
   const out: THREE.Mesh[] = [];
@@ -504,6 +508,7 @@ export function fillTray(tray: THREE.Group, items: readonly MaterialId[]): void 
     old.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     old.removeFromParent();
   }
+  for (const c of base?.children ?? []) c.visible = true; // the bare tray draws itself
   const shown = items.slice(0, BIG_TRAY_MAX);
   const spots = trayLayout(shown.length);
   const models = shown.map((item, i) => {
@@ -525,9 +530,12 @@ export function fillTray(tray: THREE.Group, items: readonly MaterialId[]): void 
   const load = new THREE.Group();
   load.name = 'tray-load';
   const space = new THREE.Group();
+  // DRAW1 22 Dec: the tray itself goes into the load (its own meshes rest while something lies on it).
+  for (const c of base.children) space.add(c.clone());
   space.add(...models.map((m) => m.clone()));
   space.updateMatrixWorld(true);
   mergeBaked(space.children, load);
+  for (const c of base.children) c.visible = false;
   base.add(load);
   for (const m of models) m.visible = false;
 }
