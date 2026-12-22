@@ -497,6 +497,27 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         case 'dodged':
           hud.float('dodged!', 'miss', avatarAt(1.9));
           break;
+        // C4 (fight2): that roll opened the enemy: the next hit is a finisher (the Attack disc glows gold meanwhile, fightButtons3d).
+        case 'opened':
+          hud.float('open!', 'clear', enemyPoint(e.enemyId));
+          audio3d.fight('open');
+          hitStopUntil = Math.max(hitStopUntil, clockS + hitStopS('finisher', prefersReducedMotion()));
+          haptic('hit');
+          break;
+        // C5 (fight2 packs): a pack wakes together; the last of it fell: the room is clear and its held loot pops now.
+        case 'room_wake':
+          for (const id of e.ids) hud.float('!', 'hurt', enemyPoint(id));
+          audio3d.fight('wake');
+          haptic('hit');
+          break;
+        case 'room_clear': {
+          const at = { x: e.x / U, z: e.y / U };
+          fx.pillar(at, '#fee761', 1.1);
+          hud.float('Room clear', 'clear', () => screenOf(new THREE.Vector3(at.x, 1.6, at.z)));
+          audio3d.fight('clear');
+          haptic('break');
+          break;
+        }
         // L7: every tell has a sound of its own (shape + sound, never colour only).
         case 'aim_lock':
         case 'shot':

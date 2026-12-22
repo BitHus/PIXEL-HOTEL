@@ -22,6 +22,7 @@
 // C5 RUNE GATE: a third argument `runes` (or `runes-only`) adds one section: the live crypt run without and with rune keys, per player
 // level: deaths, value per run, floors reached, run minutes. The bot walks over every key before the stairs (sealed stairs = it leaves).
 //   npm run simulate:dungeon -- 200 2 runes-only
+// C1 + C5 FIGHT 2 (three columns: old | C1 | C1 + C5 packs, plus packs per run and seconds from a pack's wake to its clear):
 // C1 FIGHT 2: a third argument `fight2` (or `fight2-only`) adds one section: the live crypt run WITHOUT and WITH the new hit rules (combo,
 // finisher, push, stagger, stop 32 px), per player level, for the click bot and a bot that holds the Attack button: survival, deaths, fight
 // seconds per kill, kills, run minutes, value per run. Every other table plays without fight2 (the old columns).
@@ -678,9 +679,10 @@ if (ELDER_TIER_SIM) {
   }
 }
 
-// ---------- C1 FIGHT 2 (argument `fight2`): the live crypt run WITHOUT vs WITH the new hit rules. Two bots: the usual 500 ms click bot
-// (rolling), and a BUTTON bot that holds the attack button on the nearest enemy within ATTACK_AUTO_REACH (how a player holds it).
-// Fight length = run time from the first hit on an enemy to its kill. Gate (vault note): survival within 3 points. ----------
+// ---------- C1 + C5 FIGHT 2 (argument `fight2`): the live crypt run with the OLD hit, with C1 only (combo, finisher, push, stagger; no
+// packs) and with C1 + C5 PACKS (the live setting). Two bots: the usual 500 ms click bot (rolling), and a BUTTON bot that holds the
+// attack button on the nearest enemy within ATTACK_AUTO_REACH (how a player holds it). Fight s/kill = run time from the first hit on
+// an enemy to its kill; room s = from a pack's 'room_wake' to its 'room_clear'. Gate (vault note): survival within 3 points of old. ----------
 if (FIGHT2_SIM) {
   const xpOfLevel = (level: number): number => {
     let xp = 0;
@@ -688,18 +690,22 @@ if (FIGHT2_SIM) {
     return xp;
   };
   const LIVE = { mobs: true, life: true, runes: true, runeOneFloor: true, moodRules: true, elders: true };
-  const one = (seed: number, round: DungeonRoundId, xp: number, fight2: boolean, button: boolean) => {
+  const MODES = ['old', 'C1', 'C1+C5'] as const;
+  const one = (seed: number, round: DungeonRoundId, xp: number, mode: number, button: boolean) => {
     const clickMs = 500;
     const rng = seededRng(seed * 7 + clickMs);
-    let run = newRun({ seed, round, xp, gear: [], potions: 0, dodge: true, ...LIVE, ...(fight2 ? { fight2: true } : {}) });
+    let run = newRun({ seed, round, xp, gear: [], potions: 0, dodge: true, ...LIVE, ...(mode > 0 ? { fight2: true, ...(mode === 1 ? { packs: false } : {}) } : {}) });
     const bot: BotState = { goal: null };
     const first = new Map<number, number>();
-    let fights = 0;
-    let fightMs = 0;
-    let hits = 0;
-    let finishers = 0;
-    let cleaves = 0;
+    const woke = new Map<string, number>();
+    const o = { fights: 0, fightMs: 0, rooms: 0, roomMs: 0, packs: 0, packSize: 0, wakes: 0 };
+    let floorSeen = 0;
     while ((run.status === 'active' || run.status === 'exit_choice') && run.timeMs < MAX_RUN_MS) {
+      if (run.floor !== floorSeen) {
+        floorSeen = run.floor;
+        o.packs += run.packs?.length ?? 0;
+        o.packSize += (run.packs ?? []).reduce((a, p) => a + p.ids.length, 0);
+      }
       const roll = dodgeInput(run, clickMs);
       if (roll) bot.goal = null;
       let inputs: DungeonInput[] = roll ? [roll] : botInputs(run, bot);
@@ -714,45 +720,50 @@ if (FIGHT2_SIM) {
       run = step(run, inputs, clickMs, rng);
       for (const e of run.events) {
         if (e.t === 'hit') {
-          hits++;
-          if (e.finisher) finishers++;
-          if (e.cleave) cleaves++;
           if (!first.has(e.enemyId)) first.set(e.enemyId, run.timeMs);
         } else if (e.t === 'kill') {
-          fights++;
-          fightMs += run.timeMs - (first.get(e.enemyId) ?? run.timeMs);
+          o.fights++;
+          o.fightMs += run.timeMs - (first.get(e.enemyId) ?? run.timeMs);
           first.delete(e.enemyId);
+        } else if (e.t === 'room_wake') {
+          o.wakes++;
+          woke.set(`${run.floor}:${e.room}`, run.timeMs);
+        } else if (e.t === 'room_clear') {
+          o.rooms++;
+          o.roomMs += run.timeMs - (woke.get(`${run.floor}:${e.room}`) ?? run.timeMs);
         }
       }
     }
-    return { run, fights, fightMs, hits, finishers, cleaves };
+    return { run, ...o };
   };
   for (const round of ROUNDS) {
     for (const button of [false, true]) {
-      console.log(`\n=== C1 FIGHT 2, round ${round}, ${button ? 'BUTTON bot (holds attack, 500 ms reactions, rolls)' : '500 ms click bot (rolls)'}: live crypt WITHOUT vs WITH fight2, bare gear, no potions, ${RUNS} runs per cell ===`);
-      console.log('level   survive: old  new   dead: old  new   fight s/kill: old   new   kills/run: old   new   run min: old  new   value/run: old   new   finishers/run  cleaves/run');
+      console.log(`\n=== FIGHT 2, round ${round}, ${button ? 'BUTTON bot (holds attack, 500 ms reactions, rolls)' : '500 ms click bot (rolls)'}: live crypt, old hit | C1 | C1 + C5 packs, bare gear, no potions, ${RUNS} runs per cell ===`);
+      console.log('level   survive: old   C1 C1+C5   fight s/kill: old    C1 C1+C5   kills/run: old    C1 C1+C5   run min: old   C1 C1+C5   value/run: old    C1 C1+C5   packs/run  size  woke  cleared  room s');
       for (const level of [1, 3, 5, 8, 12]) {
         const xp = xpOfLevel(level);
-        const cell = (fight2: boolean) => {
-          const a = { left: 0, dead: 0, fights: 0, fightMs: 0, ms: 0, value: 0, fin: 0, cl: 0 };
+        const cell = (mode: number) => {
+          const a = { left: 0, fights: 0, fightMs: 0, ms: 0, value: 0, rooms: 0, roomMs: 0, packs: 0, packSize: 0, wakes: 0 };
           for (let i = 0; i < RUNS; i++) {
-            const o = one(i + 1, round, xp, fight2, button);
-            if (o.run.status === 'left') a.left++;
-            if (o.run.status === 'dead') a.dead++;
-            a.fights += o.fights;
-            a.fightMs += o.fightMs;
-            a.ms += o.run.timeMs;
-            a.value += bagValue(o.run.banked);
-            a.fin += o.finishers;
-            a.cl += o.cleaves;
+            const r = one(i + 1, round, xp, mode, button);
+            if (r.run.status === 'left') a.left++;
+            a.fights += r.fights;
+            a.fightMs += r.fightMs;
+            a.ms += r.run.timeMs;
+            a.value += bagValue(r.run.banked);
+            a.rooms += r.rooms;
+            a.roomMs += r.roomMs;
+            a.packs += r.packs;
+            a.packSize += r.packSize;
+            a.wakes += r.wakes;
           }
           return a;
         };
-        const off = cell(false);
-        const on = cell(true);
-        const sec = (c: typeof off) => (c.fightMs / Math.max(1, c.fights) / 1000).toFixed(2).padStart(5);
+        const c = MODES.map((_, m) => cell(m));
+        const row = (f: (x: (typeof c)[number]) => string, w: number) => c.map((x) => f(x).padStart(w)).join(' ');
+        const pk = c[2]!;
         console.log(
-          `${String(level).padEnd(8)}${pct(off.left / RUNS).padStart(12)} ${pct(on.left / RUNS)}   ${pct(off.dead / RUNS).padStart(9)} ${pct(on.dead / RUNS)}   ${sec(off).padStart(17)} ${sec(on)}   ${(off.fights / RUNS).toFixed(1).padStart(14)} ${(on.fights / RUNS).toFixed(1).padStart(5)}   ${(off.ms / RUNS / 60000).toFixed(1).padStart(12)} ${(on.ms / RUNS / 60000).toFixed(1).padStart(4)}   ${num(off.value / RUNS).padStart(14)} ${num(on.value / RUNS)}   ${(on.fin / RUNS).toFixed(1).padStart(13)}  ${(on.cl / RUNS).toFixed(2).padStart(11)}`,
+          `${String(level).padEnd(8)}${row((x) => pct(x.left / RUNS), 6).padStart(25)}   ${row((x) => (x.fightMs / Math.max(1, x.fights) / 1000).toFixed(2), 5).padStart(31)}   ${row((x) => (x.fights / RUNS).toFixed(1), 5).padStart(28)}   ${row((x) => (x.ms / RUNS / 60000).toFixed(1), 4).padStart(24)}   ${row((x) => num(x.value / RUNS), 5).padStart(28)}   ${(pk.packs / RUNS).toFixed(1).padStart(9)}  ${(pk.packSize / Math.max(1, pk.packs)).toFixed(1).padStart(4)}  ${(pk.wakes / RUNS).toFixed(1).padStart(4)}  ${(pk.rooms / RUNS).toFixed(1).padStart(7)}  ${(pk.roomMs / Math.max(1, pk.rooms) / 1000).toFixed(1).padStart(6)}`,
         );
       }
     }

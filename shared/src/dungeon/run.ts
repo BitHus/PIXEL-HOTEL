@@ -6,6 +6,7 @@
 
 import {
   BOSS_PHASES_ENABLED,
+  FIGHT2_PACKS_ENABLED,
   CACHES_ENABLED,
   MINE_TALLY_ENABLED,
   TRAPS_ENABLED,
@@ -37,7 +38,8 @@ import { applyDodge } from './dodgeSpawn.ts';
 import { applyElders } from './elders.ts';
 import { applyNewMobs } from './newMobs.ts';
 import { applySmash } from './cryptLife.ts';
-import { spreadFight } from './cryptFight.ts';
+import { packFight, spreadFight } from './cryptFight.ts';
+import { startPacks, type PackState } from './fight2Packs.ts';
 import { floorShrine, type BoonId, type ShrineState } from './shrine.ts';
 import type { BossState } from './bossPhases.ts';
 import { floorTraps, type TrapKind, type TrapState } from './traps.ts';
@@ -430,6 +432,8 @@ export interface RunPlayer {
   ward?: boolean;
   /** D23 SHRINE 'swift_roll': this run's roll cooldown (ms); missing = DODGE_COOLDOWN_MS. */
   dodgeCooldownMs?: number;
+  /** C4 (run.fight2 only): run time (ms) until which the next hit is a finisher at once (a roll through a blow opened the enemy). */
+  openUntil?: number;
   /** C1 FIGHT 2 (run.fight2 only): the last hit's combo step and its run time (ms); missing = no hit yet. */
   combo?: { step: 1 | 2 | 3; at: number };
 }
@@ -448,6 +452,11 @@ export type RunEvent =
   /** Q9: a roll started (unit direction); 'dodged' = a hit that would have landed fell inside the roll's safe window. */
   | { t: 'dodge'; dx: number; dy: number }
   | { t: 'dodged'; enemyId: number }
+  /** C4 (fight2): that roll opened the enemy: the next hit within ms is a finisher. C5 (fight2 packs): a pack woke (all at once);
+   *  the last of a pack fell at (x, y): the room is clear and its held loot pops now. room = the index in map.rooms. */
+  | { t: 'opened'; enemyId: number; ms: number }
+  | { t: 'room_wake'; room: number; ids: number[] }
+  | { t: 'room_clear'; room: number; x: number; y: number }
   /** L7: the bowman's aim line stopped following (sound cue: the string creaks); an arrow left / ended (why 'hit' = it hit the player). */
   | { t: 'aim_lock'; enemyId: number }
   | { t: 'shot'; id: number; enemyId: number }
@@ -589,6 +598,8 @@ export interface DungeonRun {
   life?: true;
   /** C1 FIGHT 2 (fight2.ts): set only on a crypt run started with FIGHT2_ENABLED: combo, finisher, real knockback, stagger, the wider stop. */
   fight2?: true;
+  /** C5 PACKS (fight2Packs.ts; fight2 life runs started with the switch): this floor's packs. Missing = none. */
+  packs?: PackState[];
   /** D2 C3: this floor's breakables (life runs only). */
   smash?: SmashState;
   /** D2 M10: the floor whose landmark gift was taken, and which. */
@@ -746,6 +757,8 @@ export interface NewRunOptions {
   elderTier?: boolean;
   /** C1 FIGHT 2 (crypt only): true = the new hit rules (bank.ts startRun passes FIGHT2_ENABLED; missing = the old hit, so tests and the simulation's old columns play as before). */
   fight2?: boolean;
+  /** C5 PACKS (fight2 life runs): false = no packs for this run (missing = config FIGHT2_PACKS_ENABLED). The simulation's 'C1 only' column. */
+  packs?: boolean;
 }
 
 /** A food buff (step 9b): +attack, +max hp, or a shorter attack cooldown, once per run each. */
@@ -762,7 +775,11 @@ export function newRun(o: NewRunOptions): DungeonRun {
   const twist = o.daily ? getDailyTwist(o.daily.twist) : null;
   const twisted = twist ? applyTwist(generateFloor(o.seed, 1, round), twist, 1) : generateFloor(o.seed, 1, round);
   // D11 CRYPT 2: a life run's enemies keep clear of the spawn and spread over the fight rooms (moved, never added; no rng).
-  const plain = o.life ? spreadFight(twisted, o.seed, 1) : twisted;
+  const spread = o.life ? spreadFight(twisted, o.seed, 1) : twisted;
+  // C5 PACKS: a fight2 life run gathers them into packs (moved again, never added; no rng).
+  const pk = o.life && o.fight2 && FIGHT2_PACKS_ENABLED && o.packs !== false ? packFight(spread, o.seed, 1) : null;
+  const plain = pk ? pk.plan : spread;
+  const packed = (run: DungeonRun): DungeonRun => (pk ? { ...run, packs: startPacks(pk.packs) } : run);
   // 3.2b NEW MONSTERS (?mobs=1): some enemies become Wicklings / Tomb Rams (own rng; the layout's rolls stay as they are).
   const mobbed = o.mobs ? applyNewMobs(plain, o.seed, 1) : plain;
   // C-C: the floor's elders (own rng; floor 1 holds none by config, the call keeps the rule in one place).
@@ -771,11 +788,11 @@ export function newRun(o: NewRunOptions): DungeonRun {
   const elderOf1 = (p: typeof mobbed): typeof mobbed => (o.elders ? applyElders(p, o.seed, 1, tier) : p);
   const mobs = { ...(o.mobs ? { mobs: true as const } : {}), ...(o.elders ? { elders: true as const } : {}), ...(tier ? { elderTier: true as const } : {}) };
   const daily = o.daily && twist ? { daily: { day: o.daily.day, twist: twist.id } } : {};
-  if (!o.dodge) return withLife({ ...runFrom(o, elderOf1(mobbed), round, 'crypt'), ...daily, ...mobs }, o);
+  if (!o.dodge) return packed(withLife({ ...runFrom(o, elderOf1(mobbed), round, 'crypt'), ...daily, ...mobs }, o));
   // L7: the same floor, then some enemies become bowmen / sentinels and one room gets wall eyes (its own rng: the layout's rolls stay as they are).
   const d = applyDodge(mobbed, o.seed, 1);
   const slow = typeof o.dodge === 'object' && o.dodge.slow === true;
-  return withLife({ ...runFrom(o, elderOf1(d.plan), round, 'crypt'), ...daily, ...mobs, dodge: { shots: [], beams: [], emitters: d.emitters, nextId: 1, ...(slow ? { slow: true } : {}) } }, o);
+  return packed(withLife({ ...runFrom(o, elderOf1(d.plan), round, 'crypt'), ...daily, ...mobs, dodge: { shots: [], beams: [], emitters: d.emitters, nextId: 1, ...(slow ? { slow: true } : {}) } }, o));
 }
 
 /** D2 CRYPT LIFE: a run started with o.life gets the mark and floor 1's breakables (one wooden chest carved into them). */

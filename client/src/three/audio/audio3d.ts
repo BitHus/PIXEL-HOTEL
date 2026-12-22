@@ -382,7 +382,7 @@ class Audio3d {
 
   /** C1 FIGHT 2: the crypt's own fight sounds (feelCues3d fightCue); step = the combo step (the pitch climbs). */
   fight(kind: FightCue, step = 1): void {
-    this.cue(fightCue(kind, step), { key: `fight_${kind}`, gapMs: 40 });
+    this.cue(fightCue(kind, step), { key: `fight_${kind}`, gapMs: kind === 'wake' || kind === 'clear' ? 400 : 40 });
   }
 
   /** D18 FEEL PASS: a rare block's bang per rank, the precious ceremony's one tone, the drum roll before a new seed's name. */

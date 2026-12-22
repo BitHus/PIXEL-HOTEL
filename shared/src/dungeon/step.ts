@@ -30,6 +30,7 @@ import {
   ENEMY_REPATH_MS,
   ENEMY_STOP_PX,
   FINISHER_RECOVER_MS,
+  PACK_WINDUP_WAIT_MS,
   MIMIC_WAKE_MS,
   TWIN_OOZE_SPLIT_COUNT,
   TWIN_OOZE_SPLIT_SPREAD_PX,
@@ -75,7 +76,8 @@ import { applyElders, elderHit, elderOf, elderRestMs, elderSpeedMult, elderWande
 import { applyNewMobs, isNewMobKind, newMobTick } from './newMobs.ts';
 import { applyTwist, extraChestRolls, runTwist } from './dailyTwists.ts';
 import { isRangedKind, rangedEnemyTick, rangedWindupOf, resetDodge, tickDodge } from './ranged.ts';
-import { spreadFight } from './cryptFight.ts';
+import { packFight, spreadFight } from './cryptFight.ts';
+import { clonePacks, openByDodge, packAfterKill, packFlush, packAsleep, packMark, packWakeTick, startPacks, windupSlotFree } from './fight2Packs.ts';
 import { firstStrikePlus, floorShrine, ironSkinCut, shrineInput, stairsHealShare } from './shrine.ts';
 import { applySmash, batAsleep, headOff, headTick, landmarkInput, smashAfterWalk, smashInput, smashNearest, wardEats, type SmashHooks } from './cryptLife.ts';
 import { bossAfterHit, bossExposedPlus, bossMoveWindup, bossTick } from './bossPhases.ts';
@@ -146,6 +148,7 @@ function cloneRun(run: DungeonRun): DungeonRun {
     lost: { ...run.lost },
     kills: { ...run.kills },
     met: [...run.met],
+    ...(run.packs ? { packs: clonePacks(run.packs) } : {}),
     ...(run.elderMet ? { elderMet: [...run.elderMet] } : {}),
     ...(run.elderKills ? { elderKills: { ...run.elderKills } } : {}),
     events: [],
@@ -498,6 +501,7 @@ function hit2(r: DungeonRun, e: Enemy, now: number, rng: Rng): void {
   const base = finisher ? finisherDamage(rolled) : rolled;
   const targets = finisher ? finisherTargets(r, e) : [e];
   p.combo = { step: stepNo, at: now };
+  delete p.openUntil; // C4: the opening is spent
   p.attackReadyAt = now + p.attackCooldownMs + (finisher ? FINISHER_RECOVER_MS : 0);
   p.pendingHit = false;
   const grid = dungeonNavGrid(r.map);
@@ -506,7 +510,9 @@ function hit2(r: DungeonRun, e: Enemy, now: number, rng: Rng): void {
     t.hp -= damage;
     r.events.push(t === e ? { t: 'hit', enemyId: t.id, damage, step: stepNo, ...(finisher ? { finisher: true as const, ids: targets.map((x) => x.id) } : {}) } : { t: 'hit', enemyId: t.id, damage, step: stepNo, cleave: true });
     if (t.hp <= 0) {
+      const mark = packMark(r); // C5: a pack member's loot waits for the room to be clear
       kill(r, t, rng);
+      packAfterKill(r, t, mark);
       continue;
     }
     pushEnemy(r, t, pushPxOf(finisher), grid);
@@ -634,6 +640,7 @@ function tickDrops(r: DungeonRun): void {
 /** Leaving the floor (exit, deeper, leave): every drop still lying there goes in the bag; what does not fit is left behind (filler is just left). */
 function sweepDrops(r: DungeonRun): void {
   sweepPouches(r); // SURPRISE LADDER V3: a pouch is never left behind
+  packFlush(r); // C5: the held loot of a room left unfinished comes along
   const all = r.drops ?? [];
   if (all.length === 0) return;
   r.drops = [];
@@ -847,6 +854,14 @@ function deeper(r: DungeonRun): void {
   if (twist) plan = applyTwist(plan, twist, r.floor + 1);
   // D11 CRYPT 2: the next floor's enemies keep clear of the arrival stairs and spread over the fight rooms (moved, never added).
   if (r.life && !digPlan && r.place === 'crypt') plan = spreadFight(plan, r.seed, r.floor + 1);
+  // C5 PACKS: a run that started with packs packs every floor.
+  const hadPacks = r.packs !== undefined;
+  delete r.packs;
+  if (hadPacks && r.life && !digPlan && r.place === 'crypt') {
+    const pk = packFight(plan, r.seed, r.floor + 1);
+    plan = pk.plan;
+    r.packs = startPacks(pk.packs);
+  }
   if (r.dodge && !digPlan && r.place === 'crypt') {
     // L7: the next floor's bowmen, sentinels and laser room; nothing of this floor flies on.
     const d = applyDodge(plan, r.seed, r.floor + 1);
@@ -939,6 +954,8 @@ function tick(r: DungeonRun, rng: Rng): void {
     leave(r);
     return;
   }
+
+  packWakeTick(r); // C5: a pack wakes together (the player stands in its room, or one of it was hurt)
 
   // The mine: walk to the target rock, then a waiting swing.
   const rock = r.rocks.find((x) => x.id === p.targetRockId) ?? null;
@@ -1058,6 +1075,8 @@ function hurtPlayer(r: DungeonRun, raw: number, by: string, enemyId: number): vo
 function enemyTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
   // C1 FIGHT 2: an enemy reeling from a finisher does nothing (only a fight2 run ever sets it).
   if (staggerTick(e)) return;
+  // C5 PACKS: a pack sleeps until the player steps into its room.
+  if (r.packs && packAsleep(r, e)) return;
   // L7: the Ash Bowman and the Laser Sentinel have their own tick (ranged.ts).
   if (isRangedKind(e.kind)) return rangedEnemyTick(r, e, grid, rng);
   // 3.2b: the Wickling and the Tomb Ram have their own tick (newMobs.ts); they walk with the usual chase.
@@ -1074,6 +1093,7 @@ function enemyTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
     if (e.windupMs > 0) return;
     if (d <= ENEMY_MISS_RANGE && isDodgeSafe(p, r.timeMs)) {
       r.events.push({ t: 'dodged', enemyId: e.id });
+      openByDodge(r, e); // C4 (fight2): the roll through the blow opens it
     } else if (d <= ENEMY_MISS_RANGE) {
       hurtPlayer(r, elderHit(e, rngInt(rng, stats.hitMin, stats.hitMax)), e.mimic ? 'mimic' : e.kind, e.id); // C-C: an elder hits one harder
     } else {
@@ -1084,6 +1104,7 @@ function enemyTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
     return;
   }
   e.cooldownMs = Math.max(0, e.cooldownMs - TICK);
+  if (d <= ATTACK_REACH && e.cooldownMs === 0 && !windupSlotFree(r)) e.cooldownMs = PACK_WINDUP_WAIT_MS; // C5: not all at once
   if (d <= ATTACK_REACH && e.cooldownMs === 0) {
     e.windupMs = enemyWindupOf(e.kind, p.skill) + (moodRuleOf(r)?.windupPlusMs ?? 0); // BIG-CRYPT-1 'Echoing'
     e.path = [];

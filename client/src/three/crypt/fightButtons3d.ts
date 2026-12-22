@@ -154,6 +154,8 @@ export function createFightButtons3d(ui: HTMLElement, place: 'crypt' | 'mine', h
       const k = dodgeReadyProgress(run.player, run.timeMs + run.carryMs);
       dodge.style.setProperty('--fb3d-ready', String(k));
       dodge.classList.toggle('cooling', k < 1);
+      // C4 (fight2): while a roll has opened an enemy the Attack disc glows gold: the next hit is a finisher.
+      attack.classList.toggle('open', (run.player.openUntil ?? 0) > run.timeMs + run.carryMs);
     },
   };
 }
