@@ -1,11 +1,11 @@
 // GS2 ONE SILHOUETTE PER GEM SIZE (owner 4 Dec, docs/RESEARCH-GEM-SIZES-4DEC.md): each denomination has its own cut, so the five read
 // apart by SHAPE (phone, grayscale, colour-blind), not only by colour and size:
-//   1   ROUND CHIP   blue    a small round brilliant, as wide as tall (also the price / pill icon: the ONLY gem on prices)
+//   1   HEX CHIP     blue    a chunky 6-sided brilliant, wide table, point down (GEM 22 DEC; the price / pill icon is the same cut)
 //   5   BAGUETTE     green   the 'long gem': a step-cut bar lying flat, about 2.6 x as long as deep
 //   10  TALL KITE    violet  an upright 6-sided crystal, short crown, long point down (taller than wide)
 //   50  DOUBLE POINT amber   an upright 8-sided bipyramid, narrow girdle, top and bottom alike (G2 21 Dec)
 //   100 CROWN STONE crimson  a wide 10-sided brilliant whose table rim rises into five crown points (G2 21 Dec; the 500 heart is gone)
-//   Triangles (G2, vault spec 'Gem-uiterlijk en vlucht'): 1 = 48, 5 = 36, 10 = 36, 50 = 64, 100 = 80.
+//   Triangles (G2, vault spec 'Gem-uiterlijk en vlucht'): 1 = 24 (GEM 22 DEC, was 48), 5 = 36, 10 = 36, 50 = 64, 100 = 80.
 // Flat facets coloured from ONE Endesga ramp (dark, mid, light) by how much each facet faces the key light (top-left); the table stays
 // mid so the light step stays a few small facets. Used by the instanced 3D drops (fx/gems3d.ts) AND the baked icons (fx/gemIconBake.ts),
 // so the icon and the ground gem are the same drawing (GEM LOOK 4 DEC: brilliant star + girdle facets on 1 and 100; GEM LIGHT FIX: ONE top-left light, the underside lifted to mid on the key side and deepest bottom-right, never a glow on the shadow side). Cheap: 48 .. 112 triangles a gem (instanced, one draw call per denomination).
@@ -87,19 +87,17 @@ function zig(a: THREE.Vector3[], b: THREE.Vector3[], out: GemFacet[]): void {
 }
 
 /**
- * 1: the round chip (G2 21 Dec: 48 triangles, was 96; the most common gem, at 12 px extra facets do not show). An 8-sided table of
- * wedges, an 8-sided crown zig-zag down to an 8-sided girdle (turned half a step), the same zig-zag below and a point:
- * 8 + 16 + 16 + 8 = 48. Width 2, height 1.67 (y -1.05 .. 0.62).
+ * 1: the chunky HEX chip (GEM 22 DEC: the same cut as the currency icon, e2e/tools/gem-chunky-bake.mjs; was an 8-sided round brilliant
+ * of 48 triangles). A wide 6-sided table of wedges, six crown facets down to the girdle and six pavilion facets to a point:
+ * 6 + 12 + 6 = 24 triangles. Width 2, height 1.74 (y -1.3 .. 0.44); a flat side faces the front, so it reads light / mid / dark.
  */
 function roundChip(): GemFacet[] {
   const f: GemFacet[] = [];
-  const table = ring(8, 0.56, 0.62, 0.5);
-  const girdle = ring(8, 1, 0.1, 1); // half a step past the table (zig: b[i] between a[i] and a[i + 1])
-  const low = ring(8, 0.6, -0.48, 1.5);
-  brilliantTable(table, V(0, 0.62, 0), f);
-  zig(table, girdle, f);
-  zig(girdle, low, f);
-  fan(low, V(0, -1.05, 0), f);
+  const table = ring(6, 0.6, 0.44);
+  const girdle = ring(6, 1, 0);
+  brilliantTable(table, V(0, 0.44, 0), f);
+  band(table, girdle, f);
+  fan(girdle, V(0, -1.3, 0), f);
   return f;
 }
 
@@ -257,7 +255,7 @@ export function gemShapeGeometry(denom: GemDenom, ramp: readonly [PaletteName, P
 
 /** Where the icon glint lies, per cut (own space): on the table toward the top-left; 'y' = a top table, 'z' unused since the heart went. */
 const GLINT_AT: Record<GemDenom, { at: [number, number, number]; normal: 'y' | 'z' }> = {
-  1: { at: [-0.2, 0.63, -0.16], normal: 'y' },
+  1: { at: [-0.2, 0.45, -0.16], normal: 'y' },
   5: { at: [-0.55, 0.59, -0.06], normal: 'y' },
   10: { at: [-0.08, 1.11, -0.06], normal: 'y' },
   50: { at: [-0.2, 0.72, -0.1], normal: 'y' }, // on the upper point's key side
