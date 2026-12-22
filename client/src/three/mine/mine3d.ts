@@ -10,7 +10,7 @@ import {
   ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, MINE_UNLOCK_LEVEL, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, runLadderHint, steerCellChange,
   dungeonNavGrid, type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type Player, type RunResult, type RunUpdate,
   PICKAXE_COOLDOWN_MS, useTarget, deepBandAt, getBlockType, tallyCount, PALETTE, RANK_COLORS, cartBanksHere, DIG_DEPTH_MAX,
-  helmGlintCells, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, seamArrivalLine, seamTomorrowLine,
+  helmGlintCells, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, type GearId, pickTripGoal, type TripGoal, seamArrivalLine, seamTomorrowLine,
 } from '@pixel-hotel/shared';
 import { gearLine, gearMoment } from './mineGearWords.ts';
 import { chipCount } from './digFeel.ts';
@@ -41,6 +41,7 @@ import { type FeelKind, hitStopS, nextNudge, type Nudge, nudgeOffset, shakeAmp }
 import { haptic } from '../core/haptics3d.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { waitImpact } from '../people/strike.ts';
+import { ACTION_MS } from '../people/pose3d.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { createFightButtons3d } from '../crypt/fightButtons3d.ts';
 import { RenderClock, TickTrail, TickTrails } from '../crypt/tickTrail.ts';
@@ -64,11 +65,13 @@ import { canProspect, prospectNote } from './prospect.ts';
 import { barLeadNote, forgeHint } from './forgeHint.ts';
 import { cryptTripBag } from '../crypt/cryptLoot.ts';
 import { lanternPlan } from './lanternPlan.ts';
-import { materialIconUrl } from '../../ui/itemIcon.ts';
+import { gearIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
 import { el } from '../../ui/dom.ts';
 import { stageOpen } from '../game/stageStore.ts';
 import { fallenSince, fallShake, newRareSightings, oreSparkle, sightingLine } from './mineMoments.ts';
 import { nodeLook } from './mineLayout.ts';
+import { forkSigns, goalOre, wallNodes } from './wallVeins.ts';
+import { createForkSigns3d } from './forkSigns3d.ts';
 import { needsTool } from '../game/toolTake3d.ts';
 
 const U = DUNGEON_BLOCK;
@@ -155,6 +158,9 @@ export function setupMine3d(h: Mine3dHooks) {
   /** D4: the geode hint and the first timed-hit line are said once per visit. */
   let geodeHintSaid = false;
   let rhythmSaid = false;
+  /** M3: the two signs at a vein's fork; the first vein in a wall is named once per visit. */
+  const signs = createForkSigns3d(h.ui);
+  let wallSaid = false;
   /** Cave-in tile states seen last frame (fallenSince), the rare nodes already sparkled on this depth, the last sighting toast. */
   const hazardSeen = new Map<number, string>();
   const announced = new Set<number>();
@@ -395,6 +401,9 @@ export function setupMine3d(h: Mine3dHooks) {
     me.c.hold('pickaxe');
     me.setRunMode(true);
     gearSaid.clear();
+    wallSaid = false;
+    goal = null;
+    goalHome = null;
     newFloor(r);
     rig.setSize(innerWidth, innerHeight);
     homeStock = null;
@@ -408,6 +417,8 @@ export function setupMine3d(h: Mine3dHooks) {
       hud.deepest(p.mineDeepest ?? 1);
       if (!active) return;
       if (stageOpen('workshop')) homeStock = p.materials;
+      goal = pickTripGoal(p, 'mine');
+      goalHome = p.materials;
       trip = tripCard(p, 'mine');
       if (run) trip.hudUpdate(cryptTripBag(run), hud.trip); // M5: what the ore cart sent up counts too
     });
@@ -492,12 +503,16 @@ export function setupMine3d(h: Mine3dHooks) {
 
   // VS 14: name + hit bar over the block being dug (run.dig.hits / the kind's hits).
   let homeStock: Player['materials'] | null = null;
+  /** M3: what this trip's ore is for (the forge piece closest to done, as the trip card), named on the ore you dig. */
+  let goal: TripGoal | null = null;
+  let goalHome: Player['materials'] | null = null;
   const plan = el('div', 'mine-lantern-plan');
   const icon = el('img');
   icon.alt = '';
   const detail = el('span');
   const steps = el('span');
-  detail.append(el('strong', '', 'Lantern block'), steps);
+  const planName = el('strong', '', 'Lantern block');
+  detail.append(planName, steps);
   plan.append(icon, detail);
   const label = new HitLabel(h.ui, plan);
   let labelCell = -1;
@@ -505,10 +520,13 @@ export function setupMine3d(h: Mine3dHooks) {
     const kind = r.dig?.kinds[cell];
     if (!kind) return;
     const mb = getMineBlock(kind);
-    const line = lanternPlan(kind, homeStock, r.bag);
+    const forGear = goalOre(kind, goal, goalHome, r.bag);
+    const line = forGear ? `Ore ${forGear.have} of ${forGear.need}` : lanternPlan(kind, homeStock, r.bag);
     plan.hidden = !line;
     if (line) {
-      if (!icon.src) icon.src = materialIconUrl('lantern_block');
+      const url = forGear ? gearIconUrl(forGear.id as GearId) : materialIconUrl('lantern_block');
+      if (icon.src !== url) icon.src = url;
+      planName.textContent = forGear?.name ?? 'Lantern block';
       steps.textContent = line;
     }
     label.show(String(cell), mb.name, r.dig?.hits[cell] ?? 0, mb.hits, performance.now());
@@ -555,6 +573,10 @@ export function setupMine3d(h: Mine3dHooks) {
         });
       } else if (e.t === 'dig_broken') {
         if (label.key === String(e.cell)) label.hide();
+        if (e.find === 'cap') {
+          pickCap(r, e.cell);
+          continue;
+        }
         // O20 + MINE 10 Dec: the rock stays standing until the pickaxe lands, THEN it bursts (sound, chunks, dust, the nudge).
         const hitMs = me.c.strike(PICKAXE_COOLDOWN_MS, { tool: 'pickaxe', reduced: prefersReducedMotion() });
         const cave = !!r.dig?.cave;
@@ -667,8 +689,20 @@ export function setupMine3d(h: Mine3dHooks) {
         cart.depart(r, r.map.spawn.x / U, r.map.spawn.y / U, prefersReducedMotion());
         toast(e.items > 0 ? `Ore cart: ${e.items} ${e.items === 1 ? 'thing rides' : 'things ride'} up safe. Your bag is empty again.` : 'Ore cart: your gems ride up safe.');
       } else if (e.t === 'dig_too_hard') toast('Too hard: mithril needs a steel pickaxe. Bram forges one at The Square Anvil.');
-      else if (e.t === 'cave_crack') {
-        if (!gearToast(e)) toast('The floor cracks! Step away.');
+      else if (e.t === 'wall_shut') {
+        // M3: the rock settles: the side not taken is gone.
+        const cols = r.map.cols;
+        fx.puff((e.cell % cols) + 0.5, 0.4, Math.floor(e.cell / cols) + 0.5, 8, 0.24);
+        shake = Math.max(shake, 0.12);
+        toast('The rock settles: the other way is shut.');
+      } else if (e.t === 'wall_heart') {
+        const cols = r.map.cols;
+        fx.sparkle((e.cell % cols) + 0.5, 0.6, Math.floor(e.cell / cols) + 0.5, hex('gold'), 24, 1.2);
+        haptic('break');
+        toast(`The heart of the vein: +${e.qty} ${itemName(e.item)}!`);
+      } else if (e.t === 'cave_crack') {
+        if (!gearToast(e)) toast(e.roof ? 'The roof cracks! Step back.' : 'The floor cracks! Step away.');
+        if (e.roof) shake = Math.max(shake, 0.08);
       } else if (e.t === 'cave_in') {
         shake = 0.25;
         flashScreen(h.ui, 160, 'hurt');
@@ -784,6 +818,17 @@ export function setupMine3d(h: Mine3dHooks) {
     }
   }
 
+  /** M4: a mushroom is picked by hand: a short reach, a puff of spores, no pickaxe. */
+  function pickCap(r: DungeonRun, cell: number): void {
+    const cols = r.map.cols;
+    const glow = deepBandAt(r.floor)?.block === 'quartz';
+    faceCell(cell);
+    me.c.gesture('punch', ACTION_MS.punch);
+    fx.puff((cell % cols) + 0.5, 0.35, Math.floor(cell / cols) + 0.5, 5, 0.16);
+    fx.sparkle((cell % cols) + 0.5, 0.4, Math.floor(cell / cols) + 0.5, hex(glow ? 'cyan' : 'butter'), 10, 0.7);
+    haptic('hit');
+  }
+
   /** D4 M2: what a broken node hid (the loot itself comes as the usual drop). */
   function findOpened(cell: number, find: string, kind: MineBlockId): void {
     if (!run) return;
@@ -831,6 +876,14 @@ export function setupMine3d(h: Mine3dHooks) {
       const rr = 0.18 + Math.random() * 0.18;
       fx.twinkle((cell % cols) + 0.5 + Math.sin(a) * rr, n.h * (0.55 + Math.random() * 0.45), Math.floor(cell / cols) + 0.5 + Math.cos(a) * rr, sp.color, sp.size);
     }
+    // M3: the first ore that shows in a wall says what it is, once per visit (near enough to walk to).
+    if (!wallSaid && performance.now() - sightingToastAt > SIGHTING_TOAST_MS && wallNodes(r, fog.lit).some((n) => Math.hypot((n.cell % cols) + 0.5 - ax, Math.floor(n.cell / cols) + 0.5 - az) < 6)) {
+      wallSaid = true;
+      sightingToastAt = performance.now();
+      toast('A vein runs into the wall. Dig in and follow it!');
+    }
+    // A loose roof drips grit, so it is seen before you step under it.
+    for (const hz of d.hazards) if (hz.loose && hz.state === 'armed' && fog.seen.has(hz.r * cols + hz.c)) fx.drizzle(hz.c + 0.5, hz.r + 0.5, dt, DRIZZLE_RATE * 0.3);
     const fresh = newRareSightings(r, fog.lit, announced);
     for (const cell of fresh) {
       announced.add(cell);
@@ -917,6 +970,7 @@ export function setupMine3d(h: Mine3dHooks) {
     mobs.clear();
     pouches.clear();
     label.hide();
+    signs.show(null, () => ({ x: 0, y: 0 }));
     fx.clear();
     me.c.hold(null);
     me.c.gesture(null);
@@ -1187,6 +1241,9 @@ export function setupMine3d(h: Mine3dHooks) {
         const lp = rig.toScreen(new THREE.Vector3((labelCell % r.map.cols) + 0.5, 1.3, Math.floor(labelCell / r.map.cols) + 0.5));
         label.place(lp.x, lp.y, performance.now());
       }
+      // M3: the choice at a fork, over its two ores, while you stand near.
+      const fork = halted ? null : forkSigns(r, fog.lit);
+      signs.show(fork, (cell) => rig.toScreen(new THREE.Vector3((cell % r.map.cols) + 0.5, 1.1, Math.floor(cell / r.map.cols) + 0.5)));
       const portal = rig.toScreen(new THREE.Vector3(r.map.exit.c + 0.5, 0.6, r.map.exit.r + 0.5));
       const from = rig.toScreen(new THREE.Vector3(ax, 0.8, az));
       hud.arrow(hint, from, portal, t);

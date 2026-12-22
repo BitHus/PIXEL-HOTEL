@@ -26,6 +26,9 @@ export function floorLines(r: Pick<DungeonRun, 'floor' | 'maxFloors' | 'dig' | '
     else if (r.dig.seamPaid) out.push(`Rich ${kind} today: all dug`);
     else if (n) out.push(`Rich ${kind} here: ${n.broken} of ${n.total}`);
   }
+  // M3: veins in the wall whose fork is not decided yet.
+  const wall = (r.dig?.walls ?? []).filter((v) => v.took === undefined).length;
+  if (wall > 0) out.push(wall === 1 ? 'A vein runs into the wall here' : `Veins that run into the wall: ${wall}`);
   const cart = r.dig?.cave ? nextCartDepth(r.floor, r.maxFloors) : null;
   if (cart !== null) out.push(cart === r.floor ? 'Ore cart: on this floor' : `Ore cart: at depth ${cart}`);
   if (deepest > r.floor) out.push(`Your deepest: ${deepest}`);

@@ -65,11 +65,10 @@ import { chestHasSpore } from './spore.ts';
 import { generateFloor, makeEnemy } from './generate.ts';
 import { guardianStep } from './caveGuardian.ts';
 import { digAfterWalk, digHazardTick, digInput, digWalkTarget, ropeUpBreak, ropeUpInput, ropeUpTick, type DigHooks } from './mineStep.ts';
-import { generateCaveFloor } from './caveGen.ts';
 import { generateDigMine } from './mineGen.ts';
 import { blockAt, dungeonNavGrid, onFloor } from './grid.ts';
 import { getLootTable, rollLoot, type EnemyTableId, type Loot } from './loot.ts';
-import { emptyRunBag, type DungeonInput, type DungeonRun, type Enemy, type ExitChoice, type FoodBuff, type GemPickup, type Rock, type RunBag, type RunPlayer } from './run.ts';
+import { caveFloor, emptyRunBag, type DungeonInput, type DungeonRun, type Enemy, type ExitChoice, type FoodBuff, type GemPickup, type Rock, type RunBag, type RunPlayer } from './run.ts';
 import { addToBag, bagLoot } from './runBag.ts';
 import { applyDodge } from './dodgeSpawn.ts';
 import { applyElders, elderHit, elderOf, elderRestMs, elderSpeedMult, elderWander, elderXp } from './elders.ts';
@@ -89,7 +88,6 @@ import { moodRuleOf } from './floorMood.ts';
 import { comboStepOf, enemyStopPx, finisherDamage, finisherTargets, pushEnemy, pushPxOf, stagger, staggerTick } from './fight2.ts';
 import { tallyBonus, withTally } from './mineTally.ts';
 import { generateHollow, isHollowDepth } from './mineHollow.ts';
-import { withPocket } from './minePocket.ts';
 import { bagThings, cartBanksHere } from './oreCart.ts';
 import { mineCritterDrop } from './mineCritters.ts';
 import { attackTarget, isDodgeSafe, isRolling as rollingAt, rollTick, startDodge, useTarget } from './combat.ts';
@@ -845,7 +843,7 @@ function deeper(r: DungeonRun): void {
     ? r.dig.cave
       ? isHollowDepth(r.floor + 1)
         ? generateHollow(r.seed, r.floor + 1)
-        : withPocket(generateCaveFloor(r.seed, r.floor + 1, r.seam ?? null), r.seed, r.floor + 1, r.pockets === true) // RT5 puzzle pocket
+        : caveFloor(r.seed, r.floor + 1, r.seam ?? null, r.pockets === true)
       : generateDigMine(r.seed, r.floor + 1)
     : null;
   let plan = digPlan ?? generateFloor(r.seed, r.floor + 1, r.round);

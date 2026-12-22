@@ -21,6 +21,7 @@ import {
   PORTAL_HINT_BLOCKS,
   PORTAL_PITY_MS,
   ROPE_UP_MS,
+  WALL_LOOSE_TELL_MS,
 } from '../config.ts';
 import { findPath, type NavGrid } from '../nav.ts';
 import { rngInt } from '../rng.ts';
@@ -37,6 +38,7 @@ import { hollowChest, hollowTap } from './mineHollow.ts';
 import { pouchOnBreak } from './minePouch.ts';
 import { seamBonus } from './mineSeam.ts';
 import { tallyBonus } from './mineTally.ts';
+import { wallVeinOnBreak } from './wallVein.ts';
 import { wornHazardDamage } from '../mineGear.ts';
 import type { DungeonBlock, DungeonRun } from './run.ts';
 
@@ -253,6 +255,8 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
     }
   }
   const at = digCellCenter(cell, r.map.cols);
+  const heart = wallVeinOnBreak(r, cell); // M3: the vein in the wall goes on
+  if (heart) hooks.addLoot([heart], at);
   pouchOnBreak(r, cell, kind, at); // SURPRISE LADDER V3 (its own rng: the drops below roll as before)
   // BIG-MINE-1: the hollow's chest (or an RT5 puzzle pocket's) pays its sure contents (items only).
   if (kind === 'hollow_chest') {
@@ -328,9 +332,9 @@ export function digHazardTick(r: DungeonRun): void {
     if (h.state === 'armed' && on) {
       h.state = 'cracking';
       const held = p.mineWear?.tellMs ?? 0;
-      h.crackMs = caveTellMsOf(p.skill) + held; // Sure footing, M-E Surefoot boots
+      h.crackMs = caveTellMsOf(p.skill) + held + (h.loose ? WALL_LOOSE_TELL_MS : 0); // Sure footing, M-E Surefoot boots, M3 loose roof
       d.rev += 1;
-      r.events.push({ t: 'cave_crack', cell: h.r * r.map.cols + h.c, ...(held > 0 ? { held } : {}) });
+      r.events.push({ t: 'cave_crack', cell: h.r * r.map.cols + h.c, ...(held > 0 ? { held } : {}), ...(h.loose ? { roof: true as const } : {}) });
     } else if (h.state === 'cracking') {
       h.crackMs = Math.max(0, h.crackMs - DUNGEON_TICK_MS);
       if (h.crackMs > 0) continue;

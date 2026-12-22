@@ -55,6 +55,19 @@ function caps(stalk: string | null, cap: string | null, k: number): Part[] {
   ]);
 }
 
+const picked = new Map<string, { stalks: THREE.BufferGeometry; caps: THREE.BufferGeometry }>();
+/** M4: a clump you can PICK: fatter than the dressing's, with pale spots on its caps (cached). */
+export function capGeometry(cap: 'brown_cap' | 'glowcap'): { stalks: THREE.BufferGeometry; caps: THREE.BufferGeometry } {
+  let g = picked.get(cap);
+  if (g) return g;
+  const glow = cap === 'glowcap';
+  const k = glow ? 1.7 : 1.6;
+  const spots = ([[0.02, 0.18, 0.05, 0.05], [-0.09, 0.14, 0.06, 0.04], [0.08, 0.13, -0.08, 0.045], [0.22, 0.09, 0.12, 0.035]] as const).map(([x, y, z, r]) => part(new THREE.SphereGeometry(r * k, 5, 3), hex(glow ? 'white' : 'cream'), x * k, (x > 0.2 ? 0.18 : 0.3) * k + y * k * 0.92, z * k));
+  g = { stalks: merge(caps(hex(glow ? 'silver' : 'cream'), null, k)), caps: merge([...caps(null, hex(glow ? 'cyan' : 'rust'), k), ...spots]) };
+  picked.set(cap, g);
+  return g;
+}
+
 /** The models: [lit parts, glow parts] per kind. */
 function models(): Record<DressKind, [Part[], Part[]]> {
   const slate = hex('slate');
@@ -86,8 +99,9 @@ function models(): Record<DressKind, [Part[], Part[]]> {
     ],
     stalagmite: [[part(cone(0.18, 0.85), white), part(cone(0.12, 0.5), white, 0.18, 0, 0.08), part(cone(0.09, 0.34), white, -0.15, 0, -0.1)], []],
     // M1 22 DEC, per band: fat brown caps in the earth, tall glowing caps in the quartz, a glowing crack in the obsidian floor.
-    brown_cap: [caps(hex('cream'), hex('oak'), 1), []],
-    glow_cap: [caps(hex('silver'), null, 1.25), caps(null, hex('cyan'), 1.25)],
+    // M4: smaller than the caps you can pick (capGeometry), so the two are never mistaken.
+    brown_cap: [caps(hex('tan'), hex('walnut'), 0.65), []],
+    glow_cap: [caps(hex('steel'), null, 0.7), caps(null, hex('sky'), 0.7)],
     ember: [[], [part(boxG(0.7, 0.03, 0.07), hex('orange'), 0, -0.03, 0), part(boxG(0.34, 0.03, 0.06).rotateY(0.9), hex('gold'), 0.12, -0.028, 0.1), part(boxG(0.3, 0.03, 0.05).rotateY(-0.8), hex('orange'), -0.2, -0.028, -0.08)]],
     mushroom: [
       [part(new THREE.CylinderGeometry(0.025, 0.03, 0.16, 5).translate(0, 0.08, 0), hex('sand')), part(new THREE.CylinderGeometry(0.02, 0.025, 0.1, 5).translate(0, 0.05, 0), hex('sand'), 0.12, 0, 0.05)],

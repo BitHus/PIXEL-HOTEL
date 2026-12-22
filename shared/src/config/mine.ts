@@ -304,3 +304,44 @@ export const MINE_CRITTER_FINDS: Readonly<Record<'slime' | 'bat', readonly { rea
   ],
 };
 export const MINE_CRITTER_BAND_WEIGHT = 1;
+
+// ---------- M3 WALL VEINS (22 Dec, vault 'Mijn opnieuw' M3; shared/src/dungeon/wallVein.ts). Manager's numbers, held by the caveSim gate. ----------
+/** Kill switch: false = floors without veins in the wall. */
+export const WALL_VEINS_ENABLED = true;
+/** Veins per floor from a depth on. */
+export const WALL_VEINS_PER_FLOOR: readonly { readonly from: number; readonly n: number }[] = [
+  { from: 1, n: 1 },
+  { from: 4, n: 2 },
+  { from: 9, n: 3 },
+];
+/** Cells before the fork, then the cells of the firm side and of the rich side (its last one is the heart). */
+export const WALL_TRUNK = 2;
+export const WALL_FIRM = 2;
+export const WALL_RICH = 3;
+/** The rich side's ore from a depth on (mithril needs the steel pickaxe; the firm side is always diggable). */
+export const WALL_RICH_KINDS: readonly { readonly from: number; readonly kind: 'iron' | 'mithril' }[] = [
+  { from: 1, kind: 'iron' },
+  { from: 5, kind: 'mithril' },
+];
+/** Extra ore in the heart. */
+export const WALL_HEART_ORE = 2;
+/** Ordinary ore nodes of the floor that turn to stone per vein, so an hour of digging pays the same ore. */
+export const WALL_BUDGET = 5;
+/** Loose ore nodes a floor always keeps, however many veins it has. */
+export const WALL_LOOSE_KEEP = 4;
+/** ms the loose roof's tell lasts longer than a floor crack's (a narrow place needs a moment more to step back). */
+export const WALL_LOOSE_TELL_MS = 300;
+/** Placing: this far from the spawn and from each other (blocks, Manhattan); the floor's first vein is one of the nearest few. */
+export const WALL_SPAWN_CLEAR = 3;
+export const WALL_VEIN_GAP = 9;
+export const WALL_NEAR_PICK = 4;
+
+// ---------- M4 CAPS (22 Dec, vault 'Mijn opnieuw' M4; shared/src/dungeon/caveCaps.ts) ----------
+/** Kill switch: false = no mushrooms to pick. */
+export const CAPS_ENABLED = true;
+/** Chance per floor of a brown cap at depth 1-3, of one more in a Mushroom Grotto (depth 1-6), and of a glowcap in the quartz band. */
+export const CAP_CHANCE = 0.4;
+export const CAP_GROTTO_CHANCE = 0.6;
+export const CAP_GLOW_CHANCE = 0.3;
+/** A picked cap also gives its spore with this chance. */
+export const CAP_SPORE_CHANCE = 0.25;
