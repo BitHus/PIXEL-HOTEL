@@ -1,5 +1,7 @@
 # PocketBarrel 3D roadmap
 
+**OWNER REFERENCES 22 Dec (Travellers Rest look, but 3D, original art; vault 04 Onderzoek/Voorbeelden van de eigenaar 22 dec.md):** 1 town square and village in nature (town1, running) - 2 warm full tavern with zones (tavern2, running), then order cards with ingredients - 3 tavern grows room by room with trophies you earn - 4 a woodland outside (river, bridge, paths; chop, gather, mine) linking land, mine and fishing - 5 stall detail with slanted crates of goods.
+
 **GAMEPLAY PER AREA (owner 22 Dec: it must be clear for everything):** for every area the player sees what to do, what the choice is and what it gives, and each area feeds another (vault 03 Ontwerp/Spelen per onderdeel.md). A feature is done only when that is visible without explanation.
 
 ## NOW / NEXT / LATER / OWNER QUESTIONS (22 Dec)
