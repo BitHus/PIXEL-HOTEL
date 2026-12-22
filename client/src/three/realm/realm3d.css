@@ -372,13 +372,13 @@ body.thumbs-on.hand-left #ui .rl3d .rl3d-jump {
 #ui:has(.stone-hunt:not([hidden]), .g2:not([hidden])) .course-chip3d.btn { top: calc(112px + env(safe-area-inset-top)); }
 #ui .course-chip3d.btn[hidden] { display: none; }
 
-/* SPLICE READY (GP3-4 COULD TRY): a seed in the hotbar that makes something new with another seed in the bag; stops once picked up. */
+/* SPLICE READY (GP3-4 COULD TRY): a seed in the hotbar that makes something new with another seed in the bag.
+   Two soft pulses, then still (owner 22 Dec: a slot that keeps blinking is unclear and busy). */
 #ui .hotbar-slot.splice-ready {
-  box-shadow: 0 0 0 2px #2ce8f5, 0 0 10px 2px rgba(44, 232, 245, 0.55);
-  animation: splice-ready-pulse 1.6s ease-in-out infinite;
+  animation: splice-ready-pulse 1.6s ease-in-out 2;
 }
 @keyframes splice-ready-pulse {
-  50% { box-shadow: 0 0 0 2px #c0cbdc, 0 0 4px 0 rgba(44, 232, 245, 0.25); }
+  50% { box-shadow: 0 0 0 2px #2ce8f5, 0 0 10px 2px rgba(44, 232, 245, 0.55); }
 }
 @media (prefers-reduced-motion: reduce) {
   #ui .hotbar-slot.splice-ready { animation: none; }
