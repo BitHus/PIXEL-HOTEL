@@ -1,13 +1,13 @@
 // KITCHEN APART STEP 2 (artist 15 Dec; docs/PLAN-KITCHEN-15DEC.md, research docs/RESEARCH-KITCHEN-POLISH-15DEC.md items 1, 2, 3, 4, 8, 10):
 // the real look of the apart tavern's back (shared room.ts roomApart). Built from the ApartRooms rectangles alone, look only:
-// - THREE FLOORS (item 1): the brewhouse warm stone flags (20 Dec; was a dark cool cobble), the kitchen pale checker tiles, the staff strip behind the bar a worn red runner
+// - THREE FLOORS (item 1): the brewhouse warm stone flags (20 Dec; was a dark cool cobble), the kitchen warm diagonal clay tiles (K1 22 Dec; was a pale checker), the staff strip behind the bar a worn red runner
 //   (only where the shared rule says kitchen_tiles; painted hall cells keep their paint).
 // - Open thresholds where the two floors meet the staff runner.
 // - The serving hatch owns its canopy and bell so the entire station moves with the player.
 // - THE BREWHOUSE FACE (item 3): ONE big copper vat in an alcove of the brewhouse's east wall (it stands OUTSIDE the room, in the yard
 //   between the back rooms, so it never takes a cell), a pipe over the wall into the room.
 // - ONE LIGHT TINT PER ZONE (item 2): no new real lights, only floor pools (world.ts adds them to its one additive pool mesh).
-// - WORN LANES (item 10): flat scuffed patches from the main paths and the pass into its back room.
+// - The worn lanes (item 10) are gone (K1 22 Dec): their pale loose patches read as sheets of paper on the floor.
 // Every part is a plain palette box or cylinder in the static batch (the palette batch: no new draw call); none takes a floor cell.
 import * as THREE from 'three';
 import type { ApartRooms, PaletteName, Rect } from '@pixel-hotel/shared';
@@ -47,10 +47,10 @@ export function apartUnits(back: ApartRooms): ApartUnits {
 
 const inside = (q: UnitRect, c: number, r: number): boolean => c >= q.x0 && c < q.x1 && r >= q.z0 && r < q.z1;
 
-/** Item 1: the brewhouse's warm stone flags, the kitchen's pale checker tile, the staff strip's worn red runner.
+/** Item 1: the brewhouse's warm stone flags, the kitchen's warm clay tile, the staff strip's worn red runner.
  *  BIG-TAV-0 slice B (20 Dec, ART-TAVERN-STYLE 2 + 7): warm stone (tan and oak flags, walnut joint); cool slate is the cellar's only. */
 export const BREW_FLOOR: StyleLook = { pattern: 'flagstones', colors: ['tan', 'oak', 'walnut'] };
-export const KITCHEN_FLOOR: StyleLook = { pattern: 'checker', colors: ['cream', 'sand', 'tan'] };
+export const KITCHEN_FLOOR: StyleLook = { pattern: 'quarry', colors: ['clay', 'clay', 'oak'] };
 export const RUNNER_FLOOR: StyleLook = { pattern: 'carpet', colors: ['crimson', 'rust', 'oak'] };
 
 /**
@@ -117,7 +117,6 @@ export function buildApartShell(u: ApartUnits, vat: number | null, p: ApartShell
     slab(p.stat, w, 0.012, 0.18, 'oak', x, 0, u.staff.z0).castShadow = false;
     slab(p.stat, w, 0.005, 0.045, 'gold', x, 0.012, u.staff.z0).castShadow = false;
   }
-  lanes(p.stat, u);
   if (vat !== null) brewVat(p.east, u, vat);
   const color = (a: PaletteName, b: PaletteName, k: number): THREE.Color => new THREE.Color(hex(a)).lerp(new THREE.Color(hex(b)), k);
   // Item 2: the pass = the brightest pool in the back (both sides of it); the brewhouse cool green-gold at the vat, a pale lantern pool by the
@@ -130,25 +129,6 @@ export function buildApartShell(u: ApartUnits, vat: number | null, p: ApartShell
   pools.push({ x: u.brew.x0 + 1.1, z: u.brew.z0 + 2.5, r: 1.5, s: 0.1, color: color('butter', 'sky', 0.35) });
   pools.push({ x: (u.kitchen.x0 + u.kitchen.x1) / 2, z: u.kitchen.z1 - 1.2, r: 2.0, s: 0.12, color: color('orange', 'red', 0.25) });
   return { pools };
-}
-
-/** Item 10: worn lanes, flat scuffed patches from the main paths and the pass into its back room (decals: walkable, no cell). */
-function lanes(stat: THREE.Group, u: ApartUnits): void {
-  const patch = (x: number, z: number, w: number, d: number, col: PaletteName): void => {
-    slab(stat, w, 0.008, d, col, x, 0.004, z).castShadow = false;
-  };
-  const lane = (x: number, z0: number, z1: number, col: PaletteName): void => {
-    let i = 0;
-    for (let z = z1 - 0.35; z > z0; z -= 0.62, i++) patch(x + (i % 2 ? 0.1 : -0.08), z, 0.42 + (i % 3) * 0.06, 0.4, col);
-  };
-  const brewGate = u.gates.find((g) => g.x0 >= u.brew.x0 && g.x1 <= u.brew.x1);
-  const kitGate = u.gates.find((g) => g.x0 >= u.kitchen.x0 && g.x1 <= u.kitchen.x1);
-  const back = (z: number): number => Math.max(u.brew.z0 + 1.5, z);
-  if (brewGate) lane((brewGate.x0 + brewGate.x1) / 2, back(u.thresholdRow - 3), u.thresholdRow, 'silver');
-  // The cook lane: stove side -> the pass, along the main kitchen path.
-  const pc = (u.pass.x0 + u.pass.x1) / 2;
-  lane(pc, back(u.thresholdRow - 3), u.thresholdRow, 'tan');
-  if (kitGate) lane((kitGate.x0 + kitGate.x1) / 2, back(u.thresholdRow - 2), u.thresholdRow, 'tan');
 }
 
 /** Item 3: the brewhouse's big copper vat in the east-wall alcove (outside the room, in the yard), its frame and a pipe into the room. */

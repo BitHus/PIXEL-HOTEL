@@ -320,42 +320,67 @@ function barrelTable(g: THREE.Group): void {
 
 // ---------- kitchen and brewing ----------
 
-/** The stove (2 x 1): a fat iron range on feet, an arched glowing firebox with bars, an oven door with a brass bar, pot + pan on the plate, a square flue. */
+/** Big proud bricks in running bond on all four sides of a w x d block from y0 (KITCHEN K1): the same masonry from every camera side. */
+function brickSides(g: THREE.Group, w: number, d: number, y0: number, rows: number, rowH: number, skipFront = false): void {
+  const tones: PaletteName[] = ['tan', 'clay', 'tan', 'rust', 'tan'];
+  let k = 0;
+  const side = (len: number, at: (u: number) => [number, number], along: 'x' | 'z'): void => {
+    for (let r = 0; r < rows; r++) {
+      const n = Math.max(1, Math.round(len / 0.46)) + (r % 2);
+      const bw = len / (n - (r % 2));
+      for (let i = 0; i < n; i++) {
+        const u0 = Math.max(-len / 2, -len / 2 + (i - (r % 2) * 0.5) * bw);
+        const u1 = Math.min(len / 2, -len / 2 + (i + 1 - (r % 2) * 0.5) * bw);
+        const [x, z] = at((u0 + u1) / 2);
+        const l = u1 - u0 - 0.035;
+        bx(g, along === 'x' ? l : 0.04, rowH - 0.035, along === 'x' ? 0.04 : l, tones[(k++ * 3 + r) % 5]!, x, y0 + r * rowH + 0.018, z, 0);
+      }
+    }
+  };
+  if (!skipFront) side(w, (u) => [u, d / 2], 'x');
+  side(w, (u) => [u, -d / 2], 'x');
+  side(d, (u) => [w / 2, u], 'z');
+  side(d, (u) => [-w / 2, u], 'z');
+}
+
+/** The stove (2 x 1). K1 22 DEC (owner: ugly kitchen, a bare orange box from behind): a cast-iron range set in BRICK, the same masonry on all
+ *  four sides; a warm black plate, an arched glowing firebox, an oven door with a brass bar, and on the back an ash door whose slots glow, with
+ *  the iron pipe running up from it. Pot, pan, plate height and flue height are unchanged. */
 function stove(g: THREE.Group, w: number): void {
-  // A riveted copper jacket surrounds the dark iron firebox. Keep the pot and hearth at their working heights.
-  legs(g, w * 0.9, 0.8, 0.12, 0.2, iron('outline'), 0);
-  rb(g, w * 0.94, 0.76, 0.84, iron('clay'), 0, 0.1, 0, 0.09);
-  // The steel plate separates the dark pan and copper pot from the adjoining prep table.
-  rb(g, w * 0.99, 0.1, 0.92, iron('slate'), 0, 0.84, 0, 0.04);
-  bx(g, w * 0.94, 0.04, 0.024, iron('silver'), 0, 0.882, 0.46, 0);
-  rod(g, [-w * 0.47, 0.78, 0.5], [w * 0.47, 0.78, 0.5], 0.035, iron('gold'), 8);
+  rb(g, w * 0.98, 0.12, 0.92, 'oak', 0, 0, 0, 0.03);
+  rb(g, w * 0.92, 0.76, 0.8, 'oak', 0, 0.1, 0, 0.03);
+  brickSides(g, w * 0.92, 0.8, 0.12, 3, 0.235, true);
+  // The front: brick pillars at the ends and in the middle, the iron doors between them.
+  for (const x of [-w * 0.425, w * 0.055, w * 0.425]) for (let r = 0; r < 3; r++) bx(g, 0.15, 0.2, 0.05, r % 2 ? 'clay' : 'tan', x, 0.138 + r * 0.235, 0.405, 0);
+  rb(g, w * 0.99, 0.1, 0.92, iron('walnut'), 0, 0.84, 0, 0.04);
+  rod(g, [-w * 0.47, 0.8, 0.49], [w * 0.47, 0.8, 0.49], 0.035, iron('gold'), 8);
   // Firebox (left): a dark arch, the glow and three fat bars.
-  rb(g, 0.76, 0.46, 0.08, iron('outline'), -0.4, 0.2, 0.41, 0.12);
-  rb(g, 0.64, 0.34, 0.05, glow('orange', 1.9), -0.4, 0.24, 0.45, 0.08);
-  for (let i = 0; i < 3; i++) bx(g, 0.055, 0.34, 0.05, iron('outline'), -0.57 + i * 0.17, 0.24, 0.47, 0);
+  rb(g, 0.72, 0.5, 0.08, iron('outline'), -0.37, 0.18, 0.41, 0.12);
+  rb(g, 0.6, 0.38, 0.05, glow('orange', 1.3), -0.37, 0.22, 0.45, 0.08);
+  for (let i = 0; i < 3; i++) bx(g, 0.055, 0.38, 0.05, iron('outline'), -0.54 + i * 0.17, 0.22, 0.47, 0);
   // Oven door (right) with a brass bar handle.
-  rb(g, 0.5, 0.42, 0.06, iron('outline'), 0.45, 0.2, 0.41, 0.05);
-  rod(g, [0.26, 0.52, 0.48], [0.64, 0.52, 0.48], 0.035, iron('gold'), 8);
-  for (const x of [0.3, 0.6]) bx(g, 0.05, 0.05, 0.07, iron('gold'), x, 0.495, 0.44, 0);
-  for (const x of [-w * 0.435, w * 0.435]) {
-    bx(g, 0.055, 0.63, 0.04, iron('rust'), x, 0.16, 0.416, 0);
-    for (const y of [0.24, 0.64]) bx(g, 0.046, 0.046, 0.025, iron('gold'), x, y, 0.445, 0);
-  }
-  // Pot with a stew and a ladle, and a pan.
+  rb(g, 0.5, 0.46, 0.07, iron('outline'), 0.48, 0.2, 0.41, 0.05);
+  rod(g, [0.3, 0.55, 0.48], [0.66, 0.55, 0.48], 0.035, iron('gold'), 8);
+  for (const x of [0.34, 0.62]) bx(g, 0.05, 0.05, 0.07, iron('gold'), x, 0.525, 0.44, 0);
+  // The back: an iron ash door under the pipe, its slots glowing, and a brass latch.
+  rb(g, 0.54, 0.4, 0.05, iron('outline'), -0.5, 0.2, -0.425, 0.05);
+  for (let i = 0; i < 3; i++) bx(g, 0.34, 0.045, 0.02, glow('orange', 1.3), -0.5, 0.28 + i * 0.09, -0.45, 0);
+  bx(g, 0.05, 0.13, 0.04, iron('gold'), -0.28, 0.33, -0.455, 0);
+  // Copper pot with a stew and a ladle, and a pan.
   cy(g, 0.27, 0.23, 0.3, iron('clay'), 0.45, 0.94, 0.06, 14);
-  cy(g, 0.30, 0.30, 0.065, iron('silver'), 0.45, 1.18, 0.06, 14);
+  cy(g, 0.30, 0.30, 0.065, iron('gold'), 0.45, 1.18, 0.06, 14);
   cy(g, 0.21, 0.21, 0.02, 'crimson', 0.45, 1.235, 0.06, 12);
   rod(g, [0.55, 1.22, 0.06], [0.84, 1.36, 0.14], 0.03, 'tan', 8);
   cy(g, 0.2, 0.17, 0.07, iron('outline'), -0.3, 0.94, 0.12, 12);
   rod(g, [-0.3, 0.99, 0.28], [-0.3, 1.0, 0.56], 0.032, 'tan', 8);
-  // Copper flue with brass bands. OP-3 (owner 17 Dec: "the chimney looks loose and floating"): the flue no longer runs up to 2.6 and stops
-  // in mid-air under no ceiling; a shorter stovepipe ends in a brass collar and a conical rain cap, a finished top from every side.
-  rb(g, 0.34, 0.96, 0.34, iron('rust'), -0.66, 0.94, -0.26, 0.06);
-  rb(g, 0.42, 0.1, 0.42, iron('gold'), -0.66, 1.34, -0.26, 0.03);
-  rb(g, 0.44, 0.12, 0.44, iron('gold'), -0.66, 1.86, -0.26, 0.04);
-  cy(g, 0.04, 0.32, 0.22, iron('rust'), -0.66, 1.98, -0.26, 10);
+  // The iron stovepipe on a brick collar, brass bands and a conical rain cap (a finished top from every side, OP-3).
+  rb(g, 0.46, 0.16, 0.36, 'tan', -0.66, 0.93, -0.26, 0.03);
+  cy(g, 0.16, 0.16, 0.86, iron('walnut'), -0.66, 1.04, -0.26, 10);
+  cy(g, 0.2, 0.2, 0.09, iron('gold'), -0.66, 1.4, -0.26, 10);
+  cy(g, 0.21, 0.21, 0.1, iron('gold'), -0.66, 1.88, -0.26, 10);
+  cy(g, 0.04, 0.32, 0.22, iron('walnut'), -0.66, 1.98, -0.26, 10);
   sph(g, 0.05, iron('gold'), -0.66, 2.21, -0.26);
-  fire(g, -0.4, 0.22, 0.48, 0.1, 2.5, 3.2);
+  fire(g, -0.37, 0.22, 0.48, 0.1, 2.5, 3.2);
 }
 
 /** The serving hatch owns its low canopy and bell. Stocked plates stand on the 0.90 high worktop.
@@ -367,8 +392,13 @@ function hatch(g: THREE.Group, w: number): void {
     rb(g, w * 0.4, 0.54, 0.07, 'walnut', x, 0.14, 0.39, 0.05);
     sph(g, 0.045, brass(), x + (x < 0 ? 1 : -1) * w * 0.14, 0.44, 0.44);
   }
-  // Plank seams on the back and both ends (no plain slab seen from behind).
-  for (const x of [-w * 0.24, 0, w * 0.24]) bx(g, 0.025, 0.66, 0.02, 'walnut', x, 0.08, -0.405, 0);
+  // K1 22 DEC: the back is the cook's side: a dark niche with a shelf of plates on edge and a stack of bowls, not a bare board.
+  bx(g, w * 0.8, 0.56, 0.02, 'walnut', 0, 0.14, -0.405, 0);
+  for (const y of [0.1, 0.4, 0.7]) bx(g, w * 0.86, 0.05, 0.1, 'tan', 0, y, -0.44, 0);
+  for (const s of [-1, 1]) bx(g, 0.08, 0.65, 0.1, 'tan', s * w * 0.42, 0.1, -0.44, 0);
+  for (let i = 0; i < 4; i++) cy(g, 0.115, 0.115, 0.03, i === 2 ? 'sand' : 'cream', -w * 0.29 + i * 0.27, 0.45, -0.435, 10).rotation.x = Math.PI / 2;
+  for (const x of [-w * 0.3, -w * 0.12]) cy(g, 0.075, 0.055, 0.12, 'clay', x, 0.15, -0.44, 8);
+  rb(g, 0.42, 0.2, 0.06, 'sand', w * 0.2, 0.15, -0.44, 0.03);
   for (const s of [-1, 1]) for (const z of [-0.14, 0.14]) bx(g, 0.02, 0.66, 0.025, 'walnut', s * (w * 0.475 + 0.005), 0.08, z, 0);
   bx(g, w * 0.92, 0.04, 0.035, brass(), 0, 0.72, 0.406, 0);
   rb(g, w * 0.99, 0.1, 0.92, 'oak', 0, 0.78, 0, 0.05, 2);
@@ -424,27 +454,40 @@ function crate(g: THREE.Group): void {
   rb(g, 0.72, 0.03, 0.72, 'sand', 0, 0.76, 0, 0.01);
 }
 
+/** K1 22 DEC: an oak butcher's block: a thick striped top, open legs with an oak shelf (it was a blue steel sheet) and a full basket under it,
+ *  round and readable from all sides. The top stays at 0.96 (KITCHEN_SURFACES). */
 function prepTable(g: THREE.Group, w: number, d: number): void {
-  rb(g, w * 0.98, 0.2, d * 0.92, 'tan', 0, 0.76, 0, 0.06, 2);
-  legs(g, w * 0.94, d * 0.88, 0.78, 0.17, 'oak', 0.03);
-  rb(g, w * 0.84, 0.06, d * 0.72, iron('steel'), 0, 0.26, 0, 0.02);
-  // Chopping board with a cleaver, three fat vegetables, two pots on the shelf.
+  rb(g, w * 0.98, 0.2, d * 0.92, 'clay', 0, 0.76, 0, 0.05, 2);
+  // Lighter end-grain staves let into the top, flush but for a hair (the block is reddish oak: tan went grey in the moonlight).
+  for (const x of [-0.36, 0, 0.36]) bx(g, w * 0.09, 0.008, d * 0.84, 'tan', x * w, 0.956, 0, 0);
+  rb(g, w * 0.9, 0.12, d * 0.8, 'oak', 0, 0.66, 0, 0.02);
+  legs(g, w * 0.94, d * 0.88, 0.78, 0.18, 'oak', 0.03);
+  for (const z of [-0.24, 0, 0.24]) bx(g, w * 0.86, 0.06, 0.2, 'tan', 0, 0.24, z * d, 0);
+  // The basket of roots and greens, and a crock beside it.
+  cy(g, 0.27, 0.21, 0.22, 'sand', -w * 0.2, 0.3, 0, 12);
+  cy(g, 0.285, 0.285, 0.05, 'oak', -w * 0.2, 0.48, 0, 12);
+  for (const [dx, dz, c] of [[-0.11, 0.07, 'crimson'], [0.1, 0.08, 'orange'], [0.01, -0.12, 'green']] as const) sph(g, 0.12, c, -w * 0.2 + dx, 0.53, dz);
+  cy(g, 0.15, 0.13, 0.24, 'clay', w * 0.22, 0.3, 0, 10);
+  cy(g, 0.16, 0.16, 0.04, 'cream', w * 0.22, 0.53, 0, 10);
+  // Chopping board with a cleaver, three fat vegetables.
   rb(g, 0.54, 0.06, 0.38, 'sand', -0.3, 0.955, 0.02, 0.025);
   rb(g, 0.24, 0.02, 0.1, iron('silver'), -0.34, 1.015, 0.08, 0.008);
   rb(g, 0.13, 0.045, 0.06, 'walnut', -0.16, 1.015, 0.08, 0.02);
   for (const [x, z, c] of [[0.26, -0.08, 'orange'], [0.46, 0.02, 'green'], [0.34, 0.12, 'butter']] as const) sph(g, 0.09, c, x, 1.04, z);
-  for (const x of [-0.45, 0.45]) cy(g, 0.15, 0.12, 0.1, iron('slate'), x, 0.32, 0, 10);
 }
 
 function sink(g: THREE.Group): void {
   // TC19-5 (artist 19 Dec): the slate top, navy water and steel pump read as a plain BLUE BOX beside the garden door. Now an oak washstand
   // with two plank doors, a carved sand-stone basin (a raised rim round a shallow pool), a walnut hand pump with a brass spout, a bucket.
-  rb(g, 0.84, 0.6, 0.72, 'oak', 0, 0, -0.04, 0.05);
-  for (const s of [-1, 1]) {
-    rb(g, 0.34, 0.42, 0.06, 'walnut', s * 0.19, 0.1, 0.3, 0.03);
-    sph(g, 0.04, brass(), s * 0.06, 0.34, 0.35);
+  // K1 22 DEC: the stand is stone on all four sides (big proud blocks), so the trough is a trough from behind too.
+  rb(g, 0.8, 0.66, 0.68, 'oak', 0, 0, -0.04, 0.03);
+  for (const s of [-1, 1]) for (let r = 0; r < 3; r++) {
+    const a = r % 2 ? 0.3 : 0.44;
+    const y = 0.02 + r * 0.22;
+    for (const [k, cx, len] of [[0, -0.42 + a / 2, a - 0.03], [1, a / 2, 0.84 - a - 0.03]] as const)
+      bx(g, len, 0.19, 0.05, (r + k) % 2 ? 'sand' : 'tan', cx, y, -0.04 + s * 0.345, 0);
+    bx(g, 0.05, 0.19, 0.6, r % 2 ? 'sand' : 'tan', s * 0.405, y, -0.04, 0);
   }
-  rb(g, 0.92, 0.1, 0.8, 'walnut', 0, 0.58, -0.04, 0.03);
   rb(g, 0.88, 0.12, 0.76, 'sand', 0, 0.68, -0.04, 0.04);
   for (const z of [-0.36, 0.28]) rb(g, 0.88, 0.12, 0.12, 'sand', 0, 0.78, z, 0.04);
   for (const s of [-1, 1]) rb(g, 0.12, 0.12, 0.6, 'sand', s * 0.38, 0.78, -0.04, 0.04);
