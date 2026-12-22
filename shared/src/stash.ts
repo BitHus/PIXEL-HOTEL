@@ -7,6 +7,8 @@
 //   An order only counts a plate as spoken for (stashStockFor), it does not take it; the stove still cooks into the bag.
 // - SERVING A DISH: the avatar walks to the stash piece (stashStop) and takes one plate onto the tray (tavern.ts pourOrder). If the stash ran
 //   empty meanwhile the order stays open and the result says empty.
+// - THE FOOD COUNTER (THE TAVERN LOOP, owner 22 Dec; FurnitureType.foodCounter) is a second stash piece that stands ON the bar. It comes before
+//   the hatch everywhere: a dish from the bag goes onto it first, and a plate is taken from it first, by the avatar behind the bar.
 // - A slot whose piece left the tavern gives its plates back to the bag (returnOrphanStash).
 
 import { STASH_CAP, STASH_SLOTS } from './config.ts';
@@ -15,7 +17,7 @@ import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { FOOD_TYPES, isFoodId } from './materials.ts';
 import { forget, remember } from './slotMemo.ts';
-import { spokenFor } from './taps.ts';
+import { pourPoint, spokenFor } from './taps.ts';
 import { defaultMenuEntry, type Guest, type TavernState } from './tavern.ts';
 import type { FurnitureItem, MaterialId, Point } from './types.ts';
 
@@ -28,9 +30,20 @@ export interface StashSlot {
   plates: number;
 }
 
-/** The stash pieces placed in the tavern, in uid order. */
+/** True for a food counter (not a hatch). */
+const isCounter = (i: FurnitureItem): boolean => getFurnitureType(i.typeId).foodCounter === true;
+
+/** The stash pieces placed in the tavern: the food counters first, then the hatches, each in uid order. */
 export function stashPieces(items: readonly FurnitureItem[], roomId: number): FurnitureItem[] {
-  return items.filter((i) => i.roomId === roomId && getFurnitureType(i.typeId).stash === true).sort((a, b) => a.uid - b.uid);
+  return items.filter((i) => i.roomId === roomId && getFurnitureType(i.typeId).stash === true).sort((a, b) => Number(isCounter(b)) - Number(isCounter(a)) || a.uid - b.uid);
+}
+
+/** Where the avatar stands at a stash piece: behind the bar for a food counter on it, else the piece's own stand point (in front of the hatch). */
+export function stashPoint(items: readonly FurnitureItem[], piece: FurnitureItem): Point {
+  const under = piece.onItemUid === null ? undefined : items.find((i) => i.uid === piece.onItemUid);
+  if (under && getFurnitureType(under.typeId).servedFromBehind === true) return pourPoint(under, piece);
+  const at = under ?? piece;
+  return standPointFor(at, getFurnitureType(at.typeId));
 }
 
 export function stashSlotOf(stash: readonly StashSlot[], pieceUid: number, slot: number): StashSlot | undefined {
@@ -120,22 +133,28 @@ export function returnOrphanStash(state: GameState, at: number): GameState {
   return next;
 }
 
-/** The slot a plate of a dish is taken from: the first one in piece and slot order that holds one. */
-export function stashFor(stash: readonly StashSlot[], dish: string): StashSlot | undefined {
-  return stash.find((s) => s.dish === dish && s.plates > 0);
+/** The slot a plate of a dish is taken from: the first one in piece and slot order that holds one; `first` = pieces to look at before the others (the food counters). */
+export function stashFor(stash: readonly StashSlot[], dish: string, first: readonly number[] = []): StashSlot | undefined {
+  const holds = stash.filter((s) => s.dish === dish && s.plates > 0);
+  return holds.find((s) => first.includes(s.pieceUid)) ?? holds[0];
+}
+
+/** The food counters of the tavern (uids): served from first. */
+export function counterUids(state: Pick<GameState, 'items' | 'tavern'>): number[] {
+  return stashPieces(state.items, state.tavern.roomId).filter(isCounter).map((i) => i.uid);
 }
 
 /** Where the avatar fetches a plate of a dish: the stand point of the piece holding it; null when no slot holds it or the piece is gone. */
 export function stashStop(state: GameState, dish: string): { slot: StashSlot; piece: FurnitureItem; at: Point } | null {
-  const slot = stashFor(state.tavern.stash, dish);
+  const slot = stashFor(state.tavern.stash, dish, counterUids(state));
   const piece = slot ? pieceOn(state, slot.pieceUid) : undefined;
   if (!slot || !piece) return null;
-  return { slot, piece, at: standPointFor(piece, getFurnitureType(piece.typeId)) };
+  return { slot, piece, at: stashPoint(state.items, piece) };
 }
 
 /** Takes ONE plate of a dish out of the stash (the serve). Null when no slot holds it. `ranDry` = that slot is empty now (the refill toast). */
-export function takePlate(stash: readonly StashSlot[], dish: string): { stash: StashSlot[]; from: StashSlot; ranDry: boolean } | null {
-  const from = stashFor(stash, dish);
+export function takePlate(stash: readonly StashSlot[], dish: string, first: readonly number[] = []): { stash: StashSlot[]; from: StashSlot; ranDry: boolean } | null {
+  const from = stashFor(stash, dish, first);
   if (!from) return null;
   return { stash: setStashSlot(stash, { ...from, plates: from.plates - 1 }), from, ranDry: from.plates === 1 };
 }

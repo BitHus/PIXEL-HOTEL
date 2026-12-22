@@ -153,8 +153,8 @@ describe('orders strip logic', () => {
     expect(chipTitle(meal)).toBe('Tap to serve this dish (at a table)');
     expect(chipVerb(meal, 'Grilled perch')).toBe('Wants Grilled perch: tap here');
     for (const state of ['queued', 'pouring'] as const) {
-      expect(chipTitle({ ...meal, state })).toContain('serving hatch');
-      expect(chipVerb({ ...meal, state }, 'Grilled perch')).toBe('Going to the serving hatch...');
+      expect(chipTitle({ ...meal, state })).toContain('Fetching the dish');
+      expect(chipVerb({ ...meal, state }, 'Grilled perch')).toBe('Fetching the plate...');
     }
     expect(chipTitle({ ...meal, state: 'ready' })).toContain('Plate ready');
     expect(chipVerb({ ...meal, state: 'ready' }, 'Grilled perch')).toBe('Plate ready for the table');

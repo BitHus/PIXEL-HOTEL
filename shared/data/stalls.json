@@ -100,6 +100,7 @@
             "bar",
             "register",
             "tap_stand",
+            "food_counter",
             "brewing_barrel",
             "keg_rack",
             "stove",
@@ -114,12 +115,12 @@
       "fixed": [
         "bar",
         "tap_stand",
+        "food_counter",
         "brewing_barrel",
         "stove",
         "register",
         "prep_table",
-        "keg_rack",
-        "waiting_bench"
+        "keg_rack"
       ],
       "dress": {
         "awning": "tilt",

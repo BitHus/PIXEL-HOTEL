@@ -20,7 +20,7 @@ import { hatchStocked } from './hatchStocked.ts';
 import { catchSupper } from '../game/catchSupper.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
 import { tapFill } from './tapCarry.ts';
-import { carryFill } from './hatchCarry.ts';
+import { plateSpot, carryFill } from './hatchCarry.ts';
 import { servePlate } from './servePlate.ts';
 import { brewFoam } from './brewBubbles.ts';
 import { brewWalk } from './brewWalk.ts';
@@ -598,7 +598,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         await store.refresh();
         if (!here()) return;
         const remaining = store.inv.materials[item] ?? 0;
-        const where = drink ? ' on tap.' : ' in the serving hatch.';
+        const where = drink ? ' on tap.' : ` ${plateSpot(room.items, fill.uid)}.`;
         const result = fill.qty + ' × ' + getMaterialType(item).name + where + (remaining ? ' ' + remaining + ' in bag.' : '');
         if (!ok) return toast('Stock changed. Check the ' + station + ' again.', action);
         const enable = await carryMenuAction(api, item, here, () => store.refresh(), toast);
@@ -965,7 +965,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         break;
       case 'stash_empty':
         emptySaid = true;
-        toast(`No ${getMaterialType(e.item).name} in the hatch. The order waits.`, { label: 'Hatch', run: () => panels.openStash() });
+        toast(`No ${getMaterialType(e.item).name} put out. The order waits.`, { label: 'Hatch', run: () => panels.openStash() });
         void store.refresh();
         break;
       case 'quiet':
@@ -1007,7 +1007,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
                 await store.refresh();
               }
               if (!here()) return;
-              if (ok) toast(`${refill.qty} × ${name} ${tap ? 'on tap' : 'in the serving hatch'}.`);
+              if (ok) toast(`${refill.qty} × ${name} ${tap ? 'on tap' : plateSpot(room.items, e.uid)}.`);
               else toast(`Stock changed. Check the ${tap ? 'taps' : 'hatch'} again.`, open);
             },
           });

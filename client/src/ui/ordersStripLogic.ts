@@ -67,7 +67,7 @@ export function chipTitle(c: ChipAction, refill = false): string {
   if (isFoodId(c.item)) {
     if (c.state === 'ready') return `Plate ready for delivery (${where})`;
     if (c.state === 'waiting') return `Tap to serve this dish (${where})`;
-    return `Fetching the dish from the serving hatch (${where})`;
+    return `Fetching the dish (${where})`;
   }
   if (c.state === 'ready') return c.where === 'bar' ? `A mug is ready: tap to hand it over (${where})` : `A mug is ready: tap to carry it over (${where})`;
   if (c.state === 'pouring') return `Pouring now (${where})`;
@@ -209,7 +209,7 @@ export function chipVerb(c: ChipAction, name: string, visible: readonly ChipActi
   if (c.riddle !== undefined && c.state === 'waiting') return c.usual ? 'The usual: tap here' : 'Guess the order: tap here';
   if (refill) return 'Refill tap';
   // The waiter carries a plate straight to the table after fetching it.
-  if (isFoodId(c.item) && c.state !== 'waiting') return c.state === 'ready' ? 'Plate ready for the table' : 'Going to the serving hatch...';
+  if (isFoodId(c.item) && c.state !== 'waiting') return c.state === 'ready' ? 'Plate ready for the table' : 'Fetching the plate...';
   if (c.state === 'ready') return c.where === 'bar' ? 'Tap here to hand it over' : 'Tap here to carry it over';
   if (c.state === 'pouring') return 'Hold anywhere to pour';
   if (c.state === 'queued') return 'Going to the tap...';

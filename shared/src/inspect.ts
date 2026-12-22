@@ -95,6 +95,7 @@ function pieceUse(t: FurnitureType): string | null {
   if (t.taps) return 'Pours drinks for guests';
   if (t.casks) return 'Ripens drinks into vintage';
   if (t.till) return 'The till: guests pay here';
+  if (t.foodCounter) return 'Stands on the bar: guests are served from it first';
   if (t.stash) return 'Holds plates ready to serve';
   if (t.preps) return 'Prep table: extra dishes beside a stove';
   if (t.servedFromBehind || t.barExtension || t.autotile === 'bar') return 'Bar: you serve from behind it';

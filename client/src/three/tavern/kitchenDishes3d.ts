@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { brewReady, cookReady, type MaterialId, type TavernView } from '@pixel-hotel/shared';
+import { brewReady, cookReady, getFurnitureType, type MaterialId, type TavernView } from '@pixel-hotel/shared';
 import type { RoomView3d } from '../room/roomView.ts';
 import { bakedCarryModel, mergeBaked } from './carryModels3d.ts';
 
@@ -34,6 +34,9 @@ function remove(group: THREE.Group): void {
   for (const mesh of group.children) if (mesh instanceof THREE.Mesh) mesh.geometry.dispose();
 }
 
+/** THE TAVERN LOOP: slot 0..3 of the food counter: two plates on the front step, two on the back step (models/chunky.ts foodCounter). */
+const COUNTER_SPOTS: readonly (readonly [number, number, number])[] = [[-0.22, 0.108, 0.2], [0.22, 0.108, 0.2], [-0.22, 0.348, -0.23], [0.22, 0.348, -0.23]];
+
 type Kitchen = Pick<TavernView, 'brews' | 'cooks' | 'stash' | 'roomId'>;
 type Stations = Pick<RoomView3d, 'items' | 'model'>;
 
@@ -50,7 +53,9 @@ export class KitchenDishes3d {
     const keep = new Set<number>();
     for (const { uid, typeId, roomId } of room.items) {
       const barrel = typeId === 'brewing_barrel';
-      if (roomId !== view.roomId || (!barrel && typeId !== 'stove' && typeId !== 'serving_hatch')) continue;
+      if (roomId !== view.roomId || (!barrel && typeId !== 'stove' && typeId !== 'serving_hatch' && typeId !== 'food_counter')) continue;
+      const counter = getFurnitureType(typeId).foodCounter === true;
+      let slots: number[] = [];
       const stove = typeId === 'stove';
       const food: MaterialId[] = [];
       if (barrel) {
@@ -63,12 +68,13 @@ export class KitchenDishes3d {
         // One sample per filled slot, in the same order as the hatch panel.
         const stock = view.stash.filter(s => s.pieceUid === uid && s.plates > 0).sort((a, b) => a.slot - b.slot);
         for (const s of stock) food.push(s.dish);
+        slots = stock.map(s => s.slot);
       }
       if (!food.length) continue;
       const model = room.model(uid);
       if (!model) continue;
       keep.add(uid);
-      const key = food.join(',');
+      const key = counter ? food.map((f, i) => `${slots[i]}:${f}`).join(',') : food.join(',');
       const prev = this.shown.get(uid);
       if (prev?.key === key && prev.group.parent === model) continue;
       if (prev) remove(prev.group);
@@ -85,6 +91,9 @@ export class KitchenDishes3d {
         } else if (stove) {
           plate.position.set(-0.28, 1.012, 0.15);
           plate.scale.setScalar(1.4);
+        } else if (counter) {
+          plate.position.set(...COUNTER_SPOTS[slots[i]!]!); // a dish keeps its own spot when another one runs out
+          plate.scale.setScalar(0.95);
         } else {
           plate.position.set((i - (food.length - 1) / 2) * pitch, 0.902, 0.12);
           plate.scale.setScalar(Math.min(1.55, pitch * 2.2));

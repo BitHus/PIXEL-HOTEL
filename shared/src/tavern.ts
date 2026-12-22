@@ -28,7 +28,7 @@ import type { Cask } from './casks.ts';
 import type { Cook } from './cooking.ts';
 import type { GuestBarSpot } from './barSpots.ts';
 import type { TrayMug } from './tray.ts';
-import { platesInStash, stashStockFor, stashStop, takePlate, type StashSlot } from './stash.ts';
+import { counterUids, platesInStash, stashStockFor, stashStop, takePlate, type StashSlot } from './stash.ts';
 import { kitchenZone } from './kitchen.ts';
 import { inStaffZone, staffZones } from './npcNav.ts';
 import { behindPoint, footprintRect, getFurnitureType } from './furniture.ts';
@@ -582,7 +582,7 @@ export function pourOrder(state: GameState, pick?: { standUid: number; slot: num
   if (!n) return null;
   if (!isDrinkId(n.item)) {
     // 3e: a dish is fetched from the food stash; an empty stash leaves the order open (like an empty tap).
-    const plate = takePlate(state.tavern.stash, n.item);
+    const plate = takePlate(state.tavern.stash, n.item, counterUids(state));
     if (!plate) return { empty: true, state: withTavern(state, { ...noteNightRanOut(state.tavern, n.item, 'stash'), serveQueue: n.queue.slice(1) }), guestId: n.guestId, item: n.item };
     // 2.7: the last plate of that dish left the stash during a night: the card says it ran out.
     const noted = platesInStash(plate.stash, n.item) <= 0 ? { ...state, tavern: noteNightRanOut(state.tavern, n.item, 'stash') } : state;

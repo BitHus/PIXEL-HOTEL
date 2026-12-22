@@ -11,6 +11,9 @@ import { rankName } from './rank.ts';
 export const STASH_HINT = 'Guests can only order a dish that is in the food stash. Tap a dish in your bag to put it out; tap a slot to take it back. Refill when a slot runs low.';
 export const STASH_EMPTY_TEXT = 'The food stash has none';
 
+/** One line under the hatch while the bar has no food counter: where to get one. */
+export const COUNTER_TIP = 'A food counter on your bar holds 4 more dishes, right where you serve. Hoop & Stave on the castle square sells one.';
+
 export interface StashHooks {
   emptyDish?(pieceUid: number, slot: number, dish: MaterialId): { label: string; run(): void } | undefined;
   putOnMenu?(dish: MaterialId): void;
@@ -31,7 +34,7 @@ export interface HatchTarget {
 
 export interface StashPanel {
   readonly el: HTMLElement;
-  update(pieceUids: readonly number[], stash: readonly StashSlot[], lastLoaded: Readonly<Record<string, MaterialId>> | undefined, materials: Partial<Record<MaterialId, number>>, needs?: readonly { dish: MaterialId; missing: number }[], offMenu?: readonly MaterialId[], target?: HatchTarget): void;
+  update(pieceUids: readonly number[], stash: readonly StashSlot[], lastLoaded: Readonly<Record<string, MaterialId>> | undefined, materials: Partial<Record<MaterialId, number>>, needs?: readonly { dish: MaterialId; missing: number }[], offMenu?: readonly MaterialId[], target?: HatchTarget, counters?: readonly number[]): void;
 }
 
 export function createStashPanel(parent: HTMLElement, hooks: StashHooks): StashPanel {
@@ -41,11 +44,12 @@ export function createStashPanel(parent: HTMLElement, hooks: StashHooks): StashP
   let args: Parameters<StashPanel['update']> = [[], [], undefined, {}];
 
   const draw = (): void => {
-    const [pieces, stash, memo, materials, needs = [], offMenu = [], target] = args;
+    const [pieces, stash, memo, materials, needs = [], offMenu = [], target, counters = []] = args;
     if (pieces.length === 0) {
-      list.replaceChildren(el('div', 'panel-info', 'There is no serving hatch in your tavern. Place one (Bag or Catalog, Tavern) to serve dishes.'));
+      list.replaceChildren(el('div', 'panel-info', 'There is no food counter or serving hatch in your tavern. Place one (Bag or Catalog, Tavern) to serve dishes.'));
       return;
     }
+    shell.title.textContent = counters.length > 0 ? 'Food counter' : 'Serving hatch';
     const v = stashView(pieces, stash, memo, materials);
     const waiting = el('div', 'stash-waiting');
     if (needs.length && hooks.stock) {
@@ -71,7 +75,12 @@ export function createStashPanel(parent: HTMLElement, hooks: StashHooks): StashP
     }
     // The artist's classes: .stash-slots > .stash-slot (+ .empty, .low, .dry) > icon, .stash-name, .stash-count; .stash-bag > .stash-dish.
     const slots = el('div', 'stash-slots');
+    // THE TAVERN LOOP: with a food counter the slots stand under two headings, the counter on the bar first (it is filled and served first).
+    let shelf: boolean | null = null;
     v.slots.forEach((s, i) => {
+      const onBar = counters.includes(s.pieceUid);
+      if (counters.length > 0 && onBar !== shelf) slots.append(el('div', 'catalog-sub stash-shelf', onBar ? 'On the bar' : 'Serving hatch'));
+      shelf = onBar;
       const dish = s.dish ?? s.remembered;
       const label = s.dish ? `${getMaterialType(s.dish).name}` : s.remembered ? `${getMaterialType(s.remembered).name}: empty` : 'Empty';
       const action = !s.dish && s.remembered ? hooks.emptyDish?.(s.pieceUid, s.slot, s.remembered) : undefined;
@@ -100,6 +109,7 @@ export function createStashPanel(parent: HTMLElement, hooks: StashHooks): StashP
       bag.append(b);
     }
     list.replaceChildren(helpFold(hooks.emptyDish ? STASH_HINT + ' Tap a recipe in an empty slot to walk back to its stove.' : STASH_HINT), slots, refill, el('div', 'catalog-sub stash-bag-head', 'In your bag'), bag);
+    if (counters.length === 0) list.append(el('div', 'catalog-sub stash-counter-tip', COUNTER_TIP));
     if (hooks.putOnMenu && offMenu.length) {
       const section = el('div', 'stash-waiting stash-off-menu');
       section.append(el('strong', '', 'Off menu'));

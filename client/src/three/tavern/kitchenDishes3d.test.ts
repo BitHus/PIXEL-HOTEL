@@ -86,3 +86,22 @@ it('keeps only stocked dishes on their own hatch, following a move and clearing 
   dishes.clear();
   expect(moved.model().children).toHaveLength(0);
 });
+
+it('stands a dish on its own spot of the food counter: it does not move when another dish runs out', () => {
+  const room = station('food_counter');
+  const dishes = new KitchenDishes3d();
+  const back = { pieceUid: 3, slot: 3, dish: 'grilled_perch' as const, plates: 2 };
+  const box = (stash: (typeof back | { pieceUid: number; slot: number; dish: 'roasted_turnip'; plates: number })[]) => {
+    dishes.sync(room, { roomId: 1, brews: [], cooks: [], stash }, 0);
+    const g = (room.model().children[0]!.children[0] as THREE.Mesh).geometry;
+    g.computeBoundingBox();
+    return g.boundingBox!;
+  };
+  expect(box([{ pieceUid: 3, slot: 0, dish: 'roasted_turnip', plates: 1 }, back]).min.x).toBeLessThan(-0.1);
+  const alone = box([back]);
+  expect(alone.min.x).toBeGreaterThan(0); // slot 3 = right on the back step
+  expect(alone.max.x).toBeLessThan(0.5);
+  expect(alone.min.y).toBeGreaterThan(0.3);
+  expect(alone.max.z).toBeLessThan(0.02);
+  dishes.clear();
+});
