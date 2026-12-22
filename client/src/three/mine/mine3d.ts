@@ -7,9 +7,9 @@
 // and turn. The exit choice and the result use the 2D run screens. No rule here: the run is only drawn and fed inputs.
 import * as THREE from 'three';
 import {
-  ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, MINE_CAVES_ENABLED, MINE_UNLOCK_LEVEL, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, runLadderHint, steerCellChange,
+  ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, MINE_UNLOCK_LEVEL, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, runLadderHint, steerCellChange,
   dungeonNavGrid, type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type Player, type RunResult, type RunUpdate,
-  PICKAXE_COOLDOWN_MS, useTarget, deepBandAt, getBlockType, tallyCount, PALETTE, RANK_COLORS, cartBanksHere, isCartDepth, DIG_DEPTH_MAX,
+  PICKAXE_COOLDOWN_MS, useTarget, deepBandAt, getBlockType, tallyCount, PALETTE, RANK_COLORS, cartBanksHere, DIG_DEPTH_MAX,
   helmGlintCells, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, seamArrivalLine, seamTomorrowLine,
 } from '@pixel-hotel/shared';
 import { gearLine, gearMoment } from './mineGearWords.ts';
@@ -17,14 +17,12 @@ import { chipCount } from './digFeel.ts';
 import { ActionAim, actionLabel } from '../crypt/actionAim.ts';
 import { ActionRing3d } from '../crypt/actionRing3d.ts';
 import { FogMemory } from '../../dungeon/fog.ts';
-import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { containerTitle } from '../../ui/surpriseCardText.ts';
-import { liftPicker } from './mineLift3d.ts';
+import { askMineEntry } from './mineLift3d.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import { flashScreen, showExitChoice, showResume, showRunResult } from '../../ui/runScreens.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { guardianFeedback, ladderHintAfterGuardian } from './mineGuardian.ts';
-import { caveMineDebug } from '../../api/caveDebug.ts';
 import { createCameraRig } from '../core/cameraRig.ts';
 import type { Screen } from '../core/input.ts';
 import { NO_STICK, STICK_STEER_REACH, stickScreenPoint, type StickVec } from '../core/moveMode.ts';
@@ -37,7 +35,7 @@ import { RIM_COOL, RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
 import { floatAbove } from '../people/blocky/heights.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { cellAtPx, diggableCell } from './mineLayout.ts';
-import { aheadDig } from './mineReach.ts';
+import { aheadDig, enemyInReach } from './mineReach.ts';
 import { playSwing, rollSquash, ROLL_ANIM_S } from '../crypt/runFeel3d.ts';
 import { type FeelKind, hitStopS, nextNudge, type Nudge, nudgeOffset, shakeAmp } from '../core/hitFeel.ts';
 import { haptic } from '../core/haptics3d.ts';
@@ -48,8 +46,7 @@ import { createFightButtons3d } from '../crypt/fightButtons3d.ts';
 import { RenderClock, TickTrail, TickTrails } from '../crypt/tickTrail.ts';
 import { HitLabel } from '../blocks/hitLabel.ts';
 import { createMineHud3d } from './mineHud3d.ts';
-import { MINE_FINDS_LINE } from '../crypt/entryLines.ts';
-import { tripCard, tripEntryLine, type TripCard } from '../core/tripCard3d.ts';
+import { tripCard, type TripCard } from '../core/tripCard3d.ts';
 import { mineBlockLook } from './mineLooks.ts';
 import { MineMap3d } from './mineMap3d.ts';
 import { mineBandAt } from './mineBand.ts';
@@ -118,8 +115,6 @@ export interface Mine3dHooks {
   sfx?(name: 'punch' | 'break' | 'coins'): void;
   /** MINE CAVES (B5 block voices): a node hit or broken, in the voice of its material (audio3d.block); progress 0..1 = hits done / hardness. */
   block?(kind: 'hit' | 'break', id: string, progress: number): void;
-  /** CONTROLS BY PLACE: the big action button digs the block ahead when no enemy is in reach. */
-  placeControls?(): boolean;
   /** TWO THUMBS (?controls=thumbs): the scheme is on for this press (a finger): floor = ping, far block / enemy = red ping + Too far, never a walk. */
   thumbs?(): boolean;
   /** TWO THUMBS: the cell ping (core/tapPing3d.ts); far = red with a shake. */
@@ -201,7 +196,8 @@ export function setupMine3d(h: Mine3dHooks) {
         if (useTarget(r)) return input({ t: 'use' });
       }
       // CONTROLS BY PLACE: with no enemy in reach the action button DIGS the block ahead (hold repeats on the pickaxe beat).
-      if (r && (h.placeControls?.() || thumbs) && !r.enemies.some((e) => e.hp > 0 && Math.hypot(e.x - r.player.x, e.y - r.player.y) <= ATTACK_AUTO_REACH)) {
+      // M2: in every move mode, because the button shows the pickaxe then.
+      if (r && !enemyInReach(r)) {
         const cell = aheadDig(r, fog.seen, r.player, thumbs ? aim.facing : aimDir);
         if (cell === null) {
           if (clockS - noTargetAt > 1.5) toast('Nothing to dig ahead.');
@@ -864,14 +860,6 @@ export function setupMine3d(h: Mine3dHooks) {
     }
   }
 
-  /** M5 ORE CART: the entry card names the cart depths (empty when switched off). */
-  function cartLine(): string {
-    const at = Array.from({ length: DIG_DEPTH_MAX }, (_, i) => i + 1).filter((d) => isCartDepth(d, DIG_DEPTH_MAX));
-    if (at.length === 0) return '';
-    const list = at.length === 1 ? String(at[0]) : `${at.slice(0, -1).join(', ')} or ${at[at.length - 1]}`;
-    return ` Going down from depth ${list}, the ore cart sends your bag up safe.`;
-  }
-
   function checkStatus(): void {
     const r = run;
     if (!r || halted || r.status !== 'exit_choice') return;
@@ -984,15 +972,10 @@ export function setupMine3d(h: Mine3dHooks) {
       if (active) return;
       const p = await api.getPlayer();
       if (p.level < MINE_UNLOCK_LEVEL) return toast(`The mine opens at level ${MINE_UNLOCK_LEVEL}.`);
-      const detail = MINE_CAVES_ENABLED || caveMineDebug() // MINE CAVES slice 3: caves are the mine now
-        ? 'Free. Break rocks for ore. Tap again just as the pick comes back up: a timed tap hits plain rock twice. The ladder down hides under one of the rocks: look for the glint, and follow the arrow if you are lost. Mind the cracking floor and hissing gas, and tap Climb out any time to leave with everything.' + cartLine()
-        : 'Free. Dig through the rock with your pickaxe: tap a block, or hold to keep digging. Find the glowing portal to go deeper, mind the cracking floor, and tap Climb out any time to leave with everything.';
-      // MINE LIFT (slice 4): a free start at depth 4 or 7 once reached; "Deepest: N" always.
-      const lift = liftPicker(p);
-      const aim = tripEntryLine(p, 'mine');
       if (await needsTool({ api, toast, afterTake: () => void askEnter() }, 'pickaxe')) return; // TOOLS 21 DEC: the free pickaxe first ('Take it'), then this question
-      if (!(await confirmBuy(h.ui, { name: 'The mine', detail: `${detail} ${MINE_FINDS_LINE}${aim ? ` ${aim}` : ''}`, price: null, yes: 'Enter', extra: lift.el }))) return;
-      const r = await api.mineStart(lift.depth());
+      const depth = await askMineEntry(h.ui, p);
+      if (depth === null) return;
+      const r = await api.mineStart(depth);
       if (!r) return toast('The mine cannot be entered now.');
       await enter(r, false);
     },
@@ -1157,7 +1140,8 @@ export function setupMine3d(h: Mine3dHooks) {
       aim.track(disp, steerer.dir ?? (stickAim ? aimDir : null));
       const live = thumbsOn && r.status === 'active';
       const meaning = live ? actionLabel(r, aheadDig(r, fog.seen, r.player, aim.facing) !== null) : null;
-      fight.meaning(meaning);
+      // M2: the disc shows what it does: the pickaxe, or the sword while an enemy is in reach.
+      fight.meaning(meaning ?? (enemyInReach(r) ? 'attack' : 'dig'));
       const atLadder = meaning === 'down' || meaning === 'exit';
       if (atLadder && !downSaid) toast(meaning === 'exit' ? 'Tap Exit to choose whether to leave with your bag.' : cartBanksHere(r) ? 'The ladder: tap Down to climb deeper. Your bag rides up in the ore cart.' : 'The ladder: tap Down to climb deeper.');
       downSaid = atLadder;

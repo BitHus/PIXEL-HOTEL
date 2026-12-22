@@ -2,7 +2,7 @@
 // edge (runPortalHint: shows within the hint radius or after the pity time, stronger and pulsing the nearer the portal is), a rope-up
 // progress line, the 2D run bar (ui/runBar.ts: bag, gems) and the potion + ROPE UP (its Leave) as corner discs. Buttons only call hooks.
 import './mine3d.css';
-import { blockAt, cartLabel, getMaterialType, getMineBlock, hollowLabel, mineDepthLook, seamLabel, tallyLabel, type DungeonRun, type PortalHint } from '@pixel-hotel/shared';
+import { blockAt, getMaterialType, getMineBlock, mineDepthLook, type DungeonRun, type PortalHint } from '@pixel-hotel/shared';
 import { entryTrail, litTrail } from './entryTrail.ts';
 import { Vector3 } from 'three';
 import { el } from '../../ui/dom.ts';
@@ -14,7 +14,7 @@ import type { CameraRig } from '../core/cameraRig.ts';
 import { createRunBar } from '../../ui/runBar.ts';
 import { dockRunButtons, emptyRunButtons, oneRunMoney } from '../core/runCorner3d.ts';
 import { runTopLane } from '../core/runTopLane3d.ts';
-import { runTopFold } from '../core/runTopFold3d.ts';
+import { depthTitle, floorLines, showHp } from './mineHudLines.ts';
 
 export interface MineHud3d {
   show(on: boolean): void;
@@ -35,11 +35,21 @@ export interface MineHud3d {
 
 export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): void; say?(text: string): void }): MineHud3d {
   const top = el('div', 'mine3d-top');
-  const depth = el('div', 'mine3d-depth');
-  // CALM PLACES 20 DEC: the depth's name stays; its counts (veins, seam, cart) and the trip goal fold after a while (core/runTopFold3d.ts).
+  // M2 22 DEC: ONE line on the screen (the depth and its name); a tap opens the card with the goal, the ore pair and the floor's counts.
+  // It never opens by itself, and a new floor closes it.
+  const depth = el('button', 'mine3d-depth');
+  depth.type = 'button';
   const depthName = el('span', 'mine3d-depth-name');
-  const depthMore = el('span', 'run3d-extra');
-  depth.append(depthName, depthMore);
+  depth.append(depthName, el('span', 'mine3d-chevron'));
+  const more = el('div', 'ui-panel mine3d-more');
+  const counts = el('div', 'mine3d-counts');
+  const unfold = (on: boolean): void => {
+    more.hidden = !on;
+    top.classList.toggle('open', on);
+    depth.setAttribute('aria-expanded', String(on));
+    depth.title = on ? 'Close' : 'Goal and what is on this floor';
+  };
+  depth.addEventListener('click', () => unfold(!!more.hidden));
   const hpBar = el('div', 'mine3d-hp');
   const hpFill = el('div', 'mine3d-hp-fill');
   const hpText = el('span', 'mine3d-hp-text');
@@ -48,7 +58,7 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
   const ropeFill = el('div', 'mine3d-rope-fill');
   ropeBar.append(ropeFill, el('span', 'mine3d-rope-text', 'Climbing out... stand still'));
   ropeBar.hidden = true;
-  const tripLine = el('div', 'mine3d-depth run3d-trip run3d-extra');
+  const tripLine = el('div', 'mine3d-trip');
   tripLine.hidden = true;
   const pairLine = el('div', 'mine3d-pair');
   pairLine.hidden = true;
@@ -160,7 +170,7 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     }
     pairLine.append(trace);
   }
-  const entry = el('button', 'mine3d-entry', 'Entry');
+  const entry = el('button', 'mine3d-entry', 'Way back');
   entry.type = 'button';
   entry.hidden = true;
   entry.title = 'Trace the floor entrance. Climb out works anywhere.';
@@ -173,12 +183,16 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     trailKey = '';
     entry.hidden = true;
     entry.setAttribute('aria-pressed', 'false');
+    more.append(entry);
     resetTrace();
   }
   entry.onclick = () => {
     if (returning) return stopTrail();
     returning = true;
     entry.setAttribute('aria-pressed', 'true');
+    // On the way back the button stands under the line (its steps count down, a tap stops it), the card is closed.
+    top.append(entry);
+    unfold(false);
     resetTrace();
     pairText.textContent = fallback;
     bearing.hidden = true;
@@ -191,7 +205,7 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
       const spawn = blockAt(run.map.spawn);
       const hidden = !seen.has(spawn.r * run.map.cols + spawn.c) || Math.abs(here.c - spawn.c) + Math.abs(here.r - spawn.r) < 3;
       if (entry.hidden !== hidden) entry.hidden = hidden;
-      if (entry.textContent !== 'Entry') entry.textContent = 'Entry';
+      if (entry.textContent !== 'Way back') entry.textContent = 'Way back';
       return false;
     }
     // Floor changes reset the HUD. Replan on a step, fresh light, digging or a hazard change.
@@ -205,12 +219,14 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
       stopTrail();
       return false;
     }
-    const label = 'Entry (' + trail.length + ') \u00d7';
+    const label = 'Way back (' + trail.length + ') \u00d7';
     if (entry.textContent !== label) entry.textContent = label;
     drawTrace(run, rig, litTrail(trail, lit, marks.length), trail.at(-1));
     return true;
   }
-  top.append(depth, tripLine, pairLine, hpBar, entry, ropeBar);
+  more.append(tripLine, pairLine, counts, entry);
+  top.append(depth, hpBar, ropeBar, more);
+  unfold(false);
   const arrow = el('div', 'mine3d-arrow');
   arrow.hidden = true;
   arrow.title = 'The portal is this way';
@@ -235,35 +251,27 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
   ui.append(top, arrow, veil);
   // FIXLIST CX-8: a run toast sits under the top column (Goal line), never over it.
   runTopLane(ui, top);
-  const fold = runTopFold(top, depthName);
   top.hidden = true;
   let deepestEver = 1;
   let shownFloor = 1;
   let veilTimer = 0;
-  /** MINE FLOOR TALLY: this floor's 'veins n/m' (null = no tally), on the depth line. */
-  let tally: string | null = null;
-  /** M5 ORE CART: 'ore cart here' / 'cart at depth N' (null = none ahead), on the depth line. */
-  let cart: string | null = null;
-  /** BIG-MINE-1: today's seam ('iron seam 3/9' on its floor, 'seam at depth N' above it while no cart word shows). */
-  let seam: string | null = null;
-  // MINE 10 Dec: "Deepest" only when it says something (deeper than here), so the line stays short on a phone.
+  let last: DungeonRun | null = null;
+  let countsKey = '';
   const depthText = (): void => {
-    // D4 L1: each depth's own name (shared/data/mineDepths.json).
-    const name = mineDepthLook(shownFloor).name;
-    // CAVES LOOK 22 DEC (R21-LOOK-W10): the title is the depth and its name only; 'Deepest' folds with the counts (the lift card has it too).
-    const line = `Depth ${shownFloor}: ${name}`;
-    const more = [deepestEver > shownFloor ? `Deepest: ${deepestEver}` : null, tally, seam?.startsWith('seam at') && cart ? null : seam, cart].filter(Boolean).join(' · ');
+    const line = depthTitle(shownFloor);
     if (depthName.textContent !== line) depthName.textContent = line;
-    const moreText = more ? ` · ${more}` : '';
-    if (depthMore.textContent !== moreText) depthMore.textContent = moreText;
-    fold.note([more, tripLine.hidden ? '' : tripLine.textContent].filter(Boolean).join('|'));
+    const lines = last ? floorLines(last, deepestEver) : [];
+    const key = lines.join('|');
+    if (key === countsKey) return;
+    countsKey = key;
+    counts.replaceChildren(...lines.map((t) => el('div', '', t)));
   };
 
   return {
     show(on) {
       top.hidden = !on;
       bar.setHidden(!on);
-      if (on) fold.wake();
+      if (on) unfold(false);
       if (!on) { arrow.hidden = true; stopTrail(); }
       document.body.classList.toggle('in-mine3d', on);
     },
@@ -321,9 +329,9 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
       refreshPair(run);
       const p = run.player;
       shownFloor = run.floor;
-      tally = hollowLabel(run.dig) ?? tallyLabel(run.dig); // BIG-MINE-1: the hollow counts its lanterns instead
-      seam = seamLabel(run);
-      cart = cartLabel(run);
+      last = run;
+      hpBar.hidden = !showHp(run);
+      bar.el.classList.toggle('no-money', run.bag.gold + run.bag.gems <= 0);
       depthText();
       arrow.title = run.dig?.cave ? 'The ladder down is this way' : 'The portal is this way';
       hpFill.style.width = `${Math.max(0, Math.min(1, p.hp / p.maxHp)) * 100}%`;
@@ -361,13 +369,12 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     trip(text) {
       tripLine.hidden = !text;
       tripLine.textContent = text ?? '';
-      depthText();
     },
     descend(n) {
       const record = n > deepestEver;
       if (record) deepestEver = n;
       depthText();
-      fold.wake();
+      unfold(false);
       // D4 L1: the depth's name under its number (and the record line after it).
       veilText.textContent = `Depth ${n}`;
       veilSub.textContent = record ? `${mineDepthLook(n).name} · Deeper than ever before` : mineDepthLook(n).name;
