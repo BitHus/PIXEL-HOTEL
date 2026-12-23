@@ -4,6 +4,9 @@ import { getClothing, PALETTE_NAMES, rampFor, UNDERCLOTHES, wornSet, type Avatar
 
 export type Ramp4 = readonly [PaletteName, PaletteName, PaletteName, PaletteName];
 
+/** The colours of one dyed NPC piece: main, trim and (straw hat band, feather) an accent. */
+export type Dye = readonly [PaletteName, PaletteName, PaletteName?];
+
 /** A held item drawn in the right hand (the tray is the own avatar's, see ownAvatar.ts). */
 export const HELD_IDS = ['mug', 'plate', 'lute', 'pickaxe', 'axe', 'shovel', 'rod', 'sword', 'lantern', 'broom', 'ladle', 'can', 'helmet', 'knitting', 'bucket', 'bucket_full', 'fight_sword', 'fight_sword_copper', 'fight_sword_iron', 'fight_sword_mithril'] as const;
 export type HeldId = (typeof HELD_IDS)[number];
@@ -20,6 +23,9 @@ export interface Look {
   shoes: Ramp4;
   hat?: string;
   outer?: string;
+  /** VISITORS 23 DEC, NPCs only: this piece dyed (main, trim, optional accent) instead of its icon colours. A player's piece never has it. */
+  hatDye?: Dye;
+  outerDye?: Dye;
   /** EI-R2 new slots (clothing ids): back, LEFT hand, face, a shoe piece (shoesStyle; `shoes` above stays the boot colour ramp). */
   back?: string;
   hand?: string;
@@ -89,5 +95,5 @@ export function fixedColors(id: string, fallback: [PaletteName, PaletteName]): [
 
 /** A stable cache key of a look (identical looks share one baked geometry). */
 export function lookKey(l: Look): string {
-  return [l.skin.join('.'), l.hair.join('.'), l.hairStyle, l.top, l.topColor.join('.'), l.bottoms, l.legsColor.join('.'), l.shoes.join('.'), l.hat ?? '', l.outer ?? '', l.apron ? 'A' : '', l.back ?? '', l.hand ?? '', l.face ?? '', l.shoesStyle ?? '', l.setColor ?? ''].join('|');
+  return [l.skin.join('.'), l.hair.join('.'), l.hairStyle, l.top, l.topColor.join('.'), l.bottoms, l.legsColor.join('.'), l.shoes.join('.'), l.hat ?? '', l.outer ?? '', l.apron ? 'A' : '', l.back ?? '', l.hand ?? '', l.face ?? '', l.shoesStyle ?? '', l.setColor ?? '', l.hatDye?.join('.') ?? '', l.outerDye?.join('.') ?? ''].join('|');
 }

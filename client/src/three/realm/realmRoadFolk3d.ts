@@ -17,7 +17,7 @@ import { activeQuality } from '../core/qualityStage3d.ts';
 import type { QualityTier } from '../core/quality3d.ts';
 import { U } from '../kit.ts';
 import { BLOCKY } from '../people/blocky/proportions.ts';
-import { guestLook3d } from '../people/guestDress3d.ts';
+import { guestLook3d, guestWinter } from '../people/guestDress3d.ts';
 import { ramp4 } from '../people/look3d.ts';
 import { roleLook } from '../people/roles3d.ts';
 import { createTownBubbles, type TownBubbles } from '../square/townBubbles3d.ts';
@@ -40,12 +40,12 @@ const SNAP = 1.5;
 /** The looks of the two road folk (existing pieces only): the carter in a wool cap and a clay jerkin, the angler = the fisher role with its rod. */
 export function roadFolkLook(kind: RoadFolkKind): Look {
   if (kind === 'angler') return roleLook('fisher');
-  return { ...roleLook('farmer'), top: 'jerkin', topColor: ramp4('clay'), bottoms: 'trousers', legsColor: ramp4('walnut'), hat: 'wool_cap' };
+  return { ...roleLook('farmer'), top: 'jerkin', topColor: ramp4('clay'), bottoms: 'trousers', legsColor: ramp4('walnut'), hat: 'wool_cap', hatDye: ['navy', 'cream'] };
 }
 
-/** The box figure's colours of a look: the mid tone of each ramp; a hat is the top's deep tone (role hats have their own colours: close enough far away). */
+/** The box figure's colours of a look: the mid tone of each ramp; a dyed hat its main colour, any other the top's deep tone (close enough far away). */
 export function boxLookOf(L: Look): BoxFigureLook {
-  return { skin: L.skin[1], top: L.topColor[1], legs: L.legsColor[1], shoes: L.shoes[1], hat: L.hat ? L.topColor[2] : null };
+  return { skin: L.skin[1], top: L.topColor[1], legs: L.legsColor[1], shoes: L.shoes[1], hat: L.hat ? (L.hatDye?.[0] ?? L.topColor[2]) : null };
 }
 
 /** What the road reads of a tavern view (read-only): the sign, the timer, the places the rule could still fill while you are out. */
@@ -205,7 +205,7 @@ export class RealmRoadFolk3d {
     const figs: Fig[] = [];
     for (const k of walkers) {
       const key = `w:${k.id}`;
-      const l = this.lookOf(key, () => guestLook3d(guestLook(k.id)));
+      const l = this.lookOf(key, () => guestLook3d(guestLook(k.id), guestWinter()));
       if (!this.seen.has(key)) this.seen.set(key, now);
       const grow = still ? 1 : Math.min(1, (now - this.seen.get(key)!) / ROAD_APPEAR_MS);
       figs.push({ key, kind: 'walker', x: k.x, y: k.y, z: k.z, yaw: k.yaw, dist: k.dist, walking: k.walking, look: l.look, box: l.box, seed: Math.abs(k.id), grow, shown: true, d: 0 });

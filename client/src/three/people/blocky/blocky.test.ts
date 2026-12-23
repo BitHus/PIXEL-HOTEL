@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { CLOTHING, guestLook, PALETTE } from '@pixel-hotel/shared';
 import { lookOf, type Look } from '../look3d.ts';
 import { guestLook3d } from '../guestDress3d.ts';
+import { townLook3d } from '../../square/townDress3d.ts';
 import { ROLES, ROLE_ONLY, roleLook } from '../roles3d.ts';
 import { BONE_INDEX, BONES } from '../rig3d.ts';
 import { faceFor, JOINTS, poseFor } from '../pose3d.ts';
@@ -126,6 +127,7 @@ describe('blocky avatar', () => {
     // EI-A1: the heaviest PLAYER mix has the player cap; every dressed guest stays under the guest cap.
     expect(max, at).toBeLessThan(BLOCKY_PLAYER_MAX_TRIS);
     for (let i = 0; i < 120; i++) for (const winter of [false, true]) expect(tris(guestLook3d(guestLook(i), winter)), `guest ${i}`).toBeLessThan(BLOCKY_MAX_TRIS);
+    for (let i = 0; i < 120; i++) for (const winter of [false, true]) expect(tris(townLook3d(guestLook(i), i, winter)), `town ${i}`).toBeLessThan(BLOCKY_MAX_TRIS);
   });
 
   it('uses only Endesga 32 vertex colours and shares one geometry per look', () => {

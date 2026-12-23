@@ -1,12 +1,14 @@
 // DOLL POLISH r3: guests get the whole doll wardrobe, never a clashing colour pair, the same look every time; hats never
 // leave a doll bald (a fringe under the brim), crowns of flowers sit on the full hair.
 import { describe, expect, it } from 'vitest';
-import { CLOTHING, guestLook, PALETTE_NAMES, type AvatarLook } from '@pixel-hotel/shared';
-import { CLASH, colourDistance, dressGuest, GUEST_WARDROBE, guestLook3d, unclash, WINTER_WARDROBE } from './guestDress3d.ts';
+import { CLOTHING, guestLook, PALETTE_NAMES, REGULARS, regularLook, type AvatarLook } from '@pixel-hotel/shared';
+import { CLASH, colourDistance, dressGuest, GUEST_WARDROBE, guestLook3d, guestWinter, HAT_DYES, OUTER_DYES, unclash, WINTER_GUEST_SHARE, WINTER_WARDROBE } from './guestDress3d.ts';
 import { BlockyBuilder } from './blocky/builder.ts';
 import { buildBlocky, blockyPartsMissing } from './blocky/figure.ts';
 import { HATS } from './blocky/hats.ts';
-import { lookOf } from './look3d.ts';
+import { fixedColors, lookOf } from './look3d.ts';
+import { townLook3d } from '../square/townDress3d.ts';
+import { guestLook3dOf } from '../tavern/regularLook3d.ts';
 
 const n = (i: number): (typeof PALETTE_NAMES)[number] => PALETTE_NAMES[i]!;
 const pi = (name: string): number => PALETTE_NAMES.indexOf(name as (typeof PALETTE_NAMES)[number]);
@@ -29,7 +31,7 @@ describe('guest dress (3D)', () => {
     }
   });
 
-  it('winter wardrobe ids are real pieces; the season dresses about 40% warmly and only changes those guests', () => {
+  it('winter wardrobe ids are real pieces; the season dresses its share warmly and only changes those guests', () => {
     for (const [slot, ids] of Object.entries(WINTER_WARDROBE)) for (const id of ids) expect(CLOTHING.find((c) => c.id === id)?.slot, id).toBe(slot);
     let warm = 0;
     for (let i = 0; i < 200; i++) {
@@ -41,8 +43,8 @@ describe('guest dress (3D)', () => {
       }
       expect(blockyPartsMissing(guestLook3d(guestLook(i), true))).toEqual([]);
     }
-    expect(warm).toBeGreaterThan(40);
-    expect(warm).toBeLessThan(120);
+    expect(warm / 200).toBeGreaterThan(WINTER_GUEST_SHARE - 0.12);
+    expect(warm / 200).toBeLessThan(WINTER_GUEST_SHARE + 0.12);
   });
 
   it('is stable for the same look and builds every part', () => {
@@ -105,5 +107,61 @@ describe('hats on dolls (r3)', () => {
     expect(pieces('flower_crown')).toBeGreaterThan(bare);
     expect(pieces('circlet')).toBeGreaterThan(bare);
     expect(HATS.hood_coif!.hides).toBe('all');
+  });
+});
+
+describe('VISITORS 23 DEC: a crowd, not copies', () => {
+  const hatKey = (l: ReturnType<typeof lookOf>): string => `${l.hat ?? '-'}:${l.hatDye?.join('.') ?? ''}`;
+  const crowds = (winter: boolean) => Array.from({ length: 60 }, (_, c) => {
+    const out: ReturnType<typeof lookOf>[] = [];
+    for (let i = 0; i < 10; i++) out.push(townLook3d(guestLook(1000 + c * 977 + i * 131), c * 977 + i * 131, winter, out));
+    return out;
+  });
+
+  it('in a town crowd of ten no hat (kind + colour) shows more than three times, and nearly all outfits differ', () => {
+    for (const winter of [false, true]) for (const crowd of crowds(winter)) {
+      const n = new Map<string, number>();
+      for (const l of crowd) n.set(hatKey(l), (n.get(hatKey(l)) ?? 0) + 1);
+      if (n.size < 7) throw new Error([...n].join(' ; '));
+      expect(Math.max(...n.values())).toBeLessThanOrEqual(3);
+      expect(n.size).toBeGreaterThanOrEqual(7);
+      expect(new Set(crowd.map((l) => `${hatKey(l)}|${l.top}|${l.topColor[1]}`)).size).toBeGreaterThanOrEqual(9);
+    }
+  });
+
+  it('nobody in the crowd wears a hat or scarf in its own icon colours: those belong to the regulars and the player', () => {
+    for (const [id, dyes] of [...Object.entries(HAT_DYES), ...Object.entries(OUTER_DYES)]) {
+      const own = fixedColors(id, ['ink', 'ink']);
+      for (const d of dyes) expect(`${d[0]}.${d[1]}.${d[2] ?? ''}`, id).not.toBe(`${own[0]}.${own[1]}.`);
+    }
+    // Every wardrobe hat has dyes, so a new one cannot bring the copies back.
+    for (const hat of [...GUEST_WARDROBE.hat, ...WINTER_WARDROBE.hat]) expect(HAT_DYES[hat]?.length, hat).toBeGreaterThanOrEqual(3);
+  });
+
+  it('one person always wears the same, and a dyed look builds as many pieces as the plain one', () => {
+    for (let i = 0; i < 80; i++) {
+      const l = townLook3d(guestLook(i), i, true);
+      expect(townLook3d(guestLook(i), i, true)).toEqual(l);
+      const count = (x: typeof l): number => { const f = new BlockyBuilder(); buildBlocky(f, x); return f.pieces.length; };
+      const { hatDye: _h, outerDye: _o, ...plain } = l;
+      expect(count(l)).toBe(count(plain));
+    }
+  });
+
+  it('a regular keeps the own hat, top and colours; in winter only a scarf is added', () => {
+    for (const r of REGULARS.filter((x) => x.look)) {
+      const own = regularLook(r);
+      const g = { look: own, regular: r.id };
+      expect(guestLook3dOf(g, false)).toEqual(lookOf(own));
+      const { outer, outerDye: _d, ...cold } = guestLook3dOf(g, true);
+      const { outer: was, ...plain } = lookOf(own);
+      expect(cold).toEqual(plain);
+      expect(outer).toBe(was && was !== 'belt' ? was : 'long_scarf');
+    }
+  });
+
+  it('winter follows the season dates', () => {
+    expect(guestWinter(Date.UTC(2026, 11, 23))).toBe(true);
+    expect(guestWinter(Date.UTC(2026, 6, 1))).toBe(false);
   });
 });

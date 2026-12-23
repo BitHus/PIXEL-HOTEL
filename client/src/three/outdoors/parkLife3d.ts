@@ -9,6 +9,8 @@ import { Character } from '../character.ts';
 import { hex, U } from '../kit.ts';
 import { cullDolls } from '../square/squareQuadrants.ts';
 import { createTownBubbles } from '../square/townBubbles3d.ts';
+import { guestWinter } from '../people/guestDress3d.ts';
+import type { Look } from '../people/look3d.ts';
 import { townLook3d } from '../square/townDress3d.ts';
 import { DUCK_FEED_S, DUCK_SWIM_SPEED, duckAt, duckPaddle, duckPlace, duckShore, DUCKS, PARK_FOLK, PARK_FOLK_SPEED, parkFirstLeg, parkHash, parkLeg, parkShoreBlockers, type Cell2, type ParkLeg, type ParkLegKind } from './parkLife.ts';
 import { PARK_SEAT_Y, parkPlan, type ParkSeat, type ParkSpot } from './parkPlan.ts';
@@ -234,10 +236,14 @@ export function createParkLife(room: Room, day: number, opts: ParkLifeOpts = {})
     const free = owner.map((o, i) => (o === NOBODY ? i : -1)).filter((i) => i >= 0);
     return free.length ? free[k % free.length]! : -1;
   };
+  const winter = guestWinter();
+  const looks: Look[] = [];
   const folk: Folk[] = Array.from({ length: PARK_FOLK }, (_, who) => {
     const seed = Math.abs(day * 7 + who * 131) % 50_000;
     const speed = PARK_FOLK_SPEED[0] + parkHash(day, who, 5) * (PARK_FOLK_SPEED[1] - PARK_FOLK_SPEED[0]);
-    const c = new Character(townLook3d(guestLook(4000 + seed), seed), px(plan.outside), speed, 700 + who);
+    const look = townLook3d(guestLook(4000 + seed), seed, winter, looks);
+    looks.push(look);
+    const c = new Character(look, px(plan.outside), speed, 700 + who);
     c.root.traverse((o) => void (o.castShadow = false));
     group.add(c.root);
     cullDolls(c.root);

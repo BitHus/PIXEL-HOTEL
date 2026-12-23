@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { guestLook, type Point } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { YAW } from '../core/facing.ts';
-import { guestLook3d } from '../people/guestDress3d.ts';
+import { guestLook3d, guestWinter } from '../people/guestDress3d.ts';
 import type { RoadTavern } from '../realm/roadFolkPlan.ts';
 import { townLook3d } from './townDress3d.ts';
 import { cullDolls } from './squareQuadrants.ts';
@@ -70,9 +70,10 @@ export function createTavernWalk(h: TavernWalkHooks): TavernWalk3d {
       return { from: w, pts, ms: pathMs(pts) };
     })
     .filter((r): r is { from: Point; pts: Point[]; ms: number } => r !== null);
+  const winter = guestWinter(); // the same clothes outside as at the table inside
   const slots: Slot[] = [];
   for (let k = 0; k < TW_OUTSIDE_MAX; k++) {
-    const c = new Character(guestLook3d(guestLook(1 + k)), { ...h.front }, TW_WALK_PX_S, 950 + k);
+    const c = new Character(guestLook3d(guestLook(1 + k), winter), { ...h.front }, TW_WALK_PX_S, 950 + k);
     c.root.traverse((o) => void (o.castShadow = false));
     c.root.visible = false;
     h.group.add(c.root);
@@ -120,7 +121,7 @@ export function createTavernWalk(h: TavernWalkHooks): TavernWalk3d {
     s.id = id;
     s.line = '';
     s.leaver = true;
-    s.c.setLook(guestLook3d(guestLook(id)));
+    s.c.setLook(guestLook3d(guestLook(id), winter));
     s.c.pos = { ...pts[0]! };
     s.c.root.visible = true;
     s.mode = 'out';
@@ -163,7 +164,7 @@ export function createTavernWalk(h: TavernWalkHooks): TavernWalk3d {
         s.line = '';
         s.leaver = false;
         s.skip = go.skipMs;
-        s.c.setLook(guestLook3d(guestLook(id)));
+        s.c.setLook(guestLook3d(guestLook(id), winter));
         s.mode = 'wait';
         s.t = go.delays[k]!;
       });
@@ -178,7 +179,7 @@ export function createTavernWalk(h: TavernWalkHooks): TavernWalk3d {
     s.id = who.look;
     s.way = wayIndex(who.look, routes.length);
     s.line = who.line;
-    s.c.setLook(townLook3d(guestLook(who.look), who.look));
+    s.c.setLook(townLook3d(guestLook(who.look), who.look, winter));
     peekN++;
     peekIn = peekGapMs(h.seed, peekN);
     const pts = peekRoute(s.way);
