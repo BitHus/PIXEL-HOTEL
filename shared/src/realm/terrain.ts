@@ -17,9 +17,14 @@ import {
   REALM_POOL_DIST,
   REALM_POOL_R,
 } from '../config/realm.ts';
-import { cell2, ground2, world2 } from './gen2/world.ts';
+import { cell2, ground2 } from './gen2/world.ts';
+import { worldOf } from './gen4/world.ts';
 import { plateCell, plateChunk, plateGround, platePlots } from './plate.ts';
-import { getCell, isSolid, R_AIR, R_BEDROCK, R_DIRT, R_GRASS, R_LAVA, R_STONE, type RealmCell, type RealmGrid, topSolid } from './grid.ts';
+import { getCell, islandGen, isSolid, R_AIR, R_BEDROCK, R_DIRT, R_GRASS, R_LAVA, R_STONE, type RealmCell, type RealmGrid, topSolid } from './grid.ts';
+
+// GEN 4, the wild worlds: exported here so the rules and the client reach them through the realm index.
+export { type World4, world4, type WorldFind, worldFindOf, worldKindOf, worldOf } from './gen4/world.ts';
+export { WORLD_KINDS, type WorldKind } from './gen4/config.ts';
 
 /** A small seeded rng (mulberry32). */
 export function rngOf(seed: number): () => number {
@@ -84,7 +89,7 @@ function featuresOf(seed: number): Features {
 }
 
 function checkGen(gen: number): void {
-  if (gen !== 1 && gen !== 2 && gen !== 3) throw new Error(`unknown realm generator ${gen}`);
+  if (gen !== 1 && gen !== 3 && !islandGen(gen)) throw new Error(`unknown realm generator ${gen}`);
 }
 
 function inPool(f: Features, x: number, z: number): boolean {
@@ -94,7 +99,7 @@ function inPool(f: Features, x: number, z: number): boolean {
 /** The grass top y of a column (the base stand level is one above). Pool columns report their lava level. */
 export function groundAt(gen: number, seed: number, x: number, z: number): number {
   checkGen(gen);
-  if (gen === 2) return ground2(world2(seed), x, z);
+  if (islandGen(gen)) return ground2(worldOf(gen, seed), x, z);
   if (gen === 3) return plateGround(); // GEN 3: the plate (plate.ts)
   const f = featuresOf(seed);
   if (inPool(f, x, z)) return REALM_GROUND_Y - 1;
@@ -132,7 +137,7 @@ function cellIn(f: Features, top: number, pool: boolean, x: number, y: number, z
 /** The base (untouched) kind of a cell as an index into REALM_BASE_PALETTE. Outside the footprint: air (below y 0 bedrock). */
 export function baseCell(gen: number, seed: number, x: number, y: number, z: number): number {
   checkGen(gen);
-  if (gen === 2) return cell2(world2(seed), x, y, z);
+  if (islandGen(gen)) return cell2(worldOf(gen, seed), x, y, z);
   if (gen === 3) return plateCell(x, y, z);
   if (y < 0) return R_BEDROCK;
   if (x < 0 || z < 0 || x >= REALM_MAX || z >= REALM_MAX || y >= REALM_H) return R_AIR;
@@ -146,8 +151,8 @@ export function makeBaseChunk(gen: number, seed: number, cx: number, cz: number)
   const C = REALM_CHUNK;
   if (gen === 3) return plateChunk(cx, cz);
   const out = new Uint8Array(C * REALM_H * C);
-  if (gen === 2) {
-    const w = world2(seed);
+  if (islandGen(gen)) {
+    const w = worldOf(gen, seed);
     for (let y = 0; y < REALM_H; y++) for (let lz = 0; lz < C; lz++) for (let lx = 0; lx < C; lx++) out[(y * C + lz) * C + lx] = cell2(w, cx * C + lx, y, cz * C + lz);
     return out;
   }
@@ -184,7 +189,8 @@ export function nearLava(g: RealmGrid, x: number, y: number, z: number): boolean
 /** The free stand spot nearest the window's middle that is not hot (the realm's first spawn). */
 export function findSpawn(g: RealmGrid): RealmCell {
   // GEN 3: the search starts at the plate's doorstep (the tavern front is on the north edge, not round the middle).
-  const door = g.gen === 3 ? platePlots().door : null;
+  // GEN 4: at the world's own arrival cell (not the middle).
+  const door = g.gen === 3 ? platePlots().door : g.gen === 4 ? worldOf(4, g.seed).door : null;
   const cx = door ? door.x : g.x0 + Math.floor(g.size / 2);
   const cz = door ? door.z : g.z0 + Math.floor(g.size / 2);
   for (let r = 0; r < g.size; r++)

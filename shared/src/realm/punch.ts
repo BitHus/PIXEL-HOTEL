@@ -4,6 +4,7 @@
 // 'block_break' entry (note "<kind>@realm@x,y,z"; quests count it as today); no gems for terrain (REALM_TERRAIN_GEMS 0) nor placed blocks
 // (K2). With `ground` the materials pop out as realm drops. bedrock, lava and the bottom layer never break; a plant's host waits for the harvest.
 import { ground2, world2 } from './gen2/world.ts';
+import { worldFindOf } from './gen4/world.ts';
 import { BLOCK_HEAL_MS, REALM_AGENT_FINDS, REALM_CINDER_REACH, REALM_BLOCK_DROPS, REALM_TERRAIN_SEEDS } from '../config/blocks.ts';
 import { REALM_TERRAIN_GEMS } from '../config/realm.ts';
 import { blockDrops, hitsNow, type BlockDrops } from '../blocks.ts';
@@ -147,6 +148,9 @@ export function hitRealmBlock(state: GameState, g: RealmGrid, cell: RealmCell, a
     materials.granite = 1;
     materials.granite_seed = 1;
   }
+  // GEN 4: the world's hidden find gives its seed. Once: whatever is placed there later has another kind.
+  const find = worldFindOf(g);
+  if (find && kind === find.kind && cell.x === find.x && cell.y === find.y && cell.z === find.z) materials[find.seed] = (materials[find.seed] ?? 0) + 1;
   terrainSeed(kind, materials, rng, isTerrainKind(kind) ? terrainSpot(g, cell) : undefined);
   const gems = isTerrainKind(kind) ? REALM_TERRAIN_GEMS : 0; // K2: placed blocks never pay; terrain pays nothing in B1 (decision e)
   const counted = firstWildSeed(state, kind, materials, at);

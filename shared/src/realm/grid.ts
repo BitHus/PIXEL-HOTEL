@@ -28,6 +28,10 @@ export const R2_BRICK = 13;
 export const R2_CLAY = 14;
 export const R2_MOSS = 15;
 export const R2_HEATH = 16;
+/** GEN 4 (gen4/world.ts, the wild worlds): the gen 2 base palette plus two terrain kinds for the marsh's old tree. */
+export const REALM_GEN4_KINDS: readonly string[] = ['t:oak_log', 't:hedge_block'];
+export const R4_LOG = 17;
+export const R4_HEDGE = 18;
 /** W6 POND: the realm-only water kind. A FIXED index outside every palette (a palette stops at 255 entries) and never saved: the codec's
  * base (pond.ts pondBaseChunk) holds it, so a diff never names it. kindOf says 'water'. */
 export const R_WATER = 255;
@@ -68,11 +72,19 @@ export interface RealmGrid {
 
 /** The gen 2 base palette: the gen 1 kinds, then REALM_GEN2_KINDS. */
 export const REALM_BASE_PALETTE_2: readonly string[] = [...REALM_BASE_PALETTE, ...REALM_GEN2_KINDS];
+/** The gen 4 base palette: the gen 2 one, then REALM_GEN4_KINDS. */
+export const REALM_BASE_PALETTE_4: readonly string[] = [...REALM_BASE_PALETTE_2, ...REALM_GEN4_KINDS];
+/**
+ * True for the generators that build a whole island-sized World2 (worldOf): gen 2 the HOME island, gen 4 a WILD world. Terrain, codec, trees,
+ * plots and water ask this. What belongs to your own land only (landmarks, lanterns, forage, daily and wild finds, land jobs, the Today card,
+ * naturalLand, granite veins, the first wild seed) keeps asking gen === 2.
+ */
+export const islandGen = (gen: number | undefined): boolean => gen === 2 || gen === 4;
 /** The base palette a generator's terrain uses (a saved realm's palette starts with it). */
-export const basePaletteOf = (gen: number): readonly string[] => (gen === 2 ? REALM_BASE_PALETTE_2 : REALM_BASE_PALETTE);
-/** The footprint (columns along x and z) of a generator: gen 1 the REALM_MAX square, gen 2 the island, gen 3 (the plate) REALM_PLATE_MAX. */
+export const basePaletteOf = (gen: number): readonly string[] => (gen === 4 ? REALM_BASE_PALETTE_4 : gen === 2 ? REALM_BASE_PALETTE_2 : REALM_BASE_PALETTE);
+/** The footprint (columns along x and z) of a generator: gen 1 the REALM_MAX square, gen 2 and 4 the island, gen 3 (the plate) REALM_PLATE_MAX. */
 export const footprintOf = (gen: number): { w: number; d: number } =>
-  gen === 2 ? { w: REALM_ISLAND_W, d: REALM_ISLAND_H } : gen === REALM_GEN_PLATE ? { w: REALM_PLATE_MAX, d: REALM_PLATE_MAX } : { w: REALM_MAX, d: REALM_MAX };
+  islandGen(gen) ? { w: REALM_ISLAND_W, d: REALM_ISLAND_H } : gen === REALM_GEN_PLATE ? { w: REALM_PLATE_MAX, d: REALM_PLATE_MAX } : { w: REALM_MAX, d: REALM_MAX };
 
 /** The playable window of a land of `size` columns, centred in the footprint (default gen 1's REALM_MAX; x1, z1 exclusive). */
 export function realmWindow(size: number, foot: { w: number; d: number } = { w: REALM_MAX, d: REALM_MAX }): { x0: number; z0: number; x1: number; z1: number } {
