@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { POUR_FULL_MS, pourTip, TAP_CAP, applyChange, createNewPlayer, OPENING_BEFORE_22DEC, saveKey, toSaveText, type Rng, type TavernClientEvent } from '@pixel-hotel/shared';
 import { ledgerMaterials } from '../../../shared/src/testState.ts';
+import { withStartTap } from '../../../shared/src/tavernTest.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
 
@@ -19,12 +20,12 @@ function seeded(seed: number): Rng {
 /** A storage holding a new game with these materials in the bag. */
 function storageWith(materials: Record<string, number>) {
   const storage = memoryStorage();
-  const state = applyChange(createNewPlayer(OPENING_BEFORE_22DEC, 1_000_000), { reason: 'debug', materials }, 1_000_000)!;
+  const state = applyChange(withStartTap(createNewPlayer(OPENING_BEFORE_22DEC, 1_000_000)), { reason: 'debug', materials }, 1_000_000)!;
   storage.set(saveKey(), toSaveText({ ...state, playerCreated: true }, 1_000_000));
   return storage;
 }
 
-async function openTavern(seed = 7, storage = memoryStorage(), start = 1_000_000) {
+async function openTavern(seed = 7, storage = storageWith({}), start = 1_000_000) {
   let now = start;
   const { api } = LocalGameAPI.open(storage, () => now, seeded(seed));
   api.barGuests = false;

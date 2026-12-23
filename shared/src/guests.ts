@@ -71,12 +71,13 @@ import {
 } from './config.ts';
 import { canServeSoon } from './serveReady.ts';
 import { firstGuestsPatient, firstRegularDue } from './firstGuests.ts';
+import { stepSecondTable } from './secondTable.ts';
 import { lineCap, lineGivesUp, lineSpots, lineWaitStep, type LineSpot } from './queue.ts';
 import { barSpotFor, barSpotIndex, barSpots, barTopPoint, chooseSpot, freeBarSpots, type BarSpot } from './barSpots.ts';
 import { pourTip } from './pour.ts';
 import type { Bonuses } from './stats.ts';
 import { awayOrdersMaxOf, bonusesOf, guestIntervalScaled, guestPatienceOf, offlineMaxMsOf } from './skillRules.ts';
-import { dawdleMs, rampGuestLimit, isDawdler, openGuests, rampAwayMax, rampGroupMax, rampIntervalBase, rampLearning, rampOpenMax } from './guestRamp.ts';
+import { dawdleMs, rampGuestLimit, isDawdler, openGuests, rampAwayMax, rampClock, rampGroupMax, rampIntervalBase, rampLearning, rampOpenMax } from './guestRamp.ts';
 import { returnTray, takeMug } from './tray.ts';
 import { guestLook, rollGuestKind, rollTolerance } from './guestLook.ts';
 import { kitchenZone } from './kitchen.ts';
@@ -464,10 +465,12 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
   const leave = (c: Guest): Guest => ({ ...c, phase: 'leave', seat: null, seated: false, order: null, waitMs: 0, path: exit(c) });
 
   // The guest timer.
-  let left = s.tavern.nextGuestInMs - dtMs;
   const ramp = rampOf(s);
   const rampOn = w.guestRamp ?? GUEST_RAMP_ENABLED;
   const night = nightActive(s.tavern);
+  // PACE 23 Dec: an empty new tavern (the player here, the sign open) gets its next guest within seconds.
+  const clock = s.tavern.nextGuestInMs;
+  let left = (w.playerHere && s.tavern.closed !== true ? rampClock(clock, ramp, s.tavern.guests.length, rampOn) : clock) - dtMs;
   // GUEST RAMP C (breather): no new group while too many guests have not started eating yet (guestRamp.ts rampOpenMax).
   const openFull = openGuests(s.tavern.guests) >= rampOpenMax(ramp, night, rampOn);
   // Owner 4 Dec: nothing to serve now or soon = nobody comes; the clock waits at 0, so a restock brings ONE group (serveReady.ts).
@@ -480,7 +483,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
     // GUEST RAMP: the clock was waiting at 0: the next guest comes after a short walk-up time, so the square can show them coming.
     left = GUEST_LEAD_MS;
   } else if (left <= 0) {
-    left += nightInterval(s.tavern, guestIntervalScaled(guestIntervalMs(tavernAppeal(w.room, w.items, w.attached, bonusesOf(s.player), gardenAppeal(s.realm)), rampIntervalBase(ramp.renown, rampOn)), bonusesOf(s.player)));
+    left += nightInterval(s.tavern, guestIntervalScaled(guestIntervalMs(tavernAppeal(w.room, w.items, w.attached, bonusesOf(s.player), gardenAppeal(s.realm)), rampIntervalBase(ramp.renown, rampOn, rampLearning(ramp))), bonusesOf(s.player)));
     const here = s.tavern.guests;
     // OA-14: the CLOSED sign: the timer runs, nobody comes.
     const barOn = w.barGuests ?? BAR_GUESTS_ENABLED;
@@ -970,6 +973,12 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
     }
   }
   s = withTavern(s, { guests: out, updatedAt: at });
+  // PACE 23 Dec: the first goal, a second table: asked for and thanked by a guest with a drink (secondTable.ts; no rng).
+  const goal = w.playerHere && rampOn ? stepSecondTable(s, w.items, seats, at) : null;
+  if (goal) {
+    s = goal.state;
+    events.push({ t: 'say', guestId: goal.guestId, text: goal.text });
+  }
   if (changed) events.unshift({ t: 'guests', guests: out });
   // D-TR15: packed house marks and the full-house party (packedHouse.ts; xp only, no money).
   if (PACKED_HOUSE_ENABLED) {

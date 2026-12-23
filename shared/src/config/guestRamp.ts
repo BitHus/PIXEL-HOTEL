@@ -5,12 +5,14 @@
 export const GUEST_RAMP_ENABLED = true;
 /** Guest limit once three guests were served (before that: GUEST_RAMP_FIRST). */
 export const GUEST_RAMP_START = 2;
-/** Guest limit while the tavern is still learning (fewer than FIRST_GUESTS_PATIENT served). */
-export const GUEST_RAMP_FIRST = 1;
+/** Guest limit while the tavern is still learning (fewer than FIRST_GUESTS_PATIENT served). PACE 23 Dec: 1 -> 2, the second walks in while the first drinks
+ *  (the breather GUEST_OPEN_MAX still allows ONE open order at a time). */
+export const GUEST_RAMP_FIRST = 2;
 /** Levels that each add one guest to the limit. */
 export const GUEST_RAMP_LEVELS: readonly number[] = [4, 7, 10];
-/** The base arrival interval by renown rank 0 / 1 / 2+ (ms, divided by the appeal factor like GUEST_BASE_INTERVAL_MS). */
-export const GUEST_RAMP_INTERVAL_MS: readonly number[] = [60_000, 50_000, 45_000];
+/** PACE 23 Dec: rank 0 60 -> 45 s (one guest at a time; rank 1 brings pairs, so it still brings more guests per hour).
+ * The base arrival interval by renown rank 0 / 1 / 2+ (ms, divided by the appeal factor like GUEST_BASE_INTERVAL_MS). */
+export const GUEST_RAMP_INTERVAL_MS: readonly number[] = [45_000, 50_000, 45_000];
 /** The biggest group (alone / pair / three) by renown rank 0 / 1 / 2+. The roll stays ONE roll; the result is clamped. */
 export const GUEST_RAMP_GROUP_MAX: readonly number[] = [1, 2, 3];
 /** The breather: no new group while this many guests have not started eating yet, by rank 0 / 1 / 2 (rank 3+: no limit). */

@@ -4,12 +4,13 @@ import { REFILL_LOW_AT, STASH_CAP, TAP_CAP } from './config.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { createNewPlayer } from './newPlayer.ts';
+import { withStartTap } from './tavernTest.ts';
 import { lowStockMarks, refillStash, refillTaps, stashView, tapNumber } from './refill.ts';
 import { forget, memoKey, recalled, remember } from './slotMemo.ts';
 import { addToStash, stashPieces, takePlate, unloadStash } from './stash.ts';
 import { loadTap, tapStands, unloadTap } from './taps.ts';
 
-const fresh = (): GameState => createNewPlayer(undefined, 0);
+const fresh = (): GameState => withStartTap(createNewPlayer(undefined, 0));
 const give = (s: GameState, m: Record<string, number>): GameState => applyChange(s, { reason: 'debug', materials: m }, 0)!;
 const hatch = (s: GameState) => stashPieces(s.items, s.tavern.roomId)[0]!;
 const stand = (s: GameState) => tapStands(s.items, s.tavern.roomId)[0]!;

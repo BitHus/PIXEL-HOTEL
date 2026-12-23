@@ -4,7 +4,7 @@
 // mugs never reach the bag by themselves). More barrels = more brews at once.
 
 import { guardPanelPress } from './panelPress.ts';
-import { brewCards, brewMs, brewMugsOf, brewReadyInMs, getDrinkType, getMaterialType, canBrewAgain, type Bonuses, type Brew, type BrewCard, type MaterialId } from '@pixel-hotel/shared';
+import { brewCards, brewLengthMs, brewMs, brewMugsOf, brewReadyInMs, getDrinkType, getMaterialType, canBrewAgain, type Bonuses, type Brew, type BrewCard, type MaterialId } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
 import { jumpToRecipe, showRecipeGrid } from './recipeJump.ts';
@@ -22,6 +22,8 @@ export interface BrewingHooks {
   seen?(): SeenMap;
   harvestDrink?(): BrewCard['id'] | undefined;
   skills?(): Bonuses;
+  /** PACE 23 Dec: how long a brew started now takes (the first ones are short); absent = the recipe's time. */
+  timeOf?(drink: BrewCard['id']): number;
   craved?(drink: BrewCard['id']): boolean;
   splicesFound?(): readonly string[];
   ingredientHint?(id: MaterialId): string | null;
@@ -131,7 +133,7 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
     const b = textButton('Brew', () => uid !== null && hooks.start(uid, c.id), c.can ? 'primary' : '');
     b.disabled = !c.can;
     showCropHint(b, warning(d.inputs));
-    row.append(recipeHead(c.id, brewMs(c.id, skills)), info);
+    row.append(recipeHead(c.id, hooks.timeOf?.(c.id) ?? brewMs(c.id, skills)), info);
     if (hooks.splicesFound && gardenInputs(c).length) row.append(gardenFold(c, hooks.splicesFound));
     row.append(b);
     if (!c.can) b.title = shortText(c.inputs); // S-6
@@ -155,7 +157,7 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
       const box = el('div', `panel-info cook-state${left > 0 ? '' : ' ready'}`);
       box.append(el('div', 'catalog-name', `${mugs} mugs of ${d.name}`));
       if (left > 0) {
-        box.append(vesselBar('tankard', (1 - left / brewMs(mine.drink, skills)) * 100, iconBox(materialIconUrl(mine.drink))), el('div', 'catalog-sub', `Brewing: ready in ${cookTimeText(left)}. It brews while the game is closed too.`));
+        box.append(vesselBar('tankard', (1 - left / brewLengthMs(mine, skills)) * 100, iconBox(materialIconUrl(mine.drink))), el('div', 'catalog-sub', `Brewing: ready in ${cookTimeText(left)}. It brews while the game is closed too.`));
       } else {
         box.append(el('div', 'catalog-sub ready-text', 'Ready!'), textButton('Collect', () => uid !== null && hooks.collect(uid), 'primary collect-btn'));
       }

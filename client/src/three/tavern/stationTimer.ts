@@ -2,7 +2,7 @@
 // time (brewing barrel, stove): it fills clockwise while the batch works, becomes the gold tick when it is ready, and is gone while the
 // station is idle. NO digits anywhere. Pure (no THREE, no DOM): the fill fraction from the batch's ready time and its full length, and
 // the list of rings now. The LOOK is the world mark family's (core/worldMarks.ts stationMark, drawn by core/worldMarks3d.ts).
-import { brewMs, cookMs, getFoodType, type Bonuses, type Brew, type Cook } from '@pixel-hotel/shared';
+import { brewLengthMs, cookMs, getFoodType, type Bonuses, type Brew, type Cook } from '@pixel-hotel/shared';
 
 /** What a ring shows: working (fills), ready (the tick), needs input (no rule uses it yet: no mark). */
 export type StationRingState = 'working' | 'ready' | 'needs';
@@ -36,7 +36,7 @@ export function stationRing(uid: number, batch: { readyAt: number; totalMs: numb
 
 /** The full length of a brew or a stove batch with the player's skills now (the save keeps only readyAt; a skill change mid-batch only shifts the ring a little). */
 export function brewTotalMs(brew: Brew, skills?: Bonuses): number {
-  return brewMs(brew.drink, skills);
+  return brewLengthMs(brew, skills);
 }
 export function cookTotalMs(cook: Cook, skills?: Bonuses): number {
   return cookMs(getFoodType(cook.food), skills);

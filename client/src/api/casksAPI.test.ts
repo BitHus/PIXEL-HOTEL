@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyChange, createNewPlayer, saveKey, seededRng, toSaveText, type GameState } from '@pixel-hotel/shared';
 import { ledgerMaterials } from '../../../shared/src/testState.ts';
+import { withStartTap } from '../../../shared/src/tavernTest.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
 
@@ -9,7 +10,7 @@ const MIN = 60_000;
 let t = 1000;
 
 function start(): GameState {
-  const s = { ...createNewPlayer(undefined, 0), playerCreated: true };
+  const s = { ...withStartTap(createNewPlayer(undefined, 0)), playerCreated: true };
   const rack = { uid: 70, typeId: 'keg_rack', ownerId: 1, roomId: s.tavern.roomId, x: 96, y: 288, facing: 'down' as const, onItemUid: null };
   return applyChange({ ...s, items: [...s.items, rack], nextUid: 71 }, { reason: 'debug', materials: { root_ale: 7 } }, 0)!;
 }

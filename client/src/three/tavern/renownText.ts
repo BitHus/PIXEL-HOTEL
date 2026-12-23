@@ -2,7 +2,7 @@
 import { GUEST_RAMP_ENABLED, GUEST_RAMP_LEVELS, guestBaseForLevel, guestLimitOf, RENOWN_RANKS, unlockLines, type RenownView } from '@pixel-hotel/shared';
 
 /** GUEST RAMP: the toast when the first guests are served and the limit goes from one to two (shown once, when nobody is walking in). */
-export const RAMP_START_TOAST = 'Word is getting round: two guests at a time now.';
+export const RAMP_START_TOAST = 'Next goal: a second table. See Try next.';
 
 /** The levels that add a guest between two levels (ramp: GUEST_RAMP_LEVELS; off: every level up to the cap). */
 const levelGuests = (previous: number, level: number, on: boolean): number =>

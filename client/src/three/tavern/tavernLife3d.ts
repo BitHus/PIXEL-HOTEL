@@ -10,7 +10,7 @@ import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import { RAMP_START_TOAST } from './renownText.ts';
 import {
   BARREL_REACH_PX, stoves, type CropId, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
-  tapCapOf, stashPieces, houseGlance, innDoorSpots, supplyGoal, supplyHint, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, firstGuestsPatient, tavernSeats, kitchenZone, type FurnitureItem, type GameAPI, type MaterialId, type MenuRowView, type Point, type Room,
+  tapCapOf, stashPieces, houseGlance, innDoorSpots, supplyGoal, supplyHint, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, firstGuestsPatient, secondTableOpen, tavernSeats, kitchenZone, type FurnitureItem, type GameAPI, type MaterialId, type MenuRowView, type Point, type Room,
 } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -66,6 +66,7 @@ import { setupNight3d } from './night3d.ts';
 import { setupRenown3d } from './renown3d.ts';
 import { cheerLift } from './cheerLift.ts';
 import { setupHouseCheer3d } from './houseCheer3d.ts';
+import { setupQuietJobs3d } from './quietJobs3d.ts';
 import { setupTidy3d } from './tidy3d.ts';
 import { setupSignature3d } from './signature3d.ts';
 import { setupCommissions3d } from './commissions3d.ts';
@@ -425,7 +426,14 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   // D-TR2 + D-TR15: the house cheer gauge (Menu panel row, roaring glow class), mark toasts and the full-house party confetti.
   const cheer = setupHouseCheer3d({ store, toast, guests, particles: h.particles });
   // D-TR4 WIPE-DOWN: crumbs at a seat a guest left; a tap or a tray pass wipes them (never required). D-TR6: the house signature row.
-  const tidy = setupTidy3d({ api, store, scene: h.scene, toast, me });
+  const tidy = setupTidy3d({ api, store, scene: h.scene, toast, me, particles: h.particles });
+  // QUIET JOBS (23 Dec): one small job at a time between two guests: the used table, or a log for the low hall fire.
+  const quiet = setupQuietJobs3d({
+    api, store, scene: h.scene, me, particles: h.particles,
+    world: () => room.world,
+    busy: () => pour.state !== null || guideStation() !== null || h.panels.open !== null,
+    cheer: (at) => guests.react(at, 2, 'cheer', 260),
+  });
   const signature = setupSignature3d({ api, store, toast });
   // 2.13 RIDDLE ORDERS + GP2 THE WHOLE ROUND: the '?' marks, the guess sheet, the strip chips and the table's toast.
   const riddle = setupRiddle3d(h.ui, { api, store, panels: h.panels, toast, guests, scene: h.scene, particles: h.particles });
@@ -758,13 +766,13 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   };
   store.onChange(redraw);
   redraw();
-  // GUEST RAMP (visible steps): the first guests are served, two may come at once now. Said once, when it happens in this session,
+  // PACE 23 Dec: the first guests are served, the second table is the next goal (shared secondTable.ts). Said once, when it happens in this session,
   // and only when nobody is walking in or choosing (the first regular sits first: one thing at a time).
-  let rampLearning = firstGuestsPatient(store.player.seen, store.view.renown.renown);
+  let goalOpen = secondTableOpen(store.player.seen);
   let rampToast = false;
   store.onChange(() => {
-    if (rampLearning && !firstGuestsPatient(store.player.seen, store.view.renown.renown)) {
-      rampLearning = false;
+    if (!goalOpen && secondTableOpen(store.player.seen)) {
+      goalOpen = true;
       rampToast = true;
     }
     if (rampToast && !store.view.guests.some((g) => g.phase === 'enter' || g.phase === 'to_seat' || g.phase === 'settle' || g.phase === 'line')) {
@@ -1193,6 +1201,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       guests.setVisible(true);
       tables.setVisible(true);
       tidy.setVisible(true);
+      quiet.setVisible(true);
       guests.snapToState(store.view.guests);
       fx.setVisible(true);
       marks.setVisible(true);
@@ -1220,6 +1229,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       guests.setVisible(false);
       tables.setVisible(false);
       tidy.setVisible(false);
+      quiet.setVisible(false);
       fx.setVisible(false);
       tideChime.clear();
       bard.leave();
@@ -1248,7 +1258,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       return guests.pick(ray, null) !== null;
     },
     /** A ready feast table under the finger: the tap is meant for it (no snap to the chair beside it). */
-    claims: (ray: THREE.Raycaster): boolean => feast.claims(ray),
+    claims: (ray: THREE.Raycaster): boolean => feast.claims(ray) || (!store.view.guests.some((g) => g.phase === 'order') && (tidy.claims(ray.ray) || quiet.claims(ray.ray))),
+    /** QUIET JOBS (e2e looks). */
+    quiet,
     /** MIDWINTER FEAST (e2e looks). */
     feast,
     /** A tap in the tavern: guests first, then the tavern's pieces, then seats. False = not the tavern's (the caller walks). */
@@ -1273,7 +1285,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       const gid = guests.pick(ray, ground);
       if (gid !== null && tapGuest(gid, false)) return true;
       if (feast.tap(ray)) return true; // after guests: serving always wins
-      if (tidy.tap(ground)) return true; // D-TR4: crumbs on the table (after guests: serving always wins)
+      if (tidy.tap(ray.ray)) return true; // D-TR4: crumbs on the table (after guests: serving always wins)
+      if ((!item || type?.seats.length === 0) && quiet.tap(ray.ray)) return true; // the hall fire: a log on it
       if (!item || !type) return false;
       if (type.preps && item.roomId === store.view.roomId) {
         const link = readPrep().get(item.uid);
@@ -1313,7 +1326,10 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       night.update(dt);
       moments.update(dt, t, store.view.open);
       feast.update(t, store.view.open);
-      if (!h.ui.classList.contains('away-from-tavern')) tidy.update();
+      if (!h.ui.classList.contains('away-from-tavern')) {
+        tidy.update();
+        quiet.update(dt, t);
+      }
       regulars.update();
       visitors.update();
       kitMock?.update();

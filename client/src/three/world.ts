@@ -58,6 +58,10 @@ export interface World {
   hearthAt?: { x: number; z: number } | null;
   /** STORY 23 DEC: the hall hearth burns (default) or is cold with one ember; a change eases in, the first call after a rebuild does not. */
   hearthLit?(on: boolean): void;
+  /** QUIET JOBS 23 DEC: false while the hall hearth is still cold. */
+  hearthBurns?(): boolean;
+  /** QUIET JOBS 23 DEC: how high the hall fire burns (0..1, shared quietJobs.ts fireLevel); a fresh log eases it up. */
+  hearthFuel?(level: number, dt: number): void;
   windowGlass: THREE.MeshStandardMaterial;
   /** Optional: night (true) or day changed (outdoor fireflies, lanterns). */
   night?(on: boolean): void;
@@ -690,6 +694,8 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   let hearthOn: boolean | null = null;
   /** How far the fire burns: 0 = one ember, 1 = as always. */
   let hearthK = 1;
+  /** How much wood it has (quietJobs.ts): 1 = as always. */
+  let hearthWood = 1;
   let hearthT = -1;
   const drawPools = (): void => {
     if (!pools) return;
@@ -936,6 +942,10 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
         drawPools();
       }
     },
+    hearthBurns: () => hearthOn !== false,
+    hearthFuel(level, dt) {
+      hearthWood = THREE.MathUtils.damp(hearthWood, level, 2.5, dt);
+    },
     hearthCheer(lift, dt) {
       if (hearthLift === lift) return;
       hearthLift = Math.abs(lift - hearthLift) < 0.001 ? lift : THREE.MathUtils.damp(hearthLift, lift, 1.8, dt);
@@ -946,14 +956,14 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
         hearthK = Math.min(1, Math.max(0, hearthK + (hearthOn ? step : -step)));
       }
       hearthT = t;
-      if (fireLight && hearthOn !== null) fireLight.intensity = HEARTH_LIGHT * (0.12 + 0.88 * hearthK);
+      if (fireLight && hearthOn !== null) fireLight.intensity = HEARTH_LIGHT * (0.12 + 0.88 * hearthK * hearthWood);
       if (fires) {
         // The kitchen fire hides while its wall is cut away (the hearth folds down with it).
         const kitchenUp = (kitchenWall?.scale.y ?? 1) > 0.5;
         const still = reducedMotion();
         fireSpots.forEach((f, i) => {
           const hidden = f.kitchen ? !kitchenUp : (hearthWall?.scale.y ?? 1) < 0.5;
-          const burn = f.kitchen ? 1 : hearthK;
+          const burn = f.kitchen ? 1 : hearthK * hearthWood;
           const k = hidden ? 0 : (f.s / FIRE_BASE) * flameFactor(i * 1.7 + 0.4, t, still) * burn;
           puffAt.set(f.x, f.y, f.z);
           // Raise the existing tongues under the pot. Leave the lamps and the kitchen fire alone.

@@ -8,15 +8,17 @@ import { DRINK_TYPES, getMaterialType } from './materials.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { readSave, toSaveText } from './save.ts';
 import { ledgerMaterials } from './testState.ts';
-import { START_CROPS } from './config.ts';
+import { START_CROPS, TAVERN_START_MUGS } from './config.ts';
 
 const MIN = 60_000;
-/** A new game as it was before step T1: the barrel holds 7 root ale ready to collect, the taps are empty. The real start (7 mugs on a tap, an idle barrel) is the first test. */
+/** A new game as it was before step T1: the barrel holds 7 root ale ready to collect, the taps are empty. The real start (TAVERN_START_MUGS on a tap, an idle barrel) is the first test. */
 const fresh = (): GameState => {
   const s = createNewPlayer(undefined, 1000);
   const uid = s.items.find((i) => i.typeId === 'brewing_barrel')!.uid;
   return { ...s, tavern: { ...s.tavern, taps: [], brews: [{ barrelUid: uid, drink: 'root_ale', readyAt: 1000 }] } };
 };
+/** An older save (no Player.staged): every brew takes the recipe's time (the short first brews of a new save: pace.test.ts). */
+const older = (s: GameState): GameState => ({ ...s, player: { ...s.player, staged: undefined } });
 const barrelUid = (s: GameState): number => s.items.find((i) => i.typeId === 'brewing_barrel')!.uid;
 const withCrops = (s: GameState): GameState => applyChange(s, { reason: 'debug', materials: { turnip: 4, potato: 4, carrot: 4, pumpkin: 1, glowcap: 1 } }, 1000)!;
 
@@ -34,11 +36,11 @@ describe('brewing (step 9t)', () => {
     }
   });
 
-  it('a new game (step T1): the barrel is idle and the 7 root ale are already loaded on the first tap', () => {
+  it('a new game (step T1): the barrel is idle and the start mugs are already loaded on the first tap', () => {
     const s = createNewPlayer(undefined, 1000);
     expect(s.tavern.brews).toEqual([]);
     const stand = s.items.find((i) => i.typeId === 'tap_stand')!;
-    expect(s.tavern.taps).toEqual([{ standUid: stand.uid, slot: 0, drink: 'root_ale', mugs: 7 }]);
+    expect(s.tavern.taps).toEqual([{ standUid: stand.uid, slot: 0, drink: 'root_ale', mugs: TAVERN_START_MUGS }]);
     expect(s.player.materials.root_ale).toBeUndefined();
   });
 
@@ -59,7 +61,7 @@ describe('brewing (step 9t)', () => {
   });
 
   it('brews over real time: the crops go in, the mugs come out when the time is up', () => {
-    let s = withCrops(collectBrew(fresh(), barrelUid(fresh()), 1000)!.state);
+    let s = older(withCrops(collectBrew(fresh(), barrelUid(fresh()), 1000)!.state));
     const uid = barrelUid(s);
     s = startBrew(s, uid, 'carrot_cider', 5000)!;
     expect(s.player.materials.carrot).toBe(1);
@@ -88,7 +90,7 @@ describe('brewing (step 9t)', () => {
   });
 
   it('goes on while the game is closed: a brew survives a save and reload', () => {
-    let s = withCrops(collectBrew(fresh(), barrelUid(fresh()), 1000)!.state);
+    let s = older(withCrops(collectBrew(fresh(), barrelUid(fresh()), 1000)!.state));
     const uid = barrelUid(s);
     s = startBrew(s, uid, 'pumpkin_stout', 10_000)!;
     const loaded = readSave(toSaveText(s, 20_000));
@@ -101,7 +103,7 @@ describe('brewing (step 9t)', () => {
   });
 
   it('a barrel in the bag keeps its brew; a barrel that was sold gives the crops back', () => {
-    let s = withCrops(collectBrew(fresh(), barrelUid(fresh()), 1000)!.state);
+    let s = older(withCrops(collectBrew(fresh(), barrelUid(fresh()), 1000)!.state));
     const uid = barrelUid(s);
     s = startBrew(s, uid, 'root_ale', 2000)!;
     const inBag = { ...s, items: s.items.map((i) => (i.uid === uid ? { ...i, roomId: null } : i)) };

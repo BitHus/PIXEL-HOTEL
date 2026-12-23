@@ -235,7 +235,7 @@ it('uses the same skill bonuses for the barrel preview and the brewing and cooki
   const skills = { brewMsPct: -20, brewYieldPlus: 1, cookMsPct: -40 };
   createTavernPanels({} as HTMLElement, {
     api: { startBrew: async () => true, startCook: async () => true },
-    store: { refresh: vi.fn(), skills, view: { cooks: [{ stoveUid: 2, food: 'roasted_turnip', qty: 1, bonus: 1, readyAt: 12000 }] } }, panels: { add: vi.fn() }, toast,
+    store: { refresh: vi.fn(), skills, player: { seen: {} }, view: { renown: { renown: 0 }, cooks: [{ stoveUid: 2, food: 'roasted_turnip', qty: 1, bonus: 1, readyAt: 12000 }] } }, panels: { add: vi.fn() }, toast,
   } as unknown as TavernPanelHooks);
   const barrel = vi.mocked(createBrewingPanel).mock.calls.at(-1)![1];
   const stove = vi.mocked(createCookingPanel).mock.calls.at(-1)![1];
@@ -375,7 +375,7 @@ it('hands the split to the next free barrel only on success and forgets it after
     startBrew: vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true),
   };
   createTavernPanels({} as HTMLElement, {
-    api, store: { refresh: vi.fn(), skills: {}, view: { cooks: [] } }, panels: { add: vi.fn() }, toast: vi.fn(),
+    api, store: { refresh: vi.fn(), skills: {}, player: { seen: {} }, view: { cooks: [], renown: { renown: 0 } } }, panels: { add: vi.fn() }, toast: vi.fn(),
   } as unknown as TavernPanelHooks);
   const barrel = vi.mocked(createBrewingPanel).mock.calls.at(-1)![1];
   const stove = vi.mocked(createCookingPanel).mock.calls.at(-1)![1];

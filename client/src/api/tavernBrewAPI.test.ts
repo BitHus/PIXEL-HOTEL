@@ -1,6 +1,6 @@
 // Step 9t part C through the GameAPI: brewing from the panel (startBrew), the menu calls and the intro flag.
 import { describe, expect, it } from 'vitest';
-import { applyChange, createNewPlayer, saveKey, seededRng, toSaveText, type GameState } from '@pixel-hotel/shared';
+import { applyChange, createNewPlayer, saveKey, seededRng, TAVERN_START_MUGS, toSaveText, type GameState } from '@pixel-hotel/shared';
 import { ledgerMaterials } from '../../../shared/src/testState.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
@@ -36,9 +36,9 @@ describe('brewing through the GameAPI (step 9t C)', () => {
     const p = await api.getPlayer();
     expect(p.materials.turnip).toBe(2);
     expect(p.materials.potato).toBe(1);
-    expect((await api.getTavern()).brews).toEqual([{ barrelUid: uid, drink: 'root_ale', readyAt: t + 8 * MIN }]); // root ale takes 8 minutes since S3
+    expect((await api.getTavern()).brews).toEqual([{ barrelUid: uid, drink: 'root_ale', readyAt: t + MIN, ms: MIN }]); // PACE 23 Dec: the first brew of a new save takes one minute (then 4, then the recipe's 8)
     expect(await api.collectBrew(uid)).toBeNull(); // not ready
-    t += 8 * MIN - 1;
+    t += MIN - 1;
     expect(await api.collectBrew(uid)).toBeNull();
     t += 1;
     const got = (await api.collectBrew(uid))!;
@@ -94,7 +94,7 @@ describe('the menu through the GameAPI (step 9t C)', () => {
     const { api } = await inTavern(stateWith({ roasted_turnip: 2 }));
     await api.collectBrew(barrelOf(api).uid);
     let rows = await api.getMenu();
-    expect(rows.find((r) => r.id === 'root_ale')).toMatchObject({ on: true, stock: 7, price: 9 });
+    expect(rows.find((r) => r.id === 'root_ale')).toMatchObject({ on: true, stock: TAVERN_START_MUGS, price: 9 });
     expect(rows.find((r) => r.id === 'roasted_turnip')).toMatchObject({ on: true, stock: 0 }); // the early dish is on in a new game (S3); 3e: the stock is the food stash
     expect(await api.addToStash('roasted_turnip')).toBe(2); // one click: both plates into the serving hatch
     rows = await api.getMenu();
