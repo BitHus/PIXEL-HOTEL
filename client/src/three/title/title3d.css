@@ -47,3 +47,13 @@
   .title3d-play { bottom: max(40px, 6vh); }
   .title3d-tag { bottom: calc(max(40px, 6vh) + 80px); }
 }
+/* WIDE SCREENS (artist 23 Dec): logo and Play on the left of a full street picture; --title-x / --title-y = the logo's foot on the
+   screen (title3d.ts). Bigger on a big window, never under 64 px. */
+.title3d.wide .title3d-play {
+  left: var(--title-x); top: calc(var(--title-y) + clamp(58px, 14vh, 170px)); bottom: auto;
+  min-width: clamp(200px, 25vh, 320px); min-height: clamp(64px, 10vh, 108px); font-size: clamp(32px, 5vh, 54px);
+}
+.title3d.wide .title3d-tag {
+  left: var(--title-x); top: calc(var(--title-y) + clamp(10px, 5vh, 62px)); bottom: auto; font-size: clamp(18px, 2.8vh, 30px);
+  padding: 0.35em 0.9em; border-radius: 999px; background: rgba(24, 20, 37, 0.8); /* lit windows behind it */
+}
