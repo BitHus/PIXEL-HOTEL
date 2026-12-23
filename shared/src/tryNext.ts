@@ -13,12 +13,12 @@ export const TRY_NEXT_COUNT = 3;
 /** A goal that ends at the bar counts this much closer (0..1 of "remaining"). */
 export const TRY_NEXT_BAR_BONUS = 0.15;
 
-export type TryNextLoop = 'commission' | 'brew' | 'cook' | 'supply' | 'plant' | 'quest' | 'book' | 'gear';
+export type TryNextLoop = 'table' | 'commission' | 'brew' | 'cook' | 'supply' | 'plant' | 'quest' | 'book' | 'gear';
 /** Where Go leads: a panel, the travel map, or just a hint when the thing stands in the tavern. */
 export type TryNextGo = 'commissions' | 'quests' | 'book' | 'workshop' | 'forge' | 'travel' | 'tavern' | 'square' | 'land';
 
 /** Fixed loop order: the tie-break (the tavern loops first). */
-const LOOP_ORDER: readonly TryNextLoop[] = ['commission', 'brew', 'cook', 'supply', 'quest', 'plant', 'book', 'gear'];
+const LOOP_ORDER: readonly TryNextLoop[] = ['table', 'commission', 'brew', 'cook', 'supply', 'quest', 'plant', 'book', 'gear'];
 
 export interface TryNextFacts {
   now: number;
@@ -41,6 +41,8 @@ export interface TryNextFacts {
   open?: readonly string[];
   /** T14-2 (tester 14 Dec): supplyHint.ts supplyGoal(bag, land open): the crop the next brew lacks and where it comes from. Absent / null = none. */
   supply?: SupplyGoal | null;
+  /** PACE 23 Dec: the open second-table goal (secondTable.ts): the gems in the wallet and what a table with a chair costs. Absent / null = not open. */
+  table?: { gems: number; cost: number } | null;
 }
 
 /** T13C-3 (tester 13 Dec C): the staged thing a loop's Go opens; a loop whose thing the Menu still hides is not offered. */
@@ -115,6 +117,11 @@ function candidates(f: TryNextFacts): TryNextGoal[] {
     const { remaining, ...rest } = g;
     out.push({ ...rest, score: Math.max(0, remaining - (g.atBar ? TRY_NEXT_BAR_BONUS : 0)) });
   };
+
+  if (f.table) {
+    const short = Math.max(0, f.table.cost - f.table.gems);
+    add({ loop: 'table', go: 'square', atBar: true, remaining: 0.15 + 0.5 * (short / f.table.cost), title: 'A second table', why: short === 0 ? `You have the ${f.table.cost} gems for a table and a chair: Plank & Peg on the castle square.` : `${f.table.gems} of ${f.table.cost} gems for a table and a chair. Your guests pay for it.` });
+  }
 
   if (f.commissions?.open) {
     const open = f.commissions.cards.filter((c) => !c.filled);

@@ -1,7 +1,7 @@
 // GP3-1 TRY NEXT (3D): a Menu tile (no HUD button, owner rule) opens a small card with the 3 nearest unfinished goals from different
 // loops. Every goal has a one-line why and a Go button: it opens the right panel, or says where to tap when the thing stands in the
 // tavern. The ranking is shared/src/tryNext.ts (pure); this file only reads the GameAPI views and draws.
-import { bookFacts, gearFacts, supplyGoal, tryNext, type GameAPI, type MaterialId, type StageView, type TryNextFacts, type TryNextGoal } from '@pixel-hotel/shared';
+import { bookFacts, gearFacts, secondTableCost, secondTableOpen, supplyGoal, tryNext, type GameAPI, type MaterialId, type StageView, type TryNextFacts, type TryNextGoal } from '@pixel-hotel/shared';
 import { stageOpen } from './stageStore.ts';
 import { afterHarvest } from './plantedSupply.ts';
 import { el } from '../../ui/dom.ts';
@@ -16,12 +16,13 @@ import { seedBarrowRoute, worldsPanel } from '../square/worldsRoute.ts';
 import './tryNext3d.css';
 
 // Match each goal to the picture on its menu tile or the station in the catalog.
-const GOAL_ICON: Record<Exclude<TryNextGoal['loop'], 'brew' | 'cook'>, IconName> = {
+const GOAL_ICON: Record<Exclude<TryNextGoal['loop'], 'brew' | 'cook' | 'table'>, IconName> = {
   commission: HUD_ICON.commissions, supply: 'sprout', plant: 'shovel',
   quest: HUD_ICON.quests, book: HUD_ICON.book, gear: HUD_ICON.workshop,
 };
 
 function goalIcon(loop: TryNextGoal['loop']): SVGSVGElement {
+  if (loop === 'table') return renderedIcon(furnitureIconUrl('table'));
   if (loop === 'brew' || loop === 'cook') return renderedIcon(furnitureIconUrl(loop === 'brew' ? 'brewing_barrel' : 'stove'));
   return pixelIcon(GOAL_ICON[loop]);
 }
@@ -96,6 +97,7 @@ export function setupTryNext3d(h: TryNext3dHooks) {
       if (worldsPanel() === 'townMap') return panels.show('townMap');
       // T14-2: the Seed Barrow stands on the castle square, out of the tavern's front door.
       panels.close();
+      if (g.loop === 'table') return void toast('Leave through the front door of your tavern. Odo sells tables and chairs at Plank & Peg on the castle square.');
       toast("Leave through the front door of your tavern. Buy seeds at the Seed Barrow on the castle square: the green seed sack sign by the notice board.");
     } else if (g.go === 'forge') window.dispatchEvent(new CustomEvent('forge-open')); // T13B-7: the Workshop on its Forge tab (progress3d.ts)
     else panels.show(g.go);
@@ -120,6 +122,7 @@ export function setupTryNext3d(h: TryNext3dHooks) {
       brews: t.brews,
       cooks: t.cooks,
       ...landGoals,
+      table: secondTableOpen(p.seen) ? { gems: p.wallet.gems, cost: secondTableCost() } : null,
       quests: [...quests.daily, ...(quests.event?.rows ?? [])],
       book: bookFacts(p),
       gear: gearFacts(p.gear, inv.materials as Record<string, number | undefined>),

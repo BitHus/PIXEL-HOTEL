@@ -1,8 +1,9 @@
 import { createNewPlayer, pourPoint, remember, TAP_CAP, tapStands } from '@pixel-hotel/shared';
 import { expect, it } from 'vitest';
+import { withStartTap } from '../../../../shared/src/tavernTest.ts';
 import { caskTapHint, tapFill } from './tapCarry.ts';
 
-const { tavern, items } = createNewPlayer();
+const { tavern, items } = withStartTap(createNewPlayer());
 const { roomId, taps } = tavern;
 const stand = tapStands(items, roomId)[0]!;
 const bar = items.find(i => i.uid === stand.onItemUid)!;
@@ -22,7 +23,7 @@ it('previews the exact aged batch against one tap, including reservations and sk
   expect(caskTapHint(null, aged, drink, 4, TAP_CAP)).toMatch(/upstairs/);
 });
 
-it('tops up the seven starter mugs before using a remembered tap and stops at the skill cap', () => {
+it('tops up seven mugs on the first tap before using a remembered tap and stops at the skill cap', () => {
   expect(tapFill(items, view, ale, 7, 9, TAP_CAP)).toEqual({ standUid: stand.uid, slot: 0, qty: 5, at });
   expect(tapFill(items, view, ale, 7, 9, TAP_CAP + 2, arrival)?.qty).toBe(7);
   expect(tapFill(items, view, ale, 2, 9, TAP_CAP, arrival)?.qty).toBe(2);

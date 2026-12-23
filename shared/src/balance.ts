@@ -18,6 +18,8 @@ import {
   GUEST_ORDER_AFTER_MAX_MS,
   GUEST_ORDER_AFTER_MIN_MS,
   TAVERN_START_DRINK,
+  TAVERN_START_MUGS,
+  FIRST_BREW_MS,
   STOVE_BATCH_MAX,
   PREP_BONUS,
   TAP_CAP,
@@ -682,12 +684,14 @@ export const FIRST_DISH_FROM_MIN = 14;
 
 /**
  * Expected tavern gold of a new game after `minutes`: the start barrel's root ale is collected at the first visit and a new brew goes in at once; every
- * VISIT_EVERY_MIN minutes after it the brew is collected and started again; every drink is sold when guests are there (they arrive faster than the supply).
+ * VISIT_EVERY_MIN minutes after it the brew is collected and started again (PACE 23 Dec: the FIRST brew is short, so it is collected FIRST_BREW_MS after that
+ * visit, one brew MORE in the hour; the tap starts with TAVERN_START_MUGS instead of a full brew to pay for it); every drink is sold when guests are there (they arrive faster than the supply).
  */
 export function firstHourGold(minutes: number): { gold: number; mugs: number; dishes: number; guests: number } {
   const ale = getDrinkType(TAVERN_START_DRINK);
-  const visits = minutes < FIRST_VISIT_MIN ? 0 : 1 + Math.floor((minutes - FIRST_VISIT_MIN) / VISIT_EVERY_MIN);
-  const mugs = visits === 0 ? 0 : ale.mugs * visits; // the start barrel is one brew; each later visit collects the brew started at the one before
+  // The start mugs, the short first brew, then one brew per later visit.
+  const again = minutes < FIRST_VISIT_MIN + FIRST_BREW_MS[0]! / 60_000 ? 0 : 1 + Math.floor((minutes - FIRST_VISIT_MIN - FIRST_BREW_MS[0]! / 60_000) / VISIT_EVERY_MIN);
+  const mugs = minutes < FIRST_VISIT_MIN ? 0 : TAVERN_START_MUGS + ale.mugs * again;
   const dishes = minutes < FIRST_DISH_FROM_MIN ? 0 : FIRST_DISH_BATCH * (1 + Math.floor((minutes - FIRST_DISH_FROM_MIN) / FIRST_DISH_EVERY_MIN));
   const guests = Math.max(0, minutes * 60_000 - FIRST_GUEST_DELAY_MS) / 60_000 * (guestsPerHour(tavernSetup('new').appeal, guestStageCap('new'), STAGE_RENOWN.new) / 60);
   const sold = Math.min(guests, mugs + dishes);

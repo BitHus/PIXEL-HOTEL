@@ -20,7 +20,7 @@ describe('renown texts', () => {
     expect(levelToast(1, 2, 0)).toBe('Level 2!');
     expect(levelToast(3, 4, 1)).toBe('Level 4! One more guest at a time, 1 skill point');
     expect(levelToast(3, 7, 0)).toBe('Level 7! 2 more guests at a time');
-    expect(RAMP_START_TOAST).toBe('Word is getting round: two guests at a time now.');
+    expect(RAMP_START_TOAST).toBe('Next goal: a second table. See Try next.');
   });
 
   it('title and bar line', () => {

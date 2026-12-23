@@ -250,9 +250,9 @@ describe('the first hour of a new game (S3)', () => {
     expect(g).toBeGreaterThanOrEqual(BALANCE_TARGETS.firstHourGold.min);
     expect(g).toBeLessThanOrEqual(BALANCE_TARGETS.firstHourGold.max);
   });
-  it('GUEST RAMP: the stage caps are 2 / 3 / 6 and the arrivals follow the renown rank (66, 122 and 152 per hour at appeal 10)', () => {
+  it('GUEST RAMP: the stage caps are 2 / 3 / 6 and the arrivals follow the renown rank (88, 122 and 152 per hour at appeal 10)', () => {
     expect(STAGES.map(guestStageCap)).toEqual([2, 3, 6]);
-    expect(guestsPerHour(10, guestStageCap('new'), STAGE_RENOWN.new)).toBeCloseTo(66, 0);
+    expect(guestsPerHour(10, guestStageCap('new'), STAGE_RENOWN.new)).toBeCloseTo(88, 0) // PACE 23 Dec: 66 -> 88;
     expect(guestsPerHour(10, guestStageCap('level3'), STAGE_RENOWN.level3)).toBeCloseTo(122, 0);
     expect(guestsPerHour(10, guestStageCap('level8'), STAGE_RENOWN.level8)).toBeCloseTo(152, 0);
     expect(guestGoldPerHour('new').limit).toBe('supply');

@@ -16,9 +16,9 @@ const world = (s: GameState, here = true) => ({ ...tavernWorld(s, here), guestRa
 const withRenown = (s: GameState, renown: number, n = 3): GameState => ({ ...s, tavern: { ...s.tavern, renown }, player: { ...s.player, seen: served(n) } });
 
 describe('guest ramp: the limit curve', () => {
-  it('one guest while fewer than three are served, then 2, 3 at rank 1, 4 at level 4, 5 at rank 2, 6 at level 7', () => {
-    expect(lim({ n: 0, renown: 0 })).toBe(1);
-    expect(lim({ n: 2, renown: 20 })).toBe(1);
+  it('two while fewer than three are served (one open order at a time: the breather), then 2, 3 at rank 1, 4 at level 4, 5 at rank 2, 6 at level 7', () => {
+    expect(lim({ n: 0, renown: 0 })).toBe(2);
+    expect(lim({ n: 2, renown: 20 })).toBe(2);
     expect(lim({})).toBe(2);
     expect(lim({ renown: 150 })).toBe(3);
     expect(lim({ renown: 150, level: 4 })).toBe(4);
@@ -41,8 +41,8 @@ describe('guest ramp: the limit curve', () => {
 });
 
 describe('guest ramp: interval, groups, breather', () => {
-  it('the interval base is 60 / 50 / 45 s by rank; groups: alone, pair, three', () => {
-    expect([0, 150, 600, 5000].map((r) => rampIntervalBase(r))).toEqual([60_000, 50_000, 45_000, 45_000]);
+  it('the interval base is 45 / 50 / 45 s by rank (rank 0 brings one guest at a time, rank 1 pairs); groups: alone, pair, three', () => {
+    expect([0, 150, 600, 5000].map((r) => rampIntervalBase(r))).toEqual([45_000, 50_000, 45_000, 45_000]);
     expect([0, 150, 600].map((r) => rampGroupMax(r))).toEqual([1, 2, 3]);
     expect(rampGroupMax(600, true)).toBe(1);
     expect(rampGroupMax(0, false, false)).toBe(Infinity);
@@ -204,7 +204,7 @@ describe('guest ramp: the catch-up after a break', () => {
 });
 
 describe('guest ramp: the first ten minutes of a new tavern (a bot that serves 12 s after an order)', () => {
-  it('one guest first, never more than 3 at once or 2 open orders, nobody stands still outside, and the room is not empty', () => {
+  it('two guests at most first, never more than 3 at once or 2 open orders, nobody stands still outside, and the room is not empty', () => {
     let s = withLongTable(withAle());
     const rng = seededRng(77);
     const servedAt = new Map<number, number>();
@@ -232,7 +232,7 @@ describe('guest ramp: the first ten minutes of a new tavern (a bot that serves 1
       }
       s = { ...s, tavern: { ...s.tavern, guests: s.tavern.guests.map((g) => (g.phase === 'eat' ? { ...g, waitMs: g.waitMs - SHOP_TICK_MS } : g)).map((g) => (g.phase === 'eat' && g.waitMs <= 0 ? { ...g, phase: 'leave' as const, seated: false, path: [] } : g)).filter((g) => !(g.phase === 'leave')) } };
     }
-    expect(firstPhasePeak).toBe(1);
+    expect(firstPhasePeak).toBe(2); // PACE 23 Dec: the second walks in while the first drinks
     expect(peakOpen).toBeLessThanOrEqual(2);
     expect(peak).toBeLessThanOrEqual(3);
     expect(standingOutside).toBe(0);

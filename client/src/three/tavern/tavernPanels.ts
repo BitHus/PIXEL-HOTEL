@@ -1,7 +1,7 @@
 // 3D tavern panels: the 2D game's HTML panels (they are plain DOM, no Pixi) mounted over the 3D canvas: Brewing, Cooking, Taps,
 // Food stash, the bar's Menu (Serve / Menu) and the orders strip with the tray. Every button goes through the GameAPI.
 import {
-  barrels, brewOf, brewReady, brewMs, brewMugsOf, cookMs, cookOf, cookYield, getDrinkType, getFurnitureType, getMaterialType, hatchNeeds, isFoodId, isDrinkId, isCraved, ordersStrip, paletteColor, prepBonus, stashPieces, tapCapOf, tapStands,
+  barrels, brewOf, brewReady, brewMsNow, brewMugsOf, cookMs, cookOf, cookYield, getDrinkType, getFurnitureType, getMaterialType, hatchNeeds, isFoodId, isDrinkId, isCraved, ordersStrip, paletteColor, prepBonus, stashPieces, tapCapOf, tapStands,
   hatchFill, houseGlance, stashCards, stashStockFor, type DrinkId, type FoodId, type FurnitureItem, type GameAPI, type Guest, type MaterialId, type MenuRowView, type Room,
 } from '@pixel-hotel/shared';
 import { createBrewingPanel } from '../../ui/brewingPanel.ts';
@@ -87,6 +87,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
   let harvestDrink: DrinkId | undefined;
   let stoveEvent = false;
   let stoveRequest = 0;
+  const brewTime = (drink: DrinkId): number => brewMsNow({ player: store.player, tavern: { renown: store.view.renown.renown } }, drink, store.skills);
   const brewing = createBrewingPanel(ui, {
     seen: () => store.player.seen,
     craved,
@@ -95,13 +96,16 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     splicesFound: () => store.player.splicesFound,
     ingredientHint: (id) => ingredientHint(id, store.inv.materials, stageOpen('land')),
     eventDrinks: () => eventDrinks,
-    start: (barrelUid, drink) =>
+    timeOf: (drink) => brewTime(drink),
+    start: (barrelUid, drink) => {
+      const ms = brewTime(drink); // read before the brew counts as one of the first
       void api.startBrew(barrelUid, drink).then(async (ok) => {
         if (ok && harvestDrink === drink) harvestDrink = undefined;
         const d = getDrinkType(drink);
-        toast(ok ? `Brewing ${brewMugsOf(d.mugs, store.skills)} mugs of ${d.name}: ready in ${cookTimeText(brewMs(drink, store.skills))}.` : 'You need more crops, and a free barrel.');
+        toast(ok ? `Brewing ${brewMugsOf(d.mugs, store.skills)} mugs of ${d.name}: ready in ${cookTimeText(ms)}.` : 'You need more crops, and a free barrel.');
         await after();
-      }),
+      });
+    },
     collect: (barrelUid) =>
       void h.collectBrew(barrelUid).then(async (r) => {
         if (r) tp.collected(r);

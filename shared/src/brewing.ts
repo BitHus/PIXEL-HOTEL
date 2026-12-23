@@ -3,6 +3,7 @@
 // the barrel's uid and the time it is ready, so it goes on while the game is closed and survives a
 // save and reload. Crops in and mugs out go through applyChange (ledger reason 'brew').
 
+import { noteFirstBrew, pacedBrewMs } from './firstBrew.ts';
 import { getFurnitureType } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
@@ -18,11 +19,23 @@ export interface Brew {
   barrelUid: number;
   drink: DrinkId;
   readyAt: number;
+  /** PACE 23 Dec: the full length (ms) when it was one of the short first brews (firstBrew.ts); absent = brewMs. For the progress marks only. */
+  ms?: number;
 }
 
 /** How long a drink takes, ms. */
 export function brewMs(drink: DrinkId, b?: Bonuses): number {
   return brewMsScaled(getDrinkType(drink).minutes * 60_000, b); // Brew sense
+}
+
+/** How long a brew started NOW takes this player (the first brews of a new save are short: firstBrew.ts). */
+export function brewMsNow(state: { player: Pick<GameState['player'], 'seen' | 'staged'>; tavern: { renown?: number } }, drink: DrinkId, b?: Bonuses): number {
+  return pacedBrewMs(brewMs(drink, b), { drink, seen: state.player.seen, staged: state.player.staged, renown: state.tavern.renown ?? 0 });
+}
+
+/** The full length of a running brew. */
+export function brewLengthMs(brew: Brew, b?: Bonuses): number {
+  return brew.ms ?? brewMs(brew.drink, b);
 }
 
 export function brewOf(brews: readonly Brew[], barrelUid: number): Brew | undefined {
@@ -67,7 +80,11 @@ export function startBrew(state: GameState, barrelUid: number, drink: string, at
   const kept = rng ? inputsKept(type.inputs, b, rng) : {};
   for (const [id, n] of Object.entries(kept)) used[id as MaterialId] = (used[id as MaterialId] ?? 0) + n;
   const paid = applyChange(state, { reason: 'brew', materials: used, note: `brewing ${drink}` }, at);
-  return paid && withBrews(paid, [...paid.tavern.brews, { barrelUid, drink, readyAt: at + brewMs(drink, b) }]);
+  if (!paid) return null;
+  const ms = brewMsNow(state, drink, b);
+  const seen = noteFirstBrew({ drink, seen: paid.player.seen, staged: paid.player.staged, renown: paid.tavern.renown ?? 0 }, at);
+  const noted = seen === paid.player.seen ? paid : { ...paid, player: { ...paid.player, seen } };
+  return withBrews(noted, [...noted.tavern.brews, { barrelUid, drink, readyAt: at + ms, ...(ms < brewMs(drink, b) ? { ms } : {}) }]);
 }
 
 /** Collects the mugs of a ready brew into the bag; the barrel is empty again. Null if not ready. */

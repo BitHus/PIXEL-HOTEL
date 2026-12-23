@@ -3,6 +3,7 @@
 // Skills, Packs (the catalog's Packs tab), the first-steps guide card with replay, and level / xp / gems + the level-up toast in the HUD.
 // No rules here: the guide steps tick from API events and a light poll of what the API shows (as game/guideWorld.ts does in 2D).
 import { levelToast } from '../tavern/renownText.ts';
+import { pageSearch } from '../../api/pageQuery.ts';
 import { recordFirstPour, recordGuideSteps } from './stepTimings3d.ts';
 import '../../ui/quests.css';
 import '../../ui/skills.css';
@@ -967,7 +968,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   const frog = createGuideFrog3d(h.scene, () => navigate(h.room(), h.roomItems())); // U15 (game/guideFrog3d.ts)
   // ---------- STORY 23 DEC: chapter 1 of the frog's story (words shared/data/frogStory.json, which talk shared/src/frogStory.ts) ----------
   /** The smoke tests (?e2e) tap at once and read the step's line: no talks there, unless they ask with &story=1. */
-  const storyWords = new URLSearchParams(location.search);
+  const storyWords = new URLSearchParams(pageSearch());
   const storyOn = !storyWords.has('e2e') || storyWords.get('story') === '1';
   let talkAt: { x: number; z: number } | null = null;
   let frogTaps = 0;

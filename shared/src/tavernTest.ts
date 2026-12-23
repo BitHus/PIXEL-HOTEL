@@ -17,6 +17,11 @@ import type { Facing, Rng } from './types.ts';
 let gridFor: { items: GameState['items']; grid: TavernWorld['grid'] } | null = null;
 
 /** The tavern world; the nav grid is only rebuilt when the items changed. */
+/** PACE 23 Dec: a new game starts with TAVERN_START_MUGS on the first tap; tests about a FULL brew on the tap (7 root ale) put it there themselves. */
+export function withStartTap(s: GameState, mugs = 7): GameState {
+  return { ...s, tavern: { ...s.tavern, taps: s.tavern.taps.map((t, i) => (i === 0 ? { ...t, mugs } : t)) } };
+}
+
 export function tavernWorld(s: GameState, playerHere = true): TavernWorld {
   const room = s.rooms.find((r) => r.id === s.tavern.roomId)!;
   if (gridFor?.items !== s.items) gridFor = { items: s.items, grid: buildNavGrid(room, itemBlockers(s.items, room.id)) };
@@ -59,7 +64,7 @@ const SAVE41_START: Record<string, Record<'counter' | 'table' | 'stool_left' | '
  * uids 1..9 in the old order.
  */
 export function save41Start(shopShape = 'square_shop', at = 0): GameState {
-  const base = createNewPlayer({ ...OPENING_BEFORE_22DEC, shopShape }, at);
+  const base = withStartTap(createNewPlayer({ ...OPENING_BEFORE_22DEC, shopShape }, at));
   const now = base.rooms.find((r) => r.id === base.tavern.roomId)!;
   const { annexAbove: _above, backRooms: _back, ...flat } = now;
   const room = roomAtLevel(flat as Room, now.level);

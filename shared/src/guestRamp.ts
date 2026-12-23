@@ -5,7 +5,7 @@
 //   C the breather     (how many open orders)      rampOpenMax, openGuests
 // GUEST_RAMP_ENABLED false = the rules of before (guestMaxOf by level).
 
-import { GUEST_DAWDLE_BELOW, GUEST_DAWDLE_MS, GUEST_BASE_INTERVAL_MS, GUEST_OPEN_MAX, GUEST_RAMP_ENABLED, GUEST_RAMP_FIRST, GUEST_RAMP_GROUP_MAX, GUEST_RAMP_INTERVAL_MS, GUEST_RAMP_LEVELS, GUEST_RAMP_START, NIGHT_OPEN_PLUS, CUSTOMER_FIRST_ID } from './config.ts';
+import { GUEST_DAWDLE_BELOW, GUEST_DAWDLE_MS, GUEST_BASE_INTERVAL_MS, GUEST_EMPTY_WAIT_MS, GUEST_LEARN_INTERVAL_MS, GUEST_OPEN_MAX, GUEST_RAMP_ENABLED, GUEST_RAMP_FIRST, GUEST_RAMP_GROUP_MAX, GUEST_RAMP_INTERVAL_MS, GUEST_RAMP_LEVELS, GUEST_RAMP_START, NIGHT_OPEN_PLUS, CUSTOMER_FIRST_ID } from './config.ts';
 import { firstGuestsPatient } from './firstGuests.ts';
 import { rankGuestSteps, rankSeats, renownRankOf } from './renown.ts';
 import { effective, type Bonuses } from './stats.ts';
@@ -35,7 +35,11 @@ export function rampGuestLimit(r: RampState, on = GUEST_RAMP_ENABLED): number {
 }
 
 /** B: the base interval between groups for this renown (before appeal and skills). */
-export const rampIntervalBase = (renown: number, on = GUEST_RAMP_ENABLED): number => (on ? GUEST_RAMP_INTERVAL_MS[col(renown, GUEST_RAMP_INTERVAL_MS)]! : GUEST_BASE_INTERVAL_MS);
+export const rampIntervalBase = (renown: number, on = GUEST_RAMP_ENABLED, learning = false): number => (on ? learning ? GUEST_LEARN_INTERVAL_MS : GUEST_RAMP_INTERVAL_MS[col(renown, GUEST_RAMP_INTERVAL_MS)]! : GUEST_BASE_INTERVAL_MS);
+
+/** PACE (23 Dec): at rank 0 an EMPTY tavern never keeps the player waiting: the guest clock is at most GUEST_EMPTY_WAIT_MS then. */
+export const rampClock = (leftMs: number, r: Pick<RampState, 'renown'>, guests: number, on = GUEST_RAMP_ENABLED): number =>
+  on && guests === 0 && renownRankOf(r.renown) === 0 ? Math.min(leftMs, GUEST_EMPTY_WAIT_MS) : leftMs;
 
 /** B: the biggest group that may come (the group roll is clamped to it). */
 export const rampGroupMax = (renown: number, learning = false, on = GUEST_RAMP_ENABLED): number => (on ? (learning ? 1 : GUEST_RAMP_GROUP_MAX[col(renown, GUEST_RAMP_GROUP_MAX)]!) : Infinity);

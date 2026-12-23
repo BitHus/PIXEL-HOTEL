@@ -27,6 +27,7 @@ import { FARM_START_SOIL, SOIL_STYLE,
   SHOP_START_ITEMS,
   TAVERN_START_DISH,
   TAVERN_START_DRINK,
+  TAVERN_START_MUGS,
   TAVERN_FULL_ITEMS,
   TAVERN_START_ITEMS,
   TAVERN_START_RIDERS,
@@ -226,7 +227,7 @@ export function createNewPlayer(config: NewPlayerConfig = DEFAULT_NEW_PLAYER, at
     lakeside: emptyLakeside(config.lakesideRoomId),
     realm: newRealm(config.realmSeed ?? realmSeedFrom(config.playerId, config.name), undefined, REALM_GEN),
     // The start barrel holds a brew that is ready to collect.
-    tavern: { ...emptyTavern(config.shopRoomId, at), menu: startMenu(), taps: [{ standUid: stand.uid, slot: 0, drink: TAVERN_START_DRINK, mugs: getDrinkType(TAVERN_START_DRINK).mugs }] },
+    tavern: { ...emptyTavern(config.shopRoomId, at), menu: startMenu(), taps: [{ standUid: stand.uid, slot: 0, drink: TAVERN_START_DRINK, mugs: TAVERN_START_MUGS }] },
     playerCreated: false,
   };
   // EI-R1: the start clothes are real wardrobe copies, given through the same 'start' entry. EI-R2: only the top and bottoms picked in
