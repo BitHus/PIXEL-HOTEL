@@ -167,8 +167,8 @@ export class TavernFx3d {
       while (p.acc >= 1) {
         p.acc -= 1;
         // The stream falls from the spout onto the mug; foam rises once the mug is over half full.
-        pt.one(PRESETS.drip, p.x, p.y - 0.05, p.z + 0.12, p.color);
-        if (p.fill > 0.5) pt.one(PRESETS.foam, p.x, p.y - 0.42, p.z + 0.12);
+        pt.one(PRESETS.drip, p.x, p.y - 0.08, p.z, p.color);
+        if (p.fill > 0.5) pt.one(PRESETS.foam, p.x, p.y - 0.08, p.z);
       }
     }
   }

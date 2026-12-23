@@ -23,13 +23,21 @@ export function pourGurgle(fill: number, rng: Rng): CuePart[] {
   ];
 }
 
-/** A mug set on the table: a wooden thunk and two glassy notes. */
+/** The three ways a mug lands: as it always did, fuller and lower, light and quick. */
+const MUG_LANDS = [
+  { thud: 190, a: 2093, b: 2794, gap: 0.045 },
+  { thud: 160, a: 1760, b: 2349, gap: 0.06 },
+  { thud: 215, a: 2349, b: 2637, gap: 0.035 },
+] as const;
+
+/** A mug set on the table: a wooden thunk and two glassy notes, one of three (24 Dec: a serve you hear all evening is never the same one). */
 export function mugClink(rng: Rng): CuePart[] {
+  const l = MUG_LANDS[Math.min(MUG_LANDS.length - 1, Math.floor(rng() * MUG_LANDS.length))]!;
   const v = 0.97 + rng() * 0.06;
   return [
-    { t: 'tone', wave: 'sine', f0: 190, f1: 110, s: 0.08, g: 0.09 },
-    { t: 'tone', wave: 'triangle', f0: 2093 * v, f1: 2093 * v, s: 0.09, g: 0.055, delay: 0.04 },
-    { t: 'tone', wave: 'triangle', f0: 2794 * v, f1: 2794 * v, s: 0.16, g: 0.035, delay: 0.085 },
+    { t: 'tone', wave: 'sine', f0: l.thud, f1: l.thud * 0.58, s: 0.08, g: 0.09 },
+    { t: 'tone', wave: 'triangle', f0: l.a * v, f1: l.a * v, s: 0.09, g: 0.055, delay: 0.04 },
+    { t: 'tone', wave: 'triangle', f0: l.b * v, f1: l.b * v, s: 0.16, g: 0.035, delay: 0.04 + l.gap },
   ];
 }
 

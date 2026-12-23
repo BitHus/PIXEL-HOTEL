@@ -7,12 +7,13 @@
 import type { SoundZone } from '../../audio/ambienceMix.ts';
 import { indoorCues, type IndoorZone } from './indoorZones3d.ts';
 
-export type AmbienceScene = 'tavern' | 'outdoor';
+export type AmbienceScene = 'tavern' | 'outdoor' | 'cellar';
 export type AmbientCue = 'crackle' | 'chatter' | 'laugh' | 'wind' | 'bird' | 'cricket' | 'frog' | 'gull' | 'creak' | 'hum' | 'sizzle' | 'bubble' | 'pot' | 'embers' | 'drip' | 'woodcreak';
 
 /** The ambience of a place: the tavern (kind 'shop', and a kitchen room) or outdoors (farm, lakeside; the realm plays as 'farm'). */
 export function ambienceScene(place: string | null): AmbienceScene | null {
   if (place === 'shop' || place === 'kitchen') return 'tavern';
+  if (place === 'cellar') return 'cellar';
   if (place === 'farm' || place === 'lakeside') return 'outdoor';
   return null;
 }
@@ -61,6 +62,8 @@ export function cuesFor(s: AmbienceState): AmbientCue[] {
     if (s.kitchen?.brewing) out.push('bubble');
     return out;
   }
+  // 24 Dec: the cellar was silent: a drop from the vault, old wood that settles (the casks' own voices are tavern/casks3d.ts).
+  if (s.scene === 'cellar') return ['drip', 'woodcreak'];
   if (s.scene === 'outdoor' && s.zone) return zoneCues(s.zone, s.night);
   if (s.scene === 'outdoor') return ['wind', s.night ? 'cricket' : 'bird'];
   return [];

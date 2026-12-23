@@ -1,7 +1,7 @@
 // Step K2b: the Cask panel's pure text and slot views.
 import { describe, expect, it } from 'vitest';
-import { CASK_SLOTS, ripenMinutes, type Cask } from '@pixel-hotel/shared';
-import { caskSlotViews, caskStatusText, tierLabel } from './caskText.ts';
+import { CASK_SLOTS, getDrinkType, ripenMinutes, type Cask } from '@pixel-hotel/shared';
+import { caskChoice, caskSlotViews, caskStatusText, caskWait, tierLabel } from './caskText.ts';
 
 const cask: Cask = { rackUid: 5, slot: 1, drink: 'root_ale', mugs: 4, startedAt: 1000 };
 
@@ -60,5 +60,25 @@ describe('cask slot views', () => {
     expect(done.progress).toBe(1);
     expect(caskStatusText(done)).toContain('ready to collect');
     expect(tierLabel('vintage')).toBe('Vintage');
+  });
+});
+
+describe('now or later on the cask card', () => {
+  const m = ripenMinutes('root_ale');
+  it('later is always the next stage, later in time and worth more than now', () => {
+    for (const min of [0, m.aged - 1, m.aged, m.vintage]) {
+      const c = caskChoice(cask, 1000 + min * 60_000, 'reserve');
+      expect(c.now.inMs).toBe(0);
+      expect(c.later!.inMs).toBeGreaterThan(0);
+      expect(c.later!.each).toBeGreaterThan(c.now.each);
+      expect(c.now.each).toBe(getDrinkType(c.now.item).baseValue);
+    }
+  });
+  it('stops at the best this rack makes, however long you wait: nothing spoils', () => {
+    const c = caskChoice(cask, 1000 + m.vintage * 60_000 * 50, 'vintage');
+    expect(c).toMatchObject({ now: { tier: 'vintage' }, later: null });
+  });
+  it('waits read in minutes and hours', () => {
+    expect([caskWait(1), caskWait(27.2 * 60_000), caskWait(120 * 60_000), caskWait(149 * 60_000)]).toEqual(['in 1 min', 'in 28 min', 'in 2 h', 'in 2 h 29 min']);
   });
 });

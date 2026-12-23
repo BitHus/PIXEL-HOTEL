@@ -1,13 +1,14 @@
 // The Cask panel (step K2b): opened by tapping a keg rack in the tavern. A rack has CASK_SLOTS slots; each is a card: a free slot lets you pick a
 // brewed drink from the bag and a number of mugs (Fill), a ripening slot shows the drink, the mugs, a bar along the way to the top tier the rack allows (CEL-5: vintage, reserve in a level 2 cellar), the tier chip
 // and Collect. R22-KITCHEN-2: the rack's casks are a row of round heads (a ring fills as the drink ripens); the one you tap shows its card below,
-// with Taste: a sip that says how far it is. Collecting early gives fresh mugs. Words and numbers: ui/caskText.ts (tested). Classes are the artist's (ui.css, ART-K2).
+// with Taste: a sip that says how far it is. 24 Dec: NOW OR LATER, the two choices side by side in gems a mug; waiting is never a mistake, nor is taking it.
+// Collecting early gives fresh mugs. Words and numbers: ui/caskText.ts (tested). Classes are the artist's (ui.css, ART-K2).
 
 import { CASK_SLOTS, DRINK_TYPES, TIER_DRINK_TYPES, caskItem, type Bonuses, type DrinkId, getDrinkType, getMaterialType, isBaseDrinkId, type BaseDrinkId, type Cask, type MaterialId } from '@pixel-hotel/shared';
-import { CASK_EARLY_TEXT, CASK_HINT, CASK_RESERVE_LOCKED_TEXT, caskSlotViews, caskStatusText, tierLabel, type CaskSlotView } from './caskText.ts';
+import { CASK_HINT, CASK_RESERVE_LOCKED_TEXT, caskChoice, caskSlotViews, caskStatusText, caskWait, tierLabel, type CaskPick, type CaskSlotView } from './caskText.ts';
 import { el, textButton } from './dom.ts';
 import { caskIconUrl } from './itemIcon.ts';
-import { iconBox, panelShell } from './panelShell.ts';
+import { gemImg, iconBox, panelShell } from './panelShell.ts';
 import { rankName } from './rank.ts';
 import './caskHeads.css';
 
@@ -48,6 +49,27 @@ export function createCaskPanel(parent: HTMLElement, hooks: CaskHooks, now: () =
   /** What the player picked per free slot: the drink and the number of mugs. */
   const picked = new Map<number, { drink: BaseDrinkId; qty: number }>();
 
+  /** One half of the choice: the mug of that stage, what it pays, when. */
+  const half = (p: CaskPick, drink: BaseDrinkId, mugs: number, best: boolean): HTMLElement => {
+    const b = el('div', `cask-half tier-${p.tier}${p.inMs ? ' later' : ''}`);
+    const img = el('img');
+    img.src = caskIconUrl(drink, p.tier);
+    img.alt = '';
+    const pay = el('span', 'cask-pay');
+    pay.append(gemImg(), el('b', '', String(p.each * mugs)));
+    b.append(el('span', 'cask-when', p.inMs ? caskWait(p.inMs) : best ? 'At its best' : 'Now'), img, el('span', 'cask-stage', tierLabel(p.tier)), pay);
+    b.setAttribute('role', 'img');
+    b.setAttribute('aria-label', `${p.inMs ? caskWait(p.inMs) : 'Now'}: ${tierLabel(p.tier)}, ${p.each * mugs} gems for ${mugs} mugs`);
+    return b;
+  };
+  const choice = (drink: BaseDrinkId, startedAt: number, mugs: number, at: number, cap: CaskSlotView['cap'], skills?: Bonuses): HTMLElement => {
+    const c = caskChoice({ drink, startedAt }, at, cap, skills);
+    const row = el('div', 'cask-choice');
+    row.append(half(c.now, drink, mugs, !c.later));
+    if (c.later) row.append(el('span', 'cask-or', 'or'), half(c.later, drink, mugs, false));
+    return row;
+  };
+
   const card = (v: CaskSlotView, rack: number, at: number, skills?: Bonuses): HTMLElement => {
     const row = el('div', v.cask ? `cask-card tier-${v.tier}` : 'cask-card empty');
     if (v.cask) {
@@ -63,8 +85,9 @@ export function createCaskPanel(parent: HTMLElement, hooks: CaskHooks, now: () =
       bar.setAttribute('aria-valuenow', String(percent));
       bar.append(fill);
       const actions = el('div', 'tap-actions');
-      actions.append(el('div', 'catalog-sub', caskStatusText(v) + (v.tier === 'fresh' ? ` ${CASK_EARLY_TEXT}` : v.nextInMs === 0 && v.cap === 'vintage' ? ` ${CASK_RESERVE_LOCKED_TEXT}` : '')), ...(hooks.taste ? [textButton('Taste', () => hooks.taste!(rack, v.slot))] : []), textButton('Collect', () => hooks.collect(rack, v.slot)));
-      row.append(iconBox(caskIconUrl(v.cask.drink, v.tier)), head, bar);
+      if (v.nextInMs === 0 && v.cap === 'vintage') actions.append(el('div', 'catalog-sub', CASK_RESERVE_LOCKED_TEXT));
+      actions.append(...(hooks.taste ? [textButton('Taste', () => hooks.taste!(rack, v.slot))] : []), textButton('Collect', () => hooks.collect(rack, v.slot), v.nextInMs === 0 ? 'primary' : ''));
+      row.append(iconBox(caskIconUrl(v.cask.drink, v.tier)), head, bar, choice(v.cask.drink, v.cask.startedAt, v.cask.mugs, at, v.cap, skills));
       if (hooks.tapHint && v.tier !== 'fresh') {
         const item = caskItem(v.cask, at, v.cap, skills);
         row.append(el('div', 'catalog-sub cask-tap-hint', hooks.tapHint(item, v.cask.mugs)));
@@ -99,10 +122,10 @@ export function createCaskPanel(parent: HTMLElement, hooks: CaskHooks, now: () =
     plus.disabled = qty >= max;
     const step = el('div', 'menu-price');
     step.append(minus, el('span', 'menu-price-num', `${qty} mug${qty === 1 ? '' : 's'}`), plus);
-    controls.append(step, textButton('Fill', () => { picked.delete(v.slot); hooks.fill(rack, v.slot, opt.id, qty); }));
+    controls.append(step, textButton('Fill', () => { picked.delete(v.slot); hooks.fill(rack, v.slot, opt.id, qty); }, 'primary'));
     // The amount you have, and why + stops here.
     controls.prepend(el('div', 'catalog-sub cask-have', `${opt.name} in your bag: ${inBag}.${plus.disabled && inBag > max ? ` One cask holds ${max}.` : ''}`));
-    row.append(controls);
+    row.append(choice(opt.id, at, qty, at, v.cap, skills), controls);
     return row;
   };
 
@@ -137,7 +160,7 @@ export function createCaskPanel(parent: HTMLElement, hooks: CaskHooks, now: () =
     const v = views.find((x) => x.slot === chosen) ?? views.find((x) => x.cask && x.nextInMs === 0) ?? views.find((x) => x.cask) ?? views[0]!;
     chosen = v.slot;
     // A redraw every second must not take the button from under a finger: only what changed is replaced.
-    const next = JSON.stringify([rack, chosen, views.map((x) => [x.cask, x.tier, Math.round(x.progress * 100), caskStatusText(x)]), v.cask ? hooks.tapHint?.(caskItem(v.cask, at, v.cap, skills), v.cask.mugs) : [materials, picked.get(v.slot)]]);
+    const next = JSON.stringify([rack, chosen, views.map((x) => [x.cask, x.tier, Math.round(x.progress * 100), Math.ceil(x.nextInMs / 60_000)]), v.cask ? hooks.tapHint?.(caskItem(v.cask, at, v.cap, skills), v.cask.mugs) : [materials, picked.get(v.slot)]]);
     if (next === drawn) return;
     drawn = next;
     const focus = heads.contains(document.activeElement);

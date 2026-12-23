@@ -1,13 +1,44 @@
 // Step K2b: the words and numbers of the Cask panel (pure, tested). The panel itself (caskPanel.ts) only draws them.
 
-import { CASK_SLOTS, caskTier, nextTierInMs, ripenMinutes, type Bonuses, type Cask, type CaskCap, type CaskTier } from '@pixel-hotel/shared';
+import { CASK_SLOTS, caskTier, getDrinkType, nextTierInMs, ripenMinutes, type Bonuses, type Cask, type CaskCap, type CaskTier, type DrinkId } from '@pixel-hotel/shared';
 import { cookTimeText } from './cookingPanel.ts';
 
-export const CASK_HINT = 'Casks ripen in real time, also while the game is closed. The older, the more a mug sells for.';
+export const CASK_HINT = 'Casks ripen by themselves, also while you are away. Nothing ever spoils.';
 /** Said on a cask that is as old as this rack makes it, not under every cask. */
 export const CASK_RESERVE_LOCKED_TEXT = 'Reserve needs a cellar of level 2.';
-export const CASK_EARLY_TEXT = 'Still fresh.';
 export const CASK_OLD_SAVE_TOAST = 'Keg racks hold casks now: put brewed mugs in one to ripen them.';
+
+/** One side of the choice on a cask's card. */
+export interface CaskPick {
+  tier: CaskTier;
+  item: DrinkId;
+  /** What a guest pays for one mug. */
+  each: number;
+  /** ms from now (0 = now). */
+  inMs: number;
+}
+
+/**
+ * NOW OR LATER (24 Dec, build list 65): what the mugs are worth now, beside what the next stage makes of them and when. `later` is null when this rack
+ * makes it no better. For a free place the drink you are about to put in counts as filled now.
+ */
+export function caskChoice(cask: Pick<Cask, 'drink' | 'startedAt'>, at: number, cap: CaskCap, skills?: Bonuses): { now: CaskPick; later: CaskPick | null } {
+  const c = { ...cask, rackUid: 0, slot: 0, mugs: 1 };
+  const pick = (when: number): CaskPick => {
+    const tier = caskTier(c, when, cap, skills);
+    const item = (tier === 'fresh' ? c.drink : `${c.drink}_${tier}`) as DrinkId;
+    return { tier, item, each: getDrinkType(item).baseValue, inMs: when - at };
+  };
+  const wait = nextTierInMs(c.drink, Math.max(0, at - c.startedAt), cap, skills);
+  return { now: pick(at), later: wait > 0 ? pick(at + wait) : null };
+}
+
+/** 'in 27 min', 'in 2 h': no seconds, a card is not a stopwatch. */
+export function caskWait(ms: number): string {
+  const min = Math.max(1, Math.ceil(ms / 60_000));
+  const h = Math.floor(min / 60);
+  return h ? `in ${h} h${min % 60 ? ` ${min % 60} min` : ''}` : `in ${min} min`;
+}
 
 /** What one slot of a rack shows. */
 export interface CaskSlotView {
