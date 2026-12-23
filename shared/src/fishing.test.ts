@@ -127,7 +127,7 @@ describe('the catch rolls (rank odds from RANK_WEIGHTS, a better rod shifts them
 });
 
 describe('the fishing session step(session, inputs, dtMs, rng)', () => {
-  it('waits, then the bobber dips with a "!" that stays for the rank window (common 700 ms)', () => {
+  it('waits, then the bobber dips with a "!" that stays for the rank window (common 1400 ms)', () => {
     let s: FishSession = { ...session('common'), waitMs: 3000 };
     const rng = seededRng(1);
     s = step(s, [], 2950, rng);
@@ -136,9 +136,9 @@ describe('the fishing session step(session, inputs, dtMs, rng)', () => {
     expect(s.phase).toBe('bite');
     expect(s.events).toEqual([{ t: 'bite' }]);
     expect(s.biteMs).toBe(FISH_BITE_MS.common);
-    expect(FISH_BITE_MS.common).toBe(700);
+    expect(FISH_BITE_MS.common).toBe(1400);
     // Not hooked in time: the fish is gone, nothing is lost.
-    s = step(s, [], 650, rng);
+    s = step(s, [], FISH_BITE_MS.common - 50, rng);
     expect(s.phase).toBe('bite');
     s = step(s, [], 50, rng);
     expect(s.phase).toBe('done');
