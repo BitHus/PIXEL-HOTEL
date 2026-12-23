@@ -13,6 +13,10 @@ import { mergeInto, mergeStatic, paletteFinish } from '../room/mergeStatic.ts';
 import { createHourGrade, townHour } from '../square/townNight3d.ts';
 import { cutForCatch } from './lakeSee3d.ts';
 import { buildParkDress } from './parkDress3d.ts';
+import { parkPlan } from './parkPlan.ts';
+import { buildParkWinter, iceShelf, PARK_PINE, parkWinter, SNOW_TRODDEN, snowCover, snowGround } from './parkWinter3d.ts';
+import { createSnowfall3d } from '../realm/snowfall3d.ts';
+import { readEffects } from '../core/particles3d.ts';
 
 /** The water surface height (units); the pond floor dips below it. */
 export const WATER_Y = -0.14;
@@ -77,14 +81,16 @@ export function lakeWaterGeometry(): THREE.BufferGeometry {
   return geo;
 }
 
-function terrainColour(level: number, out: THREE.Color): THREE.Color {
-  if (level < 0.55) return out.copy(GRASS);
-  if (level < 1.2) return out.copy(GRASS).lerp(SAND, Math.min(1, (level - 0.55) / 0.4));
-  if (level < 2.2) return out.copy(SAND).lerp(WET, (level - 1.2) / 1);
+/** `grass` = the land's own colour here (summer grass, or snow at Midwinter: then the shore sand shows as a thin frosted rim). */
+function terrainColour(level: number, out: THREE.Color, grass: THREE.Color = GRASS, sand: THREE.Color = SAND): THREE.Color {
+  if (level < 0.55) return out.copy(grass);
+  if (level < 1.2) return out.copy(grass).lerp(sand, Math.min(1, (level - 0.55) / 0.4));
+  if (level < 2.2) return out.copy(sand).lerp(WET, (level - 1.2) / 1);
   return out.copy(WET).lerp(DEEP, Math.min(1, (level - 2.2) / 0.8));
 }
 
-export function buildLakeWorld(room: Room): World {
+/** `winter` = the Midwinter look (parkWinter3d.ts); the park only, the plain lakeside stays as it is. */
+export function buildLakeWorld(room: Room, winter = parkOn() && parkWinter()): World {
   const group = new THREE.Group();
   const w = room.w / U;
   const h = room.h / U;
@@ -96,13 +102,15 @@ export function buildLakeWorld(room: Room): World {
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const colours = new Float32Array(pos.count * 3);
   const c = new THREE.Color();
+  const land = new THREE.Color();
+  const frost = new THREE.Color(hex('silver')).lerp(SAND, 0.3);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const z = pos.getZ(i);
     const level = terrainAt({ x: Math.min(LAKE_COLS * U - 0.01, x * U), y: Math.min(LAKE_ROWS * U - 0.01, z * U) });
     pos.setY(i, groundY(level));
-    terrainColour(level, c);
-    const n = 0.94 + hash2(Math.round(x * 4), Math.round(z * 4), 7) * 0.1;
+    terrainColour(level, c, winter ? snowGround(x, z, w, h, land) : GRASS, winter ? frost : SAND);
+    const n = winter ? 0.98 + hash2(Math.round(x * 4), Math.round(z * 4), 7) * 0.03 : 0.94 + hash2(Math.round(x * 4), Math.round(z * 4), 7) * 0.1;
     colours.set([c.r * n, c.g * n, c.b * n], i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colours, 3));
@@ -138,12 +146,15 @@ export function buildLakeWorld(room: Room): World {
     { key: 'lake', vDecl: 'attribute float aDepth;\nvarying float vDepth;', vBody: 'vDepth = aDepth;', fDecl: 'varying float vDepth;', fBody: 'wShore = max(vDepth, 0.0) * LAKE_SHORE_K;\n    wDeep = clamp(vDepth / LAKE_DEEP, 0.0, 1.0);'.replace('LAKE_SHORE_K', LAKE_SHORE_K.toFixed(2)).replace('LAKE_DEEP', LAKE_DEEP.toFixed(2)) },
     { tone: 'clear' },
   );
-  const water = tagWater(new THREE.Mesh(lakeWaterGeometry(), look.material));
+  const waterGeo = lakeWaterGeometry();
+  const water = tagWater(new THREE.Mesh(waterGeo, look.material));
   water.name = 'lake-water';
   water.renderOrder = 1;
   water.receiveShadow = true;
   group.add(water);
-  if (lilies.length > 0) {
+  const ice = winter ? iceShelf(waterGeo) : null;
+  if (ice) group.add(ice);
+  else if (lilies.length > 0) {
     const pad = new THREE.CylinderGeometry(1, 1, 0.02, 9, 1, false, 0.4, Math.PI * 2 - 0.6);
     group.add(instanced(pad, new THREE.MeshStandardMaterial({ roughness: 0.8 }), lilies, lilyTones, false));
   }
@@ -224,9 +235,9 @@ export function buildLakeWorld(room: Room): World {
   const doorZ = doorY(room) / U;
   const radius = islandAround(group, w, h, 0);
   // L2e TOWN PARK: the park keeps its hedges, benches and lamps free of the ring's trees (a wider clear strip round the room).
-  const park = parkOn() ? buildParkDress(group, room.w, room.h, doorX(room)) : null;
+  const park = parkOn() ? buildParkDress(group, room.w, room.h, doorX(room), winter) : null;
   const clear = park ? 1.1 : 0;
-  const outside = ringSpots(w, h, radius, 70, 53, (x, z) => !(Math.abs(x - doorCx) < 1.3 && z > doorZ) && !(clear > 0 && x > -clear && x < w + clear && z > -clear && z < h + clear));
+  const outside = ringSpots(w, h, radius, 70, 53, (x, z) => !(Math.abs(x - doorCx) < 1.3 && z > doorZ) && !(clear > 0 && x > -clear && x < w + clear && z > -clear && z < h + clear) && !(winter && Math.hypot(x - PARK_PINE.x, z - PARK_PINE.z) < 2.4));
   group.add(forest(outside.filter((s) => s.k > 0.7).map((s) => ({ x: s.x, z: s.z, s: 0.7 + s.k * 0.5 })), 9));
   group.add(tuftMesh(outside.filter((s) => s.k <= 0.7)));
   // Tufts on the land inside (not on sand or water).
@@ -253,8 +264,19 @@ export function buildLakeWorld(room: Room): World {
   const loose = group.children.filter((o): o is THREE.Mesh => o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && o !== ground && o !== water && paletteFinish(o.material as THREE.Material) !== null);
   mergeInto(loose, group, { palette: true });
   for (const o of loose) o.removeFromParent();
+  // MIDWINTER: snow on every top (after the merge, before the catch window: that copies the snowy materials), then the feast's own pieces.
+  const feast = winter ? buildParkWinter(group, parkPlan(w, h, doorCx)) : null;
+  if (winter) {
+    const trodden = new Set<THREE.Object3D>([deck, ...(boat ? [boat] : [])]);
+    snowCover(group, undefined, new Set<THREE.Object3D>([ground, water, ...(ice ? [ice] : []), ...trodden, ...(feast ? [feast.group] : []), ...(park ? park.bare : [])]));
+    for (const o of trodden) snowCover(o, SNOW_TRODDEN);
+  }
+  const flakes = winter ? createSnowfall3d(group) : null;
+  flakes?.setOn(readEffects() === 'full' && !reducedMotion());
+  const middle = { x: w / 2, y: 0, z: h / 2 };
+  let snowT = -1;
   // F3: what stands in front of a cast opens a window (lakeSee3d.ts); the ground, the water, the deck and the boat stay whole.
-  cutForCatch(group, new Set<THREE.Object3D>([ground, water, deck, ...(boat ? [boat] : [])]), new Set(park ? [park.glass] : []));
+  cutForCatch(group, new Set<THREE.Object3D>([ground, water, ...(ice ? [ice] : []), deck, ...(boat ? [boat] : [])]), new Set(park ? [park.glass] : []));
 
   // TOWN 10 DEC: the TOWN PARK follows the same clock as the castle square (square/townNight3d.ts createHourGrade): walking the west
   // road from a sunny square no longer lands in the evening. Lamps, pools, fireflies and the water ease with the dark; leaving the park
@@ -265,8 +287,9 @@ export function buildLakeWorld(room: Room): World {
   let gradeNight: boolean | null = null;
   const applyNight = (n: boolean): void => {
     isNight = n;
-    fireflies.group.visible = n;
-    dragonflies.group.visible = !n;
+    // No fireflies or dragonflies over the snow.
+    fireflies.group.visible = n && !winter;
+    dragonflies.group.visible = !n && !winter;
     if (lantern) lantern.intensity = n ? 4 : 0;
   };
 
@@ -290,6 +313,9 @@ export function buildLakeWorld(room: Room): World {
           if (lantern) lantern.intensity = 4 * dark;
         }
       }
+      feast?.update(t, reducedMotion());
+      flakes?.update(snowT < 0 ? 0 : t - snowT, t, middle);
+      snowT = t;
       look.setCalm(reducedMotion());
       look.update(t);
       if (boat) {

@@ -39,6 +39,7 @@ import { BLOCKY } from '../people/blocky/proportions.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { BarLooks3d } from './barLooks3d.ts';
 import { TableCandles3d } from './tableCandles3d.ts';
+import { FeastCandles3d } from './feastCandles3d.ts';
 import { hearthFromKey, WinterGarland3d } from './winterGarland3d.ts';
 import { DoorWreath3d } from './doorWreath3d.ts';
 import { TavernMoments3d } from './moments3d.ts';
@@ -104,6 +105,9 @@ const PERFECT_FLECKS: [number, number, number][] = [[0.99, 0.91, 0.38], [0.98, 0
 const SERVED_FOAM_Y = 0.95;
 /** TAVERN 10 DEC: how high over the table the toasting mugs meet (world units). */
 const TOAST_MEET_Y = 1.35;
+/** MIDWINTER FEAST: how near (px) you stand to toast a table, and how long the mugs stay up (ms; one toast pose is 1.6 s). */
+const FEAST_REACH_PX = 72;
+const FEAST_TOAST_MS = 1600;
 /** TAVERN 10 DEC: how often (s) the kitchen tells the sound what it does (a cooking stove sizzles, a working barrel bubbles). */
 const KITCHEN_SOUND_S = 1;
 
@@ -262,6 +266,20 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   const season = await api.getSeason();
   guests.winter = season !== null;
   candles.setSeason(season !== null);
+  // MIDWINTER FEAST: an order lights the next candle on that table; all three lit = tap them and raise a toast with the guests (a moment, no pay).
+  const feast = new FeastCandles3d({
+    scene: h.scene, candles, particles: h.particles, say: (text) => toast(text),
+    walkTo: (uid, then) => {
+      const table = room.items.find((i) => i.uid === uid);
+      if (table) walkNear(table, FEAST_REACH_PX, 'table', then);
+    },
+    raise: (at) => {
+      me.c.face(Math.atan2(at.x - me.pos.x, at.y - me.pos.y));
+      me.c.gesture('toast', FEAST_TOAST_MS);
+      guests.react(at, 8, 'cheer', FEAST_TOAST_MS);
+    },
+  });
+  feast.setSeason(season !== null);
   // TESTER 3 DEC EVENING #5: the candles alone were too small to read the season; a pine garland with bulbs swags along the back wall.
   const garland = new WinterGarland3d(h.scene, roomNow, () => hearthFromKey(room.world.shellKey));
   garland.setSeason(season !== null);
@@ -908,6 +926,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       case 'served':
         // SERVING LOOP 4 DEC: a puff of foam where a mug lands, a curl of steam over a plate (the clink sound is audioMap3d 'serve').
         h.particles?.burst(isDrinkId(e.item) ? 'foam' : 'steam', e.spot.x / U, SERVED_FOAM_Y, e.spot.y / U, 8);
+        feast.served(store.view.guests.find((g) => g.id === e.guestId) ?? e.spot);
         guests.served(e.guestId); // TAVERN 10 DEC: a small cheer before the first sip
         haptic('serve'); // HF1: a soft tick as the mug lands (the pay buzz follows when the coins reach the pill)
         // CR8 (cold reader 8 Dec: 'what did I earn' was unclear, the coins come later): while the tavern is new, say when the coins come.
@@ -1163,6 +1182,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       lantern?.setActive(true);
       barLooks.setVisible(true);
       candles.setVisible(true);
+      feast.setVisible(true);
       garland.setVisible(true);
       wreath.setVisible(true);
       commissions.place(room.room.kind === 'shop' ? room.room : null);
@@ -1189,6 +1209,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       lantern?.setActive(false);
       barLooks.setVisible(false);
       candles.setVisible(false);
+      feast.setVisible(false);
       garland.setVisible(false);
       wreath.setVisible(false);
       commissions.place(null);
@@ -1207,6 +1228,10 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     guestUnder(ray: THREE.Raycaster): boolean {
       return guests.pick(ray, null) !== null;
     },
+    /** A ready feast table under the finger: the tap is meant for it (no snap to the chair beside it). */
+    claims: (ray: THREE.Raycaster): boolean => feast.claims(ray),
+    /** MIDWINTER FEAST (e2e looks). */
+    feast,
     /** A tap in the tavern: guests first, then the tavern's pieces, then seats. False = not the tavern's (the caller walks). */
     tap(ray: THREE.Raycaster, ground: Point | null): boolean {
       if (commissions.tap(ray)) return true;
@@ -1228,6 +1253,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       if (casks.tapRack(item)) return true;
       const gid = guests.pick(ray, ground);
       if (gid !== null && tapGuest(gid, false)) return true;
+      if (feast.tap(ray)) return true; // after guests: serving always wins
       if (tidy.tap(ground)) return true; // D-TR4: crumbs on the table (after guests: serving always wins)
       if (!item || !type) return false;
       if (type.preps && item.roomId === store.view.roomId) {
@@ -1267,6 +1293,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       fx.update(dt, t, ps && top ? { top, drink: ps.item, fill: ps.fill } : null);
       night.update(dt);
       moments.update(dt, t, store.view.open);
+      feast.update(t, store.view.open);
       if (!h.ui.classList.contains('away-from-tavern')) tidy.update();
       regulars.update();
       visitors.update();
