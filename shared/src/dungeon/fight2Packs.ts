@@ -5,9 +5,9 @@
 //   kills were HELD (rolled at the kill as always, so the rng order is that of a run without packs) and pop together now, around
 //   the place the last one fell. A run that leaves the room unfinished leaves that held loot behind.
 // - NOT ALL AT ONCE: at most PACK_WINDUPS_MAX enemies wind up at the same time; the next waits PACK_WINDUP_WAIT_MS.
-// - C4: a roll through a melee blow opens the enemy (see openByDodge).
+// - C4: a roll through a melee blow opens the enemy (see openFoe).
 
-import { DODGE_OPEN_MS, DODGE_OPEN_STAGGER_MS, DROP_POP_MS, DUNGEON_BLOCK, PACK_WINDUPS_MAX } from '../config.ts';
+import { CLEAN_ROOM_WARD, DODGE_OPEN_MS, DODGE_OPEN_STAGGER_MS, DROP_POP_MS, DUNGEON_BLOCK, PACK_WINDUPS_MAX } from '../config.ts';
 import { nextDropId, scatterArc, type Drop } from '../drops.ts';
 import type { PackPlan } from './cryptFight.ts';
 import { staggerMsOf } from './fight2.ts';
@@ -17,6 +17,8 @@ import type { DungeonRun, Enemy, GemPickup, RunEvent } from './run.ts';
 export interface PackState extends PackPlan {
   woke?: true;
   cleared?: true;
+  /** C6: a blow landed on the player since it woke (the room can no longer be cleared clean). */
+  touched?: true;
   /** Loot of its fallen members, waiting for the room to be clear. */
   held?: { pickups: GemPickup[]; drops: Drop[]; gems: { id: number; qty: number }[] };
 }
@@ -93,7 +95,10 @@ export function packAfterKill(r: DungeonRun, e: Pick<Enemy, 'id' | 'x' | 'y'>, m
 /** The room is clear: the event, and everything held pops at once around `e` (hash scatter, no rng). */
 function clearPack(r: DungeonRun, p: PackState, e: { x: number; y: number }): void {
   p.cleared = true;
-  r.events.push({ t: 'room_clear', room: p.room, x: e.x, y: e.y });
+  // C6 THE ROOM'S GOAL: not one blow landed = a ward for the next one on this floor.
+  const clean = CLEAN_ROOM_WARD && r.foeMoves === true && !p.touched;
+  if (clean) r.player.ward = true;
+  r.events.push({ t: 'room_clear', room: p.room, x: e.x, y: e.y, ...(clean ? { clean: true as const } : {}) });
   const held = p.held;
   delete p.held;
   if (!held) return;
@@ -139,13 +144,18 @@ export function packFlush(r: DungeonRun): void {
 /** May another plain enemy start its wind-up now? (At most PACK_WINDUPS_MAX at once in a fight2 run.) */
 export function windupSlotFree(r: Pick<DungeonRun, 'fight2' | 'enemies'>): boolean {
   if (!r.fight2) return true;
-  return r.enemies.filter((e) => e.windupMs > 0).length < PACK_WINDUPS_MAX;
+  return r.enemies.filter((e) => e.windupMs > 0 || e.move?.leftPx !== undefined).length < PACK_WINDUPS_MAX; // C6: a bat in its dive counts
 }
 
-/** C4: the player rolled through enemy e's blow: e reels a moment and the next hit within DODGE_OPEN_MS is a finisher. */
-export function openByDodge(r: DungeonRun, e: Enemy): void {
+/** C6: a blow landed on the player (also one a ward ate): every woken room not cleared yet is no longer clean. */
+export function packTouched(r: DungeonRun): void {
+  for (const p of r.packs ?? []) if (p.woke && !p.cleared) p.touched = true;
+}
+
+/** C4: the player rolled through enemy e's blow (C6: or stepped out of it): e reels a moment and the next hit within DODGE_OPEN_MS is a finisher. */
+export function openFoe(r: DungeonRun, e: Enemy, reelMs = DODGE_OPEN_STAGGER_MS): void {
   if (!r.fight2) return;
   r.player.openUntil = r.timeMs + DODGE_OPEN_MS;
-  if (staggerMsOf(r, e) > 0) e.staggerMs = Math.max(e.staggerMs ?? 0, DODGE_OPEN_STAGGER_MS);
+  if (staggerMsOf(r, e) > 0) e.staggerMs = Math.max(e.staggerMs ?? 0, reelMs);
   r.events.push({ t: 'opened', enemyId: e.id, ms: DODGE_OPEN_MS });
 }

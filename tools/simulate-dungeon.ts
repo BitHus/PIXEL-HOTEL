@@ -50,6 +50,7 @@ import {
   levelForXp,
   newRun,
   bossMoveReaches,
+  foeMoveReaches,
   trapFiresIn,
   trapReaches,
   gateChoiceOpen,
@@ -189,6 +190,21 @@ function dodgeInput(run: DungeonRun, clickMs: number): DungeonInput | null {
     if (b.hit || now + clickMs < b.fireAt || distToSegment(p, b.x1, b.y1, b.x2, b.y2) > 14) continue;
     const len = Math.hypot(b.x2 - b.x1, b.y2 - b.y1) || 1;
     return { t: 'dodge', dx: -(b.y2 - b.y1) / len, dy: (b.x2 - b.x1) / len };
+  }
+  return null;
+}
+
+/** C6: a roll out of a leap's circle, a sweep's cone or a dive's line about to land (null = nothing to answer now). */
+function moveDodge(run: DungeonRun, clickMs: number): DungeonInput | null {
+  const p = run.player;
+  if (run.status !== 'active' || run.timeMs + run.carryMs < (p.dodgeReadyAt ?? 0)) return null;
+  for (const e of run.enemies) {
+    const m = e.move;
+    if (!m || e.hp <= 0 || (m.leftPx === undefined && (e.windupMs <= 0 || e.windupMs > clickMs + 100)) || !foeMoveReaches(e, m, p)) continue;
+    if (m.kind === 'dive') return { t: 'dodge', dx: -m.dy, dy: m.dx };
+    const from = m.kind === 'leap' ? m : e;
+    const d = distance(from, p);
+    return d > 1 ? { t: 'dodge', dx: (p.x - from.x) / d, dy: (p.y - from.y) / d } : { t: 'dodge', dx: -m.dy, dy: m.dx };
   }
   return null;
 }
@@ -690,11 +706,11 @@ if (FIGHT2_SIM) {
     return xp;
   };
   const LIVE = { mobs: true, life: true, runes: true, runeOneFloor: true, moodRules: true, elders: true };
-  const MODES = ['old', 'C1', 'C1+C5'] as const;
+  const MODES = ['old', 'C1', 'C1+C5', '+C6 blind', '+C6'] as const; // C6 blind = the bot never answers the new blows; C6 = it rolls out of them like out of an arrow
   const one = (seed: number, round: DungeonRoundId, xp: number, mode: number, button: boolean) => {
     const clickMs = 500;
     const rng = seededRng(seed * 7 + clickMs);
-    let run = newRun({ seed, round, xp, gear: [], potions: 0, dodge: true, ...LIVE, ...(mode > 0 ? { fight2: true, ...(mode === 1 ? { packs: false } : {}) } : {}) });
+    let run = newRun({ seed, round, xp, gear: [], potions: 0, dodge: true, ...LIVE, ...(mode > 0 ? { fight2: true, ...(mode === 1 ? { packs: false } : {}), ...(mode > 2 ? { foeMoves: true } : {}) } : {}) });
     const bot: BotState = { goal: null };
     const first = new Map<number, number>();
     const woke = new Map<string, number>();
@@ -706,7 +722,7 @@ if (FIGHT2_SIM) {
         o.packs += run.packs?.length ?? 0;
         o.packSize += (run.packs ?? []).reduce((a, p) => a + p.ids.length, 0);
       }
-      const roll = dodgeInput(run, clickMs);
+      const roll = dodgeInput(run, clickMs) ?? (mode === 4 ? moveDodge(run, clickMs) : null);
       if (roll) bot.goal = null;
       let inputs: DungeonInput[] = roll ? [roll] : botInputs(run, bot);
       if (button && !roll && run.status === 'active') {
@@ -736,11 +752,12 @@ if (FIGHT2_SIM) {
     }
     return { run, ...o };
   };
+  const levels = process.argv[5] ? process.argv[5].split(',').map(Number) : [1, 3, 5, 8, 12]; // a fourth argument picks the player levels: 200 2 fight2-only 5,8
   for (const round of ROUNDS) {
     for (const button of [false, true]) {
       console.log(`\n=== FIGHT 2, round ${round}, ${button ? 'BUTTON bot (holds attack, 500 ms reactions, rolls)' : '500 ms click bot (rolls)'}: live crypt, old hit | C1 | C1 + C5 packs, bare gear, no potions, ${RUNS} runs per cell ===`);
-      console.log('level   survive: old   C1 C1+C5   fight s/kill: old    C1 C1+C5   kills/run: old    C1 C1+C5   run min: old   C1 C1+C5   value/run: old    C1 C1+C5   packs/run  size  woke  cleared  room s');
-      for (const level of [1, 3, 5, 8, 12]) {
+      console.log('level   (columns: ' + MODES.join(' | ') + ')   survive: old   C1 C1+C5   fight s/kill: old    C1 C1+C5   kills/run: old    C1 C1+C5   run min: old   C1 C1+C5   value/run: old    C1 C1+C5   packs/run  size  woke  cleared  room s');
+      for (const level of levels) {
         const xp = xpOfLevel(level);
         const cell = (mode: number) => {
           const a = { left: 0, fights: 0, fightMs: 0, ms: 0, value: 0, rooms: 0, roomMs: 0, packs: 0, packSize: 0, wakes: 0 };

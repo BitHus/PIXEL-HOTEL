@@ -37,6 +37,7 @@ export { floorLandmark, landmarkNear, landmarkWhisper } from './landmarkWake.ts'
 export { applySmash, landmarkChoiceOpen, lifeHash, smashInReach } from './cryptLife.ts';
 export { fixedEnemy, packFight, spreadFight, type PackPlan } from './cryptFight.ts';
 export { packAsleep, type PackState } from './fight2Packs.ts';
+export { foeMoveKind, foeMoveReaches, leapRadiusPx, type FoeMove, type FoeMoveKind } from './foeMoves.ts';
 export { BOON_IDS, boonInfo, floorShrine, hasBoon, planShrine, SHRINE_BOONS, shrineChoiceOpen, torchMult, type BoonId, type BoonInfo, type ShrineState } from './shrine.ts';
 export * from './floorMood.ts';
 export { applyNewMobs, isNewMobKind, newMobsOnOf, ramLaneOf } from './newMobs.ts';

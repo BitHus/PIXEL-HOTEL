@@ -1,0 +1,176 @@
+// C6 EVERY KIND ITS OWN BLOW (23 Dec, vault note 'Crypt vechten opnieuw'; numbers: config/foeMoves.ts). Pure; step.ts hands over the
+// plain melee enemies of a run started with run.foeMoves. Before, all of them had the same blow (a circle round themselves), so one
+// answer fitted all. Now the wind-up, damage and rest stay, and the PLACE differs:
+// - LEAP (slime, twin ooze, small ooze): the landing spot is where the player stood at the start of the wind-up. The last LEAP_AIR_MS it
+//   flies there; landing hurts within its circle. A finisher knocks it out of the air.
+// - SWEEP (skeleton, mimic): a cone in front of it. It turns with the player until SWEEP_LOCK_MS before the blow, then the way is fixed.
+// - DIVE (bat): a line through the player, fixed at the start. After the wind-up it flies the whole line and hurts once in passing.
+// - A blow you stepped out of leaves its owner OPEN (fight2Packs.ts openFoe), like a roll through it does.
+// Every start needs a free line and a free wind-up slot (packs: PACK_WINDUPS_MAX; a bat in its dive counts). No rng but the damage roll.
+
+import {
+  ATTACK_REACH, DIVE_HIT_PX, DIVE_PAST_PX, DIVE_RANGE_PX, DIVE_SPEED_PX_S, DUNGEON_TICK_MS, ENEMIES, FOE_BITE_FROM_LEVEL, FOE_BITE_MAX, FOE_BITE_PER_LEVEL, FOE_BITE_PLUS, LEAP_AIR_MS, LEAP_RADIUS_BIT_PX, LEAP_RADIUS_PX,
+  LEAP_RADIUS_TWIN_PX, LEAP_RANGE_PX, MISS_OPEN_NEAR_PX, MISS_OPEN_STAGGER_MS, PACK_WINDUP_WAIT_MS, SWEEP_ARC_DEG, SWEEP_LOCK_MS, SWEEP_REACH_PX, type EnemyKind,
+} from '../config.ts';
+import { lineOfSight, type NavGrid } from '../nav.ts';
+import { rngInt } from '../rng.ts';
+import type { Point, Rng } from '../types.ts';
+import { canDodge, isDodgeSafe, slide } from './combat.ts';
+import { elderHit, elderRestMs } from './elders.ts';
+import { enemyStopPx, pushEnemy } from './fight2.ts';
+import { openFoe, windupSlotFree } from './fight2Packs.ts';
+import { distToSegment, rayEnd } from './ranged.ts';
+import type { DungeonRun, Enemy } from './run.ts';
+
+const TICK = DUNGEON_TICK_MS;
+const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
+
+export type FoeMoveKind = 'leap' | 'sweep' | 'dive';
+
+/** The blow an enemy is making. Plain data; replaced, never changed in place. */
+export interface FoeMove {
+  kind: FoeMoveKind;
+  /** The unit direction it faces (leap: to the landing spot, sweep: the cone's middle, dive: along the line). */
+  dx: number;
+  dy: number;
+  /** leap: the landing spot; dive: the end of the line; sweep: unused (its own place counts). */
+  x: number;
+  y: number;
+  /** sweep: the direction no longer follows the player. */
+  locked?: true;
+  /** dive: px still to fly (missing = still winding up), and whether it hit already. */
+  leftPx?: number;
+  hit?: true;
+}
+
+const MOVES: Partial<Record<EnemyKind, FoeMoveKind>> = { slime: 'leap', twin_ooze: 'leap', ooze_bit: 'leap', skeleton: 'sweep', bat: 'dive' };
+
+/** The own blow of this enemy in this run, or null (another kind, or a run without the switch). */
+export function foeMoveKind(r: Pick<DungeonRun, 'foeMoves'>, e: Pick<Enemy, 'kind'>): FoeMoveKind | null {
+  return r.foeMoves ? (MOVES[e.kind] ?? null) : null;
+}
+
+/** The landing circle of a leap (px). */
+export function leapRadiusPx(e: Pick<Enemy, 'kind'>): number {
+  return e.kind === 'twin_ooze' ? LEAP_RADIUS_TWIN_PX : e.kind === 'ooze_bit' ? LEAP_RADIUS_BIT_PX : LEAP_RADIUS_PX;
+}
+
+/** True when a player at `p` stands where this blow lands (a dive: on the line it still has to fly). The simulation's bot reads it too. */
+export function foeMoveReaches(e: Pick<Enemy, 'kind' | 'x' | 'y'>, m: FoeMove, p: Point): boolean {
+  if (m.kind === 'leap') return dist(m, p) <= leapRadiusPx(e);
+  if (m.kind === 'dive') return distToSegment(p, e.x, e.y, m.x, m.y) <= DIVE_HIT_PX;
+  const d = dist(e, p);
+  if (d > SWEEP_REACH_PX) return false;
+  if (d < 1e-6) return true;
+  return ((p.x - e.x) * m.dx + (p.y - e.y) * m.dy) / d >= Math.cos(((SWEEP_ARC_DEG / 2) * Math.PI) / 180) - 1e-9;
+}
+
+/** What a landed blow does on top of the kind's own roll: only from FOE_BITE_FROM_LEVEL on, and only when the player had a roll ready and let it come. */
+export function foeBitePlus(r: Pick<DungeonRun, 'timeMs' | 'player'>): number {
+  const p = r.player;
+  if (p.level < FOE_BITE_FROM_LEVEL || !canDodge(p, r.timeMs)) return 0;
+  return Math.min(FOE_BITE_MAX, FOE_BITE_PLUS + FOE_BITE_PER_LEVEL * (p.level - FOE_BITE_FROM_LEVEL));
+}
+
+export interface FoeMoveHooks {
+  /** The whole wind-up of this enemy now (its kind + Parry + the floor's mood), ms. */
+  windupMs: number;
+  /** The hit lands (armour, skills, ward, the death screen's name). */
+  hurt: (raw: number, by: string, enemyId: number) => void;
+  /** The usual chase (step.ts). */
+  chase: () => void;
+}
+
+function start(r: DungeonRun, e: Enemy, kind: FoeMoveKind, grid: NavGrid): FoeMove {
+  const p = r.player;
+  const d = dist(e, p);
+  const dx = d > 1e-6 ? (p.x - e.x) / d : 0;
+  const dy = d > 1e-6 ? (p.y - e.y) / d : 1;
+  const to = kind === 'dive' ? rayEnd(grid, e, dx, dy, d + DIVE_PAST_PX) : p;
+  return { kind, dx, dy, x: to.x, y: to.y };
+}
+
+/** The blow came down: hit, rolled through (open), or stepped out of (open while the player is near). Returns true when it hurt. */
+function land(r: DungeonRun, e: Enemy, m: FoeMove, inside: boolean, rng: Rng, h: FoeMoveHooks): boolean {
+  const p = r.player;
+  let hit = false;
+  if (inside && isDodgeSafe(p, r.timeMs)) {
+    r.events.push({ t: 'dodged', enemyId: e.id });
+    openFoe(r, e);
+  } else if (inside) {
+    hit = true;
+    h.hurt(elderHit(e, rngInt(rng, ENEMIES[e.kind].hitMin, ENEMIES[e.kind].hitMax)) + foeBitePlus(r), e.mimic ? 'mimic' : e.kind, e.id);
+  } else if (dist(e, p) <= MISS_OPEN_NEAR_PX) openFoe(r, e, MISS_OPEN_STAGGER_MS);
+  else r.events.push({ t: 'enemy_miss', enemyId: e.id });
+  r.events.push({ t: 'foe_land', enemyId: e.id, move: m.kind, x: e.x, y: e.y, dx: m.dx, dy: m.dy, hit });
+  return hit;
+}
+
+function done(e: Enemy): void {
+  delete e.move;
+  e.path = [];
+  e.cooldownMs = elderRestMs(e);
+}
+
+/** One tick of a plain enemy with a blow of its own (step.ts has handled stagger, sleep and a lost head already). */
+export function foeMoveTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng, h: FoeMoveHooks): void {
+  const kind = foeMoveKind(r, e);
+  if (!kind) return;
+  const p = r.player;
+  const m = e.move;
+
+  // The dive itself: small enough steps, one hit in passing.
+  if (m && m.leftPx !== undefined) {
+    const run = Math.min(m.leftPx, (DIVE_SPEED_PX_S * TICK) / 1000);
+    const ax = e.x;
+    const ay = e.y;
+    slide(e, m.dx, m.dy, run, grid);
+    if (!m.hit && distToSegment(p, ax, ay, e.x, e.y) <= DIVE_HIT_PX) {
+      if (!land(r, e, m, true, rng, h)) return done(e); // rolled through: it tumbles down beside you
+      e.move = { ...m, leftPx: m.leftPx - run, hit: true };
+    } else e.move = { ...m, leftPx: m.leftPx - run };
+    if (e.move.leftPx! > 0.01) return;
+    if (!e.move.hit) land(r, e, m, false, rng, h);
+    return done(e);
+  }
+
+  if (m && e.windupMs > 0) {
+    if (kind === 'leap' && e.windupMs <= LEAP_AIR_MS) {
+      // In the air: the rest of the way in equal parts, so a push on the way never makes it miss its spot by a jump.
+      const n = Math.max(1, Math.ceil(e.windupMs / TICK));
+      const d = dist(e, m);
+      if (d > 1e-6) slide(e, (m.x - e.x) / d, (m.y - e.y) / d, d / n, grid);
+    }
+    e.windupMs = Math.max(0, e.windupMs - TICK);
+    if (kind === 'sweep' && !m.locked) {
+      const d = dist(e, p);
+      const aim = d > 1e-6 ? { dx: (p.x - e.x) / d, dy: (p.y - e.y) / d } : { dx: m.dx, dy: m.dy };
+      e.move = { ...m, ...aim, ...(e.windupMs <= SWEEP_LOCK_MS ? { locked: true as const } : {}) };
+    }
+    if (e.windupMs > 0) return;
+    if (kind === 'dive') {
+      e.move = { ...m, leftPx: dist(e, m) };
+      r.events.push({ t: 'charge', enemyId: e.id });
+      return;
+    }
+    land(r, e, e.move!, foeMoveReaches(e, e.move!, p), rng, h);
+    // It bounces off you: never left standing inside the doll.
+    if (kind === 'leap') pushEnemy(r, e, enemyStopPx(r) - dist(e, p), grid);
+    return done(e);
+  }
+
+  if (m) delete e.move; // broken off (a finisher, a lost head)
+  e.cooldownMs = Math.max(0, e.cooldownMs - TICK);
+  const range = kind === 'leap' ? LEAP_RANGE_PX : kind === 'dive' ? DIVE_RANGE_PX : ATTACK_REACH;
+  if (e.cooldownMs === 0 && dist(e, p) <= range && lineOfSight(grid, e, p)) {
+    if (!windupSlotFree(r)) e.cooldownMs = PACK_WINDUP_WAIT_MS;
+    else {
+      e.move = start(r, e, kind, grid);
+      e.windupMs = h.windupMs;
+      e.path = [];
+      r.events.push({ t: 'windup', enemyId: e.id, ms: e.windupMs });
+      return;
+    }
+  }
+  h.chase();
+}

@@ -3,7 +3,7 @@
 // health bar (foeBar3d.ts); ground drops (OB-8 run.drops: pop arc from shared popHeight, bob, magnet, then a fly into the avatar) and gem
 // piles. Draws only: positions and states come from the run (shared/ rules).
 import * as THREE from 'three';
-import { CRYPT_EYES_PX, DUNGEON_BLOCK, ENEMY_MISS_RANGE, isNewMobKind, isRangedKind, popHeight, windupProgressOf, type DungeonRun, type Enemy, type Rank } from '@pixel-hotel/shared';
+import { CRYPT_EYES_PX, DUNGEON_BLOCK, ENEMY_MISS_RANGE, foeMoveKind, LEAP_AIR_MS, isNewMobKind, isRangedKind, popHeight, windupProgressOf, type DungeonRun, type Enemy, type Rank } from '@pixel-hotel/shared';
 import { disposeGeometry, disposeOwn } from '../core/disposeTree.ts';
 import { FLY_IN_S, flyCurve, followK, magnetLift } from '../fx/gemLook.ts';
 import { GemField, type GemSpot } from '../fx/gems3d.ts';
@@ -30,6 +30,8 @@ const FIGHT2_SCALE = 1.15;
 /** C2: from this far off the avatar (units) an enemy brings more light of its own, all of it past the second number. */
 const FAR_FROM = 2;
 const FAR_FULL = 6;
+/** C6: how high a leaping slime flies (units, by its size). */
+const LEAP_H = 0.95;
 /** How fast one falls asleep / wakes (1/s). */
 const SLEEP_RATE = 7;
 
@@ -84,6 +86,8 @@ interface MobView {
   /** MOBS 22 DEC: the wind-up of the last frame (0..1) and when the blow began (s): the follow-through after it (MobPose.strike). */
   wind: number;
   struckAt: number;
+  /** C6: when the leap left the floor (s; -9 = on the floor). */
+  airAt: number;
   head?: THREE.Object3D | null;
 }
 
@@ -269,10 +273,12 @@ export class CryptMobs3d {
         }
         // C1 FIGHT 2: a plain melee enemy's ground tell is the HONEST circle: the rule's miss range (stand outside it = the blow misses).
         // The king, bowmen, sentinels, Wicklings and rams have their own shapes and keep the old ring.
-        const honest = run.fight2 && e.kind !== 'bone_king' && !isRangedKind(e.kind) && !isNewMobKind(e.kind) ? { radiusU: ENEMY_MISS_RANGE / U, rootScale: size } : undefined;
+        // C6: a kind with a blow of its own (foeMoves) has its shape on the floor from foeTells3d.ts instead.
+        const honest = run.fight2 && !foeMoveKind(run, e) && e.kind !== 'bone_king' && !isRangedKind(e.kind) && !isNewMobKind(e.kind) ? { radiusU: ENEMY_MISS_RANGE / U, rootScale: size } : undefined;
         const tell = createWindTell(body, e.kind === 'bone_king' ? 1.6 : e.kind === 'slime' ? 1 : 1.15, honest);
         root.add(tell.ground);
-        v = { root, body, wings: [body.getObjectByName('wingL'), body.getObjectByName('wingR')].filter((w): w is THREE.Object3D => !!w), mats, base: mats.map((m) => m.emissive.clone()), bar, tag, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind, top, tell, kx: 0, kz: 0, mob, sleep: foeAsleep(run, e) ? 1 : 0, wind: 0, struckAt: -9 };
+        if (foeMoveKind(run, e)) tell.ground.scale.setScalar(0); // C6: its own shape lies on the floor (foeTells3d.ts)
+        v = { root, body, wings: [body.getObjectByName('wingL'), body.getObjectByName('wingR')].filter((w): w is THREE.Object3D => !!w), mats, base: mats.map((m) => m.emissive.clone()), bar, tag, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind, top, tell, kx: 0, kz: 0, mob, sleep: foeAsleep(run, e) ? 1 : 0, wind: 0, struckAt: -9, airAt: -9 };
         this.mobs.set(e.id, v);
         this.group.add(root);
       }
@@ -289,12 +295,18 @@ export class CryptMobs3d {
       const speed = dtS > 0 ? Math.hypot(dx * kk, dz * kk) / dtS : 0;
       // L7: an aiming bowman / a charging sentinel looks along its line (the body points where the arrow or beam will go).
       if (e.aim && e.windupMs > 0) v.root.rotation.y = Math.atan2(e.aim.dx, e.aim.dy);
+      else if (e.move) turnTo(v.root, Math.atan2(e.move.dx, e.move.dy), Math.min(1, dtS * 18)); // C6: it looks where its blow will land
       else if (Math.hypot(dx, dz) > 0.004) turnTo(v.root, Math.atan2(dx, dz), Math.min(1, dtS * (e.kind === 'bone_king' ? 7 : 14)));
       else if (!asleep) v.root.rotation.y += Math.atan2(Math.sin(Math.atan2(avatar.x - v.x, avatar.z - v.z) - v.root.rotation.y), Math.cos(Math.atan2(avatar.x - v.x, avatar.z - v.z) - v.root.rotation.y)) * k * 0.5;
       // Draw-only: never inside the avatar, and the knockback after a hit.
       const sep = e.kind === 'bat' ? { x: v.x, z: v.z } : pushOut(v.x, v.z, avatar.x, avatar.z, BODY_GAP);
       const kb = knockOffset(v.hitAt, v.kx, v.kz, t);
-      v.root.position.set(sep.x + kb.x, 0, sep.z + kb.z);
+      // C6: a slime in its leap flies in an arc (the rule moves it over the floor), and comes down when the blow does.
+      const air = e.move?.kind === 'leap' && e.windupMs > 0 && e.windupMs <= LEAP_AIR_MS;
+      if (!air) v.airAt = -9;
+      else if (v.airAt < 0) v.airAt = t;
+      const up = air ? Math.sin(Math.min(1, ((t - v.airAt) * 1000) / LEAP_AIR_MS) * Math.PI) * LEAP_H : 0;
+      v.root.position.set(sep.x + kb.x, up, sep.z + kb.z);
       // RUN 3D-5 #10: lit (the light radius) AND in sight (no wall between): the light alone reached through walls into the dark.
       const isLit = lit.has(Math.floor(e.y / U) * cols + Math.floor(e.x / U));
       const near = Math.hypot(e.x / U - avatar.x, e.y / U - avatar.z) * U <= CRYPT_EYES_PX;
@@ -319,6 +331,7 @@ export class CryptMobs3d {
         v.wind = pose.windup ?? 0;
         const since = (t - v.struckAt) / STRIKE_S;
         if (since >= 0 && since < 1 && !v.wind) pose.strike = Math.max(0.001, since);
+        if (e.move?.leftPx !== undefined) pose.strike = 0.35; // C6: the whole dive with the wings folded back
         if (e.boss) pose.act = e.boss.move;
         v.mob.update(pose);
         if (e.kind === 'skeleton' && !e.mimic) {
