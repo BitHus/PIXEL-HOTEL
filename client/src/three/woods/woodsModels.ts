@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { ball, box, cyl, hex, mat } from '../kit.ts';
-import { type TriMesh, triGeometry, woodHash } from '../outdoors/woodlandKit.ts';
+import { addWood, type TriMesh, triGeometry, woodHash } from '../outdoors/woodlandKit.ts';
 
 export const mixCol = (a: PaletteName, b: PaletteName, t: number): THREE.Color => new THREE.Color(hex(a)).lerp(new THREE.Color(hex(b)), t);
 
@@ -177,6 +177,48 @@ export function addPad(out: TriMesh, x: number, y: number, z: number, k: number)
     pushGeo(out, f, M(x + 0.04, y + 0.06, z, 1, 1, 1, k, Math.PI), k < 0.12 ? mixCol('rose', 'white', 0.5) : mixCol('white', 'cream', 0.3));
     f.dispose();
   }
+}
+
+/** A flat ice floe with snow on it, an uneven six-sided slab just above the water. */
+export function addFloe(out: TriMesh, x: number, y: number, z: number, k: number): void {
+  const n = 7;
+  const at = (i: number, r: number, h: number): THREE.Vector3 => {
+    const a = ((i % n) / n) * Math.PI * 2 + k * 9;
+    const q = r * (0.75 + 0.4 * woodHash(i % n, Math.round(k * 99), 12));
+    return new THREE.Vector3(x + Math.cos(a) * q * 1.2, y + h, z + Math.sin(a) * q);
+  };
+  const r = 0.2 + k * 0.2;
+  const snow = mixCol('white', 'silver', 0.18);
+  const ice = mixCol('sky', 'silver', 0.45);
+  const put = (p: THREE.Vector3[], c: THREE.Color): void => {
+    const e = p[1]!.clone().sub(p[0]!).cross(p[2]!.clone().sub(p[0]!)).normalize();
+    for (const v of p) {
+      out.pos.push(v.x, v.y, v.z);
+      out.nrm.push(e.x, e.y, e.z);
+      out.col.push(c.r, c.g, c.b);
+    }
+  };
+  for (let i = 0; i < n; i++) {
+    const [a, b] = [at(i, r, 0.05), at(i + 1, r, 0.05)];
+    const [ia, ib] = [at(i, r * 0.8, 0.055), at(i + 1, r * 0.8, 0.055)];
+    const [da, db] = [at(i, r * 1.06, -0.04), at(i + 1, r * 1.06, -0.04)];
+    put([new THREE.Vector3(x, y + 0.06, z), ib, ia], snow);
+    put([ia, ib, b], ice);
+    put([ia, b, a], ice);
+    put([a, b, db], ice);
+    put([a, db, da], ice);
+  }
+}
+
+/** The leaf trees you chop: the wood's own shape with extra leaf clumps, so the big ones near you are full and lumpy, not one smooth egg. */
+export function chopTreeGeometry(kind: 'round' | 'tall'): THREE.BufferGeometry {
+  const t = emptyTri();
+  addWood(t, kind, 1, 0, 0, 0);
+  const clumps = kind === 'tall'
+    ? ([[0.5, 2.35, 0.45, 0.4, 0.95], [-0.55, 1.95, 0.42, 2.1, 1.05], [-0.4, 2.5, -0.55, 3.6, 0.95], [0.45, 1.7, -0.5, 5.2, 0.9]] as const)
+    : ([[0.7, 1.55, 0.5, 0.4, 0.9], [-0.7, 1.6, 0.5, 2.4, 0.95], [-0.1, 1.5, -0.8, 4.2, 0.9]] as const);
+  for (const [x, y, z, yaw, s] of clumps) addWood(t, 'bush', 2, x, y, z, yaw, s, 1.25);
+  return triGeometry(t);
 }
 
 /** Wild flowers: three heads of one colour on short stems, a gold heart in the biggest. */

@@ -16,7 +16,8 @@ import { mergeStatic } from '../room/mergeStatic.ts';
 import { createHourGrade, townHour } from '../square/townNight3d.ts';
 import type { World } from '../world.ts';
 import { bankEdge, groundY, LAND_PAD, landField, RIVER_Y, woodsScatter } from './woodsLand.ts';
-import { addBoulder, addFlower, addPad, addReed, emptyTri, lantern, logPile, mixCol, plankJetty, signpost, stoneBridge } from './woodsModels.ts';
+import { addBoulder, addFloe, addFlower, addPad, addReed, emptyTri, lantern, logPile, mixCol, plankJetty, signpost, stoneBridge } from './woodsModels.ts';
+import { createWoodsBirds } from './woodsBirds.ts';
 import { seasonGreens, SNOW_CAP_GLSL, snowOn, snowRgb, snowUps, woodsDress, type WoodsDress } from './woodsSeason.ts';
 
 const CHUNK = 10;
@@ -50,23 +51,47 @@ function lowDepth(u: WoodsUniforms): THREE.MeshDepthMaterial {
   return m;
 }
 
+/** Leaves on a crown: small dabs in a lighter and a darker tone, laid out in the tree's own space (they never swim, whole from every side). */
+const LEAF_GLSL = `
+vec3 leafH(vec3 c) { return fract(sin(vec3(dot(c, vec3(127.1, 311.7, 74.7)), dot(c, vec3(269.5, 183.3, 246.1)), dot(c, vec3(113.5, 271.9, 124.6)))) * 43758.5453); }
+float leafDab(vec3 p, float keep) {
+  vec3 c = floor(p);
+  vec3 h = leafH(c);
+  vec3 d = fract(p) - 0.5 - (h - 0.5) * 0.36;
+  return step(h.x, keep) * smoothstep(0.34, 0.27, length(d * vec3(1.0, 1.25, 1.0)));
+}
+vec3 leafDabs(vec3 col, vec3 at) {
+  float lit = leafDab(at * vec3(4.1, 5.0, 4.1), 0.66);
+  float dim = leafDab(at.zyx * vec3(3.3, 4.1, 3.3) + 17.3, 0.55);
+  col += vec3(0.006, 0.03, 0.024); // the shaded underside stays green, never a black hole
+  col *= 1.0 - 0.26 * dim;
+  return mix(col, col * vec3(1.6, 1.42, 1.1) + vec3(0.008, 0.014, 0.0), lit * 0.9);
+}`;
+/** 1 on a leaf, 0 on bark, stone and berries (asked before the season colours the leaves). */
+export const leafMask = (col: ArrayLike<number>, from = 0): number[] => {
+  const out: number[] = [];
+  for (let i = from; i < col.length; i += 3) out.push(col[i + 1]! > col[i]! ? 1 : 0);
+  return out;
+};
+
 /** Shared by every material of the wood: the clock, the avatar and the way to the camera. */
 export interface WoodsUniforms { uT: { value: number }; uMe: { value: THREE.Vector3 }; uToCam: { value: THREE.Vector3 } }
 
 /** The wood's vertex-colour material: leaves sway with their height, and what hides the avatar opens. */
-export function woodsMaterial(u: WoodsUniforms, o: { sway?: number; cut?: boolean; hole?: number; low?: boolean; snow?: number } = {}): THREE.MeshStandardMaterial {
+export function woodsMaterial(u: WoodsUniforms, o: { sway?: number; cut?: boolean; hole?: number; low?: boolean; snow?: number; leafy?: boolean } = {}): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
   const sway = o.sway ?? 0.035;
   const cut = o.cut !== false;
   const hole = o.hole ?? CUT_R;
   const low = o.low === true;
   const snow = o.snow;
-  m.customProgramCacheKey = () => `woods:${sway}:${cut}:${hole}:${low}:${snow}`;
+  const leafy = o.leafy === true;
+  m.customProgramCacheKey = () => `woods:${sway}:${cut}:${hole}:${low}:${snow}:${leafy}`;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>\nuniform float uT;\nvarying vec3 vWoods;\n${snow === undefined ? '' : 'attribute float aUp;\nvarying float vUp;\n'}${low ? LOW_DECL : ''}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>${low ? LOW_GLSL : ''}
+      .replace('#include <common>', `#include <common>\nuniform float uT;\nvarying vec3 vWoods;\n${snow === undefined ? '' : 'attribute float aUp;\nvarying float vUp;\n'}${low ? LOW_DECL : ''}${leafy ? '\nattribute float aLeaf;\nvarying float vLeaf;\nvarying vec3 vLeafAt;' : ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>${leafy ? `\n  vLeaf = aLeaf;\n  vLeafAt = position${low ? ' - aFoot + fract(aFoot.zxy * 0.37) * 7.0' : ''};` : ''}${low ? LOW_GLSL : ''}
   {
     vec4 wp = vec4(transformed, 1.0);
     #ifdef USE_INSTANCING
@@ -81,6 +106,10 @@ ${snow === undefined ? '' : '    vUp = aUp;\n'}  }`);
     if (snow !== undefined) sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying float vUp;${cut ? '' : '\nvarying vec3 vWoods;'}\n${SNOW_CAP_GLSL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, ${snowRgb()}, snowCap(vUp, vWoods, ${snow.toFixed(2)}));`);
+    // After the snow's own line, so the dabs land before it: snow covers the leaves.
+    if (leafy) sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying float vLeaf;\nvarying vec3 vLeafAt;\n${LEAF_GLSL}`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\nif (vLeaf > 0.5) diffuseColor.rgb = leafDabs(diffuseColor.rgb, vLeafAt);');
     if (!cut) return;
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWoods;\nuniform vec3 uMe;\nuniform vec3 uToCam;')
@@ -107,6 +136,9 @@ const snowGround = (): string => `
     float edge = smoothstep(${(PATH_HALF + 0.02).toFixed(2)}, ${(PATH_HALF + 0.3).toFixed(2)}, dirtEdge(p, land.r));
     float cov = smoothstep(bare, bare + 0.03, sn) * edge * smoothstep(0.16, 0.22, e);
     float rim = smoothstep(bare - 0.05, bare - 0.02, sn) * edge * smoothstep(0.1, 0.14, e);
+    // what still shows is frosted, sleeping grass, not July's lawn
+    float awake = smoothstep(${(PATH_HALF - 0.1).toFixed(2)}, ${(PATH_HALF + 0.1).toFixed(2)}, dirtEdge(p, land.r)) * smoothstep(0.38, 0.44, e);
+    g = mix(g, mix(vec3(dot(g, vec3(0.3, 0.59, 0.11))) * 1.1, ${rgb(mixCol('forest', 'steel', 0.3))}, 0.5), awake * 0.55);
     g = mix(g, g * vec3(0.72, 0.8, 0.86), rim);
     vec3 snowC = mix(${snowRgb()}, ${rgb(mixCol('silver', 'sky', 0.12))}, smoothstep(0.5, 0.53, gDrift(p * 1.6 + 8.0)) * 0.55);
     g = mix(g, snowC, cov);`;
@@ -249,10 +281,10 @@ export function buildWoodsWorld(_room: Room, dress: WoodsDress = woodsDress()): 
     }
   };
   // Each point of the tall mesh knows its tree's foot, and whether it stands low on the camera's side (bushes and boulders never do).
-  const feet = new Map<TriMesh, { foot: number[]; low: number[]; up: number[] }>();
+  const feet = new Map<TriMesh, { foot: number[]; low: number[]; up: number[]; leaf: number[] }>();
   const footed = (t: TriMesh, x: number, y: number, z: number, low: number, spruce = false): void => {
     let f = feet.get(t);
-    if (!f) feet.set(t, (f = { foot: [], low: [], up: [] }));
+    if (!f) feet.set(t, (f = { foot: [], low: [], up: [], leaf: [] }));
     if (dress.snow) f.up.push(...snowUps(t.nrm, t.col, spruce, f.foot.length));
     while (f.foot.length < t.pos.length) {
       f.foot.push(x, y, z);
@@ -263,14 +295,24 @@ export function buildWoodsWorld(_room: Room, dress: WoodsDress = woodsDress()): 
     const t = chunk(tall, g.x, g.z);
     const from = t.col.length;
     addWood(t, g.kind, g.v, g.x, g.y, g.z, g.yaw, g.s, g.tone * 1.1);
+    const leaf = leafMask(t.col, from);
     tinted(t, from, Math.max(-0.6, Math.min(1, 0.75 * Math.sin(g.x * 0.33 + g.z * 0.21) + 1.5 * (g.yaw / 6.28 - 0.5))));
     if (g.kind !== 'spruce') seasonGreens(t.col, from, dress);
+    // Autumn: every tree its own turn, from rust to gold (one orange for all reads as a wall).
+    if (dress.season === 'autumn' && g.kind !== 'spruce') {
+      const gold = 0.55 + 1.15 * ((g.yaw * 5.3) % 1);
+      leaf.forEach((on, i) => { if (on) t.col[from + i * 3 + 1]! *= gold; });
+    }
     footed(t, g.x, g.y, g.z, g.kind === 'bush' || g.kind === 'berry' ? 0 : 1, g.kind === 'spruce');
+    feet.get(t)!.leaf.push(...leaf);
   }
   s.boulders.forEach((b, i) => {
     const t = chunk(tall, b.x, b.z);
     addBoulder(t, b.x, b.y, b.z, b.k, i % 9);
+    const n = t.pos.length;
     footed(t, b.x, b.y, b.z, 0);
+    const f = feet.get(t)!;
+    while (f.leaf.length < n / 3) f.leaf.push(0);
   });
   // Under snow the meadow is thin and frosted, no flowers, and small ice floes lie where the lily pads were.
   const frost = (t: TriMesh, from: number, k: number): void => {
@@ -292,11 +334,10 @@ export function buildWoodsWorld(_room: Room, dress: WoodsDress = woodsDress()): 
   for (const r of s.reeds) addReed(chunk(low, r.x, r.z), r.x, r.y, r.z, r.k);
   for (const p of s.pads) {
     const t = chunk(low, p.x, p.z);
-    const from = t.col.length;
-    addPad(t, p.x, p.y, p.z, dress.snow ? 0.3 + p.k * 0.7 : p.k);
-    if (dress.snow) frost(t, from, 0.86);
+    if (dress.snow) addFloe(t, p.x, p.y, p.z, p.k);
+    else addPad(t, p.x, p.y, p.z, p.k);
   }
-  const leaves = woodsMaterial(uniforms, { sway: reducedMotion() ? 0 : 0.03, low: true, ...(dress.snow ? { snow: SNOW_TREES } : {}) });
+  const leaves = woodsMaterial(uniforms, { sway: reducedMotion() ? 0 : 0.03, low: true, leafy: true, ...(dress.snow ? { snow: SNOW_TREES } : {}) });
   const lowShadow = lowDepth(uniforms);
   const blades = woodsMaterial(uniforms, { sway: reducedMotion() ? 0 : 0.12, cut: false });
   for (const [map, m, shadow] of [[tall, leaves, true], [low, blades, false]] as const) for (const t of map.values()) {
@@ -305,6 +346,7 @@ export function buildWoodsWorld(_room: Room, dress: WoodsDress = woodsDress()): 
     if (shadow && f) {
       geo.setAttribute('aFoot', new THREE.Float32BufferAttribute(f.foot, 3));
       geo.setAttribute('aLow', new THREE.Float32BufferAttribute(f.low, 1));
+      geo.setAttribute('aLeaf', new THREE.Float32BufferAttribute(f.leaf, 1));
       if (dress.snow) geo.setAttribute('aUp', new THREE.Float32BufferAttribute(f.up, 1));
     }
     const mesh = new THREE.Mesh(geo, m);
@@ -359,7 +401,7 @@ export function buildWoodsWorld(_room: Room, dress: WoodsDress = woodsDress()): 
     const d = new Uint8Array(N * N * 4);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const k = Math.max(0, 1 - Math.hypot(i + 0.5 - N / 2, j + 0.5 - N / 2) / (N / 2));
-      d.set([255, 190, 105, Math.round(255 * k * k)], (j * N + i) * 4);
+      d.set([255, dress.snow ? 150 : 190, dress.snow ? 60 : 105, Math.round(255 * k * k)], (j * N + i) * 4);
     }
     const t = new THREE.DataTexture(d, N, N);
     t.magFilter = THREE.LinearFilter;
@@ -378,6 +420,9 @@ export function buildWoodsWorld(_room: Room, dress: WoodsDress = woodsDress()): 
   const glow = [new Fireflies({ x0: 18, z0: 25, x1: 31, z1: 36 }, 16, 3), new Fireflies({ x0: 5, z0: 6, x1: 16, z1: 15 }, 12, 4), new Fireflies({ x0: 19, z0: 4, x1: 31, z1: 14 }, 10, 5), new Fireflies({ x0: 34, z0: 25, x1: 45, z1: 34 }, 10, 6)];
   group.add(moths.group, flies.group, ...glow.map((g) => g.group));
 
+  const birds = createWoodsBirds();
+  group.add(birds.group);
+
   // The hour of the day is the town's (the same clock, so the road from town never jumps to another time).
   const grade = createHourGrade(group, townHour);
   const me: WoodsView = { group, uniforms, dress, dark: () => grade.dark };
@@ -387,6 +432,7 @@ export function buildWoodsWorld(_room: Room, dress: WoodsDress = woodsDress()): 
     look.dispose();
     ground.tex.dispose();
     poolTex.dispose();
+    birds.dispose();
     lowShadow.dispose();
     if (view === me) view = null;
   });
@@ -399,15 +445,17 @@ export function buildWoodsWorld(_room: Room, dress: WoodsDress = woodsDress()): 
     windowGlass: new THREE.MeshStandardMaterial(),
     cutaway() {},
     animate(t) {
-      grade.update(last < 0 ? 0 : Math.min(0.25, Math.max(0, t - last)));
+      const dt = last < 0 ? 0 : Math.min(0.25, Math.max(0, t - last));
+      grade.update(dt);
       last = t;
       if (!reducedMotion()) uniforms.uT.value = t;
       look.update(t);
       const dark = grade.dark;
       look.setNight(dark);
       glass.emissiveIntensity = 0.35 + 2.2 * dark;
-      poolMat.opacity = 0.62 * dark;
+      poolMat.opacity = (dress.snow ? 0.3 : 0.62) * dark; // snow is bright already: more would burn out
       pools.visible = dark > 0.02;
+      birds.update(t, dt, uniforms.uMe.value, dark, reducedMotion());
       const day = dark < 0.5;
       moths.group.visible = flies.group.visible = day && !dress.snow;
       if (moths.group.visible) {

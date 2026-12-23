@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { pathDist, riverEdge, squareFestivalAt, WOODS, WOODS_NODES, woodsBlocked, woodsBridge, woodsRoom } from '@pixel-hotel/shared';
 import { bankEdge, groundY, RIVER_Y, woodsScatter } from './woodsLand.ts';
 import { hex } from '../kit.ts';
+import { BIRD_SCARE, birdSpots, createWoodsBirds } from './woodsBirds.ts';
 import { buildWoodsWorld } from './woodsScene.ts';
 import { seasonGreens, woodsDress } from './woodsSeason.ts';
 
@@ -57,8 +58,31 @@ describe('the woodland picture', () => {
       const n = m.geometry.getAttribute('position').count;
       expect(m.geometry.getAttribute('aFoot').count).toBe(n);
       expect(m.geometry.getAttribute('aLow').count).toBe(n);
+      expect(m.geometry.getAttribute('aLeaf').count).toBe(n);
       expect(m.customDepthMaterial).toBeDefined();
     }
+  });
+
+  it('has birds on open ground that fly off when you come close, and sleep at night', () => {
+    const spots = birdSpots();
+    expect(spots.length).toBeGreaterThan(20);
+    for (const s of spots) expect(woodsBlocked(Math.floor(s.x), Math.floor(s.z)), `${s.x},${s.z}`).toBe(false);
+    const b = createWoodsBirds();
+    const bodies = b.group.children[0] as THREE.InstancedMesh;
+    const at = (): THREE.Vector3 => {
+      const m = new THREE.Matrix4();
+      bodies.getMatrixAt(0, m);
+      return new THREE.Vector3().setFromMatrixPosition(m);
+    };
+    b.update(0, 0.016, { x: -50, z: -50 }, 0, false);
+    const was = at();
+    const me = { x: was.x + 0.5, z: was.z };
+    for (let i = 1; i < 150; i++) b.update(i * 0.016, 0.016, me, 0, false);
+    expect(Math.hypot(at().x - me.x, at().z - me.z)).toBeGreaterThan(BIRD_SCARE);
+    expect(at().y).toBeLessThan(0.2);
+    b.update(3, 0.016, me, 1, false);
+    expect(b.group.visible).toBe(false);
+    b.dispose();
   });
 
   it.each([{ snow: false, season: 'summer' }, { snow: true, season: 'winter' }] as const)('stays in budget: what one phone view can hold, and the whole wood (%o)', (dress) => {
