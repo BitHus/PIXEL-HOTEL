@@ -7,7 +7,7 @@ import { cropSupper } from './fishSupper.ts';
 import { BED_SIZES, PATH_EDGES, gardenBlock, gardenBorder } from './gardenBorder.ts';
 import { ROOF_WIDTHS, roofPlan } from './roofPlan.ts';
 import { beaconPlan } from './beaconPlan.ts';
-import { el, textButton } from './dom.ts';
+import { el, onShadeTap, textButton } from './dom.ts';
 import { clothingIconUrl, furnitureIconUrl, gearIconUrl, materialIconUrl, potionIconUrl, starterIconUrl } from './itemIcon.ts';
 import { starterTool } from './starterTools.ts';
 import { CARD_MAX_LINES, clipLines, fittingsFirst, itemFacts, itemLinks, type LinkLine } from './itemLinks.ts';
@@ -355,9 +355,7 @@ export function openItemCard(parent: HTMLElement, id: string, pair?: PairAction)
     e.stopImmediatePropagation();
     close();
   };
-  shade.addEventListener('pointerdown', (e) => {
-    if (e.target === shade) close();
-  });
+  onShadeTap(shade, close);
   shade.append(buildItemCard(id, close, pair));
   parent.append(shade);
   current = close;

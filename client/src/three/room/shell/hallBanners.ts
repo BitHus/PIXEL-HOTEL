@@ -39,8 +39,9 @@ export function bannerSpots(room: Room): BannerSpot[] {
 }
 
 /** Hangs the banners: crimson with a mug and pine with a hop cone, in turn. */
-export function buildHallBanners(room: Room, wall: (nx: number, nz: number) => THREE.Group, yields: YieldBatch): void {
+export function buildHallBanners(room: Room, wall: (nx: number, nz: number) => THREE.Group, yields: YieldBatch, taken: BannerSpot | null = null): void {
   bannerSpots(room).forEach((s, i) => {
+    if (taken && s.x === taken.x && s.z === taken.z) return; // the wall calendar hangs here
     const side = s.nx < 0 ? 'left' : s.nx > 0 ? 'right' : 'front';
     const g = yields.chunk(wall(s.nx, s.nz), TAG[side]);
     g.position.set(s.x, 0, s.z);

@@ -5,7 +5,7 @@
 // UI polish step: when the player's gold is given and the price is higher, the price is red and
 // Buy is greyed out; `more` adds a second buy button (seeds: the pack of 5).
 
-import { el, textButton } from './dom.ts';
+import { el, onShadeTap, textButton } from './dom.ts';
 import { iconBox, priceTag, gemImg } from './panelShell.ts';
 import { moneyWords } from './moneyWord.ts';
 import type { BuyFacts } from './buyFacts.ts';
@@ -141,9 +141,7 @@ export function confirmBuy(parent: HTMLElement, q: BuyQuestion): Promise<boolean
     box.append(close, el('h2', 'panel-title plate', q.title ?? `${q.yes ?? 'Buy'} this?`), what, ...(slip.childElementCount > 0 ? [slip] : []), ...(q.extra ? [q.extra] : []), buttons);
     shade.appendChild(box);
     // A tap on the dark area around the panel cancels.
-    shade.addEventListener('pointerdown', (e) => {
-      if (e.target === shade) finish(false);
-    });
+    onShadeTap(shade, () => finish(false));
     parent.appendChild(shade);
     open = finish;
     window.addEventListener('keydown', onKey, true);

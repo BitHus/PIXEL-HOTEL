@@ -20,7 +20,7 @@ import {
   guideAutoEvents, guideBrewWait, brewWaitPoints, type BrewWait, guideStock, guideWaiting, newEntries, pointsFree, travelGuide, squarePointerAt, xpForNextLevel,
   barrelStateEvents, barrelStepsAside, BREW_STILL_LINE, brewClock, GUIDE_COLLECT_STEP, guideV2CurrentAside, LAND_DEED_KEY, GUIDE_TURN_STEP, skipTurnStep, turnAdd, turnedEnough, turnStepLapses, guideV2CanDoNow, landDeedDue, onOwnLand, isDrinkId, isFoodId,
   GUIDE_FIRST_SEED_KEY, GUIDE_END_TRYNEXT_MS, GUIDE_FROG_MS, GUIDE_STUCK_MS, GUIDE_V2_SEED_STEP, firstSeedPityStep, firstSeedPityUndo, isSeedId, parseFirstSeedPity, serializeFirstSeedPity,
-  FROG_BEAT_IDS, GUIDE_HEARTH_STEP, GUIDE_V2_IDS, frogBeatDue, frogChat, hearthCold, tellFrogBeat,
+  FROG_BEAT_IDS, GUIDE_HEARTH_STEP, GUIDE_V2_IDS, frogBeatDue, frogBeatOver, frogChat, hearthCold, tellFrogBeat,
   bookLandOn, guideTaught, landFacts, withoutHintRows,
   type FirstTenStep, type GainList, type SurpriseTier, type FurnitureItem, type GameAPI, type GuideStock, type Player, type Room, type RoomKind, type TavernView,
   jewelMadeLine,
@@ -1030,6 +1030,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (!storyOn) return;
     const was = talk.talking;
     const due = v2On() && (v2.told?.length ?? 0) < FROG_BEAT_IDS.length ? frogBeatDue(v2.told ?? [], { current: stepId, done: v2.done, order: GUIDE_V2_IDS }) : null;
+    if (talk.beat !== null && frogBeatOver(talk.beat, [...v2.done, ...v2.skipped])) talk.drop();
     talk.tick(now, due, calm, inOwn, guest);
     ui.classList.toggle('g2-talking', talk.talking); // ONE VOICE: the guest's card comes when he has ended his sentence
     if (!talk.talking) talkAt = null;

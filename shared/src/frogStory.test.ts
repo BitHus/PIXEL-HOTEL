@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FROG_BEAT_IDS, FROG_BEATS, FROG_CHAPTERS, FROG_LINE_MAX_WORDS, FROG_MUTTERS, FROG_RETELL, FROG_TALK_MAX_LINES, frogBeatDue, frogChat } from './frogStory.ts';
+import { FROG_BEAT_IDS, FROG_BEATS, FROG_CHAPTERS, FROG_LINE_MAX_WORDS, FROG_MUTTERS, FROG_RETELL, FROG_TALK_MAX_LINES, frogBeatDue, frogBeatOver, frogChat } from './frogStory.ts';
 import { barStartGuide } from './startBar.ts';
 import {
   currentStep, GUIDE_V2_IDS, GUIDE_V2_LEGACY_DONE, GUIDE_V2_NEW, guideV2Step, hearthCold, parseGuideV2, replayGuideV2, serializeGuideV2, skipAll, tellFrogBeat, tick, type GuideV2State,
@@ -86,6 +86,11 @@ describe("the frog's story: existing players", () => {
   });
   it('the bar-start trial begins at the tap with a burning hearth', () => {
     expect(hearthCold(barStartGuide())).toBe(false);
+  });
+  it('the ember is only asked for while the hearth is cold', () => {
+    expect(frogBeatOver('ch1_ember', ['walk'])).toBe(false);
+    expect(frogBeatOver('ch1_ember', ['walk', 'light_hearth'])).toBe(true);
+    expect(FROG_BEAT_IDS.filter((id) => frogBeatOver(id, GUIDE_V2_IDS))).toEqual(['ch1_ember']);
   });
   it('unknown talk ids are dropped', () => {
     expect(stored({ story: true, told: ['ch1_hello', 'nope', 3] }).told).toEqual(['ch1_hello']);

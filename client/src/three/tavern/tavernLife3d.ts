@@ -77,6 +77,7 @@ import { setupSignature3d } from './signature3d.ts';
 import { setupCommissions3d } from './commissions3d.ts';
 import { groupMenu } from './menuGroups3d.ts';
 import { setupCravings3d } from './cravings3d.ts';
+import { setupWallCalendar3d } from './wallCalendar3d.ts';
 import { messAnchor, setupLanternEye3d } from './lanternEye3d.ts';
 import { registerMinigame } from '../carnival/minigameBus.ts';
 import { setupBarrelBowling3d } from './barrelBowling3d.ts';
@@ -387,7 +388,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     seats: () => tavernSeats(room.items, room.room.id, kitchenZone(room.room)).length });
   // K1 slices 5 + 6: the commission board (prop by the door, panel, Menu tile) and the cravings chalkboard + stars.
   const commissions = setupCommissions3d(h.ui, { api, store, panels: h.panels, toast, scene: h.scene, bagChanged: () => h.bagChanged?.() });
-  const cravings = setupCravings3d({ api, store });
+  // Bouwlijst 55 THIS WEEK: the wall calendar's page; the chalkboard on the Menu tab opens it too (a room without a bare wall has no board).
+  const calendar = setupWallCalendar3d({ ui: h.ui, api, panels: h.panels, world: () => room.world, winter: () => guests.winter });
+  const cravings = setupCravings3d({ api, store, openWeek: () => void calendar.open() });
   // G4 REGULARS: name tags over the six locals, a toast when one walks in, the Regulars fold in the Menu panel.
   // TAVERN 19 DEC C: name tags keep clear of the pour gauge (`pour` is made below; avoid() runs only from update()).
   const regulars = setupRegulars3d(h.ui, {
@@ -1308,7 +1311,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       return guests.pick(ray, null) !== null;
     },
     /** A ready feast table under the finger: the tap is meant for it (no snap to the chair beside it). */
-    claims: (ray: THREE.Raycaster): boolean => feast.claims(ray) || (!store.view.guests.some((g) => g.phase === 'order') && (tidy.claims(ray.ray) || quiet.claims(ray.ray))),
+    claims: (ray: THREE.Raycaster): boolean => feast.claims(ray) || (!store.view.guests.some((g) => g.phase === 'order') && (tidy.claims(ray.ray) || quiet.claims(ray.ray))) || (calendar.under(ray.ray) && guests.pick(ray, null) === null),
     /** QUIET JOBS (e2e looks). */
     quiet,
     /** MIDWINTER FEAST (e2e looks). */
@@ -1338,6 +1341,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       if (tidy.tap(ray.ray)) return true; // D-TR4: crumbs on the table (after guests: serving always wins)
       if (larder.tap(item)) return true;
       if ((!item || type?.seats.length === 0) && quiet.tap(ray.ray)) return true; // the hall fire: a log on it
+      if (!item && calendar.tap(ray.ray)) return true;
       if (!item || !type) return false;
       if (type.preps && item.roomId === store.view.roomId) {
         const link = readPrep().get(item.uid);

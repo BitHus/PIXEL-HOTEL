@@ -1,6 +1,6 @@
 // CS1 THE STALL PANEL (docs/PLAN-CASTLE-SQUARE.md 1.3): one Lantern Dark side panel (panelShell, one panel at a time) for whichever stall
-// you talked to: the sign as the title, the seller's portrait, name and line, the purse, the FRONT TABLE (the first goods) and EVERYTHING
-// (the full list, with a name search); CS2: the front table rotates weekly and names next week's. Every card buys through the catalog's own buy flow (confirm first, then one GameAPI call: the same
+// you talked to: the sign as the title, the seller's portrait, name and line, the purse, the FRONT TABLE (the first goods) and the rest
+// (with a name search over everything); CS2: the front table rotates weekly and names next week's. Every card buys through the catalog's own buy flow (confirm first, then one GameAPI call: the same
 // prices and ledger reasons). Cards are the catalog's shop-card look; 44 px targets. No rules here.
 // CS3 (RESEARCH-NEXT-BUILDS-3DEC Q4): a stall with FIXED rows shows "Always here" + ONE "This week" row (next week named) + "Also here" (the
 // rest, so everything stays for sale); every kind buys through its catalog flow (blocks, styles, hats, the potion); The Square Anvil opens the
@@ -8,6 +8,8 @@
 // The soft day cap (stallCap.ts) shows a number only from SQUARE_CAP_SHOW_AT down; at 0 the card says "Back tomorrow".
 // CS4: a stall's buys may go through GameAPI.buyAtStall (hooks.buysAt). CS5 THE ODD SHELF: Pim's fixed claw cabinet + this week's shelf of
 // other stalls' goods (each card names its home stall; normal prices) + next week's names.
+// THE SHELF (Bouwlijst 54, 23 Dec): the goods stand on planks, three pictures wide on a phone, price on the plank's edge; every ware and every
+// sentence once. What a thing does, where it goes and what you have is on the card that asks before every buy.
 import { DUNGEON_KEY_COST, PACK_TYPES, SQUARE_CAP_SHOW_AT, stallWares, type OddRow, type PackType, type StageId, type StallId, type StallRow, type StallView, type StyleKind } from '@pixel-hotel/shared';
 import { stylePreviewUrl } from '../../render/stylePaint.ts';
 import { haveShort } from '../../ui/buyFacts.ts';
@@ -84,23 +86,12 @@ function iconOf(r: StallRow): string {
   }
 }
 
-/** What the note under a stall says (where the thing goes). */
-const NOTE: Record<StallId, string> = {
-  seed_barrow: 'Plant seeds in soil and punch them when grown.',
-  plank_peg: 'Goes into your bag. Place it from Build mode at home.',
-  hoop_stave: 'Goes into your bag. In Build mode, place prep tables against a stove in your tavern kitchen.',
-  chip_chisel: 'Blocks go into your bag. A floor or wall is yours forever: put it on a room from the Room panel at home.',
-  loose_thread: 'Hats and clothes are counted: every copy is yours to wear or trade. Wear them from Menu, then Avatar.',
-  square_anvil: 'Potions go with you into the dungeon and the mine.',
-  odd_shelf: 'Goes into your bag. The claw cabinet stands in your tavern.',
-  parcel_counter: 'Clothes only: block packs are at the mason, seed packs at the seed barrow. Every parcel shows what it may hold and the odds before you buy. Paid only with gems earned in play.',
-  hook_kettle: 'Goes into your bag. Tables and benches seat your guests; place them from Build mode.',
-  tinker_rack: 'Goes into your bag. Lanterns and racks: place them from Build mode at home.',
-  bolt_bobbin: 'Goes into your bag. Rugs, banners and curtains: place them from Build mode at home.',
+/** What only this stall has to say, under its goods. Where a thing goes is on the card that asks (ui/buyFacts.ts `where`), so it is not said here too. */
+const NOTE: Partial<Record<StallId, string>> = {
+  hoop_stave: 'A prep table works when it stands against a stove.',
+  parcel_counter: 'Block packs are at the mason, seed packs at the seed barrow. Paid only with gems earned in play.',
 };
 
-/** The Odd Shelf before the claw step of the ladder (staging.json 'claw'). */
-const NOTE_NO_CLAW = 'Goes into your bag.';
 /** The goods of a stall that come with a later step of the ladder: its lock line closes the note while they wait. */
 const LATER_GOODS: Partial<Record<StallId, readonly [StageId, string]>> = { odd_shelf: ['claw', 'The claw machine'], loose_thread: ['tailor', 'Clothes'] };
 
@@ -116,28 +107,46 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
     if (current === 'seed_barrow' && e.key === 'Enter' && e.repeat) e.preventDefault();
   }, true);
 
-  /** One ware in the one order (R21-GT-3): picture, name, price, what you have, Buy. */
-  function card(r: StallRow, gems: number): HTMLElement {
+  /** THE SHELF (Bouwlijst 54): one ware on the plank: its picture, its price on the plank's edge, its name. A tap asks first (the catalog's own
+   *  confirm card, with where it goes and what you have); a price you cannot pay is red, and the card says what is missing. */
+  function card(r: StallRow, gems: number, from = ''): HTMLElement {
     const done = r.dayLeft === 0;
     const short = !r.have && !done && gems < r.price;
-    const c = el('button', `shop-card${r.have ? ' owned' : short || done ? ' poor' : ''}`);
+    const c = el('button', `shop-card shelf-good${r.have ? ' owned' : short || done ? ' poor' : ''}`);
     c.type = 'button';
     setRank(c, r.id, r.rank);
     const icon = el('img', 'shop-card-icon');
     icon.src = iconOf(r);
     icon.alt = '';
     icon.draggable = false;
-    c.append(icon, rankName('span', 'shop-card-name', r.name, r.id), r.have ? el('span', 'shop-card-owned', 'Owned') : priceTag(r.price, gems));
-    if (short) c.appendChild(el('span', 'shop-card-short', `Need ${r.price - gems} more`));
-    const have = r.have ? '' : haveShort(r.owned, r.kind === 'furniture' || r.kind === 'blocks' ? (placed[r.id] ?? 0) : 0);
-    if (have) c.appendChild(el('span', 'shop-card-own', have));
-    if (r.dayLeft !== null && r.dayLeft > 0 && r.dayLeft <= SQUARE_CAP_SHOW_AT) c.appendChild(el('span', 'shop-card-short stall-left', `${r.dayLeft} more today`));
-    if (!r.have) c.appendChild(el('span', 'shop-card-buy', done ? 'Back tomorrow' : short ? 'Too dear' : 'Buy'));
-    c.setAttribute('aria-label', r.have ? `${r.name}, owned` : done ? `${r.name}, back tomorrow` : `${r.name}, ${r.price} ${moneyWords()}${have ? `, ${have.toLowerCase()}` : ''}`);
+    c.append(icon, r.have ? el('span', 'shop-card-owned', 'Owned') : done ? el('span', 'shop-card-owned', 'Tomorrow') : priceTag(r.price, gems), rankName('span', 'shop-card-name', r.name, r.id));
+    // One short number on the shelf; how many of those stand somewhere is on the card.
+    const have = r.have ? '' : haveShort(r.owned + (r.kind === 'furniture' || r.kind === 'blocks' ? (placed[r.id] ?? 0) : 0));
+    const left = r.dayLeft !== null && r.dayLeft > 0 && r.dayLeft <= SQUARE_CAP_SHOW_AT ? `${r.dayLeft} more today` : '';
+    if (left || have) c.appendChild(el('span', left ? 'shop-card-short stall-left' : 'shop-card-own', left || have));
+    const own = from ? `, also at ${from}` : '';
+    c.title = `${r.name}${own}`;
+    c.setAttribute('aria-label', r.have ? `${r.name}, owned` : done ? `${r.name}, back tomorrow` : `${r.name}, ${r.price} ${moneyWords()}${have ? `, ${have.toLowerCase()}` : ''}${own}`);
     c.disabled = r.have || done;
+    if (r.kind === 'styles') c.dataset.kind = 'style';
     if (r.kind === 'seeds') c.dataset.seed = r.id;
     c.addEventListener('click', () => void buy(r, c));
     return c;
+  }
+
+  /** Next week's goods as small pictures, so nothing is a surprise and nothing is a list to read. */
+  function nextRow(rows: readonly StallRow[]): HTMLElement[] {
+    if (rows.length === 0) return [];
+    const line = el('div', 'stall-next stall-next-row');
+    line.append(el('span', '', 'Next week'), ...rows.map((r) => {
+      const i = el('img');
+      i.src = iconOf(r);
+      i.alt = r.name;
+      i.title = r.name;
+      i.draggable = false;
+      return i;
+    }));
+    return [line];
   }
 
   async function buy(r: StallRow, source: HTMLButtonElement): Promise<void> {
@@ -175,12 +184,12 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
     }
   }
 
-  /** R21-PACK-1: the packs of a stall that also sells loose goods (blocks, seeds): one slim row per pack with its price; a tap unfolds the pack's
+  /** R21-PACK-1: the packs of a stall that also sells loose goods (blocks, seeds): every pack on the shelf with its price; a tap unfolds the pack's
    * own card under it. Only that card has the Buy button, so the odds are always seen before buying (CLAUDE.md 13). */
   function packSection(v: StallView, gems: number): HTMLElement[] {
     const packs = packsOf(v);
     if (packs.length === 0) return [];
-    const rows = el('div', 'card-grid stall-pack-rows');
+    const rows = el('div', 'card-grid stall-shelf stall-pack-rows');
     const box = el('div', 'stall-packs');
     const fill = (): void => {
       const pack = packs.find((p) => p.id === openPackId);
@@ -189,14 +198,14 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
       box.hidden = !pack;
       rows.replaceChildren(...packs.map((p) => {
         const on = p === pack;
-        const c = el('button', `shop-card stall-pack${gems < p.gemPrice ? ' poor' : ''}${on ? ' on' : ''}`);
+        const c = el('button', `shop-card shelf-good stall-pack${gems < p.gemPrice ? ' poor' : ''}${on ? ' on' : ''}`);
         c.type = 'button';
         c.dataset.pack = p.id;
         const icon = el('img', 'shop-card-icon');
         icon.src = packCoverUrl(p.id) ?? '';
         icon.alt = '';
         icon.draggable = false;
-        c.append(icon, el('span', 'shop-card-name', p.name), priceTag(p.gemPrice, gems), el('span', 'shop-card-buy', on ? 'Close' : 'Odds'));
+        c.append(icon, priceTag(p.gemPrice, gems), el('span', 'shop-card-name', p.name));
         c.setAttribute('aria-expanded', String(on));
         c.setAttribute('aria-label', `${p.name}, ${p.gemPrice} ${moneyWords()}, ${on ? 'close the card' : 'see the odds and buy'}`);
         c.addEventListener('click', () => {
@@ -212,22 +221,22 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
   }
 
   const grid = (rows: readonly StallRow[], gems: number, cls = ''): HTMLElement => {
-    const g = el('div', `card-grid ${cls}`.trim());
+    const g = el('div', `card-grid stall-shelf ${cls}`.trim());
     for (const r of rows) g.appendChild(card(r, gems));
     return g;
   };
 
-  /** The searchable list (Everything, or Also here at a fixed-row stall). */
+  /** The rest of the goods, with a search over everything the stall sells (the goods on show above too). */
   function searchList(v: StallView, rows: readonly StallRow[], gems: number, title: string): HTMLElement[] {
-    const all = el('div', 'card-grid stall-all');
+    const all = el('div', 'card-grid stall-shelf stall-all');
     const empty = el('p', 'stall-empty', 'Nothing here by that name.');
     const fill = (): void => {
       const q = query.trim().toLowerCase();
-      const shown = rows.filter((r) => q === '' || r.name.toLowerCase().includes(q));
+      const shown = q === '' ? rows : v.rows.filter((r) => r.name.toLowerCase().includes(q));
       all.replaceChildren(...shown.map((r) => card(r, gems)));
       empty.hidden = shown.length > 0;
     };
-    const out: HTMLElement[] = [el('h3', 'stall-sub', `${title} (${rows.length})`)];
+    const out: HTMLElement[] = [el('h3', 'stall-sub', title)];
     // A short list needs no search.
     if (rows.length > 12) {
       const search = el('input', 'stall-search') as HTMLInputElement;
@@ -248,14 +257,14 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
     return out;
   }
 
-  /** CS2: the weekly front table + Everything (the seed barrow and the carpenter). */
+  /** CS2: the weekly front table + the rest (the seed barrow and the carpenter). Every ware stands on the shelf once. */
   function frontTableBody(v: StallView, gems: number): HTMLElement[] {
-    // A short list (the seed barrow) is all front table: then only Everything shows (no list twice).
-    // CS2 (owner CQ3): the front table is a weekly spotlight, the same for everyone; next week's is named so nothing is a surprise.
-    const nextNames = v.next.filter((r) => !v.front.some((f) => f.id === r.id)).map((r) => r.name);
-    const nextLine = nextNames.length > 0 ? [el('p', 'stall-next', `Next week on the front table: ${nextNames.join(', ')}.`)] : [];
-    const spotlight = v.rows.length > v.front.length ? [el('h3', 'stall-sub', 'On the front table this week'), grid(v.front, gems, 'stall-front'), ...nextLine] : [];
-    return [...spotlight, ...searchList(v, v.rows, gems, 'Everything')];
+    // A short list (the seed barrow) is all front table: one shelf, no heading needed for two.
+    // CS2 (owner CQ3): the front table is a weekly spotlight, the same for everyone; next week's is shown so nothing is a surprise.
+    if (v.rows.length <= v.front.length) return searchList(v, v.rows, gems, 'On the shelf');
+    const front = new Set(v.front.map((r) => r.id));
+    return [el('h3', 'stall-sub', 'This week in front'), grid(v.front, gems, 'stall-front'), ...nextRow(v.next.filter((r) => !front.has(r.id))),
+      ...searchList(v, v.rows.filter((r) => !front.has(r.id)), gems, 'Also here')];
   }
 
   /** CS3 (Q4): Always here (the fixed rows) + This week (one row, next week named) + Also here (the rest: everything stays for sale). */
@@ -279,7 +288,7 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
     if (v.opens === 'forge') out.push(el('p', 'stall-next', `The crypt key costs ${DUNGEON_KEY_COST} ${moneyWords()}, paid at the crypt door (free when you have less).`));
     if (v.weekly) {
       out.push(el('h3', 'stall-sub', 'This week'), grid([v.weekly], gems, 'stall-weekly'));
-      if (v.nextWeekly && v.nextWeekly.id !== v.weekly.id) out.push(el('p', 'stall-next', `Next week: ${v.nextWeekly.name}.`));
+      if (v.nextWeekly && v.nextWeekly.id !== v.weekly.id) out.push(...nextRow([v.nextWeekly]));
     }
     const shown = new Set([...v.fixed.map((r) => r.id), v.weekly?.id]);
     const rest = v.rows.filter((r) => !shown.has(r.id));
@@ -289,13 +298,9 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
 
   /** CS5 THE ODD SHELF: this week's picks from the other stalls (a spotlight: the same price, and always sold at their own stall too). */
   function oddBody(odd: readonly OddRow[], next: readonly string[], gems: number): HTMLElement[] {
-    const g = el('div', 'card-grid stall-odd');
-    for (const r of odd) {
-      const c = card(r, gems);
-      c.appendChild(el('span', 'stall-from', `From ${r.fromSign}`));
-      g.appendChild(c);
-    }
-    const out: HTMLElement[] = [el('h3', 'stall-sub', 'On the odd shelf this week'), g, el('p', 'stall-next', 'Borrowed from the other stalls: the same price, and they always sell it too.')];
+    const g = el('div', 'card-grid stall-shelf stall-odd');
+    for (const r of odd) g.appendChild(card(r, gems, r.fromSign));
+    const out: HTMLElement[] = [el('h3', 'stall-sub', 'This week'), g, el('p', 'stall-next', 'Borrowed from the other stalls: the same price, and they always sell it too.')];
     if (next.length > 0) out.push(el('p', 'stall-next', `Next week: ${next.join(', ')}.`));
     return out;
   }
@@ -328,7 +333,7 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
       portrait.hidden = true;
     }
     const who = el('div', 'stall-who');
-    // SHOP VIEW 21 DEC: the purse is the header pill (no second purse row); name + wares share one line, the quote is one clamped line.
+    // SHOP VIEW 21 DEC: the purse is the header pill (no second purse row); name + wares share one line, then the seller's own words, whole.
     const nameRow = el('span', 'stall-namerow');
     nameRow.append(el('span', 'stall-seller', v.seller.name), el('span', 'stall-wares', stallWares(v.id)));
     who.append(nameRow, el('q', 'stall-line', v.seller.line));
@@ -356,8 +361,9 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
     }
     const goods = LATER_GOODS[v.id];
     const later = goods ? stageLockLine(...goods) : null;
-    const note = el('p', 'panel-info stall-note', `${v.id === 'odd_shelf' && v.fixed.length === 0 ? NOTE_NO_CLAW : NOTE[v.id]} Prices are the same for everyone.${later ? ` ${later}` : ''}`);
-    shell.body.replaceChildren(head, ...packs, ...(box ? [box] : []), ...body, note);
+    const words = [NOTE[v.id], later].filter(Boolean).join(' ');
+    const note = words ? [el('p', 'panel-info stall-note', words)] : [];
+    shell.body.replaceChildren(head, ...packs, ...(box ? [box] : []), ...body, ...note);
     if (restore) {
       const card = shell.body.querySelector<HTMLButtonElement>(`${section} [data-seed="${picked.id}"]`);
       (destination ?? card)?.focus({ preventScroll: true });
@@ -384,7 +390,7 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
       h.panels.show('stall');
       await draw();
       if (seed && id === 'seed_barrow' && started === visit && h.panels.open === 'stall') {
-        const target = shell.body.querySelector<HTMLButtonElement>(`.stall-all [data-seed="${seed}"]`);
+        const target = shell.body.querySelector<HTMLButtonElement>(`.stall-shelf [data-seed="${seed}"]`);
         target?.focus({ preventScroll: true });
         target?.scrollIntoView({ block: 'center' });
       }

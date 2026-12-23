@@ -190,6 +190,7 @@ export * from './woods.ts';
 export * from './castle.ts';
 export * from './cravings.ts';
 export * from './tavernCalendar.ts';
+export * from './thisWeek.ts';
 export * from './bookCounts.ts';
 export * from './loopArrows.ts';
 export * from './chainPitch.ts';

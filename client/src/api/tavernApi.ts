@@ -76,7 +76,9 @@ import {
   cravingsOpen,
   calendarWall,
   weeklyRoundUp,
+  thisWeek,
   type CalendarWeek,
+  type WeekThing,
   type WeeklyRoundUp,
   CRAVING_FROM_RANK,
   dayInfo,
@@ -441,8 +443,8 @@ export const tavernApi = {
   },
 
   /** D-TR7 + EE6: the calendar wall and last week's round-up (tavernCalendar.ts, read only). */
-  async getTavernCalendar(h: LocalGameAPI): Promise<{ weeks: CalendarWeek[]; roundUp: WeeklyRoundUp }> {
-    return structuredClone({ weeks: calendarWall(h.now()), roundUp: weeklyRoundUp(h.state, h.now()) });
+  async getTavernCalendar(h: LocalGameAPI): Promise<{ weeks: CalendarWeek[]; roundUp: WeeklyRoundUp; things: WeekThing[] }> {
+    return structuredClone({ weeks: calendarWall(h.now()), roundUp: weeklyRoundUp(h.state, h.now()), things: thisWeek(h.state, h.now()) });
   },
 
   /** WELCOME BACK CARD: what happened since lastSeenMs (awaySummary.ts, read only). */
