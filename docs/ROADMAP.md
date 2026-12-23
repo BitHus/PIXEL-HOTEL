@@ -14,6 +14,11 @@
 
 **GAMEPLAY PER AREA (owner 22 Dec: it must be clear for everything):** for every area the player sees what to do, what the choice is and what it gives, and each area feeds another (vault 03 Ontwerp/Spelen per onderdeel.md). A feature is done only when that is visible without explanation.
 
+## BUILD LIST after the 21 Dec bundle (manager, 23 Dec; owner: build it all)
+
+Source of order: Game vault `06 Team/Bouwlijst.md` (kept by the manager; grows after every research round).
+1 cook/brew again in one tap. 2 counter slate says what to make. 3 visitor outfits. 4 cooking as an action, simpler Taps panel. 5 everything you wear and use, package 1 (SAVE, owner yes before live). 6 hired staff, step 1 (after the design; SAVE). 7 small motion per area.
+
 ## NOW / NEXT / LATER / OWNER QUESTIONS (22 Dec)
 
 **DIRECTION** (owner 21-22 Dec; wins over any older "tavern first" wording below)
