@@ -1,8 +1,8 @@
 # PocketBarrel 3D roadmap
 
-> 22 dec ~07:45: live 7c5e4846; in de bundel (niet live) bos + herbergtexturen; bezig: voedselbalie, bos-afwerking.
+> 23 Dec: LIVE is 4e861ed4 (server and site, SAVE 70). The current state and THE ONE ORDERED BACKLOG are under NOW below. Everything under it is detail per id.
 
-**ORDER (22 Dec, after the release of ~07:15):** 1 finish woods1 (woodland, SAVE 70) and draw1 (tavern draw calls, stronger textures) - 2 merge both, full check, test the 69 -> 70 migration, next release - 3 loop1 (food counter, ripening goods, glance view) - 4 story1 (frog story) - 5 staff1 (hired staff) - 6 vibe1 (ambience everywhere). Team tool, owner's wish for 23 Dec: a viewer that shows the agents as robots carrying blocks and really delivering them (not part of the game).
+**ORDER:** see 'Top 10' under NOW (23 Dec). The order line of 22 Dec is in ROADMAP-DONE.md.
 
 **WHO LEADS WHAT (owner 22 Dec):** Growtopia, Pixel Worlds, Cubic Castles = blocks, gameplay, events, socials; Habbo = currency and socials; Travellers Rest = look, tavern, town and nature.
 
@@ -23,12 +23,111 @@
 - RELEASES: finished, checked bundles, not too often, never red, by the manager only (CLAUDE.md, Publishing).
 - Team size, models and prompts: pixel-hotel-team/AREA-QUEUE.md. The old NOW block and round rules are word for word in ROADMAP-DONE.md, 'OLD NOW BLOCK, moved 22 Dec'.
 
-**NOW**
-- LIVE: 7c5e4846 (22 Dec ~07:15; server, site and GitHub main; SAVE 69; full check 13,166 green). In it: mine M1 to M4, kitchen K1, crypt visibility with new monsters and halls, fishing F1 to F4, market M1 + M2, own land look, the new tavern, the town as a village.
-- NOT LIVE: claude/woods1-22dec (woodland outside; its SAVE bump to 70 is being added) and claude/draw1-22dec (tavern at about 45 draw calls; textures being strengthened).
-- STARTED, STATE NOT CHECKED: loop1 (work tree pb-agent-loop1 holds a first 'foodCounter' field). Look there before starting again.
-- NEXT IN LINE: see ORDER at the top. After that, still open from the redesigns below: crypt C6 to C9, market M3 to M7, mine M5, kitchen K2 to K5, fishing F5 + F6, a purpose for farm and hotel room, one connected world, events, online, audio, UI pass, a cold 30-minute first hour.
-- SHIP ORDER for the SAVE 70 bundle: full `npm run check` on the final head, migration 69 -> 70 tested, short play test, database backup, deploy with DEPLOY_SERVER=1 (server first), /api/health, push main, load the site.
+**NOW** (docs run 23 Dec; the live build was read from /api/health and version.json, the listed ideas were searched for in the code and git log, nothing was played)
+- LIVE: 4e861ed4 (server and site, SAVE 70, deployed 22 Dec ~06:45). In it: everything of 7c5e4846 (mine M1 to M4, kitchen K1, crypt C1 to C5 with new monsters and halls, fishing F1 to F4, market M0 to M2, land look, the tavern of your own, the village town) plus the woodland (woods1) and the cheaper, richer tavern drawing (draw1). GitHub main is the same commit.
+- IN THE BUNDLE, NOT LIVE, NOT CHECKED: claude/bundle-21dec (1966b014): the food counter on the bar (SAVE 71) and the woodland polish (seasons, low trees near the camera).
+- RUNNING 23 Dec: finishing that bundle together with story chapter 1 with the frog (claude/story1-23dec).
+- PARKED: claude/loop1-cheese-wip (5dc00034), half a ripening cheese: cheese.ts, ripeChoice.ts and houseGlance.ts are missing, and it still claims SAVE 70, which the woodland now uses. Take over the numbers, not the branch.
+- SHIP ORDER for the SAVE 71 bundle: full `npm run check` on the final head, migration 70 -> 71 tested, short play test, database backup, deploy with DEPLOY_SERVER=1 (server first), /api/health says 71, push main, load the site.
+
+**TOP 10** (the order to build in; other areas may run beside it, one agent always on the tavern)
+1. The food counter, the woodland polish and frog chapter 1 are live (SAVE 71). S left.
+2. A new player's first 30 minutes, walked cold at 360 px, and the first doubts fixed (R21-SHIP-2). S to run, M to fix. Right after the new opening, because that is what changes it.
+3. Midwinter is felt in the whole world before it ends on 5 January: snow in the Town Park and a feast moment inside the tavern (MW13-3, R21-EVENT-5, R21-PW-7). S-M. The only item with a date.
+4. Cheese and meat ripen in the cellar, and one glance shows what is ripe, running low and wanted (loop1, second half). M. SAVE.
+5. Every crypt enemy attacks in its own way: leap, sweep, dive (R22-FIGHT-6). L, one kind at a time.
+6. You hire a server, then a bartender, then kitchen help, and your own work shifts to gathering and brewing (staff1). L. SAVE.
+7. Everything in the kitchen and cellar does something, and you can stir the pan (R22-KITCHEN-2, then 3). M + M.
+8. The frog story goes on: your land, the river, the mine, the crypt, the village (story chapters 2 to 6). L, one chapter per bundle.
+9. Your hotel room has a reason to be there: a furnished first corner, a guestbook, a room list worth browsing (R22-PLACE-3, R22-VISIT-2, R21-HB-C). M + M + M.
+10. Walking anywhere feels like one living world: lantern light, smoke, leaves, sound, and no place that ends in a void (vibe1, R22-PLACE-4). L.
+
+**BACKLOG BY AREA** (each line one result the player sees, best first within its area. S = under a day, M = a few days, L = a week or more. SAVE = needs a version bump with a tested migration, the manager may do that; SERVER = server deploy first. OWNER = only he decides. Details: search the id.)
+- TAVERN
+  - [ ] Cheese and cured meat ripen on a shelf; take them out now or wait for more value; a glance view shows ripe / low / wanted. M. SAVE. loop1, R21-CELLAR-1.
+  - [ ] Hired staff, seen as people with a character, take over serving, the bar and the kitchen; helping by hand always stays possible. L. SAVE. staff1, D-TR10, R21-TR-9.
+  - [ ] An order card shows the ingredients, so you see from the bar what you still need. S-M. (owner references 22 Dec)
+  - [ ] You build the tavern out yourself: more rooms, walls to fill, showpieces you earned. L, needs a short design first; the shape stays one fixed tavern, so say how the two fit.
+  - [ ] A pouch from a thankful guest and a crate after a good night. S-M. V8: the data exists, nothing in the tavern hands them out yet.
+  - [ ] You see which tap holds what by its colour. S. R21-TR-2.
+  - [ ] A lit hearth makes the guests near it happy faster. S-M. R21-TAV-1.
+  - [ ] Friends among the regulars talk to each other over several evenings. S per pair. R22-GUEST-2.
+  - [ ] A travelling Caller with a three-step ask. M. BIG-TAV-2 (slice 1 is built).
+  - [ ] A hidden back room in the cellar with special recipes. M-L. R21-TAV-2.
+- KITCHEN AND CELLAR
+  - [ ] Pantry, sink, cellar ledger, tasting at the cask and a new cask card all do something. M. R22-KITCHEN-2.
+  - [ ] Stir the pan yourself, coal makes the fire hotter; time only. M. New GameAPI action. R22-KITCHEN-3.
+  - [ ] Mine spores in the cellar: caps give them and they grow there; left is saying so on the cards. S. R22-KITCHEN-4.
+- CRYPT
+  - [ ] Each enemy its own attack with a sign you can learn. L. R22-FIGHT-6.
+  - [ ] Rare loot stands in a pillar of light; chest, stairs and end cards look alike. M. R22-FIGHT-7.
+  - [ ] The Bone King as a fight in eight beats (three phases are built). M. After FIGHT-6. R22-FIGHT-8.
+  - [ ] A side room that pays: extra chest or early way out. S-M. Crawler idea 22 Dec, part of the crypt gameplay round.
+  - [ ] At Leave you read what stays safe (the stairs already say it). S. R21-CRYPT-1.
+  - [ ] The Book learns how a monster fights each time it gets you; the crypt guard has a line about your falls. S-M. R21-CRYPT-2, 3.
+  - [ ] Auto-swing as a trial, off by default. S. R22-FIGHT-9.
+- MINE
+  - [ ] On arrival at most three pictures say what is special on this floor. S-M. R22-MINE-5.
+  - [ ] Pick a piece to build before going down; the HUD says when you have enough. S-M. R21-MINE-1.
+  - [ ] A statue asks for a dish and opens a chest; lost things have an owner; blind cave fish in a pool. M each. R21-MINE-3, 5, 6.
+- FISHING
+  - [ ] The lake is right from every angle: rod, bobber, back of the pier board, reeds. S-M. R22-FISH-5.
+  - [ ] The one that got away can be tried again; own records per weight class; a lamp makes a night spot. S-M each. R21-FISH-3, 1, 7.
+  - [ ] A fish trap you empty the next day. M. SAVE. R21-FISH-5.
+- LAND, BLOCKS, FARM
+  - [ ] The old farm merges into your land. OWNER for the save move (FH-C C3), M. Until then only wording and signs. R22-PLACE-2, BIG-LAND-6.
+  - [ ] Finds stand in groups, with one thing to walk to on arrival. M. Rest of R22-PLACE-1, BIG-LAND-4.
+  - [ ] Seed pouches, buried chests and a splice chest on the land. M. V9: data exists, not wired. With R21-CC-B.
+  - [ ] The rest of the 21 common blocks and the worked blocks get their own look. M + L. R21-BLOCKART-B4, B7.
+  - [ ] A scarecrow keeps the crows off your field (the crows are built). S. FV10.
+  - [ ] Moving jewel blocks, and jewel stairs and slabs. M + M. RB9 before RB8.
+  - [ ] A postcard of your build. M. BIG-LAND-2.
+- HOTEL ROOM AND ONLINE (visits, chat, gifts, doors and the park are live)
+  - [ ] A room with a purpose: first corner furnished, the shape choice as three pictures. M. R22-PLACE-3, R21-HB-G.
+  - [ ] A guestbook with fixed lines and stamps, and your last visited rooms. M. SERVER. R22-VISIT-2.
+  - [ ] Room list with tabs, one fixed label per room, 'Surprise me'. M. SERVER. R21-HB-C, R22-VISIT-1.
+  - [ ] Choose who may send you a gift. S. SERVER. R21-SOCIAL-1.
+  - [ ] A bench for two with one shared move. S. SERVER. R22-VISIT-3.
+  - [ ] Playing on a second device: 'Online elsewhere. Go on here', and a calm message when the server restarts. S-M. SERVER. O4, U3, U4 in PLAN-ONLINE-UPDATES-14DEC (O1, O2, U1 and U2 there are built).
+  - [ ] Visitors on your land, read-only first, later your own shop as a display. L. SERVER. OWNER confirms. BIG-LAND-5, O9.
+- TOWN, MARKET, WORLD
+  - [ ] Look at the market inside the new village, then calm what is still busy. S to look, M. Rest of R22-MARKET-3.
+  - [ ] The stall panel wears its stall's colour and shows what you can afford first. M. R22-MARKET-5.
+  - [ ] Goods on tilted trays, sellers at work. M. R22-MARKET-7 (owner reference 5).
+  - [ ] No place ends in a black void: tavern, hotel, park, farm. M. R22-PLACE-4.
+  - [ ] Does the world feel big? Measure one walk, then choose the harbour, mine road or park edge. S to measure, L each. R21-WORLD-2, W3 to W5 (vault Grote wereld).
+  - [ ] Three regulars get a door with their name; help you gave stays visible; neighbours remember yesterday. M, M, S. R22-TOWN-1, 2.
+  - [ ] Stalls turn to the fountain; a travelling stall on market days. L, S-M. R22-MARKET-4, R21-TOWN-1.
+- EVENTS
+  - [ ] Midwinter in the park and in the tavern. S-M. BEFORE 5 JANUARY. MW13-3, R21-EVENT-5, R21-PW-7.
+  - [ ] One shared 'today' on the notice board, the same for everyone. M. BIG-ALL-1, R21-PW-5.
+  - [ ] After 5 January: the event frame on, so every next festival is data. M. R21-EVENT-3. Then a feast bingo card (M, SAVE, R21-EVENT-1) and more festivals (L, BIG-ALL-5).
+- ITEMS, CLOTHES, PET
+  - [ ] The doll is large in the Wardrobe and turns with a swipe. M. R21-LOOK-W7.
+  - [ ] Every find says what it is for. M. R21-LOOP-3.
+  - [ ] Each set has its own outline; the town notices a whole set. L, S. R21-LOOK-W8, R22-CLOTH-1.
+  - [ ] Tools show their metal in the hand; hooks and racks where you take them. M. R21-TOOL-D. Then the missing steps of the tool ladder. M.
+  - [ ] A pet you find and raise yourself, its own line beside the frog. L, needs a design. SAVE. (owner 22 Dec)
+- FIRST HOUR AND STORY
+  - [ ] Cold 30-minute run at 360 px, then fix the first doubts. S + M. R21-SHIP-2, FH-B, T14-2.
+  - [ ] Frog chapters 2 to 6. L. (vault Verhaal met de kikker)
+  - [ ] A short road for each new place that ends with something you made. M. R21-GT-5.
+- SOUND, UI, SPEED
+  - [ ] One round of really listening everywhere, then the missing sounds. S + M. R22-AUDIO-1.
+  - [ ] The word is 'gems' everywhere: 'coins' is still on the carnival prizes and odds, the menu variety line, the save summary, a shop hub line, a stall line and some talk lines. S. R21-WORD-1.
+  - [ ] Automatic checks for overlap, small buttons and layers, then a pass per crowded panel (catalog first). S + M. R21-UI-1 to 3.
+  - [ ] The game starts faster on a phone. M. AD2. And stop building the frozen 2D pages. M. AD3.
+- LATER, BIG, IN THIS ORDER: server owns wallet and items (EC1, OWNER), safety gates (EC2), trade (EC7), player stalls (EC9), co-op runs, big island (BIG-LAND-3), districts, build contest, Play Store.
+
+**ONLY THE OWNER** (no money question is open: real money never buys gems or packs)
+- Save risk: moving the old farm onto the land (FH-C C3), and the day the server takes over everyone's wallet and items (EC1). Both wait for his yes; neither blocks the top 10.
+- Accounts of his own: a contact e-mail (the live privacy page still says it 'follows soon'), the Play account with 12 testers, the three GitHub secrets for auto-deploy, the registrar check.
+- Safety: when guest accounts ask the 13+ question (built, off).
+- To confirm: visitors on your land (18 Dec wish against the 9 Dec line 'no people on the land'); the carnival is ON although he said after Christmas.
+- His own eyes: 15 minutes on his real phone, also with the sound on.
+
+**CLOSED BY THIS CHECK** (still written as open somewhere, already built): treasure while fishing (V5), mine lift, cloud save pull at start with a choice card, update chip that names what is new, atomic deploy with a build id, the twelve rare finds, trophies, two maps with a list, mushrooms to pick in the mine (R22-MINE-4), first tavern view (R21-LOOK-T11), the bare land with a splice tree (OP-11), the outer ring of the town (CS-1, now forest and paths), walking past the door throws you out (T14-1, its test passes per FIXLIST DB-2).
+NOT CERTAIN: grey squares on ore (OP-5; the ore was redrawn since, nobody noted a look).
 
 **MATRIX** (22 Dec. The Gameplay / Looks / UI judgements were written BEFORE the release of 07:15 and nobody has judged the areas again; Next step and Status are current. From the design notes' own screenshots and the manager's look, pixel-hotel-team/shots/manager-22dec/OBSERVATIONS.md. '?' = nobody has judged it this round, not 'fine'.)
 
@@ -36,7 +135,7 @@
 | --- | --- | --- | --- | --- | --- |
 | Crypt | Weak: a fight is over in seconds, one button wins, all enemies act alike | Weak: most of the screen near black, enemies hard to see | Weak: small health bar, cards over the fight | R22-FIGHT-6, 7 | C1 to C5, new enemy models and halls live; C6 to C9 open |
 | Market | ? | Better since M1; all roofs alike, busy brown ground | Weak: full-screen panel, long lists | R22-MARKET-3, 5 | M0 to M2 live |
-| Tavern hall | Best loop; more to do per evening wanted | Hall cut off in the first view, dark empty edges | ? | draw1, then loop1 | First view and new tavern live; draw1 on its branch |
+| Tavern hall | Best loop; more to do per evening wanted | Hall cut off in the first view, dark empty edges | ? | Food counter (in the bundle), then cheese + glance view | New tavern, first view and draw1 live |
 | Kitchen | Weak: one action (the stove) | Weak: pale floor, blue tops, bare boxes from behind | Pantry and sink do nothing | R22-KITCHEN-2, 3 | K1 live |
 | Cellar | Weak: two things, both tap and wait | Vault is good; beds read as red markers | Old cask card, floating signs | R22-KITCHEN-2 | Designed, not built |
 | Mine | Rich rules nobody sees; the wall does nothing | Weak: small brown island in black, depths look alike | Weak: four lines of text, a sword on the dig button | R22-MINE-5 | M1 to M4 live |
@@ -44,7 +143,7 @@
 | Farm (old place) | Weak: nothing to do beyond one strip | Weak: flat empty field | ? | R22-PLACE-2 (with BIG-LAND-6) | No design |
 | Own land | Strong base (break, splice, build); finds open | Weak: pale ground, scattered confetti, flat water | Card and guide cover the top third | Rest of R22-PLACE-1, BIG-LAND-4 | First look pass live |
 | Hotel room | Weak: no visible purpose | Weak: huge empty floor, one door | ? | R22-PLACE-3 | No design |
-| Square, town, world | Places feel unconnected | Weak: islands in a dark void; the park is best | List and way in words built | woods1, then R21-WORLD-2 (measure) | Village town live; woodland on its branch; Tapstraat behind ?world=big |
+| Square, town, world | Places feel unconnected | Weak: islands in a dark void; the park is best | List and way in words built | R21-WORLD-2 (measure), then R22-PLACE-4 | Village town and woodland live; Tapstraat behind ?world=big (made before the village: check it still fits) |
 | Events | First feast task sits outside the tavern | Midwinter mark above the stall open | Pill built and fixed | R21-EVENT-5, R21-EVENT-0 | Part built |
 | Online | Little to do on a visit | ? | Room list without tabs | R22-VISIT-2, R21-HB-C | Open |
 | Audio | n/a | n/a | ? | R22-AUDIO-1 | Four crypt sounds in the bundle, nobody listened |
@@ -67,7 +166,7 @@
   - [x] R22-MARKET-0 (M0) measuring: triangles per stall and a four-angle look tool. In the bundle.
   - [x] R22-MARKET-1 (M1) giant signs gone, stalls finished on all sides, 3D roof emblems, small two-sided signs, posting barrel. In the bundle; seen headless at 360 x 780, Midwinter only. Moved on: notice board against the castle wall (M4), lantern that means 'new' (M6).
   - [x] R22-MARKET-2 (M2, LIVE 22 Dec) ELEVEN SILHOUETTES: own roof, body and back per stall; test = count eleven outlines in black. L, two sessions. art.
-  - [ ] R22-MARKET-3 (M3) GROUND AND TIDY: three calm ground tones, pitches instead of bright rugs, fewer lamps and benches, bunting. M. art+coder.
+  - [~] R22-MARKET-3 (M3) [23 Dec: the ground half is overtaken by the village town of 22 Dec; look at the market again before building the rest] GROUND AND TIDY: three calm ground tones, pitches instead of bright rugs, fewer lamps and benches, bunting. M. art+coder.
   - [ ] R22-MARKET-4 (M4) HORSESHOE: stalls turn to the fountain, view window. L. Only after M1 to M3 have been looked at.
   - [ ] R22-MARKET-5 (M5) STALL PANEL: header in the stall colour, affordable first, kinds and grid from 12 goods, compact odds. M. ui.
   - [~] R22-MARKET-6 (M6) MAP AND BOARD PANEL: the list beside the map is built (R22-WAY-4); open: labels, one board panel with Today / Requests, readable bubbles. S-M. ui.
@@ -92,7 +191,7 @@
   - [ ] R22-KITCHEN-5 (K5) TESTER over all tavern kinds and old layouts, four angles. S.
 - PLACES WITHOUT A DESIGN (manager's look 22 Dec; each needs a short spec in the vault before anyone builds)
   - [~] R22-PLACE-1 OWN LAND LOOK (22 Dec built: ground, path, light, open sea with islets; open: finds in groups, a focal point on arrival, a free top third): richer ground, plants in groups instead of confetti, water that looks like water, one focal point on arrival, a free top third. Extends R21-LOOK-W2 and W3. M-L. art.
-  - [x] R22-PLACE WOODLAND (22 Dec, claude/woods1-22dec, not live): a new place with forest, river and bridge; chop, break, pick, fish; Worlds pin and staged step 'woods'. Open: a look on a real phone.
+  - [x] R22-PLACE WOODLAND (LIVE 22 Dec in 4e861ed4; polish with seasons and low trees is in the bundle): a new place with forest, river and bridge; chop, break, pick, fish; Worlds pin and staged step 'woods'. Open: a look on a real phone.
   - [ ] R22-PLACE-2 THE OLD FARM: a purpose, or finish BIG-LAND-6 and let it merge into the land. Decide first. S to decide.
   - [ ] R22-PLACE-3 THE HOTEL ROOM: a visible reason to be there and a first corner that is furnished. Start from Habbo rooms, R21-HB-G and R22-VISIT-2. M.
   - [ ] R22-PLACE-4 NO ISLAND IN A VOID: what you see past the edge of tavern, hotel, park and farm. Goes with R21-WORLD-1 and the rest of R21-LOOK-W3. M. three+art.
@@ -170,7 +269,7 @@
 - TAVERN, KITCHEN AND CELLAR AGAIN (owner 21 Dec, HIGH: the kitchen is plainly ugly; the cellar is a random door to the left of the tavern into a room where you can do nothing. PLACEHOLDER: the Fable architect design 'Herberg, keuken en kelder opnieuw' comes later and will replace these two lines with build packages. Research DONE: vault 04 Onderzoek/Kelder, keuken en kisten in andere games.md, its 'Top 8 patronen' and 'Wat het Fable-ontwerp hiermee moet'; nothing played, part of it from summaries)
   - [~] R21-LAYOUT-1 ONE BUILDING PLAN: walk a tavern whose hall, bar, kitchen, brewhouse, cellar and storeroom connect in a way that makes sense for staff and guests; a kitchen that looks good (stove, prep, shelves, hanging herbs, one tavern style, sight lines from the hall); the cellar reached by stairs or a floor hatch BEHIND THE BAR as a fixed anchor like the front door (the side door of today goes, or becomes the secret room); fixed anchors (front door, bar, pass, cellar stairs) and the rest free; guests and space grow together, one piece of tavern per renown step. Pattern: Travellers Rest (fixed cellar door on the bar floor, guest cap and work tiles growing per reputation level; read), original plan. L. Fable design, then layout coder + artist (Blender) + ui + tester. SAVE: respects SAVE 56 KITCHEN APART ('Rearrange for me / Keep mine', nothing lost); a new layout version or any SAVE bump is a proposal for the OWNER. The guide steps cook, brew and load the tap stay valid. The 18 Dec feedback on kitchen clutter and wall items still applies (BIG-TAV-0, BIG-TAV-1). [21 Dec late: step 1a (cellar stairs behind the bar) IN THE BUNDLE (c0955769). From the Travellers Rest pictures (R21-TR-1, vault Beelden/Referentie/Travellers Rest/gelagkamer-vol-hout.jpg and taps-en-toog.jpg): each door seen from the bar gets its own light colour.] [22 Dec: the open kitchen half = R22-KITCHEN-1 to 3.]
   - [~] R21-CELLAR-1 A CELLAR WITH A PURPOSE (owner: in the cellar you FARM, RIPEN and LOOK): grow dark-loving crops (mushrooms, cave herbs, roots) in beds on a real-time timer; age ale, mead and wine in barrels and ripen cheese and cured meat on racks, the quality rising with time and shown by rank; inspect a barrel or rack (age, quality, what it becomes, a 'ready' glow); store crates and kegs for tap refills; one loop harvest, ripen, serve better dishes and drinks, tied to renown and cravings. Three jobs with three tempos so that something is ready at every visit: grow in minutes to hours (the first cellar bed harvest within minutes), ripen in hours to days (builds on the existing casks.ts and config/ripen.ts: fresh, aged, vintage, reserve; only the SEEING is designed), store at once. A stage = ONE label per cask with colour, short name and a fill ring, the rest on the card; topping up never resets a timer. Pattern: Travellers Rest cellar and brewing stages (read), Stardew casks and mushroom cave (summary), Terraria glowing mushroom field (read); not copied: timer reset on refill, their numbers and names. Open for the design: an own plant cap for the cellar or PLANTS_ROOM_CAP; check with npm run simulate that a 300 gold cellar is reachable. L. Part of the same Fable design. Keeps cellar level 2 (300 gold), keg racks 2 / 3 / 3 and the RESERVE tier. OWNER: any SAVE bump, every new number. With R21-TAV-2 (back room) and the surprise ladder hooks. [21 Dec late: step 1a (dark crops, first-visit sprouts, cask labels) IN THE BUNDLE (c0955769).] [22 Dec: the open half = R22-KITCHEN-2 and 4.]
-  - [ ] R21-MINE-SHROOM MUSHROOMS IN THE MINE (owner idea): forage glow mushrooms, cave herbs, moss and lichen as you go, no counters; some rare (glowing, gem-capped); giant mushroom groves as a cave theme whose glow lights the dark; they regrow on a timer and feed the cellar farm (spores), cooking, brewing (cave ale), dye and themed loot; shown in the Book. M-L. shared+three+art. Open in the source: whether harvesting needs a tool. With R21-CELLAR-1, R21-POUCH-1 and R21-LOOK-W10. Pattern: a mushroom field that gives its own light (Terraria, read) and a mushroom cave (Stardew, summary); our own form. [22 Dec: gets built as R22-MINE-4.]
+  - [~] R21-MINE-SHROOM [picking caps and glowcaps is LIVE as R22-MINE-4; open: groves as a cave theme, moss, herbs] MUSHROOMS IN THE MINE (owner idea): forage glow mushrooms, cave herbs, moss and lichen as you go, no counters; some rare (glowing, gem-capped); giant mushroom groves as a cave theme whose glow lights the dark; they regrow on a timer and feed the cellar farm (spores), cooking, brewing (cave ale), dye and themed loot; shown in the Book. M-L. shared+three+art. Open in the source: whether harvesting needs a tool. With R21-CELLAR-1, R21-POUCH-1 and R21-LOOK-W10. Pattern: a mushroom field that gives its own light (Terraria, read) and a mushroom cave (Stardew, summary); our own form. [22 Dec: gets built as R22-MINE-4.]
   - [x] R21-RES-1 RESEARCH, how other games do it (owner: 'leer hoe andere games dit allemaal doen'): DONE 21 Dec, vault 04 Onderzoek/Kelder, keuken en kisten in andere games.md (cellar and ripening, kitchen and back of house, growing indoors, chests and pouches in ranks, gem and coin drops, tools, a phased guest flow; each source marked read / summary / not confirmed). Its eight patterns are filed at R21-LAYOUT-1, R21-CELLAR-1, R21-SURPRISE-1, R21-CHEST-1, R21-GEM-3, R21-TOOL-A and R21-GUEST-1. Not confirmed there: Pixel Worlds lock boxes, Habbo mystery boxes, the Travellers Rest customer page.
 - R21-WORLD-1 [ ] A BIG WORLD (owner 21 Dec, HIGH: it must feel like a big world, with city, beach and mine, like Travellers Rest; everything feels too small now; 'Your world' with blocks is already very good, big and going the right way = the benchmark for scale and feel). PLACEHOLDER: the Fable world architect design 'Grote wereld' (vault 02 Spelwereld, not written yet) comes later and will replace this line with R21-WORLD-n packages (map and layout coder, chunk-streaming coder, artists per district via Blender, tester). Design questions from the source: one connected overworld you walk on foot (the castle square grown into a big town map with roads and districts: market, harbour and beach, park, mine road, gates), scale 3 to 5 times today, landmarks readable from afar; the beach as a real place; the mine entrance as a world place with a road, cart and rails; town life (townsfolk, guests walking to the tavern as in R21-GUEST-2, animals, day and night); the block realm stays the benchmark and is joined by a road or portal; places open by renown (staged discovery). L. OWNER: a new-system-size step, phone budget about 90k triangles worst case (chunks, LOD, instancing, reuse of realmChunks and the sky dome). With BIG-TOWN-1, BIG-BEACH-2/3, BIG-LAND-3 and L2b. Research still to do: R21-RES-2.
   - [x] R21-RES-2 RESEARCH for the big world (next free researcher): the Travellers Rest overworld (village, beach, mine, forest, how areas connect, travel) and world scale in Pixel Worlds, Cubic Castles and Growtopia; patterns only. Output into the vault 04 Onderzoek, then filed here. S-M. [DONE 21 Dec: vault 04 Onderzoek/Bovenwereld en wereldschaal in andere games.md.]
@@ -263,7 +362,7 @@
 - O6 moderation, O5 visit log, L8 guest accounts, A2 Play Store (section 4).
 - BIG-TOWN-3 trade: EC1, then EC7, then EC9; co-op after trade (section 5).
 
-**OWNER QUESTIONS** (list: docs/OWNER-OPEN-19DEC.md)
+**OWNER QUESTIONS** (list: docs/OWNER-OPEN-19DEC.md. [23 Dec: what really still waits for him is the list 'ONLY THE OWNER' under NOW; the lines here are history, design and balance questions are the manager's.])
 - 21 Dec: (a) R21-EVENT-2 wall calendar of festivals yes/no; (b) append-only vault Logbook yes/no; (c) one new GameAPI action that sets a Player.seen key for Orla's persistent guest-book line (no SAVE bump); (d) split the night reason 'stock' into empty tap vs missing dish (save shape); (e) windows: sky follows the hour yes/no; (f) R21-CLOTH-1 and R21-SOCIAL-1 touch SAVE / a server table.
 - 21 Dec later: (g) the OK to push the bundle to main; (h) a new tavern layout version or a SAVE bump for the tavern, kitchen and cellar redesign (R21-LAYOUT-1, R21-CELLAR-1), once its design exists; the size of the big world (R21-WORLD-1), once its design exists; whether a block may be stacked on a legendary block that breaks out of the cube (R21-BLOCKART-B1); (i) tavern first view on a phone: zoom about 0.52 is a choice, a lower zoom shows more width and a smaller figure (R21-LOOK-T11); (j) world map: the big step with baked miniatures (R21-LOOK-W11); (k) odds, names and loot for chests and pouches, and the prices of the four new packs, once the Fable specs propose them; (l) from the fishing / mine / crypt research: the retrieval chest (R21-MINE-2), a fish in the mine (R21-MINE-6), the day candle seen by others (R21-CRYPT-6), the fish trap (R21-FISH-5, SAVE), the restless find (R21-CRYPT-4). DECIDED BY THE MANAGER on 21 Dec under 'kies zelf maar' (the owner may change any of them): the word is 'gems'; tolerance option A inside the ramp; the gem, tools, guest ramp and block guide questions (written at their R21 lines); the scaffold block later.
 - 21 Dec, five-games run: (m) a promised date or return: R21-PW-2 rotating top piece, R21-PW-8 year piece + R21-EVENT-4 kind label; (n) SAVE for 'today': R21-GT-7 day flags, R21-GT-6 question for everyone, R21-GT-9 seeking lantern; (o) paint for blocks and clothes (R21-PW-9, R21-CRAFT-12); (p) an earned title seen by others (R21-GT-10); (q) brass roughness and the legendary hair (R21-CRAFT-5, R21-CRAFT-14); (r) deploy refuses without a database copy (R21-SHIP-3) and three counters without personal data (R21-LOOP-4); (s) later: rental room, build contest, trigger blocks; (t) Midwinter lights (R21-PW-7): this year or next.
