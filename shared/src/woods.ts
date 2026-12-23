@@ -19,7 +19,7 @@ import { FORAGE_KINDS, type ForageKind } from './realm/forage.ts';
 import { rngInt } from './rng.ts';
 import { ROOM_SHAPES, type Room, type RoomKind, type RoomShape } from './room.ts';
 import { treeHitsNeeded } from './sweep.ts';
-import { hasTool, type NeededTool } from './toolNeed.ts';
+import { toolProblem, type NeededTool } from './toolNeed.ts';
 import { fellRoll } from './woodcut.ts';
 import { grantXp } from './xp.ts';
 import type { Facing, FurnitureItem, FurnitureType, MaterialId, Point, Rect, Rng } from './types.ts';
@@ -226,7 +226,7 @@ export function hitWoods(state: GameState, id: string, from: Point, now: number,
   if (!n) return no({ kind: 'refused', problem: 'unknown' });
   if (!(Math.hypot(from.x - n.x, from.y - n.y) <= WOODS_REACH_PX)) return no({ kind: 'refused', problem: 'reach' });
   const tool = woodsTool(n);
-  if (tool && !hasTool(state.player.gear, tool)) return no({ kind: 'refused', problem: 'tool' });
+  if (tool && toolProblem(state.player, tool)) return no({ kind: 'refused', problem: 'tool' });
   const w = woodsState(state);
   const left = woodsLeftMs(w, n, now);
   if (left > 0) return no({ kind: 'resting', leftMs: left });

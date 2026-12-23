@@ -17,7 +17,9 @@ import {
   applyMineGear,
   isMineGearId,
   type MineGearId,
-  wornClothing,
+  activeGear,
+  workingClothing,
+  toolProblem,
   smelt,
   startMine,
   noteMineDepth,
@@ -69,6 +71,7 @@ export const dungeonApi = {
 
   async dungeonStart(h: LocalGameAPI, lunch: readonly FoodId[] = [], opts: { daily?: boolean; elderTier?: boolean } = {}): Promise<DungeonRun | null> {
     if (h.state.run) return null;
+    if (toolProblem(h.state.player, 'weapon')) return null; // SAVE 72: the sword in the hand (only while HAND_REQUIRED is on)
     // RT2 TODAY'S CRYPT: that day's seed and twist (null while the kill switch is off); never the L7 trial (the same floors for everyone).
     const r = opts.daily
       ? startDailyRun(h.state, h.now(), lunch)
@@ -137,7 +140,7 @@ export const dungeonApi = {
     // MINE CAVES slice 2: the Debug toggle (Settings -> Debug: Start cave mine) swaps the new visit for a cave run while the live flag is off (on since slice 3).
     if (!MINE_CAVES_ENABLED && caveMineDebug()) {
       const p = h.state.player;
-      r.run = newCaveRun({ seed, xp: p.xp, gear: p.gear, potions: p.potions, skills: bonusesOf(p), worn: wornClothing(h.state.look) });
+      r.run = newCaveRun({ seed, xp: p.xp, gear: activeGear(p), potions: p.potions, skills: bonusesOf(p), worn: workingClothing(p, h.state.look) });
     }
     h.commit({ ...h.hintDone(r.state, MINE_HINT), run: r.run });
     h.runPaused = false;

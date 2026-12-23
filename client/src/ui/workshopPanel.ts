@@ -15,7 +15,7 @@ import { drawWhenShown } from './lazyDraw.ts';
 import { rankName } from './rank.ts';
 import {
   FORGE,
-  GEAR_PIECES,
+  GEAR_PIECES, isBasicTool,
   GEAR_TYPES,
     nextPiece,
   forgeSlotOpen,
@@ -347,7 +347,8 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     const startIcon = el('div', 'slot empty forge-start-icon');
     startIcon.append(pixelIcon(SLOT_ICON[slot]));
     start.append(startIcon, startInfo);
-    box.append(start);
+    // A slot with a free first tier starts with that piece itself: the same words twice help nobody.
+    if (!tiers[0] || !isBasicTool(tiers[0].id)) box.append(start);
     tiers.forEach((g, i) => {
       const state = i === currentIndex ? 'current' : i < currentIndex ? 'done' : g === next ? 'next' : 'locked';
       const t = el('div', `forge-tier ${state}`);
@@ -361,11 +362,11 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
         }
         info.append(needs);
         // A limit says itself: the tiers come in order.
-        if (state === 'locked') info.append(el('div', 'catalog-sub', `Forge the ${tiers[i - 1]!.name.toLowerCase()} first.`));
+        if (state === 'locked') info.append(el('div', 'catalog-sub', `${isBasicTool(tiers[i - 1]!.id) ? 'Take' : 'Forge'} the ${tiers[i - 1]!.name.toLowerCase()} first.`));
       }
       t.append(iconSlot(img(gearIconUrl(g.id))), info);
       if (state === 'next') {
-        const b = textButton('Forge', () => hooks.forge(g), 'forge-go');
+        const b = textButton(isBasicTool(g.id) ? 'Take' : 'Forge', () => hooks.forge(g), 'forge-go');
         b.disabled = !canFor(g, p);
         t.append(b);
       }

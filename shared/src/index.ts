@@ -318,6 +318,7 @@ export * from './hotbarAutoFill.ts';
 export * from './houseRules.ts';
 export * from './staging.ts';
 export * from './toolNeed.ts';
+export * from './equipped.ts';
 export * from './supplyHint.ts';
 export * from './squareBoardToday.ts';
 export * from './bigCatch.ts';

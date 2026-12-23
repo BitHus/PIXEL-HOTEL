@@ -9,7 +9,7 @@
 
 import { CLOTHING, STARTER_WARDROBE, UNDERCLOTHES, getClothing, type ClothingSlot } from './clothing.ts';
 import type { AvatarLook } from './avatar.ts';
-import type { Player } from './types.ts';
+import type { Player, WornFields } from './types.ts';
 
 /** How many copies of a piece the player holds (the worn one included); 0 = none. */
 export function clothingCount(p: Pick<Player, 'wardrobe'>, id: string): number {
@@ -31,7 +31,7 @@ export function wardrobeSpares(p: Pick<Player, 'wardrobe'>): Record<string, numb
 }
 
 /** The look fields that hold a worn ITEM (EI-R2: back, hand, face and shoesStyle too). */
-export type WornFields = 'top' | 'bottoms' | 'hat' | 'outer' | 'back' | 'hand' | 'face' | 'shoesStyle';
+export type { WornFields };
 export const WORN_FIELDS: readonly WornFields[] = ['top', 'bottoms', 'hat', 'outer', 'back', 'hand', 'face', 'shoesStyle'];
 
 /** The clothing ids the look wears as items (top, bottoms, hat, outer, back, hand, face, shoes; underclothes and hair are not items). */
@@ -39,9 +39,10 @@ export function wornClothing(look: Pick<AvatarLook, 'top' | 'bottoms'> & Partial
   return WORN_FIELDS.map((f) => look[f] ?? '').filter((id) => id !== UNDERCLOTHES);
 }
 
-/** How many copies of a piece may leave the wardrobe (a trade): all but the worn copy. "Take it off first" for that one. */
-export function freeCopies(p: Pick<Player, 'wardrobe'>, look: Pick<AvatarLook, 'top' | 'bottoms'> & Partial<Pick<AvatarLook, WornFields>>, id: string): number {
-  return Math.max(0, clothingCount(p, id) - (wornClothing(look).includes(id) ? 1 : 0));
+/** How many copies of a piece may leave the wardrobe (a trade): all but the worn copy. "Take it off first" for that one. With Keep my look
+ *  the piece that works counts as worn too (one copy serves both). */
+export function freeCopies(p: Pick<Player, 'wardrobe'> & Partial<Pick<Player, 'equipped'>>, look: Pick<AvatarLook, 'top' | 'bottoms'> & Partial<Pick<AvatarLook, WornFields>>, id: string): number {
+  return Math.max(0, clothingCount(p, id) - (wornClothing(look).includes(id) || (p.equipped?.keepLook === true && Object.values(p.equipped.power ?? {}).includes(id)) ? 1 : 0));
 }
 
 /** Is a slot's piece an ITEM slot (needs a copy) or look data (hair)? */

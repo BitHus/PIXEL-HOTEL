@@ -4,6 +4,7 @@
 // saves over it (an unknown id may come from a newer build). Every retired id that a migration converts is still in the catalog.
 
 import { isBlockId } from './blockTypes.ts';
+import { cleanEquipped } from './equipped.ts';
 import { FURNITURE_TYPES } from './furniture.ts';
 import { isSeedId } from './materials.ts';
 import { isTreeKindId } from './treeData.ts';
@@ -62,6 +63,8 @@ export function repairState(state: unknown, layers: boolean): { state: unknown; 
     next.items = fixed.items;
     if (fixed.nextUid !== next.nextUid) next.nextUid = fixed.nextUid;
   }
+  // SAVE 72: a missing or damaged Player.equipped is made readable (settings only: nothing is owned there, so nothing is counted as dropped).
+  if (layers && isObj(next.player)) next.player = { ...next.player, equipped: cleanEquipped(next.player.equipped) };
   // REALM S2: only in the current shape (the realm exists from SAVE 52 on).
   if (layers) {
     const realm = repairRealm(next.realm, next.player);

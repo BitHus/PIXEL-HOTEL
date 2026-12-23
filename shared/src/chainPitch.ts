@@ -7,7 +7,7 @@ import { isFamilyBlock } from './blockFamilies.ts';
 import { RECIPES, type Recipe } from './crafting.ts';
 import { BLOCK_TYPES } from './blockTypes.ts';
 import { getClothing } from './clothing.ts';
-import { FORGE, forgeSlotOpen, nextPiece } from './forge.ts';
+import { FORGE, forgeSlotOpen, nextPaidPiece } from './forge.ts';
 import { getFurnitureType } from './furniture.ts';
 import { GEAR_PIECES, type GearPiece } from './gear.ts';
 import { CROP_TYPES, DRINK_TYPES, FOOD_TYPES, getMaterialType, isMaterialId, materialGroup } from './materials.ts';
@@ -111,7 +111,7 @@ function kitchenStep(id: string, f: ChainFacts): ChainStep | null {
 function forgeStep(id: string, f: ChainFacts): ChainStep | null {
   const gear = (f.gear ?? []) as GearId[];
   const slots = [...new Set(GEAR_PIECES.map((g) => g.slot))].filter((s) => forgeSlotOpen(s));
-  const opts = slots.map((s) => nextPiece(gear, s)).filter((p): p is GearPiece => p !== null && (p.bars as Record<string, number>)[id] !== undefined);
+  const opts = slots.map((s) => nextPaidPiece(gear, s)).filter((p): p is GearPiece => p !== null && (p.bars as Record<string, number>)[id] !== undefined);
   const p = best(opts, (x) => x.bars, f, id);
   return p ? step(id, p.id, 'forge', `make ${aName(p.id)}`) : null;
 }

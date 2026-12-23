@@ -9,7 +9,7 @@
 import { RECIPES } from './crafting.ts';
 import { LOOT_TABLES } from './dungeon/loot.ts';
 import type { RunBag } from './dungeon/run.ts';
-import { FORGE, nextPiece } from './forge.ts';
+import { FORGE, nextPaidPiece } from './forge.ts';
 import { getFurnitureType } from './furniture.ts';
 import type { GearSlot } from './gear.ts';
 import { DRINK_TYPES, FOOD_TYPES, getMaterialType, isMaterialId } from './materials.ts';
@@ -95,8 +95,8 @@ export function tripCandidates(p: TripPlayer, place: TripPlace): TripGoal[] {
   if (place === 'mine') {
     const out: TripGoal[] = [];
     for (const slot of FORGE_SLOTS) {
-      const piece = nextPiece(p.gear, slot);
-      if (piece && Object.keys(piece.bars).length > 0) out.push({ kind: 'forge', id: piece.id, name: piece.name, needs: piece.bars as Partial<Record<MaterialId, number>>, unit: 'bars' });
+      const piece = nextPaidPiece(p.gear, slot);
+      if (piece) out.push({ kind: 'forge', id: piece.id, name: piece.name, needs: piece.bars as Partial<Record<MaterialId, number>>, unit: 'bars' });
     }
     return out;
   }

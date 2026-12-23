@@ -33,7 +33,7 @@ describe('the Blacksmith (section 10, after step 9c: potions only)', () => {
 
 describe('the forge (section 10c)', () => {
   it('has the tiers of section 10c', () => {
-    expect(getPiece('copper_sword')).toMatchObject({ attackMin: 5, attackMax: 7, needs: null, bars: { copper_bar: 4 } });
+    expect(getPiece('copper_sword')).toMatchObject({ attackMin: 5, attackMax: 7, needs: 'basic_sword', bars: { copper_bar: 4 } });
     expect(getPiece('iron_sword')).toMatchObject({ attackMin: 7, attackMax: 9, needs: 'copper_sword', bars: { iron_bar: 5 } });
     expect(getPiece('mithril_sword')).toMatchObject({ attackMin: 9, attackMax: 12, needs: 'iron_sword', bars: { mithril_bar: 5 } });
     expect(getPiece('leather_armor')).toMatchObject({ damageReduction: 1, needs: null, bars: { copper_bar: 3 } });
@@ -61,7 +61,8 @@ describe('the forge (section 10c)', () => {
     let s = rich(100, { copper_bar: 9, iron_bar: 10 });
     expect(canForge(s, 'iron_sword')).toBe(false); // no copper sword yet
     expect(forgePiece(s, 'iron_sword', 1)).toBeNull();
-    s = forgePiece(s, 'copper_sword', 1)!;
+    expect(forgePiece(s, 'copper_sword', 1)).toBeNull(); // the free starting sword first (SAVE 72)
+    s = forgePiece(forgePiece(s, 'basic_sword', 1)!, 'copper_sword', 1)!;
     expect(s.player.gear).toEqual(['copper_sword']);
     expect(forgePiece(s, 'copper_sword', 2)).toBeNull(); // not twice
     s = forgePiece(s, 'iron_sword', 2)!;

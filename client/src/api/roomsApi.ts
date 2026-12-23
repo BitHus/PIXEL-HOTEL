@@ -42,6 +42,13 @@ import {
   onSeat,
   standUpSpot,
   hotbarToBag,
+  toolToHotbar,
+  holdSlot,
+  setArmor,
+  ownedPiece,
+  type Equipped,
+  type GameState,
+  type HandSlot,
   moveSlot,
   sortBag,
   stackBag,
@@ -183,6 +190,25 @@ export const roomsApi = {
 
   async hotbarToBag(h: LocalGameAPI, index: number): Promise<SlotLayout | null> {
     return h.setLayout(hotbarToBag(h.layout(), index));
+  },
+
+  async toolToHotbar(h: LocalGameAPI, slot: HandSlot, index?: number): Promise<SlotLayout | null> {
+    return ownedPiece(h.state.player.gear, slot) ? h.setLayout(toolToHotbar(h.layout(), slot, index)) : null;
+  },
+
+  async holdTool(h: LocalGameAPI, slot: HandSlot | null): Promise<Equipped | null> {
+    return roomsApi.keepEquipped(h, holdSlot(h.state, slot));
+  },
+
+  async setArmor(h: LocalGameAPI, change: { on?: boolean; show?: boolean }): Promise<Equipped | null> {
+    return roomsApi.keepEquipped(h, setArmor(h.state, change));
+  },
+
+  /** Saves only a real change, in the coalesced write: swapping tools is a hot, repeated action. */
+  keepEquipped(h: LocalGameAPI, next: GameState | null): Equipped | null {
+    if (!next) return null;
+    if (next !== h.state) h.commitSoon(next);
+    return structuredClone(next.player.equipped);
   },
 
   async tidyBag(h: LocalGameAPI, tab: BagTab, how: 'sort' | 'stack'): Promise<SlotLayout> {

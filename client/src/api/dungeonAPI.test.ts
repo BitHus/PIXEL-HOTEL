@@ -123,7 +123,7 @@ describe('the Blacksmith and crafting', () => {
     expect(await api.buyGear('health_potion')).toEqual([{ itemId: 'health_potion', count: 1, rank: 'common' }]);
     expect((await api.getPlayer()).wallet.gems).toBe(9);
     expect(await api.buyGear('health_potion')).toBeNull(); // 9 gold left
-    expect((await api.getPlayer()).gear).toEqual(['basic_rod', 'basic_axe', 'basic_pickaxe']); // TOOLS 21 DEC: no potion is gear
+    expect((await api.getPlayer()).gear).toEqual(['basic_rod', 'basic_axe', 'basic_pickaxe', 'basic_sword']); // TOOLS 21 DEC: no potion is gear
   });
 
   it('crafts into the bag and fails without the materials', async () => {

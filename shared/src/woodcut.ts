@@ -14,7 +14,7 @@ import {
 } from './config.ts';
 import type { GameState } from './gameState.ts';
 import { ownedAxe } from './gear.ts';
-import { hasTool } from './toolNeed.ts';
+import { toolProblem } from './toolNeed.ts';
 import { treeHitsNeeded } from './sweep.ts';
 import { applyChange } from './ledger.ts';
 import { grantXp } from './xp.ts';
@@ -94,7 +94,7 @@ export interface ChopResult {
 export function chop(state: GameState, index: number, now: number, rng: Rng): { state: GameState; result: ChopResult } | null {
   const lake0 = state.lakeside;
   if (index < 0 || index >= TREE_COUNT || !lake0.trees[index]) return null;
-  if (!hasTool(state.player.gear, 'axe')) return null; // TOOLS 21 DEC: no axe, no chopping (toolNeed.ts; the client shows the hint first)
+  if (toolProblem(state.player, 'axe')) return null; // TOOLS 21 DEC: no axe, no chopping (toolNeed.ts; the client shows the hint first)
   const skills = bonusesOf(state.player);
   const regrow = treeRegrowMsOf(skills); // Wanderer
   const lake = growTrees(lake0, now, regrow);
