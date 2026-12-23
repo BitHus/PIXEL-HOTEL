@@ -1,6 +1,6 @@
 # PocketBarrel 3D roadmap
 
-> 23 Dec: LIVE is 4e861ed4 (server and site, SAVE 70). The current state and THE ONE ORDERED BACKLOG are under NOW below. Everything under it is detail per id.
+> 23 Dec evening: LIVE is 412a1ca1 (server and site, SAVE 71; check 13385 green, release playtest GO, database backup first). What runs next: vault 06 Team/Nu bezig and Bouwlijst. The current state and THE ONE ORDERED BACKLOG are under NOW below. Everything under it is detail per id.
 
 **ORDER:** see 'Top 10' under NOW (23 Dec). The order line of 22 Dec is in ROADMAP-DONE.md.
 
@@ -29,7 +29,7 @@ Source of order: Game vault `06 Team/Bouwlijst.md` (kept by the manager; grows a
 - Team size, models and prompts: pixel-hotel-team/AREA-QUEUE.md. The old NOW block and round rules are word for word in ROADMAP-DONE.md, 'OLD NOW BLOCK, moved 22 Dec'.
 
 **NOW** (docs run 23 Dec; the live SERVER build was read from /api/health, that the site is the same commit comes from the manager; the listed ideas were searched for in the code and git log, nothing was played)
-- LIVE: 4e861ed4 (server and site, SAVE 70, deployed 22 Dec ~06:45). In it: everything of 7c5e4846 (mine M1 to M4, kitchen K1, crypt C1 to C5 with new monsters and halls, fishing F1 to F4, market M0 to M2, land look, the tavern of your own, the village town) plus the woodland (woods1) and the cheaper, richer tavern drawing (draw1). GitHub main is the same commit.
+- LIVE: 412a1ca1 (server and site, SAVE 71, deployed 23 Dec ~22:30). Before it: 4e861ed4 (22 Dec). In it: everything of 7c5e4846 (mine M1 to M4, kitchen K1, crypt C1 to C5 with new monsters and halls, fishing F1 to F4, market M0 to M2, land look, the tavern of your own, the village town) plus the woodland (woods1) and the cheaper, richer tavern drawing (draw1). GitHub main is the same commit.
 - IN THE BUNDLE, NOT LIVE, NOT CHECKED: claude/bundle-21dec (1966b014): the food counter on the bar (SAVE 71) and the woodland polish (seasons, low trees near the camera).
 - RUNNING 23 Dec: finishing that bundle together with story chapter 1 with the frog (claude/story1-23dec).
 - PARKED: claude/loop1-cheese-wip (5dc00034), half a ripening cheese: cheese.ts, ripeChoice.ts and houseGlance.ts are missing, and it still claims SAVE 70, which the woodland now uses. Take over the numbers, not the branch.
