@@ -21,6 +21,8 @@ Source of order: Game vault `06 Team/Bouwlijst.md` (kept by the manager; grows a
 
 ## NOW / NEXT / LATER / OWNER QUESTIONS (22 Dec)
 
+> OWNER 23 Dec, late: OWN WORLDS WITH A LOCK BLOCK COME FIRST (free home land stays; a wild world to explore; a lock bought with gems keeps and names it; later tradeable, only once the server owns items). Spec: vault 03 Ontwerp/Eigen werelden en wereldslot.
+
 **DIRECTION** (owner 21-22 Dec; wins over any older "tavern first" wording below)
 - THE WHOLE GAME needs work: gameplay, looks and UI, in every area. Weakest cells of the matrix first, every area gets a turn, one agent always on the tavern.
 - THE CAMERA IS FREE: judge every look at four angles (0 / 90 / 180 / 270), 360 x 780 first, then 1280 x 800. A thing without a finished back is not finished.
