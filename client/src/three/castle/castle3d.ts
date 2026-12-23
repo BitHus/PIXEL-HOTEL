@@ -15,7 +15,7 @@ import type { Toast } from '../../ui/toast.ts';
 import { YAW } from '../core/facing.ts';
 import { createDoorWatch, matMiddle, OUT_DOWN, tapsDoorway, type DoorHere } from '../game/doorIntent.ts';
 import type { Place3d } from '../game/places3d.ts';
-import { stageOpen, stageViewNow } from '../game/stageStore.ts';
+import { stageLockLine, stageViewNow } from '../game/stageStore.ts';
 import { createPublicGuard } from '../hotel/publicGuard.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
@@ -80,7 +80,10 @@ export function setupCastle3d(h: Castle3dHooks) {
       if (!(await api.getErrand())) return toast(CASTLE_LINES.noErrand);
       return h.openErrand();
     }
-    if (o === 'book') return stageOpen('book') ? panels.show('book') : toast(CASTLE_LINES.bookLater);
+    if (o === 'book') {
+      const shut = stageLockLine('book');
+      return shut ? toast(shut) : panels.show('book');
+    }
     // The herald: the seasonal event card while it runs (or waits to be taken), else today's festival line, else a calm word.
     const m = await api.getMidwinter();
     if (m.enabled && (m.open || m.canClaim)) return panels.show('midwinter');

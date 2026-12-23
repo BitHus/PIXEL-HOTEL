@@ -73,7 +73,7 @@ await walkTo(outside(plan.mineDoor, plan.mineFace, 2));
 await page.screenshot({ path: `${out}/w7-${tag}-mine-front.png` });
 await walkTo(plan.mineDoor, 2500);
 const toastText = await page.evaluate(() => [...document.querySelectorAll('.toast')].map((t) => t.textContent).join(' | '));
-check('mine door at level 1 = lock text', /Opens at level 3/.test(toastText), toastText);
+check('mine door at level 1 = lock text', /of 40 renown|Level \d of 3/.test(toastText), toastText);
 check('still in the realm', await page.evaluate(() => window.__ph3d.realm.active));
 // The crypt door: out in front, then in: the crypt question.
 await walkTo(outside(plan.cryptDoor, plan.cryptFace, 2));

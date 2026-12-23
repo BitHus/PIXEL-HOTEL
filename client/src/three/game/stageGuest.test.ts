@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import type { GameAPI, Guest, StageId, TavernClientEvent } from '@pixel-hotel/shared';
 import { setupStaging3d, STAGE_CARD_AT_KEY, STAGE_SEEN_KEY } from './staging3d.ts';
-import { setStageView } from './stageStore.ts';
+import { setStageView, stageLockLine } from './stageStore.ts';
 import { guideBlockEvents } from './guideEvents3d.ts';
 
 afterEach(() => {
@@ -190,4 +190,22 @@ it('tester 22 Dec: standing in the place counts as seen; a card waiting for it i
   here = null;
   t.stage.tick(3);
   expect(t.card.hidden).toBe(true);
+});
+
+it('LOCKS SAY HOW FAR: the poll fills the renown and level; a step that only waits for a level reads the tavern', async () => {
+  const t = await fixture();
+  Object.assign(t.api, {
+    getStaging: async () => ({ staged: true, open: ['land', 'lake', 'crypt', 'mine'], next: { id: 'woods', renownLeft: 80, level: 1 } }),
+    getPlayer: async () => ({ seen: {}, level: 3 }),
+  });
+  await t.stage.refresh();
+  expect(stageLockLine('woods')).toContain('120 of 200 renown');
+  Object.assign(t.api, {
+    getStaging: async () => ({ staged: true, open: ['land', 'lake', 'crypt'], next: { id: 'mine', renownLeft: 0, level: 3 } }),
+    getTavern: async () => ({ guests: [], renown: { renown: 90 } }),
+    getPlayer: async () => ({ seen: {}, level: 2 }),
+  });
+  await t.stage.refresh();
+  expect(stageLockLine('mine')).toContain('Level 2 of 3');
+  expect(stageLockLine('woods')).toContain('90 of 200 renown');
 });

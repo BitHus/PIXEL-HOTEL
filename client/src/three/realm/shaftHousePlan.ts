@@ -1,6 +1,7 @@
 // W7 SHAFT HOUSE, the PURE part (docs/PLAN-WORLD-BLEND.md W7): where the hut over the mine shaft stands on the shaft plot of the land, which
 // face carries the mine door (the lit mine-cart doorway) and which side the crypt door, where their trigger cells are (walking into one = that
 // run's entry), how high the hut's floor is and how far its stone footing must reach down. No three.js here: shaftHouse3d.ts draws and wires it.
+import { levelLock } from '../game/lockText.ts';
 import { MINE_UNLOCK_LEVEL, tavernPlot, inPlot, type RealmCell, type RealmGrid, type RealmPlot } from '@pixel-hotel/shared';
 import { groundY } from './tavernFrontPlan.ts';
 
@@ -84,5 +85,5 @@ export function shaftPlan(g: RealmGrid): ShaftPlan {
 
 /** The mine's lock reason, the same words as its Travel card (runs3d registerRun 'mine'); null = open. */
 export function mineLockText(level: number): string | null {
-  return level < MINE_UNLOCK_LEVEL ? `Opens at level ${MINE_UNLOCK_LEVEL}` : null;
+  return level < MINE_UNLOCK_LEVEL ? levelLock(level, MINE_UNLOCK_LEVEL).locked : null;
 }

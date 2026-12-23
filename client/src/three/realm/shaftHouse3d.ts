@@ -25,7 +25,7 @@ import { FACES, mineLockText, shaftPlan, type ShaftPlan } from './shaftHousePlan
 import { matsMesh } from '../room/doorMats3d.ts';
 import { RING_OUT, RING_STONE_R, RING_STONES, shaftMats } from './realmDoorMats.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
-import { stageOpen } from '../game/stageStore.ts';
+import { stageLockLine } from '../game/stageStore.ts';
 import { needsTool } from '../game/toolTake3d.ts';
 
 const STONE = rampHex('stone');
@@ -380,10 +380,11 @@ export function createShaftHouseSlot(h: ShaftHouseHooks): ShaftHouseSlot {
   /** The mine door: the lock text of the Travel card, else the mine's question with the lift picker; a yes leaves the realm and starts the visit. */
   async function goMine(): Promise<void> {
     // BIG-MINE-1: the hut stands once the crypt is open; the mine door stays boarded until the mine's staged step opens.
-    if (!stageOpen('mine')) return h.toast('The mine shaft is boarded up for now. It opens as your tavern grows famous.');
+    const shut = stageLockLine('mine');
+    if (shut) return h.toast(shut);
     const p = await h.api.getPlayer();
     const lock = mineLockText(p.level);
-    if (lock) return h.toast(lock);
+    if (lock) return h.toast(`The mine: ${lock}`);
     if (await needsTool({ api: h.api, toast: h.toast, afterTake: () => void goMine() }, 'pickaxe')) return; // TOOLS 21 DEC: the free pickaxe first ('Take it')
     const depth = await askMineEntry(h.ui, p);
     if (depth === null) return;

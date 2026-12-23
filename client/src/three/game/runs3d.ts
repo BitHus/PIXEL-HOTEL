@@ -1,6 +1,6 @@
 // THE RUNS (3D, split out of main.ts, NOTES MAIN SPLIT): the dig mine, the crypt and the block realm, each with its own scene and camera,
 // their Worlds cards and the resume of a saved run. One backTo for both runs (the place the run's Leave goes back to). No rules here.
-import { isSeedId, isBlockId, DOOR_SOUND_FADE_MS, MINE_UNLOCK_LEVEL, type CropId, type GameAPI } from '@pixel-hotel/shared';
+import { isSeedId, isBlockId, DOOR_SOUND_FADE_MS, type CropId, type GameAPI } from '@pixel-hotel/shared';
 import { createDoorPush } from '../core/doorPush3d.ts';
 import { PLACE_READY_MAX_MS, placeTitle } from '../core/placeBeat.ts';
 import { createTapPing } from '../core/tapPing3d.ts';
@@ -20,6 +20,7 @@ import { setupMine3d } from '../mine/mine3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { setupRealm3d } from '../realm/realm3d.ts';
 import { createShaftHouseSlot } from '../realm/shaftHouse3d.ts';
+import { mineLockText } from '../realm/shaftHousePlan.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import type { BlockPlay3d } from './blockPlay3d.ts';
 import type { Lake3d } from './lakePlay3d.ts';
@@ -101,7 +102,7 @@ export function setupRuns3d(h: Runs3dHooks) {
       places.beat.arrive(placeTitle('mine'));
     },
   });
-  places.registerRun('mine', { status: 'Mine ore for the forge', locked: () => (h.level() < MINE_UNLOCK_LEVEL ? `Opens at level ${MINE_UNLOCK_LEVEL}` : null), go: () => void mine.askEnter() });
+  places.registerRun('mine', { status: 'Mine ore for the forge', locked: () => mineLockText(h.level()), go: () => void mine.askEnter() });
   // THE CRYPT (crypt/): the dungeon run with its own scene and camera; the Worlds card asks (PLAN-3D-UI: no Dungeon button), a saved run resumes.
   const crypt = setupCrypt3d({
     api, ui, stage, me, toast, popups, backTo, done,

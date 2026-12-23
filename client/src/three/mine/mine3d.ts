@@ -7,7 +7,7 @@
 // and turn. The exit choice and the result use the 2D run screens. No rule here: the run is only drawn and fed inputs.
 import * as THREE from 'three';
 import {
-  ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, MINE_UNLOCK_LEVEL, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, runLadderHint, steerCellChange,
+  ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, runLadderHint, steerCellChange,
   dungeonNavGrid, type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type Player, type RunResult, type RunUpdate,
   PICKAXE_COOLDOWN_MS, useTarget, deepBandAt, getBlockType, tallyCount, PALETTE, RANK_COLORS, cartBanksHere, DIG_DEPTH_MAX,
   helmGlintCells, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, type GearId, pickTripGoal, type TripGoal, seamArrivalLine, seamTomorrowLine, shaftName, shaftOffers, RUN_BAG_SLOTS, type ShaftId,
@@ -68,6 +68,7 @@ import { lanternPlan } from './lanternPlan.ts';
 import { gearIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
 import { el } from '../../ui/dom.ts';
 import { stageOpen } from '../game/stageStore.ts';
+import { mineLockText } from '../realm/shaftHousePlan.ts';
 import { fallenSince, fallShake, newRareSightings, oreSparkle, sightingLine } from './mineMoments.ts';
 import { nodeLook } from './mineLayout.ts';
 import { forkSigns, goalOre, wallNodes } from './wallVeins.ts';
@@ -1056,7 +1057,8 @@ export function setupMine3d(h: Mine3dHooks) {
     askEnter: async function askEnter(): Promise<void> {
       if (active) return;
       const p = await api.getPlayer();
-      if (p.level < MINE_UNLOCK_LEVEL) return toast(`The mine opens at level ${MINE_UNLOCK_LEVEL}.`);
+      const shut = mineLockText(p.level);
+      if (shut) return toast(`The mine: ${shut}`);
       if (await needsTool({ api, toast, afterTake: () => void askEnter() }, 'pickaxe')) return; // TOOLS 21 DEC: the free pickaxe first ('Take it'), then this question
       const depth = await askMineEntry(h.ui, p);
       if (depth === null) return;
