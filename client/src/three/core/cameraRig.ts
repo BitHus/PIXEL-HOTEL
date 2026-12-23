@@ -10,7 +10,7 @@ import { screenBox } from './arrivalFrame.ts';
 import { convexHull, settleApplies, settleShift } from './viewSettle.ts';
 import { YawCtl } from './yawCtl.ts';
 import { clampPan, FREE_LOOK_OFF, freeLookPan, freeLookStep, RECENTRE_SMOOTH_S } from './freeLook.ts';
-import { FOLLOW_SMOOTH_S, GLIDE_REST_MS, PINCH_ZOOM_SMOOTH_S, smoothDamp, smoothZoom, stepGlide, trackGlide, WHEEL_ZOOM_SMOOTH_S } from './mouseFeel.ts';
+import { dampK, FOLLOW_SMOOTH_S, GLIDE_REST_MS, PINCH_ZOOM_SMOOTH_S, smoothDamp, smoothZoom, stepGlide, trackGlide, WHEEL_ZOOM_SMOOTH_S } from './mouseFeel.ts';
 
 export interface CameraRig {
   camera: THREE.OrthographicCamera;
@@ -64,6 +64,9 @@ export interface CameraRig {
   /** Zooms and moves (at once) so these world points fit in the free screen rectangle (CSS px), at most zoom `maxZoom`. Returns the zoom
    * the points needed (before the clamps): below camera.zoom = they did not all fit. */
   frame(points: readonly THREE.Vector3[], free: { x: number; y: number; w: number; h: number }, maxZoom?: number): number;
+  /** Eases the view so the player (`own`) and `other` are both in `free`, zooming out no further than `minZoom`; when they cannot both fit
+   *  the view stays (an empty half screen beside the player helps nobody). A walk, a turn or a pan takes the view back. */
+  showPair(own: readonly THREE.Vector3[], other: readonly THREE.Vector3[], free: { x: number; y: number; w: number; h: number }, minZoom: number): void;
   /** SQ2 (per place): the lowest zoom spans at most this many world units of ground (isoCamera spanZoomFloor); null = plain ISO_ZOOM_MIN. */
   setZoomSpan(span: number | null): void;
   /** SQ2 (per place): the yaw of this place's first view (the compass goes back to it); null = the usual first view. */
@@ -422,7 +425,7 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       swing(y0);
       // T15-6: the bag lift eases (about 0.2 s) and lands on whole px.
       if (lift !== liftGoal) {
-        lift += (liftGoal - lift) * Math.min(1, dtS * 12);
+        lift += (liftGoal - lift) * dampK(12, dtS);
         if (Math.abs(liftGoal - lift) < 0.5) lift = liftGoal;
         frustum();
       }
@@ -522,6 +525,13 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       shownVel = { x: 0, z: 0 };
       place();
       return c.fit;
+    },
+    showPair(own, other, free, minZoom) {
+      const c = solveFrame([...own, ...other], free, zoomGoal, yawCtl.goal);
+      if (c.fit < Math.min(zoomGoal, minZoom)) return;
+      zoomGoal = c.zoom;
+      zoomSmooth = SHOT_SMOOTH_S;
+      settleAt = { x: c.x, z: c.z };
     },
     setShot(s) {
       if (s) {

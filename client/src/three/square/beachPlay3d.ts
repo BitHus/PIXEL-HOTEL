@@ -7,6 +7,7 @@ import { readEffects } from '../core/particles3d.ts';
 import * as THREE from 'three';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { beachTide, seasonForceFrom, seasonLookAt, getMaterialType, stormBottleProgress, type GameAPI } from '@pixel-hotel/shared';
+import { flyToBag } from '../../ui/flyToBag.ts';
 import { gainIconUrl } from '../../ui/itemIcon.ts';
 import { registerBeachGate } from '../../api/beachGate.ts';
 import { el, textButton } from '../../ui/dom.ts';
@@ -161,26 +162,12 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
         : Date.now() >= wave.nextAt ? 'New tide! Pick a fresh find.' : 'Make room in your bag and try again.';
       if (!result) return;
       if (!player.walking) player.gesture('cheer', 460);
-      if (from) flyToBag(item, from);
+      if (from) flyToBag(gainIconUrl(item), { x: from.x + from.width / 2, y: from.y + from.height / 2 });
       bagChanged?.();
     }).catch(() => { note.textContent = 'Could not collect this find.'; }).finally(() => {
       grabbing = null;
       if (live) void refresh();
     });
-  }
-  function flyToBag(item: string, from: DOMRect) {
-    const to = document.querySelector('.hotbar-bag')?.getBoundingClientRect();
-    if (!to?.width || reducedMotion()) return;
-    const img = el('img');
-    img.src = gainIconUrl(item);
-    img.alt = '';
-    img.style.cssText = 'position:fixed;left:0;top:0;width:32px;height:32px;pointer-events:none;z-index:50';
-    document.body.append(img);
-    const at = (x: number, y: number, k: number) => ({ transform: `translate(${Math.round(x - 16)}px, ${Math.round(y - 16)}px) scale(${k})` });
-    const x = from.x + from.width / 2, y = from.y + from.height / 2;
-    const bx = to.x + to.width / 2, by = to.y + to.height / 2;
-    img.animate([at(x, y, 1), at((x + bx) / 2, Math.min(y, by) - 60, 1.2), at(bx, by, 0.7)], { duration: 450, easing: 'ease-in' })
-      .onfinish = () => img.remove();
   }
   async function refresh() {
     const current = ++request;

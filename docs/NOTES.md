@@ -31,6 +31,14 @@
 
 # NOTES
 
+## SMOOTH 23 DEC (coder, branch claude/smooth1-23dec): one answer, one glide, one cut for all places
+- Own avatar speed: Character.gait (1 = all) is set only by OwnAvatar3d.update (people/gait.ts); it may trail the GameAPI's timed walk, never lead it. Stick let go = OwnAvatar3d.glideStop (its end point goes to stopWalk).
+- Room taps: inputRouter3d tapRoom returns true on a thing; hooks.answer draws the ring (core/tapPing3d.ts, the runs' own) and ticks.
+- Items fly to the bag in ONE place: ui/flyToBag.ts, called by gainPopups (toBag) and the beach. Gems do NOT fly to the HUD (owner 21 Dec, G4).
+- Plain scene cuts: DoorPush.soften([scenes]) draws the old scene once more, copies it and dissolves. A new run scene: add it there (game/runs3d.ts).
+- Tavern view: firstView3d TAVERN_PHONE_YAW (portrait, not with Snap to quarters), TAVERN_CORNER_ZOOM when the bar cannot be in view, orders() + rig.showPair for a new order nobody can see.
+- Damping: mouseFeel dampK(rate, dt); hit-stop, nudge, shake (core/hitFeel.ts), blink and button spring (fx/feelPass.ts) already exist: use those.
+
 ## NATURE KIT 22 DEC (artist, branch claude/town1-22dec): trees, bushes, ground and paths for every outdoor place
 - client/src/three/nature/plants3d.ts: tree (oak, birch, apple, pine; far = cheaper), bush, grass, flowers, rock, stump, log, fence. groundPaint.ts: canvas grass, snow, dirt paths (windingLine), cobbles. paint3d.ts: painted(colour, PAT.x) + natureMaterial().
 - Patterns travel in the vertex attribute `pat` (squareBake.ts writes it). Material.clone() loses the natureMaterial patch: call natureMaterial() again.

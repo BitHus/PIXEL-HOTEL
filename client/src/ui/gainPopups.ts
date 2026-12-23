@@ -12,14 +12,20 @@ import { markRarity } from './rarity.ts';
 import { findEffectsOn, findMoment, spawnBurst } from './findMoment.ts';
 import { bigFind, isBigFind, rarityNameEl } from './rarityName.ts';
 import { goldIconName } from './pixelIconsCurrency.ts';
+import { flyToBag } from './flyToBag.ts';
 import { gemCrystalUrl } from './gemCrystal.ts';
 import { pixelIconUrl } from './pixelIcons.ts';
+
+/** The share of a popup's life after which an item's picture leaves for the bag (the chip fades from 0.75). */
+const BAG_FLY_AT = 0.7;
 
 interface Shown {
   node: HTMLElement;
   born: number;
   /** PERF 17 DEC: its width, measured once (a chip never changes size). */
   w?: number;
+  /** An item (no money): near its end its picture flies into the bag. */
+  bag?: boolean;
 }
 
 export interface GainPopups {
@@ -77,7 +83,7 @@ export function gainChip(g: Gain): HTMLElement {
  */
 export type MoneyRoute = (amount: number, head: () => Point | null) => boolean;
 
-export function createGainPopups(parent: HTMLElement, enabled: boolean, onMoney?: MoneyRoute): GainPopups {
+export function createGainPopups(parent: HTMLElement, enabled: boolean, onMoney?: MoneyRoute, toBag = false): GainPopups {
   const layer = el('div', 'popup-layer');
   parent.appendChild(layer);
   let on = enabled;
@@ -100,7 +106,7 @@ export function createGainPopups(parent: HTMLElement, enabled: boolean, onMoney?
       const note = notes.get(g);
       if (note) node.append(el('span', 'gain-note', note));
       layer.appendChild(node);
-      shown.push({ node, born: now });
+      shown.push({ node, born: now, bag: toBag && g.itemId !== GEMS_GAIN_ID && g.itemId !== GOLD_GAIN_ID });
     }
   };
 
@@ -179,6 +185,12 @@ export function createGainPopups(parent: HTMLElement, enabled: boolean, onMoney?
       let x = head.x - total / 2;
       shown.forEach((s, i) => {
         const k = (now - s.born) / POPUP_MS;
+        if (s.bag && k > BAG_FLY_AT) {
+          s.bag = false;
+          const img = s.node.querySelector('img');
+          const r = img?.getBoundingClientRect();
+          if (img && r && flyToBag(img.src, { x: r.x + r.width / 2, y: r.y + r.height / 2 })) img.style.visibility = 'hidden';
+        }
         const rise = 14 + 18 * k;
         s.node.style.transform = `translate(${Math.round(x)}px, ${Math.round(Math.min(head.y - rise - 26, floorY))}px)`;
         s.node.style.opacity = k > 0.75 ? String(Math.max(0, (1 - k) / 0.25)) : '1';

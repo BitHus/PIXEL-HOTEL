@@ -11,11 +11,11 @@ import { arrivalShift, arrivalZoom, LOW_THIRD_WEIGHT, type Pt, screenBox } from 
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import type { CameraRig } from './cameraRig.ts';
-import { hasChosenYaw } from './cameraPrefs.ts';
+import { cameraSnap, hasChosenYaw } from './cameraPrefs.ts';
 import { convexHull, ROOM_WALL_UNITS } from './viewSettle.ts';
 import { FREE_BOTTOM, freeArea } from './freeArea.ts';
 import type { Stage } from './stage.ts';
-import { keepArea, tavernArea, tavernShift, tavernZoom } from './tavernFit.ts';
+import { keepArea, orderToShow, roomyBody, tavernArea, tavernShift, tavernZoom } from './tavernFit.ts';
 
 /** First view: half the width (world units) of the box kept round the own avatar. */
 const AV_PAD = 0.7;
@@ -58,6 +58,18 @@ export const TAVERN_PHONE_ZOOM = 0.56;
  * the nearest table decide the zoom (about 0.72 at 390 wide, where the room fills the band from the top HUD to the hotbar).
  */
 export const TAVERN_FIT_ZOOM_MIN = 0.55;
+/** SMOOTH 23 DEC: the closest zoom when you come in too far from the bar for both to fit (the garden door in the kitchen). */
+const TAVERN_CORNER_ZOOM = 0.85;
+/** ... and the room (units) kept round the player then. */
+const CORNER_PAD = 1.8;
+/**
+ * SMOOTH 23 DEC (owner: too much dark outside above and below at 360x780): on a portrait phone the tavern's first view turns 20 degrees
+ * further than the usual 45, so the wide room stands more upright on the tall screen: 0.59 -> 0.64 zoom, the hearth faces you and the
+ * floor fills the lower half. Steeper (72) put the avatar at the edge and the bar edge-on. The compass goes back to this view.
+ */
+export const TAVERN_PHONE_YAW = (65 * Math.PI) / 180;
+/** The tavern's own first-view yaw on this screen, null = the usual one (wide screens, and 'Snap to quarters'). */
+export const tavernYaw = (width: number, height: number, snap: boolean): number | null => (!snap && width <= PHONE_MAX_SIDE_PX && height > width ? TAVERN_PHONE_YAW : null);
 /** The phone zoom floor of a room: the tavern frames its whole work line, every other room keeps VS 3. */
 export function phoneFloorOf(kind: string): number {
   return kind === 'shop' ? TAVERN_FIT_ZOOM_MIN : PHONE_ROOM_ZOOM;
@@ -90,6 +102,8 @@ export interface FirstView3d {
   followOn(now: number): boolean;
   /** A room opened (places3d): bounds, then the outdoor arrival frame or a plain jump to the avatar, then the phone zoom. */
   arrived(room: Room): void;
+  /** SMOOTH 23 DEC: the guests with an open order now (world px); a new order nobody can see eases the view to the player and that guest. */
+  orders(now: number, list: readonly { id: number; x: number; y: number }[], still: boolean): void;
 }
 
 /**
@@ -101,9 +115,13 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
   let focus = h.focus;
   let story = h.story ?? false;
   // TAVERN VIEW 22 DEC: a view settle in the tavern (after a turn or a stop) keeps the bar line on screen beside the avatar (core/viewSettle.ts).
-  rig.setInterest(() => (view.room.kind !== 'shop' ? [] : storyPoints() ?? piecePoints(BAR_TYPES)));
+  rig.setInterest(() => (view.room.kind !== 'shop' ? [] : [...(storyPoints() ?? piecePoints(BAR_TYPES)), ...orderPoints]));
   /** RUN 3D-1 #11: no follow until this time (ms, performance.now), so the outdoor arrival frame stays put. */
   let followHoldUntil = 0;
+  /** SMOOTH 23 DEC: the ordering guest the view brought in (kept in view when the player stops), and the orders seen so far. */
+  let orderPoints: THREE.Vector3[] = [];
+  let orderId = -1;
+  let ordersSeen: ReadonlySet<number> = new Set();
   /** TAVERN VIEW 22 DEC: where the avatar stood when the tavern was framed; the follow waits until it really leaves that spot (its arrival step pulled the frame off). */
   let framedAt: { x: number; y: number } | null = null;
   /** VS 3: too far out on a phone = close in to PHONE_ROOM_ZOOM and centre on the avatar (the lock takes over from there). */
@@ -249,6 +267,14 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
     const hearth = story ? view.world.hearthAt : null;
     return hearth ? [...hearthPoints(hearth), ...nearestTable(), ...tapPoints()] : null;
   };
+  /** The bar piece, station or table nearest the avatar (ground and 1.2 up). */
+  const nearestPiece = (): THREE.Vector3[] => {
+    const spots = view.items
+      .filter((i) => WORK_TYPES.has(i.typeId) || GUEST_TABLE_TYPES.has(i.typeId) || i.typeId === 'stove')
+      .flatMap((i) => view.centreOf(i.uid) ?? [])
+      .sort((p, q) => Math.hypot(p.x - me.pos.x, p.y - me.pos.y) - Math.hypot(q.x - me.pos.x, q.y - me.pos.y));
+    return spots.slice(0, 1).flatMap((c) => [0, 1.2].map((y) => new THREE.Vector3(c.x / U, y, c.y / U)));
+  };
   /** TAVERN VIEW 22 DEC: the guest table nearest the avatar with its chairs, a seat you can read from the first second. */
   const nearestTable = (): THREE.Vector3[] => {
     let best: { x: number; y: number } | null = null;
@@ -279,6 +305,12 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
     const av = avatarPoints(TAVERN_AV_PAD);
     const need = [...av, ...(storyPoints() ?? piecePoints(BAR_TYPES))];
     if (focus) need.push(new THREE.Vector3(2 * focus.x - me.pos.x / U, 0, 2 * focus.z - me.pos.y / U), new THREE.Vector3(2 * focus.x - me.pos.x / U, 1.2, 2 * focus.z - me.pos.y / U));
+    // SMOOTH 23 DEC (playtest: back from the garden the player stood at the edge of a far-out picture with the bar still off screen): when
+    // the bar line cannot be in anyway, the picture is the player, with room round it, and the nearest piece to use.
+    if (rig.frame(need, keepIn, cap) < TAVERN_FIT_ZOOM_MIN) {
+      rig.frame([...avatarPoints(CORNER_PAD), ...nearestPiece()], keepIn, TAVERN_CORNER_ZOOM);
+      return;
+    }
     const wh = wallHOf(view.room.kind);
     const sets = [need];
     for (const more of [nearestTable(), tavernExtras(), [...piecePoints(WORK_TYPES), ...kitchenPoints()], floorPoints().flatMap((p) => [p, new THREE.Vector3(p.x, wh, p.z)])]) {
@@ -290,7 +322,7 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
     const must = screenBox(project(need));
     const body = screenBox(project(av));
     if (!room || !must || !body) return;
-    const s = tavernShift(keepIn, room, must, body);
+    const s = tavernShift(keepIn, room, must, roomyBody(body, innerWidth));
     if (Math.abs(s.dx) > 0.5 || Math.abs(s.dy) > 0.5) rig.pan(s.dx, s.dy, true);
   };
   /** DB-5: in the Grand Hotel lobby, arriving by the front door, the mat's corners (ground) stay on screen with the avatar (it was cut off). */
@@ -299,8 +331,38 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
     if (!m) return [];
     return [[m.x, m.y], [m.x + m.w, m.y], [m.x, m.y + m.h], [m.x + m.w, m.y + m.h]].map(([x, y]) => new THREE.Vector3((x as number) / U, 0, (y as number) / U));
   };
+  const faceTavern = (): void => {
+    const yaw = view.room.kind === 'shop' ? tavernYaw(innerWidth, innerHeight, cameraSnap()) : null;
+    if (yaw === null) return;
+    rig.setHomeYaw(yaw);
+    if (!hasChosenYaw()) rig.faceYaw(yaw);
+  };
+  const guestPoints = (g: { x: number; y: number }): THREE.Vector3[] =>
+    [-0.5, 0.5].flatMap((o) => [0, 2.4].map((y) => new THREE.Vector3(g.x / U + o, y, g.y / U + o)));
   const fv: FirstView3d = {
     walked: false,
+    orders(now, list, still) {
+      if (list.length === 0) {
+        if (ordersSeen.size > 0) ordersSeen = new Set();
+        if (orderPoints.length > 0) orderPoints = [];
+        return;
+      }
+      if (orderPoints.length > 0 && !list.some((g) => g.id === orderId)) orderPoints = [];
+      if (!still || view.room.kind !== 'shop' || now < followHoldUntil || list.every((g) => ordersSeen.has(g.id))) return;
+      const a = tavernArea(innerWidth, innerHeight);
+      const inset = innerWidth * 0.1;
+      const free = { x: a.x + inset, y: a.y + inset, w: a.w - 2 * inset, h: a.h - 2 * inset };
+      const seen = list.map((g) => {
+        const s = rig.toScreen(new THREE.Vector3(g.x / U, 1.2, g.y / U));
+        return { ...g, dist: Math.hypot(g.x - me.pos.x, g.y - me.pos.y), onScreen: s.x >= a.x + 16 && s.x <= a.x + a.w - 16 && s.y >= a.y && s.y <= a.y + a.h };
+      });
+      const to = orderToShow(seen, ordersSeen);
+      ordersSeen = new Set(list.map((g) => g.id));
+      if (!to) return;
+      orderId = to.id;
+      orderPoints = guestPoints(to);
+      rig.showPair(avatarPoints(TAVERN_AV_PAD), orderPoints, free, TAVERN_FIT_ZOOM_MIN);
+    },
     followOn(now) {
       if (framedAt && Math.hypot(me.pos.x - framedAt.x, me.pos.y - framedAt.y) < FRAME_LEAVE_PX) return false;
       framedAt = null;
@@ -311,6 +373,8 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
       focus = null;
       story = false;
       framedAt = null;
+      ordersSeen = new Set();
+      orderPoints = [];
       // SQ2: the castle square has a zoom floor (town wall + a ring, S-21) and looks north when you come in by the arch (SQ-Q1: the plan's
       // recommendation); every other place drops both. The yaw goes first: the frame below measures along the view it settles on.
       const square = isSquareRoomId(room.id);
@@ -318,6 +382,7 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
       rig.setHomeYaw(square ? SQUARE_ARRIVAL_YAW : null);
       const yaw = squareArrivalYaw(room, me.pos);
       if (yaw !== null && !hasChosenYaw()) rig.faceYaw(yaw);
+      faceTavern();
       // RUN 3D-1 #11: outdoors the arrival frames the soil beds (farm) or the pond (lakeside) with the avatar. LF4 / LF14 / LF17:
       // indoors (tavern, hotel, cellar) the room's furniture with the avatar, so the room fills the screen, not the outside strip.
       const arrive = arrivalPoints(room, me.pos);
@@ -341,6 +406,7 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
     if (!fv.walked) frameRoom();
   });
   rig.setSize(innerWidth, innerHeight);
+  faceTavern();
   frameRoom();
   rig.setBounds(view.room.w / U, view.room.h / U, wallHOf(view.room.kind));
   return fv;

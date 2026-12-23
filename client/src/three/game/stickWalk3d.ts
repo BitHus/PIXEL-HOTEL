@@ -2,7 +2,7 @@
 // WASD / arrow keys walk the own avatar FREELY in a screen direction (the camera stays locked on it). Every RESEND_MS while a
 // direction is held this picks a short goal ahead with the pure rule shared/src/stickWalk.ts (wall slide on the room's walk grid,
 // shared buildWalkGrid) and sends it to GameAPI.walk: the API checks it and returns the path (the same walk as a tap), the avatar
-// follows it. Letting go stops the avatar where it stands (GameAPI.stopWalk). Rooms only: the mine and crypt runs keep their own input.
+// follows it. Letting go stops the avatar after a glide of a few px (OwnAvatar3d.glideStop, GameAPI.stopWalk). Rooms only: the mine and crypt runs keep their own input.
 import * as THREE from 'three';
 import { buildWalkGrid, type FurnitureItem, type GameAPI, type NavGrid, type Room } from '@pixel-hotel/shared';
 // A new shared file, reached by path (shared/src/index.ts is another coder's file right now; NOTES 3D STICK IN ROOMS).
@@ -77,9 +77,7 @@ export function setupStickWalk3d(h: StickWalk3dHooks): StickWalk3d {
     steering = false;
     gen++;
     lastSend = -Infinity;
-    const at = { ...h.me.pos };
-    h.me.c.stop();
-    void h.api.stopWalk(at);
+    void h.api.stopWalk(h.me.glideStop());
   };
 
   return {

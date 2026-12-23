@@ -65,6 +65,9 @@ export interface Runs3dHooks {
   lake?: Lake3d;
 }
 
+/** Playtest 23 Dec: the land opened at the tavern's far zoom (the player about 25 px tall on a phone); it opens at least this close. */
+const LAND_ZOOM_MIN = 0.95;
+
 export function setupRuns3d(h: Runs3dHooks) {
   const { api, ui, stage, me, toast, popups, view, places } = h;
   // TWO THUMBS: the crypt and the mine ping empty floor (and far things in red) instead of walking (core/tapPing3d.ts).
@@ -142,7 +145,7 @@ export function setupRuns3d(h: Runs3dHooks) {
       h.rig.jumpTo({ x: me.pos.x / U, z: me.pos.y / U });
       await h.refresh();
     },
-    roomZoom: () => h.rig.camera.zoom,
+    roomZoom: () => Math.max(h.rig.camera.zoom, LAND_ZOOM_MIN),
     bagChanged: () => void h.refresh(),
     pinHarvest: h.pinHarvest,
     portal: () => h.oneWorld,
@@ -165,12 +168,14 @@ export function setupRuns3d(h: Runs3dHooks) {
   // WG3 SEAMLESS DOOR (core/doorPush3d.ts): the tavern's land door pushes through instead of fading to black.
   const push = createDoorPush(stage.renderer, reducedMotion);
   if (h.oneWorld) places.setPush(push);
+  // The mine and the crypt open and close with a plain cut: it dissolves instead.
+  push.soften([stage.scene, mine.scene, crypt.scene]);
   /** Every frame (main.ts ticks): near the land door, the land is prepared (meshes + shaders) before the step through. */
   const doorTick = (): void => {
     if (!h.oneWorld || realm.active || realm.prepared || push.busy || mine.active || crypt.active) return;
     if (nearRealmDoor(me.pos, places.realmDoorSpot())) void realm.preload();
   };
-  return { mine, crypt, realm, push, doorTick };
+  return { mine, crypt, realm, push, doorTick, tapPing };
 }
 
 /** A saved mine visit or crypt run resumes (api.getRun). */

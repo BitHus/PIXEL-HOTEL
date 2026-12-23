@@ -173,6 +173,8 @@ export interface InputRouter3dHooks {
   interactive?: { tap(ray: THREE.Raycaster): boolean };
   forgive: TapForgive3d;
   tapOrderDisc(guestId: number): void;
+  /** EVERY TAP ANSWERS AT ONCE: a small ring under the finger, with a soft tick on a thing (`thing`; the walk there comes after). */
+  answer?(at: Screen, thing: boolean): void;
   inventory: Inventory3d;
   /** The tavern's pour (a press anywhere in the tavern while a pour waits). */
   pour: { claims(at: Screen): boolean; down(at: Screen): void; up(tapAt?: Screen): void };
@@ -275,6 +277,47 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       places.current.hands?.walkedAway();
     },
   });
+  /** A tap on the room in play; true = it met a thing (guest, station, door ...), false = open floor. */
+  const tapRoom = (at: Screen): boolean => {
+    // FREE LOOK: a room tap acts (serve, use, sit, walk): a look around eases back onto the avatar.
+    rig.acted();
+    const guestId = discAt(at);
+    if (guestId !== null) {
+      h.tapOrderDisc(guestId);
+      return true;
+    }
+    if (cat.tap(rayAt(at))) return true;
+    // STORY 23 DEC: the cold hearth while its step is on, and the frog at home beside it.
+    if (h.story?.(at)) return true;
+    // F8: another player under the finger (exact ray, before the forgiveness aims at a usable thing).
+    if (h.people?.tap(rayAt(at).ray)) return true;
+    // SERVE 17 DEC (tester 17 Dec: the 'Go out' ring lost to the stove beside it): a tap on the guide's doorstep ring walks through that door.
+    const ring = blocks.selected === null && !exactNext ? forgive.guideDoorAt(at) : null;
+    if (ring) {
+      const rr = rayAt(ring);
+      const ground = view.groundPoint(rr);
+      if (!places.tapDoor(rr, ground)) walkTo(ring, true);
+      return true;
+    }
+    // rayAt shares one Raycaster: aim() runs before the rayAt that sets r. A place's own exact hit (a stall) skips the forgiveness.
+    const exact = exactNext || blocks.selected !== null || view.room.kind === 'lakeside' || (places.current.claims?.(rayAt(at)) ?? false);
+    const r = rayAt(exact ? at : forgive.aim(at, me.c.walking));
+    const ground = view.groundPoint(r);
+    if (seatedNow() && tapsSelf(r)) {
+      standUp();
+      return true;
+    }
+    if (usables.tap(r)) return true;
+    if (h.showcase?.tap(r)) return true;
+    if (places.current.tap(r, ground)) return true;
+    // D9: a cupboard, curtain, clock ... answers only after guests, orders, stations, seats and uses (and only on an exact hit).
+    if (h.interactive?.tap(exact ? r : rayAt(at))) return true;
+    if (blocks.tap(at)) return true;
+    if (places.tapDoor(r, ground)) return true;
+    holdCell = '';
+    walkTo(at, true);
+    return false;
+  };
   /** Who owns the press now: the pour, building, the lake, the blocks or the paint. */
   let owner: 'pour' | 'build' | 'lake' | 'place' | 'blocks' | 'paint' | null = null;
   /** The camera a held Z / C spins (REVIEW L2). */
@@ -351,37 +394,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       if (panels.open !== null) return panels.close();
       if (h.glass?.tap(at)) return;
       if (build.tap(at)) return;
-      // FREE LOOK: a room tap acts (serve, use, sit, walk): a look around eases back onto the avatar.
-      rig.acted();
-      const guestId = discAt(at);
-      if (guestId !== null) return h.tapOrderDisc(guestId);
-      if (cat.tap(rayAt(at))) return;
-      // STORY 23 DEC: the cold hearth while its step is on, and the frog at home beside it.
-      if (h.story?.(at)) return;
-      // F8: another player under the finger (exact ray, before the forgiveness aims at a usable thing).
-      if (h.people?.tap(rayAt(at).ray)) return;
-      // SERVE 17 DEC (tester 17 Dec: the 'Go out' ring lost to the stove beside it): a tap on the guide's doorstep ring walks through that door.
-      const ring = blocks.selected === null && !exactNext ? forgive.guideDoorAt(at) : null;
-      if (ring) {
-        const rr = rayAt(ring);
-        const ground = view.groundPoint(rr);
-        if (!places.tapDoor(rr, ground)) walkTo(ring, true);
-        return;
-      }
-      // rayAt shares one Raycaster: aim() runs before the rayAt that sets r. A place's own exact hit (a stall) skips the forgiveness.
-      const exact = exactNext || blocks.selected !== null || view.room.kind === 'lakeside' || (places.current.claims?.(rayAt(at)) ?? false);
-      const r = rayAt(exact ? at : forgive.aim(at, me.c.walking));
-      const ground = view.groundPoint(r);
-      if (seatedNow() && tapsSelf(r)) return standUp();
-      if (usables.tap(r)) return;
-      if (h.showcase?.tap(r)) return;
-      if (places.current.tap(r, ground)) return;
-      // D9: a cupboard, curtain, clock ... answers only after guests, orders, stations, seats and uses (and only on an exact hit).
-      if (h.interactive?.tap(exact ? r : rayAt(at))) return;
-      if (blocks.tap(at)) return;
-      if (places.tapDoor(r, ground)) return;
-      holdCell = '';
-      walkTo(at, true);
+      h.answer?.(at, tapRoom(at));
     }),
     hold: (at) => {
       if (build.busy || h.glass?.on()) return;

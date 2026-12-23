@@ -173,7 +173,7 @@ async function start(): Promise<void> {
     if (!at || mine.active || crypt.active || !moneyFly().canFly()) return false;
     moneyFly().arrive(n, { clink: true });
     return true;
-  });
+  }, true);
   // 2.19 THE CHAT BUS (core/chatBus.ts): the chat drawer's lines (your phrases and typed lines, guests near you, important system lines).
   const chatBus = createChatBus(() => performance.now());
   let gold = 0;
@@ -555,6 +555,10 @@ async function start(): Promise<void> {
     walked: () => (first.walked = true),
     mineOrCrypt: () => mine.active || crypt.active,
     pour: tavern.pour.control,
+    answer: (at, thing) => {
+      runs.tapPing(at);
+      if (thing) audio3d.sfx('click');
+    },
     tapOrderDisc: tavern.tapOrderDisc,
     pourPass: (fn) => tavern.pour.setPassTap(fn),
     ...(glass ? { glass } : {}),
@@ -600,7 +604,7 @@ async function start(): Promise<void> {
     controls: modes.controls,
     viewFocus: () => lake.focus(),
     fishShot: () => lake.shot(),
-    ticks: [bagLift, (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
+    ticks: [bagLift, (now) => first.orders(now, tavern.store.view.guests.filter((g) => g.phase === 'order' && g.order !== null), !roomAway() && !me.c.walking && !rig.freeLooking && !build.busy && panels.open === null), (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
   });
   // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).
   // CR2 (cold reader 8 Dec): a player who never served a guest stays in the tavern (renown 0); the square is a later guide step.

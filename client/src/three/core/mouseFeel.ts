@@ -17,6 +17,9 @@ export const GLIDE_REST_MS = 80;
 /** Largest wheel notch we trust (some mice report huge deltas). */
 const WHEEL_MAX_PX = 240;
 
+/** The share to move toward a goal this frame at `rate` per second: the same glide at 30, 60 and 120 frames a second. */
+export const dampK = (rate: number, dtS: number): number => 1 - Math.exp(-rate * dtS);
+
 export interface Damped {
   value: number;
   vel: number;
