@@ -65,7 +65,7 @@ export function summaryLines(s: SaveSummary | null, now: number): string[] {
   if (s.renownRank !== null) top.push(s.renownRank === 0 ? 'no renown rank yet' : `renown rank ${s.renownRank}`);
   if (top.length) out.push(top.join(', '));
   const mid: string[] = [];
-  if (s.coins !== null) mid.push(`${s.coins} coins`);
+  if (s.coins !== null) mid.push(`${s.coins} gems`);
   if (s.things !== null) mid.push(`${s.things} things`);
   if (mid.length) out.push(mid.join(', '));
   out.push(`Last played ${agoText(s.savedAt, now)}`);

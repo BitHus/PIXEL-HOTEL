@@ -61,7 +61,7 @@ export function lanternMarks(view: NeedsView, tags: readonly ServiceTag[], now: 
   }
   for (const m of view.mess) {
     if (m.coins <= 0 && m.gems <= 0 && m.dish === null) continue;
-    out.push({ key: `mess:${m.id}`, kind: 'mess', ref: m.id, priority: BASE.mess, label: m.coins > 0 ? 'Coins to take' : 'Table to clear', item: m.dish, craved: false });
+    out.push({ key: `mess:${m.id}`, kind: 'mess', ref: m.id, priority: BASE.mess, label: m.coins > 0 ? 'Gems to take' : 'Table to clear', item: m.dish, craved: false });
   }
   return out.sort((a, b) => a.priority - b.priority || a.key.localeCompare(b.key)).slice(0, Math.max(0, max));
 }

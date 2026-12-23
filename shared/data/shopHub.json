@@ -11,7 +11,7 @@
   "event": {
     "id": "event",
     "name": "{season} stall",
-    "line": "Limited festival pieces for tickets you earn by serving. Never for coins or money.",
+    "line": "Limited festival pieces for tickets you earn by serving. Never for gems or money.",
     "tint": "frost"
   },
   "nodes": [
@@ -124,12 +124,12 @@
     }
   ],
   "earn": [
-    { "icon": "root_ale", "name": "Serve your guests", "line": "Every order you carry to a table pays coins. A perfect pour adds a tip." },
+    { "icon": "root_ale", "name": "Serve your guests", "line": "Every order you carry to a table pays gems. A perfect pour adds a tip." },
     { "icon": "sign", "name": "The commission board", "line": "From renown rank 1 the town asks for goods from your bag and pays for them." },
-    { "icon": "turnip", "name": "Harvest your crops", "line": "A grown food crop sometimes pops a coin when you punch it." },
-    { "icon": "slime_gel", "name": "Go down the crypt", "line": "Chests and monsters drop coins. What you carry out is yours." },
-    { "icon": "copper_ore", "name": "Dig in the mine", "line": "Ore rocks sometimes hold a coin besides the ore." },
-    { "icon": "pebble_perch", "name": "Fish and fell trees", "line": "A catch or a felled tree at the lake can pay a coin too." }
+    { "icon": "turnip", "name": "Harvest your crops", "line": "A grown food crop sometimes pops a gem when you punch it." },
+    { "icon": "slime_gel", "name": "Go down the crypt", "line": "Chests and monsters drop gems. What you carry out is yours." },
+    { "icon": "copper_ore", "name": "Dig in the mine", "line": "Ore rocks sometimes hold a gem besides the ore." },
+    { "icon": "pebble_perch", "name": "Fish and fell trees", "line": "A catch or a felled tree at the lake can pay a gem too." }
   ],
-  "earnFoot": "Coins are only earned by playing. Nobody can buy them, or a pack, for real money."
+  "earnFoot": "Gems are only earned by playing. Nobody can buy them, or a pack, for real money."
 }

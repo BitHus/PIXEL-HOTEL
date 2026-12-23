@@ -136,7 +136,7 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
       intro.textContent = `Midwinter Lights has ended.${v.canClaim ? ' Your reward is waiting: take it below.' : ''} ${MIDWINTER_LEFTOVER_LINE}`;
     } else {
       const soon = v.endsSoon ? ` It ends ${localEnd(v.endMs)} (your time).` : '';
-      intro.textContent = `A calm winter festival, ${dateText(v.startMs)} to ${dateText(v.endMs - 1)}.${soon} No rush and nothing sold for coins or money: do it at your own pace.`;
+      intro.textContent = `A calm winter festival, ${dateText(v.startMs)} to ${dateText(v.endMs - 1)}.${soon} No rush and nothing sold for gems or money: do it at your own pace.`;
     }
     tasks.replaceChildren(
       ...v.tasks.map((t) => {
@@ -253,7 +253,7 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
     }
     const headRow = el('div', 'mw-stall-headrow');
     headRow.append(head, have);
-    stall.replaceChildren(headRow, hint, ...rows.map(item => item.row), line, el('div', 'renown-unlock', `${s.label}: limited pieces for tickets only, never for coins or money.`));
+    stall.replaceChildren(headRow, hint, ...rows.map(item => item.row), line, el('div', 'renown-unlock', `${s.label}: limited pieces for tickets only, never for gems or money.`));
   };
 
   const STALL_SAYS: Record<MidwinterStallProblem, string> = {

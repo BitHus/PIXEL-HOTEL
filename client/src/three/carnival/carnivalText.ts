@@ -9,12 +9,12 @@ export function pct(chance: number): string {
   return 'under 0.1%';
 }
 
-const KIND_WORD: Record<CarnivalKind, string> = { gems: 'Coins', furniture: 'Furniture', clothing: 'Clothes', pet: 'Tiny follower pet' };
+const KIND_WORD: Record<CarnivalKind, string> = { gems: 'Gems', furniture: 'Furniture', clothing: 'Clothes', pet: 'Tiny follower pet' };
 
 /** One odds row: the rank with its chance, then what that rank can be. Shown BEFORE any token is spent. */
 export function oddsLine(row: CarnivalOddsRow): { rank: string; chance: string; kinds: string } {
   const kinds = row.kinds
-    .map((k) => (k.kind === 'gems' ? `${k.gems} coins ${pct(k.chance)}` : `${KIND_WORD[k.kind]} (${k.items} kind${k.items === 1 ? '' : 's'}) ${pct(k.chance)}`))
+    .map((k) => (k.kind === 'gems' ? `${k.gems} gems ${pct(k.chance)}` : `${KIND_WORD[k.kind]} (${k.items} kind${k.items === 1 ? '' : 's'}) ${pct(k.chance)}`))
     .join(', ');
   return { rank: RANK_NAMES[row.rank], chance: pct(row.chance), kinds };
 }
@@ -41,7 +41,7 @@ export function prizeLineParts(p: CarnivalPrize, name: string, spare: boolean): 
 
 /** The line after a prize roll. */
 export function prizeLine(p: CarnivalPrize, name: string, spare: boolean): string {
-  if (p.kind === 'gems') return `You drew ${p.qty} coins.`;
+  if (p.kind === 'gems') return `You drew ${p.qty} gems.`;
   if (p.kind === 'pet') return `You drew a tiny follower: ${name}. It waits in your bag.`;
   if (spare) return `You drew ${name}. You have it already, so this one is a spare in your ${p.kind === 'clothing' ? 'wardrobe' : 'bag'}.`;
   return `You drew ${name}. It is in your ${p.kind === 'clothing' ? 'wardrobe' : 'bag'}.`;

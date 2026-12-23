@@ -27,7 +27,7 @@ describe('saveSummary (O2)', () => {
   it('lines leave out what could not be read; times read as ago', () => {
     expect(summaryLines(saveSummary(file({ player: { level: 4, wallet: { gems: 120 }, materials: { wood: 3 } }, items: [1, 2], tavern: { renown: 0 } }, 0)), 2 * 3_600_000)).toEqual([
       'Level 4, no renown rank yet',
-      '120 coins, 5 things',
+      '120 gems, 5 things',
       'Last played 2 h ago',
     ]);
     expect(summaryLines(saveSummary('{}'), 0)).toEqual(['Last played unknown']);

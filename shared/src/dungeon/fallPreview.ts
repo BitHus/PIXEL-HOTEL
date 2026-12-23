@@ -32,8 +32,8 @@ export function fallPreview(r: Pick<DungeonRun, 'bag' | 'drops' | 'caches' | 'ga
 export function fallPreviewLine(p: FallPreview): string | null {
   if (p.keptItems + p.lostItems + p.keptCoins + p.lostCoins <= 0) return null;
   const part = (n: number, what: string): string => (n > 0 ? `${n} ${what}` : '');
-  const keep = [part(p.keptItems, p.keptItems === 1 ? 'item' : 'items'), part(p.keptCoins, p.keptCoins === 1 ? 'coin' : 'coins')].filter(Boolean).join(' and ');
-  const lose = [part(p.lostItems, p.lostItems === 1 ? 'item' : 'items'), part(p.lostCoins, p.lostCoins === 1 ? 'coin' : 'coins')].filter(Boolean).join(' and ');
+  const keep = [part(p.keptItems, p.keptItems === 1 ? 'item' : 'items'), part(p.keptCoins, p.keptCoins === 1 ? 'gem' : 'gems')].filter(Boolean).join(' and ');
+  const lose = [part(p.lostItems, p.lostItems === 1 ? 'item' : 'items'), part(p.lostCoins, p.lostCoins === 1 ? 'gem' : 'gems')].filter(Boolean).join(' and ');
   if (!lose) return `If you fall, you keep all of it (${keep}).`;
   if (!keep) return `If you fall, you lose ${lose}.`;
   return `If you fall: keep ${keep}, lose ${lose}.`;

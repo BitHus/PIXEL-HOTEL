@@ -423,7 +423,7 @@
       "seal": "ale",
       "doodle": "mug",
       "lines": [
-        "Find Limewash, Grape trellis and Terracotta edge in Blocks for 12 coins each.",
+        "Find Limewash, Grape trellis and Terracotta edge in Blocks for 12 gems each.",
         "In a room, turn the trellis to face the path. Walk up the low terracotta step.",
         "On your land all three are full blocks. Stack them to build a vineyard wall."
       ],
@@ -596,7 +596,7 @@
       "lines": [
         "Ring the bell at the bar to start a busy night.",
         "Taking two orders out together? Your first tip names the next order to tap while you walk.",
-        "Serve three different things and collect five payments. Try for two perfect pours and pick up their coins before closing.",
+        "Serve three different things and collect five payments. Try for two perfect pours and pick up their gems before closing.",
         "Look for your score when the night ends. Watch the door, too. Unhappy guests now leave with a shrug."
       ],
       "ps": "P.S. Quill says three crumbs count as three different things. Nice try."
@@ -782,7 +782,7 @@
       "lines": [
         "Ring the bell on your bar for a tavern night: twice as many guests, six lively minutes.",
         "A commission board now hangs by your door, and the guests crave something new every week.",
-        "Your coins now pay for everyday things, and gold is saved for rare trades."
+        "Your gems now pay for everyday things, and gold is saved for rare trades."
       ],
       "ps": "P.S. The claw machine is not rigged. It is just very, very wiggly."
     }
