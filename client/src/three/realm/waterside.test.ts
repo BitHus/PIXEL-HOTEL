@@ -127,7 +127,7 @@ describe('waterside blocks on the land', () => {
     for (const [i, id] of ids.entries()) {
       setCell(grid, 4, 1, 4, kindIndex(grid, id));
       const slab = chunkSlab(grid, 0, 0);
-      const { solid, lava, glass } = meshSlab(slab, atlasTable(grid, look));
+      const { solid, lava, glass } = meshSlab(slab, { ...atlasTable(grid, look), join: undefined }); // the gravel's kerb: realmJoins.test.ts
       expect(lava.idx.length + glass.idx.length).toBe(0);
       const reference = meshSlab(slab, lookTable(grid, look)).solid;
       expect(solid.pos).toEqual(reference.pos);

@@ -2,10 +2,11 @@
 // prototype's soft Endesga mixes; a placed block ("<id>", stairs "<id>@<f>") takes the colours of its room look (three/blocks/
 // blockLooks.ts: top and base), so a block looks the same colour in a room and in the realm. Draws only.
 import * as THREE from 'three';
-import { isStairKind, PALETTE, PALETTE_NAMES, type PaletteName, R_BEDROCK, R_DIRT, R_GRASS, R_LAVA, R_STONE, realmBlockId, realmShapeOf, stairFacing } from '@pixel-hotel/shared';
+import { isRoofKind, isStairKind, PALETTE, PALETTE_NAMES, type PaletteName, R_BEDROCK, R_DIRT, R_GRASS, R_LAVA, R_STONE, realmBlockId, realmShapeOf, stairFacing } from '@pixel-hotel/shared';
 import { blockLook } from '../blocks/blockLooks.ts';
 import { REALM_TOY } from '../blocks/heightReads.ts';
 import type { BlockColors, MeshLook, Rgb } from './realmMesher.ts';
+import { JOIN_GLASS, JOIN_GROUND, JOIN_HEDGE, JOIN_PATH, JOIN_WAY } from './realmJoins.ts';
 import { placedFindModel } from './wildFindsPlan.ts';
 
 export function rgb(n: PaletteName): Rgb {
@@ -92,4 +93,20 @@ export function meshLookOf(palette: () => readonly string[]): MeshLook {
       return sh === 'find' && !placedFindModel(k) ? null : sh; // BIG-LAND-4: a placed find draws as its model (wildFinds3d.ts)
     },
   };
+}
+
+const PATH_BLOCKS = new Set(['pale_gravel', 'cobblestone', 'grit']);
+const WAY_KINDS = new Set(['t:path', 't:cobble']);
+const GROUND_KINDS = new Set(['grass', 'dirt', 't:dirt', 't:sand', 't:moss', 't:heath', 't:tilled']);
+
+/** LAND JOINS 23 DEC (realmJoins.ts): how a kind joins its neighbours, and the colour of its frame, kerb or boards. */
+export function joinOf(kind: string): { join: number; trim: Rgb } {
+  const wood = mix(rgb('walnut'), rgb('oak'), 0.45);
+  if (isRoofKind(kind)) return { join: 0, trim: kind.startsWith('slate_roof') ? mix(rgb('steel'), rgb('silver'), 0.35) : wood };
+  if (WAY_KINDS.has(kind)) return { join: JOIN_WAY, trim: wood };
+  if (GROUND_KINDS.has(kind)) return { join: JOIN_GROUND, trim: wood };
+  if (PATH_BLOCKS.has(kind)) return { join: JOIN_PATH, trim: mix(rgb('silver'), rgb('steel'), 0.45) };
+  if (kind === 'hedge_block' || kind === 'firefly_hedge') return { join: JOIN_HEDGE, trim: wood };
+  const id = kind.includes('@') || kind.startsWith('t:') ? null : realmBlockId(kind);
+  return { join: id !== null && isSeeThrough(id) && realmShapeOf(kind) === null ? JOIN_GLASS : 0, trim: wood };
 }

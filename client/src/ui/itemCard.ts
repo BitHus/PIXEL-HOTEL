@@ -1,6 +1,6 @@
 // ITEM CARD (IT 7, docs/RESEARCH-ITEMS.md): a compact card for any item: icon, name in rarity style, rank, a one-line description and
 // the three sections Made from / Used in / Found in (ui/itemLinks.ts, at most CARD_MAX_LINES each then "+N more"). Read only.
-import { GEAR_PIECES, companionLine, firstFoundText, lineageText, provenanceText, spliceLineage, RANK_NAMES, REALM_ISLAND_W, getClothing, getFurnitureType, getMineGear, goldPieceValue, isMaterialId, isRoofBlock, type GearId, type MaterialId } from '@pixel-hotel/shared';
+import { GEAR_PIECES, companionLine, firstFoundText, lineageText, provenanceText, spliceLineage, RANK_NAMES, REALM_ISLAND_W, getClothing, getFurnitureType, getMineGear, goldPieceValue, isMaterialId, isRoofBlock, isSeedId, seedRipeLine, type GearId, type MaterialId } from '@pixel-hotel/shared';
 import './itemCard.css';
 import './gardenBorder.css';
 import { cropSupper } from './fishSupper.ts';
@@ -301,7 +301,7 @@ export function buildItemCard(id: string, close: () => void, pair?: PairAction):
   const companion = companionLine(id, (x) => itemFacts(x).name.replace(/ seeds?$/i, ''));
   const tool = toolPart?.(id) ?? null;
   body.append(
-    el('p', 'ic-line', f.line),
+    el('p', 'ic-line', isSeedId(id) ? seedRipeLine(id, new Date().getHours()) : f.line),
     ...(tool?.tiers.length ? [tierRow(tool.tiers)] : []),
     ...(tool?.lines ?? []).map((line) => el('p', 'ic-line', line)),
     ...(mineGearLine(id) ? [el('p', 'ic-line ic-minegear', mineGearLine(id)!)] : []),

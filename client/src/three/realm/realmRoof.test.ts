@@ -38,7 +38,7 @@ it('keeps old flat roofs intact and pitches all three new finishes toward the se
       }
       const table = atlasTable(g, look);
       expect(table.atlasRow![kindIndex(g, kind)]).toBe(PAINTED.indexOf(id) + 1);
-      const solid = buildPacked(chunkSlab(g, 0, 0), table).solid!;
+      const solid = buildPacked(chunkSlab(g, 0, 0), { ...table, join: undefined }).solid!; // the slope itself; its edge boards: realmJoins.test.ts
       expect(solid.pos).toContain(4.04 * POS_Q);
       expect(solid.idx.length).toBe(36);
     });

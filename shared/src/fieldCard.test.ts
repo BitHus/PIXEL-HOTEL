@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fieldCard, fieldErrandLine, fieldUseLine, growLeftWords, notePouchSeed, plantName, pouchSeeds } from './fieldCard.ts';
+import { fieldCard, fieldErrandLine, fieldUseLine, growLeftWords, notePouchSeed, plantName, pouchSeeds, seedRipeLine } from './fieldCard.ts';
 import { splice } from './splice.ts';
 import { pairKey } from './spliceData.ts';
 import type { Plant } from './room.ts';
@@ -19,6 +19,18 @@ describe('FV6 field card', () => {
     expect(growLeftWords(61_000)).toBe('Ready in about 2 min');
     expect(growLeftWords(3 * 3_600_000)).toBe('Ready in about 3 h');
     expect(growLeftWords(72 * 3_600_000)).toBe('Ready in about 3 days');
+  });
+
+  it('SEED CARD: where a seed goes and when it is ripe, with the part of the day for a long one', () => {
+    const line = (s: string, hour = 12): string => seedRipeLine(s as SeedId, hour);
+    expect(line('turnip_seed')).toBe('Plant it in soil. Ripe in about 2 min.');
+    expect(line('dirt_seed')).toBe('Plant it on top of a block. Ripe in under a minute.');
+    expect(line('pumpkin_seed')).toContain('about 20 min.');
+    expect(line('sunmelon_seed', 9)).toBe('Plant it in soil. Ripe in about 3 h: plant it now and pick it this afternoon.');
+    expect(line('sunmelon_seed', 16)).toContain('this evening.');
+    expect(line('sunmelon_seed', 23)).toContain('tonight.');
+    expect(line('sunmelon_seed', 1)).toContain('tonight.');
+    expect(line('hearthstar_seed', 20)).toContain('about 12 h: plant it now and pick it tomorrow morning.');
   });
 
   it('a young plant: stage, time, the splice invite and its companion line', () => {

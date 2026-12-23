@@ -8,6 +8,9 @@
 //   refusal tag, dim when out of reach), a seed plants on the tapped block. A press on a block in reach acts AT ONCE and holding repeats
 //   at the punch beat (sliding moves on to the block under the finger; a placing finger draws a line, one block per new cell; FV5: a
 //   seed finger plants a row, one seed per new free top it slides over);
+// - TOUCH AIM (23 Dec, Bouwlijst 22: the finger hid the spot, so blocks landed one cell off): with a block in the hand a finger first shows
+//   the ghost on its cell (at once); letting go places it, sliding off draws the line as before. Holding still AIM_MS first makes it an
+//   aim: the ghost then rides above the finger and only letting go places it. A mouse already shows the ghost, so it places on the press;
 // - the ACTION button (or E / F) acts on THE ONE yellow target in front (shared pickTarget), holding repeats;
 // - a tap on the floor walks there (Tap / Both), a tap on a block out of reach asks the API, which walks closer first.
 // Nothing here decides what is allowed: the problems only pick the ghost's look and tag; the GameAPI answers.
@@ -90,6 +93,12 @@ export const REPEAT_MS = BLOCK_HIT_COOLDOWN_MS + 10;
 const PLACE_MS = 130;
 /** A held target changes only after the finger itself moved this far (CSS px): a resting thumb jitters, and the camera moves. */
 const SLIDE_PX = 12;
+/** TOUCH AIM: a block finger that rests this long aims (longer than a tap, core/input.ts TAP_MS). */
+export const AIM_MS = 320;
+/** TOUCH AIM: the ghost ends up this far above the fingertip (CSS px), reached gradually so a finger that never moved keeps its cell. */
+export const AIM_LIFT_PX = 64;
+/** The point the ghost is picked from: the finger, lifted by how far it moved from the press. */
+export const aimPoint = (from: Screen, at: Screen): Screen => ({ x: at.x, y: at.y - Math.min(AIM_LIFT_PX, Math.hypot(at.x - from.x, at.y - from.y) * 1.6) });
 /** A kept target (tapped, or while Action is held) is let go once the avatar walked this far (blocks). */
 const KEEP_MOVE = 0.5;
 
@@ -167,6 +176,8 @@ interface Held {
   sweep?: SweepQueue;
   /** LAND HOLD (place / plant presses): the out-of-reach cell the finger slid to; the avatar walks closer, the beat acts on arrival. */
   far?: FarTarget;
+  /** TOUCH AIM: a block that is shown but not placed yet; `aim` = held long enough, the ghost follows the finger until it lets go. */
+  pending?: { aim: boolean; face: Face | null };
 }
 
 interface FarTarget {
@@ -226,6 +237,17 @@ export function createRealmInput3d(h: RealmInputHooks) {
     if (on && e.pointerType === 'mouse') hover = { x: e.clientX, y: e.clientY };
   });
   h.canvas.addEventListener('pointerleave', () => (hover = null));
+  // TOUCH AIM: capture, so the kind of pointer is known before core/input.ts hands the press over. A second finger (a pinch) or a press
+  // the browser takes away drops a block that was only being shown.
+  let touch = false;
+  const dropPending = (): void => {
+    if (held?.pending) held = null;
+  };
+  h.canvas.addEventListener('pointerdown', (e) => {
+    touch = e.pointerType !== 'mouse';
+    dropPending();
+  }, { capture: true });
+  h.canvas.addEventListener('pointercancel', dropPending, { capture: true });
 
   const body = (): RealmBody | null => h.walker()?.body ?? null;
   const feet = (): RealmCell | null => {
@@ -743,6 +765,11 @@ export function createRealmInput3d(h: RealmInputHooks) {
     });
   }
 
+  /** TOUCH AIM: a finger that rests with a block shown starts to aim. */
+  function aimBeat(): void {
+    if (held?.pending && !held.pending.aim && h.clock() - held.at >= AIM_MS / 1000) held.pending.aim = true;
+  }
+
   /** The ghost: what a tap or the Action button would do now (PC: under the mouse; touch: the target in front). */
   function showGhost(): RealmTarget | null {
     const g = h.grid();
@@ -767,6 +794,10 @@ export function createRealmInput3d(h: RealmInputHooks) {
       } else if (breakable(g, hv.x, hv.y, hv.z)) target = { x: hv.x, y: hv.y, z: hv.z, kind: 'punch', n: hv.n };
     }
     if (held?.kind === 'punch') target = { ...held.cell, kind: 'punch', n: held.face.n };
+    if (held?.pending) {
+      const face = held.pending.face && placeFace(g, held.pending.face);
+      target = face ? { ...placeCellOf(face), kind: 'place', n: face.n } : null;
+    }
     tag.hide();
     ghost.hide();
     const sample = hv && !held && !actionHeld && stairSample(g, hv, tool);
@@ -916,6 +947,10 @@ export function createRealmInput3d(h: RealmInputHooks) {
         lastRepeat = h.clock();
         if (h.sweepHit) held.sweep = startSweep(held.cell, sweepLook(held.cell));
       }
+      if (does === 'place' && touch && toolKind(tool) === 'block') {
+        held.pending = { aim: false, face: hit };
+        return true;
+      }
       if (does === 'place' && g) held.placed.add(realmKey(placeCellOf(placeFace(g, hit))));
       if (does === 'plant') held.placed.add(realmKey(hit)); // FV5: the row starts on the pressed cell
       run(does, hit, false);
@@ -923,10 +958,22 @@ export function createRealmInput3d(h: RealmInputHooks) {
     },
     /** The finger itself slid: a punch moves on to the block under it, a placing finger draws a line (one block per new cell). */
     move(at: Screen): void {
+      if (held?.pending?.aim) {
+        held.pending.face = pick(aimPoint(held.anchor, at));
+        return;
+      }
       if (!held || Math.hypot(at.x - held.anchor.x, at.y - held.anchor.y) < SLIDE_PX) return;
+      const g = h.grid();
+      if (held.pending) {
+        // It slid before it aimed: the first block goes down where the finger started and the drag draws its line from there.
+        delete held.pending;
+        held.at = h.clock();
+        if (g) held.placed.add(realmKey(placeCellOf(placeFace(g, held.face))));
+        run('place', held.face, false);
+        return;
+      }
       const hit = pick(at);
       const f = feet();
-      const g = h.grid();
       if (held.kind === 'punch' && held.sweep && hit) {
         // HOLD AND SWEEP: every block or ripe crop the finger passes joins the queue (reach is the hold's job: it walks closer).
         held.anchor = at;
@@ -977,9 +1024,14 @@ export function createRealmInput3d(h: RealmInputHooks) {
     },
     release(at: Screen, tap: boolean): void {
       const p = press;
+      const shown = held?.pending;
       held = null;
       press = null;
       if (h.pond?.fishing) h.pond.release();
+      if (shown) {
+        if (shown.face) run('place', shown.face, false);
+        return;
+      }
       if (!p || p.acted || !tap) return;
       const hit = pick(at);
       if (frontTapped(hit) || !hit) return;
@@ -1024,6 +1076,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
       on = true;
       steer(dt);
       airPlace();
+      aimBeat();
       repeat();
       const t = showGhost();
       const kind = toolKind(tool);

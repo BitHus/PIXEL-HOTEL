@@ -11,7 +11,7 @@ import { formOf, isRoofBlock, PALETTE, PALETTE_NAMES, R_GRASS as GRASS, type Rea
 import { blockLook } from '../blocks/blockLooks.ts';
 import { lookFaces } from '../blocks/blockTextures.ts';
 import { HAZE, SEAM } from '../blocks/heightReads.ts';
-import { BASE_COLORS, mix, rgb } from './realmLooks.ts';
+import { BASE_COLORS, joinOf, mix, rgb } from './realmLooks.ts';
 import { ATLAS_PAIRS, ATLAS_ROWS, PAINTED, buildPacked, COL_MAX, type LookTable, type PackedChunk, type PackedMesh, POS_Q } from './realmMeshCore.ts';
 import { CHUNK, chunkSlab, lookTable, type MeshLook, type Rgb, touchedChunks } from './realmMesher.ts';
 import { type MeshClient, meshClient } from './realmMeshPool.ts';
@@ -36,6 +36,13 @@ export function atlasId(kind: string): string {
 export function atlasTable(realm: Realm, look: MeshLook): LookTable {
   const table = lookTable(realm, look);
   table.atlasRow = Uint8Array.from(realm.palette, (kind) => isRoofBlock(kind) ? 0 : PAINTED.indexOf(atlasId(kind)) + 1);
+  table.join = new Uint8Array(256);
+  table.trim = new Float64Array(256 * 3);
+  realm.palette.forEach((kind, i) => {
+    const j = joinOf(kind);
+    table.join![i] = j.join;
+    table.trim!.set(j.trim, i * 3);
+  });
   return table;
 }
 
@@ -164,7 +171,8 @@ export function snowCover(c: readonly [number, number, number], snow: readonly [
  * R22-PLACE (22 Dec, "washed out", hard 3-cell squares): the patches are SOFT SHAPES of a smooth world noise now. Meadow: deep green, green
  * and sunny drifts with a crisp toon edge, the whole grass a step richer, and a winding dirt path with stones (fx/groundPaint.ts). Snow: a full white blanket with blue hollows, and
  * melted spots with a thin shaded lip where the deep grass shows. */
-const snowCoverGlsl = (roof: boolean): string => `{
+/** `atlas` = the block atlas is on this material: its bottom row is the land's own ground, so a painted green block (a hedge) is never taken for grass. */
+const snowCoverGlsl = (roof: boolean, atlas: boolean): string => `{
     vec3 c0 = diffuseColor.rgb;
     float sBlue = smoothstep(0.02, 0.1, c0.b - max(c0.r, c0.g));
     float sGreen = smoothstep(0.0, 0.05, c0.g - max(c0.r, c0.b));
@@ -189,12 +197,12 @@ const snowCoverGlsl = (roof: boolean): string => `{
     sK = mix(sK, min(1.0, sK * 1.32), sPlant) * (1.0 - 0.94 * bare);
     sK *= 1.0 + 0.3 * sPlant * (1.0 - sGreen); // the heath's snow is as blue as the grass's: no mauve shining through
     snowTone = mix(vec3(1.0), vec3(0.72, 0.87, 1.10), hollow * 0.6 + lip * 0.6) * (1.0 - 0.035 * step(0.5, h1));
-    float pk = dirtK(vWPos.xz, pd) * up * step(0.5, sPlant); // the path is trodden grass: never over a placed block
+    float pk = dirtK(vWPos.xz, pd) * up * step(0.5, sPlant)${atlas ? ` * step(vMapUv.y, ${(1 / ATLAS_ROWS).toFixed(6)})` : ''}; // the path is trodden grass: never over a placed block
     sK *= 1.0 - 0.75 * pk;
     // the winter heath is russet, not mauve: beside blue snow in evening light the mauve was the same grey
     c0 = mix(c0, c0 * vec3(1.12, 0.92, 0.62), up * min(1.0, uSnow * 1.4) * (1.0 - sGreen) * sPlant);
     c0 = mix(c0, c0 * mix(vec3(1.0), meadowTone(vWPos.xz) * (0.975 + 0.05 * h1), sGreen), up);
-    c0 = mix(c0, dirtPath(c0, vWPos.xz, pd), up * step(0.5, sPlant));`
+    c0 = mix(c0, dirtPath(c0, vWPos.xz, pd), up * step(0.5, sPlant)${atlas ? ` * step(vMapUv.y, ${(1 / ATLAS_ROWS).toFixed(6)})` : ''});`
     }
     diffuseColor.rgb = mix(c0, uSnowCol * ${SNOW_GAIN.toFixed(3)} * snowTone, uSnow * smoothstep(0.55, 0.8, vUp) * sK) * uTint;
   }`;
@@ -224,7 +232,7 @@ export function withCut(m: THREE.Material, u: CutUniforms, season: boolean | 'ro
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-  ${snowCoverGlsl(season === 'roof')}`,
+  ${snowCoverGlsl(season === 'roof', gem !== null)}`,
         )
         .replace(
           '#include <emissivemap_fragment>',
