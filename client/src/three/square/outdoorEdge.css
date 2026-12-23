@@ -1,0 +1,11 @@
+/* SOFT EDGE OUTDOORS (23 Dec; vault 'Uiterlijk van andere games', top 8 nr 7): the corners of the picture are a little darker, so the eye goes
+   to the middle, where the player stands. A layer of the page between the canvas and the HUD: the buttons and texts lie over it and keep
+   their own colour; no taps, no draw call. `hour-lit` = a place under the town's clock light (townNight3d.ts createHourGrade: square, park,
+   wood). A mine or crypt run and the photo mode show the plain picture. */
+body.hour-lit:not(.in-mine3d, .in-crypt3d, .photo-mode) #game::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 72% 72% at 50% 50%, rgba(24, 20, 37, 0) 62%, rgba(24, 20, 37, 0.14) 100%);
+}

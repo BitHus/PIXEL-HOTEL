@@ -66,14 +66,14 @@ function plaza(g: G): void {
     if (!onPath.some((q) => Math.hypot(q.p[0] - cx, q.p[1] - cy) < q.w / 2 + 0.1)) return 0;
     return 1 - (d - R) / 2.2;
   }, 0.4, 5);
-  g.fillStyle = between('green', 'forest', 0.85, 0.8);
+  g.fillStyle = between('green', 'forest', 0.55, 0.8);
   g.beginPath();
   g.arc(x * PX, y * PX, (R + 0.32) * PX, 0, Math.PI * 2);
   g.fill();
   paintRingCobbles(g, x, y, inner, R - 0.35, PX, COBBLE_WARM, 0.42, 3);
   paintRingCobbles(g, x, y, 4.75, 5.25, PX, COBBLE_GREY, 0.5, 9);
   // The rim: one ring of big stones.
-  g.fillStyle = between('walnut', 'oak', 0.35);
+  g.fillStyle = between('tan', 'slate', 0.55);
   g.beginPath();
   g.arc(x * PX, y * PX, (R + 0.2) * PX, 0, Math.PI * 2);
   g.arc(x * PX, y * PX, (R - 0.4) * PX, 0, Math.PI * 2, true);
@@ -81,9 +81,9 @@ function plaza(g: G): void {
   const n = Math.round((Math.PI * 2 * R) / 0.72);
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2;
-    cobble(g, (x + Math.cos(a) * (R - 0.1)) * PX, (y + Math.sin(a) * (R - 0.1)) * PX, 0.33 * PX, 0.25 * PX, a + Math.PI / 2, between('silver', i % 3 ? 'cream' : 'tan', 0.3 + hash2(i, 4, 4) * 0.3));
+    cobble(g, (x + Math.cos(a) * (R - 0.1)) * PX, (y + Math.sin(a) * (R - 0.1)) * PX, 0.33 * PX, 0.25 * PX, a + Math.PI / 2, between('silver', 'tan', 0.25 + hash2(i, 4, 4) * 0.25));
   }
-  g.fillStyle = between('walnut', 'oak', 0.5);
+  g.fillStyle = between('tan', 'slate', 0.55);
   g.beginPath();
   g.arc(x * PX, y * PX, inner * PX, 0, Math.PI * 2);
   g.fill();
@@ -119,7 +119,7 @@ function quay(g: G, cols: number, rows: number, snow: boolean): void {
           const u = k * 0.5 + 0.25;
           const x = dc ? c + (dc > 0 ? 1.17 : -0.17) : c + u;
           const y = dr ? r + (dr > 0 ? 1.17 : -0.17) : r + u;
-          const tone = snow ? between('white', 'silver', 0.35) : between('silver', 'tan', 0.15 + hash2(c * 2 + k, r + dc, 6) * 0.3);
+          const tone = snow ? between('silver', 'steel', 0.15) : between('silver', 'tan', 0.15 + hash2(c * 2 + k, r + dc, 6) * 0.3);
           g.fillStyle = between('slate', 'walnut', 0.5, 0.8);
           g.fillRect((x - (dc ? 0.2 : 0.26)) * PX, (y - (dr ? 0.2 : 0.26)) * PX, (dc ? 0.4 : 0.52) * PX, (dr ? 0.4 : 0.52) * PX);
           cobble(g, x * PX, y * PX, (dc ? 0.17 : 0.24) * PX, (dr ? 0.17 : 0.24) * PX, 0, tone);
@@ -165,13 +165,13 @@ export function townGroundTexture(cols: number, rows: number, dress: GroundDress
   quay(g, cols, rows, snow);
   if (dress.leaves && dress.leaves.length > 0) scatter(g, cols, rows, dress.leaves);
   // CONTACT SHADOWS: everything stands on the ground, not over it.
-  for (const b of TOWN.buildings) paintFoot(g, b.col + 0.08, b.row + 0.08, b.w - 0.16, b.d - 0.16, PX, 0.6, 0.5);
-  for (const s of STALLS) paintFoot(g, s.cell.c + 0.1, s.cell.r + 0.1, STALL_W - 0.2, STALL_D - 0.2, PX, 0.45, 0.4);
+  for (const b of TOWN.buildings) paintFoot(g, b.col + 0.08, b.row + 0.08, b.w - 0.16, b.d - 0.16, PX, 0.6, 0.36);
+  for (const s of STALLS) paintFoot(g, s.cell.c + 0.1, s.cell.r + 0.1, STALL_W - 0.2, STALL_D - 0.2, PX, 0.45, 0.32);
   for (const p of TOWN.props) {
     if (NO_FOOT.has(p.kind) || p.kind === 'garden') continue;
     const [w, d] = [p.w ?? 1, p.d ?? 1];
     const round = ROUND_FOOT[p.kind];
-    if (round) paintSpot(g, p.col + w / 2, p.row + d / 2, round, PX, 0.46);
+    if (round) paintSpot(g, p.col + w / 2, p.row + d / 2, round, PX, 0.34);
     else paintFoot(g, p.col + 0.15, p.row + 0.15, w - 0.3, d - 0.3, PX, 0.3, 0.34);
   }
   const f = fountainRect();

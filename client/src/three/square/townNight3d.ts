@@ -19,6 +19,7 @@ import { bakedGlow } from './squareBake.ts';
 import { outskirtHouses } from './townOutskirts.ts';
 import { ringOn } from './outerRing3d.ts';
 import { keptLamps } from './lampKeep.ts';
+import './outdoorEdge.css';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { lampLevel, lampOrder, stepLampRound, type LampRound } from './joys2.ts';
 
@@ -350,6 +351,11 @@ export function createHourGrade(anchor: THREE.Object3D, hour: () => number | nul
     sc.background = sky;
   }
 
+  // SOFT EDGE OUTDOORS (23 Dec, outdoorEdge.css): the page darkens the corners a little wherever this clock light is on (square, park, wood).
+  const edge = (on: boolean): void => {
+    if (typeof document !== 'undefined' && document.body.classList.contains('hour-lit') !== on) document.body.classList.toggle('hour-lit', on);
+  };
+
   const ease = (a: TownRgb, b: TownRgb, k: number): TownRgb => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 
   return {
@@ -369,6 +375,7 @@ export function createHourGrade(anchor: THREE.Object3D, hour: () => number | nul
       cur = c;
       const dark = Math.max(0, Math.min(1, c.pools));
       if (saved && hemi && sun) {
+        edge(true);
         const h = hemi as THREE.HemisphereLight;
         const s = sun as THREE.DirectionalLight;
         // MW1: the stage keeps its own exposure (night 1.25 by default); the lights make up the difference to what this grade wants.
@@ -383,6 +390,7 @@ export function createHourGrade(anchor: THREE.Object3D, hour: () => number | nul
     },
     restore() {
       if (!saved || !hemi || !sun || !sc) return;
+      edge(false);
       if (sc.background === sky) sc.background = saved.bg;
       (hemi as THREE.HemisphereLight).color.copy(saved.hemi);
       (hemi as THREE.HemisphereLight).groundColor.copy(saved.ground);
