@@ -25,7 +25,7 @@ export interface CarnivalPanelsHooks {
 
 /** A prize's display name. */
 export function prizeName(p: CarnivalPrize): string {
-  if (p.kind === 'gems') return `${p.qty} coins`;
+  if (p.kind === 'gems') return `${p.qty} gems`;
   if (p.kind === 'furniture') return getFurnitureType(p.id).name;
   if (p.kind === 'clothing') return getClothing(p.id)?.name ?? p.id;
   return getMaterialType(p.id as MaterialId).name;
@@ -48,7 +48,7 @@ export function createCarnivalPanels(h: CarnivalPanelsHooks) {
   const mine = el('p', 'carn-line carn-best');
   const cost = el('p', 'carn-line');
   const have = el('p', 'carn-line carn-have');
-  const fair = el('p', 'carn-note', 'A round pays no coins. A win gives a prize token for the Prize Tent.');
+  const fair = el('p', 'carn-note', 'A round pays no gems. A win gives a prize token for the Prize Tent.');
   booth.body.append(who, blurb, win, mine, cost, have, fair);
   const playBtn = button('Play');
   const boothClose = button('Close');

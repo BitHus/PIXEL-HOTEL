@@ -92,7 +92,7 @@ const NOTE: Record<StallId, string> = {
   loose_thread: 'Hats and clothes are counted: every copy is yours to wear or trade. Wear them from Menu, then Avatar.',
   square_anvil: 'Potions go with you into the dungeon and the mine.',
   odd_shelf: 'Goes into your bag. The claw cabinet stands in your tavern.',
-  parcel_counter: 'Clothes only: block packs are at the mason, seed packs at the seed barrow. Every parcel shows what it may hold and the odds before you buy. Paid only with coins earned in play.',
+  parcel_counter: 'Clothes only: block packs are at the mason, seed packs at the seed barrow. Every parcel shows what it may hold and the odds before you buy. Paid only with gems earned in play.',
   hook_kettle: 'Goes into your bag. Tables and benches seat your guests; place them from Build mode.',
   tinker_rack: 'Goes into your bag. Lanterns and racks: place them from Build mode at home.',
   bolt_bobbin: 'Goes into your bag. Rugs, banners and curtains: place them from Build mode at home.',

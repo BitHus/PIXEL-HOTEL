@@ -63,7 +63,7 @@ describe('weekly round-up (EE6)', () => {
     expect(r.coins).toBe(20);
     expect(r.week).toBe(weekIndexOf(t) - 1);
     expect(r.thisCravings).toEqual(cravings(weekIndexOf(t)));
-    expect(r.line).toMatch(/^Last week: 5 tables paid, 20 coins\. This week guests crave .+ \+ .+\.$/);
+    expect(r.line).toMatch(/^Last week: 5 tables paid, 20 gems\. This week guests crave .+ \+ .+\.$/);
   });
 
   it('a quiet week says so', () => {

@@ -357,7 +357,7 @@ describe('I2 first 10 minutes: the order after the first guest and the "Next" li
     expect(nextAfterDone(walked, { ...poured, active: false })).toBeNull();
   });
   it('every shown step line stays short enough for one toast with its gift', () => {
-    for (const st of GUIDE_V2_STEPS.filter(isShown)) expect(`Guide: +10 coins. Next: ${st.text}.`.length, st.id).toBeLessThanOrEqual(80);
+    for (const st of GUIDE_V2_STEPS.filter(isShown)) expect(`Guide: +10 gems. Next: ${st.text}.`.length, st.id).toBeLessThanOrEqual(80);
   });
 });
 

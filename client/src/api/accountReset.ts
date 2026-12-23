@@ -22,7 +22,7 @@ export const RESET_TEXT = {
   title: 'Reset account',
   intro: 'This starts a brand new game on this device, from the character maker and the very first step.',
   goes: 'Gone from your game:',
-  goesList: ['Your tavern, rooms, land and everything in them', 'Your bag, coins, clothes, renown, levels and the Book', 'The guide and every place you opened'],
+  goesList: ['Your tavern, rooms, land and everything in them', 'Your bag, gems, clothes, renown, levels and the Book', 'The guide and every place you opened'],
   stays: 'Kept:',
   staysList: ['A copy of this game, set aside on this device (not playable from the menu)', 'Your settings (sound, controls, graphics)'],
   cloudNote: 'You are signed in: this device is signed out. Your cloud save stays on our server as it is, untouched.',

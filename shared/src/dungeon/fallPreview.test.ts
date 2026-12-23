@@ -38,7 +38,7 @@ describe('fallPreview', () => {
   });
   it('line wording', () => {
     expect(fallPreviewLine({ keptItems: 0, lostItems: 0, keptCoins: 0, lostCoins: 0 })).toBeNull();
-    expect(fallPreviewLine({ keptItems: 0, lostItems: 4, keptCoins: 7, lostCoins: 8 })).toBe('If you fall: keep 7 coins, lose 4 items and 8 coins.');
+    expect(fallPreviewLine({ keptItems: 0, lostItems: 4, keptCoins: 7, lostCoins: 8 })).toBe('If you fall: keep 7 gems, lose 4 items and 8 gems.');
     expect(fallPreviewLine({ keptItems: 2, lostItems: 0, keptCoins: 0, lostCoins: 0 })).toBe('If you fall, you keep all of it (2 items).');
     expect(fallPreviewLine({ keptItems: 0, lostItems: 1, keptCoins: 0, lostCoins: 0 })).toBe('If you fall, you lose 1 item.');
   });

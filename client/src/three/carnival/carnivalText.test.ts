@@ -22,7 +22,7 @@ describe('carnival card words', () => {
       expect(r.kinds).toMatch(/%/);
     }
     expect(rows.some((r) => r.kinds.includes('Tiny follower pet'))).toBe(true);
-    expect(rows[0]!.kinds).toContain('coins');
+    expect(rows[0]!.kinds).toContain('gems');
   });
   it('Play is offered only with a ticket at an open fair; the reason is calm', () => {
     expect(playBlock(carnivalView(bag(1), SAT, 0, true), 'darts')).toBeNull();
@@ -34,13 +34,13 @@ describe('carnival card words', () => {
   it('lines for the bag and the prize', () => {
     expect(ticketsLine(2)).toBe('You have 2 carnival tickets.');
     expect(tokensLine(1)).toBe('You have 1 prize token.');
-    expect(prizeLine({ kind: 'gems', rank: 'common', id: 'gem', qty: 2 }, '', false)).toBe('You drew 2 coins.');
+    expect(prizeLine({ kind: 'gems', rank: 'common', id: 'gem', qty: 2 }, '', false)).toBe('You drew 2 gems.');
     expect(prizeLine({ kind: 'clothing', rank: 'rare', id: 'x', qty: 1 }, 'Red cap', true)).toContain('spare');
     expect(prizeLine({ kind: 'clothing', rank: 'rare', id: 'x', qty: 1 }, 'Red cap', true)).toContain('wardrobe');
     // The card colours the name once: the parts put the sentence back together, and the name is the middle part.
     const parts = prizeLineParts({ kind: 'clothing', rank: 'rare', id: 'x', qty: 1 }, 'Poncho', false);
     expect(parts).toEqual(['You drew ', 'Poncho', '. It is in your wardrobe.']);
-    expect(prizeLineParts({ kind: 'gems', rank: 'common', id: 'gem', qty: 2 }, '2 coins', false)).toEqual(['You drew 2 coins.', '', '']);
+    expect(prizeLineParts({ kind: 'gems', rank: 'common', id: 'gem', qty: 2 }, '2 gems', false)).toEqual(['You drew 2 gems.', '', '']);
     expect(prizeLine({ kind: 'furniture', rank: 'rare', id: 'x', qty: 1 }, 'Chair', false)).toContain('bag');
     expect(prizeLine({ kind: 'pet', rank: 'legendary', id: 'pet_ember_mouse', qty: 1 }, 'Ember mouse', false)).toContain('Ember mouse');
   });

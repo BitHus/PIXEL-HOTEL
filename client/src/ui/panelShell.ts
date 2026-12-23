@@ -117,7 +117,7 @@ export const PURSE_SOURCE = '#ui .hud3d-gems .hud3d-pill-n';
 /** A small gem pill (gem-small + number) for a panel header; `frame` = the .panel-frame that also holds the close disc. */
 export function panelPurse(frame: HTMLElement): HTMLElement {
   const purse = el('div', 'panel-purse');
-  purse.setAttribute('aria-label', 'Your coins');
+  purse.setAttribute('aria-label', 'Your gems');
   purse.hidden = true;
   purse.append(gemImg(frame.closest('.shop3d') ? 'payGem' : 'gem-small'), el('span', 'panel-purse-n'));
   frame.insertBefore(purse, frame.querySelector('.panel-body'));
@@ -154,7 +154,7 @@ export function syncPurses(root: ParentNode = document): void {
 export function gemImg(icon: 'gem-small' | 'payGem' = 'gem-small'): HTMLElement {
   const img = el('img', 'gem-img');
   img.src = pixelIconUrl(icon);
-  img.alt = 'coins';
+  img.alt = 'gems';
   img.draggable = false;
   return img;
 }
