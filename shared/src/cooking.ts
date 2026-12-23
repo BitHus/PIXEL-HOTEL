@@ -7,7 +7,7 @@
 
 import { bonusesOf, cookMsScaled, inputsKept, stoveBatchMaxOf } from './skillRules.ts';
 import type { Bonuses } from './stats.ts';
-import { COOK_MS, STOVE_BATCH_MAX } from './config.ts';
+import { COOK_MS, STIR_ENABLED, STIR_GOOD, STIR_MAX_TURN, STIR_OPEN, STIR_SAVES, STIR_TURN_MS, STOVE_BATCH_MAX } from './config.ts';
 import { getFurnitureType } from './furniture.ts';
 import { inRooms, kitchenRoomIds } from './workRooms.ts';
 import { prepBonus } from './kitchen.ts';
@@ -27,6 +27,8 @@ export interface Cook {
   /** Extra dishes from prep tables next to the stove inside the kitchen zone, fixed when the batch starts (step T1, kitchen.ts). Missing = 0. */
   bonus?: number;
   readyAt: number;
+  /** STIR THE PAN: this batch was stirred well (once per batch). Missing = not stirred (also every batch of an older save). */
+  stirred?: true;
 }
 
 /** How long one batch of a recipe takes, ms: its own cookMs, else the default for its rank. */
@@ -102,6 +104,36 @@ export function startCook(state: GameState, stoveUid: number, food: string, qty:
   const paid = applyChange(state, { reason: 'cook', materials: used, note: `cooking ${qty} x ${food}` }, at);
   const bonus = prepBonus(state.items, state.rooms.find((r) => r.id === state.items.find((i) => i.uid === stoveUid)?.roomId), stoveUid, b);
   return paid && withCooks(paid, [...paid.tavern.cooks, { stoveUid, food, qty, ...(bonus > 0 ? { bonus } : {}), readyAt: at + cookMs(type, b) }]);
+}
+
+/** How far the spoon went round after `heldMs` of holding: 0..STIR_MAX_TURN, 1 = one full turn. */
+export function stirTurn(heldMs: number): number {
+  return Number.isFinite(heldMs) && heldMs > 0 ? Math.min(STIR_MAX_TURN, heldMs / STIR_TURN_MS) : 0;
+}
+
+export type StirGrade = 'short' | 'good' | 'long';
+export function stirGrade(heldMs: number): StirGrade {
+  const t = stirTurn(heldMs);
+  return t < STIR_GOOD[0] ? 'short' : t > STIR_GOOD[1] ? 'long' : 'good';
+}
+
+/** STIR THE PAN: true while this batch can be stirred: not stirred yet and in the middle of its cooking time (STIR_OPEN). */
+export function stirOpen(cook: Cook, now: number, b?: Bonuses): boolean {
+  if (!STIR_ENABLED || cook.stirred || cookReady(cook, now)) return false;
+  const done = 1 - cookReadyInMs(cook, now) / cookMs(getFoodType(cook.food), b);
+  return done >= STIR_OPEN[0] && done <= STIR_OPEN[1];
+}
+
+/** One stir of the batch on a placed stove. Null = nothing to stir there now. A good one brings readyAt forward (never before `at`); a bad one changes nothing. */
+export function stirCook(state: GameState, stoveUid: number, heldMs: number, at: number): { state: GameState; grade: StirGrade; savedMs: number } | null {
+  const cook = cookOf(state.tavern.cooks, stoveUid);
+  const b = bonusesOf(state.player);
+  if (!cook || !placedStove(state, stoveUid) || !stirOpen(cook, at, b)) return null;
+  const grade = stirGrade(heldMs);
+  if (grade !== 'good') return { state, grade, savedMs: 0 };
+  const readyAt = Math.max(at, cook.readyAt - Math.round(cookMs(getFoodType(cook.food), b) * STIR_SAVES));
+  const cooks = state.tavern.cooks.map((c) => (c === cook ? { ...c, readyAt, stirred: true as const } : c));
+  return { state: withCooks(state, cooks), grade, savedMs: cook.readyAt - readyAt };
 }
 
 /** The dishes a batch gives: the count put in plus the prep bonus (step T1). */

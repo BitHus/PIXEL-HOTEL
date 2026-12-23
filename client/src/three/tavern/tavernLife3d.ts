@@ -55,6 +55,9 @@ import { guestLook3dOf } from './regularLook3d.ts';
 import { LivingTables3d } from './livingTables3d.ts';
 import { setupCasks3d } from './casks3d.ts';
 import { createPour3d } from './pour3d.ts';
+import { setupStir3d } from './stir3d.ts';
+import { setupLarder3d } from './larder3d.ts';
+import { ingredientHint } from './kitchenText.ts';
 import { PayNoteMemo } from './payNote3d.ts';
 import { TavernFx3d } from './tavernFx3d.ts';
 import { setupTideChime } from './tideChime3d.ts';
@@ -259,6 +262,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         if (top) spots.push({ mark, top: top.clone(), distPx: null });
         continue;
       }
+      if (id === stir.uid) continue; // STIR THE PAN: the spoon stands in for this stove's ring
       const at = markTop(id);
       if (at) spots.push({ mark, top: at.top, distPx: Math.hypot(at.x - me.pos.x, at.y - me.pos.y) });
     }
@@ -768,6 +772,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     panels.tick();
     notice.tick(Date.now());
     casks.tick();
+    larder.sync();
     night.tick();
     fx.setMachines(store.view, Date.now());
     looks();
@@ -782,6 +787,24 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       else me.follow(path, arrived, true);
     });
   };
+
+  const stir = setupStir3d({
+    api, ui: h.ui, store, room, me, particles: h.particles, storage: h.storage, toScreen: h.toScreen,
+    busy: () => h.panels.open !== null || pour.waiting || roomNow().id !== store.view.roomId
+      || h.ui.classList.contains('away-from-tavern') || document.body.classList.contains('in-realm3d'),
+    walkTo: (stove, arrived) => walkNear(stove, STOVE_REACH_PX, 'stove', arrived),
+  });
+
+  // R22-KITCHEN-2: the pantry, the crates and the sink (larder3d.ts), here and in the cellar.
+  const larder = setupLarder3d({
+    ui: h.ui, panels: h.panels, store, toast, room, me, particles: h.particles, walkNear,
+    openCooking: (uid, food) => panels.openCooking(uid, food),
+    openBrewing: (uid, drink) => panels.openBrewing(uid, drink),
+    hint: (id) => ingredientHint(id, store.inv.materials, stageOpen('land')),
+    upstairs: () => casks.goUpstairs(),
+  });
+  larder.sync();
+  casks.setLarder((item) => larder.tap(item));
 
   const supperPlan = (dry: Parameters<typeof hatchSupper>[0]) => hatchSupper(dry, room.items, store.view, store.inv.materials, Date.now());
   type Supper = { dry: Parameters<typeof hatchSupper>[0]; readyAt: number | null; here(): boolean };
@@ -1041,6 +1064,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         // items now, so no boxed "+N" chips stack over the avatar.
         const paid = e.gains.reduce((n, g) => n + (g.itemId === GEMS_GAIN_ID ? g.count : 0), 0);
         const note = payNotes.take(e.spot) || (paid > 0 && store.view.renown.renown < ORDERS_LEARN_RENOWN ? 'Guest paid' : '');
+        larder.dirtyDish();
         fx.coinsAt(e.spot, paid);
         const payer = new THREE.Vector3(e.spot.x / U, PAY_CHIP_Y, e.spot.y / U);
         if (paid > 0) moneyFly().fly(h.toScreen(payer), paid, PAY_CHIP_DELAY_MS, { tipped: perfectPour(e), track: () => h.toScreen(payer), to: () => h.toScreen(new THREE.Vector3(me.pos.x / U, PAY_TO_Y, me.pos.y / U)), ...(note ? { note } : {}) });
@@ -1197,6 +1221,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       h.ui.classList.add('away-from-tavern');
       pourReady = null;
       pour.stop();
+      stir.hide();
       guests.setVisible(false);
       tables.setVisible(false);
       tidy.setVisible(false);
@@ -1220,6 +1245,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       fx.clear();
       tideChime.clear();
       fx.setMachines(store.view, Date.now());
+      larder.sync();
       looks();
     },
     /** True when the tap ray is on a guest (the cat then leaves the tap to them). */
@@ -1248,6 +1274,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       const gid = guests.pick(ray, ground);
       if (gid !== null && tapGuest(gid, false)) return true;
       if (tidy.tap(ground)) return true; // D-TR4: crumbs on the table (after guests: serving always wins)
+      if (larder.tap(item)) return true;
       if (!item || !type) return false;
       if (type.preps && item.roomId === store.view.roomId) {
         const link = readPrep().get(item.uid);
@@ -1280,6 +1307,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       lantern?.update(t, innerWidth, innerHeight);
       armPour();
       pour.update();
+      stir.update();
       drawMarks();
       const ps = pour.state;
       const top = ps?.pressing ? room.topOf(ps.standUid) : null;

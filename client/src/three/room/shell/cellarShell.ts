@@ -155,6 +155,8 @@ export interface CellarShell {
   lights: THREE.PointLight[];
   /** The light pools on the floor (one mesh; dimmer by day). */
   pools: THREE.Mesh;
+  /** R22-KITCHEN-2: the middle of the ledger board's slate (world units), beside the bottle rack; null when its bay is too narrow. */
+  board: THREE.Vector3 | null;
 }
 
 /** Unlit vertex colours: a candle tip glows the same by day and night (the windows' glass is lit the same way). */
@@ -163,6 +165,9 @@ const TIP_MAT = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: fa
 /** Room shell colours (low saturation, plan section 4): stone ribs, darker joints. */
 const RIB: PaletteName = 'slate';
 const RIB_EDGE: PaletteName = 'steel';
+
+/** The worn flags: a shade between slate and dusk, lighter than the floor by just enough to lead the eye. */
+const WORN = new THREE.MeshStandardMaterial({ color: '#414d6c', roughness: 0.9 });
 
 /** Builds the cellar shell into the given groups (w, h in cells). */
 export function buildCellarShell(w: number, h: number, lay: CellarLayout, p: CellarShellParts): CellarShell {
@@ -176,6 +181,7 @@ export function buildCellarShell(w: number, h: number, lay: CellarLayout, p: Cel
   const yields = new YieldBatch();
   const tips = new YieldBatch(TIP_MAT);
   const poolSpots: [number, number, number, number][] = [];
+  let board: THREE.Vector3 | null = null;
   const toWorld = (wall: CellarWall, s: number, into: number): [number, number] =>
     wall === 'north' ? [s, into] : wall === 'south' ? [s, h - into] : wall === 'west' ? [into, s] : [w - into, s];
 
@@ -196,7 +202,17 @@ export function buildCellarShell(w: number, h: number, lay: CellarLayout, p: Cel
       niche(yields.chunk(f, b.wall), tips.chunk(f, b.wall), mid);
       const [x, z] = toWorld(b.wall, (b.a + b.b) / 2, 0.55);
       poolSpots.push([x, z, 1.25, 0.12]);
-      if (b.use === 'rack') rack(yields.chunk(f, b.wall), mid, Math.min(1.4, b.b - b.a - RIB_W - 0.2));
+      if (b.use === 'rack') {
+        const free = b.b - b.a - RIB_W - 0.2;
+        if (free < BOARD_W + 0.8) rack(yields.chunk(f, b.wall), mid, Math.min(1.4, free));
+        else {
+          // R22-KITCHEN-2: the cellar's ledger board hangs left of a shorter bottle rack, over the keg rack it is about.
+          const x0 = mid - free / 2;
+          ledgerBoard(yields.chunk(f, b.wall), x0 + BOARD_W / 2);
+          rack(yields.chunk(f, b.wall), x0 + BOARD_W + 0.08 + (free - BOARD_W - 0.08) / 2, free - BOARD_W - 0.08);
+          board = new THREE.Vector3((b.a + b.b) / 2 - free / 2 + BOARD_W / 2, BOARD_Y + BOARD_H / 2, BOARD_FACE);
+        }
+      }
     }
   }
   // C5 damp: moss low in the two back corners, cobwebs high, an iron ring with a short chain on an east rib.
@@ -245,6 +261,18 @@ export function buildCellarShell(w: number, h: number, lay: CellarLayout, p: Cel
     p.stat.add(l);
     lights.push(l);
   }
+  // R22-KITCHEN-2: worn flags from the stair to the keg rack and on to the beds, so the way through the cellar reads on the floor.
+  const door = lay.lantern !== null ? lay.lantern - 1.25 : null;
+  if (door !== null) {
+    const steps: [number, number, number][] = [[door, 0.5, 0.31], [door + 0.1, 1.25, 0.33], [door + 0.86, 1.62, 0.3], [door + 1.62, 1.86, 0.32], [door + 2.4, 1.92, 0.29], [door - 0.14, 2.02, 0.3], [door - 0.26, 2.8, 0.32], [door + 0.08, 3.56, 0.28]];
+    for (const [i, [x, z, s]] of steps.entries()) {
+      if (x > w - 0.4 || z > h - 0.4) continue;
+      const m = cyl(p.stat, s, s, 0.008, WORN, x, 0.002, z, 6);
+      m.rotation.y = i * 1.3;
+      m.scale.set(1.15, 1, 0.85);
+      m.castShadow = false;
+    }
+  }
   // Floor decals: a wet patch and a drain grate (walkable, take no cell).
   const wet = cyl(p.stat, 0.7, 0.7, 0.005, 'outline', w - 1.6, 0.001, h - 1.4, 14);
   wet.scale.set(1.25, 1, 0.75);
@@ -267,7 +295,7 @@ export function buildCellarShell(w: number, h: number, lay: CellarLayout, p: Cel
   pools.renderOrder = 1;
   pools.raycast = () => {};
   p.group.add(pools);
-  return { yields, tips, lights, pools };
+  return { yields, tips, lights, pools, board };
 }
 
 /** A flat disc facing up, vertex alpha 1 at the centre to 0 at the rim (world.ts poolDisc; a copy: world.ts imports this file). */
@@ -396,6 +424,21 @@ function niche(c: THREE.Group, tip: THREE.Group, x: number): void {
   // The candle tips: a butter flame with an orange heart (unlit, they glow).
   lump(tip, 0.03, 0.06, 0.03, 'butter', x, y + 0.23, 0.1);
   lump(tip, 0.022, 0.035, 0.022, 'butter', x + 0.13, y + 0.11, 0.09);
+}
+
+/** R22-KITCHEN-2 THE LEDGER BOARD: a framed slate over the keg rack; the chalk on it is live (tavern/ledgerBoard3d.ts). */
+export const BOARD_W = 0.82;
+export const BOARD_H = 0.62;
+const BOARD_Y = 1.42;
+/** The slate's front, from the wall (world units). */
+const BOARD_FACE = 0.085;
+function ledgerBoard(c: THREE.Group, x: number): void {
+  slab(c, BOARD_W, BOARD_H, 0.05, 'clay', x, BOARD_Y, 0.03);
+  slab(c, BOARD_W - 0.1, BOARD_H - 0.1, 0.02, 'night', x, BOARD_Y + 0.05, 0.06);
+  slab(c, BOARD_W, 0.035, 0.12, 'oak', x, BOARD_Y - 0.02, 0.09);
+  // A stub of chalk and a cloth on the ledge.
+  slab(c, 0.09, 0.025, 0.025, 'cream', x + 0.2, BOARD_Y + 0.016, 0.12);
+  slab(c, 0.13, 0.03, 0.06, 'crimson', x - 0.24, BOARD_Y + 0.016, 0.115);
 }
 
 /** C6 a bottle rack high in a bay: an oak frame with diagonal laths and bottle ends in green, crimson and brown glass. */

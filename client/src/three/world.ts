@@ -12,6 +12,7 @@ import { fatBarrel } from './models/chunky.ts';
 import { houseMaterial, houseVertices } from './room/houseMaterial.ts';
 import { mergeStatic, ROOM_CHUNK } from './room/mergeStatic.ts';
 import { buildCellarShell, type CellarLayout, cellarLayout, type CellarShell } from './room/shell/cellarShell.ts';
+import { buildLoamBed } from './room/shell/loamBed.ts';
 import { buildKitchenShell, HEARTH_LINTEL_Y, type KitchenLayout, kitchenLayout, type KitchenShell, type ShellFlame } from './room/shell/kitchenShell.ts';
 import { tavernWindow } from './room/shell/tavernWindows.ts';
 import { buildBackBar, openSquareHall, taproomWindow } from './room/shell/backBar.ts';
@@ -61,6 +62,8 @@ export interface World {
   shellPools?(spots: readonly PoolSpot[]): void;
   /** Optional (T13C-1): the shell plan this world was built with (shellPlanKey); the room view rebuilds when the wall items change it. */
   shellKey?: string;
+  /** Optional (R22-KITCHEN-2): the middle of the cellar's ledger board (world units); null while its wall is lowered or a wall item hangs there. */
+  ledgerBoard?(): THREE.Vector3 | null;
   /** Optional (T13C-5, artist 17 Dec): the scene's sky colour in this room over night and day (the cellar under the tavern: dark earth). */
   backdrop?: string;
   /** Optional (BIG-TAV-3): the tavern's front door group (it lowers with the front wall); the season wreath hangs in it (tavern/doorWreath3d.ts). */
@@ -829,12 +832,8 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   // HOTEL 10 DEC: the player's own hotel room too (its walls alone were ~60k triangles in two passes).
   // CELLAR 13 DEC: the tavern merges LEAN too (hidden and down-facing faces gone, part shadows; same picture), untiled (draw calls are short).
   const lite = isPublicRoomId(room.id) || tavern || room.kind === 'hotel' || cellarShellOn ? { lite: true, chunk: ROOM_CHUNK, lean: room.shape.startsWith('grand_') || ((tavern || cellarShellOn) && tavernLeanOn()), untiled: tavern || cellarShellOn, house: tavern, ...(tavern ? { paint: 'shell' as const } : {}) } : { lite: false };
-  // R21-CELLAR-1a: the loam beds (farm.ts cellarLoamCells): dark damp earth a hair above the stone, a low oak rim round each cell. Placeholder
-  // geometry in the room's static batch (walnut and oak are already there: no new call); the artist's package 4 makes the real bed.
-  for (const { c, r } of cellarLoamCells(room)) {
-    box(stat, 0.92, 0.05, 0.92, 'walnut', c + 0.5, 0, r + 0.5, 0.01);
-    for (const [dx, dz, w, d] of [[0, -0.46, 1, 0.08], [0, 0.46, 1, 0.08], [-0.46, 0, 0.08, 1], [0.46, 0, 0.08, 1]] as const) box(stat, w, 0.09, d, 'oak', c + 0.5 + dx, 0, r + 0.5 + dz, 0.01);
-  }
+  // R21-CELLAR-1a / R22-KITCHEN-2: the loam beds (farm.ts cellarLoamCells) as one bed with a plank kerb (room/shell/loamBed.ts).
+  buildLoamBed(stat, cellarLoamCells(room), cols, rows);
   mergeStatic(stat, lite);
   mergeStatic(floorGroup);
   if (!cellar) mergeStatic(front, lite);
@@ -859,6 +858,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     windowGlass: glass,
     shellKey: shellPlanKey(plan),
     ...(cellarShellOn ? { backdrop: hex('ink') } : {}),
+    ...(vault?.board ? { ledgerBoard: () => ((dirs.get('0,-1')?.group.scale.y ?? 1) < 0.6 ? null : vault.board) } : {}),
     ...(oakDoor ? { frontDoor: { group: front, x: doorCx, z: doorZ } } : {}),
     cutaway(camX, camZ, dt) {
       const len = Math.hypot(camX, camZ) || 1;

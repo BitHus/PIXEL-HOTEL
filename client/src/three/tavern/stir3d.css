@@ -1,0 +1,92 @@
+/* STIR THE PAN (stir3d.ts): a round pot seen from above over the stove. The ring fills while the hand holds; the green part is where to let go. */
+#ui .stir3d {
+  position: absolute;
+  z-index: 12;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  transform: translate(-50%, -100%);
+  font-family: var(--font);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  --turn: 0deg;
+  --spoon: 0deg;
+}
+#ui .stir3d[hidden],
+#ui .stir3d-cue[hidden] { display: none; }
+#ui .stir3d-ring {
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background:
+    conic-gradient(#fee761 0 var(--turn), transparent var(--turn)),
+    conic-gradient(#3a4466 0 var(--g0), #3e8948 var(--g0) var(--g1), #3a4466 var(--g1));
+  box-shadow: 0 0 0 2px #181425, var(--ui-drop);
+}
+#ui .stir3d.green .stir3d-ring {
+  background: conic-gradient(#63c74d 0 var(--turn), transparent var(--turn)), conic-gradient(#3a4466 0 var(--g0), #3e8948 var(--g0) var(--g1), #3a4466 var(--g1));
+}
+#ui .stir3d.over .stir3d-ring {
+  background: conic-gradient(#f6757a 0 var(--turn), #3a4466 var(--turn));
+}
+/* The pot: iron rim, broth, and the spoon that goes round with the hand. */
+#ui .stir3d-pot {
+  position: absolute;
+  inset: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 42% 38%, #feae34 0 34%, #d77643 62%, #733e39 63% 66%, #262b44 67%);
+  box-shadow: 0 0 0 2px #181425;
+  rotate: var(--spoon);
+}
+#ui .stir3d-pot i {
+  position: absolute;
+  left: 50%;
+  top: -7px;
+  width: 7px;
+  height: 27px;
+  margin-left: -3.5px;
+  border-radius: 3px 3px 6px 6px;
+  background: linear-gradient(90deg, #ead4aa 0 45%, #b86f50 45%);
+  box-shadow: 0 0 0 1.5px #181425;
+}
+#ui .stir3d-cue {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 4px);
+  translate: -50% 0;
+  padding: 5px 12px;
+  border-radius: var(--r-full);
+  background: var(--ui-hud);
+  box-shadow: var(--ui-surface);
+  color: var(--butter);
+  font-size: 15px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+#ui .stir3d.holding .stir3d-cue { visibility: hidden; }
+#ui .stir3d:not(.holding) .stir3d-pot { animation: stir3d-nudge 2.4s ease-in-out infinite; }
+#ui .stir3d:focus-visible .stir3d-ring { outline: 2px solid var(--butter); outline-offset: 2px; }
+@keyframes stir3d-nudge {
+  0%, 60%, 100% { rotate: 0deg; }
+  75% { rotate: 28deg; }
+  88% { rotate: -14deg; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #ui .stir3d:not(.holding) .stir3d-pot { animation: none; }
+}
+/* The same quiet moments as the world marks (core/worldMarks.css): a drawer, a card or a dialog has the screen. */
+#ui.ch3d-on .stir3d,
+#ui.inv3d-on .stir3d,
+#ui:has(.sb3-card:not([hidden]), .sb3-land:not([hidden])) .stir3d,
+#ui:has(.pieces-list:not([hidden])) .stir3d,
+#ui:has(.stage3d:not([hidden])) .stir3d,
+#ui:has(.gm3d-back:not([hidden])) .stir3d,
+body:has(.confirm-shade) #ui .stir3d {
+  visibility: hidden;
+}

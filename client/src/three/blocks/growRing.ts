@@ -15,6 +15,8 @@ export const GROW_RING_LIFT = 0.28;
 export const GROW_RING_HEIGHT = 0.8;
 /** A ripe plant's tick floats above the ripe count tag (ripeTag.ts RIPE_TAG_Y 1.15), so the two never overlap. */
 export const GROW_RING_RIPE_Y = 1.45;
+/** The calm tick floats right over the plant: there is no count tag under it. */
+export const GROW_RING_CALM_Y = 0.85;
 
 /** One plant that may get a mark: its key (unique in the view), the base of its model in world units and the plant. */
 export interface GrowSpot {
@@ -43,10 +45,12 @@ export function growMark(key: string, plant: Plant, now: number): WorldMark {
 /**
  * The marks to draw now: plants within GROW_RING_REACH_CELLS of the avatar (`me`, world units), the GROW_RING_MAX nearest, each with
  * the top of its model as the anchor. `cellPx` converts the distance to world px for the family's far fade.
+ * `calm` (R22-KITCHEN-2, the cellar's beds): only a ripe plant shows a mark, one tick low over it; nothing while it grows.
  */
-export function growMarks(spots: readonly GrowSpot[], me: { x: number; z: number }, now: number, cellPx = 32): GrowMark[] {
+export function growMarks(spots: readonly GrowSpot[], me: { x: number; z: number }, now: number, cellPx = 32, calm = false): GrowMark[] {
   const near: { s: GrowSpot; d: number }[] = [];
   for (const s of spots) {
+    if (calm && !plantState(s.plant, now).ripe) continue;
     const d = Math.hypot(s.x - me.x, s.z - me.z);
     if (d <= GROW_RING_REACH_CELLS) near.push({ s, d });
   }
@@ -55,7 +59,7 @@ export function growMarks(spots: readonly GrowSpot[], me: { x: number; z: number
     const st = plantState(s.plant, now);
     return {
       mark: growMark(s.key, s.plant, now),
-      top: { x: s.x, y: s.y + (st.ripe ? GROW_RING_RIPE_Y : GROW_RING_LIFT + GROW_RING_HEIGHT * stageScale(st.stage)), z: s.z },
+      top: { x: s.x, y: s.y + (st.ripe ? (calm ? GROW_RING_CALM_Y : GROW_RING_RIPE_Y) : GROW_RING_LIFT + GROW_RING_HEIGHT * stageScale(st.stage)), z: s.z },
       distPx: d * cellPx,
     };
   });

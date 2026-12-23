@@ -55,8 +55,8 @@
   - [ ] A travelling Caller with a three-step ask. M. BIG-TAV-2 (slice 1 is built).
   - [ ] A hidden back room in the cellar with special recipes. M-L. R21-TAV-2.
 - KITCHEN AND CELLAR
-  - [ ] Pantry, sink, cellar ledger, tasting at the cask and a new cask card all do something. M. R22-KITCHEN-2.
-  - [ ] Stir the pan yourself, coal makes the fire hotter; time only. M. New GameAPI action. R22-KITCHEN-3.
+  - [x] Pantry, sink, cellar ledger, tasting at the cask and a new cask card all do something. R22-KITCHEN-2 (built 23 Dec, not live).
+  - [~] Stir the pan yourself: built 23 Dec, not live (GameAPI stirCook). Open: coal makes the fire hotter (a choice on startCook). S. R22-KITCHEN-3.
   - [ ] Mine spores in the cellar: caps give them and they grow there; left is saying so on the cards. S. R22-KITCHEN-4.
 - CRYPT
   - [ ] Each enemy its own attack with a sign you can learn. L. R22-FIGHT-6.
@@ -185,8 +185,8 @@ NOT CERTAIN: grey squares on ore (OP-5; the ore was redrawn since, nobody noted 
   - [ ] R22-MINE-5 (M5) WHAT IS HERE: on arrival a short sign with at most three pictures (vein of the day, cart, puzzle, warden, vault). S-M. ui. Any time.
 - KITCHEN AND CELLAR, spec 'Keuken en kelder opnieuw' (builds on 'Herberg, keuken en kelder opnieuw', of which the stairs, loam beds and cask labels are built). These are the open half of R21-LAYOUT-1 and R21-CELLAR-1.
   - [x] R22-KITCHEN-1 (K1, LIVE 22 Dec) THE KITCHEN FROM ALL SIDES: warm floor, real backs, the oven foot stays when the wall folds away, a garden door that says garden, visible cellar stairs. L. art, look only. FIRST.
-  - [ ] R22-KITCHEN-2 (K2) EVERY PIECE DOES SOMETHING: pantry card, sink, cellar ledger board, tasting, new cask card. M. ui+coder, client only.
-  - [ ] R22-KITCHEN-3 (K3) STIR AND HOT FIRE: one optional ring per pan (time only, no extra dishes or gems), coal makes it faster. M. shared. One new GameAPI action 'stir' and one extra choice on startCook. Manager: yes to stir, after K1 and K2.
+  - [x] R22-KITCHEN-2 (K2, built 23 Dec, not live) EVERY PIECE DOES SOMETHING: pantry card, sink, cellar ledger board, tasting, new cask card. M. ui+coder, client only.
+  - [~] R22-KITCHEN-3 (K3; stir built 23 Dec, not live; hot fire open) STIR AND HOT FIRE: one optional ring per pan (time only, no extra dishes or gems), coal makes it faster. M. shared. One new GameAPI action 'stir' and one extra choice on startCook. Manager: yes to stir, after K1 and K2.
   - [ ] R22-KITCHEN-4 (K4) FROM MINE TO CELLAR: spores from the mine grow in the cellar. S. After R22-MINE-4.
   - [ ] R22-KITCHEN-5 (K5) TESTER over all tavern kinds and old layouts, four angles. S.
 - PLACES WITHOUT A DESIGN (manager's look 22 Dec; each needs a short spec in the vault before anyone builds)

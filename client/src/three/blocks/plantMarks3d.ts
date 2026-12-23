@@ -10,7 +10,7 @@ const STALE_MS = 300;
 
 export interface PlantMarks3d {
   /** Draw the rings for these plants now (`me` = the avatar in world units, `now` = the API clock). */
-  frame(spots: readonly GrowSpot[], me: { x: number; z: number }, now: number): void;
+  frame(spots: readonly GrowSpot[], me: { x: number; z: number }, now: number, calm?: boolean): void;
   clear(): void;
 }
 
@@ -26,10 +26,11 @@ export function createPlantMarks3d(ui: HTMLElement, toScreen: (p: THREE.Vector3)
     marks.frame([], 1, 1);
   };
   return {
-    frame(spots, me, now) {
+    frame(spots, me, now, calm = false) {
       const { w, h } = size();
-      const list = growMarks(spots, me, now);
-      const r = ripened(growing, list);
+      const all = growMarks(spots, me, now);
+      const list = calm ? growMarks(spots, me, now, 32, true) : all;
+      const r = ripened(growing, all); // the calm beds still chime
       growing = r.growing;
       if (r.ripe.length > 0) audio3d.ripe(); // FV18 one quiet chime
       const out: MarkSpot[] = list.map((g) => ({ mark: g.mark, top: v.clone().set(g.top.x, g.top.y, g.top.z), distPx: g.distPx }));

@@ -11,8 +11,9 @@ export type BodyState = 'idle' | 'walk' | 'sit' | 'lie';
 /** TAVERN 10 DEC: 'talk' = hands that tell a story (table talk), 'toast' = the mug raised, clinked and lowered (tavern/tableLife.ts, TOAST_S). */
 export type Gesture = 'wave' | 'cheer' | 'holdup' | 'eat' | 'drink' | ActionGesture | 'death' | 'talk' | 'toast' | 'floorsit' | GuestGesture | EmoteGesture;
 /** D6 (owner 14 Dec) tavern guests: the waiting posture (shared waitPosture.ts: 'drum' = fingers tap the table and the eyes wander,
- *  'call' = head up and a wave now and then) and the odd guests' gags ('warm' = rubs and blows on cold hands, 'knit'). Loops. */
-export type GuestGesture = 'drum' | 'call' | 'warm' | 'knit';
+ *  'call' = head up and a wave now and then) and the odd guests' gags ('warm' = rubs and blows on cold hands, 'knit'). Loops.
+ *  R22-KITCHEN-3 'stir': the player's own arm goes round over the pan (also scrubbing at the sink). */
+export type GuestGesture = 'drum' | 'call' | 'warm' | 'knit' | 'stir';
 /** D6: the 'call' posture waves for this long (s) at the start of every WAIT_CALL_EVERY_S. */
 export const WAIT_CALL_WAVE_S = 1.2;
 export const WAIT_CALL_EVERY_S = 3;
@@ -496,6 +497,18 @@ export function poseFor(p: PoseIn): Pose {
       r.head.y = Math.sin(t * 0.5 + p.seed) * 0.08;
       break;
     }
+    case 'stir': {
+      // One round in 0.7 s: the shoulder draws the circle, the elbow stays bent, the head looks into the pan.
+      const a = ((p.gt ?? t) / 0.7) * Math.PI * 2;
+      r.armR.x = -0.85 + Math.sin(a) * 0.2;
+      r.armR.y = Math.cos(a) * 0.3;
+      r.foreR.x = -0.75 - Math.sin(a) * 0.22;
+      r.armL.x = -0.3;
+      r.foreL.x = -0.5;
+      r.head.x = 0.2;
+      r.chest.x = 0.06;
+      break;
+    }
     case 'slash1':
     case 'slash2':
     case 'slash3':
@@ -627,7 +640,7 @@ export function faceFor(mood: Mood, gesture: Gesture | null, blink: boolean, t: 
   } else if (gesture === 'warm') {
     f.mouth = 'o';
     f.eyes = blink ? 0.12 : 0.75;
-  } else if (gesture === 'knit') {
+  } else if (gesture === 'knit' || gesture === 'stir') {
     f.mouth = 'smile';
     f.eyes = blink ? 0.12 : 0.6;
   } else if (gesture === 'swing' || gesture === 'chop' || gesture === 'punch' || gesture === 'slash1' || gesture === 'slash2' || gesture === 'slash3') {

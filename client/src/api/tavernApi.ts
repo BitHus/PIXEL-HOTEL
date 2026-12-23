@@ -48,6 +48,8 @@ import {
   type NightRefusal,
   collectCook,
   startCook,
+  stirCook,
+  type StirGrade,
   openOrders,
   loadTap,
   unloadTap,
@@ -559,6 +561,14 @@ export const tavernApi = {
     if (!next) return false;
     h.commit(next);
     return true;
+  },
+
+  async stirCook(h: LocalGameAPI, stoveUid: number, heldMs: number): Promise<{ grade: StirGrade; savedMs: number } | null> {
+    if (!h.inWork()) return null;
+    const r = stirCook(h.state, stoveUid, heldMs, h.now());
+    if (!r) return null;
+    if (r.state !== h.state) h.commit(r.state);
+    return { grade: r.grade, savedMs: r.savedMs };
   },
 
   async collectCook(h: LocalGameAPI, stoveUid: number): Promise<{ food: FoodId; qty: number; gains: GainList } | null> {
