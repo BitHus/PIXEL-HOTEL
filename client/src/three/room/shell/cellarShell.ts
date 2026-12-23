@@ -193,6 +193,15 @@ export function buildCellarShell(w: number, h: number, lay: CellarLayout, p: Cel
     const mid = local(b.wall, (b.a + b.b) / 2);
     if (b.use === 'cask') {
       cask(yields.chunk(f, b.wall), f, mid, (b.a + b.b) * 7);
+      // 24 DEC: the great cask stood in the dark: two candle stubs burn on its back, their light lies on the floor before it (no real light).
+      const wax = yields.chunk(f, b.wall);
+      const tip = tips.chunk(f, b.wall);
+      for (const [dx, h0, r] of [[-0.24, 0.065, 0.055], [0.2, 0.045, 0.05]] as const) {
+        const top = 0.12 + CASK_D / 2 + Math.sqrt((CASK_D / 2) ** 2 - dx * dx) - 0.02;
+        cyl(wax, r, r * 1.15, h0, 'cream', mid + dx, top, 0.1, 8);
+        lump(tip, 0.028, 0.055, 0.028, 'butter', mid + dx, top + h0 + 0.045, 0.1);
+      }
+      poolSpots.push([...toWorld(b.wall, (b.a + b.b) / 2, 0.7), 1.3, 0.13]);
       const [x, z] = toWorld(b.wall, (b.a + b.b) / 2 + 0.28, 0.42);
       // The drip under the tap: a small dark puddle on the floor (a decal).
       const pud = cyl(p.stat, 0.2, 0.2, 0.006, 'outline', x, 0.002, z, 10);
@@ -246,7 +255,8 @@ export function buildCellarShell(w: number, h: number, lay: CellarLayout, p: Cel
     slab(c, 0.22, 0.04, 0.22, 'outline', x, 1.4, 0.17);
     // The lantern's glass glows (a tip, unlit).
     slab(tips.chunk(frames.north, 'north'), 0.13, 0.17, 0.19, 'gold', x, 1.47, 0.17);
-    const l = new THREE.PointLight(hex('orange'), 5, 6, 1.4);
+    // 24 DEC: candle amber, not ember red, and a little stronger: the casks beside it are what you come for (their heads tell their age).
+    const l = new THREE.PointLight('#ff9a4f', 7.5, 6.5, 1.35);
     l.position.set(x, 1.45, 0.55);
     p.stat.add(l);
     lights.push(l);

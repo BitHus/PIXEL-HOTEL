@@ -7,6 +7,7 @@ import { ticketLine } from '../../api/midwinterServe.ts';
 import { tableStops } from '../../api/tableStops.ts';
 import { queueMaxOf, showTray } from './pitcher3d.ts';
 import type { FishShot } from '../game/fishShot.ts';
+import { bakedCarryModel } from './carryModels3d.ts';
 import { pourShot } from './pourShot.ts';
 import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import { RAMP_START_TOAST } from './renownText.ts';
@@ -702,6 +703,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   });
   /** The close view while you pour (tavern/pourShot.ts), null = none. */
   let shotGuest = 0;
+  /** 24 DEC: the mug under the spout while a pour waits or runs. */
+  let tapMug: { item: MaterialId; mug: THREE.Group } | null = null;
   const closeShot = (): FishShot | null => {
     const tap = pour.closeUp && pour.lastStand !== null && panels.panels.open === null ? room.topOf(pour.lastStand) : null;
     if (!tap) return null;
@@ -745,7 +748,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   }
 
   // The keg racks (tavern and cellar): walk over, then the Cask panel (casks3d.ts).
-  const casks = setupCasks3d({ api, ui: h.ui, panels: h.panels, store, toast, popups: h.popups, room, me, bagChanged: () => h.bagChanged?.() });
+  const casks = setupCasks3d({ api, ui: h.ui, panels: h.panels, store, toast, popups: h.popups, room, me, particles: h.particles, bagChanged: () => h.bagChanged?.() });
 
   // D-TR9 LANTERN EYE: dims the room and lights what needs you (lanternEye.ts picks, lanternEye3d.ts draws; taps fall through to the world).
   const lantern = LANTERN_EYE_BUTTON_ENABLED ? setupLanternEye3d({
@@ -1334,7 +1337,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         walkNear(item, BARREL_REACH_PX, 'barrel', () => void barrelArrived(item.uid));
         return true;
       }
-      if (casks.tapRack(item)) return true;
+      if (casks.tapRack(item, ray)) return true;
       const gid = guests.pick(ray, ground);
       if (gid !== null && tapGuest(gid, false)) return true;
       if (feast.tap(ray)) return true; // after guests: serving always wins
@@ -1377,7 +1380,23 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       stir.update();
       drawMarks();
       const ps = pour.state;
-      const top = ps?.pressing ? room.topOf(ps.standUid) : null;
+      // 24 DEC: a mug stands under the spout of the tap you pour from, and the drops fall into it (the stand may face any way).
+      const stand = ps ? room.model(ps.standUid) : undefined;
+      if (stand && ps) {
+        if (tapMug?.item !== ps.item) {
+          tapMug?.mug.removeFromParent();
+          tapMug = { item: ps.item, mug: bakedCarryModel(ps.item) };
+          tapMug.mug.userData.dynamic = true;
+          tapMug.mug.scale.setScalar(0.72);
+        }
+        if (tapMug.mug.parent !== stand) stand.add(tapMug.mug);
+        tapMug.mug.position.set(ps.slot === 0 ? -0.22 : 0.22, 0.07, 0);
+      } else if (tapMug) {
+        tapMug.mug.removeFromParent();
+        tapMug = null;
+      }
+      const top = ps?.pressing && stand ? stand.localToWorld(new THREE.Vector3(ps.slot === 0 ? -0.22 : 0.22, 0.4, 0)) : null;
+      if (room.room.kind !== 'cellar') casks.update(dt);
       fx.update(dt, t, ps && top ? { top, drink: ps.item, fill: ps.fill } : null);
       night.update(dt);
       moments.update(dt, t, store.view.open);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { POUR_MAX_FILL, POUR_PERFECT_RANGE } from '@pixel-hotel/shared';
-import { besideStand, cardSaysHold, clampAnchor, POUR_GAP, pourBand, pourCue, pourGradePop, pourPhase } from './pourLook.ts';
+import { besideStand, cardSaysHold, clampAnchor, kegLook, POUR_GAP, pourBand, pourCue, pourGradePop, pourPhase } from './pourLook.ts';
 
 const R = POUR_PERFECT_RANGE;
 
@@ -61,4 +61,15 @@ describe('besideStand', () => {
     expect(besideStand({ x: 300, foot: 300 }, 360, 640, 15, 96, 60)).toEqual({ x: 300 - POUR_GAP - 15, y: 300, side: -1 });
   });
   it('stays under the HUD', () => expect(besideStand({ x: 100, foot: 120 }, 360, 640, 15, 96, 104).y).toBe(200));
+});
+
+describe('what is left in the tap', () => {
+  const taps = [{ standUid: 4, slot: 0, drink: 'root_ale', mugs: 6 }, { standUid: 4, slot: 1, drink: 'cider', mugs: 2 }];
+  it('shows the tap of the drink you pour, and the last two mugs sputter', () => {
+    expect(kegLook(taps, 4, 'root_ale', 12)).toEqual({ slot: 0, mugs: 6, frac: 0.5, low: false });
+    expect(kegLook(taps, 4, 'cider', 12)).toMatchObject({ slot: 1, mugs: 2, low: true });
+  });
+  it('a dry tap is dry, not low', () => {
+    expect(kegLook(taps, 5, 'cider', 12)).toEqual({ slot: 0, mugs: 0, frac: 0, low: false });
+  });
 });

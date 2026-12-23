@@ -36,7 +36,7 @@
   /* outside the box's width: only the glass decides where the gauge stands (pourLook.ts besideStand) */
   position: absolute;
   left: 50%;
-  bottom: calc(100% + 6px);
+  bottom: calc(100% + 34px); /* over the tap's handle */
   translate: -50% 0;
   min-height: 30px;
   box-sizing: border-box;
@@ -118,6 +118,177 @@
 #ui .pour3d[data-side='left']::after {
   right: auto;
   left: calc(100% - 16px);
+}
+/* 24 DEC THE TAP YOU FEEL (pour3d.ts): the stream from the spout to the level (only while the finger is down), the sight glass in the pipe's
+   upright with what is left in the tap, the wooden handle that goes over and snaps back, one drop after the release. */
+#ui .pour3d-stream {
+  position: absolute;
+  top: 6px;
+  left: 9px;
+  width: 6px;
+  display: none;
+  background:
+    repeating-linear-gradient(180deg, rgba(255, 246, 224, 0.55) 0 5px, transparent 5px 14px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.4) 0 2px, transparent 2px),
+    var(--drink, #feae34);
+  background-size: 100% 14px, auto, auto;
+  border-radius: 2px 2px 3px 3px;
+  animation: pour3d-flow 160ms linear infinite;
+}
+#ui .pour3d[data-side='left'] .pour3d-stream {
+  left: auto;
+  right: 9px;
+}
+#ui .pour3d[data-run] .pour3d-stream {
+  display: block;
+}
+/* The last mugs: the stream breaks and spits. */
+#ui .pour3d[data-run][data-keg='low'] .pour3d-stream {
+  animation: pour3d-flow 160ms linear infinite, pour3d-spit 430ms steps(1) infinite;
+}
+#ui .pour3d-keg {
+  position: absolute;
+  z-index: 2;
+  right: calc(100% + 19px);
+  top: 12px;
+  width: 11px;
+  height: max(24px, calc(var(--rise, 20px) - 12px));
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 2px solid #181425;
+  border-radius: 5px;
+  background: linear-gradient(90deg, rgba(192, 203, 220, 0.5) 0 2px, transparent 2px), #3a4466;
+}
+#ui .pour3d-keg i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.45) 0 2px, transparent 2px), var(--drink, #feae34);
+  box-shadow: inset 0 2px 0 #f6e8c8;
+  transition: height 260ms cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+#ui .pour3d[data-keg='dry'] .pour3d-keg {
+  background: linear-gradient(90deg, rgba(192, 203, 220, 0.35) 0 2px, transparent 2px), #262b44;
+}
+#ui .pour3d[data-side='left'] .pour3d-keg {
+  right: auto;
+  left: calc(100% + 19px);
+}
+#ui .pour3d-lever {
+  position: absolute;
+  right: calc(100% + 19px);
+  bottom: calc(100% + 5px);
+  width: 11px;
+  height: 27px;
+  border-radius: 6px 6px 3px 3px;
+  background: linear-gradient(180deg, #fee761 0 4px, #ead4aa 4px 9px, transparent 9px), linear-gradient(90deg, #f6757a 0 3px, #a22633 3px);
+  box-shadow: 0 0 0 2px #181425;
+  transform-origin: 50% 100%;
+  transition: transform 170ms cubic-bezier(0.3, 2.2, 0.5, 1);
+}
+#ui .pour3d[data-side='left'] .pour3d-lever {
+  right: auto;
+  left: calc(100% + 19px);
+}
+#ui .pour3d[data-run] .pour3d-lever {
+  transform: rotate(-52deg);
+  transition-duration: 60ms;
+}
+#ui .pour3d[data-side='left'][data-run] .pour3d-lever {
+  transform: rotate(52deg);
+}
+#ui .pour3d-drop {
+  position: absolute;
+  z-index: 1;
+  left: 9px;
+  top: 8px;
+  width: 6px;
+  height: 8px;
+  border-radius: 50% 50% 50% 50% / 65% 65% 40% 40%;
+  background: var(--drink, #feae34);
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.5);
+  opacity: 0;
+}
+#ui .pour3d[data-side='left'] .pour3d-drop {
+  left: auto;
+  right: 9px;
+}
+#ui .pour3d[data-drop] .pour3d-drop {
+  animation: pour3d-drop 340ms ease-in both;
+}
+/* The crown sinks in after the release. */
+#ui .pour3d[data-drop] .pour3d-level {
+  animation: pour3d-settle 420ms ease-out both;
+}
+@keyframes pour3d-flow {
+  to {
+    background-position: 0 14px, 0 0, 0 0;
+  }
+}
+@keyframes pour3d-spit {
+  0% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+  28% {
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+    transform: scaleX(0.5);
+  }
+  62% {
+    opacity: 0;
+  }
+  70% {
+    opacity: 1;
+    transform: scaleX(1.3);
+  }
+  84% {
+    opacity: 1;
+    transform: scaleX(0.6);
+  }
+}
+@keyframes pour3d-drop {
+  0% {
+    opacity: 1;
+    transform: scale(0.4);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(22px) scale(0.9, 1.1);
+  }
+}
+@keyframes pour3d-settle {
+  0% {
+    box-shadow: inset 0 4px 0 #f6e8c8, 0 -7px 0 #f6e8c8;
+  }
+  45% {
+    box-shadow: inset 0 4px 0 #f6e8c8, 0 -2px 0 #f6e8c8;
+  }
+  70% {
+    box-shadow: inset 0 4px 0 #f6e8c8, 0 -4px 0 #f6e8c8;
+  }
+  100% {
+    box-shadow: inset 0 4px 0 #f6e8c8, 0 0 0 #f6e8c8;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #ui .pour3d-stream,
+  #ui .pour3d[data-run][data-keg='low'] .pour3d-stream,
+  #ui .pour3d[data-drop] .pour3d-drop,
+  #ui .pour3d[data-drop] .pour3d-level {
+    animation: none;
+  }
+  #ui .pour3d-lever,
+  #ui .pour3d-keg i {
+    transition: none;
+  }
 }
 /* A missed release leaves a small gold notch on the rim for the next attempt. */
 #ui .pour3d-previous:not([hidden]) {
@@ -288,6 +459,11 @@
   line-height: 1.2;
   white-space: nowrap;
   text-shadow: 0 1px 0 #181425;
+}
+/* on the side without the pipe */
+#ui .pour3d[data-side='left'] .pour3d-streak {
+  left: auto;
+  right: calc(50% + 21px);
 }
 #ui .pour3d-streak[hidden] {
   display: none;

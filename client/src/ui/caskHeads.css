@@ -33,3 +33,25 @@
 #ui .cask-card:not(.empty) > .tap-actions { flex-wrap: wrap; justify-content: flex-end; }
 #ui .cask-card:not(.empty) > .tap-actions > .catalog-sub { flex: 1 1 100%; }
 #ui .cask-have { flex: 1 1 100%; }
+/* 24 Dec NOW OR LATER: two equal halves, the later one behind glass until it is there. */
+#ui .cask-choice { grid-column: 1 / -1; display: flex; align-items: stretch; gap: 8px; margin: 6px 0 2px; }
+#ui .cask-half { --edge: #ead4aa; flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: 40px 1fr; grid-template-rows: auto auto auto; align-items: center; column-gap: 8px; row-gap: 1px; padding: 7px 8px; border-radius: 8px; background: #3a4466; box-shadow: inset 0 0 0 2px var(--edge), 0 0 0 1px #181425; color: #fff6e0; font-family: var(--font); }
+#ui .cask-half.tier-aged { --edge: #d77643; }
+#ui .cask-half.tier-vintage { --edge: #c0cbdc; }
+#ui .cask-half.tier-reserve { --edge: #feae34; }
+#ui .cask-half.later { background: #262b44; }
+#ui .cask-half img { grid-row: 1 / span 3; width: 40px; height: 40px; image-rendering: pixelated; }
+#ui .cask-half.later > img { opacity: 0.75; }
+#ui .cask-when { grid-column: 2; grid-row: 1; font-size: 14px; line-height: 1.15; color: #ead4aa; white-space: nowrap; }
+#ui .cask-stage { grid-column: 2; grid-row: 2; font-size: 16px; line-height: 1.2; }
+#ui .cask-pay { grid-column: 2; grid-row: 3; display: flex; align-items: center; gap: 4px; font-size: 16px; line-height: 1.15; color: #fee761; }
+#ui .cask-pay img, #ui .cask-pay .pixel-icon { grid-row: auto; width: 16px; height: 16px; opacity: 1; }
+#ui .cask-or { align-self: center; font-size: 14px; color: #ead4aa; }
+/* The stage chip in the metal of the cask on the rack (was red and orange: a warning). */
+#ui .cask-card .cask-tier { background: #262b44; color: #ead4aa; border: 0; border-radius: 4px; padding: 3px 7px; }
+#ui .cask-card.tier-aged .cask-tier { background: #733e39; color: #f6ca9f; }
+#ui .cask-card.tier-vintage .cask-tier { background: #c0cbdc; color: #181425; }
+#ui .cask-card.tier-reserve .cask-tier { background: #feae34; color: #181425; }
+#ui .cask-card.tier-aged .cask-fill { background: linear-gradient(#d77643 0 60%, #be4a2f 60%); }
+#ui .cask-card.tier-vintage .cask-fill { background: linear-gradient(#ffffff 0 60%, #c0cbdc 60%); border-right-color: #ffffff; }
+#ui .cask-card.tier-reserve .cask-fill { background: linear-gradient(#fee761 0 60%, #feae34 60%); border-right-color: #fee761; }

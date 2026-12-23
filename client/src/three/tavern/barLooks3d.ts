@@ -10,12 +10,15 @@ import { SURFACE_Y } from '../models.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { bottleDrinks, tapFill } from './tavernLooks.ts';
 
-const TUBE_H = 0.28;
+const TUBE_H = 0.31;
+/** 24 DEC (build list 61): a finger fatter, and an empty one stands dark, so full and dry differ from across the room. */
+const TUBE_R = 0.066;
 const TAP_X = [-0.22, 0.22];
 const BAR_TYPES = new Set(['bar', 'counter', 'counter_ext']);
 // OP-4 (owner 17 Dec): the dark navy tubes read as two black posts (or glasses) in front of the stand; light see-through glass, slimmer,
 // so they read as the level gauges they are (the drink colour inside shows how full each tap is).
 const glassMat = new THREE.MeshStandardMaterial({ color: 0xc0cbdc, roughness: 0.2, transparent: true, opacity: 0.42, depthWrite: false });
+const dryMat = new THREE.MeshStandardMaterial({ color: 0x3a4466, roughness: 0.4, transparent: true, opacity: 0.8 });
 const fillMats = new Map<string, THREE.MeshStandardMaterial>();
 const fillMat = (drink: MaterialId): THREE.MeshStandardMaterial => {
   let m = fillMats.get(drink);
@@ -100,17 +103,17 @@ export class BarLooks3d {
     if (!g) return;
     for (let slot = 0; slot < TAP_SLOTS; slot++) {
       const x = TAP_X[slot] ?? 0;
-      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, TUBE_H, 10), glassMat);
+      const { frac, drink } = tapFill(view.taps, stand.uid, slot);
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(TUBE_R, TUBE_R, TUBE_H, 12), drink && frac > 0 ? glassMat : dryMat);
       tube.position.set(x, 0.07 + TUBE_H / 2, 0.17);
       g.add(tube);
-      const { frac, drink } = tapFill(view.taps, stand.uid, slot);
       if (!drink || frac <= 0) continue;
       const h = Math.max(0.025, (TUBE_H - 0.03) * frac);
-      const fill = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, h, 10), fillMat(drink));
+      const fill = new THREE.Mesh(new THREE.CylinderGeometry(TUBE_R - 0.01, TUBE_R - 0.01, h, 12), fillMat(drink));
       fill.position.set(x, 0.085 + h / 2, 0.17);
       g.add(fill);
       // AF4: a cream foam cap on the amber level (it sinks with the mug count).
-      const foam = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.025, 10), mat('cream'));
+      const foam = new THREE.Mesh(new THREE.CylinderGeometry(TUBE_R - 0.008, TUBE_R - 0.008, 0.025, 12), mat('cream'));
       foam.position.set(x, 0.085 + h + 0.0125, 0.17);
       g.add(foam);
     }
