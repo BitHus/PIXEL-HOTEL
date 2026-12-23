@@ -99,7 +99,7 @@
   - [ ] Three regulars get a door with their name; help you gave stays visible; neighbours remember yesterday. M, M, S. R22-TOWN-1, 2.
   - [ ] Stalls turn to the fountain; a travelling stall on market days. L, S-M. R22-MARKET-4, R21-TOWN-1.
 - EVENTS
-  - [ ] Midwinter in the park and in the tavern. S-M. BEFORE 5 JANUARY. MW13-3, R21-EVENT-5, R21-PW-7.
+  - [~] Midwinter in the park and in the tavern (claude/winter1-23dec, 23 Dec: the park's winter look and the tavern's feast candles; seen at 360 x 780). Must be live BEFORE 5 JANUARY. Open: the ground round the tavern is still green; the drifting ticket lights of R21-PW-7 are not built. MW13-3, R21-EVENT-5.
   - [ ] One shared 'today' on the notice board, the same for everyone. M. BIG-ALL-1, R21-PW-5.
   - [ ] After 5 January: the event frame on, so every next festival is data. M. R21-EVENT-3. Then a feast bingo card (M, SAVE, R21-EVENT-1) and more festivals (L, BIG-ALL-5).
 - ITEMS, CLOTHES, PET

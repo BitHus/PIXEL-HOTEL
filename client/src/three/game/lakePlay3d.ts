@@ -27,6 +27,7 @@ import type { Screen } from '../core/input.ts';
 import { ball, cyl, reducedMotion, U } from '../kit.ts';
 import { leafyTree } from '../outdoors/outdoorKit.ts';
 import { WATER_Y } from '../outdoors/lakeScene.ts';
+import { cloneWithSnow, parkWinter, snowCover } from '../outdoors/parkWinter3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { setupCatchShow3d } from './catchShow3d.ts';
 import { catchBadge, threeCasts, threeCastText, threeCastWait, type ThreeCastRound } from './threeCasts.ts';
@@ -160,6 +161,8 @@ export function setupLake3d(h: Lake3dHooks) {
     group.add(root);
     return { root, tree, stump, sapling, look: null, shake: 0, fall: 0, size, fade: 1, own: null };
   });
+  // MIDWINTER: snow on the choppable trees, stumps and saplings, like the rest of the park (only the park: h.toTown).
+  if (h.toTown && parkWinter()) for (const tr of trees) snowCover(tr.root);
   /** F1: eases a tree to see-through (or back). The clear copies of its materials exist only while it is not solid. */
   const fadeTree = (tr: Tree3d, want: number, dtMs: number): void => {
     if (tr.fade === want) return;
@@ -169,7 +172,7 @@ export function setupLake3d(h: Lake3dHooks) {
       tr.own = [];
       tr.tree.traverse((o) => {
         if (!(o instanceof THREE.Mesh) || Array.isArray(o.material)) return;
-        const clear = (o.material as THREE.Material).clone();
+        const clear = cloneWithSnow(o.material as THREE.Material);
         clear.transparent = true;
         clear.depthWrite = false;
         tr.own!.push({ mesh: o, solid: o.material, clear });

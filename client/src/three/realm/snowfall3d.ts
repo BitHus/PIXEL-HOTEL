@@ -25,7 +25,7 @@ const unit = (i: number, k: number): number => {
   return s - Math.floor(s);
 };
 
-export function createSnowfall3d(scene: THREE.Scene) {
+export function createSnowfall3d(scene: THREE.Object3D) {
   const pos = new Float32Array(SNOW_COUNT * 3);
   const speed = new Float32Array(SNOW_COUNT);
   const phase = new Float32Array(SNOW_COUNT);

@@ -14,6 +14,8 @@ export interface ParkDress {
   group: THREE.Group;
   /** The lamps' glass (its glow follows the hour: lakeSee3d.ts must not copy it). */
   glass: THREE.Material;
+  /** Midwinter: what is kept clear of snow (the trodden path, the swept benches); empty otherwise. */
+  bare: readonly THREE.Object3D[];
   night(n: boolean): void;
   /** TOWN 10 DEC: the park follows the town's hour grade: lamps and their pools fade in with the dark (0 day .. 1 night). */
   dusk(dark: number): void;
@@ -110,12 +112,17 @@ function gate(p: THREE.Object3D, glass: THREE.Material, g: ParkPlan['gate']): vo
 }
 
 /** The gravel path: a ribbon along the plan's points, slightly above the grass, warm tan with a soft speckle (vertex colours). */
-function gravelPath(points: readonly { x: number; z: number }[], width: number): THREE.Mesh {
+function gravelPath(points: readonly { x: number; z: number }[], width: number, winter = false): THREE.Mesh {
   const pos: number[] = [];
   const col: number[] = [];
   const idx: number[] = [];
   const base = new THREE.Color(hex('tan'));
   const edge = new THREE.Color(hex('sand'));
+  if (winter) {
+    // Trodden snow: the gravel shows through in the middle, the edges are pressed snow.
+    base.lerp(new THREE.Color(hex('silver')), 0.5);
+    edge.lerp(new THREE.Color(hex('silver')), 0.85);
+  }
   const c = new THREE.Color();
   const steps: { x: number; z: number; nx: number; nz: number }[] = [];
   for (let i = 0; i < points.length - 1; i++) {
@@ -188,7 +195,7 @@ function poolTexture(): THREE.Texture {
 }
 
 /** Builds the park dressing for the lakeside room (w x h cells, door middle at doorX cells) under `parent`. */
-export function buildParkDress(parent: THREE.Object3D, roomW: number, roomH: number, doorXPx: number): ParkDress {
+export function buildParkDress(parent: THREE.Object3D, roomW: number, roomH: number, doorXPx: number, winter = false): ParkDress {
   const plan = parkPlan(roomW / U, roomH / U, doorXPx / U);
   const group = new THREE.Group();
   group.name = 'park-dress';
@@ -196,18 +203,26 @@ export function buildParkDress(parent: THREE.Object3D, roomW: number, roomH: num
   const solid = new THREE.Group();
   gate(solid, glass, plan.gate);
   plan.hedges.forEach((r, i) => hedge(solid, r, i * 13 + 1));
-  for (const b of plan.benches) bench(solid, b.x, b.z, b.yaw);
+  // Midwinter: the benches are swept (people sit on them), so they stay out of the batch that gets snow.
+  const benches = winter ? new THREE.Group() : solid;
+  for (const b of plan.benches) bench(benches, b.x, b.z, b.yaw);
   for (const l of plan.lamps) lampPost(solid, glass, l.x, l.z);
   group.add(solid);
   mergeStatic(solid, { lite: true });
-  group.add(gravelPath(plan.path, plan.pathWidth));
-  group.add(flowerMesh(plan.flowers.map((f, i) => ({ x: f.x, z: f.z, k: hash2(i, 3, 71) }))));
+  if (winter) {
+    group.add(benches);
+    mergeStatic(benches, { lite: true });
+  }
+  const path = gravelPath(plan.path, plan.pathWidth, winter);
+  group.add(path);
+  if (!winter) group.add(flowerMesh(plan.flowers.map((f, i) => ({ x: f.x, z: f.z, k: hash2(i, 3, 71) }))));
   const pools = lightPools([...plan.lamps, { x: plan.gate.x, z: plan.gate.z - 0.4 }]);
   group.add(pools);
   parent.add(group);
   return {
     group,
     glass,
+    bare: winter ? [path, benches] : [],
     night(n) {
       glass.emissiveIntensity = n ? 2.2 : 0.25;
       pools.visible = n;
