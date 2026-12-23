@@ -2,6 +2,7 @@
 // toys, placed finds and rare emblems under the 11 o'clock sky), each with its shipped bag icon at 48 css px (2x) under it.
 // URL: ?ids=a,b (default every block)  &yaw=0..3 (quarter turns).
 // window.__landSheet = [{ png, ids }] pages of 60; e2e/tools/land-block-sheet.mjs saves them.
+import { pageSearch } from '../../api/pageQuery.ts';
 import * as THREE from 'three';
 import { BLOCK_TYPES, kindIndex, newGrid, placedKind, REALM_MAX, setCell, skyAt } from '@pixel-hotel/shared';
 import { cameraOffset, ISO_PITCH, ISO_YAW0 } from '../core/isoCamera.ts';
@@ -13,7 +14,7 @@ import { RealmToys3d } from './realmToys3d.ts';
 import { skyLook } from './skyLook.ts';
 import { createWildFinds3d } from './wildFinds3d.ts';
 
-const q = new URLSearchParams(location.search);
+const q = new URLSearchParams(pageSearch());
 const only = (q.get('ids') ?? '').split(',').filter(Boolean);
 const ids = BLOCK_TYPES.map((b) => b.id as string).filter((id) => !only.length || only.includes(id));
 const yaw = ISO_YAW0 + Number(q.get('yaw') ?? 0) * (Math.PI / 2);
