@@ -182,6 +182,7 @@ NOT CERTAIN: grey squares on ore (OP-5; the ore was redrawn since, nobody noted 
   - [x] R22-MINE-2 (M2, LIVE 22 Dec) ONE LINE AND A PICKAXE: one status line, a pickaxe on the button that becomes a sword near an enemy, a three-line entry card. M. ui.
   - [x] R22-MINE-3 (M3, LIVE 22 Dec) THE VEIN RUNS INTO THE WALL: 2 to 4 ore blocks deep, out of the floor's own ore budget, WALL_VEINS_ENABLED. M-L. shared+three, review before merge, simulate.
   - [x] R22-MINE-4 (M4, LIVE 22 Dec) WHAT GROWS: mushrooms and glowcaps by hand, now and then a spore for the cellar. M. shared+art. Builds R21-MINE-SHROOM. After M3.
+  - [x] R23-MINE-6 (M6, 23 Dec, on claude/mine5-23dec, not live) TWO SHAFTS: at every ladder a calm or a bold way down, each its own floor, light and pieces; the card says which ore your forge goal needs. M. shared+three+ui.
   - [ ] R22-MINE-5 (M5) WHAT IS HERE: on arrival a short sign with at most three pictures (vein of the day, cart, puzzle, warden, vault). S-M. ui. Any time.
 - KITCHEN AND CELLAR, spec 'Keuken en kelder opnieuw' (builds on 'Herberg, keuken en kelder opnieuw', of which the stairs, loam beds and cask labels are built). These are the open half of R21-LAYOUT-1 and R21-CELLAR-1.
   - [x] R22-KITCHEN-1 (K1, LIVE 22 Dec) THE KITCHEN FROM ALL SIDES: warm floor, real backs, the oven foot stays when the wall folds away, a garden door that says garden, visible cellar stairs. L. art, look only. FIRST.

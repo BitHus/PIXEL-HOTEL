@@ -23,6 +23,7 @@ export { seamArrivalLine, seamAt, seamBonus, seamBonusFor, seamCount, seamLabel,
 export { generateHollow, hollowChest, hollowLabel, hollowLit, hollowTap, isHollowDepth, ringFlip, ringSolve, ringStart, HOLLOW_NOTES, type MineHollow } from './mineHollow.ts';
 export { planPocket, pocketDepth, withPocket } from './minePocket.ts';
 export { isWallHeart, openForks, planWallVeins, wallCell, wallRichKind, wallVeinCells, wallVeinCount, withWallVeins, type WallBranch, type WallVein } from './wallVein.ts';
+export { isCalmShaft, shaftHeal, shaftName, shaftOffers, shaftsTo, shaftWords, withShaft, type LodeOre, type MineShaft, type ShaftId } from './mineShafts.ts';
 export { capLoot, capRolls, withCaps, type CapKind } from './caveCaps.ts';
 export { type GroundPouch, type PouchState, pouchInReach } from './minePouch.ts';
 export { rhythmMash, rhythmMult, rhythmTimed } from './pickRhythm.ts';

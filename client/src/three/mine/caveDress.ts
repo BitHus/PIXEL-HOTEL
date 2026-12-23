@@ -8,8 +8,11 @@
 // never on the spawn cell or next to it, the ladder, the exit, a cave-in tile or a node. Hashed per cell, so a floor always looks the same.
 import { DUNGEON_BLOCK, type DungeonRun } from '@pixel-hotel/shared';
 import { cellHash } from './mineLayout.ts';
+import { shaftPieces } from './shaftLook.ts';
 
-export type DressKind = 'stalagmite' | 'mushroom' | 'timber' | 'shard' | 'puddle' | 'lantern' | 'crate' | 'campfire' | 'track' | 'buffer' | 'brown_cap' | 'glow_cap' | 'ember';
+export type DressKind = 'stalagmite' | 'mushroom' | 'timber' | 'shard' | 'puddle' | 'lantern' | 'crate' | 'campfire' | 'track' | 'buffer' | 'brown_cap' | 'glow_cap' | 'ember'
+  // TWO SHAFTS (shaftLook.ts): a warm pool, a big glowing mushroom, a crystal cluster, a scaffold with crates, ore in the foot of the rock.
+  | 'spring' | 'bigcap' | 'cluster' | 'scaffold' | 'orevein';
 
 export interface DressPiece {
   kind: DressKind;
@@ -79,6 +82,11 @@ export function dressPlan(run: DungeonRun, table: DressTable): DressPiece[] {
     const yaw = faced ? Math.atan2(push.dx, push.dz) : cellHash(cell, 41) * Math.PI * 2;
     out.push({ kind, cell, x: c + 0.5 + (push?.dx ?? 0) * k, z: r + 0.5 + (push?.dz ?? 0) * k, yaw, scale: 0.8 + cellHash(cell, 42) * 0.4 });
   };
+  // TWO SHAFTS: the shaft's own pieces first, so they always have room.
+  for (const p of shaftPieces(run, free, (c, r) => rimPush(run, c, r))) {
+    used.add(p.cell);
+    out.push(p);
+  }
   (run.map.caveTypes ?? []).forEach((type, i) => {
     const room = run.map.rooms[i];
     const look = table[type];

@@ -594,3 +594,142 @@ body.in-mine3d #ui .run-bar .run-drawer {
 .mine-fork.risky span {
   color: var(--ui-accent, #feae34);
 }
+
+/* TWO SHAFTS 23 DEC (shaftCard3d.ts): two shaft mouths side by side, lit in the colour of what waits below. */
+#ui .shaft-panel {
+  width: min(380px, calc(100vw - 16px));
+}
+
+.shaft-hp {
+  position: relative;
+  height: 18px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: rgba(24, 20, 37, 0.75);
+  box-shadow: 0 0 0 1px var(--ui-line, #3a4466);
+}
+
+.shaft-hp-fill {
+  height: 100%;
+  background: #3e8948;
+}
+
+.shaft-hp.low .shaft-hp-fill {
+  background: #e43b44;
+}
+
+.shaft-hp span {
+  position: absolute;
+  inset: 0;
+  color: #fff;
+  font-size: var(--fs-xs);
+  line-height: 18px;
+  text-align: center;
+}
+
+#ui .shaft-note {
+  margin: 4px 0 0;
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+}
+
+.shaft-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+#ui .shaft-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  min-width: 0;
+  height: auto;
+  padding: 8px 6px 10px;
+  border-radius: 12px;
+  text-align: center;
+  white-space: normal;
+  line-height: 1.25;
+}
+
+#ui .shaft-btn:hover,
+#ui .shaft-btn:focus-visible {
+  outline: 2px solid var(--shaft);
+}
+
+#ui .shaft-btn:active {
+  transform: translateY(2px);
+}
+
+/* The mouth: a timber frame round a dark hole with light coming up out of it. */
+.shaft-mouth {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 132px;
+  height: 92px;
+  box-sizing: border-box;
+  border: 7px solid #733e39;
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  background: radial-gradient(ellipse at 50% 100%, var(--shaft) 0, transparent 72%), #181425;
+  box-shadow: inset 0 0 0 2px #3e2731, inset 0 14px 18px #181425;
+}
+
+.shaft-mouth img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 2px 0 #181425);
+}
+
+.shaft-name {
+  color: #fff;
+  font-size: var(--fs-md, 16px);
+}
+
+.shaft-gives,
+.shaft-asks {
+  font-size: var(--fs-xs);
+}
+
+.shaft-gives {
+  color: #a7f070;
+}
+
+.shaft-asks {
+  color: var(--ui-accent, #feae34);
+}
+
+.shaft-goal {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+  color: #fee761;
+  font-size: var(--fs-xs);
+  text-align: left;
+}
+
+.shaft-goal img {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  image-rendering: pixelated;
+}
+
+#ui .shaft-foot {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 8px;
+}
+
+#ui .shaft-foot button {
+  min-height: 44px;
+  margin: 0;
+}

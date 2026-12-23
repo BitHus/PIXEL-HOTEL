@@ -83,6 +83,7 @@ import { bossAfterHit, bossExposedPlus, bossMoveWindup, bossTick } from './bossP
 import { floorTraps, trapTick } from './traps.ts';
 import { openCache, splitOnDeath, startCacheFloor } from './caches.ts';
 import { floorRunes, noRunes, runeTick, runesSealed } from './runeGate.ts';
+import { shaftHeal, shaftOffers, withShaft, type MineShaft } from './mineShafts.ts';
 import { gateInput, hasWard, wardPicks } from './gateChoice.ts';
 import { moodRuleOf } from './floorMood.ts';
 import { comboStepOf, enemyStopPx, finisherDamage, finisherTargets, pushEnemy, pushPxOf, stagger, staggerTick } from './fight2.ts';
@@ -191,9 +192,10 @@ function applyInput(r: DungeonRun, input: DungeonInput, rng: Rng): void {
       payTally(r);
       leave(r);
     } else if (input.choice === 'deeper' && r.floor < r.maxFloors && !runesSealed(r)) {
+      const shaft = shaftOffers(r)?.find((x) => x.id === input.shaft) ?? null;
       exitXp();
       payTally(r);
-      deeper(r);
+      deeper(r, shaft);
     }
     else if (input.choice === 'stay') {
       r.status = 'active';
@@ -334,7 +336,8 @@ function useInput(r: DungeonRun, rng: Rng): void {
   p.targetEnemyId = null;
   p.pendingHit = false;
   p.attackHold = false;
-  if (r.dig && r.floor < r.maxFloors) {
+  // TWO SHAFTS: with a choice of shafts Down asks which one (the exit choice).
+  if (r.dig && r.floor < r.maxFloors && !shaftOffers(r)) {
     gainRunXp(r, xpFor({ t: 'mine_exit' }));
     payTally(r);
     deeper(r);
@@ -823,7 +826,7 @@ function carriedOut(r: DungeonRun): void {
   r.events.push({ t: 'died' });
 }
 
-function deeper(r: DungeonRun): void {
+function deeper(r: DungeonRun, shaft: MineShaft | null = null): void {
   // M5 ORE CART (oreCart.ts): from a cart depth the bag rides up safe. Bank first so the floor's drops get the whole bag's room, then
   // sweep them in and bank again (nothing on the floor is left behind for want of a slot).
   const cart = cartBanksHere(r);
@@ -843,7 +846,7 @@ function deeper(r: DungeonRun): void {
     ? r.dig.cave
       ? isHollowDepth(r.floor + 1)
         ? generateHollow(r.seed, r.floor + 1)
-        : caveFloor(r.seed, r.floor + 1, r.seam ?? null, r.pockets === true)
+        : withShaft(caveFloor(r.seed, r.floor + 1, r.seam ?? null, r.pockets === true), r.seed, r.floor + 1, shaft)
       : generateDigMine(r.seed, r.floor + 1)
     : null;
   let plan = digPlan ?? generateFloor(r.seed, r.floor + 1, r.round);
@@ -901,7 +904,7 @@ function deeper(r: DungeonRun): void {
   r.enemies = plan.enemies;
   r.chests = plan.chests;
   r.pickups = [];
-  const healed = Math.min(p.maxHp - p.hp, Math.round(p.maxHp * stairsHealShare(r))); // D23 'stair_heal'
+  const healed = Math.min(p.maxHp - p.hp, Math.round(p.maxHp * stairsHealShare(r)) + shaftHeal(shaft, p.maxHp)); // D23 'stair_heal'
   p.hp += healed;
   p.x = plan.map.spawn.x;
   p.y = plan.map.spawn.y;

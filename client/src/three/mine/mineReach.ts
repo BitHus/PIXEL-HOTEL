@@ -1,6 +1,6 @@
 // RUN 3D-3 #8: a pressed mine block the rule cannot reach (a diagonal block with solid sides, or one with no open side on a path):
 // the client digs TOWARD it instead, one block next to the avatar on the way there (the larger axis first). Pure, tested.
-import { ATTACK_AUTO_REACH, DUNGEON_BLOCK, type DungeonRun } from '@pixel-hotel/shared';
+import { ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, getMineBlock, type DungeonRun } from '@pixel-hotel/shared';
 import { diggableCell } from './mineLayout.ts';
 
 /** The diggable block beside the avatar (px position) on the way to `target`, or null (none: say it cannot be reached). */
@@ -28,7 +28,11 @@ export function enemyInReach(run: Pick<DungeonRun, 'player' | 'enemies'>): boole
   return run.enemies.some((e) => e.hp > 0 && Math.hypot(e.x - run.player.x, e.y - run.player.y) <= ATTACK_AUTO_REACH);
 }
 
-/** CONTROLS BY PLACE: the action button's dig target = the first diggable block ahead of the avatar (px position) along `dir` (world px, any length; none = down), within about 1.7 blocks, else null. */
+/** How far (px, to the block's middle) the Dig button still walks up to a block by itself. */
+export const DIG_STEP_PX = 3 * DUNGEON_BLOCK;
+
+/** CONTROLS BY PLACE: the action button's dig target = the first diggable block ahead of the avatar (px position) along `dir` (world px, any length; none = down), within about 1.7 blocks; else the block nearest at hand: what a tap could reach (DIG_REACH_PX, diagonals too), then one the avatar walks a
+ *  last step or two to (DIG_STEP_PX; the dig rule walks). Null = nothing near. */
 export function aheadDig(run: DungeonRun, seen: ReadonlySet<number>, from: { x: number; y: number }, dir: { x: number; y: number }): number | null {
   const l = Math.hypot(dir.x, dir.y);
   const d = l > 0 ? { x: dir.x / l, y: dir.y / l } : { x: 0, y: 1 };
@@ -51,5 +55,28 @@ export function aheadDig(run: DungeonRun, seen: ReadonlySet<number>, from: { x: 
     const cell = diggableCell(run, r * run.map.cols + c, seen);
     if (cell !== null) return cell;
   }
-  return null;
+  // 23 Dec (playtest: a tap cracked the rock, Dig said 'Nothing to dig ahead'): the same reach as a tap, the way you face first; then the
+  // nearest rock a step or two away. Never a lantern or a rock the pickaxe cannot break (those take a tap of your own).
+  let best: number | null = null;
+  let bestKey = Infinity;
+  const span = Math.ceil(DIG_STEP_PX / DUNGEON_BLOCK);
+  for (let r = Math.max(0, ar - span); r <= Math.min(run.map.rows - 1, ar + span); r++) {
+    for (let c = Math.max(0, ac - span); c <= Math.min(run.map.cols - 1, ac + span); c++) {
+      const cell = diggableCell(run, r * run.map.cols + c, seen);
+      if (cell === null) continue;
+      const kind = run.dig!.kinds[cell]!;
+      if (kind === 'lantern_dark' || kind === 'lantern_lit' || kind === 'hollow_chest' || (kind !== '' && getMineBlock(kind).hard && !run.player?.minesMithril)) continue;
+      const x = (c + 0.5) * DUNGEON_BLOCK - from.x;
+      const y = (r + 0.5) * DUNGEON_BLOCK - from.y;
+      const far = Math.hypot(x, y);
+      if (far > DIG_STEP_PX) continue;
+      const turn = 1 - (x * d.x + y * d.y) / (far || 1); // 0 = straight ahead, 2 = behind
+      const key = far <= DIG_REACH_PX ? turn : 10 + far / DUNGEON_BLOCK + turn * 0.5;
+      if (key < bestKey) {
+        bestKey = key;
+        best = cell;
+      }
+    }
+  }
+  return best;
 }

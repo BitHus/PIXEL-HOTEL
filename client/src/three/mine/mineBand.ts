@@ -44,13 +44,14 @@ const EARTH: Omit<MineBandLook, 'id' | 'from' | 'to'> = {
   grain: [2, 4],
   vein: null,
   ember: null,
-  floor: { base: 'oak', dark: 'walnut', light: 'tan' },
+  // 23 Dec (manager's look check): a dark cool floor under the warm walls; ore and finds stand out on it.
+  floor: { base: 'dusk', dark: 'outline', light: 'slate' },
   mist: ['outline', 'walnut', 0.1],
   sky: 'silver',
   ground: 'oak',
   hemi: 0.75,
   lantern: 'cream',
-  pool: 'oak',
+  pool: 'steel',
   host: { base: 'tan', light: 'cream', dark: 'oak' },
   decor: 'timber',
 };
