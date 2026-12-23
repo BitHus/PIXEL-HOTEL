@@ -122,7 +122,7 @@ if (parts.includes('shaft')) {
     s.sync({ scene: s.mesh.parent, grid: window.__ph3d.realm.e2e.grid, cut: null, feet: { x: d.x + 0.5, y: d.y, z: d.z + 0.5 }, dt: 0.016 });
   }, plan.cryptDoor);
   await page.waitForTimeout(1500);
-  const card = await page.locator('.daily-crypt').count();
+  const card = await page.locator('.crypt-runs').count();
   if (card) {
     await shot(page, 'shaft-door');
     const box = await page.evaluate(() => {
@@ -131,7 +131,7 @@ if (parts.includes('shaft')) {
       return { panel: [Math.round(r.top), Math.round(r.bottom)], enterBottom: Math.round(y.bottom), view: innerHeight };
     });
     console.log('shaft card', JSON.stringify(box));
-    await page.locator('.daily-crypt-btn[data-run="daily"]').dispatchEvent('click');
+    await page.locator('.crypt-run[data-run="daily"]').dispatchEvent('click');
     await page.locator('.confirm-yes').dispatchEvent('click');
     await page.waitForTimeout(3500);
     console.log('shaft run', await page.evaluate(() => JSON.stringify({ daily: window.__ph3d.api.state.run?.daily ?? null, crypt: window.__ph3d.crypt.active, realm: window.__ph3d.realm.active })));

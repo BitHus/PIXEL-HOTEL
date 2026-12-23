@@ -75,12 +75,14 @@ export function createRunBar(parent: HTMLElement, onPotion: () => void, onEat: (
   // Crypt: a clear Abandon button (only shown when the coder wires onAbandon). It always asks first.
   const abandon = textButton('Abandon', () => {
     void confirmBuy(parent, {
-      name: 'Leave without the stairs',
+      name: 'Leave without your loot?',
       title: 'Abandon run?',
-      detail: `You leave the crypt now. Like a defeat, you lose half the ${moneyWords()} you found on this run (and the bag). Your wallet and xp are safe. To keep everything, walk to the stairs and choose Leave.`,
+      detail: `You lose the bag and half the ${moneyWords()} found on this run. To keep it all, leave by the stairs.`,
       price: null,
       noPrice: true,
       yes: 'Abandon',
+      no: 'Keep going',
+      risky: true,
     }).then((ok) => ok && onAbandon?.());
   }, 'run-leave run-abandon');
   abandon.title = `Give up this run: half the run ${moneyWords()} are lost`;

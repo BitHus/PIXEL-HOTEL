@@ -60,7 +60,7 @@ export function cryptLook(run: Pick<DungeonRun, 'daily'>): Readonly<CryptLook> {
   return run.daily && getDailyTwist(run.daily.twist)?.dark ? CRYPT_DARK_LOOK : CRYPT_LOOK;
 }
 
-/** The run HUD chip: "Today: Dark floor" on a daily run, null on a random one. */
+/** The run HUD chip: "Today: Low torches" on a daily run, null on a random one. */
 export function twistChip(run: Pick<DungeonRun, 'daily'>): string | null {
   const t = run.daily ? getDailyTwist(run.daily.twist) : null;
   return t ? `Today: ${t.name}` : null;
