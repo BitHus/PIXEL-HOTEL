@@ -9,7 +9,7 @@
 }
 #ui.fishing .fish-bar.ui-panel {
   left: 50%;
-  bottom: calc(10px + env(safe-area-inset-bottom));
+  bottom: calc(var(--fish-lift, 10px) + env(safe-area-inset-bottom));
   width: min(420px, calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)));
   grid-template: 'head head' auto 'note note' auto 'track tap' 34px 'meter tap' 10px / 1fr 64px;
   gap: 4px 8px;
@@ -30,8 +30,10 @@
 #ui .fish-bar[data-phase='bite'] .fish-tap { grid-area: 3 / 1 / 5 / 3; flex-direction: row; gap: 8px; }
 #ui.fishing .fish-bar.ui-panel:is([data-phase='wait'], [data-phase='done']) { grid-template: 'head' auto 'note' auto / 1fr; }
 @media (max-width: 680px) {
+  /* Owner 23 Dec: the thumb rests at the very bottom, so the strip sits above it. */
+  #ui { --fish-lift: clamp(96px, 17vh, 150px); }
   #ui:has(.fish-bar:not([hidden])) { --fish-bar-h: 108px; }
-  #ui.fishing .toast.toast.ui-hud:not([hidden]) { bottom: calc(128px + env(safe-area-inset-bottom)); }
+  #ui.fishing .toast.toast.ui-hud:not([hidden]) { bottom: calc(var(--fish-lift) + 118px + env(safe-area-inset-bottom)); }
 }
 
 /* ---------- The catch card ---------- */
