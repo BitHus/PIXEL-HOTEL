@@ -132,5 +132,6 @@
   "sunvault": { "gem": "topaz", "heart": "vault", "base": "gold", "detail": "butter", "top": "gold", "shine": 0.9 },
   "stillfrost": { "gem": "crystal", "heart": "frost", "base": "silver", "detail": "cyan", "top": "silver", "shine": 0.95, "opacity": 0.74 },
   "_sevenfold": "RB7 SEVENFOLD (jewels.ts): the legendary jewel wears the artist's PRISM cut (GEM_LOOKS prism: colour-wheel bevel round an opal table; its shimmer band changes colour every sweep)",
-  "sevenfold": { "gem": "prism", "base": "silver", "detail": "white", "top": "silver", "shine": 0.95, "glow": 0.25 }
+  "sevenfold": { "gem": "prism", "base": "silver", "detail": "white", "top": "silver", "shine": 0.95, "glow": 0.25 },
+  "world_lock": { "pattern": "rune", "base": "orange", "detail": "night", "top": "gold", "shine": 0.8, "glow": 0.2 }
 }

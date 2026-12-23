@@ -6,6 +6,8 @@ import {
   FARM_HINT,
   buySeeds,
   buyBlocks,
+  buyWorldLock,
+  WORLD_LOCK_ID,
   approachSpot,
   blockReachOf,
   bonusesOf,
@@ -160,7 +162,8 @@ export const blocksFarmApi = {
   },
 
   async buyBlocks(h: LocalGameAPI, blockId: string, qty: number): Promise<GainList | null> {
-    const next = buyBlocks(h.state, blockId, qty, h.now());
+    // OWN WORLDS: one spare lock at most, whatever `qty` says (worlds.ts buyWorldLock).
+    const next = blockId === WORLD_LOCK_ID ? buyWorldLock(h.state, h.now(), h.worldsOn()) : buyBlocks(h.state, blockId, qty, h.now());
     return next ? h.commitGains(next) : null;
   },
 

@@ -71,7 +71,7 @@ export const eventsApi = {
   },
 
   async lightMidwinterLantern(h: LocalGameAPI, index: number): Promise<{ ok: true; lit: number } | { ok: false; problem: LanternProblem | 'outside' }> {
-    if (!h.inRealm) return { ok: false, problem: 'outside' };
+    if (!h.inRealm || h.worldId !== 0) return { ok: false, problem: 'outside' }; // the lanterns hang on the home land
     const r = lightMidwinterLantern(h.state, index, h.now(), forced(h), feetCell(realmApi.body(h)));
     if (!r.ok) return r;
     h.commit(r.state);

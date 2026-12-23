@@ -72,7 +72,7 @@ const cellIsWater = (g: RealmGrid, key: string): boolean => {
   return c !== null && getCell(g, c.x, c.y, c.z) === R_WATER;
 };
 
-const viewOf = (h: LocalGameAPI, body: WaterBody, cond?: FishConditions): WaterBodyView => waterBodyView(body, stockedIn(h.state.realm, body), cond);
+const viewOf = (h: LocalGameAPI, body: WaterBody, cond?: FishConditions): WaterBodyView => waterBodyView(body, stockedIn(h.land.realm, body), cond);
 
 /**
  * WA4: the conditions of a cast into `body` now: the biome of its banks (standing trees count; Midwinter makes soil banks snowy), the
@@ -83,7 +83,7 @@ function conditionsOf(h: LocalGameAPI, g: RealmGrid, body: WaterBody): FishCondi
   const tz = -new Date(now).getTimezoneOffset();
   const hour = localHourOf(now, tz);
   const winter = seasonLookAt(now, h.seasonForce) !== null;
-  const trees = realmTrees(h.state.realm, g, now).filter((t) => t.stage === 'grown' || t.stage === 'young');
+  const trees = realmTrees(h.land.realm, g, now).filter((t) => t.stage === 'grown' || t.stage === 'young');
   const weather = lifeFlags().sky ? skyAt(hour, localDayKey(now, tz), g.seed, { season: winter ? 'midwinter' : null }).weather : 'clear';
   return { biome: waterBiomeOf(g, body.surface, trees, winter), weather, hour };
 }
@@ -100,7 +100,7 @@ export const realmWaterApi = {
   async realmFill(h: LocalGameAPI, cell: RealmCell): Promise<RealmWaterResult> {
     if (!h.inRealm) return { kind: 'refused', problem: 'outside' };
     const g = realmApi.grid(h);
-    const res = fillBucket(h.state, g, cell, realmApi.body(h), h.now());
+    const res = fillBucket(h.land, g, cell, realmApi.body(h), h.now());
     if (!res.ok) {
       if (res.problem === 'reach') {
         const r = realmApi.walkCloser(h, waterTopAt(g, cell) ?? cell);
@@ -109,14 +109,14 @@ export const realmWaterApi = {
       return { kind: 'refused', problem: res.problem };
     }
     realmApi.commitRealm(h, res.state);
-    return { kind: 'filled', cell: res.cell, natural: res.natural, bucket: bucketOf(h.state).water, changed: res.natural ? [] : changedChunks(res.cell), ...(res.ok && res.puddle ? { puddle: true as const } : {}) };
+    return { kind: 'filled', cell: res.cell, natural: res.natural, bucket: bucketOf(h.land).water, changed: res.natural ? [] : changedChunks(res.cell), ...(res.ok && res.puddle ? { puddle: true as const } : {}) };
   },
 
   async realmBucket(h: LocalGameAPI, face: Face): Promise<RealmWaterResult> {
     if (!h.inRealm) return { kind: 'refused', problem: 'outside' };
     const g = realmApi.grid(h);
     const cell = realmWaterApi.pourCell(h, face);
-    const res = pourBucket(h.state, g, cell, realmApi.body(h), h.now());
+    const res = pourBucket(h.land, g, cell, realmApi.body(h), h.now());
     if (!res.ok) {
       if (res.problem === 'reach') {
         const r = realmApi.walkCloser(h, cell);
@@ -124,29 +124,30 @@ export const realmWaterApi = {
       }
       return { kind: 'refused', problem: res.problem };
     }
+    if (realmApi.tooFull(h, res.state)) return { kind: 'refused', problem: 'world_full' };
     realmApi.commitRealm(h, res.state);
-    const body = waterBodyAt(h.state.realm, g, res.cell);
+    const body = waterBodyAt(h.land.realm, g, res.cell);
     // WG8b: the first made pond that fishes earns its renown once.
-    const won = body && !body.natural && fishable(body) ? awardPondRenown(h.state, { madePondFishes: true }, h.now()) : null;
+    const won = body && !body.natural && fishable(body) ? awardPondRenown(h.land, { madePondFishes: true }, h.now()) : null;
     if (won?.gain) h.commit(won.state);
-    return { kind: 'poured', cell: res.cell, bucket: bucketOf(h.state).water, changed: changedChunks(res.cell), body: viewOf(h, body!), ...(won?.gain ? { renown: won.gain } : {}) };
+    return { kind: 'poured', cell: res.cell, bucket: bucketOf(h.land).water, changed: changedChunks(res.cell), body: viewOf(h, body!), ...(won?.gain ? { renown: won.gain } : {}) };
   },
 
   async getRealmBucket(h: LocalGameAPI): Promise<{ owned: boolean; water: number }> {
-    return bucketOf(h.state);
+    return bucketOf(h.land);
   },
 
   async getRealmWater(h: LocalGameAPI, cell: RealmCell): Promise<WaterBodyView | null> {
     const g = realmApi.grid(h);
     const top = waterTopAt(g, cell);
-    const body = top ? waterBodyAt(h.state.realm, g, top) : null;
+    const body = top ? waterBodyAt(h.land.realm, g, top) : null;
     return body ? viewOf(h, body) : null;
   },
 
   /** A session for a cast from where the avatar stands (null when no fishable body is in cast reach). Sets the "caught at home" flag. */
   sessionHere(h: LocalGameAPI, bait?: FishBait): FishSession | null {
     const g = realmApi.grid(h);
-    const body = castBodyNear(h.state.realm, g, realmApi.body(h));
+    const body = castBodyNear(h.land.realm, g, realmApi.body(h));
     if (!body || !fishable(body)) return null;
     return realmWaterApi.bodySession(h, body, bait);
   },
@@ -159,15 +160,15 @@ export const realmWaterApi = {
     const tier = waterTierOf(factsOf(body));
     if (bait && tier && !baitFitsRanks(bait.family, tier.ranks)) bait = undefined;
     const cond = conditionsOf(h, realmApi.grid(h), body);
-    const s = newBodySession({ ...factsOf(body), region: body.region }, h.rng, h.state.player.gear, bonusesOf(h.state.player), stockedIn(h.state.realm, body), bait ? baitPool(bait.family) : undefined, cond);
+    const s = newBodySession({ ...factsOf(body), region: body.region }, h.rng, h.land.player.gear, bonusesOf(h.land.player), stockedIn(h.land.realm, body), bait ? baitPool(bait.family) : undefined, cond);
     if (!s) return null;
     if (bait) {
-      const paid = applyChange(h.state, { reason: 'fish', materials: { [bait.dish]: -1 } as Partial<Record<MaterialId, number>>, note: `bait ${bait.dish}` }, h.now());
+      const paid = applyChange(h.land, { reason: 'fish', materials: { [bait.dish]: -1 } as Partial<Record<MaterialId, number>>, note: `bait ${bait.dish}` }, h.now());
       if (!paid) return null;
       h.commit(paid);
     }
     homeCast.set(h, !body.natural);
-    return castFishChest(s, h.fishChestMemo, 'realm', h.state.player.seen, h.rng); // SURPRISE LADDER V5 (fishChest.ts)
+    return castFishChest(s, h.fishChestMemo, 'realm', h.land.player.seen, h.rng); // SURPRISE LADDER V5 (fishChest.ts)
   },
 
   /** True when the running (or just finished) cast went into a made body. */
@@ -177,13 +178,13 @@ export const realmWaterApi = {
 
   async realmFish(h: LocalGameAPI, cell: RealmCell, bait?: FishBait): Promise<RealmFishResult> {
     if (!h.inRealm) return { kind: 'refused', problem: 'outside' };
-    if (toolProblem(h.state.player, 'rod')) return { kind: 'refused', problem: 'no_rod' }; // TOOLS 21 DEC (toolNeed.ts)
+    if (toolProblem(h.land.player, 'rod')) return { kind: 'refused', problem: 'no_rod' }; // TOOLS 21 DEC (toolNeed.ts)
     const g = realmApi.grid(h);
     const top = waterTopAt(g, cell);
-    const body = top ? waterBodyAt(h.state.realm, g, top) : null;
+    const body = top ? waterBodyAt(h.land.realm, g, top) : null;
     if (!top || !body) return { kind: 'refused', problem: 'no_water' };
     if (!fishable(body)) return { kind: 'refused', problem: 'too_small' };
-    const here = castBodyNear(h.state.realm, g, realmApi.body(h));
+    const here = castBodyNear(h.land.realm, g, realmApi.body(h));
     if (here && here.cells.has(`${top.x},${top.y},${top.z}`)) {
       if (h.fish && h.fish.phase !== 'done') return { kind: 'cast', session: structuredClone(h.fish), water: viewOf(h, body, conditionsOf(h, g, body)), bobber: top };
       if (!fishRecastReady(h.fishEarlyAt, h.now())) return { kind: 'refused', problem: 'cooldown' };
@@ -206,14 +207,14 @@ export const realmWaterApi = {
   async getPondStock(h: LocalGameAPI): Promise<PondStockView | null> {
     if (!h.inRealm) return null;
     const g = realmApi.grid(h);
-    const body = castBodyNear(h.state.realm, g, realmApi.body(h));
+    const body = castBodyNear(h.land.realm, g, realmApi.body(h));
     if (!body || !fishable(body)) return null;
-    return pondStockView(h.state, body, (k) => cellIsWater(g, k));
+    return pondStockView(h.land, body, (k) => cellIsWater(g, k));
   },
 
   /** WG8: every pond that holds stocked fish: surface columns + kinds (one entry per body; adrift entries have no pond and are left out). */
   async getStockedPonds(h: LocalGameAPI): Promise<StockedPond[]> {
-    const stock = h.state.realm.pondStock;
+    const stock = h.land.realm.pondStock;
     if (!stock || Object.keys(stock).length === 0) return [];
     const g = realmApi.grid(h);
     const out: StockedPond[] = [];
@@ -221,10 +222,10 @@ export const realmWaterApi = {
     for (const key of Object.keys(stock)) {
       const c = parseRealmKey(key);
       if (!c || seen.has(key) || !cellIsWater(g, key)) continue;
-      const body = waterBodyAt(h.state.realm, g, c);
+      const body = waterBodyAt(h.land.realm, g, c);
       if (!body) continue;
       for (const k of body.cells) seen.add(k);
-      out.push({ columns: body.surface.map((s) => ({ ...s })), kinds: stockedIn(h.state.realm, body) });
+      out.push({ columns: body.surface.map((s) => ({ ...s })), kinds: stockedIn(h.land.realm, body) });
     }
     return out;
   },
@@ -233,24 +234,24 @@ export const realmWaterApi = {
   async realmStock(h: LocalGameAPI, fish: string): Promise<RealmStockResult> {
     if (!h.inRealm) return { kind: 'refused', problem: 'outside' };
     const g = realmApi.grid(h);
-    const body = castBodyNear(h.state.realm, g, realmApi.body(h));
+    const body = castBodyNear(h.land.realm, g, realmApi.body(h));
     if (!body) return { kind: 'refused', problem: 'no_water' };
-    const res = stockFish(h.state, body, fish, h.now());
+    const res = stockFish(h.land, body, fish, h.now());
     if (!res.ok) return { kind: 'refused', problem: res.problem };
     // WG8b: the first stocked kind and a pond of POND_RENOWN_KINDS kinds earn their renown once.
     const won = awardPondRenown(res.state, { stockedKinds: res.kinds.length }, h.now());
     realmApi.commitRealm(h, won.state);
-    return { kind: 'ok', fish, stocked: true, view: pondStockView(h.state, body, (k) => cellIsWater(g, k)), ...(won.gain ? { renown: won.gain } : {}) };
+    return { kind: 'ok', fish, stocked: true, view: pondStockView(h.land, body, (k) => cellIsWater(g, k)), ...(won.gain ? { renown: won.gain } : {}) };
   },
 
   async realmUnstock(h: LocalGameAPI, fish: string, adrift = false): Promise<RealmStockResult> {
     if (!h.inRealm) return { kind: 'refused', problem: 'outside' };
     const g = realmApi.grid(h);
-    const body = castBodyNear(h.state.realm, g, realmApi.body(h));
+    const body = castBodyNear(h.land.realm, g, realmApi.body(h));
     if (!adrift && !body) return { kind: 'refused', problem: 'no_water' };
-    const res = unstockFish(h.state, adrift ? null : body, fish, h.now(), (k) => cellIsWater(g, k));
+    const res = unstockFish(h.land, adrift ? null : body, fish, h.now(), (k) => cellIsWater(g, k));
     if (!res.ok) return { kind: 'refused', problem: res.problem };
     realmApi.commitRealm(h, res.state);
-    return { kind: 'ok', fish, stocked: false, view: body ? pondStockView(h.state, body, (k) => cellIsWater(g, k)) : null };
+    return { kind: 'ok', fish, stocked: false, view: body ? pondStockView(h.land, body, (k) => cellIsWater(g, k)) : null };
   },
 };

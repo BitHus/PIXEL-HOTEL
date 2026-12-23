@@ -4,6 +4,7 @@
 // A plot protects its whole column (any y): realmPlaceProblem and hitRealmBlock answer 'protected'. Blocks a trial player already put inside a
 // footprint stay until P (then they go to the bag). Sizes: config/realm.ts REALM_TAVERN_PLOT / REALM_SHAFT_PLOT / REALM_POND_PLOT (PROPOSAL).
 import { REALM_PLOT_POOL_GAP, REALM_POND_PLOT, REALM_POND_RIM, REALM_SHAFT_PLOT, REALM_TAVERN_PLOT } from '../config/realm.ts';
+import { REALM_GEN_WORLD, REALM_WORLD_SIZE } from '../config/worlds.ts';
 import { world2 } from './gen2/world.ts';
 import { realmWindow } from './grid.ts';
 import { platePlots } from './plate.ts';
@@ -53,6 +54,12 @@ export function tavernPlot(land: PlotLand): TavernPlots {
   }
   // GEN 3 (plate.ts): the tavern on the north edge of the start window; no shaft house, no seeded pond (empty plots at the doorstep).
   if (land.gen === 3) return platePlots();
+  // OWN WORLDS (gen 4): no tavern, shaft house or pond of the game: empty plots at the middle (the spawn).
+  if (land.gen === REALM_GEN_WORLD) {
+    const m = REALM_WORLD_SIZE / 2;
+    const none = { x0: m, z0: m, w: 0, d: 0 };
+    return { tavern: { ...none }, door: { x: m, z: m }, shaft: { ...none }, pond: { ...none } };
+  }
   const win = realmWindow(land.size);
   const cx = win.x0 + Math.floor(land.size / 2);
   const cz = win.z0 + Math.floor(land.size / 2);
@@ -85,7 +92,7 @@ export function inWilds(land: PlotLand, x: number, z: number): boolean {
 /** The protected plot holding the column (x, z), or null: its name is for the 'protected' toast. */
 export function protectedPlot(land: PlotLand, x: number, z: number): ProtectedPlotName | null {
   // Gen 2 keeps its original plot coordinates for seeded terrain and existing saves.
-  if (land.gen === 2) return null;
+  if (land.gen === 2 || land.gen === REALM_GEN_WORLD) return null;
   const p = tavernPlot(land);
   if (inPlot(p.tavern, x, z)) return 'tavern';
   if (inPlot(p.shaft, x, z)) return 'shaft';

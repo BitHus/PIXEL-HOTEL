@@ -24,6 +24,7 @@ import { addFoodStash } from './stashMigration.ts';
 import { backfillRenown } from './renown.ts';
 import { hasHomeRooms, repairState } from './saveRepair.ts';
 import { newRealm, realmSeedFrom } from './realm/state.ts';
+import { emptyWorlds } from './realm/worldState.ts';
 import type { LedgerReason, LootRef, Player } from './types.ts';
 import type { GameState } from './gameState.ts';
 import { REALM_GEN } from './config/realm.ts';
@@ -507,6 +508,9 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // 71 -> 72 (WHAT YOU WEAR AND HOLD, 23 Dec): Player.equipped (hand, armor on / shown, Keep my look, kits) and the free basic_sword; an
   // older character gets every basic tool it lacks (toolNeed.ts migrateEquipped). Replaces the date rule on load (TOOLS_RELEASE_AT).
   71: (state) => (isObject(state) && isObject(state.player) ? migrateEquipped(state as unknown as GameState) : state),
+  // 72 -> 73 (OWN WORLDS, 23 Dec): GameState.worlds, empty (worlds.ts). The home land stays GameState.realm, untouched. One block (world_lock,
+  // no seed): an older build would drop it and the worlds (OLD CLIENT GUARD, saveIds.test.ts).
+  72: (state) => (isObject(state) && state.worlds === undefined ? { ...state, worlds: emptyWorlds() } : state),
   // 45 -> 46 (ROOM DROPS, owner 30 Nov): rooms keep ground items (Room.drops, roomDrops.ts). Every room starts with none.
   45: (state) => {
     if (!isObject(state) || !Array.isArray(state.rooms)) return state;
@@ -785,6 +789,7 @@ export function isGameState(x: unknown): x is GameState {
   if (!isObject(t) || !isInt(t.roomId) || !isObject(t.menu) || !Array.isArray(t.guests) || !Array.isArray(t.mess) || !Array.isArray(t.brews) || !Array.isArray(t.cooks) || !Array.isArray(t.taps) || !Array.isArray(t.casks) || !Array.isArray(t.serveQueue) || !isInt(t.nextGuestId)) return false;
   const realm = x.realm;
   if (!isObject(realm) || !isInt(realm.seed) || !Array.isArray(realm.palette) || !isObject(realm.chunks) || !isObject(realm.plants) || !Array.isArray(realm.drops)) return false;
+  if (realm.gen === 4 || !isObject(x.worlds) || !Array.isArray(x.worlds.kept) || !isInt(x.worlds.nextId) || !isInt(x.worlds.sought) || !(x.worlds.wild === null || isObject(x.worlds.wild))) return false;
   if (x.run !== null && !(isObject(x.run) && isObject(x.run.map) && isObject(x.run.player) && Array.isArray(x.run.enemies))) return false;
   return isInt(x.nextUid) && Array.isArray(x.ledger);
 }

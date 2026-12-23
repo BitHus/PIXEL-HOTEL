@@ -120,7 +120,8 @@ describe('the Book (step 9e)', () => {
     expect(BOOK_TABS).toEqual(['materials', 'blocks', 'furniture', 'food', 'fish', 'enemies', 'splice']);
     const keys = BOOK_TABS.flatMap((t) => bookEntries(t).map((e) => e.key));
     expect(new Set(keys).size).toBe(keys.length);
-    for (const m of MATERIAL_TYPES.filter((x) => !isFamilyBlock(x.id) && !isFamilySeed(x.id) && !isWildFindId(x.id) && !isJewelBlock(x.id))) expect(keys).toContain(m.id); // RB3: jewels (RB7: and the Sevenfold) have their own page // SPLICE TREE S1: its blocks wait for their own tab (S2); BIG-LAND-4: the wild finds are in the Land tab
+    for (const m of MATERIAL_TYPES.filter((x) => !isFamilyBlock(x.id) && !isFamilySeed(x.id) && !isWildFindId(x.id) && !isJewelBlock(x.id) && x.id !== 'world_lock')) expect(keys).toContain(m.id); // RB3: jewels (RB7: and the Sevenfold) have their own page // SPLICE TREE S1: its blocks wait for their own tab (S2); BIG-LAND-4: the wild finds are in the Land tab
+    expect(keys).not.toContain('world_lock'); // OWN WORLDS: a tool for keeping a world, no collectible (percentages do not move)
     for (const m of MATERIAL_TYPES.filter((x) => isWildFindId(x.id))) expect(keys).not.toContain(m.id);
     for (const m of MATERIAL_TYPES.filter((x) => isFamilyBlock(x.id) || isFamilySeed(x.id))) expect(keys).not.toContain(m.id);
     for (const f of FURNITURE_TYPES.filter((x) => !['round_table', 'counter', 'counter_ext'].includes(x.id) && !isGoldPiece(x.id) && !isTrophy(x.id) && !isKeepsake(x.id))) expect(keys).toContain(f.id); // the retired round table, the old bar pieces, the gold pieces (money), the trophies (TP1) and the regulars' keepsakes (RG2) are not in the Book

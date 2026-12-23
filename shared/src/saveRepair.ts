@@ -9,10 +9,16 @@ import { FURNITURE_TYPES } from './furniture.ts';
 import { isSeedId } from './materials.ts';
 import { isTreeKindId } from './treeData.ts';
 import { REALM_CHUNK, REALM_GEN, REALM_H } from './config/realm.ts';
-import { chunksOf, decodeChunk } from './realm/codec.ts';
-import { basePaletteOf } from './realm/grid.ts';
+import { REALM_GEN_WORLD, WORLD_LOCK_ID, WORLD_NAME_MAX } from './config/worlds.ts';
+import { chunksOf, decodeChunk, decodeRealm } from './realm/codec.ts';
+import { basePaletteOf, inside, kindOf, type RealmCell } from './realm/grid.ts';
 import { compactRealmPalette } from './realm/paletteCompact.ts';
-import { newRealm, realmSeedFrom } from './realm/state.ts';
+import { writeRealmCell } from './realm/place.ts';
+import { newRealm, realmSeedFrom, type RealmState } from './realm/state.ts';
+import { emptyWorlds } from './realm/worldState.ts';
+
+/** The generators a home land may have: an own world's (REALM_GEN_WORLD) never stands in its place. */
+const HOME_GENS: readonly number[] = [1, 2];
 
 type Obj = Record<string, unknown>;
 const isObj = (x: unknown): x is Obj => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -70,6 +76,9 @@ export function repairState(state: unknown, layers: boolean): { state: unknown; 
     const realm = repairRealm(next.realm, next.player);
     if (realm.dropped > 0 || realm.realm !== next.realm) next.realm = realm.realm;
     dropped += realm.dropped;
+    const worlds = repairWorlds(next.worlds);
+    if (worlds.dropped > 0 || worlds.worlds !== next.worlds) next.worlds = worlds.worlds;
+    dropped += worlds.dropped;
   }
   return { state: next, dropped };
 }
@@ -136,24 +145,92 @@ function repairLayers(room: Obj, count: (n: number) => void): Obj {
 }
 
 /**
+ * OWN WORLDS (SAVE 73): every world is checked on its own, so damage never reaches the home land or another world. A chunk that cannot be
+ * read goes back to the bare terrain and the rest of the world stays; the same for the world's other parts (repairRealm). A kept world
+ * always keeps its place, name and lock (laid again when its chunk was reset). Only an entry without an id or a land with a seed goes.
+ */
+function repairWorlds(worlds: unknown): { worlds: unknown; dropped: number } {
+  if (!isObj(worlds)) return { worlds: emptyWorlds(), dropped: 1 };
+  let dropped = 0;
+  const used = new Set<number>();
+  const fix = (w: unknown, kept: boolean): Obj | null => {
+    if (w === null && !kept) return null;
+    if (!isObj(w) || !Number.isInteger(w.id) || (w.id as number) < 1 || used.has(w.id as number) || !isObj(w.realm) || !Number.isInteger(w.realm.seed)) {
+      dropped++;
+      return null;
+    }
+    used.add(w.id as number);
+    let realm: Obj = w.realm;
+    let bad = 0;
+    if (isObj(realm.chunks) && Array.isArray(realm.palette)) {
+      const blank = new Uint8Array(REALM_CHUNK * REALM_H * REALM_CHUNK);
+      const { nx, nz } = chunksOf(REALM_GEN_WORLD);
+      const kinds = realm.palette.length;
+      const good = Object.entries(realm.chunks).filter(([key, diff]) => {
+        const [cx, cz] = key.split(',').map(Number) as [number, number];
+        if (typeof diff !== 'string' || !(cx >= 0 && cz >= 0 && cx < nx && cz < nz) || key !== `${cx},${cz}`) return false;
+        try {
+          decodeChunk(diff, blank, kinds);
+          return true;
+        } catch {
+          return false;
+        }
+      });
+      bad = Object.keys(realm.chunks).length - good.length;
+      if (bad > 0) realm = { ...realm, chunks: Object.fromEntries(good) };
+    }
+    const r = repairRealm(realm, null, [REALM_GEN_WORLD]);
+    let land = r.realm as RealmState;
+    bad += r.dropped;
+    dropped += bad;
+    const out: Obj = { ...w };
+    if (typeof w.foundAt !== 'number') out.foundAt = 0;
+    if (w.name !== undefined && (typeof w.name !== 'string' || w.name.length > WORLD_NAME_MAX)) delete out.name;
+    if (kept && typeof w.keptAt !== 'number') out.keptAt = out.foundAt;
+    if (!kept) {
+      delete out.keptAt;
+      delete out.lock;
+    }
+    const lock = out.lock;
+    if (bad > 0 && isObj(lock)) {
+      const g = decodeRealm(land);
+      const cell = lock as unknown as RealmCell;
+      if (inside(g, cell.x, cell.y, cell.z) && kindOf(g, cell.x, cell.y, cell.z) !== WORLD_LOCK_ID) land = writeRealmCell(land, g, cell, WORLD_LOCK_ID);
+    }
+    out.realm = land;
+    const same = (land as unknown) === w.realm && Object.keys(out).length === Object.keys(w).length && Object.keys(out).every((k) => out[k] === w[k]);
+    return same ? w : out;
+  };
+  const list = Array.isArray(worlds.kept) ? worlds.kept : [];
+  if (!Array.isArray(worlds.kept)) dropped++;
+  const kept = list.map((w) => fix(w, true)).filter((w) => w !== null);
+  const wild = fix(worlds.wild ?? null, false);
+  const count = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
+  const nextId = Math.max(count(worlds.nextId) ? worlds.nextId : 1, 1, ...[...used].map((id) => id + 1));
+  const sought = count(worlds.sought) ? worlds.sought : used.size;
+  if (Array.isArray(worlds.kept) && kept.length === list.length && kept.every((w, i) => w === list[i]) && wild === worlds.wild && nextId === worlds.nextId && sought === worlds.sought) return { worlds, dropped };
+  return { worlds: { ...worlds, wild, kept, nextId, sought }, dropped };
+}
+
+/**
  * REALM S2: a realm that cannot be read (wrong shape, a chunk the codec refuses, a palette that does not start with the base kinds) is
  * reset to a fresh one with the same seed (counted as 1 dropped); unknown plants and non-object drops are dropped one by one. A missing
  * realm (a damaged file) gets a fresh one from the player's id and name, also counted.
  */
-function repairRealm(realm: unknown, player: unknown): { realm: unknown; dropped: number } {
+function repairRealm(realm: unknown, player: unknown, gens: readonly number[] = HOME_GENS): { realm: unknown; dropped: number } {
   const p = isObj(player) ? player : {};
-  const fresh = (seed: number): unknown => newRealm(seed, undefined, REALM_GEN);
+  const fresh = (seed: number): unknown => newRealm(seed, undefined, gens === HOME_GENS ? REALM_GEN : gens[0]);
   if (!isObj(realm)) return { realm: fresh(realmSeedFrom(typeof p.id === 'number' ? p.id : 0, typeof p.name === 'string' ? p.name : '')), dropped: 1 };
   const seed = typeof realm.seed === 'number' && Number.isInteger(realm.seed) ? realm.seed >>> 0 : realmSeedFrom(typeof p.id === 'number' ? p.id : 0, typeof p.name === 'string' ? p.name : '');
   try {
     const palette = realm.palette;
     const ok =
-      (realm.gen === 1 || realm.gen === 2) &&
+      gens.includes(realm.gen as number) &&
       typeof realm.size === 'number' &&
       Array.isArray(palette) &&
       palette.length <= 256 &&
       palette.every((k) => typeof k === 'string') &&
-      basePaletteOf(realm.gen).every((k, i) => palette[i] === k) &&
+      basePaletteOf(realm.gen as number).every((k, i) => palette[i] === k) &&
       isObj(realm.chunks) &&
       Object.values(realm.chunks).every((c) => typeof c === 'string') &&
       isObj(realm.cracks) &&

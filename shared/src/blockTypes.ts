@@ -2,6 +2,7 @@
 // those). Blocks stack in the bag like materials (materials.ts adds them with group 'block').
 
 import blockData from '../data/blocks.json';
+import worldBlockData from '../data/worldBlocks.json';
 import jewelData from '../data/jewelBlocks.json';
 import { FAMILY_BLOCKS } from './blockFamilies.ts';
 import type { Icon } from './icons.ts';
@@ -59,6 +60,8 @@ export interface BlockType {
   crafted?: boolean;
   /** RB2 JEWEL BLOCKS (shared/src/jewels.ts): a jewel block, SET at the carpentry bench (crafted, no seed, never in a pack). */
   jewel?: boolean;
+  /** OWN WORLDS: true = bound to the player (the world lock): never dropped, given or traded. */
+  noDrop?: boolean;
   /** True = the block's seed never takes part in a splice. */
   noSplice?: boolean;
   /** STYLE 7: the block's SHAPE ('full' when absent). 'stairs' = a two-step half block, walked as a half step (shared/src/stairs.ts). */
@@ -94,7 +97,7 @@ export interface BlockCell {
 
 /** blocks.json (hand-written, never reordered), then the SPLICE TREE blocks (blockFamilies.ts, docs/PLAN-SPLICE-TREE.md), then the
  *  BIG-LAND-4 wild finds (wildFindTypes.ts; last, so no earlier block moves). */
-export const BLOCK_TYPES: BlockType[] = [...(blockData as BlockType[]), ...FAMILY_BLOCKS, ...WILD_FIND_BLOCKS, ...(jewelData as BlockType[])]; // RB2: the jewel blocks last (jewels.ts)
+export const BLOCK_TYPES: BlockType[] = [...(blockData as BlockType[]), ...FAMILY_BLOCKS, ...WILD_FIND_BLOCKS, ...(jewelData as BlockType[]), ...(worldBlockData as BlockType[])]; // RB2: the jewel blocks (jewels.ts), then the world lock (worlds.ts)
 
 const BY_ID = new Map(BLOCK_TYPES.map((b) => [b.id as string, b]));
 

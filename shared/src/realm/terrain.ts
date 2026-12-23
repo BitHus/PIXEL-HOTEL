@@ -18,6 +18,7 @@ import {
   REALM_POOL_R,
 } from '../config/realm.ts';
 import { cell2, ground2, world2 } from './gen2/world.ts';
+import { cell4, ground4 } from './gen4/world.ts';
 import { plateCell, plateChunk, plateGround, platePlots } from './plate.ts';
 import { getCell, isSolid, R_AIR, R_BEDROCK, R_DIRT, R_GRASS, R_LAVA, R_STONE, type RealmCell, type RealmGrid, topSolid } from './grid.ts';
 
@@ -84,7 +85,7 @@ function featuresOf(seed: number): Features {
 }
 
 function checkGen(gen: number): void {
-  if (gen !== 1 && gen !== 2 && gen !== 3) throw new Error(`unknown realm generator ${gen}`);
+  if (gen !== 1 && gen !== 2 && gen !== 3 && gen !== 4) throw new Error(`unknown realm generator ${gen}`);
 }
 
 function inPool(f: Features, x: number, z: number): boolean {
@@ -95,6 +96,7 @@ function inPool(f: Features, x: number, z: number): boolean {
 export function groundAt(gen: number, seed: number, x: number, z: number): number {
   checkGen(gen);
   if (gen === 2) return ground2(world2(seed), x, z);
+  if (gen === 4) return ground4(seed, x, z); // OWN WORLDS (gen4/)
   if (gen === 3) return plateGround(); // GEN 3: the plate (plate.ts)
   const f = featuresOf(seed);
   if (inPool(f, x, z)) return REALM_GROUND_Y - 1;
@@ -134,6 +136,7 @@ export function baseCell(gen: number, seed: number, x: number, y: number, z: num
   checkGen(gen);
   if (gen === 2) return cell2(world2(seed), x, y, z);
   if (gen === 3) return plateCell(x, y, z);
+  if (gen === 4) return cell4(seed, x, y, z);
   if (y < 0) return R_BEDROCK;
   if (x < 0 || z < 0 || x >= REALM_MAX || z >= REALM_MAX || y >= REALM_H) return R_AIR;
   const f = featuresOf(seed);
@@ -149,6 +152,10 @@ export function makeBaseChunk(gen: number, seed: number, cx: number, cz: number)
   if (gen === 2) {
     const w = world2(seed);
     for (let y = 0; y < REALM_H; y++) for (let lz = 0; lz < C; lz++) for (let lx = 0; lx < C; lx++) out[(y * C + lz) * C + lx] = cell2(w, cx * C + lx, y, cz * C + lz);
+    return out;
+  }
+  if (gen === 4) {
+    for (let y = 0; y < REALM_H; y++) for (let lz = 0; lz < C; lz++) for (let lx = 0; lx < C; lx++) out[(y * C + lz) * C + lx] = cell4(seed, cx * C + lx, y, cz * C + lz);
     return out;
   }
   const f = featuresOf(seed);

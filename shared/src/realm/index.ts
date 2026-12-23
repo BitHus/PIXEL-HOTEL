@@ -11,6 +11,8 @@ export * from './jump.ts';
 // S2 = the saved realm (state), kinds, place, punch, plants, drops.
 export * from './state.ts';
 export * from './kinds.ts';
+// OWN WORLDS: the saved worlds and the lens the rules see them through (the rules: ../worlds.ts).
+export * from './worldState.ts';
 export * from './place.ts';
 // W-B7 DC16 = take the last placed line back.
 export * from './undo.ts';
@@ -36,6 +38,7 @@ export * from './pondFish.ts';
 export * from './trees.ts';
 export * from './gen2/land.ts';
 export { type Piece, world2 } from './gen2/world.ts'; // WARM LAND 23 DEC: the client's welcome plan reads where the seed's trees and pieces are
+export * from './gen4/world.ts'; // OWN WORLDS: gen 4 (the kinds, the terrain)
 // LW9 = the road data of a gen 2 island (path map, door, claim, sites) for the client's road life.
 export * from './road.ts';
 // WG4 + WG5 = water blocks (basin rule, bucket) and fishing any water.

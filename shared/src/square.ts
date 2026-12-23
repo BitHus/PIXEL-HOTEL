@@ -9,6 +9,8 @@ import stallData from '../data/stalls.json';
 import { getBlockType } from './blockTypes.ts';
 import { getClothing, hatCatalogPrice, HATS } from './clothing.ts';
 import { BUILD_CELL, SQUARE_ARRIVAL_CELLS, SQUARE_FIXED_MAX, SQUARE_FRONT_TABLE, SQUARE_H, SQUARE_OPEN_SLICE, SQUARE_ROOM_ID, SQUARE_W } from './config.ts';
+import { WORLD_LOCK_ID, WORLDS_ENABLED } from './config/worlds.ts';
+import { worldLockProblem } from './worlds.ts';
 import { blockPrice, catalogBlocks, catalogPrice, catalogTypes } from './economy.ts';
 import { seedsForSale } from './farm.ts';
 import { getFurnitureType, poseAtCell, roomBlockers, type FurnitureLookup } from './furniture.ts';
@@ -437,7 +439,7 @@ function allOfKind(kind: GoodsKind): string[] {
     case 'furniture':
       return catalogTypes().map((t) => t.id);
     case 'blocks':
-      return catalogBlocks().map((b) => b.id);
+      return [...catalogBlocks().map((b) => b.id), ...(WORLDS_ENABLED ? [WORLD_LOCK_ID] : [])]; // OWN WORLDS: the lock is no catalog block (worlds.ts buyWorldLock)
     case 'styles':
       return STYLE_TYPES.filter((s) => s.inCatalog).map((s) => styleKeyOf(s.kind, s.id));
     case 'hats':
@@ -541,7 +543,8 @@ function ownedOf(state: GameState, kind: GoodsKind, id: string): { owned: number
     case 'furniture':
       return { owned: state.items.filter((i) => i.roomId === null && i.typeId === id).length, have: false };
     case 'blocks':
-      return { owned: p.materials[id as keyof typeof p.materials] ?? 0, have: false };
+      // The world lock: one spare at most, none when every place for a kept world is taken.
+      return { owned: p.materials[id as keyof typeof p.materials] ?? 0, have: id === WORLD_LOCK_ID && ['spare', 'kept_max'].includes(worldLockProblem(state, true) ?? '') };
     case 'styles': {
       const have = p.unlockedStyles.includes(id);
       return { owned: have ? 1 : 0, have };

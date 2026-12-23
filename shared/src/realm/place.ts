@@ -5,6 +5,7 @@ import { isBlockId } from '../blockTypes.ts';
 import { blockReachOf, bonusesOf } from '../skillRules.ts';
 import { BLOCK_REACH } from '../config/blocks.ts';
 import { REALM_CHUNK } from '../config/realm.ts';
+import { WORLD_LOCK_ID } from '../config/worlds.ts';
 import type { GameState } from '../gameState.ts';
 import { applyChange } from '../ledger.ts';
 import type { Player } from '../types.ts';
@@ -75,6 +76,11 @@ export type RealmProblem =
   | 'no_bucket' // forge a bucket first
   | 'bucket_empty' // fill the bucket at any water first
   | 'bucket_full' // pour it out first
+  // OWN WORLDS (worlds.ts)
+  | 'lock_home' // the world lock does nothing on the home land: it is always yours
+  | 'lock_there' // this world has its lock already, and a lock never comes loose
+  | 'kept_max' // WORLDS_KEPT_MAX worlds are locked already
+  | 'world_full' // this world holds as much as the save can keep (WORLD_CHARS_MAX)
   | 'too_small'; // WG5: under REALM_FISH_MIN_SURFACE surface columns: "Too small to hold fish"
 
 /** The realm's side-reach bonus from skills (Long arms): blockReachOf over BLOCK_REACH. */
@@ -145,6 +151,7 @@ export type RealmPlaceResult = { ok: true; state: GameState; cell: RealmCell; ki
  */
 export function placeRealmBlock(state: GameState, g: RealmGrid, face: Face, blockId: string, at: number, body: RealmBody | null, facing?: number): RealmPlaceResult {
   if (!isBlockId(blockId)) return { ok: false, problem: 'unknown' };
+  if (blockId === WORLD_LOCK_ID) return { ok: false, problem: 'lock_home' }; // only worlds.ts lockWorld places it
   if ((state.player.materials[blockId] ?? 0) < 1) return { ok: false, problem: 'empty' };
   const cell = placeCellOf(face);
   const problem = realmPlaceProblem(state.realm, g, cell, body, realmReachBonus(state.player));

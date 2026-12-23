@@ -2,6 +2,7 @@
 // it still holds the placed block ("<id>" or a stair "<id>@n") and no plant stands on it; anything else is skipped. One ledger entry
 // ('block_return'), no gems, no drops.
 import type { UndoCell } from '../blockUndo.ts';
+import { WORLD_LOCK_ID } from '../config/worlds.ts';
 import type { GameState } from '../gameState.ts';
 import { applyChange } from '../ledger.ts';
 import { kindOf, type RealmGrid } from './grid.ts';
@@ -16,6 +17,7 @@ export interface UndoRealmResult {
 }
 
 export function undoRealmLine(state: GameState, g: RealmGrid, cells: readonly UndoCell[], blockId: string, at: number): UndoRealmResult {
+  if (blockId === WORLD_LOCK_ID) return { state, returned: 0, skipped: cells.length, changed: [] }; // a world's lock never comes loose
   let realm = state.realm;
   let returned = 0;
   let skipped = 0;

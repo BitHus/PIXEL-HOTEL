@@ -25,6 +25,7 @@ const KNOWN_IDS_AT: Record<number, string> = {
   70: '919:e4d8ce9a', // R22-PLACE THE WOODLAND: a shape bump (GameState.woods), no new ids
   71: '920:706218cb', // + THE TAVERN LOOP: 1 furniture type (food_counter)
   72: '920:706218cb', // WHAT YOU WEAR AND HOLD: a shape bump (Player.equipped), no new repair ids (basic_sword is gear: repair never drops gear)
+  73: '921:da5249ee', // + OWN WORLDS: 1 block (world_lock), no seed; and GameState.worlds
 };
 /** Bumps for a changed GameState shape only: these repeat the id list of the version before them. */
 const SHAPE_ONLY = [70, 72];

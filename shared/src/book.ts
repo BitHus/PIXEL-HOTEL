@@ -17,6 +17,7 @@ import { applyChange } from './ledger.ts';
 import { RECIPES } from './crafting.ts';
 import { getCatchType, isCatchId, CATCH_TYPES } from './fish.ts';
 import { whenLabel } from './fishWhen.ts';
+import { WORLD_LOCK_ID } from './config/worlds.ts';
 import { ENEMY_TABLES, LOOT_TABLES, getLootTable, type EnemyTableId } from './dungeon/loot.ts';
 import { BLOCK_TYPES } from './blockTypes.ts';
 /** RB3: the jewel block ids (blocks.json `jewel`), kept off the Blocks tab. */
@@ -129,6 +130,7 @@ export function sourceOf(id: string): string {
     const bt = BLOCK_TYPES.find((b) => b.id === id);
     if (bt?.inCatalog) parts.push('Catalog');
     if (isWildFindId(id)) parts.push('Found growing on your land');
+    else if (id === WORLD_LOCK_ID) parts.push('Chip & Chisel');
     else if (!bt?.crafted) parts.push('Punching blocks');
   }
   const furniture = FURNITURE_TYPES.find((f) => f.id === id);
@@ -203,7 +205,7 @@ function buildBookEntries(tab: BookTab): BookEntry[] {
   // SPLICE TREE S1: the tree's blocks and seeds stay out of the old tabs, so their percentages and paid rewards never move (their own tab: S2).
   // BIG-LAND-4: the wild finds live in the Land tab (bookLand.ts), so the Blocks tab's percent and paid rewards never move either.
   // RB3: the jewel blocks have their own Jewels page (bookPanel 'jewels', jewels.ts jewelBook), so the Blocks tab's percent never moves.
-  return MATERIAL_TYPES.filter((m) => !isFamilyBlock(m.id) && !isFamilySeed(m.id) && !isWildFindId(m.id) && !JEWEL_BLOCKS.has(m.id)).filter((m) => (tab === 'materials' ? m.group === 'material' : tab === 'blocks' ? m.group === 'block' : tab === 'food' && ['seed', 'crop', 'food', 'drink'].includes(m.group))).map((m) => ({ key: m.id, id: m.id, kind: 'material' as const, name: m.name, rank: m.rank, source: sourceOf(m.id) }));
+  return MATERIAL_TYPES.filter((m) => !isFamilyBlock(m.id) && !isFamilySeed(m.id) && !isWildFindId(m.id) && !JEWEL_BLOCKS.has(m.id) && m.id !== WORLD_LOCK_ID).filter((m) => (tab === 'materials' ? m.group === 'material' : tab === 'blocks' ? m.group === 'block' : tab === 'food' && ['seed', 'crop', 'food', 'drink'].includes(m.group))).map((m) => ({ key: m.id, id: m.id, kind: 'material' as const, name: m.name, rank: m.rank, source: sourceOf(m.id) }));
 }
 
 /** Is this entry found (the Splice tab: a pool seed when ever owned, a recipe when its pair was spliced)? */
