@@ -39,6 +39,7 @@ import { hallOn } from '../castle/hallFlag.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import { lakeName, parkOn } from '../square/parkFlag.ts';
 import { stageOpen } from './stageStore.ts';
+import { levelLock } from './lockText.ts';
 import { TRAVEL_ROOMS_EVENT } from './travelTabs.ts';
 import { worldsPanel } from '../square/worldsRoute.ts';
 
@@ -212,7 +213,7 @@ export function setupPlaces3d(h: Places3dHooks) {
   }
 
   async function offerCellar(level: number): Promise<void> {
-    if (level < CELLAR_UNLOCK_LEVEL) return toast(`No cellar yet: level ${CELLAR_UNLOCK_LEVEL}, then ${CELLAR_BUILD_COST} ${moneyWords()}.`);
+    if (level < CELLAR_UNLOCK_LEVEL) return toast(`The cellar: ${levelLock(level, CELLAR_UNLOCK_LEVEL).locked}`);
     const detail = `There is no cellar behind this door yet. Build one: a cool room under the tavern with a keg rack, where mugs you leave ripen and sell for more, and a dark bed where mushrooms grow. Up to ${CELLAR_RACK_MAX_BY_LEVEL[0]} racks at first.`;
     if (!(await confirmBuy(h.ui, { name: 'The cellar', detail, price: CELLAR_BUILD_COST, yes: 'Build', gold: h.gold() }))) return;
     const built = await api.buildCellar();

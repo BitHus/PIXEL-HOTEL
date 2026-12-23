@@ -6,10 +6,11 @@
 // shift is done (three guests served and nobody at a table), and at most one card shows per STAGE_CARD_GAP_MS (A3, shared/src/staging.ts stageCardNow; the last Got it = device storage).
 // The cards already shown are device storage (no save change); a fresh staged game (nothing open yet) starts the list again.
 import './staging3d.css';
-import { parseStageSeen, PLACE_STAGES, servedTotal, stageCardNow, stageCardsDue, stageStep, type GameAPI, type Guest, type StageId } from '@pixel-hotel/shared';
+import { parseStageSeen, PLACE_STAGES, servedTotal, stageCardNow, stageCardsDue, stageStep, type GameAPI, type Guest, type StageId, type StageView } from '@pixel-hotel/shared';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { el } from '../../ui/dom.ts';
-import { setStageView, stageOpen } from './stageStore.ts';
+import { setStageView, stageLockLine, stageOpen } from './stageStore.ts';
+import { type LockProgress } from './lockText.ts';
 import { GUIDE_EVENT, type GuideEventDetail } from './guideEvents3d.ts';
 
 export const STAGE_SEEN_KEY = 'pixel-hotel.stage-seen';
@@ -151,6 +152,21 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
     if (guestBusy && showing !== null) card.hidden = true;
   });
 
+  /** The one next thing at the foot of the Menu's tiles: its name, how far, and how to earn more. Not while the guide still leads. */
+  const nextUp = el('p', 'gm3d-next');
+  const drawNext = (next: StageView['next']): void => {
+    if (!nextUp.parentElement) h.ui.ownerDocument.querySelector('.gm3d-grid')?.append(nextUp);
+    const line = next && !h.guideOn?.() ? stageLockLine(next.id) : null;
+    nextUp.hidden = line === null;
+    nextUp.textContent = line === null ? '' : `Next: ${line}`;
+  };
+
+  /** What the player has, for the lock lines. The view says the renown itself, unless its next step only waits for a level. */
+  const progressOf = async (next: NonNullable<StageView['next']>): Promise<LockProgress> => ({
+    renown: next.renownLeft > 0 ? stageStep(next.id).renown - next.renownLeft : (await h.api.getTavern()).renown.renown,
+    level: (await h.api.getPlayer()).level,
+  });
+
   const hideTiles = (): void => {
     for (const [tile, id] of Object.entries(TILE_STAGE)) {
       const b = h.ui.ownerDocument.querySelector<HTMLElement>(`.gm3d-tile[data-tile="${tile}"]`);
@@ -169,7 +185,8 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
     asking = true;
     try {
       const v = await h.api.getStaging();
-      setStageView(v);
+      setStageView(v, v.next ? await progressOf(v.next) : undefined);
+      drawNext(v.next);
       // A fresh staged game (nothing open yet) starts the shown list again (a tester's second new game on this device).
       if (v.staged && v.open.length === 0 && seen.length > 0) {
         landFolded = undefined;

@@ -16,7 +16,7 @@ import { matsMesh, stepMat } from '../room/doorMats3d.ts';
 import { createSnowfall3d } from '../realm/snowfall3d.ts';
 import {
   carnivalTownArrival, onCarnivalTownExit, onParkTownExit, parkTownArrival, getStall, onSquareArch, onSquareHotelDoor, onSquareTavernDoor, squareArchRect, squareArrival, squareHotelDoorRect, squareTavernDoorRect, townExitWalk, squareDayOf, squareHotelArrival, squareLookup, squareTavernArrival, squareScene, squareViewItems, stallFront,
-  type FurnitureItem, type GameAPI, type Point, type TodayExtras, type Room, type SquareScene, type StallId, type TownPin,
+  type FurnitureItem, type GameAPI, type Point, type TodayExtras, type Room, type SquareScene, type StageId, type StallId, type TownPin,
   ownedClothing,
   castleGateMid, castleGateRect, castleSquareArrival, onCastleGate, townTalkLine,
   wardrobeSpares,
@@ -27,6 +27,7 @@ import type { CrierNews } from '@pixel-hotel/shared';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { Place3d } from '../game/places3d.ts';
+import { stageLockLine } from '../game/stageStore.ts';
 import { createPublicGuard } from '../hotel/publicGuard.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
@@ -152,7 +153,7 @@ export function setupSquare3d(h: Square3dHooks) {
   /** JOB 9 THE TODAY BOARD on the plaza lamp by the fountain (squareBoard3d.ts) and its panel (squareBoardPanel3d.ts). */
   let todayHit: TodayBoardHit | null = null;
   const today = createTodayPanel({ ui: h.ui, panels: h.panels, today: (x) => api.getTownToday(x), ...(h.todayExtras ? { extras: h.todayExtras } : {}), ...(h.todayDoors ? { doors: h.todayDoors } : {}) });
-  const board = createBoardPanel({ ui: h.ui, panels: h.panels, board: async () => (await api.getSquare()).board });
+  const board = createBoardPanel({ ui: h.ui, panels: h.panels, board: async () => (await api.getSquare()).board, renown: async () => (await api.getTavern()).renown.renown });
   const errand = createErrandPanel({
     ui: h.ui,
     panels: h.panels,
@@ -280,12 +281,18 @@ export function setupSquare3d(h: Square3dHooks) {
     });
   }
 
+  /** A closed gate or road says how far you are and how to earn more (nothing when it is open or off for this page). */
+  function sayLock(id: StageId): void {
+    const line = stageLockLine(id);
+    if (line) toast(line);
+  }
+
   /** SQ10: stepping onto the castle gate: into the great hall while it is open, else one calm line per visit (the portcullis is down). */
   function gateStep(): void {
     if (h.castleOpen?.()) return void h.goCastle?.();
     if (gateSaid) return;
     gateSaid = true;
-    toast('The portcullis is down. The great hall opens as your tavern grows.');
+    sayLock('castle');
   }
 
   /** DOOR INTENT: the door the avatar stands on now (null = none; the roads are no doors). */
@@ -424,11 +431,12 @@ export function setupSquare3d(h: Square3dHooks) {
       // TM7: the house blocks fade when they hide you (townFade3d.ts; the world's cutaway does the easing).
       setTownAvatar({ x: me.pos.x / U, z: me.pos.y / U });
       doorWatch.frame(doorHere(), me.c.walking, dt, h.panels.open === null);
-      if (h.goCarnival && fairRoad()) {
+      if (h.goCarnival) {
         const atRoad = onFairRoad(me.pos);
         if (atRoad && carnivalArmed) {
           carnivalArmed = false;
-          h.goCarnival();
+          if (fairRoad()) h.goCarnival();
+          else sayLock('carnival');
         } else if (!atRoad) carnivalArmed = true;
       }
       if (h.goCastle) {
@@ -441,9 +449,10 @@ export function setupSquare3d(h: Square3dHooks) {
       }
       if (h.goPark) {
         const atPark = onParkTownExit(me.pos);
-        if (atPark && parkArmed && parkRoad()) {
+        if (atPark && parkArmed) {
           parkArmed = false;
-          h.goPark();
+          if (parkRoad()) h.goPark();
+          else sayLock('lake');
         } else if (!atPark) parkArmed = true;
       }
     },

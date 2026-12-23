@@ -84,6 +84,20 @@
   display: none;
 }
 
+/* The one next thing (game/staging3d.ts): a quiet line under the tiles. */
+#ui .gm3d-next {
+  grid-column: 1 / -1;
+  order: 999;
+  margin: 2px 2px 0;
+  font-size: 13px;
+  line-height: 17px;
+  color: #ffe3a3;
+}
+
+#ui .gm3d-next[hidden] {
+  display: none;
+}
+
 #ui .gm3d-tile {
   position: relative;
   display: flex;

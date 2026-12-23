@@ -60,7 +60,7 @@ interface CastleData {
   items: CastleItemSpec[];
   fronts: Record<string, { col: number; row: number }>;
   figures: CastleFigure[];
-  lines: Record<'throne' | 'hearth' | 'armor' | 'noErrand' | 'noEvent' | 'bookLater', string>;
+  lines: Record<'throne' | 'hearth' | 'armor' | 'noErrand' | 'noEvent', string>;
 }
 
 export const CASTLE = data as unknown as CastleData;

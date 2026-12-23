@@ -25,6 +25,7 @@ import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { guidePin } from '../game/guidePin.ts';
+import { stageLockLine } from '../game/stageStore.ts';
 import { squareFestival } from './squareFestival3d.ts';
 import { emblemGrid, STALL_EMBLEMS } from './stallEmblems.ts';
 import { labelShift, slideClear, type TownZoomLook, type ViewBox, townFillZoom, townOpenScroll, townZoomLook } from './townMapView.ts';
@@ -664,16 +665,23 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     return b;
   };
 
+  /** A closed road's lock line, said under the board on a tap; null = open, or no lock of yours. */
+  const exitLock = (e: TownExitView): string | null => (e.open ? null : e.to === 'park' ? stageLockLine('lake') : e.to === 'carnival' ? stageLockLine('carnival') : null);
+
   const exitButton = (e: TownExitView): HTMLButtonElement => {
     const fair = e.open && isCarnivalExit(e);
     const b = el('button', `tw-exit dir-${e.dir}${e.open ? '' : ' later'}${fair ? ' fair' : ''}`);
     b.type = 'button';
     b.dataset.exit = e.id;
     b.append(el('span', 'tw-arrow', ARROW[e.dir]));
-    b.disabled = !e.open;
+    const shut = exitLock(e);
+    b.disabled = !e.open && shut === null;
     b.title = exitText(e);
-    b.setAttribute('aria-label', e.open ? `${e.label}: walk there` : `${e.label}: a road for later`);
-    b.addEventListener('click', () => h.goExit(e.id));
+    b.setAttribute('aria-label', e.open ? `${e.label}: walk there` : (shut ?? `${e.label}: a road for later`));
+    b.addEventListener('click', () => {
+      if (e.open) h.goExit(e.id);
+      else if (shut) note.textContent = shut;
+    });
     return b;
   };
 

@@ -68,7 +68,7 @@ describe('shaft house plan (W7)', () => {
     expect(Math.hypot(mid.x - (d.x + 0.5), mid.z - (d.z + 0.5))).toBeGreaterThan(PORTAL_USE_R);
   });
   it('mine lock text matches the Travel card words', () => {
-    expect(mineLockText(MINE_UNLOCK_LEVEL - 1)).toBe(`Opens at level ${MINE_UNLOCK_LEVEL}`);
+    expect(mineLockText(MINE_UNLOCK_LEVEL - 1)).toBe(`Level ${MINE_UNLOCK_LEVEL - 1} of ${MINE_UNLOCK_LEVEL}. Serve guests to level up.`);
     expect(mineLockText(MINE_UNLOCK_LEVEL)).toBeNull();
   });
 });

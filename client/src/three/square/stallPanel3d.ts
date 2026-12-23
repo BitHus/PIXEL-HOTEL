@@ -8,7 +8,7 @@
 // The soft day cap (stallCap.ts) shows a number only from SQUARE_CAP_SHOW_AT down; at 0 the card says "Back tomorrow".
 // CS4: a stall's buys may go through GameAPI.buyAtStall (hooks.buysAt). CS5 THE ODD SHELF: Pim's fixed claw cabinet + this week's shelf of
 // other stalls' goods (each card names its home stall; normal prices) + next week's names.
-import { DUNGEON_KEY_COST, PACK_TYPES, SQUARE_CAP_SHOW_AT, stallWares, type OddRow, type PackType, type StallId, type StallRow, type StallView, type StyleKind } from '@pixel-hotel/shared';
+import { DUNGEON_KEY_COST, PACK_TYPES, SQUARE_CAP_SHOW_AT, stallWares, type OddRow, type PackType, type StageId, type StallId, type StallRow, type StallView, type StyleKind } from '@pixel-hotel/shared';
 import { stylePreviewUrl } from '../../render/stylePaint.ts';
 import { haveShort } from '../../ui/buyFacts.ts';
 import { el, textButton } from '../../ui/dom.ts';
@@ -20,6 +20,7 @@ import { panelShell, priceTag } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { rankName, setRank } from '../../ui/rank.ts';
 import { thumbOfLook } from '../charMaker/thumbs3d.ts';
+import { stageLockLine } from '../game/stageStore.ts';
 import { cropBoxSection, type CropBoxHooks } from './cropBox3d.ts';
 import { sellerLook } from './townDress3d.ts';
 import { seedCountIncreased } from './seedReturn.ts';
@@ -99,7 +100,9 @@ const NOTE: Record<StallId, string> = {
 };
 
 /** The Odd Shelf before the claw step of the ladder (staging.json 'claw'). */
-const NOTE_NO_CLAW = 'Goes into your bag. The claw machine comes to this stall when your tavern is better known.';
+const NOTE_NO_CLAW = 'Goes into your bag.';
+/** The goods of a stall that come with a later step of the ladder: its lock line closes the note while they wait. */
+const LATER_GOODS: Partial<Record<StallId, readonly [StageId, string]>> = { odd_shelf: ['claw', 'The claw machine'], loose_thread: ['tailor', 'Clothes'] };
 
 export function createStallPanel(h: StallPanelHooks): StallPanel {
   const shell = panelShell(h.ui, 'stall-panel', 'Stall');
@@ -351,7 +354,9 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
       shell.strip.replaceChildren(back);
       destination = back;
     }
-    const note = el('p', 'panel-info stall-note', `${v.id === 'odd_shelf' && v.fixed.length === 0 ? NOTE_NO_CLAW : NOTE[v.id]} Prices are the same for everyone.`);
+    const goods = LATER_GOODS[v.id];
+    const later = goods ? stageLockLine(...goods) : null;
+    const note = el('p', 'panel-info stall-note', `${v.id === 'odd_shelf' && v.fixed.length === 0 ? NOTE_NO_CLAW : NOTE[v.id]} Prices are the same for everyone.${later ? ` ${later}` : ''}`);
     shell.body.replaceChildren(head, ...packs, ...(box ? [box] : []), ...body, note);
     if (restore) {
       const card = shell.body.querySelector<HTMLButtonElement>(`${section} [data-seed="${picked.id}"]`);

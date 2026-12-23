@@ -12,8 +12,9 @@ import './travelMap3d.css';
 import { guidePin } from './guidePin.ts';
 import { type LabelBox, placeTravelLabels } from './travelLabels.ts';
 import { type MapArt, mapArtImg, paintWorldBoard } from './mapArt.ts';
-import { TOWN_PARK_NAME, stageStep, type StageId, type StageView } from '@pixel-hotel/shared';
-import { stageOpen, stageViewNow } from './stageStore.ts';
+import { TOWN_PARK_NAME, type StageId } from '@pixel-hotel/shared';
+import { lockProgress, stageOpen } from './stageStore.ts';
+import { lockPart, type LockProgress, stageLock } from './lockText.ts';
 import { EMPTY_LINES } from '../../ui/emptyLines.ts';
 import { TRAVEL_SHEET_TITLE, travelTabStrip, travelTabsShown } from './travelTabs.ts';
 
@@ -29,7 +30,7 @@ export interface Pin {
   status: string;
   /** null = open; else why not. */
   locked: string | null;
-  /** BIG-ALL-8: a few words under a closed place's cloud on the board ('Level 3', 'Serve more guests'); absent while open. */
+  /** BIG-ALL-8: a few words under a closed place's cloud on the board ('Level 1 of 3', '120 of 200 renown'); absent while open. */
   hint?: string;
   /** BIG-ALL-8: the place's staged thing is not open yet (a cloud, no road). */
   staged?: true;
@@ -40,12 +41,6 @@ export interface Pin {
   /** Position on the board, in percent. */
   x: number;
   y: number;
-}
-
-/** Keep the full reason for the pin's accessible name and its tap feedback. */
-export function travelLabel(p: Pick<Pin, 'name' | 'locked'>): string {
-  const level = /^Opens at level (\d+)\.?$/.exec(p.locked ?? '');
-  return level ? p.name + ' · Lv ' + level[1] : p.name;
 }
 
 const GRAND_SOON = 'Coming soon';
@@ -80,22 +75,13 @@ export interface GrandPin {
  *  is not open yet stays on the map as a CLOUD with a short hint (it still opens nothing; the ladder decides when it opens). */
 export const PIN_STAGE: Partial<Record<PinId, StageId>> = { realm: 'land', farm: 'land', lakeside: 'lake', woods: 'woods', mine: 'mine', dungeon: 'crypt' };
 
-/** A staged place's lock: the full line (the card and the list) and the few words under its cloud. Renown comes from serving guests. */
-export function stageLock(stage: StageId): { locked: string; hint: string } {
-  const level = stageStep(stage).level;
-  return level > 1
-    ? { locked: `Serve more guests and reach level ${level} to open it.`, hint: `Serve guests, Lv ${level}` }
-    : { locked: 'Serve more guests at your tavern to open it.', hint: 'Serve more guests' };
-}
-
-/** The few words under a locked place's cloud ('Opens at level 3' -> 'Level 3'). */
+/** The few words under a locked place's cloud: the first sentence ('Level 1 of 3. Serve guests to level up.' -> 'Level 1 of 3'). */
 export function shortLock(locked: string): string {
-  const level = /level (\d+)/i.exec(locked);
-  return level ? `Level ${level[1]}` : locked.replace(/\.$/, '');
+  return locked.split('. ')[0]!.replace(/\.$/, '');
 }
 
 /** The pins for these cards. W3: in one-world mode the farm shares Your land, also reached through the tavern. Flag off: every card shows. */
-export function travelPins(cards: readonly PlaceCard[], oneWorld: boolean, grand: GrandPin | null = null, square: GrandPin | null = null, open: (id: StageId) => boolean = () => true, park = false, next?: StageView['next']): Pin[] {
+export function travelPins(cards: readonly PlaceCard[], oneWorld: boolean, grand: GrandPin | null = null, square: GrandPin | null = null, open: (id: StageId) => boolean = () => true, park = false, have: LockProgress = { renown: 0, level: 1 }): Pin[] {
   const byPlace = new Map(cards.map((c) => [c.place, c] as const));
   const pins: Pin[] = [];
   for (const id of ORDER) {
@@ -117,11 +103,7 @@ export function travelPins(cards: readonly PlaceCard[], oneWorld: boolean, grand
     // A card the host did not make (the realm before its run exists) is not a pin.
     if (!c) continue;
     if (closed && stage) {
-      // The mine has two gates. Don't repeat a requirement the player has met.
-      const lock = stage !== 'mine' ? stageLock(stage)
-        : !c.locked ? { locked: 'Serve more guests at your tavern to open it.', hint: 'Serve more guests' }
-        : next?.id === stage && next.renownLeft === 0 ? { locked: c.locked, hint: shortLock(c.locked) }
-        : stageLock(stage);
+      const lock = stageLock(stage, have);
       pins.push({ id, place: l.place, name: l.name, status: c.status || l.status, locked: lock.locked, hint: lock.hint, staged: true, here: false, x: l.x, y: l.y });
       continue;
     }
@@ -223,11 +205,10 @@ export function travelRoads(pins: readonly Pin[], park: boolean): string[] {
   return travelRoadPairs(pins, park).map(([a, b]) => `M${a.x} ${a.y} L${b.x} ${b.y}`);
 }
 
-/** What the pick card says about a place, and whether its Go button shows. */
+/** What the pick card says about a place, and whether its Go button shows. A closed place's lock has its own line under it. */
 export function pickLine(p: Pick<Pin, 'here' | 'locked' | 'status'>): { line: string; go: boolean } {
   if (p.here) return { line: 'You are here.', go: false };
-  if (p.locked !== null) return { line: p.locked, go: false };
-  return { line: p.status, go: true };
+  return { line: p.status, go: p.locked === null };
 }
 
 export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): TravelMap {
@@ -254,7 +235,7 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
   };
 
   function mapTab(): HTMLElement[] {
-    const pins = travelPins(lastCards, opts.oneWorld, opts.grand ? { status: opts.grand.status(), here: opts.grand.here() } : null, opts.square ? { status: opts.square.status(), here: opts.square.here() } : null, stageOpen, opts.park === true, stageViewNow()?.next);
+    const pins = travelPins(lastCards, opts.oneWorld, opts.grand ? { status: opts.grand.status(), here: opts.grand.here() } : null, opts.square ? { status: opts.square.status(), here: opts.square.here() } : null, stageOpen, opts.park === true, lockProgress());
     const park = opts.park === true;
     const wishes = opts.wishes?.() ?? {};
     for (const p of pins) if (p.place && !p.locked && wishes[p.place]) p.wish = wishes[p.place];
@@ -288,7 +269,12 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
     const pickLineEl = el('span', 'tm-pick-line');
     const pickText = el('span', 'tm-pick-text');
     const pickWish = el('span', 'tm-wish');
-    pickText.append(pickName, pickLineEl, pickWish);
+    // A closed place: what is there (the line), then how far you are and how to earn more, with a thin bar.
+    const pickLock = el('span', 'tm-pick-lock');
+    const pickBar = el('div', 'renown-bar');
+    const pickFill = el('div', 'renown-fill');
+    pickBar.append(pickFill);
+    pickText.append(pickName, pickLineEl, pickLock, pickBar, pickWish);
     const go = el('button', 'btn primary tm-go', 'Go there');
     go.type = 'button';
     pick.append(pickPic, pickText, go);
@@ -301,6 +287,11 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
       pickWish.textContent = p?.wish ?? '';
       pickWish.hidden = !p?.wish;
       pickLineEl.hidden = !!p?.wish && note === undefined; // the wish is the reason to go: one line, the card keeps its height
+      pickLock.textContent = p?.locked ?? '';
+      pickLock.hidden = !p?.locked;
+      const part = p?.locked ? lockPart(p.locked) : null;
+      pickBar.hidden = part === null;
+      pickFill.style.width = `${Math.round((part ?? 0) * 100)}%`;
       if (!p) {
         pickPic.replaceChildren(mapArtImg('compass', ART_SCALE));
         pickName.textContent = here ? `You are at ${here.name}` : 'Where to?';
