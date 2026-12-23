@@ -250,6 +250,32 @@ function splitGlow(geo: THREE.BufferGeometry | null): [THREE.BufferGeometry | nu
   return res;
 }
 
+/** CALM TOWN (23 Dec): the lightest a snowy surface may be: a blue-white under the snowy town's full light (townGrade.ts), so a
+ * doll is lighter than the snow it stands on. Linear, as the vertex colours are. */
+const SNOW_TOP = new THREE.Color(hex('silver')).lerp(new THREE.Color(hex('steel')), 0.48);
+/** The darkest parts (black timber, iron, plum shade) go toward this shade, the more the darker they are; from DARK_END up nothing changes. */
+const DARK_LIFT = new THREE.Color(hex('slate'));
+const DARK_END = 0.1;
+const DARK_MIX = 0.6;
+/** Full white roofs beside near-black timber made the square twice as contrasty as it needs to be: brings both ends of the town's vertex
+ * colours together, so stalls and dolls (not touched) stand out. Colours only, once per built mesh: 0 triangles, 0 draw calls. */
+export function calmTown(root: THREE.Object3D, snowy: boolean): void {
+  root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || o.material === bakedGlow) return;
+    const col = (o.geometry as THREE.BufferGeometry).getAttribute('color') as THREE.BufferAttribute | undefined;
+    if (!col) return;
+    for (let i = 0; i < col.count; i++) {
+      const [r, g, b] = [col.getX(i), col.getY(i), col.getZ(i)];
+      const lum = 0.21 * r + 0.72 * g + 0.07 * b;
+      if (lum < DARK_END) {
+        const k = DARK_MIX * (1 - lum / DARK_END);
+        col.setXYZ(i, r + (DARK_LIFT.r - r) * k, g + (DARK_LIFT.g - g) * k, b + (DARK_LIFT.b - b) * k);
+      } else if (snowy && Math.min(r, g, b) > 0.42) col.setXYZ(i, Math.min(r, SNOW_TOP.r), Math.min(g, SNOW_TOP.g), Math.min(b, SNOW_TOP.b));
+    }
+    col.needsUpdate = true;
+  });
+}
+
 export function buildSquareWorld(room: Room): World {
   const group = new THREE.Group();
   // W1a BIG WORLD (?world=big): the big room also holds the walked roads (shared townRoads.ts); the town itself is always SQUARE_W x
@@ -490,6 +516,8 @@ export function buildSquareWorld(room: Room): World {
   const sign = hotelSign();
   sign.position.set(front.doorX, 2.95, WING.front + 0.03);
   group.add(sign);
+
+  calmTown(group, snowy);
 
   // SQ3 BUDGET ROOM: the static parts (town parts, house blocks, backdrop sides, landscape sides) get the tight box cull (squareCull.ts).
   const boxCull = new BoxCull();

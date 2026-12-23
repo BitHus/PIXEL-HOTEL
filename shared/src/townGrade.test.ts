@@ -98,13 +98,24 @@ describe('SQ6 season tints', () => {
 });
 
 describe('SQ6 snowy town (Midwinter)', () => {
-  it('dims the daylight so the snow is not one white sheet, and leaves the night alone', () => {
+  it('a softer sun by day and a lower moonlight at night, so the snow is not one white sheet', () => {
     const day = townGradeAt(12.5);
     const snowDay = townGradeAt(12.5, null, true);
     expect(snowDay.sunI).toBeLessThan(day.sunI * 0.8);
-    expect(snowDay.hemiI).toBeLessThan(day.hemiI);
-    expect(townGradeAt(0, null, true)).toEqual(townGradeAt(0));
-    expect(townGradeAt(12, 'night', true)).toEqual(townGradeAt(12, 'night'));
+    // CALM TOWN 23 DEC: the sky light FILLS (the snow is drawn less white), the sun no longer clips it: together no brighter than 1.2 of the plain day.
+    expect(snowDay.hemiI + snowDay.sunI).toBeLessThan((day.hemiI + day.sunI) * 1.2);
+    const [night, snowNight] = [townGradeAt(0), townGradeAt(0, null, true)];
+    expect(snowNight.hemiI).toBeLessThan(night.hemiI * 0.8);
+    expect(snowNight.sky).toEqual(night.sky);
+    expect(snowNight.pools).toBe(1);
+    expect(townGradeAt(12, 'night', true)).toEqual(snowNight);
+  });
+  it('CALM TOWN 23 DEC: 21:00 is full night, bluer than it is red in every light, plain and under snow', () => {
+    for (const snow of [false, true]) {
+      const g = townGradeAt(21, null, snow);
+      expect(g).toMatchObject({ key: 'night', pools: 1 });
+      for (const c of [g.sky, g.hemi, g.ground, g.sun]) expect(c[2]).toBeGreaterThan(c[0]);
+    }
   });
   it('MW1: snowy dusk light is cooler (snow never reads as orange sand), the sky and the pools stay the same', () => {
     const dusk = townGradeAt(19.5);

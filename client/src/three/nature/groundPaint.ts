@@ -20,6 +20,13 @@ export function between(a: PaletteName, b: PaletteName, t: number, alpha = 1): s
   return `rgba(${x.map((v, i) => Math.round(v + (y[i]! - v) * t)).join(',')},${alpha})`;
 }
 
+/** A shade between two palette colours, then `k` of the way to a third. */
+function mixCss(a: PaletteName, b: PaletteName, t: number, c: PaletteName, k: number, alpha: number): string {
+  const [x, y, z] = [rgb(a), rgb(b), rgb(c)];
+  const v = x.map((n, i) => n + (y[i]! - n) * t).map((n, i) => Math.round(n + (z[i]! - n) * k));
+  return `rgba(${v.join(',')},${alpha})`;
+}
+
 /** A smooth curve through the points (Catmull-Rom, about `per` steps a span): a path never bends in corners. Pure. */
 export function windingLine(pts: Line, per = 8): [number, number][] {
   const at = (i: number): readonly [number, number] => pts[Math.max(0, Math.min(pts.length - 1, i))]!;
@@ -58,9 +65,12 @@ function blob(g: G, x: number, y: number, rx: number, ry: number, seed: number, 
 
 /** Grass over the whole canvas (cols x rows cells): soft patches, then painted tufts (three little strokes) and clover dots. */
 export function paintGrass(g: G, cols: number, rows: number, px: number, o: { snow?: boolean; dry?: boolean } = {}): void {
-  g.fillStyle = between('green', 'lime', 0.34);
+  // CALM GROUND 23 DEC: under snow the grass is frosted (one grey-green near the drifts), so white and deep green no longer alternate.
+  g.fillStyle = o.snow ? between('green', 'steel', 0.6) : between('green', 'lime', 0.34);
   g.fillRect(0, 0, cols * px, rows * px);
-  const tones = o.dry
+  const tones = o.snow
+    ? [between('green', 'steel', 0.75, 0.6), between('green', 'steel', 0.45, 0.5), between('green', 'silver', 0.5, 0.5)]
+    : o.dry
     ? [between('green', 'gold', 0.4, 0.5), between('lime', 'gold', 0.5, 0.45), between('green', 'forest', 0.4, 0.4)]
     : [between('green', 'lime', 0.62, 0.55), between('green', 'forest', 0.4, 0.42), between('lime', 'butter', 0.18, 0.32), between('green', 'forest', 0.14, 0.6)];
   const n = Math.round((cols * rows) / 5);
@@ -70,7 +80,9 @@ export function paintGrass(g: G, cols: number, rows: number, px: number, o: { sn
     blob(g, x, y, r * 1.25, r * 0.85, i, tones[i % tones.length]!);
   }
   const u = Math.max(1, Math.round(px / 16));
-  const [dark, light, lime] = [between('green', 'forest', 0.62), between('lime', 'butter', 0.3), hex('lime')];
+  const [dark, light, lime] = o.snow
+    ? [between('green', 'steel', 0.35), between('green', 'silver', 0.65), between('green', 'silver', 0.4)]
+    : [between('green', 'forest', 0.42), between('green', 'lime', 0.85), between('green', 'lime', 0.7)];
   for (let i = 0; i < cols * rows * 3; i++) {
     const [x, y] = [Math.floor(hash2(i, 4, 14) * cols * px), Math.floor(hash2(i, 5, 15) * rows * px)];
     const k = hash2(i, 6, 16);
@@ -100,8 +112,8 @@ export function paintSnow(g: G, cols: number, rows: number, px: number, cover = 
     for (let i = 0; i < n; i++) {
       const [x, y] = [hash2(i, 21, 1) * cols * px, hash2(i, 22, 2) * rows * px];
       const r = (0.55 + hash2(i, 23, 3) * 1.25) * px;
-      if (pass === 0) blob(g, x + px * 0.09, y + px * 0.11, r * 1.3, r * 0.86, i, between('silver', 'steel', 0.35));
-      else blob(g, x, y, r * 1.3, r * 0.86, i, between('white', 'silver', hash2(i, 24, 4) * 0.3));
+      if (pass === 0) blob(g, x + px * 0.09, y + px * 0.11, r * 1.3, r * 0.86, i, between('silver', 'steel', 0.6));
+      else blob(g, x, y, r * 1.3, r * 0.86, i, between('silver', 'steel', 0.22 + hash2(i, 24, 4) * 0.16));
     }
 }
 
@@ -128,12 +140,15 @@ function dabs(g: G, line: Line, px: number, half: number, wob: number, seed: num
 /** DIRT PATHS: all lines at once (so crossings melt together), in cells, `w` = the path's width. */
 export function paintPaths(g: G, paths: readonly { pts: Line; w: number }[], px: number, o: { snow?: boolean } = {}): void {
   const lines = paths.map((p) => ({ line: windingLine(p.pts), half: p.w / 2 }));
+  // Under snow the earth is frosted too: nearer the snow, so the ground stays one family.
+  const earth = (a: PaletteName, b: PaletteName, t: number, alpha = 1): string => (o.snow ? mixCss(a, b, t, 'steel', 0.4, alpha) : between(a, b, t, alpha));
   const each = (extra: number, wob: number, fill: string, seed: number): void => lines.forEach((l, i) => dabs(g, l.line, px, Math.max(0.1, l.half + extra), wob, seed + i, fill));
-  each(0.26, 0.1, o.snow ? between('silver', 'steel', 0.45) : between('green', 'forest', 0.7, 0.75), 1); // the dark grassy lip
-  each(0.13, 0.1, between('oak', 'walnut', 0.5), 2);
-  each(0.0, 0.08, between('tan', 'oak', 0.3), 3);
-  each(-0.32, 0.22, between('sand', 'tan', 0.62), 4);
-  each(-0.62, 0.3, between('sand', 'tan', 0.25, 0.75), 5);
+  each(0.26, 0.1, o.snow ? between('silver', 'steel', 0.45) : between('green', 'forest', 0.5, 0.75), 1); // the dark grassy lip
+  // CALM GROUND 23 DEC: the four earth tones lie close together (a worn middle, not a pale stripe).
+  each(0.13, 0.1, earth('tan', 'oak', 0.8), 2);
+  each(0.0, 0.08, earth('tan', 'oak', 0.3), 3);
+  each(-0.32, 0.22, earth('tan', 'oak', 0.12), 4);
+  each(-0.62, 0.3, earth('sand', 'tan', 0.85, 0.75), 5);
   // Pebbles, footmarks and tufts that grow in from the edge.
   const u = Math.max(1, Math.round(px / 16));
   lines.forEach((l, li) => {
@@ -152,9 +167,9 @@ export function paintPaths(g: G, paths: readonly { pts: Line; w: number }[], px:
           g.fillRect(x - u, y - 2 * u, u, 3 * u);
           g.fillRect(x + u, y - 3 * u, u, 4 * u);
         } else if (h < 0.24) {
-          g.fillStyle = between('oak', 'walnut', 0.6, 0.55);
+          g.fillStyle = between('oak', 'walnut', 0.3, 0.45);
           g.fillRect(x, y + u, 3 * u, u);
-          g.fillStyle = h < 0.12 ? between('silver', 'tan', 0.35) : between('cream', 'tan', 0.4);
+          g.fillStyle = h < 0.12 ? between('silver', 'tan', 0.7) : between('sand', 'tan', 0.55);
           g.fillRect(x, y - u, 3 * u, 2 * u);
           g.fillRect(x + u, y - 2 * u, u, u);
         } else if (h > 0.86) {
@@ -170,8 +185,9 @@ export interface CobbleTone {
   joint: string;
   stones: readonly string[];
 }
-export const COBBLE_WARM: CobbleTone = { joint: between('oak', 'walnut', 0.35), stones: [between('sand', 'cream', 0.4), between('sand', 'cream', 0.75), between('skin', 'silver', 0.35), between('sand', 'tan', 0.35), between('cream', 'silver', 0.45)] };
-export const COBBLE_GREY: CobbleTone = { joint: between('slate', 'walnut', 0.45), stones: [between('steel', 'cream', 0.35), between('silver', 'tan', 0.25), between('steel', 'tan', 0.35), between('silver', 'cream', 0.4)] };
+// CALM GROUND 23 DEC (vault 'Uiterlijk van andere games', top 8 nr 2): joints and stones close together, the plaza reads as ONE warm grey floor.
+export const COBBLE_WARM: CobbleTone = { joint: between('tan', 'slate', 0.4), stones: [between('sand', 'silver', 0.35), between('sand', 'silver', 0.5), between('tan', 'silver', 0.5), between('sand', 'tan', 0.4), between('tan', 'silver', 0.65)] };
+export const COBBLE_GREY: CobbleTone = { joint: between('slate', 'steel', 0.4), stones: [between('steel', 'silver', 0.3), between('steel', 'tan', 0.25), between('steel', 'tan', 0.4), between('steel', 'silver', 0.5)] };
 
 /** One rounded cobble: a shadow side, the stone, a lit top-left edge. */
 export function cobble(g: G, x: number, y: number, rx: number, ry: number, a: number, fill: string): void {
@@ -181,7 +197,7 @@ export function cobble(g: G, x: number, y: number, rx: number, ry: number, a: nu
     g.ellipse(x + dx, y + dy, rx * k, ry * k, a, 0, Math.PI * 2);
     g.fill();
   };
-  el(0, 0, 1, 'rgba(255,250,235,0.6)');
+  el(0, 0, 1, 'rgba(255,250,235,0.28)');
   el(rx * 0.1, ry * 0.12, 0.92, fill);
 }
 

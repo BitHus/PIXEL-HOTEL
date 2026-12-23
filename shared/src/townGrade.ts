@@ -27,28 +27,31 @@ interface GradeRow {
 /** The four looks. Day stays near the stage's approved day (a touch more honey); night near TN1's night tint. */
 export const TOWN_GRADE: Readonly<Record<TownGradeKey, GradeRow>> = {
   dawn: { sky: ['rose', 'cream', 0.55], hemi: ['rose', 'cream', 0.62], ground: ['walnut', 'tan', 0.45], hemiI: 1.55, sun: ['skin', 'white', 0.3], sunI: 1.85, pools: 0.3 },
-  day: { sky: ['sky', 'cream', 0.5], hemi: ['cream', 'white', 0.55], ground: ['oak', 'slate', 0.4], hemiI: 1.7, sun: ['gold', 'white', 0.62], sunI: 2.4, pools: 0 },
+  // CALM TOWN 23 DEC (vault 'Uiterlijk van andere games': light-dark spread at 12:00 was 157, other games 89 to 100): a softer sun, more sky fill.
+  day: { sky: ['sky', 'cream', 0.5], hemi: ['cream', 'white', 0.55], ground: ['tan', 'steel', 0.45], hemiI: 2.2, sun: ['gold', 'white', 0.62], sunI: 1.75, pools: 0 },
   dusk: { sky: ['sand', 'plum', 0.45], hemi: ['sand', 'steel', 0.55], ground: ['walnut', 'plum', 0.4], hemiI: 1.5, sun: ['orange', 'cream', 0.45], sunI: 1.55, pools: 0.5 },
-  night: { sky: ['ink', 'night', 0.6], hemi: ['steel', 'orchid', 0.15], ground: ['walnut', 'night', 0.45], hemiI: 1.45, sun: ['silver', 'steel', 0.3], sunI: 1.0, pools: 1 },
+  // NIGHT IS ITS OWN COLOUR SET (23 Dec): blue sky light and a pale blue moon, so orange earth and red roofs go dull and the amber pools stand out.
+  night: { sky: ['ink', 'night', 0.6], hemi: ['steel', 'dusk', 0.3], ground: ['slate', 'dusk', 0.4], hemiI: 1.95, sun: ['steel', 'silver', 0.2], sunI: 0.9, pools: 1 },
 };
 
 /** MW1 SNOWY TOWN LIGHT (Midwinter): the warm rows above turn snow into orange sand at dusk. Under snow the LIGHT parts are cooler (a
  * blue-violet shade from the sky, the low sun stays golden-rose, so dusk is still golden on the lit sides only); sky colours and the glow
- * pools stay the rows' own; night is unchanged. */
+ * pools stay the rows' own; the night light is lower (23 Dec: moonlit snow stayed as pale as by day). */
 export const TOWN_SNOW_GRADE: Readonly<Partial<Record<TownGradeKey, Omit<GradeRow, 'sky' | 'pools'>>>> = {
   dawn: { hemi: ['orchid', 'white', 0.6], ground: ['slate', 'steel', 0.45], hemiI: 1.5, sun: ['rose', 'cream', 0.4], sunI: 1.7 },
-  day: { hemi: ['sky', 'cream', 0.7], ground: ['oak', 'slate', 0.55], hemiI: 1.7, sun: ['gold', 'white', 0.7], sunI: 2.4 },
+  day: { hemi: ['silver', 'white', 0.5], ground: ['tan', 'steel', 0.6], hemiI: 3.1, sun: ['gold', 'white', 0.7], sunI: 1.2 },
   dusk: { hemi: ['steel', 'silver', 0.35], ground: ['slate', 'dusk', 0.5], hemiI: 1.45, sun: ['orange', 'gold', 0.45], sunI: 1.6 },
+  night: { hemi: ['steel', 'dusk', 0.3], ground: ['slate', 'dusk', 0.4], hemiI: 1.25, sun: ['steel', 'silver', 0.2], sunI: 0.5 },
 };
 
-/** The key hours (local, 0..24): night holds until 5, dawn peaks 6.5, honey day 8.5 to 17, dusk peaks 19.5, night from 21.5. */
+/** The key hours (local, 0..24): night holds until 5, dawn peaks 6.5, honey day 8.5 to 17, dusk peaks 19.5, night from 21 (23 Dec, was 21.5: 21:00 must read as night). */
 export const TOWN_GRADE_KEYS: readonly { h: number; key: TownGradeKey }[] = [
   { h: 5, key: 'night' },
   { h: 6.5, key: 'dawn' },
   { h: 8.5, key: 'day' },
   { h: 17, key: 'day' },
   { h: 19.5, key: 'dusk' },
-  { h: 21.5, key: 'night' },
+  { h: 21, key: 'night' },
 ];
 
 /** The hour the plain day look stands for (no clock: the stage's day toggle). */
@@ -90,8 +93,9 @@ export function townGradeRow(key: TownGradeKey, snow = false): Omit<TownGrade, '
 const wrap = (h: number): number => (Number.isFinite(h) ? ((h % 24) + 24) % 24 : TOWN_DAY_HOUR);
 
 /** SQ6: on a snowy town (Midwinter) daylight is this much of the grade's (snow is the palest ground: full sun clips it to one white sheet);
- * the dimming fades out toward night (none at full night). */
-export const TOWN_SNOW_LIGHT = 0.72;
+ * the dimming fades out toward night (none at full night). 23 Dec: 0.72 -> 0.76, the snow itself is drawn less white now (squareWorld3d.ts
+ * calmTown), so the light can fill the dark corners. */
+export const TOWN_SNOW_LIGHT = 0.76;
 
 /** The grade at a local hour (0..24, wraps). `override` 'night' forces the night look (the stage's night toggle); 'day' the honey day.
  * `snow` = the town lies under snow (dims the daylight, TOWN_SNOW_LIGHT). */
