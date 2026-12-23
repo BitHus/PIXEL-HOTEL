@@ -16,6 +16,8 @@ export interface ServiceTag {
   frac: number;
   /** A small number next to the icon (dishes ready, mugs or plates left), 0 = none. */
   count: number;
+  /** hatch: true = it is the food counter on the bar. */
+  counter?: boolean;
 }
 
 type TagView = Pick<TavernView, 'cooks' | 'taps' | 'stash' | 'lowStock' | 'lastLoaded'>;
@@ -35,7 +37,7 @@ export function tapFill(taps: TavernView['taps'], standUid: number, slot: number
  * The tags to show now: a stove whose batch is ready, a tap stand that is low or dry, a serving hatch that is low or dry, or empty while
  * cooked dishes wait in the bag (`dishesInBag`, `hatchUids` = the hatches in the room). Sorted by uid, then kind, so the set is stable.
  */
-export function serviceTags(view: TagView, now: number, dishesInBag: boolean, hatchUids: readonly number[]): ServiceTag[] {
+export function serviceTags(view: TagView, now: number, dishesInBag: boolean, hatchUids: readonly number[], counterUids: readonly number[] = []): ServiceTag[] {
   const out: ServiceTag[] = [];
   for (const c of view.cooks) {
     if (cookReady(c, now)) out.push({ uid: c.stoveUid, kind: 'stove', item: c.food, level: 'ready', frac: 1, count: c.qty + (c.bonus ?? 0) });
@@ -60,6 +62,7 @@ export function serviceTags(view: TagView, now: number, dishesInBag: boolean, ha
       out.push({ uid, kind: 'hatch', item: null, level: 'empty', frac: 0, count: 0 });
     }
   }
+  for (const t of out) if (counterUids.includes(t.uid)) t.counter = true;
   return out.sort((a, b) => a.uid - b.uid || a.kind.localeCompare(b.kind));
 }
 

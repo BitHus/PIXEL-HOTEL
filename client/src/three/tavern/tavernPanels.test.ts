@@ -15,7 +15,8 @@ vi.mock('../audio/audio3d.ts', () => ({ audio3d: { kitchenCue: vi.fn() } }));
 // Capture the real panel callbacks without mounting the DOM panels.
 vi.mock('../../ui/brewingPanel.ts', () => ({ createBrewingPanel: vi.fn(() => ({})) }));
 vi.mock('../../ui/cookingPanel.ts', () => ({ createCookingPanel: vi.fn(() => ({})), cookTimeText: (ms: number) => `${ms} ms` }));
-vi.mock('../../ui/menuPanel.ts', () => ({ createMenuPanel: vi.fn(() => ({})) }));
+vi.mock('../../ui/menuPanel.ts', () => ({ createMenuPanel: vi.fn(() => ({ el: { querySelector: () => null } })) }));
+vi.mock('../../ui/houseSlate.ts', () => ({ createHouseSlate: () => ({ el: {}, update: vi.fn() }) }));
 vi.mock('../../ui/ordersStrip.ts', () => ({ createOrdersStrip: () => ({}) }));
 vi.mock('../../ui/tapsPanel.ts', () => ({ createTapsPanel: () => ({}) }));
 vi.mock('../../ui/stashPanel.ts', () => ({ createStashPanel: vi.fn(() => ({})) }));
@@ -451,7 +452,7 @@ function regularTrip() {
   vi.mocked(createCookingPanel).mockReturnValueOnce(stationary() as unknown as ReturnType<typeof createCookingPanel>);
   vi.mocked(createBrewingPanel).mockReturnValueOnce(stationary() as unknown as ReturnType<typeof createBrewingPanel>);
   const heading = { focus: vi.fn() };
-  const body = { scrollTop: 10, getBoundingClientRect: () => ({ top: 50 }) };
+  const body = { prepend: vi.fn(), scrollTop: 10, getBoundingClientRect: () => ({ top: 50 }) };
   const fold = { open: false, querySelector: () => heading, getBoundingClientRect: () => ({ top: 400 }) };
   const more = { open: false };
   const menu = {
@@ -464,7 +465,7 @@ function regularTrip() {
   const toast = vi.fn();
   const host = createTavernPanels({} as HTMLElement, {
     api, panels, toast, items: () => state.items, room: () => state.rooms.find(r => r.id === state.tavern.roomId),
-    store: { view: state.tavern, inv: state.player, player: state.player },
+    store: { view: { ...state.tavern, caskCaps: {}, lastLoaded: {} }, inv: state.player, player: state.player },
   } as unknown as TavernPanelHooks);
   return { host, buttons, panels, menu, api, body, fold, more, heading, toast };
 }

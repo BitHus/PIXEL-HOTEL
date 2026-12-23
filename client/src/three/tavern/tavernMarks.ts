@@ -20,7 +20,12 @@ export interface TavernMarkInput {
   orders: readonly { guestId: number; item: MaterialId; served: boolean; patience?: { frac: number; warn: boolean } }[];
   /** The station the guide points at (null = none). */
   guideUid: number | null;
+  /** A cask that is as good as its rack makes it, while the cellar door is in this room (null = none). */
+  ripe?: { item: MaterialId; count: number } | null;
 }
+
+/** The cellar door's mark: not a placed item, so not an 'item:' thing. */
+export const CELLAR_MARK = 'door:0';
 
 /** Slot order breaks ties just as it does in serviceTags. Single-drink stands keep their plain dot. */
 function tapStock(taps: TavernView['taps'], standUid: number) {
@@ -58,23 +63,26 @@ export function tavernMarks(i: TavernMarkInput): WorldMark[] {
     if (m) out.push(m);
   }
   for (const t of i.tags) {
+    const plates = t.counter ? 'Food counter' : 'Hatch';
     if (t.kind === 'stove') {
       const m = stationMark(t.uid, 'ready', 1);
       if (m) m.vessel = 'pot';
       if (m) out.push(m);
       continue;
     }
-    const m = stockMark({ uid: t.uid, level: t.level === 'empty' ? 'empty' : 'low', count: t.count, near: i.near(t.uid), name: t.kind === 'tap' ? 'Tap' : 'Hatch' });
+    const m = stockMark({ uid: t.uid, level: t.level === 'empty' ? 'empty' : 'low', count: t.count, near: i.near(t.uid), name: t.kind === 'tap' ? 'Tap' : plates });
     // The count belongs to the lowest slot. An empty tag can remember a previous dish.
     if (m && t.kind === 'hatch' && t.level === 'low' && t.item && m.count) {
       m.icon = t.item;
-      m.label = `Hatch low, ${getMaterialType(t.item).name}, ${m.count} left`;
+      m.label = `${plates} low, ${getMaterialType(t.item).name}, ${m.count} left`;
     }
     if (m && t.kind === 'tap' && m.count) identifyDrink(m, tapStock(i.taps, t.uid).icon);
     if (m) out.push(m);
   }
   // CALM SCREEN 20 DEC (owner phone shot: a '6' floated over the taps): a tap stand that is fine shows NOTHING, also while the avatar
   // stands there (the tap card and the bar panel keep the counts); low and empty still say so above.
+  // THE TAVERN LOOP: ripe at a glance, also from upstairs: the drink's own picture over the cellar door.
+  if (i.ripe) out.push({ thing: CELLAR_MARK, tier: 'info', look: 'order', icon: i.ripe.item, served: true, tappable: false, label: `Ripe in the cellar: ${i.ripe.count} × ${getMaterialType(i.ripe.item).name}` });
   for (const o of i.orders) out.push(orderMark(o.guestId, o.item, o.served, o.patience));
   return oneMarkPerThing(out);
 }

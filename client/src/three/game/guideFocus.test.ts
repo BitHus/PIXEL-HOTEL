@@ -66,11 +66,11 @@ describe('FH-B guide follows one cooked batch', () => {
     expect(cookPress(phase, true, false, true)?.line).toBe('Close this panel to find the ready stove');
     expect(cookPress(phase, false, false)).toBeNull();
     expect(cookPress(phase, true, false, false)?.line).toBe('Press Collect to take your dish');
-    expect(cookPress(phase, true, true, true)?.line).toBe('Press the Carry to hatch button');
+    expect(cookPress(phase, true, true, true)?.line).toBe('Press the Carry button');
   });
   it('uses the live carry button even before the next bag poll and returns to the hatch after it fades', () => {
-    expect(cookPress('ready', true, true)?.line).toBe('Press the Carry to hatch button');
-    expect(cookPress('stock', false, true)?.line).toBe('Press the Carry to hatch button');
+    expect(cookPress('ready', true, true)?.line).toBe('Press the Carry button');
+    expect(cookPress('stock', false, true)?.line).toBe('Press the Carry button');
     expect(cookPress('ready', true, false)?.line).toBe('Press Collect to take your dish');
     expect(cookPress('stock', true, false)?.line).toBe('Close the stove, then tap the serving hatch');
     expect(cookPress('stock', false, false)).toBeNull();

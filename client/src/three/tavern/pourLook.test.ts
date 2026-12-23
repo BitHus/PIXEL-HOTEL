@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { POUR_MAX_FILL, POUR_PERFECT_RANGE } from '@pixel-hotel/shared';
-import { besideStand, clampAnchor, cueRepeatsCard, pourAnchor, pourBand, pourCue, pourGradePop, pourPhase } from './pourLook.ts';
+import { besideStand, cardSaysHold, clampAnchor, POUR_GAP, pourBand, pourCue, pourGradePop, pourPhase } from './pourLook.ts';
 
 const R = POUR_PERFECT_RANGE;
 
@@ -17,11 +17,10 @@ describe('pourLook', () => {
 
   it('cue words are short and tell what to do', () => {
     for (const p of ['idle', 'filling', 'window', 'over'] as const) {
-      expect(pourCue(p, true).length).toBeLessThanOrEqual(24);
-      expect(pourCue(p, false).length).toBeLessThanOrEqual(24);
+      expect(pourCue(p).length).toBeLessThanOrEqual(24);
+      expect(pourCue(p)).not.toMatch(/space|key/i); // no keyboard words: a phone shows the same pill
     }
-    expect(pourCue('window', true)).toBe('Let go!');
-    expect(pourCue('idle', false)).toContain('Space');
+    expect(pourCue('window')).toBe('Let go!');
   });
 
   it('the band matches the perfect window on the glass', () => {
@@ -46,27 +45,20 @@ describe('pourLook', () => {
     expect(clampAnchor(400, 400, 360, 780, 60, 140, 104)).toEqual({ x: 292, y: 400 });
     expect(clampAnchor(180, 900, 360, 780, 60, 140, 104)).toEqual({ x: 180, y: 772 });
   });
-
-  it('clears the stock count above the tap and moves to either side on short screens', () => {
-    const at = (x: number, y: number) => pourAnchor({ x, y }, { x, y: y - 18 }, 360, 640, 96, 132, 104);
-    expect(at(207, 281)).toEqual({ x: 207, y: 245 });
-    expect(at(207, 249)).toEqual({ x: 159, y: 237 });
-    expect(at(144, 249)).toEqual({ x: 192, y: 237 });
-    expect(pourAnchor({ x: 207, y: 281 }, null, 360, 640, 96, 132, 104)).toEqual({ x: 207, y: 269 });
-  });
 });
 
-describe('cueRepeatsCard', () => {
-  it('hides a cue that a card already says', () => {
-    expect(cueRepeatsCard('Hold anywhere to pour', ['Wants Root ale: tap here', 'Hold anywhere to pour'])).toBe(true);
-    expect(cueRepeatsCard('Hold anywhere to pour', ['Tap here to carry it'])).toBe(false);
-    expect(cueRepeatsCard('', ['x'])).toBe(false);
+describe('cardSaysHold', () => {
+  it('one text only: every wording of the order card silences the pill', () => {
+    for (const line of ['Hold anywhere to pour', 'Hold to pour', 'x2 Wants Root ale: tap here Hold to pour']) expect(cardSaysHold(line)).toBe(true);
+    expect(cardSaysHold('Tap here to carry it over')).toBe(false);
+    expect(cardSaysHold('')).toBe(false);
   });
 });
 
 describe('besideStand', () => {
-  it('LOOK 21 DEC: the glass stands 28 px beside the stand on the roomier side', () => {
-    expect(besideStand({ x: 100, y: 300 }, { x: 100, y: 300 }, 360, 640, 15, 96, 60).x).toBe(143);
-    expect(besideStand({ x: 300, y: 300 }, { x: 300, y: 300 }, 360, 640, 15, 96, 60).x).toBe(257);
+  it('the glass stands on the tap foot, a spout away from it, on the roomier side', () => {
+    expect(besideStand({ x: 100, foot: 300 }, 360, 640, 15, 96, 60)).toEqual({ x: 100 + POUR_GAP + 15, y: 300, side: 1 });
+    expect(besideStand({ x: 300, foot: 300 }, 360, 640, 15, 96, 60)).toEqual({ x: 300 - POUR_GAP - 15, y: 300, side: -1 });
   });
+  it('stays under the HUD', () => expect(besideStand({ x: 100, foot: 120 }, 360, 640, 15, 96, 104).y).toBe(200));
 });

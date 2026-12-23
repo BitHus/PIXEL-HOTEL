@@ -90,7 +90,7 @@ describe('TP1 trophies: data', () => {
       enemies: 5,
       spoils: 21,
       carpenter: 113, // RB4: + jewel_plinth (carpentry); MI-15: + 4 Hearth Supper workshop pieces; MI-13: + 19 pressed blooms; MI-11: + 8 Garden and Barn workshop pieces; MI-14: + hand drum, lute stand, whistle rack, stage curtain, applause bell; MI-7: + 12 Fisher's Rest pieces; MI-5: + 12 lodge pieces; MI-1: + rocking_chair, folding_screen, warming_pan, box_bed; C5: + best_catch_plaque (crafted); RT2: + shard_lantern, shard_reliquary, shard_obelisk (crypt shards)
-      market: 87, // MI-15: + log basket, spice rack, herb swag, cheese board; MI-11: + wheelbarrow, rain barrel, crop crates, hay cart; MI-14: + stage boards, song stand, footlights; MI-1: + the 7 stall bedchamber pieces; TW0: + the 8 market decor pieces (catalog furniture); C5: + curio_shelf
+      market: 88, // THE TAVERN LOOP: + food counter (Hoop & Stave); MI-15: + log basket, spice rack, herb swag, cheese board; MI-11: + wheelbarrow, rain barrel, crop crates, hay cart; MI-14: + stage boards, song stand, footlights; MI-1: + the 7 stall bedchamber pieces; TW0: + the 8 market decor pieces (catalog furniture); C5: + curio_shelf
       claw: 28, // MI-9: + 12 second-shelf prizes (rule 8: a Claw trophy already earned stays)
       splice_recipes: 78, // MI-14: + the hurdy-gurdy; MI-8: + parsnip, butter squash, hedge plum, emberroot; MI-6: + the greenleaf wings; MI-3: + the bouquet; MI-1: + the Starcanopy bed; LR1: + the 5 road recipes; MORE BLOCKS 10 DEC: + 17 block recipes
       splice_seeds: 49,
@@ -254,7 +254,7 @@ describe('TP1 trophies: state and claim', () => {
   });
 
   it('10. Book hygiene: the Furniture tab, the Book total and New! never include a trophy', () => {
-    expect(bookEntries('furniture')).toHaveLength(282); // RB4: + jewel plinth. MI-15: + 8 Hearth Supper pieces. MI-9: + 12 claw prizes; MI-13: + 19 pressed blooms + 8 wild curios. South Beach adds Beacon in a Bottle. MI-11: + 12 Garden and Barn pieces.
+    expect(bookEntries('furniture')).toHaveLength(283); // THE TAVERN LOOP: + food counter. RB4: + jewel plinth. MI-15: + 8 Hearth Supper pieces. MI-9: + 12 claw prizes; MI-13: + 19 pressed blooms + 8 wild curios. South Beach adds Beacon in a Bottle. MI-11: + 12 Garden and Barn pieces.
     expect(bookEntries('furniture').filter(e => e.id === 'beacon_bottle')).toHaveLength(1);
     expect(bookEntries('furniture').some((e) => isTrophy(e.id))).toBe(false);
     const full = fill(fresh(), set('fish'));

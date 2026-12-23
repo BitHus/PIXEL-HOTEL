@@ -13,12 +13,15 @@ export const CASK_LABEL_MAX = 24;
 /** Plate size (world units) and the gap between slots along the rack. */
 const PLATE = { w: 0.16, h: 0.11, d: 0.02 };
 const SLOT_GAP = 0.32;
+const BEST = new THREE.Vector3(1.6, 1.6, 1.6);
 
 export interface CaskLabelSpot {
   rackUid: number;
   /** Offset along the rack front from its middle (world units). */
   dx: number;
   color: PaletteName;
+  /** As good as this rack makes it: a bigger seal, collect it. */
+  best?: boolean;
 }
 
 /** One filled cask slot and its stage (casks3d.ts computes the stage with shared caskTier). */
@@ -26,6 +29,7 @@ export interface CaskLabelInput {
   rackUid: number;
   slot: number;
   tier: CaskTier;
+  best?: boolean;
 }
 
 /** Pure: a label per filled slot of the racks in `rackUids`, spread along the rack (slot 0 left of `slots`), coloured by stage. */
@@ -33,7 +37,7 @@ export function caskLabelSpots(casks: readonly CaskLabelInput[], rackUids: Reado
   return casks
     .filter((v) => rackUids.has(v.rackUid))
     .slice(0, CASK_LABEL_MAX)
-    .map((v) => ({ rackUid: v.rackUid, dx: (v.slot - (Math.max(1, slots) - 1) / 2) * SLOT_GAP, color: CASK_LABEL_COLOR[v.tier] }));
+    .map((v) => ({ rackUid: v.rackUid, dx: (v.slot - (Math.max(1, slots) - 1) / 2) * SLOT_GAP, color: CASK_LABEL_COLOR[v.tier], ...(v.best ? { best: true } : {}) }));
 }
 
 /** The labels of one room: `sync` places them from the cask views and each rack's top point (RoomView3d.topOf). */
@@ -60,6 +64,7 @@ export class CaskLabels3d {
       if (!top) continue;
       // Hanging just under the rack's top edge, on its front (racks face the room).
       this.m.makeTranslation(top.x + s.dx, top.y - 0.28, top.z + 0.3);
+      if (s.best) this.m.scale(BEST);
       this.mesh.setMatrixAt(n, this.m);
       this.mesh.setColorAt(n, this.c.set(hex(s.color)));
       n++;

@@ -135,7 +135,7 @@ export function cookPhase(cooks: readonly { readonly readyAt: number }[], now: n
  * The toast can precede the inventory poll or outlive the cook step. */
 export function cookPress(phase: CookPhase | null, stoveOpen: boolean, carry: boolean, closeMarked = false) {
   if (!phase) return null;
-  if (carry) return { line: 'Press the Carry to hatch button' };
+  if (carry) return { line: 'Press the Carry button' };
   if (!stoveOpen) return null;
   if (phase === 'stock') return { line: 'Close the stove, then tap the serving hatch' };
   if (phase === 'ready' && closeMarked) return { line: 'Close this panel to find the ready stove' };
