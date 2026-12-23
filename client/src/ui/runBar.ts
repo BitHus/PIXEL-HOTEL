@@ -19,7 +19,7 @@ export interface RunBar {
   setHidden(hidden: boolean): void;
 }
 
-export function createRunBar(parent: HTMLElement, onPotion: () => void, onEat: () => void, onLeave: () => void, onAbandon?: () => void): RunBar {
+export function createRunBar(parent: HTMLElement, onPotion: () => void, onEat: () => void, onLeave: () => void, onAbandon?: () => void, onStuck?: () => void): RunBar {
   const bar = el('div', 'ui-hud run-bar');
   bar.hidden = true;
   const grid = el('div', 'run-slots');
@@ -45,6 +45,20 @@ export function createRunBar(parent: HTMLElement, onPotion: () => void, onEat: (
   drawer.hidden = true;
   const lunchHint = el('div', 'run-hint');
   drawer.append(grid, lunchHint);
+  // I AM STUCK (23 Dec): the run has no Menu, so it waits quietly in the bag's drawer. It asks once; the rule may still refuse.
+  const stuck = onStuck ? textButton('I am stuck', () => {
+    if (!drawer.hidden) bagBtn.click();
+    void confirmBuy(parent, {
+      name: 'Back to the start of this floor?',
+      title: 'Are you stuck?',
+      detail: 'You keep your bag and your run goes on. Nothing heals, and foes stay where they are.',
+      price: null,
+      noPrice: true,
+      yes: 'Take me there',
+      no: 'Stay here',
+    }).then((ok) => ok && onStuck());
+  }, 'run-stuck') : null;
+  if (stuck) drawer.prepend(stuck); // on top: the crypt's Roll disc lies over the drawer's lower corner
   bagBtn.addEventListener('click', () => {
     drawer.hidden = !drawer.hidden;
     bagBtn.classList.toggle('open', !drawer.hidden);
@@ -77,7 +91,7 @@ export function createRunBar(parent: HTMLElement, onPotion: () => void, onEat: (
     void confirmBuy(parent, {
       name: 'Leave without your loot?',
       title: 'Abandon run?',
-      detail: `You lose the bag and half the ${moneyWords()} found on this run. To keep it all, leave by the stairs.`,
+      detail: `You lose the bag and half the ${moneyWords()} found on this run. To keep it all, leave by the stairs.${onStuck ? ' Stuck? Open your run bag.' : ''}`,
       price: null,
       noPrice: true,
       yes: 'Abandon',
@@ -142,6 +156,7 @@ export function createRunBar(parent: HTMLElement, onPotion: () => void, onEat: (
       abandon.hidden = mine || !onAbandon;
       abandon.disabled = run.status !== 'active';
       leave.disabled = run.status !== 'active';
+      if (stuck) stuck.disabled = run.status !== 'active';
       gold.hidden = mine;
       foodCount.textContent = String(p.food.length);
       food.disabled = p.food.length === 0 || run.status !== 'active';

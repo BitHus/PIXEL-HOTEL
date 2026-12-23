@@ -206,6 +206,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       abandoned = true;
       input({ t: 'abandon' });
     },
+    stuck: () => input({ t: 'unstuck' }),
   });
   hud.empty((text) => toast(text));
   /** C3 CALM SCREEN: what the crypt has to say waits until the fight is over (popupGate.ts). */
@@ -356,6 +357,13 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     woken = false;
     bossSeen = false;
     hud.boss(null);
+    standAt(r);
+    rig.setBounds(r.map.cols, r.map.rows);
+    rig.jumpTo({ x: disp.x / U, z: disp.y / U });
+  }
+
+  /** The avatar stands where the run says, at once (a new floor, I am stuck): new trails, no glide. */
+  function standAt(r: DungeonRun): void {
     trail.reset();
     renderClock.reset();
     mobTrails.clear();
@@ -365,8 +373,6 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     ring.show(null, 0, true);
     me.c.pos = { ...disp };
     me.c.stop();
-    rig.setBounds(r.map.cols, r.map.rows);
-    rig.jumpTo({ x: disp.x / U, z: disp.y / U });
   }
 
   async function enter(r: DungeonRun, paused: boolean): Promise<void> {
@@ -439,6 +445,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       newFloor(u.run);
       // CRYPT 10 DEC STAIRS VEIL: the new floor fades in under its number and mood name (the veil went dark at 'Go deeper').
       if (!prefersReducedMotion()) veilFor(`Floor ${u.run.floor}`, moodHudWord(u.run) ? `${moodOf(u.run).name} · ${moodHudWord(u.run)}` : moodOf(u.run).name, 650); // BIG-CRYPT-1: + the mood's rule word
+    } else if (u.run.events.some((e) => e.t === 'unstuck')) {
+      standAt(u.run);
+      rig.jumpTo({ x: disp.x / U, z: disp.y / U });
     } else sample(u.run);
     h.popups.show(u.gains);
     effects(u.run);
@@ -600,6 +609,12 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           break;
         case 'no_target':
           fight.miss(); // C3: the disc shakes; no words over the fight
+          break;
+        case 'unstuck':
+          toast('Back at the start of this floor.');
+          break;
+        case 'unstuck_no':
+          toast('Not now: a foe is after you.');
           break;
         case 'no_use':
           fight.miss();

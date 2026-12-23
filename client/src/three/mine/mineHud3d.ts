@@ -33,7 +33,7 @@ export interface MineHud3d {
   descend(depth: number, shaft?: MineShaft): void;
 }
 
-export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): void; say?(text: string): void }): MineHud3d {
+export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): void; stuck(): void; say?(text: string): void }): MineHud3d {
   const top = el('div', 'mine3d-top');
   // M2 22 DEC: ONE line on the screen (the depth and its name); a tap opens the card with the goal, the ore pair and the floor's counts.
   // It never opens by itself, and a new floor closes it.
@@ -230,7 +230,7 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
   const arrow = el('div', 'mine3d-arrow');
   arrow.hidden = true;
   arrow.title = 'The portal is this way';
-  const bar = createRunBar(ui, h.potion, () => {}, h.ropeUp);
+  const bar = createRunBar(ui, h.potion, () => {}, h.ropeUp, undefined, h.stuck);
   const leave = bar.el.querySelector<HTMLButtonElement>('.run-leave:not(.run-abandon)');
   if (leave) {
     leave.textContent = 'Climb out';

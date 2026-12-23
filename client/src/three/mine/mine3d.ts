@@ -191,7 +191,7 @@ export function setupMine3d(h: Mine3dHooks) {
   /** TWO THUMBS: the manualExit mode last sent to the run (null = not sent on this visit). */
   let exitModeSent: boolean | null = null;
   let downSaid = false;
-  const hud = createMineHud3d(h.ui, { potion: () => input({ t: 'drink_potion' }), ropeUp: () => input({ t: 'rope_up' }), say: (text) => toast(text) });
+  const hud = createMineHud3d(h.ui, { potion: () => input({ t: 'drink_potion' }), ropeUp: () => input({ t: 'rope_up' }), stuck: () => input({ t: 'unstuck' }), say: (text) => toast(text) });
   // Q9 + Q10: the Attack (hold repeats) and Dodge buttons, F / Space on a PC (the same rule as the crypt).
   const fight = createFightButtons3d(h.ui, 'mine', {
     attack: () => {
@@ -376,6 +376,13 @@ export function setupMine3d(h: Mine3dHooks) {
       toast(`${band.name}: the stone here may break into ${getBlockType(band.block).name.toLowerCase()}.${seamWords ? ` ${seamWords}` : ''}`);
     } else if (seamWords) toast(seamWords);
     mobs.clear();
+    standAt(r);
+    rig.setBounds(r.map.cols, r.map.rows);
+    rig.jumpTo({ x: disp.x / U, z: disp.y / U });
+  }
+
+  /** The avatar stands where the run says, at once (a new depth, I am stuck): new trails, no glide. */
+  function standAt(r: DungeonRun): void {
     trail.reset();
     renderClock.reset();
     mobTrails.clear();
@@ -387,8 +394,6 @@ export function setupMine3d(h: Mine3dHooks) {
     downSaid = false;
     me.c.pos = { ...disp };
     me.c.stop();
-    rig.setBounds(r.map.cols, r.map.rows);
-    rig.jumpTo({ x: disp.x / U, z: disp.y / U });
   }
 
   async function enter(r: DungeonRun, paused: boolean): Promise<void> {
@@ -758,6 +763,8 @@ export function setupMine3d(h: Mine3dHooks) {
         haptic('levelUp');
       }
       else if (e.t === 'drop_full') toast('Bag full: that one stays on the ground.');
+      else if (e.t === 'unstuck') toast('Back at the start of this floor.');
+      else if (e.t === 'unstuck_no') toast('Not now: something is after you.');
       else if (e.t === 'rope_start') toast('Climbing out: stand still for 3 seconds.');
       else if (e.t === 'rope_broken') toast(e.why === 'hurt' ? 'The rope slipped: you were hurt.' : 'You let go of the rope.');
       else if (e.t === 'potion') toast(`+${e.healed} hp`);

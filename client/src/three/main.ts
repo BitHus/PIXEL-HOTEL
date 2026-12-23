@@ -390,7 +390,7 @@ async function start(): Promise<void> {
     viewH: () => stage.canvas.clientHeight || innerHeight,
   });
   chatBus.on((l) => { if (l.who) names.plates.noteSaid(l.who, performance.now()); });
-  const rows = addSettingsRows3d({ names, menu: hud.menu, storage: storage3d, toast, particles, welcome, letter, worldMode, modes, releaseStick: () => input.stick.release(), thumbsChanged: () => stickHint.sync(), snapNow: () => rig.snapNow() });
+  const rows = addSettingsRows3d({ stuck: () => void (realm.active ? realm.respawn() : places.toEntrance().then((ok) => ok || toast('One moment, then try again.'))), names, menu: hud.menu, storage: storage3d, toast, particles, welcome, letter, worldMode, modes, releaseStick: () => input.stick.release(), thumbsChanged: () => stickHint.sync(), snapNow: () => rig.snapNow() });
   // F5-10 OLD-HAND START: Settings > Controls 'First-hour guide' (skip / bring back). Owner 18 Dec: a new game always starts the guide, no question.
   addOldHandSetting({ api, menu: hud.menu, ui, toast });
   // A1 INSTALLABLE APP (pwa/pwaClient.ts): the service worker (production only), the 'New version' chip, Settings > App rows.

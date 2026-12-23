@@ -48,7 +48,7 @@ import { refreshReception, setOnlineLinks } from './onlineLinks.ts';
 import { applyDoors, doorsAskDue, doorsSpace, listedHere, newDoorsState, todayExtrasOf, visitAgain as recentDoor } from './openDoorsModel.ts';
 import type { OpenDoor, TodayExtras } from '@pixel-hotel/shared';
 import { pageSearch } from '../../api/pageQuery.ts';
-import { ghostStage } from '@pixel-hotel/shared';
+import { BUILD_CELL, ghostStage } from '@pixel-hotel/shared';
 import { createOnlineDot3d, onlineDotOf } from './onlineDot3d.ts';
 
 /** The stored session is read again at most this often (ms): a sign in / out in the Account panel is seen within it. */
@@ -182,6 +182,13 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
   let joined: LiveSpaceId | null = null;
   let look = d.look;
   let wasWalking = false;
+  /** I AM STUCK: the avatar was put elsewhere without a walk (more than one block since the last frame): the server hears of it like a stop. */
+  let lastPos = { ...d.me.pos };
+  const jumped = (): boolean => {
+    const was = lastPos;
+    lastPos = { ...d.me.pos };
+    return Math.hypot(was.x - lastPos.x, was.y - lastPos.y) > BUILD_CELL;
+  };
   const phone = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   const cloud = createCloudApi({ baseUrl: cfg.baseUrl }, d.storage);
   /** S2: the own public name key (the own suite's live space room:<key>); null until the server told it. */
@@ -612,7 +619,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     // A stop (stick let go, an arrival short of the target): tell the server where we stand.
     const walking = d.me.c.walking;
     const last = walks.lastSent;
-    if (wasWalking && !walking && !d.me.c.seated && last && Math.hypot(last.x - d.me.pos.x, last.y - d.me.pos.y) > STOP_SEND_PX) walks.push(d.me.pos);
+    if ((jumped() || wasWalking) && !walking && !d.me.c.seated && last && Math.hypot(last.x - d.me.pos.x, last.y - d.me.pos.y) > STOP_SEND_PX) walks.push(d.me.pos);
     wasWalking = walking;
     const send = walks.tick(now);
     if (send) socket.walk(send.x, send.y);
@@ -659,7 +666,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
       // NEWCOMERS: the own walks go out like a member's (a stop short of the target too).
       const walking = d.me.c.walking;
       const last = walks.lastSent;
-      if (wasWalking && !walking && !d.me.c.seated && last && Math.hypot(last.x - d.me.pos.x, last.y - d.me.pos.y) > STOP_SEND_PX) walks.push(d.me.pos);
+      if ((jumped() || wasWalking) && !walking && !d.me.c.seated && last && Math.hypot(last.x - d.me.pos.x, last.y - d.me.pos.y) > STOP_SEND_PX) walks.push(d.me.pos);
       wasWalking = walking;
       const send = walks.tick(now);
       if (send) socket.walk(send.x, send.y);

@@ -151,6 +151,8 @@ export function setupPlaces3d(h: Places3dHooks) {
   const placeOf = (kind: RoomKind): Place3d => places.get(kind) ?? (kind === 'hotel' && hotel ? hotel.suite : seats);
   /** CS1 THE CASTLE SQUARE (square/square3d.ts): set up below when its flag is on. */
   let square: Square3d | null = null;
+  /** I AM STUCK: where the data place shown now (square, hotel, wood, hall, fair, a visit) was entered. */
+  let dataEntrance: Point | null = null;
   let seedArrival: { id: string; route: readonly Point[] } | null = null;
   /** L2c THE CARNIVAL GROUNDS (carnival/carnival3d.ts): set up below when its flag and the square are on. */
   let carnival: Carnival3d | null = null;
@@ -418,11 +420,37 @@ export function setupPlaces3d(h: Places3dHooks) {
     busy = true;
     try {
       return await beat.through(async () => {
+        // The same place drawn again (the fair's gate opening) stands you where you were: that is no entrance.
+        if (!dataEntrance || room.id !== view.room.id) dataEntrance = { ...at };
         current().leave?.();
         view.setRoom(room, items);
         me.c.walk([{ ...at }]);
         me.c.pos = { ...at };
         await h.opened({ room, items, avatars: [] }, items);
+        return true;
+      }, titleNow);
+    } finally {
+      busy = false;
+    }
+  }
+  /** I AM STUCK (Settings): stands the avatar at the entrance of the room or data place shown now. Nothing else changes; false = not now. */
+  async function toEntrance(): Promise<boolean> {
+    if (busy || away()) return false;
+    if (!dataPlaceIn()) {
+      const room = view.room;
+      await openKind(room.kind, true, room.kind === 'hotel' ? suiteArrival(room) : undefined);
+      return true;
+    }
+    const at = dataEntrance;
+    if (!at) return false;
+    busy = true;
+    try {
+      return await beat.through(async () => {
+        h.woods?.pond()?.stop();
+        me.c.walk([{ ...at }]);
+        me.c.pos = { ...at };
+        // The arrival frame and bounds of the camera, as on the way in; the place itself (props, guard) stays.
+        await h.opened({ room: view.room, items: view.items, avatars: [] }, view.items);
         return true;
       }, titleNow);
     } finally {
@@ -572,6 +600,7 @@ export function setupPlaces3d(h: Places3dHooks) {
     },
     open,
     openKind,
+    toEntrance,
     /** TOOLS 21 DEC: travel like a Worlds card does (its own gates, runs and away places included). */
     goPlace,
     openSuite,

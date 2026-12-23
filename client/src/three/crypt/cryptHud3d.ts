@@ -75,7 +75,7 @@ export function floatLift(taken: readonly number[]): number {
   return lift;
 }
 
-export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): void; abandon(): void }): CryptHud3d {
+export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): void; abandon(): void; stuck(): void }): CryptHud3d {
   const top = el('div', 'crypt3d-top');
   const floor = el('div', 'crypt3d-floor');
   // CALM PLACES 20 DEC: the floor title stays; its counts (runes, caches), today's twist and the trip goal fold after a while.
@@ -137,7 +137,7 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
   let lastFloor = -1;
   const noteFold = (): void => fold.note([floorCounts.textContent, twistChip.hidden ? '' : twistText.textContent, tripLine.hidden ? '' : tripLine.textContent].filter(Boolean).join('|'));
   runTopLane(ui, top); // FIXLIST CX-8: a run toast sits under this column, never over the Goal line or the twist chip
-  const bar = createRunBar(ui, h.potion, h.eat, () => {}, h.abandon);
+  const bar = createRunBar(ui, h.potion, h.eat, () => {}, h.abandon, h.stuck);
   // PLAN-3D-UI slice 6: Potion, Food and Abandon as corner discs bottom-right (core/runCorner3d.ts).
   const corner = dockRunButtons(ui, bar.el, 'crypt');
   const money = oneRunMoney(bar.el);
