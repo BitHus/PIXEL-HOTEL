@@ -179,6 +179,7 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
       if (f.light) f.light.intensity = f.base * k * (stage.night ? 1 : 0.35);
     }
     view.world.animate(t);
+    stage.setWarmth(view.world.hearthWarmth?.() ?? 1); // the hall fire warms the whole room (tavern/hearthWarmth.ts)
     view.world.cutaway(g.x, g.z, dt);
     view.cutaway(g);
     view.fadeBlockers(me.c.root.position, g, now);

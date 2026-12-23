@@ -16,11 +16,11 @@ const world = (s: GameState, here = true) => ({ ...tavernWorld(s, here), guestRa
 const withRenown = (s: GameState, renown: number, n = 3): GameState => ({ ...s, tavern: { ...s.tavern, renown }, player: { ...s.player, seen: served(n) } });
 
 describe('guest ramp: the limit curve', () => {
-  it('two while fewer than three are served (one open order at a time: the breather), then 2, 3 at rank 1, 4 at level 4, 5 at rank 2, 6 at level 7', () => {
+  it('two while fewer than three are served (one open order at a time: the breather), then 3, 4 at rank 1, 5 at rank 2, 6 at level 7', () => {
     expect(lim({ n: 0, renown: 0 })).toBe(2);
     expect(lim({ n: 2, renown: 20 })).toBe(2);
-    expect(lim({})).toBe(2);
-    expect(lim({ renown: 150 })).toBe(3);
+    expect(lim({})).toBe(3);
+    expect(lim({ renown: 150 })).toBe(4);
     expect(lim({ renown: 150, level: 4 })).toBe(4);
     expect(lim({ renown: 600, level: 4 })).toBe(5);
     expect(lim({ renown: 600, level: 7 })).toBe(6);
@@ -36,14 +36,14 @@ describe('guest ramp: the limit curve', () => {
   });
   it('a high level with little renown stays calm; an old tavern past the learning renown is never in the first phase', () => {
     expect(lim({ renown: 30, level: 6 })).toBe(3);
-    expect(lim({ n: 0, renown: FIRST_GUESTS_RENOWN })).toBe(2);
+    expect(lim({ n: 0, renown: FIRST_GUESTS_RENOWN })).toBe(3);
   });
 });
 
 describe('guest ramp: interval, groups, breather', () => {
-  it('the interval base is 45 / 50 / 45 s by rank (rank 0 brings one guest at a time, rank 1 pairs); groups: alone, pair, three', () => {
-    expect([0, 150, 600, 5000].map((r) => rampIntervalBase(r))).toEqual([45_000, 50_000, 45_000, 45_000]);
-    expect([0, 150, 600].map((r) => rampGroupMax(r))).toEqual([1, 2, 3]);
+  it('the interval base is 45 / 57 / 46.5 / 49 s by rank (rank 0 brings one guest at a time, rank 1 pairs); groups: alone, pair, three, four', () => {
+    expect([0, 150, 600, 5000].map((r) => rampIntervalBase(r))).toEqual([45_000, 57_000, 46_500, 49_000]);
+    expect([0, 150, 600, 1500].map((r) => rampGroupMax(r))).toEqual([1, 2, 3, 4]);
     expect(rampGroupMax(600, true)).toBe(1);
     expect(rampGroupMax(0, false, false)).toBe(Infinity);
   });

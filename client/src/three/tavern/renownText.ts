@@ -2,7 +2,7 @@
 import { GUEST_RAMP_ENABLED, GUEST_RAMP_LEVELS, guestBaseForLevel, guestLimitOf, RENOWN_RANKS, unlockLines, type RenownView } from '@pixel-hotel/shared';
 
 /** GUEST RAMP: the toast when the first guests are served and the limit goes from one to two (shown once, when nobody is walking in). */
-export const RAMP_START_TOAST = 'Next goal: a second table. See Try next.';
+export const RAMP_START_TOAST = 'Next goal: two more chairs at your table. See Try next.';
 
 /** The levels that add a guest between two levels (ramp: GUEST_RAMP_LEVELS; off: every level up to the cap). */
 const levelGuests = (previous: number, level: number, on: boolean): number =>
@@ -17,7 +17,7 @@ export function guestLimitLine(v: Pick<RenownView, 'guestBase' | 'renown'>, leve
   const cap = guestLimitOf(v, on);
   if (!on) return 'Guest limit ' + cap + (guestBaseForLevel(level + 1) > guestBaseForLevel(level) ? ' at once. Level ' + (level + 1) + ' adds one.' : ' at once.');
   if (seats !== undefined && seats < cap) return `Guest limit ${seats} at once. Every seat is taken: add a table or stools for more guests.`;
-  if (learning) return `Guest limit ${cap} at once. Serve your first guests and two may come at once.`;
+  if (learning) return `Guest limit ${cap} at once. Serve your first guests and more may sit at once.`;
   const rank = RENOWN_RANKS.find((k) => k.renown > v.renown && ((k.seats ?? 0) + (k.guestStep ?? 0)) > 0);
   const lv = GUEST_RAMP_LEVELS.find((l) => l > level);
   const next = [rank ? `rank ${rank.name}` : '', lv !== undefined ? `level ${lv}` : ''].filter(Boolean).join(' or ');

@@ -33,6 +33,13 @@
 
 # NOTES
 
+## HEARTH + FULLER TAVERN 23 DEC (coder, branch claude/hearth1-23dec; no SAVE, no GameAPI change)
+- The hall fire sets the light of the whole room: `World.hearthWarmth()` (0..1) -> `stage.setWarmth` each frame (frameLoop3d) -> sky light, room lamps (`onWarmth`, one by one from the hearth), lit glass, floor pools. Curves: tavern/hearthWarmth.ts. Warmth 1 = the approved light; a room without a hearth is always 1.
+- Embers: the last log's time is a device key (`hearthFedAt`), not in the save. Home 30 minutes later the fire is embers (pace.ts HEARTH_EMBER*); a tap lights it, else it wakes by itself in 2 minutes.
+- Seats: `pickSeats(..., tableCompany(guests, seats))` picks the table with the most company (comfort first, as before). `companyStay` makes a served guest stay longer. Numbers: config/guestRamp.ts.
+- Camera: `FirstView3d.serving` comes closer once per mug on a phone (SERVE_ZOOM); a zoom by the player switches it off until the next arrival.
+- Sheet: docs/art-sheets/hearth-warm-23dec.jpg (colour and grey).
+
 ## SMOOTH 23 DEC (coder, branch claude/smooth1-23dec): one answer, one glide, one cut for all places
 - Own avatar speed: Character.gait (1 = all) is set only by OwnAvatar3d.update (people/gait.ts); it may trail the GameAPI's timed walk, never lead it. Stick let go = OwnAvatar3d.glideStop (its end point goes to stopWalk).
 - Room taps: inputRouter3d tapRoom returns true on a thing; hooks.answer draws the ring (core/tapPing3d.ts, the runs' own) and ticks.

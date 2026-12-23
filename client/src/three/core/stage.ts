@@ -1,6 +1,7 @@
 // 3D stage: the WebGL renderer, the scene, the lights (night / day) and the canvas size. No game rules here.
 import * as THREE from 'three';
 import { hex } from '../kit.ts';
+import { lampWarmth, warmShare } from '../tavern/hearthWarmth.ts';
 import { SHADOW_ONLY_LAYER } from '../room/mergeStatic.ts';
 import { LightPool3d } from './lightPool3d.ts';
 import { type QualitySettings, SHADOW_ON_CHANGE_ENABLED, shadowRedrawNow } from './quality3d.ts';
@@ -15,6 +16,11 @@ export interface Stage {
   /** Night (warm lamps, blue sky) or day. */
   setNight(on: boolean): void;
   readonly night: boolean;
+  /** The hall fire's warmth in this room (tavern/hearthWarmth.ts; 1 = the light as it is, every room without a hearth). Cheap to call every frame. */
+  setWarmth(k: number): void;
+  readonly warmth: number;
+  /** Lights that follow the warmth (called when it changes). */
+  onWarmth(f: (k: number) => void): void;
   /** T13C-5 (artist 17 Dec): a room's own sky colour (the cellar's dark earth) over night and day; null = the night / day sky. */
   setBackdrop?(color: string | null): void;
   /** The chunky low-resolution look (a toggle, not the default). */
@@ -32,6 +38,12 @@ export interface Stage {
   /** 4.7: room frames drawn and how many of them redrew the sun's shadow map (debug / e2e/_perf3d.mjs). */
   readonly shadowStats: { frames: number; redraws: number };
 }
+
+/** What stays of the sky light and of each room lamp while the hall hearth is cold. */
+const COLD_SKY = 0.85;
+const COLD_LAMP = 0.2;
+/** addLamps' lamps in the order the fire wakes them: the one by the hearth, the one by the door, the far one. */
+const LAMP_RANK = [1, 2, 0] as const;
 
 /** centre: the middle of the room in world units (the sun aims there). */
 export function createStage(host: HTMLElement, centre: THREE.Vector3): Stage {
@@ -71,7 +83,10 @@ export function createStage(host: HTMLElement, centre: THREE.Vector3): Stage {
 
   const resizeHooks: ((w: number, h: number) => void)[] = [];
   const nightHooks: ((n: boolean) => void)[] = [];
+  const warmthHooks: ((k: number) => void)[] = [];
   let night = true;
+  let warmth = 1;
+  const hemiLight = (): void => void (hemi.intensity = (night ? 1.5 : 1.7) * warmShare(warmth, COLD_SKY));
   let backdrop: string | null = null;
   const sky = (): string => backdrop ?? (night ? '#141a33' : '#8fc9ee');
   let pixel = false;
@@ -158,12 +173,22 @@ export function createStage(host: HTMLElement, centre: THREE.Vector3): Stage {
       scene.background = new THREE.Color(sky());
       hemi.color.set(on ? '#6f7fc4' : '#fff4e0');
       hemi.groundColor.set(on ? '#2a1a24' : '#8a6a4a');
-      hemi.intensity = on ? 1.5 : 1.7;
+      hemiLight();
       renderer.toneMappingExposure = on ? 1.25 : 1;
       sun.color.set(on ? '#8ea4ff' : '#ffe9c2');
       sun.intensity = on ? 1.1 : 2.4;
       for (const f of nightHooks) f(on);
     },
+    get warmth() {
+      return warmth;
+    },
+    setWarmth(k) {
+      if (k === warmth) return;
+      warmth = k;
+      hemiLight();
+      for (const f of warmthHooks) f(k);
+    },
+    onWarmth: (f) => void warmthHooks.push(f),
     setBackdrop(color) {
       if (color === backdrop) return;
       backdrop = color;
@@ -195,7 +220,7 @@ export function addLamps(stage: Stage, wUnits: number, hUnits: number): void {
     stage.scene.add(l);
     return l;
   });
-  stage.onNight((n) => {
-    for (const l of lamps) l.intensity = n ? 9 : 2;
-  });
+  const light = (): void => lamps.forEach((l, i) => (l.intensity = (stage.night ? 9 : 2) * warmShare(lampWarmth(stage.warmth, LAMP_RANK[i]!, lamps.length), COLD_LAMP)));
+  stage.onNight(light);
+  stage.onWarmth(light);
 }

@@ -1,6 +1,6 @@
 // The tavern's guests (step 9t). Pure: time (dtMs, at) and rng are passed in.
 //
-// Guests come alone, as a pair or as a group of 3, every guestIntervalMs(appeal). They look for
+// Guests come alone, as a pair or as a group of 3 or 4, every guestIntervalMs(appeal). They look for
 // free seats at a table (together when a table has room), walk in through the door and sit. No
 // free seat: they stand a moment, say so and leave. Never more guests than the tavern has seats,
 // and within the keeper level, skill and renown limit.
@@ -43,6 +43,7 @@ import {
   GUEST_LOOK_PX,
   GUEST_GROUP_STAGGER_MS,
   GUEST_GROUP_WEIGHTS,
+  COMPANY_STAY,
   GUEST_NO_MENU_MAX_MS,
   GUEST_NO_MENU_MIN_MS,
   FIRST_ORDER_AFTER_MS,
@@ -103,6 +104,7 @@ import {
   menuOffers,
   openOrders,
   pickSeats,
+  tableCompany,
   recordOrder,
   tasteOffers,
   seatKey,
@@ -202,7 +204,7 @@ export function guestAvatar(g: Guest, roomId: number): Avatar {
 /** The ramp's inputs from a state (guestRamp.ts). */
 const rampOf = (s: GameState): { seen: GameState['player']['seen']; renown: number; level: number; bonuses: ReturnType<typeof bonusesOf> } => ({ seen: s.player.seen, renown: s.tavern.renown ?? 0, level: s.player.level, bonuses: bonusesOf(s.player) });
 
-/** 1, 2 or 3 by GUEST_GROUP_WEIGHTS. */
+/** 1 to 4 by GUEST_GROUP_WEIGHTS. */
 export function rollGroupSize(rng: Rng): number {
   const total = GUEST_GROUP_WEIGHTS.reduce((a: number, b) => a + b, 0);
   let r = rng() * total;
@@ -337,6 +339,18 @@ function grantLastTableDeeds(state: GameState, at: number, wiped: boolean, secon
 }
 
 /**
+ * FULLER TAVERN 23 Dec: how much longer a guest stays because they have company at their table (1 = no longer): only while another chair is
+ * free, so nobody is kept out, and never on a tavern night.
+ */
+export function companyStay(state: GameState, guest: Pick<Guest, 'id' | 'seat'>): number {
+  if (!guest.seat || nightActive(state.tavern)) return 1;
+  const seats = tavernSeats(state.items, state.tavern.roomId);
+  const own = seats.find((k) => seatKey(k) === seatKey(guest.seat!));
+  if (!own || freeTavernSeats(state.tavern, seats).length === 0) return 1;
+  return tableCompany(state.tavern.guests.filter((g) => g.id !== guest.id && g.phase !== 'leave'), seats)(own.tableUid) > 0 ? COMPANY_STAY : 1;
+}
+
+/**
  * The player puts ONE mug (or dish) of the tray on the table of the guest guestId: that guest starts eating. The mug taken is one of the
  * guest's own item (COD-1: a mug is not tied to the guest it was poured for). Null when that guest no longer waits or the tray
  * has no mug of what they ordered.
@@ -350,7 +364,7 @@ export function deliverOrder(state: GameState, rng: Rng, guestId: number, at = 0
   const perfect = hold.perfect === true;
   const order = guest.order ? { ...guest.order, coins: guest.order.coins + tip, ...(tip > 0 ? { tip } : {}), ...(perfect ? { perfect: true } : {}) } : null;
   // C6 / GT9 / FH3: a visitor's hand-over is noted (the wish is judged when they leave; visitors.ts).
-  const eating: Guest = noteServed({ ...guest, order, phase: 'eat', waitMs: between(rng, GUEST_EAT_MIN_MS, GUEST_EAT_MAX_MS), sipInMs: between(rng, GUEST_SIP_MIN_MS, GUEST_SIP_MAX_MS) }, hold.item, perfect, (guest.order?.craved ?? 0) > 0);
+  const eating: Guest = noteServed({ ...guest, order, phase: 'eat', waitMs: Math.round(between(rng, GUEST_EAT_MIN_MS, GUEST_EAT_MAX_MS) * companyStay(state, guest)), sipInMs: between(rng, GUEST_SIP_MIN_MS, GUEST_SIP_MAX_MS) }, hold.item, perfect, (guest.order?.craved ?? 0) > 0);
   const served0 = withTavern(state, {
     tray: taken.tray,
     serveQueue: state.tavern.serveQueue.filter(id => id !== guestId),
@@ -506,7 +520,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
     const freeSeats = n > 0 && !lineWaits ? reachable(g, door, freeTavernSeats(s.tavern, seats, w.seatsTaken)) : [];
     // TF: bar or table (only with bar guests on; the rng is not touched otherwise).
     const where = barOn && n > 0 ? chooseSpot(rng, { size: n, seatsFree: freeSeats.length, spotsFree: spots.length }) : 'table';
-    const picks = n > 0 && where !== 'bar' ? pickSeats(freeSeats, n, rng, comfortOf) : null;
+    const picks = n > 0 && where !== 'bar' ? pickSeats(freeSeats, n, rng, comfortOf, tableCompany(here, seats)) : null;
     let barPicks: BarSpot[] | null = null;
     if (n > 0 && where === 'bar') {
       let rest = spots;
@@ -1097,7 +1111,7 @@ export function catchUpTavern(state: GameState, w: TavernWorld, at: number, rng:
     const room = Math.min(cap - s.tavern.guests.length, openMax - openOrders(s.tavern).length);
     if (room <= 0) continue;
     const n = Math.min(rollGroupSize(rng), rampGroupMax(ramp.renown, rampLearning(ramp), rampOn), room);
-    const picks = pickSeats(freeTavernSeats(s.tavern, usable, w.seatsTaken), n, rng, comfortOf);
+    const picks = pickSeats(freeTavernSeats(s.tavern, usable, w.seatsTaken), n, rng, comfortOf, tableCompany(s.tavern.guests, seats));
     const first = id;
     for (const seat of picks ?? []) {
       const c = newGuest(id--, first, rng, seat, seat);

@@ -28,3 +28,8 @@ export const HEARTH_LOW = 0.4;
 export const HEARTH_ASK = 0.6;
 /** How full the fire is when a session starts (it wants a log after about a minute). */
 export const HEARTH_START = 0.8;
+/** Coming home this long after the last log (ms): the fire has sunk to embers and you light it again. Never while you play. */
+export const HEARTH_EMBER_AFTER_MS = 30 * 60_000;
+/** How high the embers burn (0..1), and how long they take to wake by themselves to HEARTH_LOW when nobody lights them (never a penalty). */
+export const HEARTH_EMBER = 0.12;
+export const HEARTH_EMBER_WAKE_MS = 120_000;

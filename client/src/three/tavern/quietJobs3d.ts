@@ -2,7 +2,8 @@
 // low hall fire. The fire burns down by itself; a tap walks over and lays a log on it: flames up, sparks, a crackle, the guests near it cheer.
 // Looks only: no gems, no save, never a penalty, never a text. The table's own wipe (and its renown) is tidy3d.ts.
 import * as THREE from 'three';
-import { fireLevel, fireStartAgoMs, quietJob, type GameAPI } from '@pixel-hotel/shared';
+import { emberLevel, emberOnReturn, fireLevel, fireStartAgoMs, quietJob, type GameAPI } from '@pixel-hotel/shared';
+import type { SaveStorage } from '../../api/saveStorage.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import type { Particles3d } from '../core/particles3d.ts';
 import { hex, reducedMotion, U } from '../kit.ts';
@@ -17,6 +18,8 @@ const STAND = 1.35;
 /** The log lies in the fire this long (s) and drops in over DROP_S. */
 const LOG_S = 9;
 const DROP_S = 0.28;
+/** Device key: when the last log went on (ms since 1970). Looks only, so not in the save. */
+const FED_KEY = 'hearthFedAt';
 const SPARKS: [number, number, number][] = [[1, 0.68, 0.2], [1, 0.45, 0.13], [1, 0.9, 0.4]];
 
 export interface QuietJobs3dHooks {
@@ -25,6 +28,7 @@ export interface QuietJobs3dHooks {
   scene: THREE.Scene;
   me: OwnAvatar3d;
   particles?: Particles3d;
+  storage?: SaveStorage;
   world(): Pick<World, 'hearthAt' | 'hearthBurns' | 'hearthFuel'>;
   /** Something else asks for the player now (a pour, a guide mark, building). */
   busy(): boolean;
@@ -33,7 +37,18 @@ export interface QuietJobs3dHooks {
 }
 
 export function setupQuietJobs3d(h: QuietJobs3dHooks) {
+  const lastFed = Number(h.storage?.get(FED_KEY)) || null;
   let fedAt = Date.now() - fireStartAgoMs();
+  /** YOU LIGHT THE FIRE (23 Dec): home after a while it is embers and the room is dim (since when, ms); null = it burns. */
+  let embersAt: number | null = emberOnReturn(lastFed, Date.now()) ? Date.now() : null;
+  const fed = (): void => {
+    fedAt = Date.now();
+    embersAt = null;
+    h.storage?.set(FED_KEY, String(fedAt));
+  };
+  if (lastFed === null) h.storage?.set(FED_KEY, String(fedAt));
+  let burnt = true;
+  const levelNow = (): number => (embersAt !== null ? emberLevel(Date.now() - embersAt) : fireLevel(Date.now() - fedAt));
   let on = true;
   const glow = new THREE.Group();
   const gold = new THREE.MeshBasicMaterial({ color: hex('gold'), transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
@@ -67,12 +82,13 @@ export function setupQuietJobs3d(h: QuietJobs3dHooks) {
   };
 
   const feed = (at: { x: number; z: number }): void => {
-    fedAt = Date.now();
+    const wake = embersAt !== null;
+    fed();
     logT = LOG_S;
     log.position.set(at.x + 0.42, 0.75, at.z);
     log.visible = true;
     audio3d.toy('fire');
-    h.particles?.confetti(at.x + 0.5, 0.5, at.z, 12, SPARKS);
+    h.particles?.confetti(at.x + 0.5, 0.5, at.z, wake ? 22 : 12, SPARKS);
     h.cheer({ x: at.x * U, y: at.z * U });
   };
 
@@ -83,6 +99,8 @@ export function setupQuietJobs3d(h: QuietJobs3dHooks) {
     },
     /** The ray is on the burning hearth (the tap must not snap to the bench before it). */
     claims: (ray: THREE.Ray): boolean => on && onHearth(ray) !== null,
+    /** The ray is on a hearth that is only embers: lighting it wins from the bench even while an order waits. */
+    wakes: (ray: THREE.Ray): boolean => on && embersAt !== null && onHearth(ray) !== null,
     /** A tap on the burning hearth: walks there and lays a log on. False = not the hearth. */
     tap(ray: THREE.Ray): boolean {
       const at = on ? onHearth(ray) : null;
@@ -98,7 +116,11 @@ export function setupQuietJobs3d(h: QuietJobs3dHooks) {
     },
     update(dt: number, t: number): void {
       const at = fire();
-      const level = fireLevel(Date.now() - fedAt);
+      // The very first fire (the story's hearth step) counts as a fresh log.
+      const cold = h.world().hearthAt != null && at === null;
+      if (at && !burnt) fed();
+      if (cold || at) burnt = !cold;
+      const level = levelNow();
       h.world().hearthFuel?.(level, dt);
       if (!on) return;
       if (log.visible) {
@@ -110,7 +132,7 @@ export function setupQuietJobs3d(h: QuietJobs3dHooks) {
       }
       const v = h.store.view;
       const crumbs = v.crumbs ?? [];
-      const job = quietJob({ crumbs, fire: at ? level : null, busy: h.busy() || v.tray.length > 0 || v.guests.some((g) => g.phase === 'order') });
+      const job = quietJob({ crumbs, fire: at ? level : null, embers: embersAt !== null, busy: h.busy() || v.tray.length > 0 || v.guests.some((g) => g.phase === 'order') });
       const c = job?.kind === 'wipe' ? crumbs.find((x) => x.key === job.key) : undefined;
       if (c) {
         glow.position.set(c.x / U, (SURFACE_Y.table ?? 0.82) + 0.05, c.y / U);
@@ -125,8 +147,12 @@ export function setupQuietJobs3d(h: QuietJobs3dHooks) {
       glow.visible = shown > 0.02;
     },
     /** For e2e looks: the fire's level now, and a fire that was fed `ms` ago. */
-    level: (): number => fireLevel(Date.now() - fedAt),
+    level: levelNow,
+    embers(): void {
+      embersAt = Date.now();
+    },
     age(ms: number): void {
+      embersAt = null;
       fedAt = Date.now() - ms;
     },
   };

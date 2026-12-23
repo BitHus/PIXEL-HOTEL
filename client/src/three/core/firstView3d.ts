@@ -58,6 +58,9 @@ export const TAVERN_PHONE_ZOOM = 0.56;
  * the nearest table decide the zoom (about 0.72 at 390 wide, where the room fills the band from the top HUD to the hotbar).
  */
 export const TAVERN_FIT_ZOOM_MIN = 0.55;
+/** FULLER TAVERN 23 DEC (vault 'Vergelijking per spelmoment' 4): the zoom while you carry a mug on a phone: a doll is about 60 px tall (45 before). */
+const SERVE_ZOOM = 0.92;
+const SERVE_AFTER_MS = 200;
 /** SMOOTH 23 DEC: the closest zoom when you come in too far from the bar for both to fit (the garden door in the kitchen). */
 const TAVERN_CORNER_ZOOM = 0.85;
 /** ... and the room (units) kept round the player then. */
@@ -104,6 +107,8 @@ export interface FirstView3d {
   arrived(room: Room): void;
   /** SMOOTH 23 DEC: the guests with an open order now (world px); a new order nobody can see eases the view to the player and that guest. */
   orders(now: number, list: readonly { id: number; x: number; y: number }[], still: boolean): void;
+  /** FULLER TAVERN 23 DEC: the guest the mug in your hands is for (world px), null = empty hands: on a phone the view comes closer to the two of you, once per mug. */
+  serving(now: number, guest: { x: number; y: number } | null): void;
 }
 
 /**
@@ -121,6 +126,8 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
   /** SMOOTH 23 DEC: the ordering guest the view brought in (kept in view when the player stops), and the orders seen so far. */
   let orderPoints: THREE.Vector3[] = [];
   let orderId = -1;
+  let handsSince: number | null = null;
+  let ownZoom: number | null = null;
   let ordersSeen: ReadonlySet<number> = new Set();
   /** TAVERN VIEW 22 DEC: where the avatar stood when the tavern was framed; the follow waits until it really leaves that spot (its arrival step pulled the frame off). */
   let framedAt: { x: number; y: number } | null = null;
@@ -318,6 +325,7 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
     }
     const z = tavernZoom(sets.map((pts) => rig.frame(pts, keepIn, cap)), cap, TAVERN_FIT_ZOOM_MIN);
     if (Math.abs(z - rig.camera.zoom) > 1e-6) rig.zoomBy(z / rig.camera.zoom);
+    ownZoom = rig.zoomGoal;
     const room = screenBox(outline());
     const must = screenBox(project(need));
     const body = screenBox(project(av));
@@ -339,8 +347,23 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
   };
   const guestPoints = (g: { x: number; y: number }): THREE.Vector3[] =>
     [-0.5, 0.5].flatMap((o) => [0, 2.4].map((y) => new THREE.Vector3(g.x / U + o, y, g.y / U + o)));
+  /** serving(): since when the hands are full (Infinity = this mug had its look); the zoom the view itself chose last (another one = the player zoomed: then it is theirs until the next arrival). */
   const fv: FirstView3d = {
     walked: false,
+    serving(now, guest) {
+      if (!guest) return void (handsSince = null);
+      handsSince ??= now;
+      // A moment later: the pour's close-up first gives its own zoom back.
+      if (now - handsSince < SERVE_AFTER_MS) return;
+      handsSince = Infinity;
+      if (!isPhoneSize() || view.room.kind !== 'shop') return;
+      const zoom = rig.zoomGoal;
+      if (ownZoom !== null && Math.abs(zoom - ownZoom) > 0.01) return;
+      const a = tavernArea(innerWidth, innerHeight);
+      const inset = innerWidth * 0.1;
+      rig.showPair(avatarPoints(TAVERN_AV_PAD), guestPoints(guest), { x: a.x + inset, y: a.y + inset, w: a.w - 2 * inset, h: a.h - 2 * inset }, zoom, SERVE_ZOOM);
+      ownZoom = rig.zoomGoal;
+    },
     orders(now, list, still) {
       if (list.length === 0) {
         if (ordersSeen.size > 0) ordersSeen = new Set();
@@ -361,7 +384,9 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
       if (!to) return;
       orderId = to.id;
       orderPoints = guestPoints(to);
+      const mine = ownZoom === null || Math.abs(rig.zoomGoal - ownZoom) <= 0.01;
       rig.showPair(avatarPoints(TAVERN_AV_PAD), orderPoints, free, TAVERN_FIT_ZOOM_MIN);
+      if (mine) ownZoom = rig.zoomGoal;
     },
     followOn(now) {
       if (framedAt && Math.hypot(me.pos.x - framedAt.x, me.pos.y - framedAt.y) < FRAME_LEAVE_PX) return false;
@@ -373,6 +398,8 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
       focus = null;
       story = false;
       framedAt = null;
+      ownZoom = null;
+      handsSince = null;
       ordersSeen = new Set();
       orderPoints = [];
       // SQ2: the castle square has a zoom floor (town wall + a ring, S-21) and looks north when you come in by the arch (SQ-Q1: the plan's

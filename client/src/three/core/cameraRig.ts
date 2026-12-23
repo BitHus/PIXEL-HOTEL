@@ -66,7 +66,7 @@ export interface CameraRig {
   frame(points: readonly THREE.Vector3[], free: { x: number; y: number; w: number; h: number }, maxZoom?: number): number;
   /** Eases the view so the player (`own`) and `other` are both in `free`, zooming out no further than `minZoom`; when they cannot both fit
    *  the view stays (an empty half screen beside the player helps nobody). A walk, a turn or a pan takes the view back. */
-  showPair(own: readonly THREE.Vector3[], other: readonly THREE.Vector3[], free: { x: number; y: number; w: number; h: number }, minZoom: number): void;
+  showPair(own: readonly THREE.Vector3[], other: readonly THREE.Vector3[], free: { x: number; y: number; w: number; h: number }, minZoom: number, closer?: number): void;
   /** SQ2 (per place): the lowest zoom spans at most this many world units of ground (isoCamera spanZoomFloor); null = plain ISO_ZOOM_MIN. */
   setZoomSpan(span: number | null): void;
   /** SQ2 (per place): the yaw of this place's first view (the compass goes back to it); null = the usual first view. */
@@ -79,6 +79,8 @@ export interface CameraRig {
   faceYaw(yaw: number): void;
   /** TESTER 7 DEC H2: true while a place's own yaw (faceYaw) holds the view; the player's own yaw waits in the session. */
   readonly placeYaw: boolean;
+  /** The zoom the view goes to (camera.zoom eases there). */
+  readonly zoomGoal: number;
   /**
    * T15-6 (tester 15 Dec, 360x780): while the bag drawer is open the whole picture sits this many CSS px higher, so the avatar stands
    * above the hotbar; 0 = none. Eased; projection and taps follow it (frustum shift).
@@ -535,8 +537,8 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       place();
       return c.fit;
     },
-    showPair(own, other, free, minZoom) {
-      const c = solveFrame([...own, ...other], free, zoomGoal, yawCtl.goal);
+    showPair(own, other, free, minZoom, closer = 0) {
+      const c = solveFrame([...own, ...other], free, Math.max(zoomGoal, closer), yawCtl.goal);
       if (c.fit < Math.min(zoomGoal, minZoom)) return;
       zoomGoal = c.zoom;
       zoomSmooth = SHOT_SMOOTH_S;
@@ -591,6 +593,9 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       if (ownYaw === null) ownYaw = sessionYaw();
       yawCtl.face(v);
       place();
+    },
+    get zoomGoal() {
+      return zoomGoal;
     },
     get placeYaw() {
       return ownYaw !== null;

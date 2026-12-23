@@ -11,16 +11,17 @@ describe('renown texts', () => {
     expect(levelToast(7, 8, 1, false)).toBe('Level 8! 1 skill point');
   });
 
-  it('GUEST RAMP: the guest line names the next step, or the seats when they are the limit; level toasts only at 4, 7, 10', () => {
-    expect(guestLimitLine({ guestBase: 2, renown: 30 }, 1, 6)).toBe('Guest limit 2 at once. Next: rank Known door or level 4 adds one.');
+  it('GUEST RAMP: the guest line names the next step, or the seats when they are the limit; level toasts only at 7, 10', () => {
+    expect(guestLimitLine({ guestBase: 3, renown: 30 }, 1, 6)).toBe('Guest limit 3 at once. Next: rank Known door or level 7 adds one.');
     expect(guestLimitLine({ guestBase: 3, renown: 150 }, 4, 6)).toBe('Guest limit 4 at once. Next: rank Warm stop or level 7 adds one.');
     expect(guestLimitLine({ guestBase: 4, renown: 1500 }, 7, 6)).toBe('Guest limit 6 at once. Every seat is taken: add a table or stools for more guests.');
-    expect(guestLimitLine({ guestBase: 1, renown: 0 }, 1, 6, true)).toBe('Guest limit 1 at once. Serve your first guests and two may come at once.');
+    expect(guestLimitLine({ guestBase: 1, renown: 0 }, 1, 6, true)).toBe('Guest limit 1 at once. Serve your first guests and more may sit at once.');
     expect(guestLimitLine({ guestBase: 5, renown: 12000 }, 12, 20)).toBe('Guest limit 10 at once.');
     expect(levelToast(1, 2, 0)).toBe('Level 2!');
-    expect(levelToast(3, 4, 1)).toBe('Level 4! One more guest at a time, 1 skill point');
-    expect(levelToast(3, 7, 0)).toBe('Level 7! 2 more guests at a time');
-    expect(RAMP_START_TOAST).toBe('Next goal: a second table. See Try next.');
+    expect(levelToast(3, 4, 1)).toBe('Level 4! 1 skill point');
+    expect(levelToast(6, 7, 1)).toBe('Level 7! One more guest at a time, 1 skill point');
+    expect(levelToast(6, 10, 0)).toBe('Level 10! 2 more guests at a time');
+    expect(RAMP_START_TOAST).toBe('Next goal: two more chairs at your table. See Try next.');
   });
 
   it('title and bar line', () => {
@@ -30,7 +31,7 @@ describe('renown texts', () => {
     expect(renownBarLine({ renown: 12400, next: null })).toBe('12,400 renown: the top rank');
   });
   it('the rank-up toast names the unlock', () => {
-    expect(rankUpText(3, 2)).toBe("Renown rank 3: Busy house! Guest limit 5, Gift: Regulars' tally board, Big tray: carry 5."); // D22
+    expect(rankUpText(3, 2)).toBe("Renown rank 3: Busy house! Guest limit 6, Gift: Regulars' tally board, Big tray: carry 5."); // D22
     expect(rankUpText(1, 8)).toContain('Commission board');
     expect(rankUpText(99, 8)).toBe('');
   });
