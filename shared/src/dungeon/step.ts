@@ -82,6 +82,7 @@ import { firstStrikePlus, floorShrine, ironSkinCut, shrineInput, stairsHealShare
 import { applySmash, batAsleep, headOff, headTick, landmarkInput, smashAfterWalk, smashInput, smashNearest, wardEats, type SmashHooks } from './cryptLife.ts';
 import { bossAfterHit, bossExposedPlus, bossMoveWindup, bossTick } from './bossPhases.ts';
 import { floorTraps, trapTick } from './traps.ts';
+import { unstuckInput } from './unstuck.ts';
 import { openCache, splitOnDeath, startCacheFloor } from './caches.ts';
 import { floorRunes, noRunes, runeTick, runesSealed } from './runeGate.ts';
 import { shaftHeal, shaftOffers, withShaft, type MineShaft } from './mineShafts.ts';
@@ -226,6 +227,8 @@ function applyInput(r: DungeonRun, input: DungeonInput, rng: Rng): void {
     if (r.place === 'mine') leave(r);
   } else if (input.t === 'rope_up') {
     ropeUpInput(r, now);
+  } else if (input.t === 'unstuck') {
+    unstuckInput(r);
   } else if (input.t === 'abandon') {
     if (r.place !== 'crypt') return;
     r.abandoned = true;

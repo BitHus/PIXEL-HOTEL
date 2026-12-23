@@ -548,6 +548,9 @@ export type RunEvent =
   /** J6 Rope up: the channel started (ends at run time endsAt), or broke (hurt, or a new walk / dig / hit). Done = the usual 'left'. */
   | { t: 'rope_start'; endsAt: number }
   | { t: 'rope_broken'; why: 'hurt' | 'moved' }
+  /** I AM STUCK (unstuck.ts): the player stands on the floor's start again / it was refused (a foe is after you). */
+  | { t: 'unstuck' }
+  | { t: 'unstuck_no' }
   /** D2 CRYPT LIFE: a bat woke; a skeleton lost its head (where it fell) / put it back on; a breakable broke (stash = it held the carved
    *  chest's loot); the landmark gift was taken (healed hp for 'rest'); the ward ate a hit. */
   | { t: 'bat_wake'; enemyId: number }
@@ -716,6 +719,8 @@ export type DungeonInput =
   | { t: 'leave' }
   /** J6: the dig mine's safe way out from anywhere: a ROPE_UP_MS channel (damage or a new walk breaks it), then it banks everything. */
   | { t: 'rope_up' }
+  /** I AM STUCK (unstuck.ts): back to this floor's start; nothing else changes. Refused while a foe is after you. */
+  | { t: 'unstuck' }
   /** The crypt (hook b): give up the run now. It counts like a defeat (the bag and half the run gold are lost; the wallet and xp are safe). */
   | { t: 'abandon' }
   | { t: 'drink_potion' }

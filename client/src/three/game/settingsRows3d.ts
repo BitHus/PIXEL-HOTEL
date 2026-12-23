@@ -31,6 +31,8 @@ import { sessionToken } from '../../api/cloudSave.ts';
 import { askResetAccount } from '../../ui/resetAccountSheet.ts';
 
 export interface SettingsRows3dHooks {
+  /** I AM STUCK: back to the entrance of the place you are in. */
+  stuck(): void;
   menu: GameMenu;
   storage: SaveStorage;
   toast: Toast;
@@ -52,6 +54,11 @@ export interface SettingsRows3dHooks {
 /** Adds the rows; returns the live Quick break and Sweep prefs (the realm and the room blocks read them). */
 export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boolean; sweep(): boolean } {
   const { menu, storage, modes } = h;
+  // I AM STUCK (23 Dec): first in Controls, a row and never a HUD button. A run has its own in the run bag (ui/runBar.ts).
+  menu.addSetting(() => 'I am stuck', () => {
+    menu.close();
+    h.stuck();
+  }, 'Puts you back at the entrance of this place. You lose nothing', 'Controls');
   // AF2 particle kit: Settings > Effects: Full (PC default) / Light (phone default); main.ts set the stored level when it made the pool.
   let effects: EffectsLevel = readEffects();
   menu.addSetting(() => `Effects: ${effects === 'full' ? 'Full' : 'Light'}`, () => {
