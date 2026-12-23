@@ -16,7 +16,7 @@ describe('guide turn step', () => {
     expect(currentStep(walked())?.id).toBe(GUIDE_TURN_STEP);
     const r = tickGuideV2(walked(), 'view_turned');
     expect(r).toMatchObject({ ticked: [GUIDE_TURN_STEP], gems: 0 });
-    expect(currentStep(r.state)?.id).toBe('pour');
+    expect(currentStep(r.state)?.id).toBe('light_hearth'); // STORY 23 DEC: then the frog's hearth
   });
   it('never blocks: it gives way when a guest waits, away from the tavern, or after the lapse time', () => {
     expect(turnStepLapses(walked(), calm)).toBe(false);
@@ -32,7 +32,7 @@ describe('guide turn step', () => {
     expect(turnStepLapses(GUIDE_V2_NEW, { ...calm, guestWaiting: true })).toBe(false);
     const gone = skipTurnStep(walked());
     expect(gone.skipped).toEqual([GUIDE_TURN_STEP]);
-    expect(currentStep(gone)?.id).toBe('pour');
+    expect(currentStep(gone)?.id).toBe('light_hearth');
     expect(turnStepLapses(gone, { ...calm, guestWaiting: true })).toBe(false);
     expect(tickGuideV2(gone, 'view_turned').ticked).toEqual([]);
     expect(skipTurnStep(GUIDE_V2_NEW)).toBe(GUIDE_V2_NEW);

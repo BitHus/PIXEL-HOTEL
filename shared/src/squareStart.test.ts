@@ -61,7 +61,7 @@ describe('START IN THE TOWN (square start)', () => {
     // TURN STEP (13 Dec): on the square (away from the tavern) the turn step gives way at once (turnStepLapses away).
     const afterWalk = skipTurnStep(tickGuideV2(GUIDE_V2_NEW, 'walk').state);
     const step = guideV2Current(afterWalk);
-    expect(step?.id).toBe('pour'); // the thirsty traveller step: its own line says "Hold to pour", useless on the square
+    expect(step?.id).toBe('light_hearth'); // STORY 23 DEC: a tavern step too: its own line is useless on the square
     const g = squareGuide(step, true, false);
     expect(g).toEqual({ target: SQUARE_TAVERN_DOOR_TARGET, pin: 'tavern', line: SQUARE_TRAVEL.tavern });
     expect(g?.line?.text).toMatch(/door/);
@@ -163,14 +163,14 @@ describe('START IN THE TOWN (square start)', () => {
   });
 
   it('after the tavern loop and the land chapter a player in the tavern goes on to the wall piece (no price step: owner 13 Dec)', () => {
-    const s = ['walk', 'view_turned', 'guest_served', 'brew_started', 'land_entered', 'turnip_planted', 'block_punched', 'plant_harvested', 'brew_collected', 'tap_loaded', 'dish_stocked'].reduce((st, e) => tickGuideV2(st, e).state, GUIDE_V2_NEW);
+    const s = ['walk', 'view_turned', 'hearth_lit', 'guest_served', 'brew_started', 'land_entered', 'turnip_planted', 'block_punched', 'plant_harvested', 'brew_collected', 'tap_loaded', 'dish_stocked'].reduce((st, e) => tickGuideV2(st, e).state, GUIDE_V2_NEW);
     const step = guideV2Current(s);
     expect(step?.id).toBe('decorate');
     expect(travelGuide(step, { onSquare: false, inRealm: false }, false)).toBeNull();
   });
 
   it('FH-B: right after the brew the guide sends a player in the tavern out through the garden door (mark on it), from the square to the tavern door', () => {
-    const s = ['walk', 'view_turned', 'guest_served', 'brew_started'].reduce((st, e) => tickGuideV2(st, e).state, GUIDE_V2_NEW);
+    const s = ['walk', 'view_turned', 'hearth_lit', 'guest_served', 'brew_started'].reduce((st, e) => tickGuideV2(st, e).state, GUIDE_V2_NEW);
     const step = guideV2Current(s);
     expect(step?.id).toBe('land_walk');
     expect(travelGuide(step, { onSquare: false, inRealm: false }, true)).toEqual({ target: LAND_DOOR_TARGET, pin: null, line: LAND_DOOR_LINE });

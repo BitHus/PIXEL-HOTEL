@@ -164,6 +164,8 @@ export interface InputRouter3dHooks {
   lake: Lake3d;
   places: Places3d;
   cat: Cat3d;
+  /** STORY 23 DEC (game/progress3d.ts): a tap on the cold hearth or the resting frog; true = taken. */
+  story?(at: Screen): boolean;
   usables: ItemUse3d;
   /** C5: a tap on a showcase piece (curio shelf, plaque) opens its panel (game/showcasePanel3d.ts). */
   showcase?: { tap(ray: THREE.Raycaster): boolean };
@@ -354,6 +356,8 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       const guestId = discAt(at);
       if (guestId !== null) return h.tapOrderDisc(guestId);
       if (cat.tap(rayAt(at))) return;
+      // STORY 23 DEC: the cold hearth while its step is on, and the frog at home beside it.
+      if (h.story?.(at)) return;
       // F8: another player under the finger (exact ray, before the forgiveness aims at a usable thing).
       if (h.people?.tap(rayAt(at).ray)) return;
       // SERVE 17 DEC (tester 17 Dec: the 'Go out' ring lost to the stove beside it): a tap on the guide's doorstep ring walks through that door.

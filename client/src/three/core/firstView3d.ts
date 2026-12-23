@@ -96,11 +96,12 @@ export interface FirstView3d {
  * Frames the opening room now and on every resize until the first walk. `focus` (START BEHIND YOUR BAR): the first view sits on this
  * ground point (world units) instead of the avatar on a phone, so the first guest is on screen.
  */
-export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomView3d; me: OwnAvatar3d; focus: { x: number; z: number } | null }): FirstView3d {
+export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomView3d; me: OwnAvatar3d; focus: { x: number; z: number } | null; /** STORY 23 DEC: a brand-new game: the cold hearth, you, the table and the taps are the picture. */ story?: boolean }): FirstView3d {
   const { rig, view, me } = h;
   let focus = h.focus;
+  let story = h.story ?? false;
   // TAVERN VIEW 22 DEC: a view settle in the tavern (after a turn or a stop) keeps the bar line on screen beside the avatar (core/viewSettle.ts).
-  rig.setInterest(() => (view.room.kind === 'shop' ? piecePoints(BAR_TYPES) : []));
+  rig.setInterest(() => (view.room.kind !== 'shop' ? [] : storyPoints() ?? piecePoints(BAR_TYPES)));
   /** RUN 3D-1 #11: no follow until this time (ms, performance.now), so the outdoor arrival frame stays put. */
   let followHoldUntil = 0;
   /** TAVERN VIEW 22 DEC: where the avatar stood when the tavern was framed; the follow waits until it really leaves that spot (its arrival step pulled the frame off). */
@@ -232,6 +233,22 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
     }
     return pts;
   };
+  /** STORY 23 DEC: the hall hearth's mouth and mantel, and the tap stand alone (piecePoints takes the whole bar along). */
+  const hearthPoints = (at: { x: number; z: number }): THREE.Vector3[] =>
+    [-1.1, 1.1].flatMap((dz) => [0, 1.6].map((y) => new THREE.Vector3(at.x, y, at.z + dz)));
+  const tapPoints = (): THREE.Vector3[] => {
+    const tap = view.items.find((i) => i.typeId === 'tap_stand');
+    const c = tap ? view.centreOf(tap.uid) : null;
+    return c ? [new THREE.Vector3(c.x / U, 0, c.y / U), new THREE.Vector3(c.x / U + WORK_PAD, 1.4, c.y / U)] : [];
+  };
+  /**
+   * What the view of a new game keeps in the picture until the player leaves the tavern once: where chapter 1 plays (hearth, table, taps).
+   * The whole bar line pushed the avatar to the screen's edge after his first steps; the bar's far end may fall off instead. null = not a new game.
+   */
+  const storyPoints = (): THREE.Vector3[] | null => {
+    const hearth = story ? view.world.hearthAt : null;
+    return hearth ? [...hearthPoints(hearth), ...nearestTable(), ...tapPoints()] : null;
+  };
   /** TAVERN VIEW 22 DEC: the guest table nearest the avatar with its chairs, a seat you can read from the first second. */
   const nearestTable = (): THREE.Vector3[] => {
     let best: { x: number; y: number } | null = null;
@@ -260,7 +277,7 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
     const keepIn = keepArea(tavernArea(innerWidth, innerHeight));
     const cap = isPhoneSize() ? PHONE_ROOM_ZOOM : 1;
     const av = avatarPoints(TAVERN_AV_PAD);
-    const need = [...av, ...piecePoints(BAR_TYPES)];
+    const need = [...av, ...(storyPoints() ?? piecePoints(BAR_TYPES))];
     if (focus) need.push(new THREE.Vector3(2 * focus.x - me.pos.x / U, 0, 2 * focus.z - me.pos.y / U), new THREE.Vector3(2 * focus.x - me.pos.x / U, 1.2, 2 * focus.z - me.pos.y / U));
     const wh = wallHOf(view.room.kind);
     const sets = [need];
@@ -292,6 +309,7 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
     arrived(room) {
       rig.setBounds(view.room.w / U, view.room.h / U, wallHOf(room.kind));
       focus = null;
+      story = false;
       framedAt = null;
       // SQ2: the castle square has a zoom floor (town wall + a ring, S-21) and looks north when you come in by the arch (SQ-Q1: the plan's
       // recommendation); every other place drops both. The yaw goes first: the frame below measures along the view it settles on.

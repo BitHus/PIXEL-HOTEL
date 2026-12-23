@@ -162,8 +162,8 @@ async function start(): Promise<void> {
   const rig = createCameraRig({ x: room.w / U / 2, z: room.h / U / 2 });
   // START BEHIND YOUR BAR: the first view of a new bar-start game sits between the avatar (behind the bar) and the table.
   const startTable = game.fresh === 'bar' ? items.find((i) => i.typeId === 'table') : undefined;
-  const first = setupFirstView3d({ stage, rig, view, me, focus: startTable ? { x: (self.x + startTable.x) / 2 / U, z: (self.y + startTable.y) / 2 / U } : null });
-  if (game.fresh) void api.getPlayer().then((p) => playArrival3d(rig, ui, p.innName)); // INTRO POLISH (title/arrival3d.ts): a new game only
+  const first = setupFirstView3d({ stage, rig, view, me, story: game.fresh === 'classic', focus: startTable ? { x: (self.x + startTable.x) / 2 / U, z: (self.y + startTable.y) / 2 / U } : null });
+  if (game.fresh) void api.getPlayer().then((p) => playArrival3d(rig, ui, p.innName, game.fresh === 'bar')); // INTRO POLISH (title/arrival3d.ts): a new game only
 
   const panels = createPanels();
   // GB1 + G4 GEM FLIGHT CLARIFIED (owner 21 Dec): gems from quests, the guide and finds reach YOU: the pill turns the stone, clinks and
@@ -453,6 +453,12 @@ async function start(): Promise<void> {
     roomKind: () => view.room.kind,
     room: () => view.room,
     avatar: avatarAt,
+    world: () => view.world,
+    walkTo: (at, arrive) => {
+      first.walked = true;
+      rig.acted();
+      void api.walk({ x: at.x * U, y: at.z * U }).then((path) => (path ? me.follow(path, arrive, true) : arrive()));
+    },
     roomItems: () => view.items,
     itemTop: (uid) => view.topOf(uid),
     nudge: (dx, dy) => rig.pan(dx, dy, true),
@@ -545,7 +551,7 @@ async function start(): Promise<void> {
   }) : null;
   if (glass) hud.addSignButton(glass.button);
   const input = setupInputRouter3d({
-    api, canvas: stage.canvas, ui, panels, menu: hud.menu, rig, view, me, modes, rayAt, runOn, realm, build, paint, blocks, lake, places, cat, usables, showcase: { tap: (r) => rackPanel.tap(r) || fishTanks.tap(r) || showcase.tap(r) }, interactive, forgive, inventory,
+    api, canvas: stage.canvas, ui, panels, menu: hud.menu, rig, view, me, modes, rayAt, runOn, realm, build, paint, blocks, lake, places, cat, story: (at) => progress?.storyTap(at, rayAt(at).ray) ?? false, usables, showcase: { tap: (r) => rackPanel.tap(r) || fishTanks.tap(r) || showcase.tap(r) }, interactive, forgive, inventory,
     walked: () => (first.walked = true),
     mineOrCrypt: () => mine.active || crypt.active,
     pour: tavern.pour.control,

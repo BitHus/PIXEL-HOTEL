@@ -1,6 +1,6 @@
 {
   "_help": "START BEHIND YOUR BAR (trial, owner Q85), read by shared/src/startBar.ts. guideSkip = guide v2 steps resolved from the start (you already stand behind the bar). keep = the start pieces a shabby tavern keeps besides the bar, its register and tap stand and the hatch. stools = start spots (roomShapes shopStart keys) that get a bar stool instead of a chair; every other start piece is left out. wornCells = main-floor cells [c, r] (from the main floor's top-left) painted with wornStyle: bare earth where the boards are gone (the player mends them for free in Room > Paint cells). lines = the evening chip by guests served (the last one repeats). Texts are original, warm and short.",
-  "guideSkip": ["walk"],
+  "guideSkip": ["walk", "light_hearth"],
   "keep": ["table", "brewing_barrel", "stove"],
   "stools": ["chair_left"],
   "wornStyle": "soil",

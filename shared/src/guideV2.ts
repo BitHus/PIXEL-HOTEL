@@ -9,6 +9,7 @@
 import guideV2Data from '../data/guideV2.json';
 import {
   GUIDE_COLLECT_STEP,
+  GUIDE_HEARTH_STEP,
   GUIDE_LAND_STEPS,
   GUIDE_LOAD_STEP,
   GUIDE_V2_FORCED_STEPS,
@@ -23,6 +24,7 @@ import {
   GUIDE_V2_VETERAN_LEVEL,
 } from './config.ts';
 import type { FirstTenState } from './firstTen.ts';
+import { FROG_BEAT_IDS } from './frogStory.ts';
 import { STAGE_IDS, type StageId } from './staging.ts';
 
 /** Where a cut step's teaching went (GuideV2Step.movedTo): a staged thing's New card, or the square step. */
@@ -95,6 +97,10 @@ export interface GuideV2State {
   barrelSteps?: true;
   /** FH-B LAND CHAPTER (15 Dec): true = a run that knows the land chapter during the brew wait. A stored run without it that is past the brew skips it. */
   landSteps?: true;
+  /** STORY 23 DEC: true = a run that knows the frog's story and the hearth step. A stored run without it that is past the walk skips both. */
+  story?: true;
+  /** The talks of the story already told (frogStory.json beat ids). */
+  told?: string[];
 }
 
 export interface GuideV2Next {
@@ -172,7 +178,7 @@ export function guideV2Step(id: string): GuideV2Step | undefined {
 
 // ---------- state ----------
 
-export const GUIDE_V2_NEW: GuideV2State = { active: true, legacyDone: false, done: [], skipped: [], bonus: [], turnStep: true, barrelSteps: true, landSteps: true };
+export const GUIDE_V2_NEW: GuideV2State = { active: true, legacyDone: false, done: [], skipped: [], bonus: [], turnStep: true, barrelSteps: true, landSteps: true, story: true };
 export const GUIDE_V2_OFF: GuideV2State = { active: false, legacyDone: false, done: [], skipped: [], bonus: [] };
 export const GUIDE_V2_LEGACY_DONE: GuideV2State = { active: false, legacyDone: true, done: [], skipped: [], bonus: [] };
 
@@ -222,6 +228,26 @@ export function withLandSteps(s: GuideV2State): GuideV2State {
   return { ...s, skipped, landSteps: true };
 }
 
+/**
+ * STORY 23 DEC: a stored run from before the story (no `story` mark) that is past the walk has the hearth step skipped and every talk
+ * counted as told (a player in the middle is not pulled into a beginning); one still before the walk is a new run and gets the story.
+ */
+export function withStory(s: GuideV2State): GuideV2State {
+  if (s.story === true || !s.active) return s;
+  if (!isResolved(s, 'walk')) return { ...s, story: true };
+  return { ...s, skipped: GUIDE_V2_IDS.filter((k) => s.skipped.includes(k) || (k === GUIDE_HEARTH_STEP && !s.done.includes(k))), story: true, told: [...FROG_BEAT_IDS] };
+}
+
+/** The hall hearth is cold: only in a run with the story, until its step is done or skipped (or the guide ends). */
+export function hearthCold(s: GuideV2State): boolean {
+  return s.active && !s.legacyDone && s.story === true && !isResolved(s, GUIDE_HEARTH_STEP);
+}
+
+/** A talk was told (or skipped): it never comes back in this run. */
+export function tellFrogBeat(s: GuideV2State, id: string): GuideV2State {
+  return s.told?.includes(id) || !FROG_BEAT_IDS.includes(id) ? s : { ...s, told: [...(s.told ?? []), id] };
+}
+
 /** FH-B: the staged things the guide teaches itself, by the step that takes the player there (the land: its land_walk step). */
 export const GUIDE_TEACHES: Readonly<Partial<Record<StageId, string>>> = { land: 'land_walk' };
 
@@ -259,8 +285,9 @@ export function parseGuideV2(text: string | null, old: FirstTenState | null): Gu
     if (typeof o !== 'object' || o === null) return guideV2FromOld(old);
     const list = (v: unknown): string[] => (Array.isArray(v) ? GUIDE_V2_IDS.filter((k) => v.includes(k)) : []);
     const paid = list(o.paid);
-    const marked = { ...(o.turnStep === true ? { turnStep: true as const } : {}), ...(o.barrelSteps === true ? { barrelSteps: true as const } : {}), ...(o.landSteps === true ? { landSteps: true as const } : {}) };
-    const state = withLandSteps(withBarrelSteps(withTurnStep({ active: o.active === true, legacyDone: o.legacyDone === true, done: list(o.done), skipped: list(o.skipped), bonus: list(o.bonus), ...(paid.length > 0 ? { paid } : {}), ...marked })));
+    const marked = { ...(o.turnStep === true ? { turnStep: true as const } : {}), ...(o.barrelSteps === true ? { barrelSteps: true as const } : {}), ...(o.landSteps === true ? { landSteps: true as const } : {}), ...(o.story === true ? { story: true as const } : {}) };
+    const told = Array.isArray(o.told) ? FROG_BEAT_IDS.filter((k) => (o.told as unknown[]).includes(k)) : [];
+    const state = withStory(withLandSteps(withBarrelSteps(withTurnStep({ active: o.active === true, legacyDone: o.legacyDone === true, done: list(o.done), skipped: list(o.skipped), bonus: list(o.bonus), ...(paid.length > 0 ? { paid } : {}), ...(told.length > 0 ? { told } : {}), ...marked }))));
     // A stored run whose every shown step is resolved (steps hidden since it was saved) ends here.
     return state.active ? finish(state).state : state;
   } catch {
@@ -394,7 +421,7 @@ const bonusPaid = (s: GuideV2State, st: GuideV2Step): boolean => [st.id, ...(st.
 /** "First steps" replay: a fresh run that remembers which gifts and bonus were paid, so a replay never pays gems twice. */
 export function replayGuideV2(s: GuideV2State): GuideV2State {
   const paid = GUIDE_V2_IDS.filter((id) => s.paid?.includes(id) || s.done.includes(id));
-  return { active: true, legacyDone: false, done: [], skipped: [], bonus: [...s.bonus], ...(paid.length > 0 ? { paid } : {}), turnStep: true, barrelSteps: true, landSteps: true };
+  return { active: true, legacyDone: false, done: [], skipped: [], bonus: [...s.bonus], ...(paid.length > 0 ? { paid } : {}), turnStep: true, barrelSteps: true, landSteps: true, story: true };
 }
 
 /** What the bonus event pays (the thirsty traveller): the step it sits in must be doable now and not paid before. Pays the gems once; the step itself does not tick. */

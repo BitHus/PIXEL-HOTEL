@@ -19,6 +19,7 @@ import {
   guideAutoEvents, guideBrewWait, brewWaitPoints, type BrewWait, guideStock, guideWaiting, newEntries, pointsFree, travelGuide, squarePointerAt, xpForNextLevel,
   barrelStateEvents, barrelStepsAside, BREW_STILL_LINE, GUIDE_COLLECT_STEP, guideV2CurrentAside, LAND_DEED_KEY, GUIDE_TURN_STEP, skipTurnStep, turnAdd, turnedEnough, turnStepLapses, guideV2CanDoNow, landDeedDue, onOwnLand, isDrinkId, isFoodId,
   GUIDE_FIRST_SEED_KEY, GUIDE_END_TRYNEXT_MS, GUIDE_FROG_MS, GUIDE_STUCK_MS, GUIDE_V2_SEED_STEP, firstSeedPityStep, firstSeedPityUndo, isSeedId, parseFirstSeedPity, serializeFirstSeedPity,
+  FROG_BEAT_IDS, GUIDE_HEARTH_STEP, GUIDE_V2_IDS, frogBeatDue, frogChat, hearthCold, tellFrogBeat,
   bookLandOn, guideTaught, landFacts, withoutHintRows,
   type FirstTenStep, type GainList, type SurpriseTier, type FurnitureItem, type GameAPI, type GuideStock, type Player, type Room, type RoomKind, type TavernView,
   jewelMadeLine,
@@ -35,6 +36,8 @@ import { createRareFindWatch } from './rareFindWatch3d.ts';
 import { createHighlight3d, findTarget, hudButtonEl } from './highlight3d.ts';
 import { createFrogNavigator } from './frogPath.ts';
 import { createGuideFrog3d } from './guideFrog3d.ts';
+import { createFrogTalk } from './frogTalk3d.ts';
+import { guideSpeaksUntil } from './guideVoice.ts';
 import { guideStationClaimed, placedMarkOf, setGuideStation, setGuideTarget } from '../core/worldMarkStore.ts';
 import { markThing } from '../core/worldMarks.ts';
 import { setGuidePin } from './guidePin.ts';
@@ -134,6 +137,9 @@ export interface Progress3dHooks {
   walkToLandDoor?(): void;
   /** W8 "YOUR LAND": true while the player is in the realm (the land and its wilds; absent = never). */
   inRealm?(): boolean;
+  /** STORY 23 DEC: the room's building (its hall hearth: world.ts hearthAt / hearthLit), and a walk to a floor point (units). */
+  world?(): { hearthAt?: { x: number; z: number } | null; hearthLit?(on: boolean): void };
+  walkTo?(at: { x: number; z: number }, arrive: () => void): void;
   turnipBag?(): { count: number; held: boolean; open: boolean };
 }
 
@@ -150,6 +156,11 @@ const DOOR_PEEK_PAD = 40;
 /** R3 L3: the pour step's line once the mug is poured (the guest waits for it). FIRST MINUTES 20 DEC: it names the glowing card (the
  *  guide's mark), not the guest. */
 const POUR_SERVE_LINE = 'Tap the glowing order card to serve';
+/** STORY 23 DEC: on these steps the frog shows the thing at once, not only to a stuck player (chapter 1 is his). */
+const FROG_AT_ONCE: readonly string[] = ['walk', GUIDE_HEARTH_STEP, 'brew'];
+/** This close to the hearth (units) it is lit from where you stand; a tap this near its mouth on screen (px) still counts. */
+const HEARTH_REACH = 1.9;
+const HEARTH_TAP_PX = 44;
 /** How fast the gap closes (per second, exponential ease: about 0.4 s to settle, the same at any frame rate). */
 const PEEK_RATE = 8;
 
@@ -679,6 +690,8 @@ export function setupProgress3d(h: Progress3dHooks) {
   };
   /** TESTER 4 DEC DAY 2 #3: the steps the guide card already unfolded for on this device (device guide storage, no save change). */
   const cardSeen = new Set((v2Store.get(GUIDE_CARD_SEEN_KEY) ?? '').split(',').filter((x) => x !== ''));
+  /** Out in the woodland or the park: a trip of its own, so the way back is said once there. */
+  const roaming = (): boolean => !h.inRealm?.() && h.runOn() === null && (h.roomKind() === 'lakeside' || h.room().id === WOODS_ROOM_ID);
   const v2Card = createGuideCard3d(ui, {
     skipOne: () => {
       const cur = guideV2Forced(v2);
@@ -690,6 +703,7 @@ export function setupProgress3d(h: Progress3dHooks) {
       v2Card.update(v2, v2Picked);
     },
     inTavern: () => h.roomKind() === 'shop',
+    roaming,
     seen: {
       has: (id) => cardSeen.has(id),
       add: (id) => {
@@ -940,6 +954,75 @@ export function setupProgress3d(h: Progress3dHooks) {
   const hl = createHighlight3d(h.scene);
   const navigate = createFrogNavigator();
   const frog = createGuideFrog3d(h.scene, () => navigate(h.room(), h.roomItems())); // U15 (game/guideFrog3d.ts)
+  // ---------- STORY 23 DEC: chapter 1 of the frog's story (words shared/data/frogStory.json, which talk shared/src/frogStory.ts) ----------
+  /** The smoke tests (?e2e) tap at once and read the step's line: no talks there, unless they ask with &story=1. */
+  const storyWords = new URLSearchParams(location.search);
+  const storyOn = !storyWords.has('e2e') || storyWords.get('story') === '1';
+  let talkAt: { x: number; z: number } | null = null;
+  let frogTaps = 0;
+  const talk = createFrogTalk({
+    show: (t) => {
+      v2Card.setTalk(t);
+      if (t) audio3d.frog('happy');
+    },
+    told: (id) => {
+      if (id === null) return;
+      v2 = tellFrogBeat(v2, id);
+      v2Save();
+    },
+  });
+  const hearthSpot = (): { x: number; z: number } | null =>
+    h.roomKind() === 'shop' && !h.inRealm?.() && h.runOn() === null ? (h.world?.().hearthAt ?? null) : null;
+  let lighting = false;
+  const lightHearth = (at: { x: number; z: number }): void => {
+    const strike = (): void => {
+      lighting = false;
+      if (!hearthCold(v2)) return;
+      audio3d.toy('fire');
+      v2Event('hearth_lit');
+    };
+    if (Math.hypot(h.avatar().x - at.x, h.avatar().z - at.z) < HEARTH_REACH || !h.walkTo) return strike();
+    if (lighting) return;
+    lighting = true;
+    window.setTimeout(() => (lighting = false), 4000); // walked off halfway: the next tap goes again
+    h.walkTo({ x: at.x + 1.3, z: at.z }, strike);
+  };
+  const hearthBox = new THREE.Box3();
+  /** A tap on the cold hearth lights it (walking there first); a tap on the frog at home gives a word. True = the tap is taken. */
+  const storyTap = (at: { x: number; y: number }, ray: THREE.Ray): boolean => {
+    const hearth = hearthSpot();
+    if (!hearth || h.buildOn()) return false;
+    if (v2On() && hearthCold(v2)) {
+      hearthBox.min.set(hearth.x - 0.4, 0, hearth.z - 1.2);
+      hearthBox.max.set(hearth.x + 1, 1.9, hearth.z + 1.2);
+      const s = h.toScreen(top.set(hearth.x + 0.2, 0.7, hearth.z));
+      if (ray.intersectsBox(hearthBox) || Math.hypot(s.x - at.x, s.y - at.y) < HEARTH_TAP_PX) {
+        lightHearth(hearth);
+        return true;
+      }
+    }
+    if (!storyOn || talk.talking || !frog.hit(ray)) return false;
+    // While the first steps run the card already says what to do: he only croaks; after them he tells his story, then mutters.
+    if (v2On()) audio3d.frog('happy');
+    else talk.chat(frogChat(frogTaps++));
+    return true;
+  };
+  /** One frame of the story: the hearth's fire, a house without a hearth, and the talk that is due. */
+  const storyFrame = (now: number, stepId: string | null, calm: boolean): void => {
+    const world = h.world?.();
+    world?.hearthLit?.(!hearthCold(v2));
+    const inOwn = h.roomKind() === 'shop' && !h.inRealm?.() && h.runOn() === null;
+    if (stepId === GUIDE_HEARTH_STEP && inOwn && world && !world.hearthAt) v2Set(skipGuideV2(v2, GUIDE_HEARTH_STEP), 0);
+    if (!storyOn) return;
+    const was = talk.talking;
+    const due = v2On() && (v2.told?.length ?? 0) < FROG_BEAT_IDS.length ? frogBeatDue(v2.told ?? [], { current: stepId, done: v2.done, order: GUIDE_V2_IDS }) : null;
+    talk.tick(now, due, calm, inOwn);
+    if (!talk.talking) talkAt = null;
+    else {
+      if (!was || !talkAt) talkAt = { x: h.avatar().x, z: h.avatar().z };
+      guideSpeaksUntil(now + 600); // banners and chatter wait for him
+    }
+  };
   let hlDom: HTMLElement | null = null;
   let glowDom: HTMLElement | null = null;
   /** TESTER 4 DEC DAY 2 #2: where the edge arrow points this frame (an off-screen world target of the V2 guide), null = none. */
@@ -1028,10 +1111,13 @@ export function setupProgress3d(h: Progress3dHooks) {
       docHidden: document.hidden,
       dialogOpen: ui.querySelector('.confirm-shade') !== null,
     });
+    const pouring = ui.querySelector('.orders-strip:not([hidden]) .orders-chip:is([data-state="queued"], [data-state="pouring"], [data-state="ready"])') !== null;
+    storyFrame(now, step?.id ?? null, !document.hidden && panels.open === null && !h.menuOpen() && !h.buildOn() && !h.placing?.() && !pouring && !v2ServeFirst
+      && document.querySelector('.cm3d') === null && ui.querySelector('.confirm-shade') === null);
     // Played time only: a frame counts at most 50 ms, so a long load (one slow frame after another) does not count as being stuck.
     const dt = Math.min(50, Math.max(0, now - v2StuckLast));
     v2StuckLast = now;
-    if (stuckKey !== v2StuckKey || covered) {
+    if (stuckKey !== v2StuckKey || covered || talk.talking) {
       v2StuckKey = stuckKey;
       v2StuckMs = 0;
     } else v2StuckMs += dt;
@@ -1041,6 +1127,8 @@ export function setupProgress3d(h: Progress3dHooks) {
     // FOCUS (owner 8 Dec): until the first guest is served nothing competes with the guide: HUD buttons with nothing to do yet, red dots,
     // the letter and the quest card are hidden (#ui.g2-focus in guideCard3d.css); a button the guide marks (g2-glow / g2-hl) still shows.
     ui.classList.toggle('g2-focus', v2On() && !v2.done.includes('pour') && !v2.skipped.includes('pour'));
+    // STORY 23 DEC: chapter 1 is going on, its last talk included: the event disc waits (guideCard3d.css).
+    ui.classList.toggle('g2-story', v2On() && ((!v2.done.includes('brew') && !v2.skipped.includes('brew')) || (storyOn && !v2.told?.includes('ch1_end'))));
     // HUD REVEAL (game/hudReveal.ts): the hotbar, compass, Catalog / Build, letter and Worlds come back one at a time, when a step needs them.
     const inTavernRoom = h.roomKind() === 'shop' && !(h.inRealm?.() ?? false) && h.runOn() === null;
     const onSquare = h.onSquare?.() ?? false;
@@ -1058,7 +1146,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     // W8 "YOUR LAND": the same travel hint off the square: indoors a land step points at the tavern's garden door (FH-B; without the land
     // door: Worlds and the Your land pin), never in a run.
     const inRealm = h.inRealm?.() ?? false;
-    const there = h.runOn() !== null ? null : travelGuide(step ?? waitStep, { onSquare, inRealm, inPark: h.roomKind() === 'lakeside' }, h.oneWorld ?? false);
+    const there = h.runOn() !== null ? null : travelGuide(step ?? waitStep, { onSquare, inRealm, inPark: roaming() }, h.oneWorld ?? false);
     // TESTER 19 DEC R3 M2: the 'square' step ("Tap Worlds, then the castle square") pulses the Castle Square pin and its Go there off the square too.
     const squarePin = step?.id === 'square' && !onSquare && !inRealm && h.runOn() === null ? 'square' : null;
     setGuidePin(there?.pin ?? squarePin);
@@ -1091,7 +1179,7 @@ export function setupProgress3d(h: Progress3dHooks) {
         if (turnYaw !== null) turnAcc = turnAdd(turnAcc, turnYaw, yaw);
         turnYaw = yaw;
       }
-      if (!covered) turnShownMs += dt;
+      if (!covered && !talk.talking) turnShownMs += dt;
       const guestWaiting = ui.querySelector('.orders-strip:not([hidden]) .orders-chip') !== null;
       // FIRST HOUR 18 DEC (tester: 'Twist to turn' on the pill while 'Hold anywhere to pour' was the thing to do): once the player
       // serves (an order chip past 'waiting': queued, pouring or ready) the turn step gives way at once, like away from the tavern.
@@ -1181,7 +1269,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     const inTavernDeco = inTavernNow || ghost !== null;
     const target = fgWait || carryButton || v2ServeFirst || step?.id === GUIDE_TURN_STEP ? null : (there?.target ?? decorateTarget(step?.id ?? null, own, decPh ?? 'buy', inTavernDeco) ?? waitStep?.target ?? null);
     const spot = upstairs && panels.open === null ? upstairs : target && (!inRealm || target.kind === 'hudButton') && h.runOn() === null && panels.open === null ? findTarget(target, {
-      room: h.room(), items: h.roomItems(), avatar: h.avatar(), lastPunched: v2Cell, itemTop: h.itemTop, landDoor: h.landDoorSpot?.() ?? null,
+      room: h.room(), items: h.roomItems(), avatar: h.avatar(), lastPunched: v2Cell, itemTop: h.itemTop, landDoor: h.landDoorSpot?.() ?? null, hearth: hearthSpot(),
       brews: barrelStep || waitStep ? v2Brews : undefined,
       cooks: cookPh === 'cooking' || cookPh === 'ready' ? v2Cooks : undefined,
     }) : null;
@@ -1201,7 +1289,11 @@ export function setupProgress3d(h: Progress3dHooks) {
     // U15 THE GUIDE FROG (owner 18 Dec): stuck on a step with a thing to tap in this room for GUIDE_FROG_MS: the frog hops to it; it
     // hops away once the step moves on (the stuck clock resets) or the target goes. Rooms only (not the land, not a run).
     const indoors = !inRealm && !onSquare && h.runOn() === null && !h.buildOn();
-    frog.update(now, spot?.kind === 'world' && v2StuckMs >= GUIDE_FROG_MS ? { x: spot.x, z: spot.z } : null, h.avatar(), h.avatar().y ?? 0, indoors, stillBrewing || cookPh === 'cooking' || v2Garden === 'growing' || fgWait !== null);
+    // STORY 23 DEC: while he talks he sits beside you; in chapter 1 he shows the thing at once; with nothing to show he sits by the hearth.
+    const fire = storyOn ? hearthSpot() : null;
+    const frogMs = storyOn && step && FROG_AT_ONCE.includes(step.id) ? 0 : GUIDE_FROG_MS;
+    const frogTo = talkAt ?? (spot?.kind === 'world' && v2StuckMs >= frogMs ? { x: spot.x, z: spot.z } : null);
+    frog.update(now, frogTo, h.avatar(), h.avatar().y ?? 0, indoors, stillBrewing || cookPh === 'cooking' || v2Garden === 'growing' || fgWait !== null, fire ? { x: fire.x + 1, z: fire.z + 1.5 } : null);
     if (spot?.kind !== 'world') return hl.hide();
     if (station !== null) hl.hide();
     else hl.place(spot.x, spot.y, spot.z, spot.box, 'frame' in spot ? spot.frame : undefined);
@@ -1306,7 +1398,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     panels.show('workshop');
   };
   window.addEventListener('forge-open', openForge); // T13B-7: Try next's tool goal (tryNext3d.ts)
-  return { onPlayer, guide, guideOn: v2On, refreshHint, tick, openForge, steps: FIRST_TEN_STEPS.length };
+  return { onPlayer, storyTap, guide, guideOn: v2On, refreshHint, tick, openForge, steps: FIRST_TEN_STEPS.length };
 }
 
 export type Progress3d = ReturnType<typeof setupProgress3d>;

@@ -81,9 +81,10 @@ export {
   guideV2Finished, guideV2ForPlayer, guideV2FromOld, guideV2Hint, guideV2HoldOpen, guideV2Percent, guideV2Phase, guideV2Step, hasDoableStep as guideV2HasDoable, isResolved as guideV2Resolved, nextSteps as guideV2Next, openBonus,
   isShown as guideV2Shown, nextAfterDone as guideV2NextAfterDone, parseGuideV2, replayGuideV2, serializeGuideV2, skip as skipGuideV2, skipForced as skipGuideV2Forced, skipAll as skipGuideV2All, starterSeedsFor, tickGuideV2, skipTurnStep, turnAdd, turnedEnough, turnStepLapses, withTurnStep,
   GUIDE_BARREL_STEPS, currentStepAside as guideV2CurrentAside, withBarrelSteps,
-  GUIDE_TEACHES, guideTaught, withLandSteps,
+  GUIDE_TEACHES, guideTaught, withLandSteps, withStory, hearthCold, tellFrogBeat,
   type GuideV2Bonus, type GuideV2State, type GuideV2Step, type GuideV2Target,
 } from './guideV2.ts';
+export * from './frogStory.ts';
 export * from './guideStock.ts';
 export { BAIT_FAMILY, BAIT_RANK_FLOOR, baitDishes, baitFamilyOf, baitFitsRanks, baitMinValue, baitOk, baitPool } from './fishBait.ts';
 export { baitEffectText, baitFishIds, baitOffers, defaultBait, FAMILY_FISH_WORDS, FAMILY_LABEL, stillOffered, type BaitOffer } from './fishBaitOffer.ts';
