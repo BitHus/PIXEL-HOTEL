@@ -102,6 +102,7 @@ export function stagger(r: Pick<DungeonRun, 'bossPhases'>, e: Enemy): void {
   if (ms <= 0) return;
   e.staggerMs = ms;
   e.path = [];
+  delete e.move; // C6: out of the air, off its line
   if (e.kind !== 'bone_king') e.windupMs = 0;
 }
 

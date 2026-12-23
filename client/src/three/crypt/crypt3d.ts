@@ -8,7 +8,7 @@
 // rolls (toward the steering finger, else the rule's choice) with a squash; 'dodged!' floats when the roll's safe window saved you. The exit choice, Resume and the result (death) use the 2D run screens. No rule here.
 import * as THREE from 'three';
 import {
-  ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, FINISHER_REACH, PLAYER_ATTACK_REACH, steerCellChange,
+  ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, FINISHER_REACH, PLAYER_ATTACK_REACH, SWEEP_REACH_PX, steerCellChange,
   dungeonNavGrid, fallPreview, fallPreviewLine, firstSurprisePending, getSurpriseSource, runChestLine, runChestOdds, type RunSurprise, floorLandmark, landmarkNear, landmarkWhisper, runesSealed, ownedWeapon, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
 } from '@pixel-hotel/shared';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
@@ -39,7 +39,7 @@ import { CRYPT_LOOK, cryptLook, twistChip } from './cryptLook.ts';
 import { moodFog, moodOf } from './cryptMood.ts';
 import { CryptMotes3d } from './cryptMotes3d.ts';
 import { createFightButtons3d } from './fightButtons3d.ts';
-import { createSlashFx3d } from './slashFx3d.ts';
+import { createSlashFx3d, FOE_BANDS } from './slashFx3d.ts';
 import { nearestOnScreen } from './cryptLayout.ts';
 import { buildDrop } from './cryptModels.ts';
 import { CryptMap3d } from './cryptMap3d.ts';
@@ -58,6 +58,8 @@ import { Runes3d } from './runes3d.ts';
 import { GateCard3d } from './gateCard3d.ts';
 import { elderFelledText, elderFloorText, floorCardText, gatePickText, moodHudWord, runesDoneText, runesIntro, wardKeptText } from './cryptDepthText.ts';
 import { boonToast } from './shrineCards.ts';
+import { FoeTells3d } from './foeTells3d.ts';
+import { WardFx3d } from './wardFx3d.ts';
 import { knockOffset, playSlash, playSwing, rollSquash, ROLL_ANIM_S } from './runFeel3d.ts';
 import { CAM_FOE_BLOCKS, CAM_ZOOM, camK, FIGHT_CAM_OFF, fightOn, foeAsleep, foesNear, stepFightCam } from './fightCam.ts';
 import { PopupGate } from './popupGate.ts';
@@ -169,6 +171,11 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   const fx = new CryptFx3d(scene);
   // C1 FIGHT 2: the visible slash arc of your hit (one mesh; its sizes are the rule's reaches).
   const slash = createSlashFx3d(scene, PLAYER_ATTACK_REACH / U, FINISHER_REACH / U);
+  // C6: the danger shapes of the enemies' own blows, the skeleton's sweep, the ward you carry.
+  const tells = new FoeTells3d(scene);
+  const foeSlash = createSlashFx3d(scene, SWEEP_REACH_PX / U, SWEEP_REACH_PX / U, FOE_BANDS);
+  let foeSlashAt = { x: 0, z: 0 };
+  const wardFx = new WardFx3d(scene);
   // DIG + FIGHT FEEL: every drop hops out of the fallen enemy (cryptMobs3d + fx/lootPop.ts); rare loot adds a puff in its rank colour.
   mobs.onPop = (x, z, rank) => {
     if (rank !== 'common') fx.puff({ x, z }, PALETTE[RANK_COLORS[rank]] ?? '#ffffff', prefersReducedMotion());
@@ -337,6 +344,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     dodgeFx.clear();
     fx.clear();
     slash.clear();
+    tells.clear();
+    foeSlash.clear();
+    wardFx.clear();
     life.setFloor(r);
     shrine.setFloor(r);
     runes.setFloor(r);
@@ -541,9 +551,29 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         case 'room_clear': {
           const at = { x: e.x / U, z: e.y / U };
           fx.pillar(at, '#be4a2f', 0.7); // C2: a warm glow; the pale one was a white wall over the last blow
-          hud.float('Room clear', 'clear', () => screenOf(new THREE.Vector3(at.x, 1.6, at.z)));
+          // C6 THE ROOM'S GOAL: not one blow landed on you = the ward (its plates circle you from now on).
+          hud.float(e.clean ? 'Untouched!' : 'Room clear', 'clear', () => screenOf(new THREE.Vector3(at.x, 1.6, at.z)));
+          if (e.clean) {
+            fx.puff({ x: disp.x / U, z: disp.y / U }, '#2ce8f5', prefersReducedMotion());
+            say('Not one blow landed. A ward will take the next one on this floor.');
+          }
           audio3d.fight('clear');
           haptic('break');
+          break;
+        }
+        // C6: an enemy's own blow comes down: its shape blinks, and each lands in its own way.
+        case 'foe_land': {
+          tells.land(e.enemyId, clockS);
+          const at = { x: e.x / U, z: e.y / U };
+          if (e.move === 'leap') {
+            fx.puff(at, '#8b9bb4', prefersReducedMotion());
+            h.sfx?.('punch', 0.1);
+            shake = Math.max(shake, 0.07);
+          } else if (e.move === 'sweep') {
+            foeSlashAt = at;
+            foeSlash.play(3, at.x, at.z, e.dx, e.dy, clockS);
+            audio3d.fight('swing', 1);
+          }
           break;
         }
         // L7: every tell has a sound of its own (shape + sound, never colour only).
@@ -555,7 +585,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           break;
         // 3.2b NEW MONSTERS (?mobs=1): the ram's charge drums off, it runs into a wall (dazed: hit it now), a Wickling pops.
         case 'charge':
-          dodgeFx.cue('charge', clockS);
+          if (r.enemies.find((x) => x.id === e.enemyId)?.kind === 'bat') audio3d.fight('swing', 3);
+          else dodgeFx.cue('charge', clockS);
           break;
         case 'dazed':
           hud.float('dazed!', 'xp', enemyPoint(e.enemyId));
@@ -755,6 +786,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           if (e.hit || traps.near(e.id, disp.x, disp.y, 6)) h.sfx?.(e.kind === 'spikes' ? 'break' : 'punch', e.kind === 'spikes' ? 0.35 : 0.8);
           break;
         case 'warded':
+          wardFx.spend(clockS);
           hud.float('warded!', 'miss', avatarAt(1.9));
           h.sfx?.('door');
           break;
@@ -869,6 +901,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     dodgeFx.clear();
     fx.clear();
     slash.clear();
+    tells.clear();
+    foeSlash.clear();
+    wardFx.clear();
     life.clear();
     shrine.clear();
     runes.clear();
@@ -1133,6 +1168,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       hud.boss(bossSeen ? bossBar(r, () => true) : null);
       fx.update(dt);
       slash.update(t, ax, az);
+      tells.update(dt, t, r, (id) => mobs.shown(id), (id) => mobTrails.at(id, rt), prefersReducedMotion());
+      foeSlash.update(t, foeSlashAt.x, foeSlashAt.z);
+      wardFx.update(dt, t, r.player.ward === true, { x: ax, z: az }, prefersReducedMotion());
       shrine.update(t, r, fog.seen, calm);
       runes.update(t, r, fog.seen, prefersReducedMotion());
       gateCard.update(r, calm);

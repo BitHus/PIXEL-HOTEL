@@ -76,7 +76,8 @@ import { applyNewMobs, isNewMobKind, newMobTick } from './newMobs.ts';
 import { applyTwist, extraChestRolls, runTwist } from './dailyTwists.ts';
 import { isRangedKind, rangedEnemyTick, rangedWindupOf, resetDodge, tickDodge } from './ranged.ts';
 import { packFight, spreadFight } from './cryptFight.ts';
-import { clonePacks, openByDodge, packAfterKill, packFlush, packAsleep, packMark, packWakeTick, startPacks, windupSlotFree } from './fight2Packs.ts';
+import { foeMoveKind, foeMoveTick } from './foeMoves.ts';
+import { clonePacks, openFoe, packAfterKill, packFlush, packAsleep, packMark, packTouched, packWakeTick, startPacks, windupSlotFree } from './fight2Packs.ts';
 import { firstStrikePlus, floorShrine, ironSkinCut, shrineInput, stairsHealShare } from './shrine.ts';
 import { applySmash, batAsleep, headOff, headTick, landmarkInput, smashAfterWalk, smashInput, smashNearest, wardEats, type SmashHooks } from './cryptLife.ts';
 import { bossAfterHit, bossExposedPlus, bossMoveWindup, bossTick } from './bossPhases.ts';
@@ -1058,6 +1059,7 @@ function tick(r: DungeonRun, rng: Rng): void {
 /** An enemy's hit lands: armor and skills, Last stand, the death screen's name, the 'enemy_hit' event. `raw` = the rolled damage. */
 function hurtPlayer(r: DungeonRun, raw: number, by: string, enemyId: number): void {
   const p = r.player;
+  packTouched(r); // C6: this room is no longer clean
   if (wardEats(r, enemyId)) return; // D2 M10: the landmark's ward
   const damage = ironSkinCut(r, enemyId, damageTakenOf(Math.max(p.minDamage, raw - p.damageReduction), p.minDamage, p.skill)); // D23 'iron_skin'
   p.hp -= damage;
@@ -1083,6 +1085,8 @@ function enemyTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
   if (bossTick(r, e, grid, rng, { hurt: (raw, by, id) => hurtPlayer(r, raw, by, id), chase: () => chase(r, e, grid, rng) })) return;
   // D2 M2: a sleeping bat does nothing; a headless skeleton only looks for its head.
   if (batAsleep(r, e) || headTick(r, e)) return;
+  // C6: every plain kind its own blow (foeMoves.ts).
+  if (foeMoveKind(r, e)) return foeMoveTick(r, e, grid, rng, { windupMs: windupTotalOf(r, e), hurt: (raw, by, id) => hurtPlayer(r, raw, by, id), chase: () => chase(r, e, grid, rng) });
   const p = r.player;
   const stats = ENEMIES[e.kind];
   const d = distance(e, p);
@@ -1091,7 +1095,7 @@ function enemyTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
     if (e.windupMs > 0) return;
     if (d <= ENEMY_MISS_RANGE && isDodgeSafe(p, r.timeMs)) {
       r.events.push({ t: 'dodged', enemyId: e.id });
-      openByDodge(r, e); // C4 (fight2): the roll through the blow opens it
+      openFoe(r, e); // C4 (fight2): the roll through the blow opens it
     } else if (d <= ENEMY_MISS_RANGE) {
       hurtPlayer(r, elderHit(e, rngInt(rng, stats.hitMin, stats.hitMax)), e.mimic ? 'mimic' : e.kind, e.id); // C-C: an elder hits one harder
     } else {

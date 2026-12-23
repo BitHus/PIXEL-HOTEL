@@ -51,17 +51,21 @@ export function slashShape(step: number, k: number): SlashShape {
 }
 
 /** The crescent's bands from the rim inward: colour, and where each ends (share of the width). */
-const BANDS: readonly (readonly [number, number])[] = [[0xffffff, 0.3], [0xfee761, 0.66], [0xfeae34, 1]];
+export type SlashBands = readonly (readonly [number, number])[];
+const BANDS: SlashBands = [[0xffffff, 0.3], [0xfee761, 0.66], [0xfeae34, 1]];
+
+/** C6: a skeleton's sweep: bone white to blood red (red = danger, it is his blow). */
+export const FOE_BANDS: SlashBands = [[0xffffff, 0.22], [0xf6757a, 0.55], [0xe43b44, 1]];
 
 /** A flat crescent round +z: `deg` wide, its rim at r1, thickest (down to r0) near the leading (+x) end, a point at both ends. */
-function fanGeo(deg: number, r0: number, r1: number, seg: number): THREE.BufferGeometry {
+function fanGeo(deg: number, r0: number, r1: number, seg: number, bands: SlashBands): THREE.BufferGeometry {
   const half = ((deg / 2) * Math.PI) / 180;
   const pos: number[] = [];
   const col: number[] = [];
   const idx: number[] = [];
   const width = (t: number): number => (r1 - r0) * Math.sin(Math.PI * t ** 1.7) ** 0.8;
   let from = 0;
-  for (const [hexColor, to] of BANDS) {
+  for (const [hexColor, to] of bands) {
     const c = new THREE.Color(hexColor);
     const base = pos.length / 3;
     for (let i = 0; i <= seg; i++) {
@@ -97,9 +101,9 @@ export interface SlashFx3d {
 }
 
 /** reachU = the player's hit reach, cleaveU = the finisher's reach (world units, from the rule's numbers). */
-export function createSlashFx3d(parent: THREE.Object3D, reachU: number, cleaveU: number): SlashFx3d {
-  const plain = fanGeo(SLASH_ARC_DEG.plain, reachU * 0.5, reachU, 12);
-  const wide = fanGeo(SLASH_ARC_DEG.finisher, cleaveU * 0.4, cleaveU, 18);
+export function createSlashFx3d(parent: THREE.Object3D, reachU: number, cleaveU: number, bands: SlashBands = BANDS): SlashFx3d {
+  const plain = fanGeo(SLASH_ARC_DEG.plain, reachU * 0.5, reachU, 12, bands);
+  const wide = fanGeo(SLASH_ARC_DEG.finisher, cleaveU * 0.4, cleaveU, 18, bands);
   const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, fog: false });
   const mesh = new THREE.Mesh(plain, mat);
   mesh.visible = false;

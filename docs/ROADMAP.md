@@ -34,7 +34,7 @@
 
 | Area | Gameplay | Looks | UI | Next step | Status |
 | --- | --- | --- | --- | --- | --- |
-| Crypt | Weak: a fight is over in seconds, one button wins, all enemies act alike | Weak: most of the screen near black, enemies hard to see | Weak: small health bar, cards over the fight | R22-FIGHT-6, 7 | C1 to C5, new enemy models and halls live; C6 to C9 open |
+| Crypt | Weak: a fight is over in seconds, one button wins, all enemies act alike | Weak: most of the screen near black, enemies hard to see | Weak: small health bar, cards over the fight | R22-FIGHT-6, 7 | C1 to C5, new enemy models and halls live; C6 built on claude/crypt4-23dec; C7 to C9 open |
 | Market | ? | Better since M1; all roofs alike, busy brown ground | Weak: full-screen panel, long lists | R22-MARKET-3, 5 | M0 to M2 live |
 | Tavern hall | Best loop; more to do per evening wanted | Hall cut off in the first view, dark empty edges | ? | draw1, then loop1 | First view and new tavern live; draw1 on its branch |
 | Kitchen | Weak: one action (the stove) | Weak: pale floor, blue tops, bare boxes from behind | Pantry and sink do nothing | R22-KITCHEN-2, 3 | K1 live |

@@ -42,6 +42,7 @@ import { applyNewMobs } from './newMobs.ts';
 import { applySmash } from './cryptLife.ts';
 import { packFight, spreadFight } from './cryptFight.ts';
 import { startPacks, type PackState } from './fight2Packs.ts';
+import type { FoeMove, FoeMoveKind } from './foeMoves.ts';
 import { floorShrine, type BoonId, type ShrineState } from './shrine.ts';
 import type { BossState } from './bossPhases.ts';
 import { floorTraps, type TrapKind, type TrapState } from './traps.ts';
@@ -231,6 +232,8 @@ export interface Enemy {
   boss?: BossState;
   /** C1 FIGHT 2 (fight2.ts, run.fight2 only): ms it still reels from a finisher: it neither walks nor attacks. Missing = not staggered. */
   staggerMs?: number;
+  /** C6 (foeMoves.ts, run.foeMoves only): the blow it is making (leap, sweep, dive). Missing = none. */
+  move?: FoeMove;
   /** C-C ELDER (elders.ts, a run started with elders): an old, bigger version of its kind (more hp, one harder hit, one changed move). */
   elder?: true;
 }
@@ -464,7 +467,9 @@ export type RunEvent =
    *  the last of a pack fell at (x, y): the room is clear and its held loot pops now. room = the index in map.rooms. */
   | { t: 'opened'; enemyId: number; ms: number }
   | { t: 'room_wake'; room: number; ids: number[] }
-  | { t: 'room_clear'; room: number; x: number; y: number }
+  | { t: 'room_clear'; room: number; x: number; y: number; clean?: true }
+  /** C6 (foeMoves): an enemy's own blow came down (at its place, along dx dy); hit = it hurt the player. */
+  | { t: 'foe_land'; enemyId: number; move: FoeMoveKind; x: number; y: number; dx: number; dy: number; hit: boolean }
   /** L7: the bowman's aim line stopped following (sound cue: the string creaks); an arrow left / ended (why 'hit' = it hit the player). */
   | { t: 'aim_lock'; enemyId: number }
   | { t: 'shot'; id: number; enemyId: number }
@@ -611,6 +616,8 @@ export interface DungeonRun {
   life?: true;
   /** C1 FIGHT 2 (fight2.ts): set only on a crypt run started with FIGHT2_ENABLED: combo, finisher, real knockback, stagger, the wider stop. */
   fight2?: true;
+  /** C6 (foeMoves.ts): set only on a crypt run started with FOE_MOVES_ENABLED: every plain kind its own blow, and the clean room's ward. */
+  foeMoves?: true;
   /** C5 PACKS (fight2Packs.ts; fight2 life runs started with the switch): this floor's packs. Missing = none. */
   packs?: PackState[];
   /** D2 C3: this floor's breakables (life runs only). */
@@ -770,6 +777,8 @@ export interface NewRunOptions {
   elderTier?: boolean;
   /** C1 FIGHT 2 (crypt only): true = the new hit rules (bank.ts startRun passes FIGHT2_ENABLED; missing = the old hit, so tests and the simulation's old columns play as before). */
   fight2?: boolean;
+  /** C6 (with fight2): true = every plain kind its own blow (bank.ts startRun passes FOE_MOVES_ENABLED; missing = the circle blow). */
+  foeMoves?: boolean;
   /** C5 PACKS (fight2 life runs): false = no packs for this run (missing = config FIGHT2_PACKS_ENABLED). The simulation's 'C1 only' column. */
   packs?: boolean;
 }
@@ -810,7 +819,7 @@ export function newRun(o: NewRunOptions): DungeonRun {
 
 /** D2 CRYPT LIFE: a run started with o.life gets the mark and floor 1's breakables (one wooden chest carved into them). */
 function withLife(run0: DungeonRun, o: NewRunOptions): DungeonRun {
-  const run: DungeonRun = o.fight2 ? { ...run0, fight2: true } : run0; // C1 FIGHT 2
+  const run: DungeonRun = o.fight2 ? { ...run0, fight2: true, ...(o.foeMoves ? { foeMoves: true as const } : {}) } : run0; // C1 FIGHT 2, C6
   if (!o.life) return run;
   const s = applySmash({ map: run.map, enemies: run.enemies, chests: run.chests, rocks: run.rocks }, o.seed, 1);
   // D23: floor 1's shrine (its own rng; not solid, so nothing else moves).

@@ -1,7 +1,7 @@
 // MOBS 22 DEC, RATTLEBONES (original): the crypt's old doorman. A skull too big for its bones under a dented pot helm with one bent horn,
 // a torn red scarf that trails behind, and a cleaver as long as its leg that it drags along the floor. The upright frame here is shared
-// with the Bone King (boneKing.ts). Walk = a limp with the blade scraping; wind-up = it heaves the blade overhead; blow = a chop to the
-// floor; a hit spins the skull right round; death = the bones fly apart.
+// with the Bone King (boneKing.ts). Walk = a limp with the blade scraping; wind-up = it heaves the blade out to its side; blow = a wide
+// sweep; a hit spins the skull right round; death = the bones fly apart.
 import type * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { anticipate, ease, fling, lash, lerp, tremble, type MobBuilder, type MobKit } from './mobKit.ts';
@@ -157,21 +157,24 @@ export const rattlebones: MobBuilder = (k) => {
       const arm = f.arms[1]!;
       const elbow = f.elbows[1]!;
       // At rest the blade hangs back and scrapes the floor behind the short leg.
-      arm.rotation.set(lerp(0.35 + step * 0.08, -2.75, w), 0, lerp(0.25, 0.3, w));
-      elbow.rotation.x = lerp(-0.15, -0.55, w);
-      blade.rotation.x = lerp(0.38 - 0.18 * p.move + Math.sin(p.t * 7.5) * 0.05 * p.move, 0.7, w);
+      // C6 (23 Dec): the rule's blow is a wide SWEEP, so it heaves the blade out to its side at shoulder height and turns away from you.
+      arm.rotation.set(lerp(0.35 + step * 0.08, -0.35, w), 0, lerp(0.25, 1.5, w));
+      elbow.rotation.x = lerp(-0.15, -0.25, w);
+      blade.rotation.x = lerp(0.38 - 0.18 * p.move + Math.sin(p.t * 7.5) * 0.05 * p.move, 1.35, w);
       f.arms[0]!.rotation.x = lerp(f.arms[0]!.rotation.x, -1.25, w);
-      f.chest.rotation.x += -0.34 * w + tremble(p.windup, p.t);
-      f.chest.rotation.y += -0.42 * w;
+      f.chest.rotation.x += -0.1 * w + tremble(p.windup, p.t);
+      f.chest.rotation.y += -0.95 * w;
       f.head.rotation.x = 0.24 * w;
       f.head.rotation.y *= 1 - w;
       f.jaw.rotation.x += 0.55 * w;
       if (hit > 0) {
-        arm.rotation.x = lerp(arm.rotation.x, -0.75, hit);
+        // Through the front and out the other side, the whole trunk behind it.
+        arm.rotation.x = lerp(arm.rotation.x, -1.35, hit);
+        arm.rotation.z = lerp(arm.rotation.z, 0.1, hit);
         elbow.rotation.x = lerp(elbow.rotation.x, 0, hit);
-        blade.rotation.x = lerp(blade.rotation.x, 0.42, hit);
-        f.chest.rotation.x += 0.62 * hit;
-        f.chest.rotation.y += 0.45 * hit;
+        blade.rotation.x = lerp(blade.rotation.x, 1.35, hit);
+        f.chest.rotation.x += 0.3 * hit;
+        f.chest.rotation.y += 1.05 * hit;
         k.pose.position.z += 0.2 * hit;
         f.legs[0]!.rotation.x -= 0.6 * hit;
         f.legs[1]!.rotation.x += 0.4 * hit;

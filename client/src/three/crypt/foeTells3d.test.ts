@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { DUNGEON_BLOCK, foeMoveReaches, type FoeMove } from '@pixel-hotel/shared';
+import { foeTell } from './foeTells3d.ts';
+import { WardFx3d } from './wardFx3d.ts';
+
+const U = DUNGEON_BLOCK;
+const move = (kind: FoeMove['kind'], more: Partial<FoeMove> = {}): FoeMove => ({ kind, dx: 1, dy: 0, x: 200, y: 100, ...more });
+const foe = (kind: 'slime' | 'skeleton' | 'bat') => ({ kind, windupMs: 300, hp: 5, x: 100, y: 100 });
+
+describe('foeTell: the shape on the floor is where the rule hits', () => {
+  it('a circle on the landing spot, a cone at the enemy, a lane from it to its end', () => {
+    expect(foeTell(foe('slime'), move('leap'), foe('slime'), 0.5)).toMatchObject({ shape: 0, x: 200 / U, z: 100 / U, k: 0.5 });
+    expect(foeTell(foe('skeleton'), move('sweep'), foe('skeleton'), 0.5)).toMatchObject({ shape: 1, x: 100 / U, fixed: false });
+    expect(foeTell(foe('skeleton'), move('sweep', { locked: true }), foe('skeleton'), 0.5)!.fixed).toBe(true);
+    expect(foeTell(foe('bat'), move('dive'), foe('bat'), 0.5)).toMatchObject({ shape: 2, len: 100 / U });
+  });
+
+  it('its size is the reach of the rule', () => {
+    const slime = foeTell(foe('slime'), move('leap'), foe('slime'), 1)!;
+    const bat = foeTell(foe('bat'), move('dive'), foe('bat'), 1)!;
+    const bone = foeTell(foe('skeleton'), move('sweep'), foe('skeleton'), 1)!;
+    for (const [d, inside] of [[-1, true], [1, false]] as const) {
+      expect(foeMoveReaches(foe('slime'), move('leap'), { x: 200 + slime.w * U + d, y: 100 })).toBe(inside);
+      expect(foeMoveReaches(foe('bat'), move('dive'), { x: 150, y: 100 + bat.w * U + d })).toBe(inside);
+      expect(foeMoveReaches(foe('skeleton'), move('sweep'), { x: 100 + bone.len * U + d, y: 100 })).toBe(inside);
+    }
+  });
+
+  it('nothing without a blow, broken off, or dead', () => {
+    expect(foeTell(foe('slime'), undefined, foe('slime'), 0)).toBeNull();
+    expect(foeTell({ ...foe('slime'), windupMs: 0 }, move('leap'), foe('slime'), 0)).toBeNull();
+    expect(foeTell({ ...foe('slime'), hp: 0 }, move('leap'), foe('slime'), 0)).toBeNull();
+  });
+});
+
+describe('WardFx3d', () => {
+  it('shows with the ward, breaks when it is spent, then is gone', () => {
+    const scene = new THREE.Scene();
+    const w = new WardFx3d(scene);
+    const mesh = scene.children[0]!;
+    const at = { x: 1, z: 1 };
+    w.update(0.1, 1, false, at, false);
+    expect(mesh.visible).toBe(false);
+    w.update(0.1, 1.1, true, at, false);
+    expect(mesh.visible).toBe(true);
+    w.spend(1.2);
+    w.update(0.1, 1.3, false, at, false);
+    expect(mesh.visible).toBe(true);
+    w.update(0.1, 2, false, at, false);
+    expect(mesh.visible).toBe(false);
+  });
+});
