@@ -213,7 +213,7 @@ describe('chipLeadWord + leadChip (CALM SCREEN 20 DEC: one card speaks, and says
 describe('grabAllSay (serve 17 Dec)', () => {
   it('says how many orders Grab all took and where the avatar goes', () => {
     expect(grabAllSay(2, 'Root ale', true)).toBe('2 × Root ale: walking to the tap.');
-    expect(grabAllSay(1, 'Potato stew', false)).toBe('1 × Potato stew: going to the hatch.');
+    expect(grabAllSay(1, 'Potato stew', false)).toBe('1 × Potato stew: going to the food counter.');
     expect(grabAllSay(0, 'Root ale', true)).toBe('Finish this round first.');
   });
 });

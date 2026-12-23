@@ -4,10 +4,10 @@ import { dishCollectedText, ingredientHint } from './kitchenText.ts';
 
 describe('dishCollectedText', () => {
   it('one dish reads as one and names the serving hatch', () => {
-    expect(dishCollectedText(1, 'Roasted turnip')).toBe('Roasted turnip is in your bag. Tap the serving hatch and put it out for guests.');
+    expect(dishCollectedText(1, 'Roasted turnip')).toBe('Roasted turnip is in your bag. Tap the food counter and put it out for guests.');
   });
   it('more dishes read as many', () => {
-    expect(dishCollectedText(3, 'Roasted turnip')).toBe('3 x Roasted turnip are in your bag. Tap the serving hatch and put them out for guests.');
+    expect(dishCollectedText(3, 'Roasted turnip')).toBe('3 x Roasted turnip are in your bag. Tap the food counter and put them out for guests.');
   });
 });
 

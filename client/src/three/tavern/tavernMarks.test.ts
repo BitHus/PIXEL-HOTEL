@@ -56,7 +56,7 @@ describe('tavernMarks', () => {
       ],
     }, 0, false, [8]);
     const mark = tavernMarks(input({ tags }))[0]!;
-    expect(mark).toMatchObject({ look: 'dot', icon: 'grilled_perch', count: 1, label: 'Hatch low, Grilled perch, 1 left' });
+    expect(mark).toMatchObject({ look: 'dot', icon: 'grilled_perch', count: 1, label: 'Food counter low, Grilled perch, 1 left' });
     expect(markSize(mark).w).toBeGreaterThan(markSize({ look: 'dot', count: 1 }).w);
     expect(looks(input({ tags, guideUid: 8 }))).toEqual(['item:8:pointer']);
   });
@@ -109,7 +109,7 @@ describe('tavernMarks', () => {
     const out = tavernMarks(input({ tags: [tag(5, 'tap', 'empty', 0), tag(8, 'hatch', 'empty', 0)], tapStands: [5] }));
     expect(out.map((m) => [m.hollow, m.count, m.label])).toEqual([
       [true, null, 'Tap is empty'],
-      [true, null, 'Hatch is empty'],
+      [true, null, 'Food counter is empty'],
     ]);
   });
   it('guests: a wish = an order disc, served when the tray holds it', () => {

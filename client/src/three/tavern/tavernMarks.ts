@@ -63,7 +63,7 @@ export function tavernMarks(i: TavernMarkInput): WorldMark[] {
     if (m) out.push(m);
   }
   for (const t of i.tags) {
-    const plates = t.counter ? 'Food counter' : 'Hatch';
+    const plates = 'Food counter';
     if (t.kind === 'stove') {
       const m = stationMark(t.uid, 'ready', 1);
       if (m) m.vessel = 'pot';

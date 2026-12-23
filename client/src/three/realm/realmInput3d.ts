@@ -288,7 +288,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
   }
 
   /** THE ONE TARGET for the Action button: the one in front, except that a tapped or held one stays while valid and you stand still. */
-  function aim(): RealmTarget | null {
+  function aim(repeated = false): RealmTarget | null {
     const g = h.grid();
     const w = h.walker();
     const b = body();
@@ -314,6 +314,8 @@ export function createRealmInput3d(h: RealmInputHooks) {
       if (side) return { ...side, kind: 'punch', n: [0, 1, 0] };
       bed = null;
     }
+    const beside = kind === 'fist' && !repeated ? fistRipe(g, w) : null;
+    if (beside) return beside;
     const t = kept?.t;
     if (t && kept && Math.hypot(b.x - kept.x, b.z - kept.z) < KEEP_MOVE && (kind === 'seed' ? breakable(g, t.x, t.y, t.z) : (t.kind === 'punch') === (kind === 'fist') && stillValid(g, b, t, h.bonus()))) return t;
     kept = null;
@@ -345,6 +347,25 @@ export function createRealmInput3d(h: RealmInputHooks) {
     const at = h.harvest?.now();
     const side = plants && f && at != null ? ripeBeside(plants, f, at) : null;
     return side && breakable(g, side.x, side.y, side.z) ? { ...side, kind: 'punch', n: [0, 1, 0] } : null;
+  }
+  /**
+   * FIRST HARVEST 23 DEC (blind playtest: Punch beside a grown turnip dug a pit): with the fist a grown crop right beside the player goes
+   * before the floor (a pit), a growing plant or nothing in front. A block that stands in front or a grown plant there keeps its place, so does the guide's
+   * marked block; a hold that digs is not pulled away, and a tap on the ground itself still digs.
+   */
+  function fistRipe(g: RealmGrid, w: RealmWalker): RealmTarget | null {
+    const plants = h.realm()?.plants;
+    const at = h.harvest?.now();
+    const f = feet();
+    const b = body();
+    if (!plants || at == null || !f || !b) return null;
+    const mark = h.guidePunch?.();
+    if (mark && inRealmReach(f, mark, h.bonus())) return null;
+    const side = ripeBeside(plants, f, at);
+    if (!side || !breakable(g, side.x, side.y, side.z)) return null;
+    const front = pickTarget(g, b, w.facing, 'fist', h.bonus());
+    if (front && (ripeHost(front) || front.y >= f.y)) return null;
+    return { ...side, kind: 'punch', n: [0, 1, 0] };
   }
   /** CLARITY 3: the host block of the grown plant `c` is (its host or its own cell), else null. */
   function ripeHost(c: RealmCell): RealmCell | null {
@@ -608,7 +629,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
       airPlace();
       return;
     }
-    const t = aim();
+    const t = aim(repeated);
     if (kind === 'fist' && picking && (!t || repeated)) { actionHeld = false; return; }
     if (kind === 'fist' && t && (repeated ? stopAtPlant(t) : pickCrop(t, false))) return;
     // CLARITY 3: seeds in hand on a grown plant harvest it the same way (never a punch at its soil, never a splice)
@@ -737,7 +758,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
       fx.target(null);
       return null;
     }
-    let target = aim();
+    let target = aim(actionHeld);
     const hv = hover ? pick(hover) : null;
     if (hv && !held && !actionHeld && !picking) {
       if (kind === 'block') {

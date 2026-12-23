@@ -17,7 +17,7 @@ import {
   CATCH_TYPES, LAND_DOOR_TARGET, FIRST_TEN_STEPS, GEMS_GAIN_ID, GUIDE_V2_KEY, bonusGuideV2, guideV2Current, guideV2ForPlayer, guideV2Forced, guideV2Step, parseGuideV2, serializeGuideV2, skipGuideV2, skipGuideV2Forced, skipGuideV2All,
   starterSeedsFor, tickGuideV2, replayGuideV2, guideV2Finished, brewCards, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, getMaterialType, rodUpgradeCost, pickUpgradeCost, mineGearCost, mineGearName, surveyUnlocked, guestsTrayCanServe, guidePointerKind,
   guideAutoEvents, guideBrewWait, brewWaitPoints, type BrewWait, guideStock, guideWaiting, newEntries, pointsFree, travelGuide, squarePointerAt, xpForNextLevel,
-  barrelStateEvents, barrelStepsAside, BREW_STILL_LINE, GUIDE_COLLECT_STEP, guideV2CurrentAside, LAND_DEED_KEY, GUIDE_TURN_STEP, skipTurnStep, turnAdd, turnedEnough, turnStepLapses, guideV2CanDoNow, landDeedDue, onOwnLand, isDrinkId, isFoodId,
+  barrelStateEvents, barrelStepsAside, BREW_STILL_LINE, brewClock, GUIDE_COLLECT_STEP, guideV2CurrentAside, LAND_DEED_KEY, GUIDE_TURN_STEP, skipTurnStep, turnAdd, turnedEnough, turnStepLapses, guideV2CanDoNow, landDeedDue, onOwnLand, isDrinkId, isFoodId,
   GUIDE_FIRST_SEED_KEY, GUIDE_END_TRYNEXT_MS, GUIDE_FROG_MS, GUIDE_STUCK_MS, GUIDE_V2_SEED_STEP, firstSeedPityStep, firstSeedPityUndo, isSeedId, parseFirstSeedPity, serializeFirstSeedPity,
   FROG_BEAT_IDS, GUIDE_HEARTH_STEP, GUIDE_V2_IDS, frogBeatDue, frogChat, hearthCold, tellFrogBeat,
   bookLandOn, guideTaught, landFacts, withoutHintRows,
@@ -54,7 +54,7 @@ import { madeMoment } from '../../ui/packBoxesPlan.ts';
 import { gainIconUrl } from '../../ui/itemIcon.ts';
 import { decorateAway, decorateLine, decoratePhase, decorateTarget, decorPieceInBag, tavernPieceCount } from './decorateTarget.ts';
 import { createGuideWay } from '../square/townWay.ts';
-import { SERVE_FIRST_LINE, cellarReturn, cheerWord, guideCovered, guideTeaching, type CookGarden, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, type CookPhase, panelMarkSelectors, recoverCookStep, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
+import { SERVE_FIRST_LINE, cropGrowingLine, cropReadyAt, gardenStepsAside, goodsInHand, keptStep, stepStarted, cellarReturn, cheerWord, guideCovered, guideTeaching, type CookGarden, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, type CookPhase, panelMarkSelectors, recoverCookStep, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
 import { hudColumnLeft, PEEK_IDLE, peekEase, peekSafeRect, peekShift, peekStep, peekZoom, peekZoomDoor } from './guidePeek.ts';
 import { type FirstGuestView, firstGuestHint } from './firstGuestWait.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
@@ -846,6 +846,11 @@ export function setupProgress3d(h: Progress3dHooks) {
   let v2WallId: string | null = null;
   let v2Dish = false;
   let v2Garden: CookGarden = null;
+  /** FIRST HARVEST 23 DEC: when the earliest crop on the land is grown (Date.now clock, polled), and whether the cook step waits for turnips. */
+  let v2CropAt: number | null = null;
+  let v2CookWaits = false;
+  /** ONE STEP AT A TIME 23 DEC: the step the card showed last frame. */
+  let v2Lead: string | null = null;
   const guideWay = createGuideWay();
   /** OW-2: the stove batches (polled), for the cook step's phase line (guideFocus.ts cookPhase). */
   let v2Cooks: TavernView['cooks'] = [];
@@ -926,12 +931,19 @@ export function setupProgress3d(h: Progress3dHooks) {
     // A state, not a moment: a cellar built before the step could tick still counts (otherwise nothing happens).
     if (p.cellarRoomId !== undefined && p.cellarRoomId !== null) v2Event('cellar_built');
     // The cooking step never dead-ends on an empty bag: the same supplies the old guide gives (only when nothing can be cooked).
-    const guidingCook = (v2Picked ?? guideV2Forced(v2)?.id ?? guideV2CurrentAside(v2, barrelStepsAside(v2, v2Brews, Date.now()))?.id) === 'cook';
+    const guidingCook = v2Lead === 'cook';
     // The harvest ticks before the drops reach the bag. Keep the land guide
     // active, but wait until the player returns before offering spare crops.
     const onLand = h.inRealm?.() === true;
     const guideGarden = suppliesSettled || (onLand && cookSupplies === 'idle');
     if (!guidingCook || !guideGarden || !needsGarden) v2Garden = null;
+    const cropMatters = guideV2CanDoNow(v2, 'harvest_land') || (needsGarden && guideGarden && guideV2CanDoNow(v2, 'cook'));
+    const land = cropMatters ? await api.getRealm() : null;
+    const crops = land ? Object.values(land.realm.plants) : [];
+    const garden = land && needsGarden && guideGarden ? cookGardenAction(inv.materials.turnip_seed ?? 0, crops, land.at) : null;
+    const grownAt = cropReadyAt(crops);
+    v2CropAt = land && grownAt !== null ? Date.now() + grownAt - land.at : null;
+    v2CookWaits = garden === 'growing';
     if (guidingCook && !onLand && cookSupplies === 'idle') {
       cookSupplies = 'pending';
       void api.ensureTutorialCookSupplies().finally(() => {
@@ -939,8 +951,7 @@ export function setupProgress3d(h: Progress3dHooks) {
         h.refresh();
       });
     } else if (guidingCook && guideGarden && needsGarden) {
-      const view = await api.getRealm();
-      v2Garden = cookGardenAction(inv.materials.turnip_seed ?? 0, Object.values(view.realm.plants), view.at);
+      v2Garden = garden;
     }
     // I2: the same for the brew step (a player who cooked the starter turnips first could not brew at all); once per save in the rule.
     if (!v2BrewAsked && (v2Picked ?? guideV2Current(v2)?.id) === 'brew' && t.brews.length === 0 && !brewCards(inv.materials).some((c) => c.can)) {
@@ -1090,12 +1101,21 @@ export function setupProgress3d(h: Progress3dHooks) {
   const v2FrameMarks = (now: number): void => {
     hl.tick(now);
     // FIRST HOUR A2: the barrel step steps aside while the ale still brews (the cook step leads meanwhile); the card does the same.
-    const aside = v2On() ? barrelStepsAside(v2, v2Brews, Date.now()) : [];
+    const cropLeft = v2CropAt === null ? 0 : v2CropAt - Date.now();
+    const aside = v2On() ? [...barrelStepsAside(v2, v2Brews, Date.now()), ...gardenStepsAside(v2, cropLeft > 0, v2CookWaits)] : [];
     v2Card.setAside(aside);
     // TESTER 19 DEC H2 (live: right after the guided candle buy the card said 'Tap the barrel' over the placing): the brew became ready and
     // collect_brew (an earlier step) took the card mid-placing. While a piece's ghost is out in the tavern the open decorate step keeps it.
     const placingDecor = v2On() && h.placing?.() != null && h.roomKind() === 'shop' && !h.inRealm?.() && guideV2CanDoNow(v2, 'decorate');
-    const step = v2On() ? ((v2Picked ? guideV2Step(v2Picked) : null) ?? guideV2Forced(v2) ?? (placingDecor ? guideV2Step('decorate') : null) ?? guideV2CurrentAside(v2, aside)) : null;
+    const keep = placingDecor ? 'decorate' : v2On() && v2Lead !== null ? keptStep(v2, v2Lead, aside, stepStarted(v2Lead, {
+      inTavern: h.roomKind() === 'shop' && !h.inRealm?.() && h.runOn() === null, cookPhase: cookPhase(v2Cooks, Date.now(), v2Dish), decorating: v2BagWall,
+    })) : null;
+    const step = v2On() ? ((v2Picked ? guideV2Step(v2Picked) : null) ?? guideV2Forced(v2) ?? (keep ? guideV2Step(keep) : null) ?? guideV2CurrentAside(v2, aside)) : null;
+    v2Lead = step?.id ?? null;
+    v2Card.setLead(v2Lead);
+    // FIRST HARVEST 23 DEC: the crop's clock is the step's own line, or a small line under the step that leads meanwhile (on the land).
+    const harvestWaits = v2Lead === 'harvest_land' && cropLeft > 0;
+    v2Card.setCrop(!harvestWaits && cropLeft > 0 && aside.includes('harvest_land') && h.inRealm?.() ? `Crop ready in ${brewClock(cropLeft)}` : null);
     v2StepOn = step !== null;
     // STUCK (owner 8 Dec: new players did not see where to tap): no guide progress for GUIDE_STUCK_MS = a stronger mark (#ui.g2-stuck in
     // guideCard3d.css: a bigger, faster glow on the target button) and the card unfolds once with its line, unless a panel is open.
@@ -1152,7 +1172,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     setGuidePin(there?.pin ?? squarePin);
     // LAND MARKS: on the land the realm marks the step's block, drop or plant itself (realm/guideMarkPlan.ts), only for a step that can be done now.
     const cookPh = step?.id === 'cook' ? cookPhase(v2Cooks, Date.now(), v2Dish) : null;
-    const garden = cookPh === 'start' && v2Garden && h.runOn() === null ? cookGardenHint(cookPh, v2Garden, h.roomKind() === 'shop' && !!h.landDoorSpot?.(), inRealm) : null;
+    const garden = cookPh === 'start' && v2Garden && h.runOn() === null ? cookGardenHint(cookPh, v2Garden, h.roomKind() === 'shop' && !!h.landDoorSpot?.(), inRealm, cropLeft > 0 ? brewClock(cropLeft) : null) : null;
     const landStep = garden ? (v2Garden === 'plant' ? 'plant_turnip' : 'harvest_turnip') : step?.id;
     const onLand = step && inRealm && h.runOn() === null && panels.open === null && !h.menuOpen() && guideV2CanDoNow(v2, step.id);
     const seeds = onLand && landStep === 'plant_turnip' ? h.turnipBag?.() : null;
@@ -1202,8 +1222,10 @@ export function setupProgress3d(h: Progress3dHooks) {
     // 18E-3: a waiting card counts only when it can be served now (its drink on a tap / dish in the hatch, or a mug already in hand): two
     // 'Root ale' cards over a dry tap held "Serve guests" on the card while the brew step was the real next thing.
     const inHand = ui.querySelector('.orders-strip:not([hidden]) .orders-chip:is([data-state="ready"], [data-state="pouring"], [data-state="queued"])') !== null;
-    const cardWaiting = pointCard() !== null && (v2ServeAny || inHand);
-    const sf = serveFirstHeld(v2On() && ghost === null && panels.open === null && (serveFirstNow(step?.id ?? null, inTavernNow, true) || leaveWait), cardWaiting || leaveWait, now, v2ServeFirstAt);
+    // ONE STEP AT A TIME 23 DEC: with the dish or the mugs in hand that step is finished first, unless a mug is poured or a guest is leaving.
+    const finishFirst = goodsInHand(step?.id ?? null, cookPh) && !inHand && ui.querySelector('.orders-strip:not([hidden]) .orders-chip.urgent') === null;
+    const cardWaiting = !finishFirst && pointCard() !== null && (v2ServeAny || inHand);
+    const sf = serveFirstHeld(v2On() && !finishFirst && ghost === null && panels.open === null && (serveFirstNow(step?.id ?? null, inTavernNow, true) || leaveWait), cardWaiting || leaveWait, now, v2ServeFirstAt);
     v2ServeFirst = sf.on;
     v2ServeFirstAt = sf.lastAt;
     // The travel line (garden door, square) would win over SERVE FIRST on the card: it waits while a guest can be served first.
@@ -1230,7 +1252,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     const mugReady = step?.id === 'pour' && inTavernNow && ui.querySelector('.orders-strip:not([hidden]) .orders-chip[data-state="ready"]') !== null;
     // FIRST MINUTES 20 DEC: ONE sentence for the card and the pill (the brew wait keeps its clock in the sentence).
     v2Card.setOverride(
-      upstairs ? 'Take the stairs back to the tavern' : fgWait ? fgWait.line : v2ServeFirst ? SERVE_FIRST_LINE : decNow ? decNow.line : stillBrewing ? `${BREW_STILL_LINE}: ${wait.clock}` : mugReady ? POUR_SERVE_LINE : (cookNow?.line ?? null),
+      upstairs ? 'Take the stairs back to the tavern' : fgWait ? fgWait.line : v2ServeFirst ? SERVE_FIRST_LINE : decNow ? decNow.line : stillBrewing ? `${BREW_STILL_LINE}: ${wait.clock}` : harvestWaits ? cropGrowingLine(brewClock(cropLeft)) : mugReady ? POUR_SERVE_LINE : (cookNow?.line ?? null),
     );
     // FIRST MINUTES 20 DEC: while the guide teaches a hands-on step here and now, chatter, banners and 'chatter' toasts wait (#ui.g2-teach:
     // regulars3d.ts, eventPennant3d.ts, ui/toastSource.ts).
@@ -1238,7 +1260,7 @@ export function setupProgress3d(h: Progress3dHooks) {
       on: v2On() && h.runOn() === null,
       stepId: step?.id ?? null,
       canDoNow: step !== null && guideV2CanDoNow(v2, step.id),
-      waiting: stillBrewing || cookPh === 'cooking' || v2Garden === 'growing' || fgWait !== null,
+      waiting: stillBrewing || cookPh === 'cooking' || v2Garden === 'growing' || harvestWaits || fgWait !== null,
       travelling: there !== null || upstairs !== null,
       serving: v2ServeFirst,
     }));
@@ -1293,7 +1315,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     const fire = storyOn ? hearthSpot() : null;
     const frogMs = storyOn && step && FROG_AT_ONCE.includes(step.id) ? 0 : GUIDE_FROG_MS;
     const frogTo = talkAt ?? (spot?.kind === 'world' && v2StuckMs >= frogMs ? { x: spot.x, z: spot.z } : null);
-    frog.update(now, frogTo, h.avatar(), h.avatar().y ?? 0, indoors, stillBrewing || cookPh === 'cooking' || v2Garden === 'growing' || fgWait !== null, fire ? { x: fire.x + 1, z: fire.z + 1.5 } : null);
+    frog.update(now, frogTo, h.avatar(), h.avatar().y ?? 0, indoors, stillBrewing || cookPh === 'cooking' || v2Garden === 'growing' || harvestWaits || fgWait !== null, fire ? { x: fire.x + 1, z: fire.z + 1.5 } : null);
     if (spot?.kind !== 'world') return hl.hide();
     if (station !== null) hl.hide();
     else hl.place(spot.x, spot.y, spot.z, spot.box, 'frame' in spot ? spot.frame : undefined);

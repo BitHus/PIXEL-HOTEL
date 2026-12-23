@@ -588,7 +588,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     },
     carryBatch: async (item, qty) => {
       const drink = isDrinkId(item);
-      const station = drink ? 'tap' : 'hatch';
+      const station = drink ? 'tap' : 'food counter';
       const open = () => drink ? panels.openTaps() : panels.openStash();
       const plan = (have: number, arrival?: { uid: number; pos: Point }) => {
         if (drink) {
@@ -604,7 +604,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         && !h.ui.classList.contains('away-from-tavern');
       const serving = () => store.view.tray.length || store.view.serveQueue.length || store.view.toTap || pour.control.waiting;
       if (!here()) return;
-      const action = { label: drink ? 'Taps' : 'Hatch', run: () => { if (here()) open(); } };
+      const action = { label: drink ? 'Taps' : 'Food counter', run: () => { if (here()) open(); } };
       if (serving()) return toast('Finish serving first. The batch is in your bag.');
       const target = plan(qty);
       if (!target) return toast('No room at the ' + station + '. The batch is in your bag.', action);
@@ -803,7 +803,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
 
   const supperPlan = (dry: Parameters<typeof hatchSupper>[0]) => hatchSupper(dry, room.items, store.view, store.inv.materials, Date.now());
   type Supper = { dry: Parameters<typeof hatchSupper>[0]; readyAt: number | null; here(): boolean };
-  const hatchAction = (here: () => boolean) => ({ label: 'Hatch', run: () => { if (here()) panels.openStash(); } });
+  const hatchAction = (here: () => boolean) => ({ label: 'Food counter', run: () => { if (here()) panels.openStash(); } });
   const stoveArrived = async (uid: number, tableUid?: number, supper?: Supper): Promise<void> => {
     const expected = cookOf(store.view.cooks, uid);
     const collecting = expected && cookReady(expected, Date.now());
@@ -847,7 +847,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     if (!here()) return;
     const plan = supperPlan(dry);
     const name = getMaterialType(dry.item).name;
-    const text = [served, plan ? `Last ${name} served.` : `Check hatch slot ${dry.n} for ${name}.`].filter(Boolean).join(' ');
+    const text = [served, plan ? `Last ${name} served.` : `Check food counter slot ${dry.n} for ${name}.`].filter(Boolean).join(' ');
     toast(text, plan ? { label: plan.label, run: () => {
       if (here()) visitStove(plan.stove, undefined, { dry, readyAt: plan.readyAt, here });
     } } : hatchAction(here));
@@ -1003,7 +1003,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         break;
       case 'stash_empty':
         emptySaid = true;
-        toast(`No ${getMaterialType(e.item).name} put out. The order waits.`, { label: 'Hatch', run: () => panels.openStash() });
+        toast(`No ${getMaterialType(e.item).name} put out. The order waits.`, { label: 'Food counter', run: () => panels.openStash() });
         void store.refresh();
         break;
       case 'quiet':
@@ -1017,7 +1017,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         const roomId = store.view.roomId;
         const here = () => roomNow().id === roomId && store.view.roomId === roomId && !h.ui.classList.contains('away-from-tavern');
         const tap = e.kind === 'tap';
-        const open = tap ? { label: 'Taps', run: () => panels.openTaps() } : { label: 'Hatch', run: () => panels.openStash() };
+        const open = tap ? { label: 'Taps', run: () => panels.openTaps() } : { label: 'Food counter', run: () => panels.openStash() };
         const refill = quickRefill(e, store, here, api);
         // T14-2: a tap that ran dry while the bag holds none of its drink and no brew can start: say what the next brew lacks.
         if (!refill && tap) {
@@ -1032,7 +1032,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         } else {
           const name = getMaterialType(e.item).name;
           if (tap && pouredFor) pouredFor.refillShown = true;
-          toast(`${tap ? 'Tap' : 'Hatch slot'} ${e.n} ran out of ${name}.`, {
+          toast(`${tap ? 'Tap' : 'Food counter slot'} ${e.n} ran out of ${name}.`, {
             label: `Refill ${refill.qty}`,
             keepDuringDoubleTap: true,
             run: async () => {
@@ -1046,7 +1046,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
               }
               if (!here()) return;
               if (ok) toast(`${refill.qty} × ${name} ${tap ? 'on tap' : plateSpot(room.items, e.uid)}.`);
-              else toast(`Stock changed. Check the ${tap ? 'taps' : 'hatch'} again.`, open);
+              else toast(`Stock changed. Check the ${tap ? 'taps' : 'food counter'} again.`, open);
             },
           });
         }

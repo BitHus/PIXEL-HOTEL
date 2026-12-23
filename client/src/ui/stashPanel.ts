@@ -12,7 +12,7 @@ export const STASH_HINT = 'Guests can only order a dish that is in the food stas
 export const STASH_EMPTY_TEXT = 'The food stash has none';
 
 /** One line under the hatch while the bar has no food counter: where to get one. */
-export const COUNTER_TIP = 'A food counter on your bar holds 4 more dishes, right where you serve. Hoop & Stave on the castle square sells one.';
+export const COUNTER_TIP = 'A second food counter on your bar holds 4 more dishes, right where you serve. Hoop & Stave on the castle square sells one.';
 
 export interface StashHooks {
   emptyDish?(pieceUid: number, slot: number, dish: MaterialId): { label: string; run(): void } | undefined;
@@ -38,7 +38,7 @@ export interface StashPanel {
 }
 
 export function createStashPanel(parent: HTMLElement, hooks: StashHooks): StashPanel {
-  const shell = panelShell(parent, 'workshop-panel taps-panel stash-panel', 'Serving hatch'); // T13B-13: the guide says "To the hatch": the panel has the same name
+  const shell = panelShell(parent, 'workshop-panel taps-panel stash-panel', 'Food counter'); // the guide and the toasts use the same name
   const list = el('div', 'catalog-list');
   shell.body.append(list);
   let args: Parameters<StashPanel['update']> = [[], [], undefined, {}];
@@ -46,10 +46,9 @@ export function createStashPanel(parent: HTMLElement, hooks: StashHooks): StashP
   const draw = (): void => {
     const [pieces, stash, memo, materials, needs = [], offMenu = [], target, counters = []] = args;
     if (pieces.length === 0) {
-      list.replaceChildren(el('div', 'panel-info', 'There is no food counter or serving hatch in your tavern. Place one (Bag or Catalog, Tavern) to serve dishes.'));
+      list.replaceChildren(el('div', 'panel-info', 'There is no food counter in your tavern. Place one (Bag or Catalog, Tavern) to serve dishes.'));
       return;
     }
-    shell.title.textContent = counters.length > 0 ? 'Food counter' : 'Serving hatch';
     const v = stashView(pieces, stash, memo, materials);
     const waiting = el('div', 'stash-waiting');
     if (needs.length && hooks.stock) {
@@ -79,7 +78,7 @@ export function createStashPanel(parent: HTMLElement, hooks: StashHooks): StashP
     let shelf: boolean | null = null;
     v.slots.forEach((s, i) => {
       const onBar = counters.includes(s.pieceUid);
-      if (counters.length > 0 && onBar !== shelf) slots.append(el('div', 'catalog-sub stash-shelf', onBar ? 'On the bar' : 'Serving hatch'));
+      if (counters.length > 0 && onBar !== shelf) slots.append(el('div', 'catalog-sub stash-shelf', onBar ? 'On the bar' : 'In the kitchen'));
       shelf = onBar;
       const dish = s.dish ?? s.remembered;
       const label = s.dish ? `${getMaterialType(s.dish).name}` : s.remembered ? `${getMaterialType(s.remembered).name}: empty` : 'Empty';

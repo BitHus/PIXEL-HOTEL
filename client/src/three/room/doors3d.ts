@@ -8,6 +8,7 @@ import { shellOn } from './shell/shellFlags.ts';
 import { WALL_FACE } from './itemPose.ts';
 import { mergeStatic } from './mergeStatic.ts';
 import { buildDoorMats } from './doorMats3d.ts';
+import { wordSign } from './wordSign3d.ts';
 
 export const DOOR_H = 1.75;
 
@@ -60,7 +61,14 @@ export function buildDoors(room: Room): THREE.Group {
     // on the wall beside it (world.ts suiteLanterns: the wall's lit-glass batch, no new draw call).
     if (shellOn() && d.id.includes('suite')) {
       suiteDoor(g, w);
+      // FIRST HOUR 23 DEC (blind playtest: the biggest door was taken for the way to town): a board on an arm over the door says whose it is.
+      const board = d.id === 'tavern_to_suite' ? wordSign('Your room') : null;
+      if (board) box(g, 0.06, 0.06, 0.9, 'walnut', 0, 2.42, 0.45, 0);
       mergeStatic(g, lite);
+      if (board) {
+        board.position.set(0, 2.2, 0.82);
+        g.add(board);
+      }
       group.add(g);
       continue;
     }

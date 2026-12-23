@@ -135,7 +135,7 @@ function candidates(f: TryNextFacts): TryNextGoal[] {
   }
 
   const cooksReady = f.cooks.filter((c) => f.now >= c.readyAt).length;
-  if (cooksReady > 0) add({ loop: 'cook', go: 'tavern', atBar: true, remaining: 0, title: 'Collect a dish', why: `${plural(cooksReady, 'batch', 'batches')} done on the stove, ready for the serving hatch.` });
+  if (cooksReady > 0) add({ loop: 'cook', go: 'tavern', atBar: true, remaining: 0, title: 'Collect a dish', why: `${plural(cooksReady, 'batch', 'batches')} done on the stove, ready for the food counter.` });
   else if (f.cooks.length > 0) {
     const left = Math.min(...f.cooks.map((c) => c.readyAt - f.now));
     add({ loop: 'cook', go: 'tavern', atBar: true, remaining: 0.4 + 0.5 * Math.min(1, left / 300_000), title: 'A dish is cooking', why: `About ${Math.max(1, Math.ceil(left / 60_000))} min until the stove is done.` });

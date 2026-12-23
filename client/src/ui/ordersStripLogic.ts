@@ -29,7 +29,7 @@ export function showGrabAll(chips: readonly OrderChip[], trayFree = TRAY_MAX): b
  */
 export function grabAllSay(added: number, name: string, drink: boolean): string {
   if (added <= 0) return 'Finish this round first.';
-  return `${added} × ${name}: ${drink ? 'walking to the tap' : 'going to the hatch'}.`;
+  return `${added} × ${name}: ${drink ? 'walking to the tap' : 'going to the food counter'}.`;
 }
 
 /** Serve all shows when 2 or more orders have their mug ready on the tray. */

@@ -163,7 +163,7 @@ it('keeps a stocked dish off menu until explicitly enabled once, even across two
     { pieceUid: 1, slot: 1, dish: 'grilled_perch', plates: 1 },
     { pieceUid: 1, slot: 2, dish: 'potato_stew', plates: 1 });
   hatch.put('grilled_perch');
-  await vi.waitFor(() => expect(toast).toHaveBeenCalledWith('1 x Grilled perch in the serving hatch. Off menu.'));
+  await vi.waitFor(() => expect(toast).toHaveBeenCalledWith('1 x Grilled perch put out for guests. Off menu.'));
   expect(api.setMenuEntry).not.toHaveBeenCalled();
   expect(offMenu()).toEqual(['grilled_perch']);
   hatch.putOnMenu!('grilled_perch');
@@ -318,7 +318,7 @@ it('offers a single trip with just the collected batch and ignores stale room ac
   const drinks = toast.mock.calls[0]![1];
   const dishes = toast.mock.calls[1]![1];
   expect(drinks.label).toBe('Carry to tap');
-  expect(dishes.label).toBe('Carry to hatch');
+  expect(dishes.label).toBe('Carry to counter');
   expect(carryBatch).not.toHaveBeenCalled();
   drinks.run();
   drinks.run();
@@ -361,12 +361,12 @@ it('distinguishes cellar collection from missing stations and ignores shortcuts 
   toast.mockClear();
   collect();
   expect(toast).toHaveBeenCalledWith(expect.stringContaining('Place a tap stand on the bar.'));
-  expect(toast).toHaveBeenCalledWith(expect.stringContaining('Place a serving hatch in the kitchen.'));
+  expect(toast).toHaveBeenCalledWith(expect.stringContaining('Place a food counter in your tavern.'));
   id++;
   toast.mockClear();
   collect();
   expect(toast).toHaveBeenCalledWith(expect.stringContaining('Return to the tavern to load the taps.'));
-  expect(toast).toHaveBeenCalledWith(expect.stringContaining('Return to the tavern to stock the serving hatch.'));
+  expect(toast).toHaveBeenCalledWith(expect.stringContaining('Return to the tavern to fill the food counter.'));
 });
 
 it('hands the split to the next free barrel only on success and forgets it after brewing', async () => {

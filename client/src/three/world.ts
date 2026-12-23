@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { innDoorCells } from './room/doorCells.ts';
 import { gardenEdge, stairsLantern, cellarHatch, cellarLanterns } from './room/doors3d.ts';
 import { suiteLanterns } from './room/doors3d.ts';
+import { wordSign } from './room/wordSign3d.ts';
 import { BUILD_CELL, cellarLoamCells, doorX, doorY, floorStyleAt, innDoorSpots, isPublicRoomId, kitchenRoomRect, type PaletteName, rectInsideFloor, type Room, type RoomKind, roomApart, wallPieceHasWindow, wallPieceIndex, wallPieces } from '@pixel-hotel/shared';
 import { apartFloorLook, apartUnits, buildApartShell, VAT_LINTEL_Y, vatAlcove, YARD_VAT } from './room/shell/apartShell.ts';
 import { ball, box, cyl, flame, flameFactor, hex, mat, reducedMotion, U } from './kit.ts';
@@ -597,6 +598,12 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     box(sign, 0.34, 0.36, 0.2, 'gold', -0.07, -0.7, 0, 0);
     box(sign, 0.4, 0.11, 0.22, 'cream', -0.07, -0.38, 0, 0);
     mergeStatic(sign, { lite: true, house: true });
+    // FIRST HOUR 23 DEC: the way out says where it goes, on a board on top of the two posts.
+    const town = wordSign('Town', 1.5);
+    if (town) {
+      town.position.y = 0.2;
+      sign.add(town);
+    }
     group.add(sign);
   }
   const signBlocked = (items: readonly YieldBox[]) => wallSpans(items.filter((b) => !b.floor), 'south', doorZ, signX - 0.52, signX + 0.52).length > 0;

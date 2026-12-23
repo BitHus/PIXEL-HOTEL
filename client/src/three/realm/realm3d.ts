@@ -1179,6 +1179,9 @@ export function setupRealm3d(h: Realm3dHooks) {
   function refused(problem: string, quiet: boolean, cell?: RealmCell): void {
     if (problem === 'no_axe') return offerTool({ api, toast, afterTake: () => h.bagChanged() }, 'axe'); // TOOLS 21 DEC: also while holding
     if (quiet) return;
+    // FIRST HARVEST 23 DEC: a seed on its own growing plant asks 'how is it doing', it is no failed splice.
+    const own = problem === 'nothing_happens' && cell ? realm?.plants[realmKey(cell)] : undefined;
+    if (cell && own && !own.with && own.seed === input.tool && showFieldCard(cell)) return;
     const plot = problem === 'protected' && grid && cell ? protectedPlot(grid, cell.x, cell.z) : null;
     const text = plot ? PROTECTED_TEXT[plot] : REALM_REFUSALS[problem];
     if (text) toast(text);
