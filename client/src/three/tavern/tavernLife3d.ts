@@ -1217,6 +1217,13 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     },
     /** The keg racks: casks.cellarPlace(places.seats) is the cellar's place (main.ts registers it). */
     casks,
+    /** COMING HOME (game/homeGo3d.ts): up to this barrel or stove, the same as a tap on it (what is ready is taken). */
+    visit(uid: number): void {
+      const item = room.items.find((i) => i.uid === uid);
+      const type = item && getFurnitureType(item.typeId);
+      if (item && type?.brews) walkNear(item, BARREL_REACH_PX, 'barrel', () => void barrelArrived(uid));
+      else if (item && type?.cooks) visitStove(item);
+    },
     /** K1 slice 5: opens the commission board (the Menu tile). */
     openCommissions: () => commissions.open(),
     /** C2: guests near a point answer the player's cheer or wave with a small one of their own. */

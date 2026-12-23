@@ -93,6 +93,7 @@ import { runTitle3d } from './title/title3d.ts';
 import { playArrival3d } from './title/arrival3d.ts';
 import { registerShapeWorld, registerWorld } from './world.ts';
 import { askGoSquare, squareEnabled } from './square/squareFlag.ts';
+import { createHomeGo } from './game/homeGo3d.ts';
 import { setupNameplates3d } from './people/nameplateWire3d.ts';
 import { buildSquareWorld } from './square/squareWorld3d.ts';
 import { setupOnline3d } from './online/onlineTile3d.ts';
@@ -609,7 +610,14 @@ async function start(): Promise<void> {
   // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).
   // CR2 (cold reader 8 Dec): a player who never served a guest stays in the tavern (renown 0); the square is a later guide step.
   const servedAny = game.fresh === null && squareEnabled() && (await api.getTavern()).renown.renown > 0;
-  if (startsOnSquare(game.fresh, squareEnabled(), servedAny)) askGoSquare();
+  let toSquare = startsOnSquare(game.fresh, squareEnabled(), servedAny);
+  if (toSquare) askGoSquare();
+  // COMING HOME (game/welcomeBack3d.ts, homeGo3d.ts): the frog's welcome comes at the first calm moment where the player stands.
+  welcome.start(createHomeGo({
+    places, tavern, realm, roomKind: () => view.room.kind,
+    arriving: () => (toSquare &&= !(places.square()?.inSquare ?? false)),
+    busy: () => mine.active || crypt.active || tavern.pour.waiting || panels.open !== null || hud.menu.isOpen || build.busy || ui.querySelector('.letter-card:not([hidden])') !== null,
+  }));
 }
 
 start().catch((e: unknown) => {

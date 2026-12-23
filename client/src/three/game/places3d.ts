@@ -647,6 +647,10 @@ export function setupPlaces3d(h: Places3dHooks) {
     /** True while the player is in an away place (the realm). */
     away: (): boolean => away() !== null,
     useDoor,
+    /** A room switch is running (a fade or a push-through). */
+    get switching(): boolean {
+      return busy;
+    },
     walkToDoor,
     /** A tap on an Inn door (its picture, its spot or just in front): walk onto the spot, then step through. False = no door there. */
     tapDoor(ray: THREE.Raycaster, ground: Point | null): boolean {

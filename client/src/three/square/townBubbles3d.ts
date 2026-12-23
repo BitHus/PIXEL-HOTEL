@@ -317,8 +317,9 @@ export function createTownBubbles(parent: THREE.Object3D): TownBubbles {
       const live = pool.filter((b) => b.live);
       if (live.length > 0) {
         const ui = document.getElementById('ui');
-        const hushed = !!ui && (ui.classList.contains('toast-lane') || ui.querySelector('.g2.open:not([hidden])') !== null);
-        const turns = bubbleTurns(live, now, hushed, innerWidth <= ONE_BUBBLE_MAX_W);
+        const home = ui?.classList.contains('home-due') ?? false; // COMING HOME: the frog greets first, then the sellers
+        const hushed = !!ui && (home || ui.classList.contains('toast-lane') || ui.querySelector('.g2.open:not([hidden])') !== null);
+        const turns = bubbleTurns(home ? live.map((b) => ({ ...b, direct: false })) : live, now, hushed, innerWidth <= ONE_BUBBLE_MAX_W);
         live.forEach((b, i) => {
           const t = turns[i];
           if (t === null || t === undefined) {
