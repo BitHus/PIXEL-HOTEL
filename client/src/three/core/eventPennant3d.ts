@@ -1,6 +1,7 @@
 // EVENT PENNANT DOM (ST3-13): draws the queue's view as a slim cloth flag under the top bar (pointer-events none, never blocks a tap) and
 // keeps the folded flag chips in the Menu popup. The ONE bus function announceEvent() is how events reach it; callers only pass words.
 import { el } from '../../ui/dom.ts';
+import { toastsHeld } from '../../ui/toastHold.ts';
 import { createPennantQueue, type PennantEvent, type PennantQueue } from './eventPennant.ts';
 import './eventPennant3d.css';
 
@@ -27,8 +28,9 @@ export function mountEventPennant(ui: HTMLElement, flags: HTMLElement, onMenuRea
     raf = 0;
     const reduced = mq?.matches ?? false;
     // FIRST MINUTES + CALM PLACES 20 DEC (one text at a time): a new pennant waits while the guide teaches a hands-on step
-    // (#ui.g2-teach) or the 'This land is yours' card shows; its clock starts when it is first seen.
-    if (ui.querySelector('.deed3d.deed3d-on:not([hidden])')) {
+    // (#ui.g2-teach) or the 'This land is yours' card shows; its clock starts when it is first seen. COMING HOME 23 DEC: also while toasts
+    // are held back (the frog's welcome, a catch card).
+    if (toastsHeld() || ui.querySelector('.deed3d.deed3d-on:not([hidden])')) {
       flag.hidden = true;
       raf = requestAnimationFrame(frame);
       return;

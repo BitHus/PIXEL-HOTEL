@@ -742,7 +742,7 @@ export interface GameAPI extends RealmGameAPI {
   joinSong(guestId: number): Promise<{ renown: number; tip: number; mates: number[] } | null>;
   /** C6: HUSH the singing guest (the waiting guests get more patience), or null when no song runs. */
   hushSong(guestId: number): Promise<{ calmed: number[] } | null>;
-  /** WELCOME BACK CARD (awaySummary.ts): what happened since the game was last open (the device keeps lastSeenMs); show = a gap of AWAY_MIN_GAP_MS or more and something to say. Read only. */
+  /** WELCOME BACK CARD (awaySummary.ts): what happened since the game was last open (the device keeps lastSeenMs); show = a gap of AWAY_MIN_GAP_MS or more and something to say (after a night always); ready / note / were = the frog's card (homecoming.ts). Read only. */
   getAwaySummary(lastSeenMs: number, tzOffsetMin: number): Promise<AwaySummary>;
   /** F1 THE TAVERN CLAW: today's visible prize pile, free tries and tavern tokens (lays out today's pile first, saved). */
   getClaw(tzOffsetMin: number): Promise<ClawView>;

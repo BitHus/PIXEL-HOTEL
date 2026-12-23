@@ -1794,6 +1794,24 @@ export function setupRealm3d(h: Realm3dHooks) {
     get active(): boolean {
       return active;
     },
+    /** COMING HOME (game/homeGo3d.ts): walks up beside the nearest of these plants (realm keys of their soil); a step of the player cancels it. */
+    walkToPlants(keys: readonly string[]): void {
+      if (!active || !walker) return;
+      const from = walker.cell;
+      const near = keys.map(parseRealmKey).filter((c) => c !== null)
+        .sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y, a.z - from.z) - Math.hypot(b.x - from.x, b.y - from.y, b.z - from.z))[0];
+      if (!near) return;
+      const beside = [[1, 0], [0, 1], [-1, 0], [0, -1]].map(([dx, dz]) => ({ x: near.x + dx!, y: near.y + 1, z: near.z + dz! }))
+        .sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z));
+      const intent = ++actionIntent;
+      void (async () => {
+        for (const at of beside) {
+          const r = await api.realmWalk(at);
+          if (!active || intent !== actionIntent || !walker) return;
+          if (r?.reached) return void walker.follow(r.path);
+        }
+      })();
+    },
     /** TESTER 19 DEC D #1 + L3: standing in a one-block pit (only a one-block rim in front covers the body): the X-ray silhouette is not
      *  the cyan ghost here (D #1) but the hidden body in its own colours, shaded (L3: only the head showed). Else the plain silhouette. */
     xrayPit(): boolean {

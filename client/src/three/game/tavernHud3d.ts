@@ -1,5 +1,5 @@
 // THE HUD AND THE TAVERN (3D, split out of main.ts, NOTES MAIN SPLIT): the top bar and its one Menu, the chat bus wiring of the toast,
-// the tavern life (guests, bar, taps, kitchen, casks, the night), the commission board tile, the welcome back card, the cloud save tile
+// the tavern life (guests, bar, taps, kitchen, casks, the night), the commission board tile, the frog's welcome, the cloud save tile
 // and the debug trade window. Order of the Menu rows is the old main.ts order. No rules here.
 import type { LocalGameAPI } from '../../api/localGameAPI.ts';
 import { loadPrefs, savePrefs } from '../../api/prefs.ts';
@@ -20,20 +20,13 @@ import { setupTrade3d } from './trade3d.ts';
 import { setupGoldExchange3d } from '../ui/goldExchange3d.ts';
 import { setupUpdateLetter3d } from './updateLetter3d.ts';
 import { innDoorWalkSpot, saveStartMs } from '@pixel-hotel/shared';
-import { setupWelcomeBack3d, type WelcomeExtra } from './welcomeBack3d.ts';
-import { giftAwayLine } from '../online/giftsModel.ts';
+import { setupWelcomeBack3d } from './welcomeBack3d.ts';
 import { onlineLinks } from '../online/onlineLinks.ts';
 
-/** JOB 6: the welcome-back card's gift line (online/onlineLinks.ts; nothing in a solo build or without gifts). */
-async function giftAwayExtra(): Promise<WelcomeExtra[]> {
-  const links = onlineLinks();
-  const text = links ? giftAwayLine((await links.giftsWaiting()) ?? 0) : null;
-  return links && text ? [{ text, open: () => links.openGifts() }] : [];
-}
 import { readyFlags, readyTitle } from '../core/readyBadge.ts';
 import { setupMidwinter3d } from './midwinter3d.ts';
 import { REALM_DOOR_ID, WORLD_MODE_KEY, landDoorOn, worldModeOf } from './oneWorld.ts';
-import { goToLand, setupTryNext3d } from './tryNext3d.ts';
+import { setupTryNext3d } from './tryNext3d.ts';
 import { seedDoor } from './seedDoor.ts';
 import { squareEnabled } from '../square/squareFlag.ts';
 import { setupPondPanel3d } from '../realm/pondPanel3d.ts';
@@ -156,8 +149,7 @@ export async function setupTavernHud3d(h: TavernHud3dHooks) {
       };
     },
   });
-  // WELCOME BACK CARD (2.4): after a gap of 2 h or more, one warm card of what happened; a line that can open something is a button.
-  // UPDATE LETTER (owner 3 Dec): first, when a newer letter is waiting; the welcome card waits for it.
+  // UPDATE LETTER (owner 3 Dec): Quill brings it once its disc can be seen, so after the frog's welcome (COMING HOME, 23 Dec).
   // LF1: a save younger than a day gets the welcome letter instead of the update letters.
   const letter = setupUpdateLetter3d({
     storage,
@@ -167,9 +159,8 @@ export async function setupTavernHud3d(h: TavernHud3dHooks) {
       return start === null ? null : api.now() - start;
     },
   });
-  const welcome = setupWelcomeBack3d({ gate: letter.gate, extra: giftAwayExtra, api, storage, ui, canGo: (g) => g === 'commissions' || g === 'land',
-    // FH-C1: 'N plants are ripe on your land' says the way there (garden door or Travel map).
-    go: (g) => (g === 'land' ? goToLand({ panels, toast, landDoor }, 'then punch the ripe plants') : g === 'commissions' && tavern.openCommissions()) });
+  // COMING HOME (23 Dec): after 2 hours or more away the frog greets you with what is ready; main.ts starts it once the places exist.
+  const welcome = setupWelcomeBack3d({ api, storage, ui, panels, gifts: async () => (await onlineLinks()?.giftsWaiting()) ?? 0 });
   // O2 3D CLOUD SAVE: Account tile + autosync on the prefixed 3D storage; nothing without VITE_CLOUD_SAVE=1 + VITE_SERVER_URL.
   setupCloud3d(trialEnv(import.meta.env) as { VITE_CLOUD_SAVE?: string; VITE_SERVER_URL?: string }, // LAND PLATE TRIAL: no cloud
     { storage, toast }, { ui, panels, addToMenu: hud.addToMenu, importSave: (t) => api.importSave(t), menu: hud.menu, bootLocalAt: api.openedSavedAt });

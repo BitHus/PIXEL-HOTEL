@@ -222,6 +222,7 @@ export * from './wholeRound.ts';
 export * from './pitcher.ts';
 export * from './pitcherServe.ts';
 export * from './awaySummary.ts';
+export * from './homecoming.ts';
 export * from './brewing.ts';
 export * from './makeMax.ts';
 export * from './machineState.ts';

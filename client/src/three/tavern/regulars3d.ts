@@ -253,7 +253,7 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
       // turn (lineTurn.ts).
       if (lines.size > 0) {
         // FIRST MINUTES 20 DEC: also while the guide teaches a hands-on step (#ui.g2-teach, progress3d.ts guideTeaching).
-        const hushed = ui.classList.contains('toast-lane') || ui.classList.contains('g2-teach') || ui.querySelector('.g2.open:not([hidden]), .pour3d:not([hidden])') !== null;
+        const hushed = ui.classList.contains('toast-lane') || ui.classList.contains('home-due') || ui.classList.contains('g2-teach') || ui.querySelector('.g2.open:not([hidden]), .pour3d:not([hidden])') !== null;
         for (const [id, l] of lines) {
           const next = hushLine(l, nowMs, hushed, readingMs(l.text));
           if (next === null) lines.delete(id);

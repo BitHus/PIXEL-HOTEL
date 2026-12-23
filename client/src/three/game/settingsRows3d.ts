@@ -91,7 +91,7 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
     else h.toast('No letters from Mabel yet.');
   }, 'Read the latest letter and browse past letters', 'App');
   menu.addSetting(() => `Show update letters: ${h.letter.off() ? 'off' : 'on'}`, () => h.letter.setOff(!h.letter.off()), 'Quill the post-pigeon brings a short letter when the game has news', 'Controls');
-  menu.addSetting(() => `Welcome back card: ${h.welcome.off() ? 'off' : 'on'}`, () => h.welcome.setOff(!h.welcome.off()), 'A short note of what happened while you were away (2 hours or more)', 'Controls');
+  menu.addSetting(() => `Puddock's welcome: ${h.welcome.off() ? 'off' : 'on'}`, () => h.welcome.setOff(!h.welcome.off()), 'The frog greets you with what is ready when you were away 2 hours or more', 'Controls');
   // AD7 #8: the one-world trial is retired from Settings (the land plate replaces it): the row only shows on a device still in it, so
   // that player can switch back (?world=one keeps working for a test).
   if (h.worldMode === 'one' || storage.get(WORLD_MODE_KEY) === 'one') {

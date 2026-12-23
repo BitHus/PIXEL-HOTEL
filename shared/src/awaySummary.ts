@@ -2,11 +2,12 @@
 // lists what happened while the player was away. Warm words, capped (AWAY_MAX_LINES), no loss text, no countdown, nothing expires and
 // nothing is paid: every line only points at something that waits where it was. No save change (the last-seen time lives on the device).
 
-import { AWAY_CARD_ENABLED, AWAY_MAX_LINES, AWAY_MIN_GAP_MS, COMMISSION_SLOTS, TREE_REGROW_MS } from './config.ts';
+import { AWAY_CARD_ENABLED, AWAY_MAX_LINES, AWAY_MIN_GAP_MS, COMMISSION_SLOTS, HOMECOMING_LONG_MS, HOMECOMING_NIGHT_MS, TREE_REGROW_MS } from './config.ts';
 import { CLAW_ENABLED, CLAW_FREE_PER_DAY } from './config.ts';
 import { activeCravings, cravings, weekIndexOf } from './cravings.ts';
 import { commissionsOpen } from './commissions.ts';
 import type { GameState } from './gameState.ts';
+import { type ReadyThing, readyThings, whereYouWere } from './homecoming.ts';
 import { getDrinkType, getFoodType, isDrinkId, isFoodId } from './materials.ts';
 import { dayInfo } from './questBoard.ts';
 import { MINE_CAVES_ENABLED, MINE_UNLOCK_LEVEL } from './config.ts';
@@ -14,7 +15,7 @@ import { seamAt, seamLine } from './dungeon/mineSeam.ts';
 import { utcDay } from './realm/dailyFinds.ts';
 import { askedAfterYou, askedAfterYouLine } from './regularEvenings.ts';
 
-/** Where a line points; the client maps the ones it can open (commissions, claw) and shows the rest as plain lines. */
+/** What a line is about. */
 export type AwayGo = 'brewing' | 'cooking' | 'regular' | 'farm' | 'land' | 'lakeside' | 'commissions' | 'cravings' | 'claw' | 'bag' | 'mine';
 
 export interface AwayLine {
@@ -27,11 +28,20 @@ export interface AwayLine {
 }
 
 export interface AwaySummary {
-  /** True when the card should show: the feature is on, the gap is long enough and there is at least one line. */
+  /** True when the card should show: the feature is on, the gap is long enough and there is something to say (after a night: always). */
   show: boolean;
   gapMs: number;
   lines: AwayLine[];
+  /** COMING HOME: what is ready now, most wanted first (homecoming.ts; the client puts gifts in front and caps it). */
+  ready: ReadyThing[];
+  /** The one thing the frog adds to his hello: news no picture shows (null = nothing). */
+  note: string | null;
+  /** Away HOMECOMING_LONG_MS or more: two lines about where you were; else empty. */
+  were: string[];
 }
+
+/** The kinds that make the frog's one note, the warmest first; the other kinds are pictures on the card. */
+const NOTE_KINDS: readonly AwayGo[] = ['regular', 'bag', 'cravings', 'mine', 'claw', 'lakeside'];
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
@@ -50,7 +60,7 @@ const during = (t: number, lastSeen: number, now: number): boolean => t > lastSe
  */
 export function awaySummary(state: GameState, lastSeenMs: number, nowMs: number, tzOffsetMin = 0): AwaySummary {
   const gapMs = nowMs - lastSeenMs;
-  const none: AwaySummary = { show: false, gapMs: Math.max(0, gapMs), lines: [] };
+  const none: AwaySummary = { show: false, gapMs: Math.max(0, gapMs), lines: [], ready: [], note: null, were: [] };
   if (!AWAY_CARD_ENABLED || !(lastSeenMs > 0) || !(gapMs >= AWAY_MIN_GAP_MS)) return none;
   const t = state.tavern;
   const lines: AwayLine[] = [];
@@ -101,5 +111,8 @@ export function awaySummary(state: GameState, lastSeenMs: number, nowMs: number,
   if (back > 0) lines.push({ kind: 'bag', go: 'bag', count: back, text: `${plural(back, 'thing you left lying around is', 'things you left lying around are')} safe in your bag.` });
 
   const capped = lines.slice(0, AWAY_MAX_LINES);
-  return { show: capped.length > 0, gapMs, lines: capped };
+  const ready = readyThings(state, lastSeenMs, nowMs, tzOffsetMin);
+  const note = NOTE_KINDS.map((k) => lines.find((l) => l.kind === k)?.text).find((x) => x !== undefined) ?? null;
+  const were = gapMs >= HOMECOMING_LONG_MS ? whereYouWere(state, lastSeenMs) : [];
+  return { show: capped.length > 0 || ready.length > 0 || gapMs >= HOMECOMING_NIGHT_MS, gapMs, lines: capped, ready, note, were };
 }
