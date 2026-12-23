@@ -47,6 +47,10 @@ export function createFrogTalk(h: FrogTalkHooks) {
     h.show(null);
     h.told(id);
   }
+  /** What he asks for is done (the hearth burns): he does not go on asking, the next talk may come. */
+  function drop(): void {
+    if (on?.id) end();
+  }
   /** He falls silent for a guest; `said` = the line was read, so the next one follows later. */
   function hush(said: boolean): void {
     if (!on) return;
@@ -86,6 +90,11 @@ export function createFrogTalk(h: FrogTalkHooks) {
         waitFrom = now;
       }
       if (now - waitFrom >= (due.when === 'start' ? TALK_FIRST_MS : TALK_AFTER_MS)) start(due.id, due.lines);
+    },
+    drop,
+    /** The id of the talk he is in (null = none, or a chat by the hearth). */
+    get beat(): string | null {
+      return on?.id ?? null;
     },
     /** A tap on the frog by the hearth. */
     chat(lines: readonly string[]): void {

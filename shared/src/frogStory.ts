@@ -48,6 +48,12 @@ export function frogBeatDue(told: readonly string[], n: FrogNow): FrogBeat | nul
   return FROG_BEATS.filter((b, i) => i > last && met(b.when, n)).at(-1) ?? null;
 }
 
+/** 23 DEC: a talk that asks for the step on the card ('now:') is over once that step is done or skipped (`past`): 'wake the ember' is not said to a burning fire. */
+export function frogBeatOver(beatId: string, past: readonly string[]): boolean {
+  const [kind, step = ''] = (FROG_BEATS.find((b) => b.id === beatId)?.when ?? '').split(':');
+  return kind === 'now' && past.includes(step);
+}
+
 /** The chapter a talk belongs to. */
 export function frogChapterOf(beatId: string): FrogChapter | null {
   return FROG_CHAPTERS.find((c) => c.beats.some((b) => b.id === beatId)) ?? null;

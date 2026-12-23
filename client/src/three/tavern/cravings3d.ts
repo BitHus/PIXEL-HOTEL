@@ -4,7 +4,7 @@
 import { updatePairings } from './pairingBoard3d.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
 import { festivalLine, isCraved, marketNote, type MenuRowView, type CalendarWeek, type GameAPI, type WeekCravings, type WeeklyRoundUp } from '@pixel-hotel/shared';
-import { el } from '../../ui/dom.ts';
+import { el, textButton } from '../../ui/dom.ts';
 import { cravingHow, cravingLine, weekLabel } from './commissionText.ts';
 import type { TavernStore } from './tavernStore.ts';
 import { stageOpen } from '../game/stageStore.ts';
@@ -20,7 +20,7 @@ function star(): HTMLElement {
   return s;
 }
 
-export function setupCravings3d(h: { api: GameAPI; store: TavernStore }) {
+export function setupCravings3d(h: { api: GameAPI; store: TavernStore; openWeek?(): void }) {
   let board: { open: boolean; fromRank: number; weeks: WeekCravings[] } | null = null;
   let week = -1;
   const load = async (): Promise<void> => {
@@ -84,6 +84,7 @@ export function setupCravings3d(h: { api: GameAPI; store: TavernStore }) {
       const note = marketNote(week); // I5: one calm weekly line, no price, no timer
       card.replaceChildren(el('div', 'catalog-name', 'Cravings'), el('div', 'catalog-sub craving-roundup'), el('div', 'catalog-sub', cravingHow(board.open, board.fromRank)), cols,
         ...(note ? [el('div', 'catalog-sub craving-market', `At the market this week: ${note.good} is up front at ${note.stall}.`)] : []),
+        ...(h.openWeek ? [textButton('This week', h.openWeek, 'small craving-week-open')] : []),
         el('div', 'craving-pairs'));
     }
     const { player, view } = h.store;

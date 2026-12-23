@@ -41,6 +41,19 @@ describe('the frog talks', () => {
     now()?.onSkip();
     expect(told).toEqual([hello.id]);
   });
+  it('what he asked for is done: the talk ends at once and counts as told; a chat by the hearth stays', () => {
+    const { t, told, now } = setup();
+    t.tick(0, later, true, true);
+    t.tick(TALK_AFTER_MS, later, true, true);
+    expect(t.beat).toBe(later.id);
+    t.drop();
+    expect(now()).toBeNull();
+    expect(t.beat).toBeNull();
+    expect(told).toEqual([later.id]);
+    t.chat(['Nice fire.']);
+    t.drop();
+    expect(now()?.line).toBe('Nice fire.');
+  });
   it('a later talk waits for a calm moment; walking out of the tavern ends a talk', () => {
     const { t, told, now } = setup();
     t.tick(0, later, true, true);

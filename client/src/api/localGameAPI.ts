@@ -33,7 +33,7 @@ import { carnivalOn } from './carnivalFlag.ts';
 import { cheatsAllowed } from './cheatGate.ts';
 import { seasonForceFrom, squareView, type CastleView, type GoodsKind, type StallBuyResult, type StallId, type LanternProblem, type MidwinterView, type MidwinterStallView, type MidwinterStallProblem, type SeasonLook } from '@pixel-hotel/shared';
 import type { EveningGift, EveningGuestView, EveningRefusal, EveningWhich } from '@pixel-hotel/shared';
-import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, NightRefusal, CommissionBoard, CommissionRefusal, WeekCravings, CalendarWeek, WeeklyRoundUp, ClawInput, ClawOutcome, ClawRefusal, ClawView, AwaySummary, VisitorsView, SquareView } from '@pixel-hotel/shared';
+import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, NightRefusal, CommissionBoard, CommissionRefusal, WeekCravings, ClawInput, ClawOutcome, ClawRefusal, ClawView, AwaySummary, VisitorsView, SquareView } from '@pixel-hotel/shared';
 import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED, realmSeedFrom, retireDigRun, DIG_RUN_RETIRED_NOTICE, SAVE_COALESCE_MS } from '@pixel-hotel/shared';
 import { memoryStorage, type SaveStorage } from './saveStorage.ts';
 import {
@@ -463,7 +463,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async handInCommission(slot: number, tzOffsetMin: number): Promise<{ gems: number; renown: number; tickets?: number; tokensLost?: number } | { refused: CommissionRefusal }> { return tavernApi.handInCommission(this, slot, tzOffsetMin); }
   async handInAllCommissions(tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[]; tickets?: number; tokensLost?: number }> { return tavernApi.handInAllCommissions(this, tzOffsetMin); }
   async getCravings(): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }> { return tavernApi.getCravings(this); }
-  async getTavernCalendar(): Promise<{ weeks: CalendarWeek[]; roundUp: WeeklyRoundUp }> { return tavernApi.getTavernCalendar(this); }
+  async getTavernCalendar(): ReturnType<GameAPI['getTavernCalendar']> { return tavernApi.getTavernCalendar(this); }
   async wipeCrumbs(key: string): Promise<boolean> { return tavernApi.wipeCrumbs(this, key); }
   async renameSignature(): Promise<SignatureView | null> { return tavernApi.renameSignature(this); }
   async getSquare(): Promise<SquareView> { return squareView(this.state, this.now(), this.seasonForce); }

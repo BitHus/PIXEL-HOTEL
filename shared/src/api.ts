@@ -33,6 +33,7 @@ import type { CommissionBoard, CommissionRefusal } from './commissions.ts';
 import type { EveningGift, EveningGuestView, EveningRefusal, EveningWhich } from './eveningGuest.ts';
 import type { WeekCravings } from './cravings.ts';
 import type { CalendarWeek, WeeklyRoundUp } from './tavernCalendar.ts';
+import type { WeekThing } from './thisWeek.ts';
 import type { GoodsKind, SquareView, StallId } from './square.ts';
 import type { TodayExtras, TownToday } from './squareBoardToday.ts';
 import type { TownTalkFacts } from './townTalk.ts';
@@ -695,8 +696,8 @@ export interface GameAPI extends RealmGameAPI {
   giveEveningWish(which?: EveningWhich): Promise<EveningGift | { refused: EveningRefusal }>;
   /** K1 slice 6: the cravings chalkboard: this week and the next two (shown from renown rank 2; open = the pay counts). */
   getCravings(): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }>;
-  /** D-TR7 + EE6: the tavern calendar wall (CALENDAR_WEEKS weeks of cravings + festivals) and last week's round-up line; read only. */
-  getTavernCalendar(): Promise<{ weeks: CalendarWeek[]; roundUp: WeeklyRoundUp }>;
+  /** D-TR7 + EE6: the tavern calendar wall (CALENDAR_WEEKS weeks of cravings + festivals), last week's round-up line and what this week holds (thisWeek.ts); read only. */
+  getTavernCalendar(): Promise<{ weeks: CalendarWeek[]; roundUp: WeeklyRoundUp; things: WeekThing[] }>;
   /** D-TR4 WIPE-DOWN: wipes the crumbs at seat `key` (the seat is fresh: +renown for its next guest). False = no crumbs there or not in the tavern. */
   wipeCrumbs(key: string): Promise<boolean>;
   /** D-TR6 HOUSE SIGNATURE: the next word pair for the signature's name; the new view, or null while there is no signature. */

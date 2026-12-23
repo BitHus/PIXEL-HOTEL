@@ -62,6 +62,7 @@
 #ui.inv3d-on .letter-env,
 #ui:has(.gm3d-back:not([hidden])) .letter-env,
 #ui:has(.confirm-shade) .letter-env,
+#ui:has(.stage3d:not([hidden])) .letter-env,
 #ui:has(.em3d-back:not([hidden])) .letter-env,
 #ui:has(.letter-card:not([hidden])) .letter-env,
 #ui:has(.g2.forced) .letter-env:not(.letter-env-welcome) { visibility: hidden; pointer-events: none; }

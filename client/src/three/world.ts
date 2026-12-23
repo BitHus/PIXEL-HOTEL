@@ -25,6 +25,7 @@ import { createFloorWear } from './room/shell/floorWear.ts';
 import { buildHallBanners } from './room/shell/hallBanners.ts';
 import { hallHearth } from './room/shell/hallHearth.ts';
 import { buildNameBoard } from './room/shell/nameBoard.ts';
+import { buildWallCalendar, calendarBox, calendarSpot } from './room/shell/wallCalendar.ts';
 import { braceFits, sconceFits, wallThings } from './room/shell/wallClutter.ts';
 import { roomWarmth, warmShare } from './tavern/hearthWarmth.ts';
 import { shellLow, shellOn, tavernLeanOn } from './room/shell/shellFlags.ts';
@@ -82,6 +83,8 @@ export interface World {
   shellKey?: string;
   /** Optional (R22-KITCHEN-2): the middle of the cellar's ledger board (world units); null while its wall is lowered or a wall item hangs there. */
   ledgerBoard?(): THREE.Vector3 | null;
+  /** Optional (Bouwlijst 55): the tavern's wall calendar as a box to tap; null while its wall is lowered or a wall item hangs there. */
+  wallCalendar?(): THREE.Box3 | null;
   /** Optional (T13C-5, artist 17 Dec): the scene's sky colour in this room over night and day (the cellar under the tavern: dark earth). */
   backdrop?: string;
   /** Optional (BIG-TAV-3): the tavern's front door group (it lowers with the front wall); the season wreath hangs in it (tavern/doorWreath3d.ts). */
@@ -679,10 +682,13 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   }
   // TAVERN LOOK 13 DEC SLICE 1: the kitchen annex's architecture (room/shell/kitchenShell.ts): never a cell, merged into the wall batches.
   let kitchen: KitchenShell | null = null;
+  const calendar = annex ? calendarSpot(room) : null;
+  let calendarHit = calendar ? calendarBox(calendar, wallItems) : null;
   if (annex) {
     kitchen = buildKitchenShell(annex, layout!, { north: dirGroup(0, -1), west: dirGroup(-1, 0), east: dirGroup(1, 0), stat, foot: stat, glass, apart: apart !== null, seed: room.id, low: shellLow() });
     buildBackBar(room, dirGroup(0, -1), kitchen.yields);
-    buildHallBanners(room, dirGroup, kitchen.yields);
+    if (calendar) buildWallCalendar(calendar, dirGroup, kitchen.yields);
+    buildHallBanners(room, dirGroup, kitchen.yields, calendar);
     if (fireWall) buildNameBoard(fireWall, hz, kitchen.yields);
     for (const f of kitchen.flames) fireSpots.push({ ...f, kitchen: true });
   }
@@ -912,6 +918,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     shellKey: shellPlanKey(plan),
     ...(cellarShellOn ? { backdrop: hex('ink') } : {}),
     ...(vault?.board ? { ledgerBoard: () => ((dirs.get('0,-1')?.group.scale.y ?? 1) < 0.6 ? null : vault.board) } : {}),
+    ...(calendar ? { wallCalendar: () => ((dirs.get(`${calendar.nx},${calendar.nz}`)?.group.scale.y ?? 1) < 0.6 ? null : calendarHit) } : {}),
     ...(oakDoor ? { frontDoor: { group: front, x: doorCx, z: doorZ } } : {}),
     cutaway(camX, camZ, dt) {
       const len = Math.hypot(camX, camZ) || 1;
@@ -953,6 +960,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     shellYield(items) {
       if (tavern) signCovered = signBlocked(items);
       kitchen?.yields.yieldTo(items);
+      if (calendar) calendarHit = calendarBox(calendar, items);
       vault?.yields.yieldTo(items);
       vault?.tips.yieldTo(items);
     },
