@@ -107,7 +107,7 @@ describe('LW9 walkers', () => {
       for (let i = 1; i < a.length; i++) expect(a[i]!.dist - a[i - 1]!.dist).toBeCloseTo(ROAD_GROUP_GAP, 6);
       expect(roadWalkersOf(g.seed, route, open(8000, id, 1), false).length).toBe(1);
     }
-    expect([...sizes].sort()).toEqual([1, 2, 3]);
+    expect([...sizes].sort()).toEqual([1, 2, 3, 4]);
     expect(AWAY_ORDERS_MAX).toBeLessThanOrEqual(ROAD_WALKERS_MAX);
   });
 

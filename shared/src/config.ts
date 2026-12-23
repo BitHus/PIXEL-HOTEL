@@ -106,7 +106,7 @@ export const FIRST_GUEST_DELAY_MS = 8_000;
 /** Maximum base guests before skill and renown bonuses. */
 export const GUEST_MAX = 8;
 /** How often guests come alone, as a pair, or as a group of 3 (weights). */
-export const GUEST_GROUP_WEIGHTS = [5, 4, 2] as const;
+export const GUEST_GROUP_WEIGHTS = [5, 4, 2, 1] as const;
 /** The members of a group wait outside the door this far behind each other, px (GW-1: at least a body width, was 16). */
 export const GUEST_GROUP_GAP_PX = 32;
 /** OWN-4 (b): the members of a pair or group come in ONE BY ONE, this far apart (ms), so the door never shows a batch. The average guest rate is unchanged. */

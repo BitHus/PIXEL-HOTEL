@@ -80,10 +80,10 @@ describe('guests: seating and groups (step 9t)', () => {
     expect(catchUpTavern(s, tavernWorld(s, false), 60 * MIN, seededRng(19)).arrived).toBe(2);
   });
 
-  it('comes alone, as a pair or as three', () => {
+  it('comes alone, as a pair, as three or as four', () => {
     const rng = seededRng(9);
     const sizes = new Set(Array.from({ length: 200 }, () => rollGroupSize(rng)));
-    expect([...sizes].sort()).toEqual([1, 2, 3]);
+    expect([...sizes].sort()).toEqual([1, 2, 3, 4]);
   });
 
   it('never more guests than seats, never two on one seat, never behind the bar', () => {
@@ -116,7 +116,7 @@ describe('guests: seating and groups (step 9t)', () => {
     let s = withLongTable(applyChange(withAle(), { reason: 'debug', materials: { root_ale: 50 } }, 0)!);
     s = atLevel(s, 7); // Test seat grouping independently of starter admission limits.
     let seen = false;
-    s = runTavern(s, 0, 20 * MIN, seededRng(21), true, (x) => {
+    s = runTavern(s, 0, 20 * MIN, seededRng(7), true, (x) => {
       const byGroup = new Map<number, number[]>();
       const seats = tavernSeats(x.items, x.tavern.roomId);
       for (const g of x.tavern.guests) {

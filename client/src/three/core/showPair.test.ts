@@ -19,6 +19,20 @@ describe('showPair', () => {
     expect(inside(r.own) && inside(r.other)).toBe(true);
     expect(r.zoom).toBeGreaterThanOrEqual(0.55);
   });
+  it('comes closer only when asked, and never closer than both fit', () => {
+    const zoomOf = (gx: number, closer?: number): number => {
+      const rig = createCameraRig({ x: 9, z: 8 });
+      rig.setSize(360, 780);
+      rig.zoomBy(0.6);
+      rig.showPair([new THREE.Vector3(9, 0, 8)], [new THREE.Vector3(gx, 0, 8)], free, 0.6, closer);
+      return rig.zoomGoal;
+    };
+    expect(zoomOf(11)).toBeCloseTo(0.6);
+    expect(zoomOf(11, 0.86)).toBeCloseTo(0.86);
+    const far = zoomOf(20, 0.86);
+    expect(far).toBeGreaterThanOrEqual(0.6);
+    expect(far).toBeLessThan(0.86);
+  });
   it('a guest too far away: the view stays as it was', () => {
     const r = after(new THREE.Vector3(34, 0, -16));
     expect(r.zoom).toBe(1);

@@ -128,7 +128,7 @@ function knownSave(hat: string | null): GameState {
 
 /** Steps the tavern until a regular has sat down; what regulars said and the state. */
 function regularSits(s: GameState, ms = 240_000): { state: GameState; said: string[]; sat: boolean } {
-  const rng = seededRng(11);
+  const rng = seededRng(7);
   const said: string[] = [];
   for (let t = SHOP_TICK_MS; t <= ms; t += SHOP_TICK_MS) {
     const r = stepTavern(s, { ...tavernWorld(s, true), regulars: true }, SHOP_TICK_MS, rng, t);

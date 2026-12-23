@@ -26,6 +26,7 @@ import { buildHallBanners } from './room/shell/hallBanners.ts';
 import { hallHearth } from './room/shell/hallHearth.ts';
 import { buildNameBoard } from './room/shell/nameBoard.ts';
 import { braceFits, sconceFits, wallThings } from './room/shell/wallClutter.ts';
+import { roomWarmth, warmShare } from './tavern/hearthWarmth.ts';
 import { shellLow, shellOn, tavernLeanOn } from './room/shell/shellFlags.ts';
 import { type PoolDisc, poolGeometry, poolMaterial, wallSpans, type YieldBox } from './room/shell/shellKit.ts';
 import type { PoolSpot } from './room/shell/lightPoolPlan.ts';
@@ -35,6 +36,7 @@ const WALL_H = 2.3;
 /** The hall hearth's light, its floor pool, and how long the fire takes to wake from its ember (s; STORY 23 DEC). */
 const HEARTH_LIGHT = 12;
 const HEARTH_POOL = 0.26;
+const HEARTH_POOL_R = 2.6;
 const HEARTH_WAKE_S = 1.4;
 const LOW = 0.12;
 /** The kitchen tiles' look before TAVERN LOOK 13 DEC (shown under ?shell=0). */
@@ -65,6 +67,8 @@ export interface World {
   hearthBurns?(): boolean;
   /** QUIET JOBS 23 DEC: how high the hall fire burns (0..1, shared quietJobs.ts fireLevel); a fresh log eases it up. */
   hearthFuel?(level: number, dt: number): void;
+  /** The hall fire's warmth for the whole room (0 = cold, 1 = the approved light; tavern/hearthWarmth.ts). */
+  hearthWarmth?(): number;
   windowGlass: THREE.MeshStandardMaterial;
   /** Optional: night (true) or day changed (outdoor fireflies, lanterns). */
   night?(on: boolean): void;
@@ -709,6 +713,10 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   let hearthK = 1;
   /** How much wood it has (quietJobs.ts): 1 = as always. */
   let hearthWood = 1;
+  let woodSet = false;
+  const warmth = (): number => roomWarmth(hearthK * hearthWood);
+  /** The warmth the hearth's floor pool was drawn at. */
+  let poolWarmth = 1;
   let hearthT = -1;
   const drawPools = (): void => {
     if (!pools) return;
@@ -721,7 +729,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const lanterns = cellar ? [] : suiteLanterns(room, dirGroup, glass);
   if (tavern && shell) {
     for (const l of lanterns) fixedPools.push({ x: l.x, z: l.z, r: 0.9, s: 0.12, color: new THREE.Color(hex('gold')) });
-    if (showFire) fixedPools.push((hearthPool = { x: 1.0, z: hz, r: 2.6, s: HEARTH_POOL, color: new THREE.Color(hex('orange')) }));
+    if (showFire) fixedPools.push((hearthPool = { x: 1.0, z: hz, r: HEARTH_POOL_R, s: HEARTH_POOL, color: new THREE.Color(hex('orange')) }));
     fixedPools.push({ x: doorCx, z: doorZ - 0.8, r: 1.4, s: 0.1, color: new THREE.Color(hex('gold')) });
     if (annex && hearthCols.length) fixedPools.push({ x: hearthCols[0]! + 1.5, z: annex.z0 + 0.9, r: 2.2, s: 0.22, color: new THREE.Color(hex('orange')) });
     fixedPools.push(...apartPools); // KITCHEN APART step 2: one light tint per zone (pass, brewhouse vat, kitchen prep side)
@@ -954,15 +962,14 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
       const first = hearthOn === null;
       hearthOn = on;
       if (first) hearthK = on ? 1 : 0;
-      if (hearthPool) {
-        hearthPool.s = HEARTH_POOL * (on ? 1 : 0.2);
-        drawPools();
-      }
     },
     hearthBurns: () => hearthOn !== false,
     hearthFuel(level, dt) {
-      hearthWood = THREE.MathUtils.damp(hearthWood, level, 2.5, dt);
+      // The first call after a (re)build stands at once: no fire sinking on arrival.
+      hearthWood = woodSet ? THREE.MathUtils.damp(hearthWood, level, 2.5, dt) : level;
+      woodSet = true;
     },
+    hearthWarmth: warmth,
     hearthCheer(lift, dt) {
       if (hearthLift === lift) return;
       hearthLift = Math.abs(lift - hearthLift) < 0.001 ? lift : THREE.MathUtils.damp(hearthLift, lift, 1.8, dt);
@@ -991,7 +998,15 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
         });
         fires.instanceMatrix.needsUpdate = true;
       }
-      if (pools) (pools.material as THREE.MeshBasicMaterial).opacity = isNight ? 1 : 0.3;
+      const warm = warmth();
+      if (hearthPool && (Math.abs(warm - poolWarmth) > 0.03 || (warm !== poolWarmth && (warm === 0 || warm === 1)))) {
+        // The fire's own pool grows over the floor with it.
+        poolWarmth = warm;
+        hearthPool.s = HEARTH_POOL * warmShare(warm, 0.2);
+        hearthPool.r = HEARTH_POOL_R * warmShare(warm, 0.55);
+        drawPools();
+      }
+      if (pools) (pools.material as THREE.MeshBasicMaterial).opacity = (isNight ? 1 : 0.3) * warmShare(warm, 0.4);
       if (vault) {
         const k = isNight ? 1 : 0.5;
         vault.lights.forEach((l, i) => (l.intensity = (i === 0 ? 5 : 4) * flameFactor(1.1 + i * 2.7, t * 1.2, reducedMotion()) * k));

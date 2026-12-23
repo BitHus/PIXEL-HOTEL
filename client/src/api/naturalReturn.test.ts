@@ -62,7 +62,7 @@ async function serveReturningHob() {
   // Only the ingredients are supplied. Both visits, all orders and the payout come from the game.
   const start = { ...withStartTap(createNewPlayer(OPENING_BEFORE_22DEC, now)), playerCreated: true };
   const stocked = applyChange(start, { reason: 'debug', materials: { potato: 2, turnip: 1 } }, now)!;
-  const first = await open(toSaveText(stocked, now), 1);
+  const first = await open(toSaveText(stocked, now), 8);
   const firstId = await closeAfterFirstVisit(first, advance);
   const stove = first.state.items.find(i => i.typeId === 'stove')!;
   expect(await first.startCook(stove.uid, stew, 1)).toBe(true);

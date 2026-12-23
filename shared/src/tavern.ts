@@ -501,16 +501,28 @@ export function freeTavernSeats(tavern: TavernState, seats: readonly TavernSeat[
   return seats.filter((s) => !used.has(seatKey(s)));
 }
 
+/** How many guests sit (or are on the way to sit) at each table. */
+export function tableCompany(guests: readonly Pick<Guest, 'seat'>[], seats: readonly TavernSeat[]): (tableUid: number) => number {
+  const at = new Map(seats.map((s) => [seatKey(s), s.tableUid]));
+  const n = new Map<number, number>();
+  for (const g of guests) {
+    const t = g.seat ? at.get(seatKey(g.seat)) : undefined;
+    if (t !== undefined) n.set(t, (n.get(t) ?? 0) + 1);
+  }
+  return (uid) => n.get(uid) ?? 0;
+}
+
 /**
- * Seats for a group of n: together at one table when a table has n free seats (a random such
- * table), else spread over the fullest tables. Null when fewer than n seats are free.
+ * Seats for a group of n: together at one table when a table has n free seats (FULLER TAVERN 23 Dec: the one with the most guests
+ * at it by `company`; a random one when that is equal), else spread over the fullest tables. Null when fewer than n seats are free.
  */
-export function pickSeats(free: readonly TavernSeat[], n: number, rng: Rng, comfort?: (s: TavernSeat) => number): TavernSeat[] | null {
+export function pickSeats(free: readonly TavernSeat[], n: number, rng: Rng, comfort?: (s: TavernSeat) => number, company: (tableUid: number) => number = () => 0): TavernSeat[] | null {
   if (n < 1 || free.length < n) return null;
   const byTable = new Map<number, TavernSeat[]>();
   for (const s of free) byTable.set(s.tableUid, [...(byTable.get(s.tableUid) ?? []), s]);
   const tables = [...byTable.values()];
   const fits = tables.filter((t) => t.length >= n);
+  const busy = Math.max(0, ...fits.map((t) => company(t[0]!.tableUid)));
   // K1 slice 2: with COMFORT_PREFER_CHANCE the group takes the comfiest table that fits (its comfiest seats). The rng is used for this only when the
   // fitting tables differ in comfort, so a tavern without comfy seats picks exactly as before.
   if (comfort && fits.length > 1) {
@@ -521,7 +533,8 @@ export function pickSeats(free: readonly TavernSeat[], n: number, rng: Rng, comf
     const best = Math.max(...ranked.map((r) => r.score));
     if (ranked.some((r) => r.score !== best) && rng() < COMFORT_PREFER_CHANCE) return ranked.find((r) => r.score === best)!.seats;
   }
-  if (fits.length > 0) return fits[Math.floor(rng() * fits.length) % fits.length]!.slice(0, n);
+  const near = fits.filter((t) => company(t[0]!.tableUid) === busy);
+  if (near.length > 0) return near[Math.floor(rng() * near.length) % near.length]!.slice(0, n);
   return tables.sort((a, b) => b.length - a.length).flat().slice(0, n);
 }
 

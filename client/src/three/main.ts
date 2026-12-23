@@ -49,6 +49,7 @@ import { zoneOf } from './core/thumbs.ts';
 import { runStickOn } from './core/moveMode.ts';
 import { Particles3d, readEffects, reducedMotion } from './core/particles3d.ts';
 import { addLamps, createStage } from './core/stage.ts';
+import { warmShare } from './tavern/hearthWarmth.ts';
 import { prefixedStorage } from './core/storage3d.ts';
 import { plateTrialOn, plateTrialState, sandboxStorage, trialEnv } from './core/plateTrial.ts';
 import { setupBlockPlay3d } from './game/blockPlay3d.ts';
@@ -146,12 +147,15 @@ async function start(): Promise<void> {
   setTavernName(own.innName.trim() || defaultTavernName(own.name));
   const view = new RoomView3d(stage.scene, room, items);
   /** Window glass and the world's own night pieces follow night and day (also after every room redraw). */
+  // The lit glass (lanterns, sconces, windows) wakes with the hall fire.
+  const lightGlass = (): void => void (view.world.windowGlass.emissiveIntensity = (stage.night ? 1.3 : 0.15) * warmShare(stage.warmth, 0.25));
   const lightRoom = (): void => {
-    view.world.windowGlass.emissiveIntensity = stage.night ? 1.3 : 0.15;
+    lightGlass();
     view.world.night?.(stage.night);
     stage.setBackdrop?.(view.world.backdrop ?? null); // T13C-5: the cellar lies in dark earth, never under a pale day sky
   };
   stage.onNight(lightRoom);
+  stage.onWarmth(lightGlass);
   view.onWorldRebuilt = lightRoom; // T13C-1: the building is rebuilt round a wall item (the kitchen hearth gives way)
   const self = avatars[0]!;
   const me = new OwnAvatar3d(stage.scene, self.look, { x: self.x, y: self.y });
@@ -599,12 +603,19 @@ async function start(): Promise<void> {
   if ((window as { __ph3d?: object }).__ph3d) Object.assign((window as unknown as { __ph3d: object }).__ph3d, { dowsing });
   // THE ONE FRAME LOOP (core/frameLoop3d.ts): the guides tick in it too (no extra animation loops or intervals).
   const bagLift = bagLiftTick(ui, rig, () => me.c.root.position); // T15-6: the avatar stays above the hotbar while the bag is open
+  /** The nearest guest who waits for what is in the player's hands, while the view is free to come closer (firstView3d.ts serving). */
+  const mugFor = (): { x: number; y: number } | null => {
+    const v = tavern.store.view;
+    if (v.tray.length === 0 || roomAway() || tavern.pour.closeUp || rig.freeLooking || build.busy || panels.open !== null) return null;
+    const far = (g: { x: number; y: number }): number => Math.hypot(g.x - me.pos.x, g.y - me.pos.y);
+    return v.guests.filter((g) => g.phase === 'order' && v.tray.some((m) => m.item === g.order?.item)).sort((a, b) => far(a) - far(b))[0] ?? null;
+  };
   startFrameLoop3d({
     api, stage, rig, view, me, panels, first, input, stats, mine, crypt, realm, places, build, blocks, particles, roomDrops, usables, cat, popups, emotes,
     controls: modes.controls,
     viewFocus: () => lake.focus(),
     fishShot: () => lake.shot() ?? tavern.closeShot(),
-    ticks: [bagLift, (now) => first.orders(now, tavern.store.view.guests.filter((g) => g.phase === 'order' && g.order !== null), !roomAway() && !tavern.pour.closeUp && !me.c.walking && !rig.freeLooking && !build.busy && panels.open === null), (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
+    ticks: [bagLift, (now) => first.serving(now, mugFor()), (now) => first.orders(now, tavern.store.view.guests.filter((g) => g.phase === 'order' && g.order !== null), !roomAway() && !tavern.pour.closeUp && !me.c.walking && !rig.freeLooking && !build.busy && panels.open === null), (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
   });
   // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).
   // CR2 (cold reader 8 Dec): a player who never served a guest stays in the tavern (renown 0); the square is a later guide step.

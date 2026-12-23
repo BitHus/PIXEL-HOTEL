@@ -156,7 +156,7 @@ export function roadAt(r: RoadRoute, d: number): RoadPoint & { yaw: number } {
 /** How long the shown walk takes on this road (ms). A guest shown outside is inside within this time. */
 export const roadWalkMs = (r: RoadRoute): number => Math.min(ROAD_WALK_MAX_MS, (r.len / ROAD_WALK_SPEED) * 1000);
 
-/** The LOOK of the next group's size (1 to 3) by the rule's own weights: a hash of seed + the next guest id, no rng touched. */
+/** The LOOK of the next group's size (1 to 4) by the rule's own weights: a hash of seed + the next guest id, no rng touched. */
 export function roadGroupLook(seed: number, nextId: number): number {
   const total = GUEST_GROUP_WEIGHTS.reduce((a, b) => a + b, 0);
   let k = critterHash(seed, nextId, 0x9a11) * total;

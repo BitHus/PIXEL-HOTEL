@@ -435,7 +435,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   const tidy = setupTidy3d({ api, store, scene: h.scene, toast, me, particles: h.particles });
   // QUIET JOBS (23 Dec): one small job at a time between two guests: the used table, or a log for the low hall fire.
   const quiet = setupQuietJobs3d({
-    api, store, scene: h.scene, me, particles: h.particles,
+    api, store, scene: h.scene, me, particles: h.particles, ...(h.storage ? { storage: h.storage } : {}),
     world: () => room.world,
     busy: () => pour.state !== null || guideStation() !== null || h.panels.open !== null,
     cheer: (at) => guests.react(at, 2, 'cheer', 260),
@@ -1301,7 +1301,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       return guests.pick(ray, null) !== null;
     },
     /** A ready feast table under the finger: the tap is meant for it (no snap to the chair beside it). */
-    claims: (ray: THREE.Raycaster): boolean => feast.claims(ray) || (!store.view.guests.some((g) => g.phase === 'order') && (tidy.claims(ray.ray) || quiet.claims(ray.ray))),
+    claims: (ray: THREE.Raycaster): boolean => feast.claims(ray) || quiet.wakes(ray.ray) || (!store.view.guests.some((g) => g.phase === 'order') && (tidy.claims(ray.ray) || quiet.claims(ray.ray))),
     /** QUIET JOBS (e2e looks). */
     quiet,
     /** MIDWINTER FEAST (e2e looks). */

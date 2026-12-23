@@ -1,15 +1,15 @@
 // PACE (blind playtest 23 Dec): the first brews are short, the second table is the first goal, one quiet job at a time, no empty new tavern.
 import { describe, expect, it } from 'vitest';
 import { brewLengthMs, brewMs, brewMsNow, brewOf, collectBrew, startBrew } from './brewing.ts';
-import { FIRST_BREW_MS, GUEST_EMPTY_WAIT_MS, GUEST_LEARN_INTERVAL_MS, HEARTH_ASK, HEARTH_BURN_MS, HEARTH_LOW, HEARTH_START, SECOND_TABLE_KEY, SECOND_TABLE_RENOWN, SHOP_TICK_MS } from './config.ts';
+import { FIRST_BREW_MS, GUEST_EMPTY_WAIT_MS, GUEST_LEARN_INTERVAL_MS, HEARTH_ASK, HEARTH_BURN_MS, HEARTH_EMBER, HEARTH_EMBER_AFTER_MS, HEARTH_EMBER_WAKE_MS, HEARTH_LOW, HEARTH_START, SECOND_TABLE_KEY, SECOND_TABLE_RENOWN, SHOP_TICK_MS } from './config.ts';
 import type { GameState } from './gameState.ts';
 import { rampClock, rampIntervalBase } from './guestRamp.ts';
 import { stepTavern } from './guests.ts';
 import { applyChange } from './ledger.ts';
 import { createNewPlayer } from './newPlayer.ts';
-import { fireLevel, fireStartAgoMs, quietJob } from './quietJobs.ts';
+import { emberLevel, emberOnReturn, fireLevel, fireStartAgoMs, quietJob } from './quietJobs.ts';
 import { seededRng } from './rng.ts';
-import { SECOND_TABLE_ASK, SECOND_TABLE_THANKS, seatedTables, secondTableOpen, stepSecondTable } from './secondTable.ts';
+import { COMPANY_SEATS, SECOND_TABLE_ASK, SECOND_TABLE_THANKS, seatedTables, secondTableOpen, stepSecondTable } from './secondTable.ts';
 import { tavernSeats, type Guest } from './tavern.ts';
 import { tavernWorld } from './tavernTest.ts';
 import { tryNext, type TryNextFacts } from './tryNext.ts';
@@ -76,7 +76,7 @@ describe('a new tavern is never empty for long', () => {
   });
 });
 
-describe('the first goal: a second table', () => {
+describe('the first goal: company at the table (or a second table)', () => {
   const drinking = (s: GameState, n: number): GameState => ({ ...s, player: { ...s.player, seen: { ...s.player.seen, ...seen(n) } }, tavern: { ...s.tavern, guests: [{ id: -9, phase: 'eat' } as Guest] } });
   const withSecond = (s: GameState): GameState => {
     const t = s.items.find((i) => i.uid === table(s))!;
@@ -102,6 +102,17 @@ describe('the first goal: a second table', () => {
     expect(done.state.player.seen[SECOND_TABLE_KEY]!.count).toBe(1);
     expect(step(done.state)).toBeNull();
   });
+  it('two more chairs at the first table reach it too; one more does not', () => {
+    const asked = step(drinking(createNewPlayer(undefined, 0), 3))!.state;
+    const t = asked.items.find((i) => i.uid === table(asked))!;
+    const c = asked.items.find((i) => i.typeId === 'chair' && i.roomId === t.roomId)!;
+    const at = (uid: number, dx: number, dy: number, facing: 'left' | 'up') => ({ ...c, uid, x: t.x + dx, y: t.y + dy, facing });
+    const one = { ...asked, items: [...asked.items, at(9001, 48, 0, 'left')] };
+    expect(step(one)).toBeNull();
+    const two = { ...one, items: [...one.items, at(9002, -16, 32, 'up')] };
+    expect(seatedTables(two.items, tavernSeats(two.items, two.tavern.roomId), COMPANY_SEATS)).toBe(1);
+    expect(step(two)!.text).toBe(SECOND_TABLE_THANKS);
+  });
   it('never for an older save, a known tavern, or with nobody there to say it', () => {
     const s = drinking(createNewPlayer(undefined, 0), 5);
     expect(step({ ...s, player: { ...s.player, staged: undefined } })).toBeNull();
@@ -110,7 +121,7 @@ describe('the first goal: a second table', () => {
   });
   it('Try next shows what is still missing', () => {
     const f: TryNextFacts = { now: 0, commissions: null, brews: [], cooks: [], farm: null, quests: [], book: [], gear: [], table: { gems: 20, cost: 45 } };
-    expect(tryNext(f)[0]).toMatchObject({ loop: 'table', title: 'A second table', why: expect.stringContaining('20 of 45 gems') });
+    expect(tryNext(f)[0]).toMatchObject({ loop: 'table', title: 'Company at the table', why: expect.stringContaining('20 of 45 gems') });
     expect(tryNext({ ...f, table: { gems: 60, cost: 45 } })[0]!.why).toContain('Plank & Peg');
     expect(tryNext({ ...f, table: null })).toEqual([]);
   });
@@ -131,5 +142,15 @@ describe('quiet jobs: at most one, never while an order waits', () => {
     expect(fireLevel(HEARTH_BURN_MS)).toBeCloseTo(HEARTH_LOW, 9);
     expect(fireLevel(1e9)).toBeCloseTo(HEARTH_LOW, 9);
     expect(HEARTH_LOW).toBeLessThan(HEARTH_ASK);
+  });
+  it('home after a while the fire is embers: lighting it goes before the tables, and left alone it wakes to the low fire', () => {
+    expect(emberOnReturn(null, 1e9)).toBe(false);
+    expect(emberOnReturn(1000, 1000 + HEARTH_EMBER_AFTER_MS - 1)).toBe(false);
+    expect(emberOnReturn(1000, 1000 + HEARTH_EMBER_AFTER_MS)).toBe(true);
+    expect(emberLevel(0)).toBeCloseTo(HEARTH_EMBER, 9);
+    expect(emberLevel(HEARTH_EMBER_WAKE_MS)).toBeCloseTo(HEARTH_LOW, 9);
+    const crumbs = [{ key: 'a', at: 2 }];
+    expect(quietJob({ crumbs, fire: 0.12, embers: true, busy: false })).toEqual({ kind: 'log' });
+    expect(quietJob({ crumbs, fire: 0.12, embers: true, busy: true })).toBeNull();
   });
 });

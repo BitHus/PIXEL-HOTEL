@@ -41,7 +41,7 @@ export interface TryNextFacts {
   open?: readonly string[];
   /** T14-2 (tester 14 Dec): supplyHint.ts supplyGoal(bag, land open): the crop the next brew lacks and where it comes from. Absent / null = none. */
   supply?: SupplyGoal | null;
-  /** PACE 23 Dec: the open second-table goal (secondTable.ts): the gems in the wallet and what a table with a chair costs. Absent / null = not open. */
+  /** PACE 23 Dec: the open second-table goal (secondTable.ts): the gems in the wallet and what the two chairs cost. Absent / null = not open. */
   table?: { gems: number; cost: number } | null;
 }
 
@@ -120,7 +120,7 @@ function candidates(f: TryNextFacts): TryNextGoal[] {
 
   if (f.table) {
     const short = Math.max(0, f.table.cost - f.table.gems);
-    add({ loop: 'table', go: 'square', atBar: true, remaining: 0.15 + 0.5 * (short / f.table.cost), title: 'A second table', why: short === 0 ? `You have the ${f.table.cost} gems for a table and a chair: Plank & Peg on the castle square.` : `${f.table.gems} of ${f.table.cost} gems for a table and a chair. Your guests pay for it.` });
+    add({ loop: 'table', go: 'square', atBar: true, remaining: 0.15 + 0.5 * (short / f.table.cost), title: 'Company at the table', why: short === 0 ? `You have the ${f.table.cost} gems for two more chairs: Plank & Peg on the castle square.` : `${f.table.gems} of ${f.table.cost} gems for two more chairs at your table. Your guests pay for them.` });
   }
 
   if (f.commissions?.open) {
