@@ -284,3 +284,4 @@ export * from './config/dowsing.ts';
 export * from './config/tools.ts';
 export * from './config/surprise.ts';
 export * from './config/worlds.ts';
+export * from './config/recipes.ts';

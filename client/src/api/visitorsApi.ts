@@ -35,7 +35,7 @@ export const visitorsApi = {
   },
 
   async getVisitors(h: LocalGameAPI): Promise<VisitorsView> {
-    const t = refreshNotable(h.state.tavern, h.state.player.seen, h.now());
+    const t = refreshNotable(h.state.tavern, h.state.player.seen, h.now(), h.state.player);
     if (t !== h.state.tavern) h.commit({ ...h.state, tavern: t });
     return structuredClone(visitorsView(h.state, h.now()));
   },

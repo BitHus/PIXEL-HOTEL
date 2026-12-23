@@ -2,6 +2,7 @@
 // tab is filled and the rewards for that (shared/data/bookRewards.json). What the player has seen
 // is Player.seen (seen.ts).
 
+import { isNewKitchenItem } from './recipeKnown.ts';
 import { RENOWN_RANKS } from './renown.ts';
 import { isClawPrize } from './claw.ts';
 import { isGoldPiece } from './goldFurni.ts';
@@ -204,8 +205,9 @@ function buildBookEntries(tab: BookTab): BookEntry[] {
   }
   // SPLICE TREE S1: the tree's blocks and seeds stay out of the old tabs, so their percentages and paid rewards never move (their own tab: S2).
   // BIG-LAND-4: the wild finds live in the Land tab (bookLand.ts), so the Blocks tab's percent and paid rewards never move either.
+  // LEARNING RECIPES: the things of SAVE 74 have the recipe book, so no percent or paid reward of an older save moves.
   // RB3: the jewel blocks have their own Jewels page (bookPanel 'jewels', jewels.ts jewelBook), so the Blocks tab's percent never moves.
-  return MATERIAL_TYPES.filter((m) => !isFamilyBlock(m.id) && !isFamilySeed(m.id) && !isWildFindId(m.id) && !JEWEL_BLOCKS.has(m.id) && m.id !== WORLD_LOCK_ID).filter((m) => (tab === 'materials' ? m.group === 'material' : tab === 'blocks' ? m.group === 'block' : tab === 'food' && ['seed', 'crop', 'food', 'drink'].includes(m.group))).map((m) => ({ key: m.id, id: m.id, kind: 'material' as const, name: m.name, rank: m.rank, source: sourceOf(m.id) }));
+  return MATERIAL_TYPES.filter((m) => !isFamilyBlock(m.id) && !isFamilySeed(m.id) && !isWildFindId(m.id) && !JEWEL_BLOCKS.has(m.id) && m.id !== WORLD_LOCK_ID && !isNewKitchenItem(m.id)).filter((m) => (tab === 'materials' ? m.group === 'material' : tab === 'blocks' ? m.group === 'block' : tab === 'food' && ['seed', 'crop', 'food', 'drink'].includes(m.group))).map((m) => ({ key: m.id, id: m.id, kind: 'material' as const, name: m.name, rank: m.rank, source: sourceOf(m.id) }));
 }
 
 /** Is this entry found (the Splice tab: a pool seed when ever owned, a recipe when its pair was spliced)? */

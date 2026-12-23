@@ -65,8 +65,8 @@ function cropOfSeed(seed: SeedId): MaterialId | null {
 }
 
 /** Fenna's crop: the food crop on your land that ripens soonest (still growing), else the crop of this week's craved dish, else turnip. */
-export function gardenCrop(state: Pick<GameState, 'realm'>, at: number): { crop: MaterialId; growing: boolean; dish: string } {
-  const dish = FIXED_FOOD_TYPES.find((f) => f.id === cravings(weekIndexOf(at)).dish);
+export function gardenCrop(state: Pick<GameState, 'realm'> & Partial<Pick<GameState, 'player'>>, at: number): { crop: MaterialId; growing: boolean; dish: string } {
+  const dish = FIXED_FOOD_TYPES.find((f) => f.id === cravings(weekIndexOf(at), state.player).dish);
   const plants = Object.values(state.realm?.plants ?? {})
     .filter((p) => p.readyAt > at && !p.with)
     .sort((a, b) => a.readyAt - b.readyAt);
@@ -79,7 +79,7 @@ export function gardenCrop(state: Pick<GameState, 'realm'>, at: number): { crop:
 }
 
 /** Today's ask of this regular (null = not a place regular, its place is not open yet, or the day has nothing to name). */
-export function worldAskOf(state: Pick<GameState, 'realm'>, reg: Pick<Regular, 'id'>, at: number, open: readonly StageId[], visits: number): WorldAsk | null {
+export function worldAskOf(state: Pick<GameState, 'realm'> & Partial<Pick<GameState, 'player'>>, reg: Pick<Regular, 'id'>, at: number, open: readonly StageId[], visits: number): WorldAsk | null {
   const d = D.asks[reg.id];
   if (!d) return null;
   const day = utcDay(at);

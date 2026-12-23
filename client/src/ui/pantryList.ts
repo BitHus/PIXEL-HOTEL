@@ -1,5 +1,5 @@
 // THE PANTRY CARD's words and lists (pure, tested): what the bag can cook and brew now, and what is in store. Drawn by pantryCard.ts.
-import { DRINK_TYPES, FOOD_TYPES, STOVE_BATCH_MAX, brewCards, getMaterialType, maxBatchWith, type DrinkId, type FoodId, type MaterialId } from '@pixel-hotel/shared';
+import { DRINK_TYPES, FOOD_TYPES, STOVE_BATCH_MAX, brewCards, getMaterialType, maxBatchWith, type DrinkId, type FoodId, type MaterialId, knowsRecipe } from '@pixel-hotel/shared';
 import { stoveRecipes } from './fishSupper.ts';
 
 export interface PantryList {
@@ -11,7 +11,7 @@ export interface PantryList {
   short: { dish: string; id: MaterialId; need: number } | null;
 }
 
-const INGREDIENTS: readonly MaterialId[] = [...new Set([...FOOD_TYPES, ...DRINK_TYPES].flatMap((t) => Object.keys(t.inputs) as MaterialId[]))];
+const INGREDIENTS: readonly MaterialId[] = [...new Set([...FOOD_TYPES, ...DRINK_TYPES].filter((t) => knowsRecipe(undefined, t.id)).flatMap((t) => Object.keys(t.inputs) as MaterialId[]))];
 
 export function pantryList(bag: Partial<Record<MaterialId, number>>, batchMax = STOVE_BATCH_MAX): PantryList {
   const recipes = stoveRecipes(bag);

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
-import { PALETTE } from '@pixel-hotel/shared';
+import { PALETTE, isNewRecipe, RECIPES_ENABLED } from '@pixel-hotel/shared';
 import skills from '../../../../shared/data/skills.json';
 import drinks from '../../../../shared/data/drinks.json';
 import { BRANCH_RAMPS, C, METALS, SHAPE_IDS, shapeOf } from './iconCharms3d.ts';
@@ -81,7 +81,7 @@ describe('icon charm bake list', () => {
 });
 
 describe('DRINK ICONS R9', () => {
-  const drinkIds = (drinks as { id: string }[]).map((d) => d.id);
+  const drinkIds = (drinks as { id: string }[]).map((d) => d.id).filter((id) => RECIPES_ENABLED || !isNewRecipe(id)); // the 8 new drinks: from the day they can be learned
   it('every drink has a baked icon in the family (plain + 3 cask tiers)', () => {
     for (const id of drinkIds) expect(DRINK_CHARMS[id], id).toBeDefined();
     const outs = list.filter((i) => i.group === 'drink').map((i) => i.out);

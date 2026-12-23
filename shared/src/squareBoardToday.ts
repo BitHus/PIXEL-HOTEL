@@ -125,7 +125,7 @@ export function townTodayFrom(f: TodayFacts): TownToday {
 export function todayFacts(state: GameState, atMs: number, open: readonly StageId[], extras: TodayExtras = {}, seasonForce: string | null = null): TodayFacts {
   const p = state.player;
   const twist = DAILY_CRYPT_ENABLED ? dailyTwist(dailyCryptDay(atMs)) : null;
-  const week = cravings(weekIndexOf(atMs));
+  const week = cravings(weekIndexOf(atMs), p);
   const tripFor = (place: TripPlace): { place: TripPlace; text: string } | null => {
     const tp = { materials: p.materials, gear: p.gear ?? [], unlockedStyles: p.unlockedStyles ?? [] };
     const goal = pickTripGoal(tp, place);

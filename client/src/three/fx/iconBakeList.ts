@@ -9,7 +9,7 @@
 import { BRANCH_RAMPS, C, METALS, type Ramp } from './iconCharms3d.ts';
 import { drinkShapeId } from './drinkCharms3d.ts';
 import { FISH_CHARMS, fishShapeId } from './fishCharms3d.ts';
-import { CLOTHING, FOOD_TYPES, MATERIAL_TYPES, SURPRISE_TIERS, type SurpriseCarrier } from '@pixel-hotel/shared';
+import { CLOTHING, FOOD_TYPES, MATERIAL_TYPES, SURPRISE_TIERS, type SurpriseCarrier, isNewRecipe, RECIPES_ENABLED } from '@pixel-hotel/shared';
 
 export interface BakeItem {
   /** Path under client/src/assets, e.g. 'ui/icons/pickaxe.png'. */
@@ -146,8 +146,9 @@ export const KEEPSAKE_CHARMS: Readonly<Record<string, readonly [string, Ramp]>> 
 /** ICON AUDIT GARMENT CHARMS R4 (fx/garmentCharms3d.ts): every top, bottoms, hat and outer piece = the doll's own worn piece without
  *  the body. Hair ids are not here (no hair in 3D: they keep their old picture, owner OPEN). */
 export const CLOTHES_ICONS: readonly string[] = CLOTHING.filter((c) => c.slot !== 'hair').map((c) => c.id);
-/** ICON AUDIT 4 DEC DISH CHARMS R1: every food id (food.json + the free-slot dishes) is a baked dish charm (fx/dishCharms3d.ts). */
-export const DISH_ICONS: readonly string[] = FOOD_TYPES.map((f) => f.id);
+/** ICON AUDIT 4 DEC DISH CHARMS R1: every food id (food.json + the free-slot dishes) is a baked dish charm (fx/dishCharms3d.ts).
+ *  LEARNING RECIPES: the 12 new dishes join as soon as RECIPES_ENABLED is on (nobody can have one before): then they need their charm and picture. */
+export const DISH_ICONS: readonly string[] = FOOD_TYPES.filter((f) => RECIPES_ENABLED || !isNewRecipe(f.id)).map((f) => f.id);
 /** FV4 CROP ICONS: the bag / Book picture of a crop = its harvested 3D model (the farm's ripe model as an item, the ground drop) baked
  *  on the furniture rig. turnip and potato keep their R12 MATERIAL_CHARMS. 32 px, sprites/icons/<id>.png. */
 export const CROP_ICONS: readonly string[] = ['carrot', 'beet', 'onion', 'leek', 'pepper', 'berry', 'pumpkin', 'sunmelon', 'honey_root', 'brown_cap', 'glowcap',

@@ -8,6 +8,7 @@
 // the first one ever gives the Visitors' Book (furniture visitors_book, ledger 'renown'). Not met: they pay, say a plain line and come round again
 // after NOTABLE_RETRY_MS. Nothing is lost. Never gems or gold.
 
+import { knowsRecipe, RECIPE_ITEMS, RECIPE_PAGES, type RecipeKnower } from './recipeKnown.ts';
 import data from '../data/notables.json';
 import { NOTABLE_FROM_RANK } from './config.ts';
 import { weekIndexOf } from './cravings.ts';
@@ -94,18 +95,22 @@ export function notableOpen(renown: number): boolean {
   return renownRankOf(renown) >= NOTABLE_FROM_RANK;
 }
 
+/** Can this player make something that answers the wish? (A tier, a seat, a pair or a song never waits for a recipe.) */
+const wishInReach = (wish: Wish, who?: RecipeKnower): boolean =>
+  (wish.kind !== 'family' && wish.kind !== 'item') || RECIPE_PAGES.some((p) => knowsRecipe(who, p.id) && RECIPE_ITEMS.get(p.id)!.some((id) => itemFitsWish(wish, id)));
+
 /**
  * This week's visitor: the current one while not met (never expires) or while met in this same week; else the next row in the FIXED data order
  * (after the current one, wrapping) among rows with fromRank <= the rank, rows not met yet first. Undefined below rank NOTABLE_FROM_RANK (and
  * the current one stays as it was). No rng.
  */
-export function nextNotable(t: Pick<TavernState, 'renown' | 'notable'>, seen: SeenMap, at: number): NotableState | undefined {
+export function nextNotable(t: Pick<TavernState, 'renown' | 'notable'>, seen: SeenMap, at: number, who?: RecipeKnower): NotableState | undefined {
   const rank = renownRankOf(t.renown ?? 0);
   const cur = t.notable;
   if (rank < NOTABLE_FROM_RANK) return cur;
   const week = weekIndexOf(at);
   if (cur && (!cur.met || cur.week === week)) return cur;
-  const open = NOTABLES.filter((n) => n.fromRank <= rank);
+  const open = NOTABLES.filter((n) => n.fromRank <= rank && wishInReach(n.wish, who));
   if (open.length === 0) return cur;
   const start = cur ? NOTABLES.findIndex((n) => n.id === cur.id) : -1;
   // The rows in fixed order, starting right after the current one.
@@ -115,8 +120,8 @@ export function nextNotable(t: Pick<TavernState, 'renown' | 'notable'>, seen: Se
 }
 
 /** Keeps TavernState.notable current (the same tavern object when nothing changed). */
-export function refreshNotable(t: TavernState, seen: SeenMap, at: number): TavernState {
-  const next = nextNotable(t, seen, at);
+export function refreshNotable(t: TavernState, seen: SeenMap, at: number, who?: RecipeKnower): TavernState {
+  const next = nextNotable(t, seen, at, who);
   return next === t.notable || next === undefined ? t : { ...t, notable: next };
 }
 

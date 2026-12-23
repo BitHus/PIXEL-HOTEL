@@ -1,3 +1,4 @@
+import { isNewKitchenItem } from './recipeKnown.ts';
 import { describe, expect, it } from 'vitest';
 import type { SeedId } from './types.ts';
 import { SPLICE_RECIPES } from './splice.ts';
@@ -120,7 +121,8 @@ describe('the Book (step 9e)', () => {
     expect(BOOK_TABS).toEqual(['materials', 'blocks', 'furniture', 'food', 'fish', 'enemies', 'splice']);
     const keys = BOOK_TABS.flatMap((t) => bookEntries(t).map((e) => e.key));
     expect(new Set(keys).size).toBe(keys.length);
-    for (const m of MATERIAL_TYPES.filter((x) => !isFamilyBlock(x.id) && !isFamilySeed(x.id) && !isWildFindId(x.id) && !isJewelBlock(x.id) && x.id !== 'world_lock')) expect(keys).toContain(m.id); // RB3: jewels (RB7: and the Sevenfold) have their own page // SPLICE TREE S1: its blocks wait for their own tab (S2); BIG-LAND-4: the wild finds are in the Land tab
+    for (const m of MATERIAL_TYPES.filter((x) => !isFamilyBlock(x.id) && !isFamilySeed(x.id) && !isWildFindId(x.id) && !isJewelBlock(x.id) && x.id !== 'world_lock' && !isNewKitchenItem(x.id))) expect(keys).toContain(m.id); // RB3: jewels (RB7: and the Sevenfold) have their own page // SPLICE TREE S1: its blocks wait for their own tab (S2); BIG-LAND-4: the wild finds are in the Land tab
+    for (const m of MATERIAL_TYPES.filter((x) => isNewKitchenItem(x.id))) expect(keys).not.toContain(m.id); // SAVE 74: the recipe book has them (percentages do not move)
     expect(keys).not.toContain('world_lock'); // OWN WORLDS: a tool for keeping a world, no collectible (percentages do not move)
     for (const m of MATERIAL_TYPES.filter((x) => isWildFindId(x.id))) expect(keys).not.toContain(m.id);
     for (const m of MATERIAL_TYPES.filter((x) => isFamilyBlock(x.id) || isFamilySeed(x.id))) expect(keys).not.toContain(m.id);

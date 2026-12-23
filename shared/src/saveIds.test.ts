@@ -26,9 +26,10 @@ const KNOWN_IDS_AT: Record<number, string> = {
   71: '920:706218cb', // + THE TAVERN LOOP: 1 furniture type (food_counter)
   72: '920:706218cb', // WHAT YOU WEAR AND HOLD: a shape bump (Player.equipped), no new repair ids (basic_sword is gear: repair never drops gear)
   73: '921:da5249ee', // + OWN WORLDS: 1 block (world_lock), no seed; and GameState.worlds
+  74: '921:da5249ee', // LEARNING RECIPES: a shape bump (Player.recipes, TavernState.renownSteps); 25 new bag ids, which repair never drops
 };
 /** Bumps for a changed GameState shape only: these repeat the id list of the version before them. */
-const SHAPE_ONLY = [70, 72];
+const SHAPE_ONLY = [70, 72, 74];
 
 describe('old client guard', () => {
   it('the ids save repair keeps are pinned for this SAVE_VERSION (a new id needs a bump)', () => {

@@ -2,6 +2,7 @@
 // come from). Pure: when NOTHING can be served and nothing is brewing or cooking, ONE plain line (at most 8 words) names the real missing
 // thing and where it comes from: "Out of turnips: grow more on your land". Reads guideStock.ts (mugs, canBrew, canCook) plus the stash and
 // the running batches. Null = something can be served (or is on its way): no line.
+import { knowsRecipe } from './recipeKnown.ts';
 import { DRINK_TYPES, FOOD_TYPES, CROP_TYPES, isFoodId } from './materials.ts';
 import { guideStock } from './guideStock.ts';
 import type { TavernState } from './tavern.ts';
@@ -38,8 +39,8 @@ const CROP_IDS: ReadonlySet<string> = new Set(CROP_TYPES.filter((c) => c.seedPri
 /** The plain COMMON recipes made only of buyable crops (fresh drinks without an event, then dishes), in data order: root ale and roasted
  * turnip first, so a newcomer hears about the crops they already know. */
 function cropRecipes(): Partial<Record<MaterialId, number>>[] {
-  const drinks = DRINK_TYPES.filter((d) => d.event === undefined && d.baseId === undefined && d.rank === 'common').map((d) => d.inputs as Partial<Record<MaterialId, number>>);
-  const dishes = FOOD_TYPES.filter((f) => f.rank === 'common').map((f) => f.inputs);
+  const drinks = DRINK_TYPES.filter((d) => d.event === undefined && d.baseId === undefined && d.rank === 'common' && knowsRecipe(undefined, d.id)).map((d) => d.inputs as Partial<Record<MaterialId, number>>);
+  const dishes = FOOD_TYPES.filter((f) => f.rank === 'common' && knowsRecipe(undefined, f.id)).map((f) => f.inputs);
   return [...drinks, ...dishes].filter((inputs) => {
     const ids = Object.keys(inputs);
     return ids.length > 0 && ids.every((id) => CROP_IDS.has(id));
@@ -77,7 +78,7 @@ export interface SupplyGoal {
 export function supplyGoal(materials: Partial<Record<MaterialId, number>>, landOpen: boolean): SupplyGoal | null {
   let best: { short: number; gaps: MaterialId[]; drink: (typeof DRINK_TYPES)[number] } | null = null;
   for (const d of DRINK_TYPES) {
-    if (d.event !== undefined || d.baseId !== undefined || d.rank !== 'common') continue;
+    if (d.event !== undefined || d.baseId !== undefined || d.rank !== 'common' || !knowsRecipe(undefined, d.id)) continue;
     const inputs = Object.entries(d.inputs) as [MaterialId, number][];
     if (inputs.length === 0 || !inputs.every(([id]) => CROP_IDS.has(id))) continue;
     let short = 0;

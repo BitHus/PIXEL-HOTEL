@@ -5,8 +5,7 @@ import {
   BEACH_FINDS, BEACH_OFFERS, BEACH_PIER_KIT, BEACH_WEEKLY_OFFERS, BEACH_TIDE_MS, REALM_POUR_REACH, BLOCK_TYPES, CATCH_TYPES, CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, FORGE, GEAR_PIECES, LOOT_TABLES, MINE_BLOCKS, MINE_CRITTER_DROP_CHANCE, MINE_CRITTER_FINDS, PACK_TYPES,
   CLOTHING, CLOTHING_SETS, PICK_UPGRADES, RECIPES, ROD_UPGRADES, SPECIAL_RECIPES, SPLICE_SEEDS, TAILOR_GOODS, axeEffect, blockPrice, catalogPrice, catalogTypes, getClothing, getFurnitureType,
   getGear, getMaterialType, isMaterialId, isRoofBlock, packOdds, pairKey, pickaxeEffect, rankOf, shovelEffect,
-  type ClothingSlot, type GearPiece, type Rank, type WateringCanType,
-} from '@pixel-hotel/shared';
+  type ClothingSlot, type GearPiece, type Rank, type WateringCanType, knowsRecipe } from '@pixel-hotel/shared';
 import { moneyText } from './moneyWord.ts';
 import { starterTool } from './starterTools.ts';
 
@@ -107,8 +106,8 @@ export function buildItemLinks(): Index {
   // Workshop: furniture, floors and walls.
   for (const r of RECIPES) make(r.makes, r.station === 'carpentry' ? 'Carpentry' : 'Workshop', r.inputs);
   // Tavern: the stove cooks dishes, the barrel brews drinks.
-  for (const f of FIXED_FOOD_TYPES) make(f.id, 'Stove', f.inputs);
-  for (const d of DRINK_TYPES) make(d.id, 'Brewing barrel', d.inputs);
+  for (const f of FIXED_FOOD_TYPES) if (knowsRecipe(undefined, f.id)) make(f.id, 'Stove', f.inputs);
+  for (const d of DRINK_TYPES) if (knowsRecipe(undefined, d.id)) make(d.id, 'Brewing barrel', d.inputs);
   // Forge: ore to bars, bars to gear.
   for (const s of FORGE.smelting) make(s.bar, 'Forge', { [s.ore]: FORGE.orePerBar });
   for (const p of GEAR_PIECES) {

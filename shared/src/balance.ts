@@ -3,6 +3,9 @@
 // tools/simulate-economy.ts (the printed tables) and by balance.test.ts (which fails when a loop reopens).
 // The ACTIVITY rates (how often a player does a thing per hour) are ASSUMPTIONS, written here in one place.
 
+import { createNewPlayer } from './newPlayer.ts';
+import { knowsRecipe, START_RECIPES, type RecipeKnower } from './recipeKnown.ts';
+import { chooseRecipe, claimRenownSteps, learnDue } from './recipes.ts';
 import { rampGroupMax, rampGuestLimit, rampIntervalBase } from './guestRamp.ts';
 import {
   BALANCE_TARGETS,
@@ -617,13 +620,34 @@ export function dishesPerBatch(prepBonus: number, batch = STOVE_BATCH_MAX): numb
 /** SG3b: the drinks and dishes a plain farm can make every day (no splice-only crop in them); the tavern hours use these, the splice-crop ones are an optional extra reached by splicing (their loops are tested over ALL recipes). */
 const PLAIN_INPUTS = (inputs: Partial<Record<string, number>>): boolean => Object.keys(inputs).every((id) => !CROP_TYPES.some((c) => c.id === id && c.spliceOnly));
 // EV3-1: event-only recipes (drinks.json `event`) are not part of an everyday hour.
-const PLAIN_DRINKS = DRINK_TYPES.filter((d) => d.event === undefined && PLAIN_INPUTS(d.inputs));
-const PLAIN_DISHES = FOOD_TYPES.filter((f) => PLAIN_INPUTS(f.inputs));
+// LEARNING RECIPES: only the recipes `known` holds (none given = every recipe the game has right now, recipeKnown.ts).
+const plainDrinks = (known?: RecipeKnower) => DRINK_TYPES.filter((d) => d.event === undefined && PLAIN_INPUTS(d.inputs) && knowsRecipe(known, d.id));
+const plainDishes = (known?: RecipeKnower) => FOOD_TYPES.filter((f) => PLAIN_INPUTS(f.inputs) && knowsRecipe(known, f.id));
+
+/** LEARNING RECIPES: the moments the partial menu is measured, with the renown reached by then and the crops grown (ASSUMPTION: a calm first evening). */
+export const LEARNING_MOMENTS: readonly { min: number; renown: number; found: readonly string[] }[] = [
+  { min: 30, renown: 150, found: ['turnip', 'potato', 'carrot'] },
+  { min: 60, renown: 410, found: ['turnip', 'potato', 'carrot', 'barley', 'cabbage', 'leek', 'pebble_perch'] },
+  { min: 120, renown: 960, found: ['turnip', 'potato', 'carrot', 'barley', 'cabbage', 'leek', 'onion', 'beet', 'pumpkin', 'pebble_perch', 'mudfin', 'hop_cone'] },
+];
+
+/** The recipes such a player knows (the real rules: claim the steps, take the `pick`th page of each offer). For tests with the recipe switch on. */
+export function knownAfter(moment: (typeof LEARNING_MOMENTS)[number], pick = 0): string[] {
+  const base = createNewPlayer(undefined, 0);
+  const seen = Object.fromEntries(moment.found.map((id) => [id, { count: 1, firstSeenAt: 0 }]));
+  let s = learnDue({ ...base, player: { ...base.player, recipes: [...START_RECIPES], seen: { ...base.player.seen, ...seen } }, tavern: { ...base.tavern, renown: moment.renown } });
+  for (let c = claimRenownSteps(s); c; c = claimRenownSteps(s)) {
+    s = c.state;
+    if (!c.offer) break;
+    s = chooseRecipe(s, c.offer.pages[pick % c.offer.pages.length]!)!;
+  }
+  return s.player.recipes;
+}
 
 /** Drinks poured per hour at full attention (step T1): the drinks among the things sold. A pour is one mug off a tap. */
 export function poursPerHour(stage: Stage): number {
   const t = tavernSetup(stage);
-  const drinks = stage === 'new' ? DRINK_TYPES.filter((d) => d.id === TAVERN_START_DRINK) : PLAIN_DRINKS;
+  const drinks = stage === 'new' ? DRINK_TYPES.filter((d) => d.id === TAVERN_START_DRINK) : plainDrinks();
   const mugs = (drinks.reduce((a, d) => a + mugsPerHour(d.id), 0) / drinks.length) * t.barrels;
   const sold = guestGoldPerHour(stage).sold;
   return sold * (mugs / (mugs + t.dishesPerHour));
@@ -648,15 +672,15 @@ export function cravingExtraPerSale(prices: readonly number[]): number {
  * What the tavern earns per hour at FULL attention: the smaller of the guests who come, the seats and the supply, at the average drink and dish.
  * K1: every sale also pays the HOUSE BONUS for a typical raw bonus of the stage (HOUSE_BONUS_ASSUMED; the gates also run HOUSE_BONUS_BEST).
  */
-export function guestGoldPerHour(stage: Stage, prepBonus = 0, barShare = 0, houseRaw: number = HOUSE_BONUS_ASSUMED[stage], cravedShare: number = CRAVING_SALE_SHARE_ASSUMED, arrivalMult = 1, appealPlus = 0): { gold: number; sold: number; limit: 'guests' | 'seats' | 'supply' } {
+export function guestGoldPerHour(stage: Stage, prepBonus = 0, barShare = 0, houseRaw: number = HOUSE_BONUS_ASSUMED[stage], cravedShare: number = CRAVING_SALE_SHARE_ASSUMED, arrivalMult = 1, appealPlus = 0, known?: RecipeKnower): { gold: number; sold: number; limit: 'guests' | 'seats' | 'supply' } {
   // WG8b / C5: `appealPlus` = extra appeal on top of the stage's assumed appeal (a garden view, filled showcase pieces) for the share gates.
   const base0 = tavernSetup(stage);
   const base = { ...base0, appeal: Math.min(100, base0.appeal + appealPlus) };
   // Prep tables (step T1) add dishes to every batch: the batches stay the same, so dishes per hour grow by (batch + bonus) / batch.
   const t = { ...base, dishesPerHour: base.dishesPerHour * dishesPerBatch(prepBonus) / STOVE_BATCH_MAX };
   // The new game brews root ale and roasts turnips; later players brew every drink and cook every dish.
-  const drinks = stage === 'new' ? DRINK_TYPES.filter((d) => d.id === TAVERN_START_DRINK) : PLAIN_DRINKS;
-  const dishes = stage === 'new' ? FOOD_TYPES.filter((f) => f.id === 'roasted_turnip') : PLAIN_DISHES;
+  const drinks = stage === 'new' ? DRINK_TYPES.filter((d) => d.id === TAVERN_START_DRINK) : plainDrinks(known);
+  const dishes = stage === 'new' ? FOOD_TYPES.filter((f) => f.id === 'roasted_turnip') : plainDishes(known);
   const mugs = (drinks.reduce((a, d) => a + mugsPerHour(d.id), 0) / drinks.length) * t.barrels;
   const mugPrice = drinks.reduce((a, d) => a + drinkGold(d.id), 0) / drinks.length;
   const dishPrice = dishes.reduce((a, f) => a + f.baseValue, 0) / dishes.length;
@@ -799,7 +823,7 @@ export function commissionWorstShare(stage: Stage, houseRaw: number = HOUSE_BONU
 export const HAPPY_SHARE = 0.8;
 export function tavernTipGemsPerHour(stage: Stage): number {
   const t = guestGoldPerHour(stage);
-  const drinks = stage === 'new' ? DRINK_TYPES.filter((d) => d.id === TAVERN_START_DRINK) : PLAIN_DRINKS;
+  const drinks = stage === 'new' ? DRINK_TYPES.filter((d) => d.id === TAVERN_START_DRINK) : plainDrinks();
   const avg = drinks.reduce((a, d) => a + tavernTipGems(d.rank), 0) / drinks.length;
   return t.sold * HAPPY_SHARE * avg * TAVERN_ATTENTION_BY_STAGE[stage];
 }

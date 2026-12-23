@@ -2,6 +2,7 @@
 // LocalGameAPI (steps 2-9) runs the shared rules in the browser; RemoteGameAPI (step 10) talks to the server.
 // Methods are added in later steps as they are needed.
 
+import type { PotResult, RecipeBookView, StepsClaimed } from './recipes.ts';
 import type { QuestBoard } from './questBoard.ts';
 import type { SurveyBoard } from './realm/surveyor.ts';
 import type { PondCharm, PondRenownGain } from './realm/pondCharm.ts';
@@ -696,6 +697,18 @@ export interface GameAPI extends RealmGameAPI {
   giveEveningWish(which?: EveningWhich): Promise<EveningGift | { refused: EveningRefusal }>;
   /** K1 slice 6: the cravings chalkboard: this week and the next two (shown from renown rank 2; open = the pay counts). */
   getCravings(): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }>;
+  /** LEARNING RECIPES (recipes.ts, switch RECIPES_ENABLED): the recipe book: what is known, new pages, the pages on the table, what to look for. */
+  getRecipes(): Promise<RecipeBookView>;
+  /** Collects the renown steps reached (the gifts of the ranks stay claimRank), up to a choice of pages. Null = nothing to collect. */
+  claimRenownSteps(): Promise<Omit<StepsClaimed, 'state'> | null>;
+  /** Takes one of the pages on the table. False = refused. */
+  chooseRecipe(id: string): Promise<boolean>;
+  /** Two or three things from the bag in the trial pot (they stay in the bag). Null = no pot yet, or not in the bag. */
+  tryPot(items: readonly string[]): Promise<PotResult | null>;
+  /** Buys a page from Morwen (gems, ledger 'recipe'). False = refused. */
+  buyRecipe(id: string): Promise<boolean>;
+  /** The card with the new pages was shown. */
+  seeRecipeNews(): Promise<void>;
   /** D-TR7 + EE6: the tavern calendar wall (CALENDAR_WEEKS weeks of cravings + festivals), last week's round-up line and what this week holds (thisWeek.ts); read only. */
   getTavernCalendar(): Promise<{ weeks: CalendarWeek[]; roundUp: WeeklyRoundUp; things: WeekThing[] }>;
   /** D-TR4 WIPE-DOWN: wipes the crumbs at seat `key` (the seat is fresh: +renown for its next guest). False = no crumbs there or not in the tavern. */

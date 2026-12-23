@@ -32,9 +32,9 @@ export interface VisitorEvent {
  */
 export function arriveSpecials(s: GameState, w: TavernWorld, group: Guest[], picks: readonly TavernSeat[] | null, comfortOf: (seat: TavernSeat) => number, at: number): GameState {
   if ((w.visitors ?? VISITORS_ENABLED) && group.length === 1 && picks?.[0] && group[0] && w.playerHere) {
-    const t = refreshNotable(s.tavern, s.player.seen, at);
+    const t = refreshNotable(s.tavern, s.player.seen, at, s.player);
     if (t !== s.tavern) s = { ...s, tavern: t };
-    const pick = pickVisitor(s.tavern, s.player.seen, at, menuOffers(s, s.tavern.guests).map((o) => o.id), { stockedPond: hasStockedPond(s.realm) });
+    const pick = pickVisitor(s.tavern, s.player.seen, at, menuOffers(s, s.tavern.guests).map((o) => o.id), { stockedPond: hasStockedPond(s.realm), who: s.player });
     if (pick) {
       const r = arriveVisitor(s.tavern, group[0], pick, comfortOf(picks[0]), at);
       s = { ...s, tavern: r.tavern };

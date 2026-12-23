@@ -1,6 +1,7 @@
 // THE COUNTER SLATE (tavern comforts, 23 Dec): what every empty tap and plate slot needs next. Pure: it reads the taps, the stash, the
 // machines and the bag; nothing is stored and no rule changes. A slot that ran dry asks for what it held; a slot that never held anything
 // gets the best idea: what a guest waits for, what lies in the bag, what is on the fire, what can be made, else the recipe that lacks least.
+import { knowsRecipe } from './recipeKnown.ts';
 import type { TavernView } from './api.ts';
 import { brewCards } from './brewing.ts';
 import { canCookWith } from './cooking.ts';
@@ -87,7 +88,7 @@ export function slotNeeds(view: SlotNeedView, pieces: SlotPieces, bag: Bag, now:
     const inBag = (Object.keys(bag) as MaterialId[]).filter((id) => (bag[id] ?? 0) > 0);
     const ids: (FoodId | DrinkId)[] = kind === 'tap'
       ? [...brewCards(left, eventOpen).map((c) => c.id), ...inBag.filter(isDrinkId)]
-      : [...FOOD_TYPES.filter((f) => (bag[f.id] ?? 0) > 0 || (!slotShadowed(f.id) && (!slotOfDish(f.id) || canCookWith(left, f)))).map((f) => f.id)];
+      : [...FOOD_TYPES.filter((f) => (bag[f.id] ?? 0) > 0 || (knowsRecipe(undefined, f.id) && !slotShadowed(f.id) && (!slotOfDish(f.id) || canCookWith(left, f)))).map((f) => f.id)];
     const score = (id: FoodId | DrinkId): number => {
       const n = look(id);
       const short = n.lacks.reduce((sum, l) => sum + l.count * FAR[getMaterialType(l.id).rank], 0);

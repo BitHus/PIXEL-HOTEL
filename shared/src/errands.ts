@@ -5,6 +5,7 @@
 // TK2 (ROADMAP NEXT 10): 20 askers; an errand with `needs` (a staged place) is only offered once staged discovery opened that place, so a
 // save is only asked for things it can really get now (errands.json sources, tested). Reward size per errand unchanged.
 
+import { knowsRecipe, type RecipeKnower } from './recipeKnown.ts';
 import data from '../data/errands.json';
 import { carnivalTicketsForErrand } from './carnival.ts';
 import { CARNIVAL_ENABLED, ERRAND_TICKET_HANDINS_MAX } from './config.ts';
@@ -54,13 +55,13 @@ export function errandAskable(e: Errand, open: readonly StageId[]): boolean {
 }
 
 /** Today's asker: the rotation starts at the day index and skips errands already done or whose place is not open yet (`open` = the
- * staged places open, staging.ts unlocked; default all); null when none is left. */
-export function errandOffer(seen: SeenMap, at: number, open: readonly StageId[] = STAGE_IDS): Errand | null {
+ * staged places open, staging.ts unlocked; default all) or who asks for something `who` cannot make; null when none is left. */
+export function errandOffer(seen: SeenMap, at: number, open: readonly StageId[] = STAGE_IDS, who?: RecipeKnower): Errand | null {
   const n = ERRANDS.length;
   const start = ((dayOf(at) % n) + n) % n;
   for (let i = 0; i < n; i++) {
     const e = ERRANDS[(start + i) % n]!;
-    if (!errandDone(seen, e.id) && errandAskable(e, open)) return e;
+    if (!errandDone(seen, e.id) && errandAskable(e, open) && Object.keys(e.ask).every((id) => knowsRecipe(who, id))) return e;
   }
   return null;
 }
@@ -116,7 +117,7 @@ export interface ErrandView {
 }
 
 export function errandView(state: GameState, at: number, open: readonly StageId[] = STAGE_IDS): ErrandView | null {
-  const e = errandOffer(state.player.seen, at, open);
+  const e = errandOffer(state.player.seen, at, open, state.player);
   if (!e) return null;
   return {
     id: e.id,

@@ -7,6 +7,7 @@
 
 import { newRealm, realmSeedFrom } from './realm/state.ts';
 import { emptyWorlds } from './realm/worldState.ts';
+import { newPlayerRecipes } from './recipeKnown.ts';
 import { addSeen } from './seen.ts';
 import { FARM_START_SOIL, SOIL_STYLE,
   HOTBAR_SLOTS,
@@ -205,6 +206,7 @@ export function createNewPlayer(config: NewPlayerConfig = DEFAULT_NEW_PLAYER, at
       bookRewards: [],
       splicesFound: [],
       packsOpened: {},
+      recipes: newPlayerRecipes(),
       pet: null,
       // STAGED DISCOVERY (staging.ts): a new save shows the tavern + square first; older saves (no field) keep everything open.
       staged: true,

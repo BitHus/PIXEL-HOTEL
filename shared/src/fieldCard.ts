@@ -4,6 +4,7 @@
 //   companion rows of farmCompanions.ts, watering.ts ONLY while watering is switched on). No spoilers: a new mix never names its result.
 // - pouchSeeds() / notePouchSeed(): the last seeds you used that you still own (then the rest by count), for the pouch chip.
 // No clock, no rng: `now` is passed in.
+import { knowsRecipe } from './recipeKnown.ts';
 import { SEED_POUCH_SLOTS } from './config.ts';
 import { companionLine } from './farmCompanions.ts';
 import { growthStage, readyInMs, type PlantStage } from './farm.ts';
@@ -115,10 +116,11 @@ function simplest<T extends { inputs: Partial<Record<string, number>> }>(list: r
 export function fieldUseLine(seed: SeedId, craved: readonly string[] = []): string | null {
   const crop = cropOf(seed);
   if (!crop) return null;
-  const drinks = DRINK_TYPES.filter((d) => !d.event && d.tier === undefined);
-  const want = [...drinks, ...FIXED_FOOD_TYPES].find((r) => craved.includes(r.id) && (r.inputs as Partial<Record<string, number>>)[crop]);
+  const drinks = DRINK_TYPES.filter((d) => !d.event && d.tier === undefined && knowsRecipe(undefined, d.id));
+  const dishes = FIXED_FOOD_TYPES.filter((f) => knowsRecipe(undefined, f.id));
+  const want = [...drinks, ...dishes].find((r) => craved.includes(r.id) && (r.inputs as Partial<Record<string, number>>)[crop]);
   if (want) return `Guests crave ${want.name} this week.`;
-  const names = [simplest(drinks, crop), simplest(FIXED_FOOD_TYPES, crop)].filter((r) => r !== undefined).map((r) => r.name);
+  const names = [simplest(drinks, crop), simplest(dishes, crop)].filter((r) => r !== undefined).map((r) => r.name);
   return names.length > 0 ? `For the tavern: ${names.join(', ')}.` : null;
 }
 

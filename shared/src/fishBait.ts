@@ -6,6 +6,7 @@
 // (BAIT_FAMILY), so the player never picks "River: turnip" vs "Pond: turnip"; the tray shows the dish and the fish it brings.
 // OWNER OPEN: which dish lures which family (the map below); no ranked number changed.
 
+import { knowsRecipe } from './recipeKnown.ts';
 import { FISH_TYPES, type CatchType, type FishFamily } from './fish.ts';
 import { FOOD_TYPES } from './cooking.ts';
 import { RANKS } from './ranks.ts';
@@ -52,5 +53,5 @@ export function baitFitsRanks(family: FishFamily, ranks: readonly Rank[]): boole
 
 /** The dishes that can be bait for a family. */
 export function baitDishes(family: FishFamily): string[] {
-  return FOOD_TYPES.filter((f) => baitOk(f.id, family)).map((f) => f.id);
+  return FOOD_TYPES.filter((f) => knowsRecipe(undefined, f.id) && baitOk(f.id, family)).map((f) => f.id);
 }

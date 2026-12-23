@@ -6,6 +6,7 @@
 // - haulValue: the whole bag "worth about N cooked or forged": ore as its share of a bar, a crop as its best share of a dish or a brew,
 //   everything else its baseValue, furniture its baseValue, plus the bag's gold and gems.
 
+import { knowsRecipe } from './recipeKnown.ts';
 import { RECIPES } from './crafting.ts';
 import { LOOT_TABLES } from './dungeon/loot.ts';
 import type { RunBag } from './dungeon/run.ts';
@@ -140,13 +141,13 @@ export function itemWorth(id: MaterialId): number {
   if (smelt && isMaterialId(smelt.bar)) best = Math.max(best, getMaterialType(smelt.bar).baseValue / FORGE.orePerBar);
   for (const f of FOOD_TYPES) {
     const n = f.inputs[id];
-    if (!n) continue;
+    if (!n || !knowsRecipe(undefined, f.id)) continue;
     const total = Object.values(f.inputs).reduce((a, b) => a + (b ?? 0), 0);
     best = Math.max(best, (f.baseValue * n) / total);
   }
   for (const d of DRINK_TYPES) {
     const n = d.inputs[id];
-    if (!n) continue;
+    if (!n || !knowsRecipe(undefined, d.id)) continue;
     const total = Object.values(d.inputs).reduce((a, b) => a + (b ?? 0), 0);
     best = Math.max(best, (d.baseValue * d.mugs * n) / total);
   }
