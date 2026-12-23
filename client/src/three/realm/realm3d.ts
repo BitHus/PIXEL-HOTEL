@@ -19,6 +19,7 @@ import {
   nearLava,
   parseRealmKey,
   protectedPlot,
+  shaftShown,
   REALM_CHUNK,
   REALM_GEN_PLATE,
   type ProtectedPlotName,
@@ -126,7 +127,7 @@ import { createRealmArrival3d } from './realmArrival3d.ts';
 import { arrivalSpot } from './realmArrivalPlan.ts';
 import { guideLandStep } from '../game/guideLand.ts';
 import { createLandMark3d } from './guideMark3d.ts';
-import { groundY } from './tavernFrontPlan.ts';
+import { groundY } from './gardenGatePlan.ts';
 import { isPunchMarkStep, LAND_MARK, type LandMark, landMarkSeed, landMarkStep, pickLandMark } from './guideMarkPlan.ts';
 import { createRealmFinds3d } from './realmFinds3d.ts';
 import { createWildFinds3d } from './wildFinds3d.ts';
@@ -155,7 +156,7 @@ import { portalStep, sameTerrain } from './realmPortal.ts';
 import { gridOf, syncChunks } from './realmSync.ts';
 import { RealmWalker } from './realmWalker.ts';
 import { shallowCoverOnly } from './landXray.ts';
-import { createTavernFront, type TavernFront } from './tavernFront3d.ts';
+import { createGardenGate, type GardenGate } from './gardenGate3d.ts';
 import { createMidwinterLanterns3d } from './midwinterLanterns3d.ts';
 import { createSnowfall3d } from './snowfall3d.ts';
 import { readEffects } from '../core/particles3d.ts';
@@ -168,7 +169,8 @@ import { createPondFish3d, type PondFish3d } from './pondFish3d.ts';
 import { BUCKET_TOOL, createRealmWater3d, WATER_REFUSALS } from './realmWater3d.ts';
 import { gaugeCast } from './gaugeCast.ts';
 import { CAN_TOOL, createRealmWatering3d } from './realmWatering3d.ts';
-import { frontPlan, type FrontPlan } from './tavernFrontPlan.ts';
+import { gatePlan, type GatePlan } from './gardenGatePlan.ts';
+import { pickWay } from './landWays.ts';
 import { setupBlockUndo3d } from '../game/blockUndo3d.ts';
 import { lifeFlags } from '../../api/lifeFlags.ts';
 import { createRainfall3d } from './rainfall3d.ts';
@@ -215,7 +217,7 @@ export const REALM_REFUSALS: Partial<Record<string, string>> = {
   nothing_happens: 'Nothing happens. Both seeds are safe in your bag.',
   already_spliced: 'This plant already holds two seeds.',
   ripe: 'It is ripe: punch it to harvest.',
-  protected: 'That is your tavern - build around it',
+  protected: 'Keep this spot free - build around it',
   cooldown: '',
   // WG1/WG2 trees
   tree: 'A tree stands there.',
@@ -230,9 +232,9 @@ export const REALM_REFUSALS: Partial<Record<string, string>> = {
 
 /** The 'protected' refusal by the plot it hits (shared protectedPlot). */
 export const PROTECTED_TEXT: Record<ProtectedPlotName, string> = {
-  tavern: 'That is your tavern - build around it',
+  tavern: 'Keep the ground behind the gate free - build around it',
   pond: 'The pond is yours to fish, not to build on',
-  shaft: 'The shaft house stands here',
+  shaft: 'Keep the way down free - build around it',
   wilds: 'The wilds stay wild - build on your own land',
 };
 
@@ -266,8 +268,8 @@ export interface Realm3dHooks {
   portal?(): boolean;
   /** The avatar walked into that door. */
   portalUsed?(crop?: CropId): void;
-  /** W7: the shaft house on the shaft plot (one-world mode; its doors start the mine and the crypt). */
-  shaftHouse?: import('./shaftHouse3d.ts').ShaftHouseSlot;
+  /** The way down on the shaft plot: the mine mouth and the crypt steps (wayDown3d.ts). */
+  wayDown?: import('./wayDown3d.ts').WayDownSlot;
   /** W6 POND: the lakeside module (rooms3d); its pond hook fishes the realm pond. */
   lake?: Lake3d;
   /** WG3 SEAMLESS DOOR: the room camera's zoom; entering by the tavern door keeps it (same framing both sides). */
@@ -518,7 +520,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     active: () => active,
     grid: () => (active ? grid : null), // BIG-LAND-4 (19 Dec): placed finds draw as their models
   });
-  // LW5 ARRIVAL: once-only glide to the doorstep, birds off the roof, the signpost, the first-day guide glint (?life=1; realmArrival3d.ts).
+  // LW5 ARRIVAL: once-only glide to the doorstep, birds off the fence, the signpost, the first-day guide glint (?life=1; realmArrival3d.ts).
   const arrival = createRealmArrival3d({ parent: scene, ui: h.ui, toast, toScreen: (p) => cam.toScreen(p), now: () => apiNow() });
   // LW8 LANDMARKS: dressing over the stamps, found markers, the tap card (?life=1; realmLandmarks3d.ts follows the land by itself).
   const landmarks = createRealmLandmarks3d({ api, realm: () => realm, parent: scene, ui: h.ui, toScreen: (p) => cam.toScreen(p), grid: () => (active ? grid : null) });
@@ -620,15 +622,15 @@ export function setupRealm3d(h: Realm3dHooks) {
   /** The feet last frame: the realm is 'walking' (footsteps) while they move. */
   const lastFeet = { x: 0, y: 0, z: 0 };
   let walkingNow = false;
-  let portal: { cell: RealmCell; front: TavernFront; plan: FrontPlan; armed: boolean } | null = null;
-  /** BIG-MINE-1: the shaft house stands without the tavern front too (set on enter, by staging). */
-  let shaftLand = false;
-  /** T15D-2: the ray test of a tap against the tavern front. */
-  const frontRay = new THREE.Raycaster();
+  let portal: { cell: RealmCell; gate: GardenGate; plan: GatePlan; armed: boolean } | null = null;
+  /** Does the way down (mine mouth, crypt steps) show on this land now? BIG-MINE-1: on a new land once the crypt or the mine is open. */
+  const wayDownShown = (): boolean => !!h.wayDown && !!grid && shaftShown(grid.gen, stageOpen);
+  /** T15D-2: the way (gate, mine mouth, crypt steps) the last tap's ray met. */
+  let wayHit: RealmCell | null = null;
   function clearPortal(): void {
     if (portal) {
-      scene.remove(portal.front.group);
-      portal.front.dispose();
+      scene.remove(portal.gate.group);
+      portal.gate.dispose();
     }
     portal = null;
   }
@@ -796,7 +798,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     return out;
   }
 
-  /** ST3-2: the season cover on the land, its roofs and the tavern front (they share the chunk uniforms); plain = 0 snow, tint 1. */
+  /** ST3-2: the season cover on the land, its roofs and entrances (they share the chunk uniforms); plain = 0 snow, tint 1. */
   function applySeason(): void {
     // Falling snow: only with a season look, Effects Full and motion not reduced (one Points object).
     snow.setOn(!!season && readEffects() === 'full' && !prefersReducedMotion());
@@ -847,7 +849,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       const k = 1 - WET_DARKEN * look.wet;
       chunks.cut.uTint.value.set(baseTint[0] * k, baseTint[1] * k, baseTint[2] * k);
     }
-    portal?.front.setGlow(look.glow);
+    portal?.gate.setGlow(look.glow);
     setLanternGlow(look.dark);
     wayLamp.setDark(look.dark);
     if (chunks) chunks.cut.uWarm.value = 0.46 * look.dark;
@@ -1001,17 +1003,13 @@ export function setupRealm3d(h: Realm3dHooks) {
     clearPortal();
     let body = v.body;
     let stand = { x: Math.floor(v.body.x), y: v.body.y, z: Math.floor(v.body.z) };
-    // ONE WORLD (W2): the tavern front stands on its plot and its lit door leads back; coming out of the door you stand on the doorstep, looking away from the front.
+    // ONE WORLD (W2): the garden gate on the tavern plot leads back; coming out you stand on the doorstep, looking away from it.
     let faceYaw: number | null = null;
-    // BIG-MINE-1: every land's shaft plot (protected and flattened, gen 1 and gen 2) gets the shaft house once the crypt or the mine is staged
-    // open, also without the one-world trial (it used to stand only with the tavern front), so new players (gen 2, garden door) find both
-    // doors on their own land (shaftHouse3d.ts; the Travel map pins stay).
-    shaftLand = stageOpen('crypt') || stageOpen('mine');
-    if (h.portal?.() && grid && grid.gen !== 2 && chunks) {
-      const plan = frontPlan(grid);
-      const front = createTavernFront(grid, plan, tavernName, chunks.cut);
-      scene.add(front.group);
-      portal = { cell: plan.door, front, plan, armed: true };
+    const plan = h.portal?.() && grid ? gatePlan(grid) : null;
+    if (plan && grid && chunks) {
+      const gate = createGardenGate(plan, tavernName, chunks.cut);
+      scene.add(gate.group);
+      portal = { cell: plan.door, gate, plan, armed: true };
       const ds = plan.doorstep;
       if (standable(grid, ds.x, ds.y, ds.z)) {
         stand = { ...ds };
@@ -1028,7 +1026,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     }
     cam.setSize(innerWidth, innerHeight);
     cam.jumpTo(new THREE.Vector3(body.x, body.y + 0.8, body.z));
-    // LW5: first visit = the arrival shot. F7a: without a tavern front (Worlds mode, ?life=1 alone) it plays at the arrival cell.
+    // LW5: first visit = the arrival shot. F7a: without a garden gate (Worlds mode, ?life=1 alone) it plays at the arrival cell.
     if (grid && grid.gen !== 2) arrival.enter(grid, arrivalSpot(portal?.plan ?? null, stand), prefersReducedMotion());
     arrivalZoom = arrival.gliding ? cam.camera.zoom : null;
     if (grid && lifeFlags().life) {
@@ -1638,15 +1636,17 @@ export function setupRealm3d(h: Realm3dHooks) {
         if (r && walker) walker.follow(r.path);
       });
     },
-    // T15D-2: a tap on the tavern front (the door picture, a wall, the roof) walks onto its door cell, where the door fires (portalStep).
-    frontHit: (ray) => {
-      if (!portal) return null;
-      frontRay.ray.copy(ray);
-      return frontRay.intersectObject(portal.front.group, true)[0]?.distance ?? null;
+    // T15D-2: a tap on the garden gate, the mine mouth or the crypt steps walks onto its stand cell, where it fires (portalStep).
+    wayHit: (ray) => {
+      const hit = pickWay(ray, [...(portal?.gate.picks ?? []), ...(h.wayDown?.picks ?? [])]);
+      wayHit = hit?.cell ?? null;
+      return hit?.dist ?? null;
     },
-    frontTap: () => {
-      const door = portal?.cell;
+    wayTap: () => {
+      const door = wayHit;
       if (!door) return;
+      if (portal && door === portal.cell) portal.armed = true;
+      else h.wayDown?.aim(door);
       pierTrail.cancelReturn();
       actionIntent++;
       void api.realmWalk(door).then((r) => {
@@ -1736,6 +1736,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     scene,
     camera: () => cam.camera,
     grid: () => grid,
+    shaft: wayDownShown,
     fx: () => fx,
     tool: () => input.tool,
     fishing: () => h.lake?.pond.fishing ?? false,
@@ -2005,10 +2006,9 @@ export function setupRealm3d(h: Realm3dHooks) {
       if (portal) {
         const st = portalStep(portal.armed, feet, portal.cell, !walker.walking); // DOOR INTENT: a tap-walk passing the door never goes
         portal.armed = st.armed;
-        portal.front.update(feet, dt);
         if (st.fire) h.portalUsed?.();
       }
-      h.shaftHouse?.sync((portal || shaftLand) && grid.gen !== REALM_GEN_PLATE ? { scene, grid, cut: chunks.cut, feet, dt, walking: walker.walking } : null); // a plate has no shaft house
+      if (h.wayDown?.sync(wayDownShown() ? { scene, grid, cut: chunks.cut, feet, walking: walker.walking } : null)) trees.solids(); // it came, went or moved
       const fc = walker.cell;
       // C3 SONG BLOCK: a step (or a landing) onto a song block plays its note.
       const sk = `${fc.x},${fc.y},${fc.z}`;
@@ -2074,9 +2074,9 @@ export function setupRealm3d(h: Realm3dHooks) {
       get cell() {
         return walker?.cell ?? null;
       },
-      /** The tavern front group (ONE WORLD trial): the draw-call check hides it. */
-      get front(): THREE.Group | null {
-        return portal?.front.group ?? null;
+      /** The garden gate's group: the draw-call check hides it. */
+      get gate(): THREE.Group | null {
+        return portal?.gate.group ?? null;
       },
       get portal(): RealmCell | null {
         return portal?.cell ?? null;

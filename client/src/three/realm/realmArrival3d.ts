@@ -1,6 +1,6 @@
 // LW5 ARRIVAL in the realm (3D; docs/PLAN-LIVELY-WORLDS-4DEC.md LW5, carries the ROADMAP I2a arrival line). The FIRST time this device
 // enters the land: a 6 s camera glide from the far landmark to the doorstep (any tap or a step skips it; reduced motion = a still wide
-// shot for 2 s, then a cut), birds lift off the tavern roof when the shot ends (reduced motion: they sit still, no flap), and one arrival
+// shot for 2 s, then a cut), birds lift off the garden fence when the shot ends (reduced motion: they sit still, no flap), and one arrival
 // line. Every visit: a chunky 3-arm SIGNPOST beside the doorstep naming landmarks by direction (a small card shows the words while you
 // stand near it). On the first arrival's UTC day only: a GUIDE GLINT within 10 columns of the door when no daily find lies that close
 // (placeholder until the finds rule forces the first find near the door; a tap walks to the nearest real find). Signpost, birds and
@@ -13,7 +13,7 @@ import type { Toast } from '../../ui/toast.ts';
 import type { Screen } from '../core/input.ts';
 import { hex } from '../kit.ts';
 import { ARRIVAL, ARRIVAL_SEEN_KEY, type ArrivalMemory, type ArrivalSpot, type BirdPose, birdPerches, birdPose, type GlidePose, glideFrom, glidePose, guideGlint, type Pt3, punchEdge, readArrival, type SignArm, signArms, signCardX, signSpot, writeArrival } from './realmArrivalPlan.ts';
-import { groundY } from './tavernFrontPlan.ts';
+import { groundY } from './gardenGatePlan.ts';
 
 /** Instances: signpost (post, cap, 3 arms, 3 tips) + birds x 3 parts + the glint's 2 bars. */
 const CAP = 8 + ARRIVAL.birds * 3 + 2;
@@ -193,8 +193,8 @@ export function createRealmArrival3d(h: RealmArrivalHooks) {
   return {
     group,
     /**
-     * Entering the land: the signpost (gen 2 with a tavern front), and on this device's first visit the arrival shot + birds.
-     * `spot` = the doorstep (realmArrivalPlan.ts arrivalSpot: the tavern front's, or the arrival cell in Worlds mode; null = nothing here). `still` = reduced motion.
+     * Entering the land: the signpost (a land with landmarks and a garden gate), and on this device's first visit the arrival shot + birds.
+     * `spot` = the doorstep (realmArrivalPlan.ts arrivalSpot: the garden gate's, or the arrival cell in Worlds mode; null = nothing here). `still` = reduced motion.
      */
     enter(g: RealmGrid, spot: ArrivalSpot | null, still: boolean): void {
       grid = g;
@@ -219,7 +219,7 @@ export function createRealmArrival3d(h: RealmArrivalHooks) {
         sign = { at, arms };
         setCard(arms);
       }
-      perches = spot.roof ? birdPerches(door, spot.roof.y, spot.roof.z) : [];
+      perches = spot.perch ? birdPerches(door, spot.perch.y, spot.perch.z) : [];
       if (!memory.seen) {
         seen(utcDay(h.now()));
         const to = { x: door.x + 0.5, y: door.y + 0.8, z: door.z + 0.5 };

@@ -164,7 +164,7 @@ export function snowCover(c: readonly [number, number, number], snow: readonly [
   return [0, 1, 2].map((i) => c[i]! + (snow[i]! * SNOW_GAIN - c[i]!) * m) as [number, number, number];
 }
 
-/** `roof` = a roof or wall top (tavern front, shaft house): it takes the full cover whatever its colour. */
+/** `roof` = a roof or wall top (a building of the land): it takes the full cover whatever its colour. */
 /** LOOK 21 DEC point 2 (ground, shader only, no geometry): snow lies in PATCHES (a quarter of the 3-cell patches let the grass show through, the
  * rest has two calm tones by cell), summer grass gets the same two-tone patches, and a trampled path (uPathA / uPathB) runs from the door.
  * The patch hash reads the world column, so it never changes with the camera. `roof` = a roof or wall top: full cover, no patches.

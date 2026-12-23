@@ -1,4 +1,4 @@
-// LOOK 21 DEC point 2: the trampled path on the land. No geometry: two segments (door to the pond, door to the shaft house) go to the ground
+// LOOK 21 DEC point 2: the trampled path on the land. No geometry: two segments (door to the pond, door to the way down) go to the ground
 // shader (realmChunks.ts pathK). Pure plan + one uniform write. Plots with no size (a plate land has an empty pond and shaft) give no segment.
 import { type RealmGrid, type RealmPlot, tavernPlot } from '@pixel-hotel/shared';
 import type { CutUniforms } from './realmChunks.ts';
@@ -7,7 +7,7 @@ export type PathSeg = readonly [number, number, number, number];
 
 const centre = (p: RealmPlot): { x: number; z: number } => ({ x: p.x0 + p.w / 2, z: p.z0 + p.d / 2 });
 
-/** The path segments of a land in world units: from the doorstep to the pond plot and to the shaft house plot (empty plots give none). */
+/** The path segments of a land in world units: from the doorstep to the pond plot and to the shaft plot (empty plots give none). */
 export function landPathSegs(land: { seed: number; size: number; gen?: number }): PathSeg[] {
   const plots = tavernPlot(land);
   const from = { x: plots.door.x + 0.5, z: plots.door.z + 0.5 };

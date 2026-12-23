@@ -2,7 +2,7 @@
 // designed 96 x 96 island. Build order: template + mirror -> island mask (squircle falloff, a sea ring, a noisy coast, optional cove)
 // -> the flat HOMESTEAD pad -> water (a lake of circles, a river from the spring on the highest hill to the sea or the lake) -> terraced
 // hills (template blobs + noise wavelengths 40 and 16; at most +2 within 16 of the door; the pad blends over 5 columns; banks step up
-// from the water; every land step is 1 block) -> sites (shaft house, the GATE at the road's end, one landmark per region, the far lava
+// from the water; every land step is 1 block) -> sites (way down, the GATE at the road's end, one landmark per region, the far lava
 // vent) -> paths 2 wide from the porch to every site (lowest cost, 1-block steps, a plank bridge where one crosses the river) ->
 // regions (meadow + 3 of 5 themes) -> tree SPOTS in groves (entities: shared/src/realm/trees.ts places them), boulders, flowers -> a
 // CHECK pass (every place reachable on foot with 1-block steps, no lava within 16 of the door; else the next detail seed, at most
@@ -296,7 +296,7 @@ function build(seed: number, attempt: number): World2 {
   };
   slopeLimit();
 
-  // 5. SITES: the shaft house, the gate, one landmark per region, the lava vent. Each is flattened to its lowest column.
+  // 5. SITES: the way down, the gate, one landmark per region, the lava vent. Each is flattened to its lowest column.
   const sites: Site[] = [];
   const themes = [...REGION_THEMES];
   const trng = irng(seed ^ 0x7e3e);

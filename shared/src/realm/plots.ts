@@ -1,6 +1,6 @@
 // REALM PLOTS (W1, docs/PLAN-WORLD-BLEND.md 4): the tavern's land is not for the pickaxe. tavernPlot(land) is PURE and COMPUTED from the
 // land's seed and size (nothing stored, no SAVE bump): the tavern footprint just north of the window centre (the doorstep is the centre cell, the
-// spawn), the shaft house plot to the south-east and the pond plot to the west. Every plot keeps clear of the surface lava pool and of the others.
+// spawn), the shaft plot to the south-east and the pond plot to the west. Every plot keeps clear of the surface lava pool and of the others.
 // A plot protects its whole column (any y): realmPlaceProblem and hitRealmBlock answer 'protected'. Blocks a trial player already put inside a
 // footprint stay until P (then they go to the bag). Sizes: config/realm.ts REALM_TAVERN_PLOT / REALM_SHAFT_PLOT / REALM_POND_PLOT (PROPOSAL).
 import { REALM_PLOT_POOL_GAP, REALM_POND_PLOT, REALM_POND_RIM, REALM_SHAFT_PLOT, REALM_TAVERN_PLOT } from '../config/realm.ts';
@@ -51,7 +51,7 @@ export function tavernPlot(land: PlotLand): TavernPlots {
     const w = world2(land.seed);
     return { tavern: { ...w.tavern }, door: { ...w.door }, shaft: { ...w.shaft }, pond: { ...w.pond } };
   }
-  // GEN 3 (plate.ts): the tavern on the north edge of the start window; no shaft house, no seeded pond (empty plots at the doorstep).
+  // GEN 3 (plate.ts): the tavern on the north edge of the start window; no way down, no seeded pond (empty plots at the doorstep).
   if (land.gen === 3) return platePlots();
   const win = realmWindow(land.size);
   const cx = win.x0 + Math.floor(land.size / 2);

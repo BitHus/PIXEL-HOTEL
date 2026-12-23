@@ -17,7 +17,7 @@ export const MINE_ENTRY_LINES: readonly { icon: 'dig' | 'down' | 'out'; text: st
   { icon: 'out', text: 'Climb out any time, keep it all.' },
 ];
 
-/** The entry question, the same at the Worlds map and the shaft house: the start depth, or null (not now). */
+/** The entry question, the same at the Worlds map and the way down: the start depth, or null (not now). */
 export async function askMineEntry(ui: HTMLElement, p: { mineDeepest?: number; seen: SeenMap }): Promise<number | null> {
   const lift = liftPicker(p);
   const body = el('div', 'mine-entry-body');

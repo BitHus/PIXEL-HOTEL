@@ -2,7 +2,7 @@
 // no lava, no wild trees, no seeded pond (a pond is a basin you build). PURE PER CELL and the same for every seed: y 0 = the plate
 // (R_BEDROCK: solid, never breaks), REALM_PLATE_DIG_LAYERS dirt on top of it (0 = no digging, owner Q3), air above. Blocks go up to
 // y REALM_PLATE_BUILD_TOP. The footprint is REALM_PLATE_MAX square; the window starts at REALM_PLATE_START and grows in rings of
-// REALM_PLATE_RING (a later slice). The tavern front stands on the north edge of the START window, so a ring grown later never moves it.
+// REALM_PLATE_RING (a later slice). The garden gate stands on the north edge of the START window, so a ring grown later never moves it.
 // Imports only config and grid (terrain.ts and plots.ts both read it).
 import { REALM_CHUNK, REALM_GEN_PLATE, REALM_H, REALM_PLATE_BUILD_TOP, REALM_PLATE_DIG_LAYERS, REALM_PLATE_MAX, REALM_PLATE_START, REALM_TAVERN_PLOT } from '../config/realm.ts';
 import { R_AIR, R_BEDROCK, R_DIRT, realmWindow } from './grid.ts';
@@ -39,7 +39,7 @@ interface PlateRect {
 
 /**
  * The plots of a plate: the tavern footprint (REALM_TAVERN_PLOT) centred on the north edge of the START window, its doorstep the column
- * just south of the footprint's middle. No shaft house and no seeded pond: both are empty rectangles at the doorstep (nothing protected).
+ * just south of the footprint's middle. No way down and no seeded pond: both are empty rectangles at the doorstep (nothing protected).
  */
 export function platePlots(): { tavern: PlateRect; door: { x: number; z: number }; shaft: PlateRect; pond: PlateRect } {
   const win = realmWindow(REALM_PLATE_START, { w: REALM_PLATE_MAX, d: REALM_PLATE_MAX });

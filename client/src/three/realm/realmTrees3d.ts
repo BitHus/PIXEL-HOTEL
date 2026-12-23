@@ -14,7 +14,7 @@ import {
   realmLandmarks,
   parseRealmKey,
   setRealmTrunks,
-  withFrontWall,
+  withEntrances,
   type BlockResult,
   type Face,
   type GameAPI,
@@ -243,6 +243,8 @@ export interface RealmTrees3dHooks {
   scene: THREE.Scene;
   camera(): THREE.Camera;
   grid(): RealmGrid | null;
+  /** The way down (mine mouth, crypt steps) shows on this land: its openings are solid. */
+  shaft?(): boolean;
   fx(): RealmFx | null;
   /** The hotbar tool (null = the empty hand). */
   tool(): string | null;
@@ -446,7 +448,7 @@ export function createRealmTrees3d(h: RealmTrees3dHooks) {
   function setTrunks(): void {
     const g = h.grid();
     if (!g) return;
-    setRealmTrunks(g, withFrontWall(trunkCellsOf(trees), g)); // T15D-5: the tavern front's walls too
+    setRealmTrunks(g, withEntrances(trunkCellsOf(trees), g, h.shaft?.() ?? false)); // the garden fence and the openings of the way down too
     trunkGrid = g;
   }
 
@@ -534,6 +536,8 @@ export function createRealmTrees3d(h: RealmTrees3dHooks) {
   return {
     group,
     sync,
+    /** What is solid for the walk besides the trees changed (the way down came or went): set it again on the grid. */
+    solids: setTrunks,
     reset,
     get trees(): readonly RealmTreeView[] {
       return trees;

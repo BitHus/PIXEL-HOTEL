@@ -6,7 +6,7 @@
 import { CASTLE_ROOM_ID, isPublicRoomId, type InnDoorId, type PaletteName, type Room } from '@pixel-hotel/shared';
 
 /** Where a doorway leads, as the player reads it. */
-/** DOORS D5 (18 Dec): 'hall' = the square's castle gate into the great hall, 'mine' / 'crypt' = the shaft house doors on your land. */
+/** DOORS D5 (18 Dec): 'hall' = the square's castle gate into the great hall, 'mine' / 'crypt' = the ways down on your land. */
 export type DoorPlace = 'tavern' | 'suite' | 'garden' | 'cellar' | 'square' | 'landing' | 'hall' | 'mine' | 'crypt';
 
 /** The front door (the room's door zone at the bottom edge) or one of the Inn doors in a wall. */
