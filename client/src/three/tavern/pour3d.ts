@@ -7,13 +7,16 @@
 // (Perfect! +10% tip / Hold longer / Release sooner). The look is pour3d.css; the words and the clamp are pure (pourLook.ts).
 // PERFECT STREAK (owner YES 4 Dec, LOOK ONLY): perfect pours in a row show as a small 'x2', 'x3' ... badge by the glass (serveLoop.ts);
 // it never changes the tip or any rule, and any other grade resets it.
-import { getMaterialType, POUR_MAX_FILL, pourFill, pourRangeOf, type GameAPI, type MaterialId } from '@pixel-hotel/shared';
+// THE TAP YOU FEEL (24 Dec, build list 61, look and sound only): the handle on the pipe goes over with the finger and snaps back, the stream runs
+// from the spout to the level, the upright of the pipe is a sight glass with what is left in the tap, and the last two mugs sputter. The
+// moment the finger lifts everything stops: stream, glugs, handle; the foam sinks in, one drop falls, the mug lands with a dull knock.
+import { getMaterialType, POUR_MAX_FILL, pourFill, pourRangeOf, tapCapOf, type GameAPI, type MaterialId } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { createPourControl } from '../../game/pourControl.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { itemColor } from '../core/itemColor.ts';
 import { haptic } from '../core/haptics3d.ts';
-import { besideStand, cardSaysHold, pourBand, pourCue, pourGradePop, pourPhase, type PourPhase } from './pourLook.ts';
+import { besideStand, cardSaysHold, kegLook, pourBand, pourCue, pourGradePop, pourPhase, type PourPhase } from './pourLook.ts';
 import { nextStreak, streakLabel } from './serveLoop.ts';
 import type { TavernStore } from './tavernStore.ts';
 import { feelBlink } from '../fx/feelBlink3d.ts';
@@ -74,7 +77,27 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
   const previous = document.createElement('div');
   previous.className = 'pour3d-previous';
   previous.hidden = true;
-  glass.append(band, level, previous);
+  const stream = document.createElement('div');
+  stream.className = 'pour3d-stream';
+  glass.append(band, stream, level, previous);
+  // On the pipe: the sight glass in its upright, the handle on top, the drop at the spout.
+  const keg = document.createElement('div');
+  keg.className = 'pour3d-keg';
+  const kegLevel = document.createElement('i');
+  keg.append(kegLevel);
+  const lever = document.createElement('div');
+  lever.className = 'pour3d-lever';
+  const drop = document.createElement('div');
+  drop.className = 'pour3d-drop';
+  const setLevel = (frac: number): void => {
+    level.style.height = `${frac * 100}%`;
+    stream.style.bottom = `${frac * 100}%`;
+  };
+  const kegNow = () => (waitFor ? kegLook(h.store.view.taps, waitFor.standUid, waitFor.item, tapCapOf(h.store.skills)) : null);
+  const setKeg = (mugs: number, frac: number, low: boolean): void => {
+    kegLevel.style.height = `${Math.round(frac * 100)}%`;
+    box.dataset.keg = mugs <= 0 ? 'dry' : low ? 'low' : 'full';
+  };
   let release: number | null = null;
   // LF3: the foam flecks sit over the glass's rim (outside the glass: it clips its overflow); each has its own throw (--dx, --dy).
   const flecks = document.createElement('div');
@@ -93,7 +116,8 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
   const streakEl = document.createElement('div');
   streakEl.className = 'pour3d-streak';
   streakEl.hidden = true;
-  box.append(cue, glass, flecks, streakEl);
+  box.append(lever, keg, cue, glass, drop, flecks, streakEl);
+  let running = false;
   let streak = 0;
   const grade = document.createElement('div');
   grade.className = 'pour3d-grade';
@@ -125,12 +149,16 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
     blocked: h.blocked,
     onStart: () => {
       fill = 0;
-      audio3d.sfx('pourStart');
+      audio3d.tap('open');
+      haptic('tap');
     },
     onFill: (f) => {
       fill = f;
     },
-    glug: (pitch) => audio3d.sfx('pourTick', pitch),
+    glug: (pitch) => {
+      if (kegNow()?.low && Math.random() < 0.55) audio3d.tap('sputter');
+      else audio3d.sfx('pourTick', pitch);
+    },
     toast: h.toast,
     // COLD READER round 2: say plainly why a quick tap near the tap did nothing.
     onTapAway: () => h.toast('Hold to pour, let go in the green.'),
@@ -142,7 +170,10 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
     onEnd: (ms, pick) => {
       // Capture the release between animation frames, even if the tray event clears fill.
       release = pourFill(ms, h.store.skills) / POUR_MAX_FILL;
-      level.style.height = `${release * 100}%`;
+      setLevel(release);
+      shut(true);
+      const k = kegNow();
+      if (k) setKeg(k.mugs - 1, k.frac * (1 - 1 / Math.max(1, k.mugs)), k.low); // the mug is out of the tap at once; the server's view follows
       control.done();
       void h.api.pourHeld(ms, pick).then((ok) => {
         if (!ok) {
@@ -153,7 +184,22 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
     },
   });
 
+  /** The tap closes under the finger: handle home, stream gone. `poured` false = a quick tap that filled nothing. */
+  const shut = (poured: boolean): void => {
+    if (!running) return;
+    running = false;
+    delete box.dataset.run;
+    audio3d.tap(poured ? 'shut' : 'away');
+    if (poured) {
+      haptic('tap');
+      delete box.dataset.drop;
+      void drop.offsetWidth; // restart the falling drop
+      box.dataset.drop = '1';
+    }
+  };
+
   const stop = (): void => {
+    shut(false);
     control.cancel();
     waitFor = null;
     fill = 0;
@@ -169,8 +215,8 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
       return waitFor !== null;
     },
     /** AF4: what the pour looks like now (for the tap drips and foam): the stand, the drink, the fill 0..1 and whether the press is down. Null = no pour waits. */
-    get state(): { standUid: number; item: MaterialId; fill: number; pressing: boolean } | null {
-      return waitFor ? { standUid: waitFor.standUid, item: waitFor.item, fill: Math.min(1, fill / POUR_MAX_FILL), pressing: control.pressing } : null;
+    get state(): { standUid: number; slot: number; item: MaterialId; fill: number; pressing: boolean } | null {
+      return waitFor ? { standUid: waitFor.standUid, slot: kegNow()?.slot ?? 0, item: waitFor.item, fill: Math.min(1, fill / POUR_MAX_FILL), pressing: control.pressing } : null;
     },
     /** The camera's close view: a pour waits or its result still shows. */
     get closeUp(): boolean {
@@ -193,9 +239,12 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
       waitFor = { standUid, item, guestId };
       lastStand = standUid;
       fill = 0;
+      delete box.dataset.drop;
+      const k = kegNow();
+      if (k) setKeg(k.mugs, k.frac, k.low);
       // The first glass of a new tavern always succeeds (nobody served yet, nothing on the tray).
       control.wait(standUid, item, h.store.view.renown.renown === 0 && h.store.view.tray.length === 0);
-      level.style.setProperty('--drink', itemColor(item));
+      box.style.setProperty('--drink', itemColor(item));
       const b = pourBand(pourRangeOf(h.store.skills));
       band.style.bottom = `${b.bottom}%`;
       band.style.height = `${b.height}%`;
@@ -206,7 +255,7 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
       previous.hidden = g === 'perfect' || release === null;
       if (release !== null) {
         previous.style.bottom = `clamp(4px, ${release * 100}%, 100% - 4px)`;
-        level.style.height = `${release * 100}%`;
+        setLevel(release);
       }
       streak = nextStreak(streak, g);
       streakEl.textContent = streakLabel(streak);
@@ -217,7 +266,7 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
       gradeWord.textContent = pop.word;
       gradeSub.textContent = pop.sub;
       grade.dataset.tone = pop.tone;
-      grade.style.top = `${at.y - 12}px`;
+      grade.style.top = `${at.y - 30}px`; // over the handle
       // Restart the pop animation even when two pours follow closely.
       grade.hidden = true;
       void grade.offsetWidth;
@@ -258,6 +307,11 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
     /** Every frame: the gauge follows the stand on screen. */
     update(): void {
       const s = waitFor ? h.standScreen(waitFor.standUid) : null;
+      // The stream is exactly as long as the press; a press that ended without a pour (a quick tap, a panel) shuts it too.
+      if (control.pressing && !running) {
+        running = true;
+        box.dataset.run = '1';
+      } else if (!control.pressing) shut(false);
       // LF3: during the result moment the gauge stays where it was (the wait already ended)
       if (!s && performance.now() < resultUntil) return;
       box.hidden = !s;
@@ -268,7 +322,7 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
       const card = strip && strip.offsetParent !== null ? strip.innerText : '';
       // LOOK 21 DEC: ONE pill, never two, and it goes the moment the hand holds (the glass is the signal then).
       cue.hidden = phase !== 'idle' || cardSaysHold(card);
-      level.style.height = `${Math.min(1, fill / POUR_MAX_FILL) * 100}%`;
+      setLevel(Math.min(1, fill / POUR_MAX_FILL));
       if (size.half === 0) size = { half: box.offsetWidth / 2, height: box.offsetHeight };
       const top = Math.max(POUR_TOP_CLEAR, guideBottom());
       const a = besideStand(s, innerWidth, innerHeight, size.half, size.height, top);

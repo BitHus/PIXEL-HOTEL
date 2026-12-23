@@ -3,7 +3,7 @@
 // (mapping: audioMap3d.ts, pure + tested). The audio context starts on the first tap or key (browser autoplay rules) and sleeps in a hidden tab.
 // Settings: the device prefs of the 2D game (api/prefs.ts: sound, volume, musicVolume), shown in the 3D More menu (mountSettings).
 // HOOK FOR MINE / CRYPT: audio3d.setPlace('mine') / audio3d.setPlace('crypt') when that place opens; audio3d.sfx(...) for events.
-import { AMBIENCE_DEFAULT_VOLUME, noteHz, type BlockResult, type Rank, type SurpriseTier, type TavernClientEvent } from '@pixel-hotel/shared';
+import { AMBIENCE_DEFAULT_VOLUME, noteHz, type BlockResult, type CaskTier, type Rank, type SurpriseTier, type TavernClientEvent } from '@pixel-hotel/shared';
 import { loadPrefs, savePrefs, type Prefs } from '../../api/prefs.ts';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { reelTickPitch, reelTickStep } from '../../lakeside/lakeFeel.ts';
@@ -20,6 +20,7 @@ import { realmSkyNow } from '../realm/realmSkyNow.ts';
 import { soundZoneAt, ZoneHold, areaLandOf, type SoundZone } from './soundZone3d.ts';
 import { ceremonyTone, drumRoll, fightCue, rankBangCue, type FightCue } from './feelCues3d.ts';
 import { surpriseCue } from './surpriseCues3d.ts';
+import { bungPop, caskFill, caskKnock, caskPlop, tapOpen, tapShut, tapSputter } from './barCues3d.ts';
 import { DAY_GAP_MS, dayParts, type DayCue } from './dayCues3d.ts';
 import { bubble, crowCaw, frogVoice, sizzle, toastClink, frogCroak, gullCry, millCreak, stoneHum, birdChirp, callBellDing, ripeChime, songChime, springBoing, toyDoor, ballKick, cheer, partyCheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, coinShower, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
 import { bitePlunge, fishSplash, landedFlourish, lineZing, nibblePlip, rodCreak, strikeZing } from './fishCues3d.ts';
@@ -262,7 +263,8 @@ class Audio3d {
   /** The looping bed of the place (tavern: rumble, hearth, murmur; outdoors incl. the realm: wind), while Ambience is on and above 0. */
   private applyAmbience(): void {
     this.bedNight = this.isNight();
-    this.sound?.setAmbience(this.ambience ? ambienceScene(this.place) : null, zoneCrowd(this.indoor, this.crowd()), this.bedNight, this.zone, this.weather);
+    const scene = ambienceScene(this.place);
+    this.sound?.setAmbience(this.ambience && scene !== 'cellar' ? scene : null, zoneCrowd(this.indoor, this.crowd()), this.bedNight, this.zone, this.weather);
   }
   private bedNight = false;
   private weather: BedWeather | null = null;
@@ -543,6 +545,23 @@ class Audio3d {
     if (ambienceScene(this.place) !== 'tavern') return;
     const parts = kind === 'passBell' ? callBellDing() : kind === 'gate' ? toyDoor(true) : kind === 'cask' ? caskThunk() : panClank(Math.random);
     this.cue(parts, { key: `kitchen_${kind}`, gapMs: CUE_GAP_MS.kitchenOne });
+  }
+
+  /** 24 DEC THE BAR: the tap under the finger (barCues3d.ts): it opens, spits air when nearly empty, and shuts the moment you let go. */
+  tap(kind: 'open' | 'sputter' | 'shut' | 'away'): void {
+    const parts = kind === 'open' ? tapOpen(Math.random) : kind === 'sputter' ? tapSputter(Math.random) : tapShut(Math.random, kind === 'shut');
+    this.cue(parts, { key: `tap_${kind}`, gapMs: kind === 'sputter' ? 90 : 60 });
+  }
+
+  /** 24 DEC THE CASKS: knuckles on a head (null = empty), the bung out, mugs in. */
+  cask(kind: 'knock' | 'pop' | 'fill', tier: CaskTier | null = null): void {
+    this.cue(kind === 'knock' ? caskKnock(tier, Math.random) : kind === 'pop' ? bungPop(Math.random) : caskFill(Math.random), { key: `cask_${kind}`, gapMs: 250 });
+  }
+
+  /** A cask lets go of a bubble, `near` 0..1; a room sound: it follows the Ambience switch and slider. */
+  caskPlop(tier: CaskTier, near: number): void {
+    const gain = this.ambience && !document.hidden ? ambienceGain(this.prefs?.ambienceVolume ?? AMBIENCE_DEFAULT_VOLUME) * near : 0;
+    if (gain > 0) this.cue(scaleParts(caskPlop(tier, Math.random), gain), { key: 'cask_plop', gapMs: 200, priority: 'ambient' });
   }
 
   /** EON5: a sting = its cue plus a short music dip (Ducker; frame() applies it). */

@@ -61,6 +61,15 @@ export function besideStand(stand: { x: number; foot: number }, w: number, h: nu
   return { ...clampAnchor(stand.x + side * (POUR_GAP + half), stand.foot, w, h, half, height, top), side };
 }
 
+/** The last mugs of a tap sputter: air in the pipe (24 Dec, build list 61). */
+export const SPUTTER_MUGS = 2;
+/** What the pipe shows of the tap being poured: its mugs, how full (0..1), and whether it spits air. The tap the pour takes from is the first one with the drink. */
+export function kegLook(taps: readonly { standUid: number; drink: string; mugs: number; slot: number }[], standUid: number, item: string, cap: number): { slot: number; mugs: number; frac: number; low: boolean } {
+  const t = taps.find((x) => x.standUid === standUid && x.drink === item && x.mugs > 0);
+  if (!t) return { slot: 0, mugs: 0, frac: 0, low: false };
+  return { slot: t.slot, mugs: t.mugs, frac: Math.min(1, t.mugs / Math.max(1, cap)), low: t.mugs <= SPUTTER_MUGS };
+}
+
 /** ONE TEXT (manager 23 Dec): an order card on screen already says to hold (whatever its words); then the gauge is only the glass. */
 export function cardSaysHold(cardText: string): boolean {
   return /\bhold\b.*\bpour\b/i.test(cardText);

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 import { BOARD_H, BOARD_W } from '../room/shell/cellarShell.ts';
-import { CASK_LABEL_COLOR } from './caskLabels3d.ts';
+import { CASK_LABEL_COLOR } from './caskHeads3d.ts';
 import type { LedgerRow } from '../../ui/ledgerText.ts';
 
 const COLS = 4;
