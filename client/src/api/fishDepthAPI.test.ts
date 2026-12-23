@@ -59,6 +59,13 @@ describe('F1 hot spots through the GameAPI', () => {
     expect(v.fishSpots!.endsInMs).toBeGreaterThan(0);
   });
 
+  it('the view says what bites now: the spots\' fish and one this player never caught', async () => {
+    const v = await (await lake()).getLakeside();
+    for (const x of v.fishSpots!.spots) expect(v.bites!.some((b) => b.id === x.featured)).toBe(true);
+    expect(v.bites!.length).toBeLessThanOrEqual(3);
+    expect(v.bites!.some((b) => b.fresh)).toBe(true);
+  });
+
   it('a cast into a hot spot is hot (shorter wait), a cast elsewhere is not; both know their depth', async () => {
     const api = await lake();
     const spot = (await api.getLakeside()).fishSpots!.spots[1]!;

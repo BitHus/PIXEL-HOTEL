@@ -12,6 +12,7 @@ import type { BarId, CropId, DrinkId, DrinkTier, FoodId, FurnitureItem, GearId, 
 import type { PlacedPlace } from './placedPlaces.ts';
 import type { FishInput, FishSession } from './fishing.ts';
 import type { FishFamily } from './fish.ts';
+import type { BiteNow } from './fishBites.ts';
 import type { FishSpot } from './fishSpots.ts';
 import type { ChopKind } from './woodcut.ts';
 import type { WoodsHitResult, WoodsNodeView } from './woods.ts';
@@ -360,6 +361,8 @@ export interface LakesideView {
   at: number;
   /** F1 (FISH_DEPTH_ENABLED): the pond's hot spots now and the ms until they move (read the view again then). Absent = switched off. */
   fishSpots?: { spots: FishSpot[]; endsInMs: number };
+  /** WHAT BITES NOW (fishBites.ts): 2 or 3 fish for the jetty, one the player never caught while there is one. Goes with fishSpots. */
+  bites?: BiteNow[];
 }
 
 /** One swing at a tree (step 9f). */

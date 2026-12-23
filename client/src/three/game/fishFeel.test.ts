@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BITE_DROP, bobberPose, NIBBLE_WOBBLE_MS, sagStep, waterRing, CATCH_LEAP_MS, fightLeapNow, openingMove, OPENING_MS, LEAP_GAP_MS, LEAP_GLOW, leapArc, lineHum, lineSag, ROD_MAX, ROD_MIN, rodKick, rodLoad, springStep, thrashSplash, type RodSpring,
+  BITE_DROP, bobberPose, fishGlint, GLINT_EVERY_MS, NIBBLE_WEIGHT, NIBBLE_WOBBLE_MS, sagStep, waterRing, CATCH_LEAP_MS, fightLeapNow, openingMove, OPENING_MS, LEAP_GAP_MS, LEAP_GLOW, leapArc, lineHum, lineSag, ROD_MAX, ROD_MIN, rodKick, rodLoad, springStep, thrashSplash, type RodSpring,
 } from './fishFeel.ts';
 
 const settle = (target: number, ms = 3000): RodSpring => {
@@ -77,6 +77,24 @@ describe('R21-FISH-2 a nibble never looks like the bite', () => {
     // Gone from the first frame, stick and all (the model is 0.165 high), back up when the window closes.
     expect(bobberPose('under', 1e9, 1).drop).toBeGreaterThan(0.165);
     expect(bobberPose('under', 1e9, 0).drop).toBe(0);
+  });
+  it('a rarer fish nibbles heavier, and even a legendary nibble stays afloat', () => {
+    const peak = (w: number, part: 'drop' | 'tilt'): number => Math.max(...ages.map((a) => Math.abs(bobberPose('nibble', a, 0, false, w)[part])));
+    const ranks = ['common', 'rare', 'ultra_rare', 'legendary'] as const;
+    for (let i = 1; i < ranks.length; i++) for (const part of ['drop', 'tilt'] as const)
+      expect(peak(NIBBLE_WEIGHT[ranks[i]!], part)).toBeGreaterThan(peak(NIBBLE_WEIGHT[ranks[i - 1]!], part) * 1.05);
+    expect(peak(NIBBLE_WEIGHT.legendary, 'drop')).toBeLessThan(BITE_DROP / 5);
+  });
+  it('a glint runs over a rare back, more often when rarer; never on a common fish', () => {
+    for (let ms = 0; ms < 5000; ms += 50) {
+      expect(fishGlint('common', ms).size).toBe(0);
+      const g = fishGlint('rare', ms);
+      expect(g.size).toBeGreaterThanOrEqual(0);
+      expect(Math.abs(g.at)).toBeLessThanOrEqual(0.5);
+    }
+    expect(GLINT_EVERY_MS.legendary).toBeLessThan(GLINT_EVERY_MS.ultra_rare);
+    expect(GLINT_EVERY_MS.ultra_rare).toBeLessThan(GLINT_EVERY_MS.rare);
+    expect(fishGlint('rare', 0, true)).toEqual(fishGlint('rare', 1234, true)); // reduced motion: still
   });
   it('the wobble starts and ends upright and outlives the rule pulse without a jump', () => {
     expect(bobberPose('nibble', 0, 0).tilt).toBeCloseTo(0, 9);

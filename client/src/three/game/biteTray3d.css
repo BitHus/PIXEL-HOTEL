@@ -1,0 +1,43 @@
+/* WHAT BITES NOW (biteTray3d.ts): one calm row above the hotbar, only while the player stands at the jetty with no line out. */
+#ui > .bite-tray {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--bottom-clear, 72px) + 12px);
+  transform: translateX(-50%);
+  z-index: 4;
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  padding: 6px 8px 8px;
+  border-radius: 12px;
+  pointer-events: none;
+  font-family: var(--font);
+  color: var(--ui-text);
+  background: rgba(24, 20, 37, 0.82);
+  box-shadow: inset 0 1px 0 var(--ui-lit), 0 0 0 1px var(--ui-line);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 250ms, visibility 250ms;
+}
+#ui > .bite-tray.on { opacity: 1; visibility: visible; }
+/* One thing at a time: the bag, a message or a panel goes first. */
+#ui:is(.inv3d-on, .fishing, .catch-on) > .bite-tray,
+#ui:has(> .toast:not([hidden])) > .bite-tray { opacity: 0; visibility: hidden; }
+.bite-title { font-size: 13px; line-height: 1.2; }
+.bite-row { display: flex; gap: 6px; }
+.bite { width: 88px; display: grid; gap: 3px; justify-items: center; font-size: 12px; line-height: 1.15; text-align: center; }
+/* A little window of water: a dark shape reads on it. */
+.bite-water {
+  width: 100%;
+  height: 44px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border: 2px solid #3a4466;
+  border-radius: 8px;
+  background: linear-gradient(#2b86a8, #1d5f86);
+}
+.bite-water i { width: 40px; height: 40px; background: var(--fish); -webkit-mask: var(--shape) center / contain no-repeat; mask: var(--shape) center / contain no-repeat; }
+.bite:is(.rk-rare, .rk-ultra_rare, .rk-legendary) .bite-water { border-color: var(--rank); }
+.bite.fresh { color: #fee761; }
+@media (prefers-reduced-motion: reduce) { #ui > .bite-tray { transition: none; } }

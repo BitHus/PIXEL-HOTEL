@@ -19,6 +19,7 @@ import {
   FISH_DEPTH_ENABLED,
   castPool,
   castWaterAt,
+  bitesNow,
   fishSpotsAt,
   lakeCastSession,
   nextStreak,
@@ -209,7 +210,7 @@ export const lakesideApi = {
       at: now,
       ...(FISH_DEPTH_ENABLED ? (() => {
         const f = fishSpotsAt(now);
-        return { fishSpots: { spots: f.spots, endsInMs: f.endsAt - now } };
+        return { fishSpots: { spots: f.spots, endsInMs: f.endsAt - now }, bites: bitesNow(now, new Date(now).getHours(), h.state.player.seen) };
       })() : {}),
     };
   },
