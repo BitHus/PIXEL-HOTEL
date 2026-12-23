@@ -15,6 +15,7 @@ import { buildFoeBar, notchStep, type FoeBar } from './foeBar3d.ts';
 import { foeAsleep } from './fightCam.ts';
 import { elderLabelText } from './cryptDepthText.ts';
 import { eyesInDark } from './darkEyes.ts';
+import { OpenRing3d } from './openRing3d.ts';
 import { createWindTell, knockOffset, type WindTell } from './runFeel3d.ts';
 import { pushOut } from './tickTrail.ts';
 import { lootPop } from '../fx/lootPop.ts';
@@ -53,7 +54,7 @@ const REDUCED_EYES = typeof matchMedia === 'function' && matchMedia('(prefers-re
 const hot = new THREE.Color('#ffffff');
 
 /** MOBS 22 DEC: how long the blow's follow-through is drawn (s). */
-const STRIKE_S = 0.34;
+export const STRIKE_S = 0.34;
 /** Turn a body towards an angle by share k, the short way round (no snapping). */
 function turnTo(o: THREE.Object3D, to: number, k: number): void {
   const d = to - o.rotation.y;
@@ -86,6 +87,8 @@ interface MobView {
   /** MOBS 22 DEC: the wind-up of the last frame (0..1) and when the blow began (s): the follow-through after it (MobPose.strike). */
   wind: number;
   struckAt: number;
+  /** The Bone King's last move, kept through its follow-through. */
+  act?: 'melee' | 'slam' | 'rain';
   /** C6: when the leap left the floor (s; -9 = on the floor). */
   airAt: number;
   head?: THREE.Object3D | null;
@@ -110,6 +113,8 @@ export class CryptMobs3d {
   private readonly drops = new Map<number, DropView>();
   /** GEM STACKS (owner 2 Dec): gem piles and gem drops as instanced denomination gems (fx/gems3d.ts). */
   readonly gemField: GemField;
+  /** READABLE BOSSES: the gold ring while the Bone King is stuck. */
+  private readonly openRing: OpenRing3d;
   private readonly gemSpots: GemSpot[] = [];
   private readonly poofs: { mesh: THREE.Mesh; age: number }[] = [];
   private readonly dying: DyingMob[] = [];
@@ -126,6 +131,7 @@ export class CryptMobs3d {
   constructor(parent: THREE.Object3D) {
     parent.add(this.group);
     this.gemField = new GemField(this.group);
+    this.openRing = new OpenRing3d(this.group);
     this.eyes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: '#feae34', fog: false, toneMapped: false }), EYES_MAX * 2);
     this.eyes.count = 0;
     this.eyes.frustumCulled = false;
@@ -141,6 +147,7 @@ export class CryptMobs3d {
       this.group.remove(v.root);
     }
     this.gemField.clear();
+    this.openRing.clear();
     for (const p of this.poofs) disposeOwn(p.mesh);
     for (const v of this.mobs.values()) {
       v.mob?.dispose();
@@ -238,6 +245,8 @@ export class CryptMobs3d {
     const k = Math.min(1, dtS * 12);
     const alive = new Set<number>();
     let eyesShown = 0;
+    let openMs = 0;
+    const openAt = { x: 0, z: 0 };
     for (const e of run.enemies) {
       if (e.hp <= 0) continue;
       alive.add(e.id);
@@ -272,9 +281,9 @@ export class CryptMobs3d {
           root.add(tag);
         }
         // C1 FIGHT 2: a plain melee enemy's ground tell is the HONEST circle: the rule's miss range (stand outside it = the blow misses).
-        // The king, bowmen, sentinels, Wicklings and rams have their own shapes and keep the old ring.
+        // READABLE BOSSES: the Bone King's hammer blow too (his slam and rain have their own rings, boss3d.ts). Bowmen, sentinels, Wicklings and rams have their own shapes and keep the old ring.
         // C6: a kind with a blow of its own (foeMoves) has its shape on the floor from foeTells3d.ts instead.
-        const honest = run.fight2 && !foeMoveKind(run, e) && e.kind !== 'bone_king' && !isRangedKind(e.kind) && !isNewMobKind(e.kind) ? { radiusU: ENEMY_MISS_RANGE / U, rootScale: size } : undefined;
+        const honest = run.fight2 && !foeMoveKind(run, e) && !isRangedKind(e.kind) && !isNewMobKind(e.kind) ? { radiusU: ENEMY_MISS_RANGE / U, rootScale: size } : undefined;
         const tell = createWindTell(body, e.kind === 'bone_king' ? 1.6 : e.kind === 'slime' ? 1 : 1.15, honest);
         root.add(tell.ground);
         if (foeMoveKind(run, e)) tell.ground.scale.setScalar(0); // C6: its own shape lies on the floor (foeTells3d.ts)
@@ -314,11 +323,18 @@ export class CryptMobs3d {
       v.root.visible = isLit && inSight;
       // D11: beyond the light, an awake enemy in sight shows two glinting eyes (darkEyes.ts) that look at the avatar.
       if (eyesShown < EYES_MAX && !asleep && eyesInDark(run, e, v.root.visible, inSight, { x: avatar.x * U, y: avatar.z * U })) this.eyePair(eyesShown++, v, e.id, t, avatar);
-      v.tell.update(v.root.visible ? e.windupMs : 0, t, !v.root.visible || (e.staggerMs ?? 0) > 0);
+      const ownRing = e.boss?.move === 'slam' || e.boss?.move === 'rain'; // boss3d.ts draws where those land
+      v.tell.update(v.root.visible && !ownRing ? e.windupMs : 0, t, !v.root.visible || ownRing || ((e.staggerMs ?? 0) > 0 && e.kind !== 'bone_king'));
+      const reel = Math.max(e.staggerMs ?? 0, e.boss?.staggerMs ?? 0);
+      if (e.kind === 'bone_king') {
+        openMs = v.root.visible ? reel : 0;
+        openAt.x = v.x;
+        openAt.z = v.z;
+      }
       if (v.mob) {
         // Blocky mob: the wind-up swell, hurt squash and flashes all come from its pose (mobs/createMob.ts).
         // MOB-19: a dazed Tomb Ram (run dazedMs) wobbles with the three circling stars over its head.
-        const pose = livePose(t, windupProgressOf(run, e), t - v.hitAt, speed, e.dazedMs ?? e.staggerMs); // C1 FIGHT 2: reeling from a finisher = the dazed wobble
+        const pose = livePose(t, windupProgressOf(run, e), t - v.hitAt, speed, e.dazedMs ?? reel); // C1 FIGHT 2: reeling from a finisher = the dazed wobble
         // D2 M2 (shared cryptLife.ts): a sleeping bat hangs wrapped in its wings until it wakes; a headless skeleton shows no head.
         // C5: a pack that has not woken sleeps where it is: eyes shut, bones in a heap, slimes flat (mobs/createMob.ts).
         v.sleep += ((asleep ? 1 : 0) - v.sleep) * Math.min(1, dtS * SLEEP_RATE);
@@ -327,12 +343,14 @@ export class CryptMobs3d {
         pose.sleep = v.sleep;
         pose.far = (Math.hypot(v.x - avatar.x, v.z - avatar.z) - FAR_FROM) / (FAR_FULL - FAR_FROM);
         // The blow: the wind-up ran out (not broken off by a finisher), so the body follows through.
-        if (v.wind > 0.8 && e.windupMs <= 0 && !((e.staggerMs ?? 0) > 0)) v.struckAt = t;
+        if (v.wind > 0.8 && e.windupMs <= 0 && (e.kind === 'bone_king' || !((e.staggerMs ?? 0) > 0))) v.struckAt = t;
         v.wind = pose.windup ?? 0;
         const since = (t - v.struckAt) / STRIKE_S;
         if (since >= 0 && since < 1 && !v.wind) pose.strike = Math.max(0.001, since);
         if (e.move?.leftPx !== undefined) pose.strike = 0.35; // C6: the whole dive with the wings folded back
-        if (e.boss) pose.act = e.boss.move;
+        if (e.boss?.move) v.act = e.boss.move;
+        else if (since >= 1) delete v.act;
+        if (v.act) pose.act = v.act; // the follow-through keeps the pose of the move that fell
         v.mob.update(pose);
         if (e.kind === 'skeleton' && !e.mimic) {
           if (v.head === undefined) v.head = v.mob.root.getObjectByName('head') ?? null;
@@ -374,6 +392,7 @@ export class CryptMobs3d {
       v.bar.set(e.hp / e.maxHp, notchStep(e.maxHp, run.player.attackMin, run.player.attackMax), dtS);
       if (v.tag) v.tag.visible = v.root.visible;
     }
+    this.openRing.update(dtS, openMs, openAt.x, openAt.z);
     for (const id of [...this.mobs.keys()]) if (!alive.has(id)) this.kill(id);
     this.eyes.count = eyesShown * 2;
     if (eyesShown > 0) this.eyes.instanceMatrix.needsUpdate = true;

@@ -14,6 +14,12 @@ export const TRAPS_ENABLED = true;
 export const BOSS_PHASE_AT: readonly [number, number] = [2 / 3, 1 / 3];
 /** A phase change staggers him this long (ms): the wind-up going on is dropped, his armour clatters off, he does nothing. */
 export const BOSS_STAGGER_MS = 900;
+/** READABLE BOSSES (23 Dec; vault 'Diep - mijn en crypt' point 8): a boss blow you stepped out of or rolled through (within MISS_OPEN_NEAR_PX)
+ *  leaves the boss STUCK this long (ms): it neither walks nor attacks. Long enough to see it, walk back from the edge of the slam and land
+ *  the whole three-hit combo (bossPhases.test.ts keeps that promise). Then it rests BOSS_AFTER_OPEN_MS before its next wind-up. A blow
+ *  that hits you opens nothing. Counts for the Bone King (fight2 runs) and the mine's warden. */
+export const BOSS_OPEN_MS = 1800;
+export const BOSS_AFTER_OPEN_MS = 400;
 /** The armour pieces that fall off when phase 2 / phase 3 begins (ids the client maps to model joints). */
 export const BOSS_ARMOR_PIECES: { readonly 2: readonly string[]; readonly 3: readonly string[] } = {
   2: ['pauldron_l', 'pauldron_r'],

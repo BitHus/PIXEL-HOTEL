@@ -1,0 +1,54 @@
+/* The stop point (ui/stopLines.ts): one hp bar and three lines, label left, answer right. */
+.stop-hp {
+  position: relative;
+  height: 18px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: rgba(24, 20, 37, 0.75);
+  box-shadow: 0 0 0 1px var(--ui-line, #3a4466);
+}
+
+.stop-hp-fill {
+  height: 100%;
+  background: #3e8948;
+}
+
+.stop-hp.low .stop-hp-fill {
+  background: #e43b44;
+}
+
+.stop-hp span {
+  position: absolute;
+  inset: 0;
+  color: #fff;
+  font-size: var(--fs-xs);
+  line-height: 18px;
+  text-align: center;
+}
+
+#ui .stop-lines {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 10px;
+  margin: 10px 0 6px;
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+  text-align: left;
+}
+
+#ui .stop-lines dt {
+  opacity: 0.75;
+}
+
+#ui .stop-lines dd {
+  margin: 0;
+  color: #fff;
+}
+
+#ui .stop-lines .risk {
+  color: var(--ui-accent, #feae34);
+}
+
+#ui .stop-lines .calm {
+  color: #a7f070;
+}

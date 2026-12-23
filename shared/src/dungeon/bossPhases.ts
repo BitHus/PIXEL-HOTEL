@@ -7,6 +7,7 @@
 // - Phase 2 and 3 take turns through BOSS_PATTERN: 'melee' (the old blow), 'slam' (a ring around the spot he stands on: walk out or
 //   roll), 'rain' (marked circles, one on the player: step off or roll). Every move is telegraphed (event 'windup' + 'boss_move' with
 //   the circles) and the existing roll's safe window makes any of them miss ('dodged'). Rain picks its circles with the passed rng.
+// - READABLE BOSSES (23 Dec): a move that lands without hitting leaves him stuck (fight2Packs.ts openBoss, fight2 runs): the combo's turn.
 // - State: Enemy.boss (optional; replaced, never changed in place, so an older run copy is never touched).
 
 import {
@@ -36,6 +37,7 @@ import { rngInt } from '../rng.ts';
 import { enemyWindupOf } from '../skillRules.ts';
 import type { Point, Rng } from '../types.ts';
 import { isDodgeSafe } from './combat.ts';
+import { openBoss } from './fight2Packs.ts';
 import { onFloor } from './grid.ts';
 import type { DungeonRun, Enemy } from './run.ts';
 
@@ -109,6 +111,7 @@ export function bossAfterHit(r: DungeonRun, e: Enemy): void {
   e.boss = { phase: now, n: 0, staggerMs: BOSS_STAGGER_MS, off: [...(e.boss?.off ?? []), ...pieces] };
   e.windupMs = 0;
   e.cooldownMs = 0;
+  delete e.staggerMs; // the phase stagger takes over from an opening
   e.path = [];
   r.events.push({ t: 'boss_phase', enemyId: e.id, phase: now as 2 | 3, pieces });
 }
@@ -147,15 +150,17 @@ function startMove(r: DungeonRun, e: Enemy, b: BossState, move: BossMoveId, rng:
 function landMove(r: DungeonRun, e: Enemy, b: BossState, rng: Rng, hooks: BossHooks): void {
   const move = b.move ?? 'melee';
   const p = r.player;
-  if (!bossMoveReaches(move, b, e, p)) r.events.push({ t: 'enemy_miss', enemyId: e.id });
-  else if (isDodgeSafe(p, r.timeMs)) r.events.push({ t: 'dodged', enemyId: e.id });
-  else {
+  const inside = bossMoveReaches(move, b, e, p);
+  const rolled = inside && isDodgeSafe(p, r.timeMs);
+  if (rolled) r.events.push({ t: 'dodged', enemyId: e.id });
+  else if (inside) {
     const [lo, hi] = move === 'slam' ? BOSS_SLAM_HIT : move === 'rain' ? BOSS_RAIN_HIT : [ENEMIES.bone_king.hitMin, ENEMIES.bone_king.hitMax];
     hooks.hurt(rngInt(rng, lo, hi), 'bone_king', e.id);
   }
   const wait = ENEMIES.bone_king.attackEveryMs * (b.phase === 3 ? BOSS_P3_COOLDOWN_MULT : 1);
   e.cooldownMs = Math.round(wait / TICK) * TICK;
   e.boss = { phase: b.phase, n: b.n + 1, staggerMs: 0, off: b.off };
+  if ((!inside || rolled) && !openBoss(r, e) && !rolled) r.events.push({ t: 'enemy_miss', enemyId: e.id });
   r.events.push({ t: 'boss_land', enemyId: e.id, move });
 }
 

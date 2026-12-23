@@ -128,9 +128,23 @@ export const boneKing: MobBuilder = (k) => {
         }
         f.chest.rotation.x += 0.42 * hit;
       }
+      // STUCK (his blow missed, or his armour just fell): down over the mace, one knee bent, the crown hanging, the furnace wide open.
+      const stuck = p.dazed * (1 - w) * (1 - hit);
+      if (stuck > 0) {
+        f.chest.rotation.x += 0.5 * stuck;
+        f.chest.position.y -= 0.17 * stuck;
+        f.hips.position.y -= 0.14 * stuck;
+        f.legs[0]!.rotation.x -= 0.55 * stuck;
+        f.legs[1]!.rotation.x += 0.5 * stuck;
+        f.head.rotation.x += 0.42 * stuck;
+        f.head.rotation.z += Math.sin(p.t * 4) * 0.13 * stuck;
+        swing.rotation.x = lerp(swing.rotation.x, -0.95, stuck);
+        free.rotation.x = lerp(free.rotation.x, 0.35, stuck);
+        f.jaw.rotation.x += 0.35 * stuck;
+      }
       f.jaw.rotation.x += 0.5 * w + 0.3 * p.hurt;
       f.head.rotation.z += Math.sin(p.hurt * 11) * 0.3 * p.hurt;
-      heart.scale.setScalar((1 + Math.sin(p.t * 5) * 0.05 + 0.2 * w + 0.35 * w * rain) * (1 - span(p.death, 0.35, 0.6) * 0.99));
+      heart.scale.setScalar((1 + Math.sin(p.t * 5) * 0.05 + 0.2 * w + 0.35 * w * rain + 0.55 * stuck * (0.75 + 0.25 * Math.sin(p.t * 11))) * (1 - span(p.death, 0.35, 0.6) * 0.99));
       cape.rotation.x = 0.1 + Math.sin(p.t * 1.8) * 0.04 + 0.3 * p.move + 0.25 * w - 0.05 * hit;
       hem.rotation.x = Math.sin(p.t * 1.8 - 0.9) * 0.08 + 0.3 * p.move + Math.sin(p.t * 10.4) * 0.09 * p.move + 0.35 * hit;
       hem.rotation.y = step * 0.12;

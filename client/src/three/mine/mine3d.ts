@@ -10,7 +10,7 @@ import {
   ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, runLadderHint, steerCellChange,
   dungeonNavGrid, type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type Player, type RunResult, type RunUpdate,
   PICKAXE_COOLDOWN_MS, useTarget, deepBandAt, getBlockType, tallyCount, PALETTE, RANK_COLORS, cartBanksHere, DIG_DEPTH_MAX,
-  helmGlintCells, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, type GearId, pickTripGoal, type TripGoal, seamArrivalLine, seamTomorrowLine, shaftName, shaftOffers, RUN_BAG_SLOTS, type ShaftId,
+  helmGlintCells, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, type GearId, pickTripGoal, type TripGoal, seamArrivalLine, seamTomorrowLine, shaftName, shaftOffers, stopPoint, type ShaftId,
 } from '@pixel-hotel/shared';
 import { gearLine, gearMoment } from './mineGearWords.ts';
 import { chipCount } from './digFeel.ts';
@@ -407,6 +407,7 @@ export function setupMine3d(h: Mine3dHooks) {
     me.c.hold('pickaxe');
     me.setRunMode(true);
     gearSaid.clear();
+    openSaid = false;
     wallSaid = false;
     goal = null;
     goalHome = null;
@@ -746,6 +747,14 @@ export function setupMine3d(h: Mine3dHooks) {
         nudge = nextNudge(nudge, 'kill', hitDir.x, hitDir.z, clockS, prefersReducedMotion());
         haptic('break');
       }
+
+      else if (e.t === 'opened') {
+        // READABLE BOSSES: the warden's blow missed you, it is stuck (the gold ring): the words only the first time a visit.
+        if (!openSaid) toast('It is stuck! Strike while the gold ring lasts.');
+        openSaid = true;
+        shake = Math.max(shake, 0.12);
+        haptic('hit');
+      }
       else if (e.t === 'guardian_blocks' || e.t === 'guardian_phase' || e.t === 'guardian_down') {
         const fb = guardianFeedback(e);
         if (fb) {
@@ -774,6 +783,8 @@ export function setupMine3d(h: Mine3dHooks) {
   /** The last gem clink (performance.now ms); a stack's pieces clink at most once per GEM_SFX_GAP_MS. */
   const GEM_SFX_GAP_MS = 60;
   let gemSfxAt = -Infinity;
+  /** READABLE BOSSES: the opening was explained this visit. */
+  let openSaid = false;
 
   /** Hits done over the hardness of the node (0..1) for the block voice pitch. */
   function blockProgress(r: DungeonRun, cell: number): number {
@@ -947,11 +958,9 @@ export function setupMine3d(h: Mine3dHooks) {
     if (pair) notes.push(pair);
     const offers = shaftOffers(r);
     if (offers) {
-      // TWO SHAFTS: which way down. The bag in one line, the trip's goal in the next.
-      const items = r.bag.slots.length;
-      const bag = items === 0 ? 'Your bag is empty.' : cartBanksHere(r) ? 'The ore cart takes your bag up safe.' : `${items} of ${r.player.bagSlots ?? RUN_BAG_SLOTS} bag slots full. It stays at risk.`;
+      // TWO SHAFTS: which way down, under the stop point's three lines; the trip's goal in one more.
       void askShaft(h.ui, {
-        offers, depth: r.floor + 1, hp: r.player.hp, maxHp: r.player.maxHp, notes: [bag, ...notes.slice(0, 1)],
+        offers, depth: r.floor + 1, hp: r.player.hp, maxHp: r.player.maxHp, stop: stopPoint(r), notes: notes.slice(0, 1),
         goal: (s) => {
           const g = s.id === 'lode' && s.ore ? goalOre(s.ore, goal, goalHome, r.bag) : null;
           return g && g.have < g.need ? g : null;
@@ -959,7 +968,7 @@ export function setupMine3d(h: Mine3dHooks) {
       }).then((a) => chooseExit(a.choice, a.choice === 'deeper' ? a.shaft : undefined));
       return;
     }
-    const asked = showExitChoice(h.ui, { place: 'mine', floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold + r.bag.gems, notes });
+    const asked = showExitChoice(h.ui, { place: 'mine', floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold + r.bag.gems, notes, stop: { point: stopPoint(r), hp: r.player.hp, maxHp: r.player.maxHp } });
     skinPanels(h.ui);
     void asked.then((choice) => chooseExit(choice));
   }

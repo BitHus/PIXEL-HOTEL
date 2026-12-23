@@ -3,10 +3,11 @@
 // centered panels in the frame style over a dim shade (like "Buy this?").
 
 import { rankName } from './rank.ts';
-import { getClothing, getFurnitureType, getMaterialType, type RunBag, type RunResult } from '@pixel-hotel/shared';
+import { getClothing, getFurnitureType, getMaterialType, type RunBag, type RunResult, type StopPoint } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
 import { clothingIconUrl, gemIconUrl } from './itemIcon.ts';
 import { appendNotes } from './hintLine.ts';
+import { hpBar, stopLines } from './stopLines.ts';
 import { moneyText, moneyWords } from './moneyWord.ts';
 
 function modal(parent: HTMLElement, title: string, cls = ''): { shade: HTMLElement; box: HTMLElement } {
@@ -56,7 +57,7 @@ export function sealedLine(got: number, need: number): string {
   return `The stairs down are sealed. Find ${left} more rune ${left === 1 ? 'key' : 'keys'} (${got} of ${need}). Leaving is always open.`;
 }
 
-export function showExitChoice(parent: HTMLElement, o: { place?: 'mine' | 'crypt'; floor: number; maxFloors: number; slots: number; gold: number; bagLines?: string[]; notes?: string[]; sealed?: { got: number; need: number } }): Promise<ExitAnswer> {
+export function showExitChoice(parent: HTMLElement, o: { place?: 'mine' | 'crypt'; floor: number; maxFloors: number; slots: number; gold: number; bagLines?: string[]; notes?: string[]; sealed?: { got: number; need: number }; stop?: { point: StopPoint; hp: number; maxHp: number } }): Promise<ExitAnswer> {
   return new Promise((resolve) => {
     const sealed = o.sealed && o.sealed.got < o.sealed.need ? o.sealed : null;
     const deeper = o.floor < o.maxFloors && !sealed;
@@ -66,8 +67,11 @@ export function showExitChoice(parent: HTMLElement, o: { place?: 'mine' | 'crypt
       resolve(a);
     };
     const bag = o.slots === 0 && o.gold === 0 ? 'Your bag is empty.' : `In your bag: ${o.slots} ${o.slots === 1 ? 'slot' : 'slots'} and ${o.gold} ${moneyWords()}.`;
-    box.append(
-      el('div', 'panel-info', sealed ? sealedLine(sealed.got, sealed.need) : exitDescription(o.place ?? 'crypt', o.floor, o.maxFloors)),
+    // THE STOP POINT (3D): hp and three lines (carry, fall, deeper) say it all; the 2D card keeps its sentences.
+    const place = o.place ?? 'crypt';
+    if (o.stop) box.append(hpBar(o.stop.hp, o.stop.maxHp, o.stop.point.heal), ...(sealed ? [el('div', 'panel-info', sealedLine(sealed.got, sealed.need))] : []), stopLines(o.stop.point, place));
+    else box.append(
+      el('div', 'panel-info', sealed ? sealedLine(sealed.got, sealed.need) : exitDescription(place, o.floor, o.maxFloors)),
       ...(o.bagLines ?? [bag]).map(line => el('div', 'panel-info', line)),
     );
     // 3.1 TRIP LINE + HAUL VALUE: what this trip is for and what the bag is worth (three/core/tripCard3d.ts).

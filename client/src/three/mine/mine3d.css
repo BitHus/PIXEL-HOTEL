@@ -600,33 +600,6 @@ body.in-mine3d #ui .run-bar .run-drawer {
   width: min(380px, calc(100vw - 16px));
 }
 
-.shaft-hp {
-  position: relative;
-  height: 18px;
-  border-radius: 9px;
-  overflow: hidden;
-  background: rgba(24, 20, 37, 0.75);
-  box-shadow: 0 0 0 1px var(--ui-line, #3a4466);
-}
-
-.shaft-hp-fill {
-  height: 100%;
-  background: #3e8948;
-}
-
-.shaft-hp.low .shaft-hp-fill {
-  background: #e43b44;
-}
-
-.shaft-hp span {
-  position: absolute;
-  inset: 0;
-  color: #fff;
-  font-size: var(--fs-xs);
-  line-height: 18px;
-  text-align: center;
-}
-
 #ui .shaft-note {
   margin: 4px 0 0;
   font-size: var(--fs-xs);

@@ -21,6 +21,7 @@
 
 import {
   ATTACK_REACH,
+  CAVE_GUARDIAN_WINDUP_PLUS_MS,
   CHEST_OPEN_REACH,
   DEATH_GOLD_LOSS,
   DUNGEON_TICK_MS,
@@ -42,7 +43,6 @@ import {
   GEM_PICKUP_REACH,
   ENEMY_GEM_RANK,
   ROCK_GEM_RANK,
-  MINE_DEATH_ORE_LOSS,
   MINE_REACH,
   ROCK_ORE_MAX,
   ROCK_ORE_MIN,
@@ -77,9 +77,10 @@ import { applyTwist, extraChestRolls, runTwist } from './dailyTwists.ts';
 import { isRangedKind, rangedEnemyTick, rangedWindupOf, resetDodge, tickDodge } from './ranged.ts';
 import { packFight, spreadFight } from './cryptFight.ts';
 import { foeMoveKind, foeMoveTick } from './foeMoves.ts';
-import { clonePacks, openFoe, packAfterKill, packFlush, packAsleep, packMark, packTouched, packWakeTick, startPacks, windupSlotFree } from './fight2Packs.ts';
+import { clonePacks, openBoss, openFoe, packAfterKill, packFlush, packAsleep, packMark, packTouched, packWakeTick, startPacks, windupSlotFree } from './fight2Packs.ts';
 import { firstStrikePlus, floorShrine, ironSkinCut, shrineInput, stairsHealShare } from './shrine.ts';
 import { applySmash, batAsleep, headOff, headTick, landmarkInput, smashAfterWalk, smashInput, smashNearest, wardEats, type SmashHooks } from './cryptLife.ts';
+import { carriedOutSplit } from './stopPoint.ts';
 import { bossAfterHit, bossExposedPlus, bossMoveWindup, bossTick } from './bossPhases.ts';
 import { floorTraps, trapTick } from './traps.ts';
 import { openCache, splitOnDeath, startCacheFloor } from './caches.ts';
@@ -112,16 +113,17 @@ export function enemyTypeOf(e: Pick<Enemy, 'kind' | 'mimic'>): EnemyTableId {
 }
 
 /** PER-ENEMY WIND-UP: the full wind-up of this enemy in this run (its kind + the player's Parry), ms. */
-export function windupTotalOf(r: Pick<DungeonRun, 'player' | 'dodge'> & Partial<Pick<DungeonRun, 'moodRules' | 'place' | 'seed' | 'floor'>>, e: Pick<Enemy, 'kind' | 'boss'>): number {
+export function windupTotalOf(r: Pick<DungeonRun, 'player' | 'dodge'> & Partial<Pick<DungeonRun, 'moodRules' | 'place' | 'seed' | 'floor' | 'dig'>>, e: Partial<Pick<Enemy, 'id'>> & Pick<Enemy, 'kind' | 'boss'>): number {
   if (e.boss?.move) return bossMoveWindup(r, e.boss.move); // D17: the king's phase moves
   if (isRangedKind(e.kind)) return rangedWindupOf(r, e.kind);
   // BIG-CRYPT-1 'Echoing': the plain melee wind-up (not the new monsters' own) rings longer.
   const plus = !isNewMobKind(e.kind) && r.moodRules && r.place !== undefined && r.seed !== undefined && r.floor !== undefined ? (moodRuleOf({ moodRules: r.moodRules, place: r.place, seed: r.seed, floor: r.floor })?.windupPlusMs ?? 0) : 0;
-  return enemyWindupOf(e.kind, r.player.skill) + plus;
+  const warden = r.dig?.guardian !== undefined && r.dig.guardian.id === e.id ? CAVE_GUARDIAN_WINDUP_PLUS_MS : 0;
+  return enemyWindupOf(e.kind, r.player.skill) + plus + warden;
 }
 
 /** How far this enemy's wind-up is, 0 (just started or none) to 1 (the hit lands); for the client tell. */
-export function windupProgressOf(r: Pick<DungeonRun, 'player' | 'dodge'> & Partial<Pick<DungeonRun, 'moodRules' | 'place' | 'seed' | 'floor'>>, e: Pick<Enemy, 'kind' | 'windupMs' | 'boss'>): number {
+export function windupProgressOf(r: Pick<DungeonRun, 'player' | 'dodge'> & Partial<Pick<DungeonRun, 'moodRules' | 'place' | 'seed' | 'floor' | 'dig'>>, e: Partial<Pick<Enemy, 'id'>> & Pick<Enemy, 'kind' | 'windupMs' | 'boss'>): number {
   if (e.windupMs <= 0) return 0;
   const total = windupTotalOf(r, e);
   return Math.min(1, Math.max(0, 1 - e.windupMs / total));
@@ -810,15 +812,7 @@ function die(r: DungeonRun): void {
  */
 function carriedOut(r: DungeonRun): void {
   sweepDrops(r); // OB-8: the ore on the ground counts like the bag (half of each ore is lost below)
-  const totals = new Map<string, number>();
-  for (const l of bagLoot(r.bag)) totals.set(l.item, (totals.get(l.item) ?? 0) + l.qty);
-  const kept: Loot[] = [];
-  const lost: Loot[] = [];
-  for (const [item, qty] of totals) {
-    const gone = item.endsWith('_ore') ? Math.floor(qty * MINE_DEATH_ORE_LOSS) : 0;
-    if (qty - gone > 0) kept.push({ item, qty: qty - gone });
-    if (gone > 0) lost.push({ item, qty: gone });
-  }
+  const { kept, lost } = carriedOutSplit(bagLoot(r.bag));
   r.banked = { ...addToBag(r.banked, kept, Infinity).bag, gold: r.banked.gold + r.bag.gold, gems: r.banked.gems + r.bag.gems };
   r.lost = addToBag(r.lost, lost, Infinity).bag;
   r.bag = emptyRunBag();
@@ -1096,22 +1090,22 @@ function enemyTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
   if (e.windupMs > 0) {
     e.windupMs = Math.max(0, e.windupMs - TICK);
     if (e.windupMs > 0) return;
-    if (d <= ENEMY_MISS_RANGE && isDodgeSafe(p, r.timeMs)) {
-      r.events.push({ t: 'dodged', enemyId: e.id });
-      openFoe(r, e); // C4 (fight2): the roll through the blow opens it
-    } else if (d <= ENEMY_MISS_RANGE) {
-      hurtPlayer(r, elderHit(e, rngInt(rng, stats.hitMin, stats.hitMax)), e.mimic ? 'mimic' : e.kind, e.id); // C-C: an elder hits one harder
-    } else {
-      r.events.push({ t: 'enemy_miss', enemyId: e.id });
-    }
     // Then it waits its attack cooldown (section 10: wind-up, attack, then the cooldown; C-C: a Grave Elder rests shorter).
     e.cooldownMs = elderRestMs(e);
+    if (d <= ENEMY_MISS_RANGE && isDodgeSafe(p, r.timeMs)) {
+      r.events.push({ t: 'dodged', enemyId: e.id });
+      if (!openBoss(r, e)) openFoe(r, e); // C4 (fight2): the roll through the blow opens it; a boss is stuck longer
+    } else if (d <= ENEMY_MISS_RANGE) {
+      hurtPlayer(r, elderHit(e, rngInt(rng, stats.hitMin, stats.hitMax)), e.mimic ? 'mimic' : e.kind, e.id); // C-C: an elder hits one harder
+    } else if (!openBoss(r, e)) {
+      r.events.push({ t: 'enemy_miss', enemyId: e.id });
+    }
     return;
   }
   e.cooldownMs = Math.max(0, e.cooldownMs - TICK);
   if (d <= ATTACK_REACH && e.cooldownMs === 0 && !windupSlotFree(r)) e.cooldownMs = PACK_WINDUP_WAIT_MS; // C5: not all at once
   if (d <= ATTACK_REACH && e.cooldownMs === 0) {
-    e.windupMs = enemyWindupOf(e.kind, p.skill) + (moodRuleOf(r)?.windupPlusMs ?? 0); // BIG-CRYPT-1 'Echoing'
+    e.windupMs = windupTotalOf(r, e); // its kind + Parry, BIG-CRYPT-1 'Echoing', the mine's warden
     e.path = [];
     r.events.push({ t: 'windup', enemyId: e.id, ms: e.windupMs });
     return;
