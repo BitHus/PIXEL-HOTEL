@@ -10,7 +10,8 @@ import { applyChange } from './ledger.ts';
 import { isMaterialId } from './materials.ts';
 import { publicNameAllowed } from './net/chatFilter.ts';
 import { decodeChunk } from './realm/codec.ts';
-import { worldKindOf, WORLD_KINDS, type WorldKind } from './realm/gen4/world.ts';
+import { WORLD_KINDS, type WorldKind } from './realm/gen4/config.ts';
+import { worldKindOf } from './realm/gen4/world.ts';
 import type { RealmCell, RealmGrid } from './realm/grid.ts';
 import { isTerrainKind, realmBlockId } from './realm/kinds.ts';
 import { realmPlaceProblem, realmReachBonus, writeRealmCell, type RealmProblem } from './realm/place.ts';
@@ -87,7 +88,7 @@ const TITLE_WORDS: Readonly<Record<WorldKind, { first: readonly string[]; last: 
   island: { first: ['Gull', 'Salt', 'Shell', 'Far', 'Windy'], last: ['island', 'isle', 'shore'] },
   valley: { first: ['Willow', 'Quiet', 'Long', 'Clover', 'Honey'], last: ['valley', 'dale', 'river'] },
   marsh: { first: ['Misty', 'Reed', 'Frog', 'Moss', 'Lantern'], last: ['marsh', 'fen', 'mire'] },
-  crags: { first: ['Grey', 'Eagle', 'Echo', 'High', 'Thunder'], last: ['crags', 'heights', 'peaks'] },
+  heights: { first: ['Grey', 'Eagle', 'Echo', 'High', 'Thunder'], last: ['crags', 'heights', 'peaks'] },
   dunes: { first: ['Amber', 'Palm', 'Sun', 'Whisper', 'Golden'], last: ['dunes', 'sands', 'oasis'] },
 };
 

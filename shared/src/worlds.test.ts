@@ -38,8 +38,9 @@ function withWild(s = rich()): GameState {
 function lockOne(s: GameState): GameState {
   const bought = buyWorldLock(s, T, true) ?? s;
   const l = lensWorld(bought, bought.worlds.wild!.id)!;
-  const y = groundAt(4, l.realm.seed, 20, 20);
-  const r = lockWorld(l, decodeRealm(l.realm), top(20, y, 20), T, null, true);
+  const g = decodeRealm(l.realm);
+  const { x, y, z } = findSpawn(g); // the arrival cell: always open ground
+  const r = lockWorld(l, g, top(x, y - 1, z), T, null, true);
   if (!r.ok) throw new Error(r.problem);
   return foldWorld(r.state)!;
 }
@@ -281,7 +282,7 @@ describe('repair per world', () => {
     let s = withWild(lockOne(withWild(livedIn(2))));
     const w = s.worlds.kept[0]!;
     const g = decodeRealm(w.realm);
-    let realm = writeRealmCell(w.realm, g, { x: 50, y: 12, z: 50 }, 'planks');
+    let realm = writeRealmCell(w.realm, g, { x: 20, y: 12, z: 20 }, 'planks');
     const lockChunk = Object.keys(w.realm.chunks)[0]!;
     realm = { ...realm, chunks: { ...realm.chunks, [lockChunk]: '!!not a chunk', '99,0': 'AAAA' }, plants: { '40,8,40': { seed: 'dirt_seed', plantedAt: 0, readyAt: 9 } } };
     s = { ...s, worlds: { ...s.worlds, kept: [{ ...w, realm, name: 'Reed Home' }] } };
@@ -289,7 +290,7 @@ describe('repair per world', () => {
     expect(r.dropped).toBe(2);
     const fixed = r.state.worlds.kept[0]!;
     const after = decodeRealm(fixed.realm);
-    expect(kindOf(after, 50, 12, 50)).toBe('planks');
+    expect(kindOf(after, 20, 12, 20)).toBe('planks');
     expect(kindOf(after, w.lock!.x, w.lock!.y, w.lock!.z)).toBe(WORLD_LOCK_ID);
     expect(fixed).toMatchObject({ id: w.id, name: 'Reed Home', keptAt: T, lock: w.lock });
     expect(Object.keys(fixed.realm.plants)).toEqual(['40,8,40']);
@@ -305,6 +306,18 @@ describe('repair per world', () => {
     expect(fixed.realm).toMatchObject({ gen: 4, seed: w.realm.seed });
     expect(kindOf(decodeRealm(fixed.realm), w.lock!.x, w.lock!.y, w.lock!.z)).toBe(WORLD_LOCK_ID);
     expect(r.state.realm).toEqual(s.realm);
+  });
+
+  it('gen 4 is read in an own world only: never as the home land, and an own world is never another generator', () => {
+    const s = withWild();
+    const home = load({ ...s, realm: newRealm(5, undefined, 4) });
+    expect(home.dropped).toBe(1);
+    expect(home.state.realm.gen).toBe(2);
+    expect(home.state.worlds).toEqual(s.worlds);
+    const own = load({ ...s, worlds: { ...s.worlds, wild: { ...s.worlds.wild!, realm: newRealm(5, undefined, 2) } } });
+    expect(own.dropped).toBe(1);
+    expect(own.state.worlds.wild!.realm).toMatchObject({ gen: 4, seed: 5 });
+    expect(own.state.realm).toEqual(s.realm);
   });
 
   it('damaged worlds never cost the game, and an id is never given twice', () => {

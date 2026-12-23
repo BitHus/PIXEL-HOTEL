@@ -4,7 +4,8 @@
 // wild tree on a changed column). The claim and the wilds are plots.ts inWilds; the wild trees are trees.ts wildTreesOf; the lava-free zone
 // round the door is REALM_GEN2_LAVA_FREE_R (owner L6).
 import { REALM_GEN2_LAVA_FREE_R } from '../../config/realm.ts';
-import { getCell, inside, R_AIR, R_GRASS, type RealmGrid } from '../grid.ts';
+import { getCell, inside, islandGen, R_AIR, R_GRASS, type RealmGrid } from '../grid.ts';
+import { worldOf } from '../gen4/world.ts';
 import { pondBaseCell, pondOf } from '../pond.ts';
 import type { RealmState } from '../state.ts';
 import { ihash } from './imath.ts';
@@ -37,13 +38,13 @@ export function meadowPieces(g: RealmGrid, r: Pick<RealmState, 'plants' | 'trees
   return out;
 }
 
-/** The island pieces that stand now on this grid (none on a gen 1 land). "As seeded" = the codec's base with the pond laid in
+/** The island pieces that stand now on this grid (gen 2 and the gen 4 worlds; none on another land). "As seeded" = the codec's base with the pond laid in
  * (pond.ts pondBaseCell): the reeds stand IN the pond water, which terrain baseCell never holds (LW1 FINDING 4 DEC: no reeds stood). */
 export function realmPiecesStanding(g: RealmGrid): Piece[] {
-  if (g.gen !== 2) return [];
+  if (!islandGen(g.gen)) return [];
   const pond = pondOf(g);
-  const base = (x: number, y: number, z: number): number => pondBaseCell(2, g.seed, g.size, x, y, z, pond);
-  return world2(g.seed).pieces.filter(
+  const base = (x: number, y: number, z: number): number => pondBaseCell(g.gen, g.seed, g.size, x, y, z, pond);
+  return worldOf(g.gen, g.seed).pieces.filter(
     (p) => p.kind !== 'lantern_post' && p.kind !== 'woodpile' && inside(g, p.x, p.y, p.z) && getCell(g, p.x, p.y, p.z) === base(p.x, p.y, p.z) && getCell(g, p.x, p.y - 1, p.z) === base(p.x, p.y - 1, p.z),
   );
 }

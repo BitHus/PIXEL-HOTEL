@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { decodeRealm, newRealmTerrain, R_WATER, setCell } from '@pixel-hotel/shared';
+import { decodeRealm, islandGen, newRealmTerrain, R_WATER, setCell } from '@pixel-hotel/shared';
 import { isletGeometries } from './openSea3d.ts';
 import { isletHeight, isletSpots, OPEN_SEA, openSeaQuads } from './openSeaPlan.ts';
 import { meshWater } from './water3d.ts';
 
-const land = (gen: number) => ({ x0: 8, z0: 8, size: gen === 2 ? 96 : 24, seed: 42, gen });
+const land = (gen: number) => ({ x0: 8, z0: 8, size: islandGen(gen) ? 96 : 24, seed: 42, gen });
 
 describe('the open sea round the land (look only)', () => {
-  for (const gen of [1, 2])
+  for (const gen of [1, 2, 4])
     it(`gen ${gen}: the ring covers the outside once and leaves the land open`, () => {
       const w = land(gen);
       const qs = openSeaQuads(w);

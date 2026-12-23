@@ -40,7 +40,7 @@ import { fellRoll } from '../woodcut.ts';
 import { grantXp } from '../xp.ts';
 import { recordTreeFelled } from '../hats.ts';
 import { popRealmBreakDrops } from './drops.ts';
-import { getCell, inside, isSolid, kindOf, R_AIR, R_BEDROCK, R_GRASS, type RealmCell, type RealmGrid } from './grid.ts';
+import { getCell, inside, islandGen, isSolid, kindOf, R_AIR, R_BEDROCK, R_GRASS, type RealmCell, type RealmGrid } from './grid.ts';
 import { realmNoTop, realmSoilHost } from './kinds.ts';
 import type { RealmProblem } from './place.ts';
 import { protectedPlot, tavernPlot } from './plots.ts';
@@ -48,7 +48,8 @@ import { inRealmReach } from './reach.ts';
 import { parseRealmKey, realmKey, type PlantedTreeRecord, type RealmState, type RealmTreeRecord, type WildTreeRecord } from './state.ts';
 import { feetCell } from './target.ts';
 import { baseCell, groundAt, hash2, surfacePoolOf } from './terrain.ts';
-import { world2 } from './gen2/world.ts';
+import { GEN4_TREE_GEMS } from './gen4/config.ts';
+import { worldOf } from './gen4/world.ts';
 import type { RealmBody } from './walk.ts';
 
 /** A wild tree as the seed places it: its host block (the grass top) and its kind. */
@@ -157,9 +158,9 @@ export function wildTreesOf(land: TreeLand): WildTree[] {
     const lone0 = out.length;
     for (let i = 0; i < REALM_LONE_TREES * 4 && out.length - lone0 < REALM_LONE_TREES; i++)
       add(Math.floor(h(99, i, 9) * REALM_MAX), Math.floor(h(99, i, 10) * REALM_MAX), pickKind(h(99, i, 11)));
-  } else if (land.gen === 2) {
-    // GEN 2 brings its own list: the island's tree SPOTS (groves by region, homestead framing trees, lone trees; gen2/world.ts).
-    for (const t of world2(land.seed).trees) out.push({ x: t.x, y: t.y, z: t.z, kind: t.kind });
+  } else if (islandGen(land.gen)) {
+    // GEN 2 and 4 bring their own list: the island's tree SPOTS (groves by region, homestead framing trees, lone trees; gen2/world.ts).
+    for (const t of worldOf(land.gen, land.seed).trees) out.push({ x: t.x, y: t.y, z: t.z, kind: t.kind });
   }
   if (wildCache.size > 64) {
     wildCache.clear();
@@ -208,7 +209,7 @@ export function realmRegrowMs(state: (Pick<GameState, 'player'> & { realm?: Tree
 function wildColumnIntact(g: RealmGrid, t: RealmCell): boolean {
   if (!inside(g, t.x, t.y, t.z)) return false;
   const host = getCell(g, t.x, t.y, t.z);
-  if (g.gen === 2 ? host === R_AIR || host !== baseCell(2, g.seed, t.x, t.y, t.z) : host !== R_GRASS) return false;
+  if (islandGen(g.gen) ? host === R_AIR || host !== baseCell(g.gen, g.seed, t.x, t.y, t.z) : host !== R_GRASS) return false;
   for (let k = 1; k <= REALM_TREE_HEIGHT; k++) if (getCell(g, t.x, t.y + k, t.z) !== R_AIR) return false;
   return true;
 }
@@ -331,7 +332,7 @@ export function chopRealmTree(state: GameState, g: RealmGrid, host: RealmCell, a
   const sapling = saplingOf(tree.kind);
   const saplings = tree.wild ? (rng() < REALM_SAPLING_WILD_CHANCE ? 1 : 0) : REALM_SAPLING_BACK + (rng() < REALM_SAPLING_EXTRA_CHANCE ? 1 : 0);
   if (saplings > 0) loot[sapling] = saplings;
-  const gems = REALM_TREE_GEMS;
+  const gems = g.gen === 4 ? GEN4_TREE_GEMS : REALM_TREE_GEMS;
   const paid = applyChange(state, { reason: 'chop', ...(ground ? {} : { materials: loot }), ...(gems > 0 ? { gems } : {}), note: `${tree.kind}@realm@${key}` }, at);
   if (!paid) return { ok: false, problem: 'no_tree' };
   const next = { ...trees };

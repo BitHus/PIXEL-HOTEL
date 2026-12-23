@@ -2,7 +2,7 @@
 // the haze (a flat ring of the same water, openSeaQuads) with small islets in it (isletSpots): bare rocks and sandbanks close by, wooded
 // islands (a forest rim) further out, so every camera angle has something behind the coast. Look only: nothing here is terrain, nothing can be
 // reached, no save. Everything is a hash of the land's seed. openSea3d.ts draws it.
-import type { RealmGrid } from '@pixel-hotel/shared';
+import { islandGen, type RealmGrid } from '@pixel-hotel/shared';
 
 /** The land's window on the ground. */
 export type SeaWindow = Pick<RealmGrid, 'x0' | 'z0' | 'size' | 'seed' | 'gen'>;
@@ -31,14 +31,14 @@ export interface SeaQuad {
 
 const NONE = [0, 0, 0, 0] as const;
 
-/** The flat water round the window. An island with its own sea (gen 2) runs on without a line; an older land gets a foam line at its foot. */
+/** The flat water round the window. An island with its own sea (gen 2 and 4) runs on without a line; an older land gets a foam line at its foot. */
 export function openSeaQuads(w: SeaWindow): SeaQuad[] {
   const R = OPEN_SEA.reach;
   const a = w.x0;
   const b = w.x0 + w.size;
   const c = w.z0;
   const d = w.z0 + w.size;
-  if (w.gen === 2) {
+  if (islandGen(w.gen)) {
     const u = OPEN_SEA.under;
     return [
       { x0: a - R, z0: c - R, x1: b + R, z1: c + u, shore: NONE },

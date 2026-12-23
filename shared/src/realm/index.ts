@@ -38,7 +38,8 @@ export * from './pondFish.ts';
 export * from './trees.ts';
 export * from './gen2/land.ts';
 export { type Piece, world2 } from './gen2/world.ts'; // WARM LAND 23 DEC: the client's welcome plan reads where the seed's trees and pieces are
-export * from './gen4/world.ts'; // OWN WORLDS: gen 4 (the kinds, the terrain)
+export * from './gen4/world.ts'; // OWN WORLDS: gen 4 (the terrain, the find)
+export { WORLD_KINDS, type WorldKind } from './gen4/config.ts';
 // LW9 = the road data of a gen 2 island (path map, door, claim, sites) for the client's road life.
 export * from './road.ts';
 // WG4 + WG5 = water blocks (basin rule, bucket) and fishing any water.

@@ -30,8 +30,8 @@ import {
 } from '../config/realmWater.ts';
 import type { GameState } from '../gameState.ts';
 import { ownedPiece } from '../gear.ts';
-import { world2 } from './gen2/world.ts';
-import { getCell, inside, isSolid, R_AIR, R_LAVA, R_WATER, setCell, type RealmCell, type RealmGrid } from './grid.ts';
+import { worldOf } from './gen4/world.ts';
+import { getCell, inside, islandGen, isSolid, R_AIR, R_LAVA, R_WATER, setCell, type RealmCell, type RealmGrid } from './grid.ts';
 import { realmReachBonus, writeRealmCell, type RealmProblem } from './place.ts';
 import { protectedPlot, tavernPlot } from './plots.ts';
 import { inRealmReach } from './reach.ts';
@@ -176,7 +176,7 @@ export function changeLeaks(g: RealmGrid, c: RealmCell, idx: number): boolean {
 
 /** The PUNCH guard: true when breaking the block at `c` would let water out ("Scoop the water first"). */
 export function holdsWater(g: RealmGrid, c: RealmCell): boolean {
-  if (g.gen === 2 || !isSolid(g, c.x, c.y, c.z)) return false;
+  if (islandGen(g.gen) || !isSolid(g, c.x, c.y, c.z)) return false;
   return changeLeaks(g, c, R_AIR);
 }
 
@@ -202,8 +202,8 @@ export type RegionName = 'meadow' | 'birchwood' | 'pine' | 'marsh' | 'heath' | '
 
 /** The region of a column (gen 2: the world's region map; gen 1: the meadow). */
 export function regionAt(g: Pick<RealmGrid, 'gen' | 'seed'>, x: number, z: number): RegionName {
-  if (g.gen !== 2) return 'meadow';
-  const w = world2(g.seed);
+  if (!islandGen(g.gen)) return 'meadow';
+  const w = worldOf(g.gen, g.seed);
   if (x < 0 || z < 0 || x >= w.w || z >= w.d) return 'meadow';
   return w.regions[w.region[z * w.w + x]!]?.theme ?? 'meadow';
 }
@@ -279,7 +279,7 @@ export function pourProblem(state: Pick<GameState, 'player' | 'realm'>, g: Realm
   if (state.realm.plants[realmKey({ x: cell.x, y: cell.y - 1, z: cell.z })]) return 'taken';
   if (realmTreeTrunkAt(state.realm, g, cell, at)) return 'tree';
   // BIG-LAND-1b: on gen 2 a pour on open ground is a finite spring (waterFlow.ts); gen 1 keeps the basin rule.
-  if (g.gen !== 2 && !basinOf(g, cell).ok) return 'leaks';
+  if (!islandGen(g.gen) && !basinOf(g, cell).ok) return 'leaks';
   if (getCell(g, cell.x, cell.y - 1, cell.z) === R_LAVA) return 'leaks';
   if (waterBelow(g, cell) + 1 > REALM_WATER_DEPTH_MAX) return 'too_deep';
   const cols = placedWaterColumns(state.realm);
@@ -299,7 +299,7 @@ export type WaterResult = { ok: true; state: GameState; cell: RealmCell; natural
  * block, water or lava under it); gen 1 keeps the cell.
  */
 export function pourLanding(g: RealmGrid, cell: RealmCell): RealmCell {
-  if (g.gen !== 2 || getCell(g, cell.x, cell.y, cell.z) !== R_AIR) return cell;
+  if (!islandGen(g.gen) || getCell(g, cell.x, cell.y, cell.z) !== R_AIR) return cell;
   let y = cell.y;
   while (y > 1 && getCell(g, cell.x, y - 1, cell.z) === R_AIR) y--;
   return { x: cell.x, y, z: cell.z };
@@ -317,7 +317,7 @@ export function pourBucket(state: GameState, g: RealmGrid, at0: RealmCell, body:
     ...state.realm,
     water,
     bucket: bucketOf(state).water - 1,
-    ...(g.gen === 2 ? { pouredAt: { ...pruneTimes({ water, pouredAt: state.realm.pouredAt }), [key]: at } } : {}),
+    ...(islandGen(g.gen) ? { pouredAt: { ...pruneTimes({ water, pouredAt: state.realm.pouredAt }), [key]: at } } : {}),
   };
   return { ok: true, state: { ...state, realm }, cell, natural: false };
 }
@@ -327,7 +327,7 @@ export function pourBucket(state: GameState, g: RealmGrid, at0: RealmCell, body:
  * stream's bed). Runoff is never scooped by itself: scoop its source and the stream drains with it.
  */
 export function runoffAt(g: RealmGrid, realm: Pick<RealmState, 'water' | 'plants' | 'pouredAt'>, c: RealmCell, now?: number): boolean {
-  if (g.gen !== 2) return false;
+  if (!islandGen(g.gen)) return false;
   return realmWaterFlow(g, realm, now).some((f) => f.x === c.x && f.z === c.z && (f.y === c.y || f.y === c.y + 1));
 }
 
@@ -344,8 +344,8 @@ function lastingSpot(g: RealmGrid, x: number, z: number): boolean {
   if (protectedPlot(g, x, z)) return true;
   const p = tavernPlot(g).pond;
   if (p.w > 0 && x >= p.x0 && x < p.x0 + p.w && z >= p.z0 && z < p.z0 + p.d) return true;
-  if (g.gen !== 2) return false;
-  return world2(g.seed).sites.some((s) => s.kind === 'well' && x >= s.plot.x0 && x < s.plot.x0 + s.plot.w && z >= s.plot.z0 && z < s.plot.z0 + s.plot.d);
+  if (!islandGen(g.gen)) return false;
+  return worldOf(g.gen, g.seed).sites.some((s) => s.kind === 'well' && x >= s.plot.x0 && x < s.plot.x0 + s.plot.w && z >= s.plot.z0 && z < s.plot.z0 + s.plot.d);
 }
 
 /**

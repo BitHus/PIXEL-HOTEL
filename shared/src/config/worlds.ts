@@ -5,8 +5,6 @@
 export const WORLDS_ENABLED = false;
 /** The terrain generator of every own world that is not the home land (shared/src/realm/gen4/). A home land is never gen 4. */
 export const REALM_GEN_WORLD = 4;
-/** Columns per side of an own world (its footprint and its window). */
-export const REALM_WORLD_SIZE = 64;
 /** Locked worlds a player keeps at most (the home land and the one wild world not counted). */
 export const WORLDS_KEPT_MAX = 3;
 /** Spare world locks in the bag at most. */

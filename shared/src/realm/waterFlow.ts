@@ -19,7 +19,7 @@ import {
   REALM_POUR_REACH,
   REALM_POUR_SETTLED_REACH,
 } from '../config/realmWater.ts';
-import { getCell, inside, R_AIR, R_LAVA, R_WATER, type RealmCell, type RealmGrid } from './grid.ts';
+import { getCell, inside, islandGen, R_AIR, R_LAVA, R_WATER, type RealmCell, type RealmGrid } from './grid.ts';
 import type { RealmState } from './state.ts';
 
 /** Natural water's stream: this many blocks sideways (and a fall spends the same budget). */
@@ -64,7 +64,7 @@ export function realmFlowNextChange(realm: FlowRealm, now: number): number | nul
  * Gen 1 has none.
  */
 export function realmWaterFlow(g: RealmGrid, realm: FlowRealm, now?: number): RealmFlowCell[] {
-  if (g.gen !== 2) return [];
+  if (!islandGen(g.gen)) return [];
   const plants = realm.plants;
   const idxOf = (x: number, y: number, z: number): number => (y * g.d + z) * g.w + x;
   /** Running water may enter (x, y, z): open air in the land, above the floor, no plant growing in it. */

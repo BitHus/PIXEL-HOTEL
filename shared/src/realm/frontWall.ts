@@ -1,24 +1,24 @@
-// T15D-5 THE TAVERN FRONT IS SOLID: the tavern front on a land (gen 1 and the plate; gen 2 has none) is a picture over its protected plot,
+// T15D-5 THE TAVERN FRONT IS SOLID: the tavern front on a land (gen 1 and the plate; gen 2 and 4 have none) is a picture over its protected plot,
 // and its columns were open ground: the stick walked the avatar in, onto what looked like the roof, and a tap on the door walked behind
 // the house. frontWallCells lists the cells the walk treats as solid there (the trunk hook of walk.ts, setRealmTrunks): every footprint
 // column from its lowest ground to REALM_FRONT_WALL_UP above its highest, EXCEPT the lit door cell (the footprint's front row at the
 // doorstep column), which stays walkable: walking into it is how the door back to the tavern fires. Pure; nothing stored.
 import { realmKey } from './state.ts';
-import { topSolid, type RealmGrid } from './grid.ts';
+import { islandGen, topSolid, type RealmGrid } from './grid.ts';
 import { tavernPlot } from './plots.ts';
 
 /** How many cells above the highest ground under the footprint stay solid (2 = the body, +2 = no hop or drop in from a stack). */
 export const REALM_FRONT_WALL_UP = 4;
 
-/** The lit door cell of the tavern front (column x, z): the footprint's row facing the doorstep, at the doorstep's column. Null on gen 2. */
+/** The lit door cell of the tavern front (column x, z): the footprint's row facing the doorstep, at the doorstep's column. Null on gen 2 and 4 (no tavern front). */
 export function frontDoorColumn(g: Pick<RealmGrid, 'gen' | 'seed' | 'size'>): { x: number; z: number } | null {
-  if (g.gen === 2) return null;
+  if (islandGen(g.gen)) return null;
   const p = tavernPlot(g);
   const north = p.tavern.z0 >= p.door.z;
   return { x: p.door.x, z: north ? p.tavern.z0 : p.tavern.z0 + p.tavern.d - 1 };
 }
 
-/** The cells ("x,y,z") the walk treats as solid inside the tavern front's footprint (empty on gen 2 and with no plot). */
+/** The cells ("x,y,z") the walk treats as solid inside the tavern front's footprint (empty on gen 2 and 4). */
 export function frontWallCells(g: RealmGrid): Set<string> {
   const out = new Set<string>();
   const door = frontDoorColumn(g);
