@@ -8,6 +8,7 @@
 // The face and corner maths are the old realmMesher.ts meshChunk line by line (per-corner AO, tone, drop-edge lips, the brighter diagonal),
 // so the look is unchanged: realmMeshGolden.test.ts compares it with a frozen copy of the old mesher.
 import { DROP_LIP, levelTone, toneJitter } from '../blocks/heightReads.ts';
+import { glassJoin, hedgeJoin, JOIN_GLASS, JOIN_HEDGE, JOIN_PATH, pathKerb, roofTrim, runOn, wayOn } from './realmJoins.ts';
 
 /** The shared grid's fixed indices and flag (asserted equal to shared/src/realm/grid.ts in realmMeshGolden.test.ts). */
 export const AIR = 0;
@@ -43,7 +44,9 @@ export const PAINTED: readonly string[] = ['dock_planks', 'pale_gravel', 'landin
   // JEWEL HEARTS 19 DEC: the six jewels wear their gem cut and heart on the land too (153 painted rows, still 4 pairs x 64 rows)
   'cinderheart', 'tarnwater', 'fernlight', 'honeyknot', 'sunvault', 'stillfrost',
   // RB7 SEVENFOLD: the legendary jewel's prism cut on the land too (154 painted rows)
-  'sevenfold'];
+  'sevenfold',
+  // LAND JOINS 23 DEC: a joined hedge and cobble path need their leaves and stones (157 painted rows)
+  'hedge_block', 'firefly_hedge', 'cobblestone'];
 /**
  * SPLICE TREE S2: the atlas keeps at most 64 rows of 64 px (4096 px tall, inside every phone's texture limit); past 63 painted blocks it
  * puts ATLAS_PAIRS (side + top) pairs side by side in a row. Logical row r (0 = grass) sits in pair r % ATLAS_PAIRS of physical row
@@ -87,6 +90,10 @@ export interface LookTable {
   /** SPLICE TREE S4: FORM_SLAB = a half block (the lower half of its cell), FORM_POST = a pillar (POST_W wide, full height); 0 / absent = a
    *  cube. Never opaque for its neighbours (like a stair), so the faces beside it are drawn. Optional so an older table meshes as before. */
   form?: Uint8Array;
+  /** LAND JOINS (realmJoins.ts): how an index joins its neighbours (JOIN_*, 0 = not) and the colour of its frame, kerb or boards (rgb at
+   *  i * 3). Optional so an older table meshes as before; realmChunks.ts atlasTable fills them. */
+  join?: Uint8Array;
+  trim?: Float64Array;
 }
 
 export const FORM_SLAB = 1;
@@ -126,7 +133,7 @@ export interface PackedChunk {
 
 export const SLAB_W = CHUNK_W + 2;
 
-const FACES: readonly { n: readonly [number, number, number]; c: readonly (readonly [number, number, number])[] }[] = [
+export const FACES: readonly { n: readonly [number, number, number]; c: readonly (readonly [number, number, number])[] }[] = [
   { n: [1, 0, 0], c: [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]] },
   { n: [-1, 0, 0], c: [[0, 0, 1], [0, 1, 1], [0, 1, 0], [0, 0, 0]] },
   { n: [0, 1, 0], c: [[0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0]] },
@@ -140,7 +147,7 @@ function empty(): MeshArrays {
 }
 
 /** Inset each tile by one texel to keep neighbouring patterns out of the rim. CanvasTexture flips Y. */
-function atlasUv(m: MeshArrays, row: number, side: boolean, u: number, v: number): void {
+export function atlasUv(m: MeshArrays, row: number, side: boolean, u: number, v: number): void {
   const pair = row % ATLAS_PAIRS;
   const r = (row - pair) / ATLAS_PAIRS;
   m.uv.push((pair * 2 + (side ? 1.02 : 0.02) + u * 0.96) / (2 * ATLAS_PAIRS), (r + 0.02 + v * 0.96) / ATLAS_ROWS);
@@ -218,7 +225,7 @@ function boxQuads(m: MeshArrays, x: number, y: number, z: number, lo: readonly n
 
 // The corner reads cardinal neighbours only. A turned row must have a matching
 // return on the other side, so two isolated pieces never both become corners.
-const UPHILL = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
+export const UPHILL = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
 const EAVES = 0.04;
 
 export function roofProfile(facing: number, neighbour: (a: number, b: number) => number) {
@@ -260,7 +267,8 @@ function roofQuads(m: MeshArrays, x: number, y: number, z: number, facing: numbe
     m.pos.push(x + u, y + h, z + v);
     m.nrm.push(nx, ny, nz);
     const top = ny > 0;
-    if (t.atlasRow) atlasUv(m, row, !!row && !top, a, b);
+    // LAND JOINS: the slope's tiles run on, without the tile's own rim as a line between two blocks
+    if (t.atlasRow) atlasUv(m, row, !!row && !top, top && t.join ? 0.04 + a * 0.92 : a, top && t.join ? 0.04 + b * 0.92 : b);
     else m.uv.push(0.01 + a * 0.48, b);
     const shade = tone * (ny < 0 ? 0.55 : top ? 1 : 0.79);
     const c = top ? ci : ci + 3;
@@ -308,8 +316,13 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
   /** The grid's getCell over the slab: bedrock below y 0, air above (the border holds the window's air already). */
   const get = (x: number, y: number, z: number): number => (y < 0 ? BEDROCK : y >= h ? AIR : cells[(y * SLAB_W + (z - z0 + 1)) * SLAB_W + (x - x0 + 1)]!);
   const form = t.form;
-  const opaque = (idx: number): boolean => t.solid[idx] === 1 && t.stair[idx]! < 0 && (see === undefined || see[idx] !== 1) && (form === undefined || form[idx] === 0);
-  const occ = (x: number, y: number, z: number): number => (opaque(get(x, y, z)) ? 1 : 0);
+  const join = t.join;
+  const opaque = (idx: number): boolean => t.solid[idx] === 1 && t.stair[idx]! < 0 && (see === undefined || see[idx] !== 1) && join?.[idx] !== JOIN_HEDGE && (form === undefined || form[idx] === 0);
+  const ctx = { t, get, opaque };
+  const occ = (x: number, y: number, z: number): number => {
+    const i = get(x, y, z);
+    return opaque(i) || join?.[i] === JOIN_HEDGE ? 1 : 0; // a joined hedge is not a full cube, but its foot still shades the ground
+  };
   for (let y = s.from ?? 0; y < h; y++)
     for (let z = z0; z < z0 + CHUNK_W; z++)
       for (let x = x0; x < x0 + CHUNK_W; x++) {
@@ -331,11 +344,26 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
           continue;
         }
         if (facing >= 0) {
-          if (t.roof?.[id]) roofQuads(m, x, y, z, facing, t, ci, j, get);
-          else stairQuads(m, x, y, z, facing, t, ci, j);
+          if (t.roof?.[id]) {
+            roofQuads(m, x, y, z, facing, t, ci, j, get);
+            if (join) roofTrim(m, x, y, z, id, facing, j, ctx);
+          } else stairQuads(m, x, y, z, facing, t, ci, j);
+          continue;
+        }
+        const joins = join?.[id] ?? 0;
+        if (joins === JOIN_GLASS) {
+          glassJoin(out, x, y, z, id, j, ctx);
+          continue;
+        }
+        if (joins === JOIN_HEDGE) {
+          hedgeJoin(m, x, y, z, id, j, ctx);
           continue;
         }
         const row = t.atlasRow?.[id] ?? 0;
+        // LAND JOINS: a path's stones run on into the next path block (no rim between them)
+        const way = joins === JOIN_PATH;
+        if (way) pathKerb(m, x, y, z, id, j, ctx);
+        const on = (axis: number, sign: number): boolean => axis !== 1 && wayOn(t, get(x + (axis === 0 ? sign : 0), y, z + (axis === 2 ? sign : 0)));
         const capped = opaque(get(x, y + 1, z));
         const lavaTop = isLava && get(x, y + 1, z) !== LAVA ? LAVA_TOP : 1;
         for (const f of FACES) {
@@ -353,7 +381,7 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
             const tile = grassSide || row !== 0;
             // Dock planks (first painted row) face north like the unturned landing and room boards.
             if (row === 1 && f.n[1] === 1) atlasUv(m, row, false, c[0], 1 - c[2]);
-            else if (t.atlasRow && !isLava) atlasUv(m, row, grassSide || (row !== 0 && f.n[1] !== 1), c[t1]!, c[t2]!);
+            else if (t.atlasRow && !isLava) atlasUv(m, row, grassSide || (row !== 0 && f.n[1] !== 1), way ? runOn(c[t1]!, on(t1, -1), on(t1, 1)) : c[t1]!, way ? runOn(c[t2]!, on(t2, -1), on(t2, 1)) : c[t2]!);
             else m.uv.push((grassSide ? 0.51 : 0.01) + c[t1]! * 0.48, c[t2]!);
             // Occlusion from the three blocks around this corner in the layer the face looks into.
             const o = [x + f.n[0], y + f.n[1], z + f.n[2]];

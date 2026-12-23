@@ -12,7 +12,8 @@ import { DRINK_TYPES, FIXED_FOOD_TYPES, getMaterialType, isSeedId, materialGroup
 import type { Plant } from './room.ts';
 import { splicePreview } from './splice.ts';
 import { spliceDialogText } from './spliceAsk.ts';
-import { seedProduct, seedRank } from './seeds.ts';
+import { isFoodSeed, seedGrowMs, seedProduct, seedRank } from './seeds.ts';
+import { isSaplingId } from './treeData.ts';
 import type { Rank, SeedId } from './types.ts';
 import { waterProblem } from './watering.ts';
 
@@ -33,6 +34,26 @@ export function growLeftWords(leftMs: number): string {
   if (min < 90) return `Ready in about ${min} min`;
   const h = Math.round(leftMs / 3_600_000);
   return h < 48 ? `Ready in about ${h} h` : `Ready in about ${Math.round(h / 24)} days`;
+}
+
+/**
+ * SEED CARD (23 Dec, Bouwlijst 22): where a seed goes and when it is ripe, so a player can choose between a quick crop and one for tomorrow.
+ * From an hour up it names the part of the day too, counted from the player's own clock (`hour` 0..23, passed in). "About": skills shorten it.
+ */
+export function seedRipeLine(seed: SeedId, hour: number): string {
+  const where = isSaplingId(seed) ? 'Plant it with room around it.' : isFoodSeed(seed) ? 'Plant it in soil.' : 'Plant it on top of a block.';
+  const ms = seedGrowMs(seed);
+  if (ms < 60_000) return `${where} Ripe in under a minute.`;
+  const min = Math.round(ms / 60_000);
+  if (min < 60) return `${where} Ripe in about ${min} min.`;
+  const h = Math.round(min / 60);
+  const at = hour + h;
+  const of = at % 24;
+  const part = of >= 5 && of < 12 ? 'morning' : of >= 12 && of < 18 ? 'afternoon' : of >= 18 && of < 23 ? 'evening' : 'night';
+  const late = part === 'night' && of < 5; // the small hours belong to the evening before
+  const days = Math.floor(at / 24) - (late ? 1 : 0) + (late && hour < 5 ? 1 : 0);
+  const when = days <= 0 ? (part === 'night' ? 'tonight' : `this ${part}`) : days === 1 ? `tomorrow ${part}` : `in ${days} days`;
+  return `${where} Ripe in about ${h} h: plant it now and pick it ${when}.`;
 }
 
 const STAGE_WORDS: Record<PlantStage, string> = { sprout: 'Sprout', small: 'Growing', full: 'Ripe' };
