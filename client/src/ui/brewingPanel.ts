@@ -11,9 +11,10 @@ import { jumpToRecipe, showRecipeGrid } from './recipeJump.ts';
 import './recipeGrid.css';
 import { brewGarden, gardenInputs } from './brewGarden.ts';
 import './brewGarden.css';
+import { createAgainMemory, type AgainMemory } from './againMemory.ts';
 import { helpFold, iconBox, panelShell } from './panelShell.ts';
 import { rankName } from './rank.ts';
-import { cookTimeText, needChip, recipeCraving, recipeHead, shortageLines, shortText, vesselBar } from './cookingPanel.ts';
+import { againRow, cookTimeText, needChip, recipeCraving, recipeHead, shortageLines, shortText, vesselBar } from './cookingPanel.ts';
 import { moneyWords } from './moneyWord.ts';
 import { cropWarning, showCropHint } from './showFirst.ts';
 import type { SeenMap } from '@pixel-hotel/shared';
@@ -31,6 +32,8 @@ export interface BrewingHooks {
   start(barrelUid: number, drink: BrewCard['id']): void;
   /** Collect the finished brew of the open barrel. */
   collect(barrelUid: number): void;
+  /** What each barrel brewed last (absent = only what this panel saw). */
+  again?: AgainMemory<BrewCard['id']>;
   /** EV3-1: event recipes (drinks.json `event`) show while this says their event runs (absent = never). */
   eventDrinks?(): boolean;
 }
@@ -61,7 +64,7 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
   let warning = cropWarning(undefined, {});
   let brews: readonly Brew[] = [];
   /** GP3-2: the last drink seen brewing at each barrel, for Again. A barrel brews one fixed batch, so there is no Max. */
-  const lastDrink = new Map<number, BrewCard['id']>();
+  const lastDrink = hooks.again ?? createAgainMemory<BrewCard['id']>();
 
   const expanded = new Set<BrewCard['id']>();
   const gardenFold = (c: BrewCard, found: () => readonly string[]): HTMLElement => {
@@ -146,7 +149,7 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
     const mine = uid === null ? undefined : brews.find((b) => b.barrelUid === uid);
     if (mine) {
       focusPending = false;
-      lastDrink.set(mine.barrelUid, mine.drink);
+      lastDrink.note(mine.barrelUid, `${mine.drink}:${mine.readyAt}`, mine.drink);
       const d = getDrinkType(mine.drink);
       const skills = hooks.skills?.();
       const left = brewReadyInMs(mine, now());
@@ -157,7 +160,7 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
       const box = el('div', `panel-info cook-state${left > 0 ? '' : ' ready'}`);
       box.append(el('div', 'catalog-name', `${mugs} mugs of ${d.name}`));
       if (left > 0) {
-        box.append(vesselBar('tankard', (1 - left / brewLengthMs(mine, skills)) * 100, iconBox(materialIconUrl(mine.drink))), el('div', 'catalog-sub', `Brewing: ready in ${cookTimeText(left)}. It brews while the game is closed too.`));
+        box.append(vesselBar('tankard', (1 - left / brewLengthMs(mine, skills)) * 100, iconBox(materialIconUrl(mine.drink))), el('div', 'catalog-sub', `Brewing: ready in ${cookTimeText(left)}. It brews while the game is closed too.`), el('div', 'catalog-sub', 'One brew at a time: the barrel is free again once you collect.'));
       } else {
         box.append(el('div', 'catalog-sub ready-text', 'Ready!'), textButton('Collect', () => uid !== null && hooks.collect(uid), 'primary collect-btn'));
       }
@@ -166,19 +169,21 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
       return;
     }
     readyKey = undefined;
-    const lastId = uid === null ? undefined : lastDrink.get(uid);
+    const lastId = lastDrink.last(uid);
     // The barrel still owns the start action. Recheck the crops and season at every redraw.
     const suggested = hooks.harvestDrink?.();
     const eventOpen = hooks.eventDrinks?.() ?? false;
     const harvest = suggested && canBrewAgain(materials, suggested, eventOpen)
       ? textButton('Brew ' + getDrinkType(suggested).name, () => uid !== null && hooks.start(uid, suggested), 'primary brew-again brew-harvest')
       : null;
-    const again = lastId && lastId !== suggested && canBrewAgain(materials, lastId, eventOpen)
-      ? textButton(`Again: ${getDrinkType(lastId).name}`, () => uid !== null && hooks.start(uid, lastId), 'primary brew-again')
-      : null;
+    // An event drink out of its season has no card, so it has no Again either.
+    const lastCard = lastId && !(harvest && lastId === suggested) ? brewCards(materials, eventOpen).find((c) => c.id === lastId) : undefined;
+    const again = lastCard && againRow({
+      label: `Again: ${getDrinkType(lastCard.id).name}`, cls: 'brew-again', can: lastCard.can, inputs: lastCard.inputs, where: hooks.ingredientHint,
+      hint: warning(getDrinkType(lastCard.id).inputs), start: () => { if (uid !== null) hooks.start(uid, lastCard.id); },
+    });
     top.replaceChildren(...(harvest ? [harvest] : []), ...(again ? [again] : []), helpFold('A barrel brews one drink at a time. Nothing is collected for you: tap the barrel when it is ready. More barrels brew more at once. Put the mugs on the menu (tap the bar) so guests can order them.'));
     if (harvest && suggested) showCropHint(harvest, warning(getDrinkType(suggested).inputs));
-    if (again && lastId) showCropHint(again, warning(getDrinkType(lastId).inputs));
     // VS 8: cookable first (stable sort keeps the data order inside each group).
     const cards = brewCards(materials, eventOpen);
     const priority = (c: BrewCard) => c.id === requested ? 3 : !c.can ? 0 : c.id === suggested ? 2 : 1;

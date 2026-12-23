@@ -90,7 +90,8 @@ export interface WorkshopHooks {
 
 export interface WorkshopPanel {
   readonly el: HTMLElement;
-  refresh(player: Player): void;
+  /** `furniture`: pieces in the bag per type (not the placed ones). */
+  refresh(player: Player, furniture?: Readonly<Record<string, number>>): void;
   /** Turns to a tab (CS3: The Square Anvil opens the Forge tab). */
   setTab(t: WorkshopTab): void;
   /** TESTER 19 DEC R3 M4: a line said under the recipe just made (a jewel's own line); a toast stays hidden while the panel fills the screen. */
@@ -206,6 +207,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
   let lanternFirst = false;
   let said: { recipe: string; text: string } | null = null;
   let player: Player | null = null;
+  let furniture: Readonly<Record<string, number>> = {};
   const benchTry = hooks.benchTry;
   const bench = benchTry
     ? createWorkshopBench({ tryBench: benchTry, recipeRow: (r, p) => recipeRow(r, p), recipeIcon: recipeIconUrl, recipeName, redraw: () => draw() })
@@ -255,7 +257,9 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       const part = el('span', have < n ? 'need short' : 'need', `${getMaterialType(id).name} ${have}/${n}`);
       needs.append(part);
     }
-    info.append(makesStyle(r) ? el('div', 'catalog-name', recipeName(r)) : rankName('div', 'catalog-name', recipeName(r), r.makes), el('div', 'catalog-sub', kind), needs);
+    // The amount you have: a made thing counts itself, furniture is counted in the bag.
+    const inBag = makesStyle(r) ? 0 : makesItem(r) ? p.materials[r.makes as MaterialId] ?? 0 : furniture[r.makes] ?? 0;
+    info.append(makesStyle(r) ? el('div', 'catalog-name', recipeName(r)) : rankName('div', 'catalog-name', inBag > 0 ? `${recipeName(r)} (${inBag})` : recipeName(r), r.makes), el('div', 'catalog-sub', kind), needs);
     if (said?.recipe === r.id) {
       const line = el('div', 'catalog-sub workshop-said', said.text);
       line.setAttribute('role', 'status');
@@ -356,6 +360,8 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
           needs.append(el('span', have < n ? 'need short' : 'need', `${getMaterialType(bar).name} ${have}/${n}`));
         }
         info.append(needs);
+        // A limit says itself: the tiers come in order.
+        if (state === 'locked') info.append(el('div', 'catalog-sub', `Forge the ${tiers[i - 1]!.name.toLowerCase()} first.`));
       }
       t.append(iconSlot(img(gearIconUrl(g.id))), info);
       if (state === 'next') {
@@ -483,8 +489,9 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
 
   return {
     el: panel,
-    refresh(p) {
+    refresh(p, f = {}) {
       player = p;
+      furniture = f;
       redraw();
     },
     setTab,

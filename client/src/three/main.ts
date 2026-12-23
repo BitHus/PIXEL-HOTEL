@@ -281,7 +281,7 @@ async function start(): Promise<void> {
       gold = p.wallet.gems;
       hud.setGold(gold);
     },
-    onPlayer: (p) => { rackPanel.onPlayer(p); progress?.onPlayer(p); companion?.onPlayer(p); },
+    onPlayer: (p) => { rackPanel.onPlayer(p); progress?.onPlayer(p, inventory.inventory.furniture); companion?.onPlayer(p); },
     roomRedrawn: lightRoom,
     companion: { out: () => companion?.out() ?? null, toggle: async (id) => companion?.toggle(id) },
   });

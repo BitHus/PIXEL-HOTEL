@@ -3,8 +3,8 @@
 import { CASK_SLOTS, caskTier, nextTierInMs, ripenMinutes, type Bonuses, type Cask, type CaskCap, type CaskTier } from '@pixel-hotel/shared';
 import { cookTimeText } from './cookingPanel.ts';
 
-export const CASK_HINT = 'Casks ripen in real time, also while the game is closed. The older, the more a mug sells for. Reserve needs a level 2 cellar.';
-/** CEL-6: shown as a locked chip on a rack that cannot reach reserve. */
+export const CASK_HINT = 'Casks ripen in real time, also while the game is closed. The older, the more a mug sells for.';
+/** Said on a cask that is as old as this rack makes it, not under every cask. */
 export const CASK_RESERVE_LOCKED_TEXT = 'Reserve needs a cellar of level 2.';
 export const CASK_EARLY_TEXT = 'Still fresh.';
 export const CASK_OLD_SAVE_TOAST = 'Keg racks hold casks now: put brewed mugs in one to ripen them.';

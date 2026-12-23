@@ -1,8 +1,10 @@
 // THE HOUSE SLATE (THE TAVERN LOOP, 23 Dec): the chalk slate at the top of the Bar panel: what is ripe, what runs out, what is wanted, in one
 // look. A column with nothing to say is not there; a quiet house shows no slate. Which things: shared/src/houseGlance.ts (pure, tested).
+// THE COUNTER SLATE (23 Dec): under the columns a few empty slots, each with what to make or what is missing; a tap goes there (slotNeeds.ts).
 import { getMaterialType, type GlanceItem, type HouseGlance } from '@pixel-hotel/shared';
 import { el } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
+import type { EmptySlot } from './slotNeedText.ts';
 import './houseSlate.css';
 
 export type SlateColumn = keyof HouseGlance;
@@ -22,16 +24,20 @@ export function slateWords(col: SlateColumn, items: readonly GlanceItem[]): stri
   return `${HEAD[col]}: ${items.map(one).join('; ')}`;
 }
 
-export function createHouseSlate(open: (col: SlateColumn, first: GlanceItem) => void): { readonly el: HTMLElement; update(g: HouseGlance): void } {
+export function createHouseSlate(open: (col: SlateColumn, first: GlanceItem) => void): { readonly el: HTMLElement; update(g: HouseGlance, slots?: readonly EmptySlot[], empty?: number): void } {
   const root = el('div', 'house-slate');
   let key = '';
-  const update = (g: HouseGlance): void => {
-    const next = JSON.stringify(g);
+  let rows: readonly EmptySlot[] = [];
+  const update = (g: HouseGlance, slots: readonly EmptySlot[] = [], empty = slots.length): void => {
+    rows = slots; // the press always runs the newest route, also when the words stay the same
+    const next = JSON.stringify([g, slots, empty]);
     if (next === key) return; // the panel redraws with every guest tick: a press must not lose its button
     key = next;
     const cols = (['wanted', 'low', 'ripe'] as const).filter((c) => g[c].length > 0);
-    root.hidden = cols.length === 0;
-    root.replaceChildren(...cols.map((c) => {
+    root.hidden = cols.length === 0 && slots.length === 0;
+    const top = el('div', 'slate-cols');
+    top.hidden = cols.length === 0;
+    top.append(...cols.map((c) => {
       const items = g[c];
       const b = el('button', `slate-col slate-${c}`);
       b.type = 'button';
@@ -53,6 +59,21 @@ export function createHouseSlate(open: (col: SlateColumn, first: GlanceItem) => 
       b.addEventListener('click', () => open(c, items[0]!));
       return b;
     }));
+    root.replaceChildren(top);
+    if (slots.length === 0) return;
+    root.append(el('div', 'slate-empty', empty === 1 ? '1 empty place on the bar and counter' : `${empty} empty places on the bar and counter`));
+    slots.forEach((s, i) => {
+      const b = el('button', 'slate-slot');
+      b.type = 'button';
+      const img = el('img');
+      img.src = materialIconUrl(s.item);
+      img.alt = '';
+      const text = el('span', 'slate-slot-text');
+      text.append(el('span', '', s.name), el('span', 'slate-slot-line', s.line));
+      b.append(img, text, el('span', 'slate-go', s.label));
+      b.addEventListener('click', () => rows[i]?.run());
+      root.append(b);
+    });
   };
   update({ ripe: [], low: [], wanted: [] });
   return { el: root, update };

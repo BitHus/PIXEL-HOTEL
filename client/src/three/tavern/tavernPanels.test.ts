@@ -154,6 +154,34 @@ it('keeps waiting orders first and avoids a second stock action for the same dis
   expect(target()).toBeUndefined();
 });
 
+it('an empty slot goes where its need is met: the garden with seeds, the stove without, and nowhere while serving', () => {
+  const { tavern, items } = createNewPlayer();
+  const hatch = stashPieces(items, tavern.roomId)[0]!.uid;
+  const materials: Record<string, number> = { turnip_seed: 1 };
+  const view = { ...tavern, taps: [], stash: [], cooks: [], tray: [] as object[], lastLoaded: { [`stash:${hatch}:0`]: 'roasted_turnip' } };
+  const makeTrip = vi.fn(), walk = vi.fn(), toast = vi.fn();
+  const panels = { open: 'stash' as string | null, add: vi.fn(), show: vi.fn(), close: vi.fn(() => { panels.open = null; }) };
+  const host = createTavernPanels({} as HTMLElement, {
+    api: { addToStash: vi.fn().mockResolvedValue(1) }, toast, panels, items: () => items, makeTrip,
+    store: { refresh: vi.fn(), view, inv: { materials }, player: { materials } },
+  } as unknown as TavernPanelHooks);
+  const slot = () => vi.mocked(createStashPanel).mock.calls.at(-1)![1].emptySlot!(hatch, 0)!;
+  expect(slot()).toMatchObject({ name: 'Roasted turnip', line: 'Need 1 \u00d7 turnip', label: 'Recipe' });
+  host.setGardenWalk(() => true, walk);
+  expect(slot().label).toBe('Garden');
+  view.tray.push({});
+  slot().run();
+  expect(toast).toHaveBeenCalledExactlyOnceWith('Finish serving first.');
+  expect(walk).not.toHaveBeenCalled();
+  view.tray.length = 0;
+  slot().run();
+  expect(walk).toHaveBeenCalledTimes(1);
+  expect(panels.close).toHaveBeenCalledTimes(1);
+  materials.turnip = 1;
+  slot().run();
+  expect(makeTrip).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ item: 'roasted_turnip', state: 'make' }));
+});
+
 it('keeps a stocked dish off menu until explicitly enabled once, even across two slots', async () => {
   const { api, stash, hatch, panel, toast, offMenu } = hatchFixture();
   panel.openStash();

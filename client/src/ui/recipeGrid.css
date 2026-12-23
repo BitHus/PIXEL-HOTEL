@@ -189,3 +189,17 @@
   .cook-top:has(.cook-barrel) + .recipe-grid .recipe-card:has(.show-first) .recipe-needs { grid-row: 2; }
   .cook-top:has(.cook-barrel) + .recipe-grid .recipe-card:has(.show-first) > .btn.primary { grid-area: 3 / 1 / 4 / -1; }
 }
+
+/* AGAIN: the last recipe on top, its crops on one line and, when short, what is missing and where to get it. */
+.cook-top .again-row { margin-bottom: 8px; }
+.cook-top .again-row .btn { width: 100%; margin-bottom: 0; }
+.cook-top .again-row.short { padding: 6px; border: 1px solid var(--ui-lit); border-radius: 4px; }
+.panel-frame.ui-panel .cook-top .again-row .btn:disabled { opacity: 1; background: transparent; box-shadow: none; color: var(--ui-text, #f4e9d0); cursor: default; }
+.cook-top .again-under { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.cook-top .again-under .recipe-needs { display: flex; flex: none; flex-wrap: wrap; gap: 3px; max-width: 50%; }
+.cook-top .again-under .need { display: inline-flex; align-items: center; gap: 3px; padding: 2px 5px; font-size: var(--fs-sm); }
+.cook-top .again-under .need.ok { background: #a8e6b8; color: var(--night); box-shadow: 0 0 0 1px #265c42; }
+.cook-top .again-under .need-icon { width: 24px; height: 24px; object-fit: contain; }
+.cook-top .again-say { min-width: 0; line-height: 1.35; overflow-wrap: anywhere; }
+.cook-top .again-say .recipe-short { font-size: var(--fs-sm); color: var(--ui-cream, #fff1d6); }
+.cook-top .cook-limit { margin: 4px 0; font-size: var(--fs-sm); }
