@@ -190,7 +190,7 @@ export function createMenuPanel(parent: HTMLElement, hooks: MenuHooks): MenuPane
     levels.append(gauges, textButton('Taps', () => hooks.openTaps(), 'tap-levels-open'));
     list.replaceChildren(
       levels,
-      ...(empty ? [el('div', 'panel-info', EMPTY_MENU_HELP)] : []),
+      ...(empty ? [el('div', 'panel-info menu-empty-help', EMPTY_MENU_HELP)] : []),
       ...rows.flatMap(menuRow),
     );
   };

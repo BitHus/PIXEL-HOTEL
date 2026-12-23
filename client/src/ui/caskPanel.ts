@@ -3,8 +3,8 @@
 // and Collect. R22-KITCHEN-2: the rack's casks are a row of round heads (a ring fills as the drink ripens); the one you tap shows its card below,
 // with Taste: a sip that says how far it is. Collecting early gives fresh mugs. Words and numbers: ui/caskText.ts (tested). Classes are the artist's (ui.css, ART-K2).
 
-import { CASK_SLOTS, DRINK_TYPES, caskItem, type Bonuses, type DrinkId, getDrinkType, getMaterialType, isBaseDrinkId, type BaseDrinkId, type Cask, type MaterialId } from '@pixel-hotel/shared';
-import { CASK_EARLY_TEXT, CASK_HINT, caskSlotViews, caskStatusText, tierLabel, type CaskSlotView } from './caskText.ts';
+import { CASK_SLOTS, DRINK_TYPES, TIER_DRINK_TYPES, caskItem, type Bonuses, type DrinkId, getDrinkType, getMaterialType, isBaseDrinkId, type BaseDrinkId, type Cask, type MaterialId } from '@pixel-hotel/shared';
+import { CASK_EARLY_TEXT, CASK_HINT, CASK_RESERVE_LOCKED_TEXT, caskSlotViews, caskStatusText, tierLabel, type CaskSlotView } from './caskText.ts';
 import { el, textButton } from './dom.ts';
 import { caskIconUrl } from './itemIcon.ts';
 import { iconBox, panelShell } from './panelShell.ts';
@@ -63,7 +63,7 @@ export function createCaskPanel(parent: HTMLElement, hooks: CaskHooks, now: () =
       bar.setAttribute('aria-valuenow', String(percent));
       bar.append(fill);
       const actions = el('div', 'tap-actions');
-      actions.append(el('div', 'catalog-sub', caskStatusText(v) + (v.tier === 'fresh' ? ` ${CASK_EARLY_TEXT}` : '')), ...(hooks.taste ? [textButton('Taste', () => hooks.taste!(rack, v.slot))] : []), textButton('Collect', () => hooks.collect(rack, v.slot)));
+      actions.append(el('div', 'catalog-sub', caskStatusText(v) + (v.tier === 'fresh' ? ` ${CASK_EARLY_TEXT}` : v.nextInMs === 0 && v.cap === 'vintage' ? ` ${CASK_RESERVE_LOCKED_TEXT}` : '')), ...(hooks.taste ? [textButton('Taste', () => hooks.taste!(rack, v.slot))] : []), textButton('Collect', () => hooks.collect(rack, v.slot)));
       row.append(iconBox(caskIconUrl(v.cask.drink, v.tier)), head, bar);
       if (hooks.tapHint && v.tier !== 'fresh') {
         const item = caskItem(v.cask, at, v.cap, skills);
@@ -78,10 +78,12 @@ export function createCaskPanel(parent: HTMLElement, hooks: CaskHooks, now: () =
     const label = opt && options.length === 1 ? opt.name : 'free';
     row.append(iconBox(caskIconUrl(opt?.id ?? 'root_ale', 'fresh'), opt ? '' : 'dim'), el('div', 'tap-head', `Slot ${v.slot + 1}: ${label}`));
     if (!opt) {
-      row.append(el('div', 'catalog-sub', 'No brewed drink in your bag. Brew one at a barrel and collect it.'));
+      const aged = TIER_DRINK_TYPES.some((d) => (materials[d.id] ?? 0) > 0);
+      row.append(el('div', 'catalog-sub', aged ? 'Only fresh mugs ripen here. The aged mugs in your bag go on a tap.' : 'No brewed drink in your bag. Brew one at a barrel and collect it.'));
       return row;
     }
-    const max = Math.min(materials[opt.id] ?? 0, getDrinkType(opt.id).mugs);
+    const inBag = materials[opt.id] ?? 0;
+    const max = Math.min(inBag, getDrinkType(opt.id).mugs);
     const qty = Math.min(max, Math.max(1, pick && pick.drink === opt.id ? pick.qty : max));
     const controls = el('div', 'tap-actions');
     if (options.length > 1) {
@@ -98,6 +100,8 @@ export function createCaskPanel(parent: HTMLElement, hooks: CaskHooks, now: () =
     const step = el('div', 'menu-price');
     step.append(minus, el('span', 'menu-price-num', `${qty} mug${qty === 1 ? '' : 's'}`), plus);
     controls.append(step, textButton('Fill', () => { picked.delete(v.slot); hooks.fill(rack, v.slot, opt.id, qty); }));
+    // The amount you have, and why + stops here.
+    controls.prepend(el('div', 'catalog-sub cask-have', `${opt.name} in your bag: ${inBag}.${plus.disabled && inBag > max ? ` One cask holds ${max}.` : ''}`));
     row.append(controls);
     return row;
   };

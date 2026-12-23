@@ -9,7 +9,7 @@ import { queueMaxOf, showTray } from './pitcher3d.ts';
 import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import { RAMP_START_TOAST } from './renownText.ts';
 import {
-  BARREL_REACH_PX, stoves, type CropId, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
+  BARREL_REACH_PX, barrels, stoves, type DrinkId, type FoodId, type CropId, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
   tapCapOf, stashPieces, houseGlance, innDoorSpots, supplyGoal, supplyHint, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, firstGuestsPatient, secondTableOpen, tavernSeats, kitchenZone, type FurnitureItem, type GameAPI, type MaterialId, type MenuRowView, type Point, type Room,
 } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
@@ -527,21 +527,27 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     items: () => room.items,
     toast,
     serveTap: (id) => void serveTap(id),
-    emptyDish(uid, slot, item) {
-      // The short last-plate notice can expire while the player serves another table.
-      const dry = { uid, slot, item, kind: 'stash' as const };
-      const plan = supperPlan(dry);
-      if (!plan) return;
-      const trip = carryTrip;
-      const here = () => trip === carryTrip && roomNow().id === store.view.roomId && !h.ui.classList.contains('away-from-tavern');
-      return { label: plan.label, run() {
-        if (!here() || h.panels.open !== 'stash') return;
-        if (store.view.tray.length || store.view.serveQueue.length || store.view.toTap || pour.control.waiting) return toast('Finish serving first.');
-        const fresh = supperPlan(dry);
-        if (!fresh || plan.stove.uid !== fresh.stove.uid || plan.readyAt !== fresh.readyAt) return toast('Kitchen stock changed.');
-        h.panels.close();
-        visitStove(plan.stove, undefined, { dry, readyAt: plan.readyAt, here });
-      } };
+    makeTrip(need) {
+      const trip = carryTrip, roomId = store.view.roomId, drink = isDrinkId(need.item);
+      const here = () => trip === carryTrip && roomNow().id === roomId && store.view.roomId === roomId
+        && !h.ui.classList.contains('away-from-tavern');
+      if (!here()) return;
+      const all = (drink ? barrels : stoves)(room.items, roomId);
+      const stop = favouriteStop(need.item, room.items, store.view, store.inv.materials, Date.now(), me.pos);
+      const target = (stop && 'target' in stop ? stop.target : undefined) ?? all.find((i) => i.uid === need.machineUid) ?? all[0];
+      if (!target) return toast(drink ? 'Place a brewing barrel first.' : 'Place a stove first.');
+      h.panels.close();
+      walkNear(target, drink ? BARREL_REACH_PX : STOVE_REACH_PX, drink ? 'barrel' : 'stove', () => {
+        const route = me.c.route;
+        void store.refresh().then(() => {
+          if (!here() || h.panels.open || me.c.walking || route !== me.c.route) return;
+          // A batch in the machine: collected when it is ready, else its panel says how long. Free: the recipe, with what is missing and where to get it.
+          if (drink && !brewOf(store.view.brews, target.uid)) panels.openBrewing(target.uid, need.item as DrinkId);
+          else if (drink) void barrelArrived(target.uid);
+          else if (cookOf(store.view.cooks, target.uid)) void stoveArrived(target.uid);
+          else panels.openCooking(target.uid, need.item as FoodId);
+        });
+      });
     },
     emptyTap(uid, slot, item, seasonal) {
       const trip = carryTrip, roomId = store.view.roomId;

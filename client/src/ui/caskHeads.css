@@ -32,3 +32,4 @@
 #ui .cask-head .cask-plus { position: relative; font-size: 24px; color: #ead4aa; }
 #ui .cask-card:not(.empty) > .tap-actions { flex-wrap: wrap; justify-content: flex-end; }
 #ui .cask-card:not(.empty) > .tap-actions > .catalog-sub { flex: 1 1 100%; }
+#ui .cask-have { flex: 1 1 100%; }

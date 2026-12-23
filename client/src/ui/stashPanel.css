@@ -52,4 +52,5 @@
    got top AND bottom set and an absolute box with height:auto then stretches between them (the 220 x 610 box seen while zooming). Keep bottom auto and cap the height. */
 #ui:has(.orders-strip:not([hidden])):not(:has(.panel:not([hidden]):not(.panel-leaving))) .toast.toast-top { bottom: auto; }
 :root .toast.toast.ui-hud { max-height: 5.5em; height: auto; }
+.stash-slot.dry:enabled .stash-count,
 .stash-slot.dry:enabled .stash-name { white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }

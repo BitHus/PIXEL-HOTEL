@@ -1,14 +1,14 @@
 /* THE HOUSE SLATE (houseSlate.ts): a framed chalk slate, one column per kind of news. */
 #ui .house-slate {
-  display: flex;
-  gap: 2px;
   margin: 0 0 8px;
   padding: 4px;
   border-radius: 8px;
   background: #262b44;
   box-shadow: inset 0 0 0 1px #181425, 0 0 0 3px #733e39, 0 0 0 4px #181425;
 }
-#ui .house-slate[hidden] { display: none; }
+#ui .slate-cols { display: flex; gap: 2px; }
+#ui .house-slate[hidden],
+#ui .slate-cols[hidden] { display: none; }
 #ui .slate-col {
   flex: 1 1 0;
   min-width: 0;
@@ -59,3 +59,31 @@
   box-shadow: 0 0 0 2px #181425;
 }
 #ui .slate-more { font-size: 13px; }
+/* The empty places: one chalk line each, the whole line is the button. */
+#ui .slate-empty { padding: 6px 6px 2px; font-size: 13px; line-height: 1.2; color: #c0cbdc; }
+#ui .slate-slot {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 4px 6px;
+  border: 0;
+  border-top: 1px dashed rgba(234, 212, 170, 0.28);
+  background: none;
+  color: #ead4aa;
+  font-family: var(--font);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#ui .slate-slot:hover,
+#ui .slate-slot:active { background: rgba(234, 212, 170, 0.1); }
+#ui .slate-slot img { width: 28px; height: 28px; image-rendering: pixelated; }
+#ui .slate-slot-text { display: grid; gap: 2px; min-width: 0; font-size: 14px; line-height: 1.2; overflow-wrap: anywhere; }
+#ui .slate-slot-line { font-size: 13px; color: #fff6e0; }
+#ui .slate-go { font-size: 13px; color: #fee761; white-space: nowrap; }
+#ui .slate-go::after { content: ' \203a'; }
+/* The slate already names each thing to make: the long help for an empty menu would say it twice. */
+#ui .menu-panel:has(.slate-slot) .menu-empty-help { display: none; }

@@ -471,7 +471,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   let guideVeteran: ((level: number) => void) | null = null;
 
   /** Every bag / wallet refresh (inventory3d onPlayer) lands here. */
-  function onPlayer(p: Player): void {
+  function onPlayer(p: Player, bagFurniture: readonly { typeId: string }[] = []): void {
     player = p;
     if (levelSeen > 0 && p.level > levelSeen) {
       const free = pointsFree(p);
@@ -486,7 +486,9 @@ export function setupProgress3d(h: Progress3dHooks) {
     const part = next === null ? 1 : (p.xp - prev) / Math.max(1, next - prev);
     h.setLevel(p.level, part, next === null ? `Level ${p.level} (the top level)` : `${p.xp} of ${next} xp for level ${p.level + 1}`);
     h.setTradeGold(p.wallet.gold);
-    workshop.refresh(p);
+    const pieces: Record<string, number> = {};
+    for (const f of bagFurniture) pieces[f.typeId] = (pieces[f.typeId] ?? 0) + 1;
+    workshop.refresh(p, pieces);
     rareFinds.onPlayer(p);
     chase.onPlayer(p);
     if (panels.open === 'book') book.refresh(p);

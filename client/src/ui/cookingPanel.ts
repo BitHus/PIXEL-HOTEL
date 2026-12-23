@@ -19,6 +19,7 @@ import { filterStoveRecipes, heldStoveCrops, isBaseFish, stoveRecipes } from './
 import { materialIconUrl } from './itemIcon.ts';
 import { jumpToRecipe, showRecipeGrid } from './recipeJump.ts';
 import './recipeGrid.css';
+import { createAgainMemory, type AgainMemory } from './againMemory.ts';
 import { helpFold, iconBox, panelShell } from './panelShell.ts';
 
 export type RecipeInput = { id: MaterialId; have: number; need: number };
@@ -67,6 +68,9 @@ export function recipeCraving(name: string): HTMLElement {
   return star;
 }
 
+/** The last batch of a stove: the dish and how many from the crops. */
+export interface LastCook { food: string; qty: number }
+
 export interface CookingHooks {
   availablePlates?(dish: FoodType['id']): number;
   eventDrinks?(): boolean;
@@ -79,6 +83,8 @@ export interface CookingHooks {
   start(stoveUid: number, food: FoodType, qty: number, harvestDrink?: DrinkId): void;
   /** Collect the finished batch of the open stove. */
   collect(stoveUid: number): void;
+  /** What each stove made last (absent = only what this panel saw). */
+  again?: AgainMemory<LastCook>;
 }
 
 export interface CookingPanel {
@@ -169,6 +175,27 @@ export function shortageLines(inputs: readonly RecipeInput[], where?: (id: Mater
   });
 }
 
+/** AGAIN: the last recipe in one tap. With too little in the bag the button waits, and the row says what is missing and where to get it. */
+export function againRow(o: { label: string; cls: string; inputs: readonly RecipeInput[]; can: boolean; note?: string; hint?: string; where?: ((id: MaterialId) => string | null) | undefined; start(): void }): HTMLElement {
+  const row = el('div', `again-row${o.can ? '' : ' short'}`);
+  const b = textButton(o.label, o.start, `${o.can ? 'primary ' : ''}${o.cls}`);
+  b.disabled = !o.can;
+  if (o.hint) showCropHint(b, o.hint);
+  const needs = el('div', 'recipe-needs');
+  for (const i of o.inputs) needs.append(needChip(i.id, i.have, i.need));
+  const say = el('div', 'again-say');
+  if (!o.can) {
+    // One place to get it all: say it. More places: the recipe cards below have them, a list here would push those off the phone.
+    const one = shortages(o.inputs, o.where).length === 1;
+    say.append(...shortageLines(o.inputs, one ? o.where : undefined));
+  }
+  else if (o.note) say.append(el('div', 'catalog-sub', o.note));
+  const under = el('div', 'again-under');
+  under.append(needs, say);
+  row.append(b, under);
+  return row;
+}
+
 /** The top of a recipe card: the dish or drink with the time it takes beside it. */
 export function recipeHead(id: MaterialId, ms: number): HTMLElement {
   const head = el('div', 'recipe-head');
@@ -205,7 +232,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
   let targetRecipe: FoodType['id'] | undefined;
   let bonus = 0;
   /** GP3-2: the last batch seen on each stove (food + dishes from the crops), so Again can repeat it. */
-  const lastBatch = new Map<number, { food: string; qty: number }>();
+  const lastBatch = hooks.again ?? createAgainMemory<LastCook>();
   const batchMax = (): number => stoveBatchMaxOf(bonusesOf(player ?? { skills: undefined }));
 
   const row = (f: FoodType, p: Player, request?: string, stock?: { bag: number; hatch: number }, choice = ''): HTMLElement => {
@@ -245,7 +272,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
       el('div', 'catalog-sub', `${moneyText(f.baseValue)} each${ingredient ? `. Includes +${premium} for ${ingredient}.` : ''}`),
       el('div', 'catalog-sub', `${variant ? `Free slot: ${slotFamily(variant.template.family).label}. ` : ''}${foodEffectText(f.effect)}`),
     );
-    if (crop && n < qty && (can0 || qty > 1)) info.append(el('div', 'catalog-sub cook-missing', batchShortage(f, p.materials, qty)));
+    if (n < qty && (can0 || (crop && qty > 1))) info.append(el('div', 'catalog-sub cook-missing', batchShortage(f, p.materials, qty)));
     if (can0 && (bonus > 0 || n < qty)) {
       info.append(el('div', 'catalog-sub', `Makes ${cookYield({ qty: n, bonus })} for this batch${bonus ? ` (+${bonus} included)` : ''}.`));
     }
@@ -281,7 +308,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
   const render = (): void => {
     const mine = uid === null ? undefined : cooks.find((c) => c.stoveUid === uid);
     if (mine) {
-      lastBatch.set(mine.stoveUid, { food: mine.food, qty: mine.qty });
+      lastBatch.note(mine.stoveUid, `${mine.food}:${mine.readyAt}`, { food: mine.food, qty: mine.qty });
       const food = getFoodType(mine.food);
       const left = cookReadyInMs(mine, Date.now());
       const key = left > 0 ? undefined : `${mine.stoveUid}:${mine.food}:${mine.readyAt}:${mine.qty}:${mine.bonus ?? 0}`;
@@ -292,7 +319,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
       if ((mine.bonus ?? 0) > 0) box.append(el('div', 'catalog-sub', `${mine.qty} from the crops and ${mine.bonus} from the prep table${mine.bonus === 1 ? '' : 's'}.`));
       if (left > 0) {
         const total = cookMs(food, player ? bonusesOf(player) : undefined);
-        box.append(vesselBar('pot', (1 - left / total) * 100, iconBox(materialIconUrl(food.id))), el('div', 'catalog-sub', `Cooking: ready in ${cookTimeText(left)}. It cooks while the game is closed too.`));
+        box.append(vesselBar('pot', (1 - left / total) * 100, iconBox(materialIconUrl(food.id))), el('div', 'catalog-sub', `Cooking: ready in ${cookTimeText(left)}. It cooks while the game is closed too.`), el('div', 'catalog-sub', 'One batch at a time: the stove is free again once you collect.'));
       } else {
         box.append(el('div', 'catalog-sub ready-text', 'Ready!'), textButton('Collect', () => {
           if (key && key === readyKey) hooks.collect(mine.stoveUid);
@@ -316,16 +343,28 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     step.append(minus, el('span', 'cook-qty', bonus > 0 ? `${qty} + ${bonus}` : String(qty)), plus, maxBtn);
     step.title = 'Dishes per batch';
     // GP3-2 Again: the same dish and count as the batch just collected, when the bag has the crops (never more than before).
-    const last = uid === null ? undefined : lastBatch.get(uid);
+    const last = lastBatch.last(uid);
     const againN = player ? againCookQty(player.materials, last, batchMax()) : 0;
-    const againBtn = last && againN > 0 && (!crop || Object.hasOwn(getFoodType(last.food as never).inputs, crop)) ? textButton(`Again: ${againN} x ${getFoodType(last.food as never).name}`, () => uid !== null && hooks.start(uid, getFoodType(last.food as never), againN), 'primary cook-again') : null;
+    const lastFood = last && player ? getFoodType(last.food as FoodType['id']) : undefined;
+    const showAgain = lastFood && (!crop || Object.hasOwn(lastFood.inputs, crop)) ? lastFood : undefined;
     // The long help is folded behind a small "?" so the recipes show first (TESTER RUN 2: 5 lines before the first recipe).
     const help = helpFold(bonus > 0 ? `Prep tables next to this stove add ${bonus} dish${bonus === 1 ? '' : 'es'} to every batch, free.` : 'A prep table next to a stove in the kitchen annex adds a dish to every batch.', `A stove cooks one batch at a time, up to ${batchMax()} dishes of one recipe. Nothing is collected for you: tap the stove when it is ready. Use crops from your bag; take dishes into the dungeon in your lunch box (up to 3), or serve them to guests.`);
     const gardenFocused = panel.querySelector('.cook-garden:focus');
     const barrelFocused = panel.querySelector('.cook-barrel:focus');
     const prior = top.querySelector<HTMLElement>('.cook-crops');
     const scroll = prior?.scrollLeft ?? 0;
-    top.replaceChildren(...(againBtn ? [againBtn] : []), step, help);
+    const againQty = againN || Math.min(last?.qty ?? 1, batchMax());
+    // In the first pass, above the rest: added later the browser would scroll the open recipe out of view.
+    const again = showAgain && last && againRow({
+      label: `Again: ${againQty} x ${showAgain.name}`, cls: 'cook-again', can: againN > 0, where: hooks.ingredientHint,
+      inputs: (Object.entries(batchInputs(showAgain, againQty)) as [MaterialId, number][]).map(([id, need]) => ({ id, need, have: player?.materials[id] ?? 0 })),
+      note: againN < last.qty ? batchShortage(showAgain, player?.materials ?? {}, Math.min(last.qty, batchMax())) : '',
+      start: () => { if (uid !== null) hooks.start(uid, showAgain, againN); },
+    });
+    top.replaceChildren(...(again ? [again] : []), step);
+    // A limit says itself: why + stops here.
+    if (plus.disabled) top.append(el('div', 'catalog-sub cook-limit', `This stove takes ${batchMax()} dishes at once.${bonus > 0 ? ` The prep table adds ${bonus}, free.` : ''}`));
+    top.append(help);
     const walk = hooks.gardenWalk?.();
 
     const p = player;
@@ -366,7 +405,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     // Both repeat and recipe buttons spend the filtered crop. The cook skill can still spare it.
     const choice = visit && brew && crop && p.materials[crop] === 1
       ? 'Last ' + getMaterialType(crop).name.toLowerCase() + '. Cook or brew ' + getDrinkType(brew).name + '.' : '';
-    if (againBtn && last) showCropHint(againBtn, warning(getFoodType(last.food as never).inputs, againN) || choice);
+    if (again && showAgain) showCropHint(again.querySelector('button')!, warning(showAgain.inputs, againN) || choice);
     if (visit && brew) {
       const button = textButton('Walk to barrel: ' + getDrinkType(brew).name, visit, 'recipe-jump cook-barrel');
       top.append(button);

@@ -7,6 +7,7 @@ import { el, textButton } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
 import { helpFold, iconBox, panelShell } from './panelShell.ts';
 import { rankName } from './rank.ts';
+import type { EmptySlot } from './slotNeedText.ts';
 
 export const STASH_HINT = 'Guests can only order a dish that is in the food stash. Tap a dish in your bag to put it out; tap a slot to take it back. Refill when a slot runs low.';
 export const STASH_EMPTY_TEXT = 'The food stash has none';
@@ -15,7 +16,8 @@ export const STASH_EMPTY_TEXT = 'The food stash has none';
 export const COUNTER_TIP = 'A second food counter on your bar holds 4 more dishes, right where you serve. Hoop & Stave on the castle square sells one.';
 
 export interface StashHooks {
-  emptyDish?(pieceUid: number, slot: number, dish: MaterialId): { label: string; run(): void } | undefined;
+  /** What an empty slot needs next (slotNeeds.ts): its line, and where a tap on it goes. */
+  emptySlot?(pieceUid: number, slot: number): EmptySlot | undefined;
   putOnMenu?(dish: MaterialId): void;
   stock?(pieceUid: number, slot: number, dish: MaterialId, qty: number): void;
   /** One click on a dish in the bag: into the stash (as many as fit). */
@@ -80,20 +82,20 @@ export function createStashPanel(parent: HTMLElement, hooks: StashHooks): StashP
       const onBar = counters.includes(s.pieceUid);
       if (counters.length > 0 && onBar !== shelf) slots.append(el('div', 'catalog-sub stash-shelf', onBar ? 'On the bar' : 'In the kitchen'));
       shelf = onBar;
-      const dish = s.dish ?? s.remembered;
+      const action = s.dish ? undefined : hooks.emptySlot?.(s.pieceUid, s.slot);
+      const dish = s.dish ?? action?.item ?? s.remembered;
       const label = s.dish ? `${getMaterialType(s.dish).name}` : s.remembered ? `${getMaterialType(s.remembered).name}: empty` : 'Empty';
-      const action = !s.dish && s.remembered ? hooks.emptyDish?.(s.pieceUid, s.slot, s.remembered) : undefined;
-      const b = textButton('', () => s.dish ? hooks.take(s.pieceUid, s.slot) : action?.run(), `stash-slot tap-row${s.dish ? '' : ' empty'}${s.low ? ' low' : ''}${s.remembered ? ' dry' : ''}`);
+      const b = textButton('', () => s.dish ? hooks.take(s.pieceUid, s.slot) : action?.run(), `stash-slot tap-row${s.dish ? '' : ' empty'}${s.low ? ' low' : ''}${s.remembered || action ? ' dry' : ''}`);
       b.disabled = !s.dish && !action;
       b.title = s.dish ? `Slot ${i + 1}: take ${s.plates} back to the bag` : `Slot ${i + 1}: tap a dish below to put it here`;
       if (action) {
-        b.title = action.label + ' - ' + label;
+        b.title = `Slot ${i + 1}, empty. ${action.name}: ${action.line}. ${action.label}`;
         b.setAttribute('aria-label', b.title);
       }
       b.replaceChildren(
         iconBox(materialIconUrl(dish ?? 'roasted_turnip'), dish && s.dish ? '' : 'dim'),
-        s.dish ? rankName('span', 'stash-name', label, s.dish) : el('span', 'stash-name', action && dish ? getMaterialType(dish).name : label),
-        el('span', 'stash-count', action?.label ?? `${s.plates}/${s.cap}`),
+        s.dish ? rankName('span', 'stash-name', label, s.dish) : el('span', 'stash-name', action?.name ?? label),
+        el('span', 'stash-count', action?.line ?? `${s.plates}/${s.cap}`),
       );
       slots.append(b);
     });
@@ -104,10 +106,14 @@ export function createStashPanel(parent: HTMLElement, hooks: StashHooks): StashP
     for (const d of v.bag) {
       const b = textButton('', () => hooks.put(d.dish), 'stash-dish');
       b.title = `Put ${getMaterialType(d.dish).name} in the stash`;
-      b.replaceChildren(iconBox(materialIconUrl(d.dish)), rankName('span', 'stash-name', getMaterialType(d.dish).name, d.dish), el('span', 'stash-count', `x${d.inBag}`));
+      // A limit says itself: no slot can take this dish now, so the button would only be refused.
+      const fits = hatchFill(v.slots, d.dish, d.inBag, d.inBag);
+      b.disabled = !fits;
+      const name = rankName('span', 'stash-name', getMaterialType(d.dish).name, d.dish);
+      b.replaceChildren(iconBox(materialIconUrl(d.dish)), name, el('span', 'stash-count', fits ? `x${d.inBag}` : `x${d.inBag}, no free slot`));
       bag.append(b);
     }
-    list.replaceChildren(helpFold(hooks.emptyDish ? STASH_HINT + ' Tap a recipe in an empty slot to walk back to its stove.' : STASH_HINT), slots, refill, el('div', 'catalog-sub stash-bag-head', 'In your bag'), bag);
+    list.replaceChildren(helpFold(hooks.emptySlot ? STASH_HINT + ' An empty slot says what it needs: tap it to go there.' : STASH_HINT), slots, refill, el('div', 'catalog-sub stash-bag-head', 'In your bag'), bag);
     if (counters.length === 0) list.append(el('div', 'catalog-sub stash-counter-tip', COUNTER_TIP));
     if (hooks.putOnMenu && offMenu.length) {
       const section = el('div', 'stash-waiting stash-off-menu');
