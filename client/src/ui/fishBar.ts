@@ -86,6 +86,9 @@ export function createFishBar(parent: HTMLElement, hooks: FishBarHooks): FishBar
   const meter = el('div', 'fish-meter');
   const fill = el('div', 'fish-fill');
   meter.appendChild(fill);
+  // Owner 23 Dec: how far the fish is caught, as a small number on the bar.
+  const pctText = el('span', 'fish-pct', '0%');
+  meter.appendChild(pctText);
 
   // F1 (22 Dec) ONE SHORT LINE in the reel: the lines take turns at reading pace, then the text steps aside (.fish-read): eyes on the water.
   let reels = 0;
@@ -188,7 +191,9 @@ export function createFishBar(parent: HTMLElement, hooks: FishBarHooks): FishBar
       if (lastFishPos >= 0 && reel.fishPos !== lastFishPos) swimmer.face(reel.fishPos > lastFishPos ? 'right' : 'left');
       swimmer.speed(lastFishPos < 0 ? 0.3 : Math.min(1, Math.abs(reel.fishPos - lastFishPos) / (FISH_BAR * 0.02)));
       lastFishPos = reel.fishPos;
-      fill.style.width = `${Math.max(0, Math.min(100, (reel.fill / FISH_REEL_FULL) * 100))}%`;
+      const caught = Math.max(0, Math.min(100, (reel.fill / FISH_REEL_FULL) * 100));
+      fill.style.width = `${caught}%`;
+      pctText.textContent = `${Math.floor(caught)}%`;
       // The box goes green while the fish is inside it.
       const f = feedback ?? { catching: Math.abs(reel.fishPos - reel.boxPos) <= reel.boxSize / 2, draining: false, tension: 0 };
       track.classList.toggle('catching', f.catching);
