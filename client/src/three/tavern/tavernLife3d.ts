@@ -102,6 +102,8 @@ const PAY_CHIP_DELAY_MS = 420;
 /** SERVING LOOP 4 DEC: the gold flecks of a perfect pour (butter, candle, cream) and the height of the served foam puff (world units). */
 const PERFECT_FLECKS: [number, number, number][] = [[0.99, 0.91, 0.38], [0.98, 0.68, 0.2], [0.96, 0.92, 0.8]];
 const SERVED_FOAM_Y = 0.95;
+/** The tap stand's height (models/chunky.ts tapStand): the pour glass stands on its foot. */
+const TAP_STAND_H = 1.04;
 /** TAVERN 10 DEC: how high over the table the toasting mugs meet (world units). */
 const TOAST_MEET_Y = 1.35;
 /** TAVERN 10 DEC: how often (s) the kitchen tells the sound what it does (a cooking stove sizzles, a working barrel bubbles). */
@@ -637,7 +639,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     coming: () => (store.view.toTap === true && me.c.walking) || pourReady !== null,
     standScreen: (uid) => {
       const top = room.topOf(uid);
-      return top ? h.toScreen(top) : null;
+      if (!top) return null;
+      const at = h.toScreen(top);
+      return { x: at.x, y: at.y, foot: h.toScreen(guestSpot.set(top.x, top.y - TAP_STAND_H, top.z)).y };
     },
   });
   /** SERVE 17 DEC: the API's 'pour_ready' waiting for the avatar on screen to reach the tap (null = none). */

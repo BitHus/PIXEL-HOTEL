@@ -16,10 +16,10 @@ export function pourPhase(fill: number, pressing: boolean, range: PourRange): Po
 }
 
 /** The cue pill over the gauge: what to do NOW (a few words while the hand is busy). */
-export function pourCue(phase: PourPhase, touch: boolean): string {
+export function pourCue(phase: PourPhase): string {
   switch (phase) {
     case 'idle':
-      return touch ? 'Hold anywhere to pour' : 'Hold to pour (or Space)';
+      return 'Hold to pour';
     case 'filling':
       return 'Fill to the green';
     case 'window':
@@ -50,24 +50,18 @@ export function clampAnchor(x: number, y: number, w: number, h: number, half: nu
   return { x: Math.round(cx), y: Math.round(cy) };
 }
 
-/** Leave the tap count visible. When there is no room above it, move the glass towards the roomier side. */
-export function pourAnchor(stand: { x: number; y: number }, mark: { x: number; y: number } | null,
-  w: number, h: number, half: number, height: number, top: number) {
-  const normal = clampAnchor(stand.x, stand.y - 12, w, h, half, height, top);
-  if (!mark || Math.abs(mark.x - normal.x) >= 44 || normal.y <= mark.y - 18) return normal;
-  if (mark.y - 18 >= top + height) return { x: normal.x, y: Math.round(mark.y - 18) };
-  const side = mark.x < w / 2 ? 1 : -1;
-  return clampAnchor(mark.x + side * 48, normal.y, w, h, half, height, top);
-}
-
-/** TESTER 21 DEC: the idle cue and an order card can say the same words ("Hold anywhere to pour"); then the card says it and the gauge keeps only the glass. */
-export function cueRepeatsCard(cue: string, cardLines: readonly string[]): boolean {
-  const word = cue.trim().toLowerCase();
-  return word !== '' && cardLines.some((line) => line.toLowerCase().includes(word));
-}
-
-/** LOOK 21 DEC: the gauge stands BESIDE the tap stand (28 px clear), on the side with the most room, never over the head or the stock count. */
-export function besideStand(at: { x: number; y: number }, stand: { x: number; y: number }, w: number, h: number, half: number, height: number, top: number): { x: number; y: number } {
+/**
+ * TAVERN 23 DEC (manager, live game 360x780: "the gauge floats away from the tap"): the glass hangs ON the tap stand: its bottom at the
+ * stand's foot, its near rim POUR_GAP px from the stand's middle, on the roomier side; pour3d.css draws the brass spout over that gap. Only
+ * the glass counts here: the cue pill's width used to push it a hand's breadth away. `side` = where the glass stands (1 = right of the tap).
+ */
+export const POUR_GAP = 26;
+export function besideStand(stand: { x: number; foot: number }, w: number, h: number, half: number, height: number, top: number): { x: number; y: number; side: 1 | -1 } {
   const side = stand.x < w / 2 ? 1 : -1;
-  return clampAnchor(stand.x + side * (28 + half), at.y, w, h, half, height, top);
+  return { ...clampAnchor(stand.x + side * (POUR_GAP + half), stand.foot, w, h, half, height, top), side };
+}
+
+/** ONE TEXT (manager 23 Dec): an order card on screen already says to hold (whatever its words); then the gauge is only the glass. */
+export function cardSaysHold(cardText: string): boolean {
+  return /\bhold\b.*\bpour\b/i.test(cardText);
 }

@@ -13,9 +13,7 @@ import { createPourControl } from '../../game/pourControl.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { itemColor } from '../core/itemColor.ts';
 import { haptic } from '../core/haptics3d.ts';
-import { placedMarkOf } from '../core/worldMarkStore.ts';
-import { markThing } from '../core/worldMarks.ts';
-import { besideStand, cueRepeatsCard, pourAnchor, pourBand, pourCue, pourGradePop, pourPhase, type PourPhase } from './pourLook.ts';
+import { besideStand, cardSaysHold, pourBand, pourCue, pourGradePop, pourPhase, type PourPhase } from './pourLook.ts';
 import { nextStreak, streakLabel } from './serveLoop.ts';
 import type { TavernStore } from './tavernStore.ts';
 import { feelBlink } from '../fx/feelBlink3d.ts';
@@ -39,8 +37,8 @@ export interface Pour3dHooks {
   api: GameAPI;
   store: TavernStore;
   toast: Toast;
-  /** Screen point (CSS px) of a stand's top, or null. */
-  standScreen(uid: number): { x: number; y: number } | null;
+  /** Screen point (CSS px) of a stand's top and the height of its foot (on the bar), or null. */
+  standScreen(uid: number): { x: number; y: number; foot: number } | null;
   /** True when a panel owns the pointer. */
   blocked(): boolean;
   /** CR5: true while the avatar walks to the taps for a pour (a press then waits for the pour instead of walking away). */
@@ -61,8 +59,6 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
   let size = { half: 0, height: 0 };
   /** COLD READER round 2: the room tap a quick tap may go through to (set by the input router: setPassTap). */
   let passTap: ((at: { x: number; y: number }, waitedGuest: number | null) => boolean) | null = null;
-  const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-
   const box = document.createElement('div');
   box.className = 'pour3d';
   box.hidden = true;
@@ -114,8 +110,7 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
     if (p === 'window' && phase !== 'window') haptic('window');
     phase = p;
     box.dataset.phase = p;
-    cue.textContent = pourCue(p, touch);
-    size = { half: 0, height: 0 }; // the cue's width changed: measure again
+    cue.textContent = pourCue(p);
   };
 
   const control = createPourControl({
@@ -217,8 +212,7 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
       gradeWord.textContent = pop.word;
       gradeSub.textContent = pop.sub;
       grade.dataset.tone = pop.tone;
-      // Reuse the hidden cue's space, leaving the guide above and the glass below clear.
-      grade.style.top = `${at.y + cue.offsetHeight}px`;
+      grade.style.top = `${at.y - 12}px`;
       // Restart the pop animation even when two pours follow closely.
       grade.hidden = true;
       void grade.offsetWidth;
@@ -264,15 +258,21 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
       box.hidden = !s;
       if (!s || !waitFor) return;
       setPhase(pourPhase(fill, control.pressing, pourRangeOf(h.store.skills)));
-      // TESTER 21 DEC: the order card already says 'Hold anywhere to pour': say it once (the cue pill hides, the glass stays).
-      const lines = [...document.querySelectorAll('.orders-verb:not([hidden])')].map((n) => n.textContent ?? '');
+      // MANAGER 23 DEC: one text only. The order card says to hold in every form it has; the pill speaks only when no card does.
+      const strip = document.querySelector<HTMLElement>('.orders-strip');
+      const card = strip && strip.offsetParent !== null ? strip.innerText : '';
       // LOOK 21 DEC: ONE pill, never two, and it goes the moment the hand holds (the glass is the signal then).
-      cue.hidden = phase !== 'idle' || cueRepeatsCard(cue.textContent ?? '', lines);
+      cue.hidden = phase !== 'idle' || cardSaysHold(card);
       level.style.height = `${Math.min(1, fill / POUR_MAX_FILL) * 100}%`;
       if (size.half === 0) size = { half: box.offsetWidth / 2, height: box.offsetHeight };
-      const stock = placedMarkOf(markThing('item', waitFor.standUid));
       const top = Math.max(POUR_TOP_CLEAR, guideBottom());
-      const a = besideStand(pourAnchor(s, stock, innerWidth, innerHeight, size.half, size.height, top), s, innerWidth, innerHeight, size.half, size.height, top);
+      const a = besideStand(s, innerWidth, innerHeight, size.half, size.height, top);
+      box.dataset.side = a.side === 1 ? 'right' : 'left';
+      box.style.setProperty('--rise', `${Math.max(8, Math.round(s.y - (a.y - size.height)))}px`);
+      if (!cue.hidden) {
+        const half = cue.offsetWidth / 2 + 8;
+        cue.style.translate = `calc(-50% + ${Math.round(Math.min(Math.max(a.x, half), innerWidth - half) - a.x)}px) 0`;
+      }
       lastAnchor = { x: a.x, y: a.y - size.height };
       box.style.left = `${a.x}px`;
       box.style.top = `${a.y}px`;
