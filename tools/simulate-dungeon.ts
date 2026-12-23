@@ -752,11 +752,12 @@ if (FIGHT2_SIM) {
     }
     return { run, ...o };
   };
+  const levels = process.argv[5] ? process.argv[5].split(',').map(Number) : [1, 3, 5, 8, 12]; // a fourth argument picks the player levels: 200 2 fight2-only 5,8
   for (const round of ROUNDS) {
     for (const button of [false, true]) {
       console.log(`\n=== FIGHT 2, round ${round}, ${button ? 'BUTTON bot (holds attack, 500 ms reactions, rolls)' : '500 ms click bot (rolls)'}: live crypt, old hit | C1 | C1 + C5 packs, bare gear, no potions, ${RUNS} runs per cell ===`);
       console.log('level   (columns: ' + MODES.join(' | ') + ')   survive: old   C1 C1+C5   fight s/kill: old    C1 C1+C5   kills/run: old    C1 C1+C5   run min: old   C1 C1+C5   value/run: old    C1 C1+C5   packs/run  size  woke  cleared  room s');
-      for (const level of [1, 3, 5, 8, 12]) {
+      for (const level of levels) {
         const xp = xpOfLevel(level);
         const cell = (mode: number) => {
           const a = { left: 0, fights: 0, fightMs: 0, ms: 0, value: 0, rooms: 0, roomMs: 0, packs: 0, packSize: 0, wakes: 0 };

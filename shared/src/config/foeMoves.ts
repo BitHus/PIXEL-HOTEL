@@ -1,7 +1,7 @@
 // ---------- C6 EVERY KIND ITS OWN BLOW (23 Dec; vault note 'Crypt vechten opnieuw', packet C6) ----------
 // Rules: shared/src/dungeon/foeMoves.ts. Only a crypt run STARTED with the switch on gets it (run.foeMoves); older saved runs, the mine
-// and the simulation's old columns keep the one circle blow. Damage, wind-up and rest stay those of ENEMIES; only WHERE the blow lands
-// changes, so every kind has another safe place. All numbers are the manager's to tune (npm run simulate:dungeon -- 200 2 fight2-only).
+// and the simulation's old columns keep the one circle blow. Wind-up and rest stay those of ENEMIES, damage too below FOE_BITE_FROM_LEVEL;
+// WHERE the blow lands changes, so every kind has another safe place. All numbers are the manager's to tune (npm run simulate:dungeon -- 200 2 fight2-only).
 
 /** Kill switch: false = new crypt runs keep the circle blow for every plain enemy. */
 export const FOE_MOVES_ENABLED = true;
@@ -32,6 +32,14 @@ export const DIVE_HIT_PX = 17;
 // a finisher, as after a roll through a blow), but only while you stay this near (px): running away opens nothing.
 export const MISS_OPEN_STAGGER_MS = 700;
 export const MISS_OPEN_NEAR_PX = 112;
+
+// IGNORING THEM HURTS (manager, 23 Dec): from player level FOE_BITE_FROM_LEVEL on, a leap, sweep or dive that lands while the player's roll was
+// READY (so nothing was tried) does more than the kind's roll (flat, before armour): FOE_BITE_PLUS
+// at that level, FOE_BITE_PER_LEVEL more per level after it (the player's hp grows too), at most FOE_BITE_MAX. With the roll still on its rest, or below that level, nothing changes.
+export const FOE_BITE_FROM_LEVEL = 5;
+export const FOE_BITE_PLUS = 8;
+export const FOE_BITE_PER_LEVEL = 2;
+export const FOE_BITE_MAX = 16;
 
 /** A PACK ROOM'S GOAL: cleared without one blow landing on you, the room leaves you a ward (Player.ward: the next enemy hit on this floor does nothing). */
 export const CLEAN_ROOM_WARD = true;

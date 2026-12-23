@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DIVE_PAST_PX, ENEMIES, FOE_MOVES_ENABLED, LEAP_AIR_MS, MISS_OPEN_STAGGER_MS, PACK_WINDUPS_MAX, SWEEP_REACH_PX } from '../config.ts';
+import { DIVE_PAST_PX, ENEMIES, FOE_BITE_FROM_LEVEL, FOE_BITE_MAX, FOE_BITE_PLUS, FOE_MOVES_ENABLED, LEAP_AIR_MS, MISS_OPEN_STAGGER_MS, PACK_WINDUPS_MAX, SWEEP_REACH_PX } from '../config.ts';
 import { createNewPlayer } from '../newPlayer.ts';
 import { seededRng } from '../rng.ts';
 import type { Point } from '../types.ts';
@@ -178,6 +178,27 @@ describe('C6: together', () => {
       most = Math.max(most, r.enemies.filter((e) => e.windupMs > 0 || e.move?.leftPx !== undefined).length);
     }
     expect(most).toBe(PACK_WINDUPS_MAX);
+  });
+});
+
+describe('C6: a blow you ignored bites harder from FOE_BITE_FROM_LEVEL on', () => {
+  /** The damage of one leap on a player who stands still, at a level, with the roll ready or still resting. */
+  const damage = (level: number, resting = false): number => {
+    const r = c6([enemyAt(1, at.x + 90, at.y, 'slime', 500)]);
+    r.player = { ...r.player, level, ...(resting ? { dodgeReadyAt: 1e9 } : {}) };
+    return 999 - play(r, landed).r.player.hp;
+  };
+
+  it('levels 1 to 4 take the plain roll; from there on the same blow takes the plus on top', () => {
+    for (let level = 1; level < FOE_BITE_FROM_LEVEL; level++) expect(damage(level)).toBe(damage(1));
+    expect(damage(1)).toBeLessThanOrEqual(ENEMIES.slime.hitMax);
+    expect(damage(FOE_BITE_FROM_LEVEL)).toBe(damage(1) + FOE_BITE_PLUS);
+    expect(damage(FOE_BITE_FROM_LEVEL + 1)).toBeGreaterThan(damage(FOE_BITE_FROM_LEVEL));
+    expect(damage(40)).toBe(damage(1) + FOE_BITE_MAX);
+  });
+
+  it('a roll that still rests never costs extra', () => {
+    expect(damage(FOE_BITE_FROM_LEVEL + 3, true)).toBe(damage(1));
   });
 });
 

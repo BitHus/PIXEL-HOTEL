@@ -9,13 +9,13 @@
 // Every start needs a free line and a free wind-up slot (packs: PACK_WINDUPS_MAX; a bat in its dive counts). No rng but the damage roll.
 
 import {
-  ATTACK_REACH, DIVE_HIT_PX, DIVE_PAST_PX, DIVE_RANGE_PX, DIVE_SPEED_PX_S, DUNGEON_TICK_MS, ENEMIES, LEAP_AIR_MS, LEAP_RADIUS_BIT_PX, LEAP_RADIUS_PX,
+  ATTACK_REACH, DIVE_HIT_PX, DIVE_PAST_PX, DIVE_RANGE_PX, DIVE_SPEED_PX_S, DUNGEON_TICK_MS, ENEMIES, FOE_BITE_FROM_LEVEL, FOE_BITE_MAX, FOE_BITE_PER_LEVEL, FOE_BITE_PLUS, LEAP_AIR_MS, LEAP_RADIUS_BIT_PX, LEAP_RADIUS_PX,
   LEAP_RADIUS_TWIN_PX, LEAP_RANGE_PX, MISS_OPEN_NEAR_PX, MISS_OPEN_STAGGER_MS, PACK_WINDUP_WAIT_MS, SWEEP_ARC_DEG, SWEEP_LOCK_MS, SWEEP_REACH_PX, type EnemyKind,
 } from '../config.ts';
 import { lineOfSight, type NavGrid } from '../nav.ts';
 import { rngInt } from '../rng.ts';
 import type { Point, Rng } from '../types.ts';
-import { isDodgeSafe, slide } from './combat.ts';
+import { canDodge, isDodgeSafe, slide } from './combat.ts';
 import { elderHit, elderRestMs } from './elders.ts';
 import { enemyStopPx, pushEnemy } from './fight2.ts';
 import { openFoe, windupSlotFree } from './fight2Packs.ts';
@@ -65,6 +65,13 @@ export function foeMoveReaches(e: Pick<Enemy, 'kind' | 'x' | 'y'>, m: FoeMove, p
   return ((p.x - e.x) * m.dx + (p.y - e.y) * m.dy) / d >= Math.cos(((SWEEP_ARC_DEG / 2) * Math.PI) / 180) - 1e-9;
 }
 
+/** What a landed blow does on top of the kind's own roll: only from FOE_BITE_FROM_LEVEL on, and only when the player had a roll ready and let it come. */
+export function foeBitePlus(r: Pick<DungeonRun, 'timeMs' | 'player'>): number {
+  const p = r.player;
+  if (p.level < FOE_BITE_FROM_LEVEL || !canDodge(p, r.timeMs)) return 0;
+  return Math.min(FOE_BITE_MAX, FOE_BITE_PLUS + FOE_BITE_PER_LEVEL * (p.level - FOE_BITE_FROM_LEVEL));
+}
+
 export interface FoeMoveHooks {
   /** The whole wind-up of this enemy now (its kind + Parry + the floor's mood), ms. */
   windupMs: number;
@@ -92,7 +99,7 @@ function land(r: DungeonRun, e: Enemy, m: FoeMove, inside: boolean, rng: Rng, h:
     openFoe(r, e);
   } else if (inside) {
     hit = true;
-    h.hurt(elderHit(e, rngInt(rng, ENEMIES[e.kind].hitMin, ENEMIES[e.kind].hitMax)), e.mimic ? 'mimic' : e.kind, e.id);
+    h.hurt(elderHit(e, rngInt(rng, ENEMIES[e.kind].hitMin, ENEMIES[e.kind].hitMax)) + foeBitePlus(r), e.mimic ? 'mimic' : e.kind, e.id);
   } else if (dist(e, p) <= MISS_OPEN_NEAR_PX) openFoe(r, e, MISS_OPEN_STAGGER_MS);
   else r.events.push({ t: 'enemy_miss', enemyId: e.id });
   r.events.push({ t: 'foe_land', enemyId: e.id, move: m.kind, x: e.x, y: e.y, dx: m.dx, dy: m.dy, hit });
