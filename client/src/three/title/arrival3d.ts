@@ -9,7 +9,7 @@ import { arrivalGlide, glideScale, welcomeLine, welcomeMs, welcomeSpeaker } from
 import './arrival3d.css';
 
 /** Glides the room camera in and shows the welcome line for `tavern` (the player's innName). */
-export function playArrival3d(rig: CameraRig, ui: HTMLElement, tavern: string): void {
+export function playArrival3d(rig: CameraRig, ui: HTMLElement, tavern: string, welcome = true): void {
   if (new URLSearchParams(pageSearch()).has('e2e')) return; // the smoke tests frame and tap at once
   const g = arrivalGlide(reducedMotion());
   const goal = rig.camera.zoom;
@@ -37,7 +37,7 @@ export function playArrival3d(rig: CameraRig, ui: HTMLElement, tavern: string): 
     };
     raf = requestAnimationFrame(step);
   }
-  setTimeout(() => showWelcome(ui, tavern), g.welcomeAtMs);
+  if (welcome) setTimeout(() => showWelcome(ui, tavern), g.welcomeAtMs); // STORY 23 DEC: with the story the frog speaks first, alone
 }
 
 function showWelcome(ui: HTMLElement, tavern: string): void {

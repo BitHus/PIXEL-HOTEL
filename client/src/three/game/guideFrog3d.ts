@@ -3,7 +3,7 @@
 // step moves on (or the target goes). Not the tavern cat, no copy of any game's guide. The normal guide (card, ring, glow) is unchanged.
 // Reduced motion: it simply appears beside the target and sits still (no hops, no puff), and simply goes. Pure plan: guideFrog.ts.
 // The model (game/frogModel3d.ts): about 5 draw calls while shown, 0 when hidden.
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import type { FrogPath } from './frogPath.ts';
 import { blinkClosed } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
@@ -22,11 +22,17 @@ const FROG_FAR = 6;
 /** How long a happy reaction (a step done, a guest served) plays before it hops off (ms). */
 const JOY_MS = 1100;
 
+/** STORY 23 DEC: half his width and his height (units) for a tap; a little generous on a phone. */
+const TAP_HALF = 0.55;
+const TAP_H = 1.1;
+
 type Phase = 'off' | 'hop' | 'sit' | 'leave';
 
 export interface GuideFrog3d {
   /** Each frame: `target` = where the thing to tap is (null = nothing to point at, the frog leaves); `player` = the avatar's feet. */
-  update(now: number, target: XZ | null, player: XZ, floorY: number, indoors: boolean, waiting: boolean): void;
+  update(now: number, target: XZ | null, player: XZ, floorY: number, indoors: boolean, waiting: boolean, home?: XZ | null): void;
+  /** STORY 23 DEC: true when this ray hits the frog while he sits at home (on his way or beside a thing to tap he never takes the tap). */
+  hit(ray: THREE.Ray): boolean;
   dispose(): void;
 }
 
@@ -51,15 +57,17 @@ export function createGuideFrog3d(parent: THREE.Object3D, paths: () => FrogPath)
     if (!frog.visible || !name || name === 'walk' || name === 'view_turned') return;
     joyAt = performance.now();
     model.emote(name === 'guest_served' || name === 'traveller_served' ? 'heart' : 'star', JOY_MS + 200);
-    audio3d.frog('happy');
+    if (!resting) audio3d.frog('happy');
   };
   window.addEventListener(GUIDE_EVENT, onGuide);
   const stopToasts = watchToasts((text) => {
     if (!frog.visible || toastCue(text) !== 'error') return;
     oopsAt = performance.now();
     model.emote('ask', 1300);
-    audio3d.frog('oops');
+    if (!resting) audio3d.frog('oops');
   });
+  /** STORY 23 DEC: he sits at home by the hearth (no thing to point at): quiet, and a tap on him talks. */
+  let resting = false;
   let phase: Phase = 'off';
   let hops: XZ[] = [];
   let hopFrom: XZ = { x: 0, z: 0 };
@@ -71,6 +79,7 @@ export function createGuideFrog3d(parent: THREE.Object3D, paths: () => FrogPath)
   let shrink = 1;
   let baseY = 0; // the floor under the player (the tavern floor is raised)
 
+  const box = new THREE.Box3();
   const place = (p: XZ): void => {
     frog.position.set(p.x, baseY, p.z);
   };
@@ -93,7 +102,9 @@ export function createGuideFrog3d(parent: THREE.Object3D, paths: () => FrogPath)
   const changed = (a: XZ | null, b: XZ) => !a || Math.hypot(a.x - b.x, a.z - b.z) > 0.3;
 
   return {
-    update(now, target, player, floorY, indoors, waiting) {
+    update(now, pointed, player, floorY, indoors, waiting, home = null) {
+      const target = pointed ?? home;
+      const toHome = pointed === null && home !== null;
       if (!indoors) {
         hide();
         roomPath = null;
@@ -114,10 +125,12 @@ export function createGuideFrog3d(parent: THREE.Object3D, paths: () => FrogPath)
       baseY = floorY;
       model.tick(now);
       const still = reducedMotion();
-      if (target && (phase === 'off' || phase === 'leave' || changed(goal, target) || (still && phase === 'hop'))) {
+      // Far from home he does not hop across the whole room: he hops off here and sits there the next moment.
+      const farHome = toHome && phase !== 'off' && Math.hypot(at.x - target!.x, at.z - target!.z) > FROG_FAR;
+      if (target && !farHome && (phase === 'off' || (phase === 'leave' && !toHome) || (phase !== 'leave' && changed(goal, target)) || (still && phase === 'hop'))) {
         if (!changed(unreachable, target)) return;
         const fresh = phase === 'off' || Math.hypot(at.x - target.x, at.z - target.z) > FROG_FAR;
-        const plan = path.route(player, target, fresh ? undefined : at);
+        const plan = path.route(toHome ? { x: target.x + 2.5, z: target.z + 0.6 } : player, target, fresh ? undefined : at);
         if (!plan) {
           hide();
           unreachable = target;
@@ -125,9 +138,10 @@ export function createGuideFrog3d(parent: THREE.Object3D, paths: () => FrogPath)
         }
         unreachable = null;
         goal = target;
-        const jump = !still && plan.hops.length > 0;
+        resting = toHome;
+        const jump = !still && plan.hops.length > 0 && !(toHome && fresh);
         at = jump ? plan.start : plan.seat;
-        shrink = jump && fresh ? 0.01 : 1;
+        shrink = fresh && !still ? 0.01 : 1;
         frog.visible = true;
         place(at);
         if (jump) {
@@ -138,7 +152,7 @@ export function createGuideFrog3d(parent: THREE.Object3D, paths: () => FrogPath)
           satAt = now;
           lastPuff = -1;
         }
-      } else if (!target && (phase === 'hop' || phase === 'sit') && !(joyAt >= 0 && now - joyAt < JOY_MS)) {
+      } else if ((!target || farHome) && (phase === 'hop' || phase === 'sit') && !(joyAt >= 0 && now - joyAt < JOY_MS)) {
         const exit = still ? [] : path.leave(at, goal ?? player);
         if (!exit.length) return hide();
         phase = 'leave';
@@ -147,7 +161,7 @@ export function createGuideFrog3d(parent: THREE.Object3D, paths: () => FrogPath)
       if (phase === 'off') return;
 
       // The pop in: a quick grow while the first hop starts.
-      if (shrink < 1 && phase === 'hop') shrink = Math.min(1, shrink + 0.12);
+      if (shrink < 1 && phase !== 'leave') shrink = Math.min(1, shrink + 0.12);
       lift.position.y = 0;
       lift.scale.set(shrink, shrink, shrink);
       sac.scale.setScalar(SAC_REST);
@@ -192,7 +206,7 @@ export function createGuideFrog3d(parent: THREE.Object3D, paths: () => FrogPath)
         sac.scale.setScalar(waiting ? SAC_REST : SAC_REST + (throatPuff(ms) - 1) * 1.3); // tucked in the chin at rest, a round pale bubble at the top
         // A tiny breath in the body between puffs.
         lift.scale.y = shrink * (1 + 0.025 * Math.sin(ms / 420));
-        if (!waiting && croakNow(lastPuff, ms)) audio3d.joy('frog');
+        if (!waiting && !resting && croakNow(lastPuff, ms)) audio3d.joy('frog');
         lastPuff = ms;
         // Character: now and then it glances at the target and back, hums a note; a reaction plays over the idle.
         const glance = Math.sin(ms / 1700) > 0.75 ? Math.sign(Math.sin(at.x * 7 + 1)) : 0;
@@ -211,6 +225,12 @@ export function createGuideFrog3d(parent: THREE.Object3D, paths: () => FrogPath)
         if (oopsAt >= 0 && now - oopsAt < 900) lift.rotation.y = Math.sin(((now - oopsAt) / 900) * Math.PI * 4) * 0.35;
         model.face(ms / 1000, glance, joyAt >= 0 && now - joyAt < JOY_MS ? 1 : 0, blinkClosed(now, 7));
       }
+    },
+    hit(ray) {
+      if (!frog.visible || !resting || phase !== 'sit') return false;
+      box.min.set(at.x - TAP_HALF, baseY, at.z - TAP_HALF);
+      box.max.set(at.x + TAP_HALF, baseY + TAP_H, at.z + TAP_HALF);
+      return ray.intersectsBox(box);
     },
     dispose() {
       window.removeEventListener(GUIDE_EVENT, onGuide);

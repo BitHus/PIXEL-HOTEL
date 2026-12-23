@@ -36,8 +36,22 @@ export interface GuideCard3dHooks {
   pick(id: string | null): void;
   /** TESTER 4 DEC DAY 2 #3: the card auto-unfolds only in the tavern room (not the farm or the hotel). Missing = always. */
   inTavern?(): boolean;
+  /** WOODLAND 23 DEC: true in the woodland and the park: the travel line is said once there. */
+  roaming?(): boolean;
   /** The steps the card already auto-unfolded for on this device (kept over reloads and room changes): each unfolds it ONCE. */
   seen?: { has(id: string): boolean; add(id: string): void };
+}
+
+/** STORY 23 DEC: a line of the frog's story on his own card (game/frogTalk3d.ts drives it). */
+export interface GuideTalk {
+  who: string;
+  line: string;
+  /** The button's word: 'Next', or what ends the talk. */
+  next: string;
+  /** More lines follow: the quiet Skip shows. */
+  more: boolean;
+  onNext(): void;
+  onSkip(): void;
 }
 
 /** Away from the tavern rooms: the land (realm), the square, the lake view or a run (body classes set by those modes). */
@@ -45,6 +59,9 @@ function awayFromTavern(): boolean {
   const c = document.body.classList;
   return c.contains('in-realm3d') || c.contains('in-square3d') || c.contains('in-lake3d') || c.contains('in-mine3d') || c.contains('in-crypt3d');
 }
+
+/** WOODLAND 23 DEC: how long the way back is said on a trip before the card is only the frog's face. */
+const GUIDE_AWAY_SAY_MS = 6000;
 
 export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   const card = el('div', 'g2 ui-panel');
@@ -91,7 +108,18 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   const row = el('div', 'g2-row');
   row.append(hintBtn, tryBtn, skipBtn);
   more.append(row, hintLine, list);
-  card.append(btn, gesture, short, main, more, status);
+  // STORY 23 DEC: while the frog tells something his card is only that: his name, one line, Next (and a quiet Skip).
+  const who = el('span', 'g2-who');
+  who.hidden = true;
+  head.prepend(who);
+  const talkRow = el('div', 'g2-talkrow');
+  talkRow.hidden = true;
+  const talkSkip = el('button', 'btn small g2-talkskip', 'Skip');
+  talkSkip.type = 'button';
+  const talkNext = el('button', 'btn small primary g2-next', 'Next');
+  talkNext.type = 'button';
+  talkRow.append(talkSkip, talkNext);
+  card.append(btn, gesture, short, main, talkRow, more, status);
   ui.appendChild(card);
 
   let open = false;
@@ -138,7 +166,11 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   });
   // POLISH 7 DEC P2: the place ribbon is gone: the held-back auto-unfold may show now.
   window.addEventListener('place-arrived', () => draw());
+  let talk: GuideTalk | null = null;
+  talkNext.addEventListener('click', () => talk?.onNext());
+  talkSkip.addEventListener('click', () => talk?.onSkip());
   const toggle = (): void => {
+    if (talk) return talk.onNext(); // a tap anywhere on his card reads on
     open = !open;
     autoOpened = false;
     if (open) face.hello();
@@ -204,11 +236,13 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     if (!last) return;
     const { state, picked } = last;
     const visible = state.active && !state.legacyDone;
-    card.hidden = !visible;
+    card.hidden = !visible && talk === null;
     ui.classList.toggle('g2-on', visible);
     // Slice A: an unfolded card is speaking (guideVoice.ts: the first regular's toast waits).
     guideUnfolded(visible && open);
     if (!visible) {
+      if (talk) drawTalk(talk);
+      else endTalk();
       syncLane();
       return;
     }
@@ -232,7 +266,44 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     }).observe(ui, { attributes: true, attributeFilter: ['style'] });
   }
 
+  /** WOODLAND 23 DEC: the way back is said once per trip (GUIDE_AWAY_SAY_MS), then the card is only the frog's face. */
+  let awaySaid: 'no' | 'saying' | 'said' = 'no';
+  let awayTimer = 0;
+  function sayAway(travelling: boolean): void {
+    if (!travelling) {
+      window.clearTimeout(awayTimer);
+      awaySaid = 'no';
+    } else if (awaySaid === 'no') {
+      awaySaid = 'saying';
+      awayTimer = window.setTimeout(() => {
+        awaySaid = 'said';
+        draw();
+      }, GUIDE_AWAY_SAY_MS);
+    }
+    card.classList.toggle('g2-quiet', awaySaid === 'said' && !open && cheerText === null);
+  }
+
+  /** The card as the frog's speech bubble; the step's line, dots and lists wait. */
+  function drawTalk(t: GuideTalk): void {
+    card.classList.remove('open', 'forced', 'pinned', 'g2-cheer', 'g2-turn', 'g2-quiet');
+    card.classList.add('g2-talk');
+    who.hidden = talkRow.hidden = false;
+    who.textContent = t.who;
+    text.textContent = t.line;
+    talkNext.textContent = t.next;
+    talkSkip.hidden = !t.more;
+    waitLine.hidden = gesture.hidden = true;
+    face.setBig(true);
+    announceGuideLine(status, t.line);
+  }
+  function endTalk(): void {
+    card.classList.remove('g2-talk');
+    who.hidden = talkRow.hidden = true;
+  }
+
   function drawCard(state: GuideV2State, picked: string | null): void {
+    if (talk && cheerText === null) return drawTalk(talk);
+    endTalk();
     const phase = guideV2Phase(state);
     const cur = (picked ? guideV2Next(state, 99).find((n) => n.step.id === picked)?.step : null) ?? guideV2Forced(state) ?? guideV2CurrentAside(state, aside) ?? guideV2Next(state, 1)[0]?.step ?? null;
     // I2d (owner 3 Dec): until the first pour the card unfolds itself, only in the tavern (TESTER 3 DEC 2: never on the land, square or
@@ -264,6 +335,7 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     // CALM UI 17 Dec (tester 17: pill "To the tavern", card "Tap the barrel"): away from the tavern the card and the pill say the same.
     const goTavern = override === null && !square && tavernStep && awayFromTavern();
     text.textContent = goTavern ? GO_TAVERN_LINE : line;
+    sayAway(goTavern || (square !== null && (h.roaming?.() ?? false)));
     gesture.hidden = !(cur?.id === 'turn' && override === null && square === null && cheerText === null);
     gesture.classList.toggle('g2-gesture-touch', touchNow());
     card.classList.toggle('g2-turn', !gesture.hidden);
@@ -334,6 +406,13 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
       draw();
     },
     el: card,
+    /** STORY 23 DEC: the frog says a line (null = the step's own card again); also while the guide itself is over (the frog by the hearth). */
+    setTalk(t: GuideTalk | null): void {
+      if (t === talk) return;
+      talk = t;
+      if (t) open = false;
+      if (last) draw();
+    },
     /** I2b BREW WAIT: the countdown line (null = none); redraws only when the text changes. */
     setWait(w: BrewWait | null): void {
       if ((w?.line ?? null) === (wait?.line ?? null)) return;

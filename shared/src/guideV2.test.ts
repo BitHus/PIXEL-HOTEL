@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GUIDE_LAND_STEPS, GUIDE_V2_FORCED_STEPS, GUIDE_V2_NEXT_MAX, GUIDE_V2_SEED_STEP, GUIDE_V2_TEXT_MAX_WORDS, GUIDE_V2_VETERAN_LEVEL } from './config.ts';
 import { FIRST_TEN_NEW, FIRST_TEN_OFF, firstTenEvent, firstTenSkip } from './firstTen.ts';
+import { FROG_BEAT_IDS } from './frogStory.ts';
 import {
   guideV2ForPlayer,
   GUIDE_V2_IDS,
@@ -55,14 +56,14 @@ const upTo = (n: number): GuideV2State => {
   for (let pass = 0; pass < ids.length; pass++) s = ids.reduce(ev, s);
   return s;
 };
-/** The forced phase is over (today only the walk step is shown in it) and the TURN step (13 Dec, right after the walk) is done. */
-const free = (): GuideV2State => upTo(2);
+/** The forced phase is over (today only the walk step is shown in it) and the TURN step (13 Dec, right after the walk) and the hearth (23 Dec) are done. */
+const free = (): GuideV2State => upTo(3);
 
 describe('guide v2 data', () => {
   it('shows only what the 3D game can do today; the rest keeps its data', () => {
     // GUIDE CUT (8 Dec): 22 shown steps -> 7, the hook only; the rest moved to the New cards of staged discovery (movedTo).
     // owner 13 Dec: no prices step; FIRST HOUR A2: + barrel, + tap; FH-B (15 Dec): the land chapter fills the brew wait (path order = play order)
-    expect(SHOWN).toEqual(['walk', 'turn', 'pour', 'brew', 'land_walk', 'plant_turnip', 'punch', 'harvest_land', 'collect_brew', 'load_tap', 'cook', 'decorate', 'square']);
+    expect(SHOWN).toEqual(['walk', 'turn', 'light_hearth', 'pour', 'brew', 'land_walk', 'plant_turnip', 'punch', 'harvest_land', 'collect_brew', 'load_tap', 'cook', 'decorate', 'square']);
     // W8: build_tavern is deleted (the tavern already stands); nothing needs it any more.
     expect(GUIDE_V2_IDS).not.toContain('build_tavern');
     expect(GUIDE_V2_STEPS.some((s) => s.needs.includes('build_tavern') || s.event === 'tavern_built')).toBe(false);
@@ -93,8 +94,8 @@ describe('guide v2 data', () => {
     ok[1].needs = ['nope'];
     expect(validateGuideV2(ok).length).toBeGreaterThan(0);
   });
-  it('is the 34-step data (13 shown: + turn, - prices, + collect_brew, + load_tap on 13 Dec; + the land chapter with plant_turnip 15 Dec), valid', () => {
-    expect(GUIDE_V2_STEPS).toHaveLength(34);
+  it('is the 35-step data (14 shown: + light_hearth 23 Dec, + turn, - prices, + collect_brew, + load_tap on 13 Dec; + the land chapter with plant_turnip 15 Dec), valid', () => {
+    expect(GUIDE_V2_STEPS).toHaveLength(35);
     expect(validateGuideV2(GUIDE_V2_STEPS)).toEqual([]);
   });
   it('W8: forces only the walk (the block steps are a free chapter now), skippable; text is short; percent rises to 100', () => {
@@ -132,7 +133,7 @@ describe('guide v2 data', () => {
   });
   it('the walk pays no gift (the traveller and the pour do) and events are unique per step', () => {
     expect(GUIDE_V2_STEPS[0]?.gift).toBeNull();
-    expect(new Set(GUIDE_V2_STEPS.map((s) => s.event)).size).toBe(34);
+    expect(new Set(GUIDE_V2_STEPS.map((s) => s.event)).size).toBe(35);
   });
   it('the validator catches broken data', () => {
     const ok = JSON.parse(JSON.stringify(GUIDE_V2_STEPS));
@@ -177,7 +178,7 @@ describe('forced phase', () => {
     expect(forcedCurrent(s)).toBeNull();
     expect(guideV2Phase(s)).toBe('free');
     expect(currentStep(s)?.id).toBe('turn'); // TURN STEP (13 Dec): right after the walk; it never blocks (turnStepLapses)
-    expect(currentStep(tick(s, 'view_turned'))?.id).toBe('pour');
+    expect(currentStep(tick(s, 'view_turned'))?.id).toBe('light_hearth');
     expect(tick(s, 'walk')).toBe(s);
   });
   it('a hidden step never ticks, even when its event arrives; a land step waits for its chapter', () => {
@@ -269,7 +270,7 @@ describe('stored states of current players', () => {
   const stored = (done: string[], skipped: string[] = [], bonus: string[] = []) => parseGuideV2(JSON.stringify({ active: true, legacyDone: false, done, skipped, bonus }), null);
   it('a player who only walked goes to the first guest (a stored run from before the turn step never sees it)', () => {
     const s = stored(['walk']);
-    expect(s.skipped).toEqual(['turn']);
+    expect(s.skipped).toEqual(['turn', 'light_hearth']);
     expect(guideV2Phase(s)).toBe('free');
     expect(currentStep(s)?.id).toBe('pour');
   });
@@ -311,7 +312,7 @@ describe('gifts', () => {
     expect(paid).toMatchObject({ ticked: ['pour'], gems: 0 });
     again = paid.state;
     expect(tickGuideV2(again, 'brew_started').gems).toBe(5); // not done before: still pays
-    expect(parseGuideV2(serializeGuideV2(replayGuideV2(replayGuideV2(s))), null).paid).toEqual(['walk', 'turn', 'pour']);
+    expect(parseGuideV2(serializeGuideV2(replayGuideV2(replayGuideV2(s))), null).paid).toEqual(['walk', 'turn', 'light_hearth', 'pour']);
   });
 });
 
@@ -320,6 +321,8 @@ describe('I2 first 10 minutes: the order after the first guest and the "Next" li
     let s = tick(GUIDE_V2_NEW, 'walk');
     expect(currentStep(s)?.id).toBe('turn');
     s = tick(s, 'view_turned');
+    expect(currentStep(s)?.id).toBe('light_hearth'); // STORY 23 DEC
+    s = tick(s, 'hearth_lit');
     expect(currentStep(s)?.id).toBe('pour');
     s = tick(s, 'guest_served');
     expect(currentStep(s)?.id).toBe('brew');
@@ -347,7 +350,7 @@ describe('I2 first 10 minutes: the order after the first guest and the "Next" li
     expect(currentStep(s)?.id).toBe('square');
   });
   it('nextAfterDone names the next step only when a step was newly done', () => {
-    const walked = tick(tick(GUIDE_V2_NEW, 'walk'), 'view_turned');
+    const walked = ['walk', 'view_turned', 'hearth_lit'].reduce(tick, GUIDE_V2_NEW);
     expect(nextAfterDone(GUIDE_V2_NEW, tick(GUIDE_V2_NEW, 'walk'))?.id).toBe('turn');
     expect(nextAfterDone(GUIDE_V2_NEW, walked)?.id).toBe('pour');
     expect(nextAfterDone(walked, walked)).toBeNull();
@@ -447,7 +450,7 @@ describe('storage text', () => {
     expect(parseGuideV2(serializeGuideV2(s), null)).toEqual(s);
     const odd = parseGuideV2(JSON.stringify({ active: true, done: ['walk', 'ghost'], skipped: 'x' }), null);
     expect(odd.done).toEqual(['walk']);
-    expect(odd.skipped).toEqual(['turn']); // a stored run from before the turn step, past the walk: it never sees it
+    expect(odd.skipped).toEqual(['turn', 'light_hearth']); // a stored run from before the turn step, past the walk: it never sees it
     expect(odd.turnStep).toBe(true);
     // a run before the walk is a new run: it keeps the turn step
     expect(parseGuideV2(JSON.stringify({ active: true, done: [], skipped: [], bonus: [] }), null)).toMatchObject({ skipped: [], turnStep: true });
@@ -484,7 +487,7 @@ describe('FH-B LAND CHAPTER: the brew wait is filled on your land (W8 chapter ba
   const CHAPTER = ['land_walk', 'plant_turnip', 'punch', 'harvest_land'];
   const EVENTS = ['land_entered', 'turnip_planted', 'block_punched', 'plant_harvested'];
   const OLD = ['pickup_place', 'first_seed', 'plant_dirt'];
-  const brewing = (): GuideV2State => ['walk', 'view_turned', 'guest_served', 'brew_started'].reduce(tick, GUIDE_V2_NEW);
+  const brewing = (): GuideV2State => ['walk', 'view_turned', 'hearth_lit', 'guest_served', 'brew_started'].reduce(tick, GUIDE_V2_NEW);
   it('four shown steps right after the brew, in play order, each with its own event; the old seed steps stay hidden', () => {
     expect(GUIDE_LAND_STEPS).toEqual(CHAPTER);
     const at = GUIDE_V2_IDS.indexOf('brew');
@@ -498,7 +501,7 @@ describe('FH-B LAND CHAPTER: the brew wait is filled on your land (W8 chapter ba
     for (const id of CHAPTER) expect(GUIDE_V2_STEPS.find((s) => s.id === id)).toMatchObject({ gift: null, skippable: false, force: false });
   });
   it('the chapter waits for the brew: before it, its events tick nothing (the first pour is never held hostage)', () => {
-    const poured = ['walk', 'view_turned', 'guest_served'].reduce(tick, GUIDE_V2_NEW);
+    const poured = ['walk', 'view_turned', 'hearth_lit', 'guest_served'].reduce(tick, GUIDE_V2_NEW);
     for (const e of EVENTS) expect(tick(poured, e), e).toBe(poured);
     expect(currentStep(poured)?.id).toBe('brew');
   });
@@ -519,10 +522,10 @@ describe('FH-B LAND CHAPTER: the brew wait is filled on your land (W8 chapter ba
   it('a stored run from before the chapter that is past the brew skips it (no gift, never sent back out); one before the brew meets it', () => {
     const past = parseGuideV2(JSON.stringify({ active: true, legacyDone: false, done: ['walk', 'turn', 'pour', 'brew'], skipped: [], bonus: [], turnStep: true, barrelSteps: true }), null);
     expect(past.landSteps).toBe(true);
-    expect(past.skipped).toEqual(CHAPTER);
+    expect(past.skipped).toEqual(['light_hearth', ...CHAPTER]);
     expect(currentStep(past)?.id).toBe('collect_brew');
     const before = parseGuideV2(JSON.stringify({ active: true, legacyDone: false, done: ['walk', 'turn', 'pour'], skipped: [], bonus: [], turnStep: true, barrelSteps: true }), null);
-    expect(before).toMatchObject({ landSteps: true, skipped: [] });
+    expect(before).toMatchObject({ landSteps: true, skipped: ['light_hearth'] });
     expect(currentStep(tick(before, 'brew_started'))?.id).toBe('land_walk');
     // a run that already did a land step long ago keeps it done (only the open ones are skipped)
     const did = withLandSteps({ ...GUIDE_V2_NEW, landSteps: undefined, done: ['walk', 'turn', 'pour', 'brew', 'land_walk'] });
@@ -563,7 +566,7 @@ describe('W8: a stored state with a removed or unknown step id never breaks the 
   const load = (o: unknown): GuideV2State => parseGuideV2(JSON.stringify(o), null);
   it('build_tavern (deleted) is dropped from done, skipped, bonus and paid; everything else stays', () => {
     const s = load({ active: true, legacyDone: false, done: ['walk', 'build_tavern', 'pour'], skipped: ['build_tavern', 'cook'], bonus: ['build_tavern', 'pour'], paid: ['build_tavern', 'pour'] });
-    expect(s).toEqual({ active: true, legacyDone: false, done: ['walk', 'pour'], skipped: ['turn', 'cook'], bonus: ['pour'], paid: ['pour'], turnStep: true, barrelSteps: true, landSteps: true });
+    expect(s).toEqual({ active: true, legacyDone: false, done: ['walk', 'pour'], skipped: ['turn', 'light_hearth', 'cook'], bonus: ['pour'], paid: ['pour'], turnStep: true, barrelSteps: true, landSteps: true, story: true, told: [...FROG_BEAT_IDS] });
     expect(serializeGuideV2(s)).not.toContain('build_tavern');
     // the run goes on: the next step is offered, events tick, the bar is a number
     expect(currentStep(s)?.id).toBe('brew');
@@ -574,13 +577,13 @@ describe('W8: a stored state with a removed or unknown step id never breaks the 
   it('a state that waited on build_tavern only (old data) is not stuck and not ended', () => {
     const s = load({ active: true, legacyDone: false, done: ['walk'], skipped: ['punch', 'pickup_place', 'first_seed', 'build_tavern'], bonus: [] });
     expect(s.active).toBe(true);
-    expect(s.skipped).toEqual(['turn', 'punch', 'pickup_place', 'first_seed']);
+    expect(s.skipped).toEqual(['turn', 'light_hearth', 'punch', 'pickup_place', 'first_seed']);
     expect(currentStep(s)?.id).toBe('pour');
     expect(canDoNow(s, 'pour')).toBe(true);
   });
   it('odd entries (numbers, null, objects, duplicates, wrong shapes) are dropped without a throw', () => {
     const s = load({ active: true, done: ['walk', 7, null, { id: 'pour' }, 'walk', 'ghost', ''], skipped: { 0: 'cook' }, bonus: null, paid: 'pour' });
-    expect(s).toEqual({ active: true, legacyDone: false, done: ['walk'], skipped: ['turn'], bonus: [], turnStep: true, barrelSteps: true, landSteps: true });
+    expect(s).toEqual({ active: true, legacyDone: false, done: ['walk'], skipped: ['turn', 'light_hearth'], bonus: [], turnStep: true, barrelSteps: true, landSteps: true, story: true, told: [...FROG_BEAT_IDS] });
     expect(() => load([1, 2, 3])).not.toThrow();
     expect(() => load({ active: 'yes', done: [['walk']] })).not.toThrow();
     expect(load({ active: 'yes', done: [['walk']] })).toMatchObject({ active: false, done: [] });

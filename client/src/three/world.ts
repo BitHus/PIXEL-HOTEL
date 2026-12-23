@@ -29,6 +29,10 @@ import type { PoolSpot } from './room/shell/lightPoolPlan.ts';
 import { lookFor, type StyleLook, styleMaterial } from './room/styleLooks.ts';
 
 const WALL_H = 2.3;
+/** The hall hearth's light, its floor pool, and how long the fire takes to wake from its ember (s; STORY 23 DEC). */
+const HEARTH_LIGHT = 12;
+const HEARTH_POOL = 0.26;
+const HEARTH_WAKE_S = 1.4;
 const LOW = 0.12;
 /** The kitchen tiles' look before TAVERN LOOK 13 DEC (shown under ?shell=0). */
 const OLD_KITCHEN_TILES: StyleLook = { pattern: 'tiles', colors: ['slate', 'steel', 'dusk'] };
@@ -50,6 +54,10 @@ export interface World {
   animate(t: number): void;
   /** Tavern only. Ease the height of the hall fire from quiet to roaring (0..1). */
   hearthCheer?(lift: number, dt: number): void;
+  /** STORY 23 DEC: the floor point (units) in front of the hall hearth, null = this tavern has none (a wall piece stands there). */
+  hearthAt?: { x: number; z: number } | null;
+  /** STORY 23 DEC: the hall hearth burns (default) or is cold with one ember; a change eases in, the first call after a rebuild does not. */
+  hearthLit?(on: boolean): void;
   windowGlass: THREE.MeshStandardMaterial;
   /** Optional: night (true) or day changed (outdoor fireflies, lanterns). */
   night?(on: boolean): void;
@@ -603,6 +611,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
    * read as a lone brick block); fireWall still picks the built-in hall hearth's look and spot. */
   const hearthWall = tavern ? dirGroup(-1, 0) : null;
   let smoke: ChimneySmoke | null = null;
+  let fireLight: THREE.PointLight | null = null;
   const fireSpots: (ShellFlame & { kitchen: boolean })[] = [];
   // A wall decoration in either square hall owns the whole bay, including the flue.
   const showFire = !(apart || openSquareHall(room)) || !shell || !!fireWall;
@@ -640,7 +649,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
       else flame(hearth, 0.36, 0.16, z, s);
     }
     // No shadow from the fire light: a point-light shadow renders every caster 6 more times (the cube map).
-    const fire = new THREE.PointLight(hex('orange'), 12, 9, 1.4);
+    const fire = (fireLight = new THREE.PointLight(hex('orange'), HEARTH_LIGHT, 9, 1.4));
     fire.position.set(1.24, 0.7, hz);
     stat.add(fire);
     (hearthWall ?? stat).add(hearth);
@@ -675,12 +684,25 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   // TAVERN LOOK 13 DEC SLICE 2 (plan L1, L5, T2): warm light POOLS on the floor, one additive mesh: the hearth, the door, the kitchen
   // fire (fixed) and every table and station (shellPools, from the room view on each item change). Dimmer by day.
   const fixedPools: PoolDisc[] = [];
+  /** STORY 23 DEC: the hearth's own floor pool (its strength follows the fire) and the last spots of the room view. */
+  let hearthPool: PoolDisc | null = null;
+  let poolSpots: readonly PoolSpot[] = [];
+  let hearthOn: boolean | null = null;
+  /** How far the fire burns: 0 = one ember, 1 = as always. */
+  let hearthK = 1;
+  let hearthT = -1;
+  const drawPools = (): void => {
+    if (!pools) return;
+    const tone = { gold: new THREE.Color(hex('gold')), orange: new THREE.Color(hex('orange')) };
+    pools.geometry.dispose();
+    pools.geometry = poolGeometry([...fixedPools, ...poolSpots.map((p) => ({ x: p.x, z: p.z, r: p.r, s: p.s, color: tone[p.tone] }))]);
+  };
   let pools: THREE.Mesh | null = null;
   // TAVERN SLICE 5 (plan T3): a lit lantern beside each suite door, in its wall's glass batch (the cellar has no suite door).
   const lanterns = cellar ? [] : suiteLanterns(room, dirGroup, glass);
   if (tavern && shell) {
     for (const l of lanterns) fixedPools.push({ x: l.x, z: l.z, r: 0.9, s: 0.12, color: new THREE.Color(hex('gold')) });
-    if (showFire) fixedPools.push({ x: 1.0, z: hz, r: 2.6, s: 0.26, color: new THREE.Color(hex('orange')) });
+    if (showFire) fixedPools.push((hearthPool = { x: 1.0, z: hz, r: 2.6, s: HEARTH_POOL, color: new THREE.Color(hex('orange')) }));
     fixedPools.push({ x: doorCx, z: doorZ - 0.8, r: 1.4, s: 0.1, color: new THREE.Color(hex('gold')) });
     if (annex && hearthCols.length) fixedPools.push({ x: hearthCols[0]! + 1.5, z: annex.z0 + 0.9, r: 2.2, s: 0.22, color: new THREE.Color(hex('orange')) });
     fixedPools.push(...apartPools); // KITCHEN APART step 2: one light tint per zone (pass, brewhouse vat, kitchen prep side)
@@ -894,10 +916,8 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
       isNight = on;
     },
     shellPools(spots) {
-      if (!pools) return;
-      const tone = { gold: new THREE.Color(hex('gold')), orange: new THREE.Color(hex('orange')) };
-      pools.geometry.dispose();
-      pools.geometry = poolGeometry([...fixedPools, ...spots.map((p) => ({ x: p.x, z: p.z, r: p.r, s: p.s, color: tone[p.tone] }))]);
+      poolSpots = spots;
+      drawPools();
     },
     shellYield(items) {
       if (tavern) signCovered = signBlocked(items);
@@ -905,22 +925,40 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
       vault?.yields.yieldTo(items);
       vault?.tips.yieldTo(items);
     },
+    hearthAt: tavern && fireWall ? { x: 0, z: hz } : null,
+    hearthLit(on) {
+      if (on === hearthOn) return;
+      const first = hearthOn === null;
+      hearthOn = on;
+      if (first) hearthK = on ? 1 : 0;
+      if (hearthPool) {
+        hearthPool.s = HEARTH_POOL * (on ? 1 : 0.2);
+        drawPools();
+      }
+    },
     hearthCheer(lift, dt) {
       if (hearthLift === lift) return;
       hearthLift = Math.abs(lift - hearthLift) < 0.001 ? lift : THREE.MathUtils.damp(hearthLift, lift, 1.8, dt);
     },
     animate(t) {
+      if (hearthOn !== null && hearthK !== (hearthOn ? 1 : 0)) {
+        const step = hearthT < 0 ? 0 : Math.min(0.1, Math.max(0, t - hearthT)) / HEARTH_WAKE_S;
+        hearthK = Math.min(1, Math.max(0, hearthK + (hearthOn ? step : -step)));
+      }
+      hearthT = t;
+      if (fireLight && hearthOn !== null) fireLight.intensity = HEARTH_LIGHT * (0.12 + 0.88 * hearthK);
       if (fires) {
         // The kitchen fire hides while its wall is cut away (the hearth folds down with it).
         const kitchenUp = (kitchenWall?.scale.y ?? 1) > 0.5;
         const still = reducedMotion();
         fireSpots.forEach((f, i) => {
           const hidden = f.kitchen ? !kitchenUp : (hearthWall?.scale.y ?? 1) < 0.5;
-          const k = hidden ? 0 : (f.s / FIRE_BASE) * flameFactor(i * 1.7 + 0.4, t, still);
+          const burn = f.kitchen ? 1 : hearthK;
+          const k = hidden ? 0 : (f.s / FIRE_BASE) * flameFactor(i * 1.7 + 0.4, t, still) * burn;
           puffAt.set(f.x, f.y, f.z);
           // Raise the existing tongues under the pot. Leave the lamps and the kitchen fire alone.
           const height = still || f.kitchen ? 1 : 1 + 0.18 * hearthLift;
-          puffSize.set(f.s / FIRE_BASE, k * 1.08 * height, f.s / FIRE_BASE);
+          puffSize.set((f.s / FIRE_BASE) * Math.min(1, burn * 2), k * 1.08 * height, (f.s / FIRE_BASE) * Math.min(1, burn * 2));
           if (k === 0) puffSize.setScalar(0);
           fires.setMatrixAt(i, m4.compose(puffAt, puffTurn, puffSize));
         });
@@ -933,7 +971,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
         (vault.pools.material as THREE.MeshBasicMaterial).opacity = isNight ? 1 : 0.4;
       }
       if (kitchen) kitchen.light.intensity = 9 * flameFactor(2.3, t * 1.3, reducedMotion()) * (isNight ? 1 : 0.35);
-      if (smoke) smoke.mesh.visible = (hearthWall?.scale.y ?? 1) > 0.5;
+      if (smoke) smoke.mesh.visible = (hearthWall?.scale.y ?? 1) > 0.5 && hearthK > 0.5;
       if (smoke?.mesh.visible) {
         for (let i = 0; i < SMOKE_PUFFS; i++) {
           const k = (t * 0.14 + i / SMOKE_PUFFS) % 1;

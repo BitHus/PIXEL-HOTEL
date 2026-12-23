@@ -25,6 +25,8 @@ export interface HighlightCtx {
   /** The cell the player punched last (the 'punched_cell' target). */
   lastPunched: { c: number; r: number } | null;
   itemTop(uid: number): THREE.Vector3 | null;
+  /** STORY 23 DEC: the hall hearth (world units), null / absent = none in this room (the 'hearth' object). */
+  hearth?: { x: number; z: number } | null;
   /** FH-B: the garden door's spot (room px) in the room on screen, null / absent = no land door here (the 'land_door' target). */
   landDoor?: { x: number; y: number } | null;
 }
@@ -180,6 +182,11 @@ export function findTarget(t: GuideV2Target, ctx: HighlightCtx): HighlightSpot |
       return null;
     }
     case 'building': {
+      if (t.object === 'hearth') {
+        // STORY 23 DEC: the hall hearth is part of the house, not a piece: a ring on the floor before it and a frame round its mouth.
+        const at = ctx.hearth;
+        return at ? { kind: 'world', x: at.x + 1.1, y: 0, z: at.z, box: false, frame: { x: at.x + 0.2, z: at.z, w: 2.3, yaw: Math.PI / 2 } } : null;
+      }
       const typeId = t.object ? OBJECT_TYPE[t.object] : undefined;
       const item = typeId ? guidePiece(ctx, typeId) : undefined;
       const top = item ? ctx.itemTop(item.uid) : null;

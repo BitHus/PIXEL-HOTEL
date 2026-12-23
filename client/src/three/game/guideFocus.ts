@@ -211,7 +211,7 @@ export function panelMarkSelectors(stepId: string | null, wallCell: string | nul
  * event pennants and 'chatter' toasts wait (#ui.g2-teach). Not while the step only waits (brewing, cooking, growing, the first guest on
  * the way) or needs a trip (the travel line leads): then the world may talk.
  */
-export const HANDS_ON_STEPS: readonly string[] = ['walk', 'turn', 'pour', 'brew', 'plant_turnip', 'punch', 'harvest_land', 'collect_brew', 'load_tap', 'cook', 'decorate'];
+export const HANDS_ON_STEPS: readonly string[] = ['walk', 'turn', 'light_hearth', 'pour', 'brew', 'plant_turnip', 'punch', 'harvest_land', 'collect_brew', 'load_tap', 'cook', 'decorate'];
 export function guideTeaching(o: { on: boolean; stepId: string | null; canDoNow: boolean; waiting: boolean; travelling: boolean; serving: boolean }): boolean {
   if (!o.on) return false;
   if (o.serving) return true; // the order card is the lesson: serve first

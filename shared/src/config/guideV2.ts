@@ -22,6 +22,8 @@ export const GUIDE_TURN_LAPSE_MS = 20_000;
 /** T13B-2 (tester 13 Dec B): a waiting guest lapses the turn step only after it was on the card this long (the first guest came about 15 s
  *  in, before a slow reader's first walk, and the step went at once; guests are never unhappy before the first serves). OWNER OPEN. */
 export const GUIDE_TURN_FAIR_MS = 8_000;
+/** STORY 23 DEC: the step that lights the hall hearth (chapter 1 of the frog's story); the hearth is cold until it is done or skipped. */
+export const GUIDE_HEARTH_STEP = 'light_hearth';
 /** FIRST HOUR A2 (13 Dec): the steps after the brew: collect the finished brew at the barrel, then load the mugs on a tap. */
 export const GUIDE_COLLECT_STEP = 'collect_brew';
 export const GUIDE_LOAD_STEP = 'load_tap';

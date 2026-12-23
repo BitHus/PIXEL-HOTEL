@@ -1,0 +1,45 @@
+{
+  "_help": "THE FROG'S STORY (23 Dec, vault 'Verhaal met de kikker'), read by shared/src/frogStory.ts. The guide frog tells it on his own guide card, one line at a time, in the player's tavern. when: start = the walk step waits (a new game), now:<step> = that guideV2.json step is on the card, done:<step> = it was done. A line has at most 16 words; a talk at most 3 lines. Never an instruction that differs from the step's own line. retell = the frog by the hearth, tapped after the first steps are over (existing players): the chapter told once, then the mutters in turn. No rewards here.",
+  "speaker": "Puddock",
+  "chapters": [
+    {
+      "id": 1,
+      "title": "The cold hearth",
+      "lastStep": "brew",
+      "beats": [
+        { "id": "ch1_hello", "when": "start", "lines": [
+          "Down here! Yes, the frog. Puddock is the name. This tavern was mine once.",
+          "Then a brew went very wrong. Now it is yours, and I need your hands.",
+          "One table, one chair, a cold hearth. We start small. Come, stretch your legs."
+        ] },
+        { "id": "ch1_ember", "when": "now:light_hearth", "lines": [
+          "Brr! There is still an ember in the hearth. Wake it up for me."
+        ] },
+        { "id": "ch1_smoke", "when": "done:light_hearth", "lines": [
+          "Ahh, warm toes. Smoke from the chimney: now the whole road knows we are open."
+        ] },
+        { "id": "ch1_guest", "when": "done:pour", "lines": [
+          "Our first guest in years! Did you see that smile?",
+          "My old ale will not last, though. Let us brew our own."
+        ] },
+        { "id": "ch1_end", "when": "done:brew", "lines": [
+          "Hear it bubble? That is a tavern waking up.",
+          "My recipe book fell apart, page by page. One page can turn me back.",
+          "We will find it. But first: that empty land behind the kitchen."
+        ] }
+      ]
+    }
+  ],
+  "retell": [
+    "You never asked why a frog lives by your hearth. I ran this tavern once.",
+    "One bad brew, one loud bang, and I was green. My recipe book flew to pieces.",
+    "Somewhere out there is the page that turns me back. Until then: nice fire."
+  ],
+  "mutters": [
+    "A tavern is only as warm as its hearth.",
+    "I counted the mugs. Twice. I have the time.",
+    "Flies are fine. I still miss roasted turnip.",
+    "In my day we had one chair. Oh. That was last week.",
+    "If you find an old recipe page, show me first."
+  ]
+}
