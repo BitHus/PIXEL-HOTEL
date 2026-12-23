@@ -29,6 +29,11 @@ describe('BIG-ALL-6 event top line', () => {
     expect(eventTopLine({ open: false, endMs: END, tickets: 34, rows }, now)).toBe('');
     expect(eventTopLine({ open: true, endMs: END, tickets: 34, rows }, END)).toBe('');
   });
+  it('the left-over week: the stall\'s days, never "earn more"', () => {
+    const left = { open: true, earning: false, endMs: END, rows };
+    expect(eventTopLine({ ...left, tickets: 34 }, END - 7 * DAY)).toBe('Stall open 7 more days. 34 tickets: 1 piece in reach.');
+    expect(eventTopLine({ ...left, tickets: 3 }, END - 10)).toBe('Last day of the stall. 3 tickets: not enough for a piece.');
+  });
   it('never words a countdown clock or a loss', () => {
     const line = eventTopLine({ open: true, endMs: END, tickets: 0, rows }, END - 3 * DAY);
     expect(line).not.toMatch(/\d+:\d+|hurry|expire|lose|lost/i);

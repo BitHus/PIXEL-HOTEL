@@ -8,7 +8,7 @@ export function firstWinterDecor(stall: Pick<MidwinterStallView, 'open' | 'rows'
 }
 
 /** A target for one trade, independent of how many copies remain in stock. */
-export function midwinterGoal(stall: Pick<MidwinterStallView, 'open' | 'rows' | 'tickets'>, preferred?: string) {
+export function midwinterGoal(stall: Pick<MidwinterStallView, 'open' | 'rows' | 'tickets'> & { earning?: boolean }, preferred?: string) {
   if (!stall.open) return null;
   const stock = stall.rows.filter(row => row.left > 0);
   const target = stock.find(row => row.id === preferred) ?? stock.sort((a, b) => a.price - b.price)[0];
@@ -20,7 +20,7 @@ export function midwinterGoal(stall: Pick<MidwinterStallView, 'open' | 'rows' | 
     id: target.id,
     progress: Math.min(1, stall.tickets / target.price),
     text: balance < 0
-      ? `${-balance} more ${tickets}. Serve warm orders for extra tickets.`
+      ? stall.earning === false ? `${-balance} ${tickets} short. The festival is over: no new tickets.` : `${-balance} more ${tickets}. Serve warm orders for extra tickets.`
       : `Ready to trade. You'd have ${balance} ${tickets} left.`,
   };
 }

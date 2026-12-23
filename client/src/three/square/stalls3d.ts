@@ -317,7 +317,7 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
     add(APRON_BADGE.w, APRON_BADGE.h, 0, STALL_W / 2, front.y, front.z);
     add(APRON_BADGE.w, APRON_BADGE.h, Math.PI, STALL_W / 2, back.y, back.z);
   });
-  if (fest) {
+  if (fest && !fest.stallOnly) {
     const pose = festivalSignPose(fest);
     const g = atlasPlane(pose.w, pose.h, atlas.word[0]!);
     g.translate(pose.x, pose.y, pose.z);

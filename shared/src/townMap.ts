@@ -488,7 +488,7 @@ export interface TownFestivalMarks {
 /** TM5: what the map shows while a festival dresses the square (squareFestivals.json through squareFestivalAt); null = the plain town.
  * Looks only. Marks off the town are dropped; the flakes are a fixed scatter (no rng). */
 export function townFestivalMarks(f: SquareFestival | null): TownFestivalMarks | null {
-  if (!f) return null;
+  if (!f || f.stallOnly) return null;
   const on = (c: { col: number; row: number } | null | undefined): c is { col: number; row: number } =>
     !!c && typeof c.col === 'number' && typeof c.row === 'number' && c.col >= 0 && c.row >= 0 && c.col < SQUARE_W && c.row < SQUARE_H;
   const flakes: { col: number; row: number }[] = [];

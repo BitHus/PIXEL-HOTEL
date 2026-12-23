@@ -18,6 +18,8 @@ export interface EventTopInput {
   tickets: number;
   /** Stall rows: price and copies left. */
   rows: readonly { price: number; left: number }[];
+  /** False = the event is over and only its stall still trades (endMs = the stall's end). */
+  earning?: boolean;
 }
 
 /** Stall pieces the tickets in the bag can buy right now (each row once, rows still in stock). */
@@ -30,12 +32,13 @@ export function eventTopLine(v: EventTopInput, nowMs: number): string {
   if (!v.open) return '';
   const days = eventDaysLeft(v.endMs, nowMs);
   if (days === 0) return '';
-  const dayWord = days === 1 ? 'Last day.' : `${days} days left.`;
+  const over = v.earning === false;
+  const dayWord = over ? (days === 1 ? 'Last day of the stall.' : `Stall open ${days} more days.`) : days === 1 ? 'Last day.' : `${days} days left.`;
   const t = `${v.tickets} ${v.tickets === 1 ? 'ticket' : 'tickets'}`;
   const inStock = v.rows.some((r) => r.left > 0);
   if (!inStock) return `${dayWord} ${t}: you have every stall piece.`;
   const n = eventPiecesInReach(v.tickets, v.rows);
-  const reach = n === 0 ? 'serve guests to earn more' : `${n} ${n === 1 ? 'piece' : 'pieces'} in reach`;
+  const reach = n === 0 ? (over ? 'not enough for a piece' : 'serve guests to earn more') : `${n} ${n === 1 ? 'piece' : 'pieces'} in reach`;
   return `${dayWord} ${t}: ${reach}.`;
 }
 

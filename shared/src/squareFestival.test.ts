@@ -4,7 +4,7 @@ import { isPaletteName } from './palette.ts';
 import stallData from '../data/stalls.json';
 import { buildingCols, getStall, SQUARE_HOTEL_DOOR, squareArrival, squareGrid, squareScene, STALLS, stallYard, STALL_D, STALL_W, TOWN } from './square.ts';
 import {
-  FESTIVAL_STALL_UID, festivalStallFront, festivalStallRect, festivalSwags, festivalWithStall, onSquareCells, SQUARE_FESTIVALS, squareFestivalAt, WALL_SWAG_MAX, withFestivalStall,
+  FESTIVAL_STALL_UID, festivalStallFront, festivalStallRect, festivalOfVisit, festivalSwags, festivalWithStall, onSquareCells, SQUARE_FESTIVALS, squareFestivalAt, WALL_SWAG_MAX, withFestivalStall,
 } from './squareFestival.ts';
 import { stallFront } from './square.ts';
 import type { NavGrid } from './nav.ts';
@@ -172,6 +172,18 @@ describe('BIG-ALL-6 EVENT STALL on the square (the festival brings its own booth
       expect(after.has(Math.floor(front.y / BUILD_CELL) * g.cols + Math.floor(front.x / BUILD_CELL))).toBe(true);
     }
     expect(withFestivalStall(scene, null)).toBe(scene);
+  });
+
+  it('festivalOfVisit: after the festival only the booth is left, and only for a player with tickets', () => {
+    const f = withStall.find((x) => x.stall?.event === 'midwinter')!;
+    expect(festivalOfVisit(f, { open: true, leftover: false })).toBe(f);
+    expect(festivalOfVisit(f, null)?.stall).toBeUndefined();
+    const left = festivalOfVisit(null, { open: true, leftover: true })!;
+    expect(left).toMatchObject({ stallOnly: true, snow: false, tree: null, stall: f.stall, line: f.stall!.leftLine });
+    expect(left.banner).toBeUndefined();
+    expect(festivalOfVisit(null, { open: true, leftover: false })).toBeNull();
+    expect(festivalOfVisit(null, { open: false, leftover: false })).toBeNull();
+    expect(festivalOfVisit(null, null)).toBeNull();
   });
 
   it('festivalWithStall: an open event stall keeps it, a closed one (a later year of the season) drops it, the rest is unchanged', () => {

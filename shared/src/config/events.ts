@@ -25,6 +25,10 @@ export const MIDWINTER_WARN_MS = 24 * 60 * 60 * 1000;
 // shared/data/midwinter.json shop). Earned by serving while Midwinter Lights runs (events/midwinterTickets.ts). PROPOSALS.
 /** Hidden kill switch: false = no tickets are earned and the event stall is shut (tickets already in a bag stay there). */
 export const MIDWINTER_TICKETS_ENABLED = true;
+/** LEFT-OVER WEEK (manager 23 Dec): the event stall stays open this long after the event, to spend left-over tickets. None are earned then. */
+export const MIDWINTER_STALL_EXTRA_MS = 7 * 24 * 60 * 60 * 1000;
+/** The first ms the stall is shut: 13 Jan 2027 00:00 UTC (12 Jan is its last day). */
+export const MIDWINTER_STALL_END_MS = MIDWINTER_END_MS + MIDWINTER_STALL_EXTRA_MS;
 /** Tickets for every order handed to a guest while the event runs. */
 export const MIDWINTER_TICKETS_PER_SERVE = 1;
 /** Extra tickets when that order is something WARM (riddle tag 'warm', the event's theme). */
