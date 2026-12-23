@@ -845,7 +845,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       plants.still = prefersReducedMotion();
       plants.brush(me.c.root.position.x, me.c.root.position.z); // D18 H2: plants lean as you walk past
       plants.update(dt, t, now);
-      plantMarks.frame(plants.growSpots(), { x: me.c.root.position.x, z: me.c.root.position.z }, now);
+      plantMarks.frame(plants.growSpots(), { x: me.c.root.position.x, z: me.c.root.position.z }, now, room?.kind === 'cellar');
     },
     /** FV5 SEED POUCH: the avatar stands on a soil cell of the farm (food crops grow there). */
     onField(): boolean {

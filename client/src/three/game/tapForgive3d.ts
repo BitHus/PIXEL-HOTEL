@@ -15,6 +15,7 @@ import { U } from '../kit.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { HEIGHTS } from '../people/blocky/heights.ts';
 import { guestPose } from '../tavern/guestPose.ts';
+import { larderUse } from '../tavern/larderPlan.ts';
 import { guideTarget, placedMarkOf } from '../core/worldMarkStore.ts';
 import { MARK, markThing, withTouchBox } from '../core/worldMarks.ts';
 import { aimSamples, boxScreenRect, candPriority, chooseTap3d, forgivePick, itemTapState, type ForgivePick, type TapCandidate, type Vec3 } from './tapForgivePick.ts';
@@ -69,6 +70,7 @@ export function setupTapForgive3d(h: TapForgive3dHooks) {
   const stateOf = (item: FurnitureItem, tv: TavernView | null, ready: Map<number, string> | null) =>
     tv && item.roomId === tv.roomId && item.typeId === 'prep_table' && placedMarkOf(markThing('item', item.uid))
       ? { kind: 'stove' as const }
+      : larderUse(item, h.view.room) ? { kind: 'use' as const } // R22-KITCHEN-2: pantry, sink, crate
       : itemTapState(getFurnitureType(item.typeId), {
       ready: ready?.get(item.uid) === 'ready',
       pourWaiting: h.pourWaiting?.() ?? false,

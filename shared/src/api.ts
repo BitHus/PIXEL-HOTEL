@@ -68,7 +68,7 @@ import type { BlockProblem } from './blocks.ts';
 import type { UndoCell } from './blockUndo.ts';
 import type { Guest, Mess } from './tavern.ts';
 import type { Brew } from './brewing.ts';
-import type { Cook } from './cooking.ts';
+import type { Cook, StirGrade } from './cooking.ts';
 import type { Cask, CaskView } from './casks.ts';
 import type { Tap } from './taps.ts';
 import type { StashSlot } from './stash.ts';
@@ -821,6 +821,11 @@ export interface GameAPI extends RealmGameAPI {
    * stove in the tavern, unknown recipe, bad count, crops short).
    */
   startCook(stoveUid: number, food: FoodId, qty: number): Promise<boolean>;
+  /**
+   * STIR THE PAN (R22-KITCHEN-3): the player held the spoon of a cooking stove for heldMs and let go. 'good' = the batch is ready sooner by
+   * savedMs (once per batch, time only); 'short' / 'long' = nothing changed, try again. Null = nothing to stir there now (cooking.ts stirOpen).
+   */
+  stirCook(stoveUid: number, heldMs: number): Promise<{ grade: StirGrade; savedMs: number } | null>;
   /** Collects the dishes of a ready batch from a stove (nothing is collected by itself). Null if it is not ready. */
   collectCook(stoveUid: number): Promise<{ food: FoodId; qty: number; gains: GainList } | null>;
   // ---------- R22-PLACE THE WOODLAND (woods.ts): session flag; the client says where the avatar stands (it checks the reach) ----------

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Plant } from '@pixel-hotel/shared';
-import { GROW_RING_MAX, GROW_RING_REACH_CELLS, growMark, growMarks, ripened, type GrowSpot } from './growRing.ts';
+import { GROW_RING_CALM_Y, GROW_RING_MAX, GROW_RING_REACH_CELLS, growMark, growMarks, ripened, type GrowSpot } from './growRing.ts';
 
 const plant = (plantedAt = 0, readyAt = 1000): Plant => ({ seed: 'turnip_seed', plantedAt, readyAt }) as Plant;
 const spot = (key: string, x: number, z: number, p = plant()): GrowSpot => ({ key, x, y: 0, z, plant: p });
@@ -31,6 +31,15 @@ describe('growMarks', () => {
     const [o] = growMarks([spot('a', 3, 4)], { x: 0, z: 0 }, 100, 32);
     expect(o!.top.y).toBeGreaterThan(0.28);
     expect(o!.distPx).toBe(5 * 32);
+  });
+});
+
+describe('growMarks, calm (the cellar beds)', () => {
+  it('marks only ripe plants, low over them', () => {
+    const spots = [spot('young', 1, 0, plant(0, 5000)), spot('ripe', 2, 0)];
+    const out = growMarks(spots, { x: 0, z: 0 }, 1500, 32, true);
+    expect(out.map((o) => [o.mark.thing, o.mark.look])).toEqual([['plant:ripe', 'tick']]);
+    expect(out[0]!.top.y).toBe(GROW_RING_CALM_Y);
   });
 });
 

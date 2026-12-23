@@ -1,0 +1,34 @@
+/* The keg rack's casks as round heads (caskPanel.ts, R22-KITCHEN-2): hooped barrel ends, the ring fills as the drink ripens. */
+#ui .cask-heads { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; padding: 6px 0 14px; }
+#ui .cask-head {
+  --ring: #ead4aa;
+  position: relative;
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, transparent 0 28px, #181425 28px 30px, transparent 30px),
+    radial-gradient(circle, transparent 0 28px, transparent 30px, transparent 30px),
+    conic-gradient(var(--ring) 0 var(--fill-pct, 0%), #3a4466 var(--fill-pct, 0%));
+  box-shadow: 0 0 0 2px #181425, var(--ui-drop);
+  font-family: var(--font);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+/* the oak head boards */
+#ui .cask-head::before { content: ''; position: absolute; inset: 8px; border-radius: 50%; background: repeating-linear-gradient(90deg, #b86f50 0 11px, #733e39 11px 13px); }
+#ui .cask-head.empty::before { background: repeating-linear-gradient(90deg, #733e39 0 11px, #3e2731 11px 13px); }
+#ui .cask-head.tier-aged { --ring: #d77643; }
+#ui .cask-head.tier-vintage { --ring: #c0cbdc; }
+#ui .cask-head.tier-reserve { --ring: #feae34; }
+#ui .cask-head.best { box-shadow: 0 0 0 2px #181425, 0 0 0 4px #fee761, var(--ui-drop); }
+#ui .cask-head.on { outline: 3px solid #fff6e0; outline-offset: 5px; }
+#ui .cask-head img { position: relative; width: 40px; height: 40px; image-rendering: pixelated; }
+#ui .cask-head b { position: absolute; right: 4px; bottom: 6px; font-size: 16px; line-height: 1; color: #fff6e0; text-shadow: 1px 0 #181425, -1px 0 #181425, 0 1px #181425, 0 -1px #181425, 1px 1px #181425; }
+#ui .cask-head .cask-plus { position: relative; font-size: 24px; color: #ead4aa; }
+#ui .cask-card:not(.empty) > .tap-actions { flex-wrap: wrap; justify-content: flex-end; }
+#ui .cask-card:not(.empty) > .tap-actions > .catalog-sub { flex: 1 1 100%; }

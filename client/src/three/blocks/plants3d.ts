@@ -238,7 +238,7 @@ export class PlantLayer3d {
         glint = new THREE.Mesh(glintGeo, mat('butter', 1.6));
         glint.position.set(0.2, 0.88, 0);
         root.add(glint);
-        const text = ripeTagText(plant, now);
+        const text = room.kind === 'cellar' ? null : ripeTagText(plant, now); // R22-KITCHEN-2: the beds stay calm, the tick says it
         if (text) {
           tag = ripeTagSprite(text);
           tag.position.set(c + 0.5, y + RIPE_TAG_Y, r + 0.5);

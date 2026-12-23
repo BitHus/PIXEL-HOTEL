@@ -1,0 +1,14 @@
+/* THE CELLAR LEDGER (ledgerPanel.ts): the same chalk slate as the bar's house slate (houseSlate.css). */
+#ui .ledger-slate { display: flex; flex-direction: column; gap: 2px; margin: 4px 4px 12px; padding: 4px; border-radius: 8px; background: #262b44; box-shadow: inset 0 0 0 1px #181425, 0 0 0 3px #733e39, 0 0 0 4px #181425; }
+#ui .ledger-row { display: grid; grid-template-columns: 36px 1fr auto; align-items: center; gap: 8px; min-height: 46px; padding: 4px 8px 4px 5px; border: 0; border-radius: 5px; background: none; color: #ead4aa; font-family: var(--font); font-size: 15px; text-align: left; cursor: pointer; touch-action: manipulation; }
+#ui .ledger-row + .ledger-row,
+#ui .ledger-row + .ledger-line { box-shadow: 0 -1px 0 rgba(234, 212, 170, 0.18); }
+#ui .ledger-row:hover,
+#ui .ledger-row:active { background: rgba(234, 212, 170, 0.1); }
+#ui .ledger-row img,
+#ui .ledger-line img { width: 32px; height: 32px; image-rendering: pixelated; }
+#ui .ledger-say { font-size: 14px; color: #c0cbdc; white-space: nowrap; }
+#ui .ledger-row.best .ledger-say { color: #fee761; }
+#ui .ledger-line { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 2px 8px 2px 5px; color: #ead4aa; font-size: 15px; }
+#ui .ledger-empty { padding: 12px 8px; color: #ead4aa; font-size: 15px; line-height: 1.35; }
+#ui .ledger-foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; font-size: 15px; color: #ead4aa; }

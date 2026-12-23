@@ -32,6 +32,18 @@ export const STOVE_REACH_PX = 64;
 /** A stove holds one batch at a time: 1 to this many dishes of ONE recipe. More stoves cook more batches in parallel. */
 export const STOVE_BATCH_MAX = 4;
 /**
+ * STIR THE PAN (R22-KITCHEN-3, vault 'Keuken en kelder opnieuw' K3): once per batch, by hand, voluntary. Between STIR_OPEN[0] and STIR_OPEN[1] of
+ * the cooking time the player may hold the spoon; letting go with the turn between STIR_GOOD[0] and STIR_GOOD[1] (1 = STIR_TURN_MS of holding)
+ * makes the batch ready STIR_SAVES x its whole time sooner. TIME ONLY: never an extra dish, gem or xp. A bad stir costs nothing and may be tried again.
+ */
+export const STIR_ENABLED = true;
+export const STIR_OPEN = [0.25, 0.8] as const;
+export const STIR_TURN_MS = 1_400;
+export const STIR_GOOD = [0.72, 1] as const;
+/** The spoon stops here (a longer hold is simply too long). */
+export const STIR_MAX_TURN = 1.25;
+export const STIR_SAVES = 0.2;
+/**
  * How long a planted seed takes to be fully grown, by the rank of the thing it grows (step BG6). Real time, also
  * while the game is closed. The first harvest of a starter seed (common) is within about 2 minutes.
  */

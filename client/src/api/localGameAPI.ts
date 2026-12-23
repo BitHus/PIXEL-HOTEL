@@ -17,7 +17,7 @@ import {
   configForChoice, SAVE_BACKUP_KEY, START_CROPS, applyChange, cleanChatText, createNewPlayer, pickUpItem, readSave,
   saveKey, saveSummary, arrangeState, hotbarToBag, moveSlot, toSaveText, type BookClaim, type TrophyRow, type QuestBoard, type SurveyBoard, type SkillsView, type GainList, type BarId, type GearId, type MineGearId,
   type PackOpenResult, type BlockResult, type ToyResult, type CastPlan, type FishBait, type ChopUpdate, type FishInput, type FishSession,
-  type FishUpdate, type FishChestMemo, type LakesideView, type BookTab, type FarmView, type FoodId, type SeedId, type DungeonInput,
+  type FishUpdate, type FishChestMemo, type LakesideView, type BookTab, type FarmView, type FoodId, type StirGrade, type SeedId, type DungeonInput,
   type DungeonRun, type DailyCryptView, type RunUpdate, type RunView, type ShopGearId, type MaterialId, type TavernClientEvent,
   type TavernEvent, type TavernView, type DrinkTier, type TavernWorld, type CaskView, type DrinkId, type MenuRowView, type BuyResult,
   type StyleKind, type WorldType, type ShowcaseView, type Rng, type NewPlayerChoice, type ServeResult, type SplicePreview,
@@ -506,6 +506,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async unloadStash(pieceUid: number, slot: number, qty: number | 'all'): Promise<boolean> { return tavernApi.unloadStash(this, pieceUid, slot, qty); }
   async refillAll(kind: 'taps' | 'stash'): Promise<number> { return tavernApi.refillAll(this, kind); }
   async startCook(stoveUid: number, food: FoodId, qty: number): Promise<boolean> { return tavernApi.startCook(this, stoveUid, food, qty); }
+  async stirCook(stoveUid: number, heldMs: number): Promise<{ grade: StirGrade; savedMs: number } | null> { return tavernApi.stirCook(this, stoveUid, heldMs); }
   async collectCook(stoveUid: number): Promise<{ food: FoodId; qty: number; gains: GainList } | null> { return tavernApi.collectCook(this, stoveUid); }
   inTavern(): boolean { return tavernApi.inTavern(this); }
   inWork(): boolean { return tavernApi.inWork(this); }

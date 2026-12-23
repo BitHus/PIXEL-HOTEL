@@ -1,9 +1,9 @@
 import { eventXp } from './xpTest.ts';
 import { describe, expect, it } from 'vitest';
 import {
-  FOOD_TYPES, batchInputs, canCook, collectCook, cookMs, cookOf, cookReadyInMs, cookReady, maxBatchWith, returnOrphanCooks, startCook, stoves, tutorialCookSupplies,
+  FOOD_TYPES, batchInputs, canCook, collectCook, cookMs, cookOf, cookReadyInMs, cookReady, maxBatchWith, returnOrphanCooks, startCook, stirCook, stirGrade, stirOpen, stoves, tutorialCookSupplies,
 } from './cooking.ts';
-import { COOK_MS, STOVE_BATCH_MAX, TAVERN_START_ITEMS } from './config.ts';
+import { COOK_MS, STIR_GOOD, STIR_SAVES, STIR_TURN_MS, STOVE_BATCH_MAX, TAVERN_START_ITEMS } from './config.ts';
 import { getFurnitureType, canPlace, roomBlockers } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
@@ -188,6 +188,67 @@ describe('cooking in real time', () => {
     expect(gone.tavern.cooks).toEqual([]);
     expect(ledgerMaterials(gone)).toEqual(gone.player.materials);
     expect(returnOrphanCooks(gone, 6).player.materials).toEqual(gone.player.materials);
+  });
+});
+
+describe('stir the pan (K3)', () => {
+  const good = ((STIR_GOOD[0] + STIR_GOOD[1]) / 2) * STIR_TURN_MS;
+  const cooking = () => {
+    const s0 = withGoods({ potato: 4, turnip: 2 });
+    const uid = stoveUid(s0);
+    return { uid, s: startCook(s0, uid, 'potato_stew', 2, 0)! };
+  };
+
+  it('grades the hold: too short, good, too long', () => {
+    expect(stirGrade(0)).toBe('short');
+    expect(stirGrade(Number.NaN)).toBe('short');
+    expect(stirGrade(STIR_GOOD[0] * STIR_TURN_MS - 1)).toBe('short');
+    expect(stirGrade(good)).toBe('good');
+    expect(stirGrade(STIR_GOOD[1] * STIR_TURN_MS)).toBe('good');
+    expect(stirGrade(STIR_GOOD[1] * STIR_TURN_MS + 1)).toBe('long');
+    expect(stirGrade(1e9)).toBe('long');
+  });
+
+  it('only in the middle of the cooking time', () => {
+    const { uid, s } = cooking();
+    const cook = cookOf(s.tavern.cooks, uid)!;
+    expect([0, 14 * SEC, 15 * SEC, 48 * SEC, 49 * SEC, 60 * SEC].map((t) => stirOpen(cook, t))).toEqual([false, false, true, true, false, false]);
+    expect(stirCook(s, uid, good, 5 * SEC)).toBeNull();
+    expect(stirCook(s, uid + 999, good, 30 * SEC)).toBeNull();
+  });
+
+  it('a good stir saves time once; dishes, bag and ledger stay the same', () => {
+    const { uid, s } = cooking();
+    const r = stirCook(s, uid, good, 30 * SEC)!;
+    expect(r).toMatchObject({ grade: 'good', savedMs: 60 * SEC * STIR_SAVES });
+    const cook = cookOf(r.state.tavern.cooks, uid)!;
+    expect(cook).toEqual({ ...cookOf(s.tavern.cooks, uid)!, readyAt: 48 * SEC, stirred: true });
+    expect(r.state.player).toBe(s.player);
+    expect(r.state.ledger).toBe(s.ledger);
+    expect(stirCook(r.state, uid, good, 31 * SEC)).toBeNull();
+    expect(collectCook(r.state, uid, 48 * SEC)!.qty).toBe(collectCook(s, uid, 60 * SEC)!.qty);
+  });
+
+  it('a late stir never moves the ready time before now, a bad one changes nothing and may be tried again', () => {
+    const { uid, s } = cooking();
+    expect(cookOf(stirCook(s, uid, good, 48 * SEC)!.state.tavern.cooks, uid)!.readyAt).toBe(48 * SEC);
+    const bad = stirCook(s, uid, 100, 30 * SEC)!;
+    expect(bad).toEqual({ state: s, grade: 'short', savedMs: 0 });
+    expect(stirCook(bad.state, uid, good, 31 * SEC)!.grade).toBe('good');
+  });
+
+  it('survives a save and reload; a pan from before the update still cooks and can be stirred', () => {
+    const { uid, s } = cooking();
+    const load = (x: typeof s) => {
+      const r = readSave(toSaveText(x, 1));
+      if (!r?.ok) throw new Error('save does not load');
+      return r.state;
+    };
+    const back = load(stirCook(s, uid, good, 30 * SEC)!.state);
+    expect(cookOf(back.tavern.cooks, uid)!.stirred).toBe(true);
+    const old = load(s);
+    expect(cookOf(old.tavern.cooks, uid)!.stirred).toBeUndefined();
+    expect(stirOpen(cookOf(old.tavern.cooks, uid)!, 30 * SEC)).toBe(true);
   });
 });
 
