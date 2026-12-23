@@ -224,7 +224,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     stock: (uid, slot, dish, qty) =>
       void api.loadStash(uid, slot, dish as FoodId, qty).then(async (ok) => {
         if (ok) hatchStocked(dish);
-        toast(ok ? `${qty} × ${getMaterialType(dish).name} ready. Tap the waiting order to serve.` : 'Stock changed. Check the hatch again.');
+        toast(ok ? `${qty} × ${getMaterialType(dish).name} ready. Tap the waiting order to serve.` : 'Stock changed. Check the food counter again.');
         await after();
         if (ok && panels.open === 'stash') await readHatch();
       }),
@@ -232,11 +232,11 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       void api.addToStash(dish as FoodId).then(async (n) => {
         if (n > 0) hatchStocked(dish);
         await after();
-        if (!n) return toast(counterIds().length ? 'The counter and the hatch have no room for that.' : 'The serving hatch has no room for that.');
+        if (!n) return toast('The food counter has no room for that.');
         const rows = panels.open === 'stash' ? await readHatch() : [];
         const row = rows.find(r => r.id === dish);
         const status = !row ? '' : row.on ? ' On menu.' : ' Off menu.';
-        toast(n + ' x ' + getMaterialType(dish).name + (counterIds().length ? ' put out for guests.' : ' in the serving hatch.') + status);
+        toast(n + ' x ' + getMaterialType(dish).name + ' put out for guests.' + status);
       }),
     take: (pieceUid, slot) =>
       void api.unloadStash(pieceUid, slot, 'all').then(async (ok) => {
@@ -409,14 +409,14 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       const next = plan();
       if (!next || next.pieceUid !== fill.pieceUid || next.slot !== fill.slot) {
         drawStash();
-        return toast('Stock changed. Check the hatch again.');
+        return toast('Stock changed. Check the food counter again.');
       }
       choice = undefined;
       const ok = await api.loadStash(fill.pieceUid, fill.slot, dish, 1);
       if (ok) hatchStocked(dish);
       await after();
       if (panels.open === 'stash') await readHatch();
-      toast(ok ? '1 x ' + getMaterialType(dish).name + ' ' + plateSpot(h.items(), fill.pieceUid) + '.' : 'Stock changed. Check the hatch again.');
+      toast(ok ? '1 x ' + getMaterialType(dish).name + ' ' + plateSpot(h.items(), fill.pieceUid) + '.' : 'Stock changed. Check the food counter again.');
     } };
   };
   const drawStash = (): void => stash.update(hatchIds(), store.view.stash, store.view.lastLoaded, store.inv.materials, hatchNeeds(store.view), offMenu(), targetPlate(), counterIds());
@@ -436,18 +436,18 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       const notice = `${qty} × ${name} in your bag.`;
       const hasStation = () => (drink ? tapStands : stashPieces)(h.items(), roomId).length > 0;
       if (h.room().id !== roomId) {
-        toast(`${notice} Return to the tavern to ${drink ? 'load the taps' : counterIds().length ? 'fill the food counter' : 'stock the serving hatch'}.`);
+        toast(`${notice} Return to the tavern to ${drink ? 'load the taps' : 'fill the food counter'}.`);
         return;
       }
       if (!hasStation()) {
-        toast(`${notice} ${drink ? 'Place a tap stand on the bar.' : 'Place a serving hatch in the kitchen.'}`);
+        toast(`${notice} ${drink ? 'Place a tap stand on the bar.' : 'Place a food counter in your tavern.'}`);
         return;
       }
       // Only an explicit tap starts a trip. A second press cannot carry another batch.
       let used = false;
       toast(notice, {
         keepDuringDoubleTap: true,
-        label: drink ? 'Carry to tap' : counterIds().length ? 'Carry to counter' : 'Carry to hatch',
+        label: drink ? 'Carry to tap' : 'Carry to counter',
         ...(!drink ? { guideTarget: 'carry-hatch' as const } : {}),
         run: () => {
           if (used || h.room().id !== roomId || !hasStation()) return;

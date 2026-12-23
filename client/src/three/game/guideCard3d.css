@@ -153,6 +153,8 @@ body.in-crypt3d #ui .g2.ui-panel, body.in-mine3d #ui .g2.ui-panel { display: non
   line-height: 18px;
   color: var(--ui-cream, #ead4aa);
 }
+/* FIRST HARVEST 23 DEC: the crop's countdown is one small line under the sentence. */
+#ui .g2.pinned .g2-short:has(.g2-wait) { -webkit-line-clamp: 3; line-clamp: 3; }
 #ui .g2.pinned .g2-btn { box-shadow: none; background: var(--ui-disc, #262b44); }
 #ui .g2-dots { display: flex; align-items: center; gap: 5px; height: 10px; }
 #ui .g2-d { display: block; flex: none; width: 8px; height: 8px; border-radius: var(--r-full); background: var(--ui-well, #262b44); box-shadow: inset 0 0 0 1px var(--ui-line, #3a4466); }

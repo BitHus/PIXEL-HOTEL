@@ -6,7 +6,7 @@ import {
 /** Where plates just went, for the toast: the piece's own name. */
 export function plateSpot(items: readonly FurnitureItem[], uid: number): string {
   const piece = items.find(i => i.uid === uid);
-  return piece && getFurnitureType(piece.typeId).foodCounter ? 'on the food counter' : 'in the serving hatch';
+  return piece && getFurnitureType(piece.typeId).foodCounter ? 'on the food counter' : 'on the kitchen food counter';
 }
 
 /** Replan at the reached hatch only. Never spend the rest of the player's older stock. */

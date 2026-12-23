@@ -90,7 +90,7 @@ it('opens real station routes only on demand and refreshes the same button witho
   expect(calls).toEqual(['carrot_soup:stove:2']);
   update(3, ['root_ale'], { carrot_soup: 1 });
   recipe.click();
-  expect(action()?.textContent).toBe('To hatch');
+  expect(action()?.textContent).toBe('To counter');
   action()!.click();
   expect(calls).toEqual(['carrot_soup:stove:2', 'carrot_soup:stash:3']);
   update(4, ['root_ale','carrot_soup']);

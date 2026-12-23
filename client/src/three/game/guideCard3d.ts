@@ -2,7 +2,7 @@
 // current step (at most 8 words) over step dots (LF6: never a percent; folded in the free phase = the button + a pill with the same sentence, FIRST MINUTES 20 DEC). A tap opens it: the hint button, the next steps (free phase: pick one to highlight it) and Skip (forced
 // steps: a short tap skips ONE step, a 700 ms hold skips ALL forced steps). No rules here: shared/src/guideV2.ts decides everything.
 import {
-  GUIDE_V2_AUTO_FOLD_MS, GUIDE_V2_SKIP_HOLD_MS, guideV2CurrentAside, guideV2Forced, guideV2HasDoable, guideV2Hint, guideV2Next, guideV2Phase, openBonus,
+  GUIDE_V2_AUTO_FOLD_MS, GUIDE_V2_SKIP_HOLD_MS, guideV2CanDoNow, guideV2CurrentAside, guideV2Forced, guideV2HasDoable, guideV2Hint, guideV2Next, guideV2Phase, guideV2Step, openBonus,
   type BrewWait, type GuideV2State, type SquareTravelLine,
 } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
@@ -11,7 +11,7 @@ import { walkHint, walkLine } from './guideWalkText.ts';
 import { guideLaneBottom } from './guideLane3d.ts';
 import { autoFoldNow, autoFoldStep } from './guideAutoFold.ts';
 import { GO_TAVERN_LINE, guideDots, pillLine } from './guideDots.ts';
-import { GUIDE_CHEER_MS, listRow } from './guideFocus.ts';
+import { asideLine, GUIDE_CHEER_MS, listRow } from './guideFocus.ts';
 import { announceGuideLine, guideSpeaksUntil, guideUnfolded } from './guideVoice.ts';
 import { createGuideFace } from './guideFace.ts';
 import './guideCard3d.css';
@@ -85,6 +85,8 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   const short = el('span', 'g2-short');
   const waitLine = el('span', 'g2-wait');
   waitLine.hidden = true;
+  const cropLine = el('span', 'g2-wait');
+  cropLine.hidden = true;
   const head = el('span', 'g2-head');
   // TURN STEP: a small gesture hint beside the line (two dots that twist on a phone, a turning arrow on a PC); shown only on that step.
   const gesture = el('i', 'g2-gesture');
@@ -93,7 +95,7 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   gesture.hidden = true;
   head.append(text);
   const main = el('span', 'g2-main');
-  main.append(head, waitLine, dotsRow);
+  main.append(head, waitLine, cropLine, dotsRow);
   const more = el('div', 'g2-more');
   const hintLine = el('div', 'g2-hint');
   hintLine.hidden = true;
@@ -133,6 +135,10 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   let wait: BrewWait | null = null;
   /** FIRST HOUR A2: steps that step aside now (shared barrelStepsAside: the barrel step while the ale still brews). */
   let aside: readonly string[] = [];
+  /** ONE STEP AT A TIME 23 DEC: the step progress3d.ts leads with (it may keep a started one before an earlier one). */
+  let lead: string | null = null;
+  /** FIRST HARVEST 23 DEC: the crop's countdown while another step leads (null = none). */
+  let crop: string | null = null;
   /** F7a: on the castle square, the travel line + hint of the current step (shared squareGuide; null = the step's own line). */
   let square: SquareTravelLine | null = null;
   /** LS3 (live smoke 8 Dec): a line that replaces the step's own while it cannot be done yet (the first guest has not ordered). */
@@ -292,7 +298,7 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     text.textContent = t.line;
     talkNext.textContent = t.next;
     talkSkip.hidden = !t.more;
-    waitLine.hidden = gesture.hidden = true;
+    waitLine.hidden = cropLine.hidden = gesture.hidden = true;
     face.setBig(true);
     announceGuideLine(status, t.line);
   }
@@ -305,7 +311,7 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     if (talk && cheerText === null) return drawTalk(talk);
     endTalk();
     const phase = guideV2Phase(state);
-    const cur = (picked ? guideV2Next(state, 99).find((n) => n.step.id === picked)?.step : null) ?? guideV2Forced(state) ?? guideV2CurrentAside(state, aside) ?? guideV2Next(state, 1)[0]?.step ?? null;
+    const cur = (picked ? guideV2Next(state, 99).find((n) => n.step.id === picked)?.step : null) ?? guideV2Forced(state) ?? (lead !== null && guideV2CanDoNow(state, lead) ? guideV2Step(lead) : null) ?? guideV2CurrentAside(state, aside) ?? guideV2Next(state, 1)[0]?.step ?? null;
     // I2d (owner 3 Dec): until the first pour the card unfolds itself, only in the tavern (TESTER 3 DEC 2: never on the land, square or
     // lake). TESTER 3 DEC EVENING #4: it held open as a big list through the pour and the serve; now it unfolds once per NEW step and
     // folds itself after GUIDE_V2_AUTO_FOLD_MS or at the player's first world press (guideAutoFold.ts).
@@ -343,12 +349,15 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     waitLine.hidden = wait === null || line.includes(wait.clock);
     waitLine.textContent = wait?.line ?? '';
     waitLine.classList.toggle('ready', wait?.ready === true);
+    cropLine.hidden = crop === null;
+    cropLine.textContent = crop ?? '';
     const d = guideDots(state, cur?.id ?? null);
     dotsRow.replaceChildren(...d.dots.map((k) => el('i', `g2-d g2-d-${k}`)));
     dotsRow.setAttribute('aria-label', `Step ${d.step} of ${d.of}`);
     // FIRST MINUTES 20 DEC (tester clarity 20 Dec #7: 'Open bag', 'To your land', 'To the hatch' were too short to follow): the folded
     // pill says the card's own sentence (what to do + with which control, at most 8 words, up to 2 lines), never a 2-word label.
     short.textContent = pillLine(goTavern, line);
+    if (crop !== null) short.append(el('span', 'g2-wait', crop));
     // HI4 BADGE RULE: the guide's mark is the GOLD glow round the button (a red dot means 'something to collect').
     dot.hidden = !guideV2HasDoable(state);
     card.classList.toggle('g2-ready', !dot.hidden);
@@ -383,7 +392,7 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
         // CALM UI 17 Dec (tester 17: header "Tap the stove, then press Cook" over a row "Stock the serving hatch"): the card's step row
         // reads the header's own line (the phase line), away from the tavern prefixed with where it happens.
         const own = isCur && cheerText === null ? (goTavern ? `In the tavern: ${line}` : line) : walkLine(n.step.id, moveModeOf(), n.step.text, touchNow());
-        const row = listRow(own, n.canDoNow, isCur, aside.includes(n.step.id));
+        const row = listRow(own, n.canDoNow, isCur, aside.includes(n.step.id) && !isCur, asideLine(n.step.id));
         const b = el('button', `g2-step${row.status === 'now' ? ' now' : ''}${row.status === 'ready' ? ' ready' : ''}${isCur ? ' sel' : ''}`);
         b.type = 'button';
         b.append(el('span', 'g2-step-t', row.text), el('span', 'g2-step-s', row.status));
@@ -423,6 +432,18 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     setAside(ids: readonly string[]): void {
       if (ids.join(',') === aside.join(',')) return;
       aside = ids;
+      if (last) draw();
+    },
+    /** The step to show (null = the path order). */
+    setLead(id: string | null): void {
+      if (id === lead) return;
+      lead = id;
+      if (last) draw();
+    },
+    /** The crop's countdown under the step's line. */
+    setCrop(line: string | null): void {
+      if (line === crop) return;
+      crop = line;
       if (last) draw();
     },
     /** F7a: the square's travel line for the current step (called every frame; redraws only when it changes). */

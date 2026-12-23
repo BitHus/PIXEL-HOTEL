@@ -380,7 +380,7 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
     refill.hidden = !offer;
     refill.onclick = offer ? () => void refillAtTill(offer, refill) : null;
     if (offer) {
-      const label = 'Refill ' + (offer.kind === 'tap' ? 'tap' : 'hatch') + ' - ' + offer.qty + ' x ' + getMaterialType(offer.item).name;
+      const label = 'Refill ' + (offer.kind === 'tap' ? 'tap' : 'food counter') + ' - ' + offer.qty + ' x ' + getMaterialType(offer.item).name;
       if (refill.textContent !== label) refill.textContent = label;
     }
     const replay = mixed?.phase !== 'active' && rushReplayReady(rush, left, n?.lastRound ?? true);

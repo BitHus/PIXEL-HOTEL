@@ -799,12 +799,12 @@ export async function setupTavernLife(g: G9) {
         void refreshTavern();
         break;
       case 'stash_empty':
-        if (on) toast(`${STASH_EMPTY_TEXT} ${getMaterialType(e.item).name}. Put some in at the serving hatch; the order waits.`);
+        if (on) toast(`${STASH_EMPTY_TEXT} ${getMaterialType(e.item).name}. Put some out at the food counter; the order waits.`);
         void refreshTavern();
         break;
       case 'ran_dry':
         // 3e REFILL LOOP: the serve took the last mug or plate of that slot.
-        if (on) toast(e.kind === 'tap' ? `Tap ${e.n} is empty: refill it with ${getMaterialType(e.item).name}.` : `Food stash slot ${e.n} is empty: refill it at the serving hatch.`);
+        if (on) toast(e.kind === 'tap' ? `Tap ${e.n} is empty: refill it with ${getMaterialType(e.item).name}.` : `Food stash slot ${e.n} is empty: refill it at the food counter.`);
         void refreshTavern();
         break;
       case 'collected': {

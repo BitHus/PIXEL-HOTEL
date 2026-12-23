@@ -232,7 +232,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     if (hooks.craved?.(f.id)) info.append(recipeCraving(f.name));
     if (request) info.append(el('div', 'catalog-sub recipe-request', request));
     if (stock) {
-      const counts = el('div', 'catalog-sub', `Bag ${stock.bag} · Hatch ${stock.hatch} left`);
+      const counts = el('div', 'catalog-sub', `Bag ${stock.bag} · Counter ${stock.hatch} left`);
       if (stock.bag || stock.hatch) counts.classList.add('cook-left');
       info.append(counts);
     }

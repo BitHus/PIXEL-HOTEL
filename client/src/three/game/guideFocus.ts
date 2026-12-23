@@ -118,12 +118,45 @@ export function cookGardenAction(seeds: number, plants: readonly { seed: string;
   return action;
 }
 
-export function cookGardenHint(phase: CookPhase | null, action: CookGarden, atDoor: boolean, onLand: boolean) {
+export function cookGardenHint(phase: CookPhase | null, action: CookGarden, atDoor: boolean, onLand: boolean, clock: string | null = null) {
   if (phase !== 'start' || !action) return null;
   if (!onLand) return atDoor ? { line: 'Walk through the garden door for turnips' } : null;
   if (action === 'harvest') return { line: 'Press Punch on your ripe turnip' };
-  if (action === 'growing') return { line: 'Wait for your turnips to grow' };
+  if (action === 'growing') return { line: clock ? cropGrowingLine(clock) : 'Wait for your turnips to grow' };
   return { line: 'Tap dirt or grass to plant turnip seeds' };
+}
+
+// FIRST HARVEST 23 DEC (blind playtest: 'Press Punch on a grown plant' over a seed sown a second ago; nothing said it was still growing).
+/** When the earliest crop is grown (the plants' own clock), or null without plants. */
+export function cropReadyAt(plants: readonly { readyAt: number }[]): number | null {
+  return plants.length ? Math.min(...plants.map((p) => p.readyAt)) : null;
+}
+export function cropGrowingLine(clock: string): string {
+  return `Your crop is still growing: ${clock}`;
+}
+/** The steps that wait for a growing crop and let another step lead meanwhile: the harvest, and the cooking when it needs that crop. */
+export function gardenStepsAside(guide: GuideV2State, growing: boolean, cookNeedsCrop: boolean): string[] {
+  const out: string[] = [];
+  if (growing && guideV2CanDoNow(guide, 'harvest_land')) out.push('harvest_land');
+  if (cookNeedsCrop && guideV2CanDoNow(guide, 'cook')) out.push('cook');
+  return out;
+}
+
+// ONE STEP AT A TIME 23 DEC (blind playtest: stove, barrel, taps, serve, stove): a step the player is doing stays on the card until it is
+// done; a brew that turns ready meanwhile only shows its own mark over the barrel.
+/** The shown step is under way. Cooking counts from standing in the tavern, decorating from holding a piece; the closing trip never does. */
+export function stepStarted(id: string, c: { inTavern: boolean; cookPhase: CookPhase; decorating: boolean }): boolean {
+  if (id === 'cook') return c.inTavern || c.cookPhase !== 'start';
+  if (id === 'decorate') return c.decorating;
+  return id !== 'square';
+}
+/** The step the guide keeps from the last frame, or null (done, stepped aside or never started: the path order picks). */
+export function keptStep(guide: GuideV2State, last: string | null, aside: readonly string[], started: boolean): string | null {
+  return last !== null && started && !aside.includes(last) && guideV2CanDoNow(guide, last) ? last : null;
+}
+/** The step's goods are in the player's hands (a finished dish, mugs for the tap): one more tap, so serve-first waits for it. */
+export function goodsInHand(stepId: string | null, phase: CookPhase | null): boolean {
+  return stepId === 'load_tap' || (stepId === 'cook' && (phase === 'ready' || phase === 'stock'));
 }
 
 export function cookPhase(cooks: readonly { readonly readyAt: number }[], now: number, dishInBag: boolean): CookPhase {
@@ -137,7 +170,7 @@ export function cookPress(phase: CookPhase | null, stoveOpen: boolean, carry: bo
   if (!phase) return null;
   if (carry) return { line: 'Press the Carry button' };
   if (!stoveOpen) return null;
-  if (phase === 'stock') return { line: 'Close the stove, then tap the serving hatch' };
+  if (phase === 'stock') return { line: 'Close the stove, then tap the food counter' };
   if (phase === 'ready' && closeMarked) return { line: 'Close this panel to find the ready stove' };
   if (phase === 'ready') return { line: 'Press Collect to take your dish' };
   return null;
@@ -155,7 +188,7 @@ export function cookLine(phase: CookPhase, cooks: readonly { readonly readyAt: n
     case 'ready':
       return { line: 'Done! Tap the stove to take the dish' };
     case 'stock':
-      return { line: 'Tap the serving hatch, then the dish' };
+      return { line: 'Tap the food counter, then the dish' };
   }
 }
 
@@ -228,13 +261,18 @@ export const GUIDE_CHEER_MS = 1600;
 
 /** The aside line in the step list (a barrel step while the ale still brews; shared guideBrewWait BREW_STILL_LINE has the same words). */
 export const LIST_ASIDE_LINE = 'Your ale is still brewing';
+/** The same for the steps that wait for a crop. */
+const ASIDE_LINES: Readonly<Record<string, string>> = { harvest_land: 'Your crop is still growing', cook: 'Cook when your turnips are grown' };
+export function asideLine(id: string): string {
+  return ASIDE_LINES[id] ?? LIST_ASIDE_LINE;
+}
 /**
  * T13B-5 (tester 13 Dec B): one row of the open card's step list. The list said "Your ale is ready: tap the barrel ... ready" while the
  * card counted "Ale brewing: 5:50": a step that steps aside says it still brews and is 'later'; otherwise S-9 ('now' only on the card's
  * step, another doable step 'ready', the rest 'later').
  */
-export function listRow(text: string, canDoNow: boolean, isCur: boolean, aside: boolean): { text: string; status: 'now' | 'ready' | 'later' } {
-  if (aside) return { text: LIST_ASIDE_LINE, status: 'later' };
+export function listRow(text: string, canDoNow: boolean, isCur: boolean, aside: boolean, waits: string = LIST_ASIDE_LINE): { text: string; status: 'now' | 'ready' | 'later' } {
+  if (aside) return { text: waits, status: 'later' };
   return { text, status: isCur && canDoNow ? 'now' : canDoNow ? 'ready' : 'later' };
 }
 

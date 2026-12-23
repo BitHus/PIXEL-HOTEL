@@ -49,7 +49,7 @@ export function lanternMarks(view: NeedsView, tags: readonly ServiceTag[], now: 
       continue;
     }
     const need = t.item !== null && wanted.has(t.item);
-    const what = t.kind === 'tap' ? 'Tap' : 'Hatch';
+    const what = t.kind === 'tap' ? 'Tap' : 'Food counter';
     const label = t.level === 'empty' ? `${what} is empty` : `${what} is low`;
     const prio = BASE[t.kind] + (t.level === 'empty' ? 0 : 1) - (need ? 1 : 0) - (c ? 0.5 : 0);
     out.push({ key: `${t.kind}:${t.uid}`, kind: t.kind, ref: t.uid, priority: prio, label, item: t.item, craved: c });

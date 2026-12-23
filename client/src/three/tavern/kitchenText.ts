@@ -10,8 +10,8 @@ const seedStall = squareEnabled() ? getStall('seed_barrow') : null;
 /** The toast after a stove batch is collected into the bag. */
 export function dishCollectedText(qty: number, name: string): string {
   return qty === 1
-    ? `${name} is in your bag. Tap the serving hatch and put it out for guests.`
-    : `${qty} x ${name} are in your bag. Tap the serving hatch and put them out for guests.`;
+    ? `${name} is in your bag. Tap the food counter and put it out for guests.`
+    : `${qty} x ${name} are in your bag. Tap the food counter and put them out for guests.`;
 }
 
 /** Where a missing ingredient comes from. Keep splice pairs and undiscovered destinations private. */

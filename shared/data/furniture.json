@@ -4536,7 +4536,7 @@
   },
   {
     "id": "serving_hatch",
-    "name": "Serving hatch",
+    "name": "Kitchen food counter",
     "category": "shop_furniture",
     "theme": "tavern",
     "placeIn": "shop",

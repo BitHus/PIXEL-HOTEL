@@ -45,7 +45,7 @@
       "doodle": "mug",
       "lines": [
         "Look for the golden mug beside your tavern door. Turn the camera and watch it rise with the wall.",
-        "Full serving hatch? Open your bag after Collect to see the plates you just made.",
+        "Full food counter? Open your bag after Collect to see the plates you just made.",
         "Collected a brew? Check your bag for fresh drinks before you carry them to the taps."
       ],
       "ps": "P.S. Quill checked the mug. It is empty."
@@ -78,13 +78,13 @@
     },
     {
       "id": "2026-12-17-12",
-      "title": "At the hatch",
+      "title": "At the food counter",
       "seal": "ale",
       "doodle": "mug",
       "lines": [
-        "Missed the last plate notice? Open the serving hatch and tap Recipe on an empty dish to walk to its stove.",
+        "Missed the last plate notice? Open the food counter and tap Recipe on an empty dish to walk to its stove.",
         "If another batch is cooking, check it from the same slot. Collect it when ready and carry the plates back.",
-        "Listen for the bell when you stock the hatch. Look for copper pans, hanging herbs and bubbles over brewing barrels."
+        "Listen for the bell when you stock the food counter. Look for copper pans, hanging herbs and bubbles over brewing barrels."
       ],
       "ps": "P.S. Quill insists a second helping is part of the recipe."
     },
@@ -94,11 +94,11 @@
       "seal": "ale",
       "doodle": "mug",
       "lines": [
-        "Pick a crop under Cook with. If a regular you know has asked for a matching dish, look for it first. Check the bag and hatch counts before cooking.",
+        "Pick a crop under Cook with. If a regular you know has asked for a matching dish, look for it first. Check the bag and food counter counts before cooking.",
         "Leave enough of your harvest for a drink. Tap Walk to barrel to reach a free barrel, then choose Brew.",
         "If another stove finishes first, the guide helps you close the current stove and find the dish."
       ],
-      "ps": "P.S. Quill recommends checking the hatch before making another thirty bowls of soup."
+      "ps": "P.S. Quill recommends checking the food counter before making another thirty bowls of soup."
     },
     {
       "id": "2026-12-17-10",
@@ -107,7 +107,7 @@
       "doodle": "mug",
       "lines": [
         "Served the last plate? Tap Recipe to walk back to the stove. If the next batch is ready, tap Collect instead.",
-        "Have more in your bag? Open the till to refill an empty hatch slot or tap. The button shows how much you will move.",
+        "Have more in your bag? Open the till to refill an empty food counter slot or tap. The button shows how much you will move.",
         "If a fresh batch is off the menu, tap Put on menu to let guests order it again."
       ],
       "ps": "P.S. Quill is still waiting for a turnip of his own."
@@ -120,7 +120,7 @@
       "lines": [
         "Turn the view in Castle Square and take it with you to South Beach. Twist with two fingers or drag with the right mouse button.",
         "Open your bag on the sand to check your finds. Close it and keep walking from the same spot.",
-        "Back at the bar, keep a dish in the hatch and a drink on the menu."
+        "Back at the bar, keep a dish on the food counter and a drink on the menu."
       ],
       "ps": "P.S. In the mine and crypt, press I to check what you are carrying home."
     },
@@ -131,7 +131,7 @@
       "doodle": "mug",
       "lines": [
         "Look west of the South Beach gate for a red scarf. Tap the snow three times to build Nella a snowman for this visit.",
-        "After the opening rush, keep a tap loaded and a dish in the hatch for the guests still coming in.",
+        "After the opening rush, keep a tap loaded and a dish on the food counter for the guests still coming in.",
         "In the crypt, enter the short gate on gold. Missed it? Step away and try again, or take the longer path."
       ],
       "ps": "P.S. Quill offered the snowman a warm drink. I caught him just in time."
@@ -210,7 +210,7 @@
       "doodle": "mug",
       "lines": [
         "Your tavern starts with one guest at a time, then two once word gets round. Renown ranks and levels 4, 7 and 10 each bring one more. Check Renown for the limit.",
-        "Follow the woven runner to the new oak bar. The little awning moves with your serving hatch.",
+        "Follow the woven runner to the new oak bar. The little awning moves with your food counter.",
         "On Your Land, face a patch of soil and press Plant three times to grow a short row of food. Each press uses one seed.",
         "Seeds stay in your bag until you pick them. Open a known mix in the Book and tap Check seeds when you need a count.",
         "Nine more blocks can turn up in the Common Blocks pack, including Firefly hedge and Aurora glass."
@@ -255,7 +255,7 @@
       "lines": [
         "Finish Three casts with a weekly fish, then tap your Best-Catch Plaque.",
         "Compare your round with your personal best. Tap the fish to hang your record.",
-        "Running low at the serving hatch? The little plate beside the number shows which dish to cook.",
+        "Running low at the food counter? The little plate beside the number shows which dish to cook.",
         "On Your Land, select planks and tap the pond surface beside a raised bank to build a pier. Put the planks away to fish."
       ],
       "ps": "P.S. Your record stays on the wall even if you cook the fish."
@@ -299,13 +299,13 @@
     },
     {
       "id": "2026-12-16-32",
-      "title": "From stove to hatch",
+      "title": "From stove to food counter",
       "seal": "ale",
       "doodle": "mug",
       "lines": [
         "Look for a plate on the stove when your food is ready.",
-        "Collect the batch and choose Carry to hatch. Your keeper walks it to the counter.",
-        "Each stocked slot shows its own dish. Tap the hatch to set up your menu."
+        "Collect the batch and choose Carry to counter. Your keeper walks it to the counter.",
+        "Each stocked slot shows its own dish. Tap the food counter to set up your menu."
       ],
       "ps": "P.S. Change your mind on the way? Walk somewhere else and the food stays in your bag."
     },
@@ -345,7 +345,7 @@
       "lines": [
         "Under Blocks, pick Bridge or Cabin in the catalog and your bag. Lay three full blocks between banks with water running just below.",
         "Check the stove to see which regular asked for a dish.",
-        "Stock the serving hatch. Tap Put on menu when you want to sell a dish at its usual price.",
+        "Stock the food counter. Tap Put on menu when you want to sell a dish at its usual price.",
         "Smelt three copper ore at the forge. In Carpentry, use the bar with glass and coal to make a Lantern block for your island.",
         "Hold a beach find in your bag to check what Nella will trade for it."
       ],
@@ -519,7 +519,7 @@
       "seal": "ale",
       "doodle": "mug",
       "lines": [
-        "Collect a batch, then tap Serving hatch or Taps in the message to put it on the menu.",
+        "Collect a batch, then tap Food counter or Taps in the message to put it on the menu.",
         "When guests want the same thing, look for the gold arrow above the guest marked Next.",
         "Tap a mug on your tray to serve it, or tap a guest's order icon to choose who gets it."
       ],
@@ -551,11 +551,11 @@
     },
     {
       "id": "2026-12-16-12",
-      "title": "From hatch to lake",
+      "title": "From food counter to lake",
       "seal": "leaf",
       "doodle": "leaf",
       "lines": [
-        "Open the serving hatch and tap Stock to put out just the plates your waiting guests need.",
+        "Open the food counter and tap Stock to put out just the plates your waiting guests need.",
         "Ring the applause bell near your guests. Wear a lute and stand still to play.",
         "Tap Goal by your hook for this week's fish. Tap the tank to check your record.",
         "Follow the mine arrow to find a different ore. In the crypt, return to the blue light to beat your time.",

@@ -52,7 +52,7 @@ export class CatchSupper {
         if (!bag.pebble_perch) return 'Catch another Pebble perch.';
         return bag.turnip ? 'Cook Grilled perch at the stove.' : 'Get 1 turnip for Grilled perch.';
       case 'collect': return 'Collect Grilled perch.';
-      case 'stock': return 'Stock Grilled perch at the hatch.';
+      case 'stock': return 'Put Grilled perch on the food counter.';
       case 'serve': return 'Serve Grilled perch to a guest.';
       case 'done': return 'Grilled perch served!';
       default: return '';

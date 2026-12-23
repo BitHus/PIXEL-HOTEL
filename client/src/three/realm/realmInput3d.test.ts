@@ -32,7 +32,7 @@ function controls(planted: { kind: 'planted' } | null = null) {
     act: async (kind: string) => { actions.push(kind); return kind === 'plant' ? planted : null; },
   } as unknown as RealmInputHooks);
   const tick = (ms: number) => { time += ms / 1000; input.frame(ms / 1000); };
-  return { input, actions, tick, plants };
+  return { input, actions, tick, plants, grid };
 }
 
 it('ends a mining drag at a ripe crop and never repeats into its soil', () => {
@@ -307,4 +307,23 @@ it('TESTER 20 DEC C: the crop you just planted is harvested once ripe, not a sec
   plants['5,3,4'] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 4 };
   input.action(true);
   expect(actions).toEqual(['plant', 'pick']);
+});
+
+it('FIRST HARVEST 23 DEC: the fist takes a grown crop beside the player before the ground, and a held dig stays a dig', () => {
+  const beside = controls({ kind: 'planted' });
+  beside.plants['4,3,5'] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 4 };
+  beside.input.action(true);
+  expect(beside.actions).toEqual(['pick']);
+  const wall = controls({ kind: 'planted' });
+  wall.plants['4,3,5'] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 4 };
+  setCell(wall.grid, 5, 4, 4, kindIndex(wall.grid, 'dirt'));
+  wall.input.action(true);
+  expect(wall.actions).toEqual(['punch']); // a block that stands in front keeps its place
+  const young = controls({ kind: 'planted' });
+  young.plants['4,3,5'] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 9 };
+  young.input.action(true);
+  expect(young.actions).toEqual(['punch']);
+  young.plants['4,3,5'] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 4 };
+  young.tick(REPEAT_MS + 1);
+  expect(young.actions).toEqual(['punch', 'punch']);
 });

@@ -15,7 +15,7 @@ export function favouriteStop(
     const plan = isBaseDrinkId(item) && brewVisit(item, items, view, now, pos);
     return plan ? { kind: 'barrel' as const, target: plan.barrel, ...plan } : null;
   }
-  if (bag[item]) return stashPieces(items, view.roomId).length ? { label: 'To hatch', kind: 'stash' as const } : null;
+  if (bag[item]) return stashPieces(items, view.roomId).length ? { label: 'To counter', kind: 'stash' as const } : null;
   const plan = stoveVisit(item, items, view, bag, now);
   return plan ? { kind: 'stove' as const, target: plan.stove, ...plan } : null;
 }
