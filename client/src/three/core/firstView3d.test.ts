@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HOTEL_LOBBY_ID } from '@pixel-hotel/shared';
-import { isOwnRoom, phoneFloorOf, phoneZoomCentre, SUITE_PHONE_ZOOM, TAVERN_FIT_ZOOM_MIN, TAVERN_PHONE_ZOOM } from './firstView3d.ts';
+import { isOwnRoom, phoneFloorOf, phoneZoomCentre, SUITE_PHONE_ZOOM, TAVERN_FIT_ZOOM_MIN, TAVERN_PHONE_YAW, TAVERN_PHONE_ZOOM, tavernYaw } from './firstView3d.ts';
 
 describe('T15B-5 the tavern frames its whole work line on a phone', () => {
   it('the tavern may sit further out than other rooms (bar, taps, barrel and stove together), never below a readable avatar', () => {
@@ -31,5 +31,14 @@ describe('18E-4 an own hotel room frames the room on a phone', () => {
     expect(isOwnRoom({ kind: 'shop', id: 2 })).toBe(false);
     expect(SUITE_PHONE_ZOOM).toBeLessThan(phoneFloorOf('hotel'));
     expect(SUITE_PHONE_ZOOM).toBeGreaterThanOrEqual(TAVERN_PHONE_ZOOM);
+  });
+});
+
+describe('SMOOTH 23 DEC: the tavern on a portrait phone stands more upright', () => {
+  it('only there, and never against Snap to quarters', () => {
+    expect(tavernYaw(360, 780, false)).toBe(TAVERN_PHONE_YAW);
+    expect(tavernYaw(360, 780, true)).toBeNull();
+    expect(tavernYaw(780, 360, false)).toBeNull();
+    expect(tavernYaw(1280, 800, false)).toBeNull();
   });
 });

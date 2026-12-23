@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { cameraSnap, followShared, rememberYaw, sessionYaw, yawSync } from '../core/cameraPrefs.ts';
 import { cameraOffset, clampZoom, DRAG_TURN_RAD_PER_PX, ISO_DISTANCE, ISO_VIEW_H } from '../core/isoCamera.ts';
+import { dampK } from '../core/mouseFeel.ts';
 import { YawCtl } from '../core/yawCtl.ts';
 
 /** How quickly the view catches up with the avatar (per second). */
@@ -108,7 +109,7 @@ export function createRealmCamera(start: THREE.Vector3): VoxelCamera {
     update(dtS, target) {
       follow();
       yawCtl.update(dtS);
-      shown.lerp(target, Math.min(1, dtS * FOLLOW_RATE));
+      shown.lerp(target, dampK(FOLLOW_RATE, dtS));
       place();
     },
     toCamera() {

@@ -37,11 +37,15 @@ export interface DoorPush {
   /** Runs `swap` under a copy of the current view, then dissolves the copy. The swap's answer is returned (false = nothing changed). */
   run(swap: () => Promise<boolean>, dir: PushDir): Promise<boolean>;
   readonly busy: boolean;
+  /** SOFT CUTS: a plain cut between these scenes (the room, the mine, the crypt) dissolves too: the old view melts into the new one. */
+  soften(scenes: readonly THREE.Object3D[]): void;
   /** ?e2e: start / stop sampling every drawn frame (9 pixels) and read the frames. */
   probe: { on(): void; off(): PushProbeFrame[]; readonly pushes: number };
 }
 
 const SAMPLE_GRID = 3;
+/** The dissolve of a softened cut (ms): short, the new place already answers under it. */
+export const CUT_FADE_MS = 280;
 
 export function createDoorPush(renderer: THREE.WebGLRenderer, reduced: () => boolean): DoorPush {
   const canvas = renderer.domElement;
@@ -58,6 +62,9 @@ export function createDoorPush(renderer: THREE.WebGLRenderer, reduced: () => boo
   let overlayOpacity = 0;
   let probing: PushProbeFrame[] | null = null;
   let pushes = 0;
+  let soft: ReadonlySet<THREE.Object3D> = new Set();
+  let lastSoft: { scene: THREE.Object3D; camera: THREE.Camera } | null = null;
+  let cut = 0;
   const px = new Uint8Array(4);
   const samples = new Uint8Array(SAMPLE_GRID * SAMPLE_GRID * 4);
 
@@ -85,25 +92,58 @@ export function createDoorPush(renderer: THREE.WebGLRenderer, reduced: () => boo
     return blackShare(out) === 1;
   }
 
+  /** Copies the frame just drawn into the overlay canvas. */
+  function copyCanvas(): boolean {
+    if (!ctx || canvas.width === 0 || canvas.height === 0) return false;
+    if (copy.width !== canvas.width || copy.height !== canvas.height) {
+      copy.width = canvas.width;
+      copy.height = canvas.height;
+    }
+    ctx.drawImage(canvas, 0, 0);
+    return true;
+  }
+
+  /** The copy melts away over the new view (a push that starts meanwhile takes the overlay over). */
+  function fadeCut(): void {
+    showCopy();
+    const mine = ++cut;
+    // The clock starts on the second frame: the first draw of a new scene may stall on its shaders and would eat the whole fade.
+    let t0 = 0;
+    let seen = 0;
+    const step = (now: number): void => {
+      if (mine !== cut) return;
+      if (++seen <= 2) t0 = now;
+      const f = pushFrame((now - t0) / CUT_FADE_MS, 'out');
+      copy.style.opacity = f.opacity.toFixed(3);
+      copy.style.transform = `scale(${f.scale.toFixed(4)})`;
+      overlayOpacity = f.opacity;
+      if (f.opacity > 0) requestAnimationFrame(step);
+      else hideCopy();
+    };
+    requestAnimationFrame(step);
+  }
+
   // Every frame goes through renderer.render (the room, the land, the mine, the crypt): the copy is taken in the same task as the draw,
   // so the drawing buffer still holds it (no preserveDrawingBuffer cost on every frame).
   const draw = renderer.render.bind(renderer);
   renderer.render = (scene: THREE.Object3D, camera: THREE.Camera): void => {
+    const onScreen = renderer.getRenderTarget() === null;
+    if (onScreen && soft.has(scene)) {
+      // The buffer of the last frame is gone by now, so the old view is drawn once more for its copy.
+      if (lastSoft && lastSoft.scene !== scene && !busy && !reduced()) {
+        draw(lastSoft.scene, lastSoft.camera);
+        if (copyCanvas()) fadeCut();
+      }
+      if (lastSoft) Object.assign(lastSoft, { scene, camera });
+      else lastSoft = { scene, camera };
+    } else if (onScreen) lastSoft = null; // another place drew in between: it has its own way in and out
     draw(scene, camera);
-    if (renderer.getRenderTarget() !== null) return; // an off-screen draw (thumbnails): not the frame on screen
+    if (!onScreen) return; // an off-screen draw (thumbnails): not the frame on screen
     if (wantCopy) {
       const done = wantCopy;
       wantCopy = null;
-      let ok = false;
-      if (ctx && canvas.width > 0 && canvas.height > 0) {
-        if (copy.width !== canvas.width || copy.height !== canvas.height) {
-          copy.width = canvas.width;
-          copy.height = canvas.height;
-        }
-        ctx.drawImage(canvas, 0, 0);
-        ok = true;
-        copyIsBlack = probing ? sampleCopy() : false;
-      }
+      const ok = copyCanvas();
+      if (ok) copyIsBlack = probing ? sampleCopy() : false;
       done(ok);
     }
     if (probing) probing.push({ t: performance.now(), sceneBlack: blackShare(sampleScene()) === 1, overlay: overlayOpacity, copyBlack: copyIsBlack });
@@ -171,6 +211,7 @@ export function createDoorPush(renderer: THREE.WebGLRenderer, reduced: () => boo
     async run(swap, dir) {
       if (busy) return false;
       busy = true;
+      cut++;
       pushes++;
       try {
         const copied = await takeCopy();
@@ -191,6 +232,9 @@ export function createDoorPush(renderer: THREE.WebGLRenderer, reduced: () => boo
     },
     get busy() {
       return busy;
+    },
+    soften(scenes) {
+      soft = new Set(scenes);
     },
     probe: {
       on() {

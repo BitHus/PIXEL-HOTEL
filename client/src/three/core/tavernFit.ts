@@ -16,6 +16,24 @@ export const TAVERN_KEEP_PAD = 4;
  */
 export const WHOLE_ROOM_SHARE = 0.95;
 
+/** SMOOTH 23 DEC (playtest: back from the garden the player stood against the screen edge): the share of the width kept free on both sides of the player. */
+export const PLAYER_SIDE_SHARE = 0.12;
+
+/** The player's screen box with that room round it, for tavernShift's `avatar`. */
+export function roomyBody(b: ScreenBox, width: number): ScreenBox {
+  const pad = width * PLAYER_SIDE_SHARE;
+  return { ...b, x0: b.x0 - pad, x1: b.x1 + pad };
+}
+
+/**
+ * Must the view ease over to an ordering guest? Only for a NEW order while no ordering guest is on screen: with something to serve in
+ * view the picture stays still (a full house never makes it wander). Returns the nearest one, null = stay.
+ */
+export function orderToShow<T extends { id: number; dist: number; onScreen: boolean }>(orders: readonly T[], seen: ReadonlySet<number>): T | null {
+  if (orders.some((o) => o.onScreen) || orders.every((o) => seen.has(o.id))) return null;
+  return orders.reduce((a, b) => (b.dist < a.dist ? b : a));
+}
+
 /** The band the tavern is framed in: the full width minus a small margin, from under the top HUD to above the hotbar. */
 export function tavernArea(width: number, height: number): Rect {
   return { x: TAVERN_SIDE_PAD, y: FREE_TOP, w: Math.max(120, width - 2 * TAVERN_SIDE_PAD), h: Math.max(120, height - FREE_TOP - FREE_BOTTOM) };

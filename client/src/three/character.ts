@@ -78,6 +78,8 @@ export class Character {
   /** Where it is, in the game's world px. */
   pos: Point;
   speed: number;
+  /** Share of `speed` this frame (the own avatar's soft start and stop, people/gait.ts); 1 = all. */
+  gait = 1;
   look: Look;
 
   constructor(look: Look, at: Point, speed: number, seed = seeds++) {
@@ -304,7 +306,7 @@ export class Character {
 
   update(dt: number, t: number, glanceYaw = 0): void {
     this.now = t;
-    let left = this.speed * dt;
+    let left = this.speed * this.gait * dt;
     // GW-1: a walker held still (speed eased to about 0, e.g. a tavern guest giving way) stands instead of freezing mid-stride.
     const moving = this.path.length > 0 && this.speed > 1;
     let moved = 0;

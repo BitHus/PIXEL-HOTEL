@@ -9,7 +9,8 @@ import { arrivalShift, balancedCover, interestShare, type Pt, type Rect, type Sc
 export const SETTLE_SIDE_SHARE = 0.18;
 export const SETTLE_TOP_SHARE = 0.15;
 /** TAVERN VIEW 22 DEC: the side share while the place has something to keep in view (the bar line): the avatar may stand at the side, as in the first view. */
-export const SETTLE_SIDE_SHARE_INTEREST = 0;
+/** SMOOTH 23 DEC (playtest: the player stood against the edge): never flush with the edge either. */
+export const SETTLE_SIDE_SHARE_INTEREST = 0.12;
 /** The view slides only when the floor covers at least this much more of the screen (share of the fill area). */
 export const SETTLE_MIN_GAIN = 0.06;
 /** A place counts as small (the settle applies) while its longer side is at most this many view heights (square, land, runs: never). */

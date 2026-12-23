@@ -9,6 +9,8 @@ import { trayModel } from '../room/itemModel.ts';
 import { fillTray } from '../tavern/carryModels3d.ts';
 import { lookOf } from './look3d.ts';
 import { trayAt } from './blocky/proportions.ts';
+import { reducedMotion } from '../kit.ts';
+import { GLIDE_PX, routeLeft, stepGait, trimRoute } from './gait.ts';
 
 /** How long the ring of a no-walk tap shows (ms). */
 const MARK_MS = 450;
@@ -79,6 +81,14 @@ export class OwnAvatar3d {
     }
   }
 
+  /** The stick let go: a short glide along the path already checked, then still. Returns where it will stand (for GameAPI.stopWalk). */
+  glideStop(): Point {
+    const cut = this.runMode || reducedMotion() ? [] : trimRoute(this.c.pos, this.c.route, GLIDE_PX * this.c.gait);
+    if (cut.length === 0) this.c.stop();
+    else this.c.walk([this.c.pos, ...cut]);
+    return { ...(cut.at(-1) ?? this.c.pos) };
+  }
+
   /** 3D STICK IN ROOMS: a tap on empty floor with 'Move with: Joystick' only flashes the ring there (no walk). */
   mark(at: Point): void {
     this.ring.position.set(at.x / U, 0.03 + (this.stepY?.(at) ?? 0), at.y / U);
@@ -137,6 +147,7 @@ export class OwnAvatar3d {
   setRunMode(on: boolean): void {
     if (on === this.runMode) return;
     if (on) this.delivery = null;
+    this.c.gait = 1; // the land updates the figure without update() below
     this.runMode = on;
     this.applyTray();
   }
@@ -154,6 +165,8 @@ export class OwnAvatar3d {
     const k = 1 - Math.exp(-(dt * 1000) / LEVEL_LIFT_TAU_MS);
     const y = this.c.groundY + (target - this.c.groundY) * k;
     this.c.groundY = Math.abs(target - y) < 0.002 ? target : y;
+    // A run drives the figure itself (it only places it here).
+    this.c.gait = this.runMode ? 1 : stepGait(this.c.gait, routeLeft(this.c.pos, this.c.route), dt);
     this.c.update(dt, t);
     if (this.ring.visible) this.ring.scale.setScalar(1 + Math.sin(t * 8) * 0.12);
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FREE_BOTTOM, FREE_TOP } from './freeArea.ts';
-import { keepArea, TAVERN_KEEP_PAD, TAVERN_SIDE_PAD, tavernArea, tavernShift, tavernZoom, WHOLE_ROOM_SHARE } from './tavernFit.ts';
+import { keepArea, orderToShow, PLAYER_SIDE_SHARE, roomyBody, TAVERN_KEEP_PAD, TAVERN_SIDE_PAD, tavernArea, tavernShift, tavernZoom, WHOLE_ROOM_SHARE } from './tavernFit.ts';
 
 describe('T19-2 tavern area on a phone', () => {
   it('uses the full width minus a small side margin, from under the top HUD to above the hotbar', () => {
@@ -57,5 +57,22 @@ describe('T19-2 tavern shift', () => {
     const need = { x0: 0, y0: 300, x1: 500, y1: 400 };
     const s = tavernShift(area, { x0: -100, y0: 300, x1: 600, y1: 400 }, need);
     expect((need.x0 + need.x1) / 2 + s.dx).toBeCloseTo(area.x + area.w / 2);
+  });
+});
+
+describe('SMOOTH 23 DEC: the player and the ordering guest in view', () => {
+  it('keeps the player clear of the screen edge', () => {
+    const area = { x: 8, y: 108, w: 344, h: 584 };
+    const body = { x0: 320, x1: 350, y0: 380, y1: 440 };
+    const s = tavernShift(area, { x0: -100, x1: 360, y0: 200, y1: 640 }, body, roomyBody(body, 360));
+    expect(body.x1 + s.dx).toBeLessThanOrEqual(352 - 360 * PLAYER_SIDE_SHARE + 0.01);
+  });
+  it('a new order nobody sees shows the nearest guest; one in view, or an old order, keeps the picture still', () => {
+    const far = { id: 1, dist: 300, onScreen: false };
+    const near = { id: 2, dist: 100, onScreen: false };
+    expect(orderToShow([far, near], new Set([1]))).toBe(near);
+    expect(orderToShow([far, { ...near, onScreen: true }], new Set())).toBeNull();
+    expect(orderToShow([far, near], new Set([1, 2]))).toBeNull();
+    expect(orderToShow([], new Set())).toBeNull();
   });
 });
