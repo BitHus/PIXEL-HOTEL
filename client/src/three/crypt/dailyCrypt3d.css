@@ -1,57 +1,153 @@
-/* RT2 TODAY'S CRYPT: the run choice under the crypt door question (crypt/dailyCryptCard.ts). Plain; the artist may restyle. */
-.daily-crypt-extra {
+/* THE CRYPT DOOR CARD (crypt/dailyCryptCard.ts), Lantern Dark. The question's own text box stays out, like the mine's card. */
+.confirm-panel.crypt-entry {
+  gap: 10px;
+  max-height: calc(100dvh - 48px);
+}
+
+.confirm-panel.crypt-entry .confirm-what {
+  display: none;
+}
+
+/* Only an opened fold on a low screen can be too tall: it scrolls inside, the buttons stay on the panel. */
+.confirm-panel.crypt-entry > .crypt-entry-body {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 2px;
+  overflow-y: auto;
+}
+
+.crypt-entry-body > * {
+  flex: none;
+}
+
+.crypt-entry-lines {
   display: flex;
   flex-direction: column;
+  gap: 2px;
+}
+
+.crypt-entry-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+  color: var(--ui-text);
+  font: 15px / 1.25 var(--font), sans-serif;
+}
+
+.crypt-entry-icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  background: center / contain no-repeat;
+}
+
+.crypt-entry-down {
+  background-image: url('../../assets/ui/icons/act_down.png');
+}
+
+.crypt-entry-win {
+  background-image: url('../../assets/ui/icons/surprise_chest_gold.png');
+}
+
+.crypt-entry-fall {
+  background-image: url('../../assets/ui/icons/heart.png');
+}
+
+.crypt-runs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.crypt-runs .crypt-run {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
+  min-height: 52px;
+  padding: 6px 12px;
+  text-align: left;
 }
 
-.daily-crypt {
+.crypt-run-words {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-top: 8px;
+  gap: 2px;
+  min-width: 0;
 }
 
-.daily-crypt-card {
+.crypt-run-name {
+  font-size: 15px;
+  line-height: 1.2;
+}
+
+.crypt-run-line {
+  color: var(--ui-muted);
+  font-size: var(--fs-sm, 13px);
+  line-height: 1.25;
+}
+
+.crypt-run.on .crypt-run-line {
+  color: var(--ui-text);
+}
+
+.crypt-run-prize {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+
+.crypt-more-bar {
   display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 8px 10px;
-  border: 2px solid #5a6988;
-  border-radius: 8px;
-  background: rgba(38, 43, 68, 0.55);
-  transition: opacity 0.15s ease;
-}
-
-.daily-crypt-card.off {
-  opacity: 0.55;
-}
-
-.daily-crypt-title {
-  font-weight: 700;
-  color: #2ce8f5;
-}
-
-.daily-crypt-reward {
-  font-weight: 700;
-}
-
-.daily-crypt-small {
-  font-size: 0.85em;
-  opacity: 0.85;
-}
-
-.daily-crypt-row {
-  display: flex;
-  flex-wrap: wrap;
   gap: 6px;
 }
 
-.daily-crypt-btn {
+/* Quiet: words only, no frame, still 44 px to touch. */
+.confirm-panel.crypt-entry.ui-panel .crypt-more-btn {
   min-height: 44px;
-  flex: 1 1 auto;
+  padding: 0 10px;
+  box-shadow: none;
+  color: var(--ui-muted);
+  font-size: var(--fs-sm, 13px);
 }
 
-.daily-crypt-btn.on {
-  outline: 2px solid #feae34;
+.crypt-more-btn::after {
+  content: ' +';
+}
+
+.crypt-more-btn[aria-expanded='true']::after {
+  content: ' -';
+}
+
+.confirm-panel.crypt-entry.ui-panel .crypt-more-btn[aria-expanded='true'] {
+  color: var(--ui-accent);
+}
+
+.crypt-more-body {
+  margin-top: 0;
+  padding: 4px 10px 6px;
+  font-size: var(--fs-sm, 13px);
+  line-height: 1.4;
+}
+
+.crypt-more-body[hidden] {
+  display: none;
+}
+
+.crypt-details {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--ui-text);
+}
+
+/* The Abandon disc in a crypt run is the one button you should not hit by accident: it stays dim until it is pointed at. */
+#ui .run3d-crypt .run-abandon:not(:hover, :focus-visible, :active) .pixel-icon {
+  filter: saturate(0.35);
+  opacity: 0.7;
 }

@@ -1,72 +1,80 @@
-// RT2 TODAY'S CRYPT: the run choice under the crypt door question (confirmBuy `extra`): "Today's crypt" (the day's twist, its line, the
-// shard reward or "yours already", the shard ladder, the hours to the next twist) or "A random run". Words come from shared
-// dungeon/dailyRun.ts dailyCryptLines; the start goes through GameAPI dungeonStart(lunch, { daily }). Used by crypt3d askEnter and by
-// askCryptRun for any other crypt door (the land's shaft house can call it the same way).
-import { DUNGEON_KEY_COST, bonusesOf, dailyCryptLines, elderTierOpen, lunchBoxMaxOf, type DailyCryptView, type DungeonRun, type FoodId, type GameAPI } from '@pixel-hotel/shared';
+// THE CRYPT DOOR CARD (RT2 choice; made calm 23 Dec after a blind playtest): one glance says how deep it goes, what you can win and what a
+// fall costs; the price stands on the Enter button. One row per open run (the crypt / today's crypt / the Elder crypt), each with one short
+// line; the long words (twist, shard ladder, elders, aim) wait behind "Details", the food behind "Pack food". Words: entryLines.ts and
+// shared dungeon/dailyRun.ts dailyCryptLines; the start goes through GameAPI dungeonStart(lunch, { daily }). Used by crypt3d askEnter and
+// the land's shaft house.
+import { DUNGEON_KEY_COST, FOOD_TYPES, bonusesOf, dailyCryptLines, elderTierOpen, lunchBoxMaxOf, type DungeonRun, type FoodId, type GameAPI } from '@pixel-hotel/shared';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { el, textButton } from '../../ui/dom.ts';
+import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { createLunchPicker } from '../../ui/lunchPicker.ts';
-import { moneyWords } from '../../ui/moneyWord.ts';
-import { ELDER_TIER_TITLE, elderEntryLine, elderTierLine } from './entryLines.ts';
+import { CRYPT_ENTRY_LINES, ELDER_TIER_TITLE, dailyRowLine, defaultRun, elderEntryLine, elderTierLine, elderTierShort, enterLabel, type RunKind } from './entryLines.ts';
 import { tripEntryLine } from '../core/tripCard3d.ts';
 import './dailyCrypt3d.css';
 
-export interface RunChoice {
-  readonly el: HTMLElement;
-  /** True = today's crypt is picked. */
-  daily(): boolean;
-  /** Picks today's crypt (true) or a random run (false); null = a random run chosen elsewhere (the Elder crypt): neither button is outlined. */
-  set(daily: boolean | null): void;
+interface RunRow {
+  kind: RunKind;
+  name: string;
+  line: string;
+  /** A picture of the extra prize (today's shard while it is still to earn). */
+  prize?: string;
+  /** What "Details" says while this run is picked. */
+  details: string[];
 }
 
-/** The two-way choice; null while the daily crypt is switched off (the door asks as before). */
-export function createRunChoice(v: DailyCryptView, onPick?: (daily: boolean) => void): RunChoice | null {
-  if (!v.enabled) return null;
-  const w = dailyCryptLines(v);
-  const box = el('div', 'daily-crypt');
-  let daily = !v.claimed; // today's crypt first while its shard is still to earn
-  const card = el('div', 'daily-crypt-card');
-  card.append(el('div', 'daily-crypt-title', w.title), el('div', 'daily-crypt-line', w.twist), el('div', 'daily-crypt-reward', w.reward), el('div', 'daily-crypt-small', `${w.ladder} ${w.next}`));
-  const row = el('div', 'daily-crypt-row');
-  const today = textButton("Today's crypt", () => { set(true); onPick?.(true); }, 'daily-crypt-btn');
-  const random = textButton('A random run', () => { set(false); onPick?.(false); }, 'daily-crypt-btn');
-  today.dataset.run = 'daily';
-  random.dataset.run = 'random';
-  function set(d: boolean | null): void {
-    daily = d === true;
-    // TESTER 19 DEC: only the chosen run is outlined; with the Elder crypt picked, 'A random run' is not lit as well.
-    for (const [b, on] of [[today, d === true], [random, d === false]] as const) {
+/** The run rows: a tap picks one (gold outline). */
+function runRows(rows: readonly RunRow[], first: RunKind, onPick: (row: RunRow) => void): HTMLElement {
+  const box = el('div', 'crypt-runs');
+  const buttons = rows.map((r) => {
+    const b = el('button', 'btn crypt-run');
+    b.type = 'button';
+    b.dataset.run = r.kind;
+    const words = el('span', 'crypt-run-words');
+    words.append(el('span', 'crypt-run-name', r.name), el('span', 'crypt-run-line', r.line));
+    b.append(words);
+    if (r.prize) {
+      const img = el('img', 'crypt-run-prize');
+      img.src = r.prize;
+      img.alt = '';
+      img.draggable = false;
+      b.append(img);
+    }
+    b.addEventListener('click', () => pick(r));
+    return b;
+  });
+  const pick = (r: RunRow): void => {
+    for (const b of buttons) {
+      const on = b.dataset.run === r.kind;
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', String(on));
     }
-    card.classList.toggle('off', d !== true);
-  }
-  set(daily);
-  row.append(today, random);
-  box.append(card, row);
-  return { el: box, daily: () => daily, set };
+    onPick(r);
+  };
+  box.append(...buttons);
+  pick(rows.find((r) => r.kind === first) ?? rows[0]!);
+  return box;
 }
 
-/** THE ELDER CRYPT (19 Dec C): one on / off card under the door question, only once the tier is open. Picking it means a random run
- *  (never today's crypt); `onChange` tells the caller. */
-export function createElderTierToggle(onChange: (on: boolean) => void): { readonly el: HTMLElement; on(): boolean; set(on: boolean): void } {
-  let on = false;
-  const btn = textButton(ELDER_TIER_TITLE, () => { set(!on); onChange(on); }, 'daily-crypt-btn elder-tier-btn');
-  btn.dataset.run = 'elders';
-  const box = el('div', 'daily-crypt elder-tier');
-  const card = el('div', 'daily-crypt-card elder-tier-card');
-  card.append(el('div', 'daily-crypt-small', elderTierLine()));
-  const row = el('div', 'daily-crypt-row');
-  row.append(btn);
-  box.append(card, row);
-  function set(v: boolean): void {
-    on = v;
-    btn.classList.toggle('on', v);
-    btn.setAttribute('aria-pressed', String(v));
-    card.classList.toggle('off', !v);
-  }
-  set(false);
-  return { el: box, on: () => on, set };
+/** Quiet buttons in one row, each with its own fold under it; one fold open at a time, all closed at first. */
+function folds(items: readonly { label: string; body: HTMLElement }[]): HTMLElement {
+  const box = el('div', 'crypt-more');
+  const bar = el('div', 'crypt-more-bar');
+  const buttons = items.map((it) => {
+    const b = textButton(it.label, () => show(it.body.hidden ? it.body : null), 'crypt-more-btn');
+    it.body.classList.add('crypt-more-body');
+    return b;
+  });
+  const show = (open: HTMLElement | null): void => {
+    items.forEach((it, i) => {
+      it.body.hidden = it.body !== open;
+      buttons[i]!.setAttribute('aria-expanded', String(it.body === open));
+    });
+    open?.scrollIntoView({ block: 'nearest' }); // a low screen: the card's middle scrolls
+  };
+  show(null);
+  bar.append(...buttons);
+  box.append(bar, ...items.map((it) => it.body));
+  return box;
 }
 
 /**
@@ -75,26 +83,47 @@ export function createElderTierToggle(onChange: (on: boolean) => void): { readon
  */
 export async function askCryptRun(api: GameAPI, ui: HTMLElement, before?: () => Promise<void>): Promise<{ run: DungeonRun | null } | null> {
   const p = await api.getPlayer();
+  const view = await api.getDailyCrypt();
   const free = p.wallet.gems < DUNGEON_KEY_COST;
+  const some = (...lines: (string | null)[]): string[] => lines.filter((l): l is string => !!l);
   const aim = tripEntryLine(p, 'crypt');
-  const elder = elderEntryLine();
-  const detail =
-    (free ? `A free run, because you have less than 10 ${moneyWords()}. Fight, open chests, bring the loot home.` : `The key costs 10 ${moneyWords()}. Fight, open chests, bring the loot home.`) +
-    (elder ? ` ${elder}` : '') +
-    (aim ? ` ${aim}` : '');
-  const lunch = createLunchPicker(p.materials, lunchBoxMaxOf(bonusesOf(p)));
-  // THE ELDER CRYPT: picking it picks a random run; picking today's crypt turns it off.
-  let tier: ReturnType<typeof createElderTierToggle> | null = null;
-  const choice = createRunChoice(await api.getDailyCrypt(), () => tier?.set(false));
-  if (elderTierOpen(p.seen)) tier = createElderTierToggle((on) => choice?.set(on ? null : false));
-  const extra = el('div', 'daily-crypt-extra');
-  if (choice) extra.append(choice.el);
-  if (tier) extra.append(tier.el);
-  extra.append(lunch.el);
-  // Tester 19 Dec D: the hang-tag price peeked out cut under the scrolled text box; the key's price is in the text and on 'Enter for 10'.
-  if (!(await confirmBuy(ui, { name: 'The crypt', detail, price: free ? null : DUNGEON_KEY_COST, noPrice: true, yes: 'Enter', extra }))) return null;
+  const freeLine = free ? `Free, because you have less than ${DUNGEON_KEY_COST} gems.` : null;
+
+  const rows: RunRow[] = [{ kind: 'random', name: 'The crypt', line: 'New rooms every time', details: some(freeLine, elderEntryLine(), aim) }];
+  if (view.enabled) {
+    const w = dailyCryptLines(view);
+    rows.push({
+      kind: 'daily',
+      name: "Today's crypt",
+      line: dailyRowLine(view),
+      ...(view.claimed ? {} : { prize: materialIconUrl('crypt_shard') }),
+      details: some(freeLine, w.twist, w.reward, `${w.ladder} ${w.next}`, aim),
+    });
+  }
+  if (elderTierOpen(p.seen)) rows.push({ kind: 'elders', name: ELDER_TIER_TITLE, line: elderTierShort(), details: some(freeLine, elderTierLine(), aim) });
+
+  const extra = el('div', 'crypt-entry-body');
+  const facts = el('div', 'crypt-entry-lines');
+  for (const l of CRYPT_ENTRY_LINES) {
+    const row = el('div', 'crypt-entry-line');
+    row.append(el('span', `crypt-entry-icon crypt-entry-${l.icon}`), el('span', '', l.text));
+    facts.append(row);
+  }
+  let kind: RunKind = 'random';
+  const details = el('div', 'crypt-details');
+  const choice = runRows(rows, defaultRun(view, p.seen), (r) => {
+    kind = r.kind;
+    details.replaceChildren(...r.details.map((t) => el('div', '', t)));
+  });
+  const max = lunchBoxMaxOf(bonusesOf(p));
+  const lunch = createLunchPicker(p.materials, max);
+  const hasFood = FOOD_TYPES.some((f) => (p.materials[f.id] ?? 0) > 0);
+  extra.append(facts, ...(rows.length > 1 ? [choice] : []), folds([{ label: 'Details', body: details }, { label: hasFood ? 'Pack food' : 'Lunch box', body: lunch.el }]));
+
+  // The price is on the button itself (enterLabel), so the question has no price tag of its own.
+  if (!(await confirmBuy(ui, { title: 'The crypt', name: '', detail: '', price: null, noPrice: true, yes: enterLabel(free), cls: 'crypt-entry', extra }))) return null;
   await before?.();
-  const elderTier = tier?.on() ?? false;
-  const run = await api.dungeonStart(lunch.chosen() as FoodId[], { daily: !elderTier && (choice?.daily() ?? false), ...(elderTier ? { elderTier } : {}) });
+  const elderTier = (kind as RunKind) === 'elders';
+  const run = await api.dungeonStart(lunch.chosen() as FoodId[], { daily: (kind as RunKind) === 'daily', ...(elderTier ? { elderTier } : {}) });
   return { run };
 }

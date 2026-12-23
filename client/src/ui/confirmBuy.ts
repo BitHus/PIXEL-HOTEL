@@ -28,6 +28,10 @@ export interface BuyQuestion {
   title?: string;
   /** The text on the yes button (default "Buy"). */
   yes?: string;
+  /** The text on the no button (default "Cancel"). */
+  no?: string;
+  /** Giving something up (Abandon a run): the no button is the gold one with the focus, the yes button stays quiet. */
+  risky?: boolean;
   /** More to show under the thing (the dungeon's lunch box picker, step 9b). */
   extra?: HTMLElement;
   /** What the player has in the price's currency (gems by default): a higher price shows in red and cannot be bought. */
@@ -121,12 +125,12 @@ export function confirmBuy(parent: HTMLElement, q: BuyQuestion): Promise<boolean
     }
 
     const yes = textButton(q.price === null ? (q.yes ?? 'Buy') : `${q.yes ?? 'Buy'} for ${q.price}`, () => finish(true));
-    yes.classList.add('confirm-yes', 'primary');
+    yes.classList.add('confirm-yes', q.risky ? 'quiet' : 'primary');
     yes.disabled = short(q.price);
-    const no = textButton('Cancel', () => finish(false));
-    no.classList.add('quiet');
+    const no = textButton(q.no ?? 'Cancel', () => finish(false));
+    no.classList.add(q.risky ? 'primary' : 'quiet');
     const buttons = el('div', 'confirm-buttons');
-    buttons.append(no, yes);
+    buttons.append(...(q.risky ? [yes, no] : [no, yes]));
     if (q.more) {
       const more = textButton(`${q.more.label} for ${q.more.price}`, () => finish('more'));
       more.classList.add('confirm-yes', 'primary');
@@ -143,6 +147,6 @@ export function confirmBuy(parent: HTMLElement, q: BuyQuestion): Promise<boolean
     parent.appendChild(shade);
     open = finish;
     window.addEventListener('keydown', onKey, true);
-    (yes.disabled ? no : yes).focus({ preventScroll: true });
+    (yes.disabled || q.risky ? no : yes).focus({ preventScroll: true });
   });
 }
