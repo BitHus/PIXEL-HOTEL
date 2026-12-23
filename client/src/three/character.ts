@@ -2,6 +2,7 @@
 // avatar, geometry baked once per look and shared. It walks paths made by the shared nav rules (world px), idles, sits, lies,
 // carries the tray and plays gestures (wave, cheer, eat, drink); the face blinks and shows a mood.
 // Public API kept: walk, sit, face, stop, walking, update, pos, root, seated, speed. Added: lie, carry, gesture, setMood, hold, setLook.
+import { dropReached } from './people/gait.ts';
 import * as THREE from 'three';
 import { blinkClosed, type Point } from '@pixel-hotel/shared';
 import { U } from './kit.ts';
@@ -306,6 +307,8 @@ export class Character {
 
   update(dt: number, t: number, glanceYaw = 0): void {
     this.now = t;
+    const walking = this.path.length > 0;
+    dropReached(this.pos, this.path);
     let left = this.speed * this.gait * dt;
     // GW-1: a walker held still (speed eased to about 0, e.g. a tavern guest giving way) stands instead of freezing mid-stride.
     const moving = this.path.length > 0 && this.speed > 1;
@@ -377,7 +380,7 @@ export class Character {
     this.place();
     // Seated or lying: the body is higher over the floor, so the disc shrinks a little; lying stretches it.
     placeShadow(this.shadow, this.root.position.y, this.state === 'idle' ? 0 : Math.min(0.5, this.seatY) * 0.6, this.state === 'lie' ? 1.35 : 1);
-    if (moving && this.path.length === 0) {
+    if ((moving || walking) && this.path.length === 0) {
       const done = this.arrive;
       this.arrive = null;
       done?.();

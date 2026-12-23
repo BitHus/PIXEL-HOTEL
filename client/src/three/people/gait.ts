@@ -17,6 +17,11 @@ export function stepGait(v: number, leftPx: number, dtS: number): number {
   return Math.min(up, Math.max(BRAKE_MIN, Math.sqrt(leftPx / BRAKE_PX)));
 }
 
+/** Drop the leading points the walker already stands on: nothing is left to walk, so the speed share is 0 and the walk loop would never reach them. */
+export function dropReached(from: Point, route: Point[]): void {
+  while (route.length && Math.hypot(route[0]!.x - from.x, route[0]!.y - from.y) <= 0.01) route.shift();
+}
+
 /** The length (px) of the route from `from`, counted no further than `max`. */
 export function routeLeft(from: Point, route: readonly Point[], max = BRAKE_PX): number {
   let sum = 0;

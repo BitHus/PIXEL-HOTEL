@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GLIDE_PX, routeLeft, stepGait, trimRoute } from './gait.ts';
+import { GLIDE_PX, routeLeft, stepGait, dropReached, trimRoute } from './gait.ts';
 
 /** Walks `len` px at 128 px/s; returns the seconds it took and the shares used. */
 function run(len: number, dt: number): { s: number; shares: number[] } {
@@ -43,5 +43,18 @@ describe('the glide after letting go', () => {
   it('a shorter route is kept whole; no distance is no walk', () => {
     expect(trimRoute({ x: 0, y: 0 }, [{ x: 3, y: 0 }], GLIDE_PX)).toEqual([{ x: 3, y: 0 }]);
     expect(trimRoute({ x: 0, y: 0 }, route, 0)).toEqual([]);
+  });
+});
+
+describe('a route to where you already stand', () => {
+  it('is dropped at once, so the walker arrives', () => {
+    const route = [{ x: 5, y: 5 }, { x: 5, y: 5 }];
+    dropReached({ x: 5, y: 5 }, route);
+    expect(route).toEqual([]);
+  });
+  it('keeps the points still ahead', () => {
+    const route = [{ x: 5, y: 5 }, { x: 9, y: 5 }];
+    dropReached({ x: 5, y: 5 }, route);
+    expect(route).toEqual([{ x: 9, y: 5 }]);
   });
 });
