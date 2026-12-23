@@ -10,8 +10,10 @@ const FACADE_Z = 0;
 /** The front stands back from the stage and a little smaller, so the logo floats in the night sky above its roof. */
 const FACADE_AT = new THREE.Vector3(0, -0.2, -4.6);
 const FACADE_SCALE = 0.62;
+/** WIDE SCREENS (23 Dec): the front stands full size behind the doll and the frog, a house in the street (introStreet3d.ts). */
+const FACADE_WIDE_AT = new THREE.Vector3(1.35, -0.2, -5.4);
 
-export function introFacade(scene: THREE.Scene): { update(t: number): void; dispose(): void } {
+export function introFacade(scene: THREE.Scene): { update(t: number): void; setWide(on: boolean): void; dispose(): void } {
   const g = new THREE.Group();
   const geos: THREE.BufferGeometry[] = [];
   const mats: THREE.Material[] = [];
@@ -99,6 +101,10 @@ export function introFacade(scene: THREE.Scene): { update(t: number): void; disp
   }
   scene.add(posts);
   return {
+    setWide(on) {
+      g.position.copy(on ? FACADE_WIDE_AT : FACADE_AT);
+      g.scale.setScalar(on ? 1 : FACADE_SCALE);
+    },
     update(t) {
       lights.forEach((l, i) => (l.intensity = 3.2 * (0.9 + Math.sin(t * 7 + i * 2) * 0.06 + Math.sin(t * 17 + i) * 0.04)));
       banners.forEach((b, i) => (b.rotation.z = Math.sin(t * 1.3 + i * 1.7) * 0.03));
@@ -113,35 +119,51 @@ export function introFacade(scene: THREE.Scene): { update(t: number): void; disp
 }
 
 const FLAKES = 140;
+/** A wide window shows more air: more flakes over a wider strip. */
+const FLAKES_WIDE = 420;
 
 /** True in the snow months (December to February; `month` = Date.getMonth()). */
 export const snowMonth = (month: number): boolean => month === 11 || month <= 1;
 
 /** Snow in winter, else embers rising from the lanterns. */
-export function introFlurry(scene: THREE.Scene, month: number): { update(dt: number, still: boolean): void; dispose(): void } {
+export function introFlurry(scene: THREE.Scene, month: number): { update(dt: number, still: boolean): void; setWide(on: boolean, centreX: number, halfW: number): void; dispose(): void } {
   const snow = snowMonth(month);
-  const pos = new Float32Array(FLAKES * 3);
-  const speed = new Float32Array(FLAKES);
+  const pos = new Float32Array(FLAKES_WIDE * 3);
+  const speed = new Float32Array(FLAKES_WIDE);
   let seed = 7;
+  let count = FLAKES;
+  let midX = 0;
+  let wideX = 9;
+  let deep = 4;
   const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const spawn = (i: number, anywhere: boolean): void => {
-    if (snow) pos.set([(rnd() - 0.5) * 9, anywhere ? rnd() * 6 : 6, rnd() * 4 - 2.6], i * 3);
+    if (snow) pos.set([midX + (rnd() - 0.5) * wideX, anywhere ? rnd() * 6 : 6, 1.4 - (1 - rnd()) * deep], i * 3);
     else pos.set([(rnd() < 0.5 ? -1.57 : 1.57) + (rnd() - 0.5) * 0.3, anywhere ? 1.9 + rnd() * 3 : 1.95, -0.7 + (rnd() - 0.5) * 0.3], i * 3);
     speed[i] = 0.25 + rnd() * 0.35;
   };
-  for (let i = 0; i < FLAKES; i++) spawn(i, true);
+  for (let i = 0; i < FLAKES_WIDE; i++) spawn(i, true);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setDrawRange(0, count);
   const mat = new THREE.PointsMaterial({ color: hex(snow ? 'white' : 'gold'), size: snow ? 4 : 3, sizeAttenuation: false, transparent: true, opacity: snow ? 0.85 : 0.9, depthWrite: false });
   const pts = new THREE.Points(geo, mat);
   pts.frustumCulled = false;
   scene.add(pts);
   let t = 0;
   return {
+    setWide(on, centreX, halfW) {
+      count = on ? FLAKES_WIDE : FLAKES;
+      midX = on ? centreX : 0;
+      wideX = on ? halfW * 2.6 : 9; // the strip reaches back, where the view is wider
+      deep = on ? 7 : 4;
+      for (let i = 0; i < count; i++) spawn(i, true);
+      geo.setDrawRange(0, count);
+      geo.attributes.position!.needsUpdate = true;
+    },
     update(dt, still) {
       if (still) return;
       t += dt;
-      for (let i = 0; i < FLAKES; i++) {
+      for (let i = 0; i < count; i++) {
         const k = i * 3;
         if (snow) {
           pos[k + 1] = pos[k + 1]! - speed[i]! * dt;

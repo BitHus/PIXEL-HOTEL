@@ -732,3 +732,10 @@
     font-size: 20px;
   }
 }
+
+/* PC (artist 23 Dec): the preview's canvas runs on behind the panel (its column is 460 px), so the tavern room round the doll
+   (makerRoom3d.ts) fills the whole window. */
+@media (min-width: 760px) and (min-height: 480px) {
+  .cm3d-big { right: -460px; }
+  .cm3d-panel.ui-panel { position: relative; z-index: 1; }
+}

@@ -6,6 +6,7 @@ import type { AvatarLook } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { hex } from '../kit.ts';
 import { lookOf } from '../people/look3d.ts';
+import { makerRoom } from './makerRoom3d.ts';
 
 /** Slow auto-turn (radians per second) and how long a manual turn pauses it (ms). */
 const AUTO_TURN = 0.35;
@@ -23,7 +24,8 @@ export interface LookPreview {
   dispose(): void;
 }
 
-/** `zoom`: how much of the figure fills the view (1 = full body with a little floor). */
+/** `zoom`: how much of the figure fills the view (1 = full body with a little floor). The big one ('cm3d-big') gets a tavern room round
+ *  the stage on a wide screen; its canvas then also runs on behind the panel (charMaker3d.css), with the doll centred beside it. */
 export function createLookPreview(cls: string, look: AvatarLook, zoom = 1): LookPreview {
   const host = document.createElement('div');
   host.className = `cm3d-preview ${cls}`.trim();
@@ -76,17 +78,25 @@ export function createLookPreview(cls: string, look: AvatarLook, zoom = 1): Look
 
   const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 50);
   const aim = new THREE.Vector3(0, 0.6, 0);
+  let room: ReturnType<typeof makerRoom> | null = null;
   const place = (): void => {
     const w = Math.max(1, host.clientWidth);
     const h = Math.max(1, host.clientHeight);
     renderer.setSize(w, h, false);
+    // The part of the canvas beside the panel (on a phone and in the small panels: all of it).
+    const free = Math.min(w, Math.max(1, host.parentElement?.clientWidth ?? w));
+    const wide = cls === 'cm3d-big' && w > free;
+    if (wide) room ??= makerRoom(scene);
+    room?.setVisible(wide);
     camera.aspect = w / h;
+    if (wide) camera.setViewOffset(w, h, (w - free) / 2, 0, w, h);
+    else camera.clearViewOffset();
     // Fit the figure (about 1.9 units tall with a hat) in height, and the stage in width on narrow views.
     const fitH = 2.7 / zoom;
     const fitW = 2.3 / zoom;
     const vfov = THREE.MathUtils.degToRad(camera.fov);
     const distH = fitH / 2 / Math.tan(vfov / 2);
-    const distW = fitW / 2 / Math.tan(vfov / 2) / camera.aspect;
+    const distW = fitW / 2 / Math.tan(vfov / 2) / (free / h);
     const dist = Math.max(distH, distW);
     camera.position.set(0, aim.y + dist * 0.28, dist);
     camera.lookAt(aim);
@@ -147,6 +157,7 @@ export function createLookPreview(cls: string, look: AvatarLook, zoom = 1): Look
     },
     dispose() {
       ro.disconnect();
+      room?.dispose();
       c.dispose();
       renderer.setAnimationLoop(null);
       renderer.dispose();

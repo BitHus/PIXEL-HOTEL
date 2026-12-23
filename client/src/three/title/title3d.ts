@@ -10,9 +10,10 @@ import { hex, reducedMotion } from '../kit.ts';
 import { flameMesh } from '../fx/flame3d.ts';
 import { barrel } from '../models/barrel.ts';
 import { INTRO_TEXT } from './introCopy.ts';
-import { createLogo3d } from './logo3d.ts';
+import { createLogo3d, LOGO_VOXELS } from './logo3d.ts';
 import { BARREL_AT, BARREL_S, createIntroCast, introFrogStyle, introTake } from './introCast3d.ts';
-import { introFacade, introFlurry } from './introSet3d.ts';
+import { introFacade, introFlurry, snowMonth } from './introSet3d.ts';
+import { introStreet, STREET_HAZE } from './introStreet3d.ts';
 import './title3d.css';
 import { pageSearch } from '../../api/pageQuery.ts';
 
@@ -20,6 +21,11 @@ const COINS = 30;
 const PLAYOUT_S = 1.45;
 const FADE_FROM_S = 0.75;
 const GRAVITY = 9.8;
+/** WIDE SCREENS (owner 23 Dec: "only phone sized on a PC"): from this width / height on the title is a full street picture: logo and Play
+ *  on the left, the doll and the frog big on the right, the village behind (introStreet3d.ts). Narrower = the phone picture, unchanged. */
+const WIDE_ASPECT = 1.25;
+/** The wide picture in world units: what must fit, where it is centred, and the logo's place and size. */
+const WIDE = { w: 9.6, h: 5.6, x: -2.25, y: 1.74, tilt: 0.075, logoX: -4.55, logoY: 3.14, logoS: 1.02, logoTurn: 0.14 } as const;
 
 export function titleSkipped(): boolean {
   const q = new URLSearchParams(pageSearch());
@@ -143,7 +149,8 @@ function showTitle3d(parent: HTMLElement): Promise<void> {
     for (let i = 0; i < 240; i++) starPos.set([(rnd() - 0.5) * 40, rnd() * 18 - 3, -12 - rnd() * 8], i * 3);
     const starGeo = ownGeo(new THREE.BufferGeometry());
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-    scene.add(new THREE.Points(starGeo, ownMat(new THREE.PointsMaterial({ color: hex('butter'), size: 2, sizeAttenuation: false }))));
+    const stars = new THREE.Points(starGeo, ownMat(new THREE.PointsMaterial({ color: hex('butter'), size: 2, sizeAttenuation: false })));
+    scene.add(stars);
 
     // INTRO POLISH (ui 15 Dec): a candlelit town behind the stage: two dark gabled houses with warm windows (unlit basic materials, no
     // lights, no fog on the glass) so the title reads as an evening in the tavern street, not an empty night. Cheap: 4 meshes + glass.
@@ -156,6 +163,7 @@ function showTitle3d(parent: HTMLElement): Promise<void> {
     const roofGeo = ownGeo(new THREE.CylinderGeometry(1.25, 1.25, 3.3, 3).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2));
     const paneGeo = ownGeo(new THREE.PlaneGeometry(0.46, 0.58));
     const glowGeo = ownGeo(new THREE.PlaneGeometry(0.9, 1));
+    const neighbours: THREE.Group[] = [];
     // INTRO CAST 18 Dec: they now stand beside the tavern front (introSet3d.ts) as its dark neighbours, one street.
     for (const [x, z, s] of [[-3.5, -5.1, 0.68], [3.6, -5.3, 0.78]] as const) {
       const house = new THREE.Group();
@@ -175,6 +183,7 @@ function showTitle3d(parent: HTMLElement): Promise<void> {
         house.add(glow, pane);
       }
       scene.add(house);
+      neighbours.push(house);
     }
 
     // The logo above the barrel.
@@ -197,6 +206,30 @@ function showTitle3d(parent: HTMLElement): Promise<void> {
     const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 80);
     const home = new THREE.Vector3();
     const look = new THREE.Vector3();
+    let street: ReturnType<typeof introStreet> | null = null;
+    let wide = false;
+    const setWide = (on: boolean): void => {
+      wide = on;
+      if (on && !street) own.push((street = introStreet(scene, snowMonth(new Date().getMonth()))));
+      street?.setVisible(on);
+      facade.setWide(on);
+      stars.visible = !on;
+      for (const n of neighbours) n.visible = !on;
+      (scene.fog as THREE.Fog).color.set(on ? STREET_HAZE : '#141a33');
+      (scene.fog as THREE.Fog).far = on ? 52 : 30;
+      logo.group.position.set(on ? WIDE.logoX : 0, on ? WIDE.logoY : 4.35, 0.2);
+      logo.group.rotation.y = on ? WIDE.logoTurn : 0; // toward the camera, so the letters keep even sides
+      logo.group.scale.setScalar(on ? WIDE.logoS : 1);
+      root.classList.toggle('wide', on);
+      if (!on) flurry.setWide(false, 0, 0);
+    };
+    /** Play and its line stand under the logo (wide): the logo's foot on the screen, in px. */
+    const placeButtons = (w: number, h: number): void => {
+      camera.updateMatrixWorld();
+      const foot = new THREE.Vector3(WIDE.logoX, WIDE.logoY - (LOGO_VOXELS.h / 2 + 0.5) * 0.12 * WIDE.logoS, 0.2).project(camera);
+      root.style.setProperty('--title-x', `${Math.round(((foot.x + 1) / 2) * w)}px`);
+      root.style.setProperty('--title-y', `${Math.round(((1 - foot.y) / 2) * h)}px`);
+    };
     const fit = (): void => {
       const w = innerWidth;
       const h = innerHeight;
@@ -204,6 +237,20 @@ function showTitle3d(parent: HTMLElement): Promise<void> {
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const nowWide = camera.aspect >= WIDE_ASPECT;
+      if (nowWide !== wide) setWide(nowWide);
+      if (wide) {
+        const d = Math.max(WIDE.h / 2 / t, WIDE.w / 2 / (t * camera.aspect));
+        look.set(WIDE.x, WIDE.y, 0);
+        home.set(WIDE.x, look.y + d * WIDE.tilt, d);
+        if (state !== 'out') {
+          camera.position.copy(home);
+          camera.lookAt(look);
+          placeButtons(w, h);
+        }
+        flurry.setWide(true, WIDE.x, d * t * camera.aspect);
+        return;
+      }
       const needW = 4.8;
       const needH = 6.3;
       const d = Math.max(needH / 2 / t / 0.78, needW / 2 / (t * camera.aspect));
@@ -324,7 +371,7 @@ function showTitle3d(parent: HTMLElement): Promise<void> {
         // The barrel hops: squash, pop up, land.
         const hop = o < 0.12 ? -o * 0.8 : Math.max(0, Math.sin(((o - 0.12) / 0.4) * Math.PI)) * 0.35 * (o < 0.52 ? 1 : 0);
         keg.position.y = Math.max(0, hop);
-        keg.scale.set(1.6 * (o < 0.12 ? 1 + o : 1), 1.6 * (o < 0.12 ? 1 - o * 1.2 : 1), 1.6 * (o < 0.12 ? 1 + o : 1));
+        keg.scale.set(BARREL_S * (o < 0.12 ? 1 + o : 1), BARREL_S * (o < 0.12 ? 1 - o * 1.2 : 1), BARREL_S * (o < 0.12 ? 1 + o : 1)); // its own size (was 1.6: it swallowed the frog)
         spin.rotation.y = 0.5 + Math.min(1, o / 0.6) * Math.PI * 2;
         cs.forEach((c, i) => {
           const ct = o - c.delay;
