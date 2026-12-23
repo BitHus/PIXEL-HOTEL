@@ -13,6 +13,7 @@ import { type SaveResult } from './apiShared.ts';
 import type { SavePeek, SaveProblem } from '@pixel-hotel/shared';
 import type { SaveStorage } from './saveStorage.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
+import { worldsApi } from './worldsApi.ts';
 import { keepCopy, writeBackup } from './safeLoad.ts';
 
 export function problemMessage(problem: SaveProblem): string {
@@ -64,6 +65,7 @@ export const savesApi = {
     if (!r.ok) return { ok: false, message: problemMessage(r.problem) };
     if (!h.canStart(r.state)) return { ok: false, message: problemMessage('invalid') };
     if (!keepCurrent(h)) return { ok: false, message: NOT_KEPT };
+    worldsApi.leaveWorld(h);
     h.commit(r.state);
     h.runPaused = r.state.run !== null;
     return { ok: true };
@@ -81,12 +83,14 @@ export const savesApi = {
     if (!r.ok) return { ok: false, message: problemMessage(r.problem) };
     if (!h.canStart(r.state)) return { ok: false, message: problemMessage('invalid') };
     if (!keepCurrent(h)) return { ok: false, message: NOT_KEPT };
+    worldsApi.leaveWorld(h);
     h.commit(r.state);
     return { ok: true };
   },
 
   newGame(h: LocalGameAPI): void {
     if (!keepCurrent(h)) return;
+    worldsApi.leaveWorld(h);
     h.commit(createNewPlayer(undefined, h.now()));
     h.runPaused = false;
   },

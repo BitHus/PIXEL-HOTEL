@@ -217,6 +217,7 @@ export type BlockId = 'dirt' | 'clay' | 'thatch' | 'planks' | 'stone' | 'glass' 
   | 'plank_stairs' | 'oak_stairs' | 'song_block' | 'spring_cushion' | 'call_bell'
   // LR1 the legendary road: three ultra rare cores and the two legendary blocks.
   | 'sunstone' | 'starcore' | 'tidestone' | 'hearthstar' | 'moonwell'
+  | 'world_lock' // OWN WORLDS (worlds.ts): locks a wild world
   // MORE BLOCKS 10 DEC (owner "more blocks and items"): building sets, nature, cosy and festive, two glowing ultra rares (docs/NOTES.md MORE BLOCKS 10 DEC).
   | 'roof_tiles' | 'cobblestone' | 'half_timber' | 'birch_planks' | 'oak_log' | 'hedge_block' | 'snow_block'
   | 'slate_roof' | 'wood_shingles' | 'castle_stone' | 'herringbone' | 'lattice' | 'moss_block' | 'gingerbread' | 'woven_rug'
@@ -524,6 +525,9 @@ export type LedgerReason =
   | 'gift'
   // L2e S3 THE BIG CATCH (bigCatch.ts): the keepsake of the first landing of the Old One a player took part in (no gems, no gold).
   | 'big_catch'
+  // OWN WORLDS (worlds.ts): the lock placed in a wild world (it stays there), and what stood in a replaced wild world back in the bag (nothing found, no xp).
+  | 'world_lock'
+  | 'world_return'
   | 'debug';
 
 export interface LedgerEntry {

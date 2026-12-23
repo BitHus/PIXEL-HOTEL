@@ -13,17 +13,17 @@ function weatherNow(h: LocalGameAPI): Weather {
   const now = h.now();
   const tz = -new Date(now).getTimezoneOffset();
   const winter = seasonLookAt(now, h.seasonForce) !== null;
-  return skyAt(localHourOf(now, tz), localDayKey(now, tz), h.state.realm.seed, { season: winter ? 'midwinter' : null }).weather;
+  return skyAt(localHourOf(now, tz), localDayKey(now, tz), h.land.realm.seed, { season: winter ? 'midwinter' : null }).weather;
 }
 
 export const wateringApi = {
   async getWateringCan(h: LocalGameAPI): Promise<{ on: boolean; owned: boolean }> {
-    return { on: h.wateringOn(), owned: ownsWateringCan(h.state.player.gear) };
+    return { on: h.wateringOn(), owned: ownsWateringCan(h.land.player.gear) };
   },
 
   async realmRain(h: LocalGameAPI): Promise<{ watered: RealmCell[]; changed: RealmChunkList } | null> {
     if (!h.inRealm) return null;
-    const res = rainOnRealm(h.state, h.now(), weatherNow(h), h.wateringOn());
+    const res = rainOnRealm(h.land, h.now(), weatherNow(h), h.wateringOn());
     if (!res) return null;
     realmApi.commitRealm(h, res.state);
     const watered = res.watered.map(parseRealmKey).filter((c): c is RealmCell => c !== null);

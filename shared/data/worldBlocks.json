@@ -1,0 +1,3 @@
+[
+  {"id": "world_lock", "name": "World lock", "hardness": 8, "rank": "ultra_rare", "family": "metal", "baseValue": 1000, "inCatalog": false, "inPack": false, "inSeedPack": false, "noDrop": true, "drops": [], "seedId": null, "placeIn": [], "icon": {"shape": "block", "colors": ["orange", "slate"]}}
+]

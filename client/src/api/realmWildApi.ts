@@ -19,24 +19,24 @@ import { realmApi } from './realmApi.ts';
 
 export const realmWildApi = {
   async getRealmWild(h: LocalGameAPI): Promise<RealmWildView> {
-    if (!h.inRealm || h.state.realm.gen !== 2) return { finds: [], ring: null };
-    return { finds: wildFindsView(h.state, realmApi.grid(h), h.now()), ring: mushroomRing(2, h.state.realm.seed) };
+    if (!h.inRealm || h.land.realm.gen !== 2) return { finds: [], ring: null };
+    return { finds: wildFindsView(h.land, realmApi.grid(h), h.now()), ring: mushroomRing(2, h.land.realm.seed) };
   },
 
   async realmWildFind(h: LocalGameAPI, cell: RealmCell): Promise<RealmWildResult> {
-    if (!h.inRealm || h.state.realm.gen !== 2) return { kind: 'refused', problem: 'outside' };
+    if (!h.inRealm || h.land.realm.gen !== 2) return { kind: 'refused', problem: 'outside' };
     const now = h.now();
     const g = realmApi.grid(h);
-    const spot = wildFindAt(h.state, g, now, cell);
+    const spot = wildFindAt(h.land, g, now, cell);
     if (!spot) return { kind: 'refused', problem: 'no_plant' };
     const host = { x: spot.x, y: spot.y, z: spot.z };
-    if (!inRealmReach(feetCell(realmApi.body(h)), host, realmReachBonus(h.state.player))) {
+    if (!inRealmReach(feetCell(realmApi.body(h)), host, realmReachBonus(h.land.player))) {
       const w = realmApi.walkCloser(h, host);
       return w.kind === 'walk' ? { kind: 'walk', path: w.path } : { kind: 'refused', problem: 'reach' };
     }
-    const res = takeWildFind(h.state, g, spot.id, now, h.rng);
+    const res = takeWildFind(h.land, g, spot.id, now, h.rng);
     if (!res.ok) return { kind: 'refused', problem: 'no_plant' };
-    const gains = gainsSince(h.state, res.state);
+    const gains = gainsSince(h.land, res.state);
     realmApi.commitRealm(h, res.state);
     return { kind: 'taken', spot: res.spot, name: res.name, items: res.items, gains };
   },

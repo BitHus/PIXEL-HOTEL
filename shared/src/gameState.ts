@@ -10,6 +10,7 @@ import type { LakesideState } from './woodcut.ts';
 import type { WoodsState } from './woods.ts';
 import type { TavernState } from './tavern.ts';
 import type { RealmState } from './realm/state.ts';
+import type { WorldLens, WorldsState } from './realm/worldState.ts';
 import type { EventsState } from './events/midwinter.ts';
 
 export interface GameState {
@@ -41,6 +42,10 @@ export interface GameState {
   tavern: TavernState;
   /** REALM S2 (SAVE 52, docs/PLAN-REALM-B1.md): the player's block realm (terrain diff, plants, cracks, drops, spawn). */
   realm: RealmState;
+  /** OWN WORLDS (SAVE 73): the wild world and the locked ones. The home land is always `realm` above. */
+  worlds: WorldsState;
+  /** In memory only (worldState.ts): set while `realm` is another world's, for the length of one rule call. Never kept, never saved. */
+  lens?: WorldLens;
   /** EV3-1 (optional, no SAVE bump): progress in seasonal events (events/midwinter.ts). Missing = nothing done yet. */
   events?: EventsState;
   /** R22-PLACE THE WOODLAND (optional, SAVE 70): its used trees, rocks and patches (woods.ts). Missing = never been there. */

@@ -18,22 +18,22 @@ import type { LocalGameAPI } from './localGameAPI.ts';
 
 export const realmForageApi = {
   async getRealmForage(h: LocalGameAPI): Promise<ForageView[]> {
-    return h.inRealm ? forageView(h.state, h.now()) : [];
+    return h.inRealm ? forageView(h.land, h.now()) : [];
   },
 
   async realmForage(h: LocalGameAPI, cell: RealmCell): Promise<RealmForageResult> {
     if (!h.inRealm) return { kind: 'refused', problem: 'outside' };
-    const spot = forageSpotAt(h.state.realm.gen, h.state.realm.seed, cell);
+    const spot = forageSpotAt(h.land.realm.gen, h.land.realm.seed, cell);
     if (!spot) return { kind: 'refused', problem: 'no_plant' };
     const now = h.now();
     const host = { x: spot.x, y: spot.y, z: spot.z };
-    if (!inRealmReach(feetCell(realmApi.body(h)), host, realmReachBonus(h.state.player))) {
+    if (!inRealmReach(feetCell(realmApi.body(h)), host, realmReachBonus(h.land.player))) {
       const w = realmApi.walkCloser(h, host);
       return w.kind === 'walk' ? { kind: 'walk', path: w.path } : { kind: 'refused', problem: 'reach' };
     }
-    const res = pickForage(h.state, spot, now);
+    const res = pickForage(h.land, spot, now);
     if (!res.ok) return res.problem === 'unripe' ? { kind: 'wait', spot, leftMs: res.leftMs ?? 0 } : { kind: 'refused', problem: res.problem === 'bag' ? 'empty' : 'no_plant' };
-    const gains = gainsSince(h.state, res.state);
+    const gains = gainsSince(h.land, res.state);
     realmApi.commitRealm(h, res.state);
     return { kind: 'picked', spot, name: res.name, item: res.item, qty: res.qty, gains };
   },

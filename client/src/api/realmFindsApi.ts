@@ -20,22 +20,22 @@ import type { LocalGameAPI } from './localGameAPI.ts';
 
 export const realmFindsApi = {
   async getRealmFinds(h: LocalGameAPI): Promise<DailyFindView[]> {
-    return h.inRealm && lifeFlags().finds ? dailyFindsView(h.state, h.now()) : [];
+    return h.inRealm && lifeFlags().finds ? dailyFindsView(h.land, h.now()) : [];
   },
 
   async realmDailyFind(h: LocalGameAPI, cell: RealmCell): Promise<RealmFindResult> {
     if (!h.inRealm || !lifeFlags().finds) return { kind: 'refused', problem: 'outside' };
     const now = h.now();
-    const spot = dailyFindAt(h.state, now, cell);
+    const spot = dailyFindAt(h.land, now, cell);
     if (!spot) return { kind: 'refused', problem: 'no_plant' };
     const host = { x: spot.x, y: spot.y, z: spot.z };
-    if (!inRealmReach(feetCell(realmApi.body(h)), host, realmReachBonus(h.state.player))) {
+    if (!inRealmReach(feetCell(realmApi.body(h)), host, realmReachBonus(h.land.player))) {
       const w = realmApi.walkCloser(h, host);
       return w.kind === 'walk' ? { kind: 'walk', path: w.path } : { kind: 'refused', problem: 'reach' };
     }
-    const res = claimDailyFind(h.state, spot.id, now);
+    const res = claimDailyFind(h.land, spot.id, now);
     if (!res.ok) return { kind: 'refused', problem: 'no_plant' };
-    const gains = gainsSince(h.state, res.state);
+    const gains = gainsSince(h.land, res.state);
     realmApi.commitRealm(h, res.state);
     return { kind: 'found', spot: res.spot, name: res.name, items: res.items, decor: res.decor, gains };
   },

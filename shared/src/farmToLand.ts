@@ -22,7 +22,7 @@ import type { Plant } from './room.ts';
 import type { MaterialId, Rng } from './types.ts';
 import { ownedClothing } from './wardrobe.ts';
 import type { RealmCell, RealmGrid } from './realm/grid.ts';
-import { realmPlantProblem } from './realm/plants.ts';
+import { otherCropsOf, realmPlantProblem } from './realm/plants.ts';
 import { realmReachBonus, type RealmProblem } from './realm/place.ts';
 import { realmKey } from './realm/state.ts';
 import { realmTreeAt, realmTreeTrunkAt } from './realm/trees.ts';
@@ -202,7 +202,7 @@ export function crateReplant(state: GameState, crate: MovingCrate, index: number
   const entry = crate.plants[index];
   if (!entry) return { ok: false, problem: 'no_plant' };
   if (isSaplingId(entry.plant.seed)) return { ok: false, problem: 'sapling' };
-  const problem = realmPlantProblem(state.realm, g, host, entry.plant.seed, body, realmReachBonus(state.player));
+  const problem = realmPlantProblem(state.realm, g, host, entry.plant.seed, body, realmReachBonus(state.player), otherCropsOf(state));
   if (problem) return { ok: false, problem };
   if (realmTreeAt(state.realm, g, host, at) || realmTreeTrunkAt(state.realm, g, { x: host.x, y: host.y + 1, z: host.z }, at)) return { ok: false, problem: 'tree' };
   const plants = { ...state.realm.plants, [realmKey(host)]: { ...entry.plant } };

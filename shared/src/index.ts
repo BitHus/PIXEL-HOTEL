@@ -233,6 +233,7 @@ export * from './guestSpacing.ts';
 export * from './blockTypes.ts';
 export * from './blockFamilies.ts';
 export * from './wildFindTypes.ts';
+export * from './worlds.ts'; // OWN WORLDS WITH A LOCK BLOCK
 export * from './blocks.ts';
 export * from './blockUndo.ts';
 export * from './toyBlocks.ts';

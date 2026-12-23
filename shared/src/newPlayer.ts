@@ -6,6 +6,7 @@
 // room is empty.
 
 import { newRealm, realmSeedFrom } from './realm/state.ts';
+import { emptyWorlds } from './realm/worldState.ts';
 import { addSeen } from './seen.ts';
 import { FARM_START_SOIL, SOIL_STYLE,
   HOTBAR_SLOTS,
@@ -228,6 +229,7 @@ export function createNewPlayer(config: NewPlayerConfig = DEFAULT_NEW_PLAYER, at
     run: null,
     lakeside: emptyLakeside(config.lakesideRoomId),
     realm: newRealm(config.realmSeed ?? realmSeedFrom(config.playerId, config.name), undefined, REALM_GEN),
+    worlds: emptyWorlds(),
     // The start barrel holds a brew that is ready to collect.
     tavern: { ...emptyTavern(config.shopRoomId, at), menu: startMenu(), taps: [{ standUid: stand.uid, slot: 0, drink: TAVERN_START_DRINK, mugs: TAVERN_START_MUGS }] },
     playerCreated: false,

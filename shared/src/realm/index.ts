@@ -11,6 +11,8 @@ export * from './jump.ts';
 // S2 = the saved realm (state), kinds, place, punch, plants, drops.
 export * from './state.ts';
 export * from './kinds.ts';
+// OWN WORLDS: the saved worlds and the lens the rules see them through (the rules: ../worlds.ts).
+export * from './worldState.ts';
 export * from './place.ts';
 // W-B7 DC16 = take the last placed line back.
 export * from './undo.ts';

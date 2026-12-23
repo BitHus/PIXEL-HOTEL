@@ -34,7 +34,7 @@ import { cheatsAllowed } from './cheatGate.ts';
 import { seasonForceFrom, squareView, type CastleView, type GoodsKind, type StallBuyResult, type StallId, type LanternProblem, type MidwinterView, type MidwinterStallView, type MidwinterStallProblem, type SeasonLook } from '@pixel-hotel/shared';
 import type { EveningGift, EveningGuestView, EveningRefusal, EveningWhich } from '@pixel-hotel/shared';
 import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, NightRefusal, CommissionBoard, CommissionRefusal, WeekCravings, ClawInput, ClawOutcome, ClawRefusal, ClawView, AwaySummary, VisitorsView, SquareView } from '@pixel-hotel/shared';
-import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED, realmSeedFrom, retireDigRun, DIG_RUN_RETIRED_NOTICE, SAVE_COALESCE_MS } from '@pixel-hotel/shared';
+import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED, realmSeedFrom, retireDigRun, DIG_RUN_RETIRED_NOTICE, SAVE_COALESCE_MS, foldWorld, lensWorld, WORLDS_ENABLED, type LockResult, type NameResult, type SeekResult, type WorldsView } from '@pixel-hotel/shared';
 import { memoryStorage, type SaveStorage } from './saveStorage.ts';
 import {
   ALL_FAILED_NOTICE, DROPPED_NOTICE, FROM_BACKUP_NOTICE, FROM_OLDER_NOTICE, NEWER_SAVE_NOTICE, SAVE_TROUBLE_NOTICE,
@@ -65,6 +65,7 @@ import { squareApi } from './squareApi.ts';
 import { castleApi } from './castleApi.ts';
 import { eventsApi } from './eventsApi.ts';
 import { realmApi } from './realmApi.ts';
+import { worldsApi } from './worldsApi.ts';
 import { realmForageApi } from './realmForageApi.ts';
 import { woodsApi } from './woodsApi.ts';
 import type { WoodsHitResult, WoodsNodeView } from '@pixel-hotel/shared';
@@ -264,6 +265,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     if (!config) return false;
     // REALM S2: the realm's terrain seed comes from the clock (not the rng, so seeded runs keep their rolls) mixed with the player.
     const realmSeed = (Math.floor(this.now()) ^ realmSeedFrom(config.playerId, config.name)) >>> 0;
+    worldsApi.leaveWorld(this);
     this.commit({ ...createNewPlayer({ ...config, realmSeed }, this.now()), playerCreated: true });
     // The first-steps goal 1 (a brew) needs crops: a new game gets one root ale brew (START_CROPS), through the ledger.
     const gift = applyChange(this.state!, { reason: 'start', materials: START_CROPS, note: 'first brew' }, this.now());
@@ -699,8 +701,27 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     return ok;
   }
 
+  /**
+   * OWN WORLDS: the state to keep (shared foldWorld): a lensed state (h.land) gets its world written back and its home land back in place.
+   * Null = refused and logged: a world's land must never end up in the place of the home land. Nothing changes then.
+   */
+  private fold(state: GameState): GameState | null {
+    const next = foldWorld(state);
+    if (next) return next;
+    console.error('OWN WORLDS: a change was refused, its land is not the home land and matches no world', { lens: state.lens?.id, gen: state.realm.gen, seed: state.realm.seed });
+    this.realmGrid = null; // the refused rule may have written into it
+    return null;
+  }
+
+  /** Takes over a state without saving (a step that only moved things). */
+  adopt(state: GameState): void {
+    this.state = this.fold(state) ?? this.state;
+  }
+
   commit(state: GameState): void {
-    this.state = arrangeState(state);
+    const next = this.fold(state);
+    if (!next) return;
+    this.state = arrangeState(next);
     this.save();
   }
 
@@ -711,7 +732,9 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
    * always the whole state, so nothing can be doubled, and at most the last SAVE_COALESCE_MS is lost when the page dies without a hide.
    */
   commitSoon(state: GameState): void {
-    this.state = arrangeState(state);
+    const next = this.fold(state);
+    if (!next) return;
+    this.state = arrangeState(next);
     this.saveSoon();
   }
 
@@ -777,8 +800,28 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   realmStandAt = 0;
   /** True between enterRealm and leaveRealm (session only). */
   inRealm = false;
-  async getRealm(): Promise<RealmView> { return realmApi.getRealm(this); }
-  async enterRealm(): Promise<RealmView | null> { return realmApi.enterRealm(this); }
+  // OWN WORLDS (client/src/api/worldsApi.ts). The world the avatar is in: 0 = the home land (session only, never saved).
+  worldId = 0;
+  private lensMemo: { of: GameState; id: number; land: GameState } | null = null;
+  /** The state as the realm calls see it: `state` itself at home, else `state` with that world's land in `realm` (lensWorld). */
+  get land(): GameState {
+    if (this.worldId === 0) return this.state;
+    if (this.lensMemo?.of !== this.state || this.lensMemo.id !== this.worldId) {
+      const land = lensWorld(this.state, this.worldId);
+      if (!land) throw new Error(`No own world ${this.worldId}`);
+      this.lensMemo = { of: this.state, id: this.worldId, land };
+    }
+    return this.lensMemo.land;
+  }
+  /** Overrides config WORLDS_ENABLED for this API (tests). */
+  worlds: boolean | undefined = undefined;
+  worldsOn(): boolean { return this.worlds ?? WORLDS_ENABLED; }
+  async getWorlds(): Promise<WorldsView> { return worldsApi.getWorlds(this); }
+  async seekWorld(offerId: string, replace?: boolean): Promise<SeekResult> { return worldsApi.seekWorld(this, offerId, replace); }
+  async lockWorld(face: Face): Promise<LockResult> { return worldsApi.lockWorld(this, face); }
+  async nameWorld(id: number, name: string): Promise<NameResult> { return worldsApi.nameWorld(this, id, name); }
+  async getRealm(worldId?: number): Promise<RealmView> { return realmApi.getRealm(this, worldId); }
+  async enterRealm(worldId?: number): Promise<RealmView | null> { return realmApi.enterRealm(this, worldId); }
   async leaveRealm(): Promise<boolean> { return realmApi.leaveRealm(this); }
   async realmStand(body: RealmBody): Promise<RealmBody> { return realmApi.realmStand(this, body); }
   async realmWalk(to: RealmCell): Promise<{ path: RealmCell[]; reached: boolean } | null> { return realmApi.realmWalk(this, to); }

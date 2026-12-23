@@ -2,6 +2,7 @@
 // Types only. The client decodes the realm itself (decodeRealm) for the mesher and steps the stick with moveStep; the API checks.
 import type { GainList } from '../gains.ts';
 import type { MaterialId, SeedId } from '../types.ts';
+import type { LockResult, NameResult, SeekResult, WorldsView } from '../worlds.ts';
 import type { DailyFindView, FindSpot } from './dailyFinds.ts';
 import type { RoomDrop } from '../roomDrops.ts';
 import type { UndoCell } from '../blockUndo.ts';
@@ -24,6 +25,8 @@ export interface RealmView {
   realm: RealmState;
   body: RealmBody;
   at: number;
+  /** OWN WORLDS: whose land this is (0 = the home land). */
+  worldId: number;
 }
 
 /** Chunks whose mesh must be rebuilt (a changed cell on a chunk edge also lists the neighbour). */
@@ -134,10 +137,17 @@ export interface RealmDropsView {
 }
 
 export interface RealmGameAPI {
-  /** The realm and the avatar's body (a body at the spawn when the realm was never entered). */
-  getRealm(): Promise<RealmView>;
-  /** Enters the realm: the avatar stands on the spawn (findSpawn on the first entry, then saved). Null while a dungeon or mine run is going. */
-  enterRealm(): Promise<RealmView | null>;
+  /**
+   * The land the player stands on and the avatar's body; outside every land: the home land (a body at the spawn when it was never entered).
+   * `worldId` asks for one land (0 = home) to preload it; an unknown world gives the home land.
+   */
+  getRealm(worldId?: number): Promise<RealmView>;
+  /**
+   * Enters the realm: the avatar stands on the spawn (findSpawn on the first entry, then saved). Null while a dungeon or mine run is going.
+   * OWN WORLDS: `worldId` = the world to stand in (0 or missing = the home land; straight from one to another is fine); null also for an
+   * unknown world or while worlds are switched off. Until leaveRealm every realm call below works on THAT world.
+   */
+  enterRealm(worldId?: number): Promise<RealmView | null>;
   /** Leaves the realm (back to the room the player was in). */
   leaveRealm(): Promise<boolean>;
   /**
@@ -210,6 +220,19 @@ export interface RealmGameAPI {
   realmWildFind(cell: RealmCell): Promise<RealmWildResult>;
   /** WG8: takes one fish back out (of the pond in reach, or adrift fish of a drained one when `adrift`); it returns to the bag. */
   realmUnstock(fish: string, adrift?: boolean): Promise<RealmStockResult>;
+  // ---------- OWN WORLDS (shared/src/worlds.ts; kill switch WORLDS_ENABLED) ----------
+  /** The worlds screen: home, the wild world, the locked ones, what is on offer, what a replaced wild world would give back, the lock. */
+  getWorlds(): Promise<WorldsView>;
+  /**
+   * Finds the offered world: it becomes the wild one (then enterRealm(world.id)). Refused 'replace' while there is a wild world: ask the player
+   * (WorldsView.returns), then call with `replace`: what they put there comes back to the bag. Standing in it? The player is outside every
+   * land afterwards. Never pays anything.
+   */
+  seekWorld(offerId: string, replace?: boolean): Promise<SeekResult>;
+  /** Places the lock from the bag in the wild world the player stands in: it is kept for good. (realmPlace with 'world_lock' does the same.) Ask first: a lock never comes loose. */
+  lockWorld(face: Face): Promise<LockResult>;
+  /** Names a locked world (1 to 16 letters, digits and spaces, word filter). */
+  nameWorld(id: number, name: string): Promise<NameResult>;
   /** Moves the realm's drops on by dtMs (pickups into the bag, life ends banked). */
   realmDropsStep(dtMs: number): Promise<RealmDropsView>;
 }

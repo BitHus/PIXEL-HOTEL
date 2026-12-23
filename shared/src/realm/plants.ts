@@ -4,6 +4,7 @@
 // splice.ts); the ledger reasons are the room ones ('plant', 'splice', 'harvest'), notes "<seed>@realm@x,y,z". Plants do not block walking.
 import { REALM_CROP_CAP, REALM_GEN_PLATE, REALM_LAND_PLANT_CAP, REALM_PLANT_CAP, REALM_PLATE_CROP_CAP, REALM_PLATE_SEED_TREE_CAP } from '../config/realm.ts';
 import { harvestPlant, harvestToState, isRipe, readyInMs, type HarvestRoll } from '../farm.ts';
+import { allWorlds } from './worldState.ts';
 import type { GameState } from '../gameState.ts';
 import { applyChange } from '../ledger.ts';
 import { isSeedId } from '../materials.ts';
@@ -40,6 +41,16 @@ export function realmPlantCounts(plants: Readonly<Record<string, Plant>>): { cro
   return { crops, trees };
 }
 
+/**
+ * OWN WORLDS: the food crops standing on the player's OTHER lands than `state.realm` (the home land and every own world share ONE crop cap, so
+ * more worlds never mean more crop gems).
+ */
+export function otherCropsOf(state: Pick<GameState, 'realm' | 'worlds' | 'lens'>): number {
+  const at = state.lens?.id ?? 0;
+  const lands = [...(state.lens ? [state.lens.home] : []), ...allWorlds(state.worlds).filter((w) => w.id !== at).map((w) => w.realm)];
+  return lands.reduce((n, r) => n + realmPlantCounts(r.plants).crops, 0);
+}
+
 /** FH-C1: ripe and growing plants on the land (Try next and the welcome card point at the land like at the farm room). */
 export function landRipeCounts(plants: Readonly<Record<string, Plant>> | undefined, now: number): { ripe: number; growing: number } {
   let ripe = 0;
@@ -54,13 +65,14 @@ export function landRipeCounts(plants: Readonly<Record<string, Plant>> | undefin
  * refused 'too_many_plants' when the crops are full, any other seed 'too_many_seed_trees' when the trees are; without a seed only a full
  * plate refuses. FV17 OWN CAP FOR CROPS: every other land counts crops (REALM_CROP_CAP) and seed trees (REALM_PLANT_CAP, the old cap for all
  * plants, so nobody loses room) apart, both together at most REALM_LAND_PLANT_CAP; a full land refuses any seed with 'too_many_plants'.
+ * `otherCrops` = crops on the player's other lands (otherCropsOf): they count for REALM_CROP_CAP only.
  */
-export function realmPlantCapProblem(plants: Readonly<Record<string, Plant>>, gen: number, seed: SeedId | null): RealmProblem | null {
+export function realmPlantCapProblem(plants: Readonly<Record<string, Plant>>, gen: number, seed: SeedId | null, otherCrops = 0): RealmProblem | null {
   const n = realmPlantCounts(plants);
   if (gen !== REALM_GEN_PLATE) {
     if (n.crops + n.trees >= REALM_LAND_PLANT_CAP) return 'too_many_plants';
-    if (seed === null) return n.crops >= REALM_CROP_CAP && n.trees >= REALM_PLANT_CAP ? 'too_many_plants' : null;
-    if (isFoodSeed(seed)) return n.crops >= REALM_CROP_CAP ? 'too_many_plants' : null;
+    if (seed === null) return n.crops + otherCrops >= REALM_CROP_CAP && n.trees >= REALM_PLANT_CAP ? 'too_many_plants' : null;
+    if (isFoodSeed(seed)) return n.crops + otherCrops >= REALM_CROP_CAP ? 'too_many_plants' : null;
     return n.trees >= REALM_PLANT_CAP ? 'too_many_seed_trees' : null;
   }
   const cropsFull = n.crops >= REALM_PLATE_CROP_CAP;
@@ -73,7 +85,7 @@ export function realmPlantCapProblem(plants: Readonly<Record<string, Plant>>, ge
 /**
  * Why `seed` cannot be planted on `host` now (null = it can). Without a seed only the host is judged. `body` null = no reach check.
  */
-export function realmPlantProblem(realm: Pick<RealmState, 'plants'>, g: RealmGrid, host: RealmCell, seed: SeedId | null, body: RealmBody | null, bonus = 0): RealmProblem | null {
+export function realmPlantProblem(realm: Pick<RealmState, 'plants'>, g: RealmGrid, host: RealmCell, seed: SeedId | null, body: RealmBody | null, bonus = 0, otherCrops = 0): RealmProblem | null {
   if (!inside(g, host.x, host.y, host.z)) return 'outside';
   if (host.y + 1 >= g.h) return 'too_high';
   // LAND PLATE S4: nothing grows inside the tavern front's footprint (the plate there is open ground; older lands unchanged)
@@ -87,7 +99,7 @@ export function realmPlantProblem(realm: Pick<RealmState, 'plants'>, g: RealmGri
   if (realmNoTop(kind)) return 'stairs'; // a roof slope, a half slab or a post (S4) has no flat top either (like place.ts)
   if (realm.plants[realmKey(host)] || getCell(g, host.x, host.y + 1, host.z) !== R_AIR) return 'taken';
   if (seed !== null && isFoodSeed(seed) && !realmSoilHost(kind)) return 'needs_soil';
-  const capped = realmPlantCapProblem(realm.plants, g.gen, seed);
+  const capped = realmPlantCapProblem(realm.plants, g.gen, seed, otherCrops);
   if (capped) return capped;
   if (body && !inRealmReach(feetCell(body), host, bonus)) return 'reach';
   return null;
@@ -100,7 +112,7 @@ export function plantRealmSeed(state: GameState, g: RealmGrid, host: RealmCell, 
   if (!isSeedId(seed)) return { ok: false, problem: 'unknown' };
   if (isSaplingId(seed)) return plantRealmTree(state, g, host, seed, at, body); // WG1: a sapling grows a tree entity, never a block plant
   if ((state.player.materials[seed] ?? 0) < 1) return { ok: false, problem: 'empty' };
-  const problem = realmPlantProblem(state.realm, g, host, seed, body, realmReachBonus(state.player));
+  const problem = realmPlantProblem(state.realm, g, host, seed, body, realmReachBonus(state.player), otherCropsOf(state));
   if (problem) return { ok: false, problem };
   if (realmTreeAt(state.realm, g, host, at) || realmTreeTrunkAt(state.realm, g, above(host), at)) return { ok: false, problem: 'tree' };
   const key = realmKey(host);
