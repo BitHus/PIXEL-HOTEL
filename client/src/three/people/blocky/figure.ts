@@ -66,11 +66,11 @@ export function buildBlocky(f: BlockyBuilder, L: Look): void {
   // (saves, roles, guests) but draw nothing; a hat sits on the bare head.
   const hat = L.hat ? HATS[L.hat] : undefined;
   if (hat && L.hat) {
-    const [a, b] = fixedColors(L.hat, hat.fallback);
-    hat.build(f, a, b);
+    const [a, b, c] = L.hatDye ?? fixedColors(L.hat, hat.fallback);
+    hat.build(f, a, b, c);
   }
   if (L.outer && OUTER[L.outer]) {
-    const [a, b] = fixedColors(L.outer, ['walnut', 'gold']);
+    const [a, b] = L.outerDye ?? fixedColors(L.outer, ['walnut', 'gold']);
     OUTER[L.outer]!(f, a, b);
   } else if (L.apron) buildWaistApron(f);
   // EI-R2: back, hand and face pieces and the set extra (people/blocky/slots.ts).

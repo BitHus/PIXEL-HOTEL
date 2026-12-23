@@ -4,18 +4,19 @@
 // rule (owner: "orange hair on tan skin", "white hair on a cream top"): hair vs skin, top vs hair, top vs skin and legs vs top
 // must differ by a minimum OKLab distance, else the next colour of the same list is taken. Pure and seeded by the LOOK itself
 // (not the guest id), so a regular (guestLook(lookSeed)) always looks the same. The player's own look never comes here.
-import { getClothing, LOOK_COLORS, PALETTE, PALETTE_NAMES, type AvatarLook, type PaletteName } from '@pixel-hotel/shared';
-import { lookOf, type Look } from './look3d.ts';
+import { LOOK_COLORS, PALETTE, PALETTE_NAMES, seasonAt, seasonForceFrom, type AvatarLook, type PaletteName } from '@pixel-hotel/shared';
+import { pageSearch } from '../../api/pageQuery.ts';
+import { lookOf, type Dye, type Look } from './look3d.ts';
 
 /** Townsfolk wardrobe (clothing.json ids). Weighted by repetition: everyday pieces come up more often.
  *  EI-A1 (owner 7 Dec "rare things must LOOK rare"): NO ultra rare or legendary piece here (the wayfarer cloak and the
  *  flower crown left; guestDress3d.test checks every rank), so what a guest wears never makes a pack piece look common. */
 export const GUEST_WARDROBE = {
   hair: ['short', 'long', 'ponytail', 'buzz', 'braids', 'bob', 'curly', 'mohawk', 'spiky', 'top_knot', 'crown_braid', 'pigtails', 'bowl', 'bowl', 'fluffy', 'side_swept'],
-  top: ['tunic', 'tunic', 'jerkin', 'jerkin', 'vest', 'long_sleeve', 't_shirt', 'hoodie', 'long_sleeve', 'smock', 'smock', 'striped_shirt', 'kirtle'],
-  bottoms: ['trousers', 'trousers', 'breeches', 'skirt', 'kilt', 'baggy', 'shorts', 'overalls', 'patched'],
-  hat: ['straw_hat', 'straw_hat', 'wool_cap', 'wool_cap', 'feather_cap', 'fisher_hat', 'straw_hat', 'feather_cap', 'hood_coif', 'fisher_hat'],
-  outer: ['belt', 'belt', 'cloak'],
+  top: ['tunic', 'tunic', 'jerkin', 'vest', 'long_sleeve', 't_shirt', 'hoodie', 'smock', 'striped_shirt', 'kirtle', 'doublet', 'patch_coat', 'poncho'],
+  bottoms: ['trousers', 'trousers', 'trousers', 'breeches', 'skirt', 'skirt', 'bell_skirt', 'baggy', 'shorts', 'overalls', 'patched'],
+  hat: ['straw_hat', 'straw_hat', 'wool_cap', 'feather_cap', 'fisher_hat', 'hood_coif', 'peddler_hat', 'sailor_cap', 'plumed_beret'],
+  outer: ['belt', 'belt', 'cloak', 'rope_sash', 'coin_purse'],
 } as const;
 /** About one guest in three wears a hat, one in six an outer piece. */
 export const GUEST3D_HAT_CHANCE = 0.34;
@@ -59,11 +60,8 @@ function pickApart(list: readonly number[], from: number, avoid: [PaletteName, n
 /** Colours fixed against clashes (palette indices, the AvatarLook way). */
 export function unclash(look: AvatarLook): AvatarLook {
   const skin = nameOf(look.skin);
-  // A hood that hides the hair (hood_coif) frames the face: the top must not melt into it (critic r3: green hood on a green top).
-  const hood = look.hat ? (getClothing(look.hat) as { hides?: string; icon?: { colors?: string[] } } | undefined) : undefined;
-  const hoodCol = hood?.hides === 'all' ? (hood.icon?.colors?.[0] as PaletteName | undefined) : undefined;
   const hair = pickApart(LOOK_COLORS.hair, look.hair, [[skin, CLASH.hairSkin]]);
-  const shirt = pickApart(LOOK_COLORS.top, look.shirt, [[nameOf(hair), CLASH.topHair], [skin, CLASH.topSkin], ...(hoodCol ? [[hoodCol, CLASH.topHair] as [PaletteName, number]] : [])]);
+  const shirt = pickApart(LOOK_COLORS.top, look.shirt, [[nameOf(hair), CLASH.topHair], [skin, CLASH.topSkin]]);
   const legs = pickApart(LOOK_COLORS.bottoms, look.legs, [[nameOf(shirt), CLASH.legsTop]]);
   return { ...look, hair, shirt, legs };
 }
@@ -87,17 +85,21 @@ function rngOf(seed: number): () => number {
   };
 }
 
-/** MIDWINTER LIGHTS: the warm clothes some guests come in while the season is on (existing clothing ids; no scarf layer exists yet). */
+/** MIDWINTER LIGHTS: the warm clothes some guests come in while the season is on (existing clothing ids). */
 export const WINTER_WARDROBE = {
-  top: ['long_sleeve', 'hoodie', 'kirtle', 'jerkin'],
-  hat: ['wool_cap', 'wool_cap', 'hood_coif'],
-  outer: ['cloak', 'belt'],
+  // Light pieces on purpose: hat + scarf come on top, and the town's zoomed-out phone window has a triangle cap (squareTris.test.ts).
+  top: ['long_sleeve', 'long_sleeve', 'vest', 'hoodie', 'kirtle', 'poncho', 'smock', 'doublet', 'tunic'],
+  bottoms: ['trousers', 'trousers', 'trousers', 'skirt', 'skirt', 'patched'],
+  hat: ['wool_cap', 'wool_cap', 'woodsman_cap', 'peddler_hat', 'hood_coif', 'feather_cap', 'plumed_beret'],
+  outer: ['long_scarf', 'long_scarf', 'long_scarf', 'cloak', 'belt'],
 } as const;
-/** In the season about this share of guests wears winter clothes (hat + a warm top, often a cloak). */
-export const WINTER_GUEST_SHARE = 0.4;
+/** In the season about this share of guests wears winter clothes (hat, warm top and long bottoms, mostly a scarf or a cloak). */
+export const WINTER_GUEST_SHARE = 0.7;
+/** True while the season look is on (the same dates and ?season= word as the town's snow). */
+export const guestWinter = (nowMs = Date.now()): boolean => seasonAt(nowMs, seasonForceFrom(pageSearch())) !== null;
 
 /** The dressed game look of a guest (still an AvatarLook: palette indices + clothing ids). `winter` (season on) dresses a share of them warmly; off = the normal look, same random draws. */
-export function dressGuest(look: AvatarLook, winter = false): AvatarLook {
+export function dressGuest(look: AvatarLook, winter = false, share = WINTER_GUEST_SHARE): AvatarLook {
   const r = rngOf(lookHash(look));
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)]!;
   const out: AvatarLook = {
@@ -112,8 +114,9 @@ export function dressGuest(look: AvatarLook, winter = false): AvatarLook {
   // A cloak over a wayfarer cloak doubles up: only a belt then.
   if (r() < GUEST3D_OUTER_CHANCE) out.outer = out.top === 'wayfarer_cloak' ? 'belt' : pick(GUEST_WARDROBE.outer);
   // Drawn after every normal pick, so switching the season on or off never changes the rest of a guest's look.
-  if (winter && r() < WINTER_GUEST_SHARE) {
+  if (winter && r() < share) {
     out.top = pick(WINTER_WARDROBE.top);
+    out.bottoms = pick(WINTER_WARDROBE.bottoms);
     out.hat = pick(WINTER_WARDROBE.hat);
     out.outer = out.top === 'wayfarer_cloak' ? 'belt' : pick(WINTER_WARDROBE.outer);
   }
@@ -122,6 +125,50 @@ export function dressGuest(look: AvatarLook, winter = false): AvatarLook {
 
 /** The 3D look of a guest (HOOK: tavern/guests3d.ts uses this instead of lookOf(g.look)). */
 export function guestLook3d(look: AvatarLook, winter = false): Look {
-  return lookOf(dressGuest(look, winter));
+  return dyed(dressGuest(look, winter), look);
+}
+
+// VISITORS 23 DEC (blind playtest: "they all wear the same red hat"): a hat or outer piece has ONE fixed colour pair (its icon), so every
+// wool cap was crimson. The crowd's pieces are dyed: same models, colours from the palette. The ORIGINAL colours are not in these lists:
+// they belong to the player's own pieces and to the named regulars (Hob Wicket's red wool cap), who so stand out in the crowd.
+export const HAT_DYES: Readonly<Record<string, readonly Dye[]>> = {
+  straw_hat: [['tan', 'sand', 'navy'], ['sand', 'cream', 'forest'], ['oak', 'tan', 'cream'], ['sand', 'cream', 'plum'], ['walnut', 'oak', 'gold']],
+  wool_cap: [['navy', 'silver'], ['forest', 'cream'], ['gold', 'cream'], ['plum', 'rose'], ['slate', 'white'], ['cream', 'oak'], ['sky', 'white'], ['pine', 'orange']],
+  feather_cap: [['navy', 'sky', 'white'], ['walnut', 'oak', 'sky'], ['plum', 'orchid', 'butter'], ['slate', 'silver', 'lime'], ['oak', 'sand', 'forest']],
+  fisher_hat: [['oak', 'cream'], ['forest', 'butter'], ['slate', 'orange'], ['cream', 'navy']],
+  hood_coif: [['navy', 'night'], ['plum', 'night'], ['walnut', 'outline'], ['slate', 'dusk'], ['oak', 'walnut'], ['cream', 'sand']],
+  woodsman_cap: [['forest', 'cream'], ['navy', 'silver'], ['walnut', 'sand'], ['plum', 'cream'], ['slate', 'white'], ['gold', 'walnut']],
+  peddler_hat: [['walnut', 'gold'], ['slate', 'silver'], ['forest', 'sand'], ['plum', 'cream']],
+  sailor_cap: [['cream', 'forest'], ['silver', 'plum'], ['white', 'walnut']],
+  plumed_beret: [['navy', 'gold'], ['forest', 'gold'], ['orchid', 'gold']],
+  tavern_keeper_hat: [['dusk', 'silver'], ['forest', 'gold'], ['oak', 'cream']],
+};
+export const OUTER_DYES: Readonly<Record<string, readonly Dye[]>> = {
+  long_scarf: [['navy', 'white'], ['forest', 'butter'], ['gold', 'rust'], ['plum', 'cream'], ['sky', 'white'], ['cream', 'walnut'], ['orange', 'cream']],
+  cloak: [['navy', 'night'], ['walnut', 'outline'], ['plum', 'night'], ['slate', 'dusk'], ['oak', 'walnut']],
+};
+/** The main dye stands at least this far from the skin, the top and the other dyed piece. */
+export const DYE_APART = 0.1;
+
+function pickDye(list: readonly Dye[] | undefined, roll: number, avoid: readonly PaletteName[]): Dye | undefined {
+  if (!list) return undefined;
+  const from = Math.floor(roll * list.length);
+  const turn = list.map((_, k) => list[(from + k) % list.length]!);
+  return turn.find((d) => avoid.every((c) => colourDistance(d[0], c) >= DYE_APART)) ?? turn[0];
+}
+
+/** The 3D look of a dressed NPC with its hat and outer piece dyed. `who` (the undressed look) seeds the dye: always the same for one person.
+ *  `others` = who stands near by plan (a talking pair, the day's walkers): a hat colour none of them wears goes first. */
+export function dyed(dress: AvatarLook, who: AvatarLook, others: readonly Look[] = []): Look {
+  const out = lookOf(dress);
+  const r = rngOf(lookHash(who) ^ 0x51ab0de5);
+  const list = HAT_DYES[out.hat ?? ''] ?? [];
+  const fresh = list.filter((d) => !others.some((o) => o.hatDye?.[0] === d[0]));
+  const unlike = list.filter((d) => !others.some((o) => o.hat === out.hat && o.hatDye?.[0] === d[0]));
+  const hat = pickDye([fresh, unlike, list].find((l) => l.length), r(), [out.skin[1], out.topColor[1]]);
+  const outer = pickDye(OUTER_DYES[out.outer ?? ''], r(), [out.topColor[1], ...(hat ? [hat[0]] : [])]);
+  if (hat) out.hatDye = hat;
+  if (outer) out.outerDye = outer;
+  return out;
 }
 

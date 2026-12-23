@@ -7,6 +7,7 @@ import { hex } from '../kit.ts';
 import { Character, type Gesture, type Look } from '../character.ts';
 import { lookOf, ramp4 } from './look3d.ts';
 import { guestLook3d } from './guestDress3d.ts';
+import { townLook3d } from '../square/townDress3d.ts';
 import { ROLES, roleLook } from './roles3d.ts';
 import { furnitureModel } from '../models.ts';
 import { itemModel, trayModel } from '../room/itemModel.ts';
@@ -157,6 +158,11 @@ for (const [key, dress] of [['guests', (n: number) => lookOf(guestLook(n))], ['g
   if (!rowsWanted.includes(key)) continue;
   for (const half of [0, 10]) addRow(Array.from({ length: 10 }, (_, i) => ({ name: `guest ${half + i + 1}`, look: dress(half + i + 1) })));
 }
+// VISITORS 23 DEC: 20 townsfolk of a Midwinter day (seeds of the square's folk), two rows of ten.
+if (rowsWanted.includes('visitors')) for (const half of [0, 10]) addRow(Array.from({ length: 10 }, (_, i) => {
+  const seed = 1000 + (half + i) * 37;
+  return { name: `${seed}`, look: townLook3d(guestLook(seed), seed, params.get('winter') !== '0') };
+}));
 // CLOTHING AUDIT r1: ?rows=audit&slot=top|bottoms|hair|hat|outer&per=4 = every piece of a slot as front / side / back
 // (three figures per piece, the label under the front one), `per` pieces per row. &from=N&n=M = a slice of the slot.
 if (rowsWanted.includes('audit')) {

@@ -10,7 +10,8 @@ import { flatPoly, oval, prism } from './shapes.ts';
 
 type F = BlockyBuilder;
 export interface HatDef {
-  build: (f: F, a: PaletteName, b: PaletteName) => void;
+  /** `accent` (a dyed NPC hat only, look3d Dye): the straw hat's band, the cap's feather. */
+  build: (f: F, a: PaletteName, b: PaletteName, accent?: PaletteName) => void;
   hides: 'front' | 'all';
   fallback: [PaletteName, PaletteName];
   /** r3: head bone y of the hat's lower edge (the hair tucks under it). Default: just over the hat seat. */
@@ -68,11 +69,11 @@ function feather(f: F, c: PaletteName, quill: PaletteName, x: number, y: number,
 }
 
 export const HATS: Record<string, HatDef> = {
-  straw_hat: { hides: 'front', fallback: ['tan', 'sand'], build: (f, a, b) => {
+  straw_hat: { hides: 'front', fallback: ['tan', 'sand'], build: (f, a, b, accent = 'crimson') => {
     const y = seat(f) + 0.035;
     brim(f, a, 0.15);
     slab(f, b, -0.022, y, y + 0.21, { top: 0.1, taperTop: 0.86 }, -0.015);
-    slab(f, 'crimson', -0.008, y + 0.025, y + 0.082, { taperTop: 0.965 }, -0.015);
+    slab(f, accent, -0.008, y + 0.025, y + 0.082, { taperTop: 0.965 }, -0.015);
   } },
   wool_cap: { hides: 'front', fallback: ['crimson', 'clay'], build: (f, a, b) => {
     const y = seat(f) + 0.012;
@@ -86,13 +87,13 @@ export const HATS: Record<string, HatDef> = {
     slab(f, a, 0.052, y + 0.11, y + 0.3, { r: 0.2, top: 0.11, bot: 0.075, s: 2, rz: -0.07 }, -0.015);
     f.ball('head', 0.12, a, 0.1, y + 0.29, -0.04, 1.15, 0.75, 1.1, 2);
   } },
-  feather_cap: { hides: 'front', fallback: ['forest', 'green'], build: (f, a, b) => {
+  feather_cap: { hides: 'front', fallback: ['forest', 'green'], build: (f, a, b, accent) => {
     const { hd, hw } = dims(f);
     const y = seat(f) + 0.015;
     slab(f, a, 0.018, y, y + 0.18, { r: 0.16, top: 0.1, bot: 0.024, s: 2, taperTop: 0.72, rx: -0.08 }, -0.01);
     slab(f, b, 0.036, y, y + 0.056, {}, -0.01);
     f.box('head', hw * 1.25, 0.036, 0.15, a, 0, y + 0.032, hd + 0.075, { r: 0.018, s: 2, rx: 0.1 });
-    feather(f, 'red', 'crimson', -hw - 0.045, y + 0.2, -0.05, 0.5);
+    feather(f, accent ?? 'red', accent ?? 'crimson', -hw - 0.045, y + 0.2, -0.05, 0.5);
     f.ball('head', 0.034, 'gold', -hw - 0.04, y + 0.045, 0.02, 0.8, 1, 1, 1, { kind: 'metal' });
   } },
   // EI-A2: the hidden back panel and the cowl one segment, the thin face rims plain (budget room for the new slots, same look).
