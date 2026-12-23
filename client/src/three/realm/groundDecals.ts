@@ -1,7 +1,7 @@
 // GROUND DECALS (ST3-4, docs/RESEARCH-STYLE-3DEC.md): the PURE part. A few tiny flat things on the top faces of the land (tufts and flower
 // specks on grass, pebbles on dirt, sand and stone) so a big green or grey field is not one flat colour. Placement is a hash of (seed, x, z)
 // only: it never moves, never reads a clock or Math.random, and the same land always gets the same decals. No decal on paths, tilled soil,
-// placed blocks, stairs, under a plant, on or next to a plot (tavern, shaft house, pond, the doorstep) or where something lies above the
+// placed blocks, stairs, under a plant, on or next to a plot (tavern, way down, pond, the doorstep) or where something lies above the
 // surface. groundDecals3d.ts turns the list into one merged mesh per chunk. The terrain's own per-block tone jitter is
 // blocks/heightReads.ts toneJitter (already in the chunk vertex colours); decals add a per-decal tone on top of that.
 import { getCell, R_AIR, REALM_CHUNK, tavernPlot, topSolid, type RealmGrid } from '@pixel-hotel/shared';

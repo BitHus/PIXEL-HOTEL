@@ -1,5 +1,5 @@
 // LW5 ARRIVAL, the PURE part (docs/PLAN-LIVELY-WORLDS-4DEC.md LW5; carries ROADMAP I2a arrival line): the once-only camera glide from
-// the far landmark to the doorstep (or a still wide shot under reduced motion), the birds that lift off the tavern roof, the 3-arm
+// the far landmark to the doorstep (or a still wide shot under reduced motion), the birds that lift off the garden fence, the 3-arm
 // signpost by the door that names landmarks by direction, and the FIRST-DAY GUIDE GLINT (a placeholder: the finds rule in shared/ does
 // not yet force a find near the door, so a glint within FIRST_FIND_R of the door points the way to the nearest real find). Device memory
 // only (localStorage, never the save). No THREE here: plain numbers, tested in realmArrivalPlan.test.ts. Draw side: realmArrival3d.ts.
@@ -17,9 +17,9 @@ export const ARRIVAL = {
   fallbackFar: 24,
   /** A landmark further than this is not the glide's start (the view would cross the whole sea). */
   farMax: 60,
-  /** Birds on the roof ridge. */
+  /** Birds on the garden fence. */
   birds: 5,
-  /** A bird's flight from the ridge until it is gone (ms). */
+  /** A bird's flight from the fence until it is gone (ms). */
   birdFlyMs: 3200,
   /** Signpost arms (at most) and the most characters on one arm. */
   arms: 3,
@@ -177,32 +177,32 @@ export function guideGlint(door: Pt3, finds: readonly { id: string; x: number; z
 }
 
 /**
- * F7a: WHERE the arrival plays. With a tavern front (ONE WORLD, ?world=one) = its doorstep, its side and its roof ridge (the birds' perch).
- * Without one (the default Worlds mode, ?life=1 alone) = the cell the avatar arrives on, facing south, no roof (so no birds). null = nothing.
+ * F7a: WHERE the arrival plays. With a garden gate = its doorstep, its side and its fence (the birds' perch).
+ * Without one (the default Worlds mode, ?life=1 alone) = the cell the avatar arrives on, facing south, no perch (so no birds). null = nothing.
  */
 export interface ArrivalSpot {
   doorstep: Pt3;
   side: 'south' | 'north';
-  /** The roof ridge (height, z) the birds sit on; null = no roof here, no birds. */
-  roof: { y: number; z: number } | null;
+  /** The fence (height, z) the birds sit on; null = no fence here, no birds. */
+  perch: { y: number; z: number } | null;
 }
 
-/** The ridge sits this high over the front's base (tavernFront3d.ts RIDGE 5.1 + the ridge board). */
-export const ARRIVAL_RIDGE_Y = 5.3;
+/** The birds sit this high over the gate's ground (gardenGate3d.ts FENCE_TOP and a bird's half height). */
+export const ARRIVAL_PERCH_Y = 0.8;
+/** Where along the fence, from the gate's middle (cells): two on one side, three on the other, none over the open gate. */
+const PERCH_X = [-2.2, -1.3, 1.1, 1.75, 2.3];
 
 export function arrivalSpot(
-  plan: { doorstep: Pt3; side: 'south' | 'north'; baseY: number; plot: { z0: number; d: number } } | null,
+  plan: { doorstep: Pt3; side: 'south' | 'north'; door: Pt3 } | null,
   stand: Pt3 | null,
 ): ArrivalSpot | null {
-  if (plan) return { doorstep: { ...plan.doorstep }, side: plan.side, roof: { y: plan.baseY + ARRIVAL_RIDGE_Y, z: plan.plot.z0 + plan.plot.d / 2 } };
-  return stand ? { doorstep: { ...stand }, side: 'south', roof: null } : null;
+  if (plan) return { doorstep: { ...plan.doorstep }, side: plan.side, perch: { y: plan.door.y + ARRIVAL_PERCH_Y, z: plan.door.z + 0.5 } };
+  return stand ? { doorstep: { ...stand }, side: 'south', perch: null } : null;
 }
 
-/** The birds' perches along the roof ridge (x spread over the front's width, centred on the door column). */
-export function birdPerches(door: Pt3, ridgeY: number, ridgeZ: number, n: number = ARRIVAL.birds): Pt3[] {
-  const out: Pt3[] = [];
-  for (let i = 0; i < n; i++) out.push({ x: door.x + 0.5 + (i - (n - 1) / 2) * 0.9 + (i % 2 ? 0.15 : -0.1), y: ridgeY, z: ridgeZ });
-  return out;
+/** The birds' perches along the garden fence. */
+export function birdPerches(door: Pt3, y: number, z: number): Pt3[] {
+  return PERCH_X.map((dx) => ({ x: door.x + 0.5 + dx, y, z }));
 }
 
 export interface BirdPose extends Pt3 {
@@ -225,7 +225,7 @@ export function birdPose(ms: number, i: number, perch: Pt3, awayZ: 1 | -1, still
   const s = t / 1000;
   const fan = (i - (ARRIVAL.birds - 1) / 2) * 0.35; // spread out like a startled flock
   const dirX = Math.sin(fan);
-  const dirZ = -awayZ * Math.cos(fan); // away from the doorstep, over the roof
+  const dirZ = -awayZ * Math.cos(fan); // away from the doorstep, over the gate
   const run = 2.2 * s + 1.4 * s * s; // speeds up
   return {
     x: perch.x + dirX * run,

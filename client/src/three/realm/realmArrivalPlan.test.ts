@@ -1,8 +1,14 @@
 // LW5 ARRIVAL plan: the glide, the still shot, the signpost arms and spot, the first-day guide glint, the birds, the device memory.
 import { describe, expect, it } from 'vitest';
-import { dailyFinds, decodeRealm, getCell, newRealm, R_AIR, realmLandmarks } from '@pixel-hotel/shared';
-import { ARRIVAL, ARRIVAL_RIDGE_Y, arrivalSpot, birdPerches, birdPose, glideFrom, glidePose, guideGlint, punchEdge, readArrival, SIGN_HUD_RIGHT, signArms, signCardX, signSpot, writeArrival } from './realmArrivalPlan.ts';
-import { frontPlan, groundY } from './tavernFrontPlan.ts';
+import { dailyFinds, decodeRealm, getCell, newRealm, R_AIR, type RealmGrid, realmLandmarks, tavernPlot } from '@pixel-hotel/shared';
+import { ARRIVAL, ARRIVAL_PERCH_Y, arrivalSpot, birdPerches, birdPose, glideFrom, glidePose, guideGlint, punchEdge, readArrival, SIGN_HUD_RIGHT, signArms, signCardX, signSpot, writeArrival } from './realmArrivalPlan.ts';
+import { gatePlan, groundY } from './gardenGatePlan.ts';
+
+/** A gen 2 land has no gate: its doorstep, which faces south. */
+const doorstepOf = (g: RealmGrid): { x: number; y: number; z: number } => {
+  const { x, z } = tavernPlot(g).door;
+  return { x, y: groundY(g, x, z), z };
+};
 
 const SEEDS = [1, 7, 42, 4242, 90001];
 const from = { x: 40, y: 8, z: 10 };
@@ -45,8 +51,7 @@ describe('LW5 arrival shot', () => {
   it('starts at the farthest landmark within reach, else straight out from the front', () => {
     for (const seed of SEEDS) {
       const g = decodeRealm(newRealm(seed, undefined, 2));
-      const plan = frontPlan(g);
-      const door = { ...plan.doorstep };
+      const door = doorstepOf(g);
       const marks = realmLandmarks(g.gen, g.seed);
       const f = glideFrom(marks, door, 1);
       const d = Math.hypot(f.x - door.x, f.z - door.z);
@@ -62,12 +67,11 @@ describe('LW5 signpost', () => {
   it('stands beside the doorstep on open ground and names up to 3 landmarks by direction (<= 40 characters)', () => {
     for (const seed of SEEDS) {
       const g = decodeRealm(newRealm(seed, undefined, 2));
-      const plan = frontPlan(g);
-      const away = plan.side === 'south' ? 1 : -1;
-      const at = signSpot(plan.doorstep, away, (x, z) => groundY(g, x, z), (x, y, z) => getCell(g, x, y, z) === R_AIR);
+      const door = doorstepOf(g);
+      const at = signSpot(door, 1, (x, z) => groundY(g, x, z), (x, y, z) => getCell(g, x, y, z) === R_AIR);
       expect(at, `seed ${seed}`).not.toBeNull();
-      expect(cheb(at!, plan.doorstep)).toBeLessThanOrEqual(3);
-      expect(at!.x).not.toBe(plan.doorstep.x); // never on the door's own column (the road)
+      expect(cheb(at!, door)).toBeLessThanOrEqual(3);
+      expect(at!.x).not.toBe(door.x); // never on the door's own column (the road)
       const arms = signArms(realmLandmarks(g.gen, g.seed), at!);
       expect(arms.length).toBeGreaterThan(0);
       expect(arms.length).toBeLessThanOrEqual(ARRIVAL.arms);
@@ -118,7 +122,7 @@ describe('LW5 first find near the door (guide glint)', () => {
   it('on real islands, every day of a cycle: either a find within 10 of the door or a glint within 10', () => {
     for (const seed of SEEDS) {
       const g = decodeRealm(newRealm(seed, undefined, 2));
-      const door = { ...frontPlan(g).doorstep };
+      const door = doorstepOf(g);
       for (let day = 20_000; day < 20_008; day++) {
         const finds = dailyFinds(2, seed, day).map((f) => ({ id: f.id, x: f.x, z: f.z }));
         if (finds.length === 0) continue;
@@ -135,15 +139,18 @@ describe('LW5 first find near the door (guide glint)', () => {
 
 describe('LW5 birds', () => {
   const perches = birdPerches({ x: 20, y: 5, z: 20 }, 10.3, 16);
-  it('perch on the ridge, lift off one after another, fly up and away, then are gone', () => {
+  it('perch on the fence, none in the open gate, lift off one after another, fly up and away, then are gone', () => {
     expect(perches).toHaveLength(ARRIVAL.birds);
-    for (const p of perches) expect(p.y).toBe(10.3);
+    for (const p of perches) {
+      expect(p.y).toBe(10.3);
+      expect(Math.abs(p.x - 20.5)).toBeGreaterThan(0.9);
+    }
     const p0 = perches[0]!;
     expect(birdPose(-1, 0, p0, 1, false)).toMatchObject({ ...p0, shown: true, flap: 0 });
     expect(birdPose(100, 2, perches[2]!, 1, false)).toMatchObject({ ...perches[2]!, shown: true }); // bird 2 waits 280 ms
     const mid = birdPose(1500, 0, p0, 1, false);
     expect(mid.y).toBeGreaterThan(p0.y + 1);
-    expect(mid.z).toBeLessThan(p0.z); // away from a south-facing doorstep = north, over the roof
+    expect(mid.z).toBeLessThan(p0.z); // away from a south-facing doorstep = north, over the gate
     expect(birdPose(ARRIVAL.birdFlyMs + 1, 0, p0, 1, false).shown).toBe(false);
   });
 
@@ -162,15 +169,15 @@ describe('LW5 device memory', () => {
 });
 
 describe('F7a arrival spot', () => {
-  it('uses the tavern front (one world): its doorstep, side and roof ridge', () => {
-    const plan = frontPlan(decodeRealm(newRealm(42, undefined, 2)));
+  it('uses the garden gate: its doorstep, side and fence', () => {
+    const plan = gatePlan(decodeRealm(newRealm(42)))!;
     const s = arrivalSpot(plan, { x: 1, y: 2, z: 3 });
     expect(s?.doorstep).toEqual(plan.doorstep);
     expect(s?.side).toBe(plan.side);
-    expect(s?.roof).toEqual({ y: plan.baseY + ARRIVAL_RIDGE_Y, z: plan.plot.z0 + plan.plot.d / 2 });
+    expect(s?.perch).toEqual({ y: plan.door.y + ARRIVAL_PERCH_Y, z: plan.door.z + 0.5 });
   });
-  it('plays at the arrival cell without a front (Worlds mode, ?life=1 alone): no roof, no birds', () => {
-    expect(arrivalSpot(null, { x: 5, y: 7, z: 9 })).toEqual({ doorstep: { x: 5, y: 7, z: 9 }, side: 'south', roof: null });
+  it('plays at the arrival cell without a gate (a new land): no fence, no birds', () => {
+    expect(arrivalSpot(null, { x: 5, y: 7, z: 9 })).toEqual({ doorstep: { x: 5, y: 7, z: 9 }, side: 'south', perch: null });
     expect(arrivalSpot(null, null)).toBeNull();
   });
 });

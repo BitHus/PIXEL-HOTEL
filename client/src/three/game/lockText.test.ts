@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { RENOWN_BASE, STAGE_LADDER } from '@pixel-hotel/shared';
-import { levelLock, lockPart, renownLock, stageLock } from './lockText.ts';
+import { MINE_UNLOCK_LEVEL, RENOWN_BASE, STAGE_LADDER } from '@pixel-hotel/shared';
+import { levelLock, lockPart, mineLockText, renownLock, stageLock } from './lockText.ts';
 import { setStageView, stageLockLine } from './stageStore.ts';
 
 describe('lock words', () => {
@@ -33,5 +33,12 @@ describe('stageLockLine', () => {
     expect(stageLockLine('land')).toBeNull();
     setStageView({ ...view, staged: false }, { renown: 0, level: 1 });
     expect(stageLockLine('castle')).toBeNull();
+  });
+});
+
+describe('mine lock line', () => {
+  it('says how far you are, and nothing once the mine is open', () => {
+    expect(mineLockText(MINE_UNLOCK_LEVEL - 1)).toBe(`Level ${MINE_UNLOCK_LEVEL - 1} of ${MINE_UNLOCK_LEVEL}. Serve guests to level up.`);
+    expect(mineLockText(MINE_UNLOCK_LEVEL)).toBeNull();
   });
 });

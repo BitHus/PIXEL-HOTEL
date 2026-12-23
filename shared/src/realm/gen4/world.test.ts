@@ -8,7 +8,7 @@ import { starterSeeds } from '../../balance.ts';
 import { chunksOf, decodeRealm, encodeChunk, newRealmTerrain, startSizeOf } from '../codec.ts';
 import { dailyFinds } from '../dailyFinds.ts';
 import { forageSpots } from '../forage.ts';
-import { frontWallCells } from '../frontWall.ts';
+import { gardenGateColumn, shaftEntrance } from '../landEntrance.ts';
 import { realmPiecesStanding } from '../gen2/land.ts';
 import { cell2 } from '../gen2/world.ts';
 import { needsGraniteVeins } from '../granite.ts';
@@ -213,7 +213,8 @@ describe('gen 4: the wild worlds', { timeout: 240_000 }, () => {
       expect(realmTrees(newRealm(s, undefined, 4), g, 0).length).toBe(w.trees.length);
       expect(w.trees.length).toBeGreaterThan(2);
       expect(realmPiecesStanding(g), k).toEqual(w.pieces);
-      expect(frontWallCells(g).size, k).toBe(0);
+      expect(gardenGateColumn(g), k).toBeNull();
+      expect(shaftEntrance(g), k).toBeNull();
       expect(topSolid(g, w.door.x, w.door.z)).toBe(w.top[w.door.z * w.w + w.door.x]);
       expect(regionAt(g, w.door.x, w.door.z)).toBe(w.regions[0]!.theme);
     }

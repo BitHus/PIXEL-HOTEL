@@ -1,5 +1,10 @@
 # OWNER-BESLISSINGEN (30 nov 2026, 1 lijst, kort antwoord)
 
+## 23 december (eigenaar, in de chat): geen huisjes op je land
+- Eigenaar: "ik wil geen huisjes op your land". Op je land staat alleen wat de speler zelf bouwt, plus de natuur.
+- Keuze van de manager bij de uitwerking: het schachthuisje wordt een open mijnmond in de grond (lage rand, ladder, lantaarntje) en een stenen trap omlaag voor de crypt. De herberggevel op oudere landen wordt een laag tuinhek. Geen muren, geen dak.
+- Blijft: elke weg naar binnen en terug, de beschermde stukken grond, alles wat de speler bouwde. Geen SAVE-stap.
+
 ## Aanvulling 22 december, later (manager)
 - Herberglus: halen (loot, boeren, vissen, mijnen, vechten), koken op meerdere fornuizen, brouwen, rijpen in de kelder, buffet bij de bar bijvullen, eruit halen op max of eerder, verkopen aan gasten.
 - Start: 1 of 2 tafels, weinig klanten. Alles verdienen, kopen, craften of upgraden. Ver genoeg = personeel inhuren, dan niet meer zelf barman/bediening.

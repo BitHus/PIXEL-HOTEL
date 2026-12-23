@@ -21,7 +21,7 @@ import { realmTreeTrunkAt } from './trees.ts';
 import { bodyCells, type RealmBody } from './walk.ts';
 
 export type RealmProblem =
-  | 'protected' // inside the tavern, shaft house or pond plot (W1, plots.ts), or the gen 2 wilds (plots.ts inWilds)
+  | 'protected' // inside the tavern, way down or pond plot (W1, plots.ts), or the gen 2 wilds (plots.ts inWilds)
   | 'outside' // off the land (the window) or below it
   | 'too_high' // above the build limit (y REALM_H - 1)
   | 'taken' // a block is there (lava may be filled), or a plant grows there

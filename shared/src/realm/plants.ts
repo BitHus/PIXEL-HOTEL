@@ -88,7 +88,7 @@ export function realmPlantCapProblem(plants: Readonly<Record<string, Plant>>, ge
 export function realmPlantProblem(realm: Pick<RealmState, 'plants'>, g: RealmGrid, host: RealmCell, seed: SeedId | null, body: RealmBody | null, bonus = 0, otherCrops = 0): RealmProblem | null {
   if (!inside(g, host.x, host.y, host.z)) return 'outside';
   if (host.y + 1 >= g.h) return 'too_high';
-  // LAND PLATE S4: nothing grows inside the tavern front's footprint (the plate there is open ground; older lands unchanged)
+  // LAND PLATE S4: nothing grows inside the tavern plot (the plate there is open ground; older lands unchanged)
   if (g.gen === REALM_GEN_PLATE && protectedPlot(g, host.x, host.z)) return 'protected';
   const idx = getCell(g, host.x, host.y, host.z);
   if (!isSolid(g, host.x, host.y, host.z)) return 'no_block';

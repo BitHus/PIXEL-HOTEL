@@ -134,7 +134,7 @@ describe('gen 2 property tests over 200 seeds', () => {
       }
     }
   });
-  it('one landmark per region (3), spaced at least 10 apart and 20 from the door; shaft house, gate, dock, well and the far lava vent', () => {
+  it('one landmark per region (3), spaced at least 10 apart and 20 from the door; way down, gate, dock, well and the far lava vent', () => {
     for (const s of seeds) {
       const w = world2(s);
       const marks = w.sites.filter((x) => x.theme);
@@ -219,7 +219,7 @@ describe('gen 2 in the realm rules', () => {
     expect(pondWaterCells(g)).toHaveLength(REALM_POND_PLOT * REALM_POND_PLOT);
     expect(groundAt(2, 31337, w.door.x, w.door.z)).toBe(GY);
   });
-  it('the real walker reaches the gate, the dock, the shaft house and every landmark from the spawn', () => {
+  it('the real walker reaches the gate, the dock, the way down and every landmark from the spawn', () => {
     for (const s of [3, 7922, 15841]) {
       const g = decodeRealm(newRealmTerrain(s, undefined, 2));
       const from = findSpawn(g);

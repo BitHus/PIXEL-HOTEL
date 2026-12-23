@@ -68,7 +68,7 @@ import { lanternPlan } from './lanternPlan.ts';
 import { gearIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
 import { el } from '../../ui/dom.ts';
 import { stageOpen } from '../game/stageStore.ts';
-import { mineLockText } from '../realm/shaftHousePlan.ts';
+import { mineLockText } from '../game/lockText.ts';
 import { fallenSince, fallShake, newRareSightings, oreSparkle, sightingLine } from './mineMoments.ts';
 import { nodeLook } from './mineLayout.ts';
 import { forkSigns, goalOre, wallNodes } from './wallVeins.ts';

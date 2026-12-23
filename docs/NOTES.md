@@ -21946,3 +21946,9 @@ The earth band's floor is dark and cool under warm walls (mineBand.ts), so finds
 - The frog's welcome is the panel 'home' (three/game/welcomeBack3d.ts); what is ready is shared/src/homecoming.ts; a tap on a picture is three/game/homeGo3d.ts (travel, wait until there, walk up through the place's own tap path).
 - #ui.home-due is on from page load until the card is closed: toasts and the pennant wait (ui/toastHold.ts), the guide, the letter disc, place ribbon and speech bubbles step aside. A new voice that can speak in the first seconds must respect it. No calm moment in 20 s = no welcome and the others go on.
 - Quill waits by himself: he flies only when his disc can be seen. While the card is due lastSeenAt is not stamped, so a reload does not eat the welcome. Look: e2e/tools/coming-back-23dec.mjs.
+
+## A hole in the ground without changing blocks (23 Dec 2026, wayDown3d.ts)
+- No houses from the game on your land (owner). Ways in and out: shared/src/realm/landEntrance.ts (cells, solid parts), client realm/wayDown3d.ts (mine mouth, crypt steps), gardenGate3d.ts (back to the tavern), landWays.ts (tap boxes).
+- holeShader: ordinary geometry below the ground; a pixel is drawn only where the view ray enters through the opening, at the opening's depth. Right from every side, no stencil, no terrain change. Orthographic camera only (the depth of one cell is read from the projection).
+- The camera looks in at a slant and sees about one cell down: put light and detail in that first cell.
+- Check: node e2e/tools/waydown.mjs <port> <outdir> [1|2].

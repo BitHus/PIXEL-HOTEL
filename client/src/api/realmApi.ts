@@ -59,7 +59,10 @@ import {
   realmRegrowMs,
   realmTreeAt,
   realmTreeTrunkCells,
-  withFrontWall,
+  withEntrances,
+  shaftShown,
+  isUnlocked,
+  unlocked,
   realmTrees,
   setRealmTrunks,
   settle,
@@ -81,6 +84,7 @@ import {
 } from '@pixel-hotel/shared';
 import { eventsApi } from './eventsApi.ts';
 import { takeLineIn } from './fishLine.ts';
+import { stagingOn } from './stageFlag.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 import { worldsApi } from './worldsApi.ts';
 
@@ -123,7 +127,9 @@ export const realmApi = {
   /** WG2: the grid with the trees' trunk cells set as solid for the walk (shared walk.ts setRealmTrunks), worked out now. */
   walkGrid(h: LocalGameAPI): RealmGrid {
     const g = realmApi.grid(h);
-    return setRealmTrunks(g, withFrontWall(realmTreeTrunkCells(h.land.realm, g, h.now()), g)); // T15D-5: the tavern front is solid
+    // The garden fence and the openings of the way down are solid too (landEntrance.ts); on a new land only once they show.
+    const shaft = shaftShown(g.gen, (id) => isUnlocked(unlocked(h.state, stagingOn()), id));
+    return setRealmTrunks(g, withEntrances(realmTreeTrunkCells(h.land.realm, g, h.now()), g, shaft));
   },
 
   /** The avatar's body: where it stands now, else on the spawn (worked out, not saved, when the realm was never entered). */

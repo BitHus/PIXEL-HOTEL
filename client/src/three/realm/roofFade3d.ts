@@ -1,5 +1,5 @@
-// Shared roof fade (TESTER 3 DEC #2 tavern front, #4 shaft house): a roof with its own mesh + material eases to its goal opacity
-// (roofOpacity in tavernFrontPlan.ts: 0 within 5 cells, 1 beyond 8) and is hidden while it is faint.
+// Shared roof fade (now only the town's houses, square/townFade3d.ts): a roof with its own mesh + material eases to its goal opacity
+// and is hidden while it is faint.
 import type * as THREE from 'three';
 
 /** One eased step toward `goal` (about 6 per second); returns the new opacity. */

@@ -52,7 +52,7 @@ export const WATER_REFUSALS: Readonly<Record<string, string>> = {
   taken: 'Something is there already.',
   avatar: 'You are standing there.',
   tree: 'A tree stands there.',
-  protected: 'Not on your tavern, pond or shaft plot.',
+  protected: 'Not behind the gate, in the pond or on the way down.',
   outside: 'That is the edge of your land.',
   too_high: 'That is too high for water.',
   reach: 'There is no way to the water there.',

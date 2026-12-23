@@ -19,8 +19,8 @@ import { reducedMotion, U } from '../kit.ts';
 import { setupMine3d } from '../mine/mine3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { setupRealm3d } from '../realm/realm3d.ts';
-import { createShaftHouseSlot } from '../realm/shaftHouse3d.ts';
-import { mineLockText } from '../realm/shaftHousePlan.ts';
+import { createWayDownSlot } from '../realm/wayDown3d.ts';
+import { mineLockText } from './lockText.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import type { BlockPlay3d } from './blockPlay3d.ts';
 import type { Lake3d } from './lakePlay3d.ts';
@@ -156,7 +156,7 @@ export function setupRuns3d(h: Runs3dHooks) {
         if (crop && !realm.active && h.view.room.kind === 'shop' && h.steerOk()) h.visitKitchen(crop);
       });
     },
-    shaftHouse: createShaftHouseSlot({ api, ui, toast, mine, crypt, leaveRealm: () => realm.leave() }),
+    wayDown: createWayDownSlot({ api, ui, toast, mine, crypt, leaveRealm: () => realm.leave() }),
     ...(h.lake ? { lake: h.lake } : {}),
   });
   // P1 + P3: the Worlds card goes in under the dusk cover, held until the land's chunk meshes and shaders are built (realm.ready, capped:

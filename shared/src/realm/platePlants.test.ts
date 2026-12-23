@@ -75,7 +75,7 @@ describe('LAND PLATE S4: farming on the plate', () => {
     expect(plant.readyAt).toBe(1001 + spliceGrowMs('cinder_block_seed', 'amber_block_seed', bonusesOf(s.player)));
   });
 
-  it('nothing grows inside the tavern front footprint (protected), the doorstep and the open plate do', () => {
+  it('nothing grows inside the tavern plot (protected), the doorstep and the open plate do', () => {
     const { s, g } = plateKit();
     const { tavern, door } = platePlots();
     expect(realmPlantProblem(s.realm, g, { x: tavern.x0 + 1, y: 0, z: tavern.z0 + 1 }, 'dirt_seed', null)).toBe('protected');

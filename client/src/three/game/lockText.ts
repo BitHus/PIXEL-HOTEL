@@ -1,7 +1,7 @@
 // LOCKED PLACES SAY HOW FAR YOU ARE (blind playtest 23 Dec: "Serve more guests to open it" never said how many). One wording for every lock
 // the player meets (Worlds card, castle gate, roads, town map, stalls, boards, Menu): what you have of what it takes, and one way to earn
 // more. Pure, no rules: the needs come from shared staging.json and config, what you have from stageStore.ts.
-import { RENOWN_BASE, stageStep, type StageId } from '@pixel-hotel/shared';
+import { MINE_UNLOCK_LEVEL, RENOWN_BASE, stageStep, type StageId } from '@pixel-hotel/shared';
 
 /** What the player has now: tavern renown and player level. */
 export interface LockProgress {
@@ -43,4 +43,9 @@ export function lockPart(line: string): number | null {
   if (!m) return null;
   const [have, need] = [m[1]!, m[2]!].map((x) => Number(x.replace(/,/g, ''))) as [number, number];
   return need > 0 ? Math.min(1, have / need) : null;
+}
+
+/** The mine's lock line, the same at its Travel card and at the mine mouth on your land; null = open. */
+export function mineLockText(level: number): string | null {
+  return level < MINE_UNLOCK_LEVEL ? levelLock(level, MINE_UNLOCK_LEVEL).locked : null;
 }

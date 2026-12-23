@@ -2,7 +2,7 @@
 // fall costs; the price stands on the Enter button. One row per open run (the crypt / today's crypt / the Elder crypt), each with one short
 // line; the long words (twist, shard ladder, elders, aim) wait behind "Details", the food behind "Pack food". Words: entryLines.ts and
 // shared dungeon/dailyRun.ts dailyCryptLines; the start goes through GameAPI dungeonStart(lunch, { daily }). Used by crypt3d askEnter and
-// the land's shaft house.
+// the land's crypt steps.
 import { DUNGEON_KEY_COST, FOOD_TYPES, bonusesOf, dailyCryptLines, elderTierOpen, lunchBoxMaxOf, type DungeonRun, type FoodId, type GameAPI } from '@pixel-hotel/shared';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { el, textButton } from '../../ui/dom.ts';
