@@ -20,7 +20,7 @@ import {
   ownedClothing,
   castleGateMid, castleGateRect, castleSquareArrival, onCastleGate, townTalkLine,
   wardrobeSpares,
-  festivalStallFront, festivalWithStall, withFestivalStall, type FestivalStall, doorstepTapWins,
+  festivalStallFront, festivalOfVisit, withFestivalStall, type FestivalStall, doorstepTapWins,
   onRoadEnd, roadArrival, roadEndMid, roadEndRect, type Rect,
 } from '@pixel-hotel/shared';
 import type { CrierNews } from '@pixel-hotel/shared';
@@ -543,14 +543,14 @@ export function setupSquare3d(h: Square3dHooks) {
     // CS7: the festival of the day must be known before the world is built (it bakes into the square's static mesh).
     const v0 = await api.getSquare();
     // BIG-ALL-6: the festival's own stall stands only while its event stall is open (a later year's season shows no booth).
-    const evOpen = v0.festival?.stall?.event === 'midwinter' ? (await api.getMidwinterStall().catch(() => null))?.open === true : false;
-    const v = { ...v0, festival: festivalWithStall(v0.festival, evOpen) };
+    // After the festival only the booth is left for a week, for who still has tickets (festivalOfVisit).
+    const v = { ...v0, festival: festivalOfVisit(v0.festival, await api.getMidwinterStall().catch(() => null)) };
     setSquareFestival(v.festival);
     // The booth blocks walking like a stall piece (the guard's grid, the townsfolk and the snowballs read the scene).
     const next = withFestivalStall(squareScene(big), v.festival);
     const viewItems = squareViewItems(next);
     hail = await keeperHail();
-    crierNews = { craving: v.board.cravingsOpen && v.board.weeks[0] ? { drink: v.board.weeks[0].drink, dish: v.board.weeks[0].dish } : null, festival: v.festival?.name ?? null };
+    crierNews = { craving: v.board.cravingsOpen && v.board.weeks[0] ? { drink: v.board.weeks[0].drink, dish: v.board.weeks[0].dish } : null, festival: v0.festival?.name ?? null };
     guard.enter(next, () => me.pos, { lookup: squareLookup, viewItems, anchor: at });
     if (!(await h.show(next.room, viewItems, at))) {
       big = wasBig;

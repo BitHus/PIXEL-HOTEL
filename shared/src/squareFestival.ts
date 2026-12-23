@@ -39,6 +39,8 @@ export interface SquareFestival {
   /** BIG-ALL-6: the event's own stall on the square (a 3 x 2 booth facing down, like the trade stalls), shown only while its event's
    * stall is open (the client drops it otherwise, festivalWithStall). Absent = the festival brings no stall. */
   stall?: FestivalStall;
+  /** The festival is over and only its booth still stands (left-over tickets): no garlands, board, tree, snow or map marks. */
+  stallOnly?: boolean;
 }
 
 /** BIG-ALL-6 EVENT STALL: where the event's booth stands and what it is. Looks + a way in only: it sells nothing itself (a tap opens
@@ -57,6 +59,8 @@ export interface FestivalStall {
   awning: PaletteName;
   /** The seller's role look (npcRoles.json). */
   role: string;
+  /** The arrival line while only the booth is left (the left-over week after the event). */
+  leftLine: string;
 }
 
 /** The festival as the square shows it: without its stall while the event's stall is closed (e.g. a later year's Midwinter season). */
@@ -64,6 +68,16 @@ export function festivalWithStall(f: SquareFestival | null, stallOpen: boolean):
   if (!f || !f.stall || stallOpen) return f;
   const { stall: _gone, ...rest } = f;
   return rest;
+}
+
+/** The square's dressing of a visit: the festival of the day (its booth only while the event stall is open), or, after the festival, just
+ * the booth for a player who still has tickets to spend. `stall` = the event stall's view (null = unknown: shut). */
+export function festivalOfVisit(f: SquareFestival | null, stall: { open: boolean; leftover: boolean } | null, event = 'midwinter'): SquareFestival | null {
+  if (f) return festivalWithStall(f, f.stall?.event === event && stall?.open === true);
+  const over = stall?.open && stall.leftover ? SQUARE_FESTIVALS.find((x) => x.stall?.event === event) : undefined;
+  if (!over?.stall) return null;
+  const { banner: _gone, ...rest } = over;
+  return { ...rest, snow: false, tree: null, line: over.stall.leftLine, stallOnly: true };
 }
 
 /** The booth's footprint (px), like stallRect. */

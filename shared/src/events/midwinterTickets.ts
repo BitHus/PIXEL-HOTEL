@@ -6,15 +6,20 @@
 //   MIDWINTER_TICKETS_WARM_BONUS more, and every MIDWINTER_STREAK_EVERY-th serve of a streak (serves at most MIDWINTER_STREAK_GAP_MS
 //   apart) pays MIDWINTER_STREAK_BONUS more. All through the ledger (reason 'event').
 //   Spend: the event stall (data midwinter.json shop) sells LIMITED decor (furniture/events.json, inCatalog false; owner L4: earned in
-//   play, tradeable once trading is live) for tickets only; each row has a per-player stock for the event. Open only while the event runs.
+//   play, tradeable once trading is live) for tickets only; each row has a per-player stock for the event. Open while the event runs and
+//   MIDWINTER_STALL_EXTRA_MS after it (left-over tickets only: nothing is earned in that week).
 // Pure: time is passed in. State: GameState.events.midwinter.shop (optional, no SAVE bump).
 import {
+  MIDWINTER_ENABLED,
+  MIDWINTER_END_MS,
+  MIDWINTER_STALL_END_MS,
   MIDWINTER_STREAK_BONUS,
   MIDWINTER_STREAK_EVERY,
   MIDWINTER_STREAK_GAP_MS,
   MIDWINTER_TICKETS_ENABLED,
   MIDWINTER_TICKETS_PER_SERVE,
   MIDWINTER_TICKETS_WARM_BONUS,
+  MIDWINTER_WARN_MS,
 } from '../config.ts';
 import { getClothing } from '../clothing.ts';
 import { getFurnitureType } from '../furniture.ts';
@@ -36,9 +41,15 @@ function withShop(state: GameState, shop: MidwinterShopProgress): GameState {
   return { ...state, events: { ...state.events, midwinter: { ...p, shop } } };
 }
 
-/** True while tickets are earned and the stall is open: the event runs and the ticket switch is on. */
+/** True while tickets are EARNED: the event runs and the ticket switch is on. */
 export function midwinterTicketsOpen(at: number, force = false): boolean {
   return MIDWINTER_TICKETS_ENABLED && midwinterOpen(at, force);
+}
+
+/** True while the stall TRADES: as long as tickets are earned, and the left-over week after the event. Both kill switches shut it. */
+export function midwinterStallOpen(at: number, force = false): boolean {
+  if (midwinterTicketsOpen(at, force)) return true;
+  return MIDWINTER_ENABLED && MIDWINTER_TICKETS_ENABLED && at >= MIDWINTER_END_MS && at < MIDWINTER_STALL_END_MS;
 }
 
 /** Tickets one serve pays, given the streak count AFTER it (pure maths, no state). */
@@ -78,6 +89,14 @@ export interface MidwinterStallRow {
 
 export interface MidwinterStallView {
   open: boolean;
+  /** Serving pays tickets now (false in the left-over week). */
+  earning: boolean;
+  /** The left-over week, and this player still has tickets to spend. */
+  leftover: boolean;
+  /** The first ms the stall is shut (real clock). */
+  endMs: number;
+  /** The left-over week ends within MIDWINTER_WARN_MS. */
+  endsSoon: boolean;
   seller: { name: string; role: string; line: string };
   /** "Midwinter Lights 2026": the line on every limited piece. */
   label: string;
@@ -100,11 +119,16 @@ function stallPiece(id: string): { kind: 'furniture' | 'clothing'; name: string;
 
 /** Everything the event stall panel shows. */
 export function midwinterStallView(state: GameState, at: number, force = false): MidwinterStallView {
-  const open = midwinterTicketsOpen(at, force);
+  const open = midwinterStallOpen(at, force);
+  const earning = midwinterTicketsOpen(at, force);
   const shop = midwinterShopOf(state);
   const tickets = state.player.materials[MIDWINTER_TICKET] ?? 0;
   return {
     open,
+    earning,
+    leftover: open && !earning && tickets > 0,
+    endMs: MIDWINTER_STALL_END_MS,
+    endsSoon: open && !earning && MIDWINTER_STALL_END_MS - at <= MIDWINTER_WARN_MS,
     seller: { ...MIDWINTER.shop.seller },
     label: MIDWINTER.label,
     tickets,
@@ -123,7 +147,7 @@ export type MidwinterStallProblem = 'closed' | 'unknown' | 'sold_out' | 'tickets
 
 /** Buys one piece at the event stall: tickets out, the piece into the bag, in ONE ledger entry ('event'). Never gems or gold. */
 export function buyMidwinterStall(state: GameState, id: string, at: number, force = false): { ok: true; state: GameState } | { ok: false; problem: MidwinterStallProblem } {
-  if (!midwinterTicketsOpen(at, force)) return { ok: false, problem: 'closed' };
+  if (!midwinterStallOpen(at, force)) return { ok: false, problem: 'closed' };
   const row = MIDWINTER.shop.rows.find((r) => r.id === id);
   if (!row) return { ok: false, problem: 'unknown' };
   const shop = midwinterShopOf(state);

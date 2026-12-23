@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { sourceOf } from '../book.ts';
 import {
   MIDWINTER_END_MS,
+  MIDWINTER_STALL_END_MS,
   MIDWINTER_START_MS,
   MIDWINTER_STREAK_BONUS,
   MIDWINTER_STREAK_EVERY,
@@ -23,6 +24,7 @@ import {
   earnMidwinterTickets,
   MIDWINTER_TICKET,
   midwinterShopOf,
+  midwinterStallOpen,
   midwinterStallTotal,
   midwinterStallView,
   ticketsForServe,
@@ -138,8 +140,26 @@ describe('EV3 Midwinter stall: limited decor for tickets only', () => {
     expect(v.tickets).toBe(FIRST.price);
     expect(v.rows[0]?.canBuy).toBe(true);
     expect(v.rows.at(-1)?.canBuy).toBe(false);
-    expect(midwinterStallView(s, MIDWINTER_END_MS).rows.every((r) => !r.canBuy)).toBe(true);
+    expect(midwinterStallView(s, MIDWINTER_STALL_END_MS).rows.every((r) => !r.canBuy)).toBe(true);
     expect(midwinterStallTotal().pieces).toBe(MIDWINTER.shop.rows.reduce((a, r) => a + r.stock, 0));
+  });
+
+  it('LEFT-OVER WEEK: 7 more days to spend tickets, none earned, shut to the millisecond', () => {
+    expect(MIDWINTER_STALL_END_MS).toBe(Date.UTC(2027, 0, 13));
+    const s = withTickets(fresh(), FIRST.price);
+    const last = MIDWINTER_STALL_END_MS - 1;
+    for (const at of [MIDWINTER_END_MS, last]) {
+      expect(midwinterStallOpen(at)).toBe(true);
+      expect(buyMidwinterStall(s, FIRST.id, at).ok).toBe(true);
+      expect(earnMidwinterTickets(s, 'roasted_turnip', at)).toEqual({ state: s, tickets: 0, streak: 0 });
+    }
+    expect(buyMidwinterStall(s, FIRST.id, MIDWINTER_STALL_END_MS)).toEqual({ ok: false, problem: 'closed' });
+    expect(midwinterStallOpen(MIDWINTER_START_MS - 1)).toBe(false);
+    expect(midwinterStallView(s, MIDWINTER_END_MS - 1)).toMatchObject({ open: true, earning: true, leftover: false, endsSoon: false });
+    expect(midwinterStallView(s, MIDWINTER_END_MS)).toMatchObject({ open: true, earning: false, leftover: true, endsSoon: false });
+    expect(midwinterStallView(s, last)).toMatchObject({ open: true, leftover: true, endsSoon: true });
+    expect(midwinterStallView(fresh(), MIDWINTER_END_MS).leftover).toBe(false);
+    expect(midwinterStallView(s, MIDWINTER_STALL_END_MS)).toMatchObject({ open: false, leftover: false, endsSoon: false });
   });
 
   it('progress survives a save round trip (optional field, no SAVE bump)', () => {

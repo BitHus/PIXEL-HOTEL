@@ -374,7 +374,10 @@ export function setupCatalog3d(h: Catalog3dHooks) {
         season: () => {
           const s = seasonAt(Date.now(), seasonForceFrom(pageSearch()));
           // BIG-ALL-6: the event card's top line (days left, tickets, pieces in reach) leads the tile's line.
-          return s?.event ? { id: s.event, name: s.name, line: eventTopLineFor(s.event) } : null;
+          if (s?.event) return { id: s.event, name: s.name, line: eventTopLineFor(s.event) };
+          // The left-over week: the season is over, but the card still has a line while there are tickets to spend.
+          const left = eventTopLineFor('midwinter');
+          return left ? { id: 'midwinter', name: 'Midwinter', line: left } : null;
         },
         openEvent: (id) => window.dispatchEvent(new CustomEvent(HUB_EVENT_OPEN, { detail: id })),
       })

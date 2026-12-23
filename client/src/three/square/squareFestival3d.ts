@@ -143,6 +143,10 @@ const stallLook = (s: StallDef): RoofLook => roofLook((stallOpen(s) ? (BOOTHS[s.
 
 /** Adds the festival's dressing to the square's static template `t` (world units = cells). Baked with it by squareWorld3d.ts. */
 export function dressSquare(t: THREE.Object3D, f: SquareFestival, w: number, wallH: number, lamps: readonly { x: number; z: number }[]): void {
+  if (f.stallOnly) {
+    if (f.stall) eventStall(t, f, f.stall); // the left-over week: the booth alone
+    return;
+  }
   const swags = festivalSwags();
   // The last swags are the stalls', in their own order: a roof that is not a straight eave says where its garland hangs (stallRoofs3d.ts).
   const first = swags.length - STALLS.length;

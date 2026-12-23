@@ -1,5 +1,6 @@
 // EV3-1 MIDWINTER LIGHTS (3D): the event's progress card, opened from a Menu tile (no new HUD button: owner rule hud-owner-rules-hard).
-// The tile shows only while the event runs (15 Dec - 5 Jan, or ?season=midwinter) or while a finished card waits to be taken. The card
+// The tile shows only while the event runs (15 Dec - 5 Jan, or ?season=midwinter), while a finished card waits to be taken, or in the
+// week after it (to 12 Jan) while you have tickets left: then the card is the stall alone. The card
 // lists the three tasks, the festive recipe and the FIXED reward (limited pieces, earned in play only, never sold; no countdown, CLAUDE.md
 // 13). Every number comes from api.getMidwinter(); the rules are shared/src/events/midwinter.ts.
 import { announceEvent } from '../core/eventPennant3d.ts';
@@ -26,6 +27,7 @@ import { audio3d } from '../audio/audio3d.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
 import { clothingIconUrl, furnitureIconUrl } from '../../ui/itemIcon.ts';
 import { eventDaysLeft, eventTopLine, setEventTopLine } from './eventTop.ts';
+import { dateText, endedLine, endsSoonLine, localEnd, stallEndsSoonLine } from './midwinterWords.ts';
 import { firstWinterDecor, midwinterGoal } from './midwinterGoal.ts';
 import { warmTaskOpen } from '../tavern/warmRecipe.ts';
 import './midwinter3d.css';
@@ -48,14 +50,6 @@ export function midwinterTaskText(t: MidwinterTask): string {
   return 'Fell a tree on Your land for a pine bough';
 }
 
-const dateText = (ms: number): string => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-/** MW8: the end moment in the player's own time ("Wed 6 Jan, 01:00"). */
-const localEnd = (ms: number): string =>
-  new Date(ms).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-
-/** MW4: what is left in the bag after the end (one line, the card and the end toast). */
-export const MIDWINTER_LEFTOVER_LINE = 'Left-over Midwinter tickets and pine boughs stay in your bag as keepsakes of Midwinter Lights 2026.';
-
 /** MW3: the card line while a new save's land is not open yet ('' = nothing waits). Pure. BIG-ALL-6 (19 Dec): it stands right above
  * the tasks it is about (it was the last words of the long intro at the very bottom of the card) and says first what works now. */
 export function midwinterLandLine(w: MidwinterView['landWaits']): string {
@@ -66,6 +60,7 @@ export function midwinterLandLine(w: MidwinterView['landWaits']): string {
 /** MW8: the one-time warning (device key, so it says it once). */
 const WARN_KEY = 'pb-midwinter-warned-2026';
 const ENDED_KEY = 'pb-midwinter-ended-2026';
+const STALL_WARN_KEY = 'pb-midwinter-stall-warned-2026';
 function once(key: string): boolean {
   try {
     if (localStorage.getItem(key) === '1') return false;
@@ -117,26 +112,27 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
   (h.ui.querySelector('.hud3d-col') ?? h.ui).append(pill);
 
   let wasOpen: boolean | null = null;
-  const draw = (v: MidwinterView): void => {
+  const draw = (v: MidwinterView, s: MidwinterStallView): void => {
     // MW3: a new staged save sees the tile once its land is open (before that only the lantern + bough tasks could not be done).
-    const shown = v.enabled && (v.open || v.canClaim) && v.landWaits === null;
+    const shown = v.enabled && (((v.open || v.canClaim) && v.landWaits === null) || s.leftover);
     tile.style.display = shown ? '' : 'none';
     if (v.enabled && v.open && v.landWaits === null) announceEvent({ kind: 'season', key: v.label, text: `${v.label} has begun` });
     // MW8: one warning in the last day, the end in the player's own time.
     if (v.endsSoon && v.landWaits === null && once(WARN_KEY))
-      toast(`Midwinter Lights ends ${localEnd(v.endMs)} (your time). Spend tickets at the stall first.`);
+      toast(endsSoonLine(v.endMs, s.endMs));
+    if (s.endsSoon && s.leftover && once(STALL_WARN_KEY)) toast(stallEndsSoonLine(s.endMs));
     // MW4: the event closed while the game ran (or this is the first look after it): say once what happens to the leftovers.
-    if (v.ended && v.landWaits === null && (wasOpen === true || v.canClaim || v.tasks.some((t) => t.have > 0)) && once(ENDED_KEY)) toast(`Midwinter Lights has ended. ${MIDWINTER_LEFTOVER_LINE}`);
+    else if (v.ended && (s.leftover || (v.landWaits === null && (wasOpen === true || v.canClaim || v.tasks.some((t) => t.have > 0)))) && once(ENDED_KEY)) toast(endedLine(s));
     wasOpen = v.open;
     // The end day is the last day IN the window (endMs is the first ms after it).
     const landLine = midwinterLandLine(v.landWaits);
     land.textContent = v.ended ? '' : landLine;
     land.style.display = land.textContent ? '' : 'none';
     if (v.ended) {
-      intro.textContent = `Midwinter Lights has ended.${v.canClaim ? ' Your reward is waiting: take it below.' : ''} ${MIDWINTER_LEFTOVER_LINE}`;
+      intro.textContent = `${v.canClaim ? 'Your reward is waiting: take it above. ' : ''}${endedLine(s)}`;
     } else {
       const soon = v.endsSoon ? ` It ends ${localEnd(v.endMs)} (your time).` : '';
-      intro.textContent = `A calm winter festival, ${dateText(v.startMs)} to ${dateText(v.endMs - 1)}.${soon} No rush and nothing sold for gems or money: do it at your own pace.`;
+      intro.textContent = `A calm winter festival, ${dateText(v.startMs)} to ${dateText(v.endMs - 1)}.${soon} The stall takes your tickets until ${dateText(s.endMs - 1)}. No rush and nothing sold for gems or money: do it at your own pace.`;
     }
     tasks.replaceChildren(
       ...v.tasks.map((t) => {
@@ -167,6 +163,9 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
       el('div', 'renown-unlock', `${v.label}: limited pieces, earned in play only and never sold. They stay in your bag.`),
     );
     layout(v.canClaim);
+    // After the end an unfinished card cannot be finished any more: only the stall (and a reward that waits) is left on it.
+    const past = v.ended && !v.open && !v.canClaim;
+    for (const part of [tasks, reward, take]) part.style.display = past ? 'none' : '';
     take.disabled = !v.canClaim;
     take.textContent = v.claimed ? 'Reward taken' : v.done ? 'Take the reward' : 'Finish the three tasks first';
   };
@@ -186,7 +185,7 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
     if (!s.open) return;
     const head = el('div', 'catalog-name', `${s.seller.name}'s ${s.seller.role.toLowerCase()}`);
     // The long how-to-earn words sit UNDER the rows now (the rows are what you came for).
-    const line = el('div', 'catalog-sub mw-stall-line', `"${s.seller.line}" Every order earns a ticket. Warm orders earn more. Serve ${MIDWINTER_STREAK_EVERY} in a row for ${MIDWINTER_STREAK_BONUS} extra tickets. Leave at most ${MIDWINTER_STREAK_GAP_MS / 1000}s between orders.`);
+    const line = el('div', 'catalog-sub mw-stall-line', !s.earning ? `The festival is over, so orders earn no tickets now. The stall trades what you have left until ${localEnd(s.endMs)} (your time).` : `"${s.seller.line}" Every order earns a ticket. Warm orders earn more. Serve ${MIDWINTER_STREAK_EVERY} in a row for ${MIDWINTER_STREAK_BONUS} extra tickets. Leave at most ${MIDWINTER_STREAK_GAP_MS / 1000}s between orders.`);
     const have = el('div', 'catalog-sub mw-stall-tickets', `Midwinter tickets: ${s.tickets}`);
     const hint = el('div', 'catalog-sub mw-stall-line mw-stall-hint', 'Tap a piece to set your goal.');
     const note = el('div', 'mw-goal-note');
@@ -285,19 +284,22 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
     if (r.ok) {
       toast(kind === 'clothing' ? `${name} is in your wardrobe.` : `${name} is in your bag.`);
       h.bagChanged?.();
-    } else toast(STALL_SAYS[r.problem]);
+    } else toast(r.problem === 'tickets' && !(await api.getMidwinterStall()).earning ? 'Not enough Midwinter tickets for this piece.' : STALL_SAYS[r.problem]);
     await refresh();
   }
 
   async function refresh(): Promise<MidwinterView> {
     const [v, s] = await Promise.all([api.getMidwinter(), api.getMidwinterStall(), readHave()]);
-    draw(v);
+    draw(v, s);
     drawStall(s);
-    const days = v.ended || !s.open ? 0 : eventDaysLeft(v.endMs, Date.now());
+    // The event's days while tickets are earned; after it the stall's days, only with tickets left and something to buy.
+    const endMs = s.earning ? v.endMs : s.endMs;
+    const live = s.earning ? !v.ended : s.leftover;
+    const days = live && (s.earning || s.rows.some((r) => r.left > 0)) ? eventDaysLeft(endMs, Date.now()) : 0;
     pill.hidden = days === 0;
     pillDays.textContent = days === 1 ? 'last day' : `${days} days`;
-    pill.setAttribute('aria-label', `Midwinter Lights: ${days === 1 ? 'last day' : `${days} days left`}. Open the stall and the card`);
-    const line = v.ended ? '' : eventTopLine({ open: s.open, endMs: v.endMs, tickets: s.tickets, rows: s.rows }, Date.now());
+    pill.setAttribute('aria-label', `${s.earning ? 'Midwinter Lights' : 'Midwinter stall'}: ${days === 1 ? 'last day' : `${days} days left`}. Open the stall and the card`);
+    const line = !live ? '' : eventTopLine({ open: s.open, earning: s.earning, endMs, tickets: s.tickets, rows: s.rows }, Date.now());
     top.textContent = line;
     top.style.display = line ? '' : 'none';
     setEventTopLine('midwinter', line);
