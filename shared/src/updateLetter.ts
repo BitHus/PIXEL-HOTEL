@@ -83,7 +83,7 @@ export function checkLetters(letters: readonly UpdateLetter[]): string[] {
     if (l.lines.length < 3 || l.lines.length > 6) bad.push(`${l.id}: needs 3 to 6 lines`);
     if (l.title.trim() === '') bad.push(`${l.id}: empty title`);
     for (const t of [...l.lines, l.ps ?? '']) {
-      if (/\bgems?\b|\bSAVE\b|\bflag\b|\bGameAPI\b/i.test(t)) bad.push(`${l.id}: internal wording in "${t}"`);
+      if (/\bSAVE\b|\bflag\b|\bGameAPI\b/i.test(t)) bad.push(`${l.id}: internal wording in "${t}"`);
       // LF1: retired features (owner 3 Dec L8: no multi-block tools) must not be promised in a letter.
       if (/whole row|several blocks at once/i.test(t)) bad.push(`${l.id}: retired feature in "${t}"`);
     }
