@@ -5,7 +5,7 @@
 // The plot keeps its protection (plots.ts). Gen 2 land has none: a build over the openings wins, they are gone until the blocks are gone.
 import { groundAt } from './terrain.ts';
 import { topSolid, type RealmCell, type RealmGrid } from './grid.ts';
-import { inPlot, tavernPlot, type RealmPlot } from './plots.ts';
+import { GATE_REACH, inPlot, tavernPlot, type RealmPlot } from './plots.ts';
 import { realmKey } from './state.ts';
 
 /** How many cells above an opening's ground (or a garden fence) stay solid for the walk: the body (2) and no hop or drop onto it (+2). */
@@ -83,7 +83,7 @@ export function gardenFence(g: RealmGrid): RealmCell[] {
   const gate = gardenGateColumn(g);
   if (!gate) return [];
   const y0 = stand(g, gate.x, gate.z);
-  return [-2, -1, 1, 2].map((k) => ({ x: gate.x + k, y: stand(g, gate.x + k, gate.z), z: gate.z })).filter((c) => c.y >= 1 && Math.abs(c.y - y0) <= 1);
+  return [-GATE_REACH, -1, 1, GATE_REACH].map((k) => ({ x: gate.x + k, y: stand(g, gate.x + k, gate.z), z: gate.z })).filter((c) => c.y >= 1 && Math.abs(c.y - y0) <= 1);
 }
 
 /** The walk's solid extras of a land: the tree trunks, the garden fence and (when the way down shows: `shaft`) the openings in the ground. */

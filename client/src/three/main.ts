@@ -353,7 +353,7 @@ async function start(): Promise<void> {
   const earlySurprises: OpenRequest[] = [];
   const runs = setupRuns3d({
     surprise: (r) => (showSurprise ? showSurprise(r) : void earlySurprises.push(r)),
-    api, ui, stage, me, toast, popups, view, rig, places, blocks,
+    api, ui, stage, me, toast, popups, view, rig, places, panels, blocks,
     refresh: () => inventory.refresh(),
     visitKitchen: crop => void tavern.visitKitchen(crop),
     pinHarvest: async id => {

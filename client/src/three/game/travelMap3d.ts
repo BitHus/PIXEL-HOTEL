@@ -165,6 +165,8 @@ export interface TravelMapOptions {
   park?: boolean;
   /** P4 ONE TRAVEL SHEET: the Town tab (shown while here() = on the castle square) swaps to the town map. */
   town?: { here(): boolean; open(): void };
+  /** OWN WORLDS: the button 'Your worlds' on the Your land card, and the name of the other world the player is in now. */
+  worlds?: { shown(): boolean; hereName(): string | null; open(): void };
   /** GUEST OF THE EVENING: at most one line per place, who a wish is for (tavern/eveningGuestText.ts eveningPlaceLines). */
   wishes?(): Partial<Record<Place, string>>;
 }
@@ -277,7 +279,13 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
     pickText.append(pickName, pickLineEl, pickLock, pickBar, pickWish);
     const go = el('button', 'btn primary tm-go', 'Go there');
     go.type = 'button';
-    pick.append(pickPic, pickText, go);
+    const worlds = el('button', 'btn tm-worlds', 'Your worlds');
+    worlds.type = 'button';
+    worlds.addEventListener('click', () => opts.worlds?.open());
+    const acts = el('div', 'tm-acts');
+    acts.append(go, worlds);
+    const elsewhere = opts.worlds?.hereName() ?? null;
+    pick.append(pickPic, pickText, acts);
     // CALM PLACES 20 DEC (tester 20 Dec B: the picked place showed twice, in the pick card and in the list): its row steps out of the list.
     const rowEls: HTMLElement[] = [];
     const showPick = (note?: string): void => {
@@ -292,9 +300,10 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
       const part = p?.locked ? lockPart(p.locked) : null;
       pickBar.hidden = part === null;
       pickFill.style.width = `${Math.round((part ?? 0) * 100)}%`;
+      worlds.hidden = !(opts.worlds?.shown() ?? false) || !(p ? p.id === 'realm' && !p.locked : elsewhere !== null || here?.id === 'realm');
       if (!p) {
         pickPic.replaceChildren(mapArtImg('compass', ART_SCALE));
-        pickName.textContent = here ? `You are at ${here.name}` : 'Where to?';
+        pickName.textContent = here || elsewhere ? `You are at ${here?.name ?? elsewhere}` : 'Where to?';
         pickLineEl.textContent = note ?? 'Tap a place on the map to see it.';
         go.hidden = true;
         delete go.dataset.pin;

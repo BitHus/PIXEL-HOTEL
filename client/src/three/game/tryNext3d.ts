@@ -110,7 +110,7 @@ export function setupTryNext3d(h: TryNext3dHooks) {
     const doorTitle = landGoals.supply?.title;
     let planning = inv.materials;
     if (landGoals.supply && landGoals.land && (landGoals.land.growing || landGoals.land.ripe)) {
-      const realm = await api.getRealm().catch(() => null);
+      const realm = await api.getRealm(0).catch(() => null);
       if (realm) {
         planning = afterHarvest(inv.materials, Object.values(realm.realm.plants));
         landGoals.supply = supplyGoal(planning, true);

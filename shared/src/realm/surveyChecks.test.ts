@@ -311,9 +311,9 @@ describe('DC2 lantern: a lantern block on a placed post', () => {
 });
 
 describe('DC2: only the own land counts', () => {
-  it('a finished floor inside a protected plot (gen 1 tavern plot) is not seen; next to it it is', () => {
+  it('a finished floor inside a protected plot (gen 1 way down) is not seen; next to it it is', () => {
     const g = decodeRealm(newRealm(7, undefined, 1));
-    const p = tavernPlot(g).tavern;
+    const p = tavernPlot(g).shaft;
     const y = 20;
     for (let dz = 0; dz < 3; dz++) for (let dx = 0; dx < 3; dx++) put(g, p.x0 + dx, y, p.z0 + dz);
     expect(checkFloor(surveyScan(g))).toMatchObject({ done: false, progress: 0 });

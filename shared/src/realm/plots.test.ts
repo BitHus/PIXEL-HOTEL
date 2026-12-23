@@ -3,7 +3,8 @@ import { REALM_POND_PLOT, REALM_SHAFT_PLOT, REALM_START_SIZE, REALM_TAVERN_PLOT 
 import { decodeRealm, newRealmTerrain } from './codec.ts';
 import { getCell, R_LAVA, realmWindow, topSolid } from './grid.ts';
 import { realmPlaceProblem } from './place.ts';
-import { inPlot, protectedPlot, type RealmPlot, tavernPlot } from './plots.ts';
+import { gardenFence, gardenGateColumn } from './landEntrance.ts';
+import { inPlot, protectedPlot, type RealmPlot, seededPlot, tavernPlot } from './plots.ts';
 import { hitRealmBlock } from './punch.ts';
 import { findSpawn, surfacePoolOf } from './terrain.ts';
 import { always, realmKit } from './testKit.ts';
@@ -71,12 +72,11 @@ describe('tavernPlot (W1)', () => {
 });
 
 describe('protected (W1)', () => {
-  it('refuses placing and punching inside each plot at any height, and allows the doorstep', () => {
+  it('refuses placing and punching at the gate, the way down and the pond at any height, and allows the doorstep', () => {
     const { s, g, sp } = realmKit();
     const p = tavernPlot(g);
-    for (const pl of [p.tavern, p.shaft, p.pond]) {
-      const x = pl.x0 + 1;
-      const z = pl.z0 + 1;
+    const gate = gardenGateColumn(g)!;
+    for (const [x, z] of [[gate.x, gate.z], [p.shaft.x0 + 1, p.shaft.z0 + 1], [p.pond.x0 + 1, p.pond.z0 + 1]] as const) {
       const top = topSolid(g, x, z);
       expect(realmPlaceProblem(s.realm, g, { x, y: top + 1, z }, null)).toBe('protected');
       expect(realmPlaceProblem(s.realm, g, { x, y: top + 3, z }, null)).toBe('protected');
@@ -84,5 +84,24 @@ describe('protected (W1)', () => {
     }
     expect(protectedPlot(g, sp.x, sp.z)).toBeNull();
     expect(hitRealmBlock(s, g, { x: sp.x, y: sp.y - 1, z: sp.z }, 10_000, 0, always(0), null).ok).toBe(true);
+  });
+
+  it('the ground behind the garden gate is free to build on; only the gate and its fence are kept (every land)', () => {
+    for (const seed of seeds.slice(0, 80)) {
+      const g = decodeRealm(newRealmTerrain(seed));
+      const p = tavernPlot(g);
+      const gate = gardenGateColumn(g)!;
+      const kept = cols(p.tavern).filter(([x, z]) => protectedPlot(g, x, z) === 'tavern');
+      expect(kept.length).toBe(5);
+      expect(kept).toContainEqual([gate.x, gate.z]);
+      for (const f of gardenFence(g)) expect(protectedPlot(g, f.x, f.z)).toBe('tavern');
+      for (const [x, z] of cols(p.tavern)) expect(seededPlot(g, x, z)).toBe('tavern');
+    }
+    const { s, g } = realmKit();
+    const p = tavernPlot(g);
+    const free = cols(p.tavern).find(([x, z]) => protectedPlot(g, x, z) === null)!;
+    const top = topSolid(g, free[0], free[1]);
+    expect(realmPlaceProblem(s.realm, g, { x: free[0], y: top + 1, z: free[1] }, null)).toBeNull();
+    expect(hitRealmBlock(s, g, { x: free[0], y: top, z: free[1] }, 10_000, 0, always(0), null).ok).toBe(true);
   });
 });

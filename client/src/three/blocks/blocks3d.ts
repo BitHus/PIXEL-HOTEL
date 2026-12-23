@@ -42,7 +42,7 @@ const STAIRS = '|stairs';
 /** D16: the group key suffix of a fence, slab or pane ('|fence' ...): one instanced mesh per look + shape, like the stairs. */
 const SHAPED = /\|(fence|trellis|slab|pane|post)$/;
 /** B1 (21 Dec): the group key suffix of an ultra rare / legendary cube: its gem shape (gemShapes.ts; a topper only on the top of a stack). */
-const GEM_SHAPED = /\|gem-(bevel|crown|bowl|spires|caps|bow|hood|bell|cushion|bollard)$/;
+const GEM_SHAPED = /\|gem-(bevel|crown|bowl|spires|caps|bow|hood|bell|cushion|bollard|padlock)$/;
 const shapeSuffix = (b: BlockInstance, open = true): string => {
   if (b.stairs) return STAIRS;
   if (b.shape) return `|${b.shape}`;

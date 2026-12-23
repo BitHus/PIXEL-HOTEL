@@ -9,7 +9,7 @@ type G = CanvasRenderingContext2D;
 const S = 32;
 
 /** The patterns drawn here (blockIconBake.ts: no help lines, no rarity stripe: the model is the feature). */
-export const B5_PATTERNS: ReadonlySet<string> = new Set(['bell', 'cushion', 'hawser']);
+export const B5_PATTERNS: ReadonlySet<string> = new Set(['bell', 'cushion', 'hawser', 'padlock']);
 
 /** The texels of the SIDE face the models take their colours from (x, y on the 32 face, y down); all part of the picture. */
 export const TOY_TEXELS = {
@@ -18,6 +18,8 @@ export const TOY_TEXELS = {
   // spring cushion: the red pillow (lit top band, body, seam), its gold button and tassels, the wooden spring box
   cushion: { lit: [8, 2], red: [16, 7], seam: [16, 16], gold: [15, 11], wood: [3, 21], foot: [3, 30], coil: [5, 25] },
   // rope post: the post (lit board, board, seam), the rope (two tones of the twist)
+  // world lock: its gold body is the lower part of the picture (from row bodyTop), the shackle takes three steel tones
+  padlock: { bodyTop: 13, lit: [4, 14], shade: [30, 24], steelLit: [8, 6], steel: [10, 6], steelShade: [12, 6] },
   bollard: { lit: [4, 2], wood: [14, 2], seam: [10, 2], rope: [1, 9], twist: [3, 9], head: [14, 30] },
 } as const;
 
@@ -63,6 +65,46 @@ export function drawB5Face(g: G, look: BlockLook, top: boolean): boolean {
       rect(g, 0, 26, S, 1, tan);
       rect(g, 0, 27, S, 5, walnut);
       rect(g, 0, 31, S, 1, hex('outline'));
+      return true;
+    }
+    case 'padlock': {
+      const [gold, butter, orange, rust, ink, outline, white, silver, steel, slate, night] = [hex('gold'), hex('butter'), hex('orange'), hex('rust'), hex('ink'), hex('outline'), hex('white'), hex('silver'), hex('steel'), hex('slate'), hex('night')];
+      if (top) {
+        // the plate under the shackle: a lit rim top-left, a shaded one bottom-right, the two sockets of the bar
+        rect(g, 0, 0, S, S, gold);
+        rect(g, 0, 0, S, 2, butter);
+        rect(g, 0, 0, 2, S, butter);
+        rect(g, 0, S - 2, S, 2, orange);
+        rect(g, S - 2, 0, 2, S, orange);
+        for (const x of [4, 21]) {
+          rect(g, x, 12, 7, 8, rust);
+          rect(g, x + 1, 13, 5, 6, slate);
+        }
+        return true;
+      }
+      // ONE padlock: the steel bow above, the gold body below with a big dark keyhole in a bright ring, a stud in each corner
+      rect(g, 0, 0, S, S, night);
+      rect(g, 7, 2, 18, 4, silver);
+      rect(g, 7, 5, 5, 8, silver);
+      rect(g, 20, 5, 5, 8, steel);
+      rect(g, 8, 3, 2, 10, white);
+      rect(g, 12, 5, 1, 8, slate);
+      rect(g, 10, 5, 2, 8, silver);
+      rect(g, 0, 13, S, 19, gold);
+      rect(g, 0, 13, S, 2, butter);
+      rect(g, 0, 15, 2, 15, butter);
+      rect(g, S - 3, 15, 3, 17, orange);
+      rect(g, 0, S - 3, S, 3, orange);
+      rect(g, 0, S - 1, S, 1, rust);
+      disc(g, 15.5, 21, 6.6, rust);
+      disc(g, 15.5, 20.5, 6, butter);
+      disc(g, 15.5, 20.5, 4.1, outline);
+      disc(g, 15.5, 19.6, 2.9, ink);
+      rect(g, 14, 20, 4, 7, ink);
+      for (const [x, yy] of [[4, 17], [26, 17], [4, 26], [26, 26]] as const) {
+        rect(g, x, yy, 2, 2, rust);
+        rect(g, x, yy, 1, 1, butter);
+      }
       return true;
     }
     case 'cushion': {

@@ -2,7 +2,7 @@
 // pine (hills of +3 or more, or the pine region), stones, mill, or null (the plain outdoor bed). The land comes in as a small sampler
 // (AreaLand) so the maths is testable without a world; areaLandOf builds one from the gen 2 world (surface map, ground heights, regions,
 // landmarks). ZoneHold keeps a zone from flapping on an edge. Nothing here plays sound: audio3d.ts does.
-import { baseCell, footprintOf, groundAt, R_WATER, REALM_GROUND_Y, REALM_ISLAND_SEA, REALM_ISLAND_WOBBLE, realmLandmarks, regionAt } from '@pixel-hotel/shared';
+import { baseCell, footprintOf, groundAt, islandGen, R_WATER, REALM_GROUND_Y, REALM_ISLAND_SEA, REALM_ISLAND_WOBBLE, realmLandmarks, regionAt } from '@pixel-hotel/shared';
 import type { SoundZone } from '../../audio/ambienceMix.ts';
 
 export type { SoundZone };
@@ -86,7 +86,7 @@ export class ZoneHold<Z extends string = SoundZone> {
   }
 }
 
-const landCache = new Map<number, AreaLand>();
+const landCache = new Map<string, AreaLand>();
 
 /** Water this close to the footprint edge is the open sea (the generator keeps REALM_ISLAND_SEA columns of sea, the coast wobbles by REALM_ISLAND_WOBBLE). */
 const SEA_RING = REALM_ISLAND_SEA + REALM_ISLAND_WOBBLE;
@@ -107,11 +107,12 @@ function surfaceMap(gen: number, seed: number, w: number, d: number): Uint8Array
   return s;
 }
 
-/** The sampler of a gen 2 island (cached per seed); gen 1 lands have no zones (null). */
+/** The sampler of a gen 2 island (cached per generator and seed), a home island or a wild world; gen 1 lands have no zones (null). */
 export function areaLandOf(gen: number, seed: number): AreaLand | null {
-  if (gen !== 2) return null;
+  if (!islandGen(gen)) return null;
   const sd = seed >>> 0;
-  const hit = landCache.get(sd);
+  const key = `${gen}:${sd}`;
+  const hit = landCache.get(key);
   if (hit) return hit;
   const { w, d } = footprintOf(gen);
   const surf = surfaceMap(gen, sd, w, d);
@@ -131,6 +132,6 @@ export function areaLandOf(gen: number, seed: number): AreaLand | null {
     groundY: REALM_GROUND_Y,
   };
   if (landCache.size > 4) landCache.clear();
-  landCache.set(sd, land);
+  landCache.set(key, land);
   return land;
 }

@@ -57,6 +57,7 @@ const TABLE: Readonly<Record<string, readonly [RareEmblem, PaletteName, PaletteN
   frost_brick: ['glint', 'white', 'cyan', 'none'],
   rune_stone: ['glint', 'white', 'white', 'none'],
   amber_block: ['glint', 'butter', 'white', 'none'], // B1: the leaf inside is the mark; the bubble emblem read as a stray dot
+  world_lock: ['glint', 'gold', 'butter', 'sparks'],
   song_block: ['glint', 'gold', 'butter', 'none'],
   spring_cushion: ['glint', 'gold', 'butter', 'none'],
   // LEGENDARY ROAD 9 DEC: these five wear their own emblem face (blockTextures sunburst / starfield / tide / hearth / moon): only a glint here

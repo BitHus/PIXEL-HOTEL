@@ -27,6 +27,8 @@ export interface RealmView {
   at: number;
   /** OWN WORLDS: whose land this is (0 = the home land). */
   worldId: number;
+  /** OWN WORLDS: food crops on the player's other lands (they share one cap), for the planting preview. */
+  otherCrops: number;
 }
 
 /** Chunks whose mesh must be rebuilt (a changed cell on a chunk edge also lists the neighbour). */

@@ -74,6 +74,9 @@ export function confirmBuy(parent: HTMLElement, q: BuyQuestion): Promise<boolean
       e.stopImmediatePropagation();
       // Holding Enter on the opener or Review must not buy from the next sheet.
       if (e.key === 'Escape') return finish(false);
+      // A name typed in the question itself: Enter is its yes.
+      const at = e.target as HTMLElement | null;
+      if (!e.repeat && at?.tagName === 'INPUT' && box.contains(at)) return void (yes.disabled || yes.click());
       if (!e.repeat && e.target instanceof HTMLButtonElement && box.contains(e.target)) e.target.click();
     };
 

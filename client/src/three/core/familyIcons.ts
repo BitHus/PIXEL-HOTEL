@@ -86,6 +86,8 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'cinderheart', 'tarnwater', 'fernlight', 'honeyknot', 'sunvault', 'stillfrost',
   // RB7 SEVENFOLD (baked by e2e/tools/block-icon-bake.mjs --ids=sevenfold --live, 20 Dec)
   'sevenfold',
+  // OWN WORLDS (23 Dec, block-icon-bake.mjs --ids=world_lock --live): the padlock
+  'world_lock',
   // VERIFY 20 DEC: the settings and the dowsing lantern as loot charms (iconBakeList LOOT_CHARMS)
   'sunward_setting', 'moonward_setting', 'dowsing_lantern',
   // DB-3 (15 Dec): the D7 toy blocks (keepsake charms: a door, a ball, a campfire) and their seed pods

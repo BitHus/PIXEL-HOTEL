@@ -12,7 +12,7 @@ import type { LandModel } from './realmMeshCore.ts';
 
 /** The room shapes the land draws. The bell and the cushion stay a painted box: realmToys3d.ts stands their moving part on it. The rope
  *  post stays a painted cube: its water gauge is fixed to the cube's faces (waterGauge3d.ts). */
-const LAND_SHAPES: ReadonlySet<GemShapeKind> = new Set(['bevel', 'crown', 'bowl', 'spires', 'caps', 'bow', 'hood']);
+const LAND_SHAPES: ReadonlySet<GemShapeKind> = new Set(['bevel', 'crown', 'bowl', 'spires', 'caps', 'bow', 'hood', 'padlock']);
 const snap = (v: number): number => Math.round(v * 100) / 100;
 
 function fromGeometry(geo: THREE.BufferGeometry, scale: readonly [number, number, number], turns: boolean): LandModel {

@@ -10,13 +10,14 @@
 // B3 (21 Dec): two RARE blocks have a shape of their own as well (small budgets, no cut):
 //   bow     gift box: the plain cube + a ribbon bow (two loops, two tails, a knot) = 46 triangles.
 //   hood    toadstool: a round-shouldered cap over a narrower stem, the cap hangs over it on all sides = 30 triangles.
+// OWN WORLDS (23 Dec): 'padlock' world lock: a stout gold padlock with a keyhole on all four sides under a steel shackle = 94 triangles. Always.
 // B5 (22 Dec): three blocks are a small turned MODEL (8 sides, flat colours from fixed texels of their side face, b5Faces.ts TOY_TEXELS):
 //   bell     call bell: a brass bell (flared lip, waist, shoulder, knob) on a wooden foot = 118 triangles. Only on the top of a stack.
 //   cushion  spring cushion: a plump pillow with one gold button and four tassels over a wooden spring box = 136 triangles. Top of a stack.
 //   bollard  rope post: a round mooring post with two rope wraps and a wider head = 182 triangles. Always (things may stand on its head).
 // Pure maths + three.js geometry (tested in Node: gemShapes.test.ts). No new material, no new draw call (same six groups).
 import * as THREE from 'three';
-import { getBlockType, isBlockId } from '@pixel-hotel/shared';
+import { getBlockType, isBlockId, WORLD_LOCK_ID } from '@pixel-hotel/shared';
 import { BLOCK_H, BLOCK_W } from './blockLayout.ts';
 import { TOPPER_TEXELS } from './b1Faces.ts';
 import { TOY_TEXELS } from './b5Faces.ts';
@@ -24,10 +25,10 @@ import { TOY_TEXELS } from './b5Faces.ts';
 /** The texture coordinate of the centre of texel (x, y) of a 32 face (y down): toppers take their colour from the top face's design. */
 const tx = (p: readonly [number, number]): UV => [(p[0] + 0.5) / 32, 1 - (p[1] + 0.5) / 32];
 
-export type GemShapeKind = 'bevel' | 'crown' | 'bowl' | 'spires' | 'caps' | 'bow' | 'hood' | 'bell' | 'cushion' | 'bollard';
-export const GEM_SHAPE_KINDS: readonly GemShapeKind[] = ['bevel', 'crown', 'bowl', 'spires', 'caps', 'bow', 'hood', 'bell', 'cushion', 'bollard'];
+export type GemShapeKind = 'bevel' | 'crown' | 'bowl' | 'spires' | 'caps' | 'bow' | 'hood' | 'bell' | 'cushion' | 'bollard' | 'padlock';
+export const GEM_SHAPE_KINDS: readonly GemShapeKind[] = ['bevel', 'crown', 'bowl', 'spires', 'caps', 'bow', 'hood', 'bell', 'cushion', 'bollard', 'padlock'];
 /** B5: the kinds that are a whole small model (no cube under them): no cube-face emblems, their own triangle budget. */
-export const TOY_SHAPE_KINDS: ReadonlySet<GemShapeKind> = new Set(['bell', 'cushion', 'bollard']);
+export const TOY_SHAPE_KINDS: ReadonlySet<GemShapeKind> = new Set(['bell', 'cushion', 'bollard', 'padlock']);
 /** B5: triangles a toy shape may cost (the guide: a toy model under 300). */
 export const TOY_SHAPE_TRI_BUDGET = 300;
 export function isGemShapeKind(v: unknown): v is GemShapeKind {
@@ -37,9 +38,9 @@ export function isGemShapeKind(v: unknown): v is GemShapeKind {
 /** The chamfer of the cut cube (world units, about 2 texels of the 32 texel face). */
 export const GEM_CHAMFER = 0.07;
 /** Triangle budgets (the guide: bevel 44, a topper at most 40 extra, a legendary at most 120 in all). */
-export const GEM_SHAPE_TRIS: Readonly<Record<GemShapeKind, number>> = { bevel: 44, crown: 92, bowl: 70, spires: 80, caps: 80, bow: 46, hood: 30, bell: 112, cushion: 136, bollard: 182 };
+export const GEM_SHAPE_TRIS: Readonly<Record<GemShapeKind, number>> = { bevel: 44, crown: 92, bowl: 70, spires: 80, caps: 80, bow: 46, hood: 30, bell: 112, cushion: 136, bollard: 182, padlock: 94 };
 /** How far a topper rises above the top of the cube (world units): the icon frame needs it. */
-export const GEM_TOPPER_H: Readonly<Record<GemShapeKind, number>> = { bevel: 0, crown: 0.36, bowl: 0.1, spires: 0.32, caps: 0.22, bow: 0.2, hood: 0, bell: 0, cushion: 0, bollard: 0 };
+export const GEM_TOPPER_H: Readonly<Record<GemShapeKind, number>> = { bevel: 0, crown: 0.36, bowl: 0.1, spires: 0.32, caps: 0.22, bow: 0.2, hood: 0, bell: 0, cushion: 0, bollard: 0, padlock: 0 };
 
 type V3 = readonly [number, number, number];
 type UV = readonly [number, number];
@@ -438,6 +439,56 @@ function addBollard(m: Builder, h: number): void {
   addLid(m, H, y(1), 0); // 6
 }
 
+/** World lock: the gold body (a box with cut edges, the picture of the side face with its keyhole on every side) and the steel shackle: a
+ *  square bar bent over it along x, so from each of the four camera turns it is seen at the same slant. */
+function addPadlock(m: Builder, h: number): void {
+  const T = TOY_TEXELS.padlock;
+  const y = (t: number): number => -h / 2 + t * h;
+  const [B, c, top] = [0.42, 0.06, 0.55];
+  const [lit, shade] = [tx(T.lit), tx(T.shade)];
+  for (let i = 0; i < 4; i++) {
+    const [nx, nz] = ([[1, 0], [0, 1], [-1, 0], [0, -1]] as const)[i]!;
+    const at = (out: number, along: number, yy: number): V3 => [nx * out + nz * along, yy, nz * out - nx * along];
+    const v = 1 - T.bodyTop / 32;
+    m.quad(4, [nx, 0, nz], at(B, -B + c, y(0)), at(B, B - c, y(0)), at(B, B - c, y(top) - c), at(B, -B + c, y(top) - c), [[0, 0], [1, 0], [1, v], [0, v]]);
+    m.quad(4, [nx, 1, nz], at(B, -B + c, y(top) - c), at(B, B - c, y(top) - c), at(B - c, B - c, y(top)), at(B - c, -B + c, y(top)), [lit, lit, lit, lit]);
+    // the upright cut edge to the next side and its corner
+    const n2: V3 = [nx + nz, 0, nz - nx];
+    const e = [at(B, B - c, y(0)), at(B - c, B, y(0)), at(B - c, B, y(top) - c), at(B, B - c, y(top) - c)] as const;
+    m.quad(4, n2, e[0], e[1], e[2], e[3], [shade, shade, shade, shade]);
+    m.tri(4, [n2[0], 1, n2[2]], e[3], e[2], at(B - c, B - c, y(top)), lit, lit, lit);
+  }
+  m.quad(2, [0, 1, 0], [-B + c, y(top), -B + c], [B - c, y(top), -B + c], [B - c, y(top), B - c], [-B + c, y(top), B - c]);
+  // the shackle: the middle line of the bar in the x-y plane, two legs and an arch of six steps
+  const [R, bar] = [0.24, 0.085];
+  const spring = y(1) - bar - R;
+  const line: [number, number][] = [[R, y(top) - 0.02]];
+  for (let k = 0; k <= 6; k++) line.push([Math.cos((k / 6) * Math.PI) * R, spring + Math.sin((k / 6) * Math.PI) * R]);
+  line.push([-R, y(top) - 0.02]);
+  const dir = (k: number): [number, number] => {
+    const [a, b] = [line[Math.max(0, k - 1)]!, line[Math.min(line.length - 1, k + 1)]!];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; // the outward side of the bend
+  };
+  const ring = (k: number): V3[] => {
+    const [px, py] = line[k]!;
+    const [ox, oy] = dir(k);
+    return ([[1, 1], [1, -1], [-1, -1], [-1, 1]] as const).map(([o, z]) => [px + ox * o * bar, Math.min(y(1), py + oy * o * bar), z * bar] as V3);
+  };
+  const tones = [tx(T.steelLit), tx(T.steel), tx(T.steelShade), tx(T.steel)];
+  for (let k = 0; k + 1 < line.length; k++) {
+    const [a, b] = [ring(k), ring(k + 1)];
+    const mid: V3 = [(line[k]![0] + line[k + 1]![0]) / 2, (line[k]![1] + line[k + 1]![1]) / 2, 0];
+    for (let s = 0; s < 4; s++) {
+      const j = (s + 1) % 4;
+      const q = [a[s]!, a[j]!, b[j]!, b[s]!] as const;
+      const out: V3 = [(q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4 - mid[0], (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4 - mid[1], (q[0][2] + q[1][2] + q[2][2] + q[3][2]) / 4];
+      const t = tones[s]!;
+      m.quad(4, out, q[0], q[1], q[2], q[3], [t, t, t, t]);
+    }
+  }
+}
+
 /** The geometry of a gem shape (block-centred, `grow` widens the cube like shapeGeo's crack overlay). */
 export function gemShapeGeometry(kind: GemShapeKind, grow = 0, projected = false): THREE.BufferGeometry {
   const w = BLOCK_W + grow;
@@ -447,6 +498,7 @@ export function gemShapeGeometry(kind: GemShapeKind, grow = 0, projected = false
   if (kind === 'bell') addBell(m, h);
   else if (kind === 'cushion') addCushion(m, w, h);
   else if (kind === 'bollard') addBollard(m, h);
+  else if (kind === 'padlock') addPadlock(m, h);
   else if (kind === 'hood') addHood(m, w, h);
   else if (kind === 'bow') {
     addCube(m, w, h);
@@ -475,6 +527,7 @@ const RARE_SHAPES: Readonly<Record<string, GemShapeKind>> = { gift_box: 'bow', t
 export function gemShapeOf(id: string, open = true): GemShapeKind | null {
   if (!isBlockId(id)) return null;
   if (id === 'rope_post') return 'bollard'; // B5: a post is a post, also with something standing on its head
+  if (id === WORLD_LOCK_ID) return 'padlock'; // OWN WORLDS: a lock is a lock, also with something standing on it
   if (RARE_SHAPES[id]) return open ? RARE_SHAPES[id]! : null;
   const rank = getBlockType(id).rank;
   if (rank !== 'ultra_rare' && rank !== 'legendary') return null;

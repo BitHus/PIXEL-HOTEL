@@ -46,7 +46,7 @@ export function createTrophies3d(api: GameAPI, toast: Toast, after: () => Promis
     },
     async update(p) {
       rows = await api.getTrophies();
-      const realm = (await api.getRealm()).realm;
+      const realm = (await api.getRealm(0)).realm;
       book?.setTrophies(rows, { player: p, realm });
       const ready = rows.filter((r) => r.state === 'ready');
       for (const r of ready) {

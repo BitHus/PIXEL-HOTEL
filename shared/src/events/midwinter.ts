@@ -24,6 +24,7 @@ import type { GameState } from '../gameState.ts';
 import { applyChange } from '../ledger.ts';
 import { getDrinkType, isDrinkId } from '../materials.ts';
 import { realmWindow } from '../realm/grid.ts';
+import { REALM_GEN_WORLD } from '../config/worlds.ts';
 import { inPlot, tavernPlot, type PlotLand } from '../realm/plots.ts';
 import { surfacePoolOf } from '../realm/terrain.ts';
 import { riddleTagsOf } from '../riddle.ts';
@@ -198,6 +199,7 @@ export function midwinterBoughs(state: GameState, at: number, force = false): { 
  * tavern, shaft and pond plots (and the pond rim), inside the window and clear of the gen 1 surface lava pool. Pure, the same for the same land.
  */
 export function midwinterLanternSpots(land: PlotLand): { x: number; z: number }[] {
+  if (land.gen === REALM_GEN_WORLD) return []; // OWN WORLDS: the festival lanterns stand on the home land only
   const plots = tavernPlot(land);
   const pool = land.gen === 2 ? null : surfacePoolOf(land.seed);
   const rim = (p: typeof plots.pond, r: number) => ({ x0: p.x0 - r, z0: p.z0 - r, w: p.w + 2 * r, d: p.d + 2 * r });
