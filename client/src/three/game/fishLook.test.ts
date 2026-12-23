@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { BASE_CATCH_TYPES, FISH_BAR, FISH_SIZE_POWER } from '@pixel-hotel/shared';
 import {
-  LET_GO_NOTE, LINE_CALM_AT, LINE_RED_AT, lineMix, lineStrain, pondTally, pondTallyText, redLineNote, reelNote, reelSide, SHADOW_APPROACH_MS, SHADOW_BITE, SHADOW_FAR,
+  LET_GO_NOTE, LINE_CALM_AT, LINE_RED_AT, lineMix, lineStrain, pondTally, pondTallyText, rareInWater, redLineNote, reelNote, reelSide, SHADOW_APPROACH_MS, SHADOW_BITE, SHADOW_FAR,
   SHADOW_NEAR, SHADOW_REEL, shadowDistance, shadowLength, shadowOpacity, shadowShimmers, STYLE_NOTE, tugBuzz, tugNow,
 } from './fishLook.ts';
 
@@ -35,6 +35,12 @@ describe('FISHING LOOK 10 Dec', () => {
     expect(shadowShimmers('rare')).toBe(false);
     expect(shadowShimmers('ultra_rare')).toBe(true);
     expect(shadowShimmers('legendary')).toBe(true);
+  });
+  it('only a rare FISH shows itself in the water: no common, no fished-up thing', () => {
+    expect(rareInWater({ rank: 'rare', cm: 40 })).toBe(true);
+    expect(rareInWater({ rank: 'legendary', cm: 150 })).toBe(true);
+    expect(rareInWater({ rank: 'common', cm: 12 })).toBe(false);
+    expect(rareInWater({ rank: 'ultra_rare', cm: null })).toBe(false);
   });
   it('reel side maps the bar to -1 .. 1', () => {
     expect(reelSide(0)).toBe(-1);

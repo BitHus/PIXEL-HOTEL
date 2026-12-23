@@ -9,7 +9,7 @@ import { C, co, cy, ext, line, sp, type Part, type Ramp, type Shape } from './ch
 
 type Dorsal = 'spiky' | 'round' | 'low' | 'back' | 'plates' | 'tiny';
 type Tail = 'fork' | 'fan' | 'round' | 'shark';
-interface Look {
+export interface Look {
   /** Body length / height (x / y scale of a 0.6 ball). */
   readonly len: number;
   readonly h: number;
@@ -184,6 +184,9 @@ const LOOKS: Readonly<Record<string, Look>> = {
   mirage_koi: { len: 1.3, h: 0.86, dorsal: 'low', tail: 'fan', whiskers: 1, marks: 'spots' },
   northlight_char: { len: 1.5, h: 0.74, dorsal: 'plates', tail: 'fork', marks: 'line' },
 };
+
+/** The silhouette numbers of a fish (game/fishShape.ts draws its shadow in the water from them); undefined = the eel, which has its own shape. */
+export const fishLookOf = (id: string): Look | undefined => LOOKS[id];
 
 /** Fish id -> its ramp (d back and fins, m body, l belly, a ONE accent). Colours follow fish.json icon.colors. */
 export const FISH_CHARMS: Readonly<Record<string, Ramp>> = {

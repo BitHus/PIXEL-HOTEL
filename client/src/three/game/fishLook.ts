@@ -45,6 +45,13 @@ export function shadowLength(cm: number | null): number {
   return Math.max(0.42, Math.min(1.6, 0.3 + cm / 90));
 }
 
+/** RARE IN THE WATER (23 Dec): a fish from rare up is seen coming: a clearer shadow with a soft edge of its rank colour. A fished-up thing
+ *  (cm null) stays a plain blob. It shows nothing before the shadow itself does. */
+export function rareInWater(s: { rank: Rank; cm: number | null }): boolean {
+  return s.cm !== null && s.rank !== 'common';
+}
+export const RARE_SHADOW_PLUS = 0.2;
+
 /** Ranks that shimmer under the water (the rank colour shows through the shadow). */
 export function shadowShimmers(rank: Rank): boolean {
   return rank === 'ultra_rare' || rank === 'legendary';

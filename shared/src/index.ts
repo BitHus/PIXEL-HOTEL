@@ -58,6 +58,7 @@ export * from './gains.ts';
 export * from './seen.ts';
 export * from './fish.ts';
 export * from './fishWhen.ts';
+export * from './fishBites.ts';
 export * from './lakeLayout.ts';
 export * from './woodcut.ts';
 export { bankCatch, bankCatchResult, type CatchRecord, bobberState, catchesOfRank, fishDone, fishInBox, fishPowerOf, fishRecastReady, fishStep, fishTopSpeed, newFishSession, rollCatch, type FishMood } from './fishing.ts';

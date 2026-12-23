@@ -83,12 +83,28 @@ export function sagStep(sag: number, target: number, look: BobberLook, dtMs: num
 export const NIBBLE_WOBBLE_MS = 320;
 export const NIBBLE_DROP = 0.025;
 export const BITE_DROP = 0.2;
-export function bobberPose(look: BobberLook, nibbleAgeMs: number, underFrac: number, still = false): { drop: number; tilt: number } {
+export function bobberPose(look: BobberLook, nibbleAgeMs: number, underFrac: number, still = false, weight = 1): { drop: number; tilt: number } {
   if (look === 'under') return { drop: BITE_DROP * Math.min(1, Math.max(0, underFrac) * 4), tilt: 0 };
   if (look === 'reel' || look === 'none' || nibbleAgeMs < 0 || nibbleAgeMs >= NIBBLE_WOBBLE_MS) return { drop: 0, tilt: 0 };
   const k = nibbleAgeMs / NIBBLE_WOBBLE_MS;
   const hump = Math.sin(k * Math.PI);
-  return { drop: NIBBLE_DROP * hump, tilt: still ? 0.2 * hump : 0.4 * Math.sin(k * Math.PI * 2) * (1 - 0.4 * k) };
+  return { drop: NIBBLE_DROP * hump * weight, tilt: (still ? 0.2 * hump : 0.4 * Math.sin(k * Math.PI * 2) * (1 - 0.4 * k)) * weight };
+}
+
+/** RARE IN THE WATER (23 Dec): a rarer fish nibbles heavier: the bobber rocks and dips more (bobberPose `weight`), its ring is wider. Still
+ *  only a wobble: the bobber stays afloat (the bite is the only time it is gone). */
+export const NIBBLE_WEIGHT: Record<Rank, number> = { common: 1, rare: 1.25, ultra_rare: 1.4, legendary: 1.55 };
+
+/** RARE IN THE WATER: the glint that runs over a rare fish's back from tail to head: `at` along the body (-0.5 .. 0.5), `size` 0..1. Rarer =
+ *  more often. Reduced motion: one still, soft glint. Commons have none. */
+export const GLINT_MS = 700;
+export const GLINT_EVERY_MS: Record<Rank, number> = { common: 0, rare: 2000, ultra_rare: 1500, legendary: 1100 };
+export function fishGlint(rank: Rank, ms: number, still = false): { at: number; size: number } {
+  const every = GLINT_EVERY_MS[rank];
+  if (!every) return { at: 0, size: 0 };
+  if (still) return { at: 0.15, size: 0.6 };
+  const k = (ms % every) / GLINT_MS;
+  return k >= 1 ? { at: 0, size: 0 } : { at: -0.3 + 0.65 * k, size: Math.sin(k * Math.PI) };
 }
 
 /** R21-FISH-2: the ring on the water at `ageMs`: a nibble makes one small faint ring close to the bobber, the bite (and a landing) the

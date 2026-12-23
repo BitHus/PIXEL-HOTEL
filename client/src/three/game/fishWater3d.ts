@@ -4,7 +4,11 @@
 //   one that comes for the bait: it closes in while the line waits, darts at each nibble, sits under the bobber at the bite and pulls
 //   the bobber side to side in the reel. Its length follows the catch (a big fish = a big shadow); ultra rare and legendary shimmer in
 //   their rank colour. 2 draw calls (the drifting ones are one instanced mesh).
+//   RARE IN THE WATER (23 Dec): a fish from rare up has its own outline (fishShape.ts), a soft rim in its rank colour (a dark shape alone
+//   is lost on deep water) and a glint that runs over its back: 2 more draw calls, only then.
 import * as THREE from 'three';
+import { fishLookOf } from '../fx/fishCharms3d.ts';
+import { shadowOutline } from './fishShape.ts';
 
 const DROPS = 16;
 const DROP_MS = 650;
@@ -85,6 +89,16 @@ function shadowGeometry(): THREE.BufferGeometry {
   return new THREE.ShapeGeometry(s, 6).rotateX(-Math.PI / 2);
 }
 
+/** A small four-point star lying on the water (the glint), 1 unit across. */
+function glintGeometry(): THREE.BufferGeometry {
+  const pts = Array.from({ length: 8 }, (_, i) => {
+    const a = (i * Math.PI) / 4;
+    const r = i % 2 ? 0.09 : 0.5;
+    return new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r);
+  });
+  return new THREE.ShapeGeometry(new THREE.Shape(pts)).rotateX(-Math.PI / 2);
+}
+
 const SHADOW_COLOR = new THREE.Color(0x0b1a2a);
 const AMBIENT_N = 3;
 
@@ -105,9 +119,29 @@ export function createFishWater() {
   const boxGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   // THE fish (the one on this line).
   const mat = new THREE.MeshBasicMaterial({ color: SHADOW_COLOR.clone(), transparent: true, opacity: 0, depthWrite: false });
-  const one = new THREE.Mesh(geo, mat);
+  const one = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>(geo, mat);
   one.visible = false;
   one.renderOrder = 2;
+  // The rare fish: outlines per species (kept while the lake lives), the rim and the glint.
+  const shapes = new Map<string, THREE.BufferGeometry>();
+  const shapeOf = (id: string): THREE.BufferGeometry => {
+    let g = shapes.get(id);
+    if (!g) {
+      g = new THREE.ShapeGeometry(new THREE.Shape(shadowOutline(fishLookOf(id)).map(([x, y]) => new THREE.Vector2(x, y)))).rotateX(-Math.PI / 2);
+      shapes.set(id, g);
+    }
+    return g;
+  };
+  const rimMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false });
+  const rim = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>(geo, rimMat);
+  const glintGeo = glintGeometry();
+  const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const glint = new THREE.Mesh(glintGeo, glintMat);
+  rim.visible = glint.visible = false;
+  rim.renderOrder = 1;
+  glint.renderOrder = 3;
+  let rare = false;
+  let len = 1;
   // The drifting ones (lake only).
   const ambMat = new THREE.MeshBasicMaterial({ color: SHADOW_COLOR, transparent: true, opacity: 0, depthWrite: false });
   const amb = new THREE.InstancedMesh(geo, ambMat, AMBIENT_N);
@@ -130,6 +164,8 @@ export function createFishWater() {
 
   return {
     one,
+    rim,
+    glint,
     ambient: amb,
     /** The water cells (world units, centres) the drifting shadows may swim over, and the surface height. Empty = none. */
     setWater(cells: { x: number; z: number }[], y: number): void {
@@ -178,17 +214,28 @@ export function createFishWater() {
       });
       amb.instanceMatrix.needsUpdate = true;
     },
-    /** Sets this cast's fish look: length (world units) and shimmer colour (null = a plain shadow); `square` = a chest's shadow. */
-    castLook(len: number, shimmerHex: string | null, square = false): void {
-      one.geometry = square ? boxGeo : geo;
+    /** Sets this cast's fish look: length (world units) and shimmer colour (null = a plain shadow); `square` = a chest's shadow; `own` = a
+     *  rare fish: its own outline and its rank colour for the rim and the glint. */
+    castLook(length: number, shimmerHex: string | null, square = false, own: { id: string; color: string } | null = null): void {
+      len = length;
+      rare = own !== null;
+      one.geometry = square ? boxGeo : own ? shapeOf(own.id) : geo;
       one.scale.set(len, 1, len);
+      if (own) {
+        rim.geometry = one.geometry;
+        rim.scale.set(len * 1.12, 1, len * 1.12 + 0.08);
+        rimMat.color.set(own.color);
+        glintMat.color.set(own.color).lerp(shimmer.set(0xffffff), 0.6);
+      }
       shimmerOn = shimmerHex !== null;
       if (shimmerHex) shimmer.set(shimmerHex);
       mat.color.copy(SHADOW_COLOR);
     },
     /** THE fish this frame: where it is (world), the way it faces (yaw, radians: 0 = head to +x), how clear it is; null = hidden. */
-    place(at: THREE.Vector3 | null, faceYaw: number, opacity: number, t: number): void {
+    place(at: THREE.Vector3 | null, faceYaw: number, opacity: number, t: number, shine: { at: number; size: number } = { at: 0, size: 0 }): void {
       one.visible = at !== null && opacity > 0.01;
+      rim.visible = one.visible && rare;
+      glint.visible = rim.visible && shine.size > 0.01;
       if (!at || !one.visible) return;
       let turn = faceYaw - yaw;
       turn = Math.atan2(Math.sin(turn), Math.cos(turn));
@@ -196,11 +243,26 @@ export function createFishWater() {
       one.position.set(at.x, at.y + 0.014, at.z);
       one.rotation.y = yaw + Math.sin(t * 7) * 0.1;
       mat.opacity = opacity;
+      if (rim.visible) {
+        rim.position.set(at.x, at.y + 0.012, at.z);
+        rim.rotation.y = one.rotation.y;
+        rimMat.opacity = opacity * 0.7;
+      }
+      if (glint.visible) {
+        const d = shine.at * len;
+        glint.position.set(at.x + Math.cos(one.rotation.y) * d, at.y + 0.02, at.z - Math.sin(one.rotation.y) * d);
+        glint.scale.setScalar((0.3 + 0.25 * len) * shine.size);
+        glintMat.opacity = Math.min(1, opacity * 1.8);
+      }
       if (shimmerOn) mat.color.copy(SHADOW_COLOR).lerp(shimmer, 0.35 + 0.25 * Math.sin(t * 4));
     },
     dispose(): void {
       geo.dispose();
       boxGeo.dispose();
+      for (const g of shapes.values()) g.dispose();
+      rimMat.dispose();
+      glintGeo.dispose();
+      glintMat.dispose();
       mat.dispose();
       ambMat.dispose();
     },
