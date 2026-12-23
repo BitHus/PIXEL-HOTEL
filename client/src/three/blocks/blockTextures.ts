@@ -7,6 +7,7 @@ import { bevelEdge } from './bevel.ts';
 import type { BlockLook } from './blockLooks.ts';
 import { GEM_RAMPS, GEM_S, GLINT_AT, PRISM_FIRE, PRISM_OPAL, gemCutColor, gemZone, type GemKind } from './gemLooks.ts';
 import { HEART_GLOW, heartGlowShares, heartTexels, type HeartKind } from './gemHearts.ts';
+import { drawB7Face, drawB7Overlay, runsOn } from './b7Faces.ts';
 import { drawB1Face } from './b1Faces.ts';
 import { B2_PATTERNS, b2Edge, drawB2Face, fireflyLights, goldVein, mossCap } from './b2Faces.ts';
 import { B5_PATTERNS, drawB5Face } from './b5Faces.ts';
@@ -189,7 +190,7 @@ function gemCut(g: G, kind: GemKind): void {
     }
 }
 
-export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boolean): void {
+export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boolean, edge = true): void {
   const base = hex(top ? look.top : look.base);
   const detail = hex(look.detail);
   const dark = shade(hex(look.base), -0.45);
@@ -198,27 +199,11 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
   g.fillRect(0, 0, S, S);
   // B1 (21 Dec): the ultra rare and legendary emblem faces and amber live in b1Faces.ts
   // B2 + B3 (21 Dec): the first-hour commons and the rare blocks live in b2Faces.ts
-  if (!drawB1Face(g, look, top) && !drawB2Face(g, look, top) && !drawB5Face(g, look, top)) switch (look.pattern) {
+  if (!drawB7Face(g, look, top) && !drawB1Face(g, look, top) && !drawB2Face(g, look, top) && !drawB5Face(g, look, top)) switch (look.pattern) {
     case 'gem':
       // GEM BLOCKS 19 DEC: the table of a full gem face (the cut follows below)
       gemTable(g, look.gem ?? 'crystal', look.heart);
       break;
-    case 'scallop': {
-      // Mirrored half shell. Each tessera takes two texels, with cream grout between the ribs.
-      speckle(g, rnd, hex('sand'), 22);
-      const shell = ['     ##', '  ## #o', ' #oo#oo', ' #oo#o+', '#+oo#o+', '#+oo+#+', ' #+oo#+', '  #+o#+', '   #+#o', '   #o+o', '  #oooo', '  #####'];
-      for (const [j, row] of shell.entries()) {
-        for (let i = 0; i < row.length; i++) {
-          const c = row[i];
-          if (c === ' ') continue;
-          g.fillStyle = c === '#' ? mortar : c === 'o' ? detail : base;
-          for (const x of [2 + i * 2, 28 - i * 2]) g.fillRect(x, 4 + j * 2, 2, 2);
-        }
-      }
-      g.fillStyle = mortar;
-      for (const x of [2, 27]) for (const y of [2, 27]) g.fillRect(x, y, 3, 3);
-      break;
-    }
     case 'hawser': {
       if (top) {
         // Sawn end grain and a split running in from the rim.
@@ -275,21 +260,6 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
           g.fillRect(x + 2, y, 3, 1);
         }
       }
-      break;
-    }
-    case 'limewash': {
-      // Short trowel marks over plaster. Small broken edges expose the brick below.
-      speckle(g, rnd, mortar, 13);
-      for (const [x, y, w] of [[4, 6, 8], [14, 6, 4], [8, 10, 5], [22, 21, 7], [19, 25, 5]] as const) {
-        g.fillStyle = mortar;
-        g.fillRect(x - 1, y, w + 2, 2);
-        g.fillRect(x + 1, y - 1, w - 2, 4);
-        g.fillStyle = detail;
-        g.fillRect(x, y, w, 1);
-        g.fillRect(x + 1, y + 1, w - 2, 1);
-      }
-      g.fillStyle = hex('white');
-      for (const [x, y] of [[2, 15], [21, 9], [9, 24], [24, 24]] as const) g.fillRect(x, y, 4, 1);
       break;
     }
     case 'trellis': {
@@ -375,25 +345,6 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
       }
       break;
     }
-    case 'gravel': {
-      // Rounded river chips bedded in sand, with scattered cool stones.
-      for (let row = 0; row < 6; row++) {
-        for (let col = 0; col < 5; col++) {
-          const x = col * 6 + (row % 2 ? 3 : 1);
-          const y = row * 5 + 1;
-          const w = rnd() < 0.5 ? 4 : 5;
-          g.fillStyle = (row + 2 * col) % 5 === 0 ? detail : shade(base, -0.22);
-          g.fillRect(x + 1, y + 1, w - 2, 3);
-          g.fillRect(x, y + 1, w, 2);
-          g.fillStyle = shade(base, 0.2);
-          g.fillRect(x + 1, y, w - 2, 1);
-        }
-      }
-      break;
-    }
-    case 'brick':
-      courses(g, rnd, base, mortar, 4, 2, 0.3);
-      break;
     case 'tile':
       courses(g, rnd, base, mortar, 2, 2, 0.08);
       break;
@@ -454,31 +405,6 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
       }
       break;
     }
-    case 'knapped': {
-      // SPLICE TREE art pass 17 Dec: KNAPPED FLINT walling: squared black flints of mixed widths, coursed in pale lime mortar, each split
-      // face lit with a facet and a white glint (flushwork)
-      g.fillStyle = mortar;
-      g.fillRect(0, 0, S, S);
-      const widths = [[7, 9, 6, 10], [9, 6, 8, 9], [6, 10, 7, 9], [8, 7, 9, 8]] as const;
-      for (let row = 0; row < 4; row++) {
-        let x = row % 2 ? -3 : 0;
-        for (let i = 0; x < S; i = (i + 1) % 4) {
-          const w = widths[row]![i]!;
-          const c = rnd() < 0.3 ? detail : base;
-          g.fillStyle = c;
-          g.fillRect(x + 1, row * 8 + 1, w - 2, 6);
-          g.fillStyle = shiftStep(c, 1);
-          g.fillRect(x + 1, row * 8 + 1, w - 3, 1);
-          g.fillRect(x + 1, row * 8 + 2, 1, 2);
-          if ((row + i) % 2 === 0) {
-            g.fillStyle = hex('white');
-            g.fillRect(x + 2, row * 8 + 2, 1, 1);
-          }
-          x += w;
-        }
-      }
-      break;
-    }
     case 'trowel': {
       // SPLICE TREE art pass 17 Dec: MORTAR: wet lime, smoothed in sweeping trowel ridges (a lit crest over a shaded trough), a little grit
       for (let k = 0; k < 5; k++) {
@@ -518,38 +444,9 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
       }
       break;
     }
-    case 'hextile': {
-      // SPLICE TREE S2 (GLAZED work): an OCTAGON-AND-DOT tile floor: a straight grid of glazed octagons in pale grout, a small diamond of the
-      // detail colour where four corners meet, each tile lit on its top edge with a white glaze glint (never bricks, never the square mosaic)
-      g.fillStyle = mortar;
-      g.fillRect(0, 0, S, S);
-      const alt = dim(base);
-      for (let row = 0; row < 4; row++)
-        for (let col = 0; col < 4; col++) {
-          const c = (row + col) % 2 ? alt : base;
-          for (let v = 0; v < 7; v++)
-            for (let u = 0; u < 7; u++) {
-              if (Math.min(u, 6 - u) + Math.min(v, 6 - v) < 2) continue; // the cut corners
-              g.fillStyle = v <= 1 && Math.min(u, 6 - u) + v >= 2 && v === Math.max(0, 2 - Math.min(u, 6 - u)) ? shiftStep(c, 1) : v === 6 || (v === 5 && Math.min(u, 6 - u) < 1) ? dim(c) : c;
-              g.fillRect(col * 8 + u, row * 8 + v, 1, 1);
-            }
-          g.fillStyle = hex('white');
-          g.fillRect(col * 8 + 2, row * 8 + 2, 2, 1);
-        }
-      // the dots: a little diamond where four tiles meet
-      g.fillStyle = detail;
-      for (let row = 0; row <= 4; row++)
-        for (let col = 0; col <= 4; col++) {
-          const x = col * 8 - 1;
-          const y = row * 8 - 1;
-          g.fillRect(x, y - 1, 1, 3);
-          g.fillRect(x - 1, y, 3, 1);
-        }
-      break;
-    }
     case 'parquet': {
       // SPLICE TREE S2 (GLAZED work on wood; round 2: bigger for the icon): varnished PARQUET, a basket weave of four 4 px boards per
-      // 16 px square, the squares turned in turn, dark joints, and a varnish gleam running across the whole face
+      // 16 px square, the squares turned in turn, dark joints
       for (let by = 0; by < 2; by++)
         for (let bx = 0; bx < 2; bx++) {
           const across = (bx + by) % 2 === 0;
@@ -564,17 +461,6 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
           g.fillStyle = dark;
           g.fillRect(bx * 16, by * 16, 16, 1);
           g.fillRect(bx * 16, by * 16, 1, 16);
-        }
-      // the varnish gleam: a diagonal band one step lighter, never on a joint
-      const gleam = shiftStep(base, 1) === base ? hex('white') : shiftStep(base, 1);
-      for (let y = 1; y < S; y++)
-        for (let x = 1; x < S; x++) {
-          const d = x + y;
-          if (x % 16 === 0 || y % 16 === 0) continue;
-          if ((d >= 16 && d <= 18) || d === 22) {
-            g.fillStyle = gleam;
-            g.fillRect(x, y, 1, 1);
-          }
         }
       break;
     }
@@ -673,15 +559,11 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
       break;
     }
     case 'vinescroll': {
-      // round 2 (CARVED porcelain): a VINE SCROLL: a raised wavy stem with leaves in the detail colour on a sunk ground
+      // round 2 (CARVED porcelain): a cobalt FLOWER on a sunk ground (23 Dec: the vine scroll read as a scribble)
       carvedFrame(g, base, mortar);
-      const vy = (x: number): number => C + 5 * Math.sin(((x - 4) / 22) * 2 * Math.PI);
-      // the scroll is painted in cobalt under the glaze (navy stem, sky leaves), the way blue-and-white porcelain is
-      raised(g, (x, y) => x >= 5 && x <= S - 6 && Math.abs(y - vy(x)) <= 1, hex('navy'));
-      for (const [lx, side] of [[8, 1], [13, -1], [19, 1], [24, -1]] as const) {
-        const ly = vy(lx) + side * 3.4;
-        raised(g, (x, y) => ((x - lx) / 2.6) ** 2 + ((y - ly) / 1.7) ** 2 <= 1, hex('sky'));
-      }
+      // one cobalt flower under the glaze (sky petals, a navy heart), a sprig in every corner
+      for (const [dx, dy] of [[-4.5, -4.5], [4.5, -4.5], [-4.5, 4.5], [4.5, 4.5]] as const) raised(g, (x, y) => r2(x, y, C + dx, C + dy) <= 13, hex('sky'));
+      raised(g, (x, y) => r2(x, y) <= 9, hex('navy'));
       break;
     }
     case 'panel': {
@@ -737,40 +619,6 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
       break;
     }
     // ---------- SPLICE TREE S3: the dyed families (each its own face) and the pigment cake ----------
-    case 'plaster': {
-      // DYED PLASTER (mortar + a pigment): a coloured lime wall, a few broad trowel sweeps one step lighter, and on the sides a STENCILLED
-      // FRIEZE under the top (a deep band between two cream lines with cream lozenges and dots) and a deep skirting at the foot
-      const lit = shiftStep(base, 1) === base ? hex('white') : shiftStep(base, 1);
-      for (const [x0, y0, len] of [[3, 14, 11], [17, 19, 12], [6, 24, 9], [20, 12, 8]] as const)
-        for (let i = 0; i < len; i++) {
-          g.fillStyle = lit;
-          g.fillRect(x0 + i, y0 + Math.round(1.4 * Math.sin(i / 3)), 1, 1);
-        }
-      speckle(g, rnd, dim(base), 6);
-      if (top) {
-        g.fillStyle = mortar;
-        g.fillRect(2, 2, S - 4, 1);
-        g.fillRect(2, S - 3, S - 4, 1);
-        g.fillRect(2, 2, 1, S - 4);
-        g.fillRect(S - 3, 2, 1, S - 4);
-        break;
-      }
-      g.fillStyle = detail;
-      g.fillRect(0, 3, S, 7);
-      g.fillRect(0, S - 4, S, 3);
-      g.fillStyle = mortar;
-      g.fillRect(0, 2, S, 1);
-      g.fillRect(0, 10, S, 1);
-      g.fillRect(0, S - 5, S, 1);
-      for (let k = 0; k < 4; k++) {
-        const cx = k * 8 + 4;
-        g.fillRect(cx - 1, 5, 3, 3);
-        g.fillRect(cx, 4, 1, 5);
-        g.fillRect(cx - 2, 6, 5, 1);
-        g.fillRect(k * 8, 6, 1, 1);
-      }
-      break;
-    }
     case 'painted': {
       // PAINTED PLANKS: four UPRIGHT boards (plain planks lie flat), each in the paint with a lit left edge and a dark seam; the paint is
       // worn back to the bare oak at the board ends and in a few chips along the seams; two nail heads per board
@@ -838,91 +686,6 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
         }
       break;
     }
-    case 'pantile': {
-      // DYED ROOF TILES: round PANTILES (the plain roof is fish scales): four upright rolls, each lit on its left flank and shaded on its
-      // right, every other roll a sunk pan one step darker; courses every 8 px end in a lit lip over a dark shadow; walnut gaps
-      g.fillStyle = mortar;
-      g.fillRect(0, 0, S, S);
-      // the ends of a ramp (plum, night) have no darker step: there the pans stay and the deep colour shades the right flank; plum lights
-      // to orchid (its ramp's next step would be a red)
-      const up = (c: string): string => (c === hex('plum') ? hex('orchid') : shiftStep(c, 1) === c ? hex('white') : shiftStep(c, 1));
-      for (let k = 0; k < 4; k++) {
-        const body = k % 2 ? dim(base) : base;
-        const low = dim(body) === body ? detail : dim(body);
-        const ramp = [mortar, up(body), body, body, body, body, low, dim(low) === low ? hex('ink') : dim(low)];
-        for (let u = 1; u < 8; u++) {
-          g.fillStyle = ramp[u]!;
-          g.fillRect(k * 8 + u, 0, 1, S);
-        }
-        for (let row = 0; row < 4; row++) {
-          const y = row * 8 + (k % 2 ? 4 : 0);
-          g.fillStyle = dark;
-          g.fillRect(k * 8 + 1, (y + 7) % S, 7, 1);
-          g.fillStyle = detail;
-          g.fillRect(k * 8 + 2, (y + 6) % S, 5, 1);
-          g.fillStyle = up(body);
-          g.fillRect(k * 8 + 2, y % S, 4, 1);
-        }
-      }
-      break;
-    }
-    case 'delft': {
-      // DYED PORCELAIN: four white glazed tiles in silver grout, each with a PAINTED FLOWER in the colour (four petals, a dark heart, a lit
-      // petal edge) and quarter rings in the corners that close into a ring where four tiles meet; a glaze glint top-left
-      g.fillStyle = mortar;
-      g.fillRect(0, 0, S, 1);
-      g.fillRect(0, 16, S, 1);
-      g.fillRect(0, 0, 1, S);
-      g.fillRect(16, 0, 1, S);
-      const deep = dim(detail) === detail ? hex('ink') : dim(detail);
-      const lit = shiftStep(detail, 1) === detail ? hex('silver') : shiftStep(detail, 1);
-      for (const [ox, oy] of [[0, 0], [16, 0], [0, 16], [16, 16]] as const)
-        for (let y = 1; y < 16; y++)
-          for (let x = 1; x < 16; x++) {
-            const px = ox + x;
-            const py = oy + y;
-            const u = x - 8.5;
-            const v = y - 8.5;
-            const petal = ([[-3, 0], [3, 0], [0, -3], [0, 3]] as const).some(([a, b]) => (u - a) ** 2 + (v - b) ** 2 <= 3.6);
-            const ring = Math.min(...([[0, 0], [16, 0], [0, 16], [16, 16]] as const).map(([cx, cy]) => Math.hypot(x - cx, y - cy)));
-            if (Math.abs(u) <= 1 && Math.abs(v) <= 1) g.fillStyle = deep;
-            else if (petal) g.fillStyle = (u < 0 && v < 0 && Math.abs(u) + Math.abs(v) > 3.2) ? lit : detail;
-            else if (ring >= 3.5 && ring < 5) g.fillStyle = detail;
-            else continue;
-            g.fillRect(px, py, 1, 1);
-          }
-      g.fillStyle = hex('white');
-      for (const [ox, oy] of [[0, 0], [16, 0], [0, 16], [16, 16]] as const) g.fillRect(ox + 2, oy + 2, 2, 1);
-      break;
-    }
-    case 'dyecake': {
-      // THE PIGMENTS: a pressed DYE CAKE: grainy colour, a lit rim at the top, a sunk round seal with the dye plant's leaf on every side;
-      // the top is a heap of loose powder, lighter towards its peak
-      speckle(g, rnd, detail, 14);
-      speckle(g, rnd, hex(look.top), 8);
-      const lit = shiftStep(base, 1) === base ? hex('white') : shiftStep(base, 1);
-      if (top) {
-        for (let y = 0; y < S; y++)
-          for (let x = 0; x < S; x++) {
-            const r = Math.hypot(x - 15.5, y - 15.5);
-            if (r < 4) g.fillStyle = shiftStep(lit, 1) === lit ? hex('white') : shiftStep(lit, 1);
-            else if (r < 9 && (x + y) % 3 !== 0) g.fillStyle = lit;
-            else continue;
-            g.fillRect(x, y, 1, 1);
-          }
-        break;
-      }
-      g.fillStyle = lit;
-      g.fillRect(1, 1, S - 2, 2);
-      sunk(g, (x, y) => Math.hypot(x - 15.5, y - 17) <= 8, dim(base), base);
-      raised(g, (x, y) => {
-        const dy = y - 17;
-        return Math.abs(dy) <= 5 && Math.abs(x - 15.5) <= 3.2 - Math.abs(dy) * 0.55;
-      }, mortar);
-      g.fillStyle = dark;
-      g.fillRect(15, 13, 1, 9);
-      break;
-    }
     case 'crystal':
       g.fillStyle = shade(base, 0.35);
       g.fillRect(4, 4, 3, 12);
@@ -940,12 +703,6 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
       for (let i = 0; i < 26; i++) {
         g.fillStyle = shade(i % 3 ? base : detail, (rnd() - 0.5) * 0.3);
         g.fillRect(Math.floor(rnd() * S), Math.floor(rnd() * S), 4, 3);
-      }
-      break;
-    case 'cloth':
-      for (let row = 0; row < 8; row++) {
-        g.fillStyle = shade(row % 2 ? base : detail, row % 2 ? 0 : -0.1);
-        for (let x = (row % 2) * 2; x < S; x += 4) g.fillRect(x, row * 4, 2, 4);
       }
       break;
     case 'glow':
@@ -1025,49 +782,6 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
       }
       break;
     // ---- MORE BLOCKS 10 DEC: building sets ----
-    case 'shingles':
-      // fish-scale roof tiles: rows laid from the eaves up, each upper row over the one below, every tile with a ROUND foot, a dark
-      // outline, a lit left flank and a shaded foot (reads as a roof, not as brick courses)
-      g.fillStyle = mortar;
-      g.fillRect(0, 0, S, S);
-      for (let row = 4; row >= -1; row--)
-        for (let k = -1; k < 5; k++) {
-          const x0 = k * 8 + (row % 2 ? 4 : 0);
-          const y0 = row * 7 - 3;
-          const c = shade(base, (((k * 5 + row * 3) % 4) - 1.5) * 0.06);
-          const inside = (x: number, y: number): boolean => {
-            const u = x - x0 - 3.5;
-            const v = y - y0;
-            return Math.abs(u) <= 3.6 && v >= 0 && (v <= 6 || Math.hypot(u, v - 6) <= 3.6);
-          };
-          for (let y = y0; y < y0 + 11; y++)
-            for (let x = x0; x < x0 + 8; x++) {
-              if (y < 0 || y >= S || !inside(x, y)) continue;
-              const edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y + 1);
-              const v = y - y0;
-              g.fillStyle = edge ? mortar : x - x0 <= 1 ? shade(c, 0.18) : v >= 7 ? shade(c, -0.2) : c;
-              g.fillRect((x + S) % S, y, 1, 1);
-            }
-        }
-      break;
-    case 'cobble': {
-      // rounded cobbles of many sizes in dark joints, each lit top-left and shaded bottom-right
-      g.fillStyle = mortar;
-      g.fillRect(0, 0, S, S);
-      // 21 Dec: SIX big round stones (was twelve) so the one feature that survives at 32 px is 'three big keien'
-      const stones = [[1, 1, 14, 12], [16, 1, 15, 10], [1, 14, 11, 12], [13, 12, 18, 11], [1, 27, 14, 5], [16, 24, 15, 7]] as const;
-      for (const [x, y, w, h] of stones) {
-        const c = shade(base, (rnd() - 0.5) * 0.3);
-        g.fillStyle = c;
-        g.fillRect(x + 1, y, w - 2, h);
-        g.fillRect(x, y + 1, w, h - 2);
-        g.fillStyle = shade(c, 0.18);
-        g.fillRect(x + 1, y + 1, w - 3, 1);
-        g.fillStyle = shade(c, -0.2);
-        g.fillRect(x + 2, y + h - 2, w - 3, 1);
-      }
-      break;
-    }
     case 'ashlar': {
       // castle stone: three courses of big dressed blocks, each with a chiselled margin (light top-left, dark bottom-right)
       g.fillStyle = mortar;
@@ -1201,7 +915,7 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
       if (!top) { g.fillStyle = shade(base, -0.12); g.fillRect(0, S - 6, S, 6); }
       break;
   }
-  switch (look.overlay) {
+  if (!drawB7Overlay(g, look, look.overlay, top)) switch (look.overlay) {
     case 'moss':
       // B3: a 6-texel cap with two drips (b2Faces.ts), a full green top
       mossCap(g, top);
@@ -1214,28 +928,6 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
       break;
     case 'frost':
       speckle(g, rnd, hex('white'), 7);
-      break;
-    case 'bands':
-      if (!top) {
-        g.fillStyle = shade(detail, -0.2);
-        g.fillRect(0, 9, S, 2);
-        g.fillRect(0, 22, S, 2);
-      }
-      break;
-    case 'lichen':
-      // SPLICE TREE art pass 17 Dec: LICHEN: round crusty rosettes in lime, gold and butter (rim a step darker, a lit heart)
-      for (const [cx, cy, r, name] of [[7, 7, 3, 'lime'], [22, 9, 4, 'gold'], [12, 21, 3, 'butter'], [26, 24, 2, 'lime'], [4, 27, 2, 'gold'], [18, 15, 1, 'lime']] as const) {
-        const c = hex(name);
-        for (let dy = -r; dy <= r; dy++)
-          for (let dx = -r; dx <= r; dx++) {
-            const q = dx * dx + dy * dy;
-            if (q > r * r + 0.5) continue;
-            g.fillStyle = q > (r - 1) * (r - 1) + 0.5 ? shiftStep(c, -1) : c;
-            g.fillRect(cx + dx, cy + dy, 1, 1);
-          }
-        g.fillStyle = shiftStep(c, 1);
-        g.fillRect(cx - 1, cy - 1, 1, 1);
-      }
       break;
     case 'overgrown': {
       // SPLICE TREE art pass 17 Dec: MOSSY work: the stone stays visible; thick moss clumps on the top and a ragged fringe dripping down the
@@ -1275,126 +967,6 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
           g.fillStyle = shadow;
           g.fillRect(x, y + 2, 4, 1);
         }
-      }
-      break;
-    }
-    case 'weathered': {
-      // SPLICE TREE S2 (WEATHERED stone; round 2): what ROCK SALT does to stone: a honeycomb of salt pits (tafoni: the top-left wall of
-      // each pit in shadow, its bottom-right wall lit), one crack, a chipped corner and, on the sides, a white SALT BLOOM at the foot
-      const hole = shade(hex(look.base), -0.5);
-      const lip = shiftStep(base, 1) === base ? hex('white') : shiftStep(base, 1);
-      for (const [cx, cy, r] of [[7, 8, 2.8], [12, 5, 1.9], [11, 11, 2.2], [5, 14, 1.8], [16, 9, 1.5], [24, 19, 2.6], [20, 23, 1.7], [27, 25, 1.3]] as const)
-        for (let y = Math.floor(cy - r); y <= cy + r; y++)
-          for (let x = Math.floor(cx - r); x <= cx + r; x++) {
-            const dx = x - cx;
-            const dy = y - cy;
-            if (dx * dx + dy * dy > r * r) continue;
-            g.fillStyle = dx + dy < -r * 0.35 ? hole : dx + dy > r * 0.75 ? lip : shade(hex(look.base), -0.3);
-            g.fillRect(x, y, 1, 1);
-          }
-      const crack = hole;
-      for (const path of [[[27, 3], [24, 7], [25, 11], [21, 14]], [[4, 22], [8, 24], [9, 28]]] as const)
-        for (let i = 0; i + 1 < path.length; i++) {
-          const [ax, ay] = path[i]!;
-          const [bx, by] = path[i + 1]!;
-          const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
-          for (let k = 0; k <= n; k++) {
-            const x = Math.round(ax + ((bx - ax) * k) / n);
-            const y = Math.round(ay + ((by - ay) * k) / n);
-            g.fillStyle = crack;
-            g.fillRect(x, y, 1, 1);
-            g.fillStyle = lip;
-            g.fillRect(x + 1, y + 1, 1, 1);
-          }
-        }
-      // a chipped corner: a stepped bite out of the top-right, its broken face one step darker
-      for (const [x, y, w, h] of [[S - 7, 0, 7, 2], [S - 4, 2, 4, 2], [S - 2, 4, 2, 1]] as const) {
-        g.fillStyle = crack;
-        g.fillRect(x, y, w, h);
-      }
-      g.fillStyle = shade(hex(look.base), -0.25);
-      for (const [x, y, w, h] of [[S - 8, 0, 1, 2], [S - 5, 2, 1, 2], [S - 3, 4, 1, 1], [S - 2, 5, 2, 1]] as const) g.fillRect(x, y, w, h);
-      if (!top) {
-        // the salt bloom: a ragged white crust creeping up from the foot, a silver shadow line on its upper edge
-        for (let x = 0; x < S; x++) {
-          const h = 2 + ((x * 7 + (x >> 2) * 5) % 4) + (x % 9 === 4 ? 2 : 0);
-          g.fillStyle = hex('white');
-          g.fillRect(x, S - 1 - h, 1, h);
-          g.fillStyle = hex('silver');
-          g.fillRect(x, S - 2 - h, 1, 1);
-        }
-        g.fillStyle = dim(base);
-        for (const [x, len] of [[14, 9], [22, 6]] as const) g.fillRect(x, 1, 1, len);
-      } else {
-        g.fillStyle = hex('white');
-        for (const [x, y] of [[20, 4], [25, 9], [6, 25], [15, 28], [28, 15]] as const) g.fillRect(x, y, 1, 1);
-      }
-      break;
-    }
-    case 'silvered': {
-      // SPLICE TREE S2 round 2 (WEATHERED wood): sun and salt open the GRAIN into long dark splits (a lit lip under each), the boards
-      // shrink apart, rusty nail heads weep rust down the wood; logs split along the length, their end grain checks in radial cracks
-      const split = shade(hex(look.base), -0.5);
-      const lip = shiftStep(base, 1) === base ? hex('white') : shiftStep(base, 1);
-      const logs = look.pattern === 'logs';
-      const parquet = look.pattern === 'parquet';
-      // sun-bleached: two broken silver streaks along every board (along the logs), so weathered wood reads grey even at icon size, its
-      // own colour kept between them; a parquet gets a worn path instead, the varnish walked off one step lighter (no dither: it
-      // shimmered close up)
-      if (!(logs && top)) {
-        const worn = shiftStep(base, 1) === base ? hex('white') : shiftStep(base, 1);
-        for (let y = 0; y < S; y++)
-          for (let x = 0; x < S; x++) {
-            const u = logs ? y : x;
-            const v = logs ? x : y;
-            if (parquet ? Math.abs(x - y) <= 4 && x % 16 !== 0 && y % 16 !== 0 && (x * 7 + y * 3) % 9 !== 0 : (v % 8 === 4 || (v % 8 === 6 && u % 9 > 3)) && (u + v * 5) % 13 > 1) {
-              g.fillStyle = parquet ? worn : hex('silver');
-              g.fillRect(x, y, 1, 1);
-            }
-          }
-      }
-      if (logs && top) {
-        for (const [ax, ay, bx, by] of [[16, 16, 16, 2], [16, 16, 28, 22], [16, 16, 5, 25], [16, 16, 4, 9]] as const) {
-          const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
-          for (let k = 3; k <= n; k++) {
-            const x = Math.round(ax + ((bx - ax) * k) / n);
-            const y = Math.round(ay + ((by - ay) * k) / n);
-            g.fillStyle = split;
-            g.fillRect(x, y, 1, 1);
-          }
-        }
-        break;
-      }
-      for (let b = 0; b < 4; b++)
-        for (const [off, x0, len] of [[3, (b * 13 + 2) % 20, 9 + (b % 3) * 3], [5, (b * 7 + 17) % 22, 7 + (b % 2) * 4]] as const) {
-          for (let k = 0; k < len; k++) {
-            const u = (x0 + k) % S;
-            const v = b * 8 + off;
-            const [x, y] = logs ? [v, u] : [u, v];
-            g.fillStyle = split;
-            g.fillRect(x, y, 1, 1);
-            g.fillStyle = lip;
-            if (logs) g.fillRect(x + 1, y, 1, 1);
-            else g.fillRect(x, y + 1, 1, 1);
-          }
-        }
-      if (!logs) {
-        // the boards shrank apart: every seam one pixel wider
-        g.fillStyle = split;
-        for (let b = 1; b < 4; b++) g.fillRect(0, b * 8 - 1, S, 1);
-        // rusty nails at the board ends, weeping rust down the face
-        for (let b = 0; b < 4; b++)
-          for (const x of [3, 27]) {
-            const y = b * 8 + 2;
-            g.fillStyle = hex('rust');
-            g.fillRect(x, y, 2, 2);
-            g.fillStyle = hex('orange');
-            g.fillRect(x, y, 1, 1);
-            if (!top && (b + x) % 2 === 0) {
-              g.fillStyle = hex('clay');
-              g.fillRect(x + 1, y + 2, 1, 3);
-            }
-          }
       }
       break;
     }
@@ -1452,45 +1024,6 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
         feather(12, 20, 8, 1);
         g.fillStyle = tip;
         for (const [x, y] of [[3, 24], [17, 28], [24, 27]] as const) g.fillRect(x, y, 1, 1);
-      }
-      break;
-    }
-    case 'embers': {
-      // SPLICE TREE S5 (EMBER, ultra rare): the charred stone splits in GLOWING CRACKS: an orange seam with a butter-hot heart and a black
-      // scorched lip; small coals glow in the joints. Only orange and butter glow (glowOnly), so the cracks light up and the stone stays dark.
-      const hot = hex('butter');
-      const glowC = hex('orange');
-      const scorch = hex('outline');
-      const paths = top
-        ? [[[2, 9], [9, 12], [15, 10], [22, 15], [30, 13]], [[15, 10], [17, 4]], [[9, 12], [7, 21], [12, 28]], [[22, 15], [24, 24], [20, 30]]]
-        : [[[5, 0], [7, 6], [4, 12], [8, 19], [6, 26], [9, 31]], [[8, 19], [16, 21], [22, 17]], [[24, 0], [22, 7], [26, 13], [22, 17], [25, 25], [23, 31]], [[16, 21], [14, 29]]];
-      for (const path of paths)
-        for (let i = 0; i + 1 < path.length; i++) {
-          const [ax, ay] = path[i]!;
-          const [bx, by] = path[i + 1]!;
-          const n = Math.max(Math.abs(bx! - ax!), Math.abs(by! - ay!));
-          for (let k = 0; k <= n; k++) {
-            const x = Math.round(ax! + ((bx! - ax!) * k) / n);
-            const y = Math.round(ay! + ((by! - ay!) * k) / n);
-            g.fillStyle = scorch;
-            g.fillRect(x - 1, y, 1, 1);
-            g.fillRect(x + 2, y, 1, 1);
-            g.fillStyle = glowC;
-            g.fillRect(x, y, 2, 1);
-            if (k % 3 === 1) {
-              g.fillStyle = hot;
-              g.fillRect(x, y, 1, 1);
-            }
-          }
-        }
-      // coals: a few glowing pits
-      for (const [x, y] of (top ? [[26, 26], [4, 3], [27, 4]] : [[14, 8], [28, 22], [12, 13]]) as readonly (readonly [number, number])[]) {
-        g.fillStyle = scorch;
-        g.fillRect(x - 1, y - 1, 4, 3);
-        g.fillStyle = glowC;
-        g.fillRect(x, y, 2, 1);
-        g.fillStyle = hot;
-        g.fillRect(x, y, 1, 1);
       }
       break;
     }
@@ -1552,7 +1085,7 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
     g.fillStyle = shiftStep(base, 2);
     for (let i = 0; i < 6; i++) g.fillRect(20 + i, 2 + i, 2, 1);
   }
-  bevel(g, b2Edge(look, top) ?? base);
+  if (edge) bevel(g, b2Edge(look, top) ?? base);
 }
 
 /** The face textures of a look; glowSide / glowTop = the emissive masks of a look with glowOnly colours (absent: the whole face glows). */
@@ -1615,6 +1148,15 @@ export function lookFaces(look: BlockLook): LookFaces {
     }
     faces.set(look.key, f);
   }
+  return f;
+}
+
+const landCache = new Map<string, Pick<LookFaces, 'side' | 'top'>>();
+/** The faces the LAND's atlas draws: a pattern that runs on (b7Faces.ts runsOn) comes without its bevel, so a wall has no grid. */
+export function landFaces(look: BlockLook): Pick<LookFaces, 'side' | 'top'> {
+  if (!runsOn(look)) return lookFaces(look);
+  let f = landCache.get(look.key);
+  if (!f) landCache.set(look.key, (f = { side: pixelTexture(S, (g, rnd) => drawPattern(g, rnd, look, false, false)), top: pixelTexture(S, (g, rnd) => drawPattern(g, rnd, look, true, false)) }));
   return f;
 }
 

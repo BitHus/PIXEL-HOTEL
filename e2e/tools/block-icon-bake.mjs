@@ -1,11 +1,10 @@
 // BLOCK ICONS R13 bake: renders every block (client/three-blockicons.html, three/blocks/blockIconBake.ts) and saves PNGs + the sheet
 // docs/art-sheets/block-icons-r1.png (old vs new, 32 px and 44 px as the game shows them, NIGHT / INK / wood backgrounds, one row per block).
-// Usage: node e2e/tools/block-icon-bake.mjs [--live] [--soft=0.35] [port]   (needs `npx vite --port <port>` in client/; default 5393)
+// Usage: node e2e/tools/block-icon-bake.mjs [--live] [--ids=a,b] [--dir=folder] [--nosheet] [port]   (needs `npx vite --port <port>` in client/; default 5393)
 //   always: art-src/ui-icons/r13-blocks/<id>-{32,48,64,128}.png (smooth renders; 32 = the shipped game file) + <id>-32p.png (Endesga 32 snapped,
 //           hard alpha, so the pixelated bag / hotbar shows clean flat faces and tools/check-palette.mjs passes)
-//   B0: also <id>-96.png; --live --size=96 ships that (smooth, shown with image-rendering auto: ui/smoothIcons.ts)
-//   --live: copies <id>-32.png (or with --snap <id>-32p.png) to client/src/assets/sprites/icons/<id>.png (same ids, 32 x 32: spriteAssets.test); the old files are kept
-//           once in art-src/ui-icons/old/r13/ (the sheet's 'old' column)
+//   B7 (23 Dec): --live ships <id>-96p.png: the 96 px render snapped to Endesga 32 with hard edges (tools/check-palette.mjs passes)
+//   --live: copies <id>-96p.png to client/src/assets/sprites/icons/<id>.png (git keeps the old one)
 import fs from 'fs';
 import { execFileSync } from 'child_process';
 import { chromium } from 'playwright';
@@ -13,13 +12,11 @@ import { PNG } from 'pngjs';
 
 const args = process.argv.slice(2);
 const live = args.includes('--live');
-const SIZE = (args.find((a) => a.startsWith('--size=')) ?? '--size=32').slice(7); // B0 (21 Dec): --size=96 ships the smooth 96 px icon (3 device px per css px)
-const SHIP = args.includes("--snap") ? "32p" : SIZE; // the file shipped as the game icon: the smooth render (default, D2) or the palette-snapped one
-const soft = (args.find((a) => a.startsWith('--soft=')) ?? '--soft=0.35').slice(7);
+const SHIP = '96p'; // the file shipped as the game icon
 const ids = (args.find((a) => a.startsWith('--ids=')) ?? '').slice(6); // D16: --ids=a,b bakes (and with --live ships) only those blocks
 const SHEET = (args.find((a) => a.startsWith('--sheet=')) ?? '--sheet=docs/art-sheets/block-icons-r1.png').slice(8);
 const [port = '5393'] = args.filter((a) => !a.startsWith('--'));
-const DIR = 'art-src/ui-icons/r13-blocks';
+const DIR = (args.find((a) => a.startsWith("--dir=")) ?? "--dir=art-src/ui-icons/r13-blocks").slice(6);
 const OLD = 'art-src/ui-icons/old/r13';
 const ICONS = 'client/src/assets/sprites/icons';
 fs.mkdirSync(DIR, { recursive: true });
@@ -29,7 +26,7 @@ const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable
 const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
-await page.goto(`http://localhost:${port}/three-blockicons.html?soft=${soft}${ids ? `&ids=${ids}` : ''}`);
+await page.goto(`http://127.0.0.1:${port}/three-blockicons.html${ids ? `?ids=${ids}` : ''}`);
 await page.waitForFunction(() => globalThis.__blockIcons, null, { timeout: 90000 });
 const out = await page.evaluate(() => globalThis.__blockIcons);
 await browser.close();
@@ -59,12 +56,13 @@ function snap(file, to) {
 const save = (f, url) => fs.writeFileSync(f, Buffer.from(url.split(',')[1], 'base64'));
 for (const id of out.ids) {
   for (const [s, url] of Object.entries(out.png[id])) save(`${DIR}/${id}-${s}.png`, url);
-  snap(`${DIR}/${id}-32.png`, `${DIR}/${id}-32p.png`);
-  if (fs.existsSync(`${ICONS}/${id}.png`) && !fs.existsSync(`${OLD}/${id}.png`)) fs.copyFileSync(`${ICONS}/${id}.png`, `${OLD}/${id}.png`);
-  if (live) fs.copyFileSync(`${DIR}/${id}-${SHIP}.png`, `${ICONS}/${id}.png`);
+  snap(`${DIR}/${id}-96.png`, `${DIR}/${id}-96p.png`);
+  // the door, ball and campfire pictures belong to the charm bake (fx/iconBakeList.ts, e2e/tools/icon-bake.mjs): never shipped from here
+  if (live && !['toy_door', 'kick_ball', 'campfire_block'].includes(id)) fs.copyFileSync(`${DIR}/${id}-${SHIP}.png`, `${ICONS}/${id}.png`);
 }
-console.log(`baked ${out.ids.length} blocks (soft ${out.soft})${live ? ', live -> sprites/icons' : ''}`);
+console.log(`baked ${out.ids.length} blocks${live ? ', live -> sprites/icons' : ''}`);
 
+if (args.includes("--nosheet")) process.exit(0);
 // SHEET: a top strip (every new icon at 44 px on NIGHT, like a hotbar row), then one row per block: label, then per background
 // (NIGHT, INK, wood) old 32 | new 32 | old 44 | new 44. 32 px = the file 1:1, 44 = the file shown pixelated (nearest) as the bag does.
 const BGS = ['#262b44', '#181425', '#733e39'];

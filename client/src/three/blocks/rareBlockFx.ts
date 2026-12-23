@@ -41,7 +41,8 @@ export interface RareFx {
 export const RARE_RANK_COLOR: Readonly<Record<Exclude<Rank, 'common'>, PaletteName>> = { rare: 'silver', ultra_rare: 'gold', legendary: 'gold' };
 const BURST: Readonly<Record<Exclude<Rank, 'common'>, number>> = { rare: 6, ultra_rare: 12, legendary: 18 };
 
-/** Hand-picked emblems for the rare+ blocks of today (blocks.json); a block added later falls back on its rank (rareFxOf). */
+/** B7 (23 Dec): moss, cracks, rivets and veins are drawn IN the faces (b7Faces.ts, b2Faces.ts): bars over them doubled every mark.
+ *  Hand-picked emblems for the rare+ blocks of today (blocks.json); a block added later falls back on its rank (rareFxOf). */
 const TABLE: Readonly<Record<string, readonly [RareEmblem, PaletteName, PaletteName, RareMotes]>> = {
   cinder_block: ['glint', 'orange', 'butter', 'embers'], // B1: the Y crack is in its face (b1Faces.ts); the bars doubled it
   lava_glass: ['glint', 'orange', 'butter', 'embers'],
@@ -57,7 +58,7 @@ const TABLE: Readonly<Record<string, readonly [RareEmblem, PaletteName, PaletteN
   rune_stone: ['glint', 'white', 'white', 'none'],
   amber_block: ['glint', 'butter', 'white', 'none'], // B1: the leaf inside is the mark; the bubble emblem read as a stray dot
   song_block: ['glint', 'gold', 'butter', 'none'],
-  spring_cushion: ['star', 'gold', 'butter', 'none'],
+  spring_cushion: ['glint', 'gold', 'butter', 'none'],
   // LEGENDARY ROAD 9 DEC: these five wear their own emblem face (blockTextures sunburst / starfield / tide / hearth / moon): only a glint here
   sunstone: ['glint', 'butter', 'white', 'embers'],
   starcore: ['glint', 'butter', 'white', 'sparks'],
@@ -78,8 +79,8 @@ const TABLE: Readonly<Record<string, readonly [RareEmblem, PaletteName, PaletteN
   // two polished tile floors a white glint (the default sky star read as a stray blue cross on stone)
   marble_bricks: ['glint', 'gold', 'butter', 'none'],
   polished_marble: ['glint', 'gold', 'butter', 'none'],
-  mossy_stone_bricks: ['moss', 'lime', 'butter', 'none'],
-  mossy_granite_bricks: ['moss', 'lime', 'butter', 'none'],
+  mossy_stone_bricks: ['glint', 'white', 'white', 'none'],
+  mossy_granite_bricks: ['glint', 'white', 'white', 'none'],
   granite_tiles: ['glint', 'white', 'white', 'none'],
   chalk_tiles: ['glint', 'white', 'white', 'none'],
   // SPLICE TREE S2: carved blocks only a glint (a glyph emblem drowned the relief in the icon sheet; round 2: a warm butter glint that
@@ -98,9 +99,9 @@ const TABLE: Readonly<Record<string, readonly [RareEmblem, PaletteName, PaletteN
   carved_porcelain: ['glint', 'butter', 'white', 'none'],
   carved_marble: ['glint', 'butter', 'white', 'none'],
   glazed_marble: ['glint', 'gold', 'butter', 'none'],
-  verdigris: ['rivets', 'cyan', 'white', 'none'],
-  weathered_stone_bricks: ['cracks', 'steel', 'silver', 'none'],
-  mossy_carved_stone: ['moss', 'lime', 'butter', 'none'],
+  verdigris: ['glint', 'white', 'white', 'none'],
+  weathered_stone_bricks: ['glint', 'white', 'white', 'none'],
+  mossy_carved_stone: ['glint', 'butter', 'white', 'none'],
   worn_parquet: ['glint', 'white', 'white', 'none'],
   // SPLICE TREE S3: painted porcelain (rare): a glaze glint in its own colour
   red_porcelain: ['glint', 'red', 'white', 'none'],
@@ -111,15 +112,15 @@ const TABLE: Readonly<Record<string, readonly [RareEmblem, PaletteName, PaletteN
   purple_porcelain: ['glint', 'orchid', 'white', 'none'],
   black_porcelain: ['glint', 'silver', 'white', 'none'],
   // SPLICE TREE S5: the three scarce agents (their works below wear the same emblem)
-  rime: ['flake', 'white', 'cyan', 'flakes'],
-  cinder: ['cracks', 'orange', 'butter', 'embers'],
-  gilt: ['vein', 'gold', 'butter', 'sparks'],
+  rime: ['glint', 'white', 'cyan', 'flakes'],
+  cinder: ['glint', 'orange', 'butter', 'embers'],
+  gilt: ['glint', 'gold', 'butter', 'sparks'],
 };
 
 /** SPLICE TREE S5: every block of a RARE work wears its work's emblem: frost flakes (rimed), glowing cracks and rising embers (ember), gold sparks (gilded). */
 const WORK_FX: Readonly<Record<string, readonly [RareEmblem, PaletteName, PaletteName, RareMotes]>> = {
   frosted: ['flake', 'white', 'cyan', 'flakes'],
-  ember: ['cracks', 'orange', 'butter', 'embers'],
+  ember: ['glint', 'orange', 'butter', 'embers'],
   gilded: ['glint', 'gold', 'butter', 'sparks'],
 };
 

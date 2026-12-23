@@ -1,10 +1,13 @@
 // RARE BLOCKS ON THE LAND (blocks/rareBlockFx.ts): which cells of the land hold a rare, ultra rare or legendary block that can be SEEN
 // (at least one side open to air). Scanned when the land changes; blocks/rareBlocks3d.ts draws them. Pure (no three.js).
-import { getCell, realmBlockId, type RealmGrid } from '@pixel-hotel/shared';
+import { type BlockId, getBlockType, getCell, realmBlockId, type RealmGrid } from '@pixel-hotel/shared';
 import { rareFxOf } from '../blocks/rareBlockFx.ts';
 import type { RareSpot } from '../blocks/rareBlocks3d.ts';
 import { type ChunkRef, type ColumnArea, chunkAreas, chunkSet, gridArea, inChunkSet } from './chunkScan.ts';
 import { placedFindModel } from './wildFindsPlan.ts';
+
+/** B7: a shape that does not fill its cube (stairs, slab, post, fence, trellis, door) has no cube faces to carry the emblem or the aura. */
+const isCubeKind = (kind: string, id: string): boolean => kind === id && !(getBlockType(id as BlockId) as { shape?: string }).shape;
 
 const rareOfPalette = new WeakMap<readonly string[], (string | null)[]>();
 
@@ -15,7 +18,7 @@ function rareIds(g: RealmGrid): (string | null)[] {
     list = g.palette.map((k, i) => {
       if (i === 0 || placedFindModel(k)) return null; // BIG-LAND-4: a placed find wears its own model (glow + sparkle), no cube shell
       const id = realmBlockId(k);
-      return id && rareFxOf(id) ? id : null;
+      return id && rareFxOf(id) && isCubeKind(k, id) ? id : null;
     });
     rareOfPalette.set(g.palette, list);
   }

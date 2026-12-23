@@ -32,13 +32,13 @@ const MIN_CONTRAST = 1.5;
 const KNOWN_DARK: string[] = []; // B2 (21 Dec): the 96 px bake lit the bog oak post enough
 /** Pale charms whose darkest quarter is still near the cream card (see the header). */
 // SPLICE TREE S1: marble_bricks and polished_marble are white marble like 'marble' (same reason, the white stone itself).
-const KNOWN_CREAM = ['claw_sticker_star', 'crown_shard', 'echo_fang', 'fruit_glaze_sunmelon', 'marble', 'marble_bricks', 'polished_marble', 'glazed_marble', 'carved_marble', 'moon_membrane', 'thatch_rug',
+const KNOWN_CREAM = ['claw_sticker_star', 'crown_shard', 'echo_fang', 'fruit_glaze_sunmelon', 'marble', 'marble_bricks', 'polished_marble', 'moon_membrane', 'thatch_rug',
   // SPLICE TREE S3: painted porcelain is white glazed tile with a coloured flower (white like marble)
-  'red_porcelain', 'yellow_porcelain', 'blue_porcelain', 'orange_porcelain', 'green_porcelain',
+  'yellow_porcelain', 'orange_porcelain',
   // SPLICE TREE S4: the marble shapes wear the marble look (same reason; thatch is tan since B2)
   'marble_stairs', 'marble_slab', 'marble_post',
-  // SPLICE TREE S5: rime is white hoarfrost, rimed marble stays white marble (same reason as marble)
-  'rime', 'rimed_marble'];
+  // SPLICE TREE S5: rimed marble stays white marble (same reason as marble)
+  'rimed_marble'];
 
 function measure(file: string): { dark: number; cream: number } {
   const png = PNG.sync.read(fs.readFileSync(file));

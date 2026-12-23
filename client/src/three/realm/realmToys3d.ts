@@ -1,10 +1,10 @@
-// C3 TOY BLOCKS in the realm (shared/src/toyBlocks.ts + realm/toys.ts): the land mesh draws every block as a vertex-coloured cube, so a toy
-// gets its LOOK from a small chunky model on that cube, drawn by InstancedParts (one draw call per part for all toys):
-//   song block      three xylophone keys on its top in the colour of ITS NOTE (red C4 ... orchid E5) and a gold note on each side;
+// C3 TOY BLOCKS in the realm (shared/src/toyBlocks.ts + realm/toys.ts): the land mesh draws a toy's painted box (B7, 23 Dec: the panes, louvres and coil are in its faces); the part that MOVES
+// is a small chunky model on that cube, drawn by InstancedParts (one draw call per part for all toys):
+//   song block      three xylophone keys on its top in the colour of ITS NOTE (red C4 ... orchid E5);
 //                   the keys dip and flash when it plays.
-//   spring cushion  a puffy quilted cushion with gold buttons and two gold coil bands; it squashes and pops on a bounce.
+//   spring cushion  a puffy quilted cushion with gold buttons; it squashes and pops on a bounce.
 //   call bell       a brass counter bell on its top; it wobbles when rung.
-//   lantern block   glowing panes with dark bars on its four sides and a cap; the nearest LANTERN_LIGHTS get a real warm light.
+//   lantern block   a cap over its painted, glowing panes; the nearest LANTERN_LIGHTS get a real warm light.
 // The grid is scanned when the land changes (set). Draws only: the rules are in shared/.
 import * as THREE from 'three';
 import { realmSongNote, realmToyAt, isBlockId, isTapToy, toyUseOf, type PaletteName, type RealmGrid, type ToyUse } from '@pixel-hotel/shared';
@@ -36,25 +36,6 @@ function glow(n: PaletteName): THREE.MeshBasicMaterial {
 let brass: THREE.MeshStandardMaterial | null = null;
 const brassMat = (): THREE.MeshStandardMaterial => (brass ??= new THREE.MeshStandardMaterial({ color: hex('gold'), roughness: 0.35, metalness: 0.55 }));
 
-/** The four side faces: offset (dx, dz) from the middle and the turn that makes a flat plate face out. */
-const SIDES: readonly [number, number, number][] = [
-  [0, 0.505, 0],
-  [0, -0.505, Math.PI],
-  [0.505, 0, Math.PI / 2],
-  [-0.505, 0, -Math.PI / 2],
-];
-
-/** A flat emblem plate group on each side face (built facing +z at the face, then turned). */
-function onSides(root: THREE.Group, make: (g: THREE.Group) => void): void {
-  for (const [dx, dz, yaw] of SIDES) {
-    const g = new THREE.Group();
-    make(g);
-    g.position.set(dx, 0, dz);
-    g.rotation.y = yaw;
-    root.add(g);
-  }
-}
-
 const templates = new Map<string, THREE.Group>();
 /** The model of a toy (song: one per note colour). Origin = the bottom middle of the block; the block spans y 0..1. */
 function template(use: ToyUse, note: number): THREE.Group {
@@ -70,11 +51,6 @@ function template(use: ToyUse, note: number): THREE.Group {
     keys.name = 'keys';
     for (const [x, d] of [[-0.29, 0.66], [0, 0.78], [0.29, 0.66]] as const) box(keys, 0.24, 0.07, d, c, x, 1.02, 0, 0.02);
     t.add(keys);
-    onSides(t, (g) => {
-      box(g, 0.2, 0.15, 0.02, 'gold', -0.06, 0.3, 0, 0.03);
-      box(g, 0.05, 0.36, 0.02, 'gold', 0.06, 0.37, 0, 0);
-      box(g, 0.16, 0.06, 0.02, 'gold', 0.12, 0.67, 0, 0);
-    });
   } else if (use === 'spring') {
     const pillow = new THREE.Group();
     pillow.name = 'pillow';
@@ -84,7 +60,6 @@ function template(use: ToyUse, note: number): THREE.Group {
     for (const [x, z] of [[-0.22, -0.22], [0.22, -0.22], [-0.22, 0.22], [0.22, 0.22]] as const) ball(pillow, 0.045, 'gold', x, 0.12, z, 0);
     pillow.position.y = 1;
     t.add(pillow);
-    for (const y of [0.22, 0.5]) box(t, 1.03, 0.07, 1.03, brassMat(), 0, y, 0, 0);
   } else if (use === 'bell') {
     const bell = new THREE.Group();
     bell.name = 'bell';
@@ -98,16 +73,6 @@ function template(use: ToyUse, note: number): THREE.Group {
   } else {
     box(t, 1.05, 0.08, 1.05, 'walnut', 0, 0.97, 0, 0.02);
     box(t, 0.2, 0.08, 0.2, 'walnut', 0, 1.05, 0, 0.02);
-    onSides(t, (g) => {
-      const pane = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.66), glow('butter'));
-      pane.position.set(0, 0.5, 0.004);
-      g.add(pane);
-      const core = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.38), glow('white'));
-      core.position.set(0, 0.48, 0.006);
-      g.add(core);
-      box(g, 0.06, 0.66, 0.02, 'walnut', 0, 0.17, 0.01, 0);
-      box(g, 0.66, 0.06, 0.02, 'walnut', 0, 0.47, 0.01, 0);
-    });
   }
   t.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) o.castShadow = false;
