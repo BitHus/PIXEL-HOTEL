@@ -2,7 +2,7 @@
 // they left (a data place, like the castle square), so the client says where the avatar stands and the rule checks the reach. The river
 // fishes like a pond on the land: the lake's rules and catch with the longer wait, no gems, no streak, no chest, no big catch meter.
 import {
-  applyChange, baitOk, baitPool, bonusesOf, enteredWoods, FISH_FAMILIES, fishDone, fishRecastReady, gainsSince, hasTool, hitWoods, newWaterSession, woodsView, woodsWaterAt, WOODS_CAST_REACH_PX,
+  applyChange, baitOk, baitPool, bonusesOf, enteredWoods, FISH_FAMILIES, fishDone, fishRecastReady, gainsSince, toolProblem, hitWoods, newWaterSession, woodsView, woodsWaterAt, WOODS_CAST_REACH_PX,
   type FishBait, type FishSession, type GainList, type MaterialId, type Point, type WoodsHitResult, type WoodsNodeView,
 } from '@pixel-hotel/shared';
 import { finitePoint } from './apiShared.ts';
@@ -33,7 +33,7 @@ export const woodsApi = {
 
   async woodsFish(h: LocalGameAPI, target: Point, from: Point, bait?: FishBait): Promise<FishSession | null> {
     if (!h.inWoods || !finitePoint(target) || !finitePoint(from)) return null;
-    if (!hasTool(h.state.player.gear, 'rod')) return null;
+    if (toolProblem(h.state.player, 'rod')) return null;
     if (h.fish && !fishDone(h.fish)) return structuredClone(h.fish);
     if (!woodsWaterAt(target) || Math.hypot(target.x - from.x, target.y - from.y) > WOODS_CAST_REACH_PX + 32) return null;
     if (!fishRecastReady(h.fishEarlyAt, h.now())) return null;

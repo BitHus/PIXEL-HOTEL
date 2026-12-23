@@ -21,7 +21,7 @@ import {
   type DungeonRun, type DailyCryptView, type RunUpdate, type RunView, type ShopGearId, type MaterialId, type TavernClientEvent,
   type TavernEvent, type TavernView, type DrinkTier, type TavernWorld, type CaskView, type DrinkId, type MenuRowView, type BuyResult,
   type StyleKind, type WorldType, type ShowcaseView, type Rng, type NewPlayerChoice, type ServeResult, type SplicePreview,
-  type Avatar, type AvatarLook, type BagTab, type SlotLayout, type SlotRef, type ChatLine, type FurnitureItem,
+  type Avatar, type AvatarLook, type BagTab, type SlotLayout, type SlotRef, type HandSlot, type Equipped, type ChatLine, type FurnitureItem,
   type GameAPI, type GameState, type Inventory, type ItemsResult, type NavGrid, type PlaceAt, type PlacedPlace, type PlacingSession, type SnapMode,
   type Player, type Point, type Rect, type Room, type RoomState, type SitResult,
   type RatsRound,
@@ -324,6 +324,9 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async pickUpItem(uid: number): Promise<ItemsResult> { return roomsApi.pickUpItem(this, uid); }
   async getInventory(): Promise<Inventory> { return roomsApi.getInventory(this); }
   async moveSlot(from: SlotRef, to: SlotRef): Promise<SlotLayout | null> { return roomsApi.moveSlot(this, from, to); }
+  async toolToHotbar(slot: HandSlot, index?: number): Promise<SlotLayout | null> { return roomsApi.toolToHotbar(this, slot, index); }
+  async holdTool(slot: HandSlot | null): Promise<Equipped | null> { return roomsApi.holdTool(this, slot); }
+  async setArmor(change: { on?: boolean; show?: boolean }): Promise<Equipped | null> { return roomsApi.setArmor(this, change); }
   async hotbarToBag(index: number): Promise<SlotLayout | null> { return roomsApi.hotbarToBag(this, index); }
   async tidyBag(tab: BagTab, how: 'sort' | 'stack'): Promise<SlotLayout> { return roomsApi.tidyBag(this, tab, how); }
   async setLook(look: AvatarLook): Promise<AvatarLook> { return roomsApi.setLook(this, look); }

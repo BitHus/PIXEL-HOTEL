@@ -4,8 +4,9 @@ import { canForge, forgePiece, nextPiece } from './forge.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { readSave, toSaveText } from './save.ts';
 import { stageFacts } from './staging.ts';
-import { BASIC_TOOL, grantLegacyTools, hasTool, isBasicTool, NEEDED_TOOLS, toolNeed, withBasicTools } from './toolNeed.ts';
-import { TOOLS_RELEASE_AT } from './config/tools.ts';
+import { BASIC_TOOL, giveBasicTools, hasTool, isBasicTool, migrateEquipped, NEEDED_TOOLS, toolNeed, toolProblem, withBasicTools } from './toolNeed.ts';
+import { HAND_REQUIRED } from './config/tools.ts';
+import { newEquipped } from './equipped.ts';
 import { startMine } from './dungeon/bank.ts';
 import { chop } from './woodcut.ts';
 import { MINE_UNLOCK_LEVEL } from './config.ts';
@@ -52,8 +53,8 @@ describe('toolNeed', () => {
     expect(toolNeed([], 'pickaxe', false)).toBeNull();
   });
   it('withBasicTools fills only empty slots and keeps the array when nothing is missing', () => {
-    expect(withBasicTools(['iron_axe'])).toEqual(['iron_axe', 'basic_rod', 'basic_pickaxe']);
-    const full: GearId[] = ['basic_rod', 'copper_axe', 'steel_pickaxe'];
+    expect(withBasicTools(['iron_axe'])).toEqual(['iron_axe', 'basic_rod', 'basic_pickaxe', 'basic_sword']);
+    const full: GearId[] = ['basic_rod', 'copper_axe', 'steel_pickaxe', 'iron_sword'];
     expect(withBasicTools(full)).toBe(full);
   });
 });
@@ -94,38 +95,108 @@ describe('rules refuse without the tool', () => {
   });
 });
 
-describe('old saves keep their tools (grantLegacyTools)', () => {
-  it('a save from before the release gets the three basic tiers; a better piece stays; twice = the same', () => {
-    const s = withGear(old(), ['steel_pickaxe']);
-    const once = grantLegacyTools(s, TOOLS_RELEASE_AT - 1);
-    expect(once.player.gear).toEqual(['steel_pickaxe', 'basic_rod', 'basic_axe']);
-    expect(grantLegacyTools(once, TOOLS_RELEASE_AT - 1)).toBe(once);
-    expect(grantLegacyTools(s, undefined).player.gear).toEqual(['steel_pickaxe', 'basic_rod', 'basic_axe']);
+describe('the hand (toolProblem)', () => {
+  const p = (gear: GearId[], hand: 'rod' | 'axe' | 'weapon' | null = null) => ({ gear, equipped: { ...newEquipped(true), hand } });
+  it('the brake is off in this package: owning is enough and the crypt asks for nothing', () => {
+    expect(HAND_REQUIRED).toBe(false);
+    expect(toolProblem(p(['basic_rod']), 'rod')).toBeNull();
+    expect(toolProblem(p([]), 'rod')).toBe('missing');
+    expect(toolProblem(p([]), 'weapon')).toBeNull();
   });
-  it('a save written after the release and a character not made yet get nothing', () => {
-    const s = old();
-    expect(grantLegacyTools(s, TOOLS_RELEASE_AT)).toBe(s);
-    const fresh = { ...s, playerCreated: false };
-    expect(grantLegacyTools(fresh, 0)).toBe(fresh);
+  it.each(NEEDED_TOOLS)('hand rule on, %s: missing, in the bag, wrong tool held, right tool held', (slot) => {
+    const other = slot === 'axe' ? 'rod' : 'axe';
+    const all: GearId[] = ['basic_rod', 'basic_axe', 'basic_pickaxe', 'basic_sword'];
+    const held = (hand: typeof slot | null) => ({ gear: all, equipped: { ...newEquipped(true), hand } });
+    expect(toolProblem(p([]), slot, true)).toBe('missing');
+    expect(toolProblem(held(null), slot, true)).toBe('not_held');
+    expect(toolProblem(held(other), slot, true)).toBe('not_held');
+    expect(toolProblem(held(slot), slot, true)).toBeNull();
+    expect(toolProblem(held(null), slot, true, false)).toBeNull(); // the older kill switch still opens everything
   });
-  it('readSave applies it by the file savedAt', () => {
-    const s = old();
-    const before = readSave(toSaveText(s, TOOLS_RELEASE_AT - 60_000));
-    const now = readSave(toSaveText(s, TOOLS_RELEASE_AT + 60_000));
-    expect(before.ok && before.state.player.gear).toEqual(['basic_rod', 'basic_axe', 'basic_pickaxe']);
-    expect(now.ok && now.state.player.gear).toEqual([]);
+  it('an upgraded tool stays in the hand', () => {
+    expect(toolProblem(p(['mithril_rod'], 'rod'), 'rod', true)).toBeNull();
   });
-  it('a brand-new player gets nothing after a reload inside the window, and the mark survives it (tester 21 Dec)', () => {
-    const r = readSave(toSaveText(made(), TOOLS_RELEASE_AT - 60_000));
-    expect(r.ok && r.state.player.gear).toEqual([]);
-    const again = r.ok ? readSave(toSaveText(r.state, TOOLS_RELEASE_AT - 30_000)) : r;
-    expect(again.ok && again.state.player.gear).toEqual([]);
+  it('giveBasicTools fills every slot and can put one in the hand', () => {
+    const s = giveBasicTools(made(), 'weapon');
+    expect(toolProblem(s.player, 'weapon', true)).toBeNull();
+    expect(toolProblem(s.player, 'rod', true)).toBe('not_held');
+  });
+});
+
+/** The save text of a SAVE 71 game (no Player.equipped, no basic_sword yet). */
+const at71 = (s: GameState, savedAt = 5_000): string => {
+  const file = JSON.parse(toSaveText(s, savedAt)) as { version: number; state: { player: Record<string, unknown> } };
+  file.version = 71;
+  delete file.state.player.equipped;
+  return JSON.stringify(file);
+};
+const load = (text: string): GameState => {
+  const r = readSave(text);
+  if (!r.ok) throw new Error(r.problem);
+  expect(r.dropped).toBe(0);
+  return r.state;
+};
+const NOTHING = { hand: null, armor: true, showArmor: false, keepLook: false, power: {}, kits: {} };
+
+describe('SAVE 71 -> 72: nobody loses or is locked out of anything', () => {
+  it('a bare older character gets all four basic tools, whenever it was saved', () => {
+    for (const savedAt of [0, 5_000, Date.UTC(2027, 5, 1)]) {
+      const s = load(at71(old(), savedAt));
+      expect(s.player.gear).toEqual(['basic_rod', 'basic_axe', 'basic_pickaxe', 'basic_sword']);
+      expect(s.player.equipped).toEqual(NOTHING);
+      for (const slot of NEEDED_TOOLS) expect(toolProblem(s.player, slot, true)).toBe('not_held'); // never 'missing'
+    }
+  });
+  it('a fully forged character keeps every piece and fitting, in order, with nothing added', () => {
+    const gear: GearId[] = ['mithril_sword', 'mithril_armor', 'steel_pickaxe', 'steel_axe', 'steel_shovel', 'mithril_rod', 'bucket', 'watering_can', 'rodup_mithril_keen', 'pickup_pry_wedge'];
+    const s = load(at71(withGear(old(), gear)));
+    expect(s.player.gear).toEqual(gear);
+    expect(s.player.equipped).toEqual(NOTHING);
+  });
+  it('a character that started with the tools gets the sword and takes the other tools in play', () => {
+    expect(load(at71(made())).player.gear).toEqual(['basic_sword']);
+    expect(load(at71(withGear(made(), ['basic_rod', 'iron_sword']))).player.gear).toEqual(['basic_rod', 'iron_sword']);
+  });
+  it('a character not made yet gets nothing', () => {
+    expect(load(at71({ ...old(), playerCreated: false })).player.gear).toEqual([]);
+  });
+  it('everything else in the save is the same: gems, bag, hotbar, clothes, look, rooms and a mine visit under way', () => {
+    const s0 = withGear({ ...old(), hotbar: ['turnip_seed', null, null, null, null, null] }, ['steel_pickaxe', 'iron_armor']);
+    const rich = { ...s0, player: { ...s0.player, level: 8, materials: { ...s0.player.materials, turnip_seed: 4, copper_ore: 9 } } };
+    const going = startMine(rich, 7, 1, 1000)!;
+    const busy: GameState = { ...going.state, run: going.run };
+    const s = load(at71(busy));
+    const { gear, equipped, ...player } = s.player;
+    const { gear: _g, equipped: _e, ...before } = busy.player;
+    expect(gear).toEqual(['steel_pickaxe', 'iron_armor', 'basic_rod', 'basic_axe', 'basic_sword']);
+    expect(equipped).toEqual(NOTHING);
+    expect(player).toEqual(before);
+    expect({ ...s, player: null }).toEqual({ ...JSON.parse(JSON.stringify(busy)), player: null });
+  });
+  it('an odd hotbar and an odd equipped field never block the load', () => {
+    const s = load(at71({ ...old(), hotbar: ['tool:rod', 'no_such_thing', null, 'tool:', null, 'tool:armor'] }));
+    expect(s.hotbar).toHaveLength(6);
+    for (const bad of [null, 7, 'x', [], { hand: 'laser', armor: 'no', keepLook: true, power: { hat: 4, nose: 'x' }, kits: { fishing: 3 } }]) {
+      const file = JSON.parse(toSaveText(made(), 1)) as { state: { player: Record<string, unknown> } };
+      file.state.player.equipped = bad;
+      const r = load(JSON.stringify(file));
+      expect(r.player.equipped).toMatchObject({ hand: null, armor: true, power: {}, kits: {} });
+    }
+  });
+  it('twice is the same as once, and a SAVE 72 game loads as it was saved', () => {
+    const once = migrateEquipped(old());
+    expect(migrateEquipped(once)).toEqual(once);
+    const s = giveBasicTools(made(), 'axe');
+    expect(load(toSaveText(s, 9)).player).toEqual(s.player);
+  });
+  it('a brand-new player is not given the tools by a reload', () => {
+    expect(load(toSaveText(made(), 9)).player.gear).toEqual([]);
   });
 });
 
 describe('staging', () => {
   it('basic tools alone do not open the workshop', () => {
-    const s = withGear(made(), ['basic_rod', 'basic_axe', 'basic_pickaxe']);
+    const s = withGear(made(), ['basic_rod', 'basic_axe', 'basic_pickaxe', 'basic_sword']);
     expect(stageFacts(s).used).not.toContain('workshop');
     expect(stageFacts(withGear(s, ['copper_axe'])).used).toContain('workshop');
   });

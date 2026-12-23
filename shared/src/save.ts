@@ -29,7 +29,7 @@ import type { GameState } from './gameState.ts';
 import { REALM_GEN } from './config/realm.ts';
 import { migrateWardrobe } from './wardrobe.ts';
 import { markApartOffer } from './tavernLayout.ts';
-import { grantLegacyTools } from './toolNeed.ts';
+import { migrateEquipped } from './toolNeed.ts';
 
 export interface SaveFile {
   version: number;
@@ -504,6 +504,9 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // 70 -> 71 (THE TAVERN LOOP, 22 Dec): no shape change. One furniture type (food_counter; its plates live in TavernState.stash like the
   // hatch's): an older build would drop the piece (OLD CLIENT GUARD, saveIds.test.ts).
   70: (state) => state,
+  // 71 -> 72 (WHAT YOU WEAR AND HOLD, 23 Dec): Player.equipped (hand, armor on / shown, Keep my look, kits) and the free basic_sword; an
+  // older character gets every basic tool it lacks (toolNeed.ts migrateEquipped). Replaces the date rule on load (TOOLS_RELEASE_AT).
+  71: (state) => (isObject(state) && isObject(state.player) ? migrateEquipped(state as unknown as GameState) : state),
   // 45 -> 46 (ROOM DROPS, owner 30 Nov): rooms keep ground items (Room.drops, roomDrops.ts). Every room starts with none.
   45: (state) => {
     if (!isObject(state) || !Array.isArray(state.rooms)) return state;
@@ -715,10 +718,7 @@ export function readSave(text: string, upTo = SAVE_VERSION): LoadResult {
   const version = file.version;
   if (version > SAVE_VERSION) return { ok: false, problem: 'too_new', version };
   try {
-    const r = migrateAndCheck(file.state, version, upTo);
-    // TOOLS 21 DEC: a save from before the tools release keeps fishing, chopping and mining (the basic tiers fill empty slots; no SAVE bump).
-    if (!r.ok || upTo < SAVE_VERSION) return r;
-    return { ...r, state: grantLegacyTools(r.state, typeof file.savedAt === 'number' ? file.savedAt : undefined) };
+    return migrateAndCheck(file.state, version, upTo);
   } catch {
     return { ok: false, problem: 'invalid', version };
   }

@@ -8,7 +8,7 @@ import type { PondCharm, PondRenownGain } from './realm/pondCharm.ts';
 import type { SkillsView } from './skills.ts';
 import type { StageView } from './staging.ts';
 import type { BookTab } from './book.ts';
-import type { BarId, CropId, DrinkId, DrinkTier, FoodId, FurnitureItem, GearId, MaterialId, Player, Point, Facing, Rank, SeedId, StyleKind } from './types.ts';
+import type { BarId, CropId, DrinkId, DrinkTier, FoodId, FurnitureItem, GearId, MaterialId, Player, Point, Facing, Rank, SeedId, StyleKind, HandSlot, Equipped } from './types.ts';
 import type { PlacedPlace } from './placedPlaces.ts';
 import type { FishInput, FishSession } from './fishing.ts';
 import type { FishFamily } from './fish.ts';
@@ -485,6 +485,13 @@ export interface GameAPI extends RealmGameAPI {
   moveSlot(from: SlotRef, to: SlotRef): Promise<SlotLayout | null>;
   /** Move a hotbar stack to the first free bag slot. Null = the slot was empty. */
   hotbarToBag(index: number): Promise<SlotLayout | null>;
+  /** SAVE 72: put a tool you own on the hotbar as 'tool:<slot>' (no `index`: the first free slot, else the last; the stack there goes back to
+   *  the bag). hotbarToBag takes it off again. Null = refused. */
+  toolToHotbar(slot: HandSlot, index?: number): Promise<SlotLayout | null>;
+  /** SAVE 72: take the tool of a slot in the hand; null = empty hand (also when a block or seed goes in the hand). Null = refused (not owned). */
+  holdTool(slot: HandSlot | null): Promise<Equipped | null>;
+  /** SAVE 72: armor on / off (its protection counts from the next run) and shown / hidden on the doll. Null = refused (no armor). */
+  setArmor(change: { on?: boolean; show?: boolean }): Promise<Equipped | null>;
   /** Sort a bag tab (catalog order) or Stack it (merge equal items, close the gaps). */
   tidyBag(tab: BagTab, how: 'sort' | 'stack'): Promise<SlotLayout>;
   setLook(look: AvatarLook): Promise<AvatarLook>;

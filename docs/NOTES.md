@@ -33,6 +33,13 @@
 
 # NOTES
 
+## WHAT YOU WEAR AND HOLD 23 DEC (coder, branch claude/gear1-23dec): package 1 of vault 03 Ontwerp 'Alles wat je draagt en gebruikt', SAVE 72
+- `Player.equipped` (shared/src/equipped.ts): the hand is a tool SLOT (never a piece id), armor on / shown, Keep my look (`power`), kits per activity. Always read through handOf / activeGear / workingClothing: a tool or piece that is gone just does not count.
+- May an action run? Ask `toolProblem(player, slot)` (toolNeed.ts), in the rule and in the client: null, 'missing' (offer the free one) or 'not_held' (offer 'Hold'). `HAND_REQUIRED` (config/tools.ts) is OFF until package 2; it is also the emergency brake.
+- Tools on the hotbar are 'tool:<slot>' in GameState.hotbar (bag.ts toolToHotbar); they never take a bag slot. The 3D bar does not draw them yet, and the frozen 2D page does not know them.
+- Goals and hints use forge.ts nextPaidPiece, which steps over a free first tier.
+- Look tool: e2e/tools/gear1-23dec.mjs <port> <outdir>.
+
 ## SMOOTH 23 DEC (coder, branch claude/smooth1-23dec): one answer, one glide, one cut for all places
 - Own avatar speed: Character.gait (1 = all) is set only by OwnAvatar3d.update (people/gait.ts); it may trail the GameAPI's timed walk, never lead it. Stick let go = OwnAvatar3d.glideStop (its end point goes to stopWalk).
 - Room taps: inputRouter3d tapRoom returns true on a thing; hooks.answer draws the ring (core/tapPing3d.ts, the runs' own) and ticks.

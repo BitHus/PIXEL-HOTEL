@@ -9,6 +9,7 @@ export const TOOL_NEED_TEXT: Readonly<Record<NeededTool, string>> = {
   rod: 'You need a fishing rod. A spare one hangs by the water: take it, it is free.',
   axe: 'You need an axe. A spare one waits by the trees: take it, it is free.',
   pickaxe: 'You need a pickaxe. One stands in the rack at the mine door: take it, it is free.',
+  weapon: 'You need a sword. An old one stands by the crypt door: take it, it is free.',
 };
 
 /** What the toast says once the tool is yours. */
@@ -16,6 +17,7 @@ export const TOOL_TAKEN_TEXT: Readonly<Record<NeededTool, string>> = {
   rod: 'Fishing rod: yours to keep. Tap water to cast.',
   axe: 'Axe: yours to keep. Tap a tree to chop it.',
   pickaxe: 'Pickaxe: yours to keep. Enter the mine to break rocks.',
+  weapon: 'Sword: yours to keep. Now you can enter the crypt.',
 };
 
 export interface ToolTakeHooks {

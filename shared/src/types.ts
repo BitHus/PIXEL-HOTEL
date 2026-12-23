@@ -544,9 +544,30 @@ export interface LedgerEntry {
   note?: string;
 }
 
+/** The one hand holds the tool of a slot (every forge slot but the armor). */
+export type HandSlot = 'weapon' | 'pickaxe' | 'axe' | 'shovel' | 'hoe' | 'rod' | 'bucket' | 'can';
+/** What you can dress for (kits, and the clothing bonuses of package 3). */
+export type WearActivity = 'fishing' | 'mining' | 'fighting' | 'chopping' | 'farming' | 'tavern';
+/** The look fields that hold a worn piece of clothing. */
+export type WornFields = 'top' | 'bottoms' | 'hat' | 'outer' | 'back' | 'hand' | 'face' | 'shoesStyle';
+export interface Equipped {
+  /** The SLOT in the hand, not the piece: an upgrade stays in the hand. Null = the fist. */
+  hand: HandSlot | null;
+  /** Armor on: its protection counts. */
+  armor: boolean;
+  /** Armor drawn over the clothes. */
+  showArmor: boolean;
+  /** Keep my look: what you put on works, the doll stays as it is. */
+  keepLook: boolean;
+  /** The pieces that work while keepLook is on (empty while it is off). */
+  power: Partial<Record<WornFields, string>>;
+  /** The clothes last worn for an activity (the 'Wear my fishing clothes' button). */
+  kits: Partial<Record<WearActivity, Partial<Record<WornFields, string>>>>;
+}
+
 /** Gear made at the forge (section 10c, shared/data/forge.json). Player.gear holds at most one
  *  piece per slot (weapon, armor, pickaxe): an upgrade replaces the piece before it. */
-export type GearId = 'basic_pickaxe' | 'basic_axe' | 'basic_rod' | 'copper_sword' | 'iron_sword' | 'mithril_sword' | 'leather_armor' | 'iron_armor' | 'mithril_armor' | 'copper_pickaxe' | 'iron_pickaxe' | 'steel_pickaxe' | 'copper_axe' | 'iron_axe' | 'steel_axe' | 'copper_shovel' | 'iron_shovel' | 'steel_shovel' | 'wide_hoe' | 'copper_reel_rod' | 'mithril_rod' | 'bucket' | 'watering_can' | RodUpgradeId | PickUpgradeId;
+export type GearId = 'basic_sword' | 'basic_pickaxe' | 'basic_axe' | 'basic_rod' | 'copper_sword' | 'iron_sword' | 'mithril_sword' | 'leather_armor' | 'iron_armor' | 'mithril_armor' | 'copper_pickaxe' | 'iron_pickaxe' | 'steel_pickaxe' | 'copper_axe' | 'iron_axe' | 'steel_axe' | 'copper_shovel' | 'iron_shovel' | 'steel_shovel' | 'wide_hoe' | 'copper_reel_rod' | 'mithril_rod' | 'bucket' | 'watering_can' | RodUpgradeId | PickUpgradeId;
 /** F-A rod fittings (shared/data/rodUpgrades.json, rodUpgrades.ts): kept in Player.gear next to the rod they fit. */
 export type RodUpgradeId = 'rodup_copper_keen' | 'rodup_copper_wide' | 'rodup_mithril_keen' | 'rodup_mithril_steady';
 /** M-C pick fittings (shared/data/pickUpgrades.json, pickUpgrades.ts): kept in Player.gear; they fit a pickaxe tier and every better one. */
@@ -604,6 +625,8 @@ export interface Player {
   /** Unlocked styles as 'floor:<id>' and 'wall:<id>' (styleKey). */
   unlockedStyles: string[];
   gear: GearId[];
+  /** SAVE 72 (equipped.ts): what the player holds and wears beside the clothes in `look`. */
+  equipped: Equipped;
   potions: number;
   /**
    * EI-R1 WARDROBE (SAVE 55): how many copies of each piece of clothing the player holds, the WORN copy included (missing = 0;

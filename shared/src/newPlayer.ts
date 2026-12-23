@@ -36,6 +36,7 @@ import { FARM_START_SOIL, SOIL_STYLE,
 } from './config.ts';
 import type { AvatarLook } from './avatar.ts';
 import { arrangeForInventory, emptyBag } from './bag.ts';
+import { newEquipped } from './equipped.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { canPlace, footprintRect, getFurnitureType, snapToSurface } from './furniture.ts';
@@ -188,6 +189,7 @@ export function createNewPlayer(config: NewPlayerConfig = DEFAULT_NEW_PLAYER, at
       materials: {},
       unlockedStyles: [styleKey('floor', START_FLOOR_STYLE), styleKey('wall', START_WALL_STYLE)],
       gear: [],
+      equipped: newEquipped(true),
       potions: 0,
       wardrobe: {},
       hotelRoomId: config.hotelRoomId,
@@ -205,7 +207,7 @@ export function createNewPlayer(config: NewPlayerConfig = DEFAULT_NEW_PLAYER, at
       pet: null,
       // STAGED DISCOVERY (staging.ts): a new save shows the tavern + square first; older saves (no field) keep everything open.
       staged: true,
-      // TOOLS 21 DEC: this player takes the free tools in play (no old-save grant, toolNeed.ts grantLegacyTools).
+      // TOOLS 21 DEC: this player takes the free tools in play (no old-save grant, toolNeed.ts migrateEquipped).
       toolsInPlay: true,
     },
     look: { ...config.look },
@@ -277,7 +279,7 @@ export function addShopStartItems(state: GameState): GameState {
 
 /** The state with its hotbar and bag layout matched to its inventory (bag.ts arrangeSlots). */
 export function arrangeState(state: GameState): GameState {
-  const l = arrangeForInventory({ hotbar: state.hotbar, bag: state.bag }, state.items, state.player.materials);
+  const l = arrangeForInventory({ hotbar: state.hotbar, bag: state.bag }, state.items, state.player.materials, state.player.gear);
   // EI-R2: the look is kept as saved. Before, drawnLook (a 2D-only limit: CH1 layer PNGs) turned every top but the tunic and jerkin
   // into the tunic and every bottoms into trousers on each load, so 3D players lost what they wore. The frozen 2D team page copes.
   return { ...state, hotbar: l.hotbar, bag: l.bag };

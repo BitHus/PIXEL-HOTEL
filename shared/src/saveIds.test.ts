@@ -24,9 +24,10 @@ const KNOWN_IDS_AT: Record<number, string> = {
   69: '919:e4d8ce9a', // + RB7 SEVENFOLD: 1 block (sevenfold), no seed (RB6 dowsing_lantern is a plain bag item: not a repair id)
   70: '919:e4d8ce9a', // R22-PLACE THE WOODLAND: a shape bump (GameState.woods), no new ids
   71: '920:706218cb', // + THE TAVERN LOOP: 1 furniture type (food_counter)
+  72: '920:706218cb', // WHAT YOU WEAR AND HOLD: a shape bump (Player.equipped), no new repair ids (basic_sword is gear: repair never drops gear)
 };
 /** Bumps for a changed GameState shape only: these repeat the id list of the version before them. */
-const SHAPE_ONLY = [70];
+const SHAPE_ONLY = [70, 72];
 
 describe('old client guard', () => {
   it('the ids save repair keeps are pinned for this SAVE_VERSION (a new id needs a bump)', () => {

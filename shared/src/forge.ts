@@ -39,6 +39,13 @@ export function nextPiece(gear: readonly GearId[], slot: ToolSlot): GearPiece | 
   return GEAR_PIECES.find((g) => g.slot === slot && g.needs === have) ?? null;
 }
 
+/** The next piece in a slot that costs bars: a free first tier (taken with one tap) is stepped over, so a goal or hint never aims at it. */
+export function nextPaidPiece(gear: readonly GearId[], slot: ToolSlot): GearPiece | null {
+  const next = nextPiece(gear, slot);
+  if (!next || Object.keys(next.bars).length > 0) return next;
+  return GEAR_PIECES.find((g) => g.needs === next.id) ?? null;
+}
+
 /** True if the piece is the next one in its slot and the player has the bars (FV7: the can only while `watering` is on). */
 export function canForge(state: GameState, id: GearId, watering: boolean = WATERING_ENABLED): boolean {
   const piece = nextPiece(state.player.gear, GEAR_PIECES.find((g) => g.id === id)?.slot ?? 'weapon');

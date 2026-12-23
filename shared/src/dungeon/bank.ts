@@ -12,14 +12,14 @@ import type { GameState } from '../gameState.ts';
 import { addXp } from '../levels.ts';
 import { applyChange } from '../ledger.ts';
 import { grantEarnedHats } from '../hats.ts';
-import { wornClothing } from '../wardrobe.ts';
 import type { FoodId, MaterialId } from '../types.ts';
 import { bonusesOf, lunchBoxMaxOf } from '../skillRules.ts';
 import { newCaveRun, newDigRun, newRun, type DungeonRoundId, type DungeonRun } from './run.ts';
 import { leaveNow } from './step.ts';
 import { seamAt } from './mineSeam.ts';
 import { elderTierOpen } from './elders.ts';
-import { hasTool } from '../toolNeed.ts';
+import { toolProblem } from '../toolNeed.ts';
+import { activeGear, workingClothing } from '../equipped.ts';
 import { surpriseOn } from '../surprise.ts';
 import { firstSurprisePending } from '../surpriseGrant.ts';
 
@@ -67,7 +67,7 @@ export function startRun(
     s = applyChange(s, { reason: 'lunch_box', materials: used, note: 'lunch box' }, at) ?? s;
   }
   const p = s.player;
-  const run = newRun({ seed, ...(round ? { round } : {}), xp: p.xp, gear: p.gear, potions: p.potions, food, skills: bonusesOf(p), ...(dodge ? { dodge } : {}), ...(daily ? { daily } : {}), ...(mobs ? { mobs } : {}), ...(FIGHT2_ENABLED ? { fight2: true, ...(FOE_MOVES_ENABLED ? { foeMoves: true } : {}) } : {}), ...(CRYPT_LIFE_ENABLED ? { life: true, ...(RUNE_GATE_ENABLED ? { runes: true, ...(RUNE_GATE_ONE_FLOOR ? { runeOneFloor: true } : {}) } : {}), ...(FLOOR_MOOD_RULES_ENABLED ? { moodRules: true } : {}), ...(ELDER_ENABLED ? { elders: true, ...(elderTier && elderTierOpen(p.seen) ? { elderTier: true } : {}) } : {}) } : {}) }); // D2 CRYPT LIFE, C5 RUNE GATE, BIG-CRYPT-1, C-C ELDERS
+  const run = newRun({ seed, ...(round ? { round } : {}), xp: p.xp, gear: activeGear(p), potions: p.potions, food, skills: bonusesOf(p), ...(dodge ? { dodge } : {}), ...(daily ? { daily } : {}), ...(mobs ? { mobs } : {}), ...(FIGHT2_ENABLED ? { fight2: true, ...(FOE_MOVES_ENABLED ? { foeMoves: true } : {}) } : {}), ...(CRYPT_LIFE_ENABLED ? { life: true, ...(RUNE_GATE_ENABLED ? { runes: true, ...(RUNE_GATE_ONE_FLOOR ? { runeOneFloor: true } : {}) } : {}), ...(FLOOR_MOOD_RULES_ENABLED ? { moodRules: true } : {}), ...(ELDER_ENABLED ? { elders: true, ...(elderTier && elderTierOpen(p.seen) ? { elderTier: true } : {}) } : {}) } : {}) }); // D2 CRYPT LIFE, C5 RUNE GATE, BIG-CRYPT-1, C-C ELDERS
   return { state: { ...s, player: { ...p, potions: 0 } }, run };
 }
 
@@ -93,10 +93,10 @@ export function noteMineDepth(state: GameState, depth: number): GameState {
 export function startMine(state: GameState, seed: number, depth = 1, at?: number): { state: GameState; run: DungeonRun } | null {
   const p = state.player;
   if (p.level < MINE_UNLOCK_LEVEL) return null;
-  if (!hasTool(p.gear, 'pickaxe')) return null; // TOOLS 21 DEC: no pickaxe, no mine visit (toolNeed.ts; the client offers the free one)
+  if (toolProblem(p, 'pickaxe')) return null; // TOOLS 21 DEC: no pickaxe, no mine visit (toolNeed.ts; the client offers the free one)
   if (!liftDepths(p).includes(depth)) return null;
   const visit = p.mineVisits + 1;
-  const opts = { seed, xp: p.xp, gear: p.gear, potions: p.potions, skills: bonusesOf(p), worn: wornClothing(state.look) }; // M-E: worn mine gear
+  const opts = { seed, xp: p.xp, gear: activeGear(p), potions: p.potions, skills: bonusesOf(p), worn: workingClothing(p, state.look) }; // M-E: worn mine gear
   const seam = at === undefined ? null : seamAt(at);
   const run = MINE_CAVES_ENABLED ? newCaveRun({ ...opts, depth, seam, ...(surpriseOn('mine_pouch') || surpriseOn('mine_chest') ? { pouches: { first: firstSurprisePending(p.seen, 'mine') } } : {}) }) : newDigRun(opts); // MINE CAVES: on since slice 3 (kill switch)
   return { state: grantEarnedHats({ ...state, player: { ...p, potions: 0, mineVisits: visit } }, at ?? 0), run };

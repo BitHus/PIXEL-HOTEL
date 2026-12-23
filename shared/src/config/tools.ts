@@ -5,7 +5,7 @@
 /** Kill switch: false = no tool is needed anywhere (the game before 21 Dec). */
 export const TOOLS_REQUIRED = true;
 
-/** A save written before this moment (its savedAt) gets every empty rod, axe and pickaxe slot filled with the basic tier on load
- *  (save.ts readSave -> toolNeed.ts grantLegacyTools), so nobody who played before the release is ever locked out. No SAVE bump.
- *  Moved to 29 Dec 2026 00:00 UTC (manager, after the Fable review: about a week past the deploy, so old cached clients and returning players still get the silent grant). */
-export const TOOLS_RELEASE_AT = Date.UTC(2026, 11, 29);
+/** THE HAND (vault 03 Ontwerp 'Alles wat je draagt en gebruikt', package 1). true = fishing needs the rod IN THE HAND, chopping the axe, the
+ *  mine door and woodland ore the pickaxe, the crypt door the sword (Player.equipped.hand; toolNeed.ts toolProblem). OFF until package 2
+ *  brings the 'Hold rod' buttons and the sword at the crypt door; also the emergency brake afterwards. */
+export const HAND_REQUIRED: boolean = false;

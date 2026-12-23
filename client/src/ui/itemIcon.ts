@@ -94,7 +94,8 @@ export function clothingIconUrl(id: string): string {
 
 /** A forged piece (sword, armor, pickaxe, axe, rod). */
 export function gearIconUrl(id: GearId): string {
-  return spriteIcon(id, 'icons') ?? iconDataUrl(getPiece(id).icon);
+  // A free first tier (basic_axe) has the starter picture of its bag row.
+  return spriteIcon(id, 'icons') ?? spriteIcon(id.replace(/^basic_/, 'starter_'), 'icons') ?? iconDataUrl(getPiece(id).icon);
 }
 
 export function starterIconUrl(id: string, fallback: GearId): string {
