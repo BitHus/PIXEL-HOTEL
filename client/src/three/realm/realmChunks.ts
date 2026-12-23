@@ -121,11 +121,15 @@ export interface CutUniforms {
   /** LOOK 21 DEC point 2: two trampled-path segments on the ground (x0, z0, x1, z1 in world units; all zero = none). Shader only. */
   uPathA: { value: THREE.Vector4 };
   uPathB: { value: THREE.Vector4 };
+  /** WARM LAND 23 DEC: the arrival point (x, z) and the two radii between which the snow comes back (z = full thaw, w = none; w 0 = no thaw). */
+  uThaw: { value: THREE.Vector4 };
+  /** WARM LAND 23 DEC: 0..1 warm light on the ground round the player (evening and night). */
+  uWarm: { value: number };
 }
 
 /** The season uniforms at rest (no cover, no tint): a mix by 0 and a multiply by 1 leave every colour exactly as it was. */
-export function plainSeasonUniforms(): Pick<CutUniforms, 'uSnow' | 'uSnowCol' | 'uTint' | 'uPathA' | 'uPathB'> {
-  return { uSnow: { value: 0 }, uSnowCol: { value: new THREE.Color(1, 1, 1) }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uPathA: { value: new THREE.Vector4() }, uPathB: { value: new THREE.Vector4() } };
+export function plainSeasonUniforms(): Pick<CutUniforms, 'uSnow' | 'uSnowCol' | 'uTint' | 'uPathA' | 'uPathB' | 'uThaw' | 'uWarm'> {
+  return { uSnow: { value: 0 }, uSnowCol: { value: new THREE.Color(1, 1, 1) }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uPathA: { value: new THREE.Vector4() }, uPathB: { value: new THREE.Vector4() }, uThaw: { value: new THREE.Vector4() }, uWarm: { value: 0 } };
 }
 
 /**
@@ -175,20 +179,28 @@ const snowCoverGlsl = (roof: boolean): string => `{
     float n1 = gDrift(vWPos.xz);
     float n2 = gNoise(vWPos.xz * 0.23 + 41.0) * 0.65 + gNoise(vWPos.xz * 0.7 + 5.0) * 0.35;
     float up = smoothstep(0.55, 0.8, vUp);
+    float pd = min(windD(vWPos.xz, uPathA, ${PATH_BEND.toFixed(2)}), windD(vWPos.xz, uPathB, ${PATH_BEND.toFixed(2)}));
+    // WARM LAND 23 DEC: round the arrival point and beside the path most of the snow has melted, farther out the blanket closes again
+    float thaw = uThaw.w > 0.0 ? 1.0 - smoothstep(uThaw.z, uThaw.w, distance(vWPos.xz, uThaw.xy)) : 0.0;
+    n2 += 0.13 * thaw + 0.10 * (1.0 - smoothstep(0.9, 2.6, pd));
     float bare = smoothstep(0.635, 0.665, n2) * sPlant;
     float lip = smoothstep(0.585, 0.635, n2) * (1.0 - bare) * sPlant;
     float hollow = smoothstep(0.42, 0.5, n1);
     sK = mix(sK, min(1.0, sK * 1.32), sPlant) * (1.0 - 0.94 * bare);
+    sK *= 1.0 + 0.3 * sPlant * (1.0 - sGreen); // the heath's snow is as blue as the grass's: no mauve shining through
     snowTone = mix(vec3(1.0), vec3(0.72, 0.87, 1.10), hollow * 0.6 + lip * 0.6) * (1.0 - 0.035 * step(0.5, h1));
-    float pd = min(windD(vWPos.xz, uPathA, ${PATH_BEND.toFixed(2)}), windD(vWPos.xz, uPathB, ${PATH_BEND.toFixed(2)}));
     float pk = dirtK(vWPos.xz, pd) * up * step(0.5, sPlant); // the path is trodden grass: never over a placed block
     sK *= 1.0 - 0.75 * pk;
-c0 = mix(c0, c0 * mix(vec3(1.0), meadowTone(vWPos.xz) * (0.975 + 0.05 * h1), sGreen), up);
+    // the winter heath is russet, not mauve: beside blue snow in evening light the mauve was the same grey
+    c0 = mix(c0, c0 * vec3(1.12, 0.92, 0.62), up * min(1.0, uSnow * 1.4) * (1.0 - sGreen) * sPlant);
+    c0 = mix(c0, c0 * mix(vec3(1.0), meadowTone(vWPos.xz) * (0.975 + 0.05 * h1), sGreen), up);
     c0 = mix(c0, dirtPath(c0, vWPos.xz, pd), up * step(0.5, sPlant));`
     }
     diffuseColor.rgb = mix(c0, uSnowCol * ${SNOW_GAIN.toFixed(3)} * snowTone, uSnow * smoothstep(0.55, 0.8, vUp) * sK) * uTint;
   }`;
-const PATH_FN = `uniform vec4 uPathA;
+const PATH_FN = `uniform vec4 uThaw;
+uniform float uWarm;
+uniform vec4 uPathA;
 uniform vec4 uPathB;
 ${GROUND_PAINT_GLSL}`;
 
@@ -213,6 +225,14 @@ export function withCut(m: THREE.Material, u: CutUniforms, season: boolean | 'ro
           '#include <color_fragment>',
           `#include <color_fragment>
   ${snowCoverGlsl(season === 'roof')}`,
+        )
+        .replace(
+          '#include <emissivemap_fragment>',
+          `#include <emissivemap_fragment>
+  {
+    vec3 wd = vWPos - uCut;
+    totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.52, 0.2) * uWarm * exp(-dot(wd, wd) / 11.0);
+  }`,
         );
     }
     sh.fragmentShader = sh.fragmentShader

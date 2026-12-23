@@ -7,6 +7,7 @@ import { suiteLanterns } from './room/doors3d.ts';
 import { BUILD_CELL, cellarLoamCells, doorX, doorY, floorStyleAt, innDoorSpots, isPublicRoomId, kitchenRoomRect, type PaletteName, rectInsideFloor, type Room, type RoomKind, roomApart, wallPieceHasWindow, wallPieceIndex, wallPieces } from '@pixel-hotel/shared';
 import { apartFloorLook, apartUnits, buildApartShell, VAT_LINTEL_Y, vatAlcove, YARD_VAT } from './room/shell/apartShell.ts';
 import { ball, box, cyl, flame, flameFactor, hex, mat, reducedMotion, U } from './kit.ts';
+import { parkWinter } from './outdoors/parkWinter3d.ts';
 import { flameInstanced } from './fx/flame3d.ts';
 import { fatBarrel } from './models/chunky.ts';
 import { houseMaterial, houseVertices } from './room/houseMaterial.ts';
@@ -238,13 +239,15 @@ function wallLamp(group: THREE.Group, glass: THREE.Material): void {
 }
 
 /** Every island tree as ONE instanced mesh (trunk, pine cones, top cone; the colours in the vertices, DRAW1 22 Dec: six calls -> two); sway() bends them each frame. */
-function trees(p: THREE.Object3D, spots: { x: number; z: number; s: number }[]): (t: number) => void {
+function trees(p: THREE.Object3D, spots: { x: number; z: number; s: number }[], snow = false): (t: number) => void {
   if (!spots.length) return () => {};
   const cone = (r: number, y: number): THREE.BufferGeometry => new THREE.ConeGeometry(r, 1.1, 8).translate(0, y + 0.45, 0);
   const parts: [THREE.BufferGeometry, THREE.MeshStandardMaterial][] = [
     [new THREE.CylinderGeometry(0.14, 0.22, 1.0, 7).translate(0, 0.5, 0), mat('walnut')],
     [mergeGeometries([cone(0.95, 0.8), cone(0.75, 1.5)], false)!, mat('pine')],
     [cone(0.5, 2.15), mat('forest')],
+    // WARM LAND 23 DEC: Midwinter caps, a little hat of snow on each skirt (the town and the land are white too)
+    ...(snow ? [[mergeGeometries([[0.62, 0.72, 1.23], [0.47, 0.7, 1.93], [0.34, 0.76, 2.52]].map(([r, h, y]) => new THREE.ConeGeometry(r, h, 8).translate(0, y! + h! / 2, 0)), false)!, mat('cream')] as [THREE.BufferGeometry, THREE.MeshStandardMaterial]] : []),
   ];
   const im = new THREE.InstancedMesh(mergeGeometries(parts.map(([g, m]) => houseVertices(g, m, true)), false)!, houseMaterial(), spots.length);
   im.castShadow = true;
@@ -724,8 +727,15 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   // CELLAR 13 DEC: the cellar is dug into dark earth (no grass, no pines, no flowers, no fireflies: it is under the tavern).
   // TAVERN VIEW 22 DEC (manager: large dark empty areas round the tavern on a phone): the tavern stands in a wide meadow that melts into the
   // sky far outside the picture, not on a small island in the void. Same draw calls (the disc and the haze ring are only wider).
-  const meadow = tavern ? 15 : 0;
-  if (meadow > 0) cyl(stat, radius + meadow, radius + meadow, 0.5, 'green', cx, -1.15, cz, 40).castShadow = false;
+  // WARM LAND 23 DEC: wider still (zoomed out on a phone the rim was a hard line under the house), and snow lies on it in Midwinter.
+  const meadow = tavern ? 26 : 0;
+  const lawnSnow = tavern && parkWinter();
+  if (meadow > 0) {
+    const lawn = cyl(stat, radius + meadow, radius + meadow, 0.5, 'green', cx, -1.15, cz, 40);
+    lawn.castShadow = false;
+    // moonlit snow: a warm grey, because the tavern's blue night light turns a neutral one into loud royal blue
+    if (lawnSnow) lawn.material = new THREE.MeshStandardMaterial({ color: '#a8a48a', roughness: 0.9, metalness: 0 });
+  }
   else cyl(stat, radius, radius - 0.4, 0.5, cellarShellOn ? 'outline' : 'forest', cx, -1.15, cz, 40).castShadow = false;
   // T13C-5 (artist 17 Dec): the cellar has no floating rock under it: its earth melts into the dark backdrop (World.backdrop).
   if (!cellarShellOn && meadow === 0) {
@@ -736,7 +746,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   // the sky colour (stage.ts setNight: the scene background; night() below follows it): clear over the grass, full at the rim, clear
   // again over the void, so the edge melts into the fog instead of a black cut. Not tone mapped, so it matches the background exactly.
   const haze = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, fog: false });
-  const hazeMesh = new THREE.Mesh(meadow > 0 ? hazeRing(radius + 1.5, radius + meadow - 0.6, radius + meadow + 2, 56) : hazeRing(radius - 1.1, radius + 0.25, radius + 2.6, 56), haze);
+  const hazeMesh = new THREE.Mesh(meadow > 0 ? hazeRing(radius + 5, radius + meadow - 0.6, radius + meadow + 2, 56) : hazeRing(radius - 1.1, radius + 0.25, radius + 2.6, 56), haze);
   hazeMesh.position.set(cx, -0.62, cz);
   hazeMesh.renderOrder = 2;
   hazeMesh.raycast = () => {};
@@ -834,7 +844,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
       box(outside, 0.24, 0.07, 0.26, 'tan', signX + x, -0.02, doorZ + 0.62, 0.02).castShadow = false;
     }
   }
-  const sway = trees(outside, treeSpots);
+  const sway = trees(outside, treeSpots, lawnSnow);
 
   // FIXLIST S-14: round glow dots (a 20-facet ball read as a white hexagon speck when zoomed in).
   const flies = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.03, 1), mat('butter', 3), 26);

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { decodeRealm, meadowPieces, midwinterLanternSpots, naturalLand, newRealm, R_AIR, R_STONE, realmPiecesStanding, setCell } from '@pixel-hotel/shared';
+import { calmMeadow, pathStones } from './landWelcome.ts';
 import { pieceChunks, pieceTemplate, RealmPieces3d } from './realmPieces3d.ts';
 
 describe('realm pieces 3D', () => {
@@ -10,7 +11,8 @@ describe('realm pieces 3D', () => {
     const g = decodeRealm(r);
     const view = new RealmPieces3d(new THREE.Scene());
     const spots = midwinterLanternSpots(g);
-    const meadow = meadowPieces(g, r, spots);
+    const edge = pathStones(g, r, spots); // WARM LAND 23 DEC: stones along the path, a calm building middle
+    const meadow = [...edge, ...calmMeadow(g, meadowPieces(g, r, [...spots, ...edge]))];
     expect(meadow.some(p => p.kind === 'tuft')).toBe(true);
     expect(meadow.some(p => p.kind === 'pebbles')).toBe(true);
     expect(meadow.some(p => spots.some(s => s.x === p.x && s.z === p.z))).toBe(false);

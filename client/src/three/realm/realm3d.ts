@@ -68,6 +68,9 @@ import {
   type RealmForageResult,
   type MaterialId,
   getMaterialType,
+  midwinterLanternSpots,
+  realmLandmarks,
+  tavernPlot,
   type RealmState,
   type RealmTerrain,
   loopArrow,
@@ -173,7 +176,9 @@ import { setRealmSkyNow } from './realmSkyNow.ts';
 import { TREE_SNOW } from '../models/trees.ts';
 import { createOpenSea3d, type OpenSea3d } from './openSea3d.ts';
 import { createSkyBackdrop } from '../fx/skyDome3d.ts';
+import { createLandLamp3d } from './landLamp3d.ts';
 import { setLandPaths } from './landPath.ts';
+import { lampSpot, lampStands } from './landWelcome.ts';
 import { hexRgb, hourOverrideFrom, precipOf, type SkyLook, skyLook, sunOffset, WET_DARKEN, weatherOverrideFrom } from './skyLook.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { duskGlow } from '../fx/duskGlow.ts';
@@ -186,6 +191,8 @@ const SUN_LEN = Math.hypot(REALM_SUN_OFFSET.x, REALM_SUN_OFFSET.y, REALM_SUN_OFF
 /** The stick body is reported to the API at most this often (ms) while it moves, and once when it stops. */
 export const STAND_EVERY_MS = 150;
 const HOT_EVERY_MS = 900;
+/** WARM LAND 23 DEC: what the season's white leans to on the land's ground. */
+const SNOW_SHADE = new THREE.Color('#8da8d6');
 
 /** The long sentence for a refusal on a press (the ghost shows the short tag). '' = say nothing. */
 export const REALM_REFUSALS: Partial<Record<string, string>> = {
@@ -372,6 +379,16 @@ export function setupRealm3d(h: Realm3dHooks) {
     forage.set(await api.getRealmForage());
   };
   const pieces = new RealmPieces3d(scene); // GEN 2: the island's seeded decor (lantern posts, woodpile, reeds, flowers)
+  // WARM LAND 23 DEC: the way lantern at the arrival point; it hides as soon as anything is built, dug or planted on its spot.
+  const wayLamp = createLandLamp3d(scene, () => h.stage.quality.tier !== 'low');
+  let lampAt: { x: number; y: number; z: number } | null = null;
+  const setPieces = (g: RealmGrid, r: RealmState): void => {
+    lampAt = lampSpot(g, [...midwinterLanternSpots(g), ...realmLandmarks(g.gen, g.seed).flatMap((l) => [{ x: l.plot.x0 + (l.plot.w >> 1), z: l.plot.z0 + (l.plot.d >> 1) }])]);
+    const at = lampAt;
+    pieces.set(g, r, at ? [{ x: at.x - 1, z: at.z - 1 }, { x: at.x, z: at.z - 1 }, { x: at.x - 1, z: at.z }, { x: at.x, z: at.z }] : []);
+    const door = tavernPlot(g).door;
+    wayLamp.place(at && lampStands(g, r, at) ? at : null, { x: door.x + 0.5, z: door.z + 0.5 }, (season?.snow ?? 0) > 0);
+  };
   const critters = new RealmCritters3d(scene, undefined, ROAD_PARTS_MAX + CROW_PARTS_MAX + LAND_DUCK_PARTS_MAX); // LW6 CRITTERS (?life=1); its box mesh also carries LW9's boxes, FV10's crows and D25's ducks
   // FV10 CROWS ON THE FIELD (look only): crows peck on a field of food crops and burst up cawing when you walk up (fieldCrows.ts).
   const crows = new FieldCrows3d();
@@ -744,7 +761,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       glows.setChunks(grid, changed);
       rareSpots = realmRareSpotsChanged(rareSpots, grid, changed);
       rares.set(rareSpots, walker?.feet);
-      pieces.set(grid, v.realm);
+      setPieces(grid, v.realm);
       life.set(grid);
       if (grid.gen !== 2) roadFolk.set(grid);
     }
@@ -756,7 +773,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     const flowChanged = changed?.length || hostKey !== decalHosts;
     if (flowChanged) water?.syncFlow(v.realm, prefersReducedMotion());
     if (decals && hostKey !== decalHosts) {
-      if (grid && !changed) pieces.set(grid, v.realm);
+      if (grid && !changed) setPieces(grid, v.realm);
       decalHosts = hostKey;
       decals.rebuildAll(new Set(Object.keys(v.realm.plants)));
     }
@@ -786,7 +803,11 @@ export function setupRealm3d(h: Realm3dHooks) {
     if (!chunks) return;
     const c = chunks.cut;
     c.uSnow.value = season?.snow ?? 0;
+    // WARM LAND 23 DEC: blue-grey snow (pure white went to a blank sheet at noon and to mauve in the evening)
     c.uSnowCol.value.set(season ? paletteColor(season.snowColor) : '#ffffff');
+    if (season) c.uSnowCol.value.lerp(SNOW_SHADE, 0.55);
+    const home = grid && grid.gen === 2 ? tavernPlot(grid).door : null;
+    c.uThaw.value.set((home?.x ?? 0) + 0.5, (home?.z ?? 0) + 0.5, 6, home ? 17 : 0);
     const t = season?.groundTint ?? [1, 1, 1];
     baseTint[0] = t[0];
     baseTint[1] = t[1];
@@ -828,6 +849,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     }
     portal?.front.setGlow(look.glow);
     setLanternGlow(look.dark);
+    wayLamp.setDark(look.dark);
+    if (chunks) chunks.cut.uWarm.value = 0.46 * look.dark;
     // D27: glowing blocks and lantern toys burn low by day, full from dusk to dawn (the land's own hour: ?hour or the local clock).
     const dusk = duskGlow(hour);
     glows.setDusk(dusk);
@@ -875,7 +898,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     glows.set(grid);
     rareSpots = realmRareSpots(grid);
     rares.set(rareSpots, walker?.feet);
-    pieces.set(grid, r);
+    setPieces(grid, r);
     life.set(grid);
     critters.set(grid);
     if (grid.gen !== 2) roadFolk.set(grid);
