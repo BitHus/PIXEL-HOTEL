@@ -4,7 +4,7 @@
 // Robust: release always ends it (pointer up/cancel from cameraControl, window pointerup, blur, visibility change, a panel opening, a hold past POUR_HOLD_CAP_MS,
 // the guest leaving or the tap emptying: cancel()). The mug is never lost: the API call happens once, on the release.
 
-import { POUR_AWAY_TAP_MS, POUR_HOLD_CAP_MS, POUR_MAX_FILL, POUR_PERFECT_RANGE, pickPourTap, pourFill, pourHeldClamp, type Bonuses, type PourPick, type Point } from '@pixel-hotel/shared';
+import { POUR_AWAY_TAP_MS, POUR_HOLD_CAP_MS, POUR_MAX_FILL, POUR_PERFECT_RANGE, firstGlassMs, pickPourTap, pourFill, pourHeldClamp, type Bonuses, type PourPick, type Point } from '@pixel-hotel/shared';
 
 const GLUG_EVERY_MS = 110;
 /** A press this close to a stand's centre (CSS px, at least) belongs to it; scaled up with the zoom. */
@@ -53,8 +53,8 @@ export interface PourControlHooks {
 
 export function createPourControl(h: PourControlHooks) {
   const now = h.now ?? (() => performance.now());
-  let waiting: { standUid: number; item: string } | null = null;
-  let press: { startedAt: number; pick: { standUid: number; slot: number }; source: 'pointer' | 'key'; lastGlug: number; near: boolean } | null = null;
+  let waiting: { standUid: number; item: string; helped: boolean } | null = null;
+  let press: { startedAt: number; pick: { standUid: number; slot: number }; source: 'pointer' | 'key'; lastGlug: number; near: boolean; /** The first glass: the tap closes by itself in the green. */ helped: boolean; letGo: boolean } | null = null;
   let raf = 0;
   /** CR5: a press that went down while the avatar walked to the tap; the pour begins at wait() if it is still down. */
   let early: 'pointer' | 'key' | null = null;
@@ -77,21 +77,29 @@ export function createPourControl(h: PourControlHooks) {
   const loop = (): void => {
     if (!press) return;
     raf = requestAnimationFrame(loop);
-    const ms = now() - press.startedAt;
+    const held = now() - press.startedAt;
+    const goal = press.helped ? firstGlassMs(h.skills?.()) : Infinity;
+    const ms = Math.min(held, goal);
+    if (press.letGo && held >= goal) return end();
     h.onFill(pourFill(ms, h.skills?.()), ms);
     if (now() - press.lastGlug >= GLUG_EVERY_MS && pourFill(ms, h.skills?.()) < POUR_MAX_FILL) {
       press.lastGlug = now();
       h.glug(Math.min(1, pourFill(ms, h.skills?.()) / POUR_PERFECT_RANGE[1]));
     }
-    if (ms >= POUR_HOLD_CAP_MS) end(); // the safety cap: a stuck press ends by itself
+    if (held >= POUR_HOLD_CAP_MS) end(); // the safety cap: a stuck press ends by itself
   };
 
   const end = (): void => {
     const p = press;
     if (!p) return;
+    let ms = now() - p.startedAt;
+    if (p.helped && (p.near || ms >= POUR_AWAY_TAP_MS)) {
+      const goal = firstGlassMs(h.skills?.());
+      if (ms < goal) return void (p.letGo = true); // let go early: the tap runs on to the green, then loop() ends it
+      ms = goal;
+    }
     press = null;
     cancelAnimationFrame(raf);
-    const ms = now() - p.startedAt;
     // OB-1: a quick tap away from the stand is not a pour (no mug used); the wait goes on.
     if (!p.near && ms < POUR_AWAY_TAP_MS) {
       h.onTapAway?.();
@@ -107,7 +115,7 @@ export function createPourControl(h: PourControlHooks) {
       h.toast(pick.why === 'other' ? `That tap pours ${h.drinkName(pick.drink)}, not ${h.drinkName(waiting.item)}.` : 'That tap is empty.');
       return;
     }
-    press = { startedAt: now(), pick: { standUid, slot: pick.slot }, source, lastGlug: 0, near };
+    press = { startedAt: now(), pick: { standUid, slot: pick.slot }, source, lastGlug: 0, near, helped: waiting.helped, letGo: false };
     h.onStart(standUid, pick.slot);
     raf = requestAnimationFrame(loop);
   };
@@ -134,9 +142,9 @@ export function createPourControl(h: PourControlHooks) {
   });
 
   return {
-    /** The avatar waits at the taps for this order. */
-    wait(standUid: number, item: string): void {
-      waiting = { standUid, item };
+    /** The avatar waits at the taps for this order; `helped` = the first glass of a new tavern, which always ends in the green. */
+    wait(standUid: number, item: string, helped = false): void {
+      waiting = { standUid, item, helped };
       // CR5: the press that went down on the way is still held: the fill starts now, at the tap.
       const held = early;
       clearEarly();

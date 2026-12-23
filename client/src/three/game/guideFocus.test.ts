@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addToStash, BREW_STILL_LINE, collectCook, createRoom, createNewPlayer, GUIDE_V2_NEW, GUIDE_V2_STEPS, guideV2CurrentAside, replayGuideV2, startCook, tickGuideV2, tutorialCookSupplies } from '@pixel-hotel/shared';
 import { DECORATE_AWAY, DECORATE_BUY, decorateLine } from './decorateTarget.ts';
 import { FIRST_GUEST_WAIT_LINE, firstGuestHint } from './firstGuestWait.ts';
-import { asideLine, cropGrowingLine, cropReadyAt, gardenStepsAside, goodsInHand, keptStep, stepStarted, BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cellarReturn, cheerWord, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, guideCovered, guideTeaching, HANDS_ON_STEPS, turnipPrompt, LIST_ASIDE_LINE, listRow, panelMarkSelectors, recoverCookStep, SERVE_BEFORE_LEAVING_STEPS, SERVE_FIRST_HOLD_MS, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
+import { orderLeads, asideLine, cropGrowingLine, cropReadyAt, gardenStepsAside, goodsInHand, keptStep, stepStarted, BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cellarReturn, cheerWord, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, guideCovered, guideTeaching, HANDS_ON_STEPS, turnipPrompt, LIST_ASIDE_LINE, listRow, panelMarkSelectors, recoverCookStep, SERVE_BEFORE_LEAVING_STEPS, SERVE_FIRST_HOLD_MS, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
 
 describe('tutorial 10 Dec guide focus', () => {
   it('points upstairs only for work that needs the tavern', () => {
@@ -298,5 +298,15 @@ describe('FIRST HOUR 23 DEC: a growing crop and a started step', () => {
     expect(goodsInHand('cook', 'stock')).toBe(true);
     expect(goodsInHand('cook', 'cooking')).toBe(false);
     expect(goodsInHand('load_tap', null)).toBe(true);
+  });
+});
+
+describe('orderLeads (ONE VOICE)', () => {
+  const base = { inTavern: true, learnCard: true, servable: true, inHand: false, busy: false };
+  it('only for a card the player can fill now, in the tavern, with nothing else going on', () => {
+    expect(orderLeads(base)).toBe(true);
+    expect(orderLeads({ ...base, servable: false })).toBe(false);
+    expect(orderLeads({ ...base, servable: false, inHand: true })).toBe(true);
+    for (const off of [{ inTavern: false }, { learnCard: false }, { busy: true }]) expect(orderLeads({ ...base, ...off })).toBe(false);
   });
 });

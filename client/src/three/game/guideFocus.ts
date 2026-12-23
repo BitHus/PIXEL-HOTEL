@@ -53,6 +53,15 @@ export function serveBeforeLeaving(stepId: string | null, inTavern: boolean, ser
   return inTavern && servable && stepId !== null && SERVE_BEFORE_LEAVING_STEPS.includes(stepId);
 }
 
+/**
+ * ONE VOICE (23 Dec, comparison with other games: the frog said 'stretch your legs' over 'Wants Root ale: tap here'): in the tavern a big
+ * learning card that can be served now (or a mug in hand) is the only one that gives an order: the guide card is just the frog's face,
+ * no other thing is marked and no new talk starts. `busy` = a panel, a piece being placed or a dish on its way: that goes first.
+ */
+export function orderLeads(o: { inTavern: boolean; learnCard: boolean; servable: boolean; inHand: boolean; busy: boolean }): boolean {
+  return o.inTavern && o.learnCard && (o.servable || o.inHand) && !o.busy;
+}
+
 /** CALM UI 17 Dec (tester 17: the pill flipped "Serve guests" / "Tap the stove" as order cards changed state): serve-first holds this long. */
 export const SERVE_FIRST_HOLD_MS = 2500;
 /** Serve-first stays on for SERVE_FIRST_HOLD_MS after the last waiting card, while its other conditions (`base`) still hold. */

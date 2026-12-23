@@ -16,6 +16,10 @@ export interface FishShot {
   free: { x: number; y: number; w: number; h: number };
   maxZoom: number;
   cut: boolean;
+  /** Also in the picture while that needs no zoom below minZoom, nor below the zoom from before the shot. */
+  near?: { points: readonly V3[]; minZoom: number };
+  /** After it the room comes to rest like after a stop (instead of the avatar in the middle). */
+  settle?: boolean;
 }
 
 export const SHOT_MAX_ZOOM = 2.1;

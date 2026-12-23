@@ -52,4 +52,34 @@ describe('the frog talks', () => {
     t.tick(TALK_AFTER_MS * 2 + 1, null, true, false);
     expect(told).toEqual([later.id]);
   });
+  it('ONE VOICE: a guest who orders waits for the end of the sentence only, the rest comes when nobody waits', () => {
+    const { t, told, now } = setup();
+    t.tick(0, hello, true, true);
+    t.tick(400, hello, true, true);
+    t.tick(600, hello, true, true, 'waits');
+    expect(now()?.line).toBe(hello.lines[0]);
+    t.tick(12_000, hello, true, true, 'waits');
+    expect(now()).toBeNull();
+    expect(t.talking).toBe(false);
+    t.tick(12_500, hello, true, true, 'serving');
+    t.tick(13_000, null, true, true);
+    expect(now()).toBeNull();
+    t.tick(13_000 + TALK_AFTER_MS, null, true, true);
+    expect(now()?.line).toBe(hello.lines[1]);
+    expect(told).toEqual([]);
+  });
+  it('ONE VOICE: serving silences him at once and he repeats the cut line later; no talk starts while a guest waits', () => {
+    const { t, now } = setup();
+    t.tick(0, hello, true, true);
+    t.tick(400, hello, true, true);
+    t.tick(500, hello, true, true, 'serving');
+    expect(now()).toBeNull();
+    t.tick(1000, null, true, true);
+    t.tick(1000 + TALK_AFTER_MS, null, true, true);
+    expect(now()?.line).toBe(hello.lines[0]);
+    const b = setup();
+    b.t.tick(0, hello, true, true, 'waits');
+    b.t.tick(5000, hello, true, true, 'waits');
+    expect(b.now()).toBeNull();
+  });
 });

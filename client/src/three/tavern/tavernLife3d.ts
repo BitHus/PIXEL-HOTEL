@@ -6,6 +6,8 @@ import { perfectPour } from '../../api/tablePayment.ts';
 import { ticketLine } from '../../api/midwinterServe.ts';
 import { tableStops } from '../../api/tableStops.ts';
 import { queueMaxOf, showTray } from './pitcher3d.ts';
+import type { FishShot } from '../game/fishShot.ts';
+import { pourShot } from './pourShot.ts';
 import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import { RAMP_START_TOAST } from './renownText.ts';
 import {
@@ -93,7 +95,7 @@ import { loadPrefs } from '../../api/prefs.ts';
 import { flyCarryArc } from './carryArc3d.ts';
 import { autoCarryOn, autoCarryTarget, secondStopHint, spareTrayHint } from './serveLoop.ts';
 import { pourArrived } from './pourArrive.ts';
-import { U } from '../kit.ts';
+import { reducedMotion, U } from '../kit.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { setupGuestNotice3d } from './guestNotice3d.ts';
 import { mockOf } from './kitchenMock.ts';
@@ -695,6 +697,14 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       return { x: at.x, y: at.y, foot: h.toScreen(guestSpot.set(top.x, top.y - TAP_STAND_H, top.z)).y };
     },
   });
+  /** The close view while you pour (tavern/pourShot.ts), null = none. */
+  let shotGuest = 0;
+  const closeShot = (): FishShot | null => {
+    const tap = pour.closeUp && pour.lastStand !== null && panels.panels.open === null ? room.topOf(pour.lastStand) : null;
+    if (!tap) return null;
+    shotGuest = pour.guestId ?? shotGuest;
+    return pourShot({ key: shotGuest, me: me.c.root.position, tap, guest: guests.headOf(shotGuest), w: innerWidth, h: innerHeight, cut: reducedMotion() });
+  };
   /** SERVE 17 DEC: the API's 'pour_ready' waiting for the avatar on screen to reach the tap (null = none). */
   let pourReady: { standUid: number; item: MaterialId; guestId: number; since: number } | null = null;
   function armPour(): void {
@@ -1134,6 +1144,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   return {
     store,
     pour,
+    closeShot,
     /** TAVERN 19 DEC C: the regulars' name tags (e2e looks call say()). */
     regulars,
     panels,

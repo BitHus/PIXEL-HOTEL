@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { BUILD_CELL, squareArrival, squareArrivalSpots, squareRoom, squareScene, squareTavernArrival, TOWN } from '@pixel-hotel/shared';
+import { BUILD_CELL, squareArrival, squareArrivalSpots, squareRoom, squareScene, squareTavernArrival, squareTavernDoorSpot, TOWN } from '@pixel-hotel/shared';
 import { createCameraRig } from '../core/cameraRig.ts';
 import { U } from '../kit.ts';
-import { arrivalFree, arrivalKeepsZoom, arrivalPoints, frameArrival, sideKeep, SQUARE_ARRIVAL_YAW, squareArrivalYaw, squareZoomSpan } from './arrivalView.ts';
+import { arrivalFree, arrivalKeepsZoom, arrivalPoints, frameArrival, frameTavernDoor, sideKeep, SQUARE_ARRIVAL_YAW, SQUARE_PHONE_YAW, squareArrivalYaw, squareZoomSpan } from './arrivalView.ts';
 
 describe('square arrival view (SQ2 FIRST VIEW; was FIXLIST tester 3 Dec evening #7)', () => {
   const room = squareRoom();
@@ -157,6 +157,30 @@ describe('TESTER 19 DEC D #2: the park / lakeside arrival is centred on you at a
       expect(Math.abs(s.x - (free.x + free.w / 2))).toBeLessThan(free.w * 0.08);
       expect(s.y).toBeGreaterThanOrEqual(free.y + free.h * LAKE_AVATAR_BAND - 2);
       expect(s.y).toBeLessThanOrEqual(free.y + free.h * 0.62);
+    });
+  }
+});
+
+describe('FIRST MINUTE 23 DEC: the first view of the day on a phone', () => {
+  for (const [w, h] of [[360, 780], [390, 844], [412, 915]] as const) {
+    it(`at ${w} x ${h}: you in the middle, your tavern's door in view`, () => {
+      const room = squareRoom();
+      const at = squareArrival();
+      const rig = createCameraRig({ x: 24, z: 18 });
+      rig.setSize(w, h);
+      rig.setZoomSpan(squareZoomSpan());
+      expect(squareArrivalYaw(room, at, true)).toBe(SQUARE_PHONE_YAW);
+      rig.faceYaw(SQUARE_PHONE_YAW);
+      frameTavernDoor(rig, at, arrivalFree(room, w, h));
+      const me = rig.toScreen(new THREE.Vector3(at.x / U, 1, at.y / U));
+      const d = squareTavernDoorSpot();
+      const door = rig.toScreen(new THREE.Vector3((d.x * BUILD_CELL) / U, 1, (d.z * BUILD_CELL) / U));
+      expect(Math.abs(me.x - w / 2)).toBeLessThan(w * 0.12);
+      expect(me.y).toBeLessThan(h - 84);
+      expect(door.x).toBeGreaterThan(40);
+      expect(door.x).toBeLessThan(w - 40);
+      expect(door.y).toBeGreaterThan(110);
+      expect(door.y).toBeLessThan(me.y - 200);
     });
   }
 });

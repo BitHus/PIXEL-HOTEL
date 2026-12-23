@@ -10,7 +10,7 @@
         { "id": "ch1_hello", "when": "start", "lines": [
           "Down here! Yes, the frog. Puddock is the name. This tavern was mine once.",
           "Then a brew went very wrong. Now it is yours, and I need your hands.",
-          "One table, one chair, a cold hearth. We start small. Come, stretch your legs."
+          "One table, one chair, a cold hearth. We start small, you and I."
         ] },
         { "id": "ch1_ember", "when": "now:light_hearth", "lines": [
           "Brr! There is still an ember in the hearth. Wake it up for me."

@@ -4,6 +4,7 @@
 // lists the three tasks, the festive recipe and the FIXED reward (limited pieces, earned in play only, never sold; no countdown, CLAUDE.md
 // 13). Every number comes from api.getMidwinter(); the rules are shared/src/events/midwinter.ts.
 import { announceEvent } from '../core/eventPennant3d.ts';
+import { claimSeason, seasonRun, seasonShown } from '../core/seasonOnce.ts';
 import {
   MIDWINTER_STREAK_BONUS, MIDWINTER_STREAK_EVERY, MIDWINTER_STREAK_GAP_MS,
   clothingCount,
@@ -116,7 +117,10 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
     // MW3: a new staged save sees the tile once its land is open (before that only the lantern + bough tasks could not be done).
     const shown = v.enabled && (((v.open || v.canClaim) && v.landWaits === null) || s.leftover);
     tile.style.display = shown ? '' : 'none';
-    if (v.enabled && v.open && v.landWaits === null) announceEvent({ kind: 'season', key: v.label, text: `${v.label} has begun` });
+    if (v.enabled && v.open && v.landWaits === null) {
+      const run = seasonRun('midwinter', v.startMs);
+      if (claimSeason(run)) announceEvent({ kind: 'season', key: v.label, text: `${v.label} has begun`, onShown: () => seasonShown(run) });
+    }
     // MW8: one warning in the last day, the end in the player's own time.
     if (v.endsSoon && v.landWaits === null && once(WARN_KEY))
       toast(endsSoonLine(v.endMs, s.endMs));

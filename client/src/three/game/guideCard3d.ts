@@ -275,6 +275,8 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   /** WOODLAND 23 DEC: the way back is said once per trip (GUIDE_AWAY_SAY_MS), then the card is only the frog's face. */
   let awaySaid: 'no' | 'saying' | 'said' = 'no';
   let awayTimer = 0;
+  /** ONE VOICE 23 DEC: an order card leads (guideFocus.ts orderLeads): the card is only the frog's face. */
+  let quiet = false;
   function sayAway(travelling: boolean): void {
     if (!travelling) {
       window.clearTimeout(awayTimer);
@@ -286,7 +288,7 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
         draw();
       }, GUIDE_AWAY_SAY_MS);
     }
-    card.classList.toggle('g2-quiet', awaySaid === 'said' && !open && cheerText === null);
+    card.classList.toggle('g2-quiet', (awaySaid === 'said' || quiet) && !open && cheerText === null);
   }
 
   /** The card as the frog's speech bubble; the step's line, dots and lists wait. */
@@ -450,6 +452,12 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     setSquare(line: SquareTravelLine | null): void {
       if (line === square) return;
       square = line;
+      if (last) draw();
+    },
+    /** ONE VOICE: only the face while an order card gives the order. */
+    setQuiet(on: boolean): void {
+      if (on === quiet) return;
+      quiet = on;
       if (last) draw();
     },
     /** LS3: a line in place of the step's own (null = the step's line); called every frame, redraws only when it changes. */
