@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { meadowPieces, midwinterLanternSpots, paletteColor, REALM_CHUNK, realmPiecesStanding, type PaletteName, type RealmGrid, type RealmState } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 import { softBoxGeometry } from './boxBatch.ts';
+import { calmMeadow, pathStones } from './landWelcome.ts';
 
 /** The bloom colour of a flower patch kind. */
 export const FLOWER_COLORS: Readonly<Record<string, PaletteName>> = {
@@ -34,7 +35,7 @@ export const LANTERN_GLOW_BASE = 0.9;
 export const LANTERN_GLOW_DAY = 0.2;
 export const LANTERN_GLOW_NIGHT = 1.5;
 /** LW7: the lantern posts' glass, its own material so the sky clock can dim it by day (setLanternGlow). */
-const LANTERN_GLASS = new THREE.MeshStandardMaterial({ color: paletteColor('gold'), roughness: 0.85, metalness: 0, emissive: paletteColor('gold'), emissiveIntensity: LANTERN_GLOW_BASE });
+export const LANTERN_GLASS = new THREE.MeshStandardMaterial({ color: paletteColor('gold'), roughness: 0.85, metalness: 0, emissive: paletteColor('gold'), emissiveIntensity: LANTERN_GLOW_BASE });
 
 /** LW7: the lantern glass glow; k 0..1 = day..night (null = the plain look without the sky clock). */
 export function setLanternGlow(k: number | null): void {
@@ -239,9 +240,14 @@ export class RealmPieces3d {
   }
 
   /** Draw the pieces standing on this grid now (cheap when nothing changed). */
-  set(g: RealmGrid | null, realm?: Pick<RealmState, 'plants' | 'trees'>): void {
+  set(g: RealmGrid | null, realm?: Pick<RealmState, 'plants' | 'trees'>, reserved: readonly { x: number; z: number }[] = []): void {
     const list = g ? realmPiecesStanding(g) : [];
-    if (g?.gen === 2 && realm) list.push(...meadowPieces(g, realm, midwinterLanternSpots(g)));
+    if (g?.gen === 2 && realm) {
+      // WARM LAND 23 DEC: stones along the path, the building middle calm (landWelcome.ts); `reserved` = the way lantern's cells.
+      const keep = [...midwinterLanternSpots(g), ...reserved];
+      const edge = pathStones(g, realm, keep);
+      list.push(...edge, ...calmMeadow(g, meadowPieces(g, realm, [...keep, ...edge])));
+    }
     const sig = list.map((p) => `${p.kind}@${p.x},${p.y},${p.z}`).join(';');
     if (sig === this.sig) return;
     this.sig = sig;
