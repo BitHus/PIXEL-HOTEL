@@ -4,6 +4,7 @@
 // `size` columns is playable: outside it every read is air (and below y 0 bedrock, so no bottom faces are drawn).
 import { getBlockType, isBlockId } from '../blockTypes.ts';
 import { isWildFindId } from '../wildFindTypes.ts';
+import { REALM_GEN_WORLD, REALM_WORLD_SIZE, WORLD_LOCK_ID } from '../config/worlds.ts';
 import { REALM_GEN_PLATE, REALM_H, REALM_ISLAND_H, REALM_ISLAND_W, REALM_MAX, REALM_PLATE_MAX } from '../config/realm.ts';
 
 /** The base kinds, always the first palette entries in this order (gen 1 terrain uses only these). */
@@ -69,10 +70,10 @@ export interface RealmGrid {
 /** The gen 2 base palette: the gen 1 kinds, then REALM_GEN2_KINDS. */
 export const REALM_BASE_PALETTE_2: readonly string[] = [...REALM_BASE_PALETTE, ...REALM_GEN2_KINDS];
 /** The base palette a generator's terrain uses (a saved realm's palette starts with it). */
-export const basePaletteOf = (gen: number): readonly string[] => (gen === 2 ? REALM_BASE_PALETTE_2 : REALM_BASE_PALETTE);
+export const basePaletteOf = (gen: number): readonly string[] => (gen === 2 || gen === REALM_GEN_WORLD ? REALM_BASE_PALETTE_2 : REALM_BASE_PALETTE);
 /** The footprint (columns along x and z) of a generator: gen 1 the REALM_MAX square, gen 2 the island, gen 3 (the plate) REALM_PLATE_MAX. */
 export const footprintOf = (gen: number): { w: number; d: number } =>
-  gen === 2 ? { w: REALM_ISLAND_W, d: REALM_ISLAND_H } : gen === REALM_GEN_PLATE ? { w: REALM_PLATE_MAX, d: REALM_PLATE_MAX } : { w: REALM_MAX, d: REALM_MAX };
+  gen === 2 ? { w: REALM_ISLAND_W, d: REALM_ISLAND_H } : gen === REALM_GEN_WORLD ? { w: REALM_WORLD_SIZE, d: REALM_WORLD_SIZE } : gen === REALM_GEN_PLATE ? { w: REALM_PLATE_MAX, d: REALM_PLATE_MAX } : { w: REALM_MAX, d: REALM_MAX };
 
 /** The playable window of a land of `size` columns, centred in the footprint (default gen 1's REALM_MAX; x1, z1 exclusive). */
 export function realmWindow(size: number, foot: { w: number; d: number } = { w: REALM_MAX, d: REALM_MAX }): { x0: number; z0: number; x1: number; z1: number } {
@@ -82,12 +83,12 @@ export function realmWindow(size: number, foot: { w: number; d: number } = { w: 
   return { x0, z0, x1: x0 + s, z1: z0 + s };
 }
 
-/** The flags of a kind: air none, lava liquid, bedrock solid and unbreakable, everything else solid. */
+/** The flags of a kind: air none, lava liquid, bedrock and a world's lock solid and unbreakable, everything else solid. */
 export function kindFlags(kind: string): number {
   if (kind === 'air') return 0;
   if (kind === 'lava') return KIND_LAVA;
   if (kind === 'water') return KIND_WATER;
-  if (kind === 'bedrock') return KIND_SOLID | KIND_UNBREAKABLE;
+  if (kind === 'bedrock' || kind === WORLD_LOCK_ID) return KIND_SOLID | KIND_UNBREAKABLE;
   if (!kind.startsWith('t:') && !kind.includes('@') && isBlockId(kind) && getBlockType(kind).shape === 'post') return KIND_SOLID | KIND_NO_STAND; // S4
   if (!kind.startsWith('t:') && !kind.includes('@') && isWildFindId(kind)) return KIND_SOLID | KIND_NO_STAND; // BIG-LAND-4: a placed find (kinds.ts isFindKind)
   return KIND_SOLID;
