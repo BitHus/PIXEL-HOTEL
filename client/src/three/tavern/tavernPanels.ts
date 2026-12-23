@@ -2,11 +2,12 @@
 // Food stash, the bar's Menu (Serve / Menu) and the orders strip with the tray. Every button goes through the GameAPI.
 import {
   barrels, brewOf, brewReady, brewMs, brewMugsOf, cookMs, cookOf, cookYield, getDrinkType, getFurnitureType, getMaterialType, hatchNeeds, isFoodId, isDrinkId, isCraved, ordersStrip, paletteColor, prepBonus, stashPieces, tapCapOf, tapStands,
-  hatchFill, stashCards, stashStockFor, type DrinkId, type FoodId, type FurnitureItem, type GameAPI, type Guest, type MaterialId, type MenuRowView, type Room,
+  hatchFill, houseGlance, stashCards, stashStockFor, type DrinkId, type FoodId, type FurnitureItem, type GameAPI, type Guest, type MaterialId, type MenuRowView, type Room,
 } from '@pixel-hotel/shared';
 import { createBrewingPanel } from '../../ui/brewingPanel.ts';
 import { cookTimeText, createCookingPanel } from '../../ui/cookingPanel.ts';
 import { createMenuPanel } from '../../ui/menuPanel.ts';
+import { createHouseSlate } from '../../ui/houseSlate.ts';
 import { textButton } from '../../ui/dom.ts';
 import { createOrdersStrip } from '../../ui/ordersStrip.ts';
 import { grabAllSay, needsTapRefill, ordersLearning } from '../../ui/ordersStripLogic.ts';
@@ -32,6 +33,8 @@ export interface TavernPanels {
   openBrewing(barrelUid: number, drink?: DrinkId, from?: 'regulars'): void;
   openCooking(stoveUid: number, recipe?: FoodId, ingredient?: MaterialId, from?: 'regulars'): void;
   setGardenWalk(available: () => boolean, walk: () => void): void;
+  /** The way down to the cellar (rooms3d.ts): false = no cellar door here. The slate's Ripe column walks there. */
+  setCellarWalk(walk: () => boolean): void;
   openTaps(): void;
   openStash(dish?: MaterialId): void;
   openMenu(): void;
@@ -259,6 +262,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     menu.update(openOrders(), menuRows, store.view.serveQueue, store.view.taps, ordersStrip(store.view));
     showVarietyLine(menu.el, menuRows);
     h.decorateMenu?.(menu.el, menuRows);
+    slate.update(houseGlance({ ...store.view, craved: stageOpen('cravings') ? store.view.craved : [] }, Date.now(), store.skills));
     if (panels.open === 'menu') sharedWalk.refresh();
   };
   const refreshMenu = async (): Promise<void> => {
@@ -277,6 +281,14 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     toggle: (id, on) => void changeMenu(id, { on }),
     openTaps: () => tp.openTaps(),
   });
+  // THE TAVERN LOOP: the house at a glance, on top of both tabs. A column opens the place where you can do something about it.
+  let cellarWalk: (() => boolean) | undefined;
+  const slate = createHouseSlate((col, first) => {
+    if (col !== 'ripe') return isDrinkId(first.item) ? tp.openTaps() : tp.openStash(first.item);
+    panels.close();
+    if (!cellarWalk?.()) toast(`${getMaterialType(first.item).name} is ready on the keg rack.`);
+  });
+  menu.el.querySelector('.panel-body')?.prepend(slate.el);
   const sharedWalk = sharedGarden(menu.el, api, () => store.inv.materials,
     () => panels.open === 'menu' && !!garden?.available(), () => {
       if (store.view.tray.length || store.view.serveQueue.length || store.view.toTap || pouring) return toast('Finish serving first.');
@@ -412,6 +424,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
   const tp: TavernPanels = {
     enableItem(id) { void changeMenu(id, { on: true }); },
     setGardenWalk(available, walk) { garden = { available, walk }; },
+    setCellarWalk(walk) { cellarWalk = walk; },
     get readyGuests() { return readyGuests; },
     get nextGuestId() { return strip.nextGuestId; },
     panels,
@@ -423,7 +436,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       const notice = `${qty} × ${name} in your bag.`;
       const hasStation = () => (drink ? tapStands : stashPieces)(h.items(), roomId).length > 0;
       if (h.room().id !== roomId) {
-        toast(`${notice} Return to the tavern to ${drink ? 'load the taps' : 'stock the serving hatch'}.`);
+        toast(`${notice} Return to the tavern to ${drink ? 'load the taps' : counterIds().length ? 'fill the food counter' : 'stock the serving hatch'}.`);
         return;
       }
       if (!hasStation()) {
@@ -434,7 +447,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       let used = false;
       toast(notice, {
         keepDuringDoubleTap: true,
-        label: drink ? 'Carry to tap' : 'Carry to hatch',
+        label: drink ? 'Carry to tap' : counterIds().length ? 'Carry to counter' : 'Carry to hatch',
         ...(!drink ? { guideTarget: 'carry-hatch' as const } : {}),
         run: () => {
           if (used || h.room().id !== roomId || !hasStation()) return;

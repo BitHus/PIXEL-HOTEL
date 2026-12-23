@@ -10,7 +10,7 @@ import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import { RAMP_START_TOAST } from './renownText.ts';
 import {
   BARREL_REACH_PX, stoves, type CropId, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
-  tapCapOf, stashPieces, supplyGoal, supplyHint, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, firstGuestsPatient, tavernSeats, kitchenZone, type FurnitureItem, type GameAPI, type MaterialId, type MenuRowView, type Point, type Room,
+  tapCapOf, stashPieces, houseGlance, innDoorSpots, supplyGoal, supplyHint, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, firstGuestsPatient, tavernSeats, kitchenZone, type FurnitureItem, type GameAPI, type MaterialId, type MenuRowView, type Point, type Room,
 } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -45,7 +45,7 @@ import { TavernMoments3d } from './moments3d.ts';
 import { seatHeight, wantedItem } from './guestPose.ts';
 import { stationRings } from './stationTimer.ts';
 import { stageOpen } from '../game/stageStore.ts';
-import { tavernMarks } from './tavernMarks.ts';
+import { CELLAR_MARK, tavernMarks } from './tavernMarks.ts';
 import { claimGuideStation, guideStation } from '../core/worldMarkStore.ts';
 import { MARK_NEAR_PX } from '../core/worldMarks.ts';
 import { WorldMarks3d, type MarkSpot } from '../core/worldMarks3d.ts';
@@ -102,6 +102,8 @@ const PAY_CHIP_DELAY_MS = 420;
 /** SERVING LOOP 4 DEC: the gold flecks of a perfect pour (butter, candle, cream) and the height of the served foam puff (world units). */
 const PERFECT_FLECKS: [number, number, number][] = [[0.99, 0.91, 0.38], [0.98, 0.68, 0.2], [0.96, 0.92, 0.8]];
 const SERVED_FOAM_Y = 0.95;
+/** The round head of the cellar door (world units above the floor). */
+const CELLAR_DOOR_TOP = 2.2;
 /** The tap stand's height (models/chunky.ts tapStand): the pour glass stands on its foot. */
 const TAP_STAND_H = 1.04;
 /** TAVERN 10 DEC: how high over the table the toasting mugs meet (world units). */
@@ -206,6 +208,12 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     return at;
   };
   let lastTags: ReturnType<typeof serviceTags> = [];
+  let ripe: ReturnType<typeof houseGlance>['ripe'][number] | null = null;
+  /** Over the cellar door of this room (null = no cellar door here). */
+  const cellarDoorTop = (): THREE.Vector3 | null => {
+    const d = innDoorSpots(room.room).find((s) => s.id === 'tavern_to_cellar')?.doorway;
+    return d ? new THREE.Vector3((d.x + d.w / 2) / U, CELLAR_DOOR_TOP, (d.y + d.h) / U) : null;
+  };
   let tapStands: number[] = [];
   const readPrep = () => prepWork(roomNow(), room.items, store.skills, store.view.cooks, Date.now());
   let prep: ReturnType<typeof prepWork>;
@@ -230,12 +238,17 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     }
     // Give the nearest guest first choice of space beside the player, regardless of arrival order.
     if (orders.length > 1) orders.sort((a, b) => a.distance - b.distance || a.guestId - b.guestId);
-    const list = tavernMarks({ rings: stationRings(view, Date.now(), store.skills), tags: lastTags, taps: view.taps, tapStands, near, orders, guideUid: guideStation() });
+    const list = tavernMarks({ rings: stationRings(view, Date.now(), store.skills), tags: lastTags, taps: view.taps, tapStands, near, orders, guideUid: guideStation(), ripe });
     for (const [uid, link] of prep) {
       if (link.mark && (near(uid) || near(link.stove.uid)) && guideStation() !== uid) list.push(link.mark);
     }
     spots.length = 0;
     for (const mark of list) {
+      if (mark.thing === CELLAR_MARK) {
+        const top = cellarDoorTop();
+        if (top) spots.push({ mark, top, distPx: null });
+        continue;
+      }
       const id = Number(mark.thing.slice(mark.thing.indexOf(':') + 1));
       if (mark.thing.startsWith('guest:')) {
         if (id === panels.nextGuestId && mark.served) {
@@ -275,7 +288,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   let menuRows: readonly MenuRowView[] = [];
   const looks = (): void => {
     const hatches = stashPieces(room.items, store.view.roomId).map((i) => i.uid);
-    lastTags = serviceTags(store.view, Date.now(), bagDishes(store.player.materials).length > 0, hatches);
+    const counters = room.items.filter((i) => hatches.includes(i.uid) && getFurnitureType(i.typeId).foodCounter).map((i) => i.uid);
+    lastTags = serviceTags(store.view, Date.now(), bagDishes(store.player.materials).length > 0, hatches, counters);
+    ripe = houseGlance(store.view, Date.now(), store.skills).ripe.find((r) => r.best) ?? null;
     tapStands = room.items.filter((i) => getFurnitureType(i.typeId)?.taps).map((i) => i.uid);
     prep = readPrep();
     barLooks.sync(store.view, menuRows);

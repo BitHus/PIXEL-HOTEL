@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SAVE_VERSION, WOODS_NODES, craft, createNewPlayer, getRecipe, readSave, toSaveText } from './index.ts';
+import { SAVE_VERSION, WOODS_NODES, applyChange, stashPieces, craft, createNewPlayer, getRecipe, readSave, toSaveText } from './index.ts';
 import { idsFingerprint, repairKnownIds } from './saveIds.ts';
 
 /**
@@ -290,6 +290,21 @@ describe('THE TAVERN LOOP save (70 -> 71)', () => {
     expect(old.ok && old.dropped).toBe(0);
     if (!old.ok) return;
     expect(old.state).toEqual(s);
+    // A house in full swing: plates in the hatch, mugs on the tap, a cask ripening, dishes in the bag, gems, a felled tree. Nothing may go missing.
+    const hatch = stashPieces(s.items, s.tavern.roomId)[0]!.uid;
+    const stand = s.items.find((i) => i.typeId === 'tap_stand')!.uid;
+    const rich = applyChange(s, { reason: 'debug', gems: 777, materials: { potato_stew: 4, root_ale: 9 }, addFurniture: ['keg_rack', 'chair'], addClothing: ['last_table_cap'] }, 1_500)!;
+    const rack = rich.items.find((i) => i.typeId === 'keg_rack')!.uid;
+    const busy = { ...rich, tavern: { ...rich.tavern,
+      stash: [{ pieceUid: hatch, slot: 0, dish: 'potato_stew' as const, plates: 6 }, { pieceUid: hatch, slot: 3, dish: 'roasted_turnip' as const, plates: 1 }],
+      taps: [{ standUid: stand, slot: 1, drink: 'root_ale' as const, mugs: 5 }],
+      casks: [{ rackUid: rack, slot: 0, drink: 'root_ale' as const, mugs: 6, startedAt: 1_200 }],
+      lastLoaded: { [`stash:${hatch}:1`]: 'carrot_soup' as const } } };
+    const text = JSON.parse(toSaveText(busy, 2_000)) as { version: number };
+    text.version = 70;
+    const loaded = readSave(JSON.stringify(text));
+    expect(loaded.ok && [loaded.dropped, loaded.returnedToBag]).toEqual([0, 0]);
+    expect(loaded.ok && loaded.state).toEqual(busy);
     const tap = s.items.find((i) => i.typeId === 'tap_stand')!;
     const uid = Math.max(...s.items.map((i) => i.uid)) + 1;
     const with1 = { ...s, items: [...s.items.filter((i) => i.uid !== tap.uid), { ...tap, uid, typeId: 'food_counter' }], tavern: { ...s.tavern, taps: [], stash: [{ pieceUid: uid, slot: 2, dish: 'potato_stew' as const, plates: 3 }] } };

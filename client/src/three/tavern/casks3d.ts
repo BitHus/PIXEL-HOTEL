@@ -103,7 +103,11 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
     const here = h.room.room.id;
     const racks = new Set(h.room.items.filter((i) => i.roomId === here && getFurnitureType(i.typeId).casks === true).map((i) => i.uid));
     const now = Date.now();
-    const filled = racks.size === 0 ? [] : store.view.casks.map((c) => ({ rackUid: c.rackUid, slot: c.slot, tier: caskTier(c, now, store.view.caskCaps[c.rackUid] ?? 'vintage', store.skills) }));
+    const filled = racks.size === 0 ? [] : store.view.casks.map((c) => {
+      const cap = store.view.caskCaps[c.rackUid] ?? 'vintage';
+      const tier = caskTier(c, now, cap, store.skills);
+      return { rackUid: c.rackUid, slot: c.slot, tier, best: tier === cap };
+    });
     labels.sync(caskLabelSpots(filled, racks, caskSlotsOf(store.skills)), (uid) => h.room.topOf(uid));
   };
   store.onChange(() => {

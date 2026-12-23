@@ -1,0 +1,61 @@
+/* THE HOUSE SLATE (houseSlate.ts): a framed chalk slate, one column per kind of news. */
+#ui .house-slate {
+  display: flex;
+  gap: 2px;
+  margin: 0 0 8px;
+  padding: 4px;
+  border-radius: 8px;
+  background: #262b44;
+  box-shadow: inset 0 0 0 1px #181425, 0 0 0 3px #733e39, 0 0 0 4px #181425;
+}
+#ui .house-slate[hidden] { display: none; }
+#ui .slate-col {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 2px 4px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: #ead4aa;
+  font-family: var(--font);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#ui .slate-col + .slate-col { box-shadow: -2px 0 0 -1px rgba(234, 212, 170, 0.22); }
+#ui .slate-col:hover,
+#ui .slate-col:active { background: rgba(234, 212, 170, 0.1); }
+#ui .slate-head { font-size: 13px; line-height: 1; white-space: nowrap; }
+#ui .slate-ripe .slate-head { color: #fee761; }
+#ui .slate-low .slate-head { color: #feae34; }
+#ui .slate-row { display: flex; align-items: center; justify-content: center; gap: 2px; }
+#ui .slate-item { position: relative; width: 32px; height: 32px; }
+#ui .slate-item img { width: 28px; height: 28px; image-rendering: pixelated; }
+#ui .slate-item b {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  font-size: 13px;
+  line-height: 1;
+  color: #fff6e0;
+  text-shadow: 1px 0 #181425, -1px 0 #181425, 0 1px #181425, 0 -1px #181425, 1px 1px #181425;
+}
+#ui .slate-item.gone img { opacity: 0.45; }
+#ui .slate-item.gone b { color: #f6757a; }
+/* As good as it gets: a gold seal. */
+#ui .slate-item.best::after {
+  content: '';
+  position: absolute;
+  left: 1px;
+  top: 1px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fee761;
+  box-shadow: 0 0 0 2px #181425;
+}
+#ui .slate-more { font-size: 13px; }

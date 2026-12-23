@@ -112,6 +112,7 @@ export function setupRooms3d(h: Rooms3dHooks) {
     () => !places.away() && !places.dataPlaceIn() && places.realmDoorSpot() !== null,
     () => places.walkToDoor(REALM_DOOR_ID),
   );
+  h.tavern.panels.setCellarWalk(() => !places.away() && !places.dataPlaceIn() && view.room.kind === 'shop' && places.walkToDoor('tavern_to_cellar'));
   // COLD READER round 3: the tavern's front door steps out onto the castle square (game/tavernFrontDoor.ts).
   places.register(['shop'], withFrontDoor(h.tavern, {
     room: () => view.room,

@@ -1,13 +1,14 @@
 import * as THREE from 'three';
-import { brewReady, cookReady, getFurnitureType, type MaterialId, type TavernView } from '@pixel-hotel/shared';
+import { brewReady, cookReady, getFurnitureType, recalled, STASH_SLOTS, type MaterialId, type TavernView } from '@pixel-hotel/shared';
 import type { RoomView3d } from '../room/roomView.ts';
 import { bakedCarryModel, mergeBaked } from './carryModels3d.ts';
+import { hex } from '../kit.ts';
 
 // At kitchen scale use one finish for the whole counter. Steam already comes from
 // the station and the fixture casts the shadow. Leave cached tray geometry alone.
 const finish = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
-function counterPlate(dish: MaterialId): THREE.Group {
-  const plate = bakedCarryModel(dish);
+function counterPlate(dish: MaterialId, empty = false): THREE.Group {
+  const plate = bakedCarryModel(dish, empty);
   plate.traverse(o => {
     if (!(o instanceof THREE.Mesh)) return;
     if (o.userData.shadowProxy || o.material.transparent) {
@@ -37,7 +38,30 @@ function remove(group: THREE.Group): void {
 /** THE TAVERN LOOP: slot 0..3 of the food counter: two plates on the front step, two on the back step (models/chunky.ts foodCounter). */
 const COUNTER_SPOTS: readonly (readonly [number, number, number])[] = [[-0.22, 0.108, 0.2], [0.22, 0.108, 0.2], [-0.22, 0.348, -0.23], [0.22, 0.348, -0.23]];
 
-type Kitchen = Pick<TavernView, 'brews' | 'cooks' | 'stash' | 'roomId'>;
+/** The dish stands on a pile of its own plates, one per portion: how high = how many are left (THE TAVERN LOOP, at a glance). */
+const PLATE_STEP = 0.034;
+/** Pale and darker plates by turns: a pile reads as separate plates, also on the counter's pale cloth. */
+const sparePlates = (['steel', 'cream'] as const).map((name) => {
+  const geo = new THREE.CylinderGeometry(0.2, 0.16, PLATE_STEP, 14).toNonIndexed().translate(0, PLATE_STEP / 2, 0);
+  const c = new THREE.Color(hex(name)).toArray();
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: geo.getAttribute('position').count }, () => c).flat(), 3));
+  geo.deleteAttribute('uv');
+  return geo;
+});
+function platePile(dish: MaterialId, portions: number): THREE.Group {
+  const pile = new THREE.Group();
+  for (let i = 1; i < portions; i++) {
+    const p = new THREE.Mesh(sparePlates[i % 2]!, finish);
+    p.position.y = (i - 1) * PLATE_STEP;
+    pile.add(p);
+  }
+  const top = counterPlate(dish);
+  top.position.y = Math.max(0, portions - 1) * PLATE_STEP;
+  pile.add(top);
+  return pile;
+}
+
+type Kitchen = Pick<TavernView, 'brews' | 'cooks' | 'stash' | 'roomId'> & Partial<Pick<TavernView, 'lastLoaded'>>;
 type Stations = Pick<RoomView3d, 'items' | 'model'>;
 
 /** Local to each fixture so hiding, turning and moving the furniture moves the plates too. */
@@ -56,6 +80,7 @@ export class KitchenDishes3d {
       if (roomId !== view.roomId || (!barrel && typeId !== 'stove' && typeId !== 'serving_hatch' && typeId !== 'food_counter')) continue;
       const counter = getFurnitureType(typeId).foodCounter === true;
       let slots: number[] = [];
+      let portions: number[] = [];
       const stove = typeId === 'stove';
       const food: MaterialId[] = [];
       if (barrel) {
@@ -65,16 +90,22 @@ export class KitchenDishes3d {
         const batch = view.cooks.find(c => c.stoveUid === uid);
         if (batch && cookReady(batch, now)) food.push(batch.food);
       } else {
-        // One sample per filled slot, in the same order as the hatch panel.
-        const stock = view.stash.filter(s => s.pieceUid === uid && s.plates > 0).sort((a, b) => a.slot - b.slot);
+        // One pile per filled slot, in the same order as the hatch panel; on the counter a slot that ran dry keeps its bare plate (0).
+        const stock = view.stash.filter(s => s.pieceUid === uid && s.plates > 0).map(s => ({ slot: s.slot, dish: s.dish, plates: s.plates }));
+        if (counter) for (let slot = 0; slot < STASH_SLOTS; slot++) {
+          const was = recalled(view.lastLoaded, 'stash', uid, slot);
+          if (was && !stock.some(s => s.slot === slot)) stock.push({ slot, dish: was, plates: 0 });
+        }
+        stock.sort((a, b) => a.slot - b.slot);
         for (const s of stock) food.push(s.dish);
         slots = stock.map(s => s.slot);
+        portions = stock.map(s => s.plates);
       }
       if (!food.length) continue;
       const model = room.model(uid);
       if (!model) continue;
       keep.add(uid);
-      const key = counter ? food.map((f, i) => `${slots[i]}:${f}`).join(',') : food.join(',');
+      const key = food.map((f, i) => `${slots[i] ?? ''}:${f}:${portions[i] ?? ''}`).join(',');
       const prev = this.shown.get(uid);
       if (prev?.key === key && prev.group.parent === model) continue;
       if (prev) remove(prev.group);
@@ -82,7 +113,8 @@ export class KitchenDishes3d {
       group.userData.dynamic = true; // Keep the food out of the static room batch.
       const pitch = Math.min(0.82, 1.9 / food.length);
       const plates = food.map((dish, i) => {
-        const plate = counterPlate(dish);
+        const left = portions[i];
+        const plate = left === undefined ? counterPlate(dish) : left === 0 ? counterPlate(dish, true) : platePile(dish, left);
         if (barrel) {
           // On the raised fatBarrel lid, just forward of the brass airlock.
           plate.position.set(-0.15, 0.925 * 1.15 + 0.002, 0.18);
