@@ -3,6 +3,8 @@
 // is a vertex-coloured cube in the chunk mesh with no emission, so the same blocks sat there matte at night. This layer gives each one a
 // soft additive SHELL in its glow colour (one instanced draw call for the whole land, none while there are none), at the land's dusk
 // share: a faint ember by day, full from dusk to dawn. The lantern block is a toy with its own lit panes and lights (realmToys3d.ts).
+// B7 (23 Dec): the faces are drawn now and shine by themselves (realmGems.ts packGemAlpha), and a shell OVER them washed the drawing out to
+// plain white: only the shell's inside is drawn, so it is a rim of light round the block's outline.
 // Look only: no rule; the land's scan follows the toys' (whole grid on set, only the changed chunks after a hit or place).
 import * as THREE from 'three';
 import { getCell, isBlockId, PALETTE, PALETTE_NAMES, type RealmGrid, realmBlockId, toyUseOf } from '@pixel-hotel/shared';
@@ -15,7 +17,7 @@ export const GLOW_SHELL_CAP = 400;
 /** The shell's size against the block (just outside its faces: no z-fighting with the chunk mesh). */
 export const GLOW_SHELL_SIZE = 1.06;
 /** The shell's strength at full night (additive opacity); by day it is this times the dusk share (DUSK_GLOW_DAY 0.25). */
-export const GLOW_SHELL_NIGHT = 0.45;
+export const GLOW_SHELL_NIGHT = 0.1;
 
 /** The glow colour (palette name) of a block id on the land, or null when it does not glow (or is a toy with its own look). Pure. */
 export function landGlowColor(id: string | null): string | null {
@@ -46,7 +48,7 @@ export class RealmGlow3d {
   private dirty = false;
 
   constructor(parent: THREE.Object3D) {
-    this.mat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: GLOW_SHELL_NIGHT, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    this.mat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: GLOW_SHELL_NIGHT, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.BackSide });
     const s = GLOW_SHELL_SIZE;
     this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(s, s, s), this.mat, GLOW_SHELL_CAP);
     this.mesh.name = 'realmGlow';

@@ -89,7 +89,7 @@ export const WILD_MODELS: Readonly<Record<string, readonly WildPart[]>> = {
     p('gold', -0.09, 0.28, 0, 0.16, 0.04, 0.12, 0, 0, g),
     p('gold', 0, 0.28, 0.09, 0.12, 0.04, 0.16, 0, 0, g),
     p('butter', 0, 0.28, -0.09, 0.12, 0.04, 0.16, 0, 0, g),
-    p('lime', 0, 0, 0, 0.36, 0.04, 0.32, 0.5),
+    p('green', 0, 0, 0, 0.36, 0.04, 0.32, 0.5),
     ...SPARKLE,
   ],
   // SHORE: a bound reed bundle, cattails, smooth sea pebbles, a grey driftwood log, a pearl shell (rare).

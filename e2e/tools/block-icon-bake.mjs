@@ -57,7 +57,8 @@ const save = (f, url) => fs.writeFileSync(f, Buffer.from(url.split(',')[1], 'bas
 for (const id of out.ids) {
   for (const [s, url] of Object.entries(out.png[id])) save(`${DIR}/${id}-${s}.png`, url);
   snap(`${DIR}/${id}-96.png`, `${DIR}/${id}-96p.png`);
-  if (live) fs.copyFileSync(`${DIR}/${id}-${SHIP}.png`, `${ICONS}/${id}.png`);
+  // the door, ball and campfire pictures belong to the charm bake (fx/iconBakeList.ts, e2e/tools/icon-bake.mjs): never shipped from here
+  if (live && !['toy_door', 'kick_ball', 'campfire_block'].includes(id)) fs.copyFileSync(`${DIR}/${id}-${SHIP}.png`, `${ICONS}/${id}.png`);
 }
 console.log(`baked ${out.ids.length} blocks${live ? ', live -> sprites/icons' : ''}`);
 

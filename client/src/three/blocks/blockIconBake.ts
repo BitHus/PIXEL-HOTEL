@@ -106,7 +106,10 @@ function iconTexture(look: BlockLook, top: boolean, shaded = false): THREE.Canva
         const h = '#' + k.toString(16).padStart(6, '0');
         const glows = look.glowOnly.some((n) => hex(n).toLowerCase() === h);
         // the bag slot itself is night: a dusk face stays dusk (the rim line parts it from the lit side), never night on night
-        const v = parseInt((glows || h === hex('dusk').toLowerCase() ? h : down(h)).slice(1), 16);
+        // cream steps down twice (and what is drawn on it once more): one step (sand) is lost on the cream catalog card (fx/iconLuminance.test.ts)
+        const pale = [look.base, look.detail, look.mortar].includes('cream') || look.pattern === 'dyecake';
+        const h2 = pale && !glows && (h === hex('cream').toLowerCase() || h === hex('sand').toLowerCase()) ? down(h) : h;
+        const v = parseInt((glows || h === hex('dusk').toLowerCase() ? h : down(h2)).slice(1), 16);
         one.set(k, (c = [v >> 16, (v >> 8) & 255, v & 255]));
       }
       d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2];
@@ -184,6 +187,19 @@ function blockMesh(id: string, shape: string | undefined): THREE.Group {
   return g;
 }
 
+/** The campfire's loose sparks (triangles under 0.07 across) stay out of the icon: they were stray dots that shrank the fire. */
+function withoutSparks(flame: THREE.BufferGeometry): THREE.BufferGeometry {
+  const g = flame.index ? flame.toNonIndexed() : flame.clone();
+  const p = g.getAttribute('position');
+  const top = Math.max(...Array.from({ length: p.count }, (_, i) => (Math.abs(p.getY(i) - p.getY(i - (i % 3))) > 0.07 ? p.getY(i) : -9)));
+  const keep: number[] = [];
+  for (let i = 0; i < p.count; i += 3) if (Math.min(p.getY(i), p.getY(i + 1), p.getY(i + 2)) <= top - 0.02) keep.push(i, i + 1, i + 2);
+  g.setIndex(keep);
+  const out = g.toNonIndexed();
+  g.dispose();
+  return out;
+}
+
 /** B7: the MODEL of a wild find or a hand toy (door, ball, campfire): vertex colours under the studio light. Null = a block. */
 function modelMesh(id: string): { group: THREE.Group; geo: THREE.BufferGeometry } | null {
   const use = getBlockType(id).use;
@@ -192,14 +208,14 @@ function modelMesh(id: string): { group: THREE.Group; geo: THREE.BufferGeometry 
   if (toy) {
     const b = toyBox({ toy });
     const m = toyModel(toy);
-    for (const g of [m.body, m.flame]) if (g) parts.push(g.clone().scale(b.sx, b.sy, b.sz).translate(0, (BLOCK_H * b.sy) / 2, 0));
+    for (const g of [m.body, m.flame && withoutSparks(m.flame)]) if (g) parts.push(g.clone().scale(b.sx, b.sy, b.sz).translate(0, (BLOCK_H * b.sy) / 2, 0));
   } else {
     const g = findModel(id, false);
     if (g) parts.push(g.clone().translate(0, BLOCK_H / 2, 0));
   }
   if (!parts.length) return null;
   const group = new THREE.Group();
-  const box = new THREE.Box3();
+  const points: number[] = [];
   parts.forEach((g, i) => {
     const n = g.getAttribute('normal');
     const c = g.getAttribute('color');
@@ -208,12 +224,9 @@ function modelMesh(id: string): { group: THREE.Group; geo: THREE.BufferGeometry 
       c.setXYZ(v, c.getX(v) * t, c.getY(v) * t, c.getZ(v) * t);
     }
     group.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
-    g.computeBoundingBox();
-    box.union(g.boundingBox!);
+    points.push(...(g.getAttribute('position').array as Float32Array));
   });
-  const s = box.getSize(new THREE.Vector3());
-  const mid = box.getCenter(new THREE.Vector3());
-  return { group, geo: new THREE.BoxGeometry(s.x, s.y, s.z).translate(mid.x, mid.y, mid.z) };
+  return { group, geo: new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(points, 3)) };
 }
 
 function halve(src: CanvasImageSource, size: number): HTMLCanvasElement {
@@ -254,11 +267,11 @@ function frameFor(geo: THREE.BufferGeometry, isCube: boolean, topper = 0): void 
     }
   }
   if (!isCube) {
-    geo.computeBoundingBox();
-    const bb = geo.boundingBox!;
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (const x of [bb.min.x, bb.max.x]) for (const y of [bb.min.y, bb.max.y]) for (const z of [bb.min.z, bb.max.z]) {
-      const [px, py] = toFrame(x, y, z);
+    // the points themselves, not the corners of the bounding box: a ball or a fire would stand far too small in its frame
+    const p = geo.getAttribute('position');
+    for (let i = 0; i < p.count; i++) {
+      const [px, py] = toFrame(p.getX(i), p.getY(i), p.getZ(i));
       x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
     }
     const span = CUBE_FRAME.right - CUBE_FRAME.left;

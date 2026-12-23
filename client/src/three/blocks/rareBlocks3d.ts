@@ -75,7 +75,8 @@ export class RareBlocks3d {
   private auras: THREE.InstancedMesh;
   private readonly motes: THREE.InstancedMesh;
   private readonly emblemMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  private readonly auraMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  /** B7: drawn from its inside only, so the aura is a rim of light round the block and never a veil over its face. */
+  private readonly auraMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide });
   private readonly moteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   private views: View[] = [];
   /** The emblem colours (theme / core) of each emblem instance, for the pulse. */
@@ -190,7 +191,7 @@ export class RareBlocks3d {
       this.c.set(paletteColor(v.fx.auraColor));
       if (v.fx.rank === 'legendary') this.c.setHSL((t * 0.08 + v.spot.x * 0.05) % 1, 0.85, 0.6);
       // the aura is a light by night, a faint breath by day
-      const k = (0.015 + 0.15 * this.night) * (v.fx.pulseHz > 0 ? rarePulse(v.fx, t, v.spot.x, v.spot.z) : 0.85);
+      const k = (0.02 + 0.1 * this.night) * (v.fx.pulseHz > 0 ? rarePulse(v.fx, t, v.spot.x, v.spot.z) : 0.85);
       this.auras.setColorAt(v.aura, this.c.multiplyScalar(k));
     }
     if (this.auras.instanceColor) this.auras.instanceColor.needsUpdate = true;
