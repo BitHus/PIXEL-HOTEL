@@ -55,7 +55,7 @@ import { madeMoment } from '../../ui/packBoxesPlan.ts';
 import { gainIconUrl } from '../../ui/itemIcon.ts';
 import { decorateAway, decorateLine, decoratePhase, decorateTarget, decorPieceInBag, tavernPieceCount } from './decorateTarget.ts';
 import { createGuideWay } from '../square/townWay.ts';
-import { SERVE_FIRST_LINE, cropGrowingLine, cropReadyAt, gardenStepsAside, goodsInHand, keptStep, stepStarted, cellarReturn, cheerWord, guideCovered, guideTeaching, type CookGarden, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, type CookPhase, panelMarkSelectors, recoverCookStep, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
+import { orderLeads, SERVE_FIRST_LINE, cropGrowingLine, cropReadyAt, gardenStepsAside, goodsInHand, keptStep, stepStarted, cellarReturn, cheerWord, guideCovered, guideTeaching, type CookGarden, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, type CookPhase, panelMarkSelectors, recoverCookStep, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
 import { hudColumnLeft, PEEK_IDLE, peekEase, peekSafeRect, peekShift, peekStep, peekZoom, peekZoomDoor } from './guidePeek.ts';
 import { type FirstGuestView, firstGuestHint } from './firstGuestWait.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
@@ -1022,7 +1022,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     return true;
   };
   /** One frame of the story: the hearth's fire, a house without a hearth, and the talk that is due. */
-  const storyFrame = (now: number, stepId: string | null, calm: boolean): void => {
+  const storyFrame = (now: number, stepId: string | null, calm: boolean, guest: 'waits' | 'serving' | null): void => {
     const world = h.world?.();
     world?.hearthLit?.(!hearthCold(v2));
     const inOwn = h.roomKind() === 'shop' && !h.inRealm?.() && h.runOn() === null;
@@ -1030,7 +1030,8 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (!storyOn) return;
     const was = talk.talking;
     const due = v2On() && (v2.told?.length ?? 0) < FROG_BEAT_IDS.length ? frogBeatDue(v2.told ?? [], { current: stepId, done: v2.done, order: GUIDE_V2_IDS }) : null;
-    talk.tick(now, due, calm, inOwn);
+    talk.tick(now, due, calm, inOwn, guest);
+    ui.classList.toggle('g2-talking', talk.talking); // ONE VOICE: the guest's card comes when he has ended his sentence
     if (!talk.talking) talkAt = null;
     else {
       if (!was || !talkAt) talkAt = { x: h.avatar().x, z: h.avatar().z };
@@ -1051,7 +1052,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     // Off the floor the order strip can remain mounted but hidden. Preserve the exit marker.
     // FIRST MINUTES 20 DEC: the serve-first line says 'tap the glowing order card': in the everyday strip (no learning card, no urgent
     // drink) the first card glows, so the mark is the thing the sentence names.
-    const card = v2On() && h.roomKind() === 'shop' && !h.inRealm?.() && h.runOn() === null && ((v2Picked ?? guideV2Current(v2)?.id) === 'pour' || v2ServeFirst)
+    const card = v2On() && h.roomKind() === 'shop' && !h.inRealm?.() && h.runOn() === null && ((v2Picked ?? guideV2Current(v2)?.id) === 'pour' || v2ServeFirst || v2OrderLeads)
       ? (pointCard() ?? (v2ServeFirst ? ui.querySelector<HTMLElement>('.orders-strip:not([hidden]) .orders-chip') : null))
       : null;
     if (card !== v2PointCard) {
@@ -1072,6 +1073,8 @@ export function setupProgress3d(h: Progress3dHooks) {
   let v2PointCard: HTMLElement | null = null;
   /** TUTORIAL 10 DEC SERVE FIRST: this frame the guide steps aside for a waiting learning order card. */
   let v2ServeFirst = false;
+  /** ONE VOICE 23 DEC: this frame a learning order card gives the only order (guideFocus.ts orderLeads). */
+  let v2OrderLeads = false;
   /** CALM UI 17 Dec: when a learning card last waited (serve-first holds a moment: guideFocus serveFirstHeld). */
   let v2ServeFirstAt = -Infinity;
   /** TUTORIAL 10 DEC PANEL MARKS: the control glowing inside an open panel or the bag drawer. */
@@ -1135,8 +1138,8 @@ export function setupProgress3d(h: Progress3dHooks) {
       dialogOpen: ui.querySelector('.confirm-shade') !== null,
     });
     const pouring = ui.querySelector('.orders-strip:not([hidden]) .orders-chip:is([data-state="queued"], [data-state="pouring"], [data-state="ready"])') !== null;
-    storyFrame(now, step?.id ?? null, !document.hidden && panels.open === null && !h.menuOpen() && !h.buildOn() && !h.placing?.() && !pouring && !v2ServeFirst
-      && document.querySelector('.cm3d') === null && ui.querySelector('.confirm-shade') === null);
+    storyFrame(now, step?.id ?? null, !document.hidden && panels.open === null && !h.menuOpen() && !h.buildOn() && !h.placing?.()
+      && document.querySelector('.cm3d') === null && ui.querySelector('.confirm-shade') === null, pouring ? 'serving' : v2ServeFirst || v2OrderLeads ? 'waits' : null);
     // Played time only: a frame counts at most 50 ms, so a long load (one slow frame after another) does not count as being stuck.
     const dt = Math.min(50, Math.max(0, now - v2StuckLast));
     v2StuckLast = now;
@@ -1231,6 +1234,11 @@ export function setupProgress3d(h: Progress3dHooks) {
     const sf = serveFirstHeld(v2On() && !finishFirst && ghost === null && panels.open === null && (serveFirstNow(step?.id ?? null, inTavernNow, true) || leaveWait), cardWaiting || leaveWait, now, v2ServeFirstAt);
     v2ServeFirst = sf.on;
     v2ServeFirstAt = sf.lastAt;
+    v2OrderLeads = v2On() && orderLeads({
+      inTavern: inTavernNow, learnCard: ui.querySelector('.orders-strip.learn:not([hidden]) .orders-chip') !== null, servable: v2ServeAny, inHand,
+      busy: finishFirst || ghost !== null || h.buildOn() || panels.open !== null,
+    });
+    v2Card.setQuiet(v2OrderLeads);
     // The travel line (garden door, square) would win over SERVE FIRST on the card: it waits while a guest can be served first.
     // 22 Dec THE WAY IN WORDS (square/townWay.ts): on the square the line names the fountain while it stands between you and your tavern.
     const travelLine = guideWay(there?.line ?? null, there?.pin ?? null, onSquare, { col: h.avatar().x, row: h.avatar().z });
@@ -1265,7 +1273,7 @@ export function setupProgress3d(h: Progress3dHooks) {
       canDoNow: step !== null && guideV2CanDoNow(v2, step.id),
       waiting: stillBrewing || cookPh === 'cooking' || v2Garden === 'growing' || harvestWaits || fgWait !== null,
       travelling: there !== null || upstairs !== null,
-      serving: v2ServeFirst,
+      serving: v2ServeFirst || v2OrderLeads,
     }));
     // PANEL MARKS: inside the panel (or the bag drawer) the step opened, the control to press glows (guideGlow.css .g2-hl).
     if (inPanel !== panelDom) {
@@ -1292,7 +1300,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     // Cold reader round 3: the wall step marks the Catalog (no wall piece yet) or the Bag, not the register (decorateTarget.ts).
     const own = garden ? LAND_DOOR_TARGET : cookTarget(step?.id ?? null, step?.target ?? null, v2Dish);
     const inTavernDeco = inTavernNow || ghost !== null;
-    const target = fgWait || carryButton || v2ServeFirst || step?.id === GUIDE_TURN_STEP ? null : (there?.target ?? decorateTarget(step?.id ?? null, own, decPh ?? 'buy', inTavernDeco) ?? waitStep?.target ?? null);
+    const target = fgWait || carryButton || v2ServeFirst || v2OrderLeads || step?.id === GUIDE_TURN_STEP ? null : (there?.target ?? decorateTarget(step?.id ?? null, own, decPh ?? 'buy', inTavernDeco) ?? waitStep?.target ?? null);
     const spot = upstairs && panels.open === null ? upstairs : target && (!inRealm || target.kind === 'hudButton') && h.runOn() === null && panels.open === null ? findTarget(target, {
       room: h.room(), items: h.roomItems(), avatar: h.avatar(), lastPunched: v2Cell, itemTop: h.itemTop, landDoor: h.landDoorSpot?.() ?? null, hearth: hearthSpot(),
       brews: barrelStep || waitStep ? v2Brews : undefined,

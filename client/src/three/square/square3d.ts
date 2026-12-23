@@ -12,6 +12,7 @@ import type * as THREE from 'three';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { readEffects } from '../core/particles3d.ts';
 import { U } from '../kit.ts';
+import { claimSeason, seasonRun, seasonShown } from '../core/seasonOnce.ts';
 import { matsMesh, stepMat } from '../room/doorMats3d.ts';
 import { createSnowfall3d } from '../realm/snowfall3d.ts';
 import {
@@ -149,7 +150,6 @@ export function setupSquare3d(h: Square3dHooks) {
   /** CS7: falling snow while a festival with snow dresses the square (Effects Full, motion not reduced): one Points object. */
   let snow: ReturnType<typeof createSnowfall3d> | null = null;
   /** CS7: the festival line shows once per page (not on every visit). */
-  let festivalSaid = '';
   /** JOB 9 THE TODAY BOARD on the plaza lamp by the fountain (squareBoard3d.ts) and its panel (squareBoardPanel3d.ts). */
   let todayHit: TodayBoardHit | null = null;
   const today = createTodayPanel({ ui: h.ui, panels: h.panels, today: (x) => api.getTownToday(x), ...(h.todayExtras ? { extras: h.todayExtras } : {}), ...(h.todayDoors ? { doors: h.todayDoors } : {}) });
@@ -587,9 +587,13 @@ export function setupSquare3d(h: Square3dHooks) {
       snow = createSnowfall3d(parent as THREE.Scene);
       snow.setOn(readEffects() === 'full' && !prefersReducedMotion());
     }
-    if (v.festival && festivalSaid !== v.festival.season) {
-      festivalSaid = v.festival.season;
-      toast(v.festival.line);
+    // Once per device, and never beside the flag that says the same (core/seasonOnce.ts); the booth's left-over week is its own message.
+    if (v.festival) {
+      const run = seasonRun(v.festival.season, Date.now()) + (v.festival.stallOnly ? '-stall' : '');
+      if (claimSeason(run)) {
+        toast(v.festival.line);
+        seasonShown(run);
+      }
     }
     life = buildSquareLife(parent, next, squareDayOf(Date.now()), await errandSeed(), townHooks);
     secrets.enter(next, Date.now());

@@ -132,3 +132,40 @@ describe('COLD READER round 2: a quick tap on a clear target while the pour wait
     expect(log).toContain('end 1000');
   });
 });
+
+describe('the first glass always ends in the green', () => {
+  const setup = async () => {
+    let frame: () => void = () => {};
+    vi.stubGlobal('requestAnimationFrame', (f: () => void) => ((frame = f), 1));
+    const k = await control({ on: false });
+    k.c.wait(7, 'root_ale', true);
+    return { ...k, tick: () => frame() };
+  };
+  it('held far too long: it stops at the middle of the window', async () => {
+    const { c, log, at } = await setup();
+    c.down({ x: 100, y: 100 });
+    at(2500);
+    c.up();
+    expect(log).toContain('end 1000');
+  });
+  it('let go early: the tap runs on to the green by itself, once', async () => {
+    const { c, log, at, tick } = await setup();
+    c.down({ x: 400, y: 400 });
+    at(300);
+    c.up();
+    c.up();
+    tick();
+    expect(log).toEqual(['start']);
+    at(1010);
+    tick();
+    c.up();
+    expect(log).toEqual(['start', 'end 1000']);
+  });
+  it('a quick tap elsewhere still pours nothing', async () => {
+    const { c, log, at } = await setup();
+    c.down({ x: 400, y: 400 });
+    at(90);
+    c.up();
+    expect(log).toEqual(['start', 'away']);
+  });
+});

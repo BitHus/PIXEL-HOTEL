@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { arrivalDoorMat, doorZoneRect, HOTEL_LOBBY_ID, isSquareRoomId, isWoodsRoomId, type Room } from '@pixel-hotel/shared';
 import { U } from '../kit.ts';
-import { ARRIVAL_MAX_ZOOM, arrivalFree, arrivalKeepsZoom, arrivalPoints, frameArrival, frameWoods, SQUARE_ARRIVAL_YAW, squareArrivalYaw, squareZoomSpan } from '../outdoors/arrivalView.ts';
+import { ARRIVAL_MAX_ZOOM, arrivalFree, arrivalKeepsZoom, arrivalPoints, frameArrival, frameTavernDoor, frameWoods, squareArrivalYaw, squareHomeYaw, squareZoomSpan } from '../outdoors/arrivalView.ts';
 import { arrivalShift, arrivalZoom, LOW_THIRD_WEIGHT, type Pt, screenBox } from './arrivalFrame.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
@@ -379,9 +379,11 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
       // recommendation); every other place drops both. The yaw goes first: the frame below measures along the view it settles on.
       const square = isSquareRoomId(room.id);
       rig.setZoomSpan(square ? squareZoomSpan() : null);
-      rig.setHomeYaw(square ? SQUARE_ARRIVAL_YAW : null);
-      const yaw = squareArrivalYaw(room, me.pos);
-      if (yaw !== null && !hasChosenYaw()) rig.faceYaw(yaw);
+      const portrait = !cameraSnap() && isPhoneSize() && innerHeight > innerWidth;
+      rig.setHomeYaw(square ? squareHomeYaw(portrait) : null);
+      const yaw = squareArrivalYaw(room, me.pos, portrait);
+      const face = yaw !== null && !hasChosenYaw();
+      if (face) rig.faceYaw(yaw);
       faceTavern();
       // RUN 3D-1 #11: outdoors the arrival frames the soil beds (farm) or the pond (lakeside) with the avatar. LF4 / LF14 / LF17:
       // indoors (tavern, hotel, cellar) the room's furniture with the avatar, so the room fills the screen, not the outside strip.
@@ -391,6 +393,7 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
       // SQ2: frameArrival keeps you and the fountain in when the whole frame does not fit at the square's zoom floor. TESTER 3 DEC
       // EVENING #7: the square's arrival frame IS the first view; the zoom stays free after it.
       if (isWoodsRoomId(room.id)) frameWoods(rig, me.pos, freeArea(innerWidth, innerHeight));
+      else if (face && portrait) frameTavernDoor(rig, me.pos, arrivalFree(room, innerWidth, innerHeight));
       else if (arrive && arrivalKeepsZoom(room)) frameArrival(rig, room, me.pos, arrivalFree(room, innerWidth, innerHeight));
       // T15B-5: back in the tavern (from the square) the barrel, taps and stove come on screen with the avatar at the door.
       // 18E-4 (tester 18 Dec E): an own hotel room (not the lobby) frames its floor and walls too, not only the avatar (an empty suite

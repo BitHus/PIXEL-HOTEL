@@ -10,6 +10,15 @@ export function pourFill(heldMs: number, bonuses?: Bonuses): number {
   return Math.min(POUR_MAX_FILL, heldMs / pourFullMsOf(bonuses));
 }
 
+/**
+ * THE FIRST GLASS (23 Dec, comparison with other games: a new player's first glass ran over, 'No tip'): the held time at which the tap
+ * closes by itself, the middle of the perfect window. Held longer it stays there, let go early it runs on to there.
+ */
+export function firstGlassMs(bonuses?: Bonuses): number {
+  const [lo, hi] = pourRangeOf(bonuses);
+  return pourFullMsOf(bonuses) * ((lo + hi) / 2);
+}
+
 export type PourGrade = 'under' | 'perfect' | 'over';
 
 export function pourGrade(heldMs: number, bonuses?: Bonuses): PourGrade {

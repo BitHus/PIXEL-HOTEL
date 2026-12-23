@@ -172,6 +172,10 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
     get state(): { standUid: number; item: MaterialId; fill: number; pressing: boolean } | null {
       return waitFor ? { standUid: waitFor.standUid, item: waitFor.item, fill: Math.min(1, fill / POUR_MAX_FILL), pressing: control.pressing } : null;
     },
+    /** The camera's close view: a pour waits or its result still shows. */
+    get closeUp(): boolean {
+      return waitFor !== null || performance.now() < resultUntil;
+    },
     get guestId(): number | null {
       return waitFor?.guestId ?? null;
     },
@@ -189,7 +193,8 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
       waitFor = { standUid, item, guestId };
       lastStand = standUid;
       fill = 0;
-      control.wait(standUid, item);
+      // The first glass of a new tavern always succeeds (nobody served yet, nothing on the tray).
+      control.wait(standUid, item, h.store.view.renown.renown === 0 && h.store.view.tray.length === 0);
       level.style.setProperty('--drink', itemColor(item));
       const b = pourBand(pourRangeOf(h.store.skills));
       band.style.bottom = `${b.bottom}%`;

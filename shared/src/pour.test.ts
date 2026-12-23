@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { POUR_FULL_MS, POUR_MAX_FILL, POUR_TIP_RATE } from './config.ts';
-import { pourFill, pourGrade, pourHeldClamp, pickPourTap, pourTip } from './pour.ts';
+import { firstGlassMs, pourFill, pourGrade, pourHeldClamp, pickPourTap, pourTip } from './pour.ts';
 import { POUR_HOLD_CAP_MS } from './config.ts';
 
 describe('hands-on pour', () => {
@@ -20,6 +20,12 @@ describe('hands-on pour', () => {
     expect(pourTip(true, 20)).toBe(2);
     expect(pourTip(true, 1)).toBe(1);
     expect(POUR_TIP_RATE).toBeLessThanOrEqual(0.1);
+  });
+});
+
+describe('the first glass', () => {
+  it('closes in the middle of the perfect window, also with skills', () => {
+    for (const b of [undefined, { pourFullPct: -0.2 } as never]) expect(pourGrade(firstGlassMs(b), b)).toBe('perfect');
   });
 });
 

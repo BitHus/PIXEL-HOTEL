@@ -4,7 +4,7 @@
 // avatar, as before). Pure picking of points; main.ts hands them to cameraRig.frame. No rules here.
 import * as THREE from 'three';
 import {
-  BUILD_CELL, buildingCols, cellCorners, isSoil, isSquareRoomId, LAKE_CELL, LAKE_COLS, LAKE_ROWS, SQUARE_H, SQUARE_W, SQUARE_ZOOM_RING_CELLS, squareArrivalSpots, squareScene, TOWN,
+  BUILD_CELL, buildingCols, cellCorners, isSoil, isSquareRoomId, LAKE_CELL, LAKE_COLS, LAKE_ROWS, SQUARE_H, SQUARE_W, SQUARE_ZOOM_RING_CELLS, squareArrival, squareArrivalSpots, squareScene, squareTavernDoorSpot, TOWN,
   type Room,
 } from '@pixel-hotel/shared';
 import type { CameraRig } from '../core/cameraRig.ts';
@@ -44,15 +44,29 @@ const CASTLE_TOP = 9;
  */
 export const SQUARE_ARRIVAL_YAW = 0;
 
+/**
+ * FIRST MINUTE 23 DEC (comparison with other games: the first view of the day did not show your tavern): on an upright phone the arch view
+ * turns toward YOUR TAVERN'S DOOR, a little less than all the way, so you stand in the middle, the lit door is up the street and the castle
+ * front still closes the picture. A wide screen shows both with the plain north view.
+ */
+const DOOR_LEAN = 0.12;
+export const SQUARE_PHONE_YAW = ((): number => {
+  const a = squareArrival();
+  const d = squareTavernDoorSpot();
+  return -Math.atan2(d.x - a.x / BUILD_CELL, a.y / BUILD_CELL - d.z) + DOOR_LEAN;
+})();
+/** The square's own first view on this screen (the compass goes back to it). */
+export const squareHomeYaw = (portrait: boolean): number => (portrait ? SQUARE_PHONE_YAW : SQUARE_ARRIVAL_YAW);
+
 /** SQ2 MIN ZOOM (S-21): on the square the screen spans at most the town's longer side + SQUARE_ZOOM_RING_CELLS on each side (units). */
 export function squareZoomSpan(): number {
   return ((Math.max(SQUARE_W, SQUARE_H) + 2 * SQUARE_ZOOM_RING_CELLS) * BUILD_CELL) / U;
 }
 
-/** SQ2: the yaw for this arrival: the north view when the avatar came in by the arch (on one of the arrival spots), else null (keep the yaw). */
-export function squareArrivalYaw(room: Room, at: { x: number; y: number }): number | null {
+/** SQ2: the yaw for this arrival: the square's first view when the avatar came in by the arch (on one of the arrival spots), else null (keep the yaw). */
+export function squareArrivalYaw(room: Room, at: { x: number; y: number }, portrait = false): number | null {
   if (!isSquareRoomId(room.id)) return null;
-  return squareArrivalSpots().some((p) => Math.hypot(p.x - at.x, p.y - at.y) < BUILD_CELL / 2) ? SQUARE_ARRIVAL_YAW : null;
+  return squareArrivalSpots().some((p) => Math.hypot(p.x - at.x, p.y - at.y) < BUILD_CELL / 2) ? squareHomeYaw(portrait) : null;
 }
 
 /** The castle square: the fountain (whole footprint, statue height) and, unless `essential`, the castle front at the north exit. */
@@ -158,6 +172,23 @@ export function sideKeep(x: number, free: { x: number; w: number }, pad: number)
   if (x < lo) return lo - x;
   if (x > hi) return hi - x;
   return 0;
+}
+
+/** FIRST MINUTE 23 DEC: the phone's arch view (yaw SQUARE_PHONE_YAW): you in the middle, your tavern's door and its front above you. */
+export function frameTavernDoor(rig: CameraRig, at: { x: number; y: number }, free: FreeArea): void {
+  const x = at.x / U;
+  const z = at.y / U;
+  const pts: THREE.Vector3[] = [];
+  corners(pts, x - AV_PAD, z - AV_PAD, 2 * AV_PAD, AV_H);
+  const door = squareTavernDoorSpot();
+  const k = BUILD_CELL / U;
+  corners(pts, door.x * k - 1, door.z * k - 1, 2, 4);
+  rig.frame(pts, free, ARRIVAL_MAX_ZOOM);
+  // You stay in the middle; the door may stand a little to the side.
+  const me = rig.toScreen(new THREE.Vector3(x, 1, z));
+  const d = rig.toScreen(new THREE.Vector3(door.x * k, 1, door.z * k));
+  const room = Math.max(0, free.x + free.w - ARRIVAL_SIDE_PAD - d.x);
+  rig.pan(Math.min(room, Math.max(0, free.x + free.w / 2 - me.x)), 0, true);
 }
 
 /**

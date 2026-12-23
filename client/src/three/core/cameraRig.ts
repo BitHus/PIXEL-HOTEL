@@ -247,6 +247,15 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
     return { fit, zoom: z, x: c.x, z: c.z };
   };
 
+  /** The held view at this frame's yaw: with its `near` points while they cost no closeness. */
+  const solveShot = (s: FishShot): ReturnType<typeof solveFrame> => {
+    const fixed = shotOwnZoom ? zoomGoal : undefined;
+    if (!s.near) return solveFrame(s.points, s.free, s.maxZoom, yawCtl.yaw, fixed);
+    const cap = Math.max(s.maxZoom, shotBefore);
+    const all = solveFrame([...s.points, ...s.near.points], s.free, cap, yawCtl.yaw, fixed);
+    return all.fit >= Math.max(s.near.minZoom, shotBefore) ? all : solveFrame(s.points, s.free, cap, yawCtl.yaw, fixed);
+  };
+
   /** Scratch for the settle's projections. */
   const sp = new THREE.Vector3();
   const screenOf = (x: number, y: number, z: number): { x: number; y: number } => {
@@ -430,7 +439,7 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
         frustum();
       }
       // F1: the fishing view: solved at this frame's yaw, so a turn keeps both in the picture.
-      const held = shot && !look.on ? solveFrame(shot.points, shot.free, shot.maxZoom, yawCtl.yaw, shotOwnZoom ? zoomGoal : undefined) : null;
+      const held = shot && !look.on ? solveShot(shot) : null;
       if (held && !shotOwnZoom) {
         zoomGoal = held.zoom;
         zoomSmooth = SHOT_SMOOTH_S;
@@ -544,7 +553,19 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
           zoomGoal = clampZ(shotBefore);
           zoomSmooth = SHOT_SMOOTH_S;
         }
-        if (home && !look.on) target = { ...home };
+        if (home && !look.on) {
+          target = { ...home };
+          if (shot.settle) {
+            // The room's rest at the zoom the view goes back to.
+            const z = zoom;
+            zoom = zoomGoal;
+            frustum();
+            settleAt = settleGoal(home, interest());
+            zoom = z;
+            frustum();
+            place();
+          }
+        }
       }
       shot = s;
     },

@@ -1,6 +1,7 @@
 // THE FROG'S TALKS (STORY 23 DEC, vault 'Verhaal met de kikker'): plays one talk of his story, line by line, on the guide card (guideCard3d.ts
 // setTalk). Which talk is due: shared/src/frogStory.ts; this file only keeps the clock: a talk starts once its moment has been calm for a
 // short while, a line goes on by a tap (Next) or by itself after a generous reading time, so a talk never holds the game. No DOM here.
+// ONE VOICE 23 DEC: a guest who orders goes first: he ends his sentence (at once when the player serves), and goes on when nobody waits.
 import { FROG_NAME, readingMs, type FrogBeat } from '@pixel-hotel/shared';
 import type { GuideTalk } from './guideCard3d.ts';
 
@@ -17,7 +18,9 @@ export interface FrogTalkHooks {
 }
 
 export function createFrogTalk(h: FrogTalkHooks) {
-  let on: { id: string | null; lines: readonly string[]; i: number; until: number } | null = null;
+  let on: { id: string | null; lines: readonly string[]; i: number; from: number; until: number } | null = null;
+  /** His talk waits for a guest: since when nobody waits any more (null = a guest is still there). */
+  let held: { calmFrom: number | null } | null = null;
   let waitFor: string | null = null;
   let waitFrom = 0;
   let clock = 0;
@@ -26,11 +29,13 @@ export function createFrogTalk(h: FrogTalkHooks) {
     if (!on) return;
     const text = on.lines[on.i]!;
     const more = on.i < on.lines.length - 1;
+    held = null;
+    on.from = clock;
     on.until = clock + readingMs(text) + TALK_SPARE_MS;
     h.show({ who: FROG_NAME, line: text, next: more ? 'Next' : 'Okay', more, onNext: next, onSkip: end });
   };
   const start = (id: string | null, lines: readonly string[]): void => {
-    on = { id, lines, i: 0, until: 0 };
+    on = { id, lines, i: 0, from: 0, until: 0 };
     waitFor = null;
     line();
   };
@@ -38,27 +43,44 @@ export function createFrogTalk(h: FrogTalkHooks) {
     if (!on) return;
     const id = on.id;
     on = null;
+    held = null;
     h.show(null);
     h.told(id);
   }
-  function next(): void {
+  /** He falls silent for a guest; `said` = the line was read, so the next one follows later. */
+  function hush(said: boolean): void {
     if (!on) return;
+    if (said && on.i >= on.lines.length - 1) return end();
+    if (said) on.i++;
+    held = { calmFrom: null };
+    h.show(null);
+  }
+  function next(): void {
+    if (!on || held) return;
     if (on.i >= on.lines.length - 1) return end();
     on.i++;
     line();
   }
 
   return {
-    /** Each frame: the talk that is due now, whether the moment is calm, and whether the player is here to hear it. */
-    tick(now: number, due: FrogBeat | null, calm: boolean, here: boolean): void {
+    /** Each frame: the talk that is due now, whether the moment is calm, whether the player is here to hear it, and a guest: 'waits' for
+     *  an order the player can fill, or 'serving' (the player is at it). */
+    tick(now: number, due: FrogBeat | null, calm: boolean, here: boolean, guest: 'waits' | 'serving' | null = null): void {
       clock = now;
       if (on) {
         if (!here) end();
+        else if (held) {
+          if (guest || !calm) held.calmFrom = null;
+          else if (now - (held.calmFrom ??= now) >= TALK_AFTER_MS) line();
+        } else if (guest === 'serving') hush(now - on.from >= readingMs(on.lines[on.i]!));
+        else if (guest && calm) {
+          if (now - on.from >= readingMs(on.lines[on.i]!)) hush(true);
+        }
         else if (!calm) on.until = Math.max(on.until, now + 1500); // a panel over the card: the line waits
         else if (now >= on.until) next();
         return;
       }
-      if (!due || !calm || !here) return void (waitFor = null);
+      if (!due || !calm || !here || guest) return void (waitFor = null);
       if (waitFor !== due.id) {
         waitFor = due.id;
         waitFrom = now;
@@ -70,7 +92,7 @@ export function createFrogTalk(h: FrogTalkHooks) {
       if (!on) start(null, lines);
     },
     get talking(): boolean {
-      return on !== null;
+      return on !== null && !held;
     },
   };
 }

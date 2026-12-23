@@ -8,6 +8,8 @@ export interface PennantEvent {
   /** Dedupe key: the same kind + key is announced once (the week number, the season id, the night's start time). */
   key: string;
   text: string;
+  /** Called when it unfurls (a waiting pennant was not seen yet). */
+  onShown?(): void;
 }
 
 export type PennantPhase = 'unfurl' | 'hold' | 'fold';
@@ -66,6 +68,7 @@ export function createPennantQueue(): PennantQueue {
           if (!next) return null;
           cur = next;
           startedAt = nowMs;
+          cur.onShown?.();
         }
         const [u, h, f] = durations(reduced);
         const age = Math.max(0, nowMs - startedAt);
