@@ -46,7 +46,11 @@ export const PAINTED: readonly string[] = ['dock_planks', 'pale_gravel', 'landin
   // RB7 SEVENFOLD: the legendary jewel's prism cut on the land too (154 painted rows)
   'sevenfold',
   // LAND JOINS 23 DEC: a joined hedge and cobble path need their leaves and stones (157 painted rows)
-  'hedge_block', 'firefly_hedge', 'cobblestone'];
+  'hedge_block', 'firefly_hedge', 'cobblestone',
+  // B7 23 DEC (owner: "many blocks are still really ugly"): every other cube that was one flat colour on the land
+  'dirt', 'clay', 'thatch', 'planks', 'stone', 'brick', 'mossy_stone', 'cinder_block', 'sandstone', 'hay_bale', 'wicker', 'copper_plate', 'rich_soil', 'marble', 'frost_brick', 'rune_stone', 'amber_block', 'lava_glass', 'quartz', 'obsidian', 'sunstone', 'starcore', 'tidestone', 'hearthstar', 'moonwell', 'plank_fence', 'song_block', 'spring_cushion', 'call_bell', 'campfire_block', 'lantern_block', 'birch_planks', 'snow_block', 'castle_stone', 'herringbone', 'lattice', 'moss_block', 'gingerbread', 'woven_rug', 'flower_bed', 'toadstool', 'gift_box', 'banner_block', 'star_lantern', 'glowshroom', 'aurora_glass', 'oak_stairs',
+  // the wild finds: only seen as a cube when a block stands on one (FORM_FIND)
+  'wild_bush', 'berry_bush', 'clover_patch', 'wildflowers', 'golden_clover', 'reed_bundle', 'cattails', 'sea_pebbles', 'driftwood_log', 'pearl_shell', 'pine_shrub', 'frost_fern', 'frosted_stone', 'fairy_cap'];
 /**
  * SPLICE TREE S2: the atlas keeps at most 64 rows of 64 px (4096 px tall, inside every phone's texture limit); past 63 painted blocks it
  * puts ATLAS_PAIRS (side + top) pairs side by side in a row. Logical row r (0 = grass) sits in pair r % ATLAS_PAIRS of physical row
@@ -94,6 +98,19 @@ export interface LookTable {
    *  i * 3). Optional so an older table meshes as before; realmChunks.ts atlasTable fills them. */
   join?: Uint8Array;
   trim?: Float64Array;
+  /** B7: the blocks with a shape of their own (landModels.ts), at the palette index: with air on top / with a block on it (null = the cube). */
+  models?: ({ open: LandModel | null; capped: LandModel | null } | null)[];
+}
+
+/** B7: one block shape in cell space (0..1). `col` = its own vertex colours (no tile); `turns` = a flat thing that turns with its neighbours. */
+export interface LandModel {
+  pos: Float32Array;
+  nrm: Float32Array;
+  uv: Float32Array;
+  side: Uint8Array;
+  col: Float32Array | null;
+  idx: Uint16Array;
+  turns: boolean;
 }
 
 export const FORM_SLAB = 1;
@@ -101,6 +118,9 @@ export const FORM_POST = 2;
 /** BIG-LAND-4 (19 Dec): a placed wild find: no faces here (wildFinds3d.ts draws its model) unless a solid block sits on it (an older
  *  stack): then it keeps its cube, so nothing ever floats over a bush. */
 export const FORM_FIND = 3;
+/** B7: a block drawn as its model (LookTable.models), and a fence: a post with rails to what stands beside it. */
+export const FORM_MODEL = 4;
+export const FORM_FENCE = 5;
 /** The land post: as wide as the room post (blocks/shapeGeo.ts POST_W 0.44), on 0.01 steps so the packed positions stay exact. */
 const POST_LO = 0.28;
 const POST_HI = 0.72;
@@ -187,7 +207,8 @@ function stairQuads(m: MeshArrays, x: number, y: number, z: number, facing: numb
         // board length, and each front riser uses half the side tile at the same scale.
         if (row && f.n[1] === 1) atlasUv(m, row, false, px + 0.5, 0.5 - pz);
         else if (row && f.n[2] === 1) atlasUv(m, row, true, px + 0.5, py);
-        else if (t.atlasRow) atlasUv(m, row, row !== 0, c[t1]!, c[t2]!);
+        else if (row) atlasUv(m, row, true, (t1 === 2 ? pz : px) + 0.5, t2 === 1 ? py : pz + 0.5); // B7: by place, so a brick is one size on every side
+        else if (t.atlasRow) atlasUv(m, row, false, c[t1]!, c[t2]!);
         else m.uv.push(0.01 + c[t1]! * 0.48, c[t2]!);
         const o = f.n[1] === 1 ? ci : ci + 3;
         const shade = tone * (f.n[1] === -1 ? 0.6 : 1);
@@ -221,6 +242,41 @@ function boxQuads(m: MeshArrays, x: number, y: number, z: number, lo: readonly n
     }
     m.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
+}
+
+/** B7: a block's own shape. Its foot and its underside lie in soft shade, like the corners of a cube. `turn` = a quarter turn about its middle. */
+function modelQuads(m: MeshArrays, x: number, y: number, z: number, model: LandModel, row: number, tone: number, turn: boolean): void {
+  const base = m.pos.length / 3;
+  const { pos, nrm, uv, side, col, idx } = model;
+  for (let i = 0; i < side.length; i++) {
+    const px = pos[i * 3]!, py = pos[i * 3 + 1]!, pz = pos[i * 3 + 2]!;
+    const nx = nrm[i * 3]!, ny = nrm[i * 3 + 1]!, nz = nrm[i * 3 + 2]!;
+    m.pos.push(x + (turn ? pz : px), y + py, z + (turn ? 1 - px : pz));
+    m.nrm.push(turn ? nz : nx, ny, turn ? -nx : nz);
+    const shade = tone * (ny < -0.5 ? 0.6 : py < 0.1 ? AO[1]! : 1);
+    if (col) {
+      atlasUv(m, 0, false, 0.5, 0.5);
+      m.col.push(col[i * 3]! * shade, col[i * 3 + 1]! * shade, col[i * 3 + 2]! * shade);
+    } else {
+      atlasUv(m, row, side[i] === 1, uv[i * 2]!, uv[i * 2 + 1]!);
+      m.col.push(shade, shade, shade);
+    }
+  }
+  for (const i of idx) m.idx.push(base + i);
+}
+
+const FENCE_LO = 0.4;
+const FENCE_HI = 0.6;
+/** B7: a fence: one post, two rails to every side where a fence or a full block stands; alone it keeps a short rail left and right. */
+function fenceQuads(m: MeshArrays, x: number, y: number, z: number, to: (dx: number, dz: number) => boolean, t: LookTable, ci: number, tone: number): void {
+  boxQuads(m, x, y, z, [FENCE_LO, 0, FENCE_LO], [FENCE_HI, 1, FENCE_HI], t, ci, tone);
+  const ways = UPHILL.filter(([a, b]) => to(a, b));
+  for (const [a, b] of ways.length ? ways : ([[1, 0], [-1, 0]] as const))
+    for (const y0 of [0.28, 0.64]) {
+      const lo = [a < 0 ? 0 : a > 0 ? FENCE_HI : 0.44, y0, b < 0 ? 0 : b > 0 ? FENCE_HI : 0.44];
+      const hi = [a > 0 ? 1 : a < 0 ? FENCE_LO : 0.56, y0 + 0.16, b > 0 ? 1 : b < 0 ? FENCE_LO : 0.56];
+      boxQuads(m, x, y, z, lo, hi, t, ci, tone);
+    }
 }
 
 // The corner reads cardinal neighbours only. A turned row must have a matching
@@ -321,7 +377,7 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
   const ctx = { t, get, opaque };
   const occ = (x: number, y: number, z: number): number => {
     const i = get(x, y, z);
-    return opaque(i) || join?.[i] === JOIN_HEDGE ? 1 : 0; // a joined hedge is not a full cube, but its foot still shades the ground
+    return opaque(i) || join?.[i] === JOIN_HEDGE || (form?.[i] === FORM_MODEL && !t.models?.[i]?.open?.turns) ? 1 : 0; // a joined hedge is not a full cube, but its foot still shades the ground
   };
   for (let y = s.from ?? 0; y < h; y++)
     for (let z = z0; z < z0 + CHUNK_W; z++)
@@ -338,7 +394,22 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
         const facing = isLava ? -1 : t.stair[id]!;
         const shaped = form?.[id] ?? 0;
         if (shaped === FORM_FIND && t.solid[get(x, y + 1, z)] !== 1) continue;
-        if (shaped && shaped !== FORM_FIND) {
+        if (shaped === FORM_FENCE) {
+          fenceQuads(m, x, y, z, (a, b) => { const n = get(x + a, y, z + b); return n === id || opaque(n); }, t, ci, j);
+          continue;
+        }
+        if (shaped === FORM_MODEL) {
+          if (FACES.every((f) => opaque(get(x + f.n[0], y + f.n[1], z + f.n[2])))) continue;
+          const pair = t.models![id]!;
+          const model = t.solid[get(x, y + 1, z)] === 1 ? pair.capped : pair.open;
+          if (model) {
+            // a flat thing stands in line with the wall it is part of
+            const line = (a: number, b: number): number => { const n = get(x + a, y, z + b); return n === id || opaque(n) ? 1 : 0; };
+            modelQuads(m, x, y, z, model, t.atlasRow?.[id] ?? 0, j, model.turns && line(0, 1) + line(0, -1) > line(1, 0) + line(-1, 0));
+            continue;
+          }
+        }
+        if (shaped === FORM_SLAB || shaped === FORM_POST) {
           if (shaped === FORM_SLAB) boxQuads(m, x, y, z, [0, 0, 0], [1, 0.5, 1], t, ci, j);
           else boxQuads(m, x, y, z, [POST_LO, 0, POST_LO], [POST_HI, 1, POST_HI], t, ci, j);
           continue;

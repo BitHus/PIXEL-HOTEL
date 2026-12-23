@@ -3,19 +3,21 @@
 // (blockLooks.ts + blockTextures.ts drawPattern, bevel included). Same ortho view as the game (yaw 45, 30 degrees down), ONE studio light from the
 // top-left as fixed face tints (top 1.0, left lit, right shade: matte, no specular, no outline), transparent background, the cube fills 84% of
 // the frame height and stands on the bottom margin (every block the same frame, so a row lines up).
-// Icon-only softening: the 32 texel face texture is calmed toward its base colour (SOFT) and sampled smooth with mipmaps, then the 4x render
-// is halved twice, so detail reads as soft shapes (planks, courses, panes), never salt-and-pepper at 32 px.
-// D16 (15 Dec): fence / slab / pane bake as their own shape (shapeGeo.ts), not as cubes. ?ids=a,b bakes only those blocks (never the hand-made toys).
-// URL: ?soft=0.35 (0 = the game texture as is). window.__blockIcons = { ids, family: { id: fam }, png: { id: { 32: url, 48, 64, 128 } } }.
+// B7 (23 Dec): no softening any more: the faces have one big feature each, the shade side steps down the palette (iconTexture `shaded`), and the
+// tool snaps the 96 px render to Endesga 32 with hard edges. Wild finds and the hand toys bake from the very model the world draws.
+// D16 (15 Dec): fence / slab / pane bake as their own shape (shapeGeo.ts), not as cubes. ?ids=a,b bakes only those blocks.
+// window.__blockIcons = { ids, family: { id: fam }, png: { id: { 32: url, 48, 64, 128 } } }.
 // e2e/tools/block-icon-bake.mjs saves them.
 import * as THREE from 'three';
-import { BLOCK_TYPES } from '@pixel-hotel/shared';
+import { BLOCK_TYPES, getBlockType } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 import { cameraOffset, ISO_PITCH, ISO_YAW0 } from '../core/isoCamera.ts';
-import { BLOCK_H, BLOCK_W, roomMeshKind } from './blockLayout.ts';
+import { BLOCK_H, BLOCK_W, roomMeshKind, toyBox } from './blockLayout.ts';
+import { findModel } from './findModels3d.ts';
+import { toyModel } from './toyModels3d.ts';
 import { blockLook, type BlockLook } from './blockLooks.ts';
-import { drawPattern, shade } from './blockTextures.ts';
-import { B2_PATTERNS } from './b2Faces.ts';
+import { drawPattern } from './blockTextures.ts';
+import { down } from './b7Faces.ts';
 import { stairGeometry } from './stairGeo.ts';
 import { shapeGeometry, type ShapeKind } from './shapeGeo.ts';
 import { GEM_TOPPER_H, gemShapeCached, gemShapeOf, type GemShapeKind } from './gemShapes.ts';
@@ -23,7 +25,6 @@ import { rareFxOf } from './rareBlockFx.ts';
 import { RareBlocks3d } from './rareBlocks3d.ts';
 
 const q = new URLSearchParams(location.search);
-const SOFT = Math.min(0.9, Math.max(0, Number(q.get('soft') ?? 0.35)));
 const SIZES = [32, 48, 64, 96, 128] as const;
 /** Face tints of the one studio light (top-left key): BoxGeometry groups +x (screen right), -x, +y (top), -y, +z (screen left), -z. */
 const TINT = [0.6, 0.6, 1.06, 0.5, 0.82, 0.82];
@@ -69,53 +70,8 @@ function luma(c: string): number {
 /** Below this luminance a face is lifted for the icon. */
 const DARK = 0.02;
 
-/** ICON HINTS: patterns whose game detail is 1 texel wide (straw, crystal facets) vanish when a face is 14 px; the icon gets the same idea
- * drawn bolder (2-3 texel strokes, big facets), so thatch is not a plain yellow cube and amber not a yellow glass block. */
-function iconHint(g: CanvasRenderingContext2D, look: BlockLook, top: boolean, S: number): void {
-  if (B2_PATTERNS.has(look.pattern) || look.pattern === 'brick') return; // B2 / B3: the face itself is bold enough at 96 px
-  const base = hex(top ? look.top : look.base);
-  if (look.pattern === 'straw') {
-    g.fillStyle = hex(look.overlay === 'bands' ? 'orange' : 'gold');
-    if (top) for (let i = -S; i < S; i += 6) for (let k = 0; k < S; k++) g.fillRect(i + k, k, 2, 1);
-    else for (let x = 2; x < S; x += 6) g.fillRect(x, 0, 2, S);
-    g.fillStyle = shade(base, 0.2);
-    if (!top) for (let x = 5; x < S; x += 6) g.fillRect(x, 0, 1, S);
-  } else if (look.pattern === 'crystal') {
-    // one big facet split: the upper-left half catches the light, a lower-right wedge is shaded, a bright table in the top
-    g.fillStyle = shade(base, 0.3);
-    g.beginPath(); g.moveTo(0, 0); g.lineTo(S, 0); g.lineTo(0, S); g.closePath(); g.fill();
-    g.fillStyle = shade(base, -0.25);
-    g.beginPath(); g.moveTo(S, S * 0.45); g.lineTo(S, S); g.lineTo(S * 0.45, S); g.closePath(); g.fill();
-    if (top) { g.fillStyle = shade(base, 0.5); g.fillRect(S * 0.3, S * 0.3, S * 0.4, S * 0.4); }
-  }
-  if (look.pattern === 'straw' && look.overlay === 'bands' && !top) {
-    // hay bale: two dark twine bands round the sides (thatch has none), so the two straw blocks differ at a glance
-    g.fillStyle = hex('rust');
-    g.fillRect(0, 8, S, 4);
-    g.fillRect(0, 21, S, 4);
-  }
-  if (look.pattern === 'crystal' && look.glow > 0 && look.opacity >= 0.85) {
-    // amber: honey orange, not yellow-green
-    g.globalAlpha = 0.45; g.fillStyle = hex('orange'); g.fillRect(0, 0, S, S); g.globalAlpha = 1;
-  }
-  if (look.overlay === 'speckle' && look.glow > 0) {
-    // cinder block: its embers (1-2 texel speckle in the game) as four bold glowing chips
-    g.fillStyle = shade(hex(look.detail), 0.35);
-    for (const [x, y] of [[6, 7], [21, 11], [11, 21], [24, 25]] as const) g.fillRect(x, y, 3, 3);
-  }
-}
-
-/** ICONS R11 (critic R10: brick, plank and frost-brick cubes were busier than the family): those patterns are calmed harder, then
- *  iconHint redraws their structure as a few clean, regular lines (brick courses, board seams). Other looks keep SOFT. */
-function calmOf(look: BlockLook): number {
-  if (SOFT === 0) return 0;
-  if (look.gem || B2_PATTERNS.has(look.pattern) || look.pattern === 'brick') return Math.min(SOFT, 0.12);
-  if (look.overlay === 'frost') return Math.max(SOFT, 0.72);
-  return SOFT;
-}
-
 /** The look's face texture for the icon: the game pattern, calmed toward its base colour, smooth with mipmaps. */
-function iconTexture(look: BlockLook, top: boolean): THREE.CanvasTexture {
+function iconTexture(look: BlockLook, top: boolean, shaded = false): THREE.CanvasTexture {
   const S = 32;
   const c = document.createElement('canvas');
   c.width = c.height = S;
@@ -126,20 +82,37 @@ function iconTexture(look: BlockLook, top: boolean): THREE.CanvasTexture {
   const face = hex(top ? look.top : look.base);
   // B1: a gem-cut look keeps its own dark (the cut's lit top-left bevel already separates it from the slot) and is calmed less: the emblem is the point
   const dark = luma(face) < DARK && look.gem === null;
-  if (SOFT > 0 || dark) {
+  if (dark) {
     // a dark look (ink: obsidian, cinder, black glass) is lifted a little toward steel and gets a lit 2-texel edge on the top and left of
     // every face: it stays a DARK block but its cube edges read on the dark bag wells (D6 value test)
-    g.globalAlpha = dark ? (top ? 0.6 : 0.42) : calmOf(look);
-    g.fillStyle = dark ? hex(look.pattern === 'stone' ? 'dusk' : 'steel') : face; // obsidian: a violet lift (glassy black stone)
+    g.globalAlpha = top ? 0.6 : 0.42;
+    g.fillStyle = hex('steel'); // obsidian: a violet lift (glassy black stone)
     g.fillRect(0, 0, S, S);
     g.globalAlpha = 1;
-    if (dark) {
-      g.fillStyle = hex(top ? 'silver' : 'steel');
-      g.fillRect(0, 0, S, 2);
-      g.fillRect(0, 0, 2, S);
-    }
+    g.fillStyle = hex(top ? 'silver' : 'steel');
+    g.fillRect(0, 0, S, 2);
+    g.fillRect(0, 0, 2, S);
   }
-  iconHint(g, look, top, S);
+  if (shaded) {
+    // B7 (23 Dec): the face turned from the light steps every colour ONE palette step down (b2Faces down), so a rose stone has a red shade
+    // side and never an orange one (a multiplied grey snapped to the wrong ramp)
+    const img = g.getImageData(0, 0, S, S);
+    const d = img.data;
+    const one = new Map<number, [number, number, number]>();
+    for (let i = 0; i < d.length; i += 4) {
+      const k = (d[i]! << 16) | (d[i + 1]! << 8) | d[i + 2]!;
+      let c = one.get(k);
+      if (!c) {
+        const h = '#' + k.toString(16).padStart(6, '0');
+        const glows = look.glowOnly.some((n) => hex(n).toLowerCase() === h);
+        // the bag slot itself is night: a dusk face stays dusk (the rim line parts it from the lit side), never night on night
+        const v = parseInt((glows || h === hex('dusk').toLowerCase() ? h : down(h)).slice(1), 16);
+        one.set(k, (c = [v >> 16, (v >> 8) & 255, v & 255]));
+      }
+      d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2];
+    }
+    g.putImageData(img, 0, 0);
+  }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.magFilter = THREE.LinearFilter;
@@ -185,14 +158,16 @@ function blockMesh(id: string, shape: string | undefined): THREE.Group {
   const look = blockLook(id);
   const side = iconTexture(look, false);
   const top = iconTexture(look, true);
+  const shadeSide = iconTexture(look, false, true);
   const glass = look.opacity < 1;
   // glow blocks light themselves: the shade faces stay brighter
   const lift = look.glow > 0 ? Math.min(0.25, look.glow * 0.18) : 0;
   const gem = gemOf(id, shape);
   const mats = TINT.map((t, i) => {
     // a gem shape is shaded per vertex (gemIconGeo); the glow lift stays per material
-    const k = gem ? Math.min(1.08, 1 + lift * 0.4) : Math.min(1.08, t + lift * (1 - t) * 2);
-    return new THREE.MeshBasicMaterial({ map: i === 2 ? top : side, color: new THREE.Color(k, k, k), vertexColors: gem !== null, transparent: glass, opacity: glass ? Math.max(look.mortar === 'ink' ? 0.92 : 0.64, look.opacity) : 1, depthWrite: !glass });
+    const right = i < 2 && !glass;
+    const k = gem ? Math.min(1.08, 1 + lift * 0.4) : right ? 1 : i === 2 ? 1 : Math.min(1.08, (glass ? t : 0.96) + lift * (1 - t) * 2);
+    return new THREE.MeshBasicMaterial({ map: i === 2 ? top : right && !gem ? shadeSide : side, color: new THREE.Color(k, k, k), vertexColors: gem !== null, transparent: glass, opacity: glass ? Math.max(look.mortar === 'ink' ? 0.92 : 0.64, look.opacity) : 1, depthWrite: !glass });
   });
   const geo = gem ? gemIconGeo(gem) : geoOf(roomMeshKind(id, shape));
   const g = new THREE.Group();
@@ -207,6 +182,38 @@ function blockMesh(id: string, shape: string | undefined): THREE.Group {
   m.renderOrder = 1;
   g.add(m);
   return g;
+}
+
+/** B7: the MODEL of a wild find or a hand toy (door, ball, campfire): vertex colours under the studio light. Null = a block. */
+function modelMesh(id: string): { group: THREE.Group; geo: THREE.BufferGeometry } | null {
+  const use = getBlockType(id).use;
+  const toy = use === 'door' || use === 'ball' || use === 'campfire' ? use : null;
+  const parts: THREE.BufferGeometry[] = [];
+  if (toy) {
+    const b = toyBox({ toy });
+    const m = toyModel(toy);
+    for (const g of [m.body, m.flame]) if (g) parts.push(g.clone().scale(b.sx, b.sy, b.sz).translate(0, (BLOCK_H * b.sy) / 2, 0));
+  } else {
+    const g = findModel(id, false);
+    if (g) parts.push(g.clone().translate(0, BLOCK_H / 2, 0));
+  }
+  if (!parts.length) return null;
+  const group = new THREE.Group();
+  const box = new THREE.Box3();
+  parts.forEach((g, i) => {
+    const n = g.getAttribute('normal');
+    const c = g.getAttribute('color');
+    if (!(toy && i === 1)) for (let v = 0; v < n.count; v++) {
+      const t = 0.62 + 0.42 * Math.max(0, n.getY(v)) + 0.26 * Math.max(0, n.getZ(v));
+      c.setXYZ(v, c.getX(v) * t, c.getY(v) * t, c.getZ(v) * t);
+    }
+    group.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+    g.computeBoundingBox();
+    box.union(g.boundingBox!);
+  });
+  const s = box.getSize(new THREE.Vector3());
+  const mid = box.getCenter(new THREE.Vector3());
+  return { group, geo: new THREE.BoxGeometry(s.x, s.y, s.z).translate(mid.x, mid.y, mid.z) };
 }
 
 function halve(src: CanvasImageSource, size: number): HTMLCanvasElement {
@@ -256,7 +263,7 @@ function frameFor(geo: THREE.BufferGeometry, isCube: boolean, topper = 0): void 
     }
     const span = CUBE_FRAME.right - CUBE_FRAME.left;
     const big = Math.max(x1 - x0, y1 - y0);
-    const k = Math.min(2.6, Math.max(1, (SHAPE_FILL * span) / big));
+    const k = Math.min(3.4, Math.max(1, (SHAPE_FILL * span) / big));
     const cx = (x0 + x1) / 2;
     const foot = CUBE_FRAME.bottom + ((1 - FILL) / 2) * span; // the cube's foot line (frame y)
     const ns = span / k;
@@ -267,7 +274,7 @@ function frameFor(geo: THREE.BufferGeometry, isCube: boolean, topper = 0): void 
   camera.updateProjectionMatrix();
 }
 /** B0 rim: one pale device-px line on the two front top edges (from the front top corner to the left and right corner), 1 px inside the edge. */
-function rimLines(g2: CanvasRenderingContext2D, size2: number): void {
+function rimLines(g2: CanvasRenderingContext2D, size2: number, upright: boolean): void {
   const half = BLOCK_W / 2;
   const corners = ([[-half, -half], [half, -half], [half, half], [-half, half]] as const).map(([x, z]) => ({ x, z, s: toFrame(x, BLOCK_H, z) }));
   const front = corners.reduce((a, b) => (b.s[1] < a.s[1] ? b : a));
@@ -279,6 +286,14 @@ function rimLines(g2: CanvasRenderingContext2D, size2: number): void {
   g2.strokeStyle = `rgba(255,255,255,${RIM})`;
   g2.lineWidth = 2; // 2 px at the half-size stage = 1 device px in the final icon
   g2.lineCap = 'butt';
+  // the front upright edge of a dark block: without it both sides are one dark patch
+  if (upright) {
+    const foot = px(toFrame(front.x, 0, front.z));
+    g2.beginPath();
+    g2.moveTo(f[0], f[1] + 1.5);
+    g2.lineTo(foot[0], foot[1] - 1);
+    g2.stroke();
+  }
   for (const o of others) {
     const e = px(o.s);
     g2.beginPath();
@@ -290,21 +305,22 @@ function rimLines(g2: CanvasRenderingContext2D, size2: number): void {
 }
 
 function bake(id: string, shape: string | undefined): Record<number, string> {
-  const g = blockMesh(id, shape);
+  const model = modelMesh(id);
+  const g = model?.group ?? blockMesh(id, shape);
   scene.add(g);
   const mk = roomMeshKind(id, shape);
-  const isCube = !mk || mk === 'cube';
-  const gem = gemOf(id, shape);
-  frameFor(geoOf(mk), isCube, gem ? GEM_TOPPER_H[gem] : 0);
+  const isCube = !model && (!mk || mk === 'cube');
+  const gem = model ? null : gemOf(id, shape);
+  frameFor(model?.geo ?? geoOf(mk), isCube, gem ? GEM_TOPPER_H[gem] : 0);
   // B1: a gem-cut block shows its own emblem in the face; the small world emblems (under 6 px at 32) stay out of its icon
-  rares.set(!shape && !gem && rareFxOf(id) && rareFxOf(id)!.emblem !== 'glint' ? [{ id, x: 0, y: 0, z: 0 }] : []);
+  rares.set(!shape && !gem && !model && rareFxOf(id) && rareFxOf(id)!.emblem !== 'glint' ? [{ id, x: 0, y: 0, z: 0 }] : []);
   rares.update(0, 0, null, false, true);
   const out: Record<number, string> = {};
   for (const size of SIZES) {
     renderer.setSize(size * 4, size * 4, false);
     renderer.render(scene, camera);
     const half = halve(renderer.domElement, size * 2);
-    if (isCube && !gem) rimLines(half.getContext('2d')!, size * 2); // B1: the chamfer is the gem shape's lit edge
+    if (isCube && !gem) rimLines(half.getContext('2d')!, size * 2, luma(hex(blockLook(id).base)) < 0.07); // B1: the chamfer is the gem shape's lit edge
     out[size] = halve(half, size).toDataURL('image/png');
   }
   scene.remove(g);
@@ -327,4 +343,4 @@ for (const id of ids) {
   img.title = id;
   show.append(img);
 }
-(globalThis as unknown as { __blockIcons: unknown }).__blockIcons = { ids, family, png, soft: SOFT };
+(globalThis as unknown as { __blockIcons: unknown }).__blockIcons = { ids, family, png };

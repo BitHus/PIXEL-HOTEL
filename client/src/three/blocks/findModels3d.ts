@@ -14,9 +14,10 @@ const GLOW_K = 1.7;
 const cache = new Map<string, THREE.BufferGeometry | null>();
 
 /** The merged find model of a find kind in the block frame, or null when the kind has no model. Cached per kind. */
-export function findModel(kind: string): THREE.BufferGeometry | null {
-  if (cache.has(kind)) return cache.get(kind)!;
-  const parts = WILD_MODELS[kind];
+export function findModel(kind: string, sparkle = true): THREE.BufferGeometry | null {
+  const key = sparkle ? kind : kind + ' plain'; // the bag icon leaves the sparkle out: it is an effect, not a piece of the thing
+  if (cache.has(key)) return cache.get(key)!;
+  const parts = WILD_MODELS[kind]?.filter((pt) => sparkle || !pt.spark);
   let out: THREE.BufferGeometry | null = null;
   if (parts && parts.length > 0) {
     const m = new THREE.Matrix4();
@@ -46,6 +47,6 @@ export function findModel(kind: string): THREE.BufferGeometry | null {
       out.computeBoundingSphere();
     }
   }
-  cache.set(kind, out);
+  cache.set(key, out);
   return out;
 }

@@ -9,13 +9,14 @@
 import * as THREE from 'three';
 import { formOf, isRoofBlock, PALETTE, PALETTE_NAMES, R_GRASS as GRASS, type RealmGrid as Realm } from '@pixel-hotel/shared';
 import { blockLook } from '../blocks/blockLooks.ts';
-import { lookFaces } from '../blocks/blockTextures.ts';
+import { landFaces } from '../blocks/blockTextures.ts';
 import { HAZE, SEAM } from '../blocks/heightReads.ts';
 import { BASE_COLORS, joinOf, mix, rgb } from './realmLooks.ts';
-import { ATLAS_PAIRS, ATLAS_ROWS, PAINTED, buildPacked, COL_MAX, type LookTable, type PackedChunk, type PackedMesh, POS_Q } from './realmMeshCore.ts';
+import { landModelOf } from './landModels.ts';
+import { ATLAS_PAIRS, ATLAS_ROWS, FORM_FENCE, FORM_MODEL, PAINTED, buildPacked, COL_MAX, type LookTable, type PackedChunk, type PackedMesh, POS_Q } from './realmMeshCore.ts';
 import { CHUNK, chunkSlab, lookTable, type MeshLook, type Rgb, touchedChunks } from './realmMesher.ts';
 import { type MeshClient, meshClient } from './realmMeshPool.ts';
-import { addGemChunks, gemUniforms, type GemUniforms, isGemRow, packGemAlpha, updateGemUniforms } from './realmGems.ts';
+import { addGemChunks, gemUniforms, type GemUniforms, glowsOnLand, packGemAlpha, updateGemUniforms } from './realmGems.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { GROUND_PAINT_GLSL, PATH_BEND } from '../fx/groundPaint.ts';
 
@@ -42,8 +43,27 @@ export function atlasTable(realm: Realm, look: MeshLook): LookTable {
     const j = joinOf(kind);
     table.join![i] = j.join;
     table.trim!.set(j.trim, i * 3);
+    // B7: blocks with a shape of their own (a bare block id only: stairs, slabs and posts have theirs)
+    const model = kind === 'plank_fence' ? null : landModelOf(kind);
+    if (!model && kind !== 'plank_fence') return;
+    (table.form ??= new Uint8Array(256))[i] = model ? FORM_MODEL : FORM_FENCE;
+    if (model) (table.models ??= [])[i] = model;
   });
   return table;
+}
+
+/** B7: under the land's sun the shade side of a night or ink block falls to plain black and its drawing is gone: the darkest texels are
+ *  lifted toward steel (only below 90 of 255, the darker the more). */
+function liftDark(g: CanvasRenderingContext2D, x: number, y: number, s: number): void {
+  const img = g.getImageData(x, y, s * 2, s);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const l = d[i]! * 0.299 + d[i + 1]! * 0.587 + d[i + 2]! * 0.114;
+    if (l >= 90) continue;
+    const k = 0.3 * (1 - l / 90);
+    for (let c = 0; c < 3; c++) d[i + c] = d[i + c]! + ([139, 155, 180][c]! - d[i + c]!) * k;
+  }
+  g.putImageData(img, x, y);
 }
 
 /** Bottom row = bevel and grass side. Each painted row reuses both room faces, without extra materials. */
@@ -78,14 +98,15 @@ function atlasTexture(): THREE.CanvasTexture {
   g.putImageData(img, 0, s * (ATLAS_ROWS - 1));
   g.imageSmoothingEnabled = false;
   PAINTED.forEach((id, i) => {
-    const faces = lookFaces(blockLook(id));
+    const faces = landFaces(blockLook(id));
     // logical row i + 1 (row 0 = grass): pair (i + 1) % ATLAS_PAIRS of physical row floor((i + 1) / ATLAS_PAIRS), counted from the bottom
     const pair = (i + 1) % ATLAS_PAIRS;
     const y = s * (ATLAS_ROWS - 1 - Math.floor((i + 1) / ATLAS_PAIRS));
     g.drawImage(faces.top.image, pair * 2 * s, y, s, s);
     g.drawImage(faces.side.image, (pair * 2 + 1) * s, y, s, s);
     // JEWEL HEARTS 19 DEC: a gem block's glow mask rides in its tiles' alpha (realmGems.ts; every other tile stays solid)
-    if (isGemRow(id)) packGemAlpha(g, id, pair * 2 * s, y, s);
+    if (glowsOnLand(id)) packGemAlpha(g, id, pair * 2 * s, y, s);
+    else liftDark(g, pair * 2 * s, y, s);
   });
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;

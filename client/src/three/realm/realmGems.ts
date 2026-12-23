@@ -5,6 +5,7 @@
 // band (gemLooks shimmer: ultra rare timing, each block cell its own phase from its world position). No extra texture, mesh, light or draw
 // call; the opaque material ignores the alpha (it is set back to the opacity). Reduced motion: the band parks and the heart stops breathing.
 import type * as THREE from 'three';
+import { paletteColor } from '@pixel-hotel/shared';
 import { blockLook } from '../blocks/blockLooks.ts';
 import { HEART_GLOW, heartGlowShares, heartPulse } from '../blocks/gemHearts.ts';
 import { BAND_FROM, BAND_OFF, BAND_TO, shimmerSpec } from '../blocks/gemLooks.ts';
@@ -28,19 +29,30 @@ export function isGemRow(id: string): boolean {
   return blockLook(id).gem !== null;
 }
 
+/** B7: how strongly a lamp pane, a rune or a glowing vein shines on the land (its blockLooks `glowOnly` colours). */
+export const LAMP_SHARE = 0.6;
+/** True when a painted row has anything that gives light: a gem's heart or `glowOnly` colours. */
+export function glowsOnLand(id: string): boolean {
+  return isGemRow(id) || blockLook(id).glowOnly.length > 0;
+}
+
 /**
  * Writes the glow mask of a gem block's two tiles into the atlas alpha. `tileX`, `tileY` = the top-left of its top tile (the side tile is
  * the next one to the right); `s` = tile size in atlas px (the 32 face drawn at s / 32 px a texel).
  */
 export function packGemAlpha(g: CanvasRenderingContext2D, id: string, tileX: number, tileY: number, s: number): void {
-  const share = heartGlowShares(blockLook(id).heart);
+  const look = blockLook(id);
+  const share = look.gem ? heartGlowShares(look.heart) : null;
+  const lit = new Set(look.glowOnly.map((n) => parseInt(paletteColor(n).slice(1), 16)));
   const img = g.getImageData(tileX, tileY, s * 2, s);
   const d = img.data;
   const k = s / 32;
   for (let y = 0; y < s; y++)
     for (let x = 0; x < s * 2; x++) {
       const t = Math.floor(y / k) * 32 + Math.floor((x % s) / k);
-      d[(y * s * 2 + x) * 4 + 3] = gemAlphaByte(share[t]! / HEART_GLOW);
+      const o = (y * s * 2 + x) * 4;
+      const lamp = lit.has((d[o]! << 16) | (d[o + 1]! << 8) | d[o + 2]!) ? LAMP_SHARE : 0;
+      d[o + 3] = gemAlphaByte(Math.max(lamp, share ? share[t]! / HEART_GLOW : 0));
     }
   g.putImageData(img, tileX, tileY);
 }

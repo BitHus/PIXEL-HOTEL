@@ -38,6 +38,12 @@ const moteGeo = new THREE.OctahedronGeometry(0.06, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 const col = (n: PaletteName): THREE.Color => new THREE.Color(paletteColor(n));
 
+/** B7: whether the block at this spot wears its little glint (a fixed third of the cells). */
+export function glintsAt(s: { x: number; y: number; z: number }): boolean {
+  const h = Math.sin(Math.floor(s.x) * 12.9898 + Math.floor(s.y) * 37.719 + Math.floor(s.z) * 78.233) * 43758.5453;
+  return h - Math.floor(h) < 1 / 3;
+}
+
 interface View {
   spot: RareSpot;
   fx: RareFx;
@@ -131,7 +137,8 @@ export class RareBlocks3d {
     let auras = 0;
     for (const spot of list) {
       const fx = rareFxOf(spot.id)!;
-      const n = EMBLEMS[fx.emblem].length * 5; // four sides and the top
+      // four sides and the top; B7: a glint only on one block in three, so a wall of rare stone sparkles here and there and is not stitched
+      const n = fx.emblem === 'glint' && !glintsAt(spot) ? 0 : EMBLEMS[fx.emblem].length * 5;
       views.push({ spot, fx, e0: bars, en: n, aura: fx.halo ? auras++ : -1, next: 0 });
       bars += n;
     }
@@ -146,7 +153,7 @@ export class RareBlocks3d {
       const theme = col(v.fx.theme);
       const core = col(v.fx.core);
       let i = v.e0;
-      for (let face = 0; face < 5; face++) {
+      if (v.en) for (let face = 0; face < 5; face++) {
         for (const [u, h0, w, h, roll, isCore] of EMBLEMS[v.fx.emblem]) {
           // face space: x across, y up the face, z out of it (the top: y across its depth)
           this.m.makeTranslation(x, y + S / 2, z);

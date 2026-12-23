@@ -18,17 +18,17 @@ export const B2_PATTERNS: ReadonlySet<string> = new Set([
 
 const same = (a: string, n: Parameters<typeof hex>[0]): boolean => a.toLowerCase() === hex(n).toLowerCase();
 /** One quiet step lighter: oak goes to tan (its ramp's next step, sand, shouts on a wall). */
-const up = (c: string): string => (same(c, 'oak') ? hex('tan') : same(c, 'tan') ? hex('sand') : shiftStep(c, 1));
+export const up = (c: string): string => (same(c, 'oak') ? hex('tan') : same(c, 'tan') ? hex('sand') : shiftStep(c, 1));
 /** One step darker; white goes to silver, cream to sand, sand and skin to tan. */
-const down = (c: string): string =>
+export const down = (c: string): string =>
   same(c, 'white') ? hex('silver') : same(c, 'cream') ? hex('sand') : same(c, 'sand') || same(c, 'skin') ? hex('tan') : same(c, 'tan') ? hex('oak') : shiftStep(c, -1);
 
-function rect(g: G, x: number, y: number, w: number, h: number, c: string): void {
+export function rect(g: G, x: number, y: number, w: number, h: number, c: string): void {
   g.fillStyle = c;
   g.fillRect(x, y, w, h);
 }
 /** Paints every texel for which `f` gives a colour. */
-function paint(g: G, f: (x: number, y: number) => string | null): void {
+export function paint(g: G, f: (x: number, y: number) => string | null): void {
   for (let y = 0; y < S; y++)
     for (let x = 0; x < S; x++) {
       const c = f(x, y);
@@ -36,7 +36,7 @@ function paint(g: G, f: (x: number, y: number) => string | null): void {
     }
 }
 /** Distance of a texel to the segment a-b. */
-function seg(x: number, y: number, ax: number, ay: number, bx: number, by: number): number {
+export function seg(x: number, y: number, ax: number, ay: number, bx: number, by: number): number {
   const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)));
   return Math.hypot(x - ax - (bx - ax) * t, y - ay - (by - ay) * t);
 }
@@ -49,16 +49,17 @@ function sprite(g: G, x0: number, y0: number, rows: readonly string[], cols: Rea
 function boards(g: G, base: string, turn: boolean): void {
   const r = (x: number, y: number, w: number, h: number, c: string): void => (turn ? rect(g, y, x, h, w, c) : rect(g, x, y, w, h, c));
   const seam = down(base);
-  for (const y of [9, 20]) {
+  for (const y of [9, 20, 30]) {
     r(0, y, S, 2, seam);
-    r(0, y + 2, S, 1, up(base));
+    r(0, (y + 2) % S, S, 1, up(base));
   }
+  for (const [x, y, h] of [[26, 1, 8], [9, 12, 8], [20, 23, 7]] as const) r(x, y, 1, h, seam); // the board ends
   for (const [x, y] of [[5, 4], [23, 15]] as const) {
     r(x, y, 3, 3, seam);
     r(x, y, 1, 1, up(base));
   }
   // one short grain line per board
-  for (const [x, y, w] of [[15, 5, 9], [6, 16, 10], [12, 27, 12]] as const) r(x, y, w, 1, up(base));
+  for (const [x, y, w] of [[13, 5, 9], [13, 16, 9], [4, 26, 12]] as const) r(x, y, w, 1, up(base));
 }
 
 /** A lump of earth: the ground's own colour, lit along its top, a rounded shadow under it (a dark patch would read as a hole). */

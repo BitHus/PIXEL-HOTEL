@@ -123,7 +123,7 @@ describe('waterside blocks on the land', () => {
   it('keeps one opaque batch and rotates the painted treads with all four stair facings', () => {
     const grid = newGrid(1, 1, REALM_MAX);
     const look = meshLookOf(() => grid.palette);
-    const ids = ['stone', ...kit.slice(0, 2), ...[0, 1, 2, 3].map((n) => 'landing_stairs@' + n)];
+    const ids = ['t:stone', ...kit.slice(0, 2), ...[0, 1, 2, 3].map((n) => 'landing_stairs@' + n)];
     for (const [i, id] of ids.entries()) {
       setCell(grid, 4, 1, 4, kindIndex(grid, id));
       const slab = chunkSlab(grid, 0, 0);
