@@ -345,3 +345,34 @@ export const CAP_GROTTO_CHANCE = 0.6;
 export const CAP_GLOW_CHANCE = 0.3;
 /** A picked cap also gives its spore with this chance. */
 export const CAP_SPORE_CHANCE = 0.25;
+
+// ---------- TWO SHAFTS (23 Dec; vault 'Mijn opnieuw' M6; shared/src/dungeon/mineShafts.ts). Manager's numbers, held by the caveSim gate in
+// mineShafts.test.ts (every shaft inside +-CAVE_ORE_BAND of a plain floor, the mix too). ----------
+/** Kill switch: false = the ladder leads to a plain floor, as before (a visit started with it on keeps its shafts). */
+export const MINE_SHAFTS_ENABLED = true;
+/** WARM SPRING (calm): this share of max hp back on arrival, no monsters but a warden, no loose floor; this share of the loose ore is stone. */
+export const SHAFT_SPRING_HEAL = 0.4;
+export const SHAFT_SPRING_ORE_LESS = 0.35;
+/** MUSHROOM DRIFT (calm): caps to pick on top of the floor's own, only slimes (this many more); a share of the loose ore is stone. */
+export const SHAFT_GROVE_CAPS = 2;
+export const SHAFT_GROVE_SLIMES = 1;
+export const SHAFT_GROVE_ORE_LESS = 0.3;
+/** ORE LODE (bold): this share of the floor's other ore is the shaft's ore instead (copper and iron: always more than half of all the ore),
+ *  this many stones are that ore too, and this many cave-in tiles more. */
+export const SHAFT_LODE_SHARE: Readonly<Record<'copper' | 'iron' | 'mithril', number>> = { copper: 0.75, iron: 0.6, mithril: 0.35 };
+export const SHAFT_LODE_MORE = 2;
+export const SHAFT_LODE_CAVEINS = 7;
+/** The ores a lode can be, from a depth on (mithril only for a pickaxe that breaks it). */
+export const SHAFT_LODE_KINDS: readonly { readonly kind: 'copper' | 'iron' | 'mithril'; readonly from: number }[] = [
+  { kind: 'copper', from: 2 },
+  { kind: 'iron', from: 2 },
+  { kind: 'mithril', from: 5 },
+];
+/** CRYSTAL RIFT (bold): crystals on top of the floor's rares, this many bats more; a share of the loose ore is stone. */
+export const SHAFT_RIFT_CRYSTALS = 2;
+export const SHAFT_RIFT_BATS = 3;
+export const SHAFT_RIFT_ORE_LESS = 0.2;
+/** OLD WORKS (bold): buried crates, each packed with the ore of up to this many of the floor's own nodes; this many skeletons more. */
+export const SHAFT_WORKS_CRATES = 2;
+export const SHAFT_WORKS_HOLDS = 4;
+export const SHAFT_WORKS_SKELETONS = 2;

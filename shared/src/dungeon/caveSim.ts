@@ -20,6 +20,7 @@ import { cheapestRoute, DIG_GEOM, digDistances } from './mineGen.ts';
 import { digCellCenter, digHoldReady } from './mineStep.ts';
 import { hollowLit, ringSolve } from './mineHollow.ts';
 import { emptyRunBag, newCaveRun, newDigRun, type DigState, type DungeonInput, type DungeonRun } from './run.ts';
+import { shaftOffers, type ShaftId } from './mineShafts.ts';
 import { step } from './step.ts';
 
 export type MineSimMode = 'dig' | 'cave';
@@ -44,6 +45,9 @@ export interface MineSimOptions {
   /** RT5 PUZZLE POCKET: false = visits without pockets (the 'before' column); missing = the config switch. The bot always solves a
    *  pocket it meets (the upper bound of what pockets add). */
   pocket?: boolean;
+  /** TWO SHAFTS: the bot takes this side at every ladder ('turns' = one after the other), or this very shaft whenever it is offered (else a
+   *  plain floor). Missing = plain floors, the baseline. */
+  shaft?: 'calm' | 'bold' | 'turns' | ShaftId;
 }
 
 export interface MineSimResult {
@@ -182,7 +186,10 @@ export function simulateMine(o: MineSimOptions): MineSimResult {
   while (t < ms) {
     if (run.status === 'exit_choice') {
       const deeper = run.floor < run.maxFloors;
-      run = step(run, [{ t: 'choose_exit', choice: deeper ? 'deeper' : 'leave' }], 0, rng);
+      const offers = o.shaft && deeper ? shaftOffers(run) : null;
+      const side = o.shaft === 'calm' ? 0 : o.shaft === 'bold' ? 1 : o.shaft === 'turns' ? out.depths % 2 : -1;
+      const shaft = side < 0 ? offers?.find((x) => x.id === o.shaft)?.id : offers?.[side]?.id;
+      run = step(run, [{ t: 'choose_exit', choice: deeper ? 'deeper' : 'leave', ...(shaft ? { shaft } : {}) }], 0, rng);
       countValue(out, run.events);
       out.depths += 1;
       lastProgress = t;

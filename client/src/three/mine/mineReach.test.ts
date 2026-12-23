@@ -49,4 +49,23 @@ describe('aheadDig (CONTROLS BY PLACE)', () => {
     expect(aheadDig(run, seen, at, { x: 1, y: 0 })).toBe(2 * 5 + 4);
     expect(aheadDig(run, new Set<number>(), at, { x: 1, y: 0 })).toBeNull();
   });
+  it('digs what a tap would reach: a rock on the diagonal, whatever way you face; the way you face wins', () => {
+    const open: [number, number][] = [[1, 1], [2, 1], [1, 2], [3, 2], [1, 3], [2, 3], [0, 2], [4, 2], [2, 0], [2, 4]];
+    const run = cave(open); // left in reach: (3, 1) and (3, 3)
+    for (const dir of [{ x: 0, y: 1 }, { x: 0, y: -1 }, { x: -1, y: 0 }]) expect([1 * 5 + 3, 3 * 5 + 3]).toContain(aheadDig(run, all, at, dir));
+    expect(aheadDig(run, all, at, { x: 0.3, y: -1 })).toBe(1 * 5 + 3);
+    expect(aheadDig(run, all, at, { x: 0.3, y: 1 })).toBe(3 * 5 + 3);
+  });
+  it('walks up to a rock a step or two away, and says nothing is near in an empty cave', () => {
+    const floor = Array.from({ length: 25 }, (_, i) => [i % 5, Math.floor(i / 5)] as [number, number]);
+    const run = cave(floor.filter(([c, r]) => !(c === 4 && r === 3)));
+    expect(aheadDig(run, all, at, { x: -1, y: 0 })).toBe(3 * 5 + 4);
+    expect(aheadDig(cave(floor), all, at, { x: 1, y: 0 })).toBeNull();
+  });
+  it('never picks a lantern by itself off the line', () => {
+    const floor = Array.from({ length: 25 }, (_, i) => [i % 5, Math.floor(i / 5)] as [number, number]);
+    const run = cave(floor.filter(([c, r]) => !(c === 3 && r === 3)));
+    (run.dig!.kinds as string[])[3 * 5 + 3] = 'lantern_dark';
+    expect(aheadDig(run, all, at, { x: -1, y: 0 })).toBeNull();
+  });
 });

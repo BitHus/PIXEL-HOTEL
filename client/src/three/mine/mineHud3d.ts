@@ -2,7 +2,7 @@
 // edge (runPortalHint: shows within the hint radius or after the pity time, stronger and pulsing the nearer the portal is), a rope-up
 // progress line, the 2D run bar (ui/runBar.ts: bag, gems) and the potion + ROPE UP (its Leave) as corner discs. Buttons only call hooks.
 import './mine3d.css';
-import { blockAt, getMaterialType, getMineBlock, mineDepthLook, type DungeonRun, type PortalHint } from '@pixel-hotel/shared';
+import { blockAt, getMaterialType, getMineBlock, mineDepthLook, shaftName, type DungeonRun, type MineShaft, type PortalHint } from '@pixel-hotel/shared';
 import { entryTrail, litTrail } from './entryTrail.ts';
 import { Vector3 } from 'three';
 import { el } from '../../ui/dom.ts';
@@ -30,7 +30,7 @@ export interface MineHud3d {
   /** 3.1 TRIP LINE: "This trip: Iron sword: 3 of 5 bars" under the depth (null = hidden). */
   trip(text: string | null): void;
   /** MINE 10 Dec: down the ladder: the screen comes up out of black with "Depth N" (a new deepest says so). */
-  descend(depth: number): void;
+  descend(depth: number, shaft?: MineShaft): void;
 }
 
 export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): void; say?(text: string): void }): MineHud3d {
@@ -258,7 +258,7 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
   let last: DungeonRun | null = null;
   let countsKey = '';
   const depthText = (): void => {
-    const line = depthTitle(shownFloor);
+    const line = depthTitle(shownFloor, last?.floor === shownFloor ? last.dig?.shaft : undefined);
     if (depthName.textContent !== line) depthName.textContent = line;
     const lines = last ? floorLines(last, deepestEver) : [];
     const key = lines.join('|');
@@ -370,14 +370,15 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
       tripLine.hidden = !text;
       tripLine.textContent = text ?? '';
     },
-    descend(n) {
+    descend(n, shaft) {
       const record = n > deepestEver;
       if (record) deepestEver = n;
       depthText();
       unfold(false);
       // D4 L1: the depth's name under its number (and the record line after it).
       veilText.textContent = `Depth ${n}`;
-      veilSub.textContent = record ? `${mineDepthLook(n).name} · Deeper than ever before` : mineDepthLook(n).name;
+      const name = shaft ? shaftName(shaft) : mineDepthLook(n).name;
+      veilSub.textContent = record ? `${name} · Deeper than ever before` : name;
       veilSub.hidden = false;
       veil.hidden = false;
       // Restart the fade (a quick second ladder replays it).

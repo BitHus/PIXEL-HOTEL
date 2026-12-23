@@ -10,7 +10,7 @@ import {
   ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, MINE_UNLOCK_LEVEL, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, runLadderHint, steerCellChange,
   dungeonNavGrid, type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type Player, type RunResult, type RunUpdate,
   PICKAXE_COOLDOWN_MS, useTarget, deepBandAt, getBlockType, tallyCount, PALETTE, RANK_COLORS, cartBanksHere, DIG_DEPTH_MAX,
-  helmGlintCells, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, type GearId, pickTripGoal, type TripGoal, seamArrivalLine, seamTomorrowLine,
+  helmGlintCells, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, type GearId, pickTripGoal, type TripGoal, seamArrivalLine, seamTomorrowLine, shaftName, shaftOffers, RUN_BAG_SLOTS, type ShaftId,
 } from '@pixel-hotel/shared';
 import { gearLine, gearMoment } from './mineGearWords.ts';
 import { chipCount } from './digFeel.ts';
@@ -71,6 +71,8 @@ import { stageOpen } from '../game/stageStore.ts';
 import { fallenSince, fallShake, newRareSightings, oreSparkle, sightingLine } from './mineMoments.ts';
 import { nodeLook } from './mineLayout.ts';
 import { forkSigns, goalOre, wallNodes } from './wallVeins.ts';
+import { askShaft } from './shaftCard3d.ts';
+import { shaftLook } from './shaftLook.ts';
 import { createForkSigns3d } from './forkSigns3d.ts';
 import { needsTool } from '../game/toolTake3d.ts';
 
@@ -204,9 +206,9 @@ export function setupMine3d(h: Mine3dHooks) {
       // CONTROLS BY PLACE: with no enemy in reach the action button DIGS the block ahead (hold repeats on the pickaxe beat).
       // M2: in every move mode, because the button shows the pickaxe then.
       if (r && !enemyInReach(r)) {
-        const cell = aheadDig(r, fog.seen, r.player, thumbs ? aim.facing : aimDir);
+        const cell = aheadDig(r, map.viewSeen(r, fog.seen, { x: disp.x / U, z: disp.y / U }), r.player, thumbs ? aim.facing : aimDir); // what is drawn, a tap's reach
         if (cell === null) {
-          if (clockS - noTargetAt > 1.5) toast('Nothing to dig ahead.');
+          if (clockS - noTargetAt > 1.5) toast('No rock near. Walk up to one.');
           noTargetAt = clockS;
           return;
         }
@@ -353,11 +355,14 @@ export function setupMine3d(h: Mine3dHooks) {
     finds.clear();
     pouches.clear();
     lantern.color.set(hex(mineBandAt(r.floor).lantern));
-    depthLook.set(r.floor, { x: r.map.spawn.x / U, z: r.map.spawn.y / U });
+    // TWO SHAFTS: the shaft colours your light, the sky and the sign.
+    const shaft = r.dig?.shaft;
+    if (shaft) lantern.color.lerp(new THREE.Color(hex(shaftLook(shaft).lamp)), shaftLook(shaft).pull);
+    depthLook.set(r.floor, { x: r.map.spawn.x / U, z: r.map.spawn.y / U }, shaft);
     hazardSeen.clear();
     announced.clear();
     // MINE 10 Dec: going down the ladder: the screen comes up out of black with the new depth's name.
-    if (deeper) hud.descend(r.floor);
+    if (deeper) hud.descend(r.floor, shaft);
     // BIG-MINE-1 THE LANTERN HOLLOW: a warm word at its door, and a hint on the last depth that something waits below.
     if (deeper && r.dig?.hollow && !r.dig.hollow.pocket) toast(`${HOLLOW_LINES[r.dig.hollow.note % HOLLOW_LINES.length]} Light every lantern to open the miners' chest.`);
     else if (deeper && r.dig?.cave && r.floor === DIG_DEPTH_MAX && r.maxFloors > r.floor) toast('The last dark. Below its ladder, something warm glows...');
@@ -651,7 +656,7 @@ export function setupMine3d(h: Mine3dHooks) {
         // MINE 10 Dec: the ladder's welcome: warm sparks rise out of the hole.
         fx.sparkle(r.map.exit.c + 0.5, 0.3, r.map.exit.r + 0.5, hex('butter'), 18, 1.2);
         // M5 ORE CART: on a cart depth the ladder says the bag rides up from here.
-        toast(r.floor >= r.maxFloors ? 'Last depth! Use the ladder to take your bag home.' : cartBanksHere(r) ? 'You found the ladder down! The ore cart waits there: go down and your bag rides up safe.' : 'You found the ladder down!');
+        toast(r.floor >= r.maxFloors ? 'Last depth! Use the ladder to take your bag home.' : cartBanksHere(r) ? 'You found the ladder down! The ore cart waits there: go down and your bag rides up safe.' : shaftsLine(r) ?? 'You found the ladder down!');
       } else if (e.t === 'tally_bonus') {
         toast(`Floor cleared: +${e.qty} ${itemName(e.item)}`);
       } else if (e.t === 'tally_full') {
@@ -780,6 +785,9 @@ export function setupMine3d(h: Mine3dHooks) {
     const cx = ((cell % run.map.cols) + 0.5) * U;
     const cy = (Math.floor(cell / run.map.cols) + 0.5) * U;
     me.c.face(Math.atan2(cx - disp.x, cy - disp.y));
+    // The Dig button goes on with the rock you just hit or tapped.
+    aimDir = { x: cx - disp.x, y: cy - disp.y };
+    aim.facing = { ...aimDir };
   }
 
   /** AF10: a camera nudge from the avatar toward a cell (a dig, a break). */
@@ -913,6 +921,19 @@ export function setupMine3d(h: Mine3dHooks) {
     }
   }
 
+  /** TWO SHAFTS: what lies below, said when the ladder is found, so you can clear the floor with that in mind. */
+  function shaftsLine(r: DungeonRun): string | null {
+    const o = shaftOffers(r);
+    return o && `The ladder! Two ways down: ${shaftName(o[0])} or ${shaftName(o[1])}.`;
+  }
+
+  /** Answers the exit choice (with the shaft picked) and lets the run go on. */
+  function chooseExit(choice: 'deeper' | 'leave' | 'stay', shaft?: ShaftId): void {
+    halted = false;
+    pendingMs = 0;
+    input({ t: 'choose_exit', choice, ...(shaft ? { shaft } : {}) });
+  }
+
   function checkStatus(): void {
     const r = run;
     if (!r || halted || r.status !== 'exit_choice') return;
@@ -923,13 +944,23 @@ export function setupMine3d(h: Mine3dHooks) {
     const notes = trip?.exitNotes(cryptTripBag(r)) ?? [];
     const pair = prospecting ? prospectNote(r.bag) : null;
     if (pair) notes.push(pair);
+    const offers = shaftOffers(r);
+    if (offers) {
+      // TWO SHAFTS: which way down. The bag in one line, the trip's goal in the next.
+      const items = r.bag.slots.length;
+      const bag = items === 0 ? 'Your bag is empty.' : cartBanksHere(r) ? 'The ore cart takes your bag up safe.' : `${items} of ${r.player.bagSlots ?? RUN_BAG_SLOTS} bag slots full. It stays at risk.`;
+      void askShaft(h.ui, {
+        offers, depth: r.floor + 1, hp: r.player.hp, maxHp: r.player.maxHp, notes: [bag, ...notes.slice(0, 1)],
+        goal: (s) => {
+          const g = s.id === 'lode' && s.ore ? goalOre(s.ore, goal, goalHome, r.bag) : null;
+          return g && g.have < g.need ? g : null;
+        },
+      }).then((a) => chooseExit(a.choice, a.choice === 'deeper' ? a.shaft : undefined));
+      return;
+    }
     const asked = showExitChoice(h.ui, { place: 'mine', floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold + r.bag.gems, notes });
     skinPanels(h.ui);
-    void asked.then((choice) => {
-      halted = false;
-      pendingMs = 0;
-      input({ t: 'choose_exit', choice });
-    });
+    void asked.then((choice) => chooseExit(choice));
   }
 
   async function finish(result: RunResult): Promise<void> {
@@ -1193,11 +1224,11 @@ export function setupMine3d(h: Mine3dHooks) {
       }
       aim.track(disp, steerer.dir ?? (stickAim ? aimDir : null));
       const live = thumbsOn && r.status === 'active';
-      const meaning = live ? actionLabel(r, aheadDig(r, fog.seen, r.player, aim.facing) !== null) : null;
+      const meaning = live ? actionLabel(r, aheadDig(r, shown, r.player, aim.facing) !== null) : null;
       // M2: the disc shows what it does: the pickaxe, or the sword while an enemy is in reach.
       fight.meaning(meaning ?? (enemyInReach(r) ? 'attack' : 'dig'));
       const atLadder = meaning === 'down' || meaning === 'exit';
-      if (atLadder && !downSaid) toast(meaning === 'exit' ? 'Tap Exit to choose whether to leave with your bag.' : cartBanksHere(r) ? 'The ladder: tap Down to climb deeper. Your bag rides up in the ore cart.' : 'The ladder: tap Down to climb deeper.');
+      if (atLadder && !downSaid) toast(meaning === 'exit' ? 'Tap Exit to choose whether to leave with your bag.' : cartBanksHere(r) ? 'The ladder: tap Down to climb deeper. Your bag rides up in the ore cart.' : shaftOffers(r) ? 'The ladder: tap Down to pick a shaft.' : 'The ladder: tap Down to climb deeper.');
       downSaid = atLadder;
       const tgt = live ? aim.ringTarget(r, r.timeMs + r.carryMs) : null;
       const tp = tgt ? (mobTrails.at(tgt.id, rt) ?? tgt) : null;
@@ -1211,6 +1242,12 @@ export function setupMine3d(h: Mine3dHooks) {
       fx.setReduced(reduced);
       dress.refresh(shown);
       dress.update(t, reduced);
+      const glow = dress.shaftUpdate(t, dt, ax, az, reduced);
+      if (glow?.look.speck && !reduced) {
+        // Steam off the pools, spores, glitter.
+        const p = glow.near[Math.floor(Math.random() * glow.near.length)];
+        if (p && Math.random() < dt * 5) fx.twinkle(p.x + (Math.random() - 0.5) * 0.7, 0.35 + Math.random() * 0.9, p.z + (Math.random() - 0.5) * 0.7, hex(glow.look.speck), 0.12 + Math.random() * 0.08);
+      }
       cart.refresh(r, shown, Math.floor(az) * r.map.cols + Math.floor(ax));
       const cartBeat = cart.update(dt, reduced);
       if (cartBeat === 'roll') fx.puff(cart.mesh.position.x, 0.1, cart.mesh.position.z, 6, 0.2);

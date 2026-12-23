@@ -28,7 +28,7 @@
   "caveLight": {
     "dark": null,
     "dim": { "color": "dusk", "intensity": 1.2, "range": 6 },
-    "normal": { "color": "orange", "intensity": 2.4, "range": 8 },
+    "normal": { "color": "sand", "intensity": 2, "range": 8 },
     "glow": { "color": "lime", "intensity": 2.8, "range": 8 }
   }
 }

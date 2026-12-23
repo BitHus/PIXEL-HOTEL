@@ -9,6 +9,7 @@ import { DRESS_MAX, dressPlan, type DressKind, type DressPiece } from './caveDre
 import { CAVE_DRESS } from './mineLooks.ts';
 import { bandDress, mineBandAt } from './mineBand.ts';
 import { mist } from './mineMist3d.ts';
+import { shaftLook, type ShaftLook } from './shaftLook.ts';
 
 type Part = THREE.BufferGeometry;
 
@@ -139,10 +140,68 @@ function models(): Record<DressKind, [Part[], Part[]]> {
       ],
       [part(cone(0.12, 0.34, 5), hex('orange'), 0, 0.05, 0), part(cone(0.07, 0.24, 5), hex('butter'), 0.03, 0.05, 0.02)],
     ],
+    // TWO SHAFTS. A round warm pool: a ring of wet stones with moss, bright water inside with a pale middle.
+    spring: [
+      Array.from({ length: 11 }, (_, i) => {
+        const a = (i / 11) * Math.PI * 2;
+        const k = i % 3;
+        return part(new THREE.DodecahedronGeometry(0.13 + k * 0.025, 0).scale(1, 0.62, 1).rotateY(i), k === 1 ? hex('green') : k ? steel : slate, Math.cos(a) * 0.62, 0.03, Math.sin(a) * 0.62);
+      }),
+      [part(new THREE.CircleGeometry(0.6, 16).rotateX(-Math.PI / 2), hex('sky'), 0, 0.02, 0), part(new THREE.CircleGeometry(0.42, 14).rotateX(-Math.PI / 2), hex('cyan'), 0.03, 0.026, -0.02), part(new THREE.CircleGeometry(0.16, 10).rotateX(-Math.PI / 2), white, 0.06, 0.032, -0.05)],
+    ],
+    // One tall mushroom with two small ones at its foot: pale stalks, round glowing caps with spots, a dark gill ring under them.
+    bigcap: (() => {
+      const set = [[0, 0, 0.78, 0.36], [0.27, 0.14, 0.34, 0.17], [-0.24, 0.17, 0.24, 0.13]] as const;
+      return [
+        set.flatMap(([x, z, h, r]) => [
+          part(new THREE.CylinderGeometry(r * 0.24, r * 0.36, h, 8).translate(0, h / 2, 0), hex('cream'), x, 0, z),
+          part(new THREE.CylinderGeometry(r * 0.98, r * 0.4, r * 0.2, 12), hex('tan'), x, h - r * 0.08, z),
+        ]),
+        [
+          ...set.map(([x, z, h, r]) => part(new THREE.SphereGeometry(r, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.82, 1), hex('green'), x, h, z)),
+          ...[0, 1, 2, 3, 4].map((i) => part(new THREE.SphereGeometry(0.055, 6, 4), hex('lime'), Math.cos(i * 1.26) * 0.24, 0.96, Math.sin(i * 1.26) * 0.24)),
+          part(new THREE.SphereGeometry(0.075, 6, 4), hex('lime'), 0, 1.06, 0),
+        ],
+      ];
+    })(),
+    // Tall six-sided crystals leaning out of one foot, unlike the cyan crystal you can dig: violet, and part of the rock.
+    cluster: [
+      [part(new THREE.DodecahedronGeometry(0.24, 0).scale(1.2, 0.5, 1), night, 0, 0.03, 0)],
+      ([[0, 0, 0.92, 0.13, 0, 0, 'orchid'], [0.16, 0.05, 0.6, 0.1, 0.12, -0.42, 'rose'], [-0.17, 0.03, 0.66, 0.1, -0.1, 0.4, 'orchid'], [0.03, 0.18, 0.44, 0.08, 0.5, 0.05, 'white'], [-0.05, -0.16, 0.5, 0.08, -0.42, -0.1, 'rose']] as const).flatMap(([x, z, h, r, rx, rz, c]) => [
+        part(new THREE.CylinderGeometry(r * 0.85, r * 0.7, h * 0.72, 6).translate(0, h * 0.36, 0), hex(c), x, 0.04, z, rx, rz),
+        part(new THREE.ConeGeometry(r * 0.85, h * 0.28, 6).translate(0, h * 0.86, 0), hex(c === 'white' ? 'white' : 'rose'), x, 0.04, z, rx, rz),
+      ]),
+    ],
+    // What the old miners left: a trestle with a plank shelf, crates and a keg under it, and a lamp still burning.
+    scaffold: [
+      [
+        ...[-0.36, 0.36].flatMap((x) => [part(boxG(0.09, 1.12, 0.09), outline, x, 0, -0.06), part(boxG(0.07, 0.5, 0.07), walnut, x * 0.82, 0.66, -0.06, 0, x > 0 ? 0.6 : -0.6)]),
+        part(boxG(0.98, 0.07, 0.4), oak, 0, 1.1, 0),
+        part(boxG(0.98, 0.075, 0.03), walnut, 0, 1.1, 0.2),
+        part(boxG(0.34, 0.3, 0.32), oak, -0.13, 0, 0.06),
+        part(boxG(0.36, 0.045, 0.34), walnut, -0.13, 0.05, 0.06),
+        part(boxG(0.36, 0.045, 0.34), walnut, -0.13, 0.22, 0.06),
+        part(new THREE.CylinderGeometry(0.13, 0.13, 0.32, 10).translate(0, 0.16, 0), hex('tan'), 0.2, 0, 0.08),
+        part(new THREE.CylinderGeometry(0.137, 0.137, 0.04, 10), steel, 0.2, 0.09, 0.08),
+        part(new THREE.CylinderGeometry(0.137, 0.137, 0.04, 10), steel, 0.2, 0.24, 0.08),
+        part(boxG(0.24, 0.2, 0.22), hex('tan'), -0.22, 1.17, 0),
+        part(boxG(0.03, 0.14, 0.03), night, 0.24, 0.96, 0.12),
+        part(boxG(0.16, 0.04, 0.16), night, 0.24, 0.93, 0.12),
+        part(boxG(0.16, 0.04, 0.16), night, 0.24, 0.73, 0.12),
+      ],
+      [part(boxG(0.11, 0.16, 0.11), hex('butter'), 0.24, 0.77, 0.12)],
+    ],
+    // Ore breaking out of the foot of the rock: a heap of dark stones with fat nuggets set in it.
+    orevein: [
+      ([[-0.24, -0.08, 0.26], [0.16, -0.12, 0.32], [0.02, 0.14, 0.2]] as const).map(([x, z, r], i) => part(new THREE.DodecahedronGeometry(r, 0).rotateY(i * 1.3), i === 1 ? slate : hex('dusk'), x, r * 0.45, z)),
+      ([[-0.26, 0.3, 0.06, 0.1], [0.1, 0.42, 0.06, 0.13], [0.36, 0.24, 0.06, 0.1], [0.04, 0.2, 0.3, 0.1], [-0.08, 0.36, -0.06, 0.08]] as const).map(([x, y, z, r], i) => part(new THREE.DodecahedronGeometry(r, 0).scale(1.15, 0.85, 1).rotateY(i), white, x, y, z)),
+    ],
   };
 }
 
-const KINDS: DressKind[] = ['stalagmite', 'mushroom', 'timber', 'shard', 'puddle', 'lantern', 'crate', 'campfire', 'track', 'buffer', 'brown_cap', 'glow_cap', 'ember'];
+const KINDS: DressKind[] = ['stalagmite', 'mushroom', 'timber', 'shard', 'puddle', 'lantern', 'crate', 'campfire', 'track', 'buffer', 'brown_cap', 'glow_cap', 'ember', 'spring', 'bigcap', 'cluster', 'scaffold', 'orevein'];
+/** TWO SHAFTS: these glow parts take the shaft's own colour (white in the model). */
+const TINTED: ReadonlySet<DressKind> = new Set<DressKind>(['orevein']);
 
 export class CaveDress3d {
   readonly group = new THREE.Group();
@@ -152,6 +211,11 @@ export class CaveDress3d {
   private readonly fireLight = new THREE.PointLight(hex('orange'), 0, 4.5, 1.5);
   private fire: DressPiece | null = null;
   private fireShown = false;
+  /** TWO SHAFTS: the floor's shaft look, and one light that goes to its piece nearest the avatar (always in the scene, 0 without a shaft). */
+  private shaft: ShaftLook | null = null;
+  private readonly shaftLight = new THREE.PointLight(0xffffff, 0, 5, 1.4);
+  private shaftShown: DressPiece[] = [];
+  private readonly tint = new THREE.Color();
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
   private readonly v = new THREE.Vector3();
@@ -179,7 +243,7 @@ export class CaveDress3d {
       }
       this.meshes.set(kind, list);
     }
-    this.group.add(this.fireLight);
+    this.group.add(this.fireLight, this.shaftLight);
   }
 
   /** A new floor: the plan of its dressing (nothing shows until seen). */
@@ -188,6 +252,11 @@ export class CaveDress3d {
     const band = mineBandAt(run.floor);
     this.plan = bandDress(dressPlan(run, CAVE_DRESS), band.id);
     this.stone.set(hex(band.host.light));
+    this.shaft = run.dig?.shaft ? shaftLook(run.dig.shaft) : null;
+    this.shaftShown = [];
+    this.shaftLight.intensity = 0;
+    if (this.shaft) this.tint.set(hex(this.shaft.light));
+    this.shaftLight.color.copy(this.tint);
     this.fire = this.plan.find((p) => p.kind === 'campfire') ?? null;
     this.shownKey = '';
     for (const list of this.meshes.values()) for (const m of list) m.count = 0;
@@ -209,7 +278,7 @@ export class CaveDress3d {
     }
     for (const [kind, list] of this.meshes) {
       const pieces = by.get(kind) ?? [];
-      for (const mesh of list) {
+      list.forEach((mesh, part) => {
         pieces.forEach((p, i) => {
           this.v.set(p.x, 0, p.z);
           this.q.setFromAxisAngle(this.up, p.yaw);
@@ -217,14 +286,31 @@ export class CaveDress3d {
           this.m.compose(this.v, this.q, this.s);
           mesh.setMatrixAt(i, this.m);
           if (kind === 'stalagmite') mesh.setColorAt(i, this.stone);
+          else if (TINTED.has(kind) && part === 1) mesh.setColorAt(i, this.tint);
         });
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
         mesh.count = pieces.length;
         mesh.instanceMatrix.needsUpdate = true;
-      }
+      });
     }
+    this.shaftShown = this.shaft ? (by.get(this.shaft.piece) ?? []) : [];
     this.fireShown = !!this.fire && seen.has(this.fire.cell);
     if (this.fire) this.fireLight.position.set(this.fire.x, 0.55, this.fire.z);
+  }
+
+  /** TWO SHAFTS, per frame: the light at the piece nearest the avatar, breathing slowly; returns the pieces near enough to throw a speck. */
+  shaftUpdate(t: number, dt: number, x: number, z: number, reduced: boolean): { look: ShaftLook; near: DressPiece[] } | null {
+    if (!this.shaft || this.shaftShown.length === 0) return null;
+    const far = (p: DressPiece): number => Math.hypot(p.x - x, p.z - z);
+    const near = this.shaftShown.filter((p) => far(p) < 7);
+    const best = near.length > 0 ? near.reduce((a, b) => (far(b) < far(a) ? b : a)) : null;
+    const l = this.shaftLight;
+    const want = best ? 3.2 * (reduced ? 1 : 0.92 + 0.08 * Math.sin(t * 2.1)) : 0;
+    // It fades out before it goes over to another piece, so the light never jumps.
+    const here = best !== null && Math.hypot(l.position.x - best.x, l.position.z - best.z) < 0.01;
+    if (best && !here && l.intensity < 0.05) l.position.set(best.x, 0.9, best.z);
+    l.intensity += ((here ? want : 0) - l.intensity) * Math.min(1, dt * 7);
+    return { look: this.shaft, near };
   }
 
   /** Per frame: the camp fire flickers (light and flame height). */

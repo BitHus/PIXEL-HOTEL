@@ -101,7 +101,7 @@ describe("the dig mine ladder: 'Down' on ACTION (manualExit)", () => {
   const at = (c: number, row: number): number => row * COLS + c;
   /** A cave floor (open strip 5..20 x 5..8) with the ladder at (16,6) already found (open), the player at (15,6). */
   function cave(depth = 1): DungeonRun {
-    const r0 = newCaveRun({ seed: 7, xp: 0, gear: [], potions: 0 });
+    const r0 = newCaveRun({ seed: 7, xp: 0, gear: [], potions: 0, shafts: false }); // with TWO SHAFTS 'use' asks which one: mineShafts.test.ts
     const kinds: (MineBlockId | '')[] = new Array(COLS * CAVE_ROWS).fill('bedrock');
     for (let row = 5; row <= 8; row++) for (let c = 5; c <= 20; c++) kinds[at(c, row)] = '';
     const blocks = kinds.map((k) => (k === '' ? 'floor' : 'wall')) as ('floor' | 'wall')[];
