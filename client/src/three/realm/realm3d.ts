@@ -148,6 +148,8 @@ import { LandDucks3d } from './landDucks3d.ts';
 import { LAND_DUCK_PARTS_MAX } from './landDucks.ts';
 import { RealmFishJumps3d } from './realmFishJumps3d.ts';
 import { createRealmLandmarks3d } from './realmLandmarks3d.ts';
+import { createWonder3d } from '../wonders/wonder3d.ts';
+import { ISO_VIEW_H } from '../core/isoCamera.ts';
 import { RealmPieces3d, setLanternGlow } from './realmPieces3d.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { createRespawnGhost3d, GHOST_S } from './respawnGhost3d.ts';
@@ -524,6 +526,8 @@ export function setupRealm3d(h: Realm3dHooks) {
   const arrival = createRealmArrival3d({ parent: scene, ui: h.ui, toast, toScreen: (p) => cam.toScreen(p), now: () => apiNow() });
   // LW8 LANDMARKS: dressing over the stamps, found markers, the tap card (?life=1; realmLandmarks3d.ts follows the land by itself).
   const landmarks = createRealmLandmarks3d({ api, realm: () => realm, parent: scene, ui: h.ui, toScreen: (p) => cam.toScreen(p), grid: () => (active ? grid : null) });
+  // WONDERS (24 Dec): the giant by the landmark of a wild world (gen 4 only; wonders/wonder3d.ts follows the grid by itself).
+  const wonder = createWonder3d(scene, { grid: () => (active ? grid : null), cut: () => chunks?.cut ?? null });
   // LAND MARKS: the guide's mark on the land while a "Your land" step is open (game/guideLand.ts says which; guideMarkPlan.ts picks the
   // block, drop or plant; guideMark3d.ts draws the I2a glow on it). Searched every LAND_MARK.everyMs, not every frame.
   const landMark = createLandMark3d(scene);
@@ -1974,6 +1978,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       finds.update(t, view.needs, prefersReducedMotion());
       wild.update(t, prefersReducedMotion());
       landmarks.update(feet, view.needs, prefersReducedMotion());
+      wonder.update({ t, feet, needs: view.needs, dark: skyNow ? skyNow.look.dark : h.stage.night ? 1 : 0, px: (cam.camera.zoom * innerHeight) / ISO_VIEW_H, still: prefersReducedMotion() });
       // LAND MARKS: the guide's mark (the first-visit punch glow keeps quiet while the guide marks a block itself).
       const markNow = performance.now();
       if (markNow - landMarkAt >= LAND_MARK.everyMs) {
@@ -2147,6 +2152,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       wildTap: (x: number, y: number) => wild.press({ x, y }),
       /** LW8 LANDMARKS: flag, landmarks, in view, instances, triangles, draw calls, the open card, each one's state; landmarkTap = the press path. */
       landmarks: () => landmarks.stats(),
+      wonder: () => wonder.stats(),
       landmarkTap: (x: number, y: number) => landmarks.press({ x, y }, walker?.feet ?? { x: 0, z: 0 }),
       findTap: (x: number, y: number) => finds.press({ x, y }),
       toyLog: () => toyLog.slice(),

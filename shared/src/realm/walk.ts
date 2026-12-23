@@ -7,6 +7,7 @@
 //   (LEDGE STOP: with ledgeStop on and a soft push only REALM_LEDGE_SOFT_DROP), and a deeper drop, lava or a two-high wall stops it.
 import { REALM_BODY_R, REALM_LEDGE_PUSH, REALM_LEDGE_SOFT_DROP, REALM_MAX_DROP } from '../config/realm.ts';
 import { getCell, inside, isLava, isRealmWater, isSolid, isStandTop, R_AIR, type RealmCell, type RealmGrid } from './grid.ts';
+import { withWonder } from './gen4/wonders.ts';
 import { nearLava } from './terrain.ts';
 
 const MAX_NODES = 8000;
@@ -22,7 +23,8 @@ export type TrunkGrid = RealmGrid & { trunks?: ReadonlySet<string> };
 
 /** Sets (or clears, null) the trunk cells the walk treats as solid on this grid; returns the grid. */
 export function setRealmTrunks<G extends RealmGrid>(g: G, cells: ReadonlySet<string> | null): G {
-  (g as TrunkGrid).trunks = cells && cells.size > 0 ? cells : undefined;
+  const all = withWonder(cells, g); // a wild world's wonder (gen4/wonders.ts)
+  (g as TrunkGrid).trunks = all && all.size > 0 ? all : undefined;
   return g;
 }
 
