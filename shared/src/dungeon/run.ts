@@ -469,7 +469,7 @@ export type RunEvent =
   | { t: 'dodged'; enemyId: number }
   /** C4 (fight2): that roll opened the enemy: the next hit within ms is a finisher. C5 (fight2 packs): a pack woke (all at once);
    *  the last of a pack fell at (x, y): the room is clear and its held loot pops now. room = the index in map.rooms. */
-  | { t: 'opened'; enemyId: number; ms: number }
+  | { t: 'opened'; enemyId: number; ms: number; boss?: true } // boss: it is stuck for ms (openBoss)
   | { t: 'room_wake'; room: number; ids: number[] }
   | { t: 'room_clear'; room: number; x: number; y: number; clean?: true }
   /** C6 (foeMoves): an enemy's own blow came down (at its place, along dx dy); hit = it hurt the player. */

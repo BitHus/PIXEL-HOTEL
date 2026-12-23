@@ -1,9 +1,10 @@
 // TWO SHAFTS: the question at the ladder (rules: shared/src/dungeon/mineShafts.ts; this file only asks). Two shaft mouths side by side, each
-// with its picture, what it gives (green) and what it asks (amber); a tap on one goes down it. Your hp and bag stand above them, because they
+// with its picture, what it gives (green) and what it asks (amber); a tap on one goes down it. Your hp and the stop point's three lines (ui/stopLines.ts) stand above them, because they
 // are what you choose by, and a shaft whose ore you are saving up for says so. Leave and Not yet stay under them.
-import { getMineBlock, isCalmShaft, shaftWords, type GearId, type MineShaft, type ShaftId } from '@pixel-hotel/shared';
+import { getMineBlock, isCalmShaft, shaftWords, type GearId, type MineShaft, type ShaftId, type StopPoint } from '@pixel-hotel/shared';
 import { el, textButton } from '../../ui/dom.ts';
 import { furnitureIconUrl, gearIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
+import { hpBar, stopLines } from '../../ui/stopLines.ts';
 import { hex } from '../kit.ts';
 import { shaftLook } from './shaftLook.ts';
 import heart from '../../assets/ui/icons/heart.png';
@@ -24,7 +25,9 @@ export interface ShaftAsk {
   depth: number;
   hp: number;
   maxHp: number;
-  /** What the bag holds and is for (one or two short lines). */
+  /** What you carry, what a fall costs, what is new down there. */
+  stop: StopPoint;
+  /** What the trip is for (one short line). */
   notes: readonly string[];
   /** The forge piece a shaft's ore is for (null = none). */
   goal(s: MineShaft): { id: string; name: string } | null;
@@ -40,12 +43,6 @@ export function askShaft(ui: HTMLElement, o: ShaftAsk): Promise<ShaftAnswer> {
       shade.remove();
       resolve(a);
     };
-    const hp = el('div', 'shaft-hp');
-    const fill = el('div', 'shaft-hp-fill');
-    const share = Math.max(0, Math.min(1, o.hp / o.maxHp));
-    fill.style.width = `${share * 100}%`;
-    hp.classList.toggle('low', share <= 0.35);
-    hp.append(fill, el('span', '', `${Math.max(0, o.hp)} / ${o.maxHp} hp`));
     const row = el('div', 'shaft-row');
     for (const s of o.offers) {
       const w = shaftWords(s, o.depth);
@@ -73,7 +70,7 @@ export function askShaft(ui: HTMLElement, o: ShaftAsk): Promise<ShaftAnswer> {
     }
     const foot = el('div', 'confirm-buttons shaft-foot');
     foot.append(textButton('Not yet', () => finish({ choice: 'stay' })), textButton('Leave (keep bag)', () => finish({ choice: 'leave' }), 'shaft-leave'));
-    box.append(el('h2', 'panel-title plate', `Two ways to depth ${o.depth}`), hp, ...o.notes.map((n) => el('div', 'panel-info shaft-note', n)), row, foot);
+    box.append(el('h2', 'panel-title plate', `Two ways to depth ${o.depth}`), hpBar(o.hp, o.maxHp, o.stop.heal), stopLines(o.stop, 'mine'), ...o.notes.map((n) => el('div', 'panel-info shaft-note', n)), row, foot);
     shade.append(box);
     ui.append(shade);
     row.querySelector('button')?.focus({ preventScroll: true });

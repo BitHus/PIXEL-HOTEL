@@ -145,7 +145,7 @@ describe('step: enemies', () => {
       ['slime', enemyAt(1, start.x + 30, start.y, 'slime', 99), 900],
       ['skeleton', enemyAt(1, start.x + 30, start.y, 'skeleton', 99), 650],
       ['bat', enemyAt(1, start.x + 30, start.y, 'bat', 99), 450],
-      ['bone_king', enemyAt(1, start.x + 30, start.y, 'bone_king', 99), 900],
+      ['bone_king', enemyAt(1, start.x + 30, start.y, 'bone_king', 99), 1100],
       ['mimic', { ...enemyAt(1, start.x + 30, start.y, 'skeleton', 99), mimic: true }, 650],
     ];
     for (const [name, e, ms] of cases) {

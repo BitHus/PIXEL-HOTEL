@@ -195,6 +195,8 @@ export const CAVE_GUARDIAN_KIND: EnemyKind = 'skeleton';
 export const CAVE_GUARDIAN_HP_MULT = 3;
 export const CAVE_GUARDIAN_PHASE_AT: readonly [number, number] = [2 / 3, 1 / 3];
 export const CAVE_GUARDIAN_ADDS = 2;
+/** The warden winds up this much longer than a plain skeleton (ms): 1.1 s in all, a blow you can read and step out of. */
+export const CAVE_GUARDIAN_WINDUP_PLUS_MS = 450;
 
 // ---------- D4 MINE PLAY (owner 14 Dec, docs/PLAN-DEPTH-14DEC.md Mine M1 + M2; NOTES D4 MINE PLAY). Every number: PROPOSAL (OWNER OPEN). ----------
 /** M1 PICK RHYTHM kill switch: false = every swing counts once again (holding is never changed by it). */

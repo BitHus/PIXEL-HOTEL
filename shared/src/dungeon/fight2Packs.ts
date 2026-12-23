@@ -7,7 +7,7 @@
 // - NOT ALL AT ONCE: at most PACK_WINDUPS_MAX enemies wind up at the same time; the next waits PACK_WINDUP_WAIT_MS.
 // - C4: a roll through a melee blow opens the enemy (see openFoe).
 
-import { CLEAN_ROOM_WARD, DODGE_OPEN_MS, DODGE_OPEN_STAGGER_MS, DROP_POP_MS, DUNGEON_BLOCK, PACK_WINDUPS_MAX } from '../config.ts';
+import { BOSS_AFTER_OPEN_MS, BOSS_OPEN_MS, CLEAN_ROOM_WARD, DODGE_OPEN_MS, DODGE_OPEN_STAGGER_MS, DROP_POP_MS, DUNGEON_BLOCK, MISS_OPEN_NEAR_PX, PACK_WINDUPS_MAX } from '../config.ts';
 import { nextDropId, scatterArc, type Drop } from '../drops.ts';
 import type { PackPlan } from './cryptFight.ts';
 import { staggerMsOf } from './fight2.ts';
@@ -158,4 +158,21 @@ export function openFoe(r: DungeonRun, e: Enemy, reelMs = DODGE_OPEN_STAGGER_MS)
   r.player.openUntil = r.timeMs + DODGE_OPEN_MS;
   if (staggerMsOf(r, e) > 0) e.staggerMs = Math.max(e.staggerMs ?? 0, reelMs);
   r.events.push({ t: 'opened', enemyId: e.id, ms: DODGE_OPEN_MS });
+}
+
+/** READABLE BOSSES: the Bone King of a fight2 run, or the mine's warden (missing its blow leaves it stuck). */
+export function isOpenBoss(r: Pick<DungeonRun, 'fight2' | 'dig'>, e: Pick<Enemy, 'id' | 'kind'>): boolean {
+  return e.kind === 'bone_king' ? r.fight2 === true : r.dig?.guardian !== undefined && r.dig.guardian.id === e.id;
+}
+
+/** A boss's blow came down beside the player (stepped out or rolled through): it is stuck BOSS_OPEN_MS. False = no such boss, or the
+ *  player ran far off (the caller then does what it always did). Set the usual cooldown BEFORE this: it shortens it. */
+export function openBoss(r: DungeonRun, e: Enemy): boolean {
+  if (!isOpenBoss(r, e) || Math.hypot(e.x - r.player.x, e.y - r.player.y) > MISS_OPEN_NEAR_PX) return false;
+  e.staggerMs = BOSS_OPEN_MS;
+  e.cooldownMs = BOSS_AFTER_OPEN_MS;
+  e.path = [];
+  if (r.fight2) r.player.openUntil = r.timeMs + DODGE_OPEN_MS;
+  r.events.push({ t: 'opened', enemyId: e.id, ms: BOSS_OPEN_MS, boss: true });
+  return true;
 }

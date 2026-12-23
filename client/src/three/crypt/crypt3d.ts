@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import {
   ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, FINISHER_REACH, PLAYER_ATTACK_REACH, SWEEP_REACH_PX, steerCellChange,
-  dungeonNavGrid, fallPreview, fallPreviewLine, firstSurprisePending, getSurpriseSource, runChestLine, runChestOdds, type RunSurprise, floorLandmark, landmarkNear, landmarkWhisper, runesSealed, ownedWeapon, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
+  dungeonNavGrid, stopPoint, firstSurprisePending, getSurpriseSource, runChestLine, runChestOdds, type RunSurprise, floorLandmark, landmarkNear, landmarkWhisper, runesSealed, ownedWeapon, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
 } from '@pixel-hotel/shared';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { ActionAim, actionLabel } from './actionAim.ts';
@@ -546,7 +546,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           break;
         // C4 (fight2): that roll opened the enemy: the next hit is a finisher (the Attack disc glows gold meanwhile, fightButtons3d).
         case 'opened':
-          hud.float('open!', 'clear', enemyPoint(e.enemyId));
+          hud.float(e.boss ? 'stuck! strike!' : 'open!', 'clear', enemyPoint(e.enemyId));
           audio3d.fight('open');
           hitStopUntil = Math.max(hitStopUntil, clockS + hitStopS('finisher', prefersReducedMotion()));
           haptic('hit');
@@ -844,13 +844,10 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     const notes = trip?.exitNotes(cryptTripBag(r), !!bagLines) ?? [];
     const best = wispFloorNote(r.floor, wisps.bestMs);
     if (best) notes.push(best);
-    // FALL PREVIEW: what a fall would cost right now, only when 'Go deeper' is on offer.
-    const fall = r.floor < r.maxFloors ? fallPreviewLine(fallPreview(r)) : null;
-    if (fall) notes.push(fall);
     // SURPRISE LADDER V4: the chest that waits at the end, with its odds now and after a fall further down.
     const chest = runChestLine(r, entryPlayer !== null && firstSurprisePending(entryPlayer.seen, 'crypt'), r.floor < r.maxFloors && !runesSealed(r));
     if (chest) notes.push(chest);
-    void showExitChoice(h.ui, { floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold + r.bag.gems, bagLines, notes, ...(runesSealed(r) && r.runes ? { sealed: { got: r.runes.got, need: r.runes.need } } : {}) }).then((choice) => {
+    void showExitChoice(h.ui, { floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold + r.bag.gems, notes, stop: { point: stopPoint(r, runesSealed(r)), hp: r.player.hp, maxHp: r.player.maxHp }, ...(runesSealed(r) && r.runes ? { sealed: { got: r.runes.got, need: r.runes.need } } : {}) }).then((choice) => {
       // CRYPT 10 DEC STAIRS VEIL: going deeper fades to dark first; the new floor fades in under its name (newFloor).
       const go = (): void => {
         halted = false;
@@ -1174,7 +1171,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       const boss = bossBar(r, (id) => mobs.shown(id));
       if (boss && !bossSeen) {
         bossSeen = true;
-        hud.bossHint([`${boss.name} rises!`, elderFloorText(r.enemies)].filter((t) => t !== '').join(' ')); // the Elder on the boss floor is named too
+        hud.bossHint([`${boss.name} rises! Leave the red circle, then strike.`, elderFloorText(r.enemies)].filter((t) => t !== '').join(' ')); // the Elder on the boss floor is named too
         if (elderFloorText(r.enemies) !== '') audio3d.day('elderRise'); // 19 DEC SOUND
         shake = Math.max(shake, 0.24);
         flashScreen(h.ui, 160, 'hurt');

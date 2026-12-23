@@ -1,0 +1,101 @@
+// THE STOP POINT (23 Dec; vault 'Diep - mijn en crypt' point 5): what the cards at the mine's ladder and the crypt's stairs say, always the
+// same three lines in the same order: what you CARRY, what a FALL would cost, what is NEW one floor down. One card, no extra popup.
+// Everything is read from the run and the rules that really run (the caches, the ward, the ore cart, the warden's depths), so a line can
+// never promise something else than what happens. Pure: no rng, no clock.
+
+import { BOSS_FLOOR, CAVE_GUARDIAN_EVERY, DUNGEON_ROUNDS, MINE_DEATH_ORE_LOSS } from '../config.ts';
+import { fallPreview } from './fallPreview.ts';
+import { floorMoodOf } from './floorMood.ts';
+import type { Loot } from './loot.ts';
+import { deepBandAt } from './mineBands.ts';
+import { MINE_BLOCKS } from './mineBlocks.ts';
+import { mineDepthLook } from './mineDepths.ts';
+import { isHollowDepth } from './mineHollow.ts';
+import { bagThings, cartBanksHere, isCartDepth } from './oreCart.ts';
+import type { DungeonRun, RunBag } from './run.ts';
+import { bagLoot } from './runBag.ts';
+import { stairsHealShare } from './shrine.ts';
+
+/** Carried out of the mine: half of each kind of ore is lost (rounded down), everything else comes home. */
+export function carriedOutSplit(loot: readonly Loot[]): { kept: Loot[]; lost: Loot[] } {
+  const totals = new Map<string, number>();
+  for (const l of loot) totals.set(l.item, (totals.get(l.item) ?? 0) + l.qty);
+  const kept: Loot[] = [];
+  const lost: Loot[] = [];
+  for (const [item, qty] of totals) {
+    const gone = item.endsWith('_ore') ? Math.floor(qty * MINE_DEATH_ORE_LOSS) : 0;
+    if (qty - gone > 0) kept.push({ item, qty: qty - gone });
+    if (gone > 0) lost.push({ item, qty: gone });
+  }
+  return { kept, lost };
+}
+
+export interface StopPoint {
+  carry: string;
+  /** What a fall would cost. calm = nothing is lost. Null = nothing deeper to risk it on. */
+  risk: { text: string; calm: boolean } | null;
+  /** What waits one floor down; null on the last floor, or while the stairs are sealed. */
+  deeper: { floor: number; text: string } | null;
+  /** The hp the way down gives back. */
+  heal: number;
+}
+
+const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+const both = (things: number, gems: number): string => [things > 0 ? count(things, 'item') : '', gems > 0 ? count(gems, 'gem') : ''].filter(Boolean).join(' and ');
+const money = (b: RunBag): number => b.gold + b.gems;
+
+function carryText(r: Pick<DungeonRun, 'bag' | 'banked'>): string {
+  const now = both(bagThings(r.bag), money(r.bag));
+  const safe = both(bagThings(r.banked), money(r.banked));
+  if (!safe) return now || 'Nothing yet';
+  return now ? `${now}. Already safe: ${safe}` : `Nothing at risk. Already safe: ${safe}`;
+}
+
+function riskText(r: DungeonRun): { text: string; calm: boolean } {
+  if (bagThings(r.bag) + money(r.bag) === 0) return { text: 'Nothing to lose yet', calm: true };
+  if (r.place === 'mine') {
+    if (cartBanksHere(r)) return { text: 'Nothing: the ore cart takes your bag up first', calm: true };
+    const ore = carriedOutSplit(bagLoot(r.bag)).lost.reduce((a, l) => a + l.qty, 0);
+    return ore > 0 ? { text: `You lose ${ore} ore, the rest comes home`, calm: false } : { text: 'You keep all of it', calm: true };
+  }
+  const p = fallPreview({ ...r, drops: [] }); // only what you carry, so the two lines add up
+  const lose = both(p.lostItems, p.lostCoins);
+  const keep = both(p.keptItems, p.keptCoins);
+  if (!lose) return { text: 'You keep all of it', calm: true };
+  return { text: keep ? `You lose ${lose}, keep ${keep}` : `You lose ${lose}`, calm: false };
+}
+
+/** One true line about a depth of the mine: its biggest news first. */
+export function mineNews(r: Pick<DungeonRun, 'maxFloors' | 'seam' | 'player'>, depth: number): string {
+  const name = mineDepthLook(depth).name;
+  if (isHollowDepth(depth)) return `${name}: no monsters, an old miners' chest`;
+  if (depth % CAVE_GUARDIAN_EVERY === 0) return `${name}: a warden guards the ladder`;
+  if (r.seam?.depth === depth) return `${name}: today's rich seam`;
+  const band = deepBandAt(depth);
+  if (band && band.from === depth) return `${name}: stone can hold ${band.block}`;
+  const fresh = MINE_BLOCKS.filter((b) => b.minDepth === depth && b.drop && depth > 1 && (!b.hard || r.player.minesMithril)).map((b) => b.name.toLowerCase().replace(/ vein$/, ''));
+  if (fresh.length > 0) return `${name}: first ${fresh.join(' and ')}`;
+  if (isCartDepth(depth, r.maxFloors)) return `${name}: an ore cart to send your bag up`;
+  return `${name}: more ore, tougher monsters`;
+}
+
+/** One true line about a floor of the crypt. */
+export function cryptNews(r: Pick<DungeonRun, 'seed' | 'round' | 'runeFloor' | 'moodRules'>, floor: number): string {
+  if (DUNGEON_ROUNDS[r.round].boss && floor === BOSS_FLOOR) return 'The Bone King. Step out of the red, then strike';
+  const mood = floorMoodOf(r.seed, floor);
+  if (r.runeFloor === floor) return `${mood.name}: rune keys, and a gift at the gate`;
+  return `${mood.name}. ${r.moodRules ? mood.rule.note : mood.line}`;
+}
+
+/** The three lines for the card at the exit now. `sealed` = the stairs down are still shut (rune keys missing). */
+export function stopPoint(r: DungeonRun, sealed = false): StopPoint {
+  const more = r.floor < r.maxFloors && !sealed;
+  const next = r.floor + 1;
+  const p = r.player;
+  return {
+    heal: more ? Math.min(p.maxHp - p.hp, Math.round(p.maxHp * stairsHealShare(r))) : 0,
+    carry: carryText(r),
+    risk: more ? riskText(r) : null,
+    deeper: more ? { floor: next, text: (r.place === 'mine' ? mineNews(r, next) : cryptNews(r, next)).replace(/\.$/, '') } : null,
+  };
+}

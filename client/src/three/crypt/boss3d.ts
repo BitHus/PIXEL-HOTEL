@@ -9,6 +9,8 @@ import { armorJoint, debrisFall } from './crypt3Look.ts';
 
 const U = DUNGEON_BLOCK;
 const RINGS = 4;
+/** READABLE BOSSES 23 Dec: over the floor slabs, and plain red: the old orange glow was lost on a floor lit by fire. */
+const LIFT = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40 } as const;
 
 interface Debris {
   obj: THREE.Object3D;
@@ -43,8 +45,8 @@ export class Boss3d {
 
   constructor(scene: THREE.Object3D) {
     const flat = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.rotateX(-Math.PI / 2);
-    this.rings = new THREE.InstancedMesh(flat(new THREE.RingGeometry(0.9, 1, 40)), new THREE.MeshBasicMaterial({ color: '#e43b44', transparent: true, opacity: 0.85, depthWrite: false }), RINGS);
-    this.fills = new THREE.InstancedMesh(flat(new THREE.CircleGeometry(1, 40)), new THREE.MeshBasicMaterial({ color: '#f77622', transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending }), RINGS);
+    this.rings = new THREE.InstancedMesh(flat(new THREE.RingGeometry(0.9, 1, 40)), new THREE.MeshBasicMaterial({ color: '#ff3d3d', transparent: true, opacity: 0.95, depthWrite: false, ...LIFT }), RINGS);
+    this.fills = new THREE.InstancedMesh(flat(new THREE.CircleGeometry(1, 40)), new THREE.MeshBasicMaterial({ color: '#b80818', transparent: true, opacity: 0.6, depthWrite: false, ...LIFT }), RINGS);
     for (const im of [this.rings, this.fills]) {
       im.count = 0;
       im.frustumCulled = false;

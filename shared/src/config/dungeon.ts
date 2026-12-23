@@ -67,7 +67,7 @@ export const ENEMIES: Record<EnemyKind, EnemyStats> = {
    *  Tomb Ram: windupMs = the paw before the charge, hit = the charge, attackEveryMs = the rest after a charge, speed = its walk (the charge has its own). */
   wickling: { hp: 3, hitMin: 6, hitMax: 8, attackEveryMs: 0, speed: 70, randomMoveChance: 0, xp: 4, windupMs: 1200 },
   tomb_ram: { hp: 18, hitMin: 5, hitMax: 7, attackEveryMs: 2000, speed: 40, randomMoveChance: 0, xp: 8, windupMs: 1000 },
-  bone_king: { hp: 60, hitMin: 5, hitMax: 8, attackEveryMs: 1500, speed: 54, randomMoveChance: 0, xp: 40, windupMs: 900 },
+  bone_king: { hp: 60, hitMin: 5, hitMax: 8, attackEveryMs: 1500, speed: 54, randomMoveChance: 0, xp: 40, windupMs: 1100 },
 };
 export const TWIN_OOZE_SPLIT_COUNT = 2;
 /** The small ones come out of a dying Twin Ooze this far apart (px) and wait this long before their first wind-up (ms). */
