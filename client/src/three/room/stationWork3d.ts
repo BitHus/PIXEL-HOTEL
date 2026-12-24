@@ -1,6 +1,6 @@
 // THE WORKSTATIONS AT WORK (24 Dec; models/stations.ts makes them, room/stationWork.ts has the curves). Rest and work of every station of the room:
-//   stove   coals, the lid on / a fire, the lid off, a spoon stirs the bubbling stew / ready: the fire down, the stew open with the spoon in it, the
-//           dish on the pan (tavern/kitchenDishes3d.ts);   vat   lid shut / open over rising foam, the tap drips / ready: shut, a full mug on the lid;
+//   stove   the needle of the dial from cold to the green mark; coals, the lid on / a fire, the lid off, a spoon stirs the bubbling stew / ready: the fire down, the stew open with the spoon in it, the
+//           dish beside the pot (tavern/kitchenDishes3d.ts);   vat   lid shut / open over rising foam, the tap drips, the kettle burns and its glass runs over into the vat's / ready: shut, a full mug on the lid;
 //   chopping table   a whole cabbage / half of it and a full bowl (while it helps a cooking stove);   tap stand   the lever comes forward as you pour;
 //   pump, anvil, bread oven, chopping table   work when you tap them (room/interactive3d.ts).
 // The moving parts are live groups of the models. They are drawn here TOGETHER in one batch: one draw call for all stations, whatever moves.
@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { getStall, type MachineState } from '@pixel-hotel/shared';
 import type { Particles3d, Preset } from '../core/particles3d.ts';
 import { flames, reducedMotion, type Flame } from '../kit.ts';
-import { ANVIL_FACE, BREW_TAP, PUMP_POOL, PUMP_SPOUT, TAP, type StationPart } from '../models/stations.ts';
+import { ANVIL_FACE, BREW_TAP, DIAL_AT, PUMP_POOL, PUMP_SPOUT, TAP, type StationPart } from '../models/stations.ts';
 import { dripAt, ease, POKE_HITS, POKE_S, pumpFlow, pumpStroke, strike, swell, toward } from './stationWork.ts';
 import type { RoomView3d } from './roomView.ts';
 
@@ -215,6 +215,9 @@ export class StationWork3d {
             p.o.visible = s.k > 0.35;
             p.o.position.y = p.p.y + (still || !cooking ? 0 : Math.sin(t * 2.3 + p.order * 1.9) * 0.018);
             if (cooking && !still) p.o.rotation.set(Math.sin(t * 1.7 + p.order) * 0.16, p.r.y + t * 0.35, 0);
+          } else if (p.work === 'needle') {
+            const want = DIAL_AT[state === 'cooking' ? 'cooking' : state === 'ready' ? 'ready' : 'cold'] + (cooking && !still ? Math.sin(t * 1.3) * 0.12 : 0);
+            p.o.rotation.z = still ? want : p.o.rotation.z + (want - p.o.rotation.z) * Math.min(1, dt * 3);
           } else if (p.work === 'spoon') {
             // It stirs in a slow round, leaning over the rim; ready = it rests on the rim.
             p.o.visible = s.k > 0.6;
@@ -238,6 +241,13 @@ export class StationWork3d {
             // The heap in the middle breathes; the lumps round it swell, sink and swell again.
             const b = still ? 0.9 : p.order === 0 ? 1 + Math.sin(t * 1.5) * 0.06 : 0.62 + 0.42 * Math.sin(t * (1.1 + p.order * 0.13) + p.order * 2.1);
             p.o.scale.set(ease(s.k) * (0.8 + 0.2 * b), Math.max(0.01, ease(s.k) * b), ease(s.k) * (0.8 + 0.2 * b));
+          } else if (p.work === 'level') {
+            // The kettle (1) runs over into the vat (0).
+            const want = cooking ? (p.order ? 0.45 : 0.6) : state === 'ready' && !p.order ? 1 : 0.03;
+            p.o.scale.y = still ? want : p.o.scale.y + (want - p.o.scale.y) * Math.min(1, dt * 1.2);
+          } else if (p.work === 'flame') {
+            p.o.visible = cooking;
+            p.o.scale.y = still ? 1 : 0.85 + 0.25 * Math.sin(t * 9 + p.order * 2.4);
           } else this.drip(p, cooking && !still ? dripAt(t, 1.3, BREW_TAP[1] - 0.05) : null);
         }
         return;

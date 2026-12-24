@@ -8,16 +8,25 @@ import { rb } from './chunky.ts';
 import { Craft, type Tone } from './craft.ts';
 
 export type StationPart =
-  | 'lid' | 'chunk' | 'bubble' | 'spoon' | 'foam' | 'drop' | 'knife' | 'whole' | 'cut' | 'lever' | 'water' | 'door' | 'hammer' | 'bar';
+  | 'lid' | 'chunk' | 'bubble' | 'spoon' | 'foam' | 'drop' | 'knife' | 'whole' | 'cut' | 'lever' | 'water' | 'door' | 'hammer' | 'bar' | 'needle' | 'level' | 'flame';
 type P3 = readonly [number, number, number];
 
-/** The range: where the stew stands (steam and bubbles rise here). */
-export const POT: P3 = [0.44, 1.25, 0.04];
-/** The brewing vat: the flat crown of its copper lid carries a ready drink; the foam heap stands in the open tub. */
+/** The range: where the stew stands (steam and bubbles rise here, tavern/stir3d.ts stirs here). */
+export const POT: P3 = [0, 1.25, 0.03];
+/** The middle of the range's dial, and how its needle stands (turned about z; ready = on the green mark). */
+export const DIAL: P3 = [0, 0.645, 0.41];
+export const DIAL_AT = { cold: 2.3, cooking: 0.3, ready: -1.8 } as const;
+/** A ready dish stands on the plate left of the pot. */
+export const STOVE_DISH: P3 = [-0.66, 0.944, 0.14];
+/** The brewing vat: a ready drink stands on its flat lid; the foam heap stands in the open tub. */
 export const BREW_HEAD = 1.055;
-export const BREW_FOAM: P3 = [0, 0.96, 0];
-/** Where the vat's tap lets go of a drop, and the bowl under it. */
-export const BREW_TAP: P3 = [0.337, 0.235, 0.337];
+export const BREW_LID: P3 = [0.18, BREW_HEAD, -0.09];
+export const BREW_FOAM: P3 = [0.155, 1.09, -0.155];
+/** Where the vat's tap lets go of a drop, over the tub. */
+export const BREW_TAP: P3 = [0.311, 0.23, 0.272];
+/** The height of the level in the two sight glasses when full. */
+const GLASS = { vat: 0.34, kettle: 0.18 } as const;
+const KETTLE_GLASS = [-0.195, 0.487] as const;
 /** The pump's spout and the water it falls in. */
 export const PUMP_SPOUT: P3 = [0.2, 1.1, -0.03];
 export const PUMP_POOL = 0.86;
@@ -25,11 +34,12 @@ export const PUMP_POOL = 0.86;
 export const ANVIL_FACE: P3 = [-0.02, 0.9, 0.02];
 
 /** A moving part standing at p. `order` = its place in a row of the same parts. */
-function part(g: THREE.Object3D, work: StationPart, p: P3, make: (c: Craft) => void, o: { hidden?: boolean; rot?: P3; order?: number } = {}): void {
+function part(g: THREE.Object3D, work: StationPart, p: P3, make: (c: Craft) => void, o: { hidden?: boolean; rot?: P3; order?: number; tall?: number } = {}): void {
   const l = new THREE.Group();
   l.position.set(...p);
   if (o.rot) l.rotation.set(...o.rot);
   l.userData = { live: true, work, order: o.order ?? 0 };
+  if (o.tall) l.scale.y = o.tall; // a level in a glass
   l.visible = !o.hidden;
   const c = new Craft(0, work === 'lid' || work === 'door' || work === 'cut' ? 1 : 0);
   make(c);
@@ -41,128 +51,170 @@ function part(g: THREE.Object3D, work: StationPart, p: P3, make: (c: Craft) => v
 const lump = (c: Craft, r: number, h: number, tone: Tone, x = 0, y = 0, z = 0, sides = 7): void =>
   void c.turn([[0, 0], [r * 0.8, h * 0.08], [r, h * 0.42], [r * 0.72, h * 0.82], [0, h]], sides, tone, x, y, z, { trim: true });
 
-/** Courses of brick on the back and both sides of a block (middle x, z; size w x d) with a darker joint between them. */
-function courses(c: Craft, w: number, d: number, z: number, y0: number, rows: number, rowH: number): void {
-  const gap = 0.024;
+interface Masonry {
+  /** Its middle, and the size of the lowest and the highest course. */
+  x: number; z: number; foot: readonly [number, number]; head: readonly [number, number];
+  rows: number; rowH: number;
+  /** Bricks along the front and along a side. */
+  n: readonly [number, number];
+  /** The fire mouth in the front: half width, thickness of its ring, where the round part begins, how deep it goes in. */
+  mouth: { r: number; ring: number; y: number; deep: number };
+}
+/** A block of brick courses that steps in a little towards the top, the same work on all four sides, with a real hollow for the fire. Returns where the front of a course stands. */
+function masonry(c: Craft, o: Masonry): (row: number) => number {
+  const { x, z, rows, rowH, mouth: m } = o;
+  const gap = 0.018;
+  const at = (r: number, i: 0 | 1): number => o.foot[i] + ((o.head[i] - o.foot[i]) * r) / (rows - 1);
+  const h = rows * rowH;
+  const [w1, d1] = o.head;
+  const front = z + d1 / 2;
+  const out = m.r + m.ring;
+  // The dark joints: one block behind the hollow, three thin walls round the mouth.
+  c.board(w1 - 0.03, h, d1 - m.deep - 0.015, 'joint', x, 0, z - m.deep / 2, { edge: 0 });
+  const side = w1 / 2 - 0.019 - m.r - 0.012;
+  for (const s of [-1, 1]) c.board(side, h, m.deep, 'joint', x + s * (m.r + 0.012 + side / 2), 0, front - 0.015 - m.deep / 2, { edge: 0 });
+  c.board(m.r * 2 + 0.03, h - m.y - m.r - 0.016, m.deep - 0.004, 'joint', x, m.y + m.r + 0.012, front - 0.017 - m.deep / 2, { edge: 0 });
+  c.board(m.r * 2, m.y + m.r, 0.012, 'soot', x, 0, front - m.deep - 0.004, { edge: 0, trim: true });
+  const tone = (k: number): Tone => (k % 5 === 0 ? 'brickRedLit' : k % 4 === 2 ? 'brickDeep' : 'brickRed');
   for (let r = 0; r < rows; r++) {
-    const y = y0 + r * rowH;
-    const n = Math.round(w / 0.46);
-    for (let i = 0; i < n + (r % 2); i++) {
-      const cell = w / n;
-      const [a, b] = [Math.max(-w / 2, -w / 2 + cell * (i - (r % 2) / 2)), Math.min(w / 2, -w / 2 + cell * (i + 1 - (r % 2) / 2))];
-      c.board(b - a - gap, rowH - gap, 0.05, (i * 3 + r * 2) % 5 === 0 ? 'stone' : (i + r) % 3 ? 'brick' : 'brickPale', (a + b) / 2, y, z - d / 2, { edge: 0, trim: true });
-    }
-    for (const s of [-1, 1]) for (const k of [0, 1]) {
-      const cut = r % 2 ? 0.36 : 0.6;
-      const [a, b] = k ? [cut, 1] : [0, cut];
-      c.board(0.05, rowH - gap, d * (b - a) - gap, (k + r + (s > 0 ? 1 : 0)) % 3 ? 'brick' : 'brickPale', (s * w) / 2, y, z - d / 2 + (d * (a + b)) / 2, { edge: 0, trim: true });
-    }
+    const [w, d] = [at(r, 0), at(r, 1)];
+    const y = r * rowH + gap / 2;
+    const odd = r % 2;
+    const row = (len: number, n: number, put: (a: number, b: number, i: number) => void): void => {
+      const cell = len / n;
+      for (let i = 0; i < n + odd; i++) put(Math.max(0, cell * (i - odd / 2)), Math.min(len, cell * (i + 1 - odd / 2)), i);
+    };
+    const brick = (a: number, b: number, zz: number, i: number): void => { if (b - a > 0.05) c.board(b - a - gap, rowH - gap, 0.08, tone(i * 3 + r * 2), x + (a + b) / 2, y, zz, { edge: 0, trim: true }); };
+    row(w, o.n[0], (a, b, i) => {
+      brick(a - w / 2, b - w / 2, z - d / 2 + 0.04, i);
+      const zz = z + d / 2 - 0.04;
+      if (y + 0.02 >= m.y + m.r) return brick(a - w / 2, b - w / 2, zz, i + 1);
+      brick(a - w / 2, Math.min(b - w / 2, -out + 0.02), zz, i + 1);
+      brick(Math.max(a - w / 2, out - 0.02), b - w / 2, zz, i + 1);
+    });
+    for (const s of [-1, 1]) row(d - 0.16, o.n[1], (a, b, i) => {
+      if (b - a > 0.05) c.board(0.08, rowH - gap, b - a - gap, tone(i * 3 + r + s + 2), x + s * (w / 2 - 0.04), y, z - d / 2 + 0.08 + (a + b) / 2, { edge: 0, trim: true });
+    });
   }
+  // The ring of the mouth stands a little proud.
+  const zf = z + o.foot[1] / 2 + 0.012;
+  c.arch(m.r, out, m.deep, 'brickRedLit', x, m.y, zf, 6);
+  for (const s of [-1, 1]) c.board(m.ring, m.y, m.deep, 'brickRedLit', x + s * (m.r + m.ring / 2), 0, zf - m.deep / 2, { edge: 0, trim: true });
+  return (r) => z + at(r, 1) / 2;
 }
 
 // ---------- the cooking range ----------
 
+/** The range (sheet v3-kok): brick courses that step in, a thick cast-iron plate, a black pot in the middle and the dial in the front. The pipe at the
+ * back is not on the sheet: a brick fire needs its smoke led off, and the wall-hook rule counts the stove as a tall piece. */
 function stove(g: THREE.Group, w: number): void {
   const c = new Craft();
-  const k = w / 2;
-  c.board(w * 0.97, 0.13, 0.92, 'stone', 0, 0, 0, { edge: 0.03 });
-  c.board(w * 0.9, 0.74, 0.7, 'brick', 0, 0.12, -0.03, { edge: 0 });
-  courses(c, w * 0.9, 0.7, -0.03, 0.14, 3, 0.235);
-  // The front: stone corners, an open arch with the fire in it, an iron oven door.
-  for (const s of [-1, 1]) for (let r = 0; r < 3; r++) c.board(r % 2 ? 0.15 : 0.2, 0.215, 0.09, r % 2 ? 'stone' : 'stonePale', s * (k * 0.925 - (r % 2 ? 0.075 : 0.1)), 0.14 + r * 0.235, 0.355, { edge: 0, trim: true });
-  const x = -0.4;
-  c.board(0.62, 0.66, 0.03, 'soot', x, 0.12, 0.315, { edge: 0, trim: true });
-  for (const s of [-1, 1]) c.board(0.12, 0.72, 0.13, 'stonePale', x + s * 0.324, 0.12, 0.38, { edge: 0, trim: true });
-  c.arch(0.266, 0, 0.13, 'stonePale', x, 0.465, 0.438, 8, [0.27, 0.375]);
-  c.board(0.13, 0.17, 0.03, 'stone', x, 0.68, 0.445, { edge: 0, taper: [1.3, 1], trim: true }); // the keystone
-  c.board(0.8, 0.055, 0.17, 'stone', x, 0.12, 0.385, { edge: 0, trim: true });
-  for (const [dx, y, dz, turn] of [[-0.07, 0.215, 0.375, 0.3], [0.08, 0.215, 0.385, -0.35], [0, 0.29, 0.38, 0.06]] as const)
-    c.turn([[0, 0], [0.05, 0], [0.05, 0.36], [0, 0.36]], 5, 'chestnut', x + dx - 0.18 * Math.cos(turn), y, dz + 0.18 * Math.sin(turn) * 0.3, { rot: [0, turn * 0.3, -Math.PI / 2], trim: true });
-  const o = 0.46;
-  c.board(0.62, 0.62, 0.05, 'stone', o, 0.16, 0.34, { edge: 0, trim: true });
-  c.board(0.5, 0.5, 0.05, 'iron', o, 0.22, 0.375, { edge: 0, trim: true });
-  for (const y of [0.3, 0.55]) { c.board(0.34, 0.06, 0.03, 'ironDark', o - 0.1, y, 0.405, { edge: 0, trim: true }); c.stud([o - 0.2, y + 0.03, 0.42], [0, 0, 1], 0.024); }
-  c.tube([[o + 0.15, 0.36, 0.39], [o + 0.15, 0.37, 0.46], [o + 0.15, 0.57, 0.46], [o + 0.15, 0.58, 0.39]], 0.022, 'brass', 5);
-  c.board(w * 0.985, 0.1, 0.94, 'iron', 0, 0.84, 0, { edge: 0.026 });
-  for (const s of [-1, 1]) c.stud([s * k * 0.88, 0.89, 0.47], [0, 0, 1], 0.026);
-  // The cauldron on its ring: fat belly, thick rim, two ears; the stew stands in it.
+  const face = masonry(c, { x: 0, z: 0, foot: [w * 0.94, 0.9], head: [w * 0.85, 0.82], rows: 4, rowH: 0.2, n: [4, 2], mouth: { r: 0.25, ring: 0.09, y: 0.15, deep: 0.17 } });
+  c.board(w * 0.985, 0.14, 0.97, 'cast', 0, 0.8, 0, { edge: 0.045 });
+  for (const s of [-1, 1]) c.stud([s * w * 0.42, 0.865, 0.485], [0, 0, 1], 0.026, 'castLit');
+  // The dial is let into the bricks over the mouth: a brass ring, a white face, a green mark.
+  const [dy, dz] = [DIAL[1], face(3) - 0.02];
+  c.turn([[0, 0], [0.142, 0], [0.142, 0.05], [0.118, 0.056], [0.114, 0.04], [0, 0.04]], 12, 'brass', 0, dy, dz, { rot: [Math.PI / 2, 0, 0], trim: true, tones: [undefined, undefined, undefined, undefined, 'cream'] });
+  for (const a of [1.6, 2.0]) c.board(0.036, 0.034, 0.006, 'go', Math.sin(a) * 0.09, dy + Math.cos(a) * 0.09 - 0.017, dz + 0.041, { edge: 0, trim: true, rot: [0, 0, -a] });
+  // The pot: fat belly, thick rim, two ears; the stew stands in it.
   const [px, py, pz] = POT;
-  c.turn([[0, 0], [0.18, 0], [0.285, 0.1], [0.305, 0.2], [0.27, 0.3], [0.3, 0.317], [0.3, 0.362], [0.245, 0.362], [0.24, 0.312], [0, 0.312]], 10, 'iron', px, 0.938, pz,
-    { tones: ['iron', 'iron', 'iron', 'iron', 'ironPale', 'ironPale', 'ironPale', 'soot', 'stew'] });
-  for (const s of [-1, 1]) c.tube([[px + s * 0.28, 1.2, pz], [px + s * 0.38, 1.21, pz], [px + s * 0.38, 1.12, pz], [px + s * 0.28, 1.1, pz]], 0.026, 'ironPale', 4);
-  // A pan by the fire (a ready dish stands on this spot), a towel over the rail of the plate.
-  c.turn([[0, 0], [0.17, 0], [0.205, 0.06], [0.18, 0.06], [0.155, 0.018], [0, 0.018]], 10, 'ironDark', -0.28, 0.94, 0.15);
-  c.beam([-0.47, 0.985, 0.17], [-0.84, 1.04, 0.24], 0.055, 0.035, 'honey', { edge: 0, trim: true });
-  c.board(0.196, 0.355, 0.024, 'cream', 0.01, 0.6, 0.485, { edge: 0, trim: true });
-  c.board(0.2, 0.028, 0.12, 'cream', 0.01, 0.938, 0.418, { edge: 0, trim: true });
-  for (const y of [0.66]) c.board(0.204, 0.026, 0.03, 'oxblood', 0.01, y, 0.485, { edge: 0, trim: true });
-  // The stovepipe: a stone foot, one bent-iron pipe with two collars and a rain cap.
-  c.board(0.48, 0.17, 0.4, 'stonePale', -0.68, 0.93, -0.25, { edge: 0 });
-  c.turn([[0, 0], [0.155, 0], [0.155, 0.32], [0.195, 0.33], [0.195, 0.42], [0.155, 0.43], [0.15, 0.82], [0.12, 0.84], [0.12, 0.98], [0, 0.98]], 9, 'iron', -0.68, 1.09, -0.25,
-    { tones: [undefined, undefined, 'ironDark', 'ironDark', 'ironDark', undefined, 'ironDark', 'soot'] });
-  c.turn([[0, 0], [0.29, 0], [0.3, 0.035], [0.07, 0.2], [0.05, 0.25], [0, 0.26]], 10, 'ironDark', -0.68, 2.03, -0.25);
-  // The ash door on the back.
-  c.board(0.5, 0.36, 0.05, 'iron', -0.42, 0.2, -0.41, { edge: 0, trim: true });
-  for (const y of [0.27, 0.36, 0.45]) c.board(0.3, 0.035, 0.02, 'soot', -0.42, y, -0.436, { edge: 0, trim: true });
+  c.turn([[0, 0], [0.2, 0], [0.29, 0.08], [0.31, 0.19], [0.285, 0.3], [0.32, 0.317], [0.32, 0.362], [0.262, 0.362], [0.255, 0.312], [0, 0.312]], 10, 'cast', px, 0.938, pz,
+    { tones: ['cast', 'cast', 'cast', 'cast', 'castLit', 'castLit', 'castLit', 'soot', 'stew'] });
+  for (const s of [-1, 1]) c.tube([[px + s * 0.29, 1.21, pz - 0.09], [px + s * 0.4, 1.225, pz - 0.075], [px + s * 0.4, 1.225, pz + 0.075], [px + s * 0.29, 1.21, pz + 0.09]], 0.03, 'castLit', 5);
+  // The pipe: a flange on the plate, one iron pipe with a collar, a rain cap.
+  const [sx, sz] = [w * 0.36, -0.27];
+  c.turn([[0, 0], [0.17, 0], [0.16, 0.05], [0.115, 0.06], [0.115, 0.5], [0.145, 0.51], [0.145, 0.58], [0.112, 0.59], [0.11, 1.12], [0, 1.12]], 8, 'cast', sx, 0.935, sz, { tones: [undefined, 'castLit', 'castLit', undefined, 'castLit', 'castLit', 'castLit'] });
+  c.turn([[0, 0], [0.23, 0], [0.235, 0.03], [0.06, 0.19], [0.045, 0.235], [0, 0.24]], 8, 'cast', sx, 2.05, sz);
   c.finish(g);
   // Banked coals: they stay when the fire sleeps.
-  for (const [dx, s] of [[-0.12, 0.09], [0.02, 0.11], [0.14, 0.08]] as const) rb(g, s, 0.035, 0.06, glow('orange', 1.1), x + dx, 0.17, 0.43, 0);
-  fire(g, x, 0.2, 0.41, 0.17, 2.5, 3.2);
+  for (const [dx, s] of [[-0.12, 0.09], [0.02, 0.11], [0.14, 0.08]] as const) rb(g, s, 0.045, 0.07, glow('orange', 1.1), dx, 0.0, 0.38, 0);
+  fire(g, 0, 0.03, 0.36, 0.17, 2.5, 3.2);
+  part(g, 'needle', [0, dy, dz + 0.046], (q) => {
+    q.board(0.022, 0.108, 0.01, 'oxblood', 0, -0.02, 0, { edge: 0 });
+    q.turn([[0, 0], [0.02, 0], [0, 0.014]], 6, 'castLit', 0, 0, 0, { rot: [Math.PI / 2, 0, 0] });
+  }, { rot: [0, 0, DIAL_AT.cold] });
   // The lid: on the pot at rest, leaning on it while it cooks. Roots and bubbles ride the stew.
   part(g, 'lid', [px, 1.3, pz], (q) => {
-    q.turn([[0, 0], [0.31, 0], [0.31, 0.035], [0.24, 0.075], [0.08, 0.1], [0, 0.1]], 10, 'ironPale', 0, 0, 0, { tones: ['iron'] });
-    q.tube([[-0.075, 0.09, 0], [-0.075, 0.16, 0], [0.075, 0.16, 0], [0.075, 0.09, 0]], 0.022, 'ironDark', 5);
+    q.turn([[0, 0], [0.32, 0], [0.32, 0.035], [0.24, 0.075], [0.08, 0.1], [0, 0.1]], 10, 'cast', 0, 0, 0, { tones: ['cast', 'castLit'] });
+    q.tube([[-0.075, 0.09, 0], [-0.075, 0.16, 0], [0.075, 0.16, 0], [0.075, 0.09, 0]], 0.024, 'castLit', 5);
   });
-  for (const [i, [dx, dz, tone]] of ([[-0.1, 0.09, 'carrot'], [0.11, 0.06, 'leaf'], [0.0, -0.12, 'carrot'], [-0.14, -0.06, 'cream']] as const).entries())
-    part(g, 'chunk', [px + dx, py - 0.02, pz + dz], (q) => q.board(0.105, 0.07, 0.09, tone, 0, 0, 0, { edge: 0, taper: [0.8, 0.8], rot: [0, i * 0.9, 0] }), { hidden: true, order: i });
-  for (const [i, [dx, dz]] of ([[0.02, 0.03], [0.13, -0.08], [-0.04, 0.16]] as const).entries())
-    part(g, 'bubble', [px + dx, py - 0.005, pz + dz], (q) => lump(q, 0.075, 0.075, 'carrot', 0, 0, 0, 5), { hidden: true, order: i });
+  for (const [i, [dx, dz2, tone2]] of ([[-0.1, 0.09, 'carrot'], [0.11, 0.06, 'leaf'], [0.0, -0.12, 'carrot'], [-0.14, -0.06, 'cream']] as const).entries())
+    part(g, 'chunk', [px + dx, py - 0.02, pz + dz2], (q) => q.board(0.105, 0.07, 0.09, tone2, 0, 0, 0, { edge: 0, taper: [0.8, 0.8], rot: [0, i * 0.9, 0] }), { hidden: true, order: i });
+  for (const [i, [dx, dz2]] of ([[0.02, 0.03], [0.13, -0.08], [-0.04, 0.16]] as const).entries())
+    part(g, 'bubble', [px + dx, py - 0.005, pz + dz2], (q) => lump(q, 0.075, 0.075, 'carrot', 0, 0, 0, 5), { hidden: true, order: i });
   part(g, 'spoon', [px, py - 0.03, pz], (q) => {
     q.board(0.05, 0.46, 0.04, 'honey', 0, 0, 0, { edge: 0 });
     q.board(0.066, 0.05, 0.056, 'chestnut', 0, 0.42, 0, { edge: 0 });
   }, { hidden: true });
 }
 
-// ---------- the brewing vat ----------
+// ---------- the brewing corner ----------
 
+/** Where the vat and the kettle stand in their one cell: corner to corner, so both are seen from every side. */
+const VAT = { x: 0.155, z: -0.155, turn: 0.35 } as const;
+const KETTLE = { x: -0.255, z: 0.255 } as const;
+
+/** The brewing corner (sheet v3-kok, drawn close by in drawn/brewDraw.ts): a copper kettle on a small brick hearth, a pipe over to the oak vat with its
+ * sight glass and brass tap. */
 function vat(g: THREE.Group): void {
   const c = new Craft();
   const n = 14;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) c.board(0.17, 0.13, 0.17, 'chestnut', sx * 0.2, 0, sz * 0.2, { taper: [0.86, 0.86] });
-  c.turn([[0, 0], [0.385, 0], [0.4, 0.3], [0.385, 0.67], [0.33, 0.67], [0.32, 0.54], [0, 0.54]], n, 'honey', 0, 0.12, 0, { staves: true, tones: ['chestnut', 'honey', 'honey', 'pale', 'walnut', 'ale'] });
-  c.band(0.386, 0.13, 0.225, 0.022, n, 'petrol', 0, 0, 0, 0.392);
-  c.band(0.392, 0.665, 0.765, 0.024, n, 'petrol', 0, 0, 0, 0.387);
-  for (let i = 0; i < 5; i++) {
-    const a = ((i * 3 + 1) / n) * Math.PI * 2;
-    for (const y of [0.178, 0.715]) c.stud([Math.cos(a) * 0.405, y, Math.sin(a) * 0.405], [Math.cos(a), 0, Math.sin(a)], 0.026, 'steel');
-  }
-  // One stave was mended: a pale board with four nails.
-  c.at([-0.09, 0.45, 0.385], [0, -0.22, 0.2], 1, () => {
-    c.board(0.34, 0.15, 0.06, 'pale', 0, -0.075, 0, { edge: 0.016, streaks: 2 });
-    for (const x of [-0.13, 0.13]) for (const y of [-0.035, 0.035]) c.stud([x, y, 0.03], [0, 0, 1], 0.018, 'steel');
+  const at = (make: () => void): void => void c.at([VAT.x, 0, VAT.z], [0, VAT.turn, 0], 1, make);
+  at(() => {
+    // Two bearers keep it off the floor.
+    for (const s of [-1, 1]) c.board(0.1, 0.11, 0.5, 'chestnut', s * 0.15, 0, 0, { edge: 0 });
+    c.turn([[0, 0], [0.275, 0], [0.32, 0.27], [0.325, 0.45], [0.315, 0.64], [0.275, 0.9], [0.235, 0.9], [0.235, 0.8], [0, 0.8]], n, 'vatOak', 0, 0.1, 0, { staves: true, tones: ['vatOakDark', undefined, undefined, undefined, undefined, 'vatOakDark', 'walnut', 'ale'] });
+    c.band(0.277, 0.105, 0.175, 0.02, n, 'cast', 0, 0, 0, 0.288);
+    c.band(0.314, 0.34, 0.41, 0.02, n, 'cast', 0, 0, 0, 0.322);
+    c.band(0.32, 0.66, 0.73, 0.02, n, 'cast', 0, 0, 0, 0.314);
+    c.band(0.29, 0.905, 0.975, 0.02, n, 'cast', 0, 0, 0, 0.279);
+    // The sight glass in its iron frame, let into the staves.
+    c.board(0.125, 0.43, 0.07, 'cast', 0, 0.425, 0.318, { edge: 0.014, trim: true });
+    c.board(0.07, GLASS.vat, 0.012, 'glass', 0, 0.47, 0.35, { edge: 0, trim: true });
+    // The tap: a plate on the wood, the body, a bent spout and a cross handle.
+    c.turn([[0, 0], [0.055, 0], [0.05, 0.03], [0.03, 0.032], [0.03, 0.11], [0, 0.11]], 8, 'brass', 0, 0.305, 0.315, { rot: [Math.PI / 2, 0, 0], trim: true });
+    c.tube([[0, 0.305, 0.4], [0, 0.305, 0.435], [0, 0.285, 0.455], [0, 0.235, 0.455]], 0.026, 'brass', 7);
+    c.board(0.026, 0.07, 0.026, 'brassDark', 0, 0.32, 0.4, { edge: 0, trim: true });
+    c.board(0.12, 0.028, 0.032, 'brass', 0, 0.378, 0.4, { edge: 0.008, trim: true });
+    // A little wooden tub for the drip.
+    c.turn([[0, 0], [0.075, 0], [0.09, 0.1], [0.07, 0.1], [0.066, 0.06], [0, 0.06]], 9, 'chestnut', 0, 0, 0.44, { tones: [undefined, undefined, 'pale', 'walnut', 'ale'] });
+    c.board(0.18, 0.09, 0.05, 'cast', 0, 0.9, -0.295, { edge: 0 });
   });
-  // The hinge of the lid.
-  c.board(0.22, 0.12, 0.06, 'petrol', 0, 0.68, -0.415, { edge: 0.014 });
-  c.turn([[0, 0], [0.035, 0], [0.035, 0.24], [0, 0.24]], 6, 'steel', -0.12, 0.8, -0.415, { rot: [0, 0, -Math.PI / 2], trim: true });
-  // The copper pipe comes out high, bends down and ends in a little tap over a bowl.
-  c.at([0, 0, 0], [0, Math.PI / 4, 0], 1, () => {
-    c.turn([[0, 0], [0.07, 0], [0.06, 0.03], [0, 0.03]], 8, 'steel', 0, 0.58, 0.37, { rot: [Math.PI / 2, 0, 0], trim: true });
-    c.tube([[0, 0.58, 0.36], [0, 0.58, 0.435], [0, 0.555, 0.475], [0, 0.5, 0.48], [0, 0.32, 0.48], [0, 0.255, 0.478]], 0.036, 'copper', 7);
-    for (const y of [0.47, 0.33]) c.turn([[0, 0], [0.052, 0], [0.052, 0.04], [0, 0.04]], 7, 'brassDark', 0, y, 0.48, { trim: true });
-    c.board(0.13, 0.026, 0.04, 'steel', 0, 0.4, 0.52, { edge: 0.008, trim: true });
-    c.turn([[0, 0], [0.018, 0], [0.018, 0.05], [0, 0.05]], 5, 'steel', 0, 0.413, 0.48, { rot: [Math.PI / 2, 0, 0], trim: true });
-    c.turn([[0, 0], [0.06, 0], [0.095, 0.075], [0.08, 0.075], [0.055, 0.03], [0, 0.03]], 9, 'cream', 0, 0, 0.475, { tones: [undefined, undefined, undefined, undefined, 'ale'] });
+  // The kettle on its hearth.
+  const [kx, kz] = [KETTLE.x, KETTLE.z];
+  masonry(c, { x: kx - 0.025, z: kz + 0.01, foot: [0.41, 0.4], head: [0.39, 0.38], rows: 3, rowH: 0.095, n: [2, 2], mouth: { r: 0.09, ring: 0.04, y: 0.07, deep: 0.1 } });
+  c.turn([[0, 0], [0.13, 0], [0.205, 0.06], [0.23, 0.15], [0.212, 0.25], [0.15, 0.315], [0.168, 0.33], [0.168, 0.352], [0, 0.352]], 14, 'copper', kx, 0.28, kz, { tones: ['copper', 'copper', 'copper', 'copperLit', 'copperLit', 'copper', 'copperLit'] });
+  c.turn([[0, 0], [0.162, 0], [0.158, 0.022], [0.07, 0.06], [0, 0.066]], 14, 'copper', kx, 0.63, kz, { tones: [undefined, 'copperLit', 'copperLit'] });
+  // Ears and a grip, square to the pipe.
+  c.at([kx, 0, kz], [0, Math.PI / 4, 0], 1, () => {
+    // +x here looks along the line kettle to vat.
+    for (const s of [-1, 1]) c.tube([[0, 0.575, s * 0.165], [0, 0.6, s * 0.235], [0, 0.53, s * 0.27], [0, 0.47, s * 0.215]], 0.02, 'copperLit', 5);
+    c.tube([[-0.045, 0.685, -0.06], [-0.045, 0.75, -0.06], [-0.045, 0.75, 0.06], [-0.045, 0.685, 0.06]], 0.017, 'copperLit', 5);
+    c.turn([[0, 0], [0.05, 0], [0.046, 0.03], [0, 0.03]], 8, 'brass', 0.1, 0.66, 0, { trim: true });
+    c.tube([[0.1, 0.67, 0], [0.1, 0.8, 0], [0.13, 0.845, 0], [0.18, 0.86, 0], [0.31, 0.86, 0]], 0.031, 'copper', 6);
+    c.turn([[0, 0], [0.052, 0], [0.052, 0.03], [0, 0.03]], 8, 'brass', 0.245, 0.86, 0, { rot: [0, 0, -Math.PI / 2], trim: true });
   });
+  // Its own little sight glass between two brass caps.
+  const [tx, tz] = KETTLE_GLASS;
+  for (const y of [0.32, 0.53]) c.board(0.062, 0.03, 0.075, 'brass', tx, y, tz - 0.02, { edge: 0, trim: true });
+  c.board(0.044, GLASS.kettle + 0.02, 0.034, 'glass', tx, 0.345, tz - 0.012, { edge: 0, trim: true });
+  // Dead coals; the flames are there only while it brews. Nothing here shines of itself (owner 24 Dec: glow only for real fire and lamps).
+  for (const [dx, t] of [[-0.04, 'soot'], [0.03, 'dark']] as const) c.board(0.06, 0.03, 0.05, t, kx - 0.025 + dx, 0, 0.4, { edge: 0, trim: true });
   c.finish(g);
-  // The hammered copper lid turns on its hinge at the back; its flat crown is where a ready drink stands.
-  part(g, 'lid', [0, 0.785, -0.4], (q) => {
-    q.turn([[0, 0], [0.415, 0], [0.42, 0.045], [0.395, 0.055], [0.375, 0.12], [0.29, 0.2], [0.17, 0.236], [0, 0.236]], 12, 'copper', 0, 0, 0.4, { staves: true, tones: ['soot', 'steel', 'steel'] });
-    q.turn([[0, 0], [0.165, 0], [0.165, 0.034], [0, 0.034]], 10, 'chestnut', 0, 0.236, 0.4);
-    q.board(0.13, 0.03, 0.1, 'petrol', 0, 0.02, 0.0, { edge: 0.008 });
-  });
-  for (const [i, [x, z, r]] of ([[0, 0, 0.17], [-0.18, 0.07, 0.14], [0.17, 0.09, 0.15], [0.08, -0.18, 0.13], [-0.12, -0.15, 0.13], [0.0, 0.2, 0.13]] as const).entries())
-    part(g, 'foam', [x, 0.68, z], (q) => lump(q, r, r * (i ? 1.15 : 1.45), i % 2 ? 'cream' : 'foam', 0, 0, 0, 9), { hidden: true, order: i });
-  part(g, 'drop', BREW_TAP, (q) => lump(q, 0.028, 0.07, 'ale', 0, -0.035, 0, 5), { hidden: true });
+
+  const local = (x: number, y: number, z: number): P3 => [VAT.x + x * Math.cos(VAT.turn) + z * Math.sin(VAT.turn), y, VAT.z - x * Math.sin(VAT.turn) + z * Math.cos(VAT.turn)];
+  // The boarded oak lid turns on its hinge at the back; a ready drink stands on it, before the grip.
+  part(g, 'lid', local(0, 0.998, -0.29), (q) => {
+    q.turn([[0, 0], [0.288, 0], [0.288, 0.042], [0.27, 0.055], [0, 0.055]], n, 'vatOak', 0, 0, 0.29, { boards: 5, tones: ['walnut', 'vatOakDark', 'vatOakDark'] });
+    q.tube([[-0.085, 0.05, 0.095], [-0.085, 0.12, 0.095], [0.085, 0.12, 0.095], [0.085, 0.05, 0.095]], 0.02, 'vatOakDark', 5);
+  }, { rot: [0, VAT.turn, 0] });
+  for (const [i, [x, z, r]] of ([[0, 0, 0.13], [-0.13, 0.05, 0.1], [0.12, 0.07, 0.11], [0.06, -0.12, 0.1], [-0.08, -0.11, 0.1], [0.0, 0.14, 0.1]] as const).entries())
+    part(g, 'foam', local(x, 0.89, z), (q) => lump(q, r, r * (i ? 1.3 : 1.65), i % 2 ? 'cream' : 'foam', 0, 0, 0, 8), { hidden: true, order: i });
+  part(g, 'drop', BREW_TAP, (q) => lump(q, 0.024, 0.06, 'ale', 0, -0.03, 0, 5), { hidden: true });
+  part(g, 'level', local(0, 0.47, 0.36), (q) => q.board(0.074, GLASS.vat, 0.014, 'ale', 0, 0, 0, { edge: 0 }), { rot: [0, VAT.turn, 0], order: 0, tall: 0.65 });
+  part(g, 'level', [tx, 0.351, tz - 0.01], (q) => q.board(0.048, GLASS.kettle, 0.04, 'ale', 0, 0, 0, { edge: 0 }), { order: 1, tall: 0.65 });
+  for (const [i, dx] of [-0.035, 0.035].entries())
+    part(g, 'flame', [kx - 0.025 + dx, 0.02, 0.395], (q) => q.turn([[0, 0], [0.035, 0.03], [0.02, 0.08], [0, 0.125]], 5, i ? 'hot' : 'sun'), { hidden: true, order: i });
 }
 
 // ---------- the chopping table ----------

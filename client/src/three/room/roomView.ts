@@ -57,7 +57,8 @@ export interface WallHit {
 function disposeGeometry(o: THREE.Object3D): void {
   o.traverse((c) => {
     if (!(c instanceof THREE.Mesh)) return;
-    c.geometry.dispose();
+    if (c instanceof THREE.BatchedMesh) c.dispose(); // its own tables too (yard/yard3d.ts)
+    else c.geometry.dispose();
     const m = c.material as THREE.Material | THREE.Material[];
     for (const x of Array.isArray(m) ? m : [m]) {
       if (!x.userData.ownTexture) continue;

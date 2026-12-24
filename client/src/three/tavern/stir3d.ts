@@ -12,14 +12,15 @@ import type { Particles3d } from '../core/particles3d.ts';
 import { hex, U } from '../kit.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
+import { POT } from '../models/stations.ts';
 import { createStirPicture } from './stirPicture.ts';
 import { STIR_GREEN, stirDeg, stirPop, stirTarget } from './stirPlan.ts';
 import type { TavernStore } from './tavernStore.ts';
 import './stir3d.css';
 
 const LEARNED_KEY = 'pb_stir_learned';
-/** The mouth of the stove's pot in the model's own space (models/chunky2.ts stove). */
-const POT = new THREE.Vector3(0.45, 1.24, 0.06);
+/** The mouth of the stove's pot in the model's own space. */
+const MOUTH = new THREE.Vector3(...POT);
 const POP_MS = 1_100;
 const EDGE = 120;
 
@@ -83,7 +84,7 @@ export function setupStir3d(h: Stir3dHooks) {
 
   const potAt = (stove: number): THREE.Vector3 | null => {
     const model = h.room.model(stove);
-    return model ? model.localToWorld(pot.copy(POT)) : null;
+    return model ? model.localToWorld(pot.copy(MOUTH)) : null;
   };
   const near = (stove: number): boolean => {
     const c = h.room.centreOf(stove);
@@ -147,7 +148,7 @@ export function setupStir3d(h: Stir3dHooks) {
     if (p) h.me.c.face(Math.atan2(p.x - h.me.pos.x / U, p.z - h.me.pos.y / U));
     h.me.c.gesture('stir');
     h.room.model(stove)?.add(inPot);
-    inPot.position.copy(POT);
+    inPot.position.copy(MOUTH);
     audio3d.sfx('scoop');
   };
   button.addEventListener('pointerdown', (e) => {
