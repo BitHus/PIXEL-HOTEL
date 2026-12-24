@@ -5,6 +5,7 @@
 // Shared kit: the castle town's ground is made with it; the woodland and the land may use the same strokes. Pure drawing, no Math.random, no rules.
 import type { PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
+import { tuftPixels } from '../fx/surfaceTiles.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 
 export type G = CanvasRenderingContext2D;
@@ -81,40 +82,64 @@ export function paintGrass(g: G, cols: number, rows: number, px: number, o: { sn
   }
   const u = Math.max(1, Math.round(px / 16));
   const [dark, light, lime] = o.snow
-    ? [between('green', 'steel', 0.35), between('green', 'silver', 0.65), between('green', 'silver', 0.4)]
-    : [between('green', 'forest', 0.42), between('green', 'lime', 0.85), between('green', 'lime', 0.7)];
-  for (let i = 0; i < cols * rows * 3; i++) {
+    ? [between('green', 'steel', 0.35), between('green', 'silver', 0.5), between('green', 'silver', 0.35)]
+    : [between('green', 'forest', 0.3), between('green', 'lime', 0.72), between('green', 'lime', 0.58)];
+  // SURFACES 24 DEC: fans of blades with air between them (there were three times as many little u-shapes, which read as grit), a flower now and then.
+  for (let i = 0; i < cols * rows * 0.85; i++) {
     const [x, y] = [Math.floor(hash2(i, 4, 14) * cols * px), Math.floor(hash2(i, 5, 15) * rows * px)];
     const k = hash2(i, 6, 16);
-    if (k < 0.62) {
-      // A tuft: a dark foot and three blades, the middle one light.
-      g.fillStyle = dark;
-      g.fillRect(x - 2 * u, y - 2 * u, u, 3 * u);
-      g.fillRect(x + 2 * u, y - 3 * u, u, 4 * u);
-      g.fillRect(x - u, y, 3 * u, u);
-      g.fillStyle = k < 0.3 ? light : lime;
-      g.fillRect(x, y - 4 * u, u, 4 * u);
-    } else if (k < 0.9) {
-      g.fillStyle = k < 0.76 ? dark : lime;
-      g.fillRect(x, y, 2 * u, u);
-    } else if (!o.snow) {
+    if (k < 0.88 || o.snow) tuft(g, x, y, u, k < 0.36, dark, k < 0.5 ? light : lime);
+    else {
       g.fillStyle = hex(k < 0.94 ? 'white' : k < 0.97 ? 'butter' : 'rose');
-      g.fillRect(x, y, 2 * u, u);
+      g.fillRect(x - u, y, 3 * u, u);
       g.fillRect(x, y - u, u, 3 * u);
     }
   }
 }
 
-/** Snow drifts over grass: white blobs with a blue-grey lee side; `cover` 0..1. Draw it BEFORE the paths, so the paths stay swept. */
+/** One fan of grass blades (fx/surfaceTiles.ts), `u` canvas pixels a pixel. */
+function tuft(g: G, x: number, y: number, u: number, big: boolean, dark: string, light: string): void {
+  for (const [dx, dy, v] of tuftPixels(big)) {
+    g.fillStyle = v < 1 ? dark : light;
+    g.fillRect(x + dx * u, y + dy * u, u, u);
+  }
+}
+
+/** SNOW, a lying blanket (SURFACES 24 DEC: loose white blobs on grey read as clouds). White all over in one cool tone, broad shallow hollows, long low
+ * wind ridges (a white crest, a blue lee) and small thawed spots with a shaded lip where frosted grass shows; `cover` 0..1 = how few spots.
+ * Draw it BEFORE the paths, so the paths stay swept. */
 export function paintSnow(g: G, cols: number, rows: number, px: number, cover = 0.7): void {
-  const n = Math.round(cols * rows * 0.42 * cover);
-  for (const pass of [0, 1] as const)
-    for (let i = 0; i < n; i++) {
-      const [x, y] = [hash2(i, 21, 1) * cols * px, hash2(i, 22, 2) * rows * px];
-      const r = (0.55 + hash2(i, 23, 3) * 1.25) * px;
-      if (pass === 0) blob(g, x + px * 0.09, y + px * 0.11, r * 1.3, r * 0.86, i, between('silver', 'steel', 0.6));
-      else blob(g, x, y, r * 1.3, r * 0.86, i, between('silver', 'steel', 0.22 + hash2(i, 24, 4) * 0.16));
+  g.fillStyle = between('white', 'silver', 0.5);
+  g.fillRect(0, 0, cols * px, rows * px);
+  const area = cols * rows;
+  for (let i = 0; i < area / 16; i++) {
+    const r = (1.1 + hash2(i, 27, 3) * 1.6) * px;
+    blob(g, hash2(i, 25, 1) * cols * px, hash2(i, 26, 2) * rows * px, r * 1.7, r * 0.6, i, between('white', 'silver', 0.62));
+  }
+  const u = Math.max(1, Math.round(px / 16));
+  for (let i = 0; i < area / 8; i++) {
+    const [x0, y0] = [hash2(i, 31, 1) * cols * px, hash2(i, 32, 2) * rows * px];
+    const len = Math.round((1 + hash2(i, 33, 3) * 1.6) * (px / u));
+    const bow = (0.08 + hash2(i, 34, 4) * 0.1) * px;
+    for (let k = 0; k < len; k++) {
+      const t = k / len;
+      const [x, y] = [Math.floor((x0 + k * u) / u) * u, Math.floor((y0 + Math.sin(t * Math.PI) * -bow + Math.sin(t * 7 + i) * 0.03 * px) / u) * u];
+      const thick = Math.round(Math.sin(t * Math.PI) * 2);
+      g.fillStyle = hex('white');
+      g.fillRect(x, y, u, u);
+      if (thick === 0) continue;
+      g.fillStyle = between('white', 'silver', 1);
+      g.fillRect(x, y + u, u, thick * u);
     }
+  }
+  const spots = Math.round(area * (1 - cover) * 0.16);
+  for (let i = 0; i < spots; i++) {
+    const [x, y] = [hash2(i, 21, 1) * cols * px, hash2(i, 22, 2) * rows * px];
+    const r = (0.32 + hash2(i, 23, 3) * 0.55) * px;
+    blob(g, x, y, r * 1.3 + 2 * u, r * 0.8 + 2 * u, i, between('silver', 'steel', 0.4)); // the lip
+    blob(g, x + u, y + u, r * 1.3, r * 0.8, i, between('green', 'steel', 0.55));
+    tuft(g, Math.round(x), Math.round(y), u, i % 2 === 0, between('green', 'steel', 0.3), between('green', 'silver', 0.4));
+  }
 }
 
 /** Strokes a line with a ragged edge: round dabs along it, each a little off and of its own size. */
@@ -141,7 +166,7 @@ function dabs(g: G, line: Line, px: number, half: number, wob: number, seed: num
 export function paintPaths(g: G, paths: readonly { pts: Line; w: number }[], px: number, o: { snow?: boolean } = {}): void {
   const lines = paths.map((p) => ({ line: windingLine(p.pts), half: p.w / 2 }));
   // Under snow the earth is frosted too: nearer the snow, so the ground stays one family.
-  const earth = (a: PaletteName, b: PaletteName, t: number, alpha = 1): string => (o.snow ? mixCss(a, b, t, 'steel', 0.4, alpha) : between(a, b, t, alpha));
+  const earth = (a: PaletteName, b: PaletteName, t: number, alpha = 1): string => (o.snow ? mixCss(a, b, t, 'steel', 0.4, alpha) : mixCss(a, b, t, 'forest', 0.3, alpha)); // earth brown, not orange (24 DEC)
   const each = (extra: number, wob: number, fill: string, seed: number): void => lines.forEach((l, i) => dabs(g, l.line, px, Math.max(0.1, l.half + extra), wob, seed + i, fill));
   each(0.26, 0.1, o.snow ? between('silver', 'steel', 0.45) : between('green', 'forest', 0.5, 0.75), 1); // the dark grassy lip
   // CALM GROUND 23 DEC: the four earth tones lie close together (a worn middle, not a pale stripe).
@@ -162,17 +187,17 @@ export function paintPaths(g: G, paths: readonly { pts: Line; w: number }[], px:
         const side = (hash2(s * 17 + k, li, 42) - 0.5) * 2;
         const t = k / n;
         const [x, y] = [Math.round((a[0] + (b[0] - a[0]) * t + nx * side * l.half) * px), Math.round((a[1] + (b[1] - a[1]) * t + ny * side * l.half) * px)];
-        if (Math.abs(side) > 0.86 && h < 0.6) {
-          g.fillStyle = o.snow && h < 0.3 ? hex('white') : between('green', 'lime', h);
+        if (Math.abs(side) > 0.86 && h < (o.snow ? 0.18 : 0.6)) {
+          g.fillStyle = o.snow ? between('green', 'steel', 0.5) : between('green', 'lime', h);
           g.fillRect(x - u, y - 2 * u, u, 3 * u);
           g.fillRect(x + u, y - 3 * u, u, 4 * u);
-        } else if (h < 0.24) {
+        } else if (h < 0.1) {
           g.fillStyle = between('oak', 'walnut', 0.3, 0.45);
           g.fillRect(x, y + u, 3 * u, u);
-          g.fillStyle = h < 0.12 ? between('silver', 'tan', 0.7) : between('sand', 'tan', 0.55);
+          g.fillStyle = h < 0.05 ? between('silver', 'tan', 0.4) : between('steel', 'tan', 0.4);
           g.fillRect(x, y - u, 3 * u, 2 * u);
           g.fillRect(x + u, y - 2 * u, u, u);
-        } else if (h > 0.86) {
+        } else if (h > 0.93) {
           g.fillStyle = between('oak', 'walnut', 0.2, 0.35);
           g.fillRect(x, y, 4 * u, u);
         }
@@ -186,10 +211,12 @@ export interface CobbleTone {
   stones: readonly string[];
 }
 // CALM GROUND 23 DEC (vault 'Uiterlijk van andere games', top 8 nr 2): joints and stones close together, the plaza reads as ONE warm grey floor.
-export const COBBLE_WARM: CobbleTone = { joint: between('tan', 'slate', 0.4), stones: [between('sand', 'silver', 0.35), between('sand', 'silver', 0.5), between('tan', 'silver', 0.5), between('sand', 'tan', 0.4), between('tan', 'silver', 0.65)] };
-export const COBBLE_GREY: CobbleTone = { joint: between('slate', 'steel', 0.4), stones: [between('steel', 'silver', 0.3), between('steel', 'tan', 0.25), between('steel', 'tan', 0.4), between('steel', 'silver', 0.5)] };
+// SURFACES 24 DEC: real grey stone (the orange ones jumped out); a little warm or cool per stone.
+const grey = (t: number, warm: number): string => mixCss('steel', 'silver', t, 'tan', warm, 1);
+export const COBBLE_WARM: CobbleTone = { joint: mixCss('slate', 'steel', 0.25, 'tan', 0.35, 1), stones: [grey(0.55, 0.3), grey(0.7, 0.26), grey(0.4, 0.34), grey(0.62, 0.4), grey(0.8, 0.3)] };
+export const COBBLE_GREY: CobbleTone = { joint: mixCss('slate', 'steel', 0.1, 'tan', 0.25, 1), stones: [grey(0.2, 0.25), grey(0.1, 0.3), grey(0.3, 0.32), grey(0.4, 0.24)] };
 
-/** One rounded cobble: a shadow side, the stone, a lit top-left edge. */
+/** One rounded cobble: a shaded foot, the stone, a lit crown to the top-left. */
 export function cobble(g: G, x: number, y: number, rx: number, ry: number, a: number, fill: string): void {
   const el = (dx: number, dy: number, k: number, f: string): void => {
     g.fillStyle = f;
@@ -197,8 +224,10 @@ export function cobble(g: G, x: number, y: number, rx: number, ry: number, a: nu
     g.ellipse(x + dx, y + dy, rx * k, ry * k, a, 0, Math.PI * 2);
     g.fill();
   };
-  el(0, 0, 1, 'rgba(255,250,235,0.28)');
-  el(rx * 0.1, ry * 0.12, 0.92, fill);
+  el(0, 0, 0.97, fill);
+  el(0, 0, 0.97, 'rgba(38,43,68,0.26)');
+  el(-0.06 * rx, -0.08 * ry, 0.86, fill);
+  el(-0.18 * rx, -0.22 * ry, 0.56, 'rgba(255,255,255,0.13)');
 }
 
 /** COBBLES wherever `inside(x, y)` (cells) says so: rows of rounded stones, each off its row a bit; loose stones thin out where `edge` is small. */

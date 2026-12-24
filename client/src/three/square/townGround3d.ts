@@ -73,7 +73,7 @@ function plaza(g: G): void {
   paintRingCobbles(g, x, y, inner, R - 0.35, PX, COBBLE_WARM, 0.42, 3);
   paintRingCobbles(g, x, y, 4.75, 5.25, PX, COBBLE_GREY, 0.5, 9);
   // The rim: one ring of big stones.
-  g.fillStyle = between('tan', 'slate', 0.55);
+  g.fillStyle = COBBLE_WARM.joint;
   g.beginPath();
   g.arc(x * PX, y * PX, (R + 0.2) * PX, 0, Math.PI * 2);
   g.arc(x * PX, y * PX, (R - 0.4) * PX, 0, Math.PI * 2, true);
@@ -81,9 +81,9 @@ function plaza(g: G): void {
   const n = Math.round((Math.PI * 2 * R) / 0.72);
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2;
-    cobble(g, (x + Math.cos(a) * (R - 0.1)) * PX, (y + Math.sin(a) * (R - 0.1)) * PX, 0.33 * PX, 0.25 * PX, a + Math.PI / 2, between('silver', 'tan', 0.25 + hash2(i, 4, 4) * 0.25));
+    cobble(g, (x + Math.cos(a) * (R - 0.1)) * PX, (y + Math.sin(a) * (R - 0.1)) * PX, 0.35 * PX, 0.27 * PX, a + Math.PI / 2, between('silver', 'tan', 0.14 + hash2(i, 4, 4) * 0.16));
   }
-  g.fillStyle = between('tan', 'slate', 0.55);
+  g.fillStyle = COBBLE_WARM.joint;
   g.beginPath();
   g.arc(x * PX, y * PX, inner * PX, 0, Math.PI * 2);
   g.fill();

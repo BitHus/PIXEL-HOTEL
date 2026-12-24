@@ -52,9 +52,9 @@ vec3 dirtPath(vec3 ground, vec2 p, float d) {
   if (d > ${(PATH_HALF + 0.6).toFixed(2)}) return ground;
   float e = dirtEdge(p, d);
   float k = 1.0 - smoothstep(${(PATH_HALF - 0.05).toFixed(2)}, ${(PATH_HALF + 0.02).toFixed(2)}, e);
-  vec3 earth = mix(${v3('tan', 'gold', 0.3)} * 0.72, ${v3('sand', 'gold', 0.3)} * 0.86, smoothstep(0.62, 0.3, e));
+  vec3 earth = mix(${v3('tan', 'slate', 0.2)} * 0.72, ${v3('sand', 'steel', 0.25)} * 0.8, smoothstep(0.62, 0.3, e));
   earth *= 0.93 + 0.14 * step(0.52, gNoise(p * 2.3 + 31.0));
-  earth = mix(earth, ${v3('oak', 'walnut', 0.4)}, smoothstep(${(PATH_HALF - 0.2).toFixed(2)}, ${(PATH_HALF - 0.14).toFixed(2)}, e) * 0.55);
+  earth = mix(earth, ${v3('walnut', 'forest', 0.25)}, smoothstep(${(PATH_HALF - 0.2).toFixed(2)}, ${(PATH_HALF - 0.14).toFixed(2)}, e) * 0.55);
   // stones: at most one in every 0.55 block square, more of them along the edge
   vec2 q = p / 0.55;
   vec2 c = floor(q);

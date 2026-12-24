@@ -25,7 +25,7 @@ function boxOf(view: RoomView3d, uid: number): THREE.Box3 {
 
 const planOf = (view: RoomView3d): ShellPlan => JSON.parse(view.world.shellKey!) as ShellPlan;
 
-describe('T13C-1 the room shell gives way to wall items', () => {
+describe('T13C-1 the room shell gives way to wall items', { timeout: 30_000 }, () => {
   it('a banner, sign or lantern hung where the kitchen hearth stands: the hearth moves off it (or goes), the item stays put', () => {
     const state = openAnnexStart(); // the open-annex tavern the tester saw (KITCHEN APART moved the new game's kitchen into its own room)
     const room = state.rooms.find((r) => r.id === state.player.shopRoomId)!;

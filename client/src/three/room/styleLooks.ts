@@ -3,10 +3,11 @@
 import * as THREE from 'three';
 import { isPaletteName, type PaletteName, type RoomKind } from '@pixel-hotel/shared';
 import { registerStylePreview } from '../../render/stylePaint.ts';
+import { BODY, cobbleField, coursesField, type FieldTone, flagsField, GAP, grassField, herringboneField, paintField, panelsField, planksField, plasterField, sandField, tilesField, trueHex, turned } from '../fx/surfaceTiles.ts';
 import { hex, pixelTexture } from '../kit.ts';
 import data from './styleLooks.json';
 
-export const FLOOR_PATTERNS = ['planks', 'tiles', 'carpet', 'flagstones', 'grass', 'soil', 'pebbles', 'basket', 'checker', 'rush', 'slate', 'glaze', 'pavers', 'quarry', 'boards'] as const;
+export const FLOOR_PATTERNS = ['planks', 'tiles', 'carpet', 'flagstones', 'grass', 'soil', 'pebbles', 'basket', 'checker', 'rush', 'slate', 'glaze', 'pavers', 'quarry', 'boards', 'herringbone'] as const;
 export const WALL_PATTERNS = ['plaster', 'panels', 'brick', 'bone', 'hedge', 'reed', 'stone', 'batten', 'fieldstone', 'wainscot', 'ivy', 'copper', 'nightsky'] as const;
 
 /**
@@ -14,7 +15,11 @@ export const WALL_PATTERNS = ['plaster', 'panels', 'brick', 'bone', 'hedge', 're
  * (texture repeat 1/4 on the 2-cell floor UVs, still 32 px per cell), every plank, tile and stone with its own quiet tone, so the eye
  * finds no 2-cell rhythm. Contrast stays low (tones within about +-6%).
  */
-export const BIG_FLOORS: readonly string[] = ['basket', 'checker', 'rush', 'slate', 'glaze', 'pavers', 'quarry', 'boards'];
+export const BIG_FLOORS: readonly string[] = ['planks', 'flagstones', 'tiles', 'carpet', 'grass', 'soil', 'pebbles', 'basket', 'checker', 'rush', 'slate', 'glaze', 'pavers', 'quarry', 'boards', 'herringbone'];
+/** SURFACES 24 DEC: these walls are laid in WORLD size over 4 x 4 units (128 px), so nothing is stretched and no cell repeats its neighbour
+ * (world.ts wallUv). The others are drawn once per wall piece, foot to top. */
+export const WORLD_WALLS: readonly string[] = ['plaster', 'panels', 'brick', 'fieldstone', 'hedge', 'batten', 'ivy'];
+export const WALL_SPAN = 4;
 const BIG = 256;
 export type StyleKind = 'floor' | 'wall';
 
@@ -74,145 +79,74 @@ function tone(name: PaletteName, k: number): string {
   return `#${c.getHexString()}`;
 }
 
-/** Floor textures are 64 px = 2 x 2 cells (as in 2D); wall textures 32 px = one cell wide. */
+/** A colour between two palette names. */
+const mixHex = (a: PaletteName, b: PaletteName, t: number): string => `#${new THREE.Color(hex(a)).lerp(new THREE.Color(hex(b)), t).getHexString()}`;
+/** The colours of a painted field: the body (`k` of the way to a second colour), its joint, and what light on it leans to. */
+const toneOf = (a: PaletteName, line: PaletteName, b: PaletteName, k: number, lit: PaletteName, grey = 0): FieldTone => ({ body: trueHex(mixHex(a, b, k), grey), shade: trueHex(hex(line), grey), lit: trueHex(hex(lit), grey), gap: trueHex(mixHex(line, a, 0.12), grey) });
+/** 24 DEC (owner: not too yellow): how much of the palette's own tint a material loses. The candles and the sun bring the warmth, not the tile. */
+const GREY = { wood: 0.12, stone: 0.62, lime: 0.26, clay: 0.2, sand: 0.28, leaf: 0.12 } as const;
+
+/** SURFACES 24 DEC: planks, stones, tiles and the outdoor floors are drawn by fx/surfaceTiles.ts (whole pixels, wrap on all sides). */
 const PAINT: Record<string, (g: G, rnd: () => number, c: StyleLook['colors'], n: number) => void> = {
-  planks(g, rnd, [a, line, b], n) {
-    const tones = [tone(a, 1), tone(a, 0.93), tone(a, 1.1), tone(b, 0.97)];
-    for (let row = 0; row < n / 16; row++) {
-      g.fillStyle = tones[Math.floor(rnd() * 4)]!;
-      g.fillRect(0, row * 16, n, 16);
-      g.fillStyle = hex(line);
-      g.fillRect(0, row * 16, n, 1);
-      g.fillRect((row * 23 + 9) % n, row * 16, 1, 16);
-      g.fillStyle = 'rgba(255,200,150,0.07)';
-      for (let i = 0; i < 7; i++) g.fillRect(Math.floor(rnd() * (n - 8)), row * 16 + 2 + Math.floor(rnd() * 12), 3 + Math.floor(rnd() * 8), 1);
-    }
+  planks(g, _r, [a, line, b], n) {
+    // Old oak: wandering grain, a knot here and there, a dark seam (fx/surfaceTiles.ts).
+    paintField(g, planksField(n, n, { board: 16, min: 46, seed: 3 }), toneOf(a, line, b, 0.1, 'sand', GREY.wood));
   },
-  boards(g, rnd, [a, line, b], n) {
-    // The tavern's floor (DRAW1b 22 Dec): wide boards that read on a phone: every board its own tone, two-pixel seams, a lit edge, nails.
-    const mix = (k: number, t: number): string => `#${new THREE.Color(hex(a)).lerp(new THREE.Color(hex(b)), t).multiplyScalar(k).getHexString()}`;
-    const tones = [mix(0.82, 0), mix(1, 0.08), mix(1, 0.2), mix(1, 0.34), mix(0.92, 0.14), mix(1.05, 0.26)];
-    let last = -1;
-    for (let y = 0; y < n; y += 16) {
-      let x = Math.floor(rnd() * 60);
-      const stop = x + n;
-      while (x < stop) {
-        const w = stop - x < 130 ? stop - x : 64 + Math.floor(rnd() * 50);
-        let k = Math.floor(rnd() * tones.length);
-        if (k === last) k = (k + 1) % tones.length;
-        last = k;
-        // A board over the edge of the picture goes on at the other side, so the floor tiles.
-        for (const ox of [x, x - n]) {
-          g.fillStyle = tones[k]!;
-          g.fillRect(ox, y, w, 16);
-          g.fillStyle = 'rgba(255,205,150,0.16)';
-          g.fillRect(ox + 2, y + 2, w - 2, 1);
-          g.fillStyle = 'rgba(30,12,16,0.22)';
-          for (const [gx, gy, gw] of [[0.1, 6, 0.34], [0.5, 9, 0.4], [0.18, 12, 0.3]] as const) g.fillRect(ox + Math.round(w * gx), y + gy, Math.round(w * gw), 1);
-          g.fillStyle = hex(line);
-          g.fillRect(ox, y, w, 2);
-          g.fillRect(ox, y, 2, 16);
-          for (const nx of [4, w - 4]) for (const ny of [5, 12]) g.fillRect(ox + nx, y + ny, 1, 1);
-        }
-        x += w;
-      }
-    }
+  boards(g, _r, [a, line, b], n) {
+    // The tavern's floor: wide old boards that read on a phone: every board its own tone, two-pixel seams, grain and nails.
+    paintField(g, planksField(n, n, { board: 16, min: 54, gap: 2, seam: 0.5, nails: true, tones: [0.86, 1, 1.08, 0.93, 1.03], seed: 5 }), toneOf(a, line, b, 0.4, 'tan', GREY.wood));
   },
-  tiles(g, rnd, [a, b, grout], n) {
-    g.fillStyle = hex(grout);
-    g.fillRect(0, 0, n, n);
-    const tones = [tone(a, 1), tone(b, 1), tone(a, 0.9)];
-    for (let y = 0; y < n; y += 32) for (let x = 0; x < n; x += 32) {
-      g.fillStyle = tones[Math.floor(rnd() * 3)]!;
-      g.fillRect(x + 1, y + 1, 30, 30);
-      g.fillStyle = 'rgba(255,255,255,0.08)';
-      g.fillRect(x + 1, y + 1, 30, 2);
-    }
+  herringbone(g, _r, [a, line, b], n) {
+    // Herringbone oak: long narrow boards on the diagonal (the Grand Hotel's own floor).
+    paintField(g, herringboneField(n), toneOf(a, line, b, 0.12, 'sand', GREY.wood));
+  },
+  tiles(g, _r, [a, b, grout], n) {
+    // One tile a cell with soft corners, a lit upper edge and a tone of its own.
+    paintField(g, tilesField(n, n, 32, 2), toneOf(a, grout, b, 0.3, 'white', a === 'oak' ? GREY.clay : GREY.stone));
   },
   carpet(g, _r, [base, motif, edge], n) {
-    g.fillStyle = hex(base);
-    g.fillRect(0, 0, n, n);
-    g.fillStyle = hex(motif);
-    for (let y = 0; y < n; y += 16) for (let x = (y / 16) % 2 ? 8 : 0; x < n; x += 16) {
-      g.fillRect(x + 6, y + 4, 4, 8);
-      g.fillRect(x + 4, y + 6, 8, 4);
+    // Woven rug: stepped diamonds with a heart, on a fine weave (every row of knots a hair lighter or darker).
+    for (let y = 0; y < n; y++) {
+      g.fillStyle = tone(base, y % 4 < 2 ? 1 : 0.94);
+      g.fillRect(0, y, n, 1);
     }
-    g.fillStyle = hex(edge);
-    for (let y = 0; y < n; y += 16) for (let x = (y / 16) % 2 ? 8 : 0; x < n; x += 16) g.fillRect(x + 7, y + 7, 2, 2);
-  },
-  flagstones(g, rnd, [a, b, grout], n) {
-    g.fillStyle = hex(grout);
-    g.fillRect(0, 0, n, n);
-    const tones = [tone(a, 1), tone(b, 1.1), tone(a, 0.88)];
-    const rows = [0, 20, 44, n];
-    for (let r = 0; r < 3; r++) {
-      let x = r % 2 ? -10 : 0;
-      while (x < n) {
-        const w = 18 + Math.floor(rnd() * 14);
-        g.fillStyle = tones[Math.floor(rnd() * 3)]!;
-        g.fillRect(Math.max(0, x + 1), rows[r]! + 1, Math.min(n, x + w) - Math.max(0, x + 1) - 1, rows[r + 1]! - rows[r]! - 2);
-        x += w;
+    for (let gy = 0; gy < n; gy += 16) for (let gx = (gy / 16) % 2 ? 16 : 0; gx < n; gx += 32) {
+      for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) {
+        const d = 2 * Math.floor((Math.abs(dx) + 1) / 2) + 2 * Math.floor((Math.abs(dy) + 1) / 2);
+        if (d > 8 || (d > 2 && d < 6)) continue;
+        g.fillStyle = d <= 2 ? hex(edge) : hex(motif);
+        g.fillRect((gx + dx + n) % n, (gy + dy + n) % n, 1, 1);
       }
     }
   },
-  grass(g, rnd, [a, b, c], n) {
-    g.fillStyle = hex(a);
-    g.fillRect(0, 0, n, n);
-    for (let i = 0; i < 90; i++) {
-      g.fillStyle = hex(i % 3 ? b : c);
-      g.fillRect(Math.floor(rnd() * n), Math.floor(rnd() * n), 1, 2 + Math.floor(rnd() * 2));
+  flagstones(g, _r, [a, b, grout], n) {
+    // Worn flagstones: uneven rows, hand-cut edges, one flat chisel plane a stone.
+    paintField(g, flagsField(n, n, 21, 32, 4), toneOf(a, grout, b, 0.35, 'silver', GREY.stone));
+  },
+  grass(g, _r, [a, b, c], n) {
+    paintField(g, grassField(n, n, Math.round((n * n) / 1300), 2), { ...toneOf(a, b, c, 0.08, 'lime', GREY.leaf), accent: mixHex(a, c, 0.55) });
+  },
+  soil(g, _r, [a, b, c], n) {
+    // Raked earth: broad low ridges.
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const k = (y + Math.round(Math.sin((x / n) * Math.PI * 8 + Math.floor(y / 16)) * 1.4) + 32) % 16;
+      g.fillStyle = trueHex(k < 2 ? mixHex(a, 'oak', 0.3) : k < 9 ? mixHex(a, b, 0.06) : k < 13 ? mixHex(a, c, 0.3) : mixHex(a, c, 0.6), 0.28);
+      g.fillRect(x, y, 1, 1);
     }
   },
-  soil(g, rnd, [a, b, c], n) {
-    g.fillStyle = hex(a);
-    g.fillRect(0, 0, n, n);
-    for (let y = 4; y < n; y += 8) {
-      g.fillStyle = tone(c, 1);
-      g.fillRect(0, y, n, 1);
-      g.fillStyle = tone(b, 0.8);
-      g.fillRect(0, y + 1, n, 1);
-    }
-    g.fillStyle = hex(b);
-    for (let i = 0; i < 12; i++) g.fillRect(Math.floor(rnd() * n), Math.floor(rnd() * n), 2, 1);
+  pebbles(g, _r, [a, b, c], n) {
+    // Lake sand with wind ripples and a few round pebbles.
+    paintField(g, sandField(n, n, 3, Math.round((n * n) / 1500)), { ...toneOf(a, c, 'cream', 0.25, 'white', GREY.sand), accent: trueHex(mixHex(b, c, 0.35), GREY.stone) });
   },
-  pebbles(g, rnd, [a, b, c], n) {
-    g.fillStyle = hex(a);
-    g.fillRect(0, 0, n, n);
-    for (let i = 0; i < 16; i++) {
-      g.fillStyle = hex(i % 2 ? b : c);
-      g.fillRect(Math.floor(rnd() * (n - 6)), Math.floor(rnd() * (n - 4)), 4 + Math.floor(rnd() * 3), 3);
-    }
-  },
-  plaster(g, rnd, [a, b], n) {
-    g.fillStyle = hex(a);
-    g.fillRect(0, 0, n, n);
-    g.fillStyle = tone(b, 0.95);
-    for (let i = 0; i < 5; i++) g.fillRect(Math.floor(rnd() * (n - 2)), Math.floor(rnd() * n), 2, 1);
+  plaster(g, _r, [a, b], n) {
+    paintField(g, plasterField(n, n, 4, 0.12), toneOf(a, b, a, 0, 'white', GREY.lime));
   },
   panels(g, _r, [a, b, line], n) {
-    g.fillStyle = hex(a);
-    g.fillRect(0, 0, n, n);
-    for (let x = 0; x < n; x += 16) {
-      g.fillStyle = hex(line);
-      g.fillRect(x, 0, 1, n);
-      g.fillStyle = tone(a, 1.18);
-      g.fillRect(x + 1, 0, 1, n);
-    }
-    g.fillStyle = hex(b);
-    g.fillRect(0, 12, n, 2);
+    // Painted or oiled boards with a groove and worn streaks, a thin rail once a wall height.
+    paintField(g, panelsField(n, n, 16, 3), toneOf(a, line, b, 0.08, b, GREY.wood));
   },
-  brick(g, rnd, [a, b, mortar], n) {
-    g.fillStyle = tone(mortar, 0.8);
-    g.fillRect(0, 0, n, n);
-    for (let r = 0; r < n / 8; r++) {
-      const off = r % 2 ? 8 : 0;
-      for (let x = -16; x < n; x += 16) {
-        g.fillStyle = rnd() < 0.25 ? hex(b) : tone(a, 0.88 + rnd() * 0.2);
-        const x0 = Math.max(0, x + off);
-        const x1 = Math.min(n, x + off + 15);
-        if (x1 > x0) g.fillRect(x0, r * 8, x1 - x0, 7);
-      }
-    }
+  brick(g, _r, [a, b, mortar], n) {
+    paintField(g, coursesField(n, n, 16, 8, { seed: 3, tones: [0.84, 1, 1.08, 0.93, 1.02], gapV: 0.8 }), { ...toneOf(a, 'walnut', b, 0.12, b, GREY.clay), gap: mixHex(mortar, a, 0.4) });
   },
   bone(g, rnd, [a, b, c], n) {
     g.fillStyle = hex(c);
@@ -228,13 +162,9 @@ const PAINT: Record<string, (g: G, rnd: () => number, c: StyleLook['colors'], n:
     g.fillStyle = hex(b);
     g.fillRect(0, n - 2, n, 2);
   },
-  hedge(g, rnd, [a, b, c], n) {
-    g.fillStyle = hex(a);
-    g.fillRect(0, 0, n, n);
-    for (let i = 0; i < 40; i++) {
-      g.fillStyle = hex(i % 4 ? b : c);
-      g.fillRect(Math.floor(rnd() * n), Math.floor(rnd() * n), 3, 2);
-    }
+  hedge(g, _r, [a, b, c], n) {
+    // Clipped box: round leaf clumps with a lit crown.
+    paintField(g, cobbleField(n, n, n / 8, n / 8, 6, [0.92, 1, 1.12, 1], 0.6, 0.53), { body: mixHex(a, b, 0.45), shade: hex('forest'), lit: mixHex(b, c, 0.7), gap: tone(a, 0.86) });
   },
   reed(g, _r, [a, b, c], n) {
     g.fillStyle = hex(c);
@@ -258,32 +188,21 @@ const PAINT: Record<string, (g: G, rnd: () => number, c: StyleLook['colors'], n:
     }
   },
   // ---- MI-4 floors (BIG_FLOORS: one 256 px texture over 8 x 8 cells, quiet tones) ----
-  basket(g, rnd, [a, line, b], n) {
-    // Basket-weave oak: every cell three planks, the direction turning cell by cell; each plank its own soft tone.
-    const tones = [tone(a, 1), tone(a, 0.96), tone(a, 1.04), tone(b, 1.0), tone(a, 0.98)];
+  basket(g, _r, [a, line, b], n) {
+    // Basket-weave oak: every cell three boards with grain, the direction turning cell by cell.
+    const f = planksField(n, n, { board: 32, min: n, seed: 9 });
     for (let cy = 0; cy < n; cy += 32) for (let cx = 0; cx < n; cx += 32) {
       const across = ((cx + cy) / 32) % 2 === 0;
-      for (let k = 0; k < 3; k++) {
-        g.fillStyle = tones[Math.floor(rnd() * tones.length)]!;
-        const o = k * 11;
-        const s = k === 2 ? 10 : 11;
-        if (across) g.fillRect(cx, cy + o, 32, s);
-        else g.fillRect(cx + o, cy, s, 32);
-        g.fillStyle = 'rgba(255,220,170,0.06)';
-        if (across) g.fillRect(cx + 2 + Math.floor(rnd() * 20), cy + o + 3 + Math.floor(rnd() * 5), 4 + Math.floor(rnd() * 6), 1);
-        else g.fillRect(cx + o + 3 + Math.floor(rnd() * 5), cy + 2 + Math.floor(rnd() * 20), 1, 4 + Math.floor(rnd() * 6));
+      const p = planksField(32, 33, { board: 11, min: 32, seed: cx * 3 + cy * 7 + 1, tones: [0.94, 1, 1.05, 0.98] });
+      const q = across ? p : turned(p);
+      for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+        const edge = x === 0 || y === 0;
+        const i = y * q.w + x;
+        f.v[(cy + y) * n + cx + x] = q.v[i]!;
+        f.part[(cy + y) * n + cx + x] = edge ? GAP : (across ? x : y) < 2 && q.part[i] === GAP && !((across ? y : x) % 11 === 10) ? BODY : q.part[i]!;
       }
-      g.globalAlpha = 0.35;
-      g.fillStyle = hex(line);
-      for (const k of [11, 22]) {
-        if (across) g.fillRect(cx, cy + k, 32, 1);
-        else g.fillRect(cx + k, cy, 1, 32);
-      }
-      g.globalAlpha = 0.55;
-      g.fillRect(cx, cy, 32, 1);
-      g.fillRect(cx, cy, 1, 32);
-      g.globalAlpha = 1;
     }
+    paintField(g, f, toneOf(a, line, b, 0.12, 'sand', GREY.wood));
   },
   checker(g, rnd, [a, b, grout], n) {
     // Checker tiles: two soft stone tones, each tile a touch lighter or darker, a hairline grout and a rare worn corner.
@@ -291,7 +210,7 @@ const PAINT: Record<string, (g: G, rnd: () => number, c: StyleLook['colors'], n:
     g.fillRect(0, 0, n, n);
     for (let y = 0; y < n; y += 32) for (let x = 0; x < n; x += 32) {
       const base = ((x + y) / 32) % 2 ? b : a;
-      g.fillStyle = tone(base, 0.97 + rnd() * 0.05);
+      g.fillStyle = trueHex(tone(base, 0.97 + rnd() * 0.05), 0.4);
       g.fillRect(x + 1, y + 1, 31, 31);
       g.fillStyle = 'rgba(255,255,255,0.05)';
       g.fillRect(x + 1, y + 1, 31, 1);
@@ -304,7 +223,7 @@ const PAINT: Record<string, (g: G, rnd: () => number, c: StyleLook['colors'], n:
   rush(g, rnd, [a, _b, seam], n) {
     // Rush matting: long woven strips (32 px wide), a fine plait of short stitches, each strip its own straw tone, a soft seam between.
     for (let sx = 0; sx < n; sx += 32) {
-      const base = tone(a, 0.95 + rnd() * 0.08);
+      const base = trueHex(tone(a, 0.95 + rnd() * 0.08), GREY.sand);
       g.fillStyle = base;
       g.fillRect(sx, 0, 32, n);
       for (let y = 0; y < n; y += 4) {
@@ -320,26 +239,9 @@ const PAINT: Record<string, (g: G, rnd: () => number, c: StyleLook['colors'], n:
       g.globalAlpha = 1;
     }
   },
-  slate(g, rnd, [a, b, grout], n) {
-    // Slate flags: big irregular slabs in rows of different heights, each slab its own dark tone; no two rows line up.
-    g.fillStyle = hex(grout);
-    g.fillRect(0, 0, n, n);
-    let y = 0;
-    while (y < n) {
-      const h = Math.min(n - y, 26 + Math.floor(rnd() * 18));
-      let x = -Math.floor(rnd() * 30);
-      while (x < n) {
-        const w = 30 + Math.floor(rnd() * 34);
-        g.fillStyle = tone(rnd() < 0.5 ? a : b, 0.95 + rnd() * 0.1);
-        const x0 = Math.max(0, x + 1);
-        const x1 = Math.min(n, x + w);
-        if (x1 > x0) g.fillRect(x0, y + 1, x1 - x0, h - 1);
-        g.fillStyle = 'rgba(255,255,255,0.04)';
-        if (x1 > x0 + 6) g.fillRect(x0 + 2 + Math.floor(rnd() * Math.max(1, x1 - x0 - 6)), y + 3 + Math.floor(rnd() * Math.max(1, h - 6)), 5, 1);
-        x += w;
-      }
-      y += h;
-    }
+  slate(g, _r, [a, b, grout], n) {
+    // Slate flags: big slabs in uneven rows, one split plane each.
+    paintField(g, flagsField(n, n, 32, 51, 8, [0.92, 1, 1.05, 0.96], 0.5, 0.05), toneOf(a, grout, b, 0.45, 'steel', GREY.stone));
   },
   glaze(g, rnd, [a, b, grout], n) {
     // Blue-glaze tiles: 32 px tiles of one glaze that pooled a little lighter or deeper on each, a soft shine in one corner, cream grout.
@@ -383,64 +285,49 @@ const PAINT: Record<string, (g: G, rnd: () => number, c: StyleLook['colors'], n:
   quarry(g, rnd, [a, b, grout], n) {
     // KITCHEN K1 (22 Dec): fired clay floor tiles laid on the diagonal (22 px a side), close warm tones, a soft joint: the floor stays
     // calmer and darker than the stove and the serving hatch that stand on it.
-    g.fillStyle = tone(grout, 0.9);
+    g.fillStyle = trueHex(tone(grout, 0.62), 0.3);
     g.fillRect(0, 0, n, n);
     for (let gy = 0; gy < n; gy += 16) for (let gx = (gy / 16) % 2 ? 16 : 0; gx < n; gx += 32) {
-      g.fillStyle = rnd() < 0.3 ? tone(b, 0.8 + rnd() * 0.06) : tone(a, 0.66 + rnd() * 0.1);
+      const body = trueHex(rnd() < 0.3 ? tone(b, 0.8 + rnd() * 0.06) : tone(a, 0.66 + rnd() * 0.1), 0.3);
+      const edge = [trueHex(mixHex(a, 'cream', 0.28), 0.3), trueHex(mixHex(b, 'walnut', 0.55), 0.3)];
       for (let dy = -14; dy <= 14; dy++) {
         const half = 14 - Math.abs(dy);
         // Tiles on the edge wrap round, so the texture repeats without a seam.
-        for (const ox of [0, n]) for (const oy of [0, n]) g.fillRect(gx - half + ox, gy + dy + oy, half * 2 + 1, 1);
+        for (const ox of [0, n]) for (const oy of [0, n]) {
+          g.fillStyle = body;
+          g.fillRect(gx - half + ox, gy + dy + oy, half * 2 + 1, 1);
+          // The upper edges catch the light, the lower ones lie in the shade.
+          g.globalAlpha = 0.5;
+          g.fillStyle = edge[dy < 0 ? 0 : 1]!;
+          g.fillRect(gx - half + ox, gy + dy + oy, 1, 1);
+          g.fillRect(gx + half + ox, gy + dy + oy, 1, 1);
+          g.globalAlpha = 1;
+        }
       }
     }
   },
   // ---- MI-4 walls (32 px per cell, low contrast) ----
-  batten(g, rnd, [a, b, line], n) {
-    // Plank and batten: upright boards with a narrow cover strip over every joint, the strip lit on its left.
+  batten(g, _r, [a, b, line], n) {
+    // Plank and batten: upright boards with grain, a narrow lit cover strip over every joint.
+    paintField(g, panelsField(n, n, 16, 7), toneOf(a, line, b, 0.05, b, GREY.wood));
     for (let x = 0; x < n; x += 16) {
-      g.fillStyle = tone(a, 0.96 + rnd() * 0.08);
-      g.fillRect(x, 0, 16, n);
-    }
-    for (let x = 0; x < n; x += 16) {
-      g.fillStyle = tone(b, 1.05);
+      g.fillStyle = mixHex(a, b, 0.8);
       g.fillRect(x, 0, 3, n);
-      g.fillStyle = 'rgba(255,230,180,0.14)';
+      g.fillStyle = mixHex(b, 'cream', 0.25);
       g.fillRect(x, 0, 1, n);
-      g.globalAlpha = 0.5;
-      g.fillStyle = hex(line);
+      g.fillStyle = mixHex(a, line, 0.6);
       g.fillRect(x + 3, 0, 1, n);
-      g.globalAlpha = 1;
     }
   },
-  fieldstone(g, rnd, [a, b, mortar], n) {
-    // Fieldstone: rough rounded stones of mixed size, soft mortar between, one warm stone now and then.
-    g.fillStyle = hex(mortar);
-    g.fillRect(0, 0, n, n);
-    let y = 0;
-    while (y < n) {
-      const h = 7 + Math.floor(rnd() * 4);
-      let x = -Math.floor(rnd() * 6);
-      while (x < n) {
-        const w = 8 + Math.floor(rnd() * 8);
-        g.fillStyle = tone(rnd() < 0.85 ? a : b, 0.86 + rnd() * 0.12);
-        const x0 = Math.max(0, x + 1);
-        const x1 = Math.min(n, x + w);
-        if (x1 > x0 + 1) {
-          g.fillRect(x0 + 1, y + 1, x1 - x0 - 2, h - 1);
-          g.fillRect(x0, y + 2, x1 - x0, h - 3);
-          g.fillStyle = 'rgba(255,255,255,0.07)';
-          g.fillRect(x0 + 1, y + 1, Math.max(1, x1 - x0 - 3), 1);
-        }
-        x += w;
-      }
-      y += h;
-    }
+  fieldstone(g, _r, [a, b, mortar], n) {
+    // Fieldstone: rough stones of mixed size with a chisel plane, soft mortar between.
+    paintField(g, flagsField(n, n, 11, 16, 6, [0.88, 1, 1.06, 0.94], 0.5, 0.06), toneOf(a, mortar, b, 0.35, 'white', GREY.stone));
   },
   wainscot(g, rnd, [paint, plaster, rail], n) {
     // Green wainscot: plaster above, a painted panelled lower part below an oak rail.
-    g.fillStyle = hex(plaster);
+    g.fillStyle = trueHex(hex(plaster), GREY.lime);
     g.fillRect(0, 0, n, n);
-    g.fillStyle = tone(plaster, 0.95);
+    g.fillStyle = trueHex(tone(plaster, 0.95), GREY.lime);
     for (let i = 0; i < 4; i++) g.fillRect(Math.floor(rnd() * (n - 2)), Math.floor(rnd() * 14), 2, 1);
     g.fillStyle = hex(paint);
     g.fillRect(0, 17, n, n - 17);
@@ -457,20 +344,10 @@ const PAINT: Record<string, (g: G, rnd: () => number, c: StyleLook['colors'], n:
   },
   ivy(g, rnd, [a, mortar, leaf], n) {
     // Ivy brick: warm brick with a few climbing tendrils from the top (most of the wall stays brick).
-    g.fillStyle = tone(mortar, 0.8);
-    g.fillRect(0, 0, n, n);
-    for (let r = 0; r < n / 8; r++) {
-      const off = r % 2 ? 8 : 0;
-      for (let x = -16; x < n; x += 16) {
-        g.fillStyle = tone(a, 0.9 + rnd() * 0.14);
-        const x0 = Math.max(0, x + off);
-        const x1 = Math.min(n, x + off + 15);
-        if (x1 > x0) g.fillRect(x0, r * 8, x1 - x0, 7);
-      }
-    }
-    for (const sx of [6, 22]) {
+    PAINT.brick!(g, rnd, [a, 'clay', mortar], n);
+    for (let sx = 6; sx < n; sx += 20) {
       let x = sx;
-      const len = 10 + Math.floor(rnd() * 14);
+      const len = 14 + Math.floor(rnd() * 26);
       for (let y = 0; y < len; y++) {
         x += rnd() < 0.3 ? (rnd() < 0.5 ? -1 : 1) : 0;
         g.fillStyle = tone(leaf, 0.7);
@@ -530,12 +407,13 @@ export function styleMaterial(kind: StyleKind, look: StyleLook): THREE.MeshStand
   let m = mats.get(key);
   if (!m) {
     const big = kind === 'floor' && BIG_FLOORS.includes(look.pattern);
-    const n = big ? BIG : kind === 'floor' ? 64 : 32;
+    const n = big ? BIG : kind === 'floor' ? 64 : WORLD_WALLS.includes(look.pattern) ? WALL_SPAN * 32 : 32;
     const paint = PAINT[look.pattern] ?? PAINT.plaster!;
     const tex = pixelTexture(n, (g, rnd) => paint(g, rnd, look.colors, n));
     // MI-4: a big floor texture spans 8 x 8 cells (the floor UVs give 2 cells per texture), still 32 px per cell.
     if (big) tex.repeat.set(64 / BIG, 64 / BIG);
     m = new THREE.MeshStandardMaterial({ map: tex, roughness: look.pattern === 'copper' ? 0.45 : look.pattern === 'glaze' ? 0.55 : 0.9, metalness: look.pattern === 'copper' ? 0.35 : 0 });
+    m.userData.worldWall = kind === 'wall' && WORLD_WALLS.includes(look.pattern);
     if (look.pattern === 'nightsky') {
       // The stars glow (ultra rare looks rare): a glow map with only the star pixels.
       m.emissiveMap = pixelTexture(n, (g) => {
@@ -557,7 +435,7 @@ export function lookPreviewUrl(kind: StyleKind, id: string): string | null {
   const paint = PAINT[look.pattern];
   if (!paint || typeof document === 'undefined') return null;
   const big = kind === 'floor' && BIG_FLOORS.includes(look.pattern);
-  const n = big ? BIG : kind === 'floor' ? 64 : 32;
+  const n = big ? BIG : kind === 'floor' ? 64 : WORLD_WALLS.includes(look.pattern) ? WALL_SPAN * 32 : 32;
   const src = document.createElement('canvas');
   src.width = src.height = n;
   let seed = 7;

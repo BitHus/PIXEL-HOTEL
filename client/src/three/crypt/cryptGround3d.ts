@@ -4,6 +4,7 @@
 // fade goes on the dim rock silhouettes (cryptMap3d ghost walls). It shows nothing of the layout: the ground is the same everywhere.
 // Draws only.
 import * as THREE from 'three';
+import { flagsField, paintField } from '../fx/surfaceTiles.ts';
 import { pixelTexture } from '../kit.ts';
 
 /** The ground sits just under the floor tiles (they run from -0.06 to 0): explored floor keeps a thin step over it. */
@@ -58,43 +59,9 @@ export function fadeToFog(mat: THREE.Material, u: FadeUniforms): void {
   mat.customProgramCacheKey = () => 'rt1-fade';
 }
 
-/** Rough crypt ground: dark warm rock set with loose rubble and a few bone-pale chips, light from the top-left (seamless 32 px tile). */
+/** Rough crypt ground: big sunken slabs in two close dark tones, one tile over 2 x 2 units (24 DEC: the loose rubble and pale chips flickered). */
 function rubbleTexture(): THREE.CanvasTexture {
-  return pixelTexture(32, (g, rnd) => {
-    g.fillStyle = '#211e28';
-    g.fillRect(0, 0, 32, 32);
-    // Broad worn patches (two slate values) so the tile never reads as one flat sheet.
-    g.fillStyle = '#26222d';
-    for (let i = 0; i < 10; i++) g.fillRect(Math.floor(rnd() * 32), Math.floor(rnd() * 32), 3 + Math.floor(rnd() * 5), 2 + Math.floor(rnd() * 3));
-    // Rubble stones: a body, a lit top-left edge, a dark bottom-right edge (wrapping at the tile edge keeps it seamless).
-    const px = (x: number, y: number, w: number, h: number, c: string): void => {
-      g.fillStyle = c;
-      for (const ox of [0, -32]) for (const oy of [0, -32]) g.fillRect(x + ox, y + oy, w, h);
-    };
-    for (let i = 0; i < 9; i++) {
-      const x = Math.floor(rnd() * 32);
-      const y = Math.floor(rnd() * 32);
-      const w = 2 + Math.floor(rnd() * 3);
-      const h = 2 + Math.floor(rnd() * 2);
-      px(x, y + h, w + 1, 1, '#121016');
-      px(x + w, y, 1, h + 1, '#121016');
-      px(x, y, w, h, rnd() < 0.5 ? '#37313f' : '#302b38');
-      px(x, y, w, 1, '#4a4352');
-      px(x, y, 1, h, '#4a4352');
-    }
-    // Pale chips (old bone and mortar) and dark cracks.
-    for (let i = 0; i < 5; i++) px(Math.floor(rnd() * 32), Math.floor(rnd() * 32), 1, 1, '#6b6370');
-    g.fillStyle = '#131118';
-    for (let i = 0; i < 6; i++) {
-      let x = Math.floor(rnd() * 32);
-      let y = Math.floor(rnd() * 32);
-      for (let s = 0; s < 4; s++) {
-        g.fillRect(x, y, 1, 1);
-        x = (x + (rnd() < 0.5 ? 1 : 0)) % 32;
-        y = (y + 1) % 32;
-      }
-    }
-  });
+  return pixelTexture(64, (g) => paintField(g, flagsField(64, 64, 21, 32, 14, [0.94, 1, 1.05, 0.98], 0.6, 0.05), { body: '#26222d', shade: '#17141c', lit: '#48414f', gap: '#1b1821' }));
 }
 
 export class CryptGround3d {
@@ -110,12 +77,12 @@ export class CryptGround3d {
     parent.add(this.mesh);
   }
 
-  /** A new floor: the ground covers the map plus GROUND_PAD on each side, one texture tile per block. */
+  /** A new floor: the ground covers the map plus GROUND_PAD on each side, one texture tile per 2 x 2 blocks. */
   setFloor(cols: number, rows: number): void {
     const w = cols + GROUND_PAD * 2;
     const d = rows + GROUND_PAD * 2;
     this.mesh.scale.set(w, 1, d);
     this.mesh.position.set(cols / 2, GROUND_Y, rows / 2);
-    this.tex.repeat.set(w, d);
+    this.tex.repeat.set(w / 2, d / 2);
   }
 }

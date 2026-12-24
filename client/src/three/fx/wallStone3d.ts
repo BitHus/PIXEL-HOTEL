@@ -8,6 +8,7 @@
 // Draws only, no rules.
 import * as THREE from 'three';
 import { pixelTexture } from '../kit.ts';
+import { paintField, plasterField } from './surfaceTiles.ts';
 
 /** Patches a wall SIDE material: its map v follows the instance's y scale (world units), so stone never stretches or squashes. */
 export function worldScaleSides(mat: THREE.Material, key: string): void {
@@ -67,15 +68,11 @@ export function cryptStoneFace(): THREE.CanvasTexture {
 
 /** Crypt wall cap: seamless rough flagstones seen from above (no cell rim), darker than the faces, matte, never a glowing tile. */
 export function cryptCapTexture(): THREE.CanvasTexture {
-  return pixelTexture(32, (g, rnd) => {
+  return pixelTexture(32, (g) => {
     // CAVES LOOK 22 DEC (R21-LOOK-W9): warm dark rock, a step darker than the lit faces (MOBS + WORLD 22 DEC: the pale blue caps were the brightest thing in the crypt); two short worn joints instead of a full cross of
     // seams with a lit lip (that cross repeated per cell and drew a grid over every wall run).
-    g.fillStyle = '#4a4550';
-    g.fillRect(0, 0, 32, 32);
-    g.fillStyle = '#444049';
-    for (let i = 0; i < 22; i++) g.fillRect(Math.floor(rnd() * 32), Math.floor(rnd() * 32), 2 + Math.floor(rnd() * 3), 1 + Math.floor(rnd() * 2));
-    g.fillStyle = '#534d59';
-    for (let i = 0; i < 12; i++) g.fillRect(Math.floor(rnd() * 32), Math.floor(rnd() * 32), 2, 1);
+    // 24 DEC: two flat worn patches for the forty little dashes.
+    paintField(g, plasterField(32, 32, 9, 0.09), { body: '#4a4550', shade: '#37333d', lit: '#6a6370', gap: '#37333d' });
     g.fillStyle = '#37333d';
     g.fillRect(3, 14, 12, 1);
     g.fillRect(21, 4, 1, 9);
