@@ -253,6 +253,8 @@ interface Piece {
   layer: Layer;
   geo: THREE.BufferGeometry;
   opts: PartOpts;
+  /** The tone's name ('' = a mix, or part of an eye). */
+  tone: string;
   /** The way of the wood in the joint's space. */
   grain?: THREE.Vector3;
 }
@@ -274,6 +276,11 @@ export interface Mats {
 /** Finished meshes per look and joint. Disposing one only frees the card's copy: it is sent again when the look comes back. */
 const finishedMeshes = new Map<string, Map<string, THREE.BufferGeometry>>();
 
+/** What a tone is made of on a mob (finish.byTone). Bone = the soft wax pattern; cloth, eyes and jelly stay plain. */
+const STUFF: Readonly<Record<string, FinishMat>> = {
+  cream: 'stone', sand: 'stone', tan: 'stone', slate: 'stone', steel: 'iron', silver: 'iron', dusk: 'iron', gold: 'brass', amber: 'brass', oak: 'wood', walnut: 'wood', rust: 'iron',
+};
+
 export class MobKit {
   readonly root = new THREE.Group();
   /** Everything of the body hangs under `pose` (hurt and death move it as a whole). */
@@ -284,7 +291,7 @@ export class MobKit {
   /** MOBS 22 DEC: baked form shading (undersides and feet of parts darker, tops lighter) and two-colour ramps (PartOpts.to). */
   grade = false;
   /** The shared last step (models/finish.ts): grain, worn edges, crevice shadow, dirt. Set it before the first part; bake() runs it. */
-  finish: (FinishOpts & { /** A name for this exact look: the finished meshes are kept, so the next one of its kind costs nothing. */ key?: string }) | null = null;
+  finish: (FinishOpts & { /** A name for this exact look: the finished meshes are kept, so the next one of its kind costs nothing. */ key?: string; /** Parts without a `mat` get one by their tone (STUFF), and the net is not cut finer: for the everyday mobs with a small budget. */ byTone?: boolean }) | null = null;
   private readonly pieces: Piece[] = [];
   private readonly joints: THREE.Object3D[] = [];
 
@@ -340,7 +347,7 @@ export class MobKit {
     const lids = new Float32Array(n * 2);
     if (lid !== undefined) for (let i = 0; i < n; i++) lids.set([lid, 1], i * 2);
     flat.setAttribute('aLid', new THREE.BufferAttribute(lids, 2));
-    this.pieces.push({ joint, layer, geo: flat, opts: o, grain: o.grain && new THREE.Vector3(+(o.grain === 'x'), +(o.grain === 'y'), +(o.grain === 'z')).applyQuaternion(q) });
+    this.pieces.push({ joint, layer, geo: flat, opts: o, tone: typeof color === 'string' && lid === undefined ? color : '', grain: o.grain && new THREE.Vector3(+(o.grain === 'x'), +(o.grain === 'y'), +(o.grain === 'z')).applyQuaternion(q) });
   }
 
   private outlined(o: PartOpts, size: number): boolean {
@@ -468,7 +475,7 @@ export class MobKit {
     if (this.grade) for (let i = 0; i < col.length; i++) col[i]! *= 0.88 + 0.18 * nr.getY(Math.floor(i / 3));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.setAttribute('aLid', new THREE.BufferAttribute(new Float32Array(nr.count * 2), 2));
-    this.pieces.push({ joint: j, layer: 'lit', geo, opts: o, grain: o.grain && new THREE.Vector3(+(o.grain === 'x'), +(o.grain === 'y'), +(o.grain === 'z')) });
+    this.pieces.push({ joint: j, layer: 'lit', geo, opts: o, tone: '', grain: o.grain && new THREE.Vector3(+(o.grain === 'x'), +(o.grain === 'y'), +(o.grain === 'z')) });
   }
 
   /** A flat disc on the floor (soft shadows of fliers, holes). */
@@ -501,8 +508,10 @@ export class MobKit {
     const fresh = new Map<string, THREE.BufferGeometry>();
     if (this.finish) this.glow.finished = true;
     if (this.finish && !kept) {
+      const { byTone } = this.finish;
+      if (byTone) this.finish.budget = 0;
       this.root.updateMatrixWorld(true);
-      finishParts(this.pieces.filter((p) => p.layer === 'lit').map((p) => ({ geo: p.geo, mat: p.opts.mat ?? 'plain', place: p.joint.matrixWorld, grain: p.grain && [p.grain.x, p.grain.y, p.grain.z], coat: p.opts.coat })), this.finish);
+      finishParts(this.pieces.filter((p) => p.layer === 'lit').map((p) => ({ geo: p.geo, mat: p.opts.mat ?? (byTone ? STUFF[p.tone] : undefined) ?? 'plain', place: p.joint.matrixWorld, grain: p.grain && [p.grain.x, p.grain.y, p.grain.z], coat: p.opts.coat })), this.finish);
     }
     const by = new Map<THREE.Group, Map<Layer, THREE.BufferGeometry[]>>();
     for (const p of this.pieces) {

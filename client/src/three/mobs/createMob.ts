@@ -33,6 +33,9 @@ const BUILDERS: Record<MobKind, MobBuilder> = {
   last_pour: lastPour,
 };
 
+/** These go through the shared finish (models/finish.ts), materials read off their tones. NOT the mimic: it must look like the plain chest. */
+const WORN: ReadonlySet<MobKind> = new Set<MobKind>(['bone_king', 'rattlebones']);
+
 const EMBERS = 9;
 const STARS = 3;
 
@@ -65,6 +68,7 @@ function sparks(n: number, radius: number, color: string): Sparks {
 export function createMob(kind: MobKind, opts: MobOpts = {}): Mob {
   const elite = opts.elite === true;
   const kit = new MobKit(elite);
+  if (WORN.has(kind)) kit.finish = { byTone: true, foot: 0.25, key: `${kind}|${JSON.stringify(opts, (k, v: unknown) => (k === 'seed' ? undefined : v))}` };
   const model = BUILDERS[kind](kit, opts);
   const rest = kit.bake();
   const root = kit.root;

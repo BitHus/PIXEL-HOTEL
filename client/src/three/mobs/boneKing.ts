@@ -22,14 +22,14 @@ export const boneKing: MobBuilder = (k) => {
   k.lump(f.head, 0.55, 0.3, 0.55, 'crimson', 0, 0.55, -0.01, { n: 2.4, seg: [9, 4], cut: 0.5, outline: false, to: 'red' });
   k.gem(f.head, 0.075, 'red', 0, 0.5, 0.325, { layer: 'glow' });
   // The beard: three plaited tails.
-  for (const [x, l] of [[-0.09, 0.2], [0, 0.3], [0.09, 0.2]] as const) k.tube(f.jaw, [[x, -0.08, 0.2], [x * 1.1, -0.08 - l * 0.6, 0.25], [x * 0.8, -0.1 - l, 0.23]], [0.065, 0.055, 0.012], 'steel', { sides: 4, to: 'white', outline: false });
+  for (const [x, l] of [[-0.09, 0.2], [0, 0.3], [0.09, 0.2]] as const) k.tube(f.jaw, [[x, -0.08, 0.2], [x * 1.1, -0.08 - l * 0.6, 0.25], [x * 0.8, -0.1 - l, 0.23]], [0.065, 0.055, 0.012], 'steel', { mat: 'plain', sides: 4, to: 'white', outline: false });
   // The furnace behind the ribs.
   const heart = k.joint(f.chest, 'heart', 0, 0.27, 0.08);
   k.lump(heart, 0.3, 0.24, 0.23, 'orange', 0, 0, 0, { layer: 'glow', seg: [7, 4], to: 'gold' });
   // The fur collar: a lumpy ruff.
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
-    k.lump(f.chest, 0.23, 0.17, 0.2, 'steel', Math.sin(a) * 0.31, 0.44 + Math.cos(a) * -0.03, Math.cos(a) * 0.22 - 0.03, { seg: [6, 3], to: 'silver', outline: false });
+    k.lump(f.chest, 0.23, 0.17, 0.2, 'steel', Math.sin(a) * 0.31, 0.44 + Math.cos(a) * -0.03, Math.cos(a) * 0.22 - 0.03, { mat: 'plain', seg: [6, 3], to: 'silver', outline: false });
   }
   // D17 CRYPT 3: the ARMOUR pieces each sit on their own joint (armor_<id>, ids = shared BOSS_ARMOR_PIECES) so crypt/boss3d.ts can
   // hide one and drop a copy of it with a clatter when a phase begins.
