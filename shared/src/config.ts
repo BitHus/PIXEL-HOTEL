@@ -40,6 +40,7 @@ export * from './config/toys.ts';
 export * from './config/events.ts';
 export * from './config/carnival.ts';
 export * from './config/woods.ts';
+export * from './config/southBeach.ts';
 export * from './config/sweep.ts';
 export * from './config/bardBeat.ts';
 export * from './config/bardVisit.ts';

@@ -449,7 +449,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       if (!open) return;
       h.drawerOpened?.();
       h.ui.classList.add('bag-used');
-      if (panels.open !== 'beach') panels.close();
+      panels.close();
       // Collect can change dishes and mugs without a wallet change or a successful carry.
       void refresh();
     },
@@ -488,11 +488,8 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     canDrop: (id) => !browsing() && isMaterialId(id) && getMaterialType(id).noDrop !== true && roomDropsHere(h.room().kind),
     usable: (typeId) => !browsing() && countInInventory(inv.furniture, typeId) > 0 && fitsRoomKind(getFurnitureType(typeId), h.room()),
   });
-  // The beach is a destination hosted inside a panel. Only leaving it closes its open bag.
-  let atBeach = false;
   panels.onChange(() => {
-    if (atBeach || panels.open !== null) drawer.close();
-    atBeach = panels.open === 'beach';
+    if (panels.open !== null) drawer.close();
   });
   watchLayout(h.ui, h.info, [hotbar.el]);
 

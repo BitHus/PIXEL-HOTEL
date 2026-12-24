@@ -299,28 +299,32 @@ export function woodsBlocked(c: number, r: number): boolean {
   return WOODS_NODES.some((n) => n.kind !== 'patch' && Math.floor(n.x / BUILD_CELL) === c && Math.floor(n.y / BUILD_CELL) === r);
 }
 
+/** Blocked cells as runs of invisible pieces (woodsLookup types), for the nav grid of a data place (the woodland, South Beach). */
+export function cellBlockers(roomId: number, w: number, h: number, uid0: number, blocked: (c: number, r: number) => boolean): FurnitureItem[] {
+  const out: FurnitureItem[] = [];
+  for (let r = 0; r < h; r++) {
+    for (let c = 0; c < w; ) {
+      let run = 0;
+      while (c + run < w && blocked(c + run, r)) run++;
+      for (let left = run, at = c; left > 0; ) {
+        const wide = WIDE.find((x) => x <= left)!;
+        const p = poseAtCell(woodsLookup(`${TYPE}_${wide}`), 'down' as Facing, at, r);
+        out.push({ uid: uid0 - out.length, typeId: `${TYPE}_${wide}`, ownerId: 0, roomId, x: p.x, y: p.y, facing: 'down', onItemUid: null });
+        at += wide;
+        left -= wide;
+      }
+      c += Math.max(1, run);
+    }
+  }
+  return out;
+}
+
 export interface WoodsScene { place: 'woods'; room: Room; items: FurnitureItem[] }
 let sceneMemo: FurnitureItem[] | null = null;
 /** The room and its blockers (runs of blocked cells per row as invisible pieces, like the carnival's fence). */
 export function woodsScene(): WoodsScene {
   const room = woodsRoom();
-  if (!sceneMemo) {
-    sceneMemo = [];
-    for (let r = 0; r < WOODS.h; r++) {
-      for (let c = 0; c < WOODS.w; ) {
-        let run = 0;
-        while (c + run < WOODS.w && woodsBlocked(c + run, r)) run++;
-        for (let left = run, at = c; left > 0; ) {
-          const w = WIDE.find((x) => x <= left)!;
-          const p = poseAtCell(woodsLookup(`${TYPE}_${w}`), 'down' as Facing, at, r);
-          sceneMemo.push({ uid: -6000 - sceneMemo.length, typeId: `${TYPE}_${w}`, ownerId: 0, roomId: room.id, x: p.x, y: p.y, facing: 'down', onItemUid: null });
-          at += w;
-          left -= w;
-        }
-        c += Math.max(1, run);
-      }
-    }
-  }
+  sceneMemo ??= cellBlockers(room.id, WOODS.w, WOODS.h, -6000, woodsBlocked);
   return { place: 'woods', room, items: sceneMemo.map((i) => ({ ...i })) };
 }
 export const woodsGrid = (s: WoodsScene = woodsScene()): NavGrid => buildNavGrid(s.room, roomBlockers(s.room, s.items, woodsLookup));

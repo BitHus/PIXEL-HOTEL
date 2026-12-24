@@ -847,6 +847,11 @@ export interface GameAPI extends RealmGameAPI {
   hitWoods(id: string, from: Point): Promise<{ result: WoodsHitResult; gains: GainList }>;
   /** Casts into the river from where the avatar stands; fishStep / fishStop run on as everywhere. Null = no rod, no water in reach, bait refused. */
   woodsFish(target: Point, from: Point, bait?: FishBait): Promise<FishSession | null>;
+  // ---------- SOUTH BEACH as a place (southBeach.ts): its finds and swaps go through craft('beach:...') ----------
+  /** Walked onto / off the beach (session flag; a line in the water comes in). */
+  beachVisit(inside: boolean): Promise<void>;
+  /** Casts into the sea from where the avatar stands (as woodsFish: no gems). Null = no rod, no water in reach, bait refused. */
+  beachFish(target: Point, from: Point, bait?: FishBait): Promise<FishSession | null>;
   // ---------- Step 9f: the lakeside (woodcutting and fishing) ----------
   getLakeside(): Promise<LakesideView>;
   /** JOYS D5 (ducks.ts): one handful of grain from the bag for the park ducks; the item taken, or null (none in the bag). */

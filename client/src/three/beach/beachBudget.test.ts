@@ -1,0 +1,63 @@
+// SOUTH BEACH offline: the drawn place agrees with its data and stays within the frame's budget.
+import * as THREE from 'three';
+import { expect, it } from 'vitest';
+import { BEACH_TIDE_MS, beachBlocked, beachTide, beachTideSpots, SOUTH_BEACH, SOUTH_BEACH_TOWER_H, southBeachRoom } from '@pixel-hotel/shared';
+import { feetY, groundY, HIGH_SHORE, SEA_HIGH, SEA_LOWEST, seaY } from './beachLand.ts';
+import { BUILT } from './beachModels.ts';
+import { buildSouthBeachWorld } from './beachScene3d.ts';
+import { createBeachThings } from './beachThings3d.ts';
+import { findLanding } from '../square/shoreWave.ts';
+
+it('every solid of the data is a built thing', () => {
+  expect([...BUILT].sort()).toEqual([...new Set(SOUTH_BEACH.solids.map((s) => s.id))].sort());
+});
+
+it('feet stand on the drawn ground wherever there is sand, on the pier and on the tower', () => {
+  for (let x = 2; x < 94; x += 1.3) for (let z = 2; z < 20; z += 1.1) {
+    if (beachBlocked(Math.floor(x), Math.floor(z), false)) continue;
+    const [f, g] = [feetY(x, z), groundY(x, z)];
+    if (f < SOUTH_BEACH_TOWER_H && f > 0 && Math.hypot(x - SOUTH_BEACH.tower.x, z - SOUTH_BEACH.tower.y) > 6.5) expect(Math.abs(f - g)).toBeLessThan(0.05);
+  }
+  expect(feetY(SOUTH_BEACH.bottle.x, SOUTH_BEACH.bottle.y)).toBe(0);
+  expect(feetY(SOUTH_BEACH.tower.x + 1.4, SOUTH_BEACH.tower.y)).toBeCloseTo(SOUTH_BEACH_TOWER_H, 3);
+  expect([seaY(0), seaY(1)]).toEqual([SEA_LOWEST, SEA_HIGH]);
+});
+
+it.each([true, false])('snow %s: the whole shore stays under 160k triangles in one mesh a chunk, and cleans up', (snow) => {
+  const world = buildSouthBeachWorld(southBeachRoom(), snow);
+  let tris = 0;
+  let meshes = 0;
+  world.group.traverseVisible((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    meshes++;
+    const n = (o.geometry.index?.count ?? o.geometry.getAttribute('position')?.count ?? 0) / 3;
+    tris += n * (o instanceof THREE.InstancedMesh ? o.count : 1);
+    const p = o.geometry.getAttribute('position');
+    for (let i = 0; i < p.array.length; i += 97) expect(Number.isFinite(p.array[i])).toBe(true);
+  });
+  expect(tris).toBeLessThan(160_000);
+  expect(meshes).toBeLessThan(75);
+  const scene = new THREE.Scene();
+  scene.add(world.group);
+  world.animate(1);
+  expect(() => scene.remove(world.group)).not.toThrow();
+});
+
+it('a find washes up with a wave, rests at its spot and is gone once taken; the bottle lies on the deck', () => {
+  const scene = new THREE.Scene();
+  const things = createBeachThings(scene, 'turtle');
+  const wave = beachTide({}, 12345678 * 1000);
+  const start = (wave.id * BEACH_TIDE_MS) / 1000;
+  const spots = beachTideSpots(wave.id);
+  things.setFinds(wave.slots.map((slot) => ({ slot, item: wave.items[slot]!, x: spots[slot]![0], z: spots[slot]![1] })), start);
+  things.update(0.1, 1, start);
+  expect(things.resting(start)).toHaveLength(0);
+  const rest = Math.max(...wave.slots.map((s) => findLanding(HIGH_SHORE, start, s, spots[s]![0], spots[s]![1]).restS)) + 0.5;
+  things.update(0.1, 1, rest);
+  expect(things.resting(rest)).toHaveLength(wave.slots.length);
+  things.dropFind(wave.slots[0]!);
+  expect(things.resting(rest)).toHaveLength(wave.slots.length - 1);
+  expect(things.where('bottle')!.y).toBe(0);
+  things.dispose();
+  expect(scene.children).toHaveLength(0);
+});

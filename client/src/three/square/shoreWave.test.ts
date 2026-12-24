@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { findLanding, findPhase, runUp, TOWN_SHORE as S, waterline, waveAt, waveHash, waveSize, wetness } from './shoreWave.ts';
-import { tideSpots } from './beachMove.ts';
+import { beachTideSpots } from '@pixel-hotel/shared';
+import { HIGH_SHORE as H } from '../beach/beachLand.ts';
 
 const T0 = 1_797_000_000; // a December 2026 clock in seconds
 
@@ -72,11 +73,11 @@ describe('finds wash up with a wave', () => {
   it('every tide spot is reached by a real wave soon (median about 25 s, never past 160 s)', () => {
     for (let id = 1_497_000; id < 1_497_300; id++) {
       const start = (id * 20 * 60_000) / 1000;
-      tideSpots(id).forEach(([x, z], i) => {
-        const l = findLanding(S, start, i, x, z);
+      beachTideSpots(id).forEach(([x, z], i) => {
+        const l = findLanding(H, start, i, x, z);
         expect(l.rideS).toBeGreaterThanOrEqual(start - 1e-6);
         expect(l.restS - start).toBeLessThan(160);
-        expect(S.maxRun * waveSize(S, l.k, x)).toBeGreaterThanOrEqual(S.rest(x) - z - 1e-9);
+        expect(H.maxRun * waveSize(H, l.k, x)).toBeGreaterThanOrEqual(H.rest(x) - z - 1e-9);
       });
     }
   });

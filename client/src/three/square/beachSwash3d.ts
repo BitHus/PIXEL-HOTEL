@@ -8,13 +8,15 @@ import { hex } from '../kit.ts';
 import { STILL_RUN, STILL_WET, type ShoreShape, waveAt, wetness, runUp } from './shoreWave.ts';
 
 /** One stretch of shore the swash runs along: its own waterline shape, x range and soft ends (where rocks take over). */
-export interface SwashStretch { shape: ShoreShape; x0: number; x1: number; step: number; fade: number }
-/** The cove (BIG-BEACH-1). */
-export const COVE_STRETCH: Omit<SwashStretch, 'shape'> = { x0: -12.3, x1: 12.3, step: 0.25, fade: 1.2 };
+export interface SwashStretch { shape: ShoreShape; x0: number; x1: number; step: number; fade: number;
+  /** Where the sand starts to slope down into the sea (default: level sand): the water runs up the slope the tide laid bare. */
+  slope?: { from(x: number): number; k: number } }
 const WET_ROWS = 9;
 /** Rows: wet sand, the water sheet (front, behind the front, out over the shelf) and the foam lace (inner, outer). */
 const SHEET_ROWS = 3, FOAM_ROWS = 2;
 const ROWS = WET_ROWS + SHEET_ROWS + FOAM_ROWS;
+/** How far to each side of `near` the waves are worked out (cells). */
+const SEEN = 20;
 const Y_WET = 0.004, Y_SHEET = 0.012, Y_FOAM = 0.019;
 
 const rgb = (name: PaletteName) => new THREE.Color(hex(name));
@@ -22,14 +24,14 @@ const rgb = (name: PaletteName) => new THREE.Color(hex(name));
 /** BIG-BEACH-2: every stretch (the cove, the coast walk) lives in the SAME mesh, so a new stretch costs no draw call. */
 export function createBeachSwash(parent: THREE.Object3D, stretches: readonly SwashStretch[], snow = false) {
   // One column per x step of every stretch; a stretch's columns are joined to each other only.
-  const cols: { x: number; shape: ShoreShape; end: number }[] = [];
+  const cols: { x: number; shape: ShoreShape; end: number; from: number; k: number }[] = [];
   const runs: [number, number][] = [];
   for (const st of stretches) {
     const first = cols.length;
     const count = Math.round((st.x1 - st.x0) / st.step) + 1;
     for (let c = 0; c < count; c++) {
       const x = st.x0 + c * st.step;
-      cols.push({ x, shape: st.shape, end: Math.max(0, Math.min(1, (x - st.x0) / st.fade, (st.x1 - x) / st.fade)) });
+      cols.push({ x, shape: st.shape, end: Math.max(0, Math.min(1, (x - st.x0) / st.fade, (st.x1 - x) / st.fade)), from: st.slope?.from(x) ?? 0, k: st.slope?.k ?? 0 });
     }
     runs.push([first, cols.length]);
   }
@@ -73,10 +75,13 @@ export function createBeachSwash(parent: THREE.Object3D, stretches: readonly Swa
   };
 
   /** `t` = wall clock in seconds; `still` = reduced motion: a steady shoreline, no rolling. */
-  function update(t: number, still: boolean) {
+  function update(t: number, still: boolean, near?: number) {
     for (let c = 0; c < COLS; c++) {
       // Each stretch fades out at both ends, where the rocks take over.
-      const { x, shape, end } = cols[c]!;
+      const { x, shape, end, from, k: k0 } = cols[c]!;
+      // A long shore: only what the camera can see is worked out.
+      if (near !== undefined && Math.abs(x - near) > SEEN) continue;
+      const up = (z: number): number => -k0 * Math.max(0, z - from);
       const top = shape.maxRun + 0.35;
       const rest = shape.rest(x);
       let line: number, foamZ: number, foamA: number;
@@ -99,15 +104,15 @@ export function createBeachSwash(parent: THREE.Object3D, stretches: readonly Swa
         // Rows run toward the sea (growing z), so every band's triangles face up.
         const z = rest + 0.15 - top * (1 - r / (WET_ROWS - 1));
         const wet = still ? Math.max(0, Math.min(1, ((rest - z) / shape.maxRun - STILL_WET) / -0.3)) : wetness(shape, t, x, z);
-        set(r * COLS + c, x, Y_WET, z, wetC, 0.45 * wet * end);
+        set(r * COLS + c, x, Y_WET + up(z), z, wetC, 0.45 * wet * end);
       }
       const s = WET_ROWS * COLS + c;
-      set(s, x, Y_SHEET, line, edgeC, 0.5 * end);
-      set(s + COLS, x, Y_SHEET, Math.min(rest + 0.3, line + 0.22), waterC, 0.66 * end);
-      set(s + 2 * COLS, x, Y_SHEET, rest + 0.5, waterC, 0);
+      set(s, x, Y_SHEET + up(line), line, edgeC, 0.5 * end);
+      set(s + COLS, x, Y_SHEET + up(line + 0.22), Math.min(rest + 0.3, line + 0.22), waterC, 0.66 * end);
+      set(s + 2 * COLS, x, Y_SHEET + up(rest + 0.5), rest + 0.5, waterC, 0);
       const f = (WET_ROWS + SHEET_ROWS) * COLS + c;
-      set(f, x, Y_FOAM, foamZ - 0.045, foamC, foamA * lace * end);
-      set(f + COLS, x, Y_FOAM, foamZ + 0.09, foamC, foamA * lace * end * 0.55);
+      set(f, x, Y_FOAM + up(foamZ), foamZ - 0.045, foamC, foamA * lace * end);
+      set(f + COLS, x, Y_FOAM + up(foamZ + 0.09), foamZ + 0.09, foamC, foamA * lace * end * 0.55);
     }
     posAttr.needsUpdate = true;
     colAttr.needsUpdate = true;

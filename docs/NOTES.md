@@ -34,6 +34,12 @@
 
 # NOTES
 
+## SOUTH BEACH AS A REAL PLACE 24 DEC (coder, branch claude/beach1-24dec; no SAVE change, GameAPI + beachVisit / beachFish)
+- A data room of 96 x 44 (SOUTH_BEACH_ROOM_ID). Layout and loot: shared/data/southBeach.json. Rules: shared/src/southBeach.ts (walkable cells, heights, tide, finds). Scene: client/src/three/beach/. The old panel beach is gone.
+- Heights: feetY (beachLand.ts) is where feet and things stand, groundY is the drawn ground (the sea floor under the pier). Put a thing on feetY.
+- Place3d has two optional fields: `lift` (the camera follows the feet up stairs and dunes) and `focus()` (a point the standing view looks at for a moment).
+- Memory is markers 'beach:*' in Player.seen. Trial word on local hosts: ?tide=low / ?tide=high.
+
 ## OWN WORLDS WITH A LOCK BLOCK 23 DEC (coder, branch claude/worldsA-23dec): package A of vault 03 Ontwerp 'Eigen werelden en wereldslot', SAVE 73
 - GameState.realm is ALWAYS the home land; other worlds live in GameState.worlds. In LocalGameAPI `h.state` is the true state and `h.land` is what a realm call reads: use h.land in every api file that works on "the land the player stands on", h.state for things about home (survey, Midwinter lanterns). Both go in through commit / commitSoon / adopt, which fold (realm/worldState.ts); never assign h.state from a realm rule.
 - A rule that adds to a land goes past realmApi.tooFull before the commit ('world_full'). A rule that plants food passes otherCropsOf(state): one crop cap for all lands.

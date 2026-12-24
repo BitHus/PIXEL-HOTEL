@@ -208,7 +208,7 @@ export function natureMaterial(o: NatureMaterialOpts = {}): THREE.MeshStandardMa
           vec3 natV = -vViewPosition;
           if (natV.z - natA.z > 1.1) {
             float natR = smoothstep(1.35, 2.5, length((natV.xy - natA.xy) * vec2(1.0, 0.85)));
-            if (natR <= natDither(floor(gl_FragCoord.xy * 0.5)) + 0.02) discard;
+            if (natR < 1.0 && natR <= natDither(floor(gl_FragCoord.xy * 0.5)) + 0.02) discard;
           }
         }` : ''}
         {

@@ -9,7 +9,7 @@
      --z-sheet 40    sheets that ask: welcome back, letter, player card, catch card, photo (36-41)
      --z-toast 45    the toast: over every menu and sheet, but PLACED IN FREE SPACE by ui/toast.ts (never covers anything)
      --z-screen 60   character maker, big find
-     --z-title 200   title screen (the beach trip lifts its own HUD to 450+, beachPlay.css) */
+     --z-title 200   title screen */
 :root {
   --z-panel: 1;
   --z-hud: 2;

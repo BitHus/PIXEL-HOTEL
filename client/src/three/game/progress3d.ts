@@ -25,7 +25,7 @@ import {
   type FirstTenStep, type GainList, type SurpriseTier, type FurnitureItem, type GameAPI, type GuideStock, type Player, type Room, type RoomKind, type TavernView,
   jewelMadeLine,
   SEVENFOLD,
-  CARNIVAL_ROOM_ID, CASTLE_ROOM_ID, WOODS_ROOM_ID, type StageId,
+  CARNIVAL_ROOM_ID, CASTLE_ROOM_ID, SOUTH_BEACH_ROOM_ID, WOODS_ROOM_ID, type StageId,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { everyMs } from './frameClock.ts';
@@ -695,7 +695,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   /** TESTER 4 DEC DAY 2 #3: the steps the guide card already unfolded for on this device (device guide storage, no save change). */
   const cardSeen = new Set((v2Store.get(GUIDE_CARD_SEEN_KEY) ?? '').split(',').filter((x) => x !== ''));
   /** Out in the woodland or the park: a trip of its own, so the way back is said once there. */
-  const roaming = (): boolean => !h.inRealm?.() && h.runOn() === null && (h.roomKind() === 'lakeside' || h.room().id === WOODS_ROOM_ID);
+  const roaming = (): boolean => !h.inRealm?.() && h.runOn() === null && (h.roomKind() === 'lakeside' || h.room().id === WOODS_ROOM_ID || h.room().id === SOUTH_BEACH_ROOM_ID);
   const v2Card = createGuideCard3d(ui, {
     skipOne: () => {
       const cur = guideV2Forced(v2);

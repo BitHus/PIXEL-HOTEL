@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
-import { createNewPlayer } from '@pixel-hotel/shared';
-import { beachRoute, tideSpots } from './beachMove.ts';
-import { driftAt } from './beachSnow3d.ts';
+import { beachCell, beachCoast, beachPathDist, beachTideSpots, createNewPlayer } from '@pixel-hotel/shared';
 import { createSnowLookout, lookoutPile, lookoutStand } from './snowLookout3d.ts';
 
 it('keeps the pile on a reachable dry drift away from every tide', () => {
-  expect(driftAt(...lookoutPile)).toBe('white');
-  expect(beachRoute([0, -4.5], lookoutStand).at(-1)).toEqual(lookoutStand);
+  for (const [x, z] of [lookoutPile, lookoutStand]) {
+    expect(beachCell(Math.floor(x), Math.floor(z))).toBe('sand');
+    expect(beachCoast(x) - z).toBeGreaterThan(2.5);
+  }
+  expect(beachPathDist(...lookoutPile)).toBeGreaterThan(1);
   const scene = new THREE.Scene();
   expect(createSnowLookout(scene, false)).toBeNull();
   expect(scene.children).toHaveLength(0);
@@ -16,7 +17,7 @@ it('keeps the pile on a reachable dry drift away from every tide', () => {
   const tap = ([x,z]: readonly [number, number]) =>
     man.hit(new THREE.Raycaster(new THREE.Vector3(x, 6, z), new THREE.Vector3(0, -1, 0)), new THREE.Vector3(x, 0, z));
   expect(tap(lookoutPile)).toBe(true);
-  for (let i = 0; i < 80; i++) expect(tideSpots(i).some(tap)).toBe(false);
+  for (let i = 0; i < 80; i++) expect(beachTideSpots(i).some(tap)).toBe(false);
   man.advance();
   expect(tap([lookoutPile[0] + 1, lookoutPile[1]])).toBe(true);
   man.dispose();
