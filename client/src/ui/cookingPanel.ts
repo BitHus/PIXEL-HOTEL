@@ -206,17 +206,6 @@ export function recipeHead(id: MaterialId, ms: number): HTMLElement {
   return head;
 }
 
-/** A progress bar drawn as a vessel (a pot or a tankard) that fills in stepped segments; icon sits at its left. */
-export function vesselBar(kind: 'pot' | 'tankard', pct: number, icon: HTMLElement): HTMLElement {
-  const v = el('div', `vessel ${kind}`);
-  const track = el('div', 'vessel-track');
-  const fill = el('div', 'vessel-fill');
-  fill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
-  track.append(fill);
-  v.append(icon, track, el('span', 'vessel-pct', `${Math.round(pct)}%`));
-  return v;
-}
-
 export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): CookingPanel {
   const shell = panelShell(parent, 'workshop-panel cooking-panel', 'Stove');
   const panel = shell.el;
@@ -322,7 +311,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
         const pct = (1 - left / cookMs(food, player ? bonusesOf(player) : undefined)) * 100;
         lines.unshift(el('div', 'catalog-sub station-time', `Cooking: ready in ${cookTimeText(left)}`));
         lines.push(el('div', 'catalog-sub', 'It cooks while the game is closed too.'));
-        top.replaceChildren(stationWork('stove', { title, item: food.id, pct, bar: vesselBar('pot', pct, iconBox(materialIconUrl(food.id))), lines }));
+        top.replaceChildren(stationWork('stove', { title, item: food.id, pct, lines }));
       } else {
         lines.unshift(el('div', 'catalog-sub ready-text', 'Ready!'));
         const action = textButton('Collect', () => {

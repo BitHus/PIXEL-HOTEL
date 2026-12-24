@@ -70,6 +70,9 @@
   white-space: nowrap;
 }
 #ui .stir3d.holding .stir3d-cue { visibility: hidden; }
+/* The close look has the dial: the button itself waits under the finger, out of sight. */
+#ui:has(.stir3d-view:not([hidden])) .stir3d { opacity: 0; }
+#ui:has(.stir3d-view:not([hidden]):not(.framed)) .orders-strip { visibility: hidden; }
 #ui .stir3d:not(.holding) .stir3d-pot { animation: stir3d-nudge 2.4s ease-in-out infinite; }
 #ui .stir3d:focus-visible .stir3d-ring { outline: 2px solid var(--butter); outline-offset: 2px; }
 @keyframes stir3d-nudge {

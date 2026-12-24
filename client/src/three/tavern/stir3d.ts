@@ -1,6 +1,6 @@
 // STIR THE PAN (R22-KITCHEN-3, vault 'Keuken en kelder opnieuw' K3). While a dish cooks, one round spoon button floats over the nearest pan
 // (in place of its timer ring): press and hold, the spoon goes round, let go in the green and the dish is ready sooner. Voluntary, once per
-// batch, a miss costs nothing. The rule is shared cooking.ts stirCook through GameAPI; this file shows it: the gauge, the arm, the spoon
+// batch, a miss costs nothing. The rule is shared cooking.ts stirCook through GameAPI; this file shows it: the gauge, the close look (stirPicture.ts), the arm, the spoon
 // and swirl in the pot, steam, sound and a grade word in the pour gauge's style.
 import * as THREE from 'three';
 import { STIR_TURN_MS, STOVE_REACH_PX, stirGrade, stirTurn, type FurnitureItem, type GameAPI } from '@pixel-hotel/shared';
@@ -12,6 +12,7 @@ import type { Particles3d } from '../core/particles3d.ts';
 import { hex, U } from '../kit.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
+import { createStirPicture } from './stirPicture.ts';
 import { STIR_GREEN, stirDeg, stirPop, stirTarget } from './stirPlan.ts';
 import type { TavernStore } from './tavernStore.ts';
 import './stir3d.css';
@@ -67,6 +68,10 @@ export function setupStir3d(h: Stir3dHooks) {
   inPot.add(spoon, swirl);
   inPot.traverse((o) => (o.raycast = () => {}));
 
+  const picture = createStirPicture(h.ui);
+  /** A quick touch is not a stir yet: the close look opens after this. */
+  const LOOK_MS = 90;
+
   let uid: number | null = null;
   let since: number | null = null;
   let sending = false;
@@ -90,6 +95,7 @@ export function setupStir3d(h: Stir3dHooks) {
     button.classList.remove('holding', 'green', 'over');
     button.style.setProperty('--turn', '0deg');
     if (h.me.c.gestureNow === 'stir') h.me.c.gesture(null);
+    picture.wait();
   };
   const say = (grade: Parameters<typeof stirPop>[0], savedMs: number, at: { x: number; y: number }): void => {
     const p = stirPop(grade, savedMs);
@@ -114,7 +120,7 @@ export function setupStir3d(h: Stir3dHooks) {
     sending = true;
     void h.api.stirCook(stove, held).then(async (r) => {
       if (!r) return;
-      say(r.grade, r.savedMs, { x: box.left + box.width / 2, y: box.top });
+      say(r.grade, r.savedMs, picture.result(r.grade) ?? { x: box.left + box.width / 2, y: box.top });
       if (r.grade !== 'good') return audio3d.sfx('click');
       audio3d.sfx('perfect');
       haptic('perfect');
@@ -172,12 +178,15 @@ export function setupStir3d(h: Stir3dHooks) {
     },
     hide(): void {
       if (since !== null) letGo();
+      picture.hide();
       uid = null;
       button.hidden = true;
       pop.hidden = true;
     },
     update(): void {
+      picture.update();
       if (h.busy()) {
+        picture.hide();
         if (!button.hidden || since !== null) {
           if (since !== null) letGo();
           button.hidden = true;
@@ -202,6 +211,8 @@ export function setupStir3d(h: Stir3dHooks) {
       const turn = stirTurn(held);
       const grade = stirGrade(held);
       const angle = (held / STIR_TURN_MS) * Math.PI * 2;
+      const food = h.store.view.cooks.find((c) => c.stoveUid === uid)?.food;
+      if (food && held > LOOK_MS) picture.turn(food, stirDeg(turn), grade === 'good' ? 'good' : grade === 'long' ? 'over' : 'plain');
       inPot.rotation.y = -angle;
       button.style.setProperty('--turn', `${stirDeg(turn)}deg`);
       button.style.setProperty('--spoon', `${(angle * 180) / Math.PI}deg`);

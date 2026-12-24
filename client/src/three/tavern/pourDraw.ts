@@ -3,6 +3,8 @@
 // over, the cosy bar behind it and the guest who waits. Drawn in code (drawn/ink.ts) in the units of the sheet (1024 wide).
 // On a phone it is the whole screen under the HUD, on a wide screen a framed picture beside the room. The tap on the bar itself
 // has the same build (models/tavernCraft.ts tapStand). Look only: every number comes from pour3d.ts.
+import { closePlace, type Place } from '../drawn/place.ts';
+import { FAIR, view, type Outside } from '../drawn/sky.ts';
 import { boards, brass, brassAcross, bubbles, cloud, drinkTones, ell, ink, INK, inside, mix, ramp, rbox, rivet, shape, sheet, Still, wood, type Pen } from '../drawn/ink.ts';
 import type { PourPhase } from './pourLook.ts';
 
@@ -24,6 +26,8 @@ export interface TapLook {
   /** After the release: how it came out. */
   result: 'under' | 'perfect' | 'over' | null;
   /** The one you pour for: skin and shirt; null = left. */
+  /** What the window shows. */
+  out?: Outside;
   guest: { skin: string; shirt: string } | null;
 }
 
@@ -52,35 +56,10 @@ export function spill(level: number, band: Band): number {
   const top = (band.bottom + band.height) / 100;
   return Math.min(1, Math.max(0, (level - top) / Math.max(0.02, 1 - top)));
 }
-export interface TapPlace {
-  /** The picture on screen (CSS px). */
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  /** Px per unit, and the unit at the picture's top left. */
-  k: number;
-  ux: number;
-  uy: number;
-  /** The whole screen (a phone), or a framed picture. */
-  full: boolean;
-}
-/** Where the drawing lies: the whole screen of a phone with the tap between the top bar and the order card, a framed picture on a wide screen. Pure. */
-export function tapPlace(w: number, h: number, cardTop: number): TapPlace {
-  const full = w < 700;
-  const bottom = Math.min(cardTop - 14, h - 24);
-  const tall = VIEW.foot - VIEW.top;
-  if (full) {
-    const k = Math.min(w / VIEW.wide, Math.max(120, bottom - 84) / tall);
-    return { x: 0, y: 0, w, h, k, ux: VIEW.mid - w / k / 2, uy: VIEW.foot - bottom / k, full };
-  }
-  const th = Math.round(Math.max(200, Math.min(620, bottom - 84)));
-  const tw = Math.round(th * 0.68);
-  const k = Math.min(tw / VIEW.wide, (th - 30) / tall);
-  return { x: Math.round(Math.min(w - tw - 90, w * 0.72 - tw / 2)), y: bottom - th, w: tw, h: th, k, ux: VIEW.mid - tw / k / 2, uy: VIEW.foot - (th - 34) / k, full };
-}
+/** Where the drawing lies, over the order card (`cardTop`). Pure. */
+export const tapPlace = (w: number, h: number, cardTop: number): Place => closePlace(VIEW, w, h, Math.min(cardTop - 14, h - 24));
 
-function wall(g: Pen, top: number): void {
+function wall(g: Pen, top: number, out: Outside): void {
   g.fillStyle = ramp(g, 0, 0, 0, 560, [[0, '#c8c1b7'], [0.5, '#d2ccc3'], [1, '#d9d4cc']]);
   g.fillRect(LEFT, top, ALL, 620 - top);
   // A shade above the panelling.
@@ -107,17 +86,15 @@ function wall(g: Pen, top: number): void {
     beam(`M${x} -900 H${x + 78} V720 H${x} Z`, '#7f5a42', s, [x, -900, 78, 1620], true);
     beam(`M${x - 14} 124 H${x + 92} V190 H${x - 14} Z`, '#8a6449', s + 2, [x - 14, 124, 106, 66], false);
   }
-  // The window: dusk outside.
+  // The window: the hour and the snow of outside.
   g.fillStyle = 'rgba(60,44,34,.18)';
   g.fill(shape('M182 486 V290 C182 146 440 146 440 290 V486 Z'));
   const arch = shape('M171 446 V290 C171 142 421 142 421 290 V446 Z');
   inside(g, arch, () => wood(g, 160, 170, 270, 290, '#7f5a42', 9, true));
   ink(g, arch, null, 5, LINE);
   const pane = shape('M210 438 V300 C210 192 384 192 384 300 V438 Z');
-  ink(g, pane, ramp(g, 0, 215, 0, 438, [[0, '#7c98c9'], [1, '#cfdbe6']]), 0);
   inside(g, pane, () => {
-    g.fillStyle = '#6d8478';
-    for (const [x, y, r] of [[372, 372, 34], [340, 402, 34], [386, 410, 40], [226, 416, 26], [250, 432, 20], [310, 430, 24]] as const) g.fill(ell(x, y, r));
+    view(g, 208, 200, 178, 240, out);
     g.strokeStyle = '#5c514b';
     g.lineWidth = 7;
     g.beginPath();
@@ -478,7 +455,7 @@ export class TapDrawing {
     this.drip = -1;
   }
 
-  draw(k: TapLook, at: Pick<TapPlace, 'w' | 'h' | 'k' | 'ux' | 'uy'>, now: number, still = false): void {
+  draw(k: TapLook, at: Pick<Place, 'w' | 'h' | 'k' | 'ux' | 'uy'>, now: number, still = false): void {
     const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     const t = still ? 0 : (now / 1000) % 1000;
@@ -486,7 +463,8 @@ export class TapDrawing {
     g.translate(-at.ux, -at.uy);
     this.step(k, dt, still);
     const where = `${at.k}|${at.ux}|${at.uy}`;
-    this.far.lay(g, `${where}`, (p) => wall(p, at.uy - 10));
+    const out = k.out ?? FAIR;
+    this.far.lay(g, `${where}|${out.hours}${out.snow}`, (p) => wall(p, at.uy - 10, out));
     guest(g, k, t, still);
     this.near.lay(g, where, (p) => {
       counter(p);

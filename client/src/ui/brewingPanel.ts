@@ -16,7 +16,7 @@ import { createAgainMemory, type AgainMemory } from './againMemory.ts';
 import { helpFold, iconBox, panelShell } from './panelShell.ts';
 import { stationHead, stationWork } from './stationWork.ts';
 import { rankName } from './rank.ts';
-import { againRow, cookTimeText, needChip, recipeCraving, recipeHead, shortageLines, shortText, vesselBar } from './cookingPanel.ts';
+import { againRow, cookTimeText, needChip, recipeCraving, recipeHead, shortageLines, shortText } from './cookingPanel.ts';
 import { moneyWords } from './moneyWord.ts';
 import { cropWarning, showCropHint } from './showFirst.ts';
 import type { SeenMap } from '@pixel-hotel/shared';
@@ -163,7 +163,7 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
       if (left > 0) {
         const pct = (1 - left / brewLengthMs(mine, skills)) * 100;
         top.replaceChildren(stationWork('barrel', {
-          ...o, pct, bar: vesselBar('tankard', pct, iconBox(materialIconUrl(mine.drink))),
+          ...o, pct,
           lines: [el('div', 'catalog-sub station-time', `Brewing: ready in ${cookTimeText(left)}`), el('div', 'catalog-sub', 'It brews while the game is closed too.')],
         }));
       } else {

@@ -60,6 +60,12 @@ export function brass(g: Pen, p: Path2D, x: number, y: number, w: number, h: num
   inside(g, p, () => {
     g.fillStyle = ramp(g, 0, y, 0, y + h, [[0, 'rgba(255,244,176,.75)'], [Math.min(0.3, 9 / h), 'rgba(255,244,176,0)'], [Math.max(0.55, 1 - 26 / h), 'rgba(110,58,4,0)'], [1, 'rgba(110,58,4,.6)']]);
     g.fillRect(x, y, w, h);
+    // A rolled edge: light along the top left, shade along the foot.
+    const e = Math.min(4.5, line * 0.8);
+    g.translate(-e, -e);
+    ink(g, p, null, line * 1.5, 'rgba(92,46,6,.42)');
+    g.translate(e * 2, e * 2);
+    ink(g, p, null, line * 1.5, 'rgba(255,248,206,.6)');
   });
   ink(g, p, null, line);
 }

@@ -54,7 +54,7 @@ const closeAll = async () => {
   }
 };
 try {
-  await page.goto(`http://localhost:${port}/three.html?e2e&stage=0${process.env.Q ?? ""}`, { timeout: 90000 });
+  await page.goto(`http://${process.env.HOST ?? "localhost"}:${port}/three.html?e2e&stage=0${process.env.Q ?? ""}`, { timeout: 90000 });
   await page.getByLabel('Display name').fill('Tess', { timeout: 60000 });
   await page.getByText('Open my tavern', { exact: true }).dispatchEvent('click');
   await page.waitForFunction(() => window.__ph3d?.view.room.kind === 'shop', null, { timeout: 90000 });

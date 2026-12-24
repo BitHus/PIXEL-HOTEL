@@ -17,9 +17,11 @@ import { createPourControl } from '../../game/pourControl.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { cardSaysHold, kegLook, pourBand, pourCue, pourGradePop, pourPhase, type PourPhase } from './pourLook.ts';
-import { TapDrawing, tapPlace, type TapLook, type TapPlace } from './pourDraw.ts';
+import { TapDrawing, tapPlace, type TapLook } from './pourDraw.ts';
 import { itemColor } from '../core/itemColor.ts';
 import { reducedMotion } from '../kit.ts';
+import type { Place } from '../drawn/place.ts';
+import { outsideNow } from '../game/outsideNow.ts';
 import { setWorldCovered } from '../drawn/cover.ts';
 import { nextStreak, streakLabel } from './serveLoop.ts';
 import type { TavernStore } from './tavernStore.ts';
@@ -59,12 +61,12 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
   const pic = drawing.canvas;
   pic.className = 'pour3d-view';
   pic.hidden = true;
-  let place: TapPlace | null = null;
+  let place: Place | null = null;
   let placedAt = 0;
   let cover = false;
   let shownAt = 0;
   /** The place on screen; asked again now and then (the order card may grow, the phone may turn). */
-  const placeNow = (now: number): TapPlace => {
+  const placeNow = (now: number): Place => {
     if (place && now - placedAt < 300) return place;
     placedAt = now;
     const card = document.querySelector<HTMLElement>('.orders-strip');
@@ -227,7 +229,7 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
       lastStand = standUid;
       fill = 0;
       const k = kegNow();
-      look = { slot: k?.slot ?? 0, drink: itemColor(item), level: 0, band: pourBand(pourRangeOf(h.store.skills)), previous: lastMiss, phase: 'idle', run: false, spit: k?.low ?? false, result: null, guest: h.guest(guestId) };
+      look = { slot: k?.slot ?? 0, drink: itemColor(item), level: 0, band: pourBand(pourRangeOf(h.store.skills)), previous: lastMiss, phase: 'idle', run: false, spit: k?.low ?? false, result: null, guest: h.guest(guestId), out: outsideNow() };
       drawing.reset();
       place = null;
       // The first glass of a new tavern always succeeds (nobody served yet, nothing on the tray).

@@ -2078,49 +2078,11 @@
   image-rendering: pixelated;
 }
 
-/* ---------- Vessel bars: a pot or a tankard filling in stepped segments ---------- */
+/* ---------- A station at work (ui/stationWork.ts) ---------- */
 .cook-state {
   display: flex;
   flex-direction: column;
   gap: 6px;
-}
-
-.vessel {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.vessel-track {
-  position: relative;
-  flex: 1 1 auto;
-  height: 20px;
-  background: var(--bar-bg);
-  box-shadow: 0 0 0 1px var(--outline), 0 0 0 2px var(--wood-light), inset 0 2px 0 rgba(32, 18, 17, 0.7);
-  overflow: hidden;
-}
-
-.vessel-fill {
-  height: 100%;
-  transition: width 0.4s steps(6, end);
-  background:
-    repeating-linear-gradient(90deg, transparent 0 11px, rgba(32, 18, 17, 0.55) 11px 12px),
-    linear-gradient(var(--cream) 0 3px, var(--warm) 3px 12px, var(--ember) 12px 100%);
-  border-right: 2px solid var(--butter);
-}
-
-.vessel.pot .vessel-fill {
-  background:
-    repeating-linear-gradient(90deg, transparent 0 11px, rgba(32, 18, 17, 0.55) 11px 12px),
-    linear-gradient(#f6757a 0 3px, var(--no) 3px 12px, var(--wood-dk) 12px 100%);
-  border-right-color: #f6757a;
-}
-
-.vessel-pct {
-  flex: none;
-  min-width: 36px;
-  text-align: right;
-  font-weight: 700;
 }
 
 .cook-state.ready {
@@ -2229,8 +2191,7 @@
   .btn.collect-btn {
     animation: none !important;
   }
-  .hotbar-slot,
-  .vessel-fill {
+  .hotbar-slot {
     transition: none !important;
   }
 }
