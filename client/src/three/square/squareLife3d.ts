@@ -3,7 +3,7 @@
 // they go next is pure (shared squareLife.ts squareFolk / folkNext); this only walks them on the square's grid. No rules here.
 import * as THREE from 'three';
 import {
-  barkLine, BUILD_CELL, canChat, carriesCrate, fountainRect, TOWN, SQUARE_BOARD_CELL, SQUARE_ERRAND_CELL, squareTavernArrival, squareTavernDoorRect, folkChat, folkIdleLine, folkNext, folkStops, guestLook, noticeStart, noticeStep, PLAZA_HOUR_CHECK_MS,
+  barkLine, BUILD_CELL, canChat, carriesCrate, fountainRect, TOWN, SQUARE_BOARD_CELL, SQUARE_ERRAND_CELL, squareTavernArrival, squareTavernDoorRect, folkChat, folkIdleLine, folkNext, folkStops, guestLook, noticeStart, noticeStep, PLAZA_HOUR_CHECK_MS, TOWN_NOTICE_RANGE_PX,
   plazaFolkPool, plazaHourAt, plazaSpots, readingMs, rimSitter, squareFolk, squareGrid, squareHotelDoorRect, squarePath, TOWN_DAY_HOUR, TOWN_NIGHT_HOUR, type CrierNews, type NoticeState, type PlazaHour, type Point,
   type SquareScene, type StallId, BIG_SQUARE_SHAPE,
 } from '@pixel-hotel/shared';
@@ -27,6 +27,9 @@ import { pageSearch } from '../../api/pageQuery.ts';
 import type { RoadTavern } from '../realm/roadFolkPlan.ts';
 import { createTavernWalk } from './tavernWalk3d.ts';
 import { tapRoutes } from './tavernWalk.ts';
+
+/** A seller waves again to the same player after this long. */
+const SELLER_WAVE_MS = 20_000;
 
 export type SquareSpot = 'board' | 'hotel' | 'errand' | 'tavern';
 
@@ -365,11 +368,26 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
     if (line) bubbles.say(f.c.root, line, now);
   }
 
+  /** The sellers you stood near on the last look, and when each last waved. */
+  let bySellers: StallId[] = [];
+  const wavedAt = new Map<StallId, number>();
+  /** 24 DEC: every seller you walk up to waves, without a word (speech stays one at a time for the whole square: lookAround). */
+  function sellersWave(sellers: readonly { id: StallId; at: Point }[], me: Point, now: number): void {
+    const near = sellers.filter((s) => Math.hypot(s.at.x - me.x, s.at.y - me.y) <= TOWN_NOTICE_RANGE_PX).map((s) => s.id);
+    for (const id of near) {
+      if (bySellers.includes(id) || now - (wavedAt.get(id) ?? -Infinity) < SELLER_WAVE_MS) continue;
+      wavedAt.set(id, now);
+      town.greet?.(id);
+    }
+    bySellers = near;
+  }
+
   /** Who notices you: a seller you come close to calls out and waves; a standing townsfolk you pass turns and waves. */
   function lookAround(): void {
     const me = town.me?.();
     if (!me) return;
     const sellers = town.sellers?.() ?? [];
+    sellersWave(sellers, me, now);
     const busk = roles.busker();
     const who = [
       ...sellers.map((s) => ({ key: s.id as string, at: s.at })),

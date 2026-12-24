@@ -39,6 +39,7 @@ if (mode === 'shoot') {
         await page.goto(`http://localhost:${port}/three.html?notitle&e2e&stage=0&hour=${hour}`, { timeout: 120_000 });
         await page.waitForTimeout(5000);
         const nm = page.locator('input[type="text"], input:not([type])').first();
+        await nm.waitFor({ timeout: 60_000 }).catch(() => {}); // a slow first load: the form came after the 5 s
         if (await nm.count()) await nm.fill('Tess');
         for (const sel of ['button:has-text("Next: your room")', 'button:has-text("Open my tavern")']) {
           const l = page.locator(sel).first();
