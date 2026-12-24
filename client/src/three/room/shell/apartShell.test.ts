@@ -51,7 +51,7 @@ describe('KITCHEN APART step 2: the apart look', () => {
     const stat = new THREE.Group();
     const east = new THREE.Group();
     const shell = buildApartShell(apartUnits(apartRoomsOf('square_shop', 1)!), 2, { stat, east });
-    expect(shell.pools.length).toBeGreaterThanOrEqual(4);
+    expect(shell.pools.length).toBe(3); // the vat, the cellar door, the prep side; none at the pass, no lamp hangs there (24 Dec)
     expect(east.children.length).toBeGreaterThan(10);
     const mats = new Set<THREE.Material>();
     for (const g of [stat, east]) g.traverse((o) => { if (o instanceof THREE.Mesh) mats.add(o.material as THREE.Material); });

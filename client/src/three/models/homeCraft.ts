@@ -406,8 +406,8 @@ function pottedFlowers(g: THREE.Group): void {
 // ---------- the kitchen's food counter ----------
 
 /**
- * The food counter between kitchen and hall: a boarded chest with two strapped doors on stout posts, a striped cloth awning with cut tails on a
- * timber frame, a brass bell. Stocked plates stand on the worktop (top 0.90, tavern/kitchenDishes3d.ts), so its middle stays clear.
+ * The food counter between kitchen and hall: a boarded chest with two strapped doors on stout posts, an oak plate rack over it on the back posts
+ * (crocks, bowls, plates), a brass bell. Stocked plates stand on the worktop (top 0.90, tavern/kitchenDishes3d.ts), so its middle stays clear.
  * The back is the cook's side: a shelf of standing plates, bowls and a folded cloth.
  */
 function hatch(g: THREE.Group, w: number): void {
@@ -415,13 +415,13 @@ function hatch(g: THREE.Group, w: number): void {
   const k = w / 2;
   for (const s of [-1, 1]) {
     post(c, s * (k - 0.1), 0.33, 0.8, 'chestnut', 0.15);
-    // The two back posts carry the awning.
+    // The two back posts carry the plate rack.
     post(c, s * (k - 0.1), -0.33, 1.6, 'chestnut', 0.15);
     c.board(0.19, 0.07, 0.19, 'petrol', s * (k - 0.1), 0.98, -0.33, { edge: 0 });
     planks(c, 0.52, 0.64, s * (k - 0.09), 0.12, 0, 4, ['oak', 'honey', 'oak'], 0.05, true);
     door(c, s * w * 0.2125, 0.15, 0.345, w * 0.405, 0.58, s as -1 | 1, ['oak', 'honey'], 4);
-    // Struts from the post to the front beam.
-    c.beam([s * (k - 0.1), 1.14, -0.27], [s * (k - 0.1), 1.42, 0.14], 0.08, 0.08, 'oak', { edge: 0 });
+    // Struts from the post to the rack.
+    c.beam([s * (k - 0.1), 1.14, -0.27], [s * (k - 0.1), 1.42, -0.08], 0.08, 0.08, 'oak', { edge: 0 });
   }
   c.board(0.09, 0.62, 0.05, 'chestnut', 0, 0.13, 0.35, { edge: 0 });
   // The worktop: three thick boards, one a paler repair.
@@ -432,22 +432,25 @@ function hatch(g: THREE.Group, w: number): void {
   for (let i = 0; i < 4; i++) c.turn([[0, 0], [0.09, 0], [0.12, 0.022], [0, 0.03]], 8, i === 2 ? 'royal' : 'foam', -w * 0.3 + i * 0.27, 0.6, -0.375, { rot: [-Math.PI / 2 + 0.12, 0, 0] });
   for (const [x, t] of [[-w * 0.31, 'royal'], [-w * 0.16, 'clay']] as const) for (const y of [0.18, 0.24]) c.turn([[0, 0], [0.055, 0], [0.105, 0.075], [0.085, 0.075], [0, 0.02]], 7, t, x, y, -0.385);
   for (const [i, t] of (['cream', 'oxblood', 'cream'] as const).entries()) c.board(0.36, 0.055, 0.17, t, w * 0.17, 0.18 + i * 0.053, -0.385, { edge: 0 });
-  // The awning: laths of cloth from the ridge to the front beam, every one ending in a cut tail; a short fall behind.
-  c.board(w * 0.98, 0.12, 0.14, 'oak', 0, 1.5, -0.33, { edge: 0.024, cuts: 2 });
-  c.board(w * 0.94, 0.08, 0.08, 'oak', 0, 1.375, 0.2, { edge: 0 });
-  const n = 9;
-  const sw = (w * 0.985) / n;
-  for (let i = 0; i < n; i++) {
-    const x = -((n - 1) / 2) * sw + i * sw;
-    const t: Tone = i % 2 ? 'foam' : 'oxblood';
-    c.beam([x, 1.64, -0.37], [x, 1.455, 0.32], sw * 0.995, 0.035, t, { edge: 0, grain: 'x' });
-    c.at([x, 1.46, 0.325], [Math.PI, 0, 0], 1, () => c.board(sw * 0.96, 0.15, 0.028, t, 0, 0, 0, { edge: 0, taper: [0.4, 1], grain: 'y', trim: true }));
-    c.at([x, 1.645, -0.385], [Math.PI, 0, 0], 1, () => c.board(sw * 0.96, 0.13, 0.028, t, 0, 0, 0, { edge: 0, taper: [0.4, 1], grain: 'y', trim: true }));
+  // The plate rack over it (24 Dec: a striped market awning does not belong indoors): a shallow oak shelf with a lip, held by the back posts,
+  // crocks on it, a ladle and herbs under it. It ends well behind the worktop's front, so the plates show from above.
+  c.board(w * 0.98, 0.07, 0.4, 'oak', 0, 1.42, -0.25, { edge: 0.02, streaks: 2, grain: 'x' });
+  c.board(w * 0.98, 0.12, 0.05, 'chestnut', 0, 1.43, -0.035, { edge: 0.014 });
+  c.board(w * 0.98, 0.3, 0.05, 'walnut', 0, 1.45, -0.43, { edge: 0.018, cuts: 2 });
+  for (const s of [-1, 1]) c.board(0.05, 0.22, 0.36, 'chestnut', s * w * 0.475, 1.47, -0.25, { edge: 0.014 });
+  // Two stone jars with cloth lids, a stack of bowls, three standing plates.
+  for (const [x, t, lid] of [[-w * 0.36, 'clay', 'cream'], [-w * 0.23, 'cream', 'oxblood']] as const) {
+    c.turn([[0, 0], [0.08, 0], [0.105, 0.05], [0.1, 0.15], [0.07, 0.19], [0, 0.19]], 8, t, x, 1.49, -0.24);
+    c.turn([[0, 0.05], [0.055, 0.045], [0.092, 0], [0, 0]], 8, lid, x, 1.67, -0.24);
   }
-  c.board(w * 0.985, 0.05, 0.07, 'oxbloodDark', 0, 1.63, -0.37, { edge: 0.018 });
+  for (const [i, t] of (['clay', 'cream', 'clay'] as const).entries()) c.turn([[0, 0], [0.06, 0], [0.12, 0.07], [0.1, 0.07], [0, 0.02]], 8, t, w * 0.02, 1.49 + i * 0.045, -0.23);
+  for (let i = 0; i < 3; i++) c.turn([[0, 0], [0.09, 0], [0.125, 0.022], [0, 0.03]], 8, i === 1 ? 'royal' : 'cream', w * 0.19 + i * w * 0.115, 1.61, -0.36, { rot: [Math.PI / 2 - 0.2, 0, 0] });
+  c.board(0.03, 0.22, 0.03, 'petrol', -w * 0.3, 1.2, -0.12, { edge: 0 });
+  c.turn([[0, 0], [0.05, 0.015], [0.065, 0.06], [0, 0.05]], 7, 'petrol', -w * 0.3, 1.15, -0.1);
+  c.turn([[0, 0], [0.045, 0.05], [0.05, 0.12], [0.018, 0.2], [0, 0.22]], 6, 'leaf', -w * 0.12, 1.2, -0.12);
   // The bell hangs from an iron arm on the right front.
   const bx = w * 0.38;
-  c.board(0.035, 0.05, 0.26, 'petrol', bx, 1.36, 0.32, { edge: 0 });
+  c.board(0.035, 0.05, 0.5, 'petrol', bx, 1.36, 0.2, { edge: 0 });
   c.turn([[0, 0], [0.028, 0], [0.028, 0.05], [0, 0.05]], 6, 'petrol', bx, 1.31, 0.42);
   c.turn([[0.09, 0], [0.105, 0.01], [0.078, 0.05], [0.066, 0.11], [0.03, 0.14], [0, 0.14]], 9, 'brass', bx, 1.18, 0.42);
   c.turn([[0, 0], [0.028, 0.01], [0.028, 0.035], [0, 0.05]], 6, 'brassDark', bx, 1.155, 0.42);

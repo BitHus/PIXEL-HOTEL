@@ -23,6 +23,9 @@ export const BOARD_LIT = tone('#a87446', PAT.planks);
 /** Fieldstone: footings, hearth, door arches, window surrounds. */
 export const STONE = tone('#8e8e90', PAT.stone);
 export const STONE_LIT = tone('#a8a7a6');
+/** The kitchen's own wall foot (24 Dec): brown sandstone, one with its floor; the grey one went blue away from the fire. */
+export const SANDSTONE = tone('#957a5c', PAT.stone);
+export const SANDSTONE_LIT = tone('#ae9372');
 export const STONE_DARK = tone('#74747a');
 /** Blackened iron: bands, hinges, brackets. */
 export const IRON = tone('#474c5a');
