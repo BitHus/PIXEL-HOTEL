@@ -1,15 +1,9 @@
 // B1 (21 Dec, artist): the REAL shapes of the ultra rare and legendary blocks (docs: Blokken uiterlijk, hoofdstuk 5). One merged geometry per
 // shape, faces grouped by material index (0..5 as BoxGeometry: +x, -x, +y top, -y, +z, -z) so it draws exactly like a cube (the look's side
 // and top materials apply, bevel and gem cut included). Frame = block-centred (y from -h/2 to +h/2), like shapeGeo.ts.
-//   bevel   the CHAMFERED cube: 6 faces, 12 edge strips, 8 corner triangles = 44 triangles. The edge strips show the outer band of the
-//           face texture, so the painted cut (gemLooks.ts) and the real chamfer line up.
-//   crown   hearthstar: the bevel cube + a low FLAME CROWN on top (a plinth, a ring of 8 flames, one tall centre flame) = 92 triangles.
-//   bowl    moonwell: the bevel cube + a raised stone rim round a sunk water mirror (the moon shows in the water) = 70 triangles.
-//   spires  quartz: the bevel cube + three crystal points that break the top edge = 80 triangles.
-//   caps    glowshroom: the bevel cube + three small glowing mushrooms on top = 80 triangles.
-// B3 (21 Dec): two RARE blocks have a shape of their own as well (small budgets, no cut):
-//   bow     gift box: the plain cube + a ribbon bow (two loops, two tails, a knot) = 46 triangles.
-//   hood    toadstool: a round-shouldered cap over a narrower stem, the cap hangs over it on all sides = 30 triangles.
+//   bevel   the CHAMFERED cube = 44 triangles. Since 24 Dec only the little drop of a precious block (fx/dropShapes.ts).
+//   framed  legendary: the cube with a raised gold frame round every face, the picture sunk behind it = 92 triangles.
+//   well    moonwell: the same, with its water sunk in the top = 108 triangles.
 // OWN WORLDS (23 Dec): 'padlock' world lock: a stout gold padlock with a keyhole on all four sides under a steel shackle = 94 triangles. Always.
 // B5 (22 Dec): three blocks are a small turned MODEL (8 sides, flat colours from fixed texels of their side face, b5Faces.ts TOY_TEXELS):
 //   bell     call bell: a brass bell (flared lip, waist, shoulder, knob) on a wooden foot = 118 triangles. Only on the top of a stack.
@@ -17,16 +11,15 @@
 //   bollard  rope post: a round mooring post with two rope wraps and a wider head = 182 triangles. Always (things may stand on its head).
 // Pure maths + three.js geometry (tested in Node: gemShapes.test.ts). No new material, no new draw call (same six groups).
 import * as THREE from 'three';
-import { getBlockType, isBlockId, WORLD_LOCK_ID } from '@pixel-hotel/shared';
+import { formOf, getBlockType, isBlockId, WORLD_LOCK_ID } from '@pixel-hotel/shared';
 import { BLOCK_H, BLOCK_W } from './blockLayout.ts';
-import { TOPPER_TEXELS } from './b1Faces.ts';
 import { TOY_TEXELS } from './b5Faces.ts';
 
 /** The texture coordinate of the centre of texel (x, y) of a 32 face (y down): toppers take their colour from the top face's design. */
 const tx = (p: readonly [number, number]): UV => [(p[0] + 0.5) / 32, 1 - (p[1] + 0.5) / 32];
 
-export type GemShapeKind = 'bevel' | 'crown' | 'bowl' | 'spires' | 'caps' | 'bow' | 'hood' | 'bell' | 'cushion' | 'bollard' | 'padlock';
-export const GEM_SHAPE_KINDS: readonly GemShapeKind[] = ['bevel', 'crown', 'bowl', 'spires', 'caps', 'bow', 'hood', 'bell', 'cushion', 'bollard', 'padlock'];
+export type GemShapeKind = 'bevel' | 'framed' | 'well' | 'bell' | 'cushion' | 'bollard' | 'padlock';
+export const GEM_SHAPE_KINDS: readonly GemShapeKind[] = ['bevel', 'framed', 'well', 'bell', 'cushion', 'bollard', 'padlock'];
 /** B5: the kinds that are a whole small model (no cube under them): no cube-face emblems, their own triangle budget. */
 export const TOY_SHAPE_KINDS: ReadonlySet<GemShapeKind> = new Set(['bell', 'cushion', 'bollard', 'padlock']);
 /** B5: triangles a toy shape may cost (the guide: a toy model under 300). */
@@ -37,10 +30,8 @@ export function isGemShapeKind(v: unknown): v is GemShapeKind {
 
 /** The chamfer of the cut cube (world units, about 2 texels of the 32 texel face). */
 export const GEM_CHAMFER = 0.07;
-/** Triangle budgets (the guide: bevel 44, a topper at most 40 extra, a legendary at most 120 in all). */
-export const GEM_SHAPE_TRIS: Readonly<Record<GemShapeKind, number>> = { bevel: 44, crown: 92, bowl: 70, spires: 80, caps: 80, bow: 46, hood: 30, bell: 112, cushion: 136, bollard: 182, padlock: 94 };
-/** How far a topper rises above the top of the cube (world units): the icon frame needs it. */
-export const GEM_TOPPER_H: Readonly<Record<GemShapeKind, number>> = { bevel: 0, crown: 0.36, bowl: 0.1, spires: 0.32, caps: 0.22, bow: 0.2, hood: 0, bell: 0, cushion: 0, bollard: 0, padlock: 0 };
+/** Triangle budgets (the guide: a cut stone 44, a legendary at most 120). */
+export const GEM_SHAPE_TRIS: Readonly<Record<GemShapeKind, number>> = { bevel: 44, framed: 92, well: 108, bell: 112, cushion: 136, bollard: 182, padlock: 94 };
 
 type V3 = readonly [number, number, number];
 type UV = readonly [number, number];
@@ -169,161 +160,6 @@ function addBevel(m: Builder, w: number, h: number, c: number): void {
   }
 }
 
-/** A pyramid with an n-sided base (round: a cone-ish crown flame), the base centre at (cx, y0, cz), no bottom (never seen). */
-function addPyramid(m: Builder, mat: number, cx: number, y0: number, cz: number, r: number, hh: number, sides: number, uvBase: UV, uvTip: UV, spin = 0): void {
-  const rim = (i: number): V3 => [cx + Math.cos(spin + (i / sides) * Math.PI * 2) * r, y0, cz + Math.sin(spin + (i / sides) * Math.PI * 2) * r];
-  const tip: V3 = [cx, y0 + hh, cz];
-  for (let i = 0; i < sides; i++) {
-    const a = rim(i);
-    const b = rim(i + 1);
-    const mid: V3 = [(a[0] + b[0]) / 2 - cx, 0.35 * hh, (a[2] + b[2]) / 2 - cz];
-    m.tri(mat, mid, a, b, tip, uvBase, uvBase, uvTip);
-  }
-}
-
-/** An upright box with its top face (4 sides + top = 10 triangles), UVs one flat point. */
-function addPlinth(m: Builder, mat: number, y0: number, y1: number, half: number, uv: UV): void {
-  const p = (x: number, y: number, z: number): V3 => [x, y, z];
-  const c = [[-half, -half], [half, -half], [half, half], [-half, half]] as const;
-  for (let i = 0; i < 4; i++) {
-    const [x0, z0] = c[i]!;
-    const [x1, z1] = c[(i + 1) % 4]!;
-    const out: V3 = [(x0 + x1) / 2, 0, (z0 + z1) / 2];
-    m.quad(mat, out, p(x0, y0, z0), p(x1, y0, z1), p(x1, y1, z1), p(x0, y1, z0), [uv, uv, uv, uv]);
-  }
-  m.quad(mat, [0, 1, 0], p(-half, y1, -half), p(half, y1, -half), p(half, y1, half), p(-half, y1, half), [uv, uv, uv, uv]);
-}
-
-function addCrown(m: Builder, top: number): void {
-  // the flames are coloured from the hearth star's left arm (b1Faces TOPPER_TEXELS.crown): walnut band, orange flames with butter tips,
-  // the tall centre flame running orange -> butter -> white
-  const T = TOPPER_TEXELS.crown;
-  addPlinth(m, 2, top, top + 0.04, 0.3, tx(T.plinth)); // 10
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-    const tall = i % 2 === 0;
-    addPyramid(m, 2, Math.cos(a) * 0.23, top + 0.04, Math.sin(a) * 0.23, 0.062, tall ? 0.2 : 0.13, 4, tx(T.base), tx(tall ? T.mid : T.base), a); // 4 each
-  }
-  addPyramid(m, 2, 0, top + 0.04, 0, 0.12, 0.32, 6, tx(T.base), tx(T.tip)); // 6
-}
-
-function addBowl(m: Builder, w: number, top: number): void {
-  const out = w / 2 - GEM_CHAMFER - 0.02;
-  const inn = out - 0.12;
-  const rimH = 0.09;
-  const y1 = top + rimH;
-  const P = (x: number, y: number, z: number): V3 => [x, y, z];
-  // the rim: outer walls, inner walls, top ring (four trapezoids): 8 + 8 + 8 = 24 triangles
-  const sq = (r: number, y: number): V3[] => [P(-r, y, -r), P(r, y, -r), P(r, y, r), P(-r, y, r)];
-  const oLo = sq(out, top), oHi = sq(out, y1), iLo = sq(inn, top), iHi = sq(inn, y1);
-  for (let i = 0; i < 4; i++) {
-    const j = (i + 1) % 4;
-    const mid: V3 = [(oLo[i]![0] + oLo[j]![0]) / 2, 0, (oLo[i]![2] + oLo[j]![2]) / 2];
-    m.quad(2, mid, oLo[i]!, oLo[j]!, oHi[j]!, oHi[i]!);
-    m.quad(2, [-mid[0], 0, -mid[2]], iLo[i]!, iLo[j]!, iHi[j]!, iHi[i]!);
-    m.quad(2, [0, 1, 0], oHi[i]!, oHi[j]!, iHi[j]!, iHi[i]!);
-  }
-  // the water mirror (2 triangles), a hair above the cube's top; the moon of the top texture shows in it
-  const wy = top + 0.035;
-  m.quad(2, [0, 1, 0], P(-inn, wy, -inn), P(inn, wy, -inn), P(inn, wy, inn), P(-inn, wy, inn));
-}
-
-function addSpires(m: Builder, top: number): void {
-  const T = TOPPER_TEXELS.spires;
-  const light = tx(T.body);
-  const tipc = tx(T.upper);
-  // three crystal points, each a 4-sided prism with a pointed tip (12 triangles)
-  const pts: readonly [number, number, number, number, number][] = [[-0.2, 0.06, 0.07, 0.2, 0.12], [0.1, -0.14, 0.06, 0.15, 0.1], [0.19, 0.16, 0.05, 0.1, 0.08]];
-  for (const [x, z, s, body, tip] of pts) {
-    const lo = (i: number): V3 => [x + (i === 0 || i === 3 ? -s : s), top, z + (i < 2 ? -s : s)];
-    const hi = (i: number): V3 => [lo(i)[0] * 0.82 + x * 0.18, top + body, lo(i)[2] * 0.82 + z * 0.18];
-    const order = [0, 1, 2, 3];
-    for (let k = 0; k < 4; k++) {
-      const i = order[k]!;
-      const j = order[(k + 1) % 4]!;
-      const outv: V3 = [(lo(i)[0] + lo(j)[0]) / 2 - x, 0, (lo(i)[2] + lo(j)[2]) / 2 - z];
-      m.quad(2, outv, lo(i), lo(j), hi(j), hi(i), [light, light, tipc, tipc]);
-      m.tri(2, outv, hi(i), hi(j), [x, top + body + tip, z], tipc, tipc, tx(T.tip));
-    }
-  }
-}
-
-function addCaps(m: Builder, top: number): void {
-  // three glowing mushrooms: a 3-sided stem and a 6-sided flat cap (12 triangles each); colours from the top face (TOPPER_TEXELS.caps)
-  const cyan = tx(TOPPER_TEXELS.caps.cap);
-  const cream = tx(TOPPER_TEXELS.caps.stem);
-  const caps: readonly [number, number, number, number][] = [[-0.2, 0.08, 0.13, 0.1], [0.14, -0.14, 0.1, 0.14], [0.17, 0.17, 0.08, 0.08]];
-  for (const [x, z, r, stem] of caps) {
-    const sr = r * 0.28;
-    // the stem: a triangular prism (3 sides = 6 triangles)
-    const lo = (i: number): V3 => [x + Math.cos((i / 3) * Math.PI * 2) * sr, top, z + Math.sin((i / 3) * Math.PI * 2) * sr];
-    const hi = (i: number): V3 => [lo(i)[0], top + stem, lo(i)[2]];
-    for (let i = 0; i < 3; i++) {
-      const j = (i + 1) % 3;
-      m.quad(2, [lo(i)[0] + lo(j)[0] - 2 * x, 0, lo(i)[2] + lo(j)[2] - 2 * z], lo(i), lo(j), hi(j), hi(i), [cream, cream, cream, cream]);
-    }
-    addPyramid(m, 2, x, top + stem, z, r, r * 0.55, 6, cyan, cyan);
-  }
-}
-
-/** The plain cube (12 triangles), the gift box under its bow. */
-function addCube(m: Builder, w: number, h: number): void {
-  for (const f of FACES) {
-    const at = (a: number, b: number): V3 => [0, 1, 2].map((i) => (f.n[i]! + f.u[i]! * a + f.v[i]! * b) * (i === 1 ? h : w) / 2) as unknown as V3;
-    m.quad(f.mat, f.n, at(-1, -1), at(1, -1), at(1, 1), at(-1, 1));
-  }
-}
-
-/** Gift box: two upright loops (a fat wedge with a dark mouth) and two flat tails round a knot, along the two diagonals of the top. */
-function addBow(m: Builder, top: number): void {
-  const lit = tx([15, 3]); // ribbon butter
-  const dark = tx([18, 3]); // its gold shaded edge
-  const at = (dir: number, along: number, side: number, y: number): V3 => {
-    const c = Math.SQRT1_2;
-    // loops lie across the screen (the view looks along x = z), so both show from the front
-    return [(along * dir + side) * c, top + y, (-along * dir + side) * c];
-  };
-  for (const dir of [-1, 1]) {
-    // a loop: narrow and low at the knot, wide and high at its outer end (4 sides + the end = 10 triangles)
-    const n = [at(dir, 0.03, -0.05, 0.02), at(dir, 0.03, 0.05, 0.02), at(dir, 0.03, 0.05, 0.12), at(dir, 0.03, -0.05, 0.12)];
-    const f = [at(dir, 0.32, -0.12, 0.01), at(dir, 0.32, 0.12, 0.01), at(dir, 0.27, 0.11, 0.19), at(dir, 0.27, -0.11, 0.19)];
-    const mid = at(dir, 0.17, 0, 0.08);
-    for (let i = 0; i < 4; i++) {
-      const j = (i + 1) % 4;
-      const out: V3 = [(n[i]![0] + n[j]![0] + f[i]![0] + f[j]![0]) / 4 - mid[0], (n[i]![1] + n[j]![1] + f[i]![1] + f[j]![1]) / 4 - mid[1], (n[i]![2] + n[j]![2] + f[i]![2] + f[j]![2]) / 4 - mid[2]];
-      const c = i === 2 ? lit : dark;
-      m.quad(2, out, n[i]!, n[j]!, f[j]!, f[i]!, [c, c, c, c]);
-    }
-    m.quad(2, at(dir, 1, 0, -top), f[0]!, f[1]!, f[2]!, f[3]!, [dark, dark, dark, dark]);
-    // a tail toward the viewer (one flat strip, 2 triangles, a hair above the top)
-    const t: V3[] = [at(dir, 0, 0.04, 0.03), at(dir, 0.1, 0.02, 0.03), at(dir, 0.22, 0.3, 0.012), at(dir, 0.08, 0.34, 0.012)];
-    m.quad(2, [0, 1, 0], t[0]!, t[1]!, t[2]!, t[3]!, [lit, lit, lit, lit]);
-  }
-  // the knot
-  addPlinth(m, 2, top, top + 0.16, 0.075, lit);
-}
-
-/** Toadstool: the cap (sloped shoulders, a full-width rim) over a narrower stem. The side texture's cap half and stem half fall on them. */
-function addHood(m: Builder, w: number, h: number): void {
-  const r = w / 2;
-  const inTop = r - 0.13;
-  const stem = r - 0.15;
-  const y = [-h / 2, h / 2 - (15 / 32) * h, h / 2 - 0.13, h / 2] as const;
-  const ring = (s: number, yy: number): V3[] => [[-s, yy, -s], [s, yy, -s], [s, yy, s], [-s, yy, s]];
-  const mats = [5, 0, 4, 1]; // the sides between ring corners: -z, +x, +z, -x
-  const [s0, s1, u, c0, c1, t] = [ring(stem, y[0]), ring(stem, y[1]), ring(r, y[1]), ring(r, y[1]), ring(r, y[2]), ring(inTop, y[3])];
-  for (let i = 0; i < 4; i++) {
-    const j = (i + 1) % 4;
-    const n = FACES[mats[i]!]!.n;
-    m.quad(mats[i]!, n, s0[i]!, s0[j]!, s1[j]!, s1[i]!); // stem
-    m.quad(mats[i]!, n, c0[i]!, c0[j]!, c1[j]!, c1[i]!); // rim
-    m.quad(2, [n[0], 1, n[2]], c1[i]!, c1[j]!, t[j]!, t[i]!); // shoulder
-  }
-  m.quad(2, [0, 1, 0], t[0]!, t[1]!, t[2]!, t[3]!);
-  m.quad(3, [0, -1, 0], u[0]!, u[1]!, u[2]!, u[3]!); // the gills
-  m.quad(3, [0, -1, 0], s0[0]!, s0[1]!, s0[2]!, s0[3]!);
-}
-
 /** B5: one ring of a turned shape: 8 corners round the y axis at height y, flat sides facing the four axes. `sq` 0 = a regular octagon,
  *  toward 1 = a square with small cut corners (the pillow). */
 function ring8(r: number, y: number, sq = 0): V3[] {
@@ -364,6 +200,49 @@ function addSlab(m: Builder, y0: number, y1: number, half: number, side: UV, top
     m.quad(4, [(x0 + x1) / 2, 0, (z0 + z1) / 2], [x0, y0, z0], [x1, y0, z1], [x1, y1, z1], [x0, y1, z0], [side, side, side, side]);
   }
   m.quad(4, [0, 1, 0], [-half, y1, -half], [half, y1, -half], [half, y1, half], [-half, y1, half], [top, top, top, top]);
+}
+
+/** LEGENDARY (24 Dec): the width of the raised gold frame round a face and how deep its panel lies behind it (of the cube's edge). */
+export const FRAME_W = 0.07;
+const FRAME_DEEP = 0.05;
+/** One face with a raised frame: a flat rail, a slope and the sunk panel (18 triangles). The painted frame (art-src facePatterns) lies on it. */
+function addFramedFace(m: Builder, f: (typeof FACES)[number], w: number, h: number): void {
+  const at = (a: number, b: number, inset: number, deep: number): V3 => {
+    const k = 1 - 2 * inset;
+    return [0, 1, 2].map((i) => ((f.n[i]! * (1 - 2 * deep) + (f.u[i]! * a + f.v[i]! * b) * k) * (i === 1 ? h : w)) / 2) as unknown as V3;
+  };
+  const ring = (inset: number, deep: number): V3[] => [at(-1, -1, inset, deep), at(1, -1, inset, deep), at(1, 1, inset, deep), at(-1, 1, inset, deep)];
+  const [o, r, p] = [ring(0, 0), ring(FRAME_W, 0), ring(FRAME_W + 0.03, FRAME_DEEP)];
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4;
+    m.quad(f.mat, f.n, o[i]!, o[j]!, r[j]!, r[i]!);
+    m.quad(f.mat, f.n, r[i]!, r[j]!, p[j]!, p[i]!);
+  }
+  m.quad(f.mat, f.n, p[0]!, p[1]!, p[2]!, p[3]!);
+}
+function addPlainFace(m: Builder, f: (typeof FACES)[number], w: number, h: number): void {
+  const at = (a: number, b: number): V3 => [0, 1, 2].map((i) => ((f.n[i]! + f.u[i]! * a + f.v[i]! * b) * (i === 1 ? h : w)) / 2) as unknown as V3;
+  m.quad(f.mat, f.n, at(-1, -1), at(1, -1), at(1, 1), at(-1, 1));
+}
+function addFramed(m: Builder, w: number, h: number): void {
+  for (const f of FACES) if (f.mat === 3) addPlainFace(m, f, w, h); else addFramedFace(m, f, w, h);
+}
+
+/** Moonwell (24 Dec): the cube with its water sunk in the top: a stone coping round an eight-sided shaft, the water deep in it. */
+export const WELL_DEPTH = 0.16;
+function addWell(m: Builder, w: number, h: number): void {
+  const [r, top, inner] = [w / 2, h / 2, w * 0.335];
+  for (const f of FACES) if (f.mat === 3) addPlainFace(m, f, w, h); else if (f.mat !== 2) addFramedFace(m, f, w, h); // 74
+  const [a, b] = [ring8(inner, top), ring8(inner, top - WELL_DEPTH * h)];
+  const up: V3 = [0, 1, 0];
+  const corner = (x: number, z: number): V3 => [Math.sign(x) * r, top, Math.sign(z) * r];
+  for (let i = 0; i < 8; i++) {
+    const [p, q] = [a[i]!, a[(i + 1) % 8]!];
+    if (i % 2 === 0) m.quad(2, up, p, q, corner(q[0], q[2]), corner(p[0], p[2]));
+    else m.tri(2, up, p, q, corner(p[0], p[2]));
+    m.quad(2, [-(p[0] + q[0]), 0, -(p[2] + q[2])], p, q, b[(i + 1) % 8]!, b[i]!);
+  } // 28
+  for (let i = 1; i + 1 < 8; i++) m.tri(2, up, b[0]!, b[i]!, b[i + 1]!); // 6: the water
 }
 
 /** Call bell: a wooden foot, the brass bell on it (lip, waist, shoulder), a knob. The lit and shaded brass tones fall on its west and east. */
@@ -494,20 +373,13 @@ export function gemShapeGeometry(kind: GemShapeKind, grow = 0, projected = false
   const w = BLOCK_W + grow;
   const h = BLOCK_H + grow;
   const m = new Builder(w, h, projected);
-  const top = h / 2;
   if (kind === 'bell') addBell(m, h);
   else if (kind === 'cushion') addCushion(m, w, h);
   else if (kind === 'bollard') addBollard(m, h);
   else if (kind === 'padlock') addPadlock(m, h);
-  else if (kind === 'hood') addHood(m, w, h);
-  else if (kind === 'bow') {
-    addCube(m, w, h);
-    addBow(m, top);
-  } else addBevel(m, w, h, GEM_CHAMFER);
-  if (kind === 'crown') addCrown(m, top);
-  else if (kind === 'bowl') addBowl(m, w, top);
-  else if (kind === 'spires') addSpires(m, top);
-  else if (kind === 'caps') addCaps(m, top);
+  else if (kind === 'well') addWell(m, w, h);
+  else if (kind === 'framed') addFramed(m, w, h);
+  else addBevel(m, w, h, GEM_CHAMFER);
   return m.geometry();
 }
 
@@ -519,20 +391,21 @@ export function gemShapeTriangles(kind: GemShapeKind): number {
   return n;
 }
 
-/** Which blocks wear a gem shape: every ULTRA RARE and LEGENDARY cube (the chamfered cut); four of them a topper, but only while
- *  nothing stands on them (a block on top hides the topper: then the plain chamfered cube). Stairs, slabs and other shapes keep theirs. */
-const TOPPERS: Readonly<Record<string, GemShapeKind>> = { hearthstar: 'crown', moonwell: 'bowl', quartz: 'spires', glowshroom: 'caps' };
-/** B3: the two rare blocks with a shape of their own; with a block on top they are the plain cube (null). */
-const RARE_SHAPES: Readonly<Record<string, GemShapeKind>> = { gift_box: 'bow', toadstool: 'hood', call_bell: 'bell', spring_cushion: 'cushion' };
+/** Which blocks have a shape of their own. 24 Dec (owner): a block is a TRUE CUBE, also the precious ones (their cut is modelled in the
+ *  face); a legendary one has a raised frame round every face; only the moonwell opens its top, and the toys and the lock are small models. A toy with a block on it is the plain cube (null). */
+const SHAPES: Readonly<Record<string, GemShapeKind>> = { moonwell: 'well', call_bell: 'bell', spring_cushion: 'cushion' };
 export function gemShapeOf(id: string, open = true): GemShapeKind | null {
   if (!isBlockId(id)) return null;
   if (id === 'rope_post') return 'bollard'; // B5: a post is a post, also with something standing on its head
   if (id === WORLD_LOCK_ID) return 'padlock'; // OWN WORLDS: a lock is a lock, also with something standing on it
-  if (RARE_SHAPES[id]) return open ? RARE_SHAPES[id]! : null;
+  if (open && SHAPES[id]) return SHAPES[id]!;
+  return getBlockType(id).rank === 'legendary' && !formOf(id) ? 'framed' : null;
+}
+/** An ultra rare or legendary cube: its little drop on the ground is a cut stone. */
+export function isCutStone(id: string): boolean {
+  if (!isBlockId(id) || id === WORLD_LOCK_ID) return false;
   const rank = getBlockType(id).rank;
-  if (rank !== 'ultra_rare' && rank !== 'legendary') return null;
-  const topper = TOPPERS[id];
-  return topper && open ? topper : 'bevel';
+  return rank === 'ultra_rare' || rank === 'legendary';
 }
 
 const shapeCache = new Map<string, THREE.BufferGeometry>();

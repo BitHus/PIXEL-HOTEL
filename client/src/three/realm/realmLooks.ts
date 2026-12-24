@@ -99,6 +99,12 @@ const PATH_BLOCKS = new Set(['pale_gravel', 'cobblestone', 'grit']);
 const WAY_KINDS = new Set(['t:path', 't:cobble']);
 const GROUND_KINDS = new Set(['grass', 'dirt', 't:dirt', 't:sand', 't:moss', 't:heath', 't:tilled']);
 
+/** The frame round a pane: clear glass and ice in pale cut glass, stained glass in lead, a window in its own wood (like their painted faces). */
+function glassFrame(id: string): Rgb {
+  if (id === 'window_pane') return mix(rgb('walnut'), rgb('oak'), 0.45);
+  return id === 'glass' || id === 'ice_crystal' ? mix(rgb('white'), rgb('sky'), 0.22) : mix(rgb('steel'), rgb('slate'), 0.4);
+}
+
 /** LAND JOINS 23 DEC (realmJoins.ts): how a kind joins its neighbours, and the colour of its frame, kerb or boards. */
 export function joinOf(kind: string): { join: number; trim: Rgb } {
   const wood = mix(rgb('walnut'), rgb('oak'), 0.45);
@@ -108,5 +114,5 @@ export function joinOf(kind: string): { join: number; trim: Rgb } {
   if (PATH_BLOCKS.has(kind)) return { join: JOIN_PATH, trim: mix(rgb('silver'), rgb('steel'), 0.45) };
   if (kind === 'hedge_block' || kind === 't:hedge_block' || kind === 'firefly_hedge') return { join: JOIN_HEDGE, trim: wood };
   const id = kind.includes('@') || kind.startsWith('t:') ? null : realmBlockId(kind);
-  return { join: id !== null && isSeeThrough(id) && realmShapeOf(kind) === null ? JOIN_GLASS : 0, trim: wood };
+  return { join: id !== null && isSeeThrough(id) && realmShapeOf(kind) === null ? JOIN_GLASS : 0, trim: id && isSeeThrough(id) ? glassFrame(id) : wood };
 }

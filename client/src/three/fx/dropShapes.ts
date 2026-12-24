@@ -8,7 +8,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { PALETTE, RANK_COLORS, getMaterialType, isBlockId, isDrinkId, isFoodId, isMaterialId, isSeedId, paletteColor, type Rank } from '@pixel-hotel/shared';
 import { BLOCK_W } from '../blocks/blockLayout.ts';
 import { blockLook } from '../blocks/blockLooks.ts';
-import { gemShapeGeometry, gemShapeOf } from '../blocks/gemShapes.ts';
+import { gemShapeGeometry, isCutStone } from '../blocks/gemShapes.ts';
 import { cropProduce, isCropModelId } from '../blocks/cropModels3d.ts';
 import { itemColor, readableColor } from '../core/itemColor.ts';
 import { hex } from '../kit.ts';
@@ -156,7 +156,7 @@ export function dropChunk(item: string, color: string): THREE.Group {
       const look = isBlockId(item) ? blockLook(item) : null;
       const side = look ? readableColor(hex(look.base)) : color;
       const top = look ? readableColor(hex(look.top)) : color;
-      if (isBlockId(item) && gemShapeOf(item, false) === 'bevel') {
+      if (isCutStone(item)) {
         add(g, cutBlockGeo(), dm(side, 0.4));
         add(g, cutCapGeo(), dm(top, 0.5), 0, DROP_BLOCK_W + 0.02, 0);
         break;

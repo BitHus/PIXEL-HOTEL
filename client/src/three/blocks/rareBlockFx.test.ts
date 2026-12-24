@@ -15,7 +15,7 @@ describe('rare blocks feel special (owner 7 Dec)', () => {
     expect(rareFxOf('not_a_block')).toBeNull();
   });
   it('the cinder block glows with ember cracks, breathes, gives off embers, has a night aura and a big break burst', () => {
-    expect(rareFxOf('cinder_block')).toMatchObject({ rank: 'ultra_rare', emblem: 'glint', motes: 'embers', halo: true }); // B1: the Y crack is in its face
+    expect(rareFxOf('cinder_block')).toMatchObject({ rank: 'ultra_rare', motes: 'embers', halo: true }); // B1: the Y crack is in its face
     expect(rareFxOf('cinder_block')!.pulseHz).toBeGreaterThan(0);
     expect(rareFxOf('cinder_block')!.burst).toBeGreaterThan(rareFxOf('glass')!.burst);
   });

@@ -7,16 +7,17 @@
 // arrays (19 bytes a vertex, transferred, no copy); the main thread only uploads, at most ONE finished edit batch per frame. When the
 // worker cannot run, the same core runs here (the old cost). The look is the old mesher's, proven by realmMeshGolden.test.ts.
 import * as THREE from 'three';
-import { formOf, isRoofBlock, PALETTE, PALETTE_NAMES, R_GRASS as GRASS, type RealmGrid as Realm } from '@pixel-hotel/shared';
+import { formOf, PALETTE, PALETTE_NAMES, type RealmGrid as Realm } from '@pixel-hotel/shared';
 import { blockLook } from '../blocks/blockLooks.ts';
-import { landFaces } from '../blocks/blockTextures.ts';
-import { HAZE, SEAM } from '../blocks/heightReads.ts';
-import { BASE_COLORS, joinOf, mix, rgb } from './realmLooks.ts';
+import { drawPattern } from '../blocks/blockTextures.ts';
+import { FACE_TILE, faceSheet, onFaceSheet, tileAt } from '../blocks/faceAtlas.ts';
+import { HAZE } from '../blocks/heightReads.ts';
+import { joinOf } from './realmLooks.ts';
 import { landModelOf } from './landModels.ts';
-import { ATLAS_PAIRS, ATLAS_ROWS, FORM_FENCE, FORM_MODEL, PAINTED, buildPacked, COL_MAX, type LookTable, type PackedChunk, type PackedMesh, POS_Q } from './realmMeshCore.ts';
-import { CHUNK, chunkSlab, lookTable, type MeshLook, type Rgb, touchedChunks } from './realmMesher.ts';
+import { ATLAS_INSET, ATLAS_PAIRS, ATLAS_ROWS, FORM_FENCE, FORM_MODEL, PAINTED, buildPacked, COL_MAX, type LookTable, type PackedChunk, type PackedMesh, POS_Q } from './realmMeshCore.ts';
+import { CHUNK, chunkSlab, lookTable, type MeshLook, touchedChunks } from './realmMesher.ts';
 import { type MeshClient, meshClient } from './realmMeshPool.ts';
-import { addGemChunks, gemUniforms, type GemUniforms, glowsOnLand, packGemAlpha, updateGemUniforms } from './realmGems.ts';
+import { addGemChunks, gemUniforms, type GemUniforms, updateGemUniforms } from './realmGems.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { GROUND_PAINT_GLSL, PATH_BEND } from '../fx/groundPaint.ts';
 
@@ -37,7 +38,7 @@ export function atlasId(kind: string): string {
 /** Use a fixed atlas layout even when a new kind is appended. Already drawn chunks keep their UVs. */
 export function atlasTable(realm: Realm, look: MeshLook): LookTable {
   const table = lookTable(realm, look);
-  table.atlasRow = Uint8Array.from(realm.palette, (kind) => isRoofBlock(kind) ? 0 : PAINTED.indexOf(atlasId(kind)) + 1);
+  table.atlasRow = Uint8Array.from(realm.palette, (kind) => PAINTED.indexOf(atlasId(kind)) + 1);
   table.join = new Uint8Array(256);
   table.trim = new Float64Array(256 * 3);
   realm.palette.forEach((kind, i) => {
@@ -53,66 +54,57 @@ export function atlasTable(realm: Realm, look: MeshLook): LookTable {
   return table;
 }
 
-/** B7: under the land's sun the shade side of a night or ink block falls to plain black and its drawing is gone: the darkest texels are
- *  lifted toward steel (only below 90 of 255, the darker the more). */
-function liftDark(g: CanvasRenderingContext2D, x: number, y: number, s: number): void {
-  const img = g.getImageData(x, y, s * 2, s);
-  const d = img.data;
-  for (let i = 0; i < d.length; i += 4) {
-    const l = d[i]! * 0.299 + d[i + 1]! * 0.587 + d[i + 2]! * 0.114;
-    if (l >= 90) continue;
-    const k = 0.3 * (1 - l / 90);
-    for (let c = 0; c < 3; c++) d[i + c] = d[i + c]! + ([139, 155, 180][c]! - d[i + c]!) * k;
+/**
+ * The land's atlas = the baked sheet itself (blocks/faceAtlas.ts, art-src/blocks/bake.ts): no drawing in the browser. Until it is loaded
+ * (or when it cannot be) the 32 px drawings stand in. 
+ */
+function atlasTexture(): THREE.Texture {
+  const t = new THREE.Texture();
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  const put = (img: TexImageSource): void => {
+    t.dispose(); // another size: the card needs a new place for it
+    t.image = img;
+    t.needsUpdate = true;
+  };
+  const sheet = faceSheet();
+  if (sheet) put(sheet);
+  else {
+    put(standIn());
+    onFaceSheet(() => { const img = faceSheet(); if (img) put(img); });
   }
-  g.putImageData(img, x, y);
+  return t;
 }
-
-/** Bottom row = bevel and grass side. Each painted row reuses both room faces, without extra materials. */
-function atlasTexture(): THREE.CanvasTexture {
-  const s = 64;
+/** The stand-in: the old 32 px drawings, each with its wrapped margin. */
+function standIn(): HTMLCanvasElement {
+  const s = 32, pad = s * ATLAS_INSET, inner = s - 2 * pad;
   const c = document.createElement('canvas');
   c.width = s * 2 * ATLAS_PAIRS;
   c.height = s * ATLAS_ROWS;
   const g = c.getContext('2d')!;
-  const img = g.createImageData(s * 2, s);
-  const srgb = (v: Rgb): number[] => {
-    const k = new THREE.Color(v[0], v[1], v[2]).convertLinearToSRGB();
-    return [k.r * 255, k.g * 255, k.b * 255];
+  g.fillStyle = 'rgb(238, 238, 238)';
+  g.fillRect(0, 0, c.width, c.height);
+  const face = document.createElement('canvas');
+  face.width = face.height = 32;
+  const q = face.getContext('2d')!;
+  const put = (slot: number, side: boolean): void => {
+    const at = tileAt(slot, side), x = (at.x / FACE_TILE) * s, y = (at.y / FACE_TILE) * s;
+    g.drawImage(face, x, y, s, s);
+    g.drawImage(face, x + pad, y + pad, inner, inner);
   };
-  const grass = srgb(BASE_COLORS[GRASS]!.top);
-  const grassDark = srgb(mix(rgb('lime'), rgb('green'), 0.55));
-  const earth = srgb(BASE_COLORS[GRASS]!.side);
-  for (let y = 0; y < s; y++)
-    for (let x = 0; x < s * 2; x++) {
-      const lx = x % s;
-      const e = Math.min(lx, y, s - 1 - lx, s - 1 - y) / s;
-      const rim = e < 0.035 ? SEAM.rim : e < 0.09 ? SEAM.glint : 1;
-      let col = [238, 238, 238];
-      if (x >= s) {
-        const fringe = 15 + 3.5 * Math.sin(lx * 0.55) + 2.5 * Math.sin(lx * 1.7 + 1);
-        col = y < fringe - 2 ? grass : y < fringe ? grassDark : earth;
-      }
-      const i = (y * s * 2 + x) * 4;
-      for (let ch = 0; ch < 3; ch++) img.data[i + ch] = Math.round(Math.min(255, col[ch]! * rim));
-      img.data[i + 3] = 255;
-    }
-  g.putImageData(img, 0, s * (ATLAS_ROWS - 1));
-  g.imageSmoothingEnabled = false;
+  q.fillStyle = PALETTE[PALETTE_NAMES.indexOf('oak')]!;
+  q.fillRect(0, 0, 32, 32);
+  q.fillStyle = PALETTE[PALETTE_NAMES.indexOf('green')]!;
+  q.fillRect(0, 0, 32, 8);
+  put(0, true);
   PAINTED.forEach((id, i) => {
-    const faces = landFaces(blockLook(id));
-    // logical row i + 1 (row 0 = grass): pair (i + 1) % ATLAS_PAIRS of physical row floor((i + 1) / ATLAS_PAIRS), counted from the bottom
-    const pair = (i + 1) % ATLAS_PAIRS;
-    const y = s * (ATLAS_ROWS - 1 - Math.floor((i + 1) / ATLAS_PAIRS));
-    g.drawImage(faces.top.image, pair * 2 * s, y, s, s);
-    g.drawImage(faces.side.image, (pair * 2 + 1) * s, y, s, s);
-    // JEWEL HEARTS 19 DEC: a gem block's glow mask rides in its tiles' alpha (realmGems.ts; every other tile stays solid)
-    if (glowsOnLand(id)) packGemAlpha(g, id, pair * 2 * s, y, s);
-    else liftDark(g, pair * 2 * s, y, s);
+    for (const side of [false, true]) {
+      let seed = 7;
+      drawPattern(q, () => (seed = (seed * 16807) % 2147483647) / 2147483647, blockLook(id), !side);
+      put(i + 1, side);
+    }
   });
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
+  return c;
 }
 
 function lavaTexture(): THREE.CanvasTexture {
@@ -193,7 +185,7 @@ export function snowCover(c: readonly [number, number, number], snow: readonly [
  * R22-PLACE (22 Dec, "washed out", hard 3-cell squares): the patches are SOFT SHAPES of a smooth world noise now. Meadow: deep green, green
  * and sunny drifts with a crisp toon edge, the whole grass a step richer, and a winding dirt path with stones (fx/groundPaint.ts). Snow: a full white blanket with blue hollows, and
  * melted spots with a thin shaded lip where the deep grass shows. */
-/** `atlas` = the block atlas is on this material: its bottom row is the land's own ground, so a painted green block (a hedge) is never taken for grass. */
+/** `atlas` = the block atlas is on this material: its bottom left pair is the land's own ground, so a painted green block (a hedge) is never taken for grass. */
 const snowCoverGlsl = (roof: boolean, atlas: boolean): string => `{
     vec3 c0 = diffuseColor.rgb;
     float sBlue = smoothstep(0.02, 0.1, c0.b - max(c0.r, c0.g));
@@ -219,12 +211,12 @@ const snowCoverGlsl = (roof: boolean, atlas: boolean): string => `{
     sK = mix(sK, min(1.0, sK * 1.32), sPlant) * (1.0 - 0.94 * bare);
     sK *= 1.0 + 0.3 * sPlant * (1.0 - sGreen); // the heath's snow is as blue as the grass's: no mauve shining through
     snowTone = mix(vec3(1.0), vec3(0.72, 0.87, 1.10), hollow * 0.6 + lip * 0.6) * (1.0 - 0.035 * step(0.5, h1));
-    float pk = dirtK(vWPos.xz, pd) * up * step(0.5, sPlant)${atlas ? ` * step(vMapUv.y, ${(1 / ATLAS_ROWS).toFixed(6)})` : ''}; // the path is trodden grass: never over a placed block
+    float pk = dirtK(vWPos.xz, pd) * up * step(0.5, sPlant)${atlas ? ` * step(vMapUv.y, ${(1 / ATLAS_ROWS).toFixed(6)}) * step(vMapUv.x, ${(1 / ATLAS_PAIRS).toFixed(6)})` : ''}; // the path is trodden grass: never over a placed block
     sK *= 1.0 - 0.75 * pk;
     // the winter heath is russet, not mauve: beside blue snow in evening light the mauve was the same grey
     c0 = mix(c0, c0 * vec3(1.12, 0.92, 0.62), up * min(1.0, uSnow * 1.4) * (1.0 - sGreen) * sPlant);
     c0 = mix(c0, c0 * mix(vec3(1.0), meadowTone(vWPos.xz) * (0.975 + 0.05 * h1), sGreen), up);
-    c0 = mix(c0, dirtPath(c0, vWPos.xz, pd), up * step(0.5, sPlant)${atlas ? ` * step(vMapUv.y, ${(1 / ATLAS_ROWS).toFixed(6)})` : ''});`
+    c0 = mix(c0, dirtPath(c0, vWPos.xz, pd), up * step(0.5, sPlant)${atlas ? ` * step(vMapUv.y, ${(1 / ATLAS_ROWS).toFixed(6)}) * step(vMapUv.x, ${(1 / ATLAS_PAIRS).toFixed(6)})` : ''});`
     }
     diffuseColor.rgb = mix(c0, uSnowCol * ${SNOW_GAIN.toFixed(3)} * snowTone, uSnow * smoothstep(0.55, 0.8, vUp) * sK) * uTint;
   }`;
@@ -601,11 +593,10 @@ export function createChunks(realm: Realm, look: MeshLook): ChunkView {
       return latest.size;
     },
     whenReady(ms = 1500) {
-      if (firstShown) return Promise.resolve();
-      return new Promise((ok) => {
-        readyWaiters.push(ok);
-        setTimeout(ok, ms);
-      });
+      // the land's meshes and the picture of its faces, whichever comes last
+      const faces = new Promise<void>((ok) => onFaceSheet(ok));
+      const meshes = firstShown ? Promise.resolve() : new Promise<void>((ok) => readyWaiters.push(ok));
+      return Promise.race([Promise.all([faces, meshes]).then(() => undefined), new Promise<void>((ok) => setTimeout(ok, ms))]);
     },
     async rebuildAll() {
       const out = { main: [] as number[], worker: [] as number[] };

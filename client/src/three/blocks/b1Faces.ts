@@ -4,7 +4,6 @@
 // obsidian = a conchoidal fracture, sunstone = a disc with 8 rays, starcore = one big star and four small, tidestone = three waves,
 // glowshroom = two glowing caps, aurora = three light bands, hearthstar = a four-point star in a double rim, moonwell = moon phases
 // (side) and still water with a crescent (top). Amber is RARE: a honey block with one leaf inside and a soft 2-texel bevel, no cut.
-// Toppers (gemShapes.ts) sample their colours from fixed texels of the TOP face: TOPPER_TEXELS below are painted by these faces.
 // Palette names only (kit.hex), whole texels, no noise.
 import { hex } from '../kit.ts';
 import { shiftStep } from '../core/ramps.ts';
@@ -14,16 +13,6 @@ import { gemZone } from './gemLooks.ts';
 type G = CanvasRenderingContext2D;
 const S = 32;
 const C = 15.5;
-
-/** The texels the toppers of gemShapes.ts take their colours from (x, y on the 32 top face, y down), all part of the face design. */
-export const TOPPER_TEXELS = {
-  // hearthstar: row 15 of the star's left arm reads walnut (inner rim), red (outline), orange, butter, white (heart)
-  crown: { plinth: [7, 15], base: [10, 15], mid: [12, 15], tip: [14, 15] },
-  // quartz: the orchid hexagon in the middle of the top, a white heart
-  spires: { body: [12, 15], upper: [14, 15], tip: [15, 15] },
-  // glowshroom: the cyan spore cluster in the middle, a cream spore below it
-  caps: { cap: [16, 16], stem: [12, 23] },
-} as const;
 
 /** Distance of a texel from the cut's edge (gemZone: the table starts at 7). */
 function depth(x: number, y: number): number {
@@ -204,7 +193,7 @@ export function drawB1Face(g: G, look: BlockLook, top: boolean): boolean {
     }
     case 'hearth': {
       // hearthstar (legendary): a four-point star with a white heart in a red outline, set in a double rim (walnut, butter); the flame
-      // crown (gemShapes.ts) stands on the top and takes its colours from the star's left arm (TOPPER_TEXELS.crown)
+      // crown (gemShapes.ts) stands on the top and takes its colours from the star's left arm 
       eachTable((x, y, r, a) => {
         if (inStar(r, a, 2.4, 5.4, 8)) px(g, x, y, hex(r < 2 ? 'white' : r < 5 ? 'butter' : 'orange'));
         else if (inStar(r, a, 3.3, 5.8, 8)) px(g, x, y, hex('red'));

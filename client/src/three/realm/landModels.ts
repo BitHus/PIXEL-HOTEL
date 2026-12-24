@@ -1,4 +1,4 @@
-// B7 (23 Dec, artist): the blocks that are NOT a cube on the land. A cut stone, a gift box, a toadstool, a trellis, the little door and the
+// B7 (23 Dec, artist): the blocks that are NOT a cube on the land. A legendary block, the lock, a trellis, the little door and the
 // ball wear the very shape they have in a room and in the bag (gemShapes.ts, shapeGeo.ts, toyModels3d.ts). Here a geometry becomes plain
 // arrays in cell space (0..1, on 0.01 steps, like every corner of the mesher); realmMeshCore.ts modelQuads writes them into the chunk
 // itself, so there is no extra draw call, material or light. The block still fills its whole cell for the rules (walking, stacking).
@@ -12,7 +12,7 @@ import type { LandModel } from './realmMeshCore.ts';
 
 /** The room shapes the land draws. The bell and the cushion stay a painted box: realmToys3d.ts stands their moving part on it. The rope
  *  post stays a painted cube: its water gauge is fixed to the cube's faces (waterGauge3d.ts). */
-const LAND_SHAPES: ReadonlySet<GemShapeKind> = new Set(['bevel', 'crown', 'bowl', 'spires', 'caps', 'bow', 'hood', 'padlock']);
+const LAND_SHAPES: ReadonlySet<GemShapeKind> = new Set(['framed', 'well', 'padlock']);
 const snap = (v: number): number => Math.round(v * 100) / 100;
 
 function fromGeometry(geo: THREE.BufferGeometry, scale: readonly [number, number, number], turns: boolean): LandModel {

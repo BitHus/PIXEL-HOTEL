@@ -63,8 +63,8 @@ it('lays a kerb only where a path meets grass or air, never on a stacked wall or
   expect(kerb(mesh([5, 5, 5, 'pale_gravel'], [6, 5, 5, 'brick']).solid)).toBe(lone * 0.75);
   expect(kerb(mesh([5, 5, 5, 'pale_gravel'], [6, 5, 5, 'grass']).solid)).toBe(lone);
   expect(kerb(mesh([5, 5, 5, 'cobblestone'], [5, 4, 5, 'cobblestone']).solid)).toBe(0);
-  expect([runOn(0, true, true), runOn(0, false, false), runOn(1, false, false)]).toEqual([0.07, 0, 1]);
-  expect(runOn(1, true, true)).toBeCloseTo(0.93);
+  expect([runOn(0, true, true), runOn(0, false, false), runOn(1, false, false)]).toEqual([0.13, 0, 1]);
+  expect(runOn(1, true, true)).toBeCloseTo(0.87);
 });
 
 it('caps a ridge and boards the free edges of a roof, and leaves a running slope alone', () => {

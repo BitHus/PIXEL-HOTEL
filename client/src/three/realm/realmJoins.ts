@@ -33,8 +33,8 @@ const FRAME = 0.1;
 const BAR = 0.02;
 const HEDGE_IN = 0.06;
 const SHOULDER = 0.14;
-/** The one-texel bevel of a painted tile is skipped where a pattern runs on. */
-const RIM = 0.07;
+/** A glass tile's own slanting edge is skipped where the pane runs on. */
+const RIM = 0.13;
 
 /** The painted tile without its rim on the sides where the pattern runs on (v is 0 or 1). */
 export const runOn = (v: number, before: boolean, after: boolean): number => (v ? (after ? 1 - RIM : 1) : before ? RIM : 0);
@@ -151,14 +151,13 @@ export function hedgeJoin(m: MeshArrays, x: number, y: number, z: number, id: nu
   const [a0, a1, b0, b1] = open ? [rim(xm, false, d), rim(xp, true, d), rim(zm, false, d), rim(zp, true, d)] : [x0, x1, z0, z1];
   /** Leaves: side = the wall tile by height, else the top tile from above; the foot is a little darker. */
   const leaves = (pts: readonly V3[], n: V3, side: boolean): void => {
-    const inner = (v: number): number => RIM + v * (1 - 2 * RIM);
     const o = side ? ci + 3 : ci;
     quad(m, pts.map((p) => [x + p[0], y + p[1], z + p[2]]), n, (i) => {
       const p = pts[i]!;
       const u = side && Math.abs(n[0]) > 0.5 ? p[2] : p[0];
       const v = side ? p[1] : p[2];
-      if (t.atlasRow) atlasUv(m, row, row !== 0 && side, inner(u), inner(v));
-      else m.uv.push(0.01 + inner(u) * 0.48, inner(v));
+      if (t.atlasRow) atlasUv(m, row, row !== 0 && side, u, v);
+      else m.uv.push(0.01 + u * 0.48, v);
     }, (i) => {
       const s = tone * (n[1] === -1 ? 0.55 : side ? 0.78 + 0.22 * pts[i]![1] : 1.06);
       return row ? [s, s, s] : [t.col[o]! * s, t.col[o + 1]! * s, t.col[o + 2]! * s];

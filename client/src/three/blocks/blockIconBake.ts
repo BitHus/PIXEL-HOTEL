@@ -9,19 +9,19 @@
 // window.__blockIcons = { ids, family: { id: fam }, png: { id: { 32: url, 48, 64, 128 } } }.
 // e2e/tools/block-icon-bake.mjs saves them.
 import * as THREE from 'three';
-import { BLOCK_TYPES, getBlockType } from '@pixel-hotel/shared';
+import { BLOCK_TYPES, getBlockType, PALETTE, type PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 import { cameraOffset, ISO_PITCH, ISO_YAW0 } from '../core/isoCamera.ts';
 import { BLOCK_H, BLOCK_W, roomMeshKind, toyBox } from './blockLayout.ts';
 import { findModel } from './findModels3d.ts';
 import { toyModel } from './toyModels3d.ts';
 import { blockLook, type BlockLook } from './blockLooks.ts';
-import { drawPattern } from './blockTextures.ts';
+import { slotOfLook } from './blockTextures.ts';
+import { FACE_INNER, FACE_PAD, faceSheet, onFaceSheet, tileAt } from './faceAtlas.ts';
 import { down } from './b7Faces.ts';
 import { stairGeometry } from './stairGeo.ts';
 import { shapeGeometry, type ShapeKind } from './shapeGeo.ts';
-import { GEM_TOPPER_H, gemShapeCached, gemShapeOf, type GemShapeKind } from './gemShapes.ts';
-import { rareFxOf } from './rareBlockFx.ts';
+import { gemShapeCached, gemShapeOf, type GemShapeKind } from './gemShapes.ts';
 import { RareBlocks3d } from './rareBlocks3d.ts';
 
 const q = new URLSearchParams(location.search);
@@ -31,8 +31,6 @@ const TINT = [0.6, 0.6, 1.06, 0.5, 0.82, 0.82];
 const FILL = 0.84;
 /** B0 (21 Dec): every non-cube shape (fence, pane, post, slab, trellis, stairs) fills at least this share of the frame (its larger side), standing on the cube's foot line. */
 const SHAPE_FILL = 0.74;
-/** B1: a legendary / ultra topper may reach this share of the frame (the guide: up to 94%). */
-const TOPPER_FILL = 0.94;
 /** B0: the lit rim on the two front top edges of a cube, drawn in final device px (alpha of white). */
 const RIM = 0.5;
 
@@ -70,52 +68,60 @@ function luma(c: string): number {
 /** Below this luminance a face is lifted for the icon. */
 const DARK = 0.02;
 
-/** The look's face texture for the icon: the game pattern, calmed toward its base colour, smooth with mipmaps. */
+/** One palette step darker, per pixel, whatever shade it has: the step of the nearest palette colour (so a rose stone has a red shade side
+ *  and never an orange one). */
+const PAL = PALETTE.map((h) => ({ h, v: parseInt(h.slice(1), 16) })).map(({ h, v }) => ({ h, c: [v >> 16, (v >> 8) & 255, v & 255] as const }));
+const steps = new Map<number, readonly [number, number, number]>();
+function shadeStep(r: number, g: number, b: number): readonly [number, number, number] {
+  const k = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+  let f = steps.get(k);
+  if (!f) {
+    const best = PAL.reduce((p, q) => (dist(q.c, r, g, b) < dist(p.c, r, g, b) ? q : p));
+    const v = parseInt(down(best.h).slice(1), 16);
+    const to = [v >> 16, (v >> 8) & 255, v & 255];
+    steps.set(k, (f = [0, 1, 2].map((i) => Math.min(1, Math.max(0.45, (to[i]! + 8) / (best.c[i]! + 8)))) as unknown as readonly [number, number, number]));
+  }
+  return f;
+}
+const dist = (c: readonly number[], r: number, g: number, b: number): number => 2 * (c[0]! - r) ** 2 + 4 * (c[1]! - g) ** 2 + 3 * (c[2]! - b) ** 2;
+
+/** How much richer than in the world a face is for its icon. */
+const VIVID = 1.5;
+
+/** The block's baked face (blocks/faceAtlas.ts) for the icon: the very picture it wears in the world, smooth with mipmaps. */
 function iconTexture(look: BlockLook, top: boolean, shaded = false): THREE.CanvasTexture {
-  const S = 32;
+  const S = FACE_INNER;
   const c = document.createElement('canvas');
   c.width = c.height = S;
   const g = c.getContext('2d')!;
-  let seed = 7;
-  const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  drawPattern(g, rnd, look, top);
-  const face = hex(top ? look.top : look.base);
-  // B1: a gem-cut look keeps its own dark (the cut's lit top-left bevel already separates it from the slot) and is calmed less: the emblem is the point
-  const dark = luma(face) < DARK && look.gem === null;
-  if (dark) {
-    // a dark look (ink: obsidian, cinder, black glass) is lifted a little toward steel and gets a lit 2-texel edge on the top and left of
-    // every face: it stays a DARK block but its cube edges read on the dark bag wells (D6 value test)
-    g.globalAlpha = top ? 0.6 : 0.42;
-    g.fillStyle = hex('steel'); // obsidian: a violet lift (glassy black stone)
-    g.fillRect(0, 0, S, S);
-    g.globalAlpha = 1;
-    g.fillStyle = hex(top ? 'silver' : 'steel');
-    g.fillRect(0, 0, S, 2);
-    g.fillRect(0, 0, 2, S);
-  }
-  if (shaded) {
-    // B7 (23 Dec): the face turned from the light steps every colour ONE palette step down (b2Faces down), so a rose stone has a red shade
-    // side and never an orange one (a multiplied grey snapped to the wrong ramp)
-    const img = g.getImageData(0, 0, S, S);
-    const d = img.data;
-    const one = new Map<number, [number, number, number]>();
-    for (let i = 0; i < d.length; i += 4) {
-      const k = (d[i]! << 16) | (d[i + 1]! << 8) | d[i + 2]!;
-      let c = one.get(k);
-      if (!c) {
-        const h = '#' + k.toString(16).padStart(6, '0');
-        const glows = look.glowOnly.some((n) => hex(n).toLowerCase() === h);
-        // the bag slot itself is night: a dusk face stays dusk (the rim line parts it from the lit side), never night on night
-        // cream steps down twice (and what is drawn on it once more): one step (sand) is lost on the cream catalog card (fx/iconLuminance.test.ts)
-        const pale = [look.base, look.detail, look.mortar].includes('cream') || look.pattern === 'dyecake';
-        const h2 = pale && !glows && (h === hex('cream').toLowerCase() || h === hex('sand').toLowerCase()) ? down(h) : h;
-        const v = parseInt((glows || h === hex('dusk').toLowerCase() ? h : down(h2)).slice(1), 16);
-        one.set(k, (c = [v >> 16, (v >> 8) & 255, v & 255]));
-      }
-      d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2];
+  const slot = slotOfLook(look);
+  const at = tileAt(slot, !top);
+  g.drawImage(faceSheet()!, at.x + FACE_PAD, at.y + FACE_PAD, S, S, 0, 0, S, S);
+  const img = g.getImageData(0, 0, S, S);
+  const d = img.data;
+  const dark = luma(hex(top ? look.top : look.base)) < DARK && look.gem === null;
+  for (let i = 0; i < d.length; i += 4) {
+    const glows = d[i + 3]! < 215;
+    // a dark look (ink, flint) is lifted a little toward steel: it stays a dark block but reads on the dark bag wells (D6 value test)
+    if (dark && !glows) for (let k = 0; k < 3; k++) d[i + k] = d[i + k]! + ([162, 163, 180][k]! - d[i + k]!) * (top ? 0.4 : 0.22);
+    // the painted shades are softer than the 32 palette colours the icon is snapped to: richer first, so amber stays gold, a granite rose
+    // and a night sky violet
+    const l = d[i]! * 0.3 + d[i + 1]! * 0.59 + d[i + 2]! * 0.11;
+    const lo = Math.min(d[i]!, d[i + 1]!, d[i + 2]!), hi = Math.max(d[i]!, d[i + 1]!, d[i + 2]!);
+    // an earth colour (brown, clay, sand, straw) stays itself: richer it would snap to orange or brick red
+    const earth = d[i]! > d[i + 1]! && d[i + 1]! > d[i + 2]! && (d[i]! < 195 || hi - lo < 150);
+    const rich = earth ? 1.08 : VIVID;
+    if (hi - lo > 14) for (let k = 0; k < 3; k++) d[i + k] = l * 1.05 + (d[i + k]! - l) * rich;
+    if (shaded && !glows) {
+      const f = shadeStep(d[i]!, d[i + 1]!, d[i + 2]!);
+      for (let k = 0; k < 3; k++) d[i + k] = d[i + k]! * f[k]!;
+      // a pale block (snow, chalk, sand) keeps a real shade side, so it stands off the cream card (fx/iconLuminance.test.ts)
+      const lum = [0.2126, 0.7152, 0.0722].reduce((q, w, k) => q + w * (d[i + k]! / 255) ** 2.2, 0);
+      if (lum > 0.36) for (let k = 0; k < 3; k++) d[i + k] = d[i + k]! * (0.36 / lum) ** (1 / 2.2);
     }
-    g.putImageData(img, 0, 0);
+    d[i + 3] = 255;
   }
+  g.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.magFilter = THREE.LinearFilter;
@@ -239,7 +245,29 @@ function halve(src: CanvasImageSource, size: number): HTMLCanvasElement {
   return c;
 }
 
-/** RARE BLOCKS (7 Dec): the icon of a rare+ block wears the same emblems as the block in the world (blocks/rareBlocks3d.ts, steady). */
+/** RANK (24 Dec): the outside edge of a rare+ icon in its rank colour (the slot colours, lantern.css --rank-*): rare a thin silver line, ultra
+ *  rare gold, legendary a broader rainbow. `w` = the line's width in stage px for a legendary. */
+function rankRim(c: HTMLCanvasElement, w: number, rank: string): void {
+  const n = c.width;
+  const mask = document.createElement('canvas');
+  mask.width = mask.height = n;
+  const m = mask.getContext('2d')!;
+  const r = rank === 'legendary' ? w * 0.8 : rank === 'ultra_rare' ? w * 0.65 : w * 0.375;
+  for (let i = 0; i < 24; i++) m.drawImage(c, Math.cos((i / 24) * Math.PI * 2) * r, Math.sin((i / 24) * Math.PI * 2) * r);
+  m.globalCompositeOperation = 'source-in';
+  if (rank === 'legendary') {
+    const g = m.createConicGradient(-Math.PI / 2, n / 2, n * 0.56);
+    (['butter', 'orange', 'red', 'orchid', 'sky', 'cyan', 'green', 'lime', 'butter'] as PaletteName[]).forEach((k, i, a) => g.addColorStop(i / (a.length - 1), hex(k)));
+    m.fillStyle = g;
+  } else m.fillStyle = hex(rank === 'ultra_rare' ? 'gold' : 'silver');
+  m.fillRect(0, 0, n, n);
+  const g2 = c.getContext('2d')!;
+  g2.globalCompositeOperation = 'destination-over';
+  g2.drawImage(mask, 0, 0);
+  g2.globalCompositeOperation = 'source-over';
+}
+
+/** The crown of a legendary icon (blocks/rareBlocks3d.ts, still). */
 const rares = new RareBlocks3d(scene, BLOCK_W);
 rares.showAura = false;
 
@@ -251,21 +279,8 @@ function toFrame(x: number, y: number, z: number): [number, number] {
   return [proj.x, proj.y];
 }
 /** B0: the frame of one block: the cube frame, or for a smaller shape the same foot line with the shape scaled up until its larger side is SHAPE_FILL. */
-function frameFor(geo: THREE.BufferGeometry, isCube: boolean, topper = 0): void {
+function frameFor(geo: THREE.BufferGeometry, isCube: boolean): void {
   Object.assign(camera, CUBE_FRAME);
-  if (topper > 0) {
-    // B1: a topper (flame crown, crystal points) rises out of the frame: the whole block shrinks until it fills TOPPER_FILL, the foot
-    // keeps the cube's bottom margin
-    const [, top] = toFrame(0, BLOCK_H + topper, 0);
-    const span0 = CUBE_FRAME.right - CUBE_FRAME.left;
-    const foot = CUBE_FRAME.bottom + ((1 - FILL) / 2) * span0;
-    const need = (top - foot) / TOPPER_FILL;
-    if (need > span0) {
-      const cx = (CUBE_FRAME.left + CUBE_FRAME.right) / 2;
-      const bottom = foot - ((1 - TOPPER_FILL) / 2) * need;
-      Object.assign(camera, { left: cx - need / 2, right: cx + need / 2, bottom, top: bottom + need });
-    }
-  }
   if (!isCube) {
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     // the points themselves, not the corners of the bounding box: a ball or a fire would stand far too small in its frame
@@ -324,9 +339,16 @@ function bake(id: string, shape: string | undefined): Record<number, string> {
   const mk = roomMeshKind(id, shape);
   const isCube = !model && (!mk || mk === 'cube');
   const gem = model ? null : gemOf(id, shape);
-  frameFor(model?.geo ?? geoOf(mk), isCube, gem ? GEM_TOPPER_H[gem] : 0);
-  // B1: a gem-cut block shows its own emblem in the face; the small world emblems (under 6 px at 32) stay out of its icon
-  rares.set(!shape && !gem && !model && rareFxOf(id) && rareFxOf(id)!.emblem !== 'glint' ? [{ id, x: 0, y: 0, z: 0 }] : []);
+  frameFor(model?.geo ?? geoOf(mk), isCube);
+  const rank = getBlockType(id).rank;
+  // a legendary wears its crown of shards, as in the world: a little more room above it, the foot stays on its line
+  const crown = rank === 'legendary' && !shape && !model;
+  if (crown) {
+    const s = (camera.right - camera.left) * 0.1;
+    camera.left -= s; camera.right += s; camera.top += s * 2;
+    camera.updateProjectionMatrix();
+  }
+  rares.set(crown ? [{ id, x: 0, y: 0, z: 0, open: true }] : []);
   rares.update(0, 0, null, false, true);
   const out: Record<number, string> = {};
   for (const size of SIZES) {
@@ -334,12 +356,14 @@ function bake(id: string, shape: string | undefined): Record<number, string> {
     renderer.render(scene, camera);
     const half = halve(renderer.domElement, size * 2);
     if (isCube && !gem) rimLines(half.getContext('2d')!, size * 2, luma(hex(blockLook(id).base)) < 0.07); // B1: the chamfer is the gem shape's lit edge
+    if (rank !== 'common') rankRim(half, size / 16, rank);
     out[size] = halve(half, size).toDataURL('image/png');
   }
   scene.remove(g);
   return out;
 }
 
+await new Promise<void>((ok) => onFaceSheet(ok));
 const only = (q.get('ids') ?? '').split(',').filter(Boolean);
 const picked = BLOCK_TYPES.filter((b) => !only.length || only.includes(b.id));
 const ids = picked.map((b) => b.id as string);

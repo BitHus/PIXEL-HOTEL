@@ -1,10 +1,9 @@
-// RARE BLOCKS 3D (blocks/rareBlockFx.ts = the look language): the emblems, pulse, night aura, motes and break sparks of rare, ultra rare
-// and legendary blocks, on the land (realm/realmRares.ts scans the grid) and in rooms (blocks3d.ts). PHONE BUDGET: four instanced meshes
-// for ALL rare blocks (emblem bars, aura shells, motes + sparks); the emblem matrices are written once per set(), a frame only rewrites the
-// colours of the pulsing ones and the few motes. Draws only.
+// RARE BLOCKS 3D (blocks/rareBlockFx.ts = the look language): the aura, motes, break sparks and the legendary crown of shards of rare,
+// ultra rare and legendary blocks, on the land (realm/realmRares.ts scans the grid) and in rooms (blocks3d.ts). Their mark and their light
+// are in the baked face. PHONE BUDGET: three instanced meshes for ALL rare blocks (crowns, aura shells, motes + sparks). Draws only.
 import * as THREE from 'three';
 import { paletteColor, type PaletteName } from '@pixel-hotel/shared';
-import { RARE_MOTE_RANGE, RARE_MOTES_MAX, RARE_VIEWS_MAX, rareFxOf, rarePulse, type RareEmblem, type RareFx } from './rareBlockFx.ts';
+import { RARE_MOTE_RANGE, RARE_MOTES_MAX, RARE_VIEWS_MAX, rareFxOf, rarePulse, type RareFx } from './rareBlockFx.ts';
 
 /** One rare block: its id and the bottom middle of its cube (world units). */
 export interface RareSpot {
@@ -12,44 +11,37 @@ export interface RareSpot {
   x: number;
   y: number;
   z: number;
+  /** Nothing stands on it: a legendary block then wears its crown of shards. */
+  open?: boolean;
 }
 
-/** An emblem bar on a face: u across, v up (0..1 of the face, 0.5 = middle), w x h (of the face), in-plane turn, core colour or theme. */
-type Bar = readonly [u: number, v: number, w: number, h: number, roll: number, core?: 1];
-
-const EMBLEMS: Readonly<Record<RareEmblem, readonly Bar[]>> = {
-  // a glowing crack zig-zags down the face, a hot core in its middle
-  cracks: [[-0.12, 0.8, 0.06, 0.24, 0.55], [0.02, 0.6, 0.06, 0.26, -0.6], [-0.08, 0.38, 0.06, 0.24, 0.5], [0.08, 0.17, 0.06, 0.2, -0.5], [0.02, 0.6, 0.03, 0.14, -0.6, 1], [0.22, 0.48, 0.04, 0.14, 1.1]],
-  flake: [[0, 0.5, 0.05, 0.44, 0], [0, 0.5, 0.05, 0.44, Math.PI / 3], [0, 0.5, 0.05, 0.44, -Math.PI / 3], [0, 0.5, 0.09, 0.09, Math.PI / 4, 1]],
-  facets: [[-0.1, 0.6, 0.04, 0.3, 0.6], [0.1, 0.6, 0.04, 0.3, -0.6], [-0.1, 0.4, 0.04, 0.3, -0.6], [0.1, 0.4, 0.04, 0.3, 0.6], [0, 0.5, 0.1, 0.1, Math.PI / 4, 1]],
-  glyph: [[0, 0.5, 0.05, 0.46, 0], [-0.1, 0.62, 0.05, 0.22, 0.8], [0.1, 0.38, 0.05, 0.22, 0.8], [0, 0.82, 0.07, 0.07, Math.PI / 4, 1]],
-  rivets: [[-0.36, 0.86, 0.08, 0.08, 0], [0.36, 0.86, 0.08, 0.08, 0], [-0.36, 0.14, 0.08, 0.08, 0], [0.36, 0.14, 0.08, 0.08, 0], [-0.33, 0.83, 0.03, 0.03, 0, 1]],
-  vein: [[-0.05, 0.5, 0.035, 0.8, 0.5], [0.12, 0.62, 0.03, 0.3, -0.4], [-0.05, 0.5, 0.06, 0.06, 0.5, 1]],
-  bubble: [[0.08, 0.55, 0.16, 0.16, Math.PI / 4], [0.05, 0.58, 0.05, 0.05, 0, 1], [-0.18, 0.3, 0.08, 0.08, Math.PI / 4]],
-  moss: [[-0.3, 0.88, 0.07, 0.22, 0], [-0.05, 0.85, 0.07, 0.3, 0], [0.24, 0.9, 0.07, 0.18, 0], [-0.05, 0.72, 0.05, 0.05, 0, 1]],
-  star: [[0, 0.5, 0.06, 0.36, 0], [0, 0.5, 0.36, 0.06, 0], [0, 0.5, 0.05, 0.2, Math.PI / 4], [0, 0.5, 0.05, 0.2, -Math.PI / 4], [0, 0.5, 0.08, 0.08, Math.PI / 4, 1]],
-  glint: [[-0.28, 0.78, 0.04, 0.16, Math.PI / 4], [-0.28, 0.78, 0.04, 0.16, -Math.PI / 4]],
-};
-
 const unit = new THREE.BoxGeometry(1, 1, 1);
-/** Emblem bars are flat quads on the face (2 triangles each, the camera never sees their back). */
-const quad = new THREE.PlaneGeometry(1, 1);
+/** The crown of a legendary block: a tall shard over its middle and two small ones that circle it (24 triangles, a tone per facet). */
+export const SHARD_TRIS = 24;
+function shardGeometry(): THREE.BufferGeometry {
+  const pos: number[] = [], tone: number[] = [];
+  for (const [cx, cy, r, h] of [[0, 0, 0.13, 0.25], [0.31, -0.08, 0.06, 0.12], [-0.31, -0.08, 0.06, 0.12]] as const)
+    for (let i = 0; i < 4; i++) for (const up of [1, -1]) {
+      const p = (k: number): [number, number, number] => [cx + Math.cos((k * Math.PI) / 2) * r, cy, Math.sin((k * Math.PI) / 2) * r];
+      const tri = [[cx, cy + h * up, 0] as [number, number, number], ...(up > 0 ? [p(i + 1), p(i)] : [p(i), p(i + 1)])];
+      const t = (up > 0 ? 1 : 0.72) * [1, 0.8, 0.6, 0.9][i]!;
+      for (const v of tri) { pos.push(...v); tone.push(t, t, t); }
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(tone, 3));
+  return g;
+}
+const shardGeo = shardGeometry();
 const moteGeo = new THREE.OctahedronGeometry(0.06, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 const col = (n: PaletteName): THREE.Color => new THREE.Color(paletteColor(n));
 
-/** B7: whether the block at this spot wears its little glint (a fixed third of the cells). */
-export function glintsAt(s: { x: number; y: number; z: number }): boolean {
-  const h = Math.sin(Math.floor(s.x) * 12.9898 + Math.floor(s.y) * 37.719 + Math.floor(s.z) * 78.233) * 43758.5453;
-  return h - Math.floor(h) < 1 / 3;
-}
-
 interface View {
   spot: RareSpot;
   fx: RareFx;
-  /** First emblem instance and how many. */
-  e0: number;
-  en: number;
+  /** Its crown of shards (-1 = none). */
+  shard: number;
   /** Aura instance (-1 = none). */
   aura: number;
   /** Next mote time (s). */
@@ -71,16 +63,15 @@ interface Mote {
 
 export class RareBlocks3d {
   readonly group = new THREE.Group();
-  private emblems: THREE.InstancedMesh;
+  private shards: THREE.InstancedMesh;
   private auras: THREE.InstancedMesh;
   private readonly motes: THREE.InstancedMesh;
-  private readonly emblemMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  /** Unlit: the shards are light themselves, by day and by night. */
+  private readonly shardMat = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true });
   /** B7: drawn from its inside only, so the aura is a rim of light round the block and never a veil over its face. */
   private readonly auraMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide });
   private readonly moteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   private views: View[] = [];
-  /** The emblem colours (theme / core) of each emblem instance, for the pulse. */
-  private baseCols: THREE.Color[] = [];
   private readonly live: Mote[] = [];
   private night = 0;
   private readonly m = new THREE.Matrix4();
@@ -91,7 +82,7 @@ export class RareBlocks3d {
   private readonly s = new THREE.Vector3();
   private key = '';
 
-  /** The night aura shells (the icon bake turns them off: a baked icon shows only the emblems). */
+  /** The night aura shells (the icon bake turns them off). */
   set showAura(on: boolean) {
     this.auras.visible = on;
   }
@@ -100,7 +91,7 @@ export class RareBlocks3d {
   constructor(parent: THREE.Object3D, private readonly size = 1) {
     this.group.name = 'rareBlocks';
     parent.add(this.group);
-    this.emblems = this.make(quad, this.emblemMat, 64);
+    this.shards = this.make(shardGeo, this.shardMat, 16);
     this.auras = this.make(unit, this.auraMat, 16);
     this.motes = this.make(moteGeo, this.moteMat, RARE_MOTES_MAX + 48);
   }
@@ -130,45 +121,23 @@ export class RareBlocks3d {
     let list = spots.filter((s) => rareFxOf(s.id) !== null);
     if (list.length > RARE_VIEWS_MAX && near) list = [...list].sort((a, b) => (a.x - near.x) ** 2 + (a.z - near.z) ** 2 - ((b.x - near.x) ** 2 + (b.z - near.z) ** 2)).slice(0, RARE_VIEWS_MAX);
     else list = list.slice(0, RARE_VIEWS_MAX);
-    const key = list.map((s) => `${s.id}@${s.x},${s.y},${s.z}`).join('|');
+    const key = list.map((s) => `${s.id}@${s.x},${s.y},${s.z}${s.open ? '^' : ''}`).join('|');
     if (key === this.key) return;
     this.key = key;
     const views: View[] = [];
-    let bars = 0;
+    let shards = 0;
     let auras = 0;
     for (const spot of list) {
       const fx = rareFxOf(spot.id)!;
-      // four sides and the top; B7: a glint only on one block in three, so a wall of rare stone sparkles here and there and is not stitched
-      const n = fx.emblem === 'glint' && !glintsAt(spot) ? 0 : EMBLEMS[fx.emblem].length * 5;
-      views.push({ spot, fx, e0: bars, en: n, aura: fx.halo ? auras++ : -1, next: 0 });
-      bars += n;
+      views.push({ spot, fx, shard: fx.rank === 'legendary' && spot.open ? shards++ : -1, aura: fx.halo ? auras++ : -1, next: 0 });
     }
-    this.emblems = this.grow(this.emblems, Math.max(1, bars));
+    this.shards = this.grow(this.shards, Math.max(1, shards));
     const auraOn = this.auras.visible;
     this.auras = this.grow(this.auras, Math.max(1, auras));
     this.auras.visible = auraOn;
-    this.baseCols = new Array<THREE.Color>(bars);
     const S = this.size;
     for (const v of views) {
       const { x, y, z } = v.spot;
-      const theme = col(v.fx.theme);
-      const core = col(v.fx.core);
-      let i = v.e0;
-      if (v.en) for (let face = 0; face < 5; face++) {
-        for (const [u, h0, w, h, roll, isCore] of EMBLEMS[v.fx.emblem]) {
-          // face space: x across, y up the face, z out of it (the top: y across its depth)
-          this.m.makeTranslation(x, y + S / 2, z);
-          if (face < 4) this.m.multiply(this.m2.makeRotationY((face * Math.PI) / 2)).multiply(this.m2.makeTranslation(u * S, (h0 - 0.5) * S, S / 2 + 0.006));
-          else this.m.multiply(this.m2.makeRotationX(-Math.PI / 2)).multiply(this.m2.makeTranslation(u * S, (h0 - 0.5) * S, S / 2 + 0.006));
-          this.m.multiply(this.m2.makeRotationZ(roll)).multiply(this.m2.makeScale(w * S, h * S, 1));
-          this.emblems.setMatrixAt(i, this.m);
-          const base = isCore ? core : theme;
-          this.baseCols[i] = base;
-          this.c.copy(base).multiplyScalar(rarePulse(v.fx, 0, x, z));
-          this.emblems.setColorAt(i, this.c);
-          i++;
-        }
-      }
       if (v.aura >= 0) {
         this.v.set(x, y + S / 2, z);
         this.s.setScalar(S * 1.07);
@@ -177,12 +146,29 @@ export class RareBlocks3d {
       }
     }
     this.views = views;
-    this.emblems.count = bars;
+    this.shards.count = shards;
     this.auras.count = auras;
-    this.emblems.instanceMatrix.needsUpdate = true;
     this.auras.instanceMatrix.needsUpdate = true;
-    if (this.emblems.instanceColor) this.emblems.instanceColor.needsUpdate = true;
     this.paintAuras(0);
+    this.turnShards(0, true);
+  }
+
+  /** The crowns: they turn, float up and down a little and breathe with the block's light. */
+  private turnShards(t: number, still: boolean): void {
+    if (this.shards.count === 0) return;
+    const S = this.size;
+    for (const v of this.views) {
+      if (v.shard < 0) continue;
+      const ph = v.spot.x * 1.7 + v.spot.z * 2.3;
+      this.v.set(v.spot.x, v.spot.y + S * (1.37 + (still ? 0 : Math.sin(t * 1.6 + ph) * 0.035)), v.spot.z);
+      this.q.setFromAxisAngle(UP, ph + (still ? 0 : t * 0.8));
+      this.m.compose(this.v, this.q, this.s.setScalar(S));
+      this.shards.setMatrixAt(v.shard, this.m);
+      this.c.copy(col(v.fx.theme)).multiplyScalar(0.8 + 0.4 * rarePulse(v.fx, t, v.spot.x, v.spot.z));
+      this.shards.setColorAt(v.shard, this.c);
+    }
+    this.shards.instanceMatrix.needsUpdate = true;
+    if (this.shards.instanceColor) this.shards.instanceColor.needsUpdate = true;
   }
 
   private paintAuras(t: number): void {
@@ -191,7 +177,7 @@ export class RareBlocks3d {
       this.c.set(paletteColor(v.fx.auraColor));
       if (v.fx.rank === 'legendary') this.c.setHSL((t * 0.08 + v.spot.x * 0.05) % 1, 0.85, 0.6);
       // the aura is a light by night, a faint breath by day
-      const k = (0.02 + 0.1 * this.night) * (v.fx.pulseHz > 0 ? rarePulse(v.fx, t, v.spot.x, v.spot.z) : 0.85);
+      const k = (v.fx.rank === 'legendary' ? 0.05 + 0.1 * this.night : 0.05 + 0.08 * this.night) * (v.fx.pulseHz > 0 ? rarePulse(v.fx, t, v.spot.x, v.spot.z) : 0.85);
       this.auras.setColorAt(v.aura, this.c.multiplyScalar(k));
     }
     if (this.auras.instanceColor) this.auras.instanceColor.needsUpdate = true;
@@ -221,12 +207,8 @@ export class RareBlocks3d {
   /** Every frame: pulses, aura, motes near the avatar. `night` = it is night on the land (rooms: false); reduced = no motes. */
   update(dt: number, t: number, near: { x: number; y: number; z: number } | null, night = false, reduced = false): void {
     this.night += ((night ? 1 : 0) - this.night) * Math.min(1, dt * 1.5);
-    let pulsed = false;
     for (const v of this.views) {
       if (v.fx.pulseHz === 0) continue;
-      const k = rarePulse(v.fx, t, v.spot.x, v.spot.z) * (1 + 0.25 * this.night);
-      for (let i = v.e0; i < v.e0 + v.en; i++) this.emblems.setColorAt(i, this.c.copy(this.baseCols[i]!).multiplyScalar(k));
-      pulsed = true;
       // motes from the blocks near the avatar
       // (near = null: a room, small enough that every rare block may give off motes)
       if (reduced || v.fx.motes === 'none' || t < v.next) continue;
@@ -241,7 +223,7 @@ export class RareBlocks3d {
       else if (kind === 'flakes') this.push({ x: v.spot.x + ox, y: v.spot.y + S * 1.6, z: v.spot.z + oz, vx: 0.1, vy: -0.25, vz: 0, age: 0, life: 2.2, c, kind });
       else this.push({ x: v.spot.x + (Math.random() < 0.5 ? -0.5 : 0.5) * S, y: v.spot.y + S * (0.3 + Math.random() * 0.8), z: v.spot.z + (Math.random() < 0.5 ? -0.5 : 0.5) * S, vx: 0, vy: 0.05, vz: 0, age: 0, life: 0.9, c, kind });
     }
-    if (pulsed && this.emblems.instanceColor) this.emblems.instanceColor.needsUpdate = true;
+    this.turnShards(t, reduced);
     this.paintAuras(t);
     // motes and sparks
     let n = 0;
@@ -277,13 +259,13 @@ export class RareBlocks3d {
     }
   }
 
-  /** Rare blocks shown, emblem bars, motes alive, triangles and draw calls this layer adds (perf, e2e). */
+  /** Rare blocks shown, crowns, motes alive, triangles and draw calls this layer adds (perf, e2e). */
   stats(): { blocks: number; bars: number; motes: number; tris: number; calls: number } {
-    return { blocks: this.views.length, bars: this.emblems.count, motes: this.motes.count, tris: this.emblems.count * 2 + (this.auras.visible ? this.auras.count * 12 : 0) + this.motes.count * 8, calls: (this.emblems.count > 0 ? 1 : 0) + (this.auras.count > 0 ? 1 : 0) + (this.motes.count > 0 ? 1 : 0) };
+    return { blocks: this.views.length, bars: this.shards.count, motes: this.motes.count, tris: this.shards.count * SHARD_TRIS + (this.auras.visible ? this.auras.count * 12 : 0) + this.motes.count * 8, calls: (this.shards.count > 0 ? 1 : 0) + (this.auras.count > 0 ? 1 : 0) + (this.motes.count > 0 ? 1 : 0) };
   }
 
   dispose(): void {
-    for (const im of [this.emblems, this.auras, this.motes]) im.dispose();
+    for (const im of [this.shards, this.auras, this.motes]) im.dispose();
     this.group.removeFromParent();
   }
 }

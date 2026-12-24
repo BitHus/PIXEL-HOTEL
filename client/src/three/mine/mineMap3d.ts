@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { DIG_CAVEIN_TELL_MS, DIG_COLS, DIG_ROWS, digHitProgress, getMineBlock, getMineCave, glintingCells, type DungeonRun, type MineBlockId, type PaletteName } from '@pixel-hotel/shared';
 import { crackTexture, lookFaces } from '../blocks/blockTextures.ts';
+import { faceSheet, faceSheetFailed, onFaceSheet } from '../blocks/faceAtlas.ts';
 import { PUNCH_FLASH_MS, PUNCH_MS, punchSquash } from './digFeel.ts';
 import { glowTexture } from '../square/townNight3d.ts';
 import { starGeometry } from '../fx/starGlint.ts';
@@ -72,9 +73,10 @@ function rimTop(look: BlockLook, src: THREE.CanvasTexture): THREE.CanvasTexture 
   if (t) return t;
   const img = src.image as HTMLCanvasElement;
   const top = hex(look.top);
-  t = pixelTexture(img.width, (g) => {
-    const n = img.width;
-    g.drawImage(img, 0, 0);
+  const paint = (g: CanvasRenderingContext2D): void => {
+    const n = 32; // the rim is drawn in texels of a 32 face, whatever the size of the baked one
+    g.setTransform(img.width / n, 0, 0, img.width / n, 0, 0);
+    g.drawImage(img, 0, 0, n, n);
     g.fillStyle = tone(top, 0.45);
     g.fillRect(1, 1, n - 2, 2);
     g.fillRect(1, 1, 2, n - 2);
@@ -88,23 +90,27 @@ function rimTop(look: BlockLook, src: THREE.CanvasTexture): THREE.CanvasTexture 
     g.fillRect(0, n - 1, n, 1);
     g.fillRect(0, 0, 1, n);
     g.fillRect(n - 1, 0, 1, n);
-  });
+  };
+  t = pixelTexture(img.width, paint);
+  t.magFilter = THREE.LinearFilter;
+  const own = t;
+  if (!faceSheet() && !faceSheetFailed()) onFaceSheet(() => { paint((own.image as HTMLCanvasElement).getContext('2d')!); own.needsUpdate = true; });
   rimmed.set(look.key, t);
   return t;
 }
 
 function lookMaterials(look: BlockLook): THREE.MeshStandardMaterial[] {
   const f = lookFaces(look);
-  const make = (map: THREE.Texture): THREE.MeshStandardMaterial => {
+  const make = (map: THREE.Texture, light: THREE.Texture = map): THREE.MeshStandardMaterial => {
     const m = new THREE.MeshStandardMaterial({ map, roughness: 1 - look.shine * 0.7, metalness: look.shine > 0.6 ? 0.3 : 0 });
     if (look.opacity < 1) Object.assign(m, { transparent: true, opacity: look.opacity });
-    if (look.glow > 0) Object.assign(m, { emissive: new THREE.Color('#ffffff'), emissiveMap: map, emissiveIntensity: look.glow });
+    if (look.glow > 0) Object.assign(m, { emissive: new THREE.Color('#ffffff'), emissiveMap: light, emissiveIntensity: look.glow });
     return m;
   };
-  const side = make(f.side);
+  const side = make(f.side, f.glowSide);
   // Side faces a step darker than the top: the top catches the light, so the block edge reads (RUN 3D-3 #4).
   side.color.setScalar(0.66);
-  const top = make(rimTop(look, f.top));
+  const top = make(rimTop(look, f.top), f.glowTop);
   return [side, side, top, side, side, side];
 }
 

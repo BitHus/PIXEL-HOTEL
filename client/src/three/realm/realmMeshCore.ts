@@ -8,7 +8,7 @@
 // The face and corner maths are the old realmMesher.ts meshChunk line by line (per-corner AO, tone, drop-edge lips, the brighter diagonal),
 // so the look is unchanged: realmMeshGolden.test.ts compares it with a frozen copy of the old mesher.
 import { DROP_LIP, levelTone, toneJitter } from '../blocks/heightReads.ts';
-import { glassJoin, hedgeJoin, JOIN_GLASS, JOIN_HEDGE, JOIN_PATH, pathKerb, roofTrim, runOn, wayOn } from './realmJoins.ts';
+import { glassJoin, hedgeJoin, JOIN_GLASS, JOIN_HEDGE, JOIN_PATH, pathKerb, roofTrim } from './realmJoins.ts';
 
 /** The shared grid's fixed indices and flag (asserted equal to shared/src/realm/grid.ts in realmMeshGolden.test.ts). */
 export const AIR = 0;
@@ -54,12 +54,14 @@ export const PAINTED: readonly string[] = ['dock_planks', 'pale_gravel', 'landin
   // OWN WORLDS 23 DEC
   'world_lock'];
 /**
- * SPLICE TREE S2: the atlas keeps at most 64 rows of 64 px (4096 px tall, inside every phone's texture limit); past 63 painted blocks it
- * puts ATLAS_PAIRS (side + top) pairs side by side in a row. Logical row r (0 = grass) sits in pair r % ATLAS_PAIRS of physical row
- * floor(r / ATLAS_PAIRS). With one pair the UVs are exactly the old ones.
+ * The atlas (blocks/faceAtlas.ts) keeps 32 rows of 128 px (4096 px tall, inside every phone's texture limit) and
+ * puts ATLAS_PAIRS (top + side) pairs side by side in a row. Logical row r (0 = grass) sits in pair r % ATLAS_PAIRS of physical row
+ * floor(r / ATLAS_PAIRS).
  */
-export const ATLAS_PAIRS = 1 + PAINTED.length < 64 ? 1 : 2 ** Math.ceil(Math.log2((1 + PAINTED.length) / 64));
-export const ATLAS_ROWS = 2 ** Math.ceil(Math.log2(Math.ceil((1 + PAINTED.length) / ATLAS_PAIRS)));
+export const ATLAS_PAIRS = 8;
+export const ATLAS_ROWS = 32;
+/** The part of a tile on each side of the face that holds the face's own wrapped continuation (so nothing of the next tile shines in). */
+export const ATLAS_INSET = 1 / 16;
 /** The lava surface sits this high in its cell (a liquid, below the rim). */
 export const LAVA_TOP = 0.82;
 /** Corner brightness by occlusion count (0 = fully open). */
@@ -168,11 +170,12 @@ function empty(): MeshArrays {
   return { pos: [], nrm: [], col: [], uv: [], idx: [] };
 }
 
-/** Inset each tile by one texel to keep neighbouring patterns out of the rim. CanvasTexture flips Y. */
+/** The place of a face point in the atlas, inside the tile's wrapped margin. Textures flip Y. */
 export function atlasUv(m: MeshArrays, row: number, side: boolean, u: number, v: number): void {
   const pair = row % ATLAS_PAIRS;
   const r = (row - pair) / ATLAS_PAIRS;
-  m.uv.push((pair * 2 + (side ? 1.02 : 0.02) + u * 0.96) / (2 * ATLAS_PAIRS), (r + 0.02 + v * 0.96) / ATLAS_ROWS);
+  const k = 1 - 2 * ATLAS_INSET;
+  m.uv.push((pair * 2 + (side ? 1 : 0) + ATLAS_INSET + u * k) / (2 * ATLAS_PAIRS), (r + ATLAS_INSET + v * k) / ATLAS_ROWS);
 }
 
 /** The two step boxes of a stairs block in cell space (0..1), turned to `facing` (it rises toward FACING_VEC[facing]). */
@@ -325,8 +328,7 @@ function roofQuads(m: MeshArrays, x: number, y: number, z: number, facing: numbe
     m.pos.push(x + u, y + h, z + v);
     m.nrm.push(nx, ny, nz);
     const top = ny > 0;
-    // LAND JOINS: the slope's tiles run on, without the tile's own rim as a line between two blocks
-    if (t.atlasRow) atlasUv(m, row, !!row && !top, top && t.join ? 0.04 + a * 0.92 : a, top && t.join ? 0.04 + b * 0.92 : b);
+    if (t.atlasRow) atlasUv(m, row, !!row && !top, a, b); // the tile wraps: the slope's rows run on by themselves
     else m.uv.push(0.01 + a * 0.48, b);
     const shade = tone * (ny < 0 ? 0.55 : top ? 1 : 0.79);
     const c = top ? ci : ci + 3;
@@ -433,10 +435,7 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
           continue;
         }
         const row = t.atlasRow?.[id] ?? 0;
-        // LAND JOINS: a path's stones run on into the next path block (no rim between them)
-        const way = joins === JOIN_PATH;
-        if (way) pathKerb(m, x, y, z, id, j, ctx);
-        const on = (axis: number, sign: number): boolean => axis !== 1 && wayOn(t, get(x + (axis === 0 ? sign : 0), y, z + (axis === 2 ? sign : 0)));
+        if (joins === JOIN_PATH) pathKerb(m, x, y, z, id, j, ctx);
         const capped = opaque(get(x, y + 1, z));
         const lavaTop = isLava && get(x, y + 1, z) !== LAVA ? LAVA_TOP : 1;
         for (const f of FACES) {
@@ -454,7 +453,7 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
             const tile = grassSide || row !== 0;
             // Dock planks (first painted row) face north like the unturned landing and room boards.
             if (row === 1 && f.n[1] === 1) atlasUv(m, row, false, c[0], 1 - c[2]);
-            else if (t.atlasRow && !isLava) atlasUv(m, row, grassSide || (row !== 0 && f.n[1] !== 1), way ? runOn(c[t1]!, on(t1, -1), on(t1, 1)) : c[t1]!, way ? runOn(c[t2]!, on(t2, -1), on(t2, 1)) : c[t2]!);
+            else if (t.atlasRow && !isLava) atlasUv(m, row, grassSide || (row !== 0 && f.n[1] !== 1), c[t1]!, c[t2]!);
             else m.uv.push((grassSide ? 0.51 : 0.01) + c[t1]! * 0.48, c[t2]!);
             // Occlusion from the three blocks around this corner in the layer the face looks into.
             const o = [x + f.n[0], y + f.n[1], z + f.n[2]];

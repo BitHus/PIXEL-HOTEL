@@ -5,7 +5,7 @@ import {
 } from '@pixel-hotel/shared';
 import { atlasTable } from './realmChunks.ts';
 import { meshLookOf } from './realmLooks.ts';
-import { ATLAS_PAIRS, ATLAS_ROWS, buildPacked, meshSlab, POS_Q } from './realmMeshCore.ts';
+import { ATLAS_INSET, ATLAS_PAIRS, ATLAS_ROWS, buildPacked, meshSlab, POS_Q } from './realmMeshCore.ts';
 
 /** Undo the atlas layout (SPLICE TREE S2: ATLAS_PAIRS side + top pairs per physical row): logical row, side face, local u and v. */
 function atlasAt(u: number, v: number): { row: number; side: boolean; lu: number; lv: number } {
@@ -15,7 +15,7 @@ function atlasAt(u: number, v: number): { row: number; side: boolean; lu: number
   const side = within >= 1;
   const t = v * ATLAS_ROWS;
   const phys = Math.floor(t);
-  return { row: phys * ATLAS_PAIRS + pair, side, lu: (within - (side ? 1 : 0) - 0.02) / 0.96, lv: (t - phys - 0.02) / 0.96 };
+  return { row: phys * ATLAS_PAIRS + pair, side, lu: (within - (side ? 1 : 0) - ATLAS_INSET) / (1 - 2 * ATLAS_INSET), lv: (t - phys - ATLAS_INSET) / (1 - 2 * ATLAS_INSET) };
 }
 import { chunkSlab, lookTable } from './realmMesher.ts';
 import { stairSample } from './stairMatch.ts';
@@ -45,7 +45,7 @@ describe('waterside blocks on the land', () => {
         const at = atlasAt(uv[v * 2]! / 65535, uv[v * 2 + 1]! / 65535);
         const localV = at.lv;
         // The GPU stores a normalized uint16. Undoing the row and inset scales its half-step error.
-        const expectV = (want: number) => expect(Math.abs(localV - want)).toBeLessThanOrEqual(ATLAS_ROWS / (2 * 65535 * 0.96) + 1e-12);
+        const expectV = (want: number) => expect(Math.abs(localV - want)).toBeLessThanOrEqual(ATLAS_ROWS / (2 * 65535 * (1 - 2 * ATLAS_INSET)) + 1e-12);
         if (at.row === 1) {
           if (!top) continue;
           dock++;
