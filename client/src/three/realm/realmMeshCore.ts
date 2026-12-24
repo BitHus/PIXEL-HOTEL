@@ -104,7 +104,16 @@ export interface LookTable {
   trim?: Float64Array;
   /** B7: the blocks with a shape of their own (landModels.ts), at the palette index: with air on top / with a block on it (null = the cube). */
   models?: ({ open: LandModel | null; capped: LandModel | null } | null)[];
+  /** NO COPIES (blocks/faceVariants.ts): the side and top tiles of a block with more than one (tile = slot * 2 + side), which tops are mirrored
+   *  block by block, which block is a stream (lip, middle, foot), and the joined edge: FRAME_N numbers per index (width, slanting edge, rgb,
+   *  the tile of its colour, rgb along the top; width 0 = none). `sides` present = a side pattern walks round the corner. */
+  sides?: (readonly number[] | null)[];
+  tops?: (readonly number[] | null)[];
+  turnTop?: Uint8Array;
+  stream?: Uint8Array;
+  frame?: Float64Array;
 }
+export const FRAME_N = 9;
 
 /** B7: one block shape in cell space (0..1). `col` = its own vertex colours (no tile); `turns` = a flat thing that turns with its neighbours. */
 export interface LandModel {
@@ -178,6 +187,89 @@ export function atlasUv(m: MeshArrays, row: number, side: boolean, u: number, v:
   m.uv.push((pair * 2 + (side ? 1 : 0) + ATLAS_INSET + u * k) / (2 * ATLAS_PAIRS), (r + ATLAS_INSET + v * k) / ATLAS_ROWS);
 }
 
+/** The faces +x, -x, top, bottom, +z, -z: going round the block no two that touch share a number. */
+const ROUND = [0, 2, 0, 0, 1, 3];
+/** NO COPIES: which of `n` side faces shows at this place: never the same as the face beside it, above it or round the corner. */
+export function sidePick(n: number, x: number, y: number, z: number, face: number): number {
+  const r = n === 3 && face === 5 ? 1 : ROUND[face]!;
+  const k = x + z + y * (n > 2 ? 2 : 1) + r;
+  return ((k % n) + n) % n;
+}
+/** Tidestone: 0 = a loose one (lip and foot), 1 = the lip, 2 = the middle, 3 = the foot. */
+export const streamPick = (above: boolean, below: boolean): number => (above ? (below ? 2 : 3) : below ? 1 : 0);
+
+/** The same for a tile number (slot * 2 + side). */
+const tileUv = (m: MeshArrays, tile: number, u: number, v: number): void => atlasUv(m, tile >> 1, (tile & 1) === 1, u, v);
+/** The faces +x and -z are seen with their axis running to the left: turned round, a pattern walks on round the corner instead of being mirrored there. */
+/** How the slanting edge catches the light: low and high end of the face's first axis, then of its second (faceVariants.ts CHEEK for rooms). */
+export const CHEEK_SIDE = [1.12, 0.84, 0.7, 1.34];
+const CHEEK_TOP = [1.16, 0.88, 1.16, 0.88];
+const LEFTWARD = [true, false, false, false, false, true];
+/** Slow light and dark over a big wall (world place, so it runs on from block to block): it hides that a pattern comes back every block. */
+const drift = (x: number, y: number, z: number): number => 1 + 0.035 * Math.sin(x * 1.13 + z * 0.71 + 1.3) + 0.03 * Math.sin(y * 1.37 + x * 0.41 - z * 0.83);
+const faceOf = (nx: number, ny: number, nz: number): number =>
+  Math.abs(ny) > Math.abs(nx) && Math.abs(ny) > Math.abs(nz) ? (ny > 0 ? 2 : 3) : Math.abs(nx) > Math.abs(nz) ? (nx > 0 ? 0 : 1) : nz > 0 ? 4 : 5;
+
+/** One face of a joined precious block: the picture runs on where the same block lies beside it; elsewhere the line goes round, with a slanting
+ *  edge inside it. The face is cut up, never covered: no two planes in one place. `sh` = the shade of the four corners (order of f.c). */
+function framedFace(m: MeshArrays, x: number, y: number, z: number, fi: number, id: number, t: LookTable, sh: readonly number[], uv: (a: number, b: number) => void, get: (x: number, y: number, z: number) => number, cheeks: readonly number[]): void {
+  const f = FACES[fi]!;
+  const ax = f.n[0] !== 0 ? 0 : f.n[1] !== 0 ? 1 : 2;
+  const t1 = ax === 0 ? 2 : 0;
+  const t2 = ax === 1 ? 2 : 1;
+  const q = id * FRAME_N;
+  const F = t.frame!;
+  const [w, ch] = [F[q]!, F[q + 1]!];
+  const open = (axis: number, d: number): boolean => get(x + (axis === 0 ? d : 0), y + (axis === 1 ? d : 0), z + (axis === 2 ? d : 0)) !== id;
+  const edge = [open(t1, -1), open(t1, 1), open(t2, -1), open(t2, 1)];
+  const water = F[q + 6]! >= 0;
+  if (water && ax !== 1) edge[3] = false; // the water comes over the top edge
+  /** The shade at a point of the face, from its four corners. */
+  const at = (a: number, b: number): number => {
+    let s = 0;
+    f.c.forEach((c, i) => { s += sh[i]! * (c[t1] ? a : 1 - a) * (c[t2] ? b : 1 - b); });
+    return s;
+  };
+  const rect = (d: number): number[] => [edge[0] ? d : 0, edge[1] ? 1 - d : 1, edge[2] ? d : 0, edge[3] ? 1 - d : 1];
+  const flip = (f.c[1]![t1]! - f.c[0]![t1]!) * (f.c[2]![t2]! - f.c[0]![t2]!) - (f.c[1]![t2]! - f.c[0]![t2]!) * (f.c[2]![t1]! - f.c[0]![t1]!) < 0;
+  /** Four points (a, b) going round from low-low by a, wound like the face. */
+  const quad = (pts: readonly (readonly [number, number])[], k: number, trim: number): void => {
+    const base = m.pos.length / 3;
+    for (const [a, b] of pts) {
+      const p = [0, 0, 0];
+      p[ax] = f.n[ax]! > 0 ? 1 : 0;
+      p[t1] = a;
+      p[t2] = b;
+      m.pos.push(x + p[0]!, y + p[1]!, z + p[2]!);
+      m.nrm.push(f.n[0], f.n[1], f.n[2]);
+      const s = at(a, b) * k;
+      if (trim < 0) {
+        uv(a, b);
+        m.col.push(s, s, s);
+      } else {
+        tileUv(m, F[q + 5]!, 0.5, 0.5);
+        m.col.push(F[q + trim]! * s, F[q + trim + 1]! * s, F[q + trim + 2]! * s);
+      }
+    }
+    if (flip) m.idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+    else m.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  };
+  const ring = (o: readonly number[], i: readonly number[], trim: number, k: (e: number) => number): void => {
+    const sides: readonly (readonly (readonly [number, number])[])[] = [
+      [[o[0]!, o[2]!], [i[0]!, i[2]!], [i[0]!, i[3]!], [o[0]!, o[3]!]],
+      [[i[1]!, i[2]!], [o[1]!, o[2]!], [o[1]!, o[3]!], [i[1]!, i[3]!]],
+      [[o[0]!, o[2]!], [o[1]!, o[2]!], [i[1]!, i[2]!], [i[0]!, i[2]!]],
+      [[i[0]!, i[3]!], [i[1]!, i[3]!], [o[1]!, o[3]!], [o[0]!, o[3]!]],
+    ];
+    sides.forEach((p, e) => { if (edge[e]) quad(p, k(e), trim); });
+  };
+  const mid = rect(w), inner = rect(w + ch);
+  ring([0, 1, 0, 1], mid, water && ax === 1 && f.n[1] > 0 ? 6 : 2, () => 1);
+  // seen from outside the right hand of +x and -z is the low end of their axis
+  if (ch > 0) ring(mid, inner, -1, (e) => cheeks[ax !== 1 && LEFTWARD[fi] && e < 2 ? 1 - e : e]!);
+  quad([[inner[0]!, inner[2]!], [inner[1]!, inner[2]!], [inner[1]!, inner[3]!], [inner[0]!, inner[3]!]], 1, -1);
+}
+
 /** The two step boxes of a stairs block in cell space (0..1), turned to `facing` (it rises toward FACING_VEC[facing]). */
 function stairQuads(m: MeshArrays, x: number, y: number, z: number, facing: number, t: LookTable, ci: number, tone: number): void {
   const row = t.atlasRow?.[ci / 6] ?? 0;
@@ -228,7 +320,7 @@ function stairQuads(m: MeshArrays, x: number, y: number, z: number, facing: numb
 /** S4: one box (lo..hi in cell space) of a slab or post: six faces, the material's atlas tile (or colour), shaded like a stair step. */
 function boxQuads(m: MeshArrays, x: number, y: number, z: number, lo: readonly number[], hi: readonly number[], t: LookTable, ci: number, tone: number): void {
   const row = t.atlasRow?.[ci / 6] ?? 0;
-  for (const f of FACES) {
+  for (const [fi, f] of FACES.entries()) {
     const base = m.pos.length / 3;
     const ax = f.n[0] !== 0 ? 0 : f.n[1] !== 0 ? 1 : 2;
     const t1 = ax === 0 ? 2 : 0;
@@ -238,7 +330,7 @@ function boxQuads(m: MeshArrays, x: number, y: number, z: number, lo: readonly n
       m.pos.push(x + p[0]!, y + p[1]!, z + p[2]!);
       m.nrm.push(f.n[0], f.n[1], f.n[2]);
       // the tile is sampled where the box sits in its cell (a slab shows the lower half of the side tile, a post its middle strip)
-      if (t.atlasRow) atlasUv(m, row, row !== 0 && f.n[1] !== 1, p[t1]!, p[t2]!);
+      if (t.atlasRow) atlasUv(m, row, row !== 0 && f.n[1] !== 1, row && t.sides && LEFTWARD[fi] ? 1 - p[t1]! : p[t1]!, p[t2]!);
       else m.uv.push(0.01 + p[t1]! * 0.48, p[t2]!);
       const o = f.n[1] === 1 ? ci : ci + 3;
       const shade = tone * (f.n[1] === -1 ? 0.6 : 1);
@@ -250,7 +342,7 @@ function boxQuads(m: MeshArrays, x: number, y: number, z: number, lo: readonly n
 }
 
 /** B7: a block's own shape. Its foot and its underside lie in soft shade, like the corners of a cube. `turn` = a quarter turn about its middle. */
-function modelQuads(m: MeshArrays, x: number, y: number, z: number, model: LandModel, row: number, tone: number, turn: boolean): void {
+function modelQuads(m: MeshArrays, x: number, y: number, z: number, model: LandModel, row: number, tone: number, turn: boolean, sides?: readonly number[] | null): void {
   const base = m.pos.length / 3;
   const { pos, nrm, uv, side, col, idx } = model;
   for (let i = 0; i < side.length; i++) {
@@ -263,7 +355,8 @@ function modelQuads(m: MeshArrays, x: number, y: number, z: number, model: LandM
       atlasUv(m, 0, false, 0.5, 0.5);
       m.col.push(col[i * 3]! * shade, col[i * 3 + 1]! * shade, col[i * 3 + 2]! * shade);
     } else {
-      atlasUv(m, row, side[i] === 1, uv[i * 2]!, uv[i * 2 + 1]!);
+      if (sides && side[i] === 1) tileUv(m, sides[sidePick(sides.length, x, y, z, faceOf(nx, ny, nz))]!, uv[i * 2]!, uv[i * 2 + 1]!);
+      else atlasUv(m, row, side[i] === 1, uv[i * 2]!, uv[i * 2 + 1]!);
       m.col.push(shade, shade, shade);
     }
   }
@@ -409,7 +502,7 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
           if (model) {
             // a flat thing stands in line with the wall it is part of
             const line = (a: number, b: number): number => { const n = get(x + a, y, z + b); return n === id || opaque(n) ? 1 : 0; };
-            modelQuads(m, x, y, z, model, t.atlasRow?.[id] ?? 0, j, model.turns && line(0, 1) + line(0, -1) > line(1, 0) + line(-1, 0));
+            modelQuads(m, x, y, z, model, t.atlasRow?.[id] ?? 0, j, model.turns && line(0, 1) + line(0, -1) > line(1, 0) + line(-1, 0), t.sides?.[id]);
             continue;
           }
         }
@@ -438,7 +531,10 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
         if (joins === JOIN_PATH) pathKerb(m, x, y, z, id, j, ctx);
         const capped = opaque(get(x, y + 1, z));
         const lavaTop = isLava && get(x, y + 1, z) !== LAVA ? LAVA_TOP : 1;
-        for (const f of FACES) {
+        // NO COPIES: which of the block's own faces shows here, turned so its pattern runs on
+        const own = row !== 0 && t.sides !== undefined;
+        const edged = own && t.frame![id * FRAME_N]! > 0;
+        for (const [fi, f] of FACES.entries()) {
           const nb = get(x + f.n[0], y + f.n[1], z + f.n[2]);
           if (isLava ? nb !== AIR : opaque(nb) || (isGlass && nb === id)) continue;
           const ax = f.n[0] !== 0 ? 0 : f.n[1] !== 0 ? 1 : 2;
@@ -446,13 +542,26 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
           const t2 = ax === 1 ? 2 : 1;
           const base = m.pos.length / 3;
           const ao: number[] = [];
+          const framed = edged && f.n[1] !== -1; // nobody sees the underside
+          const upright = f.n[1] === 0;
+          const list = own ? (upright ? t.sides![id] : f.n[1] === 1 ? t.tops![id] : null) : null;
+          const tileNo = !list ? row * 2 + (f.n[1] === 1 ? 0 : 1)
+            : list[!upright ? (((x + z) % list.length) + list.length) % list.length : t.stream![id] ? streamPick(get(x, y + 1, z) === id, get(x, y - 1, z) === id) : sidePick(list.length, x, y, z, fi)]!;
+          const turned = own && f.n[1] === 1 && t.turnTop![id] === 1;
+          const faceUv = (a: number, b: number): void =>
+            tileUv(m, tileNo, (upright && LEFTWARD[fi]) || (turned && (x & 1) === 1) ? 1 - a : a, turned && (z & 1) === 1 ? 1 - b : b);
+          const sh: number[] = [];
           for (const c of f.c) {
-            m.pos.push(x + c[0], y + (c[1] === 1 ? lavaTop : 0), z + c[2]);
-            m.nrm.push(f.n[0], f.n[1], f.n[2]);
+            if (!framed) {
+              m.pos.push(x + c[0], y + (c[1] === 1 ? lavaTop : 0), z + c[2]);
+              m.nrm.push(f.n[0], f.n[1], f.n[2]);
+            }
             const grassSide = id === GRASS && f.n[1] === 0 && t.sideTile[id] === 1;
             const tile = grassSide || row !== 0;
             // Dock planks (first painted row) face north like the unturned landing and room boards.
-            if (row === 1 && f.n[1] === 1) atlasUv(m, row, false, c[0], 1 - c[2]);
+            if (framed) { /* framedFace places its own points */ }
+            else if (own && row !== 1) faceUv(c[t1]!, c[t2]!);
+            else if (row === 1 && f.n[1] === 1) atlasUv(m, row, false, c[0], 1 - c[2]);
             else if (t.atlasRow && !isLava) atlasUv(m, row, grassSide || (row !== 0 && f.n[1] !== 1), c[t1]!, c[t2]!);
             else m.uv.push((grassSide ? 0.51 : 0.01) + c[t1]! * 0.48, c[t2]!);
             // Occlusion from the three blocks around this corner in the layer the face looks into.
@@ -478,8 +587,13 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
               if (f.n[1] === 0 && c[1] === 1 && !capped) lip = DROP_LIP.side;
               else if (f.n[1] === 1 && (t.solid[get(x + (c[0] * 2 - 1), y, z)] !== 1 || t.solid[get(x, y, z + (c[2] * 2 - 1))] !== 1)) lip = DROP_LIP.top;
             }
-            const shade = AO[n]! * j * lip * (f.n[1] === -1 ? 0.6 : 1);
+            const shade = AO[n]! * j * lip * (f.n[1] === -1 ? 0.6 : 1) * (own ? drift(x + c[0], y + c[1], z + c[2]) : 1);
+            if (framed) { sh.push(shade); continue; }
             m.col.push(r0 * shade, r1 * shade, r2 * shade);
+          }
+          if (framed) {
+            framedFace(m, x, y, z, fi, id, t, sh, faceUv, get, f.n[1] === 0 ? CHEEK_SIDE : CHEEK_TOP);
+            continue;
           }
           // Split the quad along the brighter diagonal (no dark streaks across a lit face).
           if (ao[0]! + ao[2]! > ao[1]! + ao[3]!) m.idx.push(base + 1, base + 2, base + 3, base + 1, base + 3, base);

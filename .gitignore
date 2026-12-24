@@ -24,3 +24,5 @@ e2e/visual/diffs/
 /test-results-*/
 /.tmp-*.png
 /*.log
+
+art-src/blocks/.cache/

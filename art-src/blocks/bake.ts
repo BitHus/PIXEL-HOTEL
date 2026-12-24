@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { blockLook } from '../../client/src/three/blocks/blockLooks.ts';
+import { EXTRA_FACES, extraTile, FREE_TILES } from '../../client/src/three/blocks/faceVariants.ts';
 import { FACE_INNER, FACE_PAD, FACE_TILE, faceSlot, LAMP_SHARE, RANK_SHARE, ROOM_FACES, SHEET_H, SHEET_W, tileAt } from '../../client/src/three/blocks/faceAtlas.ts';
 import { SEAM } from '../../client/src/three/blocks/heightReads.ts';
 import { PAINTED } from '../../client/src/three/realm/realmMeshCore.ts';
@@ -22,8 +23,17 @@ const cache = resolve(cacheDir, 'faces.png');
 const BYTES = FACE_TILE * FACE_TILE * 4;
 
 /** One face as a finished tile: half size, its own continuation round it, light in the alpha. */
-function tile(id: string, top: boolean): Uint8Array {
-  const f = drawFace(blockLook(id), id, top);
+function tile(id: string, top: boolean, v = 0): Uint8Array {
+  if (id === 'gold') return new Uint8Array(BYTES).map((_, i) => (i % 4 === 3 ? Math.round(255 * (1 - 0.5 * RANK_SHARE.ultra_rare! * 0.6)) : 255)); // the line of a joined block: white, its colour comes from the mesh
+  const f = drawFace(blockLook(id), id, top, v);
+  if (id === 'tidestone' && !top && (v === 1 || v === 3)) { // the lip and the foot end exactly like the middle, so no seam shows down the fall
+    const mid = drawFace(blockLook(id), id, false, 2);
+    for (let y = 0; y < 30; y++) for (let x = 0; x < N; x++) {
+      const i = (v === 1 ? N - 1 - y : y) * N + x, k = Math.max(0, 1 - Math.max(0, y - 6) / 24);
+      for (let c = 0; c < 3; c++) f.rgb[i * 3 + c] = f.rgb[i * 3 + c]! * (1 - k) + mid.rgb[i * 3 + c]! * k;
+      f.e[i] = f.e[i]! * (1 - k) + mid.e[i]! * k;
+    }
+  }
   const k = N / FACE_INNER;
   const small = new Float32Array(FACE_INNER * FACE_INNER * 4);
   for (let y = 0; y < FACE_INNER; y++) for (let x = 0; x < FACE_INNER; x++)
@@ -35,8 +45,10 @@ function tile(id: string, top: boolean): Uint8Array {
   const share = (isBlockId(id) && RANK_SHARE[getBlockType(id).rank]) || LAMP_SHARE;
   const t = new Uint8Array(BYTES);
   const w = (v: number): number => (v - FACE_PAD + FACE_INNER) % FACE_INNER;
+  // falling water has a lip and a foot: its margin above and below goes straight on (else the foot would shine through over the lip)
+  const wy = id === 'tidestone' && !top ? (v: number): number => Math.min(FACE_INNER - 1, Math.max(0, v - FACE_PAD)) : w;
   for (let y = 0; y < FACE_TILE; y++) for (let x = 0; x < FACE_TILE; x++) {
-    const s = (w(y) * FACE_INNER + w(x)) * 4, d = (y * FACE_TILE + x) * 4;
+    const s = (wy(y) * FACE_INNER + w(x)) * 4, d = (y * FACE_TILE + x) * 4;
     for (let c = 0; c < 3; c++) t[d + c] = Math.round(Math.min(1, Math.max(0, small[s + c]!)) * 255);
     t[d + 3] = Math.round(255 * (1 - 0.5 * share * Math.min(1, small[s + 3]!)));
   }
@@ -47,11 +59,13 @@ const part = process.argv.indexOf('--part');
 if (part > 0) {
   // a helper process: draws its share and writes the raw tiles (top, side, top, side ...)
   const ids = process.argv[part + 1]!.split(',');
-  writeFileSync(process.argv[part + 2]!, Buffer.concat(ids.flatMap((id) => [tile(id, true), tile(id, false)])));
+  const extra = (id: string): Uint8Array[] => EXTRA_FACES.filter(([e]) => e === id).map(([, p, v]) => tile(id, p === 'top', v));
+  writeFileSync(process.argv[part + 2]!, Buffer.concat(ids.flatMap((id) => (id === 'gold' ? extra(id) : [tile(id, true), tile(id, false), ...extra(id)]))));
 } else {
   const only = process.argv[2]?.split(',');
   const all = [...PAINTED, ...ROOM_FACES];
-  const ids = only ?? all;
+  const ids = [...(only ?? all), 'gold'];
+  if (EXTRA_FACES.length > FREE_TILES) throw new Error(`${EXTRA_FACES.length} extra faces, ${FREE_TILES} places`);
   mkdirSync(out, { recursive: true });
   mkdirSync(cacheDir, { recursive: true });
   let sheet: Buffer;
@@ -73,6 +87,7 @@ if (part > 0) {
     rim.set([v, v, v, 255], (y * FACE_TILE + x) * 4);
   }
   put(rim, 0, false);
+  const extras: [number, Uint8Array][] = [];
   const jobs = Math.min(3, ids.length);
   await Promise.all(Array.from({ length: jobs }, (_, w) => new Promise<void>((ok, no) => {
     const mine = ids.filter((_, i) => i % jobs === w);
@@ -82,15 +97,21 @@ if (part > 0) {
     p.on('exit', (code) => {
       if (code !== 0) return no(new Error(`part ${w} stopped with ${code}`));
       const raw = readFileSync(file);
-      mine.forEach((id, i) => {
-        const top = raw.subarray(i * 2 * BYTES, (i * 2 + 1) * BYTES), side = raw.subarray((i * 2 + 1) * BYTES, (i * 2 + 2) * BYTES);
-        put(top, faceSlot(id), false);
-        put(side, faceSlot(id), true);
-        if (id === 'dirt') put(side, 0, true); // the land's own ground: the same grass edge and earth
-      });
+      let at = 0;
+      const next = (): Uint8Array => raw.subarray(at * BYTES, ++at * BYTES);
+      for (const id of mine) {
+        if (id !== 'gold') {
+          const top = next(), side = next();
+          put(top, faceSlot(id), false);
+          put(side, faceSlot(id), true);
+          if (id === 'dirt') put(side, 0, true); // the land's own ground: the same grass edge and earth
+        }
+        EXTRA_FACES.forEach(([e], i) => { if (e === id) extras.push([extraTile(i), next()]); });
+      }
       ok();
     });
   })));
+  for (const [t, px] of extras) put(px, t >> 1, (t & 1) === 1); // last: some stand where a hidden top was
   const img = (): sharp.Sharp => sharp(sheet, { raw: { width: SHEET_W, height: SHEET_H, channels: 4 } });
   await img().png({ compressionLevel: 3 }).toFile(cache);
   const info = await img().webp({ quality: 88, alphaQuality: 100, smartSubsample: true, effort: 5, exact: true }).toFile(resolve(out, 'faces.webp'));

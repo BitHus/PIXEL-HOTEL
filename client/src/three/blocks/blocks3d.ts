@@ -14,7 +14,9 @@ import { landingGeometry, stairGeometry } from './stairGeo.ts';
 import { shapeGeometry, type ShapeKind } from './shapeGeo.ts';
 import { TOY_SHAPE_KINDS, gemShapeCached, gemShapeOf, type GemShapeKind } from './gemShapes.ts';
 import { RareBlocks3d } from './rareBlocks3d.ts';
-import { addGemShimmer, updateGemShimmer } from './gemShimmer3d.ts';
+import { faceTiles } from './faceVariants.ts';
+import { sidePick, streamPick } from '../realm/realmMeshCore.ts';
+import { addGemShimmer, addStream, updateGemShimmer } from './gemShimmer3d.ts';
 import { HEARTS, JEWEL_LIGHT_SHARE } from './gemHearts.ts';
 import { findModel } from './findModels3d.ts';
 import { doorSwing, flameFlicker, toyBodyMaterial, toyFlameMaterial, toyModel, type ToyKind } from './toyModels3d.ts';
@@ -62,6 +64,9 @@ const UP = new THREE.Vector3(0, 1, 0);
 const chipGeo = new THREE.BoxGeometry(0.09, 0.09, 0.09);
 const twinkleGeo = new THREE.OctahedronGeometry(0.05, 0);
 
+/** The group key suffix of tidestone by its place in the stack: one stream from lip to foot. */
+const STREAM = '|stream-';
+const STREAMED = /\|stream-([123])$/;
 const lookMats = new Map<string, THREE.MeshStandardMaterial[]>();
 /** I2 (D27): every glowing look material (userData.glow = its look's full glow), dimmed by day by BlockLayer3d.setDusk. */
 const glowMats: THREE.MeshStandardMaterial[] = [];
@@ -70,8 +75,10 @@ const BLOCK_LIGHT = 2.2;
 /** I2: how often the dusk share is read again (ms of the API clock). */
 const DUSK_EVERY_MS = 1000;
 const glowAt = (m: THREE.Material, dusk: number): number => (m.userData.glow as number) * Math.max(dusk, m.userData.day as number);
-function materialsOf(look: BlockLook): THREE.MeshStandardMaterial[] {
-  const had = lookMats.get(look.key);
+/** `part` = tidestone's place in its stack (streamPick), else 0. */
+function materialsOf(look: BlockLook, part = 0): THREE.MeshStandardMaterial[] {
+  const cacheKey = part ? `${look.key}${STREAM}${part}` : look.key;
+  const had = lookMats.get(cacheKey);
   if (had) return had;
   const f = lookFaces(look);
   const make = (map: THREE.Texture, glowMap?: THREE.Texture): THREE.MeshStandardMaterial => {
@@ -96,11 +103,23 @@ function materialsOf(look: BlockLook): THREE.MeshStandardMaterial[] {
     addGemShimmer(m, look, lookMats.size, glowMap);
     return m;
   };
-  const side = make(f.side, f.glowSide);
   const top = make(f.top, f.glowTop);
+  // NO COPIES (faceVariants.ts): the sides that touch at a corner wear another face (a draw call per side either way: the same count)
+  const list = f.sides ?? [{ map: f.side, glow: f.glowSide }];
+  const stream = look.pattern === 'tide';
+  const used = new Map<number, THREE.MeshStandardMaterial>();
+  const side = (face: number): THREE.MeshStandardMaterial => {
+    const i = stream ? part % list.length : sidePick(list.length, 0, 0, 0, face);
+    let m = used.get(i);
+    if (!m) {
+      used.set(i, (m = make(list[i]!.map, list[i]!.glow)));
+      if (stream) addStream(m);
+    }
+    return m;
+  };
   // BoxGeometry groups: +x, -x, +y (top), -y, +z, -z.
-  const out = [side, side, top, side, side, side];
-  lookMats.set(look.key, out);
+  const out = [side(0), side(1), top, side(3), side(4), side(5)];
+  lookMats.set(cacheKey, out);
   return out;
 }
 
@@ -182,13 +201,15 @@ export class BlockLayer3d {
     const lookOf = new Map<string, BlockLook>();
     for (const b of list) if (!lookOf.has(b.id)) lookOf.set(b.id, blockLook(b.id));
     this.noteDoors(room, list);
-    const byLook = groupBy(list, (b) => (b.toy ? TOY + b.toy : b.find ? FIND + b.id : lookOf.get(b.id)!.key + shapeSuffix(b, isTopOfStack(room, b))));
+    const byLook = groupBy(list, (b) => (b.toy ? TOY + b.toy : b.find ? FIND + b.id : lookOf.get(b.id)!.key + (lookOf.get(b.id)!.pattern === 'tide' ? this.streamSuffix(b, list) : shapeSuffix(b, isTopOfStack(room, b)))));
     const looks = new Map([...lookOf.values()].map((l) => [l.key, l]));
     this.apply(this.ids, byLook, (key) => {
       if (key.startsWith(TOY)) return { geo: toyModel(key.slice(TOY.length) as ToyKind).body, mat: toyBodyMaterial(), shadow: true };
       if (key.startsWith(FIND)) return { geo: findModel(key.slice(FIND.length)) ?? geo, mat: toyBodyMaterial(), shadow: true };
       const gemmed = GEM_SHAPED.exec(key);
       if (gemmed) return { geo: gemShapeCached(gemmed[1] as GemShapeKind), mat: materialsOf(looks.get(key.slice(0, gemmed.index))!), shadow: true };
+      const streamed = STREAMED.exec(key);
+      if (streamed) return { geo, mat: materialsOf(looks.get(key.slice(0, streamed.index))!, Number(streamed[1])), shadow: true };
       const stairs = key.endsWith(STAIRS);
       const shaped = SHAPED.exec(key);
       if (shaped) return { geo: shapeGeometry(shaped[1] as ShapeKind), mat: materialsOf(looks.get(key.slice(0, shaped.index))!), shadow: true };
@@ -221,6 +242,12 @@ export class BlockLayer3d {
       l.color.set(hex(heart && l.userData.k !== 1 ? HEARTS[heart].light : lookOf.get(b.id)!.detail));
       l.position.set(b.c + 0.5, blockY(b.level) + BLOCK_H * 0.6, b.r + 0.5);
     });
+  }
+
+  private streamSuffix(b: BlockInstance, list: readonly BlockInstance[]): string {
+    const same = (d: number): boolean => list.some((o) => o.id === b.id && o.c === b.c && o.r === b.r && o.level === b.level + d);
+    const part = streamPick(same(1), same(-1));
+    return part ? `${STREAM}${part}` : '';
   }
 
   /** Height reads (heightReads.ts): the tone of a block by its stack level, with a small jitter per block. Shared scratch colour. */
@@ -290,6 +317,7 @@ export class BlockLayer3d {
     if (b.stairs || b.shape) this.qTurn.setFromAxisAngle(UP, stairYaw(b.facing)); // D16: a fence / pane turns by its axis
     else if (roll) this.qTurn.setFromAxisAngle(this.rollAxis.set(roll.az, 0, -roll.ax), roll.spin);
     else if (door) this.qTurn.setFromAxisAngle(UP, door.yaw);
+    else if (!b.toy && b.id !== 'tidestone' && faceTiles(b.id, 'side')) this.qTurn.setFromAxisAngle(UP, ((b.c + b.r * 2 + b.level) & 3) * (Math.PI / 2)); // its own turn, so a row shows other faces
     else this.qTurn.identity();
     this.m.compose(this.v, this.qTurn, this.s);
   }

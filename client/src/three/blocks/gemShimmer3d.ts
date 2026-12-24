@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { Rank } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 import type { BlockLook } from './blockLooks.ts';
+import { STREAM_FN, streamGlsl } from '../realm/realmGems.ts';
 import { BAND_OFF, GEM_INNER_GLOW, shimmerBand, shimmerColor, shimmerSpec, type ShimmerSpec } from './gemLooks.ts';
 import { HEART_GLOW, heartPulse } from './gemHearts.ts';
 
@@ -63,10 +64,30 @@ export function addGemShimmer(m: THREE.MeshStandardMaterial, look: BlockLook, se
   live.push(s);
 }
 
+const streamT = { value: 0 };
+/** TIDESTONE in a room: its water runs like on the land (realm/realmGems.ts), over the whole stack, by place in the world. */
+export function addStream(m: THREE.MeshStandardMaterial): void {
+  const before = m.onBeforeCompile;
+  const key = m.customProgramCacheKey();
+  m.onBeforeCompile = (sh, r) => {
+    before.call(m, sh, r);
+    sh.uniforms.uStreamT = streamT;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vStPos;').replace('#include <begin_vertex>', `#include <begin_vertex>
+  #ifdef USE_INSTANCING
+    vStPos = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+  #else
+    vStPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+  #endif`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vStPos;\nuniform float uStreamT;\n${STREAM_FN}`).replace('#include <map_fragment>', `#include <map_fragment>\n  ${streamGlsl('vStPos', 'uStreamT', 'true')}`);
+  };
+  m.customProgramCacheKey = () => `${key}:stream`;
+}
+
 const tmp = new THREE.Color();
 
 /** Moves every shimmer band to time t (s); reduced = parked off. Cheap: two uniform writes per gem look. */
 export function updateGemShimmer(t: number, reduced: boolean): void {
+  streamT.value = reduced ? 0 : t;
   for (const h of hearts) h.m.emissiveIntensity = heartPulse(t, h.phase, reduced);
   for (const s of live) {
     s.pos.value = shimmerBand(s.spec, t, s.phase, reduced);

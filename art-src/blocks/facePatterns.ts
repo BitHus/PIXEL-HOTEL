@@ -5,6 +5,8 @@ import { drawPattern } from '../../client/src/three/blocks/blockTextures.ts';
 import type { BlockLook } from '../../client/src/three/blocks/blockLooks.ts';
 import { PALETTE, PALETTE_NAMES, type PaletteName } from '../../shared/src/palette.ts';
 import { getBlockType, isBlockId } from '../../shared/src/index.ts';
+import { FRAMED } from '../../client/src/three/blocks/faceVariants.ts';
+import { banner, carve, fires, RUNES, sprig, strokes, TOP_RUNES } from './faceVariantArt.ts';
 import { boxD, cell, clamp, Face, fbm, mix, mixN, mul, N, near, noise, rgb, type RGB, rng, seg, sm, tone, wrap1 } from './faceLib.ts';
 
 /** The palette as painted material: in-between shades (allowed for 3D materials), stone a clean grey, wood brown.
@@ -35,10 +37,21 @@ const OWN: Readonly<Record<string, Partial<Record<'base' | 'detail' | 'top' | 'm
   rune_stone: { base: '#666b80', top: '#666b80', detail: '#54e6fb' },
   glass: { base: '#36ade8', detail: '#d6f6ff', top: '#36ade8' },
   copper_plate: { base: '#cf7850', top: '#d37e56', detail: '#9a4a25' },
+  // 24 Dec: sides that were near black or flat under the land's light
+  polished_stone: { base: '#959bab', top: '#aab0bd', detail: '#c4c9d4' },
+  whetstone: { base: '#7f8799', top: '#9199aa', detail: '#a9b1c2' },
+  polished_flint: { base: '#4b5064', top: '#5a6076', detail: '#7f87a0' },
+  verdigris: { base: '#4fae96', top: '#62c0a8', detail: '#a8623a' },
+  gilt: { base: '#ffcd55', top: '#ffd868', mortar: '#c07a24' },
+  kaolin: { base: '#e6e3de', top: '#f1eee8', detail: '#b9b4b0' },
+  rock_salt: { base: '#e6a39c', top: '#edb3aa', detail: '#f7d9d0' },
   frost_brick: { base: '#6fb4dc', top: '#eef8fc', detail: '#f4fbfd' },
 };
 
-export interface Ink { b: RGB; d: RGB; m: RGB | null; id: string; seed: number }
+/** `v` = which of the block's own faces (faceVariants.ts EXTRA_FACES), 0 = the first. */
+export interface Ink { b: RGB; d: RGB; m: RGB | null; id: string; seed: number; v: number }
+/** The block being drawn joins its neighbours: its edge is not painted here (the land draws it round the group, a room on the loose cube). */
+let joined = false;
 const JOINT: RGB = [0.21, 0.2, 0.23];
 
 /** Fine soft tufts (moss, snow): two noises that lie across each other, so no grid of squares shows. Wraps. */
@@ -189,10 +202,10 @@ function moss(f: Face, col: RGB, seed: number, share: number, fromTop: number): 
     return { h: Math.max(f.h[i]!, 0.036) + sm(0, 0.05, k) * 0.022 + p * 0.012, c: tone(col, (p - 0.5) * 0.4 - sm(0.04, 0, k) * 0.25), g: 0 };
   });
 }
-function pebbles(f: Face, pts: readonly (readonly [number, number, number])[], col: RGB, base: number, seed = 1): void {
+function pebbles(f: Face, pts: readonly (readonly [number, number, number])[], col: RGB, base: number, seed = 1, clipY = false): void {
   pts.forEach(([x, y, r], i) => {
     const c = tone(col, (jit(i, seed) - 0.5) * 0.3);
-    f.lay(x, y, r, r * 0.8, jit(i, 7) * 3, base, (a, b) => { const q = a * a + b * b; return q < 1 ? r * 0.55 * Math.pow(1 - q, 0.45) : null; }, () => c);
+    f.lay(x, y, r, r * 0.8, jit(i, 7) * 3, base, (a, b) => { const q = a * a + b * b; return q < 1 ? r * 0.55 * Math.pow(1 - q, 0.45) : null; }, () => c, { clipY });
   });
 }
 const earth = (f: Face, c: RGB, seed: number, rough = 0.04): Face => f.each((u, v) => {
@@ -225,6 +238,7 @@ function coats(f: Face, col: RGB, dark: RGB, seed: number, n: number, blunt = tr
 
 /** Frame and facets of a cut stone or a glass block: eight sides, light ones above. `w` = the width of the slanting edge. */
 function cut(f: Face, ramp: { deep: RGB; mid: RGB; light: RGB; glint: RGB }, w = 0.105, ch = 0.115): void {
+  if (joined) return;
   f.each((u, v, i) => {
     const s = octD(u, v, ch);
     const d = s.d;
@@ -390,6 +404,11 @@ const P: Record<string, Draw> = {
     });
   },
   soil: (f, k) => {
+    if (k.id === 'kaolin') { // potter's white clay: big soft cut slabs, the wire's drag in every one
+      P.plain!(f, { ...k, seed: 11 }, {} as BlockLook);
+      f.each((u, v, i) => { const w = Math.sin((v * 7 + u + noise(u, v, 3, 3, 8) * 1.4) * 6.283); return { h: f.h[i]! + w * 0.004, c: tone(f.col(i), w * 0.03) }; });
+      return { edge: 0.8 };
+    }
     if (k.id === 'dirt' && f.top) { leafCover(f, k.b, 12, 120, 0.13, -0.3, 0.16); return { ao: 0.8 }; }
     earth(f, k.b, k.seed);
     const stone: RGB = k.id === 'dirt' ? [0.66, 0.5, 0.4] : mix(k.b, k.d, 0.5);
@@ -625,19 +644,19 @@ const P: Record<string, Draw> = {
   },
   starlight: (f, k) => {
     f.each((u, v) => { const n = fbm(u, v, 4, 4, 3) - 0.5; return { h: 0.03 + n * 0.01, c: tone(k.b, n * 0.2), g: 0.4 }; });
-    f.each((u, v) => { const x = u - 0.5, y = v - 0.52, r = Math.hypot(x, y), a = Math.abs(near((Math.atan2(x, -y) / 6.283) * 5)) * 2, e = 0.37 - 0.2 * Math.pow(a, 0.8), d = e - r; return d > 0 ? { h: 0, c: mix(rgb('#ffcf52'), rgb('#fffbe0'), sm(0.25, 0, r)), e: 1 } : d > -0.03 ? { h: 0.05, c: paint('gold'), g: 0.8 } : null; });
+    if (k.v) { f.each((u, v) => { const a = Math.hypot(u - 0.47, v - 0.5), b = Math.hypot(u - 0.58, v - 0.44); return a < 0.29 && b > 0.235 ? { h: 0, c: mix(rgb('#fffbe0'), rgb('#ffcf52'), sm(0.1, 0.3, a)), e: 1 } : a < 0.32 && b > 0.205 ? { h: 0.05, c: paint('gold'), g: 0.8 } : null; }); sparks(f, [[0.66, 0.38, 0.12], [0.74, 0.62, 0.07], [0.24, 0.22, 0.06]], rgb('#fff3b8'), 1); }
+    else f.each((u, v) => { const x = u - 0.5, y = v - 0.52, r = Math.hypot(x, y), a = Math.abs(near((Math.atan2(x, -y) / 6.283) * 5)) * 2, e = 0.37 - 0.2 * Math.pow(a, 0.8), d = e - r; return d > 0 ? { h: 0, c: mix(rgb('#ffcf52'), rgb('#fffbe0'), sm(0.25, 0, r)), e: 1 } : d > -0.03 ? { h: 0.05, c: paint('gold'), g: 0.8 } : null; });
     brassEdge(f, paint('gold'));
   },
   rune: (f, k) => {
     stones(f, scatter(9, 21, 0.3), k.b, k.seed, { gap: 0.008, bevel: 0.05, deep: 0.05, round: 90, facet: 0.05, vary: 0.16 });
     moss(f, rgb('#8aa82a'), 6, 0.22, 0.1);
-    // a cut spiral in straight strokes (our own sign), light in the groove
-    const pts: [number, number][] = [];
-    for (let i = 0; i < 9; i++) { const a = -0.9 + i * 1.047, r = 0.075 + i * 0.027; pts.push([0.5 + Math.cos(a) * r, 0.5 + Math.sin(a) * r]); }
+    // a set of cut signs (our own), light in the groove; over the sides one ruled line runs on round the block and into the next
+    const set = f.top ? TOP_RUNES : RUNES, sign = set[k.v % set.length]!, S = f.top ? 0.29 : 0.25, cy = f.top ? 0.5 : 0.45;
     f.each((u, v, i) => {
-      let d = 9;
-      for (let j = 0; j + 1 < pts.length; j++) d = Math.min(d, seg(u, v, ...pts[j]!, ...pts[j + 1]!).d);
-      if (d < 0.021) return { h: 0.012, c: mix(k.d, [0.9, 1, 1], sm(0.02, 0.004, d) * 0.7), e: 1 };
+      const rule = f.top ? 9 : Math.abs(v - 0.86 + 0.006 * Math.sin(u * 6.283)) + 0.007;
+      const d = Math.min(strokes((u - 0.5) / S, (v - cy) / S, sign) * S, rule);
+      if (d < 0.021) return { h: 0.012, c: mix(k.d, [0.9, 1, 1], sm(0.02, 0.004, d) * 0.7), e: d === rule ? 0.7 : 1 };
       if (d < 0.036) return { h: 0.02, c: tone(k.b, -0.5), e: 0 };
       return d < 0.12 ? { c: mix(f.col(i), k.d, 0.26 * sm(0.12, 0.036, d)), e: 0.16 * sm(0.12, 0.036, d) } : null;
     });
@@ -645,27 +664,35 @@ const P: Record<string, Draw> = {
   honey: (f, k) => {
     glow2(f, rgb('#ffbe3c'), rgb('#e2760f'), 5);
     f.each((u, v, i) => { const s = near(u * 1 + v * 2 + (fbm(u, v, 2, 2, 7) - 0.5) * 1.2); return { c: tone(f.col(i), sm(0.1, 0, Math.abs(s)) * 0.3 - sm(0.2, 0.5, s) * 0.14) }; });
-    f.lay(0.5, 0.5, 0.14, 0.25, 0.7, 0.02, (a, b) => { const w = Math.cos(b * 1.5) * (0.92 + 0.08 * Math.cos(b * 22)); return Math.abs(a) < w ? 0.004 : null; }, (a, b) => tone(rgb('#a34a10'), Math.abs(a) < 0.06 || Math.abs(near(b * 3.4 - Math.abs(a) * 1.1)) < 0.07 ? 0.24 : -0.05));
-    f.each((u, v) => { const d = seg(u, v, 0.34, 0.69, 0.28, 0.77).d; return d < 0.012 ? { c: rgb('#8f3d0c') } : null; });
-    for (const [x, y, r] of [[0.7, 0.27, 0.035], [0.78, 0.36, 0.018], [0.27, 0.32, 0.024], [0.72, 0.72, 0.022]] as const) f.lay(x, y, r, r, 0, 0.02, (a, b) => { const q = Math.hypot(a, b); return q < 1 ? 0.004 : null; }, (a, b) => mix(rgb('#ffd25e'), [1, 0.97, 0.8], sm(0.5, 0.95, Math.hypot(a, b)) * (b + a < 0 ? 1 : 0.35)));
+    if (k.v === 1) { // a little fern
+      const c = rgb('#a34a10');
+      f.each((u, v) => { const d = Math.abs(u - 0.5 - Math.sin(v * 4) * 0.05) - 0.008; return d < 0 && v > 0.24 && v < 0.8 ? { c } : null; });
+      for (let i = 0; i < 6; i++) for (const s of [-1, 1]) { const y = 0.7 - i * 0.075, l = 0.12 - i * 0.013; f.lay(0.5 + Math.sin(y * 4) * 0.05 + s * l * 0.8, y - 0.03, 0.022, l, s * -1.15, 0.02, (a, b) => (Math.abs(a) < Math.cos(b * 1.5) ? 0.004 : null), () => tone(c, i * 0.03)); }
+    } else if (k.v === 0) f.lay(0.5, 0.5, 0.14, 0.25, 0.7, 0.02, (a, b) => { const w = Math.cos(b * 1.5) * (0.92 + 0.08 * Math.cos(b * 22)); return Math.abs(a) < w ? 0.004 : null; }, (a, b) => tone(rgb('#a34a10'), Math.abs(a) < 0.06 || Math.abs(near(b * 3.4 - Math.abs(a) * 1.1)) < 0.07 ? 0.24 : -0.05));
+    if (k.v === 0) f.each((u, v) => { const d = seg(u, v, 0.34, 0.69, 0.28, 0.77).d; return d < 0.012 ? { c: rgb('#8f3d0c') } : null; });
+    for (const [x, y, r] of k.v === 2 ? ([[0.42, 0.6, 0.085], [0.62, 0.42, 0.055], [0.3, 0.36, 0.035], [0.7, 0.66, 0.03], [0.55, 0.24, 0.022], [0.24, 0.68, 0.02]] as const) : ([[0.7, 0.27, 0.035], [0.78, 0.36, 0.018], [0.27, 0.32, 0.024], [0.72, 0.72, 0.022]] as const)) f.lay(x, y, r, r, 0, 0.02, (a, b) => { const q = Math.hypot(a, b); return q < 1 ? 0.004 : null; }, (a, b) => mix(rgb('#ffd25e'), [1, 0.97, 0.8], sm(0.5, 0.95, Math.hypot(a, b)) * (b + a < 0 ? 1 : 0.35)));
     cut(f, { deep: rgb('#c65f0c'), mid: rgb('#f39a22'), light: rgb('#ffd566'), glint: rgb('#fff2b8') });
   },
   // ----- precious
   cinder: (f, k) => {
-    stones(f, scatter(7, 31, 0.34), rgb('#3c3644'), k.seed, { gap: 0.02, bevel: 0.05, deep: 0.05, round: 100, facet: 0.05, joint: rgb('#ff8a1e') });
-    f.each((u, v, i) => (f.h[i]! < 0.018 ? { c: mix(rgb('#ff6a10'), rgb('#ffe27a'), sm(0.014, 0, f.h[i]!)), e: 1 } : null));
+    stones(f, scatter(7, 31, 0.34), rgb('#4d4653'), k.seed, { gap: 0.012, bevel: 0.06, deep: 0.055, round: 100, facet: 0.07, joint: rgb('#ff6a14'), vary: 0.2, g: 0.25 });
+    f.each((u, v, i) => (f.h[i]! < 0.012 ? { c: mix(rgb('#f0480c'), rgb('#ffc24a'), sm(0.008, 0, f.h[i]!)), e: 1 } : f.h[i]! < 0.034 ? { c: mix(f.col(i), rgb('#e8481a'), 0.4 * sm(0.034, 0.012, f.h[i]!)), e: 0.25 * sm(0.034, 0.012, f.h[i]!) } : null));
     cut(f, { deep: rgb('#2b2633'), mid: rgb('#4e4656'), light: rgb('#857c8c'), glint: rgb('#c5b7b7') }, 0.085);
   },
-  lava: (f) => {
+  lava: (f, k) => {
     planes(f, scatter(7, 8, 0.3), (_i, t) => mix(rgb('#5e0f14'), rgb('#c32b1c'), clamp(t)), 4, { line: rgb('#ff7a4a'), lineK: 0.35 });
-    river(f, [[-0.05, 0.86], [0.24, 0.74], [0.4, 0.58], [0.62, 0.5], [0.78, 0.3], [1.05, 0.14]], 0.055);
-    river(f, [[0.42, 0.58], [0.5, 0.78], [0.72, 0.9], [0.8, 1.05]], 0.034);
+    // every river leaves the block where the next one takes it up: halfway each side
+    const main = k.v ? [[-0.1, 0.5], [0.16, 0.5], [0.3, 0.72], [0.55, 0.78], [0.72, 0.56], [0.88, 0.5], [1.1, 0.5]] as const : [[-0.1, 0.5], [0.14, 0.5], [0.32, 0.34], [0.52, 0.46], [0.7, 0.62], [0.88, 0.5], [1.1, 0.5]] as const;
+    river(f, main, 0.05);
+    river(f, k.v ? [[0.5, -0.1], [0.5, 0.12], [0.36, 0.3], [0.44, 0.5], [0.55, 0.78]] : [[0.5, -0.1], [0.5, 0.1], [0.62, 0.24], [0.52, 0.46]], 0.03);
+    river(f, k.v ? [[0.55, 0.78], [0.5, 0.9], [0.5, 1.1]] : [[0.32, 0.34], [0.28, 0.6], [0.42, 0.78], [0.5, 0.9], [0.5, 1.1]], 0.03);
     cut(f, { deep: rgb('#6d1218'), mid: rgb('#b0271f'), light: rgb('#ee6a4a'), glint: rgb('#ffc0a0') });
   },
-  quartz: (f) => {
+  quartz: (f, k) => {
     planes(f, scatter(9, 17, 0.27), (_i, t) => mix(rgb('#c06aa6'), rgb('#f2a9cf'), clamp(t)), 6, { lineK: 0.5 });
     const crystal = (x: number, y: number, w: number, h: number, a: number, lift: number): void => { f.lay(x, y, w, h, a, lift, (p, q) => { const tip = q < -0.45 ? (1 + q) / 0.55 : 1; return Math.abs(p) > tip ? null : 0.03 - Math.abs(p - 0.1) * 0.022; }, (p, q) => { const left = p < -0.12, mid = p < 0.45; return tone(mix(left ? rgb('#ffe9f3') : mid ? rgb('#f7b4d6') : rgb('#cc6fae'), rgb('#ffffff'), clamp(-q) * 0.35), q < -0.45 ? 0.2 : (q > 0.2 ? -(q - 0.2) * 0.22 : 0)); }, { g: 0.4 }); };
-    crystal(0.2, 0.74, 0.085, 0.24, -0.5, 0.09); crystal(0.82, 0.74, 0.085, 0.24, 0.5, 0.09); crystal(0.34, 0.66, 0.09, 0.3, -0.22, 0.11); crystal(0.68, 0.64, 0.09, 0.31, 0.2, 0.11); crystal(0.5, 0.56, 0.12, 0.42, 0, 0.1);
+    if (k.v) { crystal(0.72, 0.8, 0.07, 0.18, 0.55, 0.09); crystal(0.22, 0.78, 0.075, 0.2, -0.6, 0.09); crystal(0.58, 0.62, 0.1, 0.34, 0.28, 0.11); crystal(0.36, 0.5, 0.115, 0.44, -0.12, 0.1); crystal(0.46, 0.82, 0.07, 0.16, 0.1, 0.13); crystal(0.88, 0.26, 0.05, 0.15, 0.7, 0.08); }
+    else { crystal(0.2, 0.74, 0.085, 0.24, -0.5, 0.09); crystal(0.82, 0.74, 0.085, 0.24, 0.5, 0.09); crystal(0.34, 0.66, 0.09, 0.3, -0.22, 0.11); crystal(0.68, 0.64, 0.09, 0.31, 0.2, 0.11); crystal(0.5, 0.56, 0.12, 0.42, 0, 0.1); }
     cut(f, { deep: rgb('#a04a90'), mid: rgb('#e08cc0'), light: rgb('#ffd9ec'), glint: [1, 1, 1] }, 0.06, 0.1);
   },
   conch: (f) => { // obsidian: black-violet glass, broken in big shells
@@ -673,11 +700,12 @@ const P: Record<string, Draw> = {
     f.each((u, v, i) => { const s = sm(0.035, 0, Math.abs(u - v * 0.6 - 0.22 + (noise(u, v, 3, 3, 2) - 0.5) * 0.1)) * sm(0.05, 0.3, v) * sm(0.75, 0.4, v); return s > 0 ? { c: mix(f.col(i), rgb('#a98cf0'), s * 0.55) } : null; });
     cut(f, { deep: rgb('#2a1550'), mid: rgb('#6236a0'), light: rgb('#b88af0'), glint: rgb('#ecdcff') }, 0.075);
   },
-  sunburst: (f) => {
+  sunburst: (f, k) => {
     const c0 = rgb('#e2954e');
+    if (k.v) return risingSun(f);
     f.each((u, v) => {
       const x = u - 0.5, y = v - 0.5, r = Math.hypot(x, y), a = wrap1(Math.atan2(y, x) / 6.283 + 1 / 32) * 16, ray = Math.floor(a), t = near(a - 0.5) + 0.0;
-      const d = Math.min((0.5 - Math.abs(t)) * r * 0.39, r - 0.2) - 0.008, up = ray % 2 === 0;
+      const d = Math.min((0.5 - Math.abs(t)) * r * 0.39, r - 0.2, u, v, 1 - u, 1 - v) - 0.008, up = ray % 2 === 0;
       const n = fbm(u, v, 6, 6, 3) - 0.5;
       return { h: d < 0 ? 0 : (up ? 0.06 : 0.034) * sm(0, 0.03, d), c: d < 0 ? rgb('#9a5423') : tone(up ? rgb('#f0ac62') : c0, n * 0.2) };
     });
@@ -685,41 +713,61 @@ const P: Record<string, Draw> = {
     f.each((u, v) => { const r = Math.hypot(u - 0.5, v - 0.5); return r < 0.164 ? { e: 1 } : r < 0.3 && r > 0.2 ? { e: 0.2 * sm(0.3, 0.2, r) } : null; });
     cut(f, { deep: rgb('#a8602c'), mid: rgb('#d88d49'), light: rgb('#f8cc8c'), glint: rgb('#ffeec4') }, 0.055, 0.1);
   },
-  starfield: (f) => {
+  starfield: (f, k) => {
     glow2(f, rgb('#5a4ae0'), rgb('#2c2494'), 6);
     f.each((u, v, i) => { const s = near(u - v + (fbm(u, v, 2, 2, 4) - 0.5) * 0.9 - 0.4); return { c: mix(f.col(i), rgb('#a86af0'), sm(0.16, 0, Math.abs(s)) * 0.4 + sm(0.02, 0, Math.abs(s)) * 0.3) }; });
+    if (k.v) { // the quiet sky between the big stars: a constellation, a comet
+      const at = k.v === 1 ? ([[0.2, 0.3, 0.1], [0.42, 0.18, 0.06], [0.58, 0.42, 0.13], [0.82, 0.36, 0.07], [0.72, 0.72, 0.1], [0.36, 0.78, 0.06]] as const) : ([[0.66, 0.32, 0.2], [0.24, 0.7, 0.07], [0.8, 0.74, 0.09], [0.2, 0.2, 0.05], [0.5, 0.86, 0.045]] as const);
+      if (k.v === 1) f.each((u, v, i) => { const d = strokes(u, v, [at.map(([x, y]) => [x, y] as const)]); return d < 0.007 ? { c: mix(f.col(i), rgb('#d9c8ff'), 0.6), e: 0.4 } : null; });
+      else f.each((u, v, i) => { const s = seg(u, v, 0.66, 0.32, 0.16, 0.6), w = 0.05 * (1 - s.t); return s.d < w ? { c: mix(f.col(i), rgb('#ffe9a6'), (1 - s.t) * (1 - s.d / w)), e: 0.8 * (1 - s.t) * (1 - s.d / w) } : null; });
+      sparks(f, at, rgb('#fff0b4'), 1);
+      return;
+    }
     f.each((u, v, i) => { const r = Math.hypot(u - 0.5, v - 0.5); return r < 0.3 ? { c: mix(f.col(i), rgb('#ffc9a0'), 0.5 * sm(0.3, 0, r) ** 2), e: 0.35 * sm(0.3, 0, r) } : null; });
     sparks(f, [[0.5, 0.5, 0.42]], rgb('#ffe98a'), 1);
     sparks(f, [[0.25, 0.29, 0.085], [0.76, 0.28, 0.06], [0.24, 0.74, 0.06], [0.75, 0.75, 0.09], [0.63, 0.2, 0.035], [0.18, 0.52, 0.03]], rgb('#fff8dc'), 0.9);
     cut(f, { deep: rgb('#4a2fb4'), mid: rgb('#8a68ee'), light: rgb('#d2b8ff'), glint: rgb('#f3e6ff') });
   },
-  tide: (f) => {
-    f.each((u, v) => { const t = v * 1.0 + Math.sin(u * 6.283) * 0.04, s = near(t * 5 + noise(u, v, 2, 2, 4)); return { h: Math.abs(s) * 0.02, c: tone(mix(rgb('#4fc3e8'), rgb('#1478b4'), sm(0.05, 0.95, v)), s * 0.16), g: 0.4 }; });
-    // two curling waves: a rolled arm with a pale crest
-    const curl = (cx: number, cy: number, R: number, flip: number, lift: number): void => {
-      f.each((u, v, i) => {
-        const x = (u - cx) * flip, y = v - cy, r = Math.hypot(x, y);
-        let a = Math.atan2(y, x); // 0 = right
-        if (a < -0.35) a += 6.283;
-        // the spiral runs from the outside foot round over the top into the heart
-        const turn = a / 6.283, rr = R * (0.2 + 0.8 * turn), w = R * (0.07 + 0.2 * turn);
-        const d = Math.min(Math.abs(r - rr), r < R * 0.24 ? 9 : 9) / w;
-        if (d > 1) return null;
-        const inner = (r - rr) / w;
-        const h = lift + 0.05 * Math.sqrt(1 - d * d);
-        if (h < f.h[i]!) return null;
-        return { h, c: inner > 0.15 ? mix(rgb('#d8f3ec'), [1, 1, 1], sm(0.15, 0.7, inner)) : mix(rgb('#2f9fcf'), rgb('#8fdcea'), inner + 1), e: inner > 0.15 ? 0.3 : 0.08, g: 0.4 };
+  tide: (f, k) => {
+    // ONE stream over a tide-worn stone: 0 = a loose block (lip and foot), 1 = the lip, 2 = the middle, 3 = the foot. Long streaks that wrap both
+    // ways, so a wall is one fall; the running itself is light in the shader (realmGems.ts STREAM).
+    const deep = rgb('#0f6f9e'), mid = rgb('#2fa8d2'), pale = rgb('#bdf2f8'), foam: RGB = [0.95, 1, 1];
+    if (f.top) { // the pool above: slow rings of light on deep water, and the pull toward the edge
+      f.each((u, v) => {
+        const wu = u + (noise(u, v, 3, 3, 5) - 0.5) * 0.22, wv = v + (noise(u, v, 3, 3, 9) - 0.5) * 0.22;
+        const c = cell(wu, wv, POOL, 60), net = sm(0.045, 0.004, c.d), n = fbm(u, v, 3, 3, 2);
+        return { h: 0.02 + net * 0.008, c: mix(mix(deep, mid, 0.45 + n * 0.55), pale, net * 0.62), g: 0.5, e: net * 0.2 };
       });
-    };
-    curl(0.62, 0.46, 0.33, -1, 0.05); curl(0.24, 0.72, 0.17, -1, 0.07);
-    f.each((u, v) => { const y = 0.86 + Math.sin(u * 6.283 + 1) * 0.04; return v > y ? { h: 0.13 * sm(0, 0.05, v - y), c: mix(rgb('#bdeef0'), rgb('#1f8cc4'), sm(0, 0.05, v - y)), g: 0.4, e: 0 } : null; });
-    cut(f, { deep: rgb('#1a6fa8'), mid: rgb('#3fb0dc'), light: rgb('#a4e8f4'), glint: rgb('#eaffff') }, 0.06, 0.1);
+      return { relief: 0.6 };
+    }
+    const lip = k.v <= 1, foot = k.v === 0 || k.v === 3;
+    f.each((u, v) => {
+      const wu = u + Math.sin(v * 6.283) * 0.012;
+      const s = noise(wu, v, 9, 1, 4) * 0.55 + noise(wu, v, 21, 2, 7) * 0.45, fold = noise(wu, v, 4, 1, 11);
+      let c = mix(mix(deep, mid, sm(0.15, 0.7, fold)), pale, sm(0.52, 0.8, s) * 0.8);
+      let h = 0.03 + s * 0.03 + fold * 0.03, e = 0.08 + sm(0.6, 0.85, s) * 0.18;
+      if (lip) { // it rolls over the edge: a round white crest that breaks into threads
+        const y = 0.13 + 0.05 * Math.sin(u * 12.566 + 1) + 0.09 * noise(u, 0.5, 13, 1, 3), w = sm(y + 0.07, y - 0.03, v);
+        c = mix(c, foam, w * 0.9);
+        h += 0.05 * Math.sqrt(clamp(1 - v / (y + 0.05)));
+        e = Math.max(e, w * 0.3);
+      }
+      return { h, c, g: 0.4, e };
+    });
+    if (foot) { // wet stones, and the water that breaks white on them
+      pebbles(f, [[0.1, 0.99, 0.13], [0.36, 1.0, 0.1], [0.62, 0.98, 0.14], [0.87, 1.01, 0.1]], rgb('#2f5668'), 0.07, 5, true);
+      const r = rng(41);
+      for (let i = 0; i < 26; i++) { const x = (i + r() * 0.7) / 26, y = 0.8 + Math.sin(x * 12.566 + 0.6) * 0.035 + r() * 0.07, q = 0.032 + r() * 0.036; f.lay(x, y, q, q, 0, 0.09, (a, b) => { const d = a * a + b * b; return d < 1 ? 0.03 * Math.sqrt(1 - d) : null; }, (_a, b) => mix(foam, rgb('#9fdcec'), sm(-0.2, 1, b)), { e: 0.28, clipY: true }); }
+    }
+    return { relief: 0.8 };
   },
-  hearth: (f) => {
+  hearth: (f, k) => {
     // a black iron-stone cube, a gold band drawn in to four points, fire behind it
     glow2(f, rgb('#e8501a'), rgb('#8c1c12'), 4);
     f.each((u, v) => { const n = noise(u, v, 9, 9, 6); return n > 0.8 && Math.abs(u - 0.5) + Math.abs(v - 0.5) < 0.3 ? { c: rgb('#ffc05a'), e: 0.8 } : { e: 0.3 * sm(0.4, 0.05, Math.hypot(u - 0.5, v - 0.55)) }; });
-    for (const [s, c, e] of [[1, '#ff7d16', 1], [0.7, '#ffc03a', 1], [0.4, '#fff6c4', 1]] as const) f.lay(0.5, 0.5 + (1 - s) * 0.14, 0.19 * s, 0.25 * s, 0, 0.05 + (1 - s) * 0.02, (a, b) => { const t = (b + 1) / 2, w = Math.sin(Math.pow(t, 1.35) * 3.0) * (0.86 + 0.14 * Math.sin(t * 9)) + 0.02; return Math.abs(a - Math.sin(t * 5) * 0.16 * (1 - t)) < w ? 0.004 : null; }, () => rgb(c), { e });
+    if (k.v) { // the other sides show the coals: a star of eight short flames
+      f.each((u, v, i) => { const x = u - 0.5, y = v - 0.5, r = Math.hypot(x, y), a = Math.atan2(y, x), R = 0.13 + 0.07 * Math.abs(Math.cos(a * 4)) ; return r < R ? { h: 0.06, c: mix(rgb('#fff2b0'), rgb('#ff7d16'), sm(0.03, R, r)), e: 1 } : r < R + 0.05 ? { c: mix(f.col(i), rgb('#ff5a14'), 0.6), e: 0.6 } : null; });
+    } else for (const [s, c, e] of [[1, '#ff7d16', 1], [0.7, '#ffc03a', 1], [0.4, '#fff6c4', 1]] as const) f.lay(0.5, 0.5 + (1 - s) * 0.14, 0.19 * s, 0.25 * s, 0, 0.05 + (1 - s) * 0.02, (a, b) => { const t = (b + 1) / 2, w = Math.sin(Math.pow(t, 1.35) * 3.0) * (0.86 + 0.14 * Math.sin(t * 9)) + 0.02; return Math.abs(a - Math.sin(t * 5) * 0.16 * (1 - t)) < w ? 0.004 : null; }, () => rgb(c), { e });
     const astroid = (u: number, v: number): number => Math.pow(Math.abs(u - 0.5), 0.72) + Math.pow(Math.abs(v - 0.5), 0.72);
     f.each((u, v) => {
       const d = astroid(u, v) - 0.545;
@@ -731,7 +779,7 @@ const P: Record<string, Draw> = {
     brassEdge(f, rgb('#ffcb4a'), 0.04);
     for (const [x, y] of [[0.13, 0.13], [0.87, 0.13], [0.13, 0.87], [0.87, 0.87]] as const) rivet(f, x, y, 0.045, 0.07, rgb('#ffe27a'));
   },
-  moon: (f) => {
+  moon: (f, k) => {
     if (f.top) { // the coping ring; the sunken water is its own geometry in a room (gemShapes 'well') and is painted here
       const q: [number, number][] = [];
       for (let i = 0; i < 12; i++) q.push([0.5 + Math.cos((i / 12) * 6.283) * 0.43, 0.5 + Math.sin((i / 12) * 6.283) * 0.43]);
@@ -747,7 +795,11 @@ const P: Record<string, Draw> = {
     } else {
       // an arch of cut stones over the water that falls inside
       f.each((u, v) => { const w = Math.exp(-(((u - 0.5) / 0.06) ** 2)), pool = sm(0.72, 0.76, v); const ring = Math.abs(near(Math.hypot((u - 0.5) * 1, (v - 0.82) * 3) * 7)); return { h: 0, c: mix(mix(rgb('#1d3f9a'), rgb('#4f8df0'), sm(0.2, 0.7, v)), rgb('#c9f6ff'), Math.max(w * 0.95, pool * (0.3 + 0.5 * sm(0.2, 0, ring)))), e: 0.35 + w * 0.6 + pool * 0.3 }; });
-      sparks(f, [[0.36, 0.42, 0.045], [0.65, 0.36, 0.035], [0.62, 0.6, 0.03], [0.38, 0.62, 0.03]], [1, 1, 1], 1);
+      if (k.v) { // the still side: the moon over the water in place of the fall
+        f.each((u, v) => { const n = fbm(u, v, 3, 3, 8), ring = Math.abs(near(Math.hypot(u - 0.5, (v - 0.8) * 3) * 6)); return { h: 0, c: mix(mix(rgb('#16286f'), rgb('#3f74dc'), sm(0.15, 0.75, v) + (n - 0.5) * 0.3), rgb('#c9f6ff'), sm(0.7, 0.74, v) * (0.25 + 0.55 * sm(0.22, 0, ring))), e: 0.35 + sm(0.7, 0.76, v) * 0.3 }; });
+        f.each((u, v) => { const a = Math.hypot(u - 0.48, v - 0.45), b = Math.hypot(u - 0.55, v - 0.41); return a < 0.15 && b > 0.125 ? { c: rgb('#fdfbe2'), e: 1 } : null; });
+        sparks(f, [[0.62, 0.34, 0.06], [0.36, 0.64, 0.035], [0.66, 0.56, 0.035]], [1, 1, 1], 1);
+      } else sparks(f, [[0.36, 0.42, 0.045], [0.65, 0.36, 0.035], [0.62, 0.6, 0.03], [0.38, 0.62, 0.03]], [1, 1, 1], 1);
       f.each((u, v) => {
         const x = u - 0.5, y = v - 0.5, r = Math.hypot(x, y), arch = y < 0 ? r - 0.31 : Math.abs(x) - 0.31, foot = v - 0.86;
         const k0 = Math.max(arch, foot);
@@ -766,7 +818,7 @@ const P: Record<string, Draw> = {
     for (const [x, y, s] of f.top ? [[0.1, 0.1, 1], [0.9, 0.12, 1], [0.1, 0.9, 1], [0.9, 0.88, 1]] as const : [[0.1, 0.08, 1.05], [0.9, 0.08, 1.05]] as const)
       for (let i = 0; i < 6; i++) { const a = i * 1.047 + x * 5; f.lay(x + Math.cos(a) * 0.055 * s, y + Math.sin(a) * 0.055 * s + 0.01, 0.042, 0.062, a - Math.PI / 2, 0.1 + i * 0.004, leafShape, (p, q) => tone(mix(leaf, paint('lime'), 0.35), q * 0.1 + (Math.abs(p) < 0.12 ? -0.12 : 0) + (i % 2) * 0.08)); }
   },
-  glowshroom: (f) => {
+  glowshroom: (f, k) => {
     stones(f, scatter(8, 12, 0.3), rgb('#4c4663'), 5, { gap: 0.01, bevel: 0.05, deep: 0.04, round: 90, facet: 0.03 });
     const shroom = (x: number, y: number, s: number): void => {
       f.lay(x, y + s * 0.62, s * 0.22, s * 0.62, 0, 0.07, (a) => 0.02 * Math.sqrt(1 - a * a), (_a, b) => tone(rgb('#d9f6ec'), b * -0.2), { e: 0.5 });
@@ -774,26 +826,58 @@ const P: Record<string, Draw> = {
       for (const [p, q, r] of [[-0.4, -0.15, 0.17], [0.3, -0.35, 0.14], [0.45, 0.12, 0.12]] as const) f.lay(x + p * s, y + q * s, r * s, r * s, 0, 0.155, (a, b) => (a * a + b * b < 1 ? 0.004 : null), () => [0.97, 1, 1], { e: 1, force: true });
     };
     if (f.top) { shroom(0.36, 0.34, 0.17); shroom(0.68, 0.56, 0.1); shroom(0.32, 0.7, 0.1); }
+    else if (k.v === 1) { shroom(0.3, 0.56, 0.13); shroom(0.52, 0.34, 0.12); shroom(0.72, 0.56, 0.17); }
+    else if (k.v === 2) { shroom(0.6, 0.62, 0.11); shroom(0.36, 0.72, 0.075); shroom(0.76, 0.76, 0.06); sparks(f, [[0.3, 0.3, 0.05], [0.66, 0.24, 0.035], [0.5, 0.42, 0.03]], rgb('#9ff4f4'), 0.9); }
     else { shroom(0.42, 0.4, 0.22); shroom(0.74, 0.62, 0.1); shroom(0.2, 0.7, 0.09); }
     f.each((u, v, i) => (f.e[i]! < 0.05 ? { c: mix(f.col(i), rgb('#2ec6d8'), 0.32 * sm(0.42, 0.1, Math.hypot(u - 0.46, v - 0.5))) } : null));
     moss(f, rgb('#4c8f6c'), 9, 0.2, 0.1);
     cut(f, { deep: rgb('#2b2740'), mid: rgb('#554e70'), light: rgb('#8d86a8'), glint: rgb('#b9e8ea') }, 0.055, 0.1);
   },
-  aurora: (f) => {
+  aurora: (f, k) => {
     glow2(f, rgb('#1f6a6a'), rgb('#0f2b4a'), 6);
-    ([['#5df08a', 0.3, 0], ['#45dff0', 0.5, 1.7], ['#c27af0', 0.7, 3.1]] as const).forEach(([c, y, p]) => f.each((u, v, i) => { const m = y + Math.sin(u * 6.283 + p) * 0.08, t = v - m; if (t > 0.045 || t < -0.26) return null; const k = t > 0 ? sm(0.045, 0, t) : Math.pow(1 + t / 0.26, 1.6) * (0.72 + 0.28 * noise(u, 0.5, 24, 2, 3)); return { c: mix(f.col(i), mix(rgb(c), [1, 1, 1], k * k * 0.35), k * 0.85), e: Math.max(f.e[i]!, k * 0.8) }; }));
-    sparks(f, [[0.28, 0.2, 0.05], [0.72, 0.18, 0.035], [0.82, 0.82, 0.045], [0.2, 0.8, 0.035]], [1, 1, 1], 1);
+    ([['#5df08a', 0.3, 0], ['#45dff0', 0.5, 1.7], ['#c27af0', 0.7, 3.1]] as const).forEach(([c, y, p]) => f.each((u, v, i) => { const m = y + Math.sin(u * 6.283 + p) * 0.08 + (k.v ? Math.sin(Math.PI * u) ** 2 * Math.sin(u * 12.566 + p) * 0.13 : 0), t = v - m; if (t > 0.045 || t < -0.26) return null; const s0 = t > 0 ? sm(0.045, 0, t) : Math.pow(1 + t / 0.26, 1.6) * (0.72 + 0.28 * noise(u, 0.5, 24, 2, 3)); return { c: mix(f.col(i), mix(rgb(c), [1, 1, 1], s0 * s0 * 0.35), s0 * 0.85), e: Math.max(f.e[i]!, s0 * 0.8) }; }));
+    sparks(f, k.v ? [[0.5, 0.14, 0.05], [0.16, 0.9, 0.035], [0.66, 0.92, 0.04]] : [[0.28, 0.2, 0.05], [0.72, 0.18, 0.035], [0.82, 0.82, 0.045], [0.2, 0.8, 0.035]], [1, 1, 1], 1);
     cut(f, { deep: rgb('#12504e'), mid: rgb('#2f9a86'), light: rgb('#9af0c8'), glint: rgb('#effff4') });
   },
   crystal: (f, k) => { planes(f, scatter(10, k.seed + 2, 0.26), (_i, t) => tone(mix(k.b, k.d, clamp(t) * 0.6), (t - 0.5) * 0.24), 4, { lineK: 0.7, lean: 0.24 }); },
-  gem: (f, k, look) => { gem(f, look); },
+  gem: (f, k, look) => { gem(f, look, k.v); },
+  // the red carpet: one cloth with a border round the whole group, medallions that take turns
+  rug: (f, k) => {
+    const pale = rgb('#e8c48c'), gold = paint('gold'), dark = tone(k.b, -0.38);
+    f.each((u, v) => {
+      const x = u - 0.5, y = v - 0.5, r = Math.abs(x) + Math.abs(y), q = Math.max(Math.abs(x), Math.abs(y)), c0 = Math.abs(near(u)) + Math.abs(near(v));
+      const weave = 0.5 + 0.5 * Math.sin(u * 6.283 * 28) * Math.sin(v * 6.283 * 28), n = fbm(u, v, 5, 5, 4) - 0.5;
+      let c = tone(k.b, n * 0.14);
+      if (c0 < 0.17) c = c0 < 0.06 ? gold : c0 < 0.12 ? dark : pale; // the small lozenge where four blocks meet
+      if (k.v || f.top) { const s = Math.max(Math.min(q, r * 0.7071)); if (s < 0.3) c = s > 0.265 ? pale : s > 0.17 ? dark : s > 0.14 ? gold : s > 0.05 ? k.b : pale; }
+      else if (r < 0.4) c = r > 0.355 ? pale : r > 0.25 ? dark : r > 0.215 ? pale : r > 0.08 ? k.b : gold;
+      return { h: 0.02 + weave * 0.006, c: tone(c, (weave - 0.5) * 0.08) };
+    });
+  },
 };
 
+const POOL = scatter(8, 77, 0.3);
+/** The second sunstone: the sun low over the hills, its rays wide. */
+function risingSun(f: Face): void {
+  f.each((u, v) => {
+    const x = u - 0.5, y = v - 0.72, r = Math.hypot(x, y), a = (Math.atan2(-y, x) / 3.1416) * 9, up = Math.floor(a) % 2 === 0, n = fbm(u, v, 6, 6, 3) - 0.5;
+    const edge = Math.min(u, v, 1 - u, 1 - v) - 0.008;
+    if (v > 0.72) { const d = Math.min(edge, v - 0.72, 0.5 - Math.abs(near((v - 0.72) * 7.2)) > 0.08 ? 1 : 0) - 0.006; return { h: d < 0 ? 0.01 : 0.045, c: tone(d < 0 ? rgb('#9a5423') : rgb('#d98a45'), n * 0.2) }; }
+    const d = Math.min(edge, r - 0.23, Math.abs(near(a)) * r * 0.35 - 0.006);
+    return { h: d < 0 ? 0 : (up ? 0.06 : 0.034) * sm(0, 0.03, d), c: d < 0 ? rgb('#9a5423') : tone(up ? rgb('#f0ac62') : rgb('#e2954e'), n * 0.2) };
+  });
+  f.each((u, v) => { const r = Math.hypot(u - 0.5, v - 0.72); return v < 0.72 && r < 0.23 ? (r > 0.195 ? { h: 0.06, c: rgb('#c9731f') } : { h: 0.03 + 0.06 * Math.sqrt(1 - (r / 0.2) ** 2 * 0.98), c: mix(rgb('#fff6b0'), rgb('#ffa81e'), sm(0, 0.2, Math.hypot(u - 0.46, v - 0.6))), e: 1 }) : null; });
+}
 const HAMMER = scatter(26, 5, 0.17);
 const SPANDREL = [[0.1, 0.1], [0.9, 0.1], [0.05, 0.36], [0.95, 0.36], [0.5, 0.04], [0.3, 0.03], [0.7, 0.03], [0.05, 0.66], [0.95, 0.66]] as const;
 
 function snow(f: Face, c: RGB, seed: number): void {
-  f.each((u, v) => { const n = fbm(u, v, 3, 3, seed), g = tuft(u, v, 20, 2) - 0.5; return { h: n * 0.09 + g * 0.004, c: mix(tone(c, g * 0.05), rgb('#b8d4ee'), sm(0.55, 0.3, n) * 0.55) }; });
+  // wind-laid drifts: long soft folds with a blue hollow under each, and a few glints of frost
+  const q = scatter(16, seed + 60, 0.2);
+  f.each((u, v) => {
+    const n = noise(u + v, v - u, 2, 2, seed) * 0.6 + noise(u, v, 4, 4, seed + 3) * 0.4, w = Math.sin((v * 2 + u + n * 0.7) * 6.283) * 0.5 + 0.5, g = tuft(u, v, 24, 2) - 0.5, s = cell(u, v, q, 200);
+    return { h: w * 0.022 + n * 0.06 + g * 0.003, c: Math.hypot(s.dx, s.dy) < 0.008 + jit(s.id, 3) * 0.006 ? [1, 1, 1] : mix(tone(c, g * 0.04), rgb('#a9cdee'), sm(0.6, 0, w) * 0.24) };
+  });
 }
 const flake = (x: number, y: number, R: number): number => {
   let k = 0;
@@ -870,7 +954,7 @@ const GEMS: Readonly<Record<string, { heart: string; rim: string; deep: string; 
   prism: { heart: '#ffffff', rim: '#c4b8ee', deep: '#7a6ad0', mid: '#d8c8f4', light: '#ffffff' },
 };
 /** The full gem: facets that meet round a table, its own light sign in the heart. */
-function gem(f: Face, look: BlockLook): void {
+function gem(f: Face, look: BlockLook, v0 = 0): void {
   const g = GEMS[look.gem ?? 'crystal'] ?? GEMS.crystal!;
   const prism = look.gem === 'prism';
   const hue = (t: number): RGB => { const c = [0, 2 / 3, 1 / 3].map((o) => 0.5 + 0.5 * Math.cos((t + o) * 6.283)); return mix([1, 1, 1], c as unknown as RGB, 0.55); };
@@ -878,14 +962,16 @@ function gem(f: Face, look: BlockLook): void {
     const x = u - 0.5, y = v - 0.5, a = wrap1(Math.atan2(y, x) / 6.283 + 1 / 16) * 8, k = Math.floor(a), r = Math.max(Math.abs(x), Math.abs(y), (Math.abs(x) + Math.abs(y)) * 0.7071);
     const inTable = r < 0.2;
     const lit = [0.32, 0.12, 0.0, 0.2, 0.55, 0.95, 0.8, 0.55][k]!;
-    const base = prism ? mix(hue(k / 8 + r * 0.5), [1, 1, 1], inTable ? 0.45 : 0.05) : mix(rgb(g.rim), rgb(g.heart), inTable ? 0.72 + (0.2 - r) : 0.12 + lit * 0.7);
+    const base = prism ? mix(hue(k / 8 + r * 0.5 + v0 * 0.45), [1, 1, 1], inTable ? 0.45 : 0.05) : mix(rgb(g.rim), rgb(g.heart), inTable ? 0.72 + (0.2 - r) : 0.12 + lit * 0.7);
     const line = Math.max(sm(0.012, 0.002, Math.abs(r - 0.2)), inTable ? 0 : sm(0.016, 0.002, Math.min(wrap1(a), 1 - wrap1(a)) * r * 0.78));
     return { h: 0.04, c: mix(base, rgb(g.light), line * 0.55 + sm(0.05, 0, Math.abs(x + y + 0.16)) * (inTable ? 0.4 : 0)), e: 0.1 + (inTable ? 0.12 : 0), g: 0 };
   });
-  if (look.heart) heart(f, look.heart, rgb(g.light));
+  // the mark is on every other face; between them the stone shows a bare table with a fine star in it
+  if (look.heart && !v0) heart(f, look.heart, rgb(g.light));
+  else if (look.heart) sparks(f, [[0.5, 0.5, 0.13], [0.61, 0.4, 0.045], [0.4, 0.62, 0.035]], mix(rgb(g.light), [1, 1, 1], 0.5), 0.8);
   cut(f, { deep: rgb(g.deep), mid: rgb(g.mid), light: rgb(g.light), glint: [1, 1, 1] }, 0.1);
   if (prism) f.each((u, v, i) => { const o = octD(u, v, 0.15); return o.d > 0 && o.d < 0.1 ? { c: mix(f.col(i), hue(Math.atan2(v - 0.5, u - 0.5) / 6.283), 0.6) } : null; });
-  sparks(f, [[0.33, 0.31, 0.09]], [1, 1, 1], 0.5);
+  sparks(f, v0 ? [[0.74, 0.24, 0.07], [0.22, 0.76, 0.05]] : [[0.33, 0.31, 0.09]], [1, 1, 1], 0.5);
 }
 function heart(f: Face, kind: string, light: RGB): void {
   const at = (u: number, v: number): number => { // 1 inside the sign
@@ -952,9 +1038,9 @@ function overlay(f: Face, look: BlockLook, k: Ink): void {
     case 'fireflies': for (const [x, y] of [[0.24, 0.3], [0.72, 0.22], [0.54, 0.7], [0.12, 0.8]] as const) { f.lay(x, y, 0.1, 0.1, 0, 0.09, (a, b) => (Math.hypot(a, b) < 1 ? 0 : null), (a, b) => mix(rgb('#ffe27a'), k.b, sm(0.25, 1, Math.hypot(a, b))), { e: 0.5, force: true }); f.lay(x, y, 0.042, 0.042, 0, 0.1, (a, b) => (Math.hypot(a, b) < 1 ? 0 : null), () => rgb('#fffbd8'), { e: 1, force: true }); } break;
     case 'gilt': {
       const gold = rgb('#f2b233');
-      f.each((u, v) => { const d = Math.min(u, v, 1 - u, 1 - v); return d < 0.095 ? { h: 0.05 + 0.04 * Math.pow(Math.sin(clamp(d / 0.095) * 3.14), 0.6), c: tone(gold, d > 0.07 ? -0.12 : 0.05), g: 1, e: 0 } : null; });
-      f.each((u, v) => { const x = Math.abs(u - 0.5), y = Math.abs(v - 0.5), d = Math.abs(x + y - 0.36); return d < 0.017 && x < 0.4 && y < 0.4 ? { h: 0.06 + 0.015 * sm(0.017, 0, d), c: gold, g: 1 } : null; });
-      for (const [x, y, r] of [[0.075, 0.075, 0.09], [0.925, 0.075, 0.09], [0.075, 0.925, 0.09], [0.925, 0.925, 0.09], [0.5, 0.14, 0.04], [0.5, 0.86, 0.04], [0.14, 0.5, 0.04], [0.86, 0.5, 0.04]] as const) f.lay(clamp(x, r, 1 - r), clamp(y, r, 1 - r), r, r, 0, 0.08, (a, b) => { const q = Math.max(Math.abs(a), Math.abs(b), (Math.abs(a) + Math.abs(b)) * 0.72); return q < 1 ? 0.035 * sm(1, 0.6, q) : null; }, () => tone(gold, 0.06), { g: 1 });
+      // a net of gold bars that runs on over the whole group (its broad edge goes round the outside: FRAMED), a boss where the bars meet
+      f.each((u, v) => { const d = Math.abs(Math.abs(u - 0.5) + Math.abs(v - 0.5) - 0.5) * 0.7071; return d < 0.03 ? { h: 0.06 + 0.02 * sm(0.03, 0.004, d), c: tone(gold, d > 0.024 ? -0.2 : 0.04), g: 1, e: 0 } : null; });
+      for (const [x, y] of [[0.5, 0], [0, 0.5]] as const) f.lay(x, y, 0.075, 0.075, 0, 0.08, (p, q) => { const z = Math.max(Math.abs(p), Math.abs(q), (Math.abs(p) + Math.abs(q)) * 0.72); return z < 1 ? 0.035 * sm(1, 0.5, z) : null; }, () => tone(gold, 0.08), { g: 1 });
       break;
     }
   }
@@ -970,14 +1056,14 @@ function goldLine(f: Face): void {
 const CORE: Readonly<Record<string, string>> = { hearthstar: '#ff9a2a', moonwell: '#48c4ff', sevenfold: '#f3b8ff' };
 /** RANK (24 Dec, owner: a legendary must feel special). Ultra rare: a thin line of lit gold round the cut. Legendary: the light of the core
  *  falls over the whole face, and a broad gold frame (raised in the model, gemShapes 'framed') with a burning inner edge and four studs. */
-function precious(f: Face, id: string, look: BlockLook): void {
+function precious(f: Face, id: string, look: BlockLook, k0: number): void {
   if (!isBlockId(id)) return;
   const rank = getBlockType(id).rank;
-  if (rank === 'ultra_rare' && look.gem) f.each((u, v) => { const d = Math.min(u, v, 1 - u, 1 - v); return d < 0.034 ? { h: 0.07, c: mix(rgb('#ffdf6e'), rgb('#f2a52a'), sm(0.012, 0.034, d)), g: 0, e: 0.6 } : null; });
+  if (rank === 'ultra_rare' && look.gem && !joined) f.each((u, v) => { const d = Math.min(u, v, 1 - u, 1 - v); return d < 0.034 ? { h: 0.07, c: mix(rgb('#ffdf6e'), rgb('#f2a52a'), sm(0.012, 0.034, d)), g: 0, e: 0.6 } : null; });
   if (rank !== 'legendary' || !look.gem) return;
   const core = rgb(CORE[id] ?? '#ffffff');
   f.each((u, v, i) => { const r = Math.hypot(u - 0.5, v - 0.5), k = sm(0.62, 0.08, r); return { c: mix(f.col(i), core, k * k * 0.22), e: Math.max(f.e[i]! * 0.8, 0.08 + k * 0.3) }; });
-  sparks(f, [[0.5, 0.5, 0.24]], [1, 1, 1], 1);
+  sparks(f, k0 ? [[0.36, 0.4, 0.11], [0.63, 0.34, 0.07], [0.6, 0.64, 0.12], [0.34, 0.68, 0.06]] : [[0.5, 0.5, 0.24]], [1, 1, 1], 1);
   f.each((u, v, i) => {
     const d = Math.min(u, v, 1 - u, 1 - v);
     if (d < 0.07) return { h: 0.09, c: mix(rgb('#f5a81c'), rgb('#ffdc62'), sm(0.03, 0, Math.abs(d - 0.032))), g: 0.6, e: 0.3 };
@@ -987,13 +1073,14 @@ function precious(f: Face, id: string, look: BlockLook): void {
 }
 
 /** One finished face: N x N colours (0..1) and light. */
-export function drawFace(look: BlockLook, id: string, top: boolean): { rgb: Float32Array; e: Float32Array } {
+export function drawFace(look: BlockLook, id: string, top: boolean, v = 0): { rgb: Float32Array; e: Float32Array } {
   const f = new Face(top);
+  joined = FRAMED[id] !== undefined;
   const own = OWN[id];
   const col = (k: 'base' | 'detail' | 'top' | 'mortar', n: PaletteName): RGB => (own?.[k] ? rgb(own[k]!) : paint(n));
   let seed = 3;
   for (const ch of look.pattern) seed = (seed * 31 + ch.charCodeAt(0)) % 997;
-  const k: Ink = { b: top ? col('top', look.top) : col('base', look.base), d: col('detail', look.detail), m: look.mortar ? col('mortar', look.mortar) : null, id, seed };
+  const k: Ink = { b: top ? col('top', look.top) : col('base', look.base), d: col('detail', look.detail), m: look.mortar ? col('mortar', look.mortar) : null, id, seed, v };
   const draw = P[look.pattern];
   let o: ReturnType<Draw> = undefined;
   if (draw) o = draw(f, k, look);
@@ -1001,13 +1088,19 @@ export function drawFace(look: BlockLook, id: string, top: boolean): { rgb: Floa
     sketch(f, { ...look, overlay: 'none', rarity: 'none', gem: null }, top, { relief: 1.1 });
     const lit = new Set(look.glowOnly.map((n) => paint(n).join()));
     if (lit.size) f.each((_u, _v, i) => ({ e: [...lit].some((h) => { const c = h.split(',').map(Number), q = f.col(i); return Math.hypot(c[0]! - q[0], c[1]! - q[1], c[2]! - q[2]) < 0.16; }) ? 1 : 0 }));
+    if (v) {
+      if (look.pattern === 'delft') sprig(f, k.d);
+      else if (look.pattern === 'banner') banner(f, v, k.b);
+      else if (id === 'campfire_block') fires(f);
+      else carve(f, id);
+    }
   }
   overlay(f, look, k);
   if (look.gem && draw && !['gem', 'cinder', 'lava', 'quartz', 'conch', 'sunburst', 'starfield', 'tide', 'hearth', 'moon', 'glowshroom', 'aurora'].includes(look.pattern)) {
     const g = GEMS[look.gem] ?? GEMS.crystal!;
     cut(f, { deep: rgb(g.deep), mid: rgb(g.mid), light: rgb(g.light), glint: [1, 1, 1] }, 0.08);
   }
-  precious(f, id, look);
+  precious(f, id, look, id === 'sevenfold' || id === 'moonwell' ? v : 0);
   return { rgb: f.finish(o ?? {}), e: f.e };
 }
 export { N, mixN };
