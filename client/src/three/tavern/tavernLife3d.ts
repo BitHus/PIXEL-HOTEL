@@ -63,6 +63,8 @@ import { createPour3d } from './pour3d.ts';
 import { TAP } from '../models/stations.ts';
 import { LINEN, lookOf } from '../people/look3d.ts';
 import { MugFill } from './mugFill3d.ts';
+import { drawnWorld } from '../drawn/scene.ts';
+import { outsideNow } from '../game/outsideNow.ts';
 import { setupStir3d } from './stir3d.ts';
 import { setupLarder3d } from './larder3d.ts';
 import { ingredientHint } from './kitchenText.ts';
@@ -850,6 +852,11 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     });
   };
 
+  drawnWorld.outside = outsideNow;
+  drawnWorld.cook = () => {
+    const l = me.c.look;
+    return { skin: paletteColor(l.skin[0]), shirt: l.top === LINEN ? '#e8dcc0' : paletteColor(l.topColor[0]) };
+  };
   const stir = setupStir3d({
     api, ui: h.ui, store, room, me, particles: h.particles, storage: h.storage, toScreen: h.toScreen,
     busy: () => h.panels.open !== null || pour.waiting || roomNow().id !== store.view.roomId

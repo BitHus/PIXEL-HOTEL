@@ -4,6 +4,7 @@ import { FISH_BAR, FISH_REEL_FULL } from '@pixel-hotel/shared';
 import type { FishPicture, FishPictureState } from '../../ui/fishBar.ts';
 import { setWorldCovered } from '../drawn/cover.ts';
 import { reducedMotion } from '../kit.ts';
+import { outsideNow } from './outsideNow.ts';
 import { FishDrawing, fishPlace, type FishLook, type FishPlace } from './fishDraw.ts';
 import './fishDraw.css';
 
@@ -83,6 +84,7 @@ export function createFishPicture(h: FishPictureHooks): FishPicture & {
         phase: s.phase, nibble: s.nibble, rank: h.rank(s), chest: h.chest(s), tension: s.tension, catching: s.catching, held: false, end: null,
         reel: r ? { fish: r.fishPos / FISH_BAR, box: r.boxPos / FISH_BAR, size: r.boxSize / FISH_BAR, fill: Math.max(0, Math.min(1, r.fill / FISH_REEL_FULL)) } : null,
         angler: look?.angler ?? h.angler(),
+        out: look?.out ?? outsideNow(),
       };
     },
     end(how) {

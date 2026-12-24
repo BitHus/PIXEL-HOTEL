@@ -2,6 +2,7 @@
 // window of water with the fish and the green catch frame, a glass tube that fills, and the reel crank you hold. Waiting, bite, reeling, caught
 // and got away are states of the same picture. Drawn in code (drawn/ink.ts) in the units of the sheet (1024 wide). LOOK ONLY: the rules are
 // shared/src/fishing.ts, the touch targets and the words are the fishing bar's own (ui/fishBar.ts), laid over this drawing (fishDraw.css).
+import { FAIR, SKY, type Outside } from '../drawn/sky.ts';
 import { boards, brass, bubbles, dice, ell, ink, inside, mix, ramp, rbox, rivet, shape, sheet, Still, wood, type Pen } from '../drawn/ink.ts';
 
 export interface FishLook {
@@ -20,6 +21,7 @@ export interface FishLook {
   /** 'find' = what came up is no fish. */
   end: 'caught' | 'find' | 'away' | null;
   angler: { skin: string; shirt: string; legs: string };
+  out?: Outside;
 }
 
 const LINE = '#48301f';
@@ -61,100 +63,190 @@ export function fishPlace(w: number, h: number): FishPlace {
 const landed = (k: FishLook): boolean => k.end === 'caught' || k.end === 'find';
 const ease = (a: number, b: number, dt: number, speed: number): number => a + (b - a) * Math.min(1, dt * speed);
 
-/** Sky, far trees, two houses, the pond with its lilies and reeds, and the jetty. */
-function pond(g: Pen, top: number): void {
-  g.fillStyle = ramp(g, 0, top, 0, HORIZON, [[0, '#7fa6c4'], [0.6, '#aec7d6'], [1, '#d5dfe2']]);
-  g.fillRect(LEFT, top, ALL, HORIZON - top + 40);
-  g.fillStyle = 'rgba(255,255,255,.5)';
-  for (const [x, y, s] of [[210, -210, 1], [760, -290, 1.3], [560, -120, 0.7]] as const) {
-    g.fill(rbox(x - 110 * s, y, 220 * s, 34 * s, 17 * s));
-    g.fill(rbox(x - 60 * s, y - 26 * s, 130 * s, 44 * s, 22 * s));
+const crown = (g: Pen, tone: string, list: readonly (readonly [number, number, number])[]): void => {
+  g.fillStyle = tone;
+  const p = new Path2D();
+  for (const [x, y, r] of list) {
+    p.moveTo(x + r, y);
+    p.arc(x, y, r, 0, Math.PI * 2);
   }
-  const crown = (tone: string, list: readonly (readonly [number, number, number])[]): void => {
-    g.fillStyle = tone;
-    const p = new Path2D();
-    for (const [x, y, r] of list) {
-      p.moveTo(x + r, y);
-      p.arc(x, y, r, 0, Math.PI * 2);
-    }
-    g.fill(p, 'nonzero');
-  };
+  g.fill(p, 'nonzero');
+};
+
+/** What stands on the far bank: sky, woods, two houses, trees, bushes, stones. */
+function bank(g: Pen, top: number, o: Outside): void {
+  const row = SKY[o.hours];
+  const dark = o.hours === 'night' || o.hours === 'dusk';
+  g.fillStyle = ramp(g, 0, Math.max(top, -900), 0, HORIZON, [[0, row.sky[0]], [0.6, row.sky[1]], [1, row.sky[2]]]);
+  g.fillRect(LEFT, top, ALL, HORIZON - top + 40);
   const r = dice(41);
-  crown('#93aeb0', Array.from({ length: 40 }, (_, i) => [LEFT + i * 72, HORIZON - 30 - r() * 34, 46 + r() * 22] as const));
-  crown('#7b9a83', Array.from({ length: 40 }, (_, i) => [LEFT + 30 + i * 72, HORIZON - 6 - r() * 16, 36 + r() * 18] as const));
-  g.fillStyle = '#87a56c';
+  if (o.hours === 'night') for (let i = 0; i < 70; i++) ink(g, ell(LEFT + r() * ALL, HORIZON - 160 - r() * 620, 2 + r() * 2.4), 'rgba(224,232,248,.85)', 0);
+  // Clouds: a soft body with a lit back.
+  const cloudy = o.hours === 'night' ? ['rgba(90,108,150,.5)', 'rgba(120,138,178,.4)'] : ['rgba(214,226,234,.85)', 'rgba(250,252,252,.9)'];
+  for (const [x, y, s] of [[210, -210, 1], [760, -290, 1.3], [560, -112, 0.7], [-260, -300, 1.2], [1330, -190, 1.1]] as const) {
+    const puffs = [[-84, 6, 26], [-46, -10, 36], [0, -22, 46], [50, -8, 36], [88, 8, 24]] as const;
+    inside(g, new Path2D(`M${x - 160 * s} ${y - 90 * s} H${x + 160 * s} V${y + 16 * s} H${x - 160 * s} Z`), () => {
+      crown(g, cloudy[0]!, puffs.map(([a, b, c]) => [x + a * s, y + b * s, c * s] as const));
+      crown(g, cloudy[1]!, puffs.map(([a, b, c]) => [x + (a - 5) * s, y + (b - 9) * s, c * 0.76 * s] as const));
+    });
+  }
+  const snowy = o.hours === 'night' ? '#c3cde2' : '#f1f5f7';
+  // Two rows of woods, each with a lit side.
+  for (const [tone, n, y, size] of [[row.far, 34, HORIZON - 34, 58], [row.near, 30, HORIZON - 8, 48]] as const) {
+    const list = Array.from({ length: n }, (_, i) => [LEFT + i * (ALL / n) + r() * 26, y - r() * 34, size * (0.8 + r() * 0.5)] as const);
+    crown(g, tone, list);
+    crown(g, mix(tone, o.snow ? '#ffffff' : '#e8f0d8', o.snow ? 0.55 : 0.16), list.map(([x, yy, q]) => [x - q * 0.18, yy - q * 0.3, q * 0.6] as const));
+  }
+  g.fillStyle = ramp(g, 0, HORIZON - 40, 0, HORIZON + 30, [[0, 'rgba(255,255,255,0)'], [1, dark ? 'rgba(160,170,205,.16)' : 'rgba(255,255,255,.3)']]);
+  g.fillRect(LEFT, HORIZON - 60, ALL, 90);
+  // The grass bank.
+  const grass = o.snow ? ['#f4f7f8', '#cfdbe2', '#93a7b2'] : ['#93b074', '#7a9a5f', '#58754b'];
+  g.fillStyle = ramp(g, 0, HORIZON - 4, 0, HORIZON + 30, [[0, grass[0]!], [1, grass[1]!]]);
   g.fillRect(LEFT, HORIZON - 4, ALL, 34);
-  g.fillStyle = '#5f7c50';
-  g.fillRect(LEFT, HORIZON + 24, ALL, 9);
-  // Two houses on the far bank.
+  // Two houses.
   const house = (x: number, y: number, s: number): void => {
     g.save();
     g.translate(x, y);
     g.scale(s, s);
-    ink(g, shape('M52 -104 V-150 H78 V-90 Z'), '#97857a', 4, '#5c4a40');
-    ink(g, shape('M-78 0 V-66 L0 -132 L78 -66 V0 Z'), '#d3cbbf', 4, '#5c4a40');
-    ink(g, shape('M-96 -52 L-6 -140 H8 L98 -52 L84 -44 H-82 Z'), '#a0584c', 4, '#5c4a40');
-    g.strokeStyle = 'rgba(70,30,26,.35)';
-    g.lineWidth = 3;
-    g.stroke(shape('M-62 -72 H66 M-38 -96 H42'));
-    ink(g, rbox(-46, -36, 28, 30, 3), '#8fb2c4', 4, '#5c4a40');
-    ink(g, rbox(16, -38, 30, 38, 3), '#7a5a45', 4, '#5c4a40');
+    const line = '#5c4a40';
+    ink(g, shape('M52 -104 V-150 H78 V-90 Z'), ramp(g, 52, 0, 78, 0, [[0, '#ab998c'], [1, '#7a695f']]), 4, line);
+    ink(g, shape('M-78 0 V-66 L0 -132 L78 -66 V0 Z'), ramp(g, -78, 0, 78, 0, [[0, '#e2dbd0'], [0.55, '#cfc6b9'], [1, '#aca297']]), 4, line);
+    g.fillStyle = 'rgba(70,52,44,.3)';
+    g.fill(shape('M-76 -52 L78 -52 V-40 H-76 Z'));
+    const roof = shape('M-96 -52 L-6 -140 H8 L98 -52 L84 -44 H-82 Z');
+    ink(g, roof, ramp(g, 0, -140, 0, -44, [[0, '#b36a5b'], [1, '#8a463d']]), 0);
+    inside(g, roof, () => {
+      g.strokeStyle = 'rgba(70,30,26,.4)';
+      g.lineWidth = 3;
+      g.stroke(shape('M-100 -66 H100 M-90 -84 H90 M-70 -102 H70 M-50 -120 H50 M-60 -44 V-66 M-20 -44 V-66 M20 -44 V-66 M60 -44 V-66 M-40 -66 V-84 M0 -66 V-84 M40 -66 V-84 M-20 -84 V-102 M20 -84 V-102'));
+      g.fillStyle = 'rgba(40,16,14,.2)';
+      g.fill(shape('M8 -140 L98 -52 L84 -44 H30 Z'));
+      if (o.snow) ink(g, shape('M-110 -52 L-6 -154 H8 L112 -52 L78 -66 L52 -58 L20 -76 L-14 -62 L-46 -74 L-74 -58 Z'), snowy, 0);
+    });
+    ink(g, roof, null, 4, line);
+    const lit = dark ? '#ecca82' : '#93b3c4';
+    ink(g, rbox(-46, -38, 28, 30, 3), lit, 4, line);
+    ink(g, shape('M-32 -38 V-8 M-46 -24 H-18'), null, 3, line);
+    ink(g, rbox(16, -38, 30, 38, 3), '#7a5a45', 4, line);
+    ink(g, ell(39, -18, 2.6), '#d9b25a', 0);
     g.restore();
   };
   house(700, HORIZON + 10, 0.8);
   house(890, HORIZON + 14, 1.2);
   const tree = (x: number, y: number, s: number, tone: string): void => {
-    ink(g, shape(`M${x - 13 * s} ${y} L${x - 8 * s} ${y - 120 * s} H${x + 8 * s} L${x + 13 * s} ${y} Z`), '#735a47', 4, '#4a3a2e');
-    const list = [[-52, -140, 44], [52, -136, 42], [-26, -186, 48], [30, -188, 46], [0, -146, 56], [2, -222, 36]] as const;
-    crown('#3f5a3f', list.map(([a, b, c]) => [x + a * s, y + b * s, (c + 5) * s] as const));
-    crown(tone, list.map(([a, b, c]) => [x + a * s, y + b * s, c * s] as const));
-    crown(mix(tone, '#ffffff', 0.16), list.map(([a, b, c]) => [x + (a - 9) * s, y + (b - 13) * s, c * 0.62 * s] as const));
+    ink(g, shape(`M${x - 17 * s} ${y} C${x - 9 * s} ${y - 30 * s} ${x - 9 * s} ${y - 90 * s} ${x - 9 * s} ${y - 130 * s} H${x + 9 * s} C${x + 9 * s} ${y - 90 * s} ${x + 9 * s} ${y - 30 * s} ${x + 17 * s} ${y} Z`), ramp(g, x - 14 * s, 0, x + 14 * s, 0, [[0, '#8d705a'], [1, '#57432f']]), 4, '#4a3a2e');
+    const list = [[-56, -138, 44], [56, -134, 42], [-30, -186, 46], [34, -188, 44], [0, -146, 56], [2, -222, 36], [-70, -168, 26], [70, -166, 24]] as const;
+    crown(g, '#34502f', list.map(([a, b, c]) => [x + a * s, y + b * s, (c + 5) * s] as const));
+    crown(g, mix(tone, '#26402a', 0.3), list.map(([a, b, c]) => [x + a * s, y + b * s, c * s] as const));
+    crown(g, tone, list.map(([a, b, c]) => [x + (a - 6) * s, y + (b - 8) * s, c * 0.82 * s] as const));
+    if (!o.snow) return crown(g, mix(tone, '#f0f6d8', 0.26), list.map(([a, b, c]) => [x + (a - 13) * s, y + (b - 19) * s, c * 0.5 * s] as const));
+    // Snow lies as one cap on the crown, scalloped along its foot.
+    const all = new Path2D();
+    for (const [a, b, c] of list) all.addPath(ell(x + a * s, y + b * s, c * s));
+    inside(g, all, () => crown(g, snowy, [[-74, -200, 26], [-44, -222, 40], [2, -248, 44], [46, -222, 38], [78, -196, 24]].map(([a, b, c]) => [x + a! * s, y + b! * s, c! * s] as const)));
   };
   tree(84, HORIZON + 14, 1.25, '#6f9660');
   tree(-90, HORIZON + 14, 1.5, '#648a58');
   tree(1090, HORIZON + 14, 1.4, '#6f9660');
-  // The water.
-  g.fillStyle = ramp(g, 0, HORIZON + 30, 0, TOP + 30, [[0, '#8db9c6'], [0.35, '#5b97b2'], [1, '#33708f']]);
-  g.fillRect(LEFT, HORIZON + 32, ALL, 1500);
-  g.strokeStyle = 'rgba(232,246,250,.4)';
-  g.lineCap = 'round';
-  for (let i = 0; i < 64; i++) {
-    const v = r();
-    const y = HORIZON + 50 + v * v * 620;
-    const x = LEFT + r() * ALL;
-    const n = 26 + v * 74;
-    g.lineWidth = 2.5 + v * 3;
-    g.beginPath();
-    g.moveTo(x, y);
-    g.lineTo(x + n, y);
-    g.stroke();
+  // Bushes and stones along the water.
+  for (const [x, s] of [[352, 1], [590, 0.8], [806, 0.9], [990, 1.1], [-240, 1.2], [1260, 1.1]] as const) {
+    const list = [[-34, -6, 22], [-8, -18, 28], [24, -8, 24]] as const;
+    crown(g, '#3d5a3a', list.map(([a, b, c]) => [x + a * s, HORIZON + 26 + b * s, (c + 3.5) * s] as const));
+    crown(g, '#67895a', list.map(([a, b, c]) => [x + a * s, HORIZON + 26 + b * s, c * s] as const));
+    crown(g, o.snow ? snowy : '#86a672', list.map(([a, b, c]) => [x + (a - 5) * s, HORIZON + 18 + b * s, c * 0.6 * s] as const));
   }
-  // Lily pads.
-  for (const [x, y, s, turn] of [[560, 330, 0.8, 0], [470, 392, 1, 1], [930, 380, 0.9, 1]] as const) {
+  g.fillStyle = ramp(g, 0, HORIZON + 24, 0, HORIZON + 36, [[0, grass[2]!], [1, mix(grass[2]!, '#1e3038', 0.45)]]);
+  g.fillRect(LEFT, HORIZON + 24, ALL, 12);
+  for (const [x, w] of [[270, 56], [326, 34], [470, 44], [736, 62], [784, 38], [1130, 50], [-160, 60]] as const) {
+    const p = shape(`M${x - w / 2} ${HORIZON + 40} C${x - w / 2} ${HORIZON + 40 - w * 0.62} ${x + w / 2} ${HORIZON + 40 - w * 0.62} ${x + w / 2} ${HORIZON + 40} Z`);
+    ink(g, p, ramp(g, 0, HORIZON + 6, 0, HORIZON + 40, [[0, o.snow ? '#f1f5f7' : '#b9b6b0'], [1, '#7c7a78']]), 4, '#56534f');
+  }
+  if (row.shade) {
+    g.fillStyle = ramp(g, 0, HORIZON - 520, 0, HORIZON - 250, [[0, row.shade.replace(/[\d.]+\)$/, '0)')], [1, row.shade]]);
+    g.fillRect(LEFT, HORIZON - 520, ALL, 562);
+    if (o.hours === 'night') for (const [x, y, s] of [[700, HORIZON + 10, 0.8], [890, HORIZON + 14, 1.2]] as const) ink(g, rbox(x - 46 * s, y - 38 * s, 28 * s, 30 * s, 3), '#ecca82', 3, '#3a2f2c');
+  }
+}
+
+/** The pond under the bank: the bank lies in it upside down, broken by the ripples; light far away, deep close by. */
+function pond(g: Pen, top: number, o: Outside): void {
+  bank(g, top, o);
+  const at = HORIZON + 38;
+  const m = g.getTransform();
+  const y0 = Math.round(m.f + m.d * at);
+  const c = g.canvas;
+  const tall = Math.min(Math.round(m.d * 330), c.height - y0, y0);
+  const night = o.hours === 'night';
+  g.fillStyle = ramp(g, 0, at, 0, TOP + 30, night ? [[0, '#3c5478'], [0.4, '#263d63'], [1, '#16284a']] : o.hours === 'dusk' ? [[0, '#8f8fb0'], [0.35, '#5c7099'], [1, '#2f4a72']] : o.snow ? [[0, '#a9c3cf'], [0.35, '#6b9bb0'], [1, '#3a6c86']] : [[0, '#93bcc8'], [0.35, '#5b95ae'], [1, '#2c6684']]);
+  g.fillRect(LEFT, at, ALL, 1500);
+  if (tall > 4) {
+    const step = Math.max(1, Math.round(m.d * 5));
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    for (let i = 0; i < tall; i += step) {
+      const v = i / tall;
+      g.globalAlpha = 0.6 * (1 - v) ** 1.25;
+      const dx = Math.sin(i * 0.33) * (1 + 7 * v) * m.a * 1.3;
+      g.drawImage(c, 0, Math.max(0, y0 - Math.round((i + step) * 1.12)), c.width, step, dx, y0 + i, c.width, step);
+    }
+    g.restore();
+  }
+  // Ripples: a dark hollow under every light back, small far away, wide close by.
+  const r = dice(53);
+  g.lineCap = 'round';
+  for (let i = 0; i < 90; i++) {
+    const v = r();
+    const y = at + 10 + v * v * 660;
+    const x = LEFT + r() * ALL;
+    const n = 20 + v * 92;
+    g.lineWidth = 2 + v * 3.4;
+    for (const [dy, tone] of [[3 + v * 3, 'rgba(22,62,88,.24)'], [0, night ? 'rgba(170,192,230,.26)' : 'rgba(236,247,250,.46)']] as const) {
+      g.strokeStyle = tone;
+      g.beginPath();
+      g.moveTo(x, y + dy);
+      g.quadraticCurveTo(x + n / 2, y + dy - 3 - v * 4, x + n, y + dy);
+      g.stroke();
+    }
+  }
+  g.fillStyle = 'rgba(20,48,60,.35)';
+  g.fillRect(LEFT, at - 3, ALL, 5);
+  // Lily pads (none in the snow).
+  if (!o.snow) for (const [x, y, s, turn, flower] of [[560, 330, 0.8, 0, 0], [470, 392, 1, 1, 1], [930, 380, 0.9, 1, 0]] as const) {
     g.save();
     g.translate(x, y);
     g.scale(turn ? -s : s, s);
-    g.fillStyle = 'rgba(20,60,80,.3)';
-    g.fill(ell(3, 9, 58, 19));
-    ink(g, shape('M10 0 L56 -9 C60 12 30 22 0 22 C-34 22 -58 12 -58 0 C-58 -14 -32 -22 0 -22 C22 -22 42 -18 50 -14 Z'), '#7ba05c', 4, '#41603a');
-    ink(g, shape('M8 0 L-40 -4 M8 0 L-26 13 M8 0 L-18 -14'), null, 2.5, '#5f8249');
+    g.fillStyle = 'rgba(14,48,68,.36)';
+    g.fill(ell(4, 11, 60, 20));
+    const p = shape('M10 0 L56 -9 C60 12 30 22 0 22 C-34 22 -58 12 -58 0 C-58 -14 -32 -22 0 -22 C22 -22 42 -18 50 -14 Z');
+    ink(g, p, ramp(g, 0, -22, 0, 22, [[0, '#94b872'], [1, '#5c8249']]), 4, '#38562f');
+    ink(g, shape('M8 0 L-40 -4 M8 0 L-26 13 M8 0 L-18 -14 M8 0 L14 17'), null, 2.5, 'rgba(56,86,47,.6)');
+    if (flower) for (const [a, b] of [[-26, -10], [-14, -18], [-2, -10], [-14, -6]] as const) ink(g, ell(a, b, 9, 8), '#f3e6ea', 3, '#a88792');
     g.restore();
+  }
+  if (SKY[o.hours].shade) {
+    g.fillStyle = night ? 'rgba(14,24,66,.16)' : 'rgba(58,52,112,.1)';
+    g.fillRect(LEFT, at, ALL, 1500);
   }
 }
 
 /** The jetty the angler stands on, with the reeds beside it. */
-function jetty(g: Pen): void {
+function jetty(g: Pen, o: Outside): void {
   const reeds = (x: number, y: number, s: number): void => {
     for (const [dx, h, lean] of [[-46, 150, -46], [-24, 210, -26], [0, 250, 8], [22, 200, 34], [44, 140, 58], [-10, 170, -56]] as const)
-      ink(g, shape(`M${x + dx * s - 9 * s} ${y} Q${x + dx * s} ${y - h * 0.6 * s} ${x + (dx + lean) * s} ${y - h * s} Q${x + (dx + 12) * s} ${y - h * 0.5 * s} ${x + (dx + 9) * s} ${y} Z`), dx % 4 ? '#7d9c55' : '#6b8a4a', 4, '#3f5a33');
+      ink(g, shape(`M${x + dx * s - 9 * s} ${y} Q${x + dx * s} ${y - h * 0.6 * s} ${x + (dx + lean) * s} ${y - h * s} Q${x + (dx + 12) * s} ${y - h * 0.5 * s} ${x + (dx + 9) * s} ${y} Z`), ramp(g, 0, y - h * s, 0, y, [[0, o.snow ? '#dfe6d6' : dx % 4 ? '#9ab76c' : '#86a55c'], [0.5, dx % 4 ? '#7d9c55' : '#6b8a4a'], [1, '#48683a']]), 4, '#35502c');
   };
   reeds(-12, 560, 1.15);
   reeds(1010, TOP + 40, 1.25);
   const post = (x: number, y: number, w: number, h: number): void => {
     const p = shape(`M${x} ${y} V${y + h} H${x + w} V${y} Z`);
-    inside(g, p, () => wood(g, x, y, w, h, '#836551', 61, true));
+    inside(g, p, () => {
+      wood(g, x, y, w, h, '#836551', 61, true);
+      g.fillStyle = ramp(g, x, 0, x + w, 0, [[0, 'rgba(255,240,222,.05)'], [0.28, 'rgba(255,240,222,.3)'], [0.55, 'rgba(30,18,12,0)'], [1, 'rgba(30,18,12,.5)']]);
+      g.fillRect(x, y, w, h);
+    });
     ink(g, p, null, 5, LINE);
-    ink(g, ell(x + w / 2, y, w / 2, 13), '#ab8b72', 5, LINE);
+    ink(g, ell(x + w / 2, y, w / 2, 13), o.snow ? '#eef3f6' : '#b8977d', 5, LINE);
+    if (!o.snow) ink(g, ell(x + w / 2, y, w / 4, 6), null, 2.5, 'rgba(72,48,31,.6)');
   };
   g.fillStyle = 'rgba(20,50,70,.35)';
   g.fill(shape('M-400 690 H560 L590 860 H-400 Z'));
@@ -165,9 +257,12 @@ function jetty(g: Pen): void {
       wood(g, LEFT, y, 1500, h, '#a3846b', s);
       g.fillStyle = 'rgba(40,26,18,.5)';
       g.fillRect(LEFT, y - 2, 1500, 5);
-      g.fillStyle = 'rgba(255,240,222,.35)';
+      g.fillStyle = 'rgba(255,240,222,.4)';
       g.fillRect(LEFT, y + 3, 1500, 5);
+      g.fillStyle = ramp(g, 0, y + h - 20, 0, y + h, [[0, 'rgba(40,26,18,0)'], [1, 'rgba(40,26,18,.34)']]);
+      g.fillRect(LEFT, y + h - 20, 1500, 20);
     }
+    if (o.snow) for (const [x, y, rx, ry] of [[-10, 704, 130, 14], [360, 708, 90, 12], [120, 754, 60, 9], [430, 806, 110, 13]] as const) ink(g, ell(x, y, rx, ry), '#f1f5f7', 0);
   });
   ink(g, deck, null, 5, LINE);
   for (const [x, y] of [[60, 712], [448, 712], [40, 760], [462, 760]] as const) ink(g, ell(x, y, 7, 5), '#7f7a74', 3, LINE);
@@ -180,26 +275,45 @@ function box(g: Pen, bottom: number): void {
   g.fillStyle = 'rgba(30,18,12,.4)';
   g.fill(rbox(22, 1330, 984, 104, 22));
   for (const x of [78, 832]) ink(g, rbox(x, 1376, 116, 44, 8), '#6b4d3a', 5, LINE);
-  // The lid seen from above, the front with its frame.
+  // The lid seen from above, the front with its raised frame round a sunken board.
   const lid = shape(`M122 ${TOP} H902 L990 894 V930 H36 V894 Z`);
   inside(g, lid, () => {
-    wood(g, 30, TOP - 4, 970, 52, '#b08a6a', 82);
-    wood(g, 30, 886, 970, 50, '#8a6449', 83);
-    g.fillStyle = 'rgba(255,240,222,.5)';
-    g.fillRect(30, 884, 970, 6);
+    wood(g, 30, TOP - 4, 970, 52, '#b1865f', 82);
+    g.fillStyle = ramp(g, 0, TOP, 0, 890, [[0, 'rgba(40,24,14,.34)'], [0.5, 'rgba(255,240,222,.12)'], [1, 'rgba(255,240,222,.3)']]);
+    g.fillRect(30, TOP - 4, 970, 52);
+    wood(g, 30, 886, 970, 50, '#8d5f41', 83);
+    g.fillStyle = 'rgba(255,240,222,.6)';
+    g.fillRect(30, 885, 970, 6);
+    g.fillStyle = 'rgba(30,18,12,.32)';
+    g.fillRect(30, 918, 970, 16);
   });
   ink(g, lid, null, 6);
   const front = rbox(36, 926, 954, 464, 10);
   inside(g, front, () => {
-    wood(g, 36, 920, 954, 480, '#846048', 84);
+    wood(g, 36, 920, 954, 480, '#83553a', 84);
+    for (const y of [1036, 1152, 1268]) {
+      g.fillStyle = 'rgba(34,18,10,.5)';
+      g.fillRect(36, y, 954, 5);
+      g.fillStyle = 'rgba(255,236,214,.2)';
+      g.fillRect(36, y + 5, 954, 4);
+    }
+    // The board lies deeper than the frame: shade under the top rail and beside the left post, light at the foot.
+    g.fillStyle = ramp(g, 0, 926, 0, 1010, [[0, 'rgba(26,14,8,.62)'], [1, 'rgba(26,14,8,0)']]);
+    g.fillRect(36, 926, 954, 84);
+    g.fillStyle = ramp(g, 76, 0, 130, 0, [[0, 'rgba(26,14,8,.5)'], [1, 'rgba(26,14,8,0)']]);
+    g.fillRect(76, 926, 54, 464);
+    g.fillStyle = ramp(g, 890, 0, 950, 0, [[0, 'rgba(26,14,8,0)'], [1, 'rgba(26,14,8,.34)']]);
+    g.fillRect(890, 926, 60, 464);
     for (const [x, y, w, h, down] of [[36, 920, 40, 480, true], [950, 920, 40, 480, true], [36, 1350, 954, 44, false]] as const) {
-      wood(g, x, y, w, h, '#946e53', 85, down);
-      g.strokeStyle = 'rgba(40,26,18,.6)';
+      wood(g, x, y, w, h, '#9b6c4b', 85, down);
+      g.fillStyle = 'rgba(255,240,222,.42)';
+      g.fillRect(x + (down ? 3 : 0), y + (down ? 0 : 3), down ? 6 : w, down ? h : 6);
+      g.fillStyle = 'rgba(34,18,10,.36)';
+      g.fillRect(down ? x + w - 10 : x, down ? y : y + h - 12, down ? 10 : w, down ? h : 12);
+      g.strokeStyle = 'rgba(40,22,12,.8)';
       g.lineWidth = 4;
       g.strokeRect(x, y, w, h);
     }
-    g.fillStyle = ramp(g, 0, 926, 0, 960, [[0, 'rgba(30,18,12,.5)'], [1, 'rgba(30,18,12,0)']]);
-    g.fillRect(36, 926, 954, 34);
   });
   ink(g, front, null, 6);
   for (const [x, y, sx, sy] of [[34, 884, 1, 1], [992, 884, -1, 1], [34, 1392, 1, -1], [992, 1392, -1, -1]] as const) {
@@ -212,8 +326,8 @@ function box(g: Pen, bottom: number): void {
   }
   // Window and tube: their brass, and the dark behind the glass.
   const [wx, wy, ww, wh] = WINDOW;
-  g.fillStyle = 'rgba(30,18,12,.35)';
-  g.fill(rbox(wx - 20, wy - 8, ww + 44, wh + 40, 52));
+  g.fillStyle = 'rgba(24,12,6,.42)';
+  g.fill(rbox(wx - 24, wy - 10, ww + 56, wh + 48, 54));
   brass(g, rbox(wx - 18, wy - 18, ww + 36, wh + 36, 50), wx - 18, wy - 18, ww + 36, wh + 36, 6);
   ink(g, rbox(wx, wy, ww, wh, 34), '#23566f', 5);
   const [tx, ty, tw, th] = TUBE;
@@ -229,9 +343,21 @@ function box(g: Pen, bottom: number): void {
   g.fillStyle = 'rgba(30,18,12,.4)';
   g.fill(ell(x + 4, y + 14, r + 6, r + 4));
   brass(g, ell(x, y + 6, r, r), x - r, y - r, r * 2, r * 2 + 8, 6);
-  brass(g, ell(x, y, r - 9, r - 9), x - r, y - r, r * 2, r * 2, 4);
+  // Turned metal: the light runs round it in rays.
+  const plate = ell(x, y, r - 10, r - 10);
+  const rays = g.createConicGradient(-2.4, x, y);
+  for (const [a, tone] of [[0, '#fbe68e'], [0.1, '#e0ad36'], [0.24, '#b9801c'], [0.36, '#e9bd4a'], [0.47, '#c48c22'], [0.6, '#a0690f'], [0.72, '#d29a2b'], [0.86, '#f3ce5e'], [1, '#fbe68e']] as const) rays.addColorStop(a, tone);
+  ink(g, plate, rays, 4);
+  inside(g, plate, () => {
+    for (let q = 70; q < r - 14; q += 9) ink(g, ell(x, y, q, q), null, 1.6, 'rgba(110,62,8,.2)');
+    ink(g, ell(x + 3, y + 3, r - 13, r - 13), null, 6, 'rgba(255,250,214,.55)');
+  });
+  ink(g, ell(x + 2, y + 3, 66), 'rgba(80,42,6,.45)', 0);
   for (let i = 0; i < 6; i++) rivet(g, x + Math.cos((i / 6) * Math.PI * 2 + 0.52) * 92, y + Math.sin((i / 6) * Math.PI * 2 + 0.52) * 92, 11);
-  ink(g, ell(x, y, 60), '#6b4d3a', 5);
+  inside(g, ell(x, y, 60), () => wood(g, x - 60, y - 60, 120, 120, '#75492f', 88));
+  g.fillStyle = 'rgba(24,12,6,.35)';
+  g.fill(shape(`M${x - 60} ${y} A60 60 0 0 1 ${x + 60} ${y} A72 60 0 0 0 ${x - 60} ${y} Z`));
+  ink(g, ell(x, y, 60), null, 5);
 }
 
 /** A round little fish, nose to the right, about 130 long. */
@@ -247,6 +373,10 @@ function fishShape(g: Pen, wag: number, tone = '#e07f38'): void {
   const body = shape('M-50 0 C-32 -34 30 -42 62 -6 Q68 0 62 6 C30 38 -32 32 -50 0 Z');
   ink(g, body, ramp(g, 0, -32, 0, 32, [[0, mix(tone, '#ffffff', 0.18)], [0.5, tone], [1, dark]]), 0);
   inside(g, body, () => {
+    g.fillStyle = mix(tone, '#fff4e0', 0.55);
+    g.fill(shape('M-46 8 C-20 20 30 26 60 4 L60 40 H-46 Z'));
+    g.fillStyle = 'rgba(255,255,255,.32)';
+    g.fill(ell(12, -21, 34, 6));
     g.strokeStyle = dark;
     g.lineWidth = 3;
     for (let i = 0; i < 4; i++) g.stroke(shape(`M${-24 + i * 15} -14 q9 8 0 16 M${-31 + i * 15} 4 q9 8 0 16`));
@@ -306,9 +436,10 @@ export class FishDrawing {
     g.translate(-at.ux, -at.uy);
     this.step(k, dt, still);
     const where = `${at.k}|${at.ux}|${at.uy}`;
-    this.far.lay(g, where, (p) => {
-      pond(p, at.uy - 10);
-      jetty(p);
+    const out = k.out ?? FAIR;
+    this.far.lay(g, `${where}|${out.hours}${out.snow}`, (p) => {
+      pond(p, at.uy - 10, out);
+      jetty(p, out);
     });
     this.scene(g, k, t);
     this.near.lay(g, where, (p) => box(p, at.uy + at.h / at.k));
@@ -556,9 +687,17 @@ export class FishDrawing {
     const [x, y, w, h] = WINDOW;
     const glass = rbox(x, y, w, h, 34);
     inside(g, glass, () => {
-      g.fillStyle = ramp(g, 0, y, 0, y + h, [[0, '#5fa3b8'], [0.3, '#3b7f9a'], [1, '#235a75']]);
+      g.fillStyle = ramp(g, 0, y, 0, y + h, [[0, '#6fb0c2'], [0.3, '#3d829d'], [0.72, '#23607d'], [1, '#164660']]);
       g.fillRect(x, y, w, h);
-      for (const [rx, ry, rw, rh] of [[210, 24, 70, 40], [300, 20, 44, 26], [560, 22, 64, 36]] as const) ink(g, ell(rx, y + h + 8, rw, rh + ry * 0.3), '#5d717a', 5, '#2b444f');
+      // Light falls in from above; far weeds in the haze.
+      for (const [a, b, c] of [[90, 60, 0.16], [230, 34, 0.12], [330, 74, 0.15], [470, 40, 0.1]] as const) {
+        const s = Math.sin(t * 0.5 + a) * 10;
+        g.fillStyle = `rgba(222,244,248,${c})`;
+        g.fill(new Path2D(`M${x + a} ${y} H${x + a + b} L${x + a + b * 1.3 - 70 + s} ${y + h} H${x + a - 90 + s} Z`));
+      }
+      g.fillStyle = 'rgba(24,84,98,.5)';
+      for (const [a, b] of [[60, 60], [118, 92], [262, 70], [330, 104], [420, 66], [512, 96]] as const) g.fill(new Path2D(`M${x + a - 12} ${y + h} Q${x + a - 4} ${y + h - b * 0.6} ${x + a + Math.sin(t + a) * 5} ${y + h - b} Q${x + a + 12} ${y + h - b * 0.5} ${x + a + 14} ${y + h} Z`));
+      for (const [rx, ry, rw, rh] of [[210, 24, 70, 40], [300, 20, 44, 26], [560, 22, 64, 36]] as const) ink(g, ell(rx, y + h + 8, rw, rh + ry * 0.3), ramp(g, 0, y + h - 40, 0, y + h, [[0, '#84969c'], [1, '#465a64']]), 5, '#243c47');
       for (const [px, s] of [[150, 1], [590, 0.85], [470, 0.5]] as const)
         for (const [dx, hh, l] of [[-18, 74, -26], [0, 112, 8], [18, 82, 30]] as const) {
           const sway = Math.sin(t * 1.4 + px + dx) * 6;
@@ -609,9 +748,14 @@ export class FishDrawing {
         g.fillStyle = `rgba(214,66,54,${(k.tension * 0.26).toFixed(2)})`;
         g.fillRect(x, y, w, h);
       }
-      g.fillStyle = 'rgba(255,255,255,.3)';
-      g.fill(rbox(x + 14, y + 26, 13, h - 74, 7));
-      g.fill(rbox(x + w - 26, y + 30, 8, h - 110, 4));
+      // The glass: round at its edges, with the sky in it.
+      ink(g, rbox(x, y, w, h, 34), null, 26, 'rgba(10,34,50,.3)');
+      g.fillStyle = 'rgba(255,255,255,.2)';
+      g.fill(new Path2D(`M${x + 40} ${y} H${x + 128} L${x + 52} ${y + h} H${x + 4} V${y + 70} Z`));
+      g.fill(new Path2D(`M${x + 150} ${y} H${x + 172} L${x + 96} ${y + h} H${x + 76} Z`));
+      g.fillStyle = 'rgba(255,255,255,.55)';
+      g.fill(rbox(x + 16, y + 30, 11, h - 92, 6));
+      g.fill(rbox(x + w - 25, y + 34, 7, h - 120, 4));
     });
     ink(g, glass, null, 5);
     if (k.rank && k.reel) ink(g, rbox(x + 6, y + 6, w - 12, h - 12, 28), null, 6, k.rank);
@@ -632,8 +776,12 @@ export class FishDrawing {
         g.fillStyle = '#c8f5a4';
         g.fillRect(x + n - 6, y, 6, h);
       }
-      g.fillStyle = 'rgba(255,255,255,.42)';
-      g.fillRect(x, y + 10, w, 13);
+      g.fillStyle = ramp(g, 0, y, 0, y + h, [[0, 'rgba(30,22,18,.4)'], [0.16, 'rgba(30,22,18,0)'], [0.74, 'rgba(20,30,16,0)'], [1, 'rgba(20,30,16,.36)']]);
+      g.fillRect(x, y, w, h);
+      g.fillStyle = 'rgba(255,255,255,.55)';
+      g.fill(rbox(x + 10, y + 16, w - 20, 12, 6));
+      g.fillStyle = 'rgba(255,255,255,.25)';
+      g.fillRect(x, y + h - 16, w, 5);
     });
     ink(g, glass, null, 5);
     if (k.rank && k.reel) ink(g, rbox(x + 5, y + 5, w - 10, h - 10, 4), null, 5, k.rank);
