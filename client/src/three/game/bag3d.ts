@@ -32,6 +32,7 @@ export interface Bag3dHooks {
   gold(): number;
   /** ROOM DROPS: something was dropped (the drops view steps at once). */
   dropped(): void;
+  dropToward(): { x: number; y: number };
   canOpenDrawer(bag: boolean): boolean;
   /** The player came back from the GameAPI: level and wallet first, then the catalog refreshes, then onPlayer (the guides). */
   wallet(p: Player): void;
@@ -86,6 +87,7 @@ export async function setupBag3d(h: Bag3dHooks) {
     ...(h.forge ? { forge: h.forge } : {}),
     ...(h.showPlaced ? { showPlaced: h.showPlaced } : {}),
     dropped: h.dropped,
+    dropToward: h.dropToward,
     canOpenDrawer: () => h.canOpenDrawer(true),
     drawerOpened: () => { if (build.idleInTavern) build.build.set(false); },
     onPlayer: (p) => {

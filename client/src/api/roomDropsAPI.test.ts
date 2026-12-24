@@ -81,7 +81,9 @@ describe('room drops through the GameAPI', () => {
     expect((await again.getRoom(s.player.hotelRoomId))?.drops?.[0]).toMatchObject({ item: 'dirt', qty: 5, by: 'player' });
     const soon = await steps(api, DROP_OWNER_DELAY_MS - 200);
     expect(soon.picked).toHaveLength(0);
-    const later = await steps(api, 1500);
+    expect((await steps(api, 1500)).picked).toHaveLength(0); // it lies beside them: standing still never takes it back
+    if (r.ok) await api.walk({ x: r.drop.x, y: r.drop.y });
+    const later = await steps(api, 3000);
     expect(later.picked).toHaveLength(1);
     expect(api.snapshot().player.materials.dirt).toBe(30);
   });

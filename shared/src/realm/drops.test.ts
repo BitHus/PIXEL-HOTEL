@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { BUILD_CELL } from '../config.ts';
 import { DROP_LIFE_MS, DROP_PICKUP_DELAY_MS, ROOM_DROP_CAP } from '../config/drops.ts';
 import { bankExpiredDrops, dropLying } from '../roomDrops.ts';
 import { ledgerMaterials } from '../testState.ts';
-import { addRealmDrops, popRealmBreakDrops, stepRealmDrops } from './drops.ts';
+import { addRealmDrops, dropRealmItem, popRealmBreakDrops, stepRealmDrops } from './drops.ts';
 import { hitRealmBlock } from './punch.ts';
 import { always, realmKit } from './testKit.ts';
 
@@ -24,6 +25,26 @@ describe('realm drops (S2)', () => {
     expect(st.player.materials.dirt).toBe(21);
     expect(st.ledger.filter((e) => e.reason === 'pickup').length).toBe(3);
     expect(ledgerMaterials(st).dirt_seed).toBe(6);
+  });
+
+  it('a player drop lies on the land beside the body, never in a room, and comes back when they step to it', () => {
+    const { s, g, body } = realmKit();
+    const r = dropRealmItem(s, g, 'dirt', 5, body, { x: 0, y: 1 }, 0);
+    if (!r.ok) throw new Error(r.problem);
+    expect(r.state.rooms.every((x) => (x.drops ?? []).length === 0)).toBe(true);
+    expect(r.state.realm.drops).toHaveLength(1);
+    expect(r.drop).toMatchObject({ item: 'dirt', qty: 5, by: 'player', lvl: body.y });
+    expect(r.state.player.materials.dirt).toBe(15);
+    let st = r.state;
+    for (let t = 100; t <= 10_000; t += 100) st = stepRealmDrops(st, body, 100, t, { grid: g }).state;
+    const d = st.realm.drops[0]!;
+    expect(Math.hypot(d.x / BUILD_CELL - body.x, d.y / BUILD_CELL - body.z)).toBeGreaterThan(0.75);
+    const there = { ...body, x: d.x / BUILD_CELL, z: d.y / BUILD_CELL };
+    for (let t = 10_100; t <= 11_000; t += 100) st = stepRealmDrops(st, there, 100, t, { grid: g }).state;
+    expect(st.realm.drops).toEqual([]);
+    expect(st.player.materials.dirt).toBe(20);
+    expect(ledgerMaterials(st).dirt).toBe(ledgerMaterials(s).dirt);
+    expect(dropRealmItem(s, g, 'dirt', 999, body, { x: 0, y: 1 }, 0)).toEqual({ ok: false, problem: 'not_enough' });
   });
 
   it('a body more than REALM_DROP_LEVELS levels away does not pull it', () => {

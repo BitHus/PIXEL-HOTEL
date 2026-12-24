@@ -237,6 +237,7 @@ async function start(): Promise<void> {
       rig.pan(dx, dy);
     },
     lookEnd: () => rig.panEnd(),
+    ended: () => rig.acted(),
     mouse: () => !modes.touch(),
     freeRect: () => freeArea(innerWidth, innerHeight),
     // AF5: a dust puff at the foot of a piece just placed (no camera move: never shake in the tavern).
@@ -293,6 +294,7 @@ async function start(): Promise<void> {
     gold: () => gold,
     showPlaced: (id) => placedMark.show(id),
     dropped: () => roomDrops.poke(),
+    dropToward: () => { const a = realmRef?.active ? realmRef.yaw : rig.yaw; return { x: Math.sin(a), y: Math.cos(a) }; },
     canOpenDrawer: (bag) => !mine.active && !crypt.active && (!build.busy || (bag && build.idleInTavern)) && !paint.active,
     wallet: (p) => {
       level = p.level;

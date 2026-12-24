@@ -19,6 +19,12 @@ describe('F3 the window in the scenery', () => {
     expect(seePoints()).toEqual([]);
   });
 
+  it('a walk opens the crowns but is no picture: the pier board stays', () => {
+    setLakeSee({ a: new THREE.Vector3(0, 0, 0), b: null, walk: true }, 16, false);
+    expect(seePoints()).toEqual([]);
+    setLakeSee(null, 16, true);
+  });
+
   it('copies shared materials, keeps the animated ones, the skipped meshes and the see-through ones', () => {
     const shared = new THREE.MeshStandardMaterial();
     const glass = new THREE.MeshStandardMaterial();

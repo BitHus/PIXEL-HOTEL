@@ -214,7 +214,7 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
   const applyPan = (dx: number, dy: number, unclamped: boolean): void => {
     const g = panGround(dx, dy, yawCtl.yaw, ISO_VIEW_H / zoom / h);
     const moved = { x: shown.x + g.x, z: shown.z + g.z };
-    shown = unclamped ? moved : clampPan(moved, bounds.w, bounds.d);
+    shown = unclamped ? moved : clampPan(moved, bounds.w, bounds.d, undefined, shown);
     target = { ...shown };
     shownVel = { x: 0, z: 0 };
     place();

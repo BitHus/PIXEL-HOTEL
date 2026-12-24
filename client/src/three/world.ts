@@ -34,7 +34,7 @@ import { roomWarmth, warmShare } from './tavern/hearthWarmth.ts';
 import { shellLow, shellOn, tavernLeanOn } from './room/shell/shellFlags.ts';
 import { type PoolDisc, poolGeometry, poolMaterial, wallSpans, type YieldBox } from './room/shell/shellKit.ts';
 import type { PoolSpot } from './room/shell/lightPoolPlan.ts';
-import { BEAM, IRON, PANEL, RAIL, STONE, STONE_DARK, STONE_LIT } from './room/shell/tones.ts';
+import { BEAM, IRON, PANEL, RAIL, STONE, STONE_DARK, STONE_LIT, SANDSTONE, SANDSTONE_LIT } from './room/shell/tones.ts';
 import { LIMEWASH } from './room/houseMaterial.ts';
 import { lookFor, type StyleLook, styleMaterial, WALL_SPAN } from './room/styleLooks.ts';
 
@@ -185,9 +185,9 @@ function wallPieceParts(p: THREE.Object3D, nx: number, nz: number, x: number, z:
     return;
   }
   if (look.kitchen) {
-    // Kitchen: a grey stone band (24 Dec: the cooking strip is stone) under limewash; no wooden rail.
-    box(group, 1.02, 0.8, 0.22, STONE, 0, 0, -0.09, 0);
-    box(group, 1.02, 0.05, 0.25, STONE_LIT, 0, 0.78, -0.08, 0);
+    // Kitchen: a sandstone band (24 Dec: warm, like its floor) under limewash; no wooden rail.
+    box(group, 1.02, 0.8, 0.22, SANDSTONE, 0, 0, -0.09, 0);
+    box(group, 1.02, 0.05, 0.25, SANDSTONE_LIT, 0, 0.78, -0.08, 0);
     box(group, 1.02, WALL_H - 0.8, 0.18, uppers[i % uppers.length]!, 0, 0.8, -0.1, 0);
     box(group, 1.04, 0.14, 0.28, trim, 0, WALL_H - 0.12, -0.08);
     if (i % 3 === 0 && !doorway) box(group, 0.16, WALL_H, 0.26, trim, -0.5, 0, -0.08);
@@ -764,7 +764,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     for (const l of lanterns) fixedPools.push({ x: l.x, z: l.z, r: 0.9, s: 0.12 * POOL_K, color: CANDLE_POOL });
     if (showFire) fixedPools.push((hearthPool = { x: 1.0, z: hz, r: HEARTH_POOL_R, s: HEARTH_POOL, color: CANDLE_POOL }));
     fixedPools.push({ x: doorCx, z: doorZ - 0.8, r: 1.4, s: 0.1 * POOL_K, color: CANDLE_POOL });
-    if (annex && hearthCols.length) fixedPools.push({ x: hearthCols[0]! + 1.5, z: annex.z0 + 0.9, r: 2.2, s: 0.22, color: new THREE.Color(hex('orange')) });
+    if (annex && hearthCols.length) fixedPools.push({ x: hearthCols[0]! + 1.5, z: annex.z0 + 0.9, r: 2.2, s: 0.16, color: CANDLE_POOL });
     fixedPools.push(...apartPools.map((p) => ({ ...p, s: p.s * POOL_K, color: CANDLE_POOL }))); // KITCHEN APART step 2: one light tint per zone (pass, brewhouse vat, kitchen prep side)
     // K1 22 DEC: a cool green breath from the cellar at the foot of the stairs behind the bar.
     for (const d of innDoorSpots(room)) if (d.stairs) fixedPools.push({ x: (d.spot.x + d.spot.w / 2) / U, z: d.spot.y / U + 0.5, r: 1.1, s: 0.22, color: new THREE.Color(hex('green')) });

@@ -43,6 +43,10 @@ export const DROP_LIFE_MS = 120_000;
 export const ROOM_DROP_CAP = 40;
 /** A player's own drop does not fly back to them for this long (ms) after they dropped it. */
 export const DROP_OWNER_DELAY_MS = 3000;
+/** A dropped item lands this far (px) from the dropper's feet, so it lies in sight and not under the doll. */
+export const DROP_THROW_PX = 44;
+/** After that delay the dropper takes it back only from this close (px, under DROP_THROW_PX minus the scatter): standing still never does, stepping to it does. */
+export const DROP_OWN_REACH_PX = 24;
 /** The Drop button asks first for a ranked item (rare and up) or more than this many at once. */
 export const DROP_CONFIRM_OVER = 10;
 

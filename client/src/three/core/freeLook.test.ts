@@ -18,6 +18,10 @@ const frame = (now: number, extra: Partial<Parameters<typeof freeLookStep>[1]> =
 
 describe('free look: pan clamp (you can never lose the room)', () => {
   it('inside the room nothing changes', () => expect(clampPan(at(3, 4), 10, 8)).toEqual(at(3, 4)));
+  it('a view that already stands farther out is not pulled in with a jump, it only goes no farther', () => {
+    expect(clampPan(at(12, 4), 10, 8, 0, at(11.5, 4))).toEqual(at(11.5, 4));
+    expect(clampPan(at(11, 4), 10, 8, 0, at(11.5, 4))).toEqual(at(11, 4));
+  });
   it('past an edge it stops PAN_MARGIN outside the room', () => {
     expect(clampPan(at(-50, 99), 10, 8)).toEqual(at(-PAN_MARGIN, 8 + PAN_MARGIN));
     expect(clampPan(at(12.5, -2.5), 10, 8, 1)).toEqual(at(11, -1));

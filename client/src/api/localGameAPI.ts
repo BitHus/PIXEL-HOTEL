@@ -409,7 +409,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async spliceSeed(c: number, r: number, seed: SeedId): Promise<BlockResult> { return blocksFarmApi.spliceSeed(this, c, r, seed); }
   async previewSplice(c: number, r: number, seed: SeedId): Promise<SplicePreview> { return blocksFarmApi.previewSplice(this, c, r, seed); }
   async stepRoomDrops(): Promise<RoomDropsView> { return blocksFarmApi.stepRoomDrops(this); }
-  async dropItem(id: MaterialId, qty: number): Promise<DropItemReply> { return blocksFarmApi.dropItem(this, id, qty); }
+  async dropItem(id: MaterialId, qty: number, dir?: Point): Promise<DropItemReply> { return blocksFarmApi.dropItem(this, id, qty, dir); }
   /** ROOM DROPS: overrides config ROOM_DROPS_ENABLED for this API (undefined = the config; tests of the old straight-to-bag flow set false). */
   roomDrops: boolean | undefined = undefined;
   /** W4: overrides config ROOM_BLOCKS_ENABLED for this API (undefined = the config; the 3D client sets false in one-world mode). */

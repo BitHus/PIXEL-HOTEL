@@ -14,6 +14,7 @@ import {
   takeDropsAlong,
   canDropItem,
   dropItem,
+  dropSpot,
   roomDropsHere,
   roomDropsOf,
   stepRoomDrops,
@@ -176,6 +177,21 @@ describe('room drops: the player drops an item', () => {
     expect(back.s.player.materials.dirt).toBe(s0.player.materials.dirt);
     expect(back.s.player.seen.dirt?.count).toBe(s0.player.seen.dirt?.count); // not a new find
     expect(ledgerMaterials(back.s).dirt).toBe(back.s.player.materials.dirt);
+  });
+
+  it('lands beside the dropper toward the asked side, on a free spot, and stays there until they step to it', () => {
+    const feet = { x: 100, y: 100 };
+    const down = dropSpot(feet, { x: 0, y: 1 }, () => true);
+    expect(down.x).toBeCloseTo(100);
+    expect(down.y).toBeCloseTo(144);
+    expect(dropSpot(feet, { x: 0, y: 1 }, (p) => p.y < 100).y).toBeLessThan(100); // a wall in front: the nearest free turn
+    expect(dropSpot(feet, { x: 0, y: 1 }, () => false)).toEqual(feet);
+    const r = dropItem(rich(), 'dirt', 4, down, 0);
+    if (!r.ok) throw new Error(r.problem);
+    const id = r.state.currentRoomId;
+    const stood = run(r.state, id, feet, 0, 20_000);
+    expect(stood.picked).toHaveLength(0);
+    expect(run(stood.s, id, down, 20_000, 21_000).picked).toHaveLength(1);
   });
 
   it('refuses a bad amount, more than the bag holds, unknown items and rooms without drops', () => {

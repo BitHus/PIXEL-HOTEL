@@ -7,7 +7,7 @@ import { BODY, cobbleField, coursesField, type FieldTone, flagsField, GAP, grass
 import { hex, pixelTexture } from '../kit.ts';
 import data from './styleLooks.json';
 
-export const FLOOR_PATTERNS = ['planks', 'tiles', 'carpet', 'flagstones', 'grass', 'soil', 'pebbles', 'basket', 'checker', 'rush', 'slate', 'glaze', 'pavers', 'quarry', 'boards', 'herringbone', 'parquet'] as const;
+export const FLOOR_PATTERNS = ['planks', 'tiles', 'carpet', 'flagstones', 'grass', 'soil', 'pebbles', 'basket', 'checker', 'rush', 'slate', 'glaze', 'pavers', 'quarry', 'boards', 'herringbone', 'parquet', 'hearthstone'] as const;
 export const WALL_PATTERNS = ['plaster', 'panels', 'brick', 'bone', 'hedge', 'reed', 'stone', 'batten', 'fieldstone', 'wainscot', 'ivy', 'copper', 'nightsky'] as const;
 
 /**
@@ -15,7 +15,7 @@ export const WALL_PATTERNS = ['plaster', 'panels', 'brick', 'bone', 'hedge', 're
  * (texture repeat 1/4 on the 2-cell floor UVs, still 32 px per cell), every plank, tile and stone with its own quiet tone, so the eye
  * finds no 2-cell rhythm. Contrast stays low (tones within about +-6%).
  */
-export const BIG_FLOORS: readonly string[] = ['planks', 'flagstones', 'tiles', 'carpet', 'grass', 'soil', 'pebbles', 'basket', 'checker', 'rush', 'slate', 'glaze', 'pavers', 'quarry', 'boards', 'herringbone', 'parquet'];
+export const BIG_FLOORS: readonly string[] = ['planks', 'flagstones', 'tiles', 'carpet', 'grass', 'soil', 'pebbles', 'basket', 'checker', 'rush', 'slate', 'glaze', 'pavers', 'quarry', 'boards', 'herringbone', 'parquet', 'hearthstone'];
 /** SURFACES 24 DEC: these walls are laid in WORLD size over 4 x 4 units (128 px), so nothing is stretched and no cell repeats its neighbour
  * (world.ts wallUv). The others are drawn once per wall piece, foot to top. */
 export const WORLD_WALLS: readonly string[] = ['plaster', 'panels', 'brick', 'fieldstone', 'hedge', 'batten', 'ivy'];
@@ -129,6 +129,11 @@ const PAINT: Record<string, (g: G, rnd: () => number, c: StyleLook['colors'], n:
   flagstones(g, _r, [a, b, grout], n) {
     // Worn flagstones: uneven rows, hand-cut edges, one flat chisel plane a stone.
     paintField(g, flagsField(n, n, 21, 32, 4), toneOf(a, grout, b, 0.35, 'silver', GREY.stone));
+  },
+  hearthstone(g, _r, _c, n) {
+    // The tavern kitchen: old brown sandstone flags, worn by the cook (24 Dec, owner: medieval and warm). Its own tones: the room's dusk light is
+    // lilac, so a neutral grey stone read as the street outside and turned pink under the fire.
+    paintField(g, flagsField(n, n, 21, 32, 4), { body: '#9b7d5b', shade: '#775d44', lit: '#b7986f', gap: '#57422f' });
   },
   grass(g, _r, [a, b, c], n) {
     paintField(g, grassField(n, n, Math.round((n * n) / 1300), 2), { ...toneOf(a, b, c, 0.08, 'lime', GREY.leaf), accent: mixHex(a, c, 0.55) });

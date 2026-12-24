@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dragMoves, EDGE, EDGE_PX_S, edgeScroll, HOLD_GRAB_MS, keepPiece, KEY_PX_S, viewKeysScroll } from './buildView.ts';
+import { dragMoves, EDGE, EDGE_PX_S, edgeScroll, HOLD_GRAB_MS, keepPiece, keepRoom, KEY_PX_S, viewKeysScroll } from './buildView.ts';
 
 describe('one finger in build mode: the view or the piece', () => {
   it('a quick finger drag that starts on furniture moves the view', () => expect(dragMoves({ on: 'piece', mouse: false, restedMs: 80 })).toBe('view'));
@@ -37,6 +37,16 @@ describe('the scroll never loses the piece', () => {
     expect(keepPiece({ x: 300, y: 0 }, { x: 40, y: 400 }, 360, 780).x).toBe(300);
     expect(keepPiece({ x: 0, y: 200 }, { x: 180, y: 700 }, 360, 780).y).toBe(0);
   });
+});
+
+describe('the scroll stops where the room ends (24 Dec: it ran off the tavern into the village)', () => {
+  const room = (right: number) => (p: { x: number; y: number }): boolean => p.x < right && p.y > 100;
+  it('goes on while there is room past the finger, stops at its edge', () => {
+    expect(keepRoom({ x: -200, y: 0 }, { x: 350, y: 400 }, room(500))).toEqual({ x: -200, y: 0 });
+    expect(keepRoom({ x: -200, y: 0 }, { x: 350, y: 400 }, room(360)).x).toBe(0);
+  });
+  it('each axis on its own', () => expect(keepRoom({ x: -200, y: 200 }, { x: 350, y: 110 }, room(500))).toEqual({ x: -200, y: 0 }));
+  it('is gentle: at most two thirds of a phone width a second', () => expect(EDGE_PX_S).toBeLessThanOrEqual(240));
 });
 
 describe('WASD in build mode', () => {

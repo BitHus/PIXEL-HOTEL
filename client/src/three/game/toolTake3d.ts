@@ -33,9 +33,25 @@ export async function lacksTool(api: Pick<GameAPI, 'getPlayer'>, slot: NeededToo
   return !hasTool(p.gear, slot);
 }
 
+/** The hint while it is still being read is not said again; within the repeat time a later try gets the short form (24 Dec: it kept coming back). */
+export const OFFER_QUIET_MS = 6000;
+export const OFFER_SHORT_MS = 90_000;
+const TOOL_SHORT_TEXT: Readonly<Record<NeededTool, string>> = { rod: 'No rod yet.', axe: 'No axe yet.', pickaxe: 'No pickaxe yet.', weapon: 'No sword yet.' };
+
+/** What to say on a refusal now: the whole hint, its short form, or nothing. `fullAt` / `lastAt` = when each was last said (ms). */
+export function offerForm(fullAt: number, lastAt: number, now: number): 'full' | 'short' | null {
+  if (now - lastAt < OFFER_QUIET_MS) return null;
+  return now - fullAt < OFFER_SHORT_MS ? 'short' : 'full';
+}
+const offered = new Map<NeededTool, { full: number; last: number }>();
+
 /** The hint toast with its 'Take it' button. */
-export function offerTool(h: ToolTakeHooks, slot: NeededTool): void {
-  h.toast(TOOL_NEED_TEXT[slot], {
+export function offerTool(h: ToolTakeHooks, slot: NeededTool, now: number = performance.now()): void {
+  const was = offered.get(slot) ?? { full: -Infinity, last: -Infinity };
+  const form = offerForm(was.full, was.last, now);
+  if (!form) return;
+  offered.set(slot, { full: form === 'full' ? now : was.full, last: now });
+  h.toast(form === 'full' ? TOOL_NEED_TEXT[slot] : TOOL_SHORT_TEXT[slot], {
     label: 'Take it',
     run() {
       void (async () => {
