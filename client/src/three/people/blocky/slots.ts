@@ -21,7 +21,8 @@ import { BACK_MI6 } from './backPieces.ts';
 import { addDrape } from './drape.ts';
 import { curve, flatPoly, oval, ring } from './shapes.ts';
 import { buildLanternWings } from './wings.ts';
-import { SET_BACK, SET_FACE, SET_HAND, SET_SHOES } from './setPieces.ts';
+import { SET_BACK, SET_FACE, SET_HAND } from './setPieces.ts';
+import { SHOES } from './shoes.ts';
 
 type F = BlockyBuilder;
 type Piece = (f: F, a: PaletteName, b: PaletteName) => void;
@@ -254,88 +255,8 @@ export const FACE: Record<string, Piece> = {
 };
 
 // ---------- SHOES ----------
-/** SHOES: a shoe piece REPLACES the plain coloured boots (look.shoes stays the colour of those). */
-export const SHOES: Record<string, Piece> = {
-  // SURPRISE LADDER V6 (setPieces.ts): wader boots, ashcloth wraps
-  ...SET_SHOES,
-  // common (oak + tan): chunky wooden clogs, longer than the foot with a raised round toe, a tan strap over the instep and a dark
-  // heel sole.
-  clogs: (f, a, b) => {
-    const y = -shinLen(f);
-    const w = f.P.legW + 0.06;
-    for (const [s] of SIDES) {
-      f.span(`shin${s}`, w, y + 0.03, y + 0.14, w + 0.16, a, 0, 0.07, { r: 0.07, top: 0.05, bot: 0.012, s: 1 });
-      f.box(`shin${s}`, w * 0.8, 0.07, 0.12, a, 0, y + 0.11, 0.2 + w / 2 - 0.05, { r: 0.03, s: 0, rx: -0.6 });
-      f.box(`shin${s}`, w + 0.012, 0.045, 0.06, b, 0, y + 0.11, 0.07, { s: 0 });
-      // r3: a painted red flower dot on the raised toe (the clog's read at phone size; the dark sole went to pay for it)
-      f.add(`shin${s}`, oval(0.06, 0.05, 6), 'red', 0, y + 0.125, 0.19 + w / 2 - 0.02, { rx: -0.6 });
-      f.add(`shin${s}`, oval(0.025, 0.025, 4), 'butter', 0, y + 0.127, 0.195 + w / 2 - 0.015, { rx: -0.6 });
-    }
-  },
-  // common (crimson + night): soft shoes with a LONG point curling up at the tip, a night cuff and a night pompom on the tip.
-  pointed_shoes: (f, a, b) => {
-    const y = -shinLen(f);
-    const w = f.P.legW + 0.014;
-    for (const [s] of SIDES) {
-      f.span(`shin${s}`, w, y, y + 0.1, w + 0.07, a, 0, 0.03, { r: 0.045, top: 0.045, bot: 0.012, s: 1 });
-      f.spike(`shin${s}`, w * 0.85, 0.2, 0.075, a, 0, y + 0.035, 0.06 + w / 2, { rx: PI / 2 - 0.18 });
-      f.spike(`shin${s}`, 0.05, 0.09, 0.04, a, 0, y + 0.06, 0.25 + w / 2, { rx: 0.5 });
-      f.ball(`shin${s}`, 0.03, b, 0, y + 0.14, 0.3 + w / 2, 1, 1, 1, 1);
-      f.box(`shin${s}`, w + 0.012, 0.03, w + 0.012, b, 0, y + 0.1, 0.0, { s: 0 });
-    }
-  },
-  // ---- MI-3 (10 Dec) ----
-  // common (walnut + tan): plain good LEATHER BOOTS: a round toe a little past the foot, a shaft halfway up the shin and a wide
-  // turned-down tan cuff (the cuff is what reads on a phone), a dark heel.
-  leather_boots: (f, a, b) => {
-    const y = -shinLen(f);
-    const w = f.P.legW + 0.03;
-    for (const [s] of SIDES) {
-      f.span(`shin${s}`, w, y, y + 0.1, w + 0.1, a, 0, 0.045, { r: 0.05, top: 0.04, bot: 0.012, s: 1 });
-      f.span(`shin${s}`, w, y + 0.08, y + 0.2, w, a, 0, 0, { r: 0.04, s: 0 });
-      f.span(`shin${s}`, w + 0.09, y + 0.19, y + 0.26, w + 0.09, b, 0, 0, { r: 0.03, s: 0 });
-      f.box(`shin${s}`, w * 0.9, 0.03, 0.07, 'outline', 0, y + 0.012, -0.03, { s: 0 });
-    }
-  },
-  // common (sand + oak): ROPE SANDALS: a thick oak sole longer and wider than the foot, sand rope straps crossing over the toes and
-  // the instep, a rope wound round the ankle.
-  rope_sandals: (f, a, b) => {
-    const y = -shinLen(f);
-    const w = f.P.legW + 0.04;
-    for (const [s] of SIDES) {
-      f.span(`shin${s}`, w + 0.02, y, y + 0.035, w + 0.14, b, 0, 0.055, { r: 0.04, top: 0.01, bot: 0.01, s: 1 });
-      f.span(`shin${s}`, w - 0.02, y + 0.03, y + 0.08, w + 0.06, a, 0, 0.045, { r: 0.04, s: 0 });
-      for (const [dz, r] of [[0.14, 0.5], [0.06, -0.5]] as const) f.box(`shin${s}`, w + 0.01, 0.03, 0.035, a, 0, y + 0.07, dz, { s: 0, ry: r });
-      f.box(`shin${s}`, w + 0.012, 0.04, w + 0.012, a, 0, y + 0.13, 0, { s: 0 });
-    }
-  },
-  // rare (rust + gold): tall oxblood RIDING BOOTS to the knee with a wide flared cuff over it (past the leg), a gold SHEEN buckle on the
-  // strap and a gold spur sticking out behind the heel.
-  riding_boots: (f, a, b) => {
-    const y = -shinLen(f);
-    const w = f.P.legW + 0.03;
-    for (const [s] of SIDES) {
-      f.span(`shin${s}`, w, y, y + 0.1, w + 0.1, a, 0, 0.045, { r: 0.05, top: 0.04, bot: 0.012, s: 1 });
-      f.span(`shin${s}`, w, y + 0.08, -0.04, w, a, 0, 0, { r: 0.04, s: 0 });
-      f.span(`shin${s}`, w + 0.2, -0.07, 0.07, w + 0.12, a, 0, 0, { r: 0.03, s: 0, taperBot: 0.6 });
-      f.box(`shin${s}`, 0.05, 0.045, 0.02, b, 0, y + 0.17, w / 2 + 0.012, { s: 0, kind: 'sheen' });
-      f.spike(`shin${s}`, 0.04, 0.17, 0.04, b, 0, y + 0.05, -w / 2 - 0.01, { rx: -PI / 2, kind: 'metal' });
-    }
-  },
-  // ultra rare (gold + magenta): GILDED SLIPPERS: magenta velvet, a LONG gold toe that sweeps forward and curls
-  // up into a hook with a little gold bell on the tip; glints round the feet.
-  gilded_slippers: (f, a, b) => {
-    const y = -shinLen(f);
-    const w = f.P.legW + 0.014;
-    for (const [s, sx] of SIDES) {
-      f.span(`shin${s}`, w, y, y + 0.1, w + 0.08, b, 0, 0.035, { r: 0.045, top: 0.045, bot: 0.012, s: 1 });
-      f.spike(`shin${s}`, w * 0.85, 0.44, 0.08, a, 0, y + 0.035, 0.07 + w / 2, { rx: PI / 2 - 0.1, kind: 'metal' });
-      f.spike(`shin${s}`, 0.06, 0.18, 0.05, a, 0, y + 0.08, 0.5 + w / 2, { rx: -0.3, kind: 'metal' });
-      f.ball(`shin${s}`, 0.05, 'butter', 0, y + 0.25, 0.47 + w / 2, 1, 1, 1, 1, { kind: 'metal' });
-      f.add(`shin${s}`, glintGeo(0.04, 40 + (sx > 0 ? 1 : 0)), 'white', sx * 0.1, y + 0.2, 0.38 + w / 2, { kind: 'spark' });
-    }
-  },
-};
+/** SHOES: a shoe piece REPLACES the plain coloured boots (look.shoes stays the colour of those): shoes.ts. */
+export { SHOES };
 
 // ---------- MI-10 FOUR OUTFITS (docs/PLAN-MORE-ITEMS-10DEC.md) ----------
 // rare (Wandering Bard, oak + gold, SHEEN): a LUTE held by its neck: a big pear-shaped oak body hanging beside the leg with a dark
@@ -434,16 +355,6 @@ HAND.hatchet = (f, a, b) => {
 // ---------- MI-15 HEARTH HOST (18 Dec) ----------
 // common (clay + cream): FELT BOOTS for a cold evening: a soft round clay boot a little past the foot, a fat rolled cream cuff
 // high on the shin (the read at phone size) and a cream stitch line over the toe.
-SHOES.felt_boots = (f, a, b) => {
-  const y = -shinLen(f);
-  const w = f.P.legW + 0.04;
-  for (const [s] of SIDES) {
-    f.span(`shin${s}`, w, y, y + 0.11, w + 0.1, a, 0, 0.045, { r: 0.06, top: 0.05, bot: 0.014, s: 1 });
-    f.span(`shin${s}`, w, y + 0.09, y + 0.2, w, a, 0, 0, { r: 0.05, s: 0 });
-    f.span(`shin${s}`, w + 0.08, y + 0.19, y + 0.27, w + 0.08, b, 0, 0, { r: 0.04, s: 0 });
-    f.box(`shin${s}`, w * 0.5, 0.02, 0.012, b, 0, y + 0.08, 0.1 + w / 2, { s: 0 });
-  }
-};
 // common (steel + oak): a long TOASTING FORK held out from the body: an oak handle with a steel ferrule, a long steel shaft and three
 // prongs with a toasted slice of bread on them (the tan crust, a butter face), so it reads as supper by the fire.
 HAND.toasting_fork = (f, a, b) => {
@@ -510,50 +421,10 @@ FACE.moon_mask = (f, a, b) => {
 
 // common (Master Builder, walnut + steel): HOBNAIL BOOTS: a chunky walnut work boot with a square toe well past the foot, a steel toe
 // cap, a dark sole with a row of steel nail heads along its side and a short shaft.
-SHOES.hobnail_boots = (f, a, b) => {
-  const y = -shinLen(f);
-  const w = f.P.legW + 0.025;
-  for (const [s, sx] of SIDES) {
-    f.span(`shin${s}`, w, y + 0.03, y + 0.12, w + 0.1, a, 0, 0.045, { r: 0.04, s: 0 });
-    f.span(`shin${s}`, w - 0.01, y + 0.1, y + 0.2, w - 0.01, a, 0, 0, { r: 0.04, s: 0 });
-    f.span(`shin${s}`, w + 0.015, y, y + 0.035, w + 0.12, 'outline', 0, 0.045, { r: 0.02, top: 0.006, bot: 0.006, s: 0 });
-    f.box(`shin${s}`, w + 0.01, 0.07, 0.07, b, 0, y + 0.075, 0.045 + (w + 0.1) / 2 - 0.03, { r: 0.025, s: 0, kind: 'metal' });
-    for (const dz of [-0.05, 0.03, 0.11]) f.ball(`shin${s}`, 0.014, b, sx * ((w + 0.02) / 2 + 0.004), y + 0.018, dz, 1, 1, 1, 1, { kind: 'metal' });
-  }
-};
 // rare (steel + gold, SHEEN): STEEL SABATONS: plate shoes of three overlapping steel lames over the instep, a long pointed steel toe
 // reaching well past the foot (the outline), a gold SHEEN rivet on the ankle plate.
-SHOES.steel_sabatons = (f, a, b) => {
-  const y = -shinLen(f);
-  const w = f.P.legW + 0.015;
-  for (const [s] of SIDES) {
-    f.span(`shin${s}`, w, y, y + 0.1, w + 0.08, a, 0, 0.035, { r: 0.035, s: 0, kind: 'metal' });
-    for (const [i, dz] of [[0, 0.02], [1, 0.07], [2, 0.12]] as const) f.box(`shin${s}`, w + 0.015 - i * 0.02, 0.05, 0.07, a, 0, y + 0.09 - i * 0.015, dz, { r: 0.02, s: 0, kind: 'metal', rx: -0.35 });
-    f.spike(`shin${s}`, w * 0.7, 0.29, 0.06, a, 0, y + 0.035, 0.07 + w / 2, { rx: PI / 2 - 0.08, kind: 'metal' });
-    f.span(`shin${s}`, w + 0.03, y + 0.1, y + 0.2, w + 0.03, a, 0, 0, { r: 0.03, s: 0, kind: 'metal' });
-    f.box(`shin${s}`, 0.05, 0.05, 0.02, b, 0, y + 0.15, (w + 0.03) / 2 + 0.008, { s: 0, kind: 'sheen' });
-  }
-};
 // ultra rare (navy + butter, TWINKLE + GLOW): STARSTEP BOOTS: soft navy boots with a butter line on the cuff, a GLOWING star on each toe and a
 // pair of glowing butter star-fins at each ankle spreading out past the legs (the outline); one glint winks on each foot.
-SHOES.starstep_boots = (f, a, b) => {
-  const y = -shinLen(f);
-  const w = f.P.legW + 0.025;
-  for (const [s, sx] of SIDES) {
-    f.span(`shin${s}`, w, y, y + 0.16, w + 0.09, a, 0, 0.04, { r: 0.05, top: 0.045, bot: 0.012, s: 1 });
-    f.box(`shin${s}`, w + 0.01, 0.022, 0.01, b, 0, y + 0.135, 0.04 + (w + 0.09) / 2 - 0.004, { s: 0 });
-    f.add(`shin${s}`, oval(0.09, 0.09, 5), b, 0, y + 0.07, 0.04 + (w + 0.09) / 2 + 0.004, { rz: PI / 10, kind: 'glow' });
-    const ox = sx * (w / 2 + 0.03);
-    const fin: Pt[] = [[0, 0], [0.26, -0.02], [0.36, 0.08], [0.3, 0.2], [0.04, 0.1]];
-    // two feathers per ankle: the long one navy like the boot (so boot and wing read as one shape), the short one glowing butter in front
-    const up = 0.35;
-    for (const [dy, k, c, dz] of [[0.06, 1.05, a, -0.012], [0.06, 0.62, b, -0.004]] as const) {
-      const pts = fin.map(([x, yy]) => [sx * k * (x * Math.cos(up) - yy * Math.sin(up)), k * (x * Math.sin(up) + yy * Math.cos(up))] as Pt);
-      f.add(`shin${s}`, flatPoly(sx > 0 ? pts : [...pts].reverse()), c, ox, y + dy, dz, c === b ? { kind: 'glow' } : {});
-    }
-    f.add(`shin${s}`, glintGeo(0.04, 74 + (sx > 0 ? 1 : 0)), 'white', ox + sx * 0.2, y + 0.24, 0.02, { kind: 'spark' });
-  }
-};
 
 // common (Master Builder, steel + walnut): a MASON'S TROWEL held out low: a walnut handle with a steel ferrule, a bent steel tang and a
 // broad pointed steel blade with a grey dab of mortar on it.
@@ -578,14 +449,3 @@ HAND.mason_trowel = (f, a, b) => {
 // rare (walnut + night, SHEEN): SUREFOOT BOOTS: tall walnut work boots with a thick dark sole that juts out at the toe and the heel and
 // two dark iron CLEATS standing out from each side of the sole (the outline: they bite into a cracking floor) and one copper
 // buckle on the shaft (the sheen).
-SHOES.surefoot_boots = (f, a, b) => {
-  const y = -shinLen(f);
-  const w = f.P.legW + 0.03;
-  for (const [s, sx] of SIDES) {
-    f.span(`shin${s}`, w + 0.04, y, y + 0.045, w + 0.16, b, 0, 0.04, { r: 0.02, top: 0.008, bot: 0.008, s: 0 });
-    f.span(`shin${s}`, w, y + 0.04, y + 0.13, w + 0.09, a, 0, 0.04, { r: 0.04, s: 0 });
-    f.span(`shin${s}`, w - 0.005, y + 0.12, y + 0.24, w - 0.005, a, 0, 0, { r: 0.04, s: 0 });
-    for (const dz of [-0.04, 0.12]) f.box(`shin${s}`, 0.07, 0.035, 0.035, b, sx * ((w + 0.04) / 2 + 0.04), y + 0.02, dz, { s: 0, kind: 'metal' });
-    f.box(`shin${s}`, 0.05, 0.045, 0.02, 'orange', 0, y + 0.18, (w - 0.005) / 2 + 0.008, { s: 0, kind: 'sheen' });
-  }
-};

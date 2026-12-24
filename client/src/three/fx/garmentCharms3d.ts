@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { getClothing, paletteColor, type PaletteName } from '@pixel-hotel/shared';
 import { cameraOffset, ISO_PITCH, ISO_YAW0 } from '../core/isoCamera.ts';
 import { ramp4, type Look } from '../people/look3d.ts';
-import { BlockyBuilder } from '../people/blocky/builder.ts';
+import { BlockyBuilder, CLOTH_TONES } from '../people/blocky/builder.ts';
 import { BOTTOMS, OUTER, TOPS } from '../people/blocky/clothes.ts';
 import { HATS } from '../people/blocky/hats.ts';
 import { BACK_MI6_ICON } from '../people/blocky/backPieces.ts';
@@ -19,6 +19,7 @@ import { HEAD_BOTTOM } from '../people/blocky/proportions.ts';
 import { BLOCKY_MATS } from '../people/blocky/rim.ts';
 import { C, ca, co, cy, ext, line, rb, sp, to, type Part } from './charmGeo.ts';
 import { meshes } from './dishCharms3d.ts';
+const clothColor = (n: PaletteName): string => CLOTH_TONES[n] ?? paletteColor(n); // the same cloth tones as on the doll
 
 const PI = Math.PI;
 
@@ -47,6 +48,10 @@ interface GarmentView {
   noFx?: boolean;
 }
 export const GARMENT_VIEWS: Readonly<Record<string, GarmentView>> = {
+  // CLOTH 24 DEC: the burning cape and the night-blue overskirt are read from behind (their open front shows the plain layer under them)
+  ember_robe: { turn: Math.PI + 0.25, lift: -0.4, noFx: true },
+  moonweave: { turn: Math.PI + 0.35, lift: -0.35, noFx: true },
+  starstep_boots: { turn: 0.35, lift: -0.35, noFx: true },
   skull_cap: { turn: 0.25, lift: -0.2 },
   fisher_hat: { turn: 0.3, lift: -0.25 },
   flower_crown: { turn: 0, lift: 0.3 },
@@ -87,7 +92,6 @@ export const GARMENT_VIEWS: Readonly<Record<string, GarmentView>> = {
   // MI-16 (19 Dec): boots from the side like the other boots, masks and goggles square on, the trowel across the square
   hobnail_boots: { turn: 1.2, lift: -0.25 },
   steel_sabatons: { turn: 1.3, lift: -0.25 },
-  starstep_boots: { turn: 0.3, lift: 0.42 },
   dust_goggles: { turn: 0, lift: -0.55 },
   moon_mask: { turn: 0, lift: -0.55 },
   chewing_straw: { turn: 0, lift: -0.55 },
@@ -192,7 +196,7 @@ function matFor(kind: 'matte' | 'metal' | 'glow' | 'wing'): THREE.Material {
   if (!m) {
     m = kind === 'glow'
       ? new THREE.MeshBasicMaterial({ vertexColors: true })
-      : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: kind === 'metal' ? 0.45 : 0.8, metalness: kind === 'metal' ? 0.25 : 0, side: kind === 'wing' ? THREE.DoubleSide : THREE.FrontSide });
+      : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: kind === 'metal' ? 0.45 : 0.8, metalness: kind === 'metal' ? 0.25 : 0, side: THREE.DoubleSide });
     mats.set(kind, m);
   }
   return m;
@@ -202,7 +206,7 @@ function matFor(kind: 'matte' | 'metal' | 'glow' | 'wing'): THREE.Material {
  *  a walnut strap ring, the gold buckle and tongue in front, the pouch the worn belt carries on its right hip (clothing icon colours). */
 function beltCharm(): THREE.Group {
   const [a, b] = (getClothing('belt')?.icon?.colors as PaletteName[] | undefined) ?? ['walnut', 'gold'];
-  const A = paletteColor(a!), B = paletteColor(b!);
+  const A = clothColor(a!), B = clothColor(b!);
   const band = new THREE.LatheGeometry([new THREE.Vector2(0.5, -0.13), new THREE.Vector2(0.62, -0.13), new THREE.Vector2(0.62, 0.13), new THREE.Vector2(0.5, 0.13), new THREE.Vector2(0.5, -0.13)].reverse(), 40);
   return meshes([
     { geo: band, c: A },
@@ -225,7 +229,7 @@ export const LEGWEAR_IDS = ['trousers', 'shorts', 'patched', 'breeches', 'baggy'
 function legwearCharm(id: string): THREE.Group {
   const [an, bn] = (getClothing(id)?.icon?.colors as PaletteName[] | undefined) ?? ['navy', 'sky'];
   // EI-A2: breeches are OAK buckskin on the doll (cream read as bare skin, EI-A1), so the picture is too
-  const A = paletteColor(id === 'breeches' ? 'oak' : an!), B = paletteColor(bn!);
+  const A = clothColor(id === 'breeches' ? 'oak' : an!), B = clothColor(bn!);
   const seam = C.ink;
   const short = id === 'breeches';
   const wide = id === 'baggy' ? 0.66 : id === 'striped_hose' ? 0.44 : id === 'breeches' ? 0.62 : 0.54;
@@ -295,7 +299,7 @@ export const SHAPED_IDS = ['skull_cap', 'flower_crown', 'hood_coif', 'cloak', 'f
 const dome = (r: number): THREE.BufferGeometry => new THREE.SphereGeometry(r, 28, 14, 0, PI * 2, 0, PI / 2);
 function shapedCharm(id: string): THREE.Group {
   const [an, bn] = (getClothing(id)?.icon?.colors as PaletteName[] | undefined) ?? ['walnut', 'gold'];
-  const A = paletteColor(an!), B = paletteColor(bn!);
+  const A = clothColor(an!), B = clothColor(bn!);
   const parts: Part[] = [];
   if (id === 'skull_cap') {
     // a snug night dome on a slate band, a big cream skull badge on the front (the doll's badge, the read at 32 px)
