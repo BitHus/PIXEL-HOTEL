@@ -12,7 +12,7 @@ import { MATERIAL_SHAPES } from './materialCharms3d.ts';
 import { LOOT_SHAPES } from './lootCharms3d.ts';
 import { RECIPE_SHAPES } from './recipeCharms3d.ts';
 import { KEEPSAKE_SHAPES } from './keepsakeCharms3d.ts';
-import { axeParts, bucketParts, canParts, pickParts, rodIconParts, shovelParts, swordParts } from './toolTiers3d.ts';
+import { axeParts, bucketParts, canParts, hammerParts, pickParts, rodIconParts, shovelParts, swordParts } from './toolTiers3d.ts';
 import { FISH_SHAPES } from './fishCharms3d.ts';
 
 export { C, type Part, type Pose, type Ramp, type Shape, type V3 } from './charmGeo.ts';
@@ -39,31 +39,7 @@ export const METALS: Record<string, Ramp> = {
   gold: { d: C.clay, m: C.amber, l: C.butter },
 };
 
-/** A tool handle along +y from y0 to y1 (oak) with a walnut grip wrap at the bottom. */
-function handle(y0: number, y1: number, w = 0.17): Part[] {
-  return [
-    { geo: rb(w, y1 - y0, w, w * 0.45), c: C.oak, p: [0, (y0 + y1) / 2, 0] },
-    { geo: rb(w * 1.3, 0.42, w * 1.3, w * 0.5), c: C.walnut, p: [0, y0 + 0.24, 0] },
-  ];
-}
-
 // ---- the tools (pose 'face'; built upright, the bake turns every tool -45 degrees so the head sits top-right) ----
-// SKILL ICONS R3 (4 Dec, owner: 'the pickaxe looks like a hot dog'): the thin round crescent read as a sausage at 32-36 px. Now a flat
-// extruded T-HEAD: a wide bar across the top of the handle, thick in the middle, two long points that dip a little; light points
-// and a dark collar; a thicker handle. One clear T at any size.
-const PICK_HEAD: readonly [number, number][] = [
-  [-1.08, -0.12], [-0.7, 0.1], [-0.3, 0.24], [0, 0.28], [0.3, 0.24], [0.7, 0.1], [1.08, -0.12],
-  [0.66, -0.06], [0.3, -0.12], [0, -0.16], [-0.3, -0.12], [-0.66, -0.06],
-];
-/** The two sharpened points (light): the light sits on the TIPS only, a band along the top read as an axe blade. */
-const PICK_TIP: readonly [number, number][] = [[0.66, 0.1], [1.08, -0.12], [0.64, -0.06]];
-export const toolPickaxe = (m: Ramp): Part[] => [
-  ...handle(-1.05, 0.82, 0.24),
-  { geo: ext(PICK_HEAD, 0.2, 0.05), c: m.m, p: [0, 0.92, 0] },
-  { geo: ext(PICK_TIP, 0.2, 0.03), c: m.l, p: [0, 0.92, 0.05] },
-  { geo: ext(PICK_TIP.map(([x, y]) => [-x, y] as const), 0.2, 0.03), c: m.l, p: [0, 0.92, 0.05] },
-  { geo: rb(0.42, 0.5, 0.36, 0.12), c: m.d, p: [0, 0.86, 0] },
-];
 export const toolSword = (m: Ramp): Part[] => [
   { geo: rb(0.38, 1.35, 0.12, 0.06), c: m.m, p: [0, 0.38, 0] },
   { geo: rb(0.13, 1.2, 0.14, 0.05), c: m.l, p: [-0.05, 0.35, 0.01] },
@@ -71,21 +47,6 @@ export const toolSword = (m: Ramp): Part[] => [
   { geo: rb(0.86, 0.18, 0.22, 0.08), c: C.amber, p: [0, -0.34, 0] },
   { geo: rb(0.15, 0.48, 0.15, 0.06), c: C.walnut, p: [0, -0.68, 0] },
   { geo: sp(0.15), c: C.amber, p: [0, -0.98, 0] },
-];
-export const toolHammer = (m: Ramp): Part[] => [
-  ...handle(-1.05, 0.62),
-  { geo: rb(0.9, 0.44, 0.44, 0.12), c: m.m, p: [0, 0.75, 0] },
-  { geo: rb(0.14, 0.5, 0.5, 0.05), c: m.l, p: [-0.42, 0.75, 0] },
-  { geo: rb(0.14, 0.5, 0.5, 0.05), c: m.l, p: [0.42, 0.75, 0] },
-];
-export const toolRod = (m: Ramp): Part[] => [
-  { geo: cy(0.075, 0.12, 2.1, 14), c: C.oak, p: [0, 0.05, 0] },
-  { geo: rb(0.22, 0.5, 0.22, 0.09), c: C.walnut, p: [0, -0.8, 0] },
-  { geo: cy(0.26, 0.26, 0.16, 24), c: m.m, p: [0.22, -0.42, 0], r: [0, 0, Math.PI / 2] },
-  { geo: cy(0.13, 0.13, 0.2, 14), c: m.d, p: [0.22, -0.42, 0], r: [0, 0, Math.PI / 2] },
-  ...line(0, 1.1, 0.62, 0.12, 0.025, C.cream),
-  { geo: sp(0.2), c: C.red, p: [0.62, 0.08, 0], s: [1, 0.6, 1] },
-  { geo: sp(0.2), c: C.white, p: [0.62, 0.0, 0], s: [1, 0.6, 1] },
 ];
 // ---- ores and ingots (pose 'stand'; ONE rock, ONE ingot shape, metal = hue; same size class) ----
 export function ore(metal: Ramp, coal = false): Part[] {
@@ -111,15 +72,18 @@ const HEART: readonly [number, number][] = [...arc(-0.36, 0.28, 0.4, -0.75, Math
 // ---- the shape library (natural parts use C, ramp parts use k) ----
 const T = (k: Ramp): Ramp => k;
 const SHAPES: Record<string, Shape> = {
-  pickaxe: { pose: 'face', parts: (k) => toolPickaxe(T(k)) },
-  axe: { pose: 'face', parts: (k) => axeParts(k) },
-  shovel: { pose: 'face', parts: (k) => shovelParts(k) },
+  // the generic pictures (buttons, tabs) are the bright steel ones: iron is too dark on the dark panels
+  pickaxe: { pose: 'face', parts: () => pickParts('steel') },
+  axe: { pose: 'face', parts: () => axeParts('steel') },
+  shovel: { pose: 'face', parts: () => shovelParts('steel') },
   sword: { pose: 'face', parts: (k) => toolSword(k) },
-  hammer: { pose: 'face', parts: (k) => toolHammer(k) },
-  rod: { pose: 'face', parts: (k) => toolRod(k) },
+  hammer: { pose: 'face', parts: (k) => hammerParts(k) },
+  rod: { pose: 'face', parts: () => rodIconParts('copper') },
   // Bouwlijst 67: the tiers, each its own outline (the generic charms above stay for buttons and tabs).
   ...Object.fromEntries((['starter', 'copper', 'iron', 'mithril'] as const).map((t) => [`sword_${t}`, { pose: 'face', parts: () => swordParts(t) } satisfies Shape])),
   ...Object.fromEntries((['starter', 'copper', 'iron', 'steel'] as const).map((t) => [`pickaxe_${t}`, { pose: 'face', parts: () => pickParts(t) } satisfies Shape])),
+  ...Object.fromEntries((['starter', 'copper', 'iron', 'steel'] as const).map((t) => [`axe_${t}`, { pose: 'face', parts: () => axeParts(t) } satisfies Shape])),
+  ...Object.fromEntries((['copper', 'iron', 'steel'] as const).map((t) => [`shovel_${t}`, { pose: 'face', parts: () => shovelParts(t) } satisfies Shape])),
   ...Object.fromEntries((['starter', 'copper', 'mithril'] as const).map((t) => [`rod_${t}`, { pose: 'face', parts: () => rodIconParts(t) } satisfies Shape])),
   bucket: { pose: 'stand', parts: () => bucketParts(false) },
   bucket_full: { pose: 'stand', parts: () => bucketParts(true) },

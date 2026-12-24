@@ -67,12 +67,14 @@ describe('the doll walks', () => {
 describe('a blow or a cast', () => {
   const plays: readonly [Gesture, HeldId, number][] = [
     ['slash1', 'sword', ACTION_MS.slash1], ['slash2', 'sword', ACTION_MS.slash2], ['slash3', 'sword', ACTION_MS.slash3],
-    ['chop', 'pickaxe', ACTION_MS.chop], ['chop', 'axe', ACTION_MS.chop], ['cast', 'rod', CAST_POSE_MS],
+    ['chop', 'pickaxe', ACTION_MS.chop], ['chop', 'axe', ACTION_MS.chop], ['chop', 'pickaxe_steel', ACTION_MS.chop], ['chop', 'axe_steel', ACTION_MS.chop], ['chop', 'shovel_steel', ACTION_MS.chop], ['cast', 'rod', CAST_POSE_MS],
   ];
   for (const [move, tool, ms] of plays) {
     it(`${move} with the ${tool} stays above the floor and out of the head`, () => {
       const c = doll();
-      c.hold(tool);
+      const base = tool.split('_')[0] as HeldId; // the hand holds 'pickaxe', the shape is the tier's
+      c.setToolShapes({ [base]: tool });
+      c.hold(base);
       let t = 1;
       for (let i = 0; i < 60; i++) c.update(DT, (t += DT));
       c.gesture(move, ms);

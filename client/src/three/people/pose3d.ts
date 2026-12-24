@@ -196,10 +196,10 @@ const SWING: Keys = [
   [1, REST2],
 ];
 
-/** O20 TOOL HOLD: ready carry: the fist low at the right side (arm a little out), the handle UP and well forward (24 Dec: steeper
- * and the pickaxe's back prong stood in the big doll head; over the shoulder hid the tool behind it). Also the start
- * and end of every tool strike, so a held press loops without a pop. */
-export const TOOL_HOLD = { armR: [-0.1, 0, 0.42], foreR: [-0.9, 0, 0], handR: [0.05, 0.1, 0.3] } as const satisfies Key;
+/** O20 TOOL HOLD (24 Dec, sheet 'gereedschap'): carried upright and OUT to the right, the head turned half to the front, so you see from the
+ * front and on a phone which tool it is (pointing forward it was one line on the belly). Found by trying poses against the big head for
+ * every tier (dollMoves.test.ts holds it). Also the start and end of every tool strike, so a held press loops without a pop. */
+export const TOOL_HOLD = { armR: [-0.6, 0, 0.64], foreR: [-0.72, 0, 0], handR: [-0.65, 1.18, 1.37] } as const satisfies Key;
 /** FIXLIST S-4 SWORD HOLD: the sword (held3d GRIP, the blade continues the forearm for the slash) hung point-down from the hanging arm
  * and dragged through the floor. Now the fist sits low at the side like the tool hold and the wrist turns the blade UP, forward and a
  * little OUT (blade about (0.29, 0.72, 0.63): a ready guard; straight up it crossed the big doll head); the slash starts and ends here. */
@@ -241,10 +241,10 @@ interface StrikeKeys {
 /** One-hand overhead strike: the tool goes up and out over the shoulder (the body leans back and turns, the free arm forward for balance),
  * comes down hard in front (the body leans into it, the knees give, the free arm swings back), a small recoil, back to the hold. */
 const TOOL_STRIKE: StrikeKeys = {
-  rest: { ...REST2, ...TOOL_HOLD },
+  rest: { ...REST2, ...TOOL_HOLD, arc: 0.67 }, // the way back swings out round the head
   wind: { armR: [-2.45, 0, 0.95], foreR: [-0.35, 0, 0], handR: [0.35, 0, 0], chest: [-0.15, 0.28, 0], head: [-0.02, -0.2, 0], armL: [-0.8, 0, -0.35], foreL: [-0.7, 0, 0], hipZ: -0.02, squash: -0.05, arc: 0.45 },
-  hit: { armR: [-1.02, 0, 0.04], foreR: [-0.05, 0, 0], handR: [0.2, 0, 0], chest: [0.32, -0.22, 0], head: [-0.12, 0.14, 0], armL: [0.6, 0, -0.5], foreL: [-0.35, 0, 0], footL: 0.07, hipZ: -0.02, squash: 0.07 },
-  recoil: { armR: [-1.2, 0, -0.02], foreR: [-0.25, 0, 0], handR: [0.1, 0, 0], chest: [0.22, -0.14, 0], head: [-0.06, 0.08, 0], armL: [0.42, 0, -0.42], foreL: [-0.35, 0, 0], footL: 0.07, hipZ: -0.02, squash: -0.02 },
+  hit: { armR: [-1.08, 0, 0.25], foreR: [-0.05, 0, 0], handR: [0.28, 0, 0], chest: [0.32, -0.22, 0], head: [-0.12, 0.14, 0], armL: [0.6, 0, -0.5], foreL: [-0.35, 0, 0], footL: 0.07, hipZ: -0.02, squash: 0.07, arc: 0.37 },
+  recoil: { armR: [-1.2, 0, 0.33], foreR: [-0.2, 0, 0], handR: [0.36, 0, 0], chest: [0.22, -0.14, 0], head: [-0.06, 0.08, 0], armL: [0.42, 0, -0.42], foreL: [-0.35, 0, 0], footL: 0.07, hipZ: -0.02, squash: -0.02 },
 };
 /** Fist jab with the same timing: cock the fist back, the whole body turns and steps into the blow, a small recoil, back. */
 const FIST_STRIKE: StrikeKeys = {
