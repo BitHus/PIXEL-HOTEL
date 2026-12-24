@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { itemColor } from '../core/itemColor.ts';
 import { C as CHARM, taper, withCharmDetail } from '../fx/charmGeo.ts';
-import { cutBread, cutLoaf, doughHeap, kroketRoll, TONE } from './bakedFood3d.ts';
+import { CRUMB, cutBread, cutLoaf, doughHeap, kroketRoll, TONE } from './bakedFood3d.ts';
 import { cy, glassShell, put, skin, solid, sp, type C } from './carryKit.ts';
 import {
   blob, board, BOARD_Y, boneIn, bowl, chunk, crust, CRUST_Y, curl, dome, fish, fishPicture, flecks, herb, hoop, leaf, lying, openCrust, PIE_Y, pieDish, plate, PLATE_Y, pot, set, SOUP_Y, sunk, veg, type Veg,
@@ -47,7 +47,7 @@ const DISHES: Readonly<Record<string, Dish>> = {
     // breaded, not fried yet: two rolls and one across them
     board(g, TONE.wood, TONE.woodDark);
     for (const [z, y, turn, seed] of [[-0.066, 0.048, 0.06, 1], [0.066, 0.048, -0.05, 2], [0, 0.126, 0.5, 3]] as const)
-      set(kroketRoll(g, 0.215, 0.051, TONE.raw, TONE.rawLit, seed, 7), 0, BOARD_Y + y, z, turn);
+      set(kroketRoll(g, 0.215, 0.051, CRUMB.raw, seed, 8), 0, BOARD_Y + y, z, turn);
   },
   bread: (g) => {
     // a rustic loaf on a board: three deep cuts, pale inside
@@ -67,7 +67,7 @@ const DISHES: Readonly<Record<string, Dish>> = {
     // a fat crisp kroket on a thick slice of bread, a dollop of mustard before it
     plate(g);
     set(cutBread(g, 0.31, 0.235, 0.043), 0, Y, 0.01, 0.15);
-    set(kroketRoll(g, 0.27, 0.0605, TONE.fried, TONE.friedLit), -0.008, Y + 0.043 + 0.056, -0.035, 0.22, 0.02);
+    set(kroketRoll(g, 0.27, 0.0605, CRUMB.fried), -0.008, Y + 0.043 + 0.056, -0.035, 0.22, 0.02);
     skin(g, [[0.041, 0], [0.036, 0.016], [0.018, 0.026], [0.014, 0.036], [0, 0.048]], 8, () => TONE.mustard, true, 0.05).position.set(0.075, Y + 0.042, 0.066);
   },
   potato_stew: (g) => {
