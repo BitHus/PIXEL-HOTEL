@@ -269,7 +269,7 @@ function measure(ref: AnimRef): Measured {
     else know(`eerste zichtbare beweging na ${ms} ms`);
   }
   // The jump of one picture is no swing.
-  const fast = steps.reduce((best, d, i) => (d > steps[best]! && !(shock.d && frames[i + 1]!.t === shock.t) ? i : best), steps[0] === shock.d > 0.4 ? 2 : shock.d ? 1 : 0);
+  const fast = steps.reduce((best, d, i) => (d > steps[best]! && !(shock.d && frames[i + 1]!.t === shock.t) ? i : best), steps[0] === shock.d ? 1 : 0);
   if (!clip.loop && clip.hit !== undefined) {
     const at = frames[fast + 1]!.t * 1000;
     know(`uithaal ${clip.windup!.toFixed(0)} ms, klap op ${clip.hit.toFixed(0)} ms, terug op ${clip.back!.toFixed(0)} ms (regels)`);
