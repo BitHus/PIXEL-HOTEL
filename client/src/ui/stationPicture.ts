@@ -3,9 +3,10 @@
 import type { Cook, MaterialId } from '@pixel-hotel/shared';
 import { itemColor } from '../three/core/itemColor.ts';
 import { BREW_HEAD, BREW_SHELF, BREW_VIEW, BrewDrawing } from '../three/drawn/brewDraw.ts';
-import { FORGE_HEAD, ForgeDrawing } from '../three/drawn/forgeDraw.ts';
+import { FORGE_VIEW, ForgeDrawing } from '../three/drawn/forgeDraw.ts';
 import { headView, panelView } from '../three/drawn/place.ts';
-import { dishLook, drawnWorld } from '../three/drawn/scene.ts';
+import { dishArt } from '../three/drawn/dishDraw.ts';
+import { drawnWorld } from '../three/drawn/scene.ts';
 import { STOVE_VIEW, StoveDrawing } from '../three/drawn/stoveDraw.ts';
 import { el } from './dom.ts';
 
@@ -45,7 +46,7 @@ const leftOf = (w: number): number => Math.max(92, Math.min(150, w - SIDE_PX));
 const stove = (head: boolean) => picture((canvas) => {
   const d = new StoveDrawing(canvas);
   return (k, w, h, now, still) => d.draw(
-    { ...(k.item === null ? { dish: '#000000', bits: [] } : dishLook(k.item as Cook['food'])), mode: modeOf(k), done: k.pct / 100, turn: 0, green: [0, 0], tone: 'plain', cook: drawnWorld.cook(), out: drawnWorld.outside() },
+    { dish: k.item === null ? null : dishArt(k.item as Cook['food']), bare: head, mode: modeOf(k), done: k.pct / 100, turn: 0, green: [0, 0], tone: 'plain', cook: drawnWorld.cook(), out: drawnWorld.outside() },
     head ? headView(STOVE_VIEW, w, h, leftOf(w)) : panelView(STOVE_VIEW, w, h), now, still,
   );
 });
@@ -62,9 +63,15 @@ const barrel = (head: boolean) => picture((canvas) => {
     d.draw({ drink: k.item === null ? '#000000' : itemColor(k.item), mode: modeOf(k), done: k.pct / 100, alone: head, brewer: drawnWorld.cook(), out: drawnWorld.outside() }, at, now, still);
   };
 });
+/** What the smith last made (forgeMade); it stands on the anvil until the panel is left. */
+let made: { url: string; at: number } | null = null;
 const forge = picture((canvas) => {
   const d = new ForgeDrawing(canvas);
-  return (_, w, h, now, still) => d.draw(drawnWorld.cook(), headView(FORGE_HEAD, w, h, leftOf(w)), now, still);
+  return (_, w, h, now, still) => d.draw({ smith: drawnWorld.cook(), made: made?.url ?? null, since: made ? now - made.at : 0 }, panelView(FORGE_VIEW, w, h), now, still);
 });
-export const stationPicture = { stove: stove(false), barrel: barrel(false) };
-export const headPicture = { stove: stove(true), barrel: barrel(true), forge };
+/** The bar or tool that was just made: the smith heats, strikes and shows it. null = waiting again. */
+export function forgeMade(url: string | null): void {
+  made = url === null ? null : { url, at: performance.now() };
+}
+export const stationPicture = { stove: stove(false), barrel: barrel(false), forge };
+export const headPicture = { stove: stove(true), barrel: barrel(true) };

@@ -338,6 +338,11 @@ body.in-mine3d #ui .run-bar.cart-here .run-drawer::after {
 #ui .station-side .cook-batch { display: flex; flex-wrap: nowrap; gap: 5px; margin: 0; padding: 0; background: none; box-shadow: none; }
 #ui .station-side .cook-batch .btn { min-width: 44px; padding-left: 6px; padding-right: 6px; }
 #ui .station-side .cook-batch .cook-qty { flex: 1 1 28px; min-width: 28px; text-align: center; }
+@media (max-width: 340px) {
+  #ui .station-side .cook-batch { gap: 3px; }
+  #ui .station-side .cook-batch .btn { padding-left: 1px; padding-right: 1px; }
+  #ui .station-side .cook-batch .cook-qty { flex: 1 1 22px; min-width: 22px; padding-left: 0; padding-right: 0; }
+}
 #ui .station-side .help-fold > summary.help-q { margin: 0; }
 #ui .station-plate { align-self: flex-start; padding: 6px 14px; border-radius: 6px; background: var(--paper); box-shadow: inset 0 0 0 1px #c99a62, 0 0 0 1px #2a120c, 0 2px 0 #2a120c; color: #3e2731; font-size: 15px; }
 #ui .station-side .again-row { margin: 0; }
@@ -349,6 +354,9 @@ body.in-mine3d #ui .run-bar.cart-here .run-drawer::after {
 #ui .station-work.cook-state.cook-state { display: flex; flex-direction: column; gap: 0; margin: 0 0 6px; padding: 0; border: 0; border-radius: 10px; background: none; box-shadow: 0 0 0 2px #26150c; overflow: hidden; }
 #ui .station-stage { position: relative; height: clamp(200px, 46dvh, 380px); overflow: hidden; }
 #ui .station-view { display: block; width: 100%; height: 100%; }
+#ui .station-forge .station-stage { height: clamp(180px, 31dvh, 260px); }
+#ui .station-forge .station-front { gap: 2px; padding: 8px 12px 10px; }
+#ui .station-forge .station-front > :is(h3, .panel-info) { margin: 0; padding: 0; background: none; box-shadow: none; }
 /* The crops stand on the drawn shelf. */
 #ui .station-crops { position: absolute; left: var(--shelf-x, -400px); top: var(--shelf-y, 0); display: flex; gap: 2px; transform: translateY(-37px); }
 #ui .station-crops img { width: 40px; height: 40px; object-fit: contain; }

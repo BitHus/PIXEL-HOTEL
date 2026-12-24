@@ -6,6 +6,9 @@ import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import { PALETTE } from '@pixel-hotel/shared';
 import skills from '../../../../shared/data/skills.json';
+import { FOOD_TYPES } from '@pixel-hotel/shared';
+import { dishArt, dishPicture } from '../drawn/dishDraw.ts';
+import { wholePixelSize } from '../../ui/sharpIcon.ts';
 import drinks from '../../../../shared/data/drinks.json';
 import { BRANCH_RAMPS, C, METALS, SHAPE_IDS, shapeOf } from './iconCharms3d.ts';
 import { BRANCH_EMBLEM, CLOTHES_ICONS, DRINK_CHARMS, FAVICON_SIZES, FURNITURE_ICONS, KEEPSAKE_CHARMS, LOOT_CHARMS, MATERIAL_CHARMS, NODE_CHARM, TAB_CHARMS, WHERE_BADGES, bakeList } from './iconBakeList.ts';
@@ -110,6 +113,45 @@ describe('DRINK ICONS R9', () => {
       seen.add(png.data.toString('base64'));
     }
     expect(seen.size).toBe(files.length);
+  });
+});
+
+describe('DISH PICTURES 24 DEC', () => {
+  it('every dish has a 64 px and a 32 px picture: hard pixels, Endesga 32, one piece, one dark rim, no two the same; the bake leaves them alone', () => {
+    const outs = new Set(list.map((i) => i.out));
+    for (const [dir, n] of [['dishes', 64], ['icons', 32]] as const) {
+      const seen = new Set<string>();
+      for (const { id } of FOOD_TYPES) {
+        const f = `sprites/${dir}/${id}.png`;
+        expect(outs.has(f), f).toBe(false);
+        const { data, width, height } = PNG.sync.read(fs.readFileSync(path.join(ASSETS, f)));
+        expect([width, height], f).toEqual([n, n]);
+        const at = (x: number, y: number): number => (x < 0 || y < 0 || x >= n || y >= n ? 0 : data[(y * n + x) * 4 + 3]!);
+        const near = (i: number): number[][] => [[(i % n) + 1, Math.floor(i / n)], [(i % n) - 1, Math.floor(i / n)], [i % n, Math.floor(i / n) + 1], [i % n, Math.floor(i / n) - 1]];
+        const full = [...Array(n * n).keys()].filter((i) => data[i * 4 + 3]! > 0);
+        const bad = full.filter((i) => data[i * 4 + 3] !== 255 || !PAL.has(`#${data.subarray(i * 4, i * 4 + 3).toString('hex')}`) || (near(i).some(([x, y]) => !at(x!, y!)) && data[i * 4]! + data[i * 4 + 1]! + data[i * 4 + 2]! > 90));
+        expect(bad, f).toEqual([]);
+        const todo = [full[0]!];
+        const met = new Set(todo);
+        while (todo.length) for (const [x, y] of near(todo.pop()!)) if (at(x!, y!) && !met.has(y! * n + x!)) { met.add(y! * n + x!); todo.push(y! * n + x!); }
+        expect(met.size, `${f} loose specks`).toBe(full.length);
+        seen.add(data.toString('base64'));
+      }
+      expect(seen.size).toBe(FOOD_TYPES.length);
+    }
+  });
+  it('every dish has its own food in the pan and its large picture', () => {
+    for (const { id } of FOOD_TYPES) {
+      expect(dishPicture(id), id).toBeDefined();
+      expect(dishArt(id).main, id).toMatch(/^#[0-9a-f]{6}$/i);
+    }
+  });
+  it('a small icon always has whole screen pixels and is never much smaller than asked', () => {
+    for (const dpr of [1, 1.5, 2, 2.625, 3, 3.5]) for (const want of [20, 22, 28, 32]) {
+      const size = wholePixelSize(want, dpr);
+      expect(((size * dpr) / 32) % 1).toBeCloseTo(0, 6);
+      expect(size).toBeGreaterThanOrEqual(want * 0.85);
+    }
   });
 });
 

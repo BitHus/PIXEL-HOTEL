@@ -15,12 +15,23 @@ const image = (src: string): HTMLImageElement => {
 };
 
 /** The top of the panel while the station waits: the drawn station and, beside it, what you set or start first. */
-export function stationHead(kind: 'stove' | 'barrel' | 'forge', ...parts: HTMLElement[]): HTMLElement {
+export function stationHead(kind: 'stove' | 'barrel', ...parts: HTMLElement[]): HTMLElement {
   const head = el('div', `station-head station-${kind}`);
   const side = el('div', 'station-side');
   side.append(...parts);
   head.append(headPicture[kind]({ item: null, pct: 0, ready: false }), side);
   return head;
+}
+
+/** The smithy at the top of the forge tab: the whole scene, its words on the board under it. */
+export function forgeHead(title: string, text: string): HTMLElement {
+  const box = el('div', 'cook-state station-work station-forge');
+  const stage = el('div', 'station-stage');
+  stage.append(stationPicture.forge({ item: null, pct: 0, ready: false }));
+  const front = el('div', 'station-front');
+  front.append(el('h3', '', title), el('div', 'panel-info', text));
+  box.append(stage, front);
+  return box;
 }
 
 export interface StationWork {

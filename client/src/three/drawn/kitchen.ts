@@ -193,7 +193,7 @@ export function dialFace(g: Pen, x: number, y: number, r: number, k: DialLook): 
   g.fill(ell(x + 3, y + 12, r + 4));
   brass(g, ell(x, y, r), x - r, y - r, r * 2, r * 2, 6);
   const f = r * 0.83;
-  ink(g, ell(x, y, f), '#f3f0e9', 4);
+  ink(g, ell(x, y, f), '#ffffff', 4);
   const band = (a: number, b: number, tone: string, w: number): void => {
     g.strokeStyle = tone;
     g.lineWidth = w;
@@ -202,7 +202,7 @@ export function dialFace(g: Pen, x: number, y: number, r: number, k: DialLook): 
     g.arc(x, y, f * 0.76, rad(a), rad(b));
     g.stroke();
   };
-  band(k.from, k.to, '#c9c3b9', f * 0.24);
+  band(k.from, k.to, '#c6c8cd', f * 0.24);
   band(k.green[0], k.green[1], '#2b6a2c', f * 0.3);
   band(k.green[0] + 2, k.green[1] - 2, k.tone === 'good' ? '#6fe04c' : '#4fb83c', f * 0.22);
   g.strokeStyle = '#6a5f58';

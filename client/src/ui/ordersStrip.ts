@@ -230,12 +230,12 @@ export function createOrdersStrip(
             h.onChip(c.guestId);
           });
           s = { button, img, bar, badge, verb, item: c.item, state: c.state };
-          setSmallIcon(img, materialIconUrl(c.item));
+          setSmallIcon(img, materialIconUrl(c.item), 32);
           shown.set(c.guestId, s);
         }
         if (s.item !== c.item) {
           s.item = c.item;
-          setSmallIcon(s.img, materialIconUrl(c.item));
+          setSmallIcon(s.img, materialIconUrl(c.item), 32);
         }
         // Keep the DOM in chip order (least patience first) without rebuilding the buttons.
         // (Leaving cards stay in the row while they fold; they do not count.)
@@ -285,7 +285,7 @@ export function createOrdersStrip(
           const img = el('img', 'orders-mug');
           img.alt = '';
           img.draggable = false;
-          setSmallIcon(img, materialIconUrl(item));
+          img.src = materialIconUrl(item);
           img.dataset.item = item;
           if (trayPerfect?.[i] === true) img.classList.add('perfect');
           if (i >= before && !reduced()) img.classList.add('landed');

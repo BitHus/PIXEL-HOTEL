@@ -66,7 +66,8 @@ import { clothingIconUrl, furnitureIconUrl, gearIconUrl, materialIconUrl, potion
 import { panelShell, priceTag, tabBar } from './panelShell.ts';
 import { pixelIcon, type IconName } from './pixelIcons.ts';
 import { stylePreviewUrl } from '../render/stylePaint.ts';
-import { stationHead } from './stationWork.ts';
+import { forgeMade } from './stationPicture.ts';
+import { forgeHead } from './stationWork.ts';
 import { createWorkshopBench } from './workshopBench.ts';
 import type { BenchSlot, BenchTryResult } from '@pixel-hotel/shared';
 
@@ -214,6 +215,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     ? createWorkshopBench({ tryBench: benchTry, recipeRow: (r, p) => recipeRow(r, p), recipeIcon: recipeIconUrl, recipeName, redraw: () => draw() })
     : null;
   const setTab = (next: WorkshopTab, fromCopper = false): void => {
+    if (next !== tab) forgeMade(null);
     tab = next;
     lanternFirst = fromCopper;
     said = null;
@@ -309,6 +311,13 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     return row;
   };
 
+  /** What was pressed at the forge: once it is really there, the smith in the picture makes it (look only, nothing waits for it). */
+  let pressed: { url: string; there: (p: Player) => boolean } | null = null;
+  const atForge = (url: string, count: (p: Player) => number, go: () => void) => (): void => {
+    const before = player ? count(player) : 0;
+    pressed = { url, there: (p) => count(p) > before };
+    go();
+  };
   const smeltRow = (bar: BarId, p: Player): HTMLElement => {
     const r = FORGE.smelting.find((x) => x.bar === bar)!;
     const row = el('div', 'catalog-row smelt-row');
@@ -321,12 +330,12 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     const info = el('div', 'catalog-info');
     const bars = p.materials[r.bar] ?? 0;
     info.append(el('div', 'catalog-name', bars > 0 ? `${getMaterialType(r.bar).name} (${bars})` : getMaterialType(r.bar).name), needs);
-    const b = textButton('Smelt', () => hooks.smelt(r.bar));
+    const b = textButton('Smelt', atForge(materialIconUrl(r.bar), (q) => q.materials[r.bar] ?? 0, () => hooks.smelt(r.bar)));
     b.disabled = have < FORGE.orePerBar || p.wallet.gems < r.fee;
     const most = maxSmelts(p.materials, p.wallet.gems, bar);
     const btns = el('div', 'make-btns');
     btns.append(b);
-    if (most > 1) btns.append(textButton(`Max (${most})`, () => hooks.smelt(r.bar, most), 'make-max'));
+    if (most > 1) btns.append(textButton(`Max (${most})`, atForge(materialIconUrl(r.bar), (q) => q.materials[r.bar] ?? 0, () => hooks.smelt(r.bar, most)), 'make-max'));
     row.append(iconSlot(img(materialIconUrl(r.ore))), el('i', 'smelt-arrow'), iconSlot(img(materialIconUrl(r.bar))), info, btns);
     return row;
   };
@@ -367,7 +376,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       }
       t.append(iconSlot(img(gearIconUrl(g.id))), info);
       if (state === 'next') {
-        const b = textButton(isBasicTool(g.id) ? 'Take' : 'Forge', () => hooks.forge(g), 'forge-go');
+        const b = textButton(isBasicTool(g.id) ? 'Take' : 'Forge', atForge(gearIconUrl(g.id), (q) => q.gear.length, () => hooks.forge(g)), 'forge-go');
         b.disabled = !canFor(g, p);
         t.append(b);
       }
@@ -419,7 +428,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     }
     info.append(needs);
     t.append(iconSlot(img(clothingIconUrl(g.id))), info);
-    const b = textButton('Make', () => hooks.mineGear?.(g), 'forge-go');
+    const b = textButton('Make', atForge(clothingIconUrl(g.id), (q) => q.wardrobe[g.id] ?? 0, () => hooks.mineGear?.(g)), 'forge-go');
     b.disabled = !ready;
     t.append(b);
     return t;
@@ -457,9 +466,13 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       list.append(el('div', 'panel-info', 'Health potions go with you into the dungeon and the mine. Swords and armor are made at the Forge tab.'));
       for (const g of GEAR_TYPES) list.append(gearRow(g, p));
     } else {
+      if (pressed?.there(p)) {
+        forgeMade(pressed.url);
+        pressed = null;
+      }
       const grid = el('div', 'forge-grid');
       const smelting = el('div', 'forge-smelt');
-      smelting.append(stationHead('forge', el('h3', '', 'Smelting'), el('div', 'panel-info', `${FORGE.orePerBar} ore and a small fee make 1 bar.`)));
+      smelting.append(forgeHead('Smelting', `${FORGE.orePerBar} ore and a small fee make 1 bar.`));
       for (const r of FORGE.smelting) {
         smelting.append(smeltRow(r.bar, p));
         if (bench && r.bar === 'copper_bar' && (p.materials.copper_bar ?? 0) > 0) {

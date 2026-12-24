@@ -1,16 +1,19 @@
 // THE STOVE, close by (24 Dec, sheet v3-kok): red bricks with the fire in their mouth, an iron slab, the pan with two handles, and the meter in the
 // masonry itself: a round dial. Used twice: in the stove's panel while a batch cooks (the dial = how far it is), and while you stir the pan
 // (tavern/stir3d.ts: the dial = how far the spoon went round, let go in the green). LOOK ONLY: every rule and time comes from outside.
-import { dice, ell, ink, inside, mix, ramp, rbox, rivet, shape, sheet, Still, type Pen } from './ink.ts';
+import { ell, ink, inside, mix, ramp, rbox, rivet, shape, sheet, Still, type Pen } from './ink.ts';
 import type { Place } from './place.ts';
 import { FAIR, type Outside } from './sky.ts';
+import { dishPicture, food, isWet, type DishArt } from './dishDraw.ts';
 import { fist, workDoll, type Worker } from './doll.ts';
+import { pixelPic } from './pixelPic.ts';
 import { bricks, dialFace, fire, hearth, jar, pane, shelf, steam, wall } from './kitchen.ts';
 
 export interface StoveLook {
-  /** The dish and what is in it (colours). */
-  dish: string;
-  bits: readonly string[];
+  /** What is made (dishDraw.ts); null = nothing. */
+  dish: DishArt | null;
+  /** The head of the panel: buttons stand where the shelf is. */
+  bare?: boolean;
   /** 'idle' = an empty pan, 'work' = cooking, 'ready' = to collect, 'stir' = the hand is on the spoon. */
   mode: 'idle' | 'work' | 'ready' | 'stir';
   /** Cooking: how far, 0..1. */
@@ -27,9 +30,10 @@ export const STOVE_VIEW = { mid: 512, wide: 860, top: 96, foot: 1090 } as const;
 
 const PAN = { x: 540, y: 440, rx: 214, ry: 46 };
 
-function room(g: Pen, top: number, bottom: number, out: Outside): void {
+function room(g: Pen, top: number, bottom: number, out: Outside, bare = false): void {
   wall(g, top, bottom);
   pane(g, 74, 96, 170, 236, out);
+  if (bare) return;
   shelf(g, 640, 250, 330, 7);
   jar(g, 706, 250, 84, 100, '#9a5a44');
   jar(g, 800, 250, 70, 76, '#d9d1c2');
@@ -79,34 +83,23 @@ function pan(g: Pen, k: StoveLook, t: number, spoon: number): void {
   const pot = ell(x, y + 3, rx - 17, ry - 12);
   ink(g, pot, '#2c2a2d', 0);
   inside(g, pot, () => {
-    if (k.mode === 'idle') return;
-    // The dish: its own colour, the crops in it, and a lighter track behind the spoon.
-    const sy = y + 10;
-    ink(g, ell(x, sy, rx - 22, ry - 14), ramp(g, 0, y - 30, 0, y + 46, [[0, mix(k.dish, '#ffffff', 0.16)], [1, mix(k.dish, '#3a1a0c', 0.22)]]), 0);
-    if (k.mode === 'stir') {
-      g.strokeStyle = mix(k.dish, '#ffffff', 0.42);
-      g.lineWidth = 9;
-      g.lineCap = 'round';
-      g.beginPath();
-      g.ellipse(x, sy, rx * 0.58, ry * 0.46, 0, spoon - 2.4, spoon - 0.25);
-      g.stroke();
-    }
-    const r = dice(9);
-    const slow = k.mode === 'stir' ? spoon * 0.72 : Math.sin(t * 0.6) * 0.12;
-    for (let i = 0; i < 13; i++) {
-      const [a, d, tone] = [r() * 6.28 + slow, 0.24 + r() * 0.62, k.bits[i % Math.max(1, k.bits.length)] ?? k.dish];
-      const bx = x + Math.cos(a) * (rx - 44) * d;
-      const by = sy + Math.sin(a) * (ry - 17) * d + (t ? Math.sin(t * 3 + i) * 1.6 : 0);
-      ink(g, rbox(bx - 17, by - 10, 34, 20, 9), ramp(g, 0, by - 10, 0, by + 10, [[0, mix(tone, '#ffffff', 0.46)], [1, mix(tone, '#ffffff', 0.08)]]), 3.5, mix(tone, '#2a1208', 0.6));
-    }
-    // It simmers.
-    if (t) for (let i = 0; i < 6; i++) {
-      const v = (t * 0.9 + i * 0.29) % 1;
-      const a = i * 2.3 + Math.floor(t * 0.9 + i * 0.29) * 1.7;
-      ink(g, ell(x + Math.cos(a) * (rx - 60) * 0.8, sy + Math.sin(a) * (ry - 20) * 0.8, 9 * v, 6 * v), null, 2.5, `rgba(255,255,255,${(0.7 * (1 - v)).toFixed(2)})`);
-    }
+    // A little fat for what does not swim.
+    if (k.dish && !isWet(k.dish)) ink(g, ell(x, y + 10, rx - 26, ry - 17), ramp(g, 0, y - 20, 0, y + 40, [[0, '#4a4242'], [1, '#6e5a46']]), 0);
   });
   ink(g, pot, null, 5);
+  if (!k.dish || k.mode === 'idle') return;
+  // Solid food may stand over the far rim; the near rim covers its foot.
+  g.save();
+  g.clip(new Path2D(`M${x - rx - 40} ${y + 3} V${y - 240} H${x + rx + 40} V${y + 3} H${x + rx - 19} A${rx - 19} ${ry - 14} 0 0 1 ${x - rx + 19} ${y + 3} Z`));
+  g.translate(x, y + 8);
+  food(g, k.dish, rx - 23, ry - 15, t, isWet(k.dish) ? (k.mode === 'stir' ? spoon * 0.72 : Math.sin(t * 0.6) * 0.12) : 0);
+  if (t) for (let i = 0; i < 6; i++) {
+    // It simmers, or spits in the fat.
+    const v = (t * 0.9 + i * 0.29) % 1;
+    const a = i * 2.3 + Math.floor(t * 0.9 + i * 0.29) * 1.7;
+    ink(g, ell(Math.cos(a) * (rx - 60) * 0.86, Math.sin(a) * (ry - 20) * 0.86, 9 * v, 6 * v), null, 2.5, `rgba(255,255,255,${(0.7 * (1 - v)).toFixed(2)})`);
+  }
+  g.restore();
 }
 
 export class StoveDrawing {
@@ -128,24 +121,27 @@ export class StoveDrawing {
     g.translate(-at.ux, -at.uy);
     const where = `${at.k}|${at.ux}|${at.uy}`;
     const out = k.out ?? FAIR;
-    this.back.lay(g, `${where}|${out.hours}${out.snow}`, (p) => room(p, at.uy - 10, at.uy + at.h / at.k, out));
+    this.back.lay(g, `${where}|${out.hours}${out.snow}${k.bare ? 1 : 0}`, (p) => room(p, at.uy - 10, at.uy + at.h / at.k, out, k.bare));
     const stir = k.mode === 'stir';
     const want = stir ? k.turn : -120 + 240 * Math.max(0, Math.min(1, k.done));
     this.hand = still || stir ? want : this.hand + (want - this.hand) * Math.min(1, dt * 6);
     this.hot += ((k.mode === 'idle' ? 0.12 : k.mode === 'ready' ? 0.35 : stir ? 1.15 : 1) - this.hot) * Math.min(1, dt * 4);
-    // The spoon goes round with the hand; at rest it leans in the pan.
+    // The spoon goes round with the hand; at rest it leans in the pan; beside a finished dish the cook holds it up.
     const a = stir ? (k.turn / 360) * Math.PI * 2 * 1.25 + 2.4 : 2.4 + (t ? Math.sin(t * 0.6) * 0.12 : 0);
-    const dip: [number, number] = [PAN.x + Math.cos(a) * PAN.rx * 0.56, PAN.y + 8 + Math.sin(a) * PAN.ry * 0.46];
-    const grip: [number, number] = [dip[0] * 0.62 + 392 * 0.38 - 6, dip[1] - 128];
+    const up = k.mode === 'ready';
+    const dip: [number, number] = up ? [392, 262] : [PAN.x + Math.cos(a) * PAN.rx * 0.56, PAN.y + 8 + Math.sin(a) * PAN.ry * 0.46];
+    const grip: [number, number] = up ? [368, 396] : [dip[0] * 0.62 + 392 * 0.38 - 6, dip[1] - 128];
     workDoll(g, k.cook, k.mode === 'ready' || k.tone === 'good' ? 'glad' : k.tone === 'over' ? 'startled' : 'busy', t, grip);
     this.front.lay(g, where, masonry);
     fire(g, 512, 1070, 236, this.hot, t);
-    pan(g, k, t, a);
+    const served = k.mode === 'ready' ? k.dish : null;
+    if (served) pixelPic(g, dishPicture(served.id)!, PAN.x + 20, 596, 430);
+    else pan(g, k, t, a);
     // The spoon stands in the dish, the fist round its top.
     const s = new Path2D(`M${dip[0]} ${dip[1]} L${grip[0] + (grip[0] - dip[0]) * 0.16} ${grip[1] + (grip[1] - dip[1]) * 0.16}`);
     ink(g, s, null, 25);
     ink(g, s, null, 15, '#b58a66');
-    if (k.mode !== 'idle') ink(g, ell(dip[0], dip[1] + 3, 27, 8), null, 4, 'rgba(255,255,255,.55)');
+    if (k.mode !== 'idle' && !served) ink(g, ell(dip[0], dip[1] + 3, 27, 8), null, 4, 'rgba(255,255,255,.55)');
     fist(g, k.cook, grip[0], grip[1]);
     if (k.mode !== 'idle') steam(g, PAN.x + 40, PAN.y - 26, 230, k.mode === 'ready' ? 0.55 : stir ? 1 : 0.8, t);
     const ready = k.mode === 'ready';

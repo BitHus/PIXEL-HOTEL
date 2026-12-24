@@ -161,7 +161,7 @@ export class WorldMarks3d {
       } else if (m.look === 'order') {
         const img = r.inner.querySelector('img')!;
         const src = m.icon ? materialIconUrl(m.icon as MaterialId) : '';
-        setSmallIcon(img, src);
+        setSmallIcon(img, src, 22);
         if (pat !== null) r.inner.querySelector('.wm-pat-arc')!.setAttribute('stroke-dasharray', `${((pat / 100) * PC).toFixed(2)} ${PC.toFixed(2)}`);
       }
     }
