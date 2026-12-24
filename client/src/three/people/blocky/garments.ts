@@ -98,8 +98,24 @@ export function longSleeves(f: F, paint: Paint | ((i: number, j: number, s: 'L' 
   }
 }
 /** The doll's bare arm under a short sleeve: its own two skin blocks. */
-export function skinArms(f: F, skin: PaletteName): void {
+export function skinArms(f: F, skin: PaletteName, sides: readonly ('L' | 'R')[] = SIDES): void {
   const P = f.P;
+  if (P.soft) {
+    // DOLL D: one tube from a round shoulder over the elbow, a little fuller again at the wrist (the mitten sits in it)
+    const a = P.armW / 2 - 0.006;
+    const wr = -(P.upper + P.fore);
+    for (const s of sides) {
+      const sx = sideOf(s);
+      f.bare(() => shell(f, `arm${s}`, [
+        { y: 0.05, rx: a * 0.4, rz: a * 0.5, x: -sx * 0.02 },
+        { y: 0.026, rx: a * 0.92, rz: a, x: -sx * 0.006 },
+        { y: -P.upper * 0.6, rx: a, rz: a + 0.004, w: 0.1 },
+        { y: -P.upper - 0.045, rx: a + 0.001, rz: a + 0.005, w: 0.85 },
+        { y: wr + 0.012, rx: a + 0.004, rz: a + 0.008, w: 1 },
+      ], skin, { cols: 8, turn: 0.5, bone2: `fore${s}` }));
+    }
+    return;
+  }
   for (const s of SIDES) {
     f.bare(() => f.span(`arm${s}`, P.armW - 0.012, -P.upper - 0.02, -0.02, P.armW - 0.006, skin, 0, 0, { r: 0.034, flat: true }));
     f.bare(() => f.span(`fore${s}`, P.armW - 0.016, -P.fore + 0.005, 0.02, P.armW - 0.01, skin, 0, 0, { r: 0.034, flat: true }));
@@ -241,6 +257,21 @@ export function legs(f: F, paint: Paint | ((i: number, j: number, s: 'L' | 'R') 
 /** The doll's bare legs (its own skin blocks). */
 export function skinLegs(f: F, thigh: PaletteName, shin: PaletteName = thigh, grow = -0.03): void {
   const w = f.P.legW + grow;
+  if (f.P.soft) {
+    // DOLL D: one tube from the hip over the knee into the boot
+    const a = w / 2;
+    const T = thighLen(f);
+    const low = -(f.P.hipY - 0.02) + 0.05;
+    for (const s of SIDES) {
+      f.bare(() => shell(f, `thigh${s}`, [
+        { y: 0.035, rx: a, rz: a + 0.008 },
+        { y: -T * 0.6, rx: a, rz: a + 0.006, w: 0.12 },
+        { y: -T - 0.04, rx: a - 0.002, rz: a + 0.002, w: 0.88 },
+        { y: low, rx: a - 0.006, rz: a, w: 1 },
+      ], thigh, { cols: 8, turn: 0.5, bone2: `shin${s}` }));
+    }
+    return;
+  }
   for (const s of SIDES) {
     f.bare(() => f.span(`thigh${s}`, w, -thighLen(f) - 0.025, 0.035, w + 0.012, thigh, 0, 0, { r: 0.045, flat: true }));
     f.bare(() => f.span(`shin${s}`, w - 0.012, -shinLen(f) + 0.045, 0.025, w, shin, 0, 0, { r: 0.042, flat: true }));
@@ -267,6 +298,8 @@ export interface BootOpts {
   toeC?: PaletteName;
   /** How high the toe is. */
   high?: number;
+  /** A full round toe (one ring more) instead of a flat instep. */
+  round?: boolean;
 }
 /** A round-toed boot in one shell: sole, foot, instep, shaft (and a cuff). Built from the top down. */
 export function boots(f: F, c: PaletteName, o: BootOpts = {}, sides: readonly ('L' | 'R')[] = SIDES): Ring[] {
@@ -288,7 +321,8 @@ export function boots(f: F, c: PaletteName, o: BootOpts = {}, sides: readonly ('
       ? [{ y: top + 0.004, rx: a + co * 0.6, rz: a + 0.004 + co * 0.6 }, { y: top - cu, rx: a + co, rz: a + 0.004 + co, sh: 0.9 }, { y: top - cu, rx: a, rz: a + 0.004, sh: 0.6 }]
       : [{ y: top, rx: a + 0.003, rz: a + 0.005 }]),
     { y: Math.min(top - 0.02, y + sh + hi + 0.012), rx: a, rz: a + 0.006, z: 0.004, sh: o.cuff ? 0.8 : 1 },
-    { y: y + sh + hi * 0.62, rx: a + 0.006, rz: lf - 0.012, z: zf - 0.004 },
+    ...(o.round ? [{ y: y + sh + hi * 0.86, rx: a + 0.002, rz: lf - 0.034, z: zf - 0.018 }] : []),
+    { y: y + sh + hi * (o.round ? 0.55 : 0.62), rx: a + 0.006, rz: lf - (o.round ? 0.004 : 0.012), z: zf - 0.004 },
     { y: y + sh, rx: a + 0.006, rz: lf, z: zf, sh: 0.82 },
     { y: y + sh, rx: a + 0.006 + rim, rz: lf + rim, z: zf },
     { y, rx: a + 0.006 + rim, rz: lf - 0.002 + rim, z: zf, sh: 0.8 },

@@ -8,7 +8,7 @@ import { ramp4, type Look, type Ramp4 } from '../look3d.ts';
 import type { BlockyBuilder } from './builder.ts';
 import { blade, bow, button, feather, inside, patch, raised, ringAt, ringPoint, sew, shell, type Paint, type Ring } from './clothKit.ts';
 import { addDrapeBands } from './drape.ts';
-import { belt, body, bodyRings, boots, buttons, cape, capeCz, floorY, hood, laces, longSleeves, mantle, shortSleeves, SIDES, sideOf, skirt, tie, vNeck } from './garments.ts';
+import { belt, body, bodyRings, boots, buttons, cape, capeCz, floorY, hood, laces, longSleeves, mantle, shortSleeves, SIDES, skinArms, sideOf, skirt, tie, vNeck } from './garments.ts';
 import { emberGeo, glintGeo } from './rarityFx.ts';
 import * as THREE from 'three';
 
@@ -19,8 +19,12 @@ type F = BlockyBuilder;
 type Part = (f: F, L: Look) => void;
 const PI = Math.PI;
 
-/** Round-toed boots with a dark sole (look.shoes). */
+/** Round-toed boots with a dark sole (look.shoes); doll D has real boots: a taller shaft with a rolled cuff and a full round toe. */
 export function buildShoes(f: F, L: Look): void {
+  if (f.P.soft) {
+    boots(f, L.shoes[1], { sole: L.shoes[3], shaft: 0.165, cuff: L.shoes[1], cuffOut: 0.02, cuffH: 0.045, wide: 0.004, toe: 0.012, high: 0.082, soleH: 0.024, round: true });
+    return;
+  }
   boots(f, L.shoes[1], { sole: L.shoes[3] });
 }
 
@@ -141,7 +145,8 @@ export const TOPS: Record<string, Part> = {
         { y: low, rx: a + 0.03, rz: a + 0.034, sh: 0.92 },
         { y: low, rx: a - 0.006, rz: a - 0.004, sh: 0.5 },
       ];
-      f.bare(() => f.span(`fore${s}`, f.P.armW - 0.016, -f.P.fore + 0.005, 0.02, f.P.armW - 0.01, L.skin[1], 0, 0, { r: 0.034, flat: true }));
+      if (f.P.soft) skinArms(f, L.skin[1], [s]);
+      else f.bare(() => f.span(`fore${s}`, f.P.armW - 0.016, -f.P.fore + 0.005, 0.02, f.P.armW - 0.01, L.skin[1], 0, 0, { r: 0.034, flat: true }));
       shell(f, `arm${s}`, q, (_i, j) => (j < 1 ? T[1] : j % 2 ? T[1] : pale), { cols: 8, turn: 0.5 });
     }
   },
@@ -545,7 +550,7 @@ function shoulderCap(f: F, s: 'L' | 'R', domes: readonly (readonly [number, numb
   const sx = sideOf(s);
   for (const [k, [rad, y, c]] of domes.entries()) {
     const last = k === domes.length - 1;
-    const x = sx * (rad - 0.13);
+    const x = sx * (rad - (f.P.soft ? 0.112 : 0.13));
     const r: Ring[] = [
       ...(last ? [{ y: y + rad * 0.52, rx: 0.02, rz: 0.02, x: x - sx * rad * 0.2, e: 0.9 }] : []),
       { y: y + rad * 0.34, rx: rad * 0.68, rz: rad * 0.72, x: x - sx * rad * 0.08, e: 0.85, sh: last ? 1 : 0.8 },
@@ -555,7 +560,7 @@ function shoulderCap(f: F, s: 'L' | 'R', domes: readonly (readonly [number, numb
     ];
     const n = r.length - 1;
     const only = domes.length > 2 && k === 1;
-    shell(f, `arm${s}`, r, (_i, j) => (j === n - 2 && !only ? [rim, rimKind] : j === n - 1 ? 'outline' : kind ? [c, kind] : c), { cols: 8, turn: 0.5, o: { rz: -sx * 0.3 } });
+    shell(f, `arm${s}`, r, (_i, j) => (j === n - 2 && !only ? [rim, rimKind] : j === n - 1 ? 'outline' : kind ? [c, kind] : c), { cols: 8, turn: 0.5, o: { rz: -sx * (f.P.soft ? 0.5 : 0.3) } });
   }
 }
 /** Leaves hanging in a ring from height y, tip down, lying on the cloth and lifting off it at the tip. */

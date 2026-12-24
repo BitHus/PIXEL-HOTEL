@@ -17,9 +17,9 @@ export const TOWN_HATS: readonly string[] = ['straw_hat', 'wool_cap', 'feather_c
 export const TOWN_WINTER_HATS: readonly string[] = ['wool_cap', 'woodsman_cap', 'feather_cap', 'wool_cap', 'peddler_hat', 'woodsman_cap', 'tavern_keeper_hat', 'plumed_beret'];
 const BARE = new Set(['flower_crown', 'circlet', 'hood_coif']);
 
-/** A seller's look: the role's own, never bare-headed. */
+/** A seller's look: the role's own, never bare-headed, in the lighter town cut. */
 export function sellerLook(role: string): Look {
-  const look = roleLook(role);
+  const look: Look = { ...roleLook(role), town: true };
   if (look.hat && !BARE.has(look.hat)) return look;
   const hatDye = SELLER_HAT_DYES[role];
   return { ...look, hat: SELLER_HATS[role] ?? 'wool_cap', ...(hatDye ? { hatDye } : {}) };
@@ -31,5 +31,5 @@ export function townLook3d(look: AvatarLook, seed: number, winter = false, other
   const out = dressGuest(look, winter, 1);
   const hats = winter ? TOWN_WINTER_HATS : TOWN_HATS;
   if (!out.hat || BARE.has(out.hat)) out.hat = hats[Math.abs(Math.floor(seed)) % hats.length]!;
-  return dyed(out, look, others);
+  return { ...dyed(out, look, others), town: true };
 }

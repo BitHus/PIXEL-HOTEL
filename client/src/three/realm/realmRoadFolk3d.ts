@@ -240,7 +240,7 @@ export class RealmRoadFolk3d {
       const at = { x: f.x * U, y: f.z * U };
       let c = this.chars.get(f.key);
       if (!c) {
-        c = new Character(f.look, at, ROAD_FULL_SPEED, f.seed);
+        c = new Character({ ...f.look, town: true }, at, ROAD_FULL_SPEED, f.seed);
         // Contact shadow only (a shadow-map pass per figure would cost its triangles again).
         c.root.traverse((o) => void (o.castShadow = false));
         c.root.rotation.y = f.yaw;

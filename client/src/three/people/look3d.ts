@@ -36,6 +36,9 @@ export interface Look {
   /** A waist apron over the clothes (the waiter), unless an outer piece is worn. */
   apron?: boolean;
   held?: HeldId;
+  /** DOLL 24 DEC, NPCs only: a doll of the town (many on screen, seen small): its clothes are cut a little coarser (blocky/figure.ts
+   *  TOWN_LEAN). Same shapes, colours and patterns; the player, other players and tavern guests never have it. */
+  town?: boolean;
 }
 
 /** Light-to-deep fallbacks for names that ramps.json has no row for (still Endesga 32 only). */
@@ -95,5 +98,5 @@ export function fixedColors(id: string, fallback: [PaletteName, PaletteName]): [
 
 /** A stable cache key of a look (identical looks share one baked geometry). */
 export function lookKey(l: Look): string {
-  return [l.skin.join('.'), l.hair.join('.'), l.hairStyle, l.top, l.topColor.join('.'), l.bottoms, l.legsColor.join('.'), l.shoes.join('.'), l.hat ?? '', l.outer ?? '', l.apron ? 'A' : '', l.back ?? '', l.hand ?? '', l.face ?? '', l.shoesStyle ?? '', l.setColor ?? '', l.hatDye?.join('.') ?? '', l.outerDye?.join('.') ?? ''].join('|');
+  return [l.skin.join('.'), l.hair.join('.'), l.hairStyle, l.top, l.topColor.join('.'), l.bottoms, l.legsColor.join('.'), l.shoes.join('.'), l.hat ?? '', l.outer ?? '', l.apron ? 'A' : '', l.back ?? '', l.hand ?? '', l.face ?? '', l.shoesStyle ?? '', l.setColor ?? '', l.hatDye?.join('.') ?? '', l.outerDye?.join('.') ?? '', l.town ? 'T' : ''].join('|');
 }

@@ -2,7 +2,7 @@ import type { Bone } from 'three';
 import type { Pose } from '../pose3d.ts';
 import { BLOCKY } from './proportions.ts';
 
-/** Doll A sits with bent knees and flat soles. Keep all footwear at its original size.
+/** The doll (A, and D since 24 Dec) sits with bent knees and flat soles. Keep all footwear at its original size.
  * Turn pointed toes away from the table. Cross the long curled slippers with one sole in front of the other. */
 export function seatLegs(rot: Pose['rot'], seated: boolean, style: string | undefined, k: number,
   thighL: Bone, thighR: Bone): void {
@@ -18,8 +18,8 @@ export function seatLegs(rot: Pose['rot'], seated: boolean, style: string | unde
     rot.shinL.y = -toe;
   }
   const z = long ? 0.012 : 0.035;
-  thighL.position.z = blend(thighL.position.z, seated ? (curl ? 0.17 : z) : 0, k);
-  thighR.position.z = blend(thighR.position.z, seated ? (curl ? -0.08 : z) : 0, k);
+  thighL.position.z = blend(thighL.position.z, seated ? (curl ? 0.172 : z) : 0, k);
+  thighR.position.z = blend(thighR.position.z, seated ? (curl ? -0.082 : z) : 0, k);
   thighR.position.x = blend(thighR.position.x, seated && curl ? 0.18 : BLOCKY.legX, k);
   thighL.position.x = -thighR.position.x;
 }
