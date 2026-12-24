@@ -1,3 +1,4 @@
+24 Dec 2026 (not live yet): every picture in the bag and shop is crisp pixel art now, in one style and one size.
 24 Dec 2026 (not live yet): no more logos or marks on things; coins, bars, banners, signs and furniture are plain.
 24 Dec 2026 (not live yet): the cellar has big casks, taller than you, and a malting floor, a foaming vat and a wine press in the middle; its light is softer and clearer. Rod, pick, tool and smoking racks, the boat cupboard and the curio shelf are rebuilt.
 24 Dec 2026 (not live yet): the tavern racks, cupboards and till are rebuilt: shaped shelves, a dresser with plates, a bottle rack and a counter till with a bell and scales.
