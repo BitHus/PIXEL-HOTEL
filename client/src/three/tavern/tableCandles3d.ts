@@ -1,5 +1,5 @@
-// MIDWINTER LIGHTS: a small candle on every tavern table while the season is on (looks only, no rules, no save). A pine centrepiece
-// with three candles at the table's centre; the middle one burns, the side ones are lit by serving (feastCandles3d.ts). The flame is an emissive bead: NO point light is added, so the indoor
+// MIDWINTER LIGHTS: a small candle on every tavern table while the season is on (looks only, no rules, no save). Three candles
+// at the table's centre; the middle one burns, the side ones are lit by serving (feastCandles3d.ts). The flame is an emissive bead: NO point light is added, so the indoor
 // light rig (core/stage.ts) is untouched. Rebuilt only when the tables move; hidden outside the tavern and when the season is off.
 import * as THREE from 'three';
 import { footprintRect, type FurnitureItem } from '@pixel-hotel/shared';
@@ -18,7 +18,7 @@ export const SIDE_OUT = 0.24;
 /** The foot of a side candle's flame above the table top. */
 export const SIDE_FLAME_Y = 0.24;
 
-/** The centrepiece, long side along local z: a pine garland with berries, a tall candle in a brass cup (it burns) and two short ones beside it. */
+/** The centrepiece, long side along local z: a tall candle in a brass cup (it burns) and two short ones beside it. */
 function candle(): THREE.Group {
   const g = new THREE.Group();
   const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number): THREE.Mesh => {
@@ -35,17 +35,6 @@ function candle(): THREE.Group {
     add(new THREE.CylinderGeometry(0.048, 0.056, 0.16, 8), mat('cream'), 0, 0.125, s * SIDE_OUT);
     add(new THREE.CylinderGeometry(0.009, 0.009, 0.035, 4), mat('ink'), 0, 0.22, s * SIDE_OUT);
   }
-  // Pine tufts between and round the candles: flat, crossing leaves, darker below.
-  const leaf = new THREE.SphereGeometry(0.08, 6, 4);
-  for (const [x, z, turn, tone] of [
-    [0.07, 0.12, 0.5, 'green'], [-0.07, 0.12, -0.5, 'forest'], [0.07, -0.12, -0.5, 'forest'], [-0.07, -0.12, 0.5, 'green'],
-    [0.06, 0.31, 0.8, 'forest'], [-0.06, 0.31, -0.8, 'green'], [0.06, -0.31, -0.8, 'green'], [-0.06, -0.31, 0.8, 'forest'],
-  ] as const) {
-    const m = add(leaf, mat(tone), x, 0.035, z);
-    m.scale.set(0.6, 0.5, 1.2);
-    m.rotation.y = turn;
-  }
-  for (const [x, z] of [[0.105, 0.05], [-0.105, -0.06], [0.09, -0.2], [-0.095, 0.19]] as const) add(new THREE.SphereGeometry(0.032, 6, 4), mat('crimson'), x, 0.08, z);
   mergeStatic(g, { house: true }); // DRAW1 22 Dec: six calls a candle -> one
   return g;
 }

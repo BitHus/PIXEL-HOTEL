@@ -1,7 +1,7 @@
 // MIDWINTER IN THE TOWN PARK (ROADMAP R21-PW-7 / MW13-3, 23 Dec): the lakeside under snow while the season look runs (the same check as the
 // woodland's road: woods/woodsSeason.ts woodsDress; ?season=midwinter shows it any day). Everything here is a look: no rule, no save, nothing
 // blocks a walk or a cast. What it does: snow lies on every top face (shader on the pieces that are there already: 0 extra draw calls), an
-// ice shelf along the shore (the pond itself stays open for fishing), a crimson bow on the gate, a dressed pine
+// ice shelf along the shore (the pond itself stays open for fishing), a dressed pine
 // behind the pond with a golden fish on top, a snowman by the hedge, falling snow. COST: +6 draw calls, about 6k triangles (parkWinter.test.ts).
 import * as THREE from 'three';
 import { SQUARE_FESTIVALS, type PaletteName } from '@pixel-hotel/shared';
@@ -10,7 +10,6 @@ import { mergeStatic } from '../room/mergeStatic.ts';
 import { snowmanGeometry } from '../square/snow3d.ts';
 import { SNOW_CAP_GLSL, woodsDress } from '../woods/woodsSeason.ts';
 import { hash2, instanced, placeAt } from './outdoorKit.ts';
-import type { ParkPlan } from './parkPlan.ts';
 
 /** The park's snow: white leaning to the sky's blue, because the town's sun is warm and turned plain white into sand. */
 const SNOW = new THREE.Color(hex('white')).lerp(new THREE.Color('#9cc4ff'), 0.42);
@@ -173,34 +172,17 @@ export interface ParkWinter {
   update(t: number, calm: boolean): void;
 }
 
-/** The winter pieces of the park (`plan` = where the gate, hedges and lamps stand). Call before cutForCatch. */
-export function buildParkWinter(parent: THREE.Object3D, plan: ParkPlan): ParkWinter {
+/** The winter pieces of the park. */
+export function buildParkWinter(parent: THREE.Object3D): ParkWinter {
   const group = new THREE.Group();
   group.name = 'park-winter';
-  const solid = new THREE.Group();
   const tree = new THREE.Group();
   const fish = new THREE.Group();
   const l: Lights = { at: [], tone: [] };
-  const g = plan.gate;
-  // A crimson bow under the gate's lantern chain.
-  for (const s of [-1, 1]) {
-    box(solid, 0.22, 0.15, 0.07, 'crimson', g.x + s * 0.13, 2.24, g.z + 0.3, 0.02).rotation.z = s * 0.35;
-    box(solid, 0.07, 0.26, 0.05, 'crimson', g.x + s * 0.06, 2.0, g.z + 0.3, 0).rotation.z = s * 0.25;
-  }
-  // Holly berries along the south hedges, where the summer flowers stood.
-  const berries: THREE.Matrix4[] = [];
-  plan.flowers.forEach((f, i) => {
-    if (hash2(i, 5, 71) < 0.45) return;
-    const z = plan.hedges[0]!.z0 - 0.2 + hash2(i, 6, 71) * 0.4;
-    for (const [dx, dy] of [[0, 0], [0.07, 0.02], [0.03, 0.07]] as const) berries.push(placeAt(f.x + dx, 0.4 + dy, z > plan.hedges[0]!.z0 ? plan.hedges[0]!.z0 + 0.26 : plan.hedges[0]!.z0 - 0.26, 0.045));
-  });
   pine(tree, l, fish);
-  group.add(solid, tree, fish);
-  mergeStatic(solid, { lite: true });
+  group.add(tree, fish);
   mergeStatic(tree, { lite: true }); // its own batch: it brings its own snow
   mergeStatic(fish, { palette: true });
-  snowCover(solid, 0.4);
-  const berryMesh = instanced(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: hex('crimson'), roughness: 0.5 }), berries, undefined, false);
   const glow = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const bulbs = instanced(new THREE.OctahedronGeometry(1, 1), glow, l.at, l.tone, false);
   bulbs.name = 'park-bulbs';
@@ -210,7 +192,7 @@ export function buildParkWinter(parent: THREE.Object3D, plan: ParkPlan): ParkWin
   man.rotation.y = Math.PI * 0.85; // looks over the hedge into the park
   man.castShadow = true;
   man.receiveShadow = true;
-  group.add(berryMesh, bulbs, man);
+  group.add(bulbs, man);
   group.traverse((o) => (o.raycast = () => {}));
   parent.add(group);
   return {
