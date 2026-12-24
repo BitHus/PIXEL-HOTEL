@@ -48,4 +48,10 @@ for (const [out, bySize] of Object.entries(icons)) {
   }
   n++;
 }
+// Tools and clothes are shipped as real pixels (24 Dec): turn what was just written into pixel pictures again.
+if (live) {
+  const pixel = new Set(fs.readFileSync('art-src/ui-icons/gear-24dec/ids.txt', 'utf8').split(/\s+/));
+  const redo = Object.keys(icons).map((o) => /^sprites\/icons\/(\w+)\.png$/.exec(o)?.[1]).filter((i) => i && pixel.has(i));
+  if (redo.length) execFileSync('python', ['art-src/ui-icons/gear-24dec/build.py', ...redo]);
+}
 console.log(`${n} icons baked${live ? ' and shipped' : ''} -> ${DIR}`);

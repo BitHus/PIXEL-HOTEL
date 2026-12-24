@@ -46,7 +46,7 @@ const HEARTH_POOL_R = 2.6;
 const HEARTH_WAKE_S = 1.4;
 const LOW = 0.12;
 /** The floor pools' candle light and how much of their old strength the pale floor takes (24 Dec). */
-const CANDLE_POOL = new THREE.Color('#ff9f4a');
+const CANDLE_POOL = new THREE.Color('#e89c62'); // 24 Dec: a step softer, the walls read orange on a wide screen
 const POOL_K = 0.9;
 /** The kitchen tiles' look before TAVERN LOOK 13 DEC (shown under ?shell=0). */
 const OLD_KITCHEN_TILES: StyleLook = { pattern: 'tiles', colors: ['slate', 'steel', 'dusk'] };

@@ -324,13 +324,23 @@ const MELON: Paint = (c, n) => {
   const seg = Math.floor(((Math.atan2(c.z, c.x) + Math.PI) / (Math.PI * 2)) * 10);
   return seg % 2 === 0 ? 'lime' : 'gold';
 };
-const HONEY = tone('butter', 'gold', 'orange', 0.45);
-function honeyKnuckles(p: SoftPart): void {
-  // one gnarled root: knuckles that overlap into each other, long along the chain, plus a knob on top
-  p.add(blob(0.1, 0.065, 0.075, 6, 4, { x: -0.11, y: 0.045, z: 0.03, yaw: 0.35 }), HONEY);
-  p.add(blob(0.1, 0.085, 0.09, 6, 4, { x: 0, y: 0.07, z: -0.01 }), HONEY);
-  p.add(blob(0.085, 0.055, 0.065, 6, 4, { x: 0.11, y: 0.045, z: 0.04, yaw: -0.45 }), HONEY);
-  p.add(blob(0.045, 0.05, 0.045, 5, 3, { x: 0.03, y: 0.14, z: 0.01 }), HONEY);
+/** Honey root, as on its icon: a BUNCH of three tapering golden-tan roots from one crown, hair rootlets, a lacy frond top. */
+const HONEY = tone('sand', 'tan', 'clay', 0.3);
+function honeyRoots(p: SoftPart, y: number): void {
+  p.add(blob(0.085, 0.045, 0.075, 6, 3, { y: y - 0.005 }), HONEY);
+  // [crown end] -> [elbow] -> [tip], fanned so every side shows at least two roots
+  for (const [yaw, out, r] of [[0.3, 0.17, 0.056], [2.4, 0.15, 0.05], [4.4, 0.13, 0.046]] as const) {
+    const c = Math.cos(yaw);
+    const z = Math.sin(yaw);
+    const mid = [c * out * 0.65, y * 0.5, z * out * 0.65];
+    const tip = [c * out * 1.15, 0.006, z * out * 1.15];
+    p.add(stick([c * 0.03, y, z * 0.03], mid, r, r * 0.68, 6), HONEY);
+    p.add(stick(mid, tip, r * 0.68, 0.005, 6), HONEY);
+    p.add(stick(mid, [mid[0]! - z * 0.07, mid[1]! - 0.045, mid[2]! + c * 0.07], 0.007, 0.002, 3), 'clay');
+  }
+}
+function honeyTop(p: SoftPart, n: number, len: number, y: number): void {
+  carrotTop(p, n, len, 5, y, 0.085, 1.2);
 }
 const BROWN_CAP: Paint = (c, n) => (n.y > 0.55 ? (speckle(c, 0.25) ? 'cream' : 'oak') : 'walnut');
 
@@ -405,23 +415,41 @@ function plumTree(p: SoftPart, s: number): void {
   leaves(p, 0, 0.25 * s, 0, 0.2 * s, 0.16 * s, 6, 1, true);
   leaves(p, 0.03 * s, 0.35 * s, -0.02 * s, 0.13 * s, 0.11 * s, 6, 2);
 }
-/** Emberroot: dark leaves with red tips, a knobbly crimson root and EMBER cracks that glow (the ripe plant's second mesh). */
-const L_EMBER: LeafTones = { light: ['forest', 'red'], dark: ['pine', 'crimson'], at: 0.45 };
-const EMBER_ROOT: Paint = (_c, n) => (n.y > 0.5 ? 'red' : n.y < -0.3 ? 'plum' : 'crimson');
-const EMBER_GLOW: Paint = (_c, n) => (n.y > 0.3 ? 'butter' : 'orange');
-function emberKnuckles(p: SoftPart, embers: SoftPart): void {
-  // a gnarled root of three knuckles in a chain and a tapering, curling tail (a root, not a fruit)
-  p.add(blob(0.075, 0.06, 0.06, 6, 3, { x: -0.1, y: 0.045, z: 0.02, yaw: 0.4 }), EMBER_ROOT);
-  p.add(blob(0.085, 0.07, 0.07, 6, 4, { x: 0, y: 0.06, z: 0 }), EMBER_ROOT);
-  p.add(blob(0.065, 0.05, 0.055, 6, 3, { x: 0.095, y: 0.04, z: -0.01, yaw: -0.5 }), EMBER_ROOT);
-  p.add(place(new THREE.ConeGeometry(0.035, 0.14, 5), { x: 0.19, y: 0.03, z: -0.02, roll: Math.PI / 2 + 0.35 }), tone('crimson', 'crimson', 'plum'));
-  // the ember cracks: bright spindles set into the knuckles' tops
-  for (const [x, y, z, r, k] of [[-0.1, 0.1, 0.02, 0.5, 1], [0, 0.125, 0, -0.4, 1.4], [0.095, 0.085, -0.01, 0.9, 1], [-0.05, 0.09, 0.055, 0.2, 0.8], [0.05, 0.1, -0.05, 1.3, 0.8]] as const) {
-    embers.add(star(0.04 * k, 0.024 * k, { x, y, z, yaw: r }), EMBER_GLOW);
+/** Emberroot, as on its icon: one big round wine-red root with a curling tail and rootlets, ORANGE ember cracks over it (the ripe
+ *  plant's second mesh, a soft glow), broad dark leaves on red stalks. */
+const L_EMBER: LeafTones = { light: ['crimson', 'forest'], dark: ['crimson', 'pine'], at: 0.3 };
+const EMBER_ROOT: Paint = (_c, n) => (n.y > 0.5 ? 'crimson' : n.y < -0.3 ? 'outline' : 'walnut');
+const EMBER_GLOW: Paint = 'orange';
+function emberBulb(p: SoftPart, embers: SoftPart): void {
+  const R = 0.125;
+  const H = 0.11;
+  const Y = 0.135;
+  p.add(blob(R, H, R, 8, 4, { y: Y }), EMBER_ROOT);
+  p.add(stick([0, 0.05, 0], [0.05, 0.012, 0.02], 0.04, 0.016, 5), 'walnut');
+  p.add(stick([0.05, 0.012, 0.02], [0.15, 0.012, 0.0], 0.016, 0.003, 4), 'crimson');
+  for (const [a, y] of [[2.2, 0.09], [4.6, 0.085]] as const) {
+    p.add(stick([Math.cos(a) * 0.09, y, Math.sin(a) * 0.09], [Math.cos(a) * 0.18, y - 0.06, Math.sin(a) * 0.18], 0.008, 0.002, 3), 'crimson');
+  }
+  // the cracks: three forked zigzags lying ON the skin, one for each third of the way round (yaw, height -1..1)
+  const on = (a: number, t: number): number[] => {
+    const k = Math.sqrt(1 - t * t) * 1.02;
+    return [Math.cos(a) * R * k, Y + t * H * 1.02, Math.sin(a) * R * k];
+  };
+  for (const a of [0.5, 2.6, 4.7]) {
+    for (const [from, to] of [[[0, 0.75], [0.35, 0.2]], [[0.35, 0.2], [0.05, -0.35]], [[0.35, 0.2], [0.85, -0.05]]] as const) {
+      embers.add(stick(on(a + from[0], from[1]), on(a + to[0], to[1]), 0.01, 0.008, 3), EMBER_GLOW);
+    }
   }
 }
-function emberLeaves(p: SoftPart, n: number, len: number, y: number, tilt = 0.35): void {
-  for (let i = 0; i < n; i++) addLeaf(p, 0.06 * (len / 0.24), len, { y, tilt: tilt + (i % 2) * 0.25, yaw: around(i, n, 0.2) }, L_EMBER, { mid: 0.35, curl: -0.35, fold: 0.4 });
+function emberLeaves(p: SoftPart, n: number, len: number, y: number, tilt = 0.45): void {
+  for (let i = 0; i < n; i++) {
+    const yaw = around(i, n, 0.2);
+    const lean = tilt + (i % 2) * 0.25;
+    const dir = new THREE.Vector3(0, 1, 0).applyAxisAngle(new THREE.Vector3(1, 0, 0), lean).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+    const end = dir.multiplyScalar(len * 0.3).add(new THREE.Vector3(0, y, 0));
+    p.add(stick([0, y, 0], [end.x, end.y, end.z], 0.015, 0.011, 3), 'crimson');
+    addLeaf(p, 0.1 * (len / 0.24), len * 0.85, { x: end.x, y: end.y, z: end.z, tilt: lean + 0.1, yaw }, L_EMBER, { mid: 0.55, curl: 0.7, fold: 0.3 });
+  }
 }
 
 const ART: Record<CropModelId, CropArt> = {
@@ -596,26 +624,14 @@ const ART: Record<CropModelId, CropArt> = {
   },
   honey_root: {
     sprout: (p) => sproutDicot(p),
-    small: (p) => {
-      for (let i = 0; i < 3; i++) {
-        const a = around(i, 3, 0.5);
-        const top = [Math.cos(a) * 0.06, 0.18 + (i % 2) * 0.04, Math.sin(a) * 0.06];
-        p.add(stick([0, 0, 0], top, 0.012, 0.009, 3), 'green');
-        addLeaf(p, 0.075, 0.12, { x: top[0], y: top[1], z: top[2], tilt: 0.9, yaw: a + Math.PI / 2 }, L_FRESH, { mid: 0.3, curl: 0.6 });
-      }
-    },
+    small: (p) => honeyTop(p, 3, 0.27, 0.01),
     full: (p) => {
-      honeyKnuckles(p);
-      for (const [a, h] of [[0.9, 0.34], [3.6, 0.3]] as const) {
-        const top = [Math.cos(a) * 0.08, h, Math.sin(a) * 0.08];
-        p.add(stick([0, 0.12, 0], top, 0.013, 0.009, 3), 'green');
-        addLeaf(p, 0.095, 0.15, { x: top[0], y: top[1], z: top[2], tilt: 0.9, yaw: a + Math.PI / 2 }, L_FRESH, { mid: 0.3, curl: 0.6 });
-      }
+      honeyRoots(p, 0.19);
+      honeyTop(p, 4, 0.24, 0.19);
     },
     produce: (p) => {
-      honeyKnuckles(p);
-      p.add(stick([0.03, 0.17, 0.01], [0.06, 0.25, 0.0], 0.012, 0.009, 3), 'green');
-      addLeaf(p, 0.07, 0.11, { x: 0.06, y: 0.25, z: 0, tilt: 0.9, yaw: 1.2 }, L_FRESH, { mid: 0.3, curl: 0.6 });
+      honeyRoots(p, 0.26);
+      honeyTop(p, 3, 0.17, 0.26);
     },
   },
   brown_cap: {
@@ -736,14 +752,14 @@ const ART: Record<CropModelId, CropArt> = {
   },
   emberroot: {
     sprout: (p) => sproutDicot(p, 'crimson'),
-    small: (p) => emberLeaves(p, 4, 0.18, 0, 0.85),
+    small: (p) => emberLeaves(p, 4, 0.19, 0, 0.75),
     full: (p, glow) => {
-      emberKnuckles(p, glow);
-      emberLeaves(p, 5, 0.26, 0.1);
+      emberBulb(p, glow);
+      emberLeaves(p, 4, 0.22, 0.23);
     },
     produce: (p) => {
-      emberKnuckles(p, p);
-      emberLeaves(p, 2, 0.12, 0.1);
+      emberBulb(p, p);
+      emberLeaves(p, 3, 0.18, 0.23);
     },
   },
 };
@@ -756,7 +772,7 @@ function glowcaps(p: SoftPart, caps: SoftPart): void {
 }
 
 /** The ripe crops with a glowing second mesh, and its glow tint + strength. */
-export const GLOWING: Readonly<Record<string, readonly [PaletteName, number]>> = { 'glowcap:full': ['plum', 0.8], 'emberroot:full': ['orange', 1.1] };
+export const GLOWING: Readonly<Record<string, readonly [PaletteName, number]>> = { 'glowcap:full': ['plum', 0.8], 'emberroot:full': ['orange', 0.7] };
 
 /** The crop a seed grows, when it is one of the 19 modelled crops (splice seeds that grow a crop look like it too). */
 export function cropOfSeedModel(seed: string): CropModelId | null {
