@@ -61,7 +61,7 @@
   width: 68px; height: 68px; max-width: none; flex: none; padding: 0; box-sizing: border-box; object-fit: contain;
   background: none; box-shadow: none; border-radius: 0; filter: drop-shadow(0 2px 1px rgba(32, 18, 17, 0.6));
 }
-#ui .stall-panel .shelf-good[data-kind='style'] .shop-card-icon { width: 58px; height: 58px; margin: 6px 0 4px; object-fit: cover; border-radius: 4px; box-shadow: 0 0 0 2px #181425; }
+#ui .stall-panel .shelf-good[data-kind='style'] .shop-card-icon { width: 64px; height: 64px; image-rendering: pixelated; margin: 2px 0; object-fit: cover; border-radius: 4px; box-shadow: 0 0 0 2px #181425; }
 /* A half full row: the plank runs on to the end. */
 #ui .stall-panel .shelf-good:last-child::after {
   content: ''; position: absolute; left: 100%; top: var(--plank); width: 600px; height: 22px; pointer-events: none;

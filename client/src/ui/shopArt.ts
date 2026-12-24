@@ -1,6 +1,6 @@
-// SHOP ART (artist, 2 Dec): the illustrated pack covers (64 x 80) and the catalog tab banners (144 x 48), PixelLab + Endesga 32,
+// SHOP ART (artist, 2 Dec): the pack covers and hub tiles (24 Dec: pix_*.png, 32 px like every bag picture, art-src/ui-icons/pixel-24dec/shop.py) and the catalog tab banners (144 x 48), PixelLab + Endesga 32,
 // sources in art-src/shop/raw. Rendering only: a missing picture returns null and the old icon stays (fallback).
-const URLS = import.meta.glob('../assets/ui/shop/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const URLS = import.meta.glob('../assets/ui/shop/{pix,banner}_*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 
 function art(name: string): string | null {
   return URLS[`../assets/ui/shop/${name}.png`] ?? null;
@@ -8,12 +8,12 @@ function art(name: string): string | null {
 
 /** The cover of a pack (shared/data/packs.json id), or null. */
 export function packCoverUrl(packId: string): string | null {
-  return art(`pack_${packId}`);
+  return art(`pix_pack_${packId}`);
 }
 
 /** F10: the baked cover of a catalog hub tile (shopHub.json tile id: furniture, styles, blocks, seeds, hats, first_buys), or null. */
 export function hubCoverUrl(tileId: string): string | null {
-  return art(`hub_${tileId}`);
+  return art(`pix_hub_${tileId}`);
 }
 
 /** The banner over a catalog tab (CatalogTab id), or null. */

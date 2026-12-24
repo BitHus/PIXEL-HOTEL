@@ -1,5 +1,7 @@
 /* B0: baked 96 px icons (data-hires, ui/smoothIcons.ts) are shown smooth; the rest of the UI keeps its crisp pixel look. */
 #ui img[data-hires] { image-rendering: auto !important; }
+/* The floor and wall swatches are 64 px pixel tiles, not baked renders: crisp wherever they are bought (24 Dec). */
+#ui .shop-card[data-kind='style'] img[data-hires], #ui img.hub-pic-swatch[data-hires], #ui .confirm-panel.buy-sheet .confirm-icon img[data-hires] { image-rendering: pixelated !important; }
 
 /* B0: ONE set of rank colours (silver / gold / rainbow, shared RANK_COLORS): a legendary slot wears a slow rainbow ring (colour = rank, never alone: the pip stays). */
 #ui .slot.rank-legendary::before {
