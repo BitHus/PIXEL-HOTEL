@@ -203,7 +203,7 @@ function rodParts(a: Add, tier: RodTier): void {
   const all: ToolPart[] = [
     {
       geo: bar(pole, ngon(6), undefined, false, {
-        hollow: 'first', crease: 1.2,
+        hollow: k.tip ? true : 'first', crease: 1.2, // the jewel closes the top
         trace: (i, k) => { const [y0, y1] = [px(pole[k]![1] / ROD_LEN), px(pole[k + 1]![1] / ROD_LEN)]; return [[i * 22, y0, -1, 0], [i * 22 + 22, y0, -1, 0], [i * 22 + 22, y1, -1, 0], [i * 22, y1, -1, 0]]; },
       }).rotateY(Math.PI / 2),
       c: k.pole,

@@ -35,8 +35,10 @@ class Tris {
     const p = this.pos;
     if (close) {
       let vol = 0;
+      // seen from its own middle: a body with an end left open far from the origin would come out inside out
+      const mid = [0, 1, 2].map((k) => p.reduce((m, v, i) => (i % 3 === k ? m + v : m), 0) / (p.length / 3));
       for (let i = 0; i < p.length; i += 9) {
-        const [ax, ay, az, bx, by, bz, cx, cy, cz] = p.slice(i, i + 9) as [number, number, number, number, number, number, number, number, number];
+        const [ax, ay, az, bx, by, bz, cx, cy, cz] = p.slice(i, i + 9).map((v, k) => v - mid[k % 3]!) as [number, number, number, number, number, number, number, number, number];
         vol += ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx);
       }
       if (vol < 0) {

@@ -290,11 +290,11 @@ export function rodGripParts(k: RodLook, w: number): ToolPart[] {
   const sec = ngon(k.tip ? 6 : 7);
   return [
     // three leather bands, an iron collar over the reel's seat, a bevelled butt
-    put(col([[0.03, w * 1.5], [0.092, w * 1.55], [0.102, w * 1.32], [0.112, w * 1.55], [0.168, w * 1.55], [0.178, w * 1.32], [0.188, w * 1.55], [0.246, w * 1.5], [0.255, w * 0.9]], sec, {
+    put(col([[0.03, w * 1.5], [0.092, w * 1.55], [0.102, w * 1.32], [0.112, w * 1.55], [0.168, w * 1.55], [0.178, w * 1.32], [0.188, w * 1.55], [0.246, w * 1.5], [0.255, w * 0.7]], sec, {
       hollow: true, crease: ROUND, along: [[0.95, 1.1], [1, 0.45], [0.45, 1], [0.95, 1.1], [1, 0.45], [0.45, 1], [0.95, 1.12], [1.2, 0.9]],
     }), k.wrap),
-    put(col([[0.302, w * 1.35], [0.352, w * 1.3], [0.358, w * 0.9]], sec, { hollow: true, crease: ROUND, along: [[0.95, 1.15], [1.3, 1.2]] }), k.band),
-    put(col([[-0.05, w * 1.15], [-0.03, w * 1.6], [0.02, w * 1.6], [0.032, w * 1.4]], cutSq(0.58), { along: [[0.62, 0.75], [0.95, 1.05], [1.4, 1.2]], across: CORNER, hollow: 'last' }), k.tip ? C.silver : IRON),
+    put(col([[0.302, w * 1.35], [0.352, w * 1.3], [0.358, w * 0.5]], sec, { hollow: 'last', crease: ROUND, along: [[0.95, 1.15], [1.3, 1.2]] }), k.band),
+    put(col([[-0.05, w * 1.15], [-0.03, w * 1.6], [0.02, w * 1.6], [0.032, w * 1.4]], cutSq(0.58), { along: [[0.62, 0.75], [0.95, 1.05], [1.4, 1.2]], across: CORNER }), k.tip ? C.silver : IRON),
   ];
 }
 
