@@ -4,14 +4,15 @@
 // piles. Draws only: positions and states come from the run (shared/ rules).
 import * as THREE from 'three';
 import { CRYPT_EYES_PX, DUNGEON_BLOCK, ENEMY_MISS_RANGE, foeMoveKind, LEAP_AIR_MS, isNewMobKind, isRangedKind, popHeight, windupProgressOf, type DungeonRun, type Enemy, type Rank } from '@pixel-hotel/shared';
-import { disposeGeometry, disposeOwn } from '../core/disposeTree.ts';
+import { disposeOwn } from '../core/disposeTree.ts';
 import { FLY_IN_S, flyCurve, followK, magnetLift } from '../fx/gemLook.ts';
 import { GemField, type GemSpot } from '../fx/gems3d.ts';
 import { createMob, type Mob } from '../mobs/createMob.ts';
 import { BLOCKY_MOBS, livePose, mobKindOf, type DyingMob } from '../mobs/wire.ts';
 import { bossLookOf } from './bossLook.ts';
 import { canSee } from './cryptLayout.ts';
-import { buildDrop, buildEnemy, buildNameTag } from './cryptModels.ts';
+import { buildEnemy, buildNameTag } from './cryptModels.ts';
+import { dropModel } from '../fx/dropShapes.ts';
 import { buildFoeBar, notchStep, type FoeBar } from './foeBar3d.ts';
 import { foeAsleep } from './fightCam.ts';
 import { elderLabelText } from './cryptDepthText.ts';
@@ -143,10 +144,7 @@ export class CryptMobs3d {
   clear(): void {
     this.eyes.count = 0;
     for (const v of this.mobs.values()) this.group.remove(v.root);
-    for (const v of this.drops.values()) {
-      disposeGeometry(v.root);
-      this.group.remove(v.root);
-    }
+    for (const v of this.drops.values()) disposeOwn(v.root);
     this.gemField.clear();
     this.openRing.clear();
     for (const p of this.poofs) disposeOwn(p.mesh);
@@ -439,7 +437,7 @@ export class CryptMobs3d {
       here.add(d.id);
       let v = this.drops.get(d.id);
       if (!v) {
-        v = { root: buildDrop(d.item, d.rank), x: d.x / U, z: d.y / U, fly: -1, born: t, rank: d.rank };
+        v = { root: dropModel(d.item, d.rank), x: d.x / U, z: d.y / U, fly: -1, born: t, rank: d.rank };
         this.drops.set(d.id, v);
         this.group.add(v.root);
         this.onPop?.(v.x, v.z, d.rank);
@@ -449,20 +447,19 @@ export class CryptMobs3d {
       const bob = d.state === 'rest' ? Math.sin(t * 3 + d.id) * 0.04 : 0;
       const arc = d.state === 'magnet' ? magnetLift(distPx(d.x, d.y)) : 0;
       const pop = lootPop(t - v.born, v.rank, LOOT_FROM_H, reduced);
-      v.root.position.set(v.x, 0.14 + popHeight(d) / U + pop.lift + bob + arc, v.z);
+      v.root.position.set(v.x, popHeight(d) / U + pop.lift + bob + arc, v.z);
       v.root.scale.setScalar(pop.scale);
-      v.root.rotation.y = t * 2 + d.id;
+      v.root.getObjectByName('chunk')!.rotation.y = t * 2 + d.id;
     }
     for (const [id, v] of this.drops) {
       if (here.has(id)) continue;
       if (v.fly < 0) v.fly = 0;
       v.fly += dtS / FLY_IN_S;
       const c = flyCurve(v.fly);
-      v.root.position.set(v.x + (avatar.x - v.x) * c.p, 0.14 + (0.7 - 0.14) * c.p + c.lift, v.z + (avatar.z - v.z) * c.p);
+      v.root.position.set(v.x + (avatar.x - v.x) * c.p, 0.7 * c.p + c.lift, v.z + (avatar.z - v.z) * c.p);
       v.root.scale.setScalar(Math.max(0.01, c.scale));
       if (v.fly >= 1) {
-        disposeGeometry(v.root);
-        this.group.remove(v.root);
+        disposeOwn(v.root);
         this.drops.delete(id);
       }
     }

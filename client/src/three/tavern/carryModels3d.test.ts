@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { DRINK_TYPES, FOOD_TYPES, TIER_DRINK_TYPES, type MaterialId } from '@pixel-hotel/shared';
 import { DRINK_CHARMS } from '../fx/iconBakeList.ts';
-import { carryFootprint, carryModel, dishShape, drinkVessel, fillTray, setCarryEmpty, TRAY_DECK_HALF, trayLayout, trayScale, triangles, waiterTray } from './carryModels3d.ts';
+import { buildDish } from './dishModels3d.ts';
+import { carryFootprint, carryModel, drinkVessel, fillTray, setCarryEmpty, TRAY_DECK_HALF, trayLayout, trayScale, triangles, waiterTray } from './carryModels3d.ts';
 
 const isDrink = (id: MaterialId): boolean => [...DRINK_TYPES, ...TIER_DRINK_TYPES].some((t) => t.id === id);
 const ids = [...DRINK_TYPES, ...TIER_DRINK_TYPES, ...FOOD_TYPES].map((t) => t.id as MaterialId);
@@ -30,7 +31,7 @@ describe('carryModels3d', () => {
     }
   });
 
-  it('picks the vessel by family and the dish shape by kind', () => {
+  it('picks the vessel by family', () => {
     expect(drinkVessel('root_ale' as MaterialId)).toBe('glass');
     expect(drinkVessel('root_ale_reserve' as MaterialId)).toBe('glass');
     expect(drinkVessel('moonmilk_porter' as MaterialId)).toBe('glass');
@@ -38,11 +39,30 @@ describe('carryModels3d', () => {
     expect(drinkVessel('nettle_wine' as MaterialId)).toBe('goblet');
     expect(drinkVessel('sweetmead_aged' as MaterialId)).toBe('goblet');
     expect(drinkVessel('glowcap_tonic' as MaterialId)).toBe('flask');
-    expect(dishShape('potato_stew' as MaterialId)).toBe('bowl');
-    expect(dishShape('pumpkin_pie' as MaterialId)).toBe('pie');
-    expect(dishShape('cap_skewers' as MaterialId)).toBe('skewer');
-    expect(dishShape('grilled_perch' as MaterialId)).toBe('fish');
-    expect(dishShape('roasted_turnip' as MaterialId)).toBe('roast');
+  });
+
+  it('every dish has its own model (no shared shape in another colour), stands on the table and stays about a plate wide', () => {
+    const seen = new Map<string, string>();
+    for (const { id } of FOOD_TYPES) {
+      const g = new THREE.Group();
+      expect(buildDish(g, id), `${id} has no line in dishModels3d.ts`).toBe(true);
+      g.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(g, true);
+      expect(Math.abs(box.min.y), id).toBeLessThan(0.002);
+      expect(box.max.x - box.min.x, id).toBeLessThanOrEqual(0.44);
+      expect(box.max.z - box.min.z, id).toBeLessThanOrEqual(0.42);
+      // shape and paint: every part's place, size and colour
+      const look: string[] = [];
+      g.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        const b = new THREE.Box3().setFromObject(m, true);
+        look.push([...b.min.toArray(), ...b.max.toArray()].map((v) => v.toFixed(3)).join() + (m.material as THREE.MeshStandardMaterial).color.getHexString());
+      });
+      const key = look.join('|');
+      expect(seen.get(key), id).toBeUndefined();
+      seen.set(key, id);
+    }
   });
 
   it('an empty leftover hides the contents and keeps the vessel', () => {
@@ -50,7 +70,7 @@ describe('carryModels3d', () => {
     setCarryEmpty(g, true);
     const shown = g.children.filter((c) => c.visible);
     expect(shown.length).toBeGreaterThan(0);
-    expect(shown.every((c) => !c.userData.contents)).toBe(true);
+    g.traverseVisible((c) => expect(c.userData.contents ?? false).toBe(false));
     setCarryEmpty(g, false);
     expect(g.children.every((c) => c.visible)).toBe(true);
   });

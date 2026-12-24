@@ -2,7 +2,7 @@
 // Cool and dark stone, bone and iron; warm only where fire burns. Frame: centred on the block, floor y = 0, 1 unit = 32 px.
 // Fire spots are returned (fires), never built as meshes here: the world adds its own flickering flames and the light pool.
 import * as THREE from 'three';
-import { PALETTE, RANK_COLORS, type EnemyKind, type PaletteName, type Rank } from '@pixel-hotel/shared';
+import { PALETTE, type EnemyKind, type PaletteName } from '@pixel-hotel/shared';
 import { bean, capsule, heightShade, SoftPart, softMat } from '../models/softBake.ts';
 import { mat, matLook } from '../kit.ts';
 import { mergeStatic } from '../room/mergeStatic.ts';
@@ -513,20 +513,10 @@ export function buildChest(kind: 'wooden' | 'golden'): THREE.Group {
   return g;
 }
 
-/** A small loot thing on the ground: a coin, a gem, or a cube in the rank's colour. */
-export function buildDrop(item: string, rank: Rank): THREE.Group {
+/** A coin that jumps out of an opened chest. What lies on the floor is a drop shape, the same as in the mine (fx/dropShapes.ts dropModel). */
+export function buildCoin(): THREE.Group {
   const g = new THREE.Group();
-  if (item === 'gold') {
-    const c = cy(g, 0.11, 0.11, 0.04, mat('gold', 0.25), 0, 0, 0, 12);
-    c.rotation.x = Math.PI / 2;
-  } else if (item === 'gem') {
-    const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.11), mat('cyan', 0.6));
-    g.add(m);
-  } else {
-    const col = new THREE.Color(PALETTE[RANK_COLORS[rank]] ?? '#ffffff');
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.18), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: rank === 'common' ? 0.15 : 0.6, roughness: 0.6 }));
-    g.add(m);
-  }
+  cy(g, 0.11, 0.11, 0.04, mat('gold', 0.25), 0, 0, 0, 12).rotation.x = Math.PI / 2;
   return g;
 }
 
