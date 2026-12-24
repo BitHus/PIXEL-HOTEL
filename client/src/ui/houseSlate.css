@@ -60,7 +60,7 @@
 }
 #ui .slate-more { font-size: 13px; }
 /* The empty places: one chalk line each, the whole line is the button. */
-#ui .slate-empty { padding: 6px 6px 2px; font-size: 13px; line-height: 1.2; color: #c0cbdc; }
+#ui .slate-empty { padding: 6px 6px 2px; font-size: 13px; line-height: 1.2; color: var(--ui-soft); }
 #ui .slate-slot {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr) auto;

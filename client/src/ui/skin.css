@@ -12,20 +12,35 @@
   --r-m: 12px;
   --r-full: 999px;
   /* SURFACE TOKENS (U1, D6/D7): plum-wood cards on a night body, ink wells, cream text, one candle accent. */
-  --ui-ink: #181425;
+  --ui-ink: #24110e;
   --ui-cream: #ead4aa;
-  --ui-card-top: #3b2a33;
-  --ui-card-bot: #2a1f2b;
+  --ui-card-top: #573832;
+  --ui-card-bot: #422926;
   --ui-card: linear-gradient(180deg, var(--ui-card-top) 0%, var(--ui-card-bot) 100%);
-  --ui-card-hi: linear-gradient(180deg, #4a3238 0%, #2e2230 100%);
-  --ui-well: rgba(24, 20, 37, 0.72); /* ink wells: slots, price pills, chip fill */
-  --ui-hud: rgba(24, 20, 37, 0.72); /* HUD discs and pills on the world */
-  --ui-rim: #733e39; /* the 3 px wood rim of the panel family (U3, not live yet) */
-  --ui-rim-w: 3px;
+  --ui-card-hi: linear-gradient(180deg, #6b463b 0%, #50322c 100%);
+  --ui-well: rgba(32, 18, 17, 0.72); /* ink wells: slots, price pills, chip fill */
+  --ui-hud: rgba(32, 18, 17, 0.72); /* HUD discs and pills on the world */
+  /* WOOD AND BRASS (24 Dec, owner likes the wood backgrounds and the buttons of the design sheet): the one set of buttons. Gold = the one
+     thing to do, oak with a brass line = the rest, ash = not now, red = giving something up. A press sinks 2 px and loses its drop. */
+  --btn-gold: linear-gradient(180deg, #ffcf62 0%, #f8af35 50%, #e28a1e 100%);
+  --btn-gold-sh: inset 0 1px 0 #fff0b4, inset 0 -3px 0 rgba(138, 72, 18, 0.65), 0 0 0 1px #8a4d1c, 0 0 0 2px #2a120c, 0 4px 0 #2a120c;
+  --btn-gold-down: linear-gradient(180deg, #d9831c 0%, #eda02c 100%);
+  --btn-oak: linear-gradient(180deg, #7d4d39 0%, #64392b 52%, #4d2a22 100%);
+  --btn-oak-sh: inset 0 1px 0 rgba(255, 220, 160, 0.28), inset 0 0 0 1px #a8733a, inset 0 -3px 0 rgba(32, 12, 8, 0.45), 0 0 0 1px #2a120c, 0 3px 0 #2a120c;
+  --btn-oak-hi: linear-gradient(180deg, #8f5a42 0%, #744433 52%, #593128 100%);
+  --btn-red: linear-gradient(180deg, #d4524a 0%, #a93038 55%, #86222e 100%);
+  --btn-off: linear-gradient(180deg, #625350 0%, #4e403e 100%);
+  --btn-off-sh: inset 0 0 0 1px #7b6a64, 0 0 0 1px #2a120c, 0 2px 0 #2a120c;
+  --btn-off-text: #d3c6bd;
+  --btn-down-sh: inset 0 3px 4px rgba(42, 18, 12, 0.5), 0 0 0 2px #2a120c;
+  --tab-on: linear-gradient(180deg, #ffe3a0 0%, #efc272 100%);
+  --bar-well: #24120f;
+  --bar-well-sh: inset 0 1px 2px rgba(0, 0, 0, 0.6), 0 0 0 1px #a8733a, 0 0 0 2px #2a120c;
+  --paper: linear-gradient(180deg, #f7e2b6 0%, #ead0a0 100%);
   /* D6 outline rule for every UI surface: 1 px lit top edge, 1 px ink ring, 2 px hard ink drop. */
   --ui-edge: inset 0 1px 0 rgba(234, 212, 170, 0.14);
-  --ui-ring: 0 0 0 1px #181425;
-  --ui-drop: 0 2px 0 #181425;
+  --ui-ring: 0 0 0 1px #24110e;
+  --ui-drop: 0 2px 0 #24110e;
   --ui-surface: var(--ui-edge), var(--ui-ring), var(--ui-drop);
   /* HUD SIZES (U4 rule table, 360 wide; the 412 set is below). Visible sizes; every hit box stays 44 px or more. */
   --hud-chip: 48px;
@@ -121,7 +136,7 @@
   height: 10px;
   background: var(--bar-bg);
   border: 1px solid var(--outline);
-  box-shadow: 0 0 0 1px var(--wood), inset 0 1px 0 rgba(24, 20, 37, 0.7);
+  box-shadow: 0 0 0 1px var(--wood), inset 0 1px 0 rgba(32, 18, 17, 0.7);
   box-sizing: border-box;
   overflow: hidden;
 }
@@ -216,7 +231,7 @@
   width: auto;
   margin-top: 34px;
   margin-bottom: 14px;
-  filter: drop-shadow(0 2px 0 rgba(24, 20, 37, 0.5));
+  filter: drop-shadow(0 2px 0 rgba(32, 18, 17, 0.5));
 }
 
 /* Turn arrows and "Surprise me" under the avatar. */
@@ -303,7 +318,7 @@
   box-shadow:
     inset 0 0 0 1px var(--wood-light),
     inset 2px 2px 0 rgba(115, 62, 57, 0.35),
-    0 2px 0 rgba(24, 20, 37, 0.45);
+    0 2px 0 rgba(32, 18, 17, 0.45);
   cursor: pointer;
   touch-action: manipulation;
   display: grid;
@@ -315,7 +330,7 @@
   box-shadow:
     inset 0 0 0 2px var(--ember),
     inset 0 0 0 4px rgba(254, 231, 97, 0.7),
-    0 2px 0 rgba(24, 20, 37, 0.45);
+    0 2px 0 rgba(32, 18, 17, 0.45);
 }
 
 .look-tile:active {
@@ -387,7 +402,7 @@
   min-width: 40px;
   box-shadow:
     inset 0 0 0 1px rgba(234, 212, 170, 0.45),
-    0 2px 0 rgba(24, 20, 37, 0.45);
+    0 2px 0 rgba(32, 18, 17, 0.45);
 }
 
 .look-swatch.selected {
@@ -526,7 +541,7 @@
     inset 0 0 0 1px var(--wood),
     inset 3px 3px 0 rgba(62, 39, 49, 0.45),
     0 0 0 1px var(--wood),
-    0 2px 0 1px rgba(24, 20, 37, 0.45);
+    0 2px 0 1px rgba(32, 18, 17, 0.45);
 }
 
 .hotbar-slot.is-empty .slot-key {
@@ -585,7 +600,7 @@
   box-shadow:
     inset 0 0 0 2px var(--candle),
     inset 0 0 0 3px var(--outline),
-    0 2px 0 1px rgba(24, 20, 37, 0.45);
+    0 2px 0 1px rgba(32, 18, 17, 0.45);
 }
 
 .confirm-icon .slot-icon {
@@ -604,7 +619,7 @@
   box-shadow:
     inset 1px 1px 0 var(--cream),
     0 0 0 1px var(--outline),
-    0 2px 0 1px rgba(24, 20, 37, 0.4);
+    0 2px 0 1px rgba(32, 18, 17, 0.4);
 }
 
 /* RUN 3D-2 #6: no string hole any more (it read as a stray dark square before the gem icon). */
@@ -825,7 +840,7 @@
   margin-top: -7px;
   background: var(--bar-bg);
   box-shadow:
-    inset 0 2px 0 rgba(24, 20, 37, 0.7),
+    inset 0 2px 0 rgba(32, 18, 17, 0.7),
     0 0 0 1px var(--outline),
     0 0 0 2px var(--wood-light);
 }
@@ -912,7 +927,7 @@
     inset 1px 1px 0 var(--wood-light),
     inset 0 -2px 0 var(--wood-dk),
     0 0 0 1px var(--outline),
-    0 2px 0 1px rgba(24, 20, 37, 0.5);
+    0 2px 0 1px rgba(32, 18, 17, 0.5);
 }
 
 .nametag.own {
@@ -921,7 +936,7 @@
     inset 1px 1px 0 var(--wood-light),
     inset 0 -2px 0 var(--candle),
     0 0 0 1px var(--outline),
-    0 2px 0 1px rgba(24, 20, 37, 0.5);
+    0 2px 0 1px rgba(32, 18, 17, 0.5);
 }
 
 /* ---------- The first-ten goal card (firstTenGuide.ts) ----------
@@ -1158,7 +1173,7 @@
   overflow: hidden;
   pointer-events: auto;
   background:
-    repeating-linear-gradient(90deg, transparent 0 62px, rgba(24, 20, 37, 0.35) 62px 64px),
+    repeating-linear-gradient(90deg, transparent 0 62px, rgba(32, 18, 17, 0.35) 62px 64px),
     var(--night);
   animation: title-in 0.24s steps(4, end) both;
 }
@@ -1238,7 +1253,7 @@
   line-height: 1.25;
   text-align: center;
   color: var(--cream);
-  background: rgba(24, 20, 37, 0.7);
+  background: rgba(32, 18, 17, 0.7);
   border: 1px solid var(--outline);
   text-shadow: none;
 }
@@ -1539,12 +1554,12 @@
     linear-gradient(var(--iron), var(--iron)) 0 14px / 100% 4px no-repeat,
     linear-gradient(var(--iron), var(--iron)) 0 calc(100% - 14px) / 100% 4px no-repeat,
     repeating-linear-gradient(90deg, var(--wood-light) 0 14px, var(--outline) 14px 15px);
-  box-shadow: inset 0 0 0 2px var(--wood), 0 0 0 1px var(--outline), 0 2px 0 1px rgba(24, 20, 37, 0.4);
+  box-shadow: inset 0 0 0 2px var(--wood), 0 0 0 1px var(--outline), 0 2px 0 1px rgba(32, 18, 17, 0.4);
 }
 
 .pack-leather .pack-icon {
   background: radial-gradient(circle at 40% 35%, var(--wood-light) 0 30%, var(--wood-hi) 70%, var(--wood) 100%);
-  box-shadow: inset 0 0 0 2px var(--candle), 0 0 0 1px var(--outline), 0 2px 0 1px rgba(24, 20, 37, 0.4);
+  box-shadow: inset 0 0 0 2px var(--candle), 0 0 0 1px var(--outline), 0 2px 0 1px rgba(32, 18, 17, 0.4);
   border-radius: 0;
 }
 
@@ -1591,7 +1606,7 @@
   padding: 6px 8px;
   background: var(--cream);
   color: var(--text);
-  box-shadow: 0 0 0 1px var(--wood), 0 2px 0 1px rgba(24, 20, 37, 0.35);
+  box-shadow: 0 0 0 1px var(--wood), 0 2px 0 1px rgba(32, 18, 17, 0.35);
   /* torn top and bottom edge, in whole pixels */
   clip-path: polygon(0 3px, 4px 0, 8px 3px, 12px 0, 16px 3px, 20px 0, 24px 3px, 28px 0, 32px 3px, 36px 0, 40px 3px, 44px 0, 48px 3px, 52px 0, 56px 3px, 60px 0, 64px 3px, 68px 0, 72px 3px, 76px 0, 80px 3px, 84px 0, 88px 3px, 92px 0, 96px 3px, 100% 0, 100% calc(100% - 3px), 96% 100%, 0 calc(100% - 3px));
 }
@@ -1809,7 +1824,7 @@
   background: var(--bar-bg);
   box-shadow:
     0 0 0 1px var(--outline),
-    inset 0 2px 0 rgba(24, 20, 37, 0.6);
+    inset 0 2px 0 rgba(32, 18, 17, 0.6);
 }
 
 /* The handle. */
@@ -1970,7 +1985,7 @@
   width: 14px;
   margin-left: -7px;
   background: var(--bar-bg);
-  box-shadow: inset 0 2px 0 rgba(24, 20, 37, 0.7), 0 0 0 1px var(--outline), 0 0 0 2px var(--wood-light);
+  box-shadow: inset 0 2px 0 rgba(32, 18, 17, 0.7), 0 0 0 1px var(--outline), 0 0 0 2px var(--wood-light);
 }
 
 .btn.menu-switch::after {
@@ -2081,7 +2096,7 @@
   flex: 1 1 auto;
   height: 20px;
   background: var(--bar-bg);
-  box-shadow: 0 0 0 1px var(--outline), 0 0 0 2px var(--wood-light), inset 0 2px 0 rgba(24, 20, 37, 0.7);
+  box-shadow: 0 0 0 1px var(--outline), 0 0 0 2px var(--wood-light), inset 0 2px 0 rgba(32, 18, 17, 0.7);
   overflow: hidden;
 }
 
@@ -2089,14 +2104,14 @@
   height: 100%;
   transition: width 0.4s steps(6, end);
   background:
-    repeating-linear-gradient(90deg, transparent 0 11px, rgba(24, 20, 37, 0.55) 11px 12px),
+    repeating-linear-gradient(90deg, transparent 0 11px, rgba(32, 18, 17, 0.55) 11px 12px),
     linear-gradient(var(--cream) 0 3px, var(--warm) 3px 12px, var(--ember) 12px 100%);
   border-right: 2px solid var(--butter);
 }
 
 .vessel.pot .vessel-fill {
   background:
-    repeating-linear-gradient(90deg, transparent 0 11px, rgba(24, 20, 37, 0.55) 11px 12px),
+    repeating-linear-gradient(90deg, transparent 0 11px, rgba(32, 18, 17, 0.55) 11px 12px),
     linear-gradient(#f6757a 0 3px, var(--no) 3px 12px, var(--wood-dk) 12px 100%);
   border-right-color: #f6757a;
 }
@@ -2436,7 +2451,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: rgba(24, 20, 37, 0.45);
+  background: rgba(32, 18, 17, 0.45);
 }
 
 .world-card .here-tag,
@@ -2925,7 +2940,7 @@ body,
   border-radius: var(--r-full);
   box-sizing: border-box;
   background: radial-gradient(circle, rgba(255, 244, 214, 0.55) 40%, rgba(255, 244, 214, 0) 72%);
-  border: 1px solid rgba(24, 20, 37, 0.55);
+  border: 1px solid rgba(32, 18, 17, 0.55);
   pointer-events: none;
   z-index: -1;
   transform: scale(2);
@@ -2960,7 +2975,7 @@ body,
   padding: 0 10px 0 6px;
   background:
     linear-gradient(rgba(255, 255, 255, 0.14) 0 2px, transparent 2px),
-    repeating-linear-gradient(90deg, transparent 0 14px, rgba(24, 20, 37, 0.28) 14px 15px),
+    repeating-linear-gradient(90deg, transparent 0 14px, rgba(32, 18, 17, 0.28) 14px 15px),
     var(--wood);
   color: var(--butter);
   text-shadow: 0 1px 0 var(--outline), 0 0 6px rgba(254, 231, 97, 0.7);
@@ -2974,7 +2989,7 @@ body,
     linear-gradient(rgba(255, 255, 255, 0.06) 0 2px, transparent 2px),
     repeating-linear-gradient(90deg, transparent 0 14px, rgba(0, 0, 0, 0.3) 14px 15px),
     #3a4466;
-  color: #8b9bb4;
+  color: var(--ui-muted);
   text-shadow: 0 1px 0 var(--outline);
   box-shadow: inset 0 -3px 0 #262b44, inset 0 0 0 1px #5a6988, 0 0 0 var(--px) var(--outline), var(--shadow);
   animation: sign-turn-b 0.3s ease-out, sign-swing-slow 5s ease-in-out 0.3s infinite;
@@ -3040,7 +3055,7 @@ body,
   padding: 2px 6px;
   overflow-x: auto;
   scrollbar-width: none;
-  background: rgba(24, 20, 37, 0.78);
+  background: rgba(32, 18, 17, 0.78);
   border: var(--px) solid var(--outline);
   border-radius: var(--r-full);
   box-shadow: var(--shadow);
@@ -3128,18 +3143,19 @@ body,
    Palette is Endesga 32 (hex list in shared/palette.ts).
    ====================================================================== */
 :root {
-  --ui-bg: rgba(38, 43, 68, 0.92); /* night #262b44 */
-  --ui-bg-solid: #262b44;
-  --ui-cell: #181425; /* recessed cells, ink */
-  --ui-line: #181425; /* the 1 px outline */
-  --ui-lit: #3a4466; /* lit top edge, dividers, ghost outlines (slate) */
-  --ui-muted: #8b9bb4;
+  --ui-bg: rgba(67, 42, 40, 0.97); /* leather (24 Dec; was night #262b44) */
+  --ui-bg-solid: #432a28;
+  --ui-cell: #2a1817; /* recessed cells, dark leather */
+  --ui-line: #24110e; /* the 1 px outline */
+  --ui-lit: #76513f; /* lit top edge, dividers, ghost outlines (oak) */
+  --ui-muted: #cfae8c;
+  --ui-soft: #e2cba6; /* second lines of text */
   --ui-text: #ead4aa;
   --ui-accent: #feae34; /* candle: the ONE accent (selected, act here) */
   --ui-ok: #63c74d; /* ready */
   --ui-danger: #a22633;
-  --ui-disc: rgba(24, 20, 37, 0.62); /* round buttons on the world */
-  --ui-hud-text-shadow: -1px -1px 0 #181425, 1px -1px 0 #181425, -1px 1px 0 #181425, 1px 1px 0 #181425, 0 -1px 0 #181425, 0 1px 0 #181425, 1px 0 0 #181425, -1px 0 0 #181425, 0 2px 0 rgba(24, 20, 37, 0.6);
+  --ui-disc: rgba(32, 18, 17, 0.62); /* round buttons on the world */
+  --ui-hud-text-shadow: -1px -1px 0 #181425, 1px -1px 0 #181425, -1px 1px 0 #181425, 1px 1px 0 #181425, 0 -1px 0 #181425, 0 1px 0 #181425, 1px 0 0 #181425, -1px 0 0 #181425, 0 2px 0 rgba(32, 18, 17, 0.6);
 }
 
 .ui-panel.ui-panel {
@@ -3147,7 +3163,7 @@ body,
   border: 0;
   border-image: none;
   border-radius: 0;
-  box-shadow: inset 0 1px 0 var(--ui-lit), 0 0 0 1px var(--ui-line), 0 3px 0 rgba(24, 20, 37, 0.55);
+  box-shadow: inset 0 1px 0 var(--ui-lit), 0 0 0 1px var(--ui-line), 0 3px 0 rgba(32, 18, 17, 0.55);
   color: var(--ui-text);
   font-family: var(--font);
   pointer-events: auto;

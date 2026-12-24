@@ -604,7 +604,7 @@ async function start(): Promise<void> {
   });
 
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).
-  if (new URLSearchParams(pageSearch()).has('e2e')) Object.assign(window, { __ph3d: { toast, surprise, particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, doorPush: runs.push, cat, usables, interactive, showcase, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer, bigCatch, companion } });
+  if (new URLSearchParams(pageSearch()).has('e2e')) Object.assign(window, { __ph3d: { panels, toast, surprise, particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, doorPush: runs.push, cat, usables, interactive, showcase, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer, bigCatch, companion } });
 
   // A4 OUT OF SUPPLY LINE (game/supplyHint3d.ts): one line in the tavern when nothing can be served ("Out of turnips: grow more on your land").
   const supply = setupSupplyHint3d({ api, ui,

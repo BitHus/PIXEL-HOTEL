@@ -7,7 +7,7 @@
   border-image: url('../assets/ui/panel_dark.png') 24 / 24px / 0 stretch;
   background: var(--ui-bg-solid);
   background-clip: padding-box;
-  box-shadow: 0 3px 0 rgba(24, 20, 37, 0.5);
+  box-shadow: 0 3px 0 rgba(32, 18, 17, 0.5);
   image-rendering: pixelated;
   padding: 0 0 2px;
 }

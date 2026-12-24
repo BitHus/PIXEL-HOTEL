@@ -1,0 +1,42 @@
+// WOOD, BRASS AND LEATHER (ui 24 Dec): the one panel frame (9-slice), the plank header, the leather inside, and the phone title's night sky.
+const K = '#2a120c';
+/** The frame, 96 x 96 css px, corners 28: oak rim 12, a brass inner line, a riveted brass plate on each corner. The middle stays clear. */
+export const FRAME = (() => {
+  const plate = `<path d="M2.500 9Q2.500 2.500 9 2.500H25.500V13.500H17Q13.500 13.500 13.500 17V25.500H2.500Z" fill="url(#b)" stroke="${K}" stroke-width="1.600" stroke-linejoin="round"/>
+    <path d="M4.800 23V9.500Q4.800 4.800 9.500 4.800H23" fill="none" stroke="#ffe9a8" stroke-opacity=".7" stroke-width="1.100"/>
+    <circle cx="8.600" cy="8.600" r="2.300" fill="#7d451b"/><circle cx="8.100" cy="8.100" r="1.300" fill="#ffe9a8"/><circle cx="21" cy="8" r="1.500" fill="#7d451b"/><circle cx="8" cy="21" r="1.500" fill="#7d451b"/>`;
+  const at = ['translate(0 0)', 'translate(96 0) scale(-1 1)', 'translate(0 96) scale(1 -1)', 'translate(96 96) scale(-1 -1)'];
+  const grain = (id, f, seed) => `<filter id="${id}" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="${f}" numOctaves="3" seed="${seed}"/><feColorMatrix values="0 0 0 0 .12  0 0 0 0 .04  0 0 0 0 .02  2.200 0 0 0 -.850"/></filter>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="288" height="288"><defs>
+  <linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e9bd62"/><stop offset=".5" stop-color="#c08335"/><stop offset="1" stop-color="#8a511e"/></linearGradient>${grain('h', '.006 .55', 4)}${grain('v', '.55 .006', 7)}
+  <clipPath id="ring"><path clip-rule="evenodd" d="M9 1.500H87Q94.500 1.500 94.500 9V87Q94.500 94.500 87 94.500H9Q1.500 94.500 1.500 87V9Q1.500 1.500 9 1.500ZM15 12Q12 12 12 15V81Q12 84 15 84H81Q84 84 84 81V15Q84 12 81 12Z"/></clipPath></defs>
+  <g clip-path="url(#ring)"><rect width="96" height="96" fill="#8a4c2e"/>
+    <rect width="96" height="13" filter="url(#h)" opacity=".7"/><rect y="83" width="96" height="13" filter="url(#h)" opacity=".7"/><rect width="13" height="96" filter="url(#v)" opacity=".7"/><rect x="83" width="13" height="96" filter="url(#v)" opacity=".7"/>
+    <path d="M0 3.400H96M3.400 0V96" stroke="#d58f58" stroke-width="1.800" opacity=".75"/><path d="M0 92H96M92 0V96" stroke="#3d1a10" stroke-width="3" opacity=".55"/><path d="M0 9.500H96M9.500 0V96" stroke="#3d1a10" stroke-width="2" opacity=".45"/></g>
+  <rect x="1.500" y="1.500" width="93" height="93" rx="8" fill="none" stroke="${K}" stroke-width="1.800"/>
+  <rect x="12.200" y="12.200" width="71.600" height="71.600" rx="3.500" fill="none" stroke="${K}" stroke-width="2.200"/><rect x="11.800" y="11.800" width="72.400" height="72.400" rx="4" fill="none" stroke="#b97d34" stroke-width="1"/>
+  ${at.map((t) => `<g transform="${t}">${plate}</g>`).join('')}</svg>`;
+})();
+
+/** Oak planks, seamless: 192 x 96 css px, three boards. */
+export const PLANKS = (() => {
+  const board = (y, c, seed, cut) => `<filter id="g${seed}" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".010417 .220" numOctaves="4" seed="${seed}" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .1  0 0 0 0 .03  0 0 0 0 .02  2.600 0 0 0 -1"/></filter>
+    <rect y="${y}" width="192" height="32" fill="${c}"/><rect y="${y}" width="192" height="32" filter="url(#g${seed})" opacity=".7"/>
+    <rect y="${y}" width="192" height="1.500" fill="#e0a26a" opacity=".3"/><rect y="${y + 30}" width="192" height="2" fill="#1d0b07" opacity=".7"/>
+    <rect x="${cut}" y="${y}" width="1.600" height="31" fill="#1d0b07" opacity=".6"/><circle cx="${cut - 5}" cy="${y + 7}" r="1.500" fill="#1d0b07" opacity=".6"/><circle cx="${cut + 7}" cy="${y + 24}" r="1.500" fill="#1d0b07" opacity=".6"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 96" width="384" height="192">${board(0, '#653623', 3, 52)}${board(32, '#5d301e', 11, 140)}${board(64, '#6a3a26', 19, 92)}</svg>`;
+})();
+
+/** Leather: a dark quiet grain, seamless 128 x 128 css px (text sits on it). */
+export const LEATHER = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="256" height="256"><filter id="l" x="0" y="0" width="1" height="1"><feTurbulence type="turbulence" baseFrequency=".09375" numOctaves="4" seed="8" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .05  0 0 0 0 .01  0 0 0 0 .01  1.200 0 0 0 -.120"/></filter><rect width="128" height="128" fill="#432a28"/><rect width="128" height="128" filter="url(#l)" opacity=".45"/></svg>`;
+
+/** The phone title's backdrop behind the 3D stage: the same night, with a warm horizon and quiet hill and castle shapes. */
+export const NIGHT = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 780" width="720" height="1560"><defs>
+  <linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#141a33"/><stop offset=".300" stop-color="#1e2650"/><stop offset=".480" stop-color="#40376a"/><stop offset=".600" stop-color="#7a4b66"/><stop offset=".680" stop-color="#a8644f"/></linearGradient>
+  <radialGradient id="m"><stop offset="0" stop-color="#ffeec0" stop-opacity=".450"/><stop offset="1" stop-color="#ffeec0" stop-opacity="0"/></radialGradient>
+  <linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1a35"/><stop offset="1" stop-color="#10122a"/></linearGradient></defs>
+  <rect width="360" height="780" fill="url(#s)"/><circle cx="304" cy="66" r="58" fill="url(#m)"/><circle cx="304" cy="66" r="15" fill="#ffeec0"/>
+  <path d="M0 500 44 440l34 30 50-74 40 62 34-26 44 52 40-68 48 62 26-28v200H0Z" fill="#37305f"/>
+  <path d="M0 530q70-44 150-18t210-24v200H0Z" fill="#2a2650"/><path d="M34 512v-42h8v-7l6-10 6 10v7h6v-13h7v-9l8-13 8 13v9h7v13h7v-5l6-10 6 10v48Z" fill="#2a2650"/>
+  <g fill="#feae34"><rect x="46" y="478" width="3" height="6"/><rect x="73" y="464" width="3" height="6"/><rect x="101" y="482" width="3" height="6"/></g>
+  <path d="M0 570q90-40 190-16t170-12v240H0Z" fill="url(#f)"/></svg>`;

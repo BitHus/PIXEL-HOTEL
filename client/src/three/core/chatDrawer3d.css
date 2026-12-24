@@ -62,7 +62,7 @@
   color: var(--ui-text, #ead4aa);
 }
 #ui .ch3d-emote {
-  color: #c0cbdc;
+  color: var(--ui-soft);
   font-style: italic;
 }
 #ui .ch3d-guest {
@@ -150,7 +150,7 @@
   width: 44px;
   height: 6px;
   border-radius: var(--r-full, 999px);
-  background: rgba(24, 20, 37, 0.72);
+  background: rgba(32, 18, 17, 0.72);
   box-shadow: inset 0 0 0 1px var(--ui-lit, #3a4466), 0 0 0 1px var(--ui-line, #181425);
 }
 #ui .ch3d-handle:hover .ch3d-grip,
@@ -198,7 +198,7 @@
   content: attr(data-empty);
   display: block;
   padding: 6px 0;
-  color: var(--ui-muted, #8b9bb4);
+  color: var(--ui-muted);
   font-size: 13px;
 }
 #ui .ch3d-pull { position: relative; margin-top: -1px; padding-top: 6px; }
@@ -211,7 +211,7 @@
   height: 20px;
   border-radius: 0 0 10px 10px;
   background: var(--ui-bg-solid, #262b44);
-  box-shadow: 0 2px 0 rgba(24, 20, 37, 0.45);
+  box-shadow: 0 2px 0 rgba(32, 18, 17, 0.45);
 }
 #ui .ch3d-pull .ch3d-grip { margin-top: 1px; }
 /* The tab only while the sheet is open (closed, the whole sheet is slid up out of the clipping wrapper anyway). */

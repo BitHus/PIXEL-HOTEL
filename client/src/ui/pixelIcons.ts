@@ -19,6 +19,7 @@ const RENDERED: ReadonlySet<string> = new Set([...currencyGems, 'pickaxe', 'axe'
   'bag', 'firststeps', 'settings', 'account', 'quest', 'journal', 'workshop', 'house',
   // HUD ICONS R15: the rest of the HUD, Menu, run and action glyphs and the emote wheel (fx/hudCharmsMenu3d.ts; 128 px bakes)
   'packs', 'glass', 'fish', 'run_potion', 'run_food', 'run_leave', 'avatar', 'camera', 'smile', 'big_smile', 'sleep', 'heart', 'board',
+  'chat', 'map', 'help', 'sort', // the painted ones (art-src/ui-painted)
   'lantern', 'sign_open', 'sign_shut', 'skills', 'punch', 'jump', 'dodge', 'more',
   // SURPRISE LADDER V7: the Book's Finds tab
   'surprise_chest_gold']);

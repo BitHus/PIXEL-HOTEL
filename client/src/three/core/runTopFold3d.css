@@ -18,7 +18,7 @@
   /* Folded with something to show: a small quiet '+' after the title says there is more. */
   #ui .run3d-fold.has-more:not(.awake) .run3d-fold-head::after {
     content: ' +';
-    color: #c0cbdc;
+    color: var(--ui-soft);
     opacity: 0.8;
   }
   /* An empty potion or lunch box disc is greyed already: no '0' badge on it (one counter fewer; a tap still says where to get them). */

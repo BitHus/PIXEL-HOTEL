@@ -79,7 +79,7 @@ export function setupWorldsPanel(h: WorldsPanelHooks): void {
     const acts = el('div', 'ow-acts');
     if (w.status === 'kept') acts.append(button(w.name ? 'Rename' : 'Name it', 'quiet ow-rename', () => void askName(w.id, w.name)));
     acts.append(w.here ? el('span', 'plate here-tag', 'Here') : button('Go', 'primary ow-go', () => visit(w.id)));
-    r.append(worldArt(w.kind, 1.5), text, acts);
+    r.append(worldArt(w.kind, 2), text, acts);
     return r;
   }
 
@@ -87,7 +87,7 @@ export function setupWorldsPanel(h: WorldsPanelHooks): void {
     const out: HTMLElement[] = [row(v.home, 'Your garden, by the tavern')];
     if (v.wild) out.push(row(v.wild, 'Wild: yours until you look for another'));
     for (const w of v.kept) out.push(row(w, 'Locked: yours for good'));
-    const look = button('Look for a wild world', 'primary ow-look', () => {
+    const look = button('Look for a wild world', 'ow-look', () => {
       looking = true;
       draw();
       shell.body.scrollTop = 0;

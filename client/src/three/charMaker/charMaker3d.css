@@ -83,7 +83,7 @@
   height: 44px;
   border: 0;
   border-radius: 22px;
-  background: var(--ui-disc, rgba(24, 20, 37, 0.62));
+  background: var(--ui-disc, rgba(32, 18, 17, 0.62));
   box-shadow: 0 0 0 1px var(--ui-lit, #3a4466);
   color: var(--ui-text, #ead4aa);
   font-family: var(--font);
@@ -124,12 +124,12 @@
   padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
   border-radius: 16px 16px 0 0;
   background: var(--ui-bg-solid, #262b44);
-  box-shadow: 0 -1px 0 var(--ui-lit, #3a4466), 0 -8px 24px rgba(24, 20, 37, 0.5);
+  box-shadow: 0 -1px 0 var(--ui-lit, #3a4466), 0 -8px 24px rgba(32, 18, 17, 0.5);
 }
 
 .cm3d-step {
   font-size: 13px;
-  color: var(--ui-muted, #8b9bb4);
+  color: var(--ui-muted);
   letter-spacing: 1px;
   margin-bottom: 6px;
 }
@@ -150,7 +150,7 @@
 
 .cm3d-label {
   font-size: 14px;
-  color: var(--ui-muted, #8b9bb4);
+  color: var(--ui-muted);
 }
 
 .cm3d-name {
@@ -181,13 +181,13 @@
 }
 
 .cm3d-name-input::placeholder {
-  color: var(--ui-muted, #8b9bb4);
+  color: var(--ui-muted);
 }
 
 .cm3d-tavern {
   margin: 4px 0 0 52px;
   font-size: 13px;
-  color: var(--ui-muted, #8b9bb4);
+  color: var(--ui-muted);
 }
 
 .cm3d-tavern.named {
@@ -233,8 +233,8 @@
 }
 
 .cm3d-tab.on {
-  background: var(--ui-accent, #feae34);
-  box-shadow: inset 0 1px 0 #fee761;
+  background: var(--btn-gold);
+  box-shadow: var(--btn-gold-sh);
   color: var(--ui-line, #181425);
 }
 
@@ -286,7 +286,7 @@
   width: 64px;
   height: 64px;
   font-size: 28px;
-  color: var(--ui-muted, #8b9bb4);
+  color: var(--ui-muted);
 }
 
 /* Clothing r1: names wrap onto two lines ("Long slee...", "Striped s..." were cut on a 360 px phone). */
@@ -305,7 +305,7 @@
 .cm3d-hint {
   margin-top: 8px;
   font-size: 13px;
-  color: var(--ui-muted, #8b9bb4);
+  color: var(--ui-muted);
   text-align: center;
 }
 
@@ -329,13 +329,13 @@
   border: 0;
   border-radius: 50%;
   background: var(--sw);
-  box-shadow: inset 0 -5px 0 rgba(24, 20, 37, 0.3), inset 0 3px 0 rgba(255, 255, 255, 0.18), 0 0 0 2px var(--ui-line, #181425);
+  box-shadow: inset 0 -5px 0 rgba(32, 18, 17, 0.3), inset 0 3px 0 rgba(255, 255, 255, 0.18), 0 0 0 2px var(--ui-line, #181425);
   cursor: pointer;
   touch-action: manipulation;
 }
 
 .cm3d-swatch.selected {
-  box-shadow: inset 0 -5px 0 rgba(24, 20, 37, 0.3), inset 0 3px 0 rgba(255, 255, 255, 0.18), 0 0 0 2px var(--ui-line, #181425), 0 0 0 5px var(--ui-accent, #feae34);
+  box-shadow: inset 0 -5px 0 rgba(32, 18, 17, 0.3), inset 0 3px 0 rgba(255, 255, 255, 0.18), 0 0 0 2px var(--ui-line, #181425), 0 0 0 5px var(--ui-accent, #feae34);
 }
 
 /* Step 2: the room shapes. */
@@ -400,8 +400,8 @@
 
 .cm3d .cm3d-foot .btn.primary {
   flex: 1 1 auto;
-  background: var(--ui-accent, #feae34);
-  box-shadow: inset 0 1px 0 #fee761, 0 2px 0 var(--ui-line, #181425);
+  background: var(--btn-gold);
+  box-shadow: var(--btn-gold-sh);
   color: var(--ui-line, #181425);
 }
 
@@ -419,7 +419,7 @@
   .cm3d-panel.ui-panel {
     margin: 16px 16px 16px 0;
     border-radius: 16px;
-    box-shadow: 0 0 0 1px var(--ui-lit, #3a4466), 0 12px 32px rgba(24, 20, 37, 0.55);
+    box-shadow: 0 0 0 1px var(--ui-lit, #3a4466), 0 12px 32px rgba(32, 18, 17, 0.55);
     padding: 14px 16px 16px;
   }
 
@@ -577,7 +577,7 @@
    The stage discs (turn, Surprise me) wear the HUD disc look. Nothing renamed, no sizes under 44 px. */
 .cm3d-panel.ui-panel {
   border-radius: var(--r-m) var(--r-m) 0 0;
-  box-shadow: var(--ui-edge), 0 0 0 1px var(--ui-ink), 0 -8px 24px rgba(24, 20, 37, 0.5);
+  box-shadow: var(--ui-edge), 0 0 0 1px var(--ui-ink), 0 -8px 24px rgba(32, 18, 17, 0.5);
 }
 .cm3d-round,
 .cm3d-dice {
@@ -592,7 +592,7 @@
 .cm3d-name-input {
   border-radius: var(--r-s);
   background: var(--ui-well);
-  box-shadow: inset 0 0 0 1px var(--ui-ink), inset 0 2px 0 rgba(24, 20, 37, 0.6);
+  box-shadow: inset 0 0 0 1px var(--ui-ink), inset 0 2px 0 rgba(32, 18, 17, 0.6);
 }
 .cm3d-name-input:focus {
   box-shadow: inset 0 0 0 2px var(--ui-accent);
@@ -635,8 +635,8 @@
   background: var(--ui-well);
 }
 .cm3d .cm3d-foot .btn.primary {
-  background: var(--ui-accent);
-  box-shadow: inset 0 1px 0 #fee761, var(--ui-ring), var(--ui-drop);
+  background: var(--btn-gold);
+  box-shadow: var(--btn-gold-sh);
   color: var(--ui-ink);
 }
 .cm3d .cm3d-foot .btn:active {
@@ -648,7 +648,7 @@
 @media (min-width: 760px) and (min-height: 480px) {
   .cm3d-panel.ui-panel {
     border-radius: var(--r-m);
-    box-shadow: var(--ui-edge), 0 0 0 1px var(--ui-ink), 0 12px 32px rgba(24, 20, 37, 0.55);
+    box-shadow: var(--ui-edge), 0 0 0 1px var(--ui-ink), 0 12px 32px rgba(32, 18, 17, 0.55);
   }
 }
 @media (max-height: 479px) and (orientation: landscape) {
@@ -721,7 +721,7 @@
     radial-gradient(circle at 50% 50%, var(--ui-ink, #181425) 0 1.6px, transparent 2.1px),
     radial-gradient(circle at 72% 72%, var(--ui-ink, #181425) 0 1.6px, transparent 2.1px),
     var(--ui-cream, #ead4aa);
-  box-shadow: inset 0 -2px 0 rgba(24, 20, 37, 0.28);
+  box-shadow: inset 0 -2px 0 rgba(32, 18, 17, 0.28);
   transform: rotate(-10deg);
 }
 .cm3d-problem {

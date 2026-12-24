@@ -45,7 +45,7 @@
   font-size: var(--fs-xs, 11px);
   letter-spacing: 1px;
   text-transform: uppercase;
-  color: var(--ui-muted, #8b9bb4);
+  color: var(--ui-muted);
 }
 
 /* RUN 13 #6: the pixel font has no bold, so the faux bold smeared the C of "Common" into an O ("Oommon"): the odds label stays regular weight. */
@@ -68,7 +68,7 @@
   padding: 3px 10px 3px 6px;
   border: 1px solid rgba(139, 155, 180, 0.28);
   border-radius: var(--r-full, 999px);
-  background: rgba(24, 20, 37, 0.55);
+  background: rgba(32, 18, 17, 0.55);
   box-shadow: inset 3px 0 0 var(--rank-common);
 }
 #ui .pack-chip.rank-rare { border-color: rgba(139, 155, 180, 0.28); box-shadow: inset 3px 0 0 var(--rank-rare); }

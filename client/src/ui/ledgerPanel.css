@@ -7,7 +7,7 @@
 #ui .ledger-row:active { background: rgba(234, 212, 170, 0.1); }
 #ui .ledger-row img,
 #ui .ledger-line img { width: 32px; height: 32px; image-rendering: pixelated; }
-#ui .ledger-say { font-size: 14px; color: #c0cbdc; white-space: nowrap; }
+#ui .ledger-say { font-size: 14px; color: var(--ui-soft); white-space: nowrap; }
 #ui .ledger-row.best .ledger-say { color: #fee761; }
 #ui .ledger-line { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 2px 8px 2px 5px; color: #ead4aa; font-size: 15px; }
 #ui .ledger-empty { padding: 12px 8px; color: #ead4aa; font-size: 15px; line-height: 1.35; }

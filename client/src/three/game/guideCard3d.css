@@ -33,7 +33,7 @@
   height: 44px;
   border: 0;
   border-radius: 22px;
-  background: rgba(24, 20, 37, 0.72);
+  background: rgba(32, 18, 17, 0.72);
   box-shadow: inset 0 0 0 1px var(--ui-line, #3a4466);
   display: inline-flex;
   align-items: center;
@@ -72,7 +72,7 @@
 #ui .g2-row .btn { min-height: 44px; min-width: 64px; }
 /* UI PASS item 2: Hint / Skip use the Lantern Dark ghost button like every other in-world button (slate outline, no tan tile). */
 #ui .g2.ui-panel .btn { background: none; border: 0; border-image: none; box-shadow: 0 0 0 1px var(--ui-lit); color: var(--ui-text); text-shadow: none; }
-#ui .g2.ui-panel .btn.primary { background: var(--ui-accent); box-shadow: inset 0 1px 0 #fee761, 0 0 0 1px var(--ui-line); color: var(--ui-line); }
+#ui .g2.ui-panel .btn.primary { background: var(--btn-gold); box-shadow: var(--btn-gold-sh); color: var(--ui-line); }
 #ui .g2-row .btn[hidden], #ui .g2-hint[hidden] { display: none; }
 #ui .g2-skip.holding { box-shadow: inset 0 -2px 0 var(--ui-muted, #8b9bb4); }
 #ui .g2-hint { font-family: var(--font), sans-serif; font-size: 13px; line-height: 16px; opacity: 0.9; }
@@ -86,7 +86,7 @@
   padding: 2px 8px;
   border: 0;
   border-radius: 6px;
-  background: rgba(24, 20, 37, 0.6);
+  background: rgba(32, 18, 17, 0.6);
   color: #fff6e0;
   font-family: var(--font), sans-serif;
   font-size: 13px;
@@ -112,10 +112,10 @@ body.in-crypt3d #ui .g2.ui-panel, body.in-mine3d #ui .g2.ui-panel { display: non
 #ui .g2.ui-panel .g2-row .btn { position: relative; height: 44px; min-height: 44px; min-width: 72px; margin: 0; padding: 0 16px; border-radius: var(--r-full); background: var(--ui-well); box-shadow: var(--ui-surface); color: var(--ui-cream); font-size: 14px; }
 #ui .g2.ui-panel .g2-row .btn::after { content: ""; position: absolute; inset: -2px 0; }
 #ui .g2.ui-panel .g2-row .btn:active { transform: scale(0.96); }
-#ui .g2.ui-panel .g2-row .btn.primary { background: var(--ui-accent); box-shadow: inset 0 1px 0 #fee761, var(--ui-ring), var(--ui-drop); color: var(--ui-ink); }
+#ui .g2.ui-panel .g2-row .btn.primary { background: var(--btn-gold); box-shadow: var(--btn-gold-sh); color: var(--ui-ink); }
 /* OWNER 18 DEC: Skip never stands out: no fill, no ring, muted small text at the far end of the row; the 44 px hit area stays.
    The hold-to-skip-all cue is a thin muted underline, not the candle colour. */
-#ui .g2.ui-panel .g2-row .btn.g2-skip { margin-left: auto; min-width: 44px; padding: 0 8px; background: none; box-shadow: none; color: var(--ui-muted, #8b9bb4); font-size: 12px; }
+#ui .g2.ui-panel .g2-row .btn.g2-skip { margin-left: auto; min-width: 44px; padding: 0 8px; background: none; box-shadow: none; color: var(--ui-muted); font-size: 12px; }
 #ui .g2.ui-panel .g2-row .btn.g2-skip.holding { box-shadow: inset 0 -2px 0 var(--ui-muted, #8b9bb4); }
 #ui .g2-step { border-radius: var(--r-s); background: var(--ui-well); }
 #ui .g2-step.now { box-shadow: inset 0 0 0 2px var(--ui-accent); }
@@ -211,9 +211,9 @@ body.in-crypt3d #ui .g2.ui-panel, body.in-mine3d #ui .g2.ui-panel { display: non
 #ui .g2.g2-talk .g2-dots { display: none; }
 #ui .g2-talkrow { display: flex; flex: 1 1 100%; justify-content: flex-end; gap: 8px; }
 #ui .g2.ui-panel .g2-talkrow .btn { height: 44px; min-height: 44px; min-width: 84px; margin: 0; padding: 0 16px; display: flex; align-items: center; justify-content: center; text-align: center; border-radius: var(--r-full); font-size: 15px; }
-#ui .g2.ui-panel .g2-talkrow .btn.g2-talkskip { min-width: 44px; box-shadow: none; color: var(--ui-muted, #8b9bb4); font-size: 13px; }
+#ui .g2.ui-panel .g2-talkrow .btn.g2-talkskip { min-width: 44px; box-shadow: none; color: var(--ui-muted); font-size: 13px; }
 /* A stuck player: the off-screen edge arrow's rim turns pale cyan and glows a little (OW-1: it no longer GROWS; x1.3 made a 57 px blob). */
-#ui.g2-stuck .guide-pointer.edge .guide-hand { border-color: #ddffff; box-shadow: 0 1px 0 rgba(24, 20, 37, 0.6), 0 0 9px 1px rgba(44, 232, 245, 0.7); }
+#ui.g2-stuck .guide-pointer.edge .guide-hand { border-color: #ddffff; box-shadow: 0 1px 0 rgba(32, 18, 17, 0.6), 0 0 9px 1px rgba(44, 232, 245, 0.7); }
 /* TUTORIAL 10 DEC CHEER (guideCard3d.ts cheer, progress3d.ts v2Set): a finished step = a short happy word on the pill for GUIDE_CHEER_MS
    (guideFocus.ts), the disc pops once with a gold ring bursting out of it, then the next step slides in from the left. Once, never looping;
    reduced motion = the word only. */

@@ -64,7 +64,7 @@
 }
 
 .pc3d-title {
-  color: var(--ui-muted, #8b9bb4);
+  color: var(--ui-muted);
   font-size: 13px;
 }
 
@@ -106,7 +106,7 @@
   padding: 6px 8px;
   list-style: none;
   border-radius: var(--r-s, 8px);
-  background: rgba(24, 20, 37, 0.55);
+  background: rgba(32, 18, 17, 0.55);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -117,7 +117,7 @@
   color: var(--ui-accent, #feae34);
 }
 .pc3d-feat.pc3d-none::before { content: none; }
-.pc3d-none { color: var(--ui-muted, #8b9bb4); }
+.pc3d-none { color: var(--ui-muted); }
 
 .pc3d-acts {
   display: grid;
@@ -136,7 +136,7 @@
 
 .pc3d-why {
   width: 100%;
-  color: var(--ui-muted, #8b9bb4);
+  color: var(--ui-muted);
   font-size: var(--fs-xs);
 }
 
@@ -152,7 +152,7 @@
   border-radius: var(--r-s, 8px);
   background: var(--ui-cell, #181425);
   box-shadow: inset 0 0 0 1px var(--ui-accent, #feae34), inset 0 1px 6px rgba(254, 174, 52, 0.25);
-  color: var(--ui-muted, #8b9bb4);
+  color: var(--ui-muted);
 }
 .pc3d-feat.pc3d-treasure:last-child { margin-bottom: 0; }
 .pc3d-feat.pc3d-treasure::before {

@@ -34,7 +34,7 @@
 #ui .field-card-time.ripe { color: var(--ui-accent, #feae34); }
 #ui .field-card-lines { margin-top: 4px; display: flex; flex-direction: column; gap: 2px; }
 #ui .field-card-lines:empty { display: none; }
-#ui .field-card-line { font: 11px/1.3 var(--font); color: var(--ui-muted, #c0cbdc); }
+#ui .field-card-line { font: 11px/1.3 var(--font); color: var(--ui-muted); }
 
 body.in-crypt3d #ui .field-card,
 body.in-mine3d #ui .field-card,

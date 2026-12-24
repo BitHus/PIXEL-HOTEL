@@ -1,5 +1,5 @@
 /* 3D title screen (title3d.ts). Lantern colours, the game font, a 64 px tall Play button (touch first). */
-.title3d { position: fixed; inset: 0; z-index: 200; background: #141a33; touch-action: none; user-select: none; -webkit-user-select: none; }
+.title3d { position: fixed; inset: 0; z-index: 200; background: #141a33 url('../../assets/ui/painted/title_night.webp') 50% 0 / cover no-repeat; touch-action: none; user-select: none; -webkit-user-select: none; }
 .title3d canvas { display: block; width: 100%; height: 100%; image-rendering: auto; }
 .title3d.gone { background: transparent; pointer-events: none; }
 .title3d-play {
@@ -19,14 +19,14 @@
   min-width: 200px;
   border: 0;
   border-radius: var(--r-full, 999px);
-  background: var(--ui-accent, #feae34);
-  color: var(--ui-ink, #181425);
-  text-shadow: none;
-  box-shadow: inset 0 3px 0 #fee761, inset 0 -4px 0 rgba(247, 118, 34, 0.55), 0 0 0 2px #181425, 0 5px 0 #181425, 0 0 32px rgba(254, 174, 52, 0.35);
+  background: linear-gradient(180deg, #ffcf62 0%, #f8af35 50%, #e28a1e 100%);
+  color: #2a120c;
+  text-shadow: 0 1px 0 rgba(255, 240, 180, 0.6);
+  box-shadow: inset 0 2px 0 #fff0b4, inset 0 -4px 0 rgba(138, 72, 18, 0.6), 0 0 0 2px #2a120c, 0 0 0 6px #7a4630, 0 0 0 7px #b97d34, 0 0 0 9px #2a120c, 0 14px 0 -1px #2a120c, 0 0 36px rgba(254, 174, 52, 0.35);
 }
 .title3d-play:focus { outline: none; }
-.title3d-play:focus-visible { outline: 2px solid var(--ui-cream, #ead4aa); outline-offset: 4px; }
-.title3d-play.pressed { box-shadow: inset 0 3px 0 #fee761, 0 0 0 2px #181425, 0 1px 0 #181425; }
+.title3d-play:focus-visible { outline: 2px solid var(--ui-cream, #ead4aa); outline-offset: 12px; }
+.title3d-play.pressed { box-shadow: inset 0 3px 4px rgba(42, 18, 12, 0.5), 0 0 0 2px #2a120c, 0 0 0 6px #7a4630, 0 0 0 9px #2a120c; }
 .title3d-cover { position: absolute; inset: 0; background: radial-gradient(circle at 50% 45%, #feae34, #b86f50 55%, #3e2731); opacity: 0; pointer-events: none; }
 .title3d-cover.on { opacity: 1; animation: title3d-fadeout 0.55s ease-in 0.05s forwards; }
 @keyframes title3d-breathe { 50% { transform: translateX(-50%) scale(1.05); } }
@@ -55,5 +55,5 @@
 }
 .title3d.wide .title3d-tag {
   left: var(--title-x); top: calc(var(--title-y) + clamp(10px, 5vh, 62px)); bottom: auto; font-size: clamp(18px, 2.8vh, 30px);
-  padding: 0.35em 0.9em; border-radius: 999px; background: rgba(24, 20, 37, 0.8); /* lit windows behind it */
+  padding: 0.35em 0.9em; border-radius: 999px; background: rgba(32, 18, 17, 0.8); /* lit windows behind it */
 }

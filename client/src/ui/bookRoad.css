@@ -57,7 +57,7 @@
   line-height: 10px;
   text-align: center;
 }
-.book-road-hidden { color: var(--ui-muted, #8b9bb4); opacity: 0.7; }
+.book-road-hidden { color: var(--ui-muted); opacity: 0.7; }
 .book-road-hinted::before { border-color: var(--candle, #feae34); }
 .book-road-found::before {
   content: '\2713';
@@ -90,7 +90,7 @@
   -webkit-text-fill-color: transparent;
   animation: book-road-shimmer 3.5s linear infinite;
 }
-.book-road-clue { color: var(--ui-muted, #8b9bb4); }
+.book-road-clue { color: var(--ui-muted); }
 .book-road-pair { color: var(--ui-text, #ead4aa); opacity: 0.85; }
 
 @keyframes book-road-shimmer {

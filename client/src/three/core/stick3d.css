@@ -17,14 +17,14 @@
   height: 104px;
   margin: -52px 0 0 -52px;
   border: 2px solid rgba(255, 246, 224, 0.45);
-  background: rgba(24, 20, 37, 0.3);
+  background: rgba(32, 18, 17, 0.3);
 }
 #ui .st3d-thumb {
   width: 48px;
   height: 48px;
   margin: -24px 0 0 -24px;
   background: rgba(255, 246, 224, 0.75);
-  box-shadow: 0 2px 0 rgba(24, 20, 37, 0.5);
+  box-shadow: 0 2px 0 rgba(32, 18, 17, 0.5);
 }
 #ui .st3d-rest {
   left: calc(24px + env(safe-area-inset-left));
@@ -32,7 +32,7 @@
   width: 92px;
   height: 92px;
   border: 2px dashed rgba(255, 246, 224, 0.4);
-  background: rgba(24, 20, 37, 0.16);
+  background: rgba(32, 18, 17, 0.16);
 }
 #ui .st3d-base[hidden],
 #ui .st3d-thumb[hidden],
@@ -83,7 +83,7 @@
   margin: -8px 0 0 -8px;
   border: 2px solid rgba(255, 246, 224, 0.85);
   border-radius: 50%;
-  box-shadow: 0 0 0 1px rgba(24, 20, 37, 0.45), inset 0 0 0 1px rgba(24, 20, 37, 0.35); /* LOOK PASS: reads on light and dark floors */
+  box-shadow: 0 0 0 1px rgba(32, 18, 17, 0.45), inset 0 0 0 1px rgba(32, 18, 17, 0.35); /* LOOK PASS: reads on light and dark floors */
   background: radial-gradient(circle, rgba(255, 246, 224, 0.35) 0 2px, transparent 3px); /* a dot where the finger landed */
   pointer-events: none;
   z-index: 2;

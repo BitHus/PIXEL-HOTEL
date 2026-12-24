@@ -20,7 +20,7 @@
 }
 #ui .old-hand .confirm-info .catalog-sub + .catalog-sub {
   font-size: 13px;
-  color: var(--ui-muted, #8b9bb4);
+  color: var(--ui-muted);
 }
 #ui .old-hand .confirm-buttons {
   flex-wrap: nowrap;
@@ -35,7 +35,7 @@
   border: 0;
   border-image: none;
   border-radius: var(--r-full, 999px);
-  background: var(--ui-well, rgba(24, 20, 37, 0.72));
+  background: var(--ui-well, rgba(32, 18, 17, 0.72));
   box-shadow: var(--ui-surface);
   color: var(--ui-cream, #ead4aa);
   font-family: var(--font);
@@ -44,14 +44,14 @@
   text-shadow: none;
 }
 #ui .old-hand .confirm-buttons .btn.primary {
-  background: var(--ui-accent, #feae34);
-  box-shadow: inset 0 1px 0 #fee761, var(--ui-ring), var(--ui-drop);
+  background: var(--btn-gold);
+  box-shadow: var(--btn-gold-sh);
   color: var(--ui-ink, #181425);
 }
 #ui .old-hand .confirm-buttons .btn.quiet {
   background: none;
   box-shadow: none;
-  color: var(--ui-muted, #8b9bb4);
+  color: var(--ui-muted);
   font-size: 13px;
 }
 #ui .old-hand .confirm-buttons .btn:active {

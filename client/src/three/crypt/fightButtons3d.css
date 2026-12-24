@@ -30,8 +30,8 @@ body:not(.in-mine3d) #ui .fb3d-mine {
   padding: 0;
   border: 0;
   border-radius: var(--r-full, 999px);
-  background: rgba(24, 20, 37, 0.72);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 0 2px rgba(24, 20, 37, 0.55), 0 3px 0 rgba(24, 20, 37, 0.55);
+  background: rgba(32, 18, 17, 0.72);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 0 2px rgba(32, 18, 17, 0.55), 0 3px 0 rgba(32, 18, 17, 0.55);
   color: #fff;
   pointer-events: auto;
   touch-action: none;
@@ -63,7 +63,7 @@ body:not(.in-mine3d) #ui .fb3d-mine {
 /* RT1 (FIXLIST M-2): the dodge disc's word, always shown (the same ink pill as the ACTION word); dims with the cooldown. */
 #ui .fb3d .fb3d-act-label.fb3d-roll-label {
   bottom: -15px;
-  color: #c0cbdc;
+  color: var(--ui-soft);
 }
 
 #ui .fb3d-dodge.cooling .fb3d-act-label.fb3d-roll-label {
@@ -84,7 +84,7 @@ body:not(.in-mine3d) #ui .fb3d-mine {
 
 /* The dodge cooldown: a ring that fills back (conic) while --fb3d-ready goes 0 -> 1; dim until ready. */
 #ui .fb3d-dodge.cooling {
-  background: rgba(24, 20, 37, 0.5);
+  background: rgba(32, 18, 17, 0.5);
 }
 
 #ui .fb3d-dodge.cooling .fb3d-roll-icon {
@@ -163,7 +163,7 @@ body:not(.in-mine3d) #ui .fb3d-mine {
   transform: translateX(-50%);
   padding: 1px 6px 2px;
   border-radius: var(--r-full, 999px);
-  background: rgba(24, 20, 37, 0.82);
+  background: rgba(32, 18, 17, 0.82);
   box-shadow: 0 0 0 1px rgba(254, 174, 52, 0.45);
   font-family: var(--font), sans-serif;
   font-size: var(--fs-2xs);
@@ -262,7 +262,7 @@ body:is(.in-crypt3d, .in-mine3d):not(.thumbs-on) #ui .run3d-corner .run-leave {
   pointer-events: none;
 }
 #ui .fb3d-mine .fb3d-attack[data-act='attack'] {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 0 0 2px #e43b44, 0 3px 0 2px rgba(24, 20, 37, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 0 0 2px #e43b44, 0 3px 0 2px rgba(32, 18, 17, 0.55);
 }
 #ui .fb3d-mine .fb3d-attack[data-act='attack'] > .pixel-icon {
   animation: fb3d-act-hit 0.18s ease-out;
@@ -281,7 +281,7 @@ body.in-crypt3d:not(.thumbs-on) #ui .fb3d-crypt .fb3d-dodge {
   height: 56px;
 }
 #ui .fb3d-crypt .fb3d-attack.ready:not(.open) {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 0 3px #feae34, 0 3px 0 3px rgba(24, 20, 37, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 0 3px #feae34, 0 3px 0 3px rgba(32, 18, 17, 0.55);
 }
 #ui .fb3d-attack.miss {
   animation: fb3d-miss 0.24s linear;

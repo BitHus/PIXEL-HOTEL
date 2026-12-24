@@ -29,13 +29,13 @@
   font-size: 14px;
   line-height: 20px;
   color: var(--ui-text, #ead4aa);
-  background: var(--ui-bg, rgba(38, 43, 68, 0.92));
+  background: var(--ui-bg, rgba(67, 42, 40, 0.92));
   border-radius: 6px;
   padding: 0 0 10px;
-  box-shadow: inset 0 1px 0 var(--ui-lit, #3a4466), 0 0 0 1px var(--ui-line, #181425), 0 3px 0 rgba(24, 20, 37, 0.55);
+  box-shadow: inset 0 1px 0 var(--ui-lit, #3a4466), 0 0 0 1px var(--ui-line, #181425), 0 3px 0 rgba(32, 18, 17, 0.55);
 }
 .ui-panel.ui-panel.rl3d-today.rl3d-today-kept {
-  box-shadow: inset 3px 0 0 var(--ui-accent, #feae34), inset 0 1px 0 var(--ui-lit, #3a4466), 0 0 0 1px var(--ui-accent, #feae34), 0 3px 0 rgba(24, 20, 37, 0.55);
+  box-shadow: inset 3px 0 0 var(--ui-accent, #feae34), inset 0 1px 0 var(--ui-lit, #3a4466), 0 0 0 1px var(--ui-accent, #feae34), 0 3px 0 rgba(32, 18, 17, 0.55);
 }
 .rl3d-today-top {
   display: flex;
@@ -62,7 +62,7 @@
   border-radius: 50%;
   background: none;
   box-shadow: none;
-  color: var(--ui-muted, #8b9bb4);
+  color: var(--ui-muted);
   font-family: var(--font);
   font-size: 22px;
   line-height: 44px;
@@ -73,7 +73,7 @@
 .ui-panel.ui-panel.rl3d-today .rl3d-today-x:hover,
 .ui-panel.ui-panel.rl3d-today .rl3d-today-x:focus-visible {
   color: var(--ui-text, #ead4aa);
-  background: rgba(24, 20, 37, 0.45);
+  background: rgba(32, 18, 17, 0.45);
   outline: none;
 }
 .ui-panel.ui-panel.rl3d-today .rl3d-today-x:active {

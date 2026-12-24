@@ -8,10 +8,10 @@
   font-size: 13px;
   line-height: 16px;
   max-width: min(300px, calc(100vw - 2 * var(--edge) - var(--side-col, 56px)));
-  box-shadow: 0 0 0 2px var(--outline, #181425), 0 0 0 3px var(--ui-lit, #3a4466), 0 3px 0 3px rgba(24, 20, 37, 0.5);
+  box-shadow: 0 0 0 2px var(--outline, #181425), 0 0 0 3px var(--ui-lit, #3a4466), 0 3px 0 3px rgba(32, 18, 17, 0.5);
 }
-:root .toast.toast.ui-hud.toast-good { box-shadow: 0 0 0 2px var(--outline, #181425), 0 0 0 3px var(--ui-accent, #fee761), 0 3px 0 3px rgba(24, 20, 37, 0.5); }
-:root .toast.toast.ui-hud.toast-warn { box-shadow: 0 0 0 2px var(--outline, #181425), 0 0 0 3px #f6757a, 0 3px 0 3px rgba(24, 20, 37, 0.5); }
+:root .toast.toast.ui-hud.toast-good { box-shadow: 0 0 0 2px var(--outline, #181425), 0 0 0 3px var(--ui-accent, #fee761), 0 3px 0 3px rgba(32, 18, 17, 0.5); }
+:root .toast.toast.ui-hud.toast-warn { box-shadow: 0 0 0 2px var(--outline, #181425), 0 0 0 3px #f6757a, 0 3px 0 3px rgba(32, 18, 17, 0.5); }
 .toast.ui-hud .toast-icon { width: 20px; height: 20px; }
 .toast.ui-hud .toast-text {
   display: -webkit-box;
@@ -42,9 +42,9 @@
   place-items: center;
   border: 0;
   border-radius: 50%;
-  background: rgba(24, 20, 37, 0.85);
-  box-shadow: inset 0 1px 0 var(--ui-lit, #3a4466), 0 0 0 1px var(--ui-line, #3a4466), 0 2px 0 1px rgba(24, 20, 37, 0.35);
+  background: rgba(32, 18, 17, 0.85);
+  box-shadow: inset 0 1px 0 var(--ui-lit, #3a4466), 0 0 0 1px var(--ui-line, #3a4466), 0 2px 0 1px rgba(32, 18, 17, 0.35);
 }
 .hotbar .hotbar-punch .punch-icon { width: 26px; height: 26px; image-rendering: pixelated; opacity: 0.55; }
-.hotbar .hotbar-punch.on { box-shadow: 0 0 0 2px var(--ui-accent, #fee761), 0 2px 0 2px rgba(24, 20, 37, 0.35); }
+.hotbar .hotbar-punch.on { box-shadow: 0 0 0 2px var(--ui-accent, #fee761), 0 2px 0 2px rgba(32, 18, 17, 0.35); }
 .hotbar .hotbar-punch.on .punch-icon { opacity: 1; }
