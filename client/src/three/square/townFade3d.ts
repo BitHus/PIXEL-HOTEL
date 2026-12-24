@@ -88,6 +88,21 @@ export interface FadeBlock {
   /** Opacity now and whether the block is asked to be see-through. */
   v: number;
   hiding: boolean;
+  /** The block's own stretch of the town's glow mesh (lantern glass, lit windows): its aGone vertices fade with the house. */
+  glow?: { gone: THREE.BufferAttribute; start: number; count: number };
+}
+
+/** A mesh that hangs on a block's house but is not part of its baked mesh (the tavern's word boards): it fades with the block. */
+export interface BlockFollower {
+  block: string;
+  mesh: THREE.Mesh;
+  material: THREE.Material;
+}
+const followers = new Set<BlockFollower>();
+/** Returns the undo. */
+export function followTownBlock(f: BlockFollower): () => void {
+  followers.add(f);
+  return () => void followers.delete(f);
 }
 
 /** One step of every block's fade. */
@@ -97,8 +112,15 @@ export function stepTownFade(blocks: readonly FadeBlock[], g: { x: number; z: nu
   for (const b of blocks) {
     b.hiding = blockHides(b.hiding, b.boxes, avatar, g) || archFade(b.hiding, b.boxes, avatar, arrival, g);
     const goal = b.hiding ? FADE_OPACITY : 1;
-    if (b.v === goal) continue;
-    b.v = still ? goal : easeRoof(b.v, goal, dt);
-    applyRoofFade(b.mesh, b.material, b.v);
+    if (b.v !== goal) {
+      b.v = still ? goal : easeRoof(b.v, goal, dt);
+      applyRoofFade(b.mesh, b.material, b.v);
+      if (b.glow) {
+        // Above 0 marks house glass (no peephole for it): 1.001 - v of its pixels are left out (peepGlowMaterial).
+        (b.glow.gone.array as Float32Array).fill(1.001 - b.v, b.glow.start, b.glow.start + b.glow.count);
+        b.glow.gone.needsUpdate = true;
+      }
+    }
+    for (const f of followers) if (f.block === b.id) applyRoofFade(f.mesh, f.material, b.v);
   }
 }

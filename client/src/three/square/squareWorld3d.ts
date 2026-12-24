@@ -196,7 +196,9 @@ function hotelSign(): THREE.Mesh {
   tex.magFilter = THREE.NearestFilter;
   tex.minFilter = THREE.LinearFilter;
   tex.generateMipmaps = false;
-  const m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 });
+  // 24 DEC: the town's own material, so the sign opens round the player with the wall it hangs on.
+  const m = natureMaterial();
+  Object.assign(m, { map: tex, roughness: 0.7, vertexColors: false });
   m.userData.ownTexture = true;
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.41), m);
   mesh.rotation.x = -0.12;
@@ -380,13 +382,12 @@ export function buildSquareWorld(room: Room): World {
   // W1b: the big world's gate house is shorter; its look is made from its own (shorter) footprint.
   const looks = big ? buildings.map((b, i) => facadeLook(b, i)) : townFacades();
   const blocks: FadeBlock[] = [];
-  const blockGlow: THREE.BufferGeometry[] = [];
+  const blockGlow: { block: FadeBlock; geo: THREE.BufferGeometry }[] = [];
   for (const [id, list] of townBlocks(buildings)) {
     const bt = new THREE.Group();
     for (const i of list) houseFacade(bt, buildings[i]!, looks[i]!, snowy, fest?.season === 'midwinter'); // BIG-TAV-3: the door wreath
     const bb = bakeParts(bakeHide(bt, 'down'));
     freeTemplate(bt);
-    if (bb.glow) blockGlow.push(bb.glow);
     const geo = joinBaked(bb.solid.map((x) => x.geo));
     if (!geo) continue;
     geo.computeBoundingSphere();
@@ -397,7 +398,9 @@ export function buildSquareWorld(room: Room): World {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     group.add(mesh);
-    blocks.push({ id, mesh, material, boxes: list.map((i) => houseBounds(buildings[i]!)), v: 1, hiding: false });
+    const block: FadeBlock = { id, mesh, material, boxes: list.map((i) => houseBounds(buildings[i]!)), v: 1, hiding: false };
+    blocks.push(block);
+    if (bb.glow) blockGlow.push({ block, geo: bb.glow });
   }
   // W1b: the Tappoort, the road out to the land bridge and what stands along it: ONE baked mesh, big world only.
   if (big) {
@@ -449,7 +452,19 @@ export function buildSquareWorld(room: Room): World {
   });
   // The castle front's own lights are a mesh apart: they go out of sight with the castle when you look from behind it.
   const [townGlow, castleGlow] = splitGlow(baked.glow);
-  const glow = joinBaked([...(townGlow ? [townGlow] : []), ...blockGlow]);
+  // One mesh still (one draw call): aGone lets each house block's own stretch fade with its house (townFade3d.ts).
+  let at = townGlow?.getAttribute('position').count ?? 0;
+  for (const { block, geo } of blockGlow) {
+    const count = geo.getAttribute('position').count;
+    block.glow = { gone: null!, start: at, count };
+    at += count;
+  }
+  const glow = joinBaked([...(townGlow ? [townGlow] : []), ...blockGlow.map((g) => g.geo)]);
+  if (glow) {
+    const gone = new THREE.BufferAttribute(new Float32Array(at), 1);
+    glow.setAttribute('aGone', gone);
+    for (const { block } of blockGlow) block.glow!.gone = gone;
+  }
   if (glow) group.add(Object.assign(new THREE.Mesh(glow, bakedGlow), { name: 'town-glow' }));
   const northGlow = castleGlow ? Object.assign(new THREE.Mesh(castleGlow, bakedGlow), { name: 'town-castle-lights' }) : null;
   if (northGlow) group.add(northGlow);
