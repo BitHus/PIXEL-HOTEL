@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
-import { PALETTE } from '@pixel-hotel/shared';
+import { CROP_TYPES, PALETTE } from '@pixel-hotel/shared';
+import trees from '../../../../shared/data/trees.json';
 import skills from '../../../../shared/data/skills.json';
 import { FOOD_TYPES, slotOfDish } from '@pixel-hotel/shared';
 import { DISHES, dishArt, dishPicture } from '../drawn/dishDraw.ts';
@@ -260,5 +261,30 @@ describe('THE KITCHEN CHAIN pictures (24 Dec)', () => {
       while (todo.length) for (const [x, y] of near(todo.pop()!)) if (at(x, y) && !met.has(y * n + x)) { met.add(y * n + x); todo.push(y * n + x); }
       expect(met.size, `${f} loose specks`).toBe(full.length);
     }
+  });
+});
+
+describe('FOOD SEED SACKS and saplings (25 Dec)', () => {
+  const ids = [...CROP_TYPES.map((c) => c.seed), ...trees.map((t) => `${t.id}_sapling`)];
+  it('one per crop and tree: 32 px, hard Endesga 32 pixels, a dark rim, 1 px clear all round, none alike; the bake leaves them alone', () => {
+    const outs = new Set(list.map((i) => i.out));
+    const seen: string[] = [];
+    for (const id of ids) {
+      const f = `sprites/icons/${id}.png`;
+      expect(outs.has(f), f).toBe(false);
+      const { data, width, height } = PNG.sync.read(fs.readFileSync(path.join(ASSETS, f)));
+      expect([width, height], f).toEqual([32, 32]);
+      const full = (x: number, y: number): boolean => data[(y * 32 + x) * 4 + 3]! > 0;
+      for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+        const i = (y * 32 + x) * 4;
+        if (!full(x, y)) continue;
+        expect(x > 0 && y > 0 && x < 31 && y < 31, `${f} edge ${x},${y}`).toBe(true);
+        expect(data[i + 3], f).toBe(255);
+        expect(PAL.has(`#${data.subarray(i, i + 3).toString('hex')}`), f).toBe(true);
+        if (!full(x + 1, y) || !full(x - 1, y) || !full(x, y + 1) || !full(x, y - 1)) expect(data[i]! + data[i + 1]! + data[i + 2]!, `${f} rim ${x},${y}`).toBeLessThan(90);
+      }
+      seen.push(data.toString('base64'));
+    }
+    expect(new Set(seen).size).toBe(ids.length);
   });
 });

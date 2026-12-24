@@ -164,7 +164,7 @@ export const PIXEL_RAW: ReadonlySet<string> = new Set(['turnip', 'potato', 'carr
   'copper_ore', 'iron_ore', 'silver_ore', 'gold_ore', 'cobalt_ore', 'mithril_ore', 'copper_bar', 'iron_bar', 'silver_bar', 'gold_bar', 'cobalt_bar', 'mithril_bar']);
 export const CROP_ICONS: readonly string[] = ['carrot', 'beet', 'onion', 'leek', 'pepper', 'berry', 'pumpkin', 'sunmelon', 'honey_root', 'brown_cap', 'glowcap',
   'barley', 'cabbage', 'parsnip', 'butter_squash', 'hedge_plum', 'emberroot'];
-/** FV4 SEED SACKS: every crop seed = a burlap sack in the seed's colours with the harvested crop leaning on it (13, crops.json seed ids). */
+/** SEED SACKS: every crop seed = the same tied cloth sack with one whole crop big in front (drawn pixels, art-src/ui-icons/seeds-25dec/build.py; crops.json seed ids). */
 export const SEED_SACKS: readonly string[] = [
   'turnip_seed', 'potato_seed', 'carrot_seed', 'beet_seed', 'onion_seed', 'leek_seed', 'pepper_seed', 'berry_seed', 'pumpkin_seed',
   'sunmelon_seed', 'honey_root_seed', 'brown_cap_seed', 'glowcap_spore',
@@ -405,10 +405,10 @@ export function bakeList(nodeBranch: Readonly<Record<string, string>>): BakeItem
   // FISH ICONS R1 (fx/fishCharms3d.ts): the 12 catch fish, one silhouette each, same parts as the 3D catch show
   for (const [id, ramp] of Object.entries(FISH_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape: fishShapeId(id), ramp, size: 32, group: 'fish' });
   for (const id of CROP_ICONS) if (!PIXEL_RAW.has(id)) out.push({ out: `sprites/icons/${id}.png`, shape: 'crop', crop: id, ramp: NO_RAMP, size: 32, group: 'crop' });
-  for (const id of SEED_SACKS) out.push({ out: `sprites/icons/${id}.png`, shape: 'seed', seed: id, ramp: NO_RAMP, size: 32, group: 'seed' });
+  // Food seed sacks and saplings are drawn pixel pictures since 25 Dec (art-src/ui-icons/seeds-25dec/build.py): the bake must not write over them.
   // Dishes are pixel pictures since 24 Dec (art-src/ui-icons/dishes-24dec/build.py): the bake must not write over them.
   for (const id of CLOTHES_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'obj', obj: `wear:${id}`, ramp: NO_RAMP, size: 32, group: 'clothes' });
-  for (const id of SEED_POD_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'obj', obj: `seed:${id}`, ramp: NO_RAMP, size: 32, group: 'seedpod' });
+  for (const id of SEED_POD_ICONS) if (!id.endsWith('_sapling')) out.push({ out: `sprites/icons/${id}.png`, shape: 'obj', obj: `seed:${id}`, ramp: NO_RAMP, size: 32, group: 'seedpod' });
   for (const id of FURNITURE_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'model', model: id, ramp: NO_RAMP, size: 32, group: 'furniture', ...(ICON_OBJ[id] ? { obj: ICON_OBJ[id] } : {}) });
   for (const [where, id] of Object.entries(WHERE_BADGES)) out.push({ out: `ui/icons/where_${where}.png`, shape: 'model', model: id, ramp: NO_RAMP, size: 32, group: 'furniture' });
   for (const [name, [shape, ramp]] of Object.entries(ACTION_ICONS)) out.push({ out: `ui/icons/${name}.png`, shape, ramp, size: 64, group: 'action' });
