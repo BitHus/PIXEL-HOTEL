@@ -2,7 +2,7 @@
 // Any room kind uses it (tavern, hotel, cellar; farm and lake later): setRoom swaps the whole room in place. Picking: which item, floor
 // point, surface top or back-wall point is under a ray. Wall items hide with their wall when it is cut away. No rules here.
 import * as THREE from 'three';
-import { BUILD_CELL, footprintRect, getFurnitureType, rectsOverlap, hasOnOff, inStaffZone, isPublicRoomId, kitchenZone, staffZones, topRect, wallHookBlocked, wallRuns, WALL_SIDES, type AvatarLook, type FurnitureItem, type Point, type Rect, type Room, type WallRun, type WallSide } from '@pixel-hotel/shared';
+import { BUILD_CELL, cellarFixtures, footprintRect, getFurnitureType, rectsOverlap, hasOnOff, inStaffZone, isPublicRoomId, kitchenZone, staffZones, topRect, wallHookBlocked, wallRuns, WALL_SIDES, type AvatarLook, type FurnitureItem, type Point, type Rect, type Room, type WallRun, type WallSide } from '@pixel-hotel/shared';
 import { dropFlames, U } from '../kit.ts';
 import { cloneFinished } from '../models/finish.ts';
 import { furnitureModel, SURFACE_Y } from '../models.ts';
@@ -20,6 +20,7 @@ import { barFront } from './barFront.ts';
 import { barSteps, barStepMeshes, BAR_STEP_Y, type BarStep } from './barStep.ts';
 import type { YieldBox } from './shell/shellKit.ts';
 import { tavernLeanOn } from './shell/shellFlags.ts';
+import { cellarWorkModel } from '../models/cellarWork.ts';
 import { lightPoolPlan } from './shell/lightPoolPlan.ts';
 import { backWallsShow, freeYaw, itemPose3d, WALL_FACE, WALL_YAW, wallShows, wallSideOf } from './itemPose.ts';
 import { isRugType, rugLifts } from './rugStack.ts';
@@ -305,6 +306,21 @@ export class RoomView3d {
       const parts = type.wall === true || movable ? [] : occluderPartsOf(model);
       this.models.set(item.uid, { model, key, wall: type.wall === true, placedY: model.position.y, side, typeId: item.typeId, tall: parts.length > 0, parts });
     }
+    // CELLAR 24 DEC: the vault's own pieces (shared cellarFixtures.ts) under a uid no item has: same batch, same fade, never picked.
+    for (const [i, f] of cellarFixtures(this.room, this.items).entries()) {
+      const uid = -1 - i;
+      const key = `${f.id}:${f.rect.x}:${f.rect.y}`;
+      keep.add(uid);
+      const had = this.models.get(uid);
+      if (had?.key === key) continue;
+      if (had) this.dropModel(had.model);
+      const model = cellarWorkModel(f.id);
+      model.position.set((f.rect.x + f.rect.w / 2) / U, 0, (f.rect.y + f.rect.h / 2) / U);
+      model.userData.uid = uid;
+      this.group.add(model);
+      const parts = occluderPartsOf(model);
+      this.models.set(uid, { model, key, wall: false, placedY: 0, side: 'back', typeId: f.id, tall: parts.length > 0, parts });
+    }
     for (const [uid, m] of this.models) {
       if (keep.has(uid)) continue;
       this.dropModel(m.model);
@@ -455,12 +471,12 @@ export class RoomView3d {
     const lite = this.lite();
     mergeInto(floor, this.batchFloor, lite);
     for (const s of WALL_SIDES) mergeInto(wall[s], this.batchWall[s], lite);
-    if (this.room.kind === 'shop') this.shade();
+    if (this.room.kind === 'shop' || this.room.kind === 'cellar') this.shade();
     this.rebuildTall();
     this.still.refresh();
   }
 
-  /** DRAW1 22 DEC: the soft contact shadows under the standing pieces (contactShade.ts), part of the low batch (cleared with it). */
+  /** DRAW1 22 DEC: the soft contact shadows under the standing pieces (contactShade.ts; since 24 Dec in the cellar too), part of the low batch (cleared with it). */
   private shade(): void {
     const lifts = rugLifts(this.items, this.room.id, rugThick);
     const rugs = this.items.filter((i) => i.onItemUid === null && isRugType(i.typeId) && !this.hidden.has(i.uid)).map((i) => ({ r: footprintRect(i), top: (lifts.get(i.uid) ?? 0) + rugThick(i.typeId) }));
@@ -471,6 +487,10 @@ export class RoomView3d {
       const f = footprintRect(i);
       const y = Math.max(0.006, ...rugs.filter((g) => rectsOverlap(g.r, f)).map((g) => g.top + 0.006));
       const s = shadeSpotOf(m.model, y);
+      if (s) spots.push(s);
+    }
+    for (const [uid, m] of this.models) {
+      const s = uid < 0 ? shadeSpotOf(m.model, 0.006) : null;
       if (s) spots.push(s);
     }
     const walls = wallRuns(this.room).map((r): ShadeWall => {

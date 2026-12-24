@@ -5,6 +5,7 @@
 // blocks as walls, which is the safe side.
 
 import { BLOCK_STACK_RISE_PX, BUILD_CELL, LEVEL_LIFT_TAU_MS } from './config.ts';
+import { cellarFixtures } from './cellarFixtures.ts';
 import { fixedBlockers } from './farmLayout.ts';
 import { getFurnitureType, itemBlockers, type FurnitureLookup } from './furniture.ts';
 import { buildNavGrid, type NavGrid } from './nav.ts';
@@ -33,7 +34,7 @@ export function findTopCells(room: Room): Rect[] {
 
 /** What blocks the PLAYER: blocking furniture, fixed things, plants (a plant on a block still blocks) and a placed find on top. Other blocks do not. */
 export function walkBlockers(room: Room, items: readonly FurnitureItem[], types: FurnitureLookup = getFurnitureType): Rect[] {
-  return [...itemBlockers(items, room.id, types), ...fixedBlockers(room), ...plantList(room).map((p) => cellRectOf(p.c, p.r)), ...findTopCells(room)];
+  return [...itemBlockers(items, room.id, types), ...fixedBlockers(room), ...plantList(room).map((p) => cellRectOf(p.c, p.r)), ...findTopCells(room), ...cellarFixtures(room, items, types).map((f) => f.rect)];
 }
 
 /** The player's nav grid: blocks are walkable cells with a level (STYLE 7: a stair on top = n - 0.5 plus its facing). `extra` = more blockers (debug rects). */

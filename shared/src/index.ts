@@ -104,6 +104,7 @@ export * from './moreItems.ts';
 export * from './dungeon/index.ts';
 export * from './realm/index.ts';
 export * from './farmLayout.ts';
+export * from './cellarFixtures.ts';
 export * from './seeds.ts';
 export * from './treeData.ts';
 export * from './splice.ts';
