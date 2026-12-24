@@ -42,6 +42,11 @@ export function cellarProblem(state: GameState): CellarProblem | null {
   return cellarBuildProblem(state.player);
 }
 
+/** x of the free rack of a new cellar: just right of the stair door, under the ledger board (stores and stations fill the rest). */
+export function cellarRackSpot(room: Pick<Room, 'w'>): number {
+  return Math.min(128, room.w / 2);
+}
+
 /** How many keg racks a cellar of this level takes. */
 export function cellarRackCap(level: RoomLevel): number {
   return CELLAR_RACK_MAX_BY_LEVEL[level - 1] ?? 0;
@@ -72,7 +77,7 @@ function moveInto(state: GameState, room: Room, list: readonly FurnitureItem[], 
 }
 
 /** A batch whose machine went to the bag gives its crops back (the same rule as picking a machine up). */
-function settleOrphans(state: GameState): GameState {
+export function settleOrphans(state: GameState): GameState {
   const at = state.tavern.updatedAt;
   return returnOrphanWorks(returnOrphanCasks(returnOrphanCooks(returnOrphanBrews(state, at), at), at), at);
 }
@@ -142,7 +147,7 @@ export function buildCellar(state: GameState, at: number): GameState | null {
   const room = createRoom(nextRoomId(paid.rooms), 'cellar', 1, paid.player.id);
   const next: GameState = { ...paid, rooms: [...paid.rooms, room], player: { ...paid.player, cellarRoomId: room.id } };
   // Against the north wall just right of the door, with room for a second rack farther right.
-  const placed = moveInto(next, room, [{ ...rack, roomId: room.id }], { x: room.w / 2, y: BUILD_CELL / 2 });
+  const placed = moveInto(next, room, [{ ...rack, roomId: room.id }], { x: cellarRackSpot(room), y: BUILD_CELL / 2 });
   return clearDoorSpots(placed, state.tavern.roomId, at).state;
 }
 

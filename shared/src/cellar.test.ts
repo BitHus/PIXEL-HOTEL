@@ -6,11 +6,11 @@ import { createRoom, defaultShape, doorRect, shapesFor } from './room.ts';
 import { AMBIENT_LIGHT } from './config.ts';
 
 describe('the cellar room (CEL-1; the kitchen is a walled tavern area since SAVE 37)', () => {
-  it('the cellar has its shape with three growing levels, and there is no kitchen room kind', () => {
+  it('the cellar has its shape at 12 x 8 on every level (SAVE 77), and there is no kitchen room kind', () => {
     expect(shapesFor('cellar' as const).map((s) => s.id)).toEqual(['cellar_room']);
     expect(shapesFor('cellar').map((s) => s.id)).toEqual(['cellar_room']);
     const sizes = (kind: 'cellar') => ([1, 2, 3] as const).map((l) => { const r = createRoom(1, kind, l, 1); return [r.w / 32, r.h / 32]; });
-    expect(sizes('cellar')).toEqual([[8, 5], [10, 5], [10, 7]]);
+    expect(sizes('cellar')).toEqual([[12, 8], [12, 8], [12, 8]]);
     expect(defaultShape('cellar')).toBe('cellar_room');
   });
 
