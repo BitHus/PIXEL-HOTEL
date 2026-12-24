@@ -3,44 +3,16 @@
 // part of the model: room/showcase3d.ts draws them at SHOWCASE_SPOTS (model space), so the merged room batch never has to change.
 // Footprints and heights match shared/data/furniture.json (curio_shelf 64 x 8 px, 40 high; best_catch_plaque 48 x 6 px, 34 high).
 import type * as THREE from 'three';
-import { brass, bx, cy, rod, type Build } from './common.ts';
+import { brass, cy, rod, type Build } from './common.ts';
 import { rb, sph } from './chunky.ts';
 import { disc, dot, ex } from './chunky2.ts';
+import { curioShelf } from './racks.ts';
 
 const WALL = -0.06;
 
-// ---- CURIO SHELF (wall, 64 px): a walnut back with an arched crown, three oak cubbies, a brass tag under each ----
+// ---- CURIO SHELF (wall, 64 px): three cubbies under an arched crown (racks.ts, 24 Dec) ----
 const SHELF_LEDGE = 0.2;
 const SHELF_X = [-0.6, 0, 0.6] as const;
-
-function curioShelf(g: THREE.Group, w: number): void {
-  const W = w * 0.94;
-  // Back board and the arched crown (a flat half-moon on top, a brass knob).
-  rb(g, W, 0.97, 0.07, 'walnut', 0, 0.06, WALL + 0.035, 0.03);
-  const arch: [number, number][] = [];
-  for (let i = 0; i <= 10; i++) {
-    const a = Math.PI * (i / 10);
-    arch.push([Math.cos(a) * W * 0.3, Math.sin(a) * 0.2]);
-  }
-  ex(g, arch, 0.05, 'walnut', 0, 1.03, WALL + 0.012, 0.02);
-  sph(g, 0.05, brass(), 0, 1.3, WALL + 0.05);
-  // Floor ledge (fat, overhanging), top board, two side walls and two dividers: three cubbies.
-  rb(g, W + 0.08, 0.1, 0.3, 'oak', 0, SHELF_LEDGE - 0.1, 0.11, 0.035);
-  rb(g, W + 0.04, 0.08, 0.26, 'oak', 0, 1.0, 0.09, 0.03);
-  for (const x of [-W / 2 + 0.04, W / 2 - 0.04]) rb(g, 0.08, 0.82, 0.26, 'oak', x, SHELF_LEDGE, 0.08, 0.03);
-  for (const x of [-0.3, 0.3]) rb(g, 0.05, 0.78, 0.2, 'tan', x, SHELF_LEDGE, 0.075, 0.02);
-  // A soft green felt on each cubby floor (the things stand on it) and a small brass tag on the ledge front.
-  for (const x of SHELF_X) {
-    rb(g, 0.48, 0.025, 0.2, 'forest', x, SHELF_LEDGE, 0.06, 0.01);
-    bx(g, 0.16, 0.06, 0.02, brass(), x, SHELF_LEDGE - 0.08, 0.265, 0);
-  }
-  // Two little brackets under the ledge.
-  for (const x of [-W * 0.32, W * 0.32]) {
-    const b: [number, number][] = [[0, 0], [0.22, 0], [0, -0.2]];
-    const m = ex(g, b, 0.05, 'oak', x - 0.025, SHELF_LEDGE - 0.1, WALL + 0.07, 0.012);
-    m.rotation.y = -Math.PI / 2;
-  }
-}
 
 // ---- BEST-CATCH PLAQUE (wall, 48 px): an oval oak board with a walnut rim, two brass pins, a brass name plate ----
 const PLAQUE_FISH_Y = 0.62;
@@ -96,7 +68,7 @@ export const PLAQUE_TEXT_SPOT = { x: 0, y: PLAQUE_TEXT_Y, z: WALL + 0.185, w: 0.
 
 /** C5 showcase pieces by furniture type id. */
 export const SHOWCASE_MODELS: Record<string, Build> = {
-  curio_shelf: (g, w) => curioShelf(g, w),
+  curio_shelf: (g, w) => curioShelf(g, w, SHELF_LEDGE, SHELF_X),
   best_catch_plaque: (g, w) => plaque(g, w),
   jewel_plinth: (g, w) => jewelPlinth(g, w),
 };

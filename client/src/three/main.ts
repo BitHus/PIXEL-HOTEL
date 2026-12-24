@@ -158,7 +158,7 @@ async function start(): Promise<void> {
   const lightRoom = (): void => {
     lightGlass();
     view.world.night?.(stage.night);
-    stage.setLamplit?.(view.world.lamplit ?? false);
+    stage.setLamplit?.(view.world.lamplit ?? false, view.world.lampSpots);
     stage.setOpenAir?.(view.world.openAir === true);
     stage.setBackdrop?.(view.world.backdrop ?? null); // T13C-5: the cellar lies in dark earth, never under a pale day sky
   };

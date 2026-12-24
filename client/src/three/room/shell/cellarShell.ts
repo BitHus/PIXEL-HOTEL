@@ -183,12 +183,14 @@ export interface CellarShell {
   lights: THREE.PointLight[];
   /** The light pools on the floor (one mesh; dimmer by day). */
   pools: THREE.Mesh;
+  /** 24 DEC: where the room's own three lamps hang in this vault: at the lanterns of the west, east and south wall (stage.ts addLamps). */
+  lamps: [number, number][];
   /** R22-KITCHEN-2: the middle of the ledger board's slate (world units), beside the bottle rack; null when its bay is too narrow. */
   board: THREE.Vector3 | null;
 }
 
 /** The two lanterns' strength (world.ts lets them flicker). */
-export const LANTERN_POWER = [7, 7] as const;
+export const LANTERN_POWER = [4.2, 4.2] as const;
 
 /** Unlit vertex colours: a candle tip glows the same by day and night (the windows' glass is lit the same way). */
 const TIP_MAT = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
@@ -275,26 +277,43 @@ export function buildCellarShell(w: number, h: number, lay: CellarLayout, p: Cel
   }
   // C4 the stair lantern on an iron hook beside the stair door, and its warm light.
   const lights: THREE.PointLight[] = [];
-  const lanternAt = (x: number, power: number, reach: number): void => {
-    const c = yields.chunk(frames.north, 'north');
-    slab(c, 0.04, 0.04, 0.2, 'dusk', x, 1.86, 0.1);
-    cord(c, x, 1.86, 1.72, 0.17, 'dusk');
-    slab(c, 0.2, 0.04, 0.2, 'outline', x, 1.68, 0.17);
-    for (const dx of [-0.085, 0.085]) for (const dz of [-0.085, 0.085]) slab(c, 0.025, 0.24, 0.025, 'outline', x + dx, 1.44, 0.17 + dz);
-    slab(c, 0.22, 0.04, 0.22, 'outline', x, 1.4, 0.17);
+  /** A hanging lantern on a pillar: iron hook, cage, lit glass, its own pool of light on the floor. */
+  const lantern = (wall: CellarWall, at: number): void => {
+    const c = yields.chunk(frames[wall], wall);
+    const x = local(wall, at);
+    slab(c, 0.04, 0.04, 0.24, 'dusk', x, 1.88, 0.12);
+    cord(c, x, 1.88, 1.7, 0.21, 'dusk');
+    slab(c, 0.22, 0.04, 0.2, 'outline', x, 1.67, 0.19);
+    for (const dx of [-0.085, 0.085]) slab(c, 0.025, 0.24, 0.025, 'outline', x + dx, 1.44, 0.275); // the back bars are never seen
+    slab(c, 0.22, 0.04, 0.2, 'outline', x, 1.4, 0.19);
     // The lantern's glass glows (a tip, unlit).
-    slab(tips.chunk(frames.north, 'north'), 0.13, 0.17, 0.19, 'butter', x, 1.47, 0.17);
-    // 24 DEC: candle amber, not ember red, and a little stronger: the casks beside it are what you come for (their heads tell their age).
-    const l = new THREE.PointLight('#ffc08a', power, reach, 1.35);
-    l.position.set(x, 1.5, 0.7);
+    slab(tips.chunk(frames[wall], wall), 0.14, 0.2, 0.16, 'butter', x, 1.45, 0.19);
+    poolSpots.push([...toWorld(wall, at, 1.1), 2.1, 0.09]);
+  };
+  // 24 DEC (sheet kelderlicht): the light hangs a step into the room and falls off slowly: a wide warm pool, never one hot spot on the wall.
+  const real = (at: number, power: number): void => {
+    const l = new THREE.PointLight('#ffd0a0', power, 9, 1.05);
+    l.position.set(at, 1.75, 1.35);
     p.stat.add(l);
     lights.push(l);
-    poolSpots.push([x, 0.9, 1.6, 0.1]);
   };
-  if (lay.lantern !== null) lanternAt(lay.lantern, LANTERN_POWER[0], 8);
-  // The second (and last) real light: a lantern on the back pillar farthest from the stair, so the far half is lit too.
+  if (lay.lantern !== null) {
+    lantern('north', lay.lantern);
+    real(lay.lantern, LANTERN_POWER[0]);
+  }
+  // The second (and last) real light of the shell: a lantern on the back pillar farthest from the stair, so the far half is lit too.
   const farRib = lay.ribs.filter((r) => r.wall === 'north' && r.at < w - 1 && (lay.lantern === null || r.at > lay.lantern + 1.5)).sort((a, b) => b.at - a.at)[0];
-  if (farRib) lanternAt(farRib.at, LANTERN_POWER[1], 9);
+  if (farRib) {
+    lantern('north', farRib.at);
+    real(farRib.at, LANTERN_POWER[1]);
+  }
+  // One lantern each on the west, east and south wall; the room's three lamps burn there (no light more than before).
+  const lamps: [number, number][] = [];
+  for (const [wall, aim, back] of [['west', h * 0.7, w * 0.12], ['east', h * 0.66, w * 0.88], ['south', w * 0.5, h * 0.86]] as const) {
+    const r = lay.ribs.filter((k) => k.wall === wall && k.at > 1).sort((p1, p2) => Math.abs(p1.at - aim) - Math.abs(p2.at - aim))[0];
+    if (r) lantern(wall, r.at);
+    lamps.push(wall === 'south' ? [r?.at ?? aim, back] : [back, r?.at ?? aim]);
+  }
   // 24 DEC (sheet kelder): the vault's lines on the floor: courses of dressed stone from pillar to pillar, a square stone where two meet.
   // Flat decals (walkable, take no cell); each direction at its own height, so nothing flickers.
   const flat = (x: number, z: number, sx: number, sz: number, y: number, k: number): void => {
@@ -325,13 +344,13 @@ export function buildCellarShell(w: number, h: number, lay: CellarLayout, p: Cel
       if (Math.max(sz.x, sz.y, sz.z) < 0.7) o.castShadow = false;
     });
   // L1 light pools: one additive mesh for every pool (lantern and niches).
-  const geos = poolSpots.map(([x, z, r]) => pool(r, 20).translate(x, 0.014, z));
+  const geos = poolSpots.map(([x, z, r]) => pool(r, 14).translate(x, 0.014, z));
   const strength = poolSpots.map(([, , , s]) => s);
-  const pools = new THREE.Mesh(mergePools(geos, strength), new THREE.MeshBasicMaterial({ color: '#e8a468', vertexColors: true, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  const pools = new THREE.Mesh(mergePools(geos, strength), new THREE.MeshBasicMaterial({ color: '#e0b48a', vertexColors: true, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
   pools.renderOrder = 1;
   pools.raycast = () => {};
   p.group.add(pools);
-  return { yields, tips, lights, pools, board };
+  return { yields, tips, lights, lamps, pools, board };
 }
 
 /** A flat disc facing up, vertex alpha 1 at the centre to 0 at the rim (world.ts poolDisc; a copy: world.ts imports this file). */
@@ -424,7 +443,7 @@ function cask(c: THREE.Group, f: THREE.Group, x: number): void {
   disc(c, R, 0.16, BEAM, x, cy, 0.08, 20);
   for (const z of [0.04, 0.12]) disc(c, R + 0.025, 0.035, IRON, x, cy, z, 20);
   disc(c, R - 0.06, 0.04, BOARD, x, cy, 0.17, 20);
-  const chime = new THREE.Mesh(new THREE.TorusGeometry(R - 0.04, 0.045, 5, 24), IRON);
+  const chime = new THREE.Mesh(new THREE.TorusGeometry(R - 0.04, 0.045, 4, 18), IRON);
   chime.position.set(x, cy, 0.19);
   c.add(chime);
   // Head boards: dark seams across the head, their length the chord at that height.

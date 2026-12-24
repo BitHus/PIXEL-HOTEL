@@ -40,7 +40,7 @@ import { lookFor, type StyleLook, styleMaterial, WALL_SPAN } from './room/styleL
 
 const WALL_H = 2.3;
 /** The hall hearth's light, its floor pool, and how long the fire takes to wake from its ember (s; STORY 23 DEC). */
-const HEARTH_LIGHT = 12;
+const HEARTH_LIGHT = 9;
 const HEARTH_POOL = 0.26;
 const HEARTH_POOL_R = 2.6;
 const HEARTH_WAKE_S = 1.4;
@@ -97,6 +97,8 @@ export interface World {
   backdrop?: string;
   /** Optional (TAVERN 24 DEC): lamp-lit indoors: dusk with candle light at night (stage.ts setLamplit). */
   lamplit?: boolean | 'vault';
+  /** Optional (CELLAR 24 DEC): where the room's three lamps hang (world x, z); absent = spread over the room (stage.ts addLamps). */
+  lampSpots?: readonly (readonly [number, number])[];
   /** Optional (THE PARK 24 DEC): out of doors: no ceiling lamps (stage.ts setOpenAir). */
   openAir?: boolean;
 }
@@ -699,7 +701,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
       else flame(hearth, 0.36, 0.16, z, s);
     }
     // No shadow from the fire light: a point-light shadow renders every caster 6 more times (the cube map).
-    const fire = (fireLight = new THREE.PointLight(hex('orange'), HEARTH_LIGHT, 9, 1.4));
+    const fire = (fireLight = new THREE.PointLight('#ff9a4a', HEARTH_LIGHT, 11, 1.2));
     fire.position.set(1.24, 0.7, hz);
     stat.add(fire);
     (hearthWall ?? stat).add(hearth);
@@ -927,7 +929,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     windowGlass: glass,
     shellKey: shellPlanKey(plan),
     ...(cellarShellOn ? { backdrop: hex('ink') } : {}),
-    ...(tavern ? { lamplit: true } : cellarShellOn ? { lamplit: 'vault' as const } : {}),
+    ...(tavern ? { lamplit: true, lampSpots: [[cols * 0.28, rows * 0.72], [cols * 0.8, rows * 0.82], [cols * 0.34, rows * 0.42]] as const } : cellarShellOn ? { lamplit: 'vault' as const, ...(vault ? { lampSpots: vault.lamps } : {}) } : {}),
     ...(vault?.board ? { ledgerBoard: () => ((dirs.get('0,-1')?.group.scale.y ?? 1) < 0.6 ? null : vault.board) } : {}),
     ...(calendar ? { wallCalendar: () => ((dirs.get(`${calendar.nx},${calendar.nz}`)?.group.scale.y ?? 1) < 0.6 ? null : calendarHit) } : {}),
     cutaway(camX, camZ, dt) {

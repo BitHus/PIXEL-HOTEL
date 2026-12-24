@@ -13,6 +13,7 @@ import { matLook } from '../kit.ts';
 import { brass, bx, cy, glass, glow, iron, ring, rod, type Build, type C } from './common.ts';
 import { rb, sph } from './chunky.ts';
 import { disc, dot, ex } from './chunky2.ts';
+import * as racks from './racks.ts';
 import type { LiveRecipe } from './rareFinds.ts';
 
 const WALL = -0.06; // the wall plane (models/wall.ts W)
@@ -46,22 +47,7 @@ function scallop(p: THREE.Object3D, r: number, c: C, x: number, y: number, z: nu
   }
 }
 
-// ---- ROD RACK (common, wall): a driftwood board on two pegs, three rods leaning up the wall (tan, oak, walnut), a sky float on a line. ----
-function rodRack(g: THREE.Group, w: number): void {
-  rb(g, w * 0.92, 0.16, 0.06, drift(), 0, 0.32, WALL + 0.03, 0.03);
-  rb(g, w * 0.92, 0.16, 0.06, drift(), 0, 1.02, WALL + 0.03, 0.03);
-  // a peg behind every rod, on both planks
-  for (const i of [-1, 0, 1]) for (const [y, dx] of [[0.4, 0], [1.1, 0.06]] as const) cy(g, 0.025, 0.025, 0.1, 'walnut', i * w * 0.28 + dx, y, WALL + 0.1, 6).rotation.x = Math.PI / 2;
-  const cols = ['oak', 'walnut', 'tan'] as const;
-  cols.forEach((c, i) => {
-    const x = (i - 1) * w * 0.28;
-    rod(g, [x - 0.04, 0.1, WALL + 0.14], [x + 0.08, 1.36, WALL + 0.12], 0.022, c, 5);
-    cy(g, 0.05, 0.05, 0.08, iron('steel'), x - 0.02, 0.36, WALL + 0.17, 8).rotation.x = Math.PI / 2; // the reel
-  });
-  rod(g, [w * 0.36, 1.3, WALL + 0.12], [w * 0.36, 0.72, WALL + 0.12], 0.006, 'cream', 4);
-  sph(g, 0.05, 'sky', w * 0.36, 0.68, WALL + 0.12).scale.set(1, 1.3, 1);
-  sph(g, 0.03, 'red', w * 0.36, 0.76, WALL + 0.12);
-}
+// ---- ROD RACK, SMOKE RACK, BOAT SHELF: racks.ts (24 Dec). ----
 
 // ---- ROPE STOOL (common): a fat coil of rope three turns high, a driftwood lid with a sand cushion knot on top (seat top 0.52). ----
 function ropeStool(g: THREE.Group, w: number): void {
@@ -122,26 +108,9 @@ function baitBarrel(g: THREE.Group, w: number): void {
   rod(g, [-w * 0.18, 0.7, -0.05], [-w * 0.3, 1.05, -0.12], 0.02, 'walnut', 5);
 }
 
-// ---- SMOKE RACK (common): two oak trestles carrying two rows of smoked fish over an ember pan. ----
 function smokeRack(g: THREE.Group, w: number, d: number): void {
-  for (const s of [-1, 1]) {
-    const x = s * w * 0.42;
-    rb(g, 0.16, 0.12, d * 0.86, 'walnut', x, 0, 0, 0.035);
-    for (const end of [-1, 1]) rod(g, [x, 0.08, end * d * 0.34], [x, 1.71, 0], 0.07, 'oak', 8);
-    // The lower hanging rail rests on a brace between the two splayed legs.
-    rod(g, [x, 1.055, -d * 0.16], [x, 1.055, d * 0.16], 0.06, 'walnut', 8);
-  }
-  for (const [y, count, spacing] of [[1.67, 5, 0.17], [1.15, 4, 0.2]] as const) {
-    rod(g, [-w * 0.46, y, 0], [w * 0.46, y, 0], 0.06, drift(), 8);
-    for (let i = 0; i < count; i++) {
-      const x = (i - (count - 1) / 2) * w * spacing;
-      rod(g, [x, y - 0.04, 0], [x, y - 0.13, 0], 0.012, rope(), 4);
-      cy(g, 0, 0.05, 0.1, 'rust', x, y - 0.2, 0, 4);
-      sph(g, 0.07, (count + i) % 2 ? 'gold' : 'orange', x, y - 0.27, 0).scale.set(0.7, 1.9, 0.45);
-    }
-  }
-  cy(g, 0.22, 0.16, 0.1, iron('slate'), 0, 0, 0, 10);
-  sph(g, 0.08, glow('orange', 1.2), 0, 0.1, 0).scale.set(1.4, 0.4, 1.4);
+  racks.smokeRack(g, w, d);
+  sph(g, 0.08, glow('orange', 1.2), 0, 0.1, 0).scale.set(1.5, 0.4, 1.5);
 }
 
 // ---- SHELL CHIME (common, wall): a driftwood bar on a hook, five strings of shells that sway in the draught (live), a tap plays a chime. ----
@@ -160,51 +129,21 @@ function shellChime(g: THREE.Group, w: number): void {
   });
 }
 
-// ---- BOAT SHELF (rare): half a rowboat stood on end with the cut side out: a thick oak hull (a U seen from above) with walnut strakes
-// and a sky painted band, three tan thwart shelves inside, a walnut lid (the surface at 54 px), a gilded name plate that glints (live). ----
-/** A half ellipse in the x / depth plane (back at -z): the outer edge then the inner edge for a band, or the outer edge only for a slab. */
-function halfEllipse(a: number, b: number, inner?: [number, number]): [number, number][] {
-  const n = 12;
-  const out: [number, number][] = [];
-  for (let i = 0; i <= n; i++) {
-    const t = (i / n) * Math.PI;
-    out.push([Math.cos(t) * a, Math.sin(t) * b]);
-  }
-  if (inner) for (let i = n; i >= 0; i--) {
-    const t = (i / n) * Math.PI;
-    out.push([Math.cos(t) * inner[0], Math.sin(t) * inner[1]]);
-  }
-  return out;
-}
-/** Extrudes a half-ellipse outline UP from y (shape y -> -z), its open edge on z0. */
-function hullPart(g: THREE.Group, pts: [number, number][], h: number, c: C, y: number, z0: number, bevel = 0.015): void {
-  const m = ex(g, pts, h, c, 0, 0, 0, bevel);
-  m.rotation.x = -Math.PI / 2;
-  m.position.set(0, y + bevel, z0);
-}
+// ---- BOAT SHELF (rare): half a clinker boat on its end (racks.ts), a gilded rail under the lowest shelf that glints (live). ----
 function boatShelf(g: THREE.Group, w: number, d: number): void {
-  const a = w * 0.43;
-  const b = d * 0.72;
-  const z0 = d * 0.28;
-  const t = 0.1; // hull thickness
-  hullPart(g, halfEllipse(a, b, [a - t, b - t]), 1.6, 'oak', 0, z0, 0.02);
-  hullPart(g, halfEllipse(a + 0.012, b + 0.012, [a - t + 0.02, b - t + 0.02]), 0.1, 'sky', 0.62, z0, 0.012);
-  for (const y of [0.3, 0.95, 1.3]) hullPart(g, halfEllipse(a + 0.012, b + 0.012, [a - t + 0.02, b - t + 0.02]), 0.03, 'walnut', y, z0, 0.01);
-  hullPart(g, halfEllipse(a - t + 0.01, b - t + 0.01), 0.05, 'tan', 0, z0 - 0.01, 0.01); // the floor
-  for (const y of [0.5, 1.02]) hullPart(g, halfEllipse(a - t + 0.01, b - t + 0.01), 0.05, 'tan', y, z0 - 0.01, 0.01);
-  hullPart(g, halfEllipse(a + 0.03, b + 0.03), 0.06, 'walnut', 1.6, z0 + 0.01, 0.012); // the lid: the top at 1.69 (54 px)
-  bx(g, w * 0.9, 0.04, 0.06, iron('steel'), 0, 0, z0 + 0.02, 0.01);
-  // On the shelves: a coil of rope, a jar, a small float.
-  const coil = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.03, 5, 12), rope());
-  coil.rotation.x = Math.PI / 2;
-  coil.position.set(-w * 0.18, 0.6, -0.1);
-  g.add(coil);
-  cy(g, 0.07, 0.08, 0.2, glass('cyan', 0.5), w * 0.18, 0.56, -0.12, 8);
-  sph(g, 0.08, 'red', 0.12, 1.16, -0.1);
-  sph(g, 0.08, rope(), -0.2, 1.15, -0.14).scale.set(1.3, 0.7, 1);
-  // The gilded name plate on the front of the floor, with a glint.
-  rb(g, w * 0.34, 0.14, 0.04, brushedBrass(), 0, 0.1, z0 + 0.02, 0.02);
-  const L = live(g, 0, 0.17, z0 + 0.06, { glint: [w * 0.14, 3.4] });
+  racks.boatShelf(g, w, d, 1.69);
+  const z = d * 0.27 + 0.04;
+  // The painted strake: a sky band round the hull; a pewter rowlock on each gunwale.
+  const half = (p: number, q: number): [number, number][] => Array.from({ length: 8 }, (_, i) => [Math.cos((i / 7) * Math.PI) * p, Math.sin((i / 7) * Math.PI) * q]);
+  const strake = ex(g, [...half(w * 0.42 + 0.03, d * 0.68 + 0.03), ...half(w * 0.42 - 0.03, d * 0.68 - 0.03).reverse()], 0.17, 'sky', 0, 1.205, d * 0.27, 0.018);
+  strake.rotation.x = -Math.PI / 2;
+  for (const s of [-1, 1]) {
+    const x = s * (w * 0.42 - 0.035);
+    cy(g, 0.035, 0.035, 0.06, iron('steel'), x, 0.93, z + 0.045, 8).rotation.x = Math.PI / 2;
+    ring(g, 0.05, 0.016, iron('steel'), x, 0.96, z + 0.09, 8);
+  }
+  rb(g, w * 0.72, 0.05, 0.05, brushedBrass(), 0, 0.585, z - 0.06, 0.02);
+  const L = live(g, 0, 0.62, z - 0.02, { glint: [w * 0.14, 3.4] });
   dot(L, 0.03, glow('white', 2.2), 0, 0, 0);
 }
 
@@ -349,7 +288,7 @@ function pearlTable(g: THREE.Group, w: number, d: number): void {
 
 /** The 12 pieces by furniture type id (registered in models.ts HAND_MADE). */
 export const FISHERS_REST_MODELS: Record<string, Build> = {
-  rod_rack: (g, w) => rodRack(g, w),
+  rod_rack: (g, w) => racks.rodRack(g, w),
   rope_stool: (g, w) => ropeStool(g, w),
   buoy_lamp: (g) => buoyLamp(g),
   boot_planter: (g) => bootPlanter(g),

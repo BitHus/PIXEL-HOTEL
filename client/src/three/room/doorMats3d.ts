@@ -257,7 +257,7 @@ export function roomMats(room: Room): DoorMat[] {
     s.color = new THREE.Color(hex(DOOR_GLOW[front]));
     out.push({ key: 'front', spec: s, x: doorX(room) / U, z: doorY(room) / U, yaw: Math.PI });
   }
-  if (room.kind === 'shop') for (const m of out) Object.assign(m.spec, { fan: 0.45, color: m.spec.color.lerp(CANDLE, 0.6) });
+  if (room.kind === 'shop' || room.kind === 'cellar') for (const m of out) Object.assign(m.spec, { fan: 0.45, color: m.spec.color.lerp(CANDLE, 0.6) });
   return out;
 }
 

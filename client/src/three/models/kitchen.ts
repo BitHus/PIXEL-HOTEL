@@ -3,7 +3,7 @@ import type * as THREE from 'three';
 import { barrel } from './barrel.ts';
 import { bl, brass, bx, cy, fire, glass, glow, iron, keg, legs4, mug, planks, rod, type Build } from './common.ts';
 
-export const KITCHEN_SURFACES: Record<string, number> = { prep_table: 0.96, barrel: 0.92, crate: 0.8 };
+export const KITCHEN_SURFACES: Record<string, number> = { prep_table: 0.96, barrel: 1.055, crate: 0.8 };
 
 function stove(g: THREE.Group, w: number): void {
   bx(g, w * 0.95, 0.12, 0.86, 'outline', 0, 0, 0, 0.02);

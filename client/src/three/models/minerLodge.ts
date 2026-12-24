@@ -9,6 +9,7 @@
 // dynamic, room/rareFindLife3d.ts moves them (it also takes MINER_LODGE_PIECES). Budget per piece (minerLodge.test.ts): <= 10 calls,
 // <= 2,400 triangles.
 import * as THREE from 'three';
+import { pickRack } from './racks.ts';
 import { matLook } from '../kit.ts';
 import { brass, bx, cy, fire, glass, glow, iron, ring, rod, type Build } from './common.ts';
 import { rb, sph } from './chunky.ts';
@@ -16,7 +17,7 @@ import { disc, dot } from './chunky2.ts';
 import type { LiveRecipe } from './rareFinds.ts';
 
 const WALL = -0.06; // the wall plane (models/wall.ts W)
-const SKY_TRIM = 'sky'; // rare trim
+
 const ORCHID_TRIM = 'orchid'; // ultra rare trim
 const copper = (): THREE.Material => matLook('orange', { rough: 0.35, metal: 0.5 });
 const brushed = (): THREE.Material => matLook('gold', { rough: 0.55, metal: 0.4 });
@@ -70,21 +71,6 @@ function pitPropShelf(g: THREE.Group, w: number, d: number): void {
   const coil = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.035, 5, 12), matLook('tan', { rough: 0.9 }));
   coil.rotation.x = Math.PI / 2;
   coil.position.set(w * 0.24, 0.6, 0);
-  g.add(coil);
-}
-
-// ---- PICK RACK (common, wall): a walnut board with two pegs, two crossed pickaxes and a hanging coil of rope. ----
-function pickRack(g: THREE.Group, w: number): void {
-  // the board sits behind the heads and each head rests on its peg
-  rb(g, w * 0.9, 0.18, 0.06, 'walnut', 0, 1.02, WALL + 0.03, 0.02);
-  for (const s of [-1, 1]) cy(g, 0.03, 0.03, 0.12, 'oak', -s * 0.13, 1.04, WALL + 0.1, 6).rotation.x = Math.PI / 2;
-  for (const s of [-1, 1]) {
-    rod(g, [s * 0.36, 0.2, WALL + 0.12], [-s * 0.18, 1.3, WALL + 0.14], 0.03, 'oak');
-    const head = bx(g, 0.5, 0.07, 0.06, iron('steel'), -s * 0.16, 1.18, WALL + 0.15, 0.01);
-    head.rotation.z = -s * 0.45;
-  }
-  const coil = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.03, 5, 12), matLook('tan', { rough: 0.9 }));
-  coil.position.set(0, 0.62, WALL + 0.1);
   g.add(coil);
 }
 
