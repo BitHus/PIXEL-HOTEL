@@ -14,7 +14,7 @@ import { livePose, MOB_HURT_S, mobKindOf } from '../mobs/wire.ts';
 import { EMOTE_GESTURES, EMOTE_PERIOD_S, type EmoteGesture } from '../people/emotePoses.ts';
 import { routeLeft, stepGait } from '../people/gait.ts';
 import { HELD_IDS, lookOf, type HeldId } from '../people/look3d.ts';
-import { ACTION_MS, type ActionGesture } from '../people/pose3d.ts';
+import { ACTION_MS, CAST_POSE_MS, type ActionGesture } from '../people/pose3d.ts';
 import { STRIKE_TOOLS } from '../people/held3d.ts';
 import { strikeTiming } from '../people/strike.ts';
 import { strideOf } from '../people/stride.ts';
@@ -48,8 +48,9 @@ interface Clip {
   lead: number;
 }
 
-const DOLL_LOOPS: readonly Gesture[] = ['cheer', 'eat', 'drink', 'talk', 'drum', 'knit', 'warm', 'stir'];
-const DOLL_MOVES = ['walk', 'stroll', 'carry', 'start', 'idle', 'sit', 'wave', ...Object.keys(ACTION_MS), ...DOLL_LOOPS, ...EMOTE_GESTURES];
+const DOLL_LOOPS: readonly Gesture[] = ['cheer', 'eat', 'drink', 'talk', 'drum', 'knit', 'warm', 'stir', 'angle', 'reel'];
+const DOLL_MOVES = ['walk', 'stroll', 'carry', 'start', 'idle', 'sit', 'wave', 'cast', ...Object.keys(ACTION_MS), ...DOLL_LOOPS, ...EMOTE_GESTURES];
+const FISHING = ['cast', 'angle', 'reel'];
 const MOB_MOVES = ['walk', 'idle', 'attack', 'hurt', 'death'];
 /** A clock that does not start in a blink or at a round number. */
 const CLOCK = 11.3;
@@ -65,7 +66,7 @@ function dollClip(ref: AnimRef): Clip {
   const pace = move === 'stroll' ? CUSTOMER_WALK_SPEED : HOTEL_WALK_SPEED;
   const c = new Character(look, { x: 0, y: 0 }, pace, 1);
   const fight = move === 'swing' || move.startsWith('slash');
-  const tool = (ref.tool ?? (move === 'chop' ? 'pickaxe' : fight ? 'sword' : null)) as HeldId | null;
+  const tool = (ref.tool ?? (FISHING.includes(move) ? 'rod' : move === 'chop' ? 'pickaxe' : fight ? 'sword' : null)) as HeldId | null;
   c.hold(tool);
   const tick = (t: number, dt: number): void => {
     // Like the own avatar (people/ownAvatar.ts): the soft start and stop.
@@ -97,6 +98,8 @@ function dollClip(ref: AnimRef): Clip {
     prop.position.z = -2 / U; // where the rules put the doll on it (seatSpots)
     return once(() => c.sit(c.pos, 0), { dur: 0.8, loop: false, flies: true, prop });
   }
+  if (move === 'cast') return once(() => c.gesture('cast', CAST_POSE_MS + 100), { dur: (CAST_POSE_MS + 600) / 1000, loop: false });
+  c.pull = 0.7;
   if (move in ACTION_MS) {
     const ms = ACTION_MS[move as ActionGesture];
     if (move === 'chop' || move === 'punch') {

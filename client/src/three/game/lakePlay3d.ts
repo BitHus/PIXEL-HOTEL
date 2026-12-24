@@ -29,6 +29,7 @@ import { leafyTree, treeStump, youngTree } from '../outdoors/outdoorKit.ts';
 import { WATER_Y } from '../outdoors/lakeScene.ts';
 import { cloneWithSnow, parkWinter, snowCover } from '../outdoors/parkWinter3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
+import { CAST_LOOSE_MS } from '../people/pose3d.ts';
 import { setupCatchShow3d } from './catchShow3d.ts';
 import { catchBadge, threeCasts, threeCastText, threeCastWait, type ThreeCastRound } from './threeCasts.ts';
 import { catchMoment, RECORD_TUNE } from '../outdoors/fishShowCatch3d.ts';
@@ -68,6 +69,8 @@ const SHAKE_MS = 220;
 const FALL_MS = 520;
 const SAPLING_PART = 0.3;
 const CAST_MS = 420;
+/** The body's own fishing poses (people/pose3d.ts). */
+const ANGLER: readonly (string | null)[] = ['cast', 'angle', 'reel'];
 /** How much bigger the bobber is drawn than its base model (RUN 3D-1 #15). */
 const BOBBER_SCALE = 2.4;
 /** The axe stays in the hand this long after a swing. */
@@ -474,6 +477,7 @@ export function setupLake3d(h: Lake3dHooks) {
     dropChest();
     bar.chest(null);
     me.c.bendHeld(null, 0);
+    if (ANGLER.includes(me.c.gestureNow)) me.c.gesture(null);
     rod = { x: 0, v: 0 };
     me.c.hold(null);
   }
@@ -592,7 +596,8 @@ export function setupLake3d(h: Lake3dHooks) {
       prevMood = undefined;
       landWord = inPond ? null : castWord(s);
       bar.note(s.chest ? CHEST_WAIT_NOTE : roundLine ? threeCastWait(roundLine) : inPond ? '' : weighLine || (weighDone && gen % 2 === 1 ? weighDone : tallyLine)); // F-C: next week's fish every other cast once done
-      castAge = 0;
+      castAge = reducedMotion() ? 0 : -CAST_LOOSE_MS; // the rod goes back first, the line leaves with the whip
+      if (castAge < 0) me.c.gesture('cast'); // it ends in the waiting pose
       nibbled = false;
       nibbleAge = 1e9;
     });
@@ -997,11 +1002,16 @@ export function setupLake3d(h: Lake3dHooks) {
     // FISHING FEEL 17 DEC: the rod bends toward the line by its load (a spring: twitches, yanks and the strike's whip ease out).
     rod = springStep(rod, castAge !== null ? 0 : rodLoad(st.look, strain, s.fishMood), dtMs);
     if (st.look === 'reel' && strain > 0.7) audio3d.fishCue('creak');
+    // The body fishes along; another gesture (an emote, the catch) goes first.
+    const doing = me.c.gestureNow;
+    const want = st.look === 'reel' && !reducedMotion() ? 'reel' : 'angle';
+    me.c.pull = strain;
+    if (doing !== want && (doing === null || doing === 'angle' || doing === 'reel' || (doing === 'cast' && castAge === null))) me.c.gesture(want);
     me.c.bendHeld(fishGroup.localToWorld(BEND_TO.copy(bobber.position)), rod.x);
     const tip = rodTip();
     if (castAge !== null) {
       castAge += dtMs;
-      const k = Math.min(1, castAge / CAST_MS);
+      const k = Math.min(1, Math.max(0, castAge / CAST_MS));
       bobber.position.lerpVectors(tip, spot, k);
       bobber.position.y += Math.sin(k * Math.PI) * 0.9;
       if (k >= 1) {

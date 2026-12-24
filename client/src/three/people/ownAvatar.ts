@@ -168,6 +168,7 @@ export class OwnAvatar3d {
     // A run drives the figure itself (it only places it here).
     this.c.gait = this.runMode ? 1 : stepGait(this.c.gait, routeLeft(this.c.pos, this.c.route), dt);
     this.c.update(dt, t);
+    this.tray.position.y = trayAt().y + this.c.bob; // it rides in the hands
     if (this.ring.visible) this.ring.scale.setScalar(1 + Math.sin(t * 8) * 0.12);
   }
 }

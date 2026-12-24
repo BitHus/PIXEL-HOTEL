@@ -90,7 +90,7 @@ export function strideLegs(phase: number, stride: number, size = 1): Legs {
     return { thigh, shin: Math.max(0, tip - thigh) };
   };
   const half = at < 0.5 ? at : at - 0.5;
-  const hipY = half < d ? stand(half / d, size).hip : through([[d, leave.hip], [d + (0.5 - d) * 0.35, leave.hip + 0.014 * size], [0.5, land.hip]], half, rate(leave2.hip, leave.hip), rate(land.hip, land2.hip) * 0);
+  const hipY = half < d ? stand(half / d, size).hip : through([[d, leave.hip], [d + (0.5 - d) * 0.35, leave.hip + 0.014 * size], [0.5, land.hip]], half, rate(leave2.hip, leave.hip), 0);
   const L = leg(at);
   const R = leg((at + 0.5) % 1);
   return { thighL: L.thigh, shinL: L.shin, thighR: R.thigh, shinR: R.shin, hipY };
@@ -135,9 +135,10 @@ export function plantLegs(hipY: number, z: number, up = 0): { thigh: number; shi
   return { thigh, shin: Math.max(0, tip - thigh) };
 }
 
-/** How far the legs push a skirt out in front (+) and behind (-) of the hips, about where its hem hangs. */
+/** How far the legs push a skirt out in front (+) and behind (-) of the hips, about where its hem hangs. A raised knee pushes
+ * higher up, where the skirt is narrower, so it counts for more. */
 export function hemPush(l: { thigh: number; shin: number }, r: { thigh: number; shin: number }): { front: number; back: number } {
   const at = (q: { thigh: number; shin: number }): number => -THIGH * Math.sin(q.thigh) - SHIN * 0.6 * Math.sin(q.thigh + q.shin);
   const [a, b] = [at(l), at(r)];
-  return { front: Math.max(0, a, b), back: Math.min(0, a, b) };
+  return { front: Math.max(0, a, b, -THIGH * 1.4 * Math.sin(Math.min(l.thigh, r.thigh))), back: Math.min(0, a, b) };
 }

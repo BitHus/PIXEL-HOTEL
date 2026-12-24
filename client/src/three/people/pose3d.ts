@@ -14,11 +14,17 @@ export { STRIDE_PX };
 
 export type BodyState = 'idle' | 'walk' | 'sit' | 'lie';
 /** TAVERN 10 DEC: 'talk' = hands that tell a story (table talk), 'toast' = the mug raised, clinked and lowered (tavern/tableLife.ts, TOAST_S). */
-export type Gesture = 'wave' | 'cheer' | 'holdup' | 'eat' | 'drink' | ActionGesture | 'death' | 'talk' | 'toast' | 'floorsit' | GuestGesture | EmoteGesture;
+export type Gesture = FishGesture | 'wave' | 'cheer' | 'holdup' | 'eat' | 'drink' | ActionGesture | 'death' | 'talk' | 'toast' | 'floorsit' | GuestGesture | EmoteGesture;
 /** D6 (owner 14 Dec) tavern guests: the waiting posture (shared waitPosture.ts: 'drum' = fingers tap the table and the eyes wander,
  *  'call' = head up and a wave now and then) and the odd guests' gags ('warm' = rubs and blows on cold hands, 'knit'). Loops.
  *  R22-KITCHEN-3 'stir': the player's own arm goes round over the pan (also scrubbing at the sink). */
 export type GuestGesture = 'drum' | 'call' | 'warm' | 'knit' | 'stir';
+/** 24 DEC the angler (game/lakePlay3d.ts): 'cast' once over CAST_POSE_MS, 'angle' = both hands on the rod, waiting, 'reel' = winding the line
+ *  in and leaning back against the fish (PoseIn.pull). */
+export type FishGesture = 'cast' | 'angle' | 'reel';
+/** The cast: rod back over the shoulder, whipped forward (the line leaves at CAST_LOOSE_MS), both hands on the rod. */
+export const CAST_POSE_MS = 620;
+export const CAST_LOOSE_MS = 230;
 /** D6: the 'call' posture waves for this long (s) at the start of every WAIT_CALL_EVERY_S. */
 export const WAIT_CALL_WAVE_S = 1.2;
 export const WAIT_CALL_EVERY_S = 3;
@@ -36,7 +42,8 @@ export function gestureBlend(g: Gesture | null): number {
   if (g === 'slash1' || g === 'slash2' || g === 'slash3') return 55;
   if (g === 'death') return 9;
   if (g === 'cheer') return 40; // the crouch and the landing keep the boots on the floor
-  if (g === 'wave') return 18;
+  if (g === 'cast') return 45;
+  if (g === 'wave' || g === 'reel') return 18;
   if (isEmoteGesture(g)) return 28; // EMOTES 3D: the chuckle shake and the beats must not be smoothed away; loops ease in themselves
   return 12;
 }
@@ -69,6 +76,8 @@ export interface PoseIn {
   lute?: boolean;
   /** Seconds the gesture lasts (a strike fits the tool's cooldown); unknown = ACTION_MS. */
   gdur?: number;
+  /** 0..1 how hard the fish pulls on the rod ('reel'); default 0. */
+  pull?: number;
   /** 0..1 how big a strike plays (reduced motion = a small nudge); default 1. */
   amp?: number;
   /** WINGS 10 DEC: 0..1 how much the figure is in the air (a jump or a fall): worn wings beat fast. Unknown = 0. */
@@ -178,7 +187,7 @@ const REST2: Key = { ...REST, armL: [0, 0, -ARM_OUT], foreL: [-0.12, 0, 0] };
 /** Sword: a big diagonal slash from high on the sword side across the body (wind-up 30%, strike 25%, follow-through). */
 const SWING: Keys = [
   [0, REST2],
-  [0.3, { armR: [-2.3, 0, 0.95], foreR: [-0.3, 0, 0], handR: [0.1, 0, 0], chest: [-0.08, 0.4, 0], head: [0, -0.28, 0], armL: [-0.7, 0, -0.4], foreL: [-0.7, 0, 0], hipZ: -0.03, squash: -0.03 }],
+  [0.3, { armR: [-2.3, 0, 0.95], foreR: [-0.3, 0, 0], handR: [0.1, 0, 0], chest: [-0.08, 0.4, 0], head: [0, -0.28, 0], armL: [-0.7, 0, -0.4], foreL: [-0.7, 0, 0], hipZ: -0.02, squash: -0.03 }],
   [0.55, { armR: [-1.1, -0.1, -0.12], foreR: [-0.05, 0, 0], handR: [0.05, 0, 0], chest: [0.16, -0.42, 0], head: [-0.05, 0.3, 0], armL: [0.5, 0, -0.5], foreL: [-0.3, 0, 0], footL: 0.08, hipZ: 0.01, squash: 0.03 }],
   [0.78, { armR: [-0.95, -0.1, -0.12], foreR: [-0.1, 0, 0], handR: [0.05, 0, 0], chest: [0.1, -0.32, 0], head: [-0.03, 0.22, 0], armL: [0.35, 0, -0.42], foreL: [-0.25, 0, 0], footL: 0.08, hipZ: 0.005 }],
   [1, REST2],
@@ -199,7 +208,7 @@ const SWING_HELD: Keys = [[0, { ...REST2, ...SWORD_HOLD }], ...SWING.slice(1, -1
 const HOLD: Key = { ...REST2, ...SWORD_HOLD };
 const SLASH1: Keys = [
   [0, HOLD],
-  [0.1, { ...REST2, armR: [-1.45, 0.2, 1.3], foreR: [-0.35, 0, 0], handR: [0, 0, 0], chest: [-0.04, 0.45, 0], head: [0, -0.35, 0], armL: [-0.6, 0, -0.4], foreL: [-0.7, 0, 0], hipZ: -0.03 }],
+  [0.1, { ...REST2, armR: [-1.45, 0.2, 1.3], foreR: [-0.35, 0, 0], handR: [0, 0, 0], chest: [-0.04, 0.45, 0], head: [0, -0.35, 0], armL: [-0.6, 0, -0.4], foreL: [-0.7, 0, 0], hipZ: -0.02 }],
   [0.32, { ...REST2, armR: [-1.4, -0.2, -0.35], foreR: [-0.05, 0, 0], handR: [0, 0, 0], chest: [0.14, -0.62, 0], head: [-0.04, 0.45, 0], armL: [0.6, 0, -0.6], footR: 0.14, hipZ: 0.03, squash: 0.03 }],
   [0.68, { ...REST2, armR: [-1.35, -0.2, -0.4], foreR: [-0.1, 0, 0], handR: [0, 0, 0], chest: [0.12, -0.68, 0], head: [-0.03, 0.48, 0], armL: [0.5, 0, -0.55], footR: 0.14, hipZ: 0.025 }],
   [1, HOLD],
@@ -213,7 +222,7 @@ const SLASH2: Keys = [
 ];
 const SLASH3: Keys = [
   [0, HOLD],
-  [0.13, { ...REST2, armR: [-2.35, 0, 0.95], foreR: [-0.3, 0, 0], handR: [0.1, 0, 0], armL: [-2.0, 0, -0.95], foreL: [-0.5, 0, 0], chest: [-0.2, 0.15, 0], head: [-0.05, -0.1, 0], hipZ: -0.04, squash: -0.06 }],
+  [0.13, { ...REST2, armR: [-2.35, 0, 0.95], foreR: [-0.3, 0, 0], handR: [0.1, 0, 0], armL: [-2.0, 0, -0.95], foreL: [-0.5, 0, 0], chest: [-0.2, 0.15, 0], head: [-0.05, -0.1, 0], hipZ: -0.02, squash: -0.06 }],
   [0.3, { ...REST2, armR: [-1.05, 0, -0.12], foreR: [0, 0, 0], handR: [0.2, 0, 0], armL: [0.5, 0, -0.6], foreL: [-0.3, 0, 0], chest: [0.42, -0.25, 0], head: [-0.28, 0.18, 0], footR: 0.17, hipZ: 0.055, squash: 0.08 }],
   [0.42, { ...REST2, armR: [-1.12, 0, -0.1], foreR: [-0.05, 0, 0], handR: [0.12, 0, 0], armL: [0.42, 0, -0.55], foreL: [-0.3, 0, 0], chest: [0.36, -0.22, 0], head: [-0.24, 0.16, 0], footR: 0.17, hipZ: 0.06, squash: -0.01 }],
   [0.72, { ...REST2, armR: [-1.06, 0, -0.1], foreR: [-0.05, 0, 0], handR: [0.16, 0, 0], armL: [0.4, 0, -0.5], foreL: [-0.3, 0, 0], chest: [0.36, -0.2, 0], head: [-0.24, 0.14, 0], footR: 0.17, hipZ: 0.06 }],
@@ -230,14 +239,14 @@ interface StrikeKeys {
  * comes down hard in front (the body leans into it, the knees give, the free arm swings back), a small recoil, back to the hold. */
 const TOOL_STRIKE: StrikeKeys = {
   rest: { ...REST2, ...TOOL_HOLD },
-  wind: { armR: [-2.45, 0, 0.95], foreR: [-0.35, 0, 0], handR: [0.35, 0, 0], chest: [-0.15, 0.28, 0], head: [-0.02, -0.2, 0], armL: [-0.8, 0, -0.35], foreL: [-0.7, 0, 0], hipZ: -0.035, squash: -0.05, arc: 0.45 },
-  hit: { armR: [-0.95, 0, -0.1], foreR: [-0.05, 0, 0], handR: [0.2, 0, 0], chest: [0.32, -0.22, 0], head: [-0.12, 0.14, 0], armL: [0.6, 0, -0.5], foreL: [-0.35, 0, 0], footL: 0.07, hipZ: -0.035, squash: 0.07 },
+  wind: { armR: [-2.45, 0, 0.95], foreR: [-0.35, 0, 0], handR: [0.35, 0, 0], chest: [-0.15, 0.28, 0], head: [-0.02, -0.2, 0], armL: [-0.8, 0, -0.35], foreL: [-0.7, 0, 0], hipZ: -0.02, squash: -0.05, arc: 0.45 },
+  hit: { armR: [-1.02, 0, 0.04], foreR: [-0.05, 0, 0], handR: [0.2, 0, 0], chest: [0.32, -0.22, 0], head: [-0.12, 0.14, 0], armL: [0.6, 0, -0.5], foreL: [-0.35, 0, 0], footL: 0.07, hipZ: -0.02, squash: 0.07 },
   recoil: { armR: [-1.2, 0, -0.02], foreR: [-0.25, 0, 0], handR: [0.1, 0, 0], chest: [0.22, -0.14, 0], head: [-0.06, 0.08, 0], armL: [0.42, 0, -0.42], foreL: [-0.35, 0, 0], footL: 0.07, hipZ: -0.02, squash: -0.02 },
 };
 /** Fist jab with the same timing: cock the fist back, the whole body turns and steps into the blow, a small recoil, back. */
 const FIST_STRIKE: StrikeKeys = {
   rest: REST2,
-  wind: { armR: [0.35, 0, 0.45], foreR: [-1.9, 0, 0], handR: [0, 0, 0], chest: [-0.05, 0.42, 0], head: [0, -0.32, 0], armL: [-0.9, 0, -0.3], foreL: [-1.0, 0, 0], hipZ: -0.045, squash: 0.03 },
+  wind: { armR: [0.35, 0, 0.45], foreR: [-1.9, 0, 0], handR: [0, 0, 0], chest: [-0.05, 0.42, 0], head: [0, -0.32, 0], armL: [-0.9, 0, -0.3], foreL: [-1.0, 0, 0], hipZ: -0.02, squash: 0.03 },
   hit: { armR: [-1.6, 0, -0.18], foreR: [-0.02, 0, 0], handR: [0, 0, 0], chest: [0.16, -0.5, 0], head: [-0.06, 0.4, 0], armL: [0.45, 0, -0.45], foreL: [-1.3, 0, 0], footR: 0.12, hipZ: 0.03, squash: -0.04 },
   recoil: { armR: [-1.4, 0, -0.1], foreR: [-0.35, 0, 0], handR: [0, 0, 0], chest: [0.1, -0.3, 0], head: [-0.03, 0.24, 0], armL: [0.2, 0, -0.4], foreL: [-1.2, 0, 0], footR: 0.12, hipZ: 0.02, squash: 0.02 },
 };
@@ -249,6 +258,18 @@ function playStrike(o: Pose, ms: number, durMs: number, S: StrikeKeys, amp: numb
   const [a, b] = phase === 'windup' ? [S.rest, S.wind] : phase === 'strike' ? [S.wind, S.hit] : phase === 'impact' ? [S.hit, S.recoil] : [S.recoil, S.rest];
   mixKeys(o, a, b, strikeEase(phase, k), walk, amp, S.rest);
 }
+
+/** Both hands on the rod, low in front; the rod points forward and up over the water. */
+const ANGLE: Key = { armR: [-0.62, 0, 0], foreR: [-0.75, 0, 0], handR: [1.32, 0, 0], armL: [-0.75, 0, 0.12], foreL: [-0.95, 0, 0.1], handL: [0, 0, 0], chest: [0.03, 0, 0], head: [0.02, 0, 0], footL: 0.05, hipZ: 0.02 };
+/** The fish pulls hard: weight on the back foot, the whole doll leans away and the rod stands up. */
+const PULL: Key = { ...ANGLE, armR: [-0.85, 0, 0.05], foreR: [-0.95, 0, 0], handR: [1.25, 0, 0], armL: [-0.95, 0, 0.12], foreL: [-1.0, 0, 0.1], chest: [-0.24, 0, 0], head: [0.16, 0, 0], footL: 0.05, hipZ: -0.015, squash: 0.03 };
+const CAST: Keys = [
+  [0, ANGLE],
+  [0.27, { armR: [-2.2, 0, 1.0], foreR: [-0.4, 0, 0], handR: [0.9, 0, 0], armL: [-1.0, 0, -0.3], foreL: [-0.5, 0, 0], handL: [0, 0, 0], chest: [-0.12, 0.38, 0], head: [0, -0.28, 0], footL: 0.07, hipZ: -0.02, squash: -0.03, arc: 0.3 }],
+  [0.42, { armR: [-1.45, 0, 0.1], foreR: [-0.05, 0, 0], handR: [1.6, 0, 0], armL: [0.45, 0, -0.5], foreL: [-0.4, 0, 0], handL: [0, 0, 0], chest: [0.2, -0.36, 0], head: [-0.08, 0.26, 0], footL: 0.13, hipZ: 0.035, squash: 0.03 }],
+  [0.62, { armR: [-1.3, 0, 0.1], foreR: [-0.15, 0, 0], handR: [1.5, 0, 0], armL: [0.3, 0, -0.42], foreL: [-0.4, 0, 0], handL: [0, 0, 0], chest: [0.14, -0.28, 0], head: [-0.05, 0.2, 0], footL: 0.13, hipZ: 0.03 }],
+  [1, ANGLE],
+];
 
 /** Smooth 0..1 pulse that is on for a part of a slow cycle (for idle glances). */
 function pulse(t: number, period: number, seed: number): number {
@@ -599,6 +620,30 @@ export function poseFor(p: PoseIn): Pose {
       playKeys(o, ((p.gt ?? 0) % dur) / dur, p.gesture === 'swing' && p.sword ? SWING_HELD : ACTIONS[p.gesture], p.walkMix);
       break;
     }
+    case 'cast': {
+      if (p.state !== 'idle') break;
+      playKeys(o, Math.min(1, (p.gt ?? 0) / (CAST_POSE_MS / 1000)), CAST, p.walkMix);
+      break;
+    }
+    case 'angle':
+    case 'reel': {
+      const pull = p.gesture === 'reel' ? Math.min(1, Math.max(0, p.pull ?? 0)) : 0;
+      const { x: bx, y: by } = r.chest;
+      const look = r.head.y;
+      mixKeys(o, ANGLE, PULL, pull, p.walkMix);
+      r.chest.x += bx;
+      r.chest.y += by;
+      if (p.gesture === 'reel') {
+        // The left hand winds beside the rod, slower the harder it pulls; the body works along.
+        const a = (p.gt ?? t) * 13;
+        r.armL.x += Math.sin(a) * 0.16;
+        r.foreL.x += Math.cos(a) * 0.24;
+        r.chest.x += Math.sin(a) * 0.02;
+        r.chest.z += Math.sin((p.gt ?? t) * 7) * 0.05 * pull;
+        r.armR.x += Math.sin((p.gt ?? t) * 7.7) * 0.06 * pull;
+      } else r.head.y = look * 0.6;
+      break;
+    }
     case 'chop':
     case 'punch': {
       // O20: one strike fitted into the gesture's time (the tool's cooldown); loops while held without a time.
@@ -711,6 +756,8 @@ export function faceFor(mood: Mood, gesture: Gesture | null, blink: boolean, t: 
     f.mouth = 'o';
   } else if (gesture === 'wave') {
     f.mouth = 'smile';
+  } else if (gesture === 'reel' || gesture === 'cast') {
+    f.mouth = 'o';
   } else if (gesture === 'eat') {
     f.mouth = Math.sin(t * 14) > 0 ? 'o' : 'flat';
   } else if (gesture === 'talk') {
