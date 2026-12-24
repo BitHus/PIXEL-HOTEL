@@ -7,6 +7,8 @@
 // bag icon (fx/iconBake.ts), shown pixelated. The 96 px render snapped to 32 flat colours (B7) read as a line drawing and was shown smooth.
 // Wild finds and the hand toys bake from the very model the world draws.
 // D16 (15 Dec): fence / slab / pane bake as their own shape (shapeGeo.ts), not as cubes. ?ids=a,b bakes only those blocks.
+// 25 Dec (owner: the block icons are a bit odd): a cube shrunk to 32 px turned to mud. Cubes, stairs, slabs, posts, fences and panes are DRAWN now
+// (art-src/ui-icons/blocks-25dec/build.py); this bake ships only the wild finds, the toys, the bell, the cushion and the lock (`models`).
 // window.__blockIcons = { ids, family: { id: fam }, png: { id: { 32: url, 48, 64, 128 } } }.
 // e2e/tools/block-icon-bake.mjs saves them.
 import * as THREE from 'three';
@@ -342,7 +344,8 @@ function bake(id: string, shape: string | undefined): Record<number, string> {
     renderer.render(scene, camera);
     const half = halve(renderer.domElement, size * 2);
     if (isCube && !gem) rimLines(half.getContext('2d')!, size * 2, luma(hex(blockLook(id).base)) < 0.07); // B1: the chamfer is the gem shape's lit edge
-    if (rank !== 'common') rankRim(half, Math.max(2, size / 24), rank);
+    // a wild find or a toy has no rank line: at 32 px it hid the dark rim every bag picture has (25 Dec); the slot shows the rank
+    if (rank !== 'common' && !model && gem !== 'cushion') rankRim(half, Math.max(2, size / 24), rank);
     out[size] = halve(half, size).toDataURL('image/png');
   }
   scene.remove(g);
@@ -355,6 +358,8 @@ const picked = BLOCK_TYPES.filter((b) => !only.length || only.includes(b.id));
 const ids = picked.map((b) => b.id as string);
 const family: Record<string, string> = {};
 const png: Record<string, Record<number, string>> = {};
+/** The blocks whose bag picture is this bake; the cubes and their shapes are drawn (art-src/ui-icons/blocks-25dec/build.py). */
+const models = ids.filter((id) => id !== 'ice_crystal' && (modelMesh(id) !== null || ['bell', 'cushion', 'padlock'].includes(gemShapeOf(id) ?? '')));
 for (const b of picked) {
   family[b.id] = (b as { family?: string }).family ?? '';
   png[b.id] = bake(b.id, (b as { shape?: string }).shape);
@@ -366,4 +371,4 @@ for (const id of ids) {
   img.title = id;
   show.append(img);
 }
-(globalThis as unknown as { __blockIcons: unknown }).__blockIcons = { ids, family, png };
+(globalThis as unknown as { __blockIcons: unknown }).__blockIcons = { ids, models, family, png };

@@ -2,8 +2,8 @@
 // docs/art-sheets/block-icons-r1.png (old vs new, 32 px and 44 px as the game shows them, NIGHT / INK / wood backgrounds, one row per block).
 // Usage: node e2e/tools/block-icon-bake.mjs [--live] [--ids=a,b] [--dir=folder] [--nosheet] [port]   (needs `npx vite --port <port>` in client/; default 5393)
 //   always: <dir>/<id>-{32,48,64,96,128}.png (default tools/out/block-icons, not in git)
-//   --live: copies <id>-32.png to client/src/assets/sprites/icons/<id>.png: the 3D render at 32 px with all its shades, shown pixelated like
-//           every other bag icon (24 Dec, owner). Not snapped to the palette and not 96 px: that read as a smooth line drawing in the bag.
+//   --live: 25 Dec: cubes, stairs, slabs, posts, fences and panes are DRAWN pixels (art-src/ui-icons/blocks-25dec/build.py, no browser needed);
+//           only the wild finds, the toys, the bell, the cushion and the lock ship from this 3D bake (out.models), made pixel by pixel-24dec.
 import fs from 'fs';
 import { execFileSync } from 'child_process';
 import { chromium } from 'playwright';
@@ -36,10 +36,12 @@ const save = (f, url) => fs.writeFileSync(f, Buffer.from(url.split(',')[1], 'bas
 for (const id of out.ids) {
   for (const [s, url] of Object.entries(out.png[id])) save(`${DIR}/${id}-${s}.png`, url);
   // the door, ball and campfire pictures belong to the charm bake (fx/iconBakeList.ts, e2e/tools/icon-bake.mjs): never shipped from here
-  if (live && !['toy_door', 'kick_ball', 'campfire_block'].includes(id)) fs.copyFileSync(`${DIR}/${id}-${SHIP}.png`, `${ICONS}/${id}.png`);
+  if (live && out.models.includes(id) && !['toy_door', 'kick_ball', 'campfire_block'].includes(id)) fs.copyFileSync(`${DIR}/${id}-${SHIP}.png`, `${ICONS}/${id}.png`);
 }
 // real pixels like every other bag picture (24 Dec)
-if (live && out.ids.length) execFileSync('python', ['art-src/ui-icons/pixel-24dec/build.py', ...out.ids]);
+if (live && out.models.length) execFileSync('python', ['art-src/ui-icons/pixel-24dec/build.py', ...out.models]);
+const drawn = out.ids.filter((id) => !out.models.includes(id));
+if (live && drawn.length) execFileSync('python', ['art-src/ui-icons/blocks-25dec/build.py', ...drawn]);
 console.log(`baked ${out.ids.length} blocks${live ? ', live -> sprites/icons' : ''}`);
 
 if (args.includes("--nosheet")) process.exit(0);
