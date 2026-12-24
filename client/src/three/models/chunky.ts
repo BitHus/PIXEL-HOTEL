@@ -155,50 +155,6 @@ function stove(g: THREE.Group, w: number): void {
   fire(g, -0.37, 0.22, 0.48, 0.1, 2.5, 3.2);
 }
 
-/** The serving hatch owns its low canopy and bell. Stocked plates stand on the 0.90 high worktop.
- *  21 Dec look round (point 2): an oak worktop with a worn tan front edge, plank seams on back and sides, a real crimson awning with a
- *  scalloped cream edge front and back, a brass bell on a visible hook and one empty wooden dish as the sign of the place. */
-function hatch(g: THREE.Group, w: number): void {
-  rb(g, w * 0.95, 0.8, 0.8, 'oak', 0, 0, 0, 0.05);
-  for (const x of [-w / 4, w / 4]) {
-    rb(g, w * 0.4, 0.54, 0.07, 'walnut', x, 0.14, 0.39, 0.05);
-    sph(g, 0.045, brass(), x + (x < 0 ? 1 : -1) * w * 0.14, 0.44, 0.44);
-  }
-  // K1 22 DEC: the back is the cook's side: a dark niche with a shelf of plates on edge and a stack of bowls, not a bare board.
-  bx(g, w * 0.8, 0.56, 0.02, 'walnut', 0, 0.14, -0.405, 0);
-  for (const y of [0.1, 0.4, 0.7]) bx(g, w * 0.86, 0.05, 0.1, 'tan', 0, y, -0.44, 0);
-  for (const s of [-1, 1]) bx(g, 0.08, 0.65, 0.1, 'tan', s * w * 0.42, 0.1, -0.44, 0);
-  for (let i = 0; i < 4; i++) cy(g, 0.115, 0.115, 0.03, i === 2 ? 'sand' : 'cream', -w * 0.29 + i * 0.27, 0.45, -0.435, 10).rotation.x = Math.PI / 2;
-  for (const x of [-w * 0.3, -w * 0.12]) cy(g, 0.075, 0.055, 0.12, 'clay', x, 0.15, -0.44, 8);
-  rb(g, 0.42, 0.2, 0.06, 'sand', w * 0.2, 0.15, -0.44, 0.03);
-  for (const s of [-1, 1]) for (const z of [-0.14, 0.14]) bx(g, 0.02, 0.66, 0.025, 'walnut', s * (w * 0.475 + 0.005), 0.08, z, 0);
-  bx(g, w * 0.92, 0.04, 0.035, brass(), 0, 0.72, 0.406, 0);
-  rb(g, w * 0.99, 0.1, 0.92, 'oak', 0, 0.78, 0, 0.05, 2);
-  rb(g, w * 0.99, 0.045, 0.1, 'tan', 0, 0.865, 0.44, 0.02);
-  for (const x of [-w / 2 + 0.13, w / 2 - 0.13]) {
-    rb(g, 0.15, 0.78, 0.15, 'walnut', x, 0.88, -0.3, 0.05);
-    bx(g, 0.17, 0.06, 0.17, brass(), x, 1.43, -0.3, 0);
-  }
-  rb(g, w * 0.98, 0.14, 0.26, 'oak', 0, 1.56, -0.3, 0.04);
-  // The awning: a sloping crimson cloth over the worktop, a cream scalloped fringe front and back.
-  const shade = rb(g, w * 0.97, 0.07, 0.62, 'crimson', 0, 1.57, -0.02, 0.03);
-  shade.rotation.x = 0.26;
-  const n = Math.max(4, Math.round(w * 4));
-  for (let i = 0; i < n; i++) {
-    const x = -w * 0.46 + ((i + 0.5) * w * 0.92) / n;
-    const sw = (w * 0.92) / n;
-    bx(g, sw * 0.96, 0.07, 0.03, i % 2 ? 'cream' : 'crimson', x, 1.5, 0.3, 0);
-    bx(g, sw * 0.96, 0.07, 0.03, i % 2 ? 'cream' : 'crimson', x, 1.64, -0.31, 0);
-  }
-  bx(g, w * 0.98, 0.07, 0.07, 'walnut', 0, 1.455, 0.23, 0);
-  // The bell hangs on a brass hook off the front post-beam; the only glint.
-  rod(g, [w * 0.36, 1.455, 0.23], [w * 0.36, 1.455, 0.32], 0.02, brass(), 5);
-  cy(g, 0.04, 0.105, 0.13, brass(), w * 0.36, 1.31, 0.32, 8);
-  cy(g, 0.032, 0.032, 0.05, brass(), w * 0.36, 1.27, 0.32, 6);
-  // One empty wooden dish: a sign of use, off to the side of the real plate.
-  cy(g, 0.17, 0.12, 0.05, 'walnut', -w * 0.3, 0.88, 0.1, 10);
-}
-
 function crate(g: THREE.Group): void {
   rb(g, 0.8, 0.74, 0.8, 'tan', 0, 0.02, 0, 0.03);
   for (const y of [0, 0.66]) for (const s of [-1, 1]) {
@@ -264,50 +220,6 @@ function sink(g: THREE.Group): void {
 
 // ---------- home ----------
 
-/** The bed: a fat frame, a puffy mattress, a red blanket with a gold fold, two pillows, a round-topped headboard with brass balls. */
-function bed(g: THREE.Group, w: number, d: number): void {
-  const back = -d / 2;
-  legs(g, w * 0.94, d * 0.94, 0.12, 0.2, 'walnut', 0);
-  rb(g, w * 0.95, 0.26, d * 0.9, 'oak', 0, 0.08, 0.02, 0.06);
-  rb(g, w * 0.88, 0.2, d * 0.82, 'cream', 0, 0.32, 0, 0.09);
-  rb(g, w * 0.93, 0.16, d * 0.56, 'crimson', 0, 0.4, d * 0.17, 0.08, 2);
-  rb(g, w * 0.93, 0.07, 0.14, 'gold', 0, 0.5, d * 0.17 - d * 0.28, 0.035);
-  for (const x of [-w * 0.21, w * 0.21]) rb(g, w * 0.36, 0.16, 0.44, 'white', x, 0.47, back + 0.44, 0.08);
-  rb(g, w * 0.96, 1.12, 0.18, 'oak', 0, 0, back + 0.1, 0.12, 2);
-  rb(g, w * 0.7, 0.42, 0.04, 'clay', 0, 0.56, back + 0.2, 0.06);
-  for (const s of [-1, 1]) {
-    rb(g, 0.18, 1.2, 0.18, 'walnut', s * (w / 2 - 0.09), 0, back + 0.1, 0.06);
-    sph(g, 0.11, brass(), s * (w / 2 - 0.09), 1.27, back + 0.1);
-    rb(g, 0.17, 0.6, 0.17, 'walnut', s * (w / 2 - 0.085), 0, d / 2 - 0.09, 0.06);
-  }
-  rb(g, w * 0.94, 0.36, 0.13, 'oak', 0, 0.2, d / 2 - 0.09, 0.06);
-}
-
-function pot(g: THREE.Group, c: PaletteName, rim: PaletteName, plant: (top: number) => void, r = 0.2): void {
-  cy(g, r, r * 0.72, r * 1.4, c, 0, 0, 0, 12);
-  cy(g, r * 1.14, r * 1.14, 0.07, rim, 0, r * 1.4 - 0.02, 0, 12);
-  cy(g, r * 0.95, r * 0.95, 0.02, 'walnut', 0, r * 1.4 + 0.035, 0, 12);
-  plant(r * 1.4 + 0.05);
-}
-
-function plant(g: THREE.Group): void {
-  pot(g, 'clay', 'sand', (t) => {
-    const leaves: [number, number, number, number, PaletteName][] = [[0, 0.16, 0, 0.17, 'green'], [0.13, 0.08, 0.06, 0.12, 'forest'], [-0.12, 0.1, -0.05, 0.13, 'forest'], [0.02, 0.32, -0.02, 0.11, 'lime']];
-    for (const [x, y, z, r, c] of leaves) sph(g, r, c, x, t + y, z);
-  });
-}
-
-function pottedFlowers(g: THREE.Group): void {
-  pot(g, 'clay', 'sand', (t) => {
-    sph(g, 0.15, 'forest', 0, t + 0.1, 0).scale.set(1.15, 0.8, 1.15);
-    const blooms: [number, number, number, PaletteName][] = [[-0.11, 0.24, 0.04, 'red'], [0.1, 0.27, 0.02, 'butter'], [0, 0.33, -0.08, 'rose'], [0.02, 0.22, 0.13, 'white']];
-    for (const [x, y, z, c] of blooms) {
-      sph(g, 0.075, c, x, t + y, z);
-      sph(g, 0.03, 'gold', x, t + y + 0.06, z);
-    }
-  });
-}
-
 // ---------- outdoor lamps ----------
 
 /** A standing lamp: a fat turned post and a big glowing glass shade under a wooden cap. */
@@ -355,38 +267,6 @@ export function lanternPost(base: THREE.Group): THREE.Group {
 }
 
 // ---------- round 1b: the thin stands, the trestle set, desks, grand chairs, wall lights ----------
-
-function desk(g: THREE.Group, w: number, d: number, wood: PaletteName, top: PaletteName, writing = false): void {
-  rb(g, w * 0.98, 0.13, d * 0.9, top, 0, 0.71 - (top === 'oak' ? 0.04 : 0), 0, 0.055, 2);
-  const ty = top === 'oak' ? 0.8 : 0.84;
-  rb(g, 0.66, 0.62, d * 0.8, 'oak', w / 2 - 0.4, 0.08, 0, 0.05);
-  for (const y of [0.16, 0.42]) {
-    rb(g, 0.54, 0.22, 0.06, 'clay', w / 2 - 0.4, y, d * 0.39, 0.035);
-    sph(g, 0.04, brass(), w / 2 - 0.4, y + 0.11, d * 0.43);
-  }
-  rb(g, 0.6, 0.1, d * 0.8, wood, w / 2 - 0.4, 0, 0, 0.03);
-  for (const s of [-1, 1]) rb(g, 0.16, ty - 0.12, 0.16, wood, -w / 2 + 0.14, 0, s * (d * 0.43 - 0.09), 0.05);
-  if (writing) {
-    // ICONS R12: the writing desk's own props, 1.4x: a big parchment with a red seal, a fat inkpot with a TALL white quill feather, a candle.
-    rb(g, 0.56, 0.03, 0.4, 'cream', -0.2, ty, 0.04, 0.012).rotation.y = 0.15;
-    for (const z of [-0.06, 0.04, 0.14]) bx(g, 0.32, 0.008, 0.025, 'tan', -0.22, ty + 0.03, z, 0);
-    cy(g, 0.05, 0.05, 0.02, 'crimson', -0.02, ty + 0.03, 0.16, 8);
-    cy(g, 0.1, 0.12, 0.14, iron('navy'), 0.34, ty, -0.1, 10);
-    cy(g, 0.06, 0.07, 0.04, brass(), 0.34, ty + 0.14, -0.1, 8);
-    rod(g, [0.34, ty + 0.12, -0.1], [0.44, ty + 0.46, -0.2], 0.022, 'sand', 5);
-    const plume = sph(g, 0.08, 'white', 0.43, ty + 0.44, -0.19);
-    plume.scale.set(0.55, 2.4, 0.35);
-    plume.rotation.z = -0.3;
-    fatCandle(g, -w / 2 + 0.3, ty, -0.12, 0.2);
-    return;
-  }
-  // Paper, a fat inkwell with a quill and a red book.
-  rb(g, 0.4, 0.03, 0.3, 'cream', -0.18, ty, 0.03, 0.01).rotation.y = 0.2;
-  cy(g, 0.075, 0.09, 0.1, 'night', 0.28, ty, -0.1, 8);
-  rod(g, [0.28, ty + 0.06, -0.1], [0.37, ty + 0.3, -0.18], 0.022, 'white', 5);
-  rb(g, 0.3, 0.1, 0.22, 'crimson', -w / 2 + 0.36, ty, -0.1, 0.03);
-  bx(g, 0.24, 0.07, 0.2, 'cream', -w / 2 + 0.37, ty + 0.015, -0.1, 0);
-}
 
 function grandChair(g: THREE.Group, frame: PaletteName, cushion: PaletteName, backH: number, trim: PaletteName = 'gold'): void {
   const dark: PaletteName = frame === 'gold' ? 'orange' : 'walnut';
@@ -504,17 +384,11 @@ function wallTorch(g: THREE.Group): void {
 export const CHUNKY_MODELS: Record<string, Build> = {
   food_counter: foodCounter,
   stove: (g, w) => stove(g, w),
-  serving_hatch: (g, w) => hatch(g, w),
   prep_table: prepTable,
   sink,
   crate,
-  bed,
-  plant,
-  potted_flowers: pottedFlowers,
   glass_lamp: glassLamp,
   lantern_post: lanternPost,
-  desk: (g, w, d) => desk(g, w, d, 'walnut', 'tan'),
-  writing_desk: (g, w, d) => desk(g, w, d, 'walnut', 'oak', true),
   gilded_chair: gildedChair,
   lord_chair: (g) => grandChair(g, 'oak', 'crimson', 1.1),
   coat_rack: coatRack,

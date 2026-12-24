@@ -79,75 +79,6 @@ function jar(p: THREE.Object3D, x: number, y: number, z: number, fill: PaletteNa
 
 // ---------- 1. shelving ----------
 
-/** A chunky open shelf unit: fat sides, a dark back, a light cap. fill(y, i) dresses shelf i (bottom first). Front edge at z = 0.2. */
-function unit(g: THREE.Group, w: number, h: number, shelves: number, wood: PaletteName, cap: PaletteName, fill: (y: number, i: number) => void): void {
-  rb(g, w - 0.02, 0.12, 0.64, 'walnut', 0, 0, -0.1, 0.03);
-  // TESTER 21 DEC #6: seen from behind (the shelf stands free in the hall) the dark walnut back was one black slab: oak planks with seams.
-  rb(g, w * 0.92, h - 0.1, 0.06, 'oak', 0, 0.06, -0.37, 0.02);
-  for (let i = 1; i < 5; i++) bx(g, 0.02, h - 0.22, 0.02, 'walnut', -w * 0.46 + i * w * 0.184, 0.12, -0.41, 0);
-  // 21 Dec look round (point 10): two walnut battens across the back (top and bottom) so a free-standing shelf has a silhouette from behind.
-  for (const y of [0.22, h - 0.3]) rb(g, w * 0.9, 0.12, 0.05, 'walnut', 0, y, -0.4, 0.02);
-  for (const s of [-1, 1]) rb(g, 0.14, h, 0.62, wood, s * (w / 2 - 0.07), 0, -0.1, 0.05);
-  rb(g, w + 0.08, 0.13, 0.7, cap, 0, h - 0.02, -0.1, 0.055, 2);
-  rb(g, w + 0.1, 0.035, 0.1, 'tan', 0, h - 0.02, -0.4, 0.015);
-  const step = (h - 0.14) / shelves;
-  for (let i = 0; i < shelves; i++) {
-    const y = 0.12 + i * step;
-    if (i > 0) rb(g, w * 0.9, 0.07, 0.58, wood, 0, y - 0.07, -0.1, 0.025);
-    fill(y, i);
-  }
-}
-
-function bookshelf(g: THREE.Group, w: number): void {
-  const W = w * 0.96;
-  unit(g, W, 1.75, 3, 'oak', 'clay', (y, i) => {
-    fatBooks(g, -W / 2 + 0.16, i === 1 ? W * 0.08 : W / 2 - 0.16, y, -0.08, 0.4, 0.4, i * 7 + 3);
-    if (i === 1) { cy(g, 0.13, 0.1, 0.16, 'cream', W * 0.26, y, -0.08, 10); sph(g, 0.1, 'cream', W * 0.26, y + 0.2, -0.08); }
-  });
-  cy(g, 0.15, 0.11, 0.17, 'clay', W * 0.25, 1.86, -0.1, 10);
-  sph(g, 0.15, 'green', W * 0.25, 2.1, -0.1);
-  sph(g, 0.09, 'lime', W * 0.3, 2.22, -0.06);
-}
-
-function shelf(g: THREE.Group, w: number): void {
-  const W = w * 0.96;
-  unit(g, W, 2.0, 3, 'oak', 'clay', (y, i) => {
-    if (i === 0) for (const x of [-0.42, 0.42]) sph(g, 0.2, 'sand', x * W / 2 * 1.3, y + 0.15, -0.06).scale.set(1.15, 0.72, 0.95);
-    else if (i === 1) for (const x of [-0.56, -0.19, 0.19, 0.56]) tankard(g, x * W / 2, y, -0.06, x > 0 ? 'oak' : 'clay', false);
-    else for (const [x, c] of [[-0.5, 'crimson'], [0, 'butter'], [0.5, 'green']] as const) jar(g, x * W / 2, y, -0.06, c, 0.14, 0.26);
-  });
-}
-
-function pantry(g: THREE.Group, w: number): void {
-  // Lower cupboard with two fat doors, open shelves above with jars, a sack and a loaf, herbs under the cap.
-  rb(g, w * 0.96, 0.8, 0.68, 'oak', 0, 0, -0.06, 0.05);
-  rb(g, w, 0.11, 0.76, 'clay', 0, 0.76, -0.06, 0.05, 2);
-  for (const s of [-1, 1]) {
-    rb(g, w * 0.42, 0.56, 0.08, 'clay', s * w * 0.235, 0.12, 0.27, 0.05);
-    dot(g, 0.045, brass(), s * 0.09, 0.44, 0.33);
-    rb(g, 0.14, 1.06, 0.52, 'oak', s * (w / 2 - 0.08), 0.85, -0.14, 0.05);
-  }
-  rb(g, w * 0.92, 1.02, 0.06, 'oak', 0, 0.85, -0.37, 0.02);
-  // K1 22 DEC: the back is a planked cupboard back, never a bare panel: boards in two browns, two dark battens over them, and on a peg a flour
-  // sack and a string of onions (all within the footprint).
-  for (let i = 0; i < 6; i++) bx(g, w * 0.147, 1.72, 0.03, i % 2 ? 'tan' : 'oak', -w * 0.3875 + i * w * 0.155, 0.08, -0.405, 0);
-  for (const y of [0.3, 1.46]) rb(g, w * 0.94, 0.14, 0.05, 'walnut', 0, y, -0.435, 0.02);
-  bx(g, 0.3, 0.06, 0.08, brass(), -w * 0.2, 1.36, -0.45, 0);
-  sph(g, 0.24, 'sand', -w * 0.2, 0.98, -0.44).scale.set(1, 1.2, 0.24);
-  sph(g, 0.1, 'cream', -w * 0.2, 1.3, -0.44).scale.set(1, 0.9, 0.5);
-  for (let i = 0; i < 4; i++) sph(g, 0.085, i % 2 ? 'clay' : 'orange', w * 0.24 + (i % 2 ? 0.05 : -0.05), 1.32 - i * 0.14, -0.45).scale.z = 0.55;
-  // The ends: a cross batten on each side.
-  for (const s of [-1, 1]) for (const y of [0.16, 0.58]) bx(g, 0.03, 0.12, 0.56, 'walnut', s * (w * 0.48 + 0.005), y, -0.06, 0);
-  rb(g, w * 0.88, 0.07, 0.48, 'oak', 0, 1.3, -0.14, 0.025);
-  rb(g, w + 0.04, 0.13, 0.6, 'clay', 0, 1.86, -0.14, 0.055, 2);
-  for (const [x, c] of [[-0.58, 'lime'], [-0.3, 'orange'], [-0.02, 'butter']] as const) jar(g, x, 0.87, -0.1, c, 0.12, 0.22);
-  sph(g, 0.22, 'sand', 0.45, 1.05, -0.12).scale.set(1, 0.9, 0.85);
-  sph(g, 0.07, 'tan', 0.45, 1.27, -0.12);
-  sph(g, 0.17, 'tan', -0.42, 1.48, -0.12).scale.set(1.25, 0.7, 0.9);
-  for (const [x, c] of [[0.22, 'crimson'], [0.55, 'green']] as const) jar(g, x, 1.37, -0.1, c, 0.12, 0.22);
-  for (const [x, c] of [[-0.5, 'green'], [-0.15, 'rust'], [0.2, 'forest'], [0.52, 'butter']] as const) cy(g, 0.035, 0.1, 0.24, c, x, 1.6, 0.1, 7);
-}
-
 function wineRack(g: THREE.Group, w: number): void {
   const W = w * 0.94;
   rb(g, W, 0.12, 0.66, 'walnut', 0, 0, -0.08, 0.03);
@@ -313,20 +244,6 @@ function stallTable(g: THREE.Group, w: number, d: number): void {
 }
 
 // ---------- 3. benches ----------
-
-/** D-TR1 waiting bench (3 x 1 cells, 3 places, seat top 0.52): a settle with a solid rounded back, fat arms and three red cushions. */
-function waitingBench(g: THREE.Group, w: number): void {
-  rb(g, w * 0.96, 0.14, 0.56, 'oak', 0, 0.32, 0.04, 0.06, 2);
-  for (const x of [-w / 2 + 0.14, 0, w / 2 - 0.14]) rb(g, 0.16, 0.34, 0.5, 'walnut', x, 0, 0.04, 0.05);
-  rb(g, w * 0.98, 0.66, 0.15, 'oak', 0, 0.5, -0.23, 0.1, 2);
-  // BIG-TAV-0 slice D (20 Dec): madder crimson cushions on tan leather panels (were pure red on clay).
-  for (let i = -1; i <= 1; i++) rb(g, w * 0.26, 0.34, 0.04, 'tan', (i * w) / 3.15, 0.66, -0.15, 0.03);
-  for (const s of [-1, 1]) {
-    rb(g, 0.15, 0.38, 0.56, 'walnut', s * (w / 2 - 0.075), 0.4, 0.04, 0.06);
-    sph(g, 0.08, brass(), s * (w / 2 - 0.075), 0.8, 0.28);
-  }
-  for (let i = -1; i <= 1; i++) rb(g, w * 0.27, 0.08, 0.42, 'crimson', (i * w) / 3.15, 0.44, 0.08, 0.04);
-}
 
 function vineBench(g: THREE.Group, w: number): void {
   // ICONS R12: a real oak bench (seat, two slab ends, a low back; it read as a green caterpillar) with the vine growing ALONG the back
@@ -1013,9 +930,6 @@ function sunkenThrone(g: THREE.Group): void {
 
 /** Round 2 (2 Dec): the rebuilt pieces by furniture type id. */
 export const CHUNKY2_MODELS: Record<string, Build> = {
-  bookshelf: (g, w) => bookshelf(g, w),
-  shelf: (g, w) => shelf(g, w),
-  pantry: (g, w) => pantry(g, w),
   wine_rack: (g, w) => wineRack(g, w),
   display_case: (g, w) => displayCase(g, w),
   glass_cabinet: glassCabinet,
@@ -1026,7 +940,6 @@ export const CHUNKY2_MODELS: Record<string, Build> = {
   cask_table: caskTable,
   coffin_table: coffinTable,
   stall_table: stallTable,
-  waiting_bench: (g, w) => waitingBench(g, w),
   vine_bench: (g, w) => vineBench(g, w),
   driftwood_bench: (g, w) => driftwoodBench(g, w),
   dice_cup: diceCup,

@@ -16,6 +16,8 @@ export const TONE = {
   // The workstations (models/stations.ts, from the owner's stations sheet).
   iron: '#6d6c6b', ironPale: '#95938f', ironDark: '#4b4a4c', copper: '#a45c40', brick: '#9d5244', brickPale: '#b46a55', stone: '#97958f', stonePale: '#b8b5ad', soot: '#26242a',
   stew: '#a9562b', carrot: '#de7c30', leaf: '#74a045', leafPale: '#c9dc9c', water: '#8accea', ale: '#dc9d3c', bread: '#c88a4c', hot: '#ff8a34',
+  // The home pieces (models/homeCraft.ts, from the furniture-home sheet): sea blue bedding, fired clay, dark leaves, undyed sacks and a few flowers.
+  woad: '#46699c', woadLit: '#5b80b3', clay: '#b5694a', clayPale: '#cc8a68', leafDark: '#4f7d3d', sack: '#c9b088', onion: '#c98a45', rose: '#d9697f', sun: '#f0c548', beet: '#7c3a6b',
 } as const;
 export type Tone = keyof typeof TONE;
 type Axis = 'x' | 'y' | 'z';
@@ -23,7 +25,7 @@ type V3 = readonly [number, number, number];
 /** What a shade is made of: wood shows its grain, iron its hammer marks; cloth, foam and paint stay plain (finish.ts). */
 const MADE_OF: Partial<Record<Tone, FinishMat>> = {
   amber: 'wood', russet: 'wood', russetLit: 'wood', pewter: 'iron', honey: 'wood', oak: 'wood', chestnut: 'wood', walnut: 'wood', pale: 'wood', dark: 'wood', plum: 'wood', petrol: 'iron', steel: 'iron', brass: 'brass', brassDark: 'brass', wax: 'wax',
-  iron: 'iron', ironPale: 'iron', ironDark: 'iron', copper: 'brass', brick: 'stone', brickPale: 'stone', stone: 'stone', stonePale: 'stone',
+  iron: 'iron', ironPale: 'iron', ironDark: 'iron', copper: 'brass', brick: 'stone', brickPale: 'stone', clay: 'stone', clayPale: 'stone', stone: 'stone', stonePale: 'stone',
 };
 const matOf = (t: Tone): FinishMat => MADE_OF[t] ?? 'plain';
 const isMetal = (t: Tone): boolean => matOf(t) === 'iron' || matOf(t) === 'brass';

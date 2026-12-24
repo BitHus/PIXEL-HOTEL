@@ -9,6 +9,7 @@
 // children (never merged into the room batch); room/bedchamberLife3d.ts moves them (the canopy stars drift, the rocking chair rocks
 // while you sit in it). Budget per piece (bedchamber.test.ts): <= 10 draw calls and <= 2,400 triangles, live parts and flames included.
 // Every lie seat's mattress top is in BED_TOP (the avatar lies on it).
+import { nightstandCraft } from './homeCraft.ts';
 import * as THREE from 'three';
 import { matLook } from '../kit.ts';
 import { brass, bx, cy, fire, glass, glow, iron, rod, type Build } from './common.ts';
@@ -53,17 +54,6 @@ function strawPallet(g: THREE.Group, w: number, d: number): void {
   bx(g, w * 0.92, 0.03, 0.08, 'crimson', 0, 0.355, d * 0.12, 0.01);
   // A lumpy pillow at the head.
   rb(g, w * 0.66, 0.12, 0.3, 'white', 0, 0.3, -d * 0.36, 0.06, 2);
-}
-
-// ---- NIGHTSTAND (common): a little oak cupboard on fat feet, walnut drawer fronts with a brass knob, a light top at 30 px (the data top). ----
-function nightstand(g: THREE.Group, w: number): void {
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) rb(g, 0.12, 0.1, 0.12, 'walnut', sx * w * 0.32, 0, sz * w * 0.32, 0.04);
-  rb(g, w * 0.78, 0.74, w * 0.76, 'oak', 0, 0.1, 0, 0.05);
-  rb(g, w * 0.66, 0.2, 0.04, 'walnut', 0, 0.6, w * 0.38, 0.02);
-  sph(g, 0.04, brass(), 0, 0.7, w * 0.41);
-  rb(g, w * 0.66, 0.36, 0.04, 'walnut', 0, 0.16, w * 0.38, 0.02);
-  bx(g, 0.03, 0.12, 0.03, brass(), w * 0.22, 0.28, w * 0.41, 0);
-  rb(g, w * 0.88, 0.0975, w * 0.86, 'sand', 0, 0.84, 0, 0.03); // the top surface at 0.9375 (30 px)
 }
 
 // ---- NIGHT CANDLE (common): a brass chamber stick with a ring handle, a fat cream candle with wax drips (a real light, it toggles). ----
@@ -324,7 +314,7 @@ function starcanopyBed(g: THREE.Group, w: number, d: number): void {
 /** The 12 pieces by furniture type id (registered in models.ts HAND_MADE). */
 export const BEDCHAMBER_MODELS: Record<string, Build> = {
   straw_pallet: strawPallet,
-  nightstand: (g, w) => nightstand(g, w),
+  nightstand: nightstandCraft,
   night_candle: nightCandle,
   linen_press: linenPress,
   washstand: (g, w) => washstand(g, w),
