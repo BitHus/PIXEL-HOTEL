@@ -154,19 +154,22 @@ export function wrap(y0: number, y1: number, r: number, turns = 3, slant = 0.35)
 }
 
 /** A thin blade: columns of points [x, y, half thickness, shade], the same number in every column; front and back are mirrored and the
- *  outer rim is closed (a rim with thickness 0 is a sharp edge). `open` = column sides that lie against a neighbour. */
-export function leaf(cols: readonly (readonly (readonly [number, number, number, number?])[])[], open: '' | 'l' | 'r' | 'lr' = ''): THREE.BufferGeometry {
+ *  outer rim is closed (a rim with thickness 0 is a sharp edge). A fifth number = its own back (a scoop). `open` = column sides that lie against a neighbour. */
+export function leaf(cols: readonly (readonly (readonly [number, number, number, number?, number?])[])[], open: '' | 'l' | 'r' | 'lr' = '', o: { readonly crease?: number; readonly trace?: (col: number, row: number) => Trace } = {}): THREE.BufferGeometry {
   const t = new Tris();
   const f = (c: number, r: number): P3 => { const [x, y, z] = cols[c]![r]!; return [x, y, z]; };
-  const b = (c: number, r: number): P3 => { const [x, y, z] = cols[c]![r]!; return [x, y, -z]; };
+  const b = (c: number, r: number): P3 => { const [x, y, z, , back] = cols[c]![r]!; return [x, y, back ?? -z]; };
   const s = (c: number, r: number): number => cols[c]![r]![3] ?? 1;
   const C = cols.length - 1;
   const R = cols[0]!.length - 1;
   for (let c = 0; c < C; c++) {
     for (let r = 0; r < R; r++) {
+      if (o.trace) t.trace = [o.trace(c, r), o.trace(c + 1, r), o.trace(c + 1, r + 1), o.trace(c, r + 1)];
       t.quad(f(c, r), f(c + 1, r), f(c + 1, r + 1), f(c, r + 1), s(c, r), s(c + 1, r), s(c + 1, r + 1), s(c, r + 1));
+      if (o.trace) t.trace = [o.trace(c, r), o.trace(c, r + 1), o.trace(c + 1, r + 1), o.trace(c + 1, r)];
       t.quad(b(c, r), b(c, r + 1), b(c + 1, r + 1), b(c + 1, r), s(c, r), s(c, r + 1), s(c + 1, r + 1), s(c + 1, r));
     }
+    if (o.trace) t.trace = NONE;
     t.quad(f(c, 0), b(c, 0), b(c + 1, 0), f(c + 1, 0), 0.8);
     t.quad(f(c, R), f(c + 1, R), b(c + 1, R), b(c, R), 1.1);
   }
@@ -174,7 +177,7 @@ export function leaf(cols: readonly (readonly (readonly [number, number, number,
     if (!open.includes('l')) t.quad(f(0, r), f(0, r + 1), b(0, r + 1), b(0, r), 0.95);
     if (!open.includes('r')) t.quad(f(C, r), b(C, r), b(C, r + 1), f(C, r + 1), 0.95);
   }
-  return t.done(false);
+  return o.crease ? soft(t.done(false), o.crease) : t.done(false);
 }
 
 /** A part's geometry in its tool's space, times k, moved up. */
