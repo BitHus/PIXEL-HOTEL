@@ -83,7 +83,7 @@ function mug(g: THREE.Group, x: number, y: number, tone: PaletteName | THREE.Mat
 /** A cask let into the back bar, head to the hall: iron hoop, boarded head, brass tap in front (the wall is the cask store). */
 function keg(g: THREE.Group, x: number, mark: 'round' | 'diamond'): void {
   disc(g, 0.229, 0.18, IRON, x, 1.263, 0.147, 10);
-  const head = new THREE.Mesh(new THREE.CircleGeometry(0.194, 10), BOARD_LIT);
+  const head = new THREE.Mesh(new THREE.CircleGeometry(0.194, 8), BOARD_LIT);
   head.position.set(x, 1.263, 0.242);
   head.receiveShadow = true;
   g.add(head);
@@ -94,7 +94,7 @@ function keg(g: THREE.Group, x: number, mark: 'round' | 'diamond'): void {
   // the tap it feeds (models/stations.ts tapLever): a round red plug left, a green diamond right
   if (mark === 'round') {
     for (const [r, tone, z] of [[0.074, 'cream', 0.249], [0.052, 'crimson', 0.254]] as const) {
-      const m = new THREE.Mesh(new THREE.CircleGeometry(r, 8), mat(tone));
+      const m = new THREE.Mesh(new THREE.CircleGeometry(r, 6), mat(tone));
       m.position.set(x, 1.285, z);
       g.add(m);
     }
