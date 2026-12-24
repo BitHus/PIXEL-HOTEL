@@ -131,7 +131,7 @@ export function crumble(f: Dead, d: number, s: number, size: number): void {
     l.top.rotation.x = lerp(l.top.rotation.x, i ? -1.5 : 1.5, spill);
     l.top.rotation.z = lerp(l.top.rotation.z, 0, spill);
     l.mid.rotation.x = lerp(l.mid.rotation.x, i ? 0.5 : -0.35, spill);
-    l.end.rotation.x = lerp(l.end.rotation.x, 0, spill);
+    l.end.rotation.x = lerp(l.end.rotation.x, i ? 0 : 1.2, spill); // the leg on its face lies with the foot stretched, not toes in the floor
     // Still turning over when it lands: it lies on its end, never in the floor.
     l.top.position.y = Math.max(l.top.position.y, lowest(l) + lerp(f.feet[i]![1], 0.07 * size, spill) + f.toe * 0.75 * Math.sin(Math.PI * spill));
   });
@@ -151,8 +151,11 @@ export function crumble(f: Dead, d: number, s: number, size: number): void {
   f.jaw.rotation.x = lerp(f.jaw.rotation.x, 0.12, spill);
   f.arms.forEach((a, i) => {
     a.top.position.y -= down * 0.9;
-    parts(a.top, { x: (i ? 1.0 : -1.1) * size, z: (i ? 0.5 : 0.2) * size, y: 1.3 }, 0.1 * size - base, {});
-    a.top.rotation.z = lerp(a.top.rotation.z, i ? 1.75 : -1.7, spill);
+    parts(a.top, { x: (i ? 1.0 : -1.1) * size, z: (i ? 0.5 : 0.2) * size, y: 1.3 }, 0.13 * size - base, {});
+    // They lie on the floor, not on the slope of the tilted chest.
+    const tilt = f.chest.rotation.z * spill;
+    a.top.position.y -= a.top.position.x * Math.sin(tilt);
+    a.top.rotation.z = lerp(a.top.rotation.z, (i ? 1.65 : -1.65) - tilt, spill);
     a.top.rotation.x = lerp(a.top.rotation.x, 0, spill);
     a.top.rotation.y = lerp(a.top.rotation.y, i ? -0.5 : 0.4, spill);
     a.mid.rotation.x = lerp(a.mid.rotation.x, -0.5, spill);
