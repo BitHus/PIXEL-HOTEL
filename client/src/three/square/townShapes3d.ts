@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import type { FacadeLook, HouseShape, TownBuilding } from '@pixel-hotel/shared';
 import { mat } from '../kit.ts';
 import { painted } from '../nature/paint3d.ts';
-import { chimney, chimneyLocal, plasterOf, roof, type HouseDims } from './townRoofs3d.ts';
+import { chimney, chimneyLocal, plasterOf, roof, tileTone, type HouseDims } from './townRoofs3d.ts';
 import { boxFaces, cone, disc, leaf, openBox, plate, poly, shell, tint, tube, wallLantern, type Tone } from './townPieces3d.ts';
 
 type P = THREE.Object3D;
@@ -69,7 +69,7 @@ function bellRoof(g: P, b: TownBuilding, h: HouseDims, look: FacadeLook, snow: b
   const thatch = b.roof === 'thatch';
   const pat = thatch ? 'thatch' : 'tiles';
   const [t0, t1] = look.tiles;
-  const [a, c, under] = snow ? [mat('white'), tint(t0, t1, 0.6), tint(t0, 'walnut', 0.35)] : [tint(t0, t1, 0.15), tint(t0, t1, 0.6), tint(t0, 'walnut', 0.35)];
+  const [a, c, under] = snow ? [mat('white'), tint(t0, t1, 0.6), tint(t0, 'walnut', 0.35)] : thatch || t0 === 'navy' ? [tint(t0, t1, 0.15), tint(t0, t1, 0.6), tint(t0, 'walnut', 0.35)] : [tileTone(t0), tileTone(t0, 0.1), tileTone(t0, 0.5)];
   const [ex, ez] = [W / 2 + 0.34, D / 2 + 0.34];
   const along = W >= D;
   const hip = Math.min(ex, ez) * 0.72;
@@ -269,7 +269,7 @@ function windmill(g: P, h: HouseDims, look: FacadeLook, snow: boolean): void {
   for (const [y, k] of [[0.95, 0.95], [2.35, 0.795]] as const) tower(R * k, R * k, y - 0.06, y + 0.06, 'walnut', 'none');
   // The cap: a shingled dome with a finial, looking the way of the front.
   tower(R * 0.72, R * 0.7, 3.8, 4.0, 'walnut', 'planks');
-  const cap: Tone = snow ? 'white' : tint('crimson', 'rust', 0.4);
+  const cap: Tone = snow ? 'white' : tileTone('crimson');
   tower(R * 0.8, R * 0.5, 3.98, 4.72, cap, snow ? 'none' : 'tiles');
   tower(R * 0.5, 0.02, 4.72, 5.3, cap, snow ? 'none' : 'tiles');
   cone(g, 0.08, 0.4, 'gold', 0, 5.22, 0);

@@ -10,6 +10,7 @@ import { mat } from '../kit.ts';
 import { natureMaterial, painted, PAT } from '../nature/paint3d.ts';
 import { shade as mix } from '../nature/plants3d.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
+import { CASTLE } from './buildingParts3d.ts';
 import { cone, plate, poly, shell } from './townPieces3d.ts';
 
 /** The low walls' profile (south and both sides): body height, plinth, the wall walk, merlons. */
@@ -41,12 +42,14 @@ const PZ = 4;
 const NZ = 5;
 /** Warm grey fieldstone, its mossy top. */
 const STONE = mix('silver', 'tan', 0.42);
+/** The castle's own cool stone (buildingParts3d.ts CASTLE.stone): its curtain belongs to the gatehouse, not to the village wall. */
+const CASTLE_STONE = mix('silver', 'steel', 0.62);
 const MOSS = mix('silver', 'green', 0.62);
 const OPEN = [PX_, NX, PY, PZ, NZ] as const;
 
 /** One stone slab from (x0, y0, z0) to (x1, y1, z1) with only the faces `keep`; `shade` darkens or lightens the stone; tops carry moss (`moss` 0..1)
  * or snow. */
-function slab(list: THREE.BufferGeometry[], x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, keep: readonly number[], shade = 1, top: THREE.Color | null = null): void {
+function slab(list: THREE.BufferGeometry[], x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, keep: readonly number[], shade = 1, top: THREE.Color | null = null, stone = STONE): void {
   if (x1 - x0 < 0.01 || y1 - y0 < 0.01 || z1 - z0 < 0.01) return;
   const full = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).toNonIndexed();
   full.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
@@ -62,7 +65,7 @@ function slab(list: THREE.BufferGeometry[], x0: number, x1: number, y0: number, 
   });
   for (let i = 0; i < n; i++) {
     const up = nn[i * 3 + 1]! > 0.5;
-    const c = up && top ? top : STONE;
+    const c = up && top ? top : stone;
     const k = up ? 1.05 : shade;
     col.set([c.r * k, c.g * k, c.b * k], i * 3);
   }
@@ -79,7 +82,7 @@ function slab(list: THREE.BufferGeometry[], x0: number, x1: number, y0: number, 
 
 /** A merlon (an open-bottomed block) with a snow cap in midwinter. */
 function merlon(t: THREE.Object3D, x: number, y: number, z: number, w: number, d: number, h: number, snow: boolean): void {
-  shell(t, w, h, d, 'steel', x, y, z);
+  painted(shell(t, w, h, d, CASTLE.stone(), x, y, z), 'stone');
   if (snow) plate(t, w + 0.04, d + 0.04, 'white', x, y + h + 0.012, z, 'y');
 }
 
@@ -96,9 +99,9 @@ export function buildTownWall(t: THREE.Object3D, plan: WallPlan): THREE.Mesh {
   // on its yard side, the wall walk. The town side keeps its face flush (the water gate and the castle front stand against it).
   const nz0 = -0.95;
   const nz1 = -0.05;
-  slab(bodies, -3, w + 3, 0, plan.northH, nz0, nz1, [PY, PZ, NZ]);
-  slab(bodies, -3, w + 3, 0, 0.5, nz0 - 0.08, nz0, [PY, NZ], dark);
-  slab(bodies, -3.05, w + 3.05, plan.northH, plan.northH + 0.16, nz0 - 0.12, nz1 + 0.1, OPEN);
+  slab(bodies, -3, w + 3, 0, plan.northH, nz0, nz1, [PY, PZ, NZ], 1, null, CASTLE_STONE);
+  slab(bodies, -3, w + 3, 0, 0.5, nz0 - 0.08, nz0, [PY, NZ], dark, null, CASTLE_STONE);
+  slab(bodies, -3.05, w + 3.05, plan.northH, plan.northH + 0.16, nz0 - 0.12, nz1 + 0.1, OPEN, 1.06, null, CASTLE_STONE);
   for (let x = -2.75; x < w + 3; x += 1.5) {
     if (plan.northGaps.some(([a, b]) => x + 0.3 > a && x - 0.3 < b)) continue;
     merlon(t, x, plan.northH + 0.16, -0.5, 0.6, 0.8, 0.5, snow);
