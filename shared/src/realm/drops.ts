@@ -4,16 +4,16 @@
 // the drop lies on. Only a body within REALM_DROP_LEVELS levels pulls it in. Life ends go through roomDrops.ts bankExpiredDrops (it covers
 // the realm). Pure: time is passed in.
 import { BUILD_CELL } from '../config.ts';
-import { DROP_PICKUP_DELAY_MS } from '../config/drops.ts';
+import { DROP_OWNER_DELAY_MS, DROP_PICKUP_DELAY_MS } from '../config/drops.ts';
 import { REALM_DROP_LEVELS } from '../config/realm.ts';
 import { stepDrops, type Drop, type DropItem } from '../drops.ts';
 import type { GameState } from '../gameState.ts';
 import { isMaterialId } from '../materials.ts';
-import { bankExpiredDrops, breakPull, ownerWaits, placeDrops, takeRoomDrop, type PickupFilter, type RoomDrop, type RoomDropBy } from '../roomDrops.ts';
+import { bankExpiredDrops, breakPull, dropSpot, type DropProblem, ownerWaits, ownStays, payDrop, placeDrops, takeRoomDrop, type PickupFilter, type RoomDrop, type RoomDropBy } from '../roomDrops.ts';
 import type { LedgerReason, MaterialId, Point } from '../types.ts';
 import { getCell, inside, isSolid, isStandTop, R_AIR, type RealmCell, type RealmGrid } from './grid.ts';
 import type { RealmDrop } from './state.ts';
-import type { RealmBody } from './walk.ts';
+import { standable, type RealmBody } from './walk.ts';
 
 /** The room-px ground point of a block column's middle. */
 export const realmDropPoint = (x: number, z: number): Point => ({ x: (x + 0.5) * BUILD_CELL, y: (z + 0.5) * BUILD_CELL });
@@ -25,7 +25,7 @@ export const realmBodyPoint = (b: RealmBody): Point => ({ x: b.x * BUILD_CELL, y
 export const realmDropReach = (d: RealmDrop, b: RealmBody): boolean => Math.abs(d.lvl - b.y) <= REALM_DROP_LEVELS;
 
 /**
- * Puts items on the realm's ground in `cell` (its column middle, level cell.y; ids from GameState.nextUid). Past ROOM_DROP_CAP an item
+ * Puts items on the realm's ground in `cell` (its column middle or the point `at`, level cell.y; ids from GameState.nextUid). Past ROOM_DROP_CAP an item
  * merges into the nearest pile of the same item, maker and level; one with no such pile comes back in `overflow`.
  */
 export function addRealmDrops(
@@ -33,11 +33,12 @@ export function addRealmDrops(
   cell: RealmCell,
   items: readonly DropItem[],
   meta: { by: RoomDropBy; from: LedgerReason; now: number; ownerPickupAt?: number },
+  at: Point = realmDropPoint(cell.x, cell.z),
 ): { state: GameState; overflow: DropItem[]; added: RealmDrop[] } {
   const real = items.filter((l) => l.qty >= 1 && isMaterialId(l.item));
   if (real.length === 0) return { state, overflow: [], added: [] };
   const lvl = cell.y;
-  const res = placeDrops<RealmDrop>(state.realm.drops, state.nextUid, realmDropPoint(cell.x, cell.z), real, meta, (d) => ({ ...d, lvl }), (d) => d.lvl === lvl);
+  const res = placeDrops<RealmDrop>(state.realm.drops, state.nextUid, at, real, meta, (d) => ({ ...d, lvl }), (d) => d.lvl === lvl);
   return { state: { ...state, realm: { ...state.realm, drops: res.drops }, nextUid: res.nextUid }, overflow: res.overflow, added: res.added };
 }
 
@@ -49,6 +50,28 @@ export function popRealmBreakDrops(state: GameState, cell: RealmCell, materials:
   let s = res.state;
   for (const l of res.overflow) s = takeRoomDrop(s, { item: l.item as MaterialId, qty: l.qty, by: 'break', from }, now, 'overflow') ?? s;
   return s;
+}
+
+export type RealmDropItemResult = { ok: true; state: GameState; drop: RealmDrop } | { ok: false; problem: DropProblem };
+
+/**
+ * The player drops `qty` of a bag material on the land they stand on (GameAPI dropItem in the realm): the room rule (roomDrops.ts dropItem)
+ * on the realm's drops. It lands beside the body toward `dir` on a spot one can stand on at the same height, so it can be fetched again.
+ */
+export function dropRealmItem(state: GameState, g: RealmGrid, item: string, qty: number, body: RealmBody, dir: Point, now: number): RealmDropItemResult {
+  const paid = payDrop(state, item, qty, now);
+  if (!paid.ok) return paid;
+  const y = Math.floor(body.y + 0.01);
+  const cellOf = (p: Point): RealmCell => ({ x: Math.floor(p.x / BUILD_CELL), y, z: Math.floor(p.y / BUILD_CELL) });
+  const at = dropSpot(realmBodyPoint(body), dir, (p) => {
+    const c = cellOf(p);
+    return standable(g, c.x, c.y, c.z);
+  });
+  const meta = { by: 'player', from: 'drop', now, ownerPickupAt: now + DROP_OWNER_DELAY_MS } as const;
+  const res = addRealmDrops(paid.state, cellOf(at), [{ item, qty }], meta, at);
+  if (res.overflow.length > 0) return { ok: false, problem: 'room_full' };
+  const placed = res.added[0] ?? res.state.realm.drops.find((d) => d.item === item && d.by === 'player' && d.lvl === y);
+  return { ok: true, state: res.state, drop: placed! };
 }
 
 /** How far sideways a drop over a hole or water looks for ground (columns). */
@@ -118,7 +141,7 @@ export function stepRealmDrops(state: GameState, body: RealmBody, dtMs: number, 
       s = next;
       return true;
     };
-    const a = stepDrops(near, realmBodyPoint(body), dtMs, take, breakPull, (d) => opts.pickup === 'rare' && d.rank === 'common', () => true);
+    const a = stepDrops(near, realmBodyPoint(body), dtMs, take, breakPull, (d) => ownStays(d, realmBodyPoint(body)) || (opts.pickup === 'rare' && d.rank === 'common'), () => true);
     const b = stepDrops(far, { x: Infinity, y: Infinity }, dtMs, () => false);
     picked.push(...(a.picked as RealmDrop[]));
     full.push(...(a.full as RealmDrop[]));
