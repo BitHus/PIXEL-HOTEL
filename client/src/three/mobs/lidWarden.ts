@@ -9,8 +9,8 @@ import { bone, BONE, BONE_DEEP, crumble, deadJoints, fist, HOLLOW, iron, IRON, I
 
 const HIP = 0.42;
 const DEATH = 1;
-const COAT: Tint = [['navy', 'slate', 0.55], 'dusk', 0.3];
-const COAT_LIT: Tint = [['navy', 'steel', 0.6], 'slate', 0.2];
+const COAT: Tint = ['navy', 'night', 0.25];
+const COAT_LIT: Tint = ['navy', 'sky', 0.4];
 
 export const lidWarden: MobBuilder = (k) => {
   k.grade = true;
@@ -27,7 +27,7 @@ export const lidWarden: MobBuilder = (k) => {
   const f: Dead = { ...j, ...skull(k, j.chest, [0, 0.4, 0.04], { s: 0.46, eye: 'cyan', angry: 0.28 }) };
   // The bucket helm: flat on top, a brow band, two horns of iron rivets and a stiff brush of a crest.
   k.loft(f.head, [[0.27, 0.6, 0.56], [0.33, 0.62, 0.58], [0.34, 0.54, 0.51], [0.55, 0.5, 0.47], [0.58, 0.4, 0.38]], IRON, { ...iron, cut: 0.32, at: [0, 0, -0.02], rot: [-0.06, 0, 0], outline: true });
-  k.loft(f.head, [[0.54, 0.08, 0.4], [0.66, 0.1, 0.46, 0, -0.02], [0.72, 0.08, 0.34, 0, -0.05]], COAT, { to: ['sky', 'steel', 0.6], at: [0, 0, -0.02], sides: 4 });
+  k.loft(f.head, [[0.54, 0.08, 0.4], [0.66, 0.1, 0.46, 0, -0.02], [0.72, 0.08, 0.34, 0, -0.05]], COAT, { to: ['sky', 'cyan', 0.3], at: [0, 0, -0.02], sides: 4 });
   k.box(f.head, 0.05, 0.13, 0.05, IRON_LIT, 0, 0.3, 0.27, { r: 0, ...iron });
 
   for (const [i, a] of f.arms.entries()) {
@@ -40,7 +40,7 @@ export const lidWarden: MobBuilder = (k) => {
   // ---- THE LID: broad at the shoulders, narrow at the foot; an iron rim, two planks, a pale cross
   const lid = k.joint(k.pose, 'lid', -0.05, 0.03, 0.37);
   k.loft(lid, [[0, 0.4, 0.09], [0.7, 0.72, 0.1], [1.0, 0.44, 0.09]], IRON, { ...iron, sides: 4, outline: true });
-  for (const s of [-1, 1]) k.loft(lid, [[0.05, 0.155, 0.05], [0.69, 0.305, 0.05, s * 0.075], [0.95, 0.175, 0.05, s * 0.008]], SHAFT, { mat: 'wood', to: SHAFT_LIT, sides: 4, at: [s * 0.085, 0, 0.045] });
+  for (const s of [-1, 1]) k.loft(lid, [[0.05, 0.155, 0.05], [0.69, 0.305, 0.05, s * 0.075], [0.95, 0.175, 0.05, s * 0.008]], ['walnut', 'rust', 0.6], { mat: 'wood', to: ['rust', 'clay', 0.7], sides: 4, at: [s * 0.085, 0, 0.045] });
   k.loft(lid, [[0.22, 0.08, 0.05], [0.88, 0.09, 0.05]], BONE_DEEP, { ...bone, to: BONE, sides: 4, at: [0, 0, 0.075] });
   k.loft(lid, [[0.62, 0.36, 0.05], [0.71, 0.36, 0.05]], BONE_DEEP, { ...bone, to: BONE, sides: 4, at: [0, 0, 0.076] });
   for (const [x, y] of [[-0.29, 0.7], [0.29, 0.7], [-0.14, 0.06], [0.14, 0.06]] as const) k.gem(lid, 0.05, IRON_LIT, x, y, 0.055, { mat: 'iron' });

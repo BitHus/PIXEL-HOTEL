@@ -6,11 +6,11 @@
 import { blow, clamp01, ease, fling, lerp, span, tremble, type MobBuilder, type Tint } from './mobKit.ts';
 import { HOLLOW } from './undead.ts';
 
-const ROCK: Tint = [['slate', 'steel', 0.35], 'dusk', 0.2];
-const ROCK_LIT: Tint = [['steel', 'silver', 0.35], 'slate', 0.1];
-const DARK: Tint = ['dusk', 'slate', 0.4];
-const MOSS: Tint = [['pine', 'forest', 0.5], 'slate', 0.3];
-const MOSS_LIT: Tint = [['forest', 'green', 0.4], 'steel', 0.3];
+const ROCK: Tint = [['slate', 'navy', 0.45], 'plum', 0.12];
+const ROCK_LIT: Tint = [['steel', 'sky', 0.2], 'silver', 0.15];
+const DARK: Tint = ['dusk', 'navy', 0.35];
+const MOSS: Tint = ['forest', 'pine', 0.3];
+const MOSS_LIT: Tint = ['green', 'lime', 0.3];
 const rock = { mat: 'stone', to: ROCK_LIT, outline: false } as const;
 const DEATH = 1;
 

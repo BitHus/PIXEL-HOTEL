@@ -13,10 +13,10 @@ const BEND = [-0.32, -0.14, 0.14, 0.3, 0.36] as const;
 const BACK = [-0.42, -0.34, -0.12, 0.42, 0.62] as const;
 const OUT = [0.34, 0.42, 0.34, 0.16, 0.02] as const;
 
-const FLESH: Tint = [['clay', 'slate', 0.72], 'rose', 0.05];
-const FLESH_LIT: Tint = [['tan', 'steel', 0.65], 'silver', 0.15];
-const PLATE: Tint = [['dusk', 'slate', 0.5], 'walnut', 0.15];
-const PLATE_LIT: Tint = [['steel', 'silver', 0.3], 'slate', 0.15];
+const FLESH: Tint = ['crimson', 'rose', 0.35];
+const FLESH_LIT: Tint = ['rose', 'skin', 0.25];
+const PLATE: Tint = ['walnut', 'oak', 0.35];
+const PLATE_LIT: Tint = ['tan', 'sand', 0.35];
 const plate = { mat: 'stone', to: PLATE_LIT, outline: false } as const;
 
 /** hidden 1 = under the floor: cracks only. Coming out: hidden goes to 0. Wind-up: draws back like a spring, the maw opens in four. Blow: the bite. */
@@ -126,11 +126,11 @@ export const rockWorm: MobBuilder = (k) => {
   };
 };
 
-const SHELL: Tint = [['navy', 'sky', 0.45], 'slate', 0.25];
-const SHELL_LIT: Tint = [['sky', 'cyan', 0.4], 'white', 0.1];
-const CHITIN: Tint = ['night', 'dusk', 0.5];
-const CHITIN_LIT: Tint = ['slate', 'steel', 0.3];
-const SACK: Tint = [['tan', 'steel', 0.45], 'cream', 0.2];
+const SHELL: Tint = ['navy', 'sky', 0.55];
+const SHELL_LIT: Tint = ['sky', 'cyan', 0.55];
+const CHITIN: Tint = ['night', 'navy', 0.5];
+const CHITIN_LIT: Tint = ['navy', 'sky', 0.45];
+const SACK: Tint = ['oak', 'orange', 0.25];
 
 /** Harmless. Wind-up = startled, about to bolt: the wing cases pop open, the feelers shoot up, it hops. */
 export const glintBeetle: MobBuilder = (k) => {
@@ -150,10 +150,11 @@ export const glintBeetle: MobBuilder = (k) => {
   k.box(under, 0.22, 0.05, 0.34, 'butter', 0, 0, 0, { layer: 'glow', r: 0 });
   // The loot: a tied sack with gems spilling out.
   const sack = k.joint(body, 'sack', 0, 0.27, -0.1);
-  k.loft(sack, [[-0.02, 0.22, 0.2], [0.06, 0.32, 0.28], [0.15, 0.24, 0.21], [0.2, 0.12, 0.11], [0.25, 0.19, 0.17]], SACK, { to: ['cream', 'silver', 0.4], cut: 0.32 });
+  k.loft(sack, [[-0.02, 0.22, 0.2], [0.06, 0.32, 0.28], [0.15, 0.24, 0.21], [0.2, 0.12, 0.11], [0.25, 0.19, 0.17]], SACK, { to: ['sand', 'cream', 0.35], cut: 0.32 });
   k.loft(sack, [[0.175, 0.15, 0.14], [0.215, 0.15, 0.14]], [['crimson', 'night', 0.3], 'plum', 0.12], {});
   k.gem(sack, 0.085, 'cyan', -0.05, 0.27, 0.02, { layer: 'glow', to: 'white' });
-  k.gem(sack, 0.06, 'orchid', 0.06, 0.26, -0.03, { layer: 'glow', to: 'white' });
+  k.gem(sack, 0.07, 'magenta', 0.07, 0.265, -0.03, { layer: 'glow', to: 'rose' });
+  k.gem(sack, 0.055, 'gold', 0.03, 0.27, 0.06, { layer: 'glow', to: 'butter' });
   const head = k.joint(body, 'head', 0, 0.02, 0.28);
   k.loft(head, [[-0.08, 0.2, 0.15], [0.0, 0.3, 0.22, 0, 0.02], [0.1, 0.22, 0.16, 0, 0]], CHITIN, { to: CHITIN_LIT, cut: 0.3, outline: true });
   for (const s of [-1, 1]) {

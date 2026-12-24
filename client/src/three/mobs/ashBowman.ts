@@ -7,9 +7,9 @@ import { anticipate, blow, ease, fling, HIT, lerp, span, tremble, type MobBuilde
 import { across, grasp, limb } from './mobRig.ts';
 import { BONE_DEEP, BONE_LIT, fist, HOLLOW, SHAFT, SHAFT_LIT } from './undead.ts';
 
-const ASH: Tint = [['dusk', 'slate', 0.35], 'ink', 0.25];
-const ASH_LIT: Tint = [['steel', 'slate', 0.45], 'silver', 0.12];
-const CHAR: Tint = ['night', 'dusk', 0.45];
+const ASH: Tint = [['plum', 'dusk', 0.45], 'night', 0.25];
+const ASH_LIT: Tint = [['plum', 'orchid', 0.3], 'steel', 0.25];
+const CHAR: Tint = ['night', 'plum', 0.3];
 const cloth = { to: ASH_LIT, outline: false } as const;
 const DEATH = 0.9;
 /** How far the string comes back, and half its length. */
@@ -31,7 +31,7 @@ export const ashBowman: MobBuilder = (k) => {
   const torso = k.joint(chest, 'torso');
   k.loft(torso, [[-0.02, 0.38, 0.32], [0.16, 0.5, 0.38], [0.34, 0.6, 0.4], [0.44, 0.38, 0.3]], ASH, { ...cloth, outline: true });
   // A shoulder cape, a strap and a plain iron clasp.
-  k.loft(torso, [[0.2, 0.72, 0.52], [0.34, 0.66, 0.48], [0.47, 0.36, 0.3]], ['slate', 'dusk', 0.3], { to: ['silver', 'steel', 0.6] });
+  k.loft(torso, [[0.2, 0.72, 0.52], [0.34, 0.66, 0.48], [0.47, 0.36, 0.3]], ['crimson', 'rust', 0.4], { to: ['rust', 'orange', 0.55] });
   k.box(torso, 0.12, 0.12, 0.05, 'steel', 0, 0.3, 0.26, { r: 0, rot: [-0.1, 0, 0.785], to: 'silver' });
   k.loft(chest, [[-0.26, 0.13, 0.13], [0.24, 0.18, 0.17]], SHAFT, { sides: 6, at: [0.02, 0.22, -0.27], rot: [0.05, 0, 0.42], to: SHAFT_LIT });
   for (const [x, y] of [[-0.12, 0.62], [-0.05, 0.66], [-0.17, 0.56]] as const) {

@@ -27,13 +27,13 @@ interface BatLook {
   cave: boolean;
 }
 const GLOOM: BatLook = {
-  fur: [['plum', 'night', 0.5], 'slate', 0.2], furLit: [['plum', 'slate', 0.5], 'orchid', 0.35], belly: [['orchid', 'steel', 0.5], 'silver', 0.2],
-  skin: [['plum', 'night', 0.4], 'dusk', 0.2], skinLit: [['orchid', 'slate', 0.45], 'rose', 0.2], inner: [['rose', 'plum', 0.4], 'steel', 0.25], finger: ['ink', 'night', 0.6], eye: 'gold',
+  fur: ['plum', 'night', 0.25], furLit: ['orchid', 'plum', 0.25], belly: ['rose', 'orchid', 0.45],
+  skin: ['crimson', 'plum', 0.45], skinLit: ['red', 'orchid', 0.4], inner: ['rose', 'orchid', 0.3], finger: ['ink', 'night', 0.6], eye: 'gold',
   s: 1, ear: 1, wing: 1, fly: 0.92, cave: false,
 };
 const CAVE: BatLook = {
-  fur: [['clay', 'slate', 0.55], 'dusk', 0.3], furLit: [['steel', 'tan', 0.25], 'silver', 0.15], belly: [['cream', 'silver', 0.5], 'steel', 0.15],
-  skin: [['walnut', 'dusk', 0.5], 'slate', 0.2], skinLit: [['steel', 'clay', 0.35], 'slate', 0.2], inner: [['rose', 'tan', 0.4], 'steel', 0.3], finger: ['outline', 'dusk', 0.35], eye: 'butter',
+  fur: ['rust', 'walnut', 0.25], furLit: ['orange', 'clay', 0.45], belly: ['cream', 'sand', 0.3],
+  skin: ['walnut', 'crimson', 0.3], skinLit: ['rust', 'clay', 0.3], inner: ['rose', 'orange', 0.25], finger: ['outline', 'dusk', 0.35], eye: 'butter',
   s: 0.86, ear: 0.84, wing: 0.88, fly: 0.86, cave: true,
 };
 

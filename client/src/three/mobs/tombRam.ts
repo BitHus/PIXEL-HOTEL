@@ -7,13 +7,13 @@ import { blow, clamp01, ease, lerp, span, tremble, type MobBuilder, type Tint } 
 import { beat, limb, paceOf, reach, stepAt, turnTo, type Gait } from './mobRig.ts';
 import { BONE, BONE_DEEP, BONE_LIT, bone, HOLLOW, iron, IRON } from './undead.ts';
 
-const FLEECE: Tint = ['dusk', 'slate', 0.35];
-const FLEECE_LIT: Tint = ['steel', 'silver', 0.15];
-const HIDE: Tint = [['outline', 'dusk', 0.5], 'slate', 0.15];
-const HIDE_LIT: Tint = [HIDE, 'steel', 0.4];
-const HORN: Tint = [['dusk', 'walnut', 0.4], 'steel', 0.3];
-const HORN_LIT: Tint = [['steel', 'cream', 0.4], 'silver', 0.3];
-const MOSS: Tint = [['pine', 'forest', 0.5], 'slate', 0.3];
+const FLEECE: Tint = ['walnut', 'rust', 0.4];
+const FLEECE_LIT: Tint = ['rust', 'clay', 0.55];
+const HIDE: Tint = ['outline', 'walnut', 0.45];
+const HIDE_LIT: Tint = ['walnut', 'rust', 0.35];
+const HORN: Tint = ['sand', 'oak', 0.45];
+const HORN_LIT: Tint = ['cream', 'white', 0.3];
+const MOSS: Tint = ['forest', 'pine', 0.3];
 const HIP = 0.44;
 const DEATH = 1.05;
 const hide = { to: HIDE_LIT, outline: false } as const;
@@ -36,7 +36,7 @@ export const tombRam: MobBuilder = (k) => {
   k.loft(slab, [[-0.05, 0.5, 0.56], [0.05, 0.47, 0.53]], ['steel', 'slate', 0.45], { mat: 'stone', to: ['silver', 'steel', 0.3], sides: 8, cut: 0.12, outline: true });
   k.box(slab, 0.07, 0.02, 0.38, 'night', 0, 0.052, 0, { r: 0 });
   k.box(slab, 0.25, 0.02, 0.07, 'night', 0, 0.052, 0.07, { r: 0 });
-  k.loft(slab, [[-0.07, 0.2, 0.2], [0.03, 0.22, 0.2], [0.07, 0.12, 0.12]], MOSS, { sides: 6, at: [0.17, 0, -0.21], to: [['forest', 'green', 0.4], 'steel', 0.3] });
+  k.loft(slab, [[-0.07, 0.2, 0.2], [0.03, 0.22, 0.2], [0.07, 0.12, 0.12]], MOSS, { sides: 6, at: [0.17, 0, -0.21], to: 'green' });
   for (const s of [-1, 1]) k.tube(body, [[s * 0.2, 0.4, -0.2], [s * 0.3, 0.2, -0.21], [s * 0.27, -0.12, -0.2]], [0.035, 0.035, 0.035], IRON, { ...iron, sides: 4 });
   const tail = k.joint(body, 'tail', 0, 0.06, -0.48);
   k.loft(tail, [[-0.26, 0.03, 0.03, 0, -0.02], [-0.14, 0.15, 0.13, 0, -0.03], [0.03, 0.09, 0.09]], FLEECE, { sides: 6, to: FLEECE_LIT });

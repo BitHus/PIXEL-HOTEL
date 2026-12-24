@@ -7,10 +7,10 @@ import { blow, ease, fling, lerp, span, type MobBuilder, type Tint } from './mob
 import { across, grasp, limb } from './mobRig.ts';
 import { BONE, BONE_LIT, fist, HOLLOW, IRON, SHAFT, SHAFT_LIT } from './undead.ts';
 
-const ROBE: Tint = [['pine', 'dusk', 0.45], 'slate', 0.25];
-const ROBE_LIT: Tint = [['forest', 'steel', 0.6], 'slate', 0.2];
-const BRASS: Tint = [['tan', 'gold', 0.3], 'slate', 0.5];
-const BRASS_LIT: Tint = [['gold', 'butter', 0.4], 'steel', 0.45];
+const ROBE: Tint = ['pine', 'forest', 0.35];
+const ROBE_LIT: Tint = ['forest', 'green', 0.45];
+const BRASS: Tint = ['tan', 'gold', 0.4];
+const BRASS_LIT: Tint = ['gold', 'butter', 0.5];
 const HAIR: Tint = ['silver', 'steel', 0.35];
 const DEATH = 0.95;
 const cloth = { to: ROBE_LIT, outline: false } as const;
@@ -31,7 +31,7 @@ export const bellKeeper: MobBuilder = (k) => {
   const chest = k.joint(robe, 'chest', 0, 0.56, 0);
   const torso = k.joint(chest, 'torso');
   k.loft(torso, [[-0.06, 0.42, 0.38], [0.12, 0.52, 0.44, 0, -0.03], [0.3, 0.46, 0.4, 0, -0.03], [0.38, 0.28, 0.26, 0, 0]], ROBE, { ...cloth, outline: true });
-  k.loft(torso, [[0.17, 0.6, 0.5, 0, -0.02], [0.29, 0.54, 0.46, 0, -0.02], [0.4, 0.3, 0.28, 0, 0.02]], ['dusk', 'slate', 0.4], { to: ['steel', 'slate', 0.3] });
+  k.loft(torso, [[0.17, 0.6, 0.5, 0, -0.02], [0.29, 0.54, 0.46, 0, -0.02], [0.4, 0.3, 0.28, 0, 0.02]], 'pine', { to: 'forest' });
 
   // ---- the head hangs forward: a deep cowl with a drooping tip, a bone-pale nose, two small lights, the beard
   const head = k.joint(chest, 'head', 0, 0.33, 0.12);
@@ -45,7 +45,7 @@ export const bellKeeper: MobBuilder = (k) => {
     k.box(head, 0.07, 0.06, 0.04, 'butter', s * 0.09, 0.13, 0.25, { layer: 'glow', r: 0, rot: [0, 0, -s * 0.2], lid: 0.13 });
   }
   // The lip of the cowl.
-  k.tube(head, [[-0.2, 0.02, 0.22], [-0.2, 0.2, 0.23], [0, 0.29, 0.25], [0.2, 0.2, 0.23], [0.2, 0.02, 0.22]], [0.035, 0.045, 0.05, 0.045, 0.035], ['dusk', 'slate', 0.5], { sides: 5, to: 'steel', flat: true });
+  k.tube(head, [[-0.2, 0.02, 0.22], [-0.2, 0.2, 0.23], [0, 0.29, 0.25], [0.2, 0.2, 0.23], [0.2, 0.02, 0.22]], [0.035, 0.045, 0.05, 0.045, 0.035], 'pine', { sides: 5, to: 'green', flat: true });
   const beard = k.joint(head, 'beard', 0, 0.02, 0.24);
   k.loft(beard, [[-0.44, 0.02, 0.02, 0, 0.0], [-0.24, 0.17, 0.09, 0, 0.0], [-0.05, 0.27, 0.12], [0.02, 0.25, 0.09]], HAIR, { sides: 6, to: 'white' });
 

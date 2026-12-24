@@ -8,8 +8,8 @@ import { beat, level, paceOf, stepAt, turnTo, type Gait } from './mobRig.ts';
 import { BONE, BONE_DEEP, bone, crumble, deadJoints, fist, HOLLOW, iron, IRON, IRON_LIT, longBone, SHAFT, SHAFT_LIT, skull, stand, type Dead } from './undead.ts';
 
 const HIP = 0.43;
-export const WINE: Tint = [['crimson', 'night', 0.34], 'plum', 0.12];
-export const WINE_LIT: Tint = [['crimson', 'night', 0.1], 'rose', 0.12];
+export const WINE: Tint = ['crimson', 'plum', 0.2];
+export const WINE_LIT: Tint = ['red', 'crimson', 0.3];
 const DEATH = 1;
 
 export const rattlebones: MobBuilder = (k) => {

@@ -70,7 +70,7 @@ const ride = (o: THREE.Object3D, body: THREE.Object3D, x: number, y: number, z: 
 export const bogSlime: MobBuilder = (k) => {
   k.grade = true;
   const body = k.joint(k.pose, 'jelly');
-  drop(k, body, 0.98, 0.66, [['pine', 'forest', 0.5], 'slate', 0.2], [['green', 'forest', 0.35], 'silver', 0.18]);
+  drop(k, body, 0.98, 0.66, ['forest', 'pine', 0.3], ['lime', 'green', 0.45]);
   const face = k.joint(k.pose, 'face');
   const { head, jaw } = skull(k, face, [0, -0.16, -0.12], { s: 0.42, eye: 'lime', angry: 0.3 });
   const stone = k.joint(k.pose, 'stone');
@@ -112,7 +112,7 @@ export const bogSlime: MobBuilder = (k) => {
 export const caveSlime: MobBuilder = (k) => {
   k.grade = true;
   const body = k.joint(k.pose, 'jelly');
-  drop(k, body, 0.8, 0.54, ['slate', 'navy', 0.35], [['steel', 'sky', 0.3], 'silver', 0.25]);
+  drop(k, body, 0.8, 0.54, ['navy', 'plum', 0.3], [['sky', 'orchid', 0.22], 'silver', 0.22]);
   const face = k.joint(k.pose, 'face');
   for (const s of [-1, 1]) {
     k.loft(face, [[-0.085, 0.1, 0.05], [0, 0.17, 0.07], [0.08, 0.12, 0.05]], ['silver', 'white', 0.6], { layer: 'glow', sides: 6, at: [s * 0.12, 0, 0], rot: [0, s * 0.2, 0] });
@@ -120,12 +120,12 @@ export const caveSlime: MobBuilder = (k) => {
     k.box(face, 0.025, 0.03, 0.02, 'white', s * 0.105 - 0.015, 0.025, 0.06, { layer: 'glow', r: 0 });
   }
   const lids = k.joint(face, 'lids', 0, 0.075, 0.03);
-  for (const s of [-1, 1]) k.loft(lids, [[-0.02, 0.21, 0.13], [0.05, 0.15, 0.08, 0, -0.03]], [['slate', 'sky', 0.35], 'steel', 0.4], { layer: 'glow', sides: 4, at: [s * 0.12, 0.01, -0.02], rot: [0, s * 0.2, s * 0.24], to: [['steel', 'sky', 0.3], 'silver', 0.2] });
+  for (const s of [-1, 1]) k.loft(lids, [[-0.02, 0.21, 0.13], [0.05, 0.15, 0.08, 0, -0.03]], [['navy', 'sky', 0.6], 'orchid', 0.2], { layer: 'glow', sides: 4, at: [s * 0.12, 0.01, -0.02], rot: [0, s * 0.2, s * 0.24], to: [['sky', 'orchid', 0.25], 'silver', 0.15] });
   const mouth = k.joint(face, 'mouth', 0, -0.14, 0.02);
   k.loft(mouth, [[-0.03, 0.1, 0.05], [0.025, 0.17, 0.05]], HOLLOW, { sides: 4 });
   const cap = k.joint(k.pose, 'cap');
-  k.loft(cap, [[-0.05, 0.36, 0.34], [0.04, 0.46, 0.42], [0.13, 0.3, 0.26, 0.02]], ['dusk', 'walnut', 0.25], { mat: 'stone', to: ['steel', 'slate', 0.3], cut: 0.34, rot: [0, 0.35, 0.06], outline: true });
-  k.loft(cap, [[0, 0.18, 0.18], [0.09, 0.2, 0.17], [0.16, 0.1, 0.09]], ['slate', 'dusk', 0.3], { mat: 'stone', to: 'steel', sides: 6, at: [-0.11, 0.07, 0.03], rot: [0.15, 0.6, 0.2] });
+  k.loft(cap, [[-0.05, 0.36, 0.34], [0.04, 0.46, 0.42], [0.13, 0.3, 0.26, 0.02]], ['walnut', 'crimson', 0.25], { mat: 'stone', to: ['rust', 'clay', 0.5], cut: 0.34, rot: [0, 0.35, 0.06], outline: true });
+  k.loft(cap, [[0, 0.18, 0.18], [0.09, 0.2, 0.17], [0.16, 0.1, 0.09]], ['walnut', 'rust', 0.5], { mat: 'stone', to: 'clay', sides: 6, at: [-0.11, 0.07, 0.03], rot: [0.15, 0.6, 0.2] });
   for (const [x, z, h, r, rx, rz] of [[0.09, 0.02, 0.32, 0.12, 0.12, -0.4], [0.0, -0.09, 0.22, 0.09, -0.45, 0.1], [0.17, 0.07, 0.17, 0.075, 0.3, -0.85]] as const)
     k.loft(cap, [[0, r * 0.8, r * 0.8], [h * 0.65, r, r], [h, 0.01, 0.01]], ['sky', 'cyan', 0.4], { sides: 6, at: [x, 0.07, z], rot: [rx, 0, rz], to: ['cyan', 'white', 0.45] });
   const DEATH = 0.85;
@@ -185,8 +185,8 @@ function twin(k: MobKit, name: string, x: number, s: number, deep: Tint, skin: T
   return { body, eye, pupil, lid, mouth, top, s };
 }
 
-const PLUM: readonly [Tint, Tint] = [[['plum', 'night', 0.35], 'slate', 0.15], [['orchid', 'rose', 0.2], 'steel', 0.35]];
-const BLUE: readonly [Tint, Tint] = [[['navy', 'slate', 0.35], 'night', 0.15], [['sky', 'cyan', 0.3], 'silver', 0.35]];
+const PLUM: readonly [Tint, Tint] = [['plum', 'crimson', 0.25], ['rose', 'orchid', 0.35]];
+const BLUE: readonly [Tint, Tint] = [['navy', 'pine', 0.35], [['sky', 'cyan', 0.6], 'lime', 0.12]];
 
 export const twinOoze: MobBuilder = (k, opts) => {
   k.grade = true;

@@ -14,8 +14,8 @@ import { BONE, BONE_DEEP, BONE_LIT, bone, crumble, deadJoints, HOLLOW, iron, IRO
 const HIP = 0.6;
 const DEATH = 1.8;
 /** Old gold: a dull metal, no glow. */
-const CROWN: Tint = [['tan', 'gold', 0.45], 'slate', 0.22];
-const CROWN_LIT: Tint = [['gold', 'butter', 0.45], 'silver', 0.25];
+const CROWN: Tint = ['oak', 'gold', 0.6];
+const CROWN_LIT: Tint = ['gold', 'butter', 0.5];
 const STONE: Tint = ['steel', 'slate', 0.45];
 const STONE_LIT: Tint = ['silver', 'steel', 0.3];
 const stone = { mat: 'stone', to: STONE_LIT } as const;

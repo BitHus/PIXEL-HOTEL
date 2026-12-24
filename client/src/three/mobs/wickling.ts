@@ -7,9 +7,9 @@ import { blow, ease, lerp, span, tremble, type MobBuilder, type MobKit, type Tin
 import { limb, paceOf, reach, beat, stepAt, type Gait } from './mobRig.ts';
 import { HOLLOW, SHAFT, SHAFT_LIT } from './undead.ts';
 
-const WAX: Tint = [['cream', 'silver', 0.5], 'steel', 0.35];
-const WAX_LIT: Tint = [['cream', 'white', 0.6], 'silver', 0.15];
-const PEWTER: Tint = ['steel', 'slate', 0.5];
+const WAX: Tint = ['cream', 'sand', 0.6];
+const WAX_LIT: Tint = ['cream', 'white', 0.45];
+const PEWTER: Tint = ['oak', 'gold', 0.4];
 const wax = { mat: 'wax', to: WAX_LIT, outline: false } as const;
 
 function flame(k: MobKit, j: THREE.Group, s: number): void {
@@ -26,8 +26,8 @@ export const wickling: MobBuilder = (k) => {
   for (const [a, h] of [[0.85, 0.2], [2.05, 0.3], [3.25, 0.17], [4.5, 0.32], [5.5, 0.13]] as const)
     k.loft(body, [[-h - 0.05, 0.05, 0.05], [-h, 0.115, 0.1], [-h * 0.5, 0.075, 0.07], [0.03, 0.13, 0.11], [0.07, 0.07, 0.07, 0, -0.06]], WAX, { ...wax, sides: 6, at: [Math.sin(a) * 0.21, 0.5, Math.cos(a) * 0.2], rot: [0, a, 0] });
   // The saucer and its ring.
-  k.loft(body, [[-0.05, 0.42, 0.42], [0.0, 0.62, 0.62], [0.06, 0.72, 0.72], [0.075, 0.66, 0.66], [0.02, 0.5, 0.5]], PEWTER, { mat: 'iron', to: ['silver', 'steel', 0.5], cut: 0.31 });
-  k.tube(body, [[0.02, 0.05, -0.34], [0.02, 0.0, -0.46], [0.02, 0.1, -0.55], [0.02, 0.2, -0.46], [0.02, 0.13, -0.35]], [0.032, 0.032, 0.032, 0.032, 0.032], PEWTER, { sides: 5, to: 'steel', flat: true });
+  k.loft(body, [[-0.05, 0.42, 0.42], [0.0, 0.62, 0.62], [0.06, 0.72, 0.72], [0.075, 0.66, 0.66], [0.02, 0.5, 0.5]], PEWTER, { mat: 'iron', to: ['gold', 'butter', 0.45], cut: 0.31 });
+  k.tube(body, [[0.02, 0.05, -0.34], [0.02, 0.0, -0.46], [0.02, 0.1, -0.55], [0.02, 0.2, -0.46], [0.02, 0.13, -0.35]], [0.032, 0.032, 0.032, 0.032, 0.032], PEWTER, { sides: 5, to: 'gold', flat: true });
   const face = k.joint(body, 'face', 0, 0.33, 0.2);
   for (const s of [-1, 1]) {
     k.loft(face, [[-0.09, 0.09, 0.05], [0, 0.145, 0.07], [0.09, 0.1, 0.05]], ['white', 'silver', 0.3], { layer: 'glow', sides: 6, at: [s * 0.085, 0, 0], lid: 0 });
