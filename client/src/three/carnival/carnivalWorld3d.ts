@@ -7,6 +7,7 @@
 // The layout is data (shared/data/carnival.json through shared carnivalGrounds.ts). No rules here: `open` and the sign words are handed in.
 import * as THREE from 'three';
 import { CARNIVAL, CARNIVAL_BOOTHS, carnivalPathCell, type CarnivalBooth, type CarnivalGameId, type PaletteName, type Room } from '@pixel-hotel/shared';
+import { grassField, paintField } from '../fx/surfaceTiles.ts';
 import { box, cyl, hex, mat, U } from '../kit.ts';
 import { forest, hash2, islandAround, ringSpots, tuftMesh } from '../outdoors/outdoorKit.ts';
 import { bake, bakedGlow, bakedSolid, freeTemplate } from '../square/squareBake.ts';
@@ -29,39 +30,46 @@ const BOOTH_W = 3;
 const BOOTH_D = 2;
 const POST_H = 1.9;
 
-/** Grass with trodden straw-coloured paths (16 texels a cell, the square's cobble pattern in spirit). */
+/** Grass with trodden paths (16 texels a cell): the shared tile painter (24 DEC; it was grass and straw flecks on every cell). */
 function groundTexture(cols: number, rows: number): THREE.CanvasTexture {
   const px = 16;
   const canvas = document.createElement('canvas');
   canvas.width = cols * px;
   canvas.height = rows * px;
   const g = canvas.getContext('2d')!;
-  g.fillStyle = hex('green');
-  g.fillRect(0, 0, canvas.width, canvas.height);
+  const grass = grassField(128, 128, 20, 8);
+  for (let y = 0; y < canvas.height; y += 128) for (let x = 0; x < canvas.width; x += 128) paintField(g, grass, { body: '#46914c', shade: hex('forest'), lit: hex('lime'), gap: hex('forest'), accent: '#4f9c4d' }, x, y);
+  const path = (c: number, r: number): boolean => carnivalPathCell(c, r);
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      const x0 = c * px;
-      const y0 = r * px;
-      if (carnivalPathCell(c, r)) {
-        g.fillStyle = hex('tan');
-        g.fillRect(x0, y0, px, px);
-        for (let i = 0; i < 5; i++) {
-          g.fillStyle = hash2(c * 5 + i, r, 21) > 0.5 ? hex('sand') : hex('clay');
-          g.fillRect(x0 + Math.floor(hash2(c, r * 5 + i, 22) * 13), y0 + Math.floor(hash2(c + i, r, 23) * 14), 3, 1);
-        }
-        continue;
+      if (!path(c, r)) continue;
+      const [x0, y0] = [c * px, r * px];
+      g.fillStyle = '#ad8a72';
+      g.fillRect(x0, y0, px, px);
+      if (hash2(c, r, 21) > 0.55) {
+        // A worn hollow, now and then.
+        g.fillStyle = '#a28069';
+        g.fillRect(x0 + 2, y0 + 5, 11, 5);
+        g.fillRect(x0 + 4, y0 + 4, 7, 7);
       }
-      for (let i = 0; i < 4; i++) {
-        g.fillStyle = hash2(c * 4 + i, r, 24) > 0.6 ? hex('lime') : hex('forest');
-        g.fillRect(x0 + Math.floor(hash2(c, r * 4 + i, 25) * 14), y0 + Math.floor(hash2(c + i, r, 26) * 13), 1, 2);
+      // A ragged grassy edge where the path stops.
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        if (path(c + dc, r + dr)) continue;
+        for (let k = 0; k < px; k += 2) {
+          const d = 1 + Math.floor(hash2(c * 16 + k, r * 4 + dc + dr * 2, 22) * 3);
+          g.fillStyle = '#46914c';
+          g.fillRect(dc > 0 ? x0 + px - d : dc < 0 ? x0 : x0 + k, dr > 0 ? y0 + px - d : dr < 0 ? y0 : y0 + k, dc ? d : 2, dr ? d : 2);
+          g.fillStyle = '#86695a';
+          g.fillRect(dc > 0 ? x0 + px - d - 1 : dc < 0 ? x0 + d : x0 + k, dr > 0 ? y0 + px - d - 1 : dr < 0 ? y0 + d : y0 + k, dc ? 1 : 2, dr ? 1 : 2);
+        }
       }
     }
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.NearestFilter;
-  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearMipmapLinearFilter; // far cells crawled without mip levels
+  tex.anisotropy = 4;
   return tex;
 }
 

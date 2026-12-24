@@ -213,20 +213,26 @@ const snowCoverGlsl = (roof: boolean, atlas: boolean): string => `{
     // WARM LAND 23 DEC: round the arrival point and beside the path most of the snow has melted, farther out the blanket closes again
     float thaw = uThaw.w > 0.0 ? 1.0 - smoothstep(uThaw.z, uThaw.w, distance(vWPos.xz, uThaw.xy)) : 0.0;
     n2 += 0.13 * thaw + 0.10 * (1.0 - smoothstep(0.9, 2.6, pd));
-    float bare = smoothstep(0.635, 0.665, n2) * sPlant;
-    float lip = smoothstep(0.585, 0.635, n2) * (1.0 - bare) * sPlant;
+    float bare = smoothstep(0.645, 0.655, n2) * sPlant;
+    float lip = smoothstep(0.615, 0.635, n2) * (1.0 - bare) * sPlant;
     float hollow = smoothstep(0.42, 0.5, n1);
     sK = mix(sK, min(1.0, sK * 1.32), sPlant) * (1.0 - 0.94 * bare);
     sK *= 1.0 + 0.3 * sPlant * (1.0 - sGreen); // the heath's snow is as blue as the grass's: no mauve shining through
-    snowTone = mix(vec3(1.0), vec3(0.72, 0.87, 1.10), hollow * 0.6 + lip * 0.6) * (1.0 - 0.035 * step(0.5, h1));
+    snowTone = mix(vec3(1.0), vec3(0.72, 0.87, 1.10), hollow * 0.22) * (1.2 + 0.1 * lip); // the edge stands up white: a blue rim made every drift a pond
+    // SURFACES 24 DEC: long low wind ridges, so it lies there as snow (two hard tones in round shapes read as clouds)
+    float ridge = sin(vWPos.z * 2.6 + sin(vWPos.x * 0.55) * 1.7 + n2 * 5.0);
+    float wind = smoothstep(0.5, 0.62, gNoise(vWPos.xz * 0.4 + 60.0));
+    snowTone *= mix(vec3(1.0), vec3(0.86, 0.92, 1.0), smoothstep(0.55, 0.9, ridge) * step(ridge, 0.97) * wind * 0.8);
     float pk = dirtK(vWPos.xz, pd) * up * step(0.5, sPlant)${atlas ? ` * step(vMapUv.y, ${(1 / ATLAS_ROWS).toFixed(6)})` : ''}; // the path is trodden grass: never over a placed block
     sK *= 1.0 - 0.75 * pk;
+    sK *= 1.0 + 0.6 * sGreen; // full cover: thin snow over green was the colour of water
+    c0 *= 1.0 - 0.3 * min(1.0, uSnow * 1.5) * bare * up * smoothstep(0.69, 0.655, n2); // and throws a small shade on the grass
     // the winter heath is russet, not mauve: beside blue snow in evening light the mauve was the same grey
     c0 = mix(c0, c0 * vec3(1.12, 0.92, 0.62), up * min(1.0, uSnow * 1.4) * (1.0 - sGreen) * sPlant);
     c0 = mix(c0, c0 * mix(vec3(1.0), meadowTone(vWPos.xz) * (0.975 + 0.05 * h1), sGreen), up);
     c0 = mix(c0, dirtPath(c0, vWPos.xz, pd), up * step(0.5, sPlant)${atlas ? ` * step(vMapUv.y, ${(1 / ATLAS_ROWS).toFixed(6)})` : ''});`
     }
-    diffuseColor.rgb = mix(c0, uSnowCol * ${SNOW_GAIN.toFixed(3)} * snowTone, uSnow * smoothstep(0.55, 0.8, vUp) * sK) * uTint;
+    diffuseColor.rgb = mix(c0, uSnowCol * ${SNOW_GAIN.toFixed(3)} * snowTone, min(1.0, uSnow * smoothstep(0.55, 0.8, vUp) * sK)) * uTint;
   }`;
 const PATH_FN = `uniform vec4 uThaw;
 uniform float uWarm;

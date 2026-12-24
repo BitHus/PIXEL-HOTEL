@@ -31,7 +31,8 @@ import { roomWarmth, warmShare } from './tavern/hearthWarmth.ts';
 import { shellLow, shellOn, tavernLeanOn } from './room/shell/shellFlags.ts';
 import { type PoolDisc, poolGeometry, poolMaterial, wallSpans, type YieldBox } from './room/shell/shellKit.ts';
 import type { PoolSpot } from './room/shell/lightPoolPlan.ts';
-import { lookFor, type StyleLook, styleMaterial } from './room/styleLooks.ts';
+import { LIMEWASH } from './room/houseMaterial.ts';
+import { lookFor, type StyleLook, styleMaterial, WALL_SPAN } from './room/styleLooks.ts';
 
 const WALL_H = 2.3;
 /** The hall hearth's light, its floor pool, and how long the fire takes to wake from its ember (s; STORY 23 DEC). */
@@ -107,7 +108,7 @@ const TAVERN_BOARDS: StyleLook = { pattern: 'boards', colors: ['walnut', 'outlin
 
 /** Wall upper-part materials: the tavern's bare wall alternates sand / tan, a style (or the hotel and cellar interior) is one textured material. */
 function wallUppers(room: Room): THREE.Material[] {
-  if (room.wallStyle === 'bare' && room.kind === 'shop') return [mat('sand'), mat('tan')];
+  if (room.wallStyle === 'bare' && room.kind === 'shop') return LIMEWASH;
   const look = room.kind === 'cellar' && room.wallStyle === 'bare' && !shellOn() ? OLD_CELLAR.wall : lookFor('wall', room.wallStyle, room.kind);
   return [styleMaterial('wall', look)];
 }
@@ -137,7 +138,30 @@ const FOOTING_STONES: readonly (readonly [number, number, number, number, Palett
   [[0.26, 0.2, 0.28, 0.3, 'sand'], [0.32, 0.19, -0.3, 0.5, 'tan']],
 ];
 
-function wallPiece(p: THREE.Object3D, nx: number, nz: number, x: number, z: number, i: number, hasWindow: boolean, glass: THREE.Material, uppers: THREE.Material[], trim: PaletteName, doorway = false, look: PieceLook = {}): void {
+function wallPiece(p: THREE.Object3D, nx: number, nz: number, x: number, z: number, ...rest: WallPieceRest): void {
+  const from = p.children.length;
+  wallPieceParts(p, nx, nz, x, z, ...rest);
+  // SURFACES 24 DEC: a wall style is laid in world size and runs on over the pieces (it was stretched over each piece and began anew every cell).
+  for (const piece of p.children.slice(from))
+    piece.traverse((o) => {
+      const m = o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+      if (m.isMesh && m.material.userData.worldWall) wallUv(m, -nz * x + nx * z);
+    });
+}
+type WallPieceRest = [i: number, hasWindow: boolean, glass: THREE.Material, uppers: THREE.Material[], trim: PaletteName, doorway?: boolean, look?: PieceLook];
+/** Lays a wall face's texture by its place: along the wall (`at` = where the piece stands on it) and by its height. */
+function wallUv(m: THREE.Mesh, at: number): void {
+  const pos = m.geometry.attributes.position as THREE.BufferAttribute;
+  const nor = m.geometry.attributes.normal as THREE.BufferAttribute;
+  const uv = new THREE.BufferAttribute(new Float32Array(pos.count * 2), 2);
+  for (let i = 0; i < pos.count; i++) {
+    const side = Math.abs(nor.getX(i)) > 0.5;
+    const up = Math.abs(nor.getY(i)) > 0.5;
+    uv.setXY(i, (at + (side ? pos.getZ(i) : pos.getX(i)) + m.position.x) / WALL_SPAN, (up ? pos.getZ(i) : pos.getY(i) + m.position.y) / WALL_SPAN);
+  }
+  m.geometry = m.geometry.clone().setAttribute('uv', uv);
+}
+function wallPieceParts(p: THREE.Object3D, nx: number, nz: number, x: number, z: number, i: number, hasWindow: boolean, glass: THREE.Material, uppers: THREE.Material[], trim: PaletteName, doorway = false, look: PieceLook = {}): void {
   const group = new THREE.Group();
   group.position.set(x, 0, z);
   group.rotation.y = Math.atan2(-nx, -nz);
@@ -500,7 +524,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const vatRow = apart ? (plan.vat ?? null) : null;
   // CELLAR 13 DEC (slice 4): the cellar's vault look (room/shell/cellarShell.ts), the same ?shell=0 switch.
   const cellarShellOn = cellar && shell;
-  const kitchenUppers = room.wallStyle === 'bare' ? [mat('sand')] : uppers; // K1 22 Dec: warm limewash (cream went blue-grey in the moonlight)
+  const kitchenUppers = room.wallStyle === 'bare' ? [LIMEWASH[0]!] : uppers;
   // Walls that face the same way lower together (cutaway), so they share one merged group per direction.
   const dirs = new Map<string, Wall>();
   const dirGroup = (nx: number, nz: number): THREE.Group => {

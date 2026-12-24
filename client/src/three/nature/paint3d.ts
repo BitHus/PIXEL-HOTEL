@@ -8,6 +8,7 @@
 // Use natureMaterial() for any baked mesh (bakeParts writes `pat`); the land and the woodland can use the same. No rules here.
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
+import { cobbleField, coursesField, CRISP_GLSL, type Field, flagsField, planksField, plasterField, turned } from '../fx/surfaceTiles.ts';
 import { hex } from '../kit.ts';
 
 export const PAT = { none: 0, planks: 1, stone: 2, tiles: 3, thatch: 4, plaster: 5, leaves: 6, brick: 7 } as const;
@@ -25,44 +26,30 @@ const rnd = (a: number, b: number, c = 0): number => {
   return ((h ^ (h >>> 12)) >>> 0) / 4294967296;
 };
 
-/** The value of a pattern at a texel: 1 = the plain vertex colour, below = darker, above = lighter. All tile on N x N. Pure. */
+const DRAWN = new Map<number, Field>();
+/** SURFACES 24 DEC: boards, fieldstone, limewash, leaves and brick come from the shared tile painter (fx/surfaceTiles.ts); its row 0 is the top. */
+function drawnTile(layer: number): Field {
+  let f = DRAWN.get(layer);
+  if (!f) {
+    f = layer === PAT.planks ? turned(planksField(N, N, { board: 16, min: N, seam: 0.52, seed: 6 }))
+      : layer === PAT.stone ? flagsField(N, N, 13, 16, 7, [0.9, 1, 1.07, 0.95], 0.56, 0.06)
+      : layer === PAT.leaves ? cobbleField(N, N, 6, 8, 3, [0.94, 1, 1.1, 0.98], 0.82, 0.56)
+      : layer === PAT.brick ? coursesField(N, N, 16, 8, { seed: 2, tones: [0.86, 1, 1.08, 0.94], gapV: 0.6 })
+      : plasterField(N, N, 4, 0.045);
+    DRAWN.set(layer, f);
+  }
+  return f;
+}
+
+/** The value of a pattern at a texel: 1 = the plain vertex colour, below = darker, above = lighter. All tile on N x N. y runs up. Pure. */
 export function patternAt(layer: number, x: number, y: number): number {
   switch (layer) {
-    case PAT.planks: {
-      // Four boards up and down, each its own shade, long grain lines, a dark seam, now and then a knot.
-      const b = Math.floor(x / 16);
-      const u = x % 16;
-      const joint = (b * 23 + 9) % N;
-      if (u === 0) return 0.55;
-      if (u === 1) return 1.12;
-      if (y === joint) return 0.62;
-      const grain = rnd(u >> 1, b, Math.floor(y / 21)) > 0.72 ? 0.86 : 1;
-      const knot = Math.hypot(u - 8, y - ((b * 29 + 40) % N)) < 2.4 ? 0.72 : 1;
-      return (0.9 + rnd(b, 5) * 0.2) * grain * knot;
-    }
-    case PAT.stone: {
-      // Fieldstone: five courses of rough stones with soft corners, wide dark joints, a lit top.
-      const course = Math.floor(y / 13) % 5;
-      const h = course === 4 ? 12 : 13;
-      const v = y - course * 13;
-      const off = [0, 9, 4, 14, 7][course]!;
-      const cuts = [0, 18, 33, 47].map((c, i) => c + Math.floor(rnd(i, course, 3) * 6) - 2);
-      const xx = (x + off) % N;
-      let i = cuts.length - 1;
-      while (i > 0 && xx < cuts[i]!) i--;
-      const a = xx < cuts[0]! ? cuts[3]! - N : cuts[i]!;
-      const e = xx < cuts[0]! ? cuts[0]! : i === 3 ? cuts[0]! + N : cuts[i + 1]!;
-      const u = xx - a;
-      const w = e - a;
-      const edge = Math.min(u, w - 1 - u, v, h - 1 - v);
-      const corner = Math.min(u, w - 1 - u) + Math.min(v, h - 1 - v);
-      if (edge < 1 || corner < 3) return 0.56;
-      const id = xx < cuts[0]! ? 3 : i;
-      const t = 0.88 + rnd(id, course, 9) * 0.26;
-      if (v >= h - 3) return t * 1.12; // v runs up: the top of the stone catches the light
-      if (v < 3) return t * 0.86;
-      return t * (rnd(x >> 1, y >> 1, 4) > 0.86 ? 0.92 : 1);
-    }
+    case PAT.planks:
+    case PAT.stone:
+    case PAT.plaster:
+    case PAT.leaves:
+    case PAT.brick:
+      return drawnTile(layer).v[(N - 1 - y) * N + x]!;
     case PAT.tiles: {
       // Rows of rounded tiles, each row half a tile on; the lower edge casts a dark line on the row under it.
       const row = Math.floor(y / 16);
@@ -84,30 +71,6 @@ export function patternAt(layer: number, x: number, y: number): number {
       if (v < 4) return 1.16;
       return 0.8 + rnd(x, Math.floor((y + (x % 5) * 3) / 9), 22) * 0.36;
     }
-    case PAT.plaster: {
-      // Hand-smoothed lime: big soft patches and a few scratches.
-      const s = Math.sin((x / N) * 6.283 * 2 + Math.sin((y / N) * 6.283) * 2) + Math.sin((y / N) * 6.283 * 3 + 1.3);
-      const chip = rnd(x >> 2, y >> 1, 31) > 0.965 ? 0.88 : 1;
-      return (1 + s * 0.028) * chip;
-    }
-    case PAT.leaves: {
-      // Clumps of leaves: overlapping scallops with a light upper edge and a dark gap.
-      const row = Math.floor(y / 8);
-      const xx = (x + (row % 2) * 6 + Math.floor(rnd(row, 1, 41) * 5)) % N;
-      const k = Math.floor(xx / 10.7);
-      const u = (xx % 10.7) - 5.3;
-      const v = y % 8;
-      const lip = Math.abs(u) * 0.62;
-      if (v < lip - 0.4) return 0.72;
-      if (rnd(k, row, 42) > 0.8) return 1.28;
-      return v > 5 ? 1.14 : 0.92 + rnd(k, row, 43) * 0.14;
-    }
-    case PAT.brick: {
-      const row = Math.floor(y / 8);
-      const xx = (x + (row % 2) * 8) % N;
-      if (y % 8 === 0 || xx % 16 === 0) return 0.6;
-      return 0.86 + rnd(Math.floor(xx / 16), row, 51) * 0.3;
-    }
     default:
       return 1;
   }
@@ -126,6 +89,7 @@ export function patternTexture(): THREE.DataArrayTexture {
   tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.generateMipmaps = true;
+  tex.anisotropy = 4;
   tex.unpackAlignment = 1;
   tex.needsUpdate = true;
   return tex;
@@ -198,6 +162,7 @@ export function natureMaterial(o: NatureMaterialOpts = {}): THREE.MeshStandardMa
         varying float vPat;
         varying vec3 vNatP;
         varying vec3 vNatN;
+        ${CRISP_GLSL}
         float natDither(vec2 p) {
           return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
         }`)
@@ -219,15 +184,17 @@ export function natureMaterial(o: NatureMaterialOpts = {}): THREE.MeshStandardMa
             if (natL == 6) natUv = vec2(vNatP.x + vNatP.z * 0.6, vNatP.y + (vNatP.x - vNatP.z) * 0.35);
             else if (abs(natN.y) > 0.94) natUv = vNatP.xz;
             else {
+              // A round tower's normal turns from pixel to pixel, which smeared its stones into stripes: walls use the nearest of eight ways.
+              if (abs(natN.y) < 0.2) { float natA8 = floor(atan(natN.x, natN.z) / 0.785398 + 0.5) * 0.785398; natN = vec3(sin(natA8), 0.0, cos(natA8)); }
               vec3 natU = normalize(vec3(natN.z, 0.0, -natN.x));
               natUv = vec2(dot(vNatP, natU), dot(vNatP, cross(natN, natU)));
             }
             float natK = natL == 1 ? ${SCALE[1]!.toFixed(2)} : natL == 2 ? ${SCALE[2]!.toFixed(2)} : natL == 3 ? ${SCALE[3]!.toFixed(2)} : natL == 4 ? ${SCALE[4]!.toFixed(2)} : natL == 5 ? ${SCALE[5]!.toFixed(2)} : natL == 6 ? ${SCALE[6]!.toFixed(2)} : ${SCALE[7]!.toFixed(2)};
-            diffuseColor.rgb *= texture(uPat, vec3(natUv * natK, float(natL))).r * 2.0;
+            diffuseColor.rgb = trueTone(diffuseColor.rgb, natL == 1 ? 0.18 : natL == 2 ? 0.45 : natL == 5 ? 0.3 : 0.0) * crispTile(uPat, natUv * natK, float(natL), 64.0).r * 2.0;
           }
           diffuseColor.rgb *= mix(0.66, 1.0, smoothstep(0.0, 0.5, vNatP.y + max(0.0, vNatN.y) * 0.5));
         }`);
   };
-  m.customProgramCacheKey = () => `nature1:${peep ? 1 : 0}${cut ? 1 : 0}`;
+  m.customProgramCacheKey = () => `nature2:${peep ? 1 : 0}${cut ? 1 : 0}`;
   return m;
 }

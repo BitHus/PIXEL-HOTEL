@@ -3,6 +3,7 @@
 // island around it. Blocks and plants are drawn by three/blocks/ (they work in every room). Instanced: about 15 draw calls. No rules.
 import * as THREE from 'three';
 import { BUILD_CELL, doorX, doorY, isSoil, rectInsideFloor, type Room } from '@pixel-hotel/shared';
+import { grassField, paintField } from '../fx/surfaceTiles.ts';
 import { hex, mat, pixelTexture, reducedMotion, U } from '../kit.ts';
 import { buildFarmPond, nearFarmPond } from './farmPond3d.ts';
 import type { World } from '../world.ts';
@@ -12,65 +13,26 @@ import { Fireflies, flowerMesh, Flyers, forest, hash2, instanced, islandAround, 
 /** The tilled bed is this high above the grass (plants stand on blocks/blockLayout SOIL_TOP). */
 const SOIL_H = 0.06;
 
-/** Grass per cell: three greens with small flecks (one texture over the whole field, 16 texels per cell). */
+/** SURFACES 24 DEC: one calm green with broad patches and fans of blades (it was a visible board of cells). One 256 px tile over 8 x 8 cells. */
 function grassTexture(cols: number, rows: number): THREE.CanvasTexture {
-  const px = 16;
-  const canvas = document.createElement('canvas');
-  canvas.width = cols * px;
-  canvas.height = rows * px;
-  const g = canvas.getContext('2d')!;
-  // Close greens (no checkerboard), a rare lighter cell.
-  const tones = ['#5aa84a', '#56a246', '#5eae4d', '#6cbc52'];
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const k = hash2(c, r, 3);
-      g.fillStyle = tones[k < 0.45 ? 0 : k < 0.75 ? 1 : k < 0.95 ? 2 : 3]!;
-      g.fillRect(c * px, r * px, px, px);
-      for (let i = 0; i < 5; i++) {
-        g.fillStyle = hash2(c * 9 + i, r, 5) > 0.5 ? 'rgba(255,255,200,0.12)' : 'rgba(20,60,30,0.14)';
-        g.fillRect(c * px + Math.floor(hash2(c, r * 7 + i, 6) * 14), r * px + Math.floor(hash2(c * 3 + i, r, 8) * 14), 2, 1);
-      }
-    }
-  }
-  const t = new THREE.CanvasTexture(canvas);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.magFilter = THREE.LinearFilter;
+  const t = pixelTexture(256, (g) => paintField(g, grassField(256, 256, 64, 5), { body: '#58a04e', shade: '#265c42', lit: '#63c74d', gap: '#265c42', accent: '#5fae50' }));
+  t.repeat.set(cols / 8, rows / 8);
+  t.anisotropy = 4;
   return t;
 }
 
-/** Tilled earth (RUN 3D-1 #11: it read as a wooden deck): crumbly dark-brown clods, uneven ridge-and-furrow rows with a lit
- * top and a shadowed groove, a few pebbles and straw bits; no straight plank lines. */
-const soilTex = pixelTexture(32, (g, rnd) => {
-  g.fillStyle = '#4a3024';
-  g.fillRect(0, 0, 32, 32);
-  // Grain: clods of four close earth tones.
-  const clods = ['#3f281f', '#553728', '#5e3e2c', '#462d22'];
-  for (let i = 0; i < 140; i++) {
-    g.fillStyle = clods[Math.floor(rnd() * clods.length)]!;
-    g.fillRect(Math.floor(rnd() * 32), Math.floor(rnd() * 32), 1 + Math.floor(rnd() * 2), 1);
+/** Tilled earth: two soft ridges a cell with a lit top and a dark furrow, a few clods. No grit, no pebbles (24 DEC: they flickered on a phone). */
+const soilTex = pixelTexture(32, (g) => {
+  for (let x = 0; x < 32; x++) for (let y = 0; y < 32; y++) {
+    const k = (y + Math.round(Math.sin((x / 32) * Math.PI * 2 + (y >> 4) * 2.1) * 1.3) + 32) % 16;
+    g.fillStyle = k < 2 ? '#7a5a46' : k < 6 ? '#63463a' : k < 11 ? '#553b31' : k < 13 ? '#463029' : '#35241f';
+    g.fillRect(x, y, 1, 1);
   }
-  // Ridges: two per texture, wavy, lit on top (light top-left) and a dark furrow under them.
-  for (const y0 of [6, 22]) {
-    for (let x = 0; x < 32; x++) {
-      const y = y0 + Math.round(Math.sin((x / 32) * Math.PI * 2 + y0) * 1.2 + (rnd() - 0.5));
-      g.fillStyle = '#2b1b17';
-      g.fillRect(x, y + 3, 1, 2);
-      g.fillStyle = '#6f4a33';
-      g.fillRect(x, y, 1, 2);
-      if (rnd() > 0.35) {
-        g.fillStyle = '#87603f';
-        g.fillRect(x, y, 1, 1);
-      }
-    }
-  }
-  // Pebbles and straw.
-  for (let i = 0; i < 5; i++) {
-    g.fillStyle = rnd() > 0.5 ? '#8b9bb4' : '#c0cbdc';
-    g.fillRect(Math.floor(rnd() * 31), Math.floor(rnd() * 31), 1, 1);
-  }
-  for (let i = 0; i < 3; i++) {
-    g.fillStyle = '#c28d4f';
-    g.fillRect(Math.floor(rnd() * 30), Math.floor(rnd() * 31), 2, 1);
+  for (const [x, y] of [[4, 4], [19, 3], [27, 21], [10, 20]] as const) {
+    g.fillStyle = '#463029';
+    g.fillRect(x, y + 1, 4, 2);
+    g.fillStyle = '#7a5a46';
+    g.fillRect(x, y, 3, 1);
   }
 });
 
@@ -78,9 +40,9 @@ const soilTex = pixelTexture(32, (g, rnd) => {
 const soilSideTex = pixelTexture(16, (g, rnd) => {
   g.fillStyle = '#3a241c';
   g.fillRect(0, 0, 16, 16);
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 9; i++) {
     g.fillStyle = rnd() > 0.5 ? '#2c1c17' : '#4a3024';
-    g.fillRect(Math.floor(rnd() * 16), Math.floor(rnd() * 16), 1, 1);
+    g.fillRect(Math.floor(rnd() * 13), Math.floor(rnd() * 15), 3, 2);
   }
 });
 

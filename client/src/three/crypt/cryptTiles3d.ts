@@ -3,6 +3,7 @@
 // layer: cryptRooms.ts. Floor tiles are 32 px a cell seen from above (canvas top = north); wall faces are 32 x 64 px, the foot at the
 // bottom, two units high, at world scale on walls of any height. Greys are warm and a little worn; the mood's tint lies over them.
 import * as THREE from 'three';
+import { cobbleField, type FieldTone, paintField, planksField } from '../fx/surfaceTiles.ts';
 import { ROOM_KINDS, TILE_COUNT, TILE_FAMILIES, WALL_VARIANTS, type RoomKind, type TileFamily } from './cryptRooms.ts';
 
 const S = 32;
@@ -25,20 +26,37 @@ const RED: Tones = { body: ['#8f2f3c', '#882b39'], lit: '#ab4148', dark: '#611f2
 const MOSS = ['#4c6b45', '#5d8050', '#3c553c'] as const;
 const BONE = ['#cbb799', '#b8a285', '#ddcfb0'] as const;
 
-/** One stone: body, lit top-left edge, dark bottom-right edge, bitten corners, a few chips. */
+/** One stone: a flat body with one chisel plane a shade darker, a lit top-left edge, a dark lower right, cut corners. No chips: they read as dirt. */
 function stone(g: G, rnd: Rnd, x: number, y: number, w: number, h: number, t: Tones): void {
   const px = (a: number, b: number, c: number, d: number, col: string): void => {
     g.fillStyle = col;
     g.fillRect(a, b, c, d);
   };
   px(x, y, w, h, t.body[Math.floor(rnd() * t.body.length)]!);
+  if (w > 8 && h > 6) {
+    // The plane: a slanted lower part, stepped in runs of three pixels.
+    const at = h * (0.45 + rnd() * 0.3);
+    const lean = (rnd() - 0.5) * 0.9;
+    g.globalAlpha = 0.28;
+    for (let i = 0; i < w; i += 3) {
+      const a = Math.max(2, Math.min(h - 1, Math.round(at + (i - w / 2) * lean)));
+      px(x + i, y + a, Math.min(3, w - i), h - a, t.dark);
+      g.globalAlpha = 0.34;
+      px(x + i, y + a - 1, Math.min(3, w - i), 1, t.lit);
+      g.globalAlpha = 0.28;
+    }
+    g.globalAlpha = 1;
+  }
   px(x, y, w, 1, t.lit);
   px(x, y, 1, h, t.lit);
   px(x, y + h - 1, w, 1, t.dark);
   px(x + w - 1, y, 1, h, t.dark);
   for (const [a, b] of [[x, y], [x + w - 1, y], [x, y + h - 1], [x + w - 1, y + h - 1]] as const) px(a, b, 1, 1, t.gap);
-  for (let i = Math.floor((w * h) / 55); i > 0; i--) px(x + 2 + Math.floor(rnd() * Math.max(1, w - 5)), y + 2 + Math.floor(rnd() * Math.max(1, h - 4)), 2, 1, rnd() < 0.5 ? t.dark : t.lit);
+  if (w > 9 && h > 9) for (const [a, b, c, d] of [[x + 1, y, 1, 1], [x, y + 1, 1, 1], [x + w - 2, y + h - 1, 1, 1], [x + w - 1, y + h - 2, 1, 1]] as const) px(a, b, c, d, t.gap);
 }
+
+/** A tile painter's field in this file's tones. */
+const lit3 = (t: Tones): FieldTone => ({ body: t.body[0]!, shade: t.dark, lit: t.lit, gap: t.gap });
 
 const fill = (g: G, c: string, h = S): void => {
   g.fillStyle = c;
@@ -166,32 +184,28 @@ const FLOOR: Readonly<Record<TileFamily, (g: G, rnd: Rnd, i: number) => void>> =
     px(20, 22, 24, 6, '#4b4653');
     px(29, 14, 1, 36, '#37323f');
     px(20, 22, 24, 1, '#37323f');
-    for (let n = 0; n < 9; n++) px(ox + Math.floor(rnd() * 30), oy + Math.floor(rnd() * 31), 2, 1, n % 2 ? '#6d6773' : '#524d5a');
     if (i === 3) crack(g, rnd, GREY.gap, 8, 6, 20);
   },
   bones: (g, rnd, i) => {
     fill(g, EARTH.body[i % 3]!);
-    for (let n = 0; n < 26; n++) {
-      g.fillStyle = [EARTH.lit, EARTH.dark, EARTH.body[1]!][n % 3]!;
-      g.fillRect(Math.floor(rnd() * 31), Math.floor(rnd() * 32), 2, 1);
+    // Trodden earth: a few low flat hollows, no grit.
+    for (let n = 0; n < 4; n++) {
+      const [x, y, w] = [4 + Math.floor(rnd() * 14), 4 + Math.floor(rnd() * 20), 7 + Math.floor(rnd() * 5)];
+      g.fillStyle = EARTH.body[1]!;
+      g.fillRect(x + 1, y, w - 2, 5);
+      g.fillRect(x, y + 1, w, 3);
+      g.fillStyle = EARTH.dark;
+      g.fillRect(x + 1, y, w - 2, 1);
     }
     bonesIn(g, rnd, 2 + (i % 2));
   },
   plank: (g, rnd, i) => {
-    fill(g, WOOD.gap);
-    for (let y = 0; y < 4; y++) {
-      const cut = [9, 22, 14, 27][(y + i) % 4]!;
-      stone(g, rnd, 0, y * 8, cut, 7, WOOD);
-      stone(g, rnd, cut + 1, y * 8, S - cut - 1, 7, WOOD);
-      g.fillStyle = WOOD.gap;
-      for (const x of [1, cut - 2, cut + 2, 30]) g.fillRect(x, y * 8 + 3, 1, 1);
-    }
+    // One board end a tile at most: boards run on over the cells.
+    void rnd;
+    paintField(g, planksField(S, S, { board: 8, min: S, seed: 21 + i }), lit3(WOOD));
   },
-  cobble: (g, rnd, i) => {
-    fill(g, GREY.gap);
-    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) stone(g, rnd, x * 8 + ((y + i) % 2 ? 3 : 0) - (x === 3 && (y + i) % 2 ? 0 : 0), y * 8, x === 3 && (y + i) % 2 ? 5 : 7, 7, GREY);
-    g.fillStyle = GREY.body[1]!;
-    for (let y = 0; y < 4; y++) if ((y + i) % 2) g.fillRect(0, y * 8 + 1, 2, 5);
+  cobble: (g, _rnd, i) => {
+    paintField(g, cobbleField(S, S, 4, 4, 11 + i, [0.92, 1, 1.06, 0.97], 0.6, 0.49), { ...lit3(GREY), body: GREY.body[2]! });
   },
   brick: (g, rnd) => {
     fill(g, BRICK.gap);
@@ -234,11 +248,14 @@ function carpet(g: G, rnd: Rnd, i: number, alongX: boolean): void {
 
 /** Courses of masonry down a wall face of 64 px: heights from the TOP, each row cut in uneven blocks. */
 function courses(g: G, rnd: Rnd, t: Tones, rows: readonly number[], minW: number, y0 = 0): void {
+  // SURFACES 24 DEC: the mortar first. Without it a sliver that was too narrow for a stone stayed unpainted: a black hole in the wall.
+  fillRect(g, 0, y0, S, rows.reduce((a, b) => a + b, 0), t.gap);
   let y = y0;
   rows.forEach((h, n) => {
     let x = n % 2 ? -Math.floor(minW / 2) : 0;
     while (x < S) {
-      const w = Math.min(minW + Math.floor(rnd() * 5), S + minW);
+      let w = Math.min(minW + Math.floor(rnd() * 5), S + minW);
+      if (S - x - w < 6) w = S - x + 6; // no sliver at the edge: the last stone runs to it
       const x0 = Math.max(0, x);
       const x1 = Math.min(S, x + w);
       if (x1 - x0 > 2) stone(g, rnd, x0, y, x1 - x0 - (x1 === S ? 0 : 1), h - 1, t);
