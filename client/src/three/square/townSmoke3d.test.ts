@@ -40,13 +40,13 @@ describe('TM2 chimney smoke (pure step)', () => {
 });
 
 describe('TM2 chimney smoke (one instanced mesh)', () => {
-  it('one mesh for all chimneys: 3 puffs each, 8 triangles a puff, no shadows, every puff starts above its chimney', () => {
+  it('one mesh for all chimneys: 3 puffs each, 12 triangles a puff, no shadows, every puff starts above its chimney', () => {
     const chimneys = townChimneys();
     expect(chimneys.length).toBe(townFacades().filter((l) => l.chimney).length);
     const smoke = createTownSmoke(chimneys);
     expect(smoke.mesh.isInstancedMesh).toBe(true);
     expect(smoke.mesh.count).toBe(chimneys.length * SMOKE_PUFFS);
-    expect(smoke.mesh.geometry.getAttribute('position').count / 3).toBe(8);
+    expect(smoke.mesh.geometry.getAttribute('position').count / 3).toBe(12);
     expect(smoke.mesh.castShadow).toBe(false);
     smoke.update(12.3);
     const m = new THREE.Matrix4();

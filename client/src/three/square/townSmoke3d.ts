@@ -1,10 +1,10 @@
-// TM2 TOWN LOOK PASS: CHIMNEY SMOKE for the whole town as ONE InstancedMesh (1 draw call): SMOKE_PUFFS chunky puffs per chimney, 8
-// triangles each (192 for 8 chimneys), opaque (no sorting, no overdraw cost), no shadows. A puff rises, drifts with a light wind, grows
+// TM2 TOWN LOOK PASS: CHIMNEY SMOKE for the whole town as ONE InstancedMesh (1 draw call): SMOKE_PUFFS chunky puffs per chimney, 12
+// triangles each, opaque (no sorting, no overdraw cost), no shadows. A puff rises, drifts with a light wind, grows
 // and shrinks away at the top. Under REDUCED MOTION the puffs stand still (a frozen plume); on LOW quality the mesh is hidden and nothing
 // updates. smokePuff() is the pure step (tested). Looks only.
 import * as THREE from 'three';
 import { activeQuality } from '../core/qualityStage3d.ts';
-import { mat, reducedMotion } from '../kit.ts';
+import { reducedMotion } from '../kit.ts';
 
 export const SMOKE_PUFFS = 3;
 /** Seconds a puff takes from the chimney to the top of its plume. */
@@ -43,7 +43,7 @@ export interface TownSmoke {
   update(t: number): void;
 }
 
-const smokeMat = new THREE.MeshLambertMaterial({ color: mat('silver').color, flatShading: true });
+const smokeMat = new THREE.MeshLambertMaterial({ color: '#ddd8d2', emissive: '#ddd8d2', emissiveIntensity: 0.22 }); // pale and soft, also against a dark roof in the evening
 
 /** A chimney the smoke rises from; s = how much bigger its puffs are (SQ5: the tavern's), the plume rising up to 1.4x higher with them. */
 export interface SmokeChimney {
@@ -58,7 +58,9 @@ export const plumeRise = (s = 1): number => Math.min(1.4, Math.max(1, 1 + (s - 1
 
 export function createTownSmoke(chimneys: readonly SmokeChimney[]): TownSmoke {
   const count = chimneys.length * SMOKE_PUFFS;
-  const mesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), smokeMat, Math.max(1, count));
+  // A six-sided ball of 12 triangles with soft normals (24 Dec: the hard 8-sided ones looked like dice).
+  const puff = new THREE.SphereGeometry(1, 6, 2).toNonIndexed();
+  const mesh = new THREE.InstancedMesh(puff, smokeMat, Math.max(1, count));
   mesh.count = count;
   mesh.name = 'town-smoke';
   mesh.castShadow = false;
