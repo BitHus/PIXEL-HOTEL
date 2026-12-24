@@ -5,7 +5,7 @@
 // every part is in the wall (at most SHELL_DEPTH into the room), outward through it, or hangs above head height. Look only.
 import * as THREE from 'three';
 import { OVEN_Z0, OVEN_Z1, type PaletteName } from '@pixel-hotel/shared';
-import { cyl, hex, mat } from '../../kit.ts';
+import { cyl, mat } from '../../kit.ts';
 import { Craft, plainMug } from '../../models/craft.ts';
 import { bottleUp, hook, hungHerbs, hungPan, ironBar, jug, rackEnd, standingPlate } from '../../models/fittings.ts';
 import { archTop, cord, disc, lump, SHELL_DEPTH, slab, wallFrame, YieldBatch } from './shellKit.ts';
@@ -155,7 +155,7 @@ export function buildKitchenShell(a: AnnexUnits, lay: KitchenLayout, p: KitchenS
     slab(p.stat, a.x1 - a.x0, 0.018, 0.16, STONE_LIT, (a.x0 + a.x1) / 2, 0, a.z1).castShadow = false;
   }
   // The fire's own warm light, low from the back wall (no shadow: a point shadow renders every caster six more times).
-  const light = new THREE.PointLight(hex('orange'), cx === null ? 5 : 9, 6.5, 1.4);
+  const light = new THREE.PointLight('#ffb27a', cx === null ? 5 : 9, 10, 1.05);
   if (cx === null) light.position.set(a.x0 + 0.6, 0.7, oz);
   else light.position.set(cx, 0.75, a.z0 + 0.5);
   p.stat.add(light);

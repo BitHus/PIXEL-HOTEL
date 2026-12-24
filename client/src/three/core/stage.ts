@@ -54,7 +54,7 @@ export interface Stage {
  */
 /** 24 DEC (sheet kelder): under the ground, day and night: a cool, even grey, so stone is grey and wood brown; the warmth is the lanterns'. */
 export const VAULT = { sky: '#98a0b8', ground: '#57545a', skyPower: 1.55, moon: '#c9d0e2', moonPower: 0.9, lamp: '#ffd3a6', lampPower: 3.6, lampHeight: 1.9 } as const;
-export const LAMPLIT = { sky: '#7a7499', ground: '#3c2622', skyPower: 1.25, moon: '#8f9ce8', moonPower: 0.85, lamp: '#ffc592', lampPower: 9 } as const;
+export const LAMPLIT = { sky: '#7f7a98', ground: '#46302a', skyPower: 1.5, moon: '#8f9ce8', moonPower: 0.85, lamp: '#ffc592', lampPower: 9 } as const;
 
 /** What stays of the sky light and of each room lamp while the hall hearth is cold. */
 const COLD_SKY = 0.85;
