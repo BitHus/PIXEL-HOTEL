@@ -6,7 +6,7 @@ import { BUILD_CELL, isCanalWater, isPaletteName, SQUARE_FOLK_MAX, SQUARE_H, SQU
 import { awning, AWNING_CLOTHS, AWNING_EDGE, AWNING_FRONT, AWNING_SHAPES, awningProfile } from './stallAwning3d.ts';
 import { buildStall, STALL_MODELS } from './stallModels3d.ts';
 import { canalHole, wheelPose, WATER_Y } from './townCanal3d.ts';
-import { ARCH_FADE_AVATAR_CELLS, archFade, blockHides, FADE_OPACITY, setTownAvatar, stepTownFade, townBlocks, type FadeBlock } from './townFade3d.ts';
+import { ARCH_FADE_AVATAR_CELLS, archFade, blockHides, FADE_OPACITY, followTownBlock, setTownAvatar, stepTownFade, townBlocks, type FadeBlock } from './townFade3d.ts';
 import { townGroundGeometry } from './townGround3d.ts';
 import { chimneyTop, facadeBox, houseBounds, houseFacade } from './townHouses3d.ts';
 import { hazeAt, LAND_REACH, LAND_Y, townLandGeometry } from './townBackdrop3d.ts';
@@ -381,5 +381,27 @@ describe('owner 4 Dec: real water', () => {
     expect((w.mesh.material as THREE.Material).transparent).toBe(true);
     w.update(3);
     w.dispose();
+  });
+});
+
+describe('what hangs on a house fades with it', () => {
+  it('the glow stretch and a follower board go see-through with the block and come back', () => {
+    const material = new THREE.MeshStandardMaterial();
+    const board = new THREE.MeshStandardMaterial();
+    const gone = new THREE.BufferAttribute(new Float32Array(6), 1);
+    const at = { x: 5, z: 5 };
+    const box = { minX: 3, maxX: 7, minY: 0, maxY: 4, minZ: 6, maxZ: 8 };
+    const blocks = [{ id: 'a', mesh: new THREE.Mesh(new THREE.BufferGeometry(), material), material, boxes: [box], v: 1, hiding: false, glow: { gone, start: 3, count: 3 } }];
+    const undo = followTownBlock({ block: 'a', mesh: new THREE.Mesh(new THREE.BufferGeometry(), board), material: board });
+    setTownAvatar(at);
+    for (let i = 0; i < 100; i++) stepTownFade(blocks, { x: 0, z: 1 }, 0.1);
+    expect(board.opacity).toBe(FADE_OPACITY);
+    expect(gone.array[2]).toBe(0);
+    expect(gone.array[3]).toBeCloseTo(1.001 - FADE_OPACITY);
+    setTownAvatar(null);
+    for (let i = 0; i < 100; i++) stepTownFade(blocks, { x: 0, z: 1 }, 0.1);
+    expect(board.opacity).toBe(1);
+    expect(gone.array[3]).toBeCloseTo(0.001);
+    undo();
   });
 });

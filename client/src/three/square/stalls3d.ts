@@ -18,6 +18,7 @@ import { bake, bakeHide, bakedGlow, bakedSolid, freeTemplate } from './squareBak
 import { cullDolls } from './squareQuadrants.ts';
 import { townCull } from './squareCull.ts';
 import { mergeDollShadows } from './dollShadows3d.ts';
+import { followTownBlock } from './townFade3d.ts';
 import { festivalSignPose } from './squareFestival3d.ts';
 import { AWNING_BACK, AWNING_EDGE, AWNING_FRONT } from './stallAwning3d.ts';
 import { booth, COUNTER_H, PLAIN_BOOTH, SELLER_STEP, SELLER_Z, SMALL_SIGN } from './stallBooths3d.ts';
@@ -289,8 +290,8 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
   // alphaTest: the plaque's rounded corners are cut away (no blending, so no sort cost).
   // A little self-light (the same atlas): a tilted dark plaque under the awning's shade still reads at the far camera.
   // 24 DEC: the town's own material, so a sign opens round the player together with the roof it hangs on (it stayed in the air alone).
-  const signMat = natureMaterial();
-  Object.assign(signMat, { map: atlas.tex, roughness: 0.7, vertexColors: false, alphaTest: 0.5, emissive: new THREE.Color(0xffffff), emissiveMap: atlas.tex, emissiveIntensity: 0.35 });
+  const signLook = { map: atlas.tex, roughness: 0.7, vertexColors: false, alphaTest: 0.5, emissive: new THREE.Color(0xffffff), emissiveMap: atlas.tex, emissiveIntensity: 0.35 };
+  const signMat = Object.assign(natureMaterial(), signLook);
   owned.push(atlas.tex, signMat);
   const planes: THREE.BufferGeometry[] = [];
   // MARKET M1 SMALL SIGNS: per stall the sign under its iron arm, square to the counter (two faces: you read it walking along the row from
@@ -324,14 +325,23 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
     g.translate(ev.col + STALL_W / 2, PLAQUE_Y - 0.1, ev.row + AWNING_EDGE + 0.06);
     planes.push(g);
   }
-  if (tavernHouse)
-    (['plaque', 'board'] as const).forEach((which, k) => {
+  // The tavern's two word boards are a mesh of their own: its house does not open round you, the whole block fades, and they with it.
+  let unfollow = (): void => {};
+  if (tavernHouse) {
+    const boards = (['plaque', 'board'] as const).map((which, k) => {
       const pose = tavernBoardPose(tavernHouse, which);
       const g = atlasPlane(pose.w, pose.h, atlas.word[tavernRow + k]!);
       g.rotateY(pose.yaw);
       g.translate(pose.x, pose.y, pose.z);
-      planes.push(g);
+      return g;
     });
+    const material = Object.assign(natureMaterial({ peep: false }), signLook);
+    const mesh = new THREE.Mesh(mergeAll(boards), material);
+    mesh.name = 'tavern-words';
+    group.add(mesh);
+    owned.push(mesh.geometry, material);
+    unfollow = followTownBlock({ block: tavernHouse.block, mesh, material });
+  }
   const signs = new THREE.Mesh(mergeAll(planes), signMat);
   group.add(signs);
   owned.push(signs.geometry);
@@ -385,6 +395,7 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
       shadows.sync();
     },
     dispose() {
+      unfollow();
       group.removeFromParent();
       for (const o of culled) cull?.remove(o);
       for (const c of sellers.values()) c.dispose();

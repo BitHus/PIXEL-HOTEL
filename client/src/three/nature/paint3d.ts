@@ -208,12 +208,14 @@ export function peepGlowMaterial(): THREE.MeshBasicMaterial {
   m.onBeforeCompile = (s) => {
     s.uniforms.uPeep = view.uPeep;
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vPeepV;\nvarying float vPeepY;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvPeepV = mvPosition.xyz;\nvPeepY = (modelMatrix * vec4(transformed, 1.0)).y;');
+      .replace('#include <common>', '#include <common>\nattribute float aGone;\nvarying float vGone;\nvarying vec3 vPeepV;\nvarying float vPeepY;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvGone = aGone;\nvPeepV = mvPosition.xyz;\nvPeepY = (modelMatrix * vec4(transformed, 1.0)).y;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec4 uPeep;\nvarying vec3 vPeepV;\nvarying float vPeepY;')
+      .replace('#include <common>', '#include <common>\nuniform vec4 uPeep;\nvarying float vGone;\nvarying vec3 vPeepV;\nvarying float vPeepY;')
       .replace('#include <color_fragment>', `#include <color_fragment>
-        if (uPeep.w > 0.5 && vPeepY > 0.5) {
+        if (vGone > 0.0) {
+          if (fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy * 0.5), vec2(0.06711056, 0.00583715)))) < vGone - 0.001) discard;
+        } else if (uPeep.w > 0.5 && vPeepY > 0.5) {
           vec3 peepA = (viewMatrix * vec4(uPeep.xyz, 1.0)).xyz;
           if (vPeepV.z - peepA.z > 1.1) {
             float peepR = smoothstep(1.35, 2.5, length((vPeepV.xy - peepA.xy) * vec2(1.0, 0.85)));
@@ -221,6 +223,6 @@ export function peepGlowMaterial(): THREE.MeshBasicMaterial {
           }
         }`);
   };
-  m.customProgramCacheKey = () => 'peepGlow1';
+  m.customProgramCacheKey = () => 'peepGlow2';
   return m;
 }
