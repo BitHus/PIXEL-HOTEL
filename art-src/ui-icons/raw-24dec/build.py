@@ -1,6 +1,6 @@
 """CROPS, SHEAVES, ORES AND BARS as strict pixel icons (24 Dec): Endesga 32, hard pixels, 1 px dark outline, no glow, no shine from outside.
-Source: Desktop/Bladen/grondstof.png through pixel-hotel-team/bladen/maak-pixels-grondstof.py, with the colours of four items put right here; the bars
-are drawn here on the grid. Writes <id>-32.png and <id>-64.png to the team folder and the 32 px ones of known ids to the game (wheat: files only).
+Source: Desktop/Bladen/grondstof.png through pixel-hotel-team/bladen/maak-pixels-grondstof.py, with the colours of four items put right here; seven more
+crops of a second sheet are cleaned; the bars are drawn here on the grid. Writes <id>-32.png and <id>-64.png to the team folder and the 32 px ones of known ids to the game (wheat: files only).
 python build.py [sheet.png]"""
 import os, re, sys
 from PIL import Image, ImageFilter
@@ -114,13 +114,57 @@ for n in (64, 32):
         ns['near'] = OWN.get(item, base)
         pics[item, n] = specks(ns['dish'](i % 4, i // 4, n), item)
     for item, ramp in BARS.items(): pics[item, n] = specks(bar(ramp, n), item)
+
+# The second sheet (Bladen/gewas2.png) comes as finished pictures from the team folder; the paper that showed between stem and leaf is filled here.
+def box(x0, y0, x1, y1): return lambda x, y: x0 <= x <= x1 and y0 <= y <= y1
+PALE = ('white', 'silver', 'steel', 'slate')
+MORE = {  # item: what a paper fleck becomes, where pale colours are meant, what goes away
+    'brown_cap': ('ink', lambda x, y: x < 34 or x > 44 or y < 30 or y > 52, None), 'sunmelon': None, 'honey_root': ('forest', lambda x, y: y > 28, None), 'parsnip': ('forest', lambda x, y: y > 24, None), 'butter_squash': None,
+    'hedge_plum': ('forest', lambda x, y: box(32, 12, 46, 25)(x, y), box(42, 0, 64, 12)), 'emberroot': ('forest', lambda x, y: y > 32, None),
+}
+GLOSS = lambda x, y: box(12, 24, 21, 31)(x, y) or box(18, 35, 27, 43)(x, y)
+
+
+def clean(item, n):
+    im = Image.open(f'{TEAM}grondstof-pixels/{item}-{n}.png').convert('RGBA')
+    name = {v: k for k, v in P.items()}
+    o, k = im.load(), 64 / n
+    cells = {(x, y): name[o[x, y][:3]] for x in range(n) for y in range(n) if o[x, y][3]}
+    if MORE[item]:
+        fill, meant, away = MORE[item]
+        for (x, y), c in list(cells.items()):
+            u, v = (x + .5) * k, (y + .5) * k
+            if away and away(u, v): del cells[x, y]
+            elif c in PALE and not meant(u, v) and not (item == 'hedge_plum' and c != 'white' and GLOSS(u, v)): cells[x, y] = fill
+    # A twig that is only outline is no twig.
+    near = lambda x, y: [(x + a, y + b) for a in (-1, 0, 1) for b in (-1, 0, 1) if a or b]
+    for q in [q for q, c in cells.items() if c == 'ink' and all(cells.get(m, 'ink') == 'ink' for m in near(*q))]:
+        if any(m not in cells for m in near(*q)): del cells[q]
+    left, parts = set(cells), []
+    while left:
+        part, todo = set(), [left.pop()]
+        while todo:
+            x, y = todo.pop(); part.add((x, y))
+            for m in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if m in left: left.remove(m); todo.append(m)
+        parts.append(part)
+    body = max(parts, key=len)
+    im = Image.new('RGBA', (n, n))
+    for x, y in body:
+        rim = any(m not in body for m in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)))
+        im.putpixel((x, y), P['ink' if rim else cells[x, y]] + (255,))
+    return specks(im, item)
+
+
+for n in (64, 32):
+    for item in MORE: pics[item, n] = clean(item, n)
 os.makedirs(TEAM + 'grondstof-pixels', exist_ok=True)
 for (item, n), im in pics.items():
     im.save(f'{TEAM}grondstof-pixels/{item}-{n}.png', optimize=True)
     if n == 32 and item != 'wheat': im.save(os.path.join(ROOT, f'client/src/assets/sprites/icons/{item}.png'), optimize=True)
 if len(sys.argv) > 1:
-    ids = SHEET + list(BARS)
-    sheet = Image.new('RGB', (7 * 270, 3 * 200), (58, 46, 52))
+    ids = list(MORE) + SHEET + list(BARS)
+    sheet = Image.new('RGB', (7 * 270, 4 * 200), (58, 46, 52))
     for j, item in enumerate(ids):
         x, y = j % 7 * 270 + 4, j // 7 * 200 + 4
         a, b = pics[item, 64].resize((192, 192), 0), pics[item, 32]

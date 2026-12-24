@@ -157,7 +157,7 @@ export const DISH_ICONS: readonly string[] = FOOD_TYPES.map((f) => f.id);
 /** FV4 CROP ICONS: the bag / Book picture of a crop = its harvested 3D model (the farm's ripe model as an item, the ground drop) baked
  *  on the furniture rig. turnip and potato keep their R12 MATERIAL_CHARMS. 32 px, sprites/icons/<id>.png. */
 /** Crops, ores and bars that are strict pixel pictures since 24 Dec (art-src/ui-icons/raw-24dec/build.py): the 3D bake leaves them alone. */
-export const PIXEL_RAW: ReadonlySet<string> = new Set(['turnip', 'potato', 'carrot', 'pumpkin', 'glowcap', 'beet', 'leek', 'onion', 'pepper', 'berry', 'cabbage', 'barley',
+export const PIXEL_RAW: ReadonlySet<string> = new Set(['turnip', 'potato', 'carrot', 'pumpkin', 'glowcap', 'beet', 'leek', 'onion', 'pepper', 'berry', 'cabbage', 'barley', 'brown_cap', 'sunmelon', 'honey_root', 'parsnip', 'butter_squash', 'hedge_plum', 'emberroot',
   'copper_ore', 'iron_ore', 'mithril_ore', 'copper_bar', 'iron_bar', 'mithril_bar']);
 export const CROP_ICONS: readonly string[] = ['carrot', 'beet', 'onion', 'leek', 'pepper', 'berry', 'pumpkin', 'sunmelon', 'honey_root', 'brown_cap', 'glowcap',
   'barley', 'cabbage', 'parsnip', 'butter_squash', 'hedge_plum', 'emberroot'];
