@@ -32,8 +32,7 @@ const MIN_CONTRAST = 1.5;
 const KNOWN_DARK: string[] = []; // B2 (21 Dec): the 96 px bake lit the bog oak post enough
 /** Pale charms whose darkest quarter is still near the cream card (see the header). */
 // BLOCKS 24 DEC: the white stones left the list, their icon has a real shade side now (blocks/blockIconBake.ts).
-const KNOWN_CREAM = ['claw_sticker_star', 'crown_shard', 'echo_fang', 'fruit_glaze_sunmelon', 'moon_membrane', 'thatch_rug',
-  'marble_slab'];
+const KNOWN_CREAM = ['claw_sticker_star', 'crown_shard', 'echo_fang', 'fruit_glaze_sunmelon', 'moon_membrane', 'thatch_rug'];
 
 function measure(file: string): { dark: number; cream: number } {
   const png = PNG.sync.read(fs.readFileSync(file));

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import { BLOCK_TYPES } from '@pixel-hotel/shared';
 import { caskIconUrl, gearIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
@@ -45,5 +46,21 @@ describe('3D family item icons', () => {
     expect(materialIconUrl('eel_pie')).toBe(familyIconUrls().get('eel_pie'));
     expect(caskIconUrl('sweetmead', 'reserve')).toBe(familyIconUrls().get('sweetmead_reserve'));
     expect(caskIconUrl('root_ale', 'fresh')).toBe(familyIconUrls().get('root_ale'));
+  });
+  // 24 Dec (owner): a block in the bag is the 3D model with a pixel effect, never a code drawing and never a smooth 96 px picture.
+  // Red? Bake it: PB_GPU=1 node e2e/tools/block-icon-bake.mjs --live --ids=<id> <port> (seeds: e2e/tools/icon-bake.mjs --live --only=<id>_seed)
+  it('every block and block seed shows its own baked 32 px render', () => {
+    installFamilyIcons();
+    const urls = familyIconUrls();
+    const wrong: string[] = [];
+    for (const b of BLOCK_TYPES) for (const id of b.seedId ? [b.id, b.seedId] : [b.id]) {
+      if (!urls.has(id) || materialIconUrl(id, b.rank) !== urls.get(id)) { wrong.push(`${id}: no baked icon`); continue; }
+      const png = PNG.sync.read(readFileSync(new URL(`../../assets/sprites/icons/${id}.png`, import.meta.url)));
+      if (png.width !== 32 || png.height !== 32) wrong.push(`${id}: ${png.width} x ${png.height}, not 32 x 32`);
+      const colours = new Set<number>();
+      for (let i = 0; i < png.data.length; i += 4) if (png.data[i + 3]! > 200) colours.add(png.data.readUInt32BE(i));
+      if (colours.size < 40) wrong.push(`${id}: ${colours.size} colours, a flat drawing and not a render`);
+    }
+    expect(wrong).toEqual([]);
   });
 });

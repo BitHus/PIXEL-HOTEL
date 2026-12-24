@@ -106,8 +106,6 @@ describe('icon, block, floor, wall and plant sprite files', () => {
         } else if (kind === 'plants') {
           expect(w).toBe(32);
           expect([32, 48]).toContain(h);
-        } else if (kind === 'icons' && BLOCK_TYPES.some((b) => b.id === ref!.id) && w === 96) {
-          expect([w, h]).toEqual([96, 96]); // B0 (21 Dec): block icons are baked smooth at 96 x 96 (32 stays allowed until B1+ re-bakes the rest)
         } else {
           expect([w, h]).toEqual(SIZES[kind]);
         }

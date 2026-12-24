@@ -1,22 +1,20 @@
 // BLOCK ICONS R13 bake: renders every block (client/three-blockicons.html, three/blocks/blockIconBake.ts) and saves PNGs + the sheet
 // docs/art-sheets/block-icons-r1.png (old vs new, 32 px and 44 px as the game shows them, NIGHT / INK / wood backgrounds, one row per block).
 // Usage: node e2e/tools/block-icon-bake.mjs [--live] [--ids=a,b] [--dir=folder] [--nosheet] [port]   (needs `npx vite --port <port>` in client/; default 5393)
-//   always: art-src/ui-icons/r13-blocks/<id>-{32,48,64,128}.png (smooth renders; 32 = the shipped game file) + <id>-32p.png (Endesga 32 snapped,
-//           hard alpha, so the pixelated bag / hotbar shows clean flat faces and tools/check-palette.mjs passes)
-//   B7 (23 Dec): --live ships <id>-96p.png: the 96 px render snapped to Endesga 32 with hard edges (tools/check-palette.mjs passes)
-//   --live: copies <id>-96p.png to client/src/assets/sprites/icons/<id>.png (git keeps the old one)
+//   always: <dir>/<id>-{32,48,64,96,128}.png (default tools/out/block-icons, not in git)
+//   --live: copies <id>-32.png to client/src/assets/sprites/icons/<id>.png: the 3D render at 32 px with all its shades, shown pixelated like
+//           every other bag icon (24 Dec, owner). Not snapped to the palette and not 96 px: that read as a smooth line drawing in the bag.
 import fs from 'fs';
 import { execFileSync } from 'child_process';
 import { chromium } from 'playwright';
-import { PNG } from 'pngjs';
 
 const args = process.argv.slice(2);
 const live = args.includes('--live');
-const SHIP = '96p'; // the file shipped as the game icon
+const SHIP = '32'; // the file shipped as the game icon
 const ids = (args.find((a) => a.startsWith('--ids=')) ?? '').slice(6); // D16: --ids=a,b bakes (and with --live ships) only those blocks
 const SHEET = (args.find((a) => a.startsWith('--sheet=')) ?? '--sheet=docs/art-sheets/block-icons-r1.png').slice(8);
 const [port = '5393'] = args.filter((a) => !a.startsWith('--'));
-const DIR = (args.find((a) => a.startsWith("--dir=")) ?? "--dir=art-src/ui-icons/r13-blocks").slice(6);
+const DIR = (args.find((a) => a.startsWith("--dir=")) ?? "--dir=tools/out/block-icons").slice(6);
 const OLD = 'art-src/ui-icons/old/r13';
 const ICONS = 'client/src/assets/sprites/icons';
 fs.mkdirSync(DIR, { recursive: true });
@@ -34,31 +32,9 @@ const out = await page.evaluate(() => globalThis.__blockIcons);
 await browser.close();
 if (errors.length) console.log('page errors', errors.slice(0, 3).join(' | '));
 
-// Endesga 32 from shared/palette.ts (the only hex list)
-const PAL = [...fs.readFileSync('shared/src/palette.ts', 'utf8').matchAll(/#([0-9a-fA-F]{6})/g)].map((m) => [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)));
-const nearest = (r, g, b) => {
-  let best = PAL[0], bd = Infinity;
-  for (const p of PAL) {
-    const rm = (r + p[0]) / 2; // redmean distance: close to how the eye ranks colour steps
-    const d = (2 + rm / 256) * (r - p[0]) ** 2 + 4 * (g - p[1]) ** 2 + (2 + (255 - rm) / 256) * (b - p[2]) ** 2;
-    if (d < bd) { bd = d; best = p; }
-  }
-  return best;
-};
-function snap(file, to) {
-  const p = PNG.sync.read(fs.readFileSync(file));
-  for (let i = 0; i < p.data.length; i += 4) {
-    if (p.data[i + 3] < 110) { p.data[i] = p.data[i + 1] = p.data[i + 2] = p.data[i + 3] = 0; continue; }
-    const [r, g, b] = nearest(p.data[i], p.data[i + 1], p.data[i + 2]);
-    p.data[i] = r; p.data[i + 1] = g; p.data[i + 2] = b; p.data[i + 3] = 255;
-  }
-  fs.writeFileSync(to, PNG.sync.write(p));
-}
-
 const save = (f, url) => fs.writeFileSync(f, Buffer.from(url.split(',')[1], 'base64'));
 for (const id of out.ids) {
   for (const [s, url] of Object.entries(out.png[id])) save(`${DIR}/${id}-${s}.png`, url);
-  snap(`${DIR}/${id}-96.png`, `${DIR}/${id}-96p.png`);
   // the door, ball and campfire pictures belong to the charm bake (fx/iconBakeList.ts, e2e/tools/icon-bake.mjs): never shipped from here
   if (live && !['toy_door', 'kick_ball', 'campfire_block'].includes(id)) fs.copyFileSync(`${DIR}/${id}-${SHIP}.png`, `${ICONS}/${id}.png`);
 }
