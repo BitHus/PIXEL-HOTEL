@@ -69,7 +69,7 @@ const DISHES: Readonly<Record<string, Dish>> = {
     herb(g, -0.08, Y + 0.012, 0.1, 0.2);
   },
   carp_stew: (g) => {
-    bowl(g, 'gold');
+    bowl(g, 'butter');
     sunk(g, 'lantern_carp', S);
     chunk(g, 0.04, 'cream', 0.06, S + 0.008, 0.08, 0.5);
   },
@@ -206,7 +206,7 @@ const DISHES: Readonly<Record<string, Dish>> = {
     chunk(g, 0.04, 'sand', -0.02, S + 0.006, -0.09, 0.2);
   },
   glowgill_broth: (g) => {
-    bowl(g, 'night');
+    bowl(g, 'butter');
     sunk(g, 'glowgill', S);
     set(veg(g, 'brown_cap', 0.075), 0.045, S - 0.016, 0.075, 0, 0.25);
   },
@@ -296,7 +296,7 @@ const DISHES: Readonly<Record<string, Dish>> = {
     leaf(g, 'lime', 0.03, CRUST_Y + 0.002, 0.075, 0.5, -0.2);
   },
   stormwhisker_stew: (g) => {
-    bowl(g, 'slate', 'navy', 'gold');
+    bowl(g, 'sky', 'navy', 'gold');
     sunk(g, 'stormwhisker', S);
     chunk(g, 0.042, 'cream', 0.05, S + 0.008, 0.075, 0.5);
     flecks(g, S + 0.1);
@@ -527,10 +527,13 @@ function fruitGlaze(g: G, id: Veg): void {
   if (id !== 'berry') for (const [a, l] of [[0.4, 0.05], [1.9, 0.07], [3.3, 0.045], [4.9, 0.065]] as const) blob(g, 0.016, 'butter', 0.09 * Math.cos(a), Y + 0.105, -0.09 * Math.sin(a), [1, l / 0.03, 0.8], 5, 3).rotation.set(Math.sin(a) * 0.6, 0, Math.cos(a) * 0.6);
   else glaze(g, [[-0.03, Y + 0.145, 0.02], [0.055, Y + 0.078, 0.05], [-0.06, Y + 0.075, 0.03]]);
 }
+/** Brown on a brown crust does not read: these lie on a bed of pale pastry (the bag icon too: fx/dishCharms3d.ts). */
+const BROWN_FISH: ReadonlySet<string> = new Set(['mudfin', 'pond_loach', 'copper_trout']);
 /** A closed pie with its own fish baked into the top. */
 function fishPie(g: G, id: string): void {
   pieDish(g);
   crust(g, 'sand', 'tan', 'walnut', false);
+  if (BROWN_FISH.has(id)) dome(g, 0.1, 'cream', 0, CRUST_Y - 0.004, -0.005, [1.2, 0.14, 0.8], 10, 2).rotation.y = 0.35;
   sunk(g, id, CRUST_Y);
 }
 const SLOTS: readonly (readonly [RegExp, (g: G, member: string) => void])[] = [
