@@ -9,6 +9,7 @@
 // MOVING PARTS are live groups with a rareFinds LiveRecipe: models/common.ts keeps them dynamic, room/rareFindLife3d.ts moves them (it also
 // takes GARDEN_BARN_PIECES). Budget per piece (gardenBarn.test.ts): <= 10 calls, <= 2,400 triangles.
 import * as THREE from 'three';
+import { toolRack } from './racks.ts';
 import { matLook } from '../kit.ts';
 import { brass, bx, cy, glass, glow, iron, ring, rod, type Build } from './common.ts';
 import { rb, sph } from './chunky.ts';
@@ -165,38 +166,6 @@ function birdBath(g: THREE.Group): void {
   sph(g, 0.055, 'tan', 0.33, 0.9, 0.2);
   bx(g, 0.05, 0.02, 0.02, 'gold', 0.39, 0.9, 0.21, 0);
   bx(g, 0.1, 0.03, 0.05, 'walnut', 0.17, 0.88, 0.16, 0).rotation.z = -0.6;
-}
-
-// ---- TOOL RACK (common, 2 x 1): two oak posts, two walnut rails with pegs, a spade, a rake, a hoe and a fork hung up, a watering can. ----
-function toolRack(g: THREE.Group, w: number): void {
-  const hw = w / 2 - 0.12;
-  for (const s of [-1, 1]) {
-    rb(g, 0.12, 1.5, 0.12, 'oak', s * hw, 0, -0.2, 0.03);
-    rb(g, 0.24, 0.06, 0.4, 'walnut', s * hw, 0, -0.12, 0.02); // feet
-  }
-  for (const y of [0.45, 1.32]) bx(g, w - 0.18, 0.08, 0.06, 'walnut', 0, y, -0.2, 0.02);
-  bx(g, w - 0.1, 0.08, 0.16, 'oak', 0, 1.5, -0.18, 0.02); // the cap
-  for (const x of [-0.6, -0.2, 0.2, 0.6]) dot(g, 0.03, 'walnut', x, 1.36, -0.15);
-  // Spade.
-  rod(g, [-0.6, 1.36, -0.13], [-0.6, 0.34, -0.12], 0.025, 'oak', 5);
-  bx(g, 0.18, 0.05, 0.03, 'oak', -0.6, 1.34, -0.13, 0.01);
-  rb(g, 0.2, 0.28, 0.03, iron('steel'), -0.6, 0.08, -0.12, 0.02);
-  // Rake.
-  rod(g, [-0.2, 1.36, -0.13], [-0.2, 0.34, -0.12], 0.025, 'oak', 5);
-  bx(g, 0.34, 0.04, 0.04, iron('steel'), -0.2, 0.3, -0.12, 0);
-  for (let i = 0; i < 6; i++) bx(g, 0.015, 0.09, 0.015, iron('steel'), -0.35 + i * 0.06, 0.22, -0.12, 0);
-  // Hoe.
-  rod(g, [0.2, 1.36, -0.13], [0.2, 0.3, -0.12], 0.025, 'oak', 5);
-  bx(g, 0.18, 0.12, 0.03, iron('steel'), 0.24, 0.2, -0.1, 0.01);
-  // Fork.
-  rod(g, [0.6, 1.36, -0.13], [0.6, 0.44, -0.12], 0.025, 'oak', 5);
-  bx(g, 0.2, 0.04, 0.056, iron('steel'), 0.6, 0.42, -0.12, 0);
-  for (const x of [-0.08, 0, 0.08]) bx(g, 0.02, 0.24, 0.02, iron('steel'), 0.6 + x, 0.2, -0.12, 0);
-  // A rust watering can on the ground in front.
-  cy(g, 0.13, 0.14, 0.24, 'rust', 0.05, 0, 0.22, 10);
-  rod(g, [0.15, 0.08, 0.22], [0.36, 0.26, 0.22], 0.022, 'rust', 5);
-  ring(g, 0.07, 0.015, 'rust', 0.05, 0.3, 0.22, 10).rotation.x = 0;
-  dot(g, 0.04, brass(), 0.37, 0.27, 0.22);
 }
 
 // ---- BEE SKEP (rare): a coiled straw hive on a walnut stool, a gilded band, a dark door, a pewter-edged board; bees circle it (live). ----

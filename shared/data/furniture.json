@@ -544,7 +544,7 @@
     "surface": true,
     "onSurface": false,
     "wall": false,
-    "top": { "h": 29.5 },
+    "top": { "h": 34 },
     "facings": [
       "down"
     ],

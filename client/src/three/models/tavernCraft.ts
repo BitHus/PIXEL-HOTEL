@@ -66,11 +66,16 @@ function spigot(c: Craft, x: number, y: number, z: number, s = 1): void {
   });
 }
 
+/** The everyday cask: one cell, so it stays under the wall shelves (wallHookHeight.test.ts); two heavy bearers lift it. Its top is in models/kitchen.ts. */
+const BEARER = 0.17;
 function barrel(g: THREE.Group): void {
   const c = new Craft();
-  caskOf(c);
-  spigot(c, 0, 0.21, caskR(0.21) - 0.01);
-  staveMug(c, 0.08, 0.885, 0.04, false, 1.15, -0.5, 'chestnut');
+  for (const s of [-1, 1]) c.board(0.2, BEARER + 0.01, 0.8, 'chestnut', s * 0.22, 0, 0, { edge: 0.03 });
+  c.at([0, BEARER, 0], [0, 0, 0], 1, () => {
+    caskOf(c);
+    spigot(c, 0, 0.21, caskR(0.21) - 0.01);
+  });
+  c.turn([[0.06, 0], [0.05, 0.05], [0, 0.05]], 8, 'chestnut', 0.12, BEARER + CASK_HEAD, 0.08);
   c.finish(g);
 }
 
@@ -107,20 +112,27 @@ function lying(c: Craft, x: number, y: number, zf: number, s: number, tone: Tone
   if (tap) spigot(c, x, y - 0.2 * s, zf - 0.022 * s, 0.9);
 }
 
+/** 24 Dec, owner ("the barrels are too small"): three casks as big as the two cells allow, the upper one higher than a doll. Centre height,
+ * scale and front head of [lower, upper, the skill's hand keg between them]; tavern/caskHeads3d.ts puts the heads and the taps there. */
+export const RACK_CASKS = { lower: { y: 0.66, s: 1, z: 0.395 }, upper: { y: 1.375, s: 1, z: 0.395 }, keg: { y: 0.3, s: 0.4, z: 0.3 } } as const;
 function kegRack(g: THREE.Group, w: number): void {
   const c = new Craft();
-  // Two wooden cradles run under the casks; blocks keep them from rolling.
-  for (const z of [-0.24, 0.24]) {
-    c.board(w * 0.94, 0.12, 0.16, 'chestnut', 0, 0, z, { streaks: 1, cuts: 2 });
-    for (const x of [-w / 2 + 0.12, w / 2 - 0.12]) c.board(0.2, 0.2, 0.14, 'honey', x, 0.1, z, { taper: [0.55, 1] });
-    // A post between the lower casks carries the upper one on a saddle.
-    c.board(0.15, 0.46, 0.13, 'honey', 0, 0.1, z, { cuts: 2 });
-    c.board(0.36, 0.09, 0.14, 'chestnut', 0, 0.54, z, {});
-    for (const s of [-1, 1]) c.board(0.1, 0.09, 0.13, 'honey', s * 0.13, 0.62, z, { taper: [0.6, 1] });
+  const { lower, upper } = RACK_CASKS;
+  // A heavy cradle: two beams, a sawn saddle under each lower cask, wedges that hold the upper one.
+  for (const z of [-0.3, 0.2]) {
+    c.board(w * 0.98, 0.13, 0.2, 'chestnut', 0, 0, z, { streaks: 1, cuts: 2, edge: 0.03 });
+    for (const x of [-w / 4, w / 4]) {
+      const bow = Array.from({ length: 5 }, (_, i) => {
+        const a = -Math.PI / 2 - ((i - 2) / 2) * 0.72;
+        return [Math.cos(a) * 0.412, lower.y + Math.sin(a) * 0.412] as const;
+      });
+      // Open towards the middle, where the hand keg lies.
+      c.sawn([[-0.3, 0.1], [0.3, 0.1], [0.3, 0.42], ...bow.sort((p, q) => q[0] - p[0]), [-0.3, 0.42]], 0.15, 'oak', x, 0, z, { edge: 0.022, grain: 'x' });
+    }
   }
-  lying(c, -w / 4, 0.08 + 0.42 * 0.72, 0.45 * 0.72 + 0.02, 0.72, 'oak', true);
-  lying(c, w / 4, 0.08 + 0.42 * 0.72, 0.45 * 0.72 + 0.02, 0.72, 'honey', true);
-  lying(c, 0, 0.6 + 0.42 * 0.62, 0.45 * 0.62 + 0.02, 0.62, 'oak', true);
+  lying(c, -w / 4, lower.y, lower.z, lower.s, 'oak', true);
+  lying(c, w / 4, lower.y, lower.z, lower.s, 'honey', true);
+  lying(c, 0, upper.y, upper.z, upper.s, 'oak', true);
   c.finish(g);
 }
 function kegStack(g: THREE.Group): void {

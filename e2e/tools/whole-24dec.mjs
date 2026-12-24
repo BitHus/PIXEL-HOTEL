@@ -48,8 +48,10 @@ for (const hour of hours.split(',')) {
     await page.waitForTimeout(2500);
     await page.screenshot({ path: `${out}/cellar-in-h${hour}-${vw}.png` });
     // The middle of the room, a little further off: the whole cellar in one picture.
-    const at = await page.evaluate((p) => { const { rig, view } = window.__ph3d; const v = view.group.position.clone().set(p[0], 0, p[1]); return rig.toScreen(v); }, (process.env.AT ?? '6.5,5.5').split(',').map(Number));
-    await (touch ? page.touchscreen.tap(at.x, at.y) : page.mouse.click(at.x, at.y));
+    if (process.env.AT !== 'none') {
+      const at = await page.evaluate((p) => { const { rig, view } = window.__ph3d; const v = view.group.position.clone().set(p[0], 0, p[1]); return rig.toScreen(v); }, (process.env.AT ?? '6.5,5.5').split(',').map(Number));
+      await (touch ? page.touchscreen.tap(at.x, at.y) : page.mouse.click(at.x, at.y));
+    }
     await page.waitForTimeout(3500);
     if (process.env.STATS) console.log(JSON.stringify(await page.evaluate(() => window.__ph3d.stage.renderer.info.render)));
     await page.evaluate((z) => window.__ph3d.rig.zoomBy(z), Number(process.env.ZOOM ?? 0.62));
