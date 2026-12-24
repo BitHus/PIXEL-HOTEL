@@ -42,8 +42,8 @@ function cropGlow(tint: PaletteName, k: number): THREE.MeshStandardMaterial {
 // ---------- paint ----------
 /** Up / side / down tones by the face normal. */
 const tone = (up: PaletteName, side: PaletteName, down: PaletteName, k = 0.4): Paint => (_c, n) => (n.y > k ? up : n.y < -0.3 ? down : side);
-const LEAF = tone('lime', 'green', 'forest');
-const DARK_LEAF = tone('green', 'forest', 'forest');
+const _LEAF = tone('lime', 'green', 'forest');
+const _DARK_LEAF = tone('green', 'forest', 'forest');
 /** Leaf tones: [base, tip] for the LIGHT half and the DARK half of a blade (the fold between them reads as the midrib). */
 interface LeafTones { light: readonly [PaletteName, PaletteName]; dark: readonly [PaletteName, PaletteName]; at?: number }
 const L_FRESH: LeafTones = { light: ['green', 'lime'], dark: ['forest', 'green'] };

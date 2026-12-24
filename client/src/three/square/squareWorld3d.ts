@@ -49,7 +49,7 @@ import { townDarkNow } from './townNight3d.ts';
 import { buildFountain, plazaBench } from './fountain3d.ts';
 import { buildCastleFront, castleWallGaps, WING } from './castleFront3d.ts';
 import { arrowBoard, lanternPost, tileRoof, timberPost, WOOD, WOOD_LIGHT } from './streetPieces3d.ts';
-import { cone, shell, tube } from './townPieces3d.ts';
+import { cone, tube } from './townPieces3d.ts';
 import { bakeTodayBoard, TODAY_BOARD_LAMP } from './squareBoard3d.ts';
 import { seasonLeaf, seasonOfPage, seasonTint, setTownSeason } from './townSeason3d.ts';
 

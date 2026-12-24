@@ -10,8 +10,8 @@ import { boxFaces, cone, plate, shell, tint, tube, type Tone } from './townPiece
 type P = THREE.Object3D;
 
 /** A palette mix with part of its blue taken out: true stone grey and iron grey (`k` 1 = no colour at all). One material per tone. */
-function grey(a: PaletteName, b: PaletteName, t: number, k: number): THREE.MeshLambertMaterial {
-  const m = (tint(a, b, t) as THREE.MeshLambertMaterial).clone();
+function grey(a: PaletteName, b: PaletteName, t: number, k: number): THREE.MeshStandardMaterial {
+  const m = (tint(a, b, t) as THREE.MeshStandardMaterial).clone();
   const l = m.color.r * 0.3 + m.color.g * 0.59 + m.color.b * 0.11;
   m.color.lerp(new THREE.Color(l, l, l), k);
   return m;
@@ -112,22 +112,22 @@ export function tileRoof(p: P, len: number, half: number, pitch: number, x: numb
   plank(boxFaces(p, len + 0.1, 0.1, 0.14, WOOD, x, y - 0.02, z, [0, 1, 2, 3, 4, 5]));
 }
 
-/** A round-bellied barrel: staves, a sunk lid, two iron hoops (72 triangles). */
+/** A round-bellied barrel: staves, a lid, two iron hoops (72 triangles). */
 export function bellyBarrel(p: P, x: number, z: number, s: number, tone: Tone): void {
   const r = 0.31; // from 0.3 the bake keeps all eight sides
   const k = (v: number): number => v * s;
   plank(tube(p, k(r), k(r * 0.8), k(0.32), tone, x, 0, z, 8));
   plank(tube(p, k(r * 0.8), k(r), k(0.32), tone, x, k(0.32), z, 8));
   const lid = new THREE.Mesh(new THREE.CircleGeometry(k(r * 0.8), 8, Math.PI / 8).rotateX(-Math.PI / 2), WOOD_LIGHT);
-  lid.position.set(x, k(0.6), z);
+  lid.position.set(x, k(0.637), z);
   lid.receiveShadow = true;
   p.add(plank(lid));
-  for (const y of [0.13, 0.45]) painted(tube(p, k(y > 0.3 ? 0.292 : 0.302), k(y > 0.3 ? 0.302 : 0.292), k(0.065), IRON, x, k(y), z, 8), 'none');
+  for (const y of [0.13, 0.45]) painted(tube(p, k(y > 0.3 ? 0.279 : 0.292), k(y > 0.3 ? 0.292 : 0.279), k(0.065), IRON, x, k(y), z, 8), 'none');
 }
 
 /** A crate: a dark box in a pale frame with a brace on its front and back. 30 triangles. `y` = its foot. */
 export function framedCrate(p: P, x: number, y: number, z: number, w: number, h: number, d: number): void {
-  plank(shell(p, w - 0.03, h - 0.02, d - 0.03, WOOD, x, y, z));
+  plank(shell(p, w - 0.012, h, d - 0.012, WOOD, x, y, z));
   const t = 0.07;
   for (const [sx, sz, f] of [[-1, -1, [1, 5]], [1, -1, [0, 5]], [-1, 1, [1, 4]], [1, 1, [0, 4]]] as const)
     plank(boxFaces(p, t, h, t, WOOD_LIGHT, x + (sx * (w - t)) / 2, y, z + (sz * (d - t)) / 2, f));

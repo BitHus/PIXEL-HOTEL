@@ -14,7 +14,7 @@ import { bush } from '../nature/plants3d.ts';
 import { natureLook } from './townNature3d.ts';
 import { fountainStatue } from './fountainStatue3d.ts';
 import { timberBench } from './streetPieces3d.ts';
-import { cone, plate, shell, tube } from './townPieces3d.ts';
+import { cone, tube } from './townPieces3d.ts';
 import { FOUNTAIN_WATER } from './townWater3d.ts';
 
 /** The rim: its inner and outer radius and its top (the seat height: a sitting doll's seat, guestPose's chairs are 0.48 to 0.52). */

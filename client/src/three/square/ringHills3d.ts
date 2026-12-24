@@ -27,11 +27,12 @@ export function pine(b: RingBuilder, t: RingTones, rnd: () => number, x: number,
   const k = s * (0.85 + rnd() * 0.4);
   const turn = rnd() * 6;
   const dark = rnd() > 0.5;
-  const a: PaletteName = dark ? 'pine' : 'forest';
-  const c: PaletteName = dark ? 'forest' : 'pine';
+  // 24 DEC: the palette's 'pine' is a blue grey; the boughs are real greens.
+  const [deep, light] = [mix('pine', 'forest', 0.55), pal('forest')];
+  const [a, c] = dark ? [deep, light] : [light, deep];
   b.at(x, z);
   b.tube(0.12 * k, 0.17 * k, 0.8 * k, 3, 'walnut', x, y - 0.1, z, turn);
-  b.skirt(1.0 * k, 1.7 * k, 7, t.snow ? mix(a, 'white', 0.25) : a, x, y + 0.55 * k, z, turn);
+  b.skirt(1.0 * k, 1.7 * k, 7, t.snow ? a.clone().lerp(pal('white'), 0.25) : a, x, y + 0.55 * k, z, turn);
   b.skirt(0.68 * k, 1.75 * k, 6, t.snow ? 'white' : c, x, y + 1.45 * k, z, turn + 0.6);
 }
 

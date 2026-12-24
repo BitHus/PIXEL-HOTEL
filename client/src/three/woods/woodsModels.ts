@@ -3,8 +3,10 @@
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { ball, box, cyl, hex, mat } from '../kit.ts';
+import { arrowBoard, timberPost } from '../square/streetPieces3d.ts';
 import { BARK, blade, bloom, facet, LEAF, leafDome, mixTone, stump, trunk } from '../nature/foliage.ts';
 import { addWood, type TriMesh, triGeometry, woodHash } from '../outdoors/woodlandKit.ts';
+export { addReed } from '../outdoors/woodlandKit.ts';
 
 export const mixCol = (a: PaletteName, b: PaletteName, t: number): THREE.Color => new THREE.Color(hex(a)).lerp(new THREE.Color(hex(b)), t);
 
@@ -145,25 +147,6 @@ export function herbGeometry(picked = false): THREE.BufferGeometry {
   return triGeometry(t);
 }
 
-/** Reeds: broad bent leaves and two or three stems with a brown cigar and a thin tip. */
-export function addReed(out: TriMesh, x: number, y: number, z: number, k: number): void {
-  const [lo, hi, pale] = [LEAF.bush.lo, mixTone('green', 'lime', 0.45), mixTone('green', 'lime', 0.2)];
-  const seed = Math.round(k * 99);
-  for (let i = 0; i < 6; i++) {
-    const a = i * 1.05 + k * 6;
-    blade(out, x + Math.cos(a) * 0.07, y, z + Math.sin(a) * 0.07, a, 0.7 + 0.45 * woodHash(i, seed, 4), 0.14, 0.24 + 0.14 * woodHash(i, seed, 5), lo, i % 2 ? hi : pale);
-  }
-  const brown = { lo: mixTone('walnut', 'outline', 0.2), hi: mixTone('walnut', 'oak', 0.55), cut: mixTone('walnut', 'oak', 0.7), ring: mixTone('walnut', 'oak', 0.7) };
-  const stem = { ...brown, lo, hi: pale };
-  for (let i = 0; i < 2; i++) {
-    const a = i * 2.6 + k * 9;
-    const h = 1.05 + 0.3 * woodHash(i, seed, 6);
-    const [tx, tz] = [Math.cos(a) * 0.16, Math.sin(a) * 0.16];
-    trunk(out, x, y, z, { line: [[tx * 0.3, 0, tz * 0.3, 0.02], [tx, h, tz, 0.016]], n: 3 }, stem);
-    trunk(out, x + tx, y + h, z + tz, { line: [[0, -0.02, 0, 0.035], [0, 0.05, 0, 0.058], [0, 0.2, 0, 0.05], [0, 0.32, 0, 0]], n: 5 }, brown);
-  }
-}
-
 export function addPad(out: TriMesh, x: number, y: number, z: number, k: number): void {
   const pad = new THREE.CircleGeometry(1, 9, 0.35, Math.PI * 2 - 0.7).rotateX(-Math.PI / 2);
   pushGeo(out, pad, M(x, y, z, 0.2 + k * 0.14, 1, 0.2 + k * 0.14, k * 20), k > 0.6 ? mixCol('lime', 'green', 0.4) : mixCol('green', 'forest', 0.2));
@@ -230,7 +213,7 @@ export function addFlower(out: TriMesh, x: number, z: number, k: number): void {
   const stem = { lo, hi: mid, cut: mid, ring: mid };
   for (let i = 0; i < 3; i++) {
     const a = i * 2.1 + k * 31;
-    blade(out, x + Math.cos(a) * 0.05, 0, z + Math.sin(a) * 0.05, a, 0.13, 0.09, 0.14, lo, hi, true);
+    blade(out, x + Math.cos(a) * 0.05, 0, z + Math.sin(a) * 0.05, a, 0.13, 0.09, 0.14, lo, hi);
   }
   const heads = kind === 4 ? 1 : 3;
   for (let i = 0; i < heads; i++) {
@@ -360,20 +343,9 @@ export function signpost(x: number, z: number, yaw: number, glass: THREE.Materia
   const g = new THREE.Group();
   g.position.set(x, 0, z);
   g.rotation.y = yaw;
-  cyl(g, 0.07, 0.09, 1.5, 'walnut', 0, 0, 0, 7);
-  cyl(g, 0.02, 0.1, 0.1, 'oak', 0, 1.5, 0, 7);
-  const arm = new THREE.Shape();
-  arm.moveTo(-0.22, -0.13);
-  arm.lineTo(0.62, -0.13);
-  arm.lineTo(0.8, 0);
-  arm.lineTo(0.62, 0.13);
-  arm.lineTo(-0.22, 0.13);
-  const board = new THREE.Mesh(new THREE.ExtrudeGeometry(arm, { depth: 0.07, bevelEnabled: false }), mat('clay'));
-  board.position.set(0, 1.2, 0.05);
-  board.castShadow = true;
-  g.add(board);
-  for (const [w, yy] of [[0.5, 0.045], [0.34, -0.045]] as const) for (const zz of [0.045, 0.125]) box(g, w, 0.035, 0.012, 'walnut', 0.2, 1.2 + yy - 0.018, zz, 0);
-  box(g, 0.36, 0.05, 0.05, 'walnut', -0.2, 0.98, 0, 0.01);
+  timberPost(g, 0, 0, 1.62);
+  arrowBoard(g, 0.72, 0.28, 0, 1.3, 0.11);
+  box(g, 0.42, 0.06, 0.06, 'walnut', -0.2, 0.98, 0, 0);
   lantern(g, -0.34, 0.66, 0, glass);
   return g;
 }

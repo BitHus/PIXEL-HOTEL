@@ -152,3 +152,22 @@ export function triGeometry(m: TriMesh): THREE.BufferGeometry {
 
 /** One geometry for an InstancedMesh (the caller disposes it). Material: MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }). */
 export const woodGeometry = (kind: WoodKind, variant = 0): THREE.BufferGeometry => triGeometry(woodMesh(kind, variant));
+
+/** Reeds: broad bent leaves and two or three stems with a brown cigar and a thin tip. */
+export function addReed(out: TriMesh, x: number, y: number, z: number, k: number): void {
+  const [lo, hi, pale] = [LEAF.bush.lo, mixTone('green', 'lime', 0.45), mixTone('green', 'lime', 0.2)];
+  const seed = Math.round(k * 99);
+  for (let i = 0; i < 6; i++) {
+    const a = i * 1.05 + k * 6;
+    blade(out, x + Math.cos(a) * 0.07, y, z + Math.sin(a) * 0.07, a, 0.7 + 0.45 * woodHash(i, seed, 4), 0.14, 0.24 + 0.14 * woodHash(i, seed, 5), lo, i % 2 ? hi : pale);
+  }
+  const brown = { lo: mixTone('walnut', 'outline', 0.2), hi: mixTone('walnut', 'oak', 0.55), cut: mixTone('walnut', 'oak', 0.7), ring: mixTone('walnut', 'oak', 0.7) };
+  const stem = { ...brown, lo, hi: pale };
+  for (let i = 0; i < 2; i++) {
+    const a = i * 2.6 + k * 9;
+    const h = 1.05 + 0.3 * woodHash(i, seed, 6);
+    const [tx, tz] = [Math.cos(a) * 0.16, Math.sin(a) * 0.16];
+    trunk(out, x, y, z, { line: [[tx * 0.3, 0, tz * 0.3, 0.02], [tx, h, tz, 0.016]], n: 3 }, stem);
+    trunk(out, x + tx, y + h, z + tz, { line: [[0, -0.02, 0, 0.035], [0, 0.05, 0, 0.058], [0, 0.2, 0, 0.05], [0, 0.32, 0, 0]], n: 5 }, brown);
+  }
+}

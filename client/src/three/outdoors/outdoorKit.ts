@@ -2,8 +2,7 @@
 // fireflies). Code-made models only, colours from kit.ts. No rules here.
 import * as THREE from 'three';
 import { BARK, LEAF, leafDome, type Soup, stump, trunk } from '../nature/foliage.ts';
-import { ball, box, cyl, hex, mat } from '../kit.ts';
-import { mergeStatic } from '../room/mergeStatic.ts';
+import { box, cyl, hex, mat } from '../kit.ts';
 import { createSkyBackdrop } from '../fx/skyDome3d.ts';
 
 
@@ -21,7 +20,7 @@ export function soupMesh(s: Soup): THREE.Mesh {
   m.castShadow = m.receiveShadow = true;
   return m;
 }
-function soupGeometry(s: Soup): THREE.BufferGeometry {
+export function soupGeometry(s: Soup): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(s.pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(s.nrm, 3));

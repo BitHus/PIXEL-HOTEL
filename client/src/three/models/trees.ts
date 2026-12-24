@@ -162,8 +162,9 @@ function fruitTree(s: number, full: boolean, kind: TreeFruit): Built {
     const f = FRUIT[kind];
     const spots = full ? FRUIT_SPOTS : FRUIT_SPOTS.slice(0, 4);
     for (const [a, y, r] of spots) {
-      const [x, z] = [Math.cos(a) * r * 0.95 * s, Math.sin(a) * r * 0.95 * s];
-      if (kind === 'blossom') bloom(out, x * 0.99, (y + 0.02) * s, z * 0.99, 0.2, [Math.cos(a), 0.7, Math.sin(a)], mixTone('rose', 'white', 0.45), mixTone('rose', 'orchid', 0.3), mixTone('gold', 'butter', 0.4));
+      const reach = r * (full ? 0.95 : 0.74) * s; // the young crown is slimmer
+      const [x, z] = [Math.cos(a) * reach, Math.sin(a) * reach];
+      if (kind === 'blossom') bloom(out, x * (y > 1.65 ? 0.8 : 0.92), (y - 0.02) * s, z * (y > 1.65 ? 0.8 : 0.92), full ? 0.2 : 0.14, [Math.cos(a), 0.7, Math.sin(a)], mixTone('rose', 'white', 0.45), mixTone('rose', 'orchid', 0.3), mixTone('gold', 'butter', 0.4));
       else if (kind === 'rowan') for (const [da, dy] of [[-0.09, 0], [0.09, 0.02], [0, -0.1]] as const) fruitBall(out, Math.cos(a + da) * r * s, y * s + dy, Math.sin(a + da) * r * s, 0.075, 3, mixTone(f.m, f.m, 0), mixTone(f.l, f.l, 0), mixTone(f.d, f.d, 0));
       else {
         const big = kind === 'plum' ? 0.105 : 0.125;
@@ -204,10 +205,10 @@ function hollow(out: Soup): void {
   const [dark, deep, wood] = [mixTone('outline', 'walnut', 0.35), mixTone('outline', 'walnut', 0.1), mixTone('tan', 'sand', 0.35)];
   edge.forEach((p, i) => {
     const q = edge[(i + 1) % edge.length]!;
-    facet(out, at(0, 0.55, 0.05), at(p[0], p[1], 0.05), at(q[0], q[1], 0.05), deep, dark, dark, back, 0);
-    const wide = ([x, y]: readonly [number, number]): readonly [number, number, number] => at(x * 1.35, 0.55 + (y - 0.55) * 1.22, -0.02);
-    facet(out, at(p[0], p[1], 0.06), at(q[0], q[1], 0.06), wide(q), wood, wood, BARK.oak.hi, back, 0);
-    facet(out, at(p[0], p[1], 0.06), wide(q), wide(p), wood, BARK.oak.hi, BARK.oak.hi, back, 0);
+    facet(out, at(0, 0.55, 0.0), at(p[0], p[1], 0.02), at(q[0], q[1], 0.02), deep, dark, dark, back, 0);
+    const wide = ([x, y]: readonly [number, number]): readonly [number, number, number] => at(x * 1.35, 0.55 + (y - 0.55) * 1.22, -0.11);
+    facet(out, at(p[0], p[1], 0.03), at(q[0], q[1], 0.03), wide(q), wood, wood, BARK.oak.hi, back, 0);
+    facet(out, at(p[0], p[1], 0.03), wide(q), wide(p), wood, BARK.oak.hi, BARK.oak.hi, back, 0);
   });
 }
 function toadstool(out: Soup, x: number, z: number, r: number): void {
@@ -220,16 +221,16 @@ const WILLOW_CROWN: readonly Dome[] = [[0, 1.75, 0, 0.94, 0.62, 8, 1, 0], [-0.12
 const WILLOW_RIM = 1.62;
 function willow(s: number, full: boolean): Built {
   const out = soup();
-  trunk(out, 0, 0, 0, { line: [[0, 0, 0, thick(0.25, s)], [0.1 * s, 0.4 * s, 0.02 * s, thick(0.18, s)], [-0.06 * s, 0.95 * s, 0, thick(0.15, s)], [0.02 * s, 1.7 * s, 0, thick(0.13, s)]], n: 6, roots: 0.8 }, BARK.oak);
+  trunk(out, 0, 0, 0, { line: [[0, 0, 0, thick(0.25, s)], [0.1 * s, 0.4 * s, 0.02 * s, thick(0.18, s)], [-0.06 * s, 0.95 * s, 0, thick(0.15, s)], [0.02 * s, 2.0 * s, 0, thick(0.1, s)]], n: 6, roots: 0.8 }, BARK.oak);
   crown(out, full ? WILLOW_CROWN : [WILLOW_CROWN[0]!], s, LEAF.willow, 31);
   const [outer, inner] = full ? [13, 8] : [9, 0];
   for (let i = 0; i < outer; i++) {
     const a = (i / outer) * Math.PI * 2 + 0.1;
-    strand(out, Math.cos(a) * 0.72 * s, WILLOW_RIM * s + 0.12 * s * dent(i, 4), Math.sin(a) * 0.72 * s, a, (0.98 + 0.34 * dent(i, 5)) * s, 0.36 * s, 0.3 * s, LEAF.willow);
+    strand(out, Math.cos(a) * 0.72 * s, (WILLOW_RIM + 0.2 + 0.08 * dent(i, 4)) * s, Math.sin(a) * 0.72 * s, a, (1.14 + 0.34 * dent(i, 5)) * s, 0.36 * s, 0.3 * s, LEAF.willow);
   }
   for (let i = 0; i < inner; i++) {
     const a = (i / inner) * Math.PI * 2 + 0.35;
-    strand(out, Math.cos(a) * 0.42 * s, WILLOW_RIM * s, Math.sin(a) * 0.42 * s, a, (0.8 + 0.25 * dent(i, 6)) * s, 0.34 * s, 0.24 * s, { ...LEAF.willow, hi: LEAF.willow.mid, mid: mixTone('forest', 'green', 0.75) });
+    strand(out, Math.cos(a) * 0.42 * s, (WILLOW_RIM + 0.36) * s, Math.sin(a) * 0.42 * s, a, (1.12 + 0.25 * dent(i, 6)) * s, 0.34 * s, 0.24 * s, { ...LEAF.willow, hi: LEAF.willow.mid, mid: mixTone('forest', 'green', 0.75) });
   }
   // The strands hang from the rim: their sway grows toward the tip (a tip moves most), the dome sways by height as every crown does.
   const swayAt = (x: number, y: number, z: number, top: number): number => {
@@ -258,7 +259,7 @@ function sapling(kind: TreeArtKind): Built {
     leafDome(out, -0.15, 0.44, 0.08, { rx: 0.17, ry: 0.13, n: 5, seed: 6, yaw: 1 }, leaf);
     leafDome(out, 0.16, 0.5, -0.06, { rx: 0.16, ry: 0.12, n: 5, seed: 7 }, leaf);
     trunk(out, 0, 0, 0, { line: [[0.02, 0.3, 0, 0.03], [-0.15, 0.46, 0.08, 0.02]], n: 3 }, KIND_BARK[kind]);
-    if (kind === 'fruit') bloom(out, 0.12, 0.84, 0.1, 0.1, [0.4, 1, 0.4], mixTone('rose', 'white', 0.45), mixTone('rose', 'orchid', 0.3), mixTone('gold', 'butter', 0.4));
+    if (kind === 'fruit') bloom(out, 0.09, 0.8, 0.07, 0.085, [0.4, 1, 0.4], mixTone('rose', 'white', 0.45), mixTone('rose', 'orchid', 0.3), mixTone('gold', 'butter', 0.4));
   }
   return { soup: out, swayFrom: 0.2 };
 }

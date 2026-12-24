@@ -295,7 +295,7 @@ function twoSided(out: Soup, dir: V, nrm: V, one = false): (p: V, q: V, r: V, cp
   };
   return (p, q, r, cp, cq, cr) => {
     skin([[p, cp], [q, cq], [r, cr]], 0);
-    if (!one) skin([[p, cp], [r, cr], [q, cq]], 0.014);
+    if (!one) skin([[p, cp], [r, cr], [q, cq]], 0.002);
   };
 }
 

@@ -6,8 +6,7 @@ import {
   TREE_ART_KINDS, TREE_STAGES, TREE_TRI_BUDGET, treeArtKind, treeGeometry, treeLeafColors, treeLook, treeMaterial, treeMatrix, treeVariation,
 } from './trees.ts';
 
-/** Linear vertex colour -> palette name (exact match after the sRGB round trip), or null. */
-const byHex = new Map(PALETTE_NAMES.map((n) => [new THREE.Color(hex(n)).getHexString(), n]));
+const _byHex = new Map(PALETTE_NAMES.map((n) => [new THREE.Color(hex(n)).getHexString(), n]));
 
 describe('WG2 tree art (models/trees.ts)', () => {
   it('every kind and stage is one cheap, indexed geometry standing on its foot', () => {
