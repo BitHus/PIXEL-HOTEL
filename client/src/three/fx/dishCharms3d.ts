@@ -12,16 +12,16 @@ import { fishCharmParts } from './fishCharms3d.ts';
 
 const PI = Math.PI;
 const mats = new Map<string, THREE.Material>();
-const matOf = (c: string, flat = false): THREE.Material => {
-  const k = `${c}|${flat}`;
+const matOf = (c: string, flat = false, vertexColors = false): THREE.Material => {
+  const k = `${c}|${flat}|${vertexColors}`;
   let m = mats.get(k);
-  if (!m) mats.set(k, (m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, metalness: 0, flatShading: flat })));
+  if (!m) mats.set(k, (m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, metalness: 0, flatShading: flat, vertexColors })));
   return m;
 };
 export function meshes(parts: readonly Part[]): THREE.Group {
   const g = new THREE.Group();
   for (const p of parts) {
-    const m = new THREE.Mesh(p.geo, matOf(p.c, p.flat ?? false));
+    const m = new THREE.Mesh(p.geo, matOf(p.c, p.flat ?? false, p.geo.hasAttribute('color')));
     if (p.p) m.position.set(...p.p);
     if (p.r) m.rotation.set(...p.r);
     if (p.s) m.scale.set(...p.s);
@@ -135,7 +135,7 @@ function crop(id: string, size: number, p: V3, lean = 0, turn = 0): THREE.Object
 }
 /** The bag fish (charm parts), in the camera plane, across a plate. */
 function fish(id: string, size: number, p: V3, roll: number): THREE.Object3D {
-  const { parts } = fishCharmParts(id);
+  const { parts } = fishCharmParts(id, undefined, true);
   const inner = meshes(parts);
   const box = new THREE.Box3().setFromObject(inner);
   const s = size / Math.max(box.max.x - box.min.x, box.max.y - box.min.y);

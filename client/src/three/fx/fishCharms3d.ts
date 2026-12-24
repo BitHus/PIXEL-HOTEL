@@ -1,197 +1,74 @@
-// FISH ICONS R1 (owner 4 Dec: "the fish are still in a different style"): the 12 catch fish (+ the 10 WA4 place / weather / night fish) as BAKED charms in the icon family
-// (fx/iconBake.ts, e2e/tools/icon-bake.mjs --set=fish), the same parts as the 3D catch show (game/catchShow3d.ts, SAME-MODEL RULE).
-// Family rules (docs/RESEARCH-PIXELLAB-PLAYBOOK.md): one object, 3 tones of ONE ramp (d back + fins, m body, l belly) + ONE accent,
-// light top-left, no outline, chunky rounded parts (nothing under 2 px at 32 px). Pose 'face': the fish lies in the picture plane,
-// head to the LEFT, nose lifted (roll) so a long fish uses the square. Each species differs by SILHOUETTE first (deep carp, spiky
-// perch, long pike snout, whiskered catfish, plated sturgeon, the eel's S, the barbel's crown), colour second.
-import * as THREE from 'three';
-import { C, co, cy, ext, line, sp, type Part, type Ramp, type Shape } from './charmGeo.ts';
+// FISH ICONS R1 + FISH BODIES (24 Dec, owner's sheet fish-bodies.png): every catch fish = one of the SIX BODY TYPES of fx/fishBodies3d.ts
+// (pike, bream, catfish, perch, eel, puffer) with its own colours, fins, marks and extras. One model everywhere (SAME-MODEL RULE): the baked
+// bag icon (fx/iconBake.ts, e2e/tools/icon-bake.mjs --set=fish), the catch show, the aquarium, the plaque and the dishes.
+// Common = one calm pattern and small fins. Rare = a strong pattern, two-tone fins, bigger. Ultra rare = long veils or armour and a bright
+// second colour. Legendary = a sign of its own (the Old King's crown, the northlight's banded sail).
+// Pose 'face': the fish lies in the picture plane, head to the LEFT, nose lifted (roll) so a long fish uses the square.
+import { C, type Part, type Ramp, type Shape } from './charmGeo.ts';
+import { fishBodyGeometry, type FishBody, type FishSpec } from './fishBodies3d.ts';
+import type { ShadowLook } from '../game/fishShape.ts';
 
-type Dorsal = 'spiky' | 'round' | 'low' | 'back' | 'plates' | 'tiny';
-type Tail = 'fork' | 'fan' | 'round' | 'shark';
-export interface Look {
-  /** Body length / height (x / y scale of a 0.6 ball). */
-  readonly len: number;
-  readonly h: number;
-  readonly dorsal: Dorsal;
-  readonly tail: Tail;
-  readonly snout?: 'pointed' | 'flat';
-  /** Whisker pairs (catfish, loach, barbel). */
-  readonly whiskers?: number;
-  readonly marks?: 'stripes' | 'spots' | 'line' | 'band' | 'moss';
-  readonly crown?: boolean;
-  /** Whiskers in the light tone (a dark-bodied fish would hide dark ones). */
-  readonly lightWhiskers?: boolean;
-}
-
-const BODY_Z = 0.42; // body thickness scale (x 0.6)
-const R0 = 0.6;
-
-/** z of the body surface at (x, y) (the front side), for marks that sit on the skin. */
-function skinZ(o: Look, x: number, y: number): number {
-  const a = R0 * o.len;
-  const b = R0 * o.h;
-  const q = 1 - (x / a) ** 2 - (y / b) ** 2;
-  return q > 0 ? R0 * BODY_Z * Math.sqrt(q) : 0;
-}
-
-/** A band that hugs the body at x (a thin slice of a slightly bigger copy of the body). */
-function bandAt(o: Look, x: number, w: number, c: string): Part {
-  const f = Math.sqrt(Math.max(0.05, 1 - (x / (R0 * o.len)) ** 2));
-  return { geo: sp(R0), c, p: [x, 0.02, 0], s: [w, o.h * f * 0.97, BODY_Z * f + 0.03] };
-}
-
-function fishParts(o: Look, k: Ramp): Part[] {
-  const fin = k.a && (o.marks === undefined || o.marks === 'stripes') ? k.a : k.d;
-  const a = R0 * o.len;
-  const b = R0 * o.h;
-  const out: Part[] = [];
-  // body: mid tone; belly: light, low and forward; back: a dark ridge so the fish reads dark-backed, light-bellied
-  out.push({ geo: sp(R0), c: k.m, s: [o.len, o.h, BODY_Z] });
-  out.push({ geo: sp(R0), c: k.l, p: [-0.06 * o.len, -0.28 * b, 0.03], s: [o.len * 0.86, o.h * 0.6, BODY_Z * 0.9] });
-  out.push({ geo: sp(R0), c: k.d, p: [0.04 * o.len, 0.42 * b, -0.02], s: [o.len * 0.8, o.h * 0.42, BODY_Z * 0.8] });
-  // snout
-  if (o.snout === 'pointed') out.push({ geo: co(0.2 * o.h + 0.06, 0.55, 16), c: k.m, p: [-a - 0.12, -0.02, 0], r: [0, 0, Math.PI / 2], s: [1, 1, 0.55] });
-  if (o.snout === 'flat') out.push({ geo: sp(R0), c: k.m, p: [-a * 0.72, -0.06, 0], s: [o.len * 0.42, o.h * 0.62, BODY_Z * 1.12] });
-  // tail
-  const tx = a - 0.12;
-  const tail: Record<Tail, [number, number][]> = {
-    fork: [[0, 0.08], [0.5, 0.5], [0.36, 0], [0.5, -0.5], [0, -0.08]],
-    fan: [[0, 0.1], [0.42, 0.55], [0.6, 0.3], [0.6, -0.3], [0.42, -0.55], [0, -0.1]],
-    round: [[0, 0.1], [0.3, 0.36], [0.5, 0.2], [0.5, -0.2], [0.3, -0.36], [0, -0.1]],
-    shark: [[0, 0.1], [0.62, 0.62], [0.42, 0.02], [0.36, -0.3], [0, -0.08]],
-  };
-  out.push({ geo: ext(tail[o.tail], 0.1, 0.04), c: fin, p: [tx, 0, 0] });
-  // dorsal fin
-  const top = b * 0.86;
-  if (o.dorsal === 'spiky') out.push({ geo: ext([[-0.42, 0], [-0.34, 0.34], [-0.2, 0.12], [-0.08, 0.38], [0.06, 0.12], [0.18, 0.32], [0.34, 0]], 0.08, 0.03), c: fin, p: [-0.05, top - 0.04, 0] });
-  if (o.dorsal === 'round') out.push({ geo: ext([[-0.4, 0], [-0.22, 0.3], [0.16, 0.3], [0.42, 0]], 0.08, 0.04), c: fin, p: [0, top - 0.04, 0] });
-  if (o.dorsal === 'low') out.push({ geo: ext([[-0.3, 0], [-0.1, 0.18], [0.3, 0.12], [0.4, 0]], 0.08, 0.04), c: fin, p: [0.05, top - 0.04, 0] });
-  if (o.dorsal === 'tiny') out.push({ geo: ext([[-0.16, 0], [0.02, 0.26], [0.18, 0]], 0.08, 0.04), c: fin, p: [0, top - 0.04, 0] });
-  if (o.dorsal === 'back') out.push({ geo: ext([[-0.18, 0], [0.04, 0.3], [0.26, 0]], 0.08, 0.04), c: fin, p: [a * 0.52, top * 0.6, 0] });
-  if (o.dorsal === 'plates') {
-    for (let i = 0; i < 5; i++) {
-      const x = -a * 0.5 + (i * a) / 4;
-      const y = b * Math.sqrt(Math.max(0, 1 - (x / a) ** 2));
-      out.push({ geo: co(0.1, 0.2, 4), c: k.a ?? k.l, p: [x, y + 0.02, 0], s: [1, 1, 0.8] });
-      out.push({ geo: sp(0.07), c: k.a ?? k.l, p: [x, -0.02, skinZ(o, x, -0.02)], s: [1.2, 0.9, 0.6] });
-    }
-  }
-  // belly fin + the near pectoral fin (on the skin, angled back)
-  out.push({ geo: ext([[-0.16, 0], [0.18, 0.04], [0.1, -0.22]], 0.06, 0.03), c: fin, p: [0.1 * a, -b * 0.88, 0] });
-  const px = -a * 0.3;
-  const py = -b * 0.25;
-  if (fin === k.a) out.push({ geo: ext([[0, 0.06], [0.3, -0.04], [0.06, -0.16]], 0.05, 0.03), c: fin, p: [px, py, skinZ(o, px, py) + 0.02], r: [0, 0, -0.2] });
-  // gill: a dark curved seam behind the head
-  const gx = -a * 0.48;
-  out.push({ geo: sp(R0), c: k.d, p: [gx, -0.02, 0], s: [0.05, o.h * 0.7 * Math.sqrt(1 - (gx / a) ** 2), BODY_Z * Math.sqrt(1 - (gx / a) ** 2) + 0.025] });
-  // marks
-  if (o.marks === 'stripes') for (const x of [-0.18, 0.06, 0.3].map((t) => t * o.len)) out.push(bandAt(o, x, 0.1, k.d));
-  if (o.marks === 'spots' || o.marks === 'moss') {
-    const pts: readonly [number, number][] = [[-0.1, 0.12], [0.12, 0.2], [0.3, 0.06], [0.02, -0.02], [0.22, -0.1]];
-    for (const [fx, fy] of pts) {
-      const x = fx * a * 1.6;
-      const y = fy * b * 1.6;
-      out.push({ geo: sp(o.marks === 'moss' ? 0.09 : 0.065), c: k.a ?? k.d, p: [x, y, skinZ(o, x, y)], s: [1.2, 1, 0.6] });
-    }
-  }
-  if (o.marks === 'line' || o.marks === 'band') {
-    const y = o.marks === 'line' ? 0.02 : 0.04;
-    const z = skinZ(o, 0, y);
-    out.push({ geo: sp(R0), c: o.marks === 'line' ? (k.a ?? k.d) : k.d, p: [0.05, y, 0], s: [o.len * 0.85, o.marks === 'line' ? 0.07 : 0.12, z / R0 + 0.03] });
-  }
-  // eye: a black bead with a white glint (upper-left: the key light)
-  const ex = -a * 0.68 - (o.snout === 'flat' ? 0.04 : 0);
-  const ey = b * 0.2;
-  const ez = Math.max(skinZ(o, ex, ey), o.snout === 'flat' ? 0.14 : 0) + 0.01;
-  out.push({ geo: sp(0.1), c: C.black, p: [ex, ey, ez], s: [1, 1, 0.6] });
-  out.push({ geo: sp(0.04), c: C.white, p: [ex - 0.03, ey + 0.03, ez + 0.05] });
-  // whiskers: thick (2 px) dark barbels drooping from the mouth
-  for (let i = 0; i < (o.whiskers ?? 0); i++) {
-    const mx = -a - (o.snout === 'flat' ? 0.02 : -0.04);
-    const len = 0.42 - i * 0.12;
-    out.push(...line(mx + 0.1 + i * 0.12, -0.1 - i * 0.04, mx + 0.22 + i * 0.12, -0.2 - len * 0.95, 0.05, o.lightWhiskers ? k.l : k.d, 0.24));
-  }
-  // the Old King's crown: a gold band with three points and a jewel (accent)
-  if (o.crown) {
-    const cx = -a * 0.42;
-    const cy0 = b * 0.98;
-    out.push({ geo: cy(0.22, 0.2, 0.14, 16), c: C.butter, p: [cx, cy0, 0], s: [1, 1, 0.7] });
-    for (const dx of [-0.15, 0, 0.15]) out.push({ geo: co(0.08, 0.2, 4), c: C.butter, p: [cx + dx, cy0 + 0.16, 0], s: [1, 1, 0.7] });
-    out.push({ geo: sp(0.06), c: k.a ?? C.red, p: [cx, cy0, 0.17] });
-  }
-  return out;
-}
-
-/** The eel: an S-curved tube (thick, then tapering), a fin ridge along the back, one moon mark (accent), a small round tail. */
-function eelParts(k: Ramp): Part[] {
-  const pts = [[-1.0, 0.32], [-0.62, 0.42], [-0.25, 0.12], [0.12, -0.24], [0.5, -0.3], [0.86, -0.06]].map(([x, y]) => new THREE.Vector3(x, y, 0));
-  const curve = new THREE.CatmullRomCurve3(pts);
-  const head = curve.getPoint(0);
-  const out: Part[] = [];
-  const seg = (u0: number, u1: number, r: number, c: string, dy = 0, dz = 0): void => {
-    const sub = new THREE.CatmullRomCurve3(Array.from({ length: 7 }, (_, i) => curve.getPoint(u0 + ((u1 - u0) * i) / 6).add(new THREE.Vector3(0, dy, dz))));
-    out.push({ geo: new THREE.TubeGeometry(sub, 24, r, 12, false), c });
-    out.push({ geo: sp(r), c, p: [sub.getPoint(1).x, sub.getPoint(1).y, sub.getPoint(1).z] });
-  };
-  seg(0.0, 0.62, 0.27, k.m);
-  seg(0.58, 1.0, 0.19, k.m);
-  seg(0.04, 0.8, 0.14, k.l, -0.13, 0.13); // belly
-  seg(0.12, 0.98, 0.09, k.d, 0.22, -0.05); // back fin ridge
-  out.push({ geo: sp(0.32), c: k.m, p: [head.x - 0.02, head.y, 0], s: [1.25, 0.9, 0.85] });
-  out.push({ geo: sp(0.12), c: k.l, p: [head.x - 0.1, head.y - 0.1, 0.1], s: [1.4, 0.7, 0.8] });
-  const tail = curve.getPoint(1);
-  out.push({ geo: ext([[0, 0.12], [0.3, 0.26], [0.36, 0], [0.3, -0.26], [0, -0.12]], 0.08, 0.04), c: k.d, p: [tail.x, tail.y, 0], r: [0, 0, 0.5] });
-  // the moon mark (accent crescent) and the eye
-  out.push({ geo: sp(0.11), c: k.a ?? k.l, p: [-0.3, 0.2, 0.22], s: [1, 1, 0.4] });
-  out.push({ geo: sp(0.1), c: k.m, p: [-0.26, 0.24, 0.24], s: [0.9, 0.9, 0.4] });
-  out.push({ geo: sp(0.1), c: C.black, p: [head.x - 0.14, head.y + 0.08, 0.22], s: [1, 1, 0.6] });
-  out.push({ geo: sp(0.035), c: C.white, p: [head.x - 0.17, head.y + 0.11, 0.28] });
-  return out;
-}
-
-/** id -> silhouette. */
-const LOOKS: Readonly<Record<string, Look>> = {
-  mudfin: { len: 1.15, h: 0.9, dorsal: 'round', tail: 'round', marks: 'spots' },
-  reed_minnow: { len: 1.25, h: 0.62, dorsal: 'tiny', tail: 'fork', marks: 'band' },
-  pebble_perch: { len: 1.2, h: 0.86, dorsal: 'spiky', tail: 'fork', marks: 'stripes' },
-  silver_dace: { len: 1.3, h: 0.68, dorsal: 'tiny', tail: 'fork', marks: 'line' },
-  pond_loach: { len: 1.5, h: 0.56, dorsal: 'back', tail: 'round', whiskers: 2, marks: 'spots' },
-  lantern_carp: { len: 1.25, h: 0.98, dorsal: 'round', tail: 'fan' },
-  stripe_pike: { len: 1.55, h: 0.6, dorsal: 'back', tail: 'fork', snout: 'pointed', marks: 'stripes' },
-  moss_catfish: { len: 1.4, h: 0.72, dorsal: 'low', tail: 'round', snout: 'flat', whiskers: 2, marks: 'moss', lightWhiskers: true },
-  copper_trout: { len: 1.4, h: 0.74, dorsal: 'low', tail: 'fork', marks: 'spots' },
-  glass_sturgeon: { len: 1.6, h: 0.58, dorsal: 'plates', tail: 'shark', snout: 'pointed', whiskers: 1 },
-  old_king_barbel: { len: 1.55, h: 0.74, dorsal: 'round', tail: 'fork', whiskers: 2, crown: true },
-  // WA4 place / weather / night fish (fish.json `only`): own silhouettes in the same family
-  dune_goby: { len: 1.2, h: 0.72, dorsal: 'round', tail: 'round', snout: 'flat', marks: 'spots' },
-  sandglass_carp: { len: 1.2, h: 1.0, dorsal: 'round', tail: 'fan', marks: 'band' },
-  bark_chub: { len: 1.2, h: 0.82, dorsal: 'low', tail: 'fork', marks: 'stripes' },
-  fernback_trout: { len: 1.45, h: 0.7, dorsal: 'spiky', tail: 'fork', marks: 'moss' },
-  grotto_blindfish: { len: 1.35, h: 0.6, dorsal: 'tiny', tail: 'round', snout: 'flat' },
-  flint_bass: { len: 1.3, h: 0.9, dorsal: 'spiky', tail: 'fan', marks: 'line' },
-  icebell_minnow: { len: 1.2, h: 0.6, dorsal: 'tiny', tail: 'fork', marks: 'line' },
-  frostfin_char: { len: 1.45, h: 0.72, dorsal: 'low', tail: 'fork', marks: 'spots' },
-  drizzle_darter: { len: 1.4, h: 0.56, dorsal: 'back', tail: 'fork', snout: 'pointed', marks: 'band' },
-  glowgill: { len: 1.2, h: 0.88, dorsal: 'round', tail: 'fan', marks: 'spots' },
-  // MI-12 NEW WATERS (fish.json `only`): the midday, dusk and dawn fish and a prize per water, own silhouettes in the same family
-  sunspot_bream: { len: 1.15, h: 1.0, dorsal: 'round', tail: 'fork', marks: 'spots' },
-  ember_shiner: { len: 1.25, h: 0.58, dorsal: 'tiny', tail: 'fork', marks: 'line' },
-  mistveil_roach: { len: 1.3, h: 0.8, dorsal: 'low', tail: 'fork', marks: 'band' },
-  clover_tench: { len: 1.3, h: 0.82, dorsal: 'round', tail: 'round', whiskers: 1, marks: 'moss' },
-  stormwhisker: { len: 1.5, h: 0.7, dorsal: 'low', tail: 'round', snout: 'flat', whiskers: 3, marks: 'stripes', lightWhiskers: true },
-  lodestone_gar: { len: 1.65, h: 0.5, dorsal: 'back', tail: 'round', snout: 'pointed', marks: 'band' },
-  mirage_koi: { len: 1.3, h: 0.86, dorsal: 'low', tail: 'fan', whiskers: 1, marks: 'spots' },
-  northlight_char: { len: 1.5, h: 0.74, dorsal: 'plates', tail: 'fork', marks: 'line' },
+type Build = Omit<FishSpec, 'd' | 'm' | 'l' | 'a'>;
+/** id -> body type and what is its own. */
+const BUILDS: Readonly<Record<string, Build>> = {
+  // pike: the long hunters, and with a blunt nose the trout, char and minnow
+  stripe_pike: { body: 'pike', marks: 'stripes', fin: C.orange, fins: 1.15 },
+  lodestone_gar: { body: 'pike', deep: 0.9, long: 2.5, marks: 'bolts', dorsal: 'plates', tail: 'round', fins: 1.3, fin: C.steel, eye: C.cyan },
+  glass_sturgeon: { body: 'pike', deep: 1.12, long: 2.5, dorsal: 'plates', tail: 'shark', whiskers: 1, marks: 'line', fins: 1.35, fin: C.steel, eye: C.navy },
+  drizzle_darter: { body: 'pike', deep: 0.85, marks: 'line' },
+  copper_trout: { body: 'pike', blunt: true, deep: 1.15, marks: 'spots', fin: C.amber, fins: 1.15, dorsal: 'low' },
+  frostfin_char: { body: 'pike', blunt: true, deep: 1.12, marks: 'spots', fins: 1.45, dorsal: 'sail', fin: C.cyan, eye: C.cyan },
+  reed_minnow: { body: 'pike', blunt: true, deep: 0.85, long: 1.9, marks: 'band' },
+  // bream: deep and flat
+  lantern_carp: { body: 'bream', marks: 'scales', tail: 'veil', fins: 1.25 },
+  sandglass_carp: { body: 'bream', marks: 'hourglass', tail: 'fan', fins: 1.15, fin: C.butter },
+  sunspot_bream: { body: 'bream', marks: 'spots', deep: 1.04 },
+  mistveil_roach: { body: 'bream', deep: 0.8, marks: 'scales', tail: 'veil', fins: 1.3, dorsal: 'sail' },
+  mirage_koi: { body: 'bream', deep: 0.78, long: 2, marks: 'patches', tail: 'veil', dorsal: 'sail', fins: 1.5, whiskers: 1 },
+  silver_dace: { body: 'bream', deep: 0.64, long: 1.95, marks: 'line' },
+  mudfin: { body: 'bream', deep: 0.86, long: 1.75, tail: 'round', marks: 'spots' },
+  // catfish: the wide flat heads
+  moss_catfish: { body: 'catfish', whiskers: 3, marks: 'moss', fins: 1.1, eye: C.butter },
+  stormwhisker: { body: 'catfish', whiskers: 3, marks: 'bolts', dorsal: 'flames', fins: 1.3, tail: 'shark', eye: C.butter },
+  old_king_barbel: { body: 'catfish', deep: 1.12, long: 2.25, whiskers: 2, crown: true, marks: 'scales', tail: 'veil', fins: 1.35, eye: C.white },
+  clover_tench: { body: 'catfish', deep: 1.12, long: 1.95, whiskers: 1, dorsal: 'round', marks: 'moss', tail: 'fan', fins: 1.1 },
+  // perch: the spiny ones
+  pebble_perch: { body: 'perch', marks: 'stripes' },
+  flint_bass: { body: 'perch', deep: 1.06, marks: 'stripes', tail: 'fan', fins: 1.2, fin: C.steel },
+  bark_chub: { body: 'perch', deep: 0.86, dorsal: 'low', marks: 'scales' },
+  fernback_trout: { body: 'perch', deep: 0.8, long: 2.1, dorsal: 'flames', marks: 'scales', fins: 1.2 },
+  ember_shiner: { body: 'perch', deep: 0.64, dorsal: 'flames', marks: 'line' },
+  icebell_minnow: { body: 'perch', deep: 0.62, long: 1.8, dorsal: 'round', marks: 'band', eye: C.white },
+  northlight_char: { body: 'perch', deep: 0.86, long: 2.25, dorsal: 'sail', tail: 'veil', marks: 'aurora', fins: 1.5, eye: C.butter },
+  // eel
+  moonscale_eel: { body: 'eel', marks: 'spots', deep: 1.12, fins: 1.35, fin: C.cyan, eye: C.butter },
+  pond_loach: { body: 'eel', deep: 1.25, long: 2.5, marks: 'band', whiskers: 1 },
+  grotto_blindfish: { body: 'eel', deep: 1.4, long: 2.3, blind: true, whiskers: 1 },
+  // puffer
+  glowgill: { body: 'puffer', marks: 'glow', fins: 1.15 },
+  dune_goby: { body: 'puffer', deep: 0.86, long: 1.65, fins: 0.8, fin: C.oak },
 };
+const FALLBACK: Build = BUILDS.mudfin!;
 
-/** The silhouette numbers of a fish (game/fishShape.ts draws its shadow in the water from them); undefined = the eel, which has its own shape. */
-export const fishLookOf = (id: string): Look | undefined => LOOKS[id];
+/** The body type of a fish (undefined = not a fish). */
+export const fishBodyOf = (id: string): FishBody | undefined => BUILDS[id]?.body;
+
+const SHADOW: Readonly<Record<Exclude<FishBody, 'eel'>, { h: number; snout?: 'pointed' | 'flat' }>> = {
+  pike: { h: 0.6, snout: 'pointed' }, bream: { h: 0.98 }, catfish: { h: 0.78, snout: 'flat' }, perch: { h: 0.86 }, puffer: { h: 1.25 },
+};
+/** The numbers of a fish's shadow in the water (game/fishShape.ts), from the same build; undefined = an eel, which has its own S. */
+export function fishLookOf(id: string): ShadowLook | undefined {
+  const b = BUILDS[id] ?? FALLBACK;
+  if (b.body === 'eel') return undefined;
+  const s = SHADOW[b.body];
+  const tail = b.tail === 'veil' ? 'fan' : (b.tail ?? (b.body === 'catfish' ? 'round' : b.body === 'puffer' ? 'fan' : 'fork'));
+  return { len: 1.25, h: s.h * (b.deep ?? 1), tail, ...(s.snout && !b.blunt ? { snout: s.snout } : {}), ...(b.whiskers ? { whiskers: b.whiskers } : {}) };
+}
 
 /** Fish id -> its ramp (d back and fins, m body, l belly, a ONE accent). Colours follow fish.json icon.colors. */
 export const FISH_CHARMS: Readonly<Record<string, Ramp>> = {
-  mudfin: { d: C.walnut, m: C.oak, l: C.sand },
-  reed_minnow: { d: C.forest, m: C.lime, l: C.cream },
+  mudfin: { d: C.walnut, m: C.oak, l: C.sand, a: C.clay },
+  reed_minnow: { d: C.forest, m: C.lime, l: C.cream, a: C.green },
   pebble_perch: { d: C.slate, m: C.steel, l: C.silver, a: C.orange },
   silver_dace: { d: C.steel, m: C.silver, l: C.white, a: C.sky },
   pond_loach: { d: C.walnut, m: C.tan, l: C.peach, a: C.oak },
@@ -200,13 +77,13 @@ export const FISH_CHARMS: Readonly<Record<string, Ramp>> = {
   moss_catfish: { d: C.pine, m: C.forest, l: C.green, a: C.lime },
   copper_trout: { d: C.rust, m: C.clay, l: C.sand, a: C.wine },
   moonscale_eel: { d: C.navy, m: C.sky, l: C.cyan, a: C.white },
-  glass_sturgeon: { d: C.sky, m: C.cyan, l: C.white, a: C.silver },
+  glass_sturgeon: { d: C.sky, m: C.cyan, l: C.silver, a: C.silver },
   old_king_barbel: { d: C.rust, m: C.amber, l: C.butter, a: C.red },
   dune_goby: { d: C.oak, m: C.sand, l: C.cream, a: C.tan },
   sandglass_carp: { d: C.oak, m: C.amber, l: C.sand, a: C.butter },
   bark_chub: { d: C.walnut, m: C.oak, l: C.tan, a: C.green },
   fernback_trout: { d: C.forest, m: C.green, l: C.lime, a: C.butter },
-  grotto_blindfish: { d: C.steel, m: C.silver, l: C.white, a: C.rose },
+  grotto_blindfish: { d: C.slate, m: C.silver, l: C.peach, a: C.rose },
   flint_bass: { d: C.dusk, m: C.slate, l: C.steel, a: C.silver },
   icebell_minnow: { d: C.sky, m: C.cyan, l: C.white, a: C.navy },
   frostfin_char: { d: C.navy, m: C.sky, l: C.silver, a: C.white },
@@ -223,18 +100,22 @@ export const FISH_CHARMS: Readonly<Record<string, Ramp>> = {
   northlight_char: { d: C.navy, m: C.cyan, l: C.white, a: C.lime },
 };
 
+
 /** Roll of the picture (radians, negative = nose up-left), so a long fish fills the square like the other icons. */
-const ROLL = -0.42;
+const ROLL: Readonly<Record<FishBody, number>> = { pike: -0.6, bream: -0.3, catfish: -0.36, perch: -0.4, eel: -0.25, puffer: -0.12 };
 
 export const fishShapeId = (id: string): string => `fi_${id}`;
 
-export const FISH_SHAPES: Record<string, Shape> = Object.fromEntries([
-  ...Object.entries(LOOKS).map(([id, o]) => [fishShapeId(id), { pose: 'face', roll: ROLL, parts: (k: Ramp) => fishParts(o, k) } satisfies Shape]),
-  [fishShapeId('moonscale_eel'), { pose: 'face', roll: -0.1, parts: eelParts } satisfies Shape],
-]);
+/** One part: the whole fish with its colours in the corners (`geo` has a colour attribute, so its base colour is white). */
+const parts = (b: Build, k: Ramp, bold = false): Part[] => [{ geo: fishBodyGeometry({ ...b, bold, d: k.d, m: k.m, l: k.l, a: k.a ?? k.l }), c: C.white }];
 
-/** Parts of a fish for the 3D world (catch show): the bag icon's parts; unknown ids get the mudfin silhouette in their own ramp. */
-export function fishCharmParts(id: string, fallback?: Ramp): { parts: Part[]; roll: number } {
-  const shape = FISH_SHAPES[fishShapeId(id)] ?? FISH_SHAPES[fishShapeId('mudfin')]!;
-  return { parts: shape.parts(FISH_CHARMS[id] ?? fallback ?? FISH_CHARMS.mudfin!), roll: shape.roll ?? 0 };
+export const FISH_SHAPES: Record<string, Shape> = Object.fromEntries(
+  Object.entries(BUILDS).map(([id, b]) => [fishShapeId(id), { pose: 'face', roll: ROLL[b.body], parts: (k: Ramp) => parts(b, k, true) } satisfies Shape]),
+);
+
+/** Parts of a fish for the 3D world (catch show, aquarium, plaque); unknown ids get the mudfin body in their own ramp. `bold` = the
+ *  picture version (bag icon, dishes): the same fish with a big eye and larger marks. */
+export function fishCharmParts(id: string, fallback?: Ramp, bold = false): { parts: Part[]; roll: number } {
+  const b = BUILDS[id] ?? FALLBACK;
+  return { parts: parts(b, FISH_CHARMS[id] ?? fallback ?? FISH_CHARMS.mudfin!, bold), roll: ROLL[b.body] };
 }

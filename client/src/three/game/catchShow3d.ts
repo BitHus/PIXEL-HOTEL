@@ -60,7 +60,7 @@ export function buildFish3d(id: string, colors: readonly string[]): THREE.Group 
   const { parts, roll } = withCharmDetail(0.5, () => fishCharmParts(id, fallback));
   const inner = new THREE.Group();
   for (const p of parts) {
-    const m = new THREE.Mesh(p.geo, fishMat(p.c, p.flat ?? false));
+    const m = new THREE.Mesh(p.geo, fishMat(p.c, p.flat ?? false, p.geo.hasAttribute('color')));
     if (p.p) m.position.set(...p.p);
     if (p.r) m.rotation.set(...p.r);
     if (p.s) m.scale.set(...p.s);
@@ -72,11 +72,11 @@ export function buildFish3d(id: string, colors: readonly string[]): THREE.Group 
   return g;
 }
 const fishMats = new Map<string, THREE.Material>();
-function fishMat(c: string, flat: boolean): THREE.Material {
-  const k = `${c}|${flat}`;
+function fishMat(c: string, flat: boolean, vertexColors: boolean): THREE.Material {
+  const k = `${c}|${flat}|${vertexColors}`;
   let m = fishMats.get(k);
   if (!m) {
-    m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, metalness: 0, flatShading: flat });
+    m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, metalness: 0, flatShading: flat, vertexColors });
     fishMats.set(k, m);
   }
   return m;
