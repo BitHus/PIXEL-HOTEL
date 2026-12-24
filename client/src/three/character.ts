@@ -9,11 +9,7 @@ import { U } from './kit.ts';
 import { prefersReducedMotion } from './core/drawer3d.ts';
 import { figureOf } from './people/figure3d.ts';
 import { bodyMesh, loadBody, onBody } from './people/body3d.ts';
-<<<<<<< HEAD
-import { HELD_TIP, heldModel, isSword, ROD_FIST, ROD_JOINT, ROD_SEGS, STRIKE_TOOLS, TOOL_FIST, type ToolShapes } from './people/held3d.ts';
-=======
-import { HELD_TIP, heldModel, isSword, ROD_CRANK, ROD_CRANK_GRIP, ROD_JOINT, ROD_SEGS, STRIKE_TOOLS, type ToolShapes } from './people/held3d.ts';
->>>>>>> claude/fishing-24dec
+import { HELD_TIP, heldModel, isSword, ROD_CRANK, ROD_CRANK_GRIP, ROD_FIST, ROD_JOINT, ROD_SEGS, STRIKE_TOOLS, TOOL_FIST, type ToolShapes } from './people/held3d.ts';
 /** Scratch for Character.bendHeld. */
 const BEND_V = new THREE.Vector3();
 const BEND_AXIS = new THREE.Vector3();
