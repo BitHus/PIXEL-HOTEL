@@ -37,4 +37,22 @@ describe('bendable rod (FISHING FEEL 17 DEC)', () => {
     expect(merged.getObjectByName('rodJoint0')).toBeUndefined();
     expect(heldModel('mug', true).getObjectByName('rodJoint0')).toBeUndefined();
   });
+  it('every copy is one skin on its own joints: bending one leaves the other straight', () => {
+    const [a, b] = [heldModel('rod', true), heldModel('rod', true)];
+    const skin = (g: THREE.Object3D): THREE.SkinnedMesh => g.children.find((o): o is THREE.SkinnedMesh => o instanceof THREE.SkinnedMesh)!;
+    a.getObjectByName('rodJoint5')!.rotation.x += 0.6;
+    const end = (g: THREE.Object3D): THREE.Vector3 => {
+      g.updateMatrixWorld(true);
+      const m = skin(g);
+      m.skeleton.update();
+      const at = m.geometry.getAttribute('position');
+      let top = 0;
+      for (let i = 0; i < at.count; i++) if (at.getY(i) > at.getY(top)) top = i;
+      return m.getVertexPosition(top, new THREE.Vector3()).applyMatrix4(m.matrixWorld);
+    };
+    const tip = (g: THREE.Object3D): THREE.Vector3 => g.getObjectByName(HELD_TIP)!.getWorldPosition(new THREE.Vector3());
+    expect(end(a).distanceTo(end(b))).toBeGreaterThan(0.15);
+    expect(end(a).distanceTo(tip(a))).toBeLessThan(0.05); // the line leaves from the end of the wood
+    expect(end(b).distanceTo(tip(b))).toBeLessThan(0.05);
+  });
 });

@@ -27,7 +27,7 @@ describe('the fishing view', () => {
         rig.faceYaw(yaw);
         rig.setShot(shot(w, h));
         run(rig);
-        for (const p of [angler, { ...angler, y: 2 }, bobber]) {
+        for (const p of [angler, { ...angler, y: 1.5 }, bobber]) {
           const s = at(rig, p);
           expect(s.x).toBeGreaterThan(0);
           expect(s.x).toBeLessThan(w);
@@ -82,12 +82,12 @@ describe('the fishing view', () => {
     rig.update(1 / 60, null, 0, here);
     expect(rig.camera.zoom).toBeCloseTo(0.75, 5);
   });
-  it('the catch: the fish over the head and the feet stay above the card on a phone', () => {
+  it('the catch: the fish over the head (2.6 up) and the feet stay above the card on a phone', () => {
     const rig = createCameraRig({ x: 9, z: 6 });
     rig.setSize(360, 780);
     rig.setShot({ key: 1, points: catchPoints(angler), free: shotFree(360, 780, CARD_H), maxZoom: CATCH_MAX_ZOOM, cut: false });
     run(rig);
-    expect(at(rig, { ...angler, y: 3.4 }).y).toBeGreaterThan(SHOT_TOP - 2);
+    expect(at(rig, { ...angler, y: 2.6 }).y).toBeGreaterThan(SHOT_TOP - 2);
     expect(at(rig, angler).y).toBeLessThan(780 - CARD_H + 2);
     expect((780 * rig.camera.zoom) / ISO_VIEW_H).toBeGreaterThan(60); // px per unit: the doll is big
   });

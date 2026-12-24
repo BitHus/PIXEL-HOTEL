@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { cutForCatch, seePoints, seeStep, setLakeSee } from './lakeSee3d.ts';
+import { clearPosts, cutForCatch, seePoints, seeStep, setLakeSee, setPosts } from './lakeSee3d.ts';
 
 describe('F3 the window in the scenery', () => {
   it('opens and closes softly, at once with reduced motion', () => {
@@ -23,6 +23,25 @@ describe('F3 the window in the scenery', () => {
     setLakeSee({ a: new THREE.Vector3(0, 0, 0), b: null, walk: true }, 16, false);
     expect(seePoints()).toEqual([]);
     setLakeSee(null, 16, true);
+  });
+
+  it('a lamp post goes as a whole when it stands in front of the angler, not when it stands behind', () => {
+    const m = new THREE.MeshStandardMaterial();
+    const root = new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(), m));
+    cutForCatch(root);
+    const sh = { uniforms: {} as Record<string, { value: THREE.Vector3[] }>, vertexShader: '', fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+    ((root.children[0] as THREE.Mesh).material as THREE.Material).onBeforeCompile(sh as never, undefined as never);
+    const gone = (z: number): number => {
+      setPosts([{ x: 0.3, z }]);
+      setLakeSee({ a: new THREE.Vector3(0, 0, 0), b: null }, 16, true);
+      clearPosts(0, 16, true); // the camera stands on +z
+      return sh.uniforms.uSeePost!.value[0]!.y;
+    };
+    expect(gone(0.4)).toBe(1);
+    expect(gone(-0.8)).toBe(0);
+    setLakeSee(null, 16, true);
+    setPosts([]);
+    clearPosts(0, 16, true);
   });
 
   it('copies shared materials, keeps the animated ones, the skipped meshes and the see-through ones', () => {

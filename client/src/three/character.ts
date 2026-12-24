@@ -50,6 +50,15 @@ const LEG_JOINTS: ReadonlySet<JointName> = new Set(['thighL', 'shinL', 'thighR',
 const LAP_FLAT = 0.4;
 /** The skirt bone at rest over the hips (rig3d BONES, blocky/builder.ts). */
 const SKIRT_Y = 0.02;
+/** The longest dress: how far its hem hangs under the skirt bone and stands out from it (blocky/garments.ts skirt). */
+const HEM_DROP = 0.33;
+const HEM_OUT = 0.31;
+
+/** Out of the hand; the angler's rod has a skeleton of its own (held3d.ts ownRod). */
+function dropHeld(o: THREE.Object3D): void {
+  o.removeFromParent();
+  for (const m of o.children) if (m instanceof THREE.SkinnedMesh) m.skeleton.dispose();
+}
 
 let seeds = 1;
 
@@ -101,7 +110,7 @@ export class Character {
     const redraw = id !== null && (shapes[id] ?? id) !== (this.shapes[id] ?? id);
     this.shapes = shapes;
     if (!redraw) return;
-    this.heldObj?.removeFromParent();
+    if (this.heldObj) dropHeld(this.heldObj);
     this.heldObj = null;
     this.hold(id, this.heldBend);
   }
@@ -276,7 +285,7 @@ export class Character {
 
   /** Plays a gesture (null stops it); `ms` = how long, else until stopped. */
   gesture(g: Gesture | null, ms?: number): void {
-    if (this.heldObj) this.heldObj.visible = g !== 'holdup'; // F2: both hands hold the fish, the rod waits
+    if (this.heldObj) this.heldObj.visible = g !== 'holdup' && !(g === 'cheer' && this.heldBend); // F2: both hands hold the fish (or cheer over a find), the angler's rod waits
     this.gest = g;
     this.gestAt = this.now;
     this.gestUntil = g && ms !== undefined ? this.now + ms / 1000 : Infinity;
@@ -316,7 +325,7 @@ export class Character {
     id ??= this.bagTool;
     const bend = bendable && id === 'rod';
     if (id === this.heldId && bend === this.heldBend && this.heldObj) return;
-    if (this.heldObj) this.heldObj.removeFromParent();
+    if (this.heldObj) dropHeld(this.heldObj);
     this.heldObj = id ? heldModel(this.shapes[id] ?? id, bend) : null;
     this.heldId = id;
     this.heldBend = bend;
@@ -475,6 +484,12 @@ export class Character {
     // Tipped up in front it hinges at the front of the waist, so it stays under the belt.
     this.bone('skirt').position.y = SKIRT_Y - Math.max(0, Math.sin(-this.cur.rot.skirt.x)) * (BLOCKY.torsoD / 2) * (1 - this.cur.lap);
     this.bone('skirt').scale.set(1, 1 - (1 - LAP_FLAT) * this.cur.lap, 1 + 0.05 * this.cur.lap + this.cur.stretch);
+    // The angler's wide stance: the cloth is taken up where the hem would go through the floor.
+    if (this.gest !== null && ROD_GESTURES.has(this.gest) && this.state === 'idle') {
+      const skirt = this.bone('skirt');
+      const [tilt, room] = [Math.abs(this.cur.rot.skirt.x + this.cur.rot.hips.x), this.bone('hips').position.y + skirt.position.y - 0.015];
+      skirt.scale.y *= Math.min(1, Math.max(0.55, (room - HEM_OUT * skirt.scale.z * Math.sin(tilt)) / (HEM_DROP * Math.cos(tilt))));
+    }
     // Hip height: standing, seated on a seat, or lying on a bed (the middle of the body on `pos`).
     let hipY = (BLOCKY_CHARACTERS ? BLOCKY_HIP_Y : HIP_Y) + target.hip.y;
     let hipZ = target.hip.z;

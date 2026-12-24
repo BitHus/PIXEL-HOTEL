@@ -1,5 +1,5 @@
 // FISHING IN THE WORLD (24 Dec): plays real casts by the button's own word (Hold to reel / Let go!) and keeps frames of every pose.
-// node e2e/tools/fishworld-24dec.mjs <port> <outdir> [w] [h] [casts] [slow] [still] ; frames: <w>-c<cast>-<phase>-<ms>.jpg
+// node e2e/tools/fishworld-24dec.mjs <port> <outdir> [w] [h] [casts] [slow] [still] ; the view turns between casts (SPOT=0 = always the pier spot by the lamp)
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 
@@ -46,7 +46,7 @@ try {
       await wait(600);
       await page.keyboard.down('c'); await wait(900); await page.keyboard.up('c'); await wait(700);
     }
-    const [stand, tap] = CASTS[i % CASTS.length];
+    const [stand, tap] = CASTS[process.env.SPOT ? Number(process.env.SPOT) : i % CASTS.length];
     await page.evaluate(async ([x, y]) => { const { api, me } = window.__ph3d; const p = await api.walk({ x, y }); if (p) me.follow(p, null, false); }, stand);
     await page.waitForFunction(() => !window.__ph3d.me.c.walking, null, { timeout: 20000 });
     await wait(300);
