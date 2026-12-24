@@ -1,5 +1,5 @@
 // EVERY DISH AS ITSELF (24 Dec, sheet Bladen/gerechten.png): what lies in the pan while it cooks (drawn), and the finished dish: a real 64 px pixel
-// picture (assets/sprites/dishes, made by art-src/ui-icons/dishes-24dec/build.py) (pixelPic.ts). A dish is one row: kind of food, and two or three colours; a family dish (slot recipes) takes its colours from the crop or fish chosen.
+// picture (assets/sprites/dishes, put there by art-src/ui-icons/dishes-24dec/build.py; pixelPic.ts). A dish is one row: kind of food, and two or three colours; a family dish (slot recipes) takes its colours from the crop or fish chosen.
 // LOOK ONLY. The food is drawn round a point, on an ellipse `R` wide (the pan's or the vessel's mouth); 1 unit = the drawing's unit.
 import { getFoodType, slotOfDish, type Cook } from '@pixel-hotel/shared';
 import { itemColor } from '../core/itemColor.ts';

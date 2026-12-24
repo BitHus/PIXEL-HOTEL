@@ -9,11 +9,7 @@ await p.goto(`http://${process.env.HOST ?? '127.0.0.1'}:${port}/blank.html`);
 await p.evaluate(async () => {
   const { StoveDrawing } = await import('/src/three/drawn/stoveDraw.ts');
   const { panelView } = await import('/src/three/drawn/place.ts');
-  const { dishArt, DISHES, servedDish } = await import('/src/three/drawn/dishDraw.ts');
-  for (let i = 0; i < 2; i++) { // the pictures load once
-    for (const id of [...Object.keys(DISHES), 'root_pot_leek', 'root_roast_beet', 'fruit_glaze_pepper', 'fish_pie_mudfin']) servedDish(document.createElement('canvas').getContext('2d'), id, 0, 0, 64);
-    await new Promise((r) => setTimeout(r, 1500));
-  }
+  const { dishArt, DISHES } = await import('/src/three/drawn/dishDraw.ts');
   const v = panelView({ mid: 560, wide: 520, top: 262, foot: 620 }, 168, 116);
   document.body.innerHTML = '';
   document.body.style.cssText = 'margin:4px;display:flex;flex-wrap:wrap;gap:3px;align-content:flex-start;background:#444;font:10px sans-serif;color:#fff';
@@ -23,8 +19,11 @@ await p.evaluate(async () => {
     d.canvas.style.cssText = 'display:block;width:168px;height:116px';
     box.append(d.canvas, id);
     document.body.append(box);
-    d.draw({ dish: dishArt(id), mode: ready ? 'ready' : 'work', done: 0.4, turn: 0, green: [207, 288], tone: 'plain', cook: { skin: '#f0c8a0', shirt: '#b0474c' } }, v, 1000, true);
+    const draw = () => d.draw({ dish: dishArt(id), mode: ready ? 'ready' : 'work', done: 0.4, turn: 0, green: [207, 288], tone: 'plain', cook: { skin: '#f0c8a0', shirt: '#b0474c' } }, v, 1000, true);
+    draw();
+    setTimeout(draw, 2500); // the pictures load once
   }
 });
+await p.waitForTimeout(4000);
 await p.screenshot({ path: out, fullPage: true });
 await b.close();

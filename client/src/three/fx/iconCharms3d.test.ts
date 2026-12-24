@@ -6,7 +6,7 @@ import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import { PALETTE } from '@pixel-hotel/shared';
 import skills from '../../../../shared/data/skills.json';
-import { FOOD_TYPES } from '@pixel-hotel/shared';
+import { FOOD_TYPES, slotOfDish } from '@pixel-hotel/shared';
 import { dishArt, dishPicture } from '../drawn/dishDraw.ts';
 import { wholePixelSize } from '../../ui/sharpIcon.ts';
 import drinks from '../../../../shared/data/drinks.json';
@@ -117,10 +117,11 @@ describe('DRINK ICONS R9', () => {
 });
 
 describe('DISH PICTURES 24 DEC', () => {
-  it('every dish has a 64 px and a 32 px picture: hard pixels, Endesga 32, one piece, one dark rim, no two the same; the bake leaves them alone', () => {
+  it('every dish has a 64 px and a 32 px picture: hard pixels, Endesga 32, one piece, one dark rim; every fixed dish its own, a free-slot dish its base dish; the bake leaves them alone', () => {
     const outs = new Set(list.map((i) => i.out));
     for (const [dir, n] of [['dishes', 64], ['icons', 32]] as const) {
       const seen = new Set<string>();
+      const slots: [string, string][] = [];
       for (const { id } of FOOD_TYPES) {
         const f = `sprites/${dir}/${id}.png`;
         expect(outs.has(f), f).toBe(false);
@@ -135,9 +136,14 @@ describe('DISH PICTURES 24 DEC', () => {
         const met = new Set(todo);
         while (todo.length) for (const [x, y] of near(todo.pop()!)) if (at(x!, y!) && !met.has(y! * n + x!)) { met.add(y! * n + x!); todo.push(y! * n + x!); }
         expect(met.size, `${f} loose specks`).toBe(full.length);
-        seen.add(data.toString('base64'));
+        const slot = slotOfDish(id);
+        const key = data.toString('base64');
+        if (slot) slots.push([slot.template.id, key]);
+        else seen.add(key);
       }
-      expect(seen.size).toBe(FOOD_TYPES.length);
+      expect(seen.size).toBe(FOOD_TYPES.length - slots.length);
+      expect(new Set(slots.map((x) => x.join())).size).toBe(new Set(slots.map((x) => x[0])).size);
+      for (const [, key] of slots) expect(seen.has(key)).toBe(true);
     }
   });
   it('every dish has its own food in the pan and its large picture', () => {
