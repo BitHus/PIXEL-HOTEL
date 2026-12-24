@@ -24,18 +24,18 @@ export function ringTones(snow: boolean) {
 }
 export type RingTones = ReturnType<typeof ringTones>;
 
-/** One pine: a three-sided trunk and two skirts of drooping boughs (19 triangles); `y` lifts it onto a slope. Midwinter: a white top tier. */
+/** One pine: a three-sided trunk and two painted shelves (20 triangles); `y` lifts it onto a slope. Midwinter: a white top tier. */
 export function pine(b: RingBuilder, t: RingTones, rnd: () => number, x: number, z: number, s: number, y = 0): void {
   const k = s * (0.85 + rnd() * 0.4);
   const turn = rnd() * 6;
   const dark = rnd() > 0.5;
   // 24 DEC: the palette's 'pine' is a blue grey; the boughs have the wood's own greens.
   const [deep, light] = [LEAF.pine.mid, LEAF.pine.hi];
-  const [a, c] = dark ? [deep, light] : [light, deep];
+  const a = dark ? deep.clone().lerp(light, 0.5) : light;
   b.at(x, z);
   b.tube(0.12 * k, 0.17 * k, 0.8 * k, 3, 'walnut', x, y - 0.1, z, turn);
-  b.skirt(1.0 * k, 1.7 * k, 7, t.snow ? a.clone().lerp(pal('white'), 0.25) : a, x, y + 0.55 * k, z, turn);
-  b.skirt(0.68 * k, 1.75 * k, 6, t.snow ? 'white' : c, x, y + 1.45 * k, z, turn + 0.6);
+  b.shelf(1.0 * k, 1.7 * k, a, x, y + 0.5 * k, z, turn);
+  b.shelf(0.7 * k, 1.75 * k, t.snow ? pal('white') : light, x, y + 1.4 * k, z, turn + 0.6, t.snow);
 }
 
 /** A rock on the grass: one or two flat gems. */

@@ -31,3 +31,8 @@ export function panelView(v: Seen, w: number, h: number): Place {
   const k = Math.min(w / v.wide, h / (v.foot - v.top));
   return { x: 0, y: 0, w, h, k, ux: v.mid - w / k / 2, uy: v.foot - h / k, full: false };
 }
+/** The head of a panel, `w` x `h` px: the object fills the `left` px at the left, the wall runs on behind the choices at the right. */
+export function headView(v: Seen, w: number, h: number, left: number): Place {
+  const k = Math.min(left / v.wide, h / (v.foot - v.top));
+  return { x: 0, y: 0, w, h, k, ux: v.mid - left / k / 2, uy: v.foot - h / k, full: false };
+}

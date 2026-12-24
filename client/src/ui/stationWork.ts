@@ -1,35 +1,37 @@
-// THE STATIONS AS OBJECTS (24 Dec, sheets ui-screens and activity-ui): the stove, the brewing barrel and the forge each show themselves at the
-// top of their panel, and while they work the panel IS the station, drawn close by (stationPicture.ts). Look only (styles: activityUi.css); the panels keep their own buttons, texts and rules.
+// THE STATIONS AS OBJECTS (24 Dec, sheets ui-screens, activity-ui and v3-kok): the stove, the brewing corner and the forge stand drawn at the top
+// of their panel in every state: waiting (stationHead, the first choices on a board beside it) and at work or ready (stationWork). Look only
+// (stationPicture.ts, styles: activityUi.css); the panels keep their own buttons, texts and rules.
 import type { MaterialId } from '@pixel-hotel/shared';
 import { el } from './dom.ts';
-import { furnitureIconUrl, materialIconUrl } from './itemIcon.ts';
-import { stationPicture } from './stationPicture.ts';
+import { materialIconUrl } from './itemIcon.ts';
+import { headPicture, stationPicture } from './stationPicture.ts';
 
-export type Station = 'stove' | 'barrel' | 'forge';
-const PICTURE: Record<Station, string> = { stove: 'stove', barrel: 'brewing_barrel', forge: 'anvil' };
-
-const image = (src: string, cls: string): HTMLImageElement => {
-  const i = el('img', cls);
+const image = (src: string): HTMLImageElement => {
+  const i = el('img');
   i.src = src;
   i.alt = '';
   i.draggable = false;
   return i;
 };
 
-/** The station on its hearth. */
-function standing(kind: Station): HTMLElement {
-  const box = el('div', 'station-pic');
-  box.append(image(furnitureIconUrl(PICTURE[kind]), 'station-img'));
-  return box;
-}
-
-/** The top of the panel while the station waits: its picture and, beside it, what you set or start first. */
-export function stationHead(kind: Station, ...parts: HTMLElement[]): HTMLElement {
+/** The top of the panel while the station waits: the drawn station and, beside it, what you set or start first. */
+export function stationHead(kind: 'stove' | 'barrel', ...parts: HTMLElement[]): HTMLElement {
   const head = el('div', `station-head station-${kind}`);
   const side = el('div', 'station-side');
   side.append(...parts);
-  head.append(standing(kind), side);
+  head.append(headPicture[kind]({ item: null, pct: 0, ready: false }), side);
   return head;
+}
+
+/** The smithy at the top of the forge tab: the whole scene, its words on the board under it. */
+export function forgeHead(title: string, text: string): HTMLElement {
+  const box = el('div', 'cook-state station-work station-forge');
+  const stage = el('div', 'station-stage');
+  stage.append(stationPicture.forge({ item: null, pct: 0, ready: false }));
+  const front = el('div', 'station-front');
+  front.append(el('h3', '', title), el('div', 'panel-info', text));
+  box.append(stage, front);
+  return box;
 }
 
 export interface StationWork {
@@ -54,7 +56,7 @@ export function stationWork(kind: 'stove' | 'barrel', o: StationWork): HTMLEleme
   stage.append(picture);
   if (o.inputs?.length) {
     const crops = el('div', 'station-crops');
-    crops.append(...o.inputs.map((id) => image(materialIconUrl(id), '')));
+    crops.append(...o.inputs.map((id) => image(materialIconUrl(id))));
     stage.append(crops);
   }
   const front = el('div', 'station-front');

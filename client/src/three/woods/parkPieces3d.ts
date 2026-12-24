@@ -4,7 +4,7 @@
 // they block: shared/data/woods.json. Models only, no rules.
 import * as THREE from 'three';
 import { PARK_RESTS, WOODS } from '@pixel-hotel/shared';
-import { BARK, crown, leafTone, trunk } from '../nature/foliage.ts';
+import { BARK, canopy, leafTone, trunk } from '../nature/foliage.ts';
 import { type TriMesh, woodHash } from '../outdoors/woodlandKit.ts';
 import { addBoulder, mixCol, mushroomGeometry, pushGeo } from './woodsModels.ts';
 
@@ -169,6 +169,8 @@ export function addCrookedTree(t: TriMesh): void {
     [[0.2, 1.2, 0.2, 0.17], [0.85, 1.55, 0.35, 0.11], [1.25, 2.1, 0.3, 0.05]],
     [[-0.45, 2.3, -0.1, 0.15], [-0.75, 2.7, -0.65, 0.09], [-0.7, 3.1, -0.95, 0.04]],
   ] as const) trunk(t, x, 0, z, { line, n: 5 }, BARK.oak);
-  const b = (bx: number, by: number, bz: number, r: number): { x: number; y: number; z: number; r: number; h: number } => ({ x: x + bx, y: by, z: z + bz, r, h: r * 0.78 });
-  crown(t, [b(-1.5, 2.65, 0.5, 0.62), b(-1.05, 2.95, 0.05, 0.6), b(1.3, 2.3, 0.3, 0.56), b(0.95, 2.6, -0.2, 0.5), b(-0.7, 3.25, -0.95, 0.6), b(0.5, 3.65, -0.1, 0.72), b(-0.15, 3.7, 0.35, 0.6), b(-0.1, 3.9, -0.45, 0.55), b(1.0, 3.25, 0.25, 0.48)], GOLD, { seed: 11 });
+  // One wide painted crown on top, a leafy tuft on each low bough.
+  canopy(t, 'oak', 1, GOLD, { x: x + 0.15, y: 1.42, z: z - 0.05, s: 0.82, yaw: 1 });
+  canopy(t, 'bush', 1, GOLD, { x: x - 1.35, y: 2.4, z: z + 0.45, s: 1.15, yaw: 0.4 });
+  canopy(t, 'bush', 1, GOLD, { x: x + 1.2, y: 2.05, z: z + 0.3, s: 0.95, yaw: 2 });
 }

@@ -1,5 +1,7 @@
 // 3D test: the building (floor, cut-away walls, decor) and the little island around it, from the shared room data.
 import * as THREE from 'three';
+import { leafTexture } from './nature/foliage.ts';
+import { woodGeometry } from './outdoors/woodlandKit.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { innDoorCells } from './room/doorCells.ts';
 import { gardenEdge, stairsLantern, cellarHatch, cellarLanterns } from './room/doors3d.ts';
@@ -296,16 +298,10 @@ function grassBlade(p: THREE.Object3D, h: number, x: number, z: number): THREE.M
   return m;
 }
 
-/** Every island tree as ONE instanced mesh (trunk, pine cones, top cone; the colours in the vertices, DRAW1 22 Dec: six calls -> two); sway() bends them each frame. */
+/** Every island tree as ONE instanced mesh (the leaf kit's fir); sway() bends them each frame. */
 function trees(p: THREE.Object3D, spots: { x: number; z: number; s: number }[]): (t: number) => void {
   if (!spots.length) return () => {};
-  const cone = (r: number, y: number): THREE.BufferGeometry => new THREE.ConeGeometry(r, 1.1, 8).translate(0, y + 0.45, 0);
-  const parts: [THREE.BufferGeometry, THREE.MeshStandardMaterial][] = [
-    [new THREE.CylinderGeometry(0.14, 0.22, 1.0, 7).translate(0, 0.5, 0), mat('walnut')],
-    [mergeGeometries([cone(0.95, 0.8), cone(0.75, 1.5)], false)!, mat('pine')],
-    [cone(0.5, 2.15), mat('forest')],
-  ];
-  const im = new THREE.InstancedMesh(mergeGeometries(parts.map(([g, m]) => houseVertices(g, m, true)), false)!, houseMaterial(), spots.length);
+  const im = new THREE.InstancedMesh(woodGeometry('spruce'), new THREE.MeshStandardMaterial({ vertexColors: true, map: leafTexture(), roughness: 0.88 }), spots.length);
   im.castShadow = true;
   im.receiveShadow = true;
   im.frustumCulled = false;

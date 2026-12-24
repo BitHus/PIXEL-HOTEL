@@ -1,4 +1,4 @@
-// The hanging sign: open, turning, closed, held, ringing, and the top bar's widest texts. node e2e/tools/sign-24dec.mjs <port> <outdir>  (VP=WxH)
+// The OPEN / CLOSED plate: open, turning, closed, held, ringing, and the top bar's widest texts. node e2e/tools/sign-24dec.mjs <port> <outdir>  (VP=WxH)
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 const [port = '5931', out = 'tools/out/sign'] = process.argv.slice(2);
@@ -18,7 +18,7 @@ const clip = { x: Math.max(0, vw - 360), y: 0, width: 360, height: 120 };
 const shot = async (n, full) => page.screenshot({ path: `${out}/${n}-${vw}.png`, ...(full ? {} : { clip }) });
 const toast = () => page.evaluate(() => [...document.querySelectorAll('.toast')].filter((e) => e.checkVisibility()).map((e) => e.textContent));
 try {
-  await page.goto(`http://localhost:${port}/three.html?notitle&e2e&stage=0`, { timeout: 90000 });
+  await page.goto(`http://${process.env.HOST ?? 'localhost'}:${port}/three.html?notitle&e2e&stage=0`, { timeout: 90000 });
   await page.getByLabel('Display name').fill('Tess', { timeout: 60000 });
   await page.getByText('Open my tavern', { exact: true }).click();
   await page.waitForFunction(() => window.__ph3d?.view.room.kind === 'shop', null, { timeout: 60000 });
@@ -41,21 +41,21 @@ try {
     // Held open: refused or rung, the tavern stays open.
     await page.evaluate(() => { const { api } = window.__ph3d, s = api.state; api.commit({ ...s, player: { ...s.player, staged: false, level: 30, renown: 5000, wallet: { ...s.player.wallet, gems: 123456 } } }); });
     await page.mouse.down(); await page.waitForTimeout(420); await shot('hold'); await page.waitForTimeout(170); await shot('ring'); await page.mouse.up();
-    console.log('held open', await state(), await toast(), await page.evaluate(() => document.querySelector('.hang-bell').className));
-    await page.evaluate(() => { const c = document.querySelector('.hang-bell').classList; c.remove('ring'); void document.body.offsetWidth; c.add('ring'); });
+    console.log('held open', await state(), await toast(), await page.evaluate(() => document.querySelector('.hang-board').className));
+    await page.evaluate(() => { const c = document.querySelector('.hang-board').classList; c.remove('ring'); void document.body.offsetWidth; c.add('ring'); });
     await page.waitForTimeout(150); await shot('ring');
-    // The same hold when the bell is granted: it swings, and the first-time jingle is over.
-    await page.evaluate(() => { document.querySelector('.hang-bell').classList.remove('ring'); window.__ph3d.api.ringBell = async () => ({ ok: true }); });
+    // The same hold when the bell is granted: the plate shakes.
+    await page.evaluate(() => { document.querySelector('.hang-board').classList.remove('ring'); window.__ph3d.api.ringBell = async () => ({ ok: true }); });
     await page.waitForTimeout(300); await page.mouse.down(); await page.waitForTimeout(650); await page.mouse.up();
-    console.log('rung', await state(), await page.evaluate(() => [document.querySelector('.hang-bell').className, document.querySelector('.hud3d-sign').className]));
-    await page.waitForTimeout(1600); console.log('after', await page.evaluate(() => document.querySelector('.hang-bell').className));
+    console.log('rung', await state(), await page.evaluate(() => [document.querySelector('.hang-board').className, document.querySelector('.hud3d-sign').className]));
+    await page.waitForTimeout(1600); console.log('after', await page.evaluate(() => document.querySelector('.hang-board').className));
     await page.evaluate(() => { const n = document.querySelector('.hud3d-night'); n.hidden = false; n.firstChild.textContent = '5:59'; }); await shot('night');
     await page.evaluate(() => { const r = document.querySelector('.hud3d-rush'); r.hidden = false; r.textContent = 'Serve 3/8 1:10'; }); await shot('rush');
     await page.evaluate(() => { document.querySelector('.hud3d-night').hidden = true; });
     await page.evaluate(() => { document.querySelector('.hud3d-gems .hud3d-pill-n').textContent = '123,456'; document.querySelector('.hud3d-lv').textContent = 'Lv 30'; });
     await page.waitForTimeout(1500); await shot('wide');
   }
-  console.log('boxes', JSON.stringify(await page.evaluate(() => ['.hud3d-info', '.hud3d-lv', '.hud3d-sign', '.hang-bell', '.hud3d-gems', '.gm3d-btn', '.g2'].map((q) => { const r = document.querySelector(q)?.getBoundingClientRect(); return r && [q, ...[r.left, r.top, r.right, r.bottom].map(Math.round)]; }))));
+  console.log('boxes', JSON.stringify(await page.evaluate(() => ['.hud3d-info', '.hud3d-lv', '.hud3d-sign', '.hang-board', '.hud3d-gems', '.gm3d-btn', '.g2'].map((q) => { const r = document.querySelector(q)?.getBoundingClientRect(); return r && [q, ...[r.left, r.top, r.right, r.bottom].map(Math.round)]; }))));
 } finally {
   console.log('errors', JSON.stringify(errors));
   await browser.close();

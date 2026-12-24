@@ -50,14 +50,14 @@ describe('the park and its wood', () => {
     expect(at({ snow: false, season: 'autumn' }).getHex()).toBe(new THREE.Color(hex('orange')).getHex());
   });
 
-  it('gives every forest tree point its foot, so its leaves lie in its own space (never shrunk: owner 24 Dec)', () => {
+  it('every corner of the forest has its place in the leaf atlas and, under snow, how much it faces up', () => {
     const w = buildParkWorld({ snow: true, season: 'winter' });
     const trees = w.group.children.filter((o): o is THREE.Mesh => o instanceof THREE.Mesh && o.name === 'woods-trees');
     expect(trees.length).toBeGreaterThan(10);
     for (const m of trees) {
       const n = m.geometry.getAttribute('position').count;
-      expect(m.geometry.getAttribute('aFoot').count).toBe(n);
-      expect(m.geometry.getAttribute('aLeaf').count).toBe(n);
+      expect(m.geometry.getAttribute('uv').count).toBe(n);
+      expect(m.geometry.getAttribute('aUp').count).toBe(n);
     }
   });
 

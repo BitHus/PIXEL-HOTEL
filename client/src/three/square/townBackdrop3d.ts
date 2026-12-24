@@ -5,8 +5,9 @@
 // Everything is original code-built art, baked (squareBake.ts) into four side meshes that are culled on their own; no shadow casters.
 // Owner 4 Dec: the near row outside the south and side walls is NORMAL-SIZE town houses (townOutskirts.ts); the small 16-triangle
 // house() below is only the castle's halls now.
-// A backdrop house is 16 triangles (a 5-face box, a 2-quad roof, 2 gable triangles); a far tree 10. No rules here: nothing is walked.
+// A backdrop house is 16 triangles (a 5-face box, a 2-quad roof, 2 gable triangles); a far tree about 30. No rules here: nothing is walked.
 import * as THREE from 'three';
+import { farTree } from '../nature/plants3d.ts';
 import { seasonLeaf } from './townSeason3d.ts';
 import { facadeLook, type PaletteName, type TownExit } from '@pixel-hotel/shared';
 import { box, cyl, hex } from '../kit.ts';
@@ -115,24 +116,9 @@ function house(p: THREE.Object3D, x: number, z: number, w: number, d: number, wa
   p.add(g);
 }
 
-/** A far tree: a six-sided cone on a thin trunk (10 triangles) or, near the walls, a round low-poly crown. */
-function tree(p: THREE.Object3D, x: number, z: number, s: number, leaf: THREE.Material, trunk: THREE.Material, round: boolean): void {
-  if (round) {
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.09 * s, 0.13 * s, 0.9 * s, 4, 1, true), trunk);
-    stem.position.set(x, 0.45 * s, z);
-    p.add(stem);
-  }
-  if (round) {
-    for (const [dx, dy, dz, r] of [[0, 1.3, 0, 0.66]] as const) {
-      const blob = new THREE.Mesh(new THREE.IcosahedronGeometry(r * s, 0), leaf);
-      blob.position.set(x + dx * s, dy * s, z + dz * s);
-      p.add(blob);
-    }
-    return;
-  }
-  const cone = new THREE.Mesh(new THREE.ConeGeometry(0.62 * s, 1.9 * s, 6, 1, true), leaf);
-  cone.position.set(x, 1.55 * s, z);
-  p.add(cone);
+/** A far tree of the leaf kit (24 to 36 triangles): a fir or, near the walls, a round crown. */
+function tree(p: THREE.Object3D, x: number, z: number, s: number, leaf: THREE.MeshStandardMaterial, trunk: THREE.MeshStandardMaterial, round: boolean): void {
+  farTree(p, round ? 'round' : 'pine', x, z, s * 0.9, leaf.color, trunk.color, Math.abs(Math.round(x * 3 + z * 7)));
 }
 
 /** The look index of the first outskirt house (past the town's own houses: facadeLook then picks the variant from it). */

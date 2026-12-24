@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { seasonLeaf } from './townSeason3d.ts'; // SQ6: tree crowns follow the season
 import type { PaletteName } from '@pixel-hotel/shared';
 import { hash2 } from '../outdoors/outdoorKit.ts';
+import { farTree } from '../nature/plants3d.ts';
 
 /** What the landscape needs from the backdrop (its haze-tinted materials), passed in so the two files do not import each other. */
 export interface ScapeKit {
@@ -209,43 +210,13 @@ function prism(t: THREE.Object3D, rTop: number, rBot: number, hh: number, sides:
   t.add(q);
 }
 
-/** A round crown seen from far: a flat-topped lump of 13 triangles, `sx` half wide, `sy` half high (its underside is never seen). */
-function lumpGeometry(): THREE.BufferGeometry {
-  const n = 5;
-  const at = (i: number, r: number, y: number): [number, number, number] => [Math.sin((i / n) * Math.PI * 2) * r, y, Math.cos((i / n) * Math.PI * 2) * r];
-  const pos: number[] = [];
-  for (let i = 1; i + 1 < n; i++) pos.push(...at(0, 0.6, 0.85), ...at(i, 0.6, 0.85), ...at(i + 1, 0.6, 0.85));
-  for (let i = 0; i < n; i++) pos.push(...at(i, 0.6, 0.85), ...at(i + 0.5, 1, -0.35), ...at(i + 1, 0.6, 0.85), ...at(i + 1, 0.6, 0.85), ...at(i + 0.5, 1, -0.35), ...at(i + 1.5, 1, -0.35));
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.computeVertexNormals();
-  return g;
-}
-let lump: THREE.BufferGeometry | null = null;
-function crown(t: THREE.Object3D, sx: number, sy: number, m: THREE.Material, x: number, y: number, z: number, turn: number): void {
-  const q = new THREE.Mesh((lump ??= lumpGeometry()), m);
-  q.scale.set(sx, sy, sx);
-  q.position.set(x, y, z);
-  q.rotation.y = turn;
-  t.add(q);
-}
-
 const FOREST: readonly PaletteName[] = ['forest', 'pine', 'green', 'forest'];
 
-/** A tree for the forest edges and orchards: 'pine' (two stacked cones), 'round' (a squat crown) or 'birch' (white trunk, tall pale crown). */
+/** A tree for the forest edges and orchards: the leaf kit's lightest ones (nature/plants3d.ts farTree). */
 function landTree(t: THREE.Object3D, kind: 'pine' | 'round' | 'birch', x: number, z: number, s: number, k: ScapeKit, f: number, i: number): void {
-  const trunk = (c: PaletteName, hh: number, r: number): void => prism(t, r * s, r * 1.4 * s, hh * s, 4, k.tint(c, f, k.snow), x, 0, z);
-  if (kind === 'pine') {
-    const c = k.tint(k.snow && i % 2 ? 'white' : seasonLeaf(FOREST[i % FOREST.length]!), f, k.snow);
-    cone(t, 0.78 * s, 1.5 * s, 6, c, x, 0.5 * s, z, i);
-    cone(t, 0.55 * s, 1.3 * s, 6, c, x, 1.4 * s, z, i + 1);
-  } else if (kind === 'birch') {
-    trunk(k.snow ? 'silver' : 'white', 1.0, 0.07);
-    crown(t, 0.52 * s, 0.95 * s, k.tint(k.snow ? 'white' : seasonLeaf(i % 2 ? 'lime' : 'green'), f, k.snow), x, 1.45 * s, z, i);
-  } else {
-    trunk('walnut', 0.7, 0.1);
-    crown(t, 0.78 * s, 0.7 * s, k.tint(k.snow ? 'white' : seasonLeaf(i % 3 === 0 ? 'lime' : 'green'), f, k.snow), x, 1.05 * s, z, i);
-  }
+  const colour = (c: PaletteName): THREE.Color => (k.tint(c, f, k.snow) as THREE.MeshStandardMaterial).color;
+  const leaf = k.snow && (kind !== 'pine' || i % 2) ? 'white' : seasonLeaf(kind === 'pine' ? FOREST[i % FOREST.length]! : (kind === 'birch' ? i % 2 : i % 3 === 0) ? 'lime' : 'green');
+  farTree(t, kind, x, z, s, colour(leaf), colour(kind === 'birch' ? (k.snow ? 'silver' : 'white') : 'walnut'), i);
 }
 
 /** Builds the whole landscape into one template group `t` (world units = cells). */

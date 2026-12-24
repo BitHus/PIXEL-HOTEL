@@ -9,7 +9,7 @@ import { LAKE_COLS, LAKE_ROWS } from '@pixel-hotel/shared';
 import { box, cyl, hex } from '../kit.ts';
 import { mergeStatic } from '../room/mergeStatic.ts';
 import { lanternPost, timberBench } from '../square/streetPieces3d.ts';
-import { type Bunch, crown as addCrown, LEAF, type Soup } from '../nature/foliage.ts';
+import { type Bunch, canopy, crown as addCrown, LEAF, type Soup } from '../nature/foliage.ts';
 import { flowerMesh, hash2, soupMesh } from './outdoorKit.ts';
 import { parkPlan, type ParkPlan } from './parkPlan.ts';
 
@@ -36,18 +36,16 @@ function lampPost(p: THREE.Object3D, glass: THREE.Material, x: number, z: number
 }
 
 function hedge(p: THREE.Object3D, r: ParkPlan['hedges'][number], salt: number): void {
+  // A row of the leaf kit's low bushes grown into each other.
   const len = Math.hypot(r.x1 - r.x0, r.z1 - r.z0);
-  const n = Math.max(1, Math.round(len / 1.1));
-  const along = r.z0 === r.z1;
+  const n = Math.max(1, Math.round(len / 0.6));
+  const leaves: Soup = { pos: [], nrm: [], col: [] };
   for (let i = 0; i < n; i++) {
     const a = (i + 0.5) / n;
-    const x = r.x0 + (r.x1 - r.x0) * a;
-    const z = r.z0 + (r.z1 - r.z0) * a;
-    const piece = len / n + 0.04;
-    const tall = 0.46 + hash2(i, salt, 5) * 0.08;
-    const tone = hash2(i, salt, 9) > 0.5 ? 'green' : 'forest';
-    box(p, along ? piece : 0.5, tall, along ? 0.5 : piece, tone, x, 0, z, 0.14);
+    const s = 0.7 + hash2(i, salt, 5) * 0.1;
+    canopy(leaves, 'bush', 2, hash2(i, salt, 9) > 0.5 ? LEAF.bush : LEAF.elm, { x: r.x0 + (r.x1 - r.x0) * a, y: 0.08, z: r.z0 + (r.z1 - r.z0) * a, s, yaw: hash2(i, salt, 3) * 6 });
   }
+  p.add(soupMesh(leaves));
 }
 
 /** A tapering limb from a to b (x, y in the gate's plane at depth z): one 7-sided cylinder turned about z. */

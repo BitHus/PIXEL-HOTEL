@@ -429,7 +429,8 @@
   width: 44px;
   height: 44px;
   margin: 0;
-  padding: 8px 7px 6px;
+  /* 32 px inside: the picture keeps whole pixels. */
+  padding: 6px;
   flex: none;
 }
 #ui .orders-strip.ev .orders-tray-icons img.orders-mug {

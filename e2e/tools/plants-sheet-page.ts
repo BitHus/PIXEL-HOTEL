@@ -4,13 +4,15 @@ import * as THREE from 'three';
 import { TOWN } from '@pixel-hotel/shared';
 import { cropModel } from '../../client/src/three/blocks/cropModels3d.ts';
 import { treeMesh } from '../../client/src/three/models/trees.ts';
-import { woodGeometry } from '../../client/src/three/outdoors/woodlandKit.ts';
+import { triGeometry, woodGeometry, woodMesh } from '../../client/src/three/outdoors/woodlandKit.ts';
 import { bake, bakedGlow, bakedSolid } from '../../client/src/three/square/squareBake.ts';
 import * as town from '../../client/src/three/square/squareWorld3d.ts';
 import { townProp } from '../../client/src/three/square/townProps3d.ts';
 import * as woods from '../../client/src/three/woods/woodsModels.ts';
+import { leafTexture, soupGeo } from '../../client/src/three/nature/foliage.ts';
+import * as plants from '../../client/src/three/nature/plants3d.ts';
 
-const vc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
+const vc = new THREE.MeshStandardMaterial({ vertexColors: true, map: leafTexture(), roughness: 0.88 });
 const solid = (g: THREE.BufferGeometry): THREE.Object3D => new THREE.Mesh(g, vc);
 /** Bakes a template the way the town does, so the picture has its paint and its flat boxes. */
 function baked(fill: (g: THREE.Group) => void): THREE.Object3D {
@@ -23,11 +25,13 @@ function baked(fill: (g: THREE.Group) => void): THREE.Object3D {
   return out;
 }
 
-/** `tree:oak:full:apple`, `wood:round:1`, `woods:stump`, `town:well[:snow]`, `street:lampPost`, `crop:turnip:full`. */
+/** `tree:oak:full:apple`, `wood:round:1`, `woods:stump`, `town:well[:snow]`, `street:lampPost`, `crop:turnip:full`,
+ *  `wood:round:1:far`, `plant:oak:1[:snow|:far]` (the town's). */
 export function make(spec: string): THREE.Object3D {
   const [family, id, a, b] = spec.split(':') as [string, string, string?, string?];
   if (family === 'tree') return treeMesh(id as never, (a ?? 'full') as never, b as never);
-  if (family === 'wood') return solid(woodGeometry(id as never, Number(a ?? 0)));
+  if (family === 'wood') return solid(b ? triGeometry(woodMesh(id as never, Number(a), b as never)) : woodGeometry(id as never, Number(a ?? 0)));
+  if (family === 'plant') return baked((g) => (id === 'bush' ? plants.bush(g, 0, 0, 1, Number(a ?? 1), { snow: b === 'snow' }) : plants.tree(g, id as never, 0, 0, 1, Number(a ?? 1), { snow: b === 'snow' }, b === 'far')));
   if (family === 'crop') return cropModel(id, (a ?? 'full') as never)!;
   if (family === 'town') {
     const i = TOWN.props.findIndex((p) => p.kind === id);
@@ -40,15 +44,15 @@ export function make(spec: string): THREE.Object3D {
     const t = woods.emptyTri();
     if (id === 'reed') woods.addReed(t, 0, 0, 0, Number(a ?? 0.3));
     else woods.addFlower(t, 0, 0, Number(a ?? 0.3));
-    const g = new THREE.BufferGeometry();
-    for (const [n, arr] of [['position', t.pos], ['normal', t.nrm], ['color', t.col]] as const) g.setAttribute(n, new THREE.Float32BufferAttribute(arr, 3));
+    const g = soupGeo(t);
     return solid(g);
   }
   const made = id === 'signpost' ? woods.signpost(0, 0, 0, new THREE.MeshBasicMaterial({ color: '#ffd76a' })) : w[id]!(a === 'true' ? true : a);
   return made instanceof THREE.BufferGeometry ? solid(made) : (made as THREE.Object3D);
 }
 
-export function draw(specs: string[], yaws: number[], pitch: number, cell: [number, number], span: number, bg: string): { url: string; tris: number }[] {
+export async function draw(specs: string[], yaws: number[], pitch: number, cell: [number, number], span: number, bg: string): Promise<{ url: string; tris: number }[]> {
+  for (const t = leafTexture(); (t.image as HTMLImageElement).width < 2; ) await new Promise((r) => setTimeout(r, 50)); // the painted crowns
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);
   renderer.setSize(cell[0] * yaws.length, cell[1]);

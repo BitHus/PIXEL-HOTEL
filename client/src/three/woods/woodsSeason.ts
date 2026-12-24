@@ -34,12 +34,10 @@ export function seasonGreens(col: number[], from: number, d: WoodsDress): void {
 /** How much each point faces the snow: its normal's y; on a spruce the shoulders of every skirt, so the green rims stay. */
 export function snowUps(nrm: ArrayLike<number>, col: ArrayLike<number>, spruce: boolean, from = 0): number[] {
   const out: number[] = [];
-  let light = 0;
-  if (spruce) for (let i = from; i < col.length; i += 3) if (col[i + 1]! > col[i]!) light = Math.max(light, col[i + 1]!);
   for (let i = from; i < nrm.length; i += 3) {
     const up = nrm[i + 1]!;
     const leaf = spruce && col[i + 1]! > col[i]! && up > 0.1;
-    out.push(leaf ? (col[i + 1]! > light * 0.98 ? 0.9 : 0.32) : up);
+    out.push(leaf ? 0.3 + Math.max(0, up - 0.58) * 2.6 : up); // foliage.ts pineSkirt: 0.58 on the rim, 0.8 at the top
   }
   return out;
 }

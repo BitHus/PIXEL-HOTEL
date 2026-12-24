@@ -122,12 +122,24 @@ try {
     await page.waitForTimeout(400);
 await js(() => [...document.querySelectorAll('.tab-btn[aria-label="Forge"]')].filter((b) => b.getClientRects().length).forEach((b) => b.click()));
     await shot('forge');
+    await page.evaluate(() => {
+      const { api } = window.__ph3d;
+      const s = api.state;
+      api.commit({ ...s, player: { ...s.player, wallet: { ...s.player.wallet, gems: 500 }, materials: { ...s.player.materials, copper_ore: 12, iron_ore: 9 } } });
+    });
+    await page.waitForTimeout(300);
+    await page.getByRole('button', { name: 'Smelt', exact: true }).first().click();
+    for (const [n, ms] of [['forge-heat', 350], ['forge-strike', 450], ['forge-made', 1500]]) {
+      await page.waitForTimeout(ms);
+      await shot(n);
+    }
     await closeAll();
   }
-  if (want('stove-work', 'stove-ready', 'barrel-work', 'barrel-ready')) {
+  if (want('stove-idle', 'barrel-idle', 'stove-work', 'stove-ready', 'barrel-work', 'barrel-ready')) {
     for (const [n, type] of [['barrel', 'brewing_barrel'], ['stove', 'stove']]) {
       await js((t) => { const { tavern, api } = window.__ph3d; const uid = api.state.items.find((i) => i.typeId === t).uid; tavern.panels[t === 'stove' ? 'openCooking' : 'openBrewing'](uid); }, type);
       await page.waitForTimeout(500);
+      await shot(`${n}-idle`);
       await js(() => [...document.querySelectorAll('.panel:not([hidden]) .recipe-card .btn.primary')][0]?.click());
       await page.waitForTimeout(n === 'stove' ? 9000 : 3000);
       if (await js((k) => !document.querySelector(k)?.checkVisibility(), n === 'stove' ? '.cooking-panel' : '.brewing-panel')) await js((t) => { const { tavern, api } = window.__ph3d; const uid = api.state.items.find((i) => i.typeId === t).uid; tavern.panels[t === 'stove' ? 'openCooking' : 'openBrewing'](uid); }, type);

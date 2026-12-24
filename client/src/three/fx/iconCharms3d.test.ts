@@ -6,6 +6,9 @@ import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import { PALETTE } from '@pixel-hotel/shared';
 import skills from '../../../../shared/data/skills.json';
+import { FOOD_TYPES, slotOfDish } from '@pixel-hotel/shared';
+import { DISHES, dishArt, dishPicture } from '../drawn/dishDraw.ts';
+import { wholePixelSize } from '../../ui/sharpIcon.ts';
 import drinks from '../../../../shared/data/drinks.json';
 import { BRANCH_RAMPS, C, METALS, SHAPE_IDS, shapeOf } from './iconCharms3d.ts';
 import { BRANCH_EMBLEM, CHAIN_PIXEL_ICONS, CLOTHES_ICONS, DRINK_CHARMS, FAVICON_SIZES, FURNITURE_ICONS, KEEPSAKE_CHARMS, LOOT_CHARMS, MATERIAL_CHARMS, NODE_CHARM, TAB_CHARMS, WHERE_BADGES, bakeList } from './iconBakeList.ts';
@@ -82,24 +85,79 @@ describe('icon charm bake list', () => {
 
 describe('DRINK ICONS R9', () => {
   const drinkIds = (drinks as { id: string }[]).map((d) => d.id);
-  it('every drink has a baked icon in the family (plain + 3 cask tiers)', () => {
+  const files = drinkIds.flatMap((id) => ['', '_aged', '_vintage', '_reserve'].map((t) => `sprites/icons/${id}${t}.png`));
+  it('every drink has its pixel icon and three cask tiers, and the 3D bake never writes over them', () => {
+    const outs = new Set(list.map((i) => i.out));
     for (const id of drinkIds) expect(DRINK_CHARMS[id], id).toBeDefined();
-    const outs = list.filter((i) => i.group === 'drink').map((i) => i.out);
-    expect(outs.length).toBe(drinkIds.length * 4);
-    for (const id of drinkIds) for (const t of ['', '_aged', '_vintage', '_reserve']) expect(outs).toContain(`sprites/icons/${id}${t}.png`);
+    for (const f of files) {
+      expect(fs.existsSync(path.join(ASSETS, f)), f).toBe(true);
+      expect(outs.has(f), f).toBe(false);
+    }
   });
   it('every drink ramp colour (and foam) is Endesga 32', () => {
     for (const [, , r] of Object.values(DRINK_CHARMS)) for (const c of [r.d, r.m, r.l, r.a ?? r.l]) expect(PAL.has(c.toLowerCase()), c).toBe(true);
   });
-  it('owner 4 Dec "not fully in frame": no drink icon touches the edge (2 px clear margin all round)', () => {
-    for (const item of list.filter((i) => i.group === 'drink')) {
-      const png = PNG.sync.read(fs.readFileSync(path.join(ASSETS, item.out)));
-      for (let y = 0; y < png.height; y++) {
-        for (let x = 0; x < png.width; x++) {
-          const edge = x < 2 || y < 2 || x >= png.width - 2 || y >= png.height - 2;
-          if (edge) expect(png.data[(y * png.width + x) * 4 + 3] ?? 0, `${item.out} pixel ${x},${y}`).toBeLessThan(24);
-        }
+  it('a drink icon is 32 px, hard pixels in Endesga 32, wholly in its frame, and no two look the same', () => {
+    const seen = new Set<string>();
+    for (const f of files) {
+      const png = PNG.sync.read(fs.readFileSync(path.join(ASSETS, f)));
+      expect([png.width, png.height], f).toEqual([32, 32]);
+      for (let i = 0; i < png.data.length; i += 4) {
+        const a = png.data[i + 3]!;
+        if (a === 0) continue;
+        const [x, y] = [(i / 4) % 32, Math.floor(i / 128)];
+        expect(a, `${f} ${x},${y}`).toBe(255);
+        expect(x > 0 && y > 0 && x < 31 && y < 31, `${f} touches the edge at ${x},${y}`).toBe(true);
+        expect(PAL.has(`#${png.data.subarray(i, i + 3).toString('hex')}`), `${f} colour at ${x},${y}`).toBe(true);
       }
+      seen.add(png.data.toString('base64'));
+    }
+    expect(seen.size).toBe(files.length);
+  });
+});
+
+describe('DISH PICTURES 24 DEC', () => {
+  it('every dish has a 64 px and a 32 px picture: hard pixels, Endesga 32, one piece, one dark rim; every fixed dish its own, a free-slot dish its base dish; the bake leaves them alone', () => {
+    const outs = new Set(list.map((i) => i.out));
+    for (const [dir, n] of [['dishes', 64], ['icons', 32]] as const) {
+      const seen = new Set<string>();
+      const slots: [string, string][] = [];
+      for (const { id } of FOOD_TYPES) {
+        const f = `sprites/${dir}/${id}.png`;
+        expect(outs.has(f), f).toBe(false);
+        const { data, width, height } = PNG.sync.read(fs.readFileSync(path.join(ASSETS, f)));
+        expect([width, height], f).toEqual([n, n]);
+        const at = (x: number, y: number): number => (x < 0 || y < 0 || x >= n || y >= n ? 0 : data[(y * n + x) * 4 + 3]!);
+        const near = (i: number): number[][] => [[(i % n) + 1, Math.floor(i / n)], [(i % n) - 1, Math.floor(i / n)], [i % n, Math.floor(i / n) + 1], [i % n, Math.floor(i / n) - 1]];
+        const full = [...Array(n * n).keys()].filter((i) => data[i * 4 + 3]! > 0);
+        const bad = full.filter((i) => data[i * 4 + 3] !== 255 || !PAL.has(`#${data.subarray(i * 4, i * 4 + 3).toString('hex')}`) || (near(i).some(([x, y]) => !at(x!, y!)) && data[i * 4]! + data[i * 4 + 1]! + data[i * 4 + 2]! > 90));
+        expect(bad, f).toEqual([]);
+        const todo = [full[0]!];
+        const met = new Set(todo);
+        while (todo.length) for (const [x, y] of near(todo.pop()!)) if (at(x!, y!) && !met.has(y! * n + x!)) { met.add(y! * n + x!); todo.push(y! * n + x!); }
+        expect(met.size, `${f} loose specks`).toBe(full.length);
+        const slot = slotOfDish(id);
+        const key = data.toString('base64');
+        if (slot) slots.push([slot.template.id, key]);
+        else seen.add(key);
+      }
+      expect(seen.size).toBe(FOOD_TYPES.length - slots.length);
+      expect(new Set(slots.map((x) => x.join())).size).toBe(new Set(slots.map((x) => x[0])).size);
+      for (const [, key] of slots) expect(seen.has(key)).toBe(true);
+    }
+  });
+  it('every dish has its own food in the pan and its large picture', () => {
+    for (const { id } of FOOD_TYPES) {
+      expect(dishPicture(id), id).toBeDefined();
+      expect(dishArt(id).main, id).toMatch(/^#[0-9a-f]{6}$/i);
+      if (!slotOfDish(id)) expect(DISHES[id], `${id} has no pan food`).toBeDefined();
+    }
+  });
+  it('a small icon always has whole screen pixels and is never much smaller than asked', () => {
+    for (const dpr of [1, 1.5, 2, 2.625, 3, 3.5]) for (const want of [20, 22, 28, 32]) {
+      const size = wholePixelSize(want, dpr);
+      expect(((size * dpr) / 32) % 1).toBeCloseTo(0, 6);
+      expect(size).toBeGreaterThanOrEqual(want * 0.85);
     }
   });
 });
