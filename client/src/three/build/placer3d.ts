@@ -69,6 +69,9 @@ export class Placer3d {
   private shift = false;
   private busy = false;
   readonly group = new THREE.Group();
+  /** What you see and grab: the piece, its plate and what rides on it. The ring and the pointer of small decor join only while they show:
+   *  unused they stay at the world's origin, and the grab box (which counts hidden meshes) ran from there to the ghost and ate the floor taps. */
+  private readonly body = new THREE.Group();
   private ghost: THREE.Group | null = null;
   private ghostType = '';
   private readonly plate = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), PLATE_OK);
@@ -90,7 +93,8 @@ export class Placer3d {
     this.ring.renderOrder = 5;
     this.pointer.renderOrder = 5;
     this.pointer.rotation.x = Math.PI; // tip down
-    this.group.add(this.plate, this.riders, this.slideLine, this.ring, this.pointer);
+    this.body.add(this.plate, this.riders);
+    this.group.add(this.body, this.slideLine);
     this.group.visible = false;
     scene.add(this.group);
     window.addEventListener('keydown', (e) => this.setShift(e.shiftKey));
@@ -151,7 +155,7 @@ export class Placer3d {
 
   /** The ghost (for its screen rectangle), or null. */
   get object(): THREE.Object3D | null {
-    return this.session ? this.group : null;
+    return this.session ? this.body : null;
   }
 
   /** Items not drawn in the room now: a moved item and what stands on it. */
@@ -262,10 +266,10 @@ export class Placer3d {
     this.slidNow = slide?.slid === true;
     const type = getFurnitureType(s.typeId);
     if (this.ghostType !== s.typeId) {
-      if (this.ghost) this.group.remove(this.ghost);
+      if (this.ghost) this.body.remove(this.ghost);
       this.ghost = ghostOf(s.typeId);
       this.ghostType = s.typeId;
-      this.group.add(this.ghost);
+      this.body.add(this.ghost);
     }
     const ghost = this.ghost!;
     const mat = plan.ok ? OK : BAD;
@@ -303,8 +307,9 @@ export class Placer3d {
     }
     // H2: small decor (not on a wall) shows a ring round its foot and a pointer over it, drawn over everything, so it is easy to find.
     const small = type.placeFree === true && !type.wall;
-    this.ring.visible = this.pointer.visible = small;
-    if (small) {
+    if (!small) this.body.remove(this.ring, this.pointer);
+    else {
+      this.body.add(this.ring, this.pointer);
       const m = plan.ok ? SMALL_OK : SMALL_BAD;
       this.ring.material = this.pointer.material = m;
       this.ring.rotation.set(-Math.PI / 2, 0, 0);
