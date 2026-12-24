@@ -50,7 +50,7 @@ describe('URL words (pageQuery)', () => {
 // The guard: one reader of the address. Exempt = pageQuery.ts itself and the scripts of the dev-only pages (three-*.html), which the
 // build does not include (checked below).
 const DEV_PAGE_SCRIPTS = [
-  'three/blocks/blockIconBake.ts', 'three/blocks/gemGallery.ts', 'three/fx/dropGallery.ts', 'three/fx/gemIconBake.ts', 'three/fx/iconBake.ts', 'three/models/gallery.ts',
+  'three/blocks/blockIconBake.ts', 'three/blocks/gemGallery.ts', 'three/fx/dropGallery.ts', 'three/fx/gemIconBake.ts', 'three/fx/iconBake.ts', 'three/fx/metalGallery.ts', 'three/models/gallery.ts',
   'three/people/gallery3d.ts', 'three/square/townPreview.ts', 'three/thumbs/thumbGallery.ts',
 ];
 const DIRECT_READ = [
