@@ -8,8 +8,9 @@ import {
   clothingCount, ownedClothing, PREP_BONUS,
   wardrobeSpares,
 } from '@pixel-hotel/shared';
-import { createCatalogPanel, growText, WHERE } from '../../ui/catalogPanel.ts';
+import { createCatalogPanel, growText } from '../../ui/catalogPanel.ts';
 import { el, textButton } from '../../ui/dom.ts';
+import { placesAtOnce, whereFor } from './homeRoom.ts';
 import { seedPlans } from './seedPlans.ts';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { haveText, kindLine, type BuyFacts } from '../../ui/buyFacts.ts';
@@ -192,7 +193,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       const detail = typeId === 'prep_table'
         ? `For +${PREP_BONUS.perTable} free dish per batch, place the table and stove fully inside your tavern kitchen so they share an edge.`
         : itemFacts(typeId).line;
-      const facts: BuyFacts = { id: typeId, kind: kindLine(typeId, 'Furniture'), where: `Goes into your bag. For ${WHERE[t.placeIn]}.`, have: await haveOf(typeId) };
+      const facts: BuyFacts = { id: typeId, kind: kindLine(typeId, 'Furniture'), where: `Goes into your bag. For ${whereFor(t, h.room())}.`, have: await haveOf(typeId) };
       const sure = await confirmBuy(ui, { name: t.name, detail, price: catalogPrice(typeId), image: furnitureIconUrl(typeId), gold: h.gold(), cls: 'buy-sheet', facts });
       if (!sure) return;
       const r = await call.catalog(typeId);
@@ -200,7 +201,8 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       popups.show(r.gains);
       await h.refresh();
       // A public room (the lobby, the castle square) is never placed in: the piece waits in the bag.
-      if (r.first && !isPublicRoomId(h.room().id) && fitsRoomKind(t, h.room())) {
+      // P24-6: only in the tavern or the hotel room by itself; in the cellar you came for something else (the toast offers Place now).
+      if (r.first && placesAtOnce(t, h.room())) {
         panels.close();
         if (h.startPlacing(typeId)) return;
       }

@@ -1,6 +1,6 @@
 import { SQUARE_BUBBLE_TEXT_PX_MIN, TOWN_LINES } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
-import { bubbleTurns, BUBBLE_GUIDE_BAND_PX, BUBBLE_LINE_CHARS, BUBBLE_TOP_BAR_PX, bubbleAnchorX, bubbleBandAlpha, bubbleOnScreen, bubbleTailX, bubbleDrop, BUBBLE_TEXT_UNITS, bubbleTextPx, bubbleZoomAlpha, wrapBubble } from './townBubbles3d.ts';
+import { bubbleGrow, BUBBLE_READ_PX, bubbleTurns, BUBBLE_GUIDE_BAND_PX, BUBBLE_LINE_CHARS, BUBBLE_TOP_BAR_PX, bubbleAnchorX, bubbleBandAlpha, bubbleOnScreen, bubbleTailX, bubbleDrop, BUBBLE_TEXT_UNITS, bubbleTextPx, bubbleZoomAlpha, wrapBubble } from './townBubbles3d.ts';
 
 describe('NB5 a bubble at the screen edge slides inward', () => {
   it('stays centred in the open and slides in at both edges', () => {
@@ -71,6 +71,18 @@ describe('SQ2 bubbles hide when zoomed far out (S-21)', () => {
     expect(bubbleZoomAlpha(bubbleTextPx(1, 14, 915))).toBe(1);
     expect(bubbleTextPx(1, 14, 915)).toBeCloseTo(BUBBLE_TEXT_UNITS * 915 / 14);
     expect(bubbleTextPx(1, 0, 915)).toBe(0);
+  });
+});
+
+describe('P24-3 bubble words are big enough to read', () => {
+  it('grow to the reading size when they would draw smaller, else stay as they are', () => {
+    expect(7 * bubbleGrow(7)).toBeCloseTo(BUBBLE_READ_PX);
+    expect(bubbleGrow(20)).toBe(1);
+    expect(bubbleGrow(0)).toBe(1);
+  });
+  it('the longest line at that size still fits a 360 px phone', () => {
+    // 6 px a letter at a 10 px font, 5 px of edge on both sides (draw()).
+    expect(((BUBBLE_LINE_CHARS * 6 + 10) / 10) * BUBBLE_READ_PX).toBeLessThan(360 - 12);
   });
 });
 

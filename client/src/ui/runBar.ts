@@ -58,12 +58,20 @@ export function createRunBar(parent: HTMLElement, onPotion: () => void, onEat: (
       no: 'Stay here',
     }).then((ok) => ok && onStuck());
   }, 'run-stuck') : null;
-  if (stuck) drawer.prepend(stuck); // on top: the crypt's Roll disc lies over the drawer's lower corner
-  bagBtn.addEventListener('click', () => {
-    drawer.hidden = !drawer.hidden;
-    bagBtn.classList.toggle('open', !drawer.hidden);
-    bagBtn.setAttribute('aria-expanded', String(!drawer.hidden));
-  });
+  if (stuck) drawer.prepend(stuck);
+  const openBag = (open: boolean): void => {
+    if (drawer.hidden !== open) return; // as it is (the mine and the crypt each have a bar in the same HUD)
+    drawer.hidden = !open;
+    bagBtn.classList.toggle('open', open);
+    bagBtn.setAttribute('aria-expanded', String(open));
+    // P24-2 (24 Dec): on a phone the drawer reaches under the fight discs; they step aside while it is open (runHud.css).
+    parent.classList.toggle('run-bag-open', open);
+  };
+  bagBtn.addEventListener('click', () => openBag(drawer.hidden !== false));
+  // A tap on the world closes the bag, so the fight discs are back at once.
+  window.addEventListener('pointerdown', (e) => {
+    if (!drawer.hidden && e.target instanceof HTMLCanvasElement) openBag(false);
+  }, true);
   const side = el('div', 'run-side');
   const gold = el('div', 'run-gold');
   const goldText = el('span', '', '0');
@@ -109,6 +117,10 @@ export function createRunBar(parent: HTMLElement, onPotion: () => void, onEat: (
 
   window.addEventListener('keydown', (e) => {
     if (bar.hidden || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
+    if (e.key === 'Escape' && !drawer.hidden && !document.querySelector('.confirm-shade')) {
+      e.preventDefault();
+      return openBag(false);
+    }
     const k = e.key.toLowerCase();
     if (k === 'i') { e.preventDefault(); bagBtn.click(); return; }
     if (k !== 'q' && k !== 'e') return;
@@ -167,10 +179,7 @@ export function createRunBar(parent: HTMLElement, onPotion: () => void, onEat: (
     },
     setHidden(hidden) {
       bar.hidden = hidden;
-      if (hidden) {
-        drawer.hidden = true;
-        bagBtn.classList.remove('open');
-      }
+      if (hidden) openBag(false);
     },
   };
 }

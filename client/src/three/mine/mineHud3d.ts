@@ -12,7 +12,7 @@ import { carriedOre, oreTraces, type OreTrace } from './oreTrace.ts';
 import { nextProspect, orePair, prospectBlocked } from './prospect.ts';
 import type { CameraRig } from '../core/cameraRig.ts';
 import { createRunBar } from '../../ui/runBar.ts';
-import { dockRunButtons, emptyRunButtons, oneRunMoney } from '../core/runCorner3d.ts';
+import { dockRunButtons, emptyRunButtons, oneRunMoney, runBarKey } from '../core/runCorner3d.ts';
 import { runTopLane } from '../core/runTopLane3d.ts';
 import { depthTitle, floorLines, showHp } from './mineHudLines.ts';
 
@@ -240,6 +240,7 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
   const corner = dockRunButtons(ui, bar.el, 'mine');
   if (leave) leave.append(el('span', 'mine3d-climb', leave.dataset.word));
   const money = oneRunMoney(bar.el);
+  let barKey = '';
   // RUN 3D-3 #13: Potion at 0 greyed, a tap says where to get them.
   const emptyHints = h.say ? emptyRunButtons(corner, h.say) : null;
   // MINE 10 Dec: the descend veil (black, fades out over the new depth) with its caption.
@@ -330,13 +331,20 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
       const p = run.player;
       shownFloor = run.floor;
       last = run;
-      hpBar.hidden = !showHp(run);
-      bar.el.classList.toggle('no-money', run.bag.gold + run.bag.gems <= 0);
+      if (hpBar.hidden === showHp(run)) hpBar.hidden = !showHp(run);
       depthText();
-      arrow.title = run.dig?.cave ? 'The ladder down is this way' : 'The portal is this way';
-      hpFill.style.width = `${Math.max(0, Math.min(1, p.hp / p.maxHp)) * 100}%`;
-      hpBar.classList.toggle('low', p.hp <= p.maxHp * 0.3);
-      hpText.textContent = `${Math.max(0, p.hp)} / ${p.maxHp}`;
+      const way = run.dig?.cave ? 'The ladder down is this way' : 'The portal is this way';
+      if (arrow.title !== way) arrow.title = way;
+      const hpNow = `${Math.max(0, p.hp)} / ${p.maxHp}`;
+      if (hpText.textContent !== hpNow) {
+        hpText.textContent = hpNow;
+        hpFill.style.width = `${Math.max(0, Math.min(1, p.hp / p.maxHp)) * 100}%`;
+        hpBar.classList.toggle('low', p.hp <= p.maxHp * 0.3);
+      }
+      const key = runBarKey(run); // P24-4: only what changed is written
+      if (key === barKey) return;
+      barKey = key;
+      bar.el.classList.toggle('no-money', run.bag.gold + run.bag.gems <= 0);
       bar.refresh(run);
       money(run);
       emptyHints?.(run);

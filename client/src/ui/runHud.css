@@ -70,6 +70,14 @@
   display: none;
 }
 
+/* P24-2 (24 Dec): the open bag is read, not fought through: on a phone the Attack, Roll, Potion and Food discs wait until it closes
+   (Escape, the bag pill or a tap on the world). The keys keep working. In the mine the drawer hangs from the top: nothing to clear. */
+@media (max-width: 680px) {
+  body.in-crypt3d #ui.run-bag-open :is(.fb3d, .run3d-corner .potion-btn, .run3d-corner .food-btn) {
+    visibility: hidden;
+  }
+}
+
 .run-bar .run-slots {
   --run-slot: 34px;
   grid-template-columns: repeat(6, var(--run-slot));
