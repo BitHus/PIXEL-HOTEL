@@ -37,14 +37,18 @@ export function drawer(c: Craft, x: number, y: number, z: number, w: number, h: 
   grip(c, x, y + h / 2 - 0.028, z + 0.02, Math.min(0.2, w * 0.34));
 }
 
-/** A boarded door with two iron straps from its hinge side (hinge = -1 left, 1 right) and a grip on the other. */
-export function door(c: Craft, x: number, y: number, z: number, w: number, h: number, hinge: -1 | 1, tones: readonly [Tone, Tone], n = 3): void {
-  planks(c, w, h, x, y, z, n, tones, 0.05);
-  for (const t of [0.14, 0.76]) {
-    c.board(w * 0.66, 0.055, 0.03, 'petrol', x + hinge * w * 0.15, y + h * t, z + 0.032, { edge: 0, trim: true });
-    c.stud([x + hinge * w * 0.38, y + h * t + 0.0275, z + 0.047], [0, 0, 1], 0.02);
-  }
-  c.board(0.045, 0.14, 0.05, 'petrol', x - hinge * (w / 2 - 0.06), y + h * 0.42, z + 0.045, { edge: 0 });
+/** A framed door: stout stiles and rails round a sunk boarded panel, two iron hinges on its hinge side (-1 left, 1 right), a round iron knob on the other. */
+export function door(c: Craft, x: number, y: number, z: number, w: number, h: number, hinge: -1 | 1, tones: readonly [Tone, Tone], n = 3, edge = 0): void {
+  const f = Math.min(0.1, w * 0.17);
+  planks(c, w - f * 1.6, h - f * 1.6, x, y + f * 0.8, z - 0.012, Math.min(n, 3), [tones[1]], 0.04);
+  for (const s of [-1, 1]) c.board(f, h, 0.066, tones[0], x + s * (w / 2 - f / 2), y, z + 0.004, { edge, grain: 'y' });
+  for (const t of [0, h - f]) c.board(w - f * 2, f, 0.06, tones[0], x, y + t, z + 0.004, { edge });
+  for (const t of [0.16, 0.7]) c.board(0.055, h * 0.15, 0.04, 'ironDark', x + hinge * (w / 2 - 0.03), y + h * t, z + 0.04, { edge: 0, trim: true });
+  knob(c, x - hinge * (w / 2 - f / 2), y + h * 0.52, z + 0.036);
+}
+/** A turned iron knob on a face at z. */
+export function knob(c: Craft, x: number, y: number, z: number, r = 0.034, tone: Tone = 'ironDark'): void {
+  c.turn([[r * 0.6, 0], [r, 0.03], [r * 0.7, 0.058], [0, 0.062]], 6, tone, x, y, z, { rot: [Math.PI / 2, 0, 0], trim: true });
 }
 
 const COVERS: readonly Tone[] = ['oxblood', 'forest', 'navy', 'patch', 'plum', 'woad', 'cream', 'moss'];
@@ -289,65 +293,6 @@ function bookshelf(g: THREE.Group, w: number): void {
   c.finish(g);
 }
 
-/** The store shelf of the tavern: honey oak, sacks below, pewter and clay mugs in the middle, jars on top. */
-function shelf(g: THREE.Group, w: number): void {
-  const c = new Craft();
-  const W = w * 0.98;
-  openCase(c, W, 2.094, 'chestnut', ['honey', 'oak'], 'honey', [0.21, 0.83, 1.42], (y, i) => {
-    if (i === 0) {
-      sackOf(c, -0.5, y, -0.06, 0.22, 0.44);
-      sackOf(c, -0.08, y, -0.07, 0.19, 0.38, 0.4);
-      c.board(0.44, 0.2, 0.36, 'oak', 0.47, y, -0.05, { edge: 0.018, streaks: 2 });
-      for (const [x, z, t] of [[0.36, 0.04, 'carrot'], [0.5, 0.05, 'beet'], [0.6, -0.08, 'carrot'], [0.42, -0.12, 'moss']] as const) c.turn([[0, 0], [0.085, 0.05], [0.06, 0.14], [0, 0.16]], 7, t, x, y + 0.17, z);
-    } else if (i === 1) for (const [k, x] of [-0.52, 0, 0.5].entries()) plainMug(c, x, y, -0.05, k % 2 ? 'pewter' : 'clay', 1.4, 0.5 - k * 0.4);
-    else for (const [x, t, r] of [[-0.56, 'oxblood', 0.13], [-0.22, 'patch', 0.11], [0.14, 'moss', 0.13], [0.52, 'royal', 0.14]] as const) jarOf(c, x, y, -0.06, t, r, 0.2 + r * 0.7, t === 'royal' ? 'cream' : 'pale');
-  });
-  c.finish(g);
-}
-
-/** The pantry: a cupboard with two boarded doors on iron straps, open shelves above it, herbs under the cap; on its back a flour sack on a peg and onions. */
-function pantry(g: THREE.Group, w: number): void {
-  const c = new Craft();
-  const k = w / 2;
-  const H = 1.984;
-  for (const s of [-1, 1]) {
-    for (const z of [0.21, -0.32]) {
-      c.board(0.2, 0.13, 0.18, 'chestnut', s * (k - 0.1), 0, z, { edge: 0.026 });
-      c.board(0.14, z > 0 ? 0.74 : H - 0.2, 0.13, 'chestnut', s * (k - 0.1), 0.06, z, { grain: 'y' });
-    }
-    c.board(0.13, H - 0.95, 0.13, 'chestnut', s * (k - 0.1), 0.86, 0.06, { grain: 'y' });
-    planks(c, 0.42, 0.66, s * (k - 0.085), 0.13, -0.055, 3, ['oak', 'honey'], 0.05, true);
-    planks(c, 0.28, H - 1.02, s * (k - 0.085), 0.87, -0.13, 2, ['honey', 'oak'], 0.05, true);
-    c.board(0.25, 0.17, 0.56, 'honey', s * (k - 0.115), H - 0.17, -0.13, { edge: 0.034, grain: 'z' });
-    door(c, s * (w * 0.21), 0.16, 0.245, w * 0.4, 0.58, s as -1 | 1, ['honey', 'oak']);
-  }
-  planks(c, w - 0.28, H - 0.24, 0, 0.12, -0.35, 6, ['oak', 'chestnut', 'oak'], 0.055);
-  c.board(w - 0.3, 0.05, 0.5, 'oak', 0, 0.11, -0.06, { edge: 0 });
-  for (let i = 0; i < 2; i++) c.board(w * 0.99, 0.1, 0.35, i ? 'honey' : 'oak', 0, 0.77, -0.215 + i * 0.34, { streaks: 2, edge: 0.024, grain: 'x' });
-  c.board(w - 0.3, 0.065, 0.4, 'honey', 0, 1.3, -0.14, { streaks: 2, edge: 0 });
-  for (let i = 0; i < 2; i++) c.board(w - 0.46, 0.12, 0.26, i ? 'oak' : 'honey', 0, H - 0.124, -0.26 + i * 0.25, { streaks: 2, edge: 0.022, grain: 'x' });
-  // The store.
-  for (const [x, t, r] of [[-0.62, 'moss', 0.115], [-0.35, 'carrot', 0.105], [-0.1, 'patch', 0.12]] as const) jarOf(c, x, 0.87, -0.1, t, r, 0.24, t === 'patch' ? 'oxblood' : 'pale');
-  sackOf(c, 0.42, 0.87, -0.1, 0.2, 0.38);
-  c.turn([[0, 0], [0.18, 0.01], [0.2, 0.07], [0.13, 0.15], [0, 0.17]], 9, 'bread', -0.48, 1.365, -0.1);
-  c.board(0.24, 0.02, 0.03, 'cream', -0.48, 1.523, -0.1, { edge: 0, trim: true, rot: [0, 0.5, 0] });
-  jarOf(c, -0.08, 1.365, -0.1, 'royal', 0.12, 0.24, 'cream');
-  jarOf(c, 0.24, 1.365, -0.12, 'oxblood', 0.105, 0.21);
-  jarOf(c, 0.55, 1.365, -0.1, 'clay', 0.13, 0.25, 'cream');
-  for (const [i, x] of [-0.4, 0.06, 0.42].entries()) {
-    for (const t of [-1, 0, 1]) c.beam([x, H - 0.13, 0.08], [x + t * 0.075, H - 0.4 + Math.abs(t) * 0.04, 0.09 - Math.abs(t) * 0.02], 0.075, 0.035, i % 2 ? 'leafDark' : 'leaf', { edge: 0, trim: true });
-    c.board(0.07, 0.035, 0.06, 'patch', x, H - 0.2, 0.08, { edge: 0, trim: true });
-  }
-  // Behind.
-  for (const y of [0.32, 1.5]) c.board(w - 0.3, 0.12, 0.045, 'chestnut', 0, y, -0.395, { edge: 0, trim: true });
-  c.board(0.05, 0.05, 0.08, 'petrol', -w * 0.2, 1.4, -0.4, { edge: 0 });
-  c.board(0.34, 0.48, 0.09, 'sack', -w * 0.2, 0.86, -0.42, { edge: 0.036, taper: [0.7, 1] });
-  c.board(0.13, 0.08, 0.06, 'sack', -w * 0.2, 1.36, -0.42, { edge: 0.02 });
-  c.board(0.16, 0.035, 0.07, 'oxblood', -w * 0.2, 1.33, -0.42, { edge: 0.01, trim: true });
-  for (let i = 0; i < 4; i++) c.turn([[0, 0], [0.07, 0.035], [0.07, 0.08], [0, 0.14]], 6, 'onion', w * 0.24 + (i % 2 ? 0.05 : -0.05), 1.33 - i * 0.13, -0.42);
-  c.finish(g);
-}
-
 /** The long bench of the hall (3 places, seat top 0.52): a boarded back with a bent rail, open arms, three loose cushions of undyed linen and blue. */
 function waitingBench(g: THREE.Group, w: number): void {
   const c = new Craft();
@@ -463,8 +408,6 @@ export const HOME_CRAFT_MODELS: Record<string, Build> = {
   desk,
   writing_desk: writingDesk,
   bookshelf: (g, w) => bookshelf(g, w),
-  shelf: (g, w) => shelf(g, w),
-  pantry: (g, w) => pantry(g, w),
   waiting_bench: (g, w) => waitingBench(g, w),
   plant,
   potted_flowers: pottedFlowers,

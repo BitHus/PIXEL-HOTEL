@@ -6,6 +6,8 @@
 import * as THREE from 'three';
 import { OVEN_Z0, OVEN_Z1, type PaletteName } from '@pixel-hotel/shared';
 import { cyl, hex, mat } from '../../kit.ts';
+import { Craft, plainMug } from '../../models/craft.ts';
+import { bottleUp, hook, hungHerbs, hungPan, ironBar, jug, rackEnd, standingPlate } from '../../models/fittings.ts';
 import { archTop, cord, disc, lump, SHELL_DEPTH, slab, wallFrame, YieldBatch } from './shellKit.ts';
 import { BEAM, RAIL, STONE, STONE_DARK, STONE_LIT } from './tones.ts';
 
@@ -277,40 +279,26 @@ function inlay(g: THREE.Group, x: number, y: number, z: number, w: number, h: nu
   g.add(face);
 }
 
-/** K3 THE POT RAIL: a copper pan, a pot, a ladle and a perforated skimmer. */
-function potRail(c: THREE.Group, x0: number, x1: number): void {
+/** K3 THE POT RAIL: a riveted iron bar with hooks; copper pans, a bunch of herbs and a ladle hang from it (models/fittings.ts). */
+function potRail(g: THREE.Group, x0: number, x1: number): void {
   if (x1 - x0 < RAIL_MIN - 0.01) return;
-  const Y = 1.8;
-  slab(c, x1 - x0, 0.045, 0.045, 'dusk', (x0 + x1) / 2, Y, 0.2);
-  for (const x of [x0 + 0.05, x1 - 0.05]) slab(c, 0.04, 0.04, 0.2, 'dusk', x, Y, 0.1);
-  // The skimmer replaces the second pan on wide rails. Keep the two-piece rail clear.
-  const kinds = x1 - x0 >= 1.3 ? ['big', 'pot', 'skimmer', 'ladle'] : x1 - x0 >= 0.8 ? ['small', 'pot', 'ladle'] : ['small', 'ladle'];
-  const step = (x1 - x0 - 0.1) / kinds.length;
+  const [Y, c] = [1.82, new Craft(0)];
+  ironBar(c, x0, x1, Y, 0);
+  const kinds = x1 - x0 >= 1.3 ? ['big', 'small', 'herbs', 'ladle'] : x1 - x0 >= 0.8 ? ['big', 'herbs', 'small'] : ['small', 'ladle'];
+  const step = (x1 - x0 - 0.2) / kinds.length;
   kinds.forEach((k, i) => {
-    const x = x0 + 0.05 + step * (i + 0.5);
-    // copper = clay, handles oak, pewter = silver
-    if (k === 'big' || k === 'small') {
-      const r = k === 'big' ? 0.17 : 0.12;
-      const y = Y - (k === 'big' ? 0.42 : 0.3);
-      slab(c, 0.04, Y - y - r + 0.045, 0.04, 'oak', x, y + r - 0.02, 0.17);
-      disc(c, r, 0.04, 'clay', x, y, 0.18);
-      inlay(c, x, y, 0.204, r * 1.55, r * 1.55, 'orange');
-      inlay(c, x, y, 0.208, r * 1.16, r * 1.16, 'rust');
-    } else if (k === 'pot') {
-      cyl(c, 0.12, 0.1, 0.2, 'clay', x, Y - 0.42, 0.17, 8);
-      slab(c, 0.18, 0.03, 0.03, 'dusk', x, Y - 0.225, 0.17);
-      cord(c, x, Y + 0.02, Y - 0.21, 0.17, 'dusk');
-    } else if (k === 'skimmer') {
-      slab(c, 0.035, 0.22, 0.035, 'silver', x, Y - 0.2, 0.18);
-      disc(c, 0.12, 0.035, 'silver', x, Y - 0.3, 0.18);
-      for (const [dx, dy] of [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
-        inlay(c, x + dx * 0.047, Y - 0.3 + dy * 0.047, 0.202, 0.044, 0.044, 'dusk', 4);
-      }
-    } else {
-      slab(c, 0.025, 0.38, 0.025, 'silver', x, Y - 0.36, 0.18);
-      cyl(c, 0.06, 0.04, 0.06, 'silver', x, Y - 0.42, 0.18, 6);
+    const x = x0 + 0.1 + step * (i + 0.5);
+    hook(c, x, Y, 0);
+    const [y, z] = [Y - 0.13, 0.155];
+    if (k === 'big') hungPan(c, x, y, z, 0.17, 0.2);
+    else if (k === 'small') hungPan(c, x, y, z, 0.125, 0.16);
+    else if (k === 'herbs') hungHerbs(c, x, y, z, 1);
+    else {
+      c.board(0.035, 0.32, 0.022, 'iron', x, y - 0.33, z - 0.01, { edge: 0, grain: 'y' });
+      c.turn([[0, 0], [0.05, 0.012], [0.066, 0.055], [0, 0.05]], 7, 'iron', x, y - 0.36, z + 0.035);
     }
   });
+  c.finish(g);
 }
 
 /** K5 herb bloom colours by room seed: lavender (plum, 20 Dec: not orchid), tansy, rose hips (crimson, not rose). */
@@ -341,31 +329,28 @@ function shelves(y: YieldBatch, f: THREE.Group, a: AnnexUnits, seed: number, hun
   const s1 = -(a.z0 + 1.8);
   const sc = (s0 + s1) / 2;
   const sw = s1 - s0;
-  for (const yy of [1.15, 1.6]) {
-    const c = y.chunk(f, 'west');
-    slab(c, sw, 0.06, D, RAIL, sc, yy, D / 2);
-    for (const x of [s0 + 0.15, s1 - 0.15]) slab(c, 0.05, 0.16, D - 0.04, BEAM, x, yy - 0.16, (D - 0.04) / 2);
+  // Two thick shelves between curled ends: mugs, a cheese and bottles below, crocks and standing plates above.
+  for (const [i, yy] of [1.15, 1.62].entries()) {
+    const g = y.chunk(f, 'west');
+    const c = new Craft(0);
+    for (const x of [s0 + 0.13, s1 - 0.13]) rackEnd(c, x, yy - 0.2, 0, 0.23, 0.34, [0.225], 'chestnut', 0.08);
+    c.board(sw, 0.065, D, 'oak', sc, yy, D / 2 + 0.005, { edge: 0.02 });
+    c.board(sw - 0.34, 0.07, 0.03, 'chestnut', sc, yy + 0.065, 0.018, { edge: 0 });
+    const t = yy + 0.065;
+    if (i === 0) {
+      plainMug(c, s0 + 0.33, t, 0.14, 'forest', 0.95, -0.5);
+      plainMug(c, s0 + 0.63, t, 0.14, 'cream', 0.95, -0.5);
+      c.turn([[0, 0], [0.12, 0], [0.12, 0.11], [0, 0.11]], 10, 'grain', s0 + 0.93, t, 0.13);
+      bottleUp(c, s0 + 1.17, t, 0.13, 0.29, 'forest', 0.06, 6);
+      bottleUp(c, s0 + 1.33, t, 0.13, 0.25, 'chestnut', 0.06, 6);
+    } else {
+      jug(c, s0 + 0.33, t, 0.13, 'forest', 0.25, 0.3);
+      jug(c, s0 + 0.62, t, 0.13, 'clay', 0.21, 0.3);
+      for (const dx of [0.91, 1.17]) standingPlate(c, s0 + dx, t, 0.07, 0.125);
+      jug(c, s0 + 1.38, t, 0.13, 'cream', 0.22, 2.6, 'cream');
+    }
+    c.finish(g);
   }
-  // Lower shelf: crocks, a green bottle, a cheese wheel, a stack of bowls.
-  const low = y.chunk(f, 'west');
-  const t = 1.21;
-  cyl(low, 0.1, 0.09, 0.2, 'navy', s0 + 0.25, t, 0.13, 8);
-  cyl(low, 0.07, 0.07, 0.03, 'walnut', s0 + 0.25, t + 0.2, 0.13, 8);
-  cyl(low, 0.08, 0.08, 0.16, 'navy', s0 + 0.5, t, 0.13, 8);
-  cyl(low, 0.05, 0.05, 0.17, 'forest', s0 + 0.74, t, 0.13, 6);
-  cyl(low, 0.02, 0.02, 0.07, 'forest', s0 + 0.74, t + 0.17, 0.13, 4);
-  cyl(low, 0.12, 0.12, 0.08, 'butter', s0 + 1.05, t, 0.13, 8);
-  slab(low, 0.08, 0.075, 0.01, 'gold', s0 + 1.09, t + 0.002, 0.25);
-  for (let i = 0; i < 3; i++) cyl(low, 0.11 - i * 0.004, 0.08, 0.04, 'oak', s0 + 1.45, t + i * 0.04, 0.13, 8);
-  // Upper shelf: jars, a red bottle, two plates on edge, a little crock.
-  const up = y.chunk(f, 'west');
-  const u = 1.66;
-  cyl(up, 0.07, 0.07, 0.15, 'navy', s0 + 0.22, u, 0.13, 8);
-  cyl(up, 0.06, 0.06, 0.12, 'sand', s0 + 0.42, u, 0.13, 8);
-  cyl(up, 0.045, 0.045, 0.18, 'crimson', s0 + 0.62, u, 0.13, 6);
-  cyl(up, 0.018, 0.018, 0.06, 'crimson', s0 + 0.62, u + 0.18, 0.13, 4);
-  for (const dx of [0.95, 1.18]) disc(up, 0.12, 0.02, 'cream', s0 + dx, u + 0.12, 0.06);
-  cyl(up, 0.08, 0.07, 0.12, 'tan', s0 + 1.55, u, 0.13, 8);
   // Pegs with two sacks, an onion string and a garlic braid.
   const p0 = -(a.z0 + 4.85);
   const p1 = -(a.z0 + 3.65);
