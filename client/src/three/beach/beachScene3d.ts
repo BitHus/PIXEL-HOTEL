@@ -1,7 +1,7 @@
 // SOUTH BEACH, the World (registered for the room shape 'south_beach'): painted ground and tidal sea (beachGround3d.ts), the rolling swash
 // (square/beachSwash3d.ts), everything built or washed ashore (beachModels.ts) and the dune woods, baked per part of the shore so the camera and
 // the sun only draw what they see, the life on it (beachLife3d.ts) and the lighthouse lamp with its beam. The hour and the season are the
-// town's. What stands between the camera and you opens (nature/paint3d.ts peephole). Draws only; the things you use are beachThings3d.ts.
+// town's. Nothing is cut open for the view: behind a wall you show through it (core/avatarXray3d.ts, Place3d.shade). Draws only; the things you use are beachThings3d.ts.
 import * as THREE from 'three';
 import { beachCell, beachCoast, beachNorth, beachPathDist, SOUTH_BEACH, SOUTH_BEACH_TOWER_H, type Room } from '@pixel-hotel/shared';
 import { createSkyBackdrop } from '../fx/skyDome3d.ts';
@@ -195,6 +195,7 @@ export function buildSouthBeachWorld(_room: Room, snow = woodsDress().snow): Wor
   };
   view = it;
   setNearCut(99);
+  setPeephole(null);
   group.addEventListener('removed', () => {
     grade.restore();
     setPeephole(null);
@@ -206,25 +207,6 @@ export function buildSouthBeachWorld(_room: Room, snow = woodsDress().snow): Wor
     for (const g of owned) g.dispose();
     if (view === it) view = null;
   });
-
-  // The hole in what stands before you opens only while you are really behind something: two rays from your chest toward the camera.
-  let camera: THREE.Camera | null = null;
-  const solids = group.children.filter((o): o is THREE.Mesh => o instanceof THREE.Mesh && o.material === bakedSolid);
-  const ray = new THREE.Raycaster();
-  const toCam = new THREE.Vector3();
-  const side = new THREE.Vector3();
-  let [open, looked, hiddenAt] = [0, 0, -9];
-  const behind = (): boolean => {
-    if (!camera) return false;
-    camera.getWorldDirection(toCam).negate();
-    side.set(toCam.z, 0, -toCam.x).normalize();
-    return [-0.24, 0.24].every((k) => {
-      ray.set(ray.ray.origin.copy(me).addScaledVector(side, k), toCam);
-      ray.near = 1.1;
-      ray.far = 40;
-      return ray.intersectObjects(solids.filter((m) => m.visible), false).length > 0;
-    });
-  };
 
   let last = -1;
   return {
@@ -240,11 +222,6 @@ export function buildSouthBeachWorld(_room: Room, snow = woodsDress().snow): Wor
       const dark = grade.dark;
       land.update(t, dark, level);
       swash.update(Date.now() / 1000, still, me.x);
-      if (t - looked > 0.12) {
-        looked = t;
-        if (behind()) hiddenAt = t;
-      }
-      open += ((t - hiddenAt < 0.4 ? 1 : 0) - open) * (still ? 1 : 1 - Math.exp(-9 * dt));
       if (!still) life.update(t, me.x, me.z);
       lampMat.emissiveIntensity = lit ? 0.7 + 2.2 * dark : 0.05;
       beam.visible = lit && dark > 0.1;
@@ -252,15 +229,6 @@ export function buildSouthBeachWorld(_room: Room, snow = woodsDress().snow): Wor
       if (!still) beam.rotation.y = t * 0.35;
       poolMat.opacity = (snow ? 0.32 : 0.6) * dark;
       pools.visible = dark > 0.02;
-    },
-    cull(cam) {
-      camera = cam;
-      // The lamp has its own plain material: it steps aside when the hole beside it opens.
-      cam.getWorldDirection(toCam).negate();
-      side.copy(lamp.position).sub(me);
-      const nearer = side.dot(toCam);
-      lamp.visible = !(open > 0.3 && nearer > 1.1 && side.addScaledVector(toCam, -nearer).length() < 1.7);
-      setPeephole({ x: me.x, y: me.y + 0.2, z: me.z }, open, true);
     },
   };
 }

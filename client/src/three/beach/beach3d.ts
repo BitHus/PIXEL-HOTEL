@@ -400,6 +400,7 @@ export function setupBeach3d(h: Beach3dHooks) {
   const endGlance = (): void => void (glance = -1);
   const place: Place3d = {
     lift: true,
+    shade: true,
     focus() {
       if (glance < 0) return null;
       const a = { x: at().x, z: at().y };

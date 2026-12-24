@@ -189,7 +189,7 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     // Only behind the service partition. Stop before the counter so legs stay hidden behind the bar.
     const partition = me.carryingBatch && g.z > 0 ? roomApart(view.room) : null;
     const behind = partition !== null && me.pos.y < partition.shift;
-    xray.update(me.c.root, (townAvatar() !== null || behind) && me.c.root.visible);
+    xray.update(me.c.root, (townAvatar() !== null || behind || places.current.shade === true) && me.c.root.visible, false, places.current.shade ? 'through' : false);
     view.world.cull?.(rig.camera); // SQ3: the square's tight box cull (after every camera move of this frame)
     stage.renderer.render(stage.scene, rig.camera);
   }

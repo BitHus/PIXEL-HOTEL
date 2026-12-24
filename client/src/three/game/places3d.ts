@@ -56,6 +56,8 @@ export interface Place3d {
   claims?(ray: THREE.Raycaster): boolean;
   /** The camera follows the feet up here (dunes, the lighthouse stairs), not the ground under them. */
   lift?: boolean;
+  /** You show through what stands before you here, in your own colours (core/avatarXray3d.ts 'through'). */
+  shade?: boolean;
   /** A point (cells) the standing view looks at for a moment, null = you. */
   focus?(): { x: number; z: number } | null;
   /** R22-PLACE: a place in a data room that owns a press (hold to chop, the reel): true = claimed, then move and release follow. */
