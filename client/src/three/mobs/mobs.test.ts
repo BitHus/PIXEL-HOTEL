@@ -7,8 +7,8 @@ const CAP = 1500;
 /** An elite adds its outline pass and embers on top. */
 const ELITE_CAP = 2100;
 const BOSS_CAP = 3000;
-/** The Last Pour (24 Dec, from a design sheet): one of him on screen at a time, 22 draws like the king. */
-const POUR_CAP = 3750;
+/** The Last Pour (24 Dec, from a design sheet): one of him on screen at a time, 22 draws like the king; the finish cuts his net finer in the cracks. */
+const POUR_CAP = 6500;
 const capOf = (kind: string): number => (kind === 'last_pour' ? POUR_CAP : kind === 'bone_king' ? BOSS_CAP : CAP);
 
 function stats(mob: Mob): { tris: number; calls: number } {
