@@ -10,6 +10,7 @@ import { bellKeeper, lidWarden } from './bones.ts';
 import { boneKing } from './boneKing.ts';
 import { caveBat } from './bats.ts';
 import { mimic } from './beasts.ts';
+import { lastPour } from './lastPour.ts';
 import { gloomBat } from './gloomBat.ts';
 import { rattlebones } from './rattlebones.ts';
 import { tombRam } from './tombRam.ts';
@@ -28,6 +29,7 @@ const BUILDERS: Record<MobKind, MobBuilder> = {
   bog_slime: bogSlime, twin_ooze: twinOoze, rattlebones, ash_bowman: ashBowman, tomb_ram: tombRam, wickling,
   lid_warden: lidWarden, gloom_bat: gloomBat, bell_keeper: bellKeeper, mimic, bone_king: boneKing, laser_sentinel: laserSentinel,
   cave_slime: caveSlime, cave_bat: caveBat, pebble_mite: pebbleMite, rock_worm: rockWorm, glint_beetle: glintBeetle,
+  last_pour: lastPour,
 };
 
 const EMBERS = 9;

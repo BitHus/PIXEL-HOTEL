@@ -7,7 +7,9 @@ const CAP = 1500;
 /** An elite adds its outline pass and embers on top. */
 const ELITE_CAP = 2100;
 const BOSS_CAP = 3000;
-const capOf = (kind: string): number => (kind === 'bone_king' ? BOSS_CAP : CAP);
+/** The Last Pour (24 Dec, from a design sheet): one of him on screen at a time, 22 draws like the king. */
+const POUR_CAP = 3750;
+const capOf = (kind: string): number => (kind === 'last_pour' ? POUR_CAP : kind === 'bone_king' ? BOSS_CAP : CAP);
 
 function stats(mob: Mob): { tris: number; calls: number } {
   let tris = 0;
@@ -40,10 +42,10 @@ const POSES: Record<string, MobPose> = {
 };
 
 describe('3D mobs', () => {
-  it('has the roster of PLAN-CONTROLS-MOBS Part B: 10 crypt mobs + the Bone King + the L7 Laser Sentinel, 5 mine critters', () => {
-    expect(CRYPT_MOBS).toHaveLength(12);
+  it('has the roster of PLAN-CONTROLS-MOBS Part B: 10 crypt mobs + the Bone King + the L7 Laser Sentinel + The Last Pour, 5 mine critters', () => {
+    expect(CRYPT_MOBS).toHaveLength(13);
     expect(MINE_MOBS).toHaveLength(5);
-    expect(new Set(MOB_KINDS).size).toBe(17);
+    expect(new Set(MOB_KINDS).size).toBe(18);
     for (const k of MOB_KINDS) expect(MOB_NAMES[k]).toBeTruthy();
   });
 
@@ -53,7 +55,7 @@ describe('3D mobs', () => {
       const elite = stats(createMob(kind, { elite: true }));
       expect(plain.tris).toBeGreaterThan(200);
       expect(plain.tris).toBeLessThanOrEqual(capOf(kind));
-      expect(elite.tris).toBeLessThanOrEqual(kind === 'bone_king' ? BOSS_CAP : ELITE_CAP);
+      expect(elite.tris).toBeLessThanOrEqual(kind === 'bone_king' || kind === 'last_pour' ? capOf(kind) : ELITE_CAP);
       expect(elite.tris).toBeGreaterThan(plain.tris);
       expect(plain.calls).toBeLessThanOrEqual(40);
     });
@@ -142,7 +144,7 @@ describe('3D mobs', () => {
 
   it('uses palette colours only (the graded crypt mobs: a palette colour or a ramp between two, times the baked form shade)', () => {
     const allowed = PALETTE.map((h) => new THREE.Color(h));
-    const GRADED = new Set(['bog_slime', 'twin_ooze', 'rattlebones', 'ash_bowman', 'tomb_ram', 'wickling', 'gloom_bat', 'mimic', 'bone_king']);
+    const GRADED = new Set(['bog_slime', 'twin_ooze', 'rattlebones', 'ash_bowman', 'tomb_ram', 'wickling', 'gloom_bat', 'mimic', 'bone_king', 'last_pour']);
     for (const kind of MOB_KINDS.filter((m) => !GRADED.has(m))) {
       createMob(kind, { elite: true }).root.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return;
