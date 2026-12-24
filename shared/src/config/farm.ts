@@ -108,13 +108,13 @@ export const PLANT_ROOMS = ['hotel', 'shop', 'farm', 'cellar'] as const;
 export const PLANTS_ROOM_CAP = { farm: 80, hotel: 16, shop: 8, cellar: 8 } as const;
 /**
  * R21-CELLAR-1a GROWING IN THE DARK: the cellar's fixed LOAM bed cells per cellar level ([col, row], level 1 first; each level keeps the ones
- * before): along the damp west wall and the south wall, clear of the stair foot and the start stores (cellarFurnishing.ts). Only DARK crops
+ * before): along the damp west wall and round its front corner (SAVE 77: the 12 x 8 cellar), clear of the stair foot and the start stores (cellarFurnishing.ts). Only DARK crops
  * (crops.json `dark`) grow there; no blocks, no splicing in the cellar.
  */
 export const CELLAR_LOAM_CELLS: readonly (readonly (readonly [number, number])[])[] = [
-  [[0, 2], [0, 3], [0, 4], [1, 4]],
-  [[0, 2], [0, 3], [0, 4], [1, 4], [2, 4], [3, 4]],
-  [[0, 2], [0, 3], [0, 4], [1, 4], [2, 4], [3, 4], [0, 5], [0, 6]],
+  [[0, 2], [0, 3], [0, 4], [0, 5]],
+  [[0, 2], [0, 3], [0, 4], [0, 5], [0, 6], [0, 7]],
+  [[0, 2], [0, 3], [0, 4], [0, 5], [0, 6], [0, 7], [1, 7], [2, 7]],
 ];
 /** R21-CELLAR-1a: the first visit to a cellar plants these (one ripe, one young) and gives these spores, once per save (cellarSprouts.ts). */
 export const CELLAR_FIRST_SPORES = 3;

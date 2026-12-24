@@ -6,6 +6,7 @@ import { cellarBuiltLine, setupRoom3d, type Room3dHooks } from './room3d.ts';
 
 let panel: RoomHooks;
 vi.mock('../../ui/roomPanel.ts', () => ({
+  CELLAR_LEVEL_GAIN: { 1: 'Level 2', 2: 'Level 3' },
   createRoomPanel: (_ui: HTMLElement, hooks: RoomHooks) => {
     panel = hooks;
     return {};

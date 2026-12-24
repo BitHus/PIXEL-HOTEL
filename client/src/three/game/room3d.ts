@@ -7,7 +7,7 @@ import { CELLAR_BUILD_COST, CELLAR_RACK_MAX_BY_LEVEL, innDoorSpots, pondCharmLin
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { ROOM_NAMES } from '../../ui/infoPanel.ts';
 import type { Panels } from '../../ui/panels.ts';
-import { createRoomPanel } from '../../ui/roomPanel.ts';
+import { CELLAR_LEVEL_GAIN, createRoomPanel } from '../../ui/roomPanel.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
 import { worldTypePicker } from './worldTypePicker3d.ts';
@@ -57,7 +57,7 @@ export function setupRoom3d(h: Room3dHooks): Room3d {
       const r = h.room();
       const cost = r.id === roomId ? upgradeCost(r) : null;
       if (cost === null) return;
-      const detail = `${ROOM_NAMES[r.kind]} to level ${r.level + 1}: ${r.kind === 'farm' ? 'more room for soil and plants' : 'the room grows'}.`;
+      const detail = (r.kind === 'cellar' && CELLAR_LEVEL_GAIN[r.level]) || `${ROOM_NAMES[r.kind]} to level ${r.level + 1}: ${r.kind === 'farm' ? 'more room for soil and plants' : 'the room grows'}.`;
       if (!(await confirmBuy(h.ui, { name: 'Room upgrade', detail, price: cost, yes: 'Upgrade', gold: gems }))) return;
       const next = await api.upgradeRoom(roomId);
       if (!next) return toast(`Not enough ${moneyWords()}.`);

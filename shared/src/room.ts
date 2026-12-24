@@ -27,6 +27,7 @@ import type { BlockCell } from './blockTypes.ts';
 import type { Point, Rect, SeedId } from './types.ts';
 import type { RoomDrop } from './roomDrops.ts';
 import type { WorldType } from './worldType.ts';
+import { planDoorX, planRects, type RoomPlan } from './roomPlan.ts';
 
 /** The hotel room, the shop, the farm (step 9b) and the lakeside (step 9f). */
 export type RoomKind = 'hotel' | 'shop' | 'farm' | 'lakeside' | 'cellar';
@@ -91,6 +92,8 @@ export interface Room {
    * it (roomShapes.json apartNook, innDoors.json shopApartV3). Every new tavern is 3; an older one only after the player's yes.
    */
   planV?: 1 | 2 | 3;
+  /** TILE BY TILE (SAVE 77, roomPlan.ts): the player's own floor plan. Absent = the fixed shape of its level. */
+  plan?: RoomPlan;
   /** ROOM DROPS (SAVE 46): items lying on the floor (roomDrops.ts). Absent = none (rooms made since 46 may leave it out). */
   drops?: RoomDrop[];
   /** WORLD TYPE TAG (R5-1, TW0; worldType.ts): one type for a visitable room ('trade', ...). Absent = none (optional: no SAVE bump). */
@@ -318,13 +321,13 @@ export function createRoom(id: number, kind: RoomKind, level: RoomLevel, ownerId
 
 /** The same room at another level of its shape (the size follows). */
 export function roomAtLevel(room: Room, level: RoomLevel): Room {
-  const b = boundsOf(levelRects(room.shape, level, room.kind, room.annexAbove === true, room.backRooms === 'apart', room.planV));
+  const b = boundsOf(planRects(room.plan) ?? levelRects(room.shape, level, room.kind, room.annexAbove === true, room.backRooms === 'apart', room.planV));
   return { ...room, level, w: b.x + b.w, h: b.y + b.h };
 }
 
 /** The floor's rectangles. */
 export function floorRects(room: Room): Rect[] {
-  return levelRects(room.shape ?? defaultShape(room.kind), room.level, room.kind, room.annexAbove === true, room.backRooms === 'apart', room.planV);
+  return planRects(room.plan) ?? levelRects(room.shape ?? defaultShape(room.kind), room.level, room.kind, room.annexAbove === true, room.backRooms === 'apart', room.planV);
 }
 
 /** The floor's bounding box. */
@@ -334,7 +337,7 @@ export function floorRect(room: Room): Rect {
 
 /** The x of the middle of the door. */
 export function doorX(room: Room): number {
-  return shapeLevel(room.shape ?? defaultShape(room.kind), room.level).door.x * BUILD_CELL;
+  return planDoorX(room.plan) ?? shapeLevel(room.shape ?? defaultShape(room.kind), room.level).door.x * BUILD_CELL;
 }
 
 /** True if the point lies on the floor (edges count). */

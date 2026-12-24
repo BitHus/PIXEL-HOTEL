@@ -20,6 +20,7 @@ import { clearDoorSpots } from './innDoorClear.ts';
 import { blocksOverlapping } from './blocks.ts';
 import { shiftAnnexContents } from './cellarRooms.ts';
 import { annexUpgradeMap, remapRoomContents } from './kitchenAbove.ts';
+import { rehangWalls } from './wallMove.ts';
 import { doorZoneRect, paintFloorCells, paintWholeFloor, rectsOverlap, roomAtLevel, type Room } from './room.ts';
 import { findStyle, stylePrice } from './styles.ts';
 import { GEAR_TYPES, type ShopGearId } from './gear.ts';
@@ -116,10 +117,12 @@ export function upgradeRoom(state: GameState, roomId: number, at: number): GameS
   // The kitchen annex: above the main floor (19 Nov) nothing moves unless the data grows the annex's height (annexUpgradeMap); an old annex below moves down with the floor.
   const map = grown.annexAbove === true ? annexUpgradeMap(room, grown) : null;
   const moved = grown.annexAbove === true ? (map ? remapRoomContents(paid, room, grown, map) : paid) : shiftAnnexContents(paid, room, grown);
+  // What hung on a side or front wall that moved goes to the new wall (it stayed behind in the room before 24 Dec).
+  const hung = rehangWalls(moved.items, grown);
   // The new door zone must be free: what stands there goes back.
   const zone = doorZoneRect(grown);
-  let items = moved.items;
-  for (const i of moved.items) {
+  let items = hung;
+  for (const i of hung) {
     const t = getFurnitureType(i.typeId);
     if (i.roomId !== roomId || i.onItemUid !== null || t.wall || t.noPickup) continue;
     const fp = footprintRect(i, t);

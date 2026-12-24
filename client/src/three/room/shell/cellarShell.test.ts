@@ -29,12 +29,12 @@ function build(level: 1 | 2 | 3) {
 const inside = (lo: number, hi: number, d: [number, number]): boolean => hi > d[0] + 1e-6 && lo < d[1] - 1e-6;
 
 describe('CELLAR 13 DEC cellar shell', () => {
-  it('a great cask per level, 3 / 4 niches, one rack, a lantern by the stair; nothing in a door span', () => {
+  it('a great cask per level, 3 / 4 niches, one rack, a lantern by the stair (5 / 6 niches since the 12 x 8 cellar); nothing in a door span', () => {
     for (const level of [1, 2, 3] as const) {
       const { lay, north, south } = cellar(level);
       expect(lay.bays.filter((b) => b.use === 'cask').length, `L${level} casks`).toBe(level);
       expect(lay.bays.filter((b) => b.use === 'rack').length).toBe(1);
-      expect(lay.bays.filter((b) => b.use === 'niche' || b.use === 'rack').length, `L${level} niches`).toBe(level >= 2 ? 4 : 3);
+      expect(lay.bays.filter((b) => b.use === 'niche' || b.use === 'rack').length, `L${level} niches`).toBe(level >= 2 ? 6 : 5);
       expect(lay.lantern).not.toBeNull();
       for (const b of lay.bays) {
         if (b.use === 'cask') expect(b.b - b.a - RIB_W).toBeGreaterThanOrEqual(CASK_D);

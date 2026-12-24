@@ -2,6 +2,7 @@
 // (never between two cells), a little moss in the corners. The cells are shared cellarLoamCells; look only, no rule, cell or nav change.
 import * as THREE from 'three';
 import { box, cyl } from '../../kit.ts';
+import { BEAM, RAIL } from './tones.ts';
 
 /** Damp earth: a shade between the palette's night and walnut. */
 const CLOD = new THREE.MeshStandardMaterial({ color: '#3a2a29', roughness: 1 });
@@ -37,8 +38,8 @@ export function buildLoamBed(stat: THREE.Object3D, cells: readonly BedCell[], w:
   }
   for (const { c, r, dx, dz } of bedKerbs(cells, w, h)) {
     const along = dz !== 0;
-    box(stat, along ? 1.06 : 0.08, 0.12, along ? 0.08 : 1.06, 'walnut', c + 0.5 + dx * 0.48, 0, r + 0.5 + dz * 0.48, 0.015);
+    box(stat, along ? 1.06 : 0.08, 0.12, along ? 0.08 : 1.06, BEAM, c + 0.5 + dx * 0.48, 0, r + 0.5 + dz * 0.48, 0.015);
     // A peg holds each plank.
-    box(stat, 0.07, 0.16, 0.07, 'clay', c + 0.5 + dx * 0.44 + (along ? 0.36 : 0), 0, r + 0.5 + dz * 0.44 + (along ? 0 : 0.36), 0.01);
+    box(stat, 0.07, 0.16, 0.07, RAIL, c + 0.5 + dx * 0.44 + (along ? 0.36 : 0), 0, r + 0.5 + dz * 0.44 + (along ? 0 : 0.36), 0.01);
   }
 }

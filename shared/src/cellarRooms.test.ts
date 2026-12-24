@@ -128,7 +128,7 @@ describe('building the cellar (CEL-4)', () => {
     const built = buildCellar(start, 5)!;
     expect(built.player.wallet.gems).toBe(start.player.wallet.gems - CELLAR_BUILD_COST);
     expect(built.ledger.at(-1)).toMatchObject({ reason: 'build' });
-    expect(cellarOf(built)).toMatchObject({ kind: 'cellar', level: 1, w: 256, h: 160 });
+    expect(cellarOf(built)).toMatchObject({ kind: 'cellar', level: 1, w: 384, h: 256 });
     const racks = kegRacks(built.items, cellarRoomIds(built));
     expect(racks).toHaveLength(1);
     expect(racks[0]!.roomId).toBe(cellarOf(built).id);
@@ -162,7 +162,7 @@ describe('building the cellar (CEL-4)', () => {
     const c = cellarOf(built);
     expect(upgradeCost(c)).toBe(400);
     const l2 = upgradeRoom(built, c.id, 6)!;
-    expect(cellarOf(l2)).toMatchObject({ level: 2, w: 320 });
+    expect(cellarOf(l2)).toMatchObject({ level: 2, w: 384 });
     expect(upgradeCost(cellarOf(l2))).toBe(900);
     expect(kegRacks(l2.items, cellarRoomIds(l2))).toHaveLength(1);
     expect(upgradeCost(tavernOf(built))).toBe(300);

@@ -1,6 +1,7 @@
 import { canPlace, getFurnitureType } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
+import { cellarRackSpot } from './cellarRooms.ts';
 import { createRoom } from './room.ts';
 import { addSeen, isSeen } from './seen.ts';
 
@@ -10,9 +11,9 @@ const MARK = 'cellar:furnished';
 const STORES = [
   { typeId: 'barrel', x: 16, y: 32, facing: 'down' },
   { typeId: 'crate', x: 16, y: 64, facing: 'right' },
-  { typeId: 'barrel', x: 240, y: 128, facing: 'down' },
-  { typeId: 'crate', x: 240, y: 160, facing: 'down' },
-  { typeId: 'barrel', x: 208, y: 160, facing: 'down' },
+  { typeId: 'barrel', x: 368, y: 224, facing: 'down' },
+  { typeId: 'crate', x: 368, y: 256, facing: 'down' },
+  { typeId: 'barrel', x: 336, y: 256, facing: 'down' },
 ] as const;
 
 /** Furnish the original level-one layout once. Never move a rack or touch its ageing batches. */
@@ -29,7 +30,7 @@ export function furnishCellar(state: GameState, at: number): GameState {
   const here = state.items.filter(i => i.roomId === room.id);
   const rack = here[0];
   if (here.length !== 1 || !rack || rack.typeId !== 'keg_rack' || rack.ownerId !== player.id ||
-      rack.x !== 128 || rack.y !== 32 || rack.facing !== 'down' || rack.rot || rack.onItemUid !== null) return state;
+      (rack.x !== 128 && rack.x !== cellarRackSpot(room)) || rack.y !== 32 || rack.facing !== 'down' || rack.rot || rack.onItemUid !== null) return state;
   // If the original build has aged out of the ledger, a replacement rack could look identical.
   const build = state.ledger.find(e => e.reason === 'build' && e.note === 'the cellar');
   if (!build?.furnitureUids?.includes(rack.uid)) return state;

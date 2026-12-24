@@ -15,7 +15,7 @@ import { flameInstanced } from './fx/flame3d.ts';
 import { fatBarrel } from './models/chunky.ts';
 import { houseMaterial, houseVertices } from './room/houseMaterial.ts';
 import { mergeStatic, ROOM_CHUNK } from './room/mergeStatic.ts';
-import { buildCellarShell, type CellarLayout, cellarLayout, type CellarShell } from './room/shell/cellarShell.ts';
+import { buildCellarShell, type CellarLayout, cellarLayout, type CellarShell, LANTERN_POWER } from './room/shell/cellarShell.ts';
 import { buildLoamBed } from './room/shell/loamBed.ts';
 import { buildKitchenShell, HEARTH_LINTEL_Y, type KitchenLayout, kitchenLayout, type KitchenShell, type ShellFlame } from './room/shell/kitchenShell.ts';
 import { tavernWindow } from './room/shell/tavernWindows.ts';
@@ -96,7 +96,7 @@ export interface World {
   /** Optional (T13C-5, artist 17 Dec): the scene's sky colour in this room over night and day (the cellar under the tavern: dark earth). */
   backdrop?: string;
   /** Optional (TAVERN 24 DEC): lamp-lit indoors: dusk with candle light at night (stage.ts setLamplit). */
-  lamplit?: boolean;
+  lamplit?: boolean | 'vault';
   /** Optional (THE PARK 24 DEC): out of doors: no ceiling lamps (stage.ts setOpenAir). */
   openAir?: boolean;
 }
@@ -199,9 +199,9 @@ function wallPieceParts(p: THREE.Object3D, nx: number, nz: number, x: number, z:
   }
   if (look.cellar) {
     const warm = look.brew === true;
-    box(group, 1.02, 0.42, 0.22, warm ? STONE : 'dusk', 0, 0, -0.09, 0);
-    box(group, 1.02, 0.04, 0.24, warm ? STONE_LIT : 'night', 0, 0.4, -0.08, 0);
-    if (!warm) for (const [w, h, sx, sy, dark] of FOOTING_STONES[i % FOOTING_STONES.length]!) box(group, w, h * 0.8, 0.03, dark ? 'walnut' : 'slate', sx, sy * 0.55, 0.02, 0);
+    box(group, 1.02, 0.42, 0.22, warm ? STONE : STONE_DARK, 0, 0, -0.09, 0);
+    box(group, 1.02, 0.04, 0.24, warm ? STONE_LIT : STONE, 0, 0.4, -0.08, 0);
+    if (!warm) for (const [w, h, sx, sy, dark] of FOOTING_STONES[i % FOOTING_STONES.length]!) box(group, w, h * 0.8, 0.03, dark ? STONE : STONE_LIT, sx, sy * 0.55, 0.02, 0);
     box(group, 1.02, WALL_H - 0.42, 0.18, uppers[i % uppers.length]!, 0, 0.42, -0.1, 0);
     box(group, 1.04, 0.14, 0.28, trim, 0, WALL_H - 0.12, -0.08);
     // KITCHEN APART step 2: the brewhouse wears this stone look too and keeps the windows the shared wall rule gives it (cellars have none).
@@ -513,7 +513,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const doorCx = doorX(room) / U;
   const doorZ = doorY(room) / U;
   const uppers = wallUppers(room);
-  const trim = cellar ? 'dusk' : tavern && shellOn() ? BEAM : 'walnut';
+  const trim = cellar ? STONE : tavern && shellOn() ? BEAM : 'walnut';
   // TAVERN LOOK 13 DEC (room/shell, ?shell=0 = the old look): the kitchen annex gets its own walls and architecture.
   const shell = shellOn();
   const home = shell && isHomeRoom(room);
@@ -783,7 +783,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const radius = Math.hypot(cx, cz) + 3.4;
   // CELLAR 13 DEC: the cellar is dug into dark earth (no grass, no pines, no flowers, no fireflies: it is under the tavern).
   // OUTSIDE 24 DEC: the tavern and your own room stand in a yard (above), every other room keeps its island.
-  if (!yard) cyl(stat, radius, radius - 0.4, 0.5, cellarShellOn ? 'outline' : 'forest', cx, -1.15, cz, 40).castShadow = false;
+  if (!yard) cyl(stat, radius, radius - 0.4, 0.5, cellarShellOn ? new THREE.MeshBasicMaterial({ color: hex('ink'), toneMapped: false, fog: false }) : 'forest', cx, -1.15, cz, 40).castShadow = false;
   // T13C-5 (artist 17 Dec): the cellar has no floating rock under it: its earth melts into the dark backdrop (World.backdrop).
   if (!cellarShellOn && !yard) {
     cyl(stat, radius - 0.4, radius * 0.45, 3.2, 'walnut', cx, -4.35, cz, 11);
@@ -927,7 +927,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     windowGlass: glass,
     shellKey: shellPlanKey(plan),
     ...(cellarShellOn ? { backdrop: hex('ink') } : {}),
-    ...(tavern ? { lamplit: true } : {}),
+    ...(tavern ? { lamplit: true } : cellarShellOn ? { lamplit: 'vault' as const } : {}),
     ...(vault?.board ? { ledgerBoard: () => ((dirs.get('0,-1')?.group.scale.y ?? 1) < 0.6 ? null : vault.board) } : {}),
     ...(calendar ? { wallCalendar: () => ((dirs.get(`${calendar.nx},${calendar.nz}`)?.group.scale.y ?? 1) < 0.6 ? null : calendarHit) } : {}),
     cutaway(camX, camZ, dt) {
@@ -1027,9 +1027,8 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
       }
       if (pools) (pools.material as THREE.MeshBasicMaterial).opacity = (isNight ? 1 : 0.3) * warmShare(warm, 0.4);
       if (vault) {
-        const k = isNight ? 1 : 0.5;
-        vault.lights.forEach((l, i) => (l.intensity = (i === 0 ? 5 : 4) * flameFactor(1.1 + i * 2.7, t * 1.2, reducedMotion()) * k));
-        (vault.pools.material as THREE.MeshBasicMaterial).opacity = isNight ? 1 : 0.4;
+        // Under the ground: the same lantern light by day and by night (stage.ts VAULT).
+        vault.lights.forEach((l, i) => (l.intensity = LANTERN_POWER[i]! * flameFactor(1.1 + i * 2.7, t * 1.2, reducedMotion())));
       }
       if (kitchen) kitchen.light.intensity = 6 * flameFactor(2.3, t * 1.3, reducedMotion()) * (isNight ? 1 : 0.35);
       const ownSmoke = (hearthWall?.scale.y ?? 1) > 0.5 && hearthK > 0.5;

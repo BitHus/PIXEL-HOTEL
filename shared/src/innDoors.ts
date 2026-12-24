@@ -11,6 +11,7 @@ import innDoorData from '../data/innDoors.json';
 import { BUILD_CELL, DOOR_TAP_FRONT_CELLS, DOOR_TAP_SIDE_CELLS, SIDE_BORDER, WALL_BAND } from './config.ts';
 import type { GameState } from './gameState.ts';
 import { roomApart, type Room } from './room.ts';
+import { validPlan } from './roomPlan.ts';
 import type { Facing, Point, Rect } from './types.ts';
 
 export type InnDoorId =
@@ -42,7 +43,7 @@ export interface InnDoorData {
 }
 
 /** The room fields the doors depend on. */
-export type DoorRoom = Pick<Room, 'kind' | 'shape' | 'level'> & { annexAbove?: boolean; backRooms?: 'apart'; planV?: 1 | 2 | 3 };
+export type DoorRoom = Pick<Room, 'kind' | 'shape' | 'level' | 'plan'> & { annexAbove?: boolean; backRooms?: 'apart'; planV?: 1 | 2 | 3 };
 
 /** A door of a room in world px. */
 export interface InnDoorSpot extends InnDoorData {
@@ -74,7 +75,9 @@ export function innDoorSpots(room: DoorRoom): InnDoorSpot[] {
   // R21-LAYOUT-1a: planV 2 = the cellar stairs behind the bar (shopApartV2); 3 = the cellar door in the wall left of the bar (shopApartV3).
   const kind = room.kind === 'shop' && roomApart(room) ? (room.planV === 3 ? 'shopApartV3' : room.planV === 2 ? 'shopApartV2' : 'shopApart') : room.kind === 'shop' && room.annexAbove !== true ? 'shopLegacy' : room.kind;
   const shape = FILE.rooms[kind]?.[room.shape];
-  const list = shape?.[room.level - 1] ?? [];
+  // TILE BY TILE (SAVE 77): new floor left of the core shifts the core, and its doors with it.
+  const ox = validPlan(room.plan)?.ox ?? 0;
+  const list = (shape?.[room.level - 1] ?? []).map((d) => (ox ? { ...d, col: d.col + ox } : d));
   return list.map((d) =>
     d.side === 'west'
       ? {

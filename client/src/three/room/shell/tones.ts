@@ -27,6 +27,9 @@ export const STONE_LIT = tone('#a8a7a6');
 export const SANDSTONE = tone('#957a5c', PAT.stone);
 export const SANDSTONE_LIT = tone('#ae9372');
 export const STONE_DARK = tone('#74747a');
+/** Fired red stone: the ring of the cellar's stair door, nothing else. */
+export const BRICK = tone('#8a4a3a');
+export const BRICK_LIT = tone('#a05c48');
 /** Blackened iron: bands, hinges, brackets. */
 export const IRON = tone('#474c5a');
 export const IRON_LIT = tone('#7d8494');

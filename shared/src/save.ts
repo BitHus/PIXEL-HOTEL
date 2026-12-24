@@ -14,6 +14,7 @@ import { createRoom, type Room } from './room.ts';
 import { isSeedId } from './materials.ts';
 import { clearDoorSpots } from './innDoorClear.ts';
 import { widenStoves } from './stoveWide.ts';
+import { growCellar } from './bigCellar.ts';
 import { addCellarForRacks, dissolveKitchenRoom, growKitchenAnnex, moveKitchenToAnnex } from './cellarRooms.ts';
 import { retireRoundTables } from './retireRoundTable.ts';
 import { convertCounters } from './modularBar.ts';
@@ -512,6 +513,9 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // 72 -> 73 (OWN WORLDS, 23 Dec): GameState.worlds, empty (worlds.ts). The home land stays GameState.realm, untouched. One block (world_lock,
   // no seed): an older build would drop it and the worlds (OLD CLIENT GUARD, saveIds.test.ts).
   72: (state) => (isObject(state) && state.worlds === undefined ? { ...state, worlds: emptyWorlds() } : state),
+  // 76 -> 77 (THE BIG CELLAR, 24 Dec): every cellar is 12 x 8, mushrooms follow their bed, what hung on a wall that moved hangs on the new one,
+  // bought floor becomes tile credit (Room.plan, bigCellar.ts). Room.plan is read from this version on (roomPlan.ts).
+  76: (state) => (isObject(state) && Array.isArray(state.rooms) && Array.isArray(state.items) && isObject(state.player) && isObject(state.tavern) ? growCellar(state as unknown as GameState) : state),
   // 75 -> 76 (SILVER, GOLD, COBALT, 24 Dec): no shape change. Six new bag ids and three mine rocks (a run in the save may stand on a floor with
   // them): an older build does not know them (OLD CLIENT GUARD, saveIds.test.ts). Nothing an older save holds changes.
   75: (state) => state,

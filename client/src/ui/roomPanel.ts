@@ -10,6 +10,12 @@ import { panelShell } from './panelShell.ts';
 import { stylePreviewUrl } from '../render/stylePaint.ts';
 import { moneyWords } from './moneyWord.ts';
 
+/** What the next cellar level gives (by the level you have). */
+export const CELLAR_LEVEL_GAIN: Partial<Record<number, string>> = {
+  1: 'Level 2: a third keg rack, reserve casks and a longer mushroom bed.',
+  2: 'Level 3: the longest mushroom bed and a third great cask on show.',
+};
+
 export interface RoomHooks {
   upgrade(roomId: number): void;
   applyStyle(roomId: number, kind: StyleKind, id: string): void;
@@ -119,6 +125,12 @@ export function createRoomPanel(parent: HTMLElement, hooks: RoomHooks): RoomPane
       up.disabled = cost === null;
       up.classList.toggle('poor', cost !== null && gold < cost);
       if (cost !== null) up.title = `Level ${room.level + 1}: the room grows to the right and down.`;
+      // SAVE 77: the cellar has its full floor from the start; a level gives stores.
+      const gain = room.kind === 'cellar' && cost !== null ? CELLAR_LEVEL_GAIN[room.level] : undefined;
+      if (gain) {
+        up.title = gain;
+        facts.append(el('div', 'room-star-tip', gain));
+      }
       if (room.kind === 'lakeside') {
         // The lakeside is not buildable in v1: no upgrade, no styles, no furniture.
         body.replaceChildren(el('div', 'room-facts inset', sizeText(room)), el('div', 'panel-info', 'Chop the trees for wood and fish in the lake. You cannot build here.'));

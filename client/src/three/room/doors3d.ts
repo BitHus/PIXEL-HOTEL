@@ -8,7 +8,7 @@ import { shellOn } from './shell/shellFlags.ts';
 import { WALL_FACE } from './itemPose.ts';
 import { mergeStatic } from './mergeStatic.ts';
 import { buildDoorMats } from './doorMats3d.ts';
-import { BEAM, BOARD, BOARD_LIT, IRON, IRON_LIT, STONE, STONE_DARK, STONE_LIT } from './shell/tones.ts';
+import { BEAM, BOARD, BOARD_LIT, BRICK, BRICK_LIT, IRON, IRON_LIT, STONE, STONE_DARK, STONE_LIT } from './shell/tones.ts';
 import { wordSign } from './wordSign3d.ts';
 
 export const DOOR_H = 1.75;
@@ -223,10 +223,17 @@ function cellarDoor(g: THREE.Group, w: number): void {
   const H = DOOR_H - 0.55;
   const R = w / 2 - 0.16;
   for (const s of [-1, 1]) {
-    box(g, 0.22, H, 0.16, 'tan', s * (w / 2 - 0.13), 0, 0.06, 0);
-    for (const y of [0.3, 0.85]) box(g, 0.26, 0.2, 0.17, 'sand', s * (w / 2 - 0.13), y, 0.065, 0);
+    box(g, 0.22, H, 0.16, STONE_DARK, s * (w / 2 - 0.13), 0, 0.06, 0);
+    for (const y of [0.3, 0.85]) box(g, 0.26, 0.2, 0.17, STONE_LIT, s * (w / 2 - 0.13), y, 0.065, 0);
   }
-  archTop(g, R + 0.2, 0.12, 'tan', 0, H, 0.03, 10);
+  archTop(g, R + 0.2, 0.12, BRICK, 0, H, 0.03, 10);
+  // The ring of red wedge stones: the one red arch down here is the way out (innDoorHint says so).
+  for (let i = 0; i < 9; i++) {
+    const a = ((i + 0.5) / 9) * Math.PI;
+    const m = box(g, 0.24, (Math.PI * (R + 0.1)) / 9 - 0.025, 0.17, i % 2 ? BRICK : BRICK_LIT, 0, 0, 0.05, 0);
+    m.position.set(Math.cos(a) * (R + 0.1), H + Math.sin(a) * (R + 0.1), 0.05);
+    m.rotation.z = a;
+  }
   archTop(g, R, 0.03, 'outline', 0, H, 0.085, 10);
   // The door: planks filling the arch, iron bands, studs and a ring.
   box(g, w - 0.44, H, 0.05, 'outline', 0, 0, 0.02, 0);
@@ -243,7 +250,7 @@ function cellarDoor(g: THREE.Group, w: number): void {
   cyl(g, 0.035, 0.035, 0.015, 'gold', w / 2 + 0.12, 0.97, 0.08, 8).rotation.x = Math.PI / 2;
   box(g, 0.025, 0.12, 0.015, 'gold', w / 2 + 0.12, 0.84, 0.08, 0);
   // A worn stone step: the spot you walk onto.
-  box(g, w - 0.3, 0.04, 0.6, 'slate', 0, 0, 0.45, 0.02);
+  box(g, w - 0.3, 0.04, 0.6, STONE, 0, 0, 0.45, 0.02);
 }
 
 /**
