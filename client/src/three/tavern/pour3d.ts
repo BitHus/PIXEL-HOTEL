@@ -320,7 +320,7 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
       }
       // Once it is all there, the world behind it rests.
       const full = show && place?.full === true && now - shownAt > 200;
-      if (full !== cover) setWorldCovered((cover = full));
+      if (full !== cover) setWorldCovered('tap', (cover = full));
       if (!show) return;
       // MANAGER 23 DEC: one text only. The order card says to hold in every form it has; the pill speaks only when no card does.
       const strip = document.querySelector<HTMLElement>('.orders-strip');

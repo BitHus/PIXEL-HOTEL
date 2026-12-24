@@ -195,6 +195,6 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     const behind = partition !== null && me.pos.y < partition.shift;
     xray.update(me.c.root, (townAvatar() !== null || behind || places.current.shade === true) && me.c.root.visible, false, places.current.shade ? 'through' : false);
     view.world.cull?.(rig.camera); // SQ3: the square's tight box cull (after every camera move of this frame)
-    if (!worldCovered()) stage.renderer.render(stage.scene, rig.camera); // the drawn tap fills a phone's screen while you pour
+    if (!worldCovered()) stage.renderer.render(stage.scene, rig.camera); // a drawn close look fills a phone's screen
   }
 }

@@ -95,7 +95,9 @@ try {
     console.log('  ', JSON.stringify(await info()));
     await wait(2200);
     await S(`y${i}-3-reel`);
-    await page.waitForFunction(() => !window.__ph3d.lake.fishDebug(), null, { timeout: 60000 });
+    await page.waitForFunction(() => !window.__ph3d.lake.fishDebug(), null, { timeout: 60000, polling: 'raf' });
+    await wait(120);
+    await S(`y${i}-3b-end`);
     await wait(1500);
     await S(`y${i}-4-catch`);
     console.log('  after', JSON.stringify(await info()), '\n  hud:', await vis(), '\n  card:', await page.evaluate(() => document.querySelector('.catch-show')?.innerText.replace(/\n/g, ' / ')));
