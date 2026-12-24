@@ -201,7 +201,8 @@ def from_sheet(path, box, size):
     return finish({(x, y): near(small.getpixel((x, y))[:3]) for x in range(small.width) for y in range(small.height) if small.getpixel((x, y))[3] >= 140}, size)
 
 
-DRAWN = {f.__name__: f for f in (wheat, flour, sugar, dough, raw_kroket, bread, grain_mill, station_prep, station_oven)}
+# wheat.png is the sheaf from the grondstof sheet (bladen/grondstof-pixels), copied by hand: not drawn here
+DRAWN = {f.__name__: f for f in (flour, sugar, dough, raw_kroket, bread, grain_mill, station_prep, station_oven)}
 SHEET = {'kroket': (40, 30, 360, 236), 'sukerbole': (1160, 8, 1500, 236)}
 
 
