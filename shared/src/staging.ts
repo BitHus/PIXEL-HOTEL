@@ -4,6 +4,7 @@
 // allows, or at once when the save shows it was already used (a first walk-in through a door). Nothing is deleted, nothing is ever taken
 // back (renown and level never drop, used stays used). An older save (no Player.staged) keeps everything open. No SAVE bump.
 import stagingData from '../data/staging.json';
+import { WORLD_LOCK_ID } from './config/worlds.ts';
 import { STAGE_CARD_AFTER_SERVED, STAGE_CARD_GAP_MS, STAGE_CARD_GUIDE_QUIET_MS, STAGING_ENABLED } from './config/staging.ts';
 import type { GameState } from './gameState.ts';
 import { getFurnitureType } from './furniture.ts';
@@ -15,7 +16,7 @@ import { isBasicTool } from './toolNeed.ts';
 export const ALWAYS_OPEN = ['tavern', 'square', 'hotel', 'online'] as const;
 export type AlwaysOpenId = (typeof ALWAYS_OPEN)[number];
 
-export const STAGE_IDS = ['land', 'lake', 'crypt', 'mine', 'woods', 'commissions', 'workshop', 'quests', 'castle', 'tailor', 'book', 'cellar', 'cravings', 'skills', 'carnival', 'claw', 'photo', 'showcase', 'bench', 'trophies', 'bardsBeat'] as const;
+export const STAGE_IDS = ['land', 'lake', 'crypt', 'mine', 'woods', 'worlds', 'commissions', 'workshop', 'quests', 'castle', 'tailor', 'book', 'cellar', 'cravings', 'skills', 'carnival', 'claw', 'photo', 'showcase', 'bench', 'trophies', 'bardsBeat'] as const;
 export type StageId = (typeof STAGE_IDS)[number];
 
 /**
@@ -94,6 +95,7 @@ export function stageFacts(state: GameState): StageFacts {
   if (Object.keys(p.seen ?? {}).some((k) => k.startsWith('enemy:')) || p.dailyCrypt !== undefined) used.push('crypt');
   if (p.mineVisits > 0) used.push('mine');
   if (state.woods) used.push('woods'); // R22-PLACE: walked in once
+  if (state.worlds.sought > 0 || state.lens) used.push('worlds'); // OWN WORLDS: a wild world sought once
   // An owned claw cabinet or showcase piece (placed or in the bag) is the thing itself: open at once.
   for (const i of state.items ?? []) {
     const st = furnitureStage(i.typeId);
@@ -131,7 +133,7 @@ export function isUnlocked(open: readonly StageId[], id: StageId | AlwaysOpenId)
 
 /** TESTER 22 DEC #5: the staged things you GO to. Once used (stageFacts `used`) a New card for one is old news; a feature (a bench find,
  *  a won hat) keeps its card, there the evidence is what opened it. */
-export const PLACE_STAGES: readonly StageId[] = ['land', 'lake', 'crypt', 'mine', 'woods', 'cellar', 'castle', 'carnival'];
+export const PLACE_STAGES: readonly StageId[] = ['land', 'lake', 'crypt', 'mine', 'woods', 'worlds', 'cellar', 'castle', 'carnival'];
 
 /**
  * The New cards still to show, in ladder order: open things not seen before. A save that is not staged shows none (nothing is new to it).
@@ -200,6 +202,7 @@ export function furnitureStage(typeId: string): StageId | null {
 /** Is this stall good shown for these open things? Claw and showcase furniture wait, and the tailor's clothes (EI-R2) wait for 'tailor'. */
 export function goodOpen(kind: string, id: string, open: readonly StageId[]): boolean {
   if (kind === 'clothes') return open.includes('tailor');
+  if (id === WORLD_LOCK_ID) return open.includes('worlds'); // OWN WORLDS: nothing to lock before the first wild world
   if (kind !== 'furniture') return true;
   const st = furnitureStage(id);
   return st === null || open.includes(st);

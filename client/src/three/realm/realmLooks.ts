@@ -106,7 +106,7 @@ export function joinOf(kind: string): { join: number; trim: Rgb } {
   if (WAY_KINDS.has(kind)) return { join: JOIN_WAY, trim: wood };
   if (GROUND_KINDS.has(kind)) return { join: JOIN_GROUND, trim: wood };
   if (PATH_BLOCKS.has(kind)) return { join: JOIN_PATH, trim: mix(rgb('silver'), rgb('steel'), 0.45) };
-  if (kind === 'hedge_block' || kind === 'firefly_hedge') return { join: JOIN_HEDGE, trim: wood };
+  if (kind === 'hedge_block' || kind === 't:hedge_block' || kind === 'firefly_hedge') return { join: JOIN_HEDGE, trim: wood };
   const id = kind.includes('@') || kind.startsWith('t:') ? null : realmBlockId(kind);
   return { join: id !== null && isSeeThrough(id) && realmShapeOf(kind) === null ? JOIN_GLASS : 0, trim: wood };
 }

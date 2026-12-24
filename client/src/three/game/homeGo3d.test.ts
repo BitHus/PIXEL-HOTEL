@@ -16,7 +16,7 @@ describe('homeGo3d: a tap on a picture brings you there', () => {
   const walkToPlants = vi.fn();
   const make = () => createHomeGo({
     places: { goPlace, openKind, dataPlaceIn: () => square, away: () => land, switching: false },
-    roomKind: () => kind, tavern: { visit, openCommissions }, realm: { get active() { return land; }, walkToPlants },
+    roomKind: () => kind, tavern: { visit, openCommissions }, realm: { get active() { return land; }, get world() { return land ? 0 : null; }, walkToPlants },
     busy: () => false, arriving: () => false,
   });
   beforeEach(() => {

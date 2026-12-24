@@ -200,7 +200,8 @@ export function swingWonder(s: THREE.Object3D | null, t: number): void {
 }
 
 /** Local boxes for the view test. */
-const BOUNDS: Readonly<Record<WonderId, readonly [number, number, number, number, number, number]>> = {
+/** The room a wonder takes round its origin (x0, y0, z0, x1, y1, z1), its movement in. */
+export const BOUNDS: Readonly<Record<WonderId, readonly [number, number, number, number, number, number]>> = {
   keg_wyrm: [-7, -1, -4, 9, 18, 7],
   sky_carp: [-3.5, -1, -3.5, 12, 17, 12],
   water_clock: [-5, -2, -5, 7, 19, 7],

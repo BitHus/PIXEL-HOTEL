@@ -15,7 +15,7 @@ export function sharedGarden(menu: HTMLElement, api: Pick<GameAPI, 'getFarm' | '
     try {
       const { land } = await api.getFarm();
       if (visit !== here || !(land?.growing || land?.ripe)) return;
-      const { realm } = await api.getRealm();
+      const { realm } = await api.getRealm(0);
       if (visit !== here) return;
       for (const plant of Object.values(realm.plants)) if (!plant.with) here.add(plant.seed);
       refresh();

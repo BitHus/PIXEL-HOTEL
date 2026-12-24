@@ -2,7 +2,7 @@
 // then one GameAPI call. Furniture goes into the bag (the first purchase of a game goes straight into placing); a bought floor or wall
 // is put on the room you are in. Packs open with the 2D pack flow.
 import {
-  isPreciousBlock, blockPrice, catalogPrice, findAtSquare, CROP_TYPES, SEED_YIELD, BLOCK_PACK, fitsRoomKind, getBlockType, getClothing, getFurnitureType, getMaterialType, getStyle,
+  WORLD_LOCK_ID, isPreciousBlock, blockPrice, catalogPrice, findAtSquare, CROP_TYPES, SEED_YIELD, BLOCK_PACK, fitsRoomKind, getBlockType, getClothing, getFurnitureType, getMaterialType, getStyle,
   GEAR_TYPES, hatCatalogPrice, isPublicRoomId, tailorPrice, SEED_PACK, stylePrice, type GainList, type MaterialId, type GameAPI, type PackType, type Player, type Room, type ShopGearId,
   seasonAt, seasonForceFrom, shopHubOn, SHOP_HUB_ENABLED, type StallId, type StyleKind,
   clothingCount, ownedClothing, PREP_BONUS,
@@ -268,11 +268,20 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       const b = getBlockType(id);
       const price = blockPrice(id);
       const tip = roomShapeTips[b.shape ?? 'full'];
-      const facts: BuyFacts = { id, kind: kindLine(id, 'Block'), where: 'Goes into your bag. Build with it in your rooms and on your land.', have: await haveOf(id) };
+      // OWN WORLDS: one lock at a time, and none when every world you may keep is kept.
+      const isLock = id === WORLD_LOCK_ID;
+      if (isLock) {
+        const { lock, keptMax } = await api.getWorlds();
+        if (lock.problem === 'spare') return toast('You already have a world lock. Place it in a wild world first.');
+        if (lock.problem === 'kept_max') return toast(`You already keep ${keptMax} worlds. That is the most.`);
+      }
+      const facts: BuyFacts = { id, kind: kindLine(id, 'Block'), where: isLock ? 'Goes into your bag. Place it in your wild world.' : 'Goes into your bag. Build with it in your rooms and on your land.', have: await haveOf(id) };
       const sure = await confirmBuy(ui, {
         name: b.name,
         facts,
-        detail: isPreciousBlock(id)
+        detail: isLock
+          ? 'Makes a wild world yours for good. Once placed it never comes loose.'
+          : isPreciousBlock(id)
           ? 'Once placed in a room, this block cannot be picked up whole. Breaking it may destroy it.'
           : `${tip ? `${tip} Use` : 'In a room, use'} Build to pick this block up whole. Breaking it may destroy it.`,
         price,
@@ -281,7 +290,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
         cls: 'buy-sheet',
         title: 'Buy this?',
         yes: 'Buy 1',
-        more: { label: `Buy ${BLOCK_PACK}`, price: price * BLOCK_PACK },
+        ...(isLock ? {} : { more: { label: `Buy ${BLOCK_PACK}`, price: price * BLOCK_PACK } }),
       });
       if (!sure) return;
       const qty = sure === 'more' ? BLOCK_PACK : 1;

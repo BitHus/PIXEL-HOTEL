@@ -2,6 +2,7 @@
 // a PLACE is what a room kind adds on top (its taps and its frame update): the tavern (tavern/), the default one here (seats: sit or
 // lie, for the hotel room and the cellar), and later the farm and the lakeside (a folder with a setupX() that returns a Place3d, then
 // places.register(['farm'], place)). Travel: walking onto an Inn door spot (suite - tavern - garden, the cellar), or the Worlds panel.
+import { worldsLinks } from './worldsLinks.ts';
 import { seatHeight } from '../tavern/guestPose.ts';
 import { BED_SEAT_TOP, BED_TOP } from '../models/bedchamber.ts';
 import { MINER_SEAT_TOP } from '../models/minerLodge.ts';
@@ -80,6 +81,8 @@ export interface RunPlace3d {
   go(): void;
   /** True while the player is there (the realm): its card says Here, and every room card opens (also the room the player left). */
   here?(): boolean;
+  /** OWN WORLDS: the card's own Here when that is less than here() (Your land while the player is in another world: Go there goes home). */
+  pinHere?(): boolean;
   /** Leaves it first when another card is chosen (the realm: back to the stage scene). */
   leave?(): Promise<void>;
 }
@@ -334,6 +337,16 @@ export function setupPlaces3d(h: Places3dHooks) {
     if (there) return void openKind(kind, true, undefined, async () => void (await there.leave?.()));
     void openKind(kind);
   };
+  /** OWN WORLDS: to a land from anywhere: a data place (the square, the hotel, a visit) ends first, under the dusk cover, as in goPlace. */
+  const goLand = (go: () => unknown): void => {
+    if (busy) return;
+    panels.close();
+    if (away() || !dataPlaceIn()) return void go();
+    void beat
+      .dark()
+      .then(() => exitDataPlaces())
+      .then(go);
+  };
   // H1: the Worlds panel is the TRAVEL map (pins + Rooms tab); the plain card list stays in the 2D game (ui/travelPanel.ts).
   /** R22-PLACE: into the woodland from anywhere (the land is left first, under the dusk cover). */
   const goWoods = (from: 'town' | 'land' = 'town'): void => {
@@ -387,6 +400,7 @@ export function setupPlaces3d(h: Places3dHooks) {
     ...(h.square ? { square: { status: () => square?.status() ?? '', here: () => (square?.inSquare ?? false) && away() === null, go: goSquare } } : {}),
     // P4 ONE TRAVEL SHEET: on the square the Town tab swaps to the town map (square/worldsRoute.ts says where the player stands).
     wishes: () => wishLines,
+    worlds: { shown: () => worldsLinks()?.shown() ?? false, hereName: () => worldsLinks()?.hereName() ?? null, open: () => worldsLinks()?.open() },
     town: { here: () => worldsPanel() === 'townMap', open: () => panels.show('townMap') },
   });
   bindReception(() => { if (panels.open === 'travel') travel.refreshVisits(); });
@@ -577,7 +591,7 @@ export function setupPlaces3d(h: Places3dHooks) {
       if (place === 'farm' && !farmInUse) return [];
       const kind = CARD_KIND[place];
       const run = runs.get(place);
-      if (run) return [{ place, status: run.status, locked: run.locked(), here: run.here?.() ?? false }];
+      if (run) return [{ place, status: run.status, locked: run.locked(), here: (run.pinHere ?? run.here)?.() ?? false }];
       if (place === 'realm') return [];
       const ready = kind === 'hotel' || kind === 'shop' || (kind !== undefined && places.has(kind));
       return [{ place, status: place === 'shop' ? 'Earn by serving food and drinks' : place === 'hotel' ? 'Your own room' : '', locked: ready ? null : 'Not in 3D yet', here: kind === view.room.kind && away() === null && !isPublicRoomId(view.room.id) }];
@@ -644,6 +658,7 @@ export function setupPlaces3d(h: Places3dHooks) {
     enterPark,
     /** TESTER 7 DEC H1: a data place (square, carnival, Grand Hotel room, visit) is in now; e2e and tests read it. */
     dataPlaceIn,
+    goLand,
     /** True while the player is in an away place (the realm). */
     away: (): boolean => away() !== null,
     useDoor,

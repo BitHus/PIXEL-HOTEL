@@ -9,7 +9,7 @@ export interface HomeGoHooks {
   /** The kind of the room the view shows. */
   roomKind(): string;
   tavern: { visit(uid: number): void; openCommissions(): void };
-  realm: { readonly active: boolean; walkToPlants(keys: readonly string[]): void };
+  realm: { readonly active: boolean; readonly world: number | null; walkToPlants(keys: readonly string[]): void };
   /** Something else has the player's attention (a run, a panel, a pour, a letter). */
   busy(): boolean;
   /** The square is still to come (the game opens there): not calm before it. */
@@ -44,8 +44,8 @@ export function createHomeGo(h: HomeGoHooks): HomeWorld {
       if (t.kind === 'commissions') return h.tavern.openCommissions();
       if (t.kind === 'farm') return void h.places.openKind(t.room ?? 'farm');
       if (t.kind === 'land') {
-        if (!h.realm.active) h.places.goPlace('realm');
-        return void arrive(() => h.realm.active && !h.places.switching, () => h.realm.walkToPlants(t.cells ?? []));
+        if (h.realm.world !== 0) h.places.goPlace('realm');
+        return void arrive(() => h.realm.world === 0 && !h.places.switching, () => h.realm.walkToPlants(t.cells ?? []));
       }
       const uid = t.uid;
       toTavern(() => uid !== undefined && h.tavern.visit(uid));

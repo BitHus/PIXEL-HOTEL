@@ -34,6 +34,13 @@
 
 # NOTES
 
+## OWN WORLDS, SCREENS 24 DEC (coder, branch claude/worldsC-23dec): package C
+- `getRealm()` is the land the player stands on (maybe a wild world). Anything about the HOME land (crops, guide, trophies) asks `getRealm(0)`; a quick sync check is `inOtherWorld()` (game/worldsLinks.ts).
+- Island checks: `islandGen(gen)` (2 or 4), not `gen === 2`, unless it is really about the home island (gate, road, welcome).
+- To a land from anywhere: `places.goLand(...)` + `realm.goTo(id, ms)`; `realm.active` = on some land, `realm.world` = which one (0 home, null none).
+- The arrival view (realm3d `lookWide` / `fitWide`) fits the landmark and the wonder's `BOUNDS`: a bigger wonder needs only its BOUNDS changed.
+- A new block picture needs its id in core/familyIcons.ts, else the 3D page silently shows the code placeholder.
+
 ## OWN WORLDS WITH A LOCK BLOCK 23 DEC (coder, branch claude/worldsA-23dec): package A of vault 03 Ontwerp 'Eigen werelden en wereldslot', SAVE 73
 - GameState.realm is ALWAYS the home land; other worlds live in GameState.worlds. In LocalGameAPI `h.state` is the true state and `h.land` is what a realm call reads: use h.land in every api file that works on "the land the player stands on", h.state for things about home (survey, Midwinter lanterns). Both go in through commit / commitSoon / adopt, which fold (realm/worldState.ts); never assign h.state from a realm rule.
 - A rule that adds to a land goes past realmApi.tooFull before the commit ('world_full'). A rule that plants food passes otherCropsOf(state): one crop cap for all lands.

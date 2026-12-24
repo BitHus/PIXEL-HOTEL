@@ -109,7 +109,7 @@ export function setupSupplyHint3d(h: SupplyHint3dHooks): SupplyHint3d {
           here.plants = [];
           const { land } = await h.api.getFarm();
           if (here !== visit) return;
-          if (land?.growing || land?.ripe) here.plants = Object.values((await h.api.getRealm()).realm.plants);
+          if (land?.growing || land?.ripe) here.plants = Object.values((await h.api.getRealm(0)).realm.plants);
         }
         if (here !== visit) return;
         hint = plantingLine(base, p.materials, here.plants);

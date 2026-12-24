@@ -84,16 +84,35 @@ export function inWilds(land: PlotLand, x: number, z: number): boolean {
   return land.gen === 2 && !inPlot(world2(land.seed).claim, x, z);
 }
 
-/** The protected plot holding the column (x, z), or null: its name is for the 'protected' toast. */
+/** How far the garden gate's low fence reaches to each side of the gate (landEntrance.ts gardenFence): these columns keep the way home. */
+export const GATE_REACH = 2;
+
+/**
+ * The protected plot holding the column (x, z), or null: its name is for the 'protected' toast. Of the old tavern plot on a gen 1 land only
+ * the gate and its fence are left (owner 23 Dec: no house stands there any more, so the ground behind the gate is the player's to build on).
+ */
 export function protectedPlot(land: PlotLand, x: number, z: number): ProtectedPlotName | null {
+  const name = seededPlot(land, x, z);
+  if (name !== 'tavern' || land.gen === 3) return name;
+  const p = tavernPlot(land);
+  const row = p.tavern.z0 >= p.door.z ? p.tavern.z0 : p.tavern.z0 + p.tavern.d - 1;
+  if (z === row && Math.abs(x - p.door.x) <= GATE_REACH) return 'tavern';
+  return inPondRim(p, x, z) ? 'pond' : null; // the pond's rim may lie under the tavern plot
+}
+
+const inPondRim = (p: TavernPlots, x: number, z: number): boolean => {
+  const R = REALM_POND_RIM;
+  // GEN 3: an empty pond plot (no seeded pond) has no rim.
+  return p.pond.w > 0 && inPlot({ x0: p.pond.x0 - R, z0: p.pond.z0 - R, w: p.pond.w + 2 * R, d: p.pond.d + 2 * R }, x, z);
+};
+
+/** The whole plots as the land was seeded: the wild trees (trees.ts) keep clear of them for ever, so no tree of an older save ever moves. */
+export function seededPlot(land: PlotLand, x: number, z: number): ProtectedPlotName | null {
   // Gen 4 has no plots. Gen 2 keeps its original plot coordinates for seeded terrain and existing saves.
   if (islandGen(land.gen)) return null;
   const p = tavernPlot(land);
   if (inPlot(p.tavern, x, z)) return 'tavern';
   if (inPlot(p.shaft, x, z)) return 'shaft';
   // W6: the pond's RIM (REALM_POND_RIM columns round it) is protected too, so its cast cells stay put.
-  const R = REALM_POND_RIM;
-  // GEN 3: an empty pond plot (no seeded pond) has no rim.
-  if (p.pond.w > 0 && inPlot({ x0: p.pond.x0 - R, z0: p.pond.z0 - R, w: p.pond.w + 2 * R, d: p.pond.d + 2 * R }, x, z)) return 'pond';
-  return null;
+  return inPondRim(p, x, z) ? 'pond' : null;
 }

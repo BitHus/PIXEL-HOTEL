@@ -43,7 +43,7 @@ import { popRealmBreakDrops } from './drops.ts';
 import { getCell, inside, islandGen, isSolid, kindOf, R_AIR, R_BEDROCK, R_GRASS, type RealmCell, type RealmGrid } from './grid.ts';
 import { realmNoTop, realmSoilHost } from './kinds.ts';
 import type { RealmProblem } from './place.ts';
-import { protectedPlot, tavernPlot } from './plots.ts';
+import { protectedPlot, seededPlot, tavernPlot } from './plots.ts';
 import { inRealmReach } from './reach.ts';
 import { parseRealmKey, realmKey, type PlantedTreeRecord, type RealmState, type RealmTreeRecord, type WildTreeRecord } from './state.ts';
 import { feetCell } from './target.ts';
@@ -121,7 +121,7 @@ export function wildTreesOf(land: TreeLand): WildTree[] {
       if (x < lo || z < lo || x >= lo + land.size || z >= lo + land.size) return false;
       if (Math.max(Math.abs(x - door.x), Math.abs(z - door.z)) <= REALM_TREE_DOOR_CLEAR) return false;
       if (Math.hypot(x + 0.5 - pool.x, z + 0.5 - pool.z) < pool.r + REALM_TREE_POOL_GAP) return false;
-      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (protectedPlot(land, x + dx, z + dz)) return false;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (seededPlot(land, x + dx, z + dz)) return false;
       return !out.some((t) => Math.max(Math.abs(t.x - x), Math.abs(t.z - z)) < REALM_TREE_SPACING);
     };
     const add = (x: number, z: number, kind: TreeKindId): void => {

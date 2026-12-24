@@ -1,5 +1,5 @@
 import {
-  breakable, getCell, kindOf, nearLava, protectedPlot, realmKey, realmTreeAt, R_AIR, R_WATER,
+  breakable, getCell, islandGen, kindOf, nearLava, protectedPlot, realmKey, realmTreeAt, R_AIR, R_WATER,
   standable, steps, type RealmCell, type RealmGrid, type RealmState,
 } from '@pixel-hotel/shared';
 
@@ -15,7 +15,7 @@ const directions = [[-1,0],[0,-1],[1,0],[0,1]] as const;
  * Up to two steps from the player, four orientations each, checked only when requested. */
 export function stoneStair(g: RealmGrid, realm: RealmState, feet: RealmCell, now: number,
   flows: (x: number, y: number, z: number) => boolean): StoneMove[] | null {
-  if (g.gen !== 2 || !standable(g, feet.x, feet.y, feet.z)) return null;
+  if (!islandGen(g.gen) || !standable(g, feet.x, feet.y, feet.z)) return null;
   const starts = [feet];
   const visited = new Set([realmKey(feet)]);
   for (let depth=0; depth<2; depth++) {

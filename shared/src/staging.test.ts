@@ -217,3 +217,17 @@ describe('BIG-LAND-6 step 1: the separate farm place is hidden', () => {
     expect(farmPlaceShown({ ripe: 1, growing: 0 })).toBe(true);
   });
 });
+
+describe('OWN WORLDS: the wild worlds step', () => {
+  it('comes after the pillars and the woodland; the lock is for sale from then on, or once a world was sought', () => {
+    const s = fresh();
+    expect(STAGE_IDS.indexOf('worlds')).toBeGreaterThan(STAGE_IDS.indexOf('woods'));
+    expect(unlocked(s)).not.toContain('worlds');
+    expect(stallGoodOpen(s, 'blocks', 'world_lock')).toBe(false);
+    expect(stallGoodOpen(withRenown(s, stageStep('worlds').renown), 'blocks', 'world_lock')).toBe(true);
+    const sought: GameState = { ...s, worlds: { ...s.worlds, sought: 1 } };
+    expect(unlocked(sought)).toEqual(['worlds']);
+    expect(stallGoodOpen(sought, 'blocks', 'world_lock')).toBe(true);
+    expect(stallGoodOpen(s, 'blocks', 'dirt')).toBe(true);
+  });
+});
