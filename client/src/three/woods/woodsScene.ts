@@ -20,7 +20,7 @@ import { mergeStatic } from '../room/mergeStatic.ts';
 import { lanternPost, timberBench } from '../square/streetPieces3d.ts';
 import { createHourGrade, townHour } from '../square/townNight3d.ts';
 import type { World } from '../world.ts';
-import { addCrookedTree, addParkPieces, GATE_TOP, gatePillars } from './parkPieces3d.ts';
+import { addCrookedTree, addParkPieces, GATE_TOP, gatePillars, roofDrift } from './parkPieces3d.ts';
 import { bankEdge, groundY, LAND_PAD, landField, RIVER_Y, riverBank, woodsScatter } from './woodsLand.ts';
 import { addBoulder, addFloe, addFlower, addPad, addReed, emptyTri, lantern, logPile, mixCol, plankJetty, signpost, stoneBridge } from './woodsModels.ts';
 import { createWoodsBirds } from './woodsBirds.ts';
@@ -252,7 +252,10 @@ function riverMesh(): THREE.BufferGeometry {
 }
 
 /** What the place (woods3d.ts) reaches of the World it stands in. */
-export interface WoodsView { group: THREE.Group; uniforms: WoodsUniforms; dress: WoodsDress; dark(): number }
+export interface WoodsView {
+  /** The ground in the middle of the picture and how far from it something can still be seen (cells). */
+  centre: { x: number; z: number; r: number };
+  group: THREE.Group; uniforms: WoodsUniforms; dress: WoodsDress; dark(): number }
 let view: WoodsView | null = null;
 export const woodsView3d = (): WoodsView | null => view;
 
@@ -286,8 +289,10 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
   const s = woodsScatter();
   const tall = new Map<string, TriMesh>();
   const low = new Map<string, TriMesh>();
+  // The low growth is light: bigger pieces, fewer draw calls.
   const chunk = (m: Map<string, TriMesh>, x: number, z: number): TriMesh => {
-    const k = `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`;
+    const size = m === low ? CHUNK * 2 : CHUNK;
+    const k = `${Math.floor(x / size)},${Math.floor(z / size)}`;
     let t = m.get(k);
     if (!t) m.set(k, (t = emptyTri()));
     return t;
@@ -394,7 +399,9 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
     const next = line[Math.min(i + 1, line.length - 1)]!;
     const a = Math.atan2(next[1] - z, next[0] - x) + Math.PI / 2;
     const r = 0.1 + ((i * 7 + n) % 5) * 0.022;
-    stones.push(placeAt(x + Math.cos(a) * side * 1.02, 0.02, z + Math.sin(a) * side * 1.02, r * 1.3, r * 0.7, r, i));
+    const [sx, sz] = [x + Math.cos(a) * side * 1.02, z + Math.sin(a) * side * 1.02];
+    if (Math.max(Math.abs(sx - WOODS.gazebo.x), Math.abs(sz - WOODS.gazebo.y)) < 2 || Math.hypot(sx - WOODS.fire.x, sz - WOODS.fire.y) < 0.9) return; // not on the summerhouse floor, not in the fire
+    stones.push(placeAt(sx, 0.02, sz, r * 1.3, r * 0.7, r, i));
     stoneCols.push(i % 2 ? hex('steel') : hex('silver'));
   }));
   group.add(instanced(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 0.95 }), stones, stoneCols, false));
@@ -423,7 +430,11 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
   const pieces = emptyTri();
   addParkPieces(pieces);
   const pieceGeo = triGeometry(pieces);
-  if (dress.snow) pieceGeo.setAttribute('aUp', new THREE.Float32BufferAttribute(snowUps(pieces.nrm, pieces.col, false), 1));
+  if (dress.snow) {
+    // The wind has swept the summerhouse: its red tiles show between the drifts.
+    const up = snowUps(pieces.nrm, pieces.col, false).map((u, i) => u * roofDrift(pieces.pos[i * 3]!, pieces.pos[i * 3 + 1]!, pieces.pos[i * 3 + 2]!));
+    pieceGeo.setAttribute('aUp', new THREE.Float32BufferAttribute(up, 1));
+  }
   const pieceMat = woodsMaterial(uniforms, { sway: 0, ...(dress.snow ? { snow: SNOW_NODES } : {}) });
   const stands = new THREE.Mesh(pieceGeo, pieceMat);
   stands.castShadow = stands.receiveShadow = true;
@@ -466,7 +477,7 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
 
   // The hour of the day is the town's (the same clock, so the road from town never jumps to another time).
   const grade = createHourGrade(group, townHour);
-  const me: WoodsView = { group, uniforms, dress, dark: () => grade.dark };
+  const me: WoodsView = { centre: { x: WOODS.arrival.x, z: WOODS.arrival.y, r: 99 }, group, uniforms, dress, dark: () => grade.dark };
   view = me;
   group.addEventListener('removed', () => {
     grade.restore();
@@ -515,6 +526,10 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
     cull(camera) {
       camera.getWorldDirection(toCam);
       uniforms.uToCam.value.copy(toCam).negate();
+      if (!(camera instanceof THREE.OrthographicCamera) || toCam.y > -0.1) return;
+      const down = -camera.position.y / toCam.y;
+      const half = Math.hypot((camera.right - camera.left) / 2, (camera.top - camera.bottom) / 2 / -toCam.y) / camera.zoom;
+      Object.assign(me.centre, { x: camera.position.x + toCam.x * down, z: camera.position.z + toCam.z * down, r: half + 3 });
     },
   };
 }

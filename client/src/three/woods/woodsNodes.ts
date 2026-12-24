@@ -181,6 +181,16 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
   const hitAt = new THREE.Vector3();
   const dir = view.uniforms.uToCam.value;
   let since = 0;
+  /** Each kind is one mesh over the whole park: it is drawn (and throws a shadow) only while one of its things is near the view. */
+  const cull = (): void => {
+    const c = view.centre;
+    for (const m of meshes.values()) m.visible = false;
+    for (const it of items) {
+      if (Math.hypot(it.node.x / 32 - c.x, it.node.y / 32 - c.z) > c.r) continue;
+      if (it.look !== 'gone' || it.fall > 0) it.whole.mesh.visible = true;
+      if (it.look !== 'whole' || it.fall > 0) it.gone.mesh.visible = true;
+    }
+  };
 
   return {
     set(list) {
@@ -233,6 +243,7 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
       draw(it);
     },
     update(dtMs) {
+      cull();
       since += dtMs;
       const check = since > 1000;
       if (check) since = 0;

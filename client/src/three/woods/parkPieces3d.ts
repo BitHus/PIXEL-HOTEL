@@ -45,6 +45,12 @@ function gate(t: TriMesh): void {
 
 /** Half the roof's width at the eaves, the eaves' and the top's height. */
 const ROOF = { half: 2.02, y: 2.18, top: 3.52 } as const;
+/** How much of the snow lies here (0 .. 1). On the roof: the top is white, lower down lie drifts. */
+export const roofDrift = (x: number, y: number, z: number): number => {
+  if (y < ROOF.y) return Math.max(Math.abs(x - WOODS.gazebo.x), Math.abs(z - WOODS.gazebo.y)) < ROOF.half - 0.2 ? 0 : 1; // dry under the roof
+  return Math.max(0, Math.min(1, 0.25 + 1.1 * ((y - ROOF.y) / (ROOF.top - ROOF.y)) ** 2 + 0.55 * Math.sin(x * 2.3 + 1) * Math.sin(z * 2.1 + y)));
+};
+
 /** The summerhouse: a plank floor, four posts on stones, braces and a tiled pyramid roof. You walk through it on all four sides. */
 function gazebo(t: TriMesh): void {
   const { x, y: z } = WOODS.gazebo;
