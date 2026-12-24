@@ -145,6 +145,8 @@
 }
 /* Floors and walls: the swatch fills the well (a real crop). */
 .catalog-panel.shop3d .panel-frame.ui-panel .shop-card[data-kind='style'] .shop-card-icon {
+  width: 128px; /* 64 px swatch, twice */
+  max-width: 128px;
   padding: 0;
   object-fit: cover;
   background: var(--ui-ink);
@@ -199,8 +201,8 @@
 }
 .catalog-panel.shop3d .pack-card .pack-icon.pack-cover img {
   width: 128px;
-  height: 160px;
-  image-rendering: auto; /* PACK COVERS R2: a smooth 256 x 320 baked charm shown at 1/2 */
+  height: 128px;
+  image-rendering: pixelated; /* 24 Dec: 32 px like the bag, 4x */
 }
 .catalog-panel.shop3d .pack-card.has-cover .pack-info { justify-content: center; gap: 6px; }
 .catalog-panel.shop3d .pack-card.has-cover .pack-info .catalog-name { font-size: var(--fs-md, 14px); line-height: 1.25; }
@@ -230,11 +232,9 @@
   object-fit: contain;
   image-rendering: pixelated;
 }
-.confirm-panel.buy-sheet.buy-sheet-pack .confirm-icon { height: 96px; }
-.confirm-panel.buy-sheet.buy-sheet-pack .confirm-icon img { width: 64px; height: 80px; image-rendering: auto; }
 
 /* The pack pop (opening) in 3D: the cover at exactly 2x. */
-.pack-pop .pack-pop-img { width: 128px; height: 160px; object-fit: contain; image-rendering: auto; }
+.pack-pop .pack-pop-img { width: 128px; height: 128px; object-fit: contain; image-rendering: pixelated; }
 
 /* Layout fixes found in the probe (360 x 780): the panel body is a flex column, so the banner and the sort row must not shrink to 0;
    the phone tab row was a 4-column grid (two rows over the guide card): one flex row that scrolls sideways, a fade shows there is more. */

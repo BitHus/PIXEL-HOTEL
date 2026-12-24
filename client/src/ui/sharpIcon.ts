@@ -32,7 +32,9 @@ export function fitPixelSize(want: number, dpr: number): number {
 export function installSharpIcons(): void {
   if (typeof ResizeObserver === 'undefined') return;
   const fit = (img: HTMLImageElement): void => {
-    const want = Math.min(img.offsetWidth, img.offsetHeight);
+    // the picture's own box: a shop well pads around its thumbnail, so measuring the whole element gave 4.2 screen pixels per picture pixel
+    const s = getComputedStyle(img);
+    const want = Math.min(img.offsetWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight), img.offsetHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom));
     if (img.naturalWidth !== ART || img.naturalHeight !== ART || !want) return;
     img.style.scale = String(fitPixelSize(want, globalThis.devicePixelRatio || 1) / want);
     img.style.imageRendering = 'pixelated';
