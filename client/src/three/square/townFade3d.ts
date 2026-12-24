@@ -116,7 +116,7 @@ export function stepTownFade(blocks: readonly FadeBlock[], g: { x: number; z: nu
       b.v = still ? goal : easeRoof(b.v, goal, dt);
       applyRoofFade(b.mesh, b.material, b.v);
       if (b.glow) {
-        // Above 0 marks house glass (no peephole for it): 1.001 - v of its pixels are left out (peepGlowMaterial).
+        // Over a half = its glass is left out (houseGlowMaterial).
         (b.glow.gone.array as Float32Array).fill(1.001 - b.v, b.glow.start, b.glow.start + b.glow.count);
         b.glow.gone.needsUpdate = true;
       }
