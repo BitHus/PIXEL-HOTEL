@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { POUR_MAX_FILL, POUR_PERFECT_RANGE } from '@pixel-hotel/shared';
-import { besideStand, cardSaysHold, clampAnchor, kegLook, POUR_GAP, pourBand, pourCue, pourGradePop, pourPhase } from './pourLook.ts';
+import { cardSaysHold, clampAnchor, kegLook, pourBand, pourCue, pourGradePop, pourPhase } from './pourLook.ts';
 
 const R = POUR_PERFECT_RANGE;
 
@@ -53,14 +53,6 @@ describe('cardSaysHold', () => {
     expect(cardSaysHold('Tap here to carry it over')).toBe(false);
     expect(cardSaysHold('')).toBe(false);
   });
-});
-
-describe('besideStand', () => {
-  it('the glass stands on the tap foot, a spout away from it, on the roomier side', () => {
-    expect(besideStand({ x: 100, foot: 300 }, 360, 640, 15, 96, 60)).toEqual({ x: 100 + POUR_GAP + 15, y: 300, side: 1 });
-    expect(besideStand({ x: 300, foot: 300 }, 360, 640, 15, 96, 60)).toEqual({ x: 300 - POUR_GAP - 15, y: 300, side: -1 });
-  });
-  it('stays under the HUD', () => expect(besideStand({ x: 100, foot: 120 }, 360, 640, 15, 96, 104).y).toBe(200));
 });
 
 describe('what is left in the tap', () => {

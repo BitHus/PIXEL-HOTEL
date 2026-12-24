@@ -74,56 +74,6 @@ export function fatBarrel(g: THREE.Object3D, x = 0, y = 0, z = 0, s = 1, wood: P
 
 // ---------- tavern ----------
 
-/** The register: a fat wooden till with a cream price window, round keys, a brass crank and an open coin tray. */
-function register(g: THREE.Group): void {
-  rb(g, 0.72, 0.1, 0.54, 'walnut', 0, 0, 0, 0.03);
-  rb(g, 0.64, 0.24, 0.46, 'oak', 0, 0.09, 0, 0.06, 2);
-  rb(g, 0.56, 0.3, 0.2, 'clay', 0, 0.3, -0.12, 0.07, 2);
-  rb(g, 0.4, 0.15, 0.03, 'cream', 0, 0.39, -0.02, 0.012);
-  bx(g, 0.22, 0.035, 0.012, 'walnut', -0.04, 0.45, 0, 0);
-  for (let i = 0; i < 3; i++) cy(g, 0.05, 0.055, 0.045, i === 1 ? 'crimson' : 'cream', -0.17 + i * 0.17, 0.33, 0.12, 8);
-  // Crank on the right, coin tray pulled out at the front.
-  rod(g, [0.25, 0.36, -0.1], [0.42, 0.36, -0.1], 0.03, brass());
-  rod(g, [0.42, 0.36, -0.1], [0.42, 0.52, -0.1], 0.028, brass());
-  sph(g, 0.055, 'crimson', 0.42, 0.55, -0.1);
-  rb(g, 0.5, 0.1, 0.14, 'walnut', 0, 0.1, 0.25, 0.03);
-  for (const x of [-0.13, 0.02, 0.15]) cy(g, 0.055, 0.055, 0.035, brass(), x, 0.2, 0.25, 8);
-  cy(g, 0.055, 0.055, 0.035, brass(), 0.02, 0.235, 0.25, 8);
-  // A little banker's lamp on the left of the till. The enamel tiles and brass beads
-  // stay below the lean room's shadow threshold and bake into the same palette batch.
-  const tile = 0.057;
-  const face = (x: number, y: number, z: number, colour: C, yaw?: number) => {
-    const pane = new THREE.Mesh(new THREE.PlaneGeometry(tile, tile), m(colour));
-    pane.position.set(-0.15 + tile * x, 0.59 + tile * y, -0.12 + tile * z);
-    if (yaw === undefined) pane.rotation.x = -Math.PI / 2;
-    else pane.rotation.y = yaw;
-    g.add(pane);
-  };
-  // Only the outside faces of the stem, ivory diffuser and stepped shade.
-  for (const s of [-1, 1]) {
-    const front = s === 1 ? 0 : Math.PI;
-    const side = s * Math.PI / 2;
-    for (let y = 0.5; y < 4; y++) {
-      face(0, y, s * 0.5, brass(), front);
-      face(s * 0.5, y, 0, brass(), side);
-    }
-    for (let x = -3; x <= 3; x++) {
-      const rim = Math.abs(x) === 3 ? brass() : 'green';
-      face(x, 4.5, s * 1.5, rim, front);
-      face(x, 5, s, rim);
-      if (Math.abs(x) < 3) {
-        face(x, 3.5, s, 'butter', front);
-        face(x, 5.5, s * 0.5, 'green', front);
-      }
-    }
-    for (const z of [-1, 0, 1]) face(s * 3.5, 4.5, z, brass(), side);
-    for (const z of [-0.5, 0.5]) face(s * 2.5, 3.5, z, 'butter', side);
-    face(s * 3, 5, 0, brass());
-    face(s * 2.5, 5.5, 0, brass(), side);
-  }
-  for (let x = -2; x <= 2; x++) face(x, 6, 0, 'green');
-}
-
 /**
  * THE TAVERN LOOP: the food counter on the bar: two oak steps, four dishes on them (tavern/kitchenDishes3d.ts COUNTER_SPOTS stands the plates
  * on the front step at y 0.1 and the back step at y 0.34), linen runners, a brass rail at the guests' side and a dark back like a crate.
@@ -552,7 +502,6 @@ function wallTorch(g: THREE.Group): void {
 
 /** Round 1 (2 Dec): the rebuilt pieces by furniture type id. */
 export const CHUNKY_MODELS: Record<string, Build> = {
-  register,
   food_counter: foodCounter,
   stove: (g, w) => stove(g, w),
   serving_hatch: (g, w) => hatch(g, w),

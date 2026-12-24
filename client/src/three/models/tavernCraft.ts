@@ -157,6 +157,7 @@ function chair(g: THREE.Group): void {
   c.board(0.68, 0.13, 0.58, 'honey', 0, 0.285, 0.05, { edge: 0.03, streaks: 2, grain: 'x' });
   for (const x of [-0.12, 0.12]) c.stud([x, 0.35, 0.34], [0, 0, 1], 0.028);
   c.board(0.6, 0.12, 0.5, 'oxblood', 0, 0.405, 0.075, { edge: 0.05 });
+  c.strip(0.15, 0.13, 'patch', 0.13, 0.527, 0.19, 0.3);
   // Three standing back boards, the middle one highest, on a pinned rail.
   c.at([0, 0.52, -0.272], [-0.082, 0, 0], 1, () => {
     for (const x of [-1, 0, 1]) c.board(0.142, x ? 0.6 : 0.69, 0.07, x ? 'honey' : 'pale', x * 0.142, 0.05, 0, { edge: 0.014 });
@@ -193,7 +194,7 @@ function barStool(g: THREE.Group): void {
   }
   c.board(0.58, 0.1, 0.58, 'oak', 0, 0.47, 0, { edge: 0.02 });
   c.board(0.62, 0.135, 0.62, 'royal', 0, 0.56, 0, { edge: 0.05 });
-  c.strip(0.17, 0.15, 'honey', 0.13, 0.697, 0.1, 0.3);
+  c.strip(0.17, 0.15, 'patch', 0.13, 0.697, 0.1, 0.3);
   c.finish(g);
 }
 
@@ -239,7 +240,7 @@ function bench(g: THREE.Group, w: number, style: 'plain' | 'plank' | 'cushion' |
     }
     c.board(w * 0.94, 0.17, 0.09, 'honey', 0, 0.72, -0.215, { streaks: 2, edge: 0.026 });
     c.board(w * 0.94, 0.14, 0.08, 'oak', 0, 0.55, -0.208, { streaks: 2 });
-    c.board(w * 0.76, 0.06, 0.38, 'oxblood', 0, 0.4, 0.06, { edge: 0.026, cuts: 3 });
+    c.board(w * 0.76, 0.06, 0.38, 'moss', 0, 0.4, 0.06, { edge: 0.026, cuts: 3 });
     return c.finish(g);
   }
   if (style === 'trestle') {
@@ -346,7 +347,7 @@ function table(g: THREE.Group, w: number, d: number): void {
     c.board(0.05, 0.15, 0.07, 'pale', s * (e + 0.105), 0.275, 0, { edge: 0.01, trim: true });
   }
   c.board(e * 2 + 0.3, 0.1, 0.09, 'honey', 0, 0.28, 0);
-  deck(c, w * 0.98, d * 0.94, 0.82, 0.135, 3, ['honey', 'oak', 'honey']);
+  deck(c, w * 0.98, d * 0.94, 0.82, 0.135, 3, ['amber', 'oak', 'amber']);
   // The runner lies on the boards and hangs over both long sides; cream stripes at its hems.
   c.board(w * 0.36, 0.012, d * 0.955, 'oxblood', 0, 0.82, 0, { edge: 0, trim: true, cuts: 2, grain: 'z' });
   for (const s of [-1, 1]) {
@@ -364,7 +365,7 @@ function longTable(g: THREE.Group, w: number, d: number): void {
   for (const x of [-e, 0, e]) trestleEnd(c, x, d, 0.69);
   c.board(e * 2 + 0.3, 0.1, 0.09, 'honey', 0, 0.28, 0, { cuts: 4 });
   for (const s of [-1, 1]) c.board(0.05, 0.15, 0.07, 'pale', s * (e + 0.105), 0.275, 0, { edge: 0.01, trim: true });
-  deck(c, w * 0.985, d * 0.93, 0.82, 0.135, 3, ['oak', 'honey', 'oak']);
+  deck(c, w * 0.985, d * 0.93, 0.82, 0.135, 3, ['oak', 'amber', 'oak']);
   staveMug(c, -w / 4, 0.82, 0.12, true, 1, 0.7);
   staveMug(c, w / 4, 0.82, -0.1, false, 1, -2.2, 'chestnut');
   c.finish(g);
@@ -381,14 +382,14 @@ function trestleTable(g: THREE.Group, w: number, d: number): void {
     c.board(0.05, 0.16, 0.07, 'pale', s * (e + 0.11), 0.27, 0, { edge: 0.01, trim: true });
   }
   c.board(e * 2 + 0.32, 0.1, 0.09, 'honey', 0, 0.3, 0, { cuts: 2 });
-  deck(c, w * 0.98, d * 0.94, 0.8, 0.13, 4, ['oak', 'honey', 'oak', 'honey']);
+  deck(c, w * 0.98, d * 0.94, 0.8, 0.13, 4, ['oak', 'amber', 'oak', 'amber']);
   c.finish(g);
 }
 
 function roundTable(g: THREE.Group, w: number): void {
   const c = new Craft();
   const r = w * 0.47;
-  c.turn([[0, 0], [r * 0.96, 0], [r, 0.03], [r, 0.1], [r * 0.97, 0.13], [0, 0.13]], 20, 'honey', 0, 0.69, 0, { boards: 5, tones: ['chestnut', 'chestnut', 'oak', 'pale', 'honey'] });
+  c.turn([[0, 0], [r * 0.96, 0], [r, 0.03], [r, 0.1], [r * 0.97, 0.13], [0, 0.13]], 20, 'oak', 0, 0.69, 0, { boards: 5, tones: ['chestnut', 'chestnut', 'oak', 'chestnut', 'oak'] });
   c.turn([[0, 0], [0.2, 0], [0.13, 0.12], [0.16, 0.36], [0.24, 0.58], [0, 0.58]], 10, 'oak', 0, 0.12, 0, { staves: true });
   c.band(0.158, 0.44, 0.5, 0.014, 10, 'petrol', 0, 0, 0, 0.17);
   for (const a of [0, Math.PI / 2]) c.board(0.92, 0.13, 0.17, 'chestnut', 0, a ? 0.004 : 0, 0, { rot: [0, a + Math.PI / 4, 0], cuts: 2, taper: [0.86, 0.9] });
@@ -565,7 +566,6 @@ function mugShelf(g: THREE.Group, w: number): void {
   c.finish(g);
 }
 
-/** A woven rug: a thick field with quiet weft bands, a double cream border and knotted fringe at both short ends. */
 /** A knotted rug: a brass edge, a broad border of little diamonds, an inner field with a stepped medallion between two small ones, corner pieces and a
  * white fringe. Flat strips laid a hair over each other, so it stays a cloth. `coin` = the shop rug's round medallion. */
 function rug(g: THREE.Group, w: number, d: number, field: Tone, heart: Tone, coin = false): void {
@@ -620,6 +620,47 @@ function rug(g: THREE.Group, w: number, d: number, field: Tone, heart: Tone, coi
   c.finish(g);
 }
 
+/**
+ * The till (24 Dec, owner: do the cash register again; sheet herberg-bar 16 'coin box'): a low iron-bound plum chest. Its lid opens in two wings,
+ * left and right, so the takings (blue gems: the game's money) show from the hall as well as from behind the bar. +z = the barkeep's side with the
+ * drawer; a slate with the reckoning hangs on the guests' side.
+ */
+function register(g: THREE.Group): void {
+  const c = new Craft(0.05);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) c.board(0.1, 0.06, 0.1, 'petrol', x * 0.22, 0, z * 0.16, { edge: 0.014 });
+  c.board(0.56, 0.1, 0.44, 'chestnut', 0, 0.04, 0, { streaks: 2 });
+  // Four walls round an open middle.
+  for (const s of [-1, 1]) {
+    c.board(0.52, 0.24, 0.05, 'plum', 0, 0.13, s * 0.175, { streaks: 3, grain: 'x' });
+    c.board(0.05, 0.24, 0.32, 'plum', s * 0.235, 0.13, 0, { streaks: 2, grain: 'z' });
+    for (const t of [-1, 1]) c.board(0.075, 0.27, 0.075, 'petrol', s * 0.235, 0.125, t * 0.175, { edge: 0.014 });
+    c.board(0.44, 0.03, 0.06, 'steel', 0, 0.36, s * 0.175, { edge: 0.01 });
+    // A wing of the lid, open and leaning out on two brass hinges; its lining is wine red cloth.
+    c.at([s * 0.262, 0.375, 0], [0, 0, -s * 0.5], 1, () => {
+      c.board(0.045, 0.23, 0.4, 'plum', 0, 0, 0, { streaks: 2, grain: 'z' });
+      c.board(0.012, 0.16, 0.3, 'oxblood', -s * 0.026, 0.035, 0, { edge: 0, trim: true });
+      for (const t of [-1, 1]) c.board(0.06, 0.245, 0.055, 'petrol', 0, -0.004, t * 0.15, { edge: 0.012 });
+      c.board(0.065, 0.035, 0.42, 'steel', 0, 0.215, 0, { edge: 0.01 });
+    });
+    for (const t of [-1, 1]) c.board(0.05, 0.05, 0.075, 'brass', s * 0.268, 0.35, t * 0.09, { edge: 0.012, trim: true });
+  }
+  // The takings: a heap of cut stones, a few standing proud of the rim.
+  c.board(0.42, 0.04, 0.3, 'dark', 0, 0.27, 0, { edge: 0, trim: true });
+  for (const [x, y, z, r, turn, tone] of [
+    [-0.13, 0.28, 0.07, 0.085, 0.3, 'gem'], [0.12, 0.28, 0.075, 0.08, 0.9, 'gemDeep'], [-0.12, 0.28, -0.075, 0.08, 1.4, 'gemDeep'], [0.13, 0.28, -0.07, 0.085, 0.5, 'gem'],
+    [0, 0.29, 0.08, 0.075, 0.1, 'gemDeep'], [0, 0.29, -0.08, 0.075, 0.7, 'gem'], [0.01, 0.32, 0, 0.115, 0.4, 'gem'],
+  ] as const) c.turn([[0, 0], [r, r * 0.95], [r * 0.6, r * 1.5], [0, r * 1.5]], 6, tone, x, y, z, { rot: [0.18 * Math.sin(turn * 7), turn, 0.18 * Math.cos(turn * 5)] });
+  // The barkeep's side: the change drawer, pulled out a little, and the lock.
+  c.board(0.34, 0.13, 0.05, 'honey', 0, 0.155, 0.215, { edge: 0.016, streaks: 2 });
+  c.board(0.07, 0.05, 0.045, 'brass', 0, 0.195, 0.255, { edge: 0.014 });
+  c.board(0.085, 0.075, 0.03, 'brass', 0, 0.31, 0.208, { edge: 0.012 });
+  // The guests' side: a framed slate with the reckoning.
+  c.board(0.36, 0.23, 0.035, 'honey', 0, 0.12, -0.215, { edge: 0.012 });
+  c.board(0.29, 0.16, 0.012, 'dark', 0, 0.155, -0.234, { edge: 0, trim: true });
+  for (const [w, x, y] of [[0.17, 0.035, 0.275], [0.11, 0.065, 0.232], [0.2, 0.02, 0.185]] as const) c.board(w, 0.018, 0.006, 'cream', x, y, -0.242, { edge: 0, trim: true });
+  c.finish(g);
+}
+
 export const TAVERN_CRAFT_MODELS: Record<string, Build> = {
   chair,
   table,
@@ -643,6 +684,7 @@ export const TAVERN_CRAFT_MODELS: Record<string, Build> = {
   bar: (g) => barRun(g, 1, 'bar'),
   counter: (g, w) => barRun(g, w, 'counter'),
   counter_ext: (g) => barRun(g, 1, 'extension'),
+  register,
   tap_stand: tapStand,
   lamp,
   candle_stand: candleStand,

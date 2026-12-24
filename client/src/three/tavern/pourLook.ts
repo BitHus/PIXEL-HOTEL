@@ -42,23 +42,12 @@ export function pourGradePop(grade: 'under' | 'perfect' | 'over'): { word: strin
   return { word: grade === 'under' ? 'Hold longer' : 'Release sooner', sub: 'No tip', tone: 'plain' };
 }
 
-/** The screen point the gauge hangs from (its bottom centre), kept inside the view: `half` = half its width, `height` = its
+/** The screen point the gauge's words hang from (their bottom centre), kept inside the view: `half` = half its width, `height` = its
  *  height, `top` = the HUD band it must stay under. */
 export function clampAnchor(x: number, y: number, w: number, h: number, half: number, height: number, top: number): { x: number; y: number } {
   const cx = Math.min(Math.max(x, half + 8), Math.max(half + 8, w - half - 8));
   const cy = Math.min(Math.max(y, top + height), h - 8);
   return { x: Math.round(cx), y: Math.round(cy) };
-}
-
-/**
- * TAVERN 23 DEC (manager, live game 360x780: "the gauge floats away from the tap"): the glass hangs ON the tap stand: its bottom at the
- * stand's foot, its near rim POUR_GAP px from the stand's middle, on the roomier side; pour3d.css draws the brass spout over that gap. Only
- * the glass counts here: the cue pill's width used to push it a hand's breadth away. `side` = where the glass stands (1 = right of the tap).
- */
-export const POUR_GAP = 26;
-export function besideStand(stand: { x: number; foot: number }, w: number, h: number, half: number, height: number, top: number): { x: number; y: number; side: 1 | -1 } {
-  const side = stand.x < w / 2 ? 1 : -1;
-  return { ...clampAnchor(stand.x + side * (POUR_GAP + half), stand.foot, w, h, half, height, top), side };
 }
 
 /** The last mugs of a tap sputter: air in the pipe (24 Dec, build list 61). */

@@ -121,9 +121,11 @@ export class YieldBatch {
         for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
         g.applyMatrix4(m4.multiplyMatrices(inv, o.matrixWorld));
         const n = (g.attributes.position as THREE.BufferAttribute).count;
-        const c = (o.material as THREE.MeshStandardMaterial).color;
+        const look = o.material as THREE.MeshStandardMaterial;
+        const c = look.color;
+        const own = look.vertexColors ? (src.index ? src.toNonIndexed() : src).attributes.color : undefined; // craft.ts parts keep their painted wood
         const col = new Float32Array(n * 3);
-        for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+        for (let i = 0; i < n; i++) col.set(own ? [c.r * own.getX(i), c.g * own.getY(i), c.b * own.getZ(i)] : [c.r, c.g, c.b], i * 3);
         g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
         g.computeBoundingBox();
         box.union(g.boundingBox!);

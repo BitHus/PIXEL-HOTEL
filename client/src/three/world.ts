@@ -37,16 +37,16 @@ import { lookFor, type StyleLook, styleMaterial, WALL_SPAN } from './room/styleL
 
 const WALL_H = 2.3;
 /** The hall hearth's light, its floor pool, and how long the fire takes to wake from its ember (s; STORY 23 DEC). */
-const HEARTH_LIGHT = 5.5;
-const HEARTH_POOL = 0.2;
+const HEARTH_LIGHT = 12;
+const HEARTH_POOL = 0.26;
 const HEARTH_POOL_R = 2.6;
 const HEARTH_WAKE_S = 1.4;
 const LOW = 0.12;
-/** The meadow in the evening (the room's neutral light would make it noon). */
-const NIGHT_GRASS = new THREE.MeshStandardMaterial({ color: '#2b5a4c', roughness: 0.9, metalness: 0 });
+/** The meadow in the evening (a shade of its own: the room's dusk is not as blue as the open night). */
+const NIGHT_GRASS = new THREE.MeshStandardMaterial({ color: '#52905c', roughness: 0.9, metalness: 0 });
 /** The floor pools' candle light and how much of their old strength the pale floor takes (24 Dec). */
 const CANDLE_POOL = new THREE.Color('#ff9f4a');
-const POOL_K = 0.6;
+const POOL_K = 0.9;
 /** The kitchen tiles' look before TAVERN LOOK 13 DEC (shown under ?shell=0). */
 const OLD_KITCHEN_TILES: StyleLook = { pattern: 'tiles', colors: ['slate', 'steel', 'dusk'] };
 /** The bare cellar's look before CELLAR 13 DEC (shown under ?shell=0). */
@@ -94,7 +94,7 @@ export interface World {
   wallCalendar?(): THREE.Box3 | null;
   /** Optional (T13C-5, artist 17 Dec): the scene's sky colour in this room over night and day (the cellar under the tavern: dark earth). */
   backdrop?: string;
-  /** Optional (TAVERN 24 DEC): lamp-lit indoors: neutral light at night (stage.ts setLamplit). */
+  /** Optional (TAVERN 24 DEC): lamp-lit indoors: dusk with candle light at night (stage.ts setLamplit). */
   lamplit?: boolean;
   /** Optional (BIG-TAV-3): the tavern's front door group (it lowers with the front wall); the season wreath hangs in it (tavern/doorWreath3d.ts). */
   frontDoor?: { group: THREE.Group; x: number; z: number };
@@ -782,8 +782,8 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   if (meadow > 0) {
     const lawn = cyl(stat, radius + meadow, radius + meadow, 0.5, NIGHT_GRASS, cx, -1.15, cz, 40);
     lawn.castShadow = false;
-    // moonlit snow: blue by itself, because the tavern's lamp-lit light is neutral (24 Dec)
-    if (lawnSnow) lawn.material = new THREE.MeshStandardMaterial({ color: '#4f5c78', roughness: 0.9, metalness: 0 });
+    // moonlit snow: a touch blue by itself (the tavern's dusk is not as blue as the open night)
+    if (lawnSnow) lawn.material = new THREE.MeshStandardMaterial({ color: '#8d9196', roughness: 0.9, metalness: 0 });
   }
   else cyl(stat, radius, radius - 0.4, 0.5, cellarShellOn ? 'outline' : 'forest', cx, -1.15, cz, 40).castShadow = false;
   // T13C-5 (artist 17 Dec): the cellar has no floating rock under it: its earth melts into the dark backdrop (World.backdrop).

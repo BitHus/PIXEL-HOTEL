@@ -59,6 +59,7 @@ import { guestLook3dOf } from './regularLook3d.ts';
 import { LivingTables3d } from './livingTables3d.ts';
 import { setupCasks3d } from './casks3d.ts';
 import { createPour3d } from './pour3d.ts';
+import { MugFill, PourTower3d } from './pourTower3d.ts';
 import { setupStir3d } from './stir3d.ts';
 import { setupLarder3d } from './larder3d.ts';
 import { ingredientHint } from './kitchenText.ts';
@@ -688,7 +689,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     },
     chipRelease: () => pour.control.holdEnd(),
   });
+  const tower = new PourTower3d(h.scene, (uid) => room.model(uid), h.toScreen);
   const pour = createPour3d(h.ui, {
+    tower: (look) => tower.draw(look, performance.now(), reducedMotion()),
     api,
     store,
     toast,
@@ -705,7 +708,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   /** The close view while you pour (tavern/pourShot.ts), null = none. */
   let shotGuest = 0;
   /** 24 DEC: the mug under the spout while a pour waits or runs. */
-  let tapMug: { item: MaterialId; mug: THREE.Group } | null = null;
+  let tapMug: { item: MaterialId; mug: THREE.Group; fill: MugFill } | null = null;
   const closeShot = (): FishShot | null => {
     const tap = pour.closeUp && pour.lastStand !== null && panels.panels.open === null ? room.topOf(pour.lastStand) : null;
     if (!tap) return null;
@@ -1390,12 +1393,14 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       if (stand && ps) {
         if (tapMug?.item !== ps.item) {
           tapMug?.mug.removeFromParent();
-          tapMug = { item: ps.item, mug: bakedCarryModel(ps.item) };
+          tapMug = { item: ps.item, mug: bakedCarryModel(ps.item, true), fill: new MugFill(ps.item) };
+          tapMug.mug.add(tapMug.fill.root);
           tapMug.mug.userData.dynamic = true;
           tapMug.mug.scale.setScalar(0.72);
         }
         if (tapMug.mug.parent !== stand) stand.add(tapMug.mug);
         tapMug.mug.position.set(ps.slot === 0 ? -0.22 : 0.22, 0.07, 0);
+        tapMug.fill.set(ps.fill, ps.over);
       } else if (tapMug) {
         tapMug.mug.removeFromParent();
         tapMug = null;

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { mat } from '../../kit.ts';
 import { slab } from './shellKit.ts';
-import { DUSK_GLASS, IRON, STONE_DARK, STONE_LIT } from './tones.ts';
+import { IRON, STONE_DARK, STONE_LIT } from './tones.ts';
 
 /** Where the arch springs, the shutters' paint (one red for the whole house) and an iron strap. */
 const SPRING = 1.5;
@@ -12,7 +12,7 @@ const SHUTTER = mat('crimson');
 const STRAP = new THREE.PlaneGeometry(0.17, 0.04);
 
 /**
- * 24 DEC (sheets herberg-zaal, herberg-bar): a little arched window in a ring of grey stones, blue evening behind lead, two red shutters that
+ * 24 DEC (sheets herberg-zaal, herberg-bar): a little arched window in a ring of grey stones, warm lit panes behind lead, two red shutters that
  * stand open INTO the room (real boards on a hinge, so the window has depth from every angle) and a stub candle on the stone sill.
  * props = the sill prop and its blooms (TAVERN SLICE 5: false on the Low graphics tier, plan section 7).
  */
@@ -43,9 +43,9 @@ export function tavernWindow(group: THREE.Group, i: number, glass: THREE.Materia
     face(k % 2 ? STONE_DARK : STONE_LIT, 0.17, 0.09, Math.cos(a) * 0.29, SPRING + Math.sin(a) * 0.29, 0.03, a - Math.PI / 2);
   }
   for (const side of [-1, 1]) for (const [k, h] of [0.15, 0.14, 0.13].entries()) face(k % 2 ? STONE_DARK : STONE_LIT, 0.09, h - 0.012, side * 0.29, 1.08 + k * 0.142 + h / 2, 0.03);
-  // The panes and their lead.
-  round(DUSK_GLASS, 0.245, 0.04);
-  face(DUSK_GLASS, 0.49, SPRING - 1.08, 0, (SPRING + 1.08) / 2, 0.04);
+  // The panes and their lead: lit (the windows' own live glass), the cosy points along the wall. Blue panes read as cold holes on a phone.
+  round(glass, 0.245, 0.04);
+  face(glass, 0.49, SPRING - 1.08, 0, (SPRING + 1.08) / 2, 0.04);
   face(IRON, 0.03, 0.66, 0, 1.41, 0.05);
   face(IRON, 0.49, 0.03, 0, SPRING - 0.02, 0.052);
   for (const s of [-1, 1]) face(IRON, 0.5, 0.018, 0, 1.29, 0.046, s * 0.68);
