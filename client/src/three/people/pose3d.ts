@@ -5,7 +5,9 @@
 // O20: 'chop' is the ONE tool strike (pickaxe, axe, shovel) and 'punch' the fist, both timed by people/strike.ts (wind-up, strike,
 // impact, return fitted into the tool's cooldown); a held tool (PoseIn.tool) is carried upright at the side between strikes.
 import { strikeEase, strikePhase, strikeTiming } from './strike.ts';
-import { applyEmote, isEmoteGesture, type EmoteGesture } from './emotePoses.ts';
+import { applyEmote, ARM_OUT, isEmoteGesture, type EmoteGesture } from './emotePoses.ts';
+
+import { BLOCKY } from './blocky/proportions.ts';
 
 export type BodyState = 'idle' | 'walk' | 'sit' | 'lie';
 /** TAVERN 10 DEC: 'talk' = hands that tell a story (table talk), 'toast' = the mug raised, clinked and lowered (tavern/tableLife.ts, TOAST_S). */
@@ -116,9 +118,11 @@ function playKeys(o: Pose, p: number, keys: Keys): void {
   o.hip.y += (ka.hipY ?? 0) + ((kb.hipY ?? 0) - (ka.hipY ?? 0)) * f;
 }
 
+/** What a hanging hand turns back, so a mug, a lantern or a basket hangs as it did when the arms hung at 0.09. */
+const ARM_LEVEL = ARM_OUT - 0.09;
 // Sword and pickaxe are held pointing forward-down (held3d.ts); arm + fore + hand angles turn them through the arc.
-const REST: Key = { armR: [0, 0, 0.09], foreR: [-0.12, 0, 0], handR: [0, 0, 0], chest: [0, 0, 0], head: [0, 0, 0], hipY: 0 };
-const REST2: Key = { ...REST, armL: [0, 0, -0.09], foreL: [-0.12, 0, 0], thighL: [0, 0, 0], thighR: [0, 0, 0], shinL: [0, 0, 0], shinR: [0, 0, 0] };
+const REST: Key = { armR: [0, 0, ARM_OUT], foreR: [-0.12, 0, 0], handR: [0, 0, -ARM_LEVEL], chest: [0, 0, 0], head: [0, 0, 0], hipY: 0 };
+const REST2: Key = { ...REST, armL: [0, 0, -ARM_OUT], foreL: [-0.12, 0, 0], thighL: [0, 0, 0], thighR: [0, 0, 0], shinL: [0, 0, 0], shinR: [0, 0, 0] };
 /** Sword: a big diagonal slash from high on the sword side across the body (wind-up 30%, strike 25%, follow-through). */
 const SWING: Keys = [
   [0, REST2],
@@ -321,8 +325,10 @@ export function poseFor(p: PoseIn): Pose {
     r.hips.z = Math.sin(t * 0.7 + p.seed) * 0.02;
     r.head.y = (pulse(t, 6.5, p.seed) * 0.4 * (p.seed % 2 ? 1 : -1) - pulse(t, 9, p.seed + 2) * 0.3) * (1 - p.walkMix);
     r.head.x = breath * 0.015;
-    r.armL.z = -0.09 - breath * 0.01;
-    r.armR.z = 0.09 + breath * 0.01;
+    r.armL.z = -ARM_OUT - breath * 0.015;
+    r.armR.z = ARM_OUT + breath * 0.015;
+    r.handL.z = ARM_LEVEL;
+    r.handR.z = -ARM_LEVEL;
     r.foreL.x = r.foreR.x = -0.12;
     o.hip.y = breath * 0.004;
     // Walk, mixed in.
@@ -380,7 +386,9 @@ export function poseFor(p: PoseIn): Pose {
     r.armR.z = 0.18;
     r.armL.y = -0.2;
     r.armR.y = 0.2;
+    r.handL.z = r.handR.z = 0;
   }
+  if (p.gesture) r.handR.z = 0;
   switch (p.gesture) {
     case 'wave': {
       r.armR.z = 2.5;
@@ -550,7 +558,7 @@ export function poseFor(p: PoseIn): Pose {
     case 'floorsit': {
       // D8: sits down on the ground, legs out, leaning back on both hands (a seat or a bed keeps its own pose).
       if (p.state !== 'idle') break;
-      o.hip.y = -0.17; // the doll's hips are 0.3 up: the pelvis comes to rest on the floor
+      o.hip.y = 0.13 - BLOCKY.hipY; // the pelvis comes to rest on the floor
       r.hips.z = 0;
       r.thighL.x = r.thighR.x = -1.5;
       r.thighL.z = -0.16;

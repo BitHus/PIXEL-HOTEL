@@ -15,6 +15,7 @@ export function lookFor(spec: string): Look {
   const L: Look = { skin: ramp4('skin'), hair: ramp4('walnut'), hairStyle: '', top: 't_shirt', topColor: ramp4('cream'), bottoms: 'trousers', legsColor: ramp4('walnut'), shoes: ramp4('walnut') };
   for (const part of spec.split('+')) {
     const [id, colour] = part.split(':') as [string, PaletteName | undefined];
+    if (id === 'linen') L.top = L.bottoms = 'linen'; // the bare doll in its underclothes
     const c = getClothing(id);
     if (!c) continue;
     (L as unknown as Record<string, unknown>)[FIELD[c.slot]!] = id;

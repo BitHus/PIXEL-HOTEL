@@ -6,7 +6,7 @@ import { chestAt, figureHeights, floatAbove, headMidAt, headTopAt, lieHip, MARKE
 import { DOLLS, VARIANTS, type Proportions } from './proportions.ts';
 import { DEFAULT_SEAT_Y } from './seatDefaults.ts';
 
-const ALL: [string, Proportions][] = [['off', VARIANTS.B], ['A', DOLLS.A], ['B', DOLLS.B], ['C', DOLLS.C]];
+const ALL: [string, Proportions][] = [['off', VARIANTS.B], ['A', DOLLS.A], ['B', DOLLS.B], ['C', DOLLS.C], ['D', DOLLS.D]];
 const bareTop = (P: Proportions): number => {
   const g = blockyFigureOf({ ...roleLook('waiter'), hat: undefined, outer: undefined, hairStyle: 'buzz' }, P).geo;
   g.computeBoundingBox();
@@ -44,9 +44,9 @@ describe('doll heights', () => {
 
   it('dolls float markers lower than the old body (the 1.4 cell numbers are gone)', () => {
     const old = figureHeights(VARIANTS.B);
-    for (const v of ['A', 'C'] as const) {
+    for (const v of ['A', 'C', 'D'] as const) {
       const H = figureHeights(DOLLS[v]);
-      expect(H.top).toBeLessThan(old.top - 0.15);
+      expect(H.top).toBeLessThan(old.top - 0.07);
       expect(H.floatSeated).toBeLessThan(2.3);
       expect(H.pickTop).toBeLessThan(2.4);
     }

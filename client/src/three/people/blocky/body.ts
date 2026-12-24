@@ -3,6 +3,7 @@
 import type { Look } from '../look3d.ts';
 import type { BlockyBuilder } from './builder.ts';
 import { DOLL_BROWS, dollFace, faceLines, headFrontZ, HEAD_BOTTOM } from './proportions.ts';
+import { shell, type Ring } from './clothKit.ts';
 import { curve, flatPoly, oval } from './shapes.ts';
 
 /** The doll face: a plain head, two round dot eyes with one glint, a small blush, a tiny mouth. No nose, no ears. */
@@ -11,7 +12,7 @@ function buildDollFace(f: BlockyBuilder, L: Look): void {
   const F = faceLines(P);
   const D = dollFace(P);
   const k = D.k;
-  f.span('head', P.headW, HEAD_BOTTOM, HEAD_BOTTOM + P.headH, P.headD, L.skin[1], 0, 0, { r: P.headR, top: P.headR * 1.05, bot: P.headR * 0.85, s: 3 });
+  f.span('head', P.headW, HEAD_BOTTOM, HEAD_BOTTOM + P.headH, P.headD, L.skin[1], 0, 0, { r: P.headR, top: P.headR * 1.05, bot: P.headR * 0.85, s: P.soft && f.lean === 1 ? 4 : 3 });
   for (const sx of [-1, 1]) {
     const x = sx * F.eyeX;
     f.add('eyes', oval(D.eyeW, D.eyeH, 10), 'ink', x, 0, 0.005);
@@ -20,7 +21,7 @@ function buildDollFace(f: BlockyBuilder, L: Look): void {
     const cx = sx * 0.3 * P.headW;
     const cy = F.eyeY - 0.1 * k;
     const turn = Math.atan2(headFrontZ(P, cx - 0.02, cy) - headFrontZ(P, cx + 0.02, cy), 0.04);
-    f.add('head', oval(0.09 * k, 0.05 * k, 8), 'rose', cx, cy, headFrontZ(P, cx, cy) + 0.006, { ry: turn });
+    f.add('head', oval(0.09 * k, 0.05 * k, 8), 'rose', cx, cy, headFrontZ(P, cx, cy) + (P.soft ? 0.013 : 0.006), { ry: turn });
   }
   // r3 brows: a tiny flat ink dash on the face surface just over each eye dot (never in the hair colour: on light hair a
   // pale brow vanished and on dark hair it read as a floating hook). Shown only on moods (character.ts faceUpdate).
@@ -75,6 +76,15 @@ export function buildHead(f: BlockyBuilder, L: Look): void {
 /** The two mittens (always skin): soft blocks with a thumb nub. */
 export function buildHands(f: BlockyBuilder, L: Look): void {
   const h = f.P.hand;
+  if (f.P.soft) {
+    // DOLL D: a round mitten a little wider than the wrist, with a small thumb toward the front
+    for (const [bone, side] of [['handL', 1], ['handR', -1]] as const) {
+      const r = (y: number, k: number): Ring => ({ y: y * h, rx: k * h * 0.96, rz: k * h, z: 0.003, e: 0.8 });
+      shell(f, bone, [r(0.26, 0.3), r(0.12, 0.46), r(-0.2, 0.52), r(-0.5, 0.42), r(-0.68, 0.22), r(-0.72, 0.02)], L.skin[1], { cols: 8, turn: 0.5 });
+      f.ball(bone, h * 0.2, L.skin[1], side * h * 0.3, -0.012, h * 0.42, 0.9, 1.2, 1, 1);
+    }
+    return;
+  }
   for (const [bone, side] of [['handL', 1], ['handR', -1]] as const) {
     f.box(bone, h * 0.9, h, h * 0.98, L.skin[1], 0, -0.03, 0.004, { r: h * 0.34, s: 1 });
     f.ball(bone, h * 0.2, L.skin[1], side * h * 0.34, -0.014, h * 0.42, 0.9, 1.25, 1, 1);

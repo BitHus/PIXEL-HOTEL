@@ -17,7 +17,7 @@ const table = getFurnitureType('table');
 const box = new Box3().setFromObject(furnitureModel(table.id, table.w, table.d), true);
 const nearest = Math.min(0.5 + table.w / (2 * BUILD_CELL) + box.min.x, 0.5 + table.d / (2 * BUILD_CELL) + box.min.z);
 
-it.each(['', ...Object.keys(SHOES)])('seated Doll A clears the cushion and stands up in the same shoes (%s)', (style) => {
+it.each(['', ...Object.keys(SHOES)])('the seated doll clears the cushion and stands up in the same shoes (%s)', (style) => {
   const look = lookOf(DEFAULT_NEW_PLAYER.look, false);
   const f = new BlockyBuilder();
   if (style) {

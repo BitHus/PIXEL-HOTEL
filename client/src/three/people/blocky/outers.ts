@@ -271,7 +271,7 @@ export const OUTER: Record<string, Outer> = {
     for (const s of ['L', 'R'] as const) {
       const sx = s === 'L' ? -1 : 1;
       const k = (y: number, g: number, sh = 1): Ring => ({ y, rx: g, rz: g * 0.98, x: sx * 0.035, sh, e: 0.85 });
-      shell(f, `arm${s}`, [k(0.085, 0.03), k(0.075, 0.095), k(0.03, 0.15), k(0.005, 0.135, 0.66), k(-0.03, 0.155), k(-0.065, 0.13, 0.9), k(-0.06, 0.08, 0.45)], a, { cols: 8, turn: 0.5, o: { rz: -sx * 0.3 } });
+      shell(f, `arm${s}`, [k(0.085, 0.03), k(0.075, 0.095), k(0.03, 0.15), k(0.005, 0.135, 0.66), k(-0.03, 0.155), k(-0.065, 0.13, 0.9), k(-0.06, 0.08, 0.45)], a, { cols: 8, turn: 0.5, o: { rz: -sx * (f.P.soft ? 0.5 : 0.3) } });
     }
     f.hemFront = Math.max(f.hemFront ?? 0, D + 0.08);
   },

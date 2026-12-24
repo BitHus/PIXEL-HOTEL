@@ -53,6 +53,14 @@ const TUCKED = new Set(['skirt', 'bell_skirt', 'moonweave', 'kilt', 'breeches', 
 /** Tops that reach the floor all round (the bottoms under them are never seen). */
 export const FLOOR_ROBES: ReadonlySet<string> = new Set(['ember_robe', 'kirtle']);
 
+/** Skirts, robes and coats: the legs under them take smaller steps, or a boot comes through the cloth. Nearly to the floor = nearly half. */
+const HEM_STEP: Readonly<Record<string, number>> = {
+  ember_robe: 0.55, kirtle: 0.55, monk_robe: 0.55, bell_skirt: 0.55, moonweave: 0.55,
+  skirt: 0.75, kilt: 0.75, tunic: 0.75, smock: 0.75, patch_coat: 0.75, apron: 0.75, tabard: 0.75, oilskin_slicker: 0.75, mason_apron: 0.75,
+};
+/** The share of a full step this look walks with. */
+export const hemStep = (L: Look): number => Math.min(HEM_STEP[L.top] ?? 1, HEM_STEP[L.bottoms] ?? 1, HEM_STEP[L.outer ?? ''] ?? 1);
+
 export function buildBlocky(f: BlockyBuilder, L: Look): void {
   buildHead(f, L);
   buildHands(f, L);
@@ -103,14 +111,18 @@ function bakeLook(L: Look, P: Proportions): Baked {
   // CLOTH 24 DEC: a very full outfit is cut a little coarser, so every look stays in the triangle budget (round pieces lose columns,
   // patterns and silhouettes stay).
   for (const lean of LEAN) {
+    if (L.town && lean > TOWN_LEAN) continue;
     const f = new BlockyBuilder(P);
     f.lean = lean;
     buildBlocky(f, L);
-    if (lean === LEAN[LEAN.length - 1] || f.triangles() < (lean > 0.65 ? BLOCKY_MAX_TRIS - 10 : BLOCKY_PLAYER_MAX_TRIS - 40)) return f.bake();
+    if (lean === LEAN[LEAN.length - 1] || f.triangles() < (L.town ? TOWN_MAX_TRIS : lean > 0.65 ? BLOCKY_MAX_TRIS - 10 : BLOCKY_PLAYER_MAX_TRIS - 40)) return f.bake();
   }
   throw new Error('unreachable');
 }
 const LEAN = [1, 0.8, 0.65, 0.5, 0.4] as const;
+/** DOLL 24 DEC: the finest cut of a town doll (Look.town), and the size at which a full outfit is cut coarser still. */
+export const TOWN_LEAN = 0.65;
+export const TOWN_MAX_TRIS = 1450;
 
 /** The baked geometry and materials of a look, with one reference taken: call `release()` when the figure goes away. */
 export function acquireBlockyFigure(L: Look, P: Proportions = BLOCKY): Baked & { release: () => void } {

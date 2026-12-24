@@ -18,7 +18,8 @@ import { STRIKE_NUDGE_AMP, STRIKE_NUDGE_MS, strikeTiming } from './people/strike
 import type { HeldId, Look } from './people/look3d.ts';
 import { faceFor, gestureBlend, JOINTS, poseFor, STRIDE_PX, type BodyState, type Gesture, type JointName, type Mood, type Pose } from './people/pose3d.ts';
 import { BONE_INDEX, HIP_Y, skinnedFigure, type BoneName } from './people/rig3d.ts';
-import { BLOCKY_BROW_Y, BLOCKY_HIP_Y, acquireBlockyFigure, blockySkinnedFigure } from './people/blocky/figure.ts';
+import { BLOCKY_BROW_Y, BLOCKY_HIP_Y, hemStep, acquireBlockyFigure, blockySkinnedFigure } from './people/blocky/figure.ts';
+import { attachPoints, type AttachName } from './people/blocky/attach.ts';
 import { BLOCKY_CHARACTERS } from './people/blocky/flag.ts';
 import { DEFAULT_BED_Y, DEFAULT_SEAT_Y } from './people/blocky/seatDefaults.ts';
 import { headTopAt, lieHip, sitHipLift } from './people/blocky/heights.ts';
@@ -120,10 +121,28 @@ export class Character {
     this.mesh = mesh;
     this.bones = bones;
     this.root.add(mesh);
+    for (const [name, group] of this.sockets) this.placeSocket(name, group);
     const held = this.heldId;
     this.heldObj = null;
     this.heldId = null;
     this.hold(held ?? look.held ?? null);
+  }
+
+  /** DOLL D: groups on the fixed attach points (blocky/attach.ts), made when first asked for; they move to the new bones on setLook. */
+  private readonly sockets = new Map<AttachName, THREE.Group>();
+  private placeSocket(name: AttachName, group: THREE.Group): void {
+    const { bone, at } = attachPoints()[name];
+    group.position.set(...at);
+    this.bone(bone).add(group);
+  }
+  /** The group to hang something on at a named joint or place of the body; it follows every pose and a change of clothes. */
+  socket(name: AttachName): THREE.Group {
+    let group = this.sockets.get(name);
+    if (!group) {
+      this.sockets.set(name, (group = new THREE.Group()));
+      this.placeSocket(name, group);
+    }
+    return group;
   }
 
   private releaseFigure: (() => void) | null = null;
@@ -356,8 +375,12 @@ export class Character {
 
     const lute = BLOCKY_CHARACTERS && this.look.hand === 'lute' && !this.heldId && !moving && !prefersReducedMotion();
     const target = poseFor({ state: this.state, gesture: this.gest, carry: this.carrying, phase: this.phase, t, gt: t - this.gestAt, seed: this.seed, walkMix: this.walkMix, tool: this.heldId !== null && STRIKE_TOOLS.includes(this.heldId), sword: isSword(this.heldId), lute, gdur: Number.isFinite(this.gestUntil) ? this.gestUntil - this.gestAt : undefined, amp: this.gestAmp, air: this.air });
-    if (BLOCKY_CHARACTERS && BLOCKY.id === 'dA') {
+    if (BLOCKY_CHARACTERS && (BLOCKY.id === 'dA' || BLOCKY.soft)) {
       seatLegs(target.rot, this.state === 'sit', this.look.shoesStyle, k, this.bone('thighL'), this.bone('thighR'));
+    }
+    if (this.state !== 'sit' && this.walkMix > 0) {
+      const less = 1 - (1 - hemStep(this.look)) * this.walkMix;
+      for (const n of ['thighL', 'shinL', 'thighR', 'shinR'] as const) target.rot[n].x *= less;
     }
     if (glanceYaw) {
       target.rot.head.y = glanceYaw * 0.8;

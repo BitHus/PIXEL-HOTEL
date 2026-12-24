@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMOTE_GESTURES, EMOTE_PERIOD_S, LEG, emoteJoints, kneeFor, type EmoteGesture, type EmoteSpec } from './emotePoses.ts';
+import { ARM_OUT, EMOTE_GESTURES, EMOTE_PERIOD_S, LEG, emoteJoints, kneeFor, type EmoteGesture, type EmoteSpec } from './emotePoses.ts';
 import { poseFor, JOINTS, type JointName } from './pose3d.ts';
 
 const LOOPS: readonly EmoteGesture[] = ['laugh', 'dance1', 'dance2', 'dance3', 'dance4', 'jump'];
@@ -117,8 +117,8 @@ describe('emote poses', () => {
   it('the kiss starts and ends at rest; loops ease in from the pose underneath', () => {
     const a = emoteJoints('kiss', 0);
     const b = emoteJoints('kiss', EMOTE_PERIOD_S.kiss);
-    expect(a.rot.armR).toEqual([0, 0, 0.09]);
-    for (let i = 0; i < 3; i++) expect(b.rot.armR![i]).toBeCloseTo([0, 0, 0.09][i]!, 9);
+    expect(a.rot.armR).toEqual([0, 0, ARM_OUT]);
+    for (let i = 0; i < 3; i++) expect(b.rot.armR![i]).toBeCloseTo([0, 0, ARM_OUT][i]!, 9);
     const idle = poseFor({ state: 'idle', gesture: null, carry: false, phase: 0, t: 2, seed: 1, walkMix: 0 });
     const start = poseFor({ state: 'idle', gesture: 'dance2', carry: false, phase: 0, t: 2, gt: 0, seed: 1, walkMix: 0 });
     expect(start.rot.armL).toEqual(idle.rot.armL);

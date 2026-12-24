@@ -43,7 +43,7 @@ describe('blocky avatar', () => {
         const L: Look = { ...base(), hat, hairStyle, hair: ['lime', 'lime', 'lime', 'lime'] };
         expect(blockyPartsMissing(L), hairStyle).toEqual([]);
         expect(blockyFigureOf(L), `${hairStyle} + ${hat ?? 'no hat'}`).toBe(ref);
-        for (const P of [BLOCKY, VARIANTS.B, DOLLS.A, DOLLS.B, DOLLS.C]) {
+        for (const P of [BLOCKY, VARIANTS.B, DOLLS.A, DOLLS.B, DOLLS.C, DOLLS.D]) {
           const f = new BlockyBuilder(P);
           buildBlocky(f, L);
           expect(f.pieces.filter((p) => p.color === 'lime').length, `${P.id} ${hairStyle} + ${hat ?? 'no hat'}`).toBe(0);
@@ -64,7 +64,7 @@ describe('blocky avatar', () => {
       return f.pieces.slice(bare.pieces.length);
     };
     const v = new THREE.Vector3();
-    for (const P of [BLOCKY, DOLLS.A, DOLLS.B, DOLLS.C, VARIANTS.B]) {
+    for (const P of [BLOCKY, DOLLS.A, DOLLS.B, DOLLS.C, DOLLS.D, VARIANTS.B]) {
       const t = HEAD_BOTTOM + P.headH;
       for (const hat of Object.keys(HATS)) {
         let maxY = -Infinity;
@@ -192,19 +192,19 @@ describe('blocky avatar', () => {
 
   // DOLL CHARACTERS (owner 2 Dec): three doll variants behind BLOCKY_DOLL_VARIANT; ids, bones and the triangle cap stay.
   describe('doll variants', () => {
-    it('picks a doll by default and the choice constant is one of A, B, C, off', () => {
-      expect(['A', 'B', 'C', 'off']).toContain(BLOCKY_DOLL_VARIANT);
+    it('picks a doll by default and the choice constant is one of A, B, C, D, off', () => {
+      expect(['A', 'B', 'C', 'D', 'off']).toContain(BLOCKY_DOLL_VARIANT);
       expect(BLOCKY === VARIANTS.B || Object.values(DOLLS).includes(BLOCKY)).toBe(true);
     });
 
-    it.each(['A', 'B', 'C'] as const)('doll %s: small figure, big head, feet on the floor, every id builds under the cap', (v) => {
+    it.each(['A', 'B', 'C', 'D'] as const)('doll %s: small figure, big head, feet on the floor, every id builds under the cap', (v) => {
       const P = DOLLS[v];
       const g = blockyFigureOf(base(), P).geo;
       g.computeBoundingBox();
       const top = g.boundingBox!.max.y;
       expect(Math.abs(g.boundingBox!.min.y)).toBeLessThan(0.012);
       expect(top).toBeGreaterThan(1.0);
-      expect(top).toBeLessThan(1.3);
+      expect(top).toBeLessThan(v === 'D' ? 1.35 : 1.3); // D: slightly taller (owner 24 Dec)
       expect(P.headH / top).toBeGreaterThan(0.42);
       expect(P.headH / top).toBeLessThan(0.58);
       const bones = blockySkinnedFigure(g, blockyFigureOf(base(), P).mats, P).bones;
@@ -223,7 +223,7 @@ describe('blocky avatar', () => {
 
     // DOLL FACES r3 (owner 2 Dec: 'strange eyebrows'): the brow dash rests just over the eye dot, on the flat face, under
     // every fringe and hat seat even when a mood lifts it; neutral and happy faces show no brows, the moods that need them do.
-    it.each(['A', 'B', 'C'] as const)('doll %s: brows tight over the eyes, on the face, under the fringe and the hat', (v) => {
+    it.each(['A', 'B', 'C', 'D'] as const)('doll %s: brows tight over the eyes, on the face, under the fringe and the hat', (v) => {
       const P = DOLLS[v];
       const F = faceLines(P);
       const D = dollFace(P);

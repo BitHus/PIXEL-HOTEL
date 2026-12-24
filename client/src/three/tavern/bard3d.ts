@@ -49,7 +49,7 @@ const FACE_LEAN = 0.7;
 
 /** The busker's look with the lute in his hand (the Character strums a hand lute while standing). */
 export function bardLook(): Look {
-  const { held: _lute, ...rest } = sellerLook('bard');
+  const { held: _lute, town: _town, ...rest } = sellerLook('bard');
   return { ...rest, hand: 'lute' };
 }
 

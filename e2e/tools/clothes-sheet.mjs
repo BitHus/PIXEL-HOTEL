@@ -1,6 +1,6 @@
 // Clothing on the doll, one row per id (front, side, back or poses), for looking at the shape from close by.
 //   node e2e/tools/clothes-sheet.mjs <port> <out.png> --ids=t_shirt,vest:crimson,kirtle+straw_hat [--slot=top] [--yaws=0,90,180]
-//     [--pitch=12] [--poses=idle,walk,sit,chop] [--cols=3] [--w=200] [--h=250] [--span=1.6] [--cy=0.62] [--bg=#f2f2f3] [--each=dir]
+//     [--doll=A] (another doll than the game's) [--pitch=12] [--poses=idle,walk,sit,chop] [--cols=3] [--w=200] [--h=250] [--span=1.6] [--cy=0.62] [--bg=#f2f2f3] [--each=dir]
 // Needs `npx vite --port <port>` in client/. ONE headless browser on the GPU; it closes itself.
 import fs from 'fs';
 import path from 'path';
@@ -27,7 +27,7 @@ const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--ignore-gp
 const page = await browser.newPage();
 page.on('pageerror', (e) => console.log('page error', String(e)));
 page.on('console', (m) => ['error', 'warning'].includes(m.type()) && /avatar|error/i.test(m.text()) && console.log(m.text()));
-await page.goto(`http://localhost:${port}/three-avatars.html?rows=none`);
+await page.goto(`http://localhost:${port}/three-avatars.html?rows=none${opt('doll') && `&doll=${opt('doll')}`}`);
 const urls = [];
 for (let i = 0; i < ids.length; i += 12) {
   urls.push(...await page.evaluate(async ([mod, ...a]) => (await import(mod)).draw(...a), [`/@fs/${here}/clothes-sheet-page.ts`, ids.slice(i, i + 12), views, cell, Number(opt('span', '1.6')), bg, Number(opt('cy', '0.62'))]));

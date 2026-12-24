@@ -6,7 +6,11 @@
 // NO FOOT SLIDING: legs only bend so the foot stays straight under the hip (kneeFor); a hip tilt is undone on the thighs and the low
 // side bends its knee; a lifted foot (step in place, hop) only goes up, never sideways. Seated figures (guests) only move the upper body.
 // Arm limits keep the hands out of the big doll head and the body (emotePoses.test.ts checks every frame).
+import { BLOCKY } from './blocky/proportions.ts';
 import type { Joint, JointName, Pose } from './pose3d.ts';
+
+/** DOLL D (24 Dec): how far the hanging arms stand out from the body (radians); the hands turn back by the same, so what they hold hangs straight. */
+export const ARM_OUT = BLOCKY.soft ? 0.3 : 0.09;
 
 export type EmoteGesture = 'laugh' | 'dance1' | 'dance2' | 'dance3' | 'dance4' | 'kiss' | 'jump' | 'bow' | 'yawn' | 'point' | 'shrug';
 export const EMOTE_GESTURES: readonly EmoteGesture[] = ['laugh', 'dance1', 'dance2', 'dance3', 'dance4', 'kiss', 'jump', 'bow', 'yawn', 'point', 'shrug'];
@@ -199,7 +203,7 @@ interface KissKey {
   head: V3;
   chest: V3;
 }
-const KISS_REST: KissKey = { armL: [0, 0, -0.12], armR: [0, 0, 0.09], foreR: [-0.12, 0, 0], head: [0, 0, 0], chest: [0, 0, 0] };
+const KISS_REST: KissKey = { armL: [0, 0, -ARM_OUT], armR: [0, 0, ARM_OUT], foreR: [-0.12, 0, 0], head: [0, 0, 0], chest: [0, 0, 0] };
 const KISS_MOUTH: KissKey = { armL: [0, 0, -0.18], armR: [-1.25, -0.45, 0.12], foreR: [-1.75, 0, 0], head: [0.06, 0, -0.08], chest: [0.05, -0.1, 0] };
 // The throw opens BOTH arms up and out (a big "mwah" that reads on a phone; the tiny doll hand at the lips hides under the head).
 const KISS_THROW: KissKey = { armL: [-0.35, 0, -1.15], armR: [-1.0, 0, 1.5], foreR: [-0.1, 0, 0.3], head: [-0.15, 0.18, 0.06], chest: [-0.08, 0.1, 0] };
@@ -268,7 +272,7 @@ function jump(t: number): EmoteSpec {
 // D8 one-shots (bow, yawn, point, shrug): rest -> the pose (in over `inTo`), hold, -> rest (out from `outFrom`), as fractions of
 // the period; after the period the figure stays at rest.
 type ArmPose = Partial<Record<JointName, V3>>;
-const ARMS_REST: ArmPose = { armL: [0, 0, -0.1], armR: [0, 0, 0.09], foreL: [-0.12, 0, 0], foreR: [-0.12, 0, 0], head: [0, 0, 0], chest: [0, 0, 0] };
+const ARMS_REST: ArmPose = { armL: [0, 0, -ARM_OUT], armR: [0, 0, ARM_OUT], foreL: [-0.12, 0, 0], foreR: [-0.12, 0, 0], head: [0, 0, 0], chest: [0, 0, 0] };
 function oneShot(t: number, period: number, pose: ArmPose, inTo: number, outFrom: number): EmoteSpec {
   const p = Math.min(1, t / period);
   const k = seg(p, 0, inTo) * (1 - seg(p, outFrom, 1));

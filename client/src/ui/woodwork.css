@@ -1,0 +1,198 @@
+/* WOODWORK (24 Dec, UI round 2, the owner's design sheet): what makes a panel read as a made thing instead of a dark list. Loaded after
+   panelFamily.css (the frame). Look only: cut-corner buttons, stitched leather, an arched beam with lanterns on a question, a striped awning on
+   a stall, notes of paper for quests, cards for rows, quiet ingredient wells. No markup, no rule. */
+
+/* ---------- 1. Buttons: cut corners, like the sheet (corner-shape; a browser without it keeps the round corner) ---------- */
+#ui :is(.panel-frame, .confirm-panel, .inv3d).ui-panel .btn:not(.tab-btn, .panel-close, .switch, .menu-switch, .ui-chip, .hub-tile, .hub-card, .shop-card, .slot, .sort-btn, .inv3d-sort) { border-radius: 9px; }
+@supports (corner-shape: bevel) {
+  #ui :is(.panel-frame, .confirm-panel, .inv3d).ui-panel .btn:not(.tab-btn, .panel-close, .switch, .menu-switch, .ui-chip, .hub-tile, .hub-card, .shop-card, .slot, .sort-btn, .inv3d-sort) { corner-shape: bevel; }
+}
+#ui :is(.panel-frame, .confirm-panel).ui-panel .btn.primary:not(:disabled) { color: #3a1a0c; text-shadow: 0 1px 0 rgba(255, 240, 190, 0.55); }
+/* A button that cannot act is ash, readable, and plainly off (it was an empty outline on the stove and the barrel). */
+#ui .panel-frame.ui-panel :is(.recipe-card, .skill-card) .btn:disabled { opacity: 1; background: var(--btn-off); box-shadow: var(--btn-off-sh); color: var(--btn-off-text); }
+
+/* ---------- 2. Leather: air at both sides and a seam along the edge ---------- */
+#ui .panel-frame.ui-panel > .panel-body { padding-left: 6px; padding-right: 6px; }
+#ui .panel-frame.ui-panel::after {
+  content: '';
+  position: absolute;
+  inset: 43px 0 0;
+  border: 1px dashed rgba(222, 170, 120, 0.3);
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+/* Section names: cream on the leather with a brass line running out to the edge. */
+#ui .panel-frame.ui-panel :is(.panel-section h3, .stall-sub, .catalog-list > h3),
+#ui .item-card .ic-sec h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #f0cf96;
+  opacity: 1;
+}
+#ui .panel-frame.ui-panel :is(.panel-section h3, .stall-sub, .catalog-list > h3)::after,
+#ui .item-card .ic-sec h3::after {
+  content: '';
+  flex: 1 1 0;
+  height: 2px;
+  min-width: 12px;
+  background: linear-gradient(90deg, #a8733a, rgba(168, 115, 58, 0));
+}
+
+/* ---------- 3. Rows are cards: a plate of dark wood with a lit edge, 6 px apart ---------- */
+#ui .panel-frame.ui-panel .catalog-list:not(.recipe-grid) { gap: 6px; }
+#ui .panel-frame.ui-panel :is(.catalog-row:not(.recipe-card), .menu-row, .room-card, .room-facts.inset),
+#ui .panel-frame.ui-panel .recipe-grid .recipe-card {
+  border: 0;
+  border-radius: 8px;
+  background: var(--ui-card);
+  box-shadow: inset 0 1px 0 rgba(255, 226, 180, 0.14), inset 0 0 0 1px rgba(168, 115, 58, 0.5), 0 0 0 1px #24110e, 0 2px 0 #24110e;
+  padding: 7px;
+}
+#ui .panel-frame.ui-panel .menu-row:not(.off) { box-shadow: inset 4px 0 0 var(--ui-accent), inset 0 0 0 1px rgba(168, 115, 58, 0.5), 0 0 0 1px #24110e, 0 2px 0 #24110e; }
+#ui .panel-frame.ui-panel .menu-row { margin-bottom: 6px; }
+#ui .panel-frame.ui-panel .recipe-grid .recipe-card.ready { box-shadow: inset 0 3px 0 #63a14d, inset 0 0 0 1px rgba(168, 115, 58, 0.5), 0 0 0 1px #24110e, 0 2px 0 #24110e; }
+#ui .panel-frame.ui-panel .recipe-grid .recipe-card.cant { background: linear-gradient(180deg, #3d2826 0%, #33201f 100%); }
+#ui .panel-frame.ui-panel .recipe-card .recipe-time { align-self: flex-start; padding: 2px 8px; border-radius: 999px; background: rgba(32, 18, 17, 0.6); }
+
+/* Ingredients: a dark well for the picture, the number says it: green = enough, red = short. No loud blocks of colour. */
+#ui :is(.recipe-needs, .rb-needs) .need,
+#ui .panel-frame.ui-panel .catalog-row .recipe-needs .need:not(.short) {
+  border: 0;
+  border-radius: 6px;
+  background: #2a1817;
+  box-shadow: inset 0 0 0 1px #6d8f4a, 0 1px 0 rgba(255, 226, 180, 0.1);
+  color: #bfe88f;
+  text-shadow: none;
+}
+#ui :is(.recipe-needs, .rb-needs) .need.short,
+#ui .panel-frame.ui-panel .catalog-row .recipe-needs .need.short {
+  background: #2a1817;
+  box-shadow: inset 0 0 0 1px #a3444a, 0 1px 0 rgba(255, 226, 180, 0.1);
+  color: #ffb0a6;
+}
+
+/* The Room panel: the facts, then one card per room. */
+#ui .panel-frame.ui-panel .room-facts.inset { padding: 8px 10px; }
+#ui .panel-frame.ui-panel .room-card { gap: 2px; margin-bottom: 6px; padding: 4px 8px; }
+#ui .panel-frame.ui-panel .room-card .btn { background: none; box-shadow: none; }
+#ui .panel-frame.ui-panel .room-card .btn:disabled { color: var(--ui-text); }
+
+/* ---------- 4. Quests: notes of paper on the board ---------- */
+#ui .quest-panel .quest-list { gap: 8px; }
+#ui .quest-panel .quest-row {
+  --text: #3e2731;
+  --ui-text: #3e2731;
+  --ui-cream: #3e2731;
+  --ui-muted: #6f4634;
+  --ok: #265c42;
+  padding: 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--paper);
+  box-shadow: inset 0 1px 0 #fff3cf, inset 0 0 0 1px #c99a62, 0 0 0 1px #2a120c, 0 3px 0 #2a120c;
+  color: #3e2731;
+}
+#ui .quest-panel .quest-row :is(.quest-row-text, .quest-count, .quest-row-where) { color: #3e2731; opacity: 1; text-shadow: none; }
+#ui .quest-panel .quest-row .quest-row-where { color: #6f4634; }
+#ui .quest-panel .quest-row-icon { border: 0; border-radius: 6px; background: #3a2220; box-shadow: inset 0 0 0 1px #a8733a; }
+/* The reward keeps its dark plate: the gem reads here as it does on every price. */
+#ui .quest-panel .quest-row .quest-reward { padding: 4px 8px; border: 0; border-radius: 999px; background: #3a2220; opacity: 1; }
+#ui .quest-panel .quest-row.ready { box-shadow: inset 0 0 0 2px #e2a02b, 0 0 0 1px #2a120c, 0 3px 0 #2a120c; }
+#ui .quest-panel .quest-row.done { background: #c9ad80; box-shadow: inset 0 0 0 1px #a27a4c, 0 0 0 1px #2a120c; }
+#ui .quest-panel .quest-stamp { border: 1px solid #265c42; border-radius: 4px; color: #265c42; }
+#ui .quest-panel .quest-note { padding: 2px 4px 4px; }
+
+/* ---------- 5. A stall: its own awning under the sign, the wares on planks ---------- */
+#ui .stall-panel .panel-frame.ui-panel::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 38px;
+  left: -2px;
+  right: -2px;
+  height: 17px;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(32, 12, 8, 0.5) 0, rgba(32, 12, 8, 0) 7px),
+    linear-gradient(90deg, var(--awning, #a22633) 50%, #f1e4cb 50%) 0 0 / 44px 100% round;
+  --scallop: linear-gradient(#000 0 0) 0 0 / 100% 7px no-repeat, radial-gradient(circle at 25% 0, #000 10.5px, transparent 11px) 0 6px / 44px 11px round no-repeat, radial-gradient(circle at 75% 0, #000 10.5px, transparent 11px) 0 6px / 44px 11px round no-repeat;
+  -webkit-mask: var(--scallop);
+  mask: var(--scallop);
+}
+/* A long sign ("The Parcel Counter") stays on one line beside the purse. */
+#ui .stall-panel .panel-frame.ui-panel > .panel-title.plate { white-space: nowrap; font-size: 18px; letter-spacing: 0; }
+
+/* ---------- 6. A question (buy, item, giving up): an arched beam on top; a purchase has its two lanterns ---------- */
+#ui .confirm-panel.ui-panel { overflow: visible; }
+#ui .confirm-panel.ui-panel::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 16%;
+  right: 16%;
+  top: -27px;
+  height: 26px;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  background: linear-gradient(180deg, rgba(255, 214, 160, 0.2), rgba(30, 10, 6, 0.25)), url('../assets/ui/painted/planks.webp') 0 0 / 192px 96px;
+  box-shadow: inset 0 2px 0 #c08259, inset 0 0 0 2px #2a120c;
+  pointer-events: none;
+}
+#ui .confirm-panel.confirm-gems:has(.catalog-price)::after {
+  content: '';
+  position: absolute;
+  top: -9px;
+  left: -15px;
+  right: -15px;
+  height: 44px;
+  pointer-events: none;
+  background: url('../assets/ui/painted/lantern.webp') 0 0 / 22px 44px no-repeat, url('../assets/ui/painted/lantern.webp') 100% 0 / 22px 44px no-repeat;
+}
+/* A long item card scrolls its facts; its buttons always stay in sight (they were pushed out under the frame). */
+#ui .item-card > .ic-body { flex: 0 1 auto; min-height: 0; padding-right: 4px; }
+#ui .item-card > .ic-actions { flex: none; padding: 2px 0 4px; }
+#ui .item-card .ic-actions .btn { min-height: 44px; }
+#ui .item-card .ic-row { min-height: 34px; padding: 0 8px; border-radius: 6px; background: rgba(32, 18, 17, 0.35); }
+#ui .item-card .ic-list { display: flex; flex-direction: column; gap: 3px; }
+
+/* ---------- 7. A toast: a small oak plate with a brass line, so the words read on snow and on wood ---------- */
+#ui .toast.ui-hud { height: fit-content; padding: 7px 14px; border-radius: 10px; background: var(--btn-oak); box-shadow: var(--btn-oak-sh); }
+
+/* ---------- 8. The rest of the family ---------- */
+/* The receipt: torn along the whole edge (the tear stopped halfway on a phone). */
+#ui .confirm-panel .slip {
+  --tear: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 0 0 / 8px 4px round no-repeat;
+  clip-path: none;
+  -webkit-mask: linear-gradient(#000 0 0) 0 4px / 100% 100% no-repeat, var(--tear);
+  mask: linear-gradient(#000 0 0) 0 4px / 100% 100% no-repeat, var(--tear);
+}
+#ui .confirm-panel > .confirm-buttons:not(.exit-buttons) { padding: 0 3px 5px; gap: 10px; }
+/* Taps, the food counter and the keg rack: a card per place, buttons side by side. */
+#ui .panel-frame.ui-panel :is(.tap-row, .cask-card) {
+  border: 0;
+  border-radius: 8px;
+  background: var(--ui-card);
+  box-shadow: inset 0 1px 0 rgba(255, 226, 180, 0.14), inset 0 0 0 1px rgba(168, 115, 58, 0.5), 0 0 0 1px #24110e, 0 2px 0 #24110e;
+  padding: 8px;
+}
+#ui .taps-panel .tap-card .tap-controls { gap: 8px; }
+#ui .taps-panel .tap-card .tap-controls > :is(.tap-hint, .catalog-sub) { flex: 1 1 100%; margin: 0; }
+#ui .taps-panel .tap-card .tap-controls > .btn { flex: 1 1 96px; }
+#ui .taps-panel .tap-count { padding: 2px 8px; border: 0; border-radius: 999px; background: #2a1817; box-shadow: none; }
+#ui .cooking-panel .cook-qty { border: 0; border-radius: 6px; background: #2a1817; box-shadow: inset 0 0 0 1px #a8733a; }
+/* Wardrobe: every set on its own plate; the group names like every section name. */
+#ui .wd3d .wd3d-group-title { display: flex; align-items: center; gap: 8px; color: #f0cf96; }
+#ui .wd3d .wd3d-group-title::after { content: ''; flex: 1 1 0; height: 2px; background: linear-gradient(90deg, #a8733a, rgba(168, 115, 58, 0)); }
+#ui .wd3d .wd3d-set {
+  margin-bottom: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--ui-card);
+  box-shadow: inset 0 1px 0 rgba(255, 226, 180, 0.14), inset 0 0 0 1px rgba(168, 115, 58, 0.5), 0 0 0 1px #24110e, 0 2px 0 #24110e;
+}
+/* The catalog's two views: the chosen half is the same gold as every chosen button. */
+#ui .hub-panel [aria-pressed='true']:not(.hub-card, .hub-tile) { background: var(--btn-gold); }
+#ui .cm3d-avatar-panel .cm3d-tab { min-height: 44px; }
+/* PC: a toast sits under the top bar; a tall item card leaves it (and the card's own beam) room. */
+@media (min-width: 681px) { #ui .item-card { max-height: min(calc(100vh - 250px), 640px); } }
