@@ -529,7 +529,7 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     return btn;
   };
 
-  /** R21-TR-3: a stall's map pin is a round badge with the SAME emblem as its hanging sign, on the sign's field, ringed in the stall's awning
+  /** R21-TR-3: a stall's map pin is a round badge with its trade emblem (interface only: the stall's own sign is plain), ringed in the stall's awning
    * colour (the sign's pixels drawn twice the size, so the browser scales a 56 px picture down to the badge). One picture per stall, made once. */
   const emblemUrls = new Map<StallId, string>();
   const emblemUrl = (id: StallId): string => {

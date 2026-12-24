@@ -9,27 +9,25 @@ const DOOR = { col: 36, row: 4 }; // just out of your tavern
 const pin = (id: string) => townPins().find((p) => p.id === id)!;
 
 describe('the way in words', () => {
-  it('names every stall by the picture and the colour of its own sign, each one different', () => {
+  it('names every stall by the colour and the shape of its own sign, each one different', () => {
     const colour: Record<string, string> = {
       green: 'green', crimson: 'red', orange: 'orange', slate: 'grey', plum: 'purple', navy: 'blue', cyan: 'light blue', gold: 'yellow', sky: 'blue', rust: 'orange', rose: 'pink',
     };
     for (const s of STALLS) {
       const words = SIGN_WORDS[s.id];
       const c = colour[s.awning]!;
-      expect(words.startsWith(`${c} `), s.id).toBe(true);
-      const picture = words.slice(c.length + 1).replace(/ sign$/, '');
-      for (const w of picture.split(' ')) expect(STALL_EMBLEMS[s.id].what, s.id).toContain(w);
+      expect(words, s.id).toBe(`${c} ${STALL_EMBLEMS[s.id].shape} sign`);
     }
     expect(new Set(Object.values(SIGN_WORDS)).size).toBe(STALLS.length);
   });
 
   it('says past the fountain only when the fountain stands between', () => {
-    expect(pinWay(GATE, pin('seed_barrow'))).toBe('Past the fountain, the green seed sack sign');
-    expect(pinWay(DOOR, pin('seed_barrow'))).toBe('On this side of the fountain, the green seed sack sign');
-    expect(pinWay(GATE, pin('tinker_rack'))).toBe('By the notice board, the orange lantern sign'); // the board stands by the plaza's south-west since 22 Dec
-    expect(pinWay({ col: 28, row: 10 }, pin('seed_barrow'))).toBe('Close by, the green seed sack sign');
-    expect(pinWay(GATE, pin('hook_kettle'))).toBe('By the canal, the blue kettle sign');
-    expect(pinWay(GATE, pin('bolt_bobbin'))).toBe('On this side of the fountain, the pink rug sign');
+    expect(pinWay(GATE, pin('seed_barrow'))).toBe('Past the fountain, the green arched sign');
+    expect(pinWay(DOOR, pin('seed_barrow'))).toBe('On this side of the fountain, the green arched sign');
+    expect(pinWay(GATE, pin('tinker_rack'))).toBe('By the notice board, the orange arched sign'); // the board stands by the plaza's south-west since 22 Dec
+    expect(pinWay({ col: 28, row: 10 }, pin('seed_barrow'))).toBe('Close by, the green arched sign');
+    expect(pinWay(GATE, pin('hook_kettle'))).toBe('By the canal, the blue round sign');
+    expect(pinWay(GATE, pin('bolt_bobbin'))).toBe('On this side of the fountain, the pink square sign');
     expect(pinWay(GATE, pin('tavern'))).toBe('Past the fountain, the lit door');
     // Both ways round, and never for a place on your own side of it.
     for (const p of townPins()) for (const from of [GATE, DOOR]) {

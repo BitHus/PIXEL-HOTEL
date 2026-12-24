@@ -96,8 +96,8 @@ interface UvRect {
 }
 
 /**
- * The sign atlas (ONE texture, ONE material, the signs merged into ONE mesh): first a grid of stall PLAQUES (stallEmblems.ts: a trade
- * emblem instead of the name, it reads from the far camera; a covered stall gets the greyed plaque), then the word boards under it (the
+ * The sign atlas (ONE texture, ONE material, the signs merged into ONE mesh): first a grid of stall PLAQUES (stallEmblems.ts: a plain
+ * painted board in the stall's colour and shape; a covered stall gets a grey one), then the word boards under it (the
  * festival board: the page font, warm wood and gold letters, 256 x 64). Returns the texture and the UV rectangle of each plaque and board.
  */
 function signAtlas(plaques: readonly { id: StallId; ring: PaletteName; closed: boolean }[], words: readonly SignBoard[]): { tex: THREE.CanvasTexture; plaque: UvRect[]; word: UvRect[] } {
@@ -276,7 +276,7 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
   }
 
   // Signs: one atlas, one plane per stall standing on the awning's front edge, merged into one mesh.
-  // CS STALL EMBLEMS (owner 4 Dec): a stall's sign is its trade EMBLEM plaque (stallEmblems.ts), not its name: the name stays in the stall
+  // PLAIN SIGNS (owner 24 Dec: no logos on things): a stall's sign is a plain board in its colour and shape (stallEmblems.ts), not its name: the name stays in the stall
   // panel title, the town map label and the seller's nameplate. Same count of planes as the old word boards: 0 new triangles or calls.
   // CS7: a festival adds its word board as one more atlas row (no extra draw call).
   const words: SignBoard[] = fest ? [{ sign: fest.sign.text, band: fest.bulbs[1] ?? fest.bulbs[0] ?? 'crimson', sub: null }] : [];
