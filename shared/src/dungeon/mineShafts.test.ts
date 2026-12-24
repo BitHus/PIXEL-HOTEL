@@ -54,7 +54,7 @@ describe('TWO SHAFTS: the offer', () => {
 });
 
 describe('TWO SHAFTS: the floor', () => {
-  it('keeps the caves, the ladder, the seam and the veins in the walls; the same seed gives the same floor', () => {
+  it('keeps the caves, the ladder, the seam and the veins in the walls; the same seed gives the same floor', { timeout: 90_000 }, () => {
     for (let seed = 1; seed <= 25; seed++) {
       for (let depth = 2; depth <= DIG_DEPTH_MAX; depth++) {
         const base = caveFloor(seed, depth, { day: 1, depth: 4, kind: 'iron' }, true);

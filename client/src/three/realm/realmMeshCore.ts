@@ -50,7 +50,9 @@ export const PAINTED: readonly string[] = ['dock_planks', 'pale_gravel', 'landin
   // B7 23 DEC (owner: "many blocks are still really ugly"): every other cube that was one flat colour on the land
   'dirt', 'clay', 'thatch', 'planks', 'stone', 'brick', 'mossy_stone', 'cinder_block', 'sandstone', 'hay_bale', 'wicker', 'copper_plate', 'rich_soil', 'marble', 'frost_brick', 'rune_stone', 'amber_block', 'lava_glass', 'quartz', 'obsidian', 'sunstone', 'starcore', 'tidestone', 'hearthstar', 'moonwell', 'plank_fence', 'song_block', 'spring_cushion', 'call_bell', 'campfire_block', 'lantern_block', 'birch_planks', 'snow_block', 'castle_stone', 'herringbone', 'lattice', 'moss_block', 'gingerbread', 'woven_rug', 'flower_bed', 'toadstool', 'gift_box', 'banner_block', 'star_lantern', 'glowshroom', 'aurora_glass', 'oak_stairs',
   // the wild finds: only seen as a cube when a block stands on one (FORM_FIND)
-  'wild_bush', 'berry_bush', 'clover_patch', 'wildflowers', 'golden_clover', 'reed_bundle', 'cattails', 'sea_pebbles', 'driftwood_log', 'pearl_shell', 'pine_shrub', 'frost_fern', 'frosted_stone', 'fairy_cap'];
+  'wild_bush', 'berry_bush', 'clover_patch', 'wildflowers', 'golden_clover', 'reed_bundle', 'cattails', 'sea_pebbles', 'driftwood_log', 'pearl_shell', 'pine_shrub', 'frost_fern', 'frosted_stone', 'fairy_cap',
+  // OWN WORLDS 23 DEC
+  'world_lock'];
 /**
  * SPLICE TREE S2: the atlas keeps at most 64 rows of 64 px (4096 px tall, inside every phone's texture limit); past 63 painted blocks it
  * puts ATLAS_PAIRS (side + top) pairs side by side in a row. Logical row r (0 = grass) sits in pair r % ATLAS_PAIRS of physical row

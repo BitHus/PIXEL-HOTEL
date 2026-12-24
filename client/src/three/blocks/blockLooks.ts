@@ -8,7 +8,7 @@ import lookData from './blockLooks.json';
 import { gemShimmerOf, isGemKind, type GemKind, type GemShimmer } from './gemLooks.ts';
 import { isHeartKind, type HeartKind } from './gemHearts.ts';
 
-export const BLOCK_PATTERN_LIST = ['planks', 'brick', 'stone', 'tile', 'glass', 'metal', 'leaves', 'cloth', 'glow', 'soil', 'straw', 'crystal', 'rune', 'plain', 'chime', 'cushion', 'bell', 'sunburst', 'starfield', 'tide', 'hearth', 'moon',
+export const BLOCK_PATTERN_LIST = ['planks', 'brick', 'stone', 'tile', 'glass', 'metal', 'leaves', 'cloth', 'glow', 'soil', 'straw', 'crystal', 'rune', 'plain', 'chime', 'cushion', 'bell', 'padlock', 'sunburst', 'starfield', 'tide', 'hearth', 'moon',
   // MORE BLOCKS 10 DEC (blockTextures.ts): building sets, nature, cosy and festive, glowing
   'limewash', 'trellis', 'coping', 'scallop', 'hawser', 'sea_brick',
   'dock', 'landing', 'gravel', 'shingles', 'cobble', 'ashlar', 'timber', 'logs', 'herringbone', 'lattice', 'window', 'hedge', 'snow', 'moss', 'flowers', 'toadstool',

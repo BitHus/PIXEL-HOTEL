@@ -51,6 +51,7 @@ describe('B1 gem shapes', () => {
     // B5: bell and cushion are a model on the top of a stack, the rope post always
     expect([gemShapeOf('call_bell'), gemShapeOf('call_bell', false)]).toEqual(['bell', null]);
     expect([gemShapeOf('spring_cushion'), gemShapeOf('spring_cushion', false)]).toEqual(['cushion', null]);
+    expect([gemShapeOf('world_lock'), gemShapeOf('world_lock', false)]).toEqual(['padlock', 'padlock']); // OWN WORLDS
     expect([gemShapeOf('rope_post'), gemShapeOf('rope_post', false)]).toEqual(['bollard', 'bollard']);
   });
 });

@@ -213,4 +213,8 @@ export const REFUSAL_TAGS: Partial<Record<string, string>> = {
   planted: 'Has a plant',
   fixed: 'Fixed',
   not_here: 'Your land',
+  lock_home: 'Only in a wild world',
+  lock_there: 'Already locked',
+  kept_max: 'All worlds kept',
+  world_full: 'World is full',
 };
