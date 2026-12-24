@@ -11,6 +11,7 @@ import { DRINK_SHAPES } from './drinkCharms3d.ts';
 import { MATERIAL_SHAPES } from './materialCharms3d.ts';
 import { LOOT_SHAPES } from './lootCharms3d.ts';
 import { KEEPSAKE_SHAPES } from './keepsakeCharms3d.ts';
+import { pickParts, rodIconParts, swordParts } from './toolTiers3d.ts';
 import { FISH_SHAPES } from './fishCharms3d.ts';
 
 export { C, type Part, type Pose, type Ramp, type Shape, type V3 } from './charmGeo.ts';
@@ -158,6 +159,10 @@ const SHAPES: Record<string, Shape> = {
   sword: { pose: 'face', parts: (k) => toolSword(k) },
   hammer: { pose: 'face', parts: (k) => toolHammer(k) },
   rod: { pose: 'face', parts: (k) => toolRod(k) },
+  // Bouwlijst 67: the tiers, each its own outline (the generic charms above stay for buttons and tabs).
+  ...Object.fromEntries((['starter', 'copper', 'iron', 'mithril'] as const).map((t) => [`sword_${t}`, { pose: 'face', parts: () => swordParts(t) } satisfies Shape])),
+  ...Object.fromEntries((['starter', 'copper', 'iron', 'steel'] as const).map((t) => [`pickaxe_${t}`, { pose: 'face', parts: () => pickParts(t) } satisfies Shape])),
+  ...Object.fromEntries((['starter', 'copper', 'mithril'] as const).map((t) => [`rod_${t}`, { pose: 'face', parts: () => rodIconParts(t) } satisfies Shape])),
   bucket: { pose: 'stand', parts: () => toolBucket(false) },
   bucket_full: { pose: 'stand', parts: () => toolBucket(true) },
   watering_can: { pose: 'stand', turn: 0.2, parts: (k) => toolWateringCan(k) },

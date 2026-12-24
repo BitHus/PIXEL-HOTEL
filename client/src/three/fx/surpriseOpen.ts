@@ -118,6 +118,6 @@ export function nextUp<T>(q: OpenQueue<T>, busy: boolean, showing: boolean): { i
 export const FIGHT_NEAR_PX = 192;
 
 /** True while a living enemy stands within `reach` of the player: the opening and the card wait. */
-export function foeNear(run: { player: { x: number; y: number }; enemies: readonly { x: number; y: number; hp: number }[] } | null, reach = FIGHT_NEAR_PX): boolean {
-  return run?.enemies.some((e) => e.hp > 0 && Math.hypot(e.x - run.player.x, e.y - run.player.y) <= reach) ?? false;
+export function foeNear(run: { player: { x: number; y: number }; enemies: readonly { x: number; y: number; hp: number; kind?: string }[] } | null, reach = FIGHT_NEAR_PX): boolean {
+  return run?.enemies.some((e) => e.hp > 0 && e.kind !== 'pebble_mite' && e.kind !== 'glint_beetle' && Math.hypot(e.x - run.player.x, e.y - run.player.y) <= reach) ?? false;
 }

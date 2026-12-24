@@ -12,7 +12,7 @@
 import { ACTION_CONE_DEG, COMBO_WINDOW_MS, DUNGEON_TICK_MS, ENEMY_STOP_PX, FIGHT2_STOP_PX, FINISHER_MULT, FINISHER_PUSH_PX, FINISHER_REACH, HIT_PUSH_PX, STAGGER_MS } from '../config.ts';
 import type { NavGrid } from '../nav.ts';
 import type { Point } from '../types.ts';
-import { slide } from './combat.ts';
+import { isFoe, slide } from './combat.ts';
 import { isNewMobKind } from './newMobs.ts';
 import { isRangedKind } from './ranged.ts';
 import type { DungeonRun, Enemy, RunPlayer } from './run.ts';
@@ -71,7 +71,7 @@ export function finisherTargets(r: Pick<DungeonRun, 'player' | 'enemies'>, targe
   const cosHalf = Math.cos(((ACTION_CONE_DEG / 2) * Math.PI) / 180);
   const others = r.enemies
     .filter((e) => {
-      if (e.id === target.id || e.hp <= 0) return false;
+      if (e.id === target.id || !isFoe(e)) return false;
       const d = dist(e, p);
       if (d > FINISHER_REACH) return false;
       if (fl < 1e-6 || d < 1e-6) return true;

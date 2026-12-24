@@ -304,6 +304,7 @@ export class CryptMobs3d {
       const speed = dtS > 0 ? Math.hypot(dx * kk, dz * kk) / dtS : 0;
       // L7: an aiming bowman / a charging sentinel looks along its line (the body points where the arrow or beam will go).
       if (e.aim && e.windupMs > 0) v.root.rotation.y = Math.atan2(e.aim.dx, e.aim.dy);
+      else if (e.face) turnTo(v.root, Math.atan2(e.face.dx, e.face.dy), Math.min(1, dtS * 18)); // the lid points where the rule says it guards
       else if (e.move) turnTo(v.root, Math.atan2(e.move.dx, e.move.dy), Math.min(1, dtS * 18)); // C6: it looks where its blow will land
       else if (Math.hypot(dx, dz) > 0.004) turnTo(v.root, Math.atan2(dx, dz), Math.min(1, dtS * (e.kind === 'bone_king' ? 7 : 14)));
       else if (!asleep) v.root.rotation.y += Math.atan2(Math.sin(Math.atan2(avatar.x - v.x, avatar.z - v.z) - v.root.rotation.y), Math.cos(Math.atan2(avatar.x - v.x, avatar.z - v.z) - v.root.rotation.y)) * k * 0.5;
@@ -323,7 +324,7 @@ export class CryptMobs3d {
       v.root.visible = isLit && inSight;
       // D11: beyond the light, an awake enemy in sight shows two glinting eyes (darkEyes.ts) that look at the avatar.
       if (eyesShown < EYES_MAX && !asleep && eyesInDark(run, e, v.root.visible, inSight, { x: avatar.x * U, y: avatar.z * U })) this.eyePair(eyesShown++, v, e.id, t, avatar);
-      const ownRing = e.boss?.move === 'slam' || e.boss?.move === 'rain'; // boss3d.ts draws where those land
+      const ownRing = e.boss?.move === 'slam' || e.boss?.move === 'rain' || e.ringing === true; // boss3d.ts draws where those land; a bell hurts nobody
       v.tell.update(v.root.visible && !ownRing ? e.windupMs : 0, t, !v.root.visible || ownRing || ((e.staggerMs ?? 0) > 0 && e.kind !== 'bone_king'));
       const reel = Math.max(e.staggerMs ?? 0, e.boss?.staggerMs ?? 0);
       if (e.kind === 'bone_king') {
@@ -334,7 +335,7 @@ export class CryptMobs3d {
       if (v.mob) {
         // Blocky mob: the wind-up swell, hurt squash and flashes all come from its pose (mobs/createMob.ts).
         // MOB-19: a dazed Tomb Ram (run dazedMs) wobbles with the three circling stars over its head.
-        const pose = livePose(t, windupProgressOf(run, e), t - v.hitAt, speed, e.dazedMs ?? reel); // C1 FIGHT 2: reeling from a finisher = the dazed wobble
+        const pose = livePose(t, windupProgressOf(run, e), t - v.hitAt, speed, e.dazedMs ?? Math.max(reel, e.guardMs ?? 0)); // C1 FIGHT 2: reeling from a finisher = the dazed wobble; so is a warden while its lid is knocked aside
         // D2 M2 (shared cryptLife.ts): a sleeping bat hangs wrapped in its wings until it wakes; a headless skeleton shows no head.
         // C5: a pack that has not woken sleeps where it is: eyes shut, bones in a heap, slimes flat (mobs/createMob.ts).
         v.sleep += ((asleep ? 1 : 0) - v.sleep) * Math.min(1, dtS * SLEEP_RATE);

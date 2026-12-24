@@ -21,6 +21,7 @@
 
 import {
   ATTACK_REACH,
+  BELL_RING_MS,
   CAVE_GUARDIAN_WINDUP_PLUS_MS,
   CHEST_OPEN_REACH,
   DEATH_GOLD_LOSS,
@@ -73,6 +74,7 @@ import { addToBag, bagLoot } from './runBag.ts';
 import { applyDodge } from './dodgeSpawn.ts';
 import { applyElders, elderHit, elderOf, elderRestMs, elderSpeedMult, elderWander, elderXp } from './elders.ts';
 import { applyNewMobs, isNewMobKind, newMobTick } from './newMobs.ts';
+import { applyCryptMobs, applyMineMobs, breakLid, lidGuards, miteLoot, moreMobTick } from './moreMobs.ts';
 import { applyTwist, extraChestRolls, runTwist } from './dailyTwists.ts';
 import { isRangedKind, rangedEnemyTick, rangedWindupOf, resetDodge, tickDodge } from './ranged.ts';
 import { packFight, spreadFight } from './cryptFight.ts';
@@ -94,7 +96,7 @@ import { tallyBonus, withTally } from './mineTally.ts';
 import { generateHollow, isHollowDepth } from './mineHollow.ts';
 import { bagThings, cartBanksHere } from './oreCart.ts';
 import { mineCritterDrop } from './mineCritters.ts';
-import { attackTarget, isDodgeSafe, isRolling as rollingAt, rollTick, startDodge, useTarget } from './combat.ts';
+import { attackTarget, isDodgeSafe, isFoe, isRolling as rollingAt, rollTick, startDodge, useTarget } from './combat.ts';
 import { damageTakenOf, enemyWindupOf, foodHealOf, heavyHitOf, maxHpScaled, oreQtyOf, pickCooldownOf, potionHealOf, rockGemChanceOf, runSpeedOf } from '../skillRules.ts';
 
 const TICK = DUNGEON_TICK_MS;
@@ -109,12 +111,15 @@ export function enemyTypeOf(e: Pick<Enemy, 'kind' | 'mimic'>): EnemyTableId {
   // 3.2b: the Wickling drops and counts as a slime, the Tomb Ram as a skeleton, until they get their own table and Book entry (OWNER OPEN).
   if (e.kind === 'wickling') return 'slime';
   if (e.kind === 'tomb_ram') return 'skeleton';
+  if (e.kind === 'lid_warden' || e.kind === 'bell_keeper') return 'skeleton';
+  if (e.kind === 'pebble_mite' || e.kind === 'rock_worm' || e.kind === 'glint_beetle') return 'slime';
   // L7: the Ash Bowman and the Laser Sentinel drop and count as skeletons until they get their own table and Book entry (OWNER OPEN).
   return e.kind === 'ash_bowman' || e.kind === 'laser_sentinel' ? 'skeleton' : e.kind;
 }
 
 /** PER-ENEMY WIND-UP: the full wind-up of this enemy in this run (its kind + the player's Parry), ms. */
-export function windupTotalOf(r: Pick<DungeonRun, 'player' | 'dodge'> & Partial<Pick<DungeonRun, 'moodRules' | 'place' | 'seed' | 'floor' | 'dig'>>, e: Partial<Pick<Enemy, 'id'>> & Pick<Enemy, 'kind' | 'boss'>): number {
+export function windupTotalOf(r: Pick<DungeonRun, 'player' | 'dodge'> & Partial<Pick<DungeonRun, 'moodRules' | 'place' | 'seed' | 'floor' | 'dig'>>, e: Partial<Pick<Enemy, 'id' | 'ringing'>> & Pick<Enemy, 'kind' | 'boss'>): number {
+  if (e.ringing) return BELL_RING_MS;
   if (e.boss?.move) return bossMoveWindup(r, e.boss.move); // D17: the king's phase moves
   if (isRangedKind(e.kind)) return rangedWindupOf(r, e.kind);
   // BIG-CRYPT-1 'Echoing': the plain melee wind-up (not the new monsters' own) rings longer.
@@ -124,7 +129,7 @@ export function windupTotalOf(r: Pick<DungeonRun, 'player' | 'dodge'> & Partial<
 }
 
 /** How far this enemy's wind-up is, 0 (just started or none) to 1 (the hit lands); for the client tell. */
-export function windupProgressOf(r: Pick<DungeonRun, 'player' | 'dodge'> & Partial<Pick<DungeonRun, 'moodRules' | 'place' | 'seed' | 'floor' | 'dig'>>, e: Partial<Pick<Enemy, 'id'>> & Pick<Enemy, 'kind' | 'windupMs' | 'boss'>): number {
+export function windupProgressOf(r: Pick<DungeonRun, 'player' | 'dodge'> & Partial<Pick<DungeonRun, 'moodRules' | 'place' | 'seed' | 'floor' | 'dig'>>, e: Partial<Pick<Enemy, 'id' | 'ringing'>> & Pick<Enemy, 'kind' | 'windupMs' | 'boss'>): number {
   if (e.windupMs <= 0) return 0;
   const total = windupTotalOf(r, e);
   return Math.min(1, Math.max(0, 1 - e.windupMs / total));
@@ -262,7 +267,7 @@ function applyInput(r: DungeonRun, input: DungeonInput, rng: Rng): void {
     else p.pendingSwing = true;
   } else if (input.t === 'click_enemy') {
     const e = r.enemies.find((x) => x.id === input.id);
-    if (!e) return;
+    if (!e || (!isFoe(e) && e.kind !== 'pebble_mite')) return; // a mite still a rock may be hit too
     p.targetEnemyId = e.id;
     p.targetRockId = null;
     p.pendingSwing = false;
@@ -513,6 +518,10 @@ function hit2(r: DungeonRun, e: Enemy, now: number, rng: Rng): void {
   p.pendingHit = false;
   const grid = dungeonNavGrid(r.map);
   for (const t of targets) {
+    if (!finisher && lidGuards(t, p)) {
+      r.events.push({ t: 'blocked', enemyId: t.id }); // the lid takes it; the combo goes on
+      continue;
+    }
     const damage = base + firstStrikePlus(r, t) + bossExposedPlus(r, t); // D23 'first_strike'; D17 armour off
     t.hp -= damage;
     r.events.push(t === e ? { t: 'hit', enemyId: t.id, damage, step: stepNo, ...(finisher ? { finisher: true as const, ids: targets.map((x) => x.id) } : {}) } : { t: 'hit', enemyId: t.id, damage, step: stepNo, cleave: true });
@@ -523,7 +532,10 @@ function hit2(r: DungeonRun, e: Enemy, now: number, rng: Rng): void {
       continue;
     }
     pushEnemy(r, t, pushPxOf(finisher), grid);
-    if (finisher) stagger(r, t);
+    if (finisher) {
+      stagger(r, t);
+      breakLid(t);
+    }
     headOff(r, t); // D2 M2: a skeleton at half hp loses its head
     bossAfterHit(r, t); // D17: the king's next phase (armour falls off)
   }
@@ -704,7 +716,8 @@ function kill(r: DungeonRun, e: Enemy, rng: Rng): void {
     else dropLoot(r, drop, e);
   }
   // M-G: a mine critter may drop ONE mine find (bone, crystal, the band's block) on the ground; a hash roll, no rng drawn.
-  if (!bit && r.place === 'mine' && r.dig && r.dig.guardian?.id !== e.id) {
+  if (e.kind === 'pebble_mite' && r.dig) dropLoot(r, [miteLoot(r.dig.depth)], e); // the ore it ran off with
+  else if (!bit && r.place === 'mine' && r.dig && r.dig.guardian?.id !== e.id) {
     const find = mineCritterDrop(r.seed, r.dig.depth, e.id, e.kind);
     if (find) dropLoot(r, [find], e);
   }
@@ -840,11 +853,12 @@ function deeper(r: DungeonRun, shaft: MineShaft | null = null): void {
   }
   // MINE CAVES: a cave run goes on in caves; an old dig run (no dig.cave) keeps the dig mine until it ends.
   // BIG-MINE-1: past the last depth a cave visit reaches THE LANTERN HOLLOW (mineHollow.ts; only when the run's maxFloors allows it).
+  const critters = <T extends Parameters<typeof applyMineMobs>[0]>(p: T): T => (r.critters ? applyMineMobs(p, r.seed, r.floor + 1, r.player.minesMithril) : p);
   const digPlan = r.dig
     ? r.dig.cave
       ? isHollowDepth(r.floor + 1)
         ? generateHollow(r.seed, r.floor + 1)
-        : withShaft(caveFloor(r.seed, r.floor + 1, r.seam ?? null, r.pockets === true), r.seed, r.floor + 1, shaft)
+        : critters(withShaft(caveFloor(r.seed, r.floor + 1, r.seam ?? null, r.pockets === true), r.seed, r.floor + 1, shaft))
       : generateDigMine(r.seed, r.floor + 1)
     : null;
   let plan = digPlan ?? generateFloor(r.seed, r.floor + 1, r.round);
@@ -871,6 +885,7 @@ function deeper(r: DungeonRun, shaft: MineShaft | null = null): void {
   if (r.mobs && !digPlan && r.place === 'crypt') plan = applyNewMobs(plan, r.seed, r.floor + 1);
   // C-C: the next floor's elders (own rng; a run started with them).
   if (r.elders && !digPlan && r.place === 'crypt') plan = applyElders(plan, r.seed, r.floor + 1, r.elderTier === true); // THE ELDER CRYPT: every one
+  if (r.mobs2 && !digPlan && r.place === 'crypt') plan = applyCryptMobs(plan, r.seed, r.floor + 1);
   // D2 C3: the next floor's breakables (one wooden chest carved into them); the landmark's ward ends with the floor.
   if (r.life && !digPlan && r.place === 'crypt') {
     const s = applySmash(plan, r.seed, r.floor + 1);
@@ -1085,6 +1100,7 @@ function enemyTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
   if (bossTick(r, e, grid, rng, { hurt: (raw, by, id) => hurtPlayer(r, raw, by, id), chase: () => chase(r, e, grid, rng) })) return;
   // D2 M2: a sleeping bat does nothing; a headless skeleton only looks for its head.
   if (batAsleep(r, e) || headTick(r, e)) return;
+  if (moreMobTick(r, e, grid, rng, { hurt: (raw, by, id) => hurtPlayer(r, raw, by, id), chase: () => chase(r, e, grid, rng), windupMs: windupTotalOf(r, e) })) return;
   // C6: every plain kind its own blow (foeMoves.ts).
   if (foeMoveKind(r, e)) return foeMoveTick(r, e, grid, rng, { windupMs: windupTotalOf(r, e), hurt: (raw, by, id) => hurtPlayer(r, raw, by, id), chase: () => chase(r, e, grid, rng) });
   const p = r.player;
@@ -1122,7 +1138,7 @@ function chase(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
   const stats = ENEMIES[e.kind];
   const d = distance(e, p);
   const mood = moodRuleOf(r); // BIG-CRYPT-1 'Candle-lit' / 'Echoing' notice range, 'Chilled' speed
-  if (d > ENEMY_CHASE_RANGE * (mood?.chaseRange ?? 1)) {
+  if (!e.called && d > ENEMY_CHASE_RANGE * (mood?.chaseRange ?? 1)) {
     e.path = [];
     return;
   }

@@ -27,6 +27,11 @@ export const SHARD_TONES: Record<EnemyKind, readonly [string, string]> = {
   laser_sentinel: [hex('slate'), hex('red')],
   wickling: [hex('orange'), hex('butter')],
   tomb_ram: [hex('walnut'), hex('sand')],
+  lid_warden: [hex('walnut'), hex('cream')],
+  bell_keeper: [hex('forest'), hex('gold')],
+  pebble_mite: [hex('slate'), hex('orange')],
+  rock_worm: [hex('clay'), hex('sand')],
+  glint_beetle: [hex('cyan'), hex('gold')],
 };
 
 /** The shard state at `age` s from a start velocity (units): ballistic, one damped bounce on the floor, then it sinks. Pure. */

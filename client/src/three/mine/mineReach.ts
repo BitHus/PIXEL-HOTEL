@@ -1,6 +1,6 @@
 // RUN 3D-3 #8: a pressed mine block the rule cannot reach (a diagonal block with solid sides, or one with no open side on a path):
 // the client digs TOWARD it instead, one block next to the avatar on the way there (the larger axis first). Pure, tested.
-import { ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, getMineBlock, type DungeonRun } from '@pixel-hotel/shared';
+import { ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, getMineBlock, isFoe, type DungeonRun } from '@pixel-hotel/shared';
 import { diggableCell } from './mineLayout.ts';
 
 /** The diggable block beside the avatar (px position) on the way to `target`, or null (none: say it cannot be reached). */
@@ -25,7 +25,7 @@ export function stepToward(run: DungeonRun, seen: ReadonlySet<number>, from: { x
 
 /** MINE M2: a living enemy the action button would hit (then it shows the sword; else the pickaxe). */
 export function enemyInReach(run: Pick<DungeonRun, 'player' | 'enemies'>): boolean {
-  return run.enemies.some((e) => e.hp > 0 && Math.hypot(e.x - run.player.x, e.y - run.player.y) <= ATTACK_AUTO_REACH);
+  return run.enemies.some((e) => isFoe(e) && Math.hypot(e.x - run.player.x, e.y - run.player.y) <= ATTACK_AUTO_REACH);
 }
 
 /** How far (px, to the block's middle) the Dig button still walks up to a block by itself. */

@@ -63,9 +63,9 @@ export const co = (r: number, h: number, seg = 20): THREE.BufferGeometry => new 
 export const ic = (r: number): THREE.BufferGeometry => new THREE.IcosahedronGeometry(r, 0);
 export const ca = (r: number, len: number): THREE.BufferGeometry => new THREE.CapsuleGeometry(r, len, segs(6, 2), segs(16, 4));
 /** A flat outline (x, y points, counter-clockwise) extruded to `t` thick with a soft round bevel; centred on z. */
-export function ext(pts: readonly (readonly [number, number])[], t: number, bevel = 0.05): THREE.BufferGeometry {
+export function ext(pts: readonly (readonly [number, number])[], t: number, bevel = 0.05, bevelSegments = 5): THREE.BufferGeometry {
   const sh = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
-  const g = new THREE.ExtrudeGeometry(sh, { depth: t, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 5, curveSegments: 16 });
+  const g = new THREE.ExtrudeGeometry(sh, { depth: t, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments, curveSegments: 16 });
   g.translate(0, 0, -t / 2);
   return g;
 }

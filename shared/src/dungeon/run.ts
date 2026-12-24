@@ -39,6 +39,7 @@ import { withWallVeins, type WallVein } from './wallVein.ts';
 import { withCaps, type CapKind } from './caveCaps.ts';
 import { applyDodge } from './dodgeSpawn.ts';
 import { applyElders } from './elders.ts';
+import { applyCryptMobs, applyMineMobs } from './moreMobs.ts';
 import { applyNewMobs } from './newMobs.ts';
 import { applySmash } from './cryptLife.ts';
 import { packFight, spreadFight } from './cryptFight.ts';
@@ -238,6 +239,20 @@ export interface Enemy {
   staggerMs?: number;
   /** C6 (foeMoves.ts, run.foeMoves only): the blow it is making (leap, sweep, dive). Missing = none. */
   move?: FoeMove;
+  /** MORE MONSTERS (moreMobs.ts). hid: a mite that still is a rock, a worm under the floor. upMs: how long the worm stays up / the mite still runs.
+   *  spot: where the worm comes up. vein: the node cell the beetle leads to. */
+  hid?: true;
+  upMs?: number;
+  spot?: Point;
+  vein?: number;
+  /** Lid Warden: where the lid points (unit), and ms the lid is still knocked aside. */
+  face?: { dx: number; dy: number };
+  guardMs?: number;
+  /** Bell Keeper: it rings (windupMs counts), it rang already, ms before it tries again. called: woken by a bell, it comes from any distance. */
+  ringing?: true;
+  rang?: true;
+  bellWaitMs?: number;
+  called?: true;
   /** C-C ELDER (elders.ts, a run started with elders): an old, bigger version of its kind (more hp, one harder hit, one changed move). */
   elder?: true;
 }
@@ -488,6 +503,15 @@ export type RunEvent =
   | { t: 'burst'; enemyId: number; x: number; y: number; hit: boolean }
   | { t: 'charge'; enemyId: number }
   | { t: 'dazed'; enemyId: number; ms: number }
+  /** MORE MONSTERS: the lid took the blow; a bell sounded (called = how many it woke, 0 = none); a mite ran off; a mite or beetle left by
+   *  itself; a worm came up at (x, y) / went under; the beetle sits by its vein. */
+  | { t: 'blocked'; enemyId: number }
+  | { t: 'bell'; enemyId: number; called: number }
+  | { t: 'mite_run'; enemyId: number }
+  | { t: 'critter_gone'; enemyId: number; x: number; y: number }
+  | { t: 'worm_up'; enemyId: number; x: number; y: number; hit: boolean }
+  | { t: 'worm_down'; enemyId: number }
+  | { t: 'beetle_vein'; enemyId: number; cell: number }
   /** TWO THUMBS: the 'use' input found no chest or open exit within ACTION_USE_REACH. */
   | { t: 'no_use' }
   | { t: 'kill'; enemyId: number; kind: EnemyKind; xp: number; mimic: boolean; elder?: true }
@@ -617,6 +641,9 @@ export interface DungeonRun {
   dodge?: DodgeState;
   /** 3.2b NEW MONSTERS (newMobs.ts): set only when the run was started with the flag: every floor gets Wicklings and Tomb Rams. */
   mobs?: true;
+  /** MORE MONSTERS (moreMobs.ts): set only on a run started with them: Lid Wardens and Bell Keepers (crypt), mites, worms and beetles (mine). */
+  mobs2?: true;
+  critters?: true;
   /** RT2 TODAY'S CRYPT (dailyRun.ts): set only on a daily run: its UTC day and twist id (every floor gets the twist; a clear pays shards once a day). */
   daily?: { day: number; twist: string };
   /** D2 CRYPT LIFE (cryptLife.ts): set only on a crypt run started with CRYPT_LIFE_ENABLED: personality, breakables, landmark choice. */
@@ -766,6 +793,9 @@ export interface NewRunOptions {
   dodge?: boolean | { slow?: boolean };
   /** 3.2b NEW MONSTERS (crypt only): true = every floor gets Wicklings and Tomb Rams (newMobs.ts applyNewMobs). */
   mobs?: boolean;
+  /** MORE MONSTERS (moreMobs.ts): mobs2 = the crypt's two (only with fight2), critters = the mine's three. Missing = none (tests, the simulation's old columns). */
+  mobs2?: boolean;
+  critters?: boolean;
   /** RT2 TODAY'S CRYPT: the daily run's day and twist (the seed is that day's dailyCryptSeed); missing = a random run. Crypt only. */
   daily?: { day: number; twist: string };
   /** D2 CRYPT LIFE (crypt only): true = personality, breakables and the landmark choice (cryptLife.ts). */
@@ -819,8 +849,12 @@ export function newRun(o: NewRunOptions): DungeonRun {
   // C-C: the floor's elders (own rng; floor 1 holds none by config, the call keeps the rule in one place).
   const tier = o.elders === true && o.elderTier === true;
   // 19 Dec D: the elders come AFTER the bowmen / sentinels (as on deeper floors in step.ts), so a tier run's floor 1 bowman or sentinel is an elder too.
-  const elderOf1 = (p: typeof mobbed): typeof mobbed => (o.elders ? applyElders(p, o.seed, 1, tier) : p);
-  const mobs = { ...(o.mobs ? { mobs: true as const } : {}), ...(o.elders ? { elders: true as const } : {}), ...(tier ? { elderTier: true as const } : {}) };
+  const more = o.mobs2 === true && o.fight2 === true;
+  const elderOf1 = (p0: typeof mobbed): typeof mobbed => {
+    const p = o.elders ? applyElders(p0, o.seed, 1, tier) : p0;
+    return more ? applyCryptMobs(p, o.seed, 1) : p;
+  };
+  const mobs = { ...(o.mobs ? { mobs: true as const } : {}), ...(o.elders ? { elders: true as const } : {}), ...(tier ? { elderTier: true as const } : {}), ...(more ? { mobs2: true as const } : {}) };
   const daily = o.daily && twist ? { daily: { day: o.daily.day, twist: twist.id } } : {};
   if (!o.dodge) return packed(withLife({ ...runFrom(o, elderOf1(mobbed), round, 'crypt'), ...daily, ...mobs }, o));
   // L7: the same floor, then some enemies become bowmen / sentinels and one room gets wall eyes (its own rng: the layout's rolls stay as they are).
@@ -866,13 +900,14 @@ export function newCaveRun(o: NewRunOptions & { depth?: number; seam?: DungeonRu
   const depth = Math.max(1, Math.min(DIG_DEPTH_MAX, Math.floor(o.depth ?? 1)));
   // RT5 PUZZLE POCKET (minePocket.ts): laid after the floor is made (own rng); the run remembers it for the floors below.
   const pockets = MINE_POCKET_ENABLED && o.pocket !== false;
-  const plan = caveFloor(o.seed, depth, o.seam ?? null, pockets);
+  const cave = caveFloor(o.seed, depth, o.seam ?? null, pockets);
+  const plan = o.critters ? applyMineMobs(cave, o.seed, depth, ownedPickaxe(o.gear)?.minesMithril ?? false) : cave;
   const run = runFrom(o, plan, 1, 'mine');
   // MINE FLOOR TALLY: the floor's veins (no rng); the run remembers the choice for the floors below (dig.tally present or not).
   const dig = MINE_TALLY_ENABLED && o.tally !== false ? withTally(plan.dig, plan.map.cols, run.player.minesMithril) : plan.dig;
   // BIG-MINE-1 THE LANTERN HOLLOW (mineHollow.ts): a visit started with it has one floor past DIG_DEPTH_MAX (step.ts deeper builds it).
   const maxFloors = MINE_HOLLOW_ENABLED && o.hollow !== false ? DIG_DEPTH_MAX + 1 : DIG_DEPTH_MAX;
-  return { ...run, floor: depth, maxFloors, lanternEndsAt: null, dig, ...(o.seam ? { seam: o.seam } : {}), ...(pockets ? { pockets: true as const } : {}), ...(MINE_SHAFTS_ENABLED && o.shafts !== false ? { shafts: true as const } : {}), ...(o.pouches ? { pouches: startPouches(o.seed, depth, dig, o.pouches.first) } : {}) };
+  return { ...run, floor: depth, maxFloors, lanternEndsAt: null, dig, ...(o.critters ? { critters: true as const } : {}), ...(o.seam ? { seam: o.seam } : {}), ...(pockets ? { pockets: true as const } : {}), ...(MINE_SHAFTS_ENABLED && o.shafts !== false ? { shafts: true as const } : {}), ...(o.pouches ? { pouches: startPouches(o.seed, depth, dig, o.pouches.first) } : {}) };
 }
 
 /** A new mine visit (step 9c): a fresh small layout from the seed; `visit` is its number (1 = first). */

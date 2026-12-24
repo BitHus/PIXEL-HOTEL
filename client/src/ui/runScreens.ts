@@ -99,6 +99,9 @@ const KILLER: Record<string, string> = {
   laser: 'A wall laser',
   wickling: "A Wickling's burst",
   tomb_ram: "A Tomb Ram's charge",
+  lid_warden: 'A Lid Warden',
+  bell_keeper: 'A Bell Keeper',
+  rock_worm: 'A Rock Worm',
   spike_trap: 'A spike plate',
   dart_trap: 'A dart trap',
 };
