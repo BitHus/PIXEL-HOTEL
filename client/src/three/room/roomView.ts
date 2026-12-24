@@ -114,6 +114,7 @@ export class RoomView3d {
   /** REVIEW 2 DEC M3: where the last fade check looked from (it runs again only after a move or a turn), and a change still waiting for its slot. */
   private readonly fadeLast = { x: Number.NaN, z: Number.NaN, gx: Number.NaN, gz: Number.NaN };
   private fadePending = false;
+  private wholeInFront = false;
   /** The staff zones behind the bar and the kitchen annex (world px): the working bar pieces never fade while the avatar stands there. */
   private behindBarZones: Rect[] = [];
   private steps: BarStep[] = [];
@@ -245,6 +246,7 @@ export class RoomView3d {
     this.shifts.clear();
     this.rackOutfits.clear();
     this.fading = new Set();
+    this.wholeInFront = false;
     this.fadePending = false;
     this.fadeLast.x = Number.NaN;
     this.room = room;
@@ -511,7 +513,7 @@ export class RoomView3d {
     for (const [uid, m] of this.models) {
       if (!m.tall) continue;
       const meshes = staticMeshes(m.model);
-      const fade = this.fading.has(uid) && !this.hidden.has(uid);
+      const fade = this.fading.has(uid) && !this.hidden.has(uid) && !this.staysWhole(m.typeId);
       for (const mesh of meshes) {
         const solid = (mesh.userData.solidMat ??= mesh.material) as THREE.Material;
         mesh.material = fade ? fadedMaterial(solid) : solid;
@@ -521,6 +523,20 @@ export class RoomView3d {
     }
     if (this.room.kind === 'shop') tall.push(...barFront(this.items, this.hidden, this.fading));
     mergeInto(tall, this.batchTall, this.lite());
+  }
+
+  /**
+   * CELLAR 24 DEC (playtest: three brown lids in the air, a dark blot over the doll): barrels are many layers deep, so see-through they turned
+   * into a dark smear, and the heads and taps on them (tavern/caskHeads3d.ts) stayed solid. A cellar piece and any keg rack stay whole
+   * and the doll itself shows through (avatarBehind, core/avatarXray3d.ts), like in town.
+   */
+  private staysWhole(typeId: string): boolean {
+    return this.room.kind === 'cellar' || getFurnitureType(typeId).casks === true;
+  }
+
+  /** True while a piece that stays whole stands between the camera and the avatar: the doll shows through it. */
+  get avatarBehind(): boolean {
+    return this.wholeInFront;
   }
 
   /**
@@ -547,13 +563,16 @@ export class RoomView3d {
     this.avatarPx.y = avatar.z * U;
     const behindBar = this.behindBarZones.length > 0 && inStaffZone(this.behindBarZones, this.avatarPx);
     let changed = false;
+    this.wholeInFront = false;
     for (const [uid, m] of this.models) {
       if (!m.tall) continue;
       const was = this.fading.has(uid);
       const want = !this.hidden.has(uid) && !fadeKept(m.typeId, behindBar) &&
         (m.typeId === 'prep_table' ? prepTableHidesBody(was, m.parts, avatar, g) : fadeWantedParts(was, m.parts, avatar, g));
+      const whole = this.staysWhole(m.typeId);
+      if (want && whole) this.wholeInFront = true;
       if (want === was) continue;
-      changed = true;
+      if (!whole) changed = true; // a whole piece needs no new batch
       if (want) this.fading.add(uid);
       else this.fading.delete(uid);
     }
