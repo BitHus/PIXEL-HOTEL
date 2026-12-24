@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { blow, clamp01, ease, lerp, span, tremble, type MobBuilder, type Tint } from './mobKit.ts';
 import { across, beat, grasp, level, paceOf, placeIn, stepAt, toFloor, turnTo, type Gait } from './mobRig.ts';
-import { bone, BONE, BONE_DEEP, crumble, deadJoints, fist, HOLLOW, iron, IRON, IRON_LIT, longBone, SHAFT, SHAFT_LIT, skull, stand, type Dead } from './undead.ts';
+import { bone, BONE, BONE_DEEP, crumble, deadJoints, fist, iron, IRON, IRON_LIT, longBone, SHAFT, SHAFT_LIT, skull, stand, type Dead } from './undead.ts';
 
 const HIP = 0.42;
 const DEATH = 1;
@@ -13,7 +13,7 @@ const COAT: Tint = ['navy', 'night', 0.25];
 const COAT_LIT: Tint = ['navy', 'sky', 0.4];
 
 export const lidWarden: MobBuilder = (k) => {
-  k.grade = true;
+  k.grade = k.round = true;
   const j = deadJoints(k, { hip: HIP, wide: 0.15, thigh: 0.18, shin: 0.17, leg: 0.05, ankle: 0.08, toe: 0.18, waist: 0.08, shoulder: [0.3, 0.32, 0.02], upper: 0.21, fore: 0.2 });
   for (const l of j.legs) {
     longBone(k, l.top, l.a, 0.055);
@@ -24,7 +24,7 @@ export const lidWarden: MobBuilder = (k) => {
   k.loft(j.chest, [[-0.06, 0.4, 0.28], [0.14, 0.5, 0.35], [0.34, 0.56, 0.37], [0.42, 0.34, 0.26]], COAT, { to: COAT_LIT, outline: true });
   k.loft(j.chest, [[-0.045, 0.44, 0.33], [0.025, 0.45, 0.34]], SHAFT, { mat: 'wood', to: SHAFT_LIT });
   k.box(j.chest, 0.12, 0.1, 0.05, IRON_LIT, 0, -0.01, 0.175, { r: 0, ...iron });
-  const f: Dead = { ...j, ...skull(k, j.chest, [0, 0.4, 0.04], { s: 0.46, eye: 'cyan', angry: 0.28 }) };
+  const f: Dead = { ...j, ...skull(k, j.chest, [0, 0.4, 0.04], 0.46) };
   // The bucket helm: flat on top, a brow band, two horns of iron rivets and a stiff brush of a crest.
   k.loft(f.head, [[0.27, 0.6, 0.56], [0.33, 0.62, 0.58], [0.34, 0.54, 0.51], [0.55, 0.5, 0.47], [0.58, 0.4, 0.38]], IRON, { ...iron, cut: 0.32, at: [0, 0, -0.02], rot: [-0.06, 0, 0], outline: true });
   k.loft(f.head, [[0.54, 0.08, 0.4], [0.66, 0.1, 0.46, 0, -0.02], [0.72, 0.08, 0.34, 0, -0.05]], COAT, { to: ['sky', 'cyan', 0.3], at: [0, 0, -0.02], sides: 4 });

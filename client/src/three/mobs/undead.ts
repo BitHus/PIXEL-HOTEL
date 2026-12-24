@@ -1,7 +1,8 @@
-// The bones of the crypt's upright dead (24 Dec: Rattlebones, the Bone King, the Lid Warden): chalk-white blocks with cut corners round a dark
+// The bones of the crypt's upright dead (24 Dec: Rattlebones, the Bone King, the Lid Warden): soft round chalk-white bones round a dark
 // hollow, so the shape reads as a skeleton at phone size without a cage of thin ribs. Joints: pose > hips > chest > head / arms; the legs hang
 // on pose and stand on the floor by themselves (mobRig.ts). Each of them builds its own clothes and weapon on top.
 import type * as THREE from 'three';
+import type { Lump } from './blob.ts';
 import { clamp01, ease, fling, lerp, type MobKit, type PartOpts, type Tint } from './mobKit.ts';
 import { limb, lowest, reach, type Limb } from './mobRig.ts';
 
@@ -13,47 +14,36 @@ export const HOLLOW: Tint = ['ink', 'night', 0.35];
 /** Old grey-brown wood: a warm brown turns orange in the crypt's light. */
 export const SHAFT: Tint = ['walnut', 'oak', 0.35];
 export const SHAFT_LIT: Tint = ['oak', 'tan', 0.4];
-export const IRON: Tint = ['slate', 'navy', 0.3];
-export const IRON_LIT: Tint = ['steel', 'sky', 0.12];
+/** Cool grey iron, not blue. */
+export const IRON: Tint = [['slate', 'dusk', 0.35], 'tan', 0.1];
+export const IRON_LIT: Tint = ['steel', 'tan', 0.13];
 /** No elite outline unless a part asks for it: the big shapes carry it, the small ones only cost. */
 export const bone: PartOpts = { mat: 'wax', to: BONE_LIT, outline: false };
 export const iron: PartOpts = { mat: 'iron', to: IRON_LIT, outline: false };
 
-/** One bone hanging from its joint: a knob, a waist, a knob. 44 triangles. */
+/** One bone hanging from its joint: thick ends, a waist. 30 triangles. */
 export function longBone(k: MobKit, j: THREE.Group, len: number, r: number, o: PartOpts = {}): void {
-  k.loft(j, [[-len - r * 0.5, r * 2.5, r * 2.4], [-len * 0.7, r * 1.55, r * 1.55], [-len * 0.28, r * 1.6, r * 1.6], [r * 0.6, r * 2.6, r * 2.5]], BONE, { ...bone, sides: 6, ...o });
+  k.tube(j, [[0, r * 0.4, 0], [0, -len * 0.5, 0], [0, -len, 0]], [r * 1.25, r * 0.8, r * 1.2], BONE, { ...bone, sides: 5, ...o });
 }
 
-export interface SkullLook {
-  /** Width of the brain case; everything follows. */
-  s: number;
-  eye: Tint;
-  /** How far the brows fall inwards. */
-  angry?: number;
-}
-/** The skull is the star: a broad brow over two deep slanted sockets, a small hard light in each, a nose notch and big square teeth. Origin = the neck. */
-export function skull(k: MobKit, parent: THREE.Group, at: readonly [number, number, number], look: SkullLook): { head: THREE.Group; jaw: THREE.Group } {
-  const { s, eye, angry = 0.34 } = look;
+/** The skull is the star (sheet crypte.png): a round brain case that runs into the cheeks, two big black sockets with nothing in them, a nose notch and
+ * a few square teeth. `s` = its width; everything follows. Origin = the neck. About 380 triangles. */
+export function skull(k: MobKit, parent: THREE.Group, at: readonly [number, number, number], s: number, seg: readonly [number, number] = [14, 9]): { head: THREE.Group; jaw: THREE.Group } {
   const head = k.joint(parent, 'head', ...at);
-  k.loft(head, [[0.14 * s, 0.66 * s, 0.62 * s, 0, -0.02 * s], [0.3 * s, 0.96 * s, 0.86 * s], [0.62 * s, 1.04 * s, 0.96 * s], [0.84 * s, 0.84 * s, 0.76 * s, 0, -0.02 * s], [0.92 * s, 0.5 * s, 0.44 * s, 0, -0.03 * s]], BONE, { ...bone, cut: 0.3, outline: true });
-  // The face: cheeks and upper jaw stand forward of the brain case.
-  k.loft(head, [[0.02 * s, 0.56 * s, 0.42 * s, 0, 0.26 * s], [0.2 * s, 0.7 * s, 0.44 * s, 0, 0.25 * s], [0.3 * s, 0.5 * s, 0.3 * s, 0, 0.26 * s]], BONE, { ...bone, cut: 0.2 });
-  for (const t of [-1, 1]) {
-    k.loft(head, [[-0.14 * s, 0.2 * s, 0.12 * s], [0.02 * s, 0.33 * s, 0.14 * s], [0.13 * s, 0.25 * s, 0.12 * s]], HOLLOW, { sides: 6, at: [t * 0.25 * s, 0.42 * s, 0.445 * s], rot: [0, 0, t * 0.2] });
-    k.box(head, 0.13 * s, 0.13 * s, 0.05 * s, eye, t * 0.225 * s, 0.4 * s, 0.505 * s, { layer: 'glow', r: 0, rot: [0, 0, t * 0.5], lid: 0.4 * s });
-    k.loft(head, [[0, 0.42 * s, 0.15 * s], [0.12 * s, 0.4 * s, 0.2 * s, 0, -0.02 * s]], BONE_LIT, { ...bone, sides: 4, at: [t * 0.245 * s, 0.53 * s, 0.45 * s], rot: [0, 0, t * angry] });
-  }
-  k.spike(head, 0.075 * s, 0.14 * s, HOLLOW, 0, 0.19 * s, 0.478 * s, { sides: 3 });
-  for (const x of [-0.195, -0.065, 0.065, 0.195]) k.box(head, 0.1 * s, 0.13 * s, 0.07 * s, 'white', x * s, -0.015 * s, 0.455 * s, { r: 0 });
+  const l: Lump = { balls: [[0, 0.54 * s, -0.01 * s, 0.52 * s, 0.45 * s, 0.49 * s], [0, 0.22 * s, 0.17 * s, 0.35 * s, 0.22 * s, 0.29 * s]], melt: 0.12 * s, from: [0, 0.42 * s, 0.03 * s] };
+  k.blob(head, l, BONE, { ...bone, seg, outline: true });
+  const eyes = k.joint(head, 'eyes', 0, 0.45 * s, 0);
+  k.ovals(eyes, 0, 0, 0.2 * s, 0.25 * s, 0.34 * s, { ...l, balls: l.balls.map(([x, y, z, ...r]) => [x, y - 0.45 * s, z, ...r] as const), from: [0, 0, 0] }, false);
+  k.spike(head, 0.05 * s, 0.09 * s, HOLLOW, 0, 0.21 * s, 0.445 * s, { sides: 3 });
+  for (const x of [-0.17, -0.057, 0.057, 0.17]) k.box(head, 0.1 * s, 0.12 * s, 0.06 * s, BONE_LIT, x * s, 0.035 * s, (0.41 - Math.abs(x) * 0.25) * s, { r: 0 });
   const jaw = k.joint(head, 'jaw', 0, 0.1 * s, -0.04 * s);
-  k.loft(jaw, [[-0.3 * s, 0.4 * s, 0.24 * s, 0, 0.34 * s], [-0.2 * s, 0.58 * s, 0.4 * s, 0, 0.28 * s], [-0.12 * s, 0.54 * s, 0.38 * s, 0, 0.27 * s]], BONE_DEEP, { ...bone, to: BONE, cut: 0.2 });
-  k.box(jaw, 0.36 * s, 0.08 * s, 0.06 * s, 'white', 0, -0.1 * s, 0.44 * s, { r: 0 });
+  k.lump(jaw, 0.52 * s, 0.17 * s, 0.42 * s, BONE_DEEP, 0, -0.16 * s, 0.24 * s, { ...bone, to: BONE, n: 2.8, seg: [8, 5] });
   return { head, jaw };
 }
 
-/** A fist: one cut block. */
+/** A fist: a round mitten with a thumb-side a little flatter. */
 export function fist(k: MobKit, j: THREE.Group, r: number): void {
-  k.loft(j, [[-r * 1.5, r * 1.5, r * 1.6, 0, r * 0.1], [-r * 0.7, r * 2.1, r * 2.1], [r * 0.4, r * 1.5, r * 1.5]], BONE, { ...bone, cut: 0.24 });
+  k.lump(j, r * 2.3, r * 2.2, r * 2.3, BONE, 0, -r * 0.55, r * 0.05, { ...bone, n: 2.4, seg: [7, 4] });
 }
 
 export interface Dead {
