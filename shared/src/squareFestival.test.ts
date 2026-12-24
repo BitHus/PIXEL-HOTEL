@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { BUILD_CELL, MIDWINTER_ENABLED, SQUARE_H, SQUARE_W } from './config.ts';
 import { isPaletteName } from './palette.ts';
 import stallData from '../data/stalls.json';
-import { buildingCols, getStall, SQUARE_HOTEL_DOOR, squareArrival, squareGrid, squareScene, STALLS, stallYard, STALL_D, STALL_W, TOWN } from './square.ts';
+import { squareArrival, squareGrid, squareScene, STALLS, stallYard, STALL_D, STALL_W, TOWN } from './square.ts';
 import {
-  FESTIVAL_STALL_UID, festivalStallFront, festivalStallRect, festivalOfVisit, festivalSwags, festivalWithStall, onSquareCells, SQUARE_FESTIVALS, squareFestivalAt, WALL_SWAG_MAX, withFestivalStall,
+  FESTIVAL_STALL_UID, festivalStallFront, festivalStallRect, festivalOfVisit, festivalWithStall, onSquareCells, SQUARE_FESTIVALS, squareFestivalAt, withFestivalStall,
 } from './squareFestival.ts';
 import { stallFront } from './square.ts';
 import type { NavGrid } from './nav.ts';
@@ -55,28 +55,6 @@ describe('CS7 SQUARE EVENTS (festival dressing from the event calendar)', () => 
       expect(inside('square_fountain', f.sign.col - 0.5, f.sign.row - 0.5), 'sign on the fountain').toBe(true);
       if (f.tree) expect(inside('square_bed_long', f.tree.col, f.tree.row) || inside('square_bed', f.tree.col, f.tree.row), 'tree in a bed').toBe(true);
     }
-  });
-
-  it('garland swags: on the castle wall only (none on the stalls), never over the Grand Hotel door', () => {
-    const swags = festivalSwags();
-    expect(swags.length).toBeGreaterThan(0);
-    expect(swags.every((s) => s.z < 0.5)).toBe(true);
-    for (const s of swags) {
-      expect(s.x0).toBeLessThan(s.x1);
-      expect(s.x0).toBeGreaterThanOrEqual(0);
-      expect(s.x1).toBeLessThanOrEqual(SQUARE_W);
-      expect(s.z).toBeGreaterThanOrEqual(0);
-      expect(s.z).toBeLessThanOrEqual(SQUARE_H);
-      expect(s.y - s.sag).toBeGreaterThan(1.4); // above a doll's head
-    }
-    const d = SQUARE_HOTEL_DOOR;
-    for (const s of swags) {
-      expect(s.x1 <= d.col - 0.4 || s.x0 >= d.col + d.w + 0.4, `${s.x0}-${s.x1}`).toBe(true);
-      expect(s.x1 - s.x0).toBeLessThanOrEqual(WALL_SWAG_MAX + 1e-9);
-      // TOWN MAP slice 1: never across a house front on the back wall.
-      for (const b of TOWN.buildings.filter((x) => x.row === 0)) expect(s.x1 <= b.col || s.x0 >= b.col + buildingCols(b.typeId), `${b.name} ${s.x0}-${s.x1}`).toBe(true);
-    }
-    expect(getStall('seed_barrow')).not.toBeNull();
   });
 
   it('the square view carries the dressing of the day (looks only; stalls and prices unchanged)', () => {

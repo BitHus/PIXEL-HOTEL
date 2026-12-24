@@ -1,9 +1,8 @@
 // MW7 THE GREAT HALL DRESSED FOR MIDWINTER (FIXLIST MW7): only while the season look is on (api.getSeason, 15 Dec - 5 Jan;
-// ?season=midwinter shows it any day), in the same language as the square's festival dressing (squareFestival3d.ts: pine ropes of
-// forest + green pieces with a glowing bulb under every second piece, small dressed pines with a gold star) and the tavern's back-wall
-// garland (winterGarland3d.ts). Pine swags along the back wall (around the hearth hood, the throne tapestry and the notice board), pine
-// ropes between the throne banners, a garland, two stockings and a wreath on the great hearth, two dressed pines by the thrones, two green
+// ?season=midwinter shows it any day), in the same language as the square's festival dressing (squareFestival3d.ts: small dressed
+// pines with a gold star, forest + green). Two stockings and a wreath on the great hearth, two dressed pines by the thrones, two green
 // Midwinter banners in the back corners, wreaths and candle clusters on the four pillars, pine sprigs at the feast candelabra.
+// No garlands along the back wall or the mantel (owner, 24 Dec 2026).
 // COST: plain meshes added to the hall's floor / wall groups BEFORE mergeStatic (hallProps3d.ts), so they bake into the one-mesh-per-
 // material merge: only the new colours add calls (forest, green, crimson glow, gold glow; about +7 calls, about 3k triangles,
 // castleTris.test.ts). No point lights: the bulbs and candle tips glow (emissive), the hearth stays the hall's one real light.
@@ -17,24 +16,6 @@ type Mat = THREE.Material;
 const PINE = ['forest', 'green'] as const;
 /** The bulbs in turn (gold, crimson, butter: the square's festival lights, the hall's own warm butter glow). */
 const bulbs = (): Mat[] => [glow('gold', 1.8), glow('crimson', 1.6), glow('butter', 2)];
-
-/** One pine swag with bulbs (the square's swag, finer: the hall is seen closer). x0..x1 at height y, z in front of the wall. */
-function swag(t: THREE.Object3D, x0: number, x1: number, z: number, y: number, sag: number, seed: number, step = 0.3): void {
-  const n = Math.max(2, Math.ceil((x1 - x0) / step));
-  const lights = bulbs();
-  const w = (x1 - x0) / n;
-  for (let i = 0; i <= n; i++) {
-    const u = i / n;
-    const x = x0 + (x1 - x0) * u;
-    const yy = y - Math.sin(u * Math.PI) * sag;
-    const piece = bx(t, w + 0.06, 0.13, 0.13, PINE[i % 2]!, x, yy - 0.065, z, 0);
-    // Follow the curve a little so the rope reads as one rope, not steps.
-    piece.rotation.z = Math.atan((-Math.cos(u * Math.PI) * sag * Math.PI) / (x1 - x0));
-    if (i % 2 === 0 && i > 0 && i < n) bx(t, 0.07, 0.09, 0.07, lights[(i / 2 + seed) % lights.length]!, x, yy - 0.17, z + 0.04, 0);
-  }
-  // A crimson bow at each end, where the rope is pinned.
-  for (const x of [x0, x1]) bow(t, x, y - 0.05, z + 0.05, 0.8);
-}
 
 /** A small crimson bow with two tails. */
 function bow(t: THREE.Object3D, x: number, y: number, z: number, s = 1): void {
@@ -111,12 +92,7 @@ export function dressHallMidwinter(floor: THREE.Object3D, wall: THREE.Object3D, 
     const t = castleLookup(typeId);
     return scene.items.filter((i) => i.typeId === typeId).map((i) => ({ x: (i.x - t.w / 2) / U, z: (i.y - t.d) / U }));
   };
-  // Back wall: one rope from corner to corner, broken only by the hearth hood (cells 1-3) and the notice board's roof (cells 14-15);
-  // over the throne wall it runs in two loops in front of the banners and the tapestry.
   const dais = at('hall_dais')[0];
-  const mid = dais ? dais.x + 3 : 9;
-  const ropes: [number, number][] = [[0.06, 1.35], [3.65, mid - 2.6], [mid - 2.6, mid], [mid, mid + 2.6], [mid + 2.6, 13.95], [16.05, 17.94]];
-  ropes.forEach(([a, b], i) => swag(wall, a, b, 0.14, 2.2, 0.2, i));
   // Two dressed pines either side of the dais, in the free back cells by the armour.
   if (dais) {
     pine(floor, dais.x - 1.5, 0.48, 0.95);
@@ -126,11 +102,9 @@ export function dressHallMidwinter(floor: THREE.Object3D, wall: THREE.Object3D, 
   banner(wall, 0.55, 1.92, 0, 1.05);
   banner(wall, 17.45, 1.92, 0, 1.05);
 
-  // The great hearth: a garland in two loops along the mantel's front, two stockings, a wreath on the chimney breast.
+  // The great hearth: two stockings, a wreath on the chimney breast.
   for (const h of at('hall_hearth')) {
     const cx = h.x + 1.5;
-    swag(floor, cx - 1.5, cx, 1.04, 1.53, 0.16, 0, 0.25);
-    swag(floor, cx, cx + 1.5, 1.04, 1.53, 0.16, 1, 0.25);
     // The stockings hang in front of the stone jambs (the firebox stays open), toes pointing outward.
     for (const dx of [-1.2, 1.2]) {
       bx(floor, 0.16, 0.3, 0.06, 'crimson', cx + dx, 1.0, 1.07, 0);

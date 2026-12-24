@@ -1,12 +1,12 @@
 // CS7 SQUARE EVENTS in 3D (docs/PLAN-CASTLE-SQUARE.md 5.6): the festival dressing of the castle square, from SquareView.festival (shared
 // squareFestival.ts: the event calendar picks it; ?season=midwinter shows it any day). Looks only, no rules.
-// COST: the garlands, bulbs, the dressed pine, the snow caps and the festival board are kit meshes added to the square's static TEMPLATE
+// COST: the dressed pine and its bulbs, the snow caps and the festival board are kit meshes added to the square's static TEMPLATE
 // (squareWorld3d.ts), so they bake into its one solid + one glow mesh: 0 extra draw calls. The festival board's words are one more row of
 // the stalls' sign atlas (stalls3d.ts): 0 extra calls. Falling snow is the realm's Points object (realm/snowfall3d.ts): +1 call, only
 // with Effects Full and motion not reduced. About 2k baked triangles while a festival is on (squareTris.test.ts keeps the whole square under budget).
 // The square world is built by world.ts from the room alone, so square3d.ts sets the festival here BEFORE the room is shown.
 import * as THREE from 'three';
-import { festivalSwags, fountainRect, SQUARE_BOARD_CELL, STALL_D, STALL_W, type FestivalStall, type PaletteName, type SquareFestival } from '@pixel-hotel/shared';
+import { fountainRect, SQUARE_BOARD_CELL, STALL_D, STALL_W, type FestivalStall, type PaletteName, type SquareFestival } from '@pixel-hotel/shared';
 import { box, cyl, mat } from '../kit.ts';
 import { awningSnow } from './stallAwning3d.ts';
 import { booth, COUNTER_BACK, COUNTER_H, type Booth } from './stallBooths3d.ts';
@@ -22,23 +22,6 @@ export function setSquareFestival(f: SquareFestival | null): void {
 /** squareWorld3d.ts / stalls3d.ts: the festival of the visit being built. */
 export function squareFestival(): SquareFestival | null {
   return current;
-}
-
-/** One pine swag with bulbs: pine pieces along a sagging curve, a bulb under every second piece (glow, baked into the glow mesh). */
-function swag(t: THREE.Object3D, f: SquareFestival, x0: number, x1: number, z: number, y: number, sag: number, seed: number): void {
-  const step = 0.5;
-  const n = Math.max(2, Math.ceil((x1 - x0) / step));
-  for (let i = 0; i <= n; i++) {
-    const u = i / n;
-    const x = x0 + (x1 - x0) * u;
-    const yy = y - Math.sin(u * Math.PI) * sag;
-    // MIDWINTER BUDGET 19 DEC: the rope piece's underside and the bulb's top (flush under the rope) and underside are never seen.
-    bakeHide(box(t, step + 0.04, 0.14, 0.14, i % 2 ? f.garland[0] : f.garland[1], x, yy - 0.065, z, 0), 'down');
-    if (i % 2 === 0) {
-      const bulb = f.bulbs[(i / 2 + seed) % f.bulbs.length] as PaletteName;
-      bakeHide(box(t, 0.08, 0.1, 0.08, mat(bulb, 1.6), x, yy - 0.18, z + 0.03, 0), 'flat');
-    }
-  }
 }
 
 /** A small dressed pine (three cones, bulbs, a star) standing in a flower bed at (x, z) cells. */
@@ -67,15 +50,11 @@ function signZ(f: SquareFestival): number {
 }
 
 /** The festival board on the fountain's front rim (TOWN MAP slice 1; it hung on the well's roof before): two tall posts standing on the rim,
- * a board (its words are the stalls' sign atlas row), pine ends. */
-function board(t: THREE.Object3D, f: SquareFestival, x: number, z: number): void {
+ * a board (its words are the stalls' sign atlas row). */
+function board(t: THREE.Object3D, x: number, z: number): void {
   // SQ1: the posts stand on the wide sit rim, wide apart so the two rim seats between them stay free.
   for (const sx of [-1.0, 1.0]) box(t, 0.07, 2.25, 0.07, 'walnut', x + sx, 0.46, z, 0);
   box(t, 2.1, 0.5, 0.05, 'walnut', x, 2.72, z - 0.03, 0);
-  for (const sx of [-1.12, 1.12]) {
-    box(t, 0.2, 0.2, 0.12, f.garland[0], x + sx, 2.86, z, 0);
-    box(t, 0.07, 0.08, 0.07, mat(f.bulbs[0] as PaletteName, 1.6), x + sx, 2.8, z + 0.08, 0);
-  }
 }
 
 /** Snow caps on the tops the camera sees: the wall walk, the lamp heads, the notice board roof, the fountain's rim. */
@@ -142,10 +121,8 @@ export function dressSquare(t: THREE.Object3D, f: SquareFestival, w: number, wal
     if (f.stall) eventStall(t, f, f.stall); // the left-over week: the booth alone
     return;
   }
-  // Only the castle wall: the stalls wear no garland (owner, 24 Dec 2026).
-  festivalSwags().forEach((g, i) => swag(t, f, g.x0, g.x1, g.z, g.y, g.sag, i));
   if (f.tree) pine(t, f, f.tree.col + 0.5, f.tree.row + 0.5);
-  board(t, f, f.sign.col, signZ(f));
+  board(t, f.sign.col, signZ(f));
   if (f.snow) snowCaps(t, w, wallH, lamps);
   // BIG-ALL-6: the event's stall (square3d.ts drops it from the festival while the event stall is closed: festivalWithStall).
   if (f.stall) eventStall(t, f, f.stall);
