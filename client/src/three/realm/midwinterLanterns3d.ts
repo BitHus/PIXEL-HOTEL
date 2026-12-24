@@ -3,7 +3,7 @@
 // Tap one: lit = a toast; out of reach = walk next to it first, then light it (api.lightMidwinterLantern). While the event
 // is closed nothing is drawn. Effects Light (Settings) or reduced motion: no point lights and no flicker (only the glowing glass).
 import * as THREE from 'three';
-import { paletteColor, standable, topSolid, type GameAPI, type MidwinterView, type PaletteName, type RealmCell, type RealmGrid } from '@pixel-hotel/shared';
+import { REALM_GEN_WORLD, paletteColor, standable, topSolid, type GameAPI, type MidwinterView, type PaletteName, type RealmCell, type RealmGrid } from '@pixel-hotel/shared';
 import type { Toast } from '../../ui/toast.ts';
 import type { Screen } from '../core/input.ts';
 import { ball, cyl } from '../kit.ts';
@@ -104,7 +104,7 @@ export function createMidwinterLanterns3d(h: MidwinterLanternHooks) {
   async function sync(): Promise<void> {
     view = await h.api.getMidwinter();
     const g = h.grid();
-    if (!view.open || !g) {
+    if (!view.open || !g || g.gen === REALM_GEN_WORLD) { // OWN WORLDS: the festival is at home
       clear();
       return;
     }

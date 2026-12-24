@@ -449,7 +449,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
   const seats = tavernSeats(w.items, w.room.id, kitchenZone(w.room));
   const seatOf = (c: Guest): TavernSeat | undefined => (c.seat ? seats.find((k) => seatKey(k) === seatKey(c.seat!)) : undefined);
   const comfortOf = comfortGemsOf(w, bonusesOf(state.player));
-  const craved = activeCravings(state.tavern.renown, at);
+  const craved = activeCravings(state.tavern.renown, at, state.player);
   const door = doorPoint(w.room);
   // D-TR1: the door line (queue.ts): its places only while the player is here (the AWAY RULE: nobody new waits while away).
   const lineOn = w.doorLine ?? DOOR_LINE_ENABLED;
@@ -1116,7 +1116,7 @@ export function catchUpTavern(state: GameState, w: TavernWorld, at: number, rng:
     for (const seat of picks ?? []) {
       const c = newGuest(id--, first, rng, seat, seat);
       const offered = menuOffers(s);
-      const craved = activeCravings(s.tavern.renown, state.tavern.updatedAt + t); // the week the guest came in
+      const craved = activeCravings(s.tavern.renown, state.tavern.updatedAt + t, s.player); // the week the guest came in
       const choice = chooseCraved(tasteOffers(offered, rng, bonusesOf(s.player)), craved, rampOn ? Math.max(c.tolerance, MENU_FACE_TOLERANCE) : c.tolerance, rng);
       const taken = choice?.order ? reserve(s, choice.order.id, at) : null;
       if (!choice?.order || !taken) continue;

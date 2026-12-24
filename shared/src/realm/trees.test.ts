@@ -14,7 +14,7 @@ import type { Rng } from '../types.ts';
 import { getCell, R_AIR, R_GRASS } from './grid.ts';
 import { placeRealmBlock, writeRealmCell } from './place.ts';
 import { plantRealmSeed } from './plants.ts';
-import { protectedPlot, tavernPlot } from './plots.ts';
+import { seededPlot, tavernPlot } from './plots.ts';
 import { hitRealmBlock } from './punch.ts';
 import { groundAt } from './terrain.ts';
 import { always, realmKit } from './testKit.ts';
@@ -52,7 +52,7 @@ describe('wild trees (computed from the seed)', () => {
           expect(t.y).toBe(groundAt(1, seed, t.x, t.z));
           expect(t.x >= lo && t.z >= lo && t.x < lo + size && t.z < lo + size).toBe(true);
           expect(Math.max(Math.abs(t.x - door.x), Math.abs(t.z - door.z))).toBeGreaterThan(REALM_TREE_DOOR_CLEAR);
-          for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) expect(protectedPlot(land, t.x + dx, t.z + dz)).toBeNull();
+          for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) expect(seededPlot(land, t.x + dx, t.z + dz)).toBeNull();
           for (const o of a) if (o !== t) expect(Math.max(Math.abs(o.x - t.x), Math.abs(o.z - t.z))).toBeGreaterThanOrEqual(REALM_TREE_SPACING);
           expect(getTreeKind(t.kind).nearWater).not.toBe(true);
         }

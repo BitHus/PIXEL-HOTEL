@@ -243,7 +243,7 @@ describe('SAVE 73', () => {
     expect(r.state.realm).toEqual(home);
     expect(r.state.worlds).toEqual({ wild: null, kept: [], nextId: 1, sought: 0 });
     expect(r.state).toEqual(s);
-    expect(SAVE_VERSION).toBe(73);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(73);
   });
 
   it('worlds survive a save and load', () => {
@@ -266,8 +266,9 @@ describe('SAVE 73', () => {
     const text = toSaveText(s, T);
     expect(/^[\x00-\x7f]*$/.test(text)).toBe(true); // characters = bytes
     const bytes = text.length;
-    expect(bytes).toBeGreaterThan(700_000); // really full, not an empty check
+    expect(bytes).toBeGreaterThan(500_000); // really full, not an empty check
     expect(bytes).toBeLessThan(1_000_000);
+    expect(bytes).toBeLessThan(750_000); // measured 676,000: a quarter of the limit stays free for the rest of the save
   });
 });
 

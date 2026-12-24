@@ -43,7 +43,7 @@ export interface FoeMove {
   hit?: true;
 }
 
-const MOVES: Partial<Record<EnemyKind, FoeMoveKind>> = { slime: 'leap', twin_ooze: 'leap', ooze_bit: 'leap', skeleton: 'sweep', bat: 'dive' };
+const MOVES: Partial<Record<EnemyKind, FoeMoveKind>> = { slime: 'leap', twin_ooze: 'leap', ooze_bit: 'leap', skeleton: 'sweep', lid_warden: 'sweep', bat: 'dive' };
 
 /** The own blow of this enemy in this run, or null (another kind, or a run without the switch). */
 export function foeMoveKind(r: Pick<DungeonRun, 'foeMoves'>, e: Pick<Enemy, 'kind'>): FoeMoveKind | null {

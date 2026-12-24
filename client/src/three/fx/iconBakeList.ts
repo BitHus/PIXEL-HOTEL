@@ -38,13 +38,13 @@ const TOOL_UI: readonly [string, string, Ramp][] = [
 // Starter equipment stays distinct from the first copper upgrade.
 const STARTER = R(C.walnut, C.tan, C.cream);
 const TOOL_ITEMS: readonly [string, string, Ramp][] = [
-  ['starter_pickaxe', 'pickaxe', STARTER], ['starter_axe', 'axe', STARTER],
-  ['starter_sword', 'sword', STARTER], ['starter_rod', 'rod', STARTER],
-  ['copper_pickaxe', 'pickaxe', METALS.copper!], ['iron_pickaxe', 'pickaxe', METALS.iron!], ['steel_pickaxe', 'pickaxe', METALS.steel!],
+  ['starter_pickaxe', 'pickaxe_starter', STARTER], ['starter_axe', 'axe', STARTER],
+  ['starter_sword', 'sword_starter', STARTER], ['starter_rod', 'rod_starter', STARTER],
+  ['copper_pickaxe', 'pickaxe_copper', METALS.copper!], ['iron_pickaxe', 'pickaxe_iron', METALS.iron!], ['steel_pickaxe', 'pickaxe_steel', METALS.steel!],
   ['copper_axe', 'axe', METALS.copper!], ['iron_axe', 'axe', METALS.iron!], ['steel_axe', 'axe', METALS.steel!],
   ['copper_shovel', 'shovel', METALS.copper!], ['iron_shovel', 'shovel', METALS.iron!], ['steel_shovel', 'shovel', METALS.steel!],
-  ['copper_sword', 'sword', METALS.copper!], ['iron_sword', 'sword', METALS.iron!], ['mithril_sword', 'sword', METALS.mithril!],
-  ['copper_reel_rod', 'rod', METALS.copper!], ['mithril_rod', 'rod', METALS.mithril!],
+  ['copper_sword', 'sword_copper', METALS.copper!], ['iron_sword', 'sword_iron', METALS.iron!], ['mithril_sword', 'sword_mithril', METALS.mithril!],
+  ['copper_reel_rod', 'rod_copper', METALS.copper!], ['mithril_rod', 'rod_mithril', METALS.mithril!],
   ['bucket', 'bucket', METALS.iron!], ['bucket_full', 'bucket_full', METALS.iron!],
   ['watering_can', 'watering_can', METALS.copper!], // FV7
 ];
@@ -110,6 +110,12 @@ export const LOOT_CHARMS: Readonly<Record<string, readonly [string, Ramp]>> = {
   sunward_setting: ['lt_sun_setting', { d: C.clay, m: C.amber, l: C.butter, a: C.red }],
   moonward_setting: ['lt_moon_setting', { d: C.slate, m: C.silver, l: C.white, a: C.sky }],
   dowsing_lantern: ['lt_dowse_lantern', { d: C.walnut, m: C.oak, l: C.sand, a: C.cyan }],
+  // LEARNING RECIPES R4 (24 Dec, fx/recipeCharms3d.ts): the five gathered ingredients (bake --set=material --ids=...)
+  hop_cone: ['rc_hop', { d: C.forest, m: C.green, l: C.lime, a: C.butter }],
+  river_mint: ['rc_mint', { d: C.forest, m: C.lime, l: C.butter, a: C.orchid }],
+  sea_kelp: ['rc_kelp', { d: C.forest, m: C.green, l: C.lime, a: C.clay }],
+  cave_salt: ['rc_salt', { d: C.slate, m: C.silver, l: C.white, a: C.peach }],
+  wild_honey: ['rc_honey', { d: C.clay, m: C.amber, l: C.butter, a: C.walnut }],
 };
 /** ICON AUDIT KEEPSAKE CHARMS R3 (fx/keepsakeCharms3d.ts): the last pixel / CODE bag things outside clothes: the 3 forged armors,
  *  the carnival ticket + prize token, the 3 pets, the 6 water things and the Midwinter ticket / stamp / pine bough. Same rules as
@@ -342,6 +348,15 @@ export const DRINK_CHARMS: Readonly<Record<string, readonly [string, string, Ram
   harvest_porter: ['glass', 'squash', { d: C.ink, m: C.walnut, l: C.oak, a: C.cream }],
   plum_wine: ['goblet', 'plum', { d: C.plum, m: C.wine, l: C.rose }],
   emberroot_toddy: ['pint', 'ember_root', { d: C.wine, m: C.red, l: C.orange, a: C.butter }],
+  // LEARNING RECIPES R4 (24 Dec): two commons, four rare, two ultra rare (the only glowing head and the only drinking horn)
+  hedgerow_ale: ['glass', 'hop', { d: C.green, m: C.lime, l: C.butter, a: C.white }],
+  riverbank_cordial: ['pint', 'mint', { d: C.lime, m: C.butter, l: C.white, a: C.white }],
+  tidewater_sour: ['glass', 'kelp', { d: C.navy, m: C.sky, l: C.cyan, a: C.white }],
+  lampblack_ale: ['glass', 'coal', { d: C.night, m: C.dusk, l: C.orange, a: C.sand }],
+  golden_hive_ale: ['glass', 'comb', { d: C.amber, m: C.butter, l: C.white, a: C.cream }],
+  bramble_hop: ['pint', 'bramble', { d: C.plum, m: C.orchid, l: C.rose, a: C.white }],
+  gravelight_stout: ['glass', 'gravecap', { d: C.black, m: C.night, l: C.cyan, a: C.cyan }],
+  kings_mead: ['horn', 'royal', { d: C.orange, m: C.amber, l: C.butter }],
 };
 /** Every drink has the plain icon and the three cask tiers (<id>_aged | _vintage | _reserve). */
 export const DRINK_ICON_TIERS = ['fresh', 'aged', 'vintage', 'reserve'] as const;

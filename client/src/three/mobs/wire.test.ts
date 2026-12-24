@@ -22,6 +22,9 @@ describe('blocky wiring switches', () => {
     // L7: the Ash Bowman and the Laser Sentinel draw as their own mobs.
     expect(mobKindOf({ kind: 'ash_bowman', mimic: false }, false)).toBe('ash_bowman');
     expect(mobKindOf({ kind: 'laser_sentinel', mimic: false }, false)).toBe('laser_sentinel');
+    // 24 Dec: the five that waited draw as themselves.
+    for (const kind of ['lid_warden', 'bell_keeper'] as const) expect(mobKindOf({ kind, mimic: false }, false)).toBe(kind);
+    for (const kind of ['pebble_mite', 'rock_worm', 'glint_beetle'] as const) expect(mobKindOf({ kind, mimic: false }, true)).toBe(kind);
     // 3.2b: the Wickling and the Tomb Ram (?mobs=1) draw as their own modelled mobs.
     expect(mobKindOf({ kind: 'wickling', mimic: false }, false)).toBe('wickling');
     expect(mobKindOf({ kind: 'tomb_ram', mimic: false }, false)).toBe('tomb_ram');

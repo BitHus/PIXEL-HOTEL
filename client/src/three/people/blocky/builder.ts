@@ -206,11 +206,13 @@ export class BlockyBuilder {
       g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(bones[bi]!.matrixWorld, p.m));
       const n = g.getAttribute('position').count;
       col.set(hex(p.color));
+      const shade = p.geo.getAttribute('color'); // the tools carry a baked shade (fx/toolGeo.ts)
       const c = new Float32Array(n * 3);
       const si = new Uint16Array(n * 4);
       const sw = new Float32Array(n * 4);
       for (let i = 0; i < n; i++) {
         col.toArray(c, i * 3);
+        if (shade) for (let k = 0; k < 3; k++) c[i * 3 + k]! *= shade.getX(i);
         si[i * 4] = bi;
         sw[i * 4] = 1;
       }

@@ -313,6 +313,8 @@ export type BaseMaterialId =
   | 'pet_ember_mouse'
   | 'pet_lantern_moth'
   | 'pet_pocket_dragon'
+  // LEARNING RECIPES (SAVE 74): five ingredients gathered on the way (materials.json, recipeKnown.ts RECIPE_INGREDIENTS).
+  | 'hop_cone' | 'river_mint' | 'sea_kelp' | 'cave_salt' | 'wild_honey'
   // SH1: the dyes (materials.json, crafted at the Dye tub from crops and coal).
   | DyeId;
 export type EnemyDropId =
@@ -364,6 +366,9 @@ export type FoodId = 'roasted_turnip' | 'potato_stew' | 'carrot_soup' | 'pumpkin
   | 'sunspot_fry' | 'shiner_glaze' | 'mistveil_soup' | 'tench_pie' | 'stormwhisker_stew' | 'gar_steak' | 'koi_glaze' | 'northlight_supper'
   // MI-15 HEARTH SUPPER (18 Dec): six winter supper dishes from crops that exist.
   | 'hearth_porridge' | 'root_hash' | 'winter_roots_bake' | 'spiced_plum_pudding' | 'pepper_pot' | 'ember_hearth_pie'
+  // LEARNING RECIPES (SAVE 74): twelve dishes with their own way to be learned (recipePages.json).
+  | 'salt_crust_potatoes' | 'kelp_barley_broth' | 'minted_mash' | 'bone_broth' | 'salt_baked_dace' | 'miners_pasty' | 'honey_cakes' | 'smoked_trout'
+  | 'puddocks_stew' | 'full_garden_pie' | 'lantern_feast' | 'long_table_roast'
   | SlotFoodId;
 /** TC 7 free-slot dishes (slotRecipes.ts expands template x family member into `<template>_<member>`). */
 export type SlotFoodId = `${'root_pot' | 'root_roast'}_${CropId}` | `fruit_glaze_${CropId}` | `fish_pie_${FishId}`;
@@ -390,7 +395,9 @@ export type TreeDropId = 'resin' | 'amber' | 'golden_acorn';
 export type BaseDrinkId = 'root_ale' | 'carrot_cider' | 'pumpkin_stout' | 'glowcap_tonic'
   | 'sweetmead' | 'nettle_wine' | 'briar_beer' | 'frost_cider' | 'ember_stout' | 'moonmilk_porter' | 'pinewarm_cider'
   // MI-8 FIELD AND CASK
-  | 'barley_bitter' | 'harvest_porter' | 'plum_wine' | 'emberroot_toddy';
+  | 'barley_bitter' | 'harvest_porter' | 'plum_wine' | 'emberroot_toddy'
+  // LEARNING RECIPES (SAVE 74)
+  | 'hedgerow_ale' | 'riverbank_cordial' | 'tidewater_sour' | 'lampblack_ale' | 'golden_hive_ale' | 'bramble_hop' | 'gravelight_stout' | 'kings_mead';
 /** How far a drink has ripened in a cask (step K2): fresh is the plain drink. */
 export type DrinkTier = 'aged' | 'vintage' | 'reserve';
 /** A drink item: the plain drink, or its aged / vintage tier (`root_ale_aged`, built from drinks.json by materials.ts). */
@@ -528,6 +535,8 @@ export type LedgerReason =
   // OWN WORLDS (worlds.ts): the lock placed in a wild world (it stays there), and what stood in a replaced wild world back in the bag (nothing found, no xp).
   | 'world_lock'
   | 'world_return'
+  // LEARNING RECIPES (recipes.ts): a recipe page bought from Morwen (gems only).
+  | 'recipe'
   | 'debug';
 
 export interface LedgerEntry {
@@ -673,6 +682,12 @@ export interface Player {
   skills?: { ranks: Record<string, number>; respecs: number; tree?: 2; freeReset?: boolean };
   /** The adopted cat (step 9g-2, save 28): null until the pet basket is used. Only the name is saved; the cat's place is not. */
   pet: { name: string } | null;
+  /** LEARNING RECIPES (SAVE 74, recipeKnown.ts): the recipe ids this player can make. An older save keeps every recipe there was. */
+  recipes: string[];
+  /** The pages on the table of a renown step until one is taken (recipes.ts chooseRecipe). Missing = none. */
+  recipeOffer?: { step: number; pages: string[] };
+  /** Pages learned since the last card (recipes.ts seeRecipeNews). Missing = none. */
+  recipeNews?: string[];
   /** SH7 (optional, no SAVE bump): recipe ids found by a right set on the Workshop bench (bench.ts). Missing = none. */
   benchFound?: string[];
   /** GP3-3 (optional, no SAVE bump): failed bench tries per recipe id they came closest to; at BENCH_SILHOUETTE_TRIES its silhouette shows. Missing = none. */

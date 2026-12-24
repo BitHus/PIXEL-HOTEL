@@ -28,7 +28,7 @@ export const SQUARE_OPEN_SLICE = 5;
 /** CS5 THE ODD SHELF: goods on Pim's weekly shelf (picked from the other stalls' lists; a spotlight only, normal prices). */
 export const ODD_SHELF_SIZE = 6;
 /** CS3 (RESEARCH-NEXT-BUILDS-3DEC Q4): at most this many FIXED rows ("Always here") at a stall that lists them; plus ONE weekly row. */
-export const SQUARE_FIXED_MAX = 8;
+export const SQUARE_FIXED_MAX = 9; // OWN WORLDS: three full rows of three at Chip & Chisel, the world lock last (it must never wait for a weekly turn)
 /** CS3 SOFT CAP (Q4, OWNER OPEN: it meets plan rule 1.4.2 "no amounts on hand"): one player buys at most this many of ONE piece or pack a
  * UTC day (counted from the ledger; resets 00:00 UTC). Basics (seeds, blocks, potions) and one-time goods (hats, styles) never cap. */
 export const SQUARE_DAY_CAP = 20;

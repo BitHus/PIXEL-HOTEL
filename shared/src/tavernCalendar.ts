@@ -3,6 +3,7 @@
 // (the dated events: Midwinter Lights from config MIDWINTER_START_MS / END_MS behind MIDWINTER_ENABLED, plus every season of seasons.json that
 // has no event of its own). The round-up line (Monday recap) reads last week from the ledger: tables paid (reason 'tavern', the folded hours
 // wholly inside the week count too) and the coins of the live entries, and names last week's and this week's cravings.
+import { type RecipeKnower } from './recipeKnown.ts';
 import { CALENDAR_WEEKS, FOLD_BUCKET_MS, MIDWINTER_ENABLED, MIDWINTER_END_MS, MIDWINTER_START_MS } from './config.ts';
 import { cravings, weekIndexOf, weekStartMs, type WeekCravings } from './cravings.ts';
 import { MIDWINTER } from './events/midwinter.ts';
@@ -68,10 +69,10 @@ export function festivalLine(f: Pick<WeekFestival, 'name' | 'when'>): string {
 }
 
 /** The calendar wall: this week first, CALENDAR_WEEKS in all; each week's cravings and festivals. */
-export function calendarWall(atMs: number, weeks = CALENDAR_WEEKS, list: readonly Festival[] = festivals()): CalendarWeek[] {
+export function calendarWall(atMs: number, weeks = CALENDAR_WEEKS, list: readonly Festival[] = festivals(), who?: RecipeKnower): CalendarWeek[] {
   const now = weekIndexOf(atMs);
   return Array.from({ length: weeks }, (_, i) => {
-    const c = cravings(now + i);
+    const c = cravings(now + i, who);
     return { ...c, festivals: weekFestivals(c.startMs, list) };
   });
 }
@@ -93,7 +94,7 @@ export interface WeeklyRoundUp {
 }
 
 /** Last week's tavern in one line (EE6). Read only. */
-export function weeklyRoundUp(state: Pick<GameState, 'ledger' | 'quests'>, atMs: number): WeeklyRoundUp {
+export function weeklyRoundUp(state: Pick<GameState, 'ledger' | 'quests'> & Partial<Pick<GameState, 'player'>>, atMs: number): WeeklyRoundUp {
   const thisWeek = weekIndexOf(atMs);
   const from = weekStartMs(thisWeek - 1);
   const until = from + WEEK_MS;
@@ -108,9 +109,9 @@ export function weeklyRoundUp(state: Pick<GameState, 'ledger' | 'quests'>, atMs:
     tablesPaid++;
     coins += Math.max(0, e.gemsDelta ?? 0);
   }
-  const lastCravings = cravings(thisWeek - 1);
-  const thisCravings = cravings(thisWeek);
-  const now = `This week guests crave ${nameOf(thisCravings.drink)} + ${nameOf(thisCravings.dish)}.`;
+  const lastCravings = cravings(thisWeek - 1, state.player);
+  const thisCravings = cravings(thisWeek, state.player);
+  const now = `This week guests crave ${nameOf(thisCravings.drink)} + ${thisCravings.taste ? `something ${thisCravings.taste}` : nameOf(thisCravings.dish)}.`;
   const line =
     tablesPaid > 0
       ? `Last week: ${tablesPaid} ${tablesPaid === 1 ? 'table' : 'tables'} paid${coins > 0 ? `, ${coins} gems` : ''}. ${now}`

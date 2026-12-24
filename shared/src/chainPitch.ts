@@ -3,6 +3,7 @@
 // steps down the loop (seed -> crop -> drink -> the taps). Pure lookups over the existing data (drinks, food + slot dishes, forge, recipes,
 // crops, blocks, splice seeds, trees): no new numbers, no timer, no pressure words, no splice result is ever named (spliceClue.ts owns that).
 // The bag only picks between options: a recipe the bag can make now beats one it cannot, then the fewest missing inputs, then data order.
+import { knowsRecipe } from './recipeKnown.ts';
 import { isFamilyBlock } from './blockFamilies.ts';
 import { RECIPES, type Recipe } from './crafting.ts';
 import { BLOCK_TYPES } from './blockTypes.ts';
@@ -20,6 +21,8 @@ import type { GearId } from './types.ts';
 export interface ChainFacts {
   materials: Readonly<Record<string, number | undefined>>;
   gear?: readonly string[];
+  /** The recipes the player knows: only those are named (absent = every recipe). */
+  recipes?: readonly string[];
 }
 
 export type ChainStation = 'soil' | 'block' |'land' | 'barrel' | 'stove' | 'forge' | 'workshop' | 'dye' | 'taps' | 'menu';
@@ -99,8 +102,8 @@ const step = (from: string, makes: string | null, station: ChainStation, phrase:
 function kitchenStep(id: string, f: ChainFacts): ChainStep | null {
   type Opt = { id: string; inputs: Readonly<Record<string, number | undefined>>; station: 'barrel' | 'stove' };
   const opts: Opt[] = [
-    ...DRINK_TYPES.filter((d) => !d.event && (d.inputs as Record<string, number>)[id]).map((d): Opt => ({ id: d.id, inputs: d.inputs, station: 'barrel' })),
-    ...FOOD_TYPES.filter((d) => (d.inputs as Record<string, number>)[id]).map((d): Opt => ({ id: d.id, inputs: d.inputs, station: 'stove' })),
+    ...DRINK_TYPES.filter((d) => !d.event && knowsRecipe(f, d.id) && (d.inputs as Record<string, number>)[id]).map((d): Opt => ({ id: d.id, inputs: d.inputs, station: 'barrel' })),
+    ...FOOD_TYPES.filter((d) => knowsRecipe(f, d.id) && (d.inputs as Record<string, number>)[id]).map((d): Opt => ({ id: d.id, inputs: d.inputs, station: 'stove' })),
   ];
   const o = best(opts, (x) => x.inputs, f, id);
   if (!o) return null;

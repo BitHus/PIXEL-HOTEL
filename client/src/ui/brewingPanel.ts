@@ -3,6 +3,7 @@
 // time, mugs, value of one mug) and a Brew button. Brewing: the drink, a progress bar and the time left. Ready: Collect (the
 // mugs never reach the bag by themselves). More barrels = more brews at once.
 
+import { recipeViewer } from '../api/recipeViewer.ts';
 import { guardPanelPress } from './panelPress.ts';
 import { brewCards, brewLengthMs, brewMs, brewMugsOf, brewReadyInMs, getDrinkType, getMaterialType, canBrewAgain, type Bonuses, type Brew, type BrewCard, type MaterialId } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
@@ -173,11 +174,11 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
     // The barrel still owns the start action. Recheck the crops and season at every redraw.
     const suggested = hooks.harvestDrink?.();
     const eventOpen = hooks.eventDrinks?.() ?? false;
-    const harvest = suggested && canBrewAgain(materials, suggested, eventOpen)
+    const harvest = suggested && canBrewAgain(materials, suggested, eventOpen, recipeViewer())
       ? textButton('Brew ' + getDrinkType(suggested).name, () => uid !== null && hooks.start(uid, suggested), 'primary brew-again brew-harvest')
       : null;
     // An event drink out of its season has no card, so it has no Again either.
-    const lastCard = lastId && !(harvest && lastId === suggested) ? brewCards(materials, eventOpen).find((c) => c.id === lastId) : undefined;
+    const lastCard = lastId && !(harvest && lastId === suggested) ? brewCards(materials, eventOpen, recipeViewer()).find((c) => c.id === lastId) : undefined;
     const again = lastCard && againRow({
       label: `Again: ${getDrinkType(lastCard.id).name}`, cls: 'brew-again', can: lastCard.can, inputs: lastCard.inputs, where: hooks.ingredientHint,
       hint: warning(getDrinkType(lastCard.id).inputs), start: () => { if (uid !== null) hooks.start(uid, lastCard.id); },
@@ -185,7 +186,7 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
     top.replaceChildren(...(harvest ? [harvest] : []), ...(again ? [again] : []), helpFold('A barrel brews one drink at a time. Nothing is collected for you: tap the barrel when it is ready. More barrels brew more at once. Put the mugs on the menu (tap the bar) so guests can order them.'));
     if (harvest && suggested) showCropHint(harvest, warning(getDrinkType(suggested).inputs));
     // VS 8: cookable first (stable sort keeps the data order inside each group).
-    const cards = brewCards(materials, eventOpen);
+    const cards = brewCards(materials, eventOpen, recipeViewer());
     const priority = (c: BrewCard) => c.id === requested ? 3 : !c.can ? 0 : c.id === suggested ? 2 : 1;
     cards.sort((a, b) => priority(b) - priority(a));
     const focused = list.querySelector('[data-tap-recipe]:focus') !== null;

@@ -25,6 +25,12 @@ import {
   type ProtectedPlotName,
   R_LAVA,
   realmBlockId,
+  islandGen,
+  standingWonder,
+  world4,
+  WORLD_LOCK_ID,
+  type WorldCard,
+  type WorldsView,
   realmPlantProblem,
   realmSoilHost,
   realmTreeAt,
@@ -115,7 +121,8 @@ import { RealmFx } from './realmFx.ts';
 import { createRealmHud3d } from './realmHud3d.ts';
 import { spliceSuccess } from './spliceSuccess.ts';
 import { askSplice } from '../../game/spliceDialog.ts';
-import { askPrecious } from '../game/preciousAsk3d.ts';
+import { PreciousBeam3d } from '../fx/preciousBeam3d.ts';
+import { askPrecious, askWorldLock } from '../game/preciousAsk3d.ts';
 import { approveRealmSplice } from './realmSplice.ts';
 import { createRealmInput3d } from './realmInput3d.ts';
 import { kindColors, meshLookOf, rgb } from './realmLooks.ts';
@@ -148,7 +155,7 @@ import { LandDucks3d } from './landDucks3d.ts';
 import { LAND_DUCK_PARTS_MAX } from './landDucks.ts';
 import { RealmFishJumps3d } from './realmFishJumps3d.ts';
 import { createRealmLandmarks3d } from './realmLandmarks3d.ts';
-import { createWonder3d } from '../wonders/wonder3d.ts';
+import { BOUNDS, createWonder3d } from '../wonders/wonder3d.ts';
 import { ISO_VIEW_H } from '../core/isoCamera.ts';
 import { RealmPieces3d, setLanternGlow } from './realmPieces3d.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
@@ -195,6 +202,11 @@ const SUN_LEN = Math.hypot(REALM_SUN_OFFSET.x, REALM_SUN_OFFSET.y, REALM_SUN_OFF
 /** The stick body is reported to the API at most this often (ms) while it moves, and once when it stops. */
 export const STAND_EVERY_MS = 150;
 const HOT_EVERY_MS = 900;
+/** OWN WORLDS: the wide view on arrival: the furthest it zooms out (x the normal zoom), and how long it takes to go (s). */
+const WIDE_ZOOM_MIN = 0.32;
+const WIDE_OUT_S = 1.4;
+/** The lock's light before the name is asked. */
+const LOCK_GLOW_MS = 1100;
 /** WARM LAND 23 DEC: what the season's white leans to on the land's ground. */
 const SNOW_SHADE = new THREE.Color('#8da8d6');
 
@@ -230,11 +242,17 @@ export const REALM_REFUSALS: Partial<Record<string, string>> = {
   too_many_trees: 'Your land cannot hold more planted trees.',
   // WG4 water (a punch on a block that holds water in; the bucket's own refusals are realmWater3d.ts WATER_REFUSALS)
   holds_water: WATER_REFUSALS.holds_water,
+  // OWN WORLDS (shared worlds.ts)
+  lock_home: 'Your land is already yours. A world lock goes in a wild world.',
+  lock_there: 'This lock stays: it keeps the world yours.',
+  kept_max: 'You already keep as many worlds as you can.',
+  world_full: 'This world is full: break something before you build more.',
+  off: 'Worlds cannot be locked now.',
 };
 
 /** The 'protected' refusal by the plot it hits (shared protectedPlot). */
 export const PROTECTED_TEXT: Record<ProtectedPlotName, string> = {
-  tavern: 'Keep the ground behind the gate free - build around it',
+  tavern: 'Keep the garden gate free - build around it',
   pond: 'The pond is yours to fish, not to build on',
   shaft: 'Keep the way down free - build around it',
   wilds: 'The wilds stay wild - build on your own land',
@@ -261,7 +279,7 @@ export interface Realm3dHooks {
   /** The hotbar's block or seed now (null = the fist). */
   selected(): string | null;
   /** The visit started / ended (music, the room HUD). */
-  entered(): void;
+  entered(world: { id: number; title: string | null }): void;
   left(): void | Promise<void>;
   /** The bag changed (hotbar counts). */
   bagChanged(): void;
@@ -271,6 +289,10 @@ export interface Realm3dHooks {
   /** The avatar walked into that door. */
   portalUsed?(crop?: CropId): void;
   /** The way down on the shaft plot: the mine mouth and the crypt steps (wayDown3d.ts). */
+  /** OWN WORLDS: the lock went down in this wild world: it is kept now, ask for its name. */
+  worldLocked?(id: number): void;
+  /** OWN WORLDS: the Worlds panel, from the corner button of a wild or kept world (at home that button is 'Tavern'). */
+  openWorlds?(): void;
   wayDown?: import('./wayDown3d.ts').WayDownSlot;
   /** W6 POND: the lakeside module (rooms3d); its pond hook fishes the realm pond. */
   lake?: Lake3d;
@@ -547,7 +569,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         groundAt: (x, z) => groundY(g, x, z),
         blocked: (x, y, z) => protectedPlot(g, x, z) !== null || !breakable(g, x, y, z) || r.plants[realmKey({ x, y, z })] !== undefined || holdsWater(g, { x, y, z }) || realmTreeAt(r, g, { x, y, z }, now) !== null,
         // FH-B: the turnip step's mark stands only on a soil host (landMarkSeed); other plant steps on any free block top.
-        plantable: (x, y, z) => protectedPlot(g, x, z) === null && realmPlantProblem(r, g, { x, y, z }, landMarkSeed(want.step), null) === null && realmTreeAt(r, g, { x, y, z }, now) === null,
+        plantable: (x, y, z) => protectedPlot(g, x, z) === null && realmPlantProblem(r, g, { x, y, z }, landMarkSeed(want.step), null, 0, otherCrops) === null && realmTreeAt(r, g, { x, y, z }, now) === null,
         reach: { side: REALM_REACH.side + bonus, up: REALM_REACH.up, down: REALM_REACH.down },
         drops: drops.drops.map((d) => ({ x: d.x / BUILD_CELL, z: d.y / BUILD_CELL, lvl: d.lvl })),
         plants: Object.entries(r.plants).flatMap(([k, p]) => { const c = parseRealmKey(k); return c ? [{ ...c, ...p }] : []; }),
@@ -588,6 +610,12 @@ export function setupRealm3d(h: Realm3dHooks) {
     },
   });
   let grid: RealmGrid | null = null;
+  /** OWN WORLDS: the land shown (or prepared) now: 0 = the home land. */
+  let worldId = 0;
+  let otherCrops = 0;
+  /** OWN WORLDS: the wide view on arrival in a world, so its landmark is seen whole; it eases away with the first steps. */
+  let wide: { zoom: number; far: number; aim: THREE.Vector3; k: number; leaving: boolean; see: THREE.Vector3[]; turned: THREE.Quaternion } | null = null;
+  const beam = new PreciousBeam3d(scene);
   let realm: RealmState | null = null;
   let chunks: ChunkView | null = null;
   /** LAND PLATE S2: the studded plate + its sky under a gen 3 land (null on every other generator). */
@@ -653,7 +681,11 @@ export function setupRealm3d(h: Realm3dHooks) {
   homeButton.hidden = true;
   homeButton.textContent = 'Tavern';
   homeButton.title = 'Back to your tavern';
-  homeButton.addEventListener('click', () => { if (active && !respawning) h.portalUsed?.(); });
+  homeButton.addEventListener('click', () => {
+    if (!active || respawning) return;
+    if (worldId !== 0) h.openWorlds?.();
+    else h.portalUsed?.();
+  });
   h.ui.append(homeButton);
   // PK1: a course from a Banner block to a Call bell (lanterns = checkpoints); a miss puts you back on the last checkpoint.
   const course = createLandCourse3d(scene, {
@@ -752,6 +784,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   async function refresh(changed?: readonly { cx: number; cz: number }[]): Promise<void> {
     const v = await api.getRealm();
     realm = v.realm;
+    otherCrops = v.otherCrops;
     clockOffset = v.at - performance.now();
     if (gridFrom && !sameTerrain(gridFrom, v.realm)) gridFrom = null; // changed while here: the next entry builds afresh
     if (grid && changed)
@@ -769,7 +802,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       rares.set(rareSpots, walker?.feet);
       setPieces(grid, v.realm);
       life.set(grid);
-      if (grid.gen !== 2) roadFolk.set(grid);
+      if (!islandGen(grid.gen)) roadFolk.set(grid);
     }
     plants.set(v.realm.plants, v.at);
     crows.setPlants(v.realm.plants, grid?.seed ?? 0);
@@ -907,7 +940,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     setPieces(grid, r);
     life.set(grid);
     critters.set(grid);
-    if (grid.gen !== 2) roadFolk.set(grid);
+    if (!islandGen(grid.gen)) roadFolk.set(grid);
     roadTavernAt = -Infinity;
     jumps.set(grid);
     void loadForage();
@@ -952,15 +985,18 @@ export function setupRealm3d(h: Realm3dHooks) {
     }
   }
 
-  async function enter(): Promise<boolean> {
-    if (active) return true;
+  async function enter(id = 0): Promise<boolean> {
+    if (active) return worldId === id;
     if (preloading) await preloading;
-    const v = await api.enterRealm();
+    const v = await api.enterRealm(id);
     const tavernName = h.portal?.() ? (await api.getPlayer()).innName || 'Your Tavern' : '';
     if (!v) {
-      toast('Your land cannot be entered now.');
+      toast(id === 0 ? 'Your land cannot be entered now.' : 'That world cannot be entered now.');
       return false;
     }
+    worldId = v.worldId;
+    otherCrops = v.otherCrops;
+    const card = id === 0 ? null : worldNow(await api.getWorlds());
     realm = v.realm;
     clockOffset = v.at - performance.now();
     skyTz = -new Date(v.at).getTimezoneOffset();
@@ -971,7 +1007,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     else {
       // SO1-1: leave() cleared the moving life; a reused land gets it back.
       critters.set(grid);
-      if (grid.gen !== 2) roadFolk.set(grid);
+      if (!islandGen(grid.gen)) roadFolk.set(grid);
       roadTavernAt = -Infinity;
       jumps.set(grid);
     }
@@ -1030,8 +1066,9 @@ export function setupRealm3d(h: Realm3dHooks) {
     }
     cam.setSize(innerWidth, innerHeight);
     cam.jumpTo(new THREE.Vector3(body.x, body.y + 0.8, body.z));
+    if (id !== 0 && grid) lookWide(grid, stand);
     // LW5: first visit = the arrival shot. F7a: without a garden gate (Worlds mode, ?life=1 alone) it plays at the arrival cell.
-    if (grid && grid.gen !== 2) arrival.enter(grid, arrivalSpot(portal?.plan ?? null, stand), prefersReducedMotion());
+    if (grid && !islandGen(grid.gen)) arrival.enter(grid, arrivalSpot(portal?.plan ?? null, stand), prefersReducedMotion());
     arrivalZoom = arrival.gliding ? cam.camera.zoom : null;
     if (grid && lifeFlags().life) {
       // WA2: the 'Today on the land' card (not during the first visit's arrival shot).
@@ -1039,7 +1076,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       if (skyClock) updateSky(); // WA3: the rare critter of the sky now, for the card's line
       const since = readLastVisit(g.seed);
       writeLastVisit(g.seed, v.at);
-      if (todayCard && g.gen !== 2 && !arrival.gliding) {
+      if (todayCard && !islandGen(g.gen) && !arrival.gliding) {
         void api.getQuestBoard(new Date(v.at).getTimezoneOffset()).then(
           (board) => {
             if (!active) return;
@@ -1057,10 +1094,75 @@ export function setupRealm3d(h: Realm3dHooks) {
     input.reset();
     input.select(h.selected());
     hud.show(true);
-    homeButton.hidden = v.realm.gen !== 2 || !h.portalUsed;
+    // The one corner button: at home the way back to the tavern, in another world the Worlds panel (home is on it).
+    homeButton.textContent = id === 0 ? 'Tavern' : 'Worlds';
+    homeButton.title = id === 0 ? 'Back to your tavern' : 'Your worlds: go home or to another one';
+    homeButton.hidden = id === 0 ? v.realm.gen !== 2 || !h.portalUsed : !h.openWorlds;
     activeWatch(true);
-    h.entered();
+    h.entered({ id, title: card?.title ?? null });
     return true;
+  }
+
+  const worldNow = (v: WorldsView): WorldCard | null => [v.wild, ...v.kept].find((w) => w?.id === worldId) ?? null;
+
+  /** OWN WORLDS: from the arrival cell the camera takes in the world's landmark too. */
+  function lookWide(g: RealmGrid, from: RealmCell): void {
+    const feet = new THREE.Vector3(from.x + 0.5, from.y + 0.8, from.z + 0.5);
+    const see = [feet, ...world4(g.seed).landmark.cells.map((c) => new THREE.Vector3(c.x + 0.5, c.y + 0.5, c.z + 0.5))];
+    // The wonder by the landmark (island, heights, valley) is the first thing to see: all of it, high carp and long tail too.
+    const giant = standingWonder(g);
+    if (giant) {
+      const b = BOUNDS[giant.id];
+      for (const x of [b[0], b[3]]) for (const y of [b[1], b[4]]) for (const z of [b[2], b[5]]) see.push(new THREE.Vector3(giant.at.x + x, giant.at.y + y, giant.at.z + z));
+    }
+    wide = { zoom: cam.camera.zoom, far: 1, aim: feet.clone(), k: 1, leaving: false, see, turned: new THREE.Quaternion() };
+    frameWide(0, feet, true);
+    fitWide(feet);
+    frameWide(0, feet, true);
+  }
+  /** Aims at the middle of all there is to see, as far out as it takes to have it between the HUD edges (never past WIDE_ZOOM_MIN); again after each turn. */
+  function fitWide(feet: THREE.Vector3): void {
+    if (!wide || wide.turned.equals(cam.camera.quaternion)) return;
+    wide.turned.copy(cam.camera.quaternion);
+    const [w, h2] = [h.ui.clientWidth || innerWidth, h.ui.clientHeight || innerHeight];
+    const now = cam.camera.zoom / wide.zoom;
+    const px = wide.see.map((p) => cam.toScreen(p));
+    const [x0, x1] = [Math.min(...px.map((p) => p.x)), Math.max(...px.map((p) => p.x))];
+    const [y0, y1] = [Math.min(...px.map((p) => p.y)), Math.max(...px.map((p) => p.y))];
+    const [top, foot] = [70, h2 - 150]; // under the top row, above the hotbar
+    wide.far = Math.max(WIDE_ZOOM_MIN, Math.min(1, ((w - 48) * now) / Math.max(1, x1 - x0), ((foot - top) * now) / Math.max(1, y1 - y0)));
+    const at = (x: number, y: number): THREE.Vector3 => new THREE.Vector3((x / w) * 2 - 1, 1 - (y / h2) * 2, 0).unproject(cam.camera);
+    const me = cam.toScreen(feet);
+    wide.aim.copy(feet).add(at((x0 + x1) / 2, (y0 + y1) / 2 + (((h2 - top - foot) / 2) * now) / wide.far).sub(at(me.x, me.y)));
+  }
+  /** One frame of the wide view; true while it holds the camera. */
+  function frameWide(dt: number, feet: THREE.Vector3, jump = false): boolean {
+    if (!wide) return false;
+    if (walkingNow) wide.leaving = true;
+    if (!jump) fitWide(feet);
+    if (wide.leaving) wide.k = prefersReducedMotion() ? 0 : Math.max(0, wide.k - dt / WIDE_OUT_S);
+    const e = wide.k * wide.k * (3 - 2 * wide.k);
+    cam.zoomBy((wide.zoom * (1 - (1 - wide.far) * e)) / cam.camera.zoom);
+    const at = feet.clone().lerp(wide.aim, e);
+    if (jump) cam.jumpTo(at);
+    else cam.update(dt, at);
+    if (wide.k <= 0) wide = null;
+    return true;
+  }
+  function endWide(): void {
+    if (wide) cam.zoomBy(wide.zoom / cam.camera.zoom);
+    wide = null;
+  }
+
+  /** OWN WORLDS: to this land from wherever the player is (another world is left first). Under the caller's dusk cover. */
+  async function goTo(id: number, maxMs: number): Promise<boolean> {
+    if (active && worldId === id) return true;
+    const from = active;
+    if (active) await leave(true);
+    await ready(maxMs, id);
+    const ok = await enter(id);
+    if (!ok && from) await h.left();
+    return ok;
   }
 
   /** Owner 7 Dec: stuck? A see-through you floats up, then you stand on the doorstep again. */
@@ -1079,7 +1181,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         me.c.root.visible = false;
         await new Promise((r) => setTimeout(r, GHOST_S * 1000));
       }
-      const v = await api.enterRealm();
+      const v = await api.enterRealm(worldId);
       if (!v || !active || !grid || !walker) return;
       let body = v.body;
       let stand = { x: Math.floor(body.x), y: body.y, z: Math.floor(body.z) };
@@ -1098,9 +1200,11 @@ export function setupRealm3d(h: Realm3dHooks) {
     }
   }
 
-  async function leave(): Promise<void> {
+  /** `quiet` = straight on to another world: the room behind never comes back in between. */
+  async function leave(quiet = false): Promise<void> {
     if (!active) return;
     active = false;
+    endWide();
     bucketHand(); // BUCKET 18 DEC: the bucket stays on the land
     actionIntent++;
     setRealmSkyNow(null); // LW7: the rain bed stops indoors
@@ -1148,6 +1252,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     drops.clear();
     activeWatch(false);
     spirit.clear();
+    if (quiet) return;
     await h.left();
     // GP3-12: one line where the haul goes (ore: the forge, crops: the stove), only while the bag still holds it
     const arrow = loopArrow('dungeon', ((await api.getInventory()).materials as Record<string, number>));
@@ -1159,11 +1264,12 @@ export function setupRealm3d(h: Realm3dHooks) {
    * so stepping through needs no meshing and no shader compile. Nothing is entered and nothing is drawn; a land already built from the
    * same terrain is kept. One at a time.
    */
-  function preload(): Promise<void> {
+  function preload(id = 0): Promise<void> {
     if (active || preloading) return preloading ?? Promise.resolve();
     preloading = (async () => {
-      const v = await api.getRealm();
+      const v = await api.getRealm(id);
       if (active) return;
+      worldId = v.worldId;
       season = await api.getSeason();
       applySeason();
       if (!grid || !chunks || !gridFrom || !sameTerrain(gridFrom, v.realm)) show(v.realm);
@@ -1185,11 +1291,12 @@ export function setupRealm3d(h: Realm3dHooks) {
    * batch back from the mesh worker and its shader compiled), or after `maxMs` whatever happens (withTimeout: the dusk cover of the
    * Worlds card waits on this, so it can never hang). Nothing is entered.
    */
-  function ready(maxMs: number): Promise<void> {
+  function ready(maxMs: number, id = 0): Promise<void> {
     const t0 = performance.now();
     return withTimeout(
       (async () => {
-        await preload();
+        if (preloading) await preloading; // the home land, on its way for the tavern's door
+        await preload(id);
         await chunks?.whenReady(Math.max(0, maxMs - (performance.now() - t0)));
         if (!active) h.stage.renderer.compile(scene, cam.camera); // the chunk meshes that came back from the worker
       })(),
@@ -1378,7 +1485,15 @@ export function setupRealm3d(h: Realm3dHooks) {
         // (CLAUDE.md 5); a held repeat or slide never places one, and a walk retry (retry false) already has the answer.
         if (!isSeedId(selected) && isPreciousBlock(selected)) {
           if (quiet) return null; // (silent: a held press repeats every beat, a toast each beat would spam)
-          if (retry && (!(await askPrecious(h.ui, selected)) || !stillCurrent())) return null;
+          if (selected === WORLD_LOCK_ID) {
+            // OWN WORLDS: say at once when a lock has no use here; else its own question.
+            const v = await api.getWorlds();
+            const here = worldNow(v);
+            const no = !v.on ? 'off' : !here ? 'lock_home' : here.status !== 'wild' ? 'lock_there' : v.kept.length >= v.keptMax ? 'kept_max' : null;
+            if (no) return refused(no, false), null;
+            if (retry && !(await askWorldLock(h.ui, here!.title))) return null;
+            if (!stillCurrent()) return null;
+          } else if (retry && (!(await askPrecious(h.ui, selected)) || !stillCurrent())) return null;
         }
         if (input.airborne) await api.realmStand(walker.body);
         if (!stillCurrent()) return null;
@@ -1416,6 +1531,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         fx?.burst(res.cell.x, res.cell.y, res.cell.z, kindColors(kindOf(g, res.cell.x, res.cell.y, res.cell.z)).top, 4);
         walker.faceTo(res.cell.x + 0.5, res.cell.z + 0.5);
         h.bagChanged();
+        if (selected === WORLD_LOCK_ID) lockedNow(res.cell);
         break;
       }
       case 'cracked': {
@@ -1568,6 +1684,19 @@ export function setupRealm3d(h: Realm3dHooks) {
     return res;
   }
 
+  /** OWN WORLDS: the lock went down: a short column of gold light, sparks, a cheer, then the name. */
+  function lockedNow(c: RealmCell): void {
+    beam.start(c.x + 0.5, c.y + 0.55, c.z + 0.5, paletteColor('gold'));
+    if (!prefersReducedMotion()) for (const col of ['gold', 'butter', 'white'] as const) fx?.burst(c.x, c.y + 0.4, c.z, rgb(col), 7);
+    audio3d.feel('ceremony', 'legendary');
+    haptic('break');
+    me.c.gesture('cheer', 1200);
+    const id = worldId;
+    setTimeout(() => {
+      if (active && worldId === id) h.worldLocked?.(id);
+    }, LOCK_GLOW_MS);
+  }
+
   /** C3: a punched toy speaks: a song block its note, a bell its ding, a cushion a small boing (and its model moves). */
   function playToy(toy: string | null, note: number | null, cell: RealmCell): void {
     if (toy === 'song' && note !== null) audio3d.toy('song', note);
@@ -1606,6 +1735,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     stick: h.stick,
     moveMode: h.moveMode,
     bonus: () => bonus,
+    otherCrops: () => otherCrops,
     clock: () => clock,
     hopPaused: (now) => hopPauseOn((now - lastPlaceAt) * 1000, placedStill),
     act: (kind, cell, face, quiet) => act(kind, cell, face, quiet),
@@ -1861,6 +1991,11 @@ export function setupRealm3d(h: Realm3dHooks) {
       await enter();
     },
     enter,
+    goTo,
+    /** OWN WORLDS: the land the avatar stands on (0 = home), null while elsewhere. */
+    get world(): number | null {
+      return active ? worldId : null;
+    },
     leave,
     preload,
     respawn,
@@ -1872,7 +2007,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     ready,
     /** WG3: a built land is waiting (preloaded or kept from the last visit, terrain unchanged since). */
     get prepared(): boolean {
-      return gridFrom !== null && chunks !== null;
+      return gridFrom !== null && chunks !== null && worldId === 0; // a world left behind is no home land
     },
     /** The hotbar picked a block or seed (null = the fist; BUCKET_TOOL = the bucket in hand). */
     select(id: string | null): void {
@@ -1921,7 +2056,10 @@ export function setupRealm3d(h: Realm3dHooks) {
     get yaw() {
       return cam.yaw;
     },
-    zoom: (f: number) => cam.zoomBy(f),
+    zoom: (f: number) => {
+      wide = null; // the player's own zoom wins from here
+      cam.zoomBy(f);
+    },
     frame(dt: number, t: number): void {
       if (!active || !grid || !walker || !chunks || !fx) return;
       clock = t;
@@ -1942,8 +2080,10 @@ export function setupRealm3d(h: Realm3dHooks) {
       } else {
         if (arrivalZoom !== null) cam.zoomBy(arrivalZoom / cam.camera.zoom);
         arrivalZoom = null;
-        cam.update(dt, new THREE.Vector3(feet.x, feet.y + 0.8, feet.z));
+        const at = new THREE.Vector3(feet.x, feet.y + 0.8, feet.z);
+        if (!frameWide(dt, at)) cam.update(dt, at);
       }
+      beam.update(dt);
       view.update(cam.camera, HAZE.far);
       chunks.cut.uCut.value.set(feet.x, feet.y + 0.9, feet.z);
       chunks.cut.uCam.value.copy(cam.toCamera());

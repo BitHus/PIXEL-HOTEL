@@ -86,6 +86,8 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'cinderheart', 'tarnwater', 'fernlight', 'honeyknot', 'sunvault', 'stillfrost',
   // RB7 SEVENFOLD (baked by e2e/tools/block-icon-bake.mjs --ids=sevenfold --live, 20 Dec)
   'sevenfold',
+  // OWN WORLDS (23 Dec, block-icon-bake.mjs --ids=world_lock --live): the padlock
+  'world_lock',
   // VERIFY 20 DEC: the settings and the dowsing lantern as loot charms (iconBakeList LOOT_CHARMS)
   'sunward_setting', 'moonward_setting', 'dowsing_lantern',
   // DB-3 (15 Dec): the D7 toy blocks (keepsake charms: a door, a ball, a campfire) and their seed pods
@@ -189,6 +191,16 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'mooring_net', 'oilskin_slicker', 'wader_boots', 'lanternfish_hood', 'pearlscale_mantle',
   'grit_kerchief', 'candle_brim_helm', 'ore_sling_pack', 'geode_pauldrons', 'starseam_lantern',
   'tallow_lantern', 'wardens_cowl', 'ashcloth_wraps', 'hollow_mask', 'vigil_cloak',
+  // LEARNING RECIPES R4 (24 Dec): five ingredients, eight drinks with their cask tiers, twelve dishes (bake: icon-bake.mjs --ids=...)
+  'hop_cone', 'river_mint', 'sea_kelp', 'cave_salt', 'wild_honey', 'hedgerow_ale',
+  'riverbank_cordial', 'tidewater_sour', 'lampblack_ale', 'golden_hive_ale', 'bramble_hop', 'gravelight_stout',
+  'kings_mead', 'salt_crust_potatoes', 'kelp_barley_broth', 'minted_mash', 'bone_broth', 'salt_baked_dace',
+  'miners_pasty', 'honey_cakes', 'smoked_trout', 'puddocks_stew', 'full_garden_pie', 'lantern_feast',
+  'long_table_roast', 'hedgerow_ale_aged', 'hedgerow_ale_vintage', 'hedgerow_ale_reserve', 'riverbank_cordial_aged', 'riverbank_cordial_vintage',
+  'riverbank_cordial_reserve', 'tidewater_sour_aged', 'tidewater_sour_vintage', 'tidewater_sour_reserve', 'lampblack_ale_aged', 'lampblack_ale_vintage',
+  'lampblack_ale_reserve', 'golden_hive_ale_aged', 'golden_hive_ale_vintage', 'golden_hive_ale_reserve', 'bramble_hop_aged', 'bramble_hop_vintage',
+  'bramble_hop_reserve', 'gravelight_stout_aged', 'gravelight_stout_vintage', 'gravelight_stout_reserve', 'kings_mead_aged', 'kings_mead_vintage',
+  'kings_mead_reserve',
   // SPLICE TREE S1 (17 Dec): the 24 tree blocks and their seeds; CODE PLACEHOLDERS (tools/blockIconPlaceholder.ts) until the cube and pod bake runs
   ...FAMILY_BLOCKS.flatMap((b) => [b.id as string, `${b.id}_seed`]),
 ];

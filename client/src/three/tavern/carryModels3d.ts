@@ -2,11 +2,11 @@
 // SAME-MODEL RULE (owner 4 Dec): a drink is built from the SAME charm parts as its bag icon (fx/drinkCharms3d.ts + DRINK_CHARMS in
 // fx/iconBakeList.ts: glass mug for ale / beer / stout / porter, wooden mug for cider, goblet for wine and mead, flask for the tonic, the
 // drink's mark, the cask-tier bands and seal), at a lower segment count (withCharmDetail) so it stays a 500-triangle surface prop.
-// A dish gets a bowl (soup colour, chunks, a steam wisp) or a plate with its shape (pie, skewers, fish, roast lumps, else a heap).
+// Every dish has its own model, the same dish as its bag icon (dishModels3d.ts).
 // Everything that is the drink or the food (and its steam) is marked `contents`, so an empty leftover hides just that (setCarryEmpty);
 // a glass whose body IS the drink shows a see-through glass shell instead. Sizes: a mug ~0.26 high (CH6 1.3x), a plate 0.4 wide, the tray 0.8 x 0.56.
 import * as THREE from 'three';
-import { BIG_TRAY_MAX, getDrinkType, getMaterialType, isDrinkId, isMaterialId, isPaletteName, paletteColor, type MaterialId, type PaletteName } from '@pixel-hotel/shared';
+import { BIG_TRAY_MAX, getDrinkType, isDrinkId, isMaterialId, type MaterialId } from '@pixel-hotel/shared';
 import { itemColor } from '../core/itemColor.ts';
 import { C as CHARM, type Part, type Ramp, withCharmDetail } from '../fx/charmGeo.ts';
 import { DRINK_HANDLE_ANGLE, drinkCharmLayers, type DrinkTier } from '../fx/drinkCharms3d.ts';
@@ -15,9 +15,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mat } from '../kit.ts';
 import { fitsHouse, houseMaterial, houseVertices } from '../room/houseMaterial.ts';
 import { clusterShape, paletteFinish, SHADOW_ONLY_LAYER } from '../room/mergeStatic.ts';
+import { cy, glassShell, put, ring, solid } from './carryKit.ts';
+import { buildDish } from './dishModels3d.ts';
 
-export type DrinkVessel = 'glass' | 'pint' | 'goblet' | 'flask';
-export type DishShape = 'bowl' | 'pie' | 'skewer' | 'fish' | 'roast' | 'heap';
+export type DrinkVessel = 'glass' | 'pint' | 'goblet' | 'flask' | 'horn';
 
 /** The plain drink an aged / vintage / reserve tier ripens from (the id itself for a plain drink). */
 function drinkBase(id: MaterialId): string {
@@ -40,19 +41,6 @@ export function drinkCharmOf(id: MaterialId): { vessel: DrinkVessel; mark: strin
 /** The vessel of a drink: the SAME as its bag icon (glass mug, wooden mug, goblet or flask). */
 export function drinkVessel(id: MaterialId): DrinkVessel {
   return drinkCharmOf(id).vessel;
-}
-
-/** The dish shape: the bowl icon = a bowl; on a plate by its name (pie / tart, skewer, perch / fish / eel is a pie, roast / roots / turnip). */
-export function dishShape(id: MaterialId): DishShape {
-  if (!isMaterialId(id)) return 'heap';
-  const m = getMaterialType(id);
-  if (m.icon.shape === 'bowl') return 'bowl';
-  const name = m.name.toLowerCase();
-  if (name.includes('pie') || name.includes('tart')) return 'pie';
-  if (name.includes('skewer')) return 'skewer';
-  if (name.includes('perch') || name.includes('fish')) return 'fish';
-  if (name.includes('roast') || name.includes('root') || name.includes('turnip')) return 'roast';
-  return 'heap';
 }
 
 /** The ripening tier of a drink ('' for a plain one). */
@@ -107,61 +95,6 @@ export function trayScale(item: MaterialId, n = 1): number {
 /** The top of the tray's deck (items stand here). */
 export const TRAY_DECK_Y = 0.05;
 
-// ---- small cached materials and part helpers ----
-const own = new Map<string, THREE.Material>();
-function solid(hex: string, rough = 0.6, glow = 0): THREE.Material {
-  const key = `${hex}:${rough}:${glow}`;
-  let m = own.get(key);
-  if (!m) {
-    const s = new THREE.MeshStandardMaterial({ color: hex, roughness: rough });
-    if (glow > 0) {
-      s.emissive = new THREE.Color(hex);
-      s.emissiveIntensity = glow;
-    }
-    m = s;
-    own.set(key, m);
-  }
-  return m;
-}
-let steamMat: THREE.Material | null = null;
-function steam(): THREE.Material {
-  steamMat ??= new THREE.MeshBasicMaterial({ color: paletteColor('white'), transparent: true, opacity: 0.5, depthWrite: false });
-  return steamMat;
-}
-type C = PaletteName | THREE.Material;
-const mm = (c: C): THREE.Material => (typeof c === 'string' ? mat(c) : c);
-
-function put(p: THREE.Object3D, geo: THREE.BufferGeometry, c: C, x: number, y: number, z: number, contents = false): THREE.Mesh {
-  const mesh = new THREE.Mesh(geo, mm(c));
-  mesh.position.set(x, y, z);
-  mesh.castShadow = c !== steamMat;
-  if (contents) mesh.userData.contents = true;
-  p.add(mesh);
-  return mesh;
-}
-/** A cylinder, y = its bottom. */
-const cy = (p: THREE.Object3D, rt: number, rb: number, h: number, c: C, y: number, sides = 10, x = 0, z = 0, contents = false): THREE.Mesh =>
-  put(p, new THREE.CylinderGeometry(rt, rb, h, sides), c, x, y + h / 2, z, contents);
-/** A smooth low ball centred at (x, y, z). */
-const sp = (p: THREE.Object3D, r: number, c: C, x: number, y: number, z: number, contents = false, w = 8, h = 5): THREE.Mesh =>
-  put(p, new THREE.SphereGeometry(r, w, h), c, x, y, z, contents);
-/** A flat ring lying down (rims, bands). */
-function ring(p: THREE.Object3D, r: number, t: number, c: C, y: number): void {
-  const m = put(p, new THREE.TorusGeometry(r, t, 4, 12), c, 0, y, 0);
-  m.rotation.x = Math.PI / 2;
-}
-/** A soft wisp of steam above a hot dish (two puffs, see-through). */
-function wisp(p: THREE.Object3D, y: number): void {
-  sp(p, 0.045, steam(), -0.02, y, 0, true, 6, 4);
-  sp(p, 0.032, steam(), 0.025, y + 0.07, -0.01, true, 6, 4);
-}
-
-function accentOf(item: MaterialId, fallback: string): string {
-  if (!isMaterialId(item)) return fallback;
-  const c = getMaterialType(item).icon.colors[1];
-  return c && isPaletteName(c) ? paletteColor(c) : fallback;
-}
-
 // ---- drinks ----
 /** SAME-MODEL RULE: the carried drink uses this share of the bake's segment counts (the 500-triangle surface prop budget, CH8). */
 const CARRY_DETAIL = 0.2;
@@ -169,12 +102,6 @@ const CARRY_DETAIL = 0.2;
 const CARRY_H = 0.26;
 const CARRY_MIN_W = 0.22;
 const CARRY_MAX_H = 0.31;
-let shellMat: THREE.Material | null = null;
-/** The see-through glass an EMPTY glass shows where the drink was (the drink IS the glass body in the charm). */
-function glassShell(): THREE.Material {
-  shellMat ??= new THREE.MeshStandardMaterial({ color: CHARM.silver, roughness: 0.2, transparent: true, opacity: 0.38, depthWrite: false });
-  return shellMat;
-}
 /** One charm part as a mesh (geometry, place, turn and scale as the bake draws it). */
 function charmMesh(p: THREE.Object3D, part: Part, m: THREE.Material, contents: boolean): THREE.Mesh {
   const mesh = new THREE.Mesh(part.geo, m);
@@ -192,13 +119,15 @@ function drink(g: THREE.Group, item: MaterialId): void {
   const tier = (drinkTier(item) || 'fresh') as DrinkTier;
   const layers = withCharmDetail(CARRY_DETAIL, () => drinkCharmLayers(vessel, mark, tier, ramp));
   const glow = item.startsWith('glowcap') ? 0.2 : 0;
+  const headGlow = item.startsWith('gravelight') ? 0.35 : 0; // R4: the only drink whose head shines (ultra rare)
   const inner = new THREE.Group();
   // The drink IS the glass body (ramp m, and d except on the flask where d is the cork and foot); the foam is ramp a.
-  const isDrink = (c: string): boolean => c === ramp.m || (vessel !== 'flask' && c === ramp.d);
+  const isDrink = (c: string): boolean => vessel !== 'horn' && (c === ramp.m || (vessel !== 'flask' && c === ramp.d));
   for (const part of layers.vessel) {
     const body = isDrink(part.c);
-    const foamy = !body && ramp.a !== undefined && part.c === ramp.a;
-    const mesh = charmMesh(inner, part, solid(part.c, body ? 0.35 : 0.5, body ? glow : 0), foamy);
+    // a horn hides its drink: only the surface in its mouth is contents
+    const foamy = !body && ((ramp.a !== undefined && part.c === ramp.a) || (vessel === 'horn' && part.c === ramp.m));
+    const mesh = charmMesh(inner, part, solid(part.c, body && !headGlow ? 0.35 : 0.5, body ? glow : foamy ? headGlow : 0), foamy);
     // An empty glass keeps its shape: the body swaps to see-through glass (setCarryEmpty), no extra triangles.
     if (body) mesh.userData.glass = { full: mesh.material, empty: glassShell() };
   }
@@ -215,87 +144,12 @@ function drink(g: THREE.Group, item: MaterialId): void {
   inner.position.y = -box.min.y * s;
 }
 
-// ---- dishes ----
-function dish(g: THREE.Group, item: MaterialId): void {
-  const col = itemColor(item);
-  const food = solid(col, 0.7);
-  const acc = solid(accentOf(item, paletteColor('cream')), 0.7);
-  const shape = dishShape(item);
-  if (shape === 'bowl') {
-    // An oak bowl with a tan rim, the soup to the brim, two chunks and a steam wisp.
-    cy(g, 0.085, 0.07, 0.03, 'walnut', 0);
-    cy(g, 0.15, 0.09, 0.09, 'oak', 0.03);
-    ring(g, 0.145, 0.02, mat('tan'), 0.12);
-    cy(g, 0.132, 0.132, 0.01, food, 0.11, 14, 0, 0, true);
-    sp(g, 0.04, acc, -0.04, 0.126, -0.02, true).scale.y = 0.6;
-    sp(g, 0.032, acc, 0.05, 0.126, 0.03, true).scale.y = 0.6;
-    wisp(g, 0.21);
-    return;
-  }
-  // A cream plate with a sand rim (light top), the food on it.
-  cy(g, 0.15, 0.13, 0.025, 'sand', 0, 12);
-  cy(g, 0.2, 0.15, 0.02, 'cream', 0.025, 14);
-  ring(g, 0.19, 0.016, mat('white'), 0.046);
-  const y = 0.045;
-  switch (shape) {
-    case 'pie': {
-      // A deep round pie: crust wall, the filling on top, a fat crust rim and a cut slice gap read by two crust bars.
-      cy(g, 0.13, 0.13, 0.06, 'tan', y, 12);
-      cy(g, 0.115, 0.115, 0.01, food, y + 0.055, 12, 0, 0, true);
-      ring(g, 0.122, 0.022, mat('sand'), y + 0.065);
-      for (const a of [0.4, 1.9]) {
-        const b = put(g, new THREE.BoxGeometry(0.2, 0.016, 0.03), 'sand', 0, y + 0.07, 0, true);
-        b.rotation.y = a;
-      }
-      wisp(g, y + 0.14);
-      break;
-    }
-    case 'skewer': {
-      // Two skewers side by side, three fat chunks each (the dish colour and its accent).
-      for (const z of [-0.05, 0.05]) {
-        const stick = put(g, new THREE.CylinderGeometry(0.01, 0.01, 0.34, 5), 'tan', 0, y + 0.04, z, true);
-        stick.rotation.z = Math.PI / 2;
-        [-0.09, 0, 0.09].forEach((x, i) => {
-          put(g, new THREE.BoxGeometry(0.065, 0.06, 0.06), i === 1 ? acc : food, x, y + 0.04, z, true);
-        });
-      }
-      break;
-    }
-    case 'fish': {
-      // A whole grilled fish with a tail fin and a lemon-ish garnish dot.
-      const body = sp(g, 0.1, food, -0.01, y + 0.04, 0, true, 10, 6);
-      body.scale.set(1.45, 0.5, 0.75);
-      const tail = put(g, new THREE.ConeGeometry(0.06, 0.09, 4), food, 0.16, y + 0.04, 0, true);
-      tail.rotation.z = Math.PI / 2;
-      tail.scale.z = 0.45;
-      sp(g, 0.035, 'butter', -0.08, y + 0.03, 0.09, true).scale.y = 0.6;
-      sp(g, 0.012, 'night', -0.1, y + 0.06, 0.045, true, 5, 4);
-      break;
-    }
-    case 'roast': {
-      // Three roast lumps and a green sprig, a steam wisp.
-      sp(g, 0.06, food, -0.055, y + 0.035, 0.01, true).scale.y = 0.8;
-      sp(g, 0.055, food, 0.06, y + 0.032, -0.02, true).scale.y = 0.8;
-      sp(g, 0.05, acc, 0.0, y + 0.03, 0.07, true).scale.y = 0.8;
-      sp(g, 0.03, 'green', 0.02, y + 0.075, -0.04, true, 6, 4);
-      wisp(g, y + 0.13);
-      break;
-    }
-    default: {
-      // A heaped helping with an accent topping.
-      sp(g, 0.11, food, 0, y + 0.01, 0, true, 10, 6).scale.y = 0.6;
-      sp(g, 0.04, acc, 0.02, y + 0.07, 0.02, true).scale.y = 0.7;
-      wisp(g, y + 0.15);
-    }
-  }
-}
-
 /** The model of a carried / served drink or dish (stands on y = 0, faces +z, handle to +x). Not pickable by itself (callers decide). */
 export function carryModel(item: MaterialId): THREE.Group {
   const g = new THREE.Group();
   g.name = `carry:${item}`;
   if (isDrinkId(item)) drink(g, item);
-  else dish(g, item);
+  else buildDish(g, item);
   return g;
 }
 

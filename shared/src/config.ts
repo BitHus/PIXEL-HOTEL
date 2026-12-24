@@ -40,6 +40,7 @@ export * from './config/toys.ts';
 export * from './config/events.ts';
 export * from './config/carnival.ts';
 export * from './config/woods.ts';
+export * from './config/southBeach.ts';
 export * from './config/sweep.ts';
 export * from './config/bardBeat.ts';
 export * from './config/bardVisit.ts';
@@ -49,6 +50,7 @@ export * from './config/bench.ts';
 export * from './config/dailyCrypt.ts';
 export * from './config/cryptLife.ts';
 export * from './config/foeMoves.ts';
+export * from './config/moreMobs.ts';
 
 
 // ---------- The tavern (step 9t) ----------
@@ -284,3 +286,4 @@ export * from './config/dowsing.ts';
 export * from './config/tools.ts';
 export * from './config/surprise.ts';
 export * from './config/worlds.ts';
+export * from './config/recipes.ts';

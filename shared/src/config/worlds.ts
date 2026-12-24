@@ -1,8 +1,8 @@
 // ---------- OWN WORLDS WITH A LOCK BLOCK (owner 23 Dec; vault spec 'Eigen werelden en wereldslot'; rules shared/src/worlds.ts) ----------
 
 /** KILL SWITCH. Off = no world can be sought, entered, locked or named and the stall does not sell the lock; worlds already in a save stay in
- *  it untouched. OFF until the screens (package C) are in: a lock nobody can place must not be for sale. */
-export const WORLDS_ENABLED = false;
+ *  it untouched. */
+export const WORLDS_ENABLED = true;
 /** The terrain generator of every own world that is not the home land (shared/src/realm/gen4/). A home land is never gen 4. */
 export const REALM_GEN_WORLD = 4;
 /** Locked worlds a player keeps at most (the home land and the one wild world not counted). */
@@ -14,7 +14,8 @@ export const WORLD_LOCK_ID = 'world_lock';
 export const WORLD_LOCK_GEMS = 3000;
 /** Wild worlds shown to choose from. */
 export const WORLD_OFFERS = 3;
-/** The most characters one own world may take in the save (JSON). A change that would grow past it is refused ('world_full'). */
-export const WORLD_CHARS_MAX = 100_000;
+/** The most characters one own world may take in the save (JSON). A change that would grow past it is refused ('world_full'). Measured 23 Dec:
+ *  a world built full from edge to edge (121 houses, 23,000 blocks) takes about 29,000, so this is twice a full map. */
+export const WORLD_CHARS_MAX = 60_000;
 /** The world's name: as long as a display name. */
 export const WORLD_NAME_MAX = 16;

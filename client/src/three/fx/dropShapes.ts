@@ -1,16 +1,16 @@
 // DROP SHAPES (artist 2 Dec, furniture round 3 part c): the little model of an item lying on the ground (room drops, realm drops, mine and
 // crypt drops). Before: every item was the same faceted chunk in the item colour. Now the shape says WHAT it is at phone size: a mini block
 // with a lighter top, a seed with a sprout, a crop = its harvested model in small (FV3; other crop-like items a leaf tuft), a log, an ore rock with nuggets, an ingot, a gem, a fish, a mug, a
-// plate, else a soft pebble. At most 3 meshes (the realm draws drops instanced: one bucket per mesh). The rank ring and glow are NOT here
-// (mine/mineMobs3d.ts dropModel, game/roomDrops3d.ts, realm/realmDrops3d.ts keep them unchanged). Draws only.
+// plate, else a soft pebble. At most 3 meshes (the realm draws drops instanced: one bucket per mesh). dropModel adds the rank ring; the glow is NOT here
+// (game/roomDrops3d.ts, realm/realmDrops3d.ts keep them unchanged). Draws only.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { getMaterialType, isBlockId, isDrinkId, isFoodId, isMaterialId, isSeedId, paletteColor } from '@pixel-hotel/shared';
+import { PALETTE, RANK_COLORS, getMaterialType, isBlockId, isDrinkId, isFoodId, isMaterialId, isSeedId, paletteColor, type Rank } from '@pixel-hotel/shared';
 import { BLOCK_W } from '../blocks/blockLayout.ts';
 import { blockLook } from '../blocks/blockLooks.ts';
 import { gemShapeGeometry, gemShapeOf } from '../blocks/gemShapes.ts';
 import { cropProduce, isCropModelId } from '../blocks/cropModels3d.ts';
-import { readableColor } from '../core/itemColor.ts';
+import { itemColor, readableColor } from '../core/itemColor.ts';
 import { hex } from '../kit.ts';
 import { SEED_LOOK_ROWS, derivedSeedRow, seedLook } from './seedLooks.ts';
 import { patternTexture, pipGeometry } from './seedPip3d.ts';
@@ -243,5 +243,19 @@ export function dropChunk(item: string, color: string): THREE.Group {
       if (a !== color) add(g, new THREE.IcosahedronGeometry(0.05, 0), dm(a), 0.06, 0.22, 0.04);
     }
   }
+  return g;
+}
+
+/** The OB-8 ground drop model (a chunk of the item colour on a rank ring; also the room drops, three/game/roomDrops3d.ts). */
+export function dropModel(item: string, rank: Rank): THREE.Group {
+  const g = new THREE.Group();
+  let color = hex('steel');
+  if (item === 'gold') color = hex('gold');
+  else if (item === 'gem') color = hex('cyan');
+  else color = readableColor(itemColor(item, color)); // RUN 3D-5 #4: never a near-black chunk
+  const chunk = dropChunk(item, color); // the shape says what it is (fx/dropShapes.ts); the rank ring below is unchanged
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.2, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: PALETTE[RANK_COLORS[rank]] ?? '#ffffff', transparent: true, opacity: rank === 'common' ? 0.35 : 0.8, depthWrite: false }));
+  ring.position.y = 0.02;
+  g.add(chunk, ring);
   return g;
 }

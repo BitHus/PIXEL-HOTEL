@@ -99,7 +99,7 @@ export const lakesideApi = {
   async fishStart(h: LocalGameAPI, bait?: FishBait): Promise<FishSession | null> {
     // WG5 (was W6 pond only): in the realm the body must stand on the bank of a fishable water body (realmWaterApi.sessionHere: the
     // body's tier, region and wait); the lakeside fishes the lake.
-    if (h.inWoods) return h.fish && !fishDone(h.fish) ? structuredClone(h.fish) : null; // R22-PLACE: the river's line went in with woodsFish
+    if (h.inWoods || h.inBeach) return h.fish && !fishDone(h.fish) ? structuredClone(h.fish) : null; // R22-PLACE: the river's line went in with woodsFish
     if (!h.inRealm && h.room().kind !== 'lakeside') return null;
     if (toolProblem(h.state.player, 'rod')) return null; // TOOLS 21 DEC (park and land)
     if (h.fish && !fishDone(h.fish)) return structuredClone(h.fish);
@@ -164,16 +164,16 @@ export const lakesideApi = {
         }
       }
       // F2: the lake's catch streak (realm water keeps none).
-      if (FISH_DEPTH_ENABLED && !h.inRealm && !h.inWoods && next.outcome) {
+      if (FISH_DEPTH_ENABLED && !h.inRealm && !h.inWoods && !h.inBeach && next.outcome) {
         h.fishStreak = nextStreak(h.fishStreak, next.outcome, next.quick === true);
         streak = h.fishStreak;
       }
       if (next.outcome === 'caught' && !next.chest) {
-        const res = bankCatchResult(h.state, next, h.now(), h.rng, { noGems: h.inRealm || h.inWoods, realm: h.inRealm }); // WG5: realm water pays no gems; LW2: the note marks a land catch
+        const res = bankCatchResult(h.state, next, h.now(), h.rng, { noGems: h.inRealm || h.inWoods || h.inBeach, realm: h.inRealm }); // WG5: realm water pays no gems; LW2: the note marks a land catch
         if (res) {
           gains = gainsSince(h.state, res.state);
           h.commit(res.state);
-          if (!h.inRealm && !h.inWoods && getCatchType(next.catchId).kind === 'fish') bigCatchApi.onFish(h); // L2e S3: a park pond fish fills the big catch meter
+          if (!h.inRealm && !h.inWoods && !h.inBeach && getCatchType(next.catchId).kind === 'fish') bigCatchApi.onFish(h); // L2e S3: a park pond fish fills the big catch meter
           // F-C WEEKLY WEIGH-IN: this week's fish is weighed in as it lands (lake, park and realm water alike); marks pay items only.
           const weighed = weighInCatch(h.state, next.catchId, next.cm, h.now());
           if (weighed) {

@@ -2,9 +2,9 @@
 // Cool and dark stone, bone and iron; warm only where fire burns. Frame: centred on the block, floor y = 0, 1 unit = 32 px.
 // Fire spots are returned (fires), never built as meshes here: the world adds its own flickering flames and the light pool.
 import * as THREE from 'three';
-import { PALETTE, RANK_COLORS, type EnemyKind, type PaletteName, type Rank } from '@pixel-hotel/shared';
+import { PALETTE, type EnemyKind, type PaletteName } from '@pixel-hotel/shared';
 import { bean, capsule, heightShade, SoftPart, softMat } from '../models/softBake.ts';
-import { mat } from '../kit.ts';
+import { mat, matLook } from '../kit.ts';
 import { mergeStatic } from '../room/mergeStatic.ts';
 import { lumpGeo } from '../mobs/mobKit.ts';
 import { flameMesh } from '../fx/flame3d.ts';
@@ -475,44 +475,48 @@ export function buildStairs(g: THREE.Group): THREE.MeshBasicMaterial {
   return beamMat;
 }
 
-/** A chest: wooden (oak in copper, the ladder's bronze look; the mimic in mobs/beasts.ts wears the same) or 'golden', the BANDED chest (surprise ladder V4: dark wood in silver bands, so gold stays rare; the id stays). The lid is a child named 'lid' (hinged at the back). */
+/** A chest: wooden (oak in copper, the ladder's bronze look; the mimic in mobs/beasts.ts wears the same) or 'golden': GOLD all over (Bouwlijst
+ *  67, 24 Dec: dark wood in silver bands did not read as the rich one), on feet, with a crest, corner knobs and a red gem for a lock, so its
+ *  outline differs too. The lid is a child named 'lid' (hinged at the back). */
 export function buildChest(kind: 'wooden' | 'golden'): THREE.Group {
   const g = new THREE.Group();
-  const body = kind === 'golden' ? 'walnut' : 'oak';
-  const band = kind === 'golden' ? 'silver' : 'dusk';
+  const gold = kind === 'golden';
+  const body = gold ? matLook('gold', { rough: 0.35, metal: 0.3, glow: 0.12 }) : 'oak';
+  const band = gold ? matLook('rust', { rough: 0.45, metal: 0.3, glow: 0.15 }) : iron('dusk');
   // RUN 3D-3 #6: trimmed corners and lid rim with a faint glow, so a chest stands out on dark stone (a warm thing in the cold).
-  const trim = glow(kind === 'golden' ? 'silver' : 'clay', 0.45);
-  bx(g, 0.62, 0.36, 0.42, body, 0, 0, 0, 0.03);
-  for (const s of [-1, 1]) bx(g, 0.06, 0.37, 0.44, iron(band), s * 0.22, 0, 0, 0.01);
-  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) bx(g, 0.05, 0.37, 0.05, trim, x * 0.3, 0, z * 0.2, 0.01);
-  bx(g, 0.64, 0.035, 0.45, trim, 0, 0.33, 0, 0.01); // 0.45: never level with the bands' fronts (z-fight)
+  const trim = gold ? matLook('butter', { rough: 0.35, metal: 0.3, glow: 0.08 }) : glow('clay', 0.45);
+  const y = gold ? 0.05 : 0; // the gold one stands on feet
+  bx(g, 0.62, 0.36, 0.42, body, 0, y, 0, 0.03);
+  for (const s of [-1, 1]) bx(g, 0.06, 0.37, 0.44, band, s * 0.22, y, 0, 0.01);
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+    bx(g, 0.05, 0.37, 0.05, trim, x * 0.3, y, z * 0.2, 0.01);
+    if (gold) bl(g, 0.065, band, x * 0.27, 0.05, z * 0.17, 1);
+  }
+  bx(g, 0.64, 0.035, 0.45, trim, 0, 0.33 + y, 0, 0.01); // 0.45: never level with the bands' fronts (z-fight)
   const lid = new THREE.Group();
   lid.name = 'lid';
   lid.userData.dynamic = true;
-  lid.position.set(0, 0.36, -0.21);
+  lid.position.set(0, 0.36 + y, -0.21);
   bx(lid, 0.64, 0.16, 0.44, body, 0, 0, 0.21, 0.05);
   bx(lid, 0.66, 0.035, 0.46, trim, 0, 0.03, 0.21, 0.01); // low: the lid's planks show from above, never a whole metal lid
-  bx(lid, 0.12, 0.14, 0.05, glow(kind === 'golden' ? 'white' : 'sand', 0.6), 0, -0.05, 0.44, 0.01);
+  if (gold) {
+    // A second, narrower step makes the lid a dome; the crest runs over it from front to back.
+    bx(lid, 0.6, 0.09, 0.3, body, 0, 0.14, 0.21, 0.04);
+    bx(lid, 0.12, 0.12, 0.36, trim, 0, 0.15, 0.21, 0.03);
+    for (const [x, z] of [[-1, 0.03], [1, 0.03], [-1, 0.39], [1, 0.39]] as const) bl(lid, 0.055, trim, x * 0.29, 0.17, z, 1);
+    bx(lid, 0.2, 0.2, 0.05, trim, 0, -0.08, 0.44, 0.02);
+    bl(lid, 0.07, mat('red', 0.9), 0, 0.02, 0.475, 0);
+  } else bx(lid, 0.12, 0.14, 0.05, glow('sand', 0.6), 0, -0.05, 0.44, 0.01);
   g.add(lid);
   mergeStatic(g);
-  rimAll(g, kind === 'golden' ? '#c0cbdc' : '#ffa040', 0.85, 2);
+  rimAll(g, gold ? '#feae34' : '#ffa040', 0.85, 2);
   return g;
 }
 
-/** A small loot thing on the ground: a coin, a gem, or a cube in the rank's colour. */
-export function buildDrop(item: string, rank: Rank): THREE.Group {
+/** A coin that jumps out of an opened chest. What lies on the floor is a drop shape, the same as in the mine (fx/dropShapes.ts dropModel). */
+export function buildCoin(): THREE.Group {
   const g = new THREE.Group();
-  if (item === 'gold') {
-    const c = cy(g, 0.11, 0.11, 0.04, mat('gold', 0.25), 0, 0, 0, 12);
-    c.rotation.x = Math.PI / 2;
-  } else if (item === 'gem') {
-    const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.11), mat('cyan', 0.6));
-    g.add(m);
-  } else {
-    const col = new THREE.Color(PALETTE[RANK_COLORS[rank]] ?? '#ffffff');
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.18), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: rank === 'common' ? 0.15 : 0.6, roughness: 0.6 }));
-    g.add(m);
-  }
+  cy(g, 0.11, 0.11, 0.04, mat('gold', 0.25), 0, 0, 0, 12).rotation.x = Math.PI / 2;
   return g;
 }
 

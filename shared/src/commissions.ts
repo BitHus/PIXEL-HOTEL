@@ -6,6 +6,7 @@
 // level; every request is rolled to fit the cap and never underpays (a hand-in over what is left of today's cap waits for tomorrow).
 // The day key ('YYYY-MM-DD', questBoard.ts dayInfo) is passed in; a clock moved back never refills early (the latest day seen counts). Pure.
 
+import { knowsRecipe, type RecipeKnower } from './recipeKnown.ts';
 import { carnivalTicketsForCommission } from './carnival.ts';
 import {
   CARNIVAL_ENABLED,
@@ -63,12 +64,12 @@ const makeable = (inputs: Partial<Record<string, number>>, rare: boolean): boole
     return r === 'common' || (rare && r === 'rare');
   });
 
-/** What the board may ask for at a player level: plain base drinks and fixed dishes from common plain crops (rare ones from COMMISSION_RARE_FROM_LEVEL). */
-export function commissionPool(level: number): { id: string; value: number }[] {
+/** What the board may ask for at a player level: plain base drinks and fixed dishes from common plain crops (rare ones from COMMISSION_RARE_FROM_LEVEL), and only what `who` can make. */
+export function commissionPool(level: number, who?: RecipeKnower): { id: string; value: number }[] {
   const rare = level >= COMMISSION_RARE_FROM_LEVEL;
   return [
-    ...DRINK_TYPES.filter((d) => d.tier === undefined && makeable(d.inputs, rare)).map((d) => ({ id: d.id as string, value: d.baseValue })),
-    ...FIXED_FOOD_TYPES.filter((f) => makeable(f.inputs, rare)).map((f) => ({ id: f.id as string, value: f.baseValue })),
+    ...DRINK_TYPES.filter((d) => d.tier === undefined && knowsRecipe(who, d.id) && makeable(d.inputs, rare)).map((d) => ({ id: d.id as string, value: d.baseValue })),
+    ...FIXED_FOOD_TYPES.filter((f) => knowsRecipe(who, f.id) && makeable(f.inputs, rare)).map((f) => ({ id: f.id as string, value: f.baseValue })),
   ];
 }
 
@@ -81,9 +82,9 @@ export function commissionPay(value: number, qty: number): number {
  * Rolls one request for a slot: a thing from the pool whose single pay fits the day cap (not one already on the board, when another fits),
  * 1..COMMISSION_QTY_MAX of it, the quantity lowered until the pay fits the cap. Null when nothing fits.
  */
-export function rollCommission(slot: number, level: number, rng: Rng, taken: readonly string[] = []): Commission | null {
+export function rollCommission(slot: number, level: number, rng: Rng, taken: readonly string[] = [], who?: RecipeKnower): Commission | null {
   const cap = commissionDayCap(level);
-  const fits = commissionPool(level).filter((p) => commissionPay(p.value, 1) <= cap);
+  const fits = commissionPool(level, who).filter((p) => commissionPay(p.value, 1) <= cap);
   const fresh = fits.filter((p) => !taken.includes(p.id));
   const pool = fresh.length > 0 ? fresh : fits;
   if (pool.length === 0) return null;
@@ -130,7 +131,7 @@ export function refreshBoard(state: GameState, todayKey: string, rng: Rng): Game
       continue;
     }
     const taken = [...old.filter((x) => x.slot !== slot && x.filledDay === undefined).map((x) => x.item), ...next.map((x) => x.item)];
-    const r = rollCommission(slot, state.player.level, rng, taken);
+    const r = rollCommission(slot, state.player.level, rng, taken, state.player);
     if (r) next.push(r);
     changed = true;
   }

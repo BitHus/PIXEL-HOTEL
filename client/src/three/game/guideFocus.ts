@@ -5,7 +5,8 @@
 // - THE COOK STEP FOLLOWS THE DISH: the stove pin stayed after the dish was collected, though the next press is the serving hatch.
 // - PANEL MARKS: inside the panel a step opens (barrel, stove, food stash, bar menu, bag) the control to press glows, not the panel.
 // - CHEER: a finished step gets a short happy word on the guide pill before the next step slides in.
-import { innDoorSpots, type Room, canCookWith, FOOD_TYPES, guideV2CanDoNow, slotShadowed, type GuideV2State, type GuideV2Target, type MaterialId, type StashSlot } from '@pixel-hotel/shared';
+import { recipeViewer } from '../../api/recipeViewer.ts';
+import { innDoorSpots, type Room, canCookWith, FOOD_TYPES, guideV2CanDoNow, slotShadowed, type GuideV2State, type GuideV2Target, type MaterialId, type StashSlot, knowsRecipe } from '@pixel-hotel/shared';
 
 /** FIRST MINUTES 20 DEC: every guide line is a short full sentence: what to do and with which control (the pill shows it too). */
 export const SERVE_FIRST_LINE = 'Serve your guests: tap the glowing order card';
@@ -114,7 +115,7 @@ export type CookGarden = 'plant' | 'growing' | 'harvest' | null;
 
 /** A brew can use up both starter turnips. Keep any other cookable recipe available. */
 export function cookNeedsGarden(bag: Partial<Record<MaterialId, number>>): boolean {
-  return !FOOD_TYPES.some(f => !slotShadowed(f.id) && canCookWith(bag, f));
+  return !FOOD_TYPES.some(f => knowsRecipe(recipeViewer(), f.id) && !slotShadowed(f.id) && canCookWith(bag, f));
 }
 
 export function cookGardenAction(seeds: number, plants: readonly { seed: string; with?: string; readyAt: number }[], now: number): CookGarden {

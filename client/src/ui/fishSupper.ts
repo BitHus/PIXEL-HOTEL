@@ -1,4 +1,5 @@
-import { BASE_CATCH_TYPES, CROP_TYPES, FOOD_TYPES, canCookWith, getMaterialType, slotOfDish, slotShadowed, type FoodType, type MaterialId } from '@pixel-hotel/shared';
+import { recipeViewer } from '../api/recipeViewer.ts';
+import { BASE_CATCH_TYPES, CROP_TYPES, FOOD_TYPES, canCookWith, getMaterialType, slotOfDish, slotShadowed, type FoodType, type MaterialId, knowsRecipe } from '@pixel-hotel/shared';
 
 const baseFish = new Set<string>(BASE_CATCH_TYPES.filter(c => c.kind === 'fish').map(c => c.id));
 export const isBaseFish = (id: string): boolean => baseFish.has(id);
@@ -17,7 +18,7 @@ export function stoveRecipes(materials: Partial<Record<MaterialId, number>>, ing
   const ready: FoodType[] = [];
   const missing: FoodType[] = [];
   for (const food of FOOD_TYPES) {
-    if (slotShadowed(food.id)) continue;
+    if (slotShadowed(food.id) || !knowsRecipe(recipeViewer(), food.id)) continue;
     if (canCookWith(materials, food)) ready.push(food);
     else if (!slotOfDish(food.id)) missing.push(food);
   }

@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BUILD_CELL, STALLS, STALL_D, STALL_W, TOWN, tavernFrontWords, type PaletteName, type Point, type StallDef, type StallId, type SquareView } from '@pixel-hotel/shared';
+import { TOWN_TOOLS } from '../people/held3d.ts';
 import { Character } from '../character.ts';
 import { YAW } from '../core/facing.ts';
 import { box, cyl, hex, U } from '../kit.ts';
@@ -246,6 +247,7 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
     }
     try {
       const c = new Character(sellerLook(s.seller.role), { x: (s.cell.c + STALL_W / 2) * BUILD_CELL, y: (s.cell.r + SELLER_Z) * BUILD_CELL }, 0, 40 + STALLS.indexOf(s));
+      c.setToolShapes(TOWN_TOOLS); // TOOLS 24 DEC: the light copies (before the shadow line below)
       c.face(YAW.down);
       c.root.rotation.y = YAW.down;
       c.groundY = SELLER_STEP; // MARKET M1: on the step, chest and hands over the counter
@@ -265,6 +267,7 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
   if (ev) {
     try {
       evSeller = new Character(sellerLook(ev.role), { x: (ev.col + STALL_W / 2) * BUILD_CELL, y: (ev.row + SELLER_Z) * BUILD_CELL }, 0, 40 + STALLS.length);
+      evSeller.setToolShapes(TOWN_TOOLS);
       evSeller.face(YAW.down);
       evSeller.root.rotation.y = YAW.down;
       evSeller.groundY = SELLER_STEP;

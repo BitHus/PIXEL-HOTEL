@@ -187,6 +187,7 @@ export * from './carnivalPrizes.ts';
 export * from './carnivalGames.ts';
 export * from './carnivalGrounds.ts';
 export * from './woods.ts';
+export * from './southBeach.ts';
 export * from './castle.ts';
 export * from './cravings.ts';
 export * from './tavernCalendar.ts';
@@ -234,6 +235,8 @@ export * from './blockTypes.ts';
 export * from './blockFamilies.ts';
 export * from './wildFindTypes.ts';
 export * from './worlds.ts'; // OWN WORLDS WITH A LOCK BLOCK
+export * from './recipeKnown.ts'; // LEARNING RECIPES (vault 'Recepten vrijspelen')
+export * from './recipes.ts';
 export * from './blocks.ts';
 export * from './blockUndo.ts';
 export * from './toyBlocks.ts';

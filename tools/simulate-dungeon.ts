@@ -706,11 +706,11 @@ if (FIGHT2_SIM) {
     return xp;
   };
   const LIVE = { mobs: true, life: true, runes: true, runeOneFloor: true, moodRules: true, elders: true };
-  const MODES = ['old', 'C1', 'C1+C5', '+C6 blind', '+C6'] as const; // C6 blind = the bot never answers the new blows; C6 = it rolls out of them like out of an arrow
+  const MODES = ['old', 'C1', 'C1+C5', '+C6 blind', '+C6', '+68'] as const; // C6 blind = the bot never answers the new blows; C6 = it rolls out of them like out of an arrow; 68 = C6 with the Lid Warden and the Bell Keeper, the live setting since 24 Dec
   const one = (seed: number, round: DungeonRoundId, xp: number, mode: number, button: boolean) => {
     const clickMs = 500;
     const rng = seededRng(seed * 7 + clickMs);
-    let run = newRun({ seed, round, xp, gear: [], potions: 0, dodge: true, ...LIVE, ...(mode > 0 ? { fight2: true, ...(mode === 1 ? { packs: false } : {}), ...(mode > 2 ? { foeMoves: true } : {}) } : {}) });
+    let run = newRun({ seed, round, xp, gear: [], potions: 0, dodge: true, ...LIVE, ...(mode > 0 ? { fight2: true, ...(mode === 1 ? { packs: false } : {}), ...(mode > 2 ? { foeMoves: true } : {}), ...(mode === 5 ? { mobs2: true } : {}) } : {}) });
     const bot: BotState = { goal: null };
     const first = new Map<number, number>();
     const woke = new Map<string, number>();
@@ -722,7 +722,7 @@ if (FIGHT2_SIM) {
         o.packs += run.packs?.length ?? 0;
         o.packSize += (run.packs ?? []).reduce((a, p) => a + p.ids.length, 0);
       }
-      const roll = dodgeInput(run, clickMs) ?? (mode === 4 ? moveDodge(run, clickMs) : null);
+      const roll = dodgeInput(run, clickMs) ?? (mode >= 4 ? moveDodge(run, clickMs) : null);
       if (roll) bot.goal = null;
       let inputs: DungeonInput[] = roll ? [roll] : botInputs(run, bot);
       if (button && !roll && run.status === 'active') {
@@ -752,6 +752,7 @@ if (FIGHT2_SIM) {
     }
     return { run, ...o };
   };
+  const ONLY = process.argv[6]?.split(',').map(Number); // a fifth argument picks the columns (0 = old .. 5 = +68): 200 2 fight2-only 5,8 0,4,5
   const levels = process.argv[5] ? process.argv[5].split(',').map(Number) : [1, 3, 5, 8, 12]; // a fourth argument picks the player levels: 200 2 fight2-only 5,8
   for (const round of ROUNDS) {
     for (const button of [false, true]) {
@@ -776,9 +777,9 @@ if (FIGHT2_SIM) {
           }
           return a;
         };
-        const c = MODES.map((_, m) => cell(m));
+        const c = MODES.flatMap((_, m) => (ONLY && !ONLY.includes(m) ? [] : [cell(m)]));
         const row = (f: (x: (typeof c)[number]) => string, w: number) => c.map((x) => f(x).padStart(w)).join(' ');
-        const pk = c[2]!;
+        const pk = c[Math.min(2, c.length - 1)]!;
         console.log(
           `${String(level).padEnd(8)}${row((x) => pct(x.left / RUNS), 6).padStart(25)}   ${row((x) => (x.fightMs / Math.max(1, x.fights) / 1000).toFixed(2), 5).padStart(31)}   ${row((x) => (x.fights / RUNS).toFixed(1), 5).padStart(28)}   ${row((x) => (x.ms / RUNS / 60000).toFixed(1), 4).padStart(24)}   ${row((x) => num(x.value / RUNS), 5).padStart(28)}   ${(pk.packs / RUNS).toFixed(1).padStart(9)}  ${(pk.packSize / Math.max(1, pk.packs)).toFixed(1).padStart(4)}  ${(pk.wakes / RUNS).toFixed(1).padStart(4)}  ${(pk.rooms / RUNS).toFixed(1).padStart(7)}  ${(pk.roomMs / Math.max(1, pk.rooms) / 1000).toFixed(1).padStart(6)}`,
         );

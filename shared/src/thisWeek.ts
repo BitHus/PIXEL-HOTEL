@@ -45,11 +45,11 @@ export function thisWeek(state: GameState, at: number): WeekThing[] {
   const add = (t: Pick<WeekThing, 'id' | 'title' | 'line'> & Partial<WeekThing>): void => void out.push({ where: '', items: [], visitor: null, done: false, ...t });
   const open = unlocked(state);
   const seen = state.player.seen;
-  const craved = cravings(weekIndexOf(at));
+  const craved = cravings(weekIndexOf(at), state.player);
 
   for (const f of weekFestivals(craved.startMs)) add({ id: 'festival', title: f.name, line: 'The town is dressed for it.', where: 'Castle square', items: f.id === MIDWINTER.id ? [MIDWINTER.ticket] : [] });
   if (open.includes('cravings') && cravingsOpen(state.tavern.renown))
-    add({ id: 'craving', title: 'Guests crave', line: nameList([nameOf(craved.drink), nameOf(craved.dish)]), where: 'On your menu', items: [craved.drink, craved.dish] });
+    add({ id: 'craving', title: 'Guests crave', line: nameList([nameOf(craved.drink), craved.taste ? `something ${craved.taste}` : nameOf(craved.dish)]), where: 'On your menu', items: [craved.drink, craved.dish] });
   const visitor = notableOf(state.tavern.notable?.id);
   if (visitor && notableOpen(state.tavern.renown ?? 0)) {
     const met = state.tavern.notable!.met;

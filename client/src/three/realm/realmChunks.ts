@@ -29,7 +29,8 @@ export const CUT_ABOVE = 1;
 /** The block whose painted row a kind uses: wild granite = granite; SPLICE TREE S4: a grown shape (granite stairs, a slab "<id>@h", a post)
  *  uses its MATERIAL's row (no row of its own: the shape is the difference). */
 export function atlasId(kind: string): string {
-  const id = kind === 't:granite' ? 'granite' : kind.split('@')[0]!;
+  // OWN WORLDS: the oak trunks and leaf roofs of a wild world wear the very faces of their blocks
+  const id = kind === 't:granite' || kind === 't:oak_log' || kind === 't:hedge_block' ? kind.slice(2) : kind.split('@')[0]!;
   return formOf(id)?.material ?? id;
 }
 

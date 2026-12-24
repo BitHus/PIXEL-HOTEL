@@ -9,7 +9,7 @@ import { U } from './kit.ts';
 import { prefersReducedMotion } from './core/drawer3d.ts';
 import { figureOf } from './people/figure3d.ts';
 import { bodyMesh, loadBody, onBody } from './people/body3d.ts';
-import { HELD_TIP, heldModel, isSword, ROD_JOINT, ROD_SEGS, STRIKE_TOOLS } from './people/held3d.ts';
+import { HELD_TIP, heldModel, isSword, ROD_JOINT, ROD_SEGS, STRIKE_TOOLS, type ToolShapes } from './people/held3d.ts';
 /** Scratch for Character.bendHeld. */
 const BEND_V = new THREE.Vector3();
 const BEND_AXIS = new THREE.Vector3();
@@ -68,6 +68,17 @@ export class Character {
     const replace = this.heldId === null || this.heldId === this.bagTool;
     this.bagTool = id;
     if (replace) this.hold(id);
+  }
+  /** Bouwlijst 67: which model draws the pickaxe, sword and rod (the best one owned, held3d.ts toolShapesOf). */
+  private shapes: ToolShapes = {};
+  setToolShapes(shapes: ToolShapes): void {
+    const id = this.heldId;
+    const redraw = id !== null && (shapes[id] ?? id) !== (this.shapes[id] ?? id);
+    this.shapes = shapes;
+    if (!redraw) return;
+    this.heldObj?.removeFromParent();
+    this.heldObj = null;
+    this.hold(id, this.heldBend);
   }
   private heldObj: THREE.Object3D | null = null;
   private now = 0;
@@ -254,9 +265,9 @@ export class Character {
   hold(id: HeldId | null, bendable = false): void {
     id ??= this.bagTool;
     const bend = bendable && id === 'rod';
-    if (id === this.heldId && bend === this.heldBend) return;
+    if (id === this.heldId && bend === this.heldBend && this.heldObj) return;
     if (this.heldObj) this.heldObj.removeFromParent();
-    this.heldObj = id ? heldModel(id, bend) : null;
+    this.heldObj = id ? heldModel(this.shapes[id] ?? id, bend) : null;
     this.heldId = id;
     this.heldBend = bend;
     if (this.heldObj) this.bone('handR').add(this.heldObj);

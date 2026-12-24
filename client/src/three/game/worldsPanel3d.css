@@ -1,0 +1,35 @@
+/* OWN WORLDS (game/worldsPanel3d.ts): Lantern Dark, every target at least 44 px. */
+#ui .own-worlds .panel-body { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+#ui .ow-art { flex: none; display: block; box-sizing: content-box; border: 2px solid #3e2731; border-radius: 6px; }
+#ui .ow-row, #ui .ow-card {
+  display: flex; align-items: center; gap: 10px; flex: none; box-sizing: border-box; width: 100%; padding: 6px 8px; text-align: left;
+  font-family: var(--font), sans-serif; color: var(--ui-text, #ead4aa); background: #181425; border: 1px solid var(--ui-line, #3a4466); border-radius: 10px;
+}
+#ui .ow-row.here { border-color: #63c74d; }
+#ui .ow-card { cursor: pointer; min-height: 76px; }
+#ui .ow-card:hover, #ui .ow-card:focus-visible { border-color: var(--ui-accent, #feae34); }
+#ui .ow-card:active { transform: translateY(1px); }
+#ui .ow-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+#ui .ow-name { font-size: 16px; line-height: 19px; overflow-wrap: anywhere; }
+#ui .ow-line { margin: 0; font-family: var(--font), sans-serif; font-size: 13px; line-height: 16px; color: #c0cbdc; }
+#ui .ow-line.wrong { color: var(--ui-accent, #feae34); }
+#ui .ow-acts { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+#ui .ow-acts .btn { min-height: 44px; min-width: 56px; padding: 0 10px; font-family: var(--font), sans-serif; font-size: 14px; }
+#ui .ow-acts .here-tag { margin: 0; text-align: center; }
+#ui .ow-look, #ui .ow-back { flex: none; min-height: 48px; font-family: var(--font), sans-serif; font-size: 16px; }
+#ui .ow-lock, #ui .ow-say { margin: 2px 4px; font-family: var(--font), sans-serif; font-size: 14px; line-height: 18px; color: #c0cbdc; }
+#ui .ow-returns { display: flex; flex-direction: column; gap: 6px; padding: 0 4px; }
+#ui .ow-return-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+#ui .ow-return { display: flex; align-items: center; gap: 4px; font-family: var(--font), sans-serif; font-size: 14px; color: var(--ui-text, #ead4aa); }
+#ui .ow-return img { width: 28px; height: 28px; object-fit: contain; }
+#ui .ow-name-box { display: flex; flex-direction: column; gap: 4px; padding: 0 4px; }
+#ui .ow-input {
+  min-height: 44px; box-sizing: border-box; width: 100%; padding: 0 10px; font-family: var(--font), sans-serif; font-size: 16px;
+  color: var(--ui-text, #ead4aa); background: #181425; border: 1px solid var(--ui-line, #3a4466); border-radius: 6px;
+}
+#ui .ow-input:focus { outline: none; border-color: var(--ui-accent, #feae34); }
+/* The Your land card on the map: Go there and Your worlds under each other. */
+#ui .travel-map .tm-acts { flex: none; display: flex; flex-direction: column; gap: 4px; }
+#ui .travel-map .tm-acts:not(:has(> :not([hidden]))) { display: none; }
+#ui .travel-map .tm-worlds { min-height: 44px; padding: 0 12px; font-family: var(--font), sans-serif; font-size: 14px; }
+#ui .travel-map .tm-worlds[hidden] { display: none; }

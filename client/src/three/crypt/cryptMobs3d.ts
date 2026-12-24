@@ -4,13 +4,15 @@
 // piles. Draws only: positions and states come from the run (shared/ rules).
 import * as THREE from 'three';
 import { CRYPT_EYES_PX, DUNGEON_BLOCK, ENEMY_MISS_RANGE, foeMoveKind, LEAP_AIR_MS, isNewMobKind, isRangedKind, popHeight, windupProgressOf, type DungeonRun, type Enemy, type Rank } from '@pixel-hotel/shared';
-import { disposeGeometry, disposeOwn } from '../core/disposeTree.ts';
+import { disposeOwn } from '../core/disposeTree.ts';
 import { FLY_IN_S, flyCurve, followK, magnetLift } from '../fx/gemLook.ts';
 import { GemField, type GemSpot } from '../fx/gems3d.ts';
 import { createMob, type Mob } from '../mobs/createMob.ts';
 import { BLOCKY_MOBS, livePose, mobKindOf, type DyingMob } from '../mobs/wire.ts';
+import { bossLookOf } from './bossLook.ts';
 import { canSee } from './cryptLayout.ts';
-import { buildDrop, buildEnemy, buildNameTag } from './cryptModels.ts';
+import { buildEnemy, buildNameTag } from './cryptModels.ts';
+import { dropModel } from '../fx/dropShapes.ts';
 import { buildFoeBar, notchStep, type FoeBar } from './foeBar3d.ts';
 import { foeAsleep } from './fightCam.ts';
 import { elderLabelText } from './cryptDepthText.ts';
@@ -142,10 +144,7 @@ export class CryptMobs3d {
   clear(): void {
     this.eyes.count = 0;
     for (const v of this.mobs.values()) this.group.remove(v.root);
-    for (const v of this.drops.values()) {
-      disposeGeometry(v.root);
-      this.group.remove(v.root);
-    }
+    for (const v of this.drops.values()) disposeOwn(v.root);
     this.gemField.clear();
     this.openRing.clear();
     for (const p of this.poofs) disposeOwn(p.mesh);
@@ -253,7 +252,9 @@ export class CryptMobs3d {
       let v = this.mobs.get(e.id);
       if (!v) {
         // C-C ELDER (shared elders.ts): the mob's elite look (outline + circling gold embers, mobs/createMob.ts) and a bigger body.
-        const mob = BLOCKY_MOBS ? createMob(mobKindOf(e, false), { seed: e.id, small: e.kind === 'ooze_bit', ...(e.elder ? { elite: true } : {}), ...(run.fight2 ? { hurtTone: 'white' as const, standout: true } : {}) }) : undefined;
+        // 24 Dec: the boss is the Bone King or The Last Pour, by the trip's seed (bossLook.ts).
+        const boss = e.kind === 'bone_king' && !e.mimic ? bossLookOf(run) : null;
+        const mob = BLOCKY_MOBS ? createMob(boss?.kind ?? mobKindOf(e, false), { seed: e.id, ...(boss ? { finish: boss.finish } : {}), small: e.kind === 'ooze_bit', ...(e.elder ? { elite: true } : {}), ...(run.fight2 ? { hurtTone: 'white' as const, standout: true } : {}) }) : undefined;
         const root = mob ? mob.root : buildEnemy(e.kind, e.mimic);
         const size = (e.elder ? ELDER_SCALE : 1) * (run.fight2 ? FIGHT2_SCALE : 1);
         root.scale.setScalar(size);
@@ -304,6 +305,7 @@ export class CryptMobs3d {
       const speed = dtS > 0 ? Math.hypot(dx * kk, dz * kk) / dtS : 0;
       // L7: an aiming bowman / a charging sentinel looks along its line (the body points where the arrow or beam will go).
       if (e.aim && e.windupMs > 0) v.root.rotation.y = Math.atan2(e.aim.dx, e.aim.dy);
+      else if (e.face) turnTo(v.root, Math.atan2(e.face.dx, e.face.dy), Math.min(1, dtS * 18)); // the lid points where the rule says it guards
       else if (e.move) turnTo(v.root, Math.atan2(e.move.dx, e.move.dy), Math.min(1, dtS * 18)); // C6: it looks where its blow will land
       else if (Math.hypot(dx, dz) > 0.004) turnTo(v.root, Math.atan2(dx, dz), Math.min(1, dtS * (e.kind === 'bone_king' ? 7 : 14)));
       else if (!asleep) v.root.rotation.y += Math.atan2(Math.sin(Math.atan2(avatar.x - v.x, avatar.z - v.z) - v.root.rotation.y), Math.cos(Math.atan2(avatar.x - v.x, avatar.z - v.z) - v.root.rotation.y)) * k * 0.5;
@@ -323,7 +325,7 @@ export class CryptMobs3d {
       v.root.visible = isLit && inSight;
       // D11: beyond the light, an awake enemy in sight shows two glinting eyes (darkEyes.ts) that look at the avatar.
       if (eyesShown < EYES_MAX && !asleep && eyesInDark(run, e, v.root.visible, inSight, { x: avatar.x * U, y: avatar.z * U })) this.eyePair(eyesShown++, v, e.id, t, avatar);
-      const ownRing = e.boss?.move === 'slam' || e.boss?.move === 'rain'; // boss3d.ts draws where those land
+      const ownRing = e.boss?.move === 'slam' || e.boss?.move === 'rain' || e.ringing === true; // boss3d.ts draws where those land; a bell hurts nobody
       v.tell.update(v.root.visible && !ownRing ? e.windupMs : 0, t, !v.root.visible || ownRing || ((e.staggerMs ?? 0) > 0 && e.kind !== 'bone_king'));
       const reel = Math.max(e.staggerMs ?? 0, e.boss?.staggerMs ?? 0);
       if (e.kind === 'bone_king') {
@@ -334,7 +336,7 @@ export class CryptMobs3d {
       if (v.mob) {
         // Blocky mob: the wind-up swell, hurt squash and flashes all come from its pose (mobs/createMob.ts).
         // MOB-19: a dazed Tomb Ram (run dazedMs) wobbles with the three circling stars over its head.
-        const pose = livePose(t, windupProgressOf(run, e), t - v.hitAt, speed, e.dazedMs ?? reel); // C1 FIGHT 2: reeling from a finisher = the dazed wobble
+        const pose = livePose(t, windupProgressOf(run, e), t - v.hitAt, speed, e.dazedMs ?? Math.max(reel, e.guardMs ?? 0)); // C1 FIGHT 2: reeling from a finisher = the dazed wobble; so is a warden while its lid is knocked aside
         // D2 M2 (shared cryptLife.ts): a sleeping bat hangs wrapped in its wings until it wakes; a headless skeleton shows no head.
         // C5: a pack that has not woken sleeps where it is: eyes shut, bones in a heap, slimes flat (mobs/createMob.ts).
         v.sleep += ((asleep ? 1 : 0) - v.sleep) * Math.min(1, dtS * SLEEP_RATE);
@@ -435,7 +437,7 @@ export class CryptMobs3d {
       here.add(d.id);
       let v = this.drops.get(d.id);
       if (!v) {
-        v = { root: buildDrop(d.item, d.rank), x: d.x / U, z: d.y / U, fly: -1, born: t, rank: d.rank };
+        v = { root: dropModel(d.item, d.rank), x: d.x / U, z: d.y / U, fly: -1, born: t, rank: d.rank };
         this.drops.set(d.id, v);
         this.group.add(v.root);
         this.onPop?.(v.x, v.z, d.rank);
@@ -445,20 +447,19 @@ export class CryptMobs3d {
       const bob = d.state === 'rest' ? Math.sin(t * 3 + d.id) * 0.04 : 0;
       const arc = d.state === 'magnet' ? magnetLift(distPx(d.x, d.y)) : 0;
       const pop = lootPop(t - v.born, v.rank, LOOT_FROM_H, reduced);
-      v.root.position.set(v.x, 0.14 + popHeight(d) / U + pop.lift + bob + arc, v.z);
+      v.root.position.set(v.x, popHeight(d) / U + pop.lift + bob + arc, v.z);
       v.root.scale.setScalar(pop.scale);
-      v.root.rotation.y = t * 2 + d.id;
+      v.root.getObjectByName('chunk')!.rotation.y = t * 2 + d.id;
     }
     for (const [id, v] of this.drops) {
       if (here.has(id)) continue;
       if (v.fly < 0) v.fly = 0;
       v.fly += dtS / FLY_IN_S;
       const c = flyCurve(v.fly);
-      v.root.position.set(v.x + (avatar.x - v.x) * c.p, 0.14 + (0.7 - 0.14) * c.p + c.lift, v.z + (avatar.z - v.z) * c.p);
+      v.root.position.set(v.x + (avatar.x - v.x) * c.p, 0.7 * c.p + c.lift, v.z + (avatar.z - v.z) * c.p);
       v.root.scale.setScalar(Math.max(0.01, c.scale));
       if (v.fly >= 1) {
-        disposeGeometry(v.root);
-        this.group.remove(v.root);
+        disposeOwn(v.root);
         this.drops.delete(id);
       }
     }

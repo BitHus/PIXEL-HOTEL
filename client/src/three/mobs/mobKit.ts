@@ -10,6 +10,10 @@ import { mobGlow, type MobGlow } from './mobGlow.ts';
 
 export type Layer = 'lit' | 'jelly' | 'glow' | 'hull';
 
+/** A palette colour, or a shade between two of them (24 Dec: 3D materials may use in-between shades). */
+export type Tone = PaletteName | THREE.Color;
+const toneColor = (t: Tone): THREE.Color => (t instanceof THREE.Color ? t : new THREE.Color(hex(t)));
+
 export interface PartOpts {
   /** Corner radius. */
   r?: number;
@@ -24,7 +28,9 @@ export interface PartOpts {
   /** Part of an eye: its middle height; asleep the part folds onto that line (mobGlow.ts). */
   lid?: number;
   /** The colour at the part's TOP (the part's own colour is at its foot): one soft ramp over its height. Only with kit.grade. */
-  to?: PaletteName;
+  to?: Tone;
+  /** A baked sheen of this colour where the part faces up and forward (brass, wax: no reflections needed). Only with kit.grade. */
+  sheen?: Tone;
 }
 
 /** How far the elite outline stands off a part (units). */
@@ -253,13 +259,13 @@ export class MobKit {
     return g;
   }
 
-  private put(joint: THREE.Group, geo: THREE.BufferGeometry, color: PaletteName, layer: Layer, at: readonly [number, number, number], rot?: readonly [number, number, number] | THREE.Quaternion, lid?: number, to?: PaletteName): void {
+  private put(joint: THREE.Group, geo: THREE.BufferGeometry, color: Tone, layer: Layer, at: readonly [number, number, number], rot?: readonly [number, number, number] | THREE.Quaternion, lid?: number, to?: Tone, sheen?: Tone): void {
     const flat = geo.index ? geo.toNonIndexed() : geo;
     if (flat !== geo) geo.dispose();
     for (const name of Object.keys(flat.attributes)) if (name !== 'position' && name !== 'normal') flat.deleteAttribute(name);
     const q = rot instanceof THREE.Quaternion ? rot : new THREE.Quaternion().setFromEuler(new THREE.Euler(...(rot ?? [0, 0, 0])));
     flat.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...at), q, new THREE.Vector3(1, 1, 1)));
-    const col = new THREE.Color(hex(color));
+    const col = toneColor(color);
     const n = (flat.attributes.position as THREE.BufferAttribute).count;
     const colors = new Float32Array(n * 3);
     if (this.grade && layer !== 'hull') {
@@ -268,12 +274,14 @@ export class MobKit {
       flat.computeBoundingBox();
       const { min, max } = flat.boundingBox!;
       const high = Math.max(1e-4, max.y - min.y);
-      const top = to ? new THREE.Color(hex(to)) : col;
+      const top = to ? toneColor(to) : col;
       const mix = new THREE.Color();
+      const glint = sheen ? toneColor(sheen) : null;
       for (let i = 0; i < n; i++) {
         const k = (p.getY(i) - min.y) / high;
         mix.copy(col).lerp(top, ease(k));
         if (layer !== 'glow') mix.multiplyScalar(0.8 + 0.2 * nr.getY(i) + 0.14 * k);
+        if (glint) mix.lerp(glint, 0.75 * Math.max(0, nr.getX(i) * -0.3 + nr.getY(i) * 0.7 + nr.getZ(i) * 0.65) ** 5);
         mix.toArray(colors, i * 3);
       }
     } else for (let i = 0; i < n; i++) col.toArray(colors, i * 3);
@@ -289,13 +297,13 @@ export class MobKit {
   }
 
   /** A rounded box centred at (x, y, z). */
-  box(j: THREE.Group, w: number, h: number, d: number, color: PaletteName, x = 0, y = 0, z = 0, o: PartOpts = {}): void {
+  box(j: THREE.Group, w: number, h: number, d: number, color: Tone, x = 0, y = 0, z = 0, o: PartOpts = {}): void {
     this.put(j, boxGeo(w, h, d, o, 0), color, o.layer ?? 'lit', [x, y, z], o.rot, o.lid, o.to);
     if (this.outlined(o, Math.max(w, h, d))) this.put(j, boxGeo(w, h, d, o, HULL), 'orange', 'hull', [x, y, z], o.rot);
   }
 
   /** A rounded bar from a to b, `t` thick. */
-  bar(j: THREE.Group, a: readonly [number, number, number], b: readonly [number, number, number], t: number, color: PaletteName, o: PartOpts = {}): void {
+  bar(j: THREE.Group, a: readonly [number, number, number], b: readonly [number, number, number], t: number, color: Tone, o: PartOpts = {}): void {
     const va = new THREE.Vector3(...a);
     const vb = new THREE.Vector3(...b);
     const mid = va.clone().add(vb).multiplyScalar(0.5);
@@ -308,7 +316,7 @@ export class MobKit {
   }
 
   /** A cone or spike: base centred at (x, y, z), pointing along +y before `rot`. */
-  spike(j: THREE.Group, r: number, h: number, color: PaletteName, x: number, y: number, z: number, o: PartOpts & { sides?: number } = {}): void {
+  spike(j: THREE.Group, r: number, h: number, color: Tone, x: number, y: number, z: number, o: PartOpts & { sides?: number } = {}): void {
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...(o.rot ?? [0, 0, 0])));
     const mid = new THREE.Vector3(0, h / 2, 0).applyQuaternion(q).add(new THREE.Vector3(x, y, z));
     const sides = o.sides ?? 5;
@@ -317,32 +325,45 @@ export class MobKit {
   }
 
   /** A rounded lump centred at (x, y, z) (lumpGeo: n = how square, seg = faces round and up). */
-  lump(j: THREE.Group, w: number, h: number, d: number, color: PaletteName, x: number, y: number, z: number, o: PartOpts & { n?: number; seg?: readonly [number, number]; cut?: number } = {}): void {
+  lump(j: THREE.Group, w: number, h: number, d: number, color: Tone, x: number, y: number, z: number, o: PartOpts & { n?: number; seg?: readonly [number, number]; cut?: number } = {}): void {
     const [ws, hs] = o.seg ?? [10, 7];
-    this.put(j, lumpGeo(w, h, d, o.n, ws, hs, o.cut), color, o.layer ?? 'lit', [x, y, z], o.rot, o.lid, o.to);
+    this.put(j, lumpGeo(w, h, d, o.n, ws, hs, o.cut), color, o.layer ?? 'lit', [x, y, z], o.rot, o.lid, o.to, o.sheen);
     if (this.outlined(o, Math.max(w, h, d))) this.put(j, lumpGeo(w + HULL * 2, h + HULL * 2, d + HULL * 2, o.n, 8, 5), 'orange', 'hull', [x, y, z], o.rot);
   }
 
   /** A tapering tube through points in the joint's space. */
-  tube(j: THREE.Group, points: readonly V3[], radii: readonly number[], color: PaletteName, o: PartOpts & { sides?: number } = {}): void {
-    this.put(j, tubeGeo(points, radii, o.sides ?? 6), color, o.layer ?? 'lit', [0, 0, 0], undefined, undefined, o.to);
+  tube(j: THREE.Group, points: readonly V3[], radii: readonly number[], color: Tone, o: PartOpts & { sides?: number } = {}): void {
+    this.put(j, tubeGeo(points, radii, o.sides ?? 6), color, o.layer ?? 'lit', [0, 0, 0], undefined, undefined, o.to, o.sheen);
     if (this.outlined(o, 1)) this.put(j, tubeGeo(points, radii.map((r) => r + HULL), 5), 'orange', 'hull', [0, 0, 0]);
   }
 
   /** A turned shape round y: [radius, height] points from the foot up. */
-  turn(j: THREE.Group, profile: readonly (readonly [number, number])[], color: PaletteName, x: number, y: number, z: number, o: PartOpts & { sides?: number } = {}): void {
-    this.put(j, turnGeo(profile, o.sides ?? 12), color, o.layer ?? 'lit', [x, y, z], o.rot, undefined, o.to);
+  turn(j: THREE.Group, profile: readonly (readonly [number, number])[], color: Tone, x: number, y: number, z: number, o: PartOpts & { sides?: number } = {}): void {
+    this.put(j, turnGeo(profile, o.sides ?? 12), color, o.layer ?? 'lit', [x, y, z], o.rot, undefined, o.to, o.sheen);
     if (this.outlined(o, 1)) this.put(j, turnGeo(profile.map(([r, h]) => [r + HULL, h] as const), 8), 'orange', 'hull', [x, y, z], o.rot);
   }
 
   /** A thin two-sided sheet (outline in x, y). */
-  sheet(j: THREE.Group, outline: readonly (readonly [number, number])[], color: PaletteName, x: number, y: number, z: number, o: PartOpts = {}): void {
+  sheet(j: THREE.Group, outline: readonly (readonly [number, number])[], color: Tone, x: number, y: number, z: number, o: PartOpts = {}): void {
     this.put(j, sheetGeo(outline), color, o.layer ?? 'lit', [x, y, z], o.rot, undefined, o.to);
   }
 
   /** A gem or pebble (8 triangles) centred at (x, y, z). */
-  gem(j: THREE.Group, r: number, color: PaletteName, x: number, y: number, z: number, o: PartOpts = {}): void {
+  gem(j: THREE.Group, r: number, color: Tone, x: number, y: number, z: number, o: PartOpts = {}): void {
     this.put(j, new THREE.OctahedronGeometry(r, 0), color, o.layer ?? 'lit', [x, y, z], o.rot);
+  }
+
+  /** Loose triangles with their own colours (positions and rgb, three corners each): flat faces, the same form shade as the other parts. */
+  raw(j: THREE.Group, pos: readonly number[], rgb: readonly number[]): void {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([...pos], 3));
+    geo.computeVertexNormals();
+    const nr = geo.attributes.normal as THREE.BufferAttribute;
+    const col = Float32Array.from(rgb);
+    if (this.grade) for (let i = 0; i < col.length; i++) col[i]! *= 0.88 + 0.18 * nr.getY(Math.floor(i / 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.setAttribute('aLid', new THREE.BufferAttribute(new Float32Array(nr.count * 2), 2));
+    this.pieces.push({ joint: j, layer: 'lit', geo });
   }
 
   /** A flat disc on the floor (soft shadows of fliers, holes). */

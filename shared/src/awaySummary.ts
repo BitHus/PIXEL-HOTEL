@@ -92,10 +92,10 @@ export function awaySummary(state: GameState, lastSeenMs: number, nowMs: number,
   const newDay = dayInfo(lastSeenMs, tzOffsetMin).key !== day;
   if (newDay && commissionsOpen(t.renown)) lines.push({ kind: 'commissions', go: 'commissions', count: COMMISSION_SLOTS, text: 'Fresh requests are pinned to the commission board.' });
   if (weekIndexOf(nowMs) !== weekIndexOf(lastSeenMs)) {
-    const now = activeCravings(t.renown, nowMs);
+    const now = activeCravings(t.renown, nowMs, state.player);
     if (now.length > 0) {
-      const c = cravings(weekIndexOf(nowMs));
-      lines.push({ kind: 'cravings', go: 'cravings', count: 0, text: `This week the town is craving ${nameOf(c.drink)} and ${nameOf(c.dish)}.` });
+      const c = cravings(weekIndexOf(nowMs), state.player);
+      lines.push({ kind: 'cravings', go: 'cravings', count: 0, text: `This week the town is craving ${nameOf(c.drink)} and ${c.taste ? `something ${c.taste}` : nameOf(c.dish)}.` });
     }
   }
   if (CLAW_ENABLED && newDay && t.claw && t.claw.freeDay !== '' && t.claw.freeDay < day && t.claw.freeUsed > 0) {

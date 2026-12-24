@@ -4,6 +4,7 @@
 import { ENEMY_CHASE_RANGE } from '../config.ts';
 import { findPath, lineOfSight } from '../nav.ts';
 import { packAsleep } from './fight2Packs.ts';
+import { isHarmless } from './moreMobs.ts';
 import { moodRuleOf } from './floorMood.ts';
 import { dungeonNavGrid } from './grid.ts';
 import { ropeUpBreak } from './mineStep.ts';
@@ -16,6 +17,7 @@ export function inDanger(r: DungeonRun): boolean {
   const range = ENEMY_CHASE_RANGE * (moodRuleOf(r)?.chaseRange ?? 1);
   const grid = dungeonNavGrid(r.map);
   return r.enemies.some((e) => {
+    if (isHarmless(e)) return false;
     if (e.windupMs > 0) return true;
     if (packAsleep(r, e) || (r.life && e.kind === 'bat' && !e.mimic && !e.awake && e.hp >= e.maxHp)) return false;
     return Math.hypot(e.x - p.x, e.y - p.y) <= range && (lineOfSight(grid, e, p) || findPath(grid, e, p) !== null);

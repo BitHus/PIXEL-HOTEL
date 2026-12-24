@@ -171,7 +171,8 @@
         "plank_stairs",
         "oak_stairs",
         "floor:wood_planks",
-        "wall:plaster"
+        "wall:plaster",
+        "world_lock"
       ],
       "dress": {
         "awning": "lean",

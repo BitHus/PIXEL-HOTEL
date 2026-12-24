@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import {
   ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, FINISHER_REACH, PLAYER_ATTACK_REACH, SWEEP_REACH_PX, steerCellChange,
-  dungeonNavGrid, stopPoint, firstSurprisePending, getSurpriseSource, runChestLine, runChestOdds, type RunSurprise, floorLandmark, landmarkNear, landmarkWhisper, runesSealed, ownedWeapon, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
+  dungeonNavGrid, stopPoint, firstSurprisePending, getSurpriseSource, runChestLine, runChestOdds, type RunSurprise, floorLandmark, landmarkNear, landmarkWhisper, runesSealed, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
 } from '@pixel-hotel/shared';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { ActionAim, actionLabel } from './actionAim.ts';
@@ -32,6 +32,7 @@ import type { Stage } from '../core/stage.ts';
 import { hex } from '../kit.ts';
 import { RIM_COOL, RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
 import { floatAbove } from '../people/blocky/heights.ts';
+import { toolShapesOf } from '../people/held3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { createCryptHud3d } from './cryptHud3d.ts';
 import { askCryptRun } from './dailyCryptCard.ts';
@@ -41,10 +42,11 @@ import { CryptMotes3d } from './cryptMotes3d.ts';
 import { createFightButtons3d } from './fightButtons3d.ts';
 import { createSlashFx3d, FOE_BANDS } from './slashFx3d.ts';
 import { nearestOnScreen } from './cryptLayout.ts';
-import { buildDrop } from './cryptModels.ts';
+import { buildCoin } from './cryptModels.ts';
 import { CryptMap3d } from './cryptMap3d.ts';
 import { CryptMobs3d } from './cryptMobs3d.ts';
 import { CryptFx3d } from './cryptFx3d.ts';
+import { bossLookOf } from './bossLook.ts';
 import { bossBar } from './cryptBeats.ts';
 import { TIER_WORD } from '../../ui/surpriseCardText.ts';
 import type { OpenRequest } from '../fx/surpriseOpen3d.ts';
@@ -411,11 +413,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     hud.trip(null);
     void api.getPlayer().catch(() => null).then((p) => {
       if (!active || !p) return;
-      // C2: the blade in the colour of the weapon you carry.
-      const weapon = r.fight2 ? ownedWeapon(p.gear)?.id : undefined;
-      if (weapon === 'copper_sword') me.c.hold('fight_sword_copper');
-      else if (weapon === 'iron_sword') me.c.hold('fight_sword_iron');
-      else if (weapon === 'mithril_sword') me.c.hold('fight_sword_mithril');
+      if (r.fight2) me.c.hold(toolShapesOf(p.gear).sword!); // C2: the weapon you carry, in its own shape
       entryPlayer = { wardrobe: p.wardrobe, seen: p.seen };
       trip = tripCard(p, 'crypt');
       if (run) trip.hudUpdate(cryptTripBag(run), hud.trip);
@@ -537,6 +535,32 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         case 'enemy_miss':
           hud.float('miss', 'miss', avatarAt(1.9));
           break;
+        // Bouwlijst 68: the lid took it (a dry tok, sparks, no number); how to answer is said once a visit.
+        case 'blocked': {
+          playSlash(me.c, 1);
+          audio3d.fight('swing', 1);
+          audio3d.fight('block');
+          haptic('hit');
+          hud.float('blocked', 'miss', enemyPoint(e.enemyId));
+          aim.hit(e.enemyId, r.timeMs);
+          const foe = r.enemies.find((x) => x.id === e.enemyId);
+          const at = mobs.where(e.enemyId);
+          if (foe) me.c.face(Math.atan2(foe.x - disp.x, foe.y - disp.y));
+          if (at) fx.sparks(at, disp.x / U - at.x, disp.y / U - at.z, 6, prefersReducedMotion());
+          if (!lidSaid) say('Its lid stops blows from the front. Roll past it, or keep hitting until the third blow.');
+          lidSaid = true;
+          break;
+        }
+        case 'windup':
+          if (!r.enemies.find((x) => x.id === e.enemyId)?.ringing) break;
+          hud.float('the bell!', 'hurt', enemyPoint(e.enemyId));
+          audio3d.fight('open');
+          break;
+        case 'bell':
+          audio3d.fight('bell');
+          if (e.called > 0 && !bellSaid) say('The bell woke another room. They are coming!');
+          bellSaid ||= e.called > 0;
+          break;
         case 'dodge':
           rollAt = clockS;
           me.c.face(Math.atan2(e.dx, e.dy));
@@ -622,7 +646,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         case 'kill': {
           // CRYPT 10 DEC: the body bursts into shards in its own colours, flung along the blow.
           const body = mobs.where(e.enemyId);
-          if (body) fx.kill(e.kind, body, hitDir.x, hitDir.z, prefersReducedMotion());
+          // The Last Pour breaks into oak and brew, not into bones.
+          if (body && e.kind === 'bone_king' && bossLookOf(r).kind === 'last_pour') fx.kill(['#733e39', '#feae34'], body, hitDir.x, hitDir.z, prefersReducedMotion(), { splinters: true, count: 18, dust: '#b86f50' });
+          else if (body) fx.kill(e.kind, body, hitDir.x, hitDir.z, prefersReducedMotion());
           // D2 M2: a slime splits into two little blobs that hop apart and melt (look only); a loose skull goes with its skeleton.
           if (body && (e.kind === 'slime' || e.kind === 'twin_ooze')) {
             life.slimeSplit(body, prefersReducedMotion());
@@ -646,9 +672,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           const c = map.chestAt(e.chestId);
           if (c) {
             burst(c, 8);
-            // CRYPT 10 DEC: a gold light pillar rises out of it (a banded chest: silver and taller).
+            // CRYPT 10 DEC: a gold light pillar rises out of it (the gold chest: brighter and taller).
             const banded = r.chests.find((x) => x.id === e.chestId)?.kind === 'golden';
-            fx.pillar(c, banded ? '#c0cbdc' : '#feae34', banded ? 1.5 : 1);
+            fx.pillar(c, banded ? '#fee761' : '#feae34', banded ? 1.6 : 1);
           }
           break;
         }
@@ -702,7 +728,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           say('Bag full: that one stays on the ground.');
           break;
         case 'boss_banked':
-          say('The Bone King falls! Your bag is safe.');
+          say(`${bossLookOf(r).name} falls! Your bag is safe.`);
           break;
         case 'gem_pickup': {
           // EC14: a gem stack fires one event per piece: one clink per GEM_SFX_GAP_MS.
@@ -784,14 +810,14 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         // D17 CRYPT 3: his armour clatters off (a stagger: hit him now), his phase moves are named, a trap fires.
         case 'boss_phase':
           bossFx.drop(mobs.modelOf(e.enemyId), e.pieces, prefersReducedMotion());
-          hud.float(e.phase === 2 ? 'armour cracks!' : 'armour falls!', 'xp', enemyPoint(e.enemyId));
-          hud.bossHint(e.phase === 2 ? 'Watch for the slam!' : 'Bones will rain: leave the circles!');
+          hud.float(e.phase === 2 ? bossLookOf(r).crack : bossLookOf(r).fallen, 'xp', enemyPoint(e.enemyId));
+          hud.bossHint(e.phase === 2 ? 'Watch for the slam!' : bossLookOf(r).rainHint);
           h.sfx?.('break', 0.2);
           haptic('break');
           shake = Math.max(shake, 0.2);
           break;
         case 'boss_move':
-          if (e.move !== 'melee') hud.float(e.move === 'slam' ? 'slam!' : 'bones!', 'hurt', enemyPoint(e.enemyId));
+          if (e.move !== 'melee') hud.float(e.move === 'slam' ? 'slam!' : bossLookOf(r).rain, 'hurt', enemyPoint(e.enemyId));
           break;
         case 'boss_land':
           if (e.move !== 'melee') shake = Math.max(shake, e.move === 'slam' ? 0.16 : 0.08);
@@ -815,6 +841,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     }
   }
 
+  let lidSaid = false;
+  let bellSaid = false;
+
   /** D2 M2: the enemy is a slime kind (it squeaks). */
   function isSlimy(r: DungeonRun, id: number): boolean {
     const k = r.enemies.find((x) => x.id === id)?.kind;
@@ -824,7 +853,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   /** The loot pop: coins jump out of an opened chest. */
   function burst(at: THREE.Vector3, n: number): void {
     for (let i = 0; i < n; i++) {
-      const mesh = buildDrop('gold', 'common');
+      const mesh = buildCoin();
       mesh.position.set(at.x, 0.5, at.z);
       const a = (i / n) * Math.PI * 2;
       coins.push({ mesh, v: new THREE.Vector3(Math.cos(a) * 1.1, 3 + (i % 3) * 0.6, Math.sin(a) * 1.1), age: 0 });

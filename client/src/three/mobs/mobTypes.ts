@@ -2,10 +2,10 @@
 // The caller owns every value in MobPose (from the run state); update(pose) is a pure function of it (same pose = same picture).
 import type * as THREE from 'three';
 
-/** The 10 crypt mobs of B3 plus the Bone King, and the L7 Laser Sentinel (a ruin eye). */
+/** The 10 crypt mobs of B3 plus the Bone King, the L7 Laser Sentinel (a ruin eye) and The Last Pour (24 Dec: a second look of the boss). */
 export const CRYPT_MOBS = [
   'bog_slime', 'twin_ooze', 'rattlebones', 'ash_bowman', 'tomb_ram', 'wickling',
-  'lid_warden', 'gloom_bat', 'bell_keeper', 'mimic', 'bone_king', 'laser_sentinel',
+  'lid_warden', 'gloom_bat', 'bell_keeper', 'mimic', 'bone_king', 'laser_sentinel', 'last_pour',
 ] as const;
 /** The 5 mine critters of B4. */
 export const MINE_MOBS = ['cave_slime', 'cave_bat', 'pebble_mite', 'rock_worm', 'glint_beetle'] as const;
@@ -16,10 +16,16 @@ export const MOB_NAMES: Record<MobKind, string> = {
   bog_slime: 'Bog Slime', twin_ooze: 'Twin Ooze', rattlebones: 'Rattlebones', ash_bowman: 'Ash Bowman',
   tomb_ram: 'Tomb Ram', wickling: 'Wickling', lid_warden: 'Lid Warden', gloom_bat: 'Gloom Bat',
   bell_keeper: 'Bell Keeper', mimic: 'Mimic', bone_king: 'Bone King', cave_slime: 'Cave Slime',
-  cave_bat: 'Cave Bat', pebble_mite: 'Pebble Mite', rock_worm: 'Rock Worm', glint_beetle: 'Glint Beetle', laser_sentinel: 'Laser Sentinel',
+  cave_bat: 'Cave Bat', pebble_mite: 'Pebble Mite', rock_worm: 'Rock Worm', glint_beetle: 'Glint Beetle', laser_sentinel: 'Laser Sentinel', last_pour: 'The Last Pour',
 };
 
+/** The wood and iron of The Last Pour. */
+export const BOSS_FINISHES = ['oak', 'claret', 'patina', 'reserve'] as const;
+export type BossFinish = (typeof BOSS_FINISHES)[number];
+
 export interface MobOpts {
+  /** The Last Pour only: its colours (missing = oak). */
+  finish?: BossFinish;
   /** "Ember-touched": orange glow outline and rising embers. */
   elite?: boolean;
   /** Twin Ooze only: one of the two small ones it splits into. */

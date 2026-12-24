@@ -13,6 +13,8 @@ import { createGainPopups } from '../ui/gainPopups.ts';
 import { moneyFly } from './fx/moneyFly3d.ts';
 import { type OpenRequest, setupSurprise3d } from './fx/surpriseOpen3d.ts';
 import { foeNear } from './fx/surpriseOpen.ts';
+import { setupRecipes3d } from './tavern/recipes3d.ts';
+import { ingredientHint } from './tavern/kitchenText.ts';
 import { createSurpriseCard } from '../ui/surpriseCard.ts';
 import { anyItemIconUrl } from '../ui/itemCard.ts';
 import { itemName } from '../ui/itemLinks.ts';
@@ -54,6 +56,7 @@ import { prefixedStorage } from './core/storage3d.ts';
 import { plateTrialOn, plateTrialState, sandboxStorage, trialEnv } from './core/plateTrial.ts';
 import { setupBlockPlay3d } from './game/blockPlay3d.ts';
 import { startStepTimings } from './game/stepTimings3d.ts';
+import { toolShapesOf } from './people/held3d.ts';
 import { setupBag3d } from './game/bag3d.ts';
 import { setGuideHand, setGuideMoveMode } from './game/guideCard3d.ts';
 import type { Inventory3d } from './game/inventory3d.ts';
@@ -286,7 +289,7 @@ async function start(): Promise<void> {
       gold = p.wallet.gems;
       hud.setGold(gold);
     },
-    onPlayer: (p) => { rackPanel.onPlayer(p); progress?.onPlayer(p, inventory.inventory.furniture); companion?.onPlayer(p); },
+    onPlayer: (p) => { me.c.setToolShapes(toolShapesOf(p.gear)); rackPanel.onPlayer(p); progress?.onPlayer(p, inventory.inventory.furniture); companion?.onPlayer(p); },
     roomRedrawn: lightRoom,
     companion: { out: () => companion?.out() ?? null, toggle: async (id) => companion?.toggle(id) },
   });
@@ -353,7 +356,7 @@ async function start(): Promise<void> {
   const earlySurprises: OpenRequest[] = [];
   const runs = setupRuns3d({
     surprise: (r) => (showSurprise ? showSurprise(r) : void earlySurprises.push(r)),
-    api, ui, stage, me, toast, popups, view, rig, places, blocks,
+    api, ui, stage, me, toast, popups, view, rig, places, panels, blocks,
     refresh: () => inventory.refresh(),
     visitKitchen: crop => void tavern.visitKitchen(crop),
     pinHarvest: async id => {
@@ -589,6 +592,17 @@ async function start(): Promise<void> {
   closeSurpriseCard = surprise.closeCard;
   earlySurprises.forEach(surprise.open);
 
+  // LEARNING RECIPES (tavern/recipes3d.ts): the recipe book and its one card at a calm moment; nothing while the switch is off.
+  const recipes = setupRecipes3d({
+    api, ui, panels, toast, tavern: () => tavern.store.view, make: tavern.makeRecipe,
+    where: (id) => ingredientHint(id, tavern.store.player.materials, stageOpen('land')),
+    inTavern: () => !roomAway() && (view.room.id === tavern.store.view.roomId || view.room.kind === 'cellar'),
+    inRun: () => mine.active || crypt.active,
+    busy: () => roomAway() !== realm.active || tavern.pour.waiting || panels.open !== null || hud.menu.isOpen || inventory.drawer.isOpen || build.busy || paint.active || chat.isOpen || lake.fishing || me.c.walking
+      || ui.querySelector('.confirm-shade, .stage3d:not([hidden]), .letter-card:not([hidden]), .deed3d:not([hidden])') !== null,
+    sound: () => audio3d.sfx('perfect'),
+  });
+
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).
   if (new URLSearchParams(pageSearch()).has('e2e')) Object.assign(window, { __ph3d: { toast, surprise, particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, doorPush: runs.push, cat, usables, interactive, showcase, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer, bigCatch, companion } });
 
@@ -616,7 +630,7 @@ async function start(): Promise<void> {
     controls: modes.controls,
     viewFocus: () => lake.focus(),
     fishShot: () => lake.shot() ?? tavern.closeShot(),
-    ticks: [bagLift, (now) => first.serving(now, mugFor()), (now) => first.orders(now, tavern.store.view.guests.filter((g) => g.phase === 'order' && g.order !== null), !roomAway() && !tavern.pour.closeUp && !me.c.walking && !rig.freeLooking && !build.busy && panels.open === null), (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
+    ticks: [bagLift, recipes.tick, (now) => first.serving(now, mugFor()), (now) => first.orders(now, tavern.store.view.guests.filter((g) => g.phase === 'order' && g.order !== null), !roomAway() && !tavern.pour.closeUp && !me.c.walking && !rig.freeLooking && !build.busy && panels.open === null), (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
   });
   // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).
   // CR2 (cold reader 8 Dec): a player who never served a guest stays in the tavern (renown 0); the square is a later guide step.

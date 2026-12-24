@@ -3,6 +3,7 @@
 // shared/src/supplyHint.ts; this file only asks the API every POLL_MS and shows the line. Quiet while a panel, the menu, a run, the
 // first-steps guide card or a New card is on screen. A tap, or its reading time running out (OP-2), hides that same line until the missing
 // thing changes or you walk into the tavern again. No save, no money.
+import { recipeViewer } from '../../api/recipeViewer.ts';
 import './supplyHint3d.css';
 import { CROP_TYPES, readingMs, supplyGoal, supplyHint, type GameAPI, type Plant, type Player, type SupplyHint } from '@pixel-hotel/shared';
 import { squareEnabled } from '../square/squareFlag.ts';
@@ -36,7 +37,7 @@ export function plantingLine(base: SupplyHint, bag: Player['materials'], plants:
   if (!base.item || (base.kind !== 'grow' && base.kind !== 'plant')) return base;
   const plan = afterHarvest(bag, plants);
   if (plan[base.item] === bag[base.item]) return base;
-  const next = supplyGoal(plan, true);
+  const next = supplyGoal(plan, true, recipeViewer());
   if (!next) return null;
   const crop = CROP_TYPES.find(c => c.id === next.crop);
   if (!crop) return base;
@@ -103,13 +104,13 @@ export function setupSupplyHint3d(h: SupplyHint3dHooks): SupplyHint3d {
     try {
       const [p, tv] = await Promise.all([h.api.getPlayer(), h.api.getTavern()]);
       if (here !== visit) return;
-      const base = supplyHint({ materials: p.materials, tavern: tv, landOpen: stageOpen('land') });
+      const base = supplyHint({ materials: p.materials, tavern: tv, landOpen: stageOpen('land'), who: p });
       if (base?.kind === 'grow' || base?.kind === 'plant') {
         if (!here.plants) {
           here.plants = [];
           const { land } = await h.api.getFarm();
           if (here !== visit) return;
-          if (land?.growing || land?.ripe) here.plants = Object.values((await h.api.getRealm()).realm.plants);
+          if (land?.growing || land?.ripe) here.plants = Object.values((await h.api.getRealm(0)).realm.plants);
         }
         if (here !== visit) return;
         hint = plantingLine(base, p.materials, here.plants);

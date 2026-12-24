@@ -1,3 +1,5 @@
+24 Dec tools from the sheet. fx/toolGeo.ts = few-triangle shapes with a baked shade (vertex 'color'), fx/toolTiers3d.ts = the parts of all handheld tools, for icon and hand alike. Icons use the 32 palette colours; held3d.ts WORLD maps them to the in-between shades in the world. All tool parts share one painted material that shows 10% of its own colour in the dark (blades 32%). The dolls' clothing (hand_lantern, wooden_ladle, broom) wears a light copy of at most 140 triangles, its icon the full model (slots.ts HAND_ICON); the square's people hold light copies (TOWN_TOOLS), or squareTris.test.ts goes over its cap.
+24 Dec tool tiers and five monsters. fx/toolTiers3d.ts holds ONE part list per sword, pickaxe and rod tier, for the bag icon and the hand. The hand keeps holding 'pickaxe', 'sword' or 'rod' for every rule and pose; Character.setToolShapes(toolShapesOf(gear)) only changes the model. New crypt and mine monsters live in shared/src/dungeon/moreMobs.ts (numbers and kill switches: config/moreMobs.ts); they take the place of planned foes, so floors never get fuller.
 23 Dec shelf, week and dims. A stall's goods are .shelf-good buttons on a .stall-shelf grid (square/stallPanel3d): every ware and sentence once, what a thing does stays on the buying card. A sheet's dim closes through ui/dom.ts onShadeTap (on the click): closing on pointerdown lets a finger's click fall through onto the button below. A new weekly thing gets a line in shared/src/thisWeek.ts and shows on the wall calendar by itself. Children of a scrolling flex panel need flex: none once they have overflow hidden. Look: e2e/tools/shelf-week-23dec.mjs.
 23 Dec first minute. The camera yaw lives in memory only (core/cameraPrefs.ts): a page load always opens at the first view, room changes keep the player's turn. Announce a season through core/seasonOnce.ts (once per device, one message). While a learning order card can be served it gives the only order (guideFocus.ts orderLeads): the guide card is just the face, the frog holds his talk. Pouring uses the rig's setShot (tavern/pourShot.ts), never zoomed out further than before. The first glass closes itself in the green on the client (shared firstGlassMs); the API still grades the held time.
 23 Dec Midwinter park and feast. outdoors/parkWinter3d.ts snowCover() lays snow on a finished group, instanced meshes too; run it after the merge and before cutForCatch, and copy a snowy material with cloneWithSnow (clone() drops the shader). The park's snow leans blue because the town sun is warm. Feast candles (tavern/feastCandles.ts) are a look: never pay for them; a table that carries a vase has no centrepiece.
@@ -40,6 +42,25 @@
 - No emblem, mark or motif on any piece (owner 24 Dec): planks, wear, iron and rivets only.
 - The bar stays inside its cell on every side (top to z +-0.5, flush x ends): rows and corners meet without a gap or overlap. barFront.test.ts guards the width.
 - The start tavern stands at 89,778 of 90,000 triangles in tavernBudget.test.ts: new detail there must be paid for elsewhere.
+
+## OWN WORLDS, SCREENS 24 DEC (coder, branch claude/worldsC-23dec): package C
+- `getRealm()` is the land the player stands on (maybe a wild world). Anything about the HOME land (crops, guide, trophies) asks `getRealm(0)`; a quick sync check is `inOtherWorld()` (game/worldsLinks.ts).
+- Island checks: `islandGen(gen)` (2 or 4), not `gen === 2`, unless it is really about the home island (gate, road, welcome).
+- To a land from anywhere: `places.goLand(...)` + `realm.goTo(id, ms)`; `realm.active` = on some land, `realm.world` = which one (0 home, null none).
+- The arrival view (realm3d `lookWide` / `fitWide`) fits the landmark and the wonder's `BOUNDS`: a bigger wonder needs only its BOUNDS changed.
+- A new block picture needs its id in core/familyIcons.ts, else the 3D page silently shows the code placeholder.
+
+## SOUTH BEACH AS A REAL PLACE 24 DEC (coder, branch claude/beach1-24dec; no SAVE change, GameAPI + beachVisit / beachFish)
+- A data room of 96 x 44 (SOUTH_BEACH_ROOM_ID). Layout and loot: shared/data/southBeach.json. Rules: shared/src/southBeach.ts (walkable cells, heights, tide, finds). Scene: client/src/three/beach/. The old panel beach is gone.
+- Heights: feetY (beachLand.ts) is where feet and things stand, groundY is the drawn ground (the sea floor under the pier). Put a thing on feetY.
+- Place3d has two optional fields: `lift` (the camera follows the feet up stairs and dunes) and `focus()` (a point the standing view looks at for a moment).
+- Behind the tower, wreck or a roof the avatar shows through in its own colours (Place3d `shade`, core/avatarXray3d.ts). No hole is cut on the beach (owner reads that as a fault).
+- Memory is markers 'beach:*' in Player.seen. Trial word on local hosts: ?tide=low / ?tide=high.
+
+## RECIPE SCREENS 24 DEC (ui, branch claude/recipes2-24dec): package R2 of vault 03 Ontwerp 'Recepten vrijspelen' (switch RECIPES_ENABLED off; look with ?recipes=1)
+- Who knows a recipe: pass the player to knowsRecipe. Client code without a player at hand uses api/recipeViewer.ts recipeViewer(); undefined means 'everything known' and is for rules and tests only.
+- ui/recipeBookModel.ts is the pure list (an open slot is ONE page with a value range); recipeBook.ts and recipeCards.ts draw it; three/tavern/recipes3d.ts wires it and picks the moment (recipeMoment: 3 minutes apart, hands off the screen, nothing else open).
+- A row that scrolls sideways inside a .panel-body needs flex-shrink 0: the body is a flex column and squashes it once the list is long.
 
 ## OWN WORLDS WITH A LOCK BLOCK 23 DEC (coder, branch claude/worldsA-23dec): package A of vault 03 Ontwerp 'Eigen werelden en wereldslot', SAVE 73
 - GameState.realm is ALWAYS the home land; other worlds live in GameState.worlds. In LocalGameAPI `h.state` is the true state and `h.land` is what a realm call reads: use h.land in every api file that works on "the land the player stands on", h.state for things about home (survey, Midwinter lanterns). Both go in through commit / commitSoon / adopt, which fold (realm/worldState.ts); never assign h.state from a realm rule.

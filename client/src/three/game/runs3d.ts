@@ -18,6 +18,9 @@ import { setupCrypt3d } from '../crypt/crypt3d.ts';
 import { reducedMotion, U } from '../kit.ts';
 import { setupMine3d } from '../mine/mine3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
+import type { Panels } from '../../ui/panels.ts';
+import { setOtherWorld, worldsLinks } from './worldsLinks.ts';
+import { setupWorldsPanel } from './worldsPanel3d.ts';
 import { setupRealm3d } from '../realm/realm3d.ts';
 import { createWayDownSlot } from '../realm/wayDown3d.ts';
 import { mineLockText } from './lockText.ts';
@@ -36,6 +39,8 @@ export interface Runs3dHooks {
   view: RoomView3d;
   rig: CameraRig;
   places: Places3d;
+  /** OWN WORLDS: the panel registry (the Your worlds panel is made here, next to the land it leads to). */
+  panels: Panels;
   blocks: BlockPlay3d;
   /** The bag, wallet and HUD follow (inventory3d refresh). */
   refresh(): Promise<void>;
@@ -129,14 +134,18 @@ export function setupRuns3d(h: Runs3dHooks) {
     block: (kind, info) => audio3d.block(kind, info),
     sfx: (name) => audio3d.sfx(name),
     selected: () => h.blocks.selected,
-    entered: () => {
+    entered: (world) => {
+      setOtherWorld(world.id !== 0);
       audio3d.setPlace('farm', doorFade());
-      places.beat.arrive(placeTitle('realm'));
+      places.beat.arrive(world.title ?? placeTitle('realm')); // OWN WORLDS: another world says its own name
+      worldsLinks()?.look();
       h.showOpenSign(false);
       h.releaseStick();
       void h.refresh();
     },
     left: async () => {
+      setOtherWorld(false);
+      worldsLinks()?.look();
       audio3d.setPlace(view.room.kind, doorFade());
       h.showOpenSign(view.room.kind === 'shop');
       const tool = realm.e2e.tool;
@@ -156,16 +165,26 @@ export function setupRuns3d(h: Runs3dHooks) {
         if (crop && !realm.active && h.view.room.kind === 'shop' && h.steerOk()) h.visitKitchen(crop);
       });
     },
+    worldLocked: (id) => worldsLinks()?.nameNew(id),
+    openWorlds: () => worldsLinks()?.open(),
     wayDown: createWayDownSlot({ api, ui, toast, mine, crypt, leaveRealm: () => realm.leave() }),
     ...(h.lake ? { lake: h.lake } : {}),
   });
   // P1 + P3: the Worlds card goes in under the dusk cover, held until the land's chunk meshes and shaders are built (realm.ready, capped:
   // never hangs), so the land never pops in out of a navy void.
-  const goRealm = (): Promise<unknown> => places.beat.through(async () => {
-    await realm.ready(PLACE_READY_MAX_MS);
-    return realm.askEnter();
+  // OWN WORLDS: the same way in for every land (0 = home); from one land to another the first is left under the same cover.
+  const goRealm = (world = 0): Promise<unknown> => places.beat.through(() => realm.goTo(world, PLACE_READY_MAX_MS));
+  places.registerRun('realm', { status: 'Build, grow crops and divert water', locked: () => null, go: () => void goRealm(), here: () => realm.active, pinHere: () => realm.world === 0, leave: () => realm.leave() });
+  setupWorldsPanel({
+    api, ui, panels: h.panels, toast,
+    go: (first) =>
+      places.goLand(() =>
+        places.beat.through(async () => {
+          const id = await first();
+          return id === null ? false : realm.goTo(id, PLACE_READY_MAX_MS);
+        }),
+      ),
   });
-  places.registerRun('realm', { status: 'Build, grow crops and divert water', locked: () => null, go: () => void goRealm(), here: () => realm.active, leave: () => realm.leave() });
   // WG3 SEAMLESS DOOR (core/doorPush3d.ts): the tavern's land door pushes through instead of fading to black.
   const push = createDoorPush(stage.renderer, reducedMotion);
   if (h.oneWorld) places.setPush(push);

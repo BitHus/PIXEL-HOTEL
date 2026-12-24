@@ -1,0 +1,45 @@
+// Bouwlijst 67: every tier has its own outline, icon and hand model, and the best tool you own is the one you carry.
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { heldModel, TOWN_TOOLS, toolShapesOf } from '../people/held3d.ts';
+import type { HeldId } from '../people/look3d.ts';
+import { bakeList } from './iconBakeList.ts';
+
+const TIERS: readonly (readonly HeldId[])[] = [
+  ['fight_sword', 'fight_sword_copper', 'fight_sword_iron', 'fight_sword_mithril'],
+  ['pickaxe', 'pickaxe_copper', 'pickaxe_iron', 'pickaxe_steel'],
+  ['rod', 'rod_copper', 'rod_mithril'],
+];
+
+describe('tool tiers', () => {
+  it('gives every tier its own size and keeps it cheap', () => {
+    for (const set of TIERS) {
+      const sizes = set.map((id) => {
+        const m = heldModel(id);
+        let tris = 0;
+        m.traverse((o) => { if (o instanceof THREE.Mesh) tris += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; });
+        expect(tris, id).toBeLessThanOrEqual(500);
+        return new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3()).toArray().map((n) => n.toFixed(2)).join('x');
+      });
+      expect(new Set(sizes).size).toBe(set.length);
+    }
+  });
+  it('TOOLS 24 DEC: the hanging and kitchen tools stay in budget, their town copies are a third', () => {
+    const count = (id: HeldId): number => {
+      let n = 0;
+      heldModel(id).traverse((o) => { if (o instanceof THREE.Mesh) n += o.geometry.attributes.position.count / 3; });
+      return n;
+    };
+    for (const id of ['axe', 'shovel', 'can', 'bucket', 'bucket_full', 'broom', 'ladle', 'lantern'] as const) expect(count(id), id).toBeLessThanOrEqual(500);
+    for (const [full, lite] of Object.entries(TOWN_TOOLS) as [HeldId, HeldId][]) expect(count(lite), lite).toBeLessThan(count(full) * 0.45);
+  });
+  it('bakes every tier from its own shape', () => {
+    const ids = ['starter_sword', 'copper_sword', 'iron_sword', 'mithril_sword', 'starter_pickaxe', 'copper_pickaxe', 'iron_pickaxe', 'steel_pickaxe', 'starter_rod', 'copper_reel_rod', 'mithril_rod'];
+    const shapes = bakeList({}).filter((i) => ids.some((id) => i.out.endsWith(`icons/${id}.png`))).map((i) => i.shape);
+    expect(new Set(shapes).size).toBe(ids.length);
+  });
+  it('carries the best one owned', () => {
+    expect(toolShapesOf([])).toEqual({ pickaxe: 'pickaxe', sword: 'fight_sword', rod: 'rod' });
+    expect(toolShapesOf(['copper_pickaxe', 'steel_pickaxe', 'iron_sword', 'mithril_rod'])).toEqual({ pickaxe: 'pickaxe_steel', sword: 'fight_sword_iron', rod: 'rod_mithril' });
+  });
+});

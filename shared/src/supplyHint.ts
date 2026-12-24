@@ -2,6 +2,7 @@
 // come from). Pure: when NOTHING can be served and nothing is brewing or cooking, ONE plain line (at most 8 words) names the real missing
 // thing and where it comes from: "Out of turnips: grow more on your land". Reads guideStock.ts (mugs, canBrew, canCook) plus the stash and
 // the running batches. Null = something can be served (or is on its way): no line.
+import { knowsRecipe, type RecipeKnower } from './recipeKnown.ts';
 import { DRINK_TYPES, FOOD_TYPES, CROP_TYPES, isFoodId } from './materials.ts';
 import { guideStock } from './guideStock.ts';
 import type { TavernState } from './tavern.ts';
@@ -12,6 +13,8 @@ export interface SupplyInput {
   tavern: Pick<TavernState, 'taps' | 'tray' | 'stash' | 'brews' | 'cooks'>;
   /** The land is open for this save (staging 'land'): crops grow there. False = the line sends the player to the seed stall. */
   landOpen: boolean;
+  /** Whose recipes count (absent = every recipe). */
+  who?: RecipeKnower;
 }
 
 export type SupplyHintKind = 'brew' | 'cook' | 'plant' | 'grow' | 'buy';
@@ -37,9 +40,9 @@ const CROP_IDS: ReadonlySet<string> = new Set(CROP_TYPES.filter((c) => c.seedPri
 
 /** The plain COMMON recipes made only of buyable crops (fresh drinks without an event, then dishes), in data order: root ale and roasted
  * turnip first, so a newcomer hears about the crops they already know. */
-function cropRecipes(): Partial<Record<MaterialId, number>>[] {
-  const drinks = DRINK_TYPES.filter((d) => d.event === undefined && d.baseId === undefined && d.rank === 'common').map((d) => d.inputs as Partial<Record<MaterialId, number>>);
-  const dishes = FOOD_TYPES.filter((f) => f.rank === 'common').map((f) => f.inputs);
+function cropRecipes(who?: RecipeKnower): Partial<Record<MaterialId, number>>[] {
+  const drinks = DRINK_TYPES.filter((d) => d.event === undefined && d.baseId === undefined && d.rank === 'common' && knowsRecipe(who, d.id)).map((d) => d.inputs as Partial<Record<MaterialId, number>>);
+  const dishes = FOOD_TYPES.filter((f) => f.rank === 'common' && knowsRecipe(who, f.id)).map((f) => f.inputs);
   return [...drinks, ...dishes].filter((inputs) => {
     const ids = Object.keys(inputs);
     return ids.length > 0 && ids.every((id) => CROP_IDS.has(id));
@@ -47,9 +50,9 @@ function cropRecipes(): Partial<Record<MaterialId, number>>[] {
 }
 
 /** The crop that blocks the nearest recipe: the recipe with the smallest shortfall (first in data order on a tie), its most-short input. */
-export function missingCrop(materials: Partial<Record<MaterialId, number>>): MaterialId | null {
+export function missingCrop(materials: Partial<Record<MaterialId, number>>, who?: RecipeKnower): MaterialId | null {
   let best: { short: number; crop: MaterialId } | null = null;
-  for (const inputs of cropRecipes()) {
+  for (const inputs of cropRecipes(who)) {
     let short = 0;
     let worst: { id: MaterialId; n: number } | null = null;
     for (const [id, need] of Object.entries(inputs) as [MaterialId, number][]) {
@@ -74,10 +77,10 @@ export interface SupplyGoal {
 
 /** T14-2: the plain crop drink with the smallest shortfall (data order on a tie: root ale first) and its most-short crop, with where to get
  *  it. Only points at what exists (the Seed Barrow's seeds, the player's own land): no goods, no price. */
-export function supplyGoal(materials: Partial<Record<MaterialId, number>>, landOpen: boolean): SupplyGoal | null {
+export function supplyGoal(materials: Partial<Record<MaterialId, number>>, landOpen: boolean, who?: RecipeKnower): SupplyGoal | null {
   let best: { short: number; gaps: MaterialId[]; drink: (typeof DRINK_TYPES)[number] } | null = null;
   for (const d of DRINK_TYPES) {
-    if (d.event !== undefined || d.baseId !== undefined || d.rank !== 'common') continue;
+    if (d.event !== undefined || d.baseId !== undefined || d.rank !== 'common' || !knowsRecipe(who, d.id)) continue;
     const inputs = Object.entries(d.inputs) as [MaterialId, number][];
     if (inputs.length === 0 || !inputs.every(([id]) => CROP_IDS.has(id))) continue;
     let short = 0;
@@ -109,13 +112,13 @@ export function supplyGoal(materials: Partial<Record<MaterialId, number>>, landO
 export function supplyHint(i: SupplyInput): SupplyHint | null {
   const t = i.tavern;
   if (t.brews.length > 0 || t.cooks.length > 0) return null; // on its way
-  const stock = guideStock({ gems: 0, materials: i.materials, bagFurniture: [], tavern: t });
+  const stock = guideStock({ gems: 0, materials: i.materials, bagFurniture: [], tavern: t, ...(i.who ? { who: i.who } : {}) });
   if (stock.mugs > 0) return null;
   if (t.stash.some((s) => s.plates > 0)) return null;
   if (Object.entries(i.materials).some(([id, n]) => (n ?? 0) > 0 && isFoodId(id))) return null;
   if (stock.canBrew) return { kind: 'brew', item: null, line: 'Nothing to pour: brew ale at the barrel' };
   if (stock.canCook) return { kind: 'cook', item: null, line: 'Nothing to serve: cook at the stove' };
-  const crop = missingCrop(i.materials);
+  const crop = missingCrop(i.materials, i.who);
   if (crop === null) return null;
   const type = CROP_TYPES.find((c) => c.id === crop)!;
   const out = `Out of ${cropPlural(type.name)}`;

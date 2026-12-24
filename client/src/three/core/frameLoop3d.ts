@@ -1,5 +1,4 @@
 import { roomApart } from '@pixel-hotel/shared';
-import { beachFrame } from '../square/beachBridge.ts';
 // THE ONE FRAME LOOP (3D, split out of main.ts, NOTES MAIN SPLIT; code health 8: every per-frame job runs here, the guides through a
 // tick hook instead of their own requestAnimationFrame loops and setIntervals). In the mine or the crypt their own scene and camera
 // draw; in the realm its own; else the room. Per-frame scratch objects only (no new vectors per frame). No rules here.
@@ -30,7 +29,7 @@ import type { CameraRig } from './cameraRig.ts';
 import type { FishShot } from '../game/fishShot.ts';
 import type { FirstView3d } from './firstView3d.ts';
 import type { InputRouter3d } from './inputRouter3d.ts';
-import { FOLLOW_DEADZONE } from './isoCamera.ts';
+import { FOLLOW_DEADZONE, ISO_PITCH } from './isoCamera.ts';
 import { runStickOn } from './moveMode.ts';
 import { townAvatar } from '../square/townFade3d.ts';
 import { frameFailed, frameOk, markStarted } from './crashGuard3d.ts';
@@ -147,16 +146,20 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     if (me.c.walking) first.walked = true;
     // The follow slack shrinks on a narrow (portrait) screen, as in the runs: a stick walk sideways never leaves the avatar at the edge.
     const follow = me.c.walking && first.followOn(now);
+    // Up on a dune or a tower the view follows the feet: the ground point that lies behind them as the camera looks.
+    const up = places.current.lift ? me.c.root.position.y / Math.tan(ISO_PITCH) : 0;
+    const back = up > 0 ? rig.ground() : null;
+    const [feetX, feetZ] = [me.c.root.position.x - (back ? back.x * up : 0), me.c.root.position.z - (back ? back.z * up : 0)];
     if (follow) {
-      avatarAt.x = me.c.root.position.x;
-      avatarAt.z = me.c.root.position.z;
+      avatarAt.x = feetX;
+      avatarAt.z = feetZ;
     }
     // FREE LOOK (core/freeLook.ts): the rig always knows where the avatar stands, so a look around eases back onto it.
-    homeAt.at.x = me.c.root.position.x;
-    homeAt.at.z = me.c.root.position.z;
+    homeAt.at.x = feetX;
+    homeAt.at.z = feetZ;
     homeAt.hold = build.busy;
     // FISHING 10 Dec: standing with a line out, the view eases to frame the angler AND the bobber (no slack: it centres on the pair).
-    const focus = follow ? null : (h.viewFocus?.() ?? null);
+    const focus = follow ? null : (h.viewFocus?.() ?? places.current.focus?.() ?? null);
     rig.setShot(follow ? null : (h.fishShot?.() ?? null));
     rig.update(dt, follow ? avatarAt : focus, focus ? 0 : FOLLOW_DEADZONE * Math.min(1, innerWidth / innerHeight), homeAt);
     runTicks(now); // after the camera step; a guide peek nudge lands before the marks below project
@@ -186,9 +189,8 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     // Only behind the service partition. Stop before the counter so legs stay hidden behind the bar.
     const partition = me.carryingBatch && g.z > 0 ? roomApart(view.room) : null;
     const behind = partition !== null && me.pos.y < partition.shift;
-    xray.update(me.c.root, (townAvatar() !== null || behind) && me.c.root.visible);
+    xray.update(me.c.root, (townAvatar() !== null || behind || places.current.shade === true) && me.c.root.visible, false, places.current.shade ? 'through' : false);
     view.world.cull?.(rig.camera); // SQ3: the square's tight box cull (after every camera move of this frame)
-    if (beachFrame && panels.open === 'beach') beachFrame(stage.renderer, dt, t, rig, stage.night);
-    else stage.renderer.render(stage.scene, rig.camera);
+    stage.renderer.render(stage.scene, rig.camera);
   }
 }

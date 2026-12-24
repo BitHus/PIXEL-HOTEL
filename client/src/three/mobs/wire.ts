@@ -18,6 +18,7 @@ export function mobKindOf(e: Pick<Enemy, 'kind' | 'mimic'>, mine: boolean): MobK
     case 'laser_sentinel': return 'laser_sentinel';
     case 'wickling': return 'wickling';
     case 'tomb_ram': return 'tomb_ram';
+    case 'lid_warden': case 'bell_keeper': case 'pebble_mite': case 'rock_worm': case 'glint_beetle': return e.kind;
     default: return 'rattlebones';
   }
 }

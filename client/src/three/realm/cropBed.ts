@@ -5,7 +5,7 @@ import {
 
 /** Pick the next single target. Never skip a wall, different crop or change in level to reach a farther cell. */
 export function nextBedCell(realm: RealmState, grid: RealmGrid, body: RealmBody, centre: RealmCell, seed: SeedId, bonus: number, shovel: ToolKit['shovel'] = 'hand',
-  flowsAt?: (x: number, y: number, z: number) => boolean): RealmCell | null {
+  flowsAt?: (x: number, y: number, z: number) => boolean, otherCrops = 0): RealmCell | null {
   const plant = realm.plants[realmKey(centre)];
   if (!plant || plant.with || plant.seed !== seed || !isFoodSeed(seed)) return null;
   const feet = feetCell(body);
@@ -15,7 +15,7 @@ export function nextBedCell(realm: RealmState, grid: RealmGrid, body: RealmBody,
   // Runoff is air in the saved grid. Keep the stream open while extending the row.
   const free = (c: RealmCell) =>
     !flowsAt?.(c.x, c.y + 1, c.z) &&
-    realmPlantProblem(realm, grid, c, seed, body, bonus) === null &&
+    realmPlantProblem(realm, grid, c, seed, body, bonus, otherCrops) === null &&
     !realmTreeAt(realm, grid, c, plant.plantedAt) &&
     !realmTreeTrunkAt(realm, grid, { ...c, y: c.y + 1 }, plant.plantedAt);
 

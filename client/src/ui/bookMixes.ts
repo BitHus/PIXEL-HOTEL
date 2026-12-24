@@ -1,4 +1,5 @@
-import { bookEntries, DRINK_TYPES, isSeedId, pairKey, recipeFor, seedGrows, type SeedId, type SpliceRecipe } from '@pixel-hotel/shared';
+import { recipeViewer } from '../api/recipeViewer.ts';
+import { bookEntries, DRINK_TYPES, isSeedId, pairKey, recipeFor, seedGrows, type SeedId, type SpliceRecipe, knowsRecipe } from '@pixel-hotel/shared';
 
 // Reconstruct only pairs in the player's journal. Owning a result does not reveal a pair.
 export function knownMixes(keys: readonly string[]): SpliceRecipe[] {
@@ -41,7 +42,7 @@ export function relatedMixes(seed: SeedId, recipes: readonly SpliceRecipe[]) {
     parents: recipes.filter(r => r.result === seed),
     next: recipes.filter(r => r.a === seed || r.b === seed),
     drinks: harvest.kind === 'material'
-      ? DRINK_TYPES.filter(d => !d.event && (d.inputs[harvest.id] ?? 0) > 0)
+      ? DRINK_TYPES.filter(d => !d.event && knowsRecipe(recipeViewer(), d.id) && (d.inputs[harvest.id] ?? 0) > 0)
       : [],
   };
 }

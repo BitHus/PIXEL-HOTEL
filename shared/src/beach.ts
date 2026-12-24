@@ -5,6 +5,7 @@ import { applyChange } from './ledger.ts';
 import { canReceive } from './trade.ts';
 import { rngInt, seededRng } from './rng.ts';
 import { addSeen } from './seen.ts';
+import { southBeachAction } from './southBeach.ts';
 import type { MaterialId, SeenMap, ThingId } from './types.ts';
 
 export const BEACH_TIDE_MS = 20 * 60_000;
@@ -37,6 +38,9 @@ const STOPS = ['shore', 'lighthouse', 'nella', 'done'] as const;
 export function stormBottleProgress(seen: SeenMap): typeof STOPS[number] {
   return STOPS[seen[STORM]?.count ?? 0] ?? 'done';
 }
+
+/** The lighthouse lamp burns from the moment you lit it (the storm bottle's second step), for good. */
+export const beachLampLit = (seen: SeenMap): boolean => stormBottleProgress(seen) === 'nella' || stormBottleProgress(seen) === 'done';
 
 export const BEACH_WEEKLY_OFFERS: readonly { result: string; cost: Partial<Record<MaterialId, number>> }[] = [
   { result: 'rope_stool', cost: { driftwood: 2, cork_float: 2 } },
@@ -111,7 +115,7 @@ export function beachAction(state: GameState, action: string, now: number): Game
     return applyChange(state, { reason: 'craft', materials, note: action }, now);
   }
   const offer = BEACH_OFFERS.find(o => action === `beach:swap:${o.result}`);
-  if (!offer) return null;
+  if (!offer) return southBeachAction(state, action, now, beachLampLit(state.player.seen));
   const storm = offer.result === 'beacon_bottle';
   if (storm && stormBottleProgress(state.player.seen) !== 'nella') return null;
   // A worn cap is still in the wardrobe. A repeated tap must never pay for a spare.

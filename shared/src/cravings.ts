@@ -5,9 +5,10 @@
 // a craved sale pays CRAVING_BONUS of the price more (rounded, at least 1, outside the house-bonus cap) and with CRAVING_WANT_CHANCE a guest wants
 // a craved thing first (the rng is only used when one is on the menu). Pure.
 
-import { CRAVING_BONUS, CRAVING_FROM_RANK, CRAVING_WANT_CHANCE, CRAVING_WEEKS_SHOWN } from './config.ts';
+import { CRAVING_BONUS, CRAVING_FROM_RANK, CRAVING_TASTE_EVERY, CRAVING_TASTES, CRAVING_WANT_CHANCE, CRAVING_WEEKS_SHOWN } from './config.ts';
 import { menuFamily } from './houseBonus.ts';
-import { CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES } from './materials.ts';
+import { CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, isDrinkId } from './materials.ts';
+import { isNewRecipe, knowsRecipe, RECIPE_PAGES, recipesOn, recipeTastes, type RecipeKnower, type Taste } from './recipeKnown.ts';
 import { renownRankOf } from './renown.ts';
 import type { MenuOffer } from './tavern.ts';
 import type { Rng } from './types.ts';
@@ -30,9 +31,10 @@ export function weekStartMs(week: number): number {
 const PLAIN_CROPS = new Set(CROP_TYPES.filter((c) => !c.spliceOnly).map((c) => c.id as string));
 const fromPlainCrops = (inputs: Partial<Record<string, number>>): boolean => Object.keys(inputs).every((id) => PLAIN_CROPS.has(id));
 
-/** The craving pools: plain base drinks (no aged tier) and fixed dishes made only from plain (non-splice) crops, in data order. */
-export const CRAVING_DRINKS: readonly string[] = DRINK_TYPES.filter((d) => d.tier === undefined && fromPlainCrops(d.inputs)).map((d) => d.id);
-export const CRAVING_DISHES: readonly string[] = FIXED_FOOD_TYPES.filter((f) => fromPlainCrops(f.inputs)).map((f) => f.id);
+/** The craving pools: plain base drinks (no aged tier) and fixed dishes made only from plain (non-splice) crops, in data order.
+ *  The recipes of SAVE 74 stay out: the rotation of every old week stays what it was (a taste week can ask for them). */
+export const CRAVING_DRINKS: readonly string[] = DRINK_TYPES.filter((d) => d.tier === undefined && !isNewRecipe(d.id) && fromPlainCrops(d.inputs)).map((d) => d.id);
+export const CRAVING_DISHES: readonly string[] = FIXED_FOOD_TYPES.filter((f) => !isNewRecipe(f.id) && fromPlainCrops(f.inputs)).map((f) => f.id);
 
 function hash(s: string): number {
   let h = 2166136261;
@@ -60,10 +62,13 @@ function cycleNoRepeat(pool: readonly string[], salt: string, cycle: number): st
   return order;
 }
 
-function pick(pool: readonly string[], salt: string, week: number): string {
+/** The week's thing, or the next one in the cycle this player can make (a start recipe is in each pool, so there always is one). */
+function pick(pool: readonly string[], salt: string, week: number, ok: (id: string) => boolean): string {
   const n = pool.length;
   const cycle = Math.floor(week / n);
-  return cycleNoRepeat(pool, salt, cycle)[week - cycle * n]!;
+  const order = cycleNoRepeat(pool, salt, cycle);
+  const from = week - cycle * n;
+  return [...order.slice(from), ...order.slice(0, from)].find(ok) ?? order[from]!;
 }
 
 export interface WeekCravings {
@@ -72,17 +77,29 @@ export interface WeekCravings {
   startMs: number;
   drink: string;
   dish: string;
+  /** LEARNING RECIPES: a taste week, guests crave every dish with this taste (`dish` is one of them this player can make). */
+  taste?: Taste;
 }
 
-/** The craved drink and dish of a week index. Pure: the same week always gives the same pair. */
-export function cravings(week: number): WeekCravings {
-  return { week, startMs: weekStartMs(week), drink: pick(CRAVING_DRINKS, 'drink', week), dish: pick(CRAVING_DISHES, 'dish', week) };
+/** The dish recipes a player can make with a taste. */
+const tasty = (taste: Taste, who?: RecipeKnower): string[] => RECIPE_PAGES.filter((p) => !isDrinkId(p.id) && recipeTastes(p.id).includes(taste) && knowsRecipe(who, p.id)).map((p) => p.id);
+
+/** The craved drink and dish of a week index: only things this player can make. Pure: the same week and the same recipes give the same pair. */
+export function cravings(week: number, who?: RecipeKnower): WeekCravings {
+  const ok = (id: string): boolean => knowsRecipe(who, id);
+  const plain = { week, startMs: weekStartMs(week), drink: pick(CRAVING_DRINKS, 'drink', week, ok), dish: pick(CRAVING_DISHES, 'dish', week, ok) };
+  if (!recipesOn() || week % CRAVING_TASTE_EVERY !== 0) return plain;
+  const taste = CRAVING_TASTES[Math.floor(week / CRAVING_TASTE_EVERY) % CRAVING_TASTES.length]!;
+  // A fixed dish, so its name can stand on the board.
+  const ids = tasty(taste, who);
+  const dish = FIXED_FOOD_TYPES.find((f) => ids.includes(f.id));
+  return dish ? { ...plain, dish: dish.id, taste } : plain;
 }
 
 /** The chalkboard: this week and the next ones (CRAVING_WEEKS_SHOWN in all). */
-export function cravingBoard(atMs: number, weeks = CRAVING_WEEKS_SHOWN): WeekCravings[] {
+export function cravingBoard(atMs: number, weeks = CRAVING_WEEKS_SHOWN, who?: RecipeKnower): WeekCravings[] {
   const now = weekIndexOf(atMs);
-  return Array.from({ length: weeks }, (_, i) => cravings(now + i));
+  return Array.from({ length: weeks }, (_, i) => cravings(now + i, who));
 }
 
 /** True when the tavern's renown has opened cravings. */
@@ -91,10 +108,10 @@ export function cravingsOpen(renown: number | undefined): boolean {
 }
 
 /** The craved ids that count NOW for a tavern (empty before rank CRAVING_FROM_RANK). */
-export function activeCravings(renown: number | undefined, atMs: number): string[] {
+export function activeCravings(renown: number | undefined, atMs: number, who?: RecipeKnower): string[] {
   if (!cravingsOpen(renown)) return [];
-  const c = cravings(weekIndexOf(atMs));
-  return [c.drink, c.dish];
+  const c = cravings(weekIndexOf(atMs), who);
+  return c.taste ? [c.drink, ...tasty(c.taste, who)] : [c.drink, c.dish];
 }
 
 /** True when an id (a ripened drink counts as its plain drink) is one of the craved ids. */

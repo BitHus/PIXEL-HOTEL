@@ -5,8 +5,7 @@ import {
   BEACH_FINDS, BEACH_OFFERS, BEACH_PIER_KIT, BEACH_WEEKLY_OFFERS, BEACH_TIDE_MS, REALM_POUR_REACH, BLOCK_TYPES, CATCH_TYPES, CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, FORGE, GEAR_PIECES, LOOT_TABLES, MINE_BLOCKS, MINE_CRITTER_DROP_CHANCE, MINE_CRITTER_FINDS, PACK_TYPES,
   CLOTHING, CLOTHING_SETS, PICK_UPGRADES, RECIPES, ROD_UPGRADES, SPECIAL_RECIPES, SPLICE_SEEDS, TAILOR_GOODS, axeEffect, blockPrice, catalogPrice, catalogTypes, getClothing, getFurnitureType,
   getGear, getMaterialType, isMaterialId, isRoofBlock, packOdds, pairKey, pickaxeEffect, rankOf, shovelEffect,
-  type ClothingSlot, type GearPiece, type Rank, type WateringCanType,
-} from '@pixel-hotel/shared';
+  type ClothingSlot, type GearPiece, type Rank, type WateringCanType, knowsRecipe } from '@pixel-hotel/shared';
 import { moneyText } from './moneyWord.ts';
 import { starterTool } from './starterTools.ts';
 
@@ -15,6 +14,8 @@ export interface LinkLine {
   discovery?: string;
   catalogFurniture?: boolean;
   catalogBlock?: boolean;
+  /** A stove or barrel recipe: while recipes are learned the card shows what the player knows instead. */
+  kitchen?: boolean;
   /** An item id to show with icon and name; absent = plain text only. */
   id?: string;
   /** The text: the item's name when `id` is set, else the whole line. */
@@ -66,7 +67,7 @@ const item = (id: string, note?: string): LinkLine => ({ id, text: itemName(id),
 const inputsNote = (inputs: Partial<Record<string, number>>): string =>
   Object.entries(inputs).map(([k, n]) => `${n} ${itemName(k)}`).join(', ');
 const prettyTable = (id: string): string => {
-  const names: Record<string, string> = { wooden_chest: 'Wooden chests', golden_chest: 'Banded chests', boss: 'The Bone King', bone_king: 'The Bone King' };
+  const names: Record<string, string> = { wooden_chest: 'Wooden chests', golden_chest: 'Gold chests', boss: 'The Bone King', bone_king: 'The Bone King' };
   return names[id] ?? `${itemName(id)} drops`.replace(/^./, (c) => c.toUpperCase());
 };
 
@@ -85,9 +86,9 @@ function push(map: Map<string, LinkLine[]>, id: string, line: LinkLine): void {
 /** Builds the whole reverse index from the shared data. Exported for tests; use itemLinks() in the UI (cached). */
 export function buildItemLinks(): Index {
   const ix: Index = { madeFrom: new Map(), usedIn: new Map(), foundIn: new Map() };
-  const make = (out: string, how: string, inputs: Partial<Record<string, number>>): void => {
-    push(ix.madeFrom, out, { text: inputsNote(inputs), note: how });
-    for (const [k, n] of Object.entries(inputs)) push(ix.usedIn, k, { ...item(out), note: `${how}${n && n > 1 ? `, needs ${n}` : ''}` });
+  const make = (out: string, how: string, inputs: Partial<Record<string, number>>, extra: Pick<LinkLine, 'kitchen'> = {}): void => {
+    push(ix.madeFrom, out, { text: inputsNote(inputs), note: how, ...extra });
+    for (const [k, n] of Object.entries(inputs)) push(ix.usedIn, k, { ...item(out), note: `${how}${n && n > 1 ? `, needs ${n}` : ''}`, ...extra });
   };
 
   for (const id of BEACH_FINDS) push(ix.foundIn, id, { text: 'South Beach', note: 'Every ' + BEACH_TIDE_MS / 60_000 + ' min' });
@@ -107,8 +108,8 @@ export function buildItemLinks(): Index {
   // Workshop: furniture, floors and walls.
   for (const r of RECIPES) make(r.makes, r.station === 'carpentry' ? 'Carpentry' : 'Workshop', r.inputs);
   // Tavern: the stove cooks dishes, the barrel brews drinks.
-  for (const f of FIXED_FOOD_TYPES) make(f.id, 'Stove', f.inputs);
-  for (const d of DRINK_TYPES) make(d.id, 'Brewing barrel', d.inputs);
+  for (const f of FIXED_FOOD_TYPES) if (knowsRecipe(undefined, f.id)) make(f.id, 'Stove', f.inputs, { kitchen: true });
+  for (const d of DRINK_TYPES) if (knowsRecipe(undefined, d.id)) make(d.id, 'Brewing barrel', d.inputs, { kitchen: true });
   // Forge: ore to bars, bars to gear.
   for (const s of FORGE.smelting) make(s.bar, 'Forge', { [s.ore]: FORGE.orePerBar });
   for (const p of GEAR_PIECES) {

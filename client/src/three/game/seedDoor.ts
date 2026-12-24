@@ -1,3 +1,4 @@
+import { recipeViewer } from '../../api/recipeViewer.ts';
 import { onMainDoor, supplyGoal, type Player, type Point, type Room, type TavernView } from '@pixel-hotel/shared';
 import { matMiddle } from './doorIntent.ts';
 
@@ -7,6 +8,6 @@ export function seedDoor(room: Room, pos: Point, view: Pick<TavernView,'roomId'|
   materials: Player['materials'], title: string) {
   if (room.kind !== 'shop' || view.roomId !== room.id || onMainDoor(room, pos)
     || view.tray.length || view.serveQueue.length || view.toTap) return;
-  const need = supplyGoal(materials, true);
+  const need = supplyGoal(materials, true, recipeViewer());
   if (need?.go === 'square' && need.title === title) return matMiddle(room);
 }

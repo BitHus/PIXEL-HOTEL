@@ -198,7 +198,7 @@ export const tavernApi = {
   async getTavern(h: LocalGameAPI): Promise<TavernView> {
     const t = h.state.tavern;
     const room = h.roomById(t.roomId);
-    return structuredClone({ roomId: t.roomId, workRooms: tavernWorkRoomIds(h.state), ...(h.state.player.cellarRoomId !== undefined ? { cellarRoomId: h.state.player.cellarRoomId } : {}), guests: t.guests, mess: t.mess, serveQueue: t.serveQueue, toTap: tavernApi.toTap(h), tray: t.tray, trayMax: trayMaxFor(h.state), brews: t.brews, cooks: t.cooks, taps: t.taps, stash: t.stash, lastLoaded: t.lastLoaded ?? {}, lowStock: lowStockMarks(h.state), casks: t.casks, caskCaps: Object.fromEntries(h.state.items.filter((i) => getFurnitureType(i.typeId).casks === true).map((i) => [i.uid, rackTierCap(h.state, i.uid)])), appeal: room ? tavernAppeal(room, h.state.items, attachedRooms(h.state), undefined, gardenAppeal(h.state.realm)) : 0, garden: pondCharmOf(h.state.realm), at: h.now(), introSeen: t.introSeen, open: tavernOpen(t), arrival: { inMs: t.nextGuestInMs, nextId: t.nextGuestId }, night: nightActive(t) ? { leftMs: t.night!.leftMs, lastRound: lastRound(t) } : null, nightCard: nightCard(t), nightRestMs: nightRestLeft(t, h.now()), renown: renownView(t, rampGuestLimit({ seen: h.state.player.seen, renown: t.renown ?? 0, level: h.state.player.level, bonuses: bonusesOf(h.state.player) }) - rankGuestAdds(t.renown ?? 0)), craved: activeCravings(t.renown, h.now()), house: houseView(t), crumbs: liveCrumbs(t.tidy, h.now()), signature: signatureView(h.state) });
+    return structuredClone({ roomId: t.roomId, workRooms: tavernWorkRoomIds(h.state), ...(h.state.player.cellarRoomId !== undefined ? { cellarRoomId: h.state.player.cellarRoomId } : {}), guests: t.guests, mess: t.mess, serveQueue: t.serveQueue, toTap: tavernApi.toTap(h), tray: t.tray, trayMax: trayMaxFor(h.state), brews: t.brews, cooks: t.cooks, taps: t.taps, stash: t.stash, lastLoaded: t.lastLoaded ?? {}, lowStock: lowStockMarks(h.state), casks: t.casks, caskCaps: Object.fromEntries(h.state.items.filter((i) => getFurnitureType(i.typeId).casks === true).map((i) => [i.uid, rackTierCap(h.state, i.uid)])), appeal: room ? tavernAppeal(room, h.state.items, attachedRooms(h.state), undefined, gardenAppeal(h.state.realm)) : 0, garden: pondCharmOf(h.state.realm), at: h.now(), introSeen: t.introSeen, open: tavernOpen(t), arrival: { inMs: t.nextGuestInMs, nextId: t.nextGuestId }, night: nightActive(t) ? { leftMs: t.night!.leftMs, lastRound: lastRound(t) } : null, nightCard: nightCard(t), nightRestMs: nightRestLeft(t, h.now()), renown: renownView(t, rampGuestLimit({ seen: h.state.player.seen, renown: t.renown ?? 0, level: h.state.player.level, bonuses: bonusesOf(h.state.player) }) - rankGuestAdds(t.renown ?? 0)), craved: activeCravings(t.renown, h.now(), h.state.player), house: houseView(t), crumbs: liveCrumbs(t.tidy, h.now()), signature: signatureView(h.state) });
   },
 
   /** CR5: the avatar walks to the taps for a queued DRINK (the errand to the bar; nextServe pours the first open queued order). */
@@ -439,12 +439,12 @@ export const tavernApi = {
 
   /** K1 slice 6: the cravings chalkboard (cravings.ts, weeks from Monday 00:00 UTC). */
   async getCravings(h: LocalGameAPI): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }> {
-    return { open: cravingsOpen(h.state.tavern.renown), fromRank: CRAVING_FROM_RANK, weeks: cravingBoard(h.now()) };
+    return { open: cravingsOpen(h.state.tavern.renown), fromRank: CRAVING_FROM_RANK, weeks: cravingBoard(h.now(), undefined, h.state.player) };
   },
 
   /** D-TR7 + EE6: the calendar wall and last week's round-up (tavernCalendar.ts, read only). */
   async getTavernCalendar(h: LocalGameAPI): Promise<{ weeks: CalendarWeek[]; roundUp: WeeklyRoundUp; things: WeekThing[] }> {
-    return structuredClone({ weeks: calendarWall(h.now()), roundUp: weeklyRoundUp(h.state, h.now()), things: thisWeek(h.state, h.now()) });
+    return structuredClone({ weeks: calendarWall(h.now(), undefined, undefined, h.state.player), roundUp: weeklyRoundUp(h.state, h.now()), things: thisWeek(h.state, h.now()) });
   },
 
   /** WELCOME BACK CARD: what happened since lastSeenMs (awaySummary.ts, read only). */

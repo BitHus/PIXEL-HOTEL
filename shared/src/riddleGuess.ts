@@ -42,7 +42,7 @@ export function guessRiddle(state: GameState, guestId: number, item: string, at:
     const seen = hit ? noteUsualRight(state.player.seen, riddle.usual, at) : state.player.seen;
     return { state: { ...state, player: { ...state.player, seen }, tavern: { ...state.tavern, guests } }, hit, tip: 0 };
   }
-  const base = makeOrder(offer, menuOffers(state, others), riddle.seat, activeCravings(state.tavern.renown, at));
+  const base = makeOrder(offer, menuOffers(state, others), riddle.seat, activeCravings(state.tavern.renown, at, state.player));
   const { hit, tipExtra } = answerRiddle(riddle, offer.id, offer.price);
   const renown = (base.renown ?? 0) + (hit ? RIDDLE_RENOWN : 0);
   const order: GuestOrder = {

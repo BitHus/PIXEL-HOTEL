@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { BEACH_TIDE_MS, beachTide, createNewPlayer, saveKey, seededRng, stormBottleProgress, toSaveText, weeklyBeachOffer, weekStartMs } from '@pixel-hotel/shared';
+import { BEACH_TIDE_MS, beachTide, createNewPlayer, giveBasicTools, saveKey, seededRng, stormBottleProgress, toSaveText, weeklyBeachOffer, weekStartMs } from '@pixel-hotel/shared';
 import { registerBeachGate } from './beachGate.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
@@ -71,4 +71,22 @@ it('keeps weekly counter claims through a restart and rejects a stale exchange a
   expect(await returned.craft(next.action)).toMatchObject([{ itemId: next.result, count: 1 }]);
   expect(returned.snapshot().player.wallet).toEqual(first.player.wallet);
   close();
+});
+
+it('fishes the sea only on the beach, for no gems', async () => {
+  let at = 1_000;
+  const first = giveBasicTools({ ...createNewPlayer(undefined, 0), playerCreated: true });
+  const storage = memoryStorage({ [saveKey()]: toSaveText(first, 0) });
+  const api = LocalGameAPI.open(storage, () => at, seededRng(7)).api;
+  const from = { x: 11.5 * 32, y: 34.5 * 32 };
+  const sea = { x: 14.5 * 32, y: 34.5 * 32 };
+  expect(await api.beachFish(sea, from)).toBeNull();
+  await api.beachVisit(true);
+  expect(await api.beachFish({ x: 40 * 32, y: 14 * 32 }, from)).toBeNull();
+  expect(await api.beachFish({ x: 40 * 32, y: 40 * 32 }, from)).toBeNull();
+  expect(await api.beachFish(sea, from)).not.toBeNull();
+  await api.beachVisit(false);
+  at += 60_000;
+  expect(await api.beachFish(sea, from)).toBeNull();
+  expect((await api.getPlayer()).wallet).toEqual(first.player.wallet);
 });

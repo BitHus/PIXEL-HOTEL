@@ -57,5 +57,10 @@
   {"id": "black_dye", "name": "Black dye", "baseValue": 8, "color": 25, "rank": "common", "icon": {"shape": "dye", "colors": ["ink", "slate"]}},
   {"id": "sunward_setting", "name": "Sunward setting", "baseValue": 60, "color": 10, "rank": "ultra_rare", "icon": {"shape": "ring", "colors": ["gold", "red", "orange"]}},
   {"id": "moonward_setting", "name": "Moonward setting", "baseValue": 60, "color": 17, "rank": "ultra_rare", "icon": {"shape": "ring", "colors": ["silver", "navy", "green"]}},
-  {"id": "dowsing_lantern", "name": "Dowsing lantern", "baseValue": 50, "color": 18, "rank": "rare", "icon": {"shape": "lamp", "colors": ["cyan", "walnut", "butter"]}}
+  {"id": "dowsing_lantern", "name": "Dowsing lantern", "baseValue": 50, "color": 18, "rank": "rare", "icon": {"shape": "lamp", "colors": ["cyan", "walnut", "butter"]}},
+  {"id": "hop_cone", "name": "Hop cones", "baseValue": 5, "color": 13, "rank": "common", "icon": {"shape": "acorn", "colors": ["lime", "forest"]}},
+  {"id": "river_mint", "name": "River mint", "baseValue": 5, "color": 12, "rank": "common", "icon": {"shape": "leaf", "colors": ["lime", "white"]}},
+  {"id": "sea_kelp", "name": "Sea kelp", "baseValue": 4, "color": 14, "rank": "common", "icon": {"shape": "leaf", "colors": ["forest", "steel"]}},
+  {"id": "cave_salt", "name": "Cave salt", "baseValue": 5, "color": 19, "rank": "common", "icon": {"shape": "ore", "colors": ["white", "silver"]}},
+  {"id": "wild_honey", "name": "Wild honey", "baseValue": 16, "color": 10, "rank": "rare", "icon": {"shape": "jar", "colors": ["gold", "butter"]}}
 ]
