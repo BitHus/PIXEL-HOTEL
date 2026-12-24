@@ -5,6 +5,11 @@ import { BUILD_CELL, roomAnnex, roomApart, startSpotsOf, wallPieces, type Palett
 import { cyl, mat } from '../../kit.ts';
 import { innDoorCells } from '../doorCells.ts';
 import { disc, slab, type YieldBatch } from './shellKit.ts';
+import { BEAM, BOARD, BOARD_LIT, IRON, RAIL, tone } from './tones.ts';
+
+const BACK = tone('#4a3227');
+const CLAY_BLUE = tone('#3350a0');
+const PEWTER = tone('#8f98a6');
 
 interface Bay {
   x: number;
@@ -60,53 +65,32 @@ function face(g: THREE.Group, colour: PaletteName | THREE.Material, w: number, h
   g.add(panel);
 }
 
-function bottle(g: THREE.Group, x: number, colour: PaletteName, tall: boolean): void {
-  const h = tall ? 0.25 : 0.18;
-  cyl(g, 0.088, 0.106, h, colour, x, 1.57, 0.16, 5);
-  slab(g, 0.088, 0.105, 0.088, colour, x, 1.57 + h, 0.16);
-  face(g, 'sand', 0.105, 0.052, x, 1.67 + h, 0.21);
-  face(g, tall ? 'cream' : 'gold', 0.122, 0.082, x, 1.66, 0.268);
-  face(g, 'silver', 0.025, 0.057, x - 0.041, 1.58 + h - 0.042, 0.263);
+/** A green glass bottle with a cork; the tall one stands behind the short ones. */
+function bottle(g: THREE.Group, x: number, tall: boolean): void {
+  const h = tall ? 0.23 : 0.16;
+  cyl(g, 0.07, 0.075, h, tall ? 'pine' : 'forest', x, 1.57, 0.16, 6);
+  slab(g, 0.055, 0.09, 0.055, tall ? 'pine' : 'forest', x, 1.57 + h, 0.16);
+  slab(g, 0.06, 0.03, 0.06, BOARD_LIT, x, 1.655 + h, 0.16);
+  face(g, 'green', 0.018, h * 0.6, x - 0.03, 1.58 + h / 2, 0.227);
 }
 
-// A brass peg holds the catch or a hop spray in the space of one bottle.
-// Each silhouette uses fewer triangles than that bottle and shares its wall batch.
-function hangingStock(g: THREE.Group, x: number, fish: boolean): void {
-  face(g, 'tan', 0.024, 0.12, x, 1.925, 0.216);
-  slab(g, 0.065, 0.054, 0.13, 'gold', x, 1.954, 0.232);
-  if (fish) {
-    // Forked tail tied high, silver flank and a dark eye towards the shelf.
-    for (const side of [-1, 1]) {
-      face(g, 'orange', 0.049, 0.104, x + side * 0.032, 1.873, 0.195, -side * 0.7);
-    }
-    const body = new THREE.Mesh(new THREE.CircleGeometry(1, 8), mat('silver'));
-    body.position.set(x, 1.731, 0.205);
-    body.scale.set(0.083, 0.116, 1);
-    body.receiveShadow = true;
-    g.add(body);
-    face(g, 'cream', 0.026, 0.095, x - 0.039, 1.754, 0.212);
-    face(g, 'rust', 0.061, 0.061, x + 0.057, 1.756, 0.218, Math.PI / 4);
-    face(g, 'outline', 0.042, 0.042, x + 0.019, 1.675, 0.224);
-  } else {
-    // Leaves fan out over three golden cones, the middle one hanging lowest.
-    for (const side of [-1, 1]) {
-      face(g, side < 0 ? 'forest' : 'green', 0.081, 0.15, x + side * 0.047, 1.829, 0.19 + side * 0.006, side * 0.65);
-      face(g, 'gold', 0.081, 0.081, x + side * 0.052, 1.74, 0.206 + side * 0.004, Math.PI / 4);
-    }
-    face(g, 'butter', 0.096, 0.096, x, 1.675, 0.222, Math.PI / 4);
-    face(g, 'oak', 0.077, 0.033, x, 1.884, 0.228);
-  }
+/** A mug on the shelf: royal blue clay or pewter, its square handle aside. */
+function mug(g: THREE.Group, x: number, y: number, tone: PaletteName | THREE.Material, side = 1): void {
+  cyl(g, 0.068, 0.076, 0.15, tone, x, y, 0.16, 6);
+  slab(g, 0.045, 0.09, 0.03, tone, x + side * 0.085, y + 0.035, 0.16);
 }
 
+/** A cask let into the back bar, head to the hall: iron hoop, boarded head, brass tap in front (the wall is the cask store). */
 function keg(g: THREE.Group, x: number): void {
-  disc(g, 0.229, 0.18, 'dusk', x, 1.263, 0.147, 8);
-  const head = new THREE.Mesh(new THREE.CircleGeometry(0.194, 8), mat('clay'));
+  disc(g, 0.229, 0.18, IRON, x, 1.263, 0.147, 10);
+  const head = new THREE.Mesh(new THREE.CircleGeometry(0.194, 10), BOARD_LIT);
   head.position.set(x, 1.263, 0.242);
   head.receiveShadow = true;
   g.add(head);
-  for (const s of [-1, 1]) face(g, 'walnut', 0.018, 0.306, x + s * 0.078, 1.263, 0.268);
-  face(g, 'outline', 0.095, 0.082, x, 1.2, 0.273);
-  face(g, 'gold', 0.068, 0.065, x, 1.2, 0.278);
+  for (const s of [-1, 1]) face(g, BEAM, 0.014, 0.34, x + s * 0.066, 1.263, 0.245);
+  slab(g, 0.05, 0.05, 0.05, 'gold', x, 1.155, 0.262);
+  slab(g, 0.03, 0.07, 0.03, 'gold', x, 1.1, 0.27);
+  slab(g, 0.1, 0.026, 0.026, 'gold', x, 1.215, 0.27);
 }
 
 export function buildBackBar(room: Room, north: THREE.Group, yields: YieldBatch): void {
@@ -115,40 +99,29 @@ export function buildBackBar(room: Room, north: THREE.Group, yields: YieldBatch)
     g.position.set(bay.x, 0, bay.z);
     const w = bay.wide ? 1.68 : 0.68;
     const edge = w / 2 - 0.057;
-    // A recessed dark cabinet with a stepped cornice, brass pins and a copper lozenge.
-    face(g, 'outline', w - 0.04, 1.02, 0, 1.48, 0.041);
+    // The cabinet of the sheet: honey boards, a dark back, a raised middle. Casks and mugs below, bottles above.
+    face(g, BACK, w - 0.04, 1.02, 0, 1.48, 0.041);
     for (const s of [-1, 1]) {
-      slab(g, 0.096, 1.07, 0.2, 'walnut', s * edge, 0.91, 0.1);
-      face(g, 'oak', 0.032, 0.91, s * edge, 1.49, 0.207);
-      face(g, 'gold', 0.058, 0.058, s * edge, 1.82, 0.214, Math.PI / 4);
-      slab(g, 0.085, 0.1, 0.18, 'oak', s * edge, 0.87, 0.093);
+      slab(g, 0.096, 1.07, 0.24, BOARD, s * edge, 0.91, 0.12);
+      slab(g, 0.115, 0.08, 0.27, RAIL, s * edge, 0.87, 0.137);
     }
-    for (const y of [0.95, 1.49, 1.97]) {
-      slab(g, w, 0.08, 0.286, 'walnut', 0, y, 0.143);
-      face(g, y === 1.97 ? 'gold' : 'tan', w, 0.031, 0, y + 0.055, 0.291);
-    }
-    face(g, 'oak', w * 0.86, 0.05, 0, 2.071, 0.232);
-    face(g, 'gold', 0.128, 0.128, 0, 2.01, 0.294, Math.PI / 4);
-    face(g, 'rust', 0.077, 0.077, 0, 2.01, 0.297, Math.PI / 4);
+    for (const y of [0.95, 1.49]) slab(g, w, 0.08, 0.286, BOARD_LIT, 0, y, 0.143);
+    slab(g, w, 0.075, 0.294, BOARD_LIT, 0, 1.95, 0.147);
+    slab(g, w * 0.56, 0.07, 0.294, BOARD, 0, 2.03, 0.147);
 
-    const row: PaletteName[] = !bay.wide ? ['forest', 'crimson']
-      : i ? ['plum', 'rust', 'forest', 'green', 'crimson', 'pine'] : ['pine', 'green', 'crimson', 'forest', 'clay', 'plum'];
-    row.forEach((colour, n) => {
-      const x = (n - (row.length - 1) / 2) * 0.24;
-      // Mirror the pair across adjacent bays. A narrow bay keeps one bottle.
-      if (n === 1 || n === 4) hangingStock(g, x, (room.id + i + n) % 2 === 0);
-      else bottle(g, x, colour, (n + i) % 3 !== 1);
-    });
     if (!bay.wide) {
+      for (const [k, tall] of [[-0.18, true], [0, false], [0.18, true]] as const) bottle(g, k, tall);
       keg(g, 0);
       continue;
     }
+    // Never the same shelf twice: the second bay is the first one mirrored, a pewter pair in place of two bottles.
+    const m = i ? -1 : 1;
+    for (const [k, tall] of [[-0.62, true], [-0.42, false], [-0.22, true], [-0.02, true], [0.18, false]] as const) bottle(g, k * m, tall);
+    for (const k of [0.4, 0.62]) mug(g, k * m, 1.57, PEWTER, -m);
     for (const s of [-1, 1]) {
       keg(g, s * 0.49);
-      const x = s * 0.128;
-      cyl(g, 0.099, 0.105, 0.255, 'cream', x, 1.03, 0.15, 5);
-      face(g, 'tan', 0.064, 0.127, x + s * 0.105, 1.16, 0.18);
-      face(g, 'steel', 0.198, 0.04, x, 1.269, 0.255);
+      for (const y of [1.03, 1.24]) mug(g, s * 0.12, y, CLAY_BLUE, s);
     }
+    slab(g, 0.5, 0.03, 0.2, BOARD, 0, 1.21, 0.12);
   }
 }

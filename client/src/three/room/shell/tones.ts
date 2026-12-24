@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { PAT } from '../../nature/paint3d.ts';
 
-function tone(color: string, pat = 0): THREE.MeshStandardMaterial {
+export function tone(color: string, pat = 0): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0 });
   m.userData.pat = pat;
   return m;
