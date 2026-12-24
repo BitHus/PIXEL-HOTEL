@@ -1,4 +1,4 @@
-// Builds the painted UI art into client/src/assets/ui. Run: node art-src/ui-painted/build.mjs [--all] (--all also writes the comparison
+// Builds the painted UI art into client/src/assets/ui. Run: node art-src/ui-painted/build.mjs (OUT=<folder> also writes the comparison
 // icons that are not shipped, into the folder given by OUT).
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
