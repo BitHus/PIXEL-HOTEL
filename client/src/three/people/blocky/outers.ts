@@ -4,7 +4,7 @@ import type { PaletteName } from '@pixel-hotel/shared';
 import type { BlockyBuilder } from './builder.ts';
 import { bow, button, patch, raised, ringPoint, sew, shell, type Ring } from './clothKit.ts';
 import type { DrapeSpec } from './drape.ts';
-import { belt, bodyRings, cape, capeCz, floorY, mantle } from './garments.ts';
+import { belt, bodyRings, cape, capeCz, clasp, floorY, mantle } from './garments.ts';
 import { glintGeo } from './rarityFx.ts';
 import { ring } from './shapes.ts';
 import { SET_OUTER } from './setPieces.ts';
@@ -94,30 +94,28 @@ export const OUTER: Record<string, Outer> = {
   // rare: a travelling cloak: a shoulder mantle closed by a gold clasp, a long lined cape in deep folds with a border
   cloak: (f, a, b) => {
     cape(f, { up: 0.06, out: 0.2, back: 0.17, folds: 5, depth: 0.05, arc: 1.4, c: a, lining: b, trim: b, trimH: 0.045 });
-    mantle(f, a, { low: f.P.torsoH * 0.44, out: 0.21, top: 0.68, gap: 0.42, trim: b, trimH: 0.034, lining: b });
-    const D = f.P.torsoD / 2 + 0.06;
-    for (const sx of [-1, 1]) f.add('chest', button(0.038, 0.024, 8), 'gold', sx * 0.085, f.P.torsoH - 0.07, D, { rx: -0.25, ry: sx * 0.3, kind: 'metal' });
-    f.box('chest', 0.12, 0.018, 0.014, 'gold', 0, f.P.torsoH - 0.076, D + 0.012, { s: 0, kind: 'metal' });
+    const m = mantle(f, a, { low: f.P.torsoH * 0.44, out: 0.21, top: 0.68, gap: 0.42, trim: b, trimH: 0.034, lining: b });
+    clasp(f, m, 0.42, 'gold', { pair: 0.038 });
   },
   // a fat knitted roll with a knot, one striped tail down the front, the other thrown back over the shoulder
   long_scarf: (f, a, b) => {
     const h = f.P.torsoH;
     const D = f.P.torsoD / 2;
     const roll: Ring[] = [
-      { y: h + 0.03, rx: 0.2, rz: 0.15, sh: 0.6 },
-      { y: h + 0.045, rx: 0.255, rz: 0.2, fold: 0.02 },
+      { y: h + 0.005, rx: 0.2, rz: 0.15, sh: 0.6 },
+      { y: h + 0.02, rx: 0.245, rz: 0.2, fold: 0.02 },
       { y: h - 0.02, rx: 0.3, rz: 0.24, fold: 0.024 },
       { y: h - 0.09, rx: 0.265, rz: 0.205, fold: 0.02, sh: 0.84 },
       { y: h - 0.1, rx: 0.2, rz: 0.14, sh: 0.5 },
     ];
     shell(f, 'chest', roll, a, { folds: 10, crease: 0.8 });
-    f.box('chest', 0.13, 0.12, 0.09, a, 0.075, h - 0.075, D + 0.07, { r: 0.04, s: 1, rz: 0.25 });
+    f.box('chest', 0.12, 0.11, 0.085, a, 0.075, h - 0.095, D + 0.062, { r: 0.04, s: 1, rz: 0.25 });
     const z = Math.max(D + 0.045, (f.hemFront ?? 0) + 0.01);
     const t = (y: number, k = 0): Ring => ({ y, rx: 0.062 + k, rz: 0.018, x: 0.085 + (h - y) * 0.05, z: z + 0.02 * (y / h), e: 0.5 });
     shell(f, 'chest', [t(h - 0.1), t(0.1, 0.002), t(0.05, 0.003), t(0.01, 0.004), t(-0.04, 0.005), t(-0.08, 0.006), { ...t(-0.11, 0.008), sh: 0.8 }], [a, b, a, b, a, b], { cols: 6 });
-    // the back tail, on the cape bone (it lifts with the walk), swinging out past the arm
-    f.box('cape', 0.125, 0.3, 0.036, a, -0.2, -0.1, -0.06, { r: 0.014, s: 1, rz: -0.85, rx: 0.12 });
-    for (const [k, c] of [[0.17, b], [0.215, a], [0.26, b]] as const) f.box('cape', 0.13, 0.046, 0.04, c, -0.2 - Math.sin(0.85) * k, -0.1 - Math.cos(0.85) * k, -0.055, { s: 0, rz: -0.85, rx: 0.12 });
+    // the back tail, on the cape bone (it lifts with the walk): thrown over the shoulder, it falls in a soft bend
+    const q = (k: number, sh = 1): Ring => ({ y: 0.0 - k * 0.36, rx: 0.066, rz: 0.02, x: -0.1 - 0.1 * k * k, z: -0.055 - 0.06 * k, e: 0.5, sh });
+    shell(f, 'cape', [q(0), q(0.3), q(0.6), q(0.7), q(0.8), q(0.9), q(1, 0.85)], [a, a, b, a, b, a], { cols: 6 });
   },
   // rare, SHEEN: a great pleated millstone ruff: a deep figure-of-eight frill wider than the head, a plum ribbon and drop pendant
   ruff: (f, a, b) => {
@@ -152,12 +150,12 @@ export const OUTER: Record<string, Outer> = {
       f.box('hips', 0.052, 0.045, 0.052, b, x + Math.sin(rz) * len * 0.5, 0.015 - len, z, { s: 0, rz, taperTop: 0.6 });
     }
     const cx = W - 0.05;
-    const cz = z + 0.02;
+    const cz = D + 0.06;
     for (const k of [0, 1]) {
       f.add('hips', ring(0.095 - k * 0.012, 0.05, 10), k ? b : a, cx, -0.12 + k * 0.008, cz + k * 0.014, { ry: 0.25 });
       f.add('hips', ring(0.095 - k * 0.012, 0.05, 10), a, cx, -0.12 + k * 0.008, cz - 0.01, { ry: PI + 0.25 });
     }
-    f.box('hips', 0.05, 0.075, 0.05, b, cx, -0.03, cz, { r: 0.015, s: 0, ry: 0.25 });
+    f.box('hips', 0.05, 0.1, 0.06, b, cx, -0.015, cz - 0.012, { r: 0.015, s: 0, ry: 0.25 });
   },
   // Market Peddler: a fat drawstring purse on the left hip, coins peeking out
   coin_purse: (f, a, b) => {
@@ -168,7 +166,8 @@ export const OUTER: Record<string, Outer> = {
     const q = (y: number, k: number, sh = 1, fold = 0): Ring => ({ y, rx: k, rz: k * 0.9, x, z, e: 0.9, sh, fold });
     shell(f, 'hips', [q(-0.052, 0.012, 0.5), q(-0.03, 0.06, 1, 0.02), q(-0.075, 0.036, 0.7), q(-0.115, 0.082, 1, 0.012), q(-0.175, 0.105, 1, 0.012), q(-0.24, 0.06, 0.78), q(-0.25, 0.01, 0.6)], a, { folds: 6, crease: 0.84 });
     shell(f, 'hips', [q(-0.064, 0.05), q(-0.084, 0.052, 0.8)], 'crimson', { cols: 8 });
-    f.box('hips', 0.024, 0.09, 0.024, 'walnut', x + 0.035, -0.02, z, { s: 0, rz: 0.6 });
+    f.box('hips', 0.03, 0.026, z - f.P.torsoD / 2 + 0.03, 'walnut', x, -0.012, (z + f.P.torsoD / 2) / 2, { s: 0 });
+    f.box('hips', 0.026, 0.06, 0.026, 'walnut', x, -0.035, z, { s: 0 });
     for (const [dx, dz, t] of [[-0.02, 0.02, -0.3], [0.025, 0.03, 0.35]] as const) f.add('hips', button(0.03, 0.01, 8), b, x + dx, -0.03, z + dz, { rx: -0.5, rz: t, kind: 'metal' });
   },
   // Midwinter, ultra rare, TWINKLE: a fat ring of white fur wider than the head over a short lined cape, two gold rosettes
@@ -199,8 +198,8 @@ export const OUTER: Record<string, Outer> = {
     const D = f.P.torsoD / 2;
     const pt = (th: number): { dy: number } => ({ dy: -0.17 * Math.max(0, -Math.cos(th)) ** 3 - 0.09 * Math.max(0, Math.cos(th)) ** 6 });
     const r: Ring[] = [
-      { y: h + 0.035, rx: W * 0.8, rz: D * 0.9, sh: 0.62 },
-      { y: h + 0.045, rx: W + 0.05, rz: D + 0.04 },
+      { y: h + 0.01, rx: W * 0.8, rz: D * 0.9, sh: 0.62 },
+      { y: h + 0.02, rx: W + 0.035, rz: D + 0.03 },
       { y: h - 0.05, rx: W + 0.15, rz: D + 0.1, fold: 0.014 },
       { y: h * 0.52, rx: W + 0.185, rz: D + 0.13, fold: 0.02, at: (th) => ({ dy: pt(th).dy * 0.6 }) },
       { y: h * 0.4, rx: W + 0.2, rz: D + 0.14, fold: 0.024, at: pt },
@@ -213,7 +212,8 @@ export const OUTER: Record<string, Outer> = {
       const p = ringPoint(r[4]!, th);
       f.add('chest', raised([[0, -0.05], [0.022, 0], [0, 0.022], [-0.022, 0]], 0.012, 0.006, 1), b, p.x * 1.02, p.y, p.z * 1.02, { ry: th, kind: 'glow' });
     }
-    f.add('chest', button(0.042, 0.03, 8), 'gold', 0, h - 0.06, D + 0.115, { rx: -0.2, kind: 'metal' });
+    const cl = clasp(f, r, 0.17, 'gold', { y: h - 0.055, bar: 0.026 });
+    f.add('chest', button(0.046, 0.03, 8), 'gold', 0, cl.y, cl.z - 0.006, { rx: -0.2, kind: 'metal' });
     glint(f, 'chest', 61, -W - 0.17, h * 0.7, 0.05);
     glint(f, 'chest', 62, W + 0.15, h * 0.62, 0.08);
     glint(f, 'chest', 63, 0.06, h - 0.02, D + 0.16);
@@ -246,14 +246,14 @@ export const OUTER: Record<string, Outer> = {
     const h = f.P.torsoH;
     const W = f.P.torsoW / 2;
     const D = f.P.torsoD / 2;
-    const slope = (th: number): { dy: number } => ({ dy: Math.sin(th) * h * 0.5 });
-    const y = h * 0.5;
+    const slope = (th: number): { dy: number } => ({ dy: Math.sin(th) * h * 0.37 });
+    const y = h * 0.47;
     const R = (dy: number, k: number, sh = 1): Ring => ({ y: y + dy, rx: W + k, rz: D + k + 0.008, sh, at: slope });
     shell(f, 'chest', [R(0.072, 0.012, 0.7), R(0.066, 0.036), R(0.05, 0.04), R(-0.05, 0.044), R(-0.066, 0.04), R(-0.07, 0.014, 0.6)], [b, [b, 'metal'], a, [b, 'metal'], a], { cols: 16 });
     f.add('chest', button(0.062, 0.02, 10), b, 0, y, D + 0.056, { kind: 'sheen' });
     f.add('chest', button(0.03, 0.016, 6), a, 0, y, D + 0.074);
-    bow(f, 'hips', a, [-(W + 0.1), 0.02, 0.09], 0.24);
-    f.add('hips', button(0.026, 0.02, 7), b, -(W + 0.1), 0.02, 0.125, { kind: 'metal' });
+    bow(f, 'hips', a, [-(W - 0.02), 0.035, D + 0.02], 0.24);
+    f.add('hips', button(0.026, 0.02, 7), b, -(W - 0.02), 0.035, D + 0.055, { kind: 'metal' });
   },
   // forge-made, rare, SHEEN: a thick quilted coat: padded rolls on the shoulders past the arms, quilting ridges all round, a short skirt,
   // one copper buckle
