@@ -43,8 +43,8 @@ import { dragMoves, HOLD_GRAB_MS } from './buildView.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { holdSpin } from './holdSpin3d.ts';
 import { el } from '../../ui/dom.ts';
-import { GhostTag } from '../blocks/ghost3d.ts';
-import { DOOR_MAT_TAG, DoorMat3d, ghostOnDoorMat } from './doorMat3d.ts';
+import { DoorMat3d, ghostOnDoorMat } from './doorMat3d.ts';
+import { whyNot } from './whyNot.ts';
 import './build3d.css';
 
 /** A press this far (CSS px) from the ghost's screen box still grabs it. */
@@ -162,10 +162,9 @@ export function setupBuild3d(h: Build3dHooks) {
   const guides = new AlignGuides3d(h.scene);
   const aisle = new AisleTint3d(h.scene); // D-TR14: faint red cells where guest routes pinch (advice only)
   let aisleSaid: string | null = null;
-  // MED-1: a refused floor ghost on the door mat lights the mat and says why (doorMat3d.ts).
+  // MED-1: a refused floor ghost on the door mat lights the mat (doorMat3d.ts); the line over the place bar says why (whyNot.ts).
+  // 24 DEC: no tag over the ghost any more, it slid behind the Pieces button on a phone.
   const doorMat = new DoorMat3d(h.scene);
-  const doorTag = new GhostTag(h.ui);
-  let onMat = false;
   grid.setRoom(view.room);
 
   const apply = (next: ItemsResult): boolean => {
@@ -238,9 +237,8 @@ export function setupBuild3d(h: Build3dHooks) {
     const plan = placer.planned;
     guides.set(placer.active && plan && placer.typeId ? alignGuides(view.room, all, { typeId: placer.typeId, uid: placer.uid, plan }) : []);
     grid.visible = build.on || placer.active;
-    onMat = placer.active && !!placer.typeId && ghostOnDoorMat(view.room, getFurnitureType(placer.typeId), plan);
+    const onMat = placer.active && !!placer.typeId && ghostOnDoorMat(view.room, getFurnitureType(placer.typeId), plan);
     doorMat.set(onMat ? view.room : null);
-    if (!onMat) doorTag.hide();
     // D-TR14 aisle check: faint red cells + ONE toast line when the problem is new; never refuses a placement.
     const ghost = placer.ghostItem();
     const moving = placer.moving ? placer.uid : null;
@@ -248,7 +246,7 @@ export function setupBuild3d(h: Build3dHooks) {
     plates.set(view.room, all, ghost, moving);
     const prep = ghost && getFurnitureType(ghost.typeId).preps ? prepPreview(view.room, all, ghost, moving, h.skills()) : null;
     // T15D-12 (tester 15 Dec D: Place stayed grey with no line saying why): a red ghost says what to do over the bar.
-    const preview = prep ?? (placer.active && plan && !plan.ok ? 'Tap or drag to a free spot, then Place.' : null);
+    const preview = prep ?? (placer.active && placer.typeId && plan && !plan.ok ? whyNot(view.room, all, getFurnitureType(placer.typeId), plan, moving) : null);
     if (prepLabel.textContent !== (preview ?? '')) prepLabel.textContent = preview ?? '';
     prepLabel.hidden = !preview;
     aisle.set(ap.cells);
@@ -452,6 +450,16 @@ export function setupBuild3d(h: Build3dHooks) {
     return !!r && s.x >= r.x - GRAB_MARGIN_PX && s.x <= r.x + r.w + GRAB_MARGIN_PX && s.y >= r.y - GRAB_MARGIN_PX && s.y <= r.y + r.h + GRAB_MARGIN_PX;
   };
 
+  /** The finger is on the piece itself (or its plate), not just in the box round it. */
+  const onGhost = (s: Screen): boolean => placer.object !== null && h.rayAt(s).intersectObject(placer.object, true).length > 0;
+
+  /** The ghost goes to where the finger tapped. */
+  const tapTo = (s: Screen): void => {
+    const a = aim(s, placer.typeId!, placer.hiddenUids());
+    if (a) placer.moveTo(a.p, a.wall);
+    else if (getFurnitureType(placer.typeId!).wall) toast('That goes on a wall: tap a wall you can see.');
+  };
+
   const followTo = (s: Screen): void => {
     if (!drag) return;
     const a = aim(drag.aimAt(s), drag.typeId, placer.hiddenUids());
@@ -557,11 +565,13 @@ export function setupBuild3d(h: Build3dHooks) {
       drag.moved = true;
       followTo(s);
     },
-    release(_s: Screen, _tap: boolean, cancelled = false) {
+    release(s: Screen, tap: boolean, cancelled = false) {
       const d = drag;
       drag = null;
       if (!d) return;
       if (d.view) return h.lookEnd();
+      // 24 DEC: the grab box is wider than the piece; a tap on the floor inside it moves the ghost like any other floor tap.
+      if (d.on === 'ghost' && !d.moved && tap && !cancelled && placer.active && !onGhost(s)) return tapTo(s);
       if (d.uid !== null && !d.moved) {
         // A tap on an item selects it (a slower press too; a held one did already).
         if (!cancelled && !d.held) selectItem(d.uid);
@@ -579,9 +589,7 @@ export function setupBuild3d(h: Build3dHooks) {
     /** A tap that nothing claimed; true = building used it (never walks while building). */
     tap(s: Screen): boolean {
       if (placer.active) {
-        const a = aim(s, placer.typeId!, placer.hiddenUids());
-        if (a) placer.moveTo(a.p, a.wall);
-        else if (getFurnitureType(placer.typeId!).wall) toast('That goes on a wall: tap a wall you can see.');
+        tapTo(s);
         return true;
       }
       if (!build.on) return false;
@@ -654,8 +662,6 @@ export function setupBuild3d(h: Build3dHooks) {
           anotherBtn.setAttribute('aria-label', anotherBtn.title);
         }
       }
-      // Kept inside the screen edges (the tag is centred on its x).
-      if (onMat && ghostRect) doorTag.show(DOOR_MAT_TAG, Math.min(innerWidth - 96, Math.max(96, ghostRect.x + ghostRect.w / 2)), ghostRect.y - 6);
       const sel = menu.uid === null ? undefined : view.model(menu.uid);
       menu.follow(sel ? screenRectOf(sel, h.toScreen) : null);
       // The selected item shows a calm ring (none while it is being moved: then the ghost shows).

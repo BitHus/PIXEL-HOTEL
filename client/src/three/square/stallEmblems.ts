@@ -1,25 +1,12 @@
-// BIG-TOWN-0 STALL SIGNS (owner 18 Dec: "the small icons above the stalls are really ugly, and the whole board too"): every castle square
-// stall wears a HANGING SHOP SIGN: an iron post standing on the awning's front beam, an arm with a scroll curl and a brace, two chains,
-// and a shaped wooden board (arch, round, shield or notched corners) with a light-and-dark wood frame, a painted pinstripe in the stall's
-// awning colour, a dark field of the stall's hue and a big painted trade EMBLEM (a seed sack, a chair, a barrel, stone blocks, needle and
-// thread, an anvil and hammer, a claw prize, a parcel, a kettle and a mug, a lantern, a rolled rug). Light from the top-left: every shape
-// gets a light upper-left edge, a dark lower-right edge and a 1 px dark warm outline. Pure pixel data (palette names, no THREE, no canvas):
-// stalls3d.ts paints it into the ONE sign atlas as ONE plane per stall (the same count as before: no new triangles or draw calls).
-// Original shapes. The stall's NAME stays in the stall panel, the town map label and the seller's nameplate.
-import { paletteColor, type PaletteName, type StallId } from '@pixel-hotel/shared';
+// THE STALLS' SIGNS AND MAP PINS. A stall's own sign is a PLAIN painted board (owner 24 Dec, hard rule: no logo, emblem or symbol on any thing in
+// the world): its colour is the stall's awning colour and its shape (round, arched, pointed, square) tells two stalls of one colour apart; the
+// words for it are in townWay.ts SIGN_WORDS. The trade EMBLEMS (a seed sack, a chair, a barrel ...) are only the interface's: the pins on the town
+// map (townMap3d.ts). Light from the top-left. Pure pixel data (palette names, no THREE, no canvas): stalls3d.ts paints the boards into its ONE
+// sign atlas. Original shapes. The stall's NAME stays in the stall panel, the town map label and the seller's nameplate.
+import type { PaletteName, StallId } from '@pixel-hotel/shared';
 
-/** The sign is SIGN_W x SIGN_H art pixels (post, arm, chains and board); the board is BOARD x BOARD; the emblem box EMBLEM x EMBLEM. */
-export const SIGN_W = 48;
-export const SIGN_H = 56;
-export const BOARD = 38;
+/** The emblem box is EMBLEM x EMBLEM. */
 const EMBLEM = 28;
-/** The board's top-left in a sign whose post stands on the LEFT (a 'right' sign is the mirror image, the emblem is never mirrored). */
-const BOARD_X = 8;
-const BOARD_Y = 14;
-/** Frame rings: 0 outline, 1-2 wood, 3-4 the painted band (22 Dec: 2 px, the stall's colour reads from the far camera), then the field.
- * The emblem box sits EMBLEM_IN inside the board. */
-const EMBLEM_IN = 5;
-const ARM_Y = 6;
 
 type Fill = PaletteName | null; // null = see-through (or, in an op, an erased hole)
 type Op =
@@ -35,19 +22,16 @@ const poly = (pts: [number, number][], c: Fill): Op => ({ k: 'poly', pts, c });
 const line = (pts: [number, number][], w: number, c: Fill): Op => ({ k: 'line', pts, w, c });
 const px = (x: number, y: number, c: Fill): Op => rect(x, y, x + 1, y + 1, c);
 
-export type BoardShape = 'arch' | 'round' | 'shield' | 'notch';
+export type BoardShape = 'arched' | 'round' | 'pointed' | 'square';
 
 export interface StallEmblem {
   /** What the picture shows (the sheet caption, an aria hint). */
   what: string;
-  /** The board's field: the stall's AWNING colour where that is dark enough, else the dark shade of the same hue (22 Dec, R21-LOOK-W5:
-   * roof, sign and counter cloth say one colour); a light emblem on it passes the grayscale test. */
+  /** The map pin's field: the stall's AWNING colour where that is dark enough, else the dark shade of the same hue: a light emblem on it
+   * passes the grayscale test. */
   field: PaletteName;
-  /** The painted band round the field when the field itself IS the awning colour (a band in the same colour would not show). */
-  ring?: PaletteName;
-  /** The board's outline shape and the side its iron post stands on. */
+  /** The shape of the stall's plain sign board. */
   shape: BoardShape;
-  post: 'left' | 'right';
   /** Coordinates in the 28 x 28 emblem box, half-open rects, pixel centres at +0.5; later ops paint over earlier ones. */
   ops: readonly Op[];
   /** Hand-placed pixels painted AFTER the automatic light / shade pass (glints, eyes, seams). */
@@ -59,8 +43,7 @@ export const STALL_EMBLEMS: Record<StallId, StallEmblem> = {
   seed_barrow: {
     what: 'a seed sack with a sprout',
     field: 'forest',
-    shape: 'arch',
-    post: 'left',
+    shape: 'arched',
     ops: [
       // The sprout first (the sack's mouth covers its foot).
       line([[14, 11], [14, 5]], 2, 'green'),
@@ -80,9 +63,7 @@ export const STALL_EMBLEMS: Record<StallId, StallEmblem> = {
   plank_peg: {
     what: 'a ladder-back chair',
     field: 'crimson',
-    ring: 'red',
     shape: 'round',
-    post: 'right',
     ops: [
       // Back legs and the stretcher (behind), then the back posts, slats, seat, cushion and front legs.
       rect(9, 18, 11, 24, 'oak'), rect(17, 18, 19, 24, 'oak'), rect(7, 22, 21, 23.5, 'oak'),
@@ -98,8 +79,7 @@ export const STALL_EMBLEMS: Record<StallId, StallEmblem> = {
   hoop_stave: {
     what: 'a hooped barrel',
     field: 'walnut',
-    shape: 'notch',
-    post: 'left',
+    shape: 'round',
     ops: [
       // A bulging body with flat ends, bowed stave seams, two iron hoops and a bung.
       ell(14, 14.5, 10.4, 14, 'sand'),
@@ -116,8 +96,7 @@ export const STALL_EMBLEMS: Record<StallId, StallEmblem> = {
   chip_chisel: {
     what: 'stacked stone blocks and a chisel',
     field: 'dusk',
-    shape: 'round',
-    post: 'right',
+    shape: 'square',
     ops: [
       // Two blocks below, one on top; each a front face with a lighter top face (the town's blocks are seen from above).
       rect(1.5, 16, 13, 26.5, 'silver'), rect(1.5, 13.5, 13, 16, 'white'),
@@ -132,9 +111,7 @@ export const STALL_EMBLEMS: Record<StallId, StallEmblem> = {
   loose_thread: {
     what: 'a spool of thread and a needle',
     field: 'plum',
-    ring: 'orchid',
-    shape: 'notch',
-    post: 'left',
+    shape: 'square',
     ops: [
       // The spool: wooden rims, rose thread wound round it.
       rect(4.5, 3.5, 21.5, 7, 'oak'), rect(4.5, 21, 21.5, 24.5, 'oak'),
@@ -152,9 +129,7 @@ export const STALL_EMBLEMS: Record<StallId, StallEmblem> = {
   square_anvil: {
     what: 'an anvil and a hammer',
     field: 'navy',
-    ring: 'steel',
-    shape: 'shield',
-    post: 'right',
+    shape: 'pointed',
     ops: [
       // The hammer, raised over the anvil: an oak handle and a steel head.
       line([[18.5, 3.5], [25.5, 10.5]], 1.8, 'oak'),
@@ -171,8 +146,7 @@ export const STALL_EMBLEMS: Record<StallId, StallEmblem> = {
   odd_shelf: {
     what: 'a claw holding a prize',
     field: 'pine',
-    shape: 'arch',
-    post: 'left',
+    shape: 'arched',
     ops: [
       rect(13, 0, 15, 6, 'silver'), // the cable
       rect(9, 5, 19, 9.5, 'gold'), // the claw's body
@@ -186,8 +160,7 @@ export const STALL_EMBLEMS: Record<StallId, StallEmblem> = {
   parcel_counter: {
     what: 'a tied parcel with a bow',
     field: 'walnut',
-    shape: 'round',
-    post: 'right',
+    shape: 'pointed',
     ops: [
       // A box seen from above-front: a cream top, a sand front-left face, a tan right face.
       poly([[2, 12], [13, 8], [26, 11.5], [15, 15.5]], 'cream'),
@@ -206,8 +179,7 @@ export const STALL_EMBLEMS: Record<StallId, StallEmblem> = {
   hook_kettle: {
     what: 'a kettle and a mug',
     field: 'navy',
-    shape: 'shield',
-    post: 'left',
+    shape: 'round',
     ops: [
       // The kettle's bail handle first (the body covers its ends), then the spout, the body, the lid and its knob.
       line([[4.5, 12], [5.5, 5.5], [11, 3], [16.5, 5.5], [17.5, 12]], 1.6, 'sand'),
@@ -228,9 +200,7 @@ export const STALL_EMBLEMS: Record<StallId, StallEmblem> = {
   tinker_rack: {
     what: 'a hanging lantern',
     field: 'rust',
-    ring: 'gold',
-    shape: 'arch',
-    post: 'right',
+    shape: 'arched',
     ops: [
       ell(14, 2.6, 2.6, 2.4, 'steel'), ell(14, 2.6, 1.1, 1, null), // the ring
       poly([[7, 9], [14, 4], [21, 9]], 'steel'), // the hood
@@ -245,8 +215,7 @@ export const STALL_EMBLEMS: Record<StallId, StallEmblem> = {
   bolt_bobbin: {
     what: 'a rolled rug hanging open',
     field: 'outline',
-    shape: 'notch',
-    post: 'left',
+    shape: 'square',
     ops: [
       // The unrolled length hanging straight down from the roll: a red rug with a gold and a cream band, a cream fringe.
       rect(5, 11, 19, 24.5, 'red'),
@@ -272,9 +241,6 @@ const SHADE: Partial<Record<PaletteName, PaletteName>> = {
   cream: 'sand', sand: 'tan', tan: 'oak', oak: 'walnut', lime: 'green', green: 'forest', silver: 'steel', steel: 'slate', slate: 'dusk',
   red: 'crimson', gold: 'orange', orange: 'rust', butter: 'gold', white: 'silver', sky: 'navy', cyan: 'sky', rose: 'red', rust: 'walnut',
 };
-
-/** A closed ('Setting up') stall: the same emblem in greys on a dim field. */
-const CLOSED_LIGHT: readonly PaletteName[] = ['white', 'cream', 'butter', 'silver', 'sand', 'lime', 'gold', 'skin', 'rose', 'sky', 'cyan'];
 
 function inside(o: Op, x: number, y: number): boolean {
   switch (o.k) {
@@ -314,11 +280,11 @@ function inside(o: Op, x: number, y: number): boolean {
 
 const grid = (w: number, h: number): Fill[][] => Array.from({ length: h }, () => Array<Fill>(w).fill(null));
 
-/** Paints ops into a w x h grid (flip = sample the ops mirrored left-right). */
-function paint(g: Fill[][], ops: readonly Op[], flip = false): void {
+/** Paints ops into a w x h grid. */
+function paint(g: Fill[][], ops: readonly Op[]): void {
   const h = g.length;
   const w = g[0]!.length;
-  for (const o of ops) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (inside(o, flip ? w - x - 0.5 : x + 0.5, y + 0.5)) g[y]![x] = o.c;
+  for (const o of ops) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (inside(o, x + 0.5, y + 0.5)) g[y]![x] = o.c;
 }
 
 /** The top-left light: a pixel on the upper or left edge of its colour takes the lighter partner, one on the lower or right edge the darker. */
@@ -355,172 +321,42 @@ export function emblemGrid(id: StallId): Fill[][] {
   return lit;
 }
 
-/** Is board pixel (x, y) (0..BOARD-1) inside the board's shape? */
-function inBoard(shape: BoardShape, x: number, y: number): boolean {
-  const cx = x + 0.5 - BOARD / 2;
-  const cy = y + 0.5;
-  const half = BOARD / 2;
-  const corner = (r: number): boolean => {
-    const dx = Math.max(0, Math.abs(cx) - (half - r));
-    const dyTop = Math.max(0, r - cy);
-    const dyBot = Math.max(0, cy - (BOARD - r));
-    const dy = Math.max(dyTop, dyBot);
-    return dx * dx + dy * dy <= r * r;
-  };
-  switch (shape) {
-    case 'round':
-      return corner(6);
-    case 'arch': {
-      const top = 9;
-      if (cy < top) return (cx / half) ** 2 + ((top - cy) / top) ** 2 <= 1;
-      return corner(3);
-    }
-    case 'shield': {
-      const start = BOARD - 12;
-      if (cy > start) return (cx / half) ** 2 + ((cy - start) / 12) ** 2.4 <= 1;
-      return corner(3);
-    }
-    case 'notch': {
-      const r = 5;
-      const dx = half - Math.abs(cx);
-      const dy = Math.min(cy, BOARD - cy);
-      return !(dx < r && dy < r && dx * dx + dy * dy < r * r);
-    }
-  }
-}
-
-/** The board: BOARD x BOARD, its frame rings (wood light top-left, dark bottom-right), the pinstripe and the field. */
-function boardGrid(shape: BoardShape, field: PaletteName, ring: PaletteName): Fill[][] {
-  const g = grid(BOARD, BOARD);
-  const mask = g.map((row, y) => row.map((_, x) => inBoard(shape, x, y)));
-  // Chebyshev depth from the outside (so diagonals keep an even frame).
-  const depth: number[][] = mask.map((row) => row.map((m) => (m ? 99 : 0)));
-  for (let pass = 1; pass < 7; pass++)
-    for (let y = 0; y < BOARD; y++)
-      for (let x = 0; x < BOARD; x++) {
-        if (depth[y]![x]! < pass) continue;
-        let edge = false;
-        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((depth[y + dy]?.[x + dx] ?? 0) < pass) edge = true;
-        if (edge) depth[y]![x] = pass;
-      }
-  for (let y = 0; y < BOARD; y++)
-    for (let x = 0; x < BOARD; x++) {
-      const d = depth[y]![x]!;
-      if (d === 0) continue;
-      const lit = x + y < BOARD - 1; // the upper-left half of the frame catches the light
-      if (d === 1) g[y]![x] = 'outline';
-      else if (d === 2) g[y]![x] = lit ? 'sand' : 'oak';
-      else if (d === 3) g[y]![x] = lit ? 'tan' : 'walnut';
-      else if (d === 4 || d === 5) g[y]![x] = ring;
-      else g[y]![x] = field;
-    }
-  // Two nail heads in the top frame where the chains hold.
-  for (const x of [6, BOARD - 7]) {
-    const y = [...Array(BOARD).keys()].find((yy) => depth[yy]![x]! >= 2) ?? 1;
-    g[y]![x] = 'silver';
-  }
-  return g;
-}
-
-/** The ironwork (post, arm with a scroll curl, brace, finial) of a sign whose post stands on the LEFT; flip = the mirror image. */
-const IRON: readonly Op[] = [
-  rect(2, ARM_Y, 5, SIGN_H - 3, 'steel'), // the post
-  rect(0.5, SIGN_H - 3, 7, SIGN_H - 1, 'slate'), // its foot on the awning beam
-  rect(2, ARM_Y, 42, ARM_Y + 2.5, 'steel'), // the arm
-  ell(43.4, ARM_Y + 1, 3, 3, 'steel'), ell(43.4, ARM_Y + 1, 1.3, 1.3, null), // the scroll curl
-  line([[4, 19], [12, ARM_Y + 2]], 2, 'steel'), // the brace
-  ell(3.5, 3, 2.2, 2.2, 'gold'), // a brass knob on top
-];
-
-/** One chain of 2 px links from the arm down to the board's nail. */
-function chain(g: Fill[][], x: number, toY: number): void {
-  for (let y = ARM_Y + 3; y < toY; y++) {
-    const link = (y - ARM_Y) % 2 === 0;
-    g[y]![x] = link ? 'silver' : 'steel';
-    if (link) {
-      if (g[y]![x - 1] === null) g[y]![x - 1] = 'outline';
-      if (g[y]![x + 1] === null) g[y]![x + 1] = 'outline';
-    }
-  }
-}
-
-/** The board's centre x in sign pixels (the plane is shifted so the BOARD hangs over the stall's middle). */
-export function signBoardCentre(id: StallId): number {
-  const left = STALL_EMBLEMS[id].post === 'left';
-  return left ? BOARD_X + BOARD / 2 : SIGN_W - BOARD_X - BOARD / 2;
-}
-
-/**
- * The whole hanging sign of a stall: SIGN_H rows x SIGN_W palette names (null = see-through). `ring` = the stall's awning colour (the
- * board's pinstripe). `closed` = a covered stall: a dim field, a grey pinstripe and the emblem in greys.
- */
-export function stallSign(id: StallId, ring: PaletteName, closed = false): Fill[][] {
-  const e = STALL_EMBLEMS[id];
-  const flip = e.post === 'right';
-  const s = grid(SIGN_W, SIGN_H);
-  // Ironwork, lit and outlined on its own.
-  const iron = grid(SIGN_W, SIGN_H);
-  paint(iron, IRON, flip);
-  outline(light(iron)).forEach((row, y) => row.forEach((c, x) => void (c && (s[y]![x] = c))));
-  // The board over it.
-  const bx = flip ? SIGN_W - BOARD_X - BOARD : BOARD_X;
-  const board = boardGrid(e.shape, closed ? 'dusk' : e.field, closed ? 'steel' : (e.ring ?? ring));
-  board.forEach((row, y) => row.forEach((c, x) => void (c && (s[BOARD_Y + y]![bx + x] = c))));
-  // The emblem on the field only (a shaped board's edge is never painted over).
-  const field = closed ? 'dusk' : e.field;
-  emblemGrid(id).forEach((row, y) =>
-    row.forEach((c, x) => {
-      if (!c) return;
-      const by = EMBLEM_IN + y;
-      const bxx = EMBLEM_IN + x;
-      if (board[by]?.[bxx] !== field) return;
-      s[BOARD_Y + by]![bx + bxx] = closed && c !== 'outline' ? (CLOSED_LIGHT.includes(c) ? 'silver' : 'steel') : c;
-    }),
-  );
-  // The chains, over the arm's outline and down to the nails.
-  for (const nx of [6, BOARD - 7]) chain(s, bx + nx, BOARD_Y + board.findIndex((row) => row[nx] === 'silver'));
-  return s;
-}
-
-/** MARKET M1 (22 Dec): the SMALL two-sided stall sign and the awning's apron badge: a wooden shield of BADGE_W x BADGE_H art pixels. */
+/** The small two-sided sign of a stall and the same board on its roof: BADGE_W x BADGE_H art pixels. */
 export const BADGE_W = 36;
 export const BADGE_H = 40;
-const BADGE_IN = 4;
 
-const lum = (n: PaletteName): number => {
-  const h = paletteColor(n);
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-
-/** The emblem alone in the cream family (the small sign and the apron badge: one paint for all eleven; the coloured emblem is the UI's). */
-export function emblemCream(id: StallId): Fill[][] {
-  return emblemGrid(id).map((row) => row.map((c) => (c === null || c === 'outline' ? c : lum(c) >= 0.5 ? 'cream' : lum(c) >= 0.25 ? 'sand' : 'tan')));
-}
-
-/** Is badge pixel (x, y) inside the shield (square shoulders, a round point)? */
-function inBadge(x: number, y: number): boolean {
-  const cx = x + 0.5 - BADGE_W / 2;
-  const cy = y + 0.5;
+/** Is pixel (x, y) inside the board's shape? */
+function inBadge(shape: BoardShape, x: number, y: number): boolean {
   const half = BADGE_W / 2;
-  const start = BADGE_H - 14;
-  if (cy > start) return (Math.abs(cx) / half) ** 2.2 + ((cy - start) / 14) ** 2.2 <= 1;
-  const dx = Math.max(0, Math.abs(cx) - (half - 3));
-  const dy = Math.max(0, 3 - cy);
-  return dx * dx + dy * dy <= 9;
+  const cx = Math.abs(x + 0.5 - half);
+  const cy = y + 0.5;
+  switch (shape) {
+    case 'round':
+      return (cx / half) ** 2 + ((cy - BADGE_H / 2) / (BADGE_H / 2)) ** 2 <= 1;
+    case 'arched':
+      return cy >= half || cx ** 2 + (half - cy) ** 2 <= half ** 2;
+    case 'pointed': {
+      const from = BADGE_H - half;
+      return cy <= from || cx <= half - (cy - from);
+    }
+    case 'square': {
+      const cut = 5; // sawn corners
+      return half - cx + Math.min(cy, BADGE_H - cy) >= cut;
+    }
+  }
 }
 
 /**
- * The small sign of a stall: BADGE_H rows x BADGE_W palette names (null = see-through): a 1 px outline, a wood rim, a band in the stall's
- * awning colour, the field (the awning colour where it is dark enough, else its dark shade) and the emblem in cream. `closed` = a covered
- * stall: a dim field, a grey band, the emblem in greys. No post, no chains: the iron arm is a real piece of the booth (stallBooths3d.ts).
+ * A stall's sign: BADGE_H rows x BADGE_W palette names (null = see-through): a 1 px outline, a wood rim (its shadow falls on the paint) and one plain field in the
+ * stall's awning colour. Nothing is drawn on it, no stripes either. `closed` = a covered stall: grey. The iron arm is a real
+ * piece of the booth (stallBooths3d.ts).
  */
-export function stallBadge(id: StallId, ring: PaletteName, closed = false): Fill[][] {
-  const e = STALL_EMBLEMS[id];
-  const field: PaletteName = closed ? 'dusk' : e.field;
-  const band: PaletteName = closed ? 'steel' : (e.ring ?? ring);
+export function stallBadge(id: StallId, awning: PaletteName, closed = false): Fill[][] {
+  const { shape } = STALL_EMBLEMS[id];
+  const field: PaletteName = closed ? 'steel' : awning;
+  const shade: PaletteName = SHADE[field] ?? 'night';
   const g = grid(BADGE_W, BADGE_H);
-  const depth: number[][] = g.map((row, y) => row.map((_, x) => (inBadge(x, y) ? 99 : 0)));
+  const depth: number[][] = g.map((row, y) => row.map((_, x) => (inBadge(shape, x, y) ? 99 : 0)));
   for (let pass = 1; pass < 5; pass++)
     for (let y = 0; y < BADGE_H; y++)
       for (let x = 0; x < BADGE_W; x++) {
@@ -533,13 +369,8 @@ export function stallBadge(id: StallId, ring: PaletteName, closed = false): Fill
     for (let x = 0; x < BADGE_W; x++) {
       const d = depth[y]![x]!;
       if (d === 0) continue;
-      g[y]![x] = d === 1 ? 'outline' : d === 2 ? (x + y < BADGE_W - 1 ? 'sand' : 'oak') : d <= 4 ? band : field;
+      const lit = x + y < (BADGE_W + BADGE_H) / 2;
+      g[y]![x] = d === 1 ? 'outline' : d <= 3 ? (lit ? 'sand' : 'oak') : d === 4 && lit ? shade : field;
     }
-  emblemCream(id).forEach((row, y) =>
-    row.forEach((c, x) => {
-      if (!c || g[BADGE_IN + 1 + y]?.[BADGE_IN + x] !== field) return;
-      g[BADGE_IN + 1 + y]![BADGE_IN + x] = closed && c !== 'outline' ? (c === 'cream' ? 'silver' : 'steel') : c;
-    }),
-  );
   return g;
 }

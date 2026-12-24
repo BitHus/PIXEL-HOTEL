@@ -38,6 +38,17 @@ describe('RoomView3d.fadeBlockers', () => {
     expect(tall).toHaveBeenCalledTimes(1);
   });
 
+  it('CELLAR 24 DEC: a keg rack in front stays whole, its heads with it, and the doll shows through instead', () => {
+    const { view, tall } = setup([item(1, 'keg_rack', 160, 160)]);
+    const a = behind(view, 1);
+    expect(view.avatarBehind).toBe(false);
+    view.fadeBlockers(a, g, 1000);
+    expect(view.avatarBehind).toBe(true);
+    expect(tall).not.toHaveBeenCalled();
+    view.fadeBlockers({ x: a.x + 5, z: a.z }, g, 1016); // no rebuild, so no waiting either
+    expect(view.avatarBehind).toBe(false);
+  });
+
   it('a set that flips back and forth changes at most once per FADE_REBUILD_MS (<= 2 rebuilds a second)', () => {
     const { view, tall } = setup([item(1, 'bookshelf', 160, 160)]);
     const a = behind(view, 1);

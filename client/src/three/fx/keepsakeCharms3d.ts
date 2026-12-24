@@ -81,9 +81,9 @@ function ticketBase(k: Ramp): Part[] {
   out.push({ geo: rb(0.16, 0.6, 0.05, 0.03), c: k.d, p: [0.67, 0, 0.06] });
   return out;
 }
-/** CARNIVAL TICKET: orange stub ticket, two red stripes. */
+/** CARNIVAL TICKET: a plain orange stub ticket. */
 function carnivalTicket(k: Ramp): Part[] {
-  return [...ticketBase(k), ...[-0.3, 0.02].map((x): Part => ({ geo: rb(0.13, 0.66, 0.06, 0.02), c: A(k, C.red), p: [x, 0, 0.12] }))];
+  return ticketBase(k);
 }
 function snowflake(r: number, c: string, z: number, x = 0, y = 0): Part[] {
   const out: Part[] = [];
@@ -99,9 +99,9 @@ function snowflake(r: number, c: string, z: number, x = 0, y = 0): Part[] {
   out.push({ geo: sp(r * 0.22), c, p: [x, y, z + 0.02] });
   return out;
 }
-/** MIDWINTER TICKET: red stub ticket, two white bars lying flat. */
+/** MIDWINTER TICKET: a plain red stub ticket. */
 function midwinterTicket(k: Ramp): Part[] {
-  return [...ticketBase(k), ...[-0.17, 0.17].map((y): Part => ({ geo: rb(0.66, 0.13, 0.06, 0.02), c: A(k, C.white), p: [-0.14, y, 0.12] }))];
+  return ticketBase(k);
 }
 /** CARNIVAL PRIZE TOKEN: a fat brass token with a raised rim and a plain red inlay. */
 function carnivalToken(k: Ramp): Part[] {

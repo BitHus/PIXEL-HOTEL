@@ -1,5 +1,5 @@
 // THE WAY IN WORDS (town list + guide lines, 22 Dec; vault 'De weg vinden' actions 1 and 4): where a place of the town is, said with things you
-// SEE there ("Past the fountain, the green seed sack sign"). Only true words: they are worked out from the town's own cells (shared townMap)
+// SEE there ("Past the fountain, the green arched sign"). Only true words: they are worked out from the town's own cells (shared townMap)
 // and from where the player stands, never left or right (the camera turns). A stall is named by its hanging SIGN, not its awning: in a snowy
 // festival the awnings are white, and three stalls have a wooden, slate or boat roof. Pure: no DOM, no time.
 import { townExits, townMap, type StallId, type TownExitView, type TownPin } from '@pixel-hotel/shared';
@@ -10,19 +10,19 @@ export interface Cell {
   row: number;
 }
 
-/** Each stall's sign: the band's colour and the picture on it (stallEmblems.ts `what`; the test keeps the two together). */
+/** Each stall's sign: the colour and the shape of its plain board (stallEmblems.ts `shape`; the test keeps the two together). */
 export const SIGN_WORDS: Readonly<Record<StallId, string>> = {
-  seed_barrow: 'green seed sack sign',
-  plank_peg: 'red chair sign',
-  hoop_stave: 'orange barrel sign',
-  chip_chisel: 'grey stone blocks sign',
-  loose_thread: 'purple thread sign',
-  square_anvil: 'blue anvil sign',
-  odd_shelf: 'light blue claw sign',
-  parcel_counter: 'yellow parcel sign',
-  hook_kettle: 'blue kettle sign',
-  tinker_rack: 'orange lantern sign',
-  bolt_bobbin: 'pink rug sign',
+  seed_barrow: 'green arched sign',
+  plank_peg: 'red round sign',
+  hoop_stave: 'orange round sign',
+  chip_chisel: 'grey square sign',
+  loose_thread: 'purple square sign',
+  square_anvil: 'blue pointed sign',
+  odd_shelf: 'light blue arched sign',
+  parcel_counter: 'yellow pointed sign',
+  hook_kettle: 'blue round sign',
+  tinker_rack: 'orange arched sign',
+  bolt_bobbin: 'pink square sign',
 };
 
 /** This near (cells) a place is in view: no landmark needed. */

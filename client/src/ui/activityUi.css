@@ -221,7 +221,8 @@ body.in-mine3d #ui .mine3d-depth {
   padding: 0 9px;
   font-size: 14px;
 }
-body.in-mine3d #ui .mine3d-depth-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+body.in-mine3d #ui .mine3d-depth-name { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; line-height: 1.1; }
+body.in-mine3d #ui .mine3d-depth-name > :first-child { font-size: 12px; color: var(--ui-accent, #feae34); }
 body.in-mine3d #ui .mine3d-chevron { flex: none; }
 body.in-mine3d #ui .run-bar.ui-hud.run-bar {
   z-index: 6;
