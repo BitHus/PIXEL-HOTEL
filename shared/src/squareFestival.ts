@@ -4,7 +4,7 @@
 // The 3D dressing (garlands on the wall and every stall's awning, a dressed pine, snow caps, falling snow, the festival sign) is
 // client/src/three/square/squareFestival3d.ts.
 import data from '../data/squareFestivals.json';
-import { buildingCols, SQUARE_HOTEL_DOOR, squareLookup, STALLS, STALL_D, STALL_W, TOWN, type SquareScene } from './square.ts';
+import { buildingCols, SQUARE_HOTEL_DOOR, squareLookup, STALL_D, STALL_W, TOWN, type SquareScene } from './square.ts';
 import { BUILD_CELL, SQUARE_H, SQUARE_W } from './config.ts';
 import { poseAtCell } from './furniture.ts';
 import type { PaletteName } from './palette.ts';
@@ -121,7 +121,7 @@ export interface FestivalSwag {
   sag: number;
 }
 
-/** The castle wall's garland (below the bunting) and one swag along the front edge of every stall's canopy. Pure, cells.
+/** The castle wall's garland (below the bunting). The stalls wear none (owner, 24 Dec 2026). Pure, cells.
  * TOWN MAP slice 1: the wall swags hang only on the stretches of the back wall that no house front covers and that are not the Grand Hotel
  * door, each at most WALL_SWAG_MAX cells (a stretch under 1.5 cells gets none). */
 export function festivalSwags(): FestivalSwag[] {
@@ -138,9 +138,7 @@ export function festivalSwags(): FestivalSwag[] {
     }
     x = Math.max(x, c.x1);
   }
-  // The stalls: the canopy's front edge (stalls3d AWNING_FRONT 2.3, AWNING_EDGE 0.86 from the back), corner to corner.
-  const stalls = STALLS.map((s) => ({ x0: s.cell.c + 0.12, x1: s.cell.c + STALL_W - 0.12, z: s.cell.r + 0.96, y: 2.2, sag: 0.15 }));
-  return [...wall, ...stalls];
+  return wall;
 }
 
 /** A wall swag is at most this many cells long. */

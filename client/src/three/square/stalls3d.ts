@@ -2,14 +2,15 @@
 // awning, back shelf, crates and its goods: real furniture models at the carpenter, seed sacks and produce at the barrow) + its seller (a role
 // doll behind the counter); the covered stalls share ONE baked "setting up" mesh drawn instanced; every sign is planes of ONE canvas
 // atlas (one draw call); every lantern glass is one glow mesh. Invisible boxes are the tap targets. No rules here.
-// MARKET M1 (22 Dec, vault 'Markt opnieuw'): the giant sign board on the awning is gone. A stall is known by its roof, its ROOF EMBLEM
-// (stallFinial3d.ts, baked into the stall), a SMALL two-sided sign on an iron arm square to the counter, and the same badge on the
-// awning's front and back apron: from any side at least one of them shows.
+// MARKET M1 (22 Dec, vault 'Markt opnieuw'): the giant sign board on the awning is gone. A stall is known by its roof
+// and its goods (stallModels3d.ts, 24 Dec), a SMALL two-sided sign on an iron arm square to the counter, and the same badge on the
+// roof's back edge: from any side at least one of them shows.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BUILD_CELL, STALLS, STALL_D, STALL_W, TOWN, tavernFrontWords, type PaletteName, type Point, type StallDef, type StallId, type SquareView } from '@pixel-hotel/shared';
 import { TOWN_TOOLS } from '../people/held3d.ts';
 import { Character } from '../character.ts';
+import { natureMaterial } from '../nature/paint3d.ts';
 import { YAW } from '../core/facing.ts';
 import { box, cyl, hex, U } from '../kit.ts';
 import { sellerLook } from './townDress3d.ts';
@@ -17,14 +18,12 @@ import { bake, bakeHide, bakedGlow, bakedSolid, freeTemplate } from './squareBak
 import { cullDolls } from './squareQuadrants.ts';
 import { townCull } from './squareCull.ts';
 import { mergeDollShadows } from './dollShadows3d.ts';
-import { stallFinial } from './stallFinial3d.ts';
 import { festivalSignPose } from './squareFestival3d.ts';
-import { stallShelf } from './stallGoods3d.ts';
-import { stallWares } from './stallWares3d.ts';
-import { AWNING_BACK, AWNING_EDGE, AWNING_FRONT, type AwningShape } from './stallAwning3d.ts';
-import { booth, BOOTHS, COUNTER_H, PLAIN_BOOTH, SELLER_STEP, SELLER_Z, SMALL_SIGN } from './stallBooths3d.ts';
-import { roofLook, type RoofKind } from './stallRoofs3d.ts';
-import { stallRug, stallYardClutter } from './stallClutter3d.ts';
+import { AWNING_BACK, AWNING_EDGE, AWNING_FRONT } from './stallAwning3d.ts';
+import { booth, COUNTER_H, PLAIN_BOOTH, SELLER_STEP, SELLER_Z, SMALL_SIGN } from './stallBooths3d.ts';
+import { buildStall, stallRoof } from './stallModels3d.ts';
+import { roofLook, type RoofLook } from './stallRoofs3d.ts';
+import { STALL_SIGN } from './stallKit3d.ts';
 import { plate, tavernBoardPose } from './townHouses3d.ts';
 import { BADGE_H, BADGE_W, stallBadge } from './stallEmblems.ts';
 
@@ -47,9 +46,9 @@ export interface Stalls3d {
 }
 
 /** Midwinter: a narrow rim of snow on a stall's own roof (its underside is never seen). */
-function roofSnow(t: THREE.Object3D, roof: RoofKind, shape: AwningShape): void {
+function roofSnow(t: THREE.Object3D, roof: RoofLook): void {
   const g = new THREE.Group();
-  roofLook(roof, shape).snow(g);
+  roof.snow(g);
   t.add(bakeHide(g, 'down'));
 }
 
@@ -57,7 +56,7 @@ function roofSnow(t: THREE.Object3D, roof: RoofKind, shape: AwningShape): void {
 function coveredTemplate(snow: boolean): THREE.Group {
   const t = new THREE.Group();
   booth(t, PLAIN_BOOTH, 'tan', true);
-  if (snow) roofSnow(t, 'awning', 'lean');
+  if (snow) roofSnow(t, roofLook('lean'));
   box(t, STALL_W - 0.06, 0.06, 0.82, 'sand', STALL_W / 2, COUNTER_H, STALL_D - 0.5, 0.02);
   box(t, STALL_W - 0.02, 0.5, 0.04, 'sand', STALL_W / 2, COUNTER_H - 0.44, STALL_D - 0.1, 0);
   for (const [x, y] of [[0.7, 0], [1.25, 0], [0.98, 0.48]] as const) {
@@ -211,20 +210,9 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
   // Open stalls: one baked mesh each, the seller behind the counter.
   for (const s of STALLS.filter(isOpen)) {
     const tpl = new THREE.Group();
-    booth(tpl, BOOTHS[s.id] ?? PLAIN_BOOTH, s.awning as PaletteName, false, s.dress?.awning ?? 'lean', s.dress?.cloth ?? 'stripe');
-    // TM8: the rug under the stall and the clutter in its side yard (stallClutter3d.ts).
-    if (s.dress?.rug) stallRug(tpl, s.dress.rug as PaletteName);
-    stallYardClutter(tpl, s);
-    // 22 Dec: ONE counter layout for every stall (stallWares3d.ts): the range on the left cloth with a drop in the awning
-    // colour; the stall's own stock side at the back (stallGoods3d.ts). MARKET M1: the hero ware is the ROOF EMBLEM (stallFinial3d.ts).
-    // Goods under the roof: the camera is always above them, their undersides are never seen (dropped by the bake).
-    const goods = new THREE.Group();
-    stallShelf(goods, s.id);
-    stallWares(goods, s.id, s.awning as PaletteName);
-    tpl.add(bakeHide(goods, 'down'));
-    stallFinial(tpl, s.id);
+    buildStall(tpl, s.id); // 24 DEC: a whole model per stall, from the owner's stall sheets (stallModels3d.ts)
     bakeHide(tpl, 'down'); // 24 DEC: no underside of a stall is ever seen (bakedSolid casts its shadow from the tops)
-    if (snowy) roofSnow(tpl, (BOOTHS[s.id] ?? PLAIN_BOOTH).roof, s.dress?.awning ?? 'lean');
+    if (snowy) roofSnow(tpl, stallRoof(s.id, true));
     const b = bake(tpl);
     // BOX NPCS 9 DEC: one bake, every good always (the old far bake made goods pop in and out as you walked; the camera is orthographic,
     // so a stall far from you is no smaller on screen).
@@ -300,25 +288,27 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
   const atlas = signAtlas(STALLS.map((s) => ({ id: s.id, ring: s.awning as PaletteName, closed: !isOpen(s) })), words);
   // alphaTest: the plaque's rounded corners are cut away (no blending, so no sort cost).
   // A little self-light (the same atlas): a tilted dark plaque under the awning's shade still reads at the far camera.
-  const signMat = new THREE.MeshStandardMaterial({ map: atlas.tex, roughness: 0.7, alphaTest: 0.5, emissive: 0xffffff, emissiveMap: atlas.tex, emissiveIntensity: 0.35 });
+  // 24 DEC: the town's own material, so a sign opens round the player together with the roof it hangs on (it stayed in the air alone).
+  const signMat = natureMaterial();
+  Object.assign(signMat, { map: atlas.tex, roughness: 0.7, vertexColors: false, alphaTest: 0.5, emissive: new THREE.Color(0xffffff), emissiveMap: atlas.tex, emissiveIntensity: 0.35 });
   owned.push(atlas.tex, signMat);
   const planes: THREE.BufferGeometry[] = [];
   // MARKET M1 SMALL SIGNS: per stall the sign under its iron arm, square to the counter (two faces: you read it walking along the row from
-  // either end), and the badge on the roof's front and back edge (stallRoofs3d.ts says where; two more planes). Four planes a stall, one draw call.
+  // either end), and the badge on the roof's back edge (stallModels3d.ts says where). One draw call.
   STALLS.forEach((s, i) => {
     const r = atlas.plaque[i]!;
     const p = at(s);
     const open = isOpen(s);
-    const b = open ? (BOOTHS[s.id] ?? PLAIN_BOOTH) : PLAIN_BOOTH;
-    const { front, back } = roofLook(b.roof, open ? (s.dress?.awning ?? 'lean') : 'lean');
+    const { front, back } = stallRoof(s.id, open);
+    const sign = open ? STALL_SIGN : { x: 0.14, ...SMALL_SIGN };
     const add = (w: number, h: number, yaw: number, x: number, y: number, z: number): void => {
       const g = atlasPlane(w, h, r);
       g.rotateY(yaw);
       g.translate(p.x + x, y, p.z + z);
       planes.push(g);
     };
-    for (const side of [1, -1]) add(SMALL_SIGN.w, SMALL_SIGN.h, (side * Math.PI) / 2, 0.14 + side * 0.012, SMALL_SIGN.y + SMALL_SIGN.h / 2, SMALL_SIGN.z);
-    add(APRON_BADGE.w, APRON_BADGE.h, 0, STALL_W / 2, front.y, front.z);
+    for (const side of [1, -1]) add(sign.w, sign.h, (side * Math.PI) / 2, sign.x + side * 0.012, sign.y + sign.h / 2, sign.z);
+    if (front) add(APRON_BADGE.w, APRON_BADGE.h, 0, STALL_W / 2, front.y, front.z);
     add(APRON_BADGE.w, APRON_BADGE.h, Math.PI, STALL_W / 2, back.y, back.z);
   });
   if (fest && !fest.stallOnly) {

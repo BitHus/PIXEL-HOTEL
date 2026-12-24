@@ -24,11 +24,11 @@ const STOVE_LIGHT = 2.5;
 interface Live { o: THREE.Object3D; mesh: THREE.Mesh; work: StationPart; order: number; p: THREE.Vector3; r: THREE.Euler; shown: boolean; id: number; at: THREE.Matrix4 }
 interface Station { uid: number; type: string; model: THREE.Group; parts: Live[]; fires: Flame[]; k: number; poke: number; hit: number; phase: number; light: number }
 
-/** The town smith's strokes (the anvil of square/stallBooths3d.ts forge, in cells from his stall's corner), at the moments you hear them. */
+/** The town smith's strokes (the anvil of square/stallModels3d.ts ANVIL, in cells from his stall's corner), at the moments you hear them. */
 export function townSparks(pool: Pick<Particles3d, 'one'>, delays: readonly number[]): void {
   const at = getStall('square_anvil')?.cell;
   if (!at || reducedMotion()) return;
-  for (const d of delays) setTimeout(() => { for (let i = 0; i < 8; i++) pool.one(SPARK, at.c + 0.5, 0.88, at.r + 0.76); }, d * 1000);
+  for (const d of delays) setTimeout(() => { for (let i = 0; i < 8; i++) pool.one(SPARK, at.c + 0.56, 0.88, at.r + 1.44); }, d * 1000);
 }
 
 export interface StationWorkHooks {

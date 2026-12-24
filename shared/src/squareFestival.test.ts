@@ -57,11 +57,10 @@ describe('CS7 SQUARE EVENTS (festival dressing from the event calendar)', () => 
     }
   });
 
-  it('garland swags: the wall plus one per stall, all on the square, never over the Grand Hotel door', () => {
+  it('garland swags: on the castle wall only (none on the stalls), never over the Grand Hotel door', () => {
     const swags = festivalSwags();
-    const wallN = swags.filter((s) => s.z < 0.5).length;
-    expect(wallN).toBeGreaterThan(0);
-    expect(swags).toHaveLength(wallN + STALLS.length);
+    expect(swags.length).toBeGreaterThan(0);
+    expect(swags.every((s) => s.z < 0.5)).toBe(true);
     for (const s of swags) {
       expect(s.x0).toBeLessThan(s.x1);
       expect(s.x0).toBeGreaterThanOrEqual(0);
@@ -70,9 +69,8 @@ describe('CS7 SQUARE EVENTS (festival dressing from the event calendar)', () => 
       expect(s.z).toBeLessThanOrEqual(SQUARE_H);
       expect(s.y - s.sag).toBeGreaterThan(1.4); // above a doll's head
     }
-    const wall = swags.filter((s) => s.z < 0.5);
     const d = SQUARE_HOTEL_DOOR;
-    for (const s of wall) {
+    for (const s of swags) {
       expect(s.x1 <= d.col - 0.4 || s.x0 >= d.col + d.w + 0.4, `${s.x0}-${s.x1}`).toBe(true);
       expect(s.x1 - s.x0).toBeLessThanOrEqual(WALL_SWAG_MAX + 1e-9);
       // TOWN MAP slice 1: never across a house front on the back wall.
