@@ -246,7 +246,9 @@ export function roomMats(room: Room): DoorMat[] {
     // The park's gate stands in the east: the mat's +z turns west, into the park.
     const g = parkGateRect(room);
     const s = spec('front', g.h / U, 1.8, 0.3, 0.38);
-    s.color = new THREE.Color(hex(DOOR_GLOW[front]));
+    // Out of doors no fan of yellow light on the path: only the pale arrows that point out.
+    s.color = new THREE.Color(hex('cream'));
+    s.fan = 0;
     out.push({ key: 'front', spec: s, x: (g.x + g.w) / U, z: (g.y + g.h / 2) / U, yaw: -Math.PI / 2 });
   } else if (front) {
     const zone = doorZoneRect(room);

@@ -461,8 +461,8 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
   })();
   const poolMat = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
   const pondLamps = LAKE_POND_DECOR.filter((d) => d.kind === 'lantern').map((d) => [d.x / 32, d.y / 32] as const);
-  const lamps = [...WOODS.lamps, ...pondLamps, ...gatePillars().map((p) => [p.x - 0.7, p.z] as const), [WOODS.fire.x, WOODS.fire.y], [tx, tz], [lx, lz], [bridge.c - 0.2, bridge.r + bridge.h - 0.35], [bridge.c + bridge.w + 0.2, bridge.r + 0.35]] as const;
-  const pools = instanced(new THREE.PlaneGeometry(5.2, 5.2).rotateX(-Math.PI / 2), poolMat, lamps.map(([x, z]) => placeAt(x, 0.05, z)), undefined, false);
+  const lamps = [...WOODS.lamps, ...pondLamps, ...gatePillars().map((p) => [p.x - 0.7, p.z] as const), ...[0, 0].map(() => [WOODS.fire.x, WOODS.fire.y] as const), [WOODS.gazebo.x, WOODS.gazebo.y], [tx, tz], [lx, lz], [bridge.c - 0.2, bridge.r + bridge.h - 0.35], [bridge.c + bridge.w + 0.2, bridge.r + 0.35]] as const;
+  const pools = instanced(new THREE.PlaneGeometry(5.2, 5.2).rotateX(-Math.PI / 2), poolMat, lamps.map(([x, z]) => placeAt(x, 0.05, z)), lamps.map(([x]) => (x === WOODS.fire.x ? '#ffa04a' : '#ffe3bd')), false);
   pools.receiveShadow = false;
   pools.renderOrder = 2;
   group.add(pools);
@@ -496,6 +496,7 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
   return {
     group,
     floor: [floor],
+    openAir: true,
     windowGlass: new THREE.MeshStandardMaterial(),
     cutaway() {},
     animate(t) {
@@ -509,7 +510,7 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
       garden.update(t, dark);
       flakes?.update(dt, t, uniforms.uMe.value);
       glass.emissiveIntensity = 0.35 + 2.2 * dark;
-      poolMat.opacity = (dress.snow ? 0.3 : 0.62) * dark; // snow is bright already: more would burn out
+      poolMat.opacity = (dress.snow ? 0.34 : 0.5) * dark; // snow is bright already: more would burn out
       pools.visible = dark > 0.02;
       birds.update(t, dt, uniforms.uMe.value, dark, reducedMotion());
       const day = dark < 0.5;

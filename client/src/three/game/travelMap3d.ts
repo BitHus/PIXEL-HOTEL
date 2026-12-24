@@ -317,7 +317,7 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
       const shown = p ?? here;
       pickPic.replaceChildren(shown ? mapArtImg(PIC[shown.id], 1, '', shown.locked !== null) : mapArtImg('doll', 2));
       if (!p) {
-        pickName.textContent = here || elsewhere ? `You are at ${here ? here.name : elsewhere}` : 'Where to?';
+        pickName.textContent = here || elsewhere ? `You are at ${here ? (here.id === 'lakeside' ? 'the park' : here.name) : elsewhere}` : 'Where to?';
         pickLineEl.textContent = note ?? 'Tap a place on the map to see it.';
         go.hidden = true;
         delete go.dataset.pin;

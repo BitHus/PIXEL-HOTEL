@@ -104,6 +104,8 @@ export interface Lake3dHooks {
   afterChange(): void;
   /** L2e TOWN PARK: stepping onto the park's town gate walks back onto the castle square. Absent = no gate (park off). */
   toTown?(): void;
+  /** Nothing open on top: no gate button over the map or a panel. */
+  playing?(): boolean;
   /** Same destination as the tavern pin on the travel map. */
   toTavern?(): void;
   /** SURPRISE LADDER V5: a chest landed from the line goes to the shared opening (fx/surpriseOpen3d.ts). */
@@ -1328,7 +1330,7 @@ export function setupLake3d(h: Lake3dHooks) {
       const dtMs = dt * 1000;
       hold.tick();
       // L2e TOWN PARK: the town gate (DOOR INTENT): the button on it or a push out through it; never with a line out.
-      if (h.toTown && parkRoom) gateWatch.frame(onParkGate(parkRoom, me.pos) ? GATE : null, me.c.walking, dt, session === null && !casting);
+      if (h.toTown && parkRoom) gateWatch.frame(onParkGate(parkRoom, me.pos) ? GATE : null, me.c.walking, dt, session === null && !casting && (h.playing?.() ?? true));
       // S2: the park's townsfolk and ducks; a bench the avatar left (a walk elsewhere stood it up) is free again.
       life?.remote(onlineLinks()?.parkSeatsHeld() ?? NO_SEATS);
       life?.update(dt, t, prefersReducedMotion());

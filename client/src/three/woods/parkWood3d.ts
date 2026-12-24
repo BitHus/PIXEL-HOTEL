@@ -50,8 +50,10 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
   let castGen = 0;
   let toolUntil = 0;
   let rest: { seat: ParkSeat; sat: boolean } | null = null;
+  /** On the way to your land: the road's button stays away until you step off the road's end. */
+  let going = false;
   const watch = createDoorWatch();
-  const landDoor: DoorHere = { key: 'park-land', out: OUT_RIGHT, label: 'To your land', go: () => h.toLand() };
+  const landDoor: DoorHere = { key: 'park-land', out: OUT_RIGHT, label: 'To your land', go: () => { going = true; h.toLand(); } };
 
   const takeHooks = { api, toast, afterTake: () => h.bagChanged() };
   const near = (n: WoodsNode): boolean => Math.hypot(me.pos.x - n.x, me.pos.y - n.y) <= WOODS_REACH_PX - 6;
@@ -255,11 +257,14 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
       if (rest.sat && !me.c.walking) me.c.walk([{ ...me.pos }, standPx(rest.seat)]);
       rest = null;
     }
-    watch.frame(woodsGateAt(me.pos) === 'land' ? landDoor : null, me.c.walking, dt, h.playing() && !lake.fishing);
+    const onRoad = woodsGateAt(me.pos) === 'land';
+    going &&= onRoad;
+    watch.frame(onRoad && !going ? landDoor : null, me.c.walking, dt, h.playing() && !lake.fishing);
   };
   lake.enter = async (room: Room) => {
     if (isParkRoom(room)) {
       visit++;
+      going = false;
       watch.reset();
       rest = null;
       void api.woodsVisit(true);
