@@ -1,7 +1,7 @@
 // 3D outdoors: small shared pieces for the farm and the lakeside (a seeded hash, a round leafy tree, grass tufts, butterflies,
 // fireflies). Code-made models only, colours from kit.ts. No rules here.
 import * as THREE from 'three';
-import { BARK, type Bunch, crown as addCrown, LEAF, type Soup, stump, tier, trunk } from '../nature/foliage.ts';
+import { BARK, canopy, type CrownShape, LEAF, leafTexture, type LeafTone, type Soup, soupGeo, stump, trunk } from '../nature/foliage.ts';
 import { box, cyl, hex, mat } from '../kit.ts';
 import { createSkyBackdrop } from '../fx/skyDome3d.ts';
 
@@ -16,33 +16,21 @@ export function hash2(a: number, b: number, salt = 0): number {
 let leafMat: THREE.MeshStandardMaterial | null = null;
 /** A leaf kit triangle list (nature/foliage.ts) as one mesh; every such mesh shares one matte vertex-colour material. */
 export function soupMesh(s: Soup): THREE.Mesh {
-  const m = new THREE.Mesh(soupGeometry(s), (leafMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })));
+  const m = new THREE.Mesh(soupGeometry(s), (leafMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, map: leafTexture(), roughness: 0.9 })));
   m.castShadow = m.receiveShadow = true;
   return m;
 }
-export function soupGeometry(s: Soup): THREE.BufferGeometry {
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(s.pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(s.nrm, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(s.col, 3));
-  return g;
-}
+export const soupGeometry = soupGeo;
 const soup = (): Soup => ({ pos: [], nrm: [], col: [] });
 
-/** The round tree's crown (its middle 1.5 up, about 0.8 wide at s = 1), four looks by `seed`: a heavy oak, an upright elm, a low apple and
- * a pale parasol. */
+/** The round tree's crown, four looks by `seed`: a broad oak, an upright elm, a low apple and a pale parasol. */
+const LOOKS: readonly (readonly [CrownShape, LeafTone, number])[] = [['oak', LEAF.oak, 0.72], ['elm', LEAF.elm, 0.7], ['apple', LEAF.apple, 0.78], ['parasol', LEAF.pear, 0.78]];
 function roundCrown(out: Soup, s: number, seed: number): void {
-  const looks: readonly [Bunch[], (typeof LEAF)['oak']][] = [
-    [[...tier(5, 0.54, 1.3, 0.42, 0.35, seed), ...tier(3, 0.28, 1.74, 0.44, 0.35, seed + 1)], LEAF.oak],
-    [[...tier(4, 0.36, 1.24, 0.42, 0.38, seed), ...tier(3, 0.26, 1.74, 0.4, 0.36, seed + 1), { x: 0, y: 2.16, z: 0, r: 0.34, h: 0.3 }], LEAF.elm],
-    [[...tier(5, 0.5, 1.22, 0.4, 0.32, seed), ...tier(3, 0.26, 1.58, 0.42, 0.33, seed + 1)], LEAF.apple],
-    [[{ x: 0, y: 1.5, z: 0, r: 0.5, h: 0.32 }, ...tier(6, 0.6, 1.4, 0.36, 0.28, seed), ...tier(3, 0.26, 1.72, 0.38, 0.28, seed + 1)], LEAF.pear],
-  ];
-  const [list, tone] = looks[seed % looks.length]!;
-  addCrown(out, list, tone, { s, seed });
+  const [shape, tone, k] = LOOKS[seed % LOOKS.length]!;
+  canopy(out, shape, 1, tone, { s: s * k, yaw: seed });
 }
 const roundTrunk = (out: Soup, s: number, seed: number): void =>
-  trunk(out, 0, 0, 0, { line: [[0, 0, 0, 0.26 * s], [0.06 * s, 0.22 * s, 0, 0.18 * s], [0, 1.25 * s, 0, 0.13 * s]], n: 6, roots: 0.85, seed }, BARK.oak);
+  trunk(out, 0, 0, 0, { line: [[0, 0, 0, 0.26 * s], [0.06 * s, 0.22 * s, 0, 0.18 * s], [0, 1.3 * s, 0, 0.13 * s]], n: 6, roots: 0.85, seed }, BARK.oak);
 
 /** A round leafy tree of the leaf kit. y = 0 at its foot; about 2.2 units tall at s = 1. Two draw calls: the trunk, and the crown as a
  *  group of its own (it sways, the tree shakes and falls). */
@@ -277,7 +265,7 @@ export function forest(spots: readonly { x: number; z: number; s: number }[], sa
     const s = soup();
     roundTrunk(s, 1, k);
     roundCrown(s, 1, k);
-    g.add(instanced(soupGeometry(s), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), list));
+    g.add(instanced(soupGeometry(s), (leafMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, map: leafTexture(), roughness: 0.9 })), list));
   });
   return g;
 }

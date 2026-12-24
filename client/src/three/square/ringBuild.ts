@@ -1,11 +1,12 @@
 // CS-1 OUTER RING (ringPlan.ts): the geometry collector. Every shape of the ring is written straight into vertex-coloured triangle lists,
 // one list per BIN (ringPlan.ringBin, by the middle of the PART it belongs to: a whole pine, a whole boat), so each bin becomes ONE mesh
 // with the square's one baked material (squareBake.ts bakedSolid: lit, so it follows the hour grade and the night like the town) and is
-// culled on its own. No Mesh objects, no materials per shape, no textures. Faces that look straight down are dropped (never seen from the
+// culled on its own. No Mesh objects, no materials per shape, no textures but the leaf atlas (shelf). Faces that look straight down are dropped (never seen from the
 // 30-degree camera). Glowing bits (lanterns) go to one list for the square's glow material. No rules here.
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
+import { firUv } from '../nature/foliage.ts';
 import { ringBin, ringDetailBin, ringFlatBin } from './ringPlan.ts';
 
 const colours = new Map<PaletteName, THREE.Color>();
@@ -32,6 +33,9 @@ const colOf = (c: Col): THREE.Color => (typeof c === 'string' ? pal(c) : c);
 interface List {
   pos: number[];
   col: number[];
+  nrm: number[];
+  /** The place in the leaf atlas; 0, 0 = plain. */
+  uv: number[];
 }
 /** One part (a pine, a boat, a ribbon chunk): its triangles, its ground middle, whether it is a detail, how high it reaches. */
 interface Part extends List {
@@ -65,7 +69,7 @@ const unit = {
 
 export class RingBuilder {
   private readonly parts: Part[] = [];
-  private readonly glowList: List = { pos: [], col: [] };
+  private readonly glowList: List = { pos: [], col: [], nrm: [], uv: [] };
   private cur: Part;
   private glowing = false;
   /** Triangles written (for the report and the tests). */
@@ -76,7 +80,7 @@ export class RingBuilder {
   }
 
   private newPart(cx: number, cz: number, detail: boolean): Part {
-    const p: Part = { pos: [], col: [], cx, cz, detail, top: -Infinity, bot: Infinity };
+    const p: Part = { pos: [], col: [], nrm: [], uv: [], cx, cz, detail, top: -Infinity, bot: Infinity };
     this.parts.push(p);
     return p;
   }
@@ -113,6 +117,10 @@ export class RingBuilder {
     // A corner deep under the ground is pulled up to FLOOR_Y (unseen; keeps the square's 'nothing far under the ground' check).
     l.pos.push(a.x, Math.max(FLOOR_Y, a.y), a.z, b.x, Math.max(FLOOR_Y, b.y), b.z, c.x, Math.max(FLOOR_Y, c.y), c.z);
     l.col.push(k.r, k.g, k.b, k.r, k.g, k.b, k.r, k.g, k.b);
+    // One flat normal a face, no picture.
+    const n = e1.cross(e2).divideScalar(len);
+    for (let i = 0; i < 3; i++) l.nrm.push(n.x, n.y, n.z);
+    l.uv.push(0, 0, 0, 0, 0, 0);
     this.tris++;
   }
 
@@ -168,15 +176,29 @@ export class RingBuilder {
     }
   }
 
-  /** A pine's skirt: a cone whose rim runs out into n drooping points (n triangles: a point has its foot on the rim, its tip hangs lower). */
-  skirt(r: number, h: number, n: number, col: Col, x: number, y: number, z: number, turn = 0): void {
-    const m = this.matrix(x, y, z, 1, 1, 1, turn).clone();
-    const tip = new THREE.Vector3(0, h, 0).applyMatrix4(m);
-    const at = (a: number, out: number, yy: number): THREE.Vector3 => new THREE.Vector3(Math.cos(a) * out, yy, Math.sin(a) * out).applyMatrix4(m);
-    const step = (Math.PI * 2) / n;
-    // One whole round shelf whose rim hangs a little lower at every other corner (like nature/foliage.ts pineSkirt), one triangle a side.
-    const rim = (i: number): THREE.Vector3 => at(i * step, r * ((i % n) % 2 ? 0.9 : 1), h * ((i % n) % 2 ? 0.05 : -0.03));
-    for (let i = 0; i < n; i++) this.tri(rim(i), tip, rim(i + 1), col);
+  /** A shelf of a fir (7 triangles): the leaf kit's painted boughs (nature/foliage.ts) on a round cone with soft normals. `plain` = snow on it. */
+  shelf(r: number, h: number, col: THREE.Color, x: number, y: number, z: number, turn = 0, plain = false): void {
+    const n = 7;
+    const l = this.cur;
+    // A corner sits in the middle of a bough: the painted notch between two boughs lies on the edge.
+    const rim = (i: number): number[] => {
+      const a = ((i + 0.5) / n) * Math.PI * 2;
+      const [c, s] = [Math.cos(a + turn), Math.sin(a + turn)];
+      return [x + c * r, y, z + s * r, c * 0.6, 0.6, s * 0.6, ...(plain ? [0, 0] : firUv(a, 0.98))];
+    };
+    for (let i = 0; i < n; i++) {
+      const [p, q] = [rim(i), rim(i + 1)];
+      const top = [x, y + h, z, p[3]! + q[3]!, 1, p[5]! + q[5]!, ...(plain ? [0, 0] : firUv(((i + 1) / n) * Math.PI * 2, 0.3))];
+      for (const v of [p, top, q]) {
+        l.pos.push(v[0]!, v[1]!, v[2]!);
+        l.nrm.push(v[3]!, v[4]!, v[5]!);
+        l.uv.push(v[6]!, v[7]!);
+        l.col.push(col.r, col.g, col.b);
+      }
+      this.tris++;
+    }
+    l.top = Math.max(l.top, y + h);
+    l.bot = Math.min(l.bot, y);
   }
 
   /** An open n-sided tube (a trunk, a post, a tower body): 2n triangles. `rx` / `rz` lay it down. */
@@ -283,14 +305,16 @@ export class RingBuilder {
       }
   }
 
-  /** The bins as geometries (flat normals), and the glow list. */
+  /** The bins as geometries (flat normals, soft ones on the firs), and the glow list. */
   finish(): { bins: Map<string, THREE.BufferGeometry>; glow: THREE.BufferGeometry | null } {
     const toGeo = (l: List): THREE.BufferGeometry | null => {
       if (l.pos.length === 0) return null;
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(l.pos, 3));
       g.setAttribute('color', new THREE.Float32BufferAttribute(l.col, 3));
-      g.computeVertexNormals(); // non-indexed: one flat normal per face
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(l.nrm, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(l.uv, 2));
+      g.normalizeNormals();
       g.computeBoundingSphere();
       g.computeBoundingBox();
       return g;
@@ -301,11 +325,13 @@ export class RingBuilder {
       const key = p.detail ? ringDetailBin(p.cx, p.cz) : p.top - p.bot < FLAT_TOP ? ringFlatBin(p.cx, p.cz) : ringBin(p.cx, p.cz);
       let l = lists.get(key);
       if (!l) {
-        l = { pos: [], col: [] };
+        l = { pos: [], col: [], nrm: [], uv: [] };
         lists.set(key, l);
       }
       for (let i = 0; i < p.pos.length; i++) l.pos.push(p.pos[i]!);
       for (let i = 0; i < p.col.length; i++) l.col.push(p.col[i]!);
+      for (let i = 0; i < p.nrm.length; i++) l.nrm.push(p.nrm[i]!);
+      for (let i = 0; i < p.uv.length; i++) l.uv.push(p.uv[i]!);
     }
     // Small bins (a lone rock far out) join the next bin of their band toward the town's middle column: fewer draw calls for a few
     // triangles. Only into a bin that is not small itself (no chains of merges: a bin's box stays near its things).
@@ -319,6 +345,8 @@ export class RingBuilder {
       if (!into || into.pos.length / 9 < MIN_BIN_TRIS) continue;
       into.pos.push(...l.pos);
       into.col.push(...l.col);
+      into.nrm.push(...l.nrm);
+      into.uv.push(...l.uv);
       lists.delete(k);
     }
     const bins = new Map<string, THREE.BufferGeometry>();

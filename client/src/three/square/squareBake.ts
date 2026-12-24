@@ -98,7 +98,9 @@ function part(mesh: THREE.Mesh, toRoot: THREE.Matrix4, group: { start: number; c
   }
   // A soft-baked model (models/softBake.ts) brings its own vertex colours: they are kept (times the material colour, white there).
   const own = !group && geo.getAttribute('color')?.itemSize === 3;
-  for (const name of Object.keys(geo.attributes)) if (name !== 'position' && name !== 'normal' && !(own && name === 'color')) geo.deleteAttribute(name);
+  // The leaf kit's crowns and bark lie in its atlas (nature/foliage.ts leafTexture): their uv stays; every other texture is dropped.
+  const leafy = own && mesh.userData.leafUv === true;
+  for (const name of Object.keys(geo.attributes)) if (name !== 'position' && name !== 'normal' && !(own && name === 'color') && !(leafy && name === 'uv')) geo.deleteAttribute(name);
   if (!geo.getAttribute('normal')) geo.computeVertexNormals();
   geo.applyMatrix4(toRoot);
   geo = dropGroundFaces(geo, mesh.userData.bakeHide as BakeHide | undefined);
@@ -129,6 +131,8 @@ export function joinBaked(list: readonly THREE.BufferGeometry[]): THREE.BufferGe
   if (list.length === 0) return null;
   // A piece built without a pattern (the land, the ring) is plain where it joins painted ones.
   if (list.some((g) => g.getAttribute('pat'))) for (const g of list) if (!g.getAttribute('pat')) g.setAttribute('pat', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count), 1));
+  // The same for the leaf atlas: plain white (its corner) where a piece has no place in it.
+  if (list.some((g) => g.getAttribute('uv'))) for (const g of list) if (!g.getAttribute('uv')) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count * 2), 2));
   const out = mergeGeometries([...list], false);
   for (const g of list) g.dispose();
   return out;

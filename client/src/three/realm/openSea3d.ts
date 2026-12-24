@@ -4,6 +4,7 @@
 // the Midwinter snow lie on them too. At most 1 + 4 draw calls, in practice 1 to 3. Draws only.
 import * as THREE from 'three';
 import { REALM_GROUND_Y } from '@pixel-hotel/shared';
+import { leafTexture } from '../nature/foliage.ts';
 import { addWood, triGeometry, type TriMesh, type WoodKind } from '../outdoors/woodlandKit.ts';
 import { type CutUniforms, withCut } from './realmChunks.ts';
 import type { BoxNeeded } from './realmCull.ts';
@@ -193,7 +194,7 @@ export function createOpenSea3d(w: SeaWindow, water: THREE.Material, cut: CutUni
   sea.matrixAutoUpdate = false;
   sea.raycast = () => {};
   group.add(sea);
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: leafTexture(), roughness: 0.85, metalness: 0 });
   withCut(mat, cut);
   const isles: { mesh: THREE.Mesh; boxes: THREE.Box3[] }[] = [];
   const spots = isletSpots(w);

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { ball, box, cyl, hex, mat } from '../kit.ts';
 import { arrowBoard, timberPost } from '../square/streetPieces3d.ts';
-import { BARK, blade, bloom, crown, facet, LEAF, mixTone, stump, trunk } from '../nature/foliage.ts';
+import { BARK, blade, bloom, facet, LEAF, mixTone, stump, trunk } from '../nature/foliage.ts';
 import { addWood, type TriMesh, triGeometry, woodHash } from '../outdoors/woodlandKit.ts';
 export { addReed } from '../outdoors/woodlandKit.ts';
 
@@ -189,15 +189,10 @@ export function addFloe(out: TriMesh, x: number, y: number, z: number, k: number
   }
 }
 
-/** The leaf trees you chop: the wood's own shape with extra boughs of leaves, so the big ones near you are full on every side. */
+/** The leaf trees you chop: the wood's own shape with some grass at the foot. */
 export function chopTreeGeometry(kind: 'round' | 'tall'): THREE.BufferGeometry {
   const t = emptyTri();
   addWood(t, kind, 1, 0, 0, 0);
-  const tone = kind === 'tall' ? LEAF.elm : LEAF.oak;
-  const more = kind === 'tall'
-    ? ([[0.5, 1.42, 0.36, 0.36], [-0.56, 1.5, 0.22, 0.36], [-0.04, 1.44, -0.6, 0.36], [0.34, 2.24, -0.3, 0.36]] as const)
-    : ([[-0.84, 1.7, 0.5, 0.4], [-0.34, 1.74, -0.9, 0.4], [0.34, 1.68, 0.9, 0.4], [0.56, 2.24, -0.36, 0.44]] as const);
-  crown(t, more.map(([x, y, z, r]) => ({ x, y, z, r, h: r * 0.8 })), tone, { seed: 5 });
   for (let i = 0; i < 5; i++) {
     const a = i * 1.35 + 0.5;
     blade(t, Math.cos(a) * 0.36, -0.02, Math.sin(a) * 0.36, a, 0.24 + 0.07 * (i % 3), 0.08, 0.1, LEAF.bush.lo, LEAF.bush.hi);

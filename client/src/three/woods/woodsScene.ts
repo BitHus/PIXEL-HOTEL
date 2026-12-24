@@ -13,6 +13,7 @@ import { createSkyBackdrop } from '../fx/skyDome3d.ts';
 import { readEffects } from '../core/particles3d.ts';
 import { buildPondGarden } from '../outdoors/lakeScene.ts';
 import { Fireflies, Flyers, instanced, placeAt } from '../outdoors/outdoorKit.ts';
+import { castWith, leafTexture, padUv } from '../nature/foliage.ts';
 import { addWood, EVERGREEN, type TriMesh, triGeometry } from '../outdoors/woodlandKit.ts';
 import { createSnowfall3d } from '../realm/snowfall3d.ts';
 import { mergeStatic } from '../room/mergeStatic.ts';
@@ -35,22 +36,6 @@ export const SNOW_NODES = 0.72;
 /** The trees you chop open less: only what covers the avatar itself. */
 export const NODE_CUT_R = 0.95;
 
-/** Leaves on a crown: small dabs in a lighter and a darker tone, laid out in the tree's own space (they never swim, whole from every side). */
-const LEAF_GLSL = `
-vec3 leafH(vec3 c) { return fract(sin(vec3(dot(c, vec3(127.1, 311.7, 74.7)), dot(c, vec3(269.5, 183.3, 246.1)), dot(c, vec3(113.5, 271.9, 124.6)))) * 43758.5453); }
-float leafDab(vec3 p, float keep) {
-  vec3 c = floor(p);
-  vec3 h = leafH(c);
-  vec3 d = fract(p) - 0.5 - (h - 0.5) * 0.36;
-  return step(h.x, keep) * smoothstep(0.34, 0.27, length(d * vec3(1.0, 1.25, 1.0)));
-}
-vec3 leafDabs(vec3 col, vec3 at) {
-  float lit = leafDab(at * vec3(4.1, 5.0, 4.1), 0.66);
-  float dim = leafDab(at.zyx * vec3(3.3, 4.1, 3.3) + 17.3, 0.55);
-  col += vec3(0.006, 0.03, 0.024); // the shaded underside stays green, never a black hole
-  col *= 1.0 - 0.07 * dim; // 24 DEC: the crowns have real leaves now, the painted dabs only break up a big face
-  return mix(col, col * vec3(1.6, 1.42, 1.1) + vec3(0.008, 0.014, 0.0), lit * 0.14);
-}`;
 /** 1 on a leaf, 0 on bark, stone and berries (asked before the season colours the leaves). */
 export const leafMask = (col: ArrayLike<number>, from = 0): number[] => {
   const out: number[] = [];
@@ -62,19 +47,18 @@ export const leafMask = (col: ArrayLike<number>, from = 0): number[] => {
 export interface WoodsUniforms { uT: { value: number }; uMe: { value: THREE.Vector3 }; uToCam: { value: THREE.Vector3 } }
 
 /** The wood's vertex-colour material: leaves sway with their height, and what hides the avatar opens. */
-export function woodsMaterial(u: WoodsUniforms, o: { sway?: number; cut?: boolean; hole?: number; snow?: number; leafy?: boolean } = {}): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
+export function woodsMaterial(u: WoodsUniforms, o: { sway?: number; cut?: boolean; hole?: number; snow?: number } = {}): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: leafTexture(), roughness: 0.88 });
   const sway = o.sway ?? 0.035;
   const cut = o.cut !== false;
   const hole = o.hole ?? CUT_R;
   const snow = o.snow;
-  const leafy = o.leafy === true;
-  m.customProgramCacheKey = () => `woods:${sway}:${cut}:${hole}:${snow}:${leafy}`;
+  m.customProgramCacheKey = () => `woods:${sway}:${cut}:${hole}:${snow}`;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>\nuniform float uT;\nvarying vec3 vWoods;\n${snow === undefined ? '' : 'attribute float aUp;\nvarying float vUp;\n'}${leafy ? '\nattribute vec3 aFoot;\nattribute float aLeaf;\nvarying float vLeaf;\nvarying vec3 vLeafAt;' : ''}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>${leafy ? `\n  vLeaf = aLeaf;\n  vLeafAt = position - aFoot + fract(aFoot.zxy * 0.37) * 7.0;` : ''}
+      .replace('#include <common>', `#include <common>\nuniform float uT;\nvarying vec3 vWoods;\n${snow === undefined ? '' : 'attribute float aUp;\nvarying float vUp;\n'}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
   {
     vec4 wp = vec4(transformed, 1.0);
     #ifdef USE_INSTANCING
@@ -89,10 +73,6 @@ ${snow === undefined ? '' : '    vUp = aUp;\n'}  }`);
     if (snow !== undefined) sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying float vUp;${cut ? '' : '\nvarying vec3 vWoods;'}\n${SNOW_CAP_GLSL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, ${snowRgb()}, snowCap(vUp, vWoods, ${snow.toFixed(2)}));`);
-    // After the snow's own line, so the dabs land before it: snow covers the leaves.
-    if (leafy) sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vLeaf;\nvarying vec3 vLeafAt;\n${LEAF_GLSL}`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\nif (vLeaf > 0.5) diffuseColor.rgb = leafDabs(diffuseColor.rgb, vLeafAt);');
     if (!cut) return;
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWoods;\nuniform vec3 uMe;\nuniform vec3 uToCam;')
@@ -288,18 +268,26 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
       t.col[i + 2]! *= 1 - 0.4 * k;
     }
   };
-  // Each point of the tall mesh knows its tree's foot (the leaves are laid out from there).
-  const feet = new Map<TriMesh, { foot: number[]; up: number[]; leaf: number[] }>();
-  const footed = (t: TriMesh, x: number, y: number, z: number, spruce = false): void => {
-    let f = feet.get(t);
-    if (!f) feet.set(t, (f = { foot: [], up: [], leaf: [] }));
-    if (dress.snow) f.up.push(...snowUps(t.nrm, t.col, spruce, f.foot.length));
-    while (f.foot.length < t.pos.length) f.foot.push(x, y, z);
+  /** The plain bodies that throw a tall mesh's shadow. */
+  const shadeOf = new Map<TriMesh, TriMesh>();
+  const shades = (t: TriMesh): TriMesh => {
+    let s2 = shadeOf.get(t);
+    if (!s2) shadeOf.set(t, (s2 = emptyTri()));
+    return s2;
+  };
+  /** Snow: how much each corner of a tall mesh faces up. */
+  const ups = new Map<TriMesh, number[]>();
+  const snowed = (t: TriMesh, spruce = false): void => {
+    if (!dress.snow) return;
+    let f = ups.get(t);
+    if (!f) ups.set(t, (f = []));
+    f.push(...snowUps(t.nrm, t.col, spruce, f.length * 3));
   };
   for (const g of s.growth) {
     const t = chunk(tall, g.x, g.z);
     const from = t.col.length;
-    addWood(t, g.kind, g.v, g.x, g.y, g.z, g.yaw, g.s, g.tone * 1.1);
+    addWood(t, g.kind, g.v, g.x, g.y, g.z, g.yaw, g.s, g.tone * 1.1, g.far ? 'far' : 'near');
+    addWood(shades(t), g.kind, g.v, g.x, g.y, g.z, g.yaw, g.s, 1, 'shade');
     const leaf = leafMask(t.col, from);
     tinted(t, from, Math.max(-0.6, Math.min(1, 0.75 * Math.sin(g.x * 0.33 + g.z * 0.21) + 1.5 * (g.yaw / 6.28 - 0.5))));
     if (!EVERGREEN.has(g.kind)) seasonGreens(t.col, from, dress);
@@ -308,25 +296,21 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
       const gold = 0.55 + 1.15 * ((g.yaw * 5.3) % 1);
       leaf.forEach((on, i) => { if (on) t.col[from + i * 3 + 1]! *= gold; });
     }
-    footed(t, g.x, g.y, g.z, EVERGREEN.has(g.kind));
-    feet.get(t)!.leaf.push(...leaf);
+    snowed(t, EVERGREEN.has(g.kind));
   }
   s.boulders.forEach((b, i) => {
     const t = chunk(tall, b.x, b.z);
     addBoulder(t, b.x, b.y, b.z, b.k, i % 9);
-    const n = t.pos.length;
-    footed(t, b.x, b.y, b.z);
-    const f = feet.get(t)!;
-    while (f.leaf.length < n / 3) f.leaf.push(0);
+    addBoulder(shades(t), b.x, b.y, b.z, b.k * 0.97, i % 9);
+    snowed(t);
   });
   // The crooked tree stands with the forest's trees (same mesh).
   {
     const { x, y: z } = WOODS.crooked;
     const t = chunk(tall, x, z);
-    const from = t.col.length;
     addCrookedTree(t);
-    footed(t, x, 0, z);
-    feet.get(t)!.leaf.push(...leafMask(t.col, from));
+    addCrookedTree(shades(t));
+    snowed(t);
   }
   // Under snow the meadow is thin and frosted, no flowers, and small ice floes lie where the lily pads were.
   const frost = (t: TriMesh, from: number, k: number): void => {
@@ -351,18 +335,24 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
     if (dress.snow) addFloe(t, p.x, p.y, p.z, p.k);
     else addPad(t, p.x, p.y, p.z, p.k);
   }
-  const leaves = woodsMaterial(uniforms, { sway: reducedMotion() ? 0 : 0.03, leafy: true, ...(dress.snow ? { snow: SNOW_TREES } : {}) });
+  const leaves = woodsMaterial(uniforms, { sway: reducedMotion() ? 0 : 0.03, ...(dress.snow ? { snow: SNOW_TREES } : {}) });
   const blades = woodsMaterial(uniforms, { sway: reducedMotion() ? 0 : 0.12, cut: false });
   for (const [map, m, shadow] of [[tall, leaves, true], [low, blades, false]] as const) for (const t of map.values()) {
-    const geo = triGeometry(t);
-    const f = feet.get(t);
-    if (shadow && f) {
-      geo.setAttribute('aFoot', new THREE.Float32BufferAttribute(f.foot, 3));
-      geo.setAttribute('aLeaf', new THREE.Float32BufferAttribute(f.leaf, 1));
-      if (dress.snow) geo.setAttribute('aUp', new THREE.Float32BufferAttribute(f.up, 1));
+    const seen = t.pos.length / 3;
+    const cast = shadeOf.get(t);
+    // The shadow bodies lie behind the drawn ones in the same geometry: no draw call more, a tenth of the triangles in the shadow map.
+    if (cast) {
+      const uv = padUv(t);
+      for (const [to, from] of [[t.pos, cast.pos], [t.nrm, cast.nrm], [t.col, cast.col], [uv, padUv(cast)]] as const) for (const v of from) to.push(v);
+      const u = ups.get(t);
+      if (u) while (u.length < t.pos.length / 3) u.push(0);
     }
+    const geo = triGeometry(t);
+    const up = ups.get(t);
+    if (shadow && up) geo.setAttribute('aUp', new THREE.Float32BufferAttribute(up, 1));
     const mesh = new THREE.Mesh(geo, m);
     mesh.castShadow = shadow;
+    if (cast) castWith(mesh, seen, t.pos.length / 3 - seen);
     mesh.receiveShadow = true;
     mesh.name = shadow ? 'woods-trees' : 'woods-grass';
     group.add(mesh);
