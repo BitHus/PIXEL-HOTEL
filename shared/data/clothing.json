@@ -36,7 +36,7 @@
   { "id": "breeches", "slot": "bottoms", "name": "Riding breeches", "free": false, "rank": "rare", "baseValue": 60, "icon": {"shape": "trousers", "colors": ["cream", "tan"]}},
 
   { "id": "top_knot", "slot": "hair", "name": "Top knot", "free": false, "pack": false, "rank": "ultra_rare", "baseValue": 200, "icon": {"shape": "hair", "colors": ["night", "plum"]}},
-  { "id": "wayfarer_cloak", "slot": "top", "name": "Wayfarer's cloak", "free": false, "rank": "ultra_rare", "baseValue": 200, "icon": {"shape": "shirt", "colors": ["dusk", "navy"]}},
+  { "id": "wayfarer_cloak", "slot": "top", "name": "Wayfarer's cloak", "free": false, "rank": "ultra_rare", "baseValue": 200, "icon": {"shape": "shirt", "colors": ["forest", "gold"]}},
   { "id": "moonweave", "slot": "bottoms", "name": "Moonweave skirt", "free": false, "rank": "ultra_rare", "baseValue": 200, "icon": {"shape": "skirt", "colors": ["silver", "sky"]}},
 
   { "id": "crown_braid", "slot": "hair", "name": "Crown braid", "free": false, "pack": false, "rank": "legendary", "baseValue": 600, "icon": {"shape": "hair", "colors": ["gold", "butter"]}},
@@ -66,7 +66,7 @@
   { "id": "ruff", "slot": "outer", "name": "Ruff", "free": false, "rank": "rare", "baseValue": 60, "source": "pack", "unlock": "Found in the Common Clothes pack.", "icon": {"shape": "cloth", "colors": ["white","plum"]}},
   { "id": "hand_lantern", "slot": "hand", "name": "Hand lantern", "free": false, "rank": "rare", "baseValue": 60, "source": "pack", "unlock": "Found in the Common Clothes pack.", "icon": {"shape": "lamp", "colors": ["gold","orange"]}},
   { "id": "short_cape", "slot": "back", "name": "Short cape", "free": false, "rank": "rare", "baseValue": 60, "source": "pack", "unlock": "Found in the Rare Clothes pack.", "icon": {"shape": "banner", "colors": ["crimson","gold"]}},
-  { "id": "pointed_hat", "slot": "hat", "name": "Pointed hat", "free": false, "rank": "rare", "baseValue": 60, "hides": "front", "source": "pack", "unlock": "Found in the Rare Clothes pack.", "icon": {"shape": "hat", "colors": ["dusk","gold"]}},
+  { "id": "pointed_hat", "slot": "hat", "name": "Pointed hat", "free": false, "rank": "rare", "baseValue": 60, "hides": "front", "source": "pack", "unlock": "Found in the Rare Clothes pack.", "icon": {"shape": "hat", "colors": ["plum","gold"]}},
   { "id": "orb_staff", "slot": "hand", "name": "Orb staff", "free": false, "rank": "ultra_rare", "baseValue": 200, "source": "pack", "unlock": "Found in the Rare Clothes pack.", "icon": {"shape": "orb", "colors": ["cyan","oak"]}},
   { "id": "moth_wings", "slot": "back", "name": "Lantern-moth wings", "free": false, "rank": "legendary", "baseValue": 600, "source": "pack", "unlock": "Found in the Rare Clothes pack.", "icon": {"shape": "wing", "colors": ["butter","orange"]}},
   { "id": "tankard", "slot": "hand", "name": "Tankard", "free": false, "rank": "common", "baseValue": 20, "pack": false, "tailor": true, "source": "tailor", "unlock": "Sold by Sela at The Loose Thread (castle square).", "icon": {"shape": "mug", "colors": ["oak","cream"]}},

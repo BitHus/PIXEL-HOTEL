@@ -54,6 +54,8 @@ export const FLOOR_ROBES: ReadonlySet<string> = new Set(['ember_robe']);
 export function buildBlocky(f: BlockyBuilder, L: Look): void {
   buildHead(f, L);
   buildHands(f, L);
+  f.sealDoll();
+  f.skin = new Set(L.skin.slice(0, 3));
   // EI-R2: a shoe piece replaces the plain coloured boots.
   const shoe = L.shoesStyle ? SHOES[L.shoesStyle] : undefined;
   if (shoe && L.shoesStyle) shoe(f, ...fixedColors(L.shoesStyle, ['walnut', 'tan']));

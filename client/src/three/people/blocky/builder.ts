@@ -104,6 +104,7 @@ export interface PartOpts {
   ry?: number;
   rz?: number;
   kind?: MatKind;
+  bone2?: BoneName;
 }
 /** Box options: rotation and kind, `r` = the corner radius, plus the shape (rx and rz here are ROTATIONS). */
 export type BoxOpts = PartOpts & {
@@ -123,6 +124,8 @@ interface Piece {
   bone: BoneName;
   color: PaletteName;
   kind: MatKind;
+  /** CLOTH 24 DEC: a second bone the cloth hangs on: the geometry's `w2` attribute is its share per vertex (a sleeve over the elbow). */
+  bone2?: BoneName;
 }
 
 const geoCache = new Map<string, THREE.BufferGeometry>();
@@ -130,6 +133,18 @@ function cached(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeom
   let g = geoCache.get(key);
   if (!g) geoCache.set(key, (g = make()));
   return g;
+}
+
+/** CLOTH 24 DEC: the soft shade a plain part gets in the bake: its underside and its lower edge a little darker (no light, no triangle). */
+function footShade(g: THREE.BufferGeometry): Float32Array {
+  const pos = g.getAttribute('position');
+  const nor = g.getAttribute('normal');
+  g.computeBoundingBox();
+  const { min, max } = g.boundingBox!;
+  const h = Math.max(1e-4, max.y - min.y);
+  const out = new Float32Array(pos.count);
+  for (let i = 0; i < pos.count; i++) out[i] = 1 - 0.14 * (1 - Math.min(1, (pos.getY(i) - min.y) / h)) * Math.min(1, h / 0.08) - 0.14 * Math.max(0, -nor.getY(i));
+  return out;
 }
 
 const e = new THREE.Euler();
@@ -142,16 +157,26 @@ export class BlockyBuilder {
   hemFront: number | null = null;
   /** Set once a belt is on (an outer piece does not draw a second one). */
   belted = false;
+  /** The skin tones of this look: bare arms and legs keep the doll's flat skin (no baked cloth shade). */
+  skin: ReadonlySet<PaletteName> = new Set();
   /** Set while a hat is worn over the hair (head bone y of the hat's lower edge): the hair shell tucks under it and a
    *  fringe shows below it (r3: under a hat the doll looked bald). null = no hat. */
   hatBand: number | null = null;
 
+  /** Pieces that keep one flat colour (the doll's own head and hands). */
+  readonly plain = new Set<Piece>();
+
   constructor(readonly P: Proportions = BLOCKY) {}
+
+  /** Everything built so far is the doll itself, not clothes: no baked shade on it. */
+  sealDoll(): void {
+    for (const p of this.pieces) this.plain.add(p);
+  }
 
   /** Any ready geometry (position + normal, non-indexed), placed at (x, y, z) in the bone's space. */
   add(bone: BoneName, geo: THREE.BufferGeometry, color: PaletteName, x: number, y: number, z: number, o: PartOpts = {}): void {
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(o.rx ?? 0, o.ry ?? 0, o.rz ?? 0)), one);
-    this.pieces.push({ geo, m, bone, color, kind: o.kind ?? 'matte' });
+    this.pieces.push({ geo, m, bone, color, kind: o.kind ?? 'matte', bone2: o.bone2 });
   }
 
   /** A rounded box CENTRED at (x, y, z). Without a radius it is a third of the smallest side. */
@@ -206,16 +231,26 @@ export class BlockyBuilder {
       g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(bones[bi]!.matrixWorld, p.m));
       const n = g.getAttribute('position').count;
       col.set(hex(p.color));
-      const shade = p.geo.getAttribute('color'); // the tools carry a baked shade (fx/toolGeo.ts)
+      const shade = p.geo.getAttribute('color'); // the tools and the cloth shells carry a baked shade (fx/toolGeo.ts, clothKit.ts)
+      const w2 = p.bone2 ? g.getAttribute('w2') : undefined;
+      const b2 = p.bone2 ? BONE_INDEX[p.bone2] : 0;
+      const soft = !shade && p.kind !== 'glow' && p.kind !== 'spark' && p.kind !== 'ember' && p.kind !== 'wing' && p.color !== 'ink' && !this.plain.has(p) && !this.skin.has(p.color) ? footShade(g) : null;
       const c = new Float32Array(n * 3);
       const si = new Uint16Array(n * 4);
       const sw = new Float32Array(n * 4);
       for (let i = 0; i < n; i++) {
         col.toArray(c, i * 3);
         if (shade) for (let k = 0; k < 3; k++) c[i * 3 + k]! *= shade.getX(i);
+        else if (soft) for (let k = 0; k < 3; k++) c[i * 3 + k]! *= soft[i]!;
         si[i * 4] = bi;
         sw[i * 4] = 1;
+        if (w2) {
+          si[i * 4 + 1] = b2;
+          sw[i * 4 + 1] = w2.getX(i);
+          sw[i * 4] = 1 - w2.getX(i);
+        }
       }
+      g.deleteAttribute('w2');
       g.setAttribute('color', new THREE.BufferAttribute(c, 3));
       g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
       g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
