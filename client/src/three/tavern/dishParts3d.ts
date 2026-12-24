@@ -243,7 +243,7 @@ export function fish(p: G, id: string, size: number): THREE.Group {
   const b = 0.6 * o.h;
   const thick = 0.27;
   const accent = c(k.a ?? k.d);
-  const finC = k.a && (o.marks === undefined || o.marks === 'stripes') ? accent : c(k.d);
+  const finC = k.a && (k.marks === undefined || k.marks === 'stripes') ? accent : c(k.d);
   const st = BODY.map(([x, r], i): Station => {
     const w = i === 1 ? (o.snout === 'flat' ? 0.72 : o.snout === 'pointed' ? 0.28 : r) : r; // a blunt or a long snout
     const far = i === 0 ? (o.snout === 'pointed' ? 1.3 : o.snout === 'flat' ? 0.95 : 1) : 1;
@@ -254,10 +254,10 @@ export function fish(p: G, id: string, size: number): THREE.Group {
     const side = s === 0 || s === 7 ? 0 : s === 1 || s === 6 ? 1 : s === 2 || s === 5 ? 2 : 3; // back, upper, lower, belly
     if (side === 3) return c(k.l);
     if (band >= 1) {
-      if (o.marks === 'stripes' && (band === 2 || band === 4)) return c(k.d);
-      if ((o.marks === 'spots' || o.marks === 'moss') && side === 1 && (band === 2 || band === 4)) return accent;
-      if (o.marks === 'line' && side === 1 && band < 5) return accent;
-      if (o.marks === 'band' && side === 1) return c(k.d);
+      if (k.marks === 'stripes' && (band === 2 || band === 4)) return c(k.d);
+      if ((k.marks === 'spots' || k.marks === 'moss') && side === 1 && (band === 2 || band === 4)) return accent;
+      if (k.marks === 'line' && side === 1 && band < 5) return accent;
+      if (k.marks === 'band' && side === 1) return c(k.d);
     }
     return c(side === 0 ? k.d : k.m);
   }, true);
