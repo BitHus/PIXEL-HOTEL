@@ -16,7 +16,7 @@ const BEND_AXIS = new THREE.Vector3();
 const BEND_Q = new THREE.Quaternion();
 import { STRIKE_NUDGE_AMP, STRIKE_NUDGE_MS, strikeTiming } from './people/strike.ts';
 import type { HeldId, Look } from './people/look3d.ts';
-import { faceFor, gestureBlend, JOINTS, poseFor, STRIDE_PX, type BodyState, type Gesture, type JointName, type Mood, type Pose } from './people/pose3d.ts';
+import { faceFor, gestureBlend, JOINTS, poseFor, type BodyState, type Gesture, type JointName, type Mood, type Pose } from './people/pose3d.ts';
 import { BONE_INDEX, HIP_Y, skinnedFigure, type BoneName } from './people/rig3d.ts';
 import { BLOCKY_BROW_Y, BLOCKY_HIP_Y, hemStep, acquireBlockyFigure, blockySkinnedFigure } from './people/blocky/figure.ts';
 import { attachPoints, type AttachName } from './people/blocky/attach.ts';
@@ -25,6 +25,7 @@ import { DEFAULT_BED_Y, DEFAULT_SEAT_Y } from './people/blocky/seatDefaults.ts';
 import { headTopAt, lieHip, sitHipLift } from './people/blocky/heights.ts';
 import { BLOCKY } from './people/blocky/proportions.ts';
 import { seatLegs } from './people/blocky/seatLegs.ts';
+import { stepOff, strideOf } from './people/stride.ts';
 import { contactShadow, placeShadow } from './people/contactShadow.ts';
 
 export type { Look } from './people/look3d.ts';
@@ -34,6 +35,13 @@ export type { Gesture, Mood } from './people/pose3d.ts';
 export { DEFAULT_BED_Y, DEFAULT_SEAT_Y };
 /** How quickly joints follow a new pose (per second; higher = snappier). */
 const BLEND = 12;
+
+/** The legs' joints: on a walk they follow the step without delay. */
+const LEG_JOINTS: ReadonlySet<JointName> = new Set(['thighL', 'shinL', 'thighR', 'shinR']);
+/** How flat a skirt lies on the lap (the share of its height that stays). */
+const LAP_FLAT = 0.4;
+/** The skirt bone at rest over the hips (rig3d BONES, blocky/builder.ts). */
+const SKIRT_Y = 0.02;
 
 let seeds = 1;
 
@@ -56,6 +64,10 @@ export class Character {
   private gestUntil = Infinity;
   /** When the gesture started (the frame clock), for the one-shot actions. */
   private gestAt = 0;
+  /** 0..1 how hard the fish pulls while the gesture is 'reel' (game/lakePlay3d.ts), or how far the tap's lever is over ('pour'). */
+  pull = 0;
+  /** 'pour': the lever is in the left hand. */
+  left = false;
   /** O20: how big the current strike plays (reduced motion = a nudge). */
   private gestAmp = 1;
   private carrying = false;
@@ -86,7 +98,13 @@ export class Character {
   /** WINGS 10 DEC: 0..1 in the air (from how fast groundY changes: a jump or a fall), eased; worn wings beat fast (pose3d wingPose). */
   private air = 0;
   private lastGroundY = 0;
-  private readonly cur: Pose = { rot: Object.fromEntries(JOINTS.map((n) => [n, { x: 0, y: 0, z: 0 }])) as Pose['rot'], hip: { x: 0, y: 0, z: 0 } };
+  private readonly cur: Pose = { rot: Object.fromEntries(JOINTS.map((n) => [n, { x: 0, y: 0, z: 0 }])) as Pose['rot'], hip: { x: 0, y: 0, z: 0 }, squash: 0, lap: 0, stretch: 0 };
+  /** Cells per walk cycle at the speed it walks now (kept while it comes to a stop). */
+  private stride = strideOf(128) / U;
+  /** 0..1: the legs follow the step exactly (a walking foot may not lag behind the floor); eases in, so sitting to walking never jumps. */
+  private legs = 0;
+  /** When it sat down (the frame clock). */
+  private satAt = -Infinity;
   readonly seed: number;
   /** Where it is, in the game's world px. */
   pos: Point;
@@ -225,6 +243,7 @@ export class Character {
     this.heading = yaw;
     this.root.rotation.y = yaw;
     this.seatY = seatY;
+    if (this.state !== 'sit') this.satAt = this.now;
     this.state = 'sit';
   }
 
@@ -331,6 +350,11 @@ export class Character {
     return this.bones[BONE_INDEX[n]]!;
   }
 
+  /** How far the hips are above (+) or below their standing height now: what it carries rides along. */
+  get bob(): number {
+    return this.state === 'idle' ? this.bone('hips').position.y - (BLOCKY_CHARACTERS ? BLOCKY_HIP_Y : HIP_Y) : 0;
+  }
+
   private place(): void {
     this.root.position.set(this.pos.x / U, this.groundY, this.pos.y / U);
   }
@@ -360,11 +384,16 @@ export class Character {
         left = 0;
       }
     }
-    // The stride follows the distance walked, so feet never slide.
-    this.phase += (moved / STRIDE_PX) * Math.PI * 2;
-    const k = Math.min(1, dt * (this.gest ? gestureBlend(this.gest) : BLEND));
-    this.walkMix += ((moving ? 1 : 0) - this.walkMix) * Math.min(1, dt * 10);
+    // The stride follows the distance walked, so feet never slide. A walk starts on the foot it stands on.
+    if (moving) {
+      this.stride = strideOf(this.speed) / U;
+      if (this.walkMix === 0) this.phase = stepOff(this.stride, BLOCKY_CHARACTERS ? hemStep(this.look) : 1);
+    }
+    this.phase += (moved / (this.stride * U)) * Math.PI * 2;
+    const k = Math.min(1, dt * (this.gest ? gestureBlend(this.gest) : BLEND + this.walkMix * 12));
+    this.walkMix += ((moving ? 1 : 0) - this.walkMix) * Math.min(1, dt * (moving ? 20 : 14));
     if (!moving && this.walkMix < 0.02) this.walkMix = 0;
+    this.legs = this.walkMix > 0 && this.state === 'idle' ? Math.min(1, this.legs + dt / 0.12) : 0;
     let turn = this.heading - this.root.rotation.y;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));
     this.root.rotation.y += turn * Math.min(1, dt * 14);
@@ -374,13 +403,9 @@ export class Character {
     this.air += ((vy > 1.2 ? 1 : 0) - this.air) * Math.min(1, dt * 8);
 
     const lute = BLOCKY_CHARACTERS && this.look.hand === 'lute' && !this.heldId && !moving && !prefersReducedMotion();
-    const target = poseFor({ state: this.state, gesture: this.gest, carry: this.carrying, phase: this.phase, t, gt: t - this.gestAt, seed: this.seed, walkMix: this.walkMix, tool: this.heldId !== null && STRIKE_TOOLS.includes(this.heldId), sword: isSword(this.heldId), lute, gdur: Number.isFinite(this.gestUntil) ? this.gestUntil - this.gestAt : undefined, amp: this.gestAmp, air: this.air });
+    const target = poseFor({ state: this.state, gesture: this.gest, carry: this.carrying, phase: this.phase, t, gt: t - this.gestAt, seed: this.seed, walkMix: this.walkMix, stride: this.stride, step: BLOCKY_CHARACTERS ? hemStep(this.look) : 1, st: t - this.satAt, tool: this.heldId !== null && STRIKE_TOOLS.includes(this.heldId), sword: isSword(this.heldId), lute, gdur: Number.isFinite(this.gestUntil) ? this.gestUntil - this.gestAt : undefined, amp: this.gestAmp, pull: this.pull, left: this.left, air: this.air });
     if (BLOCKY_CHARACTERS && (BLOCKY.id === 'dA' || BLOCKY.soft)) {
-      seatLegs(target.rot, this.state === 'sit', this.look.shoesStyle, k, this.bone('thighL'), this.bone('thighR'));
-    }
-    if (this.state !== 'sit' && this.walkMix > 0) {
-      const less = 1 - (1 - hemStep(this.look)) * this.walkMix;
-      for (const n of ['thighL', 'shinL', 'thighR', 'shinR'] as const) target.rot[n].x *= less;
+      seatLegs(target.rot, this.state === 'sit', this.look.shoesStyle, k, this.bone('thighL'), this.bone('thighR'), hemStep(this.look) < 1);
     }
     if (glanceYaw) {
       target.rot.head.y = glanceYaw * 0.8;
@@ -390,15 +415,26 @@ export class Character {
     for (const n of JOINTS) {
       const a = this.cur.rot[n];
       const b = target.rot[n];
-      a.x += (b.x - a.x) * k;
-      a.y += (b.y - a.y) * k;
-      a.z += (b.z - a.z) * k;
+      const q = LEG_JOINTS.has(n) ? Math.max(k, this.legs) : k;
+      a.x += (b.x - a.x) * q;
+      a.y += (b.y - a.y) * q;
+      a.z += (b.z - a.z) * q;
       this.bone(n as JointName).rotation.set(a.x, a.y, a.z);
     }
+    // The soft body: pressed flat it grows wider. A seated skirt lies down over the lap.
+    this.cur.squash += (target.squash - this.cur.squash) * k;
+    this.cur.lap += (target.lap - this.cur.lap) * k;
+    this.cur.stretch += (target.stretch - this.cur.stretch) * k;
+    const flat = 1 - this.cur.squash;
+    this.bone('chest').scale.set(1 / Math.sqrt(flat), flat, 1 / Math.sqrt(flat));
+    // Tipped up in front it hinges at the front of the waist, so it stays under the belt.
+    this.bone('skirt').position.y = SKIRT_Y - Math.max(0, Math.sin(-this.cur.rot.skirt.x)) * (BLOCKY.torsoD / 2) * (1 - this.cur.lap);
+    this.bone('skirt').scale.set(1, 1 - (1 - LAP_FLAT) * this.cur.lap, 1 + 0.05 * this.cur.lap + this.cur.stretch);
     // Hip height: standing, seated on a seat, or lying on a bed (the middle of the body on `pos`).
     let hipY = (BLOCKY_CHARACTERS ? BLOCKY_HIP_Y : HIP_Y) + target.hip.y;
-    let hipZ = 0;
+    let hipZ = target.hip.z;
     if (this.state === 'sit') hipY = this.seatY + (BLOCKY_CHARACTERS ? sitHipLift(BLOCKY) : 0.07);
+    if (this.state === 'sit') hipZ = 0;
     if (this.state === 'lie') {
       // DOLL HEIGHTS: the lift and shift come from the proportions (the old body: 0.17 and 0.26).
       const lie = BLOCKY_CHARACTERS ? lieHip(BLOCKY) : { lift: 0.17, z: 0.26 };
@@ -408,7 +444,7 @@ export class Character {
     const hips = this.bone('hips');
     // Small changes (the walk bob) follow at once; big ones (sitting down, getting up) ease.
     const dy = hipY - hips.position.y;
-    hips.position.y += Math.abs(dy) < 0.06 ? dy : dy * k;
+    hips.position.y += Math.abs(dy) < 0.06 || this.gest === 'cheer' ? dy : dy * k;
     hips.position.z += (hipZ - hips.position.z) * k;
     this.faceUpdate(t);
     this.place();

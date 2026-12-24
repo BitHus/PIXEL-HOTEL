@@ -25,6 +25,8 @@ const EASES_IN: ReadonlySet<EmoteGesture> = new Set(['laugh', 'dance1', 'dance2'
 export const LEG = 0.3;
 /** Hip joint x (half the gap between the legs). */
 const LEG_X = 0.105;
+/** The doll's real thigh (blocky/attach.ts knee). */
+const THIGH = (BLOCKY.hipY - 0.02) * 0.47;
 const TAU = Math.PI * 2;
 
 export function isEmoteGesture(g: unknown): g is EmoteGesture {
@@ -318,4 +320,16 @@ export function applyEmote(o: Pose, g: EmoteGesture, t: number, seated: boolean)
     o.rot[n] = { x: lerp(b.x, v[0], k), y: lerp(b.y, v[1], k), z: lerp(b.z, v[2], k) };
   }
   o.hip.y += s.hipY * k;
+  if (!s.rot.thighL || !s.rot.thighR) return;
+  // 24 Dec: the boots have no ankle, so knees bent over the toes pressed them through the floor. The same dip with the shins upright: the
+  // hips go back a little instead.
+  let back = 0;
+  for (const [th, sh] of [['thighL', 'shinL'], ['thighR', 'shinR']] as const) {
+    const dip = LEG * (1 - Math.cos(o.rot[th].x));
+    const a = Math.acos(Math.max(-0.2, 1 - dip / THIGH));
+    o.rot[th].x = -a;
+    o.rot[sh].x = a;
+    back += (THIGH * Math.sin(a)) / 2;
+  }
+  o.hip.z -= back;
 }

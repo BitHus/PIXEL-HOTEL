@@ -339,7 +339,7 @@ function anvil(g: THREE.Group): void {
   }, { hidden: true });
 }
 
-/** The tap stand's two levers (models/tavernCraft.ts tapStand): they lean back at rest and come forward while you pour. */
+/** The tap stand's two levers (models/tavernCraft.ts tapStand): they lean back at rest and are pulled further back, to the barkeep, while you pour. */
 export function tapLever(g: THREE.Group, x: number, order: number): void {
   part(g, 'lever', [x, 0.62, -0.12], (q) => {
     q.turn([[0, 0], [0.028, 0], [0.034, 0.12], [0, 0.12]], 6, 'honey');

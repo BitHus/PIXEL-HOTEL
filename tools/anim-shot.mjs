@@ -1,7 +1,7 @@
 // ONE MOTION ON A STRIP AND IN A FILM (client/src/three/shots/animShot.ts): 12 pictures from the front and the side on a still ruler, the measured
 // faults (sliding feet, limbs through the body, floating, jumps, answer time, wind-up / hit / return) and a GIF of 360 x 780 for the owner.
 //   npm run anim-shot -- mob:rattlebones attack        a mob: walk idle attack hurt death (the boss also slam rain)
-//   npm run anim-shot -- doll walk                     the doll: walk start idle sit punch chop swing slash1 slash2 slash3 wave eat dance1 ... [--tool=axe]
+//   npm run anim-shot -- doll walk                     the doll: walk stroll carry start idle sit pour cast angle reel punch chop swing slash1 slash2 slash3 wave eat dance1 ... [--tool=axe] [--ms=250] [--wear='{"bottoms":"skirt"}']
 //   --light=tavern|day|crypt   --zoom=<phone zoom>   --nogif   --out=<png> (the GIF gets the same name)
 // Exit code 1 = a fault in red, 2 = it could not be made.
 import { statSync, writeFileSync } from 'node:fs';
@@ -9,12 +9,12 @@ import sharp from 'sharp';
 import { outFile, png, readArgs, run, shotsPage } from './shot-lib.mjs';
 
 const FPS = 25;
-const { flags, names } = readArgs(['tool', 'light', 'zoom', 'nogif', 'out']);
+const { flags, names } = readArgs(['tool', 'wear', 'ms', 'light', 'zoom', 'nogif', 'out']);
 if (names.length !== 2) {
   console.log('npm run anim-shot -- <doll | mob:kind> <motion>   (for example: mob:rattlebones attack; more: top of tools/anim-shot.mjs)');
   process.exit(2);
 }
-const ref = { model: names[0], move: names[1], tool: flags.tool };
+const ref = { model: names[0], move: names[1], tool: flags.tool, wear: flags.wear, ms: flags.ms };
 const light = flags.light ?? (ref.model.startsWith('mob:') ? 'crypt' : 'tavern');
 
 await run(async () => {

@@ -115,6 +115,7 @@ const SERVED_FOAM_Y = 0.95;
 const CELLAR_DOOR_TOP = 2.2;
 /** The tap stand's height (models/chunky.ts tapStand): the pour glass stands on its foot. */
 const TAP_STAND_H = 1.04;
+const [LEVER, SIDE] = [new THREE.Vector3(), new THREE.Vector3()];
 /** TAVERN 10 DEC: how high over the table the toasting mugs meet (world units). */
 const TOAST_MEET_Y = 1.35;
 /** MIDWINTER FEAST: how near (px) you stand to toast a table, and how long the mugs stay up (ms; one toast pose is 1.6 s). */
@@ -1399,6 +1400,14 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         tapMug.mug.removeFromParent();
         tapMug = null;
       }
+      // 24 DEC: the doll works the tap: it turns to the stand, a hand at the lever of that side, and pulls as long as the press lasts.
+      if (ps && stand && !me.c.walking && (me.c.gestureNow === null || me.c.gestureNow === 'pour')) {
+        const at = stand.getWorldPosition(guestSpot);
+        me.c.face(Math.atan2(at.x - me.c.root.position.x, at.z - me.c.root.position.z));
+        me.c.left = stand.localToWorld(LEVER.set(ps.slot === 0 ? -0.22 : 0.22, 0, 0)).sub(at).dot(SIDE.set(1, 0, 0).applyQuaternion(me.c.root.quaternion)) < 0;
+        me.c.pull = ps.pressing ? 1 : 0;
+        if (me.c.gestureNow === null) me.c.gesture('pour');
+      } else if (!ps && me.c.gestureNow === 'pour') me.c.gesture(null);
       const top = ps?.pressing && stand ? stand.localToWorld(new THREE.Vector3(ps.slot === 0 ? -0.22 : 0.22, 0.4, 0)) : null;
       if (room.room.kind !== 'cellar') casks.update(dt);
       fx.update(dt, t, ps && top ? { top, drink: ps.item, fill: ps.fill } : null);
