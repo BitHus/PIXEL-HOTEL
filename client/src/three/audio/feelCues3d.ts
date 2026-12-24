@@ -38,7 +38,7 @@ export function rankBangCue(rank: Rank): CuePart[] {
 /** C1 FIGHT 2: the crypt's four own fight sounds (was the block 'punch' / 'break'). `step` 1..3 = the combo step: the pitch climbs.
  *  swing = the blade through the air, hit = steel on the body, finisher = a heavy blow with a low thud and a ring, kill = a crack and a falling tone. */
 /** C5 / C4: wake = a pack wakes (a low stir and a sharp tick), clear = the room is clear (three rising notes), open = a roll opened the enemy (one bright ping). */
-export type FightCue = 'swing' | 'hit' | 'finisher' | 'kill' | 'wake' | 'clear' | 'open';
+export type FightCue = 'swing' | 'hit' | 'finisher' | 'kill' | 'wake' | 'clear' | 'open' | 'block' | 'bell' | 'burrow';
 export function fightStepPitch(step: number): number {
   return 2 ** ((Math.max(1, Math.min(3, Math.round(step))) - 1) / 6); // two semitones a step
 }
@@ -63,6 +63,28 @@ export function fightCue(kind: FightCue, step = 1): CuePart[] {
     return [
       { t: 'tone', wave: 'sine', f0: 1320, f1: 1760, s: 0.16, g: 0.045 },
       { t: 'hiss', s: 0.05, g: 0.025, filter: 'highpass', freq: 4200 },
+    ];
+  }
+  // The lid takes the blow: a dry wooden tok, nothing like a hit.
+  if (kind === 'block') {
+    return [
+      { t: 'tone', wave: 'square', f0: 240, f1: 170, s: 0.05, g: 0.045 },
+      { t: 'tone', wave: 'triangle', f0: 720, f1: 540, s: 0.07, g: 0.05 },
+      { t: 'hiss', s: 0.03, g: 0.04, filter: 'bandpass', freq: 1500 },
+    ];
+  }
+  // A hand bell: two strokes, bright and a little off.
+  if (kind === 'bell') {
+    return [0, 0.22].flatMap((at) => [
+      { t: 'tone' as const, wave: 'sine' as const, f0: 880, f1: 874, s: 0.9, g: 0.055, delay: at },
+      { t: 'tone' as const, wave: 'triangle' as const, f0: 2110, f1: 2090, s: 0.35, g: 0.022, delay: at },
+    ]);
+  }
+  // Something digs through the ground: a low grind.
+  if (kind === 'burrow') {
+    return [
+      { t: 'hiss', s: 0.35, g: 0.06, filter: 'lowpass', freq: 420 },
+      { t: 'tone', wave: 'sine', f0: 70, f1: 95, s: 0.3, g: 0.05 },
     ];
   }
   if (kind === 'swing') return [{ t: 'hiss', s: 0.09, g: 0.03, filter: 'bandpass', freq: 1700 * k }];

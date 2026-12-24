@@ -413,6 +413,7 @@ export function setupMine3d(h: Mine3dHooks) {
     me.setRunMode(true);
     gearSaid.clear();
     openSaid = false;
+    said.clear();
     wallSaid = false;
     goal = null;
     goalHome = null;
@@ -739,6 +740,32 @@ export function setupMine3d(h: Mine3dHooks) {
         }
         if (!r.events.some((k) => k.t === 'kill' && k.enemyId === e.enemyId)) haptic('hit');
       }
+      // Bouwlijst 68: the mite, the worm and the beetle. What to do is said once a visit.
+      else if (e.t === 'mite_run') {
+        audio3d.fight('open');
+        haptic('hit');
+        sayOnce('mite', 'That rock has legs, and your ore! Catch it.');
+      } else if (e.t === 'windup') {
+        const worm = r.enemies.find((x) => x.id === e.enemyId && x.kind === 'rock_worm');
+        if (worm) {
+          audio3d.fight('burrow');
+          sayOnce('worm', 'The floor bulges under you: step away!');
+        }
+      } else if (e.t === 'worm_up') {
+        fx.puff(e.x / U, 0.2, e.y / U, 10, 0.24);
+        audio3d.fight('finisher', 1);
+        shake = Math.max(shake, e.hit ? 0.16 : 0.1);
+        if (!e.hit) sayOnce('worm_miss', 'It bit into nothing. Strike now!');
+      } else if (e.t === 'worm_down') {
+        const worm = r.enemies.find((x) => x.id === e.enemyId);
+        if (worm) fx.puff(worm.x / U, 0.15, worm.y / U, 6, 0.2);
+        audio3d.fight('burrow');
+      } else if (e.t === 'critter_gone') fx.puff(e.x / U, 0.15, e.y / U, 6, 0.2);
+      else if (e.t === 'beetle_vein') {
+        fx.sparkle((e.cell % r.map.cols) + 0.5, 0.7, Math.floor(e.cell / r.map.cols) + 0.5, hex('gold'), 14, 0.8);
+        audio3d.day('critter');
+        sayOnce('beetle', 'The beetle sits by a rich vein.');
+      }
       else if (e.t === 'dodge') {
         rollAt = clockS;
         me.c.face(Math.atan2(e.dx, e.dy));
@@ -790,6 +817,12 @@ export function setupMine3d(h: Mine3dHooks) {
   /** The last gem clink (performance.now ms); a stack's pieces clink at most once per GEM_SFX_GAP_MS. */
   const GEM_SFX_GAP_MS = 60;
   let gemSfxAt = -Infinity;
+  const said = new Set<string>();
+  function sayOnce(id: string, text: string): void {
+    if (said.has(id)) return;
+    said.add(id);
+    toast(text);
+  }
   /** READABLE BOSSES: the opening was explained this visit. */
   let openSaid = false;
 

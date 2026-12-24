@@ -54,6 +54,7 @@ import { prefixedStorage } from './core/storage3d.ts';
 import { plateTrialOn, plateTrialState, sandboxStorage, trialEnv } from './core/plateTrial.ts';
 import { setupBlockPlay3d } from './game/blockPlay3d.ts';
 import { startStepTimings } from './game/stepTimings3d.ts';
+import { toolShapesOf } from './people/held3d.ts';
 import { setupBag3d } from './game/bag3d.ts';
 import { setGuideHand, setGuideMoveMode } from './game/guideCard3d.ts';
 import type { Inventory3d } from './game/inventory3d.ts';
@@ -286,7 +287,7 @@ async function start(): Promise<void> {
       gold = p.wallet.gems;
       hud.setGold(gold);
     },
-    onPlayer: (p) => { rackPanel.onPlayer(p); progress?.onPlayer(p, inventory.inventory.furniture); companion?.onPlayer(p); },
+    onPlayer: (p) => { me.c.setToolShapes(toolShapesOf(p.gear)); rackPanel.onPlayer(p); progress?.onPlayer(p, inventory.inventory.furniture); companion?.onPlayer(p); },
     roomRedrawn: lightRoom,
     companion: { out: () => companion?.out() ?? null, toggle: async (id) => companion?.toggle(id) },
   });

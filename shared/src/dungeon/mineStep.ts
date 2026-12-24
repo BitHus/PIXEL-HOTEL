@@ -40,6 +40,7 @@ import { seamBonus } from './mineSeam.ts';
 import { tallyBonus } from './mineTally.ts';
 import { wallVeinOnBreak } from './wallVein.ts';
 import { wornHazardDamage } from '../mineGear.ts';
+import { isHarmless } from './moreMobs.ts';
 import type { DungeonBlock, DungeonRun } from './run.ts';
 
 /** What step.ts gives the dig code: the run's loot bag (with its popups and left-behind events) and the gem piles. */
@@ -412,7 +413,7 @@ export function ladderHintOn(r: DungeonRun): boolean {
   if (d.kinds[d.ladder] === '') return true;
   if (r.timeMs - (d.enteredMs ?? 0) >= LADDER_PITY_MS) return true;
   if ((d.broken ?? 0) >= (d.depth <= 1 ? LADDER_HINT_NODES_FIRST : LADDER_HINT_NODES)) return true;
-  return (d.mobs ?? 0) > 0 && r.enemies.length === 0;
+  return (d.mobs ?? 0) > 0 && r.enemies.every(isHarmless);
 }
 
 /** MINE CAVES: the hint of a mine run in the PortalHint shape. On a cave floor: showArrow = the hint is on (ladderHintOn), near 0..1

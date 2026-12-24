@@ -1,6 +1,6 @@
 // MINE M2 22 DEC (vault 'Mijn opnieuw', package M2): the words of the mine HUD. The screen shows ONE line (the depth and its name, the same
 // name as the sign in the cave); everything you can count on this floor stands behind one tap on it, in plain words. Pure, tested.
-import { hollowLabel, mineDepthLook, shaftName, nextCartDepth, seamCount, tallyCount, type DungeonRun, type MineShaft } from '@pixel-hotel/shared';
+import { hollowLabel, isHarmless, mineDepthLook, shaftName, nextCartDepth, seamCount, tallyCount, type DungeonRun, type MineShaft } from '@pixel-hotel/shared';
 
 /** The hp bar shows while you are hurt or an enemy is this near (px), so a calm walk has one line only. */
 export const HP_NEAR_PX = 128;
@@ -9,7 +9,7 @@ export const HP_NEAR_PX = 128;
 export const depthTitle = (floor: number, shaft?: MineShaft): string => `Depth ${floor} \u00b7 ${shaft ? shaftName(shaft) : mineDepthLook(floor).name.replace(/^The /, '')}`;
 
 export function showHp(r: Pick<DungeonRun, 'player' | 'enemies'>): boolean {
-  return r.player.hp < r.player.maxHp || r.enemies.some((e) => e.hp > 0 && Math.hypot(e.x - r.player.x, e.y - r.player.y) <= HP_NEAR_PX);
+  return r.player.hp < r.player.maxHp || r.enemies.some((e) => e.hp > 0 && !isHarmless(e) && Math.hypot(e.x - r.player.x, e.y - r.player.y) <= HP_NEAR_PX);
 }
 
 /** What this floor holds, one plain sentence part per line (empty = nothing to count). */

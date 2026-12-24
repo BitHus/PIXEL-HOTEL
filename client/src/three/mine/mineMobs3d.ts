@@ -2,7 +2,7 @@
 // squash when hit, a poof when killed), the ground drops (OB-8 run.drops: a chunk of the item's colour on a rank ring, the pop arc from
 // shared popHeight, flying into the avatar on pickup) and the gem piles. Draws only: positions come from the run (shared/ rules).
 import * as THREE from 'three';
-import { DUNGEON_BLOCK, ENEMY_MISS_RANGE, PALETTE, popHeight, RANK_COLORS, windupProgressOf, type DungeonRun, type Enemy, type Rank } from '@pixel-hotel/shared';
+import { DUNGEON_BLOCK, ENEMY_MISS_RANGE, PALETTE, popHeight, RANK_COLORS, windupProgressOf, type DungeonRun, type Enemy, type Rank, WORM_HIT_PX } from '@pixel-hotel/shared';
 import { disposeOwn } from '../core/disposeTree.ts';
 import { itemColor, readableColor } from '../core/itemColor.ts';
 import { dropChunk } from '../fx/dropShapes.ts';
@@ -33,6 +33,8 @@ interface MobView {
   tell: WindTell;
   kx: number;
   kz: number;
+  /** Bouwlijst 68: 0..1 in the ground (worm) or still a rock (mite), eased. */
+  hide: number;
   /** The last wind-up share and when the blow fell (s): the body follows through. */
   wind: number;
   struckAt: number;
@@ -187,6 +189,7 @@ export class MineMobs3d {
     let bestD = px;
     for (const e of run.enemies) {
       const v = this.mobs.get(e.id);
+      if (e.kind === 'glint_beetle' || (e.kind === 'rock_worm' && e.hid)) continue; // nothing to hit: the tap goes to the floor
       if (!v?.root.visible || !seen.has(Math.floor(e.y / U) * run.map.cols + Math.floor(e.x / U))) continue;
       const s = toScreen(new THREE.Vector3(v.x, v.mob ? Math.min(v.mob.height * 0.5, 0.9) : v.kind === 'bat' ? 0.9 : 0.3, v.z));
       const d = Math.hypot(s.x - at.x, s.y - at.y);
@@ -222,9 +225,9 @@ export class MineMobs3d {
           ? { root: mob.root, body: new THREE.Group() as THREE.Object3D, wings: [] as THREE.Object3D[], flashMat: new THREE.MeshStandardMaterial() }
           : e.kind === 'bat' ? batModel() : slimeModel();
         // The warden's circle on the floor is the REAL reach of its blow (stand outside it = the blow misses and it is stuck).
-        const tell = createWindTell(m.body, 1, e.id === gid ? { radiusU: ENEMY_MISS_RANGE / U, rootScale: GUARDIAN_SCALE } : undefined);
+        const tell = createWindTell(m.body, 1, e.id === gid ? { radiusU: ENEMY_MISS_RANGE / U, rootScale: GUARDIAN_SCALE } : e.kind === 'rock_worm' ? { radiusU: WORM_HIT_PX / U, rootScale: 1 } : undefined);
         m.root.add(tell.ground);
-        v = { ...m, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind, tell, kx: 0, kz: 0, wind: 0, struckAt: -9, mob };
+        v = { ...m, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind, tell, kx: 0, kz: 0, hide: e.hid ? 1 : 0, wind: 0, struckAt: -9, mob };
         this.mobs.set(e.id, v);
         this.group.add(v.root);
       }
@@ -240,7 +243,7 @@ export class MineMobs3d {
       const speed = dtS > 0 ? Math.hypot(dx * kk, dz * kk) / dtS : 0;
       if (Math.hypot(dx, dz) > 0.004) v.root.rotation.y = Math.atan2(dx, dz);
       // Draw-only: never inside the avatar (a bat flies over it), and the knockback after a hit.
-      const sep = v.kind === 'bat' ? { x: v.x, z: v.z } : pushOut(v.x, v.z, avatar.x, avatar.z, 0.55);
+      const sep = v.kind === 'bat' || e.hid ? { x: v.x, z: v.z } : pushOut(v.x, v.z, avatar.x, avatar.z, 0.55);
       const kb = knockOffset(v.hitAt, v.kx, v.kz, t);
       v.root.position.set(sep.x + kb.x, 0, sep.z + kb.z);
       v.root.visible = lit.has(Math.floor(e.y / U) * cols + Math.floor(e.x / U));
@@ -254,6 +257,8 @@ export class MineMobs3d {
       if (v.mob) {
         const inLight = v.root.visible;
         const pose = livePose(t, windupProgressOf(run, e), t - v.hitAt, speed, e.dazedMs ?? e.staggerMs);
+        v.hide += ((e.hid ? 1 : 0) - v.hide) * Math.min(1, dtS * (e.hid ? 7 : 16));
+        pose.hidden = v.hide < 0.01 ? 0 : v.hide;
         // The blow itself (as in the crypt): the wind-up ran out, so the body follows through.
         if (v.wind > 0.8 && e.windupMs <= 0) v.struckAt = t;
         v.wind = pose.windup ?? 0;

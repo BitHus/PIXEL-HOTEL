@@ -8,7 +8,7 @@ export type Ramp4 = readonly [PaletteName, PaletteName, PaletteName, PaletteName
 export type Dye = readonly [PaletteName, PaletteName, PaletteName?];
 
 /** A held item drawn in the right hand (the tray is the own avatar's, see ownAvatar.ts). */
-export const HELD_IDS = ['mug', 'plate', 'lute', 'pickaxe', 'axe', 'shovel', 'rod', 'sword', 'lantern', 'broom', 'ladle', 'can', 'helmet', 'knitting', 'bucket', 'bucket_full', 'fight_sword', 'fight_sword_copper', 'fight_sword_iron', 'fight_sword_mithril'] as const;
+export const HELD_IDS = ['mug', 'plate', 'lute', 'pickaxe', 'axe', 'shovel', 'rod', 'sword', 'lantern', 'broom', 'ladle', 'can', 'helmet', 'knitting', 'bucket', 'bucket_full', 'fight_sword', 'fight_sword_copper', 'fight_sword_iron', 'fight_sword_mithril', 'pickaxe_copper', 'pickaxe_iron', 'pickaxe_steel', 'rod_copper', 'rod_mithril'] as const;
 export type HeldId = (typeof HELD_IDS)[number];
 
 export interface Look {

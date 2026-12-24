@@ -15,6 +15,11 @@ import type { Chest, DungeonRun, Enemy, RunPlayer } from './run.ts';
 
 const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
 
+/** A foe the attack button may pick and a blow may hit: alive, not hidden (a mite that is still a rock, a worm under the floor), not the harmless beetle. */
+export function isFoe(e: Pick<Enemy, 'hp' | 'kind' | 'hid'>): boolean {
+  return e.hp > 0 && !e.hid && e.kind !== 'glint_beetle';
+}
+
 /** True while a roll is going at run time `now` (ms). */
 export function isRolling(p: Pick<RunPlayer, 'roll'>, now: number): boolean {
   return !!p.roll && now < p.roll.at + DODGE_ROLL_MS;
@@ -48,7 +53,7 @@ export function dodgeDirection(r: Pick<DungeonRun, 'player' | 'enemies'>, dx = 0
   const next = p.path[0];
   const walk = next ? unit(next.x - p.x, next.y - p.y) : null;
   if (walk) return walk;
-  const near = [...r.enemies].sort((a, b) => Number(b.windupMs > 0) - Number(a.windupMs > 0) || dist(a, p) - dist(b, p))[0];
+  const near = r.enemies.filter(isFoe).sort((a, b) => Number(b.windupMs > 0) - Number(a.windupMs > 0) || dist(a, p) - dist(b, p))[0];
   const away = near ? unit(p.x - near.x, p.y - near.y) : null;
   return away ?? { x: 0, y: 1 };
 }
@@ -122,7 +127,7 @@ export interface ActionKeep {
  */
 export function actionTarget(r: Pick<DungeonRun, 'player' | 'enemies'>, facing: Point, now: number, keep: ActionKeep | null = null, reach = ATTACK_AUTO_REACH): Enemy | null {
   const p = r.player;
-  const near = r.enemies.filter((e) => e.hp > 0 && dist(e, p) <= reach);
+  const near = r.enemies.filter((e) => isFoe(e) && dist(e, p) <= reach);
   if (near.length === 0) return null;
   if (keep && now < keep.until) {
     const kept = near.find((e) => e.id === keep.id);
@@ -162,7 +167,7 @@ export function useTarget(r: Pick<DungeonRun, 'player' | 'chests' | 'map' | 'pou
 export type ActionMeaning = 'attack' | 'use' | 'down' | 'none';
 
 export function actionMeaning(r: Pick<DungeonRun, 'player' | 'enemies' | 'chests' | 'map' | 'pouches'>): ActionMeaning {
-  if (r.enemies.some((e) => e.hp > 0 && dist(e, r.player) <= ATTACK_AUTO_REACH)) return 'attack';
+  if (r.enemies.some((e) => isFoe(e) && dist(e, r.player) <= ATTACK_AUTO_REACH)) return 'attack';
   const u = useTarget(r);
   return u === null ? 'none' : u.kind === 'exit' ? 'down' : 'use';
 }
@@ -171,10 +176,11 @@ export function actionMeaning(r: Pick<DungeonRun, 'player' | 'enemies' | 'chests
 export function attackTarget(r: Pick<DungeonRun, 'player' | 'enemies'>, id?: number): Enemy | null {
   if (id !== undefined) {
     const e = r.enemies.find((x) => x.id === id);
-    if (e) return e;
+    if (e && isFoe(e)) return e;
   }
   let best: Enemy | null = null;
   for (const e of r.enemies) {
+    if (!isFoe(e)) continue;
     const d = dist(e, r.player);
     if (d <= ATTACK_AUTO_REACH && (!best || d < dist(best, r.player))) best = e;
   }

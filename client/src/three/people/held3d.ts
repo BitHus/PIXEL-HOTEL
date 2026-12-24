@@ -3,8 +3,9 @@
 // point forward-down out of the fist (a ready stance; pose3d.ts swing/chop turn them through the arc from there).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { PaletteName } from '@pixel-hotel/shared';
+import { ownedPickaxe, ownedRod, ownedWeapon, type GearId, type PaletteName } from '@pixel-hotel/shared';
 import { mat, matLook } from '../kit.ts';
+import { pickParts, ROD_LOOKS, swordParts, type RodTier, type ToolPart } from '../fx/toolTiers3d.ts';
 import type { HeldId } from './look3d.ts';
 
 type Add = (geo: THREE.BufferGeometry, c: PaletteName | THREE.Material, x: number, y: number, z: number, rx?: number, rz?: number) => void;
@@ -34,14 +35,11 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
     a(B(0.05, 0.36, 0.04), 'walnut', 0, 0.22, 0.16);
     a(B(0.08, 0.06, 0.05), 'walnut', 0, 0.42, 0.16);
   },
-  pickaxe: (a) => {
-    a(B(0.045, 0.56, 0.045), 'oak', 0, 0.12, 0);
-    a(B(0.06, 0.08, 0.06), 'walnut', 0, -0.13, 0);
-    // The head: a short iron socket and two curved prongs, light steel so it reads on dark rock.
-    a(B(0.09, 0.09, 0.08), metal('slate'), 0, 0.38, 0);
-    a(B(0.2, 0.055, 0.06), metal('silver'), 0.12, 0.4, 0, 0, -0.32);
-    a(B(0.2, 0.055, 0.06), metal('silver'), -0.12, 0.4, 0, 0, 0.32);
-  },
+  // Bouwlijst 67 (24 Dec): every tier its own shape, the same parts as the bag icon (fx/toolTiers3d.ts).
+  pickaxe: (a) => tierTool(a, pickParts('starter', true), PICK_K, PICK_UP),
+  pickaxe_copper: (a) => tierTool(a, pickParts('copper', true), PICK_K, PICK_UP),
+  pickaxe_iron: (a) => tierTool(a, pickParts('iron', true), PICK_K, PICK_UP),
+  pickaxe_steel: (a) => tierTool(a, pickParts('steel', true), PICK_K, PICK_UP),
   axe: (a) => {
     a(B(0.04, 0.48, 0.04), 'oak', 0, 0.1, 0.03);
     a(B(0.06, 0.16, 0.16), metal('steel'), 0, 0.28, 0.11);
@@ -55,10 +53,9 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
   },
   // FISHING 14 Dec: the pole leaves the fist forward and up (ROD_TILT from the forearm line) and is long enough to reach out past
   // the doll's body toward the water (it was 0.9 at 0.5 rad: the tip stayed at the chest, hidden behind the body from behind).
-  rod: (a) => {
-    a(C(0.012, 0.028, ROD_LEN, 6), 'oak', 0, ROD_BUTT_Y + (ROD_LEN / 2) * Math.cos(ROD_TILT), (ROD_LEN / 2) * Math.sin(ROD_TILT), ROD_TILT);
-    a(C(0.04, 0.04, 0.04, 8), metal('slate'), 0, ROD_BUTT_Y + 0.1, 0.1, Math.PI / 2);
-  },
+  rod: (a) => rodParts(a, 'starter'),
+  rod_copper: (a) => rodParts(a, 'copper'),
+  rod_mithril: (a) => rodParts(a, 'mithril'),
   sword: (a) => {
     a(B(0.04, 0.13, 0.04), 'walnut', 0, 0, 0);
     a(B(0.06, 0.05, 0.06), metal('gold'), 0, -0.08, 0);
@@ -68,11 +65,11 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
     a(B(0.03, 0.46, 0.026), mat('white', 0.25), 0, 0.33, 0);
     a(B(0.057, 0.057, 0.022), metal('silver'), 0, 0.6, 0, 0, Math.PI / 4);
   },
-  // C2 (22 Dec): the crypt's sword, big enough to see on a phone, its blade in the colour of the weapon you carry.
-  fight_sword: (a) => fightSword(a, 'silver', 'white', 'walnut'),
-  fight_sword_copper: (a) => fightSword(a, 'orange', 'butter', 'oak'),
-  fight_sword_iron: (a) => fightSword(a, 'silver', 'white', 'steel'),
-  fight_sword_mithril: (a) => fightSword(a, 'cyan', 'white', 'navy'),
+  // C2 (22 Dec): the crypt's sword, big enough to see on a phone; Bouwlijst 67: the weapon you carry in its own shape.
+  fight_sword: (a) => tierTool(a, swordParts('starter', true), SWORD_K, SWORD_UP),
+  fight_sword_copper: (a) => tierTool(a, swordParts('copper', true), SWORD_K, SWORD_UP),
+  fight_sword_iron: (a) => tierTool(a, swordParts('iron', true), SWORD_K, SWORD_UP),
+  fight_sword_mithril: (a) => tierTool(a, swordParts('mithril', true), SWORD_K, SWORD_UP),
   lantern: (a) => {
     a(B(0.13, 0.16, 0.13), metal('slate'), 0, -0.16, 0.02);
     a(B(0.09, 0.11, 0.09), mat('butter', 1.4), 0, -0.16, 0.02);
@@ -129,16 +126,76 @@ function bucketParts(a: Add, full: boolean): void {
   a(B(0.1, 0.014, 0.014), metal('steel'), 0, -0.01, 0.03);
 }
 
-/** A broad blade (a third longer and wider than the everyday sword), a bright edge along both sides, a chunky gold guard. The blade has a
- *  little light of its own, so it reads on the dark floor. */
-function fightSword(a: Add, blade: PaletteName, edge: PaletteName, grip: PaletteName): void {
-  a(B(0.055, 0.17, 0.055), grip, 0, 0, 0);
-  a(B(0.09, 0.07, 0.09), metal('gold'), 0, -0.11, 0);
-  a(B(0.38, 0.07, 0.1), mat('gold', 0.2), 0, 0.11, 0);
-  a(B(0.18, 0.76, 0.04), mat(edge, 0.55), 0, 0.52, 0);
-  a(B(0.095, 0.74, 0.05), mat(blade, 0.3), 0, 0.51, 0);
-  a(B(0.127, 0.127, 0.04), mat(edge, 0.55), 0, 0.9, 0, 0, Math.PI / 4);
+/** Icon units to hand units, and how far up so the fist closes on the grip. */
+const SWORD_K = 0.42;
+const SWORD_UP = 0.68 * SWORD_K;
+const PICK_K = 0.3;
+const PICK_UP = 0.13;
+
+const toolMats = new Map<string, THREE.MeshStandardMaterial>();
+/** A tool part's material: its colour, a little sheen, and its own light where the part glows. */
+function toolMat(c: string, glow = 0, flat = false): THREE.MeshStandardMaterial {
+  const key = `${c}:${glow}:${flat}`;
+  let m = toolMats.get(key);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, metalness: 0.15, flatShading: flat, ...(glow > 0 ? { emissive: c, emissiveIntensity: glow } : {}) });
+    toolMats.set(key, m);
+    if (glow === 0) plain.set(m, new THREE.Color(c));
+  }
+  return m;
 }
+/** Every tool part without its own light shares ONE painted material (the colour in the vertices): the townsfolk's tools cost one draw. */
+const plain = new Map<THREE.Material, THREE.Color>();
+const PAINTED = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.15 });
+
+function tierTool(a: Add, parts: readonly ToolPart[], k: number, up: number): void {
+  for (const q of parts) {
+    const p = q.p ?? [0, 0, 0];
+    const r = q.r ?? [0, 0, 0];
+    const s = q.s ?? [1, 1, 1];
+    // Boxes for the rounded blocks and few segments for the balls (lowGeo): a tool stays under 700 triangles.
+    a(lowGeo(q.geo).applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...p).multiplyScalar(k).setY(p[1] * k + up), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), new THREE.Vector3(...s).multiplyScalar(k))), toolMat(q.c, q.glow, q.flat), 0, 0, 0);
+  }
+}
+
+function lowGeo(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const o = (g as THREE.BufferGeometry & { parameters?: { radius?: number; tube?: number; width?: number; height?: number; depth?: number } }).parameters ?? {};
+  if (g.type === 'SphereGeometry') return new THREE.SphereGeometry(o.radius, 8, 6);
+  if (g.type === 'TorusGeometry') return new THREE.TorusGeometry(o.radius, o.tube, 6, 12);
+  if (o.width !== undefined) return new THREE.BoxGeometry(o.width, o.height, o.depth);
+  return g;
+}
+
+/** The rod merged: pole, bands, reel and the lit tip along the turned pole (every holder but the angler with a line out). */
+function rodParts(a: Add, tier: RodTier): void {
+  const at = (d: number, side = 0): [number, number, number] => [side, ROD_BUTT_Y + d * Math.cos(ROD_TILT), d * Math.sin(ROD_TILT)];
+  for (const q of rodPieces(tier)) a(q.geo, q.m, ...at(q.d, q.side), ROD_TILT);
+  const k = ROD_LOOKS[tier];
+  const w = 0.026 * k.thick;
+  if (k.band) for (const b of ROD_BANDS) a(C(w * 1.4 * (1 - b * 0.5), w * 1.4 * (1 - b * 0.5), 0.05, 8), toolMat(k.band, k.tip ? 0.9 : 0.2), ...at(b * ROD_LEN), ROD_TILT);
+  // The tip's light sits just under the marker, so the line leaves from it.
+  if (k.tip) a(new THREE.IcosahedronGeometry(0.045, 0), toolMat(k.tip, 1.8), ...at(ROD_LEN - 0.03));
+}
+
+/** The pieces of a rod, each at `d` along the pole from the butt; geometry built along +y. */
+function rodPieces(tier: RodTier, pole = true): { geo: THREE.BufferGeometry; m: THREE.Material; d: number; side: number }[] {
+  const k = ROD_LOOKS[tier];
+  const w = 0.026 * k.thick;
+  const out: { geo: THREE.BufferGeometry; m: THREE.Material; d: number; side: number }[] = [];
+  const put = (geo: THREE.BufferGeometry, m: THREE.Material, d: number, side = 0): void => void out.push({ geo, m, d, side });
+  if (pole) put(C(w * 0.45, w, ROD_LEN, 6), toolMat(k.pole), ROD_LEN / 2);
+  put(C(w * 1.35, w * 1.35, 0.26, 8), toolMat(k.wrap), 0.1);
+  // The reel sits at the side of the pole just above the fist: a wheel you see from the front and from behind.
+  const r = k.reel;
+  const wheel = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.rotateZ(Math.PI / 2);
+  if (r.open) put(new THREE.TorusGeometry(r.r - 0.03, 0.032, 6, 14).rotateY(Math.PI / 2), toolMat(r.rim, 0.9), 0.32, 0.07);
+  else put(wheel(C(r.r, r.r, 0.06, 12)), toolMat(r.rim, tier === 'copper' ? 0.2 : 0), 0.32, 0.07);
+  if (r.open) put(B(0.03, r.r * 1.7, 0.03), toolMat(r.rim, 0.9), 0.32, 0.07);
+  put(wheel(C(r.r * 0.4, r.r * 0.4, 0.1, 8)), toolMat(r.hub), 0.32, 0.08);
+  return out;
+}
+/** How far up the pole the bands sit (share of its length). */
+const ROD_BANDS = [0.42, 0.62, 0.82] as const;
 /** The held things that are a sword: the raised guard and the slashes (pose3d.ts). */
 export const isSword = (id: HeldId | null): boolean => id === 'sword' || (id !== null && id.startsWith('fight_sword'));
 
@@ -152,8 +209,12 @@ const GRIP: Partial<Record<HeldId, number>> = { sword: SWORD_GRIP, fight_sword: 
  * pickaxe is turned a quarter about its handle so both prongs lie in the swing plane (they stuck out sideways = 'scheef'); the
  * axe blade (+z) leads the strike. The fist centre sits a little under the hand bone (the mitten's middle). */
 export const TOOL_GRIP_ANGLE = 1.25;
+const PICK_GRIP = { rx: Math.PI - TOOL_GRIP_ANGLE, ry: Math.PI / 2 };
 const TOOL_GRIP: Partial<Record<HeldId, { rx: number; ry: number }>> = {
-  pickaxe: { rx: Math.PI - TOOL_GRIP_ANGLE, ry: Math.PI / 2 },
+  pickaxe: PICK_GRIP,
+  pickaxe_copper: PICK_GRIP,
+  pickaxe_iron: PICK_GRIP,
+  pickaxe_steel: PICK_GRIP,
   axe: { rx: Math.PI - TOOL_GRIP_ANGLE, ry: 0 },
   shovel: { rx: Math.PI - TOOL_GRIP_ANGLE, ry: 0 },
 };
@@ -164,9 +225,8 @@ export const STRIKE_TOOLS: readonly HeldId[] = ['pickaxe', 'axe', 'shovel'];
 /** The name of the tip marker inside a held model (Object3D.getObjectByName). */
 export const HELD_TIP = 'heldTip';
 /** FISHING 14 Dec: the rod's tip in the model's own space: the butt in the fist + the whole pole along its turned axis (0, cos, sin). */
-const TIPS: Partial<Record<HeldId, readonly [number, number, number]>> = {
-  rod: [0, ROD_BUTT_Y + ROD_LEN * Math.cos(ROD_TILT), ROD_LEN * Math.sin(ROD_TILT)],
-};
+const ROD_TIP = [0, ROD_BUTT_Y + ROD_LEN * Math.cos(ROD_TILT), ROD_LEN * Math.sin(ROD_TILT)] as const;
+const TIPS: Partial<Record<HeldId, readonly [number, number, number]>> = { rod: ROD_TIP, rod_copper: ROD_TIP, rod_mithril: ROD_TIP };
 
 const templates = new Map<HeldId, THREE.Group>();
 
@@ -180,15 +240,12 @@ export const BODY_SHADOW_ONLY: ReadonlySet<HeldId> = new Set<HeldId>(['bucket', 
  *  BEND toward the line (Character.bendHeld); the tip marker sits at the end of the last one. The reel stays on the butt. */
 export const ROD_JOINT = 'rodJoint';
 export const ROD_SEGS = 5;
-function rodModel(): THREE.Group {
+function rodModel(tier: RodTier): THREE.Group {
   const g = new THREE.Group();
-  const wood = mat('oak');
-  const reel = new THREE.Mesh(C(0.065, 0.065, 0.06, 10).rotateX(Math.PI / 2), metal('slate'));
-  reel.position.set(0, ROD_BUTT_Y + 0.1, 0.1);
-  reel.castShadow = true;
-  g.add(reel);
+  const look = ROD_LOOKS[tier];
+  const wood = toolMat(look.pole);
   const seg = ROD_LEN / ROD_SEGS;
-  const r = (k: number): number => 0.042 + (0.02 - 0.042) * k; // F1: thick enough to read the bend on a phone
+  const r = (k: number): number => (0.042 + (0.02 - 0.042) * k) * (1 + (look.thick - 1) * 0.6); // F1: thick enough to read the bend on a phone
   let parent: THREE.Object3D = g;
   for (let i = 0; i < ROD_SEGS; i++) {
     const j = new THREE.Group();
@@ -201,9 +258,25 @@ function rodModel(): THREE.Group {
     const m = new THREE.Mesh(C(r((i + 1) / ROD_SEGS), r(i / ROD_SEGS), seg * 1.02, 6).translate(0, seg / 2, 0), wood);
     m.castShadow = true;
     j.add(m);
+    if (i === 0) {
+      for (const q of rodPieces(tier, false)) {
+        const piece = new THREE.Mesh(q.geo, q.m);
+        piece.position.set(q.side, q.d, 0);
+        piece.castShadow = true;
+        j.add(piece);
+      }
+    }
+    for (const at of look.band ? ROD_BANDS : []) {
+      const d = at * ROD_LEN - i * seg;
+      if (d < 0 || d >= seg) continue;
+      const band = new THREE.Mesh(C(r(at) * 1.5, r(at) * 1.5, 0.05, 8), toolMat(look.band!, look.tip ? 0.9 : 0.2));
+      band.position.y = d;
+      j.add(band);
+    }
     parent.add(j);
     parent = j;
   }
+  if (look.tip) parent.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.06, 0).translate(0, seg, 0), toolMat(look.tip, 1.8)));
   const tip = new THREE.Object3D();
   tip.name = HELD_TIP;
   tip.position.y = seg;
@@ -211,24 +284,45 @@ function rodModel(): THREE.Group {
   return g;
 }
 
-let bendRod: THREE.Group | null = null;
+const bendRods = new Map<RodTier, THREE.Group>();
+/** The held things that are a rod, and their tier. */
+const ROD_TIERS: Partial<Record<HeldId, RodTier>> = { rod: 'starter', rod_copper: 'copper', rod_mithril: 'mithril' };
+
+/** WHAT YOU FORGED IS WHAT YOU CARRY (Bouwlijst 67): the shape of the pickaxe, sword and rod in the hand for this gear. The hand still
+ *  holds 'pickaxe', 'sword' or 'rod' for every rule and pose; only its model changes (Character.setToolShapes). */
+export function toolShapesOf(gear: readonly GearId[]): ToolShapes {
+  const pick = ownedPickaxe(gear)?.id;
+  const sword = ownedWeapon(gear)?.id;
+  const rod = ownedRod(gear)?.id;
+  return {
+    pickaxe: pick === 'copper_pickaxe' ? 'pickaxe_copper' : pick === 'iron_pickaxe' ? 'pickaxe_iron' : pick === 'steel_pickaxe' ? 'pickaxe_steel' : 'pickaxe',
+    sword: sword === 'copper_sword' ? 'fight_sword_copper' : sword === 'iron_sword' ? 'fight_sword_iron' : sword === 'mithril_sword' ? 'fight_sword_mithril' : 'fight_sword',
+    rod: rod === 'copper_reel_rod' ? 'rod_copper' : rod === 'mithril_rod' ? 'rod_mithril' : 'rod',
+  };
+}
+export type ToolShapes = Partial<Record<HeldId, HeldId>>;
 
 /** A held item (shared geometry and materials; one mesh per material). `bendable` (the rod only): the jointed rod (rodModel). */
 export function heldModel(id: HeldId, bendable = false): THREE.Group {
-  if (bendable && id === 'rod') {
-    bendRod ??= rodModel();
-    return bendRod.clone();
+  const rod = bendable ? ROD_TIERS[id] : undefined;
+  if (rod) {
+    let b = bendRods.get(rod);
+    if (!b) bendRods.set(rod, (b = rodModel(rod)));
+    return b.clone();
   }
   let t = templates.get(id);
   if (!t) {
     const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
     let body: THREE.Material | null = null;
     BUILD[id]((geo, c, x, y, z, rx = 0, rz = 0) => {
-      const m = typeof c === 'string' ? mat(c) : c;
+      const own = typeof c === 'string' ? mat(c) : c;
+      const paint = plain.get(own);
+      const m = paint ? PAINTED : own;
       body ??= m;
       const g = (geo.index ? geo.toNonIndexed() : geo).clone();
       g.deleteAttribute('uv');
       g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, 0, rz)), new THREE.Vector3(1, 1, 1)));
+      if (paint) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(Array.from({ length: g.attributes.position!.count }, () => [paint.r, paint.g, paint.b]).flat()), 3));
       byMat.set(m, [...(byMat.get(m) ?? []), g]);
     });
     t = new THREE.Group();

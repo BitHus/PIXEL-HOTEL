@@ -49,6 +49,7 @@ export * from './config/bench.ts';
 export * from './config/dailyCrypt.ts';
 export * from './config/cryptLife.ts';
 export * from './config/foeMoves.ts';
+export * from './config/moreMobs.ts';
 
 
 // ---------- The tavern (step 9t) ----------
