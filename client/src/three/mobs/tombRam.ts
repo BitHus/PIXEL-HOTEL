@@ -19,7 +19,7 @@ const DEATH = 1.05;
 const hide = { to: HIDE_LIT, outline: false } as const;
 
 export const tombRam: MobBuilder = (k) => {
-  k.grade = true;
+  k.grade = k.round = true;
   const body = k.joint(k.pose, 'body', 0, 0.62, 0);
   // ---- the trunk lies along z: rump, belly, the great hump of the shoulders
   const along = [Math.PI / 2, 0, 0] as const; // storeys run from back to front; what was depth now looks down
@@ -47,8 +47,8 @@ export const tombRam: MobBuilder = (k) => {
   const head = k.joint(neck, 'head', 0, 0.02, 0.16);
   k.loft(head, [[-0.1, 0.36, 0.34, 0, 0.0], [0.06, 0.42, 0.38, 0, -0.01], [0.2, 0.32, 0.27, 0, 0.05], [0.36, 0.23, 0.18, 0, 0.09], [0.41, 0.16, 0.12, 0, 0.09]], BONE, { ...bone, to: BONE_LIT, rot: along, cut: 0.26, outline: true });
   for (const s of [-1, 1]) {
-    k.loft(head, [[-0.05, 0.14, 0.1], [0.06, 0.11, 0.1]], HOLLOW, { sides: 4, at: [s * 0.145, 0.045, 0.15], rot: [0, s * 0.75, s * 0.3] });
-    k.box(head, 0.075, 0.06, 0.04, 'red', s * 0.165, 0.045, 0.205, { layer: 'glow', r: 0, rot: [0, s * 0.75, s * 0.4], lid: 0.045 });
+    k.lump(head, 0.11, 0.15, 0.08, 'ink', s * 0.165, 0.035, 0.175, { seg: [8, 4], rot: [0, s * 0.75, 0], lid: 0.035, outline: false });
+    k.box(head, 0.025, 0.03, 0.02, 'white', s * 0.18, 0.065, 0.213, { r: 0, rot: [0, s * 0.75, 0], lid: 0.035 });
     k.loft(head, [[0, 0.2, 0.12], [0.06, 0.17, 0.15]], BONE_LIT, { ...bone, sides: 4, at: [s * 0.135, 0.1, 0.13], rot: [0.1, s * 0.6, s * 0.36] });
     k.box(head, 0.05, 0.05, 0.03, HOLLOW, s * 0.05, -0.08, 0.405, { r: 0 });
   }
@@ -60,7 +60,7 @@ export const tombRam: MobBuilder = (k) => {
     const at = (a: number): [number, number, number] => [s * (0.24 + a * 0.052), 0.05 + Math.sin(a + 0.95) * (0.29 - a * 0.022), Math.cos(a + 0.95) * (0.27 - a * 0.018) - 0.08];
     const pts = [0.1, 0.6, 0.75, 1.35, 1.5, 2.1, 2.25, 2.9, 3.05, 3.8, 4.5, 5.2].map(at);
     k.tube(head, [[s * 0.1, 0.13, 0.03], ...pts], [0.1, 0.115, 0.135, 0.11, 0.13, 0.105, 0.12, 0.095, 0.108, 0.082, 0.07, 0.048, 0.01], HORN, { sides: 6, to: HORN_LIT, mat: 'wax', flat: true });
-    k.gem(tips, 0.055, 'white', ...pts[11]!, { layer: 'glow' });
+    k.gem(tips, 0.055, 'white', ...pts[11]!, { outline: false });
   }
 
   // ---- legs: short in front under the hump, strong hocks behind

@@ -17,7 +17,7 @@ const cloth = { to: ROBE_LIT, outline: false } as const;
 const brass = { mat: 'brass', to: BRASS_LIT, outline: false } as const;
 
 export const bellKeeper: MobBuilder = (k) => {
-  k.grade = true;
+  k.grade = k.round = true;
   const feet = [-1, 1].map((s) => {
     const o = k.joint(k.pose, `foot${s}`, s * 0.14, 0.05, 0.16);
     k.loft(o, [[-0.05, 0.19, 0.28, 0, 0.02], [0.03, 0.16, 0.22], [0.09, 0.1, 0.12, 0, -0.03]], SHAFT, { to: SHAFT_LIT, cut: 0.2 });
@@ -42,7 +42,7 @@ export const bellKeeper: MobBuilder = (k) => {
   k.loft(head, [[-0.04, 0.28, 0.1], [0.1, 0.35, 0.12], [0.25, 0.28, 0.1]], HOLLOW, { at: [0, 0, 0.2] });
   k.loft(head, [[-0.02, 0.09, 0.09], [0.05, 0.085, 0.13, 0, 0.02], [0.15, 0.05, 0.05]], BONE, { sides: 4, at: [0, 0.02, 0.26], to: BONE_LIT, mat: 'wax' });
   for (const s of [-1, 1]) {
-    k.box(head, 0.07, 0.06, 0.04, 'butter', s * 0.09, 0.13, 0.25, { layer: 'glow', r: 0, rot: [0, 0, -s * 0.2], lid: 0.13 });
+    k.box(head, 0.07, 0.06, 0.04, 'butter', s * 0.09, 0.13, 0.25, { r: 0, rot: [0, 0, -s * 0.2], lid: 0.13 });
   }
   // The lip of the cowl.
   k.tube(head, [[-0.2, 0.02, 0.22], [-0.2, 0.2, 0.23], [0, 0.29, 0.25], [0.2, 0.2, 0.23], [0.2, 0.02, 0.22]], [0.035, 0.045, 0.05, 0.045, 0.035], 'pine', { sides: 5, to: 'green', flat: true });

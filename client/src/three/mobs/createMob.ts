@@ -33,8 +33,8 @@ const BUILDERS: Record<MobKind, MobBuilder> = {
   last_pour: lastPour,
 };
 
-/** These go through the shared finish (models/finish.ts), materials read off their tones. NOT the mimic: it must look like the plain chest. */
-const WORN: ReadonlySet<MobKind> = new Set<MobKind>(['bone_king', 'rattlebones', 'tomb_ram', 'ash_bowman', 'lid_warden', 'bell_keeper', 'gloom_bat', 'cave_bat', 'bog_slime', 'twin_ooze', 'cave_slime', 'wickling', 'laser_sentinel', 'rock_worm', 'glint_beetle']);
+/** These go through the shared finish (models/finish.ts), materials read off their tones. */
+const WORN: ReadonlySet<MobKind> = new Set<MobKind>(['bone_king', 'rattlebones', 'tomb_ram', 'ash_bowman', 'lid_warden', 'bell_keeper', 'gloom_bat', 'cave_bat', 'bog_slime', 'twin_ooze', 'cave_slime', 'wickling', 'laser_sentinel', 'rock_worm', 'glint_beetle', 'mimic']);
 
 const EMBERS = 9;
 const STARS = 3;
