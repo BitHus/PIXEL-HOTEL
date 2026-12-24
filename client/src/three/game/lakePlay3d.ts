@@ -61,7 +61,7 @@ import {
 } from './fishLook.ts';
 import { CARD_H, CATCH_MAX_ZOOM, catchPoints, crownHides, linePoints, SHOT_MAX_ZOOM, shotFree, STRIP_H, type FishShot } from './fishShot.ts';
 import { CATCH_LEAP_MS } from './fishFeel.ts';
-import { setLakeSee } from '../outdoors/lakeSee3d.ts';
+import { clearPosts, setLakeSee } from '../outdoors/lakeSee3d.ts';
 import { ISO_PITCH } from '../core/isoCamera.ts';
 import { sessionYaw } from '../core/cameraPrefs.ts';
 import { weighInCatchText, weighInDoneText, weighInWaitText } from './weighInText.ts';
@@ -1424,6 +1424,7 @@ export function setupLake3d(h: Lake3dHooks) {
       const lineOut = (target !== null && !me.c.walking) || show.busy;
       // F3: everything else that stands in front (ring trees, lamps, reeds, the pier board) opens a window round the picture.
       setLakeSee({ a: me.c.root.position, b: lineOut && !show.busy ? target : null, walk: !lineOut }, dtMs, reducedMotion());
+      clearPosts(yaw, dtMs, reducedMotion());
       trees.forEach((tr, i) => {
         const look = lookOf(i);
         fadeTree(tr, look === 'tree' && tr.fall === 0 && hidesView(tr, yaw) ? (lineOut ? TREE_FADE : TREE_FADE_WALK) : 1, reducedMotion() ? 1e4 : dtMs);

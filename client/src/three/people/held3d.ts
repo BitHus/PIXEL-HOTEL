@@ -194,20 +194,25 @@ function placed(a: Add, parts: readonly ToolPart[], k: number, up: number): void
 
 /** The drawn bend: straight out of the grip, back, and nodding over toward the water; the tip stays where the line leaves. */
 const rodBow = (share: number): number => 0.55 * (share ** 3 - share ** 2);
+/** The bowed wooden pole with its grain, a ring of points at each share; `wide` = thicker than the merged rod's. */
+function polePart(tier: RodTier, shares: readonly number[], wide = 1): ToolPart {
+  const k = ROD_LOOKS[tier];
+  const pole = shares.map((s) => [-rodBow(s), s * ROD_LEN, poleW(tier, s) * wide, poleW(tier, s) * wide, 0.9 + s * 0.2] as const);
+  const px = (s: number): number => 500 - s * 420; // the wood grain counts in px of the sheet
+  return {
+    geo: bar(pole, ngon(6), undefined, false, {
+      hollow: k.tip ? true : 'first', crease: 1.2, // the jewel closes the top
+      trace: (i, n) => { const [y0, y1] = [px(pole[n]![1] / ROD_LEN), px(pole[n + 1]![1] / ROD_LEN)]; return [[i * 22, y0, -1, 0], [i * 22 + 22, y0, -1, 0], [i * 22 + 22, y1, -1, 0], [i * 22, y1, -1, 0]]; },
+    }).rotateY(Math.PI / 2),
+    c: k.pole,
+  };
+}
 /** The rod merged: everything along the pole (y = 0 at the butt), leaning forward out of the fist (every holder but the angler with a
  *  line out). The pole nods forward at the tip (rodBow). */
 function rodParts(a: Add, tier: RodTier): void {
   const k = ROD_LOOKS[tier];
-  const pole = (k.tip ? [0, 0.4, 0.62, 0.82, 1] : [0, 0.3, 0.5, 0.68, 0.84, 1]).map((s) => [-rodBow(s), s * ROD_LEN, poleW(tier, s), poleW(tier, s), 0.9 + s * 0.2] as const);
-  const px = (s: number): number => 500 - s * 420; // the wood grain counts in px of the sheet
   const all: ToolPart[] = [
-    {
-      geo: bar(pole, ngon(6), undefined, false, {
-        hollow: k.tip ? true : 'first', crease: 1.2, // the jewel closes the top
-        trace: (i, k) => { const [y0, y1] = [px(pole[k]![1] / ROD_LEN), px(pole[k + 1]![1] / ROD_LEN)]; return [[i * 22, y0, -1, 0], [i * 22 + 22, y0, -1, 0], [i * 22 + 22, y1, -1, 0], [i * 22, y1, -1, 0]]; },
-      }).rotateY(Math.PI / 2),
-      c: k.pole,
-    },
+    polePart(tier, k.tip ? [0, 0.4, 0.62, 0.82, 1] : [0, 0.3, 0.5, 0.68, 0.84, 1]),
     ...rodButt(tier),
     ...ROD_RINGS.flatMap((s) => rodEye(tier, s).map((q) => ({ ...q, p: [0, s * ROD_LEN, rodBow(s)] as const, r: [Math.atan((rodBow(s + 0.01) - rodBow(s)) / 0.01 / ROD_LEN), 0, 0] as const }))),
     ...(k.tip ? [{ geo: ic(0.04), c: k.tip, p: [0, ROD_LEN - 0.03, rodBow(1)] as const }] : []),
@@ -280,36 +285,43 @@ const templates = new Map<HeldId, THREE.Group>();
  *  whole can and bucket are one painted mesh; what stays out is the full bucket's water, which lies inside the body's outline. */
 export const BODY_SHADOW_ONLY: ReadonlySet<HeldId> = new Set<HeldId>(['bucket', 'bucket_full', 'can']);
 
-/** FISHING FEEL 17 DEC: the BENDABLE rod (heldModel('rod', true): only the angler's own rod while a line is out; every other holder
- *  keeps the cheap merged rod, so the town's draw-call budgets hold): the pole is a chain of ROD_SEGS joints (named ROD_JOINT + i, nested, each segment along its own +y) so it can
- *  BEND toward the line (Character.bendHeld); the tip marker sits at the end of the last one. The reel stays on the butt. */
+/** FISHING FEEL 17 DEC: the BENDABLE rod (heldModel('rod', true): only the angler's own rod while a line is out; every other holder keeps the
+ *  cheap merged rod, so the town's draw-call budgets hold). 25 Dec: the same drawn rod as the merged one, as ONE skin over a chain of ROD_SEGS
+ *  joints (ROD_JOINT + i, nested, along their own +y), so it bends in one smooth curve (Character.bendHeld). Joint 0 is the stiff handle with
+ *  the leather, the collar and the reel; the tip marker sits at the end of the last one. */
 export const ROD_JOINT = 'rodJoint';
-export const ROD_SEGS = 5;
+export const ROD_SEGS = 8;
 /** The bendable rod's turning crank, the grip at its end, and how far up the pole (from the butt) the reel's axle is. */
 export const ROD_CRANK = 'rodCrank';
 export const ROD_CRANK_GRIP = 'rodCrankGrip';
 const REEL_UP = 0.24;
+/** The stiff handle, the length of every joint after it, and how much thicker the angler's own rod is (its bend has to read on a phone). */
+const ROD_HANDLE = 0.36;
+const ROD_STEP = (ROD_LEN - ROD_HANDLE) / (ROD_SEGS - 1);
+const ROD_WIDE = 1.15;
+/** The own rod's crank is a bit bigger than the drawn one: the hand going round has to read. */
+const CRANK_SIZE = 1.3;
+const rodJointY = (i: number): number => (i === 0 ? 0 : ROD_HANDLE + (i - 1) * ROD_STEP);
 function rodModel(tier: RodTier): THREE.Group {
   const g = new THREE.Group();
   const look = ROD_LOOKS[tier];
-  const seg = ROD_LEN / ROD_SEGS;
-  const r = (k: number): number => (0.042 + (0.02 - 0.042) * k) * (1 + (look.thick - 1) * 0.6); // F1: thick enough to read the bend on a phone
-  /** The parts that ride on one joint, as few meshes as their materials allow. */
+  const meshes = (parts: readonly ToolPart[]): THREE.Mesh[] => merged((a) => parts.forEach((q) => a(partGeo(q), toolMat(q.c, q.glow), 0, 0, 0)));
   const ride = (j: THREE.Object3D, parts: readonly ToolPart[]): void => {
-    for (const m of merged((a) => parts.forEach((q) => a(partGeo(q), toolMat(q.c, q.glow), 0, 0, 0)))) {
+    for (const m of meshes(parts)) {
       m.castShadow = true;
       j.add(m);
     }
   };
   // FISHING IN THE WORLD (24 Dec): the reel sits right above the fist on the winding hand's side, and its crank is a part of its own that turns
   // (Character.wind); the hand goes round with its grip (Character reach).
-  const reel = reelParts(look);
+  const reel = reelParts(look, look.reel.r, 14);
   const flip = new THREE.Group();
-  flip.position.set(-r(0), REEL_UP, 0);
+  flip.position.set(-poleW(tier, 0) * ROD_WIDE, REEL_UP, 0);
   flip.rotation.y = Math.PI;
   ride(flip, reel.slice(0, -2));
   const crank = new THREE.Group();
   crank.name = ROD_CRANK;
+  crank.scale.set(1, CRANK_SIZE, CRANK_SIZE);
   ride(crank, reel.slice(-2));
   const grip = new THREE.Object3D();
   grip.name = ROD_CRANK_GRIP;
@@ -320,30 +332,52 @@ function rodModel(tier: RodTier): THREE.Group {
   for (let i = 0; i < ROD_SEGS; i++) {
     const j = new THREE.Group();
     j.name = ROD_JOINT + i;
-    if (i === 0) {
-      j.position.set(0, ROD_BUTT_Y, 0);
-      j.rotation.x = ROD_TILT;
-    } else j.position.y = seg;
+    j.position.y = i === 0 ? ROD_BUTT_Y : rodJointY(i) - rodJointY(i - 1);
+    if (i === 0) j.rotation.x = ROD_TILT;
     j.userData.restX = j.rotation.x;
-    const a = i / ROD_SEGS;
-    const b = (i + 1) / ROD_SEGS;
-    ride(j, [
-      { geo: bar([[0, 0, r(a), r(a), 0.85 + a * 0.25], [0, seg * 1.02, r(b), r(b), 0.85 + b * 0.25]], ngon(6)), c: look.pole },
-      ...(i === 0 ? rodGripParts(look, poleW(tier, 0)) : []),
-      ...ROD_RINGS.filter((s) => s >= a && s < b).flatMap((s) => eyeParts(look, r(s)).map((q) => ({ ...q, geo: q.geo.rotateY(-Math.PI / 2), p: [0, s * ROD_LEN - i * seg, 0] as const }))),
-    ]);
     if (i === 0) j.add(flip);
     parent.add(j);
     parent = j;
   }
-  if (look.tip) parent.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.06, 0).translate(0, seg, 0), toolMat(look.tip)));
+  const shares = [0, ...Array.from({ length: ROD_SEGS * 2 - 1 }, (_, i) => (ROD_HANDLE + (i * ROD_STEP) / 2) / ROD_LEN)];
+  const skin = meshes([
+    polePart(tier, shares, ROD_WIDE),
+    ...rodGripParts(look, poleW(tier, 0) * ROD_WIDE),
+    // Small rings: just round the pole.
+    ...ROD_RINGS.flatMap((s) => eyeParts(look, poleW(tier, s) * ROD_WIDE * 0.86).map((q) => ({ ...q, geo: q.geo.rotateY(-Math.PI / 2), p: [0, s * ROD_LEN, rodBow(s)] as const }))),
+    ...(look.tip ? [{ geo: ic(0.05), c: look.tip, p: [0, ROD_LEN - 0.03, rodBow(1)] as const }] : []),
+  ]);
+  for (const m of skin) {
+    const at = m.geometry.getAttribute('position');
+    const [bones, weights] = [new Uint16Array(at.count * 4), new Float32Array(at.count * 4)];
+    for (let v = 0; v < at.count; v++) {
+      // A joint takes over from the one before it along its own length: no kink anywhere.
+      const t = Math.min(ROD_SEGS - 1, Math.max(0, (at.getY(v) - ROD_HANDLE) / ROD_STEP));
+      const lo = Math.min(ROD_SEGS - 2, Math.floor(t));
+      bones.set([lo, lo + 1], v * 4);
+      weights.set([1 - (t - lo), t - lo], v * 4);
+    }
+    m.geometry.setAttribute('skinIndex', new THREE.BufferAttribute(bones, 4));
+    m.geometry.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4));
+    const s = new THREE.SkinnedMesh(m.geometry, m.material);
+    s.castShadow = true;
+    s.frustumCulled = false; // its bounds are those of the straight pole
+    g.add(s);
+  }
   const tip = new THREE.Object3D();
   tip.name = HELD_TIP;
-  tip.position.y = seg;
+  tip.position.y = ROD_STEP;
   parent.add(tip);
   return g;
 }
-
+/** A copy of a jointed rod with its skin on its OWN joints (clone() leaves it on the template's). */
+function ownRod(rod: THREE.Group): THREE.Group {
+  const g = rod.clone();
+  const joints = Array.from({ length: ROD_SEGS }, (_, i) => g.getObjectByName(ROD_JOINT + i) as THREE.Bone);
+  const skeleton = new THREE.Skeleton(joints, joints.map((_, i) => new THREE.Matrix4().makeTranslation(0, -rodJointY(i), 0)));
+  for (const o of g.children) if (o instanceof THREE.SkinnedMesh) o.bind(skeleton, new THREE.Matrix4());
+  return g;
+}
 const bendRods = new Map<RodTier, THREE.Group>();
 /** The held things that are a rod, and their tier. */
 const ROD_TIERS: Partial<Record<HeldId, RodTier>> = { rod: 'starter', rod_copper: 'copper', rod_mithril: 'mithril' };
@@ -404,7 +438,7 @@ export function heldModel(id: HeldId, bendable = false): THREE.Group {
   if (rod) {
     let b = bendRods.get(rod);
     if (!b) bendRods.set(rod, (b = rodModel(rod)));
-    return b.clone();
+    return ownRod(b);
   }
   let t = templates.get(id);
   if (!t) {

@@ -127,6 +127,8 @@ function seg(p: number, a: number, b: number): number {
 type Key = Partial<Record<JointName, readonly [number, number, number]>> & {
   /** Hips forward (their height follows: people/stride.ts flatHip of the front foot). */
   hipZ?: number;
+  /** Hips up (+) or down (-) instead of what a flat front foot gives: 0 = tall on straight legs, the front boot on its heel. */
+  hipY?: number;
   /** How far in front of its own place each foot stands. */
   footL?: number;
   footR?: number;
@@ -157,18 +159,21 @@ function mixKeys(o: Pose, a: Key, b: Key, f: number, walk: number, amp = 1, rest
     o.rot.handR.x += out * 2.2;
   }
   const [hipZ, footL, footR, squash] = BODY.map((n) => ((a[n] ?? 0) + ((b[n] ?? 0) - (a[n] ?? 0)) * f) * amp) as [number, number, number, number];
-  const hipY = flatHip(hipZ - Math.max(footL, footR));
+  const own = (k: Key): number => k.hipY ?? flatHip((k.hipZ ?? 0) - Math.max(k.footL ?? 0, k.footR ?? 0));
+  const hipY = a.hipY === undefined && b.hipY === undefined ? flatHip(hipZ - Math.max(footL, footR)) : (own(a) + (own(b) - own(a)) * f) * amp;
   o.squash += squash;
   const still = 1 - walk;
   o.hip.y += hipY * still;
   o.hip.z += hipZ * still;
   if (still <= 0) return;
+  // The legs hang from the hips: a leaning pelvis leaves the boots where they are.
+  const lean = 'hips' in a || 'hips' in b ? o.rot.hips.x : 0;
   // A foot on its way to a new spot comes off the floor a little.
   const lift = (n: 'footL' | 'footR'): number => Math.min(0.045, Math.abs((b[n] ?? 0) - (a[n] ?? 0)) * 0.35) * Math.sin(Math.PI * f) * amp;
   for (const [side, foot, up] of [['L', footL, lift('footL')], ['R', footR, lift('footR')]] as const) {
     const g = plantLegs(hipY, hipZ - foot, up);
     const [T, S] = [o.rot[`thigh${side}`], o.rot[`shin${side}`]];
-    o.rot[`thigh${side}`] = j(T.x * walk + g.thigh * still, T.y, T.z);
+    o.rot[`thigh${side}`] = j(T.x * walk + (g.thigh - lean) * still, T.y, T.z);
     o.rot[`shin${side}`] = j(S.x * walk + g.shin * still, S.y, S.z);
   }
 }
@@ -267,24 +272,24 @@ function playStrike(o: Pose, ms: number, durMs: number, S: StrikeKeys, amp: numb
 /** THE ANGLER (sheet visposes, 24 Dec). The right fist holds the rod in front of the belly, the right shoulder a little back, so the left hand
  *  can be on the reel: that arm is not a key, it follows the crank (Character reachReel); its angles here only count without the jointed rod. */
 const REEL_ARM: Key = { armL: [-0.95, 0, 0.35], foreL: [-0.5, 0, 0.1], handL: [0, 0, 0] };
-const READY: Key = { ...REEL_ARM, armR: [-0.87, 0.11, -0.52], foreR: [0, 0, 0], handR: [0.75, -0.16, 0.21], chest: [0, 0.25, 0], head: [-0.02, -0.22, 0], footL: 0.05, hipZ: 0.02 };
+const READY: Key = { ...REEL_ARM, armR: [-0.87, 0.11, -0.52], foreR: [0, 0, 0], handR: [0.75, -0.16, 0.21], chest: [0, 0.25, 0], head: [-0.02, -0.22, 0], footL: 0.05, hipZ: 0, hipY: 0 };
 /** Waiting: the rod low over the water, the look along the line. */
-const ANGLE: Key = { ...REEL_ARM, armR: [-0.85, 0.1, -0.5], foreR: [0, 0, 0], handR: [0.95, -0.03, 0.31], chest: [0.03, 0.25, 0], head: [0.05, -0.22, 0], footL: 0.05, hipZ: 0.02 };
+const ANGLE: Key = { ...REEL_ARM, armR: [-0.85, 0.1, -0.5], foreR: [0, 0, 0], handR: [0.95, -0.03, 0.31], chest: [0.03, 0.25, 0], head: [0.05, -0.22, 0], footL: 0.05, hipZ: 0, hipY: 0 };
 /** The bite: a start backwards, shoulders up, the rod tight in both hands. */
-const BITE: Key = { ...REEL_ARM, armR: [-0.93, 0.15, -0.49], foreR: [0, 0, 0], handR: [0.97, -0.05, 0.21], chest: [-0.14, 0.2, 0], head: [0.1, -0.18, 0], footL: 0.09, hipZ: -0.02, squash: -0.06 };
+const BITE: Key = { ...REEL_ARM, armR: [-0.79, 0.16, -0.51], foreR: [0, 0, 0], handR: [0.93, -0.11, 0.21], chest: [-0.28, 0.2, 0], head: [0.16, -0.18, 0], footL: 0.08, footR: -0.03, hipZ: -0.03, hipY: 0, squash: -0.07 };
 /** The reel: giving line (leaning after the fish) .. the fish pulls hard (weight on the back foot, the whole doll leans away, rod up). */
-const GIVE: Key = { ...REEL_ARM, armR: [-1.02, 0.21, -0.52], foreR: [0, 0, 0], handR: [0.99, -0.08, 0.23], chest: [0.12, 0.2, 0], head: [-0.04, -0.18, 0], footL: 0.12, hipZ: 0.045 };
-const PULL: Key = { ...REEL_ARM, armR: [-0.77, 0.04, -0.49], foreR: [0, 0, 0], handR: [0.8, -0.12, 0.21], chest: [-0.46, 0.25, 0], head: [0.28, -0.2, 0], footL: 0.11, hipZ: -0.02, squash: 0.02 };
+const GIVE: Key = { ...REEL_ARM, armR: [-1.09, 0.23, -0.51], foreR: [0, 0, 0], handR: [1.04, -0.03, 0.28], chest: [0.2, 0.2, 0], head: [-0.1, -0.18, 0], footL: 0.06, footR: -0.04, hipZ: 0.03, hipY: 0.03 };
+const PULL: Key = { ...REEL_ARM, armR: [-0.62, 0.09, -0.43], foreR: [0, 0, 0], handR: [0.81, -0.12, 0.26], hips: [-0.2, 0, 0], chest: [-0.44, 0.25, 0], head: [0.4, -0.2, 0], footL: 0.12, footR: -0.04, hipZ: -0.04, hipY: 0, squash: 0.02 };
 /** The fish comes out of the water: the last big heave, rod high. */
-const LAND: Key = { ...REEL_ARM, armR: [-0.92, 0.16, -0.55], foreR: [0, 0, 0], handR: [0.82, -0.1, 0.3], chest: [-0.4, 0.25, 0], head: [0.12, -0.2, 0], footL: 0.12, hipZ: -0.02, squash: -0.05 };
+const LAND: Key = { ...REEL_ARM, armR: [-0.91, 0.14, -0.50], foreR: [0, 0, 0], handR: [0.90, -0.08, 0.25], hips: [-0.2, 0, 0], chest: [-0.38, 0.25, 0], head: [0.24, -0.2, 0], footL: 0.12, footR: -0.04, hipZ: -0.04, hipY: 0, squash: -0.07 };
 /** One-handed proud: the fish hangs from the left hand up beside the head, the rod stands in the right. */
 const SHOW: Key = { armR: [-0.35, 0.22, 0.69], foreR: [0, 0, 0], handR: [-0.22, 0.54, -0.37], armL: [0.6, 0, -2.3], foreL: [0, 0, 0], handL: [0, 0, 0], chest: [-0.06, -0.1, 0.05], head: [-0.06, -0.1, -0.05] };
 const CAST: Keys = [
   [0, READY],
-  [0.34, { ...REEL_ARM, armR: [-1.79, 0.09, 0.27], foreR: [0, 0, 0], handR: [0.84, 0.23, -0.49], chest: [-0.2, 0.7, 0], head: [0.04, -0.5, 0], footL: 0.09, hipZ: -0.015, squash: 0.02 }],
-  [0.44, { ...REEL_ARM, armR: [-1.79, 0.09, 0.27], foreR: [0, 0, 0], handR: [0.74, 0.23, -0.49], chest: [-0.24, 0.74, 0], head: [0.05, -0.52, 0], footL: 0.09, hipZ: -0.02, squash: 0.03 }],
-  [0.58, { ...REEL_ARM, armR: [-1.24, 0.73, -0.59], foreR: [0, 0, 0], handR: [1.45, 0.15, 0.37], chest: [0.28, -0.05, 0], head: [-0.16, 0.04, 0], footL: 0.17, hipZ: 0.05, squash: -0.04 }],
-  [0.76, { ...REEL_ARM, armR: [-1.24, 0.6, -0.59], foreR: [0, 0, 0], handR: [1.3, 0.1, 0.35], chest: [0.2, 0.05, 0], head: [-0.1, -0.05, 0], footL: 0.17, hipZ: 0.04 }],
+  [0.34, { ...REEL_ARM, armR: [-1.63, 0.19, 0.29], foreR: [0, 0, 0], handR: [1.01, 0.18, -0.54], hips: [-0.14, 0, 0], chest: [-0.24, 0.66, 0], head: [0.16, -0.46, 0], footL: 0.12, footR: -0.04, hipZ: -0.04, hipY: 0, squash: 0.03 }],
+  [0.44, { ...REEL_ARM, armR: [-1.63, 0.19, 0.29], foreR: [0, 0, 0], handR: [1.01, 0.18, -0.54], hips: [-0.18, 0, 0], chest: [-0.3, 0.7, 0], head: [0.2, -0.5, 0], footL: 0.12, footR: -0.04, hipZ: -0.04, hipY: 0, squash: 0.05 }],
+  [0.58, { ...REEL_ARM, armR: [-1.47, 0.7, -0.43], foreR: [0, 0, 0], handR: [1.61, 0.04, 0.13], hips: [0.1, 0, 0], chest: [0.32, -0.1, 0], head: [-0.24, 0.06, 0], footL: 0.08, footR: -0.04, hipZ: 0.05, hipY: 0.04, squash: -0.05 }],
+  [0.76, { ...REEL_ARM, armR: [-1.4, 0.6, -0.45], foreR: [0, 0, 0], handR: [1.45, 0.04, 0.18], hips: [0.06, 0, 0], chest: [0.24, 0, 0], head: [-0.16, -0.02, 0], footL: 0.08, footR: -0.04, hipZ: 0.04, hipY: 0.035 }],
   [1, ANGLE],
 ];
 
@@ -679,8 +684,8 @@ export function poseFor(p: PoseIn): Pose {
       mixKeys(o, GIVE, PULL, pull, p.walkMix);
       // Fighting: the body rocks with the fish, harder the tighter the line.
       const at = p.gt ?? t;
-      r.chest.z += Math.sin(at * 6.3) * 0.05 * pull;
-      r.chest.x += Math.sin(at * 9) * 0.025;
+      r.chest.z += Math.sin(at * 6.3) * 0.08 * pull;
+      r.chest.x += Math.sin(at * 9) * 0.05;
       r.armR.x += Math.sin(at * 7.7) * 0.05 * pull;
       break;
     }

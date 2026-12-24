@@ -255,16 +255,16 @@ export const ROD_LOOKS: Readonly<Record<RodTier, RodLook>> = {
 /** Where the line rings sit (share of the pole's length) and the reel (length units from the butt). */
 export const ROD_RINGS = [0.42, 0.66, 0.9] as const;
 
-/** The reel and its crank: the wheel stands in the pole's plane, its axle along x (it sits at the +x side of the pole). r = wheel radius. */
-export function reelParts(k: RodLook, r = k.reel.r): ToolPart[] {
+/** The reel and its crank: the wheel stands in the pole's plane, its axle along x (it sits at the +x side of the pole). r = wheel radius, n = its corners (the angler's own rod is seen from close by: rounder). */
+export function reelParts(k: RodLook, r = k.reel.r, n = 8): ToolPart[] {
   const q = k.reel;
   const lie: V3 = [0, 0, -Math.PI / 2]; // +y becomes +x
   const spokes: ToolPart[] = q.open ? [put(block(r * 0.24, r * 1.7, r * 0.2, r * 0.04), q.rim, [r * 0.36, 0, 0], [Math.PI / 2, 0, 0])] : [];
   // shut: two iron cheeks with the wound line between them
-  const cheek = (x: number): ToolPart => put(col([[x * r, r, r, 0.85], [(x + 0.2) * r, r, r, 1.15]], ngon(8)), q.rim, [0, 0, 0], lie);
+  const cheek = (x: number): ToolPart => put(col([[x * r, r, r, 0.85], [(x + 0.2) * r, r, r, 1.15]], ngon(n)), q.rim, [0, 0, 0], lie);
   const rim = q.open
-    ? [put(ringGeo(r, r * 0.74, r * 0.4), q.rim, [r * 0.36, 0, 0], lie)]
-    : [cheek(0), put(col([[r * 0.1, r * 0.78, r * 0.78, 0.8], [r * 0.6, r * 0.78, r * 0.78, 1]], ngon(8), { hollow: true }), C.sand, [0, 0, 0], lie), cheek(0.5)];
+    ? [put(ringGeo(r, r * 0.74, r * 0.4, n), q.rim, [r * 0.36, 0, 0], lie)]
+    : [cheek(0), put(col([[r * 0.1, r * 0.78, r * 0.78, 0.8], [r * 0.6, r * 0.78, r * 0.78, 1]], ngon(n), { hollow: true }), C.sand, [0, 0, 0], lie), cheek(0.5)];
   return [
     ...rim, ...spokes,
     put(col([[-r * 0.3, r * 0.2, r * 0.2, 0.8], [r * 0.86, r * 0.3, r * 0.3, 1.1]], ngon(6)), q.hub, [0, 0, 0], lie),
