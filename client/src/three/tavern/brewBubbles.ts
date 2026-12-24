@@ -1,11 +1,11 @@
 import { Vector3 } from 'three';
 import type { MachineState } from '@pixel-hotel/shared';
 import { reducedMotion, type Particles3d, type Preset } from '../core/particles3d.ts';
-import { BREW_FOAM, BREW_HEAD } from '../models/stations.ts';
+import { BREW_FOAM, BREW_LID } from '../models/stations.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 
 /** The rim of a ready mug on the vat's lid. */
-export const MUG_RIM = [-0.02, BREW_HEAD + 0.255, 0.02] as const;
+export const MUG_RIM = [BREW_LID[0] - 0.02, BREW_LID[1] + 0.255, BREW_LID[2] + 0.02] as const;
 
 /** One puff at the rim of the sample mug, only on a successful collection. */
 export function brewFoam(room: Pick<RoomView3d, 'items' | 'model'>, roomId: number, uid: number, pool?: Pick<Particles3d, 'burst'>): void {

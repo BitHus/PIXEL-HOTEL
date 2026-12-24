@@ -44,7 +44,7 @@ export function door(c: Craft, x: number, y: number, z: number, w: number, h: nu
     c.board(w * 0.66, 0.055, 0.03, 'petrol', x + hinge * w * 0.15, y + h * t, z + 0.032, { edge: 0, trim: true });
     c.stud([x + hinge * w * 0.38, y + h * t + 0.0275, z + 0.047], [0, 0, 1], 0.02);
   }
-  c.board(0.045, 0.14, 0.05, 'petrol', x - hinge * (w / 2 - 0.06), y + h * 0.42, z + 0.045, { edge: 0.012 });
+  c.board(0.045, 0.14, 0.05, 'petrol', x - hinge * (w / 2 - 0.06), y + h * 0.42, z + 0.045, { edge: 0 });
 }
 
 const COVERS: readonly Tone[] = ['oxblood', 'forest', 'navy', 'patch', 'plum', 'woad', 'cream', 'moss'];
@@ -417,24 +417,24 @@ function hatch(g: THREE.Group, w: number): void {
     post(c, s * (k - 0.1), 0.33, 0.8, 'chestnut', 0.15);
     // The two back posts carry the awning.
     post(c, s * (k - 0.1), -0.33, 1.6, 'chestnut', 0.15);
-    c.board(0.19, 0.07, 0.19, 'petrol', s * (k - 0.1), 0.98, -0.33, { edge: 0.014 });
+    c.board(0.19, 0.07, 0.19, 'petrol', s * (k - 0.1), 0.98, -0.33, { edge: 0 });
     planks(c, 0.52, 0.64, s * (k - 0.09), 0.12, 0, 4, ['oak', 'honey', 'oak'], 0.05, true);
     door(c, s * w * 0.2125, 0.15, 0.345, w * 0.405, 0.58, s as -1 | 1, ['oak', 'honey'], 4);
     // Struts from the post to the front beam.
-    c.beam([s * (k - 0.1), 1.14, -0.27], [s * (k - 0.1), 1.42, 0.14], 0.08, 0.08, 'oak', { edge: 0.016 });
+    c.beam([s * (k - 0.1), 1.14, -0.27], [s * (k - 0.1), 1.42, 0.14], 0.08, 0.08, 'oak', { edge: 0 });
   }
-  c.board(0.09, 0.62, 0.05, 'chestnut', 0, 0.13, 0.35, {});
+  c.board(0.09, 0.62, 0.05, 'chestnut', 0, 0.13, 0.35, { edge: 0 });
   // The worktop: three thick boards, one a paler repair.
   for (let i = 0; i < 3; i++) c.board(w * 0.99 - (i === 1 ? 0.03 : 0), 0.13, 0.31, i === 1 ? 'oak' : i ? 'pale' : 'honey', 0, 0.77, -0.31 + i * 0.31, { streaks: 2, edge: 0.026, grain: 'x' });
   // The cook's side.
   planks(c, w - 0.36, 0.64, 0, 0.12, -0.3, 5, ['walnut', 'chestnut'], 0.04);
   for (const y of [0.13, 0.43]) c.board(w - 0.34, 0.05, 0.2, 'honey', 0, y, -0.38, { edge: 0, streaks: 2 });
-  for (let i = 0; i < 4; i++) c.turn([[0, 0], [0.09, 0], [0.12, 0.022], [0, 0.03]], 10, i === 2 ? 'royal' : 'foam', -w * 0.3 + i * 0.27, 0.6, -0.375, { rot: [-Math.PI / 2 + 0.12, 0, 0] });
-  for (const [x, t] of [[-w * 0.31, 'royal'], [-w * 0.16, 'clay']] as const) for (const y of [0.18, 0.24]) c.turn([[0, 0], [0.055, 0], [0.105, 0.075], [0.085, 0.075], [0, 0.02]], 8, t, x, y, -0.385);
-  for (const [i, t] of (['cream', 'oxblood', 'cream'] as const).entries()) c.board(0.36, 0.055, 0.17, t, w * 0.17, 0.18 + i * 0.053, -0.385, { edge: 0.018 });
+  for (let i = 0; i < 4; i++) c.turn([[0, 0], [0.09, 0], [0.12, 0.022], [0, 0.03]], 8, i === 2 ? 'royal' : 'foam', -w * 0.3 + i * 0.27, 0.6, -0.375, { rot: [-Math.PI / 2 + 0.12, 0, 0] });
+  for (const [x, t] of [[-w * 0.31, 'royal'], [-w * 0.16, 'clay']] as const) for (const y of [0.18, 0.24]) c.turn([[0, 0], [0.055, 0], [0.105, 0.075], [0.085, 0.075], [0, 0.02]], 7, t, x, y, -0.385);
+  for (const [i, t] of (['cream', 'oxblood', 'cream'] as const).entries()) c.board(0.36, 0.055, 0.17, t, w * 0.17, 0.18 + i * 0.053, -0.385, { edge: 0 });
   // The awning: laths of cloth from the ridge to the front beam, every one ending in a cut tail; a short fall behind.
   c.board(w * 0.98, 0.12, 0.14, 'oak', 0, 1.5, -0.33, { edge: 0.024, cuts: 2 });
-  c.board(w * 0.94, 0.08, 0.08, 'oak', 0, 1.375, 0.2, { edge: 0.016 });
+  c.board(w * 0.94, 0.08, 0.08, 'oak', 0, 1.375, 0.2, { edge: 0 });
   const n = 9;
   const sw = (w * 0.985) / n;
   for (let i = 0; i < n; i++) {
@@ -447,7 +447,7 @@ function hatch(g: THREE.Group, w: number): void {
   c.board(w * 0.985, 0.05, 0.07, 'oxbloodDark', 0, 1.63, -0.37, { edge: 0.018 });
   // The bell hangs from an iron arm on the right front.
   const bx = w * 0.38;
-  c.board(0.035, 0.05, 0.26, 'petrol', bx, 1.36, 0.32, { edge: 0.01 });
+  c.board(0.035, 0.05, 0.26, 'petrol', bx, 1.36, 0.32, { edge: 0 });
   c.turn([[0, 0], [0.028, 0], [0.028, 0.05], [0, 0.05]], 6, 'petrol', bx, 1.31, 0.42);
   c.turn([[0.09, 0], [0.105, 0.01], [0.078, 0.05], [0.066, 0.11], [0.03, 0.14], [0, 0.14]], 9, 'brass', bx, 1.18, 0.42);
   c.turn([[0, 0], [0.028, 0.01], [0.028, 0.035], [0, 0.05]], 6, 'brassDark', bx, 1.155, 0.42);

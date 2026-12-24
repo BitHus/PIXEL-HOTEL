@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BREW_HEAD } from '../models/stations.ts';
+import { BREW_LID, STOVE_DISH } from '../models/stations.ts';
 import { brewReady, cookReady, getFurnitureType, recalled, STASH_SLOTS, type MaterialId, type TavernView } from '@pixel-hotel/shared';
 import type { RoomView3d } from '../room/roomView.ts';
 import { bakedCarryModel, mergeBaked } from './carryModels3d.ts';
@@ -117,13 +117,13 @@ export class KitchenDishes3d {
         const left = portions[i];
         const plate = left === undefined ? counterPlate(dish) : left === 0 ? counterPlate(dish, true) : platePile(dish, left);
         if (barrel) {
-          // On the flat wooden crown of the vat's copper lid.
-          plate.position.set(0, BREW_HEAD + 0.002, 0);
+          // On the vat's flat lid, before its grip.
+          plate.position.set(BREW_LID[0], BREW_LID[1] + 0.002, BREW_LID[2]);
           plate.rotation.y = Math.PI;
           plate.scale.setScalar(1.24);
         } else if (stove) {
-          plate.position.set(-0.28, 0.962, 0.15);
-          plate.scale.setScalar(1.4);
+          plate.position.set(...STOVE_DISH);
+          plate.scale.setScalar(1.3);
         } else if (counter) {
           plate.position.set(...COUNTER_SPOTS[slots[i]!]!); // a dish keeps its own spot when another one runs out
           plate.scale.setScalar(0.95);

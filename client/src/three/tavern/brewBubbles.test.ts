@@ -35,7 +35,7 @@ it('follows an active vat through refreshes and stops for the ready mug', () => 
     sync(999);
     bubbles.emit({ effects: 'light', one }, 0.05);
   }
-  expect(one).toHaveBeenCalledExactlyOnceWith(expect.anything(), 0, BREW_FOAM[1], 5);
+  expect(one).toHaveBeenCalledExactlyOnceWith(expect.anything(), BREW_FOAM[0], BREW_FOAM[1], 5 + BREW_FOAM[2]);
   one.mockClear();
   sync(1000);
   second();
@@ -47,7 +47,7 @@ it('shares the particle allowance across vats and clears on leaving', () => {
   sync(1);
   second();
   second('light');
-  expect(one.mock.calls.map(([, x]) => x)).toEqual(Array.from({ length: 12 }, (_, i) => i));
+  expect(one.mock.calls.map(([, x]) => x)).toEqual(Array.from({ length: 12 }, (_, i) => i + BREW_FOAM[0]));
   bubbles.clear();
   second();
   expect(one).toHaveBeenCalledTimes(12);
