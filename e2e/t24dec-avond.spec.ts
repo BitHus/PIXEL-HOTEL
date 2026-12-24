@@ -1,8 +1,10 @@
-// TESTER 24 Dec evening: two bugs found by playing (FIXLIST-24dec-avond.md). Each test fails until its bug is fixed.
+// TESTER 24 Dec evening: two bugs found by playing (FIXLIST-24dec-avond.md). Both bugs are fixed (claude/fixes24-24dec).
 // Own preview server first, then: npx playwright test --config e2e/t24dec-avond.config.ts
 import { expect, test, type Page } from '@playwright/test';
 
 // phone size and touch in every project: the table tap uses 360 x 780
+// a new tavern, the guide skipped and a trip take about 30 s: more than the default budget
+test.setTimeout(120_000);
 test.use({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true });
 
 async function start(page: Page): Promise<void> {
@@ -34,13 +36,21 @@ test('a drop on your land never lands on the tavern floor', async ({ page }) => 
   await page.locator('.hotbar-bag').tap();
   await page.locator('.inv3d-cell[title^="Stone"]').first().tap();
   const drop = page.locator('.inv3d-drop');
-  if (await drop.isVisible()) {
-    await drop.tap();
-    await page.getByRole('button', { name: 'Drop', exact: true }).last().tap();
-    await page.waitForTimeout(600);
-  }
+  await drop.tap();
+  await page.getByRole('button', { name: 'Drop', exact: true }).last().tap();
+  // longer than the dropper's own delay: standing still does not take it back
+  await page.waitForTimeout(5000);
   const inTavern = await page.evaluate(() => (window as any).__ph3d.api.state.rooms.find((r: any) => r.kind === 'shop').drops?.length ?? 0);
   expect(inTavern).toBe(0);
+  const onLand = () => page.evaluate(() => (window as any).__ph3d.api.state.realm.drops.filter((d: any) => d.item === 'stone' && d.by === 'player').length);
+  expect(await onLand()).toBe(1);
+  // stepping to it picks it up
+  await page.evaluate(() => {
+    const api = (window as any).__ph3d.api;
+    const d = api.state.realm.drops.find((x: any) => x.item === 'stone');
+    api.realmBody = { ...api.realmBody, x: d.x / 32, z: d.y / 32 };
+  });
+  await expect.poll(onLand, { timeout: 8000 }).toBe(0);
 });
 
 test('dragging a piece to the screen edge keeps the tavern in view', async ({ page }) => {
