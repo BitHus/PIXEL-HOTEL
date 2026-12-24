@@ -338,6 +338,16 @@ export const WALL_SPAWN_CLEAR = 3;
 export const WALL_VEIN_GAP = 9;
 export const WALL_NEAR_PICK = 4;
 
+// ---------- SILVER, GOLD, COBALT (24 Dec, owner: tiers between iron and mithril; shared/src/dungeon/mineMetals.ts) ----------
+/** This share of a cave floor's loose COAL veins is one of these metals instead. Only coal gives way: copper, iron and mithril stay as they were. */
+export const METAL_SHARE = 0.4;
+/** The metals: the first depth, the weight there and the change per depth below it (silver high up, cobalt deep down). */
+export const METAL_WEIGHTS: readonly { readonly kind: 'silver' | 'gold_rock' | 'cobalt'; readonly from: number; readonly weight: number; readonly perDepth: number }[] = [
+  { kind: 'silver', from: 2, weight: 6, perDepth: -0.5 },
+  { kind: 'gold_rock', from: 3, weight: 3, perDepth: 0.5 },
+  { kind: 'cobalt', from: 4, weight: 2, perDepth: 1 },
+];
+
 // ---------- M4 CAPS (22 Dec, vault 'Mijn opnieuw' M4; shared/src/dungeon/caveCaps.ts) ----------
 /** Kill switch: false = no mushrooms to pick. */
 export const CAPS_ENABLED = true;

@@ -14,7 +14,7 @@ import { step } from './step.ts';
 const ALL: MineShaft[] = [{ id: 'spring' }, { id: 'grove' }, { id: 'lode', ore: 'iron' }, { id: 'lode', ore: 'copper' }, { id: 'rift' }, { id: 'works' }];
 const start = (seed = 7, o: { shafts?: boolean; depth?: number } = {}): DungeonRun => newCaveRun({ seed, xp: 0, gear: [], potions: 0, ...o });
 const atExit = (r: DungeonRun): DungeonRun => ({ ...r, status: 'exit_choice' });
-const plainOre = (kinds: readonly string[]): number => kinds.filter((k) => ['coal', 'copper', 'iron', 'mithril'].includes(k)).length;
+const plainOre = (kinds: readonly string[]): number => kinds.filter((k) => ['coal', 'copper', 'iron', 'silver', 'gold_rock', 'cobalt', 'mithril'].includes(k)).length;
 
 describe('TWO SHAFTS: the offer', () => {
   it('always one calm and one bold shaft, the same for a seed, never the same two floors in a row', () => {

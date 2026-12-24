@@ -53,6 +53,7 @@ import type { MineShaft, ShaftId } from './mineShafts.ts';
 import { runeFloorOf, type GatePick, type GateState } from './gateChoice.ts';
 import { floorRunes, noRunes, type RuneState } from './runeGate.ts';
 import { withTally, type MineTally } from './mineTally.ts';
+import { withMetals } from './mineMetals.ts';
 import type { MineHollow } from './mineHollow.ts';
 import { startPouches, type PouchState } from './minePouch.ts';
 import type { SurpriseTier } from '../config/surprise.ts';
@@ -890,9 +891,9 @@ export function newDigRun(o: NewRunOptions): DungeonRun {
   return { ...run, maxFloors: DIG_DEPTH_MAX, lanternEndsAt: null, dig: plan.dig };
 }
 
-/** A cave floor as it is played: the cave, its puzzle pocket, the veins in its walls (M3) and its caps (M4), each with its own rng. */
+/** A cave floor as it is played: the cave, the metals in its coal, its puzzle pocket, the veins in its walls (M3) and its caps (M4), each with its own rng. */
 export function caveFloor(seed: number, depth: number, seam: DungeonRun['seam'] | null, pockets: boolean) {
-  return withCaps(withWallVeins(withPocket(generateCaveFloor(seed, depth, seam), seed, depth, pockets), seed, depth), seed, depth);
+  return withCaps(withWallVeins(withPocket(withMetals(generateCaveFloor(seed, depth, seam), seed, depth), seed, depth, pockets), seed, depth), seed, depth);
 }
 
 /** MINE CAVES: a new cave visit at `depth` (default 1; the lift of slice 4 starts deeper): cave floors down to DIG_DEPTH_MAX. */

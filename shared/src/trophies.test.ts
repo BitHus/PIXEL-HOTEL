@@ -79,7 +79,7 @@ describe('TP1 trophies: data', () => {
       flotsam: 10, // MI-12: + cork float, rusty key, message bottle, sea-glass heart
       land_fish: 18, // WA4: the fish that bite only in their place / weather / hour; MI-12: + 8 (midday, dusk, dawn, meadow, rain, rock, desert, the Northlight char)
       crops: 19, // MI-8: + barley, cabbage, parsnip, butter squash, hedge plum, emberroot
-      ores: 8,
+      ores: 8, // silver, gold and cobalt ore (24 Dec) stay out: old sets never move
       // Spec table said 11 / 33: pinewarm_cider (+ its 3 tiers) is a Midwinter-only drink, so rule S1 leaves it out.
       brews: 14, // MI-8: + barley bitter, harvest porter, plum wine, emberroot toddy
       cellar: 42, // MI-8: + the 3 cask tiers of the 4 new drinks

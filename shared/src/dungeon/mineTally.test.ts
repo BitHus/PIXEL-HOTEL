@@ -46,7 +46,7 @@ describe('MINE FLOOR TALLY: pure rule', () => {
   });
 
   it('the bonus is a sure item, never gems or ore, for every depth', () => {
-    const ore = new Set(['coal', 'copper_ore', 'iron_ore', 'mithril_ore', 'crystal', 'gold_nugget', 'diamond', 'gem', 'gems', 'gold']);
+    const ore = new Set(['coal', 'copper_ore', 'iron_ore', 'silver_ore', 'gold_ore', 'cobalt_ore', 'mithril_ore', 'crystal', 'gold_nugget', 'diamond', 'gem', 'gems', 'gold']);
     for (const b of MINE_TALLY_BONUS) expect(ore.has(b.item)).toBe(false);
     for (let d = 1; d <= 12; d++) {
       const b = tallyBonusFor(d);

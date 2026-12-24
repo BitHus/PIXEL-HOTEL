@@ -68,9 +68,9 @@ function droppedBy(id: string): EnemyTableId[] {
   return ENEMY_TABLES.filter((t) => getLootTable(t).drops.some((d) => d.item === id));
 }
 
-const ORES = ['copper_ore', 'iron_ore', 'mithril_ore', 'gem', 'coal', 'gold_nugget', 'diamond', 'crystal'];
+const ORES = ['copper_ore', 'iron_ore', 'silver_ore', 'gold_ore', 'cobalt_ore', 'mithril_ore', 'gem', 'coal', 'gold_nugget', 'diamond', 'crystal'];
 const TREE_DROPS = ['wood', 'resin', 'amber', 'golden_acorn'];
-const BARS = ['copper_bar', 'iron_bar', 'mithril_bar'];
+const BARS = ['copper_bar', 'iron_bar', 'silver_bar', 'gold_bar', 'cobalt_bar', 'mithril_bar'];
 const START_FURNITURE = ['bar', 'counter', 'stall_table'];
 /** Furniture and clothes only a splice seed grows (their source is "Splicing"). */
 const FURNITURE_GROWN = new Set(SPLICE_SEEDS.flatMap((s) => (s.grows.kind === 'furniture' ? [s.grows.id] : [])));
