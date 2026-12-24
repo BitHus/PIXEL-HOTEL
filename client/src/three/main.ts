@@ -5,7 +5,7 @@ import '../api/previewStorageInstall.ts';
 import './styles3d.ts';
 import * as THREE from 'three';
 import { setTavernName } from './room/shell/nameBoard.ts';
-import { BIG_SQUARE_SHAPE, defaultTavernName, LANTERN_GLASS_ENABLED, MINE_UNLOCK_LEVEL, startsOnSquare, type FurnitureItem, type StallId } from '@pixel-hotel/shared';
+import { BIG_SQUARE_SHAPE, defaultTavernName, LANTERN_GLASS_ENABLED, machineStates, MINE_UNLOCK_LEVEL, startsOnSquare, type FurnitureItem, type StallId } from '@pixel-hotel/shared';
 import type { LocalGameAPI } from '../api/localGameAPI.ts';
 import { loadPrefs } from '../api/prefs.ts';
 import { browserStorage } from '../api/saveStorage.ts';
@@ -69,6 +69,7 @@ import { setupRareFindLife3d } from './room/rareFindLife3d.ts';
 import { setupFishShowTank3d } from './outdoors/fishShowTank3d.ts';
 import { setupBedchamberLife3d } from './room/bedchamberLife3d.ts';
 import { setupInteractive3d } from './room/interactive3d.ts';
+import { StationWork3d, townSparks } from './room/stationWork3d.ts';
 import { REALM_DOOR_ID, WORLD_MODE_KEY, landDoorOn, worldModeOf } from './game/oneWorld.ts';
 import { setupProgress3d, type Progress3d } from './game/progress3d.ts';
 import { setupRoomDrops3d } from './game/roomDrops3d.ts';
@@ -156,6 +157,7 @@ async function start(): Promise<void> {
   const lightRoom = (): void => {
     lightGlass();
     view.world.night?.(stage.night);
+    stage.setLamplit?.(view.world.lamplit === true);
     stage.setBackdrop?.(view.world.backdrop ?? null); // T13C-5: the cellar lies in dark earth, never under a pale day sky
   };
   stage.onNight(lightRoom);
@@ -432,7 +434,14 @@ async function start(): Promise<void> {
     },
   });
   // D9 FURNITURE THAT DOES THINGS + D5 A SHORT NIGHT (room/interactive3d.ts; look and sound only, table shared/data/interactiveFurniture.json).
-  const interactive = setupInteractive3d({ scene: stage.scene, view, ui, sfx: (n) => audio3d.sfx(n), tune: (n) => audio3d.tune(n), toggleLight: (uid) => usables.toggleLook(uid), hour: () => new Date().getHours(), lying: () => me.c.lying });
+  // THE WORKSTATIONS AT WORK (24 Dec, room/stationWork3d.ts): rest and work of the stove, vat, tap, table, pump, oven and anvil. Look only.
+  const stationWork = new StationWork3d({
+    view, particles, sfx: (n) => audio3d.sfx(n),
+    machines: () => (view.room.kind === 'shop' ? machineStates(tavern.store.view, Date.now()) : new Map()),
+    prepping: () => tavern.prepping(), pouring: () => tavern.pour.state,
+  });
+  audio3d.onAnvil = (delays) => townSparks(particles, delays);
+  const interactive = setupInteractive3d({ scene: stage.scene, work: (uid) => stationWork.poke(uid), view, ui, sfx: (n) => audio3d.sfx(n), tune: (n) => audio3d.tune(n), toggleLight: (uid) => usables.toggleLook(uid), hour: () => new Date().getHours(), lying: () => me.c.lying });
   // C5 SHOWCASE PIECES: what a curio shelf / best-catch plaque shows (room/showcase3d.ts) and its panel (game/showcasePanel3d.ts).
   const showcaseThings = setupShowcase3d({ scene: stage.scene, view, api, picking: () => panels.open === 'showcase' });
   // RF-A3: the moving parts of the 12 rare-find pieces (room/rareFindLife3d.ts; look only).
@@ -604,7 +613,7 @@ async function start(): Promise<void> {
   });
 
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).
-  if (new URLSearchParams(pageSearch()).has('e2e')) Object.assign(window, { __ph3d: { panels, toast, surprise, particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, doorPush: runs.push, cat, usables, interactive, showcase, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer, bigCatch, companion } });
+  if (new URLSearchParams(pageSearch()).has('e2e')) Object.assign(window, { __ph3d: { panels, toast, surprise, particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, doorPush: runs.push, cat, usables, interactive, stationWork, showcase, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer, bigCatch, companion } });
 
   // A4 OUT OF SUPPLY LINE (game/supplyHint3d.ts): one line in the tavern when nothing can be served ("Out of turnips: grow more on your land").
   const supply = setupSupplyHint3d({ api, ui,
@@ -630,7 +639,7 @@ async function start(): Promise<void> {
     controls: modes.controls,
     viewFocus: () => lake.focus(),
     fishShot: () => lake.shot() ?? tavern.closeShot(),
-    ticks: [bagLift, recipes.tick, (now) => first.serving(now, mugFor()), (now) => first.orders(now, tavern.store.view.guests.filter((g) => g.phase === 'order' && g.order !== null), !roomAway() && !tavern.pour.closeUp && !me.c.walking && !rig.freeLooking && !build.busy && panels.open === null), (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
+    ticks: [bagLift, recipes.tick, (now) => first.serving(now, mugFor()), (now) => first.orders(now, tavern.store.view.guests.filter((g) => g.phase === 'order' && g.order !== null), !roomAway() && !tavern.pour.closeUp && !me.c.walking && !rig.freeLooking && !build.busy && panels.open === null), (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => stationWork.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
   });
   // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).
   // CR2 (cold reader 8 Dec): a player who never served a guest stays in the tavern (renown 0); the square is a later guide step.

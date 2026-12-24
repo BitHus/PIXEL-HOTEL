@@ -32,6 +32,8 @@ export interface MatSpec {
   chevronStart: number;
   chevronGap: number;
   color: THREE.Color;
+  /** Share of the fan's light (default 1). The tavern's pale boards take half: more turned them lime (24 Dec). */
+  fan?: number;
 }
 
 /**
@@ -49,7 +51,7 @@ export function matTriangles(s: MatSpec): { pos: number[]; col: number[]; alpha:
   const put = (x: number, z: number, c: THREE.Color, a: number, i: number): void => {
     pos.push(x, 0, z);
     col.push(c.r, c.g, c.b);
-    alpha.push(a);
+    alpha.push(i < 0 ? a * (s.fan ?? 1) : a);
     idx.push(i);
   };
   // The fan: bright along the doorway, still warm two thirds out, gone at the rim (an inner half ellipse and a ring round it).
@@ -221,6 +223,8 @@ export interface DoorMat {
   yaw: number;
 }
 
+const CANDLE = new THREE.Color('#ffa64d');
+
 /** The mats of a room: every Inn door, plus the front door where it leads somewhere (frontMatOn). */
 export function roomMats(room: Room): DoorMat[] {
   const out: DoorMat[] = [];
@@ -245,6 +249,7 @@ export function roomMats(room: Room): DoorMat[] {
     s.color = new THREE.Color(hex(DOOR_GLOW[front]));
     out.push({ key: 'front', spec: s, x: doorX(room) / U, z: doorY(room) / U, yaw: Math.PI });
   }
+  if (room.kind === 'shop') for (const m of out) Object.assign(m.spec, { fan: 0.45, color: m.spec.color.lerp(CANDLE, 0.6) });
   return out;
 }
 

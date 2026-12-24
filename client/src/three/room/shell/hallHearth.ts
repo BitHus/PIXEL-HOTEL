@@ -2,41 +2,50 @@
 // Local +z faces the room. Keep every detail inside the existing wall trim depth.
 import type * as THREE from 'three';
 import { cyl } from '../../kit.ts';
-import { archTop, disc, slab, wallFrame } from './shellKit.ts';
+import { archTop, slab, wallFrame } from './shellKit.ts';
+import { BEAM, IRON, IRON_LIT, RAIL, STONE, STONE_DARK, STONE_LIT } from './tones.ts';
 
 export function hallHearth(west: THREE.Group, z: number, glass: THREE.Material): void {
   const g = wallFrame(west, -1, 0, 0, z);
-  slab(g, 2.24, 1.47, 0.08, 'walnut', 0, 0, 0.09);
+  slab(g, 2.24, 1.47, 0.08, STONE_DARK, 0, 0, 0.09);
   slab(g, 1.42, 0.62, 0.04, 'night', 0, 0, 0.155);
   archTop(g, 0.71, 0.04, 'night', 0, 0.61, 0.155);
   for (const sign of [-1, 1]) {
+    // Hewn blocks, every other one longer: the jambs bond into the wall.
     for (let j = 0; j < 4; j++) {
-      slab(g, 0.37, 0.296, 0.15, j % 2 ? 'tan' : 'oak', sign * 0.92, 0.02 + j * 0.316, 0.172);
+      const w = j % 2 ? 0.32 : 0.4;
+      slab(g, w, 0.3, 0.16, j % 2 ? STONE_DARK : STONE_LIT, sign * (0.71 + w / 2), 0.02 + j * 0.316, 0.172);
     }
-    slab(g, 0.44, 0.12, 0.23, 'sand', sign * 0.92, 0.03, 0.174);
-    slab(g, 0.4, 0.186, 0.17, 'sand', sign * 0.92, 1.284, 0.172);
+    slab(g, 0.48, 0.13, 0.24, STONE_LIT, sign * 0.93, 0, 0.174);
+    slab(g, 0.42, 0.186, 0.18, STONE_LIT, sign * 0.93, 1.284, 0.172);
   }
   // Voussoirs stand just proud of the two jambs. Seat a lighter keystone at the crown.
   for (let j = -4; j <= 4; j++) {
     const a = j * Math.PI / 9;
-    const stone = slab(g, 0.26, j ? 0.26 : 0.34, 0.15, !j ? 'cream' : j % 2 ? 'tan' : 'sand', 0, 0, 0.19);
+    const stone = slab(g, 0.27, j ? 0.27 : 0.36, 0.15, j % 2 ? STONE_DARK : STONE_LIT, 0, 0, 0.19);
     stone.position.set(0.82 * Math.sin(a), 0.56 + 0.74 * Math.cos(a), !j ? 0.21 : j % 2 ? 0.197 : 0.19);
     stone.rotation.z = -a;
   }
-  slab(g, 2.36, 0.16, 0.29, 'walnut', 0, 1.47, 0.15);
-  slab(g, 2.34, 0.04, 0.04, 'oak', 0, 1.59, 0.278);
-  slab(g, 1.46, 0.11, 0.21, 'dusk', 0, 0, 0.18);
+  // The mantel: one old beam with iron ends; over it the stone breast that carries the chimney (and the tavern's name).
+  slab(g, 2.36, 0.17, 0.29, BEAM, 0, 1.47, 0.15);
+  slab(g, 2.34, 0.04, 0.04, RAIL, 0, 1.6, 0.278);
+  for (const s of [-1, 1]) slab(g, 0.12, 0.19, 0.295, IRON, s * 1.0, 1.46, 0.152);
+  slab(g, 2.06, 0.5, 0.08, STONE, 0, 1.63, 0.04);
+  slab(g, 1.46, 0.11, 0.21, STONE_DARK, 0, 0, 0.18);
   slab(g, 1.18, 0.045, 0.05, glass, 0, 0.112, 0.23);
-  for (const x of [-0.48, -0.24, 0, 0.24, 0.48]) slab(g, 0.055, 0.18, 0.04, 'night', x, 0.08, 0.276);
-  // A blackened iron pot and its brass hook over the flame.
-  slab(g, 0.028, 0.51, 0.03, 'gold', 0, 0.78, 0.218);
-  cyl(g, 0.19, 0.13, 0.23, 'dusk', 0, 0.56, 0.22, 8).scale.z = 0.38;
-  slab(g, 0.42, 0.046, 0.14, 'steel', 0, 0.78, 0.22);
-  for (const x of [-0.86, -0.62, 0.82]) {
-    slab(g, 0.126, 0.17, 0.13, 'steel', x, 1.63, 0.18);
-    slab(g, 0.14, 0.03, 0.14, 'silver', x, 1.79, 0.18);
-    disc(g, 0.053, 0.04, 'steel', x + 0.075, 1.73, 0.18, 6);
+  for (const x of [-0.48, -0.24, 0, 0.24, 0.48]) slab(g, 0.055, 0.2, 0.04, IRON, x, 0.08, 0.276);
+  slab(g, 1.1, 0.045, 0.045, IRON, 0, 0.24, 0.277);
+  // A blackened iron pot on its hook over the flame.
+  slab(g, 0.028, 0.51, 0.03, IRON_LIT, 0, 0.78, 0.218);
+  cyl(g, 0.19, 0.13, 0.23, IRON, 0, 0.56, 0.22, 8).scale.z = 0.38;
+  slab(g, 0.42, 0.046, 0.14, IRON_LIT, 0, 0.78, 0.22);
+  // On the mantel: two blue crocks and a pewter mug, a fat candle.
+  for (const [x, r, h] of [[-0.88, 0.085, 0.17], [-0.62, 0.065, 0.13]] as const) {
+    cyl(g, r, r * 0.8, h, 'navy', x, 1.64, 0.18, 7);
+    cyl(g, r * 1.12, r * 1.12, 0.035, 'cream', x, 1.64 + h, 0.18, 7);
   }
-  slab(g, 0.11, 0.21, 0.1, 'cream', 0.48, 1.63, 0.16);
-  slab(g, 0.057, 0.095, 0.055, glass, 0.48, 1.84, 0.16);
+  cyl(g, 0.065, 0.075, 0.15, 'silver', 0.82, 1.64, 0.18, 7);
+  slab(g, 0.05, 0.09, 0.03, 'silver', 0.91, 1.67, 0.18);
+  slab(g, 0.11, 0.21, 0.1, 'cream', 0.48, 1.64, 0.16);
+  slab(g, 0.057, 0.095, 0.055, glass, 0.48, 1.85, 0.16);
 }

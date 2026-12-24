@@ -13,5 +13,8 @@
   { "id": "stone_fireplace", "act": "flare" },
   { "id": "bookshelf", "act": "book" },
   { "id": "claw_plush_slime", "act": "squish" },
-  { "id": "claw_plush_skeleton", "act": "rattle" }
+  { "id": "claw_plush_skeleton", "act": "rattle" },
+  { "id": "sink", "act": "work" },
+  { "id": "anvil", "act": "work" },
+  { "id": "prep_table", "act": "work" }
 ]

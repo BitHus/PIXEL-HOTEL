@@ -174,8 +174,9 @@ export class RingBuilder {
     const tip = new THREE.Vector3(0, h, 0).applyMatrix4(m);
     const at = (a: number, out: number, yy: number): THREE.Vector3 => new THREE.Vector3(Math.cos(a) * out, yy, Math.sin(a) * out).applyMatrix4(m);
     const step = (Math.PI * 2) / n;
-    // Every bough leans one way round, so its far edge lies over the next one: a jagged rim for one triangle each.
-    for (let i = 0; i < n; i++) this.tri(at(i * step, r * 1.06, -h * 0.05), tip, at((i + 1.12) * step, r * 0.74, h * 0.14), col);
+    // One whole round shelf whose rim hangs a little lower at every other corner (like nature/foliage.ts pineSkirt), one triangle a side.
+    const rim = (i: number): THREE.Vector3 => at(i * step, r * ((i % n) % 2 ? 0.9 : 1), h * ((i % n) % 2 ? 0.05 : -0.03));
+    for (let i = 0; i < n; i++) this.tri(rim(i), tip, rim(i + 1), col);
   }
 
   /** An open n-sided tube (a trunk, a post, a tower body): 2n triangles. `rx` / `rz` lay it down. */

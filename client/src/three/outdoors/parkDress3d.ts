@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, cyl, hex, U } from '../kit.ts';
 import { mergeStatic } from '../room/mergeStatic.ts';
 import { lanternPost, timberBench } from '../square/streetPieces3d.ts';
-import { LEAF, leafDome, type Soup } from '../nature/foliage.ts';
+import { type Bunch, crown as addCrown, LEAF, type Soup } from '../nature/foliage.ts';
 import { flowerMesh, hash2, soupMesh } from './outdoorKit.ts';
 import { parkPlan, type ParkPlan } from './parkPlan.ts';
 
@@ -82,9 +82,11 @@ function gate(p: THREE.Object3D, glass: THREE.Material, g: ParkPlan['gate']): vo
   }
   // The crowns: leafy clumps along the arch (green and forest), one on the side branches.
   const crown: Soup = { pos: [], nrm: [], col: [] };
-  const clump = (x: number, y: number, r: number, seed: number): void => leafDome(crown, x, y - r * 0.35, g.z, { rx: r * 1.15, ry: r, n: 6, rows: 2, yaw: seed, seed }, seed % 2 ? LEAF.oak : LEAF.elm);
+  const clumps: Bunch[] = [];
+  const clump = (x: number, y: number, r: number, seed: number): void => void clumps.push({ x, y, z: seed % 2 ? 0.08 : -0.08, r: r * 1.05, h: r * 0.85, tone: seed % 2 ? LEAF.oak : LEAF.elm });
   for (const s of [-1, 1]) for (const [i, [cx, cy, r]] of ([[half + 0.45, 2.0, 0.34], [half - 0.15, 2.05, 0.42], [0.72, 2.5, 0.44]] as const).entries()) clump(g.x + s * cx, cy, r, i + (s > 0 ? 4 : 1));
   clump(g.x, 2.74, 0.46, 3);
+  addCrown(crown, clumps.map((b) => ({ ...b, z: b.z + g.z })), LEAF.oak, { seed: 3 });
   p.add(soupMesh(crown));
   // The lantern hanging where the trees meet: a short chain, an iron cap, the lit glass, an iron base.
   box(p, 0.03, 0.22, 0.03, 'ink', g.x, 2.12, g.z + 0.02, 0);

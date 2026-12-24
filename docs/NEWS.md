@@ -1,3 +1,6 @@
+24 Dec 2026: the tavern has a new floor, walls, windows, doors, hearth and bar; workstations show when they rest, work or are ready.
+New trees and bushes, new monsters with clearer strikes, a new doll body, new stalls, floors, panels and much cleaner colours.
+
 2026-12-23 [Comforts] 'Again' on stove and barrel says what is missing, the bar slate says what every empty place needs and takes you there; Settings has 'I am stuck' (mine and crypt: in the run bag).
 2026-12-23 [Look] Your land is warmer with a lantern at arrival; townsfolk dress differently; the square is calmer by day and truly night at night; closed places show how far you are; the crypt door card is calm.
 2026-12-23 [First minutes, fishing] The game opens with your tavern in view, one voice at a time, you pour from close by; at the jetty you see what bites now and rare fish show in the water; no more freeze when you tap where you stand.

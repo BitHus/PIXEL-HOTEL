@@ -1,76 +1,102 @@
-// The mine critters that are not slimes or bats: Rock Worm (fat pink-brown rings with a toothed maw, out of a ring of broken stone; under ground only cracks show),
-// Glint Beetle (a small, fast, shiny blue beetle carrying a sack of gems on its back: harmless, run after it).
+// The mine critters that are not slimes or bats (original; carved anew 24 Dec). ROCK WORM = a fat grey-brown worm in stone rings that lives under the
+// floor: under ground only cracks show; it comes up through a ring of broken flags. GLINT BEETLE = a small shiny beetle whose back is a grown
+// crystal, with a sack of gems on it: harmless, run after it.
 import type * as THREE from 'three';
-import { anticipate, ease, fall, lerp, span, tremble, type MobBuilder } from './mobKit.ts';
-
-const BEETLE_SCALE = 1.15;
+import { anticipate, blow, clamp01, ease, lerp, span, tremble, type MobBuilder, type Tint } from './mobKit.ts';
+import { beat, limb, paceOf, reach, stepAt, stride, type Gait } from './mobRig.ts';
+import { BONE, BONE_LIT, HOLLOW } from './undead.ts';
 
 const SEGMENTS = 5;
 /** The resting S curve, ring by ring (each adds to the one below). */
 const BEND = [-0.32, -0.14, 0.14, 0.3, 0.36] as const;
+/** Drawn back like a spring, and struck out: it comes down in front of itself. */
+const BACK = [-0.42, -0.34, -0.12, 0.42, 0.62] as const;
+const OUT = [0.34, 0.42, 0.34, 0.16, 0.02] as const;
 
-/** hidden 1 = under the floor: cracks only. Coming out: hidden goes to 0. Wind-up: rears back high, the maw opens wide. */
+const FLESH: Tint = ['crimson', 'rose', 0.35];
+const FLESH_LIT: Tint = ['rose', 'skin', 0.25];
+const PLATE: Tint = ['walnut', 'oak', 0.35];
+const PLATE_LIT: Tint = ['tan', 'sand', 0.35];
+const plate = { mat: 'stone', to: PLATE_LIT, outline: false } as const;
+
+/** hidden 1 = under the floor: cracks only. Coming out: hidden goes to 0. Wind-up: draws back like a spring, the maw opens in four. Blow: the bite. */
 export const rockWorm: MobBuilder = (k) => {
+  k.grade = true;
   const cracks = k.joint(k.root, 'cracks', 0, 0.012, 0);
   const lines: [number, number, number, number][] = [
     [0, 0, 0.42, 0.14], [0.42, 0.14, 0.6, 0.06], [0, 0, -0.18, 0.44], [-0.18, 0.44, -0.08, 0.6], [0, 0, -0.45, -0.18], [-0.45, -0.18, -0.6, -0.14], [0, 0, 0.18, -0.42], [0.22, 0.07, 0.3, 0.34],
   ];
   for (const [ax, az, bx, bz] of lines) k.bar(cracks, [ax, 0, az], [bx, 0, bz], 0.045, 'ink', { r: 0, outline: false });
-  const glints = k.joint(cracks, 'glints', 0, 0, 0);
+  const glints = k.joint(cracks, 'glints');
   for (const [x, z] of [[0.2, 0.07], [-0.1, 0.22], [-0.22, -0.09]] as const) k.box(glints, 0.1, 0.02, 0.05, 'orange', x, 0.025, z, { layer: 'glow', r: 0 });
-  const rubble = k.joint(k.root, 'rubble', 0, 0, 0);
+  const rubble = k.joint(k.root, 'rubble');
   for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2;
-    const s = 0.11 + ((i * 7) % 4) * 0.022;
-    k.box(rubble, s * 1.35, s, s, i % 3 ? 'slate' : 'steel', Math.cos(a) * 0.37, s * 0.34, Math.sin(a) * 0.37, { rot: [0.3, -a, 0.35] });
+    const a = (i / 9) * Math.PI * 2 + (i % 2) * 0.12;
+    const s = 0.13 + ((i * 7) % 4) * 0.028;
+    // Broken flags, tipped up and out.
+    k.loft(rubble, [[-0.02, s * 1.5, s * 0.8], [s * 0.7, s * 1.3, s * 0.7], [s * 0.95, s * 0.7, s * 0.4]], PLATE, { ...plate, sides: 6, at: [Math.cos(a) * 0.4, 0, Math.sin(a) * 0.4], rot: [0.45 * Math.sin(a), Math.PI / 2 - a, -0.45 * Math.cos(a)] });
   }
   // The body: a chain of rings, each the child of the one below, so a small bend makes a smooth curve.
   const rings: THREE.Group[] = [];
   let parent: THREE.Group = k.pose;
   for (let i = 0; i < SEGMENTS; i++) {
     const seg = k.joint(parent, `seg${i}`, 0, i === 0 ? 0.05 : 0.185, 0);
-    const wide = 0.43 - i * 0.022;
-    k.box(seg, wide, 0.17, wide, i % 2 ? 'tan' : 'rose', 0, 0.09, 0, { r: 0.08, soft: i % 2 === 1 });
-    k.box(seg, wide * 0.86, 0.055, wide * 0.86, 'walnut', 0, 0.185, 0, { r: 0.025, outline: false });
-    if (i > 0 && i < 4) k.spike(seg, 0.055, 0.13, 'silver', 0, 0.09, -wide * 0.45, { rot: [-1.25, 0, 0], sides: 4 });
+    const wide = 0.46 - i * 0.022;
+    k.loft(seg, [[-0.03, wide * 0.8, wide * 0.8], [0.06, wide, wide], [0.14, wide * 0.98, wide * 0.98], [0.21, wide * 0.78, wide * 0.78]], FLESH, { to: FLESH_LIT, cut: 0.32, outline: i % 2 === 0 });
+    // A stone plate rides on the back of every ring, a ridge on it.
+    k.loft(seg, [[0.0, wide * 0.86, 0.16], [0.12, wide * 0.94, 0.2], [0.21, wide * 0.6, 0.12]], PLATE, { ...plate, at: [0, 0, -wide * 0.4], cut: 0.3 });
+    if (i > 0) k.loft(seg, [[0, 0.13, 0.13], [0.13, 0.015, 0.015, 0, 0.05]], PLATE_LIT, { ...plate, sides: 4, at: [0, 0.1, -wide * 0.57], rot: [-1.05, 0, 0] });
     rings.push(seg);
     parent = seg;
   }
   const head = k.joint(parent, 'head', 0, 0.19, 0);
-  k.box(head, 0.42, 0.3, 0.38, 'rose', 0, 0.13, 0.01, { r: 0.13, soft: true });
-  for (const [x, z, h] of [[-0.12, -0.02, 0.17], [0.11, -0.07, 0.22], [0.01, -0.16, 0.14]] as const) k.spike(head, 0.085, h, 'silver', x, 0.25, z, { rot: [-0.45, 0, -x], sides: 4 });
-  const maw = k.joint(head, 'maw', 0, 0.12, 0.2);
-  k.box(maw, 0.33, 0.25, 0.04, 'crimson', 0, 0, 0, { r: 0.09, outline: false });
-  k.box(maw, 0.18, 0.12, 0.03, 'ink', 0, 0, 0.02, { r: 0.05, outline: false });
-  // Four tooth jaws around the maw: they spread in the wind-up.
+  k.loft(head, [[-0.03, 0.34, 0.32], [0.07, 0.46, 0.42], [0.22, 0.44, 0.4], [0.33, 0.28, 0.26, 0, -0.03]], FLESH, { to: FLESH_LIT, cut: 0.32, outline: true });
+  // Its helmet of rock with three crystals grown through it.
+  k.loft(head, [[0.16, 0.5, 0.4, 0, -0.04], [0.27, 0.46, 0.38, 0, -0.05], [0.38, 0.24, 0.22, 0, -0.07]], PLATE, { ...plate, cut: 0.32 });
+  for (const [x, z, h, rx, rz] of [[-0.11, -0.02, 0.17, -0.3, 0.3], [0.1, -0.06, 0.23, -0.4, -0.25], [0.0, -0.17, 0.15, -0.8, 0]] as const) k.loft(head, [[0, 0.075, 0.075], [h * 0.6, 0.095, 0.095], [h, 0.01, 0.01]], ['sky', 'steel', 0.4], { sides: 6, outline: false, at: [x, 0.3, z], rot: [rx, 0, rz], to: ['cyan', 'white', 0.4] });
+  for (const s of [-1, 1]) k.box(head, 0.055, 0.045, 0.03, 'butter', s * 0.15, 0.225, 0.205, { layer: 'glow', r: 0, rot: [0, s * 0.3, s * 0.35], lid: 0.225 });
+  // The maw: a dark throat ringed with teeth and four jaw flaps.
+  const maw = k.joint(head, 'maw', 0, 0.09, 0.2);
+  k.loft(maw, [[-0.12, 0.14, 0.04], [-0.05, 0.28, 0.05], [0.05, 0.28, 0.05], [0.12, 0.14, 0.04]], [['crimson', 'plum', 0.4], 'night', 0.3], { cut: 0.3 });
+  k.loft(maw, [[-0.075, 0.08, 0.03], [0, 0.17, 0.03], [0.075, 0.08, 0.03]], HOLLOW, { sides: 6, at: [0, 0, 0.02] });
   const jaws = ([[0, 1], [0, -1], [-1, 0], [1, 0]] as const).map(([x, y]) => {
-    const j = k.joint(maw, `jaw${x}${y}`, x * 0.17, y * 0.13, 0.01);
-    k.spike(j, 0.065, 0.18, 'cream', 0, 0, 0, { rot: [Math.atan2(1, -y * 0.5), 0, x * 0.45], sides: 4 });
+    const j = k.joint(maw, `jaw${x}${y}`, x * 0.14, y * 0.12, 0.0);
+    const turn = Math.atan2(-x, y);
+    k.loft(j, [[-0.02, 0.2, 0.07], [0.08, 0.17, 0.07, 0, 0.05], [0.14, 0.05, 0.03, 0, 0.12]], FLESH, { sides: 4, to: FLESH_LIT, rot: [0, 0, turn], outline: false });
+    k.loft(j, [[0, 0.07, 0.06], [0.17, 0.008, 0.008, 0, -0.02]], BONE, { sides: 4, at: [-x * 0.01, -y * 0.01, 0.06], rot: [Math.PI / 2 + y * 0.35, 0, -x * 0.35], to: BONE_LIT, outline: false });
     return { j, x, y };
   });
-  for (const s of [-1, 1]) k.box(head, 0.06, 0.05, 0.02, 'ink', s * 0.13, 0.265, 0.2, { r: 0.015, outline: false });
+  const DEATH = 0.95;
   return {
-    height: 1.4, radius: 0.46, tell: 'orange',
+    height: 1.4, radius: 0.46, tell: 'orange', deathS: DEATH, strikeS: 0.6, flinch: true,
     animate(p) {
       const out = 1 - ease(p.hidden);
-      const w = anticipate(p.windup) * out;
+      const b = blow(p);
+      const [w, hit, jar] = [b.w * out, b.hit * out, b.jar * out];
+      const calm = (1 - w) * (1 - hit);
       rings.forEach((r, i) => {
-        r.rotation.x = Math.sin(p.t * 2.4 - i * 0.7) * 0.06 + BEND[i]! - w * (i < 3 ? 0.17 : -0.12);
-        r.rotation.z = Math.sin(p.t * 1.7 - i * 0.8) * 0.07 + Math.sin(p.t * 9 - i * 1.3) * 0.16 * p.move;
+        // A wave runs up through it; it goes through the floor like a swimmer.
+        const rest = BEND[i]! + Math.sin(p.t * 2.4 - i * 0.7) * 0.06 + Math.sin(p.t * 7 - i * 1.1) * 0.12 * p.move;
+        r.rotation.x = lerp(lerp(rest, BACK[i]!, w), OUT[i]!, hit) + 0.08 * jar * (i - 2) - 0.12 * p.hurt;
+        r.rotation.z = (Math.sin(p.t * 1.7 - i * 0.8) * 0.07 + Math.sin(p.t * 7 - i * 1.3) * 0.12 * p.move) * calm + Math.sin(p.hurt * 11 - i * 0.6) * 0.16 * p.hurt + Math.sin(p.t * 5 - i * 0.5) * 0.1 * p.dazed;
         r.position.x += tremble(p.windup, p.t + i * 0.2, 0.012);
+        r.scale.y = 1 - 0.12 * w + 0.1 * hit;
       });
-      head.rotation.x = 0.1 + Math.sin(p.t * 2.4 - 3.5) * 0.08 + 0.12 * w;
-      maw.scale.setScalar(1 + 0.35 * w);
+      head.rotation.x = 0.1 + Math.sin(p.t * 2.4 - 3.5) * 0.08 * calm + 0.05 * w - 0.55 * hit - 0.2 * p.hurt;
+      head.rotation.y = Math.sin(p.t * 0.9) * 0.35 * calm * (1 - p.move);
+      maw.scale.setScalar(1 + 0.4 * w);
       maw.position.z += 0.02 * w;
-      const nibble = Math.max(0, Math.sin(p.t * 4.5)) * 0.12;
+      const nibble = Math.max(0, Math.sin(p.t * 4.5)) * 0.14 * calm;
+      const gape = nibble + 0.95 * w - 0.12 * hit + 0.4 * p.hurt;
       jaws.forEach(({ j, x, y }) => {
-        j.position.x += x * 0.07 * w;
-        j.position.y += y * 0.07 * w;
-        j.rotation.x = -y * (nibble + 0.55 * w);
-        j.rotation.y = x * (nibble + 0.55 * w);
+        j.position.x += x * 0.05 * w;
+        j.position.y += y * 0.05 * w;
+        j.rotation.x = -y * gape;
+        j.rotation.y = x * gape;
       });
-      // Rising out of the floor.
-      k.pose.position.y -= (1 - out) * 1.45;
+      // Rising out of the floor: fast, a little too far, back.
+      const rise = out < 1 ? out + Math.sin(out * Math.PI) * 0.1 : 1;
+      k.pose.position.y -= (1 - rise) * 1.5;
       k.pose.visible = out > 0.03;
       const under = 1 - out;
       cracks.visible = true;
@@ -78,94 +104,128 @@ export const rockWorm: MobBuilder = (k) => {
       // Under ground, the wind-up is the "here it comes" tell: the cracks glow and the stones hop.
       glints.visible = under > 0.5 && p.windup > 0.1;
       const pop = under * span(p.windup, 0, 0.7);
-      rubble.scale.set(1, 1, 1).multiplyScalar(lerp(1, 0.72, under * (1 - pop)));
-      rubble.position.y = Math.abs(Math.sin(p.t * 23)) * 0.07 * pop;
-      // Death: it goes limp and topples forward.
+      rubble.scale.setScalar(lerp(1, 0.72, under * (1 - pop)));
+      rubble.position.y = Math.abs(Math.sin(p.t * 23)) * 0.07 * pop + 0.04 * jar + 0.05 * Math.sin(out * Math.PI) * (out < 1 ? 1 : 0);
       if (p.death > 0) {
-        const d = ease(p.death / 0.65);
+        // It stands stiff for a moment, then goes limp from the top down and slaps along the floor.
+        const stiff = Math.sin(clamp01(p.death / 0.16) * Math.PI) * 0.12;
         rings.forEach((r, i) => {
-          r.rotation.x = lerp(r.rotation.x, i === 0 ? 0.5 : 0.34, d);
-          r.rotation.z *= 1 - d;
-          r.scale.y = 1 - d * 0.18;
+          const d = clamp01((p.death - 0.12 - (SEGMENTS - 1 - i) * 0.025) / 0.36) ** 1.8;
+          const slap = Math.sin(clamp01((p.death - 0.52) / 0.16) * Math.PI) * 0.06;
+          r.rotation.x = lerp(r.rotation.x - stiff, [0.98, 0.42, 0.1, 0.0, 0][i]!, d) - slap;
+          r.rotation.z = lerp(r.rotation.z, [0, 0.12, 0.2, 0.15, 0.1][i]!, d);
+          r.scale.y = 1;
         });
-        head.rotation.x = lerp(head.rotation.x, 0.3, d);
+        head.rotation.x = lerp(head.rotation.x, -0.12, ease((p.death - 0.1) / 0.4));
+        jaws.forEach(({ j, x, y }) => {
+          j.rotation.x = lerp(j.rotation.x, y < 0 ? 0.0 : -0.55 * y, ease(p.death / 0.5));
+          j.rotation.y = lerp(j.rotation.y, x * 0.55, ease(p.death / 0.5));
+        });
       }
     },
   };
 };
 
-/** Harmless. Wind-up = startled, about to bolt: the wing cases pop open, the antennae shoot up, it hops. */
+const SHELL: Tint = ['navy', 'sky', 0.55];
+const SHELL_LIT: Tint = ['sky', 'cyan', 0.55];
+const CHITIN: Tint = ['night', 'navy', 0.5];
+const CHITIN_LIT: Tint = ['navy', 'sky', 0.45];
+const SACK: Tint = ['oak', 'orange', 0.25];
+
+/** Harmless. Wind-up = startled, about to bolt: the wing cases pop open, the feelers shoot up, it hops. */
 export const glintBeetle: MobBuilder = (k) => {
-  const body = k.joint(k.pose, 'body', 0, 0.2, 0);
-  k.box(body, 0.36, 0.1, 0.46, 'night', 0, -0.02, -0.02, { r: 0.045 });
+  k.grade = true;
+  const body = k.joint(k.pose, 'body', 0, 0.23, 0);
+  k.loft(body, [[-0.09, 0.26, 0.4], [-0.02, 0.42, 0.58], [0.06, 0.4, 0.56]], CHITIN, { to: CHITIN_LIT, cut: 0.3, outline: true });
+  // The wing cases: two halves of one cut stone.
   const cases = [-1, 1].map((s) => {
-    const c = k.joint(body, `case${s}`, 0, 0.08, 0.12);
-    k.box(c, 0.22, 0.22, 0.46, 'sky', s * 0.112, 0, -0.2, { r: 0.1, soft: true });
-    k.box(c, 0.06, 0.015, 0.2, 'cyan', s * 0.1, 0.112, -0.2, { layer: 'glow', r: 0 });
-    k.box(c, 0.06, 0.015, 0.06, 'white', s * 0.1, 0.113, -0.03, { layer: 'glow', r: 0 });
+    const c = k.joint(body, `case${s}`, s * 0.02, 0.05, 0.14);
+    k.loft(c, [[0, 0.27, 0.56, s * 0.12, -0.2], [0.1, 0.25, 0.54, s * 0.115, -0.2], [0.21, 0.15, 0.36, s * 0.07, -0.19], [0.25, 0.05, 0.2, s * 0.03, -0.18]], SHELL, { to: SHELL_LIT, cut: 0.34, outline: true });
+    k.box(c, 0.02, 0.02, 0.16, 'white', s * 0.13, 0.195, -0.12, { layer: 'glow', r: 0, rot: [0, 0, -s * 0.6] });
     return c;
   });
-  const under = k.joint(body, 'under', 0, 0.09, -0.08);
-  k.box(under, 0.2, 0.05, 0.32, 'butter', 0, 0, 0, { layer: 'glow', r: 0.02 });
-  // The loot: a tied sack with gems and coins spilling out.
-  const sack = k.joint(body, 'sack', 0, 0.19, -0.12);
-  k.box(sack, 0.25, 0.2, 0.22, 'sand', 0, 0.08, 0, { r: 0.09, soft: true });
-  k.box(sack, 0.14, 0.04, 0.13, 'crimson', 0, 0.185, 0, { outline: false });
-  k.gem(sack, 0.095, 'cyan', -0.04, 0.26, 0.01, { layer: 'glow' });
-  k.gem(sack, 0.065, 'magenta', 0.07, 0.24, -0.03, { layer: 'glow' });
-  k.box(sack, 0.1, 0.1, 0.03, 'gold', 0.05, 0.23, 0.07, { r: 0.035, rot: [-0.3, 0.2, 0.3] });
-  const head = k.joint(body, 'head', 0, 0.02, 0.24);
-  k.box(head, 0.27, 0.2, 0.18, 'navy', 0, 0.01, 0.03, { r: 0.08 });
-  k.eyes(head, 0.035, 0.128, 0.075, 0.095, 'white', { tall: 1.15 });
+  // Little crystals along the back.
+  for (const [i, s, x, z, h, r] of [[0, -1, -0.17, -0.3, 0.2, 0.75], [1, 1, 0.18, -0.24, 0.24, -0.65], [0, -1, -0.2, -0.06, 0.14, 0.9]] as const) k.loft(cases[i]!, [[0, 0.07, 0.07], [h * 0.6, 0.09, 0.09], [h, 0.01, 0.01]], ['sky', 'cyan', 0.5], { sides: 6, outline: false, at: [x, 0.13, z], rot: [-0.25, 0, r + s * 0], to: ['cyan', 'white', 0.55] });
+  const under = k.joint(body, 'under', 0, 0.08, -0.08);
+  k.box(under, 0.22, 0.05, 0.34, 'butter', 0, 0, 0, { layer: 'glow', r: 0 });
+  // The loot: a tied sack with gems spilling out.
+  const sack = k.joint(body, 'sack', 0, 0.27, -0.1);
+  k.loft(sack, [[-0.02, 0.22, 0.2], [0.06, 0.32, 0.28], [0.15, 0.24, 0.21], [0.2, 0.12, 0.11], [0.25, 0.19, 0.17]], SACK, { to: ['sand', 'cream', 0.35], cut: 0.32 });
+  k.loft(sack, [[0.175, 0.15, 0.14], [0.215, 0.15, 0.14]], [['crimson', 'night', 0.3], 'plum', 0.12], {});
+  k.gem(sack, 0.085, 'cyan', -0.05, 0.27, 0.02, { layer: 'glow', to: 'white' });
+  k.gem(sack, 0.07, 'magenta', 0.07, 0.265, -0.03, { layer: 'glow', to: 'rose' });
+  k.gem(sack, 0.055, 'gold', 0.03, 0.27, 0.06, { layer: 'glow', to: 'butter' });
+  const head = k.joint(body, 'head', 0, 0.02, 0.28);
+  k.loft(head, [[-0.08, 0.2, 0.15], [0.0, 0.3, 0.22, 0, 0.02], [0.1, 0.22, 0.16, 0, 0]], CHITIN, { to: CHITIN_LIT, cut: 0.3, outline: true });
+  for (const s of [-1, 1]) {
+    k.loft(head, [[-0.055, 0.07, 0.05], [0.01, 0.115, 0.07], [0.07, 0.075, 0.05]], ['white', 'silver', 0.25], { layer: 'glow', sides: 6, at: [s * 0.09, 0.035, 0.12], rot: [0, s * 0.35, 0], lid: 0.035 });
+    k.box(head, 0.05, 0.07, 0.03, 'ink', s * 0.082, 0.03, 0.162, { layer: 'glow', r: 0, rot: [0, s * 0.35, 0], lid: 0.035 });
+    k.box(head, 0.018, 0.022, 0.015, 'white', s * 0.082 - 0.012, 0.05, 0.18, { layer: 'glow', r: 0, lid: 0.035 });
+    k.spike(head, 0.03, 0.1, CHITIN_LIT, s * 0.05, -0.07, 0.11, { rot: [1.5, 0, s * 0.4], sides: 4, outline: false });
+  }
   const feelers = [-1, 1].map((s) => {
     const a = k.joint(head, `feeler${s}`, s * 0.08, 0.09, 0.07);
-    k.bar(a, [0, 0, 0], [s * 0.1, 0.19, 0.08], 0.032, 'night', { outline: false });
-    k.gem(a, 0.05, 'butter', s * 0.1, 0.2, 0.085, { layer: 'glow' });
+    k.tube(a, [[0, 0, 0], [s * 0.06, 0.12, 0.03], [s * 0.13, 0.2, 0.12]], [0.022, 0.018, 0.016], CHITIN, { sides: 4, outline: false });
+    k.gem(a, 0.045, 'butter', s * 0.13, 0.21, 0.125, { layer: 'glow' });
     return a;
   });
-  const legs: THREE.Group[] = [];
-  for (const s of [-1, 1])
-    for (const [i, z] of [0.13, -0.04, -0.2].entries()) {
-      const leg = k.joint(k.pose, `leg${s}${i}`, s * 0.15, 0.17, z);
-      k.bar(leg, [0, 0, 0], [s * 0.15, 0.01, (1 - i) * 0.05], 0.055, 'night');
-      k.bar(leg, [s * 0.15, 0.01, (1 - i) * 0.05], [s * 0.19, -0.155, (1 - i) * 0.08], 0.045, 'navy');
-      legs.push(leg);
-    }
-  k.pose.scale.setScalar(BEETLE_SCALE);
+  // Six legs that stand and step, three and three.
+  const legs = [-1, 1].flatMap((s) => [0.17, 0, -0.17].map((z, row) => {
+    const frame = k.joint(k.pose, `hip${s}${row}`, s * 0.16, 0.2, z);
+    const l = limb(k, frame, `leg${s}${row}`, [0, 0, 0], 0.13, 0.2);
+    k.loft(l.top, [[-0.13, 0.06, 0.06], [0.02, 0.07, 0.07]], CHITIN, { sides: 4, outline: false, to: CHITIN_LIT });
+    k.loft(l.mid, [[-0.2, 0.02, 0.02], [-0.05, 0.06, 0.06], [0.03, 0.05, 0.05]], CHITIN, { sides: 4, outline: false, to: CHITIN_LIT });
+    return { frame, l, s, row };
+  }));
+  const g: Gait = { speed: paceOf('glint_beetle') * 1.15, stride: 0.26, duty: 0.52, lift: 0.07 };
+  const DEATH = 0.95;
   return {
-    height: 0.92, radius: 0.37, tell: 'cyan',
+    height: 0.92, radius: 0.37, tell: 'cyan', deathS: DEATH, flinch: true,
     animate(p) {
       const w = anticipate(p.windup);
-      const scuttle = p.t * 24;
-      legs.forEach((leg, i) => {
-        leg.rotation.y = Math.sin(scuttle + i * 2.1) * 0.55 * p.move;
-        leg.rotation.z = (i < 3 ? -1 : 1) * Math.max(0, Math.cos(scuttle + i * 2.1)) * 0.35 * p.move;
-      });
-      body.position.y += Math.sin(p.t * 3.4) * 0.012 + Math.abs(Math.sin(scuttle * 0.5)) * 0.03 * p.move;
-      sack.rotation.z = Math.sin(p.t * 12) * 0.14 * p.move + Math.sin(p.t * 2) * 0.03;
+      const m = p.move;
+      const u = beat(g, p.t);
+      const a = u * Math.PI * 2;
+      const breath = Math.sin(p.t * 3.4);
       const hop = Math.sin(span(p.windup, 0, 0.6) * Math.PI) * 0.18;
       k.pose.position.y += hop;
-      body.rotation.x = -0.2 * w;
+      body.position.y += breath * 0.01 + Math.abs(Math.sin(a)) * 0.025 * m - 0.02 * p.hurt;
+      body.rotation.x = -0.2 * w - 0.06 * m + Math.sin(a * 2) * 0.03 * m;
+      body.rotation.z = Math.sin(a) * 0.07 * m + Math.sin(p.hurt * 13) * 0.2 * p.hurt;
+      legs.forEach(({ frame, l, s, row }, i) => {
+        const step = stepAt(g, u + (i % 2 ? 0.5 : 0) + (s > 0 ? 0.5 : 0), m);
+        const lean = row === 0 ? 0.5 : row === 2 ? -0.5 : 0;
+        const far = 0.19 + 0.05 * w;
+        stride(l, frame.position.x + s * Math.cos(lean) * far, step.y - 0.7 * hop * (row === 1 ? 1 : 0.6), frame.position.z + Math.sin(lean) * far + step.z);
+      });
+      sack.rotation.z = -Math.sin(a - 0.7) * 0.16 * m + Math.sin(p.t * 2) * 0.03;
+      sack.position.y += 0.05 * w + Math.max(0, Math.sin(a * 2 - 0.8)) * 0.025 * m;
+      sack.rotation.x = 0.1 * m;
       cases.forEach((c, i) => {
         const s = i ? 1 : -1;
-        c.rotation.z = -s * 0.55 * w;
+        c.rotation.z = -s * (0.5 * w + 0.03 * Math.max(0, Math.sin(a * 2)) * m);
         c.rotation.y = s * 0.35 * w;
       });
-      sack.position.y += 0.07 * w;
       under.visible = w > 0.15;
-      feelers.forEach((a, i) => {
-        a.rotation.x = Math.sin(p.t * 6 + i * 2) * 0.18 - 0.4 * w;
-        a.rotation.z = (i ? -1 : 1) * -0.18 * w;
+      head.rotation.y = Math.sin(p.t * 0.9) * 0.3 * (1 - m) * (1 - w);
+      head.rotation.x = Math.sin(p.t * 1.7) * 0.08 - 0.2 * w;
+      feelers.forEach((f, i) => {
+        f.rotation.x = Math.sin(p.t * 6 + i * 2) * 0.18 - 0.4 * w - 0.35 * m;
+        f.rotation.z = (i ? -1 : 1) * -0.18 * w;
       });
-      // Death (caught): rolls on its back; the sack drops off and tips over.
       if (p.death > 0) {
-        const d = ease(p.death / 0.55);
-        body.rotation.z = d * 2.9;
-        body.position.y += Math.sin(Math.min(1, p.death / 0.5) * Math.PI) * 0.28 + 0.05 * d;
-        // The sack hangs on the rolling body: it slides off to the side.
-        sack.position.x -= d * 0.34;
-        sack.rotation.z = lerp(sack.rotation.z, -2.2, d);
-        legs.forEach((leg, i) => (leg.rotation.z = (i < 3 ? -1 : 1) * d * 1.1));
+        // Caught: it flips onto its back, rocks, the legs kick and fold; the sack flies off and lands beside it.
+        const d = ease(p.death / 0.42);
+        const rock = Math.sin(p.death * 24) * 0.25 * clamp01((p.death - 0.3) * 6) * (1 - p.death);
+        k.pose.rotation.z = d * Math.PI + rock;
+        k.pose.position.y += Math.sin(clamp01(p.death / 0.42) * Math.PI) * 0.35 + 0.56 * d;
+        legs.forEach(({ l }, i) => {
+          reach(l, lerp(-0.2, 0.05 + Math.sin(p.death * 40 + i * 2) * 0.06 * (1 - p.death), d), lerp(0.19, 0.12, d));
+        });
+        // Its floor is above it now: it hangs on the turned body.
+        sack.position.x -= d * 0.42;
+        sack.position.y -= d * 0.05;
+        sack.rotation.z = lerp(sack.rotation.z, -Math.PI * 0.85 - rock, d);
       }
     },
   };

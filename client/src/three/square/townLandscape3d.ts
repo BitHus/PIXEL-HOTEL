@@ -209,10 +209,24 @@ function prism(t: THREE.Object3D, rTop: number, rBot: number, hh: number, sides:
   t.add(q);
 }
 
-function gem(t: THREE.Object3D, sx: number, sy: number, m: THREE.Material, x: number, y: number, z: number): void {
-  const q = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), m);
+/** A round crown seen from far: a flat-topped lump of 13 triangles, `sx` half wide, `sy` half high (its underside is never seen). */
+function lumpGeometry(): THREE.BufferGeometry {
+  const n = 5;
+  const at = (i: number, r: number, y: number): [number, number, number] => [Math.sin((i / n) * Math.PI * 2) * r, y, Math.cos((i / n) * Math.PI * 2) * r];
+  const pos: number[] = [];
+  for (let i = 1; i + 1 < n; i++) pos.push(...at(0, 0.6, 0.85), ...at(i, 0.6, 0.85), ...at(i + 1, 0.6, 0.85));
+  for (let i = 0; i < n; i++) pos.push(...at(i, 0.6, 0.85), ...at(i + 0.5, 1, -0.35), ...at(i + 1, 0.6, 0.85), ...at(i + 1, 0.6, 0.85), ...at(i + 0.5, 1, -0.35), ...at(i + 1.5, 1, -0.35));
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
+let lump: THREE.BufferGeometry | null = null;
+function crown(t: THREE.Object3D, sx: number, sy: number, m: THREE.Material, x: number, y: number, z: number, turn: number): void {
+  const q = new THREE.Mesh((lump ??= lumpGeometry()), m);
   q.scale.set(sx, sy, sx);
   q.position.set(x, y, z);
+  q.rotation.y = turn;
   t.add(q);
 }
 
@@ -227,10 +241,10 @@ function landTree(t: THREE.Object3D, kind: 'pine' | 'round' | 'birch', x: number
     cone(t, 0.55 * s, 1.3 * s, 6, c, x, 1.4 * s, z, i + 1);
   } else if (kind === 'birch') {
     trunk(k.snow ? 'silver' : 'white', 1.0, 0.07);
-    gem(t, 0.52 * s, 0.95 * s, k.tint(k.snow ? 'white' : seasonLeaf(i % 2 ? 'lime' : 'green'), f, k.snow), x, 1.45 * s, z);
+    crown(t, 0.52 * s, 0.95 * s, k.tint(k.snow ? 'white' : seasonLeaf(i % 2 ? 'lime' : 'green'), f, k.snow), x, 1.45 * s, z, i);
   } else {
     trunk('walnut', 0.7, 0.1);
-    gem(t, 0.78 * s, 0.7 * s, k.tint(k.snow ? 'white' : seasonLeaf(i % 3 === 0 ? 'lime' : 'green'), f, k.snow), x, 1.05 * s, z);
+    crown(t, 0.78 * s, 0.7 * s, k.tint(k.snow ? 'white' : seasonLeaf(i % 3 === 0 ? 'lime' : 'green'), f, k.snow), x, 1.05 * s, z, i);
   }
 }
 

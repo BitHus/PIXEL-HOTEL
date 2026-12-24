@@ -49,8 +49,8 @@ export function createFloorWear(room: Room) {
       const edge = Math.min(x, width - x, z - first, front - z);
       const rim = (1 - THREE.MathUtils.smoothstep(edge, 0, 1.8)) * (1 - wear);
       const grain = 0.055 * Math.sin(2.4 * x + 5.7 * z) * Math.cos(1.7 * z);
-      const oak = 0.96 + grain - 0.36 * rim;
-      colors.setXYZ(i, oak + 0.52 * wear, oak + 0.69 * wear, oak + 0.38 * wear + 0.06 * rim);
+      const oak = 0.98 + grain * 0.5 - 0.2 * rim; // 24 Dec: the edges stay readable at night
+      colors.setXYZ(i, oak + 0.26 * wear, oak + 0.28 * wear, oak + 0.28 * wear);
     }
     tile.geometry.setAttribute('color', colors);
   };

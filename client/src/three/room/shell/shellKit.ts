@@ -28,9 +28,9 @@ export function slab(p: THREE.Object3D, w: number, h: number, d: number, c: Pale
 }
 
 /** A half disc standing up, facing local +z (an arch top), centre of the straight edge at (x, y, z). */
-export function archTop(p: THREE.Object3D, r: number, d: number, c: PaletteName, x: number, y: number, z: number, sides = 8): THREE.Mesh {
+export function archTop(p: THREE.Object3D, r: number, d: number, c: PaletteName | THREE.Material, x: number, y: number, z: number, sides = 8): THREE.Mesh {
   const g = new THREE.CylinderGeometry(r, r, d, sides, 1, false, -Math.PI / 2, Math.PI);
-  const m = new THREE.Mesh(g, mat(c));
+  const m = new THREE.Mesh(g, typeof c === 'string' ? mat(c) : c);
   // -PI/2 turns the half disc UP (with +PI/2 it hung down under its line: the oven and niche tops were hidden; fixed 13 Dec).
   m.rotation.x = -Math.PI / 2;
   m.position.set(x, y, z);
@@ -41,7 +41,7 @@ export function archTop(p: THREE.Object3D, r: number, d: number, c: PaletteName,
 }
 
 /** A disc facing local +z (a pan, a plate, a barrel end), centre (x, y, z). */
-export function disc(p: THREE.Object3D, r: number, d: number, c: PaletteName, x: number, y: number, z: number, sides = 8): THREE.Mesh {
+export function disc(p: THREE.Object3D, r: number, d: number, c: PaletteName | THREE.Material, x: number, y: number, z: number, sides = 8): THREE.Mesh {
   const m = cyl(p, r, r, d, c, x, y, z, sides);
   m.rotation.x = Math.PI / 2;
   m.position.set(x, y, z);

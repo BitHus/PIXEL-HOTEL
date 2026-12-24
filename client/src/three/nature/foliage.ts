@@ -1,9 +1,10 @@
-// THE LEAF KIT (24 Dec, owner sheets plants-sheet, trees-bushes): the shapes every tree, bush and stump of the game is made of, so the town, the
-// woodland and your land grow the same plants. A crown is a few LEAF DOMES: a round top whose rim ends in big pointed leaves with dark notches
-// between them (one or two rows), so the outline reads as leaves from every side for fewer triangles than a ball. Roots flare out of the
-// trunk, pines are drooping skirts, a willow hangs in long strands. Everything goes into a plain triangle list (positions, normals, linear
-// vertex colours) in ONE static mesh; callers instance or bake it. Closed shapes (`open` leaves out undersides nobody can see).
-// Colours are clean neutral greens and grey-browns: the light of the place adds the warmth. Looks only, no rules, no Math.random.
+// THE LEAF KIT (24 Dec, owner's choice: sheet bomen-keuze.png style B): the shapes every tree, bush and stump of the game is made of, so the
+// town, the woodland and your land grow the same plants. A crown is a heap of LEAF BUNCHES: chunky rounded lumps in tiers, each with a flat
+// light top, dark below and dark where it meets the next (no pointed cards on trees). Roots flare out of a bent trunk, pines are thick round
+// shelves, a willow hangs in fat locks. leafDome, the older cap of pointed leaves, stays for small crops and pots only. Everything goes into
+// a plain triangle list (positions, normals, linear vertex colours) in ONE static mesh; callers instance or bake it. Faces that lie inside
+// another bunch are left out, so a full crown costs little. `open` leaves out undersides nobody can see.
+// Colours are clean neutral greens and grey-browns, each kind its own; the light of the place adds the warmth. Looks only, no Math.random.
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
@@ -30,27 +31,41 @@ export function mixTone(a: PaletteName, b: PaletteName, t: number): Tone {
 /** A leaf tone from palette names, for callers that swap leaves by season. */
 export const leafTone = (lo: PaletteName, mid: PaletteName, hi: PaletteName): LeafTone => ({ lo: mixTone(lo, mid, 0.25), mid: mixTone(mid, lo, 0.15), hi: mixTone(mid, hi, 0.45) });
 
-export const LEAF: Readonly<Record<'oak' | 'elm' | 'pine' | 'birch' | 'apple' | 'willow' | 'bush' | 'fern', LeafTone>> = {
-  oak: { lo: mixTone('pine', 'forest', 0.75), mid: mixTone('forest', 'green', 0.7), hi: mixTone('green', 'lime', 0.3) },
-  elm: { lo: mixTone('pine', 'forest', 0.55), mid: mixTone('forest', 'green', 0.4), hi: mixTone('forest', 'green', 0.95) },
-  pine: { lo: mixTone('pine', 'forest', 0.3), mid: mixTone('forest', 'pine', 0.15), hi: mixTone('forest', 'green', 0.6) },
-  birch: { lo: mixTone('forest', 'green', 0.45), mid: mixTone('green', 'lime', 0.35), hi: mixTone('green', 'lime', 0.85) },
-  apple: { lo: mixTone('pine', 'forest', 0.9), mid: mixTone('green', 'lime', 0.12), hi: mixTone('green', 'lime', 0.55) },
-  willow: { lo: mixTone('forest', 'green', 0.3), mid: mixTone('green', 'lime', 0.25), hi: mixTone('green', 'lime', 0.65) },
+/** A mix with a touch of a third colour: how the kinds get their own green. */
+const tint = (a: PaletteName, b: PaletteName, t: number, c: PaletteName, k: number): Tone => mixTone(a, b, t).clone().lerp(mixTone(c, c, 0), k);
+export const LEAF: Readonly<Record<'oak' | 'elm' | 'pine' | 'birch' | 'apple' | 'pear' | 'plum' | 'rowan' | 'blossom' | 'willow' | 'bush' | 'fern', LeafTone>> = {
+  oak: { lo: mixTone('pine', 'forest', 0.85), mid: mixTone('forest', 'green', 0.85), hi: mixTone('green', 'lime', 0.55) },
+  elm: { lo: mixTone('pine', 'forest', 0.4), mid: tint('forest', 'green', 0.45, 'sky', 0.05), hi: tint('green', 'lime', 0.2, 'sky', 0.1) },
+  pine: { lo: mixTone('pine', 'forest', 0.15), mid: tint('pine', 'forest', 0.7, 'sky', 0.03), hi: tint('forest', 'green', 0.6, 'sky', 0.08) },
+  birch: { lo: mixTone('green', 'lime', 0.2), mid: tint('green', 'lime', 0.85, 'butter', 0.1), hi: tint('lime', 'lime', 0, 'butter', 0.42) },
+  apple: { lo: mixTone('forest', 'green', 0.8), mid: mixTone('green', 'lime', 0.55), hi: tint('lime', 'lime', 0, 'butter', 0.16) },
+  pear: { lo: mixTone('forest', 'green', 0.9), mid: tint('green', 'lime', 0.5, 'cream', 0.08), hi: tint('green', 'lime', 0.85, 'cream', 0.32) },
+  plum: { lo: mixTone('pine', 'plum', 0.55), mid: tint('forest', 'plum', 0.6, 'orchid', 0.14), hi: tint('plum', 'orchid', 0.55, 'sand', 0.22) },
+  rowan: { lo: mixTone('pine', 'forest', 0.9), mid: tint('forest', 'green', 0.85, 'gold', 0.05), hi: tint('green', 'lime', 0.35, 'gold', 0.16) },
+  blossom: { lo: mixTone('orchid', 'rose', 0.35), mid: tint('rose', 'white', 0.35, 'orchid', 0.12), hi: mixTone('rose', 'white', 0.78) },
+  willow: { lo: tint('forest', 'green', 0.7, 'steel', 0.12), mid: tint('green', 'lime', 0.35, 'silver', 0.2), hi: tint('green', 'lime', 0.75, 'cream', 0.34) },
   bush: { lo: mixTone('pine', 'forest', 0.7), mid: mixTone('forest', 'green', 0.75), hi: mixTone('green', 'lime', 0.4) },
   fern: { lo: mixTone('pine', 'forest', 0.8), mid: mixTone('forest', 'green', 0.85), hi: mixTone('green', 'lime', 0.25) },
 };
 /** Browns with the red taken out: living bark is grey-brown. */
-const barkTone = (a: PaletteName, b: PaletteName, t: number, grey: number): Tone => mixTone(a, b, t).clone().lerp(mixTone('slate', 'tan', 0.45), grey);
+const barkTone = (a: PaletteName, b: PaletteName, t: number, grey: number): Tone => mixTone(a, b, t).clone().lerp(mixTone('slate', 'tan', 0.45), grey).lerp(mixTone('forest', 'oak', 0.45), 0.2);
 /** Bark, dark (foot, gaps) to light. Greyer than the wood of furniture: a living tree is not a plank. */
 export interface BarkTone { lo: Tone; hi: Tone; cut: Tone; ring: Tone }
-export const BARK: Readonly<Record<'oak' | 'pine' | 'birch', BarkTone>> = {
+export const BARK: Readonly<Record<'oak' | 'pine' | 'birch' | 'fruit' | 'willow', BarkTone>> = {
   oak: { lo: barkTone('walnut', 'outline', 0.45, 0.25), hi: barkTone('walnut', 'tan', 0.5, 0.42), cut: mixTone('tan', 'cream', 0.6), ring: mixTone('oak', 'tan', 0.6) },
   pine: { lo: barkTone('walnut', 'outline', 0.5, 0.15), hi: barkTone('walnut', 'oak', 0.5, 0.25), cut: mixTone('tan', 'cream', 0.5), ring: mixTone('oak', 'tan', 0.5) },
+  fruit: { lo: barkTone('walnut', 'outline', 0.3, 0.1), hi: barkTone('walnut', 'clay', 0.5, 0.2), cut: mixTone('tan', 'cream', 0.6), ring: mixTone('oak', 'tan', 0.6) },
+  willow: { lo: barkTone('walnut', 'outline', 0.4, 0.5), hi: barkTone('walnut', 'tan', 0.5, 0.75), cut: mixTone('tan', 'cream', 0.6), ring: mixTone('oak', 'tan', 0.6) },
   birch: { lo: mixTone('steel', 'silver', 0.35), hi: mixTone('silver', 'white', 0.75), cut: mixTone('cream', 'white', 0.3), ring: mixTone('sand', 'cream', 0.4) },
 };
 export const BIRCH_MARK = mixTone('slate', 'dusk', 0.6);
 export const PEBBLE: readonly [Tone, Tone] = [mixTone('slate', 'steel', 0.35), mixTone('steel', 'silver', 0.45)];
+
+/** Which way a bunch's side faces there: a flower lies flat on it. */
+export function bunchOut(b: Bunch, a: number, up: number): V {
+  const k = Math.sqrt(1 - up * up) / b.r;
+  return [Math.cos(a) * k, up / b.h, Math.sin(a) * k];
+}
 
 /** A stable 0..1 hash (the same dents every time). */
 export function dent(a: number, b: number, c = 0): number {
@@ -87,6 +102,140 @@ export function facet(out: Soup, a: V, b: V, c: V, ca: Tone, cb: Tone, cc: Tone,
   if (flip) { put(c, cc); put(b, cb); } else { put(b, cb); put(c, cc); }
 }
 
+const WHITE = new THREE.Color(1, 1, 1);
+
+/** One rounded lump of a crown: its middle, half width and half height. */
+export interface Bunch {
+  x: number; y: number; z: number; r: number; h: number;
+  /** Sides (default 6). */
+  n?: number;
+  /** 1 = a flat lump (22 triangles at 6 sides, open 16), 2 = a full one with a belly (34, open 28). */
+  rows?: 1 | 2;
+  /** Its own leaf colour (default: the crown's). */
+  tone?: LeafTone;
+}
+export interface CrownOpts {
+  seed?: number;
+  /** Everything times this. */
+  s?: number;
+  /** Leave the undersides open (baked places whose camera never looks up). */
+  open?: boolean;
+  /** Snow on the tops (0..1). */
+  snow?: number;
+}
+/** `count` bunches in a ring of radius R round (0, y, 0), each a little different: one tier of a crown. */
+export function tier(count: number, R: number, y: number, r: number, h: number, turn = 0, rows: 1 | 2 = 2, n = 6): Bunch[] {
+  return Array.from({ length: count }, (_v, i) => {
+    const d = (k: number): number => dent(i, Math.round((R + y) * 50), k) - 0.5;
+    const a = ((i + d(1) * 0.3) / count) * Math.PI * 2 + turn;
+    const rr = R * (1 + d(2) * 0.24);
+    const k = 1 + d(3) * 0.24;
+    return { x: Math.cos(a) * rr, y: y + d(4) * h * 0.5, z: Math.sin(a) * rr, r: r * k, h: h * k, rows, n };
+  });
+}
+
+/** Rings of one bunch: [radius, height (of h), share of the leaf tone: 1 light .. 0 dark, half a side turned]. */
+const LUMP = {
+  1: [[0.6, 0.92, 0.62], [1, -0.08, 0.26]],
+  2: [[0.58, 0.95, 0.64], [0.98, 0.3, 0.48], [0.9, -0.42, 0.16]],
+} as const;
+
+/**
+ * A crown out of leaf bunches round the trunk's line at (0, 0, 0). Side bunches lean outward so their light tops show from the side, low
+ * ones are darker than high ones, and a corner that touches another bunch is darker still. A face inside another bunch is left out.
+ */
+export function crown(out: Soup, list: readonly Bunch[], tone: LeafTone, o: CrownOpts = {}): void {
+  const s = o.s ?? 1;
+  const seed = o.seed ?? 1;
+  const snow = o.snow ?? 0;
+  const ys = list.map((b) => b.y);
+  const [y0, y1] = [Math.min(...ys), Math.max(...ys)];
+  const cx = list.reduce((k, b) => k + b.x, 0) / list.length;
+  const cz = list.reduce((k, b) => k + b.z, 0) / list.length;
+  const lumps = list.map((b, i) => {
+    const n = b.n ?? 6;
+    const [dx, dz] = [b.x - cx, b.z - cz];
+    const far = Math.hypot(dx, dz);
+    const lean = Math.min(0.42, (far / b.r) * 0.32) * (o.open ? 0.7 : 1);
+    const [ux, uz] = far > 0.01 ? [dx / far, dz / far] : [1, 0];
+    const [cl, sl] = [Math.cos(lean), Math.sin(lean)];
+    const mid: V = [b.x * s, b.y * s, b.z * s];
+    const at = (a: number, rr: number, h: number): V => {
+      const [px, py, pz] = [Math.cos(a) * rr * b.r, h * b.h, Math.sin(a) * rr * b.r];
+      // Lean the lump over toward (ux, uz).
+      const along = px * ux + pz * uz;
+      const [na, ny] = [along * cl + py * sl, py * cl - along * sl];
+      return [mid[0] + (px + (na - along) * ux) * s, mid[1] + ny * s, mid[2] + (pz + (na - along) * uz) * s];
+    };
+    const yaw = dent(i, seed, 9) * Math.PI * 2;
+    const rings = LUMP[b.rows ?? 2].map(([rr, h], j) => Array.from({ length: n }, (_v, k): V => {
+      const w = dent(k, seed + i * 5, j + 1);
+      return at(((k + (j % 2) * 0.5) / n) * Math.PI * 2 + yaw, rr * (0.94 + 0.12 * w), h + (j ? (w - 0.5) * 0.16 : 0));
+    }));
+    const faces: [V, V, V, number, number, number][] = [];
+    const top = rings[0]!;
+    // The flat light top (1 = the crisp cap colour).
+    for (let k = 1; k + 1 < n; k++) faces.push([top[0]!, top[k]!, top[k + 1]!, 1, 1, 1]);
+    const light = LUMP[b.rows ?? 2].map((r) => r[2]);
+    for (let j = 0; j + 1 < rings.length; j++) {
+      const [a, c, la, lc] = [rings[j]!, rings[j + 1]!, light[j]!, light[j + 1]!];
+      for (let k = 0; k < n; k++) {
+        const m = (k + 1) % n;
+        // Every other ring stands half a side further.
+        if (j % 2 === 0) faces.push([a[k]!, a[m]!, c[k]!, la, la, lc], [a[m]!, c[k]!, c[m]!, la, lc, lc]);
+        else faces.push([a[k]!, a[m]!, c[m]!, la, la, lc], [a[k]!, c[k]!, c[m]!, la, lc, lc]);
+      }
+    }
+    const planes = (list2: typeof faces): [V, number][] => list2.map(([p, q, r]) => {
+      ea.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
+      eb.set(r[0] - p[0], r[1] - p[1], r[2] - p[2]);
+      fn.crossVectors(ea, eb).normalize();
+      const d = fn.x * (p[0] - mid[0]) + fn.y * (p[1] - mid[1]) + fn.z * (p[2] - mid[2]);
+      return d < 0 ? [[-fn.x, -fn.y, -fn.z], -d] : [[fn.x, fn.y, fn.z], d];
+    });
+    const last = rings[rings.length - 1]!;
+    const foot = at(0, 0, b.rows === 1 ? -0.62 : -0.86);
+    const under: typeof faces = last.map((p, k) => [p, last[(k + 1) % n]!, foot, light[light.length - 1]!, light[light.length - 1]!, 0]);
+    // What counts as inside: the closed lump, or for an open one everything above its rim.
+    const walls = planes([...faces, ...under]);
+    if (!o.open) faces.push(...under);
+    return { b, i, mid, faces, walls };
+  });
+  const inside = (p: V, l: (typeof lumps)[number]): boolean => l.walls.every(([m, d]) => m[0] * (p[0] - l.mid[0]) + m[1] * (p[1] - l.mid[1]) + m[2] * (p[2] - l.mid[2]) < d - 1e-4);
+  /** 0 = free, 1 = deep in the crease against another bunch. */
+  const crease = (p: V, me: (typeof lumps)[number]): number => {
+    let k = 0;
+    for (const l of lumps) {
+      if (l === me) continue;
+      const d = Math.hypot((p[0] - l.mid[0]) / (l.b.r * s), (p[1] - l.mid[1]) / (l.b.h * s), (p[2] - l.mid[2]) / (l.b.r * s));
+      // Under a bunch is darker than beside or on top of it.
+      const above = l.mid[1] - p[1] > 0 ? 1 : 0.45;
+      k = Math.max(k, Math.min(1, Math.max(0, (1.32 - d) / 0.55)) * above);
+    }
+    return k;
+  };
+  for (const me of lumps) {
+    const t = me.b.tone ?? tone;
+    const level = y1 > y0 ? (me.b.y - y0) / (y1 - y0) : 1;
+    const own = (dent(me.i, seed, 4) - 0.5) * 0.22 - (1 - level) * 0.2;
+    const paint = (p: V, light: number): Tone => {
+      const cap = light === 1;
+      const k = Math.max(0, Math.min(1, light + own - crease(p, me) * (cap ? 0.25 : 0.45)));
+      const c = mixed(t, k);
+      return snow > 0 ? c.lerp(WHITE, snow * (cap ? 1 : light > 0.6 ? 0.7 : 0)) : c;
+    };
+    for (const [a, b, c, la, lb, lc] of me.faces) {
+      if (lumps.some((l) => l !== me && inside(a, l) && inside(b, l) && inside(c, l))) continue;
+      facet(out, a, b, c, paint(a, la), paint(b, lb), paint(c, lc), me.mid, 0.12);
+    }
+  }
+}
+/** A point on the outside of a bunch: `a` round it, `up` -1..1, `reach` 1 = its very corners. Fruit and blooms sit there. */
+export function onBunch(b: Bunch, a: number, up: number, s = 1, reach = 0.93): V {
+  const k = Math.sqrt(1 - up * up) * reach;
+  return [(b.x + Math.cos(a) * k * b.r) * s, (b.y + up * reach * b.h) * s, (b.z + Math.sin(a) * k * b.r) * s];
+}
+
 export interface DomeOpts {
   /** Half width along x and z; height of the round top above (x, y, z). */
   rx: number; ry: number; rz?: number;
@@ -106,7 +255,6 @@ export interface DomeOpts {
   /** How deep the notches between the leaves cut in (0 = round, 1 = spiky; default 0.45). */
   cut?: number;
 }
-const WHITE = new THREE.Color(1, 1, 1);
 
 /**
  * A LEAF DOME round (x, y, z): a cap of n leaves, each pointing out and down, and with rows 2 a second row that shows under and between them.
@@ -236,52 +384,71 @@ export function trunk(out: Soup, x: number, y: number, z: number, o: TrunkOpts, 
   for (let k = 0; k < n; k++) facet(out, c, lo[k]!, lo[(k + 1) % n]!, bark.ring, bark.cut, bark.cut, [c[0], c[1] - 1, c[2]], 0);
 }
 
-/** One drooping skirt of a pine: n pointed boughs under a cone. 5n triangles (open 3n). */
-export function pineSkirt(out: Soup, x: number, y: number, z: number, r: number, h: number, n: number, turn: number, tone: LeafTone, seed: number, open = false, snow = 0): void {
-  const step = (Math.PI * 2) / n;
-  const at = (a: number, rr: number, yy: number): V => [x + Math.cos(a + turn) * rr, y + yy, z + Math.sin(a + turn) * rr];
-  const mid: V = [x, y + h * 0.2, z];
+/**
+ * One shelf of a pine: a thick round skirt with a scalloped rim that hangs a little, light on its shoulder and dark below. n is even.
+ * Triangles: 4n (open 3n); `full` = a bent shoulder, 2n more.
+ */
+export function pineSkirt(out: Soup, x: number, y: number, z: number, r: number, h: number, n: number, turn: number, tone: LeafTone, seed: number, open = false, snow = 0, full = false): void {
+  const at = (k: number, rr: number, yy: number): V => {
+    const a = (k / n) * Math.PI * 2 + turn;
+    return [x + Math.cos(a) * rr, y + yy, z + Math.sin(a) * rr];
+  };
+  const mid: V = [x, y + h * 0.15, z];
+  const cold = (c: Tone, k: number): Tone => (snow ? c.clone().lerp(WHITE, snow * k) : c);
   const top = at(0, 0, h);
-  const hi = snow ? tone.hi.clone().lerp(WHITE, snow) : tone.hi;
-  const gap = tone.mid.clone().lerp(tone.lo, 0.7);
+  // Every other corner is the end of a bough: further out and lower.
+  const rim = (k: number): V => (k % 2 ? at(k, r * 0.88, h * 0.1) : at(k, r * (0.98 + 0.08 * dent(k % n, seed, 3)), -h * 0.02));
+  const low = (k: number): V => (k % 2 ? at(k, r * 0.78, -h * 0.06) : at(k, r * 0.86, -h * 0.2));
+  const bend = (k: number): V => at(k, r * (k % 2 ? 0.52 : 0.58), h * 0.46);
+  const under: V = [x, y + h * 2, z];
+  const inner = at(0, 0, h * 0.05);
+  const [cap, mids, gap, deep] = [cold(tone.hi, 1), cold(tone.mid.clone().lerp(tone.hi, 0.35), 0.5), cold(tone.mid, 0.2), tone.lo.clone().lerp(tone.mid, 0.25)];
   for (let k = 0; k < n; k++) {
-    const v = dent(k, 3, seed);
-    const t = at(k * step, r * (0.94 + 0.16 * v), -h * (0.05 + 0.08 * v));
-    const a = at((k - 0.5) * step, r * 0.68, h * 0.2);
-    const b = at((k + 0.5) * step, r * 0.68, h * 0.2);
-    const ridge = at(k * step, r * 0.6, h * 0.42);
-    const c = tone.mid.clone().lerp(v > 0.5 ? hi : gap, Math.abs(v - 0.5) * 0.45);
-    // Each bough is folded along its middle: one side catches the light, the other does not.
-    facet(out, top, a, ridge, hi, gap, c, mid, 0.3);
-    facet(out, top, ridge, b, hi, c, gap, mid, 0.3);
-    facet(out, a, ridge, t, gap, c, tone.mid, mid, 0.3);
-    facet(out, b, ridge, t, gap, hi, tone.mid, mid, 0.3);
-    if (open) continue;
-    const under: V = [x, y + h * 2, z];
-    const inner = at(0, 0, h * 0.24);
-    facet(out, inner, a, t, tone.lo, tone.lo, tone.lo, under, 0);
-    facet(out, inner, t, b, tone.lo, tone.lo, tone.lo, under, 0);
+    const m = k + 1;
+    const [ck, cm] = k % 2 ? [gap, mids] : [mids, gap];
+    if (full) {
+      facet(out, top, bend(k), bend(m), cap, cap, cap, mid, 0.3);
+      facet(out, bend(k), rim(k), rim(m), cap, ck, cm, mid, 0.3);
+      facet(out, bend(k), rim(m), bend(m), cap, cm, cap, mid, 0.3);
+    } else facet(out, top, rim(k), rim(m), cap, ck, cm, mid, 0.3);
+    facet(out, rim(k), low(k), low(m), gap, deep, deep, mid, 0.2);
+    facet(out, rim(k), low(m), rim(m), gap, deep, gap, mid, 0.2);
+    if (!open) facet(out, inner, low(k), low(m), tone.lo, tone.lo, tone.lo, under, 0);
   }
 }
 
-/** A hanging strand of a willow: a long soft leaf shape, thick in the upper half and pointed at the end. 14 triangles. */
+/** A hanging lock of a willow: a fat rounded band that comes over the shoulder at height y and falls `len`, blunt at the end. 28 triangles. */
 export function strand(out: Soup, x: number, y: number, z: number, a: number, len: number, w: number, out0: number, tone: LeafTone): void {
   const [c, s] = [Math.cos(a), Math.sin(a)];
   const at = (side: number, o: number, yy: number): V => [x + c * o - s * side, y + yy, z + s * o + c * side];
-  const root = at(0, 0, 0.06 * len);
-  const rows = [[-0.18, w, out0 * 0.6], [-0.62, w * 0.82, out0]] as const;
-  const quad = rows.map(([h, ww, o]) => [at(-ww / 2, o, h * len), at(0, o + ww * 0.32, h * len), at(ww / 2, o, h * len), at(0, o - ww * 0.3, h * len)] as const);
-  const tip = at(0, out0 * 0.9, -len);
-  const mid: V = at(0, out0 * 0.7, -0.4 * len);
-  const cols = [tone.mid, tone.hi, tone.mid, tone.lo];
-  for (let k = 0; k < 4; k++) {
-    const m = (k + 1) % 4;
-    const [p, q] = [quad[0]!, quad[1]!];
-    facet(out, root, p[k]!, p[m]!, tone.hi, cols[k]!, cols[m]!, mid, 0.3);
-    facet(out, p[k]!, p[m]!, q[m]!, cols[k]!, cols[m]!, cols[m]!, mid, 0.3);
-    facet(out, p[k]!, q[m]!, q[k]!, cols[k]!, cols[m]!, cols[k]!, mid, 0.3);
-    facet(out, q[k]!, q[m]!, tip, cols[k]!, cols[m]!, tone.mid, mid, 0.3);
+  // Rows from the shoulder to the blunt end: height, half width, how far out, thickness.
+  const t = w * 0.42;
+  const outs = [0, 0.75, 1, 0.96].map((k) => k * out0);
+  const rows = ([[0.12, w * 0.3, 0, t * 0.7], [-0.16, w * 0.5, out0 * 0.75, t], [-0.86, w * 0.46, out0, t], [-1, w * 0.24, out0 * 0.96, t * 0.5]] as const).map(([h, hw, o, d]) =>
+    [at(-hw, o - d * 0.5, h * len), at(-hw * 0.5, o + d * 0.5, h * len), at(hw * 0.5, o + d * 0.5, h * len), at(hw, o - d * 0.5, h * len)] as const);
+  const col = [mixed(tone, 0.8), mixed(tone, 0.62), mixed(tone, 0.8), mixed(tone, 1)];
+  const side = [0.62, 1, 0.8, 0.5];
+  for (let i = 0; i + 1 < rows.length; i++) {
+    const [p, q] = [rows[i]!, rows[i + 1]!];
+    const mid: V = at(0, (outs[i]! + outs[i + 1]!) / 2, ((rows[i]![0][1] + q[0][1]) / 2 - y));
+    for (let k = 0; k < 4; k++) {
+      const m = (k + 1) % 4;
+      const [ca, cb] = k === 3 ? [tone.lo, tone.lo] : [col[i]!.clone().lerp(tone.lo, 0.45 * (1 - side[k]!)), col[i + 1]!.clone().lerp(tone.lo, 0.45 * (1 - side[k]!))];
+      facet(out, p[k]!, p[m]!, q[m]!, ca, ca, cb, mid, 0.2);
+      facet(out, p[k]!, q[m]!, q[k]!, ca, cb, cb, mid, 0.2);
+    }
   }
+  const [first, e] = [rows[0]!, rows[3]!];
+  const below: V = [first[0][0], y - 1, first[0][2]];
+  facet(out, first[0], first[1], first[2], tone.mid, tone.mid, tone.mid, below, 0);
+  facet(out, first[0], first[2], first[3], tone.mid, tone.mid, tone.mid, below, 0);
+  const above: V = [e[0][0], y + 1, e[0][2]];
+  facet(out, e[0], e[1], e[2], tone.lo, tone.lo, tone.lo, above, 0);
+  facet(out, e[0], e[2], e[3], tone.lo, tone.lo, tone.lo, above, 0);
+}
+/** A leaf tone from dark (0) to light (1). */
+function mixed(t: LeafTone, k: number): Tone {
+  return k > 0.5 ? t.mid.clone().lerp(t.hi, (k - 0.5) * 2) : t.lo.clone().lerp(t.mid, k * 2);
 }
 
 /** Lays triangles you see from both sides: the front, and the back a hair behind it (two skins in ONE plane would flicker in their own shadow). */
@@ -422,7 +589,7 @@ export function stump(out: Soup, x: number, y: number, z: number, o: StumpOpts, 
   }
   if (o.moss && !o.snow) for (const [k, s] of [[1, 0.42], [4.4, 0.34]] as const) {
     const a = (k / n) * Math.PI * 2 + seed;
-    leafDome(out, x + Math.cos(a) * r * 1.2, y + r * 0.1, z + Math.sin(a) * r * 1.2, { rx: r * s, ry: r * s * 0.9, n: 5, seed, open: true }, LEAF.bush);
+    crown(out, [{ x: x + Math.cos(a) * r * 1.2, y: y + r * 0.1, z: z + Math.sin(a) * r * 1.2, r: r * s, h: r * s * 0.7, n: 5, rows: 1 }], LEAF.bush, { seed, open: true });
   }
   if (o.caps) for (const [k, yy, s] of [[2.6, 0.62, 0.34], [3.1, 0.38, 0.27]] as const) {
     const a = (k / n) * Math.PI * 2 + seed;

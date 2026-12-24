@@ -47,7 +47,9 @@
   --plank: 74px;
   display: grid; grid-template-columns: repeat(auto-fill, minmax(94px, 1fr)); gap: 0;
   padding: 0 4px 2px; border-radius: 8px; overflow: hidden;
-  background: #3e2731; box-shadow: inset 0 0 0 1px #181425, inset 0 10px 14px -8px #181425;
+  /* the back of the shelf: dark boards in an oak frame (24 Dec; was plum) */
+  background: linear-gradient(rgba(24, 9, 7, 0.52), rgba(24, 9, 7, 0.52)), url('../../assets/ui/painted/planks.webp') 0 0 / 192px 96px;
+  box-shadow: inset 0 0 0 2px #7d4d39, inset 0 0 0 3px #24110e, inset 0 12px 12px -8px #1c0c09, 0 0 0 1px #24110e;
 }
 #ui .stall-panel .shelf-good {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 0;
@@ -77,7 +79,7 @@
 #ui .stall-panel .shelf-good .catalog-price,
 #ui .stall-panel .shelf-good .shop-card-owned {
   flex: none; height: 20px; margin: 1px 0 5px; padding: 0 8px; box-sizing: border-box; display: inline-flex; align-items: center; gap: 3px; border-radius: 4px;
-  font-family: var(--font), sans-serif; font-size: 14px; line-height: 20px; color: #fee761; background: #3e2731; box-shadow: 0 0 0 1px #181425; white-space: nowrap;
+  font-family: var(--font), sans-serif; font-size: 14px; line-height: 20px; color: #fee761; background: #3a2220; box-shadow: 0 0 0 1px #24110e, inset 0 1px 0 rgba(255, 226, 180, 0.2); white-space: nowrap;
 }
 #ui .stall-panel .shelf-good .shop-card-owned { color: var(--ui-soft); }
 #ui .stall-panel .shelf-good .shop-card-name { margin: 0; padding: 0 1px; min-height: 0; font-size: var(--fs-sm, 13px); line-height: 1.15; overflow-wrap: anywhere; }

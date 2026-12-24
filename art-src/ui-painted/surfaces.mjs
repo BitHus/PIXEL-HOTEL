@@ -1,18 +1,18 @@
 // WOOD, BRASS AND LEATHER (ui 24 Dec): the one panel frame (9-slice), the plank header, the leather inside, and the phone title's night sky.
 const K = '#2a120c';
-/** The frame, 96 x 96 css px, corners 28: oak rim 12, a brass inner line, a riveted brass plate on each corner. The middle stays clear. */
+/** The frame, 96 x 96 css px, corners 28: oak rim 12, a brass inner line, a riveted iron plate on each corner (neutral sheet). The middle stays clear. */
 export const FRAME = (() => {
   const plate = `<path d="M2.500 9Q2.500 2.500 9 2.500H25.500V13.500H17Q13.500 13.500 13.500 17V25.500H2.500Z" fill="url(#b)" stroke="${K}" stroke-width="1.600" stroke-linejoin="round"/>
-    <path d="M4.800 23V9.500Q4.800 4.800 9.500 4.800H23" fill="none" stroke="#ffe9a8" stroke-opacity=".7" stroke-width="1.100"/>
-    <circle cx="8.600" cy="8.600" r="2.300" fill="#7d451b"/><circle cx="8.100" cy="8.100" r="1.300" fill="#ffe9a8"/><circle cx="21" cy="8" r="1.500" fill="#7d451b"/><circle cx="8" cy="21" r="1.500" fill="#7d451b"/>`;
+    <path d="M4.800 23V9.500Q4.800 4.800 9.500 4.800H23" fill="none" stroke="#f4f7f9" stroke-opacity=".75" stroke-width="1.100"/>
+    <circle cx="8.600" cy="8.600" r="2.300" fill="#3f454e"/><circle cx="8.100" cy="8.100" r="1.300" fill="#e9edf0"/><circle cx="21" cy="8" r="1.500" fill="#3f454e"/><circle cx="8" cy="21" r="1.500" fill="#3f454e"/>`;
   const at = ['translate(0 0)', 'translate(96 0) scale(-1 1)', 'translate(0 96) scale(1 -1)', 'translate(96 96) scale(-1 -1)'];
   const grain = (id, f, seed) => `<filter id="${id}" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="${f}" numOctaves="3" seed="${seed}"/><feColorMatrix values="0 0 0 0 .12  0 0 0 0 .04  0 0 0 0 .02  2.200 0 0 0 -.850"/></filter>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="288" height="288"><defs>
-  <linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e9bd62"/><stop offset=".5" stop-color="#c08335"/><stop offset="1" stop-color="#8a511e"/></linearGradient>${grain('h', '.006 .55', 4)}${grain('v', '.55 .006', 7)}
+  <linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9cfd5"/><stop offset=".5" stop-color="#8b939c"/><stop offset="1" stop-color="#585f69"/></linearGradient>${grain('h', '.006 .55', 4)}${grain('v', '.55 .006', 7)}
   <clipPath id="ring"><path clip-rule="evenodd" d="M9 1.500H87Q94.500 1.500 94.500 9V87Q94.500 94.500 87 94.500H9Q1.500 94.500 1.500 87V9Q1.500 1.500 9 1.500ZM15 12Q12 12 12 15V81Q12 84 15 84H81Q84 84 84 81V15Q84 12 81 12Z"/></clipPath></defs>
-  <g clip-path="url(#ring)"><rect width="96" height="96" fill="#8a4c2e"/>
+  <g clip-path="url(#ring)"><rect width="96" height="96" fill="#7c4430"/>
     <rect width="96" height="13" filter="url(#h)" opacity=".7"/><rect y="83" width="96" height="13" filter="url(#h)" opacity=".7"/><rect width="13" height="96" filter="url(#v)" opacity=".7"/><rect x="83" width="13" height="96" filter="url(#v)" opacity=".7"/>
-    <path d="M0 3.400H96M3.400 0V96" stroke="#d58f58" stroke-width="1.800" opacity=".75"/><path d="M0 92H96M92 0V96" stroke="#3d1a10" stroke-width="3" opacity=".55"/><path d="M0 9.500H96M9.500 0V96" stroke="#3d1a10" stroke-width="2" opacity=".45"/></g>
+    <path d="M0 3.400H96M3.400 0V96" stroke="#c08259" stroke-width="1.800" opacity=".75"/><path d="M0 92H96M92 0V96" stroke="#3d1a10" stroke-width="3" opacity=".55"/><path d="M0 9.500H96M9.500 0V96" stroke="#3d1a10" stroke-width="2" opacity=".45"/></g>
   <rect x="1.500" y="1.500" width="93" height="93" rx="8" fill="none" stroke="${K}" stroke-width="1.800"/>
   <rect x="12.200" y="12.200" width="71.600" height="71.600" rx="3.500" fill="none" stroke="${K}" stroke-width="2.200"/><rect x="11.800" y="11.800" width="72.400" height="72.400" rx="4" fill="none" stroke="#b97d34" stroke-width="1"/>
   ${at.map((t) => `<g transform="${t}">${plate}</g>`).join('')}</svg>`;
@@ -40,3 +40,13 @@ export const NIGHT = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 7
   <path d="M0 530q70-44 150-18t210-24v200H0Z" fill="#2a2650"/><path d="M34 512v-42h8v-7l6-10 6 10v7h6v-13h7v-9l8-13 8 13v9h7v13h7v-5l6-10 6 10v48Z" fill="#2a2650"/>
   <g fill="#feae34"><rect x="46" y="478" width="3" height="6"/><rect x="73" y="464" width="3" height="6"/><rect x="101" y="482" width="3" height="6"/></g>
   <path d="M0 570q90-40 190-16t170-12v240H0Z" fill="url(#f)"/></svg>`;
+
+/** A small iron lantern on a bracket (22 x 44 css px): it hangs on the top corners of a buying card. Its light stays inside the glass. */
+export const LANTERN = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 44" width="66" height="132"><defs>
+  <linearGradient id="i" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7a828c"/><stop offset=".5" stop-color="#4b525c"/><stop offset="1" stop-color="#2d323a"/></linearGradient>
+  <linearGradient id="l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7e3a6"/><stop offset=".6" stop-color="#f2bf55"/><stop offset="1" stop-color="#c9812c"/></linearGradient></defs>
+  <g stroke="${K}" stroke-width="1.400" stroke-linejoin="round">
+    <path d="M9.500 1.500h3v7.500h-3Z" fill="url(#i)"/><circle cx="11" cy="11" r="2.600" fill="none"/><circle cx="11" cy="11" r="2.600" fill="none" stroke="#7a828c" stroke-width="1"/>
+    <path d="M7 16.500 9 13.500h4l2 3 3.500 4h-15Z" fill="url(#i)"/><path d="M4.500 20.500h13l-1.500 15H6Z" fill="url(#l)"/>
+    <path d="M4 35.500h14v3.500H4Z" fill="url(#i)"/><path d="M8.500 39h5v2.500h-5Z" fill="url(#i)"/></g>
+  <path d="M8.400 21v14M13.600 21v14" stroke="#363c45" stroke-width="1.300"/><path d="M11 24q2.600 3.600 0 7-2.600-3.400 0-7Z" fill="#fff6da"/><path d="M8 17.500l1.600-2.500" stroke="#c9cfd5" stroke-width="1"/></svg>`;

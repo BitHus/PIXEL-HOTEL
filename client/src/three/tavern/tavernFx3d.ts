@@ -5,6 +5,7 @@ import { audio3d } from '../audio/audio3d.ts';
 import { gemStacks, machineStates, PALETTE, PALETTE_NAMES, stashPieces, type MachineState, type PaletteName, type Point, type TavernView } from '@pixel-hotel/shared';
 import { gemLookOf } from '../fx/gemLook.ts';
 import { GemLayer } from '../fx/gems3d.ts';
+import { POT } from '../models/stations.ts';
 import { itemColor } from '../core/itemColor.ts';
 import { PRESETS, type Particles3d, type Preset } from '../core/particles3d.ts';
 import { U } from '../kit.ts';
@@ -78,8 +79,9 @@ export class TavernFx3d {
     for (const item of this.room.items) {
       if (item.typeId !== 'stove') continue;
       const st = states.get(item.uid);
-      const top = st ? this.room.topOf(item.uid) : null;
-      if (top) add(item.uid, top.setY(Math.min(top.y, 1.2)), st === 'ready' ? PRESETS.steam.count : PRESETS.steam.count * 0.6, st === 'cooking');
+      // The steam comes out of the pot.
+      const top = st ? (this.room.model(item.uid)?.localToWorld(new THREE.Vector3(...POT)) ?? null) : null;
+      if (top) add(item.uid, top, st === 'ready' ? PRESETS.steam.count : PRESETS.steam.count * 0.6, st === 'cooking');
     }
     for (const piece of stashPieces(this.room.items, view.roomId)) {
       if (!view.stash.some((s) => s.pieceUid === piece.uid && s.plates > 0)) continue;

@@ -10,7 +10,7 @@
 // other stalls' goods (each card names its home stall; normal prices) + next week's names.
 // THE SHELF (Bouwlijst 54, 23 Dec): the goods stand on planks, three pictures wide on a phone, price on the plank's edge; every ware and every
 // sentence once. What a thing does, where it goes and what you have is on the card that asks before every buy.
-import { DUNGEON_KEY_COST, PACK_TYPES, SQUARE_CAP_SHOW_AT, stallWares, type OddRow, type PackType, type StageId, type StallId, type StallRow, type StallView, type StyleKind } from '@pixel-hotel/shared';
+import { DUNGEON_KEY_COST, getStall, isPaletteName, PACK_TYPES, paletteColor, SQUARE_CAP_SHOW_AT, stallWares, type OddRow, type PackType, type StageId, type StallId, type StallRow, type StallView, type StyleKind } from '@pixel-hotel/shared';
 import { stylePreviewUrl } from '../../render/stylePaint.ts';
 import { haveShort } from '../../ui/buyFacts.ts';
 import { el, textButton } from '../../ui/dom.ts';
@@ -323,6 +323,9 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
     const v = all.opens === 'packs' ? all : { ...all, rows: all.rows.filter((r) => r.kind !== 'packs') };
     const packs = all.opens === 'packs' ? [] : packSection(all, gems);
     shell.title.textContent = v.sign;
+    // The panel wears the stall's own awning (woodwork.css): the same colour as the cloth over its counter in town.
+    const cloth = getStall(current)?.awning ?? '';
+    if (isPaletteName(cloth)) shell.el.setAttribute('style', `--awning: ${paletteColor(cloth)}`);
     const head = el('div', 'stall-head');
     const portrait = el('img', 'stall-portrait');
     portrait.alt = '';

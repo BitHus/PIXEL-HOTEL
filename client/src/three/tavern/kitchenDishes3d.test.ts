@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BREW_HEAD } from '../models/tavernCraft.ts';
+import { BREW_HEAD } from '../models/stations.ts';
 import { expect, it } from 'vitest';
 import { DRINK_TYPES, type FurnitureItem } from '@pixel-hotel/shared';
 import { staticMeshes } from '../room/mergeStatic.ts';

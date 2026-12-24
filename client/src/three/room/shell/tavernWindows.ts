@@ -4,12 +4,21 @@ import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { mat } from '../../kit.ts';
 import { slab } from './shellKit.ts';
+import { DUSK_GLASS, IRON, STONE_DARK, STONE_LIT } from './tones.ts';
 
-/** props = the sill prop and its blooms (TAVERN SLICE 5: false on the Low graphics tier, plan section 7). */
+/** Where the arch springs, the shutters' paint (one red for the whole house) and an iron strap. */
+const SPRING = 1.5;
+const SHUTTER = mat('crimson');
+const STRAP = new THREE.PlaneGeometry(0.17, 0.04);
+
+/**
+ * 24 DEC (sheets herberg-zaal, herberg-bar): a little arched window in a ring of grey stones, blue evening behind lead, two red shutters that
+ * stand open INTO the room (real boards on a hinge, so the window has depth from every angle) and a stub candle on the stone sill.
+ * props = the sill prop and its blooms (TAVERN SLICE 5: false on the Low graphics tier, plan section 7).
+ */
 export function tavernWindow(group: THREE.Group, i: number, glass: THREE.Material, props = true): void {
   // Window pieces are numbered 2, 6, 10, ... along the wall run.
   const index = Math.floor(i / 4);
-  const shutter = (['crimson', 'forest', 'navy', 'plum'] as const)[index % 4] ?? 'crimson';
 
   // Flat details face inward. Only the solid timbers need a shadow proxy.
   function face(color: PaletteName | THREE.Material, w: number, h: number, x: number, y: number, z: number, angle = 0): void {
@@ -19,26 +28,38 @@ export function tavernWindow(group: THREE.Group, i: number, glass: THREE.Materia
     mesh.receiveShadow = true;
     group.add(mesh);
   }
-
-  slab(group, 0.74, 0.68, 0.09, 'walnut', 0, 1.08, 0.005);
-  slab(group, 0.8, 0.08, 0.19, 'oak', 0, 1, 0.085);
-  slab(group, 0.8, 0.08, 0.14, 'walnut', 0, 1.76, 0.05);
-  face('oak', 0.74, 0.027, 0, 1.812, 0.124);
-  for (const side of [-1, 1]) {
-    const x = side * 0.321;
-    slab(group, 0.118, 0.68, 0.105, 'walnut', x, 1.08, 0.055);
-    face(shutter, 0.098, 0.64, x, 1.42, 0.111);
-    // Brass diamonds echo the leadwork.
-    face('gold', 0.055, 0.055, x, 1.42, 0.125, Math.PI / 4);
-    for (const y of [1.18, 1.66]) face('dusk', 0.098, 0.038, x, y, 0.121);
+  function round(color: THREE.Material, r: number, z: number): void {
+    const mesh = new THREE.Mesh(new THREE.CircleGeometry(r, 6, 0, Math.PI), color);
+    mesh.position.set(0, SPRING, z);
+    mesh.receiveShadow = true;
+    group.add(mesh);
   }
 
-  // A lead cross and four diagonal strips enclose a diamond of glowing glass.
-  face(glass, 0.5, 0.64, 0, 1.42, 0.054);
-  face('dusk', 0.036, 0.65, 0, 1.42, 0.059);
-  face('dusk', 0.51, 0.036, 0, 1.42, 0.063);
-  for (const sx of [-1, 1]) {
-    for (const sy of [-1, 1]) face('dusk', 0.23, 0.024, sx * 0.08, 1.42 + sy * 0.08, 0.068, -sx * sy * Math.PI / 4);
+  slab(group, 0.8, 0.08, 0.2, STONE_LIT, 0, 1, 0.09);
+  round(STONE_DARK, 0.335, 0.02);
+  // Five wedges round the crown and three blocks up each side.
+  for (let k = 0; k < 5; k++) {
+    const a = ((k + 0.5) / 5) * Math.PI;
+    face(k % 2 ? STONE_DARK : STONE_LIT, 0.17, 0.09, Math.cos(a) * 0.29, SPRING + Math.sin(a) * 0.29, 0.03, a - Math.PI / 2);
+  }
+  for (const side of [-1, 1]) for (const [k, h] of [0.15, 0.14, 0.13].entries()) face(k % 2 ? STONE_DARK : STONE_LIT, 0.09, h - 0.012, side * 0.29, 1.08 + k * 0.142 + h / 2, 0.03);
+  // The panes and their lead.
+  round(DUSK_GLASS, 0.245, 0.04);
+  face(DUSK_GLASS, 0.49, SPRING - 1.08, 0, (SPRING + 1.08) / 2, 0.04);
+  face(IRON, 0.03, 0.66, 0, 1.41, 0.05);
+  face(IRON, 0.49, 0.03, 0, SPRING - 0.02, 0.052);
+  for (const s of [-1, 1]) face(IRON, 0.5, 0.018, 0, 1.29, 0.046, s * 0.68);
+  // Shutters ajar.
+  for (const side of [-1, 1]) {
+    const leaf = slab(group, 0.03, 0.5, 0.2, SHUTTER, side * 0.36, 1.1, 0.125);
+    leaf.rotation.y = side * 0.32;
+    for (const y of [1.2, 1.5]) {
+      const strap = new THREE.Mesh(STRAP, IRON);
+      strap.position.set(side * 0.342, y, 0.125);
+      strap.rotation.y = side * (0.32 - Math.PI / 2);
+      strap.receiveShadow = true;
+      group.add(strap);
+    }
   }
 
   // Two offset blooms above the rim. Keep the centre of the leadwork clear.
@@ -50,27 +71,33 @@ export function tavernWindow(group: THREE.Group, i: number, glass: THREE.Materia
   }
 
   if (!props) return;
+  /** A stub candle: every evening window has its own small light (the lit glass batch). */
+  function candle(x: number): void {
+    face(IRON, 0.14, 0.032, x, 1.096, 0.15);
+    face('cream', 0.075, 0.1, x, 1.16, 0.145);
+    face(glass, 0.05, 0.05, x, 1.245, 0.145, Math.PI / 4);
+  }
   switch (index % 4) {
-    case 0: // earthenware jug
-      blooms(-0.15, 1.24, 'butter');
-      face('clay', 0.125, 0.115, -0.15, 1.1375, 0.145);
-      face('clay', 0.07, 0.05, -0.15, 1.215, 0.145);
-      face('tan', 0.095, 0.027, -0.15, 1.24, 0.15);
+    case 0: // a blue jug of field flowers
+      blooms(-0.13, 1.24, 'butter');
+      face('navy', 0.125, 0.115, -0.13, 1.1375, 0.145);
+      face('navy', 0.07, 0.05, -0.13, 1.215, 0.145);
+      face('cream', 0.095, 0.027, -0.13, 1.24, 0.15);
+      candle(0.13);
       break;
     case 1: // flowering herbs
-      blooms(0.14, 1.22, 'rose');
-      for (const side of [-1, 1]) face('forest', 0.05, 0.13, 0.14 + side * 0.046, 1.226, 0.135 + side * 0.005, -side * 0.69);
-      face('rust', 0.12, 0.096, 0.14, 1.128, 0.145);
-      face('clay', 0.15, 0.033, 0.14, 1.17, 0.15);
+      blooms(0.13, 1.22, 'rose');
+      face('clay', 0.12, 0.096, 0.13, 1.128, 0.145);
+      face('clay', 0.15, 0.033, 0.13, 1.17, 0.15);
+      candle(-0.13);
       break;
-    case 2: // stub candle
-      face('dusk', 0.14, 0.032, 0.15, 1.096, 0.15);
-      face('cream', 0.067, 0.098, 0.15, 1.16, 0.145);
-      face(glass, 0.044, 0.044, 0.15, 1.24, 0.145, Math.PI / 4);
+    case 2:
+      candle(0.13);
       break;
-    default: // painted window box
-      blooms(-0.135, 1.16, 'orange');
-      face('forest', 0.175, 0.08, -0.135, 1.12, 0.15);
-      face('cream', 0.195, 0.025, -0.135, 1.16, 0.155);
+    default: // a pot of marigolds
+      blooms(-0.13, 1.16, 'orange');
+      face('clay', 0.15, 0.08, -0.13, 1.12, 0.15);
+      face('clay', 0.17, 0.025, -0.13, 1.16, 0.155);
+      candle(0.13);
   }
 }
