@@ -12,4 +12,5 @@ import '../ui/rarity.css';
 import '../ui/stashPanel.css';
 import '../ui/panelFamily.css';
 import '../ui/woodwork.css';
+import '../ui/activityUi.css'; // 24 DEC: every activity its own object (jetty trough, stove, barrel, quest board, reward chest)
 import './core/calmPlaces3d.css'; // CALM PLACES 20 DEC: the held item's plate fades, never over the order cards

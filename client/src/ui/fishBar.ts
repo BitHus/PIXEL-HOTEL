@@ -10,6 +10,7 @@
 import { FISH_BAR, FISH_REEL_FULL, readingMs, type FishPhase, type Rank, type SurpriseTier } from '@pixel-hotel/shared';
 import { el, textButton, typing } from './dom.ts';
 import { pixelIcon, type IconName } from './pixelIcons.ts';
+import { createFishScene } from '../render/fishScene.ts';
 import { createFishSprite } from '../render/fishSprite.ts';
 import { setRank } from './rank.ts';
 
@@ -69,7 +70,7 @@ export function createFishBar(parent: HTMLElement, hooks: FishBarHooks): FishBar
   stop.title = 'Stop fishing';
   stop.setAttribute('aria-label', 'Stop fishing');
   const head = el('div', 'fish-head');
-  head.append(text, stop);
+  head.append(text);
   const noteEl = el('div', 'fish-note');
   noteEl.hidden = true;
 
@@ -128,7 +129,17 @@ export function createFishBar(parent: HTMLElement, hooks: FishBarHooks): FishBar
   tap.addEventListener('click', (e) => e.preventDefault());
   tap.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  root.append(head, noteEl, track, meter, tap);
+  // 24 Dec (sheet ui-screens): the same trough of water in every phase. Before the reel the float sits in it, so nothing jumps when a fish bites.
+  const water = createFishScene();
+  water.setBobberX(0.5);
+  water.el.addEventListener('pointerdown', (e: PointerEvent) => {
+    if (root.dataset.phase !== 'bite') return;
+    e.preventDefault();
+    hold(true);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'pointerleave'] as const) water.el.addEventListener(type, () => hold(false));
+
+  root.append(head, stop, water.el, noteEl, track, meter, tap);
   parent.appendChild(root);
 
   const keyHold = (e: KeyboardEvent, on: boolean): void => {
@@ -175,6 +186,8 @@ export function createFishBar(parent: HTMLElement, hooks: FishBarHooks): FishBar
       const inReel = phase === 'reel' && reel !== undefined;
       track.hidden = !inReel;
       meter.hidden = !inReel;
+      water.el.hidden = inReel;
+      water.setState(phase === 'bite' ? 'bite' : nibbling ? 'nibble' : 'wait');
       tap.classList.toggle('on', phase === 'bite');
       tap.disabled = phase === 'wait' || phase === 'done';
       tap.querySelector('.fish-tap-text')!.textContent = phase === 'bite' ? 'Tap!' : 'Hold!';
@@ -202,7 +215,9 @@ export function createFishBar(parent: HTMLElement, hooks: FishBarHooks): FishBar
     },
     nibble() {
       nibbling = true;
-      if (root.dataset.phase === 'wait') text.textContent = NIBBLE_TEXT;
+      if (root.dataset.phase !== 'wait') return;
+      text.textContent = NIBBLE_TEXT;
+      water.setState('nibble');
     },
     chest(tier, reelText = '') {
       chestIcon?.remove();

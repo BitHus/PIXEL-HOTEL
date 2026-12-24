@@ -1,0 +1,102 @@
+/* ACTIVITY OBJECTS (24 Dec 2026, owner: the sheets ui-screens and activity-ui). Every activity screen is ONE made thing: the fishing trough of
+   the jetty, the mine's crossbeam, the brewing barrel, the iron stove, the red quest board, the reward chest. Look only: no rule, no timing.
+   Frames: art-src/ui-painted (frame_jetty / iron / board / gilt). Loaded after woodwork.css. */
+
+/* ---------- 1. FISHING: a grey jetty trough with brass corners; the words hang on a paper tag, the water stays in one place ---------- */
+#ui.fishing .fish-bar.fish-bar.ui-panel {
+  overflow: visible;
+  grid-template: 'water water' 56px / 1fr 76px;
+  gap: 4px 8px;
+  padding: 9px 3px 3px;
+  border: 7px solid transparent;
+  border-image: url('../assets/ui/painted/frame_jetty.webp') 84 / 28px / 5px stretch;
+  border-radius: 10px;
+  background: #0f3557;
+  box-shadow: 0 6px 16px rgba(10, 14, 30, 0.45);
+}
+#ui.fishing .fish-bar.fish-bar.ui-panel:is([data-phase='wait'], [data-phase='done']) { grid-template: 'water' 56px / 1fr; }
+#ui.fishing .fish-bar.fish-bar.ui-panel[data-phase='bite'] { grid-template: 'water tap' 56px / 1fr 116px; }
+#ui.fishing .fish-bar.fish-bar.ui-panel[data-phase='reel'] { grid-template: 'track tap' 36px 'meter tap' 16px / 1fr 76px; }
+
+/* The tag: cream paper nailed on the rim, so the line reads on any ground. */
+#ui.fishing .fish-bar .fish-head {
+  position: absolute;
+  grid-area: auto;
+  z-index: 3;
+  left: 50%;
+  top: -28px;
+  transform: translateX(-50%);
+  min-height: 28px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 64px);
+  padding: 4px 10px;
+  border-radius: 5px;
+  background: var(--paper);
+  box-shadow: inset 0 1px 0 #fff3cf, inset 0 0 0 1px #c99a62, 0 0 0 1px #2a120c, 0 3px 0 #2a120c;
+  transition: opacity 250ms;
+}
+#ui.fishing .fish-bar .fish-text { color: #3e2731; font-size: 14px; line-height: 20px; text-align: center; text-shadow: none; }
+#ui.fishing .fish-bar[data-phase='bite'] .fish-head { background: var(--btn-gold); }
+#ui.fishing .fish-bar[data-phase='bite'] .fish-text { color: #3a1a0c; }
+#ui.fishing .fish-bar.fish-read .fish-head { opacity: 0; }
+#ui.fishing .fish-bar.fish-bar.ui-panel .panel-close { position: absolute; grid-area: auto; top: -29px; right: -14px; z-index: 4; }
+
+/* The water before the reel: the same soft water as the track, the float at the left, the goal beside it. */
+#ui .fish-bar .fx-scene,
+#ui .fish-bar .fish-track {
+  border: 0;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 2px #0a2540, inset 0 5px 6px rgba(4, 16, 34, 0.5);
+}
+#ui .fish-bar .fx-scene {
+  grid-area: water;
+  height: 100%;
+  background:
+    radial-gradient(70px 30px at 18% 26%, rgba(44, 232, 245, 0.45), transparent 70%),
+    radial-gradient(120px 26px at 74% 26%, rgba(44, 232, 245, 0.28), transparent 70%),
+    linear-gradient(to bottom, #6fb6d8 0 12px, #d8f3fa 12px 14px, #2aa7dd 14px, #17639f 62%, #0b2f5a);
+}
+#ui .fish-bar .fx-scene[hidden] { display: none; }
+#ui .fish-bar .fx-wave.w1 { top: 20px; }
+#ui .fish-bar .fx-wave.w2 { top: 42px; }
+#ui .fish-bar .fx-scene :is(.fx-bobber, .fx-ring, .fx-bang) { left: 15% !important; }
+#ui .fish-bar .fx-bobber { scale: 2; transform-origin: 50% 0; top: -14px; }
+#ui .fish-bar .fx-bobber::after { display: none; }
+#ui .fish-bar .fx-ring { top: 20px; width: 14px; height: 6px; margin-left: -7px; border-width: 1.5px; }
+#ui .fish-bar .fx-bang { scale: 2; top: 6px; margin-left: 22px; }
+#ui .fish-bar[data-phase='bite'] .fx-scene :is(.fx-bobber, .fx-ring, .fx-bang) { left: 50% !important; }
+#ui.fishing .fish-bar[data-phase='bite'] .fx-scene { cursor: pointer; touch-action: none; }
+#ui.fishing .fish-bar .fish-note:not([hidden]) {
+  position: relative;
+  z-index: 1;
+  grid-area: water;
+  align-self: end;
+  margin: 0 8px 5px 29%;
+  color: #fff;
+  font-size: 13px;
+  line-height: 16px;
+  text-shadow: 0 1px 0 #0a2540, 0 0 3px #0a2540;
+  pointer-events: none;
+}
+#ui.fishing .fish-bar:is([data-phase='bite'], [data-phase='reel']) .fish-note { display: none; }
+
+/* The reel. */
+#ui.fishing .fish-bar .fish-track { height: 36px; }
+#ui.fishing .fish-bar .fish-track[data-rank] { box-shadow: inset 0 0 0 2px var(--rank, #0a2540), inset 0 5px 6px rgba(4, 16, 34, 0.5); }
+#ui.fishing .fish-bar .fish-meter { border: 0; border-radius: 5px; background: var(--bar-well); box-shadow: var(--bar-well-sh); }
+#ui.fishing .fish-bar .fish-tap,
+#ui.fishing .fish-bar[data-phase='bite'] .fish-tap {
+  grid-area: tap;
+  min-height: 56px;
+  height: 56px;
+  border-radius: 9px;
+  background: var(--btn-gold);
+  box-shadow: var(--btn-gold-sh);
+  color: #3a1a0c;
+  text-shadow: 0 1px 0 rgba(255, 240, 190, 0.55);
+  font-size: 15px;
+}
+#ui.fishing .fish-bar[data-phase='bite'] .fish-tap { font-size: 18px; flex-direction: row; gap: 6px; }
+#ui.fishing .fish-bar .fish-tap.held { background: var(--btn-gold-down); box-shadow: var(--btn-down-sh); }
+@supports (corner-shape: bevel) { #ui.fishing .fish-bar .fish-tap { corner-shape: bevel; } }
