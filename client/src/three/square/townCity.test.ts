@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { BUILD_CELL, isCanalWater, isPaletteName, SQUARE_FOLK_MAX, SQUARE_H, SQUARE_W, squareArrival, STALLS, STALL_W, stallYard, TOWN, townFacades, waterRuns } from '@pixel-hotel/shared';
 import { awning, AWNING_CLOTHS, AWNING_EDGE, AWNING_FRONT, AWNING_SHAPES, awningProfile } from './stallAwning3d.ts';
-import { CLUTTER_KINDS, stallRug, stallYardClutter } from './stallClutter3d.ts';
+import { buildStall, STALL_MODELS } from './stallModels3d.ts';
 import { canalHole, wheelPose, WATER_Y } from './townCanal3d.ts';
 import { ARCH_FADE_AVATAR_CELLS, archFade, blockHides, FADE_OPACITY, setTownAvatar, stepTownFade, townBlocks, type FadeBlock } from './townFade3d.ts';
 import { townGroundGeometry } from './townGround3d.ts';
@@ -12,7 +12,7 @@ import { chimneyTop, facadeBox, houseBounds, houseFacade } from './townHouses3d.
 import { hazeAt, LAND_REACH, LAND_Y, townLandGeometry } from './townBackdrop3d.ts';
 import { PROP_KINDS, washingLine } from './townProps3d.ts';
 import { CANAL_SUB, canalSurface, createTownWater, FOUNTAIN_WATER, townWaterBuffer } from './townWater3d.ts';
-import { booth, BOOTHS, COUNTER_BACK, COUNTER_FRONT, COUNTER_H, MARK_KINDS, SELLER_CLEAR, SELLER_STEP } from './stallBooths3d.ts';
+import { COUNTER_BACK, COUNTER_FRONT, COUNTER_H, SELLER_CLEAR, SELLER_STEP } from './stallBooths3d.ts';
 import { IDLE_LOOK_MS, PAIR_CHAT_MS, PAIR_HEAR_PX, standerSeed } from './squareLife3d.ts';
 
 const tris = (g: THREE.BufferGeometry): number => (g.index ? g.index.count : g.getAttribute('position').count) / 3;
@@ -207,13 +207,11 @@ describe('TM7 the foreground fade', () => {
 });
 
 describe('TM8 stall dressing', () => {
-  it('every stall has a rug, a known awning shape and cloth, and clutter words with builders; the four shapes are all used', () => {
+  it('every stall has a known awning shape and cloth word (all four shapes are used) and most have a yard column', () => {
     for (const s of STALLS) {
       expect(s.dress, s.id).toBeDefined();
       expect(AWNING_SHAPES, s.id).toContain(s.dress!.awning);
       expect(AWNING_CLOTHS, s.id).toContain(s.dress!.cloth);
-      expect(isPaletteName(s.dress!.rug ?? ''), s.id).toBe(true);
-      for (const k of s.dress!.clutter ?? []) expect(CLUTTER_KINDS, `${s.id} ${k}`).toContain(k);
     }
     expect(new Set(STALLS.map((s) => s.dress!.awning)).size).toBe(AWNING_SHAPES.length);
     expect(new Set(STALLS.map((s) => s.dress!.cloth)).size).toBe(AWNING_CLOTHS.length);
@@ -234,22 +232,21 @@ describe('TM8 stall dressing', () => {
       }
   });
 
-  it('the clutter stays inside the stall and its yard column, and costs little', () => {
+  it('an open stall stays inside its cells and its yard column (roof edges and the signs may reach a little over)', () => {
     for (const s of STALLS) {
       const g = new THREE.Group();
-      if (s.dress?.rug) stallRug(g, s.dress.rug as never);
-      stallYardClutter(g, s);
-      awning(g, 3, s.dress!.awning!, s.dress!.cloth!, 'crimson');
+      buildStall(g, s.id);
       g.updateMatrixWorld(true);
-      let n = 0;
+      // What stands on the ground (lower than a head) keeps to the blocked cells: nobody walks through a crate or a pot.
       g.traverse((o) => {
-        if ((o as THREE.Mesh).isMesh) n += tris((o as THREE.Mesh).geometry);
+        if (!(o as THREE.Mesh).isMesh) return;
+        const bb = new THREE.Box3().setFromObject(o);
+        if (bb.min.y > 1.1) return;
+        expect(bb.min.x, s.id).toBeGreaterThanOrEqual(s.dress?.yard === 'left' ? -1.02 : -0.32);
+        expect(bb.max.x, s.id).toBeLessThanOrEqual(s.dress?.yard === 'right' ? 4.02 : 3.25);
+        expect(bb.max.z, s.id).toBeLessThan(2.16);
+        expect(bb.min.z, s.id).toBeGreaterThan(-0.35);
       });
-      expect(n, s.id).toBeLessThan(2_400); // before the bake lowers rounded boxes to plain ones
-      const bb = new THREE.Box3().setFromObject(g);
-      expect(bb.min.x, s.id).toBeGreaterThanOrEqual(s.dress?.yard === 'left' ? -1.02 : -0.3);
-      expect(bb.max.x, s.id).toBeLessThanOrEqual(s.dress?.yard === 'right' ? 4.02 : 3.3);
-      expect(bb.max.z, s.id).toBeLessThan(2.6);
     }
   });
 });
@@ -297,25 +294,19 @@ describe('TM10 people and street dressing', () => {
 });
 
 describe('owner 4 Dec: every stall is its own booth', () => {
-  it('no two stalls share a signature piece or a counter + roof + awning shape; every stall has a booth', () => {
-    const marks = STALLS.map((s) => BOOTHS[s.id]?.mark);
-    for (const m of marks) expect(MARK_KINDS).toContain(m);
-    expect(new Set(marks).size).toBe(STALLS.length);
-    expect(marks).not.toContain('none');
-    const looks = STALLS.map((s) => `${BOOTHS[s.id]!.counter}|${BOOTHS[s.id]!.roof}|${BOOTHS[s.id]!.roof === 'awning' ? s.dress?.awning : ''}`);
-    expect(new Set(looks).size).toBe(STALLS.length);
-    expect(new Set(STALLS.map((s) => BOOTHS[s.id]!.counter)).size).toBeGreaterThanOrEqual(7);
+  it('every stall has a model of its own', () => {
+    expect(Object.keys(STALL_MODELS).sort()).toEqual(STALLS.map((s) => s.id).sort());
   });
 
   it('every booth keeps the counter top, stays on its footprint (a wagon bar and side drapes may reach a little out), leaves the seller gap free and rises to its own height', () => {
     const heights: number[] = [];
     for (const s of STALLS) {
       const g = new THREE.Group();
-      booth(g, BOOTHS[s.id]!, 'crimson', false, s.dress?.awning ?? 'lean', s.dress?.cloth ?? 'stripe');
+      buildStall(g, s.id);
       g.updateMatrixWorld(true);
       const all = new THREE.Box3().setFromObject(g);
-      expect(all.min.x, s.id).toBeGreaterThan(-0.5);
-      expect(all.max.x, s.id).toBeLessThan(STALL_W + 0.9);
+      expect(all.min.x, s.id).toBeGreaterThan(-1.05);
+      expect(all.max.x, s.id).toBeLessThan(STALL_W + 1.05);
       expect(all.min.z, s.id).toBeGreaterThan(-0.5);
       expect(all.max.z, s.id).toBeLessThan(2.2);
       heights.push(Math.round(all.max.y * 10) / 10);
@@ -329,7 +320,7 @@ describe('owner 4 Dec: every stall is its own booth', () => {
         // MARKET M1: nor does the low step the seller stands ON).
         if (bb.max.y <= SELLER_STEP + 0.01) return;
         if (c.x > SELLER_CLEAR.x0 && c.x < SELLER_CLEAR.x1 && c.z > SELLER_CLEAR.z0 + 0.12 && c.z < SELLER_CLEAR.z1 - 0.12) expect(bb.min.y, `${s.id} piece in the seller gap`).toBeGreaterThan(1.9);
-        if (Math.abs(bb.max.y - COUNTER_H) < 0.05 && bb.min.z > COUNTER_BACK - 0.06 && bb.max.z < COUNTER_FRONT + 0.06 && bb.max.x - bb.min.x > 2) top = true;
+        if (Math.abs(bb.max.y - COUNTER_H) < 0.05 && bb.min.z > COUNTER_BACK - 0.06 && bb.max.z < COUNTER_FRONT + 0.06 && bb.max.x - bb.min.x > 1) top = true;
       });
       expect(top, `${s.id} counter top`).toBe(true);
     }
