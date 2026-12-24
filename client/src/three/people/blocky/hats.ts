@@ -4,6 +4,7 @@
 // REMADE 24 DEC (artist, sheet Desktop\Bladen\clothes-rare): a hat is a soft shell (clothKit.ts) whose crown, brim edge and underside are
 // ONE surface, with a real bow, plume or flower on it, instead of stacked slabs.
 // Brims sit high and tip back so the face stays readable from the 30 degree camera.
+import { headBand } from './headWrap.ts';
 import type { PaletteName } from '@pixel-hotel/shared';
 import type * as THREE from 'three';
 import type { BlockyBuilder, BoxOpts, PartOpts } from './builder.ts';
@@ -262,7 +263,7 @@ export const HATS: Record<string, HatDef> = {
     };
     const R = (yy: number, g: number, o: Partial<Ring> = {}): Ring => ({ y: yy, rx: hw + g, rz: hd + g, e: 0.6, ...o });
     const G: Paint = [a, 'metal'];
-    const out = [R(y + 0.15, 0.052, { at: top }), R(y + 0.055, 0.03), R(y + 0.052, 0.046), R(y + 0.012, 0.042), R(y + 0.008, 0.028), R(y - 0.012, 0.024, { sh: 0.8 })];
+    const out = [R(y + 0.15, 0.052, { at: top }), R(y + 0.055, 0.03), R(y + 0.052, 0.046), R(y + 0.012, 0.042), R(y + 0.008, 0.028), R(y - 0.014, -0.045, { sh: 0.7 })];
     shell(f, 'head', out, [G, G, [b, 'metal'], G, G], { cols: 16, keep: true });
     shell(f, 'head', [R(y + 0.152, 0.046, { at: top }), R(y + 0.03, -0.01, { sh: 0.6 })], G, { cols: 16, keep: true, arc: () => [PI * 2, 0] });
     for (let i = 0; i < 8; i++) {
@@ -288,7 +289,7 @@ export const HATS: Record<string, HatDef> = {
       return { dy: up ? hs[i]! : -0.045, k: up ? 1.06 : 1 };
     };
     const o = { cols: 16, keep: true };
-    shell(f, 'head', [R(y + 0.15, 0.05, { at: top }), R(y + 0.055, 0.03), R(y + 0.05, 0.044), R(y + 0.0, 0.04), R(y - 0.012, 0.022, { sh: 0.75 })], [[b, 'metal'], [a, 'metal'], [a, 'metal'], [a, 'metal']], o);
+    shell(f, 'head', [R(y + 0.15, 0.05, { at: top }), R(y + 0.055, 0.03), R(y + 0.05, 0.044), R(y + 0.0, 0.04), R(y - 0.014, -0.045, { sh: 0.65 })], [[b, 'metal'], [a, 'metal'], [a, 'metal'], [a, 'metal']], o);
     shell(f, 'head', [R(y + 0.152, 0.044, { at: top }), R(y + 0.03, -0.01, { sh: 0.55 })], [a, 'metal'], { ...o, arc: () => [PI * 2, 0] });
     for (const [th, len, w] of [[-0.75, 0.2, 0.06], [-0.5, 0.13, 0.045], [0.95, 0.17, 0.055], [2.2, 0.22, 0.06], [3.7, 0.18, 0.05]] as const) {
       const p = ringPoint(R(y + 0.05, 0.052), th);
@@ -482,11 +483,12 @@ HATS.glowcap_helm = { hides: 'front', fallback: ['slate', 'cyan'], build: (f, a,
 // with a lit pupil, a row of teeth over the brow, a fin out past each cheek and a crest along the top, and its LURE: a stalk
 // arching up and forward off the forehead with a glowing bulb high over the face (the outline); two glints beside the light.
 HATS.lanternfish_hood = { hides: 'front', fallback: ['navy', 'cyan'], build: (f, a, b) => {
-  const { hw, hd, t, d } = dims(f);
+  const { hw, hd, t } = dims(f);
   const y = seat(f) + 0.01;
   slab(f, a, 0.045, y, t + 0.1, { r: dims(f).r + 0.05, top: 0.2, bot: 0.03, s: 2 }, -0.02);
   for (const sx of [-1, 1]) {
-    f.span('head', 0.07, 0.2, y + 0.02, d * 0.62, a, sx * (hw + 0.012), -0.1, { r: 0.035, top: 0.02, bot: 0.035, s: 1 });
+    // the cheek flap: it bends with the head and ends round
+    headBand(f, a, [0.42, 0.5, 0.62, 0.76, 0.84].map((s) => s * sx), () => y + 0.05, (s) => 0.19 + 0.13 * (Math.abs(Math.abs(s) - 0.63) / 0.21) ** 2, { g: 0.045, rows: [0, 0.6, 1] });
     f.ball('head', 0.085, 'white', sx * hw * 0.66, t - 0.015, hd * 0.82, 1, 1, 0.6, 1);
     f.ball('head', 0.042, b, sx * hw * 0.66, t - 0.015, hd * 0.82 + 0.045, 1, 1, 0.6, 1, { kind: 'glow' });
     f.spike('head', 0.07, 0.3, 0.2, 'sky', sx * (hw + 0.03), t * 0.5, -0.06, { rz: -sx * 1.2 });
