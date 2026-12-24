@@ -11,7 +11,7 @@ import { DISHES, dishArt, dishPicture } from '../drawn/dishDraw.ts';
 import { wholePixelSize } from '../../ui/sharpIcon.ts';
 import drinks from '../../../../shared/data/drinks.json';
 import { BRANCH_RAMPS, C, METALS, SHAPE_IDS, shapeOf } from './iconCharms3d.ts';
-import { BRANCH_EMBLEM, CLOTHES_ICONS, DRINK_CHARMS, FAVICON_SIZES, FURNITURE_ICONS, KEEPSAKE_CHARMS, LOOT_CHARMS, MATERIAL_CHARMS, NODE_CHARM, TAB_CHARMS, WHERE_BADGES, bakeList } from './iconBakeList.ts';
+import { BRANCH_EMBLEM, CLOTHES_ICONS, DRINK_CHARMS, FAVICON_SIZES, FURNITURE_ICONS, KEEPSAKE_CHARMS, LOOT_CHARMS, MATERIAL_CHARMS, NODE_CHARM, PIXEL_RAW, TAB_CHARMS, WHERE_BADGES, bakeList } from './iconBakeList.ts';
 import { FAMILY_ITEM_ICONS } from '../core/familyIcons.ts';
 
 const PAL = new Set(PALETTE.map((c) => c.toLowerCase()));
@@ -113,6 +113,25 @@ describe('DRINK ICONS R9', () => {
       seen.add(png.data.toString('base64'));
     }
     expect(seen.size).toBe(files.length);
+  });
+});
+
+describe('CROPS, ORES AND BARS AS PIXELS 24 DEC', () => {
+  it('32 px, hard pixels in Endesga 32, no two the same, never in the 3D bake', () => {
+    const outs = new Set(list.map((i) => i.out));
+    const seen = new Set<string>();
+    for (const id of PIXEL_RAW) {
+      const f = `sprites/icons/${id}.png`;
+      expect(outs.has(f), f).toBe(false);
+      const { data, width, height } = PNG.sync.read(fs.readFileSync(path.join(ASSETS, f)));
+      expect([width, height], f).toEqual([32, 32]);
+      for (let i = 0; i < data.length; i += 4) if (data[i + 3]! > 0) {
+        expect(data[i + 3], f).toBe(255);
+        expect(PAL.has(`#${data.subarray(i, i + 3).toString('hex')}`), f).toBe(true);
+      }
+      seen.add(data.toString('base64'));
+    }
+    expect(seen.size).toBe(PIXEL_RAW.size);
   });
 });
 

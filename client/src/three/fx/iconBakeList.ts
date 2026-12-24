@@ -156,6 +156,9 @@ export const CLOTHES_ICONS: readonly string[] = CLOTHING.filter((c) => c.slot !=
 export const DISH_ICONS: readonly string[] = FOOD_TYPES.map((f) => f.id);
 /** FV4 CROP ICONS: the bag / Book picture of a crop = its harvested 3D model (the farm's ripe model as an item, the ground drop) baked
  *  on the furniture rig. turnip and potato keep their R12 MATERIAL_CHARMS. 32 px, sprites/icons/<id>.png. */
+/** Crops, ores and bars that are strict pixel pictures since 24 Dec (art-src/ui-icons/raw-24dec/build.py): the 3D bake leaves them alone. */
+export const PIXEL_RAW: ReadonlySet<string> = new Set(['turnip', 'potato', 'carrot', 'pumpkin', 'glowcap', 'beet', 'leek', 'onion', 'pepper', 'berry', 'cabbage', 'barley',
+  'copper_ore', 'iron_ore', 'mithril_ore', 'copper_bar', 'iron_bar', 'mithril_bar']);
 export const CROP_ICONS: readonly string[] = ['carrot', 'beet', 'onion', 'leek', 'pepper', 'berry', 'pumpkin', 'sunmelon', 'honey_root', 'brown_cap', 'glowcap',
   'barley', 'cabbage', 'parsnip', 'butter_squash', 'hedge_plum', 'emberroot'];
 /** FV4 SEED SACKS: every crop seed = a burlap sack in the seed's colours with the harvested crop leaning on it (13, crops.json seed ids). */
@@ -383,7 +386,7 @@ export function bakeList(nodeBranch: Readonly<Record<string, string>>): BakeItem
   // HUD ICONS R15: the pickaxe is also the hotbar punch disc, baked at 128 px with the HUD set (fx/hudCharms3d.ts HUD_SIZE)
   for (const [name, shape, ramp] of TOOL_UI) out.push({ out: `ui/icons/${name}.png`, shape, ramp, size: name === 'pickaxe' ? 128 : 64, group: 'tool' });
   for (const [id, shape, ramp] of TOOL_ITEMS) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'tool' });
-  for (const [id, shape, ramp] of ORES) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'ore' });
+  for (const [id, shape, ramp] of ORES) if (!PIXEL_RAW.has(id)) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'ore' });
   for (const [name, [shape, ramp]] of Object.entries(TAB_CHARMS)) out.push({ out: `ui/tabs/${name}.png`, shape, ramp, size: 64, group: 'tab' });
   for (const [b, shape] of Object.entries(BRANCH_EMBLEM)) out.push({ out: `ui/skills/branch_${b}.png`, shape, ramp: BRANCH_RAMPS[b]!, size: 64, group: 'skill' });
   for (const [id, [shape, a]] of Object.entries(NODE_CHARM)) {
@@ -391,12 +394,12 @@ export function bakeList(nodeBranch: Readonly<Record<string, string>>): BakeItem
     out.push({ out: `ui/skills/${id}.png`, shape, ramp: { ...(BRANCH_RAMPS[branch] ?? BRANCH_RAMPS.bridge!), a }, size: 64, group: 'skill' });
   }
   // The drinks are pixel icons since 24 Dec (art-src/ui-icons/drinks-24dec/build.py): DRINK_CHARMS stays the carry model's list, never baked over them.
-  for (const [id, [shape, ramp]] of Object.entries(MATERIAL_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'material' });
+  for (const [id, [shape, ramp]] of Object.entries(MATERIAL_CHARMS)) if (!PIXEL_RAW.has(id)) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'material' });
   for (const [id, [shape, ramp]] of Object.entries(LOOT_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'material' });
   for (const [id, [shape, ramp]] of Object.entries(KEEPSAKE_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'misc' });
   // FISH ICONS R1 (fx/fishCharms3d.ts): the 12 catch fish, one silhouette each, same parts as the 3D catch show
   for (const [id, ramp] of Object.entries(FISH_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape: fishShapeId(id), ramp, size: 32, group: 'fish' });
-  for (const id of CROP_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'crop', crop: id, ramp: NO_RAMP, size: 32, group: 'crop' });
+  for (const id of CROP_ICONS) if (!PIXEL_RAW.has(id)) out.push({ out: `sprites/icons/${id}.png`, shape: 'crop', crop: id, ramp: NO_RAMP, size: 32, group: 'crop' });
   for (const id of SEED_SACKS) out.push({ out: `sprites/icons/${id}.png`, shape: 'seed', seed: id, ramp: NO_RAMP, size: 32, group: 'seed' });
   // Dishes are pixel pictures since 24 Dec (art-src/ui-icons/dishes-24dec/build.py): the bake must not write over them.
   for (const id of CLOTHES_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'obj', obj: `wear:${id}`, ramp: NO_RAMP, size: 32, group: 'clothes' });
