@@ -67,20 +67,6 @@ const heartPts = (s: number): [number, number][] =>
     return [Math.sin(t) ** 3 * s, ((13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16) * s] as [number, number];
   });
 
-/** A crescent moon outline (x, y), horns to the right. */
-function crescentPts(R: number): [number, number][] {
-  const out: [number, number][] = [];
-  for (let i = 0; i <= 10; i++) {
-    const a = Math.PI / 2 + (i / 10) * Math.PI;
-    out.push([Math.cos(a) * R, Math.sin(a) * R]);
-  }
-  for (let i = 10; i >= 0; i--) {
-    const a = Math.PI / 2 + (i / 10) * Math.PI;
-    out.push([R * 0.38 + Math.cos(a) * R * 0.72, Math.sin(a) * R * 0.86]);
-  }
-  return out;
-}
-
 /** An arch band (x, y): outer half circle R, inner half circle r, standing on y = 0. */
 function archPts(R: number, r: number): [number, number][] {
   const out: [number, number][] = [];
@@ -125,7 +111,7 @@ function bone(g: THREE.Object3D, a: [number, number, number], b: [number, number
 }
 
 // ---- 1 MOONVEIL SCREEN (bat, ultra rare): a three-panel folding screen, warm rounded oak with silver studs; the panels are thin
-// navy panes with dusk lead lines and a silver crescent in the
+// navy panes with dusk lead lines and a silver slot in the
 // middle one, a dark trim on each foot rail. ----
 function moonveilScreen(g: THREE.Group): void {
   const skin = matLook('navy', { opacity: 0.62, rough: 0.8 });
@@ -146,15 +132,15 @@ function moonveilScreen(g: THREE.Group): void {
     // The rounded top arch and its silver finial.
     ex(p, archPts(0.29, 0.2), 0.08, frame, 0, 1.89, -0.04, 0);
     dot(p, 0.05, stud, 0, 2.22, 0);
-    // The dark panes keep the silver moon visible.
+    // The dark panes keep the silver slot visible.
     bx(p, 0.42, 1.48, 0.02, skin, 0, 0.32, 0, 0);
     rod(p, [-0.17, 0.5, 0.025], [0.12, 1.55, 0.025], 0.009, 'dusk', 4);
     rod(p, [0.16, 0.62, 0.025], [-0.04, 1.25, 0.025], 0.008, 'dusk', 4);
     rod(p, [0.03, 1.12, 0.025], [0.18, 1.66, 0.025], 0.008, 'dusk', 4);
     // Silver studs at the four corners.
     for (const sx of [-1, 1]) for (const y of [0.32, 1.78]) dot(p, 0.032, stud, sx * 0.25, y, 0.05);
-    // The crescent cut in the middle panel: the light behind shows through it.
-    if (i === 1) ex(p, crescentPts(0.17), 0.012, glow('silver', 1.1), -0.02, 1.36, 0.02, 0.006);
+    // The slot cut in the middle panel: the light behind shows through it.
+    if (i === 1) bx(p, 0.035, 0.62, 0.012, glow('silver', 1.1), 0, 1.06, 0.02, 0);
   });
 }
 
@@ -273,7 +259,7 @@ function ancestorShrine(g: THREE.Group): void {
 }
 
 // ---- 5 GILDED VAULT DOOR (mimic, ultra rare, wall): a round iron vault door in a stone ring: fat rivets, three gold spokes on a hub,
-// the gilded lock in the middle as a big heart-shaped padlock with a keyhole that glints; a thin line of gold light leaks from the seam
+// the gilded lock in the middle as a big round padlock with a keyhole that glints; a thin line of gold light leaks from the seam
 // at the bottom. It never opens (there is nothing behind it: it must not suggest loot). ----
 function gildedVaultDoor(g: THREE.Group): void {
   const cy0 = 0.95;
@@ -299,9 +285,9 @@ function gildedVaultDoor(g: THREE.Group): void {
     dot(sg, 0.065, brass(), 0, 0.52, 0);
   }
   disc(W, 0.15, 0.06, brass(), 0, 0, 0, 14);
-  // The heart padlock: a big gold heart, a steel shackle, a dusk keyhole.
+  // The padlock: a big round gold body, a steel shackle, a dusk keyhole.
   hoop(g, 0.1, 0.03, iron('steel'), 0, cy0 + 0.16, z0 + 0.29, 10, Math.PI);
-  ex(g, heartPts(0.2), 0.06, brass(), 0, cy0 - 0.02, z0 + 0.27, 0.02);
+  disc(g, 0.18, 0.06, brass(), 0, cy0 - 0.02, z0 + 0.3, 16);
   dot(g, 0.035, iron('dusk'), 0, cy0 + 0.02, z0 + 0.36);
   rb(g, 0.03, 0.07, 0.02, iron('dusk'), 0, cy0 - 0.08, z0 + 0.355, 0.008);
   // The glint that crosses the lock every few seconds.
@@ -353,7 +339,7 @@ function greedyGuts(g: THREE.Group): void {
 }
 
 // ---- 7 ROYAL BONE HARP (Bone King, rare): a small standing harp: the pillar, the arched neck and the cross bar are fat butter-gold
-// royal bones; a crimson seal with the king's gold mark binds them; five pale strings; an oak sound box; a studded stone foot. ----
+// royal bones; a crimson cord binds them; five pale strings; an oak sound box; a studded stone foot. ----
 function royalBoneHarp(g: THREE.Group): void {
   const b = matLook('butter', { rough: 0.8 });
   rb(g, 0.62, 0.14, 0.44, 'slate', 0, 0, 0, 0.05);
@@ -371,9 +357,8 @@ function royalBoneHarp(g: THREE.Group): void {
     const top = 1.8 + Math.sqrt(Math.max(0, 0.3 ** 2 - x ** 2)) - 0.05;
     rod(g, [x, 0.4, 0], [x, top, 0], 0.009, 'white', 4);
   }
-  // The crimson seal with the king's gold mark where the pillar meets the neck.
-  disc(g, 0.1, 0.035, 'crimson', -0.3, 1.8, 0.07, 12);
-  dot(g, 0.035, brushed(), -0.3, 1.8, 0.1);
+  // A crimson cord wound round the pillar where it meets the neck.
+  for (const y of [1.74, 1.8]) hoop(g, 0.07, 0.024, 'crimson', -0.3, y, 0, 10).rotation.x = Math.PI / 2;
   dot(g, 0.06, b, 0.3, 1.82, 0);
 }
 

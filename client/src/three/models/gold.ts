@@ -11,20 +11,19 @@ import { sph } from './chunky.ts';
 /** Polished metal: one shared material per palette step. */
 const metal = (c: PaletteName): THREE.Material => matLook(c, { rough: 0.32, metal: 0.55 });
 const GOLD = (): THREE.Material => metal('gold');
-const GOLD_LIGHT = (): THREE.Material => metal('butter');
 const GOLD_DARK = (): THREE.Material => metal('orange');
 
 interface CoinLook {
   face: PaletteName;
   rim: PaletteName;
-  emblem: PaletteName;
+  inlay: PaletteName;
 }
-const BRONZE: CoinLook = { face: 'clay', rim: 'rust', emblem: 'sand' };
-const SILVER: CoinLook = { face: 'silver', rim: 'steel', emblem: 'white' };
-const GOLDEN: CoinLook = { face: 'gold', rim: 'orange', emblem: 'butter' };
+const BRONZE: CoinLook = { face: 'clay', rim: 'rust', inlay: 'sand' };
+const SILVER: CoinLook = { face: 'silver', rim: 'steel', inlay: 'silver' };
+const GOLDEN: CoinLook = { face: 'gold', rim: 'orange', inlay: 'butter' };
 
-/** A coin standing on its edge facing +z (centre at x, y, z): the face disc, a raised rim and an emblem on the front. */
-function uprightCoin(p: THREE.Object3D, r: number, look: CoinLook, emblem: 'dot' | 'star' | 'crown', x: number, y: number, z: number): void {
+/** A coin standing on its edge facing +z (centre at x, y, z): the face disc and a raised rim on both sides. Plain faces (owner: no marks). */
+function uprightCoin(p: THREE.Object3D, r: number, look: CoinLook, x: number, y: number, z: number): void {
   const coin = new THREE.Group();
   coin.position.set(x, y, z);
   const face = cy(coin, r, r, 0.08, metal(look.face), 0, -0.04, 0, 16);
@@ -36,38 +35,27 @@ function uprightCoin(p: THREE.Object3D, r: number, look: CoinLook, emblem: 'dot'
   const back = rim.clone();
   back.position.z = -0.04;
   coin.add(back);
-  const e = metal(look.emblem);
-  if (emblem === 'dot') bx(coin, r * 0.62, r * 0.62, 0.03, e, 0, -r * 0.31, 0.045, 0.012);
-  else if (emblem === 'star') {
-    const a = bx(coin, r * 0.3, r * 1.0, 0.03, e, 0, -r * 0.5, 0.045, 0);
-    const b = bx(coin, r * 0.3, r * 1.0, 0.03, e, 0, -r * 0.5, 0.045, 0);
-    a.rotation.z = Math.PI / 4;
-    b.rotation.z = -Math.PI / 4;
-  } else {
-    bx(coin, r * 0.9, r * 0.28, 0.03, e, 0, -r * 0.38, 0.045, 0);
-    for (const dx of [-0.33, 0, 0.33]) bx(coin, r * 0.24, r * (dx === 0 ? 0.55 : 0.4), 0.03, e, dx * r, -r * 0.1, 0.045, 0);
-  }
   p.add(coin);
 }
 
 /** A coin lying flat (y = its bottom). */
 function flatCoin(p: THREE.Object3D, r: number, look: CoinLook, x: number, y: number, z: number): void {
   cy(p, r, r, 0.045, metal(look.face), x, y, z, 12);
-  cy(p, r * 0.6, r * 0.6, 0.012, metal(look.emblem), x, y + 0.045, z, 10);
+  cy(p, r * 0.6, r * 0.6, 0.012, metal(look.inlay), x, y + 0.045, z, 10);
 }
 
 /** One coin on a little oak display stand. */
-const coinOnStand = (look: CoinLook, emblem: 'dot' | 'star' | 'crown', r: number): Build => (m) => {
+const coinOnStand = (look: CoinLook, r: number): Build => (m) => {
   bx(m, r * 2.1, 0.06, 0.3, 'oak', 0, 0, 0, 0.025);
   bx(m, r * 1.4, 0.03, 0.16, 'crimson', 0, 0.06, 0, 0.01);
-  uprightCoin(m, r, look, emblem, 0, 0.075 + r, 0);
+  uprightCoin(m, r, look, 0, 0.075 + r, 0);
   flatCoin(m, r * 0.62, look, r * 1.25, 0, 0.2);
   flatCoin(m, r * 0.62, look, -r * 1.2, 0, 0.22);
 };
 
 /** A tied cloth bag of coins with a few spilled in front. */
 // ICONS R12 (it read as a clay pot): a tan cloth sack, a pinched neck under a FAT crimson cord with a bow tail, a ragged frill, gold
-// coins standing up out of the mouth and a big gold coin stamp on the front. Still under 0.5 high (gold.test.ts).
+// coins standing up out of the mouth. Still under 0.5 high (gold.test.ts).
 const coinBag: Build = (m) => {
   const body = bl(m, 0.18, 'tan', 0, 0.16, 0, 2);
   body.scale.set(1.05, 0.9, 1);
@@ -84,17 +72,12 @@ const coinBag: Build = (m) => {
     c.rotation.set(Math.PI / 2, 0, rz);
     c.position.set(x, 0.42, 0);
   }
-  // A big stamped gold coin on the front.
-  const mark = cy(m, 0.07, 0.07, 0.02, GOLD(), 0, 0, 0, 12);
-  mark.rotation.x = Math.PI / 2;
-  mark.position.set(0, 0.15, 0.185);
-  bx(m, 0.04, 0.04, 0.012, GOLD_DARK(), 0, 0.13, 0.198, 0);
   flatCoin(m, 0.09, GOLDEN, 0.24, 0, 0.14);
   flatCoin(m, 0.085, GOLDEN, 0.08, 0, 0.27);
   flatCoin(m, 0.085, GOLDEN, 0.17, 0.045, 0.2);
 };
 
-/** One gold ingot along z: a bevelled bar (narrower top), a stamp on the top face. y = its bottom. */
+/** One gold ingot along z: a bevelled bar (narrower top), plain (owner: no stamps). y = its bottom. */
 function ingot(p: THREE.Object3D, x: number, y: number, z: number, len = 0.42, wid = 0.2, h = 0.11): void {
   // A 4-sided cylinder turned 45 degrees is a square frustum (half side = radius x 0.707); scaled in the geometry to the bar's size.
   const geo = new THREE.CylinderGeometry(0.58, 0.707, h, 4);
@@ -103,8 +86,6 @@ function ingot(p: THREE.Object3D, x: number, y: number, z: number, len = 0.42, w
   const bar = new THREE.Mesh(geo, GOLD());
   bar.position.set(x, y + h / 2, z);
   p.add(bar);
-  bx(p, wid * 0.5, 0.008, len * 0.4, GOLD_DARK(), x, y + h, z, 0);
-  bx(p, wid * 0.3, 0.01, len * 0.15, GOLD_LIGHT(), x, y + h, z, 0);
 }
 
 /** The ingot alone: one bar on a small felt cloth. */
@@ -155,9 +136,9 @@ const vaultChest: Build = (m, w, d) => {
 };
 
 export const GOLD_MODELS: Record<string, Build> = {
-  coin_bronze: coinOnStand(BRONZE, 'dot', 0.175),
-  coin_silver: coinOnStand(SILVER, 'star', 0.185),
-  coin_gold: coinOnStand(GOLDEN, 'crown', 0.195),
+  coin_bronze: coinOnStand(BRONZE, 0.175),
+  coin_silver: coinOnStand(SILVER, 0.185),
+  coin_gold: coinOnStand(GOLDEN, 0.195),
   coin_bag: coinBag,
   gold_ingot: goldIngot,
   gold_stack: goldStack,

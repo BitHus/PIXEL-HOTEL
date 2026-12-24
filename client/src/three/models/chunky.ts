@@ -289,7 +289,7 @@ function bannerStand(base: THREE.Group): void {
   const g = standTop(base, drop);
   rod(g, [-0.38, 2.16, -0.02], [0.38, 2.16, -0.02], 0.045, 'oak', 8);
   for (const s of [-1, 1]) sph(g, 0.07, brass(), s * 0.4, 2.16, -0.02);
-  // ICONS R12: the cloth 1.25x wider and longer with a gold hem and a big gold crest (shield + crown points), so the flag reads at 32 px.
+  // ICONS R12: the cloth 1.25x wider and longer with a gold hem and two gold stripes, so the flag reads at 32 px.
   rb(g, 0.74, 1.22, 0.07, 'crimson', 0, 0.92, 0.02, 0.03);
   for (const s of [-1, 1]) {
     const t = rb(g, 0.37, 0.28, 0.07, 'crimson', s * 0.185, 0.76, 0.02, 0.03);
@@ -297,10 +297,7 @@ function bannerStand(base: THREE.Group): void {
   }
   rb(g, 0.76, 0.1, 0.085, 'gold', 0, 2.02, 0.025, 0.03);
   rb(g, 0.76, 0.07, 0.085, 'gold', 0, 1.0, 0.025, 0.03);
-  const crest = sph(g, 0.22, 'gold', 0, 1.5, 0.06);
-  crest.scale.set(0.9, 1.05, 0.22);
-  sph(g, 0.12, 'red', 0, 1.5, 0.115).scale.set(1, 1, 0.3);
-  for (const x of [-0.12, 0, 0.12]) cy(g, 0, 0.05, 0.14, 'gold', x, 1.72, 0.06, 4);
+  for (const y of [1.36, 1.6]) rb(g, 0.76, 0.09, 0.085, 'gold', 0, y, 0.025, 0.025);
   sph(g, 0.09, brass(), 0, 2.36, -0.05);
 }
 

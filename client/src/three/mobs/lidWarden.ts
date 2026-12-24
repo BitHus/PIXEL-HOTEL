@@ -37,12 +37,11 @@ export const lidWarden: MobBuilder = (k) => {
     k.loft(a.top, [[-0.08, 0.26, 0.28, i ? 0.03 : -0.03], [0.04, 0.28, 0.3, i ? 0.02 : -0.02], [0.11, 0.16, 0.18]], IRON, { ...iron });
   }
 
-  // ---- THE LID: broad at the shoulders, narrow at the foot; an iron rim, two planks, a pale cross
+  // ---- THE LID: broad at the shoulders, narrow at the foot; an iron rim, two planks, two pale bands
   const lid = k.joint(k.pose, 'lid', -0.05, 0.03, 0.37);
   k.loft(lid, [[0, 0.4, 0.09], [0.7, 0.72, 0.1], [1.0, 0.44, 0.09]], IRON, { ...iron, sides: 4, outline: true });
   for (const s of [-1, 1]) k.loft(lid, [[0.05, 0.155, 0.05], [0.69, 0.305, 0.05, s * 0.075], [0.95, 0.175, 0.05, s * 0.008]], ['walnut', 'rust', 0.6], { mat: 'wood', to: ['rust', 'clay', 0.7], sides: 4, at: [s * 0.085, 0, 0.045] });
-  k.loft(lid, [[0.22, 0.08, 0.05], [0.88, 0.09, 0.05]], BONE_DEEP, { ...bone, to: BONE, sides: 4, at: [0, 0, 0.075] });
-  k.loft(lid, [[0.62, 0.36, 0.05], [0.71, 0.36, 0.05]], BONE_DEEP, { ...bone, to: BONE, sides: 4, at: [0, 0, 0.076] });
+  for (const [y, lw] of [[0.3, 0.46], [0.64, 0.6]] as const) k.loft(lid, [[y, lw, 0.05], [y + 0.07, lw + 0.02, 0.05]], BONE_DEEP, { ...bone, to: BONE, sides: 4, at: [0, 0, 0.076] });
   for (const [x, y] of [[-0.29, 0.7], [0.29, 0.7], [-0.14, 0.06], [0.14, 0.06]] as const) k.gem(lid, 0.05, IRON_LIT, x, y, 0.055, { mat: 'iron' });
   k.box(lid, 0.05, 0.2, 0.05, SHAFT, -0.06, 0.6, -0.075, { r: 0 });
 

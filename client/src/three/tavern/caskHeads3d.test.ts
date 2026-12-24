@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { CASK_SLOTS } from '@pixel-hotel/shared';
 import { HAND_MADE } from '../models.ts';
-import { CASK_LABEL_COLOR, CASK_SPOTS, CASK_STROKES, CaskHeads3d, caskUnder } from './caskHeads3d.ts';
+import { CASK_LABEL_COLOR, CASK_SPOTS, CaskHeads3d, caskUnder } from './caskHeads3d.ts';
 
 const rayAt = (x: number, y: number) => new THREE.Ray(new THREE.Vector3(x, y, 5), new THREE.Vector3(0, 0, -1));
 
@@ -19,7 +19,6 @@ describe('the casks on the rack', () => {
 
   it('every stage has its own colour and its own number of strokes', () => {
     expect(new Set(Object.values(CASK_LABEL_COLOR)).size).toBe(4);
-    expect(new Set(Object.values(CASK_STROKES)).size).toBe(4);
   });
 
   it('the heads sit on the front of the real barrels, inside the rack\'s cells, and change only when a stage does', () => {

@@ -294,7 +294,6 @@ const barrelby: Build = (g) => {
     dot(g, 0.045, 'rose', s * 0.17, 0.38, 0.26).scale.set(1, 0.6, 0.5);
   }
   rb(g, 0.12, 0.04, 0.03, 'walnut', 0, 0.34, 0.28, 0.015); // the grin
-  ex(g, starPts(0.06, 0.028), 0.02, gold, 0, 0.22, 0.27, 0.006); // a gold star badge
   // The wink: an oak eyelid over the right eye, shown for a moment now and then (glint without travel).
   const W = live(g, 0.1, 0.46, 0.292, { glint: [0, 5.3] });
   bx(W, 0.1, 0.022, 0.02, 'walnut', 0, -0.011, 0, 0);

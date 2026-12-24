@@ -1,7 +1,7 @@
 // RG2 KEEPSAKES (artist 9 Dec): the six regulars' keepsakes (shared/data/furniture/regulars.json), each its OWN chunky model in the
 // language of models/chunky*.ts (fat rounded parts, 3 tones per material, light from the top-left, no black surfaces). Each one is a
 // treasured personal thing that tells its owner's story (shared/data/regulars.json story steps), and all six carry the same mark:
-// a small red KEEPSAKE HEART with a gold rim (the friendship hearts of the Book and the name tag), so a keepsake reads as one family.
+// the same small tied red ribbon (keepHeart), so a keepsake reads as one family.
 // They replace the old modelOf + tint stand-ins (HAND_MADE wins over modelOf in models.ts). Footprints and heights follow the data.
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
@@ -13,18 +13,17 @@ import { cyX, disc, dot, ex } from './chunky2.ts';
 const WALL = -0.06; // the wall plane (models/wall.ts W)
 const m = (c: C): THREE.Material => (typeof c === 'string' ? mat(c) : c);
 
-/** A heart outline (x, y), point down, about 2s wide. */
-const heartPts = (s: number): [number, number][] =>
-  Array.from({ length: 16 }, (_, i) => {
-    const t = (i / 16) * Math.PI * 2;
-    return [(Math.sin(t) ** 3 * s), ((13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16) * s] as [number, number];
-  });
 
-/** THE KEEPSAKE MARK: a red heart on a slightly bigger gold heart, facing +z (turn = rotation y). (x, y, z) = its centre. */
+
+/** THE KEEPSAKE MARK: a tied red ribbon with a brass button (was a heart: owner, no symbols), facing +z (turn = rotation y). */
 function keepHeart(g: THREE.Object3D, x: number, y: number, z: number, s = 0.07, turn = 0): THREE.Group {
   const h = new THREE.Group();
-  ex(h, heartPts(s * 1.28), 0.02, brass(), 0, 0, 0, 0.012);
-  ex(h, heartPts(s), 0.025, 'red', 0, s * 0.03, 0.02, 0.012);
+  for (const side of [-1, 1]) {
+    const tail = bx(h, s * 0.55, s * 1.5, 0.02, 'red', side * s * 0.4, -s * 1.3, 0, 0.006);
+    tail.rotation.z = side * 0.35;
+  }
+  disc(h, s * 0.7, 0.03, 'red', 0, 0, 0.01, 10);
+  disc(h, s * 0.34, 0.02, brass(), 0, 0, 0.035, 8);
   h.position.set(x, y, z);
   h.rotation.y = turn;
   g.add(h);
@@ -57,8 +56,7 @@ function flourBarrel(g: THREE.Group): void {
   sph(g, 0.12, 'white', 0.24, 0.98, -0.12).scale.set(1, 0.55, 1);
   // A spill of flour down the front stave.
   rb(g, 0.12, 0.16, 0.04, 'white', -0.12, 0.78, 0.395, 0.02);
-  // THE MILL WHEEL painted on the front: a cream disc, a walnut rim and four spokes, a tan hub.
-  disc(g, 0.17, 0.03, 'cream', 0, 0.46, 0.445, 14);
+  // THE MILL WHEEL hung on the front (a real little wheel, not a painting): a walnut rim and four spokes, a tan hub.
   ring(g, 0.15, 0.02, 'walnut', 0, 0.46, 0.462, 12).rotation.x = 0;
   for (const a of [0, Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4]) {
     const s = bx(g, 0.27, 0.025, 0.012, 'walnut', 0, 0.4475, 0.465, 0);
@@ -67,14 +65,13 @@ function flourBarrel(g: THREE.Group): void {
   }
   dot(g, 0.04, 'tan', 0, 0.46, 0.47);
   // The burlap flour sack lying slumped over the back rim (a fat soft pillow, NOT upright: upright it read as a little person),
-  // its tied neck flopped to the left with a frayed tuft, a walnut stamp of the wheel on its front.
+  // its tied neck flopped to the left with a frayed tuft.
   const sack = rb(g, 0.56, 0.26, 0.34, 'sand', -0.02, 0.9, -0.15, 0.12, 2);
   sack.rotation.set(0.28, 0, 0.08);
   rod(g, [-0.26, 1.02, -0.16], [-0.38, 1.0, -0.12], 0.055, 'tan', 8);
   const tuft = cy(g, 0.03, 0.09, 0.1, 'sand', 0, 0, 0, 8);
   tuft.position.set(-0.43, 0.99, -0.11);
   tuft.rotation.z = Math.PI / 2;
-  ring(g, 0.06, 0.014, 'walnut', 0.02, 1.08, -0.0, 10).rotation.x = -0.3;
   // The scoop, stuck in the flour.
   rod(g, [0.14, 1.0, 0.14], [0.3, 1.5, 0.24], 0.035, 'tan', 6);
   sph(g, 0.1, 'oak', 0.12, 0.98, 0.12).scale.set(1, 0.55, 1);
