@@ -17,8 +17,9 @@ import { BLOCK_H, BLOCK_W, roomMeshKind, toyBox } from './blockLayout.ts';
 import { findModel } from './findModels3d.ts';
 import { toyModel } from './toyModels3d.ts';
 import { blockLook, type BlockLook } from './blockLooks.ts';
-import { slotOfLook } from './blockTextures.ts';
-import { FACE_INNER, FACE_PAD, faceSheet, onFaceSheet, tileAt } from './faceAtlas.ts';
+import { iconFace } from './blockTextures.ts';
+import { FACE_INNER, onFaceSheet } from './faceAtlas.ts';
+import { sidePick } from '../realm/realmMeshCore.ts';
 import { stairGeometry } from './stairGeo.ts';
 import { shapeGeometry, type ShapeKind } from './shapeGeo.ts';
 import { gemShapeCached, gemShapeOf, type GemShapeKind } from './gemShapes.ts';
@@ -72,15 +73,12 @@ const DARK = 0.02;
 const VIVID = 1.2;
 
 /** The block's baked face (blocks/faceAtlas.ts) for the icon: the very picture it wears in the world, smooth with mipmaps. */
-function iconTexture(look: BlockLook, top: boolean, shaded = false): THREE.CanvasTexture {
+function iconTexture(look: BlockLook, top: boolean, shaded = false, face = 4): THREE.CanvasTexture {
   const S = FACE_INNER;
   const c = document.createElement('canvas');
   c.width = c.height = S;
   const g = c.getContext('2d')!;
-  const slot = slotOfLook(look);
-  const at = tileAt(slot, !top);
-  g.drawImage(faceSheet()!, at.x + FACE_PAD, at.y + FACE_PAD, S, S, 0, 0, S, S);
-  const img = g.getImageData(0, 0, S, S);
+  const img = iconFace(g, look, top, (n) => sidePick(n, 0, 0, 0, face));
   const d = img.data;
   const dark = luma(hex(top ? look.top : look.base)) < DARK && look.gem === null;
   for (let i = 0; i < d.length; i += 4) {
@@ -148,7 +146,8 @@ function blockMesh(id: string, shape: string | undefined): THREE.Group {
   const look = blockLook(id);
   const side = iconTexture(look, false);
   const top = iconTexture(look, true);
-  const shadeSide = iconTexture(look, false, true);
+  const shadeSide = iconTexture(look, false, true, 0); // the other side wears its own face (faceVariants.ts)
+  const gemSide = iconTexture(look, false, false, 0);
   const glass = look.opacity < 1;
   // glow blocks light themselves: the shade faces stay brighter
   const lift = look.glow > 0 ? Math.min(0.25, look.glow * 0.18) : 0;
@@ -156,8 +155,8 @@ function blockMesh(id: string, shape: string | undefined): THREE.Group {
   const mats = TINT.map((t, i) => {
     // a gem shape is shaded per vertex (gemIconGeo); the glow lift stays per material
     const right = i < 2 && !glass;
-    const k = gem ? Math.min(1.08, 1 + lift * 0.4) : right ? 1 : Math.min(1.08, t + lift * (1 - t) * 2);
-    return new THREE.MeshBasicMaterial({ map: i === 2 ? top : right && !gem ? shadeSide : side, color: new THREE.Color(k, k, k), vertexColors: gem !== null, transparent: glass, opacity: glass ? Math.max(look.mortar === 'ink' ? 0.92 : 0.64, look.opacity) : 1, depthWrite: !glass });
+    const k = gem ? Math.min(1.08, 1 + lift * 0.4) : right ? 1 : Math.min(1.08, t + lift * (1 - t) * 2) * (glass && look.gem && i < 2 ? 0.8 : 1); // a see-through jewel keeps a real shade side
+    return new THREE.MeshBasicMaterial({ map: i === 2 ? top : right ? (gem ? gemSide : shadeSide) : side, color: new THREE.Color(k, k, k), vertexColors: gem !== null, transparent: glass, opacity: glass ? Math.max(look.mortar === 'ink' ? 0.92 : 0.64, look.opacity) : 1, depthWrite: !glass });
   });
   const geo = gem ? gemIconGeo(gem) : geoOf(roomMeshKind(id, shape));
   const g = new THREE.Group();
