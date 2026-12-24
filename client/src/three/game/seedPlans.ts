@@ -1,6 +1,6 @@
 import { recipeViewer } from '../../api/recipeViewer.ts';
 import {
-  DRINK_TYPES, FIXED_FOOD_TYPES, SEED_YIELD, STOVE_BATCH_MAX, batchInputs, getMaterialType,
+  DRINK_TYPES, FIXED_FOOD_TYPES, SEED_YIELD, STATION_RECIPES, STOVE_BATCH_MAX, batchInputs, workInputs, getMaterialType,
   type CropType, type MaterialId, knowsRecipe } from '@pixel-hotel/shared';
 
 type Stock = Partial<Record<MaterialId, number>>;
@@ -26,5 +26,10 @@ export function seedPlans(crop: CropType, bag: Stock) {
     .map(f => plan(f.name, STOVE_BATCH_MAX + ' dishes', batchInputs(f, STOVE_BATCH_MAX)));
   const brews = DRINK_TYPES.filter(d => !d.event && knowsRecipe(recipeViewer(), d.id) && d.inputs[crop.id])
     .map(d => plan(d.name, d.mugs + ' mugs', d.inputs));
+  // THE KITCHEN CHAIN: a crop that goes straight into no dish (wheat) shows what the mill makes of it.
+  if (!meals.length && !brews.length) for (const r of STATION_RECIPES.filter(r => r.inputs[crop.id])) {
+    const { name } = getMaterialType(r.makes);
+    meals.push(plan(name, `${STOVE_BATCH_MAX} ${name.toLowerCase()}`, workInputs(r, STOVE_BATCH_MAX)));
+  }
   return [meals, brews].flatMap(list => list.sort((a, b) => a.missing.length - b.missing.length).slice(0, 1));
 }

@@ -10,6 +10,10 @@ describe('seed barrow recipe planning', () => {
     expect(seedPlans(crop('beet'), {})).toEqual([]);
   });
 
+  it('wheat goes into no dish itself: the plan is flour from the hand mill', () => {
+    expect(seedPlans(crop('wheat'), {})).toMatchObject([{ name: 'Flour', missing: [] }]);
+  });
+
   it('budgets carrot cider from minimum harvest and rounds up', () => {
     const carrot = crop('carrot');
     expect(seedPlans(carrot, {})[1]).toMatchObject({ need: 3, output: '6 mugs', plant: 2, buy: 2, cost: 16, missing: [] });
