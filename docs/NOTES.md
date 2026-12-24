@@ -21990,3 +21990,9 @@ The earth band's floor is dark and cool under warm walls (mineBand.ts), so finds
 - holeShader: ordinary geometry below the ground; a pixel is drawn only where the view ray enters through the opening, at the opening's depth. Right from every side, no stencil, no terrain change. Orthographic camera only (the depth of one cell is read from the projection).
 - The camera looks in at a slant and sees about one cell down: put light and detail in that first cell.
 - Check: node e2e/tools/waydown.mjs <port> <outdir> [1|2].
+
+## Market stalls: unseen triangles are dropped (24 Dec 2026)
+- square/stallBake.ts bakes an open stall and drops the triangles no camera can see; the list is client/src/three/square/stallHidden.json. After ANY change to stallModels3d.ts / stallKit3d.ts: start Vite and run `node e2e/tools/stall-alone.mjs <port> --hidden` (stallTris.test.ts fails until then; the game itself then just keeps every triangle).
+- `node e2e/tools/stall-alone.mjs <port> <outDir> <tag> --ref=<folder with kraam-<id>.png>` puts every stall beside its drawing.
+- Rounded timber without triangles: block / stick / beam lean their normals out to the corners (stallKit3d.ts soften). chunk() is the bevelled block for feet, joints and cap stones.
+- The forge fire (FIRE), the anvil (ANVIL) and the smith's chimney live in square/stallMarks.ts; fire flickers inside the one glow mesh.

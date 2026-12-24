@@ -1,6 +1,6 @@
 // THE STALLS' OWN KIT (24 Dec, owner's stall sheets Desktop/Bladen/kraam-*.png): one calm timber, true cream cloth, one way of joining, so
 // eleven very different stalls still look like one market. Shapes come from the sheets, the orange cast of the sheets does not: wood is a
-// quiet mid brown, cloth is off-white, iron is grey, and only a lantern or a fire glows. The camera always looks down at 30 degrees, so
+// warm honey brown, cloth is off-white, iron is grey, and only a lantern or a fire glows. The camera always looks down at 30 degrees, so
 // undersides are left out. Stall frame: x 0..3 along the counter, z 0 = the back edge, y up. Baked into one mesh a stall. No rules here.
 import * as THREE from 'three';
 import { painted, type Pattern } from '../nature/paint3d.ts';
@@ -26,9 +26,9 @@ export function shade(color: string, glow = 0): THREE.Material {
   return m;
 }
 
-export const WOOD = shade('#9a7a5e');
-export const WOOD_D = shade('#7a5f4e');
-export const WOOD_L = shade('#b89c7c');
+export const WOOD = shade('#a67a4e');
+export const WOOD_D = shade('#815a3d');
+export const WOOD_L = shade('#be9367');
 export const CLOTH = shade('#f4f0e6');
 export const CLOTH_D = shade('#ddd5c6');
 export const BURLAP = shade('#cdb993');
@@ -36,6 +36,8 @@ export const IRON = shade('#555d72');
 export const STONE = shade('#9ba3b1');
 export const STONE_L = shade('#c2c8d1');
 export const STONE_D = shade('#7b8496');
+/** The mason's piers: a paler, warmer stone than the blocks he sells. */
+const PIER = [shade('#b3aaa0'), shade('#a69d95'), shade('#beb5aa')] as const;
 export const BRASS = shade('#c79a45');
 export const LEAF = shade('#69a84a');
 export const LEAF_D = shade('#3f7a41');
@@ -46,10 +48,51 @@ export const PAPER = shade('#c6a67e');
 export const GLASS = shade('#ffe6b8', 0.6);
 export const DARK = shade('#3b2f35');
 
+/** ROUNDED TIMBER FOR NOTHING: a box whose normals lean out to its corners takes the light like a thing with worn, round edges; no triangle more.
+ * Only across a side shorter than half a cell: a long board stays flat along its length. */
+function soften(m: THREE.Mesh, size: V3, k = 0.42): THREE.Mesh {
+  const p = m.geometry.getAttribute('position');
+  const n = m.geometry.getAttribute('normal');
+  const v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(n, i);
+    for (let a = 0; a < 3; a++) if (size[a]! < 0.5 && Math.abs(v.getComponent(a)) < 0.01) v.setComponent(a, Math.sign(p.getComponent(i, a)) * k);
+    v.normalize();
+    n.setXYZ(i, v.x, v.y, v.z);
+  }
+  return m;
+}
 /** A box without its underside; y = its bottom. */
-export const block = (t: T, w: number, h: number, d: number, c: Tone, x: number, y: number, z: number): THREE.Mesh => boxFaces(t, w, h, d, c, x, y, z, [0, 1, 2, 4, 5]);
+export const block = (t: T, w: number, h: number, d: number, c: Tone, x: number, y: number, z: number): THREE.Mesh => soften(boxFaces(t, w, h, d, c, x, y, z, [0, 1, 2, 4, 5]), [w, h, d]);
 /** An upright: its four sides only. */
-export const stick = (t: T, w: number, h: number, d: number, c: Tone, x: number, y: number, z: number): THREE.Mesh => boxFaces(t, w, h, d, c, x, y, z, [0, 1, 4, 5]);
+export const stick = (t: T, w: number, h: number, d: number, c: Tone, x: number, y: number, z: number): THREE.Mesh => soften(boxFaces(t, w, h, d, c, x, y, z, [0, 1, 4, 5]), [w, h, d]);
+/** A chunky block with a bevelled top edge (18 triangles): the feet and joints of the posts, a cap stone; y = its bottom. `foot` = how much wider it stands. */
+export function chunk(t: T, w: number, h: number, d: number, c: Tone, x: number, y: number, z: number, bevel = 0.05, foot = 0): THREE.Mesh {
+  const ring4 = (hw: number, hd: number, yy: number): V3[] => [[-hw, yy, hd], [hw, yy, hd], [hw, yy, -hd], [-hw, yy, -hd]];
+  const rows = [ring4(w / 2 + foot, d / 2 + foot, 0), ring4(w / 2, d / 2, h - bevel), ring4(w / 2 - bevel, d / 2 - bevel, h)];
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const quad = (q: readonly V3[], lift: readonly number[]): void => {
+    for (const i of [0, 1, 2, 0, 2, 3]) {
+      const v = q[i]!;
+      const n = new THREE.Vector3(v[0] / w, 0, v[2] / d);
+      const flat = new THREE.Vector3(...q[1]!).sub(new THREE.Vector3(...q[0]!)).cross(new THREE.Vector3(...q[3]!).sub(new THREE.Vector3(...q[0]!))).normalize();
+      n.multiplyScalar(0.7).add(flat).setY(flat.y + lift[i]!).normalize();
+      pos.push(...v);
+      nor.push(n.x, n.y, n.z);
+    }
+  };
+  for (let r = 0; r < 2; r++) for (let k = 0; k < 4; k++) quad([rows[r]![k]!, rows[r]![(k + 1) % 4]!, rows[r + 1]![(k + 1) % 4]!, rows[r + 1]![k]!], r ? [0, 0, 0.4, 0.4] : [0, 0, 0.25, 0.25]);
+  quad(rows[2]!, [0, 0, 0, 0]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  const m = new THREE.Mesh(g, typeof c === 'string' ? shade(c) : c);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  t.add(m);
+  return m;
+}
 /** A round thing standing up, with a lid and no underside; y = its bottom. */
 export function round(t: T, rTop: number, rBottom: number, h: number, c: Tone, x: number, y: number, z: number, sides = 8): THREE.Group {
   const g = new THREE.Group();
@@ -105,7 +148,7 @@ export function hoop(t: T, r: number, c: Tone, x: number, y: number, z: number, 
 export function beam(t: T, a: V3, b: V3, thick: number, c: Tone, wide = thick): THREE.Mesh {
   const va = new THREE.Vector3(...a);
   const vb = new THREE.Vector3(...b);
-  const m = boxFaces(t, wide, va.distanceTo(vb), thick, c, 0, 0, 0, [0, 1, 4, 5]);
+  const m = soften(boxFaces(t, wide, va.distanceTo(vb), thick, c, 0, 0, 0, [0, 1, 4, 5]), [wide, 9, thick]);
   m.position.copy(va).add(vb).multiplyScalar(0.5);
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), vb.clone().sub(va).normalize());
   return m;
@@ -192,14 +235,16 @@ export function frame(t: T, o: FrameOpts = {}): void {
   for (const x of [x0, x1])
     for (const [z, h] of [[z0, hb], [z1, hf]] as const) {
       if (o.stone) {
-        // Three cut stones, each a little smaller and turned a hair.
+        // Pale cut stones on a broad foot, each a little smaller and turned a hair.
+        chunk(t, 0.4, 0.42, 0.38, PIER[1], x, 0, z, 0.05, 0.02);
         const n = 3;
-        for (let k = 0; k < n; k++) block(t, 0.4 - k * 0.045, h / n - 0.012, 0.36 - k * 0.035, [STONE, STONE_L, STONE_D][(k + (x > 1 ? 1 : 0) + (z > 1 ? 1 : 0)) % 3]!, x, (h / n) * k, z).rotation.y = ((k + (x > 1 ? 1 : 0)) % 2 ? 1 : -1) * 0.05;
+        const each = (h - 0.42) / n;
+        for (let k = 0; k < n; k++) chunk(t, 0.33 + (k === 2 ? 0.05 : 0), each, 0.31 + (k === 2 ? 0.05 : 0), PIER[(k + (x > 1 ? 1 : 0) + (z > 1 ? 1 : 0)) % 3]!, x, 0.42 + each * k, z, 0.035).rotation.y = ((k + (x > 1 ? 1 : 0)) % 2 ? 1 : -1) * 0.05;
         continue;
       }
-      block(t, 0.3, 0.2, 0.3, WOOD_D, x, 0, z);
-      stick(t, 0.18, h - 0.2, 0.18, WOOD, x, 0.2, z);
-      block(t, 0.25, 0.15, 0.25, WOOD_L, x, 0.76, z);
+      chunk(t, 0.34, 0.24, 0.34, WOOD_L, x, 0, z, 0.05, 0.025);
+      stick(t, 0.21, h - 0.2, 0.21, WOOD, x, 0.2, z);
+      chunk(t, 0.29, 0.2, 0.29, WOOD_L, x, 0.72, z, 0.04);
     }
   // Low sides and the bench: planks, open above.
   for (const x of [x0, x1]) painted(boxFaces(t, 0.09, 0.52, z1 - z0 - 0.12, WOOD, x, 0.1, (z0 + z1) / 2, [0, 1, 2]), 'planks');
@@ -218,8 +263,8 @@ export function frame(t: T, o: FrameOpts = {}): void {
   // Beams and braces.
   const wood = WOOD_D;
   for (const [z, h] of [[z0, hb], [z1, hf]] as const) {
-    boxFaces(t, x1 - x0 + 0.34, 0.15, 0.15, wood, 1.5, h - 0.15, z, [0, 1, 2, 4, 5]);
-    if (o.braces !== false && !o.stone) for (const s of [-1, 1]) beam(t, [1.5 + s * 1.33, h - 0.55, z], [1.5 + s * 0.98, h - 0.12, z], 0.1, wood);
+    block(t, x1 - x0 + 0.34, 0.17, 0.17, wood, 1.5, h - 0.16, z);
+    if (o.braces !== false && !o.stone) for (const s of [-1, 1]) beam(t, [1.5 + s * 1.31, h - 0.6, z], [1.5 + s * 0.92, h - 0.1, z], 0.13, WOOD);
   }
   for (const x of [x0, x1]) beam(t, [x, hb - 0.08, z0], [x, hf - 0.08, z1], 0.15, wood);
 }
@@ -229,7 +274,7 @@ export function lantern(t: T, x: number, y: number, z: number, s = 1, cap: Tone 
   stick(t, 0.03, rod, 0.03, IRON, x, y - rod, z);
   round(t, 0.03, 0.13 * s, 0.1 * s, cap, x, y - rod - 0.1 * s, z, 6);
   tube(t, 0.095 * s, 0.08 * s, 0.2 * s, GLASS, x, y - rod - 0.3 * s, z, 6);
-  round(t, 0.1 * s, 0.1 * s, 0.045 * s, cap, x, y - rod - 0.34 * s, z, 6);
+  tube(t, 0.1 * s, 0.1 * s, 0.045 * s, cap, x, y - rod - 0.34 * s, z, 6);
 }
 
 /** Where the stall's post lantern hangs (stall frame): in front of the right post, past the roof's edge, so it shows from the camera; the

@@ -5,6 +5,7 @@
 //   pump, anvil, bread oven, chopping table   work when you tap them (room/interactive3d.ts).
 // The moving parts are live groups of the models. They are drawn here TOGETHER in one batch: one draw call for all stations, whatever moves.
 // Look only: it reads the state of the machines and never changes it. Reduced motion: the states are shown, nothing swings.
+import { ANVIL } from '../square/stallMarks.ts';
 import * as THREE from 'three';
 import { getStall, type MachineState } from '@pixel-hotel/shared';
 import type { Particles3d, Preset } from '../core/particles3d.ts';
@@ -28,7 +29,7 @@ interface Station { uid: number; type: string; model: THREE.Group; parts: Live[]
 export function townSparks(pool: Pick<Particles3d, 'one'>, delays: readonly number[]): void {
   const at = getStall('square_anvil')?.cell;
   if (!at || reducedMotion()) return;
-  for (const d of delays) setTimeout(() => { for (let i = 0; i < 8; i++) pool.one(SPARK, at.c + 0.56, 0.88, at.r + 1.44); }, d * 1000);
+  for (const d of delays) setTimeout(() => { for (let i = 0; i < 8; i++) pool.one(SPARK, at.c + ANVIL.x, ANVIL.top + 0.04, at.r + ANVIL.z); }, d * 1000);
 }
 
 export interface StationWorkHooks {

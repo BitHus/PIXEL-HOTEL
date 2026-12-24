@@ -1,0 +1,17 @@
+// Where the smithy's living things are, in the stall's own frame (stallModels3d.ts builds on these numbers): the sparks, the fire, the smoke. No rules here.
+import { getStall } from '@pixel-hotel/shared';
+
+/** The smith's anvil in the stall's frame (its top is at 0.79; room/stationWork3d.ts townSparks strikes it). */
+export const ANVIL = { x: 2.36, z: 1.82, top: 0.79 } as const;
+/** The foot of the forge fire in the stall's frame: the middle of its mouth. */
+export const FIRE = { x: 2.38, y: 0.83, z: 1.4 } as const;
+/** The top of the smith's chimney in the town: it smokes with the houses (townSmoke3d.ts). */
+export function smithChimney(): { x: number; y: number; z: number; s: number }[] {
+  const at = getStall('square_anvil')?.cell;
+  return at ? [{ x: at.c + 2.38, y: 3.55, z: at.r + 0.9, s: 1.25 }] : [];
+}
+
+/** The forge's flames: how high a corner that stands `up` over the coals reaches now (its tips dance, its foot stays). Pure. */
+export const flicker = (up: number, x: number, t: number): number => up * (1 + 0.16 * Math.sin(t * 9 + x * 31) + 0.1 * Math.sin(t * 14.3 + x * 53));
+/** Is this corner (stall frame) a flame of the forge? */
+export const inFire = (x: number, y: number, z: number): boolean => Math.abs(x - FIRE.x) < 0.26 && Math.abs(z - FIRE.z) < 0.06 && y > FIRE.y + 0.02 && y < FIRE.y + 0.4;

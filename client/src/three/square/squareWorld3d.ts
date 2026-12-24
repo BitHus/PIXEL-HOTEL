@@ -43,6 +43,7 @@ const TIGHT_CULL = /^town-(q\d|block-|back-|scape-|ring-)/;
 import { buildTownBackdrop, townLandGeometry } from './townBackdrop3d.ts';
 import { buildOuterRing, ringOn } from './outerRing3d.ts';
 import { buildTownWall } from './townWall3d.ts';
+import { smithChimney } from './stallMarks.ts';
 import { createTownSmoke } from './townSmoke3d.ts';
 import { createTownWater } from './townWater3d.ts';
 import { townDarkNow } from './townNight3d.ts';
@@ -508,7 +509,7 @@ export function buildSquareWorld(room: Room): World {
   }
 
   // TM2: chimney smoke, ONE instanced mesh for the whole town (townSmoke3d.ts: still under reduced motion, hidden on Low quality).
-  const smoke = createTownSmoke(townChimneys());
+  const smoke = createTownSmoke([...townChimneys(), ...smithChimney()]);
   group.add(smoke.mesh);
 
   // The hotel's sign over the door: one small texture, one plane.

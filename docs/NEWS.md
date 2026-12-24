@@ -1,3 +1,4 @@
+24 Dec 2026 (night): the smithy on the square is rebuilt: a stone forge with a moving fire, a tool rack, the anvil on its stump and smoke from the chimney; all stalls have warmer, rounder timber.
 24 Dec 2026: barley looks like a sheaf, honey root and emberroot grow as on their pictures, tools and clothes in the bag are sharp pixel pictures without emblems, a softer garden door and tavern light.
 24 Dec 2026 (evening): bake your own bread (hand mill, prep table, bread oven), with Sûkerbôle and kroket; park and woods are one, with softer trees; new market stalls; drawn close-ups for tapping, fishing, cooking, brewing and the forge; sharp pixel pictures for dishes, crops and ores; new crypt monsters; warmer kitchen floor; dropped things stay on your land.
 24 Dec 2026: the tavern has a new floor, walls, windows, doors, hearth and bar; workstations show when they rest, work or are ready.

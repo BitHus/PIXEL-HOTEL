@@ -7,12 +7,12 @@
 // roof's back edge: from any side at least one of them shows.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BUILD_CELL, STALLS, STALL_D, STALL_W, TOWN, tavernFrontWords, type PaletteName, type Point, type StallDef, type StallId, type SquareView } from '@pixel-hotel/shared';
+import { BUILD_CELL, getStall, STALLS, STALL_D, STALL_W, TOWN, tavernFrontWords, type PaletteName, type Point, type StallDef, type StallId, type SquareView } from '@pixel-hotel/shared';
 import { TOWN_TOOLS } from '../people/held3d.ts';
 import { Character } from '../character.ts';
 import { natureMaterial } from '../nature/paint3d.ts';
 import { YAW } from '../core/facing.ts';
-import { box, cyl, hex, U } from '../kit.ts';
+import { box, cyl, hex, reducedMotion, U } from '../kit.ts';
 import { sellerLook } from './townDress3d.ts';
 import { bake, bakeHide, bakedGlow, bakedSolid, freeTemplate } from './squareBake.ts';
 import { cullDolls } from './squareQuadrants.ts';
@@ -22,7 +22,9 @@ import { followTownBlock } from './townFade3d.ts';
 import { festivalSignPose } from './squareFestival3d.ts';
 import { AWNING_BACK, AWNING_EDGE, AWNING_FRONT } from './stallAwning3d.ts';
 import { booth, COUNTER_H, PLAIN_BOOTH, SELLER_STEP, SELLER_Z, SMALL_SIGN } from './stallBooths3d.ts';
-import { buildStall, stallRoof } from './stallModels3d.ts';
+import { bakeStall } from './stallBake.ts';
+import { FIRE, flicker, inFire } from './stallMarks.ts';
+import { stallRoof } from './stallModels3d.ts';
 import { roofLook, type RoofLook } from './stallRoofs3d.ts';
 import { STALL_SIGN } from './stallKit3d.ts';
 import { plate, tavernBoardPose } from './townHouses3d.ts';
@@ -182,6 +184,7 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
   const isOpen = (s: StallDef): boolean => view.stalls.find((v) => v.id === s.id)?.open ?? false;
   const snowy = view.festival?.snow ?? false;
   const glows: THREE.BufferGeometry[] = [];
+  let fire: ((t: number) => void) | null = null;
   const sellers = new Map<StallId, Character>();
   const culled: THREE.Object3D[] = [];
   const greetAt = new Map<StallId, number>();
@@ -210,14 +213,9 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
 
   // Open stalls: one baked mesh each, the seller behind the counter.
   for (const s of STALLS.filter(isOpen)) {
-    const tpl = new THREE.Group();
-    buildStall(tpl, s.id); // 24 DEC: a whole model per stall, from the owner's stall sheets (stallModels3d.ts)
-    bakeHide(tpl, 'down'); // 24 DEC: no underside of a stall is ever seen (bakedSolid casts its shadow from the tops)
-    if (snowy) roofSnow(tpl, stallRoof(s.id, true));
-    const b = bake(tpl);
+    const b = bakeStall(s.id, snowy); // 24 DEC: a whole model per stall, from the owner's stall sheets (stallModels3d.ts), unseen faces dropped
     // BOX NPCS 9 DEC: one bake, every good always (the old far bake made goods pop in and out as you walked; the camera is orthographic,
     // so a stall far from you is no smaller on screen).
-    freeTemplate(tpl);
     const p = at(s);
     if (b.solid) {
       // The stall's holder: the tight box cull (squareCull.ts) shows or hides it.
@@ -273,6 +271,7 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
   if (glows.length > 0) {
     const merged = new THREE.Mesh(glows.length === 1 ? glows[0]! : mergeAll(glows), bakedGlow);
     group.add(merged);
+    fire = forgeFire(merged.geometry);
     owned.push(merged.geometry);
   }
 
@@ -392,6 +391,7 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
     update(dt, t) {
       for (const c of sellers.values()) c.update(dt, t);
       evSeller?.update(dt, t);
+      if (!reducedMotion()) fire?.(t);
       shadows.sync();
     },
     dispose() {
@@ -403,6 +403,24 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
       shadows.dispose();
       for (const o of owned) o.dispose();
     },
+  };
+}
+
+/** The smith's fire moves: the tips of its flames in the one glow mesh dance (a few dozen corners, no draw call more). */
+function forgeFire(g: THREE.BufferGeometry): ((t: number) => void) | null {
+  const at = getStall('square_anvil')?.cell;
+  if (!at) return null;
+  const p = g.getAttribute('position') as THREE.BufferAttribute;
+  const tips: { i: number; x: number; up: number }[] = [];
+  for (let i = 0; i < p.count; i++) if (inFire(p.getX(i) - at.c, p.getY(i), p.getZ(i) - at.r)) tips.push({ i, x: p.getX(i) - at.c, up: p.getY(i) - FIRE.y });
+  if (tips.length === 0) return null;
+  p.setUsage(THREE.DynamicDrawUsage);
+  const [a, b] = [tips[0]!.i, tips[tips.length - 1]!.i];
+  return (t) => {
+    for (const c of tips) p.setY(c.i, FIRE.y + flicker(c.up, c.x, t));
+    p.clearUpdateRanges();
+    p.addUpdateRange(a * 3, (b - a + 1) * 3);
+    p.needsUpdate = true;
   };
 }
 
