@@ -3,8 +3,8 @@
 // player taps one (pickBench) and the place (game/lakePlay3d.ts) walks there and sits. What the folk do next and where the ducks swim is
 // pure (parkLife.ts); they walk the lakeside's own walk grid (shared buildWalkGrid + findPath). Look only: no save, no rules, no network.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildWalkGrid, doorX, findPath, guestLook, parkIdleLine, readingMs, type PaletteName, type Point, type Room } from '@pixel-hotel/shared';
+import { buildWalkGrid, doorX, findPath, guestLook, parkIdleLine, readingMs, type Point, type Room } from '@pixel-hotel/shared';
+import { AnimalHerd } from '../animals/animalHerd.ts';
 import { Character } from '../character.ts';
 import { hex, U } from '../kit.ts';
 import { cullDolls } from '../square/squareQuadrants.ts';
@@ -81,29 +81,6 @@ interface Folk {
 const px = (p: ParkSpot): Point => ({ x: p.x * U, y: p.z * U });
 const yawTo = (from: Point, to: Point): number => Math.atan2(to.x - from.x, to.y - from.y);
 
-/** One duck, merged and vertex coloured: a round body, a tail tip, the head and a beak. Adults: a cream body, a green head. */
-function duckGeometry(body: PaletteName, head: PaletteName): THREE.BufferGeometry {
-  const parts: [THREE.BufferGeometry, PaletteName][] = [];
-  parts.push([new THREE.SphereGeometry(1, 8, 6).scale(0.16, 0.1, 0.24).translate(0, 0.06, 0), body]);
-  parts.push([new THREE.ConeGeometry(0.07, 0.14, 5).rotateX(-Math.PI / 2 - 0.5).translate(0, 0.12, -0.24), body]);
-  parts.push([new THREE.SphereGeometry(0.085, 7, 5).translate(0, 0.21, 0.15), head]);
-  parts.push([new THREE.BoxGeometry(0.06, 0.025, 0.09).translate(0, 0.2, 0.25), 'orange']);
-  const c = new THREE.Color();
-  const geos = parts.map(([g, tone]) => {
-    const n = g.index ? g.toNonIndexed() : g;
-    if (n !== g) g.dispose();
-    c.set(hex(tone));
-    const col = new Float32Array(n.attributes.position!.count * 3);
-    for (let i = 0; i < col.length; i += 3) col.set([c.r, c.g, c.b], i);
-    n.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    n.deleteAttribute('uv');
-    return n;
-  });
-  const geo = mergeGeometries(geos, false) ?? new THREE.BufferGeometry();
-  for (const g of geos) g.dispose();
-  return geo;
-}
-
 export interface ParkLifeOpts {
   /** F-C WEIGH-IN TALK: a weigh-in line for a seed (shared weighInTalk.ts), or null: every other pier line that is said uses it. */
   weighInLine?: (seed: number) => string | null;
@@ -132,25 +109,9 @@ export function createParkLife(room: Room, day: number, opts: ParkLifeOpts = {})
   });
   group.add(hits);
 
-  // ---------- Ducks: adults and ducklings, one instanced mesh each ----------
-  const adultGeo = duckGeometry('cream', 'forest');
-  const chickGeo = duckGeometry('butter', 'butter');
-  const duckMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
-  owned.push(adultGeo, chickGeo, duckMat);
-  const adults = DUCKS.map((d, i) => ({ d, i })).filter((o) => o.d.size >= 0.9);
-  const chicks = DUCKS.map((d, i) => ({ d, i })).filter((o) => o.d.size < 0.9);
-  const adultMesh = new THREE.InstancedMesh(adultGeo, duckMat, adults.length);
-  const chickMesh = new THREE.InstancedMesh(chickGeo, duckMat, chicks.length);
-  for (const m of [adultMesh, chickMesh]) {
-    m.name = 'park-ducks';
-    m.frustumCulled = false;
-    group.add(m);
-  }
-  const mx = new THREE.Matrix4();
-  const q = new THREE.Quaternion();
-  const up = new THREE.Vector3(0, 1, 0);
-  const sc = new THREE.Vector3();
-  const at = new THREE.Vector3();
+  // ---------- Ducks and ducklings (one instanced skin each, animals/animalHerd.ts) ----------
+  const herd = new AnimalHerd(group, DUCKS.length, 'park-ducks');
+  owned.push(herd);
   // JOYS D5: each duck swims its loop, or (fed) paddles to you and follows, or paddles back to its loop.
   const swim = DUCKS.map((d) => ({ ...duckAt(d, 0), home: true }));
   let feeding: { me: () => Cell2; left: number; spot: Cell2 | null; look: number } | null = null;
@@ -204,16 +165,15 @@ export function createParkLife(room: Room, day: number, opts: ParkLifeOpts = {})
   };
 
   const placeDucks = (t: number): void => {
-    for (const [mesh, list] of [[adultMesh, adults], [chickMesh, chicks]] as const) {
-      list.forEach(({ d, i }, k) => {
-        const p = swim[i]!;
-        at.set(p.x, DUCK_Y + Math.sin(t * 2.1 + i * 1.7) * 0.012, p.z);
-        q.setFromAxisAngle(up, p.yaw + Math.sin(t * 1.3 + i) * 0.08);
-        sc.setScalar(d.size);
-        mesh.setMatrixAt(k, mx.compose(at, q, sc));
-      });
-      mesh.instanceMatrix.needsUpdate = true;
-    }
+    herd.begin();
+    DUCKS.forEach((d, i) => {
+      const p = swim[i]!;
+      const chick = d.size < 0.9;
+      // They paddle; now and then one dips its bill, and fed ducks peck at the crumbs.
+      const peck = Math.max(0, Math.sin(t * (feeding ? 4 : 0.5) + i * 2.3) - (feeding ? 0.2 : 0.93)) * (feeding ? 0.9 : 8);
+      herd.put(chick ? 'duckling' : 'duck', p.x, DUCK_Y + Math.sin(t * 2.1 + i * 1.7) * 0.012, p.z, p.yaw + Math.sin(t * 1.3 + i) * 0.08, { head: peck, step: Math.sin(t * 6 + i) * 0.5 }, d.size * (chick ? 1.75 : 0.95));
+    });
+    herd.end();
   };
   placeDucks(0);
   const duckPt = new THREE.Vector3();

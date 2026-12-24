@@ -13,7 +13,7 @@ import { box, cyl, mat } from '../kit.ts';
 import { bush } from '../nature/plants3d.ts';
 import { natureLook } from './townNature3d.ts';
 import { fountainStatue } from './fountainStatue3d.ts';
-import { cone, plate, shell, tube } from './townPieces3d.ts';
+import { cone, shell, tube } from './townPieces3d.ts';
 import { FOUNTAIN_WATER } from './townWater3d.ts';
 
 /** The rim: its inner and outer radius and its top (the seat height: a sitting doll's seat, guestPose's chairs are 0.48 to 0.52). */
@@ -132,15 +132,10 @@ export function buildFountain(p: THREE.Object3D, f: CellRect, snow = false): voi
     const cz = z + dz * (f.h / 2 - 0.42);
     bush(p, cx, cz, 0.62, Math.round(dx * 2 + dz + 4), natureLook(snow), true);
   }
-  // Two pigeons on the rim, between the seats (a body, a head; baked with the town).
-  const birds: readonly [number, number][] = [[0.62, 2.4], [3.9, -0.9]];
-  birds.forEach(([a, yaw], i) => {
-    const g = new THREE.Group();
-    const r = ((R.inner + R.outer) / 2) * s;
-    g.position.set(x + Math.sin(a) * r, R.top, z + Math.cos(a) * r);
-    g.rotation.y = yaw;
-    p.add(g);
-    box(g, 0.13, 0.11, 0.2, i % 2 ? 'silver' : 'steel', 0, 0, 0, 0);
-    box(g, 0.09, 0.09, 0.09, i % 2 ? 'steel' : 'slate', 0, 0.1, 0.1, 0);
-  });
+}
+
+/** Two pigeons on the rim, between the seats (drawn with the town's other animals, townCritters3d.ts). */
+export function rimPigeons(f: CellRect): { x: number; y: number; z: number; yaw: number }[] {
+  const r = ((FOUNTAIN_RIM.inner + FOUNTAIN_RIM.outer) / 2) * (Math.min(f.w, f.h) / 6);
+  return ([[0.62, 2.4], [3.9, -0.9]] as const).map(([a, yaw]) => ({ x: f.c + f.w / 2 + Math.sin(a) * r, y: FOUNTAIN_RIM.top, z: f.r + f.h / 2 + Math.cos(a) * r, yaw }));
 }

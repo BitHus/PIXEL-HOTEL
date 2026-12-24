@@ -7,7 +7,7 @@
 // WA3: ONE rare critter of the weather (shared rareCritterNow: mist heron, glow frog, silver hare, snow fox) sits near the avatar
 // (rareCritterSpot) and lets you look RARE_CRITTER_STAY_MS before it leaves; rain sends rabbits and birds in, night the birds (CritterMood).
 import { getCell, R2_MOSS, R2_PATH, R2_SAND, R_AIR, R_GRASS, R_WATER, RARE_CRITTER_STAY_MS, type RareCritterKind, type RealmGrid, topSolid } from '@pixel-hotel/shared';
-import { BOX_TRIS, type BoxPart } from './boxBatch.ts';
+import type { BoxPart } from './boxBatch.ts';
 
 /** The common kinds (LW6). */
 export type CommonCritterKind = 'rabbit' | 'frog' | 'bird' | 'crab';
@@ -52,10 +52,11 @@ export const CRITTER_LAND_MS = 600;
 /** The plan's promise: a critter reacts within this many ms of the avatar entering its radius (the step reacts in the same frame). */
 export const CRITTER_REACT_MS = 300;
 /**
- * LW6's share of the life layer budget: ONE instanced box mesh for the common critters + (WA3 art round 1) ONE soft-baked mesh for the
- * one rare critter while it is out (rareCritterModel.ts). Was { calls: 1, tris: 800 } with the rare one as boxes; raised +400 tris, +1 call.
+ * LW6's share of the life layer budget: the herd (all common critters, the crows and the ducks in ONE call, animals/animalHerd.ts) + ONE
+ * soft-baked mesh for the rare critter while it is out + the road folk's box mesh while somebody is on the road. Animals 24 Dec: calls 2 -> 3
+ * (the boxes and the animals no longer share a mesh; the whole layer stays inside its six), triangles the same 1,200.
  */
-export const CRITTER_BUDGET = { calls: 2, tris: 1200 } as const;
+export const CRITTER_BUDGET = { calls: 3, tris: 1200 } as const;
 /** WA3: the most triangles one rare critter's soft model may have (rareCritterModel.test.ts measures each). */
 export const RARE_SOFT_TRIS_MAX = 520;
 
@@ -66,39 +67,9 @@ export interface CritterPart extends BoxPart {
   glow?: number;
 }
 
-/** The models: blocky little animals of a few boxes each, front = +z, feet at y 0 (blocks). Endesga names only. */
-export const CRITTER_MODELS: Readonly<Record<CritterKind, readonly CritterPart[]>> = {
-  rabbit: [
-    { x: 0, y: 0.1, z: 0, sx: 0.2, sy: 0.18, sz: 0.28, pal: 'tan' },
-    { x: 0, y: 0.23, z: 0.15, sx: 0.15, sy: 0.14, sz: 0.14, pal: 'tan', role: 'head' },
-    { x: -0.04, y: 0.36, z: 0.13, sx: 0.04, sy: 0.15, sz: 0.05, pal: 'sand', role: 'head', rz: 0.15 },
-    { x: 0.04, y: 0.36, z: 0.13, sx: 0.04, sy: 0.15, sz: 0.05, pal: 'sand', role: 'head', rz: -0.15 },
-    { x: 0, y: 0.15, z: -0.16, sx: 0.08, sy: 0.08, sz: 0.06, pal: 'white' },
-  ],
-  frog: [
-    { x: 0, y: 0.06, z: 0, sx: 0.18, sy: 0.1, sz: 0.2, pal: 'green' },
-    { x: -0.05, y: 0.13, z: 0.06, sx: 0.05, sy: 0.05, sz: 0.05, pal: 'lime', role: 'head' },
-    { x: 0.05, y: 0.13, z: 0.06, sx: 0.05, sy: 0.05, sz: 0.05, pal: 'lime', role: 'head' },
-    { x: -0.11, y: 0.03, z: -0.05, sx: 0.06, sy: 0.05, sz: 0.13, pal: 'forest' },
-    { x: 0.11, y: 0.03, z: -0.05, sx: 0.06, sy: 0.05, sz: 0.13, pal: 'forest' },
-  ],
-  bird: [
-    { x: 0, y: 0.09, z: 0, sx: 0.12, sy: 0.11, sz: 0.18, pal: 'clay' },
-    { x: 0, y: 0.08, z: 0.07, sx: 0.1, sy: 0.08, sz: 0.06, pal: 'orange' },
-    { x: 0, y: 0.17, z: 0.08, sx: 0.1, sy: 0.09, sz: 0.09, pal: 'clay', role: 'head' },
-    { x: 0, y: 0.17, z: 0.14, sx: 0.03, sy: 0.03, sz: 0.05, pal: 'gold', role: 'head' },
-    { x: 0, y: 0.12, z: -0.12, sx: 0.06, sy: 0.03, sz: 0.1, pal: 'walnut', rx: -0.3 },
-    { x: -0.075, y: 0.11, z: -0.01, sx: 0.03, sy: 0.07, sz: 0.13, pal: 'walnut', role: 'wingL' },
-    { x: 0.075, y: 0.11, z: -0.01, sx: 0.03, sy: 0.07, sz: 0.13, pal: 'walnut', role: 'wingR' },
-  ],
-  crab: [
-    { x: 0, y: 0.06, z: 0, sx: 0.22, sy: 0.08, sz: 0.16, pal: 'red' },
-    { x: -0.15, y: 0.07, z: 0.08, sx: 0.07, sy: 0.06, sz: 0.07, pal: 'crimson', role: 'claw' },
-    { x: 0.15, y: 0.07, z: 0.08, sx: 0.07, sy: 0.06, sz: 0.07, pal: 'crimson', role: 'claw' },
-    { x: -0.04, y: 0.12, z: 0.06, sx: 0.03, sy: 0.05, sz: 0.03, pal: 'ink' },
-    { x: 0.04, y: 0.12, z: 0.06, sx: 0.03, sy: 0.05, sz: 0.03, pal: 'ink' },
-  ],
-  // WA3 rare critters: the OLD placeholder boxes (kept as data; since art round 1 the game draws the soft models of rareCritterModel.ts).
+/** WA3 rare critters: the OLD placeholder boxes (kept as data for the gallery's before / after; the game draws rareCritterModel.ts). The
+ *  common critters are rounded skins now (animals/animals3d.ts). */
+export const CRITTER_MODELS: Readonly<Record<RareCritterKind, readonly CritterPart[]>> = {
   mist_heron: [
     { x: 0, y: 0.32, z: 0, sx: 0.14, sy: 0.14, sz: 0.24, pal: 'silver' },
     { x: -0.03, y: 0.12, z: 0, sx: 0.03, sy: 0.24, sz: 0.03, pal: 'slate' },
@@ -132,10 +103,10 @@ export const CRITTER_MODELS: Readonly<Record<CritterKind, readonly CritterPart[]
     { x: 0, y: 0.2, z: -0.26, sx: 0.09, sy: 0.09, sz: 0.2, pal: 'silver', rx: 0.4 },
   ],
 };
-/** The most box parts the critters can draw at once (the instanced mesh's size): every common critter (the rare one has its own mesh). */
-export const CRITTER_PARTS_MAX = CRITTER_KINDS.reduce((n, k) => n + CRITTER_MAX[k] * CRITTER_MODELS[k].length, 0);
-/** Worst case triangles (every critter out + the one rare critter's soft model). */
-export const CRITTER_TRIS_MAX = CRITTER_PARTS_MAX * BOX_TRIS + RARE_SOFT_TRIS_MAX;
+/** Worst case triangles: every critter out in its far-off skin (animals/animals3d.ts farTris; the ones near you get finer skins only while
+ *  CRITTER_BUDGET.tris has room, see RealmCritters3d) + the one rare critter's soft model. */
+export const CRITTER_FAR_TRIS = 68;
+export const CRITTER_TRIS_MAX = CRITTER_KINDS.reduce((n, k) => n + CRITTER_MAX[k], 0) * CRITTER_FAR_TRIS + RARE_SOFT_TRIS_MAX;
 
 /** Stable 0..1 hash of three integers. */
 export function critterHash(a: number, b: number, c: number): number {

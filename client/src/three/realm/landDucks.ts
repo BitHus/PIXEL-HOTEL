@@ -3,7 +3,7 @@
 // to its bank and hop in, one by one: a pair on a small pond, a mother and two ducklings on a big one. They paddle about over the water
 // only, and paddle away from you when you come close. Pure part (the 3D part is landDucks3d.ts): no rng (hashes), no save, no reward.
 import { getCell, isSolid, R_WATER, REALM_FISH_MIN_SURFACE, REALM_POND_WATER_TOP, type RealmCell, type RealmGrid, waterBodyAt } from '@pixel-hotel/shared';
-import { type CritterPart, critterHash } from './critterPlan.ts';
+import { critterHash } from './critterPlan.ts';
 
 /** A built pond needs this many surface columns before ducks come (= the size that can be fished). */
 export const LAND_DUCK_MIN_SURFACE = REALM_FISH_MIN_SURFACE;
@@ -260,17 +260,5 @@ export function duckPose(d: LandDuck, now: number, still: boolean): LandDuckPose
   return { x: d.x, y: d.y - 0.06 + bob, z: d.z, yaw: d.yaw, visible: true, head: dip };
 }
 
-/** The duck model: blocky, front = +z, waterline at y 0 (half the body under). Adults: a cream body and a green head; ducklings butter. */
-export const LAND_DUCK_PARTS: readonly CritterPart[] = [
-  { x: 0, y: 0.05, z: 0, sx: 0.26, sy: 0.16, sz: 0.38, pal: 'cream' },
-  { x: 0, y: 0.13, z: -0.21, sx: 0.12, sy: 0.08, sz: 0.1, pal: 'cream', rx: -0.5 },
-  { x: 0, y: 0.25, z: 0.15, sx: 0.15, sy: 0.15, sz: 0.15, pal: 'forest', role: 'head' },
-  { x: 0, y: 0.23, z: 0.26, sx: 0.08, sy: 0.035, sz: 0.1, pal: 'orange', role: 'head' },
-];
-export const LAND_DUCKLING_PARTS: readonly CritterPart[] = [
-  { x: 0, y: 0.03, z: 0, sx: 0.15, sy: 0.1, sz: 0.2, pal: 'butter' },
-  { x: 0, y: 0.13, z: 0.08, sx: 0.1, sy: 0.1, sz: 0.1, pal: 'butter', role: 'head' },
-  { x: 0, y: 0.12, z: 0.15, sx: 0.05, sy: 0.025, sz: 0.06, pal: 'orange', role: 'head' },
-];
-/** Room the ducks need in an instanced box mesh (3 ducks at most, the adult model is the larger). */
-export const LAND_DUCK_PARTS_MAX = 3 * LAND_DUCK_PARTS.length;
+/** The ducks' own triangles in the critters' herd (what their boxes cost: 3 ducks x 48; animals3d.ts farTris). */
+export const LAND_DUCK_TRIS_MAX = 144;

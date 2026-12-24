@@ -150,9 +150,7 @@ import { RealmCritters3d } from './realmCritters3d.ts';
 import { RealmRoadFolk3d, ROAD_TAVERN_POLL_MS } from './realmRoadFolk3d.ts';
 import { ROAD_PARTS_MAX } from './roadFolkPlan.ts';
 import { FieldCrows3d } from './fieldCrows3d.ts';
-import { CROW_PARTS_MAX } from './fieldCrows.ts';
 import { LandDucks3d } from './landDucks3d.ts';
-import { LAND_DUCK_PARTS_MAX } from './landDucks.ts';
 import { RealmFishJumps3d } from './realmFishJumps3d.ts';
 import { createRealmLandmarks3d } from './realmLandmarks3d.ts';
 import { BOUNDS, createWonder3d } from '../wonders/wonder3d.ts';
@@ -415,7 +413,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     const door = tavernPlot(g).door;
     wayLamp.place(at && lampStands(g, r, at) ? at : null, { x: door.x + 0.5, z: door.z + 0.5 }, (season?.snow ?? 0) > 0);
   };
-  const critters = new RealmCritters3d(scene, undefined, ROAD_PARTS_MAX + CROW_PARTS_MAX + LAND_DUCK_PARTS_MAX); // LW6 CRITTERS (?life=1); its box mesh also carries LW9's boxes, FV10's crows and D25's ducks
+  const critters = new RealmCritters3d(scene, undefined, ROAD_PARTS_MAX); // LW6 CRITTERS (?life=1); its box mesh also carries LW9's boxes, its herd FV10's crows and D25's ducks
   // FV10 CROWS ON THE FIELD (look only): crows peck on a field of food crops and burst up cawing when you walk up (fieldCrows.ts).
   const crows = new FieldCrows3d();
   crows.onScare = () => audio3d.crows();
@@ -424,10 +422,10 @@ export function setupRealm3d(h: Realm3dHooks) {
   // LW9 GUESTS ON THE PATH + ROAD FOLK (?life=1, look only): reads the tavern's sign and guest timer every ROAD_TAVERN_POLL_MS.
   // A6 LAND CALM (owner 13 Dec): no people on your land unless REALM_FOLK_ENABLED or ?life=1 (lifeFlags().folk); the animals stay.
   const roadFolk = new RealmRoadFolk3d(scene, { toScreen: (p) => cam.toScreen(p) }, lifeFlags().life && lifeFlags().folk);
-  critters.extra = (b) => {
+  critters.extra = (b, herd) => {
     roadFolk.fill(b);
-    crows.fill(b, prefersReducedMotion());
-    ducks.fill(b, prefersReducedMotion());
+    crows.fill(herd, prefersReducedMotion());
+    ducks.fill(herd, prefersReducedMotion());
   };
   let roadTavernAt = -Infinity;
   const jumps = new RealmFishJumps3d(scene); // LW10 FISH JUMPS (?life=1)

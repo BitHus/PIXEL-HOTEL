@@ -144,6 +144,17 @@ export class RingBuilder {
     this.shape(twenty ? unit.ico : unit.oct, this.matrix(x, y, z, r * sx, r * sy, r * sz, ry, 0, 0, parent), col);
   }
 
+  /** A ready vertex-coloured model (non-indexed), placed by a matrix: each triangle takes the middle of its corners' colours. */
+  model(geo: THREE.BufferGeometry, m: THREE.Matrix4): void {
+    const pos = geo.getAttribute('position');
+    const c = geo.getAttribute('color');
+    for (let i = 0; i + 2 < pos.count; i += 3) {
+      const [a, b, d] = [i, i + 1, i + 2].map((k) => new THREE.Vector3().fromBufferAttribute(pos, k).applyMatrix4(m)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
+      const mean = (f: (k: number) => number): number => (f(i) + f(i + 1) + f(i + 2)) / 3;
+      this.tri(a, b, d, new THREE.Color(mean((k) => c.getX(k)), mean((k) => c.getY(k)), mean((k) => c.getZ(k))));
+    }
+  }
+
   /** An open pyramid / cone: n sides from the rim at y up to the tip (n triangles, no floor). */
   cone(r: number, h: number, n: number, col: Col, x: number, y: number, z: number, turn = 0, parent?: THREE.Matrix4): void {
     const m = this.matrix(x, y, z, 1, 1, 1, turn, 0, 0, parent).clone();

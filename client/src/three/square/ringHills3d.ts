@@ -5,6 +5,7 @@
 // open ground, a few goats. Midwinter: the snow line comes down, the meadows and slopes go white, the pines get white tips. Look only.
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
+import { animalAt } from '../animals/animals3d.ts';
 import { mix, pal, type RingBuilder } from './ringBuild.ts';
 import { openGround, ringRng } from './ringPlan.ts';
 
@@ -44,13 +45,9 @@ function rock(b: RingBuilder, rnd: () => number, x: number, z: number, s: number
   if (rnd() > 0.5) b.gem(0.4 * s, 'slate', x + 0.6 * s, 0.15 * s, z + 0.3 * s, 1, 1, 1, rnd() * 6);
 }
 
-function goat(b: RingBuilder, rnd: () => number, x: number, z: number, snow: boolean): void {
-  const g = new THREE.Matrix4().makeRotationY(rnd() * 6).setPosition(x, 0, z);
+function goat(b: RingBuilder, rnd: () => number, x: number, z: number): void {
   b.at(x, z, true);
-  b.box(0.6, 0.4, 0.34, snow ? 'cream' : 'white', 0, 0.3, 0, 0, 0, g);
-  b.box(0.24, 0.26, 0.24, 'cream', 0.36, 0.56, 0, 0, 0, g);
-  b.box(0.06, 0.2, 0.06, 'slate', 0.4, 0.8, 0.08, 0, 0, g);
-  for (const dx of [-0.2, 0.2]) b.box(0.08, 0.3, 0.08, 'dusk', dx, 0, 0.1, 0, 0, g);
+  b.model(animalAt('goat', 2), new THREE.Matrix4().makeRotationY(rnd() * 6 + Math.PI / 2).setPosition(x, 0, z));
 }
 
 interface PeakLook {
@@ -169,7 +166,7 @@ export function buildRingHills(b: RingBuilder, t: RingTones, w: number, h: numbe
     if (openGround(x, z, w, h)) rock(b, rnd, x, z, 0.6 + rnd() * 0.8);
   }
   for (const [x, z] of [[-4, 37.6], [52.4, 25], [51.8, 31], [52.6, 5], [-4.4, 30], [-3.6, 13], [51.6, 38.4]] as const) pine(b, t, rnd, x, z, 1.1);
-  for (const [x, z] of [[-22, 42.6], [-19, 44], [56.4, 21], [57.6, 39], [54.6, 41.6], [74, 42]] as const) goat(b, rnd, x, z, t.snow);
+  for (const [x, z] of [[-22, 42.6], [-19, 44], [56.4, 21], [57.6, 39], [54.6, 41.6], [74, 42]] as const) goat(b, rnd, x, z);
   // Flowers in the meadows (summer only).
   if (!t.snow) {
     const fl: PaletteName[] = ['white', 'butter', 'rose', 'gold', 'orchid'];

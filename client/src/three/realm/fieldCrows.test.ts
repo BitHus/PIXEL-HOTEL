@@ -1,15 +1,15 @@
 // FV10 crows on the field: the pure part (spots, scare, flock, return, still).
 import type { SeedId } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
-import { BOX_TRIS } from './boxBatch.ts';
+import { farTris } from '../animals/animals3d.ts';
 import {
   CROW_FIRST_MS,
   CROW_FLEE_R,
   CROW_FLY_MS,
   CROW_LAND_MS,
   CROW_MAX,
-  CROW_PARTS_MAX,
   CROW_SPACING,
+  CROW_TRIS_MAX,
   CROW_VISIT_MS,
   CROW_AWAY_MS,
   CROW_AWAY_JITTER_MS,
@@ -58,14 +58,15 @@ describe('FV10 crows: where they sit', () => {
     expect(crowSpots(crops, seed, v, 0, 0, { night: true })).toEqual([]);
     expect(crowSpots(crops, seed, v, 0, 0, { wet: true })).toEqual([]);
   });
+  it('fit the triangle budget (their boxes cost at most 300)', () => {
+    expect(CROW_MAX * farTris('crow')).toBeLessThanOrEqual(CROW_TRIS_MAX);
+    expect(CROW_TRIS_MAX).toBeLessThanOrEqual(300);
+  });
   it('some visits bring no crows, the spots change between visits', () => {
     const counts = Array.from({ length: 40 }, (_, i) => crowSpots(crops, seed, i, 0, 0).length);
     expect(counts.some((n) => n === 0)).toBe(true);
     expect(counts.filter((n) => n > 0).length).toBeGreaterThan(10);
     expect(Math.floor(CROW_VISIT_MS / 60_000)).toBe(20);
-  });
-  it('fit the box budget (one shared instanced mesh)', () => {
-    expect(CROW_PARTS_MAX * BOX_TRIS).toBeLessThanOrEqual(300);
   });
 });
 

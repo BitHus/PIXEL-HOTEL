@@ -1,12 +1,13 @@
 // D25 DUCKS IN YOUR POND in the realm (3D): the ducks of a pond you built on your land (pure part: landDucks.ts). They draw into the
-// critters' ONE instanced box mesh (RealmCritters3d.extra, so +0 draw calls) and follow the critter layer (life flag, Low quality hides
+// critters' herd (RealmCritters3d.extra: one draw call per kind while they are out) and follow the critter layer (life flag, Low quality hides
 // them). Look only: nothing saved, no reward, no toast (a secret).
-import * as THREE from 'three';
 import type { RealmGrid } from '@pixel-hotel/shared';
-import type { BoxBatch } from './boxBatch.ts';
-import { builtPond, duckPose, LAND_DUCK_PARTS, LAND_DUCKLING_PARTS, type LandDuck, type LandPond, newDucks, pondBanks, stepDucks } from './landDucks.ts';
+import type { AnimalHerd } from '../animals/animalHerd.ts';
+import { DUCK_LEGS } from '../animals/animals3d.ts';
+import { builtPond, duckPose, LAND_DUCK_HOP_MS, type LandDuck, type LandPond, newDucks, pondBanks, stepDucks } from './landDucks.ts';
 
-const tmp = { model: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), p: new THREE.Vector3(), s: new THREE.Vector3(1, 1, 1) };
+/** The ducks' size on the land (the park's are a little bigger). */
+const SIZE = 0.8;
 
 export class LandDucks3d {
   private waterKey = '';
@@ -47,19 +48,19 @@ export class LandDucks3d {
     if (this.pond) stepDucks(this.ducks, this.pond, now, dt, feet, still);
   }
 
-  /** Draws the ducks into the critters' box mesh (RealmCritters3d.extra). */
-  fill(batch: BoxBatch, still: boolean): void {
+  /** Draws the ducks into the critters' herd (RealmCritters3d.extra). */
+  fill(herd: AnimalHerd, still: boolean): void {
     const t = performance.now();
-    const { model, q, e, p, s } = tmp;
     for (const d of this.ducks) {
       const pose = duckPose(d, t, still);
       if (!pose.visible) continue;
-      e.set(0, pose.yaw, 0);
-      model.compose(p.set(pose.x, pose.y, pose.z), q.setFromEuler(e), s);
-      for (const pt of d.chick ? LAND_DUCKLING_PARTS : LAND_DUCK_PARTS) {
-        if (pt.role === 'head' && pose.head > 0) batch.part(model, { ...pt, y: pt.y - pose.head * 0.2, z: pt.z + pose.head * 0.06, rx: (pt.rx ?? 0) + pose.head * 1.1 });
-        else batch.part(model, pt);
-      }
+      const kind = d.chick ? 'duckling' : 'duck';
+      // On the bank it stands on its feet; in the water it floats and they hang under. In the hop it opens its wings.
+      const hop = d.phase === 'hop' ? Math.min(1, (t - d.t) / LAND_DUCK_HOP_MS) : 0;
+      const dry = d.phase === 'bank' ? 1 : d.phase === 'hop' ? 1 - hop : 0;
+      const open = d.phase === 'hop' && !still ? Math.sin(hop * Math.PI) : 0;
+      const step = still ? 0 : d.phase === 'bank' ? Math.sin((t - d.t) / 70) * 0.4 : Math.sin(t / 160 + d.i) * 0.5;
+      herd.put(kind, pose.x, pose.y + DUCK_LEGS[kind] * SIZE * dry, pose.z, pose.yaw, { head: pose.head * 1.3, step, tail: open, flap: open * Math.sin(t / 40) * 0.6 }, SIZE, pose.head * 0.35);
     }
   }
 

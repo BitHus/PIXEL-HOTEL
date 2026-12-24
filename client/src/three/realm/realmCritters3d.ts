@@ -1,7 +1,7 @@
 // LW6 CRITTERS THAT REACT in the realm (3D; docs/PLAN-LIVELY-WORLDS-4DEC.md LW6): rabbits in the meadow, frogs on the banks, ground
 // birds on grass and paths, crabs on the sandy shore, only near the avatar (critterPlan.ts crittersOf: each UTC day elsewhere). They idle
 // (nibble, peck, snip) and flee the moment the avatar comes within 3 blocks: hop away, scurry sideways, dive, fly off and come back later.
-// The commons are ONE instanced box mesh (boxBatch.ts: 1 draw call); the one rare critter is ONE soft-baked mesh (rareCritterModel.ts,
+// The commons are rounded skins (animals/animalHerd.ts: 1 draw call per kind in view); the one rare critter is ONE soft-baked mesh (rareCritterModel.ts,
 // +1 call while it shows); together <= CRITTER_TRIS_MAX. Culled per column chunk with the
 // realm's view test; Low quality hides them; reduced motion = they sit still (no hop, no flight). Draw only: nothing caught, nothing saved.
 // Behind REALM_LIFE_ENABLED or `?life=1` (client/src/api/lifeFlags.ts).
@@ -9,9 +9,12 @@ import * as THREE from 'three';
 import { REALM_CHUNK, type RareCritterKind, type RealmGrid } from '@pixel-hotel/shared';
 import { lifeFlags } from '../../api/lifeFlags.ts';
 import { activeQuality } from '../core/qualityStage3d.ts';
+import { AnimalHerd } from '../animals/animalHerd.ts';
 import { BoxBatch } from './boxBatch.ts';
+import { CROW_MAX, CROW_TRIS_MAX } from './fieldCrows.ts';
+import { LAND_DUCK_TRIS_MAX } from './landDucks.ts';
 import { noteCritterShown } from './critterSeenNow.ts';
-import { CRITTER_MODELS, CRITTER_NEAR_R, CRITTER_PARTS_MAX, CRITTER_REPICK_STEP, type Critter, type CritterLand, type CritterMood, critterLandOf, type CritterPose, critterPose, crittersOf, isRareCritter, newCritter, rareCritterSpot, stepCritter } from './critterPlan.ts';
+import { CRITTER_BASE, CRITTER_BUDGET, CRITTER_MAX, CRITTER_NEAR_R, CRITTER_REPICK_STEP, type Critter, type CritterLand, type CritterMood, critterLandOf, type CritterPose, critterPose, crittersOf, isRareCritter, newCritter, RARE_SOFT_TRIS_MAX, rareCritterSpot, stepCritter } from './critterPlan.ts';
 import { softMat } from '../models/softBake.ts';
 import { rareCritterGeometry, rareGlowIntensity, rareGlowMat } from './rareCritterModel.ts';
 
@@ -21,7 +24,10 @@ export interface CritterSky extends CritterMood {
   rare: RareCritterKind | null;
 }
 
-const tmp = { model: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), p: new THREE.Vector3(), s: new THREE.Vector3(1, 1, 1) };
+/** How far a nibble, a peck or a look up turns the head (radians per block of the pose's old head dip). */
+const NOD = { rabbit: 6, frog: 9, bird: 15, crab: 0 } as const;
+/** The most animals the herd draws: every critter, the crows and three ducks. */
+const HERD_CAP = Object.values(CRITTER_MAX).reduce((a, b) => a + b, 0) + CROW_MAX + 3;
 
 /** The chunk box a critter is culled with (its spot's column chunk, a few blocks up for a flying bird). */
 function chunkBox(x: number, y: number, z: number): THREE.Box3 {
@@ -33,6 +39,7 @@ function chunkBox(x: number, y: number, z: number): THREE.Box3 {
 export class RealmCritters3d {
   readonly group = new THREE.Group();
   private readonly batch: BoxBatch;
+  private readonly herd: AnimalHerd;
   private grid: RealmGrid | null = null;
   private land: CritterLand | null = null;
   private at: { x: number; z: number; day: number } | null = null;
@@ -46,16 +53,17 @@ export class RealmCritters3d {
   private readonly rareMesh: THREE.Mesh;
 
   /**
-   * LW9: more box models drawn in the SAME instanced mesh (the road folk: no draw call of their own). Called once a frame between the
-   * critters and the upload, only while the layer shows (flag on, on a land, not Low quality).
+   * LW9: more things drawn by this layer: box models (the road folk) in the box mesh, animals (the crows, the pond's ducks) in the herd.
+   * Called once a frame between the critters and the upload, only while the layer shows (flag on, on a land, not Low quality).
    */
-  extra: ((batch: BoxBatch) => void) | null = null;
+  extra: ((batch: BoxBatch, herd: AnimalHerd) => void) | null = null;
 
-  /** `extraParts` = room in the mesh for the `extra` models (LW9). */
+  /** `extraParts` = room in the box mesh for the `extra` models (LW9). */
   constructor(parent: THREE.Object3D, on: boolean = lifeFlags().life, extraParts = 0) {
     this.on = on;
     this.group.name = 'realmCritters';
-    this.batch = new BoxBatch(this.group, CRITTER_PARTS_MAX + extraParts, 'critters');
+    this.batch = new BoxBatch(this.group, Math.max(1, extraParts), 'critters');
+    this.herd = new AnimalHerd(this.group, HERD_CAP, 'critter-herd');
     this.rareMesh = new THREE.Mesh(new THREE.BufferGeometry(), softMat());
     this.rareMesh.name = 'rareCritter';
     this.rareMesh.visible = false;
@@ -116,8 +124,8 @@ export class RealmCritters3d {
     const a = this.at;
     if (!a || a.day !== day || Math.max(Math.abs(a.x - feet.x), Math.abs(a.z - feet.z)) >= CRITTER_REPICK_STEP) this.repick(feet, day);
     const t = performance.now();
-    const { model, q, e, p, s } = tmp;
     this.batch.begin();
+    this.herd.begin();
     let shown = 0;
     for (const L of this.live) {
       if (stepCritter(L.c, feet.x, feet.z, t, this.land, still)) this.fled++;
@@ -130,18 +138,19 @@ export class RealmCritters3d {
         this.drawRare(L.c, pose, t, still);
         continue;
       }
-      e.set(0, pose.yaw, 0);
-      model.compose(p.set(pose.x, pose.y, pose.z), q.setFromEuler(e), s);
-      for (const pt of CRITTER_MODELS[L.c.spot.kind]) {
-        const lift = pt.glow ?? 1;
-        if (!pt.role) this.batch.part(model, pt, lift);
-        else if (pt.role === 'head') this.batch.part(model, { ...pt, y: pt.y - pose.head, z: pt.z + Math.abs(pose.head) * 0.6 }, lift);
-        else if (pt.role === 'claw') this.batch.part(model, { ...pt, rx: -pose.claw }, lift);
-        else this.batch.part(model, { ...pt, rz: (pt.role === 'wingL' ? 1 : -1) * (0.2 + pose.flap) }, lift);
-      }
+      const kind = CRITTER_BASE[L.c.spot.kind];
+      const run = L.c.flee !== null;
+      // In the air the wings are open; a hopping rabbit or frog tips up as it leaves the ground, a crab's legs scurry.
+      const open = kind === 'bird' && pose.flap !== 0 ? 1 : 0;
+      const lean = run && (kind === 'rabbit' || kind === 'frog') ? -0.18 : kind === 'bird' && !open ? pose.head * 6 : 0;
+      this.herd.put(kind, pose.x, pose.y, pose.z, pose.yaw, { head: pose.head * NOD[kind], flap: pose.flap * 0.8, step: kind === 'crab' && run ? Math.sin(t / 28) * 0.7 : 0, tail: kind === 'crab' ? pose.claw : open }, 1, lean);
     }
-    this.extra?.(this.batch);
+    const own = this.herd.count;
+    this.extra?.(this.batch, this.herd);
+    // Triangle room: the critters' own budget (less the rare one while it is out), and what the crows and ducks may bring while they are out.
+    this.herd.room = CRITTER_BUDGET.tris - (this.rareMesh.visible ? RARE_SOFT_TRIS_MAX : 0) + (this.herd.count > own ? CROW_TRIS_MAX + LAND_DUCK_TRIS_MAX : 0);
     this.batch.end();
+    this.herd.end();
     this.shown = shown;
   }
 
@@ -164,6 +173,8 @@ export class RealmCritters3d {
     this.set(null);
     this.batch.begin();
     this.batch.end();
+    this.herd.begin();
+    this.herd.end();
     this.rareMesh.visible = false;
     this.shown = 0;
   }
@@ -179,8 +190,8 @@ export class RealmCritters3d {
       kinds,
       shown: this.shown,
       fled: this.fled,
-      parts: this.batch.count,
-      calls: this.group.visible ? this.batch.calls + (this.rareMesh.visible ? 1 : 0) : 0,
+      parts: this.batch.count + this.herd.count,
+      calls: this.group.visible ? this.batch.calls + this.herd.calls + (this.rareMesh.visible ? 1 : 0) : 0,
       rareTris: this.rareMesh.visible ? (this.rareMesh.geometry.getAttribute('position')?.count ?? 0) / 3 : 0,
       rareGlow: this.rareMesh.visible && this.rareMesh.material === rareGlowMat() ? rareGlowMat().emissiveIntensity : 0,
       spots: this.live.map((L) => ({ kind: L.c.spot.kind, x: L.c.x, z: L.c.z, away: L.c.away > 0, fleeing: L.c.flee !== null })),

@@ -4,8 +4,6 @@
 // through them) and the FOREST RING just outside the walls, open where the roads run out. All baked with the town. No rules here.
 import * as THREE from 'three';
 import { isCanalWater, squareScene, BUILD_CELL, TOWN, TOWN_ROADS, townGround, squareLookup, type PaletteName, type TownProp } from '@pixel-hotel/shared';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mat } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 import { bush, fence, flowers, footBlot, grass, log, rock, shade, stump, tree, type NatureLook, type TreeKind } from '../nature/plants3d.ts';
 import { painted } from '../nature/paint3d.ts';
@@ -21,41 +19,10 @@ export const natureLook = (snow: boolean): NatureLook => ({ snow, leaf: seasonLe
 
 const treeKind = (kind: TreeKind, s: number): Kind => (p, x, z, _w, _d, seed, snow) => tree(p, kind, x, z, s * (0.92 + hash2(seed, 1, 5) * 0.18), seed, natureLook(snow));
 
-/** A four-legged friend standing along +x: `s` size, the coat, the mane. Soft boxes like our dolls: body, chest, neck, head, ears, tail. */
-function beast(p: P, x: number, z: number, s: number, coat: PaletteName, dark: PaletteName, ears: number, dip = 0): void {
-  const g = new THREE.Group();
-  g.position.set(x, 0, z);
-  g.scale.setScalar(s);
-  p.add(g);
-  const muzzle = shade(coat, 'cream', 0.45);
-  const soft = (w: number, h: number, d: number, c: PaletteName | THREE.Material, bx: number, by: number, bz: number): THREE.Mesh => {
-    // One rounding step (108 triangles a piece): kit.box's two steps are for things you see up close.
-    const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 1, Math.min(w, h, d) * 0.3), typeof c === 'string' ? mat(c) : c);
-    m.position.set(bx, by + h / 2, bz);
-    m.castShadow = true;
-    g.add(m);
-    return painted(m, 'none');
-  };
-  const tone = (c: THREE.Color): THREE.Material => new THREE.MeshStandardMaterial({ color: c });
-  soft(1.02, 0.52, 0.46, coat, 0, 0.62, 0);
-  soft(0.34, 0.5, 0.42, coat, 0.38, 0.68, 0);
-  for (const [lx, lz] of [[-0.38, -0.14], [-0.38, 0.14], [0.4, -0.14], [0.4, 0.14]] as const) {
-    painted(shell(g, 0.15, 0.66, 0.15, coat, lx, 0, lz), 'none');
-    painted(shell(g, 0.18, 0.14, 0.18, dark, lx, 0, lz), 'none');
-  }
-  const neck = soft(0.3, 0.62, 0.28, coat, 0.58, 0.92 - dip, 0);
-  neck.rotation.z = -0.55 - dip;
-  const mane = soft(0.12, 0.62, 0.12, dark, 0.47, 1.0 - dip, 0);
-  mane.rotation.z = -0.55 - dip;
-  soft(0.44, 0.27, 0.26, coat, 0.86, 1.3 - dip * 2, 0);
-  soft(0.18, 0.2, 0.22, tone(muzzle), 1.1, 1.28 - dip * 2, 0);
-  for (const s2 of [-1, 1]) {
-    painted(cone(g, 0.07, ears, coat, 0.72, 1.55 - dip * 2, s2 * 0.09, 4), 'none');
-    painted(plate(g, 0.06, 0.07, 'outline', 0.9, 1.42 - dip * 2, s2 * 0.142), 'none').rotation.y = s2 < 0 ? Math.PI : 0;
-  }
-  const tail = soft(0.1, 0.5, 0.12, dark, -0.56, 0.56, 0);
-  tail.rotation.z = -0.22;
-}
+/** Where the horse and the donkey stand (cells, facing +x): drawn with the town's other animals (townCritters3d.ts), not baked, so the near
+ *  one gets its fine skin and they move. */
+export const townBeasts = (props: readonly TownProp[] = TOWN.props): { kind: 'horse' | 'donkey'; x: number; z: number }[] =>
+  props.flatMap((q): { kind: 'horse' | 'donkey'; x: number; z: number }[] => (q.kind === 'horsecart' ? [{ kind: 'horse', x: q.col + 2.12, z: q.row + (q.d ?? 1) / 2 }] : q.kind === 'donkey' ? [{ kind: 'donkey', x: q.col + (q.w ?? 1) / 2 - 0.25, z: q.row + (q.d ?? 1) / 2 }] : []));
 
 /** A spoked wheel standing across z. */
 function wheel(p: P, x: number, y: number, z: number, r: number): void {
@@ -148,7 +115,7 @@ export const NATURE_KINDS: Readonly<Record<string, Kind>> = {
   /** A brown horse in front of a two-wheeled cart with straw and sacks (3 x 1 cells, the horse to the east). */
   horsecart(p, x, z, w, _d, _seed, snow) {
     const x0 = x - w / 2;
-    beast(p, x0 + 2.12, z, 0.72, 'rust', 'outline', 0.14);
+    // The horse itself: townBeasts.
     for (const s of [-1, 1]) {
       const shaft = shell(p, 1.55, 0.06, 0.06, 'oak', x0 + 1.72, 0.56, z + s * 0.24);
       shaft.rotation.z = 0.03;
@@ -162,13 +129,10 @@ export const NATURE_KINDS: Readonly<Record<string, Kind>> = {
       painted(tube(p, 0.1, 0.17, 0.3, c, x0 + dx, 0.6, z + dz, 6), 'none');
       painted(cone(p, 0.12, 0.12, c, x0 + dx, 0.88, z + dz, 5), 'none');
     }
-    // The harness: a red collar and a blanket.
-    painted(shell(p, 0.08, 0.46, 0.4, 'crimson', x0 + 2.46, 0.46, z), 'none');
-    painted(shell(p, 0.34, 0.03, 0.37, 'navy', x0 + 2.06, 0.83, z), 'none');
   },
   /** A grey donkey nosing at its hay, two baskets on its back. */
   donkey(p, x, z, _w, _d, seed, snow) {
-    beast(p, x - 0.25, z, 0.62, 'steel', 'dusk', 0.3, 0.12);
+    // The donkey itself: townBeasts.
     for (const s of [-1, 1]) {
       painted(shell(p, 0.32, 0.26, 0.16, 'oak', x - 0.3, 0.46, z + s * 0.22), 'thatch');
       plate(p, 0.26, 0.12, seed % 2 ? 'lime' : 'orange', x - 0.3, 0.73, z + s * 0.22, 'y');

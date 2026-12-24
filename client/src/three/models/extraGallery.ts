@@ -1,6 +1,7 @@
 // DEV-ONLY: models that are not furniture types (the cat, statues) for the 3D model gallery: ?only=cat_sit,fountain_statue works like a
 // furniture id (e2e/tools/furn-tiles.mjs renders them as tiles). Never shipped (three-models.html is not in the vite build).
 import * as THREE from 'three';
+import { ANIMAL_KINDS, animalGeometry } from '../animals/animals3d.ts';
 import { applyCatPose, buildCat } from '../cat/catModel.ts';
 import { buildEnemy, buildProp } from '../crypt/cryptModels.ts';
 import { fountainStatue } from '../square/fountainStatue3d.ts';
@@ -61,5 +62,11 @@ export const EXTRA_MODELS: Record<string, (g: THREE.Group) => void> = {
   enemy_skeleton: (g) => void g.add(buildEnemy('skeleton', false)),
   enemy_mimic: (g) => void g.add(buildEnemy('skeleton', true)),
   enemy_bone_king: (g) => void g.add(buildEnemy('bone_king', false)),
+  // ANIMALS 24 DEC: `animal_<kind>` at 2x (animals/animals3d.ts).
+  ...Object.fromEntries(ANIMAL_KINDS.map((k) => [`animal_${k}`, (g: THREE.Group): void => {
+    const m = new THREE.Mesh(animalGeometry(k), softMat());
+    m.scale.setScalar(2);
+    g.add(m);
+  }])),
   ...Object.fromEntries(RARE_CRITTER_KINDS.flatMap((k) => [[`rare_${k}`, rareSoft(k)], [`rare_${k}_box`, rareBox(k)]])),
 };

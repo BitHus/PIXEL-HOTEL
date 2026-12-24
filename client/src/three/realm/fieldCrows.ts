@@ -5,7 +5,6 @@
 // Which crops they pick changes every CROW_VISIT_MS (hash of land seed + visit), some visits none. Night and rain = no crows.
 // Reduced motion = they sit still and never fly. No three.js, no clock: time comes in. The 3D side is fieldCrows3d.ts.
 import { isFoodSeed, type SeedId } from '@pixel-hotel/shared';
-import type { CritterPart } from './critterPlan.ts';
 import { critterHash } from './critterPlan.ts';
 
 /** At most this many crows at once. */
@@ -55,19 +54,8 @@ export interface CrowSpot {
   k: number;
 }
 
-/** The crow model: blocky, ink black with a slate sheen, a gold beak; front = +z, feet at y 0. */
-export const CROW_PARTS: readonly CritterPart[] = [
-  { x: 0, y: 0.13, z: 0, sx: 0.15, sy: 0.14, sz: 0.24, pal: 'ink' },
-  { x: 0, y: 0.25, z: 0.11, sx: 0.12, sy: 0.11, sz: 0.11, pal: 'ink', role: 'head' },
-  { x: 0, y: 0.24, z: 0.2, sx: 0.04, sy: 0.04, sz: 0.08, pal: 'gold', role: 'head' },
-  { x: 0, y: 0.17, z: -0.17, sx: 0.09, sy: 0.03, sz: 0.13, pal: 'night', rx: -0.35 },
-  { x: -0.09, y: 0.15, z: -0.02, sx: 0.03, sy: 0.09, sz: 0.18, pal: 'slate', role: 'wingL' },
-  { x: 0.09, y: 0.15, z: -0.02, sx: 0.03, sy: 0.09, sz: 0.18, pal: 'slate', role: 'wingR' },
-  { x: -0.035, y: 0.03, z: 0.02, sx: 0.025, sy: 0.06, sz: 0.025, pal: 'night' },
-  { x: 0.035, y: 0.03, z: 0.02, sx: 0.025, sy: 0.06, sz: 0.025, pal: 'night' },
-];
-/** Room the crows need in an instanced box mesh. */
-export const CROW_PARTS_MAX = CROW_MAX * CROW_PARTS.length;
+/** The crows' own triangles in the critters' herd (what their boxes cost: 3 crows x 96; animals3d.ts farTris). */
+export const CROW_TRIS_MAX = 288;
 
 /** The visit number of a time (ms). */
 export const crowVisitOf = (now: number): number => Math.floor(now / CROW_VISIT_MS);
