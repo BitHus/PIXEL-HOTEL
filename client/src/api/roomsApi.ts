@@ -103,7 +103,7 @@ export const roomsApi = {
     h.walkState = h.doorWalk();
     h.grid = h.buildGrid();
     return {
-      room: { ...room },
+      room: h.wide({ ...room }),
       items: h.state.items.filter((i) => i.roomId === roomId).map((i) => ({ ...i })),
       avatars: [{ ...h.walkState.avatar }],
     };
@@ -126,7 +126,7 @@ export const roomsApi = {
     const avatar: Avatar = { id: p.id, name: p.name, look: { ...h.state.look }, roomId: room.id, x: stand.x, y: stand.y, facing: trip.facing, state: 'idle' };
     h.walkState = { avatar, path: [], at: h.now(), sitOn: null, seated: null };
     return {
-      room: { ...room },
+      room: h.wide({ ...room }),
       items: h.state.items.filter((i) => i.roomId === room.id).map((i) => ({ ...i })),
       avatars: [{ ...h.walkState.avatar }],
     };
@@ -318,7 +318,7 @@ export const roomsApi = {
 
   roomById(h: LocalGameAPI, roomId: number): Room | null {
     const r = h.state.rooms.find((x) => x.id === roomId);
-    return r ? { ...r } : null;
+    return r ? h.wide({ ...r }) : null;
   },
 
   roomItem(h: LocalGameAPI, uid: number): FurnitureItem | undefined {
@@ -383,6 +383,6 @@ export const roomsApi = {
 
   buildGrid(h: LocalGameAPI): NavGrid {
     // The furniture plus fixed blockers (the lakeside's water and trees), plants; ST3: blocks are walkable cells with a level.
-    return buildWalkGrid(h.room(), h.state.items, h.debugRects);
+    return buildWalkGrid(h.wide(h.room()), h.state.items, h.debugRects);
   },
 };

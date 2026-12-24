@@ -73,7 +73,7 @@ export interface GrandPin {
 
 /** STAGED DISCOVERY (shared staging.ts): the staged thing behind each place pin. BIG-ALL-8 THE MAPS (owner 18 Dec): a place whose thing
  *  is not open yet stays on the map as a CLOUD with a short hint (it still opens nothing; the ladder decides when it opens). */
-export const PIN_STAGE: Partial<Record<PinId, StageId>> = { realm: 'land', farm: 'land', lakeside: 'lake', woods: 'woods', mine: 'mine', dungeon: 'crypt' };
+export const PIN_STAGE: Partial<Record<PinId, StageId>> = { realm: 'land', farm: 'land', lakeside: 'lake', mine: 'mine', dungeon: 'crypt' };
 
 /** The few words under a locked place's cloud: the first sentence ('Level 1 of 3. Serve guests to level up.' -> 'Level 1 of 3'). */
 export function shortLock(locked: string): string {

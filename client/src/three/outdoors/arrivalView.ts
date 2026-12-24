@@ -101,55 +101,19 @@ export function sideRoadAhead(at: { x: number; y: number }): { x: number; z: num
   return null;
 }
 
-/** R22-PLACE THE WOODLAND: how near the camera stands in the wood (the path, the next clearing and the trees round you). */
+/** THE PARK: how near the camera stands (the path, the next clearing and the trees round you). */
 export const WOODS_ZOOM = 0.92;
-/** The woodland's arrival frame: you in the middle of the free area at WOODS_ZOOM. */
+/** The park's (and South Beach's) arrival frame: you in the middle of the free area at WOODS_ZOOM. */
 export function frameWoods(rig: CameraRig, at: { x: number; y: number }, free: FreeArea): void {
   const me: THREE.Vector3[] = [];
   corners(me, at.x / U - AV_PAD, at.y / U - AV_PAD, 2 * AV_PAD, AV_H);
   rig.frame(me, free, WOODS_ZOOM);
 }
 
-/** True when the arrival frame of `room` is the whole picture: no phone zoom-in to the avatar after it (the square shows its stalls;
- *  TESTER 19 DEC D #2: the park / lakeside frames itself round you, frameLakeside). */
+/** True when the arrival frame of `room` is the whole picture: no phone zoom-in to the avatar after it (the square shows its stalls,
+ *  the park frames you in its middle, frameWoods). */
 export function arrivalKeepsZoom(room: Room): boolean {
   return isSquareRoomId(room.id) || room.kind === 'lakeside';
-}
-
-/**
- * TESTER 19 DEC D #2 (412x915: in the park the camera sat at the phone room zoom 1.05, the avatar at the left screen edge half behind a
- * tree and a lamp: the pond and you did not fit, so the floor search pushed you to the edge). The lakeside frame is now centred ON you:
- * the zoom is the one that shows the pond on both sides of you (every pond point mirrored round the avatar), never above
- * ARRIVAL_MAX_ZOOM and never below LAKE_ARRIVAL_MIN_ZOOM (the doll stays readable); the pond side faces you, the rest of the pond a
- * step away. Returns the zoom it set.
- */
-export const LAKE_ARRIVAL_MIN_ZOOM = 0.75;
-/** The avatar's middle stays inside [BAND, 1 - BAND] of the free area's height when the floor is pulled down to the bottom. */
-export const LAKE_AVATAR_BAND = 0.38;
-export function frameLakeside(rig: CameraRig, room: Room, at: { x: number; y: number }, free: FreeArea): number {
-  const pts = arrivalPoints(room, at) ?? [];
-  const ax = at.x / U;
-  const az = at.y / U;
-  const both = pts.flatMap((p) => [p, new THREE.Vector3(2 * ax - p.x, p.y, 2 * az - p.z)]);
-  const fit = rig.frame(both, free, ARRIVAL_MAX_ZOOM);
-  const z = Math.min(ARRIVAL_MAX_ZOOM, Math.max(LAKE_ARRIVAL_MIN_ZOOM, fit));
-  // The avatar's own box is symmetric round it: framing it at zoom z puts you in the middle of the free area.
-  const me: THREE.Vector3[] = [];
-  corners(me, ax - AV_PAD, az - AV_PAD, 2 * AV_PAD, AV_H);
-  rig.frame(me, free, z);
-  // Near the park's edge (the gate) a centred view shows the void under the island: slide the picture DOWN (you go lower on screen)
-  // until the floor's near edge reaches the bottom of the free area, but never so far that you leave the middle band (you stay above
-  // 1 - LAKE_AVATAR_BAND of the height). TESTER 19 DEC LIVE M3: this pan went the other way (up), which showed MORE void below you.
-  const s = { x: 0, y: 0 };
-  let floorBottom = -Infinity;
-  for (const [x, zz] of [[0, 0], [room.w / U, 0], [0, room.h / U], [room.w / U, room.h / U]] as const) {
-    rig.toScreen(new THREE.Vector3(x, 0, zz), s);
-    floorBottom = Math.max(floorBottom, s.y);
-  }
-  rig.toScreen(new THREE.Vector3(ax, AV_H / 2, az), s);
-  const down = Math.min(Math.max(0, free.y + free.h - floorBottom), Math.max(0, free.y + free.h * (1 - LAKE_AVATAR_BAND) - s.y));
-  if (down > 0) rig.pan(0, down, true);
-  return rig.camera.zoom;
 }
 
 /**
@@ -199,10 +163,6 @@ export function frameTavernDoor(rig: CameraRig, at: { x: number; y: number }, fr
 export function frameArrival(rig: CameraRig, room: Room, at: { x: number; y: number }, free: FreeArea): boolean {
   const pts = arrivalPoints(room, at);
   if (!pts) return false;
-  if (room.kind === 'lakeside') {
-    frameLakeside(rig, room, at, free);
-    return true;
-  }
   const fit = rig.frame(pts, free, ARRIVAL_MAX_ZOOM);
   const must = fit < rig.camera.zoom - 1e-6 ? arrivalPoints(room, at, true) : null;
   if (!must) return true;
@@ -239,14 +199,6 @@ export function arrivalPoints(room: Room, at: { x: number; y: number }, essentia
         if (!isSoil(room, c, r)) continue;
         // A crop stands about one unit tall on its bed.
         corners(pts, c * k, r * k, k, 1);
-      }
-    }
-  } else if (room.kind === 'lakeside') {
-    const k = LAKE_CELL / U;
-    for (let r = 0; r < LAKE_ROWS; r++) {
-      for (let c = 0; c < LAKE_COLS; c++) {
-        // Every cell the drawn pond touches (a corner at shore level or deeper: sand, shallow, deep), not only the strict water cells.
-        if (Math.max(...cellCorners(c, r)) >= POND_LEVEL) corners(pts, c * k, r * k, k, 0);
       }
     }
   } else if (isSquareRoomId(room.id)) {

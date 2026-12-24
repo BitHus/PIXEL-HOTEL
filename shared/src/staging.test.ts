@@ -219,9 +219,9 @@ describe('BIG-LAND-6 step 1: the separate farm place is hidden', () => {
 });
 
 describe('OWN WORLDS: the wild worlds step', () => {
-  it('comes after the pillars and the woodland; the lock is for sale from then on, or once a world was sought', () => {
+  it('comes after the pillars; the lock is for sale from then on, or once a world was sought', () => {
     const s = fresh();
-    expect(STAGE_IDS.indexOf('worlds')).toBeGreaterThan(STAGE_IDS.indexOf('woods'));
+    expect(STAGE_IDS.indexOf('worlds')).toBeGreaterThan(STAGE_IDS.indexOf('mine'));
     expect(unlocked(s)).not.toContain('worlds');
     expect(stallGoodOpen(s, 'blocks', 'world_lock')).toBe(false);
     expect(stallGoodOpen(withRenown(s, stageStep('worlds').renown), 'blocks', 'world_lock')).toBe(true);

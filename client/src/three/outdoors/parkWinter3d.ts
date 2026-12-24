@@ -14,7 +14,6 @@ import type { ParkPlan } from './parkPlan.ts';
 
 /** The park's snow: white leaning to the sky's blue, because the town's sun is warm and turned plain white into sand. */
 const SNOW = new THREE.Color(hex('white')).lerp(new THREE.Color('#9cc4ff'), 0.42);
-const HOLLOW = new THREE.Color('#9db8e6');
 const SNOW_RGB = `vec3(${SNOW.r.toFixed(4)}, ${SNOW.g.toFixed(4)}, ${SNOW.b.toFixed(4)})`;
 
 /** True while the park wears its winter look. */
@@ -74,13 +73,6 @@ export function cloneWithSnow(m: THREE.Material): THREE.Material {
   c.onBeforeCompile = m.onBeforeCompile;
   c.customProgramCacheKey = m.customProgramCacheKey;
   return c;
-}
-
-/** The snow on the ground at (x, z) of a w x h room: broad soft drifts, bluish in the hollows, one even tone at the rim (the ring's snow). */
-export function snowGround(x: number, z: number, w: number, h: number, out: THREE.Color): THREE.Color {
-  const drift = 0.5 + 0.25 * Math.sin(x * 0.9 + Math.sin(z * 0.7) * 1.4) + 0.25 * Math.sin(z * 1.1 - x * 0.35);
-  const rim = Math.max(0, Math.min(1, Math.min(x, z, w - x, h - z) / 2.5));
-  return out.copy(SNOW).lerp(HOLLOW, drift * drift * 0.6 * rim);
 }
 
 /** Water shallower than this is frozen (the shelf hugs the bank: ducks, casts and bobbers are farther out). */

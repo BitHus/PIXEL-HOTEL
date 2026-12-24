@@ -1,22 +1,27 @@
-// R22-PLACE THE WOODLAND, the World (registered for the room shape 'woodland'): one painted ground (paths, meadow tones, forest floor, river
-// bank and bed from a small distance field), the shared water, and a dense forest merged per 10-cell chunk so the camera and the sun's
+// THE TOWN PARK AND ITS WOOD, the World (registered for the room shape 'park', shared/src/woodsLayout.ts): one painted ground (paths, meadow
+// tones, forest floor, shores and beds of pond and river from a small distance field), the pond garden (outdoors/lakeScene.ts) at the top left,
+// the park's own pieces (parkPieces3d.ts: gate, summerhouse, camp fire, crooked tree, mushroom ring), the shared water, and a dense forest merged per 10-cell chunk so the camera and the sun's
 // shadow box only draw what they see. Trees between the camera and the avatar open in a soft hole (a dither, like the land's cut-away),
 // and the forest's trees on the camera's side stand low as saplings
 // (each shrinks about its own foot, shadow too), so no wall of crowns fills the phone's lower half at any camera angle. The season is the
 // town's (woodsSeason.ts). Draws only; the trees, rocks and patches you use are woodsNodes.ts.
 import * as THREE from 'three';
-import { TOWN_SEASON_TINTS, WOODS, WOODS_PATHS, woodsBridge, woodsJetty, type PaletteName, type Room } from '@pixel-hotel/shared';
+import { LAKE_POND_DECOR, PARK_RESTS, TOWN_SEASON_TINTS, WOODS, WOODS_PATHS, woodsBridge, woodsJetty, type PaletteName, type Room } from '@pixel-hotel/shared';
 import { GROUND_PAINT_GLSL, PATH_HALF } from '../fx/groundPaint.ts';
 import { createWaterLook, tagWater } from '../fx/waterLook3d.ts';
-import { box, hex, reducedMotion } from '../kit.ts';
+import { box, dropFlames, flame, hex, reducedMotion } from '../kit.ts';
 import { createSkyBackdrop } from '../fx/skyDome3d.ts';
+import { readEffects } from '../core/particles3d.ts';
+import { buildPondGarden } from '../outdoors/lakeScene.ts';
 import { Fireflies, Flyers, instanced, placeAt } from '../outdoors/outdoorKit.ts';
 import { addWood, EVERGREEN, type TriMesh, triGeometry } from '../outdoors/woodlandKit.ts';
+import { createSnowfall3d } from '../realm/snowfall3d.ts';
 import { mergeStatic } from '../room/mergeStatic.ts';
-import { timberPost } from '../square/streetPieces3d.ts';
+import { lanternPost, timberBench } from '../square/streetPieces3d.ts';
 import { createHourGrade, townHour } from '../square/townNight3d.ts';
 import type { World } from '../world.ts';
-import { bankEdge, groundY, LAND_PAD, landField, RIVER_Y, woodsScatter } from './woodsLand.ts';
+import { addCrookedTree, addParkPieces, GATE_TOP, gatePillars } from './parkPieces3d.ts';
+import { bankEdge, groundY, LAND_PAD, landField, RIVER_Y, riverBank, woodsScatter } from './woodsLand.ts';
 import { addBoulder, addFloe, addFlower, addPad, addReed, emptyTri, lantern, logPile, mixCol, plankJetty, signpost, stoneBridge } from './woodsModels.ts';
 import { createWoodsBirds } from './woodsBirds.ts';
 import { seasonGreens, SNOW_CAP_GLSL, snowOn, snowRgb, snowUps, woodsDress, type WoodsDress } from './woodsSeason.ts';
@@ -160,9 +165,23 @@ function groundMesh(d: WoodsDress): { mesh: THREE.Mesh; tex: THREE.DataTexture }
   tex.needsUpdate = true;
   const W = WOODS.w + 2 * LAND_PAD;
   const H = WOODS.h + 2 * LAND_PAD;
-  const geo = new THREE.PlaneGeometry(W, H, Math.round(W * 1.45), Math.round(H * 1.45)).rotateX(-Math.PI / 2).translate(WOODS.w / 2, 0, WOODS.h / 2);
+  // The pond's banks are steeper than the river's: the grid is finer there (both ways, so nothing splits).
+  const lines = (fine: number, end: number): number[] => {
+    const out = Array.from({ length: Math.round(LAND_PAD * 1.2) }, (_v, i) => -LAND_PAD + i / 1.2);
+    for (let v = 0; v < fine; v += 0.5) out.push(v);
+    const n = Math.round((end - fine) * 1.2);
+    for (let i = 0; i <= n; i++) out.push(fine + ((end - fine) * i) / n);
+    return out;
+  };
+  const xs = lines(WOODS.pond.w, WOODS.w + LAND_PAD);
+  const zs = lines(WOODS.pond.h, WOODS.h + LAND_PAD);
+  const geo = new THREE.PlaneGeometry(1, 1, xs.length - 1, zs.length - 1);
   const p = geo.getAttribute('position') as THREE.BufferAttribute;
-  for (let i = 0; i < p.count; i++) p.setY(i, groundY(p.getX(i), p.getZ(i)));
+  for (let i = 0; i < p.count; i++) {
+    const x = xs[i % xs.length]!;
+    const z = zs[Math.floor(i / xs.length)]!;
+    p.setXYZ(i, x, groundY(x, z), z);
+  }
   geo.computeVertexNormals();
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96 });
   m.customProgramCacheKey = () => `woods-ground:${d.snow}:${d.season}`;
@@ -211,10 +230,10 @@ function riverMesh(): THREE.BufferGeometry {
   const pos: number[] = [];
   const edge: number[] = [];
   const idx: number[] = [];
-  const S = 0.5;
-  for (let z = 8; z < 32; z += S) for (let x = -LAND_PAD; x < WOODS.w + LAND_PAD; x += S) {
+  const S = 0.75;
+  for (let z = 20; z < 44; z += S) for (let x = -LAND_PAD; x < WOODS.w + LAND_PAD; x += S) {
     const c = [[x, z], [x, z + S], [x + S, z + S], [x + S, z]] as const;
-    const e = c.map(([a, b]) => bankEdge(a, b));
+    const e = c.map(([a, b]) => riverBank(a, b));
     if (Math.min(...e) > 0.3) continue;
     const at = pos.length / 3;
     c.forEach(([a, b], k) => {
@@ -237,12 +256,12 @@ export interface WoodsView { group: THREE.Group; uniforms: WoodsUniforms; dress:
 let view: WoodsView | null = null;
 export const woodsView3d = (): WoodsView | null => view;
 
-export function buildWoodsWorld(_room: Room, dress: WoodsDress = woodsDress()): World {
+export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
   const group = new THREE.Group();
-  group.name = 'woodland';
+  group.name = 'town-park';
   const uniforms: WoodsUniforms = {
     uT: { value: 0 },
-    uMe: { value: new THREE.Vector3(WOODS.arrival.x, 0.6, WOODS.arrival.y) },
+    uMe: { value: new THREE.Vector3(WOODS.arrival.x, 0.62, WOODS.arrival.y) },
     uToCam: { value: new THREE.Vector3(1, 1, 1).normalize() },
   };
   createSkyBackdrop(group, -9);
@@ -315,6 +334,15 @@ export function buildWoodsWorld(_room: Room, dress: WoodsDress = woodsDress()): 
     const f = feet.get(t)!;
     while (f.leaf.length < n / 3) f.leaf.push(0);
   });
+  // The crooked tree stands with the forest's trees (same mesh); it never stands low.
+  {
+    const { x, y: z } = WOODS.crooked;
+    const t = chunk(tall, x, z);
+    const from = t.col.length;
+    addCrookedTree(t);
+    footed(t, x, 0, z, 0);
+    feet.get(t)!.leaf.push(...leafMask(t.col, from));
+  }
   // Under snow the meadow is thin and frosted, no flowers, and small ice floes lie where the lily pads were.
   const frost = (t: TriMesh, from: number, k: number): void => {
     const w = new THREE.Color(hex('white'));
@@ -377,21 +405,35 @@ export function buildWoodsWorld(_room: Room, dress: WoodsDress = woodsDress()): 
   const bridge = woodsBridge();
   const jetty = woodsJetty();
   built.add(stoneBridge(bridge, RIVER_Y, glass), plankJetty(jetty, -1.1));
-  const [tx, tz] = [WOODS.exits.town.c - 0.55, WOODS.exits.town.r - 1.6];
+  const [tx, tz] = [WOODS.exits.town.c - 1.5, WOODS.exits.town.r - 0.6];
   const [lx, lz] = [WOODS.exits.land.c - 1.6, WOODS.exits.land.r - 0.62];
-  built.add(signpost(tx, tz, Math.PI / 2 + Math.PI, glass), signpost(lx, lz, 0, glass), logPile(18.4, 34.2, 0.5), logPile(37.2, 34.6, -0.3));
-  const posts = [[22.2, 27.4], [27.6, 14.6 - 2.2], [13.2, 25.6]] as const;
-  for (const [x, z] of posts) {
-    const p = new THREE.Group();
-    p.position.set(x, 0, z);
-    timberPost(p, 0, 0, 1.6);
-    box(p, 0.4, 0.06, 0.06, 'walnut', 0.18, 1.34, 0, 0);
-    lantern(p, 0.26, 1.02, 0, glass);
-    built.add(p);
+  built.add(signpost(tx, tz, 0, glass), signpost(lx, lz, 0, glass), logPile(18.4, 46.2, 0.5), logPile(37.2, 46.6, -0.3));
+  for (const [x, z] of WOODS.lamps) lanternPost(built, x, z, glass);
+  for (const p of gatePillars()) lantern(built, p.x, GATE_TOP, p.z, glass);
+  for (const r of PARK_RESTS) if (r.kind === 'bench') {
+    const b = new THREE.Group();
+    b.position.set(r.x, 0, r.z);
+    b.rotation.y = r.yaw;
+    timberBench(b, 1.34, 0.44);
+    built.add(b);
   }
   mergeStatic(built, { palette: true });
   if (dress.snow) snowOn(built, 0.95, glass);
   group.add(built);
+  const pieces = emptyTri();
+  addParkPieces(pieces);
+  const pieceGeo = triGeometry(pieces);
+  if (dress.snow) pieceGeo.setAttribute('aUp', new THREE.Float32BufferAttribute(snowUps(pieces.nrm, pieces.col, false), 1));
+  const pieceMat = woodsMaterial(uniforms, { sway: 0, ...(dress.snow ? { snow: SNOW_NODES } : {}) });
+  const stands = new THREE.Mesh(pieceGeo, pieceMat);
+  stands.castShadow = stands.receiveShadow = true;
+  stands.name = 'park-pieces';
+  group.add(stands);
+  flame(group, WOODS.fire.x, 0.16, WOODS.fire.y, 0.34);
+  const garden = buildPondGarden(dress.snow);
+  group.add(garden.group);
+  const flakes = dress.snow ? createSnowfall3d(group) : null;
+  flakes?.setOn(readEffects() === 'full' && !reducedMotion());
 
   // Warm pools under the lanterns (one instanced mesh, only seen as it gets dark).
   const poolTex = (() => {
@@ -407,15 +449,16 @@ export function buildWoodsWorld(_room: Room, dress: WoodsDress = woodsDress()): 
     return t;
   })();
   const poolMat = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
-  const lamps = [...posts, [tx, tz], [lx, lz], [bridge.c - 0.2, bridge.r + bridge.h - 0.35], [bridge.c + bridge.w + 0.2, bridge.r + 0.35]] as const;
+  const pondLamps = LAKE_POND_DECOR.filter((d) => d.kind === 'lantern').map((d) => [d.x / 32, d.y / 32] as const);
+  const lamps = [...WOODS.lamps, ...pondLamps, ...gatePillars().map((p) => [p.x - 0.7, p.z] as const), [WOODS.fire.x, WOODS.fire.y], [tx, tz], [lx, lz], [bridge.c - 0.2, bridge.r + bridge.h - 0.35], [bridge.c + bridge.w + 0.2, bridge.r + 0.35]] as const;
   const pools = instanced(new THREE.PlaneGeometry(5.2, 5.2).rotateX(-Math.PI / 2), poolMat, lamps.map(([x, z]) => placeAt(x, 0.05, z)), undefined, false);
   pools.receiveShadow = false;
   pools.renderOrder = 2;
   group.add(pools);
 
-  const moths = new Flyers([{ x: 22, z: 33 }, { x: 27, z: 30 }, { x: 11, z: 11 }, { x: 25, z: 8 }, { x: 39, z: 28 }], [hex('butter'), hex('orchid'), hex('white')], 2, 0.8);
-  const flies = new Flyers([{ x: 9, z: 22 }, { x: 30, z: 18 }], [hex('cyan')], 1.6, 0.35, 'dragonfly');
-  const glow = [new Fireflies({ x0: 18, z0: 25, x1: 31, z1: 36 }, 16, 3), new Fireflies({ x0: 5, z0: 6, x1: 16, z1: 15 }, 12, 4), new Fireflies({ x0: 19, z0: 4, x1: 31, z1: 14 }, 10, 5), new Fireflies({ x0: 34, z0: 25, x1: 45, z1: 34 }, 10, 6)];
+  const moths = new Flyers([{ x: 22, z: 45 }, { x: 28, z: 9 }, { x: 13, z: 23 }, { x: 24, z: 17 }, { x: 39, z: 40 }], [hex('butter'), hex('orchid'), hex('white')], 2, 0.8);
+  const flies = new Flyers([{ x: 9, z: 34 }, { x: 30, z: 30 }], [hex('cyan')], 1.6, 0.35, 'dragonfly');
+  const glow = [new Fireflies({ x0: 18, z0: 37, x1: 31, z1: 48 }, 16, 3), new Fireflies({ x0: 0, z0: 2, x1: 17, z1: 24 }, 18, 4), new Fireflies({ x0: 19, z0: 3, x1: 34, z1: 25 }, 14, 5), new Fireflies({ x0: 32, z0: 47, x1: 37, z1: 52 }, 10, 6)];
   group.add(moths.group, flies.group, ...glow.map((g) => g.group));
 
   const birds = createWoodsBirds();
@@ -432,6 +475,8 @@ export function buildWoodsWorld(_room: Room, dress: WoodsDress = woodsDress()): 
     poolTex.dispose();
     birds.dispose();
     lowShadow.dispose();
+    dropFlames(group);
+    flakes?.dispose();
     if (view === me) view = null;
   });
 
@@ -450,6 +495,8 @@ export function buildWoodsWorld(_room: Room, dress: WoodsDress = woodsDress()): 
       look.update(t);
       const dark = grade.dark;
       look.setNight(dark);
+      garden.update(t, dark);
+      flakes?.update(dt, t, uniforms.uMe.value);
       glass.emissiveIntensity = 0.35 + 2.2 * dark;
       poolMat.opacity = (dress.snow ? 0.3 : 0.62) * dark; // snow is bright already: more would burn out
       pools.visible = dark > 0.02;

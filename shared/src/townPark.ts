@@ -1,11 +1,12 @@
 // L2e THE TOWN PARK, slice 1 (docs/PLAN-TOWN-PARK.md): the lakeside room IS the park (same rules, same save: trees, fish records, bait).
-// The castle square's WEST road (stalls.json town.exits, `to: 'park'`) walks there, like the carnival's east road; the park's south gate
-// (the lakeside's door cells) walks back onto the square three cells in from that road. Pure: no time, no rng.
+// The castle square's WEST road (stalls.json town.exits, `to: 'park'`) walks there, like the carnival's east road; the park's east gate
+// (woodsLayout.ts: the wood is part of the park since 24 Dec 2026) walks back onto the square three cells in from that road. Pure: no time, no rng.
 import { BUILD_CELL, DOOR_WIDTH, TOWN_PARK_ENABLED, TOWN_PARK_NAME } from './config.ts';
 import { townExitCells } from './carnivalGrounds.ts';
 import { doorX, doorY, type Room } from './room.ts';
 import { TOWN, type TownExit } from './square.ts';
 import type { Point, Rect } from './types.ts';
+import { isParkRoom, woodsArrival, woodsExitRect } from './woodsLayout.ts';
 
 /** The `to` value (stalls.json town.exits) that marks the road to the park. */
 export const PARK_EXIT_TO = 'park';
@@ -54,8 +55,9 @@ export function parkTownArrival(): Point | null {
   return { x: mid.x, y: mid.y + step };
 }
 
-/** The park's gate back to the square: the bottom row of cells at the lakeside's door (inside the floor, always free: the door zone). */
+/** The park's gate back to the square. The whole park (parkRoom): the end of the road in the east. The pond garden alone (the server): the bottom row of cells at the lakeside's door (inside the floor, always free: the door zone). */
 export function parkGateRect(room: Room): Rect {
+  if (isParkRoom(room)) return woodsExitRect('town');
   const x = doorX(room);
   const y = doorY(room);
   return { x: x - DOOR_WIDTH / 2, y: y - BUILD_CELL, w: DOOR_WIDTH, h: BUILD_CELL };
@@ -69,5 +71,6 @@ export function onParkGate(room: Room, p: Point): boolean {
 /** Where you stand in the park when you come in by the west road: on the path, two and a half cells in from the gate (off it, so the
  * gate is armed at once and the first step back out works). */
 export function parkArrival(room: Room): Point {
+  if (isParkRoom(room)) return woodsArrival('town');
   return { x: doorX(room), y: doorY(room) - 2.5 * BUILD_CELL };
 }

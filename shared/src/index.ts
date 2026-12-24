@@ -186,6 +186,7 @@ export * from './companion.ts';
 export * from './carnivalPrizes.ts';
 export * from './carnivalGames.ts';
 export * from './carnivalGrounds.ts';
+export * from './woodsLayout.ts';
 export * from './woods.ts';
 export * from './southBeach.ts';
 export * from './castle.ts';

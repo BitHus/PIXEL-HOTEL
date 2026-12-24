@@ -5,7 +5,7 @@ import { setStageView, stageLockLine } from './stageStore.ts';
 
 describe('lock words', () => {
   it('say what you have, what it takes and how to earn more', () => {
-    expect(stageLock('woods', { renown: 120, level: 1 })).toEqual({ hint: '120 of 200 renown', locked: `120 of 200 renown. Serve guests: ${RENOWN_BASE} or more each.` });
+    expect(stageLock('worlds', { renown: 120, level: 1 })).toEqual({ hint: '120 of 280 renown', locked: `120 of 280 renown. Serve guests: ${RENOWN_BASE} or more each.` });
     expect(renownLock(980, 1000).hint).toBe('980 of 1,000 renown');
     expect(levelLock(1, 2).locked).toBe('Level 1 of 2. Serve guests to level up.');
   });

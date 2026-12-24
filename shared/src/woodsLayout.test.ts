@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+import { BUILD_CELL } from './config.ts';
+import { WOODS_CAST_REACH_PX, WOODS_REACH_PX } from './config/woods.ts';
+import { getFurnitureType, roomBlockers } from './furniture.ts';
+import { castSpots, isWaterCell, treeStand, TREE_COUNT } from './lakeLayout.ts';
+import { buildNavGrid, cellAt, findPath, isCellFree } from './nav.ts';
+import { buildWalkGrid } from './navHeights.ts';
+import { liveSpaceDef } from './net/liveSpace.ts';
+import { parkSeats } from './parkSeats.ts';
+import { createRoom, rectsOverlap } from './room.ts';
+import { onParkGate, parkArrival } from './townPark.ts';
+import { woodsCast, woodsStands, woodsWaterAt } from './woods.ts';
+import {
+  inPondCell, isParkRoom, PARK_RESTS, parkRoom, pondRoom, pondWirePoint, riverMid, WOODS, WOODS_NODES, woodsArrival, woodsBlocked, woodsBridge, woodsCell,
+  woodsExitRect, woodsGateAt,
+} from './woodsLayout.ts';
+
+const saved = createRoom(0, 'lakeside', 1, 0);
+const park = parkRoom(saved);
+const grid = buildWalkGrid(park, []);
+const from = woodsArrival();
+const px = (c: number, r: number) => ({ x: (c + 0.5) * BUILD_CELL, y: (r + 0.5) * BUILD_CELL });
+const reach = (p: { x: number; y: number }) => {
+  const c = cellAt(grid, p);
+  return isCellFree(grid, c.c, c.r) && findPath(grid, from, p) !== null;
+};
+
+/** Every id the woodland ever put in a save (GameState.woods): they stay for ever, whatever moves. */
+const SAVED_IDS = ['t19_28', 't29_28', 't20_34', 't28_34', 't16_32', 't8_31', 't7_28', 't33_33', 't36_27', 't42_27', 't41_33', 't20_9', 't21_5', 't28_6', 't29_10', 't14_13', 't6_12', 't12_6', 't34_14', 't36_7', 't43_13', 't17_7', 'r38_7', 'r41_6', 'r43_9', 'r41_12', 'r36_13', 'r44_31', 'p7_8', 'p9_6', 'p12_13', 'p8_13', 'p24_5', 'p27_11', 'p22_12', 'p21_26', 'p30_30', 'p12_31', 'p38_33', 'p39_26'];
+
+describe('the town park and its wood are one place', () => {
+  it('shows the saved lakeside room wide and never changes the saved one', () => {
+    expect(saved).toEqual(createRoom(0, 'lakeside', 1, 0));
+    expect([saved.w, saved.h]).toEqual([WOODS.pond.w * BUILD_CELL, WOODS.pond.h * BUILD_CELL]);
+    expect(isParkRoom(park)).toBe(true);
+    expect([park.kind, park.id, park.w, park.h]).toEqual(['lakeside', saved.id, WOODS.w * BUILD_CELL, WOODS.h * BUILD_CELL]);
+    expect(pondRoom(park)).toEqual({ ...saved, shape: 'lakeside' });
+    const inn = createRoom(1, 'shop', 1, 0);
+    expect(parkRoom(inn)).toBe(inn);
+  });
+
+  it('keeps every id a save may hold', () => {
+    expect(WOODS_NODES.map((n) => n.id).sort()).toEqual([...SAVED_IDS].sort());
+  });
+
+  it('puts every thing on its own cell, off the gates, the seats and the pond garden', () => {
+    const cells = new Set<string>();
+    for (const n of WOODS_NODES) {
+      const [c, r] = [Math.floor(n.x / BUILD_CELL), Math.floor(n.y / BUILD_CELL)];
+      expect(cells.has(`${c},${r}`), n.id).toBe(false);
+      cells.add(`${c},${r}`);
+      expect(inPondCell(c, r), n.id).toBe(false);
+      expect(['open', 'forest'], n.id).toContain(woodsCell(c, r));
+      if (n.kind === 'patch') expect(woodsBlocked(c, r), n.id).toBe(false);
+      const cell = { x: c * BUILD_CELL, y: r * BUILD_CELL, w: BUILD_CELL, h: BUILD_CELL };
+      for (const g of ['town', 'land'] as const) expect(rectsOverlap(cell, woodsExitRect(g)), n.id).toBe(false);
+      for (const b of PARK_RESTS) expect(Math.hypot(b.x - n.x / BUILD_CELL, b.z - n.y / BUILD_CELL), n.id).toBeGreaterThan(0.9);
+    }
+  });
+
+  it('reaches everything on foot: trees, rocks, patches, the pond, its trees and seats, the logs, the landmarks', () => {
+    for (const n of WOODS_NODES) {
+      const ok = woodsStands(n, from).filter(reach);
+      expect(ok.length, n.id).toBeGreaterThan(0);
+      expect(Math.hypot(ok[0]!.x - n.x, ok[0]!.y - n.y)).toBeLessThanOrEqual(WOODS_REACH_PX);
+    }
+    for (let i = 0; i < TREE_COUNT; i++) expect(reach(treeStand(i)), `pond tree ${i}`).toBe(true);
+    for (const s of parkSeats(WOODS.pond.w, WOODS.pond.h)) expect(reach({ x: s.stand.x * BUILD_CELL, y: s.stand.z * BUILD_CELL }), `bench ${s.bench}`).toBe(true);
+    for (const b of PARK_RESTS) for (const s of b.seats) expect(reach({ x: s.stand.x * BUILD_CELL, y: s.stand.z * BUILD_CELL }), `rest ${b.x},${b.z}`).toBe(true);
+    for (const p of [WOODS.gazebo, WOODS.glade, WOODS.ball, { x: WOODS.crooked.x, y: WOODS.crooked.y - 1.5 }, { x: WOODS.fire.x + 1.2, y: WOODS.fire.y }]) expect(reach({ x: p.x * BUILD_CELL, y: p.y * BUILD_CELL })).toBe(true);
+  });
+
+  it('walks to both roads out; you never arrive on one, and the town gate is the park gate', () => {
+    for (const g of ['town', 'land'] as const) {
+      const r = woodsExitRect(g);
+      const mid = { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+      expect(reach(mid), g).toBe(true);
+      expect(woodsGateAt(woodsArrival(g), 16), g).toBeNull();
+      expect(woodsGateAt(mid)).toBe(g);
+      expect(onParkGate(park, mid)).toBe(g === 'town');
+    }
+    expect(parkArrival(park)).toEqual(woodsArrival('town'));
+  });
+
+  it('crosses the river only by the bridge', () => {
+    const b = woodsBridge();
+    const path = findPath(grid, from, px(24, 43))!;
+    const mid = riverMid(25.5) * BUILD_CELL;
+    const i = path.findIndex((p) => p.y >= mid);
+    const [a, z] = [path[i - 1]!, path[i]!];
+    const x = a.x + ((z.x - a.x) * (mid - a.y)) / (z.y - a.y || 1);
+    expect(x).toBeGreaterThan(b.c * BUILD_CELL);
+    expect(x).toBeLessThan((b.c + b.w) * BUILD_CELL);
+  });
+
+  it('casts into the river from a bank; the pond keeps its own casts, all at the pond', () => {
+    const water = { x: 11 * BUILD_CELL, y: 31.5 * BUILD_CELL };
+    expect(woodsWaterAt(water)).toBe(true);
+    const cast = woodsCast({ x: 11 * BUILD_CELL, y: 39.5 * BUILD_CELL }, water, WOODS_CAST_REACH_PX)!;
+    expect(reach(cast.spot)).toBe(true);
+    expect(woodsWaterAt(cast.spot)).toBe(false);
+    expect(woodsCast(from, { x: from.x, y: from.y }, WOODS_CAST_REACH_PX)).toBeNull();
+    for (let r = 0; r < WOODS.pond.h; r++) for (let c = 0; c < WOODS.pond.w; c++) if (isWaterCell(c, r)) expect(woodsWaterAt(px(c, r))).toBe(false);
+    const spots = castSpots(grid);
+    expect(spots.length).toBeGreaterThan(10);
+    for (const s of spots) expect(s.x < WOODS.pond.w * BUILD_CELL && s.y < WOODS.pond.h * BUILD_CELL).toBe(true);
+  });
+
+  it('online: the server keeps its 18 x 12 park, and your own spot always lands on a free cell of it', () => {
+    const def = liveSpaceDef('park')!;
+    expect([def.room.w, def.room.h]).toEqual([WOODS.pond.w * BUILD_CELL, WOODS.pond.h * BUILD_CELL]);
+    const inside = px(9, 9);
+    expect(pondWirePoint(inside)).toBe(inside);
+    const small = buildNavGrid(def.room, roomBlockers(def.room, [], getFurnitureType));
+    for (const p of [px(30, 7), px(9, 20), px(40, 42), px(24, 49), px(0, 50), { x: -5, y: 3 }]) {
+      const w = cellAt(small, pondWirePoint(p));
+      expect(isCellFree(small, w.c, w.r), `${p.x},${p.y}`).toBe(true);
+    }
+  });
+});

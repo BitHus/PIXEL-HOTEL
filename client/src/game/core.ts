@@ -42,6 +42,8 @@ export async function setupCore(g: G0) {
   sound.setMusic('title');
   const titleChoice = await runTitleScreen(ui, peek, storage, sound);
   const { api, notice } = LocalGameAPI.open(storage);
+  api.parkWide = false; // the frozen 2D lake is the 18 x 12 cells of the saved room
+  api.grid = api.buildGrid();
   // New game over a save: the old one becomes the backup, then the character maker runs as for any new game.
   if (titleChoice === 'new' && peek.exists) api.newGame();
   // The device settings, read again: the title Settings may have changed them.

@@ -88,7 +88,8 @@ import { setupTavernHud3d } from './game/tavernHud3d.ts';
 import { groundY } from './blocks/blockLayout.ts';
 import { U } from './kit.ts';
 import { buildFarmWorld } from './outdoors/farmScene.ts';
-import { buildLakeWorld } from './outdoors/lakeScene.ts';
+import { PARK_SHAPE } from '@pixel-hotel/shared';
+import { buildParkWorld } from './woods/woodsScene.ts';
 import { OwnAvatar3d } from './people/ownAvatar.ts';
 import type { Realm3d } from './realm/realm3d.ts';
 import { setupDowsing3d } from './game/dowsing3d.ts';
@@ -144,7 +145,7 @@ async function start(): Promise<void> {
   addLamps(stage, room.w / U, room.h / U);
   // Outdoor kinds build their own ground (no tavern building): the farm and the lakeside.
   registerWorld(['farm'], buildFarmWorld);
-  registerWorld(['lakeside'], buildLakeWorld);
+  registerShapeWorld(PARK_SHAPE, () => buildParkWorld());
   registerShapeWorld(BIG_SQUARE_SHAPE, buildSquareWorld); // W1a BIG WORLD (?world=big): the same town, its room also holds the walked roads
   registerShapeWorld('castle_square', buildSquareWorld); // CS1 THE CASTLE SQUARE (a data room, shown only while its flag is on)
   // TAVERN 22 DEC: the board over the tavern's hearth carries the tavern's own name (known before the first room is built).

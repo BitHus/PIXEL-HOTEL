@@ -5,7 +5,7 @@
 //   3. the stick / WASD pushed out through the door for DOOR_LEAN_MS while on its mat.
 // A floor tap, a hold-walk or a path that ends on or crosses a mat never goes. The pure step (doorStep) is tested; the watch (createDoorWatch)
 // reads the stick store and drives the button. Open roads that need a walk to the map's far edge keep their walk-on exits (NOTES DOOR INTENT).
-import { DOOR_LEAN_DOT, DOOR_LEAN_MS, doorZoneRect, type Point, type Room } from '@pixel-hotel/shared';
+import { DOOR_LEAN_DOT, DOOR_LEAN_MS, doorZoneRect, isParkRoom, parkGateRect, type Point, type Room } from '@pixel-hotel/shared';
 import { hideDoorOffer, showDoorOffer } from './doorOffer3d.ts';
 
 export interface Vec {
@@ -16,6 +16,7 @@ export interface Vec {
 /** Straight out through a room's bottom door (tavern, suite, visit, hall, park gate) and through a back-wall door. */
 export const OUT_DOWN: Vec = { x: 0, y: 1 };
 export const OUT_UP: Vec = { x: 0, y: -1 };
+export const OUT_RIGHT: Vec = { x: 1, y: 0 };
 
 /** Pure: does a push (stick / keys ground direction, room px) point out through a door (outward direction)? */
 export function leansOut(push: Vec | null, out: Vec): boolean {
@@ -60,7 +61,7 @@ export function doorStep(s: DoorIntentState, f: DoorFrame): { s: DoorIntentState
 
 /** The middle of a room's door zone (room px). */
 export function matMiddle(room: Room): Point {
-  const z = doorZoneRect(room);
+  const z = isParkRoom(room) ? parkGateRect(room) : doorZoneRect(room);
   return { x: z.x + z.w / 2, y: z.y + z.h / 2 };
 }
 

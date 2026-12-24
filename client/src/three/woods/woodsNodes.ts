@@ -1,8 +1,8 @@
-// R22-PLACE THE WOODLAND, the things you use: the trees you chop, the ore rocks and the wild patches, as instanced meshes (one draw call a
+// THE PARK'S WOOD, the things you use: the trees you chop, the ore rocks and the wild patches, as instanced meshes (one draw call a
 // kind), with their moving looks: a shake per hit, the fall away from the axe, a stump, a young tree as it grows back, rubble, an empty
 // bush, and a burst of chips or leaves. Shows what the GameAPI said (WoodsNodeView); no rules here.
 import * as THREE from 'three';
-import { WOODS_NODES, woodsRegrowMs, type Point, type WoodsNode, type WoodsNodeView } from '@pixel-hotel/shared';
+import { WOODS, WOODS_NODES, woodsRegrowMs, type Point, type WoodsNode, type WoodsNodeView } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 import { type WoodKind, woodGeometry, woodHash } from '../outdoors/woodlandKit.ts';
 import { leafMask, NODE_CUT_R, SNOW_NODES, SNOW_TREES, woodsMaterial, type WoodsView } from './woodsScene.ts';
@@ -73,7 +73,7 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
   };
   const keys = WOODS_NODES.map((n, i): [string, string] => {
     if (n.kind === 'tree') {
-      const north = n.y < 19 * 32;
+      const north = n.y < WOODS.river.mid * 32;
       const h = woodHash(i, 5, 2);
       const kind = north ? (h < 0.45 ? 'spruce' : h < 0.75 ? 'tall' : 'birch') : h < 0.45 ? 'round' : h < 0.75 ? 'birch' : 'tall';
       return [want(`tree-${kind}`, i, () => wood(kind as (typeof TREE_KINDS)[number]), leaves), want('stump', i, stumpGeometry, solid)];
