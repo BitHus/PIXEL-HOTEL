@@ -172,7 +172,7 @@ function fruitTree(s: number, full: boolean, kind: TreeFruit): Built {
   } else if (kind === 'blossom' && full) {
     some.filter((b) => Math.hypot(b.x, b.z) > 0.3).slice(0, 7).forEach((b, i) => {
       const a = Math.atan2(b.z, b.x) + (dent(i, 6, 2) - 0.5) * 0.8;
-      const [x, y, z] = onBunch(b, a, 0.35, s, 0.96);
+      const [x, y, z] = onBunch(b, a, 0.35, s, 0.91);
       bloom(out, x, y, z, 0.15, bunchOut(b, a, 0.35), mixTone('white', 'rose', 0.12), mixTone('rose', 'orchid', 0.3), mixTone('gold', 'butter', 0.4));
     });
   }
