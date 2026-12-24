@@ -4,6 +4,7 @@ import { ramp4, type Look } from '../look3d.ts';
 import type { BlockyBuilder } from './builder.ts';
 import { blade, button, patch, raised, ringPoint, sew, shell, type Paint, type Ring } from './clothKit.ts';
 import { fixedRamp, glint, leafRow } from './clothes.ts';
+import { flatPoly } from './shapes.ts';
 import { belt, floorY, legs, seat, shinLen, SIDES, sideOf, skinLegs, skirt, thighLen, trousers } from './garments.ts';
 
 type F = BlockyBuilder;
@@ -87,24 +88,25 @@ export const BOTTOMS: Record<string, Part> = {
     const D = P.torsoD / 2;
     trousers(f, B[1], { thigh: 0.012, knee: 0.012, hem: 0.014, up: 0.085, cuff: B[0], cuffH: 0.04 });
     // waist and bib stand proud of whatever the top draws on the chest
-    const g = 0.034;
+    const g = 0.024;
     const t = P.taper;
     const w: Ring[] = [
       { y: h * 0.62, rx: (W + g) * 0.95, rz: (D + g) * 0.95, sh: 0.9 },
       { y: h * 0.6, rx: (W + g) * 0.96, rz: (D + g) * 0.97 },
       { y: h * 0.14, rx: W + g, rz: D + g },
       { y: 0.05, rx: W + g, rz: D + g },
-      { y: -0.06, rx: W + 0.02, rz: D + 0.02, sh: 0.9 },
+      { y: -0.045, rx: W + 0.018, rz: D + 0.018, sh: 0.9 },
+      { y: -0.085, rx: W - 0.02, rz: D - 0.02, sh: 0.7 },
     ];
     const half = [0.62, 0.64, 0.74];
     shell(f, 'chest', w.slice(0, 3), B[1], { cols: 6, arc: (j) => [-half[j]!, half[j]!], lip: [0.95, 0.03] });
-    shell(f, 'chest', [{ ...w[2]!, rx: W + g - 0.02, rz: D + g - 0.02, y: h * 0.145, sh: 0.7 }, w[2]!, w[3]!, w[4]!], B[1], { cols: 12, turn: 0.5 });
+    shell(f, 'chest', [{ ...w[2]!, rx: W + g - 0.02, rz: D + g - 0.02, y: h * 0.145, sh: 0.7 }, w[2]!, w[3]!, w[4]!, w[5]!], B[1], { cols: 12, turn: 0.5 });
     sew(f, 'chest', w, raised([[-0.065, 0.045], [-0.065, -0.025], [-0.04, -0.045], [0.04, -0.045], [0.065, -0.025], [0.065, 0.045]], 0.014, 0.01), B[2], 0, h * 0.36);
     sew(f, 'chest', w, patch(0.13, 0.014, 0.008), B[0], 0, h * 0.46, { out: 0.014 });
-    const up: Ring[] = [{ y: h + 0.005, rx: W * t + 0.012, rz: D * t + 0.012 }, { y: h * 0.3, rx: W + 0.022, rz: D + 0.022 }, { y: 0, rx: W + 0.03, rz: D + 0.03 }];
+    const up: Ring[] = [{ y: h + 0.005, rx: W * t + 0.004, rz: D * t + 0.004 }, { y: h * 0.7, rx: W * (t + 0.045) + 0.004, rz: D * (t + 0.05) + 0.004 }, { y: h * 0.28, rx: W + 0.004, rz: D + 0.004 }, { y: 0, rx: W + 0.012, rz: D + 0.012 }];
     for (const sx of [-1, 1]) {
       sew(f, 'chest', up, patch(0.048, h * 0.42, 0.02), B[1], sx * 0.115, h * 0.78, { rz: -sx * 0.05 });
-      sew(f, 'chest', up, patch(0.048, h * 0.92, 0.018), B[1], sx * 0.075, h * 0.52, { dir: -1, rz: -sx * 0.22 });
+      for (const [x, y] of [[0.105, h * 0.8], [0.055, h * 0.36]] as const) sew(f, 'chest', up, patch(0.048, h * 0.5, 0.02), B[1], sx * x, y, { dir: -1, rz: sx * 0.27 });
       sew(f, 'chest', w, button(0.028), 'gold', sx * 0.108, h * 0.56, { out: 0.02, kind: 'metal' });
       sew(f, 'chest', w, patch(0.075, 0.06, 0.016), B[2], sx * 0.165, -0.01, { rz: sx * 0.06 });
     }
@@ -124,19 +126,19 @@ export const BOTTOMS: Record<string, Part> = {
     const at = (k: number): { rx: number; rz: number } => ({ rx: W + 0.14 * k ** 1.2, rz: D + 0.125 * k ** 1.1 });
     const r: Ring[] = [...cut.map((k, j): Ring => ({ y: y0 - H * k, ...at(k), fold: 0.03 * Math.min(1, k * 1.6), sh: j ? 1 : 0.8 })), { y: y1 + 0.006, rx: W + 0.1, rz: D + 0.09, fold: 0.03, sh: 0.4 }];
     // the check: gold-green lines down every other pleat, two crimson bands round, bright where they cross
-    shell(f, 'skirt', r, (i, j) => (j === 5 ? 'outline' : j === 1 || j === 3 ? (i % 4 === 0 ? 'gold' : acc) : i % 4 === 0 ? 'gold' : i % 4 === 2 ? B[2] : 'forest'), { folds: 14, crease: 0.76 });
+    shell(f, 'skirt', r, (i, j) => (j === 5 ? 'outline' : j === 1 ? (i % 4 === 0 ? 'butter' : 'gold') : j === 3 ? (i % 4 === 0 ? 'gold' : acc) : i % 4 === 0 ? 'green' : i % 4 === 2 ? B[2] : 'forest'), { folds: 12, crease: 0.76 });
     f.hemFront = Math.max(f.hemFront ?? 0, D + 0.12);
     // the loose end of the plaid with a gold fringe line
     const px = W + 0.075;
     const end: Ring[] = [
       { y: 0.05, rx: 0.02, rz: 0.075, x: px - 0.07 },
       { y: -0.05, rx: 0.026, rz: 0.1, x: px + 0.0 },
-      { y: -0.17, rx: 0.026, rz: 0.115, x: px + 0.09 },
-      { y: -0.2, rx: 0.026, rz: 0.118, x: px + 0.108 },
-      { y: -0.235, rx: 0.02, rz: 0.12, x: px + 0.125, sh: 0.9 },
-      { y: -0.23, rx: 0.004, rz: 0.1, x: px + 0.12, sh: 0.4 },
+      { y: -0.17, rx: 0.026, rz: 0.115, x: px + 0.055 },
+      { y: -0.2, rx: 0.026, rz: 0.118, x: px + 0.066 },
+      { y: -0.235, rx: 0.02, rz: 0.12, x: px + 0.076, sh: 0.9 },
+      { y: -0.23, rx: 0.004, rz: 0.1, x: px + 0.072, sh: 0.4 },
     ];
-    shell(f, 'skirt', end, [acc, acc, 'gold', 'forest', 'outline'], { cols: 6 });
+    shell(f, 'skirt', end, ['forest', 'forest', acc, 'gold', 'outline'], { cols: 4, turn: 0.5 });
     belt(f, 'walnut', 'gold', 'sheen', { h: 0.07, size: 0.056, grow: 0.024 });
     f.add('skirt', button(0.05, 0.03, 8), 'silver', W + 0.02, 0.03, 0.09, { ry: 0.9, kind: 'sheen' });
     sew(f, 'skirt', r, patch(0.045, 0.12, 0.016), 'walnut', 0.115, -0.075, { rz: 0.12 });
@@ -163,11 +165,11 @@ export const BOTTOMS: Record<string, Part> = {
         { y: -T - 0.064, rx: a + 0.022, rz: a + 0.028, w: 1, sh: 0.86 },
         { y: -T - 0.064, rx: a - 0.01, rz: a - 0.01, w: 1, sh: 0.5 },
       ];
-      shell(f, `thigh${s}`, r, [B[1], B[1], B[1], acc, acc, 'outline'], { folds: 7, crease: 0.8, bone2: `shin${s}` });
+      shell(f, `thigh${s}`, r, [B[1], B[1], B[1], acc, acc, 'outline'], { folds: 7, crease: 0.88, bone2: `shin${s}` });
       // the garter: a gold rosette and two ribbon ends on the outer side
       const gx = sx * (a + 0.034);
       f.add(`shin${s}`, button(0.036, 0.026, 8), 'gold', gx, -0.048, 0.03, { ry: sx * 1.2, kind: 'sheen' });
-      for (const k of [0, 1]) f.add(`shin${s}`, blade(0.055, 0.17, 0.012, 1, 0.75), 'crimson', gx, -0.045, 0.02 - k * 0.03, { rz: -sx * (1.75 + k * 0.42) });
+      for (const k of [0, 1]) f.add(`shin${s}`, blade(0.05, 0.085, 0.012, 1, 0.75), 'crimson', gx, -0.045, 0.034 - k * 0.024, { rz: -sx * (2.75 + k * 0.3), ry: sx * 0.6 });
     }
     socks(f, 'cream', 0.1);
     for (const y of [-0.005, -0.045]) f.add('hips', button(0.018), 'gold', 0, y, D + 0.022, { kind: 'sheen' });
@@ -197,14 +199,14 @@ export const BOTTOMS: Record<string, Part> = {
     const g = [0.16, 0.36, 0.56, 0.72, 0.78, 0.78];
     const gold: Paint = ['gold', 'metal'];
     const n = 20;
-    shell(f, 'skirt', r, (i, j) => (i < 0 || i >= n ? 'plum' : j === 3 || ((i === 0 || i === n - 1) && j < 4) ? gold : j === 4 ? 'plum' : j === 0 ? acc : j === 1 ? 'navy' : 'plum'), { folds: n / 2, arc: (j) => [g[j]!, PI * 2 - g[j]!], lip: [0.95, 0.03], crease: 0.82 });
+    shell(f, 'skirt', r, (i, j) => (i < 0 || i >= n ? 'plum' : j === 3 || ((i === 0 || i === n - 1) && j < 4) ? gold : j < 2 ? 'navy' : 'plum'), { folds: n / 2, arc: (j) => [g[j]!, PI * 2 - g[j]!], lip: [0.95, 0.03], crease: 0.82 });
     f.hemFront = Math.max(f.hemFront ?? 0, D + 0.2);
-    shell(f, 'skirt', [{ y: 0.065, rx: W, rz: D, sh: 0.8 }, { y: 0.06, rx: W + 0.022, rz: D + 0.022 }, { y: 0.02, rx: W + 0.024, rz: D + 0.024, sh: 0.9 }], gold, { cols: 12, turn: 0.5 });
-    f.add('skirt', raised([[0, -0.07], [0.04, 0], [0, 0.05], [-0.04, 0]], 0.03, 0.014, 0.8), 'cyan', 0, 0.03, D + 0.026, { kind: 'glow' });
+    shell(f, 'skirt', [{ y: 0.065, rx: W, rz: D, sh: 0.8 }, { y: 0.06, rx: W + 0.03, rz: D + 0.03 }, { y: 0.018, rx: W + 0.042, rz: D + 0.042, sh: 0.9 }], gold, { cols: 12, turn: 0.5 });
+    f.add('skirt', raised([[0, -0.07], [0.04, 0], [0, 0.05], [-0.04, 0]], 0.03, 0.014, 0.8), 'cyan', 0, 0.03, D + 0.044, { kind: 'glow' });
     // stars sewn on the night cloth, front quarters and back
     for (const [a, k, s] of [[1.0, 0.55, 0.03], [-1.05, 0.42, 0.024], [2.5, 0.5, 0.03], [-2.7, 0.62, 0.024], [PI, 0.36, 0.026]] as const) {
       const p = ringPoint({ y: y0 - H * k, ...at(k) }, a);
-      f.add('skirt', raised([[0, -s], [s * 0.3, -s * 0.3], [s, 0], [s * 0.3, s * 0.3], [0, s], [-s * 0.3, s * 0.3], [-s, 0], [-s * 0.3, -s * 0.3]].map(([x, y]) => [x!, y!] as [number, number]), 0.004, 0.002, 1), 'white', p.x * 1.04, p.y, p.z * 1.04, { ry: a, kind: 'glow' });
+      f.add('skirt', flatPoly([[0, -s], [s * 0.3, -s * 0.3], [s, 0], [s * 0.3, s * 0.3], [0, s], [-s * 0.3, s * 0.3], [-s, 0], [-s * 0.3, -s * 0.3]]), 'white', p.x * 1.05, p.y, p.z * 1.05, { ry: a, kind: 'glow' });
     }
     glint(f, 'skirt', 'cyan', 0.06, 0.21, -(W + 0.16), y0 - H * 0.5, D + 0.02);
     glint(f, 'skirt', 'cyan', 0.055, 0.64, W + 0.14, y0 - H * 0.55, -D - 0.06);
@@ -218,8 +220,8 @@ export const BOTTOMS: Record<string, Part> = {
     const D = f.P.torsoD / 2;
     skinLegs(f, L.skin[1], L.skin[1], -0.035);
     skirt(f, B[1], { up: 0.05, out: 0.2, outZ: 0.17, folds: 12, depth: 0.036, trim: B[0], trimH: 0.05 });
-    shell(f, 'hips', [{ y: 0.062, rx: W - 0.005, rz: D - 0.005, sh: 0.8 }, { y: 0.056, rx: W + 0.014, rz: D + 0.014 }, { y: 0.0, rx: W + 0.018, rz: D + 0.018, sh: 0.9 }], B[2], { cols: 12, turn: 0.5 });
-    for (const s of [-1, 1]) f.add('hips', raised([[0, -0.012], [0.07, -0.035], [0.07, 0.035], [0, 0.012]], 0.024, 0.01), B[0], 0, 0.03, D + 0.016, { rz: s < 0 ? PI : 0 });
+    shell(f, 'hips', [{ y: 0.062, rx: W - 0.005, rz: D - 0.005, sh: 0.8 }, { y: 0.056, rx: W + 0.02, rz: D + 0.02 }, { y: 0.0, rx: W + 0.036, rz: D + 0.036, sh: 0.9 }], B[2], { cols: 12, turn: 0.5 });
+    for (const s of [-1, 1]) f.add('hips', raised([[0, -0.012], [0.07, -0.035], [0.07, 0.035], [0, 0.012]], 0.024, 0.01), B[0], 0, 0.03, D + 0.03, { rz: s < 0 ? PI : 0 });
   },
   // Greenfinger, rare, SHEEN: forest leggings wound with lime vines, a skirt of big leaves standing out round the hips, a gold seed pod
   vine_wrap: (f) => {

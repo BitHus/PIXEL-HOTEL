@@ -48,6 +48,7 @@ export function buildWaistApron(f: F): void {
   shell(f, 'chest', r, 'cream', { cols: 12, turn: 0.5 });
   const s: Ring[] = [r[2]!, { y: y1, rx: Math.max(W + 0.07, W + z - D), rz: z, sh: 0.94 }];
   shell(f, 'skirt', s, 'cream', { cols: 6, arc: (j) => [-0.95 - j * 0.1, 0.95 + j * 0.1], lip: [0.96, 0.02] });
+  shell(f, 'skirt', s.map((q) => ({ ...q, rx: q.rx - 0.012, rz: q.rz - 0.012 })), 'sand', { cols: 4, arc: (j) => [0.95 + j * 0.1, -0.95 - j * 0.1] });
   sew(f, 'skirt', s, raised([[-0.075, 0.035], [-0.075, -0.02], [-0.05, -0.04], [0.05, -0.04], [0.075, -0.02], [0.075, 0.035]], 0.014, 0.01), 'cream', 0, -0.07);
   sew(f, 'skirt', s, patch(0.15, 0.014, 0.006), 'sand', 0, -0.04, { out: 0.014 });
 }
@@ -131,7 +132,7 @@ export const OUTER: Record<string, Outer> = {
       { y: y - 0.06, rx: rx * 0.72, rz: rz * 0.72, e: 0.8, at: wave(-0.012), sh: 0.7 },
       { y: y - 0.05, rx: 0.2, rz: 0.15, e: 0.8, sh: 0.5 },
     ];
-    shell(f, 'chest', r, (_i, j) => (j === 2 ? 'silver' : a), { folds: 13, crease: 0.72 });
+    shell(f, 'chest', r, (_i, j) => (j === 2 ? 'silver' : a), { folds: 13, crease: 0.72, keep: true });
     shell(f, 'chest', [{ y: y - 0.045, rx: 0.245, rz: 0.185, e: 0.7 }, { y: y - 0.09, rx: 0.25, rz: 0.19, e: 0.7, sh: 0.85 }], [b, 'sheen'], { cols: 12, turn: 0.5 });
     f.add('chest', raised([[0, -0.065], [0.04, 0.0], [0, 0.04], [-0.04, 0.0]], 0.03, 0.014, 0.8), b, 0, y - 0.13, f.P.torsoD / 2 + 0.03, { kind: 'sheen' });
   },
@@ -148,18 +149,20 @@ export const OUTER: Record<string, Outer> = {
       f.box('hips', 0.036, len, 0.036, a, x, 0.02 - len / 2, z, { r: 0.012, s: 0, rz });
       f.box('hips', 0.052, 0.045, 0.052, b, x + Math.sin(rz) * len * 0.5, 0.015 - len, z, { s: 0, rz, taperTop: 0.6 });
     }
-    const cx = W + 0.045;
+    const cx = W - 0.05;
+    const cz = z + 0.02;
     for (const k of [0, 1]) {
-      f.add('hips', ring(0.1 - k * 0.012, 0.055, 10), a, cx + k * 0.02, -0.15 + k * 0.01, 0.02, { ry: PI / 2 });
-      f.add('hips', ring(0.1 - k * 0.012, 0.055, 10), a, cx - 0.012 + k * 0.02, -0.15 + k * 0.01, 0.02, { ry: -PI / 2 });
+      f.add('hips', ring(0.095 - k * 0.012, 0.05, 10), k ? b : a, cx, -0.12 + k * 0.008, cz + k * 0.014, { ry: 0.25 });
+      f.add('hips', ring(0.095 - k * 0.012, 0.05, 10), a, cx, -0.12 + k * 0.008, cz - 0.01, { ry: PI + 0.25 });
     }
-    f.box('hips', 0.06, 0.08, 0.05, b, cx, -0.055, 0.02, { r: 0.015, s: 0 });
+    f.box('hips', 0.05, 0.075, 0.05, b, cx, -0.03, cz, { r: 0.015, s: 0, ry: 0.25 });
   },
   // Market Peddler: a fat drawstring purse on the left hip, coins peeking out
   coin_purse: (f, a, b) => {
     if (!f.belted) belt(f, 'walnut', b);
-    const x = -(f.P.torsoW / 2 + 0.05);
-    const z = 0.05;
+    // in front of the hip, clear of the hanging hand
+    const x = -(f.P.torsoW / 2 - 0.06);
+    const z = Math.max(f.P.torsoD / 2 + 0.09, (f.hemFront ?? 0) + 0.04);
     const q = (y: number, k: number, sh = 1, fold = 0): Ring => ({ y, rx: k, rz: k * 0.9, x, z, e: 0.9, sh, fold });
     shell(f, 'hips', [q(-0.052, 0.012, 0.5), q(-0.03, 0.06, 1, 0.02), q(-0.075, 0.036, 0.7), q(-0.115, 0.082, 1, 0.012), q(-0.175, 0.105, 1, 0.012), q(-0.24, 0.06, 0.78), q(-0.25, 0.01, 0.6)], a, { folds: 6, crease: 0.84 });
     shell(f, 'hips', [q(-0.064, 0.05), q(-0.084, 0.052, 0.8)], 'crimson', { cols: 8 });
@@ -202,8 +205,9 @@ export const OUTER: Record<string, Outer> = {
       { y: h * 0.42, rx: W + 0.14, rz: D + 0.09, fold: 0.02, at: pt, sh: 0.42 },
     ];
     shell(f, 'chest', r, (_i, j) => (j === 3 ? 'rust' : j === 4 ? 'outline' : a), { folds: 10, crease: 0.76, arc: () => [0.12, PI * 2 - 0.12], lip: [0.9, 0.03] });
-    for (let i = 0; i < 11; i++) {
-      const th = 0.2 + (i / 10) * (PI * 2 - 0.4);
+    const n = f.few(11);
+    for (let i = 0; i < n; i++) {
+      const th = 0.2 + (i / (n - 1)) * (PI * 2 - 0.4);
       const p = ringPoint(r[4]!, th);
       f.add('chest', raised([[0, -0.05], [0.022, 0], [0, 0.022], [-0.022, 0]], 0.012, 0.006, 1), b, p.x * 1.02, p.y, p.z * 1.02, { ry: th, kind: 'glow' });
     }
@@ -226,13 +230,14 @@ export const OUTER: Record<string, Outer> = {
     ];
     const half = [0.6, 0.64, 0.92, 1.0];
     shell(f, 'chest', r, (i) => (i < 0 || i >= 6 ? 'walnut' : a), { cols: 6, arc: (j) => [-half[j]!, half[j]!], lip: [0.96, 0.026], bone2: 'skirt' });
+    shell(f, 'chest', r.slice(1).map((q) => ({ ...q, rx: q.rx - 0.014, rz: q.rz - 0.014 })), 'walnut', { cols: 4, arc: (j) => [half[j + 1]!, -half[j + 1]!], bone2: 'skirt' });
     for (const sx of [-1, 1]) sew(f, 'chest', over(f, 0.012), patch(0.036, h * 0.3, 0.016), 'walnut', sx * 0.1, h * 0.86, { rz: sx * 0.14 });
     if (!f.belted) belt(f, 'walnut', b, 'metal', { grow: 0.05 });
     sew(f, 'skirt', r, patch(0.2, 0.09, 0.022), 'walnut', 0, -0.1);
     f.box('skirt', 0.034, 0.12, 0.03, b, -0.055, -0.04, z - 0.005, { s: 0, kind: 'metal' });
-    const hx = W + 0.07;
-    f.box('hips', 0.04, 0.22, 0.04, 'oak', hx, -0.12, 0.02, { s: 0 });
-    f.box('hips', 0.07, 0.065, 0.15, b, hx, -0.02, 0.02, { r: 0.016, s: 1, kind: 'metal' });
+    const hx = W - 0.02;
+    f.box('hips', 0.036, 0.2, 0.036, 'oak', hx, -0.11, z + 0.01, { s: 0 });
+    f.box('hips', 0.13, 0.06, 0.065, b, hx, -0.01, z + 0.01, { r: 0.016, s: 1, kind: 'metal' });
   },
   // rare, SHEEN: a broad silk sash from the right shoulder to the left hip, gold edges, a medallion, a great bow at the hip
   herald_sash: (f, a, b) => {

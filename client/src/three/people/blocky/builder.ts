@@ -164,6 +164,16 @@ export class BlockyBuilder {
   hatBand: number | null = null;
 
   /** Pieces that keep one flat colour (the doll's own head and hands). */
+  /** The shirt is worn inside a skirt or waistband (figure.ts sets it before the top is cut). */
+  tuck = false;
+  /** Cloth detail (clothKit.shell): under 1 for a look with very many pieces. */
+  lean = 1;
+  /** A count of loose leaves, tufts or knots, fewer in a very full outfit. */
+  few(n: number): number {
+    return this.lean < 0.7 ? Math.max(3, Math.round(n * 0.6)) : n;
+  }
+  /** How high the shoe's shaft reaches over the floor: trouser legs end in it. */
+  bootTop = 0;
   readonly plain = new Set<Piece>();
 
   constructor(readonly P: Proportions = BLOCKY) {}
@@ -176,6 +186,7 @@ export class BlockyBuilder {
   /** Any ready geometry (position + normal, non-indexed), placed at (x, y, z) in the bone's space. */
   add(bone: BoneName, geo: THREE.BufferGeometry, color: PaletteName, x: number, y: number, z: number, o: PartOpts = {}): void {
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(o.rx ?? 0, o.ry ?? 0, o.rz ?? 0)), one);
+    if (this.lean < 0.55 && geo.userData.top) geo = geo.userData.top as THREE.BufferGeometry;
     this.pieces.push({ geo, m, bone, color, kind: o.kind ?? 'matte', bone2: o.bone2 });
   }
 
@@ -219,6 +230,10 @@ export class BlockyBuilder {
     this.add(bone, cached(`k${w.toFixed(3)}:${h.toFixed(3)}:${d.toFixed(3)}`, () => spike(w, h, d)), color, x, y, z, o);
   }
 
+  /** Triangles so far. */
+  triangles(): number {
+    return this.pieces.reduce((n, p) => n + (p.geo.index ? p.geo.index.count : p.geo.getAttribute('position').count) / 3, 0);
+  }
   /** Every part in model space, merged: one geometry with one group per material kind used. */
   bake(): { geo: THREE.BufferGeometry; mats: THREE.Material[] } {
     const bones = makeBlockyBones(this.P);

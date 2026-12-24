@@ -52,6 +52,8 @@ export interface ShellOpts {
   cell?: (i: number, j: number) => number;
   /** Faceted instead of smooth. */
   flat?: boolean;
+  /** Its columns make a pattern (tabs, points): never cut coarser. */
+  keep?: boolean;
   o?: PartOpts;
   at?: readonly [number, number, number];
 }
@@ -71,8 +73,14 @@ export function ringPoint(r: Ring, th: number, out = new THREE.Vector3(), fold =
 /** Adds a shell through `rings` (top to bottom, or inside to outside with the outside facing out). `paint` = one colour, one per
  *  strip, or a colour per cell (i round, j down); null leaves the cell out. */
 export function shell(f: F, bone: BoneName, rings: readonly Ring[], paint: Paint | readonly Paint[] | ((i: number, j: number) => Paint), opts: ShellOpts = {}): void {
-  const cols = opts.ts ? opts.ts.length - 1 : opts.folds ? opts.folds * 2 : opts.cols ?? 12;
+  let cols = opts.ts ? opts.ts.length - 1 : opts.folds ? opts.folds * 2 : opts.cols ?? 12;
   const open = !!opts.arc;
+  let folds = opts.folds;
+  // a very full outfit is cut a little coarser (builder.lean, figure.ts): only shells without a pattern round them
+  if (f.lean < 1 && !opts.ts && !opts.cell && !opts.keep && (typeof paint !== 'function' || rings.every((_, j) => Array.from({ length: cols }, (_x, i) => String(paint(i, j)) === String(paint(0, j))).every(Boolean)))) {
+    if (folds) cols = 2 * (folds = Math.max(4, Math.round(folds * f.lean)));
+    else cols = Math.max(open ? 4 : 5, Math.round(cols * f.lean));
+  }
   let ni = open ? cols + 1 : cols;
   const nj = rings.length;
   const crease = opts.crease ?? 0.78;
@@ -85,7 +93,7 @@ export function shell(f: F, bone: BoneName, rings: readonly Ring[], paint: Paint
       const r = rings[j]!;
       const arc = opts.arc?.(j);
       const th = arc ? arc[0] + (arc[1] - arc[0]) * (opts.ts ? opts.ts[i]! : i / cols) : ((i + (opts.turn ?? 0)) / cols) * TAU;
-      const down = opts.folds ? i % 2 === 1 : false;
+      const down = folds ? i % 2 === 1 : false;
       const fold = r.fold ? (down ? -r.fold : r.fold) * 0.5 : 0;
       P[i]!.push(ringPoint(r, th, new THREE.Vector3(), fold));
       S[i]!.push((r.sh ?? 1) * (down && r.fold ? 1 - (1 - crease) * Math.min(1, r.fold / 0.03) : 1));
@@ -124,6 +132,8 @@ export function shell(f: F, bone: BoneName, rings: readonly Ring[], paint: Paint
   for (let i = 0; i < last; i++) {
     for (let j = 0; j < nj - 1; j++) {
       const p = pick(i - lip, j);
+      // the dark inside of a hem or neck is never seen from the game camera: a very full outfit leaves it out
+      if (f.lean < 0.7 && nj > 3 && ((j === nj - 2 && (rings[j + 1]!.sh ?? 1) <= 0.5) || (j === 0 && (rings[0]!.sh ?? 1) <= 0.5))) continue;
       if (!p) continue;
       const [c, kind] = typeof p === 'string' ? [p, opts.kind ?? ('matte' as MatKind)] : p;
       const key = `${c}|${kind}`;
@@ -232,7 +242,12 @@ export function raised(points: readonly (readonly [number, number])[], t = 0.014
       const m = new THREE.Vector3(low[j]!.y - low[i]!.y, low[i]!.x - low[j]!.x, 0).normalize().add(up).normalize();
       for (const [v, s] of [[low[i]!, edge], [low[j]!, edge], [top[j]!, 0.94], [low[i]!, edge], [top[j]!, 0.94], [top[i]!, 0.94]] as const) put(v, m, s);
     }
-    return bufferOf(pos, nor, col, null);
+    const g = bufferOf(pos, nor, col, null);
+    // the face alone, for a very full outfit (builder.add): it lies flat on the cloth, the edge falls away
+    const m = (n - 2) * 9;
+    const top0 = bufferOf(pos.slice(0, m).map((v, i) => (i % 3 === 2 ? v * 0.6 : v)), nor.slice(0, m), col.slice(0, m), null);
+    g.userData.top = top0;
+    return g;
   });
 }
 /** A sewn-on patch or pocket: w x h with cut corners when `cut` > 0 (10 triangles square, 22 with cut corners). */
@@ -292,6 +307,46 @@ export function blade(w: number, h: number, t = 0.02, tip = 1, wide = 0.42): THR
           const s = v === B ? 0.72 : 1;
           col.push(s, s, s);
         }
+      }
+    }
+    return bufferOf(pos, nor, col, null);
+  });
+}
+/** A feather, a curling toe, a tongue of flame: a ridged blade `len` long whose width follows `prof` (shares of w, foot to tip) and that
+ *  bends by `curl` radians over its length, sideways in its own plane or (`up`) toward +z. */
+export function feather(len: number, w: number, t: number, curl: number, prof: readonly number[] = [0.35, 0.95, 1, 0.75, 0], up = false): THREE.BufferGeometry {
+  return memo(`f${len}:${w}:${t}:${curl}:${prof.join()}:${up}`, () => {
+    const pos: number[] = [];
+    const nor: number[] = [];
+    const col: number[] = [];
+    const n = prof.length - 1;
+    const c = new THREE.Vector3();
+    const rows = prof.map((k, i) => {
+      const a = (curl * i) / n;
+      const dir = up ? new THREE.Vector3(0, Math.cos(a), Math.sin(a)) : new THREE.Vector3(Math.sin(a), Math.cos(a), 0);
+      const side = up ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(Math.cos(a), -Math.sin(a), 0);
+      const face = new THREE.Vector3().crossVectors(side, dir);
+      if (i) c.addScaledVector(dir, len / n);
+      const q = (v: THREE.Vector3, m: number): THREE.Vector3 => c.clone().addScaledVector(v, m);
+      // right, front ridge, left, back ridge
+      return [q(side, (w / 2) * k), q(face, t * Math.sqrt(k)), q(side, (-w / 2) * k), q(face, -t * Math.sqrt(k))];
+    });
+    const put = (a: THREE.Vector3, b: THREE.Vector3, d: THREE.Vector3, s: readonly number[]): void => {
+      const m = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(d, a));
+      if (m.lengthSq() < 1e-14) return;
+      m.normalize();
+      for (const [v, h] of [[a, s[0]!], [b, s[1]!], [d, s[2]!]] as const) {
+        pos.push(v.x, v.y, v.z);
+        nor.push(m.x, m.y, m.z);
+        col.push(h, h, h);
+      }
+    };
+    for (let i = 0; i < n; i++) {
+      const [s0, s1] = [0.74 + (0.26 * i) / n, 0.74 + (0.26 * (i + 1)) / n];
+      for (let k = 0; k < 4; k++) {
+        const [a, b, d, e] = [rows[i]![k]!, rows[i]![(k + 1) % 4]!, rows[i + 1]![k]!, rows[i + 1]![(k + 1) % 4]!];
+        put(a, d, b, [s0, s1, s0]);
+        put(b, d, e, [s0, s1, s1]);
       }
     }
     return bufferOf(pos, nor, col, null);

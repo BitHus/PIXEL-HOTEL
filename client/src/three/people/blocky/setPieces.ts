@@ -69,18 +69,6 @@ const oilskin_slicker: Piece = (f, a, b) => {
 /** silver (pine + butter): WADER BOOTS: green rubber waders over the whole leg with a big round rubber foot (the outline:
  *  the foot is longer and wider than any other boot), the top rolled down into a fat butter cuff on each thigh and a brass buckle
  *  under it (the sheen). ART PASS 22 Dec: the cuff was a flat butter flap sticking out of the ankle. */
-const wader_boots: Piece = (f, a, b) => {
-  const y = -shinLen(f);
-  const w = f.P.legW + 0.04;
-  for (const [s, sx] of SIDES) {
-    f.span(`shin${s}`, w + 0.075, y, y + 0.15, w + 0.2, a, sx * 0.042, 0.07, { r: 0.085, top: 0.075, bot: 0.02, s: 1 });
-    // the leg and its rolled-down top: a fat roll, deeper than wide (the hands hang right beside it) and narrow enough that the
-    // two legs stay two (one wide cuff read as a plank across both)
-    f.span(`thigh${s}`, w - 0.02, -0.15, -0.03, w, a, sx * 0.004, 0, { s: 0 });
-    f.span(`thigh${s}`, w - 0.004, -0.085, -0.025, w + 0.08, b, sx * 0.014, 0, { r: 0.03, flat: true });
-    f.add(`thigh${s}`, quad(0.06, 0.04), 'gold', sx * 0.004, -0.115, w / 2 + 0.005, { kind: 'sheen' });
-  }
-};
 
 /** diamond (silver + cyan): the PEARLSCALE MANTLE, a shape no other piece has: a mantle of pearl scales lying on the shoulders and
  *  falling to the knee in three rows (pearl, silver, a glowing cyan hem that scallops by itself), and on each shoulder an open
@@ -246,22 +234,6 @@ const tallow_lantern: Piece = (f, a, b) => {
  *  the shin, and at each outer ankle a KNOT whose loose end is a wide ribbon that stands out past the leg and then hangs down to the
  *  floor with a dark tip (the outline); a small gold pin holds each wrap (the sheen). ART PASS 22 Dec: the loose ends were thin
  *  flat slivers that read as sticks; a ribbon has width and a bend. */
-const ashcloth_wraps: Piece = (f, a, b) => {
-  const y = -shinLen(f);
-  const w = f.P.legW + 0.02;
-  for (const [s, sx] of SIDES) {
-    f.span(`shin${s}`, w, y, y + 0.09, w + 0.075, a, 0, 0.032, { r: 0.04, top: 0.035, bot: 0.012, s: 1 });
-    f.span(`shin${s}`, w + 0.014, y + 0.08, y + 0.23, w + 0.014, a, 0, 0, { r: 0.04, s: 0 });
-    for (const [dy, rz] of [[0.125, 0.4], [0.185, -0.4]] as const) f.add(`shin${s}`, quad(w + 0.03, 0.026), b, 0, y + dy, (w + 0.014) / 2 + 0.004, { rz: sx * rz });
-    // the bow at the outer ankle: a dark knot, two fat loops and one hanging end
-    const kx = sx * (w / 2 + 0.035);
-    const ky = y + 0.085;
-    f.ball(`shin${s}`, 0.045, b, kx, ky, 0, 1, 1, 1, 1);
-    f.ball(`shin${s}`, 0.1, a, kx + sx * 0.085, ky + 0.045, 0, 1, 0.62, 0.6, 1, { rz: sx * 0.5 });
-    f.ball(`shin${s}`, 0.085, a, kx + sx * 0.08, ky - 0.04, 0.0, 1, 0.55, 0.6, 1, { rz: -sx * 0.55 });
-    f.add(`shin${s}`, quad(0.055, 0.055), 'gold', 0, y + 0.05, (w + 0.075) / 2 + 0.036, { rz: PI / 4, kind: 'sheen' });
-  }
-};
 
 /** gold (white + night): the HOLLOW MASK: a bone-white mask over the whole face with two big empty eyes, a cold light deep in each, a
  *  stitched mouth, and two dark horns that rise from its brow and curve in high over the head (the outline); a glint on each tip. */
@@ -333,7 +305,8 @@ const vigil_cloak: Piece = (f, a, b) => {
 export const SET_BACK: Record<string, Piece> = { pearlscale_mantle, ore_sling_pack, vigil_cloak };
 export const SET_HAND: Record<string, Piece> = { mooring_net, starseam_lantern, tallow_lantern };
 export const SET_FACE: Record<string, Piece> = { grit_kerchief, hollow_mask };
-export const SET_SHOES: Record<string, Piece> = { wader_boots, ashcloth_wraps };
+/** The two set shoes live in shoes.ts. */
+export const SET_SHOES: readonly string[] = ['wader_boots', 'ashcloth_wraps'];
 export const SET_OUTER: Record<string, Piece> = { oilskin_slicker, geode_pauldrons };
 /** Every id built in this file (tests). */
-export const SET_PIECE_MODELS: readonly string[] = [...Object.keys(SET_BACK), ...Object.keys(SET_HAND), ...Object.keys(SET_FACE), ...Object.keys(SET_SHOES), ...Object.keys(SET_OUTER)];
+export const SET_PIECE_MODELS: readonly string[] = [...Object.keys(SET_BACK), ...Object.keys(SET_HAND), ...Object.keys(SET_FACE), ...SET_SHOES, ...Object.keys(SET_OUTER)];

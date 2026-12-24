@@ -48,6 +48,8 @@ export function blockyPartsMissing(L: Look): string[] {
   return out;
 }
 
+/** Bottoms with a waistband of their own OVER the shirt: the shirt's hem is tucked in. */
+const TUCKED = new Set(['skirt', 'bell_skirt', 'moonweave', 'kilt', 'breeches', 'overalls', 'vine_wrap']);
 /** Tops that reach the floor all round (the bottoms under them are never seen). */
 export const FLOOR_ROBES: ReadonlySet<string> = new Set(['ember_robe']);
 
@@ -63,6 +65,7 @@ export function buildBlocky(f: BlockyBuilder, L: Look): void {
   // Bottoms before tops (a waist apron clears the widest hem of both); the top draws torso and sleeves.
   // EI-A1: a floor-length robe hides whatever bottoms are worn: plain legs under it (no hidden kilt or bell costs triangles).
   (FLOOR_ROBES.has(L.top) ? BOTTOMS.trousers : BOTTOMS[L.bottoms])?.(f, L);
+  f.tuck = TUCKED.has(L.bottoms) && !FLOOR_ROBES.has(L.top);
   TOPS[L.top]?.(f, L);
   // NO HAIR, NO BROWS (owner 3 Dec late, ROADMAP L11, FIXLIST O22 option C): a look's hair style and hair colour stay
   // (saves, roles, guests) but draw nothing; a hat sits on the bare head.
@@ -97,10 +100,17 @@ function bakeLook(L: Look, P: Proportions): Baked {
     warned.add(m);
     console.warn(`[3D avatar] no blocky part for ${m}: drawn without it`);
   }
-  const f = new BlockyBuilder(P);
-  buildBlocky(f, L);
-  return f.bake();
+  // CLOTH 24 DEC: a very full outfit is cut a little coarser, so every look stays in the triangle budget (round pieces lose columns,
+  // patterns and silhouettes stay).
+  for (const lean of LEAN) {
+    const f = new BlockyBuilder(P);
+    f.lean = lean;
+    buildBlocky(f, L);
+    if (lean === LEAN[LEAN.length - 1] || f.triangles() < (lean > 0.65 ? BLOCKY_MAX_TRIS - 10 : BLOCKY_PLAYER_MAX_TRIS - 40)) return f.bake();
+  }
+  throw new Error('unreachable');
 }
+const LEAN = [1, 0.8, 0.65, 0.5, 0.4] as const;
 
 /** The baked geometry and materials of a look, with one reference taken: call `release()` when the figure goes away. */
 export function acquireBlockyFigure(L: Look, P: Proportions = BLOCKY): Baked & { release: () => void } {

@@ -130,12 +130,22 @@ describe('blocky avatar', () => {
     for (let i = 0; i < 120; i++) for (const winter of [false, true]) expect(tris(townLook3d(guestLook(i), i, winter)), `town ${i}`).toBeLessThan(BLOCKY_MAX_TRIS);
   });
 
-  it('uses only Endesga 32 vertex colours and shares one geometry per look', () => {
-    const key = (r: number, g: number, b: number): string => [r, g, b].map((v) => v.toFixed(3)).join();
-    const allowed = new Set(PALETTE.map((h) => new THREE.Color(h)).map((c) => key(c.r, c.g, c.b)));
+  it('uses only Endesga 32 vertex colours (times a baked shade) and shares one geometry per look', () => {
+    // CLOTH 24 DEC (in-between shades are allowed on 3D materials, owner 22 Dec): every vertex is a palette colour times ONE shade factor
+    const pal = PALETTE.map((h) => new THREE.Color(h));
+    const seen = new Set<string>();
+    const shaded = (r: number, g: number, b: number): boolean => pal.some((c) => {
+      const k = Math.max(r, g, b) / Math.max(c.r, c.g, c.b, 1e-6);
+      return k > 0.2 && k < 1.01 && Math.abs(c.r * k - r) < 0.004 && Math.abs(c.g * k - g) < 0.004 && Math.abs(c.b * k - b) < 0.004;
+    });
     for (const id of Object.keys(ROLES)) {
       const c = blockyFigureOf(roleLook(id)).geo.getAttribute('color');
-      for (let i = 0; i < c.count; i++) expect(allowed.has(key(c.getX(i), c.getY(i), c.getZ(i)))).toBe(true);
+      for (let i = 0; i < c.count; i++) {
+        const key = `${c.getX(i).toFixed(3)},${c.getY(i).toFixed(3)},${c.getZ(i).toFixed(3)}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        expect(shaded(c.getX(i), c.getY(i), c.getZ(i)), `${id} ${key}`).toBe(true);
+      }
     }
     const a = blockyFigureOf(roleLook('knight'));
     expect(blockyFigureOf({ ...roleLook('knight') })).toBe(a);

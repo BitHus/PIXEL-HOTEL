@@ -28,8 +28,9 @@ export function bodyRings(f: F, o: BodyOpts = {}): Ring[] {
   const g = o.grow ?? 0;
   const W = f.P.torsoW / 2 + g;
   const D = f.P.torsoD / 2 + g;
-  const low = o.low ?? -0.045;
-  const fl = o.flare ?? 0.014;
+  // tucked into a skirt or waistband (builder.tuck): the hem ends inside it
+  const low = f.tuck ? Math.max(0, o.low ?? 0) : o.low ?? -0.045;
+  const fl = f.tuck ? -0.004 : o.flare ?? 0.014;
   return [
     { y: h + 0.004, rx: W * 0.62, rz: D * 0.7, sh: 0.66 },
     { y: h - 0.028, rx: W * t * 0.97, rz: D * t * 0.95, sh: 0.86 },
@@ -88,8 +89,7 @@ export function longSleeves(f: F, paint: Paint | ((i: number, j: number, s: 'L' 
       { y: 0.032, rx: a * 0.97, rz: a * 1.06, x: -sx * 0.006 },
       { y: -u * 0.55, rx: a + 0.01 + p * 0.4, rz: a + 0.014 + p * 0.4, w: 0.06 },
       { y: wr + 0.095, rx: a + 0.008 + p, rz: a + 0.012 + p, w: 0.85, sh: 0.96 },
-      { y: wr + 0.06, rx: a + 0.002, rz: a + 0.006, w: 1, sh: 0.66 },
-      { y: wr + 0.056, rx: a + 0.012, rz: a + 0.016, w: 1 },
+      ...(o.cuff ? [{ y: wr + 0.06, rx: a + 0.002, rz: a + 0.006, w: 1, sh: 0.66 }, { y: wr + 0.056, rx: a + 0.012, rz: a + 0.016, w: 1 }] : []),
       { y: wr + 0.012, rx: a + 0.014, rz: a + 0.018, w: 1, sh: 0.9 },
       { y: wr + 0.012, rx: a - 0.02, rz: a - 0.02, w: 1, sh: 0.5 },
     ];
@@ -219,7 +219,8 @@ export function seat(f: F, paint: Paint, grow = 0): void {
 export function legs(f: F, paint: Paint | ((i: number, j: number, s: 'L' | 'R') => Paint), o: LegOpts = {}): Ring[] {
   const a = f.P.legW / 2;
   const T = thighLen(f);
-  const y1 = -(f.P.hipY - 0.02) + (o.up ?? 0.085);
+  // a leg ends IN the boot: a high shaft shortens it (two cloths on one height would flicker)
+  const y1 = -(f.P.hipY - 0.02) + Math.max(o.up ?? 0.085, f.bootTop - 0.02);
   const cu = o.cuffH ?? 0.035;
   const hem = a + (o.hem ?? 0.008);
   const ringsOf = (sx: number): Ring[] => [
@@ -269,8 +270,9 @@ export interface BootOpts {
 }
 /** A round-toed boot in one shell: sole, foot, instep, shaft (and a cuff). Built from the top down. */
 export function boots(f: F, c: PaletteName, o: BootOpts = {}, sides: readonly ('L' | 'R')[] = SIDES): Ring[] {
+  f.bootTop = Math.max(f.bootTop, o.shaft ?? 0.115);
   const y = -shinLen(f);
-  const a = f.P.legW / 2 + 0.006 + (o.wide ?? 0);
+  const a = f.P.legW / 2 + 0.004 + (o.wide ?? 0);
   const toe = o.toe ?? 0;
   const top = y + (o.shaft ?? 0.115);
   const sh = o.soleH ?? 0.022;
@@ -287,14 +289,16 @@ export function boots(f: F, c: PaletteName, o: BootOpts = {}, sides: readonly ('
       : [{ y: top, rx: a + 0.003, rz: a + 0.005 }]),
     { y: Math.min(top - 0.02, y + sh + hi + 0.012), rx: a, rz: a + 0.006, z: 0.004, sh: o.cuff ? 0.8 : 1 },
     { y: y + sh + hi * 0.62, rx: a + 0.006, rz: lf - 0.012, z: zf - 0.004 },
-    { y: y + sh, rx: a + 0.008, rz: lf, z: zf, sh: 0.82 },
-    { y: y + sh, rx: a + 0.008 + rim, rz: lf + rim, z: zf },
+    { y: y + sh, rx: a + 0.006, rz: lf, z: zf, sh: 0.82 },
+    { y: y + sh, rx: a + 0.006 + rim, rz: lf + rim, z: zf },
     { y, rx: a + 0.006 + rim, rz: lf - 0.002 + rim, z: zf, sh: 0.8 },
   ];
   const n = r.length - 1;
   const cN = o.cuff ? 3 : 0;
   const K = (p: PaletteName): Paint => (o.kind ? [p, o.kind] : p);
-  for (const s of sides) shell(f, `shin${s}`, r, (_i, j) => (j >= n - 2 ? o.sole ?? 'outline' : o.cuff && j < cN ? o.cuff : j <= cN + (o.cuff ? 0 : 1) && o.shaftC ? K(o.shaftC) : K(c)), { cols: 10, turn: 0.5 });
+  // what is wider than half the room between the legs grows outward, so two boots stay two
+  const room = f.P.legX - 0.007;
+  for (const s of sides) shell(f, `shin${s}`, r.map((q) => ({ ...q, x: sideOf(s) * Math.max(0, q.rx - room) })), (_i, j) => (j >= n - 2 ? o.sole ?? 'outline' : o.cuff && j < cN ? o.cuff : j <= cN + (o.cuff ? 0 : 1) && o.shaftC ? K(o.shaftC) : K(c)), { cols: 8, turn: 0.5 });
   return r;
 }
 
@@ -398,13 +402,13 @@ export function hood(f: F, c: PaletteName, o: { trim: PaletteName; trimKind?: Ma
   const r: Ring[] = [
     { y: t + pk, rx: 0.012, rz: 0.012, z: -pb - 0.06, e, sh: 1 },
     { y: t + pk * 0.55, rx: W * 0.32, rz: D * 0.42, z: -pb * 0.55, e: 0.8 },
-    { y: t + 0.035, rx: W * 0.74, rz: D * 0.82, z: -0.02, e: 0.62 },
-    { y: t - 0.09, rx: W * 0.98, rz: D * 1.05, z: 0.0, e },
+    { y: t + 0.045, rx: W * 0.86, rz: D * 0.96, z: -0.01, e: 0.58 },
+    { y: t - 0.085, rx: W * 1.0, rz: D * 1.1, z: 0.01, e },
     { y: t - 0.2, rx: W * 1.02, rz: D * 1.02, z: 0.0, e },
     { y: P.headH * 0.22, rx: W, rz: D, z: 0, e, sh: 0.95 },
     { y: o.low ?? -0.03, rx: W * 0.8, rz: D * 0.82, z: 0, e: 0.6, sh: 0.8 },
   ];
-  const gap = [0.001, 0.02, 0.04, 0.12, 0.66, 0.86, 0.7];
+  const gap = [-0.03, -0.03, -0.03, 0.1, 0.62, 0.8, 0.66];
   const T: Paint = o.trimKind ? [o.trim, o.trimKind] : o.trim;
   shell(f, 'head', r, (i, j) => (i < 0 || i >= 14 ? (j >= 2 ? 'outline' : null) : (i === 0 || i === 13) && j >= 2 ? T : c), {
     ts: [0, 0.035, 0.1, 0.18, 0.27, 0.36, 0.44, 0.5, 0.56, 0.64, 0.73, 0.82, 0.9, 0.965, 1],

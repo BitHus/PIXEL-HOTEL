@@ -1,16 +1,12 @@
-// WINGS 10 DEC r2 (manager review of the first try, a fan of separate blades on gold arms: "crystal blades on two sticks, paddles /
-// thrusters, not wings"; r4's strength was ONE moth-wing outline with a dark margin and eye spots, its weakness was paper thinness).
-// A wing is now ONE CONNECTED SURFACE of three thick overlapping PLATES: the inner forewing (root bone), the outer forewing with the
-// scalloped edge (wrist bone: it hinges under the EYE SPOT, which hides the joint) and the hindwing with a short tail (lower bone).
-// Every plate is a solid: a dark plum side wall and bevel all round (the margin that lifts it off a red floor), a field that rises
-// to a blunt middle on BOTH faces (warm gradient: butter and gold at the root, orange, red and magenta at the edge) and a raised
-// heart. Edge-on it is a wedge 0.12 thick, never a line. Rank dress (legendary = radiant): cyan eye spots, glow gems on the scallop
-// points and the tail, rising motes, and the 'wing' material's own light with a shimmer (rarityFx.ts addWingGlow). The bones pose it
-// (pose3d.ts wingPose). Pure geometry + placement; the one piece is slots.ts moth_wings.
+// LANTERN-MOTH WINGS. REMADE 24 DEC (sheet clothes-rare 'Moth Wings'): two round butterfly plates a side, a forewing (root bone) and a
+// hindwing (lower bone), plum rim, orchid and rose toward the edge, lit butter and cream at the root, pale dots along the edge and one
+// eye spot. Every plate is a solid wedge (WINGS 10 DEC: never paper), so it holds from behind and edge-on. Rank dress (legendary =
+// radiant): the 'wing' material's own light with a shimmer (rarityFx.ts addWingGlow) and rising motes. The bones pose it (pose3d.ts
+// wingPose). Pure geometry + placement; the one piece is slots.ts moth_wings.
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import type { BoneName } from '../rig3d.ts';
-import { WING_LOW, WING_WRIST, type BlockyBuilder } from './builder.ts';
+import { WING_LOW, type BlockyBuilder } from './builder.ts';
 import { emberGeo } from './rarityFx.ts';
 
 type Pt = readonly [number, number];
@@ -97,46 +93,36 @@ export function gemGeo(r: number, tall = 1.4): THREE.BufferGeometry {
 }
 
 interface Plate {
-  bone: 1 | 2 | 3;
+  bone: 1 | 3;
   z: number;
   spec: PlateSpec;
   /** Field colour per outline edge (edge i runs from point i to i + 1). */
   tones: readonly PaletteName[];
   heart: { at: Pt; rx: number; ry: number; tone: PaletteName; turn?: number };
-  /** Glow gems on these outline points. */
-  gems?: readonly (readonly [number, PaletteName, number])[];
+  /** Pale dots just inside the rim: place and size. */
+  dots: readonly (readonly [number, number, number])[];
 }
 
 const D = Math.PI / 180;
 const MARGIN: PaletteName = 'plum';
-/** LANTERN-MOTH WINGS, right wing in the root bone's plane (x out, y up, the root at 0, 0). About 1.0 wide a side against the doll's
- *  0.37 half head, the tips a little over the head top: big from the front and from behind. */
+/** The right wing in the root bone's plane (x out, y up, the root at 0, 0). About 1.0 wide a side against the doll's 0.37 half head. */
 const PLATES: readonly Plate[] = [
-  // hindwing: red to magenta, a short tail with a cyan gem
   {
     bone: 3, z: -0.035,
-    spec: { outline: [[0.0, 0.04], [0.3, 0.02], [0.56, -0.08], [0.7, -0.28], [0.6, -0.42], [0.56, -0.66], [0.36, -0.52], [0.04, -0.3]], mid: [0.32, -0.24], edge: 0.016, rise: 0.034, top: 0.052, inset: 0.2 },
-    tones: ['orange', 'orange', 'red', 'magenta', 'magenta', 'magenta', 'red', 'orange'],
-    heart: { at: [0.26, -0.18], rx: 0.13, ry: 0.1, tone: 'gold', turn: -0.5 },
-    gems: [[5, 'cyan', 0.04]],
+    spec: { outline: [[0.0, 0.02], [0.32, 0.0], [0.6, -0.08], [0.75, -0.28], [0.68, -0.52], [0.46, -0.64], [0.2, -0.5], [0.04, -0.24]], mid: [0.32, -0.24], edge: 0.016, rise: 0.034, top: 0.05, inset: 0.14 },
+    tones: ['butter', 'butter', 'rose', 'orchid', 'orchid', 'rose', 'butter', 'cream'],
+    heart: { at: [0.27, -0.2], rx: 0.17, ry: 0.11, tone: 'cream', turn: -0.6 },
+    dots: [[0.6, -0.26, 0.034], [0.55, -0.44, 0.03]],
   },
-  // inner forewing: butter and gold
   {
-    bone: 1, z: 0,
-    spec: { outline: [[-0.02, 0.05], [0.0, -0.1], [0.22, -0.16], [0.46, -0.1], [0.54, 0.12], [0.48, 0.4], [0.28, 0.32], [0.1, 0.18]], mid: [0.26, 0.1], edge: 0.02, rise: 0.04, top: 0.06, inset: 0.18 },
-    tones: ['gold', 'gold', 'orange', 'orange', 'orange', 'gold', 'gold', 'gold'],
-    heart: { at: [0.2, 0.08], rx: 0.14, ry: 0.1, tone: 'butter', turn: 0.4 },
-  },
-  // outer forewing: orange to red, the scalloped edge with glow gems on its points
-  {
-    bone: 2, z: 0.03,
-    spec: { outline: [[0.26, 0.12], [0.54, -0.18], [0.74, -0.14], [0.78, -0.03], [0.93, 0.0], [0.94, 0.15], [1.05, 0.3], [1.0, 0.52], [0.8, 0.62], [0.54, 0.54]], mid: [0.66, 0.22], edge: 0.018, rise: 0.036, top: 0.056, inset: 0.17 },
-    tones: ['orange', 'red', 'red', 'magenta', 'red', 'magenta', 'red', 'red', 'orange', 'orange'],
-    heart: { at: [0.72, 0.3], rx: 0.15, ry: 0.11, tone: 'gold', turn: 0.5 },
-    gems: [[2, 'butter', 0.03], [4, 'butter', 0.03], [6, 'butter', 0.034]],
+    bone: 1, z: 0.01,
+    spec: { outline: [[0.0, -0.1], [-0.01, 0.06], [0.2, 0.3], [0.48, 0.53], [0.78, 0.62], [0.99, 0.49], [1.03, 0.22], [0.88, 0.02], [0.6, -0.11], [0.3, -0.16]], mid: [0.5, 0.18], edge: 0.018, rise: 0.038, top: 0.06, inset: 0.13 },
+    tones: ['cream', 'butter', 'butter', 'rose', 'orchid', 'orchid', 'orchid', 'rose', 'butter', 'butter'],
+    heart: { at: [0.36, 0.12], rx: 0.24, ry: 0.13, tone: 'cream', turn: 0.55 },
+    dots: [[0.78, 0.47, 0.036], [0.87, 0.31, 0.04], [0.79, 0.13, 0.034]],
   },
 ];
-const ORIGIN: Record<1 | 2 | 3, Pt> = { 1: [0, 0], 2: WING_WRIST, 3: WING_LOW };
+const ORIGIN: Record<1 | 3, Pt> = { 1: [0, 0], 3: WING_LOW };
 
 /** Builds both wings, the moth body that carries them, the eye spots, gems and motes (a fixed design: no player colours).
  *  `raise` (degrees) lifts the forewing about the root: the bag PICTURE uses it (fx/garmentCharms3d.ts), so the wide pair fills a
@@ -151,11 +137,12 @@ export function buildLanternWings(f: BlockyBuilder, raise = 0): void {
   const backZ = -(P.torsoD * P.taper) / 2;
   // the fuzzy moth body between the back and the wing roots, with a little butter tail
   f.ball('chest', 0.085, 'cream', 0, rootY, (backZ + rootZ) / 2 - 0.02, 1.1, 1.25, 1.5, 1);
-  f.add('chest', gemGeo(0.05, 2.2), 'butter', 0, rootY - 0.12, rootZ + 0.03, { kind: 'wing' });
+  // sheet: a gold diamond where the four wings meet
+  f.add('chest', gemGeo(0.085, 1.35), 'gold', 0, rootY, rootZ - 0.06, { kind: 'wing' });
   const kind = 'wing' as const;
   for (const sx of [-1, 1] as const) {
     const S = sx < 0 ? 'L' : 'R';
-    const bones: Record<1 | 2 | 3, BoneName> = { 1: `wing${S}`, 2: `wing${S}2`, 3: `wing${S}3` };
+    const bones: Record<1 | 3, BoneName> = { 1: `wing${S}`, 3: `wing${S}3` };
     for (const pl of PLATES) {
       const o = ORIGIN[pl.bone];
       // into the bone's own space (the forewing raised for the icon), mirrored for the left wing
@@ -168,23 +155,16 @@ export function buildLanternWings(f: BlockyBuilder, raise = 0): void {
       f.add(bone, g.margin, MARGIN, 0, 0, pl.z, { kind });
       g.field.forEach((fg, i) => f.add(bone, fg, pl.tones[i]!, 0, 0, pl.z, { kind }));
       const h = loc(pl.heart.at);
-      f.add(bone, spotGeo(pl.heart.rx, pl.heart.ry, 5, pl.spec.top + 0.004, 0.012, (pl.heart.turn ?? 0) * sx), pl.heart.tone, h[0], h[1], pl.z, { kind });
-      for (const [i, tone, r] of pl.gems ?? []) {
-        const at = loc(pl.spec.outline[i]!);
-        f.add(bone, gemGeo(r), tone, at[0], at[1], pl.z, { kind });
+      f.add(bone, spotGeo(pl.heart.rx, pl.heart.ry, 6, pl.spec.top - 0.004, 0.014, (pl.heart.turn ?? 0) * sx), pl.heart.tone, h[0], h[1], pl.z, { kind });
+      for (const [x, y, r] of pl.dots) {
+        const at = loc([x, y]);
+        f.add(bone, spotGeo(r, r, 5, pl.spec.rise + 0.004, 0.01), 'white', at[0], at[1], pl.z, { kind });
       }
     }
-    // the EYE SPOT on the wrist hinge (plum ring, cyan iris, white spark), on both faces; a small one on the hindwing
-    const w = up(WING_WRIST);
-    const ex = (w[0] - WING_WRIST[0] + 0.04) * sx;
-    const ey = w[1] - WING_WRIST[1] - 0.02;
-    f.add(bones[2], spotGeo(0.125, 0.125, 7, 0.066, 0.008), MARGIN, ex, ey, 0.03, { kind });
-    f.add(bones[2], spotGeo(0.085, 0.085, 6, 0.076, 0.012), 'cyan', ex, ey, 0.03, { kind });
-    f.add(bones[2], spotGeo(0.034, 0.034, 4, 0.09, 0.008), 'white', ex - 0.02 * sx, ey + 0.02, 0.03, { kind });
-    const lx = (0.5 - WING_LOW[0]) * sx;
-    const ly = -0.3 - WING_LOW[1];
-    f.add(bones[3], spotGeo(0.075, 0.075, 6, 0.05, 0.006), MARGIN, lx, ly, -0.035, { kind });
-    f.add(bones[3], spotGeo(0.045, 0.045, 5, 0.057, 0.01), 'cyan', lx, ly, -0.035, { kind });
+    // the eye spot on the forewing, on both faces
+    const e = up([0.66, 0.3]);
+    f.add(bones[1], spotGeo(0.095, 0.095, 7, 0.056, 0.01), MARGIN, e[0] * sx, e[1], 0.01, { kind });
+    f.add(bones[1], spotGeo(0.055, 0.055, 6, 0.066, 0.012), 'cyan', e[0] * sx, e[1], 0.01, { kind });
   }
   // motes rising off the wings (radiant)
   const MOTES: readonly (readonly [number, number, PaletteName])[] = [[-0.85, 0.3, 'butter'], [-0.6, -0.1, 'white'], [-0.45, 0.5, 'gold'], [-0.3, -0.3, 'butter'], [0.3, -0.25, 'white'], [0.5, 0.45, 'butter'], [0.62, -0.05, 'gold'], [0.88, 0.25, 'white']];

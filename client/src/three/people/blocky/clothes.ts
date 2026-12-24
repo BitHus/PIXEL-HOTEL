@@ -6,7 +6,7 @@
 import { getClothing, type PaletteName } from '@pixel-hotel/shared';
 import { ramp4, type Look, type Ramp4 } from '../look3d.ts';
 import type { BlockyBuilder } from './builder.ts';
-import { blade, bow, button, patch, raised, ringAt, ringPoint, sew, shell, type Paint, type Ring } from './clothKit.ts';
+import { blade, bow, button, feather, patch, raised, ringAt, ringPoint, sew, shell, type Paint, type Ring } from './clothKit.ts';
 import { addDrapeBands } from './drape.ts';
 import { belt, body, bodyRings, boots, buttons, cape, capeCz, floorY, hood, laces, longSleeves, mantle, shortSleeves, SIDES, sideOf, skirt, tie, vNeck } from './garments.ts';
 import { emberGeo, glintGeo } from './rarityFx.ts';
@@ -227,6 +227,7 @@ export const TOPS: Record<string, Part> = {
     ].map((q, j) => ({ ...q, rx: q.rx + (j ? g : 0), rz: q.rz + (j ? g : 0) }));
     const half = [0.62, 0.64, 0.7, 1.75, 1.85];
     shell(f, 'chest', A, (i) => (i < 0 || i >= 8 ? tie2 : ap), { cols: 8, arc: (j) => [-half[j]!, half[j]!], lip: [0.94, 0.012], bone2: 'skirt' });
+    shell(f, 'chest', A.slice(2).map((q) => ({ ...q, rx: q.rx - 0.012, rz: q.rz - 0.012 })), tie2, { cols: 6, arc: (j) => [half[j + 2]!, -half[j + 2]!], bone2: 'skirt' });
     sew(f, 'chest', A.slice(1), raised([[-0.095, 0.05], [-0.095, -0.03], [-0.06, -0.06], [0.06, -0.06], [0.095, -0.03], [0.095, 0.05]], 0.016, 0.012, 0.6), ap, 0, -0.03);
     sew(f, 'chest', A.slice(1), patch(0.19, 0.016, 0.008), tie2, 0, 0.018, { out: 0.016 });
     f.hemFront = Math.max(f.hemFront ?? 0, D + 0.08);
@@ -299,26 +300,27 @@ export const TOPS: Record<string, Part> = {
     belt(f, 'outline', acc, 'metal');
     // the great cape: ember red, burning at the hem, its points edged with light
     const point = (t: number): number => (Math.abs(((t * 5) % 1) - 0.5) < 0.26 ? -0.045 : 0.045);
-    cape(f, { up: 0.075, out: 0.36, back: 0.3, folds: 5, depth: 0.05, arc: 1.62, c: 'crimson', lining: 'walnut', strips: ['walnut', 'crimson', 'rust', 'orange'], trim: 'butter', trimKind: 'glow', trimH: 0.05, hem: point });
-    mantle(f, 'crimson', { low: h * 0.42, out: 0.2, gap: 0.42, trim: 'orange', trimKind: 'glow', trimH: 0.05, dip: 0.06, lining: 'walnut' });
+    cape(f, { up: 0.075, out: 0.46, back: 0.36, folds: 5, depth: 0.05, arc: 1.62, c: 'crimson', lining: 'walnut', strips: ['walnut', 'crimson', 'rust', 'orange'], trim: 'butter', trimKind: 'glow', trimH: 0.05, hem: point });
+    mantle(f, 'crimson', { low: h * 0.4, out: 0.27, gap: 0.42, trim: 'orange', trimKind: 'glow', trimH: 0.05, dip: 0.06, lining: 'walnut' });
     // the collar: a flaring fan behind the head, gold rim
     const col: Ring[] = [
-      { y: h + 0.27, rx: 0.52, rz: 0.4, z: -0.02, e: 0.8, at: (th) => ({ dy: 0.05 * Math.cos(6 * (th - PI)) - 0.13 * Math.max(0, Math.cos(th) + 0.75) }) },
-      { y: h + 0.235, rx: 0.5, rz: 0.385, z: -0.02, e: 0.8, at: (th) => ({ dy: 0.05 * Math.cos(6 * (th - PI)) - 0.13 * Math.max(0, Math.cos(th) + 0.75) }) },
-      { y: h - 0.04, rx: W * 0.86, rz: D * 0.95, e: 0.8, sh: 0.72 },
+      { y: h + 0.31, rx: 0.58, rz: 0.44, z: -0.02, e: 0.8, at: (th) => ({ dy: 0.05 * Math.cos(6 * (th - PI)) - 0.13 * Math.max(0, Math.cos(th) + 0.75) }) },
+      { y: h + 0.27, rx: 0.555, rz: 0.42, z: -0.02, e: 0.8, at: (th) => ({ dy: 0.05 * Math.cos(6 * (th - PI)) - 0.13 * Math.max(0, Math.cos(th) + 0.75) }) },
+      { y: h + 0.05, rx: W + 0.1, rz: D + 0.13, e: 0.8, sh: 0.9 },
+      { y: h - 0.05, rx: W * 0.86, rz: D * 0.95, e: 0.8, sh: 0.66 },
     ];
-    const arc = (): readonly [number, number] => [1.05, PI * 2 - 1.05];
+    const arc = (): readonly [number, number] => [1.35, PI * 2 - 1.35];
     shell(f, 'chest', col, [['butter', 'glow'], 'crimson'], { cols: 12, arc });
-    shell(f, 'chest', col.map((q) => ({ ...q, rx: q.rx - 0.015, rz: q.rz - 0.015 })), [['orange', 'glow'], 'rust'], { cols: 12, arc: () => [PI * 2 - 1.05, 1.05] });
+    shell(f, 'chest', col.map((q) => ({ ...q, rx: q.rx - 0.015, rz: q.rz - 0.015 })), [['orange', 'glow'], 'rust'], { cols: 12, arc: () => [PI * 2 - 1.35, 1.35] });
     // flames licking up from the hem, front and back
     const bottom = floorY(f) + 0.04;
     for (const [i, a] of [-0.62, -0.2, 0.2, 0.62, PI - 0.75, PI, PI + 0.75].entries()) {
       const back = i > 3;
       const p = back
-        ? new THREE.Vector3(Math.sin(a) * (W + 0.34), 0, Math.cos(a) * (D + 0.29))
+        ? new THREE.Vector3(Math.sin(a) * (W + 0.44), 0, Math.cos(a) * (D + 0.35))
         : ringPoint({ y: 0, rx: W + 0.14, rz: D + 0.125, e: 0.62 }, a);
       const tall = i % 2 ? 0.2 : 0.15;
-      f.add('skirt', blade(0.1, tall, 0.012, 1, 0.3), i % 2 ? 'orange' : 'butter', p.x, bottom + (back ? 0.05 : 0.02), p.z, { ry: a, rx: 0, rz: 0, kind: 'glow' });
+      f.add('skirt', feather(tall * 1.25, 0.11, 0.014, (i % 2 ? 1 : -1) * 0.9, [0.9, 1, 0.6, 0.3, 0]), i % 2 ? 'orange' : 'butter', p.x, bottom + (back ? 0.05 : 0.02), p.z, { ry: a, rx: 0, rz: 0, kind: 'glow' });
     }
     // the jewel at the throat
     f.add('chest', gem(0.15, 0.17, 0.03), 'gold', 0, h - 0.085, D + 0.085, { rx: -0.2, kind: 'metal' });
@@ -423,7 +425,7 @@ export const TOPS: Record<string, Part> = {
     const W = f.P.torsoW / 2;
     const D = f.P.torsoD / 2;
     const dag = (th: number): { dy: number } => ({ dy: Math.cos(th * pts) > 0 ? -0.085 : 0.0 });
-    shell(f, 'skirt', [{ y: 0.03, rx: W, rz: D }, { y: -0.04, rx: W + 0.05, rz: D + 0.05 }, { y: -0.075, rx: W + 0.095, rz: D + 0.09, at: dag }, { y: -0.06, rx: W + 0.05, rz: D + 0.05, sh: 0.45 }], (i) => (Math.floor((i + 1) / 2) % 2 ? T[1] : A[1]), { cols: pts * 2 });
+    shell(f, 'skirt', [{ y: 0.03, rx: W, rz: D }, { y: -0.04, rx: W + 0.05, rz: D + 0.05 }, { y: -0.075, rx: W + 0.095, rz: D + 0.09, at: dag }, { y: -0.06, rx: W + 0.05, rz: D + 0.05, sh: 0.45 }], (i) => (Math.floor((i + 1) / 2) % 2 ? T[1] : A[1]), { cols: pts * 2, keep: true });
     for (let i = 0; i < pts; i++) {
       const p = ringPoint({ y: -0.165, rx: W + 0.098, rz: D + 0.093 }, (i / pts) * PI * 2);
       f.ball('skirt', 0.024, 'gold', p.x, p.y, p.z, 1, 1, 1, 1, { kind: 'metal' });
@@ -516,12 +518,11 @@ function puffSleeves(f: F, pane: (i: number, s: 'L' | 'R') => PaletteName, lower
       { y: 0.075, rx: a * 0.4, rz: a * 0.5, x: -sx * 0.02, sh: 0.72 },
       { y: 0.055, rx: a + grow * 0.6, rz: a + grow * 0.65, x: sx * 0.004 },
       { y: -0.02, rx: a + grow + 0.012, rz: a + grow + 0.014, x: sx * 0.01 },
-      { y: -u * 0.62, rx: a + grow * 0.75, rz: a + grow * 0.8, sh: 0.9 },
-      { y: -u * 0.78, rx: a + 0.012, rz: a + 0.016, sh: 0.62 },
-      { y: -u * 0.8, rx: a + 0.022, rz: a + 0.026 },
+      { y: -u * 0.62, rx: a + grow * 0.75, rz: a + grow * 0.8, sh: 0.78 },
+      { y: -u * 0.8, rx: a + 0.02, rz: a + 0.024 },
       { y: -u, rx: a + 0.022, rz: a + 0.026, sh: 0.86 },
     ];
-    shell(f, `arm${s}`, r, (i, j) => (j >= 4 ? band : pane(i, s)), { cols: 12, turn: 0.5 });
+    shell(f, `arm${s}`, r, (i, j) => (j >= 3 ? band : pane(i, s)), { cols: 10 });
   }
 }
 /** A skirt of `n` separate tabs under the belt, each edged with a trim. */
@@ -536,7 +537,7 @@ function tabs(f: F, c: PaletteName, trim: PaletteName, n: number, len: number, o
     { y: -len + 0.022, rx: W + out, rz: D + out, at },
     { y: -len + 0.034, rx: W + out - 0.045, rz: D + out - 0.045, sh: 0.4, at },
   ];
-  shell(f, 'skirt', r, [c, trim, 'outline'], { cols: n * 3 });
+  shell(f, 'skirt', r, [c, trim, 'outline'], { cols: n * 3, keep: true });
   f.hemFront = Math.max(f.hemFront ?? 0, D + out);
 }
 /** A shoulder cap of stacked domes on the arm bone (radius, height, colour; the last one on top), each with a rim. */
@@ -560,6 +561,7 @@ function shoulderCap(f: F, s: 'L' | 'R', domes: readonly (readonly [number, numb
 /** Leaves hanging in a ring from height y, tip down, lying on the cloth and lifting off it at the tip. */
 export function leafRow(f: F, bone: Parameters<F['add']>[0], r: readonly Ring[], y: number, n: number, w: number, len: number, c: readonly PaletteName[], turn = 0, lift = 0.16): void {
   const q = { ...ringAt(r, y), y };
+  n = f.few(n);
   for (let i = 0; i < n; i++) {
     const a = ((i + turn) / n) * PI * 2;
     const p = ringPoint(q, a);
