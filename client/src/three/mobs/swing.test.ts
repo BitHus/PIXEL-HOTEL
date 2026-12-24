@@ -47,3 +47,19 @@ describe('one swing', () => {
     }
   });
 });
+
+describe('24 Dec, the owner: the hand WITH the weapon does the hitting', () => {
+  it.each([['rattlebones', 'blade'], ['bone_king', 'mace'], ['lid_warden', 'maul']] as const)('%s: the weapon goes up over the head, then lands in front, further out than the empty hand', (kind, weapon) => {
+    const mob = createMob(kind);
+    const joint = (n: string): THREE.Object3D => mob.root.getObjectByName(n)!;
+    const at = (o: THREE.Object3D, z = 0): THREE.Vector3 => o.localToWorld(new THREE.Vector3(0, 0, z));
+    mob.update({ t: 1, windup: 1 });
+    mob.root.updateMatrixWorld(true);
+    expect(at(joint(weapon), 0.6).y).toBeGreaterThan(at(joint('head')).y);
+    mob.update({ t: 1, strike: 0.3 });
+    mob.root.updateMatrixWorld(true);
+    const tip = at(joint(weapon), 0.6);
+    expect(tip.z).toBeGreaterThan(at(joint('head')).z + 0.25);
+    if (kind !== 'lid_warden') expect(tip.z).toBeGreaterThan(at(joint('arm-1-end')).z + 0.4);
+  });
+});

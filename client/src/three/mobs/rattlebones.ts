@@ -74,7 +74,7 @@ export const rattlebones: MobBuilder = (k) => {
       f.hips.position.z += -0.07 * w + 0.15 * hit;
       f.hips.rotation.y = Math.sin(a) * 0.14 * m;
       f.chest.rotation.x = 0.06 + breath * 0.02 + 0.13 * m - 0.12 * w + 0.25 * hit + 0.1 * jar - 0.3 * p.hurt + tremble(p.windup, p.t, 0.02);
-      f.chest.rotation.y = -Math.sin(a) * 0.2 * m + 0.95 * w - 1.0 * hit;
+      f.chest.rotation.y = -Math.sin(a) * 0.2 * m + 0.6 * w - 0.8 * hit;
       f.chest.rotation.z = Math.cos(a - 0.9) * 0.09 * m + 0.1 * w - 0.12 * hit;
       f.chest.position.y += breath * 0.008;
 
@@ -85,23 +85,22 @@ export const rattlebones: MobBuilder = (k) => {
       f.jaw.rotation.x = Math.max(0, Math.sin(p.t * 19)) * (Math.sin(p.t * 1.3) > 0.75 ? 0.22 : 0.02) + 0.5 * w + 0.28 * hit + 0.4 * p.hurt;
       if (p.hurt > 0) f.head.rotation.y -= (1 - (1 - p.hurt) ** 2) * Math.PI * 2;
 
-      // ---- the cleaver: over the shoulder, then out wide at shoulder height, then flat round the front
+      // ---- the cleaver: carried on the shoulder, RAISED high over the helmet, then a chop down across the front; the empty arm stays at his side
       sword.top.rotation.set(0.25 + Math.sin(a) * 0.12 * m, 0, 0.52);
       sword.mid.rotation.x = -2.0 + Math.sin(a + 0.6) * 0.08 * m;
-      turnTo(sword.top, w, 0.1, 0, 1.45);
-      turnTo(sword.mid, w, -0.25);
+      turnTo(sword.top, w, -2.55, 0, 0.5);
+      turnTo(sword.mid, w, -0.45);
       turnTo(sword.top, hit, -1.38, 0, 0.12);
       turnTo(sword.mid, hit, -0.12);
       // Its tip lags behind the hand and catches up after the hit.
-      level(blade, lerp(lerp(-2.15 + Math.sin(a * 2) * 0.05 * m, 0.05, w), 0.12 + 0.18 * jar, hit), f.chest, sword.top, sword.mid);
-      blade.rotation.x = lerp(blade.rotation.x, 1.45, Math.max(w, hit));
+      level(blade, lerp(lerp(-2.15 + Math.sin(a * 2) * 0.05 * m, -1.85, w), 0.12 + 0.18 * jar, hit), f.chest, sword.top, sword.mid);
+      blade.rotation.x = lerp(blade.rotation.x, 1.45, hit);
       blade.rotation.z = 0;
 
       free.top.rotation.set(0.12 - Math.sin(a) * 0.55 * m, 0, -0.22);
       free.mid.rotation.x = -0.45 - 0.2 * m;
-      turnTo(free.top, w, -1.15, 0, -0.35);
-      turnTo(free.mid, w, -0.55);
-      turnTo(free.top, hit, 0.85, 0, -0.7);
+      turnTo(free.top, w, 0.2, 0, -0.3);
+      turnTo(free.top, hit, 0.3, 0, -0.32);
 
       // ---- feet: he steps back for the wind-up and into the blow
       const [l, r] = [stepAt(g, u, m), stepAt(g, u + 0.5, m)];

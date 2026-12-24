@@ -157,9 +157,9 @@ export const boneKing: MobBuilder = (k) => {
         turnTo(free.top, hit, -0.75, 0, -0.15);
         turnTo(free.mid, hit, -0.35);
       } else {
-        turnTo(free.top, w, slam ? -2.7 : -1.25, 0, slam ? 0.14 : -0.55);
-        turnTo(free.mid, w, slam ? -0.6 : -0.7);
-        turnTo(free.top, hit, slam ? -1.0 : 0.55, 0, slam ? 0.42 : -0.6);
+        turnTo(free.top, w, slam ? -2.7 : 0.1, 0, slam ? 0.14 : -0.36);
+        turnTo(free.mid, w, slam ? -0.6 : -0.5);
+        turnTo(free.top, hit, slam ? -1.0 : 0.05, 0, slam ? 0.42 : -0.42);
         turnTo(free.mid, hit, slam ? -0.15 : -0.5);
       }
       // Stuck, and at the end: both hang on the pole.
