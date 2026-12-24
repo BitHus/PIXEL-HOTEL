@@ -123,7 +123,7 @@ export function roof(p: THREE.Object3D, h: HouseDims, look: FacadeLook, seed: nu
   for (const s of [1, -1] as const) poly(r, edge, [[-ex, top, 0], [ex, top, 0], [ex, low, s * cu], [-ex, low, s * cu]], [0, 1, s]);
   for (const sx of [-1, 1] as const) poly(r, edge, [[sx * ex, top, 0], [sx * ex, low, cu], [sx * ex, low, -cu]], [sx, 0, 0]);
   // Finials on the ridge ends of every third house (the landmarks wear their own crowns).
-  if (!look.landmark && seed % 3 === 0) for (const sx of [-1, 1]) cone(r, 0.07, 0.26, snow ? 'white' : 'walnut', sx * (ex - 0.06), top - 0.02, 0);
+  if (!look.landmark && !look.tavern && seed % 3 === 0) for (const sx of [-1, 1]) cone(r, 0.07, 0.26, snow ? 'white' : 'walnut', sx * (ex - 0.06), top - 0.02, 0);
   // GABLE ENDS: plaster up to the ridge, framed by a tie beam, a king post and two braces (stone landmarks stay plain).
   const span = h.half - h.eave;
   const gx = wallLen / 2 - 0.03;

@@ -10,7 +10,7 @@ import type * as THREE from 'three';
 import { STALL_W, type PaletteName } from '@pixel-hotel/shared';
 import { box as roundBox, cyl, mat } from '../kit.ts';
 import { AWNING_BACK, AWNING_EDGE, AWNING_FRONT, awning, awningBackY, awningSnow, type AwningCloth, type AwningShape } from './stallAwning3d.ts';
-import { boxFaces, disc, plate, poly, shell, tint, tube, type Tone } from './townPieces3d.ts';
+import { boxFaces, cone, disc, leaf, plate, poly, scallop, shell, tint, tube, type Tone } from './townPieces3d.ts';
 
 type T = THREE.Object3D;
 type V3 = [number, number, number];
@@ -137,7 +137,7 @@ const PARCEL = { x0: -0.14, x1: W + 0.14, y0: 2.28, y1: 2.72, z0: -0.14, z1: AWN
 export const PARCEL_TOP = PARCEL.y1;
 
 export const ROOFS: Readonly<Record<Exclude<RoofKind, 'awning'>, RoofLook>> = {
-  /** Three willow hoops with a striped cloth over them: a covered barrow, open to the front and the back. */
+  /** Two willow hoops under a thatch of big LEAVES (24 DEC, the seed stall of the stalls sheet): the tips hang over both edges and both ends. */
   hoops: {
     posts: 2.42,
     signPost: false,
@@ -147,15 +147,35 @@ export const ROOFS: Readonly<Record<Exclude<RoofKind, 'awning'>, RoofLook>> = {
       for (let k = 0; k < HOOP.n; k++) {
         const [[x0, y0], [x1, y1]] = [hoopAt(k), hoopAt(k + 1)];
         const mx = (x0 + x1) / 2 - W / 2;
-        both(t, k % 2 ? 'cream' : c, 'cream', [[x0, y0, HOOP.z0], [x1, y1, HOOP.z0], [x1, y1, HOOP.z1], [x0, y0, HOOP.z1]], [mx, 1, 0]);
+        both(t, c, 'lime', [[x0, y0, HOOP.z0], [x1, y1, HOOP.z0], [x1, y1, HOOP.z1], [x0, y0, HOOP.z1]], [mx, 1, 0]);
         // The two end hoops (a band of wood under the cloth's edge).
         const [[ax, ay], [bx, by]] = [hoopAt(k, -0.15), hoopAt(k + 1, -0.15)];
         for (const [z, s] of [[HOOP.z0, -1], [HOOP.z1, 1]] as const) both(t, 'tan', 'oak', [[x0, y0 + 0.02, z], [x1, y1 + 0.02, z], [bx, by, z], [ax, ay, z]], [0, 0, s]);
       }
+      // The leaves lie over each other from the ridge line out: one row to the front, one to the back, one long leaf down each end.
+      const light = [tint('lime', 'green', 0.25), tint('lime', 'green', 0.6)];
+      const mz = (HOOP.z0 + HOOP.z1) / 2;
+      const rows = 8;
+      for (let k = 0; k <= rows; k++) {
+        const u = (k / rows) * HOOP.n;
+        const [cx, cy] = hoopAt(u, 0.1);
+        const [lx, ly] = hoopAt(u - 0.72, 0.03);
+        const [rx, ry] = hoopAt(u + 0.72, 0.03);
+        const out: V3 = [(cx - W / 2) * 0.7, 1, 0];
+        const j = (k % 2) * 0.05;
+        for (const s of [1, -1] as const) {
+          const [tx, ty] = hoopAt(u, -0.13 - j);
+          leaf(t, light[k % 2]!, tint('green', c, 0.35), [cx, cy + 0.03 * s, mz - s * 0.1], [tx, ty, mz + s * (0.68 + j)], [rx - lx, ry - ly, 0], [out[0], out[1], s * 0.4], -0.02);
+        }
+      }
+      for (const s of [-1, 1] as const) for (const z of [mz - 0.26, mz + 0.26]) {
+        const x = W / 2 + s * HOOP.r;
+        leaf(t, light[0]!, light[1]!, [x - s * 0.06, HOOP.y + 0.42, z], [x + s * 0.16, HOOP.y - 0.3, z], [0, 0, 0.56], [s, 0.2, 0], -0.03);
+      }
     },
     snow(t) {
       for (let k = 3; k < 6; k++) {
-        const [[x0, y0], [x1, y1]] = [hoopAt(k, 0.045), hoopAt(k + 1, 0.045)];
+        const [[x0, y0], [x1, y1]] = [hoopAt(k, 0.15), hoopAt(k + 1, 0.15)];
         poly(t, 'white', [[x0, y0, HOOP.z0], [x1, y1, HOOP.z0], [x1, y1, 0.3], [x0, y0, 0.3]], [0, 1, 0]);
       }
     },
@@ -216,7 +236,13 @@ export const ROOFS: Readonly<Record<Exclude<RoofKind, 'awning'>, RoofLook>> = {
       const low = at(VAT.h - 0.17, VAT.roof + 0.01);
       const tone = (k: number): Tone => (k % 2 ? 'cream' : c);
       for (let k = 0; k < VAT.n; k++) both(t, tone(k), 'cream', [eave[k]!, eave[(k + 1) % VAT.n]!, [VAT.x, VAT.tip, VAT.z]], outOf(VAT.n, k, 0.8));
-      ringSkin(t, low, eave, (k) => tone(k + 1), 'cream');
+      // 24 DEC: round scallops in place of a straight band (a fold outward per stripe).
+      for (let k = 0; k < VAT.n; k++) {
+        const j = (k + 1) % VAT.n;
+        both(t, tone(k + 1), 'cream', [low[k]!, low[j]!, eave[j]!, eave[k]!], outOf(VAT.n, k));
+        const m = [0, 1, 2].map((i) => (low[k]![i]! + low[j]![i]!) / 2) as V3;
+        both(t, tone(k + 1), 'cream', [low[k]!, low[j]!, [m[0], m[1] - 0.12, m[2]]], outOf(VAT.n, k));
+      }
     },
     snow(t) {
       const r = oval(VAT.n, VAT.x, VAT.z, 0.36, 0.36, 2.89);
@@ -266,8 +292,10 @@ export const ROOFS: Readonly<Record<Exclude<RoofKind, 'awning'>, RoofLook>> = {
         if (s < 0) b.rotation.y = Math.PI;
       }
       // Four plain posts inside the brim (two stand in front, beside the seller).
-      for (const x of [0.4, W - 0.4]) box(t, 0.13, HAT.y + 0.1, 0.13, 'walnut', x, 0, 0.2);
-      for (const x of [0.62, W - 0.62]) box(t, 0.1, HAT.y + 0.1, 0.1, 'walnut', x, 0, 1.06);
+      for (const [x, z, s] of [[0.4, 0.2, 0.15], [W - 0.4, 0.2, 0.15], [0.62, 1.06, 0.12], [W - 0.62, 1.06, 0.12]] as const) {
+        boxFaces(t, s, HAT.y + 0.1, s, tint('walnut', 'oak', 0.6), x, 0, z, [0, 1, 4, 5]);
+        shell(t, s + 0.1, 0.18, s + 0.1, tint('steel', 'silver', 0.45), x, 0, z);
+      }
     },
     snow(t) {
       const a = oval(HAT.n, HAT.x, HAT.z, 1.32, 0.8, HAT.y + 0.09);
@@ -279,17 +307,20 @@ export const ROOFS: Readonly<Record<Exclude<RoofKind, 'awning'>, RoofLook>> = {
   slatehip: {
     posts: 2.4,
     signPost: false,
+    // The furnace's stack stands before the right end.
+    swag: { x0: 0.1, x1: 2.2, y: 2.2, z: EAVE.z1 + 0.06, sag: 0.12 },
     front: { y: 2.15, z: EAVE.z1 + 0.05, board: true },
     back: { y: 2.15, z: EAVE.z0 - 0.05, board: true },
     build(t, c) {
       for (let k = 0; k < 3; k++) {
         const lo = hipRing(k / 3);
         const hi = hipRing((k + 1) / 3);
+        // Each course ends where the next begins (a step here left a bright slit between the slates).
         const lift = 0.05 - k * 0.012;
         for (let s = 0; s < 4; s++) {
           const j = (s + 1) % 4;
           const up = (p: V3, d: number): V3 => [p[0], p[1] + d, p[2]];
-          poly(t, slateTone(k + s), [up(lo[s]!, lift), up(lo[j]!, lift), up(hi[j]!, 0.02), up(hi[s]!, 0.02)], HIP_OUT[s]!);
+          poly(t, slateTone(k + s), [up(lo[s]!, lift), up(lo[j]!, lift), up(hi[j]!, lift - 0.012), up(hi[s]!, lift - 0.012)], HIP_OUT[s]!);
         }
       }
       const e = hipRing(0);
@@ -301,6 +332,8 @@ export const ROOFS: Readonly<Record<Exclude<RoofKind, 'awning'>, RoofLook>> = {
         both(t, c, c, [d(e[s]!, EAVE.y + 0.06), d(e[j]!, EAVE.y + 0.06), d(e[j]!, EAVE.y - 0.16), d(e[s]!, EAVE.y - 0.16)], [HIP_OUT[s]![0], 0, HIP_OUT[s]![2]]);
       }
       box(t, HIP.r1 - HIP.r0 + 0.2, 0.1, 0.14, 'dusk', W / 2, HIP.y - 0.03, ridge.z);
+      // Two iron bands over the ridge.
+      for (const x of [0.98, 1.88]) for (const z of [EAVE.z0, EAVE.z1]) poly(t, 'steel', [[x, HIP.y + 0.05, ridge.z], [x + 0.14, HIP.y + 0.05, ridge.z], [x + 0.14, EAVE.y + 0.075, z], [x, EAVE.y + 0.075, z]], [0, 1, 0]);
     },
     snow(t) {
       for (const s of [-1, 1]) slope(t, 'white', 'white', HIP.r0, HIP.r1, [ridge.z, HIP.y + 0.09], [ridge.z + s * 0.2, HIP.y - 0.2]);
@@ -478,11 +511,23 @@ export const ROOFS: Readonly<Record<Exclude<RoofKind, 'awning'>, RoofLook>> = {
         const [[x0, y0], [x1, y1]] = [sailAt(k), sailAt(k + 1)];
         const tone = k % 2 ? 'cream' : c;
         both(t, tone, 'cream', [[x0, y0, SAIL.z0], [x1, y1, SAIL.z0], [x1, y1 - f, SAIL.z1], [x0, y0 - f, SAIL.z1]], [0, 1, 0]);
-        for (const [z, d, s] of [[SAIL.z0, 0, -1], [SAIL.z1, f, 1]] as const) both(t, k % 2 ? c : 'cream', 'cream', [[x0, y0 - d + 0.01, z], [x1, y1 - d + 0.01, z], [x1, y1 - d - 0.19, z], [x0, y0 - d - 0.19, z]], [0, 0, s]);
+        // 24 DEC (the cloth stall of the sheet): scallops in the stall's colour with a gold hem.
+        for (const [z, d, s] of [[SAIL.z0, 0, -1], [SAIL.z1, f, 1]] as const) {
+          scallop(t, 'gold', x0, y0 - d + 0.01, x1, y1 - d + 0.01, z, 0.15, 0.32, s);
+          scallop(t, c, x0, y0 - d + 0.01, x1, y1 - d + 0.01, z + s * 0.006, 0.1, 0.26, s);
+          scallop(t, 'cream', x0, y0 - d + 0.01, x1, y1 - d + 0.01, z - s * 0.006, 0.15, 0.32, s === 1 ? -1 : 1);
+        }
       }
       for (const x of [SAIL.x0, SAIL.x1]) for (const z of [SAIL.z0 + 0.04, SAIL.z1 - 0.04]) {
-        box(t, 0.1, 3.16, 0.1, 'oak', x, 0, z);
-        tube(t, 0.02, 0.09, 0.14, 'gold', x, 3.16, z, 4);
+        shell(t, 0.24, 0.2, 0.24, tint('steel', 'silver', 0.45), x, 0, z);
+        shell(t, 0.13, 2.96, 0.13, 'oak', x, 0.2, z);
+        // A gold tassel on a cord from each post's head.
+        if (z > 0.4) {
+          const o = x < 1 ? -0.12 : 0.12;
+          tube(t, 0.035, 0.085, 0.24, 'gold', x + o, 2.62, z + 0.06, 4);
+          boxFaces(t, 0.03, 0.24, 0.03, 'gold', x + o, 2.84, z + 0.06, [0, 1, 4, 5]);
+          boxFaces(t, 0.12, 0.04, 0.03, 'oak', x + o / 2, 3.06, z + 0.06, [2, 4, 5]);
+        }
       }
       for (const x of [SAIL.x0, SAIL.x1]) box(t, 0.07, 0.07, SAIL.z1 - SAIL.z0, 'oak', x, 2.72, (SAIL.z0 + SAIL.z1) / 2);
     },

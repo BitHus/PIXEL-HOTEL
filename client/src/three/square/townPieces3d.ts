@@ -100,6 +100,29 @@ export function disc(p: THREE.Object3D, r: number, color: Tone, x: number, y: nu
   return m;
 }
 
+/** A LEAF folded along its midrib (2 triangles, a light and a shaded half): from `base` to `tip`, `w` wide, its middle lifted by `up`. */
+export function leaf(p: THREE.Object3D, light: Tone, shade: Tone, base: V3, tip: V3, w: V3, out: V3, up = 0.05): void {
+  const mid = (s: number): V3 => [0, 1, 2].map((i) => base[i]! + (tip[i]! - base[i]!) * 0.42 + w[i]! * s - out[i]! * up) as unknown as V3;
+  poly(p, light, [base, tip, mid(0.5)], out);
+  poly(p, shade, [base, tip, mid(-0.5)], out);
+}
+
+/** A cloth SCALLOP hanging from the edge (x0, y0) to (x1, y1) in the plane z: straight sides `side` long, the middle `drop` long. One side only
+ * (3 triangles); `s` = 1 faces +z, -1 faces -z. */
+export function scallop(p: THREE.Object3D, color: Tone, x0: number, y0: number, x1: number, y1: number, z: number, side: number, drop: number, s: 1 | -1): void {
+  const q = (u: number, d: number): V3 => [x0 + (x1 - x0) * u, y0 + (y1 - y0) * u - d, z];
+  poly(p, color, [q(0, 0), q(1, 0), q(1, side), q(0, side)], [0, 0, s]);
+  poly(p, color, [q(0, side), q(1, side), q(0.5, drop)], [0, 0, s]);
+}
+
+/** One wall lantern: an iron arm, a little cage with warm glass and a pointed cap (lit by the bake's glow mesh at dusk). */
+export function wallLantern(p: THREE.Object3D, x: number, y: number, z: number): void {
+  openBox(p, 0.05, 0.05, 0.26, 'night', x, y + 0.36, z + 0.13);
+  openBox(p, 0.18, 0.05, 0.18, 'night', x, y - 0.02, z + 0.24);
+  openBox(p, 0.14, 0.24, 0.14, mat('gold', 1.6), x, y + 0.03, z + 0.24);
+  cone(p, 0.15, 0.16, 'night', x, y + 0.27, z + 0.24, 4);
+}
+
 const mixes = new Map<string, THREE.MeshStandardMaterial>();
 /** A colour `t` of the way from palette colour a to palette colour b (the bake only reads the colour). */
 export function tint(a: PaletteName, b: PaletteName | null, t: number): THREE.Material {

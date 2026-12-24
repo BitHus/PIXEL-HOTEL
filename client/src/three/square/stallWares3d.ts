@@ -9,7 +9,7 @@ import type * as THREE from 'three';
 import type { PaletteName, StallId } from '@pixel-hotel/shared';
 import { ball, box as roundBox, cyl, mat } from '../kit.ts';
 import { furnitureModel } from '../models.ts';
-import { boxFaces, plate } from './townPieces3d.ts';
+import { boxFaces, plate, scallop } from './townPieces3d.ts';
 import { COUNTER_FRONT, COUNTER_H } from './stallBooths3d.ts';
 
 type T = THREE.Object3D;
@@ -28,8 +28,9 @@ function cloths(t: T, awning: PaletteName): void {
     const w = x1 - x0;
     const x = (x0 + x1) / 2;
     plate(t, w, 0.6, 'cream', x, TOP + 0.012, Z, 'y');
-    plate(t, w, 0.2, awning, x, TOP - 0.2, COUNTER_FRONT + 0.022);
-    plate(t, w, 0.035, 'cream', x, TOP - 0.2, COUNTER_FRONT + 0.026);
+    // 24 DEC: the drop ends in a point, a border of the stall's colour round the cream.
+    scallop(t, awning, x0, TOP + 0.012, x1, TOP + 0.012, COUNTER_FRONT + 0.024, 0.2, 0.44, 1);
+    scallop(t, 'cream', x0 + 0.07, TOP + 0.012, x1 - 0.07, TOP + 0.012, COUNTER_FRONT + 0.03, 0.14, 0.34, 1);
   }
 }
 

@@ -12,9 +12,10 @@ import * as THREE from 'three';
 import { STALL_D, STALL_W, type PaletteName, type StallId } from '@pixel-hotel/shared';
 import { ball, box, cyl, mat } from '../kit.ts';
 import { AWNING_EDGE, AWNING_FRONT, type AwningCloth, type AwningShape } from './stallAwning3d.ts';
+import { painted } from '../nature/paint3d.ts';
 import { bakeHide } from './squareBake.ts';
 import { hoopY, rock, roofLook, type RoofKind } from './stallRoofs3d.ts';
-import { boxFaces, disc, shell, tint, tube } from './townPieces3d.ts';
+import { boxFaces, disc, poly, scallop, shell, tint, tube, type Tone } from './townPieces3d.ts';
 import { plate } from './townHouses3d.ts';
 
 type T = THREE.Object3D;
@@ -92,8 +93,15 @@ function hangSide(t: T, d: number, h: number, color: PaletteName, x: number, y: 
 }
 
 const W = STALL_W;
+/** 24 DEC (the market stalls sheet): the stalls' own timber, a clear mid brown (walnut alone read as black posts at phone distance). */
+export const stallWood = (wood: PaletteName): Tone => (wood === 'walnut' ? tint('walnut', 'oak', 0.6) : tint(wood, 'tan', 0.25));
+/** 24 DEC: a stone FOOT under a post: every stall stands on cut stone, never on a stick in the grass. */
+export const postFoot = (t: T, x: number, z: number, s = 0.28): void => void painted(shell(t, s, 0.22, s, tint('steel', 'silver', 0.45), x, 0, z), 'stone');
 const CZ = (COUNTER_BACK + COUNTER_FRONT) / 2;
 const CD = COUNTER_FRONT - COUNTER_BACK;
+
+/** How high the roof is over the lantern, where that is not the common 2.62. */
+const LAMP_HOOK: Partial<Record<RoofKind, number>> = { hoops: 2.96, halfgable: 3.08, vat: 3.05, hat: 3.15, slatehip: 3.0, hull: 2.85, sail: 2.43 };
 
 /** The counter of a kind; its top is always a slab at COUNTER_H between COUNTER_BACK and COUNTER_FRONT. */
 function counter(t: T, kind: CounterKind, color: PaletteName): void {
@@ -176,8 +184,13 @@ function counter(t: T, kind: CounterKind, color: PaletteName): void {
     top('walnut');
     // The cloth over the table: a runner on top and its drop down the front, a cream hem.
     box(t, W - 0.5, 0.03, CD + 0.02, color, W / 2, COUNTER_H, CZ, 0);
-    plate(t, W - 0.5, 0.55, color, W / 2, COUNTER_H - 0.55, COUNTER_FRONT + 0.012);
-    plate(t, W - 0.5, 0.07, 'cream', W / 2, COUNTER_H - 0.55, COUNTER_FRONT + 0.016);
+    // 24 DEC: a scalloped drop with a gold hem looking out under it.
+    const n = 5;
+    const w = (W - 0.5) / n;
+    for (let i = 0; i < n; i++) {
+      scallop(t, 'gold', 0.25 + i * w, COUNTER_H + 0.02, 0.25 + (i + 1) * w, COUNTER_H + 0.02, COUNTER_FRONT + 0.012, 0.42, 0.62, 1);
+      scallop(t, color, 0.25 + i * w, COUNTER_H + 0.02, 0.25 + (i + 1) * w, COUNTER_H + 0.02, COUNTER_FRONT + 0.018, 0.36, 0.56, 1);
+    }
     return;
   }
   box(t, W - 0.24, COUNTER_H - 0.08, CD - 0.1, 'oak', W / 2, 0, CZ, 0);
@@ -188,12 +201,11 @@ function counter(t: T, kind: CounterKind, color: PaletteName): void {
 /** The signature piece of a booth: it stands above or beside the stall and is never in the seller's gap. */
 const MARKS: Record<string, (t: T, color: PaletteName) => void> = {
   none: () => {},
-  /** The greengrocer: a wigwam of bean poles with climbing leaves and pods, and strings of onions under the canopy edge. */
+  /** The greengrocer: a wigwam of bean poles with climbing leaves, and strings of onions under the canopy edge. */
   wigwam(t) {
     const top: [number, number, number] = [2.72, 2.1, 0.72];
     for (const [dx, dz] of [[-0.3, -0.24], [0.26, -0.24], [0, 0.3]] as const) pole(t, [top[0] + dx, 0, top[2] + dz], top, 0.05, 'tan');
-    for (let i = 0; i < 6; i++) ball(t, 0.13 - i * 0.008, i % 2 ? 'green' : 'lime', top[0] + Math.sin(i * 2.1) * (0.24 - i * 0.03), 0.4 + i * 0.27, top[2] + Math.cos(i * 2.1) * (0.2 - i * 0.025), 0);
-    for (let i = 0; i < 3; i++) box(t, 0.05, 0.16, 0.05, 'crimson', top[0] - 0.12 + i * 0.12, 0.9 + i * 0.3, top[2] + 0.2 - i * 0.05, 0);
+    for (let i = 0; i < 6; i++) ball(t, 0.119 - i * 0.006, i % 2 ? 'green' : 'lime', top[0] + Math.sin(i * 2.1) * (0.24 - i * 0.03), 0.4 + i * 0.27, top[2] + Math.cos(i * 2.1) * (0.2 - i * 0.025), 0);
     // Strings of onions from the front hoop.
     for (let i = 0; i < 3; i++) {
       const x = 0.42 + i * 0.26;
@@ -247,19 +259,31 @@ const MARKS: Record<string, (t: T, color: PaletteName) => void> = {
       tube(t, 0.158, 0.158, 0.05, band, hx, y + 0.03, hz, 6);
     });
   },
-  /** The smith: a brick forge with a glowing hearth and a tall chimney at the back, the anvil on its stump, a quench tub. */
+  /** The smith (24 DEC, the stalls sheet): a stone FURNACE at the counter's right end, its arched mouth open to the customers, its stack rising
+   * in front of the roof's edge; the anvil on its stump at the left. */
   forge(t) {
-    box(t, 0.8, 0.8, 0.5, 'rust', 0.52, 0, 0.3, 0);
-    box(t, 0.5, 0.2, 0.06, mat('orange', 1.8), 0.52, 0.42, 0.56, 0);
-    box(t, 0.3, 0.08, 0.06, mat('butter', 2), 0.52, 0.44, 0.565, 0);
-    box(t, 0.88, 0.08, 0.58, 'clay', 0.52, 0.8, 0.3, 0);
-    box(t, 0.44, 3.0, 0.4, 'rust', 0.52, 0.88, 0.22, 0);
-    for (const y of [1.5, 2.3, 3.1]) box(t, 0.48, 0.07, 0.44, 'clay', 0.52, y, 0.22, 0);
-    box(t, 0.56, 0.12, 0.52, 'slate', 0.52, 3.88, 0.22, 0);
-    cyl(t, 0.2, 0.24, 0.42, 'walnut', 2.5, 0, 0.78, 6);
-    box(t, 0.5, 0.12, 0.2, 'slate', 2.5, 0.42, 0.78, 0);
-    box(t, 0.3, 0.14, 0.16, 'night', 2.5, 0.54, 0.78, 0);
-    box(t, 0.62, 0.07, 0.2, 'slate', 2.56, 0.66, 0.78, 0);
+    const stone = tint('steel', 'silver', 0.35);
+    const pale = tint('steel', 'silver', 0.75);
+    const x = 2.52;
+    painted(shell(t, 1.0, 0.98, 0.98, stone, x, 0, 1.42), 'stone');
+    painted(shell(t, 0.8, 0.26, 0.76, pale, x, 0.98, 1.36), 'stone');
+    painted(shell(t, 0.5, 2.3, 0.44, stone, x, 1.24, 1.24), 'stone');
+    shell(t, 0.64, 0.16, 0.58, pale, x, 3.52, 1.24);
+    // The mouth: a stone arch, the dark hole, the fire.
+    const arch = (r: number, h: number, c: Tone, z: number): void => {
+      plate(t, r * 2, h, c as PaletteName, x, 0.12, z);
+      const m = new THREE.Mesh(new THREE.CircleGeometry(r, 6, 0, Math.PI), typeof c === 'string' ? mat(c) : c);
+      m.position.set(x, 0.12 + h, z);
+      t.add(m);
+    };
+    arch(0.4, 0.36, pale, 1.918);
+    arch(0.29, 0.36, 'outline', 1.924);
+    arch(0.23, 0.14, mat('orange', 1.8), 1.93);
+    arch(0.13, 0.06, mat('butter', 2), 1.936);
+    cyl(t, 0.24, 0.28, 0.42, 'oak', 0.5, 0, 0.76, 6);
+    box(t, 0.42, 0.12, 0.26, 'slate', 0.5, 0.42, 0.76, 0);
+    box(t, 0.26, 0.16, 0.18, 'dusk', 0.5, 0.54, 0.76, 0);
+    box(t, 0.74, 0.15, 0.28, 'slate', 0.54, 0.7, 0.76, 0);
   },
   /** The curio wagon: a string of small coloured lanterns between two poles, a star on a rod. */
   lanternstring(t) {
@@ -353,20 +377,26 @@ export const MARK_KINDS: readonly string[] = Object.keys(MARKS);
  * seller's back, the counter, the pale roof lining), a step for the seller, ONE lantern under the roof, the iron arm of the small sign,
  * the roof with its lining and aprons (stallAwning3d.ts roofTrim) and the signature piece.
  */
-export function booth(t: T, b: Booth, awningColor: PaletteName, covered: boolean, shape: AwningShape = 'lean', cloth: AwningCloth = 'stripe'): void {
+export function booth(root: T, b: Booth, awningColor: PaletteName, covered: boolean, shape: AwningShape = 'lean', cloth: AwningCloth = 'stripe'): void {
   const look = roofLook(b.roof, shape, cloth);
+  // The frame and the counter: the camera is always above them, their undersides are never drawn.
+  const t = new THREE.Group();
+  root.add(t);
+  const wood = stallWood(b.wood);
   if (look.posts !== null) {
     for (const x of [0.14, W - 0.14]) {
-      box(t, 0.16, look.posts, 0.16, b.wood, x, 0, 0.14, 0);
-      // A brace from the post to the roof's front edge.
-      box(t, 0.08, 0.08, AWNING_EDGE, b.wood, x, AWNING_FRONT - 0.22, AWNING_EDGE / 2 + 0.1, 0);
+      // 24 DEC: chunky square posts on stone feet, a heavy beam out to the roof's front edge with its end showing.
+      postFoot(t, x, 0.14);
+      boxFaces(t, 0.19, look.posts - 0.22, 0.19, wood, x, 0.22, 0.14, [0, 1, 4, 5]);
+      shell(t, 0.15, 0.15, AWNING_EDGE + 0.24, wood, x, AWNING_FRONT - 0.29, AWNING_EDGE / 2 + 0.06);
     }
   }
   counter(t, b.counter, awningColor);
   // ONE lantern under the roof's middle (it lights the wares; the two that hung over the counter's ends are gone: the left end holds the sign).
   const lz = 0.46;
   const ly = AWNING_FRONT - 0.18;
-  box(t, 0.03, 0.3, 0.03, 'dusk', W / 2, ly + 0.2, lz, 0);
+  // The rod reaches the roof it hangs from (one length for all left it in the air under a high roof and through the sagging cloth).
+  box(t, 0.03, (LAMP_HOOK[b.roof] ?? 2.62) - ly - 0.2, 0.03, 'dusk', W / 2, ly + 0.2, lz, 0);
   box(t, 0.22, 0.05, 0.22, 'dusk', W / 2, ly + 0.17, lz, 0);
   box(t, 0.16, 0.2, 0.16, covered ? 'gold' : mat('gold', 1.6), W / 2, ly - 0.03, lz, 0);
   box(t, 0.2, 0.04, 0.2, 'dusk', W / 2, ly - 0.07, lz, 0);
@@ -382,10 +412,11 @@ export function booth(t: T, b: Booth, awningColor: PaletteName, covered: boolean
   box(t, 0.055, SIGN_ARM.y + 0.06 - foot, 0.055, 'dusk', SIGN_ARM.x, foot, SIGN_ARM.z0, 0);
   box(t, 0.05, 0.05, SIGN_ARM.z1 - SIGN_ARM.z0, 'dusk', SIGN_ARM.x, SIGN_ARM.y, (SIGN_ARM.z0 + SIGN_ARM.z1) / 2, 0);
   box(t, 0.07, 0.11, 0.07, 'dusk', SIGN_ARM.x, SIGN_ARM.y - 0.03, SIGN_ARM.z1, 0);
-  look.build(t, awningColor);
+  look.build(root, awningColor);
   // The little boards behind the emblem badges where no apron or slab carries them.
   for (const [p, s] of [[look.front, -1], [look.back, 1]] as const) if (p.board) box(t, BADGE_BOARD.w, BADGE_BOARD.h, 0.03, 'walnut', W / 2, p.y - BADGE_BOARD.h / 2, p.z + s * 0.018, 0);
   const mark = new THREE.Group();
   MARKS[b.mark]?.(mark, awningColor);
-  t.add(bakeHide(mark, 'down'));
+  t.add(mark);
+  bakeHide(t, 'down');
 }

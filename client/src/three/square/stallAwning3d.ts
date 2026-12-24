@@ -8,7 +8,7 @@ import type * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { box } from '../kit.ts';
 import { plate } from './townHouses3d.ts';
-import { poly } from './townPieces3d.ts';
+import { poly, scallop } from './townPieces3d.ts';
 
 export const AWNING_BACK = 2.75;
 export const AWNING_FRONT = 2.3;
@@ -107,18 +107,10 @@ export function awning(t: THREE.Object3D, W: number, shape: AwningShape, cloth: 
       sheet(t, w * i, w * (i + 1), run[k]![0], run[k]![1], run[k + 1]![0], run[k + 1]![1], tone);
     }
   }
-  // The valance: a short drop of cloth per stripe (seen from both sides) with a pointed tip; a plain cloth carries a cream border.
+  // The valance: a short drop of cloth per stripe (seen from both sides) in a round scallop; a plain cloth carries a cream border.
   for (let i = 0; i < n; i++) {
     const c: PaletteName = cloth === 'plain' ? 'cream' : i % 2 ? 'cream' : color;
-    for (const s of [1, -1]) {
-      const drop = plate(t, w - 0.02, 0.17, c, w * (i + 0.5), AWNING_FRONT - 0.15, AWNING_EDGE + 0.075 + s * 0.004);
-      const tip = plate(t, 0.16, 0.16, c, w * (i + 0.5), AWNING_FRONT - 0.31, AWNING_EDGE + 0.075 + s * 0.004);
-      tip.rotation.z = Math.PI / 4;
-      if (s < 0) {
-        drop.rotation.y = Math.PI;
-        tip.rotation.y = Math.PI;
-      }
-    }
+    for (const s of [1, -1] as const) scallop(t, c, w * i, AWNING_FRONT + 0.05, w * (i + 1), AWNING_FRONT + 0.05, AWNING_EDGE + 0.075 + s * 0.004, 0.14, 0.3, s);
   }
   roofTrim(t, W, awningProfile(shape, -0.5, n), awningProfile(shape, n - 0.5, n), color, 'cream');
   // Shape furniture: a ridge pole, hoops, or the mast with its pennant.

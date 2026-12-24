@@ -85,6 +85,8 @@ export const ROOF_TILES: Readonly<Record<string, { tiles: [PaletteName, PaletteN
   thatch: { tiles: ['sand', 'tan'], ridge: 'oak' },
   shingle: { tiles: ['walnut', 'oak'], ridge: 'outline' },
   dusk: { tiles: ['dusk', 'slate'], ridge: 'night' },
+  // 24 Dec: the corner shop's blue tiles (the market stalls sheet).
+  navy: { tiles: ['navy', 'sky'], ridge: 'oak' },
 };
 /** The colour of the few odd (weathered) tiles on a roof of these two tones. */
 export function roofOddTile(tiles: readonly [PaletteName, PaletteName]): PaletteName {
@@ -104,9 +106,9 @@ const isSign = (s: unknown): s is ShopSign => typeof s === 'string' && (SHOP_SIG
  * of TM2 wants a town that looks lived in). Shared with the smoke (townHouses3d.ts townChimneys). */
 export const hasChimney = (b: TownBuilding, index: number): boolean => b.typeId === 'town_tavern' || index % 2 === 0;
 
-/** The chimney build of a house (stable, from its place): the tavern's is brick. Shared with the smoke (the tall flue stands higher). */
+/** The chimney build of a house (stable, from its place): the tavern's is stone (24 Dec, the tavern sheet). Shared with the smoke (the tall flue stands higher). */
 export function chimneyKind(b: TownBuilding): ChimneyKind {
-  return b.typeId === 'town_tavern' ? 'brick' : CHIMNEY_KINDS[mix(b.col + 3, b.row + b.floors) % CHIMNEY_KINDS.length]!;
+  return b.typeId === 'town_tavern' ? 'stone' : CHIMNEY_KINDS[mix(b.col + 3, b.row + b.floors) % CHIMNEY_KINDS.length]!;
 }
 
 /** A house's place in its block (data order): neighbours of a block never share a facade variant. */
@@ -132,7 +134,7 @@ export function facadeLook(b: TownBuilding, index: number): FacadeLook {
   const upper = b.floors > 1;
   return {
     variant,
-    plaster: tavern ? 'sand' : PLASTERS[k % PLASTERS.length]!,
+    plaster: tavern ? 'cream' : PLASTERS[k % PLASTERS.length]!,
     shutters,
     boxes,
     sign: !tavern && isSign(b.sign) ? b.sign : null,
@@ -141,7 +143,7 @@ export function facadeLook(b: TownBuilding, index: number): FacadeLook {
     tiles: roof.tiles,
     ridge: roof.ridge,
     jetty: !tavern && upper && (extras.includes('jetty') || variant === 'braced'),
-    dormers: tavern ? 2 : extras.includes('dormer') && !b.gable ? (b.w >= 5 || (b.front !== 'down' && b.front !== 'up' && b.d >= 5) ? 2 : 1) : 0,
+    dormers: tavern ? 0 : extras.includes('dormer') && !b.gable ? (b.w >= 5 || (b.front !== 'down' && b.front !== 'up' && b.d >= 5) ? 2 : 1) : 0,
     balcony: !tavern && upper && extras.includes('balcony'),
     shed: extras.includes('shed'),
     ...lookV2(b, index, k, variant, tavern),

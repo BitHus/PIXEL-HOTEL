@@ -15,7 +15,7 @@ import { box, mat } from '../kit.ts';
 import { landmarkCrown, TOWER_W } from './townLandmarks3d.ts';
 import { painted } from '../nature/paint3d.ts';
 import { SAILS, shapedHouse } from './townShapes3d.ts';
-import { boxFaces, cone, disc, openBox, plate, poly, shell, tint, tube, type Tone } from './townPieces3d.ts';
+import { boxFaces, disc, openBox, plate, poly, scallop, shell, tint, tube, wallLantern, type Tone } from './townPieces3d.ts';
 import { chimney, chimneyLocal, dormer, plasterOf, roof, type HouseDims } from './townRoofs3d.ts';
 
 export { openBox, plate, type PlateFace } from './townPieces3d.ts';
@@ -211,12 +211,52 @@ function cask(p: THREE.Object3D, x: number, y: number, z: number, len: number, r
   end.rotation.x = -s * Math.PI / 2;
 }
 
-/** One wall lantern: an iron arm, a little cage with warm glass and a pointed cap (lit by the bake's glow mesh at dusk). */
-function wallLantern(p: THREE.Object3D, x: number, y: number, z: number): void {
-  openBox(p, 0.05, 0.05, 0.26, 'night', x, y + 0.36, z + 0.13);
-  openBox(p, 0.18, 0.05, 0.18, 'night', x, y - 0.02, z + 0.24);
-  openBox(p, 0.14, 0.24, 0.14, mat('gold', 1.6), x, y + 0.03, z + 0.24);
-  cone(p, 0.15, 0.16, 'night', x, y + 0.27, z + 0.24, 4);
+/** 24 DEC (the tavern-house sheet): the tavern's face on the town: a big CROSS GABLE over the door between heavy oak barge boards, a round window
+ * framed by a BARREL HOOP in it, on a stone foot that runs round the whole house. It took the place of the two dormers. House frame. */
+function tavernGable(p: THREE.Object3D, h: HouseDims, look: FacadeLook, snow: boolean): void {
+  const wood = tint('walnut', 'oak', 0.6);
+  const iron = tint('dusk', 'slate', 0.5);
+  const fall = (h.ridgeY - (h.wallH - (h.rise * h.eave) / h.half)) / h.half;
+  const zAt = (y: number): number => (h.ridgeY - y) / fall;
+  const front = h.D / 2 + 0.12;
+  const out = front + 0.24;
+  const [peak, mid, low] = [h.ridgeY - 0.1, h.ridgeY - 0.86, h.wallH - 0.04];
+  const [mx, lx] = [0.78, 1.72];
+  const [t0, t1] = look.tiles;
+  for (const s of [-1, 1] as const) {
+    // Two courses, the lower one flatter (a bell-cast roof); each ends in the valley where it meets the main roof.
+    const up: [number, number, number] = [s, 1, 0];
+    const a = snow ? 'white' : tint(t0, t1, 0.05);
+    painted(poly(p, a, [[0, peak, out], [0, peak, zAt(peak) - 0.05], [s * mx, mid + 0.05, zAt(mid) - 0.05], [s * mx, mid + 0.05, out]], up), snow ? 'none' : 'tiles');
+    painted(poly(p, tint(t0, t1, 0.35), [[s * (mx - 0.04), mid + 0.02, out - 0.01], [s * (mx - 0.04), mid + 0.02, zAt(mid) - 0.05], [s * lx, low, zAt(low) - 0.05], [s * lx, low, out - 0.01]], up), 'tiles');
+    // The barge boards: a deep face and the lower edge's end.
+    const face = (x0: number, y0: number, x1: number, y1: number): void => void poly(p, wood, [[s * x0, y0 + 0.05, out + 0.01], [s * x1, y1 + 0.05, out + 0.01], [s * x1, y1 - 0.2, out + 0.01], [s * x0, y0 - 0.24, out + 0.01]], [0, 0, 1]);
+    face(0, peak, mx, mid + 0.03);
+    face(mx, mid + 0.03, lx, low);
+    poly(p, wood, [[s * lx, low + 0.05, out + 0.01], [s * lx, low + 0.05, zAt(low)], [s * lx, low - 0.16, zAt(low)], [s * lx, low - 0.16, out + 0.01]], [s, 0, 0]);
+  }
+  painted(poly(p, plasterOf(look), [[-lx + 0.12, low - 0.12, front], [lx - 0.12, low - 0.12, front], [0, peak - 0.05, front]], [0, 0, 1]), 'plaster');
+  // The tie beam over the plaque, the ridge beam with its head.
+  openBox(p, lx * 2 - 0.1, 0.15, 0.14, wood, 0, low - 0.16, front + 0.06);
+  shell(p, 0.17, 0.13, out - zAt(peak) + 0.1, snow ? 'white' : look.ridge, 0, peak - 0.02, (out + zAt(peak)) / 2);
+  shell(p, 0.24, 0.4, 0.2, wood, 0, peak - 0.28, out + 0.02);
+  // The hoop window: an iron band, the oak ring, the lit glass behind a cross.
+  const y = low + 0.56;
+  const hoop = tube(p, 0.56, 0.56, 0.18, iron, 0, 0, 0, 8);
+  hoop.rotation.set(Math.PI / 2, Math.PI / 8, 0);
+  hoop.position.set(0, y, front + 0.1);
+  const ring = (r: number, c: Tone, dz: number): void => void (disc(p, r, c, 0, y, front + dz, 8).rotation.z = Math.PI / 8);
+  ring(0.56, iron, 0.17);
+  ring(0.5, 'oak', 0.176);
+  ring(0.36, mat('orange', 1.15), 0.184);
+  plate(p, 0.06, 0.68, 'walnut', 0, y - 0.34, front + 0.196);
+  plate(p, 0.68, 0.06, 'walnut', 0, y - 0.03, front + 0.196);
+}
+
+/** The tavern's stone foot and its corner timbers, all round (its front face lies behind tavernFront's own plinth). */
+function tavernFoot(p: THREE.Object3D, h: HouseDims): void {
+  painted(boxFaces(p, h.W + 0.1, 0.36, h.D, tint('steel', 'silver', 0.4), 0, 0, -0.04, [0, 1, 2, 5]), 'stone');
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) boxFaces(p, 0.22, h.wallH - 0.34, 0.22, tint('walnut', 'oak', 0.6), sx * (h.W / 2 - 0.07), 0.34, sz * (h.D / 2 - 0.05), [0, 1, 4, 5]);
 }
 
 /** YOUR TAVERN's front: the landmark of the town (SQ5). A stone plinth, an arched door with one leaf open on the warm room, a fanlight,
@@ -232,7 +272,6 @@ function tavernFront(p: THREE.Object3D, w: number, wallH: number, front: number,
   plate(p, w, 0.12, 'walnut', 0, wallH - 0.12, t);
   for (const s of [-1, 1]) {
     plate(p, w / 2 - 0.86, 0.12, 'walnut', s * (w / 4 + 0.43), 1.3, t);
-    plate(p, 0.12, wallH - 0.34, 'walnut', s * (w / 2 - 0.06), 0.34, t);
   }
   // BIG-TAV-3 (artist 19 Dec, owner 18 Dec): the SAME oak door as inside the tavern (room/shell/outerDoor.ts): walnut jambs under a round
   // walnut head with a stone keystone, two closed oak leaves (plank seams, the meeting seam), iron strap hinges and ring pulls, a small lit
@@ -285,9 +324,12 @@ function tavernFront(p: THREE.Object3D, w: number, wallH: number, front: number,
   // Lanterns either side of the door, the name plaque over it on a walnut board with gold corner studs.
   for (const s of [-1, 1]) wallLantern(p, s * 0.98, 1.08, front);
   // 21 Dec BRAND (one tavern front through the chain): the ONE crimson banner beside the door, as on the title, the land and the map.
-  plate(p, 0.4, 0.9, 'crimson', 1.5, 0.28, front + 0.06);
+  // 24 DEC: on a rod, its foot cut to a point (a flat red plate read as a second door).
+  openBox(p, 0.5, 0.05, 0.08, 'walnut', 1.5, 1.2, front + 0.09);
+  scallop(p, 'crimson', 1.3, 1.2, 1.7, 1.2, front + 0.1, 0.6, 0.82, 1);
+  plate(p, 0.14, 0.14, 'gold', 1.5, 0.78, front + 0.106).rotation.z = Math.PI / 4;
   const P = TAVERN_PLAQUE;
-  shell(p, P.w + 0.14, P.h + 0.14, 0.06, 'walnut', P.x, P.y - P.h / 2 - 0.07, front + P.out - 0.035);
+  openBox(p, P.w + 0.14, P.h + 0.14, 0.06, 'walnut', P.x, P.y - P.h / 2 - 0.07, front + P.out - 0.035);
   for (const s of [-1, 1]) {
     plate(p, 0.04, 0.16, 'night', P.x + s * 0.8, P.y + P.h / 2 + 0.06, front + P.out - 0.035);
     for (const yy of [-1, 1]) plate(p, 0.06, 0.06, 'gold', P.x + s * (P.w / 2 + 0.03), P.y + yy * (P.h / 2 + 0.03) - 0.03, front + P.out - 0.003);
@@ -314,21 +356,12 @@ function tavernFront(p: THREE.Object3D, w: number, wallH: number, front: number,
   cask(p, 1.36, 0.27, front + 0.24, 0.54, 0.2, true);
   cask(p, 1.86, 0.25, front + 0.22, 0.5, 0.19, true);
   shell(p, 0.1, 0.13, 0.1, 'cream', 1.36, 0.54, front + 0.24);
-  // The DOORSTEP: warm stone flags (tan, now and then the plaza's skin; pale flags burned white under the door light) on an oak-brown bed, 4 cells wide and 2 deep in front of the door.
+  // The DOORSTEP: stone flags, 4 cells wide and 2 deep in front of the door.
   const z0 = front + 0.02;
   // From the front plane to the far edge of the second cell row in front of the house (front = D / 2, the footprint's edge 0.17 further).
   const deep = 0.17 + 2.0 - 0.02;
-  plate(p, 4.0, deep, 'oak', 0, 0.012, z0 + deep / 2, 'y');
-  const rows = 3;
-  for (let r = 0; r < rows; r++) {
-    const cols = r % 2 === 0 ? 4 : 3;
-    for (let c = 0; c < cols; c++) {
-      const fw = 4.0 / cols;
-      const fx = -2.0 + fw * (c + 0.5);
-      const fd = deep / rows;
-      plate(p, fw - 0.07, fd - 0.07, (r + c) % 3 === 1 ? 'skin' : 'tan', fx, 0.016, z0 + fd * (r + 0.5), 'y');
-    }
-  }
+  // 24 DEC: laid in the painted stone (it was eleven flat plates that read as floor boards).
+  painted(plate(p, 4.0, deep, tint('silver', 'tan', 0.3), 0, 0.014, z0 + deep / 2, 'y'), 'stone');
 }
 
 /** SQ5: the world pose of one of the tavern front's word boards (TAVERN_PLAQUE / TAVERN_BOARD): its middle and its turn (radians). */
@@ -356,7 +389,7 @@ function plainWall(face: THREE.Object3D, len: number, h: HouseDims, floors: numb
   const lowBuilt = look.base !== 'plaster';
   const tim = look.timber;
   groundBuild(face, look.base, len, z - 0.004);
-  for (const sx of [-len / 2 + 0.06, len / 2 - 0.06]) plate(face, 0.12, h.wallH - (lowBuilt ? FLOOR_H0 : 0), tim, sx, lowBuilt ? FLOOR_H0 : 0, z);
+  if (!look.tavern) for (const sx of [-len / 2 + 0.06, len / 2 - 0.06]) plate(face, 0.12, h.wallH - (lowBuilt ? FLOOR_H0 : 0), tim, sx, lowBuilt ? FLOOR_H0 : 0, z);
   for (let f = 1; f < floors; f++) plate(face, len, 0.11, tim, 0, FLOOR_H0 + (f - 1) * FLOOR_H - 0.05, z);
   plate(face, len, 0.11, tim, 0, h.wallH - 0.11, z);
   for (let f = 0; f < floors; f++) {
@@ -399,6 +432,10 @@ export function houseFacade(p: THREE.Object3D, b: TownBuilding, look: FacadeLook
     }
   } else painted(shell(g, W - 0.06, wallH, D - 0.06, plaster, 0, 0, 0), 'plaster');
   roof(g, h, look, seed, snow);
+  if (look.tavern) {
+    tavernFoot(g, h);
+    tavernGable(g, h, look, snow);
+  }
   if (h.ridge === 'x' && look.dormers > 0 && look.landmark !== 'guild') for (const x of look.dormers === 1 ? [0] : [-W / 4, W / 4]) dormer(g, h, look, x, snow);
   if (look.chimney) chimney(g, h, look.chimneyKind, snow);
   landmarkCrown(g, h, look, snow);

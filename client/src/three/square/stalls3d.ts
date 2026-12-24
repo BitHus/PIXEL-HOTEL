@@ -223,6 +223,7 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
     stallWares(goods, s.id, s.awning as PaletteName);
     tpl.add(bakeHide(goods, 'down'));
     stallFinial(tpl, s.id);
+    bakeHide(tpl, 'down'); // 24 DEC: no underside of a stall is ever seen (bakedSolid casts its shadow from the tops)
     if (snowy) roofSnow(tpl, (BOOTHS[s.id] ?? PLAIN_BOOTH).roof, s.dress?.awning ?? 'lean');
     const b = bake(tpl);
     // BOX NPCS 9 DEC: one bake, every good always (the old far bake made goods pop in and out as you walked; the camera is orthographic,

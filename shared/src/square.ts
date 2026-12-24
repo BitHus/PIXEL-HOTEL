@@ -139,8 +139,8 @@ interface ItemSpec {
 /** TOWN MAP slice 1 (docs/PLAN-TOWN-MAP.md): the town around the market, in cells. Read by townMap.ts and the 3D square.
  * TM6 TOWN CITY (docs/PLAN-TOWN-CITY.md): a house is a REAL footprint (w x d cells, 1 to 3 floors) that faces a street, in a block. */
 export type HouseFront = 'down' | 'up' | 'left' | 'right';
-/** The village's own house bodies: a thatched cottage, a plank barn, a turning windmill, a chapel, an open workshop. */
-export type HouseShape = 'cottage' | 'barn' | 'windmill' | 'chapel' | 'workshop';
+/** The village's own house bodies: a thatched cottage, a corner shop, a plank barn, a turning windmill, a chapel, an open workshop. */
+export type HouseShape = 'cottage' | 'shop' | 'barn' | 'windmill' | 'chapel' | 'workshop';
 export interface TownBuilding {
   /** 'town_tavern' = YOUR TAVERN (the one door you walk in); every other house gets 'town_h_<w>x<d>' from its size. */
   typeId: string;
