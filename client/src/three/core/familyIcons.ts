@@ -1,11 +1,11 @@
 // 3D ITEM PICTURES (owner: one uniform look; docs/RESEARCH-ART-UNIFORM.md 4.6). The 3D page does NOT load the 2D sprite set: the old painterly item
 // PNGs would bring the mixed style back. Only the PNGs listed here, drawn in the approved icon family, are used; every other item keeps its code shape.
 // A later art batch adds its ids to BOTH lists below (the PNG is assets/sprites/icons/<id>.png). Nothing is loaded at boot: an <img> shows the URL.
-import { FAMILY_BLOCKS } from '@pixel-hotel/shared';
+import { BLOCK_TYPES } from '@pixel-hotel/shared';
 import { useFamilyIcons } from '../../ui/itemIcon.ts';
 
 /** Item ids whose icons/<id>.png is family art. Today: the gear of art-src/ui-icons/gear.mjs. */
-export const FAMILY_ITEM_ICONS: readonly string[] = [
+const LISTED: readonly string[] = [
   'starter_sword', 'starter_pickaxe', 'starter_axe', 'starter_rod',
   'copper_sword', 'iron_sword', 'mithril_sword',
   'leather_armor', 'iron_armor', 'mithril_armor',
@@ -201,9 +201,14 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'lampblack_ale_reserve', 'golden_hive_ale_aged', 'golden_hive_ale_vintage', 'golden_hive_ale_reserve', 'bramble_hop_aged', 'bramble_hop_vintage',
   'bramble_hop_reserve', 'gravelight_stout_aged', 'gravelight_stout_vintage', 'gravelight_stout_reserve', 'kings_mead_aged', 'kings_mead_vintage',
   'kings_mead_reserve',
-  // SPLICE TREE S1 (17 Dec): the 24 tree blocks and their seeds; CODE PLACEHOLDERS (tools/blockIconPlaceholder.ts) until the cube and pod bake runs
-  ...FAMILY_BLOCKS.flatMap((b) => [b.id as string, `${b.id}_seed`]),
 ];
+
+/** 24 Dec: EVERY block and its seed, straight from the data (15 wild finds were missing from a hand-kept list and showed a code drawing).
+ *  A block without a baked PNG fails familyIcons.test.ts; bake it with e2e/tools/block-icon-bake.mjs --live --ids=<id>. */
+export const FAMILY_ITEM_ICONS: readonly string[] = [...new Set<string>([
+  ...LISTED,
+  ...BLOCK_TYPES.flatMap((b) => (b.seedId ? [b.id, b.seedId] : [b.id])),
+])];
 
 // Vite needs a literal pattern: every icon PNG gets a URL (assets only, nothing is fetched at boot); familyIconUrls keeps only the listed ids.
 const URLS = import.meta.glob(
