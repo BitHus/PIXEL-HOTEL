@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { PALETTE } from '@pixel-hotel/shared';
 import { createMob, CRYPT_MOBS, MINE_MOBS, MOB_KINDS, MOB_NAMES, type Mob, type MobPose } from './createMob.ts';
 
 const CAP = 1500;
@@ -123,7 +122,7 @@ describe('3D mobs', () => {
   }
 
   it('MOBS 22 DEC: a blow changes the pose of every crypt enemy that strikes, and the king has a pose per move', () => {
-    for (const kind of CRYPT_MOBS.filter((m) => !['lid_warden', 'bell_keeper', 'laser_sentinel'].includes(m))) {
+    for (const kind of CRYPT_MOBS) {
       const mob = createMob(kind);
       mob.update({ t: 1 });
       const still = snapshot(mob);
@@ -142,19 +141,12 @@ describe('3D mobs', () => {
     expect(king.deathS).toBeGreaterThan(createMob('rattlebones').deathS);
   });
 
-  it('uses palette colours only (the graded crypt mobs: a palette colour or a ramp between two, times the baked form shade)', () => {
-    const allowed = PALETTE.map((h) => new THREE.Color(h));
-    const GRADED = new Set(['bog_slime', 'twin_ooze', 'rattlebones', 'ash_bowman', 'tomb_ram', 'wickling', 'gloom_bat', 'mimic', 'bone_king', 'last_pour', 'pebble_mite']); // the mite: also CRYSTAL_VIOLET
-    for (const kind of MOB_KINDS.filter((m) => !GRADED.has(m))) {
+  it('every baked colour is a real one (24 Dec: all mobs mix in-between shades now, so "one of the 32" no longer holds; names are checked by the Tint type)', () => {
+    for (const kind of MOB_KINDS)
       createMob(kind, { elite: true }).root.traverse((o) => {
-        if (!(o instanceof THREE.Mesh)) return;
-        const c = (o.geometry as THREE.BufferGeometry).attributes.color;
-        if (!c) return;
-        for (let i = 0; i < c.count; i += 3) {
-          expect(allowed.some((a) => Math.abs(a.r - c.getX(i)) + Math.abs(a.g - c.getY(i)) + Math.abs(a.b - c.getZ(i)) < 0.002)).toBe(true);
-        }
+        const c = o instanceof THREE.Mesh ? (o.geometry as THREE.BufferGeometry).attributes.color : undefined;
+        if (c) expect(Array.from(c.array).every((v) => v >= 0 && v <= 1.4), `${kind} ${o.name}`).toBe(true);
       });
-    }
   });
 
   it('PERF 19 Dec: the elite embers are ONE instanced draw of 9 bits that rise over time; the dazed stars one draw of 3', () => {

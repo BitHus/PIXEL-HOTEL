@@ -75,7 +75,7 @@ describe('D26 tavern moments 3D', () => {
     let flames = 0;
     let snuffed = 0;
     view.group.traverse((o) => {
-      if (o.userData.dynamic !== true) return;
+      if (o.userData.dynamic !== true || o.userData.work !== undefined) return; // a workstation's hidden parts are no flames
       flames++;
       if (!o.visible) snuffed++;
     });
@@ -87,7 +87,7 @@ describe('D26 tavern moments 3D', () => {
     m.update(1 / 60, 10, true);
     m.update(1 / 60, 30, true);
     let out = 0;
-    view.group.traverse((o) => void (o.userData.dynamic === true && !o.visible && out++));
+    view.group.traverse((o) => void (o.userData.dynamic === true && o.userData.work === undefined && !o.visible && out++));
     expect(out).toBe(0);
     expect(cost(view.group).tris).toBe(before.tris);
     // Leaving puts everything back.

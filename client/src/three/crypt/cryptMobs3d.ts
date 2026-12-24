@@ -8,7 +8,7 @@ import { disposeOwn } from '../core/disposeTree.ts';
 import { FLY_IN_S, flyCurve, followK, magnetLift } from '../fx/gemLook.ts';
 import { GemField, type GemSpot } from '../fx/gems3d.ts';
 import { createMob, type Mob } from '../mobs/createMob.ts';
-import { BLOCKY_MOBS, livePose, mobKindOf, type DyingMob } from '../mobs/wire.ts';
+import { Beat, BLOCKY_MOBS, livePose, mobKindOf, type DyingMob } from '../mobs/wire.ts';
 import { bossLookOf } from './bossLook.ts';
 import { canSee } from './cryptLayout.ts';
 import { buildEnemy, buildNameTag } from './cryptModels.ts';
@@ -55,8 +55,6 @@ const EYES_MAX = 16;
 const REDUCED_EYES = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const hot = new THREE.Color('#ffffff');
 
-/** MOBS 22 DEC: how long the blow's follow-through is drawn (s). */
-export const STRIKE_S = 0.34;
 /** Turn a body towards an angle by share k, the short way round (no snapping). */
 function turnTo(o: THREE.Object3D, to: number, k: number): void {
   const d = to - o.rotation.y;
@@ -86,9 +84,8 @@ interface MobView {
   mob?: Mob;
   /** D2 M2 / C5: 0..1 how asleep it looks (a bat that hangs, a pack that has not woken; eases to the rule's state); the skeleton's head joint (null = none found). */
   sleep: number;
-  /** MOBS 22 DEC: the wind-up of the last frame (0..1) and when the blow began (s): the follow-through after it (MobPose.strike). */
-  wind: number;
-  struckAt: number;
+  /** 24 Dec: its attack between the rule's steps: wind-up, swing, way back (mobs/wire.ts). */
+  beat: Beat;
   /** The Bone King's last move, kept through its follow-through. */
   act?: 'melee' | 'slam' | 'rain';
   /** C6: when the leap left the floor (s; -9 = on the floor). */
@@ -288,7 +285,7 @@ export class CryptMobs3d {
         const tell = createWindTell(body, e.kind === 'bone_king' ? 1.6 : e.kind === 'slime' ? 1 : 1.15, honest);
         root.add(tell.ground);
         if (foeMoveKind(run, e)) tell.ground.scale.setScalar(0); // C6: its own shape lies on the floor (foeTells3d.ts)
-        v = { root, body, wings: [body.getObjectByName('wingL'), body.getObjectByName('wingR')].filter((w): w is THREE.Object3D => !!w), mats, base: mats.map((m) => m.emissive.clone()), bar, tag, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind, top, tell, kx: 0, kz: 0, mob, sleep: foeAsleep(run, e) ? 1 : 0, wind: 0, struckAt: -9, airAt: -9 };
+        v = { root, body, wings: [body.getObjectByName('wingL'), body.getObjectByName('wingR')].filter((w): w is THREE.Object3D => !!w), mats, base: mats.map((m) => m.emissive.clone()), bar, tag, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind, top, tell, kx: 0, kz: 0, mob, sleep: foeAsleep(run, e) ? 1 : 0, beat: new Beat(), airAt: -9 };
         this.mobs.set(e.id, v);
         this.group.add(root);
       }
@@ -344,14 +341,13 @@ export class CryptMobs3d {
         if (e.kind === 'bat') pose.hidden = v.sleep;
         pose.sleep = v.sleep;
         pose.far = (Math.hypot(v.x - avatar.x, v.z - avatar.z) - FAR_FROM) / (FAR_FULL - FAR_FROM);
-        // The blow: the wind-up ran out (not broken off by a finisher), so the body follows through.
-        if (v.wind > 0.8 && e.windupMs <= 0 && (e.kind === 'bone_king' || !((e.staggerMs ?? 0) > 0))) v.struckAt = t;
-        v.wind = pose.windup ?? 0;
-        const since = (t - v.struckAt) / STRIKE_S;
-        if (since >= 0 && since < 1 && !v.wind) pose.strike = Math.max(0.001, since);
-        if (e.move?.leftPx !== undefined) pose.strike = 0.35; // C6: the whole dive with the wings folded back
+        // The blow: it swings into the rule's moment and follows through; broken off by a finisher, it sinks back.
+        Object.assign(pose, v.beat.step(dtS, e.windupMs, pose.windup ?? 0, v.mob.strikeS));
+        // The rule is moving it: a ram in its charge, a bat in its dive (all the way in one pose), a slime through its leap.
+        if (e.charge || e.move?.leftPx !== undefined) pose.rush = 1;
+        else if (air) pose.rush = Math.min(1, Math.max(0.01, ((t - v.airAt) * 1000) / LEAP_AIR_MS));
         if (e.boss?.move) v.act = e.boss.move;
-        else if (since >= 1) delete v.act;
+        else if (!pose.strike && !pose.windup) delete v.act;
         if (v.act) pose.act = v.act; // the follow-through keeps the pose of the move that fell
         v.mob.update(pose);
         if (e.kind === 'skeleton' && !e.mimic) {

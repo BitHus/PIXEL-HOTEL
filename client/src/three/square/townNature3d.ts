@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { isCanalWater, squareScene, BUILD_CELL, TOWN, TOWN_ROADS, townGround, squareLookup, type PaletteName, type TownProp } from '@pixel-hotel/shared';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 import { addSoup, bloomsOn, bush, fence, flowers, footBlot, grass, log, rock, shade, stump, tree, type NatureLook, type TreeKind } from '../nature/plants3d.ts';
-import { leafDome, leafTone, type LeafTone, type Soup } from '../nature/foliage.ts';
+import { crown, leafDome, leafTone, type LeafTone, type Soup } from '../nature/foliage.ts';
 import { painted } from '../nature/paint3d.ts';
 import { windingLine } from '../nature/groundPaint.ts';
 import { IRON, WOOD, WOOD_LIGHT } from './streetPieces3d.ts';
@@ -48,7 +48,7 @@ export function wheel(p: P, x: number, y: number, z: number, r: number): void {
 export function posyLeaves(p: P, x: number, y: number, z: number, r: number, seed: number, look: NatureLook, n = 3): void {
   const leaf = look.leaf && !look.snow ? look.leaf : (k: PaletteName): PaletteName => k;
   const out: Soup = { pos: [], nrm: [], col: [] };
-  leafDome(out, x, y + r * 0.12, z, { rx: r, ry: r * 0.85, n: 5, yaw: seed, seed, open: true, snow: look.snow ? 0.85 : 0, droop: 0.3 }, leafTone(leaf('forest'), leaf('green'), leaf('lime')));
+  crown(out, [{ x, y: y + r * 0.3, z, r, h: r * 0.62, rows: 1 }], leafTone(leaf('forest'), leaf('green'), leaf('lime')), { seed, open: true, snow: look.snow ? 0.85 : 0 });
   addSoup(p, out);
   const B = look.snow ? (['red', 'crimson'] as const) : (look.blooms ?? SUMMER_BLOOMS);
   bloomsOn(p, x, y, z, r, seed, B, n);
@@ -57,7 +57,7 @@ export function posyLeaves(p: P, x: number, y: number, z: number, r: number, see
 /** A climbing plant against a wall. */
 export function ivy(p: P, x: number, y: number, z: number, seed: number): void {
   const out: Soup = { pos: [], nrm: [], col: [] };
-  for (const [dy, r] of [[0.1, 0.17], [-0.16, 0.13]] as const) leafDome(out, x, y + dy, z, { rx: r, ry: r, n: 5, yaw: seed + dy * 9, seed, open: true, droop: 0.6 }, leafTone('forest', 'green', 'lime'));
+  crown(out, [[0.12, 0.17], [-0.12, 0.13]].map(([dy, r]) => ({ x, y: y + dy!, z, r: r!, h: r! * 0.95, n: 5, rows: 1 as const })), leafTone('forest', 'green', 'lime'), { seed, open: true });
   addSoup(p, out);
 }
 

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { animalAt } from '../animals/animals3d.ts';
 import { mix, pal, type RingBuilder } from './ringBuild.ts';
+import { LEAF } from '../nature/foliage.ts';
 import { openGround, ringRng } from './ringPlan.ts';
 
 /** The ring's colours (summer / snow). */
@@ -28,8 +29,8 @@ export function pine(b: RingBuilder, t: RingTones, rnd: () => number, x: number,
   const k = s * (0.85 + rnd() * 0.4);
   const turn = rnd() * 6;
   const dark = rnd() > 0.5;
-  // 24 DEC: the palette's 'pine' is a blue grey; the boughs are real greens.
-  const [deep, light] = [mix('pine', 'forest', 0.55), pal('forest')];
+  // 24 DEC: the palette's 'pine' is a blue grey; the boughs have the wood's own greens.
+  const [deep, light] = [LEAF.pine.mid, LEAF.pine.hi];
   const [a, c] = dark ? [deep, light] : [light, deep];
   b.at(x, z);
   b.tube(0.12 * k, 0.17 * k, 0.8 * k, 3, 'walnut', x, y - 0.1, z, turn);

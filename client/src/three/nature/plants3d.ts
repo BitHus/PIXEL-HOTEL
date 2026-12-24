@@ -1,6 +1,6 @@
 // NATURE + VILLAGE KIT 2: WHAT GROWS (owner 22 Dec: "town, forest, paths, style"). Round leafy trees (oak, birch, apple), pines, bushes, tall
 // grass, flowers, ferns, rocks, stumps, fallen logs, mushrooms and a rail fence: low-poly. Trees, bushes and stumps are the leaf kit's shapes (foliage.ts, 24 Dec: crowns of
-// big leaves, roots, rings), the rest is painted by paint3d.ts. Every builder adds plain meshes to a TEMPLATE group that the caller bakes (square/squareBake.ts bakeParts), so a whole wood costs
+// round leaf bunches, roots, rings), the rest is painted by paint3d.ts. Every builder adds plain meshes to a TEMPLATE group that the caller bakes (square/squareBake.ts bakeParts), so a whole wood costs
 // no draw call of its own. Sizes are world units (cells); y 0 = the ground. `look` picks the season: leaves by palette name, snow on what faces up.
 // Shared kit: the castle town uses it; the woodland and the land may use the same builders. Pure looks, no rules, no Math.random (a seed picks).
 import * as THREE from 'three';
@@ -8,7 +8,7 @@ import type { PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 import { painted, type Pattern } from './paint3d.ts';
-import { BARK, birchMarks, facet, fruit, LEAF, leafDome, leafTone, type LeafTone, mixTone, pineSkirt, type Soup, stump as addStump, trunk as addTrunk } from './foliage.ts';
+import { BARK, birchMarks, type Bunch, crown, facet, fruit, LEAF, leafTone, type LeafTone, mixTone, onBunch, pineSkirt, type Soup, stump as addStump, tier, trunk as addTrunk } from './foliage.ts';
 
 type P = THREE.Object3D;
 
@@ -130,64 +130,66 @@ export function tree(p: P, kind: TreeKind, x: number, z: number, s = 1, seed = 1
   const snow = look.snow ? 0.92 : 0;
   const m = new Mass();
   if (kind === 'pine') {
-    addTrunk(m, 0, 0, 0, { line: [[0, 0, 0, 0.18 * s], [0, 0.8 * s, 0, 0.1 * s]], n: far ? 3 : 4, roots: far ? 0 : 0.5 }, BARK.pine);
-    const skirts = far ? 2 : 3;
-    for (let t = 0; t < skirts; t++) {
-      const f = t / (skirts - 1);
-      pineSkirt(m, 0, (0.5 + f * 1.25) * s, 0, (0.98 - f * 0.46) * s, (far ? 1.35 : 1.15) * s, far ? 5 : 6, t * 0.5, LEAF.pine, seed + t, true, snow * (t % 2 ? 0.95 : 0.7));
-    }
+    addTrunk(m, 0, 0, 0, { line: [[0, 0, 0, 0.21 * s], [0, 0.8 * s, 0, 0.12 * s]], n: far ? 3 : 6, roots: far ? 0 : 0.8 }, BARK.pine);
+    for (const [i, [at, r, h]] of (far ? FAR_SHELVES : SHELVES).entries()) pineSkirt(m, 0, at * s, 0, r * s, h * s, far ? 6 : 8, i * 0.5, LEAF.pine, seed + i, true, snow);
     m.mesh(p, 'none', x, y, z, yaw);
     return;
   }
   const birch = kind === 'birch';
-  const apple = kind === 'apple';
-  const h = (birch ? 1.35 : apple ? 0.9 : 1.1) * s;
-  const knee = far ? [] : [[0.02 * s, 0.32 * s, 0, (birch ? 0.095 : 0.16) * s] as const];
-  addTrunk(m, 0, 0, 0, { line: [[0, 0, 0, (birch ? 0.14 : 0.22) * s], ...knee, [0.05 * s, h + 0.2 * s, 0, (birch ? 0.075 : 0.13) * s]], n: far ? 3 : 6, roots: birch ? 0.4 : far ? 0 : 0.9 }, birch ? BARK.birch : BARK.oak);
-  if (birch && !far) birchMarks(m, 0, 0.3 * s, 0, 0.95 * s, 0.098 * s, 0.085 * s, 4, seed, 0.04 * s);
-  // Leaves in the colours of the season.
-  const tone: LeafTone = birch ? leafTone(leaf('green'), leaf('lime'), leaf('lime')) : leafTone(leaf('forest'), leaf('green'), leaf(apple || seed % 3 === 0 ? 'lime' : 'green'));
-  const r = (birch ? 0.66 : apple ? 0.86 : 0.96) * s;
-  const dome = (dx: number, dy: number, dz: number, k: number, n: number, rows: 1 | 2, i: number): void =>
-    leafDome(m, dx * r, h + dy * r, dz * r, { rx: r * k, ry: r * k * (birch ? 0.95 : 0.82), n, rows, yaw: i * 2.1 + seed, seed: seed + i, open: true, snow }, tone);
-  if (far) {
-    dome(0, 0.32, 0, 1, 6, 1, 0);
-    dome(0.05, birch ? 0.95 : 0.72, 0, 0.68, 4, 1, 1);
-  } else {
-    dome(0, 0.5, 0, 0.92, birch ? 5 : 6, 2, 0);
-    if (!birch) dome(-0.55, 0.26, 0.4, 0.52, 5, 1, 1);
-    dome(birch ? -0.1 : 0.12, birch ? 1.05 : 0.88, -0.05, birch ? 0.7 : 0.62, 5, 1, 2);
-  }
-  if (apple && !look.snow && !far)
-    for (let i = 0; i < 5; i++) {
-      const a = i * 2.4 + seed;
-      const up = i % 3;
-      const rr = r * [0.84, 0.72, 0.42][up]!;
-      fruit(m, Math.cos(a) * rr, h + r * [0.3, 0.7, 1.1][up]!, Math.sin(a) * rr, 0.085 * s, 3, mixTone('red', 'crimson', 0.3), mixTone('red', 'rose', 0.4), col('crimson'));
-    }
+  const h = (birch ? 1.5 : kind === 'apple' ? 1.05 : 1.3) * s;
+  const r = (birch ? 0.14 : kind === 'apple' ? 0.21 : 0.26) * s;
+  const waist = far ? [] : [[0.06 * s, 0.24 * s, 0, r * 0.74] as const];
+  addTrunk(m, 0, 0, 0, { line: [[0, 0, 0, r], ...waist, [0.02 * s, h, 0, r * 0.56]], n: far ? 3 : 6, roots: far ? 0 : 0.8 }, birch ? BARK.birch : kind === 'apple' ? BARK.fruit : BARK.oak);
+  if (birch && !far) birchMarks(m, 0.055 * s, 0.3 * s, 0, 0.95 * s, 0.103 * s, 0.087 * s, 4, seed, -0.025 * s);
+  const list = far ? FAR_CROWN[kind] : CROWN[kind];
+  crown(m, list, treeTone(kind, seed, leaf), { s, seed, open: true, snow });
+  if (kind === 'apple' && !look.snow && !far)
+    list.filter((b) => Math.hypot(b.x, b.z) > 0.2).slice(0, 4).forEach((b, i) => {
+      const [fx, fy, fz] = onBunch(b, Math.atan2(b.z, b.x) + 0.5 * (hash2(i, seed, 9) - 0.5), 0.15, s);
+      fruit(m, fx, fy, fz, 0.1 * s, 3, mixTone('red', 'crimson', 0.3), mixTone('red', 'rose', 0.4), col('crimson'));
+    });
   m.mesh(p, 'none', x, y, z, yaw);
 }
+/** The pine's shelves: height of the rim, how wide, how tall. */
+const SHELVES = [[0.55, 0.96, 0.84], [1.05, 0.76, 0.8], [1.54, 0.52, 0.98]] as const;
+const FAR_SHELVES = [[0.5, 0.98, 1.1], [1.25, 0.66, 1.2]] as const;
+type LeafKind = Exclude<TreeKind, 'pine'>;
+/** The crowns of the town's trees: a wide oak, a slim loose birch, a low round apple. */
+const CROWN: Record<LeafKind, readonly Bunch[]> = {
+  oak: [...tier(4, 0.56, 1.5, 0.58, 0.43, 0.4, 2, 5), { x: 0.05, y: 2.0, z: 0, r: 0.64, h: 0.46, rows: 1 }],
+  birch: [...tier(3, 0.32, 1.62, 0.38, 0.34, 0.4, 2, 5), { x: 0.16, y: 2.02, z: 0.08, r: 0.4, h: 0.34, rows: 1 }, { x: -0.12, y: 2.24, z: -0.04, r: 0.38, h: 0.36, rows: 1, n: 5 }],
+  apple: [...tier(4, 0.46, 1.2, 0.49, 0.37, 0.1, 2, 5), { x: 0, y: 1.62, z: 0, r: 0.56, h: 0.4, rows: 1 }],
+};
+/** The same, seen from a distance: three or four bunches. */
+const FAR_CROWN: Record<LeafKind, readonly Bunch[]> = {
+  oak: [{ x: 0.42, y: 1.45, z: 0.1, r: 0.66, h: 0.44, rows: 1 }, { x: -0.38, y: 1.5, z: 0.22, r: 0.62, h: 0.44, rows: 1, n: 5 }, { x: 0, y: 1.95, z: -0.1, r: 0.66, h: 0.5, rows: 1 }],
+  birch: [{ x: 0.1, y: 1.65, z: 0.06, r: 0.52, h: 0.44, rows: 1 }, { x: -0.08, y: 2.1, z: 0, r: 0.44, h: 0.42, rows: 1, n: 5 }, { x: 0.02, y: 2.5, z: 0, r: 0.28, h: 0.3, rows: 1, n: 5 }],
+  apple: [{ x: 0.3, y: 1.2, z: 0.1, r: 0.56, h: 0.4, rows: 1 }, { x: -0.3, y: 1.25, z: -0.1, r: 0.54, h: 0.4, rows: 1, n: 5 }, { x: 0, y: 1.62, z: 0, r: 0.52, h: 0.4, rows: 1, n: 5 }],
+};
+/** Leaves in the colours of the season; in summer every kind has its own green, and one oak in three is an elm's cooler one. */
+function treeTone(kind: LeafKind, seed: number, leaf: (n: PaletteName) => PaletteName): LeafTone {
+  if ((['forest', 'green', 'lime'] as const).every((n) => leaf(n) === n)) return kind === 'oak' ? (seed % 3 ? LEAF.oak : LEAF.elm) : LEAF[kind];
+  return kind === 'birch' ? leafTone(leaf('green'), leaf('lime'), leaf('lime')) : leafTone(leaf('forest'), leaf('green'), leaf(kind === 'apple' || seed % 3 === 0 ? 'lime' : 'green'));
+}
 
-/** A round bush (r about 0.5); `flowers` puts blooms on it. About 60 triangles. */
+/** A round bush (r about 0.5); `flowers` puts blooms on it. About 45 triangles, 75 with flowers. */
 export function bush(p: P, x: number, z: number, s = 1, seed = 1, look: NatureLook = SUMMER, flowers = false, y = 0): void {
   const leaf = leafOf(look);
   const m = new Mass();
   const tone = leafTone(leaf('forest'), leaf('green'), leaf(hash2(seed, 1, 2) > 0.4 ? 'lime' : 'green'));
-  const snow = look.snow ? 0.85 : 0;
-  leafDome(m, 0, -0.02, 0, { rx: 0.5 * s, ry: 0.66 * s, n: 6, yaw: seed, seed, open: true, snow, droop: 0.02, cut: 0.25 }, tone);
-  leafDome(m, 0.34 * s, -0.02, 0.18 * s, { rx: 0.32 * s, ry: 0.42 * s, n: 5, yaw: seed + 1, seed: seed + 1, open: true, snow, droop: 0.02, cut: 0.25 }, tone);
-  m.mesh(p, 'none', x, y, z, hash2(seed, 5, 1) * 6);
+  const list: Bunch[] = [{ x: 0, y: 0.1, z: 0, r: 0.46, h: 0.44, rows: 1 }, { x: 0.32, y: 0.04, z: 0.16, r: 0.3, h: 0.32, rows: 1, n: 5 }, { x: -0.28, y: 0.04, z: 0.2, r: 0.29, h: 0.36, rows: 1, n: 5 }];
+  crown(m, list, tone, { s, seed, open: true, snow: look.snow ? 0.85 : 0 });
+  const yaw = hash2(seed, 5, 1) * 6;
+  m.mesh(p, 'none', x, y, z, yaw);
   if (!flowers) return;
   const B = look.snow ? (['red', 'crimson'] as const) : (look.blooms ?? BLOOMS);
   const f = new Mass();
   const c = col(B[seed % B.length]!);
-  for (let i = 0; i < 5; i++) {
-    const a = i * 1.26 + seed;
-    const up = i % 2;
-    const r = (0.44 - up * 0.16) * s;
-    fiveStar(f, Math.cos(a) * r, (0.36 + up * 0.2) * s, Math.sin(a) * r, 0.12 * s, c, a);
+  for (const [i, a, up] of [[0, 3.9, 0.6], [0, 5.4, 0.62], [0, 1.6, 0.85], [1, 0.4, 0.55], [2, 2.6, 0.55]] as const) {
+    const at = onBunch(list[i]!, a, up, s, 1);
+    fiveStar(f, ...at, 0.12 * s, c, a);
   }
-  f.mesh(p, 'none', x, y, z);
+  f.mesh(p, 'none', x, y, z, yaw);
 }
 
 /** Adds a leaf kit triangle list to a template as one plain mesh (no painted pattern). */

@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 import type { FinishMat } from '../models/finish.ts';
-import { anticipate, ease, fall, fling, lash, lerp, span, tremble, type MobBuilder, type PartOpts, type Tone } from './mobKit.ts';
+import { blow, ease, fall, fling, lerp, span, tremble, type MobBuilder, type PartOpts, type Tone } from './mobKit.ts';
 import type { BossFinish } from './mobTypes.ts';
 
 const c0 = (a: PaletteName): THREE.Color => new THREE.Color(hex(a));
@@ -378,8 +378,7 @@ export const lastPour: MobBuilder = (k, opts) => {
       const beat = p.t * 4.6;
       const s = Math.sin(beat);
       const m = p.move;
-      const hit = lash(p.strike);
-      const w = anticipate(p.windup) * (1 - hit);
+      const { w, hit } = blow(p);
       const slam = p.act === 'slam' ? 1 : 0;
       const rain = p.act === 'rain' ? 1 : 0;
       const breath = Math.sin(p.t * 1.9);

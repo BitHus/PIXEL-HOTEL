@@ -22,6 +22,8 @@ import { chimeNotes, chimeTimes, curtainStep, nightLook, nightWake, POKE_HOLD_S,
 import type { RoomView3d } from './roomView.ts';
 
 export interface Interactive3dHooks {
+  /** Workstations: the piece works for a moment (room/stationWork3d.ts poke). */
+  work?(uid: number): boolean;
   scene: THREE.Scene;
   view: RoomView3d;
   /** The HUD layer: the night tint is a full-screen div in it (pointer-events none). */
@@ -318,7 +320,10 @@ export function setupInteractive3d(h: Interactive3dHooks) {
         for (const t of chimeTimes(hour)) ringAt(at, t, facing);
         return true;
       }
+      case 'work':
+        return h.work?.(item.uid) ?? false;
       case 'flare': {
+        h.work?.(item.uid); // the bread oven's door swings open too (room/stationWork3d.ts)
         const box = localBox(model);
         const at = pointOn(model, box, 0.5, 0.3, 0.9);
         h.sfx('pourStart');

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { ball, box, cyl, hex, mat } from '../kit.ts';
 import { arrowBoard, timberPost } from '../square/streetPieces3d.ts';
-import { BARK, blade, bloom, facet, LEAF, leafDome, mixTone, stump, trunk } from '../nature/foliage.ts';
+import { BARK, blade, bloom, crown, facet, LEAF, mixTone, stump, trunk } from '../nature/foliage.ts';
 import { addWood, type TriMesh, triGeometry, woodHash } from '../outdoors/woodlandKit.ts';
 export { addReed } from '../outdoors/woodlandKit.ts';
 
@@ -194,10 +194,10 @@ export function chopTreeGeometry(kind: 'round' | 'tall'): THREE.BufferGeometry {
   const t = emptyTri();
   addWood(t, kind, 1, 0, 0, 0);
   const tone = kind === 'tall' ? LEAF.elm : LEAF.oak;
-  const domes = kind === 'tall'
-    ? ([[0.5, 1.55, 0.4, 0.42, 0.4], [-0.52, 1.62, 0.3, 0.42, 1.9], [-0.05, 1.5, -0.6, 0.42, 4.4]] as const)
-    : ([[-0.62, 1.52, 0.38, 0.52, 2.2], [-0.2, 1.55, -0.7, 0.5, 4.4], [0.1, 1.42, 0.72, 0.42, 1.4]] as const);
-  domes.forEach(([x, y, z, r, yaw], i) => leafDome(t, x, y, z, { rx: r, ry: r * 0.85, n: 6, rows: i ? 1 : 2, yaw, seed: i + 3 }, tone));
+  const more = kind === 'tall'
+    ? ([[0.5, 1.34, 0.36, 0.34], [-0.56, 1.42, 0.22, 0.34], [-0.04, 1.36, -0.6, 0.34], [0.34, 2.16, -0.3, 0.34]] as const)
+    : ([[-0.8, 1.42, 0.46, 0.36], [-0.3, 1.46, -0.86, 0.38], [0.3, 1.4, 0.86, 0.36], [0.5, 1.98, -0.3, 0.4]] as const);
+  crown(t, more.map(([x, y, z, r]) => ({ x, y, z, r, h: r * 0.8 })), tone, { seed: 5 });
   for (let i = 0; i < 5; i++) {
     const a = i * 1.35 + 0.5;
     blade(t, Math.cos(a) * 0.36, -0.02, Math.sin(a) * 0.36, a, 0.24 + 0.07 * (i % 3), 0.08, 0.1, LEAF.bush.lo, LEAF.bush.hi);

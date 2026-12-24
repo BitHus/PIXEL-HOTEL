@@ -6,22 +6,22 @@
 import * as THREE from 'three';
 import { hex } from '../kit.ts';
 import { ashBowman } from './ashBowman.ts';
-import { bellKeeper, lidWarden } from './bones.ts';
+import { bellKeeper } from './bellKeeper.ts';
+import { lidWarden } from './lidWarden.ts';
 import { boneKing } from './boneKing.ts';
-import { caveBat } from './bats.ts';
 import { mimic } from './beasts.ts';
 import { lastPour } from './lastPour.ts';
-import { gloomBat } from './gloomBat.ts';
+import { caveBat, gloomBat } from './bats.ts';
 import { rattlebones } from './rattlebones.ts';
 import { tombRam } from './tombRam.ts';
 import { wickling } from './wickling.ts';
 import { glintBeetle, rockWorm } from './critters.ts';
 import { pebbleMite } from './pebbleMite.ts';
 import { GLOW_ASLEEP, GLOW_RIM, selfLight } from './mobGlow.ts';
-import { clamp01, ease, MobKit, span, type MobBuilder } from './mobKit.ts';
+import { blow, clamp01, ease, HIT, MobKit, span, type MobBuilder } from './mobKit.ts';
 import { laserSentinel } from './sentinel.ts';
-import { bogSlime, twinOoze } from './oozes.ts';
-import { caveSlime } from './slimes.ts';
+import { bogSlime, caveSlime, twinOoze } from './oozes.ts';
+import { STRIKE_S } from './wire.ts';
 import type { Mob, MobKind, MobOpts, MobPose } from './mobTypes.ts';
 
 export * from './mobTypes.ts';
@@ -34,7 +34,7 @@ const BUILDERS: Record<MobKind, MobBuilder> = {
 };
 
 /** These go through the shared finish (models/finish.ts), materials read off their tones. NOT the mimic: it must look like the plain chest. */
-const WORN: ReadonlySet<MobKind> = new Set<MobKind>(['bone_king', 'rattlebones']);
+const WORN: ReadonlySet<MobKind> = new Set<MobKind>(['bone_king', 'rattlebones', 'tomb_ram', 'ash_bowman', 'lid_warden', 'bell_keeper', 'gloom_bat', 'cave_bat', 'bog_slime', 'twin_ooze', 'cave_slime', 'wickling', 'laser_sentinel', 'rock_worm', 'glint_beetle']);
 
 const EMBERS = 9;
 const STARS = 3;
@@ -90,21 +90,24 @@ export function createMob(kind: MobKind, opts: MobOpts = {}): Mob {
   const nodder = root.getObjectByName('head');
   const phase = ((opts.seed ?? 0) * 1.618) % (Math.PI * 2);
   const lit = [kit.mats.lit, kit.mats.jelly] as const;
-  const full: Required<MobPose> = { t: 0, move: 0, windup: 0, strike: 0, act: 'melee', hurt: 0, death: 0, hidden: 0, twitch: 0, dazed: 0, sleep: 0, far: 0 };
+  const full: Required<MobPose> = { t: 0, move: 0, windup: 0, strike: 0, rush: 0, act: 'melee', hurt: 0, death: 0, hidden: 0, twitch: 0, dazed: 0, sleep: 0, far: 0 };
 
   const update = (pose: MobPose): void => {
     const death = clamp01(pose.death ?? 0);
     const alive = death > 0 ? 0 : 1;
     full.t = pose.t + phase;
     full.move = clamp01(pose.move ?? 0) * alive;
-    full.windup = clamp01(pose.windup ?? 0) * alive;
     full.strike = clamp01(pose.strike ?? 0) * alive;
+    // The swing starts from the full wind-up, whatever the caller says: never one picture in the rest pose between the two (24 Dec).
+    const tell = full.strike > 0 ? 0 : clamp01(pose.windup ?? 0) * alive;
+    full.windup = full.strike > 0 && full.strike < HIT ? 1 : tell;
+    full.rush = clamp01(pose.rush ?? 0) * alive;
     full.act = pose.act ?? 'melee';
     full.hurt = clamp01(pose.hurt ?? 0);
     full.death = death;
     full.hidden = clamp01(pose.hidden ?? 0) * alive;
     full.twitch = clamp01(pose.twitch ?? 0) * alive;
-    full.dazed = clamp01(pose.dazed ?? 0) * alive;
+    full.dazed = clamp01(pose.dazed ?? 0) * alive * (1 - blow(full).hit); // a blow that missed is finished first, then it reels
     full.sleep = clamp01(pose.sleep ?? 0) * alive;
     full.far = clamp01(pose.far ?? 0);
     for (const r of rest) {
@@ -124,7 +127,7 @@ export function createMob(kind: MobKind, opts: MobOpts = {}): Mob {
       kit.pose.scale.x *= 1 - breath * 0.5;
       if (!model.nap && nodder) nodder.rotation.x += 0.5 * nap;
     }
-    kit.glow.sleep.value = nap;
+    kit.glow.sleep.value = Math.max(nap, span(death, 0.02, 0.2)); // the eyes go out first
     kit.glow.lamp.value = (1 - nap) * (1 - death);
     if (opts.standout) {
       kit.glow.self.value = selfLight(full.far, nap) * (1 - death);
@@ -151,10 +154,10 @@ export function createMob(kind: MobKind, opts: MobOpts = {}): Mob {
     }
 
     // Flashes: red when hit; the tell colour builds during the wind-up and blinks fast at the end; an elite always smoulders.
-    const blink = full.windup > 0.7 ? 0.5 + 0.5 * Math.sign(Math.sin(full.t * 38)) : 0;
-    const wind = full.windup * 0.07 + blink * 0.17;
+    const blink = tell > 0.7 ? 0.5 + 0.5 * Math.sign(Math.sin(full.t * 38)) : 0;
+    const wind = tell * 0.07 + blink * 0.17;
     for (const m of lit) {
-      if (full.hurt > 0.05) m.emissive.copy(hurtColor).multiplyScalar(full.hurt * (opts.standout ? 0.5 : 0.95));
+      if (full.hurt > 0.05) m.emissive.copy(hurtColor).multiplyScalar(full.hurt * (opts.standout ? 0.4 : 0.95));
       else if (wind > 0) m.emissive.copy(tellColor).multiplyScalar(wind);
       else if (elite) m.emissive.copy(eliteColor).multiplyScalar(0.025 + 0.02 * Math.sin(full.t * 4));
       else m.emissive.setRGB(0, 0, 0);
@@ -192,5 +195,5 @@ export function createMob(kind: MobKind, opts: MobOpts = {}): Mob {
   };
 
   update({ t: 0 });
-  return { kind, elite, root, height: model.height, radius: model.radius, deathS: model.deathS ?? 0.45, update, dispose };
+  return { kind, elite, root, height: model.height, radius: model.radius, deathS: model.deathS ?? 0.45, strikeS: model.strikeS ?? STRIKE_S, update, dispose };
 }

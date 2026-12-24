@@ -1,7 +1,11 @@
 import { Vector3 } from 'three';
 import type { MachineState } from '@pixel-hotel/shared';
 import { reducedMotion, type Particles3d, type Preset } from '../core/particles3d.ts';
+import { BREW_FOAM, BREW_HEAD } from '../models/stations.ts';
 import type { RoomView3d } from '../room/roomView.ts';
+
+/** The rim of a ready mug on the vat's lid. */
+export const MUG_RIM = [-0.02, BREW_HEAD + 0.255, 0.02] as const;
 
 /** One puff at the rim of the sample mug, only on a successful collection. */
 export function brewFoam(room: Pick<RoomView3d, 'items' | 'model'>, roomId: number, uid: number, pool?: Pick<Particles3d, 'burst'>): void {
@@ -9,11 +13,11 @@ export function brewFoam(room: Pick<RoomView3d, 'items' | 'model'>, roomId: numb
   if (!room.items.some(i => i.uid === uid && i.roomId === roomId && i.typeId === 'brewing_barrel')) return;
   const barrel = room.model(uid);
   if (!barrel?.visible) return;
-  const p = barrel.localToWorld(new Vector3(-0.15, 1.31, 0.18));
+  const p = barrel.localToWorld(new Vector3(...MUG_RIM));
   pool.burst('foam', p.x, p.y, p.z, 7, [1, 0.78, 0.44]);
 }
 
-// Cool pinpoints over the glass airlock, distinct from the soft white steam on the stove.
+// Cool pinpoints over the foam in the open vat, distinct from the soft white steam on the stove.
 const BUBBLE: Preset = {
   count: 3.5, life: [0.55, 0.8], speed: [0.04, 0.13], rise: [0.45, 0.65],
   gravity: -0.15, size: [0.11, 0.16], color: [0.42, 0.95, 1], spread: 0.035,
@@ -39,7 +43,7 @@ export class BrewBubbles {
       const barrel = room.model(item.uid);
       if (!barrel) continue;
       const vent = this.vents[count++] ??= new Vector3();
-      barrel.localToWorld(vent.set(0, 1.38, 0));
+      barrel.localToWorld(vent.set(...BREW_FOAM));
     }
     if (!count) return this.clear();
     this.vents.length = count;

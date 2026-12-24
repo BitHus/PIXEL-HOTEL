@@ -1,6 +1,6 @@
 // WG2 TREE ART (docs/PLAN-WORLD-GAMEPLAY.md WG2; look of 24 Dec: the owner's sheets plants-sheet and trees-bushes): the land's trees. 6 art kinds
 // (oak, pine, birch, fruit, giant hollow landmark, willow) x stages (sapling, young, full) + a stump, built from the leaf kit
-// nature/foliage.ts: crowns of big pointed leaves on real boughs, roots that flare into the ground, a sawn stump with rings. Every kind/stage
+// nature/foliage.ts: crowns of chunky round leaf bunches in tiers on real boughs, a bent trunk with roots, a sawn stump with rings. Every kind/stage
 // is ONE BufferGeometry (vertex colours, a `sway` weight attribute), cached, so the realm view draws each kind/stage as one InstancedMesh with
 // ONE shared material (treeMaterial): per-instance yaw / scale / tint come from treeVariation (seeded by the cell, no rng). y = 0 is the host
 // block's top face, the trunk stands on (0, 0, 0), so a fall is a rotation of the instance about its foot. A picked fruit tree keeps its
@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PaletteName } from '@pixel-hotel/shared';
-import { BARK, birchMarks, blade, bloom, dent, facet, fruit as fruitBall, LEAF, type BarkTone, leafDome, type LeafTone, mixTone, pebble, pineSkirt, type Soup, strand, stump as addStump, trunk } from '../nature/foliage.ts';
+import { BARK, birchMarks, blade, bloom, type Bunch, bunchOut, crown, dent, facet, fruit as fruitBall, LEAF, type BarkTone, leafDome, type LeafTone, mixTone, onBunch, pebble, pineSkirt, type Soup, strand, stump as addStump, tier, trunk } from '../nature/foliage.ts';
 
 export type TreeArtKind = 'oak' | 'pine' | 'birch' | 'fruit' | 'giant' | 'willow';
 export type TreeStage = 'sapling' | 'young' | 'full' | 'stump';
@@ -82,11 +82,6 @@ interface Built {
 }
 const soup = (): Soup => ({ pos: [], nrm: [], col: [] });
 
-/** One dome of a crown: place, half width, height of its top, leaves round it, rows of leaves, turn. */
-type Dome = readonly [x: number, y: number, z: number, r: number, h: number, n: number, rows: 1 | 2, yaw: number];
-function crown(out: Soup, list: readonly Dome[], s: number, tone: LeafTone, seed: number): void {
-  list.forEach(([x, y, z, r, h, n, rows, yaw], i) => leafDome(out, x * s, y * s, z * s, { rx: r * s, ry: h * s, n, rows, yaw, seed: seed + i * 7 }, tone));
-}
 /** What grows at the foot of a big tree: a few blades and a pebble or two (it stands IN the ground, not on it). */
 function footing(out: Soup, r: number, seed: number, pebbles = 2): void {
   for (let i = 0; i < 4; i++) {
@@ -97,104 +92,105 @@ function footing(out: Soup, r: number, seed: number, pebbles = 2): void {
 }
 const thick = (r: number, s: number): number => Math.max(0.07, r * s);
 
-const OAK_CROWN: readonly Dome[] = [
-  [0, 1.72, 0, 0.92, 0.72, 7, 2, 0.2],
-  [-0.72, 1.45, 0.22, 0.52, 0.5, 6, 2, 0.6],
-  [0.7, 1.52, -0.26, 0.54, 0.54, 6, 2, 0.1],
-  [0.22, 1.42, 0.66, 0.5, 0.46, 6, 2, 1.0],
-  [-0.12, 2.18, -0.06, 0.6, 0.52, 6, 1, 0.8],
-];
+/** A bent trunk with a wide rooted foot: `h` high, `r` half as thick as its waist is wide, swaying `bend` to one side and back. */
+const stem = (h: number, r: number, bend: number): (readonly [number, number, number, number])[] =>
+  [[0, 0, 0, r * 1.45], [bend * 0.3, h * 0.11, 0, r * 1.2], [bend, h * 0.42, bend * 0.3, r * 0.92], [bend * 0.2, h, 0, r * 0.8]];
+/** A bough from the trunk (0, y0, 0) up into a bunch. */
+const bough = (out: Soup, y0: number, to: Bunch, r: number, bark: BarkTone): void =>
+  trunk(out, 0, 0, 0, { line: [[to.x * 0.12, y0, to.z * 0.12, r], [to.x * 0.8, to.y - to.h * 0.35, to.z * 0.8, r * 0.7]], n: 4 }, bark);
+
+/** The oak: wide and heavy, three tiers of big bunches on spreading boughs. */
 function oak(s: number, full: boolean): Built {
   const out = soup();
-  trunk(out, 0, 0, 0, { line: [[0, 0, 0, thick(0.27, s)], [0.02 * s, 0.4 * s, 0, thick(0.2, s)], [-0.02 * s, 1.3 * s, 0, thick(0.17, s)]], n: full ? 8 : 6, roots: 0.75 }, BARK.oak);
-  if (full) for (const [x, y, z, r] of [[-0.62, 1.42, 0.2, 0.09], [0.6, 1.5, -0.24, 0.09], [0.24, 1.36, 0.52, 0.08]] as const) trunk(out, 0, 0, 0, { line: [[0, 0.8, 0, 0.1], [x, y, z, r]], n: 4 }, BARK.oak);
-  crown(out, full ? OAK_CROWN : [[0, 1.6, 0, 0.95, 0.85, 6, 2, 0.2], [-0.5, 1.35, 0.3, 0.55, 0.5, 5, 1, 0.6], [0.5, 1.45, -0.2, 0.55, 0.55, 5, 1, 0]], s, LEAF.oak, 3);
-  if (full) footing(out, 0.42, 2);
+  trunk(out, 0, 0, 0, { line: stem(1.5 * s, thick(0.25, s), 0.07 * s), n: full ? 8 : 6, roots: 0.8, seed: 0.2 }, BARK.oak);
+  const low = full ? tier(6, 0.84, 1.42, 0.5, 0.4, 0.3) : tier(4, 0.62, 1.4, 0.56, 0.46, 0.3);
+  const list = [{ x: 0, y: 1.62, z: 0, r: 0.72, h: 0.5 }, ...low, ...(full ? tier(4, 0.46, 1.95, 0.52, 0.42, 0.9) : []), { x: 0.04, y: full ? 2.3 : 1.95, z: -0.03, r: 0.54, h: 0.42 }];
+  if (full) for (const i of [0, 2, 4]) bough(out, 0.78, low[i]!, 0.11, BARK.oak);
+  crown(out, list, LEAF.oak, { s, seed: 3 });
+  if (full) footing(out, 0.5, 2);
   return { soup: out, swayFrom: 0.9 * s };
 }
 
-/** Skirts from the ground up: height of the rim, how wide, how tall, turn. */
-const PINE_SKIRTS: readonly (readonly [number, number, number, number])[] = [[0.62, 0.92, 1.05, 0], [1.08, 0.76, 0.98, 0.42], [1.54, 0.58, 0.9, 0.1], [2.0, 0.42, 0.95, 0.5]];
+/** Shelves from the ground up: height of the rim, how wide, how tall, turn. */
+const PINE_SKIRTS: readonly (readonly [number, number, number, number])[] = [[0.62, 0.96, 0.82, 0], [1.1, 0.8, 0.76, 0.5], [1.56, 0.62, 0.7, 0.15], [1.98, 0.44, 0.9, 0.6]];
 function pine(s: number, full: boolean): Built {
   const out = soup();
-  trunk(out, 0, 0, 0, { line: [[0, 0, 0, thick(0.19, s)], [0, 0.3 * s, 0, thick(0.14, s)], [0, 1.1 * s, 0, thick(0.11, s)]], n: 6, roots: 0.7 }, BARK.pine);
+  trunk(out, 0, 0, 0, { line: [[0, 0, 0, thick(0.25, s)], [0.01, 0.14 * s, 0, thick(0.19, s)], [0, 1.1 * s, 0, thick(0.13, s)]], n: full ? 8 : 6, roots: 0.75 }, BARK.pine);
   const list = full ? PINE_SKIRTS : PINE_SKIRTS.slice(1);
   const drop = full ? 0 : 0.42;
-  list.forEach(([y, r, h, turn], i) => pineSkirt(out, 0, (y - drop) * s, 0, r * s, h * s, full ? 9 - (i > 1 ? 2 : 0) : 6, turn, LEAF.pine, 5 + i));
-  if (full) footing(out, 0.36, 4);
+  list.forEach(([y, r, h, turn], i) => pineSkirt(out, 0, (y - drop) * s, 0, r * s, h * s, full ? 12 - (i > 1 ? 2 : 0) : 8, turn, LEAF.pine, 5 + i, false, 0, true));
+  if (full) footing(out, 0.44, 4);
   return { soup: out, swayFrom: 0.7 * s };
 }
 
-const BIRCH_CROWN: readonly Dome[] = [
-  [0.1, 1.98, 0, 0.6, 0.54, 6, 2, 0.3],
-  [-0.4, 1.72, 0.16, 0.42, 0.4, 6, 1, 0.9],
-  [0.42, 1.58, -0.18, 0.38, 0.36, 6, 1, 0.1],
-  [-0.06, 2.4, -0.02, 0.46, 0.46, 6, 1, 0.7],
-];
+/** The birch: a slim white trunk and small loose bunches in pale yellow-green, higher than it is wide. */
 function birch(s: number, full: boolean): Built {
   const out = soup();
-  trunk(out, 0, 0, 0, { line: [[0, 0, 0, thick(0.15, s)], [0.01, 0.24 * s, 0, thick(0.115, s)], [0.06 * s, 1.9 * s, 0, thick(0.085, s)]], n: 6, roots: 0.45 }, BARK.birch);
-  if (full) for (const [y0, x, y, z] of [[0.95, -0.4, 1.7, 0.16], [0.85, 0.42, 1.56, -0.18]] as const) trunk(out, 0, 0, 0, { line: [[0.03, y0, 0, 0.06], [x, y, z, 0.04]], n: 4 }, BARK.birch);
-  birchMarks(out, 0, 0.2 * s, 0, 1.5 * s, thick(0.118, s), thick(0.09, s), full ? 7 : 3, 1, 0.05 * s);
-  crown(out, full ? BIRCH_CROWN : [[0.05, 1.9, 0, 0.66, 0.7, 6, 2, 0.3], [-0.3, 1.5, 0.1, 0.4, 0.4, 5, 1, 0.8]], s, LEAF.birch, 11);
-  if (full) footing(out, 0.27, 1, 1);
+  trunk(out, 0, 0, 0, { line: [[0, 0, 0, thick(0.17, s)], [0.01, 0.2 * s, 0, thick(0.12, s)], [0.07 * s, 1.0 * s, 0, thick(0.1, s)], [0.03 * s, 1.95 * s, 0, thick(0.08, s)]], n: 6, roots: 0.6 }, BARK.birch);
+  const low = tier(full ? 4 : 3, 0.38, 1.6, 0.36, 0.32, 0.4);
+  if (full) for (const i of [0, 2]) bough(out, 0.85, low[i]!, 0.055, BARK.birch);
+  birchMarks(out, 0.01, 0.2 * s, 0, 0.9 * s, thick(0.12, s), thick(0.1, s), full ? 6 : 3, 1, 0.065 * s);
+  crown(out, [...low, ...tier(3, 0.26, 2.08, 0.38, 0.32, 1.2), { x: 0.03, y: 2.48, z: 0, r: 0.33, h: 0.32 }], LEAF.birch, { s, seed: 11 });
+  if (full) footing(out, 0.3, 1, 1);
   return { soup: out, swayFrom: 1.2 * s };
 }
 
-const FRUIT_CROWN: readonly Dome[] = [
-  [0, 1.28, 0, 0.86, 0.64, 7, 2, 0],
-  [-0.46, 1.08, 0.32, 0.46, 0.42, 6, 1, 0.5],
-  [0.5, 1.14, 0.2, 0.48, 0.42, 6, 1, 1.1],
-  [0.04, 1.16, -0.56, 0.46, 0.4, 6, 1, 0.2],
-  [-0.04, 1.62, 0.02, 0.6, 0.44, 6, 1, 0.8],
-];
-/** Fruit all round the crown (the camera turns): angle, height, how far out. */
-const FRUIT_SPOTS: readonly (readonly [number, number, number])[] = [
-  [1.5, 1.3, 0.93], [0.55, 1.12, 0.98], [2.5, 1.14, 0.95], [3.7, 1.32, 0.9], [4.75, 1.14, 0.98], [5.7, 1.34, 0.9], [1.0, 1.74, 0.6], [4.1, 1.76, 0.58],
-];
+/** Every fruit tree its own crown: the apple round and low, the pear a tall cone, the plum a dark parasol, the rowan a loose oval, the
+ * blossom a pink cloud over a few green bunches. */
+const CROWNS: Record<Exclude<TreeFruit, 'none'>, { list: Bunch[]; tone: LeafTone; h: number }> = {
+  apple: { list: [{ x: 0, y: 1.28, z: 0, r: 0.58, h: 0.42 }, ...tier(6, 0.64, 1.14, 0.42, 0.35, 0.2), ...tier(3, 0.32, 1.58, 0.46, 0.36, 0.7)], tone: LEAF.apple, h: 1.0 },
+  pear: { list: [...tier(5, 0.44, 1.08, 0.42, 0.36, 0.1), ...tier(3, 0.27, 1.5, 0.39, 0.36, 0.8), { x: 0.02, y: 1.98, z: 0, r: 0.33, h: 0.4 }], tone: LEAF.pear, h: 1.0 },
+  plum: { list: [{ x: 0, y: 1.32, z: 0, r: 0.6, h: 0.34 }, ...tier(6, 0.68, 1.26, 0.42, 0.29, 0.5), ...tier(3, 0.3, 1.54, 0.46, 0.3, 0.1)], tone: LEAF.plum, h: 1.1 },
+  rowan: { list: [...tier(5, 0.5, 1.22, 0.4, 0.34, 0.3), ...tier(3, 0.34, 1.68, 0.42, 0.35, 0.9), { x: 0, y: 1.5, z: 0, r: 0.42, h: 0.4 }, { x: 0.04, y: 2.06, z: -0.02, r: 0.4, h: 0.34 }], tone: LEAF.rowan, h: 1.1 },
+  blossom: { list: [{ x: 0, y: 1.3, z: 0, r: 0.6, h: 0.44, tone: LEAF.apple }, ...tier(6, 0.68, 1.22, 0.42, 0.35, 0.4), ...tier(4, 0.34, 1.64, 0.42, 0.36, 0)], tone: LEAF.blossom, h: 1.05 },
+};
 /** A picked tree keeps every leaf: only the fruit is gone. */
 function fruitTree(s: number, full: boolean, kind: TreeFruit): Built {
   const out = soup();
-  trunk(out, 0, 0, 0, { line: [[0, 0, 0, thick(0.22, s)], [0.03 * s, 0.32 * s, 0, thick(0.155, s)], [-0.03 * s, 1.0 * s, 0, thick(0.13, s)]], n: 6, roots: 0.7 }, BARK.oak);
-  if (full) for (const [x, y, z] of [[-0.42, 1.05, 0.28], [0.46, 1.1, 0.18], [0.04, 1.12, -0.48]] as const) trunk(out, 0, 0, 0, { line: [[0, 0.6, 0, 0.08], [x, y, z, 0.06]], n: 4 }, BARK.oak);
-  crown(out, full ? FRUIT_CROWN : [[0, 1.2, 0, 0.8, 0.75, 6, 2, 0], [0.3, 1.0, 0.3, 0.45, 0.4, 5, 1, 1]], s, LEAF.apple, 17);
-  if (kind !== 'none') {
+  const { list, tone, h } = CROWNS[kind === 'none' ? 'apple' : kind];
+  trunk(out, 0, 0, 0, { line: stem(h * 1.15 * s, thick(0.19, s), 0.08 * s), n: 6, roots: 0.8, seed: 0.4 }, BARK.fruit);
+  const low = list.filter((b) => Math.hypot(b.x, b.z) > 0.3);
+  if (full) for (const i of [0, 2, 4]) bough(out, 0.55, low[i]!, 0.075, BARK.fruit);
+  const some = full ? list : list.filter((_b, i) => i % 3 !== 2);
+  crown(out, some, tone, { s, seed: 17 });
+  if (kind !== 'none' && kind !== 'blossom') {
     const f = FRUIT[kind];
-    const spots = full ? FRUIT_SPOTS : FRUIT_SPOTS.slice(0, 4);
-    for (const [a, y, r] of spots) {
-      const reach = r * (full ? 0.95 : 0.74) * s; // the young crown is slimmer
-      const [x, z] = [Math.cos(a) * reach, Math.sin(a) * reach];
-      if (kind === 'blossom') bloom(out, x * (y > 1.65 ? 0.8 : 0.92), (y - 0.02) * s, z * (y > 1.65 ? 0.8 : 0.92), full ? 0.2 : 0.14, [Math.cos(a), 0.7, Math.sin(a)], mixTone('rose', 'white', 0.45), mixTone('rose', 'orchid', 0.3), mixTone('gold', 'butter', 0.4));
-      else if (kind === 'rowan') for (const [da, dy] of [[-0.09, 0], [0.09, 0.02], [0, -0.1]] as const) fruitBall(out, Math.cos(a + da) * r * s, y * s + dy, Math.sin(a + da) * r * s, 0.075, 3, mixTone(f.m, f.m, 0), mixTone(f.l, f.l, 0), mixTone(f.d, f.d, 0));
-      else {
-        const big = kind === 'plum' ? 0.105 : 0.125;
-        fruitBall(out, x, y * s, z, big, 5, mixTone(f.m, f.m, 0), mixTone(f.m, f.l, 0.55), mixTone(f.d, f.d, 0));
-        if (kind === 'pear') fruitBall(out, x, y * s + big * 0.95, z, big * 0.6, 4, mixTone(f.m, f.m, 0), mixTone(f.m, f.l, 0.55), mixTone(f.d, f.d, 0));
+    const [skin, light, dark] = [mixTone(f.m, f.m, 0), mixTone(f.m, f.l, 0.55), mixTone(f.d, f.d, 0)];
+    // One on the outside of every side bunch, so there is fruit from all round (the camera turns).
+    some.filter((b) => Math.hypot(b.x, b.z) > 0.2).slice(0, full ? 7 : 4).forEach((b, i) => {
+      const a = Math.atan2(b.z, b.x) + (dent(i, 5, 2) - 0.5) * 0.9;
+      const [x, y, z] = onBunch(b, a, -0.12 + 0.3 * dent(i, 5, 3), s);
+      if (kind === 'rowan') for (const [da, dy] of [[-0.24, 0.02], [0.24, 0.03], [0, -0.16]] as const) {
+        const p = onBunch(b, a + da, dy, s);
+        fruitBall(out, p[0], p[1], p[2], 0.088, 3, skin, light, dark);
+      } else {
+        const big = kind === 'plum' ? 0.105 : 0.13;
+        fruitBall(out, x, y, z, big, 5, skin, light, dark);
+        if (kind === 'pear') fruitBall(out, x, y + big * 0.95, z, big * 0.6, 4, skin, light, dark);
       }
-    }
+    });
+  } else if (kind === 'blossom' && full) {
+    some.filter((b) => Math.hypot(b.x, b.z) > 0.3).slice(0, 7).forEach((b, i) => {
+      const a = Math.atan2(b.z, b.x) + (dent(i, 6, 2) - 0.5) * 0.8;
+      const [x, y, z] = onBunch(b, a, 0.35, s, 0.91);
+      bloom(out, x, y, z, 0.15, bunchOut(b, a, 0.35), mixTone('white', 'rose', 0.12), mixTone('rose', 'orchid', 0.3), mixTone('gold', 'butter', 0.4));
+    });
   }
-  if (full && kind !== 'blossom') footing(out, 0.34, 6, 1);
+  if (full && kind !== 'blossom') footing(out, 0.38, 6, 1);
   return { soup: out, swayFrom: 0.7 * s };
 }
 
-const GIANT_CROWN: readonly Dome[] = [
-  [0, 2.65, 0, 1.35, 1.05, 8, 2, 0],
-  [-1.15, 2.2, 0.4, 0.8, 0.72, 7, 2, 0.4],
-  [1.12, 2.35, -0.42, 0.8, 0.74, 7, 2, 0.9],
-  [0.7, 2.1, 0.98, 0.62, 0.55, 5, 1, 0.2],
-  [-0.35, 2.15, -1.05, 0.66, 0.6, 5, 1, 0.7],
-  [0.02, 3.35, -0.05, 0.82, 0.68, 7, 1, 0.5],
-];
 /** The old hollow tree: a wide trunk on long roots, a round-topped hole in its front, toadstools beside it. */
 function giant(s: number, full: boolean): Built {
   const out = soup();
   trunk(out, 0, 0, 0, { line: [[0, 0, 0, thick(0.6, s)], [0, 0.5 * s, 0, thick(0.47, s)], [0, 1.35 * s, 0, thick(0.4, s)], [0, 2.1 * s, 0, thick(0.42, s)]], n: full ? 10 : 6, roots: 0.6, seed: 0.3 }, BARK.oak);
+  const low = full ? tier(7, 1.22, 2.22, 0.64, 0.5, 0.2) : tier(4, 0.95, 2.1, 0.8, 0.6, 0.2);
   if (full) {
-    for (const [x, y, z] of [[-1.05, 2.2, 0.36], [1.02, 2.3, -0.38], [0.62, 2.1, 0.88]] as const) trunk(out, 0, 0, 0, { line: [[0, 1.45, 0, 0.2], [x, y, z, 0.13]], n: 4 }, BARK.oak);
+    for (const i of [1, 3, 5]) bough(out, 1.4, low[i]!, 0.2, BARK.oak);
     hollow(out);
     for (const [x, z, r] of [[0.74, 0.66, 0.17], [-0.86, 0.56, 0.14]] as const) toadstool(out, x, z, r);
   }
-  crown(out, full ? GIANT_CROWN : [[0, 2.5, 0, 1.4, 1.2, 7, 2, 0], [-0.9, 2.1, 0.5, 0.8, 0.7, 5, 1, 0.3], [0.9, 2.2, -0.3, 0.8, 0.7, 5, 1, 0]], s, LEAF.elm, 23);
+  crown(out, [{ x: 0, y: 2.5, z: 0, r: 1.05, h: 0.65 }, ...low, ...(full ? tier(3, 0.58, 2.92, 0.74, 0.54, 0.7) : []), { x: 0.05, y: full ? 3.4 : 2.9, z: -0.04, r: 0.7, h: 0.5 }], LEAF.elm, { s, seed: 23 });
   return { soup: out, swayFrom: 1.6 * s };
 }
 /** The hole of the old tree: a pointed arch of pale wood round a dark inside, lying on the front of the trunk. */
@@ -216,21 +212,17 @@ function toadstool(out: Soup, x: number, z: number, r: number): void {
   leafDome(out, x, r * 1.0, z, { rx: r, ry: r * 0.8, n: 6, seed: 2, droop: 0, cut: 0.1 }, { lo: mixTone('sand', 'cream', 0.6), mid: mixTone('red', 'crimson', 0.25), hi: mixTone('red', 'rose', 0.35) });
 }
 
-/** The willow's domes, then its strands: two rings of long hanging leaves that nearly touch the ground, open where the trunk leans out. */
-const WILLOW_CROWN: readonly Dome[] = [[0, 1.75, 0, 0.94, 0.62, 8, 1, 0], [-0.12, 2.02, 0.04, 0.6, 0.42, 6, 1, 0.5]];
+/** The willow: a low parasol of bunches with two rings of fat hanging locks; two locks are short, so the forked trunk shows. */
 const WILLOW_RIM = 1.62;
 function willow(s: number, full: boolean): Built {
   const out = soup();
-  trunk(out, 0, 0, 0, { line: [[0, 0, 0, thick(0.25, s)], [0.1 * s, 0.4 * s, 0.02 * s, thick(0.18, s)], [-0.06 * s, 0.95 * s, 0, thick(0.15, s)], [0.02 * s, 2.0 * s, 0, thick(0.1, s)]], n: 6, roots: 0.8 }, BARK.oak);
-  crown(out, full ? WILLOW_CROWN : [WILLOW_CROWN[0]!], s, LEAF.willow, 31);
-  const [outer, inner] = full ? [13, 8] : [9, 0];
+  trunk(out, 0, 0, 0, { line: [[0, 0, 0, thick(0.33, s)], [0.03 * s, 0.13 * s, 0, thick(0.25, s)], [0.1 * s, 0.5 * s, 0.02 * s, thick(0.19, s)], [-0.02 * s, 1.0 * s, 0, thick(0.16, s)], [0.02 * s, 1.8 * s, 0, thick(0.1, s)]], n: 6, roots: 0.8 }, BARK.willow);
+  crown(out, [{ x: 0, y: 1.95, z: 0, r: 0.62, h: 0.36, rows: 1 }, ...tier(full ? 6 : 4, 0.5, 1.78, 0.46, 0.32, 0.2, 1)], LEAF.willow, { s, seed: 31 });
+  const outer = full ? 11 : 8;
   for (let i = 0; i < outer; i++) {
     const a = (i / outer) * Math.PI * 2 + 0.1;
-    strand(out, Math.cos(a) * 0.72 * s, (WILLOW_RIM + 0.2 + 0.08 * dent(i, 4)) * s, Math.sin(a) * 0.72 * s, a, (1.14 + 0.34 * dent(i, 5)) * s, 0.36 * s, 0.3 * s, LEAF.willow);
-  }
-  for (let i = 0; i < inner; i++) {
-    const a = (i / inner) * Math.PI * 2 + 0.35;
-    strand(out, Math.cos(a) * 0.42 * s, (WILLOW_RIM + 0.36) * s, Math.sin(a) * 0.42 * s, a, (1.12 + 0.25 * dent(i, 6)) * s, 0.34 * s, 0.24 * s, { ...LEAF.willow, hi: LEAF.willow.mid, mid: mixTone('forest', 'green', 0.75) });
+    const short = full && (i === 2 || i === 3 || i === 8);
+    strand(out, Math.cos(a) * 0.66 * s, (WILLOW_RIM + 0.16 + 0.08 * dent(i, 4)) * s, Math.sin(a) * 0.66 * s, a, (short ? 0.86 : 1.12 + 0.3 * dent(i, 5)) * s, 0.5 * s, 0.26 * s, LEAF.willow);
   }
   // The strands hang from the rim: their sway grows toward the tip (a tip moves most), the dome sways by height as every crown does.
   const swayAt = (x: number, y: number, z: number, top: number): number => {
@@ -242,7 +234,7 @@ function willow(s: number, full: boolean): Built {
 }
 
 const KIND_LEAF: Record<TreeArtKind, LeafTone> = { oak: LEAF.oak, pine: LEAF.pine, birch: LEAF.birch, fruit: LEAF.apple, giant: LEAF.elm, willow: LEAF.willow };
-const KIND_BARK: Record<TreeArtKind, BarkTone> = { oak: BARK.oak, pine: BARK.pine, birch: BARK.birch, fruit: BARK.oak, giant: BARK.oak, willow: BARK.oak };
+const KIND_BARK: Record<TreeArtKind, BarkTone> = { oak: BARK.oak, pine: BARK.pine, birch: BARK.birch, fruit: BARK.fruit, giant: BARK.oak, willow: BARK.willow };
 
 /** Every kind's sapling: a little heap of soil, a bent stem and a few big leaves (pine: two small skirts): something you look after. */
 function sapling(kind: TreeArtKind): Built {
@@ -255,11 +247,9 @@ function sapling(kind: TreeArtKind): Built {
     pineSkirt(out, 0, 0.32, 0, 0.29, 0.36, 7, 0, leaf, 2);
     pineSkirt(out, 0, 0.53, 0, 0.2, 0.37, 6, 0.4, leaf, 3);
   } else {
-    leafDome(out, 0.01, 0.62, 0, { rx: 0.27, ry: 0.24, n: 5, seed: 5, yaw: 0.3 }, leaf);
-    leafDome(out, -0.15, 0.44, 0.08, { rx: 0.17, ry: 0.13, n: 5, seed: 6, yaw: 1 }, leaf);
-    leafDome(out, 0.16, 0.5, -0.06, { rx: 0.16, ry: 0.12, n: 5, seed: 7 }, leaf);
+    crown(out, [{ x: 0.01, y: 0.68, z: 0, r: 0.23, h: 0.19 }, { x: -0.17, y: 0.5, z: 0.08, r: 0.15, h: 0.12 }, { x: 0.17, y: 0.55, z: -0.06, r: 0.14, h: 0.11 }], leaf, { seed: 5 });
     trunk(out, 0, 0, 0, { line: [[0.02, 0.3, 0, 0.03], [-0.15, 0.46, 0.08, 0.02]], n: 3 }, KIND_BARK[kind]);
-    if (kind === 'fruit') bloom(out, 0.09, 0.8, 0.07, 0.085, [0.4, 1, 0.4], mixTone('rose', 'white', 0.45), mixTone('rose', 'orchid', 0.3), mixTone('gold', 'butter', 0.4));
+    if (kind === 'fruit') bloom(out, 0.12, 0.8, 0.09, 0.085, [0.4, 1, 0.4], mixTone('rose', 'white', 0.45), mixTone('rose', 'orchid', 0.3), mixTone('gold', 'butter', 0.4));
   }
   return { soup: out, swayFrom: 0.2 };
 }

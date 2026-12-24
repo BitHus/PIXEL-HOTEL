@@ -81,9 +81,9 @@ function mug(g: THREE.Group, x: number, y: number, tone: PaletteName | THREE.Mat
 }
 
 /** A cask let into the back bar, head to the hall: iron hoop, boarded head, brass tap in front (the wall is the cask store). */
-function keg(g: THREE.Group, x: number): void {
+function keg(g: THREE.Group, x: number, mark: 'round' | 'diamond'): void {
   disc(g, 0.229, 0.18, IRON, x, 1.263, 0.147, 10);
-  const head = new THREE.Mesh(new THREE.CircleGeometry(0.194, 10), BOARD_LIT);
+  const head = new THREE.Mesh(new THREE.CircleGeometry(0.194, 8), BOARD_LIT);
   head.position.set(x, 1.263, 0.242);
   head.receiveShadow = true;
   g.add(head);
@@ -91,6 +91,17 @@ function keg(g: THREE.Group, x: number): void {
   slab(g, 0.05, 0.05, 0.05, 'gold', x, 1.155, 0.262);
   slab(g, 0.03, 0.07, 0.03, 'gold', x, 1.1, 0.27);
   slab(g, 0.1, 0.026, 0.026, 'gold', x, 1.215, 0.27);
+  // the tap it feeds (models/stations.ts tapLever): a round red plug left, a green diamond right
+  if (mark === 'round') {
+    for (const [r, tone, z] of [[0.074, 'cream', 0.249], [0.052, 'crimson', 0.254]] as const) {
+      const m = new THREE.Mesh(new THREE.CircleGeometry(r, 6), mat(tone));
+      m.position.set(x, 1.285, z);
+      g.add(m);
+    }
+  } else {
+    face(g, 'cream', 0.12, 0.12, x, 1.285, 0.249, Math.PI / 4);
+    face(g, 'forest', 0.084, 0.084, x, 1.285, 0.254, Math.PI / 4);
+  }
 }
 
 export function buildBackBar(room: Room, north: THREE.Group, yields: YieldBatch): void {
@@ -111,7 +122,7 @@ export function buildBackBar(room: Room, north: THREE.Group, yields: YieldBatch)
 
     if (!bay.wide) {
       for (const [k, tall] of [[-0.18, true], [0, false], [0.18, true]] as const) bottle(g, k, tall);
-      keg(g, 0);
+      keg(g, 0, 'round');
       continue;
     }
     // Never the same shelf twice: the second bay is the first one mirrored, a pewter pair in place of two bottles.
@@ -119,7 +130,7 @@ export function buildBackBar(room: Room, north: THREE.Group, yields: YieldBatch)
     for (const [k, tall] of [[-0.62, true], [-0.42, false], [-0.22, true], [-0.02, true], [0.18, false]] as const) bottle(g, k * m, tall);
     for (const k of [0.4, 0.62]) mug(g, k * m, 1.57, PEWTER, -m);
     for (const s of [-1, 1]) {
-      keg(g, s * 0.49);
+      keg(g, s * 0.49, s < 0 ? 'round' : 'diamond');
       for (const y of [1.03, 1.24]) mug(g, s * 0.12, y, CLAY_BLUE, s);
     }
     slab(g, 0.5, 0.03, 0.2, BOARD, 0, 1.21, 0.12);

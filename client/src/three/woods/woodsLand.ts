@@ -80,7 +80,10 @@ export function woodsScatter(): WoodsScatter {
         continue;
       }
       const s = (open > -2 ? 0.82 : open < -4.5 ? 1.25 : 1.02) * (0.88 + h(7) * 0.28);
-      out.growth.push({ kind: treeKind(x, z, h(4)), v: Math.floor(h(5) * 3), x, y, z, yaw: h(6) * 6.28, s, tone: 0.86 + h(8) * 0.24 });
+      // Now and then a crooked one where you can see it: a leaning oak, up north a wind-blown pine.
+      const usual = treeKind(x, z, h(4));
+      const kind = open > -2.6 && h(10) < 0.07 ? (usual === 'spruce' ? 'windpine' : 'bent') : usual;
+      out.growth.push({ kind, v: Math.floor(h(5) * 3), x, y, z, yaw: h(6) * 6.28, s, tone: 0.86 + h(8) * 0.24 });
     }
   }
   // The meadow floor: tufts in drifts, thick along the forest edge and the bank, flowers in the sunny middle.
