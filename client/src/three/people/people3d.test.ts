@@ -15,7 +15,7 @@ describe('worn lute', () => {
   it('holds the neck steady and strums with the free hand', () => {
     const rest = poseFor({ ...idle, lute: true, t: 2 }).rot;
     const stroke = poseFor({ ...idle, lute: true }).rot;
-    expect(poseFor(idle).rot.handL).toEqual({ x: 0, y: 0, z: 0 });
+    expect(Math.abs(poseFor(idle).rot.handL.z)).toBeLessThan(0.3); // only turned level again under the free arm
     expect(stroke.handL.z).toBeGreaterThan(1);
     expect(stroke.handL).toEqual(rest.handL);
     expect(Math.abs(stroke.handR.z - rest.handR.z)).toBeGreaterThan(0.2);

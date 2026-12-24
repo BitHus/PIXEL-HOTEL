@@ -111,9 +111,9 @@ export const SHOES: Record<string, Piece> = {
   // common: walnut work boots, a steel toe cap, a studded sole, laces
   hobnail_boots: (f, a, b) => {
     const k = f.P.legW / 2;
-    const r = boots(f, a, { shaft: 0.165, wide: 0.01, toe: 0.03, soleH: 0.034, rim: 0.012 });
+    const r = boots(f, a, { shaft: 0.165, wide: 0.01, toe: 0.045, soleH: 0.034, rim: 0.012 });
     each(f, (bone, sx, y) => {
-      f.ball(bone, 0.09, b, 0, y + 0.066, k + 0.04, 1.02, 0.6, 0.72, 1, { kind: 'metal' });
+      f.ball(bone, 0.09, b, 0, y + 0.066, k + 0.055, 1.02, 0.6, 0.72, 1, { kind: 'metal' });
       for (const dz of [-0.05, 0.03, 0.1]) f.add(bone, button(0.015, 0.012, 5), b, sx * (k + 0.034), y + 0.018, dz, { ry: (sx * PI) / 2, kind: 'metal' });
       for (const yy of [0.115, 0.142]) sew(f, bone, r, patch(0.07, 0.014, 0.01), 'tan', 0, y + yy);
     });
@@ -123,7 +123,7 @@ export const SHOES: Record<string, Piece> = {
     const k = f.P.legW / 2;
     boots(f, a, { shaft: 0.15, kind: 'metal', wide: 0.004, cuff: 'silver', cuffOut: 0.026, cuffH: 0.03 });
     each(f, (bone, _sx, y) => {
-      f.add(bone, feather(0.32, 0.17, 0.042, 0, [1, 0.85, 0.5, 0], true), a, 0, y + 0.046, k + 0.02, { rx: PI / 2, kind: 'metal' });
+      f.add(bone, feather(0.34, 0.17, 0.042, 0, [1, 0.85, 0.5, 0], true), a, 0, y + 0.046, k + 0.02, { rx: PI / 2, kind: 'metal' });
       for (const [i, dz] of [[0, 0.0], [1, 0.045], [2, 0.09]] as const) shell(f, bone, [{ y: y + 0.112 - i * 0.02, rx: k + 0.006 - i * 0.008, rz: 0.045, z: k + dz - 0.03, e: 0.7 }, { y: y + 0.06 - i * 0.012, rx: k + 0.018 - i * 0.01, rz: 0.075, z: k + dz - 0.01, e: 0.7, sh: 0.8 }], ['silver', 'metal'], { cols: 4, arc: () => [-1.5, 1.5] });
       f.add(bone, button(0.03, 0.02, 8), b, 0, y + 0.128, k + 0.034, { kind: 'sheen' });
     });
@@ -152,12 +152,12 @@ export const SHOES: Record<string, Piece> = {
   wader_boots: (f, a, b) => {
     const k = f.P.legW / 2;
     f.bootTop = 0.18;
-    boots(f, a, { shaft: 0.13, wide: 0.03, toe: 0.06, soleH: 0.03, rim: 0.012 });
+    boots(f, a, { shaft: 0.13, wide: 0.034, toe: 0.08, soleH: 0.03, rim: 0.016 });
     for (const s of SIDES) {
       const sx = sideOf(s);
       const q = (y: number, g: number, sh = 1, w = 0): Ring => ({ y, rx: k + g, rz: k + g + 0.01, x: sx * Math.max(0, k + g - 0.1), sh, w });
-      shell(f, `thigh${s}`, [q(-0.044, 0.03), q(-0.1, 0.038, 0.85, 0.2), q(-0.104, 0.012, 0.7, 0.3), q(-0.18, 0.016, 0.9, 1)], [b, a, a], { cols: 6, turn: 0.5, bone2: `shin${s}` });
-      f.add(`thigh${s}`, flatPoly([[-0.03, -0.022], [0.03, -0.022], [0.03, 0.022], [-0.03, 0.022]]), 'gold', sx * 0.012, -0.074, k + 0.05, { kind: 'sheen' });
+      shell(f, `thigh${s}`, [q(-0.044, 0.052), q(-0.1, 0.06, 0.85, 0.2), q(-0.104, 0.012, 0.7, 0.3), q(-0.18, 0.016, 0.9, 1)], [b, a, a], { cols: 6, turn: 0.5, bone2: `shin${s}` });
+      f.add(`thigh${s}`, flatPoly([[-0.03, -0.022], [0.03, -0.022], [0.03, 0.022], [-0.03, 0.022]]), 'gold', sx * 0.012, -0.074, k + 0.072, { kind: 'sheen' });
     }
   },
   // silver, SHEEN: grey cloth wound round foot and shin, a big bow at the outer ankle, a gold pin

@@ -4,7 +4,7 @@
 import { pageSearch } from '../../../api/pageQuery.ts';
 
 export interface Proportions {
-  id: 'A' | 'B' | 'C' | 'dA' | 'dB' | 'dC';
+  id: 'A' | 'B' | 'C' | 'dA' | 'dB' | 'dC' | 'dD';
   name: string;
   /** Height of the hip joint. */
   hipY: number;
@@ -28,6 +28,8 @@ export interface Proportions {
   hand: number;
   /** Doll face (two dot eyes, a tiny mouth, a blush, no nose, no ears). Absent = the classic face. */
   doll?: boolean;
+  /** DOLL D (24 Dec): arms and legs are one soft tube over the elbow and the knee, mitten hands without a seam, boots with a cuff. */
+  soft?: boolean;
 }
 
 export const VARIANTS: Record<'A' | 'B' | 'C', Proportions> = {
@@ -37,7 +39,7 @@ export const VARIANTS: Record<'A' | 'B' | 'C', Proportions> = {
 };
 
 /** The doll variants (total height about 1.1 to 1.2 cells against 1.4; the head is 46 to 54 percent of it). */
-export const DOLLS: Record<'A' | 'B' | 'C', Proportions> = {
+export const DOLLS: Record<'A' | 'B' | 'C' | 'D', Proportions> = {
   // A: a big rounded cube head on a tiny stubby body, no neck, short block limbs.
   // r2 (2 Dec): a little more body (torso 0.34, head 48%) so the clothes read as big colour blocks under the head.
   // Clothing r1 (2 Dec): legs 0.27 -> 0.3 and torso 0.35 (head 46%): trousers, skirts and boots were a 10 px sliver on a phone.
@@ -46,18 +48,21 @@ export const DOLLS: Record<'A' | 'B' | 'C', Proportions> = {
   B: { id: 'dB', name: 'Doll B: bean', doll: true, hipY: 0.31, legX: 0.085, legW: 0.11, torsoW: 0.5, torsoH: 0.36, torsoD: 0.38, taper: 0.78, headW: 0.68, headH: 0.56, headD: 0.58, headR: 0.27, armX: 0.285, armW: 0.085, upper: 0.17, fore: 0.15, hand: 0.12 },
   // C: a chunky toy figure: boxy head, thick block arms and legs, big mitten hands.
   C: { id: 'dC', name: 'Doll C: toy', doll: true, hipY: 0.29, legX: 0.12, legW: 0.2, torsoW: 0.5, torsoH: 0.34, torsoD: 0.36, taper: 0.96, headW: 0.64, headH: 0.52, headD: 0.54, headR: 0.1, armX: 0.3, armW: 0.15, upper: 0.13, fore: 0.11, hand: 0.17 },
+  // D (OWNER 24 Dec, Desktop\Bladen\doll-keuze.png): A's head as it was (every hat and face piece keeps fitting), a slightly taller body that
+  // narrows to the shoulders, slim arms standing free of it (pose3d ARM_OUT) and longer legs in real boots.
+  D: { id: 'dD', name: 'Doll D: taller, free arms, boots', doll: true, soft: true, hipY: 0.355, legX: 0.114, legW: 0.165, torsoW: 0.47, torsoH: 0.375, torsoD: 0.33, taper: 0.82, headW: 0.74, headH: 0.58, headD: 0.6, headR: 0.19, armX: 0.24, armW: 0.13, upper: 0.155, fore: 0.13, hand: 0.155 },
 };
 
 /** WHICH FIGURE THE GAME USES (the owner flips it here): 'A' | 'B' | 'C' = a doll, 'off' = the old cosy three-head (B above).
- *  In a dev build the page URL can override it: ?doll=A|B|C|off (tools and sheets). */
-export type DollChoice = 'A' | 'B' | 'C' | 'off';
-export const BLOCKY_DOLL_VARIANT: DollChoice = 'A';
+ *  In a dev build the page URL can override it: ?doll=A|B|C|D|off (tools and sheets). */
+export type DollChoice = 'A' | 'B' | 'C' | 'D' | 'off';
+export const BLOCKY_DOLL_VARIANT: DollChoice = 'D';
 
 function chosen(): DollChoice {
   try {
     if (import.meta.env?.DEV && typeof location !== 'undefined') {
       const q = new URLSearchParams(pageSearch()).get('doll');
-      if (q === 'A' || q === 'B' || q === 'C' || q === 'off') return q;
+      if (q === 'A' || q === 'B' || q === 'C' || q === 'D' || q === 'off') return q;
     }
   } catch {
     /* no location or env: the constant */

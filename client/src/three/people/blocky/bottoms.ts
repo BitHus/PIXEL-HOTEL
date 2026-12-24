@@ -15,7 +15,9 @@ const PI = Math.PI;
 function socks(f: F, c: PaletteName, top = 0.15): void {
   const y = -shinLen(f);
   const a = f.P.legW / 2;
-  for (const s of SIDES) shell(f, `shin${s}`, [{ y: y + top, rx: a - 0.02, rz: a - 0.01, sh: 0.8 }, { y: y + top - 0.003, rx: a + 0.002, rz: a + 0.01 }, { y: y + 0.08, rx: a - 0.004, rz: a + 0.004, sh: 0.86 }], c, { cols: 8, turn: 0.5 });
+  const low = Math.max(0.08, f.bootTop - 0.025); // it ends just inside the boot
+  top = Math.max(top, low + 0.055);
+  for (const s of SIDES) shell(f, `shin${s}`, [{ y: y + top, rx: a - 0.02, rz: a - 0.01, sh: 0.8 }, { y: y + top - 0.003, rx: a + 0.002, rz: a + 0.01 }, { y: y + low, rx: a - 0.004, rz: a + 0.004, sh: 0.86 }], c, { cols: 8, turn: 0.5 });
 }
 /** The front rings of a trouser leg on the shin bone (to sew a patch on). */
 const shinRings = (f: F, grow: number): Ring[] => {
@@ -68,7 +70,9 @@ export const BOTTOMS: Record<string, Part> = {
     const a = f.P.legW / 2;
     const y = -shinLen(f);
     for (const s of SIDES) {
-      const r: Ring[] = [0.17, 0.148, 0.122, 0.096, 0.07].map((k, j) => ({ y: y + k, rx: a - 0.006, rz: a + 0.004, sh: j ? 1 : 0.8 }));
+      const low = Math.max(0.07, f.bootTop - 0.025);
+      const top = Math.max(0.17, low + 0.07);
+      const r: Ring[] = [0, 0.22, 0.48, 0.74, 1].map((k, j) => ({ y: y + top + (low - top) * k, rx: a - 0.006, rz: a + 0.004, sh: j ? 1 : 0.8 }));
       shell(f, `shin${s}`, r, (_i, j) => (j % 2 ? B[1] : pale), { cols: 8, turn: 0.5 });
     }
     seat(f, B[2]);

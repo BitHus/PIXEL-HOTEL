@@ -53,6 +53,14 @@ const TUCKED = new Set(['skirt', 'bell_skirt', 'moonweave', 'kilt', 'breeches', 
 /** Tops that reach the floor all round (the bottoms under them are never seen). */
 export const FLOOR_ROBES: ReadonlySet<string> = new Set(['ember_robe', 'kirtle']);
 
+/** Skirts, robes and coats: the legs under them take smaller steps, or a boot comes through the cloth. Nearly to the floor = nearly half. */
+const HEM_STEP: Readonly<Record<string, number>> = {
+  ember_robe: 0.55, kirtle: 0.55, monk_robe: 0.55, bell_skirt: 0.55, moonweave: 0.55,
+  skirt: 0.75, kilt: 0.75, tunic: 0.75, smock: 0.75, patch_coat: 0.75, apron: 0.75, tabard: 0.75, oilskin_slicker: 0.75, mason_apron: 0.75,
+};
+/** The share of a full step this look walks with. */
+export const hemStep = (L: Look): number => Math.min(HEM_STEP[L.top] ?? 1, HEM_STEP[L.bottoms] ?? 1, HEM_STEP[L.outer ?? ''] ?? 1);
+
 export function buildBlocky(f: BlockyBuilder, L: Look): void {
   buildHead(f, L);
   buildHands(f, L);
