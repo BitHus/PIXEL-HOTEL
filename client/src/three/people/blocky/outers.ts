@@ -63,7 +63,7 @@ export const OUTER: Record<string, Outer> = {
     f.box('hips', 0.125, 0.05, 0.088, a, x, 0.008, z, { r: 0.02, s: 1, ry: 0.3 });
     f.add('hips', button(0.02), b, x + 0.012, -0.012, z + 0.048, { ry: 0.3, kind: 'metal' });
   },
-  // rare: two broad panels front and back, gold borders, a sun disc on the chest, dagged foot
+  // rare: two broad panels front and back, gold borders, dagged foot
   tabard: (f, a, b) => {
     const P = f.P;
     const h = P.torsoH;
@@ -82,13 +82,6 @@ export const OUTER: Record<string, Outer> = {
     for (const mid of [0, PI]) shell(f, 'chest', r, (i, j) => (j === 3 || i <= 0 || i >= 7 ? [b, 'metal'] : a), { ts: [0, 0.09, 0.24, 0.41, 0.59, 0.76, 0.91, 1], arc: (j) => [mid - (j < 2 ? 0.62 : 0.66), mid + (j < 2 ? 0.62 : 0.66)], lip: [0.96, mid ? -0.022 : 0.022], bone2: 'skirt' });
     // the panels' inside (a seated or turning doll shows it)
     for (const mid of [0, PI]) shell(f, 'chest', r.slice(1).map((q) => ({ ...q, rx: q.rx - 0.012, rz: q.rz - 0.012 })), 'walnut', { cols: 4, arc: () => [mid + 0.66, mid - 0.66], bone2: 'skirt' });
-    // a plain gold sun: a disc and eight rays
-    const pts = Array.from({ length: 16 }, (_, i): [number, number] => {
-      const t = (i / 16) * PI * 2;
-      const q = i % 2 ? 0.045 : 0.078;
-      return [Math.cos(t) * q, Math.sin(t) * q];
-    });
-    sew(f, 'chest', r, raised(pts, 0.012, 0.006), b, 0, h * 0.52, { kind: 'metal' });
     if (!f.belted) belt(f, 'walnut', 'gold', 'metal', { grow: 0.052 });
   },
   // rare: a travelling cloak: a shoulder mantle closed by a gold clasp, a long lined cape in deep folds with a border
@@ -241,7 +234,7 @@ export const OUTER: Record<string, Outer> = {
     f.box('hips', 0.036, 0.2, 0.036, 'oak', hx, -0.11, z + 0.01, { s: 0 });
     f.box('hips', 0.13, 0.06, 0.065, b, hx, -0.01, z + 0.01, { r: 0.016, s: 1, kind: 'metal' });
   },
-  // rare, SHEEN: a broad silk sash from the right shoulder to the left hip, gold edges, a medallion, a great bow at the hip
+  // rare, SHEEN: a broad silk sash from the right shoulder to the left hip, gold edges, a great bow at the hip
   herald_sash: (f, a, b) => {
     const h = f.P.torsoH;
     const W = f.P.torsoW / 2;
@@ -249,9 +242,7 @@ export const OUTER: Record<string, Outer> = {
     const slope = (th: number): { dy: number } => ({ dy: Math.sin(th) * h * 0.37 });
     const y = h * 0.47;
     const R = (dy: number, k: number, sh = 1): Ring => ({ y: y + dy, rx: W + k, rz: D + k + 0.008, sh, at: slope });
-    shell(f, 'chest', [R(0.072, 0.012, 0.7), R(0.066, 0.036), R(0.05, 0.04), R(-0.05, 0.044), R(-0.066, 0.04), R(-0.07, 0.014, 0.6)], [b, [b, 'metal'], a, [b, 'metal'], a], { cols: 16 });
-    f.add('chest', button(0.062, 0.02, 10), b, 0, y, D + 0.056, { kind: 'sheen' });
-    f.add('chest', button(0.03, 0.016, 6), a, 0, y, D + 0.074);
+    shell(f, 'chest', [R(0.072, 0.012, 0.7), R(0.066, 0.036), R(0.05, 0.04), R(-0.05, 0.044), R(-0.066, 0.04), R(-0.07, 0.014, 0.6)], [b, [b, 'sheen'], a, [b, 'sheen'], a], { cols: 16 });
     bow(f, 'hips', a, [-(W - 0.02), 0.035, D + 0.02], 0.24);
     f.add('hips', button(0.026, 0.02, 7), b, -(W - 0.02), 0.035, D + 0.055, { kind: 'metal' });
   },

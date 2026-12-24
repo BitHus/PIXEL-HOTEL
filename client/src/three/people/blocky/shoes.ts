@@ -36,15 +36,13 @@ const curl = (f: F, bone: 'shinL' | 'shinR', c: PaletteName, y: number, z: numbe
 /** How far the golden toes turn out. */
 const SPLAY = 0.29;
 export const SHOES: Record<string, Piece> = {
-  // common: carved wooden clogs with a raised round toe, a strap and a painted flower
+  // common: carved wooden clogs with a raised round toe, a strap
   clogs: (f, a, b) => {
     const k = f.P.legW / 2;
     boots(f, a, { shaft: 0.1, wide: 0.022, toe: 0.06, sole: 'walnut', soleH: 0.03, high: 0.06 });
     each(f, (bone, _sx, y) => {
       f.ball(bone, 0.075, a, 0, y + 0.068, k + 0.1, 1.15, 0.72, 0.8, 1);
       shell(f, bone, [{ y: y + 0.118, rx: k + 0.022, rz: k + 0.03 }, { y: y + 0.085, rx: k + 0.036, rz: k + 0.046, sh: 0.86 }], b, { cols: 8, turn: 0.5 });
-      f.add(bone, star(0.034), 'red', 0, y + 0.115, k + 0.115, { rx: -0.95 });
-      f.add(bone, button(0.013, 0.012, 5), 'butter', 0, y + 0.127, k + 0.122, { rx: -0.95 });
     });
   },
   // common: soft felt shoes with a long point curling up to a pompom, a folded cuff
@@ -99,7 +97,6 @@ export const SHOES: Record<string, Piece> = {
       const z = f.P.legW / 2 + 0.045;
       const [ty, tz] = curl(f, bone, a, y, z, 0.52, 0.15, 'metal', -1.5, -sx * SPLAY);
       f.ball(bone, 0.04, 'butter', sx * Math.sin(SPLAY) * (tz - z + 0.03), ty, z - 0.03 + (tz - z + 0.03) * Math.cos(SPLAY), 1, 1, 1, 1, { kind: 'metal' });
-      f.add(bone, star(0.036), a, 0, y + 0.095, z + 0.022, { rx: -0.8, kind: 'metal' });
       f.add(bone, glintGeo(0.045, 40 + (sx > 0 ? 1 : 0)), 'white', sx * 0.1, y + 0.2, z + 0.3, { kind: 'spark' });
     });
   },
@@ -137,7 +134,6 @@ export const SHOES: Record<string, Piece> = {
     const k = f.P.legW / 2;
     boots(f, a, { shaft: 0.165, wide: 0.006, toe: 0.02, cuff: b, cuffOut: 0.02, cuffH: 0.026, sole: 'dusk' });
     each(f, (bone, sx, y) => {
-      f.add(bone, star(0.052), b, 0, y + 0.092, k + 0.052, { rx: -0.75, kind: 'glow' });
       for (const [rz, len, c, glow] of [[1.0, 0.39, a, false], [1.32, 0.33, 'sky', false], [0.72, 0.25, b, true]] as const) f.add(bone, blade(0.11, len, 0.02, 1, 0.6), c, sx * (k + 0.012), y + 0.08, -0.01 - rz * 0.02, { rz: -sx * rz, kind: glow ? 'glow' : 'matte' });
       f.add(bone, glintGeo(0.045, 74 + (sx > 0 ? 1 : 0)), 'white', sx * (k + 0.24), y + 0.28, 0.02, { kind: 'spark' });
     });

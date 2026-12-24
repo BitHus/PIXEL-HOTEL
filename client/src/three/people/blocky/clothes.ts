@@ -79,7 +79,6 @@ export const TOPS: Record<string, Part> = {
     const r = body(f, T[1]);
     shortSleeves(f, T[1], L.skin[1], 0.85, T[1]);
     shell(f, 'chest', [{ ...r[1]!, y: r[1]!.y + 0.006, sh: 1 }, { ...r[1]!, y: r[1]!.y + 0.02, rx: r[1]!.rx * 0.72, rz: r[1]!.rz * 0.84, sh: 0.9 }].reverse(), T[2], { cols: 12, turn: 0.5 });
-    sew(f, 'chest', r, patch(0.09, 0.085, 0.01, 0.02), T[2], 0.1, f.P.torsoH * 0.55, { out: 0.002 });
   },
   // sheet: a laced throat and full sleeves gathered at the wrist
   long_sleeve: (f, L) => {
@@ -247,9 +246,7 @@ export const TOPS: Record<string, Part> = {
     const r = body(f, T[1], { low: 0.0, flare: -0.004 });
     longSleeves(f, T[1], { puff: 0.014, cuff: 'gold', cuffKind: 'metal' });
     skirt(f, T[1], { up: 0.13, out: 0.075, folds: 9, depth: 0.024, trim: 'gold', trimKind: 'metal', trimH: 0.032 });
-    // the gold border down the throat with its lacing, and a diamond each side
-    sew(f, 'chest', r, raised([[-0.055, -0.085], [0.055, -0.085], [0.085, 0.09], [-0.085, 0.09]], 0.01, 0.01), 'gold', 0, h - 0.11, { kind: 'metal' });
-    sew(f, 'chest', r, raised([[0, -0.062], [0.05, 0.075], [-0.05, 0.075]], 0.002, 0.002, 1), T[3], 0, h - 0.095, { out: 0.013 });
+    // no badge on the chest (owner 24 Dec): the lacing alone
     laces(f, r, 'cream', h - 0.125, h - 0.035, 2, 0.055);
     belt(f, 'walnut', 'gold');
   },
@@ -267,7 +264,7 @@ export const TOPS: Record<string, Part> = {
     tabs(f, T[1], acc, 8, 0.17, 0.12);
     belt(f, T[3], 'gold', 'sheen', { h: 0.075, size: 0.062, grow: 0.03 });
   },
-  // ultra rare, TWINKLE. Sheet: a long hooded cloak, the hood UP round the head, broad gold edges, a gold star clasp, an earth-brown
+  // ultra rare, TWINKLE. Sheet: a long hooded cloak, the hood UP round the head, broad gold edges, a plain gold clasp, an earth-brown
   // tunic and belt under it. A hat takes the hood off (it lies on the back). Glints: the clasp, the hood's point, the hem.
   wayfarer_cloak: (f, L) => {
     const [T, acc] = fixedRamp('wayfarer_cloak', 'forest');
@@ -284,7 +281,6 @@ export const TOPS: Record<string, Part> = {
       glint(f, 'head', 'butter', 0.07, 0.13, 0, P.headH + 0.2, -0.16);
     }
     const cl = clasp(f, m, 0.4, 'gold');
-    f.add('chest', gem(0.1, 0.12, 0.04), 'gold', 0, cl.y, cl.z - 0.004, { kind: 'metal' });
     glint(f, 'chest', 'white', 0.07, 0.47, 0.02, h - 0.055, P.torsoD / 2 + 0.14);
     const low = floorY(f) + 0.06 - (h - 0.03);
     glint(f, 'cape', 'butter', 0.06, 0.29, 0.36, low, capeCz(f) - 0.2);
@@ -412,7 +408,6 @@ export const TOPS: Record<string, Part> = {
     const sewn = (c: PaletteName, x: number, y: number, w: number, k: number, rz: number, dir: 1 | -1 = 1): void => {
       sew(f, 'chest', r, patch(w, k, 0.012), c, x, y, { rz, dir });
       const [cs, sn] = [Math.cos(rz), Math.sin(rz)];
-      for (const [px, py, v] of [[-w / 2, 0, 0], [w / 2, 0, 0], [0, k / 2, 1], [0, -k / 2, 1]] as const) sew(f, 'chest', r, patch(v ? 0.012 : 0.04, v ? 0.04 : 0.012, 0.006), 'cream', x + dir * (px * cs - py * sn), y + px * sn + py * cs, { rz, dir, out: 0.012 });
     };
     sewn('crimson', -0.12, -0.02, 0.1, 0.11, 0.06);
     sewn('sky', 0.14, h * 0.45, 0.08, 0.085, -0.12);
@@ -440,7 +435,7 @@ export const TOPS: Record<string, Part> = {
     f.hemFront = Math.max(f.hemFront ?? 0, D + 0.09);
     belt(f, 'walnut', 'gold');
   },
-  // Greenfinger, rare, SHEEN: a jerkin of overlapping leaves: leaf rows on the chest, big leaf epaulettes, a leaf skirt, a gold acorn
+  // Greenfinger, rare, SHEEN: a jerkin of overlapping leaves: leaf rows on the chest, big leaf epaulettes, a leaf skirt, a gold buckle
   leaf_jerkin: (f) => {
     const [T, acc] = fixedRamp('leaf_jerkin', 'green');
     const h = f.P.torsoH;
@@ -456,9 +451,7 @@ export const TOPS: Record<string, Part> = {
       for (const [z, len, dn, c] of [[0.05, 0.25, 0.0, T[1]], [-0.05, 0.25, 0.0, T[2]], [0, 0.24, -0.42, acc]] as const) f.add(`arm${s}`, blade(0.15, len, 0.025), c, -sx * 0.035, 0.05, z, { rz: -sx * (1.45 - dn), rx: z * 3 });
     }
     f.hemFront = Math.max(f.hemFront ?? 0, D + 0.07);
-    belt(f, 'walnut', 'gold');
-    f.ball('chest', 0.036, 'gold', 0, h - 0.13, D + 0.035, 1, 1.25, 0.8, 1, { kind: 'sheen' });
-    f.ball('chest', 0.034, 'walnut', 0, h - 0.09, D + 0.03, 1.15, 0.6, 0.95, 1);
+    belt(f, 'walnut', 'gold', 'sheen');
   },
   // D24 Last Table, rare: a plum waistcoat with navy lapels and gold edges over a cream shirt, a folded service cloth over the arm
   last_table_waistcoat: (f) => {

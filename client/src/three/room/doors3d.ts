@@ -177,7 +177,7 @@ export const LAND_LANTERN_GLOW = 0.4;
 /**
  * PHONE VIEW 20 DEC (tester 20 Dec #9, owner "the phone screen is unclear": the land door was a faint frame at the kitchen's far edge, no
  * label, and the two big front doors looked like the way out): the garden arch says what it is without HUD text. A SPROUT SIGN (an oak
- * board with a green seedling on a soil mound, the land's picture) hangs on two chains from the arch crown, and a LIT LANTERN sits on
+ * board, nothing painted on it) hangs on two chains from the arch crown, and a LIT LANTERN sits on
  * each post, so the doorway glows in the dark kitchen corner. Everything stays inside the door's width and within 0.35 of the wall face.
  */
 export function landSign(g: THREE.Group, w: number, H: number): void {
@@ -186,15 +186,8 @@ export function landSign(g: THREE.Group, w: number, H: number): void {
   // Chains from the crown, the board (walnut rim, a pale face: K1 22 Dec, the light now stands behind it in the arch).
   for (const s of [-1, 1]) box(g, 0.025, 0.3, 0.025, 'dusk', s * 0.3, y + 0.44, 0.2, 0);
   box(g, 0.68, 0.48, 0.05, 'walnut', 0, y, 0.2, 0);
-  box(g, 0.58, 0.38, 0.02, 'cream', 0, y + 0.05, 0.23, 0);
-  // K1 22 DEC: a fat turnip with its leaves (the seedling on a soil mound read as a black little man).
-  const root = disc(g, 0.13, 0.03, 'crimson', 0, y + 0.19, 0.25, 9);
-  root.scale.x = 1.2;
-  disc(g, 0.075, 0.03, 'cream', 0, y + 0.13, 0.262, 7);
-  for (const [s, c] of [[-1, 'forest'], [1, 'forest'], [0, 'green']] as const) {
-    const leaf = box(g, 0.08, 0.17, 0.03, c, s * 0.085, y + 0.28, 0.25 + (s ? 0 : 0.01), 0.02);
-    leaf.rotation.z = -s * 0.7;
-  }
+  // A plain plank board (owner 24 Dec: no symbols on things; the turnip is gone).
+  for (const k of [0, 1, 2]) box(g, 0.6, 0.12, 0.02, k === 1 ? 'tan' : 'oak', 0, y + 0.045 + k * 0.133, 0.23, 0.01);
   // A lit lantern on each post: an iron bracket out of the post, a cap, glowing glass, a base.
   for (const s of [-1, 1]) {
     const x = s * (w / 2 - 0.12);

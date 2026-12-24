@@ -180,24 +180,18 @@ export const HATS: Record<string, HatDef> = {
     h.put(patch(0.055, 0.04, 0.006), 'walnut', 0, 0.064, h.hd - 0.013);
     bow(f, 'head', 'crimson', [0, seat(f) + 0.125, -(h.hd + 0.012)], 0.2, true);
   } },
-  // rare: a waxed bucket hat, stitched brim, a lure and a feathered fly in its band
+  // rare: a waxed bucket hat, stitched brim, a plain band
   fisher_hat: { hides: 'front', fallback: ['navy', 'sky'], build: (f, a, b) => {
     const h = hat(f, -0.1);
     const br = brimRings(h, 0.12, 0.07);
     h.shell([h.r(0.2, -0.3, { e: 0.8 }), h.r(0.196, -0.11, { e: 0.6 }), h.r(0.17, -0.05), h.r(0.02, 0.0), ...br.slice(1)], [a, a, a, a, a, b, a]);
     h.shell([h.r(0.085, -0.02, { sh: 0.75 }), h.r(0.08, -0.004), h.r(0.026, 0.01, { sh: 0.86 })], b);
-    h.put(blade(0.07, 0.17, 0.024), 'red', h.hw * 0.72, 0.05, h.hd * 0.86 + 0.03, { rz: -0.5, ry: 0.5 });
-    h.put(blade(0.05, 0.13, 0.02), 'butter', h.hw * 0.72, 0.05, h.hd * 0.86 + 0.045, { rz: 0.1, ry: 0.5 });
-    h.put(button(0.032, 0.026, 7), 'silver', h.hw * 0.72, 0.055, h.hd * 0.86 + 0.05, { ry: 0.5, kind: 'metal' });
   } },
-  // rare: a bandit's cap of black cloth with a grinning skull, its band knotted behind
+  // rare: a bandit's cap of black cloth, its band knotted behind (no skull: owner 24 Dec, no symbols)
   skull_cap: { hides: 'front', fallback: ['night', 'slate'], build: (f, a, b) => {
     const h = hat(f, -0.06);
     h.shell([h.r(0.19, -0.33, { e: 0.8 }), h.r(0.17, -0.12, { e: 0.6 }), h.r(0.1, 0.004), h.r(0.03, 0.03)], a);
     h.shell([h.r(0.045, 0.01, { sh: 0.7 }), h.r(0.042, 0.04), h.r(-0.015, 0.038, { sh: 0.86 }), h.r(-0.018, 0.0, { sh: 0.5 })], b);
-    const skull: [number, number][] = [[-0.03, -0.062], [0.03, -0.062], [0.034, -0.025], [0.062, 0.0], [0.05, 0.05], [0, 0.068], [-0.05, 0.05], [-0.062, 0.0], [-0.034, -0.025]];
-    h.put(raised(skull, 0.024, 0.014), 'cream', 0, 0.075, h.hd + 0.018, { rx: -0.28 });
-    for (const sx of [-1, 1]) h.put(oval(0.032, 0.036, 6), 'ink', sx * 0.025, 0.08, h.hd + 0.046, { rx: -0.28 });
     bow(f, 'head', b, [0, seat(f) + 0.015, -(h.hd + 0.045)], 0.17, true);
   } },
   // ultra rare. Sheet: a thick wreath of leaves with a big white blossom in front and pink and lilac flowers all round
@@ -350,7 +344,7 @@ function shoulders(f: F, a: PaletteName, trim: PaletteName, kind?: MatKind, grow
 }
 
 // rare, SHEEN. Sheet: a violet wizard's hat, a wide drooping brim edged in gold, a tall crown that bends over at its tip, a gold band
-// with a diamond clasp
+// (no diamond on it: owner 24 Dec)
 HATS.pointed_hat = { hides: 'front', fallback: ['plum', 'gold'], build: (f, a, b) => {
   const h = hat(f, -0.1);
   const t = (y: number, k: number, x: number, z: number, sh = 1): Ring => ({ y, rx: k, rz: k * 0.92, x, z: -0.01 + z, e: 0.8, sh, fold: 0.012 });
@@ -360,11 +354,9 @@ HATS.pointed_hat = { hides: 'front', fallback: ['plum', 'gold'], build: (f, a, b
   const br = brimRings(h, 0.185, 0.075);
   h.shell([br[0]!, br[1]!, h.r(-0.055, 0.155, { e: 0.6 }), br[2]!, br[3]!, br[4]!], [a, a, [b, 'sheen'], [b, 'metal'], a], { cols: 16 });
   h.shell([h.r(0.1, -0.05, { e: 0.66, sh: 0.8 }), h.r(0.092, -0.022, { e: 0.66 }), h.r(0.02, 0.012, { e: 0.6 }), h.r(0.0, 0.0, { sh: 0.7 })], [b, 'sheen']);
-  h.put(gem(0.13, 0.16, 0.03), b, 0, 0.06, h.hd - 0.035, { rx: -0.35, kind: 'metal' });
-  h.put(gem(0.06, 0.08, 0.02), 'cyan', 0, 0.066, h.hd - 0.007, { rx: -0.35, kind: 'glow' });
 } };
 
-// rare, SHEEN: a trapper's cap: rust wool in gores, a thick turned-up fur brim and fur ear flaps past the cheeks, a brass badge
+// rare, SHEEN: a trapper's cap: rust wool in gores, a thick turned-up fur brim and fur ear flaps past the cheeks
 HATS.woodsman_cap = { hides: 'front', fallback: ['rust', 'tan'], build: (f, a, b) => {
   const h = hat(f, -0.05);
   h.shell([h.r(0.24, -0.33, { e: 0.85 }), h.r(0.22, -0.16, { e: 0.66, fold: 0.01 }), h.r(0.15, -0.02, { fold: 0.016 }), h.r(0.06, 0.02, { sh: 0.8 })], a, { folds: 8, crease: 0.84 });
@@ -373,8 +365,7 @@ HATS.woodsman_cap = { hides: 'front', fallback: ['rust', 'tan'], build: (f, a, b
     const q = (y: number, rx: number, rz: number, x: number, sh = 1, fold = 0.014): Ring => ({ y, rx, rz, x: sx * x, z: -0.01, e: 0.75, sh, fold });
     shell(f, 'head', [q(seat(f) + 0.02, 0.03, 0.08, h.hw + 0.02, 0.8), q(seat(f) - 0.04, 0.05, 0.11, h.hw + 0.05), q(seat(f) - 0.17, 0.055, 0.105, h.hw + 0.075), q(seat(f) - 0.235, 0.03, 0.06, h.hw + 0.08, 0.8), q(seat(f) - 0.245, 0.004, 0.01, h.hw + 0.08, 0.7, 0)], b, { folds: 5, crease: 0.82 });
   }
-  h.put(star(0.05), 'gold', 0, 0.07, h.hd + 0.075, { kind: 'sheen' });
-  f.ball('head', 0.05, a, 0, seat(f) + 0.255, -0.03, 1, 0.8, 1, 1);
+  f.ball('head', 0.05, a, 0, seat(f) + 0.255, -0.03, 1, 0.8, 1, 1, { kind: 'sheen' });
 } };
 // rare, SHEEN: a wide soft velvet beret slouched to one side, a brooch and two long white plumes sweeping past the head
 HATS.plumed_beret = { hides: 'front', fallback: ['plum', 'gold'], build: (f, a, b) => {
@@ -386,24 +377,20 @@ HATS.plumed_beret = { hides: 'front', fallback: ['plum', 'gold'], build: (f, a, 
   plume(h, 'white', 'silver', h.hw * 0.78, 0.08, h.hd + 0.02, -0.5, 1.25, 1.5, -0.5);
   h.put(feather(0.42, 0.13, 0.028, 1.5), 'cream', h.hw * 0.7, 0.1, h.hd - 0.06, { rz: 0.05, rx: -0.6 });
 } };
-// common: a broad floppy travelling hat with a cord, a price tag and a green feather tucked in it
+// common: a broad floppy travelling hat with a cord and a green feather tucked in it
 HATS.peddler_hat = { hides: 'front', fallback: ['oak', 'sand'], build: (f, a, b) => {
   const h = hat(f, -0.07);
   const br = brimRings(h, 0.18, 0.045, 0.024, (th) => ({ dy: 0.026 * Math.cos(th * 3 + 0.6) }));
   h.shell([h.r(0.17, -0.3, { e: 0.8, sh: 0.86 }), h.r(0.195, -0.12, { e: 0.66 }), h.r(0.15, -0.05), h.r(0.02, -0.01), ...br.slice(1)], a, { cols: 16 });
   h.shell([h.r(0.08, -0.028, { sh: 0.75 }), h.r(0.076, -0.012), h.r(0.026, 0.004, { sh: 0.86 })], b);
-  h.put(patch(0.08, 0.1, 0.01), 'red', h.hw * 0.5, 0.07, h.hd + 0.01, { rz: -0.25, rx: -0.2 });
-  h.put(button(0.014, 0.004, 6), 'cream', h.hw * 0.5 - 0.01, 0.1, h.hd + 0.012, { rx: -0.2 });
   h.put(blade(0.085, 0.27, 0.022), 'green', -h.hw * 0.72, 0.05, h.hd * 0.75, { rz: 0.55, rx: -0.3 });
 } };
-// common: a white sailor's cap: a soft round top on a navy band, a glossy peak, a brass anchor button
+// common: a white sailor's cap: a soft round top on a navy band, a glossy peak
 HATS.sailor_cap = { hides: 'front', fallback: ['white', 'navy'], build: (f, a, b) => {
   const h = hat(f, -0.06);
   h.shell([h.r(0.1, 0.0, { sh: 0.7 }), h.r(0.096, 0.024), h.r(-0.01, 0.024, { sh: 0.88 }), h.r(-0.014, 0.0, { sh: 0.5 })], b);
   h.shell([h.r(0.2, -0.34, { e: 0.9, sh: 0.9 }), h.r(0.215, 0.02, { e: 0.7 }), h.r(0.19, 0.085, { e: 0.68 }), h.r(0.15, 0.08, { e: 0.68, sh: 0.92 }), h.r(0.085, 0.014, { sh: 0.62 })], a);
   peak(h, b, 0.15);
-  h.put(button(0.055, 0.026, 10), 'gold', 0, 0.045, h.hd + 0.022, { kind: 'metal' });
-  h.put(button(0.022, 0.012, 6), 'butter', 0, 0.045, h.hd + 0.044);
 } };
 // D24 Last Table cap, rare: a navy page's cap, a cream piping, a peak, a folded napkin with a brass pin at the side
 HATS.last_table_cap = { hides: 'front', fallback: ['navy', 'cream'], build: (f, a, b) => {

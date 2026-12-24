@@ -4,7 +4,7 @@
 import type { PaletteName } from '@pixel-hotel/shared';
 import type { BlockyBuilder } from './builder.ts';
 import { blade, button, feather, patch, raised } from './clothKit.ts';
-import { crescent, headBack, headBand, headStops, maskHalf, onHead, pin, rim } from './headWrap.ts';
+import { headBack, headBand, headStops, maskHalf, onHead, pin, rim } from './headWrap.ts';
 import { faceLines } from './proportions.ts';
 import { glintGeo } from './rarityFx.ts';
 import { oval } from './shapes.ts';
@@ -108,7 +108,7 @@ export const FACE_PIECES: Record<string, Piece> = {
     }
     f.box('head', 0.12, 0.04, 0.03, a, 0, L.eyeY + 0.012, z - 0.022, { s: 0, kind: 'metal' });
   },
-  // ultra rare (steel + cyan), TWINKLE + GLOW: a silver mask with glowing rims round real eye holes, a great crescent moon at its temple
+  // ultra rare (steel + cyan), TWINKLE + GLOW: a silver mask with glowing rims round real eye holes, swept points at the temples
   moon_mask: (f, a, b) => {
     const L = faceLines(f.P);
     const [ex, ey] = [L.eyeX, L.eyeY];
@@ -117,12 +117,13 @@ export const FACE_PIECES: Record<string, Piece> = {
       f.add('head', rim(0.086, 0.064, 0.03, 8), b, sx * ex, ey, f.P.headD / 2 + 0.034, { kind: 'glow' });
       headBand(f, 'dusk', half(f, 0.42, sx), () => ey + 0.065, () => ey + 0.03, { g: 0.01, rim: false });
     }
-    // the moon: its hollow side holds the temple
-    const { p } = onHead(f.P, -0.42, ey + 0.17, 0);
-    f.add('head', crescent(0.27, 0.17, 0.05, 2.0, 7), 'silver', p.x + 0.07, p.y + 0.03, p.z, { rz: -1.95, ry: -0.35, kind: 'metal' });
-    f.add('head', button(0.036, 0.03, 6), b, p.x + 0.0, p.y - 0.1, p.z + 0.035, { ry: -0.9, kind: 'glow' });
-    f.add('head', glintGeo(0.055, 71), 'white', p.x - 0.12, p.y + 0.3, p.z, { kind: 'spark' });
+    // two swept silver points at the temples: the mask's own shape (no moon or other symbol, owner 24 Dec)
+    for (const sx of [1, -1] as const) {
+      const { p } = onHead(f.P, sx * 0.62, ey + 0.09, 0.02);
+      f.add('head', blade(0.11, 0.36, 0.022, 1, 0.3), 'silver', p.x, p.y, p.z - 0.02, { rz: -sx * 0.95, ry: -sx * 0.35, kind: 'metal' });
+    }
     f.add('head', glintGeo(0.045, 73), 'white', 0.42, ey + 0.2, 0.2, { kind: 'spark' });
+    f.add('head', glintGeo(0.055, 71), 'white', -0.5, ey + 0.32, 0.05, { kind: 'spark' });
   },
   // bronze (clay + slate): a wide work cloth wound high round the lower head, two slate stripes, a side knot with two long ends
   grit_kerchief: (f, a, b) => {

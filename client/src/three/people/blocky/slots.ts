@@ -275,7 +275,6 @@ HAND.mason_trowel = (f, a, b) => {
   const [cx, cy] = at(0.36);
   const [bx, by] = [cx + ox * 0.1, cy + oy * 0.1];
   f.box('handL', 0.26, 0.3, 0.025, a, bx, by, 0.03, { r: 0.01, s: 0, rz: lean, taperTop: 0.25, kind: 'metal' });
-  f.ball('handL', 0.075, 'slate', bx, by - 0.04, 0.06, 1.3, 0.8, 0.6, 1, { rz: lean });
 };
 
 // ---------- M-E MINE GEAR (19 Dec): the surefoot boots (forge-made, shared/src/mineGear.ts) ----------

@@ -297,7 +297,7 @@ function legwearCharm(id: string): THREE.Group {
 
 /** ICON AUDIT R5 SHAPED PIECES: where the doll's own piece is too flat or too boxy at 32 px (a skull cap = a thin dark lid, a flower
  *  crown = a green disc, the hood a green box, the cloak a slab), the picture is the piece itself made bolder, like the belt: same
- *  colours and the same marks as on the doll (skull badge, the ring of flowers, the hood's dark face opening, gold clasps), built
+ *  colours and the same marks as on the doll (the ring of flowers, the hood's dark face opening, gold clasps), built
  *  facing +z. */
 export const SHAPED_IDS = ['skull_cap', 'flower_crown', 'hood_coif', 'cloak', 'fisher_hat', 'felt_boots', 'ember_shawl'] as const;
 const dome = (r: number): THREE.BufferGeometry => new THREE.SphereGeometry(r, 28, 14, 0, PI * 2, 0, PI / 2);
@@ -306,27 +306,19 @@ function shapedCharm(id: string): THREE.Group {
   const A = clothColor(an!), B = clothColor(bn!);
   const parts: Part[] = [];
   if (id === 'skull_cap') {
-    // a snug night dome on a slate band, a big cream skull badge on the front (the doll's badge, the read at 32 px)
+    // a snug night dome on a slate band, nothing on it (owner 24 Dec: no symbols)
     parts.push(
       { geo: dome(0.62), c: A, p: [0, 0.02, 0], s: [1, 0.78, 0.92] },
       { geo: cy(0.66, 0.68, 0.2, 32), c: B, p: [0, 0.02, 0], s: [1, 1, 0.92] },
-      { geo: sp(0.2), c: C.slate, p: [-0.24, 0.36, 0.26], s: [1.3, 0.7, 0.6] },
-      { geo: sp(0.2), c: C.cream, p: [0, 0.3, 0.52], s: [1.05, 0.95, 0.4] },
-      { geo: rb(0.2, 0.12, 0.1, 0.03), c: C.cream, p: [0, 0.14, 0.55] },
-      ...[-1, 1].map((sx): Part => ({ geo: sp(0.06), c: C.black, p: [sx * 0.08, 0.31, 0.6], s: [1, 1.1, 0.5] })),
-      { geo: rb(0.12, 0.03, 0.05, 0.01), c: C.black, p: [0, 0.14, 0.61] },
     );
   } else if (id === 'fisher_hat') {
-    // a bucket hat: a soft crown on a sky band, a sloping brim all round, the red lure hooked in the band
+    // a bucket hat: a soft crown on a sky band, a sloping brim all round
     const brim = [[0.5, 0.06], [0.62, 0.03], [0.9, -0.14], [0.92, -0.2], [0.86, -0.18], [0.6, -0.02], [0.5, 0.0]].map(([r, y]) => new THREE.Vector2(r, y));
     parts.push(
       { geo: new THREE.LatheGeometry(brim, 36), c: A },
       { geo: cy(0.44, 0.52, 0.46, 32), c: A, p: [0, 0.26, 0] },
       { geo: dome(0.44), c: A, p: [0, 0.49, 0], s: [1, 0.42, 1] },
       { geo: cy(0.535, 0.535, 0.13, 32), c: B, p: [0, 0.1, 0] },
-      { geo: sp(0.07), c: C.red, p: [0.3, 0.12, 0.45], s: [1, 1.4, 0.8] },
-      { geo: ca(0.014, 0.12), c: C.silver, p: [0.3, 0.0, 0.47] },
-      { geo: sp(0.14), c: C.sky, p: [-0.2, 0.5, 0.22], s: [1.3, 0.6, 0.6] },
     );
   } else if (id === 'flower_crown') {
     // a green band ring lying flat with six flowers round it (orchid, butter, rose, white), leaves between them

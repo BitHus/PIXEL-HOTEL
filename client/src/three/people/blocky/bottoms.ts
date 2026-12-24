@@ -181,7 +181,7 @@ export const BOTTOMS: Record<string, Part> = {
     for (const y of [-0.005, -0.045]) f.add('hips', button(0.018), 'gold', 0, y, D + 0.022, { kind: 'sheen' });
   },
   // ultra rare, TWINKLE. Sheet: a night-blue overskirt that opens in front over pale silk, falling in deep scallops edged with gold, violet
-  // toward the hem, little stars on it. Motion: the bell sways. Glints: two on the bell, two loose stars beside it.
+  // toward the hem. Motion: the bell sways. Glints: two on the bell, two loose stars beside it.
   moonweave: (f, L) => {
     const [B, acc] = fixedRamp('moonweave', 'silver');
     const W = f.P.torsoW / 2;
@@ -209,11 +209,6 @@ export const BOTTOMS: Record<string, Part> = {
     f.hemFront = Math.max(f.hemFront ?? 0, D + 0.2);
     shell(f, 'skirt', [{ y: 0.065, rx: W, rz: D, sh: 0.8 }, { y: 0.06, rx: W + 0.03, rz: D + 0.03 }, { y: 0.018, rx: W + 0.042, rz: D + 0.042, sh: 0.9 }], gold, { cols: 12, turn: 0.5 });
     f.add('skirt', raised([[0, -0.07], [0.04, 0], [0, 0.05], [-0.04, 0]], 0.03, 0.014, 0.8), 'cyan', 0, 0.03, D + 0.044, { kind: 'glow' });
-    // stars sewn on the night cloth, front quarters and back
-    for (const [a, k, s] of [[1.0, 0.55, 0.03], [-1.05, 0.42, 0.024], [2.5, 0.5, 0.03], [-2.7, 0.62, 0.024], [PI, 0.36, 0.026]] as const) {
-      const p = ringPoint({ y: y0 - H * k, ...at(k) }, a);
-      f.add('skirt', flatPoly([[0, -s], [s * 0.3, -s * 0.3], [s, 0], [s * 0.3, s * 0.3], [0, s], [-s * 0.3, s * 0.3], [-s, 0], [-s * 0.3, -s * 0.3]]), 'white', p.x * 1.05, p.y, p.z * 1.05, { ry: a, kind: 'glow' });
-    }
     glint(f, 'skirt', 'cyan', 0.06, 0.21, -(W + 0.16), y0 - H * 0.5, D + 0.02);
     glint(f, 'skirt', 'cyan', 0.055, 0.64, W + 0.14, y0 - H * 0.55, -D - 0.06);
     glint(f, 'skirt', 'white', 0.075, 0.38, -(W + 0.36), y0 - H * 0.42, 0.04);
