@@ -6,13 +6,13 @@
 
 /* The tab strip (both pages): a dark rail, the lit tab a parchment plate with its little drawing. */
 #ui .travel-map .tm-tabs, #ui .town-map .tm-tabs {
-  display: flex; gap: 4px; flex: none; padding: 3px; border-radius: 10px; background: #181425;
+  display: flex; gap: 4px; flex: none; padding: 3px; border-radius: 10px; background: var(--ui-cell);
 }
 #ui .travel-map .tm-tab, #ui .town-map .tm-tab {
   flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 8px;
-  font-family: var(--font), sans-serif; font-size: 17px; color: #8b9bb4; background: transparent; border: 0; border-radius: 8px; box-shadow: none;
+  font-family: var(--font), sans-serif; font-size: 17px; color: var(--ui-muted); background: transparent; border: 0; border-radius: 8px; box-shadow: none;
 }
-#ui .travel-map .tm-tab.on, #ui .town-map .tm-tab.on { background: #ead4aa; color: #3e2731; box-shadow: inset 0 -3px 0 #e4a672; }
+#ui .travel-map .tm-tab.on, #ui .town-map .tm-tab.on { background: var(--tab-on); color: #3e2731; box-shadow: inset 0 1px 0 #fff3cf, inset 0 -3px 0 #cf9a55; }
 #ui .travel-map .tm-tab:not(.on):hover, #ui .town-map .tm-tab:not(.on):hover { color: #ead4aa; }
 /* Away from town the Town tab still shows (one Map screen, two pages): a tap explains how to get there. */
 #ui .travel-map .tm-tab.away { opacity: 0.75; }
@@ -24,8 +24,8 @@
 /* The board: a drawn parchment (canvas, 2 css px per art px) under the place pictures; a dark warm edge. */
 #ui .travel-map .tm-board {
   position: relative; flex: none; width: 100%; height: clamp(300px, calc(100dvh - 470px), 460px); box-sizing: border-box; overflow: hidden;
-  border-radius: 8px; border: 2px solid #3e2731; background: #ead4aa;
-  box-shadow: inset 0 0 18px rgba(90, 50, 30, 0.35);
+  border-radius: 8px; border: 2px solid #2a120c; background: #ead4aa;
+  box-shadow: inset 0 0 18px rgba(90, 50, 30, 0.35), 0 0 0 1px #a8733a, 0 0 0 2px #2a120c;
 }
 #ui .travel-map .tm-art { position: absolute; left: 0; top: 0; pointer-events: none; }
 #ui .travel-map .tm-pin {
@@ -52,14 +52,14 @@
   font-family: var(--font), sans-serif; font-size: 13px; line-height: 15px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 #ui .travel-map .tm-label.here { background: #63c74d; color: #181425; }
-#ui .travel-map .tm-label.locked { background: rgba(58, 68, 102, 0.9); color: #ead4aa; }
+#ui .travel-map .tm-label.locked { background: rgba(126, 82, 52, 0.9); color: #ead4aa; }
 #ui .travel-map .tm-label .tm-hint { display: block; font-size: 11px; line-height: 13px; color: #ffe3a3; }
 #ui .travel-map .tm-badge { position: absolute; right: -2px; top: -2px; }
 
 /* The pick card under the board: the picture on parchment, the name and one line, Go there. */
 #ui .travel-map .tm-pick {
   display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 6px 8px; box-sizing: border-box;
-  border-radius: 10px; background: #181425; border: 1px solid var(--ui-line, #3a4466);
+  border-radius: 10px; background: var(--ui-cell); border: 1px solid var(--ui-lit);
 }
 #ui .travel-map .tm-pick-pic {
   flex: none; display: flex; align-items: center; justify-content: center; width: 60px; height: 52px; box-sizing: border-box;
@@ -67,7 +67,7 @@
 }
 #ui .travel-map .tm-pick-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 #ui .travel-map .tm-pick-name { font-family: var(--font), sans-serif; font-size: 16px; line-height: 19px; color: var(--ui-text, #ead4aa); }
-#ui .travel-map .tm-pick-line { font-family: var(--font), sans-serif; font-size: 13px; line-height: 16px; color: #c0cbdc; }
+#ui .travel-map .tm-pick-line { font-family: var(--font), sans-serif; font-size: 13px; line-height: 16px; color: var(--ui-soft); }
 #ui .travel-map .tm-pick-lock { font-family: var(--font), sans-serif; font-size: 13px; line-height: 16px; color: #ffe3a3; }
 #ui .travel-map .tm-pick .renown-bar { margin-top: 3px; background: #3a4466; }
 #ui .travel-map .tm-pick-lock[hidden], #ui .travel-map .tm-pick .renown-bar[hidden] { display: none; }
@@ -83,7 +83,7 @@
   position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px;
   min-height: 48px; padding: 4px 64px 4px 10px; box-sizing: border-box; text-align: left; cursor: pointer;
   font-family: var(--font), sans-serif; color: var(--ui-text, #ead4aa);
-  background: rgba(24, 20, 37, 0.55); border: 1px solid var(--ui-line, #3a4466); border-radius: var(--r-s, 6px);
+  background: rgba(32, 18, 17, 0.55); border: 1px solid var(--ui-lit); border-radius: var(--r-s, 6px);
 }
 #ui .travel-map .tm-row { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; padding-left: 6px; }
 #ui .travel-map .tm-row-pic { flex: none; width: 32px; height: auto; max-height: 30px; object-fit: contain; }
@@ -103,9 +103,9 @@
 #ui .travel-map .tm-sorts { display: flex; gap: 6px; }
 #ui .travel-map .tm-search {
   min-height: 44px; box-sizing: border-box; width: 100%; padding: 0 10px; font-family: var(--font), sans-serif; font-size: 15px;
-  color: var(--ui-text, #ead4aa); background: rgba(24, 20, 37, 0.85); border: 1px solid var(--ui-line, #3a4466); border-radius: var(--r-s, 6px);
+  color: var(--ui-text, #ead4aa); background: rgba(32, 18, 17, 0.85); border: 1px solid var(--ui-lit); border-radius: var(--r-s, 6px);
 }
-#ui .travel-map .tm-empty { margin: 6px 4px; font-size: 14px; line-height: 18px; color: var(--ui-text-dim, #b4bcd0); text-align: center; }
+#ui .travel-map .tm-empty { margin: 6px 4px; font-size: 14px; line-height: 18px; color: var(--ui-soft); text-align: center; }
 
 /* Short landscape (780x360): a shorter board; the body scrolls for the rest. */
 @media (max-height: 499px) {

@@ -14,7 +14,7 @@
   display: none;
   will-change: transform, opacity;
   transition: opacity 0.4s linear;
-  filter: drop-shadow(0 1px 0 rgba(24, 20, 37, 0.55));
+  filter: drop-shadow(0 1px 0 rgba(32, 18, 17, 0.55));
 }
 .wm-in {
   display: block;

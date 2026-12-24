@@ -4,16 +4,16 @@
 #ui .carnival-panel .carn-line { margin: 0; color: var(--ui-text, #ead4aa); font-size: var(--fs-sm, 13px); line-height: 1.4; }
 #ui .carnival-panel .carn-win { color: var(--ui-accent, #feae34); }
 #ui .carnival-panel .carn-have { padding: 6px 8px; border-radius: 6px; background: var(--ui-cell, #181425); border: 1px solid var(--ui-lit, #3a4466); }
-#ui .carnival-panel .carn-note { margin: 0; color: var(--ui-muted, #8b9bb4); font-size: var(--fs-xs, 11px); line-height: 1.4; }
+#ui .carnival-panel .carn-note { margin: 0; color: var(--ui-muted); font-size: var(--fs-xs, 11px); line-height: 1.4; }
 #ui .carnival-panel .carn-sub {
   margin: 4px 0 0; font-family: var(--font), sans-serif; font-size: var(--fs-sm, 13px); font-weight: normal;
-  color: var(--ui-muted, #8b9bb4); border-bottom: 1px solid var(--ui-lit, #3a4466); padding-bottom: 2px;
+  color: var(--ui-muted); border-bottom: 1px solid var(--ui-lit, #3a4466); padding-bottom: 2px;
 }
 #ui .carnival-panel .carn-odds { display: flex; flex-direction: column; gap: 6px; }
 #ui .carnival-panel .carn-odds-row { padding: 6px 8px; border-radius: 6px; background: var(--ui-cell, #181425); border: 1px solid var(--ui-lit, #3a4466); }
 #ui .carnival-panel .carn-odds-head { display: flex; justify-content: space-between; gap: 8px; font-size: var(--fs-md, 15px); }
 #ui .carnival-panel .carn-odds-chance { color: var(--ui-text, #ead4aa); }
-#ui .carnival-panel .carn-odds-kinds { margin-top: 2px; color: var(--ui-muted, #8b9bb4); font-size: var(--fs-xs, 11px); line-height: 1.4; overflow-wrap: anywhere; }
+#ui .carnival-panel .carn-odds-kinds { margin-top: 2px; color: var(--ui-muted); font-size: var(--fs-xs, 11px); line-height: 1.4; overflow-wrap: anywhere; }
 #ui .carnival-panel .carn-result { min-height: 20px; color: var(--ui-text, #ead4aa); font-size: var(--fs-sm, 13px); line-height: 1.4; }
 #ui .carnival-panel .panel-strip .btn { min-height: 44px; min-width: 44px; font-family: var(--font), sans-serif; }
 #ui .carnival-panel .panel-strip .btn:disabled { opacity: 0.5; }

@@ -2,6 +2,8 @@
 
 > UIR-11 (18 Nov): frame style section 3 is superseded. Panels are dark night panels (.ui-panel, via panelShell), the HUD is frameless outline text (.ui-hud), tabs are lantern tabs (stepped rounded top, candle cap on the open one), rows are flat 44 px lines with a divider, buttons are soft pills, parchment only for Book pages, the confirm slip and chat bubbles. The old .frame (oak + iron plates) no longer exists. See docs/NOTES.md UIR Lantern Dark.
 
+> WOOD AND BRASS (24 Dec 2026, owner likes the wood backgrounds and the buttons of the design sheet): Lantern Dark is now oak, brass and leather instead of night blue. Tokens in ui/skin.css (--btn-gold, --btn-oak, --btn-red, --btn-off, --btn-down-sh, --tab-on, --bar-well, --paper), the one frame and the plank header in ui/panelFamily.css, paper cards and bars at the end of ui/lantern.css. Art: art-src/ui-painted (node art-src/ui-painted/build.mjs) to client/src/assets/ui/painted. Gold = the one thing to do; oak = the rest; ash = not now; red = giving something up. The picked common thing lies on paper, a rare one keeps the dark plate (its shining name needs it). Pixel item icons, baked 3D menu charms and the gem counter stay.
+
 Read this before any step that adds or changes UI, menus, buttons, panels or the HUD.
 It describes the look and feel we want. It is a description, not a template: never copy
 another game's art, icons, frames, fonts or layout pixel for pixel. Our UI is original and

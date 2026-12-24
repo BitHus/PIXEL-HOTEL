@@ -4,27 +4,39 @@
    left edge with a strip of world on the right; the X sits INSIDE the card's top-right corner. The tan leftovers (Settings rows, the
    emote wheel and phrases, the photo controls) become plum cards and ink pills. Look only: no markup change, no rule. */
 
-/* ---------- 1. The frame: the Menu's card ---------- */
-#ui :is(.panel-frame, .confirm-panel).ui-panel.ui-panel {
-  border: 0;
-  border-image: none;
+/* ---------- 1. The frame (24 Dec, owner: the wood backgrounds): oak rim, brass corners, leather inside, for every side panel, confirm card
+   and the Menu. One 9-slice (assets/ui/painted/frame_wood.webp, art-src/ui-painted): the 12 px rim lies 5 px outside and 7 px inside the
+   box, so the content keeps the room it had (7 px border + 3 px padding = the old 10). ---------- */
+#ui :is(.panel-frame, .confirm-panel, .gm3d, .em3d).ui-panel.ui-panel {
+  border: 7px solid transparent;
+  border-image: url('../assets/ui/painted/frame_wood.webp') 84 / 28px / 5px stretch;
   border-radius: var(--r-m);
-  background: var(--ui-bg);
+  background: url('../assets/ui/painted/leather.webp') 0 0 / 128px var(--ui-bg-solid);
   background-clip: border-box;
-  box-shadow: inset 0 1px 0 var(--ui-lit), 0 0 0 1px var(--ui-line), 0 3px 0 rgba(24, 20, 37, 0.55), 0 10px 24px rgba(24, 20, 37, 0.35);
+  box-shadow: 0 8px 22px rgba(20, 8, 6, 0.5);
   image-rendering: auto;
-  padding: 8px 10px 10px;
+  padding: 1px 3px 3px;
 }
+/* The header: a plank from rim to rim with a brass line under it. */
+#ui :is(.panel-frame > .panel-title.plate, .confirm-panel > .panel-title.plate, .gm3d > .gm3d-head, .em3d > .em3d-head) {
+  background: url('../assets/ui/painted/planks.webp') 0 0 / 240px 120px;
+  box-shadow: inset 0 -5px 6px -3px rgba(20, 8, 6, 0.55), 0 1px 0 #2a120c, 0 2px 0 #b97d34, 0 3px 0 #2a120c;
+  color: #ffd98a;
+  text-shadow: 0 2px 0 #2a120c;
+  border-radius: 0;
+}
+#ui .gm3d > .gm3d-head { background-size: 312px 156px; }
+#ui .gm3d > .gm3d-head .gm3d-title { color: inherit; }
+#ui .em3d > .em3d-head { margin: -1px -3px 9px; padding-left: 10px; }
+#ui .em3d > .em3d-head .em3d-mid { font-size: 20px; color: inherit; text-shadow: inherit; }
 /* T13B-12 (tester 13 Dec B): a confirm sits ON other cards (the catalog); at 92% night their text showed through its see-through Cancel
    row, so a confirm card is solid night. */
-#ui .confirm-panel.ui-panel.ui-panel {
-  background: var(--ui-bg-solid);
-}
+/* (Leather is solid too, so the rule above holds.) */
 
 /* The X: the same round disc, inside the corner (it hung on the iron corner plate). */
 #ui :is(.panel-frame, .confirm-panel).ui-panel .panel-close {
-  top: 2px;
-  right: 2px;
+  top: -3px;
+  right: -3px;
 }
 
 /* The title row leaves room for the X and reads as the Menu's header: candle title, one hairline under it. */
@@ -33,11 +45,21 @@
   display: flex;
   align-items: center;
   box-sizing: border-box;
-  margin: 0 0 6px;
-  padding: 2px 48px 4px 2px;
+  margin: -1px -3px 9px;
+  padding: 2px 48px 4px 8px;
   font-size: 20px;
   letter-spacing: 0.5px;
-  box-shadow: 0 1px 0 rgba(254, 174, 52, 0.55);
+}
+#ui .confirm-panel.ui-panel > .panel-title.plate {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  align-self: stretch;
+  width: auto;
+  min-height: 38px;
+  margin: -1px -3px 10px;
+  padding: 2px 48px 4px 10px;
+  text-align: left;
 }
 
 /* ---------- 2. Phone: the panel is centred, at most the Menu's width ---------- */
@@ -62,7 +84,7 @@
   white-space: nowrap;
   filter: none;
   border-radius: var(--r-full);
-  background: var(--ui-well, rgba(24, 20, 37, 0.55));
+  background: var(--ui-well, rgba(32, 18, 17, 0.55));
   box-shadow: inset 0 0 0 1px var(--ui-lit);
   color: var(--ui-muted);
   font-family: var(--font), sans-serif;
@@ -118,7 +140,7 @@
   border: 0;
   border-image: none;
   border-radius: var(--r-full);
-  background: var(--ui-well, rgba(24, 20, 37, 0.55));
+  background: var(--ui-well, rgba(32, 18, 17, 0.55));
   box-shadow: var(--ui-surface);
   color: var(--ui-cream);
   text-shadow: none;
@@ -145,7 +167,7 @@
   border: 0;
   border-image: none;
   border-radius: var(--r-full);
-  background: var(--ui-well, rgba(24, 20, 37, 0.55));
+  background: var(--ui-well, rgba(32, 18, 17, 0.55));
   box-shadow: var(--ui-surface);
   color: var(--ui-cream);
   text-shadow: none;
@@ -172,8 +194,8 @@
 #ui .photo-ui :is(.photo-chip, .photo-side, .photo-shutter, .photo-x).btn {
   border: 0;
   border-image: none;
-  background: rgba(24, 20, 37, 0.78);
-  box-shadow: inset 0 1px 0 var(--ui-lit), 0 0 0 1px var(--ui-line), 0 2px 0 rgba(24, 20, 37, 0.55);
+  background: rgba(32, 18, 17, 0.78);
+  box-shadow: inset 0 1px 0 var(--ui-lit), 0 0 0 1px var(--ui-line), 0 2px 0 rgba(32, 18, 17, 0.55);
   color: var(--ui-cream);
   text-shadow: none;
 }
@@ -181,13 +203,13 @@
   border-radius: var(--r-full);
 }
 #ui .photo-ui .photo-chip.btn.on {
-  background: var(--ui-accent);
-  box-shadow: inset 0 1px 0 #fee761, 0 0 0 1px var(--ui-line), 0 2px 0 rgba(24, 20, 37, 0.55);
+  background: var(--btn-gold);
+  box-shadow: var(--btn-gold-sh);
   color: var(--ui-ink);
 }
 #ui .photo-ui .photo-shutter.btn {
   border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--ui-cream), 0 2px 0 rgba(24, 20, 37, 0.55);
+  box-shadow: 0 0 0 2px var(--ui-cream), 0 2px 0 rgba(32, 18, 17, 0.55);
 }
 #ui .photo-ui .photo-x.btn {
   font-size: 0;

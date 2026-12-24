@@ -175,7 +175,7 @@
   border: 0;
   font-family: var(--font), sans-serif;
   font-size: var(--fs-sm, 13px);
-  color: var(--ui-muted, #8b9bb4);
+  color: var(--ui-muted);
   text-align: center;
   text-decoration: underline;
   text-underline-offset: 3px;

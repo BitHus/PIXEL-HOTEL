@@ -4,7 +4,7 @@
   height: 18px;
   border-radius: 9px;
   overflow: hidden;
-  background: rgba(24, 20, 37, 0.75);
+  background: rgba(32, 18, 17, 0.75);
   box-shadow: 0 0 0 1px var(--ui-line, #3a4466);
 }
 

@@ -1,23 +1,31 @@
 /* OWN WORLDS (game/worldsPanel3d.ts): Lantern Dark, every target at least 44 px. */
 #ui .own-worlds .panel-body { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
-#ui .ow-art { flex: none; display: block; box-sizing: content-box; border: 2px solid #3e2731; border-radius: 6px; }
+#ui .ow-art { flex: none; display: block; box-sizing: content-box; border: 2px solid #2a120c; border-radius: 7px; box-shadow: 0 0 0 1px #b97d34, 0 0 0 2px #2a120c; margin: 2px; }
 #ui .ow-row, #ui .ow-card {
-  display: flex; align-items: center; gap: 10px; flex: none; box-sizing: border-box; width: 100%; padding: 6px 8px; text-align: left;
-  font-family: var(--font), sans-serif; color: var(--ui-text, #ead4aa); background: #181425; border: 1px solid var(--ui-line, #3a4466); border-radius: 10px;
+  display: flex; align-items: center; gap: 10px; flex: none; box-sizing: border-box; width: 100%; padding: 8px; text-align: left;
+  font-family: var(--font), sans-serif; color: var(--ui-text, #ead4aa); background: var(--ui-card); border: 0; border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 220, 160, 0.22), inset 0 0 0 1px #8a5a38, 0 0 0 1px #2a120c, 0 3px 0 #2a120c;
 }
-#ui .ow-row.here { border-color: #63c74d; }
+#ui .ow-row.here { box-shadow: inset 0 0 0 2px #63c74d, 0 0 0 1px #2a120c, 0 3px 0 #2a120c; }
 #ui .ow-card { cursor: pointer; min-height: 76px; }
-#ui .ow-card:hover, #ui .ow-card:focus-visible { border-color: var(--ui-accent, #feae34); }
-#ui .ow-card:active { transform: translateY(1px); }
+#ui .ow-card:hover, #ui .ow-card:focus-visible { outline: none; background: var(--ui-card-hi); box-shadow: inset 0 0 0 2px var(--ui-accent), 0 0 0 1px #2a120c, 0 3px 0 #2a120c; }
+#ui .ow-card:active { transform: translateY(2px); box-shadow: var(--btn-down-sh); }
 #ui .ow-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 #ui .ow-name { font-size: 16px; line-height: 19px; overflow-wrap: anywhere; }
-#ui .ow-line { margin: 0; font-family: var(--font), sans-serif; font-size: 13px; line-height: 16px; color: #c0cbdc; }
+#ui .ow-line { margin: 0; font-family: var(--font), sans-serif; font-size: 13px; line-height: 16px; color: var(--ui-soft); }
 #ui .ow-line.wrong { color: var(--ui-accent, #feae34); }
 #ui .ow-acts { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
 #ui .ow-acts .btn { min-height: 44px; min-width: 56px; padding: 0 10px; font-family: var(--font), sans-serif; font-size: 14px; }
 #ui .ow-acts .here-tag { margin: 0; text-align: center; }
 #ui .ow-look, #ui .ow-back { flex: none; min-height: 48px; font-family: var(--font), sans-serif; font-size: 16px; }
-#ui .ow-lock, #ui .ow-say { margin: 2px 4px; font-family: var(--font), sans-serif; font-size: 14px; line-height: 18px; color: #c0cbdc; }
+/* Looking for another world: an open place in the list, not a second gold button beside Go. */
+#ui .own-worlds .btn.ow-look {
+  min-height: 64px; border-radius: 10px; color: var(--ui-text); background: rgba(32, 18, 17, 0.35);
+  box-shadow: none; outline: 2px dashed #a8733a; outline-offset: -4px;
+}
+#ui .own-worlds .btn.ow-look::before { content: '+'; margin-right: 10px; font-size: 24px; line-height: 1; color: var(--ui-accent); }
+#ui .own-worlds .btn.ow-look:is(:hover, :focus-visible) { background: rgba(126, 82, 52, 0.45); outline-color: var(--ui-accent); }
+#ui .ow-lock, #ui .ow-say { margin: 2px 4px; font-family: var(--font), sans-serif; font-size: 14px; line-height: 18px; color: var(--ui-soft); }
 #ui .ow-returns { display: flex; flex-direction: column; gap: 6px; padding: 0 4px; }
 #ui .ow-return-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 #ui .ow-return { display: flex; align-items: center; gap: 4px; font-family: var(--font), sans-serif; font-size: 14px; color: var(--ui-text, #ead4aa); }
@@ -25,7 +33,7 @@
 #ui .ow-name-box { display: flex; flex-direction: column; gap: 4px; padding: 0 4px; }
 #ui .ow-input {
   min-height: 44px; box-sizing: border-box; width: 100%; padding: 0 10px; font-family: var(--font), sans-serif; font-size: 16px;
-  color: var(--ui-text, #ead4aa); background: #181425; border: 1px solid var(--ui-line, #3a4466); border-radius: 6px;
+  color: var(--ui-text, #ead4aa); background: var(--ui-cell); border: 1px solid var(--ui-lit); border-radius: 6px;
 }
 #ui .ow-input:focus { outline: none; border-color: var(--ui-accent, #feae34); }
 /* The Your land card on the map: Go there and Your worlds under each other. */

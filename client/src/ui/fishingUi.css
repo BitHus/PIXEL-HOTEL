@@ -47,7 +47,7 @@
   height: 44px;
   border-radius: 0;
   border: 2px solid var(--rank, var(--night));
-  box-shadow: inset 0 2px 0 rgba(24, 20, 37, 0.55), 0 2px 0 var(--night);
+  box-shadow: inset 0 2px 0 rgba(32, 18, 17, 0.55), 0 2px 0 var(--night);
   /* Depth bands (hard steps), then the tension tint of A17 on top. */
   background-color: var(--fx-w0);
   background-image:
@@ -80,7 +80,7 @@
   background: rgba(99, 199, 77, 0.35);
   border: 2px solid #63c74d;
   /* Notched corners and a light top edge: reads as a net frame, not a plain rectangle. */
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), inset 0 -2px 0 rgba(24, 20, 37, 0.35), 0 0 0 1px var(--night);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), inset 0 -2px 0 rgba(32, 18, 17, 0.35), 0 0 0 1px var(--night);
   clip-path: polygon(0 4px, 4px 4px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px));
 }
 .fish-track.catching .fish-box {
@@ -96,7 +96,7 @@
   width: auto;
   height: auto;
   --fx-scale: 2;
-  filter: drop-shadow(0 2px 0 rgba(24, 20, 37, 0.4));
+  filter: drop-shadow(0 2px 0 rgba(32, 18, 17, 0.4));
 }
 .fish-fish .fx-fish {
   display: block;
@@ -121,7 +121,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: repeating-linear-gradient(to right, transparent 0 11px, rgba(24, 20, 37, 0.55) 11px 12px);
+  background: repeating-linear-gradient(to right, transparent 0 11px, rgba(32, 18, 17, 0.55) 11px 12px);
 }
 
 /* The Hold button: heavier, and a pressed look. */
@@ -131,7 +131,7 @@
 }
 .fish-tap.held {
   transform: translateY(2px);
-  box-shadow: inset 0 2px 0 rgba(24, 20, 37, 0.45);
+  box-shadow: inset 0 2px 0 rgba(32, 18, 17, 0.45);
 }
 
 /* ---------- The scene strip (render/fishScene.ts): water, ripples, bobber ---------- */

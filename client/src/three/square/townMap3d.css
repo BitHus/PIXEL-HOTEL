@@ -58,7 +58,7 @@
 }
 #ui .town-map .tw-dot {
   width: calc(16px * var(--tw-pin, 1)); height: calc(16px * var(--tw-pin, 1)); box-sizing: border-box; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
-  background: #feae34; border: 2px solid #181425; box-shadow: 0 2px 0 rgba(24, 20, 37, 0.5);
+  background: #feae34; border: 2px solid #181425; box-shadow: 0 2px 0 rgba(32, 18, 17, 0.5);
 }
 #ui .town-map .tw-pin.kind-tavern .tw-dot, #ui .town-map .tw-pin.kind-hotel .tw-dot { width: calc(20px * var(--tw-pin, 1)); height: calc(20px * var(--tw-pin, 1)); background: #e43b44; }
 #ui .town-map .tw-pin.kind-fountain .tw-dot { background: #2ce8f5; }
@@ -71,7 +71,7 @@
 #ui .town-map .tw-pin .tw-dot.tw-emblem {
   width: calc(24px * var(--tw-pin, 1)); height: calc(24px * var(--tw-pin, 1)); border-radius: 50%; transform: none;
   background-repeat: no-repeat; background-position: center; background-size: 82% 82%;
-  box-shadow: 0 0 0 1.5px #181425, 0 2px 0 1.5px rgba(24, 20, 37, 0.5);
+  box-shadow: 0 0 0 1.5px #181425, 0 2px 0 1.5px rgba(32, 18, 17, 0.5);
 }
 #ui .town-map .tw-pin:not(:disabled):active .tw-dot.tw-emblem { transform: scale(0.9); }
 #ui .town-map .tw-pin:focus-visible, #ui .town-map .tw-exit:focus-visible { outline: 2px solid var(--ui-accent, #feae34); outline-offset: 2px; border-radius: 6px; }
@@ -81,7 +81,7 @@
    font itself changes (crisp), the shared label rule gets the same line heights. */
 #ui .town-map .tw-labels { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 #ui .town-map .tw-label {
-  position: absolute; box-sizing: border-box; height: var(--tw-lh, 14px); padding: 0 4px; border-radius: 4px; background: rgba(24, 20, 37, 0.82); color: #ead4aa;
+  position: absolute; box-sizing: border-box; height: var(--tw-lh, 14px); padding: 0 4px; border-radius: 4px; background: rgba(32, 18, 17, 0.82); color: #ead4aa;
   font-family: var(--font), sans-serif; font-size: var(--tw-font, 12px); line-height: var(--tw-lh, 14px); white-space: nowrap; pointer-events: none;
 }
 #ui .town-map .tw-label.big { height: var(--tw-bigh, 16px); font-size: var(--tw-bigfont, 13px); line-height: var(--tw-bigh, 16px); }
@@ -107,7 +107,7 @@
 #ui .town-map .tw-house:focus-visible { outline: 2px solid var(--ui-accent, #feae34); outline-offset: -8px; border-radius: 6px; }
 #ui .town-map .tw-tip {
   position: absolute; z-index: 4; box-sizing: border-box; padding: 3px 8px; border-radius: 6px; pointer-events: none; white-space: nowrap;
-  background: #181425; color: #ead4aa; border: 1px solid #feae34; box-shadow: 0 2px 0 rgba(24, 20, 37, 0.5);
+  background: var(--ui-cell); color: #ead4aa; border: 1px solid #feae34; box-shadow: 0 2px 0 rgba(32, 18, 17, 0.5);
   font-family: var(--font), sans-serif; font-size: var(--fs-xs); line-height: 16px;
 }
 #ui .town-map .tw-tip[hidden] { display: none; }
@@ -136,16 +136,16 @@
 }
 #ui .town-map .tw-arrow {
   display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: calc(24px * var(--tw-pin, 1)); height: calc(24px * var(--tw-pin, 1)); border-radius: 50%;
-  background: #181425; color: #feae34; font-size: calc(16px * var(--tw-pin, 1)); line-height: 1; border: 2px solid #feae34;
+  background: var(--ui-cell); color: #feae34; font-size: calc(16px * var(--tw-pin, 1)); line-height: 1; border: 2px solid #feae34;
 }
 #ui .town-map .tw-exit.later { cursor: default; opacity: 0.75; }
-#ui .town-map .tw-exit.later .tw-arrow { color: #8b9bb4; border-color: #8b9bb4; border-style: dashed; }
+#ui .town-map .tw-exit.later .tw-arrow { color: var(--ui-muted); border-color: #8b9bb4; border-style: dashed; }
 /* L2c: the road to the carnival while it is on: the same arrow in the fair's warm pink (palette), so it reads as a place, not a plain way out. */
 #ui .town-map .tw-exit.fair .tw-arrow { color: #f6757a; border-color: #f6757a; }
 #ui .town-map .tw-label.exit.fair { color: #f6757a; }
 
 /* TM5: the legend under the board: folded on phones (a 44 px bar), open on wide screens; two columns of small samples. */
-#ui .town-map .tw-legend { flex: none; border: 1px solid rgba(234, 212, 170, 0.25); border-radius: var(--r-s, 6px); background: rgba(24, 20, 37, 0.35); }
+#ui .town-map .tw-legend { flex: none; border: 1px solid rgba(234, 212, 170, 0.25); border-radius: var(--r-s, 6px); background: rgba(32, 18, 17, 0.35); }
 #ui .town-map .tw-legend-head {
   display: flex; align-items: center; min-height: 44px; padding: 0 12px; cursor: pointer; list-style: none;
   font-family: var(--font), sans-serif; font-size: 13px; color: var(--ui-text, #ead4aa); -webkit-tap-highlight-color: transparent;
@@ -161,9 +161,9 @@
 #ui .town-map .tw-legend-sample .tw-pin .tw-dot { width: 14px; height: 14px; }
 #ui .town-map .tw-legend-sample .tw-arrow { width: 20px; height: 20px; font-size: 13px; }
 #ui .town-map .tw-legend-svg { display: inline-flex; }
-#ui .town-map .tw-legend-word { font-family: var(--font), sans-serif; font-size: var(--fs-xs); line-height: 16px; color: var(--ui-text-dim, #b4bcd0); }
+#ui .town-map .tw-legend-word { font-family: var(--font), sans-serif; font-size: var(--fs-xs); line-height: 16px; color: var(--ui-soft); }
 
-#ui .town-map .tw-note { margin: 0 4px; font-size: 13px; line-height: 17px; color: var(--ui-text-dim, #b4bcd0); text-align: center; }
+#ui .town-map .tw-note { margin: 0 4px; font-size: 13px; line-height: 17px; color: var(--ui-soft); text-align: center; }
 #ui .town-map .tw-travel { min-height: 44px; font-family: var(--font), sans-serif; }
 
 @media (max-height: 499px) {
@@ -214,17 +214,17 @@
 #ui .town-map .tw-list-on .tw-zin, #ui .town-map .tw-list-on .tw-zout, #ui .town-map .tw-list-on .tw-zme { display: none; }
 #ui .town-map .tw-row {
   flex: none; display: flex; align-items: center; gap: 8px; min-height: 48px; width: 100%; box-sizing: border-box; padding: 4px 8px 4px 6px; text-align: left; cursor: pointer;
-  font-family: var(--font), sans-serif; color: var(--ui-text, #ead4aa); background: rgba(24, 20, 37, 0.55);
+  font-family: var(--font), sans-serif; color: var(--ui-text, #ead4aa); background: rgba(32, 18, 17, 0.55);
   border: 1px solid var(--ui-line, #3a4466); border-radius: var(--r-s, 6px); -webkit-tap-highlight-color: transparent;
 }
 @media (hover: hover) { #ui .town-map .tw-row:hover { border-color: var(--ui-accent, #feae34); } }
-#ui .town-map .tw-row:active { background: rgba(24, 20, 37, 0.85); }
+#ui .town-map .tw-row:active { background: rgba(32, 18, 17, 0.85); }
 #ui .town-map .tw-row:focus-visible { outline: 2px solid var(--ui-accent, #feae34); outline-offset: -2px; }
 #ui .town-map .tw-row .tw-row-mark { position: static; transform: none; flex: none; width: 32px; min-width: 32px; min-height: 32px; cursor: inherit; }
 #ui .town-map .tw-row-text { display: flex; flex-direction: column; min-width: 0; }
 #ui .town-map .tw-row-name { font-size: 15px; line-height: 18px; }
 #ui .town-map .tw-row-sub, #ui .town-map .tw-row-way { font-size: var(--fs-xs); line-height: 16px; overflow-wrap: anywhere; }
-#ui .town-map .tw-row-sub { color: var(--ui-text-dim, #b4bcd0); }
+#ui .town-map .tw-row-sub { color: var(--ui-soft); }
 #ui .town-map .tw-row-way { color: #feae34; }
 @media (min-width: 681px) {
   #ui .town-map .tw-list { grid-column: 1 / -1; grid-row: 2; align-self: stretch; min-height: 0; }

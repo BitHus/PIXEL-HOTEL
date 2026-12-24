@@ -24,7 +24,7 @@
   border-radius: 4px;
   color: var(--ui-text, #ead4aa);
 }
-#ui .book-panel .book-chase-part:nth-child(odd) { background: rgba(58, 68, 102, 0.35); }
+#ui .book-panel .book-chase-part:nth-child(odd) { background: rgba(126, 82, 52, 0.35); }
 #ui .book-panel .book-chase-part::before {
   content: '';
   flex: none;
@@ -36,7 +36,7 @@
 }
 #ui .book-panel .book-chase-name { flex: 1; min-width: 0; overflow-wrap: break-word; }
 #ui .book-panel .book-chase-count { flex: none; min-width: 52px; text-align: right; white-space: nowrap; color: #ffffff; font-variant-numeric: tabular-nums; }
-#ui .book-panel .book-chase-part.done { color: var(--ui-muted, #8b9bb4); }
+#ui .book-panel .book-chase-part.done { color: var(--ui-muted); }
 #ui .book-panel .book-chase-part.done::before {
   content: '\2713';
   display: grid;

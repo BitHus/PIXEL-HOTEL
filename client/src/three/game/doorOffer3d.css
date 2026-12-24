@@ -14,8 +14,8 @@
   font-family: var(--font);
   font-size: 15px;
   color: var(--ui-text);
-  background: rgba(24, 20, 37, 0.86);
-  box-shadow: inset 0 1px 0 var(--ui-lit), 0 0 0 2px var(--ui-accent), 0 2px 0 1px rgba(24, 20, 37, 0.35);
+  background: rgba(32, 18, 17, 0.86);
+  box-shadow: inset 0 1px 0 var(--ui-lit), 0 0 0 2px var(--ui-accent), 0 2px 0 1px rgba(32, 18, 17, 0.35);
 }
 #ui .door-offer3d[hidden] {
   display: none;

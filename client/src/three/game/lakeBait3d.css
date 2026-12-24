@@ -61,7 +61,7 @@
   cursor: pointer;
   font: 13px/1.2 var(--font);
 }
-#ui .bait-target small, #ui .bait-goal-note { display: block; color: #c0cbdc; font: 11px/1.4 var(--font); }
+#ui .bait-target small, #ui .bait-goal-note { display: block; color: var(--ui-soft); font: 11px/1.4 var(--font); }
 #ui .bait-target.bait-weekly { background: #19364a; }
 #ui .bait-weekly small:first-child { color: #8fe6d4; }
 #ui .bait-target[aria-pressed=true] { box-shadow: inset 3px 0 #feae34; }

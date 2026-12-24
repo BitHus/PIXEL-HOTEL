@@ -6,16 +6,16 @@
 #ui .finds-title > span:last-child { color: var(--ui-text, #ead4aa); font-size: 13px; }
 #ui .finds-source { display: grid; gap: 4px; min-width: 0; }
 #ui .finds-name { font-size: 14px; line-height: 1.2; }
-#ui .finds-where { color: var(--ui-muted, #8b9bb4); font-size: 13px; line-height: 1.3; overflow-wrap: break-word; }
+#ui .finds-where { color: var(--ui-muted); font-size: 13px; line-height: 1.3; overflow-wrap: break-word; }
 #ui .finds-tiers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 #ui .finds-pieces { display: grid; gap: 4px; min-width: 0; }
 #ui .finds-tier,
-#ui .finds-piece { box-sizing: border-box; min-width: 0; min-height: 44px; border-radius: var(--r-s, 8px); background: rgba(24, 20, 37, 0.6); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#ui .finds-piece { box-sizing: border-box; min-width: 0; min-height: 44px; border-radius: var(--r-s, 8px); background: rgba(32, 18, 17, 0.6); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 #ui .finds-tier { display: grid; justify-items: center; gap: 2px; padding: 6px 2px; font-size: 13px; line-height: 1.2; }
 #ui .finds-piece { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 10px; padding: 4px 8px 4px 6px; }
 #ui .finds-tier:not(.unseen),
 #ui .finds-piece:not(.unseen) { background: var(--ui-cell, #181425); box-shadow: inset 0 0 0 1px var(--ui-lit, #3a4466); }
-#ui .finds-tier.unseen { color: var(--ui-muted, #8b9bb4); }
+#ui .finds-tier.unseen { color: var(--ui-muted); }
 #ui .finds-set .picked { box-shadow: 0 0 0 2px var(--ui-accent, #feae34); }
 #ui .finds-set [role='button']:focus-visible { outline: 2px solid var(--ui-accent, #feae34); outline-offset: 1px; }
 #ui .finds-set .book-icon { width: 40px; height: 40px; }

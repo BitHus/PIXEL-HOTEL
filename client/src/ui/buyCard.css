@@ -16,8 +16,8 @@
 .buy-rank,
 .buy-where,
 .buy-have { font-family: var(--font), sans-serif; font-size: var(--fs-sm, 13px); line-height: 1.35; overflow-wrap: anywhere; }
-.buy-rank { color: var(--ui-muted, #8b9bb4); }
-.buy-where { color: var(--ui-muted, #c0cbdc); }
+.buy-rank { color: var(--ui-muted); }
+.buy-where { color: var(--ui-muted); }
 .buy-have { color: var(--ui-text, #ead4aa); }
 /* The price band: always the last line of the card, the price at the left, what you have beside it. */
 .buy-band {

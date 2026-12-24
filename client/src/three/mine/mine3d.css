@@ -54,8 +54,8 @@ body.in-mine3d .guide-pointer {
   padding: 0 14px;
   border: 0;
   border-radius: var(--r-full, 999px);
-  background: var(--ui-bg, rgba(24, 20, 37, 0.82));
-  box-shadow: inset 0 1px 0 var(--ui-lit), 0 0 0 1px var(--ui-line, #3a4466), 0 3px 0 rgba(24, 20, 37, 0.55);
+  background: var(--ui-bg, rgba(32, 18, 17, 0.82));
+  box-shadow: inset 0 1px 0 var(--ui-lit), 0 0 0 1px var(--ui-line, #3a4466), 0 3px 0 rgba(32, 18, 17, 0.55);
   color: var(--ui-text, #fff);
   font: 15px / 1.1 var(--font), sans-serif;
   white-space: nowrap;
@@ -113,7 +113,7 @@ body.in-mine3d .guide-pointer {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  color: #c0cbdc;
+  color: var(--ui-soft);
 }
 
 .mine3d-counts:empty {
@@ -155,7 +155,7 @@ body.in-mine3d #ui .run-bar .run-drawer {
   height: 16px;
   margin-left: 6px;
   border-radius: 8px;
-  background: rgba(24, 20, 37, 0.75);
+  background: rgba(32, 18, 17, 0.75);
   box-shadow: 0 0 0 1px var(--ui-line, #3a4466);
   overflow: hidden;
   text-shadow: 1px 1px 0 #181425, -1px 1px 0 #181425, 1px -1px 0 #181425, -1px -1px 0 #181425;
@@ -228,7 +228,7 @@ body.in-mine3d #ui .run-bar .run-drawer {
   padding: 8px 10px;
   border: 2px solid #5a6988;
   border-radius: 8px;
-  background: rgba(38, 43, 68, 0.55);
+  background: rgba(67, 42, 40, 0.55);
   font-weight: 700;
 }
 
@@ -295,7 +295,7 @@ body.in-mine3d #ui .run-bar .run-drawer {
   padding: 0 10px;
   border: 2px dashed #5a6988;
   border-radius: 8px;
-  color: #8b9bb4;
+  color: var(--ui-muted);
   font-size: var(--fs-xs);
 }
 
@@ -312,7 +312,7 @@ body.in-mine3d #ui .run-bar .run-drawer {
 }
 
 .mine-lift-waits {
-  color: #c0cbdc;
+  color: var(--ui-soft);
   font-size: var(--fs-xs);
   line-height: 1.35;
 }
@@ -335,7 +335,7 @@ body.in-mine3d #ui .run-bar .run-drawer {
   gap: 5px;
   padding: 1px 7px;
   border-radius: 999px;
-  background: #181425;
+  background: var(--ui-cell);
   box-shadow: inset 0 0 0 1px var(--seam, #feae34);
   color: var(--seam, #feae34);
   font-size: var(--fs-2xs);
@@ -424,7 +424,7 @@ body.in-mine3d #ui .run-bar .run-drawer {
   height: 18px;
   border-radius: 4px;
   box-shadow: inset 0 0 0 1px var(--ui-line, #3a4466);
-  background: rgba(24, 20, 37, 0.8);
+  background: rgba(32, 18, 17, 0.8);
 }
 
 .mine3d-sample.filled {
@@ -446,7 +446,7 @@ body.in-mine3d #ui .run-bar .run-drawer {
   border: 1px solid #996a32;
   border-radius: 9px;
   color: #fff1bd;
-  background: #181425;
+  background: var(--ui-cell);
   font: var(--fs-xs) / 1.15 var(--font), sans-serif;
   white-space: nowrap;
 }
@@ -536,7 +536,7 @@ body.in-mine3d #ui .run-bar .run-drawer {
 }
 
 .mine-lift-deepest {
-  color: #c0cbdc;
+  color: var(--ui-soft);
   font-size: var(--fs-xs);
 }
 
@@ -560,7 +560,7 @@ body.in-mine3d #ui .run-bar .run-drawer {
   gap: 6px;
   padding: 5px 9px 5px 5px;
   border-radius: 10px;
-  background: var(--ui-bg, rgba(24, 20, 37, 0.82));
+  background: var(--ui-bg, rgba(32, 18, 17, 0.82));
   box-shadow: 0 0 0 2px #63c74d;
   color: #fff;
   font: 13px / 1.2 var(--font), sans-serif;

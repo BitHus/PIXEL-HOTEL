@@ -7,5 +7,5 @@ body.hour-lit:not(.in-mine3d, .in-crypt3d, .photo-mode) #game::after {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(ellipse 72% 72% at 50% 50%, rgba(24, 20, 37, 0) 62%, rgba(24, 20, 37, 0.14) 100%);
+  background: radial-gradient(ellipse 72% 72% at 50% 50%, rgba(32, 18, 17, 0) 62%, rgba(32, 18, 17, 0.14) 100%);
 }

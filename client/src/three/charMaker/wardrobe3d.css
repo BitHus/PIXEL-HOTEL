@@ -130,7 +130,7 @@
   grid-column: 1 / -1;
   height: 5px;
   border-radius: 3px;
-  background: rgba(24, 20, 37, 0.72);
+  background: rgba(32, 18, 17, 0.72);
   overflow: hidden;
 }
 #ui .wd3d-set-fill {
@@ -189,7 +189,7 @@
 }
 /* 18E-8 (tester 18 Dec E): the long Sets list over a busy room read see-through at --ui-bg 0.92: the wardrobe frame is near opaque Lantern Dark. */
 #ui .wd3d > .panel-frame.ui-panel {
-  background-color: rgba(38, 43, 68, 0.985);
+  background-color: rgba(67, 42, 40, 0.985);
 }
 
 /* 19 Dec: the All / Spares view toggle above the pieces and the worn mine gear line (wardrobePanel3d.ts). */

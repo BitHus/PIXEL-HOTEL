@@ -29,7 +29,7 @@
 }
 /* Phone, a panel open: a toast WITH a button (a pack's "Wear it") takes the whole top band, so the names and the button are not clipped. */
 @media (max-width: 700px) {
-  #ui:has(.panel:not([hidden]):not(.panel-leaving)) .toast.toast.ui-hud:has(.toast-action):not([hidden]) { display: flex; align-items: center; gap: 8px; left: 8px; right: 68px; max-width: none; max-height: 62px; width: auto; transform: none; background: #181425; z-index: var(--z-toast, 40); }
+  #ui:has(.panel:not([hidden]):not(.panel-leaving)) .toast.toast.ui-hud:has(.toast-action):not([hidden]) { display: flex; align-items: center; gap: 8px; left: 8px; right: 68px; max-width: none; max-height: 62px; width: auto; transform: none; background: var(--ui-cell); z-index: var(--z-toast, 40); }
   #ui:has(.panel:not([hidden]):not(.panel-leaving)) .toast.toast.ui-hud:has(.toast-action) .toast-text { flex: 1; min-width: 0; }
   #ui .toast.toast.ui-hud .toast-action { flex: none; min-height: 44px; }
 }
@@ -38,7 +38,7 @@
 @media (max-width: 700px) {
   #ui:has(.panel:not([hidden]):not(.panel-leaving)) .toast.toast.ui-hud:not([hidden]) {
     display: flex; align-items: center; gap: 8px; top: auto; bottom: calc(var(--bottom-clear) + 4px); left: 8px; right: 68px;
-    width: auto; max-width: none; max-height: none; transform: none; overflow: visible; background: #181425; z-index: var(--z-toast, 40);
+    width: auto; max-width: none; max-height: none; transform: none; overflow: visible; background: var(--ui-cell); z-index: var(--z-toast, 40);
   }
   #ui:has(.panel:not([hidden]):not(.panel-leaving)) .toast.toast.ui-hud .toast-text {
     flex: 1; min-width: 0; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
@@ -139,9 +139,9 @@
 :root #ui .panel:is(.book-panel, .catalog-panel.shop3d) > .panel-tabs .tab-btn.on {
   height: 44px;
   padding: 0 12px 0 8px;
-  background: var(--ui-bg-solid);
-  box-shadow: inset 0 3px 0 var(--ui-accent), var(--ui-ring);
-  color: var(--ui-accent);
+  background: var(--tab-on);
+  box-shadow: inset 0 2px 0 #fff3cf, var(--ui-ring);
+  color: #3e2731;
 }
 :root #ui .panel:is(.book-panel, .catalog-panel.shop3d) > .panel-tabs .tab-btn .pixel-icon { width: 24px; height: 24px; flex: none; }
 :root #ui .panel:is(.book-panel, .catalog-panel.shop3d) > .panel-tabs .tab-btn .tab-name {
@@ -175,8 +175,8 @@
 /* ---------- BOOK CARD + DETAIL SHEET (owner 4 Dec, shot hoi.png): a card = icon well, name, ONE status line; the rest is in the sheet ----------
    Every card icon sits in the same flat 64 px well and is drawn at 2x its 32 px art (whole pixels, centred, bottom aligned like the bag).
    The status line never wraps (ellipsis); names break only between words. A found card is a 44+ px tap target with a press squash. */
-#ui .book-panel .book-card > .book-icon { width: 64px; height: 64px; margin-bottom: 2px; border-radius: var(--r-s, 8px); background: rgba(24, 20, 37, 0.12); }
-#ui .book-panel .book-card.unseen > .book-icon { background: rgba(24, 20, 37, 0.35); }
+#ui .book-panel .book-card > .book-icon { width: 64px; height: 64px; margin-bottom: 2px; border-radius: var(--r-s, 8px); background: rgba(32, 18, 17, 0.12); }
+#ui .book-panel .book-card.unseen > .book-icon { background: rgba(32, 18, 17, 0.35); }
 #ui .book-panel .book-card > .book-icon img { width: 64px; height: 64px; max-width: none; max-height: none; object-fit: contain; object-position: center; }
 #ui .book-panel .book-card .book-name { max-width: 100%; font-size: 14px; line-height: 1.2; overflow-wrap: break-word; word-break: normal; hyphens: manual; }
 #ui .book-panel .book-card .book-status { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -184,7 +184,7 @@
 #ui .book-panel .book-card.tappable:active { transform: scale(0.96); }
 #ui .book-panel .book-card.tappable:focus-visible { outline: 2px solid var(--ui-accent, #feae34); outline-offset: 1px; }
 #ui .book-panel .book-card.picked { box-shadow: 0 0 0 2px var(--ui-accent, #feae34); }
-#ui .book-panel .book-seal { position: absolute; top: 5px; right: 5px; width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(24, 20, 37, 0.55); pointer-events: none; }
+#ui .book-panel .book-seal { position: absolute; top: 5px; right: 5px; width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(32, 18, 17, 0.55); pointer-events: none; }
 #ui .book-panel .book-seal.tier-1 { background: #b86f50; }
 #ui .book-panel .book-seal.tier-2 { background: #c0cbdc; }
 #ui .book-panel .book-seal.tier-3 { background: #feae34; }
@@ -196,7 +196,7 @@
 #ui .book-panel .book-sheet-head .book-icon img { width: 32px; height: 32px; }
 #ui .book-panel .book-sheet-head .book-name { min-width: 0; font-size: 16px; line-height: 1.2; text-align: left; overflow-wrap: break-word; }
 #ui .book-panel .book-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 10px; margin: 0; font-size: 13px; line-height: 1.35; }
-#ui .book-panel .book-facts dt { color: var(--ui-muted, #8b9bb4); white-space: nowrap; }
+#ui .book-panel .book-facts dt { color: var(--ui-muted); white-space: nowrap; }
 #ui .book-panel .book-facts dd { margin: 0; min-width: 0; overflow-wrap: break-word; word-break: normal; hyphens: manual; }
 #ui .book-panel .book-sheet .book-drops { border-top-color: var(--ui-lit, #3a4466); }
 @keyframes book-sheet-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }

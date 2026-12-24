@@ -355,7 +355,7 @@
 #ui .pour3d-grade span {
   font-size: 16px;
   line-height: 1;
-  color: #c0cbdc;
+  color: var(--ui-soft);
 }
 #ui .pour3d-grade[data-tone='perfect'] b {
   font-size: 26px;
@@ -478,7 +478,7 @@
   width: 28px;
   height: 28px;
   pointer-events: none;
-  filter: drop-shadow(0 2px 0 rgba(24, 20, 37, 0.6));
+  filter: drop-shadow(0 2px 0 rgba(32, 18, 17, 0.6));
 }
 
 /* LF3 POUR MOMENT (pour3d.ts RESULT_MS 600): after the release the gauge holds on its spot; the glass squashes (0.9 wide-low, then

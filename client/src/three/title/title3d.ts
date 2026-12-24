@@ -52,7 +52,7 @@ function showTitle3d(parent: HTMLElement): Promise<void> {
   return new Promise((resolve) => {
     const root = document.createElement('div');
     root.className = 'title3d';
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.25;
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -77,7 +77,8 @@ function showTitle3d(parent: HTMLElement): Promise<void> {
 
     // Scene: blue night, a cool moon rim from behind, warm candles in front.
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#141a33');
+    // The phone picture leaves the canvas clear: the night valley behind it is the root's CSS picture (title3d.css). Wide has its own street.
+    const wideSky = new THREE.Color('#141a33');
     scene.fog = new THREE.Fog('#141a33', 14, 30);
     scene.add(new THREE.HemisphereLight('#5d6cb0', '#2a1a24', 1.1));
     const moon = new THREE.DirectionalLight('#8ea4ff', 1.4);
@@ -149,7 +150,7 @@ function showTitle3d(parent: HTMLElement): Promise<void> {
     for (let i = 0; i < 240; i++) starPos.set([(rnd() - 0.5) * 40, rnd() * 18 - 3, -12 - rnd() * 8], i * 3);
     const starGeo = ownGeo(new THREE.BufferGeometry());
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-    const stars = new THREE.Points(starGeo, ownMat(new THREE.PointsMaterial({ color: hex('butter'), size: 2, sizeAttenuation: false })));
+    const stars = new THREE.Points(starGeo, ownMat(new THREE.PointsMaterial({ color: hex('butter'), size: 2, sizeAttenuation: false, fog: false })));
     scene.add(stars);
 
     // INTRO POLISH (ui 15 Dec): a candlelit town behind the stage: two dark gabled houses with warm windows (unlit basic materials, no
@@ -212,6 +213,7 @@ function showTitle3d(parent: HTMLElement): Promise<void> {
       wide = on;
       if (on && !street) own.push((street = introStreet(scene, snowMonth(new Date().getMonth()))));
       street?.setVisible(on);
+      scene.background = on ? wideSky : null;
       facade.setWide(on);
       stars.visible = !on;
       for (const n of neighbours) n.visible = !on;
