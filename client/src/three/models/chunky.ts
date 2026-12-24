@@ -155,18 +155,6 @@ function stove(g: THREE.Group, w: number): void {
   fire(g, -0.37, 0.22, 0.48, 0.1, 2.5, 3.2);
 }
 
-function crate(g: THREE.Group): void {
-  rb(g, 0.8, 0.74, 0.8, 'tan', 0, 0.02, 0, 0.03);
-  for (const y of [0, 0.66]) for (const s of [-1, 1]) {
-    rb(g, 0.88, 0.12, 0.1, 'oak', 0, y, s * 0.39, 0.03);
-    rb(g, 0.1, 0.12, 0.88, 'oak', s * 0.39, y, 0, 0.03);
-  }
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) rb(g, 0.11, 0.78, 0.11, 'oak', sx * 0.385, 0, sz * 0.385, 0.03);
-  rod(g, [-0.31, 0.14, 0.41], [0.31, 0.64, 0.41], 0.045, 'oak', 4);
-  rod(g, [0.41, 0.14, 0.31], [0.41, 0.64, -0.31], 0.045, 'oak', 4);
-  rb(g, 0.72, 0.03, 0.72, 'sand', 0, 0.76, 0, 0.01);
-}
-
 /** K1 22 DEC: an oak butcher's block: a thick striped top, open legs with an oak shelf (it was a blue steel sheet) and a full basket under it,
  *  round and readable from all sides. The top stays at 0.96 (KITCHEN_SURFACES). */
 function prepTable(g: THREE.Group, w: number, d: number): void {
@@ -293,32 +281,6 @@ function gildedChair(g: THREE.Group): void {
   sph(g, 0.055, 'crimson', 0, 0.86, -0.17).scale.z = 0.5;
 }
 
-function coatRack(base: THREE.Group): void {
-  const drop = 0.12;
-  cy(base, 0.3, 0.34, 0.08, 'walnut', 0, 0, 0, 12);
-  cy(base, 0.16, 0.24, 0.1, 'oak', 0, 0.07, 0, 10);
-  cy(base, 0.075, 0.09, 1.86 - drop, 'oak', 0, 0.14, 0, 8);
-  const g = standTop(base, drop);
-  sph(g, 0.12, 'walnut', 0, 2.04, 0);
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-    rod(g, [0, 1.76, 0], [Math.cos(a) * 0.26, 1.92, Math.sin(a) * 0.26], 0.04, 'walnut', 6);
-    sph(g, 0.055, brass(), Math.cos(a) * 0.26, 1.93, Math.sin(a) * 0.26);
-  }
-  // ICONS R12: a wide red cloak with a hood on the front hook, a fat green wide-brim hat ON TOP and a satchel on the side hook, so the
-  // stand reads as a coat rack at 32 px (it was a pole with a red smear).
-  const cloak = cy(g, 0.16, 0.4, 1.05, 'crimson', 0.15, 0.78, 0.19, 12);
-  cloak.scale.z = 0.55;
-  cloak.rotation.y = -Math.PI / 4;
-  sph(g, 0.15, 'red', 0.16, 1.8, 0.2).scale.set(1, 0.9, 0.8);
-  bx(g, 0.05, 0.6, 0.03, 'gold', 0.29, 1.1, 0.33, 0).rotation.y = -Math.PI / 4;
-  cy(g, 0.36, 0.36, 0.05, 'forest', 0, 2.1, 0, 14);
-  cy(g, 0.17, 0.21, 0.24, 'green', 0, 2.14, 0, 12);
-  cy(g, 0.215, 0.215, 0.05, 'butter', 0, 2.16, 0, 12);
-  rod(g, [-0.18, 1.92, -0.18], [-0.24, 1.6, -0.12], 0.025, 'walnut', 5);
-  rb(g, 0.26, 0.24, 0.12, 'oak', -0.24, 1.38, -0.12, 0.05, 2).rotation.y = Math.PI / 4;
-}
-
 function bannerStand(base: THREE.Group): void {
   const drop = 0.2;
   rb(base, 0.6, 0.1, 0.34, 'walnut', 0, 0, -0.05, 0.04);
@@ -386,12 +348,10 @@ export const CHUNKY_MODELS: Record<string, Build> = {
   stove: (g, w) => stove(g, w),
   prep_table: prepTable,
   sink,
-  crate,
   glass_lamp: glassLamp,
   lantern_post: lanternPost,
   gilded_chair: gildedChair,
   lord_chair: (g) => grandChair(g, 'oak', 'crimson', 1.1),
-  coat_rack: coatRack,
   banner_stand: bannerStand,
   candelabra,
   iron_brazier: brazier,

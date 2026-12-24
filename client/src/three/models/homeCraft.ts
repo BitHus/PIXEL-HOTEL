@@ -11,14 +11,14 @@ type V3 = readonly [number, number, number];
 // ---------- parts ----------
 
 /** A square post from the floor up to `h` on a foot block; `cap` = a wider block that ends at h. */
-function post(c: Craft, x: number, z: number, h: number, tone: Tone, t = 0.15, cap?: Tone): void {
+export function post(c: Craft, x: number, z: number, h: number, tone: Tone, t = 0.15, cap?: Tone): void {
   c.board(t + 0.05, 0.13, t + 0.05, tone, x, 0, z, { edge: 0.024, taper: [0.92, 0.92] });
   c.board(t, h - (cap ? 0.16 : 0.08), t, tone, x, 0.08, z, { grain: 'y' });
   if (cap) c.board(t + 0.07, 0.13, t + 0.07, cap, x, h - 0.13, z, { edge: 0.03 });
 }
 
 /** Standing boards side by side over a width w (their middle at x), from y up; `alongZ` = a side wall. Sharp boxes: their worn edges are painted (finish.ts). */
-function planks(c: Craft, w: number, h: number, x: number, y: number, z: number, n: number, tones: readonly Tone[], th = 0.06, alongZ = false, tops?: (i: number) => number, edge = 0): void {
+export function planks(c: Craft, w: number, h: number, x: number, y: number, z: number, n: number, tones: readonly Tone[], th = 0.06, alongZ = false, tops?: (i: number) => number, edge = 0): void {
   const b = w / n;
   for (let i = 0; i < n; i++) {
     const o = -w / 2 + b * (i + 0.5);
@@ -29,16 +29,16 @@ function planks(c: Craft, w: number, h: number, x: number, y: number, z: number,
 }
 
 /** The iron grip of the sheet: a short square bar standing off the wood, facing +z. */
-const grip = (c: Craft, x: number, y: number, z: number, w = 0.15, h = 0.055): Craft => c.board(w, h, 0.05, 'petrol', x, y, z + 0.02, { edge: 0.014 });
+export const grip = (c: Craft, x: number, y: number, z: number, w = 0.15, h = 0.055): Craft => c.board(w, h, 0.05, 'petrol', x, y, z + 0.02, { edge: 0.014 });
 
 /** A drawer front with its grip, facing +z from z. */
-function drawer(c: Craft, x: number, y: number, z: number, w: number, h: number, tone: Tone): void {
+export function drawer(c: Craft, x: number, y: number, z: number, w: number, h: number, tone: Tone): void {
   c.board(w, h, 0.05, tone, x, y, z, { edge: 0.018, streaks: 2 });
   grip(c, x, y + h / 2 - 0.028, z + 0.02, Math.min(0.2, w * 0.34));
 }
 
 /** A boarded door with two iron straps from its hinge side (hinge = -1 left, 1 right) and a grip on the other. */
-function door(c: Craft, x: number, y: number, z: number, w: number, h: number, hinge: -1 | 1, tones: readonly [Tone, Tone], n = 3): void {
+export function door(c: Craft, x: number, y: number, z: number, w: number, h: number, hinge: -1 | 1, tones: readonly [Tone, Tone], n = 3): void {
   planks(c, w, h, x, y, z, n, tones, 0.05);
   for (const t of [0.14, 0.76]) {
     c.board(w * 0.66, 0.055, 0.03, 'petrol', x + hinge * w * 0.15, y + h * t, z + 0.032, { edge: 0, trim: true });
@@ -68,7 +68,7 @@ function bookRow(c: Craft, x0: number, x1: number, y: number, z: number, hMax: n
   }
 }
 /** A closed book lying flat, its spine to +z. */
-function flatBook(c: Craft, x: number, y: number, z: number, tone: Tone, turn = 0, s = 1): void {
+export function flatBook(c: Craft, x: number, y: number, z: number, tone: Tone, turn = 0, s = 1): void {
   c.at([x, y, z], [0, turn, 0], s, () => {
     c.board(0.3, 0.02, 0.21, tone, 0, 0, -0.01, { edge: 0.006 });
     c.board(0.28, 0.06, 0.2, 'cream', 0.004, 0.017, -0.006, { edge: 0 });
@@ -78,23 +78,23 @@ function flatBook(c: Craft, x: number, y: number, z: number, tone: Tone, turn = 
 }
 
 /** One broad leaf of two folds: from its stalk at the foot, bending outward. `a` = the way it points, `tilt` = how far it lies back. */
-function leaf(c: Craft, p: V3, a: number, tilt: number, len: number, wide: number, tone: Tone): void {
+export function leaf(c: Craft, p: V3, a: number, tilt: number, len: number, wide: number, tone: Tone): void {
   c.at(p, [0, a, 0], 1, () => c.at([0, 0, 0], [tilt, 0, 0], 1, () => {
     c.board(wide, len * 0.56, 0.022, tone, 0, 0, 0, { edge: 0, grain: 'y', taper: [1, 1], trim: true });
     c.at([0, len * 0.55, 0], [0.5, 0, 0], 1, () => c.board(wide, len * 0.5, 0.02, tone, 0, 0, 0, { edge: 0, grain: 'y', taper: [0.16, 1], trim: true }));
   }));
 }
 /** The faceted pot of the sheet: a foot, a belly, a thick rim, earth. Its earth lies at 1.36 r. */
-function potOf(c: Craft, x: number, z: number, r: number, tone: Tone, y = 0): void {
+export function potOf(c: Craft, x: number, z: number, r: number, tone: Tone, y = 0): void {
   c.turn([[0, 0], [r * 0.68, 0], [r * 0.98, r * 0.55], [r * 0.9, r * 1.16], [r * 1.08, r * 1.18], [r * 1.08, r * 1.5], [r * 0.88, r * 1.5], [r * 0.86, r * 1.36], [0, r * 1.36]], 8, tone, x, y, z, { tones: [tone, tone, tone, tone, tone, tone, tone, 'dark'] });
 }
 /** A plump jar with a cloth or cork lid. */
-function jarOf(c: Craft, x: number, y: number, z: number, tone: Tone, r = 0.1, h = 0.22, lid: Tone = 'patch'): void {
+export function jarOf(c: Craft, x: number, y: number, z: number, tone: Tone, r = 0.1, h = 0.22, lid: Tone = 'patch'): void {
   c.turn([[0, 0], [r * 0.86, 0], [r, h * 0.18], [r, h * 0.72], [r * 0.7, h * 0.92], [r * 0.7, h], [0, h]], 7, tone, x, y, z);
   c.turn([[0, 0], [r * 0.86, 0], [r * 0.8, 0.045], [0, 0.05]], 7, lid, x, y + h - 0.01, z);
 }
 /** A tied sack. */
-function sackOf(c: Craft, x: number, y: number, z: number, r: number, h: number, turn = 0): void {
+export function sackOf(c: Craft, x: number, y: number, z: number, r: number, h: number, turn = 0): void {
   c.turn([[0, 0], [r * 0.86, 0], [r, h * 0.2], [r * 0.94, h * 0.48], [r * 0.4, h * 0.76], [r * 0.36, h * 0.8], [r * 0.6, h], [0, h * 0.93]], 9, 'sack', x, y, z, { rot: [0, turn, 0] });
   c.band(r * 0.4, h * 0.73, h * 0.8, 0.014, 9, 'oxblood', x, y, z);
 }
