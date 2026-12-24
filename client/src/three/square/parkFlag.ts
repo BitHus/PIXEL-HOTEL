@@ -21,7 +21,7 @@ export function parkOn(): boolean {
   return cached;
 }
 
-/** The lakeside's name for this page: 'Town park' or 'Lake and woods'. */
+/** The lakeside's name for this page: 'Park' or 'Lake and woods'. */
 export const lakeName = (): string => lakePlaceName(parkOn());
 
 /** Tests only: forget the cached read (or set one). */

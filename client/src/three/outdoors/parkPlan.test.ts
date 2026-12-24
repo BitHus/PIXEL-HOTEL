@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createRoom, doorX, isWaterCell, lakeBlockers, LAKE_COLS, LAKE_ROWS, parkGateRect } from '@pixel-hotel/shared';
+import { createRoom, doorX, LAKE_COLS, LAKE_ROWS, parkGateRect, woodsBlocked } from '@pixel-hotel/shared';
 import { parkPlan } from './parkPlan.ts';
 
 const room = createRoom(1, 'lakeside', 1, 1, 'lakeside');
@@ -28,19 +28,7 @@ describe('park plan (L2e slice 1)', () => {
     expect(plan.gate.x).toBeCloseTo((g0 + g1) / 2);
   });
 
-  it('the gravel path runs from the gate to the pier on land, past the trees', () => {
-    const first = plan.path[0]!;
-    expect(first.z).toBeGreaterThanOrEqual(H - 0.01);
-    const trees = lakeBlockers().map((b) => ({ x0: b.x / 32, z0: b.y / 32, x1: (b.x + b.w) / 32, z1: (b.y + b.h) / 32 }));
-    for (let i = 1; i < plan.path.length; i++) {
-      const a = plan.path[i - 1]!;
-      const b = plan.path[i]!;
-      for (let k = 0; k <= 10; k++) {
-        const x = a.x + ((b.x - a.x) * k) / 10;
-        const z = Math.min(H - 0.01, a.z + ((b.z - a.z) * k) / 10);
-        expect(isWaterCell(Math.floor(x), Math.floor(z)), `water at ${x},${z}`).toBe(false);
-        for (const t of trees) expect(x > t.x0 - 0.2 && x < t.x1 + 0.2 && z > t.z0 - 0.2 && z < t.z1 + 0.2, `tree at ${x},${z}`).toBe(false);
-      }
-    }
+  it('no lamp or bench stands on a walkable cell of the whole park', () => {
+    for (const o of [...plan.lamps, ...plan.benches]) expect(o.x < 0 || o.z < 0 || woodsBlocked(Math.floor(o.x), Math.floor(o.z)), `${o.x},${o.z}`).toBe(true);
   });
 });

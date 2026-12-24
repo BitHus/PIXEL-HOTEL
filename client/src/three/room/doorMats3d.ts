@@ -3,7 +3,7 @@
 // at the doorway, lighting one after another toward it (chevronGlow). All mats of a room are ONE mesh with ONE shared unlit material (one
 // draw call a room); the wave is three uniforms set before each draw. Never a pick target (raycast off): door intent is unchanged.
 import * as THREE from 'three';
-import { doorX, doorY, doorZoneRect, innDoorSpots, type Rect, type Room } from '@pixel-hotel/shared';
+import { doorX, doorY, doorZoneRect, innDoorSpots, isParkRoom, parkGateRect, type Rect, type Room } from '@pixel-hotel/shared';
 import { hex, reducedMotion, U } from '../kit.ts';
 import { WALL_FACE } from './itemPose.ts';
 import { parkOn } from '../square/parkFlag.ts';
@@ -240,9 +240,17 @@ export function roomMats(room: Room): DoorMat[] {
     if (d.side === 'west') out.push({ key: d.id, spec: spec(d.id, w, 1.25, 0.22, 0.28), x: d.spot.x / U + WALL_FACE, z: (d.spot.y + d.spot.h / 2) / U, yaw: Math.PI / 2 });
     else out.push({ key: d.id, spec: spec(d.id, w, 1.25, 0.22, 0.28), x: (d.spot.x + d.spot.w / 2) / U, z: d.spot.y / U + WALL_FACE, yaw: 0 });
   }
-  // DOORS D5 / D9: the great hall's door and the park's south gate light too (back out onto the square).
+  // DOORS D5 / D9: the great hall's door and the park's gate light too (back out onto the square).
   const front = frontPlace(room, room.kind === 'lakeside' && parkOn());
-  if (front) {
+  if (front && isParkRoom(room)) {
+    // The park's gate stands in the east: the mat's +z turns west, into the park.
+    const g = parkGateRect(room);
+    const s = spec('front', g.h / U, 1.8, 0.3, 0.38);
+    // Out of doors no fan of yellow light on the path: only the pale arrows that point out.
+    s.color = new THREE.Color(hex('cream'));
+    s.fan = 0;
+    out.push({ key: 'front', spec: s, x: (g.x + g.w) / U, z: (g.y + g.h / 2) / U, yaw: -Math.PI / 2 });
+  } else if (front) {
     const zone = doorZoneRect(room);
     // The front doorway is the room's bottom edge: the mat's +z turns up into the room (yaw PI).
     const s = spec('front', zone.w / U, 1.8, 0.3, 0.38);

@@ -1,7 +1,7 @@
 // THE ROOMS (3D, split out of main.ts, NOTES MAIN SPLIT): the room switch (places + its Worlds cards), what follows a room change, the
 // paint mode, the Room panel and the lakeside. The tavern, the cellar, the lakeside and the farm register their place here. No rules here.
 import type * as THREE from 'three';
-import { SOUTH_BEACH_ROOM_ID, WOODS_ROOM_ID, type GameAPI, type Room } from '@pixel-hotel/shared';
+import { SOUTH_BEACH_ROOM_ID, type GameAPI, type Room } from '@pixel-hotel/shared';
 import type { OpenRequest } from '../fx/surpriseOpen3d.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -20,6 +20,7 @@ import type { setupTavernLife3d } from '../tavern/tavernLife3d.ts';
 import type { BlockPlay3d } from './blockPlay3d.ts';
 import { addDuckFeeding } from '../outdoors/duckFeed3d.ts';
 import { addParkTalk } from '../outdoors/parkTalk3d.ts';
+import { addParkWood } from '../woods/parkWood3d.ts';
 import { addPondJoys } from '../outdoors/pondJoys3d.ts';
 import { addPierBoard } from '../outdoors/pierBoard3d.ts';
 import { loadPrefs } from '../../api/prefs.ts';
@@ -88,7 +89,7 @@ export function setupRooms3d(h: Rooms3dHooks) {
     ...(h.square ? { square: h.square } : {}),
     // L2c THE CARNIVAL GROUNDS: only while the carnival is on for this page (CARNIVAL_ENABLED or ?carnival=1) and the town is there to leave from.
     ...(h.square && carnivalOn() ? { carnival: { popups: h.popups, bagChanged: () => void h.refresh() } } : {}),
-    woods: { popups: h.popups, pond: () => lakeRef?.pond ?? null },
+    water: { popups: h.popups, pond: () => lakeRef?.pond ?? null },
     opened: async (state, next) => {
       paint.setRoom(state.room);
       blocks.setRoom(state.room);
@@ -97,7 +98,7 @@ export function setupRooms3d(h: Rooms3dHooks) {
       build.setRoom(state.room);
       build.setItems(next);
       h.hud.showOpenSign(state.room.kind === 'shop');
-      audio3d.setPlace(state.room.id === WOODS_ROOM_ID || state.room.id === SOUTH_BEACH_ROOM_ID ? 'lakeside' : state.room.kind); // R22-PLACE: the wood sounds like the lake and woods (birds, wind, grass)
+      audio3d.setPlace(state.room.id === SOUTH_BEACH_ROOM_ID ? 'lakeside' : state.room.kind);
       if (state.room.kind === 'cellar') void maybeStartRats({ api, ui, toast });
       // KITCHEN APART (SAVE 56): an old tavern is asked once per visit how it moves into the new rooms; the stairs card once (tavern/layoutOffer3d.ts).
       if (state.room.kind === 'shop') void maybeAskLayout({ api, ui, toast, storage: h.storage, guideOn: h.guideOn, reopen: (room) => places.open(room.id) });
@@ -158,10 +159,10 @@ export function setupRooms3d(h: Rooms3dHooks) {
     startPaint: () => void paint.start(),
     refresh: h.refresh,
   });
-  // L2e TOWN PARK: the park's south gate walks back onto the square (null while the park or the square is off).
+  // L2e TOWN PARK: the park's town gate walks back onto the square (null while the park or the square is off).
   const toTown = places.leavePark();
   const lake = setupLake3d({
-    api, ui, scene: h.scene, me, toast, popups: h.popups, afterChange: () => void h.refresh(), ...(toTown ? { toTown } : {}),
+    api, ui, scene: h.scene, me, toast, popups: h.popups, afterChange: () => void h.refresh(), ...(toTown ? { toTown } : {}), playing: () => panels.open === null,
     ...(h.surprise ? { surprise: h.surprise } : {}),
     ...(h.castStarted ? { castStarted: h.castStarted } : {}),
     toolTaken: async (slot) => {
@@ -179,6 +180,13 @@ export function setupRooms3d(h: Rooms3dHooks) {
   addDuckFeeding(lake, { api, me, toast, afterChange: () => void h.refresh() });
   addPondJoys(lake, { api, me, toast, scene: h.scene }); // D27 skip a stone + D25 the frog (outdoors/pondJoys3d.ts)
   addPierBoard(lake, { api, toast, scene: h.scene }); // F-C pier board: this week's weigh-in fish (outdoors/pierBoard3d.ts)
+  // The wood behind the pond: chopping, gathering, the river, the seats, the ball and the road to your land (woods/parkWood3d.ts).
+  addParkWood(lake, {
+    api, toast, me, popups: h.popups, bagChanged: () => void h.refresh(),
+    toLand: () => places.goPlace('realm'),
+    ...(h.square?.sunFollow ? { sunFollow: h.square.sunFollow } : {}),
+    playing: () => panels.open === null,
+  });
   addParkTalk(lake, { api, me }); // PARK TALK: tap a park stroller = one line (outdoors/parkTalk3d.ts)
   places.register(['lakeside'], lake);
   places.register(['farm'], places.seats);

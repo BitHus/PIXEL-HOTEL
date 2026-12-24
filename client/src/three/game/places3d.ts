@@ -10,7 +10,7 @@ import { FISHER_LIE_TOP, FISHER_SEAT_TOP } from '../models/fishersRest.ts';
 import * as THREE from 'three';
 import {
   CELLAR_BUILD_COST, farmPlaceShown, parkArrival, CELLAR_RACK_MAX_BY_LEVEL, CELLAR_UNLOCK_LEVEL, doorTapAt, doorWalkPoint, getFurnitureType, innDoorHint, innDoorWalkSpot, isPublicRoomId,
-  isMaterialId, suiteArrival, type AvatarLook, type FurnitureItem, type GameAPI, type Inventory, type Point, type PublicScene, type Room, type RoomKind, type RoomState, type StallId, WOODS_ROOM_ID, SOUTH_BEACH_ROOM_ID,
+  isMaterialId, suiteArrival, type AvatarLook, type FurnitureItem, type GameAPI, type Inventory, type Point, type PublicScene, type Room, type RoomKind, type RoomState, type StallId, SOUTH_BEACH_ROOM_ID,
 } from '@pixel-hotel/shared';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -34,7 +34,6 @@ import type { StallBuys } from '../square/stallPanel3d.ts';
 import { SQUARE_GO_EVENT, squareGoFrom } from '../square/squareFlag.ts';
 import { setupCarnival3d, type Carnival3d } from '../carnival/carnival3d.ts';
 import { setupCastle3d, type Castle3d } from '../castle/castle3d.ts';
-import { setupWoods3d, type Woods3d } from '../woods/woods3d.ts';
 import { setupBeach3d, type Beach3d } from '../beach/beach3d.ts';
 import type { Lake3d } from './lakePlay3d.ts';
 import { hallOn } from '../castle/hallFlag.ts';
@@ -115,8 +114,8 @@ export interface Places3dHooks {
   square?: { buys: StallBuys; buysAt?(stall: StallId): StallBuys; hudForSquare(on: boolean): void; sunFollow?(at: { x: number; z: number } | null): void };
   /** L2c THE CARNIVAL GROUNDS (flag on: api/carnivalFlag.ts carnivalOn; needs the square, its road leaves from the town): absent = no carnival. */
   carnival?: { popups?: GainPopups; bagChanged?(): void };
-  /** R22-PLACE THE WOODLAND: gain pop-ups and the fishing (made after the places). */
-  woods?: { popups?: GainPopups; pond(): Lake3d['pond'] | null };
+  /** SOUTH BEACH: gain pop-ups and the fishing (made after the places). */
+  water?: { popups?: GainPopups; pond(): Lake3d['pond'] | null };
   /** P1: the shared place beat (dusk fade + name ribbon); absent = its own. */
   beat?: PlaceBeat;
 }
@@ -168,24 +167,22 @@ export function setupPlaces3d(h: Places3dHooks) {
   let carnival: Carnival3d | null = null;
   /** SQ10 THE CASTLE GREAT HALL (castle/castle3d.ts): set up below when its flag and the square are on. */
   let castle: Castle3d | null = null;
-  /** R22-PLACE THE WOODLAND (woods/woods3d.ts): set up below. */
-  let woods: Woods3d | null = null;
   /** SOUTH BEACH (beach/beach3d.ts), through the square's south arch: set up below. */
   let beach: Beach3d | null = null;
   /** ONLINE S2: a visited room (online/visit3d.ts) while one is shown; set by attachVisit. */
   let visit: VisitPlace3d | null = null;
   const current = (): Place3d =>
-    visit?.inside ? visit.place : woods?.inWoods ? woods.place : beach?.inBeach ? beach.place : carnival?.inGrounds ? carnival.place : castle?.inHall ? castle.place : square?.inSquare ? square.place : hotel && isPublicRoomId(view.room.id) ? hotel.place : placeOf(view.room.kind);
+    visit?.inside ? visit.place : beach?.inBeach ? beach.place : carnival?.inGrounds ? carnival.place : castle?.inHall ? castle.place : square?.inSquare ? square.place : hotel && isPublicRoomId(view.room.id) ? hotel.place : placeOf(view.room.kind);
 
   // POLISH 7 DEC P1: every place switch fades through dusk and names the place on a ribbon (core/placeBeat3d.ts).
   const beat = h.beat ?? createPlaceBeat(h.ui);
   /** The place the view shows now (after a switch): its ribbon words. */
   const keyNow = (): PlaceKey =>
-    visit?.inside ? 'visit' : view.room.id === WOODS_ROOM_ID ? 'woods' : view.room.id === SOUTH_BEACH_ROOM_ID ? 'beach' : carnival?.inGrounds ? 'carnival' : castle?.inHall ? 'castle' : square?.inSquare ? 'square' : hotel && isPublicRoomId(view.room.id) ? 'grand' : view.room.kind;
+    visit?.inside ? 'visit' : view.room.id === SOUTH_BEACH_ROOM_ID ? 'beach' : carnival?.inGrounds ? 'carnival' : castle?.inHall ? 'castle' : square?.inSquare ? 'square' : hotel && isPublicRoomId(view.room.id) ? 'grand' : view.room.kind;
   const titleNow = (): string => (keyNow() === 'lakeside' ? lakeName() : placeTitle(keyNow()));
 
   /** A data place (no saved room under it) is in now: the castle square, the carnival grounds, a Grand Hotel public room, a visit. */
-  const dataPlaceIn = (): boolean => (visit?.inside ?? false) || (woods?.inWoods ?? false) || (beach?.inBeach ?? false) || (carnival?.inGrounds ?? false) || (castle?.inHall ?? false) || (square?.inSquare ?? false) || (hotel?.inHotel ?? false);
+  const dataPlaceIn = (): boolean => (visit?.inside ?? false) || (beach?.inBeach ?? false) || (carnival?.inGrounds ?? false) || (castle?.inHall ?? false) || (square?.inSquare ?? false) || (hotel?.inHotel ?? false);
   /** Out of every data place: their props go, their guards end and the api is the real one again. */
   function exitDataPlaces(): void {
     visit?.exit();
@@ -193,7 +190,6 @@ export function setupPlaces3d(h: Places3dHooks) {
     square?.exit();
     carnival?.exit();
     castle?.exit();
-    woods?.exit();
     beach?.exit();
   }
 
@@ -273,7 +269,7 @@ export function setupPlaces3d(h: Places3dHooks) {
   /** `again` = open it even when it is the room the view shows (coming back from the realm). */
   /** `before` runs under the dusk cover before the room opens (leaving the land first, so the room never shows between). */
   async function openKind(kind: RoomKind, again = false, at?: Point, before?: () => Promise<void>): Promise<void> {
-    // Data places (woods, square, a visit) carry a room kind too ('hotel'): being in one is not being in the player's own room.
+    // Data places (square, beach, a visit) carry a room kind too ('hotel'): being in one is not being in the player's own room.
     if ((kind === view.room.kind && !again && !dataPlaceIn()) || busy) return;
     const p = await api.getPlayer();
     const id = kind === 'hotel' ? p.hotelRoomId : kind === 'shop' ? p.shopRoomId : kind === 'lakeside' ? p.lakesideRoomId : kind === 'farm' ? p.farmRoomId : p.cellarRoomId;
@@ -325,7 +321,6 @@ export function setupPlaces3d(h: Places3dHooks) {
       .then(() => there.leave?.())
       .then(next);
   const goPlace = (place: Place): void => {
-    if (place === 'woods') return goWoods();
     const kind = CARD_KIND[place];
     const run = runs.get(place);
     const there = away();
@@ -358,14 +353,6 @@ export function setupPlaces3d(h: Places3dHooks) {
       .then(go);
   };
   // H1: the Worlds panel is the TRAVEL map (pins + Rooms tab); the plain card list stays in the 2D game (ui/travelPanel.ts).
-  /** R22-PLACE: into the woodland from anywhere (the land is left first, under the dusk cover). */
-  const goWoods = (from: 'town' | 'land' = 'town'): void => {
-    if (!woods || busy || woods.inWoods) return;
-    panels.close();
-    const there = away();
-    if (there) return leaveThen(there, () => enterWoods(from));
-    void enterWoods(from);
-  };
   /** Into the Grand Hotel lobby by its front door (leaves the realm first). */
   const goGrand = (): void => {
     panels.close();
@@ -470,7 +457,7 @@ export function setupPlaces3d(h: Places3dHooks) {
     busy = true;
     try {
       return await beat.through(async () => {
-        h.woods?.pond()?.stop();
+        h.water?.pond()?.stop();
         me.c.walk([{ ...at }]);
         me.c.pos = { ...at };
         // The arrival frame and bounds of the camera, as on the way in; the place itself (props, guard) stays.
@@ -550,28 +537,15 @@ export function setupPlaces3d(h: Places3dHooks) {
       });
     }
   }
-  if (h.woods) {
-    const pond = h.woods.pond;
-    woods = setupWoods3d({
-      api, toast, view, me, pond,
-      show: showData,
-      leave: (gate) => (gate === 'land' && stageOpen('land') && runs.has('realm') ? goPlace('realm') : square ? goSquare() : goPlace('shop')),
-      hudForPublic: (on) => h.square?.hudForSquare(on),
-      ...(h.square?.sunFollow ? { sunFollow: h.square.sunFollow } : {}),
-      ...(h.woods.popups ? { popups: h.woods.popups } : {}),
-      bagChanged: h.bagChanged,
-      playing: () => panels.open === null && !busy,
-    });
-  }
   if (h.square) {
     beach = setupBeach3d({
       api, ui: h.ui, toast, view, me, show: showData,
-      pond: () => h.woods?.pond() ?? null,
+      pond: () => h.water?.pond() ?? null,
       leave: () => void square?.enter('arch'),
       goTavern: () => goPlace('shop'),
       hudForPublic: h.square.hudForSquare,
       ...(h.square.sunFollow ? { sunFollow: h.square.sunFollow } : {}),
-      ...(h.woods?.popups ? { popups: h.woods.popups } : {}),
+      ...(h.water?.popups ? { popups: h.water.popups } : {}),
       bagChanged: h.bagChanged,
       playing: () => panels.open === null && !busy,
     });
@@ -581,13 +555,6 @@ export function setupPlaces3d(h: Places3dHooks) {
     exitDataPlaces();
     if (!(await beach.enter())) void square?.enter('arch');
   }
-  /** R22-PLACE: every other data place ends first (their props and guards), then the wood opens. */
-  async function enterWoods(from: 'town' | 'land' = 'town'): Promise<void> {
-    if (!woods || busy) return;
-    await beat.dark();
-    exitDataPlaces();
-    await woods.enter(from);
-  }
   /** L2e TOWN PARK: from the square's west road into the park = the lakeside room (the square's props go inside open()). */
   async function enterPark(): Promise<void> {
     if (busy) return;
@@ -595,7 +562,7 @@ export function setupPlaces3d(h: Places3dHooks) {
     const room = id === undefined ? null : await api.getRoom(id);
     await openKind('lakeside', true, room ? parkArrival(room) : undefined);
   }
-  /** L2e: out of the park by its south gate, back onto the square by the west road. */
+  /** L2e: out of the park by its town gate, back onto the square by the west road. */
   function leavePark(): void {
     if (busy || !square) return;
     void square.enter('park');
@@ -615,8 +582,7 @@ export function setupPlaces3d(h: Places3dHooks) {
     if (!(await carnival.enter()) && wasSquare) void square?.enter('carnival');
   }
   const cards = (): PlaceCard[] =>
-    (['realm', 'hotel', 'shop', 'farm', 'lakeside', 'woods', 'mine', 'dungeon'] as const).flatMap((place): PlaceCard[] => {
-      if (place === 'woods') return woods ? [{ place, status: '', locked: null, here: woods.inWoods && away() === null }] : [];
+    (['realm', 'hotel', 'shop', 'farm', 'lakeside', 'mine', 'dungeon'] as const).flatMap((place): PlaceCard[] => {
       if (place === 'farm' && !farmInUse) return [];
       const kind = CARD_KIND[place];
       const run = runs.get(place);
@@ -676,9 +642,6 @@ export function setupPlaces3d(h: Places3dHooks) {
     /** L2c: the carnival grounds (null while the carnival is off); e2e uses it. */
     carnival: (): Carnival3d | null => carnival,
     enterCarnival,
-    /** R22-PLACE: the woodland; e2e and the Travel pin use it. */
-    woods: (): Woods3d | null => woods,
-    enterWoods,
     beach: (): Beach3d | null => beach,
     enterBeach,
     /** SQ10: the great hall (null while the hall or the square is off); e2e uses it. */

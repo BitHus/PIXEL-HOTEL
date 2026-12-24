@@ -25,6 +25,9 @@ export interface Stage {
   setBackdrop?(color: string | null): void;
   /** TAVERN 24 DEC: true = a lamp-lit room (LAMPLIT below): dusk, with the light coming from the candles and the fire (outdoors keeps the blue moon). */
   setLamplit?(on: boolean): void;
+  /** Out of doors (the park): the room's three ceiling lamps are off, light comes only from what stands there. */
+  setOpenAir?(on: boolean): void;
+  readonly openAir?: boolean;
   readonly lamplit?: boolean;
   /** The chunky low-resolution look (a toggle, not the default). */
   setPixel(on: boolean): void;
@@ -99,6 +102,7 @@ export function createStage(host: HTMLElement, centre: THREE.Vector3): Stage {
   const hemiLight = (): void => void (hemi.intensity = (!night ? 1.7 : lamplit ? LAMPLIT.skyPower : 1.5) * warmShare(warmth, COLD_SKY));
   let backdrop: string | null = null;
   let lamplit = false;
+  let openAir = false;
   const sky = (): string => backdrop ?? (night ? '#141a33' : '#8fc9ee');
   let pixel = false;
 
@@ -200,6 +204,14 @@ export function createStage(host: HTMLElement, centre: THREE.Vector3): Stage {
       for (const f of warmthHooks) f(k);
     },
     onWarmth: (f) => void warmthHooks.push(f),
+    setOpenAir(on) {
+      if (on === openAir) return;
+      openAir = on;
+      stage.setNight(night);
+    },
+    get openAir() {
+      return openAir;
+    },
     setLamplit(on) {
       if (on === lamplit) return;
       lamplit = on;
@@ -240,7 +252,7 @@ export function addLamps(stage: Stage, wUnits: number, hUnits: number): void {
     return l;
   });
   // Candle amber in a lamp-lit room; pure gold painted every wall, board and doll the same orange.
-  const light = (): void => lamps.forEach((l, i) => (l.color.set(stage.lamplit ? LAMPLIT.lamp : hex('gold')), l.intensity = (stage.night ? stage.lamplit ? LAMPLIT.lampPower : 9 : 2) * warmShare(lampWarmth(stage.warmth, LAMP_RANK[i]!, lamps.length), COLD_LAMP)));
+  const light = (): void => lamps.forEach((l, i) => (l.color.set(stage.lamplit ? LAMPLIT.lamp : hex('gold')), l.intensity = stage.openAir ? 0 : (stage.night ? stage.lamplit ? LAMPLIT.lampPower : 9 : 2) * warmShare(lampWarmth(stage.warmth, LAMP_RANK[i]!, lamps.length), COLD_LAMP)));
   stage.onNight(light);
   stage.onWarmth(light);
 }

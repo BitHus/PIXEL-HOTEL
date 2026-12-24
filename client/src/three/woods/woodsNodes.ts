@@ -1,8 +1,8 @@
-// R22-PLACE THE WOODLAND, the things you use: the trees you chop, the ore rocks and the wild patches, as instanced meshes (one draw call a
-// kind), with their moving looks: a shake per hit, the fall away from the axe, a stump, a young tree as it grows back, rubble, an empty
+// THE PARK'S WOOD, the things you use: the trees you chop, the ore rocks and the wild patches, as instanced meshes (one draw call a
+// kind), with their moving looks: a shake per hit, the fall away from the axe, a stump till it is back at full size (no mini tree: owner 24 Dec), rubble, an empty
 // bush, and a burst of chips or leaves. Shows what the GameAPI said (WoodsNodeView); no rules here.
 import * as THREE from 'three';
-import { WOODS_NODES, woodsRegrowMs, type Point, type WoodsNode, type WoodsNodeView } from '@pixel-hotel/shared';
+import { WOODS, WOODS_NODES, woodsRegrowMs, type Point, type WoodsNode, type WoodsNodeView } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 import { type WoodKind, woodGeometry, woodHash } from '../outdoors/woodlandKit.ts';
 import { leafMask, NODE_CUT_R, SNOW_NODES, SNOW_TREES, woodsMaterial, type WoodsView } from './woodsScene.ts';
@@ -13,14 +13,12 @@ import { chopTreeGeometry, herbGeometry, mushroomGeometry, oreRockGeometry, rubb
 const SHAKE_MS = 320;
 const FALL_MS = 950;
 const GROW_MS = 700;
-/** A stump shows a young tree for the last part of its rest. */
-const YOUNG_PART = 0.4;
 const CHIPS = 28;
 const TREE_KINDS = ['round', 'tall', 'birch', 'spruce'] as const satisfies readonly WoodKind[];
 /** How high and wide a thing is to a finger (cells): [half width, height]. */
 const REACH: Record<WoodsNode['kind'], readonly [number, number]> = { tree: [0.62, 2.7], rock: [0.62, 0.95], patch: [0.5, 0.8] };
 
-type Look = 'whole' | 'young' | 'gone';
+type Look = 'whole' | 'gone';
 interface Item {
   node: WoodsNode;
   whole: { mesh: THREE.InstancedMesh; i: number };
@@ -73,7 +71,7 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
   };
   const keys = WOODS_NODES.map((n, i): [string, string] => {
     if (n.kind === 'tree') {
-      const north = n.y < 19 * 32;
+      const north = n.y < WOODS.river.mid * 32;
       const h = woodHash(i, 5, 2);
       const kind = north ? (h < 0.45 ? 'spruce' : h < 0.75 ? 'tall' : 'birch') : h < 0.45 ? 'round' : h < 0.75 ? 'birch' : 'tall';
       return [want(`tree-${kind}`, i, () => wood(kind as (typeof TREE_KINDS)[number]), leaves), want('stump', i, stumpGeometry, solid)];
@@ -134,8 +132,8 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
       put(it.whole, it, s * (g < 1 ? 0.35 + 0.65 * (1 - (1 - g) ** 3) : 1) * (it.node.kind === 'rock' ? 1 + wobble * 0.5 : 1), it.node.kind === 'rock' ? 0 : wobble, it.fallDir);
       put(it.gone, it, 0);
     } else {
-      put(it.whole, it, it.look === 'young' ? s * 0.34 : 0);
-      put(it.gone, it, it.node.kind === 'patch' ? s : it.look === 'young' ? 0.8 : 1);
+      put(it.whole, it, 0);
+      put(it.gone, it, it.node.kind === 'patch' ? s : 1);
     }
   };
 
@@ -173,14 +171,23 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
     n.kind === 'tree' ? [...(snow ? [hex('white')] : []), hex('tan'), hex('oak'), hex('green'), hex('sand')] : n.kind === 'rock' ? [hex('steel'), hex('silver'), hex('slate'), hex('orange')] : [hex('green'), hex('lime'), n.forage === 'berry' ? hex('sky') : hex('sand')];
 
   const lookNow = (it: Item): Look => {
-    const left = it.backAt - performance.now();
-    return left <= 0 ? 'whole' : it.node.kind === 'tree' && left < woodsRegrowMs('tree') * YOUNG_PART ? 'young' : 'gone';
+    return it.backAt <= performance.now() ? 'whole' : 'gone';
   };
   for (const it of items) draw(it);
   const box = new THREE.Box3();
   const hitAt = new THREE.Vector3();
   const dir = view.uniforms.uToCam.value;
   let since = 0;
+  /** Each kind is one mesh over the whole park: it is drawn (and throws a shadow) only while one of its things is near the view. */
+  const cull = (): void => {
+    const c = view.centre;
+    for (const m of meshes.values()) m.visible = false;
+    for (const it of items) {
+      if (Math.hypot(it.node.x / 32 - c.x, it.node.y / 32 - c.z) > c.r) continue;
+      if (it.look !== 'gone' || it.fall > 0) it.whole.mesh.visible = true;
+      if (it.look !== 'whole' || it.fall > 0) it.gone.mesh.visible = true;
+    }
+  };
 
   return {
     set(list) {
@@ -233,6 +240,7 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
       draw(it);
     },
     update(dtMs) {
+      cull();
       since += dtMs;
       const check = since > 1000;
       if (check) since = 0;

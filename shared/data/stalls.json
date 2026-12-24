@@ -846,7 +846,7 @@
         },
         {
           "id": "west",
-          "label": "Town park",
+          "label": "Park",
           "col": 0,
           "row": 22,
           "dir": "left",

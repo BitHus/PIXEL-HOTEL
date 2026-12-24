@@ -1,7 +1,7 @@
 // R22-LOOK THE WOODLAND'S BIRDS: a few round little birds that hop and peck on the open ground and flutter off to another clearing when you
 // come close. Two instanced meshes (bodies, wings). Looks only: plain sums on time, nothing to catch, count or miss.
 import * as THREE from 'three';
-import { BUILD_CELL, WOODS, WOODS_NODES, woodsCell } from '@pixel-hotel/shared';
+import { BUILD_CELL, WOODS, WOODS_NODES, woodsBlocked, woodsCell } from '@pixel-hotel/shared';
 import { triGeometry, woodHash } from '../outdoors/woodlandKit.ts';
 import { emptyTri, mixCol, pushGeo } from './woodsModels.ts';
 
@@ -16,7 +16,7 @@ export function birdSpots(): { x: number; z: number }[] {
   for (let r = 2; r < WOODS.h - 2; r++) for (let c = 2; c < WOODS.w - 2; c++) {
     if (woodHash(c, r, 91) > 0.3) continue;
     let free = true;
-    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) free &&= woodsCell(c + i, r + j) === 'open';
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) free &&= woodsCell(c + i, r + j) === 'open' && !woodsBlocked(c + i, r + j);
     const [x, z] = [c + 0.3 + 0.4 * woodHash(c, r, 92), r + 0.3 + 0.4 * woodHash(c, r, 93)];
     if (free && WOODS_NODES.every((n) => Math.hypot(n.x / BUILD_CELL - x, n.y / BUILD_CELL - z) > 1.1)) out.push({ x, z });
   }
@@ -25,7 +25,7 @@ export function birdSpots(): { x: number; z: number }[] {
 
 function bodyGeometry(): THREE.BufferGeometry {
   const t = emptyTri();
-  const ball = new THREE.IcosahedronGeometry(1, 2);
+  const ball = new THREE.IcosahedronGeometry(1, 1);
   const cone = new THREE.ConeGeometry(1, 1, 5).rotateX(Math.PI / 2);
   const back = mixCol('oak', 'steel', 0.35);
   const breast = mixCol('orange', 'red', 0.35);

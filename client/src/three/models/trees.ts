@@ -190,7 +190,7 @@ function giant(s: number, full: boolean): Built {
     hollow(out);
     for (const [x, z, r] of [[0.74, 0.66, 0.17], [-0.86, 0.56, 0.14]] as const) toadstool(out, x, z, r);
   }
-  crown(out, [{ x: 0, y: 2.5, z: 0, r: 1.05, h: 0.65 }, ...low, ...(full ? tier(3, 0.58, 2.92, 0.74, 0.54, 0.7) : []), { x: 0.05, y: full ? 3.4 : 2.9, z: -0.04, r: 0.7, h: 0.5 }], LEAF.elm, { s, seed: 23 });
+  crown(out, [{ x: 0, y: 2.5, z: 0, r: 1.05, h: 0.65 }, ...low, ...(full ? tier(3, 0.58, 2.92, 0.74, 0.54, 0.7) : []), { x: 0.05, y: full ? 3.4 : 2.9, z: -0.04, r: 0.7, h: 0.5, n: 5 }], LEAF.elm, { s, seed: 23 });
   return { soup: out, swayFrom: 1.6 * s };
 }
 /** The hole of the old tree: a pointed arch of pale wood round a dark inside, lying on the front of the trunk. */

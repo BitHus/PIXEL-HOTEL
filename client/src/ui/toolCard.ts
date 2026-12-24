@@ -18,7 +18,7 @@ interface ToolUse {
 const BLOCK_SPOTS: readonly ToolSpot[] = ['land', 'hotel', 'farm'];
 /** Weapon and armor stay as they were (phase 2 of the spec): no entry = works anywhere. */
 const USES: Partial<Record<ToolSlot, ToolUse>> = {
-  rod: { spots: ['lakeside', 'land'], home: 'lakeside', where: 'Used at the Town park and on your land.' },
+  rod: { spots: ['lakeside', 'land'], home: 'lakeside', where: 'Used in the park and on your land.' },
   axe: { spots: ['lakeside', ...BLOCK_SPOTS], home: 'lakeside', where: 'Used on trees and wooden blocks.' },
   pickaxe: { spots: BLOCK_SPOTS, home: 'mine', where: 'Used in the mine and on stone blocks.' },
   shovel: { spots: BLOCK_SPOTS, home: 'realm', where: 'Used on soil blocks.' },
@@ -26,7 +26,7 @@ const USES: Partial<Record<ToolSlot, ToolUse>> = {
   can: { spots: ['land'], home: 'realm', where: 'Used on your land.' },
 };
 
-export const HOME_NAME: Readonly<Record<ToolHome, string>> = { lakeside: 'Town park', mine: 'mine', realm: 'land' };
+export const HOME_NAME: Readonly<Record<ToolHome, string>> = { lakeside: 'park', mine: 'mine', realm: 'land' };
 
 /** The forge slot of a bag row (a starter row or a forged piece), or null. */
 export function toolSlotOf(id: string): ToolSlot | null {

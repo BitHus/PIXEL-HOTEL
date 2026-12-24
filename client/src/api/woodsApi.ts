@@ -1,5 +1,5 @@
-// LocalGameAPI helpers: R22-PLACE THE WOODLAND (shared/src/woods.ts). While the player is there (h.inWoods) the saved room stays the one
-// they left (a data place, like the castle square), so the client says where the avatar stands and the rule checks the reach. The river
+// LocalGameAPI helpers: THE PARK'S WOOD (shared/src/woods.ts). While the player is in the park (h.inWoods) the client says where the avatar
+// stands and the rule checks the reach. The river
 // fishes like a pond on the land: the lake's rules and catch with the longer wait, no gems, no streak, no chest, no big catch meter.
 import {
   applyChange, baitOk, baitPool, bonusesOf, enteredWoods, FISH_FAMILIES, fishDone, fishRecastReady, gainsSince, toolProblem, hitWoods, newWaterSession, woodsView, woodsWaterAt, WOODS_CAST_REACH_PX,
@@ -9,7 +9,7 @@ import { finitePoint } from './apiShared.ts';
 import { takeLineIn } from './fishLine.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 
-/** A cast outside the park (the river, the sea): the pond's wait and catch, from the bank the avatar stands on. Null = refused, the bait is kept. */
+/** A cast outside the pond (the river, the sea): the pond's wait and catch, from the bank the avatar stands on. Null = refused, the bait is kept. */
 export async function castWild(h: LocalGameAPI, target: Point, from: Point, water: (p: Point) => boolean, reach: number, bait?: FishBait): Promise<FishSession | null> {
   if (!finitePoint(target) || !finitePoint(from)) return null;
   if (toolProblem(h.state.player, 'rod')) return null;
@@ -24,6 +24,7 @@ export async function castWild(h: LocalGameAPI, target: Point, from: Point, wate
   }
   const s = newWaterSession('pond', h.rng, h.state.player.gear, bonusesOf(h.state.player), bait ? baitPool(bait.family) : undefined);
   h.fish = bait ? { ...s, bait: bait.dish } : s;
+  h.wildLine = true;
   return structuredClone(h.fish);
 }
 

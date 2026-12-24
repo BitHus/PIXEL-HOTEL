@@ -15,7 +15,7 @@
 // park's townsfolk and bench taps through onlineLinks().parkSeatsHeld.
 import type * as THREE from 'three';
 import {
-  DOORS_POLL_MS, liveRoomKey, liveRoomSpace, liveSpaceDef, roomArrival, type AvatarLook, type FurnitureItem, type GameAPI, type LiveSpaceDef, type LiveSpaceId, type LiveWatchSpace, type Point, type Room,
+  DOORS_POLL_MS, liveRoomKey, liveRoomSpace, liveSpaceDef, pondWirePoint, roomArrival, type AvatarLook, type FurnitureItem, type GameAPI, type LiveSpaceDef, type LiveSpaceId, type LiveWatchSpace, type Point, type Room,
 } from '@pixel-hotel/shared';
 import { createCloudApi } from '../../api/cloudApi.ts';
 import { CLOUD_SESSION_KEY, sessionToken } from '../../api/cloudSave.ts';
@@ -184,6 +184,9 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
   let wasWalking = false;
   /** I AM STUCK: the avatar was put elsewhere without a walk (more than one block since the last frame): the server hears of it like a stop. */
   let lastPos = { ...d.me.pos };
+  /** Where the server may put you. The live space 'park' is the pond's 18 x 12 cells: from the lawn or the wood the others see you at its edge. */
+  const myWire = (): Point => ((joined ?? watching) === 'park' ? pondWirePoint(d.me.pos) : d.me.pos);
+  const apart = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
   const jumped = (): boolean => {
     const was = lastPos;
     lastPos = { ...d.me.pos };
@@ -349,7 +352,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
       // NEWCOMERS: put in the space at the server's arrival spot: walk it to where we stand (as a member does).
       if (m.t === 'space_state' && seenNow()) {
         walks.reset();
-        walks.push(d.me.pos);
+        walks.push(myWire());
       }
       return;
     }
@@ -364,7 +367,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     if (m.t === 'space_state') {
       // The server put us on its arrival spot: walk it to where we stand here.
       walks.reset();
-      walks.push(d.me.pos);
+      walks.push(myWire());
       // L20: no 'nobody else here yet' toast any more; only a count when someone is here.
       const others = m.members.filter((x) => x.sid !== store.you).length;
       if (others > 0) d.toast(`Online: ${others} other player${others === 1 ? '' : 's'} here`);
@@ -429,7 +432,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     const end = path[path.length - 1];
     wake();
     const here = joined ?? (seenNow() ? watching : null);
-    if (here && end && !onFixedSeat(defFor(here), end)) walks.push(end);
+    if (here && end && !onFixedSeat(defFor(here), end)) walks.push(here === 'park' ? pondWirePoint(end) : end);
     follow(path, arrive, ring);
   };
   const sit = d.me.sit.bind(d.me);
@@ -619,7 +622,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     // A stop (stick let go, an arrival short of the target): tell the server where we stand.
     const walking = d.me.c.walking;
     const last = walks.lastSent;
-    if ((jumped() || wasWalking) && !walking && !d.me.c.seated && last && Math.hypot(last.x - d.me.pos.x, last.y - d.me.pos.y) > STOP_SEND_PX) walks.push(d.me.pos);
+    if ((jumped() || wasWalking) && !walking && !d.me.c.seated && last && apart(last, myWire()) > STOP_SEND_PX) walks.push(myWire());
     wasWalking = walking;
     const send = walks.tick(now);
     if (send) socket.walk(send.x, send.y);
@@ -666,7 +669,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
       // NEWCOMERS: the own walks go out like a member's (a stop short of the target too).
       const walking = d.me.c.walking;
       const last = walks.lastSent;
-      if ((jumped() || wasWalking) && !walking && !d.me.c.seated && last && Math.hypot(last.x - d.me.pos.x, last.y - d.me.pos.y) > STOP_SEND_PX) walks.push(d.me.pos);
+      if ((jumped() || wasWalking) && !walking && !d.me.c.seated && last && apart(last, myWire()) > STOP_SEND_PX) walks.push(myWire());
       wasWalking = walking;
       const send = walks.tick(now);
       if (send) socket.walk(send.x, send.y);

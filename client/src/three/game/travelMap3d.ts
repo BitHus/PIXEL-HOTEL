@@ -2,8 +2,8 @@
 // wereldkaart, left strip): the WORLD page of the one Map screen (World / Town tabs, travelTabs.ts). A painted country (mapArt.ts) with one big
 // picture per place, its name on a plaque right under it, winding roads to the places that are open, the others dimmed with a padlock, and a red
 // 'You' pointer. DOOR INTENT: one tap PICKS a place (the card under the board says what it is), Go there or a second tap travels through
-// go(place), the same entry as before (places3d.ts). The town park and the woodland are ONE spot, 'Park': Go there = the park, The woods = the
-// wood behind it. South Beach and the carnival are reached through the town, so their card leads to the square. Under it every place as a row and
+// go(place), the same entry as before (places3d.ts). The park (pond, lawn and wood in one) is the spot 'Park'.
+// South Beach and the carnival are reached through the town, so their card leads to the square. Under it every place as a row and
 // the Grand Hotel's Rooms list (My room, Popular, New, Search by name). Pins come from the pure travelPins(); rooms from roomsView().
 import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
@@ -18,8 +18,8 @@ import { lockPart, type LockProgress, stageLock } from './lockText.ts';
 import { EMPTY_LINES } from '../../ui/emptyLines.ts';
 import { TRAVEL_SHEET_TITLE, travelTabStrip, travelTabsShown } from './travelTabs.ts';
 
-/** The map's spots. 'grand' = the Grand Hotel (H2), 'farm' only while the old farm room still grows, 'lakeside' = the Park (with the woodland behind
- *  it), 'square' = Castle Square (while its flag is on), 'beach' and 'carnival' = reached through the town. */
+/** The map's spots. 'grand' = the Grand Hotel (H2), 'farm' only while the old farm room still grows, 'lakeside' = the Park (pond and
+ *  wood), 'square' = Castle Square (while its flag is on), 'beach' and 'carnival' = reached through the town. */
 export type PinId = 'tavern' | 'realm' | 'farm' | 'grand' | 'square' | 'lakeside' | 'mine' | 'dungeon' | 'beach' | 'carnival';
 
 export interface Pin {
@@ -38,8 +38,6 @@ export interface Pin {
   wish?: string;
   /** Reached through Castle Square, never straight from the map. */
   viaTown?: true;
-  /** The wood behind the park: closed (why) or open, and whether the player is in it. */
-  woods?: { locked: string | null; here: boolean };
   /** The picture's middle on a tall board (a phone) and on a wide one, in percent. */
   x: number;
   y: number;
@@ -54,7 +52,7 @@ type Spot = Pick<Pin, 'place' | 'name' | 'status' | 'x' | 'y' | 'wx' | 'wy'>;
 const LAYOUT: Record<PinId, Spot> = {
   mine: { place: 'mine', name: 'Mine tunnel', x: 25, y: 11, wx: 13, wy: 18, status: 'Mine ore for the forge' },
   dungeon: { place: 'dungeon', name: 'The crypt', x: 76, y: 10, wx: 38, wy: 16, status: 'Fight and bring loot home' },
-  lakeside: { place: 'lakeside', name: 'Park', x: 24, y: 30, wx: 63, wy: 18, status: 'Fish, chop wood, sit by the pond' },
+  lakeside: { place: 'lakeside', name: 'Park', x: 24, y: 30, wx: 63, wy: 18, status: 'A pond, a river and a wood: fish, chop, gather' },
   grand: { place: null, name: 'Grand Hotel', x: 77, y: 29, wx: 88, wy: 17, status: 'Meet people, find rooms' },
   tavern: { place: 'shop', name: 'Your tavern', x: 24, y: 49, wx: 15, wy: 50, status: 'Earn by serving food and drinks' },
   square: { place: null, name: 'Castle Square', x: 76, y: 48, wx: 48, wy: 50, status: 'Market stalls: seeds, furniture, blocks, hats, parcels' },
@@ -110,9 +108,6 @@ export function travelPins(cards: readonly PlaceCard[], oneWorld: boolean, grand
     // A card the host did not make (the realm before its run exists) is not a pin.
     if (!c) continue;
     const pin: Pin = { ...l, id, status: c.status || l.status, locked: c.locked, here: c.here, badge: c.badge, ...lock };
-    // THE PARK: the town park and the woodland are one spot; the wood keeps its own step on the ladder.
-    const wood = id === 'lakeside' ? byPlace.get('woods') : undefined;
-    if (wood) pin.woods = { locked: open('woods') ? wood.locked : stageLock('woods', have).locked, here: wood.here };
     pins.push(pin);
   }
   return pins;
@@ -259,13 +254,12 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
     const square = opts.square ? { status: opts.square.status(), here: opts.square.here() } : null;
     const pins = travelPins(lastCards, opts.oneWorld, grand, square, stageOpen, lockProgress(), opts.ways?.() ?? {});
     const wishes = opts.wishes?.() ?? {};
-    for (const p of pins) if (p.place && !p.locked) p.wish = wishes[p.place] ?? (p.woods && !p.woods.locked ? wishes.woods : undefined);
-    const inPin = (p: Pin): boolean => p.here || (p.woods?.here ?? false);
+    for (const p of pins) if (p.place && !p.locked) p.wish = wishes[p.place];
     // The guide's place is picked when the map opens, so one tap on Go there follows the guide.
     const guided = pins.find((p) => p.id === guidePin() && !p.here);
     if (guided && sel !== guided.id) sel = guided.id;
     if (sel && !pins.some((p) => p.id === sel && !p.here)) sel = null;
-    const here = pins.find(inPin);
+    const here = pins.find((p) => p.here);
 
     const board = el('div', 'tm-board');
     const art = document.createElement('canvas');
@@ -278,7 +272,7 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
     // The names live in their own layer, placed by the pure label rule (travelLabels.ts): they never overlap or leave the board.
     const words = el('div', 'tm-words');
     words.setAttribute('aria-hidden', 'true');
-    const wordEls = pins.map((p) => el('span', `map-plaque tm-label${inPin(p) ? ' here' : ''}${p.locked ? ' locked' : ''}`, p.name));
+    const wordEls = pins.map((p) => el('span', `map-plaque tm-label${p.here ? ' here' : ''}${p.locked ? ' locked' : ''}`, p.name));
     words.append(...wordEls);
 
     // The pick card under the board: the picture, the name, one line, and Go there (only when it can go).
@@ -297,14 +291,11 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
     pickText.append(pickName, pickLineEl, pickLock, pickBar, pickWish);
     const go = el('button', 'btn primary tm-go', 'Go there');
     go.type = 'button';
-    const woods = el('button', 'btn tm-worlds tm-woods', 'The woods');
-    woods.type = 'button';
-    woods.addEventListener('click', () => opts.go('woods'));
     const worlds = el('button', 'btn tm-worlds', 'Your worlds');
     worlds.type = 'button';
     worlds.addEventListener('click', () => opts.worlds?.open());
     const acts = el('div', 'tm-acts');
-    acts.append(go, woods, worlds);
+    acts.append(go, worlds);
     const elsewhere = opts.worlds?.hereName() ?? null;
     pick.append(pickPic, pickText, acts);
     // CALM PLACES 20 DEC (tester 20 Dec B: the picked place showed twice, in the pick card and in the list): its row steps out of the list.
@@ -316,19 +307,17 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
       pickWish.textContent = p?.wish ?? '';
       pickWish.hidden = !p?.wish;
       pickLineEl.hidden = !!p?.wish && note === undefined; // the wish is the reason to go: one line, the card keeps its height
-      const shut = p?.locked ?? (p?.woods?.locked ? `The woods: ${p.woods.locked.split('. ')[0]!.replace(/\.$/, '')}` : null);
+      const shut = p?.locked ?? null;
       pickLock.textContent = shut ?? '';
       pickLock.hidden = shut === null;
       const part = p?.locked ? lockPart(p.locked) : null;
       pickBar.hidden = part === null;
       pickFill.style.width = `${Math.round((part ?? 0) * 100)}%`;
       worlds.hidden = !(opts.worlds?.shown() ?? false) || !(p ? p.id === 'realm' && !p.locked : elsewhere !== null || here?.id === 'realm');
-      const wood = (p ?? here)?.woods;
-      woods.hidden = !wood || wood.locked !== null || wood.here || (p?.locked ?? null) !== null;
       const shown = p ?? here;
       pickPic.replaceChildren(shown ? mapArtImg(PIC[shown.id], 1, '', shown.locked !== null) : mapArtImg('doll', 2));
       if (!p) {
-        pickName.textContent = here || elsewhere ? `You are at ${here ? (here.here ? here.name : 'the woods') : elsewhere}` : 'Where to?';
+        pickName.textContent = here || elsewhere ? `You are at ${here ? (here.id === 'lakeside' ? 'the park' : here.name) : elsewhere}` : 'Where to?';
         pickLineEl.textContent = note ?? 'Tap a place on the map to see it.';
         go.hidden = true;
         delete go.dataset.pin;
@@ -355,7 +344,7 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
     };
     const pics = pins.map((p) => mapArtImg(PIC[p.id], 1, 'tm-pic', p.locked !== null));
     const pinEls = pins.map((p, i) => {
-      const b = el('button', `tm-pin pin-${p.id}${inPin(p) ? ' here' : ''}${p.locked ? ' locked' : ''}`);
+      const b = el('button', `tm-pin pin-${p.id}${p.here ? ' here' : ''}${p.locked ? ' locked' : ''}`);
       b.type = 'button';
       b.dataset.pin = p.id;
       b.append(pics[i]!);
@@ -440,7 +429,7 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
     const addRow = (p: Pin, name: string, sub: string, state: { locked: boolean; here: boolean; tag: string }, go: (() => void) | null): void => {
       const r = el('button', `tm-row${state.here ? ' here' : ''}${state.locked ? ' locked' : ''}`);
       r.type = 'button';
-      r.dataset.pin = name === p.name ? p.id : 'woods';
+      r.dataset.pin = p.id;
       r.hidden = p.id === sel;
       rowEls.push(r);
       r.append(mapArtImg(PIC[p.id], 1, 'tm-row-pic', state.locked));
@@ -456,8 +445,6 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
     };
     for (const p of pins) {
       addRow(p, p.name, p.locked ?? (p.here ? 'You are here' : p.status), { locked: p.locked !== null, here: p.here, tag: p.id === 'grand' ? 'Soon' : 'Locked' }, canGo(p) ? () => travelTo(p) : null);
-      const w = p.locked ? undefined : p.woods;
-      if (w) addRow(p, 'The woods', w.locked ?? (w.here ? 'You are here' : 'Behind the park: gather, chop, break rocks, fish the river'), { locked: w.locked !== null, here: w.here, tag: 'Locked' }, w.locked || w.here ? null : () => opts.go('woods'));
     }
     const roomsBtn = el('button', 'btn tm-rooms-open', 'Rooms in the Grand Hotel');
     roomsBtn.type = 'button';

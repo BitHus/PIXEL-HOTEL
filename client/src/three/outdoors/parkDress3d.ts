@@ -1,11 +1,12 @@
 // L2e TOWN PARK slice 1 (docs/PLAN-TOWN-PARK.md): the lakeside dressed as the town park. The south GATE (DOORS D9: two old trees bent into an arch
-// with a castle board and a hanging lantern: the way back to the square), low clipped HEDGES with flower strips, wooden BENCHES that
-// face the pond, iron LAMP POSTS that glow at night with a soft pool on the grass, and a GRAVEL PATH from the gate to the pier. Look only
+// with a hanging lantern: the way into the wood), low clipped HEDGES with flower strips, wooden BENCHES that
+// face the pond, iron LAMP POSTS that glow at night with a soft pool on the grass. The paths are the ground's own (woods/woodsScene.ts). Look only
 // (parkPlan.ts keeps it out of the way). Every plain colour is ONE lite batch (room/mergeStatic.ts): the dressing costs 4 draw calls
 // (batch, lamp glass, night pools, flowers) + a shadow proxy. No rules here.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { box, cyl, hex, U } from '../kit.ts';
+import { LAKE_COLS, LAKE_ROWS } from '@pixel-hotel/shared';
+import { box, cyl, hex } from '../kit.ts';
 import { mergeStatic } from '../room/mergeStatic.ts';
 import { lanternPost, timberBench } from '../square/streetPieces3d.ts';
 import { type Bunch, crown as addCrown, LEAF, type Soup } from '../nature/foliage.ts';
@@ -16,9 +17,8 @@ export interface ParkDress {
   group: THREE.Group;
   /** The lamps' glass (its glow follows the hour: lakeSee3d.ts must not copy it). */
   glass: THREE.Material;
-  /** Midwinter: what is kept clear of snow (the trodden path, the swept benches); empty otherwise. */
+  /** Midwinter: what is kept clear of snow (the swept benches); empty otherwise. */
   bare: readonly THREE.Object3D[];
-  night(n: boolean): void;
   /** TOWN 10 DEC: the park follows the town's hour grade: lamps and their pools fade in with the dark (0 day .. 1 night). */
   dusk(dark: number): void;
 }
@@ -61,8 +61,8 @@ function limb(p: THREE.Object3D, a: readonly [number, number], b: readonly [numb
 
 /**
  * DOORS D9 (PLAN-DOORS-14DEC 3, 'PARK'): the south gate is TWO OLD TREES that bend toward each other into an arch, their crowns meeting
- * over the path, a lantern hanging where they touch (glass = the night glow material) and the little castle board nailed to the left trunk
- * (the way back to the square). Same spot and width as the old stone gate; about 600 triangles, all in the park's one lite batch.
+ * over the path, a lantern hanging where they touch (glass = the night glow material). Since 24 Dec 2026 it is the way from the pond into the
+ * wood (the town gate stands in the east, woods/parkPieces3d.ts), and the board on the left trunk shows a tree; about 600 triangles, all in the park's one lite batch.
  */
 function gate(p: THREE.Object3D, glass: THREE.Material, g: ParkPlan['gate']): void {
   const half = g.gap / 2 + 0.3;
@@ -93,67 +93,14 @@ function gate(p: THREE.Object3D, glass: THREE.Material, g: ParkPlan['gate']): vo
   box(p, 0.24, 0.05, 0.24, 'ink', g.x, 2.08, g.z + 0.02, 0);
   box(p, 0.18, 0.24, 0.18, glass, g.x, 1.84, g.z + 0.02, 0);
   box(p, 0.22, 0.04, 0.22, 'ink', g.x, 1.8, g.z + 0.02, 0);
-  // The board on the left trunk, facing the park: a little castle painted on it (a wall with three merlons and a door).
+  // The board on the left trunk, facing the pond: a little tree painted on it (the way into the wood).
   const bx = g.x - half + 0.02;
-  const bz = g.z + 0.22;
+  const bz = g.z - 0.22;
   box(p, 0.62, 0.34, 0.05, 'oak', bx, 0.95, bz, 0);
-  box(p, 0.52, 0.24, 0.02, 'cream', bx, 1.0, bz + 0.03, 0);
-  box(p, 0.3, 0.08, 0.01, 'slate', bx, 1.06, bz + 0.045, 0);
-  for (const mx of [-0.11, 0, 0.11]) box(p, 0.06, 0.05, 0.01, 'slate', bx + mx, 1.14, bz + 0.045, 0);
-  box(p, 0.07, 0.06, 0.012, 'walnut', bx, 1.06, bz + 0.05, 0);
-}
-
-/** The gravel path: a ribbon along the plan's points, slightly above the grass, warm tan with a soft speckle (vertex colours). */
-function gravelPath(points: readonly { x: number; z: number }[], width: number, winter = false): THREE.Mesh {
-  const pos: number[] = [];
-  const col: number[] = [];
-  const idx: number[] = [];
-  const base = new THREE.Color(hex('tan'));
-  const edge = new THREE.Color(hex('sand'));
-  if (winter) {
-    // Trodden snow: the gravel shows through in the middle, the edges are pressed snow.
-    base.lerp(new THREE.Color(hex('silver')), 0.5);
-    edge.lerp(new THREE.Color(hex('silver')), 0.85);
-  }
-  const c = new THREE.Color();
-  const steps: { x: number; z: number; nx: number; nz: number }[] = [];
-  for (let i = 0; i < points.length - 1; i++) {
-    const a = points[i]!;
-    const b = points[i + 1]!;
-    const len = Math.hypot(b.x - a.x, b.z - a.z);
-    const n = Math.max(2, Math.ceil(len / 0.35));
-    for (let k = 0; k < n; k++) {
-      const t = k / n;
-      steps.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, nx: -(b.z - a.z) / len, nz: (b.x - a.x) / len });
-    }
-  }
-  const last = points[points.length - 1]!;
-  const prev = steps[steps.length - 1]!;
-  steps.push({ x: last.x, z: last.z, nx: prev.nx, nz: prev.nz });
-  steps.forEach((s, i) => {
-    // The edge wobbles a little, so it reads trodden, not drawn with a ruler.
-    const wL = width / 2 + (hash2(i, 1, 31) - 0.5) * 0.14;
-    const wR = width / 2 + (hash2(i, 2, 31) - 0.5) * 0.14;
-    for (const [w, k] of [[-wL, 0], [0, 1], [wR, 2]] as const) {
-      pos.push(s.x + s.nx * w, 0.014, s.z + s.nz * w);
-      c.copy(k === 1 ? base : edge).multiplyScalar(0.92 + hash2(i, k, 37) * 0.12);
-      col.push(c.r, c.g, c.b);
-    }
-    if (i > 0) {
-      const a = (i - 1) * 3;
-      const b = i * 3;
-      idx.push(a, a + 1, b, a + 1, b + 1, b, a + 1, a + 2, b + 1, a + 2, b + 2, b + 1);
-    }
-  });
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  geo.setIndex(idx);
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_v, i) => (i % 3 === 1 ? 1 : 0)), 3));
-  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2 }));
-  m.receiveShadow = true;
-  m.name = 'park-path';
-  return m;
+  box(p, 0.52, 0.24, 0.02, 'cream', bx, 1.0, bz - 0.03, 0);
+  box(p, 0.05, 0.1, 0.012, 'walnut', bx, 1.01, bz - 0.045, 0);
+  box(p, 0.22, 0.06, 0.012, 'forest', bx, 1.09, bz - 0.045, 0);
+  box(p, 0.13, 0.06, 0.012, 'forest', bx, 1.15, bz - 0.045, 0);
 }
 
 /** Soft warm pools under the lamps at night: one mesh of flat discs, additive. */
@@ -186,9 +133,9 @@ function poolTexture(): THREE.Texture {
   return poolTex;
 }
 
-/** Builds the park dressing for the lakeside room (w x h cells, door middle at doorX cells) under `parent`. */
-export function buildParkDress(parent: THREE.Object3D, roomW: number, roomH: number, doorXPx: number, winter = false): ParkDress {
-  const plan = parkPlan(roomW / U, roomH / U, doorXPx / U);
+/** Builds the pond garden's dressing under `parent`. */
+export function buildParkDress(parent: THREE.Object3D, winter = false): ParkDress {
+  const plan = parkPlan(LAKE_COLS, LAKE_ROWS, LAKE_COLS / 2);
   const group = new THREE.Group();
   group.name = 'park-dress';
   const glass = new THREE.MeshStandardMaterial({ color: hex('butter'), emissive: new THREE.Color(hex('orange')), emissiveIntensity: 0.25, roughness: 0.4 });
@@ -205,8 +152,6 @@ export function buildParkDress(parent: THREE.Object3D, roomW: number, roomH: num
     group.add(benches);
     mergeStatic(benches, { lite: true });
   }
-  const path = gravelPath(plan.path, plan.pathWidth, winter);
-  group.add(path);
   if (!winter) group.add(flowerMesh(plan.flowers.map((f, i) => ({ x: f.x, z: f.z, k: hash2(i, 3, 71) }))));
   const pools = lightPools([...plan.lamps, { x: plan.gate.x, z: plan.gate.z - 0.4 }]);
   group.add(pools);
@@ -214,12 +159,7 @@ export function buildParkDress(parent: THREE.Object3D, roomW: number, roomH: num
   return {
     group,
     glass,
-    bare: winter ? [path, benches] : [],
-    night(n) {
-      glass.emissiveIntensity = n ? 2.2 : 0.25;
-      pools.visible = n;
-      (pools.material as THREE.MeshBasicMaterial).opacity = 0.75;
-    },
+    bare: winter ? [benches] : [],
     dusk(dark) {
       const k = Math.max(0, Math.min(1, dark));
       glass.emissiveIntensity = 0.25 + (2.2 - 0.25) * k;

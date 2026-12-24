@@ -57,17 +57,10 @@ export function leafyTree(s = 1, tone = 0): THREE.Group {
   t.add(crown, soupMesh(wood));
   return t;
 }
-/** What is left of a chopped tree, and the young tree that grows from it. */
+/** What is left of a chopped tree till it is back. */
 export function treeStump(r = 0.22, h = 0.28): THREE.Mesh {
   const s = soup();
   stump(s, 0, 0, 0, { r, h, n: 8, seed: 3, moss: true }, BARK.oak);
-  return soupMesh(s);
-}
-export function youngTree(): THREE.Mesh {
-  const s = soup();
-  stump(s, 0, 0, 0, { r: 0.2, h: 0.2, n: 8, seed: 3 }, BARK.oak);
-  trunk(s, 0.05, 0.18, 0, { line: [[0, 0, 0, 0.04], [0, 0.46, 0, 0.03]], n: 4 }, BARK.birch);
-  addCrown(s, [{ x: 0.05, y: 0.74, z: 0, r: 0.2, h: 0.17 }, { x: -0.08, y: 0.6, z: 0.05, r: 0.13, h: 0.11 }, { x: 0.17, y: 0.62, z: -0.04, r: 0.13, h: 0.11 }], LEAF.apple, { seed: 2 });
   return soupMesh(s);
 }
 

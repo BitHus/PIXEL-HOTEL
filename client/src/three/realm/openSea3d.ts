@@ -134,7 +134,7 @@ function islet(m: Mesh, seed: number, i: Islet): void {
     addWood(m, kind, k, i.x + dx + 0.5, Y + 1 + g, i.z + dz + 0.5, seaHash(seed, i.id, 400 + k) * 6.28, 0.85 + 0.35 * seaHash(seed, i.id, 300 + k), 0.94 + 0.12 * seaHash(seed, i.id, 350 + k));
     return true;
   };
-  const trees = i.r <= 3 ? 2 : i.kind === 'pines' ? 13 : 8;
+  const trees = i.r <= 3 ? 2 : i.kind === 'pines' ? 10 : 7;
   let n = 0;
   for (let k = 0; k < 70 && n < trees; k++) if (put(pool[(i.id + n) % pool.length]!, 1.3, k, 1)) n++;
   n = 0;

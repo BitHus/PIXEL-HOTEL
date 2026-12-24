@@ -251,7 +251,7 @@ export const LAKE_LEAF_GAP_MS = 6000;
  * there (and its south gate back). Kill switch; `?park=0` / `?park=1` per page (townPark.ts parkOnOf). Rules and save data unchanged. */
 export const TOWN_PARK_ENABLED = true;
 /** The park's name where the lakeside was called 'Lake and woods' (Travel pin, ribbon, cards) while the park is on. */
-export const TOWN_PARK_NAME = 'Town park';
+export const TOWN_PARK_NAME = 'Park';
 /** F-E THE ONE THAT GOT AWAY (fishEscape.ts, display only): an escaped fish whose size is at least this far up its species' range
  *  (0..1) is called 'a big one'. */
 export const FISH_BIG_ESCAPE_T = 0.7;

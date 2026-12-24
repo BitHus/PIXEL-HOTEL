@@ -23,7 +23,7 @@ import { mergeGains,
   type StyleKind, type WorldType, type ShowcaseView, type Rng, type NewPlayerChoice, type ServeResult, type SplicePreview,
   type Avatar, type AvatarLook, type BagTab, type SlotLayout, type SlotRef, type HandSlot, type Equipped, type ChatLine, type FurnitureItem,
   type GameAPI, type GameState, type Inventory, type ItemsResult, type NavGrid, type PlaceAt, type PlacedPlace, type PlacingSession, type SnapMode,
-  type Player, type Point, type Rect, type Room, type RoomState, type SitResult,
+  parkRoom, type Player, type Point, type Rect, type Room, type RoomState, type SitResult,
   type RatsRound,
 } from '@pixel-hotel/shared';
 import type { CarnivalGameId, CarnivalPlay, CarnivalView } from '@pixel-hotel/shared';
@@ -867,8 +867,13 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   wateringOn(): boolean { return this.watering ?? WATERING_ENABLED; }
   async realmPlantTree(host: RealmCell, sapling: SeedId): Promise<RealmResult> { return realmApi.realmPlantTree(this, host, sapling); }
   async getRealmTrees(): Promise<RealmTreeView[]> { return realmApi.getRealmTrees(this); }
-  // R22-PLACE THE WOODLAND (client/src/api/woodsApi.ts). True while the player is there (session only).
+  // THE PARK'S WOOD (client/src/api/woodsApi.ts). True while the player is in the park (session only); wildLine = the running line is in the river
+  // or the sea, not in the pond (no gems, streak or big catch meter).
   inWoods = false;
+  wildLine = false;
+  /** The lakeside is walked as the whole park (woodsLayout.ts parkRoom). The frozen 2D game sets false: its lake is the 18 x 12 cells. */
+  parkWide = true;
+  wide(room: Room): Room { return this.parkWide ? parkRoom(room) : room; }
   async woodsVisit(inside: boolean): Promise<WoodsNodeView[]> { return woodsApi.woodsVisit(this, inside); }
   async getWoods(): Promise<WoodsNodeView[]> { return woodsApi.getWoods(this); }
   async hitWoods(id: string, from: Point): Promise<{ result: WoodsHitResult; gains: GainList }> { return woodsApi.hitWoods(this, id, from); }

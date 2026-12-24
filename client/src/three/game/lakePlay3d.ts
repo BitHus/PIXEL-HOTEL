@@ -1,5 +1,5 @@
 // THE LAKESIDE in 3D play (the 3D port of lakeside/lakesideScreen.ts): the 8 trees (tap or hold to chop: walk next to it, swing at
-// the axe cooldown, a shake per hit, a fall, a stump that grows back through a sapling, from LakesideView), and FISHING (tap the water:
+// the axe cooldown, a shake per hit, a fall, a stump that grows back, from LakesideView), and FISHING (tap the water:
 // walk to the cast spot the API picks, cast, the bobber floats, nibbles and goes UNDER on a bite; then the reel in the 2D fish bar,
 // ui/fishBar.ts). While the line is out a press anywhere on the room is the reel press (press = hook / push the box, release = let go),
 // like the pour. The session runs in shared/src/fishing.ts through the GameAPI (fishStart / fishStep / fishStop). No rules here.
@@ -7,13 +7,13 @@
 // realm scene: the realm hands it a tap on a water column and its own walk; shared/src/realm/pond.ts picks the bank cell (never water).
 import './lakeBait3d.css';
 import './fishCalm3d.css';
-import { createDoorWatch, matMiddle, OUT_DOWN, tapsDoorway, type DoorHere } from './doorIntent.ts';
+import { createDoorWatch, matMiddle, OUT_RIGHT, tapsDoorway, type DoorHere } from './doorIntent.ts';
 import { bagBait, recordBagCatch, refreshBagBait, setBagFishRecords } from './bagBait.ts';
 import * as THREE from 'three';
 import type { NeededTool } from '@pixel-hotel/shared';
 import {
-  atJetty, AXE_COOLDOWN_MS, bandOdds, getSurpriseSource, escapeText, BASE_CATCH_TYPES, bobberState, dragRoom, fishTopSpeed, FISH_STREAK_N, CHOP_REACH_PX, FISH_NIBBLE_PULSE_MS, FISH_TICK_MS, PALETTE, RANK_COLORS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, TREE_REGROW_MS, weighInTalkLine, weighInView, type WeighInView,
-  isPaletteName, nearestPondCast, onParkGate, paletteColor, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type FishInput, type FishUpdate, type FishBait, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type RealmCell, type RealmGrid, type Room,
+  atJetty, AXE_COOLDOWN_MS, bandOdds, getSurpriseSource, escapeText, BASE_CATCH_TYPES, bobberState, dragRoom, fishTopSpeed, FISH_STREAK_N, CHOP_REACH_PX, FISH_NIBBLE_PULSE_MS, FISH_TICK_MS, PALETTE, RANK_COLORS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, weighInTalkLine, weighInView, type WeighInView,
+  isPaletteName, nearestPondCast, pondRoom, onParkGate, paletteColor, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type FishInput, type FishUpdate, type FishBait, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type RealmCell, type RealmGrid, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { topMark } from '../audio/dayCues3d.ts';
@@ -25,7 +25,7 @@ import type { Toast } from '../../ui/toast.ts';
 import { lacksTool, offerTool } from './toolTake3d.ts';
 import type { Screen } from '../core/input.ts';
 import { ball, cyl, reducedMotion, U } from '../kit.ts';
-import { leafyTree, treeStump, youngTree } from '../outdoors/outdoorKit.ts';
+import { leafyTree, treeStump } from '../outdoors/outdoorKit.ts';
 import { WATER_Y } from '../outdoors/lakeScene.ts';
 import { cloneWithSnow, parkWinter, snowCover } from '../outdoors/parkWinter3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
@@ -69,7 +69,6 @@ import { weighInCatchText, weighInDoneText, weighInWaitText } from './weighInTex
 
 const SHAKE_MS = 220;
 const FALL_MS = 520;
-const SAPLING_PART = 0.3;
 const CAST_MS = 420;
 /** The body's own fishing poses (people/pose3d.ts). */
 const ANGLER: readonly (string | null)[] = ['cast', 'angle', 'reel'];
@@ -78,12 +77,11 @@ const BOBBER_SCALE = 2.4;
 /** The axe stays in the hand this long after a swing. */
 const AXE_MS = 900;
 
-type TreeLook = 'tree' | 'stump' | 'sapling';
+type TreeLook = 'tree' | 'stump';
 interface Tree3d {
   root: THREE.Group;
   tree: THREE.Group;
   stump: THREE.Group;
-  sapling: THREE.Group;
   look: TreeLook | null;
   shake: number;
   fall: number;
@@ -104,8 +102,10 @@ export interface Lake3dHooks {
   popups: GainPopups;
   /** The bag and the Book changed. */
   afterChange(): void;
-  /** L2e TOWN PARK: stepping onto the park's south gate (the door cells) walks back onto the castle square. Absent = no gate (park off). */
+  /** L2e TOWN PARK: stepping onto the park's town gate walks back onto the castle square. Absent = no gate (park off). */
   toTown?(): void;
+  /** Nothing open on top: no gate button over the map or a panel. */
+  playing?(): boolean;
   /** Same destination as the tavern pin on the travel map. */
   toTavern?(): void;
   /** SURPRISE LADDER V5: a chest landed from the line goes to the shared opening (fx/surpriseOpen3d.ts). */
@@ -157,12 +157,11 @@ export function setupLake3d(h: Lake3dHooks) {
     const size = 0.95 + (i % 3) * 0.12;
     const tree = leafyTree(size, i);
     const stump = new THREE.Group().add(treeStump());
-    const sapling = new THREE.Group().add(youngTree());
-    root.add(tree, stump, sapling);
+    root.add(tree, stump);
     group.add(root);
-    return { root, tree, stump, sapling, look: null, shake: 0, fall: 0, size, fade: 1, own: null };
+    return { root, tree, stump, look: null, shake: 0, fall: 0, size, fade: 1, own: null };
   });
-  // MIDWINTER: snow on the choppable trees, stumps and saplings, like the rest of the park (only the park: h.toTown).
+  // MIDWINTER: snow on the choppable trees and stumps, like the rest of the park (only the park: h.toTown).
   if (h.toTown && parkWinter()) for (const tr of trees) snowCover(tr.root);
   /** F1: eases a tree to see-through (or back). The clear copies of its materials exist only while it is not solid. */
   const fadeTree = (tr: Tree3d, want: number, dtMs: number): void => {
@@ -206,7 +205,7 @@ export function setupLake3d(h: Lake3dHooks) {
   };
   const lookOf = (i: number): TreeLook => {
     const left = regrowLeft(i);
-    return left === null ? 'tree' : left <= TREE_REGROW_MS * SAPLING_PART ? 'sapling' : 'stump';
+    return left === null ? 'tree' : 'stump'; // no mini tree while it grows back (owner 24 Dec)
   };
   /** WHAT BITES NOW: the small row of shapes while the player stands at the jetty (biteTray3d.ts). */
   const tray = createBiteTray(h.ui);
@@ -221,7 +220,7 @@ export function setupLake3d(h: Lake3dHooks) {
   };
   const pickTree = (ray: THREE.Raycaster, ground: Point | null): number | null => {
     // L2e check 9 Dec: three.js rays also hit HIDDEN meshes: a felled tree's hidden crown stood over the water and ate the cast tap
-    // ('This tree grows back'). Only a hit whose whole chain is visible counts (the stump or sapling still does).
+    // ('This tree grows back'). Only a hit whose whole chain is visible counts (the stump still does).
     const shown = (x: THREE.Object3D | null): boolean => {
       for (let p = x; p; p = p.parent) if (!p.visible) return false;
       return true;
@@ -389,6 +388,8 @@ export function setupLake3d(h: Lake3dHooks) {
   let pondShow: ReturnType<typeof setupCatchShow3d> | null = null;
   let pondScene: THREE.Object3D | null = null;
   let inPond = false;
+  /** This line is in the park's river, not in the pond (its shore and depth rules do not count). */
+  let river = false;
   let casting = false;
   /** Whether realmFish took the bait. Lake and home pond casts read the bag directly. */
   let castBaited: boolean | null = null;
@@ -555,6 +556,7 @@ export function setupLake3d(h: Lake3dHooks) {
   /** The line goes out toward `spot` (world, on the water): the rod in the hand, the bar waits. Returns the cast's generation. */
   function beginCast(spot: THREE.Vector3): number {
     const my = ++gen;
+    river = false;
     target = spot;
     casting = true;
     show.close();
@@ -610,8 +612,8 @@ export function setupLake3d(h: Lake3dHooks) {
       hookAge = 1e9;
       openLeap = false;
       prevMood = undefined;
-      landWord = inPond ? null : castWord(s);
-      bar.note(s.chest ? CHEST_WAIT_NOTE : roundLine ? threeCastWait(roundLine) : inPond ? '' : weighLine || (weighDone && gen % 2 === 1 ? weighDone : tallyLine)); // F-C: next week's fish every other cast once done
+      landWord = inPond || river ? null : castWord(s);
+      bar.note(s.chest ? CHEST_WAIT_NOTE : roundLine ? threeCastWait(roundLine) : inPond || river ? '' : weighLine || (weighDone && gen % 2 === 1 ? weighDone : tallyLine)); // F-C: next week's fish every other cast once done
       castAge = reducedMotion() ? 0 : -CAST_LOOSE_MS; // the rod goes back first, the line leaves with the whip
       if (castAge < 0) me.c.gesture('cast'); // it ends in the waiting pose
       nibbled = false;
@@ -629,7 +631,7 @@ export function setupLake3d(h: Lake3dHooks) {
    *  open water all the way (never from under the pier or across the bank); in realm water a random side near straight out. */
   function openWaterSide(): number {
     const rnd = (Math.random() - 0.5) * 1.2;
-    if (inPond || !target) return rnd;
+    if (inPond || river || !target) return rnd;
     const p = me.c.root.position;
     const base = Math.atan2(target.z - p.z, target.x - p.x);
     for (const off of [rnd, 0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1, Math.PI]) {
@@ -641,7 +643,7 @@ export function setupLake3d(h: Lake3dHooks) {
 
   /** F3: the bobber's room to each side and outward at this spot (the lake; realm water keeps the full pull). */
   function pullRoom(): typeof pull {
-    if (inPond || !target) return { left: REEL_SIDE, right: REEL_SIDE, out: REEL_SIDE };
+    if (inPond || river || !target) return { left: REEL_SIDE, right: REEL_SIDE, out: REEL_SIDE };
     const p = me.c.root.position;
     const l = Math.hypot(target.x - p.x, target.z - p.z) || 1;
     const ox = (target.x - p.x) / l;
@@ -702,17 +704,24 @@ export function setupLake3d(h: Lake3dHooks) {
 
   /** REALM WATER 3D: the API already started a cast at realm water (realmFish 'cast'; the avatar stands on the bank): the line flies to
    * `at` (world, on the water surface) and the session runs with the lake rules (api.fishStart returns the running session). */
-  const castAtWater = (o: { scene: THREE.Object3D; at: { x: number; y: number; z: number }; baited?: boolean; again?: () => void }): void => {
+  const castAtWater = (o: { scene?: THREE.Object3D; at: { x: number; y: number; z: number }; baited?: boolean; again?: () => void }): void => {
     const my = beginCast(new THREE.Vector3(o.at.x, o.at.y, o.at.z));
     again = o.again ?? null;
     castBaited = o.baited ?? null;
-    inPond = true;
-    if (pondScene !== o.scene) {
-      pondShow?.dispose();
-      pondShow = makeShow(o.scene);
-      pondScene = o.scene;
+    if (!o.scene) {
+      // The park's own river: the lake place fishes on (its show, its close view), only the pond's shore rules are off.
+      inPond = false;
+      river = true;
+      group.add(fishGroup);
+    } else {
+      inPond = true;
+      if (pondScene !== o.scene) {
+        pondShow?.dispose();
+        pondShow = makeShow(o.scene);
+        pondScene = o.scene;
+      }
+      o.scene.add(fishGroup);
     }
-    o.scene.add(fishGroup);
     const p = me.c.root.position;
     me.c.face(Math.atan2(o.at.x - p.x, o.at.z - p.z));
     startSession(my);
@@ -864,7 +873,7 @@ export function setupLake3d(h: Lake3dHooks) {
       const paidMark = topMark(weighIn);
       if (paidMark) window.setTimeout(() => audio3d.day('weighIn', paidMark), 500); // 19 DEC SOUND: after the catch sting
       const extra = weighText ? weighText : caught.recordKind === 'record' && old > 0 ? `Old best: ${old} cm`
-        : caught.recordKind === 'first' && !inPond && inBase && pondFound ? `New in your Book (${Math.min(pondFound.total, pondFound.found + 1)} of ${pondFound.total} here)`
+        : caught.recordKind === 'first' && !inPond && !river && inBase && pondFound ? `New in your Book (${Math.min(pondFound.total, pondFound.found + 1)} of ${pondFound.total} here)`
         : caught.recordKind === 'first' ? 'New in your Book!' : moment.closeLine ?? (badge && old > 0 ? `Your best: ${old} cm` : '');
       recordBagCatch(caught.id, caught.cm, old);
       if (caught.cm !== null) bestCm[caught.id] = Math.max(old, caught.cm);
@@ -1090,11 +1099,11 @@ export function setupLake3d(h: Lake3dHooks) {
     });
   };
 
-  /** L2e: the lakeside room as entered (the gate's cells). The gate is a door (DOOR INTENT, doorIntent.ts): a tap on the gateway, the door
+  /** L2e: the park as entered (the gate's cells). The gate is a door (DOOR INTENT, doorIntent.ts): a tap on the gateway, the door
    *  button on it, or the stick pushed out through it; walking over it never leaves. */
   let parkRoom: Room | null = null;
   const gateWatch = createDoorWatch();
-  const GATE: DoorHere = { key: 'park-gate', out: OUT_DOWN, label: 'Back to the square', go: () => h.toTown?.() };
+  const GATE: DoorHere = { key: 'park-gate', out: OUT_RIGHT, label: 'Back to the square', go: () => h.toTown?.() };
   /** L2e S2: the park's townsfolk, ducks and benches (park on only), and the bench seat the avatar is on or walking to. */
   let life: ParkLife3d | null = null;
   let bench: { seat: ParkSeat; index: number; sat: boolean } | null = null;
@@ -1156,8 +1165,8 @@ export function setupLake3d(h: Lake3dHooks) {
       /** A tap on a pond water column (getCell = R_WATER): walk to the bank, cast with the lake rules. */
       tap(o: PondCast): void;
       bait(): FishBait | undefined;
-      /** Realm water already started its own fishing session. */
-      castAt(o: { scene: THREE.Object3D; at: { x: number; y: number; z: number }; baited?: boolean; again?: () => void }): void;
+      /** Realm water already started its own fishing session. No `scene` = the park's own river (woods/parkWood3d.ts). */
+      castAt(o: { scene?: THREE.Object3D; at: { x: number; y: number; z: number }; baited?: boolean; again?: () => void }): void;
       /** While a pond line is out a press anywhere is the reel press; true = claimed (the realm must not punch or walk). */
       press(): boolean;
       release(): void;
@@ -1241,7 +1250,7 @@ export function setupLake3d(h: Lake3dHooks) {
       life = null;
       bench = null;
       if (h.toTown) {
-        life = createParkLife(room, Math.floor(Date.now() / 86_400_000), { weighInLine: (seed) => weighInTalkLine(weighView, seed) });
+        life = createParkLife(pondRoom(room), Math.floor(Date.now() / 86_400_000), { weighInLine: (seed) => weighInTalkLine(weighView, seed) });
         group.add(life.group);
       }
       for (const t of trees) t.look = null;
@@ -1336,8 +1345,8 @@ export function setupLake3d(h: Lake3dHooks) {
       if (!active) return;
       const dtMs = dt * 1000;
       hold.tick();
-      // L2e TOWN PARK: the south gate (DOOR INTENT): the button on it or a push out through it; never with a line out.
-      if (h.toTown && parkRoom) gateWatch.frame(onParkGate(parkRoom, me.pos) ? GATE : null, me.c.walking, dt, session === null && !casting);
+      // L2e TOWN PARK: the town gate (DOOR INTENT): the button on it or a push out through it; never with a line out.
+      if (h.toTown && parkRoom) gateWatch.frame(onParkGate(parkRoom, me.pos) ? GATE : null, me.c.walking, dt, session === null && !casting && (h.playing?.() ?? true));
       // S2: the park's townsfolk and ducks; a bench the avatar left (a walk elsewhere stood it up) is free again.
       life?.remote(onlineLinks()?.parkSeatsHeld() ?? NO_SEATS);
       life?.update(dt, t, prefersReducedMotion());
@@ -1381,7 +1390,6 @@ export function setupLake3d(h: Lake3dHooks) {
           tr.tree.rotation.set(0, 0, 0);
           tr.tree.position.y = 0;
           tr.stump.visible = look === 'stump';
-          tr.sapling.visible = look === 'sapling';
         }
         if (tr.shake > 0) {
           tr.shake = Math.max(0, tr.shake - dtMs);

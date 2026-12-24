@@ -58,7 +58,7 @@ export function thisWeek(state: GameState, at: number): WeekThing[] {
   const box = farmBoxView(state, at);
   if (box) add({ id: 'box', title: 'Crop box', line: nameList(box.ask.map((a) => a.name)), where: 'The Seed Barrow', items: box.ask.map((a) => a.id), done: box.done });
   const fish = open.includes('lake') ? weighInView(seen, at) : null;
-  if (fish) add({ id: 'fish', title: 'Fish of the week', line: `${fish.targetName}, the bigger the better`, where: 'Town park pond', items: [fish.targetId], done: fish.next === null });
+  if (fish) add({ id: 'fish', title: 'Fish of the week', line: `${fish.targetName}, the bigger the better`, where: 'The park pond', items: [fish.targetId], done: fish.next === null });
   const swap = weeklyBeachOffer(seen, at);
   if (swap) add({ id: 'beach', title: "Nella's swap", line: getFurnitureType(swap.result).name, where: 'South Beach', items: [swap.result], done: swap.claimed });
   return out;

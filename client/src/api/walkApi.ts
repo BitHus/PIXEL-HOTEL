@@ -2,6 +2,8 @@
 // class method of the same name did (R1 split: no change in behaviour; the class delegates here).
 
 import {
+  isParkRoom,
+  parkArrival,
   AVATAR_START_FROM_BOTTOM,
   NAV_CELL,
   doorX,
@@ -124,7 +126,8 @@ export const walkApi = {
 
   /** O18: the anchor of the current room (where doorWalk puts the avatar): every cell it reaches is a safe place to stand up on. */
   doorAnchor(h: LocalGameAPI): Point {
-    const room = h.room();
+    const room = h.wide(h.room());
+    if (isParkRoom(room)) return parkArrival(room);
     return { x: doorX(room), y: doorY(room) - AVATAR_START_FROM_BOTTOM };
   },
 
@@ -132,7 +135,7 @@ export const walkApi = {
   doorWalk(h: LocalGameAPI): WalkState {
     const room = h.room();
     const p = h.state.player;
-    const door = { x: doorX(room), y: doorY(room) - AVATAR_START_FROM_BOTTOM };
+    const door = walkApi.doorAnchor(h);
     const avatar: Avatar = {
       id: p.id,
       name: p.name,

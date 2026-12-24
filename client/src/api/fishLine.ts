@@ -7,7 +7,8 @@ import type { LocalGameAPI } from './localGameAPI.ts';
 export const chestPlace = (h: Pick<LocalGameAPI, 'inRealm'>): string => (h.inRealm ? 'realm' : 'lake');
 
 /** Clears the running line. Call it BEFORE `h.inRealm` changes: the memory belongs to the water the line is in. */
-export function takeLineIn(h: Pick<LocalGameAPI, 'inRealm' | 'fish' | 'fishChestMemo'>): void {
+export function takeLineIn(h: Pick<LocalGameAPI, 'inRealm' | 'fish' | 'fishChestMemo' | 'wildLine'>): void {
   if (h.fish && !fishDone(h.fish)) h.fishChestMemo = fishChestAfter({ ...h.fish, outcome: 'cancelled' }, h.fishChestMemo, chestPlace(h));
   h.fish = null;
+  h.wildLine = false;
 }

@@ -74,7 +74,7 @@
       "name": "Summer Fair",
       "from": "07-01",
       "to": "07-14",
-      "blurb": "Bunting, music and a busy town park.",
+      "blurb": "Bunting, music and a busy park.",
       "twist": "Bunting decor (planned, T-FUN-4).",
       "quests": [
         { "id": "sf_fish", "text": "Catch 6 fish.", "reasons": ["fish"], "target": 6, "gems": 25 },

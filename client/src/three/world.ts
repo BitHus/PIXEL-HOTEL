@@ -95,6 +95,8 @@ export interface World {
   backdrop?: string;
   /** Optional (TAVERN 24 DEC): lamp-lit indoors: dusk with candle light at night (stage.ts setLamplit). */
   lamplit?: boolean;
+  /** Optional (THE PARK 24 DEC): out of doors: no ceiling lamps (stage.ts setOpenAir). */
+  openAir?: boolean;
   /** Optional (BIG-TAV-3): the tavern's front door group (it lowers with the front wall); the season wreath hangs in it (tavern/doorWreath3d.ts). */
   frontDoor?: { group: THREE.Group; x: number; z: number };
 }

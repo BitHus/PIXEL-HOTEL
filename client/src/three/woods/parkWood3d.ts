@@ -1,0 +1,296 @@
+// THE PARK'S WOOD in play (24 Dec 2026: pond and wood are one place, was the woodland's own room). Laid over the lakeside place (lakePlay3d.ts),
+// like the ducks and the pond's joys: tap or hold a tree to chop it, an ore rock to break it, a patch to pick it; tap the river to fish from the
+// bank or the jetty; sit on the logs by the fire and the lawn's benches; the ball; the road to your land. What is not the wood's goes on to the
+// pond. Every action goes through the GameAPI (woodsApi.ts); no rules here.
+import * as THREE from 'three';
+import {
+  AXE_COOLDOWN_MS, getMaterialType, isParkRoom, PARK_RESTS, PARK_SEAT_Y, RANK_NAMES, WOODS_CAST_REACH_PX, WOODS_NODES, WOODS_REACH_PX, WOODS_ROCK_COOLDOWN_MS, woodsCast,
+  woodsExitRect, woodsGateAt, woodsStands, woodsTool, woodsWaterAt, type GameAPI, type MaterialId, type NeededTool, type ParkSeat, type Point, type Room, type WoodsNode,
+} from '@pixel-hotel/shared';
+import { HoldControl } from '../../input/holdControl.ts';
+import type { GainPopups } from '../../ui/gainPopups.ts';
+import type { Toast } from '../../ui/toast.ts';
+import { audio3d } from '../audio/audio3d.ts';
+import { prefersReducedMotion } from '../core/drawer3d.ts';
+import { createDoorWatch, type DoorHere, OUT_RIGHT } from '../game/doorIntent.ts';
+import type { Lake3d } from '../game/lakePlay3d.ts';
+import { lacksTool, offerTool } from '../game/toolTake3d.ts';
+import { U } from '../kit.ts';
+import type { OwnAvatar3d } from '../people/ownAvatar.ts';
+import { waitImpact } from '../people/strike.ts';
+import { createParkBall, type ParkBall } from './parkBall.ts';
+import { RIVER_Y } from './woodsLand.ts';
+import { createWoodsNodes, type WoodsNodes3d } from './woodsNodes.ts';
+import { woodsView3d, type WoodsView } from './woodsScene.ts';
+
+export interface ParkWoodHooks {
+  api: GameAPI;
+  toast: Toast;
+  me: OwnAvatar3d;
+  popups: GainPopups;
+  bagChanged(): void;
+  /** Out by the land road. */
+  toLand(): void;
+  /** The sun's shadow box follows the avatar in a place this big (null = back to the room's middle). */
+  sunFollow?(at: { x: number; z: number } | null): void;
+  /** Nothing open on top (no road button under a panel). */
+  playing(): boolean;
+}
+
+const yawTo = (a: Point, b: Point): number => Math.atan2(b.x - a.x, b.y - a.y);
+
+export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
+  const { api, toast, me } = h;
+  const base = { press: lake.press, move: lake.move, release: lake.release, tap: lake.tap, update: lake.update, waterAt: lake.waterAt, walkedAway: lake.walkedAway, enter: lake.enter, leave: lake.leave };
+  let world: WoodsView | null = null;
+  let nodes: WoodsNodes3d | null = null;
+  let ball: ParkBall | null = null;
+  /** Counts visits and casts, so an answer that comes late is dropped. */
+  let visit = 0;
+  let castGen = 0;
+  let toolUntil = 0;
+  let rest: { seat: ParkSeat; sat: boolean } | null = null;
+  /** On the way to your land: the road's button stays away until you step off the road's end. */
+  let going = false;
+  const watch = createDoorWatch();
+  const landDoor: DoorHere = { key: 'park-land', out: OUT_RIGHT, label: 'To your land', go: () => { going = true; h.toLand(); } };
+
+  const takeHooks = { api, toast, afterTake: () => h.bagChanged() };
+  const near = (n: WoodsNode): boolean => Math.hypot(me.pos.x - n.x, me.pos.y - n.y) <= WOODS_REACH_PX - 6;
+  const walkTo = async (p: Point): Promise<boolean> => {
+    const path = await api.walk(p);
+    if (!path) return false;
+    me.follow(path, null, false);
+    return true;
+  };
+  /** Walks to the nearest free cell beside a thing. */
+  const walkBeside = async (n: WoodsNode): Promise<boolean> => {
+    // Nearest first, but rather not behind the thing as the camera sees it: you want to see your own swing.
+    const cam = woodsView3d()?.uniforms.uToCam.value;
+    const hides = (s: Point): number => (cam ? Math.max(0, (n.x - s.x) * cam.x + (n.y - s.y) * cam.z) * 1.6 : 0);
+    const far = (s: Point): number => Math.hypot(s.x - me.pos.x, s.y - me.pos.y) + hides(s);
+    for (const s of woodsStands(n, me.pos).sort((a, b) => far(a) - far(b)).slice(0, 4)) if (await walkTo(s)) return true;
+    return false;
+  };
+
+  /** One swing or pick. 'go' = hold on, 'stop' = done or refused, 'walk' = walking to it first. */
+  async function use(i: number): Promise<'go' | 'stop' | 'walk'> {
+    const n = WOODS_NODES[i];
+    const my = visit;
+    if (!n || !nodes?.ready(i)) return 'stop';
+    if (!near(n)) {
+      if (await walkBeside(n)) return 'walk';
+      toast('There is no way there.');
+      return 'stop';
+    }
+    const from = { ...me.pos };
+    const { result: r, gains } = await api.hitWoods(n.id, from);
+    if (my !== visit || !nodes) return 'stop';
+    if (r.kind === 'cooldown') return 'go';
+    if (r.kind === 'resting') return 'stop';
+    if (r.kind === 'refused') {
+      if (r.problem === 'tool') offerTool(takeHooks, woodsTool(n) as NeededTool);
+      else if (r.problem === 'reach') return (await walkBeside(n)) ? 'walk' : 'stop';
+      else if (r.problem === 'bag') toast('Your bag cannot take that now.');
+      return 'stop';
+    }
+    me.c.face(yawTo(from, n));
+    if (n.kind !== 'patch') {
+      const tool = n.kind === 'tree' ? 'axe' : 'pickaxe';
+      me.c.hold(tool);
+      toolUntil = performance.now() + 1500;
+      await waitImpact(me.c.strike(n.kind === 'tree' ? AXE_COOLDOWN_MS : WOODS_ROCK_COOLDOWN_MS, { tool, reduced: prefersReducedMotion() }));
+      if (my !== visit || !nodes) return 'stop';
+    }
+    const done = r.kind === 'done';
+    nodes.hit(i, done, from);
+    audio3d.sfx(n.kind === 'tree' ? (done ? 'treeFall' : 'chop') : n.kind === 'rock' ? (done ? 'break' : 'punch') : 'harvest');
+    if (!done) return 'go';
+    if (gains.length > 0) h.popups.show(gains);
+    for (const id of Object.keys(r.loot) as MaterialId[]) {
+      const m = getMaterialType(id);
+      if (n.kind === 'tree' && m.rank !== 'common') toast([{ name: m.name, rank: m.rank }, `! (${RANK_NAMES[m.rank]})`]);
+    }
+    h.bagChanged();
+    return 'stop';
+  }
+  // Every thing is a 'tree' to the hold (its index in WOODS_NODES): the same press, slide and repeat as the park's trees.
+  const hold = new HoldControl({ now: () => performance.now(), walking: () => me.c.walking, hit: async (t) => (t.kind === 'tree' ? use(t.index) : 'stop') });
+
+  const restingLine = (n: WoodsNode): string => (n.kind === 'tree' ? 'This tree grows back later.' : n.kind === 'rock' ? 'Only rubble now. New ore shows later.' : 'Picked. It grows back in a few hours.');
+
+  async function fish(target: Point): Promise<void> {
+    const { pond } = lake;
+    if (await lacksTool(api, 'rod')) return offerTool(takeHooks, 'rod');
+    const cast = woodsCast(me.pos, target, WOODS_CAST_REACH_PX);
+    if (!cast) return toast('Too far out. Tap the water nearer the bank.');
+    const my = ++castGen;
+    const go = async (): Promise<void> => {
+      if (my !== castGen || !nodes) return;
+      const bait = pond.bait();
+      const s = (await api.woodsFish(cast.bobber, me.pos, bait)) ?? (bait ? await api.woodsFish(cast.bobber, me.pos) : null);
+      if (my !== castGen || !nodes || !s) return;
+      if (bait) h.bagChanged();
+      pond.castAt({ at: { x: cast.bobber.x / 32, y: RIVER_Y, z: cast.bobber.y / 32 }, baited: s.bait !== undefined, again: () => void fish(target) });
+    };
+    if (Math.hypot(me.pos.x - cast.spot.x, me.pos.y - cast.spot.y) < 20 && !me.c.walking) return go();
+    const path = await api.walk(cast.spot);
+    if (my !== castGen || !nodes) return;
+    if (!path) return toast('There is no way to that bank.');
+    me.follow(path, () => void go(), false);
+  }
+
+  /** A log or a bench of the wood under the finger. */
+  const hits = new THREE.Group();
+  const hitGeo = new THREE.BoxGeometry(1.7, 0.9, 0.9);
+  const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+  PARK_RESTS.forEach((r, i) => {
+    const m = new THREE.Mesh(hitGeo, hitMat);
+    m.position.set(r.x, 0.45, r.z);
+    m.rotation.y = r.yaw;
+    m.userData.rest = i;
+    hits.add(m);
+  });
+  hits.updateMatrixWorld(true);
+  const pickSeat = (ray: THREE.Raycaster): ParkSeat | null => {
+    const hit = ray.intersectObject(hits, true)[0];
+    if (!hit) return null;
+    const d = (s: ParkSeat): number => Math.hypot(s.x - hit.point.x, s.z - hit.point.z);
+    return [...PARK_RESTS[hit.object.userData.rest as number]!.seats].sort((a, b) => d(a) - d(b))[0]!;
+  };
+  const standPx = (s: ParkSeat): Point => ({ x: s.stand.x * U, y: s.stand.z * U });
+  /** Walks to the cell in front of the seat, steps onto it and sits (look only: the API keeps the floor cell). */
+  async function sitDown(seat: ParkSeat): Promise<void> {
+    if (rest?.sat && rest.seat === seat) return;
+    const path = await api.walk(standPx(seat));
+    if (!path) return void toast('There is no way there.');
+    const mine = { seat, sat: false };
+    rest = mine;
+    const at = { x: seat.x * U, y: seat.z * U };
+    me.follow([...path, at], () => {
+      if (rest !== mine) return;
+      me.sit(at, seat.yaw, PARK_SEAT_Y);
+      mine.sat = true;
+    }, true);
+  }
+
+  /** The things of the wood stand in the world on screen; a redrawn room gets them again. */
+  const build = (): void => {
+    nodes?.dispose();
+    ball?.dispose();
+    world = woodsView3d();
+    nodes = world ? createWoodsNodes(world) : null;
+    ball = world ? createParkBall(world.group) : null;
+    const my = visit;
+    if (nodes) void api.getWoods().then((v) => { if (my === visit) nodes?.set(v); });
+  };
+
+  lake.press = (s, ray, ground) => {
+    if (nodes && !lake.fishing) {
+      const i = nodes.pick(ray, me.pos);
+      if (i !== null && nodes.ready(i)) {
+        castGen++;
+        hold.start({ kind: 'tree', index: i });
+        return true;
+      }
+    }
+    return base.press(s, ray, ground);
+  };
+  lake.move = (s, ray, ground) => {
+    if (!hold.repeating || !nodes) return base.move(s, ray, ground);
+    const i = nodes.pick(ray, me.pos);
+    if (i !== null && nodes.ready(i)) hold.retarget({ kind: 'tree', index: i });
+  };
+  lake.release = () => {
+    hold.stop();
+    base.release();
+  };
+  lake.waterAt = (p) => base.waterAt(p) || (p !== null && nodes !== null && woodsWaterAt(p));
+  lake.walkedAway = () => {
+    castGen++;
+    base.walkedAway();
+    if (!rest) return;
+    const r = rest;
+    rest = null;
+    if (r.sat && me.c.seated) me.c.walk([{ ...me.pos }, standPx(r.seat)]);
+  };
+  lake.tap = (ray, ground) => {
+    if (!nodes || lake.fishing) return base.tap(ray, ground);
+    castGen++;
+    const i = nodes.pick(ray, me.pos);
+    if (i !== null) {
+      toast(restingLine(WOODS_NODES[i]!));
+      return true;
+    }
+    const seat = pickSeat(ray);
+    if (seat) {
+      void sitDown(seat);
+      return true;
+    }
+    if (ground && woodsWaterAt(ground)) {
+      void fish(ground);
+      return true;
+    }
+    if (ground && woodsGateAt(ground, 24) === 'land') {
+      const r = woodsExitRect('land');
+      void walkTo({ x: r.x + r.w / 2, y: Math.max(r.y + 16, Math.min(r.y + r.h - 16, ground.y)) });
+      return true;
+    }
+    return base.tap(ray, ground);
+  };
+  lake.update = (dt, t, yaw) => {
+    base.update(dt, t, yaw);
+    if (!nodes) return;
+    if (woodsView3d() !== world) build();
+    hold.tick();
+    nodes?.update(dt * 1000);
+    const p = me.c.root.position;
+    h.sunFollow?.({ x: p.x, z: p.z });
+    world?.uniforms.uMe.value.set(p.x, p.y + 0.62, p.z);
+    if (ball?.update(dt, { x: p.x, z: p.z })) audio3d.sfx('punch');
+    if (toolUntil && performance.now() > toolUntil) {
+      toolUntil = 0;
+      if (!lake.fishing) me.c.hold(null);
+    }
+    if (rest && ((rest.sat && !me.c.seated) || (!rest.sat && !me.c.walking && !me.c.seated))) {
+      // Stood up on the seat itself (a tap on the avatar): step back onto the floor cell in front.
+      if (rest.sat && !me.c.walking) me.c.walk([{ ...me.pos }, standPx(rest.seat)]);
+      rest = null;
+    }
+    const onRoad = woodsGateAt(me.pos) === 'land';
+    going &&= onRoad;
+    watch.frame(onRoad && !going ? landDoor : null, me.c.walking, dt, h.playing() && !lake.fishing);
+  };
+  lake.enter = async (room: Room) => {
+    if (isParkRoom(room)) {
+      visit++;
+      going = false;
+      watch.reset();
+      rest = null;
+      void api.woodsVisit(true);
+      build();
+    }
+    await base.enter?.(room);
+  };
+  lake.leave = () => {
+    if (nodes) {
+      visit++;
+      castGen++;
+      hold.stop();
+      watch.reset();
+      nodes.dispose();
+      ball?.dispose();
+      nodes = null;
+      ball = null;
+      world = null;
+      rest = null;
+      toolUntil = 0;
+      h.sunFollow?.(null);
+      void api.woodsVisit(false);
+    }
+    base.leave?.();
+  };
+
+  /** e2e: walk to a thing and use it once; fish the river at a point (px). */
+  return { use, fish };
+}

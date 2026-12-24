@@ -42,18 +42,10 @@ describe('travelPins', () => {
     const land = travelPins(cards, false, null, null, (id) => id === 'land');
     expect(land.filter((p) => !p.staged).map((p) => p.id)).toEqual(expect.arrayContaining(['realm', 'farm']));
   });
-  it('THE PARK: the town park and the woodland are one spot; the wood keeps its own lock and its own here', () => {
-    const both = [...cards, card('woods')];
-    const pins = travelPins(both, true);
+  it('THE PARK is one spot: pond and wood together, no second way in', () => {
+    const pins = travelPins(cards, true);
     expect(pins.filter((p) => p.name === 'Park')).toHaveLength(1);
     expect(pins.some((p) => /wood/i.test(p.name))).toBe(false);
-    expect(pins.find((p) => p.id === 'lakeside')).toMatchObject({ place: 'lakeside', locked: null, here: false, woods: { locked: null, here: false } });
-    const early = travelPins(both, true, null, null, (id) => id !== 'woods').find((p) => p.id === 'lakeside')!;
-    expect(early.locked).toBeNull();
-    expect(early.woods?.locked).toMatch(/^0 of 200 renown/);
-    const inWood = travelPins([card('lakeside'), card('woods', null, true)], true).find((p) => p.id === 'lakeside')!;
-    expect([inWood.here, inWood.woods?.here]).toEqual([false, true]); // Go there still leads to the park
-    expect(travelPins(cards, true).find((p) => p.id === 'lakeside')?.woods).toBeUndefined();
   });
   it('South Beach and the carnival show only beside the square, marked as reached through the town', () => {
     const ways = { beach: { here: false }, carnival: { here: true } };
@@ -96,7 +88,7 @@ describe('travelPins', () => {
 
 describe('the painted board (24 Dec)', () => {
   const sq = { status: 'Market stalls', here: false };
-  const all = travelPins([...cards, card('woods')], false, { status: 'Open', here: false }, sq, () => true, undefined, { beach: { here: false }, carnival: { here: false } });
+  const all = travelPins(cards, false, { status: 'Open', here: false }, sq, () => true, undefined, { beach: { here: false }, carnival: { here: false } });
   const boards = [{ w: 308, h: 456, wide: false }, { w: 268, h: 440, wide: false }, { w: 716, h: 471, wide: true }, { w: 600, h: 440, wide: true }];
   it('every picture is whole on the board and no two pictures touch, phone and wide', () => {
     expect(all).toHaveLength(10);

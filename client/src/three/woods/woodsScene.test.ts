@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { pathDist, riverEdge, squareFestivalAt, WOODS, WOODS_NODES, woodsBlocked, woodsBridge, woodsRoom } from '@pixel-hotel/shared';
+import { inPondCell, pathDist, riverEdge, squareFestivalAt, WOODS, WOODS_NODES, woodsBlocked, woodsBridge } from '@pixel-hotel/shared';
 import { bankEdge, groundY, RIVER_Y, woodsScatter } from './woodsLand.ts';
 import { hex } from '../kit.ts';
 import { BIRD_SCARE, birdSpots, createWoodsBirds } from './woodsBirds.ts';
-import { buildWoodsWorld } from './woodsScene.ts';
+import { buildParkWorld } from './woodsScene.ts';
 import { seasonGreens, woodsDress } from './woodsSeason.ts';
 
 const tris = (m: THREE.Mesh): number => {
@@ -13,11 +13,11 @@ const tris = (m: THREE.Mesh): number => {
   return m instanceof THREE.InstancedMesh ? n * m.count : n;
 };
 
-describe('the woodland picture', () => {
+describe('the park and its wood', () => {
   it('is flat where you walk, wet where the river is', () => {
     for (let r = 0; r < WOODS.h; r++) for (let c = 0; c < WOODS.w; c++) {
       const [x, z] = [c + 0.5, r + 0.5];
-      if (!woodsBlocked(c, r) && bankEdge(x, z) > 0.45) expect(groundY(x, z), `${c},${r}`).toBeCloseTo(0, 5);
+      if (!woodsBlocked(c, r) && !inPondCell(c, r) && bankEdge(x, z) > 0.45) expect(groundY(x, z), `${c},${r}`).toBeCloseTo(0, 5);
       if (riverEdge(x, z) < -1) expect(groundY(x, z)).toBeLessThan(RIVER_Y);
     }
   });
@@ -50,16 +50,14 @@ describe('the woodland picture', () => {
     expect(at({ snow: false, season: 'autumn' }).getHex()).toBe(new THREE.Color(hex('orange')).getHex());
   });
 
-  it('gives every forest tree point its foot, so the trees on the camera side can stand low', () => {
-    const w = buildWoodsWorld(woodsRoom(), { snow: true, season: 'winter' });
+  it('gives every forest tree point its foot, so its leaves lie in its own space (never shrunk: owner 24 Dec)', () => {
+    const w = buildParkWorld({ snow: true, season: 'winter' });
     const trees = w.group.children.filter((o): o is THREE.Mesh => o instanceof THREE.Mesh && o.name === 'woods-trees');
     expect(trees.length).toBeGreaterThan(10);
     for (const m of trees) {
       const n = m.geometry.getAttribute('position').count;
       expect(m.geometry.getAttribute('aFoot').count).toBe(n);
-      expect(m.geometry.getAttribute('aLow').count).toBe(n);
       expect(m.geometry.getAttribute('aLeaf').count).toBe(n);
-      expect(m.customDepthMaterial).toBeDefined();
     }
   });
 
@@ -86,19 +84,20 @@ describe('the woodland picture', () => {
   });
 
   it.each([{ snow: false, season: 'summer' }, { snow: true, season: 'winter' }] as const)('stays in budget: what one phone view can hold, and the whole wood (%o)', (dress) => {
-    const w = buildWoodsWorld(woodsRoom(), dress);
+    const w = buildParkWorld(dress);
+    w.animate(1); // the butterflies fly to their meadow (they are made at 0, 0)
     w.group.updateMatrixWorld(true);
     let all = 0;
     let calls = 0;
     let worst = 0;
     const meshes: THREE.Mesh[] = [];
-    w.group.traverse((o) => {
+    w.group.traverseVisible((o) => {
       if (o instanceof THREE.Mesh && o.visible) meshes.push(o);
     });
     for (const m of meshes) all += tris(m);
     // A phone at the arrival zoom: about 9 x 20 cells across the ground, seen at 45 degrees.
     const cam = new THREE.OrthographicCamera(-5, 5, 10, -10, 0.1, 200);
-    for (const [x, z] of [[24, 31], [11, 27], [25, 9], [10, 10], [40, 10], [39, 30], [25, 18]] as const) for (const yaw of [0.785, 2.356, 3.927, 5.498]) {
+    for (const [x, z] of [[24, 43], [11, 39], [25, 21], [10, 22], [40, 22], [39, 42], [25, 30], [33, 8], [15, 9], [9, 6], [17, 15], [34, 50]] as const) for (const yaw of [0.785, 2.356, 3.927, 5.498]) {
       cam.position.set(x + Math.sin(yaw) * 52, 30, z + Math.cos(yaw) * 52);
       cam.lookAt(x, 0, z);
       cam.updateMatrixWorld(true);
@@ -107,7 +106,7 @@ describe('the woodland picture', () => {
       worst = Math.max(worst, seen.reduce((n, m) => n + tris(m), 0));
       calls = Math.max(calls, seen.length);
     }
-    console.info(`woodland: ${Math.round(all)} triangles, worst phone view ${Math.round(worst)} in ${calls} draw calls`);
+    console.info(`park: ${Math.round(all)} triangles, worst phone view ${Math.round(worst)} in ${calls} draw calls`);
     expect(all).toBeLessThan(260_000);
     expect(worst).toBeLessThan(150_000);
     expect(calls).toBeLessThan(75);

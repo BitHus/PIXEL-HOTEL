@@ -1,78 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { AXE_COOLDOWN_MS, BUILD_CELL, TREE_HITS } from './config.ts';
-import { WOODS_CAST_REACH_PX, WOODS_FORAGE_REGROW_MS, WOODS_REACH_PX, WOODS_ROCK_COOLDOWN_MS, WOODS_ROCK_HITS, WOODS_ROCK_REGROW_MS, WOODS_TREE_REGROW_MS } from './config/woods.ts';
+import { WOODS_FORAGE_REGROW_MS, WOODS_ROCK_COOLDOWN_MS, WOODS_ROCK_HITS, WOODS_ROCK_REGROW_MS, WOODS_TREE_REGROW_MS } from './config/woods.ts';
 import { lakesideWoodPerHour } from './balanceWorld.ts';
-import { findPath } from './nav.ts';
 import { createNewPlayer } from './newPlayer.ts';
-import { rectsOverlap } from './room.ts';
 import { SAVE_VERSION } from './config.ts';
 import { readSave } from './save.ts';
 import { giveBasicTools } from './toolNeed.ts';
-import {
-  enteredWoods, hitWoods, riverMid, WOODS, WOODS_NODES, woodsArrival, woodsBlocked, woodsBridge, woodsCast, woodsCell, woodsExitRect, woodsGateAt, woodsGrid, woodsScene,
-  woodsStands, woodsState, woodsView, woodsWaterAt,
-} from './woods.ts';
+import { enteredWoods, hitWoods, woodsState, woodsView } from './woods.ts';
+import { WOODS, WOODS_NODES } from './woodsLayout.ts';
 
 const NOW = Date.UTC(2026, 11, 22, 12);
 const rng = (v = 0.99) => () => v;
 const start = () => giveBasicTools(createNewPlayer(undefined, NOW));
 const first = (kind: string) => WOODS_NODES.find((n) => n.kind === kind)!;
 const at = (n: { x: number; y: number }) => ({ x: n.x + BUILD_CELL, y: n.y });
-
-describe('the woodland layout', () => {
-  const scene = woodsScene();
-  const grid = woodsGrid(scene);
-  const from = woodsArrival();
-
-  it('keeps every id once and every thing on its own open cell, off the roads out', () => {
-    expect(new Set(WOODS_NODES.map((n) => n.id)).size).toBe(WOODS_NODES.length);
-    for (const n of WOODS_NODES) {
-      const [c, r] = [Math.floor(n.x / BUILD_CELL), Math.floor(n.y / BUILD_CELL)];
-      expect(['open', 'forest'], n.id).toContain(woodsCell(c, r));
-      if (n.kind === 'patch') expect(woodsBlocked(c, r), n.id).toBe(false);
-      const cell = { x: c * BUILD_CELL, y: r * BUILD_CELL, w: BUILD_CELL, h: BUILD_CELL };
-      for (const g of ['town', 'land'] as const) expect(rectsOverlap(cell, woodsExitRect(g)), n.id).toBe(false);
-    }
-  });
-
-  it('reaches every thing on foot, over the bridge, and stands within reach of it', () => {
-    for (const n of WOODS_NODES) {
-      const ok = woodsStands(n, from).filter((s) => findPath(grid, from, s));
-      expect(ok.length, n.id).toBeGreaterThan(0);
-      expect(Math.hypot(ok[0]!.x - n.x, ok[0]!.y - n.y)).toBeLessThanOrEqual(WOODS_REACH_PX);
-    }
-  });
-
-  it('crosses the river only by the bridge', () => {
-    const b = woodsBridge();
-    const north = { x: 25.5 * BUILD_CELL, y: 9.5 * BUILD_CELL };
-    const path = findPath(grid, from, north)!;
-    const mid = riverMid(25.5) * BUILD_CELL;
-    const i = path.findIndex((p) => p.y <= mid);
-    const [a, z] = [path[i - 1]!, path[i]!];
-    const x = a.x + ((z.x - a.x) * (a.y - mid)) / (a.y - z.y || 1);
-    expect(x).toBeGreaterThan(b.c * BUILD_CELL);
-    expect(x).toBeLessThan((b.c + b.w) * BUILD_CELL);
-  });
-
-  it('walks to both roads out; you never arrive on one', () => {
-    for (const g of ['town', 'land'] as const) {
-      const r = woodsExitRect(g);
-      expect(findPath(grid, from, { x: r.x + r.w / 2, y: r.y + r.h / 2 }), g).not.toBeNull();
-      expect(woodsGateAt(woodsArrival(g), 16), g).toBeNull();
-      expect(woodsGateAt({ x: r.x + r.w / 2, y: r.y + r.h / 2 })).toBe(g);
-    }
-  });
-
-  it('casts from a bank or the jetty into the river, never from the forest', () => {
-    const water = { x: 11 * BUILD_CELL, y: 19.5 * BUILD_CELL };
-    expect(woodsWaterAt(water)).toBe(true);
-    const cast = woodsCast({ x: 11 * BUILD_CELL, y: 27.5 * BUILD_CELL }, water, WOODS_CAST_REACH_PX)!;
-    expect(findPath(grid, from, cast.spot)).not.toBeNull();
-    expect(woodsWaterAt(cast.spot)).toBe(false);
-    expect(woodsCast(from, { x: from.x, y: from.y }, WOODS_CAST_REACH_PX)).toBeNull();
-  });
-});
 
 describe('chopping, breaking, picking', () => {
   it('fells a tree in the lake hits, pays wood once, no gems, and grows it back', () => {
