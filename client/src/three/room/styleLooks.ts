@@ -7,7 +7,7 @@ import { BODY, cobbleField, coursesField, type FieldTone, flagsField, GAP, grass
 import { hex, pixelTexture } from '../kit.ts';
 import data from './styleLooks.json';
 
-export const FLOOR_PATTERNS = ['planks', 'tiles', 'carpet', 'flagstones', 'grass', 'soil', 'pebbles', 'basket', 'checker', 'rush', 'slate', 'glaze', 'pavers', 'quarry', 'boards', 'herringbone'] as const;
+export const FLOOR_PATTERNS = ['planks', 'tiles', 'carpet', 'flagstones', 'grass', 'soil', 'pebbles', 'basket', 'checker', 'rush', 'slate', 'glaze', 'pavers', 'quarry', 'boards', 'herringbone', 'parquet'] as const;
 export const WALL_PATTERNS = ['plaster', 'panels', 'brick', 'bone', 'hedge', 'reed', 'stone', 'batten', 'fieldstone', 'wainscot', 'ivy', 'copper', 'nightsky'] as const;
 
 /**
@@ -15,7 +15,7 @@ export const WALL_PATTERNS = ['plaster', 'panels', 'brick', 'bone', 'hedge', 're
  * (texture repeat 1/4 on the 2-cell floor UVs, still 32 px per cell), every plank, tile and stone with its own quiet tone, so the eye
  * finds no 2-cell rhythm. Contrast stays low (tones within about +-6%).
  */
-export const BIG_FLOORS: readonly string[] = ['planks', 'flagstones', 'tiles', 'carpet', 'grass', 'soil', 'pebbles', 'basket', 'checker', 'rush', 'slate', 'glaze', 'pavers', 'quarry', 'boards', 'herringbone'];
+export const BIG_FLOORS: readonly string[] = ['planks', 'flagstones', 'tiles', 'carpet', 'grass', 'soil', 'pebbles', 'basket', 'checker', 'rush', 'slate', 'glaze', 'pavers', 'quarry', 'boards', 'herringbone', 'parquet'];
 /** SURFACES 24 DEC: these walls are laid in WORLD size over 4 x 4 units (128 px), so nothing is stretched and no cell repeats its neighbour
  * (world.ts wallUv). The others are drawn once per wall piece, foot to top. */
 export const WORLD_WALLS: readonly string[] = ['plaster', 'panels', 'brick', 'fieldstone', 'hedge', 'batten', 'ivy'];
@@ -102,6 +102,10 @@ const PAINT: Record<string, (g: G, rnd: () => number, c: StyleLook['colors'], n:
   herringbone(g, _r, [a, line, b], n) {
     // Herringbone oak: long narrow boards on the diagonal (the Grand Hotel's own floor).
     paintField(g, herringboneField(n), toneOf(a, line, b, 0.12, 'sand', GREY.wood));
+  },
+  parquet(g, _r, _c, n) {
+    // Your own room (world.ts HOME_PARQUET): the same bond in brown oak, its seams soft.
+    paintField(g, herringboneField(n), { body: '#94714c', shade: '#76573b', lit: '#b18d62', gap: '#5f4531' });
   },
   tiles(g, _r, [a, b, grout], n) {
     // One tile a cell with soft corners, a lit upper edge and a tone of its own.

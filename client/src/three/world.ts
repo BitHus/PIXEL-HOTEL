@@ -21,6 +21,7 @@ import { buildBackBar, openSquareHall } from './room/shell/backBar.ts';
 import { buildEntryRunner } from './room/shell/entryRunner.ts';
 import { buildOuterDoor, buildOuterStep } from './room/shell/outerDoor.ts';
 import { buildHallInlay } from './room/shell/hallInlay.ts';
+import { buildHomeFloor, homeWallPiece, isHomeRoom } from './room/shell/homeRoom.ts';
 import { createFloorWear } from './room/shell/floorWear.ts';
 import { buildHallBanners } from './room/shell/hallBanners.ts';
 import { hallHearth } from './room/shell/hallHearth.ts';
@@ -113,6 +114,8 @@ export function registerShapeWorld(shape: string, build: (room: Room) => World):
 
 /** DRAW1b 22 Dec: the tavern's own bare floor, wide boards that read at phone size. */
 const TAVERN_BOARDS: StyleLook = { pattern: 'boards', colors: ['oak', 'walnut', 'tan'] };
+/** 24 Dec: the floor of your own room, a parquet of plain oak (the palette's oak on walnut read orange). */
+const HOME_PARQUET: StyleLook = { pattern: 'parquet', colors: ['oak', 'walnut', 'tan'] };
 
 /** Wall upper-part materials: the tavern's bare wall alternates sand / tan, a style (or the hotel and cellar interior) is one textured material. */
 function wallUppers(room: Room): THREE.Material[] {
@@ -123,6 +126,8 @@ function wallUppers(room: Room): THREE.Material[] {
 
 /** TAVERN LOOK 13 DEC: a kitchen wall piece (stone footing, limewash, no rail) and a piece over the cooking hearth (only above its lintel). */
 interface PieceLook {
+  /** 24 Dec: your own hotel room (room/shell/homeRoom.ts). */
+  home?: boolean;
   kitchen?: boolean;
   /** TAVERN LOOK 13 DEC slice 2 (plan A1, A2, A6): a tavern piece in the timber frame: brick footing, wall plate, posts, braces, sconces. */
   frame?: boolean;
@@ -203,6 +208,11 @@ function wallPieceParts(p: THREE.Object3D, nx: number, nz: number, x: number, z:
     if (hasWindow && !doorway) {
       tavernWindow(group, i, glass, !shellLow());
     }
+    p.add(group);
+    return;
+  }
+  if (look.home) {
+    homeWallPiece(group, i, hasWindow, glass, uppers[i % uppers.length]!, doorway);
     p.add(group);
     return;
   }
@@ -513,6 +523,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const trim = cellar ? 'dusk' : tavern && shellOn() ? BEAM : 'walnut';
   // TAVERN LOOK 13 DEC (room/shell, ?shell=0 = the old look): the kitchen annex gets its own walls and architecture.
   const shell = shellOn();
+  const home = shell && isHomeRoom(room);
   const wear = shell ? createFloorWear(room) : null;
   const hz = doorZ - 2.6;
   const ax = tavern && shell ? kitchenRoomRect(room) : null; // KITCHEN APART (SAVE 56): the kitchen room (else the open annex)
@@ -558,7 +569,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
       // TAVERN LOOK 13 DEC: kitchen tiles are warm stone now (styleLooks.json); ?shell=0 shows the old cold slate for the comparison.
       // KITCHEN APART step 2: the apart tavern's staff zone (shared: all kitchen_tiles) gets three looks: cobble, pale tile, runner.
       const apartLook = apart && shell && style === 'kitchen_tiles' ? apartFloorLook(apart, c, r) : null;
-      const look = apartLook ?? (!shell && style === 'kitchen_tiles' ? OLD_KITCHEN_TILES : !shell && cellar && style === 'bare' ? OLD_CELLAR.floor : tavern && shell && style === 'bare' ? TAVERN_BOARDS : lookFor('floor', style, room.kind));
+      const look = apartLook ?? (!shell && style === 'kitchen_tiles' ? OLD_KITCHEN_TILES : !shell && cellar && style === 'bare' ? OLD_CELLAR.floor : tavern && shell && style === 'bare' ? TAVERN_BOARDS : home && style === 'bare' ? HOME_PARQUET : lookFor('floor', style, room.kind));
       const tile = new THREE.Mesh(floorCell(c, r, on), styleMaterial('floor', look));
       tile.receiveShadow = true;
       wear?.(tile, c, r, style);
@@ -595,7 +606,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
           const inner = tavern && shell && apart !== null && !apart.nook && c + dx >= apart.brew.x1 && c + dx < apart.kitchen.x0 && r + dz >= 0 && r + dz <= apart.thresholdRow;
           const covered = dz === -1 && plan.coveredLamps?.includes(c) === true && apart?.nook === true && r === apart.staff.z0;
           const win = hasWindow && !covered && !(plan.hallFire && dx === -1 && x === 0 && Math.abs(z - hz) < 1.6);
-          wallPiece(dirGroup(dx, dz), dx, dz, x, z, piece, win && !inner, glass, uppers, trim, doorway, cellarShellOn && !doorway ? { cellar: true } : tavern && shell ? { frame: true, sconce: sconceFits(things, x, z, dx, dz), brace: braceFits(things, x, z, dx, dz), lamp: win && inner && !(dz === -1 && plan.coveredLamps?.includes(c)) } : {});
+          wallPiece(dirGroup(dx, dz), dx, dz, x, z, piece, win && !inner, glass, uppers, trim, doorway, home ? { home: true } : cellarShellOn && !doorway ? { cellar: true } : tavern && shell ? { frame: true, sconce: sconceFits(things, x, z, dx, dz), brace: braceFits(things, x, z, dx, dz), lamp: win && inner && !(dz === -1 && plan.coveredLamps?.includes(c)) } : {});
         }
         n++;
       }
@@ -618,7 +629,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const front = new THREE.Group();
   // The cellar's only exit is the north stair arch.
   // BIG-TAV-3 (artist 19 Dec): the tavern's front door is one oak door with iron straps, lanterns and a stone stair (room/shell/outerDoor.ts).
-  const oakDoor = tavern && shell;
+  const oakDoor = shell && (tavern || home);
   const doorLamps = new THREE.Group();
   if (oakDoor) {
     group.add(front, doorLamps);
@@ -662,7 +673,8 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   let signCovered = tavern && signBlocked(wallItems);
   if (shell && tavern) buildHallInlay(room, stat);
   const hasRunner = shell && tavern && buildEntryRunner(room, stat);
-  if (!cellar && !hasRunner) box(stat, 1.9, 0.06, 0.9, 'crimson', doorCx, 0.0, doorZ - 0.55);
+  if (home) buildHomeFloor(room, stat);
+  else if (!cellar && !hasRunner) box(stat, 1.9, 0.06, 0.9, 'crimson', doorCx, 0.0, doorZ - 0.55);
 
   // The hearth (tavern only) stands outside the west wall's inner face; its chimney smokes.
   const fireWall = plan.hallFire ? dirGroup(-1, 0) : null;
@@ -909,7 +921,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   // L5 (tester 7 Dec): the tavern, the first room every player sees, merges lite too.
   // HOTEL 10 DEC: the player's own hotel room too (its walls alone were ~60k triangles in two passes).
   // CELLAR 13 DEC: the tavern merges LEAN too (hidden and down-facing faces gone, part shadows; same picture), untiled (draw calls are short).
-  const lite = isPublicRoomId(room.id) || tavern || room.kind === 'hotel' || cellarShellOn ? { lite: true, chunk: ROOM_CHUNK, lean: room.shape.startsWith('grand_') || ((tavern || cellarShellOn) && tavernLeanOn()), untiled: tavern || cellarShellOn, house: tavern, ...(tavern ? { paint: 'shell' as const } : {}) } : { lite: false };
+  const lite = isPublicRoomId(room.id) || tavern || room.kind === 'hotel' || cellarShellOn ? { lite: true, chunk: ROOM_CHUNK, lean: room.shape.startsWith('grand_') || ((tavern || cellarShellOn) && tavernLeanOn()), untiled: tavern || cellarShellOn, house: tavern || home, ...(tavern || home ? { paint: 'shell' as const } : {}) } : { lite: false };
   // R21-CELLAR-1a / R22-KITCHEN-2: the loam beds (farm.ts cellarLoamCells) as one bed with a plank kerb (room/shell/loamBed.ts).
   buildLoamBed(stat, cellarLoamCells(room), cols, rows);
   mergeStatic(stat, lite);
@@ -939,7 +951,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     ...(tavern ? { lamplit: true } : {}),
     ...(vault?.board ? { ledgerBoard: () => ((dirs.get('0,-1')?.group.scale.y ?? 1) < 0.6 ? null : vault.board) } : {}),
     ...(calendar ? { wallCalendar: () => ((dirs.get(`${calendar.nx},${calendar.nz}`)?.group.scale.y ?? 1) < 0.6 ? null : calendarHit) } : {}),
-    ...(oakDoor ? { frontDoor: { group: front, x: doorCx, z: doorZ } } : {}),
+    ...(oakDoor && tavern ? { frontDoor: { group: front, x: doorCx, z: doorZ } } : {}),
     cutaway(camX, camZ, dt) {
       const len = Math.hypot(camX, camZ) || 1;
       for (const w of walls) {
