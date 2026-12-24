@@ -389,7 +389,7 @@ function trestleTable(g: THREE.Group, w: number, d: number): void {
 function roundTable(g: THREE.Group, w: number): void {
   const c = new Craft();
   const r = w * 0.47;
-  c.turn([[0, 0], [r * 0.96, 0], [r, 0.03], [r, 0.1], [r * 0.97, 0.13], [0, 0.13]], 20, 'amber', 0, 0.69, 0, { boards: 5, tones: ['chestnut', 'chestnut', 'oak', 'amber', 'amber'] });
+  c.turn([[0, 0], [r * 0.96, 0], [r, 0.03], [r, 0.1], [r * 0.97, 0.13], [0, 0.13]], 20, 'oak', 0, 0.69, 0, { boards: 5, tones: ['chestnut', 'chestnut', 'oak', 'chestnut', 'oak'] });
   c.turn([[0, 0], [0.2, 0], [0.13, 0.12], [0.16, 0.36], [0.24, 0.58], [0, 0.58]], 10, 'oak', 0, 0.12, 0, { staves: true });
   c.band(0.158, 0.44, 0.5, 0.014, 10, 'petrol', 0, 0, 0, 0.17);
   for (const a of [0, Math.PI / 2]) c.board(0.92, 0.13, 0.17, 'chestnut', 0, a ? 0.004 : 0, 0, { rot: [0, a + Math.PI / 4, 0], cuts: 2, taper: [0.86, 0.9] });
@@ -566,26 +566,6 @@ function mugShelf(g: THREE.Group, w: number): void {
   c.finish(g);
 }
 
-/** The house rug of the sheets, sister of the one at the door: madder red, a royal blue border with stepped corners, one cream line, a darned corner. */
-function houseRug(g: THREE.Group, w: number, d: number): void {
-  const c = new Craft(0);
-  const [W, D] = [w * 0.94, d * 0.94];
-  const n = Math.min(w, d) * 0.09;
-  c.board(W - n * 2, 0.036, D, 'royal', 0, 0, 0, { edge: 0.012 });
-  for (const s of [-1, 1]) c.board(n, 0.036, D - n * 2, 'royal', s * (W / 2 - n / 2), 0, 0, { edge: 0.012, flush: 'x' });
-  let y = 0.0375;
-  // Each layer is a cross of two strips: its corners step in like the border's.
-  const lay = (inset: number, tone: Tone): void => {
-    c.strip(W - inset * 2 - n * 2, D - inset * 2, tone, 0, y, 0);
-    c.strip(W - inset * 2, D - inset * 2 - n * 2, tone, 0, y + 0.0006, 0);
-    y += 0.003;
-  };
-  lay(n * 0.9, 'cream');
-  lay(n * 1.25, 'oxblood');
-  c.strip(n * 1.5, n * 1.2, 'patch', W / 2 - n * 3.4, y + 0.001, D / 2 - n * 2.9, 0.35);
-  c.finish(g);
-}
-
 /** A knotted rug: a brass edge, a broad border of little diamonds, an inner field with a stepped medallion between two small ones, corner pieces and a
  * white fringe. Flat strips laid a hair over each other, so it stays a cloth. `coin` = the shop rug's round medallion. */
 function rug(g: THREE.Group, w: number, d: number, field: Tone, heart: Tone, coin = false): void {
@@ -670,6 +650,6 @@ export const TAVERN_CRAFT_MODELS: Record<string, Build> = {
   iron_chandelier: (g, w) => wheelChandelier(g, w),
   tankard_rack: (g, w) => tankardRack(g, w),
   mug_shelf: (g, w) => mugShelf(g, w),
-  rug: houseRug,
+  rug: (g, w, d) => rug(g, w, d, 'oxblood', 'navy'),
   shop_rug: (g, w, d) => rug(g, w, d, 'forest', 'oxblood', true),
 };
