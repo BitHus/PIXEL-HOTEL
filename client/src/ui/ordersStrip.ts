@@ -8,6 +8,7 @@
 import { TRAY_MAX, type Tap, type MaterialId, type OrderChip } from '@pixel-hotel/shared';
 import { el } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
+import { setSmallIcon } from './sharpIcon.ts';
 import { MATCHING_NEXT, ORDERS_LEARN_CAP, bestGuestForTrayItem, cardsThatFit, chipLeadWord, chipMood, chipTitle, chipVerb, followingGuest, leadChip, matchingOrder, needsTapRefill, perfectReady, showGrabAll, showServeAll, trayBlockWidth, visibleOrders, type Delivery } from './ordersStripLogic.ts';
 import './ordersStrip.css';
 import './ordersCards.css';
@@ -229,12 +230,12 @@ export function createOrdersStrip(
             h.onChip(c.guestId);
           });
           s = { button, img, bar, badge, verb, item: c.item, state: c.state };
-          img.src = materialIconUrl(c.item);
+          setSmallIcon(img, materialIconUrl(c.item), 32);
           shown.set(c.guestId, s);
         }
         if (s.item !== c.item) {
           s.item = c.item;
-          s.img.src = materialIconUrl(c.item);
+          setSmallIcon(s.img, materialIconUrl(c.item), 32);
         }
         // Keep the DOM in chip order (least patience first) without rebuilding the buttons.
         // (Leaving cards stay in the row while they fold; they do not count.)

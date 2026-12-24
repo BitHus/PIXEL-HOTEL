@@ -152,7 +152,7 @@ export const KEEPSAKE_CHARMS: Readonly<Record<string, readonly [string, Ramp]>> 
 /** ICON AUDIT GARMENT CHARMS R4 (fx/garmentCharms3d.ts): every top, bottoms, hat and outer piece = the doll's own worn piece without
  *  the body. Hair ids are not here (no hair in 3D: they keep their old picture, owner OPEN). */
 export const CLOTHES_ICONS: readonly string[] = CLOTHING.filter((c) => c.slot !== 'hair').map((c) => c.id);
-/** ICON AUDIT 4 DEC DISH CHARMS R1: every food id (food.json + the free-slot dishes) is a baked dish charm (fx/dishCharms3d.ts). */
+/** ICON AUDIT 4 DEC DISH CHARMS R1: every food id (food.json + the free-slot dishes): 32 px pixel pictures; the 3D carry models stay in fx/dishCharms3d.ts. */
 export const DISH_ICONS: readonly string[] = FOOD_TYPES.map((f) => f.id);
 /** FV4 CROP ICONS: the bag / Book picture of a crop = its harvested 3D model (the farm's ripe model as an item, the ground drop) baked
  *  on the furniture rig. turnip and potato keep their R12 MATERIAL_CHARMS. 32 px, sprites/icons/<id>.png. */
@@ -390,11 +390,7 @@ export function bakeList(nodeBranch: Readonly<Record<string, string>>): BakeItem
     const branch = nodeBranch[id] ?? 'bridge';
     out.push({ out: `ui/skills/${id}.png`, shape, ramp: { ...(BRANCH_RAMPS[branch] ?? BRANCH_RAMPS.bridge!), a }, size: 64, group: 'skill' });
   }
-  for (const [id, [vessel, mark, ramp]] of Object.entries(DRINK_CHARMS)) {
-    for (const tier of DRINK_ICON_TIERS) {
-      out.push({ out: `sprites/icons/${id}${tier === 'fresh' ? '' : `_${tier}`}.png`, shape: drinkShapeId(vessel, mark, tier), ramp, size: 32, group: 'drink' });
-    }
-  }
+  // The drinks are pixel icons since 24 Dec (art-src/ui-icons/drinks-24dec/build.py): DRINK_CHARMS stays the carry model's list, never baked over them.
   for (const [id, [shape, ramp]] of Object.entries(MATERIAL_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'material' });
   for (const [id, [shape, ramp]] of Object.entries(LOOT_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'material' });
   for (const [id, [shape, ramp]] of Object.entries(KEEPSAKE_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'misc' });
@@ -402,8 +398,7 @@ export function bakeList(nodeBranch: Readonly<Record<string, string>>): BakeItem
   for (const [id, ramp] of Object.entries(FISH_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape: fishShapeId(id), ramp, size: 32, group: 'fish' });
   for (const id of CROP_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'crop', crop: id, ramp: NO_RAMP, size: 32, group: 'crop' });
   for (const id of SEED_SACKS) out.push({ out: `sprites/icons/${id}.png`, shape: 'seed', seed: id, ramp: NO_RAMP, size: 32, group: 'seed' });
-  // ICON AUDIT 4 DEC DISH CHARMS R1 (fx/dishCharms3d.ts): every dish, the 18 fixed + the free-slot ones (shared slotRecipes ids)
-  for (const id of DISH_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'obj', obj: `dish:${id}`, ramp: NO_RAMP, size: 32, group: 'dish' });
+  // Dishes are pixel pictures since 24 Dec (art-src/ui-icons/dishes-24dec/build.py): the bake must not write over them.
   for (const id of CLOTHES_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'obj', obj: `wear:${id}`, ramp: NO_RAMP, size: 32, group: 'clothes' });
   for (const id of SEED_POD_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'obj', obj: `seed:${id}`, ramp: NO_RAMP, size: 32, group: 'seedpod' });
   for (const id of FURNITURE_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'model', model: id, ramp: NO_RAMP, size: 32, group: 'furniture', ...(ICON_OBJ[id] ? { obj: ICON_OBJ[id] } : {}) });

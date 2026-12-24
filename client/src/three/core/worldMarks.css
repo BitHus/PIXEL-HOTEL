@@ -115,9 +115,8 @@
   justify-content: center;
 }
 .wm-order img {
-  /* LOOK 21 DEC: the icon fills 70% of the 28 px disc. */
-  width: 20px;
-  height: 20px;
+  /* The size is set in whole picture pixels (ui/sharpIcon.ts): 21 px at 3x; where only 32 px is whole, the picture stands a little over the disc. */
+  flex: none;
   image-rendering: pixelated;
 }
 .wm-order .wm-badge {
@@ -192,6 +191,10 @@
 }
 .wm-order .wm-pat ~ img {
   position: relative;
+}
+/* The patience rim is never hidden by the picture. */
+.wm-order .wm-pat {
+  z-index: 1;
 }
 .wm-order .wm-badge {
   z-index: 1;

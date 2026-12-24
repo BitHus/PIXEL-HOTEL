@@ -3,7 +3,8 @@
 import type { Cook, StirGrade } from '@pixel-hotel/shared';
 import { setWorldCovered } from '../drawn/cover.ts';
 import { closePlace, type Place } from '../drawn/place.ts';
-import { dishLook, drawnWorld } from '../drawn/scene.ts';
+import { dishArt } from '../drawn/dishDraw.ts';
+import { drawnWorld } from '../drawn/scene.ts';
 import { STOVE_VIEW, StoveDrawing, type StoveLook } from '../drawn/stoveDraw.ts';
 import { reducedMotion } from '../kit.ts';
 import { STIR_GREEN } from './stirPlan.ts';
@@ -30,7 +31,7 @@ export function createStirPicture(ui: HTMLElement) {
     /** The hold now: degrees on the dial and how it stands. */
     turn(food: Cook['food'], deg: number, tone: StoveLook['tone']): void {
       until = 0;
-      look = { ...dishLook(food), mode: 'stir', done: 0, turn: deg, green: STIR_GREEN, tone, cook: drawnWorld.cook(), out: drawnWorld.outside() };
+      look = { dish: dishArt(food), mode: 'stir', done: 0, turn: deg, green: STIR_GREEN, tone, cook: drawnWorld.cook(), out: drawnWorld.outside() };
       if (!pic.hidden) return;
       place = closePlace(STOVE_VIEW, innerWidth, innerHeight, innerHeight - 150);
       pic.classList.toggle('framed', !place.full);
