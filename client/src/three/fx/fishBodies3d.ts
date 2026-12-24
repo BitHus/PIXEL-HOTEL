@@ -132,7 +132,7 @@ class Builder {
         if (s > 0 !== flip) this.quad(v[0], v[1], v[2], v[3], c0, c0, c1, c1);
         else this.quad(v[1], v[0], v[3], v[2], c0, c0, c1, c1);
       }
-      const e = mix(ct, WHITE, 0.18); // the lit rim
+      const e = mix(ct, WHITE, 0.08); // the lit rim
       if (flip) this.quad(pt(t1, zt), pt(t0, zt), pt(t0, -zt), pt(t1, -zt), e);
       else this.quad(pt(t0, zt), pt(t1, zt), pt(t1, -zt), pt(t0, -zt), e);
     }
@@ -214,7 +214,7 @@ export function fishBodyGeometry(o: FishSpec): THREE.BufferGeometry {
   // a dark fish is lifted a little (it has to read on a dark panel and in evening light)
   for (const c of [cd, cm]) c.lerp(col(o.l), c.r + c.g + c.b < 0.4 ? 0.12 : 0).multiplyScalar(o.bold ? 1.35 : 1.12);
   const ct = col(o.fin ?? o.a);
-  const finBase = mix(cd, ct, 0.25);
+  const finBase = mix(cd, ct, 0.45);
   const gill = def.gill;
   const at = (x: number): Station => stationAt(st, x);
   /** The skin at x, angle a (0 = the side, 90 deg = the back), pushed out by `off`. */
@@ -227,26 +227,25 @@ export function fishBodyGeometry(o: FishSpec): THREE.BufferGeometry {
   const head = gill > 0 ? gill : 0;
   if (head) {
     for (const k of [0, 0.17, 0.5]) xs.push(k * head);
-    xs.push(head, head + 0.016);
+    xs.push(head);
   } else xs.push(0, 0.04);
   const from = xs[xs.length - 1]!;
   for (let i = 1; i <= def.rings; i++) xs.push(from + ((end - from) * i) / def.rings);
-  const gi = head ? 3 : -1; // the ring that is the gill's edge: a little lifted, then a dark step down
+  const gi = head ? 2 : -1; // the last strip of the head: head and body share their corners, no step and no seam
 
   // ---- the skin ----
   // Per triangle: v = height on the body (-1..1), h = which half of the skin quad (0 front, 1 back), so marks get slanted edges.
   const paint = (i: number, x: number, v: number, f: number, h: number): THREE.Color => {
-    if (i === gi && Math.abs(v) < 0.85) return mix(cd, cm, 0.15).multiplyScalar(0.8);
     const vb = Math.sin(Math.PI / 2 - ((f + 0.5) * Math.PI * 2) / SIDES); // the tone bands run straight along the body
     let c = vb > 0.8 ? cd.clone() : vb > 0.45 ? mix(cd, cm, 0.4) : vb > -0.2 ? cm.clone() : vb > -0.65 ? mix(cm, cl, 0.6) : cl.clone();
     const j = i - gi;
-    if (head && j <= 0 && !o.bold) c = mix(c, cl, vb > 0.45 ? 0.1 : 0.22);
     if (o.marks === 'patches' && PATCHES.some(([px, pv, pr]) => Math.hypot(x - px, (v - pv) * 0.17) < pr)) c = ca.clone();
     if (j > 0) {
       if (o.marks === 'stripes' && j % 2 === 0 && vb > -0.5) c = mix(cd, BLACK, 0.12);
-      if (o.marks === 'scales') c = mix(c, h ? cd : cl, h ? 0.16 : 0.3);
-      if (o.marks === 'line' && Math.abs(vb) < 0.1) c = ca.clone();
-      if (o.marks === 'band' && Math.abs(vb) < 0.1) c = mix(cd, ca, 0.2);
+      if (o.marks === 'scales' && (j > 1 || h || !head)) c = mix(c, h ? cd : cl, h ? 0.16 : 0.3);
+      const on = j > 1 || h === 1; // a stripe along the body starts as a point behind the gill
+      if (o.marks === 'line' && on && Math.abs(vb) < 0.1) c = ca.clone();
+      if (o.marks === 'band' && on && Math.abs(vb) < 0.1) c = mix(cd, ca, 0.2);
       if (o.marks === 'aurora') c = vb > 0.8 ? cd.clone() : vb > 0.45 ? mix(cd, ca, h ? 0.75 : 0.25) : vb > -0.2 ? mix(cm, ca, h ? 0.7 : 0) : vb > -0.65 ? mix(cm, cl, 0.5) : cl.clone();
       if (o.marks === 'hourglass' && Math.abs(x - 0.5) < 0.045 + 0.13 * Math.abs(v)) c = mix(cd, BLACK, 0.1);
       if (o.marks === 'bolts' && vb > -0.6 && j % 2 === (vb > 0.1 && vb < 0.8 ? 1 : 0) && h === (vb > 0.1 ? 1 : 0)) c = ca.clone();
@@ -256,7 +255,7 @@ export function fishBodyGeometry(o: FishSpec): THREE.BufferGeometry {
   };
   const ring = (i: number): P[] => Array.from({ length: SIDES }, (_, f) => {
     const a = Math.PI / 2 - (f * Math.PI * 2) / SIDES;
-    return skin(xs[i]!, a, 1, i === gi ? (o.body === 'eel' ? 0.003 : 0.007) : 0);
+    return skin(xs[i]!, a, 1);
   });
   const rings = xs.map((_, i) => ring(i));
   /** The light comes from above, so the belly is lifted a little: it stays pale in every place. */
@@ -264,6 +263,8 @@ export function fishBodyGeometry(o: FishSpec): THREE.BufferGeometry {
     const [, top, bot] = at(p[0]);
     return c.clone().multiplyScalar(1.1 - 0.12 * Math.max(0, Math.min(1, (p[1] - bot) / Math.max(0.001, top - bot))));
   };
+  /** Drawn-on lines lie this far off the skin: enough not to flicker, too little to show past the outline. */
+  const lift = o.body === 'eel' ? 0.0015 : 0.0035;
   const slanted = o.marks === 'scales' || o.marks === 'aurora' || o.marks === 'hourglass' || o.marks === 'patches' || o.marks === 'bolts';
   for (let i = 0; i < xs.length - 1; i++) {
     for (let f = 0; f < SIDES; f++) {
@@ -294,6 +295,27 @@ export function fishBodyGeometry(o: FishSpec): THREE.BufferGeometry {
   cap(rings[0]!, -0.008, lip, true);
   cap(rings[xs.length - 1]!, end + 0.004, cd, false);
 
+  // ---- the gill: a rounded arc on each cheek, thick in the middle and running out to a point (never a ring round the fish) ----
+  if (head) {
+    const n = 6;
+    const [reach, wide] = o.body === 'eel' ? [0.022, 0.011] : [0.05, 0.02];
+    const gc = mix(cd, cm, 0.35).multiplyScalar(0.85);
+    for (const s of [1, -1]) {
+      const row = Array.from({ length: n + 1 }, (_, i): [P, P] => {
+        const k = i / n;
+        const a = 0.8 - 1.65 * k;
+        const x = gill - 0.035 + reach * Math.sin(k * Math.PI);
+        const w = wide * Math.sin(k * Math.PI);
+        return [skin(x, a, s, lift), skin(x + w, a, s, lift)];
+      });
+      for (let i = 0; i < n; i++) {
+        const [p, q] = [row[i]!, row[i + 1]!];
+        const tris: [P, P, P][] = i === 0 ? [[p[0], q[0], q[1]]] : i === n - 1 ? [[p[0], q[0], p[1]]] : [[p[0], q[0], q[1]], [p[0], q[1], p[1]]];
+        for (const t of tris) if (s > 0) B.tri(t[0], t[1], t[2], gc); else B.tri(t[2], t[1], t[0], gc);
+      }
+    }
+  }
+
   // ---- the mouth: a dark line with a pale lip under it, corners down ----
   const puff = o.body === 'puffer';
   const mx = puff ? 0.05 : o.body === 'pike' && !o.blunt ? 0.15 : o.body === 'catfish' ? 0.095 : o.body === 'eel' ? 0.05 : 0.085;
@@ -306,7 +328,7 @@ export function fishBodyGeometry(o: FishSpec): THREE.BufferGeometry {
         const [, top, bot] = at(x);
         return skin(x, Math.asin(Math.max(-0.95, Math.min(0.95, (y - (top + bot) / 2) / ((top - bot) / 2)))), s, off);
       };
-      return [mk(y0 + mw * (1 - k * 0.7), 0.006), mk(y0 - mw * 0.4, 0.006), mk(y0 - mw * (3 - k * 1.6), 0.008)];
+      return [mk(y0 + mw * (1 - k * 0.7), lift), mk(y0 - mw * 0.4, lift), mk(y0 - mw * (3 - k * 1.6), lift)];
     });
     for (let i = 0; i < 2; i++) {
       const [p, q] = [row[i]!, row[i + 1]!];
@@ -343,11 +365,11 @@ export function fishBodyGeometry(o: FishSpec): THREE.BufferGeometry {
       const gl: [P, P, P, P] = [g(-0.42, 0.12), g(-0.1, 0.12), g(-0.1, 0.46), g(-0.42, 0.46)];
       if (s > 0) B.quad(gl[0], gl[1], gl[2], gl[3], WHITE);
       else B.quad(gl[1], gl[0], gl[3], gl[2], WHITE);
-      // the lid: a wedge over the upper rim, lower at the nose
+      // the lid: a wedge over the upper rim, lower at the nose; its back runs into the skull (no slab in the air from the other side)
       const lid = (x: number, y: number, h: number): P => c.clone().addScaledVector(w, x * s * er).addScaledVector(u, y * er).addScaledVector(n, h * er).toArray() as unknown as P;
       const L0: [P, P] = [lid(-1.2, 0.55, 0.95), lid(1.15, 1.0, 0.95)];
       const L1: [P, P] = [lid(-1.25, 1.05, 0.35), lid(1.1, 1.5, 0.35)];
-      const L2: [P, P] = [lid(-1.1, 0.7, -0.2), lid(1.05, 0.95, -0.2)];
+      const L2: [P, P] = [lid(-1.1, 0.2, -1.5), lid(1.05, 0.4, -1.5)];
       const lc = mix(cd, cm, 0.35);
       const face = (p: P, q: P, r: P, t: P, k: number): void => (s > 0 ? B.quad(p, q, r, t, lc.clone().multiplyScalar(k)) : B.quad(t, r, q, p, lc.clone().multiplyScalar(k)));
       if (o.bold) continue; // the lid would close the eye at 32 px
@@ -373,8 +395,8 @@ export function fishBodyGeometry(o: FishSpec): THREE.BufferGeometry {
     }
   } else if (dorsal === 'ridge') {
     const n = 6;
-    const base = Array.from({ length: n + 1 }, (_, i): [number, number] => { const x = d0 + ((Math.min(d1, end) - d0) * i) / n; return [x, at(x)[1] - 0.008]; });
-    B.fin(base, base.map(([x, y], i): [number, number] => [x + 0.012, y + (0.012 + 0.036 * Math.min(1, i / 2)) * (i === n ? 0.6 : 1) * fk]), finBase, ct, same, 0.009);
+    const base = Array.from({ length: n + 1 }, (_, i): [number, number] => { const x = d0 + ((Math.min(d1, end) - d0) * i) / n; return [x, at(x)[1] - 0.024]; });
+    B.fin(base, base.map(([x, y], i): [number, number] => [x + 0.012, y + 0.016 + (0.012 + 0.036 * Math.min(1, i / 2)) * (i === n ? 0.6 : 1) * fk]), finBase, ct, same, 0.009);
   } else {
     const rows = DORSALS[dorsal];
     const base = rows.map((_, i): [number, number] => { const x = d0 + ((d1 - d0) * i) / (rows.length - 1); return [x, at(x)[1] - sink]; });
@@ -473,7 +495,7 @@ export function fishBodyGeometry(o: FishSpec): THREE.BufferGeometry {
       B.quad(p(k + 1, 0.075, 0), p(k, 0.075, 0), p(k, 0.094, h0), p(k + 1, 0.094, h1), dark);
       B.quad(p(k, 0.104, h0), p(k + 1, 0.104, h1), p(k + 1, 0.094, h1), p(k, 0.094, h0), WHITE);
     }
-    for (const a of [0.2, 0.8]) B.peg([cx - Math.sin(a * Math.PI) * 0.09, y + 0.042, Math.cos(a * Math.PI) * 0.09], [-Math.sin(a * Math.PI), 0, Math.cos(a * Math.PI)], 0.018, 0.018, red, mix(red, WHITE, 0.4));
+    for (const a of [0.2, 0.8]) B.peg([cx - Math.sin(a * Math.PI) * 0.08, y + 0.042, Math.cos(a * Math.PI) * 0.08], [-Math.sin(a * Math.PI), 0, Math.cos(a * Math.PI)], 0.018, 0.018, red, mix(red, WHITE, 0.4));
   }
 
   // ---- to model units; the eel swims in an S ----

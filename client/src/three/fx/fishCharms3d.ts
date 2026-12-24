@@ -13,11 +13,11 @@ type Build = Omit<FishSpec, 'd' | 'm' | 'l' | 'a'>;
 const BUILDS: Readonly<Record<string, Build>> = {
   // pike: the long hunters, and with a blunt nose the trout, char and minnow
   stripe_pike: { body: 'pike', marks: 'stripes', fin: C.orange, fins: 1.15 },
-  lodestone_gar: { body: 'pike', deep: 0.9, long: 2.5, marks: 'bolts', dorsal: 'plates', tail: 'round', fins: 1.3, fin: C.silver, eye: C.cyan },
-  glass_sturgeon: { body: 'pike', deep: 1.12, long: 2.5, dorsal: 'plates', tail: 'shark', whiskers: 1, marks: 'line', fins: 1.35, eye: C.navy },
+  lodestone_gar: { body: 'pike', deep: 0.9, long: 2.5, marks: 'bolts', dorsal: 'plates', tail: 'round', fins: 1.3, fin: C.steel, eye: C.cyan },
+  glass_sturgeon: { body: 'pike', deep: 1.12, long: 2.5, dorsal: 'plates', tail: 'shark', whiskers: 1, marks: 'line', fins: 1.35, fin: C.steel, eye: C.navy },
   drizzle_darter: { body: 'pike', deep: 0.85, marks: 'line' },
   copper_trout: { body: 'pike', blunt: true, deep: 1.15, marks: 'spots', fin: C.amber, fins: 1.15, dorsal: 'low' },
-  frostfin_char: { body: 'pike', blunt: true, deep: 1.12, marks: 'spots', fins: 1.45, dorsal: 'sail', eye: C.cyan },
+  frostfin_char: { body: 'pike', blunt: true, deep: 1.12, marks: 'spots', fins: 1.45, dorsal: 'sail', fin: C.cyan, eye: C.cyan },
   reed_minnow: { body: 'pike', blunt: true, deep: 0.85, long: 1.9, marks: 'band' },
   // bream: deep and flat
   lantern_carp: { body: 'bream', marks: 'scales', tail: 'veil', fins: 1.25 },
@@ -34,19 +34,19 @@ const BUILDS: Readonly<Record<string, Build>> = {
   clover_tench: { body: 'catfish', deep: 1.12, long: 1.95, whiskers: 1, dorsal: 'round', marks: 'moss', tail: 'fan', fins: 1.1 },
   // perch: the spiny ones
   pebble_perch: { body: 'perch', marks: 'stripes' },
-  flint_bass: { body: 'perch', deep: 1.06, marks: 'stripes', tail: 'fan', fins: 1.2 },
+  flint_bass: { body: 'perch', deep: 1.06, marks: 'stripes', tail: 'fan', fins: 1.2, fin: C.steel },
   bark_chub: { body: 'perch', deep: 0.86, dorsal: 'low', marks: 'scales' },
   fernback_trout: { body: 'perch', deep: 0.8, long: 2.1, dorsal: 'flames', marks: 'scales', fins: 1.2 },
   ember_shiner: { body: 'perch', deep: 0.64, dorsal: 'flames', marks: 'line' },
   icebell_minnow: { body: 'perch', deep: 0.62, long: 1.8, dorsal: 'round', marks: 'band', eye: C.white },
   northlight_char: { body: 'perch', deep: 0.86, long: 2.25, dorsal: 'sail', tail: 'veil', marks: 'aurora', fins: 1.5, eye: C.butter },
   // eel
-  moonscale_eel: { body: 'eel', marks: 'spots', deep: 1.12, fins: 1.35, eye: C.butter },
+  moonscale_eel: { body: 'eel', marks: 'spots', deep: 1.12, fins: 1.35, fin: C.cyan, eye: C.butter },
   pond_loach: { body: 'eel', deep: 1.25, long: 2.5, marks: 'band', whiskers: 1 },
   grotto_blindfish: { body: 'eel', deep: 1.4, long: 2.3, blind: true, whiskers: 1 },
   // puffer
   glowgill: { body: 'puffer', marks: 'glow', fins: 1.15 },
-  dune_goby: { body: 'puffer', deep: 0.86, long: 1.65, fins: 0.8, fin: C.cream },
+  dune_goby: { body: 'puffer', deep: 0.86, long: 1.65, fins: 0.8, fin: C.oak },
 };
 const FALLBACK: Build = BUILDS.mudfin!;
 
