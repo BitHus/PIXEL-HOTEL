@@ -10,13 +10,15 @@
 // THE TAP YOU FEEL (24 Dec, build list 61, look and sound only): the tap's own lever goes over with the finger, the stream runs down to the level,
 // the last two mugs sputter, and the moment the finger lifts everything stops with a dull knock.
 // CLOSE BY (owner 24 Dec, sheets activity-ui and v2-tap-*): the gauge is the tap itself, drawn big: a brass tap with the glass in its pillar, the mug,
-// the guest (pourDraw.ts). On a phone it is the whole screen under the HUD, on a wide screen a framed picture. The order card and the HUD stay on top.
+// your own doll at the lever (pourDraw.ts, tapDoll3d.ts). On a phone it is the whole screen under the HUD, on a wide screen a framed picture. The order card and the HUD stay on top.
 import { getMaterialType, POUR_MAX_FILL, pourFill, pourRangeOf, tapCapOf, type GameAPI, type MaterialId } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { createPourControl } from '../../game/pourControl.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { cardSaysHold, kegLook, pourBand, pourCue, pourGradePop, pourPhase, type PourPhase } from './pourLook.ts';
+import type { Look } from '../people/look3d.ts';
+import { TapDoll } from './tapDoll3d.ts';
 import { TapDrawing, tapPlace, type TapLook } from './pourDraw.ts';
 import { itemColor } from '../core/itemColor.ts';
 import { reducedMotion } from '../kit.ts';
@@ -37,8 +39,8 @@ export interface Pour3dHooks {
   toast: Toast;
   /** Screen point (CSS px) of a stand's top and the height of its foot (on the bar), or null. */
   standScreen(uid: number): { x: number; y: number; foot: number } | null;
-  /** The colours of the guest you pour for (null = gone). */
-  guest(id: number): { skin: string; shirt: string } | null;
+  /** What your own doll wears now. */
+  look(): Look;
   /** True when a panel owns the pointer. */
   blocked(): boolean;
   /** CR5: true while the avatar walks to the taps for a pour (a press then waits for the pour instead of walking away). */
@@ -58,6 +60,7 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
   /** What the drawing shows; it stays for the result moment. */
   let look: TapLook | null = null;
   const drawing = new TapDrawing();
+  const doll = new TapDoll();
   const pic = drawing.canvas;
   pic.className = 'pour3d-view';
   pic.hidden = true;
@@ -229,7 +232,7 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
       lastStand = standUid;
       fill = 0;
       const k = kegNow();
-      look = { slot: k?.slot ?? 0, drink: itemColor(item), level: 0, band: pourBand(pourRangeOf(h.store.skills)), previous: lastMiss, phase: 'idle', run: false, spit: k?.low ?? false, result: null, guest: h.guest(guestId), out: outsideNow() };
+      look = { slot: k?.slot ?? 0, drink: itemColor(item), level: 0, band: pourBand(pourRangeOf(h.store.skills)), previous: lastMiss, phase: 'idle', run: false, spit: k?.low ?? false, result: null, doll: doll.ready(h.look()) ? doll.draw : null, out: outsideNow() };
       drawing.reset();
       place = null;
       // The first glass of a new tavern always succeeds (nobody served yet, nothing on the tray).
@@ -299,13 +302,14 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
         running = true;
       } else if (!control.pressing) shut(false);
       const result = now < resultUntil;
+      // The doll's view is made on the way to the tap, not in the first picture of it.
+      if (!waitFor && h.coming?.()) doll.ready(h.look());
       if (waitFor && look) {
         setPhase(pourPhase(fill, control.pressing, pourRangeOf(h.store.skills)));
         // From the release to the grade the glass keeps the level the finger left.
         if (release === null) setLevel(Math.min(1, fill / POUR_MAX_FILL));
         look.phase = phase;
         look.run = running;
-        look.guest = h.guest(waitFor.guestId) ?? look.guest;
       } else if (!result) look = null;
       const show = look !== null && !h.blocked();
       const wasHidden = pic.hidden;
