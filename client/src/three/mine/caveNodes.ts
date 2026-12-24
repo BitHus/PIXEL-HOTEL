@@ -17,20 +17,21 @@ export const isOreKind = (kind: string): boolean => !PLAIN.has(kind) && kind !==
 type Tones = readonly [string, string, string];
 const TONES: Readonly<Record<string, Tones>> = {
   crack: ['#1c1620', '#1c1620', '#1c1620'],
-  pebble: ['#54494a', '#94867e', '#c4b8ac'],
+  pebble: ['#4b4d55', '#888c94', '#bcc0c6'],
   leaf: ['#5c6d1c', '#9fae2c', '#dce05a'],
   water: ['#3f5f8c', '#6c92bb', '#a9cbe2'],
   reed: ['#4d5f1c', '#8b9f2e', '#c6cf58'],
   glaze: ['#b85c33', '#d98149', '#f2ad6e'],
   hollow: ['#1d1030', '#3a1c52', '#5c2f7c'],
 };
-const ROCK: Tones = ['#33292c', '#6d5b56', '#ad998c'];
+/** 24 Dec (owner: no brown cast): the rock round an ore is cool grey; only earth and clay are brown. */
+const ROCK: Tones = ['#2c2e36', '#5d626d', '#a0a6b1'];
 /** The body of a node: stone is a little greyer than the rock round the ore; earth and clay are their own. */
 const BODY: Readonly<Record<string, Tones>> = {
-  stone: ['#453d40', '#87797a', '#bfb2ac'],
+  stone: ['#3f4249', '#7d828b', '#bcc0c7'],
   dirt: ['#4a2217', '#8f4826', '#bd6d3a'],
   clay: ['#6b2620', '#b04a30', '#dd7d54'],
-  crystal: ['#43302f', '#86614a', '#bb9070'],
+  crystal: ['#38333f', '#6d6575', '#a69db0'],
 };
 const ORE: Readonly<Record<string, Tones>> = {
   coal: ['#0d0b14', '#262337', '#5a6078'],
@@ -68,12 +69,12 @@ function paint(parts: readonly RockPart[], tones: (tone: string) => Tones, glow:
 
 const geos = new Map<string, THREE.BufferGeometry>();
 
-/** The geometry of a node kind in a band and a state (cached; true size, floor at y 0, front to +z): the sheet's rock, tinted a third toward the band's own. */
+/** The geometry of a node kind in a band and a state (cached; true size, floor at y 0, front to +z): the sheet's rock, with a hint of the band's own colour. */
 export function nodeGeometry(kind: MineBlockId, band: MineBandLook, state: NodeState = 0): THREE.BufferGeometry {
   const key = `${kind}|${band.id}|${state}`;
   let g = geos.get(key);
   if (g) return g;
-  const own = kind === 'dirt' || kind === 'clay' ? 0.12 : 0.22;
+  const own = 0.1; // a hint of the band, not its brown
   const host = [band.host.dark, band.host.base, band.host.light];
   const body = (BODY[kind] ?? ROCK).map((t, i) => `#${new THREE.Color(t).lerp(new THREE.Color(hex(host[i]!)), own).getHexString()}`) as unknown as Tones;
   g = paint(rockParts(kind, state), (tone) => (tone === 'rock' ? body : tone === 'ore' ? ORE[kind] ?? ORE.iron! : TONES[tone]!), GLOW[kind] ?? 0.3);

@@ -72,8 +72,8 @@ function woodMug(k: Ramp): Vessel {
   return {
     parts: [
       { geo: cy(top, foot, 1.2, 12), c: C.oak, p: [0, -0.08, 0] },
-      { geo: cy(rAt(-0.34) + 0.03, rAt(-0.52) + 0.03, 0.18, 24), c: C.pine, p: [0, -0.43, 0] },
-      { geo: cy(rAt(0.34) + 0.03, rAt(0.16) + 0.03, 0.18, 24), c: C.pine, p: [0, 0.25, 0] },
+      { geo: cy(rAt(-0.34) + 0.03, rAt(-0.52) + 0.03, 0.18, 24), c: C.slate, p: [0, -0.43, 0] },
+      { geo: cy(rAt(0.34) + 0.03, rAt(0.16) + 0.03, 0.18, 24), c: C.slate, p: [0, 0.25, 0] },
       { geo: cy(top - 0.02, top + 0.05, 0.16, 24), c: k.m, p: [0, 0.58, 0] },
       { geo: sp(top * 0.6), c: k.a ?? C.white, p: [-0.06, 0.68, -0.06], s: [1, 0.42, 1] },
       { geo: sp(top * 0.34), c: k.a ?? C.white, p: [0.2, 0.68, 0.1], s: [1, 0.5, 1] },
@@ -88,13 +88,13 @@ function woodMug(k: Ramp): Vessel {
 function goblet(k: Ramp): Vessel {
   return {
     parts: [
-      { geo: cy(0.42, 0.5, 0.12, 32), c: C.clay, p: [0, -0.86, 0] },
-      { geo: cy(0.1, 0.14, 0.42, 16), c: C.amber, p: [0, -0.6, 0] },
-      { geo: sp(0.16), c: C.amber, p: [0, -0.5, 0], s: [1, 0.7, 1] },
-      { geo: sp(0.36), c: C.clay, p: [0, -0.16, 0], s: [1, 0.6, 1] },
-      { geo: cy(0.5, 0.36, 0.28, 32), c: C.clay, p: [0, -0.02, 0] },
+      { geo: cy(0.42, 0.5, 0.12, 32), c: C.amber, p: [0, -0.86, 0] },
+      { geo: cy(0.1, 0.14, 0.42, 16), c: C.tan, p: [0, -0.6, 0] },
+      { geo: sp(0.16), c: C.butter, p: [0, -0.5, 0], s: [1, 0.7, 1] },
+      { geo: sp(0.36), c: C.amber, p: [0, -0.16, 0], s: [1, 0.6, 1] },
+      { geo: cy(0.5, 0.36, 0.28, 32), c: C.amber, p: [0, -0.02, 0] },
       { geo: cy(0.68, 0.49, 0.38, 32), c: k.m, p: [0, 0.3, 0] },
-      { geo: to(0.68, 0.065), c: C.amber, p: [0, 0.49, 0], r: [Math.PI / 2, 0, 0] },
+      { geo: to(0.68, 0.065), c: C.butter, p: [0, 0.49, 0], r: [Math.PI / 2, 0, 0] },
       { geo: cy(0.64, 0.64, 0.03, 32), c: k.d, p: [0, 0.495, 0] },
       { geo: ca(0.07, 0.2), c: C.white, p: at(LIT, 0.47, 0.12), s: [0.6, 1, 1], r: [0, LIT, 0] },
     ],

@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { BIG_TRAY_MAX, getDrinkType, isDrinkId, isMaterialId, type MaterialId } from '@pixel-hotel/shared';
 import { itemColor } from '../core/itemColor.ts';
-import { C as CHARM, type Part, type Ramp, withCharmDetail } from '../fx/charmGeo.ts';
+import { C as CHARM, type Part, type Ramp, WARE, withCharmDetail } from '../fx/charmGeo.ts';
 import { DRINK_HANDLE_ANGLE, drinkCharmLayers, type DrinkTier } from '../fx/drinkCharms3d.ts';
 import { DRINK_CHARMS } from '../fx/iconBakeList.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -114,6 +114,11 @@ function charmMesh(p: THREE.Object3D, part: Part, m: THREE.Material, contents: b
   return mesh;
 }
 
+/** The vessel's own stuff on the table: the icon's palette colours become calm wood, brass and iron (WARE); the drink, foam and mark keep theirs. */
+const STUFF: Readonly<Partial<Record<DrinkVessel, Readonly<Record<string, string>>>>> = {
+  pint: { [CHARM.oak]: WARE.wood, [CHARM.walnut]: WARE.woodLit, [CHARM.slate]: WARE.iron },
+  goblet: { [CHARM.amber]: WARE.brass, [CHARM.butter]: WARE.brassLit, [CHARM.tan]: WARE.brassDark },
+};
 function drink(g: THREE.Group, item: MaterialId): void {
   const { vessel, mark, ramp } = drinkCharmOf(item);
   const tier = (drinkTier(item) || 'fresh') as DrinkTier;
@@ -122,12 +127,13 @@ function drink(g: THREE.Group, item: MaterialId): void {
   const headGlow = item.startsWith('gravelight') ? 0.35 : 0; // R4: the only drink whose head shines (ultra rare)
   const inner = new THREE.Group();
   // The drink IS the glass body (ramp m, and d except on the flask where d is the cork and foot); the foam is ramp a.
+  const own = STUFF[vessel];
   const isDrink = (c: string): boolean => vessel !== 'horn' && (c === ramp.m || (vessel !== 'flask' && c === ramp.d));
   for (const part of layers.vessel) {
     const body = isDrink(part.c);
     // a horn hides its drink: only the surface in its mouth is contents
     const foamy = !body && ((ramp.a !== undefined && part.c === ramp.a) || (vessel === 'horn' && part.c === ramp.m));
-    const mesh = charmMesh(inner, part, solid(part.c, body && !headGlow ? 0.35 : 0.5, body ? glow : foamy ? headGlow : 0), foamy);
+    const mesh = charmMesh(inner, part, solid(body || foamy ? part.c : own?.[part.c] ?? part.c, body && !headGlow ? 0.35 : 0.5, body ? glow : foamy ? headGlow : 0), foamy);
     // An empty glass keeps its shape: the body swaps to see-through glass (setCarryEmpty), no extra triangles.
     if (body) mesh.userData.glass = { full: mesh.material, empty: glassShell() };
   }
@@ -343,11 +349,11 @@ export function waiterTray(): THREE.Group {
     if (hole) { const p = new THREE.Path(); ring(p, ...hole); s.holes.push(p); }
     put(g, new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }).rotateX(-Math.PI / 2), c, 0, y, 0);
   };
-  slab(0.7, 0.5, 0.07, 0.05, 'tan', 0);
-  for (const z of [-0.12, 0.12]) put(g, new THREE.BoxGeometry(0.66, 0.004, 0.012), 'walnut', 0, 0.05, z);
-  slab(0.76, 0.56, 0.09, 0.085, 'oak', 0.004, [0.352, 0.252, 0.078]);
+  slab(0.7, 0.5, 0.07, 0.05, solid(WARE.woodLit, 0.85), 0);
+  for (const z of [-0.12, 0.12]) put(g, new THREE.BoxGeometry(0.66, 0.004, 0.012), solid(WARE.woodDark, 0.85), 0, 0.05, z);
+  slab(0.76, 0.56, 0.09, 0.085, solid(WARE.wood, 0.85), 0.004, [0.352, 0.252, 0.078]);
   for (const sx of [-1, 1]) {
-    const grip = put(g, new THREE.TorusGeometry(0.07, 0.018, 5, 6, Math.PI), 'gold', sx * 0.375, 0.05, 0);
+    const grip = put(g, new THREE.TorusGeometry(0.07, 0.018, 5, 6, Math.PI), solid(WARE.brass, 0.85), sx * 0.375, 0.05, 0);
     grip.rotation.set(Math.PI / 2, 0, -sx * Math.PI / 2);
   }
   // TAVPERF: baked (5 meshes x main + shadow pass = 10 draw calls -> 2): the same look.

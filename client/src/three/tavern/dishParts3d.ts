@@ -2,7 +2,7 @@
 // under 500 triangles), all from the same vocabulary as the bag icons (fx/dishCharms3d.ts): cream pottery bowl with a sky glaze band,
 // iron pot, clay pie dish, coloured plate rims. Fish take their body numbers and colours from the bag fish (fx/fishCharms3d.ts).
 import * as THREE from 'three';
-import { C as CHARM, taper, withCharmDetail } from '../fx/charmGeo.ts';
+import { C as CHARM, taper, WARE, withCharmDetail } from '../fx/charmGeo.ts';
 import { FISH_CHARMS, fishBuildOf, fishLookOf } from '../fx/fishCharms3d.ts';
 import { put, skin, solid, sp, steam, type C, type Station } from './carryKit.ts';
 
@@ -19,6 +19,8 @@ const group = (p: G): THREE.Group => {
   return g;
 };
 
+/** White china, its shaded foot and its blue-grey rim; a baked crust. */
+const [CHINA, SHADE, RIM, CRUST, CRUST_DARK] = [WARE.china, WARE.chinaShade, WARE.chinaRim, WARE.crust, WARE.crustDark].map((c) => solid(c, 0.85)) as [C, C, C, C, C];
 // ---- crockery (never `contents`: it stays when the dish is eaten) ----
 /** The height food stands on in a plate, on a board, and of the soup in a bowl / pot. */
 export const PLATE_Y = 0.045;
@@ -27,7 +29,7 @@ export const SOUP_Y = 0.123;
 /** A hollow bowl (cream pottery, a glaze band, a white lip) with its soup just under the lip. */
 export function bowl(g: G, soup: C, band: C = 'sky', lip: C = 'white', sides = 12): void {
   skin(g, [[0.078, 0], [0.086, 0.026], [0.134, 0.074], [0.151, 0.1], [0.161, 0.13], [0.15, 0.142], [0.135, 0.13], [0.1, 0.06], [0, 0.045]], sides,
-    (b) => (b === 0 ? 'tan' : b === 2 ? band : b === 4 || b === 5 ? lip : 'cream'));
+    (b) => (b === 0 ? SHADE : b === 2 ? band : b === 4 || b === 5 ? lip : CHINA));
   put(g, new THREE.CircleGeometry(0.133, sides), soup, 0, SOUP_Y, 0, true).rotation.x = -Math.PI / 2;
 }
 /** The iron pot: a round belly, a steel lip, two ears; `body` / `lip` / `ear` recolour it, no `ear` = none (Puddock's frog pot). */
@@ -37,10 +39,10 @@ export function pot(g: G, soup: C, body: C = 'slate', lip: C = 'steel', ear: C |
   put(g, new THREE.CircleGeometry(0.132, 12), soup, 0, SOUP_Y, 0, true).rotation.x = -Math.PI / 2;
 }
 /** A round plate with a coloured rim; `oval` = the fish platter. */
-export function plate(g: G, rim: C = 'tan', body: C = 'cream', oval = false, sides = 14): void {
+export function plate(g: G, rim: C = RIM, body: C = CHINA, oval = false, sides = 14): void {
   const o = oval ? 0.8 : 1;
   const st: Station[] = [[0.11, 0], [0.186, 0.04], [0.203, 0.056], [0.19, 0.062], [0.16, PLATE_Y], [0, PLATE_Y]].map(([r, y]): Station => [r!, y!, r! * o]);
-  skin(g, st, sides, (b) => (b === 0 ? 'sand' : b === 1 || b === 2 ? rim : body));
+  skin(g, st, sides, (b) => (b === 0 ? SHADE : b === 1 || b === 2 ? rim : body));
 }
 /** A round wooden board (tarts, the pasty). */
 export function board(g: G): void {
@@ -95,7 +97,7 @@ export function flecks(g: G, y: number): void {
   for (const [x, z, d] of [[-0.15, 0.08, 0], [0.14, 0.1, 0.02], [-0.02, -0.14, 0.03]] as const) put(g, new THREE.OctahedronGeometry(0.018), solid(CHARM.butter, 0.4, 0.5), x, y + d, z, true);
 }
 /** The closed crust of a pie: a fluted golden edge over the dish's lip, a low lid, two steam cuts. `cut` = what shows in them. */
-export function crust(g: G, a: C = 'sand', b: C = 'tan', cut: C = 'walnut', cuts = true): void {
+export function crust(g: G, a: C = CRUST, b: C = CRUST_DARK, cut: C = 'walnut', cuts = true): void {
   skin(g, [[0.15, PIE_Y - 0.004], [0.172, PIE_Y + 0.012], [0.152, PIE_Y + 0.032], [0.13, PIE_Y + 0.026], [0.075, PIE_Y + 0.05], [0, PIE_Y + 0.056]], 16, (i, k) => (i < 3 && k % 4 > 1 ? b : a), true, 0.035);
   if (cuts) for (const s of [-1, 1]) put(g, new THREE.BoxGeometry(0.012, 0.01, 0.06), cut, s * 0.045, PIE_Y + 0.05, 0.055, true).rotation.set(0.18, s * 0.5, 0);
 }
