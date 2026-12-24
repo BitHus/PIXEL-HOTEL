@@ -100,3 +100,77 @@
 #ui.fishing .fish-bar[data-phase='bite'] .fish-tap { font-size: 18px; flex-direction: row; gap: 6px; }
 #ui.fishing .fish-bar .fish-tap.held { background: var(--btn-gold-down); box-shadow: var(--btn-down-sh); }
 @supports (corner-shape: bevel) { #ui.fishing .fish-bar .fish-tap { corner-shape: bevel; } }
+
+/* ---------- 2. THE REWARD CHEST: what you caught or opened lies in a lined chest; its name plate says how rare it is.
+   Common = oak and iron, rare = red wood and brass, ultra rare = gilt, legendary = gilt with violet velvet and rays. ---------- */
+#ui :is(.catch-show, .surprise-card).ui-panel {
+  --chest: url('../assets/ui/painted/frame_wood.webp');
+  --velvet: radial-gradient(120% 90% at 50% 30%, #7a2734 0, #5a1c29 55%, #3f121d 100%);
+  --plate: var(--paper);
+  --plate-ink: #3e2731;
+  --plate-rim: #a8733a;
+  border: 7px solid transparent;
+  border-image: var(--chest) 84 / 28px / 5px stretch;
+  border-radius: 10px;
+  background: var(--velvet);
+  box-shadow: 0 8px 20px rgba(20, 8, 6, 0.5);
+}
+#ui :is(.catch-show.rk-card-rare, .surprise-card[data-tier='silver']).ui-panel {
+  --chest: url('../assets/ui/painted/frame_board.webp');
+  --plate: linear-gradient(180deg, #3f8fd0, #1f5f9f);
+  --plate-ink: #fff;
+  --plate-rim: #ffe08a;
+}
+#ui :is(.catch-show.rk-card-ultra_rare, .surprise-card[data-tier='gold']).ui-panel {
+  --chest: url('../assets/ui/painted/frame_gilt.webp');
+  --plate: linear-gradient(180deg, #b25592, #7b2f68);
+  --plate-ink: #fff;
+  --plate-rim: #ffe08a;
+}
+#ui .surprise-card[data-tier='gold'].ui-panel { --plate: var(--btn-gold); --plate-ink: #3a1a0c; --plate-rim: #8a5a1c; }
+#ui :is(.catch-show.rk-card-legendary, .surprise-card[data-tier='diamond']).ui-panel {
+  --chest: url('../assets/ui/painted/frame_gilt.webp');
+  --plate: linear-gradient(180deg, #8a4fc0, #56278a);
+  --plate-ink: #ffeeb4;
+  --plate-rim: #ffe08a;
+  --velvet:
+    repeating-conic-gradient(from 4deg at 50% 38%, rgba(255, 214, 255, 0.13) 0 7deg, transparent 7deg 20deg),
+    radial-gradient(90% 90% at 50% 38%, #9a4fc4 0, #56278a 48%, #2a1350 100%);
+}
+/* The plate on the lid. */
+#ui .catch-show .catch-rank,
+#ui .surprise-card:not(.sc-compact) .sc-title {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: -25px;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  max-width: calc(100% - 90px);
+  padding: 5px 16px 6px;
+  border-radius: 7px;
+  background: var(--plate);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 0 0 2px var(--plate-rim), 0 0 0 3px #2a120c, 0 4px 0 1px #2a120c;
+  color: var(--plate-ink);
+  font-size: 14px;
+  line-height: 18px;
+  text-align: center;
+  white-space: nowrap;
+}
+#ui .surprise-card:not(.sc-compact) .sc-more { color: inherit; }
+/* The catch: the fish on a dark cushion, the words beside it. */
+#ui .catch-show.ui-panel { padding: 12px 6px 6px; }
+#ui .catch-show.record .catch-pic,
+#ui .catch-show .catch-pic { border: 0; border-radius: 8px; background: radial-gradient(circle at 50% 40%, rgba(255, 226, 180, 0.28), rgba(32, 10, 14, 0.75) 72%); box-shadow: inset 0 0 0 2px var(--plate-rim), 0 0 0 1px #2a120c; }
+#ui .catch-show .catch-name { color: #fff3d6; }
+#ui .catch-show.catch-show .catch-tavern { background: var(--btn-oak); box-shadow: var(--btn-oak-sh); }
+#ui .catch-show.catch-show .catch-again { box-shadow: var(--btn-gold-sh); }
+@supports (corner-shape: bevel) { #ui :is(.catch-show .btn, .surprise-card .btn):not(.panel-close) { corner-shape: bevel; border-radius: 8px; } }
+/* The opened chest: every find on its own cushion. */
+#ui .surprise-card:not(.sc-compact).ui-panel { padding: 12px 6px 4px; }
+#ui .surprise-card.sc-compact.ui-panel { padding: 1px 38px 2px 4px; }
+#ui .surprise-card.ui-panel .panel-close { top: -14px; right: -14px; }
+#ui .surprise-card .sc-row { background: rgba(32, 10, 14, 0.6); }
+#ui .surprise-card .sc-row:not([data-rank='common']) { box-shadow: inset 3px 0 0 var(--rank), inset 0 0 0 1px rgba(255, 226, 180, 0.12); }
+#ui .surprise-card.surprise-card .btn.sc-btn { background: var(--btn-oak); box-shadow: var(--btn-oak-sh); }
+#ui .surprise-card.surprise-card .btn.sc-tier { background: rgba(32, 10, 14, 0.5); }
