@@ -6,7 +6,11 @@
 // common none, rare one SHEEN accent, ultra rare 2 to 4 glints + glow, legendary glow + motes + a shape no other piece has.
 // Triangles (5.8 budget back 280, hand 140, face 60, shoes 80) are spent where the camera sees them: flat two-sided sheets for wings,
 // s0 bands, s1 balls. Everything stays inside the one baked doll mesh (no new draw call).
-import type { PaletteName } from '@pixel-hotel/shared';
+import type * as THREE from 'three';
+import { PALETTE, PALETTE_NAMES, type PaletteName } from '@pixel-hotel/shared';
+import { C } from '../../fx/charmGeo.ts';
+import { partGeo } from '../../fx/toolGeo.ts';
+import { broomLean, broomParts, ladleLean, ladleParts, lanternLean, lanternParts, type ToolPart } from '../../fx/toolTiers3d.ts';
 import type { Look } from '../look3d.ts';
 import type { BoneName } from '../rig3d.ts';
 import type { BlockyBuilder, PartOpts } from './builder.ts';
@@ -78,6 +82,28 @@ export const BACK: Record<string, Piece> = {
 };
 
 // ---------- HAND ----------
+const NAME = new Map<string, PaletteName>(PALETTE_NAMES.map((n, i) => [PALETTE[i]!.toLowerCase(), n]));
+interface Hang { readonly k: number; readonly up?: number; readonly x?: number; readonly y: number; readonly rx?: number; readonly ry?: number; readonly rz?: number; readonly sheen?: PaletteName }
+const tools = new Map<string, { geo: THREE.BufferGeometry; color: PaletteName; glow: boolean }[]>();
+/** A tool of fx/toolTiers3d.ts in the LEFT hand: k = its size, up = how far it is slid through the fist, the turns as in held3d.ts. */
+function hangTool(f: F, id: string, parts: () => ToolPart[], o: Hang): void {
+  let list = tools.get(id);
+  if (!list) {
+    list = parts().map((q) => ({ geo: partGeo(q, o.k, o.up ?? 0), color: NAME.get(q.c)!, glow: !!q.glow }));
+    tools.set(id, list);
+  }
+  for (const q of list) f.add('handL', q.geo, q.color, o.x ?? 0, o.y, 0, { rx: o.rx ?? 0, ry: o.ry ?? 0, rz: o.rz ?? 0, kind: q.glow ? 'glow' : q.color === o.sheen ? 'sheen' : 'matte' });
+}
+const LANTERN_HANG: Hang = { k: 0.185, y: -0.03, ry: PI / 2, sheen: 'gold' };
+const LADLE_HANG: Hang = { k: 0.27, x: -0.05, y: -0.03, rx: 0.4, ry: -PI / 2, rz: -0.25 };
+const BROOM_HANG: Hang = { k: 0.4, up: 0.1, x: -0.03, y: -0.03, rx: 0.72, rz: -0.12 };
+/** The bag icons of these three show the full tool, turned to its best side (fx/garmentCharms3d.ts); the doll wears the light one. */
+export const HAND_ICON: Record<string, Piece> = {
+  hand_lantern: (f) => hangTool(f, 'icon:hand_lantern', () => lanternParts(C.amber, C.amber), { k: 0.3, y: 0, ry: 0.45, sheen: 'gold' }),
+  wooden_ladle: (f) => hangTool(f, 'icon:wooden_ladle', () => ladleParts(C.oak, C.walnut), { k: 0.3, y: 0, ry: PI / 4, rz: -0.7 }),
+  broom: (f) => hangTool(f, 'icon:broom', () => broomParts(), { k: 0.3, y: 0, ry: PI / 4, rz: -0.7 }),
+};
+
 /** HAND: held in the LEFT hand (hand bone space: the hand hangs down along -y, the figure faces +z; the fist is at y -0.03). The
  *  piece sits OUTSIDE the fist (-x), so it hangs clear of the body. */
 export const HAND: Record<string, Piece> = {
@@ -95,20 +121,9 @@ export const HAND: Record<string, Piece> = {
     // the handle loop between the mug and the fist
     f.box('handL', 0.05, 0.13, 0.04, a, -0.02, y, z, { s: 0 });
   },
-  // rare (gold + orange): a hand lantern hanging from the fist by a bail: a gold roof with a SHEEN, four gold posts round warm
-  // glowing panes, a dark base, a gold ring on top.
-  hand_lantern: (f, a, b) => {
-    // r3 (a square box read as a little gold house at the feet): a ROUND glowing lantern held up close under the fist, at knee
-    // height: a soft butter glass globe in an orange glow, gold bands round it, a gold cap with a SHEEN and a ring.
-    const y = -0.17;
-    f.box('handL', 0.016, 0.03, 0.016, 'walnut', 0, -0.05, 0, { s: 0 });
-    f.box('handL', 0.17, 0.17, 0.17, 'butter', 0, y, 0, { r: 0.075, s: 1, kind: 'glow' });
-    f.box('handL', 0.13, 0.19, 0.13, b, 0, y, 0, { r: 0.05, s: 0, kind: 'glow' });
-    for (const dy of [-0.075, 0.075]) f.box('handL', 0.18, 0.025, 0.18, a, 0, y + dy, 0, { s: 0, kind: 'metal' });
-    f.spike('handL', 0.17, 0.075, 0.17, a, 0, y + 0.087, 0, { kind: 'sheen' });
-    f.box('handL', 0.14, 0.03, 0.14, 'walnut', 0, y - 0.095, 0, { s: 0 });
-    f.ball('handL', 0.03, a, 0, y + 0.17, 0, 1, 1, 0.5, 1, { kind: 'metal' });
-  },
+  // rare (gold + orange): the HAND LANTERN of the tools (24 Dec, fx/toolTiers3d.ts): a six-sided iron cage on a stepped foot, glowing panes
+  // with a flame, a chimney; the rare one has a gold roof with a SHEEN. It hangs from the fist by its leather bar.
+  hand_lantern: (f) => hangTool(f, 'hand_lantern', () => lanternLean(C.amber), LANTERN_HANG),
   // ultra rare (cyan + oak): a tall staff leaning out past the head, a gold claw of three prongs cradling a big GLOWING orb with a
   // white core, three star glints round it (twinkle), a sky ribbon under the claw.
   orb_staff: (f, a, b) => {
@@ -130,30 +145,10 @@ export const HAND: Record<string, Piece> = {
     for (let i = 0; i < 2; i++) f.add('handL', glintGeo(0.055, i + 3), 'white', cx + (i ? 0.15 : -0.14), cy + 0.14 + i * 0.12, 0.05, { kind: 'spark' });
   },
   // ---- MI-3 (10 Dec): hand props that read from across the room ----
-  // common (oak + sand): a big wooden LADLE held up like a sceptre: an oak handle rising from the fist, a deep sand bowl on top
-  // tipped toward the camera, a dark rim so the bowl reads as a cup.
-  wooden_ladle: (f, a, b) => {
-    const x = -0.14;
-    const lean = 0.3;
-    f.box('handL', 0.05, 0.46, 0.05, a, x - Math.sin(lean) * 0.15, Math.cos(lean) * 0.15, 0.04, { s: 0, rz: lean });
-    const tx = x - Math.sin(lean) * 0.44;
-    const ty = Math.cos(lean) * 0.44;
-    f.ball('handL', 0.14, b, tx, ty, 0.08, 1, 0.6, 1, 2, { rx: 0.35 });
-    f.add('handL', ring(0.14, 0.1, 9), 'walnut', tx, ty + 0.04, 0.14, { rx: -0.9 });
-    f.ball('handL', 0.03, a, x + 0.01, -0.1, 0.02, 1, 1, 1, 1);
-  },
-  // common (butter + oak): a tall BROOM, bristles down by the feet: an oak handle past the shoulder, a wide butter straw head in
-  // two tiers with an oak binding, leaning out from the body.
-  broom: (f, a, b) => {
-    const o: PartOpts = { rz: 0.1 };
-    const at = (h: number): [number, number] => [-0.12 - Math.sin(0.1) * h, Math.cos(0.1) * h];
-    const [mx, my] = at(0.3);
-    f.box('handL', 0.045, 0.8, 0.045, b, mx, my, 0.02, { s: 0, ...o });
-    const [hx, hy] = at(-0.1);
-    f.box('handL', 0.27, 0.22, 0.1, a, hx, hy - 0.06, 0.02, { r: 0.03, s: 1, taperTop: 0.4, ...o });
-    f.box('handL', 0.12, 0.05, 0.1, b, hx, hy + 0.03, 0.02, { s: 0, ...o });
-    for (const dx of [-0.09, 0, 0.09]) f.box('handL', 0.05, 0.07, 0.08, 'sand', hx + dx, hy - 0.19, 0.03, { s: 0, ...o });
-  },
+  // common (walnut + oak): the wooden LADLE of the tools, bowl down and forward, its hook up beside the arm.
+  wooden_ladle: (f) => hangTool(f, 'wooden_ladle', () => ladleLean(C.oak), LADLE_HANG),
+  // common (sand + oak): the crooked BROOM of the tools, its straw just off the floor behind the heel, the stick forward past the arm.
+  broom: (f) => hangTool(f, 'broom', () => broomLean(), BROOM_HANG),
   // rare (oak + cream): a LANDING NET: a long oak pole leaning out, a big round hoop (SHEEN rim) with a cream net bag hanging
   // from it, a knot of green weed in the bag (it has seen water).
   landing_net: (f, a, b) => {

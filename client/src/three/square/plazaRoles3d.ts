@@ -11,6 +11,7 @@ import {
 } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { YAW } from '../core/facing.ts';
+import { TOWN_TOOLS } from '../people/held3d.ts';
 import type { Look } from '../people/look3d.ts';
 import { cullDolls } from './squareQuadrants.ts';
 import { sellerLook } from './townDress3d.ts';
@@ -61,6 +62,7 @@ export function createPlazaRoles(o: PlazaRolesInput): PlazaRoles {
   const made: Character[] = [];
   const doll = (look: Look, at: Point, seed: number): Character => {
     const c = new Character(look, { ...at }, ROLE_SPEED, seed);
+    c.setToolShapes(TOWN_TOOLS);
     c.root.traverse((x) => void (x.castShadow = false));
     o.group.add(c.root);
     cullDolls(c.root);
