@@ -75,8 +75,9 @@ function pitPropShelf(g: THREE.Group, w: number, d: number): void {
 
 // ---- PICK RACK (common, wall): a walnut board with two pegs, two crossed pickaxes and a hanging coil of rope. ----
 function pickRack(g: THREE.Group, w: number): void {
-  rb(g, w * 0.9, 0.18, 0.06, 'walnut', 0, 0.95, WALL + 0.03, 0.02);
-  for (const s of [-1, 1]) cy(g, 0.03, 0.03, 0.1, 'oak', s * w * 0.3, 1.0, WALL + 0.1, 6).rotation.x = Math.PI / 2;
+  // the board sits behind the heads and each head rests on its peg
+  rb(g, w * 0.9, 0.18, 0.06, 'walnut', 0, 1.02, WALL + 0.03, 0.02);
+  for (const s of [-1, 1]) cy(g, 0.03, 0.03, 0.12, 'oak', -s * 0.13, 1.04, WALL + 0.1, 6).rotation.x = Math.PI / 2;
   for (const s of [-1, 1]) {
     rod(g, [s * 0.36, 0.2, WALL + 0.12], [-s * 0.18, 1.3, WALL + 0.14], 0.03, 'oak');
     const head = bx(g, 0.5, 0.07, 0.06, iron('steel'), -s * 0.16, 1.18, WALL + 0.15, 0.01);
@@ -106,7 +107,7 @@ function oreCart(g: THREE.Group, w: number, d: number): void {
   bx(g, w * 0.9, 0.04, d * 0.74, 'walnut', 0, 0.19, 0, 0.01);
   rb(g, w * 0.86, 0.46, d * 0.68, 'oak', 0, 0.22, 0, 0.05);
   for (const x of [-w * 0.3, 0, w * 0.3]) bx(g, 0.06, 0.48, d * 0.7, iron('steel'), x, 0.22, 0, 0.01);
-  bx(g, w * 0.88, 0.05, d * 0.7, 'tan', 0, 0.68, 0, 0.01);
+  bx(g, w * 0.88, 0.05, d * 0.725, 'tan', 0, 0.68, 0, 0.01);
   for (const x of [-w * 0.3, 0, w * 0.3]) dot(g, 0.042, brushed(), x, 0.6, d * 0.35);
   for (const [x, z, r, c] of [[-0.5, 0, 0.2, 'o'], [-0.15, 0.06, 0.24, 'i'], [0.2, -0.05, 0.22, 'o'], [0.52, 0.05, 0.18, 'i'], [0, -0.1, 0.18, 'o']] as const)
     sph(g, r, c === 'o' ? beatenCopper() : iron('silver'), x, 0.72, z).scale.set(1, 0.75, 1);
@@ -225,7 +226,7 @@ function winch(g: THREE.Group, w: number): void {
   bx(L, 0.04, 0.04, 0.3, iron('steel'), 0, w * 0.31, 0.12, 0);
   rod(L, [0, w * 0.32, 0.26], [0, w * 0.46, 0.26], 0.025, 'walnut');
   // The rope end down to a small bucket on the sill.
-  rod(g, [0.05, 0.86, 0.14], [0.05, 0.3, 0.2], 0.018, 'tan', 4);
+  rod(g, [0.05, 0.86, 0.14], [0.05, 0.26, 0.2], 0.018, 'tan', 4);
   cy(g, 0.1, 0.08, 0.18, 'oak', 0.05, 0.1, 0.2, 10);
 }
 
@@ -241,7 +242,7 @@ function oreSampler(g: THREE.Group, w: number): void {
     rb(g, w * 0.15, 0.36, 0.06, 'oak', x, 0.62, WALL + 0.09, 0.02);
     if (i === 2) disc(g, 0.13, 0.025, brushed(), x, 0.8, WALL + 0.13, 8);
     sph(g, 0.09, m, x, 0.8, WALL + 0.15).scale.set(1.1, 0.85, 0.8);
-    bx(g, w * 0.1, 0.05, 0.02, brushed(), x, 0.42, WALL + 0.14, 0);
+    bx(g, w * 0.1, 0.05, 0.02, brushed(), x, 0.42, WALL + 0.085, 0);
   });
   const L = live(g, 0, 0.82, WALL + 0.24, { glint: [w * 0.4, 4] });
   dot(L, 0.035, glow('white', 2.2), 0, 0, 0);

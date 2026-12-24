@@ -87,6 +87,10 @@ class Chips {
       this.quad(h0, h1, onVat(a1, y1 + h / 2, -0.03), onVat(a0, y0 + h / 2, -0.03), edge, [0, 1, 0]);
       this.quad(l0, l1, onVat(a1, y1 - h / 2, -0.03), onVat(a0, y0 - h / 2, -0.03), edge, [0, -1, 0]);
     }
+    // The two ends of a band that does not go all the way round.
+    const [f, l] = [pts[0]!, pts[pts.length - 1]!];
+    if (l[0] - f[0] < TAU - 0.01) for (const [[a, y], q] of [[f, -1], [l, 1]] as const)
+      this.quad(onVat(a, y - h / 2, t), onVat(a, y + h / 2, t), onVat(a, y + h / 2, -0.03), onVat(a, y - h / 2, -0.03), edge, [Math.cos(a) * q, 0, -Math.sin(a) * q]);
   }
   /** A broken stave: a plank from `foot` to `top` (middle of its ends), `w` wide along `side`, `t` thick, three uneven teeth. */
   stave(foot: P3, top: P3, side: P3, w: number, t: number, teeth: readonly [number, number, number], wood: THREE.Color): void {
@@ -189,7 +193,7 @@ export const lastPour: MobBuilder = (k, opts) => {
         c.quad(onVat(a1, y0, -0.05), onVat(a1 + 0.03, y0, next), onVat(a1 + 0.03, y1, next), onVat(a1, y1, -0.05), seam, wall(-1));
       }
       c.tri(onVat(a0, 1.99, 0.03), onVat(a1, 1.99, 0.03), [0, 2.0, VZ], seam, [0, 1, 0]);
-      c.tri(onVat(a0, 0.5, 0.03), onVat(a1, 0.5, 0.03), [0, 0.5, VZ], seam, [0, -1, 0]);
+      c.tri(onVat(a0, 0.5, -0.048), onVat(a1, 0.5, -0.048), [0, 0.5, VZ], seam, [0, -1, 0]); // inside the staves: no rim sticks out
     }
   }, { color: wine, at: stained1 });
   // The diagonal repair brace on his back.
@@ -207,7 +211,7 @@ export const lastPour: MobBuilder = (k, opts) => {
       const step = TAU / STAVES;
       c.band(Array.from({ length: STAVES + 1 }, (_, i) => [(i - 0.5) * step, y] as const), h, 0.05, iron, F.ironHi);
       for (const a of studs) {
-        const p = onVat(a, y, 0.045);
+        const p = onVat(a, y, 0.028);
         c.stud(p, [p[0], 0, p[2] - VZ], 0.042, studC);
       }
     });
@@ -291,9 +295,9 @@ export const lastPour: MobBuilder = (k, opts) => {
   k.tube(tap, [[0, 0, 0.32], [0, 0, 0.5], [0, -0.03, 0.62], [0, -0.13, 0.71], [0, -0.28, 0.75], [0, -0.46, 0.76]], [0.1, 0.105, 0.118, 0.12, 0.112, 0.118], BRASS, { sides: 10, outline: false, mat: 'brass', to: BRASS_HI, sheen: GLINT });
   k.turn(tap, [[0.128, -0.075], [0.172, -0.065], [0.162, -0.02], [0.136, 0.05], [0.134, 0.1], [0.112, 0.105]], BRASS, 0, -0.56, 0.76, { sides: 12, outline: false, mat: 'brass', to: BRASS_HI, sheen: GLINT });
   k.turn(tap, [[0, -0.055], [0.13, -0.07]], 'outline', 0, -0.56, 0.76, { sides: 9, outline: false });
-  k.turn(tap, [[0.115, 0.0], [0.118, 0.08], [0.055, 0.1], [0.052, 0.18]], BRASS, 0, 0.03, 0.62, { sides: 6, outline: false, mat: 'brass', to: BRASS_HI, sheen: GLINT });
+  k.turn(tap, [[0.115, 0.0], [0.118, 0.08], [0.055, 0.1], [0.052, 0.18], [0, 0.18]], BRASS, 0, 0.03, 0.62, { sides: 6, outline: false, mat: 'brass', to: BRASS_HI, sheen: GLINT });
   const valve = k.joint(tap, 'valve', 0, 0.19, 0.62);
-  k.turn(valve, [[0.075, -0.02], [0.075, 0.05]], BRASS, 0, 0, 0, { sides: 6, outline: false, mat: 'brass', to: BRASS_HI, sheen: GLINT });
+  k.turn(valve, [[0, -0.075], [0.075, -0.075], [0.075, 0.05]], BRASS, 0, 0, 0, { sides: 6, outline: false, mat: 'brass', to: BRASS_HI, sheen: GLINT });
   k.box(valve, 0.58, 0.16, 0.17, shade('#5e1a28'), 0, 0.12, 0, { mat: 'wax', r: 0.045, outline: false, to: shade('#8a2437') });
   const casks = k.joint(tap, 'armor_pauldron_l', 0, 0, 0);
   casks.userData.lies = 'z';
@@ -343,7 +347,7 @@ export const lastPour: MobBuilder = (k, opts) => {
   const legs = [-1, 1].map((q) => {
     const leg = k.joint(k.pose, q < 0 ? 'legL' : 'legR', q * 0.42, 0.62, 0.0);
     box(leg, 0.46, 0.2, 0.46, F.wood, q * 0.4, 0.53, -0.02, { mat: 'wood', grain: 'y', r: 0.018, rot: [0.06, 0, q * 0.14], to: stained });
-    for (const x of [-1, 1]) box(leg, 0.215, 0.3, 0.4, wood(x + 4), q * 0.43 + x * 0.105, 0.36, 0, { mat: 'wood', grain: 'y', r: 0, rot: [0, 0, q * 0.1], to: x > 0 ? F.woodHi : F.wood });
+    for (const x of [-1, 1]) box(leg, 0.215, 0.3, 0.4 - (x > 0 ? 0.014 : 0), wood(x + 4), q * 0.43 + x * 0.105, 0.36, 0, { mat: 'wood', grain: 'y', r: 0, rot: [0, 0, q * 0.1], to: x > 0 ? F.woodHi : F.wood });
     const boot = sub(leg, q < 0 ? 'bootL' : 'bootR', q * 0.5, 0.2, 0);
     chips(boot, 'iron', (c) => {
       // Cut from plate: an ankle cuff behind, a heavy toe with slanted planes in front.

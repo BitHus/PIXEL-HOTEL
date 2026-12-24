@@ -83,7 +83,7 @@ function register(g: THREE.Group): void {
   bx(g, 0.22, 0.035, 0.012, 'walnut', -0.04, 0.45, 0, 0);
   for (let i = 0; i < 3; i++) cy(g, 0.05, 0.055, 0.045, i === 1 ? 'crimson' : 'cream', -0.17 + i * 0.17, 0.33, 0.12, 8);
   // Crank on the right, coin tray pulled out at the front.
-  rod(g, [0.32, 0.36, -0.1], [0.42, 0.36, -0.1], 0.03, brass());
+  rod(g, [0.25, 0.36, -0.1], [0.42, 0.36, -0.1], 0.03, brass());
   rod(g, [0.42, 0.36, -0.1], [0.42, 0.52, -0.1], 0.028, brass());
   sph(g, 0.055, 'crimson', 0.42, 0.55, -0.1);
   rb(g, 0.5, 0.1, 0.14, 'walnut', 0, 0.1, 0.25, 0.03);
@@ -175,6 +175,7 @@ function stove(g: THREE.Group, w: number): void {
   for (const x of [-w * 0.425, w * 0.055, w * 0.425]) for (let r = 0; r < 3; r++) bx(g, 0.15, 0.2, 0.05, r % 2 ? 'clay' : 'tan', x, 0.138 + r * 0.235, 0.405, 0);
   rb(g, w * 0.99, 0.1, 0.92, iron('walnut'), 0, 0.84, 0, 0.04);
   rod(g, [-w * 0.47, 0.8, 0.49], [w * 0.47, 0.8, 0.49], 0.035, iron('gold'), 8);
+  for (const s of [-1, 1]) bx(g, 0.05, 0.05, 0.1, iron('gold'), s * w * 0.42, 0.775, 0.45, 0); // what holds the rail
   // Firebox (left): a dark arch, the glow and three fat bars.
   rb(g, 0.72, 0.5, 0.08, iron('outline'), -0.37, 0.18, 0.41, 0.12);
   rb(g, 0.6, 0.38, 0.05, glow('orange', 1.3), -0.37, 0.22, 0.45, 0.08);
@@ -286,7 +287,7 @@ function sink(g: THREE.Group): void {
   // TC19-5 (artist 19 Dec): the slate top, navy water and steel pump read as a plain BLUE BOX beside the garden door. Now an oak washstand
   // with two plank doors, a carved sand-stone basin (a raised rim round a shallow pool), a walnut hand pump with a brass spout, a bucket.
   // K1 22 DEC: the stand is stone on all four sides (big proud blocks), so the trough is a trough from behind too.
-  rb(g, 0.8, 0.66, 0.68, 'oak', 0, 0, -0.04, 0.03);
+  rb(g, 0.8, 0.7, 0.68, 'oak', 0, 0, -0.04, 0.03);
   for (const s of [-1, 1]) for (let r = 0; r < 3; r++) {
     const a = r % 2 ? 0.3 : 0.44;
     const y = 0.02 + r * 0.22;
@@ -513,7 +514,7 @@ function bannerStand(base: THREE.Group): void {
 
 function candelabra(g: THREE.Group): void {
   cy(g, 0.2, 0.24, 0.06, brass(), 0, 0, 0, 12);
-  cy(g, 0.055, 0.075, 0.42, brass(), 0, 0.05, 0, 8);
+  cy(g, 0.055, 0.075, 0.52, brass(), 0, 0.05, 0, 8); // up to the middle candle's cup
   sph(g, 0.085, brass(), 0, 0.26, 0);
   rod(g, [-0.26, 0.47, 0], [0.26, 0.47, 0], 0.04, brass(), 8);
   for (const x of [-0.26, 0, 0.26]) {

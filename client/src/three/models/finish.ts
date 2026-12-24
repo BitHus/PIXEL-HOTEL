@@ -776,7 +776,9 @@ function hookLean(sh: { uniforms: Record<string, { value: unknown }>; vertexShad
     ['varying vec3 vLamp;', ''],
     ['mix(diffuseColor.rgb, vCoat.rgb, smoothstep(0.44, 0.56, vCoat.a + (finT.g - 0.5) * 1.1 * step(0.001, vCoat.a)))', 'diffuseColor.rgb'],
     ['finC *= finT.r * 2.0;', `finC *= mix(1.0, finT.r * 2.0, ${LEAN_GRAIN.toFixed(2)});`],
-    ['+ vec3(0.035, 0.026, 0.019), finWorn * 0.62)', '+ vec3(0.035, 0.026, 0.019), finWorn * 0.48)'],
+    // No warm cast from the finish itself (24 Dec): dirt and worn edges in grey; the candles bring the glow.
+    ['finC * vec3(0.62, 0.53, 0.47)', 'finC * vec3(0.55, 0.53, 0.52)'],
+    ['+ vec3(0.035, 0.026, 0.019), finWorn * 0.62)', '+ vec3(0.027), finWorn * 0.48)'],
     ['outgoingLight += (diffuseColor.rgb * 0.85 + 0.02) * vLamp * uFinLamp;', ''],
   ]);
 }

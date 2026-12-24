@@ -238,7 +238,7 @@ function sheetGeo(outline: readonly (readonly [number, number])[]): THREE.Buffer
     const [a, b, c] = f.map((i) => outline[i]!) as [readonly [number, number], readonly [number, number], readonly [number, number]];
     const ccw = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0;
     for (const s of [1, -1]) {
-      for (const q of (s > 0) === ccw ? [a, b, c] : [a, c, b]) pos.push(q[0], q[1], s * 0.004);
+      for (const q of (s > 0) === ccw ? [a, b, c] : [a, c, b]) pos.push(q[0], q[1], s * 0.0005); // nearly one plane: no slit to look into from the side
       for (let i = 0; i < 3; i++) nor.push(0, 0, s);
     }
   }

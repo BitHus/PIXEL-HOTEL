@@ -110,7 +110,7 @@ function pewterRack(g: THREE.Group, w: number): void {
     if (i === 1) dot(g, 0.035, iron('gold'), x * w, 1.08, WALL + 0.16);
   }
   for (const s of [-1, 1]) {
-    rod(g, [s * w * 0.22, 0.8, WALL + 0.06], [s * w * 0.22, 0.76, WALL + 0.14], 0.012, iron('gold'), 4);
+    rod(g, [s * w * 0.22, 0.8, WALL + 0.06], [s * (w * 0.22 + 0.09), 0.685, WALL + 0.16], 0.012, iron('gold'), 4);
     cy(g, 0.07, 0.075, 0.16, pewter(), s * w * 0.22, 0.56, WALL + 0.16, 10);
     const hd = ring(g, 0.04, 0.012, pewter(), s * w * 0.22 + s * 0.09, 0.64, WALL + 0.16, 8);
     hd.rotation.x = 0;
@@ -153,7 +153,7 @@ function mullingCauldron(g: THREE.Group): void {
   for (const [x, z] of [[-0.08, 0.04], [0.08, -0.02], [0, 0.1]] as const) dot(g, 0.06, glow('orange', 1.6), x, 0.065, z);
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2 + 0.4;
-    rod(g, [Math.cos(a) * 0.22, 0.036, Math.sin(a) * 0.22], [Math.cos(a) * 0.2, 0.3, Math.sin(a) * 0.2], 0.035, iron('slate'), 5);
+    rod(g, [Math.cos(a) * 0.22, 0.036, Math.sin(a) * 0.22], [Math.cos(a) * 0.2, 0.36, Math.sin(a) * 0.2], 0.035, iron('slate'), 5);
   }
   const pot = sph(g, 0.34, iron('slate'), 0, 0.56, 0);
   pot.scale.set(1, 0.85, 1);
@@ -162,7 +162,7 @@ function mullingCauldron(g: THREE.Group): void {
   for (const [x, z] of [[-0.1, 0.06], [0.09, -0.08]] as const) {
     cy(g, 0.06, 0.06, 0.02, 'orange', x, 0.815 - 0.02 / 2, z, 10);
   }
-  cy(g, 0.015, 0.015, 0.16, 'rust', 0.04, 0.81, 0.1, 5).rotation.z = Math.PI / 2;
+  cy(g, 0.015, 0.015, 0.16, 'rust', 0.04, 0.73, 0.1, 5).rotation.z = Math.PI / 2;
   rod(g, [0.26, 0.82, 0.06], [0.42, 1.08, 0.08], 0.018, copper(), 5); // the ladle handle
   sph(g, 0.05, copper(), 0.2, 0.8, 0.05);
   // the bubbles (live, rest while the cauldron is off)

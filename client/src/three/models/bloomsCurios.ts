@@ -190,6 +190,7 @@ const luckyHorseshoe: Build = (g) => {
   shoe.position.set(0, 0.46, WALL + 0.06);
   shoe.rotation.z = -Math.PI / 2 - Math.PI * 0.65; // the arc centred at the bottom: the open ends point up (luck stays in)
   g.add(shoe);
+  for (const a of [shoe.rotation.z, shoe.rotation.z + Math.PI * 1.3]) dot(g, 0.052, iron('steel'), Math.cos(a) * 0.2, 0.46 + Math.sin(a) * 0.2, WALL + 0.06); // the heels
   for (let i = 0; i < 6; i++) {
     const a = -Math.PI / 2 + (i - 2.5) * 0.55;
     dot(g, 0.018, 'silver', Math.cos(a) * 0.2, 0.46 + Math.sin(a) * 0.2, WALL + 0.11);
@@ -252,7 +253,7 @@ const foxSkull: Build = (g) => {
   snout.position.set(0, 0.13, 0.11);
   for (const s of [-1, 1]) {
     disc(g, 0.04, 0.02, 'dusk', s * 0.07, 0.2, 0.03, 8).rotation.y = s * 0.5;
-    cy(g, 0.0, 0.035, 0.06, 'sand', s * 0.11, 0.27, -0.12, 4).rotation.z = -s * 0.4; // ridge points
+    cy(g, 0.0, 0.035, 0.09, 'sand', s * 0.08, 0.24, -0.12, 4).rotation.z = -s * 0.4; // ridge points
   }
   dot(g, 0.018, 'dusk', 0, 0.15, 0.24);
   for (const s of [-1, 1]) bx(g, 0.01, 0.03, 0.01, 'white', s * 0.035, 0.08, 0.2, 0);

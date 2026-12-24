@@ -152,11 +152,17 @@ function grandJellyThrone(g: THREE.Group, w: number, d: number): void {
 function brickOven(g: THREE.Group, w: number): void {
   rb(g, w * 0.96, 0.5, 0.9, 'tan', 0, 0, 0, 0.06);
   rb(g, w * 0.98, 0.1, 0.94, 'sand', 0, 0.44, 0, 0.04);
-  const dome = sph(g, 0.6, 'oak', 0, 0.54, -0.04);
-  dome.scale.set(1.42, 1.05, 0.7);
+  const dome = sph(g, 0.6, 'oak', 0, 0.64, -0.04);
+  dome.scale.set(1.42, 0.88, 0.7);
   // Brick courses: a few fat tan bricks proud of the dome (one rust).
-  const bricks: [number, number][] = [[-0.62, 0.72], [-0.36, 0.98], [0.02, 1.1], [0.4, 0.96], [0.64, 0.7]];
-  for (const [i, [x, y]] of bricks.entries()) rb(g, 0.24, 0.11, 0.06, i === 3 ? 'rust' : 'tan', x, y, 0.36 - Math.abs(x) * 0.22 - (y > 1 ? 0.1 : 0), 0.025);
+  const bricks: [number, number][] = [[-0.62, 0.72], [-0.36, 0.88], [0.02, 0.98], [0.4, 0.87], [0.64, 0.7]];
+  for (const [i, [x, y]] of bricks.entries()) {
+    // each brick is bedded in the dome: its depth and its lean follow the ellipsoid
+    const u = x / 0.852, v = (y + 0.055 - 0.64) / 0.528;
+    const n = Math.sqrt(Math.max(0.05, 1 - u * u - v * v));
+    const b = rb(g, 0.24, 0.11, 0.09, i === 3 ? 'rust' : 'tan', x, y, -0.055 + 0.42 * n, 0.025);
+    b.rotation.set(-Math.atan2(v / 0.528, n / 0.42), Math.atan2(u / 0.852, n / 0.42), 0, 'YXZ');
+  }
   // The mouth: a stone arch, a dark inside and the fire glow.
   disc(g, 0.33, 0.1, 'sand', 0, 0.62, 0.36, 14);
   rb(g, 0.66, 0.14, 0.1, 'sand', 0, 0.52, 0.36, 0.02);

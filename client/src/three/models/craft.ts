@@ -5,11 +5,12 @@
 import * as THREE from 'three';
 import { type FinishMat, finishMaterialLean, finishParts } from './finish.ts';
 
-/** The tavern's shades: Endesga 32 wood, cloth and iron, a step calmer so candlelight does not turn them into orange plastic. */
+/** The tavern's shades, read off the owner's sheet in NEUTRAL light (24 Dec, Bladen/neutraal): brown woods that stand apart, blue-grey iron, a
+ * true red, white cloth. The warmth comes from the candles in the game and is never painted in here. */
 export const TONE = {
-  honey: '#d39352', oak: '#bd7b42', chestnut: '#9c5e36', walnut: '#74482f', pale: '#dcaa6c',
-  petrol: '#53635d', steel: '#6b7f8c', brass: '#d3a04a', brassDark: '#a87732',
-  oxblood: '#983138', oxbloodDark: '#7a2b30', forest: '#3a6a48', navy: '#3c5270', cream: '#ecd6ab', wax: '#f3e3bd', foam: '#f7ead0', dark: '#3f2a26',
+  honey: '#b98652', oak: '#9a6b42', chestnut: '#7b4e34', walnut: '#573a2a', pale: '#cda97c',
+  petrol: '#43596b', steel: '#74879a', brass: '#c89c47', brassDark: '#967235',
+  oxblood: '#a81d30', oxbloodDark: '#7e1927', forest: '#2f6a48', navy: '#34507a', cream: '#ebe8e0', wax: '#f3ecda', foam: '#fbf9f4', dark: '#352b2a',
 } as const;
 export type Tone = keyof typeof TONE;
 type Axis = 'x' | 'y' | 'z';
@@ -347,11 +348,11 @@ export class Craft {
       const [a, b] = [rings[i]!, rings[(i + 1) % v.length]!];
       for (let k = 0; k < sides; k++) {
         const l = (k + 1) % sides;
-        for (const q of [a[k]!, b[l]!, b[k]!, a[k]!, a[l]!, b[l]!]) push(q);
+        for (const q of [a[k]!, b[k]!, b[l]!, a[k]!, b[l]!, a[l]!]) push(q);
       }
     }
     if (!closed) for (const [ring, n, back] of [[rings[0]!, dirs[0]!.clone().negate(), true], [rings[last]!, dirs[last]!, false]] as const)
-      for (let k = 1; k + 1 < sides; k++) for (const q of back ? [ring[0]!, ring[k + 1]!, ring[k]!] : [ring[0]!, ring[k]!, ring[k + 1]!]) push(q, n);
+      for (let k = 1; k + 1 < sides; k++) for (const q of back ? [ring[0]!, ring[k]!, ring[k + 1]!] : [ring[0]!, ring[k + 1]!, ring[k]!]) push(q, n);
     this.add(geometry(pos, nor, col), tone, [0, 0, 0], undefined, r < 0.03);
     return this;
   }
@@ -394,7 +395,7 @@ export function staveMug(c: Craft, x: number, y: number, z: number, foam = true,
     c.band(0.107, 0.02, 0.056, 0.014, n, 'petrol', 0, 0, 0, 0.105);
     c.band(0.101, 0.13, 0.162, 0.014, n, 'petrol', 0, 0, 0, 0.099);
     for (const hy of [0.035, 0.135]) c.board(0.075, 0.03, 0.036, 'brass', 0.13, hy, 0, { edge: 0, trim: true });
-    c.board(0.03, 0.13, 0.036, 'brass', 0.17, 0.035, 0, { edge: 0.008 });
+    c.board(0.03, 0.138, 0.042, 'brass', 0.17, 0.031, 0, { edge: 0.008 });
     if (foam) {
       c.turn([[0, 0], [0.112, 0.006], [0.108, 0.034], [0.062, 0.056], [0, 0.056]], n, 'foam', 0, 0.184, 0, {});
       c.board(0.04, 0.075, 0.022, 'foam', -0.02, 0.118, 0.105, { edge: 0.008, trim: true, rot: [-0.06, 0, 0] });

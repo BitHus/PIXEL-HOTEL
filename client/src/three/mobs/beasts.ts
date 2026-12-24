@@ -23,7 +23,7 @@ export const mimic: MobBuilder = (k) => {
   k.grade = false; // the box itself: the flat colours of cryptModels buildChest
   const base = k.joint(k.pose, 'base', 0, 0, 0);
   k.box(base, 0.62, 0.36, 0.42, 'oak', 0, 0.18, 0, { r: 0.035 });
-  for (const s of [-1, 1]) k.box(base, 0.06, 0.37, 0.44, 'dusk', s * 0.22, 0.185, 0, { r: 0.012, outline: false });
+  for (const s of [-1, 1]) k.box(base, 0.06, 0.372, 0.452, 'dusk', s * 0.22, 0.185, 0, { r: 0.012, outline: false });
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) k.box(base, 0.05, 0.37, 0.05, 'clay', x * 0.3, 0.185, z * 0.2, { r: 0.012, outline: false });
   k.box(base, 0.64, 0.035, 0.44, 'clay', 0, 0.345, 0, { r: 0.012, outline: false });
   // The mouth: dark red inside, a row of teeth, the tongue (inside the box while closed).

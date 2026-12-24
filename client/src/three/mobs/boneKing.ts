@@ -36,7 +36,7 @@ export const boneKing: MobBuilder = (k) => {
   for (const s of [-1, 1]) {
     const pad = k.joint(f.chest, s < 0 ? 'armor_pauldron_l' : 'armor_pauldron_r', s * 0.45, 0.45, 0);
     k.lump(pad, 0.4, 0.3, 0.42, 'dusk', 0, 0, 0, { n: 2.6, seg: [9, 5], cut: 0.62, outline: false, rot: [0, 0, -s * 0.25], to: 'steel' });
-    k.turn(pad, [[0.17, 0], [0.225, 0.02], [0.2, 0.05]], 'tan', s * 0.01, -0.05, 0, { sides: 9, outline: false, rot: [0, 0, -s * 0.25], to: 'gold' });
+    k.turn(pad, [[0.17, 0], [0.225, 0.02], [0.2, 0.05], [0.13, 0.07]], 'tan', s * 0.01, -0.05, 0, { sides: 9, outline: false, rot: [0, 0, -s * 0.25], to: 'gold' });
     // An old skull looks out over each shoulder.
     k.lump(pad, 0.21, 0.19, 0.2, 'sand', s * 0.05, 0.14, 0.05, { seg: [7, 4], outline: false, to: 'cream' });
     for (const e of [-1, 1]) k.lump(pad, 0.06, 0.065, 0.04, 'outline', s * 0.05 + e * 0.045, 0.14, 0.145, { seg: [5, 3], outline: false });
@@ -47,7 +47,7 @@ export const boneKing: MobBuilder = (k) => {
   k.box(plate, 0.5, 0.045, 0.15, 'gold', 0, 0.075, 0.02, { r: 0.018, outline: false });
   k.spike(plate, 0.08, 0.13, 'gold', 0, 0.07, 0.08, { rot: [0.25, 0, 0], sides: 4, outline: false });
   const belt = k.joint(f.chest, 'armor_belt', 0, -0.01, 0);
-  k.turn(belt, [[0.19, -0.05], [0.235, -0.03], [0.235, 0.05], [0.19, 0.06]], 'walnut', 0, 0, 0, { sides: 9, outline: false, to: 'oak' });
+  k.turn(belt, [[0.03, -0.05], [0.235, -0.03], [0.235, 0.05], [0.03, 0.07]], 'walnut', 0, 0, 0, { sides: 9, outline: false, to: 'oak' });
   k.lump(belt, 0.17, 0.15, 0.09, 'gold', 0, 0, 0.22, { n: 3, seg: [6, 4], outline: false, to: 'butter' });
   k.sheet(belt, [[-0.13, 0], [0.13, 0], [0.15, -0.27], [0.06, -0.2], [0, -0.33], [-0.07, -0.21], [-0.14, -0.29]], 'crimson', 0, -0.02, 0.2, { to: 'red' });
   // The cape in two joints, so the hem lags behind.

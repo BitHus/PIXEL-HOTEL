@@ -53,6 +53,9 @@ function lathe(pts: readonly [number, number][], seg: number): THREE.BufferGeome
   return g;
 }
 
+/** A closed hoop round the y axis, centred: its two lips run in to `inner`, so no view looks into an open band. */
+const hoop = (inner: number, r: number, h: number, seg: number): THREE.BufferGeometry => lathe([[inner, -h / 2], [r, 0], [inner, h / 2]], seg);
+
 /** A capsule from a to b. */
 function limb(a: THREE.Vector3, b: THREE.Vector3, r: number, radial = 4): THREE.BufferGeometry {
   const g = capsule(r, Math.max(0.01, a.distanceTo(b)), radial, 1);
@@ -86,7 +89,7 @@ export function plinth(s: SoftPart, metal: Metal): void {
   const band = (y0: number, y1: number, r0: number, r1: number): void => {
     s.add(new THREE.CylinderGeometry(r1, r0, y1 - y0, 4, 1, true).rotateY(Math.PI / 4), metalPaint(metal, 0, 0.85), [0, (y0 + y1) / 2, 0]);
   };
-  band(0.165, 0.232, 0.447, 0.418);
+  band(0.158, 0.243, 0.452, 0.397); // its top edge ends IN the plinth
   if (legend) band(0.0, 0.03, 0.493, 0.495);
 }
 
@@ -148,12 +151,12 @@ function fishTopper(g: THREE.Group, metal: Metal): void {
     // dorsal fin (a soft wedge on the back)
     s.add(new THREE.ConeGeometry(0.06, 0.12, 4), mp, [-0.1, T + 0.42, 0], [0, 0, 0.72], [1, 1, 0.45]);
     // the eye on the camera side
-    s.add(bean(0.026, 0.026, 0.02, 4, 3), 'outline', [0.13, T + 0.51, 0.085]);
+    s.add(bean(0.026, 0.026, 0.02, 4, 3), 'outline', [0.15, T + 0.44, 0.072]);
     // TP5: the crown is a SOLID band with five short fat points shoulder to shoulder and a red jewel (round 1's four thin spread
     // points read as antlers); butter, so it reads against the gold body
-    const cx = 0.055, cy = T + 0.6;
+    const cx = 0.08, cy = T + 0.535;
     const crown: Paint = (_c, n) => (n.y < -0.3 ? 'orange' : 'butter');
-    s.add(new THREE.CylinderGeometry(0.088, 0.078, 0.075, 6, 1, true), crown, [cx, cy, 0], [0, 0, 0.12]);
+    s.add(new THREE.CylinderGeometry(0.088, 0.078, 0.075, 6, 1), crown, [cx, cy, 0], [0, 0, 0.12]);
     for (let k = 0; k < 5; k++) {
       const p = Math.PI / 2 + (k * 2 * Math.PI) / 5;
       s.add(new THREE.ConeGeometry(0.036, 0.05, 3), crown, [cx + Math.cos(p) * 0.07 - 0.012, cy + 0.056 + Math.cos(p) * 0.008, Math.sin(p) * 0.07], [0, 0, 0.12]);
@@ -167,7 +170,7 @@ function bootTopper(g: THREE.Group, metal: Metal): void {
   topper(g, metal, Math.PI / 4, (s, mp) => {
     s.add(bean(0.2, 0.1, 0.12, 7, 4), (c, n) => (n.y < -0.5 ? RAMPS[metal].d : call(mp, c, n)), [0.06, T + 0.09, 0]);
     s.add(new THREE.CylinderGeometry(0.115, 0.13, 0.38, 7, 1), mp, [-0.06, T + 0.27, 0], [0, 0, -0.08]);
-    s.add(new THREE.CylinderGeometry(0.145, 0.135, 0.08, 7, 1, true), mp, [-0.075, T + 0.45, 0], [0, 0, -0.08]);
+    s.add(lathe([[0.1, -0.045], [0.145, 0.0], [0.145, 0.04], [0.07, 0.02]], 7), mp, [-0.075, T + 0.45, 0], [0, 0, -0.08]);
     // the fish peeking out, nose up, with one eye
     s.add(bean(0.07, 0.12, 0.065, 6, 4), water, [-0.09, T + 0.5, 0.01], [0, 0, 0.3]);
     s.add(bean(0.022, 0.022, 0.018, 4, 3), 'outline', [-0.11, T + 0.57, 0.06]);
@@ -181,8 +184,8 @@ function cropsTopper(g: THREE.Group, metal: Metal): void {
     // TP5: a taller bundle of STALKS (vertical stalk lines), flaring at the cut foot, a crimson tie, three EARS of grain on top
     // (nodding outward), so the sheaf reads as grain and not as leaves or crystals
     const stalks: Paint = (c, n) => (n.y > 0.6 ? r.l : Math.floor((Math.atan2(c.z + 0.05, c.x + 0.03) + Math.PI) / (Math.PI / 4)) % 2 ? call(mp, c, n) : r.d);
-    s.add(new THREE.CylinderGeometry(0.055, 0.12, 0.38, 8, 1, true), stalks, [-0.03, T + 0.19, -0.05]);
-    s.add(new THREE.CylinderGeometry(0.075, 0.078, 0.05, 6, 1, true), (_c, n) => (n.dot(lightIn(0)) > 0.2 ? 'red' : 'crimson'), [-0.03, T + 0.25, -0.05]);
+    s.add(new THREE.CylinderGeometry(0.055, 0.12, 0.38, 7, 1), stalks, [-0.03, T + 0.19, -0.05]);
+    s.add(hoop(0.068, 0.092, 0.06, 5), (_c, n) => (n.dot(lightIn(0)) > 0.2 ? 'red' : 'crimson'), [-0.03, T + 0.25, -0.05]);
     // each ear = faceted KERNELS in a zigzag up its axis (gilded: the grain is the accent, so the ears read as wheat on any metal)
     const grain: Paint = (_c, n) => (n.y > 0.35 || n.dot(lightIn(0)) > 0.35 ? 'butter' : n.y < -0.4 ? 'orange' : 'gold');
     const e = new THREE.Euler(), q = new THREE.Quaternion(), p = new THREE.Vector3();
@@ -197,9 +200,9 @@ function cropsTopper(g: THREE.Group, metal: Metal): void {
     }
     // the turnip (red shoulders, a leaf tuft) and the ribbed pumpkin at the foot
     s.add(bean(0.085, 0.08, 0.085, 5, 3), (c, n) => (c.y > T + 0.085 && n.y > -0.2 ? (n.dot(lightIn(0)) > 0.3 ? 'red' : 'crimson') : call(mp, c, n)), [0.15, T + 0.075, 0.12]);
-    s.add(new THREE.ConeGeometry(0.045, 0.11, 3), (_c, n) => (n.y > 0 ? r.l : r.m), [0.15, T + 0.19, 0.12]);
+    s.add(new THREE.ConeGeometry(0.045, 0.11, 3, 1, true), (_c, n) => (n.y > 0 ? r.l : r.m), [0.15, T + 0.19, 0.12]);
     s.add(bean(0.13, 0.085, 0.13, 5, 3), (c, n) => (n.y > -0.5 && n.y < 0.75 && Math.floor((Math.atan2(c.z - 0.12, c.x + 0.12) + Math.PI) / (Math.PI / 3)) % 2 ? r.d : call(mp, c, n)), [-0.12, T + 0.08, 0.12]);
-    s.add(new THREE.CylinderGeometry(0.02, 0.025, 0.07, 3, 1, true), mp, [-0.12, T + 0.18, 0.12]);
+    s.add(new THREE.ConeGeometry(0.028, 0.09, 3, 1, true), mp, [-0.12, T + 0.18, 0.12]);
   });
 }
 
@@ -225,8 +228,8 @@ function brewsTopper(g: THREE.Group, metal: Metal): void {
     const r = RAMPS[metal];
     // TP5: a taller tankard and a higher foam crown (round 1 was 33 px)
     s.add(new THREE.CylinderGeometry(0.15, 0.165, 0.48, 8, 1), mp, [0, T + 0.24, 0]);
-    for (const y of [0.08, 0.4]) s.add(new THREE.CylinderGeometry(0.172, 0.172, 0.045, 8, 1, true), (_c, n) => (n.dot(lightIn(0)) > 0.3 ? r.m : r.d), [0, T + y, 0]);
-    s.add(new THREE.TorusGeometry(0.11, 0.038, 4, 6, Math.PI), mp, [0.16, T + 0.25, 0.06], [0, Math.PI / 4, -Math.PI / 2]);
+    for (const y of [0.08, 0.4]) s.add(hoop(0.148, 0.178, 0.06, 8), (_c, n) => (n.dot(lightIn(0)) > 0.3 ? r.m : r.d), [0, T + y, 0]);
+    s.add(new THREE.TorusGeometry(0.11, 0.038, 4, 5, Math.PI), mp, [0.1, T + 0.25, -0.1], [0, Math.PI / 4, -Math.PI / 2]);
     const foam: Paint = (_c, n) => (n.y > 0.2 ? 'cream' : 'sand');
     s.add(bean(0.1, 0.08, 0.1, 6, 4), foam, [-0.03, T + 0.53, -0.01]);
     s.add(bean(0.075, 0.06, 0.075, 6, 3), foam, [0.08, T + 0.5, 0.05]);
@@ -246,13 +249,13 @@ function cellarTopper(g: THREE.Group, metal: Metal): void {
       if (Math.abs(Math.abs(c.x) - 0.13) < 0.035) return n.y > 0.3 ? r.m : r.d; // the hoops
       return call(mp, c, n);
     }, [-0.02, y0, -0.02]);
-    for (const x of [-0.1, 0.06]) s.add(new THREE.CylinderGeometry(0.2, 0.2, 0.035, 6, 1, true), (_c, n) => (n.y > 0.4 ? r.m : r.d), [x, y0, -0.02], [0, 0, Math.PI / 2]);
+    for (const x of [-0.1, 0.06]) s.add(hoop(0.175, 0.212, 0.05, 6), (_c, n) => (n.y > 0.4 ? r.m : r.d), [x, y0, -0.02], [0, 0, Math.PI / 2]);
     // the cradle: one solid trestle block with a dark waist band, the keg bedded in its top
     s.add(new THREE.BoxGeometry(0.34, 0.25, 0.26), (c, n) => (n.y > 0.6 ? r.l : Math.abs(c.y - (T + 0.12)) < 0.03 ? r.d : call(mp, c, n)), [-0.02, T + 0.125, -0.02]);
     // tap: a stub out of the end, a spout down, one drop
-    s.add(new THREE.CylinderGeometry(0.032, 0.032, 0.08, 5), mp, [0.22, y0 - 0.05, -0.02], [0, 0, Math.PI / 2]);
+    s.add(new THREE.CylinderGeometry(0.032, 0.032, 0.12, 5), mp, [0.2, y0 - 0.05, -0.02], [0, 0, Math.PI / 2]);
     s.add(new THREE.CylinderGeometry(0.027, 0.022, 0.07, 5), mp, [0.25, y0 - 0.1, -0.02]);
-    s.add(bean(0.035, 0.05, 0.035, 5, 4), (_c, n) => (n.y > 0.3 ? 'red' : 'crimson'), [0.25, y0 - 0.2, -0.02]);
+    s.add(bean(0.035, 0.05, 0.035, 5, 4), (_c, n) => (n.y > 0.3 ? 'red' : 'crimson'), [0.25, y0 - 0.178, -0.02]);
   });
 }
 
@@ -264,9 +267,9 @@ function dishesTopper(g: THREE.Group, metal: Metal): void {
     s.add(limb(new THREE.Vector3(-0.02, T + 0.18, 0), new THREE.Vector3(0.13, T + 0.54, -0.06), 0.052), mp);
     s.add(bean(0.065, 0.055, 0.065, 5, 3), mp, [0.135, T + 0.58, -0.06]);
     const steam: Paint = (_c, n) => (n.y > -0.2 ? 'white' : 'silver');
-    s.add(bean(0.075, 0.06, 0.075, 5, 3), steam, [-0.06, T + 0.33, 0.03]);
-    s.add(bean(0.06, 0.05, 0.06, 5, 3), steam, [-0.1, T + 0.45, 0.02]);
-    s.add(bean(0.045, 0.04, 0.045, 5, 3), steam, [-0.06, T + 0.55, 0.01]);
+    s.add(bean(0.075, 0.06, 0.075, 5, 3), steam, [-0.06, T + 0.275, 0.03]);
+    s.add(bean(0.06, 0.05, 0.06, 5, 3), steam, [-0.09, T + 0.365, 0.02]);
+    s.add(bean(0.045, 0.04, 0.045, 5, 3), steam, [-0.065, T + 0.44, 0.015]);
   });
 }
 
@@ -346,7 +349,7 @@ function dyesTopper(g: THREE.Group, metal: Metal): void {
     const r = RAMPS[metal];
     s.add(lathe([[0, 0], [0.16, 0], [0.19, 0.05], [0.205, 0.19], [0, 0.19]], 8), (c, n) => (n.y > 0.8 && c.y > T + 0.18 ? 'plum' : call(mp, c, n)), [0, T, 0]);
     const rainbow: PaletteName[] = ['crimson', 'gold', 'forest', 'navy'];
-    s.add(new THREE.CylinderGeometry(0.22, 0.215, 0.055, 8, 1, true), (c) => rainbow[sector(c, 0, 0, 8) % 4]!, [0, T + 0.17, 0]);
+    s.add(hoop(0.185, 0.232, 0.075, 8), (c) => rainbow[sector(c, 0, 0, 8) % 4]!, [0, T + 0.17, 0]);
     s.add(lathe([[0, 0], [0.1, 0.02], [0.145, 0.09], [0.14, 0.17], [0.105, 0.25], [0.055, 0.33], [0.018, 0.4], [0, 0.43]], 8), (_c, n) => (n.dot(lightIn(Y)) > 0.9 ? 'cream' : n.dot(lightIn(Y)) > 0 || n.y > 0.5 ? 'plum' : 'dusk'), [0, T + 0.19, 0], [0, 0, -0.12]);
   });
 }
@@ -357,8 +360,8 @@ function baneTopper(g: THREE.Group, metal: Metal): void {
   topper(g, metal, Y, (s, mp) => {
     const r = RAMPS[metal];
     const tilt = Math.PI / 2 - 0.3;
-    s.add(new THREE.CylinderGeometry(0.25, 0.25, 0.06, 8, 1), mp, [0, T + 0.25, 0], [tilt, 0, 0]);
-    s.add(new THREE.CylinderGeometry(0.255, 0.255, 0.07, 8, 1, true), (_c, n) => (n.dot(lightIn(Y)) > 0.25 ? r.m : r.d), [0, T + 0.25, 0], [tilt, 0, 0]);
+    for (const k of [-1, 1]) s.add(new THREE.CircleGeometry(0.245, 8, k * Math.PI / 2).rotateX(-k * Math.PI / 2).translate(0, k * 0.03, 0), mp, [0, T + 0.25, 0], [tilt, 0, 0]);
+    s.add(hoop(0.24, 0.268, 0.066, 8), (_c, n) => (n.dot(lightIn(Y)) > 0.25 ? r.m : r.d), [0, T + 0.25, 0], [tilt, 0, 0]);
     // a cross of straps on the face (so it reads as a shield, not a coin) and the slime splat (a blob with two dark eyes)
     const face = (dz: number): number[] => [0, T + 0.25 + 0.296 * dz, 0.955 * dz];
     const strap: Paint = (_c, n) => (n.y > 0.5 || n.dot(lightIn(Y)) > 0.3 ? r.m : r.d);
@@ -386,7 +389,7 @@ function hoardTopper(g: THREE.Group, metal: Metal): void {
     for (const x of [-0.13, 0.13]) s.add(new THREE.BoxGeometry(0.045, 0.26, 0.28), (_c, n) => (n.dot(lightIn(Y)) > 0.2 ? r.m : r.d), [x, T + 0.13, 0]);
     s.add(new THREE.BoxGeometry(0.06, 0.07, 0.02), r.d, [0, T + 0.2, 0.14]);
     // the lid, open to the back
-    s.add(new THREE.BoxGeometry(0.43, 0.05, 0.27), (c, n) => (n.z > 0.3 && n.y > -0.5 ? (n.dot(lightIn(Y)) > 0.4 ? 'red' : 'crimson') : n.y > 0.2 ? r.l : call(mp, c, n)), [0, T + 0.37, -0.2], [-1.25, 0, 0]);
+    s.add(new THREE.BoxGeometry(0.43, 0.05, 0.27), (c, n) => (n.z > 0.3 && n.y > -0.5 ? (n.dot(lightIn(Y)) > 0.4 ? 'red' : 'crimson') : n.y > 0.2 ? r.l : call(mp, c, n)), [0, T + 0.36, -0.105], [-1.25, 0, 0]);
     s.add(bean(0.19, 0.07, 0.12, 7, 3), (c, n) => (n.y > 0.5 ? r.l : r.m), [0, T + 0.26, 0.01]);
     // the skull coin
     s.add(new THREE.CylinderGeometry(0.145, 0.145, 0.04, 8, 1), mp, [0, T + 0.45, 0.02], [Math.PI / 2 - 0.2, 0, 0]);
@@ -403,7 +406,7 @@ function malletTopper(g: THREE.Group, metal: Metal): void {
     const r = RAMPS[metal];
     s.add(new THREE.CylinderGeometry(0.1, 0.1, 0.27, 8, 1), (c, n) => (Math.abs(n.x) > 0.8 ? r.l : call(mp, c, n)), [-0.08, T + 0.1, 0], [0, 0, Math.PI / 2]);
     s.add(limb(new THREE.Vector3(-0.08, T + 0.19, 0), new THREE.Vector3(-0.1, T + 0.62, 0), 0.045), mp);
-    s.add(new THREE.CylinderGeometry(0.056, 0.056, 0.13, 6, 1, true), two(Y, 'red', 'crimson'), [-0.097, T + 0.53, 0]);
+    s.add(lathe([[0.03, -0.07], [0.058, -0.055], [0.058, 0.055], [0.03, 0.07]], 6), two(Y, 'red', 'crimson'), [-0.096, T + 0.53, 0], [0, 0, 0.046]);
     // the stool
     s.add(new THREE.CylinderGeometry(0.1, 0.1, 0.045, 6, 1), (c, n) => (n.y > 0.5 ? r.l : call(mp, c, n)), [0.18, T + 0.18, 0.08]);
     for (let k = 0; k < 3; k++) {
@@ -437,7 +440,7 @@ function clawTopper(g: THREE.Group, metal: Metal): void {
     const plush = two(Y, 'rose', 'orchid');
     s.add(bean(0.16, 0.15, 0.16, 6, 4), plush, [0, T + 0.15, 0]);
     for (const x of [-0.08, 0.08]) s.add(new THREE.ConeGeometry(0.045, 0.07, 3), plush, [x, T + 0.3, 0], [0, 0, -x * 3]);
-    for (const x of [-0.05, 0.05]) s.add(bean(0.02, 0.025, 0.012, 4, 3), 'outline', [x, T + 0.18, 0.15]);
+    for (const x of [-0.05, 0.05]) s.add(bean(0.02, 0.025, 0.012, 4, 3), 'outline', [x, T + 0.18, 0.138]);
     s.add(bean(0.1, 0.065, 0.1, 6, 3), (c, n) => (n.y > 0.4 ? r.l : call(mp, c, n)), [0, T + 0.45, 0]);
     s.add(limb(new THREE.Vector3(0, T + 0.48, 0), new THREE.Vector3(0, T + 0.66, 0), 0.034, 4), (_c, n) => (n.dot(lightIn(Y)) > 0 ? r.m : r.d));
     for (let k = 0; k < 3; k++) {
@@ -458,7 +461,7 @@ function graftTopper(g: THREE.Group, metal: Metal): void {
     s.add(limb(new THREE.Vector3(0.07, T + 0.15, 0), new THREE.Vector3(-0.02, T + 0.5, -0.01), 0.04, 4), (_c, n) => (n.dot(lightIn(Y)) > 0.2 ? r.l : r.m));
     // a round leaf on one sprout, a long one on the other
     s.add(bean(0.085, 0.022, 0.05, 5, 3), (c, n) => (n.y > 0.3 ? r.l : call(mp, c, n)), [-0.13, T + 0.25, 0.02], [0, 0, 0.45]);
-    s.add(bean(0.1, 0.022, 0.04, 5, 3), (c, n) => (n.y > 0.3 ? r.l : call(mp, c, n)), [0.14, T + 0.28, 0.02], [0, 0, -0.5]);
+    s.add(bean(0.1, 0.022, 0.04, 5, 3), (c, n) => (n.y > 0.3 ? r.l : call(mp, c, n)), [0.12, T + 0.28, 0.01], [0, 0, -0.5]);
     // the star flower, facing the camera a little upward
     const petal = two(Y, 'rose', 'orchid');
     const fy = T + 0.55;
@@ -475,7 +478,7 @@ function podTopper(g: THREE.Group, metal: Metal): void {
   topper(g, metal, Y, (s, mp) => {
     const r = RAMPS[metal];
     const lean = -0.18;
-    s.add(bean(0.14, 0.31, 0.07, 7, 4), (c, n) => (n.z > 0.5 ? r.d : call(mp, c, n)), [0.0, T + 0.32, -0.04], [0, 0, lean]);
+    s.add(bean(0.14, 0.31, 0.07, 7, 4), (c, n) => (n.z > 0.5 ? r.d : call(mp, c, n)), [0.0, T + 0.295, -0.04], [0, 0, lean]);
     for (const x of [-0.11, 0.11]) s.add(bean(0.035, 0.27, 0.05, 4, 3), (c, n) => (n.y > 0.4 ? r.l : call(mp, c, n)), [x, T + 0.32 + x * Math.sin(lean), 0.02], [0, 0, lean]);
     const seed = two(Y, 'lime', 'green');
     // the seeds follow the pod's lean (x shifts with height)
@@ -495,7 +498,7 @@ function hatTopper(g: THREE.Group, metal: Metal): void {
     s.add(new THREE.CylinderGeometry(0.04, 0.046, 0.3, 6, 1, true), mp, [0, T + 0.19, 0]);
     s.add(new THREE.CylinderGeometry(0.26, 0.26, 0.032, 10, 1), (c, n) => (n.y > 0.5 ? r.l : call(mp, c, n)), [0, T + 0.35, 0], [-0.1, 0, 0.08]);
     s.add(new THREE.ConeGeometry(0.135, 0.36, 8), mp, [0.01, T + 0.53, -0.01], [-0.06, 0, -0.1]);
-    s.add(new THREE.CylinderGeometry(0.13, 0.137, 0.05, 8, 1, true), two(Y, 'red', 'crimson'), [0.003, T + 0.39, -0.005], [-0.08, 0, -0.06]);
+    s.add(hoop(0.105, 0.148, 0.075, 8), two(Y, 'red', 'crimson'), [0.003, T + 0.39, -0.005], [-0.08, 0, -0.06]);
   });
 }
 
@@ -541,7 +544,7 @@ function lanternTopper(g: THREE.Group, metal: Metal): void {
     s.add(new THREE.CylinderGeometry(0.15, 0.15, 0.035, 4, 1), lit, [0, T + 0.37, 0], [0, Math.PI / 4, 0]);
     s.add(new THREE.ConeGeometry(0.15, 0.15, 4), lit, [0, T + 0.46, 0], [0, Math.PI / 4, 0]);
     s.add(new THREE.TorusGeometry(0.05, 0.022, 3, 6), lit, [0, T + 0.58, 0]);
-    s.add(bean(0.075, 0.1, 0.075, 6, 4), (_c, n) => (n.y > 0.2 || n.dot(lightIn(Y)) > 0.4 ? 'white' : 'butter'), [0, T + 0.19, 0]);
+    s.add(bean(0.075, 0.1, 0.075, 6, 4), (_c, n) => (n.y > 0.2 || n.dot(lightIn(Y)) > 0.4 ? 'white' : 'butter'), [0, T + 0.15, 0]);
   });
 }
 
@@ -555,7 +558,7 @@ function barrelTopper(withStar: boolean): (g: THREE.Group, metal: Metal) => void
     s.add(lathe([[0, 0], [0.185, 0], [0.215, H * 0.5], [0.185, H], [0, H]], 8), (c, n) => (n.y > 0.8 ? r.l : call(mp, c, n)), [0, T, 0]);
     const hoop: Paint = (_c, n) => (n.dot(lightIn(Y)) > 0.25 ? r.m : r.d);
     for (const [y, rr] of [[0.1, 0.196], [0.9, 0.196]] as const) s.add(new THREE.CylinderGeometry(rr, rr, 0.045, 8, 1, true), hoop, [0, T + H * y, 0]);
-    s.add(new THREE.CylinderGeometry(0.03, 0.03, 0.07, 5, 1, true), mp, [0, T + 0.12, 0.22], [Math.PI / 2, 0, 0]);
+    s.add(new THREE.CylinderGeometry(0.03, 0.03, 0.09, 4, 1), mp, [0, T + 0.12, 0.215], [Math.PI / 2, 0, 0]);
     // the laurel: two branches of pointed leaves (faceted, tangent to the arc) curving up round the front from the bottom, open at the top
     const leaf: Paint = (_c, n) => (n.y > 0.3 || n.dot(lightIn(Y)) > 0.35 ? 'lime' : n.y < -0.4 ? 'forest' : 'green');
     for (let k = 0; k < 7; k++) {
