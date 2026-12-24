@@ -1,5 +1,6 @@
 // OUTSIDE (24 Dec): draws the plan of yardPlan.ts: the ground, lanes, houses, trees and yard things round the tavern, the hotel garden round your own
-// room. Everything is built from the town's own kit (houses, props, trees, lanterns) and BAKED: ONE mesh for all of it, one additive mesh for the lit
+// room. Everything is built from the town's own kit (houses, props, trees, lanterns) and BAKED: ONE draw for all of it (in tiles, so what
+// the camera does not see costs nothing), one additive mesh for the lit
 // windows, lanterns and their light on the ground. No shadow pass (the ground carries a painted foot under every piece), nothing to tap.
 // The far edge melts into the sky colour of the stage, so there is no rim. The room's own light is untouched: these are only more things under it.
 import * as THREE from 'three';
@@ -340,6 +341,38 @@ export function yardPieces(plan: YardPlan, room: YardRoom, dress: WoodsDress): T
   return t;
 }
 
+/** The side (units) of one tile of the land. Measured (tavern/tavernBudget.test.ts, worst phone window, 13.2k triangles in all): 6 = 5.3k, 8 = 6.4k, 12 = 9.5k. */
+const TILE = 6;
+/**
+ * The baked land cut into square tiles in ONE batched draw: a phone sees a small part of the village, the rest is not drawn. Same triangles, same
+ * picture, still one draw call (every triangle belongs to the tile its middle lies in).
+ */
+export function tiled(src: THREE.BufferGeometry, material: THREE.Material, size = TILE): THREE.BatchedMesh {
+  const pos = src.getAttribute('position');
+  const byTile = new Map<string, number[]>();
+  for (let i = 0; i + 2 < pos.count; i += 3) {
+    const mid = (a: (n: number) => number): number => Math.floor((a(i) + a(i + 1) + a(i + 2)) / 3 / size);
+    const k = `${mid((n) => pos.getX(n))},${mid((n) => pos.getZ(n))}`;
+    const list = byTile.get(k);
+    if (list) list.push(i);
+    else byTile.set(k, [i]);
+  }
+  const b = new THREE.BatchedMesh(byTile.size, pos.count, 0, material);
+  b.name = 'yardLand';
+  b.sortObjects = false;
+  for (const list of byTile.values()) {
+    const g = new THREE.BufferGeometry();
+    for (const [name, a] of Object.entries(src.attributes)) {
+      const arr = new Float32Array(list.length * 3 * a.itemSize);
+      list.forEach((v, i) => arr.set((a.array as Float32Array).subarray(v * a.itemSize, (v + 3) * a.itemSize), i * 3 * a.itemSize));
+      g.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize));
+    }
+    b.setMatrixAt(b.addInstance(b.addGeometry(g)), new THREE.Matrix4());
+    g.dispose();
+  }
+  return b;
+}
+
 const baked = new Map<string, { solid: THREE.BufferGeometry; glow: THREE.BufferGeometry; plan: YardPlan }>();
 /** The outside of a room. The baked geometry is kept: a wall item that moves the kitchen hearth rebuilds the room, not the village. */
 export function buildYard(room: YardRoom, nowMs = Date.now()): Yard {
@@ -365,11 +398,12 @@ export function buildYard(room: YardRoom, nowMs = Date.now()): Yard {
   const group = new THREE.Group();
   group.name = 'yard';
   group.position.y = YARD_Y;
-  const solid = new THREE.Mesh(b.solid, solidMat);
+  const solid = tiled(b.solid, solidMat);
   const lit = new THREE.Mesh(b.glow, glowMat);
   lit.renderOrder = 2;
   solid.receiveShadow = true;
-  solid.onBeforeRender = (_r, scene) => {
+  solid.onBeforeRender = function (this: THREE.BatchedMesh, r, scene, ...rest) {
+    THREE.BatchedMesh.prototype.onBeforeRender.call(this, r, scene, ...rest); // leaves out the tiles the camera does not see
     if (scene.background instanceof THREE.Color) uniforms.uSky.value.copy(scene.background);
     uniforms.uMid.value.set(room.w / 2, room.h / 2);
   };

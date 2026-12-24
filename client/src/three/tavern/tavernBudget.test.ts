@@ -58,6 +58,18 @@ function trisOf(m: THREE.Mesh): number {
   return (per / 3) * ((m as THREE.InstancedMesh).isInstancedMesh ? (m as THREE.InstancedMesh).count : 1);
 }
 
+/** The land outside is one batch of tiles and the renderer leaves out the tiles outside the view (yard/yard3d.ts tiled): only those in `f`, by the same bounding balls. */
+function landTris(m: THREE.BatchedMesh, f: THREE.Frustum): number {
+  let n = 0;
+  const [ball, at] = [new THREE.Sphere(), new THREE.Matrix4()];
+  for (let i = 0; i < m.instanceCount; i++) {
+    const geo = m.getGeometryIdAt(i);
+    m.getMatrixAt(i, at);
+    if (f.intersectsSphere(m.getBoundingSphereAt(geo, ball)!.applyMatrix4(at).applyMatrix4(m.matrixWorld))) n += m.getGeometryRangeAt(geo)!.count / 3;
+  }
+  return n;
+}
+
 /** What the renderer draws for `root`: main-pass meshes (not shadow-only, material visible) and shadow casters, with triangles. */
 function cost(root: THREE.Object3D): { calls: number; tris: number; main: number; shadow: number } {
   let main = 0;
@@ -188,7 +200,7 @@ describe('TAVPERF the tavern stays inside the phone budget', () => {
             const parts = partsOf(m)?.filter((p) => f.intersectsObject(p.src));
             if (parts?.length === 0) continue;
             main++;
-            mainTris += parts ? parts.reduce((k, p) => k + p.tris, 0) : trisOf(m);
+            mainTris += parts ? parts.reduce((k, p) => k + p.tris, 0) : m.name === 'yardLand' ? landTris(m as THREE.BatchedMesh, f) : trisOf(m);
           }
           worst = { main: Math.max(worst.main, main), mainTris: Math.max(worst.mainTris, mainTris) };
         }
