@@ -1,3 +1,4 @@
+24 Dec 2026 (not live yet): the tavern racks, cupboards and till are rebuilt: shaped shelves, a dresser with plates, a bottle rack and a counter till with a bell and scales.
 24 Dec 2026 (not live yet): the cellar is much bigger now, 12 by 8, with stone arches and lanterns; everything you had is still there.
 24 Dec 2026: the mine and the crypt open in one tap; the name board in the cave and the arrival lines are gone; with a choice (depth or run) a tap on it goes in.
 24 Dec 2026 (night): the smithy on the square is rebuilt: a stone forge with a moving fire, a tool rack, the anvil on its stump and smoke from the chimney; all stalls have warmer, rounder timber.
