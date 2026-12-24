@@ -97,6 +97,9 @@ function announceNewCravingsWeek(): void {
   }
 }
 
+/** The sign's turn; the same time stands in hangSign3d.css (--flip). */
+const FLIP_MS = 320;
+
 export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   // Top-left: the player chip.
   const info = el('div', 'hud3d hud3d-info');
@@ -125,6 +128,7 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   let skipClick = false;
   const cancelPress = (): void => {
     window.clearTimeout(holdTimer);
+    signBtn.classList.toggle('holding', false);
     if (press) skipClick = true;
     press = null;
   };
@@ -133,9 +137,13 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
     cancelPress();
     if (signBtn.hidden || signWrap.hidden) return;
     if (signOpen) {
-      // GUEST RAMP: a refused ring (bell before rank 1, resting) does not mark 'Hold for bell' learned.
+      // GUEST RAMP: a refused ring (bell before rank 1, resting) neither swings the bell nor marks it learned.
       void Promise.resolve(h.ringBell()).then((ok) => {
-        if (ok !== false) learnBell();
+        if (ok === false) return;
+        learnBell();
+        bell.classList.remove('ring');
+        void bell.offsetWidth; // restart the swing
+        bell.classList.add('ring');
       });
     } else toast('Tap CLOSED to open the tavern first.');
   };
@@ -144,6 +152,7 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
     cancelPress();
     skipClick = false;
     press = e;
+    signBtn.classList.add('holding');
     holdTimer = window.setTimeout(ringNow, LONG_PRESS_MS);
   });
   const checkDrag = (e: PointerEvent): void => {
@@ -156,6 +165,7 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
     if (press?.pointerId !== e.pointerId) return;
     window.clearTimeout(holdTimer);
     if (e.timeStamp - press.timeStamp >= LONG_PRESS_MS) ringNow();
+    signBtn.classList.toggle('holding', false);
     press = null;
   });
   for (const ev of ['pointerleave', 'pointercancel'] as const) signBtn.addEventListener(ev, (e) => {
@@ -164,7 +174,10 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   signBtn.addEventListener('contextmenu', (e) => e.preventDefault());
   signBtn.addEventListener('click', (e) => {
     if (skipClick && e.detail !== 0) return; // Keyboard activation still works after a cancelled touch.
-    void h.toggleOpen().then((o) => setOpen(o));
+    void h.toggleOpen().then((o) => {
+      setOpen(o);
+      if (o && !bellLearned && !nightOn) toast('Open! Hold the sign to ring the bell.');
+    });
   });
   const signWrap = el('span', 'hud3d-signwrap');
   const nightChip = el('span', 'hud3d-night');
@@ -327,16 +340,19 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   };
 
   let nightOn = false;
-  // SG-1 (13 Dec): a real HANGING SIGN, two chains up to the top edge of the screen and a wooden board with the word on it
-  // (hangSign3d.css); it swings a little when it turns. Same button, same tap / hold.
+  // SG-2 (24 Dec, Bladen/sign.png top row): ONE HANGING OBJECT, an oak plank on two chains with the bell hinged under it (hangSign3d.css).
+  // A tap flips the plank about its axle, holding swings the bell. Same button, same tap / hold.
   signBtn.classList.add('hang-sign');
   const board = el('span', 'hang-board');
+  const face = el('span', 'hang-face');
   const word = el('span', 'hang-word', 'OPEN');
-  board.append(el('span', 'hang-chain hang-chain-l'), el('span', 'hang-chain hang-chain-r'), word);
-  const bellHint = el('span', 'hang-bell-hint', 'Hold for bell');
-  signBtn.append(board, bellHint);
-  // CALM SCREEN 20 DEC (owner phone shot: too much on screen): 'Hold for bell' shows only until the player has rung the bell once (a device
-  // pref); the sign's title and aria label keep saying it.
+  face.append(word);
+  const bell = el('span', 'hang-bell');
+  bell.append(el('span', 'hang-bell-body'));
+  board.append(el('span', 'hang-chain hang-chain-l'), el('span', 'hang-chain hang-chain-r'), face, bell);
+  signBtn.append(board);
+  // The bell says 'hold me' by itself: it leans further while a finger rests on the sign, and until it was rung once on this device
+  // (a device pref) it gives a small jingle now and then and opening the tavern names it. The title and aria label keep saying it.
   const BELL_KEY = 'bell-learned';
   let bellLearned = false;
   try {
@@ -344,11 +360,11 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   } catch {
     /* no storage: the hint stays */
   }
-  bellHint.classList.toggle('learned', bellLearned);
+  signBtn.classList.toggle('bell-new', !bellLearned);
   function learnBell(): void {
     if (bellLearned) return;
     bellLearned = true;
-    bellHint.classList.add('learned');
+    signBtn.classList.remove('bell-new');
     try {
       prefixedStorage(browserStorage()).set(BELL_KEY, '1');
     } catch {
@@ -362,19 +378,29 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
       : 'The tavern is OPEN: tap to close, hold to ring the bell';
     signBtn.setAttribute('aria-label', signBtn.title);
   };
-  const setOpen = (open: boolean): void => {
-    if (signOpen !== null && signOpen !== open) {
-      cancelPress();
-      board.classList.remove('hang-swing');
-      void board.offsetWidth; // restart the swing
-      board.classList.add('hang-swing');
-    }
-    signOpen = open;
-    word.textContent = open ? 'OPEN' : 'CLOSED';
-    signBtn.classList.toggle('on', open);
-    labelSign();
+  let turnTimer = 0;
+  /** The new side comes into view when the plank stands on its edge, half way through the turn. */
+  const showSide = (): void => {
+    word.textContent = signOpen ? 'OPEN' : 'CLOSED';
+    signBtn.classList.toggle('on', signOpen === true);
   };
-  board.addEventListener('animationend', () => board.classList.remove('hang-swing'));
+  const setOpen = (open: boolean): void => {
+    if (signOpen === open) return;
+    const turns = signOpen !== null && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    signOpen = open;
+    labelSign();
+    window.clearTimeout(turnTimer);
+    if (!turns) return showSide();
+    cancelPress();
+    board.classList.remove('hang-flip');
+    void board.offsetWidth; // restart the turn
+    board.classList.add('hang-flip');
+    turnTimer = window.setTimeout(showSide, FLIP_MS / 2);
+  };
+  board.addEventListener('animationend', (e) => {
+    if (e.target === board) board.classList.remove('hang-flip');
+    if (e.animationName === 'hang-ring') bell.classList.remove('ring');
+  });
   setOpen(true);
   return {
     toast,
@@ -409,7 +435,6 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
         nightOn = leftMs !== null;
         labelSign();
       }
-      bellHint.hidden = nightOn;
       nightChip.hidden = leftMs === null;
       showRush(leftMs === null ? null : rush);
       if (leftMs === null) return;

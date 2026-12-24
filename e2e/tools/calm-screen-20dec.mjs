@@ -89,7 +89,7 @@ for (const [w, h] of sizes) {
     const col = [...document.querySelectorAll('#ui .hud3d-col:not(.run3d-corner) > *')].filter(vis).map((b) => b.getAttribute('aria-label') ?? b.className);
     const compass = vis(document.querySelector('.rot3d-compass'));
     const tray = vis(document.querySelector('.orders-tray'));
-    const bell = vis(document.querySelector('.hang-bell-hint'));
+    const bell = !!document.querySelector('.hang-sign.bell-new');
     const small = [...document.querySelectorAll('#ui button')].filter(vis).map((b) => b.getBoundingClientRect()).filter((r) => r.width > 0 && (r.width < 44 || r.height < 44)).length;
     return { line, toast, col, compass, tray, bell, smallButtons: small };
   });
