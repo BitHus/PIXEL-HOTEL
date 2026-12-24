@@ -10,6 +10,8 @@ const u = {
   uSeeA: { value: new THREE.Vector3() },
   uSeeB: { value: new THREE.Vector3() },
   uSeeK: { value: 0 },
+  /** Only what stands higher than this over the angler's middle opens (world units): everything for a catch, the crowns for a walk. */
+  uSeeUp: { value: -99 },
 };
 /** The window's half width round the angler and round the line, and how much nearer to the camera a thing must be (world units). */
 export const SEE_BODY = 1.05;
@@ -26,14 +28,18 @@ export function seeStep(k: number, on: boolean, dtMs: number, cut: boolean): num
 
 let open = false;
 
-/** Per frame: the picture to keep free (null = close the window). */
-export function setLakeSee(see: { a: THREE.Vector3; b: THREE.Vector3 | null } | null, dtMs: number, cut: boolean): void {
+/**
+ * Per frame: the picture to keep free (null = close the window). `walk` (24 Dec: the doll vanished behind a tree by the pond) = no line out,
+ * just the player walking about: only what rises over the doll's middle opens, so a hedge or a bench beside you stays whole.
+ */
+export function setLakeSee(see: { a: THREE.Vector3; b: THREE.Vector3 | null; walk?: boolean } | null, dtMs: number, cut: boolean): void {
   if (see) {
     u.uSeeA.value.copy(see.a);
     u.uSeeA.value.y += 0.95;
     u.uSeeB.value.copy(see.b ?? u.uSeeA.value);
   }
-  open = see !== null;
+  if (see) u.uSeeUp.value = see.walk ? 0 : -99;
+  open = see !== null && !see.walk;
   u.uSeeK.value = seeStep(u.uSeeK.value, see !== null, dtMs, cut);
 }
 
@@ -52,6 +58,7 @@ const HEAD = `
 uniform vec3 uSeeA;
 uniform vec3 uSeeB;
 uniform float uSeeK;
+uniform float uSeeUp;
 float seeDot(vec2 p) {
   vec2 q = floor(mod(p, 4.0));
   vec2 h = floor(q * 0.5);
@@ -66,7 +73,7 @@ const BODY = `
     vec2 seeD = seeB.xy - seeA.xy;
     float seeT = clamp(dot(seeP.xy - seeA.xy, seeD) / max(dot(seeD, seeD), 1e-4), 0.0, 1.0);
     float seeR = min(distance(seeP.xy, seeA.xy) / ${SEE_BODY.toFixed(2)}, distance(seeP.xy, seeA.xy + seeD * seeT) / ${SEE_LINE.toFixed(2)});
-    if (seeP.z > mix(seeA.z, seeB.z, seeT) + ${SEE_DEPTH.toFixed(2)} && smoothstep(0.86, 1.02, seeR / uSeeK) < seeDot(gl_FragCoord.xy)) discard;
+    if (dot(seeP - seeA, viewMatrix[1].xyz) > uSeeUp && seeP.z > mix(seeA.z, seeB.z, seeT) + ${SEE_DEPTH.toFixed(2)} && smoothstep(0.86, 1.02, seeR / uSeeK) < seeDot(gl_FragCoord.xy)) discard;
   }`;
 
 function patch(m: THREE.Material): void {
