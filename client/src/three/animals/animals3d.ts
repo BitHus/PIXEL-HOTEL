@@ -209,7 +209,7 @@ const gull = (): THREE.BufferGeometry => bird({
 
 function rabbit(): THREE.BufferGeometry {
   // Sitting up: a pear body on round haunches, a pale chest, a big head, long ears with rose insides, a cotton tail.
-  const fur = blend(blend('oak', 'steel', 0.3), 'forest', 0.2); // a cool hazel
+  const fur = blend(blend('oak', 'sand', 0.4), 'forest', 0.14); // light hazel
   const hinge: V3 = [0, 0.2, 0.03];
   const head: Joint = { kind: 'head', at: hinge, w: 1 };
   const c = new Clay(0.053, 0.042)
@@ -232,7 +232,7 @@ function rabbit(): THREE.BufferGeometry {
 
 function frog(): THREE.BufferGeometry {
   // A squat green frog: a wide head on a round back, two eye domes, a pale throat and belly, folded hind legs, front legs set wide.
-  const skin = blend('green', 'lime', 0.45);
+  const skin = blend('green', 'lime', 0.65);
   const back = blend('green', 'forest', 0.25);
   const at: V3 = [0, 0.09, 0];
   const c = new Clay(0.04, 0.03)
@@ -288,7 +288,7 @@ function dogHead(c: Clay, o: V3, coat: THREE.Color, joint: Joint): void {
   c.bead(bean(0.024, 0.066, 0.044, 7, 6).translate(0, -0.046, 0), blend(coat, 'walnut', 0.45), [0.078, y + 0.062, z - 0.012], { rot: [0.05, 0.2, 0.42], joint, pair: true });
   eyes(c, [0.045, y + 0.02, z + 0.076], 0.0185, 0.4, joint);
 }
-const dogCoat = blend(blend('oak', 'walnut', 0.6), 'forest', 0.22); // chocolate
+const dogCoat = blend(blend('oak', 'walnut', 0.45), 'forest', 0.18); // chocolate
 /** The blaze between the eyes, and the pale chest. */
 const dogPaint = (y: number, z: number) => (p: THREE.Vector3, n: THREE.Vector3, col: THREE.Color): void => {
   if (p.z > z && p.y > y - 0.02) col.lerp(PALE, step(0.026, 0.013, Math.abs(p.x)) * step(0.05, 0.3, n.z));
@@ -427,13 +427,13 @@ const donkey = (): THREE.BufferGeometry => {
 };
 function goat(): THREE.BufferGeometry {
   // On the far meadows round the town only: few triangles.
-  const coat = blend('white', 'silver', 0.22);
+  const coat = blend(PALE, 'cream', 0.3);
   const c = hoofed({
-    coat, pale: blend('white', 'silver', 0.6), dark: 'walnut', y: 0.38, r: 0.175, len: 0.62, neckTo: [0, 0.64, 0.3], neckR: [0.125, 0.095], nose: [0, 0.58, 0.47], headR: [0.12, 0.078],
+    coat, pale: blend('silver', 'cream', 0.5), dark: 'walnut', y: 0.38, r: 0.175, len: 0.62, neckTo: [0, 0.64, 0.3], neckR: [0.125, 0.095], nose: [0, 0.58, 0.47], headR: [0.12, 0.078],
     leg: { x: 0.095, r0: 0.062, r1: 0.048 }, ear: { w: 0.04, h: 0.08, out: 1.75 }, cell: 0.105,
   });
   // Horns swept back, a beard, a short tail held up.
-  c.bead(tube([[0.045, 0.74, 0.33], [0.055, 0.87, 0.28], [0.075, 0.86, 0.16], [0.09, 0.78, 0.1]], 0.036, 0.014, 5), blend('steel', 'walnut', 0.45), [0, 0, 0], { pair: true });
+  c.bead(tube([[0.045, 0.74, 0.33], [0.055, 0.87, 0.28], [0.075, 0.86, 0.16], [0.09, 0.78, 0.1]], 0.036, 0.014, 5), blend(blend('oak', 'walnut', 0.5), 'steel', 0.2), [0, 0, 0], { pair: true });
   c.bead(new THREE.ConeGeometry(0.03, 0.1, 5).rotateX(Math.PI), coat, [0, 0.475, 0.47]);
   c.bead(bean(0.04, 0.035, 0.08, 6, 4), coat, [0, 0.52, -0.33], { rot: [0.9, 0, 0] });
   return c.build();
