@@ -52,6 +52,8 @@ export interface Inventory3dHooks {
   onPlayer(p: Player): void;
   /** ROOM DROPS: something was dropped on the floor (the drops view steps at once). */
   dropped?(): void;
+  /** The ground direction toward the eye: a dropped thing lands on the player's near side, never hidden behind the doll. */
+  dropToward?(): { x: number; y: number };
   /** May the inventory drawer open now (no run owns the screen, not placing or painting)? Default yes. */
   canOpenDrawer?(): boolean;
   drawerOpened?(): void;
@@ -388,17 +390,19 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     onHold: () => {},
   });
 
+  /** Things can lie here: your land, or a room of your own (a hotel hall or a visit shows no Drop button). */
+  const dropsHere = (): boolean => h.anywhere?.() === true || (h.room().ownerId === playerId && roomDropsHere(h.room().kind));
   /** ROOM DROPS: the Drop button (amount stepper, a second ask for ranked or big stacks), then GameAPI dropItem. */
   async function dropFromBag(id: string): Promise<void> {
     if (browsing()) return;
     if (!isMaterialId(id)) return;
-    if (!roomDropsHere(h.room().kind)) return toast('Drop things in your rooms, tavern or farm.');
+    if (!dropsHere()) return toast('Drop things in your rooms, tavern or land.');
     const type = getMaterialType(id);
     const qty = await askDrop(h.ui, { name: type.name, rank: type.rank, have: inv.materials[id] ?? 0, image: materialIconUrl(id) });
     if (qty < 1) return;
-    const r = await api.dropItem(id as MaterialId, qty);
+    const r = await api.dropItem(id as MaterialId, qty, h.dropToward?.());
     if (!r.ok) {
-      const why: Record<string, string> = { room_full: 'Too many things lie on the floor here.', no_drop: 'This cannot be dropped.', not_enough: 'You do not have that many.' };
+      const why: Record<string, string> = { room_full: 'Too many things lie on the ground here.', no_drop: 'This cannot be dropped.', not_enough: 'You do not have that many.' };
       return toast(why[r.problem] ?? 'You cannot drop that here.');
     }
     toast(`Dropped ${qty} x ${type.name}.`);
@@ -486,7 +490,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     },
     card: showCard,
     drop: (id) => void dropFromBag(id),
-    canDrop: (id) => !browsing() && isMaterialId(id) && getMaterialType(id).noDrop !== true && roomDropsHere(h.room().kind),
+    canDrop: (id) => !browsing() && isMaterialId(id) && getMaterialType(id).noDrop !== true && dropsHere(),
     usable: (typeId) => !browsing() && countInInventory(inv.furniture, typeId) > 0 && fitsRoomKind(getFurnitureType(typeId), h.room()),
   });
   panels.onChange(() => {

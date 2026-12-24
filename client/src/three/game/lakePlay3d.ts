@@ -137,6 +137,8 @@ export interface PondCast {
 const CROWN_Y = 1.5;
 const CROWN_R = 0.72;
 const TREE_FADE = 0.14;
+/** The same for a tree in front of a player who just walks about: still a tree, with you behind it. */
+const TREE_FADE_WALK = 0.35;
 
 export function setupLake3d(h: Lake3dHooks) {
   const { api, me, toast } = h;
@@ -1371,10 +1373,10 @@ export function setupLake3d(h: Lake3dHooks) {
       }
       const lineOut = (target !== null && !me.c.walking) || show.busy;
       // F3: everything else that stands in front (ring trees, lamps, reeds, the pier board) opens a window round the picture.
-      setLakeSee(lineOut ? { a: me.c.root.position, b: show.busy ? null : target } : null, dtMs, reducedMotion());
+      setLakeSee({ a: me.c.root.position, b: lineOut && !show.busy ? target : null, walk: !lineOut }, dtMs, reducedMotion());
       trees.forEach((tr, i) => {
         const look = lookOf(i);
-        fadeTree(tr, lineOut && look === 'tree' && tr.fall === 0 && hidesView(tr, yaw) ? TREE_FADE : 1, reducedMotion() ? 1e4 : dtMs);
+        fadeTree(tr, look === 'tree' && tr.fall === 0 && hidesView(tr, yaw) ? (lineOut ? TREE_FADE : TREE_FADE_WALK) : 1, reducedMotion() ? 1e4 : dtMs);
         if (tr.fall > 0) {
           tr.fall = Math.max(0, tr.fall - dtMs);
           const k = 1 - tr.fall / FALL_MS;

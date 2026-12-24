@@ -333,7 +333,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     acts.append(heart);
     acts.append(button('Info', 'Show item info', () => inspect(e.id)));
     if (e.kind === 'material' && isMaterialId(e.id) && h.canDrop(e.id) && e.count > 0) {
-      const drop = button('Drop', fav ? 'Favourites are not dropped: take the heart off first' : 'Drop some on the floor at your feet', () => h.drop(e.id), 'inv3d-drop');
+      const drop = button('Drop', fav ? 'Favourites are not dropped: take the heart off first' : 'Drop some on the ground beside you', () => h.drop(e.id), 'inv3d-drop');
       drop.disabled = fav;
       acts.append(drop);
     }

@@ -22,8 +22,8 @@ export function dragMoves(d: DragStart): 'piece' | 'view' {
 
 /** The edge bands (CSS px) where a dragged piece scrolls the view: the top bar and the docked place bar make theirs deeper. */
 export const EDGE = { left: 52, right: 52, top: 96, bottom: 116 } as const;
-/** The scroll at the very edge (CSS px per second); it grows from 0 at the band's inner side. */
-export const EDGE_PX_S = 560;
+/** The scroll at the very edge (CSS px per second); it grows from 0 at the band's inner side. Gentle: 560 ran off the tavern in a second (24 Dec). */
+export const EDGE_PX_S = 240;
 /** The finger must have moved this far toward an edge first, so a piece picked up beside the edge does not run off. */
 export const EDGE_TOWARD_PX = 12;
 
@@ -40,6 +40,17 @@ export function edgeScroll(from: Pt, at: Pt, w: number, h: number): Pt {
     return 0;
   };
   return { x: axis(from.x, at.x, w, EDGE.left, EDGE.right), y: axis(from.y, at.y, h, EDGE.top, EDGE.bottom) };
+}
+
+/** The scroll goes on only while there is room this far (CSS px) past the finger. */
+export const EDGE_AHEAD_PX = 28;
+
+/** The edge scroll stops where the room ends under the finger: there is nothing to put the piece on past it. `inRoom` = this screen point shows room. */
+export function keepRoom(v: Pt, at: Pt, inRoom: (p: Pt) => boolean): Pt {
+  return {
+    x: v.x !== 0 && inRoom({ x: at.x - Math.sign(v.x) * EDGE_AHEAD_PX, y: at.y }) ? v.x : 0,
+    y: v.y !== 0 && inRoom({ x: at.x, y: at.y - Math.sign(v.y) * EDGE_AHEAD_PX }) ? v.y : 0,
+  };
 }
 
 /** The scroll stops on an axis before it would push the piece itself off the screen (a wall that ended: the finger goes on, the piece stays). */

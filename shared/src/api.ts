@@ -808,8 +808,11 @@ export interface GameAPI extends RealmGameAPI {
    * ended go back to the bag, in any room). The client calls it about every SHOP_TICK_MS while in a room and draws `drops`.
    */
   stepRoomDrops(): Promise<RoomDropsView>;
-  /** Drops qty of a bag material at your feet (it leaves the bag at once; you can take it back after DROP_OWNER_DELAY_MS). */
-  dropItem(id: MaterialId, qty: number): Promise<DropItemReply>;
+  /**
+   * Drops qty of a bag material beside you, in the room or on the land you stand on (it leaves the bag at once; you can take it back after
+   * DROP_OWNER_DELAY_MS). `dir` = the ground direction it goes (the side the player looks from, so it lies in sight; default: down).
+   */
+  dropItem(id: MaterialId, qty: number, dir?: Point): Promise<DropItemReply>;
   // ---------- GOLD AS FURNITURE (owner 2 Dec, goldFurni.ts; off behind GOLD_FURNI_ENABLED) ----------
   /** What the Exchange panel shows: wallet gold, the ladder, pieces in the bag, what the gold can mint; enabled false = hide it. */
   goldExchange(): Promise<GoldExchangeView>;

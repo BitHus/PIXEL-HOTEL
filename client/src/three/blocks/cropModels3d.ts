@@ -31,7 +31,7 @@ let cropMat: THREE.MeshStandardMaterial | null = null;
  *  (10-14 tris for a curled, folded leaf instead of a puffy 8-tri lozenge). */
 const MAT = (): THREE.MeshStandardMaterial => (cropMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: THREE.DoubleSide }));
 const glowMats = new Map<string, THREE.MeshStandardMaterial>();
-/** A ripe crop's glowing part: vertex colours plus a soft glow (the one second draw call of a crop): the glowcap's caps cyan,
+/** A ripe crop's glowing part: vertex colours plus a soft glow (the one second draw call of a crop): the glowcap's caps plum,
  *  MI-8 the emberroot's ember cracks orange (rare looks rare). */
 function cropGlow(tint: PaletteName, k: number): THREE.MeshStandardMaterial {
   let m = glowMats.get(tint);
@@ -269,13 +269,21 @@ function mushroomCap(p: SoftPart, x: number, z: number, stemH: number, capR: num
   p.add(new THREE.CircleGeometry(capR, 8).rotateX(Math.PI / 2).translate(x, stemH - 0.01, z), gill);
 }
 
-/** A bell cap (glowcap): lathe profile, 6 sides; the gill disc under it. */
+/** The pale spots of a bell cap: [side, on the shoulder (true) or low on the skirt, size, tone]. */
+const CAP_SPOTS = [[0, true, 0.2, 'white'], [2, true, 0.16, 'cyan'], [4, true, 0.2, 'white'], [1, false, 0.17, 'cyan'], [3, false, 0.2, 'white'], [5, false, 0.15, 'cyan']] as const;
+/** A bell cap (glowcap): lathe profile, 6 sides, plum with pale spots like its picture (24 Dec); the gill disc under it. */
 function bellCap(p: SoftPart, x: number, y: number, z: number, r: number): void {
   const pts = [[r, 0], [r * 0.78, r * 0.55], [r * 0.35, r * 1.0], [0, r * 1.1]].map(([a, b]) => new THREE.Vector2(a, b));
   const g = new THREE.LatheGeometry(pts, 6);
   g.translate(x, y, z);
-  p.add(g, (c, n) => (n.y > 0.75 ? 'white' : n.y > 0.3 ? 'cyan' : 'sky'));
-  p.add(new THREE.CircleGeometry(r, 6).rotateX(Math.PI / 2).translate(x, y, z), 'sky');
+  p.add(g, (_c, n) => (n.y > 0.75 ? 'orchid' : 'plum'));
+  p.add(new THREE.CircleGeometry(r, 6).rotateX(Math.PI / 2).translate(x, y, z), 'cream');
+  for (const [side, high, size, col] of CAP_SPOTS) {
+    const yaw = ((side + 0.5) * Math.PI) / 3;
+    const out = (high ? 0.565 : 0.89) * 0.866 * r + 0.002; // the middle of that flat side, a hair in front of it
+    const d = new THREE.PlaneGeometry(size * 1.7 * r, size * 1.7 * r).rotateZ(Math.PI / 4).rotateX(high ? -0.69 : -0.33).rotateY(yaw);
+    p.add(d.translate(x + Math.sin(yaw) * out, y + (high ? 0.775 : 0.275) * r + 0.002, z + Math.cos(yaw) * out), col);
+  }
 }
 
 /** Pseudo-random speckle by a triangle's centre (stable). */
@@ -628,11 +636,11 @@ const ART: Record<CropModelId, CropArt> = {
     },
   },
   glowcap: {
-    sprout: (p) => sproutPins(p, tone('sky', 'slate', 'slate')),
+    sprout: (p) => sproutPins(p, tone('orchid', 'plum', 'plum', 0.8)),
     small: (p) => {
       for (const [x, z, h] of [[-0.04, 0.02, 0.16], [0.06, -0.04, 0.12], [0.02, 0.08, 0.09]] as const) {
-        p.add(new THREE.CylinderGeometry(0.016, 0.022, h, 5, 1, true).translate(x, h / 2, z), 'silver');
-        p.add(blob(0.04, 0.035, 0.04, 6, 3, { x, y: h, z }), tone('sky', 'slate', 'dusk'));
+        p.add(new THREE.CylinderGeometry(0.016, 0.022, h, 5, 1, true).translate(x, h / 2, z), 'cream');
+        p.add(blob(0.04, 0.035, 0.04, 6, 3, { x, y: h, z }), tone('orchid', 'plum', 'plum', 0.8));
       }
     },
     full: (p, glow) => glowcaps(p, glow),
@@ -741,13 +749,13 @@ const ART: Record<CropModelId, CropArt> = {
 
 function glowcaps(p: SoftPart, caps: SoftPart): void {
   for (const [x, z, h, r] of [[-0.04, 0.02, 0.32, 0.09], [0.1, -0.05, 0.24, 0.075], [0.02, 0.12, 0.17, 0.06]] as const) {
-    p.add(new THREE.CylinderGeometry(0.022, 0.03, h, 5, 1, true).translate(x, h / 2, z), (_c, n) => (n.x - n.z > 0.2 ? 'white' : 'silver'));
+    p.add(new THREE.CylinderGeometry(0.022, 0.03, h, 5, 1, true).translate(x, h / 2, z), (_c, n) => (n.x - n.z > 0.2 ? 'white' : 'cream'));
     bellCap(caps, x, h - 0.01, z, r);
   }
 }
 
 /** The ripe crops with a glowing second mesh, and its glow tint + strength. */
-export const GLOWING: Readonly<Record<string, readonly [PaletteName, number]>> = { 'glowcap:full': ['cyan', 0.45], 'emberroot:full': ['orange', 1.1] };
+export const GLOWING: Readonly<Record<string, readonly [PaletteName, number]>> = { 'glowcap:full': ['plum', 0.8], 'emberroot:full': ['orange', 1.1] };
 
 /** The crop a seed grows, when it is one of the 19 modelled crops (splice seeds that grow a crop look like it too). */
 export function cropOfSeedModel(seed: string): CropModelId | null {

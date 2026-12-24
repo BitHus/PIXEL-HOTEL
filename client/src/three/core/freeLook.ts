@@ -1,5 +1,6 @@
 // FREE LOOK INDOORS (owner 4 Dec: "in the tavern you cannot move the camera freely"). Pure, no DOM, no clock of its own (time is passed in):
-// - the PAN CLAMP: the view centre stays within PAN_MARGIN world units of the room (you can never lose the room);
+// - the PAN CLAMP: the view centre stays within PAN_MARGIN world units of the room (you can never lose the room; a view that already
+//   stands farther out, e.g. after a view settle, is not pulled in with a jump, it just goes no farther);
 // - the TWO-FINGER PAN: the midpoint of two fingers moves the view, after a small dead zone so a pure pinch or twist never wobbles it
 //   (pinch zoom and twist keep working in the same gesture);
 // - the RE-CENTRE RULE: a free look ends (the camera eases back onto the avatar over RECENTRE_SMOOTH_S) when the player acts (tap to walk,
@@ -7,8 +8,8 @@
 //   finger or button still drags, not in build / paint mode).
 // One finger never starts anything new here; the guide peek is not a free look (it clears it, so the idle re-centre never undoes a peek).
 
-/** How far past the room (world units) the view centre can be moved. */
-export const PAN_MARGIN = 2;
+/** How far past the room (world units) the view centre can be moved: not at all (24 Dec: at 2 the tavern could leave a phone screen nearly whole). */
+export const PAN_MARGIN = 0;
 /** No pan input for this long (ms) and the camera eases back to the avatar. */
 export const FREE_LOOK_IDLE_MS = 4000;
 /** The avatar moved this far (world units) since the free look began: the camera eases back. */
@@ -24,9 +25,9 @@ export interface Ground {
 }
 
 /** The view centre clamped to the room (w x d world units) plus `margin` on every side. */
-export function clampPan(p: Ground, w: number, d: number, margin: number = PAN_MARGIN): Ground {
-  const c = (v: number, max: number): number => Math.min(max + margin, Math.max(-margin, v));
-  return { x: c(p.x, w), z: c(p.z, d) };
+export function clampPan(p: Ground, w: number, d: number, margin: number = PAN_MARGIN, from: Ground = { x: 0, z: 0 }): Ground {
+  const c = (v: number, max: number, was: number): number => Math.min(Math.max(max + margin, was), Math.max(Math.min(-margin, was), v));
+  return { x: c(p.x, w, from.x), z: c(p.z, d, from.z) };
 }
 
 export interface MidPanState {

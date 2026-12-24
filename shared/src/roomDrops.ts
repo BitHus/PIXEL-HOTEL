@@ -10,7 +10,7 @@
 // bag in a 'drop' entry (the same state change that creates it) and comes back in a 'pickup' entry marked notFound (no Book count).
 // Pure: time is passed in, no rng (the landing spot is a hash of the id).
 
-import { BUILD_CELL, BREAK_MAGNET_PX, DROP_LIFE_MS, DROP_OWNER_DELAY_MS, ROOM_DROP_CAP, ROOM_DROPS_ENABLED } from './config.ts';
+import { BUILD_CELL, BREAK_MAGNET_PX, DROP_LIFE_MS, DROP_OWN_REACH_PX, DROP_OWNER_DELAY_MS, DROP_THROW_PX, ROOM_DROP_CAP, ROOM_DROPS_ENABLED } from './config.ts';
 import { scatterArc, stepDrops, type Drop, type DropItem } from './drops.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
@@ -173,25 +173,48 @@ export function popBreakDrops(state: GameState, roomId: number, c: number, r: nu
   return s;
 }
 
-export type DropItemResult = { ok: true; state: GameState; drop: RoomDrop } | { ok: false; problem: DropProblem };
+/** The turns (degrees) dropSpot tries off the asked direction, nearest first. */
+const DROP_TURNS = [0, 45, -45, 90, -90, 135, -135, 180] as const;
 
 /**
- * The player drops `qty` of a bag material at their feet in the room they are in (GameAPI dropItem). The items leave the bag ('drop')
- * in the same state change that puts them on the floor; the dropper's own magnet ignores the drop until now + DROP_OWNER_DELAY_MS.
- * Refused: drops off, a room without drops, not a material, a noDrop item, a bad amount, fewer in the bag, or a full room with no pile
- * of the same item to merge into.
+ * Where a dropped item lands: DROP_THROW_PX from the feet toward `dir` (any length; the client passes the side of the screen the player
+ * looks from), else the nearest turn of it that is `free`, else at the feet.
  */
-export function dropItem(state: GameState, item: string, qty: number, feet: Point, now: number, enabled: boolean = ROOM_DROPS_ENABLED): DropItemResult {
-  if (!enabled) return { ok: false, problem: 'off' };
-  const room = state.rooms.find((r) => r.id === state.currentRoomId);
-  if (!room || room.ownerId !== state.player.id || !roomDropsHere(room.kind, enabled)) return { ok: false, problem: 'no_room' };
+export function dropSpot(feet: Point, dir: Point, free: (p: Point) => boolean): Point {
+  const base = Number.isFinite(dir.x) && Number.isFinite(dir.y) && (dir.x !== 0 || dir.y !== 0) ? Math.atan2(dir.y, dir.x) : Math.PI / 2;
+  for (const turn of DROP_TURNS) {
+    const a = base + (turn * Math.PI) / 180;
+    const p = { x: feet.x + Math.cos(a) * DROP_THROW_PX, y: feet.y + Math.sin(a) * DROP_THROW_PX };
+    if (free(p)) return p;
+  }
+  return feet;
+}
+
+/** The bag side of a drop (rooms and the land): the checks and the 'drop' ledger entry. */
+export function payDrop(state: GameState, item: string, qty: number, now: number): { ok: true; state: GameState; item: MaterialId } | { ok: false; problem: DropProblem } {
   if (!isMaterialId(item)) return { ok: false, problem: 'not_material' };
   if (!canDropItem(item)) return { ok: false, problem: 'no_drop' };
   if (!Number.isInteger(qty) || qty < 1) return { ok: false, problem: 'bad_qty' };
   if ((state.player.materials[item] ?? 0) < qty) return { ok: false, problem: 'not_enough' };
   const paid = applyChange(state, { reason: 'drop', materials: { [item]: -qty }, note: `drop ${item}` }, now);
-  if (!paid) return { ok: false, problem: 'not_enough' };
-  const res = addRoomDrops(paid, room.id, feet, [{ item, qty }], { by: 'player', from: 'drop', now, ownerPickupAt: now + DROP_OWNER_DELAY_MS });
+  return paid ? { ok: true, state: paid, item } : { ok: false, problem: 'not_enough' };
+}
+
+export type DropItemResult = { ok: true; state: GameState; drop: RoomDrop } | { ok: false; problem: DropProblem };
+
+/**
+ * The player drops `qty` of a bag material at `at` (dropSpot) in the room they are in (GameAPI dropItem). The items leave the bag ('drop')
+ * in the same state change that puts them on the floor; the dropper's own magnet ignores the drop until now + DROP_OWNER_DELAY_MS.
+ * Refused: drops off, a room without drops, not a material, a noDrop item, a bad amount, fewer in the bag, or a full room with no pile
+ * of the same item to merge into.
+ */
+export function dropItem(state: GameState, item: string, qty: number, at: Point, now: number, enabled: boolean = ROOM_DROPS_ENABLED): DropItemResult {
+  if (!enabled) return { ok: false, problem: 'off' };
+  const room = state.rooms.find((r) => r.id === state.currentRoomId);
+  if (!room || room.ownerId !== state.player.id || !roomDropsHere(room.kind, enabled)) return { ok: false, problem: 'no_room' };
+  const paid = payDrop(state, item, qty, now);
+  if (!paid.ok) return paid;
+  const res = addRoomDrops(paid.state, room.id, at, [{ item, qty }], { by: 'player', from: 'drop', now, ownerPickupAt: now + DROP_OWNER_DELAY_MS });
   if (res.overflow.length > 0) return { ok: false, problem: 'room_full' };
   const placed = res.added[0] ?? roomDropsOf(res.state.rooms.find((r) => r.id === room.id)!).find((d) => d.item === item && d.by === 'player');
   return { ok: true, state: res.state, drop: placed! };
@@ -212,6 +235,9 @@ export const breakPull = (d: Drop): number => ((d as RoomDrop).by === 'break' ? 
 
 /** True while the dropper (solo: the player stepping) must not take this drop yet. */
 export const ownerWaits = (d: RoomDrop, now: number): boolean => d.by === 'player' && d.ownerPickupAt !== undefined && now < d.ownerPickupAt;
+
+/** A player's own drop never flies over from afar (it would come back by itself): only from DROP_OWN_REACH_PX, when they step to it. */
+export const ownStays = (d: Drop, me: Point): boolean => (d as RoomDrop).by === 'player' && Math.hypot(d.x - me.x, d.y - me.y) > DROP_OWN_REACH_PX;
 
 /**
  * Ends the life of every drop in every room at now: each goes back to the bag in its own 'pickup' entry (note 'expired'), whatever the bag
@@ -300,7 +326,7 @@ export function stepRoomDrops(state: GameState, roomId: number, avatar: Point, d
       s = next;
       return true;
     };
-    const a = stepDrops(ready, avatar, dtMs, take, breakPull, (d) => opts.pickup === 'rare' && d.rank === 'common', () => true);
+    const a = stepDrops(ready, avatar, dtMs, take, breakPull, (d) => ownStays(d, avatar) || (opts.pickup === 'rare' && d.rank === 'common'), () => true);
     // The dropper's own drops still land and age, but no magnet reaches them yet.
     const b = stepDrops(waiting, { x: Infinity, y: Infinity }, dtMs, () => false);
     picked.push(...(a.picked as RoomDrop[]));

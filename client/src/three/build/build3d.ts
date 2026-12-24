@@ -78,6 +78,8 @@ export interface Build3dHooks {
   /** The finger drags the view itself (a drag that began on a piece it does not move); lookEnd = it let go (the view glides on). */
   look(dx: number, dy: number): void;
   lookEnd(): void;
+  /** Build mode ended: the view eases back to the player. */
+  ended(): void;
   /** The press now is a mouse. */
   mouse(): boolean;
   /** The screen rectangle the HUD leaves for the room (CSS px). */
@@ -259,11 +261,13 @@ export function setupBuild3d(h: Build3dHooks) {
     onChange: (on) => {
       // TESTER 20 DEC B #4: a public room (the Grand Hotel lobby, a landing: negative ids) has no build mode, not even by the B key.
       if (on && publicHere) return void build.set(false);
+      h.ui.classList.toggle('building', on); // the guests' chips and bubbles wait (build3d.css)
       if (!on) {
         autoBuild = false;
         placer.cancel();
         menu.close();
         focus = null;
+        h.ended();
       }
       pieces.setBuild(on);
       snapBtn.hidden = !on;
@@ -494,6 +498,10 @@ export function setupBuild3d(h: Build3dHooks) {
     /** The piece the finger moves now: where its drag began and where the finger is; null = none (also while the finger drags the view). */
     get dragging(): { from: Screen; at: Screen } | null {
       return drag?.moved ? drag : null;
+    },
+    /** The piece in the hand hangs on a wall. */
+    get wallPiece(): boolean {
+      return placer.typeId !== null && getFurnitureType(placer.typeId).wall === true;
     },
     /** Where the ghost's grip is on screen, null = no ghost. */
     ghostAt(): { x: number; y: number } | null {

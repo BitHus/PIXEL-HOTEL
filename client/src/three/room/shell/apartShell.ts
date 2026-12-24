@@ -14,7 +14,7 @@ import type { ApartRooms, PaletteName, Rect } from '@pixel-hotel/shared';
 import { cyl, hex, mat } from '../../kit.ts';
 import type { StyleLook } from '../styleLooks.ts';
 import { slab, type PoolDisc } from './shellKit.ts';
-import { STONE_LIT } from './tones.ts';
+import { SANDSTONE_LIT } from './tones.ts';
 
 const U = 32;
 
@@ -53,8 +53,8 @@ const inside = (q: UnitRect, c: number, r: number): boolean => c >= q.x0 && c < 
 /** Item 1: the brewhouse's warm stone flags, the kitchen's warm clay tile, the staff strip's worn red runner.
  *  BIG-TAV-0 slice B (20 Dec, ART-TAVERN-STYLE 2 + 7): warm stone (tan and oak flags, walnut joint); cool slate is the cellar's only. */
 export const BREW_FLOOR: StyleLook = { pattern: 'pavers', colors: ['tan', 'oak', 'walnut'] };
-/** 24 Dec: grey flagstones, the cooking strip told apart from the honey boards of the hall. */
-export const KITCHEN_FLOOR: StyleLook = { pattern: 'flagstones', colors: ['steel', 'tan', 'slate'] };
+/** 24 Dec: big warm sandstone flags, told apart from the oak boards of the hall by their shape, never by a cold colour. */
+export const KITCHEN_FLOOR: StyleLook = { pattern: 'hearthstone', colors: ['tan', 'oak', 'walnut'] };
 export const RUNNER_FLOOR: StyleLook = { pattern: 'carpet', colors: ['crimson', 'rust', 'oak'] };
 
 /**
@@ -118,16 +118,13 @@ export function buildApartShell(u: ApartUnits, vat: number | null, p: ApartShell
   for (const q of u.nook ? [u.kitchen] : [u.brew, u.kitchen]) {
     const x = (q.x0 + q.x1) / 2;
     const w = q.x1 - q.x0;
-    slab(p.stat, w, 0.012, 0.18, STONE_LIT, x, 0, u.staff.z0).castShadow = false;
+    slab(p.stat, w, 0.012, 0.18, SANDSTONE_LIT, x, 0, u.staff.z0).castShadow = false;
     slab(p.stat, w, 0.005, 0.045, 'gold', x, 0.012, u.staff.z0).castShadow = false;
   }
   if (vat !== null) brewVat(p.east, u, vat);
   const color = (a: PaletteName, b: PaletteName, k: number): THREE.Color => new THREE.Color(hex(a)).lerp(new THREE.Color(hex(b)), k);
-  // Item 2: the pass = the brightest pool in the back (both sides of it); the brewhouse cool green-gold at the vat, a pale lantern pool by the
+  // Item 2: no pool at the pass (24 Dec: no lamp hangs there, it read as a yellow stain); the brewhouse cool green-gold at the vat, a pale lantern pool by the
   // cellar door; the kitchen keeps its hearth's hot orange pool (world.ts), plus a softer one over the prep side.
-  const pc = (u.pass.x0 + u.pass.x1) / 2;
-  pools.push({ x: pc, z: u.thresholdRow + 1.2, r: 1.5, s: 0.34, color: color('gold', 'butter', 0.3) });
-  pools.push({ x: pc, z: u.thresholdRow - 0.4, r: 1.2, s: 0.22, color: color('gold', 'orange', 0.3) });
   const vz = vat !== null ? vat + 1 : (u.brew.z0 + u.brew.z1) / 2;
   if (u.nook) {
     // TAVERN 22 DEC: a warm pool on the casks, a bright one on the cellar doorstep (its two lanterns), so the door is found at a glance.

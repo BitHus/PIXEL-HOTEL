@@ -125,3 +125,7 @@
     max-width: calc(100vw - 16px - 64px);
   }
 }
+
+/* CALM SCREEN (24 Dec): in build mode a tap never serves, so the guests' order chips and the bubbles over the room wait. */
+#ui.building .orders-strip, #ui.building .world-marks { visibility: hidden; }
+#ui.building .orders-strip *, #ui.building .world-marks * { visibility: hidden; pointer-events: none; }

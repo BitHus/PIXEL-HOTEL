@@ -56,6 +56,11 @@ import { mergeGains,
   type DropItemReply,
   type RoomDropsView,
   dropItem,
+  dropRealmItem,
+  dropSpot,
+  cellAt,
+  isCellFree,
+  type Point,
   roomDropsHere,
   roomDropsOf,
   stepRoomDrops,
@@ -64,6 +69,7 @@ import { mergeGains,
   ownedClothing,
 } from '@pixel-hotel/shared';
 import type { LocalGameAPI } from './localGameAPI.ts';
+import { realmApi } from './realmApi.ts';
 
 export const blocksFarmApi = {
   async placeBlock(h: LocalGameAPI, c: number, r: number, blockId: string, facing?: number): Promise<BlockResult> {
@@ -253,10 +259,21 @@ export const blocksFarmApi = {
     return { roomId: room.id, drops: [...roomDropsOf(h.roomById(room.id) ?? room)], picked: r.picked, gains, bagFull: r.full.length > 0, banked: r.banked };
   },
 
-  /** ROOM DROPS: the player drops qty of a bag material at the avatar's feet. */
-  async dropItem(h: LocalGameAPI, id: MaterialId, qty: number): Promise<DropItemReply> {
+  /** ROOM DROPS: the player drops qty of a bag material beside the avatar: on the land while they stand there, else on the room's floor. */
+  async dropItem(h: LocalGameAPI, id: MaterialId, qty: number, dir: Point = { x: 0, y: 1 }): Promise<DropItemReply> {
+    if (h.inRealm) {
+      if (!realmApi.ground(h)) return { ok: false, problem: 'off' };
+      const r = dropRealmItem(h.land, realmApi.grid(h), id, qty, realmApi.body(h), dir, h.now());
+      if (!r.ok) return r;
+      realmApi.commitRealm(h, r.state);
+      return { ok: true, drop: r.drop };
+    }
     const me = h.avatarNow();
-    const r = dropItem(h.state, id, qty, { x: me.x, y: me.y }, h.now(), h.groundDrops(h.room().kind));
+    const at = dropSpot(me, dir, (p) => {
+      const c = cellAt(h.grid, p);
+      return isCellFree(h.grid, c.c, c.r);
+    });
+    const r = dropItem(h.state, id, qty, at, h.now(), h.groundDrops(h.room().kind));
     if (!r.ok) return r;
     h.commit(r.state);
     return { ok: true, drop: r.drop };
