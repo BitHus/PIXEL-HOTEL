@@ -1,3 +1,4 @@
+24 Dec 2026 (not live yet): packs, catalogue tiles and floor and wall samples in the shops are crisp pixel pictures like the bag.
 24 Dec 2026 (not live yet): pickaxes, axes, shovels and rods look like the design sheet: bigger in the hand, leather grip, iron cap, wood grain.
 24 Dec 2026 (not live yet): kroket, sugar loaf, bread and dough look like the real thing; the brew corner has a tall vat beside a bright copper kettle.
 24 Dec 2026 (not live yet): cellar casks no longer float, building follows every tap, market signs are plain painted boards.
