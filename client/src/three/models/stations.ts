@@ -433,11 +433,6 @@ export function tapLever(g: THREE.Group, order: 0 | 1): void {
   part(g, 'lever', [TAP.lever.x[order], TAP.lever.y, TAP.lever.z], (q) => {
     q.turn([[0.03, 0], [0.034, 0.09]], 8, 'brass');
     q.turn([[0, 0], [0.038, 0], [0.062, 0.19], [0.056, 0.24], [0.034, 0.266], [0, 0.275]], 9, order === 0 ? 'oxblood' : 'forest', 0, 0.085, 0);
-    // The mark of its cask in the wall behind the bar (room/shell/backBar.ts): a round one on the red tap, a diamond on the green; on both sides.
-    for (const s of [-1, 1]) {
-      if (order === 0) q.turn([[0.036, 0], [0.036, 0.016], [0, 0.016]], 8, 'cream', 0, 0.255, s * 0.05, { rot: [(s * Math.PI) / 2, 0, 0], trim: true });
-      else q.at([0, 0.255, s * 0.058], [0, 0, Math.PI / 4], 1, () => q.board(0.056, 0.056, 0.018, 'cream', 0, -0.028, 0, { edge: 0, trim: true }));
-    }
   }, { rot: [TAP.lever.rest, 0, 0], order });
 }
 
