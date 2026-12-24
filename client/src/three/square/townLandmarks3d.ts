@@ -7,7 +7,8 @@
 import * as THREE from 'three';
 import type { FacadeLook } from '@pixel-hotel/shared';
 import { cone, disc, plate, poly, shell, tube, type Tone } from './townPieces3d.ts';
-import { plasterOf, type HouseDims } from './townRoofs3d.ts';
+import { plasterOf, roofAt, tileTone, type HouseDims } from './townRoofs3d.ts';
+import { painted } from '../nature/paint3d.ts';
 
 /** The highest point a crown may reach (the town test keeps every house under 7). */
 const CROWN_TOP = 6.94;
@@ -79,22 +80,23 @@ function guild(p: THREE.Object3D, h: HouseDims, look: FacadeLook, snow: boolean)
   const gw = 1.9;
   const y0 = h.wallH - 0.04;
   const eaveY = y0 + 0.56;
-  const peak = eaveY + 0.78;
+  // Never over the main ridge: it runs back into the big roof and ends in the valley (a flat red sheet stuck out behind the house).
+  const peak = Math.min(eaveY + 0.78, h.ridgeY - 0.12);
   const plaster = plasterOf(look);
   poly(p, plaster, [[-gw / 2, y0, zf], [gw / 2, y0, zf], [gw / 2, eaveY, zf], [-gw / 2, eaveY, zf]], [0, 0, 1]);
   poly(p, plaster, [[-gw / 2, eaveY, zf], [gw / 2, eaveY, zf], [0, peak, zf]], [0, 0, 1]);
-  const roofTone: Tone = snow ? 'white' : look.tiles[0];
-  const zb = zf - 2.0;
+  const roofTone: Tone = snow ? 'white' : tileTone(look.tiles[0]);
+  const zAt = (y: number): number => h.jut / 2 + roofAt(h, y) - 0.05;
   for (const s of [-1, 1] as const) {
-    poly(p, roofTone, [[0, peak + 0.06, zf + 0.14], [0, peak + 0.06, zb], [s * (gw / 2 + 0.16), eaveY - 0.06, zb], [s * (gw / 2 + 0.16), eaveY - 0.06, zf + 0.14]], [s, 1, 0]);
-    poly(p, snow ? 'white' : look.ridge, [[0, peak + 0.1, zf + 0.15], [s * (gw / 2 + 0.18), eaveY - 0.04, zf + 0.15], [s * (gw / 2 + 0.18), eaveY - 0.16, zf + 0.15], [0, peak - 0.04, zf + 0.15]], [0, 0, 1]);
+    painted(poly(p, roofTone, [[0, peak + 0.06, zf + 0.14], [0, peak + 0.06, zAt(peak + 0.06)], [s * (gw / 2 + 0.16), eaveY - 0.06, zAt(eaveY - 0.06)], [s * (gw / 2 + 0.16), eaveY - 0.06, zf + 0.14]], [s, 1, 0]), snow ? 'none' : 'tiles');
+    poly(p, snow ? 'white' : 'walnut', [[0, peak + 0.1, zf + 0.15], [s * (gw / 2 + 0.18), eaveY - 0.04, zf + 0.15], [s * (gw / 2 + 0.18), eaveY - 0.16, zf + 0.15], [0, peak - 0.04, zf + 0.15]], [0, 0, 1]);
   }
-  cone(p, 0.07, 0.3, 'gold', 0, peak + 0.06, zf + 0.06);
+  cone(p, 0.08, 0.42, 'gold', 0, peak + 0.06, zf + 0.06);
   plate(p, 0.5, 0.4, look.timber, 0, y0 + 0.06, zf + 0.006);
   plate(p, 0.4, 0.32, 'navy', 0, y0 + 0.1, zf + 0.012);
   disc(p, 0.24, 'gold', 0, eaveY + 0.3, zf + 0.006, 6);
   disc(p, 0.18, 'crimson', 0, eaveY + 0.3, zf + 0.01, 6);
-  for (const s of [-1, 1]) banner(p, s * (h.W / 2 - 0.3), h.wallH - 0.14, zf - 0.01, 0.28, 1.6, 'crimson', look.timber);
+  for (const s of [-1, 1]) banner(p, s * (h.W / 2 - 0.3), h.wallH - 0.18, zf + 0.04, 0.28, 1.6, 'crimson', look.timber);
 }
 
 /** The crown of a landmark house (nothing for an ordinary house). */

@@ -42,17 +42,17 @@ export function boulder(p: P, x: number, y: number, z: number, r: number, seed: 
   return b;
 }
 /** A gable roof: two slopes and closed ends, ridge along x. y = the eaves. */
-function roof(p: P, w: number, h: number, d: number, c: Tone, y: number, gable: Tone): void {
+function roof(p: P, w: number, h: number, d: number, c: Tone, y: number, gable: Tone, snow = false): void {
   const s = Math.hypot(h, d / 2) + 0.16;
   const a = Math.atan2(h, d / 2);
   for (const k of [-1, 1]) {
     const m = slab(p, w, 0.12, s, c, 0, 0, 0);
     m.position.set(0, y + h / 2 + 0.03, k * (d / 4 + 0.03));
     m.rotation.x = k * a;
-    for (let i = 0; i < 3; i++) {
+    if (!snow) for (let i = 0; i < 3; i++) { // the battens lie under the winter snow (P24-5)
       const row = slab(p, w + 0.04, 0.05, 0.07, tone('walnut', 'outline', 0.3), 0, 0, 0);
       const t = (i + 0.5) / 3;
-      row.position.set(0, y + h * (1 - t) + 0.1, k * (d / 2) * t);
+      row.position.set(0, y + h * (1 - t) + 0.125, k * (d / 2) * t);
       row.rotation.x = k * a;
     }
   }
@@ -180,7 +180,7 @@ export function gate(p: P): void {
   lanternPost(p, x0 + 2.5, 0, 2.6);
 }
 
-export function harbour(p: P): void {
+export function harbour(p: P, snow = false): void {
   const q = SOUTH_BEACH.quay;
   // A paved quay with a stone lip on the water side.
   for (let i = 0; i < q.w; i++) for (let j = 0; j < q.h; j++) {
@@ -197,7 +197,7 @@ export function harbour(p: P): void {
   for (const k of [-1, 1]) painted(slab(b, 0.18, 1.9, 3.6, 'walnut', k * 2.3, 0, 0), 'planks');
   for (const k of [-1, 1]) painted(slab(b, 1.35, 1.9, 0.16, 'oak', k * 1.65, 0, 1.75), 'planks');
   slab(b, 2.1, 0.3, 0.2, 'walnut', 0, 1.6, 1.75);
-  roof(b, 5.1, 1.35, 4.2, tone('navy', 'slate', 0.45), 1.85, 'walnut');
+  roof(b, 5.1, 1.35, 4.2, tone('navy', 'slate', 0.45), 1.85, 'walnut', snow);
   rowboat(b, 0, 0.2, 0.6, Math.PI / 2, 'tan');
   slab(b, 0.9, 0.5, 0.05, 'cream', 0, 2.25, 2.02).rotation.z = 0;
   slab(b, 0.5, 0.1, 0.07, 'navy', 0, 2.38, 2.05);
@@ -246,7 +246,7 @@ export function pier(p: P): void {
   rowboat(p, 9.1, -0.35, 33.8, 1.7, 'crimson');
 }
 
-export function market(p: P): void {
+export function market(p: P, snow = false): void {
   // Nella's stall: a broad counter under a striped awning, shells and nets on show.
   const n = at(p, 27, 0, 7.5);
   painted(slab(n, 3.7, 0.86, 0.6, 'oak', 0, 0, 1.1), 'planks');
@@ -279,7 +279,7 @@ export function market(p: P): void {
   painted(slab(h, 2.6, 1.7, 2.5, 'walnut', 0, 0, 0), 'planks');
   slab(h, 0.8, 1.3, 0.06, 'outline', 0, 0, 1.26);
   painted(slab(h, 0.7, 1.24, 0.08, 'oak', 0, 0, 1.28), 'planks');
-  roof(h, 3, 1.05, 3, tone('clay', 'rust', 0.6), 1.65, 'walnut');
+  roof(h, 3, 1.05, 3, tone('clay', 'rust', 0.6), 1.65, 'walnut', snow);
   painted(slab(h, 0.5, 1.3, 0.5, 'steel', 0.8, 1.9, -0.4), 'stone');
   // Tables with stools round them, and flags from stall to stall.
   for (const [x, z] of [[23.4, 13.8], [30.3, 14.6]] as const) {
@@ -429,11 +429,11 @@ export function cave(p: P, roofGroup: P): void {
 }
 
 /** The keeper's hut and his garden wall. */
-export function keeperHut(p: P): void {
+export function keeperHut(p: P, snow = false): void {
   const h = at(p, 77.5, 0, 11.5);
   painted(slab(h, 2.8, 1.85, 2.7, PLASTER(), 0, 0, 0), 'plaster');
   painted(slab(h, 2.9, 0.35, 2.8, 'steel', 0, 0, 0), 'stone');
-  roof(h, 3.2, 1.2, 3.2, tone('crimson', 'rust', 0.35), 1.8, PLASTER());
+  roof(h, 3.2, 1.2, 3.2, tone('crimson', 'rust', 0.35), 1.8, PLASTER(), snow);
   painted(slab(h, 0.75, 1.35, 0.1, 'navy', 0.4, 0, 1.36), 'planks');
   slab(h, 0.5, 0.5, 0.06, LAMP(), -0.75, 0.85, 1.36);
   slab(h, 0.62, 0.08, 0.14, 'oak', -0.75, 0.78, 1.38);

@@ -47,7 +47,7 @@ import { createTownSmoke } from './townSmoke3d.ts';
 import { createTownWater } from './townWater3d.ts';
 import { townDarkNow } from './townNight3d.ts';
 import { buildFountain, plazaBench } from './fountain3d.ts';
-import { buildCastleFront, castleWallGaps, WING } from './castleFront3d.ts';
+import { buildCastleFront, castleWallGaps, roundTower, WING } from './castleFront3d.ts';
 import { arrowBoard, lanternPost, tileRoof, timberPost, WOOD, WOOD_LIGHT } from './streetPieces3d.ts';
 import { cone, tube } from './townPieces3d.ts';
 import { bakeTodayBoard, TODAY_BOARD_LAMP } from './squareBoard3d.ts';
@@ -55,18 +55,6 @@ import { seasonLeaf, seasonOfPage, seasonTint, setTownSeason } from './townSeaso
 
 /** The wall's height and the merlons on top (world units). */
 const WALL_H = 3.0;
-
-/** A round tower with a cone roof and a little flag. */
-function tower(p: THREE.Object3D, x: number, z: number, r: number, h: number, roof: PaletteName, snow = false): void {
-  cyl(p, r, r * 1.06, h, 'steel', x, 0, z, 12);
-  for (let k = 0; k < 2; k++) cyl(p, r + 0.02, r + 0.02, 0.06, 'slate', x, 0.7 + k * (h / 2.4), z, 12);
-  cyl(p, r + 0.14, r + 0.1, 0.3, 'slate', x, h, z, 12);
-  cyl(p, 0, r + 0.22, r * 2.1, snow ? 'white' : roof, x, h + 0.3, z, 10);
-  box(p, 0.05, 0.7, 0.05, 'walnut', x, h + 0.3 + r * 2.1, z, 0);
-  box(p, 0.42, 0.24, 0.03, 'gold', x + 0.23, h + 0.65 + r * 2.1, z, 0);
-  // Arrow slits facing the square.
-  box(p, 0.1, 0.42, 0.06, 'outline', x, h * 0.55, z + r - 0.01, 0);
-}
 
 /** A side-exit post with an arrow board (TOWN MAP: the west and east roads, for later). */
 export function exitPost(p: THREE.Object3D, x: number, z: number, dir: 1 | -1): void {
@@ -320,8 +308,8 @@ export function buildSquareWorld(room: Room): World {
   });
   buildCastleFront(t, front);
   // Towers at the two ends of the castle wall.
-  tower(t, -1.6, -0.6, 1.3, 4.6, 'plum', snowy);
-  tower(t, w + 1.6, -0.6, 1.3, 4.6, 'plum', snowy);
+  roundTower(t, -1.6, -0.6, 1.3, 4.6, 2.9, 'crimson', snowy);
+  roundTower(t, w + 1.6, -0.6, 1.3, 4.6, 2.9, 'crimson', snowy);
   // The arrow-board posts at the side roads (roads for later).
   for (const e of TOWN.exits.filter((x) => x.dir === 'left' || x.dir === 'right')) {
     const gap0 = e.row - 1.4;
@@ -510,7 +498,7 @@ export function buildSquareWorld(room: Room): World {
 
   // The hotel's sign over the door: one small texture, one plane.
   const sign = hotelSign();
-  sign.position.set(front.doorX, 2.95, WING.front + 0.03);
+  sign.position.set(front.doorX, 3.05, WING.front + WING.bay + 0.13);
   group.add(sign);
 
   calmTown(group, snowy);

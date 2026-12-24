@@ -59,18 +59,34 @@ function plants(root: THREE.Group, snow: boolean): void {
 }
 
 /** Winter lies on every top face above the knee. */
-function snowTops(g: THREE.BufferGeometry): void {
+export function snowTops(g: THREE.BufferGeometry): void {
   const p = g.getAttribute('position');
   const n = g.getAttribute('normal');
   const c = g.getAttribute('color');
   const w = new THREE.Color(hex('white')).lerp(new THREE.Color(hex('silver')), 0.12);
+  const same = (a: number, b: number): boolean => Math.abs(p.getX(a) - p.getX(b)) + Math.abs(p.getY(a) - p.getY(b)) + Math.abs(p.getZ(a) - p.getZ(b)) < 1e-4;
+  /** The last triangle that lay open to the snow, and whether it stayed bare. */
+  let before = -3;
+  let bare = false;
   for (let i = 0; i < p.count; i += 3) {
     if ((n.getY(i) + n.getY(i + 1) + n.getY(i + 2)) / 3 < 0.62 || p.getY(i) < 0.3) continue;
     const [x, z] = [p.getX(i), p.getZ(i)];
     // Hobb keeps his stairs and terrace swept; the wall round them wears an unbroken white cap.
     const r = Math.hypot(x - SOUTH_BEACH.tower.x, z - SOUTH_BEACH.tower.y);
     if (r < 5.6 && p.getY(i) < SOUTH_BEACH_TOWER_H + 0.1) continue;
-    if (r >= 5.6 && rnd(Math.floor(x * 2), Math.floor(z * 2)) < 0.16) continue;
+    if (r >= 5.6) {
+      // P24-5: a flat face is two triangles; each threw its own dice, so half a roof stayed bare and its battens showed as loose stripes.
+      // The second half now follows the first, and a big face (a roof, a deck) is never bare.
+      let shared = 0;
+      if (before === i - 3) for (let a = i; a < i + 3; a++) for (let k = before; k < i; k++) if (same(a, k)) shared++;
+      const flat = shared >= 2 && Math.abs(n.getY(i) - n.getY(before)) < 1e-3;
+      if (!flat) {
+        const wide = Math.max(Math.abs(p.getX(i + 1) - x), Math.abs(p.getX(i + 2) - x), Math.abs(p.getZ(i + 1) - z), Math.abs(p.getZ(i + 2) - z));
+        bare = wide < 1 && rnd(Math.floor(x * 2), Math.floor(z * 2)) < 0.16;
+      }
+      before = i;
+      if (bare) continue;
+    }
     for (let k = i; k < i + 3; k++) c.setXYZ(k, w.r, w.g, w.b);
   }
 }
@@ -104,16 +120,16 @@ export function buildSouthBeachWorld(_room: Room, snow = woodsDress().snow): Wor
   const root = new THREE.Group();
   const roof = new THREE.Group();
   gate(root);
-  harbour(root);
+  harbour(root, snow);
   pier(root);
-  market(root);
+  market(root, snow);
   cove(root, snow);
   duneBits(root);
   bellFrame(root, groundY(b.secrets.bell.x, b.secrets.bell.y));
   tidePools(root);
   wreck(root);
   cave(root, roof);
-  keeperHut(root);
+  keeperHut(root, snow);
   lighthouse(root);
   plants(root, snow);
   const chunks = new Map<string, THREE.BufferGeometry[]>();

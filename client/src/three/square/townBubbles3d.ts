@@ -26,9 +26,9 @@ export function wrapBubble(text: string, max = BUBBLE_LINE_CHARS): string[] {
 
 /** Above a figure's feet (world units): over the head and its hair. */
 const BUBBLE_Y = 2.35;
-/** Canvas px (2x for crisp text) per world unit. */
-const PX_PER_UNIT = 90;
-const S = 2;
+/** Canvas px (3x for crisp text) per world unit. */
+const PX_PER_UNIT = 135;
+const S = 3;
 const LINE_H = 12 * S;
 const CHAR_W = 6 * S;
 const PAD = 5 * S;
@@ -42,6 +42,13 @@ const TEXT_FADE_PX = 1.5;
 /** The bubble text's height on screen (CSS px) for an orthographic view `viewUnits` world units tall on a `screenH` px screen at `zoom`. */
 export function bubbleTextPx(zoom: number, viewUnits: number, screenH: number): number {
   return viewUnits > 0 ? (BUBBLE_TEXT_UNITS * screenH * zoom) / viewUnits : 0;
+}
+
+/** P24-3 (24 Dec): a shown bubble's words are at least this tall on screen (CSS px); at 360 px wide they drew about 7 px, too small to read. */
+export const BUBBLE_READ_PX = 13;
+/** How much a bubble grows so its words, `textPx` tall by themselves, reach BUBBLE_READ_PX (never smaller than it is). */
+export function bubbleGrow(textPx: number, read: number = BUBBLE_READ_PX): number {
+  return textPx > 0 ? Math.max(1, read / textPx) : 1;
 }
 
 /** SQ2 (S-21): how much of a bubble shows when its text draws `textPx` tall: 1 from SQUARE_BUBBLE_TEXT_PX_MIN up, 0 a band under it. */
@@ -256,7 +263,7 @@ export function createTownBubbles(parent: THREE.Object3D): TownBubbles {
         const el = renderer.domElement;
         // Zoomed far in a bubble could be wider than the screen: it shrinks to fit (seen from the next frame on).
         const ppu = (el.clientHeight * o.zoom) / (o.top - o.bottom);
-        const fit = b.bw > 0 ? Math.min(1, (el.clientWidth - 12) / (b.bw * ppu)) : 1;
+        const fit = b.bw > 0 ? Math.min(bubbleGrow(px), (el.clientWidth - 12) / (b.bw * ppu)) : 1; // P24-3: never smaller than you can read
         if (b.bw > 0 && Math.abs(sprite.scale.x - b.bw * fit) > 1e-6) sprite.scale.set(b.bw * fit, b.bh * fit, 1);
         topV.copy(sprite.position).project(camera);
         const x = ((topV.x + 1) / 2) * el.clientWidth;
@@ -317,7 +324,8 @@ export function createTownBubbles(parent: THREE.Object3D): TownBubbles {
       const live = pool.filter((b) => b.live);
       if (live.length > 0) {
         const ui = document.getElementById('ui');
-        const home = ui?.classList.contains('home-due') ?? false; // COMING HOME: the frog greets first, then the sellers
+        // COMING HOME: the frog greets first, then the sellers. P24-3: the place's name on arrival goes first too.
+        const home = (ui?.classList.contains('home-due') ?? false) || document.body.classList.contains('place-arriving');
         const hushed = !!ui && (home || ui.classList.contains('toast-lane') || ui.querySelector('.g2.open:not([hidden])') !== null);
         const turns = bubbleTurns(home ? live.map((b) => ({ ...b, direct: false })) : live, now, hushed, innerWidth <= ONE_BUBBLE_MAX_W);
         live.forEach((b, i) => {

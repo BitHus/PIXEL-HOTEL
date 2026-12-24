@@ -7,7 +7,7 @@ import { cryptLootLines, stairHint } from './cryptLoot.ts';
 import { el } from '../../ui/dom.ts';
 import { pixelIcon } from '../../ui/pixelIcons.ts';
 import { createRunBar } from '../../ui/runBar.ts';
-import { dockRunButtons, edgeArrow, emptyRunButtons, lootClear, oneRunMoney } from '../core/runCorner3d.ts';
+import { dockRunButtons, edgeArrow, emptyRunButtons, lootClear, oneRunMoney, runBarKey } from '../core/runCorner3d.ts';
 import { runTopLane } from '../core/runTopLane3d.ts';
 import { runTopFold } from '../core/runTopFold3d.ts';
 
@@ -143,6 +143,8 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
   const money = oneRunMoney(bar.el);
   const clearLoot = lootClear(corner);
   let emptyHints: ((run: DungeonRun) => void) | null = null;
+  let barKey = '';
+  let hpKey = '';
   const arrowEl = el('div', 'mine3d-arrow crypt3d-arrow');
   arrowEl.hidden = true;
   arrowEl.title = 'The stairs are this way';
@@ -198,7 +200,13 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
       }
       noteFold();
       const share = Math.max(0, Math.min(1, p.hp / p.maxHp));
-      hpFill.style.width = `${share * 100}%`;
+      const hpNow = `${Math.max(0, p.hp)} / ${p.maxHp}`;
+      if (hpNow !== hpKey) {
+        hpKey = hpNow;
+        hpFill.style.width = `${share * 100}%`;
+        hpBar.classList.toggle('low', p.hp <= p.maxHp * 0.3);
+        hpText.textContent = hpNow;
+      }
       if (share < hpShare) {
         window.clearTimeout(lagTimer);
         lagTimer = window.setTimeout(() => (hpLag.style.width = `${share * 100}%`), HP_LAG_MS);
@@ -207,16 +215,18 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
         hpLag.style.width = `${share * 100}%`;
       }
       hpShare = share;
-      hpBar.classList.toggle('low', p.hp <= p.maxHp * 0.3);
-      hpText.textContent = `${Math.max(0, p.hp)} / ${p.maxHp}`;
-      bar.refresh(run);
-      money(run);
+      const key = runBarKey(run); // P24-4: only what changed is written
+      if (key !== barKey) {
+        barKey = key;
+        bar.refresh(run);
+        money(run);
+        emptyHints?.(run);
+      }
       const loot = cryptLootLines(run)?.join('\n') ?? '';
       if (lootLine.textContent !== loot) {
         lootLine.textContent = loot;
         lootLine.hidden = !loot;
       }
-      emptyHints?.(run);
     },
     arrow(seen, from, to, t, run, seenStairs) {
       edgeArrow(arrowEl, seen, from, to, seen ? 0.6 : 0, t);
@@ -229,6 +239,7 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
     },
     empty(say) {
       emptyHints = emptyRunButtons(corner, say, true);
+      barKey = '';
     },
     loot(pts) {
       clearLoot(pts);
