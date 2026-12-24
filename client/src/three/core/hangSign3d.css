@@ -1,153 +1,181 @@
-/* SG-1 (ui 13 Dec): the tavern's OPEN / CLOSED sign in the top bar (core/hud.ts) is a real HANGING SIGN: two iron chains run up to the
-   top edge of the screen and hold a small wooden board with the word on it. OPEN = gold letters on warm oak, CLOSED = cream letters on
-   a wine-red board. The button keeps its 44 px touch box and its tap (open / close) and hold (ring the bell); a turn swings the board.
-   The chains reach the screen edge: the button's top is 6 px under it (4 px top bar + 2 px centring) plus the safe area. */
+/* SG-2 (24 Dec, sheet Bladen/sign.png top row): the tavern's OPEN / CLOSED sign in the top bar (core/hud.ts) is ONE hanging object: two
+   iron chains from the top edge of the screen, an oak plank with iron straps, the brass bell hinged under it. OPEN = warm oak, lit
+   letters, brass bell. CLOSED = smoked indigo, pale letters, dim bell, nothing moves. Pictures: art-src/ui-painted/sign.mjs, one grid
+   pixel = 2 px. The button keeps its touch box (over 44 px) and its tap (turn) and hold (bell). */
 #ui .hud3d-pill.hud3d-sign.hang-sign {
   position: relative;
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  height: 44px;
-  min-width: 56px;
-  padding: 10px 0 0;
+  height: 48px;
+  min-width: 84px; /* OPEN and CLOSED are the same plank: the top bar never jumps */
+  padding: 4px 0 0;
   overflow: visible;
   background: transparent;
   box-shadow: none;
 }
 #ui .hud3d-sign.hang-sign:active { transform: none; }
-#ui .hang-bell-hint {
-  position: absolute;
-  top: 36px;
-  padding: 0 5px;
-  border-radius: 0 0 5px 5px;
-  color: #ffe6a4;
-  background: #392637;
-  font: 12px/1.1 var(--font), sans-serif;
-  white-space: nowrap;
-}
-#ui .hud3d-sign:not(.on) .hang-bell-hint { display: none; }
-/* CALM SCREEN 20 DEC: once the bell was rung on this device the hint is learned (hud.ts learnBell). */
-#ui .hang-bell-hint.learned { display: none; }
-
 #ui .hang-board {
-  --chain: calc(16px + env(safe-area-inset-top));
-  --face: #733e39;
-  --grain: #b86f50;
-  --rim: #e4a672;
-  --edge: #3e2731;
+  --flip: 0.32s;
+  --chain: calc(10px + env(safe-area-inset-top));
   --halo: transparent;
   position: relative;
+  isolation: isolate;
+  display: block;
+  width: 84px;
+  height: 28px;
+  transform-origin: 50% calc(-1 * var(--chain));
+  perspective: 160px;
+}
+#ui .hang-face {
+  position: absolute;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-sizing: border-box;
-  height: 26px;
-  min-width: 76px; /* as wide as CLOSED, so the top bar never jumps when the sign turns */
-  padding: 0 8px;
-  border-radius: 3px;
-  background: #3e2731;
-  box-shadow: 0 0 0 1px #181425, 0 2px 0 1px #181425, 0 0 10px 2px var(--halo);
-  transform-origin: 50% calc(-1 * var(--chain));
+  background: url('../../assets/ui/painted/sign_closed.png') 0 0 / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 0 5px var(--halo));
 }
-/* Stepped corners and short cuts along the grain. Leave the letter bed clear. */
+#ui .hud3d-sign.on .hang-face { background-image: url('../../assets/ui/painted/sign_open.png'); }
+#ui .hang-word {
+  position: relative;
+  top: 1px;
+  font: 700 14px/1 var(--font), sans-serif;
+  letter-spacing: 0;
+  white-space: nowrap;
+  color: #c0cbdc;
+  text-shadow: 1px 0 #181425, -1px 0 #181425, 0 1px #181425, 0 -1px #181425, 0 2px #181425;
+}
+#ui .hud3d-sign.on .hang-word {
+  font-size: 17px;
+  letter-spacing: 1px;
+  color: #ffe9a0;
+  text-shadow: 1px 0 #3a1a10, -1px 0 #3a1a10, 0 1px #3a1a10, 0 -1px #3a1a10, 0 2px #3a1a10;
+}
+/* The axle the chains and the bell hang on: behind the plank, seen while it turns. */
 #ui .hang-board::before {
   content: '';
   position: absolute;
-  inset: 0 0 1px;
-  clip-path: polygon(3px 0, calc(100% - 3px) 0, calc(100% - 3px) 2px, 100% 2px, 100% calc(100% - 2px),
-    calc(100% - 3px) calc(100% - 2px), calc(100% - 3px) 100%, 3px 100%, 3px calc(100% - 2px), 0 calc(100% - 2px), 0 2px, 3px 2px);
-  background:
-    linear-gradient(var(--rim) 0 0) 30% 3px / 17% 1px,
-    linear-gradient(var(--edge) 0 0) 78% 3px / 14% 1px,
-    linear-gradient(var(--edge) 0 0) 15% calc(100% - 3px) / 22% 1px,
-    linear-gradient(var(--rim) 0 0) 68% calc(100% - 3px) / 10% 1px,
-    linear-gradient(to right, var(--grain) 2px, transparent 2px calc(100% - 2px), var(--grain) 0),
-    linear-gradient(var(--rim) 2px, var(--grain) 2px 4px, var(--face) 4px calc(100% - 4px), var(--grain) 0 calc(100% - 2px), var(--edge) 0);
-  background-repeat: no-repeat;
+  left: 6px;
+  right: 6px;
+  top: 11px;
+  height: 4px;
+  background: #3a3a44;
+  box-shadow: 0 0 0 1px #181425, inset 0 1px #8b9bb4;
 }
-#ui .hang-word {
-  position: relative;
-  font: 700 15px/1 var(--font), sans-serif;
-  letter-spacing: 1px;
-  white-space: nowrap;
-  color: #fee761;
-  text-shadow: 0 1px #3e2731, 0 2px #3e2731;
-}
-#ui .hud3d-sign:not(.on) .hang-board {
-  --face: #a22633;
-  --grain: #be4a2f;
-  --rim: #c28569;
-}
-#ui .hud3d-sign:not(.on) .hang-word { color: #ead4aa; }
-
-/* Two brass diamonds flank OPEN, leaving the full width for CLOSED. */
-#ui .hud3d-sign.on .hang-word::before,
-#ui .hud3d-sign.on .hang-word::after {
+#ui .hang-board::after {
   content: '';
   position: absolute;
-  top: calc(50% - 1px);
-  width: 2px;
-  height: 2px;
-  background: #fee761;
-  box-shadow: -2px 0 #feae34, 2px 0 #feae34, 0 -2px #fee761, 0 2px #feae34, 0 3px #3e2731;
+  left: 39px;
+  top: 14px;
+  width: 6px;
+  height: 14px;
+  z-index: -1;
+  background: url('../../assets/ui/painted/sign_chain.png') 0 100% / 6px 8px repeat-y;
+  image-rendering: pixelated;
 }
-#ui .hang-word::before { left: -9px; }
-#ui .hang-word::after { right: -9px; }
-
-/* Alternating iron links and a brass eyelet over the board's upper edge. */
 #ui .hang-chain {
   position: absolute;
-  bottom: calc(100% - 2px);
-  width: 5px;
-  height: calc(var(--chain) + 6px);
-  background:
-    linear-gradient(#c0cbdc 0 2px, #5a6988 2px 4px, transparent 4px) center bottom / 3px 8px repeat-y,
-    linear-gradient(#181425 0 3px, #8b9bb4 3px 5px, transparent 5px 7px, #5a6988 7px) center bottom / 100% 8px repeat-y,
-    linear-gradient(to right, #c0cbdc 1px, #181425 1px 4px, #5a6988 4px);
-  box-shadow: 0 0 0 1px #181425;
+  bottom: calc(100% - 14px);
+  width: 6px;
+  height: calc(var(--chain) + 16px);
+  background: url('../../assets/ui/painted/sign_chain.png') 0 100% / 6px 8px repeat-y;
+  image-rendering: pixelated;
   pointer-events: none;
 }
-#ui .hang-chain-l { left: 8px; }
-#ui .hang-chain-r { right: 8px; }
-#ui .hang-chain::after {
-  content: '';
-  position: absolute;
-  bottom: -2px;
-  width: 5px;
-  height: 5px;
-  left: 0;
-  background: #3e2731;
-  box-shadow: inset 0 1px #fee761, inset 0 0 0 2px #feae34, 0 0 0 1px #3e2731;
-  border-radius: 2px;
-}
+#ui .hang-chain-l { left: 9px; }
+#ui .hang-chain-r { right: 9px; }
 
-/* Feedback: the board dips a pixel under the finger; a turn swings it on its chains. */
-#ui .hud3d-sign.hang-sign:active .hang-board { translate: 0 1px; }
-#ui .hang-board.hang-swing { animation: hang-swing 0.9s cubic-bezier(0.3, 0.6, 0.4, 1) both; }
-@keyframes hang-swing {
-  0% { transform: rotate(0); }
-  18% { transform: rotate(9deg); }
-  42% { transform: rotate(-6deg); }
-  64% { transform: rotate(3deg); }
-  84% { transform: rotate(-1deg); }
+/* The bell: its bracket bites into the plank's lower edge; only the body swings, from the bracket. */
+#ui .hang-bell {
+  position: absolute;
+  left: 50%;
+  top: 24px;
+  width: 26px;
+  height: 22px;
+  margin-left: -13px;
+}
+#ui .hang-bell-body {
+  position: absolute;
+  inset: 0;
+  background: url('../../assets/ui/painted/sign_bell_off.png') 0 0 / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  transform-origin: 50% 3px;
+}
+#ui .hud3d-sign.on .hang-bell-body { background-image: url('../../assets/ui/painted/sign_bell.png'); }
+
+/* A tap turns the plank about its axle. */
+#ui .hang-board.hang-flip { animation: hang-settle 0.8s cubic-bezier(0.3, 0.6, 0.4, 1) both; }
+#ui .hang-board.hang-flip .hang-face { animation: hang-turn var(--flip) linear both; }
+@keyframes hang-turn {
+  0% { transform: rotateX(0); }
+  49.9% { transform: rotateX(84deg); }
+  50% { transform: rotateX(-84deg); }
+  100% { transform: rotateX(0); }
+}
+@keyframes hang-settle {
+  0%, 35% { transform: rotate(0); }
+  50% { transform: rotate(4deg); }
+  68% { transform: rotate(-3deg); }
+  85% { transform: rotate(1deg); }
   100% { transform: rotate(0); }
 }
-#ui .hud3d-sign.hang-sign:focus-visible { outline: none; }
-#ui .hud3d-sign.hang-sign:focus-visible .hang-board { outline: 2px solid #feae34; outline-offset: 2px; }
-
-/* HOUSE ROARING (houseCheer3d.ts): the calm warm glow sits on the board now. */
-body.house-roaring #ui .hud3d-sign.on .hang-board { --halo: rgba(254, 174, 52, 0.55); }
-
-/* A narrow phone: a slightly smaller board so the gem pill and the Menu disc keep their room. */
-@media (max-width: 380px) {
-  #ui .hang-board { height: 24px; min-width: 62px; padding: 0 6px; }
-  #ui .hang-word { font-size: 13px; letter-spacing: 0.5px; }
-  #ui .hang-chain-l { left: 6px; }
-  #ui .hang-chain-r { right: 6px; }
-  #ui .hang-word::before { left: -8px; }
-  #ui .hang-word::after { right: -8px; }
+/* A finger rests on it: the bell is drawn aside until it lets go or rings (LONG_PRESS_MS). */
+#ui .hud3d-sign.on.holding .hang-bell-body { transform: rotate(-26deg); transition: transform 0.4s ease-out 0.08s; }
+#ui .hang-bell.ring .hang-bell-body { animation: hang-ring 1.3s linear both; }
+@keyframes hang-ring {
+  0% { transform: rotate(-26deg); }
+  10% { transform: rotate(40deg); }
+  24% { transform: rotate(-38deg); }
+  38% { transform: rotate(32deg); }
+  52% { transform: rotate(-24deg); }
+  66% { transform: rotate(15deg); }
+  80% { transform: rotate(-8deg); }
+  92% { transform: rotate(3deg); }
+  100% { transform: rotate(0); }
+}
+#ui .hang-bell::before,
+#ui .hang-bell::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  width: 9px;
+  height: 18px;
+  opacity: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 18' fill='none' stroke='%23fec34a' stroke-width='2'%3E%3Cpath d='M1 5q3 4 0 8M5 1q5 8 0 16'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+}
+#ui .hang-bell::before { right: calc(100% + 3px); transform: scaleX(-1); }
+#ui .hang-bell::after { left: calc(100% + 3px); }
+#ui .hang-bell.ring::before,
+#ui .hang-bell.ring::after { animation: hang-sound 0.42s steps(2, jump-none) 2 both; }
+@keyframes hang-sound {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+/* Not rung on this device yet: a small jingle now and then. */
+#ui .hud3d-sign.on.bell-new:not(.holding) .hang-bell:not(.ring) .hang-bell-body { animation: hang-jingle 7s linear 3s infinite; }
+@keyframes hang-jingle {
+  0%, 10%, 100% { transform: rotate(0); }
+  2%, 6% { transform: rotate(14deg); }
+  4%, 8% { transform: rotate(-14deg); }
 }
 
+#ui .hud3d-sign.hang-sign:focus-visible { outline: none; }
+#ui .hud3d-sign.hang-sign:focus-visible .hang-face { outline: 2px solid #feae34; outline-offset: 2px; }
+
+/* HOUSE ROARING (houseCheer3d.ts): the calm warm glow sits on the plank. */
+body.house-roaring #ui .hud3d-sign.on .hang-board { --halo: rgba(254, 174, 52, 0.75); }
+
+/* The night's rush clock needs the room under the plank on a phone; the bell cannot be rung then. */
+@media (max-width: 580px) {
+  #ui .hud3d-signwrap:has(.hud3d-night:not([hidden]) .hud3d-rush:not([hidden])) .hang-bell { display: none; }
+}
+/* The narrowest bars: the plain night clock goes there too, clear of the level badge. */
+@media (max-width: 420px) {
+  #ui .hud3d-signwrap:has(.hud3d-night:not([hidden])) .hang-bell { display: none; }
+  #ui .hud3d-night:not([hidden]) { top: 38px; right: 0; min-width: 100%; transform: none; }
+}
 @media (prefers-reduced-motion: reduce) {
-  #ui .hang-board.hang-swing { animation: none; }
+  #ui .hang-board :is(.hang-bell-body, .hang-face) { animation: none !important; transition: none !important; }
 }
