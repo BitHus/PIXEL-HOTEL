@@ -155,6 +155,8 @@ export function planYard(o: YardRoom): YardPlan {
     const F = 3.1;
     plan.fences.push([-F, -F, cx + 1.4, -F], [w + F, -F, w + F, cz - 3], [w + F, cz + 4.6, w + F, h + 1.2], [-F, -F, -F, cz - 5], [-F, cz + 1.5, -F, h + F], [-F, h + F, doorX - 4.4, h + F]);
     for (const [side, f, yaw] of [['north', -0.57, 0], ['north', 0.12, 0], ['east', -0.5, -Math.PI / 2], ['east', 0.36, -Math.PI / 2], ['west', -0.52, Math.PI / 2], ['west', 0.27, Math.PI / 2], ['south', -0.2, Math.PI], ['south', 0.63, Math.PI]] as const) lamp(...at(side, f, L + 1.4), yaw);
+    // LANTERNS 24 DEC: three along the path from your door into the street (it lay dark at night), by turns left and right, the arm over the path.
+    for (const [dx, dz, yaw] of [[-1.75, 3.75, Math.PI / 2], [1.8, 7.4, -Math.PI / 2], [-1.9, 11.4, Math.PI / 2]] as const) lamp(doorX + dx, h + dz, yaw);
     // Trees by the lane, every one its own kind and size; the biggest at the corners.
     treeAt('oak', -7.8, -7.6, 1.9);
     plan.festive = { x: w + 7, z: h + 7 };

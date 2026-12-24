@@ -8,7 +8,7 @@ import { disc, plate, poly, tube, type Tone } from './townPieces3d.ts';
 import { roofLook, type RoofLook } from './stallRoofs3d.ts';
 import {
   beam, BENCH_TOP, block, BRASS, BURLAP, CLAY, CLAY_D, CLOTH, CLOTH_D, COUNTER_TOP as TOP, crate, DARK, frame, GLASS, hoop, IRON, lantern, LEAF, LEAF_D, lid, lobes, lump, lying,
-  PAPER, round, shade, signArm, skin, stick, STONE, STONE_D, STONE_L, WOOD, WOOD_D, WOOD_L, type T, type V3,
+  PAPER, POST_LAMP, postLantern, round, shade, signArm, skin, stick, STONE, STONE_D, STONE_L, WOOD, WOOD_D, WOOD_L, type T, type V3,
 } from './stallKit3d.ts';
 
 export interface StallModel extends RoofLook {
@@ -203,7 +203,7 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
       round(t, 0.24, 0.24, 0.09, CLAY, -0.5, 0.3, 0.62, 7);
       lid(t, 0.19, DARK, -0.5, 0.396, 0.62, 7);
       sprout(t, -0.5, 0.39, 0.62, 1.7);
-      lantern(t, 1.5, 2.2, 1.16, 0.85);
+      postLantern(t);
     },
     snow(t) {
       snowRidge(t, 0.05, 2.95, 0.42, 3.24, onProfile([[-0.3, 2.34], [0.0, 2.6], [0.42, 3.04], [0.85, 2.66], [EDGE, 2.38]], (x) => -0.15 * (1 - ((x - 1.5) / 1.68) ** 2)));
@@ -258,7 +258,7 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
       block(t, 0.56, 0.15, 0.08, WOOD, cx, 0.88, cz - 0.22);
       for (const s of [-1, 0, 1]) stick(t, 0.07, 0.4, 0.04, WOOD_L, cx + s * 0.13, 0.5, cz - 0.22);
       for (let i = 0; i < 4; i++) beam(t, [3.2 + i * 0.19, 0, 0.62], [3.14 + i * 0.17, 1.5 + (i % 2) * 0.24, 0.22], 0.06, i % 2 ? WOOD_L : PAPER, 0.17);
-      lantern(t, 1.5, 2.2, 1.16, 0.85);
+      postLantern(t);
     },
     snow(t) {
       // Between the saw teeth and the boards, on both slopes.
@@ -313,7 +313,7 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
       cask(t, 3.52, 0, 0.62, 0.32, 0.8);
       hoop(t, 0.33, IRON, 3.44, 0.32, 1.18, 0.28);
       hoop(t, 0.26, STONE_D, 3.6, 0.25, 1.36, 0.28);
-      lantern(t, 1.5, 2.12, 1.16, 0.85);
+      postLantern(t);
     },
     snow(t) {
       snowRidge(t, -0.1, 3.1, 0.6, 0, (x, z) => 2.18 + Math.sqrt(Math.max(0, 1 - ((z - 0.6) / (0.98 - 0.2 * ((x - 1.5) / 1.82) ** 2)) ** 2)) * (0.98 - 0.2 * ((x - 1.5) / 1.82) ** 2) * 1.06 + 0.02, 0.34);
@@ -372,7 +372,7 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
       crate(t, 0.6, 0.34, 0.5, -0.5, 0, 0.44, CLAY_D);
       block(t, 0.26, 0.13, 0.36, CLAY, -0.62, 0.28, 0.44);
       block(t, 0.24, 0.12, 0.36, CLAY, -0.34, 0.28, 0.44);
-      lantern(t, 1.5, 2.06, 1.16, 0.85);
+      postLantern(t);
     },
     snow(t) {
       snowRidge(t, -0.1, 3.1, 0.58, 3.12, (_x, z) => 3.06 - Math.abs(z - 0.58) * 0.94, 0.36);
@@ -435,7 +435,7 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
       round(t, 0.325, 0.325, 0.09, PLUM, -0.5, 0.3, 0.58, 9);
       round(t, 0.22, 0.22, 0.2, ROSE, -0.5, 0.39, 0.58, 8);
       round(t, 0.24, 0.24, 0.07, CLOTH, -0.5, 0.59, 0.58, 8);
-      lantern(t, 1.5, 2.2, 1.16, 0.85);
+      postLantern(t);
     },
     snow(t) {
       // A drift on the brim, round the foot of the crown.
@@ -506,7 +506,7 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
       crate(t, 0.76, 0.36, 0.62, -0.48, 0, 1.44, DARK);
       for (const [x, z] of [[-0.64, 1.36], [-0.34, 1.4], [-0.48, 1.6]] as const) lump(t, 0.15, DARK, x, 0.36, z);
       for (const [y, xs] of [[0.14, [-0.76, -0.48, -0.2]], [0.38, [-0.62, -0.34]]] as const) for (const x of xs) lying(t, 0.14, 0.62, WOOD_D, x, y, 0.5, 'z', 7, WOOD_L);
-      lantern(t, 1.3, 2.12, 1.16, 0.85);
+      postLantern(t);
     },
     snow(t) {
       block(t, 1.96, 0.06, 0.74, SNOW, 1.5, 3.0, 0.58);
@@ -697,7 +697,7 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
       parcel(t, 0.5, 0.36, 0.38, 3.5, 0.18, 1.6);
       parcel(t, 0.38, 0.28, 0.32, 3.5, 0.54, 1.56, CLOTH_D, 0.12);
       parcel(t, 0.56, 0.46, 0.5, 3.48, 0, 0.44, PAPER, 0.08);
-      lantern(t, 1.5, 2.2, 1.16, 0.85);
+      postLantern(t);
     },
     snow(t) {
       snowRidge(t, 0.1, 2.9, 0.16, 0, (x, z) => onProfile([[-0.32, 2.24], [-0.22, 2.62], [0.2, 2.92], [0.78, 2.94]])(x, z) + 0.1 * Math.abs((x - 1.5) / 1.5) + 0.02, 0.26);
@@ -765,7 +765,7 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
       }
       for (let i = 0; i < 3; i++) round(t, 0.2, 0.15, 0.07, i % 2 ? SKY : CLOTH, 2.0, BENCH_TOP + i * 0.07, 0.14);
       mug(t, 2.42, BENCH_TOP, 0.14, WOOD, 1.3);
-      lantern(t, 1.5, 2.2, 1.16, 0.85);
+      postLantern(t);
     },
     snow(t) {
       snowRidge(t, 0.1, 3.0, 0.4, 0, (x, z) => 2.98 - 0.13 * x - (z < 0.4 ? (0.4 - z) * 0.79 : (z - 0.4) * 0.6) + 0.02, 0.3);
@@ -894,7 +894,7 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
       lid(t, 0.12, DARK, 3.5, 0.786, 1.4, 7);
       crate(t, 0.62, 0.34, 0.48, 3.5, 0, 0.52);
       for (const [x, c, h] of [[3.32, CLOTH, 0.62], [3.52, violet, 0.72], [3.7, GOLD, 0.56]] as const) round(t, 0.09, 0.09, h, c, x, 0.12, 0.52, 7);
-      lantern(t, 1.5, 2.2, 1.16, 0.85);
+      postLantern(t);
     },
     snow(t) {
       const n = 12;

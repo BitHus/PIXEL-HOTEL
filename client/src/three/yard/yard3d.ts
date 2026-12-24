@@ -57,6 +57,8 @@ const GARDEN_TONE = new THREE.Color(1.02, 0.94, 0.76);
 /** The windows and lanterns by night and by day. Owner 24 Dec: no yellow glow over everything; the outside stays calm and cool, the lamps small. */
 const NIGHT_GLOW = 0.62;
 const DAY_GLOW = 0.2;
+/** LANTERNS 24 DEC: at night the village's lantern pools (only those, not the windows) burn this much stronger; by day they are as they were. */
+const NIGHT_POOL = 3.2;
 
 const mats = new Map<string, THREE.MeshStandardMaterial>();
 /** Any colour as a material for the bake (it only reads the colour). */
@@ -340,7 +342,7 @@ export function yardPieces(plan: YardPlan, room: YardRoom, dress: WoodsDress): T
   return t;
 }
 
-const baked = new Map<string, { solid: THREE.BufferGeometry; glow: THREE.BufferGeometry; plan: YardPlan }>();
+const baked = new Map<string, { solid: THREE.BufferGeometry; glow: THREE.BufferGeometry; plan: YardPlan; pool: Float32Array }>();
 /** The outside of a room. The baked geometry is kept: a wall item that moves the kitchen hearth rebuilds the room, not the village. */
 export function buildYard(room: YardRoom, nowMs = Date.now()): Yard {
   const dress = woodsDress(nowMs);
@@ -356,7 +358,8 @@ export function buildYard(room: YardRoom, nowMs = Date.now()): Yard {
     const light = pools(plan.pools);
     const glow = made.glow!;
     for (const name of Object.keys(glow.attributes)) if (!light.getAttribute(name)) glow.deleteAttribute(name);
-    b = { solid: made.solid!, glow: joinTwo(glow, light), plan };
+    const pool = (light.getAttribute('color').array as Float32Array).slice(); // the pools are the tail of the joined colours
+    b = { solid: made.solid!, glow: joinTwo(glow, light), plan, pool };
     baked.clear();
     baked.set(key, b);
   }
@@ -378,7 +381,16 @@ export function buildYard(room: YardRoom, nowMs = Date.now()): Yard {
     group.add(m);
   }
   const chimneys = b.plan.homes.filter((q, i) => !q.name.startsWith('Yard far') && facadeLook(q, i).chimney).slice(0, 3).map((q) => { const c = chimneyTop(q); return { x: c.x, y: c.y + YARD_Y, z: c.z }; });
-  return { group, chimneys, snow: dress.snow, plan: b.plan, night: (on) => void (glowMat.opacity = on ? NIGHT_GLOW : DAY_GLOW) };
+  const { glow: litGeo, pool } = b;
+  const night = (on: boolean): void => {
+    glowMat.opacity = on ? NIGHT_GLOW : DAY_GLOW;
+    const col = litGeo.getAttribute('color') as THREE.BufferAttribute;
+    const k = on && room.theme === 'village' ? NIGHT_POOL : 1;
+    const all = col.array as Float32Array;
+    pool.forEach((v, i) => void (all[all.length - pool.length + i] = v * k));
+    col.needsUpdate = true;
+  };
+  return { group, chimneys, snow: dress.snow, plan: b.plan, night };
 }
 
 function joinTwo(a: THREE.BufferGeometry, b: THREE.BufferGeometry): THREE.BufferGeometry {

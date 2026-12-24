@@ -232,6 +232,14 @@ export function lantern(t: T, x: number, y: number, z: number, s = 1, cap: Tone 
   round(t, 0.1 * s, 0.1 * s, 0.045 * s, cap, x, y - rod - 0.34 * s, z, 6);
 }
 
+/** Where the stall's post lantern hangs (stall frame): in front of the right post, past the roof's edge, so it shows from the camera; the
+ * night pool on the cobbles lies under it (townNight3d.ts). */
+export const POST_LAMP = { x: 2.96, z: 1.86, y: 1.98 } as const;
+export function postLantern(t: T): void {
+  beam(t, [POST.x1, POST_LAMP.y + 0.04, POST.z1], [POST_LAMP.x, POST_LAMP.y + 0.02, POST_LAMP.z + 0.04], 0.06, WOOD_D);
+  lantern(t, POST_LAMP.x, POST_LAMP.y, POST_LAMP.z, 1.15);
+}
+
 /** An open crate: four boards and a dark inside; y = its foot. */
 export function crate(t: T, w: number, h: number, d: number, x: number, y: number, z: number, inside: Tone = WOOD_D): void {
   stick(t, w, h, d, WOOD, x, y, z);
