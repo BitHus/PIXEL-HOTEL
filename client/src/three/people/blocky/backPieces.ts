@@ -223,12 +223,12 @@ export const BACK_PIECES: Record<string, Piece> = {
     for (const [i, [c, x, y, dz, r, ore]] of lumps.entries()) f.ball('chest', r, c, x, y, zt + dz, 1.1, 0.9, 1, 1, { ry: i * 0.7, rz: i * 0.4, kind: ore ? 'sheen' : 'matte' });
     straps(f);
   },
-  // rare (steel + gold), SHEEN: a domed round shield slung on the back, painted in quarters, a gold rim and boss past the left arm
+  // rare (steel + gold), SHEEN: a domed round shield slung on the back, painted one colour, a gold rim and boss past the left arm
   buckler: (f, a, b) => {
     const R = 0.3;
     const [x, y, z] = [-0.17, 0.05, backZ(f) - 0.012];
     const q = (out: number, r: number, sh = 1): Ring => ({ y: out, rx: r, rz: r, e: 1, sh });
-    shell(f, 'chest', [q(0.075, 0.09), q(0.06, 0.17), q(0.02, R - 0.045), q(0.035, R - 0.04), q(0.035, R), q(0.0, R + 0.004, 0.85), q(-0.005, 0.02, 0.5)], (i, j) => (j < 2 ? (Math.floor(i / 4) % 2 ? a : 'navy') : j < 5 ? [b, 'metal'] : 'walnut'), { cols: 16, at: [x, y, z], o: { rx: -PI / 2, ry: 0.1 } });
+    shell(f, 'chest', [q(0.075, 0.09), q(0.06, 0.17), q(0.02, R - 0.045), q(0.035, R - 0.04), q(0.035, R), q(0.0, R + 0.004, 0.85), q(-0.005, 0.02, 0.5)], (i, j) => (j < 2 ? a : j < 5 ? [b, 'metal'] : 'walnut'), { cols: 16, at: [x, y, z], o: { rx: -PI / 2, ry: 0.1 } });
     shell(f, 'chest', [q(0.135, 0.02), q(0.12, 0.062), q(0.075, 0.09), q(0.06, 0.1, 0.8)], [b, 'sheen'], { cols: 10, at: [x, y, z], o: { rx: -PI / 2, ry: 0.1 } });
     for (let i = 0; i < 8; i++) {
       const t = ((i + 0.5) / 8) * PI * 2;
@@ -236,7 +236,7 @@ export const BACK_PIECES: Record<string, Piece> = {
     }
     crossStrap(f, 'walnut', -1);
   },
-  // rare (navy + gold), SHEEN: a long cape in deep folds with a gold hem, its hood lying full on the shoulders, a great gold scallop shell behind
+  // rare (navy + gold), SHEEN: a long cape in deep folds with a gold hem, its hood lying full on the shoulders
   pilgrim_cape: (f, a, b) => {
     const h = f.P.torsoH;
     cape(f, { up: 0.03, out: 0.24, back: 0.2, folds: 5, depth: 0.05, arc: 1.35, c: a, lining: 'night', trim: b, trimKind: 'sheen', trimH: 0.045 });
@@ -245,9 +245,6 @@ export const BACK_PIECES: Record<string, Piece> = {
     shell(f, 'chest', [r(h - 0.02, 0.2, 0.15, 0.6), r(h - 0.01, 0.27, 0.2, 1, 0.2, -0.01), r(h - 0.06, 0.3, 0.225, 1, 0.42, -0.02), r(h - 0.12, 0.27, 0.2, 0.84, 0.4, -0.06), r(h - 0.13, 0.2, 0.14, 0.5, 0, -0.06)], a, { cols: 12, turn: 0.5 });
     for (const [, sx] of SIDES) f.add('chest', button(0.045, 0.03, 8), b, sx * 0.075, h - 0.08, 0.2, { rx: 0.1, kind: 'metal' });
     f.box('chest', 0.13, 0.02, 0.016, b, 0, h - 0.08, 0.205, { s: 0, kind: 'metal' });
-    // the shell badge: five ribs fanning up from a foot, on the cape
-    for (let i = 0; i < 5; i++) f.add('cape', blade(0.062, 0.17 - Math.abs(i - 2) * 0.016, 0.02, 1, 0.72), i % 2 ? 'butter' : b, 0, -0.34, -0.135, { rz: (i - 2) * 0.42, rx: 0.12, kind: 'metal' });
-    f.box('cape', 0.08, 0.034, 0.03, b, 0, -0.345, -0.14, { s: 0, kind: 'metal' });
   },
   // ultra rare: GREENLEAF WINGS and DUSK WINGS on the wing bones
   greenleaf_wings: (f, a, b) => buildGreenleaf(f, a, b),
