@@ -49,16 +49,20 @@ describe('3D family item icons', () => {
     expect(caskIconUrl('sweetmead', 'reserve')).toBe(familyIconUrls().get('sweetmead_reserve'));
     expect(caskIconUrl('root_ale', 'fresh')).toBe(familyIconUrls().get('root_ale'));
   });
-  // 24 Dec (owner): a block in the bag is its own baked render made into real pixels, never a code drawing and never a smooth picture.
-  // Red? Bake it: PB_GPU=1 node e2e/tools/block-icon-bake.mjs --live --ids=<id> <port> (seeds: e2e/tools/icon-bake.mjs --live --only=<id>_seed)
+  // 24 Dec (owner): a block in the bag is its own picture in real pixels (cubes drawn, finds and toys baked), never a code drawing and never a smooth picture.
+  // Red? Draw it: python art-src/ui-icons/blocks-25dec/build.py <id>; a find or toy: PB_GPU=1 node e2e/tools/block-icon-bake.mjs --live --ids=<id> <port> (seeds: e2e/tools/icon-bake.mjs --live --only=<id>_seed)
   it('every block and block seed shows its own baked 32 px render', () => {
     installFamilyIcons();
     const urls = familyIconUrls();
     const wrong: string[] = [];
+    const seen = new Map<string, string>(); // two blocks never share one picture
     for (const b of BLOCK_TYPES) for (const id of b.seedId ? [b.id, b.seedId] : [b.id]) {
       if (!urls.has(id) || materialIconUrl(id, b.rank) !== urls.get(id)) { wrong.push(`${id}: no baked icon`); continue; }
       const png = PNG.sync.read(readFileSync(new URL(`../../assets/sprites/icons/${id}.png`, import.meta.url)));
       if (png.width !== 32 || png.height !== 32) wrong.push(`${id}: ${png.width} x ${png.height}, not 32 x 32`);
+      const twin = seen.get(png.data.toString('base64'));
+      if (twin && id === b.id) wrong.push(`${id}: the same picture as ${twin}`);
+      if (id === b.id) seen.set(png.data.toString('base64'), id);
       const colours = new Set<string>();
       let soft = 0;
       for (let i = 0; i < png.data.length; i += 4) {
