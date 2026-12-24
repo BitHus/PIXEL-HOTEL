@@ -12,6 +12,7 @@ export const TONE = {
   amber: '#a4632f', russet: '#a03c36', russetLit: '#bb5145', royal: '#3350a0', pewter: '#8f98a6',
   moss: '#6f8f3e', patch: '#c9a063', plum: '#6b3148', cobalt: '#2c5fd0', gem: '#35b8ee', gemDeep: '#1f7fd0',
   petrol: '#43596b', steel: '#74879a', brass: '#c89c47', brassDark: '#967235',
+  wine: '#96273a', sage: '#587443', sageDark: '#465e37', fleece: '#efe9dd',
   oxblood: '#a81d30', oxbloodDark: '#7e1927', forest: '#2f6a48', navy: '#34507a', cream: '#ebe8e0', wax: '#f3ecda', foam: '#fbf9f4', dark: '#352b2a',
   // The workstations (models/stations.ts, from the owner's stations sheet).
   iron: '#6d6c6b', ironPale: '#95938f', ironDark: '#4b4a4c', copper: '#a45c40', brick: '#9d5244', brickPale: '#b46a55', stone: '#97958f', stonePale: '#b8b5ad', soot: '#26242a',
@@ -71,6 +72,8 @@ export interface TurnOpts {
   boards?: number;
   trim?: boolean;
   tones?: readonly (Tone | undefined)[];
+  /** The way of the grain (default: up; 'x' for a boarded table top). */
+  grain?: Axis;
 }
 
 interface Part { geo: THREE.BufferGeometry; matrix: THREE.Matrix4; mat: FinishMat; grain?: V3 }
@@ -275,7 +278,46 @@ export class Craft {
     }
     const up = new THREE.Vector3(0, mid, 0);
     if (o.rot) up.applyEuler(new THREE.Euler(...o.rot));
-    this.add(geo, tone, [x + up.x, y + up.y, z + up.z], o.rot, o.trim === true, [0, 1, 0]);
+    this.add(geo, tone, [x + up.x, y + up.y, z + up.z], o.rot, o.trim === true, o.grain === 'x' ? [1, 0, 0] : o.grain === 'z' ? [0, 0, 1] : [0, 1, 0]);
+    return this;
+  }
+
+  /**
+   * A fleece thrown over a back: a woolly sheet along `line` = [height, z, half width] from the front tip, over the top, to the hem behind.
+   * Its middle bulges in tufts and its rim lies on what is under it (the line runs a little inside the wood, `puff` lifts the wool out).
+   */
+  fleece(x: number, line: readonly V3[], puff = 0.075, cols = 9, tone: Tone = 'fleece'): this {
+    const c = toneOf(tone);
+    const seed = this.seed++;
+    const last = line.length - 1;
+    const grid = line.map(([y, z, half], i) => {
+      const a = line[Math.max(0, i - 1)]!;
+      const b = line[Math.min(last, i + 1)]!;
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const [ny, nz] = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+      return Array.from({ length: cols + 1 }, (_, j) => {
+        const rim = i === 0 || i === last || j === 0 || j === cols;
+        const up = rim ? 0 : puff * ((i + j) % 2 ? 0.5 : 0.95 + hash(seed + i, j) * 0.3);
+        const wave = 1 + (hash(seed + i, j + 30) - 0.5) * 0.16;
+        return { p: new THREE.Vector3(x + ((j / cols) * 2 - 1) * half * wave, y + ny * up, z + nz * up), n: new THREE.Vector3(), k: rim ? 0.8 : 0.78 + (up / puff) * 0.2 };
+      });
+    });
+    const tris: (typeof grid)[number][] = [];
+    for (let i = 0; i < last; i++) for (let j = 0; j < cols; j++) {
+      const [a, b, d, e] = [grid[i]![j]!, grid[i]![j + 1]!, grid[i + 1]![j + 1]!, grid[i + 1]![j]!];
+      tris.push(...((i + j) % 2 ? [[a, b, e], [b, d, e]] : [[a, b, d], [a, d, e]]));
+    }
+    // Soft all over: every corner takes the mean of its faces.
+    for (const [a, b, d] of tris) {
+      const n = b!.p.clone().sub(a!.p).cross(d!.p.clone().sub(a!.p));
+      for (const v of [a!, b!, d!]) v.n.add(n);
+    }
+    const all = tris.flat();
+    for (const v of new Set(all)) v.n.normalize();
+    const pos = all.flatMap((v) => v.p.toArray());
+    const nor = all.flatMap((v) => v.n.toArray());
+    const col = all.flatMap((v) => [c.r * v.k, c.g * v.k, c.b * v.k]);
+    this.add(geometry(pos, nor, col), tone, [0, 0, 0], undefined, true);
     return this;
   }
 

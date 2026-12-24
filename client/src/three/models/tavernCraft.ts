@@ -156,8 +156,7 @@ function chair(g: THREE.Group): void {
   c.board(0.42, 0.07, 0.07, 'chestnut', 0, 0.1, 0.24, { edge: 0 });
   c.board(0.68, 0.13, 0.58, 'honey', 0, 0.285, 0.05, { edge: 0.03, streaks: 2, grain: 'x' });
   for (const x of [-0.12, 0.12]) c.stud([x, 0.35, 0.34], [0, 0, 1], 0.028);
-  c.board(0.6, 0.12, 0.5, 'oxblood', 0, 0.405, 0.075, { edge: 0.05 });
-  c.strip(0.15, 0.13, 'patch', 0.13, 0.527, 0.19, 0.3);
+  c.board(0.6, 0.12, 0.5, 'wine', 0, 0.405, 0.075, { edge: 0.05 });
   // Three standing back boards, the middle one highest, on a pinned rail.
   c.at([0, 0.52, -0.272], [-0.082, 0, 0], 1, () => {
     for (const x of [-1, 0, 1]) c.board(0.142, x ? 0.6 : 0.69, 0.07, x ? 'honey' : 'pale', x * 0.142, 0.05, 0, { edge: 0.014 });
@@ -167,41 +166,41 @@ function chair(g: THREE.Group): void {
   c.finish(g);
 }
 
-/** The stool of the sheet: a thick boarded round seat, four splayed square legs and an iron hoop pinned to them. Seat top = h + 0.135. */
-function stool(c: Craft, h: number, seat: Tone, leg: Tone = 'honey', hoop = true): void {
-  c.turn([[0, 0], [0.31, 0], [0.34, 0.03], [0.34, 0.1], [0.315, 0.135], [0, 0.135]], 14, seat, 0, h, 0, { staves: true, boards: 3 });
-  const y0 = h * 0.38;
-  const at = (y: number): number => 0.25 - (0.25 - 0.17) * (y / h);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) c.board(0.125, h + 0.01, 0.125, leg, sx * 0.25, 0, sz * 0.25, { lean: [-sx * 0.08, -sz * 0.08], cuts: 2 });
+/**
+ * The round stool of the seating sheet (24 Dec): a fat round cushion on a thick wooden seat, four stout splayed legs; the bar height has an iron
+ * hoop pinned to the legs, the low one wooden rungs. Seat top = h + 0.135.
+ */
+function stool(c: Craft, h: number, cloth: Tone, leg: Tone = 'amber', hoop = true): void {
+  const [foot, head, t] = [0.215, 0.15, 0.125];
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) c.board(t, h + 0.01, t, leg, sx * foot, 0, sz * foot, { lean: [-sx * (foot - head), -sz * (foot - head)], cuts: 2, streaks: 2, edge: 0.024 });
+  c.turn([[0, 0], [0.285, 0], [0.305, 0.022], [0.305, 0.06], [0, 0.06]], 16, 'oak', 0, h - 0.01, 0, { grain: 'x' });
+  c.turn([[0, 0], [0.3, 0], [0.33, 0.026], [0.332, 0.052], [0.305, 0.078], [0.24, 0.09], [0, 0.09]], 16, cloth, 0, h + 0.045, 0);
+  const y0 = h * 0.34;
+  const at = (y: number): number => foot - (foot - head) * (y / h);
   if (!hoop) {
-    for (const s of [-1, 1]) c.board(0.07, 0.07, 0.4, 'oak', s * 0.215, y0, 0, { edge: 0.01 });
-    c.board(0.4, 0.07, 0.07, 'oak', 0, y0 + 0.1, -0.205, { edge: 0.01 });
+    for (const s of [-1, 1]) {
+      c.board(0.065, 0.075, at(y0) * 2, 'chestnut', s * at(y0), y0, 0, { edge: 0.012 });
+      c.board(at(y0) * 2, 0.075, 0.065, 'chestnut', 0, y0, s * at(y0), { edge: 0.012 });
+    }
     return;
   }
   // The hoop runs round the outside corners of the legs.
-  const r = (at(y0) + 0.0625) * Math.SQRT2 + 0.004;
-  c.turn([[r - 0.02, y0], [r + 0.014, y0], [r + 0.014, y0 + 0.07], [r - 0.02, y0 + 0.07], [r - 0.02, y0]], 12, 'petrol', 0, 0, 0, { trim: true });
-  for (const a of [1, 3, 5, 7]) c.stud([Math.cos((a * Math.PI) / 4) * (r + 0.006), y0 + 0.035, Math.sin((a * Math.PI) / 4) * (r + 0.006)], [Math.cos((a * Math.PI) / 4), 0, Math.sin((a * Math.PI) / 4)], 0.028);
+  const r = (at(y0) + t / 2 - 0.012) * Math.SQRT2 + 0.004;
+  c.turn([[r - 0.018, y0], [r + 0.018, y0], [r + 0.018, y0 + 0.075], [r - 0.018, y0 + 0.075], [r - 0.018, y0]], 16, 'petrol', 0, 0, 0, { trim: true });
+  for (const a of [1, 3, 5, 7]) c.stud([Math.cos((a * Math.PI) / 4) * (r + 0.014), y0 + 0.037, Math.sin((a * Math.PI) / 4) * (r + 0.014)], [Math.cos((a * Math.PI) / 4), 0, Math.sin((a * Math.PI) / 4)], 0.03, 'steel');
 }
 
-/** The common bar stool of the sheet: a stout square stool with a blue cushion, one corner patched, and iron rungs. Seat top 0.695. */
+/** The bar stool: seat top 0.695. */
 function barStool(g: THREE.Group): void {
   const c = new Craft();
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) c.board(0.13, 0.5, 0.13, 'honey', sx * 0.255, 0, sz * 0.255, { lean: [-sx * 0.055, -sz * 0.055], cuts: 2 });
-  for (const s of [-1, 1]) {
-    c.board(0.38, 0.06, 0.06, 'petrol', 0, 0.17, s * 0.235, { edge: 0.012 });
-    c.board(0.06, 0.06, 0.38, 'petrol', s * 0.235, 0.25, 0, { edge: 0.012 });
-  }
-  c.board(0.58, 0.1, 0.58, 'oak', 0, 0.47, 0, { edge: 0.02 });
-  c.board(0.62, 0.135, 0.62, 'royal', 0, 0.56, 0, { edge: 0.05 });
-  c.strip(0.17, 0.15, 'patch', 0.13, 0.697, 0.1, 0.3);
+  stool(c, 0.56, 'wine');
   c.finish(g);
 }
 
 /** The bard's high stool with the lute leaning on it. */
 function bardStool(g: THREE.Group): void {
   const c = new Craft();
-  stool(c, 0.72, 'oxblood', 'honey', false);
+  stool(c, 0.72, 'wine', 'amber', false);
   // The lute stands between the front legs, its neck against the seat.
   c.at([0, 0.005, 0.355], [-0.03, 0, 0], 0.76, () => c.turn([[0, 0], [0.1, 0.02], [0.18, 0.1], [0.19, 0.18], [0.12, 0.32], [0.03, 0.4], [0, 0.4]], 10, 'pale', 0, 0, 0, { staves: true }));
   c.beam([0, 0.27, 0.36], [0, 0.86, 0.372], 0.055, 0.04, 'chestnut', { edge: 0.01 });
@@ -230,17 +229,22 @@ function benchFeet(c: Craft, w: number, h: number, d: number, z = 0): void {
 function bench(g: THREE.Group, w: number, style: 'plain' | 'plank' | 'cushion' | 'trestle'): void {
   const c = new Craft();
   if (style === 'plain') {
-    // A back rail on two posts and one seat pad; seat top 0.46.
-    benchFeet(c, w, 0.3, 0.46, 0.02);
-    deck(c, w * 0.96, 0.52, 0.4, 0.12, 2, ['oak', 'honey'], 0.02);
+    // The straight run of the sheet's panelled wall bench: capped posts, standing back boards under a rail, a boxed foot, two pads. Seat top 0.46.
+    const k = w / 2;
     for (const s of [-1, 1]) {
-      c.board(0.13, 0.55, 0.12, 'chestnut', s * (w / 2 - 0.16), 0.33, -0.19, { lean: [0, -0.03], cuts: 2 });
-      c.stud([s * (w / 2 - 0.16), 0.76, -0.153], [0, 0, 1], 0.028);
-      c.stud([s * (w / 2 - 0.16), 0.76, -0.273], [0, 0, -1], 0.028);
+      const x = s * (k - 0.1);
+      c.board(0.17, 0.96, 0.16, 'amber', x, 0, -0.21, { cuts: 2, streaks: 2 });
+      c.board(0.2, 0.1, 0.19, 'oak', x, 0, -0.21, { edge: 0.02 });
+      c.board(0.2, 0.09, 0.19, 'oak', x, 0.92, -0.21, { edge: 0.032 });
+      c.board(0.15, 0.33, 0.14, 'amber', x, 0, 0.19, { cuts: 2 });
     }
-    c.board(w * 0.94, 0.17, 0.09, 'honey', 0, 0.72, -0.215, { streaks: 2, edge: 0.026 });
-    c.board(w * 0.94, 0.14, 0.08, 'oak', 0, 0.55, -0.208, { streaks: 2 });
-    c.board(w * 0.76, 0.06, 0.38, 'moss', 0, 0.4, 0.06, { edge: 0.026, cuts: 3 });
+    const n = Math.round(w * 4);
+    const bw = (w - 0.34) / n;
+    for (let i = 0; i < n; i++) c.board(bw, 0.8, 0.07, i % 3 === 1 ? 'oak' : 'amber', -k + 0.17 + bw * (i + 0.5), 0.08, -0.215, { edge: 0.013, streaks: 2, grain: 'y' });
+    c.board(w - 0.3, 0.1, 0.13, 'oak', 0, 0.84, -0.21, { edge: 0.028, cuts: 2 });
+    c.board(w - 0.32, 0.17, 0.07, 'chestnut', 0, 0.1, 0.19, { cuts: 2, streaks: 2 });
+    c.board(w * 0.97, 0.09, 0.43, 'oak', 0, 0.285, 0.065, { cuts: 2, streaks: 3, edge: 0.024, grain: 'x' });
+    for (const s of [-1, 1]) c.board((w - 0.24) / 2, 0.095, 0.38, 'wine', s * (w - 0.24) / 4, 0.365, 0.05, { edge: 0.038 });
     return c.finish(g);
   }
   if (style === 'trestle') {
@@ -262,19 +266,15 @@ function bench(g: THREE.Group, w: number, style: 'plain' | 'plank' | 'cushion' |
     });
     return c.finish(g);
   }
-  // The cushioned bench: four stout feet with iron knees, a rail between them and one long fat pad.
+  // The feast bench of the sheet: two pairs of splayed feet, a long stretcher, a thick board and two green pads.
   for (const s of [-1, 1]) {
     const x = s * (w / 2 - 0.2);
-    for (const t of [-1, 1]) {
-      c.board(0.16, 0.31, 0.14, 'oak', x, 0, t * 0.17, { taper: [0.8, 0.8], lean: [-s * 0.03, 0], cuts: 2 });
-      c.board(0.2, 0.1, 0.13, 'petrol', x - s * 0.03, 0.225, t * 0.185, { edge: 0.014 });
-      c.stud([x - s * 0.03, 0.275, t * 0.25], [0, 0, t], 0.028);
-    }
-    c.board(0.08, 0.08, 0.26, 'chestnut', x - s * 0.01, 0.1, 0, { edge: 0.012 });
+    for (const t of [-1, 1]) c.board(0.17, 0.33, 0.15, 'amber', x, 0, t * 0.185, { lean: [-s * 0.035, -t * 0.045], cuts: 2, streaks: 2 });
+    c.board(0.09, 0.08, 0.28, 'chestnut', x - s * 0.012, 0.11, 0, { edge: 0.012 });
   }
-  c.board(w - 0.42, 0.08, 0.08, 'chestnut', 0, 0.1, 0, { cuts: 2, edge: 0.014 });
-  c.board(w * 0.96, 0.1, 0.52, 'honey', 0, 0.31, 0, { edge: 0.026, streaks: 2, cuts: 2 });
-  c.board(w * 0.92, 0.125, 0.48, 'oxblood', 0, 0.4, 0, { edge: 0.052, cuts: 3 });
+  c.board(w - 0.42, 0.08, 0.08, 'chestnut', 0, 0.112, 0, { cuts: 2, edge: 0.014 });
+  c.board(w * 0.97, 0.115, 0.53, 'oak', 0, 0.31, 0, { edge: 0.028, streaks: 3, cuts: 2 });
+  for (const s of [-1, 1]) c.board(w * 0.43, 0.115, 0.44, 'sage', s * w * 0.215, 0.41, 0, { edge: 0.046 });
   c.finish(g);
 }
 
@@ -306,14 +306,14 @@ function settle(g: THREE.Group, w: number): void {
   // Upholstery: three back pads (the middle one higher), three seat cushions.
   const sw = (w - 0.5) / 3;
   for (const i of [-1, 0, 1]) {
-    c.board(sw, 0.2, 0.52, 'oxblood', i * sw, 0.33, 0.08, { edge: 0.045 });
-    c.board(sw, i ? 0.48 : 0.62, 0.13, 'oxblood', i * sw, 0.5, -0.215, { edge: 0.045 });
+    c.board(sw, 0.2, 0.52, 'wine', i * sw, 0.33, 0.08, { edge: 0.045 });
+    c.board(sw, i ? 0.48 : 0.62, 0.13, 'wine', i * sw, 0.5, -0.215, { edge: 0.045 });
   }
   for (const s of [-1, 1]) {
     // A rolled arm over a wooden front with brass nails, an iron shoe on every corner.
     const x = s * (k - 0.155);
-    c.board(0.17, 0.42, 0.52, 'oxblood', x, 0.25, 0.02, { edge: 0.02 });
-    c.turn([[0, 0], [0.12, 0], [0.135, 0.03], [0.135, 0.53], [0.12, 0.56], [0, 0.56]], 10, 'oxblood', x, 0.68, -0.245, { rot: [Math.PI / 2, 0, 0] });
+    c.board(0.17, 0.42, 0.52, 'wine', x, 0.25, 0.02, { edge: 0.02 });
+    c.turn([[0, 0], [0.12, 0], [0.135, 0.03], [0.135, 0.53], [0.12, 0.56], [0, 0.56]], 10, 'wine', x, 0.68, -0.245, { rot: [Math.PI / 2, 0, 0] });
     c.board(0.14, 0.46, 0.05, 'honey', x, 0.24, 0.3, { edge: 0.016 });
     c.turn([[0, 0], [0.095, 0], [0.08, 0.03], [0, 0.03]], 8, 'honey', x, 0.68, 0.308, { rot: [Math.PI / 2, 0, 0] });
     c.stud([x, 0.68, 0.337], [0, 0, 1], 0.045);
@@ -323,8 +323,8 @@ function settle(g: THREE.Group, w: number): void {
       c.stud([s * (k - 0.17), 0.195, z + Math.sign(z) * 0.07], [0, 0, z], 0.028);
     }
   }
-  c.board(0.28, 0.27, 0.1, 'cream', -k + 0.43, 0.53, -0.07, { rot: [-0.3, 0.12, 0.14], edge: 0.045 });
-  c.board(0.25, 0.24, 0.1, 'forest', k - 0.42, 0.53, -0.07, { rot: [-0.3, -0.12, -0.16], edge: 0.045 });
+  // The sheepskin of the sheet's armchair, thrown over the high middle of the back, between the two sitters.
+  c.fleece(0, [[0.66, -0.16, 0.05], [0.76, -0.16, 0.15], [0.88, -0.16, 0.24], [1, -0.16, 0.3], [1.11, -0.17, 0.33], [1.23, -0.235, 0.35], [1.3, -0.3, 0.35], [1.24, -0.365, 0.34], [1.13, -0.365, 0.31], [1.02, -0.355, 0.24], [0.92, -0.35, 0.12]]);
   c.finish(g);
 }
 
@@ -359,13 +359,26 @@ function table(g: THREE.Group, w: number, d: number): void {
   c.finish(g);
 }
 
+/** The feast table's end: a sledge foot, a stout post that widens to the floor and to the top, a bearer under the boards. */
+function pedestal(c: Craft, x: number, d: number): void {
+  c.board(0.3, 0.13, d * 0.84, 'chestnut', x, 0, 0, { taper: [0.84, 0.92], edge: 0.026, grain: 'z' });
+  c.board(0.21, 0.5, 0.27, 'amber', x, 0.1, 0, { cuts: 2, streaks: 2 });
+  for (const s of [-1, 1]) {
+    c.board(0.17, 0.2, 0.16, 'amber', x, 0.11, s * 0.17, { lean: [0, -s * 0.08], edge: 0.02 });
+    c.board(0.17, 0.2, 0.08, 'amber', x, 0.42, s * 0.15, { lean: [0, s * 0.1], edge: 0.02 });
+  }
+  c.board(0.26, 0.11, d * 0.76, 'chestnut', x, 0.585, 0, { edge: 0.022, grain: 'z' });
+}
+
 function longTable(g: THREE.Group, w: number, d: number): void {
   const c = new Craft();
-  const e = w / 2 - 0.36;
-  for (const x of [-e, 0, e]) trestleEnd(c, x, d, 0.69);
-  c.board(e * 2 + 0.3, 0.1, 0.09, 'honey', 0, 0.28, 0, { cuts: 4 });
-  for (const s of [-1, 1]) c.board(0.05, 0.15, 0.07, 'pale', s * (e + 0.105), 0.275, 0, { edge: 0.01, trim: true });
-  deck(c, w * 0.985, d * 0.93, 0.82, 0.135, 3, ['oak', 'amber', 'oak']);
+  const e = w / 2 - 0.82; // between two seats: no knee meets a post
+  for (const s of [-1, 1]) {
+    pedestal(c, s * e, d);
+    c.board(0.06, 0.17, 0.08, 'pale', s * (e + 0.15), 0.255, 0, { edge: 0.012, trim: true });
+  }
+  c.board(e * 2 + 0.42, 0.11, 0.1, 'oak', 0, 0.285, 0, { cuts: 4, streaks: 2 });
+  deck(c, w * 0.985, d * 0.93, 0.82, 0.135, 3, ['oak', 'amber', 'oak'], 0, 3);
   staveMug(c, -w / 4, 0.82, 0.12, true, 1, 0.7);
   staveMug(c, w / 4, 0.82, -0.1, false, 1, -2.2, 'chestnut');
   c.finish(g);
@@ -389,10 +402,19 @@ function trestleTable(g: THREE.Group, w: number, d: number): void {
 function roundTable(g: THREE.Group, w: number): void {
   const c = new Craft();
   const r = w * 0.47;
-  c.turn([[0, 0], [r * 0.96, 0], [r, 0.03], [r, 0.1], [r * 0.97, 0.13], [0, 0.13]], 20, 'oak', 0, 0.69, 0, { boards: 5, tones: ['chestnut', 'chestnut', 'oak', 'chestnut', 'oak'] });
-  c.turn([[0, 0], [0.2, 0], [0.13, 0.12], [0.16, 0.36], [0.24, 0.58], [0, 0.58]], 10, 'oak', 0, 0.12, 0, { staves: true });
-  c.band(0.158, 0.44, 0.5, 0.014, 10, 'petrol', 0, 0, 0, 0.17);
-  for (const a of [0, Math.PI / 2]) c.board(0.92, 0.13, 0.17, 'chestnut', 0, a ? 0.004 : 0, 0, { rot: [0, a + Math.PI / 4, 0], cuts: 2, taper: [0.86, 0.9] });
+  c.turn([[0, 0], [r * 0.96, 0], [r, 0.025], [r, 0.105], [r * 0.975, 0.13], [0, 0.13]], 24, 'oak', 0, 0.69, 0, { boards: 6, tones: ['chestnut', 'chestnut', 'amber', 'oak', 'oak'], grain: 'x' });
+  // The joints between its six boards.
+  for (let i = -2; i <= 2; i++) c.strip(Math.sqrt(1 - (i / 3) ** 2) * r * 1.92, 0.014, 'walnut', 0, 0.8235, (i / 3) * r);
+  // A square post that widens to its foot and to the bearers, on a cross of two sledges.
+  c.board(0.27, 0.5, 0.27, 'amber', 0, 0.1, 0, { cuts: 2, streaks: 2 });
+  for (let i = 0; i < 4; i++) c.at([0, 0, 0], [0, (i * Math.PI) / 2 + Math.PI / 4, 0], 1, () => {
+    c.board(0.17, 0.24, 0.24, 'amber', 0, 0.11, 0.21, { lean: [0, -0.1], taper: [1, 0.6], edge: 0.022 });
+    c.board(0.16, 0.22, 0.1, 'amber', 0, 0.4, 0.17, { lean: [0, 0.15], edge: 0.02 });
+  });
+  for (const a of [0, Math.PI / 2]) {
+    c.board(1.06, 0.13, 0.22, 'chestnut', 0, a ? 0.004 : 0, 0, { rot: [0, a + Math.PI / 4, 0], cuts: 2, taper: [0.92, 0.86], edge: 0.026 });
+    c.board(1.1, 0.09, 0.16, 'chestnut', 0, a ? 0.604 : 0.6, 0, { rot: [0, a + Math.PI / 4, 0], cuts: 2 });
+  }
   candle(c, g, 0, 0.82, 0);
   c.finish(g);
 }
@@ -682,7 +704,7 @@ export const TAVERN_CRAFT_MODELS: Record<string, Build> = {
   cushion_bench: (g, w) => bench(g, w, 'cushion'),
   trestle_bench: (g, w) => bench(g, w, 'trestle'),
   bar_stool: barStool,
-  hearth_stool: (g) => { const c = new Craft(); stool(c, 0.385, 'honey', 'chestnut'); c.finish(g); },
+  hearth_stool: (g) => { const c = new Craft(); stool(c, 0.385, 'sage', 'amber', false); c.finish(g); },
   plank_stool: plankStool,
   sofa: (g, w) => settle(g, w),
   barrel,
