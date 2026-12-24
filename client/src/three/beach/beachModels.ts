@@ -445,6 +445,7 @@ export function keeperHut(p: P): void {
 }
 
 const rad = (u: number): number => ((TOWER.footDeg - u) * Math.PI) / 180;
+const STEPS = 30;
 /** The stairs, landing, terrace and wall top of the lighthouse as one mesh: drawn, and tapped to walk on. */
 export function towerWalk(): THREE.BufferGeometry {
   const { x, y: z } = SOUTH_BEACH.tower;
@@ -458,9 +459,8 @@ export function towerWalk(): THREE.BufferGeometry {
   };
   const pt = (u: number, r: number, h: number): number[] => [x + Math.cos(rad(u)) * r, h, z + Math.sin(rad(u)) * r];
   const [top, dark, side, side2] = [shade('silver', 'white', 0.25), shade('silver', 'steel', 0.4), shade('steel', 'silver', 0.35), shade('steel', 'slate', 0.2)];
-  const [r0, r1] = [TOWER.wall, TOWER.stairs];
+  const [r0, r1] = [TOWER.wall - 0.1, TOWER.stairs]; // the treads run a little into the drum: no slit along it
   const H = SOUTH_BEACH_TOWER_H;
-  const STEPS = 30;
   const span = (TOWER.climb1 - TOWER.climb0) / STEPS;
   for (let i = 0; i <= STEPS; i++) {
     const last = i === STEPS;
@@ -487,6 +487,58 @@ export function towerWalk(): THREE.BufferGeometry {
   g.computeVertexNormals();
   return g;
 }
+/** The low wall round the terrace (cells from the middle of the tower): its body, and the coping stones that lie over it. */
+const PARAPET = { in: 2.86, out: TOWER.wall, mid: 3.18, top: 0.5, cap: 0.13, lip: 0.07 } as const;
+/** The striped drum and the parapet on it as one closed shell: both turn on the same corners, so no block stands loose from its neighbour. */
+export function towerWall(): THREE.BufferGeometry {
+  const { x, y: z } = SOUTH_BEACH.tower;
+  const H = SOUTH_BEACH_TOWER_H;
+  const pos: number[] = [];
+  const col: number[] = [];
+  const [red, cream, stone] = [shade('red', 'red', 0), shade('cream', 'silver', 0.25), shade('silver', 'white', 0.2)];
+  const pt = (u: number, r: number, h: number): THREE.Vector3 => new THREE.Vector3(x + Math.cos(rad(u)) * r, h, z + Math.sin(rad(u)) * r);
+  /** One face, turned so that it looks toward `out`. */
+  const face = (q: readonly [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3], out: THREE.Vector3, c: THREE.Color): void => {
+    const n = q[1].clone().sub(q[0]).cross(q[2].clone().sub(q[0]));
+    const [a, b, d, e] = n.dot(out) >= 0 ? q : [q[3], q[2], q[1], q[0]];
+    for (const v of [a, b, d, a, d, e]) {
+      pos.push(v.x, v.y, v.z);
+      col.push(c.r, c.g, c.b);
+    }
+  };
+  const up = new THREE.Vector3(0, 1, 0);
+  // 24 blocks round the wall and 2 over the doorway, each of three flat sides; the drum below uses the very same corners.
+  const from = TOWER.door1;
+  const open = TOWER.door1 - TOWER.door0;
+  const BLOCKS = 24;
+  for (let i = 0; i < BLOCKS + 2; i++) {
+    const door = i >= BLOCKS;
+    const w = door ? open / 2 : (360 - open) / BLOCKS;
+    const u0 = door ? from + 360 - open + (i - BLOCKS) * w : from + i * w;
+    for (let k = 0; k < 3; k++) {
+      const [a, b] = [u0 + (w * k) / 3, u0 + (w * (k + 1)) / 3];
+      const out = pt((a + b) / 2, 1, 0).sub(pt(0, 0, 0));
+      const back = out.clone().negate();
+      for (let s = 0; s < 4; s++) face([pt(a, TOWER.wall, (s * H) / 4 - (s ? 0 : 0.4)), pt(b, TOWER.wall, (s * H) / 4 - (s ? 0 : 0.4)), pt(b, TOWER.wall, ((s + 1) * H) / 4), pt(a, TOWER.wall, ((s + 1) * H) / 4)], out, s % 2 ? cream : red);
+      if (door) continue;
+      const { in: ri, out: ro, top, cap, lip } = PARAPET;
+      const c = i % 2 ? cream : red;
+      const [t0, t1] = [H + top, H + top + cap];
+      face([pt(a, ro, H), pt(b, ro, H), pt(b, ro, t0), pt(a, ro, t0)], out, c);
+      face([pt(a, ri, H - 0.02), pt(b, ri, H - 0.02), pt(b, ri, t0), pt(a, ri, t0)], back, c);
+      face([pt(a, ro + lip, t0), pt(b, ro + lip, t0), pt(b, ro + lip, t1), pt(a, ro + lip, t1)], out, stone);
+      face([pt(a, ri - lip, t0), pt(b, ri - lip, t0), pt(b, ri - lip, t1), pt(a, ri - lip, t1)], back, stone);
+      face([pt(a, ro, t0), pt(b, ro, t0), pt(b, ro + lip, t0), pt(a, ro + lip, t0)], up.clone().negate(), stone);
+      face([pt(a, ri - lip, t0), pt(b, ri - lip, t0), pt(b, ri, t0), pt(a, ri, t0)], up.clone().negate(), stone);
+      face([pt(a, ri - lip, t1), pt(b, ri - lip, t1), pt(b, ro + lip, t1), pt(a, ro + lip, t1)], up, stone);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
 const white = new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, side: THREE.DoubleSide });
 export function lighthouse(p: P): void {
   const { x, y: z } = SOUTH_BEACH.tower;
@@ -495,28 +547,31 @@ export function lighthouse(p: P): void {
   walk.castShadow = walk.receiveShadow = true;
   p.add(walk);
   const g = at(p, x, 0, z);
-  // The drum in four broad bands, red and cream: seen from the gate over the whole shore.
-  for (let i = 0; i < 4; i++) painted(cyl(g, TOWER.wall, TOWER.wall, H / 4, i % 2 ? PLASTER() : 'red', 0, (i * H) / 4, 0, 28), 'plaster');
-  // The parapet, open at the door from the landing.
-  for (let u = 0; u < 360; u += 12) {
-    if (u + 6 > TOWER.door0 && u + 6 < TOWER.door1) continue;
-    const m = painted(slab(g, 0.62, 0.55, 0.4, (u / 12) % 2 ? PLASTER() : 'red'), 'plaster');
-    m.position.set(Math.cos(rad(u + 6)) * 3.2, H + 0.27, Math.sin(rad(u + 6)) * 3.2);
-    m.rotation.y = -rad(u + 6) + Math.PI / 2;
+  const wall = painted(new THREE.Mesh(towerWall(), white), 'plaster');
+  wall.castShadow = wall.receiveShadow = true;
+  p.add(wall);
+  // A square post on each end of the parapet: the way through from the landing.
+  for (const u of [TOWER.door0, TOWER.door1]) {
+    const post = painted(slab(g, 0.86, 0.86, 0.42, 'silver', Math.cos(rad(u)) * PARAPET.mid, H - 0.02, Math.sin(rad(u)) * PARAPET.mid), 'stone');
+    post.rotation.y = -rad(u);
   }
-  // The rope rail along the stairs.
-  for (let u: number = TOWER.climb0; u <= TOWER.land1; u += 10.5) {
-    const h = Math.min(H, (H * (u - TOWER.climb0)) / (TOWER.climb1 - TOWER.climb0));
-    const c = rad(u);
-    cyl(g, 0.05, 0.05, 0.72, 'walnut', Math.cos(c) * 5.36, h, Math.sin(c) * 5.36, 5);
-    if (u + 10.5 > TOWER.land1) continue;
-    const h2 = Math.min(H, (H * (u + 10.5 - TOWER.climb0)) / (TOWER.climb1 - TOWER.climb0));
-    const c2 = rad(u + 10.5);
-    const [ax, ay, az, bx, by, bz] = [Math.cos(c) * 5.36, h + 0.62, Math.sin(c) * 5.36, Math.cos(c2) * 5.36, h2 + 0.62, Math.sin(c2) * 5.36];
-    const rope = slab(g, 0.045, 0.045, Math.hypot(bx - ax, by - ay, bz - az), 'sand');
-    rope.position.set((ax + bx) / 2, (ay + by) / 2 - 0.05, (az + bz) / 2);
-    rope.lookAt(rope.parent!.localToWorld(new THREE.Vector3(bx, by - 0.05, bz)));
-  }
+  // The rope rail: a post on every tread, on along the landing and in to the parapet, so the drop is closed all round.
+  const stops: [number, number, number][] = [];
+  const span = (TOWER.climb1 - TOWER.climb0) / STEPS;
+  for (let i = 0; i < STEPS; i++) stops.push([TOWER.climb0 + (i + 0.5) * span, 5.34, (H * (i + 0.5)) / STEPS]);
+  for (const u of [290, 299, 308, 316.5, TOWER.land1 - 1.6]) stops.push([u, 5.34, H]);
+  for (const r of [4.45, TOWER.wall + 0.1]) stops.push([TOWER.land1 - 1.6 * (5.34 / r), r, H]);
+  const at3 = ([u, r, h]: [number, number, number], up: number): THREE.Vector3 => new THREE.Vector3(Math.cos(rad(u)) * r, h + up, Math.sin(rad(u)) * r);
+  stops.forEach((s, i) => {
+    const foot = at3(s, 0);
+    cyl(g, 0.05, 0.05, 0.74, 'walnut', foot.x, foot.y - 0.02, foot.z, 5);
+    const next = stops[i + 1];
+    if (!next) return;
+    const [a, b] = [at3(s, 0.6), at3(next, 0.6)];
+    const rope = slab(g, 0.05, 0.05, a.distanceTo(b) + 0.03, 'sand');
+    rope.position.copy(a).lerp(b, 0.5);
+    rope.lookAt(rope.parent!.localToWorld(b.clone()));
+  });
   // The lamp house on the terrace: a stone ring, four posts, a red cap with a gold ball. The lamp itself is beachScene3d's (it lights up).
   painted(cyl(g, 0.72, 0.8, 0.62, 'silver', 0, H, 0, 12), 'stone');
   for (const a of [0.8, 2.37, 3.94, 5.51]) cyl(g, 0.06, 0.06, 1.5, 'dusk', Math.cos(a) * 0.68, H + 0.6, Math.sin(a) * 0.68, 5);
@@ -524,9 +579,9 @@ export function lighthouse(p: P): void {
   painted(cyl(g, 0.08, 0.98, 0.95, 'red', 0, H + 2.19, 0, 12), 'none');
   painted(ball(g, 0.16, 'gold', 0, H + 3.2, 0, 1), 'none');
   // Rocks at its foot, open at the stairs.
-  for (let i = 0; i < 26; i++) {
-    const u = 16 + (i / 25) * 318;
-    boulder(g, Math.cos(rad(u)) * (6 + rnd(i) * 0.4), 0.05, Math.sin(rad(u)) * (6 + rnd(i) * 0.4), 0.5 + rnd(i + 40) * 0.42, i + 60, i % 3 ? ROCK() : DARKROCK());
+  for (let i = 0; i < 34; i++) {
+    const u = 17 + (i / 33) * 312;
+    boulder(g, Math.cos(rad(u)) * (6 + rnd(i) * 0.4), 0.05, Math.sin(rad(u)) * (6 + rnd(i) * 0.4), 0.66 + rnd(i + 40) * 0.26, i + 60, i % 3 ? ROCK() : DARKROCK());
   }
   for (const u of [-13, 13]) lanternPost(p, x + Math.cos(rad(u)) * 6.5, 0, z + Math.sin(rad(u)) * 6.5);
 }

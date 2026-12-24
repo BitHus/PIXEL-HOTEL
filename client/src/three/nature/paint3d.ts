@@ -149,11 +149,18 @@ export function painted<T extends THREE.Object3D>(o: T, p: Pattern): T {
 const view = {
   uPeep: { value: new THREE.Vector4(0, 0, 0, 0) },
   uCut: { value: 99 },
+  /** The hole's edge: whole inside x, closed outside y (world units). */
+  uRim: { value: new THREE.Vector2(1.35, 2.5) },
 };
-/** The player's place (world units); null closes the peephole. */
-export function setPeephole(at: { x: number; y?: number; z: number } | null): void {
-  if (at) view.uPeep.value.set(at.x, at.y ?? 0.8, at.z, 1);
+/**
+ * The player's place (world units); null closes the peephole. `open` 0..1 = how far it stands open (a place that only opens it while you are
+ * really hidden lets it grow and close), `clean` = a small hole with a clean edge instead of the wide dotted one.
+ */
+export function setPeephole(at: { x: number; y?: number; z: number } | null, open = 1, clean = false): void {
+  if (at) view.uPeep.value.set(at.x, at.y ?? 0.8, at.z, open);
   else view.uPeep.value.w = 0;
+  if (clean) view.uRim.value.set(1.3, 1.302);
+  else view.uRim.value.set(1.35, 2.5);
 }
 /** The height the north (castle) side is cut at (world units); 99 = whole. */
 export function setNearCut(h: number): void {
@@ -178,6 +185,7 @@ export function natureMaterial(o: NatureMaterialOpts = {}): THREE.MeshStandardMa
     s.uniforms.uPat = { value: patternTexture() };
     s.uniforms.uPeep = view.uPeep;
     s.uniforms.uCut = view.uCut;
+    s.uniforms.uRim = view.uRim;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float pat;\nvarying float vPat;\nvarying vec3 vNatP;\nvarying vec3 vNatN;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -195,6 +203,7 @@ export function natureMaterial(o: NatureMaterialOpts = {}): THREE.MeshStandardMa
         uniform sampler2DArray uPat;
         uniform vec4 uPeep;
         uniform float uCut;
+        uniform vec2 uRim;
         varying float vPat;
         varying vec3 vNatP;
         varying vec3 vNatN;
@@ -203,11 +212,11 @@ export function natureMaterial(o: NatureMaterialOpts = {}): THREE.MeshStandardMa
         }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         ${cut ? 'if ((vNatP.z < 1.0 || (vNatP.z < 2.2 && vNatP.y > 1.3 && abs(vNatP.x - 24.0) < 6.0)) && vNatP.y > (vNatP.z < -1.3 ? uCut - 0.65 : uCut)) discard;' : ''}
-        ${peep ? `if (uPeep.w > 0.5 && vNatP.y > 0.5) {
+        ${peep ? `if (uPeep.w > 0.02 && vNatP.y > 0.5) {
           vec3 natA = (viewMatrix * vec4(uPeep.xyz, 1.0)).xyz;
           vec3 natV = -vViewPosition;
           if (natV.z - natA.z > 1.1) {
-            float natR = smoothstep(1.35, 2.5, length((natV.xy - natA.xy) * vec2(1.0, 0.85)));
+            float natR = smoothstep(uRim.x * uPeep.w, uRim.y * uPeep.w, length((natV.xy - natA.xy) * vec2(1.0, 0.85)));
             if (natR < 1.0 && natR <= natDither(floor(gl_FragCoord.xy * 0.5)) + 0.02) discard;
           }
         }` : ''}
@@ -228,6 +237,6 @@ export function natureMaterial(o: NatureMaterialOpts = {}): THREE.MeshStandardMa
           diffuseColor.rgb *= mix(0.66, 1.0, smoothstep(0.0, 0.5, vNatP.y + max(0.0, vNatN.y) * 0.5));
         }`);
   };
-  m.customProgramCacheKey = () => `nature1:${peep ? 1 : 0}${cut ? 1 : 0}`;
+  m.customProgramCacheKey = () => `nature2:${peep ? 1 : 0}${cut ? 1 : 0}`;
   return m;
 }

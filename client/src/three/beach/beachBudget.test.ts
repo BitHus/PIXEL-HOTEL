@@ -1,9 +1,9 @@
 // SOUTH BEACH offline: the drawn place agrees with its data and stays within the frame's budget.
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
-import { BEACH_TIDE_MS, beachBlocked, beachTide, beachTideSpots, SOUTH_BEACH, SOUTH_BEACH_TOWER_H, southBeachRoom } from '@pixel-hotel/shared';
+import { BEACH_TIDE_MS, beachBlocked, beachTide, beachTideSpots, SOUTH_BEACH, SOUTH_BEACH_TOWER_H, southBeachRoom, TOWER } from '@pixel-hotel/shared';
 import { feetY, groundY, HIGH_SHORE, SEA_HIGH, SEA_LOWEST, seaY } from './beachLand.ts';
-import { BUILT } from './beachModels.ts';
+import { BUILT, towerWall } from './beachModels.ts';
 import { buildSouthBeachWorld } from './beachScene3d.ts';
 import { createBeachThings } from './beachThings3d.ts';
 import { findLanding } from '../square/shoreWave.ts';
@@ -21,6 +21,23 @@ it('feet stand on the drawn ground wherever there is sand, on the pier and on th
   expect(feetY(SOUTH_BEACH.bottle.x, SOUTH_BEACH.bottle.y)).toBe(0);
   expect(feetY(SOUTH_BEACH.tower.x + 1.4, SOUTH_BEACH.tower.y)).toBeCloseTo(SOUTH_BEACH_TOWER_H, 3);
   expect([seaY(0), seaY(1)]).toEqual([SEA_LOWEST, SEA_HIGH]);
+});
+
+it('the wall round the lighthouse terrace is one closed ring, open only at the doorway', () => {
+  const g = towerWall();
+  const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial());
+  const { x, y } = SOUTH_BEACH.tower;
+  const down = new THREE.Vector3(0, -1, 0);
+  for (let u = 0.5; u < 360; u += 1) {
+    const a = ((TOWER.footDeg - u) * Math.PI) / 180;
+    const [cx, cz] = [Math.cos(a), Math.sin(a)];
+    const top = new THREE.Raycaster(new THREE.Vector3(x + cx * 3.18, 20, y + cz * 3.18), down).intersectObject(mesh)[0]?.point.y ?? 0;
+    // From outside, half way up the wall: something stands there, whichever side you look from.
+    const front = new THREE.Raycaster(new THREE.Vector3(x + cx * 9, SOUTH_BEACH_TOWER_H + 0.25, y + cz * 9), new THREE.Vector3(-cx, 0, -cz), 0, 6.2).intersectObject(mesh).length > 0;
+    const door = u > TOWER.door0 && u < TOWER.door1;
+    expect([u, top > SOUTH_BEACH_TOWER_H + 0.5, front]).toEqual([u, !door, !door]);
+  }
+  g.dispose();
 });
 
 it.each([true, false])('snow %s: the whole shore stays under 160k triangles in one mesh a chunk, and cleans up', (snow) => {
