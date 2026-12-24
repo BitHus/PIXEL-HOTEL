@@ -7,7 +7,7 @@
   "squareTravel": {
     "tavern": {"text":"Walk to your tavern's lit door","hint":"Follow the arrow up the street to the lit door and tap it: your first guest waits. Lost? Worlds, then Your tavern."},
     "realm": {"text":"Open Worlds and travel to your land","hint":"Tap the Worlds button, then the World tab, Your land and Go there."},
-    "lakeside": {"text":"Walk to the town park","hint":"Walk out of the castle square by the west road, or tap Worlds, then the World tab, Town park and Go there."}
+    "lakeside": {"text":"Walk to the town park","hint":"Walk out of the castle square by the west road, or tap Worlds, then the World tab, Park and Go there."}
   },
   "_landDoor": "W8 YOUR LAND + FH-B LAND CHAPTER (15 Dec): the land is reached by the tavern's garden door (in the kitchen's back wall; for everyone while LAND_DOOR_ENABLED): the card line + hint of a land step while the player is indoors (the guide mark stands on that door). text at most 8 words.",
   "landDoor": {"text":"Walk through the garden door in the kitchen","hint":"The garden door is the glowing ring in the kitchen's back wall: walk through it, your land is right outside. Your ale brews meanwhile."},

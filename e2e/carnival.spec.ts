@@ -57,7 +57,6 @@ test.describe('carnival off (?carnival=0, the kill switch)', () => {
     await expect(exit).toHaveClass(/later/);
     await expect(exit).toHaveAttribute('title', /\(later\)$/);
     await expect(page.locator('#ui .town-map .tw-exit.fair')).toHaveCount(0);
-    await expect(page.locator('#ui .town-map .tw-legend-word', { hasText: 'Road to the carnival' })).toHaveCount(0);
   });
 });
 
@@ -71,10 +70,6 @@ test.describe('carnival on (?carnival=1)', () => {
     await expect(exit).toHaveClass(/fair/);
     await expect(exit).toHaveAttribute('title', 'Carnival');
     await expect(exit).toHaveAttribute('aria-label', 'Carnival: walk there');
-    // The legend is folded on a phone: open it, then it names the road.
-    const legend = page.locator('#ui .town-map .tw-legend');
-    if (!(await legend.evaluate((d) => (d as HTMLDetailsElement).open))) await legend.locator('summary').click();
-    await expect(page.locator('#ui .town-map .tw-legend-word', { hasText: 'Road to the carnival' })).toBeVisible();
     await exit.click();
     // The walk from the town's arrival point to the east wall gap is about half the town: give it time.
     await expect.poll(() => inGrounds(page), { timeout: 45_000, intervals: [500] }).toBe(true);

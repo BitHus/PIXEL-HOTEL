@@ -389,7 +389,6 @@ export function setupPlaces3d(h: Places3dHooks) {
   let wishLines: Partial<Record<Place, string>> = {};
   const travel = createTravelMap(h.ui, {
     oneWorld: h.oneWorld ?? false,
-    park: parkOn(),
     go: goPlace,
     myRoom: () => goPlace('hotel'),
     rooms: () => hotel?.source.rows() ?? [],
@@ -408,6 +407,7 @@ export function setupPlaces3d(h: Places3dHooks) {
     },
     grand: { status: () => hotel?.status() ?? '', here: () => (hotel?.inHotel ?? false) && away() === null, go: goGrand },
     ...(h.square ? { square: { status: () => square?.status() ?? '', here: () => (square?.inSquare ?? false) && away() === null, go: goSquare } } : {}),
+    ways: () => ({ ...(beach ? { beach: { here: beach.inBeach } } : {}), ...(carnival ? { carnival: { here: carnival.inGrounds } } : {}) }),
     // P4 ONE TRAVEL SHEET: on the square the Town tab swaps to the town map (square/worldsRoute.ts says where the player stands).
     wishes: () => wishLines,
     worlds: { shown: () => worldsLinks()?.shown() ?? false, hereName: () => worldsLinks()?.hereName() ?? null, open: () => worldsLinks()?.open() },

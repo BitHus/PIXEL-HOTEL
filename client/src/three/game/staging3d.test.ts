@@ -42,7 +42,6 @@ function clientNames(): { tiles: Set<string>; pins: Set<string> } {
   }
   const map = readFileSync(new URL('./travelMap3d.ts', import.meta.url), 'utf8');
   const pins = new Set<string>([...map.matchAll(/name: '([^']+)'/g)].map((m) => m[1]!));
-  if (/'Town park'/.test(map)) pins.add('Town park');
   return { tiles, pins };
 }
 
