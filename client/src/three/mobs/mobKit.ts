@@ -4,15 +4,16 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { PaletteName } from '@pixel-hotel/shared';
+import { CRYSTAL_VIOLET, type PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
+import { finishParts, type FinishMat, type FinishOpts, type FinishPart } from '../models/finish.ts';
+import type { P3 } from './facets.ts';
 import { mobGlow, type MobGlow } from './mobGlow.ts';
 
 export type Layer = 'lit' | 'jelly' | 'glow' | 'hull';
 
 /** A palette colour, or a shade between two of them (24 Dec: 3D materials may use in-between shades). */
-export type Tone = PaletteName | THREE.Color;
-const toneColor = (t: Tone): THREE.Color => (t instanceof THREE.Color ? t : new THREE.Color(hex(t)));
+export type Tone = Tint | THREE.Color;
 
 export interface PartOpts {
   /** Corner radius. */
@@ -27,11 +28,26 @@ export interface PartOpts {
   outline?: boolean;
   /** Part of an eye: its middle height; asleep the part folds onto that line (mobGlow.ts). */
   lid?: number;
+  /** Glow layer only: bakes light and dark into the part by the way its surface faces; the number = how bright. */
+  dim?: number;
   /** The colour at the part's TOP (the part's own colour is at its foot): one soft ramp over its height. Only with kit.grade. */
   to?: Tone;
   /** A baked sheen of this colour where the part faces up and forward (brass, wax: no reflections needed). Only with kit.grade. */
   sheen?: Tone;
+  /** What it is made of (only with kit.finish; missing = plain). */
+  mat?: FinishMat;
+  /** The way of the wood in the part's own frame, before `rot` (missing = its longest edges). */
+  grain?: 'x' | 'y' | 'z';
+  /** A second colour that ends ragged (paint, wine): how much, 0..1, at a point of the JOINT's space. Only with kit.finish. */
+  coat?: FinishPart['coat'];
+  /** Baked vertex shading: changes the colour of one point (its place and facing in the joint's space). Runs last. */
+  paint?: Paint;
 }
+export type Paint = (c: THREE.Color, p: P3, n: P3) => void;
+
+/** A palette colour, the one extra 3D crystal colour ('violet', shared palette.ts), or a shade between two tints (share of the second, 0..1). */
+export type Tint = PaletteName | 'violet' | readonly [Tint, Tint, number];
+export const tint = (c: Tone): THREE.Color => (c instanceof THREE.Color ? c.clone() : typeof c === 'string' ? new THREE.Color(c === 'violet' ? CRYSTAL_VIOLET : hex(c)) : tint(c[0]).lerp(tint(c[1]), c[2]));
 
 /** How far the elite outline stands off a part (units). */
 export const HULL = 0.022;
@@ -187,6 +203,32 @@ function turnGeo(profile: readonly (readonly [number, number])[], sides: number)
   return new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), sides);
 }
 
+/** The same with every sharp bend of the profile kept as an edge (kit.finish: the edges wear). */
+function turnHard(profile: readonly (readonly [number, number])[], sides: number): THREE.BufferGeometry {
+  const way = profile.slice(1).map(([r, y], i) => new THREE.Vector2(y - profile[i]![1], profile[i]![0] - r).normalize());
+  const soft = (i: number, j: number): THREE.Vector2 => (way[j] && way[i]!.dot(way[j]!) > 0.8 ? way[i]!.clone().add(way[j]!).normalize() : way[i]!);
+  const pos: number[] = [];
+  const nor: number[] = [];
+  way.forEach((_, s) => {
+    const ends = [[profile[s]!, soft(s, s - 1)], [profile[s + 1]!, soft(s, s + 1)]] as const;
+    for (let i = 0; i < sides; i++)
+      for (const t of [[[0, 0], [0, 1], [1, 1]], [[0, 0], [1, 1], [1, 0]]] as const satisfies readonly (readonly (readonly [0 | 1, 0 | 1])[])[]) {
+        const two = t[1][0]; // the end of the piece this triangle has two corners on
+        if (ends[two]![0][0] === 0) continue;
+        for (const [e, k] of t) {
+          const a = ((i + k) / sides) * Math.PI * 2;
+          const [[r, y], n] = ends[e]!;
+          pos.push(Math.sin(a) * r, y, Math.cos(a) * r);
+          nor.push(Math.sin(a) * n.x, n.y, Math.cos(a) * n.x);
+        }
+      }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  return g;
+}
+
 /** A flat sheet seen from both sides (wings, cloth, ears): the outline in x, y, lying in the plane z = 0. */
 function sheetGeo(outline: readonly (readonly [number, number])[]): THREE.BufferGeometry {
   const tri = THREE.ShapeUtils.triangulateShape(outline.map(([x, y]) => new THREE.Vector2(x, y)), []);
@@ -196,7 +238,7 @@ function sheetGeo(outline: readonly (readonly [number, number])[]): THREE.Buffer
     const [a, b, c] = f.map((i) => outline[i]!) as [readonly [number, number], readonly [number, number], readonly [number, number]];
     const ccw = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0;
     for (const s of [1, -1]) {
-      for (const q of (s > 0) === ccw ? [a, b, c] : [a, c, b]) pos.push(q[0], q[1], s * 0.004);
+      for (const q of (s > 0) === ccw ? [a, b, c] : [a, c, b]) pos.push(q[0], q[1], s * 0.0005); // nearly one plane: no slit to look into from the side
       for (let i = 0; i < 3; i++) nor.push(0, 0, s);
     }
   }
@@ -210,6 +252,11 @@ interface Piece {
   joint: THREE.Group;
   layer: Layer;
   geo: THREE.BufferGeometry;
+  opts: PartOpts;
+  /** The tone's name ('' = a mix, or part of an eye). */
+  tone: string;
+  /** The way of the wood in the joint's space. */
+  grain?: THREE.Vector3;
 }
 
 export interface Rest {
@@ -226,6 +273,14 @@ export interface Mats {
   hull: THREE.MeshBasicMaterial;
 }
 
+/** Finished meshes per look and joint. Disposing one only frees the card's copy: it is sent again when the look comes back. */
+const finishedMeshes = new Map<string, Map<string, THREE.BufferGeometry>>();
+
+/** What a tone is made of on a mob (finish.byTone). Bone = the soft wax pattern; cloth, eyes and jelly stay plain. */
+const STUFF: Readonly<Record<string, FinishMat>> = {
+  cream: 'stone', sand: 'stone', tan: 'stone', slate: 'stone', steel: 'iron', silver: 'iron', dusk: 'iron', gold: 'brass', amber: 'brass', oak: 'wood', walnut: 'wood', rust: 'iron',
+};
+
 export class MobKit {
   readonly root = new THREE.Group();
   /** Everything of the body hangs under `pose` (hurt and death move it as a whole). */
@@ -235,6 +290,8 @@ export class MobKit {
   readonly glow: MobGlow;
   /** MOBS 22 DEC: baked form shading (undersides and feet of parts darker, tops lighter) and two-colour ramps (PartOpts.to). */
   grade = false;
+  /** The shared last step (models/finish.ts): grain, worn edges, crevice shadow, dirt. Set it before the first part; bake() runs it. */
+  finish: (FinishOpts & { /** A name for this exact look: the finished meshes are kept, so the next one of its kind costs nothing. */ key?: string; /** Parts without a `mat` get one by their tone (STUFF), and the net is not cut finer: for the everyday mobs with a small budget. */ byTone?: boolean }) | null = null;
   private readonly pieces: Piece[] = [];
   private readonly joints: THREE.Object3D[] = [];
 
@@ -259,13 +316,14 @@ export class MobKit {
     return g;
   }
 
-  private put(joint: THREE.Group, geo: THREE.BufferGeometry, color: Tone, layer: Layer, at: readonly [number, number, number], rot?: readonly [number, number, number] | THREE.Quaternion, lid?: number, to?: Tone, sheen?: Tone): void {
+  private put(joint: THREE.Group, geo: THREE.BufferGeometry, color: Tone, layer: Layer, at: readonly [number, number, number], rot?: readonly [number, number, number] | THREE.Quaternion, o: PartOpts = {}): void {
+    const { lid, to, sheen } = o;
     const flat = geo.index ? geo.toNonIndexed() : geo;
     if (flat !== geo) geo.dispose();
     for (const name of Object.keys(flat.attributes)) if (name !== 'position' && name !== 'normal') flat.deleteAttribute(name);
     const q = rot instanceof THREE.Quaternion ? rot : new THREE.Quaternion().setFromEuler(new THREE.Euler(...(rot ?? [0, 0, 0])));
     flat.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...at), q, new THREE.Vector3(1, 1, 1)));
-    const col = toneColor(color);
+    const col = tint(color);
     const n = (flat.attributes.position as THREE.BufferAttribute).count;
     const colors = new Float32Array(n * 3);
     if (this.grade && layer !== 'hull') {
@@ -274,13 +332,13 @@ export class MobKit {
       flat.computeBoundingBox();
       const { min, max } = flat.boundingBox!;
       const high = Math.max(1e-4, max.y - min.y);
-      const top = to ? toneColor(to) : col;
+      const top = to ? tint(to) : col;
       const mix = new THREE.Color();
-      const glint = sheen ? toneColor(sheen) : null;
+      const glint = sheen ? tint(sheen) : null;
       for (let i = 0; i < n; i++) {
         const k = (p.getY(i) - min.y) / high;
         mix.copy(col).lerp(top, ease(k));
-        if (layer !== 'glow') mix.multiplyScalar(0.8 + 0.2 * nr.getY(i) + 0.14 * k);
+        if (layer !== 'glow') mix.multiplyScalar(this.finish ? 0.92 + 0.12 * nr.getY(i) + 0.06 * k : 0.8 + 0.2 * nr.getY(i) + 0.14 * k);
         if (glint) mix.lerp(glint, 0.75 * Math.max(0, nr.getX(i) * -0.3 + nr.getY(i) * 0.7 + nr.getZ(i) * 0.65) ** 5);
         mix.toArray(colors, i * 3);
       }
@@ -289,7 +347,7 @@ export class MobKit {
     const lids = new Float32Array(n * 2);
     if (lid !== undefined) for (let i = 0; i < n; i++) lids.set([lid, 1], i * 2);
     flat.setAttribute('aLid', new THREE.BufferAttribute(lids, 2));
-    this.pieces.push({ joint, layer, geo: flat });
+    this.pieces.push({ joint, layer, geo: flat, opts: o, tone: typeof color === 'string' && lid === undefined ? color : '', grain: o.grain && new THREE.Vector3(+(o.grain === 'x'), +(o.grain === 'y'), +(o.grain === 'z')).applyQuaternion(q) });
   }
 
   private outlined(o: PartOpts, size: number): boolean {
@@ -298,7 +356,7 @@ export class MobKit {
 
   /** A rounded box centred at (x, y, z). */
   box(j: THREE.Group, w: number, h: number, d: number, color: Tone, x = 0, y = 0, z = 0, o: PartOpts = {}): void {
-    this.put(j, boxGeo(w, h, d, o, 0), color, o.layer ?? 'lit', [x, y, z], o.rot, o.lid, o.to);
+    this.put(j, boxGeo(w, h, d, o, 0), color, o.layer ?? 'lit', [x, y, z], o.rot, o);
     if (this.outlined(o, Math.max(w, h, d))) this.put(j, boxGeo(w, h, d, o, HULL), 'orange', 'hull', [x, y, z], o.rot);
   }
 
@@ -311,7 +369,7 @@ export class MobKit {
     const len = dir.length();
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
     const at: [number, number, number] = [mid.x, mid.y, mid.z];
-    this.put(j, boxGeo(t, len, t, o, 0), color, o.layer ?? 'lit', at, q, undefined, o.to);
+    this.put(j, boxGeo(t, len, t, o, 0), color, o.layer ?? 'lit', at, q, o);
     if (this.outlined(o, len)) this.put(j, boxGeo(t, len, t, o, HULL), 'orange', 'hull', at, q);
   }
 
@@ -320,41 +378,95 @@ export class MobKit {
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...(o.rot ?? [0, 0, 0])));
     const mid = new THREE.Vector3(0, h / 2, 0).applyQuaternion(q).add(new THREE.Vector3(x, y, z));
     const sides = o.sides ?? 5;
-    this.put(j, new THREE.ConeGeometry(r, h, sides), color, o.layer ?? 'lit', [mid.x, mid.y, mid.z], q, undefined, o.to);
+    this.put(j, new THREE.ConeGeometry(r, h, sides), color, o.layer ?? 'lit', [mid.x, mid.y, mid.z], q, o);
     if (this.outlined(o, h)) this.put(j, new THREE.ConeGeometry(r + HULL, h + HULL * 2.4, sides), 'orange', 'hull', [mid.x, mid.y, mid.z], q);
   }
 
   /** A rounded lump centred at (x, y, z) (lumpGeo: n = how square, seg = faces round and up). */
   lump(j: THREE.Group, w: number, h: number, d: number, color: Tone, x: number, y: number, z: number, o: PartOpts & { n?: number; seg?: readonly [number, number]; cut?: number } = {}): void {
     const [ws, hs] = o.seg ?? [10, 7];
-    this.put(j, lumpGeo(w, h, d, o.n, ws, hs, o.cut), color, o.layer ?? 'lit', [x, y, z], o.rot, o.lid, o.to, o.sheen);
+    this.put(j, lumpGeo(w, h, d, o.n, ws, hs, o.cut), color, o.layer ?? 'lit', [x, y, z], o.rot, o);
     if (this.outlined(o, Math.max(w, h, d))) this.put(j, lumpGeo(w + HULL * 2, h + HULL * 2, d + HULL * 2, o.n, 8, 5), 'orange', 'hull', [x, y, z], o.rot);
   }
 
   /** A tapering tube through points in the joint's space. */
   tube(j: THREE.Group, points: readonly V3[], radii: readonly number[], color: Tone, o: PartOpts & { sides?: number } = {}): void {
-    this.put(j, tubeGeo(points, radii, o.sides ?? 6), color, o.layer ?? 'lit', [0, 0, 0], undefined, undefined, o.to, o.sheen);
+    this.put(j, tubeGeo(points, radii, o.sides ?? 6), color, o.layer ?? 'lit', [0, 0, 0], undefined, o);
     if (this.outlined(o, 1)) this.put(j, tubeGeo(points, radii.map((r) => r + HULL), 5), 'orange', 'hull', [0, 0, 0]);
   }
 
   /** A turned shape round y: [radius, height] points from the foot up. */
   turn(j: THREE.Group, profile: readonly (readonly [number, number])[], color: Tone, x: number, y: number, z: number, o: PartOpts & { sides?: number } = {}): void {
-    this.put(j, turnGeo(profile, o.sides ?? 12), color, o.layer ?? 'lit', [x, y, z], o.rot, undefined, o.to, o.sheen);
+    this.put(j, (this.finish ? turnHard : turnGeo)(profile, o.sides ?? 12), color, o.layer ?? 'lit', [x, y, z], o.rot, o);
     if (this.outlined(o, 1)) this.put(j, turnGeo(profile.map(([r, h]) => [r + HULL, h] as const), 8), 'orange', 'hull', [x, y, z], o.rot);
   }
 
   /** A thin two-sided sheet (outline in x, y). */
   sheet(j: THREE.Group, outline: readonly (readonly [number, number])[], color: Tone, x: number, y: number, z: number, o: PartOpts = {}): void {
-    this.put(j, sheetGeo(outline), color, o.layer ?? 'lit', [x, y, z], o.rot, undefined, o.to);
+    this.put(j, sheetGeo(outline), color, o.layer ?? 'lit', [x, y, z], o.rot, o);
+  }
+
+  /** The last part put in: its light and dark baked into its colours (nothing lights the glow layer). */
+  private bakeLight(dim: number): void {
+    const { normal: n, color: c } = this.pieces[this.pieces.length - 1]!.geo.attributes as Record<string, THREE.BufferAttribute>;
+    for (let i = 0; i < c!.count; i++) {
+      const k = (0.8 + 0.2 * n!.getY(i) - 0.06 * n!.getX(i)) * dim;
+      c!.setXYZ(i, c!.getX(i) * k, c!.getY(i) * k, c!.getZ(i) * k);
+    }
+  }
+
+  private paintLast(paint: Paint): void {
+    const { position: p, normal: n, color } = this.pieces[this.pieces.length - 1]!.geo.attributes as Record<string, THREE.BufferAttribute>;
+    const c = new THREE.Color();
+    for (let i = 0; i < color!.count; i++) {
+      paint(c.fromBufferAttribute(color!, i), [p!.getX(i), p!.getY(i), p!.getZ(i)], [n!.getX(i), n!.getY(i), n!.getZ(i)]);
+      c.toArray(color!.array, i * 3);
+    }
+  }
+
+  /** A soft light spot round a glowing thing: one additive disc that always faces the camera and fades out to its edge. */
+  halo(j: THREE.Group, radius: number, color: Tint, strength: number, x = 0, y = 0, z = 0): THREE.Mesh {
+    const g = new THREE.CircleGeometry(radius, 16);
+    const c = tint(color).multiplyScalar(strength);
+    // Vertex 0 is the middle, the rest is the rim: bright to black = to nothing.
+    g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position!.count }, (_, i) => (i ? [0, 0, 0] : c.toArray())).flat(), 3));
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.name = 'halo';
+    m.position.set(x, y, z);
+    m.raycast = () => {};
+    const at = new THREE.Vector3();
+    const size = new THREE.Vector3();
+    const q = new THREE.Quaternion();
+    m.onBeforeRender = (_r, _s, camera) => {
+      m.matrixWorld.decompose(at, q, size);
+      m.matrixWorld.compose(at, camera.getWorldQuaternion(q), size);
+    };
+    j.add(m);
+    return m;
+  }
+
+  /** Flat faces (facets.ts), each a polygon counter-clockwise from outside. `dim`: see PartOpts. `hull` = the same shape a little bigger, for the elite outline. */
+  facets(j: THREE.Group, faces: readonly (readonly P3[])[], color: Tint, x = 0, y = 0, z = 0, o: { layer?: Layer; dim?: number; paint?: Paint; hull?: readonly (readonly P3[])[] } = {}): void {
+    const geo = (list: readonly (readonly P3[])[]): THREE.BufferGeometry => {
+      const pos = list.flatMap((f) => f.slice(2).flatMap((p, i) => [...f[0]!, ...f[i + 1]!, ...p]));
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.computeVertexNormals();
+      return g;
+    };
+    this.put(j, geo(faces), color, o.layer ?? 'lit', [x, y, z]);
+    if (o.dim !== undefined) this.bakeLight(o.dim);
+    if (o.paint) this.paintLast(o.paint);
+    if (this.elite && o.hull) this.put(j, geo(o.hull), 'orange', 'hull', [x, y, z]);
   }
 
   /** A gem or pebble (8 triangles) centred at (x, y, z). */
   gem(j: THREE.Group, r: number, color: Tone, x: number, y: number, z: number, o: PartOpts = {}): void {
-    this.put(j, new THREE.OctahedronGeometry(r, 0), color, o.layer ?? 'lit', [x, y, z], o.rot);
+    this.put(j, new THREE.OctahedronGeometry(r, 0), color, o.layer ?? 'lit', [x, y, z], o.rot, o);
   }
 
   /** Loose triangles with their own colours (positions and rgb, three corners each): flat faces, the same form shade as the other parts. */
-  raw(j: THREE.Group, pos: readonly number[], rgb: readonly number[]): void {
+  raw(j: THREE.Group, pos: readonly number[], rgb: readonly number[], o: PartOpts = {}): void {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute([...pos], 3));
     geo.computeVertexNormals();
@@ -363,7 +475,7 @@ export class MobKit {
     if (this.grade) for (let i = 0; i < col.length; i++) col[i]! *= 0.88 + 0.18 * nr.getY(Math.floor(i / 3));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.setAttribute('aLid', new THREE.BufferAttribute(new Float32Array(nr.count * 2), 2));
-    this.pieces.push({ joint: j, layer: 'lit', geo });
+    this.pieces.push({ joint: j, layer: 'lit', geo, opts: o, tone: '', grain: o.grain && new THREE.Vector3(+(o.grain === 'x'), +(o.grain === 'y'), +(o.grain === 'z')) });
   }
 
   /** A flat disc on the floor (soft shadows of fliers, holes). */
@@ -392,6 +504,15 @@ export class MobKit {
 
   /** Merges every joint's pieces into one mesh per layer. Returns the rest transforms of all joints. */
   bake(): Rest[] {
+    const kept = this.finish?.key ? finishedMeshes.get(this.finish.key) : undefined;
+    const fresh = new Map<string, THREE.BufferGeometry>();
+    if (this.finish) this.glow.finished = true;
+    if (this.finish && !kept) {
+      const { byTone } = this.finish;
+      if (byTone) this.finish.budget = 0;
+      this.root.updateMatrixWorld(true);
+      finishParts(this.pieces.filter((p) => p.layer === 'lit').map((p) => ({ geo: p.geo, mat: p.opts.mat ?? (byTone ? STUFF[p.tone] : undefined) ?? 'plain', place: p.joint.matrixWorld, grain: p.grain && [p.grain.x, p.grain.y, p.grain.z], coat: p.opts.coat })), this.finish);
+    }
     const by = new Map<THREE.Group, Map<Layer, THREE.BufferGeometry[]>>();
     for (const p of this.pieces) {
       let layers = by.get(p.joint);
@@ -402,7 +523,9 @@ export class MobKit {
     }
     for (const [joint, layers] of by)
       for (const [layer, geos] of layers) {
-        const merged = mergeGeometries(geos, false)!;
+        const old = layer === 'lit' ? kept?.get(joint.name) : undefined;
+        const merged = old ?? mergeGeometries(geos, false)!;
+        if (layer === 'lit') fresh.set(joint.name, merged);
         for (const g of geos) g.dispose();
         const mesh = new THREE.Mesh(merged, this.mats[layer]);
         mesh.name = `${joint.name}:${layer}`;
@@ -411,6 +534,7 @@ export class MobKit {
         if (layer === 'hull') mesh.raycast = () => {};
         joint.add(mesh);
       }
+    if (this.finish?.key && !kept) finishedMeshes.set(this.finish.key, fresh);
     this.pieces.length = 0;
     return this.joints.map((o) => ({ o, p: o.position.clone(), r: o.rotation.clone(), s: o.scale.clone() }));
   }

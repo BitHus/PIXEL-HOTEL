@@ -38,6 +38,12 @@ export const C = {
   steel: '#8b9bb4', slate: '#5a6988', dusk: '#3a4466', night: '#262b44', black: '#181425', plum: '#68386c', orchid: '#b55088',
   rose: '#f6757a', peach: '#e8b796', tan: '#c28569',
 } as const;
+/** WARE (24 Dec, owner: no warm cast; read off his sheet in neutral light): what tableware is made of, so wood, brass, iron and china stand apart.
+ * In-between shades for 3D things; the table model and its bag icon use the same ones. */
+export const WARE = {
+  brass: '#b88d3c', brassLit: '#d9b65c', brassDark: '#8a682c', wood: '#8f6440', woodLit: '#ad8054', woodDark: '#573a2a', iron: '#43596b',
+  china: '#f1efea', chinaShade: '#c6c5c4', chinaRim: '#7f94ad', crust: '#cf9850', crustDark: '#935d34',
+} as const;
 
 // ---- geometry helpers (fresh geometry per call; the bake page disposes them) ----
 /** SAME-MODEL RULE (4 Dec): 1 = the bake's full detail; lower (withCharmDetail) = fewer segments, for in-world copies of a charm

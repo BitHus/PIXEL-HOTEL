@@ -208,7 +208,9 @@ function glassCabinet(g: THREE.Group, w: number, d: number): void {
 function huntersTable(g: THREE.Group, w: number, d: number): void {
   rb(g, w * 0.98, 0.16, d * 0.94, 'oak', 0, 0.7, 0, 0.06, 2);
   for (const x of [-w / 2 + 0.22, w / 2 - 0.22]) for (const s of [-1, 1]) cy(g, 0.11, 0.085, 0.72, 'walnut', x, 0, s * (d / 2 - 0.19), 8);
-  rb(g, w - 0.6, 0.1, 0.1, 'walnut', 0, 0.24, 0, 0.03);
+  // The long stretcher runs into a cross piece between each pair of legs.
+  rb(g, w - 0.44, 0.1, 0.1, 'walnut', 0, 0.24, 0, 0.03);
+  for (const x of [-w / 2 + 0.22, w / 2 - 0.22]) rb(g, 0.1, 0.12, d - 0.4, 'walnut', x, 0.23, 0, 0.03);
   // A green cloth over the middle, a loaf and a tankard.
   bx(g, 0.56, 0.014, d * 0.95, 'forest', 0, 0.86, 0, 0);
   // Keep the hanging cloth and its raised trim clear of a bench end in the next cell.
@@ -293,13 +295,13 @@ function coffinTable(g: THREE.Group, w: number, d: number): void {
   bx(g, 0.12, 0.03, 0.4, 'gold', -w * 0.16, 0.715, 0, 0);
   bx(g, 0.36, 0.03, 0.12, 'gold', -w * 0.16, 0.716, 0, 0);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) cy(g, 0.08, 0.12, 0.56, 'night', sx * (w / 2 - 0.22), 0, sz * (d / 2 - 0.2), 8);
-  for (const sx of [-1, 1]) sph(g, 0.06, iron('steel'), sx * w * 0.3, 0.63, d * 0.44);
+  for (const sx of [-1, 1]) sph(g, 0.06, iron('steel'), sx * w * 0.3, 0.63, d * 0.41);
 }
 
 function stallTable(g: THREE.Group, w: number, d: number): void {
   rb(g, w * 0.96, 0.14, d * 0.62, 'sand', 0, 0.68, d * 0.1, 0.055);
   rb(g, w * 0.92, 0.62, 0.1, 'oak', 0, 0.08, d * 0.36, 0.04);
-  for (let i = 0; i < 3; i++) rb(g, w * 0.26, 0.4, 0.04, 'clay', (i - 1) * w * 0.3, 0.2, d * 0.41, 0.03);
+  for (let i = 0; i < 3; i++) rb(g, w * 0.26, 0.4, 0.04, 'clay', (i - 1) * w * 0.3, 0.2, d * 0.36 + 0.055, 0.03);
   for (const s of [-1, 1]) for (const z of [d * 0.38, -d * 0.4]) rb(g, 0.13, z > 0 ? 1.86 : 2.2, 0.13, 'oak', s * (w / 2 - 0.1), 0, z, 0.04);
   for (let i = 0; i < 4; i++) {
     const s = rb(g, w / 4 + 0.01, 0.09, d * 0.98, i % 2 ? 'cream' : 'crimson', -w / 2 + (w / 4) * (i + 0.5), 1.98, -0.02, 0.04);
@@ -343,7 +345,7 @@ function vineBench(g: THREE.Group, w: number): void {
 }
 
 function driftwoodBench(g: THREE.Group, w: number): void {
-  for (const x of [-w / 2 + 0.32, w / 2 - 0.32]) sph(g, 0.26, 'slate', x, 0.12, 0).scale.set(1, 0.75, 0.95);
+  for (const x of [-w / 2 + 0.32, w / 2 - 0.32]) sph(g, 0.26, 'slate', x, 0.195, 0).scale.set(1, 0.75, 0.95);
   const log = cyX(g, 0.21, w * 0.94, 'tan', 0, 0.34, 0, 10);
   log.scale.set(1, 1, 0.85);
   for (const s of [-1, 1]) cyX(g, 0.15, 0.02, 'sand', s * w * 0.472, 0.34, 0, 10).scale.set(1, 1, 0.85);
@@ -378,7 +380,7 @@ function musicBox(g: THREE.Group): void {
   rb(g, 0.6, 0.26, 0.44, 'oak', 0, 0, 0.02, 0.06, 2);
   rb(g, 0.5, 0.03, 0.34, 'crimson', 0, 0.25, 0.02, 0.01);
   const lid = rb(g, 0.6, 0.07, 0.44, 'clay', 0, 0, 0, 0.03);
-  lid.rotation.x = -1.15;
+  lid.rotation.x = 1.15; // open: its lower edge at the back of the box, the top leaning away
   lid.position.set(0, 0.45, -0.26);
   rb(g, 0.2, 0.1, 0.03, brass(), 0, 0.1, 0.245, 0.012);
   // A little dancer on the cloth and a fat brass crank.
@@ -507,6 +509,7 @@ function plaque(g: THREE.Group, w: number, h: number, y: number, c: C = 'walnut'
 function hangingSign(g: THREE.Group, w: number): void {
   rod(g, [0, 1.52, WALL], [0, 1.52, 0.52], 0.045, iron('dusk'), 6);
   rb(g, 0.14, 0.3, 0.07, iron('dusk'), 0, 1.36, WALL + 0.035, 0.03);
+  rod(g, [-0.3, 1.52, 0.35], [0.3, 1.52, 0.35], 0.03, iron('dusk'), 5); // the yoke the two hangers hang from
   for (const x of [-0.25, 0.25]) rod(g, [x, 1.52, 0.35], [x, 1.3, 0.35], 0.022, iron('dusk'), 5);
   rb(g, w * 0.8, 0.64, 0.1, 'oak', 0, 0.68, 0.35, 0.06, 2);
   rb(g, w * 0.66, 0.5, 0.03, 'walnut', 0, 0.75, 0.4, 0.03);
@@ -519,10 +522,10 @@ function hangingSign(g: THREE.Group, w: number): void {
 function menuBoard(g: THREE.Group, w: number): void {
   plaque(g, w * 0.76, 1.04, 0.28, 'oak', 0.1);
   rb(g, w * 0.62, 0.86, 0.03, 'dusk', 0, 0.37, WALL + 0.1, 0.02);
-  bx(g, w * 0.4, 0.07, 0.012, 'butter', 0, 1.07, WALL + 0.132, 0);
+  bx(g, w * 0.4, 0.07, 0.012, 'butter', 0, 1.07, WALL + 0.12, 0);
   for (let i = 0; i < 3; i++) {
-    bx(g, w * 0.3, 0.055, 0.012, 'cream', -w * 0.08, 0.88 - i * 0.18, WALL + 0.132, 0);
-    disc(g, 0.04, 0.012, 'gold', w * 0.2, 0.88 - i * 0.18, WALL + 0.134, 8);
+    bx(g, w * 0.3, 0.055, 0.012, 'cream', -w * 0.08, 0.88 - i * 0.18, WALL + 0.12, 0);
+    disc(g, 0.04, 0.012, 'gold', w * 0.2, 0.88 - i * 0.18, WALL + 0.12, 8);
   }
   rb(g, 0.34, 0.08, 0.1, 'walnut', 0.14, 0.24, WALL + 0.14, 0.03);
   cyX(g, 0.022, 0.14, 'white', 0.1, 0.34, WALL + 0.15, 5);
@@ -602,8 +605,8 @@ function wallMirror(g: THREE.Group): void {
 function tallyBoard(g: THREE.Group, w: number): void {
   rb(g, w * 0.94, 0.92, 0.1, 'oak', 0, 0.2, WALL + 0.05, 0.06, 2);
   rb(g, w * 0.76, 0.66, 0.03, 'dusk', 0, 0.38, WALL + 0.1, 0.02);
-  for (let i = 0; i < 4; i++) bx(g, 0.06, 0.4, 0.012, 'cream', -0.3 + i * 0.14, 0.52, WALL + 0.132, 0);
-  const cross = bx(g, 0.7, 0.06, 0.012, 'cream', -0.09, 0.69, WALL + 0.136, 0);
+  for (let i = 0; i < 4; i++) bx(g, 0.06, 0.4, 0.012, 'cream', -0.3 + i * 0.14, 0.52, WALL + 0.12, 0);
+  const cross = bx(g, 0.7, 0.06, 0.012, 'cream', -0.09, 0.69, WALL + 0.124, 0);
   cross.rotation.z = 0.5;
   rb(g, 0.34, 0.1, 0.03, brass(), 0, 0.24, WALL + 0.11, 0.015);
   sph(g, 0.07, brass(), 0, 1.16, WALL + 0.07);
@@ -698,10 +701,10 @@ export function plush(g: THREE.Group, p: Plush): void {
   p.extra?.(g);
 }
 
-const mousePlush: Build = (g) => plush(g, { body: 'silver', belly: 'white', ear: 'round', snout: 'white', extra: (q) => { rod(q, [0.1, 0.1, -0.2], [0.34, 0.06, -0.12], 0.025, 'rose', 5); dot(q, 0.03, 'rose', 0.34, 0.06, -0.12); } });
+const mousePlush: Build = (g) => plush(g, { body: 'silver', belly: 'white', ear: 'round', snout: 'white', extra: (q) => { rod(q, [0.1, 0.12, -0.1], [0.34, 0.06, -0.12], 0.025, 'rose', 5); dot(q, 0.03, 'rose', 0.34, 0.06, -0.12); } });
 const catPlush: Build = (g) => plush(g, { body: 'orange', belly: 'cream', ear: 'point', snout: 'cream', extra: (q) => {
-  for (const x of [-0.08, 0.08]) bx(q, 0.035, 0.012, 0.05, 'rust', x, 0.835, 0.1, 0);
-  rod(q, [0.15, 0.1, -0.2], [0.33, 0.34, -0.18], 0.045, 'orange', 6);
+  for (const x of [-0.08, 0.08]) bx(q, 0.035, 0.012, 0.05, 'rust', x, 0.8, 0.1, 0);
+  rod(q, [0.11, 0.13, -0.1], [0.33, 0.34, -0.18], 0.045, 'orange', 6);
   dot(q, 0.055, 'cream', 0.33, 0.36, -0.18);
 } });
 const frogPlush: Build = (g) => plush(g, { body: 'forest', belly: 'cream', ear: 'none', extra: (q) => {
@@ -709,8 +712,8 @@ const frogPlush: Build = (g) => plush(g, { body: 'forest', belly: 'cream', ear: 
   bx(q, 0.18, 0.018, 0.02, 'night', 0, 0.52, 0.245, 0);
 } });
 const dragonPlush: Build = (g) => plush(g, { body: 'crimson', belly: 'sand', ear: 'tuft', snout: 'rose', extra: (q) => {
-  for (const y of [0.86, 0.72]) cy(q, 0, 0.05, 0.1, 'gold', 0, y, y > 0.8 ? -0.02 : -0.18, 4);
-  for (const s of [-1, 1]) { const wing = ex(q, [[0, 0], [0.22, 0.16], [0.2, -0.02], [0.1, -0.08]], 0.03, 'rust', 0, 0, 0, 0.012); wing.position.set(s * 0.16, 0.3, -0.18); wing.rotation.y = s > 0 ? -0.5 : Math.PI + 0.5; }
+  for (const y of [0.82, 0.72]) cy(q, 0, 0.05, 0.1, 'gold', 0, y, y > 0.8 ? 0.02 : -0.18, 4);
+  for (const s of [-1, 1]) { const wing = ex(q, [[0, 0], [0.22, 0.16], [0.2, -0.02], [0.1, -0.08]], 0.03, 'rust', 0, 0, 0, 0.012); wing.position.set(s * 0.13, 0.3, -0.14); wing.rotation.y = s > 0 ? -0.5 : Math.PI + 0.5; }
   rod(q, [0, 0.1, -0.2], [0.26, 0.05, -0.26], 0.05, 'crimson', 6);
   cy(q, 0, 0.06, 0.1, 'gold', 0.3, 0.02, -0.27, 4);
 } });
@@ -924,7 +927,7 @@ function boneChair(g: THREE.Group): void {
   rb(g, 0.72, 0.14, 0.68, 'sand', 0, 0.38, 0.02, 0.06, 2);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     cy(g, 0.065, 0.065, 0.4, 'cream', sx * 0.26, 0, sz * 0.24, 8);
-    sph(g, 0.09, 'cream', sx * 0.26, 0.05, sz * 0.24);
+    sph(g, 0.09, 'cream', sx * 0.26, 0.09, sz * 0.24);
   }
   for (const sx of [-1, 1]) {
     cy(g, 0.065, 0.065, 0.86, 'cream', sx * 0.27, 0.5, -0.26, 8);

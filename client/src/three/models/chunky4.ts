@@ -68,7 +68,7 @@ function mountedFish(g: THREE.Group, w: number): void {
   ex(g, [[0, 0], [0.18, 0.14], [0.3, 0]], 0.06, 'steel', -0.14, 1.3, WALL + 0.22, 0.015);
   dot(g, 0.06, 'cream', -0.4, 1.2, WALL + 0.4);
   dot(g, 0.03, 'night', -0.4, 1.2, WALL + 0.45);
-  rb(g, 0.34, 0.1, 0.04, brass(), 0, 0.72, WALL + 0.17, 0.02);
+  rb(g, 0.34, 0.1, 0.04, brass(), 0, 0.85, WALL + 0.155, 0.02);
 }
 
 /** Bat wing fan: two fat leathery wings of chunky vanes on a dusk boss, a brass nub. */
@@ -125,11 +125,14 @@ function ironChandelier(g: THREE.Group, w: number): void {
 function pearlChandelier(g: THREE.Group): void {
   rb(g, 0.12, 0.3, 0.08, brass(), 0, 1.4, WALL + 0.04, 0.03);
   rod(g, [0, 1.56, WALL + 0.06], [0, 1.58, 0.32], 0.04, brass(), 6);
+  rod(g, [0, 1.58, 0.32], [0, 1.4, 0.32], 0.025, brass(), 6);
   sph(g, 0.27, 'rose', 0, 1.26, 0.32).scale.set(1, 0.6, 1);
-  ring(g, 0.27, 0.05, brass(), 0, 1.16, 0.32, 14);
+  ring(g, 0.27, 0.05, brass(), 0, 1.2, 0.32, 14);
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
-    dot(g, 0.07, 'white', Math.cos(a) * 0.27, 1.0 - (i % 2) * 0.1, 0.32 + Math.sin(a) * 0.27);
+    const x = Math.cos(a) * 0.27, y = 1.0 - (i % 2) * 0.1, z = 0.32 + Math.sin(a) * 0.27;
+    rod(g, [x, 1.19, z], [x, y, z], 0.012, brass(), 3); // every pearl hangs on its own thread
+    dot(g, 0.07, 'white', x, y, z);
   }
   sph(g, 0.1, glow('white', 1.2), 0, 1.06, 0.32);
   fire(g, 0, 1.08, 0.32, 0.05, 1.8, 3.5);
@@ -177,7 +180,7 @@ function skullTrophy(g: THREE.Group): void {
   rb(g, 0.56, 0.32, 0.56, 'slate', 0, 0, 0, 0.08);
   rb(g, 0.64, 0.08, 0.64, 'steel', 0, 0.32, 0, 0.04);
   sph(g, 0.24, 'cream', 0, 0.66, 0).scale.set(1, 0.95, 1);
-  rb(g, 0.28, 0.16, 0.24, 'cream', 0, 0.42, 0.1, 0.05);
+  rb(g, 0.28, 0.2, 0.24, 'cream', 0, 0.385, 0.1, 0.05);
   // ICONS R12: deep sockets set into the face, a nose, and BULL horns that sweep OUT then up in three tapering tan segments (the two
   // straight rods up read as rabbit ears).
   for (const s of [-1, 1]) {
@@ -200,9 +203,9 @@ function stonePlanter(g: THREE.Group): void {
 /** Straw bale: a fat butter bale with two thick tan bands and gold straw tufts. */
 function strawBale(g: THREE.Group): void {
   rb(g, 0.88, 0.58, 0.72, 'butter', 0, 0, 0, 0.12, 2);
-  for (const x of [-0.22, 0.22]) rb(g, 0.1, 0.62, 0.76, 'tan', x, -0.02, 0, 0.04);
+  for (const x of [-0.22, 0.22]) rb(g, 0.1, 0.6, 0.76, 'tan', x, 0, 0, 0.04);
   for (let i = 0; i < 4; i++) rb(g, 0.16, 0.05, 0.05, 'gold', -0.3 + i * 0.2, 0.2 + (i % 2) * 0.16, 0.37, 0.02).rotation.z = i % 2 ? 0.3 : -0.3;
-  for (let i = 0; i < 3; i++) rb(g, 0.04, 0.04, 0.16, 'sand', -0.26 + i * 0.26, 0.6, (i % 2) * 0.1, 0.015).rotation.y = i;
+  for (let i = 0; i < 3; i++) rb(g, 0.04, 0.04, 0.16, 'sand', -0.26 + i * 0.26, 0.565, (i % 2) * 0.1, 0.015).rotation.y = i;
 }
 
 /** Mimic chest: a fat oak chest with brass straps, a wide open lid, a red mouth with big teeth and glowing eyes. */

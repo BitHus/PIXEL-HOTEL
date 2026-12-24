@@ -3,24 +3,24 @@
 // lighter, joints, undersides and the foot are darker (baked once per model). No textures; one material per finish, so a piece is 1 to 3 draw calls.
 // The solid parts keep a Box / Cylinder type with their size, so models/leanTwin.ts can hide what lies inside them and cast cheap shadows.
 import * as THREE from 'three';
-import { softMat } from './softBake.ts';
-import { solidOf } from './leanTwin.ts';
+import { type FinishMat, finishMaterialLean, finishParts } from './finish.ts';
 
-/** The tavern's shades: Endesga 32 wood, cloth and iron, a step calmer so candlelight does not turn them into orange plastic. */
+/** The tavern's shades, read off the owner's sheet in NEUTRAL light (24 Dec, Bladen/neutraal): brown woods that stand apart, blue-grey iron, a
+ * true red, white cloth. The warmth comes from the candles in the game and is never painted in here. */
 export const TONE = {
-  honey: '#d39352', oak: '#bd7b42', chestnut: '#9c5e36', walnut: '#74482f', pale: '#dcaa6c',
-  petrol: '#53635d', steel: '#6b7f8c', brass: '#d3a04a', brassDark: '#a87732',
-  oxblood: '#983138', oxbloodDark: '#7a2b30', forest: '#3a6a48', navy: '#3c5270', cream: '#ecd6ab', wax: '#f3e3bd', foam: '#f7ead0', dark: '#3f2a26',
+  honey: '#b98652', oak: '#9a6b42', chestnut: '#7b4e34', walnut: '#573a2a', pale: '#cda97c',
+  petrol: '#43596b', steel: '#74879a', brass: '#c89c47', brassDark: '#967235',
+  oxblood: '#a81d30', oxbloodDark: '#7e1927', forest: '#2f6a48', navy: '#34507a', cream: '#ebe8e0', wax: '#f3ecda', foam: '#fbf9f4', dark: '#352b2a',
 } as const;
 export type Tone = keyof typeof TONE;
 type Axis = 'x' | 'y' | 'z';
 type V3 = readonly [number, number, number];
-type Finish = 'matte' | 'iron' | 'brass';
-const FINISH: Record<Finish, () => THREE.MeshStandardMaterial> = { matte: () => softMat(0.9), iron: () => softMat(0.62, 0.3), brass: () => softMat(0.5, 0.45) };
-const finishOf = (t: Tone): Finish => (t === 'petrol' || t === 'steel' ? 'iron' : t === 'brass' || t === 'brassDark' ? 'brass' : 'matte');
-
-/** The shared vertex-colour material of a shade. */
-export const craftFinish = (t: Tone): THREE.MeshStandardMaterial => FINISH[finishOf(t)]();
+/** What a shade is made of: wood shows its grain, iron its hammer marks; cloth, foam and paint stay plain (finish.ts). */
+const MADE_OF: Partial<Record<Tone, FinishMat>> = {
+  honey: 'wood', oak: 'wood', chestnut: 'wood', walnut: 'wood', pale: 'wood', dark: 'wood', petrol: 'iron', steel: 'iron', brass: 'brass', brassDark: 'brass', wax: 'wax',
+};
+const matOf = (t: Tone): FinishMat => MADE_OF[t] ?? 'plain';
+const isMetal = (t: Tone): boolean => matOf(t) === 'iron' || matOf(t) === 'brass';
 
 const linear = new Map<Tone, THREE.Color>();
 const toneOf = (t: Tone): THREE.Color => {
@@ -63,7 +63,7 @@ export interface TurnOpts {
   tones?: readonly (Tone | undefined)[];
 }
 
-interface Part { geo: THREE.BufferGeometry; matrix: THREE.Matrix4; finish: Finish; trim: boolean; solid: boolean }
+interface Part { geo: THREE.BufferGeometry; matrix: THREE.Matrix4; mat: FinishMat; grain?: V3 }
 
 const AX: Record<Axis, 0 | 1 | 2> = { x: 0, y: 1, z: 2 };
 
@@ -84,10 +84,10 @@ export class Craft {
     return this;
   }
 
-  private add(geo: THREE.BufferGeometry, tone: Tone, p: V3, rot: V3 | undefined, trim: boolean, solid: boolean): void {
+  private add(geo: THREE.BufferGeometry, tone: Tone, p: V3, rot: V3 | undefined, trim: boolean, grain?: V3): void {
     const m = new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...(rot ?? [0, 0, 0]))), new THREE.Vector3(1, 1, 1));
     geo.userData.noShadow = trim;
-    this.parts.push({ geo, matrix: this.frame.clone().multiply(m), finish: finishOf(tone), trim, solid });
+    this.parts.push({ geo, matrix: this.frame.clone().multiply(m), mat: matOf(tone), ...(grain ? { grain } : {}) });
   }
 
   /** A board of w x h x d with cut edges; (x, z) = its middle, y = its bottom. */
@@ -148,7 +148,7 @@ export class Craft {
       p[a] = va; p[b] = vb; p[c2] = vc;
       return p;
     };
-    const worn = finishOf(tone) === 'matte' ? 1.2 : 1.3;
+    const worn = isMetal(tone) ? 1.3 : 1.2;
     for (let a = 0; a < 3; a++) {
       const [b, e] = [(a + 1) % 3, (a + 2) % 3];
       const lb = lines[b]!;
@@ -174,7 +174,7 @@ export class Craft {
       face([[sx * half[0], sy * inner[1]!, sz * inner[2]!], [sx * inner[0]!, sy * half[1], sz * inner[2]!], [sx * inner[0]!, sy * inner[1]!, sz * half[2]]], [sx, sy, sz], worn);
     const geo = geometry(pos, nor, col);
     Object.assign(geo, { type: 'BoxGeometry', parameters: { width: w, height: h, depth: d } });
-    this.add(geo, tone, [x, y + h / 2, z], o.rot, o.trim === true, o.trim !== true);
+    this.add(geo, tone, [x, y + h / 2, z], o.rot, o.trim === true, [+(grain === 0), +(grain === 1), +(grain === 2)]);
     return this;
   }
 
@@ -265,7 +265,7 @@ export class Craft {
     }
     const up = new THREE.Vector3(0, mid, 0);
     if (o.rot) up.applyEuler(new THREE.Euler(...o.rot));
-    this.add(geo, tone, [x + up.x, y + up.y, z + up.z], o.rot, o.trim === true, convex && o.trim !== true);
+    this.add(geo, tone, [x + up.x, y + up.y, z + up.z], o.rot, o.trim === true, [0, 1, 0]);
     return this;
   }
 
@@ -287,7 +287,7 @@ export class Craft {
     const [a, b] = [w / 2, d / 2];
     const pos = [-a, 0, -b, -a, 0, b, a, 0, b, -a, 0, -b, a, 0, b, a, 0, -b];
     const nor = Array.from({ length: 18 }, (_, i) => (i % 3 === 1 ? 1 : 0));
-    this.add(geometry(pos, nor, Array.from({ length: 6 }, () => [c.r, c.g, c.b]).flat()), tone, [x, y, z], [0, turn, 0], true, false);
+    this.add(geometry(pos, nor, Array.from({ length: 6 }, () => [c.r, c.g, c.b]).flat()), tone, [x, y, z], [0, turn, 0], true);
     return this;
   }
 
@@ -313,7 +313,7 @@ export class Craft {
       quad([[c0 * rIn, s0 * rIn, 0], [c1 * rIn, s1 * rIn, 0], [c1 * rIn, s1 * rIn, -depth], [c0 * rIn, s0 * rIn, -depth]], [-mx, -my, 0], 0.8);
       if (!fill) quad([[...a, 0], [...a, -depth], [...b, -depth], [...b, 0]], [mx, my, 0], 1.25);
     }
-    this.add(geometry(pos, nor, col), tone, [x, y, z], undefined, true, false);
+    this.add(geometry(pos, nor, col), tone, [x, y, z], undefined, true);
     return this;
   }
 
@@ -348,55 +348,35 @@ export class Craft {
       const [a, b] = [rings[i]!, rings[(i + 1) % v.length]!];
       for (let k = 0; k < sides; k++) {
         const l = (k + 1) % sides;
-        for (const q of [a[k]!, b[l]!, b[k]!, a[k]!, a[l]!, b[l]!]) push(q);
+        for (const q of [a[k]!, b[k]!, b[l]!, a[k]!, b[l]!, a[l]!]) push(q);
       }
     }
     if (!closed) for (const [ring, n, back] of [[rings[0]!, dirs[0]!.clone().negate(), true], [rings[last]!, dirs[last]!, false]] as const)
-      for (let k = 1; k + 1 < sides; k++) for (const q of back ? [ring[0]!, ring[k + 1]!, ring[k]!] : [ring[0]!, ring[k]!, ring[k + 1]!]) push(q, n);
-    this.add(geometry(pos, nor, col), tone, [0, 0, 0], undefined, r < 0.03, false);
+      for (let k = 1; k + 1 < sides; k++) for (const q of back ? [ring[0]!, ring[k]!, ring[k + 1]!] : [ring[0]!, ring[k + 1]!, ring[k]!]) push(q, n);
+    this.add(geometry(pos, nor, col), tone, [0, 0, 0], undefined, r < 0.03);
     return this;
   }
 
-  /** Paints the shadow of the joints and puts the parts into g. */
+  /** The shared last step (finish.ts: grain, hammer marks, worn edges, the shadow of the joints, a dark foot) and the parts go into g: one material. */
   finish(g: THREE.Object3D): void {
-    const solids = this.parts.map((p) => (p.solid ? solidOf(p.geo, p.matrix, FINISH.matte()) : null));
-    const balls = this.parts.map((p) => {
-      p.geo.computeBoundingSphere();
-      return p.geo.boundingSphere!.clone().applyMatrix4(p.matrix);
-    });
-    const [p, n, q, l] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-    const turn = new THREE.Matrix3();
-    this.parts.forEach((part, own) => {
-      const pos = part.geo.attributes.position as THREE.BufferAttribute;
-      const nor = part.geo.attributes.normal as THREE.BufferAttribute;
-      const col = part.geo.attributes.color as THREE.BufferAttribute;
-      turn.getNormalMatrix(part.matrix);
-      const mine = balls[own]!;
-      const near = solids.map((s, i) => ({ s, ball: balls[i]! })).filter((o, i) => o.s && i !== own && o.ball.center.distanceTo(mine.center) < o.ball.radius + mine.radius + 0.4);
-      const blocked = (): boolean => near.some((o) => q.distanceToSquared(o.ball.center) < o.ball.radius ** 2 && o.s!.inside(l.copy(q).applyMatrix4(o.s!.inv)));
-      const seen = new Map<string, number>();
-      for (let i = 0; i < pos.count; i++) {
-        p.fromBufferAttribute(pos, i).applyMatrix4(part.matrix);
-        n.fromBufferAttribute(nor, i).applyMatrix3(turn).normalize();
-        const key = `${p.x.toFixed(3)},${p.y.toFixed(3)},${p.z.toFixed(3)},${n.x.toFixed(1)},${n.y.toFixed(1)},${n.z.toFixed(1)}`;
-        let k = seen.get(key);
-        if (k === undefined) {
-          let dark = 0;
-          for (const [far, w] of [[0.02, 0.2], [0.07, 0.14], [0.16, 0.1]] as const) { q.copy(p).addScaledVector(n, far); if (blocked()) dark += w; }
-          for (const up of [0.1, 0.28]) { q.copy(p).addScaledVector(n, 0.05); q.y += up; if (blocked()) dark += 0.08; }
-          k = 1 - dark;
-          if (n.y < -0.3) k *= 0.8;
-          if (this.foot > 0) k *= 0.78 + 0.22 * Math.min(1, Math.max(0, p.y / this.foot));
-          seen.set(key, k);
-        }
-        col.setXYZ(i, Math.min(1, col.getX(i) * k), Math.min(1, col.getY(i) * k), Math.min(1, col.getZ(i) * k));
-      }
-      const mesh = new THREE.Mesh(part.geo, FINISH[part.finish]());
+    finishParts(this.parts.map((p) => ({ geo: p.geo, mat: p.mat, place: p.matrix, ...(p.grain ? { grain: p.grain } : {}) })), { foot: this.foot, budget: 0, lean: true });
+    for (const part of this.parts) {
+      const mesh = new THREE.Mesh(part.geo, finishMaterialLean());
       mesh.applyMatrix4(part.matrix);
       g.add(mesh);
-    });
+    }
     this.parts.length = 0;
   }
+}
+
+/** A flat plate of w x h facing +z, finished like the pieces it lies on (it joins their batch: no draw call of its own). */
+export function craftPlate(tone: Tone, w: number, h: number): THREE.Mesh {
+  const geo = new THREE.PlaneGeometry(w, h);
+  const c = toneOf(tone);
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: 4 }, () => [c.r, c.g, c.b]).flat(), 3));
+  geo.deleteAttribute('uv');
+  finishParts([{ geo, mat: matOf(tone), grain: [0, 1, 0] }], { foot: 0, ao: 0, budget: 0, lean: true });
+  return new THREE.Mesh(geo, finishMaterialLean());
 }
 
 function geometry(pos: number[], nor: number[], col: number[]): THREE.BufferGeometry {
@@ -415,7 +395,7 @@ export function staveMug(c: Craft, x: number, y: number, z: number, foam = true,
     c.band(0.107, 0.02, 0.056, 0.014, n, 'petrol', 0, 0, 0, 0.105);
     c.band(0.101, 0.13, 0.162, 0.014, n, 'petrol', 0, 0, 0, 0.099);
     for (const hy of [0.035, 0.135]) c.board(0.075, 0.03, 0.036, 'brass', 0.13, hy, 0, { edge: 0, trim: true });
-    c.board(0.03, 0.13, 0.036, 'brass', 0.17, 0.035, 0, { edge: 0.008 });
+    c.board(0.03, 0.138, 0.042, 'brass', 0.17, 0.031, 0, { edge: 0.008 });
     if (foam) {
       c.turn([[0, 0], [0.112, 0.006], [0.108, 0.034], [0.062, 0.056], [0, 0.056]], n, 'foam', 0, 0.184, 0, {});
       c.board(0.04, 0.075, 0.022, 'foam', -0.02, 0.118, 0.105, { edge: 0.008, trim: true, rot: [-0.06, 0, 0] });

@@ -5,10 +5,9 @@
 // 0.25 to 0.6 of a cell, so it still reads at 360 px wide. Built in the stall's own frame (x 0..3, counter top at COUNTER_H), baked into the
 // stall's mesh: no draw call. Flat-cornered boxes, 5 to 9 sided cylinders, detail-0 balls (the square's budget is thin: squareTris.test.ts).
 // Original code-built art, Endesga 32 names only. Looks only: nothing is sold from these pieces.
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import type { PaletteName, StallId } from '@pixel-hotel/shared';
 import { ball, box as roundBox, cyl, mat } from '../kit.ts';
-import { furnitureModel } from '../models.ts';
 import { boxFaces, plate, scallop } from './townPieces3d.ts';
 import { COUNTER_FRONT, COUNTER_H } from './stallBooths3d.ts';
 
@@ -45,6 +44,39 @@ export function parcel(t: T, w: number, h: number, d: number, paper: PaletteName
   box(t, w, h, d, paper, x, y, z);
   box(t, w + 0.01, h + 0.01, 0.035, string, x, y - 0.005, z);
   box(t, 0.035, h + 0.01, d + 0.01, string, x, y - 0.005, z);
+}
+
+/** The tavern's chair and stool as goods on the counter: the outlines and colours of the real ones (models/tavernCraft.ts) in plain boxes. The
+ * real pieces are for a player's own room: on a counter their pins and planks are under a pixel and cost 1,400 triangles (24 Dec). */
+function toy(t: T, x: number, s: number, yaw: number): THREE.Group {
+  const g = new THREE.Group();
+  g.scale.setScalar(s);
+  g.position.set(x, TOP + 0.015, Z);
+  g.rotation.y = yaw;
+  t.add(g);
+  return g;
+}
+function toyChair(t: T, x: number, s: number, yaw: number): void {
+  const g = toy(t, x, s, yaw);
+  for (const e of [-1, 1]) {
+    box(g, 0.14, 0.3, 0.14, 'oak', e * 0.26, 0, 0.24);
+    box(g, 0.13, 1.1, 0.14, 'oak', e * 0.27, 0, -0.275).rotation.x = -0.08;
+    box(g, 0.17, 0.1, 0.17, 'tan', e * 0.27, 1.09, -0.32);
+    box(g, 0.16, 0.09, 0.16, 'slate', e * 0.262, 0.2, 0.24);
+  }
+  box(g, 0.68, 0.13, 0.58, 'tan', 0, 0.285, 0.05);
+  box(g, 0.6, 0.12, 0.5, 'crimson', 0, 0.405, 0.075);
+  box(g, 0.43, 0.62, 0.07, 'tan', 0, 0.57, -0.3).rotation.x = -0.082;
+  box(g, 0.43, 0.1, 0.1, 'sand', 0, 1.04, -0.315);
+}
+function toyStool(t: T, x: number, s: number): void {
+  const g = toy(t, x, s, 0);
+  cyl(g, 0.32, 0.34, 0.135, 'crimson', 0, 0.56, 0, 10);
+  cyl(g, 0.31, 0.32, 0.07, 'slate', 0, 0.21, 0, 8);
+  for (const ex of [-1, 1]) for (const ez of [-1, 1]) {
+    const leg = box(g, 0.125, 0.58, 0.125, 'tan', ex * 0.215, 0, ez * 0.215);
+    leg.rotation.set(-ez * 0.13, 0, ex * 0.13);
+  }
 }
 
 /** An open sack of seed: a fat body, a rolled rim, the seed heaped in its mouth. */
@@ -107,17 +139,10 @@ const RANGE: Record<StallId, (t: T) => void> = {
     seedPacket(t, 0.5, Z + 0.22, 'green');
     seedPacket(t, 0.84, Z + 0.22, 'gold');
   },
-  /** Furniture: the real chair and bar stool, small. */
+  /** Furniture: the tavern's chair and bar stool, small. */
   plank_peg(t) {
-    const show = (typeId: string, x: number, s: number, yaw: number): void => {
-      const m = furnitureModel(typeId, 32, 32);
-      m.scale.setScalar(s);
-      m.position.set(x, TOP + 0.015, Z);
-      m.rotation.y = yaw;
-      t.add(m);
-    };
-    show('chair', 0.46, 0.55, 0.4);
-    show('bar_stool', 0.94, 0.55, 0);
+    toyChair(t, 0.46, 0.55, 0.4);
+    toyStool(t, 0.94, 0.55);
   },
   /** Taps, barrels and stoves: a tap stand with a brass spout and a mug under it, a little iron stove with a lit door and a pipe. */
   hoop_stave(t) {

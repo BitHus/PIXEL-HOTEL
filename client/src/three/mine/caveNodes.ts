@@ -1,246 +1,117 @@
 // MINE CAVES slice 2: the pieces of a cave floor that are not the old dig mine's blocks (docs/PLAN-MINE-CAVES.md section 3): the NODE
-// geometry (a low irregular rock; ore = the rock plus ore studs; crystals = prisms; one geometry per kind, vertex colours, so one
-// InstancedMesh per kind), the RIM boxes (the dark low lip of the bedrock round the floor, merged per chunk with room/mergeStatic.ts)
+// geometry (mineRocks.ts, after the owner's sheet: one geometry per kind and state, baked vertex colours, so one InstancedMesh per kind), the RIM boxes (the dark low lip of the bedrock round the floor, merged per chunk with room/mergeStatic.ts)
 // and the LADDER (a dark hole, a wooden ladder top, a soft light). Draws only: no rules, no state.
 import * as THREE from 'three';
-import type { MineBlockId } from '@pixel-hotel/shared';
-import type { BlockLook } from '../blocks/blockLooks.ts';
-import { rampShade } from '../core/ramps.ts';
-import { hex, mat, pixelTexture } from '../kit.ts';
+import { CRYSTAL_VIOLET, type MineBlockId } from '@pixel-hotel/shared';
+import { hex, mat } from '../kit.ts';
 import { mergeInto } from '../room/mergeStatic.ts';
-import { cellHash } from './mineLayout.ts';
 import type { MineBandLook } from './mineBand.ts';
+import { rockParts, SHEET_PX, wallLumps, wallRib, type NodeState, type RockPart } from './mineRocks.ts';
 import { mist, patchMaterial } from './mineMist3d.ts';
 
-/** Kinds drawn whole as crystal prisms (emissive); every other kind sits on a rock. */
-const CRYSTALS: ReadonlySet<string> = new Set(['crystal']);
 /** Kinds that are plain rock or clods (no ore on them). */
 const PLAIN: ReadonlySet<string> = new Set(['stone', 'dirt', 'clay']);
-/** M1 22 DEC: an ore node stands a quarter bigger than plain rock, so it reads first. */
-export const ORE_SCALE = 1.25;
 export const isOreKind = (kind: string): boolean => !PLAIN.has(kind) && kind !== 'bedrock';
 
-function hashAt(x: number, y: number, z: number, salt: number): number {
-  return cellHash(Math.round(x * 97) * 7919 + Math.round(y * 89) * 104729 + Math.round(z * 83) * 1299709, salt);
-}
+/** [dark, base, light] of every tone in mineRocks.ts, read off the sheet. */
+type Tones = readonly [string, string, string];
+const TONES: Readonly<Record<string, Tones>> = {
+  crack: ['#1c1620', '#1c1620', '#1c1620'],
+  pebble: ['#4b4d55', '#888c94', '#bcc0c6'],
+  leaf: ['#5c6d1c', '#9fae2c', '#dce05a'],
+  water: ['#3f5f8c', '#6c92bb', '#a9cbe2'],
+  reed: ['#4d5f1c', '#8b9f2e', '#c6cf58'],
+  glaze: ['#b85c33', '#d98149', '#f2ad6e'],
+  hollow: ['#1d1030', '#3a1c52', '#5c2f7c'],
+};
+/** 24 Dec (owner: no brown cast): the rock round an ore is cool grey; only earth and clay are brown. */
+const ROCK: Tones = ['#2c2e36', '#5d626d', '#a0a6b1'];
+/** The body of a node: stone is a little greyer than the rock round the ore; earth and clay are their own. */
+const BODY: Readonly<Record<string, Tones>> = {
+  stone: ['#3f4249', '#7d828b', '#bcc0c7'],
+  dirt: ['#4a2217', '#8f4826', '#bd6d3a'],
+  clay: ['#6b2620', '#b04a30', '#dd7d54'],
+  crystal: ['#38333f', '#6d6575', '#a69db0'],
+};
+const ORE: Readonly<Record<string, Tones>> = {
+  coal: ['#0d0b14', '#262337', '#5a6078'],
+  copper: ['#8c2c12', '#de5f22', '#ffab5c'],
+  iron: ['#4c4d66', '#9092ac', '#e2e5f2'],
+  mithril: ['#2f64a8', '#66aee2', '#d4f3ff'],
+  crystal: ['#5a2a9c', CRYSTAL_VIOLET, '#f0b4ff'],
+  gold_vein: ['#a35a14', '#f0a52a', '#ffe77e'],
+  diamond: ['#3f8fc0', '#93dcf2', '#ffffff'],
+};
+/** How far the ore shines by itself (a rarer one more), so it reads outside the lantern light. */
+const GLOW: Readonly<Record<string, number>> = { coal: 0.22, copper: 0.34, iron: 0.36, mithril: 0.55, crystal: 0.75, gold_vein: 0.6, diamond: 0.6 };
 
-/** Paints every vertex of a (non-indexed) geometry per triangle: `pick(face index, centre y)` returns the colour. */
-function colourFaces(geo: THREE.BufferGeometry, pick: (face: number, cy: number) => THREE.Color): void {
-  const pos = geo.attributes.position as THREE.BufferAttribute;
-  const col = new Float32Array(pos.count * 3);
-  for (let f = 0; f < pos.count / 3; f++) {
-    const cy = (pos.getY(f * 3) + pos.getY(f * 3 + 1) + pos.getY(f * 3 + 2)) / 3;
-    const c = pick(f, cy);
-    for (let v = 0; v < 3; v++) c.toArray(col, (f * 3 + v) * 3);
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-}
-
-/** A low irregular rock: an icosahedron with jittered corners and a flat foot, 0..1 tall (the instance scales it to 0.45 .. 0.6). */
-function rockGeometry(base: string, light: string, dark: string): THREE.BufferGeometry {
-  const geo = new THREE.IcosahedronGeometry(0.5, 0);
-  const pos = geo.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    const j = 0.82 + hashAt(x, y, z, 11) * 0.36;
-    // Wide and flat: the foot is cut at the bottom, the middle bulges.
-    pos.setXYZ(i, x * j * 0.92, Math.max(y * j, -0.32) + 0.5, z * j * 0.92);
-  }
-  geo.computeVertexNormals();
-  const b = new THREE.Color(base);
-  const l = new THREE.Color(light);
-  const d = new THREE.Color(dark);
-  colourFaces(geo, (f, cy) => {
-    const c = b.clone();
-    const k = hashAt(f, 3, 5, 12);
-    if (k > 0.66) c.lerp(l, 0.35);
-    else if (k < 0.25) c.lerp(d, 0.25);
-    if (cy > 0.72) c.lerp(l, 0.3);
-    if (cy < 0.2) c.lerp(d, 0.2);
-    return c;
-  });
-  return geo;
-}
-
-type Lump = { g: THREE.BufferGeometry; c: string; top?: string };
-
-/**
- * M1 22 DEC: every ore has its OWN SHAPE and colour, readable from across the cave (they were the same dots on the same rock):
- * coal = jagged black chunks with cold glints, copper = round orange knobs with a green one, iron = flat rusty plates, mithril = thin
- * blue-silver needles, a gold vein = one thick band right across the stone, a diamond = one big cut stone.
- */
-function oreLumps(kind: string, look: BlockLook): Lump[] {
-  const out: Lump[] = [];
-  const put = (g: THREE.BufferGeometry, c: string, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, top?: string): void => {
-    out.push({ g: g.rotateX(rx).rotateY(ry).rotateZ(rz).translate(x, y, z), c, top });
-  };
-  if (kind === 'coal') {
-    const jet = hex('ink');
-    for (const [x, y, z, r] of [[0, 0.86, 0, 0.3], [0.3, 0.6, 0.16, 0.22], [-0.3, 0.62, 0.1, 0.24], [0.04, 0.6, -0.34, 0.22], [0.02, 0.52, 0.4, 0.18]] as const) {
-      put(new THREE.BoxGeometry(r * 1.5, r * 1.3, r * 1.3), jet, x, y, z, x * 2 + 0.5, z * 5 + 0.4, 0.5, hex('night'));
-    }
-    for (const [x, y, z] of [[0.1, 1.04, 0.14], [-0.3, 0.8, 0.2], [0.34, 0.76, 0.02]] as const) put(new THREE.OctahedronGeometry(0.075, 0), hex('silver'), x, y, z);
-  } else if (kind === 'copper') {
-    for (const [x, y, z, r, c] of [[0.02, 0.88, 0, 0.25, 'orange'], [0.31, 0.66, 0.12, 0.2, 'orange'], [-0.28, 0.68, 0.16, 0.2, 'green'], [-0.1, 0.62, -0.34, 0.19, 'orange'], [0.08, 0.5, 0.42, 0.17, 'orange']] as const) {
-      put(new THREE.SphereGeometry(r, 7, 5), c === 'orange' ? hex('clay') : hex('forest'), x, y, z, 0, 0, 0, hex(c));
-    }
-  } else if (kind === 'iron') {
-    // Leaning plates, like a stack of roof tiles.
-    for (const [x, y, z, w, ry, rz] of [[0, 0.95, 0, 0.6, 0.3, 0.12], [0.22, 0.74, 0.2, 0.52, 1.1, -0.3], [-0.24, 0.74, 0.14, 0.5, -0.5, 0.34], [-0.02, 0.62, -0.3, 0.5, 2, -0.12]] as const) {
-      put(new THREE.BoxGeometry(w, 0.13, w * 0.62), hex('crimson'), x, y, z, 0.1, ry, rz, hex('rust'));
-    }
-  } else if (kind === 'mithril') {
-    for (const [x, z, h, lx, lz] of [[0, 0, 1.0, 0.05, 0], [0.2, 0.1, 0.78, 0.4, 0.15], [-0.2, 0.08, 0.84, -0.38, 0.12], [0.05, -0.2, 0.7, 0.1, -0.45], [0.02, 0.24, 0.62, -0.1, 0.5]] as const) {
-      put(new THREE.ConeGeometry(0.085, h, 4).translate(0, h / 2, 0), hex('sky'), x, 0.6, z, lz, 0, -lx, hex('white'));
-    }
-  } else if (kind === 'gold_vein') {
-    // One band over the whole stone (an arch standing proud of the rock), and two nuggets.
-    put(new THREE.TorusGeometry(0.5, 0.12, 5, 9, Math.PI), hex('gold'), 0, 0.42, 0, 0, 0.5, 0.12, hex('butter'));
-    put(new THREE.DodecahedronGeometry(0.15, 0), hex('gold'), 0.2, 0.78, 0.24, 0, 0, 0, hex('butter'));
-    put(new THREE.DodecahedronGeometry(0.13, 0), hex('gold'), -0.26, 0.72, -0.2, 0, 0, 0, hex('butter'));
-  } else if (kind === 'diamond') {
-    // One cut stone: a wide girdle, a flat table, the point down in the rock.
-    put(new THREE.CylinderGeometry(0.2, 0.4, 0.22, 8), hex('silver'), 0, 1.16, 0, 0.12, 0, 0.1, hex('white'));
-    put(new THREE.CylinderGeometry(0.4, 0.05, 0.5, 8), hex('cyan'), 0, 0.81, 0, 0.12, 0, 0.1);
-  } else {
-    for (const [x, y, z, r] of [[0.1, 0.86, 0.1, 0.2], [-0.24, 0.7, 0.14, 0.17], [0.02, 0.66, -0.3, 0.16]] as const) put(new THREE.OctahedronGeometry(r, 0), hex(look.detail), x, y, z);
-  }
-  return out;
-}
-
-function oreGeometry(kind: string, look: BlockLook): THREE.BufferGeometry {
-  return mergeColoured(
-    oreLumps(kind, look).map(({ g, c, top }) => {
-      const m = mergeParts([g]);
-      const n = m.attributes.normal as THREE.BufferAttribute;
-      const base = new THREE.Color(c);
-      const lit = new THREE.Color(top ?? c);
-      // Upward facets take the light step of the ore's own colours.
-      colourFaces(m, (f) => (n.getY(f * 3) > 0.62 ? lit : base));
-      return m;
-    }),
-  );
-}
-
-/** M1: the ore flecks in the wall beside a vein's node (one unit, in the middle of a +z wall face; the instance colour is the ore's). */
-export function fleckGeometry(): THREE.BufferGeometry {
-  const parts = ([[-0.2, 0.3, 0.13], [0.12, 0.52, 0.17], [0.27, 0.2, 0.1], [-0.12, 0.76, 0.11]] as const).map(([x, y, r]) => new THREE.OctahedronGeometry(r, 0).scale(1, 1, 0.6).translate(x, y, 0.53));
-  const g = mergeParts(parts);
-  const n = g.attributes.position!.count;
-  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
-  g.setAttribute('aGlow', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1));
-  return g;
-}
-
-/** Crystal prisms: a cluster of three tapered hexagonal prisms leaning a little, two colours. */
-function crystalGeometry(base: string, detail: string): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  const prisms: [number, number, number, number, number, number][] = [
-    // x, z, height (before the instance scale), radius, lean x, lean z
-    [0, 0, 1.45, 0.17, 0.05, 0.02], [0.24, 0.1, 1.0, 0.12, 0.22, -0.1], [-0.2, 0.12, 0.85, 0.11, -0.2, 0.12], [0.04, -0.24, 0.75, 0.1, 0.05, -0.25],
-  ];
-  for (const [x, z, h, r, lx, lz] of prisms) {
-    const g = new THREE.CylinderGeometry(0.02, r, h, 6, 1).toNonIndexed();
-    g.translate(0, h / 2, 0);
-    g.rotateZ(-lx);
-    g.rotateX(lz);
-    g.translate(x, 0, z);
-    parts.push(g);
-  }
-  const merged = mergeParts(parts);
-  const b = new THREE.Color(base);
-  const d = new THREE.Color(detail);
-  colourFaces(merged, (f, cy) => (cy > 0.9 ? d : b.clone().lerp(d, 0.2 + hashAt(f, 1, 2, 14) * 0.3)));
-  return merged;
-}
-
-function mergeParts(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const total = parts.reduce((n, g) => n + (g.index ? g.index.count : g.attributes.position!.count), 0);
-  const pos = new Float32Array(total * 3);
+function paint(parts: readonly RockPart[], tones: (tone: string) => Tones, glow: number): THREE.BufferGeometry {
+  const n = parts.reduce((a, p) => a + p.tris.length * 3, 0);
+  const [pos, col, shine] = [new Float32Array(n * 3), new Float32Array(n * 3), new Float32Array(n)];
+  const c = new THREE.Color();
   let at = 0;
-  for (const g of parts) {
-    const flat = g.index ? g.toNonIndexed() : g;
-    const p = flat.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < p.count; i++) {
-      pos[at++] = p.getX(i);
-      pos[at++] = p.getY(i);
-      pos[at++] = p.getZ(i);
-    }
+  for (const p of parts) {
+    const [dark, base, light] = tones(p.tone).map((t) => new THREE.Color(t)) as [THREE.Color, THREE.Color, THREE.Color];
+    p.tris.forEach((t, i) => t.forEach((v, k) => {
+      const s = p.shade[i]![k]!;
+      c.copy(base).lerp(s < 0 ? dark : light, Math.abs(s)).toArray(col, at * 3);
+      pos.set([v[0] / SHEET_PX, v[1] / SHEET_PX, v[2] / SHEET_PX], at * 3);
+      shine[at++] = p.glow ? glow : 0;
+    }));
   }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.BufferAttribute(pos.subarray(0, at), 3));
-  out.computeVertexNormals();
-  return out;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('aGlow', new THREE.BufferAttribute(shine, 1));
+  g.computeVertexNormals();
+  return g;
 }
 
 const geos = new Map<string, THREE.BufferGeometry>();
 
-/** The geometry of a node kind in a band (cached): the band's own rock (+ the ore's shape), or prisms for crystals. Bottom at y 0. */
-export function nodeGeometry(kind: MineBlockId, look: BlockLook, band: MineBandLook): THREE.BufferGeometry {
-  const key = `${kind}|${band.id}`;
+/** The geometry of a node kind in a band and a state (cached; true size, floor at y 0, front to +z): the sheet's rock, with a hint of the band's own colour. */
+export function nodeGeometry(kind: MineBlockId, band: MineBandLook, state: NodeState = 0): THREE.BufferGeometry {
+  const key = `${kind}|${band.id}|${state}`;
   let g = geos.get(key);
   if (g) return g;
-  if (CRYSTALS.has(kind)) g = crystalGeometry(hex(look.base), hex(look.detail));
-  else {
-    // Dirt and clay keep their own earth; stone and every ore sit in the band's rock.
-    const own = kind === 'dirt' || kind === 'clay';
-    // In the deeper bands mostly the band's rock: a red clod in the slate read as iron ore.
-    const soil = (n: string): string => `#${new THREE.Color(n).lerp(new THREE.Color(hex(band.host.dark)), band.decor === 'timber' ? 0.3 : 0.75).getHexString()}`;
-    const rock = own ? rockGeometry(soil(hex(look.base)), soil(hex(look.top)), rampShade(hex(look.base), -0.5)) : rockGeometry(hex(band.host.base), hex(band.host.light), hex(band.host.dark));
-    if (PLAIN.has(kind)) g = rock;
-    else {
-      g = mergeColoured([rock, oreGeometry(kind, look)]);
-      // The ore carries aGlow 1 (the rock 0): nodeMaterial lets it shine by itself, stronger for a rarer ore.
-      const glow = new Float32Array(g.attributes.position!.count);
-      glow.fill(1, rock.attributes.position!.count);
-      g.setAttribute('aGlow', new THREE.BufferAttribute(glow, 1));
-    }
-  }
+  const own = 0.1; // a hint of the band, not its brown
+  const host = [band.host.dark, band.host.base, band.host.light];
+  const body = (BODY[kind] ?? ROCK).map((t, i) => `#${new THREE.Color(t).lerp(new THREE.Color(hex(host[i]!)), own).getHexString()}`) as unknown as Tones;
+  g = paint(rockParts(kind, state), (tone) => (tone === 'rock' ? body : tone === 'ore' ? ORE[kind] ?? ORE.iron! : TONES[tone]!), GLOW[kind] ?? 0.3);
   geos.set(key, g);
   return g;
 }
 
-function mergeColoured(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const n = list.reduce((a, g) => a + g.attributes.position!.count, 0);
-  const pos = new Float32Array(n * 3);
-  const nor = new Float32Array(n * 3);
-  const col = new Float32Array(n * 3);
-  let at = 0;
-  for (const g of list) {
-    pos.set((g.attributes.position as THREE.BufferAttribute).array as Float32Array, at * 3);
-    nor.set((g.attributes.normal as THREE.BufferAttribute).array as Float32Array, at * 3);
-    col.set((g.attributes.color as THREE.BufferAttribute).array as Float32Array, at * 3);
-    at += g.attributes.position!.count;
-  }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  out.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  return out;
+/** How high a whole node stands (world units, before its own size). */
+export function nodeHeight(kind: MineBlockId, band: MineBandLook): number {
+  const g = nodeGeometry(kind, band);
+  if (!g.boundingBox) g.computeBoundingBox();
+  return g.boundingBox!.max.y;
 }
 
-const mats = new Map<string, THREE.MeshStandardMaterial>();
+/** M1: the ore in the wall beside a vein's node: cut lumps like the node's own (one unit, in the middle of a +z wall face; the instance colour is the ore's). */
+export function fleckGeometry(): THREE.BufferGeometry {
+  return paint(wallLumps(), () => ['#77737c', '#d8d5dc', '#ffffff'], 1);
+}
 
-/** The material of a node kind (cached): vertex colours, flat shaded; crystals glow, ore shines a little; the mist never swallows ore. */
-export function nodeMaterial(kind: MineBlockId, look: BlockLook): THREE.MeshStandardMaterial {
-  let m = mats.get(kind);
+/** The marble rib of a tall wall. */
+export function ribGeometry(): THREE.BufferGeometry {
+  return paint(wallRib().map((p) => ({ ...p, glow: true })), () => [hex('steel'), '#a9b3c9', hex('white')], 0.1);
+}
+
+const mats = new Map<number, THREE.MeshStandardMaterial>();
+
+/** The material of a node (vertex colours, flat faces; the ore shines by itself, aGlow). `max` = how much mist it takes: the mist never swallows ore. */
+export function nodeMaterial(max: number): THREE.MeshStandardMaterial {
+  let m = mats.get(max);
   if (m) return m;
-  m = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 - look.shine * 0.55, metalness: look.shine > 0.6 ? 0.15 : 0 });
-  if (CRYSTALS.has(kind)) {
-    m.emissive = new THREE.Color(hex(look.base));
-    m.emissiveIntensity = Math.max(0.35, look.glow * 0.8);
-  } else if (!PLAIN.has(kind)) glowPatch(m, kind === 'coal' ? 0.25 : ORE_GLOW_BASE + look.glow * ORE_GLOW_PER);
-  mist(m, isOreKind(kind) ? 0.45 : 0.8);
-  mats.set(kind, m);
+  m = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.78 });
+  glowPatch(m, 1);
+  mats.set(max, mist(m, max));
   return m;
 }
 
-/** CAVES LOOK 22 DEC: vertices with aGlow shine by themselves in their own colour, so ore reads outside the lantern light and a rarer
- *  ore (mineLooks.json glow) reads brighter. One shader patch, no extra mesh, light or draw call. */
-const ORE_GLOW_BASE = 0.3;
-const ORE_GLOW_PER = 1.1;
+/** CAVES LOOK 22 DEC: vertices with aGlow shine by themselves in their own colour. One shader patch, no extra mesh, light or draw call. */
 export function glowPatch(m: THREE.MeshStandardMaterial, k: number): void {
   patchMaterial(m, `mine-glow${k.toFixed(2)}`, (sh) => {
     sh.vertexShader = sh.vertexShader

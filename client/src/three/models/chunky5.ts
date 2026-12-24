@@ -58,7 +58,7 @@ function brickPillar(g: THREE.Group): void {
   rb(g, 0.94, 0.22, 0.94, 'sand', 0, 0.2 + 5 * course, 0, 0.07, 2);
   rb(g, 0.6, 0.62, 0.08, 'crimson', 0, 1.1, 0.38, 0.04);
   disc(g, 0.15, 0.08, brass(), 0, 1.45, 0.46, 12);
-  for (const s of [-1, 1]) sph(g, 0.07, brass(), s * 0.2, 0.84, 0.44);
+  for (const s of [-1, 1]) sph(g, 0.07, brass(), s * 0.2, 0.84, 0.41);
 }
 
 /** Wall: a fat window frame with a dark leaded pane, a brass rod and two gathered madder curtains with gold ties.

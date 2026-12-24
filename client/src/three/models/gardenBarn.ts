@@ -120,13 +120,15 @@ function hayCart(g: THREE.Group, w: number): void {
   }
   for (const z of [-0.2, 0.2]) {
     rod(g, [0.55, 0.42, z], [hw - 0.05, 0.3, z * 0.6], 0.03, 'walnut', 5); // the shafts
-    rod(g, [hw - 0.1, 0.3, z * 0.6], [hw - 0.1, 0.02, z * 0.6], 0.025, 'walnut', 5); // the prop leg
+    rod(g, [hw - 0.1, 0.3, z * 0.6], [hw - 0.1, 0, z * 0.6], 0.025, 'walnut', 5); // the prop leg
   }
   // The heap of straw: a soft loaf, three lumps and loose stalks.
   rb(g, 1.3, 0.36, 0.6, straw(), -0.1, 0.48, 0, 0.16, 2);
   for (const [x, z, r] of [[-0.45, 0.05, 0.24], [-0.05, -0.06, 0.28], [0.3, 0.06, 0.22]] as const) sph(g, r, straw(), x, 0.86, z).scale.set(1.2, 0.8, 1);
   for (let i = 0; i < 6; i++) {
-    const s = bx(g, 0.02, 0.22, 0.02, 'gold', -0.6 + i * 0.22, 0.98, i % 2 ? 0.2 : -0.18, 0);
+    // two loose stalks stick out of each lump
+    const [lx, lz, lr] = ([[-0.45, 0.05, 0.24], [-0.05, -0.06, 0.28], [0.3, 0.06, 0.22]] as const)[i >> 1]!;
+    const s = bx(g, 0.02, 0.22, 0.02, 'gold', lx + (i % 2 ? -0.08 : 0.08), 0.78 + lr * 0.8, lz + (i % 2 ? 0.05 : -0.05), 0);
     s.rotation.z = i % 2 ? 0.6 : -0.5;
   }
   // A pitchfork stuck in the load.
@@ -188,7 +190,7 @@ function toolRack(g: THREE.Group, w: number): void {
   bx(g, 0.18, 0.12, 0.03, iron('steel'), 0.24, 0.2, -0.1, 0.01);
   // Fork.
   rod(g, [0.6, 1.36, -0.13], [0.6, 0.44, -0.12], 0.025, 'oak', 5);
-  bx(g, 0.2, 0.04, 0.04, iron('steel'), 0.6, 0.42, -0.12, 0);
+  bx(g, 0.2, 0.04, 0.056, iron('steel'), 0.6, 0.42, -0.12, 0);
   for (const x of [-0.08, 0, 0.08]) bx(g, 0.02, 0.24, 0.02, iron('steel'), 0.6 + x, 0.2, -0.12, 0);
   // A rust watering can on the ground in front.
   cy(g, 0.13, 0.14, 0.24, 'rust', 0.05, 0, 0.22, 10);
@@ -200,7 +202,7 @@ function toolRack(g: THREE.Group, w: number): void {
 // ---- BEE SKEP (rare): a coiled straw hive on a walnut stool, a gilded band, a dark door, a pewter-edged board; bees circle it (live). ----
 function beeSkep(g: THREE.Group): void {
   cy(g, 0.36, 0.3, 0.06, 'walnut', 0, 0.26, 0, 12);
-  for (const a of [0, (2 * Math.PI) / 3, (4 * Math.PI) / 3]) rod(g, [Math.cos(a) * 0.22, 0.27, Math.sin(a) * 0.22], [Math.cos(a) * 0.28, 0.03, Math.sin(a) * 0.28], 0.03, 'walnut', 5);
+  for (const a of [0, (2 * Math.PI) / 3, (4 * Math.PI) / 3]) rod(g, [Math.cos(a) * 0.22, 0.27, Math.sin(a) * 0.22], [Math.cos(a) * 0.28, 0.008, Math.sin(a) * 0.28], 0.03, 'walnut', 5);
   bx(g, 0.5, 0.025, 0.5, iron('steel'), 0, 0.32, 0, 0.01);
   const coils = [0.32, 0.31, 0.29, 0.26, 0.21, 0.15, 0.08];
   coils.forEach((r, i) => {

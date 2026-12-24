@@ -193,7 +193,7 @@ export function keepTriangles(g: THREE.BufferGeometry, keep: (a: THREE.Vector3, 
   for (const [name, attr] of Object.entries(geo.attributes) as [string, THREE.BufferAttribute][]) {
     const s = attr.itemSize;
     const src = attr.array as Float32Array;
-    const arr = new Float32Array(kept.length * 3 * s);
+    const arr = new (src.constructor as Float32ArrayConstructor)(kept.length * 3 * s);
     kept.forEach((t, i) => arr.set(src.subarray(t * 3 * s, (t + 1) * 3 * s), i * 3 * s));
     out.setAttribute(name, new THREE.BufferAttribute(arr, s, attr.normalized));
   }

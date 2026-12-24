@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PALETTE_NAMES, type FurnitureType, type PaletteName } from '@pixel-hotel/shared';
 import { flame, mat, matLook, U } from '../kit.ts';
 import { liteLook } from '../room/mergeStatic.ts';
+import { finishNeeds } from './finish.ts';
 import { type LeanPart, registerLean } from './leanTwin.ts';
 
 export type C = PaletteName | THREE.Material;
@@ -179,9 +180,10 @@ function bake(raw: THREE.Group): THREE.Group {
     if (!(o instanceof THREE.Mesh)) return;
     const src = o.geometry as THREE.BufferGeometry;
     const keepColor = (o.material as THREE.MeshStandardMaterial).vertexColors === true; // softBake parts (trophies) carry their tones as vertex colours
+    const needs = finishNeeds(o.material as THREE.Material);
     const prep = (from: THREE.BufferGeometry): THREE.BufferGeometry => {
       const geo = from.index ? from.toNonIndexed() : from.clone();
-      for (const name of Object.keys(geo.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'uv' && !(keepColor && name === 'color')) geo.deleteAttribute(name);
+      for (const name of Object.keys(geo.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'uv' && !(keepColor && name === 'color') && !needs?.includes(name)) geo.deleteAttribute(name);
       geo.applyMatrix4(o.matrixWorld);
       return geo;
     };

@@ -35,7 +35,7 @@ export function pitcherModel(item?: MaterialId): THREE.Group {
   g.name = 'pitcher-model';
   const glaze = solid(TONE.oxblood, 0.55);
   const brass = solid(TONE.brass, 0.45);
-  const rim = solid('#e6b95f', 0.45);
+  const rim = solid('#dcb95e', 0.45);
   const ramp = drinkCharmOf((item ?? 'root_ale') as MaterialId).ramp;
   const body = solid(ramp.m, 0.35);
   // Foot, belly (wide low, rounded by a short taper above and below), the glaze band.

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { FurnitureItem } from '@pixel-hotel/shared';
 import { YAW } from '../core/facing.ts';
 import { U } from '../kit.ts';
-import { craftFinish, TONE, type Tone } from '../models/craft.ts';
+import { craftPlate, type Tone } from '../models/craft.ts';
 
 type Piece = Pick<FurnitureItem, 'typeId' | 'uid' | 'facing' | 'rot' | 'x' | 'y'>;
 const vertical = (p: Piece) => p.facing === 'left' || p.facing === 'right';
@@ -24,17 +24,13 @@ function mainRun(items: readonly Piece[]): Piece[] {
   return best;
 }
 
-/** A flat painted plate, one shape per shade: it shares the bar's own vertex-colour materials (no extra draw call). */
-const plates = new Map<Tone, THREE.BufferGeometry>();
-function plate(tone: Tone): THREE.BufferGeometry {
-  let g = plates.get(tone);
-  if (!g) {
-    g = new THREE.PlaneGeometry(1, 1);
-    const c = new THREE.Color(TONE[tone]);
-    g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: 4 }, () => [c.r, c.g, c.b]).flat(), 3));
-    plates.set(tone, g);
-  }
-  return g;
+/** Flat plates, one per shade and size: they share the bar's own material (no extra draw call). */
+const plates = new Map<string, THREE.Mesh>();
+function plate(tone: Tone, w: number, h: number): THREE.Mesh {
+  const key = `${tone}:${w}:${h}`;
+  let m = plates.get(key);
+  if (!m) plates.set(key, (m = craftPlate(tone, w, h)));
+  return m.clone();
 }
 
 /**
@@ -52,8 +48,7 @@ export function barFront(items: readonly Piece[], hidden: ReadonlySet<number>, f
   frame.rotation.y = YAW[first.facing];
   const parts: THREE.Mesh[] = [];
   const panel = (tone: Tone, x: number, y: number, w: number, h: number, z: number) => {
-    const part = new THREE.Mesh(plate(tone), craftFinish(tone));
-    part.scale.set(w, h, 1);
+    const part = plate(tone, w, h);
     part.position.set(x, y, z);
     part.receiveShadow = true;
     frame.add(part);

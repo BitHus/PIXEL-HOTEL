@@ -335,7 +335,7 @@ function greedyGuts(g: THREE.Group): void {
     const ear = ex(g, [[-0.09, 0], [0.09, 0], [0, 0.2]], 0.04, 'orange', 0.5, y0 + 0.4, s * 0.2 - 0.02, 0.015);
     ear.rotation.set(0, Math.PI / 2, s * 0.25);
   }
-  hoop(g, 0.08, 0.026, 'orange', -0.9, y0 + 0.1, 0, 10, Math.PI * 1.5);
+  hoop(g, 0.08, 0.026, 'orange', -0.82, y0 + 0.1, 0, 10, Math.PI * 1.5).rotation.z = Math.PI / 4; // curled, both ends in the body
   // The coin slot = a row of blunt cream teeth on the back (a tap snaps them shut and it gulps).
   rb(g, 0.5, 0.05, 0.1, 'dusk', 0, y0 + 0.5, 0, 0.02);
   const T = live(g, 0, y0 + 0.53, 0, { poke: 'snap' });
@@ -347,7 +347,7 @@ function greedyGuts(g: THREE.Group): void {
   ex(H, heartPts(0.12), 0.06, glow('crimson', 1.6), 0, 0, -0.03, 0.015);
   // A few coins at its feet.
   for (const [x, z, t] of [[0.62, 0.34, 0.1], [0.74, 0.22, -0.2], [-0.66, 0.36, 0.3], [0.1, 0.42, 0]] as const) {
-    const c = cy(g, 0.085, 0.085, 0.024, gold, x, 0.03, z, 10);
+    const c = cy(g, 0.085, 0.085, 0.024, gold, x, 0.085 * Math.sin(Math.abs(t)), z, 10); // its low edge on the floor
     c.rotation.z = t;
   }
 }

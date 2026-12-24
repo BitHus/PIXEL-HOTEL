@@ -113,9 +113,9 @@ function washstand(g: THREE.Group, w: number): void {
   cy(g, 0.135, 0.135, 0.04, SKY_TRIM, 0.26, 0.98, -0.22, 10);
   rod(g, [0.33, 1.24, -0.22], [0.4, 1.08, -0.22], 0.02, 'cream');
   // The towel rail on the left side and a white towel over it.
-  rod(g, [-w * 0.42, 0.62, -0.25], [-w * 0.42, 0.62, 0.25], 0.025, 'oak');
-  rb(g, 0.04, 0.34, 0.36, 'white', -w * 0.44, 0.34, 0, 0.02);
-  bx(g, 0.045, 0.04, 0.37, 'crimson', -w * 0.44, 0.42, 0, 0);
+  rod(g, [-w * 0.34 - 0.06, 0.62, -w * 0.32], [-w * 0.34 - 0.06, 0.62, w * 0.32], 0.025, 'oak');
+  rb(g, 0.06, 0.34, 0.36, 'white', -w * 0.34 - 0.07, 0.34, 0, 0.02);
+  bx(g, 0.066, 0.04, 0.37, 'crimson', -w * 0.34 - 0.07, 0.42, 0, 0);
 }
 
 // ---- PATCHWORK QUILT RUG (common): nine quilted squares in four colours on a cream border, stitched seams. ----
@@ -132,8 +132,8 @@ function patchworkRug(g: THREE.Group, w: number, d: number): void {
     if (i % 2 === 0) bx(g, s * 0.22, 0.012, s * 0.22, 'cream', x, 0.046, z, 0).rotation.y = Math.PI / 4;
   }
   for (const k of [-1, 1]) {
-    bx(g, w * 0.86, 0.01, 0.018, 'tan', 0, 0.047, k * s * 0.5, 0);
-    bx(g, 0.018, 0.01, d * 0.86, 'tan', k * s * 0.5, 0.047, 0, 0);
+    bx(g, w * 0.86, 0.03, 0.018, 'tan', 0, 0.022, k * s * 0.5, 0);
+    bx(g, 0.018, 0.03, d * 0.86, 'tan', k * s * 0.5, 0.022, 0, 0);
   }
 }
 
@@ -165,6 +165,7 @@ function rockingChair(g: THREE.Group, w: number): void {
     arc.rotation.set(0, Math.PI / 2, Math.PI * 1.5 - 0.475);
     arc.position.set(s * w * 0.34, 0.94, 0);
     L.add(arc);
+    for (const e of [-1, 1]) dot(L, 0.045, matLook('walnut', { rough: 0.8 }), s * w * 0.34, 0.94 - 0.9 * Math.cos(0.475), e * 0.9 * Math.sin(0.475)); // its round ends
     const trim = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.015, 3, 12, 0.6), iron('steel'));
     trim.rotation.set(0, Math.PI / 2, Math.PI * 1.5 - 0.3);
     trim.position.set(s * (w * 0.34 + 0.035), 0.94, 0);
@@ -243,7 +244,7 @@ function warmingPan(g: THREE.Group): void {
 function boxBed(g: THREE.Group, w: number, d: number): void {
   const back = -d / 2;
   const H = 2.62;
-  rb(g, w * 0.98, 0.3, d * 0.96, 'walnut', 0, 0, 0, 0.05);
+  rb(g, w * 0.97, 0.3, d * 0.95, 'walnut', 0, 0, 0, 0.05);
   bx(g, w * 1.0, 0.05, d * 0.975, SKY_TRIM, 0, 0.06, 0, 0.01);
   rb(g, w * 0.98, H, 0.14, 'oak', 0, 0, back + 0.08, 0.05); // back
   for (const s of [-1, 1]) rb(g, 0.14, H, d * 0.96, 'oak', s * (w / 2 - 0.08), 0, 0, 0.05); // sides
@@ -297,6 +298,7 @@ function starcanopyBed(g: THREE.Group, w: number, d: number): void {
   moon.position.set(0, 1.1, back + 0.15);
   moon.rotation.z = 0.9;
   g.add(moon);
+  for (const a of [0.9, 0.9 + Math.PI * 1.25]) dot(g, 0.052, brass(), Math.cos(a) * 0.2, 1.1 + Math.sin(a) * 0.2, back + 0.15); // round horns
   // Four gilded posts, star finials.
   for (const sx of [-1, 1]) for (const z of [back + 0.07, d / 2 - 0.07]) {
     cy(g, 0.055, 0.065, H, brass(), sx * (w / 2 - 0.12), 0, z, 8);
@@ -308,7 +310,7 @@ function starcanopyBed(g: THREE.Group, w: number, d: number): void {
   for (const [x, z] of [[-0.4, -0.8], [0.35, 0.2], [-0.2, 0.9], [0.5, -0.3]] as const) ex(g, starPts(0.09, 0.04), 0.015, brass(), x, H + 0.07, z, 0).rotation.x = -Math.PI / 2;
   for (const sx of [-1, 1]) for (const z of [back + 0.16, d / 2 - 0.16]) {
     cy(g, 0.08, 0.12, H - 0.6, ORCHID_TRIM, sx * (w / 2 - 0.2), 0.55, z, 7);
-    cy(g, 0.11, 0.11, 0.06, brass(), sx * (w / 2 - 0.2), 1.2, z, 7);
+    cy(g, 0.13, 0.13, 0.06, brass(), sx * (w / 2 - 0.2), 1.2, z, 7);
   }
   // The drifting stars (live): five glowing stars on a ring under the canopy.
   const L = live(g, 0, H - 0.75, 0.1, 'drift');

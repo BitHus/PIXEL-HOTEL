@@ -15,12 +15,13 @@ import { reducedMotion } from '../core/particles3d.ts';
 import type { BlockLook } from '../blocks/blockLooks.ts';
 import { rampShade } from '../core/ramps.ts';
 import { hex, mat, pixelTexture } from '../kit.ts';
-import { buildBeam, buildLadder, buildPool, fleckGeometry, isOreKind, glowPatch, nodeGeometry, nodeMaterial, ORE_SCALE, type LadderLook } from './caveNodes.ts';
+import { buildBeam, buildLadder, buildPool, fleckGeometry, isOreKind, glowPatch, nodeGeometry, nodeHeight, nodeMaterial, type LadderLook } from './caveNodes.ts';
 import { bandStone, decorMaterial, massGeometry } from './bandStone3d.ts';
+import { HurtNodes3d } from './hurtNodes3d.ts';
 import { mineBandAt, type MineBandLook } from './mineBand.ts';
 import { mist, setMistView, worldRock } from './mineMist3d.ts';
 import { rockGeometry } from '../fx/wallStone3d.ts';
-import { CUT_H, ROCK_H, caveFloorCells, cellHash, cutsView, isCaveRun, kindCounts, ladderOpen, MASS_ACROSS, MASS_ALONG, massCells, nodeCells, nodeCounts, nodeLook, rimCells, rockFace, rockHeight, rockTimber, seenCells, viewCells, WALL_H } from './mineLayout.ts';
+import { CUT_H, ROCK_H, caveFloorCells, cellHash, cutsView, isCaveRun, kindCounts, ladderOpen, MASS_ACROSS, MASS_ALONG, massCells, nodeCells, nodeCounts, nodeLook, nodeState, rimCells, rockFace, rockHeight, rockTimber, seenCells, viewCells, WALL_H } from './mineLayout.ts';
 import { ladderHintAfterGuardian, lodeGlowCells, seamGlintCells } from './mineGuardian.ts';
 import { caveLightLook, mineBlockLook } from './mineLooks.ts';
 import { wallNodes, type WallNode } from './wallVeins.ts';
@@ -48,7 +49,7 @@ const rubbleGeo = new THREE.DodecahedronGeometry(0.22, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 const FWD = new THREE.Vector3(0, 0, 1);
 /** WALLS 17 DEC: the cave rock block (chunky, chamfered, a little bulge); the wall piece's yaw per cave face (N S W E). */
-const rockGeo = rockGeometry(0.13, 0.16, 0.06);
+const rockGeo = rockGeometry(0.13, 0.16, 0.06, true);
 const massGeo = massGeometry();
 /** M1 22 DEC: room for the rock mass (an ellipse round the avatar, mineLayout.ts massCells) and the ore flecks in the walls. */
 const MASS_MAX = Math.ceil(Math.PI * (MASS_ACROSS + 1) * (MASS_ALONG + 1));
@@ -59,6 +60,9 @@ const LADDER_POP_S = 0.45;
 
 /** M4: the light of a cap you can pick. */
 const capColour = (cap: string | undefined): PaletteName | null => (cap === 'glowcap' ? 'cyan' : cap ? 'butter' : null);
+
+/** The ore lumps in a wall; coal a step lighter than it is, else black lumps on pale stone read as holes. */
+const fleckColour = (kind: MineBlockId): string => hex(kind === 'coal' ? 'dusk' : mineBlockLook(kind).detail);
 
 /** A colour lighter (k > 0) or darker (k < 0) as a whole ramp step (core/ramps.ts), as a CSS hex. */
 const tone = rampShade;
@@ -127,6 +131,9 @@ export class MineMap3d {
   private kinds = new Map<MineBlockId, { mesh: THREE.InstancedMesh; cells: number[] }>();
   private floor: THREE.InstancedMesh;
   private readonly cracks: THREE.InstancedMesh[] = [];
+  /** Cave mode: the nodes that were hit (cracked, nearly broken). The crack boxes are for the old dig floors and the lantern ring's models. */
+  private readonly hurt = new HurtNodes3d(nodeMaterial(0.6));
+  private hurtState = new Map<number, 1 | 2>();
   private readonly glints: THREE.InstancedMesh;
   private readonly tells: THREE.InstancedMesh;
   private readonly looseTiles: THREE.InstancedMesh;
@@ -198,6 +205,7 @@ export class MineMap3d {
       this.cracks.push(c);
       this.group.add(c);
     }
+    this.group.add(this.hurt.mesh);
     this.glints = instanced(glintGeo, new THREE.MeshBasicMaterial({ color: 0xfff4c8, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), MAX_GLINTS);
     this.tells = instanced(tellGeo, new THREE.MeshBasicMaterial({ color: hex('orange'), transparent: true, opacity: 0.55, depthWrite: false }), MAX_HAZARDS);
     this.rubble = instanced(rubbleGeo, mat('slate'), MAX_HAZARDS * 3);
@@ -288,7 +296,7 @@ export class MineMap3d {
       const prop = this.cave && isPocketProp(id);
       const mesh = prop
         ? instanced(pocketGeometry(id, run.dig?.hollow?.open === true), pocketMaterials(id), n)
-        : this.cave ? instanced(nodeGeometry(id, look, this.band), nodeMaterial(id, look), n) : instanced(blockGeo, lookMaterials(look), n);
+        : this.cave ? instanced(nodeGeometry(id, this.band), nodeMaterial(isOreKind(id) ? 0.45 : 0.8), n) : instanced(blockGeo, lookMaterials(look), n);
       for (let i = 0; i < n; i++) mesh.setColorAt(i, this.white);
       mesh.userData.kind = id;
       this.kinds.set(id, { mesh, cells: [] });
@@ -352,8 +360,11 @@ export class MineMap3d {
       // MINE LANTERN 20 DEC: the miners' chest throws its lid back once every lantern burned.
       const chest = this.kinds.get('hollow_chest');
       if (chest) chest.mesh.geometry = pocketGeometry('hollow_chest', run.dig?.hollow?.open === true);
+      this.hurtState = this.findHurt(run, seen);
+      this.hurt.set([...this.hurtState].map(([cell, state]) => ({ cell, geo: nodeGeometry((kinds[cell] || this.lingering.get(cell)) as MineBlockId, this.band, state) })));
+      for (const cell of this.hurtState.keys()) this.hurt.place(cell, this.nodeMatrix(cell, cols, 1));
       for (const [id, k] of this.kinds) {
-        k.cells = nodes.get(id) ?? [];
+        k.cells = (nodes.get(id) ?? []).filter((cell) => !this.hurtState.has(cell));
         k.cells.forEach((cell, i) => this.placeNode(k.mesh, i, cell, cols, 1));
         k.mesh.count = k.cells.length;
         k.mesh.instanceMatrix.needsUpdate = true;
@@ -398,6 +409,7 @@ export class MineMap3d {
     // DIG + FIGHT FEEL: a crack the rule made at the tap waits (pend) until the pickaxe lands (punch); a lingering rock shows all cracks.
     const byStage: number[][] = [[], [], []];
     const shown = new Map<number, number>();
+    const boxed = (cell: number): boolean => !cave || isPocketProp(kinds[cell] || this.lingering.get(cell) || '');
     for (const [cellS, hits] of Object.entries(run.dig?.hits ?? {})) {
       const cell = Number(cellS);
       const kind = run.dig?.kinds[cell];
@@ -405,10 +417,10 @@ export class MineMap3d {
       const h = this.pending.get(cell) ?? hits;
       shown.set(cell, h);
       const stage = digHitProgress(h, getMineBlock(kind).hits).stage;
-      if (stage > 0) byStage[stage - 1]!.push(cell);
+      if (stage > 0 && boxed(cell)) byStage[stage - 1]!.push(cell);
     }
     this.shownHits = shown;
-    if (cave) for (const cell of this.lingering.keys()) if (seen.has(cell)) byStage[2]!.push(cell);
+    if (cave) for (const cell of this.lingering.keys()) if (seen.has(cell) && boxed(cell)) byStage[2]!.push(cell);
     byStage.forEach((cells, i) => {
       const mesh = this.cracks[i]!;
       const list = cells.slice(0, 64);
@@ -507,7 +519,7 @@ export class MineMap3d {
         this.q.setFromAxisAngle(UP, yaw);
         this.m.compose(this.v.set(c + dc + 0.5, 0.35, r + dr + 0.5), this.q, this.s.set(1.2, 1.3, 1));
         this.flecks.setMatrixAt(f, this.m);
-        this.flecks.setColorAt(f++, this.tint.set(hex(mineBlockLook(kinds[cell] as MineBlockId).detail)));
+        this.flecks.setColorAt(f++, this.tint.set(fleckColour(kinds[cell] as MineBlockId)));
       }
     }
     // M3: the vein climbs the wall above its ore (a heart in double measure).
@@ -518,7 +530,7 @@ export class MineMap3d {
         if (f >= MAX_FLECKS) break;
         this.m.compose(this.v.set((w.cell % cols) + 0.5 - w.dc * 0.44, y!, Math.floor(w.cell / cols) + 0.5 - w.dr * 0.44), this.q, this.s.set(k!, k!, 1));
         this.flecks.setMatrixAt(f, this.m);
-        this.flecks.setColorAt(f++, this.tint.set(hex(mineBlockLook(kinds[w.cell] as MineBlockId).detail)));
+        this.flecks.setColorAt(f++, this.tint.set(fleckColour(kinds[w.cell] as MineBlockId)));
       }
     }
     this.q.identity();
@@ -536,39 +548,50 @@ export class MineMap3d {
   }
   private ladderFresh = false;
 
-  /** A node: hashed yaw and scale, hashed rock height (nodeLook); sq squashes it (the punch); crystals are taller (their geometry). */
-  private placeNode(mesh: THREE.InstancedMesh, i: number, cell: number, cols: number, sq: number): void {
-    if (isPocketProp(mesh.userData.kind as string)) {
-      // MINE LANTERN 20 DEC: a model stands true (no hashed stretch); the chest faces south, a lantern turns a little per cell.
-      this.v.set((cell % cols) + 0.5, 0, Math.floor(cell / cols) + 0.5);
-      this.q.setFromAxisAngle(UP, mesh.userData.kind === 'hollow_chest' ? 0 : (cellHash(cell, 1) - 0.5) * 0.8);
-      const wide = 1 + (1 - sq) * 0.4;
-      this.m.compose(this.v, this.q, this.s.set(wide, sq, wide));
-      mesh.setMatrixAt(i, this.m);
-      this.q.identity();
-      return;
-    }
-    const n = nodeLook(cell);
-    const wall = this.inWall.get(cell);
-    this.v.set((cell % cols) + 0.5 + (wall?.dc ?? 0) * 0.14, 0, Math.floor(cell / cols) + 0.5 + (wall?.dr ?? 0) * 0.14);
-    this.q.setFromAxisAngle(UP, n.yaw);
-    // MINE 10 Dec: rocks vary more: a hashed stretch along one ground axis (long, round or squat), so no two read as the same stone.
-    const stretch = 0.82 + cellHash(cell, 5) * 0.36;
-    const big = isOreKind(mesh.userData.kind as string) ? ORE_SCALE : 1;
-    const wide = (1 + (1 - sq) * 0.6) * n.scale * big;
-    this.s.set(wide * stretch, n.h * sq * big, wide / Math.sqrt(stretch));
-    this.m.compose(this.v, this.q, this.s);
-    mesh.setMatrixAt(i, this.m);
-    this.q.identity();
+  /** The nodes with cracks now. A crack the rule made at the tap waits for the pickaxe (pend); a broken one keeps its last look until it bursts (linger). */
+  private findHurt(run: DungeonRun, seen: ReadonlySet<number>): Map<number, 1 | 2> {
+    const out = new Map<number, 1 | 2>();
+    const add = (cell: number, kind: MineBlockId | undefined | '' | null, hits: number): void => {
+      if (!kind || kind === 'bedrock' || isPocketProp(kind) || !seen.has(cell) || run.dig?.finds?.[cell]?.kind === 'cap') return;
+      const state = nodeState(hits, getMineBlock(kind).hits);
+      if (state > 0) out.set(cell, state as 1 | 2);
+    };
+    for (const [cell, hits] of Object.entries(run.dig?.hits ?? {})) add(Number(cell), run.dig!.kinds[Number(cell)], this.pending.get(Number(cell)) ?? hits);
+    for (const [cell, kind] of this.lingering) if (!run.dig?.kinds[cell]) add(cell, kind, this.lingerHits.get(cell) ?? 0);
+    return out;
   }
 
-  /** A crack overlay over a node: the box scaled to the rock. */
+  private placeNode(mesh: THREE.InstancedMesh, i: number, cell: number, cols: number, sq: number): void {
+    mesh.setMatrixAt(i, isPocketProp(mesh.userData.kind as string) ? this.propMatrix(mesh.userData.kind as string, cell, cols, sq) : this.nodeMatrix(cell, cols, sq));
+  }
+
+  /** MINE LANTERN 20 DEC: a model stands true; the chest faces south, a lantern turns a little per cell. */
+  private propMatrix(kind: string, cell: number, cols: number, sq: number): THREE.Matrix4 {
+    this.v.set((cell % cols) + 0.5, 0, Math.floor(cell / cols) + 0.5);
+    this.q.setFromAxisAngle(UP, kind === 'hollow_chest' ? 0 : (cellHash(cell, 1) - 0.5) * 0.8);
+    const wide = 1 + (1 - sq) * 0.4;
+    this.m.compose(this.v, this.q, this.s.set(wide, sq, wide));
+    this.q.identity();
+    return this.m;
+  }
+
+  /** A node at its own size (nodeLook), never stretched; sq squashes it for a moment (the punch). */
+  private nodeMatrix(cell: number, cols: number, sq: number): THREE.Matrix4 {
+    const kind = this.run?.dig?.kinds[cell] || this.lingering.get(cell) || '';
+    const wall = this.inWall.get(cell);
+    const n = nodeLook(cell, isOreKind(kind), wall);
+    this.v.set((cell % cols) + 0.5 + (wall?.dc ?? 0) * 0.14, 0, Math.floor(cell / cols) + 0.5 + (wall?.dr ?? 0) * 0.14);
+    this.q.setFromAxisAngle(UP, n.yaw);
+    const wide = (1 + (1 - sq) * 0.6) * n.scale;
+    this.m.compose(this.v, this.q, this.s.set(wide, n.scale * sq, wide));
+    this.q.identity();
+    return this.m;
+  }
+
+  /** A crack box over a model of the lantern ring. */
   private placeCrack(mesh: THREE.InstancedMesh, i: number, cell: number, cols: number): void {
-    const kind = this.run?.dig?.kinds[cell] || this.lingering.get(cell);
-    if (kind && isPocketProp(kind)) return this.place(mesh, i, cell, cols, pocketPropH(kind) * 1.05, kind === 'hollow_chest' ? 0.8 : 0.5);
-    const n = nodeLook(cell);
-    const big = kind && isOreKind(kind) ? ORE_SCALE : 1;
-    this.place(mesh, i, cell, cols, n.h * 1.1 * big, 0.86 * big);
+    const kind = this.run?.dig?.kinds[cell] || this.lingering.get(cell) || '';
+    this.place(mesh, i, cell, cols, pocketPropH(kind) * 1.05, kind === 'hollow_chest' ? 0.8 : 0.5);
   }
 
   private place(mesh: THREE.InstancedMesh, i: number, cell: number, cols: number, h: number, sxz = 1): void {
@@ -604,10 +627,13 @@ export class MineMap3d {
 
   /** MINE 10 Dec: cells whose node the rule broke but that stay drawn until the pickaxe's impact (cell -> kind). */
   private readonly lingering = new Map<number, MineBlockId>();
+  /** The hits a lingering node was last drawn with. */
+  private readonly lingerHits = new Map<number, number>();
 
   /** Keeps a broken node standing (until unlinger): the break lands with the strike, not before it. */
   linger(cell: number, kind: MineBlockId): void {
     this.lingering.set(cell, kind);
+    this.lingerHits.set(cell, this.shownHits.get(cell) ?? 0);
     this.key = '';
   }
 
@@ -620,17 +646,19 @@ export class MineMap3d {
   nodeTop(cell: number): number {
     const kind = this.run?.dig?.kinds[cell];
     if (this.cave && kind && isPocketProp(kind)) return pocketPropH(kind);
-    return this.cave ? nodeLook(cell).h * (kind && isOreKind(kind) ? ORE_SCALE : 1) : WALL_H;
+    return this.cave ? nodeLook(cell).scale * nodeHeight(kind && kind !== 'bedrock' ? kind : 'stone', this.band) : WALL_H;
   }
 
   /** The cell of the drawn block under a ray (null = none). */
   pick(ray: THREE.Raycaster): number | null {
     const meshes = [...this.kinds.values()].filter((k) => k.mesh.count > 0).map((k) => k.mesh);
-    const hit = ray.intersectObjects(meshes, false)[0];
+    if (this.hurt.mesh.visible) meshes.push(this.hurt.mesh as unknown as THREE.InstancedMesh);
+    const hit = ray.intersectObjects<THREE.Mesh>(meshes, false)[0];
     // M3: a tap on the wall over a vein's ore is a tap on that ore.
     const rock = this.wallRocks.size > 0 ? ray.intersectObject(this.rocks, false)[0] : undefined;
     const inWall = rock?.instanceId !== undefined && (!hit || rock.distance < hit.distance) ? this.wallRocks.get(rock.instanceId) : undefined;
     if (inWall !== undefined) return inWall;
+    if (hit?.object === this.hurt.mesh) return this.hurt.cellAt(hit.faceIndex ?? 0);
     if (!hit || hit.instanceId === undefined) return null;
     return this.kinds.get(hit.object.userData.kind as MineBlockId)?.cells[hit.instanceId] ?? null;
   }
@@ -656,6 +684,7 @@ export class MineMap3d {
         k.mesh.instanceMatrix.needsUpdate = true;
         if (k.mesh.instanceColor) k.mesh.instanceColor.needsUpdate = true;
       }
+      if (this.cave && this.hurt.has(cell)) this.hurt.place(cell, this.nodeMatrix(cell, cols, punchSquash(next, p.progress, reduced)), next < PUNCH_FLASH_MS ? 2 : 1);
       if (next >= PUNCH_MS) this.punches.delete(cell);
       else p.age = next;
     }
@@ -760,6 +789,6 @@ export class MineMap3d {
   /** Draw calls of the map (for the perf check). */
   calls(): number {
     const rocks = (this.rocks.count > 0 ? 2 : 0) + (this.mass.count > 0 ? 2 : 0) + (this.timbers.count > 0 ? 1 : 0) + (this.flecks.count > 0 ? 1 : 0) + (this.beam.visible ? 1 : 0);
-    return [...this.kinds.values()].filter((k) => k.mesh.count > 0).length + (this.floor.count > 0 ? 1 : 0) + this.cracks.filter((c) => c.count > 0).length + rocks + (this.ladder.parts.visible ? 3 : 0);
+    return [...this.kinds.values()].filter((k) => k.mesh.count > 0).length + (this.floor.count > 0 ? 1 : 0) + (this.hurt.mesh.visible ? 1 : 0) + this.cracks.filter((c) => c.count > 0).length + rocks + (this.ladder.parts.visible ? 3 : 0);
   }
 }

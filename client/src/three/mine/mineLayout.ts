@@ -1,6 +1,6 @@
 // Pure layout helpers of the 3D dig mine (no three.js, tested): which seen cells hold which kind, which walls in front of the avatar
 // are cut low so it never hides behind them, and the cell under a world point. 1 block = 1 world unit (DUNGEON_BLOCK px).
-import { DUNGEON_BLOCK, type DungeonRun, type MineBlockId } from '@pixel-hotel/shared';
+import { DUNGEON_BLOCK, digHitProgress, type DungeonRun, type MineBlockId } from '@pixel-hotel/shared';
 import { wallKindCounts } from './wallVeins.ts';
 
 /** Height of a mine wall block (world units) and of a wall cut low in front of the avatar. */
@@ -76,9 +76,22 @@ export function cellHash(cell: number, salt = 0): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-/** The look of one node: hashed yaw (rad), scale (0.9..1.1) and rock height (world units, 0.45..0.6). */
-export function nodeLook(cell: number): { yaw: number; scale: number; h: number } {
-  return { yaw: cellHash(cell, 1) * Math.PI * 2, scale: 0.9 + cellHash(cell, 2) * 0.2, h: 0.45 + cellHash(cell, 3) * 0.15 };
+/** The look of one node: its hashed yaw (rad) and scale (0.86..1.06, the same in every direction). 24 DEC: ore shows its front: into the cave out of
+ *  a wall (`side`), else toward where the camera starts, give or take 40 degrees. Plain rock shows its
+ *  front or its back there: those two sides carry the cracks. */
+export function nodeLook(cell: number, ore = false, side?: { dc: number; dr: number }): { yaw: number; scale: number } {
+  const turn = cellHash(cell, 1);
+  const yaw = side ? Math.atan2(side.dc, side.dr) : Math.PI / 4 + (turn - 0.5) * 1.4 + (!ore && cellHash(cell, 6) < 0.5 ? Math.PI : 0);
+  return { yaw, scale: 0.86 + cellHash(cell, 2) * 0.2 };
+}
+
+/** Where a mark on a node floats (world units): about the middle height of the rocks. */
+export const NODE_MARK_H = 0.6;
+
+/** How a node looks after so many hits: 0 whole, 1 cracked, 2 nearly broken (one hit left, or past two thirds). */
+export function nodeState(hits: number, total: number): 0 | 1 | 2 {
+  if (hits <= 0) return 0;
+  return digHitProgress(hits, total).stage === 3 || (total > 2 && total - hits <= 1) ? 2 : 1;
 }
 
 /** The seen bedrock cells that touch (8 neighbours) a cave cell, floor or node: the rim lips. Cells are in seen order. */

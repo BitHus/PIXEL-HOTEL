@@ -52,8 +52,10 @@ export const GEO_ALLOW: Readonly<Record<string, readonly GeoAllow[]>> = {
   ],
   'mob:bell_keeper': [{ check: 'lifted', why: 'the robe floats, it has no legs' }],
   'mob:laser_sentinel': [{ check: 'floating', part: /^silver/, why: 'rune shards that float round the stone' }],
+  'mob:rock_worm': [{ check: 'below', why: 'the stones it pushed up stick out of the ground' }],
   'mob:gloom_bat': [{ check: 'floating', near: [0, 0.015, 0], why: 'its shadow on the floor' }],
   'mob:cave_bat': [{ check: 'floating', near: [0, 0.015, 0], why: 'its shadow on the floor' }],
+  'furniture:register': [{ check: 'gap', part: /^(oak 0\.40x0\.11|butter 0\.28x0\.06)/, why: 'the little lamp is outside faces only; the step under its shade is open from below, where nobody looks' }],
   'furniture:shard_lantern': [{ check: 'floating', part: /^cyan/, why: 'the shard floats inside' }],
 };
 

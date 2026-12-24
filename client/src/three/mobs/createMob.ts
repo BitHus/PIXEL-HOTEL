@@ -15,7 +15,8 @@ import { gloomBat } from './gloomBat.ts';
 import { rattlebones } from './rattlebones.ts';
 import { tombRam } from './tombRam.ts';
 import { wickling } from './wickling.ts';
-import { glintBeetle, pebbleMite, rockWorm } from './critters.ts';
+import { glintBeetle, rockWorm } from './critters.ts';
+import { pebbleMite } from './pebbleMite.ts';
 import { GLOW_ASLEEP, GLOW_RIM, selfLight } from './mobGlow.ts';
 import { clamp01, ease, MobKit, span, type MobBuilder } from './mobKit.ts';
 import { laserSentinel } from './sentinel.ts';
@@ -31,6 +32,9 @@ const BUILDERS: Record<MobKind, MobBuilder> = {
   cave_slime: caveSlime, cave_bat: caveBat, pebble_mite: pebbleMite, rock_worm: rockWorm, glint_beetle: glintBeetle,
   last_pour: lastPour,
 };
+
+/** These go through the shared finish (models/finish.ts), materials read off their tones. NOT the mimic: it must look like the plain chest. */
+const WORN: ReadonlySet<MobKind> = new Set<MobKind>(['bone_king', 'rattlebones']);
 
 const EMBERS = 9;
 const STARS = 3;
@@ -64,6 +68,7 @@ function sparks(n: number, radius: number, color: string): Sparks {
 export function createMob(kind: MobKind, opts: MobOpts = {}): Mob {
   const elite = opts.elite === true;
   const kit = new MobKit(elite);
+  if (WORN.has(kind)) kit.finish = { byTone: true, foot: 0.25, key: `${kind}|${JSON.stringify(opts, (k, v: unknown) => (k === 'seed' ? undefined : v))}` };
   const model = BUILDERS[kind](kit, opts);
   const rest = kit.bake();
   const root = kit.root;
@@ -120,9 +125,10 @@ export function createMob(kind: MobKind, opts: MobOpts = {}): Mob {
       if (!model.nap && nodder) nodder.rotation.x += 0.5 * nap;
     }
     kit.glow.sleep.value = nap;
+    kit.glow.lamp.value = (1 - nap) * (1 - death);
     if (opts.standout) {
       kit.glow.self.value = selfLight(full.far, nap) * (1 - death);
-      kit.glow.rim.value = GLOW_RIM * (1 - (1 - GLOW_ASLEEP) * nap) * (1 - death);
+      kit.glow.rim.value = GLOW_RIM * (kit.finish ? 0.5 : 1) * (1 - (1 - GLOW_ASLEEP) * nap) * (1 - death);
     }
 
     // Hurt: a quick squash and a jolt backwards.

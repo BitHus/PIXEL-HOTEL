@@ -50,7 +50,8 @@ function scallop(p: THREE.Object3D, r: number, c: C, x: number, y: number, z: nu
 function rodRack(g: THREE.Group, w: number): void {
   rb(g, w * 0.92, 0.16, 0.06, drift(), 0, 0.32, WALL + 0.03, 0.03);
   rb(g, w * 0.92, 0.16, 0.06, drift(), 0, 1.02, WALL + 0.03, 0.03);
-  for (const s of [-1, 1]) for (const y of [0.4, 1.1]) cy(g, 0.025, 0.025, 0.1, 'walnut', s * w * 0.4, y, WALL + 0.1, 6).rotation.x = Math.PI / 2;
+  // a peg behind every rod, on both planks
+  for (const i of [-1, 0, 1]) for (const [y, dx] of [[0.4, 0], [1.1, 0.06]] as const) cy(g, 0.025, 0.025, 0.1, 'walnut', i * w * 0.28 + dx, y, WALL + 0.1, 6).rotation.x = Math.PI / 2;
   const cols = ['oak', 'walnut', 'tan'] as const;
   cols.forEach((c, i) => {
     const x = (i - 1) * w * 0.28;
@@ -75,7 +76,7 @@ function ropeStool(g: THREE.Group, w: number): void {
 
 // ---- BUOY LAMP (common, on a surface): a green glass float in a rope net on a driftwood foot, a butter flame inside (toggles). ----
 function buoyLamp(g: THREE.Group): void {
-  cy(g, 0.15, 0.17, 0.06, drift(), 0, 0, 0, 12);
+  cy(g, 0.15, 0.17, 0.09, drift(), 0, 0, 0, 12);
   const ball = sph(g, 0.22, glass('green', 0.55), 0, 0.3, 0);
   ball.scale.set(1, 0.95, 1);
   for (let i = 0; i < 4; i++) {
@@ -314,9 +315,9 @@ function tideClock(g: THREE.Group, w: number): void {
   moon.scale.set(1, 0.5, 1);
   sph(g, 0.025, brushedBrass(), 0, 0.86, WALL + 0.13);
   // A small driftwood pendant with a shell.
-  rod(g, [0, 0.46, WALL + 0.06], [0, 0.22, WALL + 0.06], 0.008, brushedBrass(), 4);
+  rod(g, [0, 0.56, WALL + 0.06], [0, 0.22, WALL + 0.06], 0.008, brushedBrass(), 4);
   rb(g, 0.16, 0.05, 0.04, drift(), 0, 0.17, WALL + 0.06, 0.02);
-  scallop(g, 0.045, 'rose', 0, 0.1, WALL + 0.09);
+  scallop(g, 0.045, 'rose', 0, 0.14, WALL + 0.075);
 }
 
 // ---- MOTHER-OF-PEARL TABLE (ultra rare): driftwood legs, a walnut apron with an orchid trim, a top inlaid with nacre tiles (white,

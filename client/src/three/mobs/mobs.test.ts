@@ -7,8 +7,8 @@ const CAP = 1500;
 /** An elite adds its outline pass and embers on top. */
 const ELITE_CAP = 2100;
 const BOSS_CAP = 3000;
-/** The Last Pour (24 Dec, from a design sheet): one of him on screen at a time, 22 draws like the king. */
-const POUR_CAP = 3750;
+/** The Last Pour (24 Dec, from a design sheet): one of him on screen at a time, 22 draws like the king; the finish cuts his net finer in the cracks. */
+const POUR_CAP = 6500;
 const capOf = (kind: string): number => (kind === 'last_pour' ? POUR_CAP : kind === 'bone_king' ? BOSS_CAP : CAP);
 
 function stats(mob: Mob): { tris: number; calls: number } {
@@ -144,7 +144,7 @@ describe('3D mobs', () => {
 
   it('uses palette colours only (the graded crypt mobs: a palette colour or a ramp between two, times the baked form shade)', () => {
     const allowed = PALETTE.map((h) => new THREE.Color(h));
-    const GRADED = new Set(['bog_slime', 'twin_ooze', 'rattlebones', 'ash_bowman', 'tomb_ram', 'wickling', 'gloom_bat', 'mimic', 'bone_king', 'last_pour']);
+    const GRADED = new Set(['bog_slime', 'twin_ooze', 'rattlebones', 'ash_bowman', 'tomb_ram', 'wickling', 'gloom_bat', 'mimic', 'bone_king', 'last_pour', 'pebble_mite']); // the mite: also CRYSTAL_VIOLET
     for (const kind of MOB_KINDS.filter((m) => !GRADED.has(m))) {
       createMob(kind, { elite: true }).root.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return;

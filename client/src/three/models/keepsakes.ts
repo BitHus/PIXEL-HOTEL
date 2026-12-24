@@ -56,7 +56,7 @@ function flourBarrel(g: THREE.Group): void {
   sph(g, 0.16, 'cream', -0.2, 0.97, 0.16).scale.set(1, 0.5, 1);
   sph(g, 0.12, 'white', 0.24, 0.98, -0.12).scale.set(1, 0.55, 1);
   // A spill of flour down the front stave.
-  rb(g, 0.12, 0.16, 0.04, 'white', -0.12, 0.78, 0.43, 0.02);
+  rb(g, 0.12, 0.16, 0.04, 'white', -0.12, 0.78, 0.395, 0.02);
   // THE MILL WHEEL painted on the front: a cream disc, a walnut rim and four spokes, a tan hub.
   disc(g, 0.17, 0.03, 'cream', 0, 0.46, 0.445, 14);
   ring(g, 0.15, 0.02, 'walnut', 0, 0.46, 0.462, 12).rotation.x = 0;
@@ -82,7 +82,7 @@ function flourBarrel(g: THREE.Group): void {
   rod(g, [0.08, 1.12, -0.02], [0.2, 1.28, 0.02], 0.012, brass(), 4);
   dot(g, 0.035, 'rose', 0.2, 1.28, 0.02);
   // The keepsake heart hangs from the lower hoop on a twine.
-  rod(g, [0.32, 0.82, 0.32], [0.33, 0.66, 0.36], 0.008, 'tan', 3);
+  rod(g, [0.28, 0.83, 0.28], [0.33, 0.64, 0.36], 0.01, 'tan', 3);
   keepHeart(g, 0.33, 0.6, 0.37, 0.065, 0.6);
 }
 

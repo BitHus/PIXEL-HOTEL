@@ -151,11 +151,11 @@ function kegStack(g: THREE.Group): void {
     c.board(0.84, 0.08, 0.12, 'chestnut', 0, 0, z, { cuts: 2 });
     for (const s of [-1, 1]) c.board(0.13, 0.17, 0.13, 'honey', s * 0.4, 0, z, { taper: [0.5, 1], lean: [s * 0.03, 0] });
   }
-  for (const [x, y, tone] of [[-0.215, 0.27, 'oak'], [0.215, 0.27, 'honey'], [0, 0.635, 'oak']] as const) {
+  for (const [x, y, tone] of [[-0.215, 0.27, 'oak'], [0.215, 0.27, 'honey'], [0, 0.614, 'oak']] as const) {
     lying(c, x, y, 0.23, 0.5, tone, false);
     c.board(0.05, 0.05, 0.1, 'brass', x, y - 0.1, 0.26, { edge: 0, trim: true });
     c.board(0.04, 0.09, 0.04, 'brass', x, y - 0.15, 0.3, { edge: 0, trim: true });
-    c.board(0.09, 0.025, 0.03, 'brass', x, y - 0.04, 0.27, { edge: 0, trim: true });
+    c.board(0.09, 0.025, 0.03, 'brass', x, y - 0.054, 0.27, { edge: 0, trim: true });
   }
   c.finish(g);
 }
@@ -241,9 +241,9 @@ function bench(g: THREE.Group, w: number, style: 'plain' | 'plank' | 'cushion' |
     benchFeet(c, w, 0.3, 0.46, 0.02);
     deck(c, w * 0.96, 0.52, 0.4, 0.12, 2, ['oak', 'honey'], 0.02);
     for (const s of [-1, 1]) {
-      c.board(0.13, 0.56, 0.12, 'chestnut', s * (w / 2 - 0.16), 0.33, -0.19, { lean: [0, -0.03], cuts: 2 });
-      c.stud([s * (w / 2 - 0.16), 0.74, -0.122], [0, 0, 1], 0.028);
-      c.stud([s * (w / 2 - 0.16), 0.74, -0.308], [0, 0, -1], 0.028);
+      c.board(0.13, 0.55, 0.12, 'chestnut', s * (w / 2 - 0.16), 0.33, -0.19, { lean: [0, -0.03], cuts: 2 });
+      c.stud([s * (w / 2 - 0.16), 0.76, -0.153], [0, 0, 1], 0.028);
+      c.stud([s * (w / 2 - 0.16), 0.76, -0.273], [0, 0, -1], 0.028);
     }
     c.board(w * 0.94, 0.17, 0.09, 'honey', 0, 0.72, -0.215, { streaks: 2, edge: 0.026 });
     c.board(w * 0.94, 0.14, 0.08, 'oak', 0, 0.55, -0.208, { streaks: 2 });
@@ -256,7 +256,7 @@ function bench(g: THREE.Group, w: number, style: 'plain' | 'plank' | 'cushion' |
       for (const t of [-1, 1]) c.board(0.13, 0.35, 0.12, 'chestnut', x, 0, t * 0.2, { lean: [0, -t * 0.12], cuts: 2 });
       c.board(0.1, 0.07, 0.3, 'oak', x, 0.12, 0, { trim: true });
     }
-    c.board(w - 0.5, 0.08, 0.08, 'oak', 0, 0.115, 0, { cuts: 2 });
+    c.board(w - 0.53, 0.08, 0.08, 'oak', 0, 0.115, 0, { cuts: 2 });
     deck(c, w * 0.97, 0.52, 0.46, 0.125, 2, ['honey', 'oak']);
     return c.finish(g);
   }
@@ -353,12 +353,12 @@ function table(g: THREE.Group, w: number, d: number): void {
     trestleEnd(c, s * e, d, 0.69);
     c.board(0.05, 0.15, 0.07, 'pale', s * (e + 0.105), 0.275, 0, { edge: 0.01, trim: true });
   }
-  c.board(e * 2 + 0.3, 0.09, 0.09, 'honey', 0, 0.305, 0);
+  c.board(e * 2 + 0.3, 0.1, 0.09, 'honey', 0, 0.28, 0);
   deck(c, w * 0.98, d * 0.94, 0.82, 0.135, 3, ['honey', 'oak', 'honey']);
   // The runner lies on the boards and hangs over both long sides; cream stripes at its hems.
   c.board(w * 0.36, 0.012, d * 0.955, 'oxblood', 0, 0.82, 0, { edge: 0, trim: true, cuts: 2, grain: 'z' });
   for (const s of [-1, 1]) {
-    c.board(w * 0.36, 0.2, 0.014, 'oxblood', 0, 0.632, s * d * 0.4775, { edge: 0, trim: true });
+    c.board(w * 0.36, 0.195, 0.014, 'oxblood', 0, 0.632, s * d * 0.4775, { edge: 0, trim: true });
     c.board(w * 0.362, 0.03, 0.02, 'cream', 0, 0.655, s * d * 0.4775, { edge: 0, trim: true });
     c.strip(0.026, d * 0.955, 'cream', s * w * 0.15, 0.836, 0);
   }
@@ -370,7 +370,7 @@ function longTable(g: THREE.Group, w: number, d: number): void {
   const c = new Craft();
   const e = w / 2 - 0.36;
   for (const x of [-e, 0, e]) trestleEnd(c, x, d, 0.69);
-  c.board(e * 2 + 0.3, 0.09, 0.09, 'honey', 0, 0.305, 0, { cuts: 4 });
+  c.board(e * 2 + 0.3, 0.1, 0.09, 'honey', 0, 0.28, 0, { cuts: 4 });
   for (const s of [-1, 1]) c.board(0.05, 0.15, 0.07, 'pale', s * (e + 0.105), 0.275, 0, { edge: 0.01, trim: true });
   deck(c, w * 0.985, d * 0.93, 0.82, 0.135, 3, ['oak', 'honey', 'oak']);
   staveMug(c, -w / 4, 0.82, 0.12, true, 1, 0.7);
@@ -397,7 +397,7 @@ function roundTable(g: THREE.Group, w: number): void {
   const c = new Craft();
   const r = w * 0.47;
   c.turn([[0, 0], [r * 0.96, 0], [r, 0.03], [r, 0.1], [r * 0.97, 0.13], [0, 0.13]], 20, 'honey', 0, 0.69, 0, { boards: 5, tones: ['chestnut', 'chestnut', 'oak', 'pale', 'honey'] });
-  c.turn([[0, 0], [0.2, 0], [0.13, 0.12], [0.16, 0.36], [0.24, 0.5], [0, 0.5]], 10, 'oak', 0, 0.12, 0, { staves: true });
+  c.turn([[0, 0], [0.2, 0], [0.13, 0.12], [0.16, 0.36], [0.24, 0.58], [0, 0.58]], 10, 'oak', 0, 0.12, 0, { staves: true });
   c.band(0.158, 0.44, 0.5, 0.014, 10, 'petrol', 0, 0, 0, 0.17);
   for (const a of [0, Math.PI / 2]) c.board(0.92, 0.13, 0.17, 'chestnut', 0, a ? 0.004 : 0, 0, { rot: [0, a + Math.PI / 4, 0], cuts: 2, taper: [0.86, 0.9] });
   candle(c, g, 0, 0.82, 0);
@@ -409,7 +409,7 @@ function roundTable(g: THREE.Group, w: number): void {
 /** One run of bar, w cells: an arched bay with ironwork per cell under a thick top. Tiles along x and round corners: nothing leaves the cell. */
 function barRun(g: THREE.Group, w: number, style: 'bar' | 'counter' | 'extension'): void {
   const c = new Craft();
-  for (const z of [-0.2617, -0.025, 0.2117]) c.board(w, 0.82, 0.2367, z === -0.025 ? 'oak' : 'chestnut', 0, 0.15, z, { grain: 'x', edge: 0 });
+  for (const z of [-0.2617, -0.025, 0.2117]) c.board(w, 0.78, 0.2367, z === -0.025 ? 'oak' : 'chestnut', 0, 0.15, z, { grain: 'x', edge: 0 });
   // An iron shoe runs round the foot.
   c.board(w, 0.15, 0.86, 'petrol', 0, 0, 0.02, { flush: 'x', edge: 0.018 });
   const cells = Math.round(w);
@@ -420,7 +420,7 @@ function barRun(g: THREE.Group, w: number, style: 'bar' | 'counter' | 'extension
     c.arch(0.38, 0, 0.04, 'pale', x, 0.52, 0.4, 8, [0.46, 0.43]);
     c.arch(0.35, 0.415, 0.09, 'petrol', x, 0.52, 0.448, 8);
     for (const s of [-1, 1]) {
-      c.board(0.085, 0.8, 0.1, 'petrol', x + s * 0.4575, 0.13, 0.398, { flush: 'x', edge: 0 });
+      c.board(0.085, 0.8, 0.1, 'petrol', x + s * 0.4565, 0.13, 0.398, { flush: 'x', edge: 0 });
       c.board(0.065, 0.39, 0.08, 'petrol', x + s * 0.3825, 0.14, 0.4, { edge: 0, trim: true });
       for (const y of [0.24, 0.86]) c.stud([x + s * 0.448, y, 0.448], [0, 0, 1], 0.022);
       c.stud([x + s * 0.2, 0.075, 0.45], [0, 0, 1], 0.026);
@@ -428,11 +428,11 @@ function barRun(g: THREE.Group, w: number, style: 'bar' | 'counter' | 'extension
     c.stud([x, 0.9, 0.448], [0, 0, 1], 0.022);
   }
   // The top ends exactly on the cell's edges, front too: two bars at a corner meet without overlap. Top 1.12.
-  c.board(w, 0.16, 0.32, 'honey', 0, 0.96, -0.32, { flush: 'x', streaks: 2 });
-  c.board(w, 0.16, 0.32, 'oak', 0, 0.96, 0, { flush: 'x', streaks: 2 });
+  c.board(w, 0.19, 0.32, 'honey', 0, 0.93, -0.32, { flush: 'x', streaks: 2 });
+  c.board(w, 0.19, 0.32, 'oak', 0, 0.93, 0, { flush: 'x', streaks: 2 });
   c.board(w, 0.19, 0.34, 'pale', 0, 0.93, 0.33, { flush: 'x', streaks: 2, edge: 0.03 });
   // Staff side: an open shelf under the top with mugs and a cloth.
-  c.board(w, 0.52, 0.02, 'walnut', 0, 0.3, -0.385, { edge: 0, trim: true });
+  c.board(w, 0.52, 0.02, 'walnut', 0, 0.3, -0.39, { edge: 0, trim: true });
   c.board(w - 0.04, 0.05, 0.11, 'oak', 0, 0.55, -0.44, { edge: 0.012 });
   for (let i = 0; i < Math.max(1, Math.round(w * 2)); i++) c.turn([[0, 0], [0.056, 0], [0.05, 0.13], [0, 0.13]], 6, i % 2 ? 'cream' : 'honey', -w / 2 + 0.25 + i * 0.5, 0.6, -0.442, { tones: [undefined, undefined, 'dark'] });
   c.board(0.2, 0.24, 0.025, 'cream', w / 2 - 0.2, 0.72, -0.41, { edge: 0.008, trim: true });
@@ -577,22 +577,55 @@ function mugShelf(g: THREE.Group, w: number): void {
 }
 
 /** A woven rug: a thick field with quiet weft bands, a double cream border and knotted fringe at both short ends. */
-function rug(g: THREE.Group, w: number, d: number, field: Tone, heart: Tone): void {
+/** A knotted rug: a brass edge, a broad border of little diamonds, an inner field with a stepped medallion between two small ones, corner pieces and a
+ * white fringe. Flat strips laid a hair over each other, so it stays a cloth. `coin` = the shop rug's round medallion. */
+function rug(g: THREE.Group, w: number, d: number, field: Tone, heart: Tone, coin = false): void {
   const c = new Craft(0);
   const [W, D] = [w * 0.9, d * 0.9];
-  c.board(W, 0.045, D, field, 0, 0, 0, { edge: 0.016, streaks: 5, grain: 'z' });
-  const y = 0.0465;
-  const [a, b] = [W / 2 - 0.12, D / 2 - 0.12];
-  for (const [ins, t, tone] of [[0, 0.035, 'cream'], [0.075, 0.018, 'brass']] as const) {
-    const [p, q] = [a - ins, b - ins];
-    for (const s of [-1, 1]) {
-      c.strip(p * 2 + t, t, tone, 0, y, s * q);
-      c.strip(t, q * 2 - t, tone, s * p, y, 0);
+  c.board(W, 0.04, D, 'brass', 0, 0, 0, { edge: 0.014 });
+  let y = 0.0415;
+  const lay = (a: number, b: number, tone: Tone, x = 0, z = 0, turn = 0): void => { c.strip(a, b, tone, x, y, z, turn); };
+  const up = (): void => { y += 0.0022; };
+  const DIA = Math.PI / 4;
+  lay(W - 0.09, D - 0.09, field);
+  up();
+  // The border: diamonds all round, brass and white by turns.
+  const band = Math.min(w, d) * 0.15;
+  const [bx, bz] = [W / 2 - 0.045 - band / 2, D / 2 - 0.045 - band / 2];
+  const s0 = band * 0.42;
+  for (const [len, side, alongX] of [[bx, bz, true], [bz, bx, false]] as const) {
+    const n = Math.max(2, Math.round((len * 2) / (band * 1.15)));
+    for (const e of [-1, 1]) for (let i = 0; i < n; i++) {
+      const at = -len + (2 * len * i) / n;
+      const [x, z] = alongX ? [at * e, side * e] : [side * e, -at * e];
+      lay(s0, s0, i % 2 ? 'cream' : 'brass', x, z, DIA);
     }
   }
-  const [hw, hd] = [(a - 0.16) * 2, (b - 0.16) * 2];
-  c.strip(hw, hd, heart, 0, y, 0);
-  for (const k of [-0.32, -0.16, 0, 0.16, 0.32]) c.strip(k ? 0.03 : 0.07, hd, k ? field : 'cream', k * hw, y + 0.0025, 0);
+  const [iw, id] = [(bx - band / 2) * 2, (bz - band / 2) * 2];
+  lay(iw, id, 'brass');
+  up();
+  lay(iw - 0.05, id - 0.05, heart);
+  up();
+  // Corner pieces, two small medallions and the big one.
+  const m = Math.min(iw, id);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    lay(m * 0.16, m * 0.045, 'brass', sx * (iw / 2 - 0.05 - m * 0.08), sz * (id / 2 - 0.05 - m * 0.022));
+    lay(m * 0.045, m * 0.12, 'brass', sx * (iw / 2 - 0.05 - m * 0.022), sz * (id / 2 - 0.05 - m * 0.105));
+  }
+  const long = iw >= id;
+  const off = Math.max(iw, id) * 0.36;
+  for (const e of [-1, 1]) lay(m * 0.17, m * 0.17, 'brass', long ? e * off : 0, long ? 0 : e * off, DIA);
+  const ring = (r: number, tone: Tone): void => {
+    if (coin) for (const t of [0, Math.PI / 8, Math.PI / 4, (3 * Math.PI) / 8]) { lay(r * 1.42, r * 1.42, tone, 0, 0, t); y += 0.0004; }
+    else { lay(r * 1.42, r * 1.42, tone, 0, 0, DIA); y += 0.0004; lay(r * 1.18, r * 1.18, tone); }
+    up();
+  };
+  ring(m * 0.38, 'brass');
+  for (const e of [-1, 1]) lay(m * 0.085, m * 0.085, field, long ? e * off : 0, long ? 0 : e * off, DIA);
+  ring(m * 0.33, field);
+  ring(m * 0.2, 'cream');
+  ring(m * 0.15, coin ? 'brass' : 'oxblood');
+  lay(m * 0.09, m * 0.09, coin ? field : 'brass', 0, 0, DIA);
   const n = Math.round(D / 0.11);
   for (const s of [-1, 1]) for (let i = 0; i < n; i++) c.board(w * 0.04, 0.022, 0.06, 'cream', s * (W / 2 + w * 0.02 - 0.006), 0, -D / 2 + (D * (i + 0.5)) / n, { edge: 0, trim: true });
   c.finish(g);
@@ -629,6 +662,6 @@ export const TAVERN_CRAFT_MODELS: Record<string, Build> = {
   iron_chandelier: (g, w) => wheelChandelier(g, w),
   tankard_rack: (g, w) => tankardRack(g, w),
   mug_shelf: (g, w) => mugShelf(g, w),
-  rug: (g, w, d) => rug(g, w, d, 'navy', 'oxblood'),
-  shop_rug: (g, w, d) => rug(g, w, d, 'oxblood', 'forest'),
+  rug: (g, w, d) => rug(g, w, d, 'oxblood', 'navy'),
+  shop_rug: (g, w, d) => rug(g, w, d, 'forest', 'oxblood', true),
 };

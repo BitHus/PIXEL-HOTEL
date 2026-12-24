@@ -41,13 +41,13 @@ function marketStall(g: THREE.Group, w: number, d: number): void {
   // Counter: dark kick plinth, oak body with fat plank seams, a thick tan top overhanging the front.
   rb(g, W * 0.96, 0.14, D * 0.9, 'walnut', 0, 0, -0.02, 0.04);
   rb(g, W * 0.94, 0.72, D * 0.84, 'oak', 0, 0.1, -0.02, 0.05);
-  for (const f of [-0.5, -0.17, 0.17, 0.5]) rb(g, 0.05, 0.62, 0.04, 'walnut', f * W * 0.94, 0.15, D * 0.42 - 0.005, 0.015);
+  for (const f of [-0.47, -0.16, 0.16, 0.47]) rb(g, 0.05, 0.62, 0.04, 'walnut', f * W * 0.94, 0.15, D * 0.42 - 0.015, 0.015);
   rb(g, W, 0.12, D, 'tan', 0, STALL_TOP - 0.12, 0, 0.05, 2);
   // A green runner cloth over the front edge with a gold fringe band, and a tied price tag.
   rb(g, W * 0.5, 0.025, D * 0.5, 'green', -W * 0.12, STALL_TOP - 0.005, 0.12, 0.01);
   rb(g, W * 0.5, 0.22, 0.03, 'green', -W * 0.12, STALL_TOP - 0.21, D / 2 + 0.01, 0.012);
   rb(g, W * 0.5, 0.05, 0.035, 'gold', -W * 0.12, STALL_TOP - 0.25, D / 2 + 0.012, 0.012);
-  tag(g, W * 0.3, STALL_TOP - 0.1, D / 2 + 0.03, -0.2);
+  tag(g, W * 0.3, STALL_TOP - 0.1, D / 2 + 0.008, -0.2);
   // Two posts at the back corners (out of the way of the goods), cross bar on top.
   const px = W / 2 - 0.08, pz = -D / 2 + 0.06;
   for (const s of [-1, 1]) {
@@ -62,13 +62,13 @@ function marketStall(g: THREE.Group, w: number, d: number): void {
   for (let i = 0; i < n; i++) {
     const x = -((W + 0.16) / 2) + sw * (i + 0.5);
     const red = i % 2 === 0;
-    slab(g, sw + (red ? 0.02 : 0), red ? 0.07 : 0.05, red ? 'red' : 'cream', x, yb, zb, yf, zf);
+    slab(g, sw + (red ? 0.02 : 0), red ? 0.07 : 0.05, red ? 'red' : 'cream', x, yb, zb, yf, zf + (red ? 0.014 : 0));
     // Scalloped front valance: a rounded flap under each strip.
     const flap = dot(g, sw * 0.5, red ? 'red' : 'cream', x, yf - 0.08, zf - 0.01);
     flap.scale.set(1, 0.7, 0.28);
   }
   // Front pole holding the awning up, from the counter top corners (thin iron rods).
-  for (const s of [-1, 1]) rod(g, [s * (W / 2 + 0.02), STALL_TOP, D / 2 - 0.04], [s * (W / 2 + 0.06), yf - 0.04, zf - 0.08], 0.03, iron('dusk'), 5);
+  for (const s of [-1, 1]) rod(g, [s * (W / 2 - 0.05), STALL_TOP - 0.03, D / 2 - 0.06], [s * (W / 2 + 0.06), yf - 0.04, zf - 0.08], 0.03, iron('dusk'), 5);
   // A little brass bell hanging under the awning (the hub's "shop open" mark).
   rod(g, [-W * 0.36, 1.92, D / 2 + 0.12], [-W * 0.36, 1.7, D / 2 + 0.12], 0.012, 'walnut', 4);
   cy(g, 0.03, 0.08, 0.1, brass(), -W * 0.36, 1.6, D / 2 + 0.12, 10);
@@ -118,20 +118,20 @@ function slatCrate(g: THREE.Object3D, s: number, x: number, y: number, z: number
 
 function crateStack(g: THREE.Group): void {
   slatCrate(g, 1, 0, 0, -0.02, 0.06);
-  const top = slatCrate(g, 0.72, 0.03, 0.66, -0.06, -0.22, 'sand');
+  const top = slatCrate(g, 0.72, 0.03, 0.635, -0.06, -0.22, 'sand');
   // Fruit heaped in the top crate (red, green, orange), above its rim.
   const fruit: [number, number, PaletteName][] = [[-0.14, -0.1, 'red'], [0.06, -0.12, 'red'], [0.17, 0.05, 'orange'], [-0.08, 0.1, 'lime'], [0.07, 0.12, 'red'], [-0.18, 0.04, 'orange'], [0, 0, 'green']];
   for (const [fx, fz, c] of fruit) dot(top, 0.1, c, fx, 0.46 + (fx === 0 && fz === 0 ? 0.06 : 0), fz);
   dot(top, 0.03, 'forest', 0.06, 0.6, -0.12);
   // A rope-tied sack leaning on the front right.
-  const sack = sph(g, 0.22, 'sand', 0.26, 0.2, 0.36);
+  const sack = sph(g, 0.22, 'sand', 0.26, 0.231, 0.36);
   sack.scale.set(0.9, 1.05, 0.75);
   sph(g, 0.1, 'sand', 0.26, 0.44, 0.34).scale.set(1, 0.7, 1);
   cy(g, 0.075, 0.08, 0.05, 'clay', 0.26, 0.36, 0.35, 8);
   // A chalk-slate price card on the big crate's front.
-  rb(g, 0.26, 0.17, 0.03, 'walnut', -0.16, 0.24, 0.425, 0.015);
-  bx(g, 0.14, 0.03, 0.012, 'cream', -0.18, 0.31, 0.443, 0);
-  disc(g, 0.03, 0.012, 'gold', -0.06, 0.325, 0.446, 8);
+  rb(g, 0.26, 0.17, 0.03, 'walnut', -0.16, 0.24, 0.408, 0.015);
+  bx(g, 0.14, 0.03, 0.012, 'cream', -0.18, 0.31, 0.426, 0);
+  disc(g, 0.03, 0.012, 'gold', -0.06, 0.325, 0.429, 8);
 }
 
 // ---- 4. MERCHANT SCALES (decor on a surface): a balance on a walnut block, a coin stack on one pan, an apple on the other ----
@@ -247,7 +247,7 @@ function tradeSign(g: THREE.Group, w: number): void {
   const W = w * 0.86;
   for (const s of [-1, 1]) {
     rb(g, 0.24, 0.1, 0.3, 'walnut', s * (W / 2 - 0.06), 0, 0, 0.04);
-    rb(g, 0.13, 1.72, 0.13, 'oak', s * (W / 2 - 0.06), 0.06, 0, 0.04);
+    rb(g, 0.13, 1.79, 0.13, 'oak', s * (W / 2 - 0.06), 0.06, 0, 0.04);
   }
   // Board: two fat planks, a walnut rim, the word on a cream field.
   rb(g, W, 0.66, 0.12, 'oak', 0, 0.9, 0, 0.05, 2);
@@ -256,7 +256,7 @@ function tradeSign(g: THREE.Group, w: number): void {
   // Gold coins nailed to the posts under the board (a market mark that reads from afar).
   for (const s of [-1, 1]) disc(g, 0.07, 0.03, 'gold', s * (W / 2 - 0.06), 0.66, 0.075, 12);
   // Pitched shingle roof: two slabs meeting over the board (the front one a step thicker: no shared plane), a brass knob.
-  for (const s of [-1, 1]) slab(g, W + 0.16, s > 0 ? 0.08 : 0.06, s > 0 ? 'rust' : 'clay', 0, 1.92, 0, 1.68, s * 0.32);
+  for (const s of [-1, 1]) slab(g, W + (s > 0 ? 0.18 : 0.16), s > 0 ? 0.08 : 0.06, s > 0 ? 'rust' : 'clay', 0, 1.92, 0, 1.68, s * 0.32);
   sph(g, 0.07, brass(), 0, 1.98, 0);
 }
 

@@ -47,8 +47,8 @@ function bowl(): Vessel {
   // critic R1: a shallow brown wooden bowl hid brown stews and read as a flat disc; now a deep cream pottery bowl with a sky glaze band
   // 24 Dec: `top` lies over the body's own lid (0.60) and under the lip: at 0.58 the cream lid hid the soup's colour. The same in pot().
   return { top: 0.615, rim: 0.73, hot: true, parts: [
-    { geo: cy(0.8, 0.46, 0.72, 32), c: C.cream, p: [0, 0.24, 0] },
-    { geo: cy(0.4, 0.44, 0.12, 24), c: C.tan, p: [0, -0.16, 0] },
+    { geo: cy(0.8, 0.46, 0.72, 32), c: C.white, p: [0, 0.24, 0] },
+    { geo: cy(0.4, 0.44, 0.12, 24), c: C.silver, p: [0, -0.16, 0] },
     { geo: cy(0.75, 0.7, 0.1, 32), c: C.sky, p: [0, 0.34, 0] },
     { geo: to(0.78, 0.06), c: C.white, p: [0, 0.6, 0], r: [PI / 2, 0, 0] },
   ] };
@@ -66,7 +66,7 @@ function pot(): Vessel {
     { geo: cy(0.12, 0.12, 0.2, 10), c: C.dusk, p: at(-0.45, 0, -0.3) },
   ] };
 }
-function plate(rim: string = C.tan, body: string = C.cream): Vessel {
+function plate(rim: string = C.steel, body: string = C.white): Vessel {
   return { top: 0.1, rim: 0.82, parts: [
     { geo: cy(1.0, 0.72, 0.14, 40), c: body, p: [0, 0.03, 0] },
     { geo: to(0.92, 0.06), c: rim, p: [0, 0.1, 0], r: [PI / 2, 0, 0] },
@@ -170,7 +170,7 @@ function fishPie(g: THREE.Group, id: string): void {
     const a = (i / 6) * PI * 2 + turn;
     return { geo: ca(0.045, 0.24), c: C.rust, p: [0.36 * Math.cos(a), top - 0.03, -0.36 * Math.sin(a)], r: [0, a, PI / 2 - 0.16] };
   });
-  add(g, [...v.parts, ...crust(v.top, C.sand, C.oak, false), ...cuts]);
+  add(g, [...v.parts, ...crust(v.top, undefined, undefined, false), ...cuts]);
   const badge = new THREE.Group();
   const face: V3 = [PI / 2, 0, 0];
   badge.add(meshes([{ geo: cy(0.6, 0.6, 0.08, 40), c: C.rust, r: face }, { geo: cy(0.53, 0.53, 0.1, 40), c: C.cream, p: [0, 0, 0.02], r: face }]));
@@ -341,12 +341,12 @@ const FIXED: Readonly<Record<string, Build>> = {
       flatFish('stormwhisker', 1.25, at(0.02, 0, v.top + 0.08)));
   },
   gar_steak: (g) => {
-    const v = plate(C.amber, C.cream);
+    const v = plate(C.amber);
     add(g, [...v.parts, ...[-0.3, 0, 0.3].map((r): Part => ({ geo: ca(0.03, 0.9), c: C.walnut, p: at(0, r, v.top + 0.03), r: [PI / 2, ISO_YAW0, 0] })), ...goldFlecks(v.top + 0.55)],
       fish('lodestone_gar', 1.6, at(0.05, 0, v.top + 0.34), 0.1), crop('parsnip', 0.65, at(-0.3, 0.45, v.top + 0.05), -1.0));
   },
   koi_glaze: (g) => {
-    const v = plate(C.amber, C.cream);
+    const v = plate(C.amber);
     add(g, [...v.parts, ...glazeDrips(v.top + 0.25), ...goldFlecks(v.top + 0.55)],
       fish('mirage_koi', 1.4, at(0.05, -0.05, v.top + 0.35), 0.12), crop('berry', 0.45, at(-0.35, 0.45, v.top), 0.2), crop('berry', 0.4, at(-0.45, 0.2, v.top), -0.3));
   },

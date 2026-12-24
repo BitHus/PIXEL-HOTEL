@@ -17,7 +17,7 @@ const S = SOUP_Y;
 /** Drops of glaze on top of something. */
 const glaze = (g: G, spots: readonly (readonly [number, number, number])[], c: C = 'butter'): void => spots.forEach(([x, y, z]) => void blob(g, 0.018, c, x, y, z, [1.5, 0.6, 1], 5, 3));
 /** A fish on its platter with a coloured rim. */
-const fishPlate = (g: G, id: string, rim: C, size = 0.37, z = -0.01, body: C = 'cream'): void => {
+const fishPlate = (g: G, id: string, rim: C, size = 0.37, z = -0.01, body?: C): void => {
   plate(g, rim, body, true);
   lying(g, id, size, 0, Y, z, 0.12);
 };
@@ -199,7 +199,7 @@ const DISHES: Readonly<Record<string, Dish>> = {
     set(veg(g, 'brown_cap', 0.075), 0.045, S - 0.016, 0.075, 0, 0.25);
   },
   frostfin_on_leeks: (g) => {
-    plate(g, 'sky', 'cream', true);
+    plate(g, 'sky', undefined, true);
     for (const x of [-0.095, -0.03, 0.035, 0.1]) put(g, new THREE.CylinderGeometry(0.02, 0.02, 0.22, 6), x > 0 ? 'lime' : 'green', x, Y + 0.017, 0.012, true).rotation.set(FLAT, 0, 0.12);
     lying(g, 'frostfin_char', 0.36, 0, Y + 0.026, -0.01, 0.1);
   },
@@ -266,7 +266,7 @@ const DISHES: Readonly<Record<string, Dish>> = {
     cy(g, 0.03, 0.03, 0.012, 'butter', Y + 0.004, 8, 0.12, -0.07, true);
   },
   shiner_glaze: (g) => {
-    plate(g, 'rust', 'cream', true);
+    plate(g, 'rust', undefined, true);
     dome(g, 0.12, solid(CHARM.amber, 0.35), 0, Y - 0.001, 0, [1.25, 0.05, 0.9], 10, 2);
     lying(g, 'ember_shiner', 0.29, -0.015, Y + 0.004, -0.055, 0.12);
     lying(g, 'ember_shiner', 0.29, 0.015, Y + 0.004, 0.055, Math.PI + 0.12);
@@ -387,7 +387,7 @@ const DISHES: Readonly<Record<string, Dish>> = {
     leaf(g, 'lime', -0.08, 0.132, 0.05, 2.2);
   },
   salt_baked_dace: (g) => {
-    plate(g, 'steel', 'cream', true);
+    plate(g, 'steel', undefined, true);
     dome(g, 0.12, 'white', 0, Y, 0, [1.3, 0.3, 0.95], 10, 3);
     lying(g, 'silver_dace', 0.35, 0, Y + 0.022, -0.005, 0.12);
     for (const [x, z, a] of [[-0.09, 0.085, 0.3], [0.03, 0.105, 0.8], [0.12, -0.075, 0.4], [-0.05, -0.1, 0.1]] as const) cube(g, 0.028, 'silver', x, Y + 0.016, z, a);
@@ -514,7 +514,7 @@ function fruitGlaze(g: G, id: Veg): void {
  *  middle: a small flat picture of that fish in its own colours, lying flat so it reads from every side. The bag icon has the same badge. */
 function fishPie(g: G, id: string): void {
   pieDish(g);
-  crust(g, 'sand', 'oak', 'walnut', false);
+  crust(g, undefined, undefined, 'walnut', false);
   for (let i = 0; i < 6; i++) {
     const a = ((i + 0.5) / 6) * Math.PI * 2;
     put(g, new THREE.OctahedronGeometry(0.02), 'rust', 0.108 * Math.cos(a), CRUST_Y - 0.013, -0.108 * Math.sin(a), true).rotation.set(0, a, -0.55);
