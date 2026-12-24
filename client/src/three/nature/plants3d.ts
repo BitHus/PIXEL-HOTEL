@@ -14,6 +14,8 @@ type P = THREE.Object3D;
 
 export interface NatureLook {
   snow: boolean;
+  /** How far the snow lies down over a crown (0 to 1, default 0.92): less = the tree's own green shows. */
+  cover?: number;
   /** A leaf colour in this season (default: as named). */
   leaf?: (name: PaletteName) => PaletteName;
   /** Bloom colours of the season. */
@@ -127,7 +129,7 @@ export function tree(p: P, kind: TreeKind, x: number, z: number, s = 1, seed = 1
   const y = 0;
   const leaf = leafOf(look);
   const yaw = hash2(seed, 3, 7) * Math.PI * 2;
-  const snow = look.snow ? 0.92 : 0;
+  const snow = look.snow ? look.cover ?? 0.92 : 0;
   const m = new Mass();
   if (kind === 'pine') {
     addTrunk(m, 0, 0, 0, { line: [[0, 0, 0, 0.21 * s], [0, 0.8 * s, 0, 0.12 * s]], n: far ? 3 : 6, roots: far ? 0 : 0.8 }, BARK.pine);

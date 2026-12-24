@@ -131,12 +131,15 @@ export interface NatureMaterialOpts {
   peep?: boolean;
   /** Stands on the castle side: takes part in the near cut (default false). */
   cut?: boolean;
+  /** The height its ground lies at (default 0): the soft dark foot starts there. */
+  ground?: number;
 }
 
 /** A vertex-coloured, painted material for baked meshes. `Material.clone()` loses the paint: call this again for another copy (the program is shared). */
 export function natureMaterial(o: NatureMaterialOpts = {}): THREE.MeshStandardMaterial {
   const peep = o.peep !== false;
   const cut = o.cut === true;
+  const ground = o.ground ?? 0;
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
   m.onBeforeCompile = (s) => {
     s.uniforms.uPat = { value: patternTexture() };
@@ -192,9 +195,9 @@ export function natureMaterial(o: NatureMaterialOpts = {}): THREE.MeshStandardMa
             float natK = natL == 1 ? ${SCALE[1]!.toFixed(2)} : natL == 2 ? ${SCALE[2]!.toFixed(2)} : natL == 3 ? ${SCALE[3]!.toFixed(2)} : natL == 4 ? ${SCALE[4]!.toFixed(2)} : natL == 5 ? ${SCALE[5]!.toFixed(2)} : natL == 6 ? ${SCALE[6]!.toFixed(2)} : ${SCALE[7]!.toFixed(2)};
             diffuseColor.rgb = trueTone(diffuseColor.rgb, natL == 1 ? 0.18 : natL == 2 ? 0.45 : natL == 5 ? 0.3 : 0.0) * crispTile(uPat, natUv * natK, float(natL), 64.0).r * 2.0;
           }
-          diffuseColor.rgb *= mix(0.66, 1.0, smoothstep(0.0, 0.5, vNatP.y + max(0.0, vNatN.y) * 0.5));
+          diffuseColor.rgb *= mix(0.66, 1.0, smoothstep(0.0, 0.5, vNatP.y${ground === 0 ? '' : ` + ${(-ground).toFixed(2)}`} + max(0.0, vNatN.y) * 0.5));
         }`);
   };
-  m.customProgramCacheKey = () => `nature2:${peep ? 1 : 0}${cut ? 1 : 0}`;
+  m.customProgramCacheKey = () => `nature2:${peep ? 1 : 0}${cut ? 1 : 0}${ground === 0 ? '' : `:${ground}`}`;
   return m;
 }

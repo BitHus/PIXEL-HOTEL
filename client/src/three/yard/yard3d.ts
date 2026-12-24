@@ -1,0 +1,396 @@
+// OUTSIDE (24 Dec): draws the plan of yardPlan.ts: the ground, lanes, houses, trees and yard things round the tavern, the hotel garden round your own
+// room. Everything is built from the town's own kit (houses, props, trees, lanterns) and BAKED: ONE mesh for all of it, one additive mesh for the lit
+// windows, lanterns and their light on the ground. No shadow pass (the ground carries a painted foot under every piece), nothing to tap.
+// The far edge melts into the sky colour of the stage, so there is no rim. The room's own light is untouched: these are only more things under it.
+import * as THREE from 'three';
+import { facadeLook, type FacadeLook, TOWN_SEASON_TINTS, townLeaf, type PaletteName } from '@pixel-hotel/shared';
+import { mat } from '../kit.ts';
+import { windingLine } from '../nature/groundPaint.ts';
+import { natureMaterial, painted } from '../nature/paint3d.ts';
+import { bush, fence, flowers, grass, type NatureLook, rock, shade, tree } from '../nature/plants3d.ts';
+import { hash2 } from '../outdoors/outdoorKit.ts';
+import { windmillSails, SAILS } from '../square/townShapes3d.ts';
+import { chimneyTop, houseFacade } from '../square/townHouses3d.ts';
+import { boxFaces, cone, disc, material, plate, shell, tint, type Tone, tube } from '../square/townPieces3d.ts';
+import { townProp } from '../square/townProps3d.ts';
+import { setTownSeason } from '../square/townSeason3d.ts';
+import { LANTERN_Y, lanternPost, STONE, STONE_LIGHT, WOOD_DARK } from '../square/streetPieces3d.ts';
+import { bake, bakeHide, freeTemplate } from '../square/squareBake.ts';
+import { woodsDress, type WoodsDress } from '../woods/woodsSeason.ts';
+import { outOf, planYard, roadGap, YARD_Y, type YardPlan, type YardRoom } from './yardPlan.ts';
+
+/** Where the land begins to melt into the sky, and where it is gone (units from the room's middle). */
+const FADE = [27, 41] as const;
+
+type P = THREE.Object3D;
+
+export interface Yard {
+  group: THREE.Group;
+  /** Chimney tops of the nearest houses (world units), for the room's own smoke mesh. */
+  chimneys: { x: number; y: number; z: number }[];
+  snow: boolean;
+  plan: YardPlan;
+  night(on: boolean): void;
+}
+
+const uniforms = { uSky: { value: new THREE.Color() }, uMid: { value: new THREE.Vector2() } };
+/** Mixes the finished pixel into the sky colour far out (after tone mapping: the sky itself is not tone mapped). */
+function meltAway<M extends THREE.Material>(m: M, key: string, line: string): M {
+  const was = m.onBeforeCompile;
+  m.onBeforeCompile = (s, r) => {
+    was.call(m, s, r);
+    Object.assign(s.uniforms, uniforms);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vYard;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvYard = (modelMatrix * vec4(position, 1.0)).xz;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uSky;\nuniform vec2 uMid;\nvarying vec2 vYard;')
+      // The lamps and the kitchen fire inside do not colour the land outside (owner 24 Dec: no orange wash); it is lighter work for a phone too.
+      .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('( NUM_POINT_LIGHTS > 0 )', '( 0 > 1 )'))
+      .replace('#include <tonemapping_fragment>', `#include <tonemapping_fragment>\nfloat yardFar = smoothstep(${FADE[0].toFixed(1)}, ${FADE[1].toFixed(1)}, distance(vYard, uMid));\n${line}`);
+  };
+  m.customProgramCacheKey = () => key;
+  return m;
+}
+const solidMat = meltAway(natureMaterial({ peep: false, ground: YARD_Y }), 'yard-solid', 'gl_FragColor.rgb = mix(gl_FragColor.rgb, uSky, yardFar);');
+const glowMat = meltAway(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), 'yard-glow', 'gl_FragColor.rgb *= 1.0 - yardFar;');
+const VILLAGE_TONE = new THREE.Color(1.15, 1.13, 1.04);
+const GARDEN_TONE = new THREE.Color(1.02, 0.94, 0.76);
+/** The windows and lanterns by night and by day. Owner 24 Dec: no yellow glow over everything; the outside stays calm and cool, the lamps small. */
+const NIGHT_GLOW = 0.62;
+const DAY_GLOW = 0.2;
+
+const mats = new Map<string, THREE.MeshStandardMaterial>();
+/** Any colour as a material for the bake (it only reads the colour). */
+function paint(c: THREE.Color): THREE.MeshStandardMaterial {
+  const k = c.getHexString();
+  let m = mats.get(k);
+  if (!m) mats.set(k, (m = new THREE.MeshStandardMaterial({ color: c })));
+  return m;
+}
+const own = new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true });
+const lantern = (): THREE.Material => mat('gold', 1.6);
+
+/** The plain ground: soft patches, a little darker by the woods. */
+function ground(p: P, cx: number, cz: number, snow: boolean, leaf: (n: PaletteName) => PaletteName): void {
+  const rings = [0, 10, 13, 16, 19, 22, 26, 31, FADE[1] + 1];
+  const N = 32;
+  const [a, b, c] = snow ? [new THREE.Color('#a3a8b2'), new THREE.Color('#8790a4'), new THREE.Color('#b6b8bc')] : [new THREE.Color('#56965a'), shade(leaf('forest'), 'pine', 0.3), shade(leaf('green'), leaf('lime'), 0.25)];
+  const pos: number[] = [];
+  const col: number[] = [];
+  const at = (r: number, k: number): void => {
+    const t = (k / N) * Math.PI * 2;
+    const [x, z] = [cx + Math.cos(t) * rings[r]!, cz + Math.sin(t) * rings[r]!];
+    pos.push(x, 0, z);
+    const n = Math.sin(x * 0.42 + 1.7 * Math.sin(z * 0.21)) * Math.sin(z * 0.37 - x * 0.13);
+    const m = a.clone().lerp(n < 0 ? b : c, Math.abs(n) * 0.75);
+    col.push(m.r, m.g, m.b);
+  };
+  for (let r = 0; r + 1 < rings.length; r++)
+    for (let k = 0; k < N; k++) {
+      at(r, k); at(r + 1, k + 1); at(r + 1, k);
+      if (r > 0) { at(r, k); at(r, k + 1); at(r + 1, k + 1); }
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_v, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  p.add(painted(new THREE.Mesh(g, own), 'plaster'));
+}
+
+/** A lane: an uneven strip along a winding line. */
+function strip(p: P, pts: readonly (readonly [number, number])[], w: number, y: number, tone: THREE.Color, pat: 'stone' | 'none', per: number, rough: number): void {
+  const line = windingLine(pts, per);
+  const pos: number[] = [];
+  const edge = (i: number, s: 1 | -1): [number, number, number] => {
+    const [a, b] = [line[Math.max(0, i - 1)]!, line[Math.min(line.length - 1, i + 1)]!];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const half = (w / 2) * (1 + (hash2(i, s + 3, 11) - 0.5) * rough);
+    return [line[i]![0] - ((b[1] - a[1]) / len) * half * s, 0, line[i]![1] + ((b[0] - a[0]) / len) * half * s];
+  };
+  for (let i = 0; i + 1 < line.length; i++) {
+    const [l0, r0, l1, r1] = [edge(i, 1), edge(i, -1), edge(i + 1, 1), edge(i + 1, -1)];
+    pos.push(...l0, ...l1, ...r0, ...r0, ...l1, ...r1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_v, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  const m = painted(new THREE.Mesh(g, paint(tone)), pat);
+  m.position.y = y;
+  p.add(m);
+}
+
+/** The soft shade under a tree: dark at the trunk, the ground's own tone at the rim. */
+function treeFoot(p: P, x: number, z: number, r: number, dark: THREE.Color, rim: THREE.Color, n: number): void {
+  const [pos, col]: [number[], number[]] = [[], []];
+  const v = (vx: number, vz: number, c: THREE.Color): void => { pos.push(vx, 0, vz); col.push(c.r, c.g, c.b); };
+  for (let k = 0; k < n; k++) {
+    const [a, b] = [(k / n) * Math.PI * 2, ((k + 1) / n) * Math.PI * 2];
+    v(0, 0, dark); v(Math.sin(a) * r, Math.cos(a) * r, rim); v(Math.sin(b) * r, Math.cos(b) * r, rim);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_v, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  const m = painted(new THREE.Mesh(g, own), 'none');
+  m.position.set(x, 0.03, z);
+  p.add(m);
+}
+
+/** A dark soft foot under a house (its own shadow, painted): longer to the side away from the moon. */
+function houseFoot(p: P, x0: number, z0: number, x1: number, z1: number, tone: THREE.Color): void {
+  const g = new THREE.BufferGeometry();
+  const [e, l] = [0.35, 0.75];
+  const o: [number, number][] = [[x0 - e, z0 - l + 0.3], [x0 + 0.2, z0 - l], [x1 + l - 0.2, z0 - l], [x1 + l, z0 - l + 0.3], [x1 + l, z1 - 0.2], [x1 + 0.2, z1 + e], [x0, z1 + e], [x0 - e, z1]];
+  const pos: number[] = [];
+  const [mx, mz] = [(x0 + x1) / 2, (z0 + z1) / 2];
+  o.forEach((a, i) => { const b = o[(i + 1) % o.length]!; pos.push(mx, 0, mz, b[0], 0, b[1], a[0], 0, a[1]); });
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_v, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  const m = painted(new THREE.Mesh(g, paint(tone)), 'none');
+  m.position.y = 0.03;
+  p.add(m);
+}
+
+/** A clipped hedge with a softer top edge, snow along it in winter. */
+function hedge(p: P, x0: number, z0: number, x1: number, z1: number, snow: boolean, leaf: (n: PaletteName) => PaletteName): void {
+  const [w, d] = [Math.abs(x1 - x0) + 0.6, Math.abs(z1 - z0) + 0.6];
+  const [x, z] = [(x0 + x1) / 2, (z0 + z1) / 2];
+  painted(shell(p, w, 0.5, d, paint(shade(leaf('green'), leaf('lime'), 0.5)), x, 0, z), 'leaves');
+  const top = paint(snow ? shade('white', 'sky', 0.12) : shade(leaf('forest'), leaf('green'), 0.55));
+  painted(shell(p, w - 0.16, 0.14, d - 0.16, top, x, 0.5, z), snow ? 'none' : 'leaves');
+  plate(p, w - 0.16, d - 0.16, top, x, 0.64, z, 'y');
+}
+
+/** A vegetable garden asleep under the snow: a fence and smooth white beds (its snowed-in cabbages read as tiny trees). */
+function winterBeds(p: P, w: number, d: number, look: NatureLook): void {
+  const [x0, x1, z0, z1] = [0.12, w - 0.12, 0.12, d - 0.12];
+  for (const f of [[x0, z0, x1, z0], [x0, z0, x0, z1], [x1, z0, x1, z1], [x0, z1, x1 - 0.95, z1]] as const) fence(p, ...f, look);
+  const n = Math.round((d - 0.5) / 0.75);
+  for (let i = 0; i < n; i++) {
+    const z = 0.55 + (i * (d - 1.1)) / Math.max(1, n - 1);
+    painted(shell(p, w - 0.7, 0.13, 0.42, WOOD_DARK, w / 2, 0, z), 'planks');
+    painted(plate(p, w - 0.66, 0.46, paint(new THREE.Color('#bcc0c8')), w / 2, 0.14, z, 'y'), 'none');
+  }
+}
+
+/** The garden's basin: a round stone pool with a column and a bowl; the water stands still, frozen in winter. */
+function basin(p: P, x: number, z: number, snow: boolean): void {
+  const flat = (r: number, y: number, c: Tone): void => void (painted(disc(p, r, c, x, y, z, 16), 'none').rotation.x = -Math.PI / 2);
+  painted(tube(p, 1.7, 1.78, 0.46, STONE, x, 0, z, 16), 'stone');
+  flat(1.7, 0.46, snow ? paint(shade('white', 'sky', 0.12)) : STONE_LIGHT);
+  flat(1.42, 0.475, snow ? paint(shade('sky', 'white', 0.55)) : tint('sky', 'navy', 0.4));
+  painted(tube(p, 0.16, 0.26, 0.9, STONE, x, 0.47, z, 8), 'none');
+  painted(tube(p, 0.72, 0.24, 0.26, STONE_LIGHT, x, 1.3, z, 12), 'none');
+  flat(0.72, 1.56, snow ? paint(shade('white', 'sky', 0.12)) : tint('sky', 'navy', 0.3));
+  painted(cone(p, 0.2, 0.5, STONE_LIGHT, x, 1.56, z, 8), 'none');
+}
+
+/** The village spruce, taller than the roofs' eaves; in Midwinter it wears bulbs and a star. */
+function festiveTree(p: P, x: number, z: number, look: NatureLook): void {
+  const s = 1.9;
+  tree(p, 'pine', x, z, s, 5, { ...look, cover: 0.45 });
+  if (!look.snow) return;
+  const tones = ['gold', 'red', 'cyan', 'orange'] as const;
+  for (let i = 0; i < 22; i++) {
+    const t = i / 22;
+    const y = (0.62 + t * 1.75) * s;
+    const r = (0.92 - t * 0.78) * s;
+    const a = i * 1.13;
+    const b = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), mat(tones[i % tones.length]!, 1.6));
+    b.position.set(x + Math.cos(a) * r, y, z + Math.sin(a) * r);
+    p.add(b);
+  }
+  const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), mat('gold', 2));
+  star.position.set(x, 2.62 * s, z);
+  p.add(star);
+}
+
+/** A light pool's strength over its radius: it fades slowly at the rim, or it reads as a disc. */
+const SOFT: readonly (readonly [number, number])[] = [[0, 0.5], [0.4, 0.2], [0.75, 0.03], [1, 0]];
+/** Round pools of warm light as additive geometry (vertex colours fall to black at the rim). */
+function pools(list: YardPlan['pools']): THREE.BufferGeometry {
+  const warm = new THREE.Color('#ffd3a0');
+  const pos: number[] = [];
+  const col: number[] = [];
+  const N = 9;
+  const v = (x: number, z: number, k: number): void => { pos.push(x, 0.06, z); col.push(warm.r * k, warm.g * k, warm.b * k); };
+  for (const q of list)
+    for (let k = 0; k < N; k++) {
+      const [a, b] = [(k / N) * Math.PI * 2, ((k + 1) / N) * Math.PI * 2];
+      const at = (t: number, r: number, s: number): void => v(q.x + Math.cos(t) * q.r * r, q.z + Math.sin(t) * q.r * r, q.s * s);
+      at(0, 0, SOFT[0]![1]); at(b, ...SOFT[1]!); at(a, ...SOFT[1]!);
+      for (let i = 1; i + 1 < SOFT.length; i++) {
+        const [n, f] = [SOFT[i]!, SOFT[i + 1]!];
+        at(a, ...n); at(b, ...n); at(b, ...f);
+        at(a, ...n); at(b, ...f); at(a, ...f);
+      }
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_v, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
+}
+
+/** Every solid and lit piece of the plan as meshes, y 0 = the ground outside (the test measures them one by one). */
+export function yardPieces(plan: YardPlan, room: YardRoom, dress: WoodsDress): THREE.Group {
+  const { snow, season } = dress;
+  const leaf = (n: PaletteName): PaletteName => townLeaf(season, n);
+  const look: NatureLook = { snow, leaf, blooms: season === 'summer' ? undefined : TOWN_SEASON_TINTS[season].blooms } as NatureLook;
+  setTownSeason(season); // the town's props read their leaves from it
+  const t = new THREE.Group();
+  const under = new THREE.Group();
+  under.name = 'ground';
+  t.add(under);
+  const { w, h } = room;
+  ground(under, w / 2, h / 2, snow, leaf);
+  const foot = snow ? new THREE.Color('#6d6b76') : shade('pine', 'forest', 0.45);
+  const soil = snow ? new THREE.Color('#9ba0ab') : new THREE.Color('#4f8d56');
+  const bank = snow ? new THREE.Color('#c3c6cb') : shade('forest', 'oak', 0.3);
+  const cobble = snow ? new THREE.Color('#827d84') : new THREE.Color('#9b8a77');
+  for (const r of plan.roads) strip(under, r.pts, r.w + 0.5, 0.012, bank, 'none', 4, 0.3);
+  for (const r of plan.roads) strip(under, r.pts, r.w, 0.022, cobble, 'stone', 4, 0.14);
+  for (const f of plan.fields) {
+    const earth = paint(snow ? new THREE.Color('#85889a') : shade('walnut', 'forest', 0.4));
+    const crop = paint(snow ? new THREE.Color('#aeb2ba') : shade(leaf('forest'), leaf('green'), 0.7));
+    const n = Math.round(f.d / 0.7);
+    for (let i = 0; i < n; i++) {
+      const z = f.z - f.d / 2 + ((i + 0.5) * f.d) / n;
+      painted(plate(under, f.w, 0.66, earth, f.x, 0.014, z, 'y'), 'none');
+      painted(plate(under, f.w - 0.3, 0.3, crop, f.x, 0.05, z, 'y'), 'none');
+    }
+  }
+
+  plan.homes.forEach((b, i) => {
+    const g = new THREE.Group();
+    g.name = `home ${b.name}`;
+    t.add(g);
+    houseFoot(under, b.col, b.row, b.col + b.w, b.row + b.d, foot);
+    const base = facadeLook(b, i);
+    // The hotel's wings are one house: cream walls on a stone foot, the same red roof and blue shutters.
+    const wing: Partial<FacadeLook> = room.theme === 'garden' && b.roof === 'crimson' ? { plaster: 'cream', wash: null, timber: 'walnut', base: 'stone', shutters: 'navy', awning: null, shed: false } : {};
+    houseFacade(g, b, { ...base, ...wing }, snow);
+    if (b.shape === 'windmill') {
+      const sails = new THREE.Group();
+      const yaw = -Math.PI / 2;
+      sails.position.set(b.col + b.w / 2 + Math.sin(yaw) * SAILS.out, SAILS.y, b.row + b.d / 2 + Math.cos(yaw) * SAILS.out);
+      sails.rotation.y = yaw;
+      windmillSails(sails);
+      g.add(sails);
+    }
+  });
+  const piece = (name: string, f: (g: THREE.Group) => void): void => {
+    const g = new THREE.Group();
+    g.name = name;
+    t.add(g);
+    f(g);
+  };
+  plan.trees.forEach((q, i) => piece(`tree ${q.kind}`, (g) => {
+    tree(g, q.kind, q.x, q.z, q.s, i + 3, { ...look, cover: q.kind === 'pine' ? 0.5 : 0.72 }, q.far);
+    treeFoot(under, q.x + 0.15, q.z - 0.1, 1.1 * q.s, foot, soil, q.far ? 5 : 8);
+  }));
+  plan.bushes.forEach((q, i) => piece('bush', (g) => bush(g, q.x, q.z, q.s, i, look, i % 2 === 0)));
+  plan.props.forEach((q, i) => piece(`prop ${q.kind}`, (g) => {
+    if (snow && q.kind === 'posy') return; // no blooms in the snow: white balls in a box read as tiny trees
+    g.position.set(q.x, 0, q.z);
+    g.rotation.y = q.yaw;
+    const inner = new THREE.Group();
+    inner.position.set(-q.w / 2, 0, -q.d / 2);
+    g.add(inner);
+    if (snow && q.kind === 'garden') return winterBeds(inner, q.w, q.d, look);
+    townProp(inner, { kind: q.kind, col: 0, row: 0, w: q.w, d: q.d }, i, snow);
+  }));
+  for (const f of plan.fences) piece('fence', (g) => fence(g, ...f, look));
+  for (const f of plan.hedges) piece('hedge', (g) => hedge(g, ...f, snow, leaf));
+  for (const q of plan.lamps) piece('lamp', (g) => {
+    g.position.set(q.x, 0, q.z);
+    g.rotation.y = q.yaw;
+    lanternPost(g, 0, 0, lantern());
+    if (snow) painted(cone(g, 0.2, 0.12, 'white', 0, LANTERN_Y + 0.37, 0, 4), 'none');
+  });
+  if (plan.basin) piece('basin', (g) => basin(g, plan.basin!.x, plan.basin!.z, snow));
+  piece('tree festive', (g) => festiveTree(g, plan.festive.x, plan.festive.z, look));
+  if (snow) {
+    piece('snowman', (g) => {
+      const { x, z } = plan.snowman;
+      const white = paint(new THREE.Color('#d9dde4'));
+      for (const [y, q] of [[0.3, 0.36], [0.78, 0.26], [1.14, 0.18]] as const) {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(q, 8, 5), white);
+        m.position.set(x, y, z);
+        g.add(painted(m, 'none'));
+      }
+      painted(tube(g, 0.13, 0.15, 0.2, 'night', x, 1.27, z, 7), 'none');
+      painted(tube(g, 0.24, 0.24, 0.03, 'night', x, 1.26, z, 7), 'none');
+      painted(tube(g, 0.2, 0.22, 0.09, 'crimson', x, 0.95, z, 7), 'none');
+      const nose = painted(cone(g, 0.04, 0.2, 'orange', 0, 0, 0, 4), 'none');
+      nose.rotation.x = Math.PI / 2;
+      nose.position.set(x, 1.14, z + 0.24);
+      for (const s of [-1, 1]) plate(g, 0.045, 0.05, 'outline', x + s * 0.07, 1.18, z + 0.176);
+    });
+  }
+  // Grass, flowers and a few stones on the open ground near the room.
+  for (let i = 0; i < 70; i++) {
+    const [x, z] = [-9 + hash2(i, 1, 21) * (w + 18), -9 + hash2(i, 2, 22) * (h + 18)];
+    const out = outOf(x, z, w, h);
+    if (out < 0.5 || roadGap(plan.roads, x, z) < 0.3 || (Math.abs(x - room.doorX) < 1.6 && z > h)) continue;
+    if (plan.homes.some((b) => x > b.col - 0.3 && x < b.col + b.w + 0.3 && z > b.row - 0.3 && z < b.row + b.d + 0.3)) continue;
+    if (i % 9 === 0) piece('rock', (g) => rock(g, x, z, 0.55, i, look));
+    else if (i % 3 === 0 && !snow) flowers(under, x, z, 0.4, i, look, 4);
+    else grass(under, x, z, 1, i, look, 5);
+  }
+  return t;
+}
+
+const baked = new Map<string, { solid: THREE.BufferGeometry; glow: THREE.BufferGeometry; plan: YardPlan }>();
+/** The outside of a room. The baked geometry is kept: a wall item that moves the kitchen hearth rebuilds the room, not the village. */
+export function buildYard(room: YardRoom, nowMs = Date.now()): Yard {
+  const dress = woodsDress(nowMs);
+  let cells = '';
+  for (let r = 0; r < 6; r++) for (let c = 0; c < 9; c++) cells += room.inside(c, r) ? 1 : 0;
+  const key = [room.theme, room.w, room.h, room.doorX, dress.snow, dress.season, cells].join();
+  let b = baked.get(key);
+  if (!b) {
+    const plan = planYard(room);
+    const t = bakeHide(yardPieces(plan, room, dress), 'down');
+    const made = bake(t);
+    freeTemplate(t);
+    const light = pools(plan.pools);
+    const glow = made.glow!;
+    for (const name of Object.keys(glow.attributes)) if (!light.getAttribute(name)) glow.deleteAttribute(name);
+    b = { solid: made.solid!, glow: joinTwo(glow, light), plan };
+    baked.clear();
+    baked.set(key, b);
+  }
+  // Your room has the plain blue moon, the tavern a softer dusk: this keeps the snow and the walls a calm grey in both.
+  solidMat.color.copy(room.theme === 'garden' ? GARDEN_TONE : VILLAGE_TONE);
+  const group = new THREE.Group();
+  group.name = 'yard';
+  group.position.y = YARD_Y;
+  const solid = new THREE.Mesh(b.solid, solidMat);
+  const lit = new THREE.Mesh(b.glow, glowMat);
+  lit.renderOrder = 2;
+  solid.receiveShadow = true;
+  solid.onBeforeRender = (_r, scene) => {
+    if (scene.background instanceof THREE.Color) uniforms.uSky.value.copy(scene.background);
+    uniforms.uMid.value.set(room.w / 2, room.h / 2);
+  };
+  for (const m of [solid, lit]) {
+    m.raycast = () => {};
+    group.add(m);
+  }
+  const chimneys = b.plan.homes.filter((q, i) => !q.name.startsWith('Yard far') && facadeLook(q, i).chimney).slice(0, 3).map((q) => { const c = chimneyTop(q); return { x: c.x, y: c.y + YARD_Y, z: c.z }; });
+  return { group, chimneys, snow: dress.snow, plan: b.plan, night: (on) => void (glowMat.opacity = on ? NIGHT_GLOW : DAY_GLOW) };
+}
+
+function joinTwo(a: THREE.BufferGeometry, b: THREE.BufferGeometry): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal', 'color']) {
+    const [p, q] = [a.getAttribute(name).array as Float32Array, b.getAttribute(name).array as Float32Array];
+    const all = new Float32Array(p.length + q.length);
+    all.set(p);
+    all.set(q, p.length);
+    g.setAttribute(name, new THREE.BufferAttribute(all, 3));
+  }
+  a.dispose();
+  b.dispose();
+  return g;
+}

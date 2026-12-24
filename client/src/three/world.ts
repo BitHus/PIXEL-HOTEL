@@ -8,7 +8,7 @@ import { wordSign } from './room/wordSign3d.ts';
 import { BUILD_CELL, cellarLoamCells, doorX, doorY, floorStyleAt, innDoorSpots, isPublicRoomId, kitchenRoomRect, type PaletteName, rectInsideFloor, type Room, type RoomKind, roomApart, wallPieceHasWindow, wallPieceIndex, wallPieces } from '@pixel-hotel/shared';
 import { apartFloorLook, apartUnits, buildApartShell, VAT_LINTEL_Y, vatAlcove, YARD_VAT } from './room/shell/apartShell.ts';
 import { ball, box, cyl, flame, flameFactor, hex, mat, reducedMotion, U } from './kit.ts';
-import { parkWinter } from './outdoors/parkWinter3d.ts';
+import { buildYard } from './yard/yard3d.ts';
 import { flameInstanced } from './fx/flame3d.ts';
 import { fatBarrel } from './models/chunky.ts';
 import { houseMaterial, houseVertices } from './room/houseMaterial.ts';
@@ -43,8 +43,6 @@ const HEARTH_POOL = 0.26;
 const HEARTH_POOL_R = 2.6;
 const HEARTH_WAKE_S = 1.4;
 const LOW = 0.12;
-/** The meadow in the evening (a shade of its own: the room's dusk is not as blue as the open night). */
-const NIGHT_GRASS = new THREE.MeshStandardMaterial({ color: '#52905c', roughness: 0.9, metalness: 0 });
 /** The floor pools' candle light and how much of their old strength the pale floor takes (24 Dec). */
 const CANDLE_POOL = new THREE.Color('#ff9f4a');
 const POOL_K = 0.9;
@@ -299,15 +297,13 @@ function grassBlade(p: THREE.Object3D, h: number, x: number, z: number): THREE.M
 }
 
 /** Every island tree as ONE instanced mesh (trunk, pine cones, top cone; the colours in the vertices, DRAW1 22 Dec: six calls -> two); sway() bends them each frame. */
-function trees(p: THREE.Object3D, spots: { x: number; z: number; s: number }[], snow = false): (t: number) => void {
+function trees(p: THREE.Object3D, spots: { x: number; z: number; s: number }[]): (t: number) => void {
   if (!spots.length) return () => {};
   const cone = (r: number, y: number): THREE.BufferGeometry => new THREE.ConeGeometry(r, 1.1, 8).translate(0, y + 0.45, 0);
   const parts: [THREE.BufferGeometry, THREE.MeshStandardMaterial][] = [
     [new THREE.CylinderGeometry(0.14, 0.22, 1.0, 7).translate(0, 0.5, 0), mat('walnut')],
     [mergeGeometries([cone(0.95, 0.8), cone(0.75, 1.5)], false)!, mat('pine')],
     [cone(0.5, 2.15), mat('forest')],
-    // WARM LAND 23 DEC: Midwinter caps, a little hat of snow on each skirt (the town and the land are white too)
-    ...(snow ? [[mergeGeometries([[0.62, 0.72, 1.23], [0.47, 0.7, 1.93], [0.34, 0.76, 2.52]].map(([r, h, y]) => new THREE.ConeGeometry(r, h, 8).translate(0, y! + h! / 2, 0)), false)!, mat('cream')] as [THREE.BufferGeometry, THREE.MeshStandardMaterial]] : []),
   ];
   const im = new THREE.InstancedMesh(mergeGeometries(parts.map(([g, m]) => houseVertices(g, m, true)), false)!, houseMaterial(), spots.length);
   im.castShadow = true;
@@ -356,8 +352,9 @@ export function hiddenFacesOff(g: THREE.BoxGeometry, c: number, r: number, on: (
   return g;
 }
 
-/** The tavern chimney's smoke puffs. */
+/** The tavern chimney's smoke puffs, and those of each neighbour's chimney (OUTSIDE 24 DEC; the same mesh). */
 const SMOKE_PUFFS = 9;
+const YARD_PUFFS = 4;
 interface ChimneySmoke {
   mesh: THREE.InstancedMesh;
   /** Each puff's opacity (0.32 fresh, 0 when it is gone). */
@@ -682,6 +679,9 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
    * read as a lone brick block); fireWall still picks the built-in hall hearth's look and spot. */
   const hearthWall = tavern ? dirGroup(-1, 0) : null;
   let smoke: ChimneySmoke | null = null;
+  // OUTSIDE 24 DEC (yard/yardPlan.ts): the village round the tavern, the hotel garden round your own room.
+  const yard = shell && (tavern || home) ? buildYard({ theme: tavern ? 'village' : 'garden', w: cols, h: rows, doorX: doorCx, inside: on }) : null;
+  if (yard) group.add(yard.group);
   let fireLight: THREE.PointLight | null = null;
   const fireSpots: (ShellFlame & { kitchen: boolean })[] = [];
   // A wall decoration in either square hall owns the whole bay, including the flue.
@@ -707,7 +707,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     fire.position.set(1.24, 0.7, hz);
     stat.add(fire);
     (hearthWall ?? stat).add(hearth);
-    smoke = chimneySmoke(SMOKE_PUFFS);
+    smoke = chimneySmoke(SMOKE_PUFFS + (yard?.chimneys.length ?? 0) * YARD_PUFFS);
     group.add(smoke.mesh);
   }
   // TAVERN LOOK 13 DEC SLICE 1: the kitchen annex's architecture (room/shell/kitchenShell.ts): never a cell, merged into the wall batches.
@@ -786,20 +786,10 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const cz = room.h / U / 2;
   const radius = Math.hypot(cx, cz) + 3.4;
   // CELLAR 13 DEC: the cellar is dug into dark earth (no grass, no pines, no flowers, no fireflies: it is under the tavern).
-  // TAVERN VIEW 22 DEC (manager: large dark empty areas round the tavern on a phone): the tavern stands in a wide meadow that melts into the
-  // sky far outside the picture, not on a small island in the void. Same draw calls (the disc and the haze ring are only wider).
-  // WARM LAND 23 DEC: wider still (zoomed out on a phone the rim was a hard line under the house), and snow lies on it in Midwinter.
-  const meadow = tavern ? 26 : 0;
-  const lawnSnow = tavern && parkWinter();
-  if (meadow > 0) {
-    const lawn = cyl(stat, radius + meadow, radius + meadow, 0.5, NIGHT_GRASS, cx, -1.15, cz, 40);
-    lawn.castShadow = false;
-    // moonlit snow: a touch blue by itself (the tavern's dusk is not as blue as the open night)
-    if (lawnSnow) lawn.material = new THREE.MeshStandardMaterial({ color: '#8d9196', roughness: 0.9, metalness: 0 });
-  }
-  else cyl(stat, radius, radius - 0.4, 0.5, cellarShellOn ? 'outline' : 'forest', cx, -1.15, cz, 40).castShadow = false;
+  // OUTSIDE 24 DEC: the tavern and your own room stand in a yard (above), every other room keeps its island.
+  if (!yard) cyl(stat, radius, radius - 0.4, 0.5, cellarShellOn ? 'outline' : 'forest', cx, -1.15, cz, 40).castShadow = false;
   // T13C-5 (artist 17 Dec): the cellar has no floating rock under it: its earth melts into the dark backdrop (World.backdrop).
-  if (!cellarShellOn && meadow === 0) {
+  if (!cellarShellOn && !yard) {
     cyl(stat, radius - 0.4, radius * 0.45, 3.2, 'walnut', cx, -4.35, cz, 11);
     cyl(stat, radius * 0.45, 0.2, 2.2, 'outline', cx, -6.55, cz, 9);
   }
@@ -807,21 +797,21 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   // the sky colour (stage.ts setNight: the scene background; night() below follows it): clear over the grass, full at the rim, clear
   // again over the void, so the edge melts into the fog instead of a black cut. Not tone mapped, so it matches the background exactly.
   const haze = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, fog: false });
-  const hazeMesh = new THREE.Mesh(meadow > 0 ? hazeRing(radius + 5, radius + meadow - 0.6, radius + meadow + 2, 56) : hazeRing(radius - 1.1, radius + 0.25, radius + 2.6, 56), haze);
+  const hazeMesh = new THREE.Mesh(hazeRing(radius - 1.1, radius + 0.25, radius + 2.6, 56), haze);
   hazeMesh.position.set(cx, -0.62, cz);
   hazeMesh.renderOrder = 2;
   hazeMesh.raycast = () => {};
   hazeMesh.onBeforeRender = (_r, scene) => {
     if (scene.background instanceof THREE.Color) haze.color.copy(scene.background);
   };
-  group.add(hazeMesh);
+  if (!yard) group.add(hazeMesh);
   const outside = new THREE.Group();
   outside.position.y = -0.65;
   stat.add(outside);
   let seed = 11;
   const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const treeSpots: { x: number; z: number; s: number }[] = [];
-  for (let i = 0; i < 170; i++) {
+  for (let i = 0; i < (yard ? 0 : 170); i++) {
     const a = rnd() * Math.PI * 2;
     const d = Math.sqrt(rnd()) * (radius - 0.6);
     const x = cx + Math.cos(a) * d;
@@ -854,20 +844,11 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
       }
     }
   }
-  // The meadow's far pines, in the dark corners a phone shows above and below the house; never on the path to the front door.
-  for (let i = 0; i < (meadow > 0 ? 16 : 0); i++) {
-    const a = (i / 16) * Math.PI * 2 + (rnd() - 0.5) * 0.25;
-    const d = radius + 0.8 + rnd() * 5;
-    const x = cx + Math.cos(a) * d;
-    const z = cz + Math.sin(a) * d;
-    if (Math.abs(x - doorCx) < 2.2 && z > doorZ) continue;
-    treeSpots.push({ x, z, s: 0.8 + rnd() * 0.6 });
-  }
   // GH-NEXT (Grand Hotel, public rooms): seen looking south the stones ran to the rim over dark grass and read as a STAIRCASE IN THE SKY.
   // There they lie on a dirt bed and stop well inside the island, ending in a few tufts.
-  const pathEnd = isPublicRoomId(room.id) ? Math.min(radius - 2.6, doorZ + 3.1 - cz) : radius + (meadow > 0 ? 6 : -0.5);
+  const pathEnd = isPublicRoomId(room.id) ? Math.min(radius - 2.6, doorZ + 3.1 - cz) : radius - 0.5;
   let lastStone = doorZ;
-  for (let z = doorZ + 0.7; !cellar && Math.hypot(0, z - cz) < pathEnd; z += 0.75) {
+  for (let z = doorZ + 0.7; !cellar && !yard && Math.hypot(0, z - cz) < pathEnd; z += 0.75) {
     box(outside, 1.1 + rnd() * 0.3, 0.08, 0.55, 'tan', doorCx + (rnd() - 0.5) * 0.35, 0, z).castShadow = false;
     lastStone = z;
   }
@@ -905,13 +886,15 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
       box(outside, 0.24, 0.07, 0.26, STONE_LIT, signX + x, -0.02, doorZ + 0.62, 0.02).castShadow = false;
     }
   }
-  const sway = trees(outside, treeSpots, lawnSnow);
+  const sway = trees(outside, treeSpots);
 
   // FIXLIST S-14: round glow dots (a 20-facet ball read as a white hexagon speck when zoomed in).
-  const flies = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.03, 1), mat('butter', 3), 26);
+  // OUTSIDE 24 DEC: in Midwinter the same dots are snowflakes that come down round the house.
+  const flakes = yard?.snow === true;
+  const flies = new THREE.InstancedMesh(flakes ? new THREE.OctahedronGeometry(0.045, 0) : new THREE.IcosahedronGeometry(0.03, 1), flakes ? mat('white', 0.5) : mat('butter', 3), flakes ? 60 : 26);
   flies.frustumCulled = false;
   if (!cellarShellOn) group.add(flies);
-  const fly = Array.from({ length: 26 }, () => ({ a: rnd() * 7, d: radius * (0.65 + rnd() * 0.3), h: 0.3 + rnd() * 2, s: 0.05 + rnd() * 0.1 }));
+  const fly = Array.from({ length: flies.count }, () => ({ a: rnd() * 7, d: radius * (0.65 + rnd() * 0.3), h: 0.3 + rnd() * 2, s: 0.05 + rnd() * 0.1 }));
   const m4 = new THREE.Matrix4();
   const puffAt = new THREE.Vector3();
   const puffSize = new THREE.Vector3();
@@ -984,6 +967,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     },
     night(on) {
       isNight = on;
+      yard?.night(on);
     },
     shellPools(spots) {
       poolSpots = spots;
@@ -1053,20 +1037,39 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
         (vault.pools.material as THREE.MeshBasicMaterial).opacity = isNight ? 1 : 0.4;
       }
       if (kitchen) kitchen.light.intensity = 6 * flameFactor(2.3, t * 1.3, reducedMotion()) * (isNight ? 1 : 0.35);
-      if (smoke) smoke.mesh.visible = (hearthWall?.scale.y ?? 1) > 0.5 && hearthK > 0.5;
+      const ownSmoke = (hearthWall?.scale.y ?? 1) > 0.5 && hearthK > 0.5;
+      if (smoke) smoke.mesh.visible = ownSmoke || !!yard?.chimneys.length;
       if (smoke?.mesh.visible) {
+        yard?.chimneys.forEach((c, n) => {
+          for (let i = 0; i < YARD_PUFFS; i++) {
+            const k = (t * 0.09 + i / YARD_PUFFS + n * 0.37) % 1;
+            puffAt.set(c.x + k * 0.8 + Math.sin(k * 8 + n) * 0.1, c.y + k * 1.9, c.z);
+            puffSize.setScalar(0.45 + k * 1.1);
+            const at = SMOKE_PUFFS + n * YARD_PUFFS + i;
+            smoke!.mesh.setMatrixAt(at, m4.compose(puffAt, puffTurn, puffSize));
+            smoke!.alpha.setX(at, 0.26 * (1 - k));
+          }
+        });
         for (let i = 0; i < SMOKE_PUFFS; i++) {
           const k = (t * 0.14 + i / SMOKE_PUFFS) % 1;
           puffAt.set((fireWall ? -0.46 : 0.26) + k * 0.9 + Math.sin(k * 9) * 0.12, 3.35 + k * 2.4, hz + Math.sin(k * 6) * 0.15);
           puffSize.setScalar(0.5 + k * 1.3);
           smoke.mesh.setMatrixAt(i, m4.compose(puffAt, puffTurn, puffSize));
-          smoke.alpha.setX(i, 0.32 * (1 - k));
+          smoke.alpha.setX(i, ownSmoke ? 0.32 * (1 - k) : 0);
         }
         smoke.mesh.instanceMatrix.needsUpdate = true;
         smoke.alpha.needsUpdate = true;
       }
       sway(t);
-      for (const [i, d] of fly.entries()) {
+      if (flakes) for (const [i, d] of fly.entries()) {
+        // Never over the floor: a flake inside the room's rectangle is moved out through the nearest long wall.
+        const x = cx + Math.cos(d.a) * d.d * 1.25 + Math.sin(t * 0.6 + d.a * 3) * 0.3;
+        const z = cz + Math.sin(d.a) * d.d * 1.25;
+        const over = x > -0.4 && x < cols + 0.4 && z > -0.4 && z < rows + 0.4;
+        m4.makeTranslation(x, 3.4 - ((t * (0.3 + d.s * 2) + d.h * 5) % 4), over ? (z < cz ? -0.6 - d.h : rows + 0.6 + d.h) : z);
+        flies.setMatrixAt(i, m4);
+      }
+      else for (const [i, d] of fly.entries()) {
         m4.makeTranslation(cx + Math.cos(d.a + t * d.s) * d.d, d.h + Math.sin(t * 1.4 + d.a) * 0.25 - 0.4, cz + Math.sin(d.a + t * d.s) * d.d);
         flies.setMatrixAt(i, m4);
       }
