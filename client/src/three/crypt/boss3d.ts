@@ -30,6 +30,18 @@ function restOnFloor(o: THREE.Object3D): void {
   restBox.setFromObject(o);
   if (Number.isFinite(restBox.min.y)) o.position.y += DEBRIS_REST_Y - restBox.min.y;
 }
+/** 24 Dec: how a tumbled piece comes to lie: square to the floor, or (a hoop: userData.lies = its axis) flat, with what hangs on it flat too. */
+function layDown(o: THREE.Object3D): void {
+  const lies = o.userData.lies as 'y' | 'z' | undefined;
+  const half = Math.PI / 2;
+  if (!lies) {
+    o.rotation.x = Math.round(o.rotation.x / half) * half;
+    o.rotation.z = Math.round(o.rotation.z / half) * half;
+    return;
+  }
+  o.rotation.set(lies === 'z' ? -half : 0, lies === 'z' ? 0 : o.rotation.y, 0);
+  for (const c of o.children) if (!(c instanceof THREE.Mesh)) c.rotation.z = -half;
+}
 /** The floor height a fallen piece's lowest point rests at (world units; just over the floor tiles). */
 const DEBRIS_REST_Y = 0.015;
 
@@ -79,14 +91,20 @@ export class Boss3d {
     pieces.forEach((piece, i) => {
       const joint = model.getObjectByName(armorJoint(piece));
       if (!joint) return;
+      // The whole joint with what hangs on it (the cup on The Last Pour's hoop); own geometry and material: the king's die with him.
       const copy = new THREE.Group();
-      for (const c of joint.children) {
-        if (!(c instanceof THREE.Mesh) || c.userData.layer === 'hull') continue;
-        const mesh = new THREE.Mesh(c.geometry.clone(), (c.material as THREE.Material).clone()); // own copies: the king's die with him
-        mesh.position.copy(c.position);
-        mesh.quaternion.copy(c.quaternion);
-        copy.add(mesh);
-      }
+      const add = (from: THREE.Object3D, to: THREE.Object3D): void => {
+        for (const c of from.children) {
+          if (c.userData.layer === 'hull') continue;
+          const own = c instanceof THREE.Mesh ? new THREE.Mesh(c.geometry.clone(), (c.material as THREE.Material).clone()) : new THREE.Group();
+          own.position.copy(c.position);
+          own.quaternion.copy(c.quaternion);
+          to.add(own);
+          add(c, own);
+        }
+      };
+      add(joint, copy);
+      copy.userData.lies = joint.userData.lies;
       joint.matrixWorld.decompose(copy.position, copy.quaternion, copy.scale);
       this.group.add(copy);
       const out = Math.atan2(copy.position.x - model.position.x, copy.position.z - model.position.z) + (i % 2 ? 0.5 : -0.5);
@@ -96,6 +114,7 @@ export class Boss3d {
       if (reduced) {
         copy.position.set(copy.position.x + d.vx * 0.4, 0.06, copy.position.z + d.vz * 0.4);
         copy.rotation.set(0, copy.rotation.y, 0);
+        if (copy.userData.lies) layDown(copy);
         restOnFloor(copy);
         d.done = true;
       }
@@ -148,8 +167,7 @@ export class Boss3d {
       if (f.done) {
         d.done = true;
         // It settles flat-ish on the floor.
-        d.obj.rotation.x = Math.round(d.obj.rotation.x / (Math.PI / 2)) * (Math.PI / 2);
-        d.obj.rotation.z = Math.round(d.obj.rotation.z / (Math.PI / 2)) * (Math.PI / 2);
+        layDown(d.obj);
         restOnFloor(d.obj);
       }
     }

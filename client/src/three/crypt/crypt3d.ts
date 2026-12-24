@@ -46,6 +46,7 @@ import { buildDrop } from './cryptModels.ts';
 import { CryptMap3d } from './cryptMap3d.ts';
 import { CryptMobs3d } from './cryptMobs3d.ts';
 import { CryptFx3d } from './cryptFx3d.ts';
+import { bossLookOf } from './bossLook.ts';
 import { bossBar } from './cryptBeats.ts';
 import { TIER_WORD } from '../../ui/surpriseCardText.ts';
 import type { OpenRequest } from '../fx/surpriseOpen3d.ts';
@@ -645,7 +646,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         case 'kill': {
           // CRYPT 10 DEC: the body bursts into shards in its own colours, flung along the blow.
           const body = mobs.where(e.enemyId);
-          if (body) fx.kill(e.kind, body, hitDir.x, hitDir.z, prefersReducedMotion());
+          // The Last Pour breaks into oak and brew, not into bones.
+          if (body && e.kind === 'bone_king' && bossLookOf(r).kind === 'last_pour') fx.kill(['#733e39', '#feae34'], body, hitDir.x, hitDir.z, prefersReducedMotion(), { splinters: true, count: 18, dust: '#b86f50' });
+          else if (body) fx.kill(e.kind, body, hitDir.x, hitDir.z, prefersReducedMotion());
           // D2 M2: a slime splits into two little blobs that hop apart and melt (look only); a loose skull goes with its skeleton.
           if (body && (e.kind === 'slime' || e.kind === 'twin_ooze')) {
             life.slimeSplit(body, prefersReducedMotion());
@@ -725,7 +728,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           say('Bag full: that one stays on the ground.');
           break;
         case 'boss_banked':
-          say('The Bone King falls! Your bag is safe.');
+          say(`${bossLookOf(r).name} falls! Your bag is safe.`);
           break;
         case 'gem_pickup': {
           // EC14: a gem stack fires one event per piece: one clink per GEM_SFX_GAP_MS.
@@ -807,14 +810,14 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         // D17 CRYPT 3: his armour clatters off (a stagger: hit him now), his phase moves are named, a trap fires.
         case 'boss_phase':
           bossFx.drop(mobs.modelOf(e.enemyId), e.pieces, prefersReducedMotion());
-          hud.float(e.phase === 2 ? 'armour cracks!' : 'armour falls!', 'xp', enemyPoint(e.enemyId));
-          hud.bossHint(e.phase === 2 ? 'Watch for the slam!' : 'Bones will rain: leave the circles!');
+          hud.float(e.phase === 2 ? bossLookOf(r).crack : bossLookOf(r).fallen, 'xp', enemyPoint(e.enemyId));
+          hud.bossHint(e.phase === 2 ? 'Watch for the slam!' : bossLookOf(r).rainHint);
           h.sfx?.('break', 0.2);
           haptic('break');
           shake = Math.max(shake, 0.2);
           break;
         case 'boss_move':
-          if (e.move !== 'melee') hud.float(e.move === 'slam' ? 'slam!' : 'bones!', 'hurt', enemyPoint(e.enemyId));
+          if (e.move !== 'melee') hud.float(e.move === 'slam' ? 'slam!' : bossLookOf(r).rain, 'hurt', enemyPoint(e.enemyId));
           break;
         case 'boss_land':
           if (e.move !== 'melee') shake = Math.max(shake, e.move === 'slam' ? 0.16 : 0.08);

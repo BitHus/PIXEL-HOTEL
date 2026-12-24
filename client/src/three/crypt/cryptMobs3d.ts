@@ -9,6 +9,7 @@ import { FLY_IN_S, flyCurve, followK, magnetLift } from '../fx/gemLook.ts';
 import { GemField, type GemSpot } from '../fx/gems3d.ts';
 import { createMob, type Mob } from '../mobs/createMob.ts';
 import { BLOCKY_MOBS, livePose, mobKindOf, type DyingMob } from '../mobs/wire.ts';
+import { bossLookOf } from './bossLook.ts';
 import { canSee } from './cryptLayout.ts';
 import { buildDrop, buildEnemy, buildNameTag } from './cryptModels.ts';
 import { buildFoeBar, notchStep, type FoeBar } from './foeBar3d.ts';
@@ -253,7 +254,9 @@ export class CryptMobs3d {
       let v = this.mobs.get(e.id);
       if (!v) {
         // C-C ELDER (shared elders.ts): the mob's elite look (outline + circling gold embers, mobs/createMob.ts) and a bigger body.
-        const mob = BLOCKY_MOBS ? createMob(mobKindOf(e, false), { seed: e.id, small: e.kind === 'ooze_bit', ...(e.elder ? { elite: true } : {}), ...(run.fight2 ? { hurtTone: 'white' as const, standout: true } : {}) }) : undefined;
+        // 24 Dec: the boss is the Bone King or The Last Pour, by the trip's seed (bossLook.ts).
+        const boss = e.kind === 'bone_king' && !e.mimic ? bossLookOf(run) : null;
+        const mob = BLOCKY_MOBS ? createMob(boss?.kind ?? mobKindOf(e, false), { seed: e.id, ...(boss ? { finish: boss.finish } : {}), small: e.kind === 'ooze_bit', ...(e.elder ? { elite: true } : {}), ...(run.fight2 ? { hurtTone: 'white' as const, standout: true } : {}) }) : undefined;
         const root = mob ? mob.root : buildEnemy(e.kind, e.mimic);
         const size = (e.elder ? ELDER_SCALE : 1) * (run.fight2 ? FIGHT2_SCALE : 1);
         root.scale.setScalar(size);
