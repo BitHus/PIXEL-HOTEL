@@ -168,6 +168,16 @@ export class RingBuilder {
     }
   }
 
+  /** A pine's skirt: a cone whose rim runs out into n drooping points (n triangles: a point has its foot on the rim, its tip hangs lower). */
+  skirt(r: number, h: number, n: number, col: Col, x: number, y: number, z: number, turn = 0): void {
+    const m = this.matrix(x, y, z, 1, 1, 1, turn).clone();
+    const tip = new THREE.Vector3(0, h, 0).applyMatrix4(m);
+    const at = (a: number, out: number, yy: number): THREE.Vector3 => new THREE.Vector3(Math.cos(a) * out, yy, Math.sin(a) * out).applyMatrix4(m);
+    const step = (Math.PI * 2) / n;
+    // Every bough leans one way round, so its far edge lies over the next one: a jagged rim for one triangle each.
+    for (let i = 0; i < n; i++) this.tri(at(i * step, r * 1.06, -h * 0.05), tip, at((i + 1.12) * step, r * 0.74, h * 0.14), col);
+  }
+
   /** An open n-sided tube (a trunk, a post, a tower body): 2n triangles. `rx` / `rz` lay it down. */
   tube(rTop: number, rBot: number, h: number, n: number, col: Col, x: number, y: number, z: number, ry = 0, rz = 0, cap = false, parent?: THREE.Matrix4): void {
     const m = this.matrix(x, y, z, 1, 1, 1, ry, 0, rz, parent).clone();

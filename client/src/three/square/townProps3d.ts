@@ -7,43 +7,48 @@ import * as THREE from 'three';
 import { TOWN, type PaletteName, type TownLine, type TownProp } from '@pixel-hotel/shared';
 import { ball, box, cyl, mat } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
-import { NATURE_KINDS } from './townNature3d.ts';
-import { cone, plate, tube } from './townPieces3d.ts';
+import { painted } from '../nature/paint3d.ts';
+import { bush } from '../nature/plants3d.ts';
+import { arrowBoard, bellyBarrel, framedCrate, IRON, STONE, STONE_LIGHT, tileRoof, timberBench, timberPost, WOOD, WOOD_DARK, WOOD_LIGHT } from './streetPieces3d.ts';
+import { ivy, NATURE_KINDS, natureLook, posyLeaves, wheel } from './townNature3d.ts';
+import { boxFaces, cone, material, plate, shell, tint, type Tone, tube } from './townPieces3d.ts';
 import { seasonLeaf, seasonTint, townSeason } from './townSeason3d.ts';
 
 type P = THREE.Object3D;
 
 /** A banded barrel standing at (x, z). */
 export function barrel(p: P, x: number, z: number, s = 1, wood: PaletteName = 'oak'): void {
-  cyl(p, 0.26 * s, 0.24 * s, 0.62 * s, wood, x, 0, z, 8);
-  // The hoops are open rings (their lids never show).
-  tube(p, 0.278 * s, 0.278 * s, 0.05 * s, 'night', x, 0.16 * s, z, 8);
-  tube(p, 0.278 * s, 0.278 * s, 0.05 * s, 'night', x, 0.44 * s, z, 8);
+  bellyBarrel(p, x, z, s, wood === 'oak' ? WOOD : WOOD_DARK);
 }
 
-/** A slatted crate, optionally heaped with round produce. */
+/** A framed crate, optionally heaped with round produce. */
 export function crate(p: P, x: number, y: number, z: number, s = 0.5, fill: PaletteName | null = null): void {
-  box(p, s, s * 0.8, s * 0.9, 'oak', x, y, z, 0);
-  box(p, s + 0.03, 0.05, s * 0.9 + 0.03, 'walnut', x, y + s * 0.34, z, 0);
+  framedCrate(p, x, y, z, s, s * 0.8, s * 0.9);
   if (!fill) return;
-  box(p, s - 0.08, 0.05, s * 0.9 - 0.08, fill, x, y + s * 0.8 - 0.02, z, 0);
+  plate(p, s - 0.1, s * 0.9 - 0.1, fill, x, y + s * 0.8 + 0.005, z, 'y');
   for (let i = 0; i < 3; i++) ball(p, s * 0.17, fill, x + (i - 1) * s * 0.26, y + s * 0.86, z + ((i % 2) - 0.5) * s * 0.3, 0);
 }
 
-/** A tied sack. */
+/** A tied sack: a full belly, a tight neck, the cloth standing out above the string. */
 export function sack(p: P, x: number, y: number, z: number, tone: PaletteName = 'sand', s = 1): void {
-  cyl(p, 0.16 * s, 0.22 * s, 0.4 * s, tone, x, y, z, 6);
-  cyl(p, 0.08 * s, 0.14 * s, 0.1 * s, tone, x, y + 0.4 * s, z, 6);
+  painted(tube(p, 0.21 * s, 0.19 * s, 0.24 * s, tone, x, y, z, 5), 'none');
+  painted(tube(p, 0.05 * s, 0.21 * s, 0.2 * s, tone, x, y + 0.24 * s, z, 5), 'none');
+  painted(cone(p, 0.12 * s, 0.13 * s, tone, x, y + 0.42 * s, z, 5), 'none').rotation.x = Math.PI;
 }
 
-/** A spoked cart wheel standing in the x-y plane at (x, z). */
-function wheel(p: P, x: number, z: number, r = 0.3): void {
-  const w = cyl(p, r, r, 0.07, 'walnut', 0, 0, 0, 8);
-  w.rotation.x = Math.PI / 2;
-  w.position.set(x, r, z);
-  const hub = cyl(p, r * 0.3, r * 0.3, 0.1, 'night', 0, 0, 0, 6);
-  hub.rotation.x = Math.PI / 2;
-  hub.position.set(x, r, z);
+/** The same faces seen from inside (a shaft). */
+function insideOut(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const o = g.toNonIndexed();
+  for (const name of ['position', 'normal'] as const) {
+    const a = o.getAttribute(name).array as Float32Array;
+    for (let i = 0; i < a.length; i += 9) for (let c = 0; c < 3; c++) [a[i + 3 + c], a[i + 6 + c]] = [a[i + 6 + c]!, a[i + 3 + c]!];
+    if (name === 'normal') for (let i = 0; i < a.length; i++) a[i] = -a[i]!;
+  }
+  g.dispose();
+  // Its parameters are gone on purpose: the bake must not make a plain cylinder of it again.
+  const out = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal'] as const) out.setAttribute(name, o.getAttribute(name));
+  return out;
 }
 
 /** A two-wheeled cart bed (2 x 1 cells centred on x, z) with shafts; `load` fills it. */
@@ -51,7 +56,7 @@ function cart(p: P, x: number, z: number, load: (bedY: number) => void): void {
   box(p, 1.3, 0.08, 0.7, 'oak', x - 0.1, 0.42, z, 0);
   for (const s of [-1, 1]) box(p, 1.3, 0.24, 0.05, 'walnut', x - 0.1, 0.5, z + s * 0.35, 0);
   box(p, 0.05, 0.24, 0.7, 'walnut', x - 0.75, 0.5, z, 0);
-  for (const s of [-1, 1]) wheel(p, x - 0.15, z + s * 0.42);
+  for (const s of [-1, 1]) wheel(p, x - 0.15, 0.3, z + s * 0.44, 0.3);
   for (const s of [-1, 1]) {
     const shaft = box(p, 0.6, 0.05, 0.05, 'walnut', 0, 0, 0, 0);
     shaft.position.set(x + 0.8, 0.36, z + s * 0.28);
@@ -101,18 +106,17 @@ const BUILD: Record<string, (p: P, x: number, z: number, w: number, d: number, s
   },
   /** Owner 4 Dec (less bare ground): a plank bench along its footprint (w cells), a back rail on the north side. */
   bench(p, x, z, w, _d, _seed, snow) {
-    const len = Math.max(1, w) - 0.24;
-    box(p, len, 0.07, 0.4, snow ? 'white' : 'oak', x, 0.4, z, 0);
-    for (const s of [-1, 1]) box(p, 0.09, 0.4, 0.36, 'walnut', x + s * (len / 2 - 0.12), 0, z, 0);
-    box(p, len, 0.46, 0.06, 'oak', x, 0.4, z - 0.2, 0);
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    p.add(g);
+    timberBench(g, Math.max(1, w) - 0.16, 0.45, snow);
   },
   /** Two clay flower pots, one tall and one low. */
   pots(p, x, z, _w, _d, seed, snow) {
-    const BLOOMS = blooms();
+    const look = natureLook(snow);
     for (const [dx, dz, s] of [[-0.2, 0.08, 1], [0.2, -0.1, 0.72]] as const) {
-      cyl(p, 0.2 * s, 0.14 * s, 0.34 * s, s === 1 ? 'rust' : 'clay', x + dx, 0, z + dz, 6);
-      ball(p, 0.2 * s, snow ? 'white' : seasonLeaf('green'), x + dx, 0.42 * s, z + dz, 0);
-      box(p, 0.1, 0.1, 0.1, BLOOMS[(seed + (s === 1 ? 0 : 3)) % BLOOMS.length]!, x + dx + 0.06, 0.56 * s, z + dz + 0.06, 0);
+      painted(tube(p, 0.22 * s, 0.14 * s, 0.36 * s, s === 1 ? 'rust' : 'clay', x + dx, 0, z + dz, 6), 'none');
+      posyLeaves(p, x + dx, 0.34 * s, z + dz, 0.27 * s, seed + (s === 1 ? 0 : 3), look, 3);
     }
   },
   /** A stack of split firewood between two stakes. */
@@ -130,29 +134,23 @@ const BUILD: Record<string, (p: P, x: number, z: number, w: number, d: number, s
   },
   /** A signpost at a street corner: two arrow boards. */
   signpost(p, x, z, _w, _d, seed) {
-    box(p, 0.1, 2.0, 0.1, 'walnut', x, 0, z, 0);
-    const a = box(p, 0.7, 0.18, 0.05, 'sand', x + 0.3, 1.66, z, 0);
-    const b = box(p, 0.6, 0.18, 0.05, 'tan', x - 0.24, 1.38, z, 0);
-    a.rotation.y = seed % 2 ? 0.3 : -0.3;
-    b.rotation.y = Math.PI / 2;
-    b.position.set(x, 1.47, z + 0.28);
+    timberPost(p, x, z, 1.96);
+    arrowBoard(p, 0.62, 0.24, x + 0.02, 1.68, z + 0.11, seed % 2 ? -0.25 : 0.25);
+    arrowBoard(p, 0.55, 0.22, x + 0.11, 1.38, z - 0.02, -Math.PI / 2, WOOD);
   },
   /** A low bush at a wall's foot. */
-  shrub(p, x, z, _w, _d, seed, snow) {
-    ball(p, 0.38, snow ? 'white' : seasonLeaf(seed % 2 ? 'green' : 'forest'), x, 0.26, z, 0);
-  },
-  /** A stack of hay bales with a pitchfork. */
+  shrub: (p, x, z, _w, _d, seed, snow) => bush(p, x - 0.08, z - 0.05, 0.78, seed, natureLook(snow)),
+  /** A stack of straw bales tied with rope, and a pitchfork. */
   hay(p, x, z, w, d, _seed, snow) {
+    const straw = tint('gold', 'butter', 0.4);
+    const bale = (bx: number, by: number, bz: number): void => {
+      painted(shell(p, 0.9, 0.48, 0.78, straw, bx, by, bz), 'thatch');
+      for (const s of [-1, 1]) painted(boxFaces(p, 0.06, 0.5, 0.81, tint('walnut', 'tan', 0.4), bx + s * 0.2, by, bz, [2, 4, 5]), 'none');
+    };
     const cols = Math.max(1, Math.round(w));
-    for (let i = 0; i < cols; i++)
-      for (let k = 0; k < Math.max(1, Math.round(d)); k++) {
-        const bx = x - w / 2 + 0.5 + i;
-        const bz = z - d / 2 + 0.5 + k;
-        box(p, 0.86, 0.5, 0.8, (i + k) % 2 ? 'gold' : 'butter', bx, 0, bz, 0.03);
-        box(p, 0.88, 0.04, 0.82, 'tan', bx, 0.24, bz, 0);
-      }
-    box(p, 0.86, 0.5, 0.8, 'butter', x - 0.15, 0.5, z + 0.1, 0.03);
-    if (snow) box(p, 0.9, 0.06, 0.84, 'white', x - 0.15, 1.0, z + 0.1, 0);
+    for (let i = 0; i < cols; i++) for (let k = 0; k < Math.max(1, Math.round(d)); k++) bale(x - w / 2 + 0.5 + i, 0, z - d / 2 + 0.5 + k);
+    bale(x - 0.15, 0.48, z + 0.1);
+    if (snow) box(p, 0.94, 0.06, 0.84, 'white', x - 0.15, 0.97, z + 0.1, 0);
     const fork = box(p, 0.05, 1.3, 0.05, 'walnut', 0, 0, 0, 0);
     fork.position.set(x + w / 2 - 0.2, 0.65, z - d / 2 + 0.2);
     fork.rotation.z = -0.25;
@@ -193,16 +191,16 @@ const BUILD: Record<string, (p: P, x: number, z: number, w: number, d: number, s
   barrels(p, x, z, _w, _d, seed) {
     barrel(p, x - 0.2, z - 0.15);
     barrel(p, x + 0.22, z + 0.18, 0.85, seed % 2 ? 'walnut' : 'oak');
-    box(p, 0.3, 0.05, 0.3, 'night', x - 0.2, 0.62, z - 0.15, 0);
   },
   crates(p, x, z, w, d, seed) {
     const n = Math.max(1, Math.round(w * d));
     for (let i = 0; i < n; i++) {
       const cx = x - w / 2 + 0.5 + (i % Math.max(1, Math.round(w)));
       const cz = z - d / 2 + 0.5 + Math.floor(i / Math.max(1, Math.round(w)));
-      crate(p, cx - 0.16, 0, cz + 0.12, 0.52, (seed + i) % 3 === 0 ? 'orange' : null);
-      crate(p, cx + 0.2, 0, cz - 0.2, 0.44);
-      if ((seed + i) % 2 === 0) crate(p, cx - 0.1, 0.42, cz + 0.08, 0.4, 'lime');
+      // Two on the ground beside each other, now and then a third across them.
+      crate(p, cx - 0.23, 0, cz + 0.06, 0.46, (seed + i) % 3 === 0 ? 'orange' : null);
+      crate(p, cx + 0.25, 0, cz - 0.04, 0.44);
+      if ((seed + i) % 2 === 0) crate(p, cx + 0.02, 0.37, cz + 0.02, 0.4, 'lime');
     }
   },
   /** Fishing nets drying on a rack, floats, a tub. */
@@ -239,27 +237,47 @@ const BUILD: Record<string, (p: P, x: number, z: number, w: number, d: number, s
   },
   /** A stone trough with water. */
   trough(p, x, z) {
-    box(p, 0.9, 0.36, 0.5, 'steel', x, 0, z, 0.02);
-    box(p, 0.76, 0.03, 0.36, 'sky', x, 0.35, z, 0);
-    cyl(p, 0.13, 0.11, 0.26, 'oak', x + 0.2, 0.37, z, 6);
-  },
-  /** A round stone well under a little tiled roof (2 x 2 cells). */
-  well(p, x, z, _w, _d, _seed, snow) {
-    cyl(p, 0.72, 0.78, 0.6, 'steel', x, 0, z, 8);
-    cyl(p, 0.78, 0.78, 0.08, 'silver', x, 0.6, z, 8);
-    cyl(p, 0.56, 0.56, 0.02, 'navy', x, 0.56, z, 8);
-    for (const s of [-1, 1]) box(p, 0.1, 1.5, 0.1, 'walnut', x + s * 0.74, 0.3, z, 0);
-    const beam = cyl(p, 0.06, 0.06, 1.5, 'walnut', 0, 0, 0, 6);
-    beam.rotation.z = Math.PI / 2;
-    beam.position.set(x, 1.35, z);
-    box(p, 0.03, 0.5, 0.03, 'tan', x, 0.86, z, 0);
-    cyl(p, 0.11, 0.09, 0.18, 'oak', x, 0.7, z, 6);
     for (const s of [-1, 1]) {
-      const slab = box(p, 1.9, 0.07, 0.75, snow ? 'white' : 'crimson', 0, 0, 0, 0);
-      slab.position.set(x, 1.98, z + s * 0.3);
-      slab.rotation.x = s * 0.6;
+      painted(shell(p, 0.22, 0.24, 0.56, STONE, x + s * 0.38, 0, z), 'none');
+      painted(shell(p, 0.26, 0.2, 0.6, STONE_LIGHT, x + s * 0.37, 0.24, z), 'none');
+      painted(boxFaces(p, 0.52, 0.32, 0.07, WOOD, x, 0.08, z + s * 0.2, [2, 4, 5]), 'planks');
     }
-    box(p, 1.94, 0.08, 0.1, 'plum', x, 2.16, z, 0);
+    plate(p, 0.52, 0.36, 'sky', x, 0.34, z, 'y');
+  },
+  /** A round fieldstone well: an open shaft with water, a windlass with rope, crank and bucket, a red tiled roof, ivy (2 x 2 cells). */
+  well(p, x, z, _w, _d, seed, snow) {
+    const N = 10;
+    painted(tube(p, 0.74, 0.8, 0.56, STONE, x, 0, z, N), 'stone');
+    painted(tube(p, 0.8, 0.8, 0.14, STONE_LIGHT, x, 0.56, z, N), 'none');
+    const flat = (r0: number, r1: number, y: number, tone: Tone): void => {
+      const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, N, 1, Math.PI / 4).rotateX(-Math.PI / 2), material(tone));
+      m.position.set(x, y, z);
+      m.receiveShadow = true;
+      p.add(painted(m, 'none'));
+    };
+    flat(0.54, 0.8, 0.7, snow ? 'white' : STONE_LIGHT);
+    flat(0.54, 0.6, 0.56, STONE_LIGHT); // closes the coping's inner foot
+    flat(0, 0.56, 0.34, snow ? 'silver' : tint('sky', 'navy', 0.45));
+    // The shaft's inside: the same tube turned inside out.
+    const inside = painted(tube(p, 0.55, 0.55, 0.38, tint('slate', 'dusk', 0.4), x, 0.33, z, N), 'none');
+    inside.geometry = insideOut(inside.geometry as THREE.BufferGeometry);
+    for (const s of [-1, 1]) painted(boxFaces(p, 0.13, 1.5, 0.13, WOOD, x + s * 0.68, 0.5, z, [0, 1, 4, 5]), 'planks');
+    const lying = (r: number, len: number, dx: number, tone: Tone): void => {
+      const m = painted(tube(p, r, r, len, tone, 0, 0, 0, 6), 'none');
+      m.rotation.z = Math.PI / 2;
+      m.position.set(x + dx, 1.42, z);
+    };
+    lying(0.055, 1.36, 0, WOOD_DARK);
+    lying(0.1, 0.42, 0, tint('tan', 'cream', 0.3));
+    boxFaces(p, 0.05, 0.26, 0.05, IRON, x + 0.8, 1.2, z, [0, 1, 4, 5]);
+    boxFaces(p, 0.16, 0.05, 0.05, WOOD_LIGHT, x + 0.86, 1.18, z, [0, 2, 4, 5]);
+    boxFaces(p, 0.03, 0.42, 0.03, tint('tan', 'cream', 0.3), x, 0.98, z, [0, 1, 4, 5]);
+    painted(tube(p, 0.13, 0.1, 0.2, WOOD, x, 0.8, z, 6), 'none');
+    const rim = painted(new THREE.Mesh(new THREE.CircleGeometry(0.12, 6, Math.PI / 4).rotateX(-Math.PI / 2), WOOD_DARK), 'none');
+    rim.position.set(x, 0.98, z);
+    p.add(rim);
+    tileRoof(p, 1.72, 0.72, 0.6, x, 2.36, z, snow);
+    if (!snow) for (const [a, y] of [[0.9, 0.52], [3.9, 0.42]] as const) ivy(p, x + Math.cos(a) * 0.76, y, z + Math.sin(a) * 0.76, seed);
   },
 };
 

@@ -5,9 +5,11 @@
 // (batch, lamp glass, night pools, flowers) + a shadow proxy. No rules here.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ball, box, cyl, hex, U } from '../kit.ts';
+import { box, cyl, hex, U } from '../kit.ts';
 import { mergeStatic } from '../room/mergeStatic.ts';
-import { flowerMesh, hash2 } from './outdoorKit.ts';
+import { lanternPost, timberBench } from '../square/streetPieces3d.ts';
+import { LEAF, leafDome, type Soup } from '../nature/foliage.ts';
+import { flowerMesh, hash2, soupMesh } from './outdoorKit.ts';
 import { parkPlan, type ParkPlan } from './parkPlan.ts';
 
 export interface ParkDress {
@@ -25,24 +27,12 @@ function bench(p: THREE.Object3D, x: number, z: number, yaw: number): void {
   const b = new THREE.Group();
   b.position.set(x, 0, z);
   b.rotation.y = yaw;
-  // Seat slats, a back board on two posts, iron side frames.
-  for (const dz of [-0.06, 0.14]) box(b, 1.3, 0.06, 0.18, 'oak', 0, 0.38, dz, 0.025);
-  box(b, 1.3, 0.1, 0.06, 'oak', 0, 0.58, -0.2, 0.02);
-  box(b, 1.3, 0.1, 0.06, 'oak', 0, 0.74, -0.2, 0.02);
-  for (const sx of [-0.56, 0.56]) {
-    box(b, 0.07, 0.38, 0.07, 'ink', sx, 0, 0.16, 0);
-    box(b, 0.07, 0.86, 0.07, 'ink', sx, 0, -0.2, 0);
-    box(b, 0.07, 0.05, 0.46, 'ink', sx, 0.33, -0.02, 0);
-  }
+  timberBench(b, 1.34, 0.44);
   p.add(b);
 }
 
 function lampPost(p: THREE.Object3D, glass: THREE.Material, x: number, z: number): void {
-  cyl(p, 0.13, 0.16, 0.16, 'slate', x, 0, z, 8);
-  cyl(p, 0.045, 0.055, 1.75, 'ink', x, 0.16, z, 6);
-  box(p, 0.26, 0.05, 0.26, 'ink', x, 1.86, z, 0);
-  box(p, 0.2, 0.26, 0.2, glass, x, 1.91, z, 0.02);
-  cyl(p, 0, 0.19, 0.16, 'ink', x, 2.17, z, 4).rotation.y = Math.PI / 4;
+  lanternPost(p, x, z, glass);
 }
 
 function hedge(p: THREE.Object3D, r: ParkPlan['hedges'][number], salt: number): void {
@@ -91,11 +81,11 @@ function gate(p: THREE.Object3D, glass: THREE.Material, g: ParkPlan['gate']): vo
     limb(p, [g.x + s * (half - 0.1), 1.35], [g.x + s * (half + 0.45), 1.95], 0.07, 0.04, g.z);
   }
   // The crowns: leafy clumps along the arch (green and forest), one on the side branches.
-  const clumps: readonly (readonly [number, number, number, 'green' | 'forest'])[] = [
-    [half + 0.45, 2.0, 0.34, 'forest'], [half - 0.15, 2.05, 0.4, 'green'], [0.75, 2.5, 0.42, 'forest'], [0.22, 2.68, 0.36, 'green'],
-  ];
-  for (const s of [-1, 1]) for (const [cx, cy, r, tone] of clumps) ball(p, r, tone, g.x + s * cx, cy, g.z + (s > 0 ? 0.06 : -0.04), 0);
-  ball(p, 0.32, 'forest', g.x, 2.78, g.z - 0.05, 0);
+  const crown: Soup = { pos: [], nrm: [], col: [] };
+  const clump = (x: number, y: number, r: number, seed: number): void => leafDome(crown, x, y - r * 0.35, g.z, { rx: r * 1.15, ry: r, n: 6, rows: 2, yaw: seed, seed }, seed % 2 ? LEAF.oak : LEAF.elm);
+  for (const s of [-1, 1]) for (const [i, [cx, cy, r]] of ([[half + 0.45, 2.0, 0.34], [half - 0.15, 2.05, 0.42], [0.72, 2.5, 0.44]] as const).entries()) clump(g.x + s * cx, cy, r, i + (s > 0 ? 4 : 1));
+  clump(g.x, 2.74, 0.46, 3);
+  p.add(soupMesh(crown));
   // The lantern hanging where the trees meet: a short chain, an iron cap, the lit glass, an iron base.
   box(p, 0.03, 0.22, 0.03, 'ink', g.x, 2.12, g.z + 0.02, 0);
   box(p, 0.24, 0.05, 0.24, 'ink', g.x, 2.08, g.z + 0.02, 0);

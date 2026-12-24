@@ -6,6 +6,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { meadowPieces, midwinterLanternSpots, paletteColor, REALM_CHUNK, realmPiecesStanding, type PaletteName, type RealmGrid, type RealmState } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
+import { blade, bloom, LEAF, mixTone, pebble, type Soup, trunk } from '../nature/foliage.ts';
+import { soupGeometry } from '../outdoors/outdoorKit.ts';
+import { addReed } from '../outdoors/woodlandKit.ts';
 import { softBoxGeometry } from './boxBatch.ts';
 import { calmMeadow, pathStones } from './landWelcome.ts';
 
@@ -83,6 +86,17 @@ function pbox(g: THREE.Object3D, w: number, h: number, d: number, m: PaletteName
   return mesh;
 }
 
+const STEM = { lo: LEAF.bush.lo, hi: LEAF.bush.mid, cut: LEAF.bush.mid, ring: LEAF.bush.mid };
+const WHITE = new THREE.Color(1, 1, 1);
+const HEART = mixTone('gold', 'orange', 0.2);
+/** A fan of `n` bent grass blades, `s` = its size. */
+function grassBlades(out: Soup, x: number, z: number, n: number, s: number): void {
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + 0.5;
+    blade(out, x + Math.cos(a) * 0.05 * s, 0, z + Math.sin(a) * 0.05 * s, a, (0.24 + 0.05 * ((i * 2) % 3)) * s + 0.05, 0.1 * s + 0.01, 0.16 * s, LEAF.bush.lo, i % 2 ? LEAF.bush.hi : LEAF.bush.mid);
+  }
+}
+
 /**
  * One template: its meshes merged per material (positions in block units, the foot at y 0, centred on the cell). G2-2 redo: chunkier and
  * cheaper (soft boxes and 6-sided logs instead of 300-triangle rounded boxes): a lantern post on a stone foot with a roofed lamp, a
@@ -90,7 +104,8 @@ function pbox(g: THREE.Object3D, w: number, h: number, d: number, m: PaletteName
  */
 function buildTemplate(t: NonNullable<ReturnType<typeof pieceTemplate>>): Part[] {
   const g = new THREE.Group();
-  const bloom = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
+  const bloom0 = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
+  const kit: Soup = { pos: [], nrm: [], col: [] }; // leaf kit triangles: they go into the body with their own colours
   if (t === 'lantern_post') {
     sbox(g, 0.36, 0.16, 0.36, 'silver');
     sbox(g, 0.18, 1.16, 0.18, 'walnut', 0, 0.12);
@@ -119,41 +134,32 @@ function buildTemplate(t: NonNullable<ReturnType<typeof pieceTemplate>>): Part[]
     pbox(g, 0.05, 0.36, 0.05, 'walnut', 0.36, 0.2, 0.3, -0.45);
     sbox(g, 0.18, 0.1, 0.05, 'steel', 0.3, 0.2, 0.3, 0);
   } else if (t === 'tuft') {
-    pbox(g, 0.1, 0.28, 0.075, 'forest', -0.13, 0, 0, 0.54);
-    pbox(g, 0.09, 0.37, 0.07, 'green', -0.02, 0, -0.05, 0.18);
-    pbox(g, 0.09, 0.26, 0.09, 'lime', 0.07, 0, 0.05, -0.43);
-    pbox(g, 0.075, 0.19, 0.08, 'forest', 0.24, 0, -0.08, -0.24);
+    grassBlades(kit, 0, 0, 5, 1);
   } else if (t === 'pebbles') {
-    pcyl(g, 0.14, 0.23, 0.18, 'steel', -0.11, 0, -0.04, 6);
-    pcyl(g, 0.07, 0.13, 0.1, 'silver', 0.14, 0, 0.16, 5);
-    pbox(g, 0.09, 0.2, 0.08, 'green', 0.14, 0, -0.12, -0.4);
-    pbox(g, 0.08, 0.13, 0.08, 'forest', 0.23, 0, -0.1, -0.68);
+    pebble(kit, -0.11, -0.01, -0.04, 0.21, 1, 6);
+    pebble(kit, 0.15, -0.01, 0.15, 0.12, 2, 5);
+    grassBlades(kit, 0.17, -0.12, 2, 0.6);
   } else if (t === 'reeds') {
-    for (const [x, z, h, lean] of [
-      [-0.18, -0.1, 0.9, 0.08],
-      [0.05, 0.12, 1.12, -0.05],
-      [0.2, -0.15, 0.78, -0.12],
-      [-0.05, 0.25, 0.66, 0.1],
-      [0.22, 0.2, 0.55, -0.16],
-    ] as const) {
-      pbox(g, 0.05, h, 0.05, 'green', x, 0, z, lean);
-      sbox(g, 0.1, 0.22, 0.1, 'walnut', x - Math.sin(lean) * h, h * Math.cos(lean) - 0.08, z);
-    }
-    pbox(g, 0.18, 0.5, 0.04, 'lime', -0.02, 0, -0.02, 0.35, 0.2); // one broad blade
+    addReed(kit, -0.1, 0, -0.05, 0.3);
+    addReed(kit, 0.17, 0, 0.12, 0.8);
   } else {
-    for (const [x, z, h] of [
-      [-0.2, -0.15, 0.24],
-      [0.15, 0.1, 0.32],
-      [-0.05, 0.22, 0.2],
-      [0.24, -0.2, 0.18],
-    ] as const) {
-      pbox(g, 0.04, h, 0.04, 'forest', x, 0, z);
-      sbox(g, 0.16, 0.1, 0.16, bloom, x, h, z, 0.4);
-      sbox(g, 0.06, 0.06, 0.06, 'gold', x, h + 0.08, z);
+    // Four open flowers on thin stems; the petals are white here and take the patch's colour.
+    const heads: Soup = { pos: [], nrm: [], col: [] };
+    for (const [i, [x, z, h]] of ([[-0.2, -0.15, 0.28], [0.15, 0.1, 0.36], [-0.05, 0.22, 0.24], [0.24, -0.2, 0.22]] as const).entries()) {
+      trunk(kit, x * 0.5, 0, z * 0.5, { line: [[0, 0, 0, 0.02], [x * 0.5, h, z * 0.5, 0.013]], n: 3 }, STEM);
+      const one: Soup = { pos: [], nrm: [], col: [] };
+      bloom(one, x, h, z, 0.13 - i * 0.008, [x * 1.6, 1, z * 1.6], WHITE, WHITE, HEART);
+      // The last three triangles are the gold heart: they stay with the stems.
+      for (const k of ['pos', 'nrm', 'col'] as const) {
+        const cut = one[k].length - 27;
+        heads[k].push(...one[k].slice(0, cut));
+        kit[k].push(...one[k].slice(cut));
+      }
     }
-    sbox(g, 0.3, 0.06, 0.16, 'green', -0.02, 0, 0.0, 0.6); // leaves at the foot
-    sbox(g, 0.22, 0.06, 0.14, 'green', 0.12, 0, -0.08, -0.5);
+    grassBlades(kit, 0, 0, 4, 0.55);
+    g.add(new THREE.Mesh(soupGeometry(heads), bloom0));
   }
+  if (kit.pos.length) g.add(new THREE.Mesh(soupGeometry(kit), BODY));
   g.updateMatrixWorld(true);
   // G2-2: every plain palette part goes into ONE vertex-coloured body (one draw call a template); the lantern glass (its own glow) and
   // the flower blooms (a colour per instance) stay their own meshes.
@@ -163,7 +169,7 @@ function buildTemplate(t: NonNullable<ReturnType<typeof pieceTemplate>>): Part[]
     if (!(o instanceof THREE.Mesh)) return;
     const geo = (o.geometry as THREE.BufferGeometry).clone().applyMatrix4(o.matrixWorld);
     const ni = geo.index ? geo.toNonIndexed() : geo;
-    for (const k of Object.keys(ni.attributes)) if (k !== 'position' && k !== 'normal') ni.deleteAttribute(k);
+    for (const k of Object.keys(ni.attributes)) if (k !== 'position' && k !== 'normal' && !(k === 'color' && o.material === BODY)) ni.deleteAttribute(k);
     const pal = PAL_OF.get(o.material as THREE.Material);
     if (pal) {
       col.set(hex(pal));
@@ -176,7 +182,7 @@ function buildTemplate(t: NonNullable<ReturnType<typeof pieceTemplate>>): Part[]
     list.push(ni);
     byMat.set(m, list);
   });
-  return [...byMat].map(([m, geos]) => ({ geo: mergeGeometries(geos)!, mat: m, tint: m === bloom }));
+  return [...byMat].map(([m, geos]) => ({ geo: mergeGeometries(geos)!, mat: m, tint: m === bloom0 }));
 }
 
 const templates = new Map<string, Part[]>();

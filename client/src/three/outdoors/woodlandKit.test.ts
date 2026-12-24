@@ -11,7 +11,7 @@ describe('woodland kit', () => {
         expect(m.pos.every(Number.isFinite) && m.nrm.every(Number.isFinite)).toBe(true);
         const ys = m.pos.filter((_, i) => i % 3 === 1);
         expect(Math.min(...ys)).toBeLessThanOrEqual(0.001);
-        if (kind === 'grass') continue;
+        if (kind === 'grass' || kind === 'fern') continue;
         for (let i = 0; i < m.pos.length; i += 9) {
           const p = (k: number): number[] => m.pos.slice(i + k * 3, i + k * 3 + 3);
           const [a, b, c] = [p(0), p(1), p(2)];

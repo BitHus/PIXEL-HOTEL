@@ -170,7 +170,7 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
   };
   // Under snow a hit shakes some of it off.
   const colsOf = (n: WoodsNode): string[] =>
-    n.kind === 'tree' ? [...(snow ? [hex('white')] : []), hex('tan'), hex('oak'), hex('green'), hex('sand')] : n.kind === 'rock' ? [hex('steel'), hex('silver'), hex('slate'), hex('orange')] : [hex('green'), hex('lime'), n.forage === 'berry' ? hex('red') : hex('sand')];
+    n.kind === 'tree' ? [...(snow ? [hex('white')] : []), hex('tan'), hex('oak'), hex('green'), hex('sand')] : n.kind === 'rock' ? [hex('steel'), hex('silver'), hex('slate'), hex('orange')] : [hex('green'), hex('lime'), n.forage === 'berry' ? hex('sky') : hex('sand')];
 
   const lookNow = (it: Item): Look => {
     const left = it.backAt - performance.now();

@@ -1,8 +1,8 @@
 // 3D outdoors: small shared pieces for the farm and the lakeside (a seeded hash, a round leafy tree, grass tufts, butterflies,
 // fireflies). Code-made models only, colours from kit.ts. No rules here.
 import * as THREE from 'three';
-import { ball, box, cyl, hex, mat } from '../kit.ts';
-import { mergeStatic } from '../room/mergeStatic.ts';
+import { BARK, LEAF, leafDome, type Soup, stump, trunk } from '../nature/foliage.ts';
+import { box, cyl, hex, mat } from '../kit.ts';
 import { createSkyBackdrop } from '../fx/skyDome3d.ts';
 
 
@@ -13,25 +13,58 @@ export function hash2(a: number, b: number, salt = 0): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-/** A chunky round leafy tree (trunk + three crown blobs). y = 0 at its foot; about 2.3 units tall at s = 1. */
+let leafMat: THREE.MeshStandardMaterial | null = null;
+/** A leaf kit triangle list (nature/foliage.ts) as one mesh; every such mesh shares one matte vertex-colour material. */
+export function soupMesh(s: Soup): THREE.Mesh {
+  const m = new THREE.Mesh(soupGeometry(s), (leafMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })));
+  m.castShadow = m.receiveShadow = true;
+  return m;
+}
+export function soupGeometry(s: Soup): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(s.pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(s.nrm, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(s.col, 3));
+  return g;
+}
+const soup = (): Soup => ({ pos: [], nrm: [], col: [] });
+
+/** The round tree's crown (its middle 1.5 up, about 0.75 wide at s = 1): domes of big leaves. */
+function roundCrown(out: Soup, s: number, seed: number, full: boolean): void {
+  const tone = [LEAF.oak, LEAF.elm, LEAF.apple][seed % 3]!;
+  leafDome(out, 0, 1.3 * s, 0, { rx: 0.72 * s, ry: 0.62 * s, n: 7, rows: 2, yaw: seed, seed }, tone);
+  leafDome(out, 0.4 * s, 1.12 * s, 0.24 * s, { rx: 0.42 * s, ry: 0.36 * s, n: 6, yaw: seed + 1, seed: seed + 1 }, tone);
+  if (full) leafDome(out, -0.42 * s, 1.18 * s, -0.16 * s, { rx: 0.4 * s, ry: 0.36 * s, n: 6, yaw: seed + 2, seed: seed + 2 }, tone);
+  leafDome(out, -0.06 * s, 1.72 * s, -0.04 * s, { rx: 0.48 * s, ry: 0.5 * s, n: 6, yaw: seed + 3, seed: seed + 3 }, tone);
+}
+const roundTrunk = (out: Soup, s: number, seed: number): void =>
+  trunk(out, 0, 0, 0, { line: [[0, 0, 0, 0.2 * s], [0.02 * s, 0.3 * s, 0, 0.13 * s], [0, 1.25 * s, 0, 0.11 * s]], n: 6, roots: 0.8, seed }, BARK.oak);
+
+/** A round leafy tree of the leaf kit. y = 0 at its foot; about 2.2 units tall at s = 1. Two draw calls: the trunk, and the crown as a
+ *  group of its own (it sways, the tree shakes and falls). */
 export function leafyTree(s = 1, tone = 0): THREE.Group {
   const t = new THREE.Group();
-  cyl(t, 0.13 * s, 0.2 * s, 1.0 * s, 'walnut', 0, 0, 0, 7);
-  cyl(t, 0.24 * s, 0.3 * s, 0.12 * s, 'walnut', 0, 0, 0, 7);
+  const [wood, leaves] = [soup(), soup()];
+  roundTrunk(wood, s, tone);
+  roundCrown(leaves, s, tone, true);
   const crown = new THREE.Group();
   crown.name = 'crown';
-  const leaf = tone % 2 ? 'forest' : 'green';
-  ball(crown, 0.62 * s, leaf, 0, 1.45 * s, 0, 1);
-  ball(crown, 0.45 * s, 'forest', 0.38 * s, 1.2 * s, 0.2 * s, 1);
-  ball(crown, 0.42 * s, tone % 3 ? 'lime' : 'green', -0.3 * s, 1.85 * s, -0.1 * s, 1);
-  t.add(crown);
-  // TOWN 10 DEC (FI-5): the same picture in 2 draw calls instead of 5 (crown blobs share one vertex-colour mesh, the trunk one mesh);
-  // the crown stays its own group (it sways, the tree shakes and falls).
-  mergeStatic(crown, { palette: true });
-  crown.userData.dynamic = true;
-  mergeStatic(t);
-  delete crown.userData.dynamic;
+  crown.add(soupMesh(leaves));
+  t.add(crown, soupMesh(wood));
   return t;
+}
+/** What is left of a chopped tree, and the young tree that grows from it. */
+export function treeStump(r = 0.22, h = 0.28): THREE.Mesh {
+  const s = soup();
+  stump(s, 0, 0, 0, { r, h, n: 8, seed: 3, moss: true }, BARK.oak);
+  return soupMesh(s);
+}
+export function youngTree(): THREE.Mesh {
+  const s = soup();
+  stump(s, 0, 0, 0, { r: 0.2, h: 0.2, n: 8, seed: 3 }, BARK.oak);
+  trunk(s, 0.05, 0.18, 0, { line: [[0, 0, 0, 0.04], [0, 0.46, 0, 0.03]], n: 4 }, BARK.birch);
+  leafDome(s, 0.05, 0.6, 0, { rx: 0.22, ry: 0.26, n: 6, seed: 2 }, LEAF.apple);
+  return soupMesh(s);
 }
 
 /** Grass tufts as ONE instanced mesh: a few blades per given spot. */
@@ -233,24 +266,22 @@ export function islandAround(p: THREE.Object3D, w: number, h: number, top = -0.0
   return radius;
 }
 
-/** Round trees as TWO instanced meshes (trunks, crowns): for the scenery around a place, never chopped. */
+/** Round trees as THREE looks, each ONE instanced mesh: for the scenery around a place, never chopped. */
 export function forest(spots: readonly { x: number; z: number; s: number }[], salt = 0): THREE.Group {
   const g = new THREE.Group();
-  const trunks: THREE.Matrix4[] = [];
-  const crowns: THREE.Matrix4[] = [];
-  const tones: string[] = [];
-  const leaf = [hex('green'), hex('forest'), hex('pine'), hex('lime')];
+  const at: THREE.Matrix4[][] = [[], [], []];
+  const e = new THREE.Euler();
   spots.forEach((t, i) => {
-    trunks.push(placeAt(t.x, 0.5 * t.s, t.z, t.s, t.s, t.s));
-    const blobs = [[0, 1.45, 0, 0.62], [0.38, 1.2, 0.2, 0.45], [-0.3, 1.85, -0.1, 0.42]] as const;
-    blobs.forEach(([dx, dy, dz, r], b) => {
-      crowns.push(placeAt(t.x + dx * t.s, dy * t.s, t.z + dz * t.s, r * t.s));
-      tones.push(leaf[Math.floor(hash2(i, b, salt) * leaf.length)]!);
-    });
+    e.set(0, hash2(i, 3, salt) * Math.PI * 2, 0);
+    at[Math.floor(hash2(i, 1, salt) * 3)]!.push(new THREE.Matrix4().compose(new THREE.Vector3(t.x, 0, t.z), new THREE.Quaternion().setFromEuler(e), new THREE.Vector3(t.s, t.s, t.s)));
   });
-  const trunkGeo = new THREE.CylinderGeometry(0.13, 0.2, 1, 7);
-  g.add(instanced(trunkGeo, mat('walnut'), trunks));
-  g.add(instanced(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 0.85 }), crowns, tones));
+  at.forEach((list, k) => {
+    if (!list.length) return;
+    const s = soup();
+    roundTrunk(s, 1, k);
+    roundCrown(s, 1, k, false);
+    g.add(instanced(soupGeometry(s), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), list));
+  });
   return g;
 }
 

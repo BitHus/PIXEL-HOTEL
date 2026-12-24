@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { seedProduct, type PaletteName, type SeedId } from '@pixel-hotel/shared';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hex } from '../kit.ts';
+import { LEAF as LEAVES, leafDome, type Soup } from '../nature/foliage.ts';
 import { bean, heightShade, SoftPart, type Paint } from '../models/softBake.ts';
 
 export type CropStage = 'sprout' | 'small' | 'full';
@@ -41,8 +42,8 @@ function cropGlow(tint: PaletteName, k: number): THREE.MeshStandardMaterial {
 // ---------- paint ----------
 /** Up / side / down tones by the face normal. */
 const tone = (up: PaletteName, side: PaletteName, down: PaletteName, k = 0.4): Paint => (_c, n) => (n.y > k ? up : n.y < -0.3 ? down : side);
-const LEAF = tone('lime', 'green', 'forest');
-const DARK_LEAF = tone('green', 'forest', 'forest');
+const _LEAF = tone('lime', 'green', 'forest');
+const _DARK_LEAF = tone('green', 'forest', 'forest');
 /** Leaf tones: [base, tip] for the LIGHT half and the DARK half of a blade (the fold between them reads as the midrib). */
 interface LeafTones { light: readonly [PaletteName, PaletteName]; dark: readonly [PaletteName, PaletteName]; at?: number }
 const L_FRESH: LeafTones = { light: ['green', 'lime'], dark: ['forest', 'green'] };
@@ -289,8 +290,14 @@ function pod(p: SoftPart, x: number, y: number, z: number, len: number, r: numbe
   p.add(place(g, { x, y, z, roll: lean, yaw }), (c) => (c.clone().applyMatrix4(toLocal).y > -0.012 ? 'green' : col));
 }
 function pepperCrown(p: SoftPart, y: number, s: number): void {
-  p.add(blob(0.15 * s, 0.085 * s, 0.15 * s, 6, 4, { y }), tone('green', 'green', 'forest', 0.3));
-  p.add(blob(0.095 * s, 0.06 * s, 0.095 * s, 6, 3, { x: -0.03 * s, y: y + 0.06 * s, z: -0.02 * s }), tone('lime', 'lime', 'green', 0.3));
+  leaves(p, 0, y - 0.03 * s, 0, 0.17 * s, 0.13 * s, 6, 1);
+  leaves(p, -0.02 * s, y + 0.05 * s, 0, 0.11 * s, 0.1 * s, 5, 2);
+}
+/** A clump of big pointed leaves, the same as on the bushes and trees (nature/foliage.ts). */
+function leaves(p: SoftPart, x: number, y: number, z: number, r: number, h: number, n: number, seed: number, dark = false): void {
+  const s: Soup = { pos: [], nrm: [], col: [] };
+  leafDome(s, x, y, z, { rx: r, ry: h, n, yaw: seed * 1.7, seed }, dark ? LEAVES.oak : LEAVES.bush);
+  p.soup(s);
 }
 
 const PUMPKIN: Paint = (_c, n) => (n.y > 0.6 ? 'gold' : n.y < -0.35 ? 'rust' : 'orange');
@@ -378,8 +385,8 @@ function plumTree(p: SoftPart, s: number): void {
   p.add(stick([0, 0, 0], [0, 0.2 * s, 0], 0.024 * s, 0.018 * s, 4), tone('oak', 'walnut', 'walnut'));
   p.add(stick([0, 0.16 * s, 0], [0.09 * s, 0.25 * s, 0.03 * s], 0.014, 0.011, 3), 'walnut');
   p.add(stick([0, 0.18 * s, 0], [-0.08 * s, 0.27 * s, -0.04 * s], 0.014, 0.011, 3), 'walnut');
-  p.add(blob(0.17 * s, 0.11 * s, 0.17 * s, 7, 4, { y: 0.3 * s }), tone('lime', 'green', 'forest', 0.3));
-  p.add(blob(0.1 * s, 0.07 * s, 0.1 * s, 6, 3, { x: 0.05 * s, y: 0.38 * s, z: -0.03 * s }), tone('lime', 'lime', 'green', 0.3));
+  leaves(p, 0, 0.25 * s, 0, 0.2 * s, 0.16 * s, 6, 1, true);
+  leaves(p, 0.03 * s, 0.35 * s, -0.02 * s, 0.13 * s, 0.11 * s, 6, 2);
 }
 /** Emberroot: dark leaves with red tips, a knobbly crimson root and EMBER cracks that glow (the ripe plant's second mesh). */
 const L_EMBER: LeafTones = { light: ['forest', 'red'], dark: ['pine', 'crimson'], at: 0.45 };
@@ -417,15 +424,15 @@ const ART: Record<CropModelId, CropArt> = {
   potato: {
     sprout: (p) => sproutDicot(p, 'forest'),
     small: (p) => {
-      p.add(blob(0.13, 0.09, 0.13, 7, 4, { y: 0.07 }), DARK_LEAF);
-      for (let i = 0; i < 5; i++) addLeaf(p, 0.075, 0.15, { y: 0.07, tilt: 0.8, yaw: around(i, 5) }, L_FRESH, { curl: 0.8 });
+      leaves(p, 0, 0.04, 0, 0.16, 0.13, 6, 1);
+      leaves(p, 0.02, 0.12, 0, 0.09, 0.08, 5, 2);
     },
     full: (p) => {
-      p.add(blob(0.18, 0.12, 0.18, 7, 4, { y: 0.09 }), DARK_LEAF);
-      for (let i = 0; i < 6; i++) addLeaf(p, 0.085, 0.17, { y: 0.09, tilt: 0.95, yaw: around(i, 6) }, L_FRESH, { curl: 0.9 });
-      for (let i = 0; i < 3; i++) addLeaf(p, 0.075, 0.15, { y: 0.17, tilt: 0.45, yaw: around(i, 3, 0.5) }, L_FRESH, { curl: 0.9 });
-      p.add(star(0.04, 0.022, { x: 0.05, y: 0.29, z: -0.03 }), tone('white', 'silver', 'silver'));
-      p.add(star(0.035, 0.02, { x: -0.07, y: 0.26, z: 0.05, yaw: 0.6 }), tone('white', 'silver', 'silver'));
+      leaves(p, -0.05, 0.05, -0.03, 0.18, 0.16, 6, 1, true);
+      leaves(p, 0.09, 0.05, 0.05, 0.14, 0.13, 6, 2, true);
+      leaves(p, 0, 0.16, 0, 0.13, 0.12, 6, 3);
+      p.add(star(0.045, 0.024, { x: 0.02, y: 0.275, z: 0.01 }), tone('white', 'silver', 'silver'));
+      p.add(star(0.04, 0.022, { x: -0.1, y: 0.2, z: 0.05, yaw: 0.6 }), tone('white', 'silver', 'silver'));
       p.add(blob(0.065, 0.045, 0.05, 6, 3, { x: 0.2, y: 0.025, z: 0.12, yaw: 0.5 }), tone('sand', 'tan', 'oak'));
       p.add(blob(0.055, 0.04, 0.045, 6, 3, { x: -0.13, y: 0.02, z: 0.2, yaw: 2.1 }), tone('sand', 'tan', 'oak'));
     },
@@ -513,15 +520,15 @@ const ART: Record<CropModelId, CropArt> = {
   berry: {
     sprout: (p) => sproutDicot(p, 'plum'),
     small: (p) => {
-      p.add(blob(0.13, 0.09, 0.13, 6, 3, { y: 0.07 }), tone('green', 'green', 'forest', 0.3));
-      p.add(blob(0.09, 0.07, 0.09, 6, 3, { x: 0.08, y: 0.06, z: 0.06 }), tone('lime', 'green', 'forest', 0.3));
+      leaves(p, 0, 0.04, 0, 0.15, 0.12, 6, 1);
+      leaves(p, 0.08, 0.03, 0.06, 0.1, 0.09, 5, 2);
       for (let i = 0; i < 2; i++) cane(p, around(i, 2, 0.6), 0.22, 0.17);
       p.add(star(0.03, 0.018, { x: 0.05, y: 0.16, z: 0.04 }), tone('white', 'silver', 'silver'));
     },
     full: (p) => {
       // three leafy mounds in two greens (was one dark dome), three thick arching canes, a berry cluster hanging from each cane tip
       for (const [x, z, s, top] of [[-0.06, -0.04, 1, true], [0.08, -0.02, 0.85, false], [0, 0.08, 0.8, false]] as const) {
-        p.add(blob(0.13 * s, 0.11 * s, 0.13 * s, 6, 3, { x, y: 0.09 * s, z }), top ? tone('lime', 'green', 'forest', 0.3) : tone('green', 'green', 'forest', 0.3));
+        leaves(p, x, 0.05 * s, z, 0.15 * s, 0.17 * s, top ? 5 : 4, Math.round(s * 20), !top);
       }
       for (let i = 0; i < 3; i++) berries(p, cane(p, around(i, 3, 0.5), 0.23, 0.25), 0.044);
     },
@@ -682,7 +689,7 @@ const ART: Record<CropModelId, CropArt> = {
     sprout: (p) => sproutDicot(p, 'plum'),
     small: (p) => {
       p.add(stick([0, 0, 0], [0, 0.15, 0], 0.018, 0.014, 4), tone('oak', 'walnut', 'walnut'));
-      p.add(blob(0.12, 0.08, 0.12, 6, 3, { y: 0.19 }), tone('lime', 'green', 'forest', 0.3));
+      leaves(p, 0, 0.16, 0, 0.14, 0.13, 6, 1);
       p.add(star(0.03, 0.018, { x: 0.07, y: 0.25, z: 0.03 }), tone('white', 'rose', 'rose'));
     },
     full: (p) => {

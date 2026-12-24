@@ -3,6 +3,7 @@
 // rocks, rowboat, lantern), lily pads on open water, fireflies at night and the island. The trees (chop, fall, stump, regrow) and
 // the bobber belong to the place (game/lakePlay3d.ts) because they change. Instanced where it repeats. No rules here.
 import * as THREE from 'three';
+import { woodGeometry } from './woodlandKit.ts';
 import { doorX, doorY, isPierCell, isWaterCell, LAKE_BUSHES, LAKE_COLS, LAKE_PIER, LAKE_POND_DECOR, LAKE_ROWS, terrainAt, type Room } from '@pixel-hotel/shared';
 import { ball, box, cyl, hex, mat, matLook, reducedMotion, U } from '../kit.ts';
 import { createWaterLook, tagWater } from '../fx/waterLook3d.ts';
@@ -176,22 +177,12 @@ export function buildLakeWorld(room: Room, winter = parkOn() && parkWinter()): W
   for (let i = 0; i <= pw; i += 1.25) for (const dz of [0.04, pd - 0.04]) posts.push(placeAt(px + Math.min(pw - 0.05, i + 0.05), -0.3, pz + dz, 1));
   group.add(instanced(new THREE.CylinderGeometry(0.06, 0.07, 0.8, 6), mat('walnut'), posts));
 
-  // Bushes: three blobs each, one instanced mesh.
-  const bushes: THREE.Matrix4[] = [];
-  const bushTones: string[] = [];
-  LAKE_BUSHES.forEach((b, i) => {
-    const x = b.x / U;
-    const z = b.y / U - 0.15;
-    for (const [dx, dy, dz, r] of [[0, 0.22, 0, 0.34], [0.24, 0.16, 0.08, 0.24], [-0.22, 0.17, 0.06, 0.25]] as const) {
-      bushes.push(placeAt(x + dx, dy, z + dz, r, r * 0.85, r));
-      bushTones.push(hash2(i, Math.round(dx * 10), 3) > 0.5 ? hex('forest') : hex('green'));
-    }
-    if (i % 3 === 0) {
-      bushes.push(placeAt(x + 0.1, 0.42, z + 0.2, 0.05));
-      bushTones.push(hex('red'));
-    }
-  });
-  group.add(instanced(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 0.85 }), bushes, bushTones));
+  // Bushes and flower bushes of the woodland kit, each kind one instanced mesh.
+  const leaves = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+  for (const kind of ['bush', 'bloom'] as const) {
+    const at = LAKE_BUSHES.flatMap((b, i) => ((i % 3 === 0) === (kind === 'bloom') ? [placeAt(b.x / U, -0.02, b.y / U - 0.15, 0.78, 0.78, 0.78, hash2(i, 4, 3) * 6.28)] : []));
+    if (at.length) group.add(instanced(woodGeometry(kind, 1), leaves, at));
+  }
 
   // Pond decor.
   const reeds: THREE.Matrix4[] = [];

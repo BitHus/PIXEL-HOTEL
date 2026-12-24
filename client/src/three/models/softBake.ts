@@ -66,6 +66,14 @@ export class SoftPart {
     return this;
   }
 
+  /** Adds a leaf kit triangle list (nature/foliage.ts): it brings its own colours. */
+  soup(s: { pos: number[]; nrm: number[]; col: number[] }): this {
+    const g = new THREE.BufferGeometry();
+    for (const [name, list] of [['position', s.pos], ['normal', s.nrm], ['color', s.col]] as const) g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(list), 3));
+    this.parts.push(g);
+    return this;
+  }
+
   /** Merges into one mesh. `shade(y)` scales the colour by the vertex's height in the REST frame (toRest: part frame -> creature frame). */
   mesh(mat: THREE.Material, shade?: (y: number) => number, toRest?: THREE.Matrix4): THREE.Mesh {
     const g = mergeGeometries(this.parts, false)!;

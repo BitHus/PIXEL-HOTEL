@@ -1,6 +1,6 @@
 // NATURE + VILLAGE KIT 2: WHAT GROWS (owner 22 Dec: "town, forest, paths, style"). Round leafy trees (oak, birch, apple), pines, bushes, tall
-// grass, flowers, ferns, rocks, stumps, fallen logs, mushrooms and a rail fence: low-poly, soft normals, a lit top and a dark foot, painted by
-// paint3d.ts. Every builder adds plain meshes to a TEMPLATE group that the caller bakes (square/squareBake.ts bakeParts), so a whole wood costs
+// grass, flowers, ferns, rocks, stumps, fallen logs, mushrooms and a rail fence: low-poly. Trees, bushes and stumps are the leaf kit's shapes (foliage.ts, 24 Dec: crowns of
+// big leaves, roots, rings), the rest is painted by paint3d.ts. Every builder adds plain meshes to a TEMPLATE group that the caller bakes (square/squareBake.ts bakeParts), so a whole wood costs
 // no draw call of its own. Sizes are world units (cells); y 0 = the ground. `look` picks the season: leaves by palette name, snow on what faces up.
 // Shared kit: the castle town uses it; the woodland and the land may use the same builders. Pure looks, no rules, no Math.random (a seed picks).
 import * as THREE from 'three';
@@ -8,6 +8,7 @@ import type { PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 import { painted, type Pattern } from './paint3d.ts';
+import { BARK, birchMarks, facet, fruit, LEAF, leafDome, leafTone, type LeafTone, mixTone, pineSkirt, type Soup, stump as addStump, trunk as addTrunk } from './foliage.ts';
 
 type P = THREE.Object3D;
 
@@ -38,6 +39,10 @@ class Mass {
     this.pos.push(x, y, z);
     this.nor.push(nx, ny, nz);
     this.col.push(c.r, c.g, c.b);
+  }
+  // The leaf kit (foliage.ts) writes into the same lists.
+  get nrm(): number[] {
+    return this.nor;
   }
   mesh(p: P, pat: Pattern, x: number, y: number, z: number, yaw = 0): THREE.Mesh {
     const g = new THREE.BufferGeometry();
@@ -116,105 +121,104 @@ export const TREE_KINDS: readonly TreeKind[] = ['oak', 'birch', 'apple', 'pine']
 /** How far a tree's crown reaches from its trunk at size 1 (for keeping roofs and stalls clear). */
 export const TREE_REACH: Readonly<Record<TreeKind, number>> = { oak: 1.15, birch: 0.85, apple: 0.95, pine: 0.95 };
 
-/** A tree standing at (x, z), `s` = its size (1 = a crown about 2 wide, 2.9 high: a good two dolls). About 90 to 130 triangles, a pine 66; `far` (a wood seen from
- * a distance) = a simpler crown: about 60, a pine 47. */
+/** A tree standing at (x, z), `s` = its size (1 = a crown about 2 wide, 2.9 high: a good two dolls). About 100 to 125 triangles, a pine 62; `far` (a wood seen from
+ * a distance) = a simpler crown: about 60, a pine 44. */
 export function tree(p: P, kind: TreeKind, x: number, z: number, s = 1, seed = 1, look: NatureLook = SUMMER, far = false): void {
   const y = 0;
   const leaf = leafOf(look);
   const yaw = hash2(seed, 3, 7) * Math.PI * 2;
   const snow = look.snow ? 0.92 : 0;
+  const m = new Mass();
   if (kind === 'pine') {
-    const trunk = new Mass();
-    limb(trunk, [0, 0, 0], [0, 0.8 * s, 0], 0.17 * s, 0.12 * s, 5, shade('walnut', 'outline', 0.4), col('walnut'));
-    trunk.mesh(p, 'planks', x, y, z);
-    const m = new Mass();
-    // Four skirts, each a drooping ring of fir branches: pointed at the rim so the outline is jagged, never a clean cone.
-    const tiers = far ? 3 : 4;
-    const n = 7;
-    for (let t = 0; t < tiers; t++) {
-      const f = t / (tiers - 1);
-      const r = (0.98 - f * 0.62) * s;
-      const base = (0.5 + t * (far ? 0.78 : 0.56)) * s;
-      const h = (far ? 1.2 : 0.98 - f * 0.12) * s;
-      const low = shade('pine', 'forest', 0.25 + f * 0.35);
-      const high = shade('forest', 'green', 0.15 + f * 0.5);
-      if (snow) high.lerp(WHITE, t % 2 ? 0.9 : 0.55);
-      for (let k = 0; k < n; k++) {
-        const a0 = ((k + (t % 2) * 0.5) / n) * Math.PI * 2;
-        const a1 = a0 + (Math.PI * 2) / n;
-        const am = (a0 + a1) / 2;
-        const rr = r * (0.9 + hash2(k, t, seed) * 0.22);
-        const q = (a: number, rad: number, yy: number, c: THREE.Color): void => m.v(Math.sin(a) * rad, yy, Math.cos(a) * rad, Math.sin(a) * 0.8, 0.62, Math.cos(a) * 0.8, c);
-        q(am, rr, base - 0.1 * s, low);
-        q(a1, r * 0.62, base + h * 0.34, high);
-        q(a0, r * 0.62, base + h * 0.34, high);
-        q(a0, r * 0.62, base + h * 0.34, high);
-        q(a1, r * 0.62, base + h * 0.34, high);
-        q(am, 0, base + h, high);
-      }
+    addTrunk(m, 0, 0, 0, { line: [[0, 0, 0, 0.18 * s], [0, 0.8 * s, 0, 0.1 * s]], n: far ? 3 : 4, roots: far ? 0 : 0.5 }, BARK.pine);
+    const skirts = far ? 2 : 3;
+    for (let t = 0; t < skirts; t++) {
+      const f = t / (skirts - 1);
+      pineSkirt(m, 0, (0.5 + f * 1.25) * s, 0, (0.98 - f * 0.46) * s, (far ? 1.35 : 1.15) * s, far ? 5 : 6, t * 0.5, LEAF.pine, seed + t, true, snow * (t % 2 ? 0.95 : 0.7));
     }
-    m.mesh(p, 'leaves', x, y, z, yaw);
+    m.mesh(p, 'none', x, y, z, yaw);
     return;
   }
   const birch = kind === 'birch';
-  const h = (birch ? 1.55 : kind === 'apple' ? 0.95 : 1.15) * s;
-  const bark = new Mass();
-  const [b0, b1] = birch ? [shade('silver', 'steel', 0.6), col('cream')] : [shade('walnut', 'outline', 0.45), shade('walnut', 'oak', 0.45)];
-  limb(bark, [0, 0, 0], [0.05 * s, h, 0], (birch ? 0.12 : 0.21) * s, (birch ? 0.08 : 0.13) * s, 5, b0, b1);
-  // Two root toes: the tree stands IN the ground, not on it.
-  if (!birch) for (const a of [0.6, 3.4]) limb(bark, [Math.cos(a) * 0.38 * s, -0.02, Math.sin(a) * 0.38 * s], [0, 0.36 * s, 0], 0.05 * s, 0.13 * s, 3, b0, b1);
-  bark.mesh(p, birch ? 'none' : 'planks', x, y, z, yaw);
-  const crown = new Mass();
-  const tone: PaletteName = birch ? 'lime' : seed % 3 === 0 ? 'lime' : 'green';
-  const low = shade(leaf(birch ? 'green' : 'forest'), 'pine', birch ? 0.15 : 0.3);
-  const high = birch ? shade(leaf('lime'), 'butter', 0.18) : shade(leaf('green'), leaf(tone), 0.6);
-  const r = (birch ? 0.7 : kind === 'apple' ? 0.82 : 0.98) * s;
-  lump(crown, far ? 0 : 1, 0, h + r * 0.62, 0, r, r * (birch ? 1.18 : 0.86), r, low, high, seed, 0.2, snow);
-  const extra = birch || kind === 'apple' || far ? 1 : 2;
-  for (let i = 0; i < extra; i++) {
-    const a = i * 2.5 + hash2(seed, i, 9);
-    lump(crown, 0, Math.cos(a) * r * 0.66, h + r * (birch ? 1.25 : 0.38 + i * 0.5), Math.sin(a) * r * 0.66, r * 0.56, r * 0.5, r * 0.56, low, high, seed + i + 5, 0.18, snow);
+  const apple = kind === 'apple';
+  const h = (birch ? 1.35 : apple ? 0.9 : 1.1) * s;
+  const knee = far ? [] : [[0.02 * s, 0.32 * s, 0, (birch ? 0.095 : 0.16) * s] as const];
+  addTrunk(m, 0, 0, 0, { line: [[0, 0, 0, (birch ? 0.14 : 0.22) * s], ...knee, [0.05 * s, h + 0.2 * s, 0, (birch ? 0.075 : 0.13) * s]], n: far ? 3 : 6, roots: birch ? 0.4 : far ? 0 : 0.9 }, birch ? BARK.birch : BARK.oak);
+  if (birch && !far) birchMarks(m, 0, 0.3 * s, 0, 0.95 * s, 0.098 * s, 0.085 * s, 4, seed, 0.04 * s);
+  // Leaves in the colours of the season.
+  const tone: LeafTone = birch ? leafTone(leaf('green'), leaf('lime'), leaf('lime')) : leafTone(leaf('forest'), leaf('green'), leaf(apple || seed % 3 === 0 ? 'lime' : 'green'));
+  const r = (birch ? 0.66 : apple ? 0.86 : 0.96) * s;
+  const dome = (dx: number, dy: number, dz: number, k: number, n: number, rows: 1 | 2, i: number): void =>
+    leafDome(m, dx * r, h + dy * r, dz * r, { rx: r * k, ry: r * k * (birch ? 0.95 : 0.82), n, rows, yaw: i * 2.1 + seed, seed: seed + i, open: true, snow }, tone);
+  if (far) {
+    dome(0, 0.32, 0, 1, 6, 1, 0);
+    dome(0.05, birch ? 0.95 : 0.72, 0, 0.68, 4, 1, 1);
+  } else {
+    dome(0, 0.5, 0, 0.92, birch ? 5 : 6, 2, 0);
+    if (!birch) dome(-0.55, 0.26, 0.4, 0.52, 5, 1, 1);
+    dome(birch ? -0.1 : 0.12, birch ? 1.05 : 0.88, -0.05, birch ? 0.7 : 0.62, 5, 1, 2);
   }
-  crown.mesh(p, 'leaves', x, y, z, yaw);
-  if (kind === 'apple' && !look.snow) {
-    const fruit = new Mass();
-    for (let i = 0; i < 7; i++) {
-      const a = i * 2.4;
-      const up = 0.2 + hash2(i, seed, 4) * 0.7;
-      const rr = r * Math.sqrt(Math.max(0.1, 1 - (up - 0.3) ** 2)) * 0.99;
-      const [fx, fy, fz, f] = [Math.cos(a) * rr, h + r * (0.3 + up * 0.62), Math.sin(a) * rr, 0.085 * s];
-      const c = shade('red', 'crimson', hash2(i, 2, seed) * 0.6);
-      for (const [dx, dz, ex, ez] of [[1, 0, 0, 1], [0, 1, -1, 0], [-1, 0, 0, -1], [0, -1, 1, 0]] as const) {
-        fruit.v(fx, fy + f, fz, 0, 1, 0, col('rose'));
-        fruit.v(fx + ex * f, fy, fz + ez * f, ex, 0.2, ez, c);
-        fruit.v(fx + dx * f, fy, fz + dz * f, dx, 0.2, dz, c);
-      }
+  if (apple && !look.snow && !far)
+    for (let i = 0; i < 5; i++) {
+      const a = i * 2.4 + seed;
+      const up = i % 3;
+      const rr = r * [0.84, 0.72, 0.42][up]!;
+      fruit(m, Math.cos(a) * rr, h + r * [0.3, 0.7, 1.1][up]!, Math.sin(a) * rr, 0.085 * s, 3, mixTone('red', 'crimson', 0.3), mixTone('red', 'rose', 0.4), col('crimson'));
     }
-    fruit.mesh(p, 'none', x, y, z, yaw);
-  }
+  m.mesh(p, 'none', x, y, z, yaw);
 }
 
 /** A round bush (r about 0.5); `flowers` puts blooms on it. About 60 triangles. */
 export function bush(p: P, x: number, z: number, s = 1, seed = 1, look: NatureLook = SUMMER, flowers = false, y = 0): void {
   const leaf = leafOf(look);
   const m = new Mass();
-  const low = shade(leaf('forest'), 'pine', 0.4);
-  const high = shade(leaf('green'), leaf('lime'), 0.2 + hash2(seed, 1, 2) * 0.35);
+  const tone = leafTone(leaf('forest'), leaf('green'), leaf(hash2(seed, 1, 2) > 0.4 ? 'lime' : 'green'));
   const snow = look.snow ? 0.85 : 0;
-  lump(m, 0, 0, 0.26 * s, 0, 0.46 * s, 0.42 * s, 0.46 * s, low, high, seed, 0.2, snow);
-  lump(m, 0, 0.3 * s, 0.18 * s, 0.16 * s, 0.32 * s, 0.3 * s, 0.32 * s, low, high, seed + 1, 0.2, snow);
-  if (s > 0.8) lump(m, 0, -0.24 * s, 0.16 * s, 0.24 * s, 0.28 * s, 0.26 * s, 0.28 * s, low, high, seed + 2, 0.2, snow);
-  m.mesh(p, 'leaves', x, y, z, hash2(seed, 5, 1) * 6);
+  leafDome(m, 0, -0.02, 0, { rx: 0.5 * s, ry: 0.66 * s, n: 6, yaw: seed, seed, open: true, snow, droop: 0.02, cut: 0.25 }, tone);
+  leafDome(m, 0.34 * s, -0.02, 0.18 * s, { rx: 0.32 * s, ry: 0.42 * s, n: 5, yaw: seed + 1, seed: seed + 1, open: true, snow, droop: 0.02, cut: 0.25 }, tone);
+  m.mesh(p, 'none', x, y, z, hash2(seed, 5, 1) * 6);
   if (!flowers) return;
   const B = look.snow ? (['red', 'crimson'] as const) : (look.blooms ?? BLOOMS);
   const f = new Mass();
   const c = col(B[seed % B.length]!);
   for (let i = 0; i < 5; i++) {
-    const a = i * 2.4 + seed;
-    const r = (0.16 + (i % 3) * 0.12) * s;
-    petal(f, Math.cos(a) * r, (0.66 - (i % 3) * 0.1) * s, Math.sin(a) * r, 0.085 * s, c, a);
+    const a = i * 1.26 + seed;
+    const up = i % 2;
+    const r = (0.44 - up * 0.16) * s;
+    fiveStar(f, Math.cos(a) * r, (0.36 + up * 0.2) * s, Math.sin(a) * r, 0.12 * s, c, a);
   }
   f.mesh(p, 'none', x, y, z);
+}
+
+/** Adds a leaf kit triangle list to a template as one plain mesh (no painted pattern). */
+export function addSoup(p: P, s: Soup): void {
+  const m = new Mass();
+  for (const [to, from] of [[m.pos, s.pos], [m.nor, s.nrm], [m.col, s.col]] as const) for (const v of from) to.push(v);
+  m.mesh(p, 'none', 0, 0, 0);
+}
+/** `n` open flowers on a leaf dome of radius r standing at (x, y, z), each its own colour. */
+export function bloomsOn(p: P, x: number, y: number, z: number, r: number, seed: number, colours: readonly PaletteName[], n: number): void {
+  const f = new Mass();
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + seed;
+    fiveStar(f, x + Math.cos(a) * r * 0.5, y + r * 0.66, z + Math.sin(a) * r * 0.5, Math.min(0.12, r * 0.36), col(colours[(seed + i) % colours.length]!), a);
+  }
+  f.mesh(p, 'none', 0, 0, 0);
+}
+
+/** An open flower tilted outward: a five-pointed cup and a gold heart (6 triangles). */
+function fiveStar(m: Mass, x: number, y: number, z: number, r: number, c: THREE.Color, a: number): void {
+  const [ca, sa] = [Math.cos(a), Math.sin(a)];
+  // Its own plane leans half outward, half up.
+  const at = (k: number, rr: number, up: number): [number, number, number] => {
+    const t = (k / 5) * Math.PI * 2;
+    const [u, w] = [Math.cos(t) * rr * r, Math.sin(t) * rr * r];
+    return [x + ca * (up * r - u * 0.6) - sa * w, y + u * 0.8 + up * r * 0.8, z + sa * (up * r - u * 0.6) + ca * w];
+  };
+  const back = [x - ca, y - 1, z - sa] as const;
+  const edge = c.clone().lerp(WHITE, 0.25);
+  for (let k = 0; k < 5; k++) facet(m, at(k, 0, 0.02), at(k - 0.42, 1, 0.22), at(k + 0.42, 1, 0.22), c, edge, edge, back, 0);
+  facet(m, at(0, 0.34, 0.3), at(1.67, 0.34, 0.3), at(3.33, 0.34, 0.3), col('gold'), col('gold'), col('butter'), back, 0);
 }
 
 /** A small four-cornered bloom tilted to the sky (2 triangles). */
@@ -277,16 +281,8 @@ export function rock(p: P, x: number, z: number, s = 1, seed = 1, look: NatureLo
 /** A sawn stump with pale rings. */
 export function stump(p: P, x: number, z: number, s = 1, look: NatureLook = SUMMER): void {
   const m = new Mass();
-  limb(m, [0, 0, 0], [0, 0.34 * s, 0], 0.32 * s, 0.25 * s, 7, shade('walnut', 'outline', 0.5), col('walnut'));
-  const n = 7;
-  const top = look.snow ? col('white') : col('sand');
-  for (let k = 0; k < n; k++) {
-    const [a, b] = [(k / n) * Math.PI * 2, ((k + 1) / n) * Math.PI * 2];
-    m.v(0, 0.34 * s, 0, 0, 1, 0, look.snow ? top : col('oak'));
-    m.v(Math.sin(a) * 0.25 * s, 0.34 * s, Math.cos(a) * 0.25 * s, 0, 1, 0, top);
-    m.v(Math.sin(b) * 0.25 * s, 0.34 * s, Math.cos(b) * 0.25 * s, 0, 1, 0, top);
-  }
-  m.mesh(p, 'planks', x, 0, z);
+  addStump(m, 0, 0, 0, { r: 0.25 * s, h: 0.36 * s, n: 6, seed: 1, snow: look.snow }, BARK.oak);
+  m.mesh(p, 'none', x, 0, z);
 }
 
 /** A fallen mossy log (len along its own x), turned by yaw. */

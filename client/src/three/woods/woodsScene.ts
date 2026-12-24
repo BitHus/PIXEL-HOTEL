@@ -8,11 +8,12 @@ import * as THREE from 'three';
 import { TOWN_SEASON_TINTS, WOODS, WOODS_PATHS, woodsBridge, woodsJetty, type PaletteName, type Room } from '@pixel-hotel/shared';
 import { GROUND_PAINT_GLSL, PATH_HALF } from '../fx/groundPaint.ts';
 import { createWaterLook, tagWater } from '../fx/waterLook3d.ts';
-import { hex, reducedMotion } from '../kit.ts';
+import { box, hex, reducedMotion } from '../kit.ts';
 import { createSkyBackdrop } from '../fx/skyDome3d.ts';
 import { Fireflies, Flyers, instanced, placeAt } from '../outdoors/outdoorKit.ts';
 import { addWood, type TriMesh, triGeometry } from '../outdoors/woodlandKit.ts';
 import { mergeStatic } from '../room/mergeStatic.ts';
+import { timberPost } from '../square/streetPieces3d.ts';
 import { createHourGrade, townHour } from '../square/townNight3d.ts';
 import type { World } from '../world.ts';
 import { bankEdge, groundY, LAND_PAD, landField, RIVER_Y, woodsScatter } from './woodsLand.ts';
@@ -64,8 +65,8 @@ vec3 leafDabs(vec3 col, vec3 at) {
   float lit = leafDab(at * vec3(4.1, 5.0, 4.1), 0.66);
   float dim = leafDab(at.zyx * vec3(3.3, 4.1, 3.3) + 17.3, 0.55);
   col += vec3(0.006, 0.03, 0.024); // the shaded underside stays green, never a black hole
-  col *= 1.0 - 0.26 * dim;
-  return mix(col, col * vec3(1.6, 1.42, 1.1) + vec3(0.008, 0.014, 0.0), lit * 0.9);
+  col *= 1.0 - 0.07 * dim; // 24 DEC: the crowns have real leaves now, the painted dabs only break up a big face
+  return mix(col, col * vec3(1.6, 1.42, 1.1) + vec3(0.008, 0.014, 0.0), lit * 0.14);
 }`;
 /** 1 on a leaf, 0 on bark, stone and berries (asked before the season colours the leaves). */
 export const leafMask = (col: ArrayLike<number>, from = 0): number[] => {
@@ -383,12 +384,9 @@ export function buildWoodsWorld(_room: Room, dress: WoodsDress = woodsDress()): 
   for (const [x, z] of posts) {
     const p = new THREE.Group();
     p.position.set(x, 0, z);
-    for (const [w, y, h] of [[0.12, 0, 1.45]] as const) {
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.6, w * 0.8, h, 7).translate(0, y + h / 2, 0), new THREE.MeshStandardMaterial({ color: hex('walnut'), roughness: 0.9 }));
-      pole.castShadow = true;
-      p.add(pole);
-    }
-    lantern(p, 0, 1.45, 0, glass);
+    timberPost(p, 0, 0, 1.6);
+    box(p, 0.4, 0.06, 0.06, 'walnut', 0.18, 1.34, 0, 0);
+    lantern(p, 0.26, 1.02, 0, glass);
     built.add(p);
   }
   mergeStatic(built, { palette: true });

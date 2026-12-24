@@ -16,7 +16,7 @@ import {
   CRUMB_FLY_S, CRUMB_LIFE_S, CRUMB_TAP_CELLS, crumbArc, crumbSpot, firstVisitToday, LAMP_PIVOT_Y, LAMP_REACH_CELLS, LAMP_SWING_S, LAMP_TAP_RADIUS,
   LAMP_TOP_Y, lampSwing, localDayKey, morningLine, MORNING_GREET_PX, nearestSeller,
 } from './secrets.ts';
-import { cone, tube } from './townPieces3d.ts';
+import { lanternHead, LANTERN_Y } from './streetPieces3d.ts';
 
 const MORNING_KEY = 'ph3d:squareMorning';
 /** The loose lantern head is drawn this much bigger than the baked one, so the baked one hides under it. */
@@ -67,10 +67,8 @@ export function createSquareSecrets(h: SquareSecretsHooks) {
   function buildHead(): THREE.Group {
     const g = new THREE.Group();
     g.name = 'secret-lantern';
-    // The same pieces as squareWorld3d lampPost's head, relative to the pivot (where the head sits on the post).
-    tube(g, 0.12, 0.1, 0.27, mat('gold', 1.6), 0, 2.13 - LAMP_PIVOT_Y, 0, 4);
-    cone(g, 0.22, 0.2, 'dusk', 0, 2.4 - LAMP_PIVOT_Y, 0, 4);
-    cone(g, 0.05, 0.1, 'dusk', 0, 2.58 - LAMP_PIVOT_Y, 0, 4);
+    // The same head as the baked posts carry, hanging from the pivot.
+    lanternHead(g, 0, LANTERN_Y - LAMP_PIVOT_Y, 0, mat('gold', 1.6));
     g.scale.setScalar(HEAD_SCALE);
     g.traverse((o) => {
       o.castShadow = false;
