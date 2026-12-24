@@ -19,6 +19,7 @@ vi.mock('../../ui/menuPanel.ts', () => ({ createMenuPanel: vi.fn(() => ({ el: { 
 vi.mock('../../ui/houseSlate.ts', () => ({ createHouseSlate: () => ({ el: {}, update: vi.fn() }) }));
 vi.mock('../../ui/ordersStrip.ts', () => ({ createOrdersStrip: () => ({}) }));
 vi.mock('../../ui/tapsPanel.ts', () => ({ createTapsPanel: () => ({}) }));
+vi.mock('../../ui/stationPanel.ts', () => ({ createStationPanel: vi.fn(() => ({})), STATION_WORDS: {} }));
 vi.mock('../../ui/stashPanel.ts', () => ({ createStashPanel: vi.fn(() => ({})) }));
 vi.mock('../game/guideEvents3d.ts', () => ({ guideEvent: vi.fn() }));
 vi.mock('../game/stageStore.ts', () => ({ stageOpen: vi.fn() }));
@@ -155,14 +156,14 @@ it('keeps waiting orders first and avoids a second stock action for the same dis
 });
 
 it('an empty slot goes where its need is met: the garden with seeds, the stove without, and nowhere while serving', () => {
-  const { tavern, items } = createNewPlayer();
+  const { tavern, items, rooms } = createNewPlayer();
   const hatch = stashPieces(items, tavern.roomId)[0]!.uid;
   const materials: Record<string, number> = { turnip_seed: 1 };
   const view = { ...tavern, taps: [], stash: [], cooks: [], tray: [] as object[], lastLoaded: { [`stash:${hatch}:0`]: 'roasted_turnip' } };
   const makeTrip = vi.fn(), walk = vi.fn(), toast = vi.fn();
   const panels = { open: 'stash' as string | null, add: vi.fn(), show: vi.fn(), close: vi.fn(() => { panels.open = null; }) };
   const host = createTavernPanels({} as HTMLElement, {
-    api: { addToStash: vi.fn().mockResolvedValue(1) }, toast, panels, items: () => items, makeTrip,
+    api: { addToStash: vi.fn().mockResolvedValue(1) }, toast, panels, items: () => items, room: () => rooms.find((r) => r.id === tavern.roomId)!, makeTrip,
     store: { refresh: vi.fn(), view, inv: { materials }, player: { materials } },
   } as unknown as TavernPanelHooks);
   const slot = () => vi.mocked(createStashPanel).mock.calls.at(-1)![1].emptySlot!(hatch, 0)!;

@@ -41,6 +41,15 @@ export function createStationPanel(parent: HTMLElement, hooks: StationPanelHooks
   const top = el('div');
   const list = el('div', 'station-panel-list');
   shell.body.append(top, list);
+  // The delayed click of the tap that opened the panel must never start a batch (you may stand at the station already): only a press that began on
+  // the same button counts. Same guard as charMaker/dummyPanel3d.ts.
+  let pressed: Element | null = null;
+  shell.body.addEventListener('pointerdown', (e) => { pressed = e.target instanceof Element ? e.target.closest('button') : null; });
+  shell.body.addEventListener('pointercancel', () => { pressed = null; });
+  shell.body.addEventListener('click', (e) => {
+    if (e.detail && e.target instanceof Element && e.target.closest('button') !== pressed) e.stopPropagation();
+    pressed = null;
+  }, true);
   let uid: number | null = null;
   let kind: StationKind = 'mill';
   let first: string | undefined;

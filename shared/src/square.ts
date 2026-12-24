@@ -16,7 +16,7 @@ import { seedsForSale } from './farm.ts';
 import { getFurnitureType, poseAtCell, roomBlockers, type FurnitureLookup } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { GEAR_TYPES } from './gear.ts';
-import { getMaterialType } from './materials.ts';
+import { CROP_TYPES, getMaterialType } from './materials.ts';
 import { dayCounts, dayLeft } from './stallCap.ts';
 import { buildNavGrid, findPath, type NavGrid } from './nav.ts';
 import { PACK_TYPES } from './packs.ts';
@@ -601,7 +601,8 @@ function frontCycle(id: StallId, ids: readonly string[], cycle: number): string[
 /** The goods a weekly spotlight may pick (R21-PACK-1: loose goods only, a pack has its own rows; a stall with nothing but packs shows those). */
 export function spotlightIds(id: StallId): string[] {
   const all = stallGoods(id);
-  const loose = all.filter((g) => g.kind !== 'packs');
+  // THE KITCHEN CHAIN: the wheat seed and the mill open later: up front they would leave an empty place for a new player. They stay in the whole list.
+  const loose = all.filter((g) => g.kind !== 'packs' && g.id !== 'grain_mill' && !CROP_TYPES.some((c) => c.seed === g.id && c.stage));
   return (loose.length > 0 ? loose : all).map((g) => g.id);
 }
 

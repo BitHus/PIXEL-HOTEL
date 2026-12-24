@@ -63,7 +63,7 @@ describe('CS3 fixed rows + one weekly row (Q4)', () => {
 
   it('the weekly row rotates over the other goods: every one comes once per cycle, the same for everyone, never a fixed row', () => {
     for (const id of CS3) {
-      const rest = stallGoods(id).filter((g) => g.kind !== 'packs').map((g) => g.id).filter((x) => !fixedGoods(id).includes(x));
+      const rest = stallGoods(id).filter((g) => g.kind !== 'packs').map((g) => g.id).filter((x) => !fixedGoods(id).includes(x) && x !== 'grain_mill'); // the hand mill opens later: never the week's spotlight, always in the list
       if (rest.length === 0) {
         expect(weeklyPick(id, 2900)).toBeNull();
         continue;
