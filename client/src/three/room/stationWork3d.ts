@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { getStall, type MachineState } from '@pixel-hotel/shared';
 import type { Particles3d, Preset } from '../core/particles3d.ts';
 import { flames, reducedMotion, type Flame } from '../kit.ts';
-import { ANVIL_FACE, BREW_TAP, DIAL_AT, PUMP_POOL, PUMP_SPOUT, TAP, type StationPart } from '../models/stations.ts';
+import { ANVIL_FACE, BREW_FALL, DIAL_AT, PUMP_POOL, PUMP_SPOUT, TAP, type StationPart } from '../models/stations.ts';
 import { dripAt, ease, POKE_HITS, POKE_S, pumpFlow, pumpStroke, strike, swell, toward } from './stationWork.ts';
 import type { RoomView3d } from './roomView.ts';
 
@@ -249,7 +249,7 @@ export class StationWork3d {
           } else if (p.work === 'flame') {
             p.o.visible = cooking;
             p.o.scale.y = still ? 1 : 0.85 + 0.25 * Math.sin(t * 9 + p.order * 2.4);
-          } else this.drip(p, cooking && !still ? dripAt(t, 1.3, BREW_TAP[1] - 0.05) : null);
+          } else this.drip(p, cooking && !still ? dripAt(t, 1.3, BREW_FALL) : null);
         }
         return;
       }
