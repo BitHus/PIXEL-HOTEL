@@ -51,7 +51,7 @@ export function blockyPartsMissing(L: Look): string[] {
 /** Bottoms with a waistband of their own OVER the shirt: the shirt's hem is tucked in. */
 const TUCKED = new Set(['skirt', 'bell_skirt', 'moonweave', 'kilt', 'breeches', 'overalls', 'vine_wrap']);
 /** Tops that reach the floor all round (the bottoms under them are never seen). */
-export const FLOOR_ROBES: ReadonlySet<string> = new Set(['ember_robe']);
+export const FLOOR_ROBES: ReadonlySet<string> = new Set(['ember_robe', 'kirtle']);
 
 export function buildBlocky(f: BlockyBuilder, L: Look): void {
   buildHead(f, L);

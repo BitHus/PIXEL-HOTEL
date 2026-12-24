@@ -11,7 +11,7 @@ import { BONE_INDEX, BONES } from '../rig3d.ts';
 import { faceFor, JOINTS, poseFor } from '../pose3d.ts';
 import { BLOCKY, BLOCKY_BROW_Y, BLOCKY_MAX_TRIS, BLOCKY_PLAYER_MAX_TRIS, blockyFigureOf, blockyPartsMissing, blockySkinnedFigure, buildBlocky, faceLines, VARIANTS } from './figure.ts';
 import { BLOCKY_DOLL_VARIANT, dollFace, DOLLS, HEAD_BOTTOM, headFrontZ } from './proportions.ts';
-import { BlockyBuilder, restPositions } from './builder.ts';
+import { BlockyBuilder, CLOTH_TONES, restPositions } from './builder.ts';
 import { BOTTOMS, OUTER, TOPS } from './clothes.ts';
 import { HATS } from './hats.ts';
 import { BACK, FACE, HAND, SHOES } from './slots.ts';
@@ -132,7 +132,7 @@ describe('blocky avatar', () => {
 
   it('uses only Endesga 32 vertex colours (times a baked shade) and shares one geometry per look', () => {
     // CLOTH 24 DEC (in-between shades are allowed on 3D materials, owner 22 Dec): every vertex is a palette colour times ONE shade factor
-    const pal = PALETTE.map((h) => new THREE.Color(h));
+    const pal = [...PALETTE, ...Object.values(CLOTH_TONES)].map((h) => new THREE.Color(h));
     const seen = new Set<string>();
     const shaded = (r: number, g: number, b: number): boolean => pal.some((c) => {
       const k = Math.max(r, g, b) / Math.max(c.r, c.g, c.b, 1e-6);

@@ -2,7 +2,7 @@
 import type { PaletteName } from '@pixel-hotel/shared';
 import { ramp4, type Look } from '../look3d.ts';
 import type { BlockyBuilder } from './builder.ts';
-import { blade, button, patch, raised, ringPoint, sew, shell, type Paint, type Ring } from './clothKit.ts';
+import { blade, button, inside, patch, raised, ringPoint, sew, shell, type Paint, type Ring } from './clothKit.ts';
 import { fixedRamp, glint, leafRow } from './clothes.ts';
 import { flatPoly } from './shapes.ts';
 import { belt, floorY, legs, seat, shinLen, SIDES, sideOf, skinLegs, skirt, thighLen, trousers } from './garments.ts';
@@ -23,6 +23,7 @@ const shinRings = (f: F, grow: number): Ring[] => {
   return [{ y: 0.04, rx: a, rz: a + 0.01 }, { y: -shinLen(f) + 0.05, rx: a, rz: a + 0.01 }];
 };
 
+const LONG_TOPS: ReadonlySet<string> = new Set(['tunic', 'smock', 'patch_coat', 'kirtle', 'ember_robe', 'monk_robe']);
 export const BOTTOMS: Record<string, Part> = {
   // EI-R1: the bound linen drawers (an empty bottoms): short undyed sand legs over bare shins
   linen: (f, L) => {
@@ -124,9 +125,9 @@ export const BOTTOMS: Record<string, Part> = {
     const H = y0 - y1;
     const cut = [0, 0.3, 0.42, 0.66, 0.78, 1];
     const at = (k: number): { rx: number; rz: number } => ({ rx: W + 0.14 * k ** 1.2, rz: D + 0.125 * k ** 1.1 });
-    const r: Ring[] = [...cut.map((k, j): Ring => ({ y: y0 - H * k, ...at(k), fold: 0.03 * Math.min(1, k * 1.6), sh: j ? 1 : 0.8 })), { y: y1 + 0.006, rx: W + 0.1, rz: D + 0.09, fold: 0.03, sh: 0.4 }];
+    const r: Ring[] = [...cut.map((k, j): Ring => ({ y: y0 - H * k, ...at(k), fold: 0.03 * Math.min(1, k * 1.6), sh: j ? 1 : 0.8 })), ...inside({ y: y1 + 0.006, rx: W + 0.11, rz: D + 0.095, fold: 0.03, sh: 0.45 }, 0.0)];
     // the check: gold-green lines down every other pleat, two crimson bands round, bright where they cross
-    shell(f, 'skirt', r, (i, j) => (j === 5 ? 'outline' : j === 1 ? (i % 4 === 0 ? 'butter' : 'gold') : j === 3 ? (i % 4 === 0 ? 'gold' : acc) : i % 4 === 0 ? 'green' : i % 4 === 2 ? B[2] : 'forest'), { folds: 12, crease: 0.76 });
+    shell(f, 'skirt', r, (i, j) => (j >= 5 ? 'outline' : j === 1 ? (i % 4 === 0 ? 'butter' : 'gold') : j === 3 ? (i % 4 === 0 ? 'gold' : acc) : i % 4 === 0 ? 'green' : i % 4 === 2 ? B[2] : 'forest'), { folds: 12, crease: 0.76 });
     f.hemFront = Math.max(f.hemFront ?? 0, D + 0.12);
     // the loose end of the plaid with a gold fringe line
     const px = W + 0.075;
@@ -148,7 +149,8 @@ export const BOTTOMS: Record<string, Part> = {
   breeches: (f, L) => {
     const [, acc] = fixedRamp('breeches', 'cream');
     const B = ramp4('oak');
-    void L;
+    // under a tunic or smock the balloons are pressed flat (they would stand through its skirt)
+    const k = LONG_TOPS.has(L.top) ? 0.15 : 1;
     const W = f.P.torsoW / 2;
     const D = f.P.torsoD / 2;
     const T = thighLen(f);
@@ -157,9 +159,9 @@ export const BOTTOMS: Record<string, Part> = {
     for (const s of SIDES) {
       const sx = sideOf(s);
       const r: Ring[] = [
-        { y: 0.02, rx: a + 0.02, rz: a + 0.04, x: sx * 0.03, sh: 0.86 },
-        { y: -T * 0.35, rx: a + 0.075, rz: a + 0.075, x: sx * 0.055, fold: 0.018 },
-        { y: -T * 0.95, rx: a + 0.082, rz: a + 0.08, x: sx * 0.058, fold: 0.02, w: 0.7 },
+        { y: 0.02, rx: a + 0.02 * k, rz: a + 0.04 * k, x: sx * 0.03 * k, sh: 0.86 },
+        { y: -T * 0.35, rx: a + 0.075 * k, rz: a + 0.075 * k, x: sx * 0.055 * k, fold: 0.018 },
+        { y: -T * 0.95, rx: a + 0.082 * k, rz: a + 0.08 * k, x: sx * 0.058 * k, fold: 0.02, w: 0.7 },
         { y: -T - 0.03, rx: a + 0.012, rz: a + 0.018, x: sx * 0.006, w: 1, fold: 0.008, sh: 0.62 },
         { y: -T - 0.034, rx: a + 0.024, rz: a + 0.03, w: 1 },
         { y: -T - 0.064, rx: a + 0.022, rz: a + 0.028, w: 1, sh: 0.86 },
@@ -182,7 +184,7 @@ export const BOTTOMS: Record<string, Part> = {
     const D = f.P.torsoD / 2;
     skinLegs(f, L.skin[1], L.skin[1], -0.035);
     // the silk under it
-    skirt(f, B[1], { up: 0.03, out: 0.17, folds: 10, depth: 0.028, trim: 'white', trimH: 0.03, grow: -0.004 });
+    skirt(f, B[1], { up: 0.03, out: 0.17, outZ: 0.17, folds: 10, depth: 0.028, trim: 'white', trimH: 0.03, grow: -0.004 });
     const y0 = 0.045;
     const y1 = floorY(f) + 0.045;
     const H = y0 - y1;
@@ -194,9 +196,9 @@ export const BOTTOMS: Record<string, Part> = {
       { y: y0 - H * 0.62, ...at(0.62), fold: 0.024, at: (th) => ({ dy: scallop(th).dy * 0.5 }) },
       { y: y1 + 0.045, ...at(0.88), fold: 0.03, at: scallop },
       { y: y1, ...at(1), fold: 0.034, at: scallop },
-      { y: y1 + 0.01, rx: at(1).rx - 0.04, rz: at(1).rz - 0.04, fold: 0.034, sh: 0.45, at: scallop },
+      ...inside({ y: y1 + 0.01, rx: at(1).rx - 0.035, rz: at(1).rz - 0.035, fold: 0.034, sh: 0.6, at: scallop }, 0.0),
     ];
-    const g = [0.16, 0.36, 0.56, 0.72, 0.78, 0.78];
+    const g = [0.16, 0.36, 0.56, 0.72, 0.78, 0.78, 0.4];
     const gold: Paint = ['gold', 'metal'];
     const n = 20;
     shell(f, 'skirt', r, (i, j) => (i < 0 || i >= n ? 'plum' : j === 3 || ((i === 0 || i === n - 1) && j < 4) ? gold : j < 2 ? 'navy' : 'plum'), { folds: n / 2, arc: (j) => [g[j]!, PI * 2 - g[j]!], lip: [0.95, 0.03], crease: 0.82 });

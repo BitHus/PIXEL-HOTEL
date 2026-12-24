@@ -133,7 +133,7 @@ export function shell(f: F, bone: BoneName, rings: readonly Ring[], paint: Paint
     for (let j = 0; j < nj - 1; j++) {
       const p = pick(i - lip, j);
       // the dark inside of a hem or neck is never seen from the game camera: a very full outfit leaves it out
-      if (f.lean < 0.7 && nj > 3 && ((j === nj - 2 && (rings[j + 1]!.sh ?? 1) <= 0.5) || (j === 0 && (rings[0]!.sh ?? 1) <= 0.5))) continue;
+      if (f.lean < 0.7 && nj > 3 && bone !== 'skirt' && opts.bone2 !== 'skirt' && ((j === nj - 2 && (rings[j + 1]!.sh ?? 1) <= 0.5) || (j === 0 && (rings[0]!.sh ?? 1) <= 0.5))) continue;
       if (!p) continue;
       const [c, kind] = typeof p === 'string' ? [p, opts.kind ?? ('matte' as MatKind)] : p;
       const key = `${c}|${kind}`;
@@ -171,6 +171,9 @@ function bufferOf(pos: number[], nor: number[], col: number[], w: number[] | nul
   if (w) g.setAttribute('w2', new THREE.Float32BufferAttribute(w, 1));
   return g;
 }
+
+/** The INSIDE of a skirt: two rings that run from the hem back up to the waist. A seated doll lifts its skirt, so the camera looks into it. */
+export const inside = (hem: Ring, top: number): Ring[] => [hem, { y: top, rx: Math.min(hem.rx, 0.215), rz: Math.min(hem.rz, 0.145), sh: 0.34 }];
 
 /** Half widths of a run of rings at height y (straight between two rings; the first run that spans y). */
 export function ringAt(rings: readonly Ring[], y: number): Ring {
@@ -322,7 +325,7 @@ export function feather(len: number, w: number, t: number, curl: number, prof: r
     const n = prof.length - 1;
     const c = new THREE.Vector3();
     const rows = prof.map((k, i) => {
-      const a = (curl * i) / n;
+      const a = curl * (up ? (i / n) ** 2 : i / n); // a toe runs out first and curls at its end
       const dir = up ? new THREE.Vector3(0, Math.cos(a), Math.sin(a)) : new THREE.Vector3(Math.sin(a), Math.cos(a), 0);
       const side = up ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(Math.cos(a), -Math.sin(a), 0);
       const face = new THREE.Vector3().crossVectors(side, dir);

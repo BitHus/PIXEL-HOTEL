@@ -37,13 +37,13 @@ export function draw(specs: string[], views: View[], cell: [number, number], spa
     views.forEach((v, i) => {
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(bg);
-      const sun = new THREE.DirectionalLight('#ffe9c2', 2.4);
+      const sun = new THREE.DirectionalLight('#ffffff', 2.4);
       sun.castShadow = true;
       sun.shadow.mapSize.set(1024, 1024);
       sun.shadow.normalBias = 0.02;
       Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 1, far: 40 });
       sun.position.set(-6, 9, 8);
-      scene.add(new THREE.HemisphereLight('#fff4e0', '#8a6a4a', 1.6), sun);
+      scene.add(new THREE.HemisphereLight('#ffffff', '#80848c', 1.6), sun);
       const L = lookFor(spec);
       if (v.pose === 'chop') L.held = 'axe' as Look['held'];
       const c = new Character(L, { x: 0, y: 0 }, 40, 1);

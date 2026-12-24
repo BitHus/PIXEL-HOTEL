@@ -156,7 +156,7 @@ export function buildLanternWings(f: BlockyBuilder, raise = 0): void {
       g.field.forEach((fg, i) => f.add(bone, fg, pl.tones[i]!, 0, 0, pl.z, { kind }));
       const h = loc(pl.heart.at);
       f.add(bone, spotGeo(pl.heart.rx, pl.heart.ry, 6, pl.spec.top - 0.004, 0.014, (pl.heart.turn ?? 0) * sx), pl.heart.tone, h[0], h[1], pl.z, { kind });
-      for (const [x, y, r] of pl.dots) {
+      for (const [x, y, r] of f.lean < 0.7 ? pl.dots.slice(0, 1) : pl.dots) {
         const at = loc([x, y]);
         f.add(bone, spotGeo(r, r, 5, pl.spec.rise + 0.004, 0.01), 'white', at[0], at[1], pl.z, { kind });
       }

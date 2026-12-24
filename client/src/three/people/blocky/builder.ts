@@ -135,6 +135,12 @@ function cached(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeom
   return g;
 }
 
+/**
+ * COLOUR WITHOUT GLOW (owner 24 Dec): cloth carries no warm cast of its own, the game light brings the warmth. Linen is a true white,
+ * and the browns stand clearly apart from the reds (Endesga's own browns lean red). Clothes only: never the doll or its skin.
+ */
+export const CLOTH_TONES: Partial<Record<PaletteName, string>> = { cream: '#f3f2ee', walnut: '#674a37', oak: '#a5744d', tan: '#b88f68' };
+
 /** CLOTH 24 DEC: the soft shade a plain part gets in the bake: its underside and its lower edge a little darker (no light, no triangle). */
 function footShade(g: THREE.BufferGeometry): Float32Array {
   const pos = g.getAttribute('position');
@@ -181,6 +187,13 @@ export class BlockyBuilder {
   /** Everything built so far is the doll itself, not clothes: no baked shade on it. */
   sealDoll(): void {
     for (const p of this.pieces) this.plain.add(p);
+  }
+
+  /** Bare arms and legs drawn by a garment: the doll's own skin, never a cloth tone or shade. */
+  bare(draw: () => void): void {
+    const from = this.pieces.length;
+    draw();
+    for (const p of this.pieces.slice(from)) this.plain.add(p);
   }
 
   /** Any ready geometry (position + normal, non-indexed), placed at (x, y, z) in the bone's space. */
@@ -245,7 +258,7 @@ export class BlockyBuilder {
       const g = p.geo.clone();
       g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(bones[bi]!.matrixWorld, p.m));
       const n = g.getAttribute('position').count;
-      col.set(hex(p.color));
+      col.set((this.plain.has(p) ? undefined : CLOTH_TONES[p.color]) ?? hex(p.color));
       const shade = p.geo.getAttribute('color'); // the tools and the cloth shells carry a baked shade (fx/toolGeo.ts, clothKit.ts)
       const w2 = p.bone2 ? g.getAttribute('w2') : undefined;
       const b2 = p.bone2 ? BONE_INDEX[p.bone2] : 0;

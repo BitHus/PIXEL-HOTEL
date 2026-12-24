@@ -20,13 +20,13 @@ const star = (s: number): ReturnType<typeof raised> => raised(Array.from({ lengt
 }), 0.012, s * 0.2);
 
 /** A toe that runs out to a point and curls up; gives the tip (y, z) for its bell or pompom. */
-const curl = (f: F, bone: 'shinL' | 'shinR', c: PaletteName, y: number, z: number, len: number, w: number, kind: 'matte' | 'metal' = 'matte'): [number, number] => {
+const curl = (f: F, bone: 'shinL' | 'shinR', c: PaletteName, y: number, z: number, len: number, w: number, kind: 'matte' | 'metal' = 'matte', bend = -1.9, splay = 0): [number, number] => {
   // laid forward its own front looks DOWN, so it bends the other way: up
-  const [bend, lay] = [-1.9, PI / 2 + 0.08];
-  f.add(bone, feather(len, w, 0.036, bend, [1, 0.85, 0.6, 0.4, 0.2], true), c, 0, y + 0.05, z - 0.03, { rx: lay, kind });
+  const lay = PI / 2 + 0.08;
+  f.add(bone, feather(len, w, 0.036, bend, [1, 0.85, 0.6, 0.4, 0.2], true), c, 0, y + 0.05, z - 0.03, { rx: lay, rz: splay, kind });
   let [ty, tz] = [y + 0.05, z - 0.03];
   for (let i = 1; i <= 4; i++) {
-    const a = (bend * i) / 4 + lay;
+    const a = bend * (i / 4) ** 2 + lay;
     ty += (Math.cos(a) * len) / 4;
     tz += (Math.sin(a) * len) / 4;
   }
@@ -50,7 +50,7 @@ export const SHOES: Record<string, Piece> = {
     boots(f, a, { shaft: 0.105, sole: 'outline', cuff: b, cuffOut: 0.016, cuffH: 0.03 });
     each(f, (bone, _sx, y) => {
       const z = f.P.legW / 2 + 0.05;
-      const [ty, tz] = curl(f, bone, a, y, z, 0.29, 0.17);
+      const [ty, tz] = curl(f, bone, a, y, z, 0.3, 0.17);
       f.ball(bone, 0.034, b, 0, ty, tz, 1, 1, 1, 1);
     });
   },
@@ -95,10 +95,10 @@ export const SHOES: Record<string, Piece> = {
     boots(f, b, { shaft: 0.1, sole: 'gold', soleH: 0.02, rim: 0.008, cuff: a, cuffOut: 0.014, cuffH: 0.024 });
     each(f, (bone, sx, y) => {
       const z = f.P.legW / 2 + 0.045;
-      const [ty, tz] = curl(f, bone, a, y, z, 0.38, 0.165, 'metal');
-      f.ball(bone, 0.045, 'butter', 0, ty, tz, 1, 1, 1, 1, { kind: 'metal' });
+      const [ty, tz] = curl(f, bone, a, y, z, 0.58, 0.15, 'metal', -0.9, -sx * 0.14);
+      f.ball(bone, 0.036, 'butter', sx * 0.075, ty, tz, 1, 1, 1, 1, { kind: 'metal' });
       f.add(bone, star(0.036), a, 0, y + 0.095, z + 0.022, { rx: -0.8, kind: 'metal' });
-      f.add(bone, glintGeo(0.045, 40 + (sx > 0 ? 1 : 0)), 'white', sx * 0.1, ty + 0.05, tz + 0.05, { kind: 'spark' });
+      f.add(bone, glintGeo(0.045, 40 + (sx > 0 ? 1 : 0)), 'white', sx * 0.1, y + 0.2, z + 0.3, { kind: 'spark' });
     });
   },
   // common: soft clay felt boots with a fat rolled cream cuff and stitches over the toe
@@ -123,7 +123,7 @@ export const SHOES: Record<string, Piece> = {
     const k = f.P.legW / 2;
     boots(f, a, { shaft: 0.15, kind: 'metal', wide: 0.004, cuff: 'silver', cuffOut: 0.026, cuffH: 0.03 });
     each(f, (bone, _sx, y) => {
-      f.add(bone, feather(0.22, 0.17, 0.042, 0, [1, 0.85, 0.5, 0], true), a, 0, y + 0.046, k + 0.02, { rx: PI / 2, kind: 'metal' });
+      f.add(bone, feather(0.32, 0.17, 0.042, 0, [1, 0.85, 0.5, 0], true), a, 0, y + 0.046, k + 0.02, { rx: PI / 2, kind: 'metal' });
       for (const [i, dz] of [[0, 0.0], [1, 0.045], [2, 0.09]] as const) shell(f, bone, [{ y: y + 0.112 - i * 0.02, rx: k + 0.006 - i * 0.008, rz: 0.045, z: k + dz - 0.03, e: 0.7 }, { y: y + 0.06 - i * 0.012, rx: k + 0.018 - i * 0.01, rz: 0.075, z: k + dz - 0.01, e: 0.7, sh: 0.8 }], ['silver', 'metal'], { cols: 4, arc: () => [-1.5, 1.5] });
       f.add(bone, button(0.03, 0.02, 8), b, 0, y + 0.128, k + 0.034, { kind: 'sheen' });
     });
@@ -134,7 +134,7 @@ export const SHOES: Record<string, Piece> = {
     boots(f, a, { shaft: 0.165, wide: 0.006, toe: 0.02, cuff: b, cuffOut: 0.02, cuffH: 0.026, sole: 'dusk' });
     each(f, (bone, sx, y) => {
       f.add(bone, star(0.052), b, 0, y + 0.092, k + 0.052, { rx: -0.75, kind: 'glow' });
-      for (const [rz, len, c, glow] of [[1.0, 0.36, a, false], [1.32, 0.3, 'sky', false], [0.72, 0.25, b, true]] as const) f.add(bone, blade(0.11, len, 0.02, 1, 0.6), c, sx * (k + 0.012), y + 0.08, -0.01 - rz * 0.02, { rz: -sx * rz, kind: glow ? 'glow' : 'matte' });
+      for (const [rz, len, c, glow] of [[1.0, 0.39, a, false], [1.32, 0.33, 'sky', false], [0.72, 0.25, b, true]] as const) f.add(bone, blade(0.11, len, 0.02, 1, 0.6), c, sx * (k + 0.012), y + 0.08, -0.01 - rz * 0.02, { rz: -sx * rz, kind: glow ? 'glow' : 'matte' });
       f.add(bone, glintGeo(0.045, 74 + (sx > 0 ? 1 : 0)), 'white', sx * (k + 0.24), y + 0.28, 0.02, { kind: 'spark' });
     });
   },
@@ -143,7 +143,7 @@ export const SHOES: Record<string, Piece> = {
     const k = f.P.legW / 2;
     boots(f, a, { shaft: 0.2, wide: 0.01, toe: 0.03, sole: b, soleH: 0.042, rim: 0.022, cuff: 'tan', cuffOut: 0.02, cuffH: 0.03 });
     each(f, (bone, sx, y) => {
-      for (const dz of [-0.05, 0.04, 0.13]) f.add(bone, blade(0.05, 0.075, 0.022, 1, 0.3), 'steel', sx * (k + 0.03), y + 0.022, dz, { rz: -sx * 1.5, kind: 'metal' });
+      for (const dz of [-0.05, 0.04, 0.13]) f.add(bone, blade(0.05, 0.1, 0.022, 1, 0.3), 'steel', sx * (k + 0.03), y + 0.022, dz, { rz: -sx * 1.5, kind: 'metal' });
       shell(f, bone, [{ y: y + 0.148, rx: k + 0.022, rz: k + 0.026 }, { y: y + 0.12, rx: k + 0.024, rz: k + 0.032, sh: 0.86 }], b, { cols: 8, turn: 0.5 });
       f.add(bone, patch(0.062, 0.052, 0.02), 'orange', 0, y + 0.134, k + 0.03, { kind: 'sheen' });
     });

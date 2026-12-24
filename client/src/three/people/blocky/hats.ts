@@ -353,12 +353,12 @@ function shoulders(f: F, a: PaletteName, trim: PaletteName, kind?: MatKind, grow
 HATS.pointed_hat = { hides: 'front', fallback: ['plum', 'gold'], build: (f, a, b) => {
   const h = hat(f, -0.1);
   const t = (y: number, k: number, x: number, z: number, sh = 1): Ring => ({ y, rx: k, rz: k * 0.92, x, z: -0.01 + z, e: 0.8, sh, fold: 0.012 });
-  h.shell([t(0.5, 0.05, 0.05, -0.09, 0.85), t(0.42, 0.085, 0.03, -0.075), t(0.3, 0.15, 0.0, -0.035), t(0.19, 0.225, 0, -0.01, 0.94), h.r(0.08, -0.085, { e: 0.66 }), h.r(0.02, -0.03, { sh: 0.8 })], a, { folds: 6, crease: 0.84 });
+  h.shell([t(0.5, 0.05, 0.05, -0.09, 0.85), t(0.42, 0.085, 0.03, -0.075), t(0.3, 0.15, 0.0, -0.035), t(0.19, 0.225, 0, -0.01, 0.94), h.r(0.1, -0.045, { e: 0.66 }), h.r(0.02, -0.01, { sh: 0.8 })], a, { folds: 6, crease: 0.84 });
   // the tip: bent over backwards and hanging
   h.put(feather(0.3, 0.13, 0.055, 2.6, [0.75, 0.95, 0.8, 0.55, 0]), a, 0.045, 0.46, -0.085, { rx: -0.35, rz: 0.1 });
   const br = brimRings(h, 0.185, 0.075);
   h.shell([br[0]!, br[1]!, h.r(-0.055, 0.155, { e: 0.6 }), br[2]!, br[3]!, br[4]!], [a, a, [b, 'sheen'], [b, 'metal'], a], { cols: 16 });
-  h.shell([h.r(0.1, -0.09, { e: 0.66, sh: 0.8 }), h.r(0.092, -0.07, { e: 0.66 }), h.r(0.028, -0.018, { e: 0.6 }), h.r(0.02, -0.03, { sh: 0.7 })], [b, 'sheen']);
+  h.shell([h.r(0.1, -0.05, { e: 0.66, sh: 0.8 }), h.r(0.092, -0.022, { e: 0.66 }), h.r(0.02, 0.012, { e: 0.6 }), h.r(0.0, 0.0, { sh: 0.7 })], [b, 'sheen']);
   h.put(gem(0.13, 0.16, 0.03), b, 0, 0.06, h.hd - 0.035, { rx: -0.35, kind: 'metal' });
   h.put(gem(0.06, 0.08, 0.02), 'cyan', 0, 0.066, h.hd - 0.007, { rx: -0.35, kind: 'glow' });
 } };

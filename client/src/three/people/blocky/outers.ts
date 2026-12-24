@@ -80,6 +80,8 @@ export const OUTER: Record<string, Outer> = {
       { y: y1, rx: W + 0.075, rz: hemZ + 0.004, w: 1, at: dag, sh: 0.94 },
     ];
     for (const mid of [0, PI]) shell(f, 'chest', r, (i, j) => (j === 3 || i <= 0 || i >= 7 ? [b, 'metal'] : a), { ts: [0, 0.09, 0.24, 0.41, 0.59, 0.76, 0.91, 1], arc: (j) => [mid - (j < 2 ? 0.62 : 0.66), mid + (j < 2 ? 0.62 : 0.66)], lip: [0.96, mid ? -0.022 : 0.022], bone2: 'skirt' });
+    // the panels' inside (a seated or turning doll shows it)
+    for (const mid of [0, PI]) shell(f, 'chest', r.slice(1).map((q) => ({ ...q, rx: q.rx - 0.012, rz: q.rz - 0.012 })), 'walnut', { cols: 4, arc: () => [mid + 0.66, mid - 0.66], bone2: 'skirt' });
     // a plain gold sun: a disc and eight rays
     const pts = Array.from({ length: 16 }, (_, i): [number, number] => {
       const t = (i / 16) * PI * 2;
@@ -92,7 +94,7 @@ export const OUTER: Record<string, Outer> = {
   // rare: a travelling cloak: a shoulder mantle closed by a gold clasp, a long lined cape in deep folds with a border
   cloak: (f, a, b) => {
     cape(f, { up: 0.06, out: 0.2, back: 0.17, folds: 5, depth: 0.05, arc: 1.4, c: a, lining: b, trim: b, trimH: 0.045 });
-    mantle(f, a, { low: f.P.torsoH * 0.5, out: 0.13, gap: 0.42, trim: b, trimH: 0.034, lining: b });
+    mantle(f, a, { low: f.P.torsoH * 0.44, out: 0.21, top: 0.68, gap: 0.42, trim: b, trimH: 0.034, lining: b });
     const D = f.P.torsoD / 2 + 0.06;
     for (const sx of [-1, 1]) f.add('chest', button(0.038, 0.024, 8), 'gold', sx * 0.085, f.P.torsoH - 0.07, D, { rx: -0.25, ry: sx * 0.3, kind: 'metal' });
     f.box('chest', 0.12, 0.018, 0.014, 'gold', 0, f.P.torsoH - 0.076, D + 0.012, { s: 0, kind: 'metal' });
@@ -132,7 +134,7 @@ export const OUTER: Record<string, Outer> = {
       { y: y - 0.06, rx: rx * 0.72, rz: rz * 0.72, e: 0.8, at: wave(-0.012), sh: 0.7 },
       { y: y - 0.05, rx: 0.2, rz: 0.15, e: 0.8, sh: 0.5 },
     ];
-    shell(f, 'chest', r, (_i, j) => (j === 2 ? 'silver' : a), { folds: 13, crease: 0.72, keep: true });
+    shell(f, 'chest', r, (_i, j) => (j === 2 ? 'silver' : j > 2 ? 'steel' : a), { folds: 13, crease: 0.55, keep: true });
     shell(f, 'chest', [{ y: y - 0.045, rx: 0.245, rz: 0.185, e: 0.7 }, { y: y - 0.09, rx: 0.25, rz: 0.19, e: 0.7, sh: 0.85 }], [b, 'sheen'], { cols: 12, turn: 0.5 });
     f.add('chest', raised([[0, -0.065], [0.04, 0.0], [0, 0.04], [-0.04, 0.0]], 0.03, 0.014, 0.8), b, 0, y - 0.13, f.P.torsoD / 2 + 0.03, { kind: 'sheen' });
   },
@@ -184,7 +186,7 @@ export const OUTER: Record<string, Outer> = {
       { y: y - 0.07, rx: rx * 0.95, rz: rz * 0.95, e: 0.8, fold: 0.05, at: tuft, sh: 0.92 },
       { y: y - 0.05, rx: rx * 0.6, rz: rz * 0.6, e: 0.8, sh: 0.5 },
     ];
-    shell(f, 'chest', r, (i, j) => (j === 1 && i % 4 === 0 ? 'cream' : a), { folds: 11, crease: 0.76 });
+    shell(f, 'chest', r, a, { folds: 11, crease: 0.76 });
     for (const sx of [-1, 1]) f.add('chest', button(0.045, 0.028, 8), 'gold', sx * 0.08, y - 0.06, rz + 0.005, { kind: 'metal' });
     f.box('chest', 0.12, 0.018, 0.014, 'gold', 0, y - 0.064, rz + 0.012, { s: 0, kind: 'metal' });
     glint(f, 'chest', 51, -rx + 0.04, y + 0.09, 0.06);

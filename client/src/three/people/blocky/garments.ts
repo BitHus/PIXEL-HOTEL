@@ -4,7 +4,7 @@
 import type { PaletteName } from '@pixel-hotel/shared';
 import type { MatKind } from '../rig3d.ts';
 import type { BlockyBuilder } from './builder.ts';
-import { button, patch, raised, type Paint, type Ring, sew, shell } from './clothKit.ts';
+import { button, inside, patch, raised, type Paint, type Ring, sew, shell } from './clothKit.ts';
 
 type F = BlockyBuilder;
 export const SIDES = ['L', 'R'] as const;
@@ -101,8 +101,8 @@ export function longSleeves(f: F, paint: Paint | ((i: number, j: number, s: 'L' 
 export function skinArms(f: F, skin: PaletteName): void {
   const P = f.P;
   for (const s of SIDES) {
-    f.span(`arm${s}`, P.armW - 0.012, -P.upper - 0.02, -0.02, P.armW - 0.006, skin, 0, 0, { r: 0.034, flat: true });
-    f.span(`fore${s}`, P.armW - 0.016, -P.fore + 0.005, 0.02, P.armW - 0.01, skin, 0, 0, { r: 0.034, flat: true });
+    f.bare(() => f.span(`arm${s}`, P.armW - 0.012, -P.upper - 0.02, -0.02, P.armW - 0.006, skin, 0, 0, { r: 0.034, flat: true }));
+    f.bare(() => f.span(`fore${s}`, P.armW - 0.016, -P.fore + 0.005, 0.02, P.armW - 0.01, skin, 0, 0, { r: 0.034, flat: true }));
   }
 }
 /** Short sleeves over bare arms: `len` = share of the upper arm, a turned edge (`trim`) that stands a little off the arm. */
@@ -158,11 +158,11 @@ export function skirt(f: F, paint: Paint | readonly Paint[] | ((i: number, j: nu
     { y: y0 - H * 0.42, ...at(0.42), fold: d * 0.5 },
     ...(o.trim ? [{ y: y1 + th, ...at(kt), fold: d * kt, sh: 0.96, at: o.at }] : []),
     { y: y1, ...at(1), fold: d, sh: 0.9, at: o.at },
-    { y: y1 + 0.006, rx: W + o.out - 0.035, rz: D + oz - 0.035, fold: d, sh: 0.42, at: o.at },
+    ...inside({ y: y1 + 0.006, rx: W + o.out - 0.03, rz: D + oz - 0.03, fold: d, sh: 0.45, at: o.at }, y0 - 0.02),
   ];
   const trim: Paint = o.trim ? (o.trimKind ? [o.trim, o.trimKind] : o.trim) : null;
   const n = r.length - 1;
-  shell(f, 'skirt', r, (i, j) => (o.trim && j === n - 2 ? trim : j === n - 1 && o.trim && !o.trimKind ? o.trim : typeof paint === 'function' ? paint(i, j) : Array.isArray(paint) && paint.length > 2 ? (paint as readonly Paint[])[Math.min(j, paint.length - 1)]! : (paint as Paint)), { folds: o.folds ?? 8 });
+  shell(f, 'skirt', r, (i, j) => (o.trim && j === n - 3 ? trim : j === n - 2 && o.trim && !o.trimKind ? o.trim : typeof paint === 'function' ? paint(i, j) : Array.isArray(paint) && paint.length > 2 ? (paint as readonly Paint[])[Math.min(j, paint.length - 1)]! : (paint as Paint)), { folds: o.folds ?? 8 });
   f.hemFront = Math.max(f.hemFront ?? 0, D + oz);
   return r;
 }
@@ -242,8 +242,8 @@ export function legs(f: F, paint: Paint | ((i: number, j: number, s: 'L' | 'R') 
 export function skinLegs(f: F, thigh: PaletteName, shin: PaletteName = thigh, grow = -0.03): void {
   const w = f.P.legW + grow;
   for (const s of SIDES) {
-    f.span(`thigh${s}`, w, -thighLen(f) - 0.025, 0.035, w + 0.012, thigh, 0, 0, { r: 0.045, flat: true });
-    f.span(`shin${s}`, w - 0.012, -shinLen(f) + 0.045, 0.025, w, shin, 0, 0, { r: 0.042, flat: true });
+    f.bare(() => f.span(`thigh${s}`, w, -thighLen(f) - 0.025, 0.035, w + 0.012, thigh, 0, 0, { r: 0.045, flat: true }));
+    f.bare(() => f.span(`shin${s}`, w - 0.012, -shinLen(f) + 0.045, 0.025, w, shin, 0, 0, { r: 0.042, flat: true }));
   }
 }
 
@@ -362,7 +362,7 @@ export function cape(f: F, o: CapeOpts): Ring[] {
 }
 
 /** A short mantle over the shoulders and the tops of the arms, open at the throat (gap in radians). */
-export function mantle(f: F, c: Paint, o: { low?: number; out?: number; gap?: number; trim?: PaletteName; trimKind?: MatKind; trimH?: number; cols?: number; dip?: number; lining?: PaletteName } = {}): Ring[] {
+export function mantle(f: F, c: Paint, o: { low?: number; out?: number; gap?: number; top?: number; trim?: PaletteName; trimKind?: MatKind; trimH?: number; cols?: number; dip?: number; lining?: PaletteName } = {}): Ring[] {
   const P = f.P;
   const h = P.torsoH;
   const low = o.low ?? h * 0.5;
@@ -374,7 +374,7 @@ export function mantle(f: F, c: Paint, o: { low?: number; out?: number; gap?: nu
   const tr = o.trimH ?? 0.035;
   const r: Ring[] = [
     { y: h + 0.02, rx: W * 0.7, rz: D * 0.78, sh: 0.7 },
-    { y: h - 0.02, rx: W + out * 0.45, rz: D + out * 0.3 },
+    { y: h - 0.02, rx: W + out * (o.top ?? 0.45), rz: D + out * 0.3 },
     ...(o.trim ? [{ y: low + tr, rx: W + out * 0.96, rz: D + out * 0.75, at }] : []),
     { y: low, rx: W + out, rz: D + out * 0.8, sh: 0.92, at },
     { y: low + 0.012, rx: W + out - 0.05, rz: D + out * 0.8 - 0.05, sh: 0.45, at },

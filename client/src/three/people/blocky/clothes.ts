@@ -6,7 +6,7 @@
 import { getClothing, type PaletteName } from '@pixel-hotel/shared';
 import { ramp4, type Look, type Ramp4 } from '../look3d.ts';
 import type { BlockyBuilder } from './builder.ts';
-import { blade, bow, button, feather, patch, raised, ringAt, ringPoint, sew, shell, type Paint, type Ring } from './clothKit.ts';
+import { blade, bow, button, feather, inside, patch, raised, ringAt, ringPoint, sew, shell, type Paint, type Ring } from './clothKit.ts';
 import { addDrapeBands } from './drape.ts';
 import { belt, body, bodyRings, boots, buttons, cape, capeCz, floorY, hood, laces, longSleeves, mantle, shortSleeves, SIDES, sideOf, skirt, tie, vNeck } from './garments.ts';
 import { emberGeo, glintGeo } from './rarityFx.ts';
@@ -112,7 +112,7 @@ export const TOPS: Record<string, Part> = {
       { y: h * 0.52, rx: W + 0.006, rz: D + 0.012, fold: 0.014 },
       { y: 0, rx: W + 0.022, rz: D + 0.045, fold: 0.024, w: 0.5 },
       { y: y1, rx: W + 0.085, rz: D + 0.085, fold: 0.034, w: 1, sh: 0.92 },
-      { y: y1 + 0.006, rx: W + 0.05, rz: D + 0.05, fold: 0.034, w: 1, sh: 0.45 },
+      ...inside({ y: y1 + 0.006, rx: W + 0.055, rz: D + 0.055, fold: 0.034, w: 1, sh: 0.45 }, 0.0),
     ];
     shell(f, 'chest', r, T[1], { folds: 9, bone2: 'skirt', crease: 0.84 });
     f.hemFront = Math.max(f.hemFront ?? 0, D + 0.085);
@@ -141,7 +141,7 @@ export const TOPS: Record<string, Part> = {
         { y: low, rx: a + 0.03, rz: a + 0.034, sh: 0.92 },
         { y: low, rx: a - 0.006, rz: a - 0.004, sh: 0.5 },
       ];
-      f.span(`fore${s}`, f.P.armW - 0.016, -f.P.fore + 0.005, 0.02, f.P.armW - 0.01, L.skin[1], 0, 0, { r: 0.034, flat: true });
+      f.bare(() => f.span(`fore${s}`, f.P.armW - 0.016, -f.P.fore + 0.005, 0.02, f.P.armW - 0.01, L.skin[1], 0, 0, { r: 0.034, flat: true }));
       shell(f, `arm${s}`, q, (_i, j) => (j < 1 ? T[1] : j % 2 ? T[1] : pale), { cols: 8, turn: 0.5 });
     }
   },
@@ -160,7 +160,7 @@ export const TOPS: Record<string, Part> = {
     shell(f, 'chest', bod, T[1], { cols: 16, turn: 0.5 });
     sew(f, 'chest', b, patch(0.1, h * 0.6, 0.006), T[3], 0, h * 0.36, { out: 0 });
     laces(f, b, pale, h * 0.12, h * 0.62, 3, 0.09);
-    skirt(f, T[1], { up: 0.045, out: 0.13, folds: 11, depth: 0.026, trim: pale, trimH: 0.034, top: 0.035, grow: 0.012 });
+    skirt(f, T[1], { up: 0.045, out: 0.13, outZ: 0.15, folds: 11, depth: 0.026, trim: pale, trimH: 0.034, top: 0.035, grow: 0.012 });
     f.belted = true;
   },
   // sheet: paned puff sleeves, gold piping, a skirt of tabs, a small standing collar
@@ -306,7 +306,7 @@ export const TOPS: Record<string, Part> = {
     const col: Ring[] = [
       { y: h + 0.31, rx: 0.58, rz: 0.44, z: -0.02, e: 0.8, at: (th) => ({ dy: 0.05 * Math.cos(6 * (th - PI)) - 0.13 * Math.max(0, Math.cos(th) + 0.75) }) },
       { y: h + 0.27, rx: 0.555, rz: 0.42, z: -0.02, e: 0.8, at: (th) => ({ dy: 0.05 * Math.cos(6 * (th - PI)) - 0.13 * Math.max(0, Math.cos(th) + 0.75) }) },
-      { y: h + 0.05, rx: W + 0.1, rz: D + 0.13, e: 0.8, sh: 0.9 },
+      { y: h + 0.05, rx: W + 0.19, rz: D + 0.2, e: 0.7, sh: 0.9 },
       { y: h - 0.05, rx: W * 0.86, rz: D * 0.95, e: 0.8, sh: 0.66 },
     ];
     const arc = (): readonly [number, number] => [1.35, PI * 2 - 1.35];
@@ -320,7 +320,7 @@ export const TOPS: Record<string, Part> = {
         ? new THREE.Vector3(Math.sin(a) * (W + 0.44), 0, Math.cos(a) * (D + 0.35))
         : ringPoint({ y: 0, rx: W + 0.14, rz: D + 0.125, e: 0.62 }, a);
       const tall = i % 2 ? 0.2 : 0.15;
-      f.add('skirt', feather(tall * 1.25, 0.11, 0.014, (i % 2 ? 1 : -1) * 0.9, [0.9, 1, 0.6, 0.3, 0]), i % 2 ? 'orange' : 'butter', p.x, bottom + (back ? 0.05 : 0.02), p.z, { ry: a, rx: 0, rz: 0, kind: 'glow' });
+      f.add(back ? 'cape' : 'skirt', feather(tall * 1.25, 0.11, 0.014, (i % 2 ? 1 : -1) * 0.9, [0.9, 1, 0.6, 0.3, 0]), i % 2 ? 'orange' : 'butter', p.x, bottom + (back ? 0.05 - (h - 0.03) : 0.02), p.z + (back ? capeCz(f) : 0), { ry: a, rx: 0, rz: 0, kind: 'glow' });
     }
     // the jewel at the throat
     f.add('chest', gem(0.15, 0.17, 0.03), 'gold', 0, h - 0.085, D + 0.085, { rx: -0.2, kind: 'metal' });
@@ -396,7 +396,7 @@ export const TOPS: Record<string, Part> = {
     const b = bodyRings(f, { grow: 0.012, low: -0.02 });
     // a notch in the hem in front and behind, a little ragged
     const rag = (th: number): { dy: number } => ({ dy: Math.abs(Math.cos(th)) > 0.97 ? 0.05 : 0.012 * Math.sin(th * 5) });
-    const r: Ring[] = [b[0]!, b[1]!, b[2]!, b[3]!, { y: -0.02, rx: W + 0.02, rz: D + 0.026, w: 0.5 }, { y: y1, rx: W + 0.08, rz: D + 0.075, w: 1, sh: 0.92, at: rag }, { y: y1 + 0.006, rx: W + 0.05, rz: D + 0.045, w: 1, sh: 0.45, at: rag }];
+    const r: Ring[] = [b[0]!, b[1]!, b[2]!, b[3]!, { y: -0.02, rx: W + 0.02, rz: D + 0.026, w: 0.5 }, { y: y1, rx: W + 0.08, rz: D + 0.075, w: 1, sh: 0.92, at: rag }, ...inside({ y: y1 + 0.006, rx: W + 0.05, rz: D + 0.045, w: 1, sh: 0.45, at: rag }, 0.0)];
     shell(f, 'chest', r, T[1], { cols: 16, turn: 0, bone2: 'skirt' });
     f.hemFront = Math.max(f.hemFront ?? 0, D + 0.07);
     longSleeves(f, (i, j, s) => (s === 'L' && j === 2 && (i === 5 || i === 6) ? 'sky' : T[1]), { puff: 0.014, wide: 0.008, cuff: T[2] });
@@ -425,7 +425,7 @@ export const TOPS: Record<string, Part> = {
     const W = f.P.torsoW / 2;
     const D = f.P.torsoD / 2;
     const dag = (th: number): { dy: number } => ({ dy: Math.cos(th * pts) > 0 ? -0.085 : 0.0 });
-    shell(f, 'skirt', [{ y: 0.03, rx: W, rz: D }, { y: -0.04, rx: W + 0.05, rz: D + 0.05 }, { y: -0.075, rx: W + 0.095, rz: D + 0.09, at: dag }, { y: -0.06, rx: W + 0.05, rz: D + 0.05, sh: 0.45 }], (i) => (Math.floor((i + 1) / 2) % 2 ? T[1] : A[1]), { cols: pts * 2, keep: true });
+    shell(f, 'skirt', [{ y: 0.03, rx: W, rz: D }, { y: -0.04, rx: W + 0.05, rz: D + 0.05 }, { y: -0.075, rx: W + 0.095, rz: D + 0.09, at: dag }, ...inside({ y: -0.073, rx: W + 0.084, rz: D + 0.08, sh: 0.6, at: dag }, 0.0).slice(0, f.lean < 0.6 ? 1 : 2)], (i) => (Math.floor((i + 1) / 2) % 2 ? T[1] : A[1]), { cols: pts * 2, keep: true });
     for (let i = 0; i < pts; i++) {
       const p = ringPoint({ y: -0.165, rx: W + 0.098, rz: D + 0.093 }, (i / pts) * PI * 2);
       f.ball('skirt', 0.024, 'gold', p.x, p.y, p.z, 1, 1, 1, 1, { kind: 'metal' });
@@ -535,7 +535,7 @@ function tabs(f: F, c: PaletteName, trim: PaletteName, n: number, len: number, o
     { y: 0.03, rx: W, rz: D },
     { y: -len + 0.045, rx: W + out * 0.8, rz: D + out * 0.8, at },
     { y: -len + 0.022, rx: W + out, rz: D + out, at },
-    { y: -len + 0.034, rx: W + out - 0.045, rz: D + out - 0.045, sh: 0.4, at },
+    ...inside({ y: -len + 0.026, rx: W + out - 0.012, rz: D + out - 0.012, sh: 0.6, at }, 0.0).slice(0, f.lean < 0.6 ? 1 : 2),
   ];
   shell(f, 'skirt', r, [c, trim, 'outline'], { cols: n * 3, keep: true });
   f.hemFront = Math.max(f.hemFront ?? 0, D + out);

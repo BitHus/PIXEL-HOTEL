@@ -1,6 +1,6 @@
 // Clothing on the doll, one row per id (front, side, back or poses), for looking at the shape from close by.
 //   node e2e/tools/clothes-sheet.mjs <port> <out.png> --ids=t_shirt,vest:crimson,kirtle+straw_hat [--slot=top] [--yaws=0,90,180]
-//     [--pitch=12] [--poses=idle,walk,sit,chop] [--cols=3] [--w=200] [--h=250] [--span=1.6] [--cy=0.62] [--bg=#fff6e8] [--each=dir]
+//     [--pitch=12] [--poses=idle,walk,sit,chop] [--cols=3] [--w=200] [--h=250] [--span=1.6] [--cy=0.62] [--bg=#f2f2f3] [--each=dir]
 // Needs `npx vite --port <port>` in client/. ONE headless browser on the GPU; it closes itself.
 import fs from 'fs';
 import path from 'path';
@@ -21,7 +21,7 @@ const poses = opt('poses', 'idle').split(',');
 const views = poses.flatMap((pose) => yaws.map((yaw) => ({ yaw, pitch, pose })));
 const cell = [Number(opt('w', '200')), Number(opt('h', '250'))];
 const cols = Number(opt('cols', '3'));
-const bg = opt('bg', '#fff6e8');
+const bg = opt('bg', '#f2f2f3');
 const here = path.dirname(fileURLToPath(import.meta.url)).replace(/\\/g, '/');
 const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'] });
 const page = await browser.newPage();
