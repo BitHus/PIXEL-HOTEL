@@ -88,6 +88,29 @@ function patch(m: THREE.Material): void {
 }
 
 /**
+ * 24 DEC: a figure that walks in front of the picture goes as a whole (a window through a person would leave half a person): its own copies of
+ * its materials thin out dot by dot, no sorting trouble. Set `k`: 0 = there .. 1 = gone.
+ */
+export function thinOut(root: THREE.Object3D): { k: number } {
+  const gone = { value: 0 };
+  const thin = (m: THREE.Material): THREE.Material => {
+    if (m.transparent) return m;
+    const c = m.clone();
+    c.onBeforeCompile = (sh, r) => {
+      m.onBeforeCompile.call(c, sh, r);
+      sh.uniforms.uGone = gone;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${HEAD}\nuniform float uGone;`).replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (uGone > seeDot(gl_FragCoord.xy)) discard;');
+    };
+    c.customProgramCacheKey = () => `${m.customProgramCacheKey()}|thin-out`;
+    return c;
+  };
+  root.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.material = Array.isArray(o.material) ? o.material.map(thin) : thin(o.material as THREE.Material);
+  });
+  return { get k() { return gone.value; }, set k(v) { gone.value = v; } };
+}
+
+/**
  * Lets the window cut through every solid mesh under `root` but those in `skip`. The shared palette materials are copied (another place
  * never gets the shader); `own` = materials this place animates itself (the lamps' glass): changed in place.
  */

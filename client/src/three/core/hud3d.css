@@ -278,13 +278,6 @@
   box-shadow: 0 0 0 2px #181425;
 }
 
-/* Fishing (RUN 3D-1 #15): while waiting for a bite there is nothing to press: no greyed "Hold!" button, the bar only says to wait.
-   In 3D a press anywhere is the hook and the reel; the button comes back for the bite and the reel. */
-#ui .fish-bar[data-phase='wait'] .fish-tap,
-#ui .fish-bar[data-phase='done'] .fish-tap {
-  display: none;
-}
-
 /* OWNER PHONE 2 DEC #3: on a phone the centred reel ran under the right corner stack, and a toast ('Too early!', 'Too slow') sat on
    the reel's text. While the reel shows, a toast moves ABOVE it. F1 (22 Dec): the reel is a slim strip at the bottom edge and the
    corner stack is away while a line is out (game/fishCalm3d.css). */

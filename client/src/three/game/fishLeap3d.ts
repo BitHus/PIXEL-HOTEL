@@ -26,7 +26,17 @@ export function createFishLeap() {
   const prev = new THREE.Vector3();
   const look = new THREE.Vector3();
 
+  /** 24 DEC: the landed fish itself (the bag's model) instead of the silhouette; freed when it is in the hands. */
+  let real: THREE.Object3D | null = null;
+  const dropReal = (): void => {
+    body.visible = tail.visible = true;
+    if (!real) return;
+    fish.remove(real);
+    real.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+    real = null;
+  };
   const start = (a: V3, b: V3, h: number, dur: number, size: number, rank: Rank, land: ((at: THREE.Vector3) => void) | null): void => {
+    dropReal();
     from = { ...a };
     to = { ...b };
     height = h;
@@ -53,9 +63,16 @@ export function createFishLeap() {
       const d = 0.5 + size * 0.4;
       start(at, { x: at.x + dir.x * d, y: at.y, z: at.z + dir.z * d }, FIGHT_LEAP_HEIGHT + size * 0.15, FIGHT_LEAP_MS, size, rank, land);
     },
-    /** The catch: out of the water at `at` up to `hand` (the angler). */
-    landed(at: V3, hand: V3, size: number, rank: Rank): void {
+    /** The catch: out of the water at `at` up to `hand` (the angler); `model` = the fish itself, head to -x, at the size it is held (`scale`). */
+    landed(at: V3, hand: V3, size: number, rank: Rank, model: THREE.Object3D | null = null, scale = 1): void {
       start(at, hand, CATCH_LEAP_HEIGHT, CATCH_LEAP_MS[rank], size, rank, null);
+      if (!model) return;
+      real = model;
+      real.rotation.y = Math.PI;
+      real.scale.setScalar(scale);
+      fish.scale.setScalar(1);
+      body.visible = tail.visible = false;
+      fish.add(real);
     },
     update(dtMs: number, t: number): void {
       if (!fish.visible) return;
@@ -72,6 +89,7 @@ export function createFishLeap() {
       prev.copy(fish.position);
       if (k >= 1) {
         fish.visible = false;
+        dropReal();
         const cb = onLand;
         onLand = null;
         cb?.(fish.position);
@@ -80,6 +98,7 @@ export function createFishLeap() {
     /** Hides any leap at once (the line was stopped). */
     clear(): void {
       fish.visible = false;
+      dropReal();
       onLand = null;
     },
   };

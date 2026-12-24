@@ -62,11 +62,6 @@ export function reelSide(fishPos: number): number {
   return Math.max(-1, Math.min(1, (fishPos / FISH_BAR) * 2 - 1));
 }
 
-/** The line colour mix 0 (calm cream) .. 1 (red, about to snap) from the reel tension (lakeFeel reelFeedback) and whether it drains. */
-export function lineStrain(tension: number, draining: boolean): number {
-  return clamp01(tension * 0.8 + (draining ? 0.35 : 0));
-}
-
 /** A fish's tug worth a small buzz: it starts a burst (mood swim/pause -> burst), and D3 a heavy pull or a dive. */
 export function tugNow(prev: string | undefined, mood: string | undefined): boolean {
   return (mood === 'burst' || mood === 'pull' || mood === 'dive') && prev !== mood;
@@ -75,22 +70,6 @@ export function tugNow(prev: string | undefined, mood: string | undefined): bool
 /** D3: the buzz of a strain move, so the thumb feels the style: a dash a light tick, a heavy pull a longer one, a dive the hardest. */
 export function tugBuzz(mood: string | undefined): 'tug' | 'bite' | 'hurt' {
   return mood === 'dive' ? 'hurt' : mood === 'pull' ? 'bite' : 'tug';
-}
-
-/** D3: the line colour mix with a fight style is the rule's line tension itself (red = about to snap); without one the old look. */
-export function lineMix(tension: number | undefined, oldStrain: number): number {
-  return tension === undefined ? oldStrain : clamp01(tension);
-}
-
-/** D3: the bar note while the line is red (shown from LINE_RED_AT, back to the reel note under LINE_CALM_AT). */
-export const LET_GO_NOTE = 'Red line: let go!';
-export const LINE_RED_AT = 0.55;
-export const LINE_CALM_AT = 0.15;
-
-/** D3: the red-line note state after a tick: true from LINE_RED_AT, false again under LINE_CALM_AT (no flicker in between). */
-export function redLineNote(was: boolean, tension: number | undefined): boolean {
-  if (tension === undefined) return false;
-  return was ? tension >= LINE_CALM_AT : tension >= LINE_RED_AT;
 }
 
 /** D3: how far (world units) the bobber is pulled under while the fish dives (look only). */

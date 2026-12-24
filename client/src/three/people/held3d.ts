@@ -285,6 +285,10 @@ export const BODY_SHADOW_ONLY: ReadonlySet<HeldId> = new Set<HeldId>(['bucket', 
  *  BEND toward the line (Character.bendHeld); the tip marker sits at the end of the last one. The reel stays on the butt. */
 export const ROD_JOINT = 'rodJoint';
 export const ROD_SEGS = 5;
+/** The bendable rod's turning crank, the grip at its end, and how far up the pole (from the butt) the reel's axle is. */
+export const ROD_CRANK = 'rodCrank';
+export const ROD_CRANK_GRIP = 'rodCrankGrip';
+const REEL_UP = 0.24;
 function rodModel(tier: RodTier): THREE.Group {
   const g = new THREE.Group();
   const look = ROD_LOOKS[tier];
@@ -297,6 +301,21 @@ function rodModel(tier: RodTier): THREE.Group {
       j.add(m);
     }
   };
+  // FISHING IN THE WORLD (24 Dec): the reel sits right above the fist on the winding hand's side, and its crank is a part of its own that turns
+  // (Character.wind); the hand goes round with its grip (Character reach).
+  const reel = reelParts(look);
+  const flip = new THREE.Group();
+  flip.position.set(-r(0), REEL_UP, 0);
+  flip.rotation.y = Math.PI;
+  ride(flip, reel.slice(0, -2));
+  const crank = new THREE.Group();
+  crank.name = ROD_CRANK;
+  ride(crank, reel.slice(-2));
+  const grip = new THREE.Object3D();
+  grip.name = ROD_CRANK_GRIP;
+  grip.position.set(look.reel.r * 1.2, -look.reel.r * 0.72, 0);
+  crank.add(grip);
+  flip.add(crank);
   let parent: THREE.Object3D = g;
   for (let i = 0; i < ROD_SEGS; i++) {
     const j = new THREE.Group();
@@ -310,9 +329,10 @@ function rodModel(tier: RodTier): THREE.Group {
     const b = (i + 1) / ROD_SEGS;
     ride(j, [
       { geo: bar([[0, 0, r(a), r(a), 0.85 + a * 0.25], [0, seg * 1.02, r(b), r(b), 0.85 + b * 0.25]], ngon(6)), c: look.pole },
-      ...(i === 0 ? rodButt(tier) : []),
+      ...(i === 0 ? rodGripParts(look, poleW(tier, 0)) : []),
       ...ROD_RINGS.filter((s) => s >= a && s < b).flatMap((s) => eyeParts(look, r(s)).map((q) => ({ ...q, geo: q.geo.rotateY(-Math.PI / 2), p: [0, s * ROD_LEN - i * seg, 0] as const }))),
     ]);
+    if (i === 0) j.add(flip);
     parent.add(j);
     parent = j;
   }

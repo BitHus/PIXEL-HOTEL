@@ -22,13 +22,13 @@ export interface FishShot {
   settle?: boolean;
 }
 
-export const SHOT_MAX_ZOOM = 2.1;
+export const SHOT_MAX_ZOOM = 2.6;
 /** The catch: close on the angler, but the pond still shows round them. */
-export const CATCH_MAX_ZOOM = 2;
+export const CATCH_MAX_ZOOM = 2.4;
 /** The top bar (player chip, gems, Menu) stays. */
 export const SHOT_TOP = 68;
-/** The slim fishing bar at the bottom edge (fishCalm3d.css), with its gap. */
-export const STRIP_H = 132;
+/** The fishing button and its line at the bottom edge (fishTouch3d.css), with their gap. */
+export const STRIP_H = 152;
 /** The catch card at the bottom edge, with its gap. */
 export const CARD_H = 262;
 const SIDE = 14;
@@ -41,14 +41,15 @@ export function shotFree(w: number, h: number, bottom: number): FishShot['free']
 /** The angler from feet to hat, and the bobber with the water the fish drags it over. */
 export function linePoints(angler: V3, bobber: V3): V3[] {
   const s = REEL_SIDE * 0.8;
-  const body = [0, 2.1].flatMap((y) => [-0.35, 0.35].map((d) => ({ x: angler.x + d, y: angler.y + y, z: angler.z - d })));
+  // Round the doll on every side: the view may stand anywhere, and the wind-up swings the rod out behind it.
+  const body = [0, 2.1].flatMap((y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => ({ x: angler.x + dx! * 0.6, y: angler.y + y, z: angler.z + dz! * 0.6 })));
   const water = [[s, 0], [-s, 0], [0, s], [0, -s]].map(([dx, dz]) => ({ x: bobber.x + dx!, y: bobber.y, z: bobber.z + dz! }));
   return [...body, ...water, { x: bobber.x, y: bobber.y + 0.6, z: bobber.z }];
 }
 
-/** The angler with the fish held over the head. */
-export function catchPoints(angler: V3): V3[] {
-  return [0, 3.4].flatMap((y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => ({ x: angler.x + dx! * 1.3, y: angler.y + y, z: angler.z + dz! * 1.3 })));
+/** The angler with the fish held over the head, or (`over` false) beside it in one hand. */
+export function catchPoints(angler: V3, over = true): V3[] {
+  return [0, over ? 3.4 : 1.9].flatMap((y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => ({ x: angler.x + dx! * 1.3, y: angler.y + y, z: angler.z + dz! * 1.3 })));
 }
 
 /** Does a round tree crown at `crown` (radius r) stand between the camera and `p`? `yaw` = the camera's side on the ground (sin, cos),
