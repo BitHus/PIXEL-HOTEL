@@ -3,8 +3,10 @@
 // 57 dishes were five shapes in another colour. The vessel stays when the dish is eaten; everything marked `contents` goes with the food.
 // A new dish needs a line here (carryModels3d.test.ts fails otherwise).
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { itemColor } from '../core/itemColor.ts';
 import { C as CHARM, taper, withCharmDetail } from '../fx/charmGeo.ts';
+import { cutBread, cutLoaf, doughHeap, kroketRoll, TONE } from './bakedFood3d.ts';
 import { cy, glassShell, put, skin, solid, sp, type C } from './carryKit.ts';
 import {
   blob, board, BOARD_Y, boneIn, bowl, chunk, crust, CRUST_Y, curl, dome, fish, fishPicture, flecks, herb, hoop, leaf, lying, openCrust, PIE_Y, pieDish, plate, PLATE_Y, pot, set, SOUP_Y, sunk, veg, type Veg,
@@ -36,43 +38,37 @@ const DISHES: Readonly<Record<string, Dish>> = {
   },
   // ---- the kitchen chain (dough and raw krokets lie on the prep table until you collect them) ----
   dough: (g) => {
-    board(g);
-    dome(g, 0.125, 'cream', 0, BOARD_Y, 0, [1.05, 0.95, 1], 12, 4);
-    dome(g, 0.05, 'sand', 0.09, BOARD_Y, 0.09, [1, 0.6, 1], 8, 2);
+    // a sagged heap, folded over once, two finger dents, on a floured board
+    board(g, TONE.wood, TONE.woodDark);
+    put(g, new THREE.CircleGeometry(0.176, 9), TONE.flour, 0.004, BOARD_Y + 0.003, 0.004, true).rotation.x = -FLAT;
+    set(doughHeap(g), 0, BOARD_Y + 0.002, -0.004, 0.2);
   },
   raw_kroket: (g) => {
-    board(g);
-    for (const [x, y] of [[-0.055, 0.04], [0.055, 0.04], [0, 0.112]] as const) put(g, new THREE.CapsuleGeometry(0.042, 0.13, 3, 8), 'tan', x, BOARD_Y + y, 0, true).rotation.x = FLAT;
+    // breaded, not fried yet: two rolls and one across them
+    board(g, TONE.wood, TONE.woodDark);
+    for (const [z, y, turn, seed] of [[-0.066, 0.048, 0.06, 1], [0.066, 0.048, -0.05, 2], [0, 0.126, 0.5, 3]] as const)
+      set(kroketRoll(g, 0.215, 0.051, TONE.raw, TONE.rawLit, seed, 7), 0, BOARD_Y + y, z, turn);
   },
   bread: (g) => {
-    // a long loaf on a board, three pale cuts, one slice before it
-    board(g);
-    const loaf = dome(g, 0.115, 'clay', -0.02, BOARD_Y, -0.035, [1.45, 0.95, 0.85], 12, 4);
-    loaf.rotation.y = 0.12;
-    for (const x of [-0.09, -0.02, 0.05]) blob(g, 0.036, 'cream', x, BOARD_Y + 0.093 - Math.abs(x + 0.02) * 0.2, -0.035, [0.42, 0.62, 1.15], 6, 3).rotation.y = 0.4;
-    put(g, new THREE.CylinderGeometry(0.062, 0.062, 0.022, 10), 'clay', 0.08, BOARD_Y + 0.011, 0.105, true);
-    put(g, new THREE.CylinderGeometry(0.052, 0.052, 0.006, 10), 'cream', 0.08, BOARD_Y + 0.025, 0.105, true);
+    // a rustic loaf on a board: three deep cuts, pale inside
+    board(g, TONE.wood, TONE.woodDark);
+    set(cutLoaf(g, 0.34, 0.2, 0.135), 0, BOARD_Y, 0, 0.12);
   },
   sukerbole: (g) => {
-    // a square loaf cut open: the sugar swirl on the cut side, lumps on the crust, one slice lying
-    plate(g, 'sky');
-    put(g, new THREE.BoxGeometry(0.17, 0.105, 0.13), 'clay', -0.045, Y + 0.0525, -0.03, true);
-    dome(g, 0.075, 'clay', -0.045, Y + 0.09, -0.03, [1.13, 0.55, 0.87], 8, 3);
-    put(g, new THREE.BoxGeometry(0.006, 0.09, 0.108), 'cream', 0.043, Y + 0.054, -0.03, true);
-    for (const [r, c] of [[0.036, 'rust'], [0.025, 'cream'], [0.013, 'rust']] as const) put(g, new THREE.CylinderGeometry(r, r, 0.004 + (0.04 - r) * 0.15, 8), c, 0.047, Y + 0.056, -0.03, true).rotation.z = FLAT;
-    for (const [x, z, t] of [[-0.09, -0.05, 0.4], [-0.045, 0.0, 1], [-0.01, -0.055, 0.2], [-0.06, -0.03, 0.8]] as const) cube(g, 0.02, 'white', x, Y + 0.13, z, t);
-    put(g, new THREE.CylinderGeometry(0.062, 0.062, 0.024, 8), 'clay', 0.045, Y + 0.012, 0.1, true);
-    for (const [i, [r, c]] of ([[0.052, 'cream'], [0.036, 'rust'], [0.024, 'cream'], [0.012, 'rust']] as const).entries()) put(g, new THREE.CylinderGeometry(r, r, 0.004, 8), c, 0.045, Y + 0.026 + i * 0.002, 0.1, true);
+    // the round-topped sugar loaf cut open, its swirl to the front, lumps of sugar on the crust; one slice lies before it
+    plate(g);
+    const loaf = set(new THREE.Group(), 0.035, Y + 0.066, -0.14, 0.3);
+    g.add(loaf);
+    cutBread(loaf, 0.2, 0.155, 0.17, { foot: [[0, 0.72], [0.025, 0.96]], swirl: true }).rotation.x = FLAT;
+    put(loaf, mergeGeometries(([[-0.05, 0.079, 0.14, 1], [0.012, 0.09, 0.125, 1.15], [0.062, 0.073, 0.145, 0.9], [-0.022, 0.09, 0.075, 1.1], [0.044, 0.083, 0.07, 1], [-0.066, 0.07, 0.06, 0.95], [0.01, 0.082, 0.03, 0.9]] as const).map(([x, y, z, s]) => new THREE.SphereGeometry(0.021 * s, 5, 2, 0, Math.PI * 2, 0, FLAT).scale(1.15, 0.85, 1).rotateY(x * 40).translate(x, y - 0.005, z))), TONE.sugar, 0, 0, 0, true);
+    set(cutBread(g, 0.175, 0.128, 0.032, { swirl: true, n: 12 }), -0.04, Y, 0.1, 0.3);
   },
   kroket: (g) => {
-    // a crisp kroket on a slice of bread, mustard beside it
-    plate(g, 'sky');
-    put(g, new THREE.BoxGeometry(0.24, 0.03, 0.15), 'clay', 0, Y + 0.015, 0.015, true).rotation.y = 0.15;
-    put(g, new THREE.BoxGeometry(0.22, 0.006, 0.13), 'cream', 0, Y + 0.032, 0.015, true).rotation.y = 0.15;
-    const k = put(g, new THREE.CapsuleGeometry(0.044, 0.15, 3, 9), 'rust', 0, Y + 0.075, 0, true);
-    k.rotation.set(0, 0.15, FLAT);
-    for (const [x, y, z] of [[-0.07, 0.112, 0.012], [-0.02, 0.116, -0.014], [0.03, 0.115, 0.014], [0.075, 0.108, -0.004]] as const) blob(g, 0.012, 'orange', x, Y + y, z, [1.6, 0.5, 1], 5, 2);
-    dome(g, 0.034, 'butter', 0.1, Y + 0.0, 0.115, [1.2, 0.7, 1], 8, 2);
+    // a fat crisp kroket on a thick slice of bread, a dollop of mustard before it
+    plate(g);
+    set(cutBread(g, 0.31, 0.235, 0.043), 0, Y, 0.01, 0.15);
+    set(kroketRoll(g, 0.27, 0.0605, TONE.fried, TONE.friedLit), -0.008, Y + 0.043 + 0.056, -0.035, 0.22, 0.02);
+    skin(g, [[0.041, 0], [0.036, 0.016], [0.018, 0.026], [0.014, 0.036], [0, 0.048]], 8, () => TONE.mustard, true, 0.05).position.set(0.075, Y + 0.042, 0.066);
   },
   potato_stew: (g) => {
     bowl(g, 'oak');

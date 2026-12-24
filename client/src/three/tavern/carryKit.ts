@@ -74,7 +74,7 @@ export function skin(p: THREE.Object3D, st: readonly Station[], sides: number, c
         pos.push(r * w * Math.cos(a), y, -rz * w * Math.sin(a));
       }
   }
-  const faces: { c: C; i: number[] }[] = [];
+  const faces: Face[] = [];
   for (let b = 0; b + 1 < st.length; b++)
     for (let k = 0; k < sides; k++) {
       const n = (k + 1) % sides;
@@ -82,6 +82,12 @@ export function skin(p: THREE.Object3D, st: readonly Station[], sides: number, c
       const i = st[b]![0] === 0 ? [lo, hi + n, hi + k] : st[b + 1]![0] === 0 ? [lo + k, lo + n, hi] : [lo + k, lo + n, hi + n, lo + k, hi + n, hi + k];
       faces.push({ c: typeof colour === 'function' ? colour(b, k) : colour, i });
     }
+  return painted(p, pos, faces, contents);
+}
+/** Triangles of one tone: corner numbers into the points. */
+export interface Face { c: C; i: number[] }
+/** One skin of `pos` whose faces each have their own tone: one mesh per tone. Smooth over the tone edges, or `flat`: every triangle its own facet. */
+export function painted(p: THREE.Object3D, pos: readonly number[], faces: readonly Face[], contents = false, flat = false): THREE.Group {
   const whole = new THREE.BufferGeometry();
   whole.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   whole.setIndex(faces.flatMap((f) => f.i));
@@ -92,7 +98,8 @@ export function skin(p: THREE.Object3D, st: readonly Station[], sides: number, c
     const idx = faces.filter((f) => f.c === c).flatMap((f) => f.i);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(idx.flatMap((v) => [pos[v * 3]!, pos[v * 3 + 1]!, pos[v * 3 + 2]!]), 3));
-    geo.setAttribute('normal', new THREE.Float32BufferAttribute(idx.flatMap((v) => [nor.getX(v), nor.getY(v), nor.getZ(v)]), 3));
+    if (flat) geo.computeVertexNormals();
+    else geo.setAttribute('normal', new THREE.Float32BufferAttribute(idx.flatMap((v) => [nor.getX(v), nor.getY(v), nor.getZ(v)]), 3));
     put(g, geo, c, 0, 0, 0, contents);
   }
   whole.dispose();
