@@ -12,10 +12,9 @@ import { C as CHARM, type Part, type Ramp, withCharmDetail } from '../fx/charmGe
 import { DRINK_HANDLE_ANGLE, drinkCharmLayers, type DrinkTier } from '../fx/drinkCharms3d.ts';
 import { DRINK_CHARMS } from '../fx/iconBakeList.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mat } from '../kit.ts';
 import { fitsHouse, houseMaterial, houseVertices } from '../room/houseMaterial.ts';
 import { clusterShape, paletteFinish, SHADOW_ONLY_LAYER } from '../room/mergeStatic.ts';
-import { cy, glassShell, put, ring, solid } from './carryKit.ts';
+import { glassShell, put, solid, type C } from './carryKit.ts';
 import { buildDish } from './dishModels3d.ts';
 
 export type DrinkVessel = 'glass' | 'pint' | 'goblet' | 'flask' | 'horn';
