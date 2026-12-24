@@ -417,7 +417,7 @@ export function createWayDownSlot(h: WayDownHooks): WayDownSlot {
 
   /** The crypt steps: the key (free under its cost) and the lunch box, as crypt3d askEnter; a yes leaves the realm and starts the run. */
   async function goCrypt(): Promise<void> {
-    const asked = await askCryptRun(h.api, h.ui, h.leaveRealm);
+    const asked = await askCryptRun(h.api, h.ui, h.toast, h.leaveRealm);
     if (!asked) return;
     if (!asked.run) return h.toast('The crypt cannot be entered now.');
     await h.crypt.enter(asked.run, false);

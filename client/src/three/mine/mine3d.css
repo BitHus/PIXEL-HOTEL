@@ -221,16 +221,6 @@ body.in-mine3d #ui .run-bar .run-drawer {
 
 /* RT3 TODAY'S SEAM: the day's seam as a small card (the same card as today's crypt, dailyCrypt3d.css), with the ore's colour as a gem
    mark, and the same mark on the lift button of that depth. */
-.mine-lift-today {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border: 2px solid #5a6988;
-  border-radius: 8px;
-  background: rgba(67, 42, 40, 0.55);
-  font-weight: 700;
-}
 
 .seam-iron {
   --seam: #e8b796;
@@ -288,38 +278,11 @@ body.in-mine3d #ui .run-bar .run-drawer {
   background: radial-gradient(circle, rgba(254, 174, 52, 0.5) 0, rgba(254, 174, 52, 0) 70%);
 }
 
-.mine-lift-locked {
-  display: flex;
-  align-items: center;
-  min-height: 32px;
-  padding: 0 10px;
-  border: 2px dashed #5a6988;
-  border-radius: 8px;
-  color: var(--ui-muted);
-  font-size: var(--fs-xs);
-}
 
 /* What waits at the picked stop, in words (one line; with one stop only its sign sits before it). */
-.mine-lift-foot {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 28px;
-}
 
-.mine-lift-foot[hidden] {
-  display: none;
-}
 
-.mine-lift-waits {
-  color: var(--ui-soft);
-  font-size: var(--fs-xs);
-  line-height: 1.35;
-}
 
-.mine-lift-btn.on {
-  outline: 2px solid #feae34;
-}
 
 .mine-lift-btn.seam {
   position: relative;
@@ -496,48 +459,9 @@ body.in-mine3d #ui .run-bar .run-drawer {
 #ui .mine3d-route-mark.entry:not(.target) { background: #a7f070; }
 #ui .mine3d-route-mark.entry.target { box-shadow: 0 0 0 3px #a7f070, 0 0 0 5px #181425; }
 
-/* M2 22 DEC: the entry card: three lines with a picture each, then the lift. The question's own text box stays out. */
+/* The depth choice (mineLift3d.ts): only the buttons. The question's own text box stays out. */
 .confirm-panel.mine-entry .confirm-what {
   display: none;
-}
-
-.mine-entry-lines {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.mine-entry-line {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 40px;
-  color: var(--ui-text, #fff);
-  font: 16px / 1.25 var(--font), sans-serif;
-}
-
-.mine-entry-icon {
-  flex: none;
-  width: 36px;
-  height: 36px;
-  background: center / contain no-repeat;
-}
-
-.mine-entry-dig {
-  background-image: url('../../assets/ui/icons/pickaxe.png');
-}
-
-.mine-entry-down {
-  background-image: url('../../assets/ui/icons/act_down.png');
-}
-
-.mine-entry-out {
-  background-image: url('../../assets/ui/icons/run_leave.png');
-}
-
-.mine-lift-deepest {
-  color: var(--ui-soft);
-  font-size: var(--fs-xs);
 }
 
 @media (prefers-reduced-motion: reduce) {

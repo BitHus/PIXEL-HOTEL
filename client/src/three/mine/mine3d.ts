@@ -152,7 +152,7 @@ export function setupMine3d(h: Mine3dHooks) {
   const fx = new MineFx3d(scene);
   // M5 ORE CART (art): the walnut cart beside the ladder on a cart depth; it rolls off and rides up when the bag is banked.
   const cart = new OreCart3d(scene);
-  // D4 M2 + L1: the find markers and gas clouds, and each depth's own colours and name sign.
+  // D4 M2 + L1: the find markers and gas clouds, and each depth's own colours.
   const finds = new MineFinds3d(scene);
   const depthLook = createMineDepth3d(scene, hemi);
   // SURPRISE LADDER V3: the closed pouches lying on the floor.
@@ -355,10 +355,10 @@ export function setupMine3d(h: Mine3dHooks) {
     finds.clear();
     pouches.clear();
     lantern.color.set(hex(mineBandAt(r.floor).lantern));
-    // TWO SHAFTS: the shaft colours your light, the sky and the sign.
+    // TWO SHAFTS: the shaft colours your light and the sky.
     const shaft = r.dig?.shaft;
     if (shaft) lantern.color.lerp(new THREE.Color(hex(shaftLook(shaft).lamp)), shaftLook(shaft).pull);
-    depthLook.set(r.floor, { x: r.map.spawn.x / U, z: r.map.spawn.y / U }, shaft);
+    depthLook.set(r.floor, shaft);
     hazardSeen.clear();
     announced.clear();
     // MINE 10 Dec: going down the ladder: the screen comes up out of black with the new depth's name.
@@ -935,7 +935,8 @@ export function setupMine3d(h: Mine3dHooks) {
       fx.twinkle((cell % cols) + 0.5 + Math.sin(a) * rr, map.nodeTop(cell) * (0.55 + Math.random() * 0.45), Math.floor(cell / cols) + 0.5 + Math.cos(a) * rr, sp.color, sp.size);
     }
     // M3: the first ore that shows in a wall says what it is, once per visit (near enough to walk to).
-    if (!wallSaid && performance.now() - sightingToastAt > SIGHTING_TOAST_MS && wallNodes(r, fog.lit).some((n) => Math.hypot((n.cell % cols) + 0.5 - ax, Math.floor(n.cell / cols) + 0.5 - az) < 6)) {
+    // Not on arrival (owner 24 Dec): only once you have dug here.
+    if (!wallSaid && d.rev > 0 && performance.now() - sightingToastAt > SIGHTING_TOAST_MS && wallNodes(r, fog.lit).some((n) => Math.hypot((n.cell % cols) + 0.5 - ax, Math.floor(n.cell / cols) + 0.5 - az) < 6)) {
       wallSaid = true;
       sightingToastAt = performance.now();
       toast('A vein runs into the wall. Dig in and follow it!');
@@ -1092,6 +1093,7 @@ export function setupMine3d(h: Mine3dHooks) {
     input({ t: 'click_point', x: p.x, y: p.y });
   }
 
+  let asking = false;
   return {
     get active(): boolean {
       return active;
@@ -1102,16 +1104,21 @@ export function setupMine3d(h: Mine3dHooks) {
     e2eInput: (i: DungeonInput): void => input(i),
     /** The Worlds card: the level gate, a question, then in. */
     askEnter: async function askEnter(): Promise<void> {
-      if (active) return;
+      if (active || asking) return;
       const p = await api.getPlayer();
       const shut = mineLockText(p.level);
       if (shut) return toast(`The mine: ${shut}`);
       if (await needsTool({ api, toast, afterTake: () => void askEnter() }, 'pickaxe')) return; // TOOLS 21 DEC: the free pickaxe first ('Take it'), then this question
-      const depth = await askMineEntry(h.ui, p);
-      if (depth === null) return;
-      const r = await api.mineStart(depth);
-      if (!r) return toast('The mine cannot be entered now.');
-      await enter(r, false);
+      asking = true; // no card to take a second tap: one start at a time
+      try {
+        const depth = await askMineEntry(h.ui, p);
+        if (depth === null) return;
+        const r = await api.mineStart(depth);
+        if (!r) return toast('The mine cannot be entered now.');
+        await enter(r, false);
+      } finally {
+        asking = false;
+      }
     },
     enter,
     press(at: Screen): boolean {
@@ -1305,7 +1312,6 @@ export function setupMine3d(h: Mine3dHooks) {
       finds.refresh(r, fog.seen, (cell) => map.nodeTop(cell));
       finds.update(dt, t, reduced);
       pouches.update(r, t, shown, reduced);
-      depthLook.face(rig.camera);
       fx.setView(rig.camera.quaternion);
       fx.update(dt, t, { x: ax, z: az });
       // A tight follow (the cave is dark: the avatar stays near the middle; on a narrow phone the slack shrinks with the width).

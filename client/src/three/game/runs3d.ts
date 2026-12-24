@@ -103,8 +103,7 @@ export function setupRuns3d(h: Runs3dHooks) {
     ping,
     surprise: h.surprise,
     entered: () => {
-      audio3d.setPlace('mine');
-      places.beat.arrive(placeTitle('mine'));
+      audio3d.setPlace('mine'); // no arrival ribbon in the mine or crypt (owner 24 Dec)
     },
   });
   places.registerRun('mine', { status: 'Mine ore for the forge', locked: () => mineLockText(h.level()), go: () => void mine.askEnter() });
@@ -120,7 +119,6 @@ export function setupRuns3d(h: Runs3dHooks) {
     surprise: h.surprise,
     entered: () => {
       audio3d.setPlace('crypt');
-      places.beat.arrive(placeTitle('crypt'));
     },
   });
   places.registerRun('dungeon', { status: 'Fight, open chests, bring loot home', locked: () => null, go: () => void crypt.askEnter() });

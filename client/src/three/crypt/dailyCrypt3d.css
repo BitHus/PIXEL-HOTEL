@@ -1,4 +1,4 @@
-/* THE CRYPT DOOR CARD (crypt/dailyCryptCard.ts), Lantern Dark. The question's own text box stays out, like the mine's card. */
+/* THE CRYPT DOOR CHOICE (crypt/dailyCryptCard.ts), Lantern Dark. The question's own text box stays out, like the mine's card. */
 .confirm-panel.crypt-entry {
   gap: 10px;
   max-height: calc(100dvh - 48px);
@@ -23,40 +23,6 @@
   flex: none;
 }
 
-.crypt-entry-lines {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.crypt-entry-line {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 36px;
-  color: var(--ui-text);
-  font: 15px / 1.25 var(--font), sans-serif;
-}
-
-.crypt-entry-icon {
-  flex: none;
-  width: 32px;
-  height: 32px;
-  background: center / contain no-repeat;
-}
-
-.crypt-entry-down {
-  background-image: url('../../assets/ui/icons/act_down.png');
-}
-
-.crypt-entry-win {
-  background-image: url('../../assets/ui/icons/surprise_chest_gold.png');
-}
-
-.crypt-entry-fall {
-  background-image: url('../../assets/ui/icons/heart.png');
-}
-
 .crypt-runs {
   display: flex;
   flex-direction: column;
@@ -66,7 +32,6 @@
 .crypt-runs .crypt-run {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   min-height: 52px;
   padding: 6px 12px;
@@ -91,8 +56,12 @@
   line-height: 1.25;
 }
 
-.crypt-run.on .crypt-run-line {
-  color: var(--ui-text);
+.crypt-run-price {
+  flex: none;
+  margin-left: auto;
+  color: var(--ui-accent);
+  font-size: var(--fs-sm, 13px);
+  white-space: nowrap;
 }
 
 .crypt-run-prize {
@@ -100,11 +69,6 @@
   width: 32px;
   height: 32px;
   object-fit: contain;
-}
-
-.crypt-more-bar {
-  display: flex;
-  gap: 6px;
 }
 
 /* Quiet: words only, no frame, still 44 px to touch. */
@@ -139,18 +103,8 @@
   display: none;
 }
 
-.crypt-details {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  color: var(--ui-text);
-}
-
 /* The Abandon disc in a crypt run is the one button you should not hit by accident: it stays dim until it is pointed at. */
 #ui .run3d-crypt .run-abandon:not(:hover, :focus-visible, :active) .pixel-icon {
   filter: saturate(0.35);
   opacity: 0.7;
 }
-
-/* 24 Dec playtest: 'Enter for 10 gems' ran out of the button at 360 px wide: a long answer takes its own row. */
-#ui .confirm-panel.crypt-entry > .confirm-buttons:not(.exit-buttons) > .btn { flex: 1 1 auto; min-width: max-content; }

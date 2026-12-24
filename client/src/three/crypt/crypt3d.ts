@@ -395,8 +395,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     cam = { ...FIGHT_CAM_OFF };
     wing.clear();
     newFloor(r);
-    // RT4: the first floor's mood line (deeper floors say it with the stairs toast); BIG-CRYPT-1 adds the mood's rule.
-    if (!paused) say([floorCardText(r), elderFloorText(r.enemies)].filter((s) => s !== '').join(' ')); // C-C: a resumed elder floor says so
+    // No floor card on arrival (owner 24 Dec; the HUD names floor and mood). The elder warning stays.
+    if (!paused && elderFloorText(r.enemies) !== '') say(elderFloorText(r.enemies));
     if (!paused && elderFloorText(r.enemies) !== '') audio3d.day('elderRise'); // 19 DEC SOUND
     // C5 RUNE GATE: a floor with keys says once what the glowing stones are for (BIG-CRYPT-1: the one gate floor says so).
     const intro = runesIntro(r);
@@ -997,21 +997,26 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     }
   });
 
+  let asking = false;
   return {
     get active(): boolean {
       return active;
     },
     camera: rig.camera,
     scene,
-    /** The Dungeon button: asks first (the key costs 10 gems, free under 10), with the lunch box picker, then goes in. */
+    /** The crypt door: straight in, or only the choice of run and food (dailyCryptCard.ts); the key costs 10 gems, free under 10. */
     async askEnter(): Promise<void> {
-      if (active) return;
+      if (active || asking) return;
       if (h.busy?.()) return toast('Finish this run first.');
-      // RT2 TODAY'S CRYPT: the door question with the run choice (today's crypt / a random run) and the lunch box (dailyCryptCard.ts).
-      const asked = await askCryptRun(api, h.ui);
-      if (!asked) return;
-      if (!asked.run) return toast('The crypt cannot be entered now.');
-      await enter(asked.run, false);
+      asking = true; // no card may show: one start at a time
+      try {
+        const asked = await askCryptRun(api, h.ui, toast);
+        if (!asked) return;
+        if (!asked.run) return toast('The crypt cannot be entered now.');
+        await enter(asked.run, false);
+      } finally {
+        asking = false;
+      }
     },
     enter,
     press(at: Screen): boolean {

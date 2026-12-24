@@ -46,6 +46,8 @@ export interface BuyQuestion {
   facts?: BuyFacts;
   /** A price in something else than money ("20 Midwinter tickets"), shown in the price's place. */
   otherPrice?: string;
+  /** A choice instead of a yes / no (run doors, owner 24 Dec): no answer buttons; a button in `extra` calls `yes` and that tap is the answer. */
+  pick?: (yes: () => void) => void;
 }
 
 let open: ((ok: boolean | 'more') => void) | null = null;
@@ -141,7 +143,8 @@ export function confirmBuy(parent: HTMLElement, q: BuyQuestion): Promise<boolean
       buttons.append(more);
     }
 
-    box.append(close, el('h2', 'panel-title plate', q.title ?? `${q.yes ?? 'Buy'} this?`), what, ...(slip.childElementCount > 0 ? [slip] : []), ...(q.extra ? [q.extra] : []), buttons);
+    box.append(close, el('h2', 'panel-title plate', q.title ?? `${q.yes ?? 'Buy'} this?`), what, ...(slip.childElementCount > 0 ? [slip] : []), ...(q.extra ? [q.extra] : []), ...(q.pick ? [] : [buttons]));
+    q.pick?.(() => finish(true));
     shade.appendChild(box);
     // A tap on the dark area around the panel cancels.
     onShadeTap(shade, () => finish(false));

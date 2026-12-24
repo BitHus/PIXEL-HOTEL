@@ -16,7 +16,7 @@ export const TOOL_NEED_TEXT: Readonly<Record<NeededTool, string>> = {
 export const TOOL_TAKEN_TEXT: Readonly<Record<NeededTool, string>> = {
   rod: 'Fishing rod: yours to keep. Tap water to cast.',
   axe: 'Axe: yours to keep. Tap a tree to chop it.',
-  pickaxe: 'Pickaxe: yours to keep. Enter the mine to break rocks.',
+  pickaxe: 'Pickaxe: yours to keep.',
   weapon: 'Sword: yours to keep. Now you can enter the crypt.',
 };
 
