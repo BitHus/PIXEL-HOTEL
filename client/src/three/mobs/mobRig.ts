@@ -34,6 +34,14 @@ export function reach(l: Limb, y: number, z: number, pitch = 0): void {
   l.end.rotation.x = pitch - l.top.rotation.x - l.mid.rotation.x;
 }
 
+/** A leg of a crab or a beetle: it hangs in a frame that turns to where its claw stands, `x, y, z` in the space the frame hangs in. */
+export function stride(l: Limb, x: number, y: number, z: number): void {
+  const f = l.top.parent!;
+  const [dx, dz] = [x - f.position.x, z - f.position.z];
+  f.rotation.y = Math.atan2(dx, dz);
+  reach(l, y - f.position.y, Math.hypot(dx, dz));
+}
+
 /** How far the limb reaches below its top joint, as it is turned now. */
 export function lowest(l: Limb): number {
   const knee = l.a * Math.cos(l.top.rotation.x);

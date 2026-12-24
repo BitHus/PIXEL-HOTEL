@@ -9,7 +9,7 @@
 import { blow, clamp01, ease, HIT, lerp, span, tremble, type MobBuilder, type Tint } from './mobKit.ts';
 import { beat, level, paceOf, placeIn, stepAt, toFloor, turnTo, type Gait } from './mobRig.ts';
 import { WINE, WINE_LIT } from './rattlebones.ts';
-import { BONE, BONE_DEEP, BONE_LIT, bone, crumble, deadJoints, HOLLOW, iron, IRON, longBone, skull, stand, type Dead } from './undead.ts';
+import { BONE, BONE_DEEP, BONE_LIT, bone, crumble, deadJoints, HOLLOW, iron, IRON, longBone, SHAFT, SHAFT_LIT, skull, stand, type Dead } from './undead.ts';
 
 const HIP = 0.6;
 const DEATH = 1.8;
@@ -76,7 +76,7 @@ export const boneKing: MobBuilder = (k) => {
   k.loft(plate, [[-0.13, 0.2, 0.1, 0, 0.0], [-0.02, 0.5, 0.17, 0, 0.02], [0.07, 0.56, 0.17, 0, 0.02]], IRON, { ...iron });
   k.loft(plate, [[0.05, 0.6, 0.2, 0, 0.02], [0.1, 0.6, 0.2, 0, 0.02]], CROWN, { mat: 'brass', to: CROWN_LIT });
   const belt = k.joint(j.chest, 'armor_belt', 0, -0.1, 0);
-  k.loft(belt, [[-0.06, 0.5, 0.42], [0.05, 0.5, 0.42]], 'walnut', { mat: 'wood', to: 'oak' });
+  k.loft(belt, [[-0.06, 0.5, 0.42], [0.05, 0.5, 0.42]], SHAFT, { mat: 'wood', to: SHAFT_LIT });
   k.loft(belt, [[-0.09, 0.14, 0.07], [0.01, 0.22, 0.08], [0.08, 0.14, 0.07]], CROWN, { mat: 'brass', to: CROWN_LIT, at: [0, 0, 0.22], sides: 6 });
   k.cloth(belt, { w: 0.3, foot: 0.36, h: 0.2, rags: [0.02, 0.09, 0.04, 0.12, 0.0], fold: 0.015 }, WINE, 0, -0.03, 0.22, { to: WINE_LIT });
 
@@ -89,7 +89,7 @@ export const boneKing: MobBuilder = (k) => {
 
   // ---- the hammer: +z out of the fist to a gravestone, cross and crack, chained on
   const mace = k.joint(j.arms[1]!.end, 'mace', 0, -0.1, 0.03);
-  k.loft(mace, [[-0.4, 0.09, 0.09], [0.52, 0.09, 0.09]], 'walnut', { mat: 'wood', sides: 6, rot: [Math.PI / 2, 0, 0], to: 'oak' });
+  k.loft(mace, [[-0.4, 0.09, 0.09], [0.52, 0.09, 0.09]], SHAFT, { mat: 'wood', sides: 6, rot: [Math.PI / 2, 0, 0], to: SHAFT_LIT });
   k.box(mace, 0.13, 0.13, 0.08, IRON, 0, 0, -0.4, { r: 0, ...iron });
   k.loft(mace, [[0.36, 0.52, 0.24], [0.8, 0.52, 0.24], [0.93, 0.38, 0.23], [0.98, 0.18, 0.2]], STONE, { ...stone, cut: 0.16, rot: [Math.PI / 2, 0, 0], outline: true });
   k.loft(mace, [[0.33, 0.6, 0.31], [0.42, 0.6, 0.31]], STONE, { ...stone, cut: 0.16, rot: [Math.PI / 2, 0, 0] });
@@ -202,6 +202,7 @@ export const boneKing: MobBuilder = (k) => {
         cape.rotation.x = lerp(cape.rotation.x, 0.9, drop);
         hem.rotation.x = lerp(hem.rotation.x, 0.5, drop);
         cape.position.y -= 0.3 * drop;
+        belt.scale.y = 1 - 0.7 * drop;
         mace.rotation.x = lerp(mace.rotation.x, 1.5, drop);
         // The crown jumps up and comes down askew.
         crown.position.y += Math.sin(Math.PI * clamp01(gone / 0.5)) * 0.22;

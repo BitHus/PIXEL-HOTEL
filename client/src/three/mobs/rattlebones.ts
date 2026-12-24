@@ -5,7 +5,7 @@
 // round on its neck. Death = the bones let go and the skull rolls out in front.
 import { blow, ease, lerp, tremble, type MobBuilder, type Tint } from './mobKit.ts';
 import { beat, level, paceOf, stepAt, turnTo, type Gait } from './mobRig.ts';
-import { BONE, BONE_DEEP, bone, crumble, deadJoints, fist, HOLLOW, iron, IRON, IRON_LIT, longBone, skull, stand, type Dead } from './undead.ts';
+import { BONE, BONE_DEEP, bone, crumble, deadJoints, fist, HOLLOW, iron, IRON, IRON_LIT, longBone, SHAFT, SHAFT_LIT, skull, stand, type Dead } from './undead.ts';
 
 const HIP = 0.43;
 export const WINE: Tint = [['crimson', 'night', 0.34], 'plum', 0.12];
@@ -51,7 +51,7 @@ export const rattlebones: MobBuilder = (k) => {
   }
   // The cleaver runs along +z out of the fist; its edge looks down.
   const blade = k.joint(j.arms[1]!.end, 'blade', 0, -0.05, 0.02);
-  k.box(blade, 0.055, 0.06, 0.36, 'walnut', 0, 0, 0.02, { r: 0, mat: 'wood' });
+  k.box(blade, 0.055, 0.06, 0.36, SHAFT, 0, 0, 0.02, { r: 0, mat: 'wood', to: SHAFT_LIT });
   k.box(blade, 0.08, 0.09, 0.07, IRON, 0, 0, -0.18, { r: 0, ...iron });
   k.box(blade, 0.1, 0.17, 0.06, IRON, 0, 0, 0.2, { r: 0, ...iron });
   k.loft(blade, [[0.22, 0.075, 0.2, 0, 0.0], [0.46, 0.08, 0.3, 0, -0.005], [0.78, 0.075, 0.34, 0, 0.0], [0.9, 0.06, 0.2, 0, 0.06]], IRON_LIT, { mat: 'iron', to: 'silver', sides: 4, rot: [Math.PI / 2, 0, 0], outline: true });

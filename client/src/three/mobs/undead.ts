@@ -10,6 +10,9 @@ export const BONE: Tint = [['cream', 'silver', 0.42], 'steel', 0.22];
 export const BONE_LIT: Tint = [['cream', 'silver', 0.35], 'white', 0.55];
 export const BONE_DEEP: Tint = [['cream', 'silver', 0.5], 'slate', 0.55];
 export const HOLLOW: Tint = ['ink', 'night', 0.35];
+/** Old grey-brown wood: a warm brown turns orange in the crypt's light. */
+export const SHAFT: Tint = ['walnut', 'slate', 0.5];
+export const SHAFT_LIT: Tint = ['oak', 'steel', 0.5];
 export const IRON: Tint = ['slate', 'dusk', 0.45];
 export const IRON_LIT: Tint = ['steel', 'slate', 0.25];
 /** No elite outline unless a part asks for it: the big shapes carry it, the small ones only cost. */

@@ -6,12 +6,12 @@
 import * as THREE from 'three';
 import { hex } from '../kit.ts';
 import { ashBowman } from './ashBowman.ts';
-import { bellKeeper, lidWarden } from './bones.ts';
+import { bellKeeper } from './bellKeeper.ts';
+import { lidWarden } from './lidWarden.ts';
 import { boneKing } from './boneKing.ts';
-import { caveBat } from './bats.ts';
 import { mimic } from './beasts.ts';
 import { lastPour } from './lastPour.ts';
-import { gloomBat } from './gloomBat.ts';
+import { caveBat, gloomBat } from './bats.ts';
 import { rattlebones } from './rattlebones.ts';
 import { tombRam } from './tombRam.ts';
 import { wickling } from './wickling.ts';
@@ -20,8 +20,7 @@ import { pebbleMite } from './pebbleMite.ts';
 import { GLOW_ASLEEP, GLOW_RIM, selfLight } from './mobGlow.ts';
 import { blow, clamp01, ease, HIT, MobKit, span, type MobBuilder } from './mobKit.ts';
 import { laserSentinel } from './sentinel.ts';
-import { bogSlime, twinOoze } from './oozes.ts';
-import { caveSlime } from './slimes.ts';
+import { bogSlime, caveSlime, twinOoze } from './oozes.ts';
 import { STRIKE_S } from './wire.ts';
 import type { Mob, MobKind, MobOpts, MobPose } from './mobTypes.ts';
 
@@ -35,7 +34,7 @@ const BUILDERS: Record<MobKind, MobBuilder> = {
 };
 
 /** These go through the shared finish (models/finish.ts), materials read off their tones. NOT the mimic: it must look like the plain chest. */
-const WORN: ReadonlySet<MobKind> = new Set<MobKind>(['bone_king', 'rattlebones', 'tomb_ram']);
+const WORN: ReadonlySet<MobKind> = new Set<MobKind>(['bone_king', 'rattlebones', 'tomb_ram', 'ash_bowman', 'lid_warden', 'bell_keeper', 'gloom_bat', 'cave_bat', 'bog_slime', 'twin_ooze', 'cave_slime', 'wickling', 'laser_sentinel', 'rock_worm', 'glint_beetle']);
 
 const EMBERS = 9;
 const STARS = 3;
