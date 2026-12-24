@@ -98,6 +98,7 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
   hpBar.append(hpLag, hpFill, hpText);
   hpRow.append(hpBar, heart, xpTick);
   let hpShare = -1;
+  let bossWidth = '';
   let lagTimer = 0;
   const bossBox = el('div', 'crypt3d-boss');
   const bossName = el('div', 'crypt3d-boss-name');
@@ -266,10 +267,13 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
       bossTimer = window.setTimeout(() => (bossLine.hidden = true), BOSS_HINT_MS);
     },
     boss(b) {
-      bossBox.hidden = !b;
+      if (bossBox.hidden !== !b) bossBox.hidden = !b;
       if (!b) return;
       if (bossName.textContent !== b.name) bossName.textContent = b.name;
-      bossFill.style.width = `${Math.max(0, Math.min(1, b.frac)) * 100}%`;
+      const width = `${Math.max(0, Math.min(1, b.frac)) * 100}%`;
+      if (width === bossWidth) return; // asked every frame, written only on a change
+      bossWidth = width;
+      bossFill.style.width = width;
     },
     veil(v) {
       if (v) {
