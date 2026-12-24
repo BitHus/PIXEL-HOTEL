@@ -50,7 +50,7 @@ function glassMug(k: Ramp): Vessel {
   return {
     parts: [
       { geo: cy(r + 0.04, r + 0.06, 0.16, 32), c: GLASS, p: [0, -0.62, 0] },
-      { geo: cy(r, r, 0.4, 32), c: k.d, p: [0, -0.34, 0] },
+      { geo: cy(r, r, 0.38, 32), c: k.d, p: [0, -0.35, 0] },
       { geo: cy(r, r, 0.7, 32), c: k.m, p: [0, 0.19, 0] },
       { geo: cy(r + 0.012, r + 0.012, 0.09, 32), c: k.l, p: [0, 0.36, 0] },
       { geo: ca(0.06, 0.5), c: C.white, p: at(LIT, r - 0.025, 0.02), s: [0.5, 1, 1], r: [0, LIT, 0] },
@@ -92,7 +92,7 @@ function goblet(k: Ramp): Vessel {
       { geo: cy(0.1, 0.14, 0.42, 16), c: C.tan, p: [0, -0.6, 0] },
       { geo: sp(0.16), c: C.butter, p: [0, -0.5, 0], s: [1, 0.7, 1] },
       { geo: sp(0.36), c: C.amber, p: [0, -0.16, 0], s: [1, 0.6, 1] },
-      { geo: cy(0.5, 0.36, 0.28, 32), c: C.amber, p: [0, -0.02, 0] },
+      { geo: cy(0.49, 0.36, 0.27, 32), c: C.amber, p: [0, -0.025, 0] },
       { geo: cy(0.68, 0.49, 0.38, 32), c: k.m, p: [0, 0.3, 0] },
       { geo: to(0.68, 0.065), c: C.butter, p: [0, 0.49, 0], r: [Math.PI / 2, 0, 0] },
       { geo: cy(0.64, 0.64, 0.03, 32), c: k.d, p: [0, 0.495, 0] },

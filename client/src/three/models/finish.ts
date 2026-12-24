@@ -6,6 +6,9 @@
 // 2. Anything else that is a group of plain or vertex-coloured meshes (furniture, a statue, a prop): build it, then
 //    `finishObject(group, { matOf: (mesh) => 'wood' })`. Merged boards are found again by themselves (loose shells), so one call is enough.
 // 3. Own pipeline: `finishParts(parts, opts)` writes the attributes, `finishMaterial()` draws them (or `finishHook(shader)` in your own material).
+// 4. A room full of things: `lean: true` with finishMaterialLean() (Craft does this for you): 16 bytes a corner, one draw call for many models.
+//    Copy such a material only with cloneFinished(); finishNeeds(material) names the attributes a merge must keep.
+// 5. A mob with a small budget: `kit.finish = { byTone: true, key }` reads the materials off the tones and cuts no triangles (createMob.ts WORN).
 //
 // WHAT YOU GET, and where it is made
 // - at build time, in the vertex colours: seam and crevice shadow (AO over a small voxel grid of the WHOLE model, floor included; the net is cut
