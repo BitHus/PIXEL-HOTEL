@@ -68,7 +68,8 @@ export const NATURE_KINDS: Readonly<Record<string, Kind>> = {
   apple: treeKind('apple', 0.95),
   pine: treeKind('pine', 1),
   bush: (p, x, z, _w, _d, seed, snow) => bush(p, x, z, 1, seed, natureLook(snow), seed % 2 === 0),
-  rock: (p, x, z, _w, _d, seed, snow) => rock(p, x, z, 0.85, seed, natureLook(snow)),
+  // Bare stone in winter too: snowed over it read as a stray snowball.
+  rock: (p, x, z, _w, _d, seed) => rock(p, x, z, 0.85, seed, natureLook(false)),
   stump: (p, x, z, _w, _d, seed, snow) => stump(p, x, z, 1 + (seed % 3) * 0.08, natureLook(snow)),
   log: (p, x, z, w, _d, _seed, snow) => log(p, x, z, w - 0.25, 0.16, natureLook(snow)),
   /** A flower planter on the plaza (24 Dec sheet): a splayed timber box with iron corners, full of leaves and blooms (1 or 2 cells long). */
@@ -185,10 +186,11 @@ export function townGreens(p: P, props: readonly TownProp[] = TOWN.props, snow =
       const k = townGround(c, r);
       if (k === 'street' || k === 'plaza' || k === 'bridge' || k === 'water' || taken.has(`${c},${r}`)) continue;
       const h = hash2(c, r, 77);
+      const strewn = snow ? 0 : 0.14; // 24 DEC: loose blades in the open snow read as splinters: in winter only the canal's bank has them
       const [x, z] = [c + 0.25 + hash2(r, c, 78) * 0.5, r + 0.25 + hash2(c + 3, r, 79) * 0.5];
       const bank = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dc, dr]) => isCanalWater(c + dc!, r + dr!));
-      if (h < (bank ? 0.45 : 0.17)) grass(p, x, z, bank ? 1.35 : 1.1, c * 31 + r, look, bank ? 7 : 5);
-      else if (h < (bank ? 0.6 : 0.3) && !snow) flowers(p, x, z, 0.42, c * 7 + r, look, 4);
+      if (h < (bank ? 0.45 : strewn)) grass(p, x, z, bank ? 1.35 : 1.1, c * 31 + r, look, bank ? 7 : 5);
+      else if (h < (bank ? 0.6 : 0.22) && !snow) flowers(p, x, z, 0.42, c * 7 + r, look, 4);
       else continue;
       n++;
     }

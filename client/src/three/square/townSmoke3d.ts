@@ -1,5 +1,5 @@
-// TM2 TOWN LOOK PASS: CHIMNEY SMOKE for the whole town as ONE InstancedMesh (1 draw call): SMOKE_PUFFS chunky puffs per chimney, 12
-// triangles each, opaque (no sorting, no overdraw cost), no shadows. A puff rises, drifts with a light wind, grows
+// TM2 TOWN LOOK PASS: CHIMNEY SMOKE for the whole town as ONE InstancedMesh (1 draw call): SMOKE_PUFFS soft puffs per chimney, 2
+// triangles each (24 DEC: round pictures that face the camera; the solid balls looked like snowballs hanging in the air), no shadows. A puff rises, drifts with a light wind, grows
 // and shrinks away at the top. Under REDUCED MOTION the puffs stand still (a frozen plume); on LOW quality the mesh is hidden and nothing
 // updates. smokePuff() is the pure step (tested). Looks only.
 import * as THREE from 'three';
@@ -43,7 +43,28 @@ export interface TownSmoke {
   update(t: number): void;
 }
 
-const smokeMat = new THREE.MeshLambertMaterial({ color: '#ddd8d2', emissive: '#ddd8d2', emissiveIntensity: 0.22 }); // pale and soft, also against a dark roof in the evening
+/** A round soft cloud: full in the middle, nothing at the rim. */
+function puffPicture(): THREE.DataTexture {
+  const n = 32;
+  const d = new Uint8Array(n * n * 4).fill(255);
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const r = Math.min(1, Math.hypot(x - 15.5, y - 15.5) / 15.5);
+      d[(y * n + x) * 4 + 3] = Math.round(255 * (1 - r * r) ** 2);
+    }
+  const t = new THREE.DataTexture(d, n, n);
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+const smokeMat = new THREE.MeshLambertMaterial({ color: '#d5d5d8', map: puffPicture(), transparent: true, opacity: 0.62, depthWrite: false });
+smokeMat.onBeforeCompile = (s) => {
+  // The puff keeps its place and size and turns its face to the camera.
+  s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+    mvPosition.xy += position.xy * length(instanceMatrix[0].xyz);
+    gl_Position = projectionMatrix * mvPosition;`);
+};
+smokeMat.customProgramCacheKey = () => 'townSmoke';
 
 /** A chimney the smoke rises from; s = how much bigger its puffs are (SQ5: the tavern's), the plume rising up to 1.4x higher with them. */
 export interface SmokeChimney {
@@ -58,8 +79,9 @@ export const plumeRise = (s = 1): number => Math.min(1.4, Math.max(1, 1 + (s - 1
 
 export function createTownSmoke(chimneys: readonly SmokeChimney[]): TownSmoke {
   const count = chimneys.length * SMOKE_PUFFS;
-  // A six-sided ball of 12 triangles with soft normals (24 Dec: the hard 8-sided ones looked like dice).
-  const puff = new THREE.SphereGeometry(1, 6, 2).toNonIndexed();
+  const puff = new THREE.PlaneGeometry(3, 3).toNonIndexed();
+  const nor = puff.getAttribute('normal'); // lit from above, whatever way the picture faces
+  for (let i = 0; i < nor.count; i++) nor.setXYZ(i, 0, 1, 0);
   const mesh = new THREE.InstancedMesh(puff, smokeMat, Math.max(1, count));
   mesh.count = count;
   mesh.name = 'town-smoke';

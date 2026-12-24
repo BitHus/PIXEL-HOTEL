@@ -585,6 +585,7 @@ export function setupSquare3d(h: Square3dHooks) {
     if (doorMats) parent.add(doorMats);
     if (v.festival?.snow) {
       snow = createSnowfall3d(parent as THREE.Scene);
+      Object.assign(snow.points.material, { size: 0.11, opacity: 0.8 }); // 24 DEC: the big square flakes read as specks on roofs and dolls
       snow.setOn(readEffects() === 'full' && !prefersReducedMotion());
     }
     // Once per device, and never beside the flag that says the same (core/seasonOnce.ts); the booth's left-over week is its own message.
