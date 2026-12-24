@@ -92,7 +92,7 @@ function build(kind: WoodKind, v: number): TriMesh {
       // Four scalloped tiers over a trunk you can see, a blunt tip.
       const s = 0.96 + 0.1 * h(1);
       trunk(m, 0, -0.05, 0, { line: [[0, 0, 0, 0.27], [0, 1.0, 0, 0.16]], n: 6, roots: 0.5 }, BARK.pine);
-      for (const [i, [y, r, t]] of ([[0.78, 1.0, 0.86], [1.28, 0.82, 0.78], [1.76, 0.62, 0.72], [2.2, 0.42, 0.86]] as const).entries()) pineSkirt(m, 0, y * s, 0, r, t * s, i < 2 ? 12 : 10, y * 2 + v, LEAF.pine, v + i, i > 0);
+      for (const [i, [y, r, t]] of ([[0.78, 1.0, 0.86], [1.28, 0.82, 0.78], [1.76, 0.62, 0.72], [2.2, 0.42, 0.86]] as const).entries()) pineSkirt(m, 0, y * s, 0, r, t * s, i ? 10 : 12, y * 2 + v, LEAF.pine, v + i, i > 0);
       break;
     }
     case 'birch': {
