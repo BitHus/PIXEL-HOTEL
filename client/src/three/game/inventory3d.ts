@@ -480,7 +480,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       if (material === e.id) putAway();
       if (selected === e.hotbar) select(null);
       void api.hotbarToBag(e.hotbar).then((l) => {
-        if (!l) toast('The bag is full.');
+        if (!l) toast('That slot is empty already.');
         return refresh();
       });
     },
@@ -559,7 +559,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     if (put.move) {
       if (put.evict !== null) {
         if (material === put.evict) putAway();
-        if (!(await api.hotbarToBag(put.slot))) return toast('The bag is full.');
+        if (!(await api.hotbarToBag(put.slot))) return toast('That slot is empty already.');
         inv = await api.getInventory();
       }
       const area = isMaterialId(e.id) ? 'materials' : 'furniture';

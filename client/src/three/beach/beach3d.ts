@@ -529,7 +529,7 @@ export function setupBeach3d(h: Beach3dHooks) {
           void api.craft(`beach:take:${wave0}:${f.slot}`).catch(() => null).then((gains) => {
             grabbing = null;
             if (!things) return;
-            if (!gains) return void (Date.now() < (tide?.nextAt ?? 0) && toast('Make room in your bag and try again.'));
+            if (!gains) return void (Date.now() < (tide?.nextAt ?? 0) && toast('That did not work. Walk over it again.'));
             things.dropFind(f.slot);
             audio3d.sfx('collect');
             h.popups?.show(gains);

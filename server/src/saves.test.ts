@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { SAVE_VERSION, createNewPlayer, deviceSecretFromBytes, toSaveText } from '@pixel-hotel/shared';
+import { FURNITURE_TYPES, MATERIAL_TYPES, SAVE_VERSION, applyChange, arrangeState, createNewPlayer, deviceSecretFromBytes, toSaveText } from '@pixel-hotel/shared';
 import { openDb, type Db } from './db.ts';
 import { createGuest } from './guests.ts';
 import { getSave, getSaveMeta, putSave } from './saves.ts';
@@ -30,6 +30,17 @@ describe('OLD CLIENT GUARD: a lower save version never replaces a newer one', ()
     expect(old).toMatchObject({ ok: false, error: 'newer_on_server', current: { version: SAVE_VERSION, savedAt: NOW - 5000 } });
     expect(getSaveMeta(db, id)).toEqual({ revision: 1, version: SAVE_VERSION, savedAt: NOW - 5000 });
     expect(JSON.parse(getSave(db, id)!.text).state.player.wallet.gold).toBe(300);
+  });
+
+  it('a bag with every kind in the game is stored and comes back whole (owner 24 Dec: the bag has no limit)', () => {
+    const full = arrangeState(applyChange(createNewPlayer(undefined, 0), { reason: 'debug', materials: Object.fromEntries(MATERIAL_TYPES.map((m) => [m.id, 3])), addFurniture: FURNITURE_TYPES.map((f) => f.id) }, 1)!);
+    const text = toSaveText(full, NOW - 1000);
+    expect(text.length).toBeLessThan(500_000); // half of PB_SAVE_MAX_BYTES
+    expect(putSave(db, id, text, NOW, 2).ok).toBe(true);
+    const back = JSON.parse(getSave(db, id)!.text).state;
+    expect(back.player.materials).toEqual(full.player.materials);
+    expect(back.items).toHaveLength(full.items.length);
+    expect(back.bag).toEqual(full.bag);
   });
 
   it('an older version is still taken when the stored one is not newer (first upload, same or lower version)', () => {

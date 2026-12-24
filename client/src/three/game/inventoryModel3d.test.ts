@@ -24,6 +24,15 @@ function inv(): Inventory {
 }
 
 describe('inventory drawer model', () => {
+  it('shows every kind there is, far past the first 36 slots (owner 24 Dec)', () => {
+    const all = MATERIAL_TYPES.map(m => m.id);
+    const i = { ...inv(), materials: Object.fromEntries(all.map(id => [id, 1])) as Inventory['materials'], hotbar: Array(6).fill(null) };
+    i.bag = { ...i.bag, materials: all };
+    const shown = bagGrid(inventoryEntries(i)).map(e => e.id);
+    expect(shown).toHaveLength(all.length + 1); // + the chair
+    expect(new Set(shown)).toEqual(new Set([...all, chair]));
+  });
+
   it('filters owned blocks for a bridge or cabin without changing stacks, slots, search or tab counts', () => {
     const i = inv();
     i.hotbar = ['dock_planks', 'rope_post', 'lantern_block', 'slate_roof', 'landing_stairs', 'dirt'];

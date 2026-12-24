@@ -230,18 +230,12 @@ describe('beach finds', () => {
     expect(beachAction(next, swap, 3)).toBeNull();
   });
 
-  it('rejects a kit that needs two new slots and allows it when both costs free a slot', () => {
+  it('hands over the kit whatever the bag holds (owner 24 Dec: the bag is never full)', () => {
     const state = start();
     for (const { id } of MATERIAL_TYPES) {
       if (id !== 'dock_planks' && id !== 'rope_post') state.player.materials[id] = 2;
     }
-    const swap = 'beach:swap:pier_kit';
-    expect(beachAction(state, swap, 0)).toBeNull();
-    expect(state.player.materials.driftwood).toBe(2);
-    state.player.materials.driftwood = 1;
-    expect(beachAction(state, swap, 0)).toBeNull();
-    state.player.materials.cork_float = 1;
-    expect(beachAction(state, swap, 0)?.player.materials).toMatchObject({ dock_planks: 3, rope_post: 2 });
+    expect(beachAction(state, 'beach:swap:pier_kit', 0)?.player.materials).toMatchObject({ dock_planks: 3, rope_post: 2, driftwood: 1, cork_float: 1 });
   });
 
   it('rejects invalid slots, invented offers and client-specified rewards', () => {

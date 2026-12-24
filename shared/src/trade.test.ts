@@ -6,7 +6,6 @@ import { createNewPlayer } from './newPlayer.ts';
 import { ledgerMaterials } from './testState.ts';
 import {
   applyTrade,
-  canReceive,
   lookalikeSwaps,
   normalizeOffer,
   offerDiff,
@@ -204,12 +203,6 @@ describe('trade validation', () => {
     expect(tradeGate(busy, 0, day + 1)).toBe('daily_cap');
   });
 
-  it('a full bag cannot take a new kind of material', () => {
-    const s = playerState(B);
-    const full = { ...s, player: { ...s.player, materials: Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`x${i}`, 1])) } };
-    expect(canReceive(full, [wood(1)])).toBe(false);
-    expect(canReceive(s, [wood(1)])).toBe(true);
-  });
 });
 
 describe('applyTrade', () => {

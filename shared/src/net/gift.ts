@@ -13,7 +13,6 @@ import { applyChange } from '../ledger.ts';
 import { getFurnitureType } from '../furniture.ts';
 import type { GameState } from '../gameState.ts';
 import { getMaterialType, isMaterialId } from '../materials.ts';
-import { bagSlotsOf, bonusesOf } from '../skillRules.ts';
 import type { GiftItem, GiftOut, PlayerGifts, Rank } from '../types.ts';
 
 /** Gifts a player may SEND per UTC day (the server counts; the client only shows it). */
@@ -135,23 +134,15 @@ export function refundGift(state: GameState, key: string, at: number): GameState
   return withGifts(back ?? state, { claimed: g.claimed, out: g.out.filter((o) => o.key !== key) });
 }
 
-/** May this bag take the item (a new material kind needs a free bag slot)? */
-export function canTakeGift(state: GameState, item: GiftItem): boolean {
-  if (item.kind === 'furniture') return true;
-  const m = state.player.materials;
-  if ((m[item.id] ?? 0) > 0) return true;
-  return Object.values(m).filter((n) => (n ?? 0) > 0).length < bagSlotsOf(bonusesOf(state.player));
-}
-
 /**
  * RECEIVE, the save side: the opened gift `id` goes into the bag (ledger 'gift', note 'gift_in') unless this save holds it already.
- * added false + the same state = already in (just acknowledge it). Null = the bag has no room (the gift stays opened on the server).
+ * added false + the same state = already in (just acknowledge it). The bag always takes it, a new kind too (owner 24 Dec).
+ * Null = the ledger refused (it never should; the gift stays opened on the server).
  */
 export function receiveGift(state: GameState, id: number, item: GiftItem, at: number): { state: GameState; added: boolean } | null {
   const g = giftsOf(state);
   if (g.claimed.includes(id)) return { state, added: false };
   if (!Number.isInteger(id) || id <= 0 || giftBlocked(item)) return { state, added: false };
-  if (!canTakeGift(state, item)) return null;
   const change = item.kind === 'material' ? { materials: { [item.id]: 1 } } : { addFurniture: [item.typeId] };
   const next = applyChange(state, { reason: 'gift', ...change, note: 'gift_in' }, at);
   if (!next) return null;

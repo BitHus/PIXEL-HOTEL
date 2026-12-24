@@ -363,7 +363,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async giftTake(item: GiftItem, to: string, key: string): Promise<boolean> { return giftsApi.giftTake(this, item, to, key); }
   async giftsOut(): Promise<GiftOut[]> { return giftsApi.giftsOut(this); }
   async giftSettle(key: string, delivered: boolean): Promise<void> { return giftsApi.giftSettle(this, key, delivered); }
-  async giftReceive(id: number, item: GiftItem): Promise<'added' | 'had' | 'no_room' | 'not_saved'> { return giftsApi.giftReceive(this, id, item); }
+  async giftReceive(id: number, item: GiftItem): Promise<'added' | 'had' | 'not_saved'> { return giftsApi.giftReceive(this, id, item); }
   async getShowcase(uid: number): Promise<ShowcaseView | null> { return roomsApi.getShowcase(this, uid); }
   async setShown(uid: number, slot: number, id: string | null): Promise<{ view: ShowcaseView; items: FurnitureItem[] } | null> { return roomsApi.setShown(this, uid, slot, id); }
   async paintFloor(roomId: number, from: { c: number; r: number }, to: { c: number; r: number }, id: string): Promise<Room | null> { return roomsApi.paintFloor(this, roomId, from, to, id); }

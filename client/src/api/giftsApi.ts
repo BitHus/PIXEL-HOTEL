@@ -26,9 +26,9 @@ export const giftsApi = {
     const next = delivered ? giftDelivered(h.state, key) : refundGift(h.state, key, h.now());
     if (next !== h.state) h.commit(next);
   },
-  async giftReceive(h: LocalGameAPI, id: number, item: GiftItem): Promise<'added' | 'had' | 'no_room' | 'not_saved'> {
+  async giftReceive(h: LocalGameAPI, id: number, item: GiftItem): Promise<'added' | 'had' | 'not_saved'> {
     const r = receiveGift(h.state, id, item, h.now());
-    if (!r) return 'no_room';
+    if (!r) return 'not_saved';
     if (!r.added) return 'had';
     h.commit(r.state);
     return h.save() ? 'added' : 'not_saved';

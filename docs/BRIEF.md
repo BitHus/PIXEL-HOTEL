@@ -161,8 +161,8 @@ Original names, art and assets only. Never copy Habbo, Travellers Rest or any ot
 - ROOM DROPS (owner 30 Nov, SAVE 46; shared/src/roomDrops.ts, docs/RESEARCH-DROPS-RARITY.md ideas 1, 6, 8, NOTES ROOM DROPS): in hotel,
   tavern and farm a broken block or a harvested plant POPS its items out as ground drops (Room.drops: the OB-8 drop of drops.ts plus
   by 'break' | 'player', from = the ledger reason, at, ownerPickupAt; ids from GameState.nextUid) at the cell's middle. They fly into
-  the bag when the avatar is within DROP_MAGNET_PX after DROP_PICKUP_DELAY_MS (GameAPI stepRoomDrops, about every SHOP_TICK_MS); a full
-  bag (no free materials slot for a new kind, bagSlotsOf) leaves them lying ("Bag full"). The player may DROP a bag material at the feet
+  the bag when the avatar is within DROP_MAGNET_PX after DROP_PICKUP_DELAY_MS (GameAPI stepRoomDrops, about every SHOP_TICK_MS); the
+  bag always takes them, new kinds too (owner 24 Dec: it grows past BAG_SLOTS). The player may DROP a bag material at the feet
   (GameAPI dropItem, bag Drop button with an amount stepper; a ranked item or more than DROP_CONFIRM_OVER asks again); the dropper cannot
   take it back before DROP_OWNER_DELAY_MS = 3 s; items with the data flag noDrop never drop (none yet). Every drop lives DROP_LIFE_MS =
   120 s, then goes back to the bag of its maker (any room, also offline: time passed in; never deleted). At most ROOM_DROP_CAP = 40 per

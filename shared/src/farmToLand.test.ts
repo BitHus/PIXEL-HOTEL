@@ -104,7 +104,6 @@ describe('FH-C2 moving crate: crateTake', () => {
     const crate = packFarm(s, farmOf(s).id, T0)!;
     const before = s.ledger.length;
     const r = crateTake(s, crate, T0)!;
-    expect(r.bagFull).toBe(false);
     expect(bagTotal(r.state, 'hearthstar')).toBe(bagTotal(s, 'hearthstar') + 1);
     expect(bagTotal(r.state, 'dirt')).toBe(bagTotal(s, 'dirt') + 3);
     expect(bagTotal(r.state, 'turnip')).toBe(bagTotal(s, 'turnip') + 3);
@@ -116,24 +115,18 @@ describe('FH-C2 moving crate: crateTake', () => {
     expect(crateTake(r.state, r.crate, T0)!.state.player.materials).toEqual(r.state.player.materials); // taking twice gives nothing more
   });
 
-  it('a full bag keeps new kinds in the crate (stacks it already holds still go in); nothing is lost', () => {
+  it('a bag with every slot taken still takes every new kind (owner 24 Dec): only plants stay', () => {
     let s = busy();
-    const fill: Partial<Record<MaterialId, number>> = {};
-    const free = BAG_SLOTS - Object.keys(s.player.materials).length;
     const skip = new Set(['hearthstar', 'stone', 'dirt', 'turnip']);
-    for (const m of MATERIAL_TYPES.filter((t) => !s.player.materials[t.id] && !skip.has(t.id)).slice(0, free)) fill[m.id] = 1;
+    const fill = Object.fromEntries(MATERIAL_TYPES.filter((t) => !s.player.materials[t.id] && !skip.has(t.id)).slice(0, BAG_SLOTS).map((m) => [m.id, 1]));
     s = applyChange(s, { reason: 'debug', materials: fill }, T0)!;
     const crate = packFarm(s, farmOf(s).id, T0)!;
     const r = crateTake(s, crate, T0)!;
-    const kept = crateCounts(r.crate);
-    for (const id of ['hearthstar', 'stone', 'dirt', 'turnip']) {
-      const got = bagTotal(r.state, id) - bagTotal(s, id);
-      expect(got + (kept[id] ?? 0)).toBe(crateCounts(crate)[id] ?? 0);
+    for (const id of ['hearthstar', 'stone', 'dirt', 'turnip'] as const) {
+      expect(bagTotal(r.state, id) - bagTotal(s, id)).toBe([crate.blocks, crate.drops, crate.ownDrops].reduce((n, c) => n + (c[id] ?? 0), 0));
     }
-    expect(Object.keys(s.player.materials).length).toBe(BAG_SLOTS);
-    expect(r.bagFull).toBe(true);
-    expect(kept.hearthstar).toBe(1);
-    expect(kept.stone).toBeUndefined(); // stone was already a stack in the bag: it still goes in
+    expect(crateEmpty({ ...r.crate, plants: [] })).toBe(true);
+    expect(r.crate.plants).toEqual(crate.plants);
   });
 
   it('crateEmpty only after plants, goods and furniture are all out', () => {
