@@ -228,8 +228,14 @@ async function start(): Promise<void> {
     // MED-1: a build pan (Pieces list, a new ghost easing into view) takes the view like a player pan: the first-view framing stops.
     pan: (dx, dy) => {
       first.walked = true;
+      rig.slide(dx, dy);
+    },
+    look: (dx, dy) => {
+      first.walked = true;
       rig.pan(dx, dy);
     },
+    lookEnd: () => rig.panEnd(),
+    mouse: () => !modes.touch(),
     freeRect: () => freeArea(innerWidth, innerHeight),
     // AF5: a dust puff at the foot of a piece just placed (no camera move: never shake in the tavern).
     placed: (f) => particles.burst('dust', f.x, 0.05, f.z),
@@ -637,6 +643,7 @@ async function start(): Promise<void> {
   startFrameLoop3d({
     api, stage, rig, view, me, panels, first, input, stats, mine, crypt, realm, places, build, blocks, particles, roomDrops, usables, cat, popups, emotes,
     controls: modes.controls,
+    painting: () => paint.active,
     viewFocus: () => lake.focus(),
     fishShot: () => lake.shot() ?? tavern.closeShot(),
     ticks: [bagLift, recipes.tick, (now) => first.serving(now, mugFor()), (now) => first.orders(now, tavern.store.view.guests.filter((g) => g.phase === 'order' && g.order !== null), !roomAway() && !tavern.pour.closeUp && !me.c.walking && !rig.freeLooking && !build.busy && panels.open === null), (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => stationWork.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],

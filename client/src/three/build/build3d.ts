@@ -3,6 +3,8 @@
 // (Rotate, Done, Pick up). Every change is a GameAPI call (placeItem, moveItem, rotateItem, pickUpItem); the shared placing rules plan the ghost.
 // Pointer: while placing, a press on the ghost drags it (it follows the finger), a tap moves it there. In build mode a press on an item
 // drags it (moving it), a tap selects it (item menu), a tap on the floor moves the selected item there. Taps never walk in build mode.
+// THE VIEW (24 Dec, buildView.ts): one finger anywhere else drags the view, also when it starts on furniture that is not selected; hold a piece
+// 300 ms (it ticks and is selected), then drag, to move it. At the screen edge a dragged piece scrolls the view along (inputRouter3d.ts).
 // Wall items aim at the back walls; when those are cut away the room turns to a view where they show (docs/PLAN-3D-BUILD.md risk 2).
 // FP1 (owner 4 Dec): small decor (placeFree) follows the pointer freely (4 px), rises onto any top under it, wall pieces aim at ANY wall face that shows;
 // Rotate = one 15 degree step, hold = spin (holdSpin3d.ts); the Snap button (build mode) puts small decor on cell middles and quarter turns. All pointers keep the same grip.
@@ -37,6 +39,8 @@ import { askGoSquare, squareEnabled } from '../square/squareFlag.ts';
 import { SelectMark3d } from './selectMark3d.ts';
 import { ghostIntoView, grabAim, loadSnapGrid, saveSnapGrid } from './freeAim.ts';
 import { edgeArea } from '../core/freeArea.ts';
+import { dragMoves, HOLD_GRAB_MS } from './buildView.ts';
+import { haptic } from '../core/haptics3d.ts';
 import { holdSpin } from './holdSpin3d.ts';
 import { el } from '../../ui/dom.ts';
 import { GhostTag } from '../blocks/ghost3d.ts';
@@ -71,6 +75,11 @@ export interface Build3dHooks {
   panelOpen(): boolean;
   /** Moves the view by a screen offset (CSS px), as a drag would (the Pieces list eases the camera to a piece). */
   pan(dx: number, dy: number): void;
+  /** The finger drags the view itself (a drag that began on a piece it does not move); lookEnd = it let go (the view glides on). */
+  look(dx: number, dy: number): void;
+  lookEnd(): void;
+  /** The press now is a mouse. */
+  mouse(): boolean;
   /** The screen rectangle the HUD leaves for the room (CSS px). */
   freeRect(): { x: number; y: number; w: number; h: number };
   /** AF5: a piece was just placed from the bag (not moved): the world point (units) at its foot for a dust puff. Optional. */
@@ -425,7 +434,8 @@ export function setupBuild3d(h: Build3dHooks) {
   let autoBuild = false;
 
   /** A press: the drag that is going on (null = the press is not ours). */
-  let drag: { from: Screen; uid: number | null; moved: boolean; aimAt: (s: Screen) => Screen; typeId: string } | null = null;
+  let drag: { from: Screen; at: Screen; t: number; on: 'ghost' | 'selected' | 'piece'; held: boolean; view: boolean; uid: number | null; moved: boolean; aimAt: (s: Screen) => Screen; typeId: string } | null = null;
+  const startDrag = (s: Screen, on: 'ghost' | 'selected' | 'piece'): Pick<NonNullable<typeof drag>, 'from' | 'at' | 't' | 'on' | 'held' | 'view' | 'moved'> => ({ from: s, at: s, t: performance.now(), on, held: false, view: false, moved: false });
 
   const startMoveAim = (s: Screen) => {
     const anchor = placer.dragAnchor;
@@ -481,6 +491,24 @@ export function setupBuild3d(h: Build3dHooks) {
     get busy(): boolean {
       return build.on || placer.active;
     },
+    /** The piece the finger moves now: where its drag began and where the finger is; null = none (also while the finger drags the view). */
+    get dragging(): { from: Screen; at: Screen } | null {
+      return drag?.moved ? drag : null;
+    },
+    /** Where the ghost's grip is on screen, null = no ghost. */
+    ghostAt(): { x: number; y: number } | null {
+      const a = placer.dragAnchor;
+      return a ? h.toScreen(a) : null;
+    },
+    /** The view moved under a finger that stands still: the piece stays with the finger. */
+    follow(): void {
+      if (drag?.moved) followTo(drag.at);
+    },
+    /** The player moves the view: an ease to a new ghost or a listed piece stops. */
+    lookedAround(): void {
+      ghostFocus = 0;
+      focus = null;
+    },
     /** The bag may take over idle tavern building after picking up a piece. */
     get idleInTavern(): boolean {
       return view.room.kind === 'shop' && build.on && !drag && !placer.active && menu.uid === null && !pieces.open;
@@ -488,13 +516,13 @@ export function setupBuild3d(h: Build3dHooks) {
     /** A press went down; true = it is ours (a ghost or item drag). */
     press(s: Screen): boolean {
       if (placer.active && ghostHit(s)) {
-        drag = { from: s, uid: null, moved: false, aimAt: startMoveAim(s), typeId: placer.typeId! };
+        drag = { ...startDrag(s, 'ghost'), uid: null, aimAt: startMoveAim(s), typeId: placer.typeId! };
         return true;
       }
       if (build.on && !placer.active) {
         const item = view.pick(h.rayAt(s));
         if (item) {
-          drag = { from: s, uid: item.uid, moved: false, aimAt: (at) => at, typeId: item.typeId };
+          drag = { ...startDrag(s, item.uid === menu.uid ? 'selected' : 'piece'), uid: item.uid, aimAt: (at) => at, typeId: item.typeId };
           return true;
         }
       }
@@ -502,7 +530,16 @@ export function setupBuild3d(h: Build3dHooks) {
     },
     move(s: Screen) {
       if (!drag) return;
+      const was = drag.at;
+      drag.at = s;
+      if (drag.view) return h.look(s.x - was.x, s.y - was.y);
       if (!drag.moved && Math.hypot(s.x - drag.from.x, s.y - drag.from.y) < MOVE_PX) return;
+      if (!drag.moved && dragMoves({ on: drag.on, mouse: h.mouse(), restedMs: drag.held ? HOLD_GRAB_MS : performance.now() - drag.t }) === 'view') {
+        drag.view = true;
+        focus = null;
+        ghostFocus = 0;
+        return h.look(s.x - drag.from.x, s.y - drag.from.y);
+      }
       if (!drag.moved && drag.uid !== null) {
         // Build mode: the item starts moving with the finger.
         menu.close();
@@ -512,14 +549,14 @@ export function setupBuild3d(h: Build3dHooks) {
       drag.moved = true;
       followTo(s);
     },
-    release(_s: Screen, tap: boolean) {
+    release(_s: Screen, _tap: boolean, cancelled = false) {
       const d = drag;
       drag = null;
       if (!d) return;
+      if (d.view) return h.lookEnd();
       if (d.uid !== null && !d.moved) {
-        if (!tap) return;
-        // A tap on an item selects it.
-        selectItem(d.uid);
+        // A tap on an item selects it (a slower press too; a held one did already).
+        if (!cancelled && !d.held) selectItem(d.uid);
         return;
       }
       if (d.uid !== null && d.moved) {
@@ -536,6 +573,7 @@ export function setupBuild3d(h: Build3dHooks) {
       if (placer.active) {
         const a = aim(s, placer.typeId!, placer.hiddenUids());
         if (a) placer.moveTo(a.p, a.wall);
+        else if (getFurnitureType(placer.typeId!).wall) toast('That goes on a wall: tap a wall you can see.');
         return true;
       }
       if (!build.on) return false;
@@ -563,6 +601,12 @@ export function setupBuild3d(h: Build3dHooks) {
     update() {
       const ghost = placer.object;
       glow.update(performance.now() / 1000);
+      // Held still on a placed piece: it is picked (a tick), so the drag that follows moves it.
+      if (drag && drag.uid !== null && !drag.held && !drag.moved && !drag.view && performance.now() - drag.t >= HOLD_GRAB_MS) {
+        drag.held = true;
+        haptic('tap');
+        if (menu.uid !== drag.uid) selectItem(drag.uid);
+      }
       // MED-1: a new ghost outside the free view (a wall piece on a back wall under the HUD) eases into it; a drag or a place stops it.
       if (ghostFocus) {
         if (!placer.active || drag || performance.now() > ghostFocus) ghostFocus = 0;

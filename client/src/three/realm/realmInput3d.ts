@@ -12,6 +12,7 @@
 //   the ghost on its cell (at once); letting go places it, sliding off draws the line as before. Holding still AIM_MS first makes it an
 //   aim: the ghost then rides above the finger and only letting go places it. A mouse already shows the ghost, so it places on the press;
 // - the ACTION button (or E / F) acts on THE ONE yellow target in front (shared pickTarget), holding repeats;
+// - LOOK AROUND (24 Dec): a drag that starts where a press does nothing (out of reach, the sky) moves the view; it eases back on a walk;
 // - a tap on the floor walks there (Tap / Both), a tap on a block out of reach asks the API, which walks closer first.
 // Nothing here decides what is allowed: the problems only pick the ghost's look and tag; the GameAPI answers.
 import * as THREE from 'three';
@@ -75,6 +76,7 @@ import { nextBedCell } from './cropBed.ts';
 import { blockLook } from '../blocks/blockLooks.ts';
 import { Ghost3d, GhostTag, REFUSAL_TAGS } from '../blocks/ghost3d.ts';
 import type { Screen } from '../core/input.ts';
+import { TAP_MOVE_PX } from '../core/mouseFeel.ts';
 import type { Lake3d } from '../game/lakePlay3d.ts';
 import { groundDir, isMoveKey, keysDir, type MoveMode, type StickVec, tapWalkOn } from '../core/moveMode.ts';
 import { hex } from '../kit.ts';
@@ -200,7 +202,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
   let previewFacing: number | undefined;
   let held: Held | null = null;
   /** The press: where it went down and whether it acted (a press that did not act may still be a tap-walk). */
-  let press: { at: Screen; acted: boolean } | null = null;
+  let press: { at: Screen; acted: boolean; look?: Screen } | null = null;
   let actionHeld = false;
   let lastAction = -Infinity;
   let lastRepeat = -Infinity;
@@ -970,6 +972,12 @@ export function createRealmInput3d(h: RealmInputHooks) {
         held.pending.face = pick(aimPoint(held.anchor, at));
         return;
       }
+      if (press && !press.acted && !held) {
+        if (!press.look && Math.hypot(at.x - press.at.x, at.y - press.at.y) < TAP_MOVE_PX) return;
+        const was = press.look ?? press.at;
+        press.look = at;
+        return h.camera.pan(at.x - was.x, at.y - was.y);
+      }
       if (!held || Math.hypot(at.x - held.anchor.x, at.y - held.anchor.y) < SLIDE_PX) return;
       const g = h.grid();
       if (held.pending) {
@@ -1040,7 +1048,8 @@ export function createRealmInput3d(h: RealmInputHooks) {
         if (shown.face) run('place', shown.face, false);
         return;
       }
-      if (!p || p.acted || !tap) return;
+      if (p?.look) h.camera.panEnd();
+      if (!p || p.acted || p.look || !tap) return;
       const hit = pick(at);
       if (wayTapped(hit) || !hit) return;
       const does = doesOn(hit);

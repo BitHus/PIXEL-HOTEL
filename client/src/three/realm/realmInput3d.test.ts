@@ -20,6 +20,7 @@ function controls(planted: { kind: 'planted' } | null = null) {
     body: { x: 4.5, y: 4, z: 4.5 }, facing: { x: 1, z: 0 },
     feet: { x: 4, y: 4, z: 4 }, standFree() {}, setAir() {}, stop() {},
   };
+  const look = { camera, toCamera: () => new Vector3(0, 1, 0), pan: vi.fn(), panEnd: vi.fn() };
   const actions: string[] = [];
   const plants: Record<string, Plant> = {};
   let time = 0;
@@ -27,12 +28,12 @@ function controls(planted: { kind: 'planted' } | null = null) {
     canvas: new EventTarget(), grid: () => grid, walker: () => walker,
     realm: () => ({ plants }), fx: () => null, clock: () => time, bonus: () => 0,
     moveMode: () => 'both', harvest: { now: () => 5, pick: async () => { actions.push('pick'); } },
-    stick: () => ({ x: 0, y: 0, m: 0 }), camera: { camera, toCamera: () => new Vector3(0, 1, 0) },
+    stick: () => ({ x: 0, y: 0, m: 0 }), camera: look,
     busy: () => false, hopPaused: () => false, moved() {}, stopped() {}, label() {},
     act: async (kind: string) => { actions.push(kind); return kind === 'plant' ? planted : null; },
   } as unknown as RealmInputHooks);
   const tick = (ms: number) => { time += ms / 1000; input.frame(ms / 1000); };
-  return { input, actions, tick, plants, grid };
+  return { input, actions, tick, plants, grid, camera: look };
 }
 
 it('ends a mining drag at a ripe crop and never repeats into its soil', () => {
@@ -381,4 +382,21 @@ it('TOUCH AIM: a second finger or a cancelled press drops the shown block', () =
   b.canvas.dispatchEvent(new Event('pointercancel'));
   b.input.release({ x: b.px(5), y: 320 }, false);
   expect([...a.acts, ...b.acts]).toEqual([]);
+});
+
+it('a drag that starts out of reach moves the view and does nothing to the land; one in reach still works on it', () => {
+  const { input, actions, camera } = controls();
+  input.press({ x: -900, y: 320 });
+  input.move({ x: -896, y: 320 });
+  expect(camera.pan).not.toHaveBeenCalled();
+  input.move({ x: -880, y: 320 });
+  input.move({ x: -870, y: 325 });
+  input.release({ x: -870, y: 325 }, false);
+  expect(camera.pan.mock.calls).toEqual([[20, 0], [10, 5]]);
+  expect(camera.panEnd).toHaveBeenCalledTimes(1);
+  expect(actions).toEqual([]);
+  input.press({ x: 270, y: 320 });
+  input.move({ x: 200, y: 320 });
+  expect(actions).toEqual(['punch']);
+  expect(camera.pan).toHaveBeenCalledTimes(2);
 });

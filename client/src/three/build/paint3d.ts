@@ -36,6 +36,8 @@ export interface Paint3d {
   press(at: Screen): boolean;
   move(at: Screen): void;
   release(at: Screen, tap: boolean): void;
+  /** A second finger came down (moving the view) or the press was lost: nothing is painted. */
+  cancel(): void;
   /** The room changed under the paint (a door, Worlds): the paint ends. */
   setRoom(room: Room): void;
 }
@@ -150,6 +152,10 @@ export function setupPaint3d(h: Paint3dHooks): Paint3d {
       clearPreview();
       if (!a || !here) return;
       void commit(a, tap ? a : here);
+    },
+    cancel() {
+      from = null;
+      clearPreview();
     },
     setRoom(room) {
       if (brush !== null) end();

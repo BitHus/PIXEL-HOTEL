@@ -124,7 +124,7 @@ import { askSplice } from '../../game/spliceDialog.ts';
 import { PreciousBeam3d } from '../fx/preciousBeam3d.ts';
 import { askPrecious, askWorldLock } from '../game/preciousAsk3d.ts';
 import { approveRealmSplice } from './realmSplice.ts';
-import { createRealmInput3d } from './realmInput3d.ts';
+import { createRealmInput3d, toolKind } from './realmInput3d.ts';
 import { kindColors, meshLookOf, rgb } from './realmLooks.ts';
 import { RealmPlants3d } from './realmPlants3d.ts';
 import { giantName } from './giantLook.ts';
@@ -2045,6 +2045,9 @@ export function setupRealm3d(h: Realm3dHooks) {
     /** 'Move with: Both': a short tap by the stick thumb walks there. */
     tapWalk: (at: Screen) => input.tapWalk(at),
     turn: (d: 1 | -1) => cam.turn(d),
+    /** LOOK AROUND (24 Dec): two fingers or the middle mouse button; one finger that starts out of reach (realmInput3d.ts). */
+    pan: (dx: number, dy: number) => cam.pan(dx, dy),
+    panEnd: () => cam.panEnd(),
     drag: (dx: number) => cam.drag(dx),
     dragEnd: () => cam.dragEnd(),
     spin: (dir: -1 | 0 | 1) => cam.spin(dir),
@@ -2079,7 +2082,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         if (arrivalZoom !== null) cam.zoomBy(arrivalZoom / cam.camera.zoom);
         arrivalZoom = null;
         const at = new THREE.Vector3(feet.x, feet.y + 0.8, feet.z);
-        if (!frameWide(dt, at)) cam.update(dt, at);
+        if (!frameWide(dt, at)) cam.update(dt, at, toolKind(input.tool) === 'block');
       }
       beam.update(dt);
       view.update(cam.camera, HAZE.far);

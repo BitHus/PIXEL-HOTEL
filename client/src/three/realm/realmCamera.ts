@@ -3,12 +3,15 @@
 // the flat room rig core/cameraRig.ts), PC turns in quarter steps, pinch and wheel zoom.
 import * as THREE from 'three';
 import { cameraSnap, followShared, rememberYaw, sessionYaw, yawSync } from '../core/cameraPrefs.ts';
-import { cameraOffset, clampZoom, DRAG_TURN_RAD_PER_PX, ISO_DISTANCE, ISO_VIEW_H } from '../core/isoCamera.ts';
-import { dampK } from '../core/mouseFeel.ts';
+import { cameraOffset, clampZoom, panGround, DRAG_TURN_RAD_PER_PX, ISO_DISTANCE, ISO_VIEW_H } from '../core/isoCamera.ts';
+import { FREE_LOOK_OFF, freeLookPan, freeLookStep } from '../core/freeLook.ts';
+import { dampK, GLIDE_REST_MS, stepGlide, trackGlide } from '../core/mouseFeel.ts';
 import { YawCtl } from '../core/yawCtl.ts';
 
 /** How quickly the view catches up with the avatar (per second). */
 const FOLLOW_RATE = 7;
+/** LOOK AROUND ON THE LAND (24 Dec): the view goes at most this many blocks from the avatar. */
+export const LOOK_MAX = 14;
 
 export interface VoxelCamera {
   camera: THREE.OrthographicCamera;
@@ -23,7 +26,11 @@ export interface VoxelCamera {
   dragEnd(): void;
   zoomBy(f: number): void;
   setSize(w: number, h: number): void;
-  update(dtS: number, target: THREE.Vector3): void;
+  /** A finger drags the view off the avatar (CSS px), up to LOOK_MAX; it eases back when the avatar walks, or after 4 s with no block in hand. */
+  pan(dx: number, dy: number): void;
+  panEnd(): void;
+  /** `building` = a block is in the hand: the view stays where the player put it. */
+  update(dtS: number, target: THREE.Vector3, building?: boolean): void;
   /** Unit vector from the target toward the camera (the cut-away tube). */
   toCamera(): THREE.Vector3;
   /** The current yaw (for camera-relative keys). */
@@ -46,6 +53,13 @@ export function createRealmCamera(start: THREE.Vector3): VoxelCamera {
   let w = 1;
   let h = 1;
   const shown = start.clone();
+  let look = FREE_LOOK_OFF;
+  const off = { x: 0, z: 0 };
+  let home: { x: number; z: number } | null = null;
+  let panning = false;
+  let panAt = 0;
+  let speed = { x: 0, y: 0 };
+  const goal = new THREE.Vector3();
   const frustum = (): void => {
     const hh = ISO_VIEW_H / 2;
     Object.assign(camera, { left: -hh * (w / h), right: hh * (w / h), top: hh, bottom: -hh });
@@ -57,6 +71,22 @@ export function createRealmCamera(start: THREE.Vector3): VoxelCamera {
     camera.position.set(shown.x + o.x, shown.y + o.y, shown.z + o.z);
     camera.lookAt(shown);
     camera.updateMatrixWorld(); // MARKS JITTER FIX (4 Dec, core/cameraRig.ts place): toScreen uses this frame's yaw, not the last one
+  };
+  const shift = (dx: number, dy: number): void => {
+    const g = panGround(dx, dy, yawCtl.yaw, ISO_VIEW_H / zoom / h);
+    const x = off.x + g.x;
+    const z = off.z + g.z;
+    const k = Math.min(1, LOOK_MAX / (Math.hypot(x, z) || 1));
+    shown.x += x * k - off.x;
+    shown.z += z * k - off.z;
+    off.x = x * k;
+    off.z = z * k;
+    place();
+  };
+  const endLook = (): void => {
+    look = FREE_LOOK_OFF;
+    speed = { x: 0, y: 0 };
+    off.x = off.z = 0;
   };
   place();
   return {
@@ -82,6 +112,7 @@ export function createRealmCamera(start: THREE.Vector3): VoxelCamera {
     resetYaw() {
       follow();
       yawCtl.reset();
+      endLook();
       keep();
     },
     snapNow() {
@@ -106,10 +137,31 @@ export function createRealmCamera(start: THREE.Vector3): VoxelCamera {
       h = Math.max(1, nh);
       frustum();
     },
-    update(dtS, target) {
+    pan(dx, dy) {
+      const now = performance.now();
+      speed = panning ? trackGlide(speed, dx, dy, (now - panAt) / 1000) : { x: 0, y: 0 };
+      panning = true;
+      panAt = now;
+      look = freeLookPan(look, now, home);
+      shift(dx, dy);
+    },
+    panEnd() {
+      if (panning && performance.now() - panAt > GLIDE_REST_MS) speed = { x: 0, y: 0 };
+      panning = false;
+    },
+    update(dtS, target, building = false) {
       follow();
       yawCtl.update(dtS);
-      shown.lerp(target, dampK(FOLLOW_RATE, dtS));
+      home = { x: target.x, z: target.z };
+      const r = freeLookStep(look, { now: performance.now(), avatar: home, dragging: panning || building, hold: false, acted: false });
+      look = r.state;
+      if (r.recentre) endLook();
+      else if (!panning && (speed.x !== 0 || speed.y !== 0)) {
+        const g = stepGlide(speed, dtS);
+        speed = g.next;
+        shift(g.move.x, g.move.y);
+      }
+      shown.lerp(goal.set(target.x + off.x, target.y, target.z + off.z), dampK(FOLLOW_RATE, dtS));
       place();
     },
     toCamera() {
@@ -120,6 +172,7 @@ export function createRealmCamera(start: THREE.Vector3): VoxelCamera {
       return yawCtl.yaw;
     },
     jumpTo(p) {
+      endLook();
       shown.copy(p);
       place();
     },

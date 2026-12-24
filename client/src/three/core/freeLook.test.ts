@@ -64,6 +64,15 @@ describe('free look: re-centre rule', () => {
     expect(freeLookStep(s, frame(60000, { dragging: true })).recentre).toBe(false);
     expect(freeLookStep(s, frame(60000, { hold: true })).recentre).toBe(false);
   });
+  it('building: a walk that was still going never pulls the view back, and the idle time starts when build mode ends', () => {
+    let s = freeLookPan(FREE_LOOK_OFF, 0, at(5, 5));
+    const b = freeLookStep(s, frame(60000, { hold: true, avatar: at(9, 5) }));
+    expect(b.recentre).toBe(false);
+    s = b.state;
+    expect(freeLookStep(s, frame(60016, { avatar: at(9, 5) })).recentre).toBe(false);
+    expect(freeLookStep(s, frame(60100, { avatar: at(9 + FREE_LOOK_WALK_U * 1.1, 5) })).recentre).toBe(true);
+    expect(freeLookStep(s, frame(60000 + FREE_LOOK_IDLE_MS, { avatar: at(9, 5) })).recentre).toBe(true);
+  });
   it('acting (tap to walk, use, sit, serve) eases back at once', () => {
     const s = freeLookPan(FREE_LOOK_OFF, 0, at(5, 5));
     expect(freeLookStep(s, frame(10, { acted: true })).recentre).toBe(true);
