@@ -516,16 +516,6 @@ function hangingSign(g: THREE.Group, w: number): void {
   ring(g, 0.08, 0.025, 'gold', 0.17, 0.93, 0.425, 10).rotation.x = 0;
 }
 
-function mugShelf(g: THREE.Group, w: number): void {
-  rb(g, w * 0.92, 0.09, 0.34, 'oak', 0, 0.78, WALL + 0.17, 0.035);
-  rb(g, w * 0.92, 0.2, 0.06, 'walnut', 0, 0.87, WALL + 0.03, 0.02);
-  for (const s of [-1, 1]) {
-    const br = rb(g, 0.09, 0.3, 0.26, 'walnut', s * w * 0.36, 0.5, WALL + 0.13, 0.04);
-    br.rotation.x = -0.5;
-  }
-  for (const [x, c] of [[-0.36, 'oak'], [0, 'cream'], [0.36, 'clay']] as const) tankard(g, x * w / 1.25, 0.87, WALL + 0.19, c, c === 'cream');
-}
-
 function menuBoard(g: THREE.Group, w: number): void {
   plaque(g, w * 0.76, 1.04, 0.28, 'oak', 0.1);
   rb(g, w * 0.62, 0.86, 0.03, 'dusk', 0, 0.37, WALL + 0.1, 0.02);
@@ -536,19 +526,6 @@ function menuBoard(g: THREE.Group, w: number): void {
   }
   rb(g, 0.34, 0.08, 0.1, 'walnut', 0.14, 0.24, WALL + 0.14, 0.03);
   cyX(g, 0.022, 0.14, 'white', 0.1, 0.34, WALL + 0.15, 5);
-}
-
-function tankardRack(g: THREE.Group, w: number): void {
-  plaque(g, w * 0.9, 0.22, 0.98, 'oak', 0.09);
-  for (const [x, c] of [[-0.36, 'clay'], [0, 'oak'], [0.36, 'tan']] as const) {
-    const X = x * w / 1.25;
-    // ICONS R12: fatter tankards (1.25x) with a cream foam head and a thick handle toward the camera.
-    rod(g, [X, 1.1, WALL + 0.06], [X, 1.07, WALL + 0.26], 0.035, brass(), 6);
-    cy(g, 0.125, 0.135, 0.3, c, X, 0.66, WALL + 0.21, 10);
-    cy(g, 0.14, 0.14, 0.05, iron('steel'), X, 0.71, WALL + 0.21, 10);
-    cy(g, 0.11, 0.12, 0.05, 'cream', X, 0.95, WALL + 0.21, 10);
-    rb(g, 0.07, 0.2, 0.07, c, X + 0.15, 0.72, WALL + 0.21, 0.025);
-  }
 }
 
 function dartboard(g: THREE.Group): void {
@@ -1004,18 +981,6 @@ function petBasket(g: THREE.Group): void {
 
 // ---------- 9. keg stack, the green throne ----------
 
-function kegStack(g: THREE.Group): void {
-  for (const x of [-0.28, 0.28]) rb(g, 0.13, 0.1, 0.8, 'walnut', x, 0, 0, 0.03);
-  const lying = (x: number, y: number): void => {
-    const k = fatBarrel(g, 0, 0, 0, 0.5, 'clay', iron('steel'), 'sand', false);
-    k.rotation.x = Math.PI / 2;
-    k.position.set(x, y + 0.21, -0.225);
-  };
-  lying(-0.22, 0.06);
-  lying(0.22, 0.06);
-  lying(0, 0.42);
-}
-
 function sunkenThrone(g: THREE.Group): void {
   rb(g, 0.86, 0.14, 0.84, 'slate', 0, 0, 0, 0.05);
   rb(g, 0.72, 0.36, 0.64, 'forest', 0, 0.12, 0.02, 0.08, 2);
@@ -1071,9 +1036,7 @@ export const CHUNKY2_MODELS: Record<string, Build> = {
   fish_tank: fishTank,
   visitors_book: visitorsBook,
   sign: (g, w) => hangingSign(g, w),
-  mug_shelf: (g, w) => mugShelf(g, w),
   menu_board: (g, w) => menuBoard(g, w),
-  tankard_rack: (g, w) => tankardRack(g, w),
   dartboard,
   spice_bundle: spiceBundle,
   antler_mount: antlerMount,
@@ -1107,6 +1070,5 @@ export const CHUNKY2_MODELS: Record<string, Build> = {
   bone_chair: boneChair,
   bone_throne: boneThrone,
   pet_basket: petBasket,
-  keg_stack: kegStack,
   sunken_throne: sunkenThrone,
 };

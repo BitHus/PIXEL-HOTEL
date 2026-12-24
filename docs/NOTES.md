@@ -36,6 +36,13 @@
 
 # NOTES
 
+## TAVERN CRAFT 24 DEC (artist, branch claude/furn1-24dec): common tavern furniture from the owner's sheets, painted per vertex
+- models/craft.ts = the bench: `new Craft(foot)`, then board / beam / turn / band / arch / tube / stud / strip, then `finish(g)`. Colour, grain, worn edges and joint shade sit in the vertices, so a piece is 1 to 3 draw calls and joins the house batch. `trim: true` = no shadow and not a solid (rivets, stripes).
+- models/tavernCraft.ts = the pieces; it is spread LAST in HAND_MADE (models.ts), so an older builder with the same id loses.
+- No emblem, mark or motif on any piece (owner 24 Dec): planks, wear, iron and rivets only.
+- The bar stays inside its cell on every side (top to z +-0.5, flush x ends): rows and corners meet without a gap or overlap. barFront.test.ts guards the width.
+- The start tavern stands at 89,778 of 90,000 triangles in tavernBudget.test.ts: new detail there must be paid for elsewhere.
+
 ## OWN WORLDS, SCREENS 24 DEC (coder, branch claude/worldsC-23dec): package C
 - `getRealm()` is the land the player stands on (maybe a wild world). Anything about the HOME land (crops, guide, trophies) asks `getRealm(0)`; a quick sync check is `inOtherWorld()` (game/worldsLinks.ts).
 - Island checks: `islandGen(gen)` (2 or 4), not `gen === 2`, unless it is really about the home island (gate, road, welcome).

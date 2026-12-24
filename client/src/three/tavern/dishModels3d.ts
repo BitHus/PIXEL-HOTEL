@@ -7,7 +7,7 @@ import { itemColor } from '../core/itemColor.ts';
 import { C as CHARM, taper, withCharmDetail } from '../fx/charmGeo.ts';
 import { cy, glassShell, put, skin, solid, sp, type C } from './carryKit.ts';
 import {
-  blob, board, BOARD_Y, boneIn, bowl, chunk, crust, CRUST_Y, curl, dome, fish, flecks, herb, hoop, leaf, lying, openCrust, PIE_Y, pieDish, plate, PLATE_Y, pot, set, SOUP_Y, sunk, veg, type Veg,
+  blob, board, BOARD_Y, boneIn, bowl, chunk, crust, CRUST_Y, curl, dome, fish, fishPicture, flecks, herb, hoop, leaf, lying, openCrust, PIE_Y, pieDish, plate, PLATE_Y, pot, set, SOUP_Y, sunk, veg, type Veg,
 } from './dishParts3d.ts';
 
 type G = THREE.Group;
@@ -73,19 +73,7 @@ const DISHES: Readonly<Record<string, Dish>> = {
     sunk(g, 'lantern_carp', S);
     chunk(g, 0.04, 'cream', 0.06, S + 0.008, 0.08, 0.5);
   },
-  eel_pie: (g) => {
-    pieDish(g);
-    crust(g, 'sand', 'tan', 'walnut', false);
-    // the eel lies baked in a flat coil on the crust, its head at the outside
-    const coil = Array.from({ length: 9 }, (_, i): [number, number, number, number] => {
-      const a = 0.4 + (i / 8) * 9.6;
-      const r = 0.092 - i * 0.0092;
-      return [r * Math.cos(a), CRUST_Y + i * 0.0008, -r * Math.sin(a), i === 0 ? 0.017 : 0.021 - i * 0.0014];
-    });
-    put(g, withCharmDetail(0.5, () => taper(coil, 34, 10)), 'sky', 0, 0, 0, true);
-    blob(g, 0.027, 'sky', 0.088, CRUST_Y + 0.006, -0.03, [0.85, 0.75, 1.25], 6, 4);
-    for (const d of [-0.012, 0.012]) put(g, new THREE.OctahedronGeometry(0.007), 'outline', 0.088 + d, CRUST_Y + 0.023, -0.018, true);
-  },
+  eel_pie: (g) => fishPie(g, 'moonscale_eel'),
   pickled_beets: (g) => {
     // a jar, not a bowl: glass full of beet slices, a cloth cap tied with string
     for (const m of skin(g, [[0.09, 0], [0.108, 0.02], [0.11, 0.15], [0.09, 0.178]], 12, 'plum').children as THREE.Mesh[]) m.userData.glass = { full: m.material, empty: glassShell() };
@@ -289,12 +277,7 @@ const DISHES: Readonly<Record<string, Dish>> = {
     hoop(g, 0.032, 'lime', 0.045, S - 0.002, 0.075);
     leaf(g, 'green', -0.02, S + 0.01, -0.09, 0.4, 0.2);
   },
-  tench_pie: (g) => {
-    pieDish(g);
-    crust(g, 'sand', 'forest', 'walnut', false);
-    sunk(g, 'clover_tench', CRUST_Y);
-    leaf(g, 'lime', 0.03, CRUST_Y + 0.002, 0.075, 0.5, -0.2);
-  },
+  tench_pie: (g) => fishPie(g, 'clover_tench'),
   stormwhisker_stew: (g) => {
     bowl(g, 'sky', 'navy', 'gold');
     sunk(g, 'stormwhisker', S);
@@ -527,14 +510,19 @@ function fruitGlaze(g: G, id: Veg): void {
   if (id !== 'berry') for (const [a, l] of [[0.4, 0.05], [1.9, 0.07], [3.3, 0.045], [4.9, 0.065]] as const) blob(g, 0.016, 'butter', 0.09 * Math.cos(a), Y + 0.105, -0.09 * Math.sin(a), [1, l / 0.03, 0.8], 5, 3).rotation.set(Math.sin(a) * 0.6, 0, Math.cos(a) * 0.6);
   else glaze(g, [[-0.03, Y + 0.145, 0.02], [0.055, Y + 0.078, 0.05], [-0.06, Y + 0.075, 0.03]]);
 }
-/** Brown on a brown crust does not read: these lie on a bed of pale pastry (the bag icon too: fx/dishCharms3d.ts). */
-const BROWN_FISH: ReadonlySet<string> = new Set(['mudfin', 'pond_loach', 'copper_trout']);
-/** A closed pie with its own fish baked into the top. */
+/** Every fish pie is the SAME golden pie (owner 24 Dec: no whole fish on a crust). Which fish is in it shows on the round pastry badge in the
+ *  middle: a small flat picture of that fish in its own colours, lying flat so it reads from every side. The bag icon has the same badge. */
 function fishPie(g: G, id: string): void {
   pieDish(g);
-  crust(g, 'sand', 'tan', 'walnut', false);
-  if (BROWN_FISH.has(id)) dome(g, 0.1, 'cream', 0, CRUST_Y - 0.004, -0.005, [1.2, 0.14, 0.8], 10, 2).rotation.y = 0.35;
-  sunk(g, id, CRUST_Y);
+  crust(g, 'sand', 'oak', 'walnut', false);
+  for (let i = 0; i < 6; i++) {
+    const a = ((i + 0.5) / 6) * Math.PI * 2;
+    put(g, new THREE.OctahedronGeometry(0.02), 'rust', 0.108 * Math.cos(a), CRUST_Y - 0.013, -0.108 * Math.sin(a), true).rotation.set(0, a, -0.55);
+    g.children[g.children.length - 1]!.scale.set(1.1, 0.35, 0.36);
+  }
+  put(g, new THREE.CylinderGeometry(0.088, 0.094, 0.016, 16), 'rust', 0, CRUST_Y + 0.002, 0, true);
+  put(g, new THREE.CircleGeometry(0.077, 16), 'cream', 0, CRUST_Y + 0.0115, 0, true).rotation.x = -Math.PI / 2;
+  fishPicture(g, id, 0.147, CRUST_Y + 0.013);
 }
 const SLOTS: readonly (readonly [RegExp, (g: G, member: string) => void])[] = [
   [/^root_pot_(.+)$/, (g, m) => rootPot(g, m as Veg)],

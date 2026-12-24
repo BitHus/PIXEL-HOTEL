@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BREW_HEAD } from '../models/tavernCraft.ts';
 import { expect, it } from 'vitest';
 import { DRINK_TYPES, type FurnitureItem } from '@pixel-hotel/shared';
 import { staticMeshes } from '../room/mergeStatic.ts';
@@ -41,7 +42,7 @@ it('shows a single ready drink on the matching barrel lid and clears it on colle
   expect(drawCalls(mug)).toEqual({ main: 1, shadow: 0 });
   expect(staticMeshes(room.model())).toHaveLength(0);
   const bounds = new THREE.Box3().setFromObject(mug);
-  expect(bounds.min.y).toBeCloseTo(0.925 * 1.15, 2);
+  expect(bounds.min.y).toBeCloseTo(BREW_HEAD, 2);
   expect(bounds.max.y).toBeGreaterThan(1.25);
   dishes.sync(room, view, 1001);
   expect(room.model().children[0]).toBe(mug);

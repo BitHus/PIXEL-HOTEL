@@ -209,7 +209,7 @@ export function cullInside(g: THREE.BufferGeometry, solids: readonly Solid[]): T
 
 /** The shadow stand-in of one part in model space (position only), or null = it casts nothing. Exported for the tests. */
 export function partShadow(part: LeanPart, cluster: (g: THREE.BufferGeometry) => THREE.BufferGeometry): THREE.BufferGeometry | null {
-  if (!opaque(part.material)) return null;
+  if (!opaque(part.material) || part.geo.userData.noShadow === true) return null;
   const src = part.geo;
   if (!src.boundingBox) src.computeBoundingBox();
   const box = src.boundingBox!.clone().applyMatrix4(part.matrix);

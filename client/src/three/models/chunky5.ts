@@ -164,26 +164,6 @@ function tableForTwo(g: THREE.Group, w: number, d: number): void {
 }
 
 // ---- rugs ----
-/** A woven rug: a gold-trimmed rounded slab, a base field, a mid band, a centre lozenge and fat tassels on the short ends. */
-function rug(g: THREE.Group, w: number, d: number, base: PaletteName, edge: PaletteName, mid: PaletteName, centre: 'diamond' | 'coin'): void {
-  rb(g, w * 0.94, 0.05, d * 0.9, edge, 0, 0, 0, 0.022);
-  rb(g, w * 0.84, 0.06, d * 0.78, base, 0, 0, 0, 0.022);
-  rb(g, w * 0.54, 0.07, d * 0.44, mid, 0, 0, 0, 0.025);
-  // ICONS R12: rug and shop rug were one shape in two colours: the rug's centre is a gold-edged DIAMOND, the shop rug's a big gold COIN.
-  if (centre === 'diamond') {
-    const s = Math.min(w, d) * 0.3;
-    rb(g, s, 0.08, s, edge, 0, 0, 0, 0.025).rotation.y = Math.PI / 4;
-    rb(g, s * 0.6, 0.09, s * 0.6, base, 0, 0, 0, 0.02).rotation.y = Math.PI / 4;
-    for (const sx of [-1, 1]) rb(g, 0.16, 0.08, 0.16, edge, sx * w * 0.2, 0, 0, 0.025).rotation.y = Math.PI / 4;
-  } else {
-    const r = Math.min(w, d) * 0.17;
-    cy(g, r, r, 0.08, edge, 0, 0, 0, 16);
-    cy(g, r * 0.7, r * 0.7, 0.09, 'butter', 0, 0, 0, 14);
-    cy(g, r * 0.32, r * 0.32, 0.1, edge, 0, 0, 0, 10);
-  }
-  for (const s of [-1, 1]) rb(g, 0.08, 0.035, d * 0.74, 'cream', s * (w * 0.47 + 0.04), 0, 0, 0.016);
-}
-
 // The narrow runner lies lengthwise. Keep its wool fringe on the short ends, inside the 1x3 footprint.
 function rugRunner(g: THREE.Group, w: number, d: number): void {
   rb(g, w * 0.94, 0.04, d * 0.92, 'gold', 0, 0, 0, 0.018);
@@ -415,9 +395,7 @@ export const CHUNKY5_MODELS: Record<string, Build> = {
   glazed_table: glazedTable,
   table_for_two: tableForTwo,
   // 21 Dec look round (point 7): the hearth rug is the runner's weave in a second dye: a muted navy field, crimson centre, gold edge.
-  rug: (g, w, d) => rug(g, w, d, 'navy', 'gold', 'crimson', 'diamond'),
   // BIG-TAV-0 slice D (20 Dec): the tavern rug's field is forest wool, not bright green (madder centre, gold border and coin stay).
-  shop_rug: (g, w, d) => rug(g, w, d, 'forest', 'gold', 'crimson', 'coin'),
   rug_runner: rugRunner,
   thatch_rug: thatchRug,
   swirl_rug: swirlRug,

@@ -310,6 +310,7 @@ export function mergeInto(meshes: readonly THREE.Mesh[], into: THREE.Object3D, o
     for (const x of g.geos) x.dispose();
   }
   for (const [side, geos] of proxies) {
+    if (!geos.length) continue; // everything here lies flat or is trim: no shadow
     const merged = mergeGeometries(geos, false);
     for (const x of geos) x.dispose();
     if (!merged) continue;

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { mat } from '../kit.ts';
+import { Craft, staveMug, type Tone } from './craft.ts';
 import { brass, bx, cy, fire, glass, glow, iron, ring, rod, type Build, type C } from './common.ts';
 
 const m = (c: C): THREE.Material => (typeof c === 'string' ? mat(c) : c);
@@ -41,12 +42,12 @@ export function fatCandle(p: THREE.Object3D, x: number, y: number, z: number, h 
   fire(p, x, y + 0.04 + h, z, 0.065, light, 3);
 }
 
-/** A chunky tankard (1.3x the old prop). */
-export function tankard(p: THREE.Object3D, x: number, y: number, z: number, c: C = 'oak', foam = true): void {
-  cy(p, 0.095, 0.105, 0.2, c, x, y, z, 10);
-  cy(p, 0.108, 0.108, 0.04, iron('steel'), x, y + 0.03, z, 10);
-  rb(p, 0.05, 0.13, 0.05, c, x + 0.13, y + 0.04, z, 0.02);
-  if (foam) cy(p, 0.09, 0.1, 0.045, 'cream', x, y + 0.19, z, 10);
+const MUG_WOOD: Partial<Record<string, Tone>> = { walnut: 'chestnut', clay: 'honey', tan: 'honey', cream: 'cream' };
+/** The tavern's stave mug (models/craft.ts) loose on a surface. */
+export function tankard(p: THREE.Object3D, x: number, y: number, z: number, c: PaletteName = 'oak', foam = true): void {
+  const k = new Craft(0);
+  staveMug(k, x, y, z, foam, 1, 0, MUG_WOOD[c] ?? 'oak');
+  k.finish(p);
 }
 
 /** A bellied barrel, 0.9 tall at s = 1: fat hoops, a sunk lid with a raised rim, a big brass spigot. */
@@ -72,163 +73,6 @@ export function fatBarrel(g: THREE.Object3D, x = 0, y = 0, z = 0, s = 1, wood: P
 }
 
 // ---------- tavern ----------
-
-/** Raised oak panels with a diamond echoing the runner. The central tankard overlays them at z=.455. */
-function carvedBar(g: THREE.Group): void {
-  bx(g, 1, 0.84, 0.78, 'oak', 0, 0.12, 0, 0);
-  rb(g, 0.94, 0.68, 0.1, 'walnut', 0, 0.23, 0.38, 0.045);
-  rb(g, 0.78, 0.38, 0.03, 'oak', 0, 0.375, 0.43, 0.013);
-  bx(g, 0.21, 0.21, 0.006, 'walnut', 0, 0.46, 0.446, 0).rotation.z = Math.PI / 4;
-  bx(g, 0.095, 0.095, 0.005, brass(), 0, 0.5175, 0.45, 0).rotation.z = Math.PI / 4;
-  // Two flush oak boards with a recessed walnut join and a honey lip, still 1.12 high.
-  bx(g, 1, 0.16, 0.46, 'oak', 0, 0.96, -0.25, 0);
-  bx(g, 1, 0.155, 0.04, 'walnut', 0, 0.96, 0, 0);
-  bx(g, 1, 0.16, 0.38, 'oak', 0, 0.96, 0.21, 0);
-  // Match the bullnose end caps where they meet the boards.
-  bx(g, 1, 0.16, 0.08, 'sand', 0, 0.96, 0.44, 0);
-}
-
-/** Tiles along x, so nothing is rounded on its x ends. */
-function barRun(g: THREE.Group, w: number, style: 'bar' | 'counter' | 'extension'): void {
-  bx(g, w, 0.12, 0.84, 'walnut', 0, 0, 0, 0);
-  if (style === 'bar') {
-    carvedBar(g);
-  } else {
-    bx(g, w, 0.84, 0.78, 'oak', 0, 0.12, 0, 0);
-    const n = Math.max(1, Math.round(w * 2));
-    const pw = w / n;
-    for (let i = 0; i < n; i++) {
-      const x = -w / 2 + pw * (i + 0.5);
-      rb(g, pw - 0.1, 0.54, 0.1, 'clay', x, 0.26, 0.38, 0.05);
-      rb(g, pw - 0.24, 0.3, 0.04, 'sand', x, 0.38, 0.43, 0.02);
-    }
-    bx(g, w, 0.16, 0.96, 'clay', 0, 0.96, 0, 0);
-  }
-  const nose = cy(g, 0.08, 0.08, w, style === 'bar' ? 'sand' : 'clay', 0, 0, 0, 10);
-  nose.rotation.z = Math.PI / 2;
-  nose.position.set(0, 1.04, 0.48);
-  bx(g, w, 0.035, 0.03, 'sand', 0, 0.925, 0.4, 0);
-  const rail = cy(g, 0.05, 0.05, w, brass(), 0, 0, 0, 8);
-  rail.rotation.z = Math.PI / 2;
-  rail.position.set(0, 0.22, 0.54);
-  for (const x of w > 1.5 ? [-w / 2 + 0.3, w / 2 - 0.3] : [0]) rb(g, 0.08, 0.2, 0.16, brass(), x, 0.12, 0.46, 0.03);
-  // Staff side: an open shelf under the top with mugs and a cloth.
-  bx(g, w - 0.08, 0.5, 0.06, 'walnut', 0, 0.3, -0.38, 0);
-  bx(g, w - 0.06, 0.05, 0.16, 'clay', 0, 0.55, -0.46, 0);
-  for (let i = 0; i < Math.max(1, Math.round(w * 2)); i++) cy(g, 0.075, 0.08, 0.15, i % 2 ? 'cream' : 'tan', -w / 2 + 0.25 + i * 0.5, 0.6, -0.46, 8);
-  bx(g, 0.22, 0.24, 0.03, 'cream', w / 2 - 0.22, 0.78, -0.42, 0);
-  if (style === 'counter') {
-    rb(g, 0.24, 0.05, 0.24, iron('dusk'), w / 2 - 0.3, 1.12, -0.2, 0.02);
-    cy(g, 0.08, 0.08, 0.2, glow('butter', 1.2), w / 2 - 0.3, 1.17, -0.2, 8);
-    rb(g, 0.26, 0.05, 0.26, iron('dusk'), w / 2 - 0.3, 1.37, -0.2, 0.02);
-  }
-}
-
-/** The square tavern table (2 x 1 cells): a fat clay top on an oak apron, four heavy walnut legs, a red runner and a fat candle. Top 0.82. */
-function table(g: THREE.Group, w: number, d: number): void {
-  rb(g, w * 0.98, 0.15, d * 0.94, 'clay', 0, 0.67, 0, 0.06, 2);
-  rb(g, w * 0.84, 0.12, d * 0.74, 'oak', 0, 0.56, 0, 0.03);
-  legs(g, w * 0.94, d * 0.9, 0.62, 0.18, 'walnut', 0.04);
-  // The gold braid runs over both edges, framing the same lozenge as the chair backs.
-  // Keep the stitching below the folded map (0.84) and the centre clear for the candle.
-  bx(g, w * 0.48, 0.014, d * 0.968, 'crimson', 0, 0.82, 0, 0);
-  for (const s of [-1, 1]) {
-    bx(g, 0.04, 0.006, d * 0.98, 'gold', s * w * 0.2, 0.831, 0, 0);
-    bx(g, w * 0.48, 0.32, 0.028, 'crimson', 0, 0.5, s * d * 0.47, 0);
-    const z = s * d * 0.486;
-    for (const side of [-1, 1]) bx(g, 0.04, 0.269, 0.012, 'gold', side * w * 0.2, 0.56, z, 0);
-    bx(g, w * 0.42, 0.035, 0.012, 'gold', 0, 0.525, z, 0);
-    bx(g, 0.118, 0.118, 0.012, 'gold', 0, 0.63, z, 0).rotation.z = Math.PI / 4;
-  }
-  fatCandle(g, 0, 0.83, 0, 0.2);
-}
-
-function longTable(g: THREE.Group, w: number, d: number): void {
-  rb(g, w * 0.98, 0.15, d * 0.92, 'sand', 0, 0.67, 0, 0.06, 2);
-  rb(g, w * 0.9, 0.12, d * 0.66, 'oak', 0, 0.56, 0, 0.03);
-  for (const x of [-w / 2 + 0.22, 0, w / 2 - 0.22]) for (const s of [-1, 1]) rb(g, 0.17, 0.6, 0.17, 'oak', x, 0, s * (d / 2 - 0.17), 0.05);
-  for (const x of [-w / 4, w / 4]) tankard(g, x, 0.82, 0.1, 'walnut', false);
-}
-
-/** The tavern chair: a fat seat with a red pad, four stout legs and ONE solid rounded back (no thin slats). Seat top 0.52. */
-function chair(g: THREE.Group): void {
-  // Six-sided feet under the cushion leave room for embroidery on every chair.
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) cy(g, 0.09, 0.075, 0.4, 'walnut', sx * 0.26, 0, sz * 0.24 + 0.01, 6);
-  rb(g, 0.74, 0.14, 0.7, 'oak', 0, 0.36, 0.02, 0.06);
-  bx(g, 0.56, 0.035, 0.5, 'crimson', 0, 0.49, 0.06, 0.012);
-  for (const sx of [-1, 1]) cy(g, 0.08, 0.08, 0.6, 'walnut', sx * 0.27, 0.48, -0.27, 8);
-  rb(g, 0.72, 0.44, 0.15, 'oak', 0, 0.8, -0.27, 0.12, 2);
-  // Both faces of the same cloth panel show, even when a guest is sitting in front.
-  bx(g, 0.46, 0.24, 0.18, 'crimson', 0, 0.9, -0.27, 0);
-  bx(g, 0.125, 0.125, 0.196, 'gold', 0, 0.9575, -0.27, 0).rotation.z = Math.PI / 4;
-}
-
-/** A stool: a fat round cushion on a wooden disc, four splayed stout legs and a foot ring. Seat top = h + 0.12. */
-function stool(g: THREE.Group, h = 0.56, seat: PaletteName = 'crimson', wood: PaletteName = 'oak'): void {
-  cy(g, 0.31, 0.31, 0.05, 'walnut', 0, h - 0.03, 0, 14);
-  cy(g, 0.34, 0.33, 0.09, seat, 0, h + 0.01, 0, 14);
-  cy(g, 0.28, 0.34, 0.035, seat, 0, h + 0.1, 0, 14);
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-    rod(g, [Math.cos(a) * 0.19, h, Math.sin(a) * 0.19], [Math.cos(a) * 0.31, 0, Math.sin(a) * 0.31], 0.07, wood, 8);
-  }
-  ring(g, 0.24, 0.035, 'walnut', 0, h * 0.36, 0, 12);
-}
-
-function plankStool(g: THREE.Group): void {
-  legs(g, 0.58, 0.58, 0.36, 0.15, 'sand', 0.02);
-  rb(g, 0.64, 0.13, 0.64, 'oak', 0, 0.35, 0, 0.06, 2);
-  for (const z of [-0.1, 0.1]) bx(g, 0.56, 0.008, 0.02, 'walnut', 0, 0.476, z, 0);
-}
-
-/** A bench: one fat plank on two slab ends with a stretcher. Top 0.46. */
-function bench(g: THREE.Group, w: number, top: PaletteName = 'oak', leg: PaletteName = 'walnut', cushion?: PaletteName): void {
-  rb(g, w * 0.97, 0.13, 0.56, top, 0, 0.33, 0, 0.06, 2);
-  for (const x of [-w / 2 + 0.22, w / 2 - 0.22]) rb(g, 0.15, 0.34, 0.46, leg, x, 0, 0, 0.05);
-  rb(g, w - 0.5, 0.09, 0.09, leg, 0, 0.12, 0, 0.03);
-  if (cushion) {
-    rb(g, w * 0.88, 0.09, 0.46, cushion, 0, 0.44, 0, 0.045, 2);
-    for (const x of [-w / 4, w / 4]) sph(g, 0.035, 'gold', x, 0.53, 0);
-  }
-}
-
-/** 21 Dec salon look: the plain bench is a warm oak bench with slab ends, two back posts, a low back rail and one red seat pad (same footprint, seat top 0.46 as before). */
-function plainBench(g: THREE.Group, w: number): void {
-  rb(g, w * 0.96, 0.13, 0.52, 'oak', 0, 0.27, 0.02, 0.06, 1);
-  bx(g, w * 0.94, 0.04, 0.07, 'tan', 0, 0.38, 0.265, 0);
-  for (const x of [-w / 2 + 0.22, w / 2 - 0.22]) rb(g, 0.15, 0.3, 0.44, 'walnut', x, 0, 0.02, 0.05, 1);
-  bx(g, w - 0.5, 0.08, 0.08, 'walnut', 0, 0.1, 0.02, 0);
-  for (const x of [-w / 2 + 0.16, w / 2 - 0.16]) bx(g, 0.12, 0.5, 0.12, 'walnut', x, 0.34, -0.2, 0);
-  rb(g, w * 0.94, 0.3, 0.1, 'oak', 0, 0.58, -0.2, 0.05, 1);
-  bx(g, w * 0.94, 0.035, 0.1, 'tan', 0, 0.86, -0.2, 0);
-  rb(g, w * 0.74, 0.06, 0.4, 'crimson', 0, 0.4, 0.05, 0.03, 1);
-  // Two wooden pegs on each end slab: a plain piece, well made (no metal at common rank).
-  for (const s of [-1, 1]) for (const y of [0.08, 0.22]) cy(g, 0.022, 0.022, 0.02, 'sand', s * (w / 2 - 0.22 + 0.085), y, 0.02, 5).rotation.z = Math.PI / 2;
-}
-
-/** ICONS R12: the plank bench = THREE loose boards with gaps and iron nail heads on walnut slab ends (the plain bench is one sand slab). Top 0.46. */
-function plankBench(g: THREE.Group, w: number): void {
-  const bd = 0.17;
-  [-0.19, 0, 0.19].forEach((z, i) => {
-    rb(g, w * 0.97 - (i === 1 ? 0.06 : 0), 0.13, bd, i === 1 ? 'tan' : 'oak', 0, 0.33, z, 0.05, 2);
-    for (const x of [-w / 2 + 0.22, w / 2 - 0.22]) bx(g, 0.05, 0.02, 0.05, iron('dusk'), x, 0.455, z, 0);
-  });
-  for (const x of [-w / 2 + 0.22, w / 2 - 0.22]) rb(g, 0.15, 0.34, 0.46, 'walnut', x, 0, 0, 0.05);
-  rb(g, w - 0.5, 0.09, 0.09, 'walnut', 0, 0.12, 0, 0.03);
-}
-
-/** The settle (sofa): a high panelled back, fat arms with brass balls and one long cushion. */
-function settle(g: THREE.Group, w: number): void {
-  rb(g, w * 0.94, 0.4, 0.66, 'oak', 0, 0, 0.02, 0.05);
-  rb(g, w * 0.98, 1.24, 0.16, 'oak', 0, 0.26, -0.27, 0.1, 2);
-  for (let i = 0; i < 3; i++) rb(g, w * 0.25, 0.46, 0.04, 'clay', (i - 1) * w * 0.29, 0.92, -0.18, 0.03);
-  rb(g, w * 0.8, 0.16, 0.58, 'crimson', 0, 0.38, 0.06, 0.07, 2);
-  rb(g, w * 0.8, 0.34, 0.12, 'red', 0, 0.52, -0.16, 0.06, 2);
-  for (const s of [-1, 1]) {
-    rb(g, 0.17, 0.78, 0.7, 'walnut', s * (w / 2 - 0.085), 0, 0.02, 0.07, 2);
-    sph(g, 0.085, brass(), s * (w / 2 - 0.085), 0.82, 0.3);
-  }
-}
 
 /** The register: a fat wooden till with a cream price window, round keys, a brass crank and an open coin tray. */
 function register(g: THREE.Group): void {
@@ -281,28 +125,6 @@ function register(g: THREE.Group): void {
 }
 
 /**
- * The tap stand: a slate drip base (tavern/barLooks3d.ts stands its glass gauges on the base front at x = +-0.22, so the base top
- * stays at 0.07), a fat silver tower with a cross beam, two brass spouts and two BIG paddle handles (red and green).
- */
-function tapStand(g: THREE.Group): void {
-  rb(g, 0.84, 0.07, 0.5, 'dusk', 0, 0, 0, 0.025);
-  rb(g, 0.24, 0.42, 0.2, iron('silver'), 0, 0.07, -0.12, 0.06);
-  rb(g, 0.8, 0.17, 0.2, iron('silver'), 0, 0.42, -0.12, 0.07, 2);
-  rb(g, 0.2, 0.09, 0.03, glow('butter', 0.5), 0, 0.46, -0.015, 0.01);
-  [-0.22, 0.22].forEach((x, i) => {
-    cy(g, 0.055, 0.045, 0.13, brass(), x, 0.3, -0.04, 8);
-    rb(g, 0.1, 0.1, 0.14, brass(), x, 0.4, -0.05, 0.03);
-    // ICONS R12: two coloured handles must read at 32 px. OP-4 (owner 17 Dec: "the tap handles look odd": the square paddles read as two
-    // bottles): classic beer-tap handles now, a brass collar, a round handle that widens to the top in the tap's colour, a cream label
-    // band and a brass cap.
-    cy(g, 0.05, 0.05, 0.07, brass(), x, 0.57, -0.11, 8);
-    cy(g, 0.072, 0.04, 0.36, i === 0 ? 'crimson' : 'green', x, 0.64, -0.11, 8);
-    cy(g, 0.075, 0.066, 0.07, 'cream', x, 0.85, -0.11, 8);
-    cy(g, 0.055, 0.074, 0.045, brass(), x, 1.0, -0.11, 8);
-  });
-}
-
-/**
  * THE TAVERN LOOP: the food counter on the bar: two oak steps, four dishes on them (tavern/kitchenDishes3d.ts COUNTER_SPOTS stands the plates
  * on the front step at y 0.1 and the back step at y 0.34), linen runners, a brass rail at the guests' side and a dark back like a crate.
  */
@@ -315,22 +137,6 @@ function foodCounter(g: THREE.Group): void {
   for (const x of [-0.44, 0.44]) cy(g, 0.022, 0.022, 0.12, brass(), x, 0.1, 0.41, 8);
   bx(g, 0.88, 0.028, 0.028, brass(), 0, 0.2, 0.41, 0);
   for (const x of [-0.22, 0.22]) bx(g, 0.3, 0.13, 0.012, 'tan', x, 0.15, -0.452, 0);
-}
-
-function bardStool(g: THREE.Group): void {
-  stool(g, 0.72, 'crimson');
-  sph(g, 0.04, 'gold', 0, 0.86, 0);
-  const lute = sph(g, 0.18, 'clay', 0.2, 0.2, 0.3);
-  lute.scale.set(1, 1.2, 0.5);
-  rod(g, [0.2, 0.32, 0.3], [0.27, 0.76, 0.25], 0.04, 'walnut', 8);
-  rb(g, 0.1, 0.1, 0.06, 'gold', 0.275, 0.74, 0.25, 0.02);
-  cy(g, 0.055, 0.055, 0.012, 'walnut', 0.2, 0.22, 0.385, 8).rotation.x = Math.PI / 2;
-}
-
-function barrelTable(g: THREE.Group): void {
-  fatBarrel(g, 0, 0, 0, 0.92, 'oak', iron('steel'), 'tan', false);
-  cy(g, 0.47, 0.47, 0.07, 'tan', 0, 0.83, 0, 16);
-  tankard(g, 0.12, 0.9, 0.08, 'oak');
 }
 
 // ---------- kitchen and brewing ----------
@@ -442,21 +248,6 @@ function hatch(g: THREE.Group, w: number): void {
   cy(g, 0.17, 0.12, 0.05, 'walnut', -w * 0.3, 0.88, 0.1, 10);
 }
 
-function brewing(g: THREE.Group): void {
-  fatBarrel(g, 0, 0, 0, 1.15, 'oak', iron('steel'), 'tan');
-  // A fat brass bung with a glass airlock bubble.
-  cy(g, 0.1, 0.12, 0.09, brass(), 0, 1.04, 0, 10);
-  rod(g, [0, 1.12, 0], [0, 1.26, 0], 0.035, brass(), 8);
-  sph(g, 0.09, glass('cyan', 0.6), 0, 1.33, 0);
-  // A tankard carved into the sign between the hoops. Step the foam over the rim.
-  rb(g, 0.4, 0.26, 0.048, 'walnut', 0, 0.566, 0.47, 0.022);
-  bx(g, 0.17, 0.135, 0.014, 'tan', -0.035, 0.6, 0.499, 0);
-  bx(g, 0.1, 0.11, 0.012, 'tan', 0.09, 0.615, 0.497, 0);
-  bx(g, 0.05, 0.05, 0.012, 'walnut', 0.075, 0.645, 0.501, 0);
-  bx(g, 0.21, 0.045, 0.018, 'cream', -0.035, 0.73, 0.502, 0);
-  bx(g, 0.09, 0.035, 0.014, 'cream', -0.055, 0.765, 0.5, 0);
-}
-
 function crate(g: THREE.Group): void {
   rb(g, 0.8, 0.74, 0.8, 'tan', 0, 0.02, 0, 0.03);
   for (const y of [0, 0.66]) for (const s of [-1, 1]) {
@@ -541,16 +332,6 @@ function bed(g: THREE.Group, w: number, d: number): void {
   rb(g, w * 0.94, 0.36, 0.13, 'oak', 0, 0.2, d / 2 - 0.09, 0.06);
 }
 
-/** A table lamp: a brass chamber stick with a ring handle and a fat candle (a real light). */
-function candleLamp(g: THREE.Group): void {
-  cy(g, 0.2, 0.22, 0.045, brass(), 0, 0, 0, 12);
-  ring(g, 0.07, 0.025, brass(), 0.24, 0.05, 0, 10);
-  cy(g, 0.085, 0.1, 0.06, brass(), 0, 0.04, 0, 10);
-  cy(g, 0.06, 0.065, 0.24, 'cream', 0, 0.09, 0, 8);
-  cy(g, 0.07, 0.07, 0.025, 'white', 0, 0.31, 0, 8);
-  fire(g, 0, 0.33, 0, 0.07, 1.6, 3);
-}
-
 function pot(g: THREE.Group, c: PaletteName, rim: PaletteName, plant: (top: number) => void, r = 0.2): void {
   cy(g, r, r * 0.72, r * 1.4, c, 0, 0, 0, 12);
   cy(g, r * 1.14, r * 1.14, 0.07, rim, 0, r * 1.4 - 0.02, 0, 12);
@@ -574,15 +355,6 @@ function pottedFlowers(g: THREE.Group): void {
       sph(g, 0.03, 'gold', x, t + y + 0.06, z);
     }
   });
-}
-
-function candleStand(g: THREE.Group): void {
-  cy(g, 0.2, 0.24, 0.06, 'oak', 0, 0, 0, 12);
-  cy(g, 0.06, 0.08, 0.3, 'oak', 0, 0.06, 0, 8);
-  sph(g, 0.09, brass(), 0, 0.26, 0);
-  cy(g, 0.16, 0.08, 0.06, brass(), 0, 0.36, 0, 10);
-  cy(g, 0.065, 0.07, 0.2, 'cream', 0, 0.42, 0, 8);
-  fire(g, 0, 0.62, 0, 0.07, 1.6, 3);
 }
 
 // ---------- outdoor lamps ----------
@@ -632,37 +404,6 @@ export function lanternPost(base: THREE.Group): THREE.Group {
 }
 
 // ---------- round 1b: the thin stands, the trestle set, desks, grand chairs, wall lights ----------
-
-function trestleTable(g: THREE.Group, w: number, d: number): void {
-  rb(g, w * 0.98, 0.14, d * 0.94, 'oak', 0, 0.66, 0, 0.06, 2);
-  for (const z of [-d * 0.16, d * 0.16]) bx(g, w * 0.92, 0.008, 0.022, 'walnut', 0, 0.8, z, 0);
-  for (const x of [-w / 2 + 0.36, w / 2 - 0.36]) {
-    rb(g, 0.18, 0.56, 0.2, 'walnut', x, 0.1, 0, 0.05);
-    rb(g, 0.22, 0.12, d * 0.84, 'walnut', x, 0, 0, 0.05);
-    rb(g, 0.16, 0.1, d * 0.74, 'walnut', x, 0.57, 0, 0.04);
-  }
-  rb(g, w - 0.6, 0.12, 0.1, 'walnut', 0, 0.26, 0, 0.04);
-}
-
-function trestleBench(g: THREE.Group, w: number): void {
-  rb(g, w * 0.97, 0.13, 0.52, 'oak', 0, 0.33, 0, 0.06, 2);
-  // ICONS R12: walnut crossed legs (the plank bench has slab ends, the plain bench sand ones) with a fat stretcher.
-  for (const x of [-w / 2 + 0.3, w / 2 - 0.3]) for (const s of [-1, 1]) rod(g, [x, 0.36, s * 0.04], [x, 0, s * 0.24], 0.075, 'walnut', 8);
-  rb(g, w - 0.56, 0.1, 0.1, 'walnut', 0, 0.16, 0, 0.03);
-}
-
-function roundTable(g: THREE.Group, w: number): void {
-  // 21 Dec look round (point 7): an OAK top (was a bleached sand disc) with a worn tan rim and two plank seams, a walnut foot.
-  const r = w * 0.47;
-  cy(g, r, r, 0.1, 'oak', 0, 0.7, 0, 22);
-  cy(g, r * 0.9, r, 0.022, 'oak', 0, 0.798, 0, 22);
-  cy(g, r * 1.01, r * 1.01, 0.03, 'tan', 0, 0.7, 0, 22);
-  for (const x of [-r * 0.34, r * 0.34]) bx(g, 0.02, 0.006, r * 2 * Math.sqrt(1 - (x / r) ** 2) * 0.86, 'walnut', x, 0.82, 0, 0);
-  cy(g, r * 0.9, r * 0.8, 0.07, 'walnut', 0, 0.63, 0, 22);
-  cy(g, 0.17, 0.22, 0.64, 'walnut', 0, 0, 0, 12);
-  cy(g, 0.42, 0.46, 0.08, 'walnut', 0, 0, 0, 14);
-  fatCandle(g, 0, 0.82, 0, 0.2);
-}
 
 function desk(g: THREE.Group, w: number, d: number, wood: PaletteName, top: PaletteName, writing = false): void {
   rb(g, w * 0.98, 0.13, d * 0.9, top, 0, 0.71 - (top === 'oak' ? 0.04 : 0), 0, 0.055, 2);
@@ -796,21 +537,6 @@ function brazier(g: THREE.Group): void {
   fire(g, 0, 1.26, 0, 0.16, 2.6, 4.5);
 }
 
-function kegRack(g: THREE.Group, w: number): void {
-  for (const x of [-w / 2 + 0.14, 0, w / 2 - 0.14]) rb(g, 0.16, 0.3, 0.76, 'walnut', x, 0, 0, 0.05);
-  const lying = (x: number, y: number, s: number): void => {
-    const k = fatBarrel(g, 0, 0, 0, s, 'oak', iron('steel'), 'sand', false);
-    k.rotation.x = Math.PI / 2;
-    k.position.set(x, y + 0.42 * s, -0.45 * s + 0.02);
-    const tap = cy(g, 0.045, 0.045, 0.14, brass(), 0, 0, 0, 8);
-    tap.rotation.x = Math.PI / 2;
-    tap.position.set(x, y + 0.2 * s, 0.45 * s + 0.06);
-  };
-  lying(-w / 4, 0.08, 0.72);
-  lying(w / 4, 0.08, 0.72);
-  lying(0, 0.6, 0.62);
-}
-
 const WALL = -0.06; // the wall plane (models/wall.ts W)
 
 function wallTorch(g: THREE.Group): void {
@@ -823,66 +549,20 @@ function wallTorch(g: THREE.Group): void {
   fire(g, 0, 1.26, 0.22, 0.11, 2.2, 4);
 }
 
-function hangingLantern(g: THREE.Group): void {
-  rb(g, 0.14, 0.3, 0.07, iron('dusk'), 0, 1.38, WALL + 0.035, 0.03);
-  rod(g, [0, 1.6, WALL + 0.03], [0, 1.62, 0.32], 0.04, iron('dusk'), 6);
-  rod(g, [0, 1.62, 0.28], [0, 1.42, 0.28], 0.022, iron('dusk'), 6);
-  cy(g, 0.06, 0.2, 0.12, iron('dusk'), 0, 1.3, 0.28, 4).rotation.y = Math.PI / 4;
-  rb(g, 0.24, 0.3, 0.24, glow('butter', 1.1), 0, 1.0, 0.28, 0.04);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(g, 0.035, 0.3, 0.035, iron('dusk'), sx * 0.12, 1.0, 0.28 + sz * 0.12, 0);
-  rb(g, 0.3, 0.06, 0.3, iron('dusk'), 0, 0.95, 0.28, 0.02);
-  fire(g, 0, 1.06, 0.28, 0.06, 1.8, 3.5);
-}
-
 /** Round 1 (2 Dec): the rebuilt pieces by furniture type id. */
 export const CHUNKY_MODELS: Record<string, Build> = {
-  bar: (g) => barRun(g, 1, 'bar'),
-  counter: (g, w) => barRun(g, w, 'counter'),
-  // ICONS R12: the counter extension = the bar run + a striped bar towel over its front nose (the plain bar piece has none).
-  counter_ext: (g) => {
-    barRun(g, 1, 'extension');
-    rb(g, 0.3, 0.03, 0.2, 'cream', 0.18, 1.125, 0.4, 0.012);
-    rb(g, 0.3, 0.42, 0.035, 'cream', 0.18, 0.72, 0.575, 0.015);
-    for (const y of [0.8, 0.92]) bx(g, 0.31, 0.04, 0.04, 'crimson', 0.18, y, 0.586, 0);
-  },
-  table,
-  long_table: longTable,
-  chair,
-  bar_stool: (g) => stool(g),
-  hearth_stool: (g) => stool(g, 0.4, 'clay', 'tan'),
-  plank_stool: plankStool,
-  bard_stool: bardStool,
-  sofa: (g, w) => settle(g, w),
-  bench: (g, w) => plainBench(g, w),
-  plank_bench: (g, w) => plankBench(g, w),
-  cushion_bench: (g, w) => bench(g, w, 'oak', 'walnut', 'crimson'),
   register,
-  tap_stand: tapStand,
   food_counter: foodCounter,
-  barrel_table: barrelTable,
   stove: (g, w) => stove(g, w),
   serving_hatch: (g, w) => hatch(g, w),
   prep_table: prepTable,
   sink,
-  brewing_barrel: brewing,
-  barrel: (g) => { fatBarrel(g, 0, 0, 0, 1, 'oak', iron('steel')); tankard(g, 0.1, 0.925, 0.05, 'walnut', false); },
-  farm_barrel: (g) => {
-    fatBarrel(g, 0, 0, 0, 1, 'oak', iron('steel'), 'navy');
-    cy(g, 0.27, 0.27, 0.012, glass('sky', 0.7), 0, 0.925, 0, 14);
-    rod(g, [0.1, 0.93, 0.05], [0.32, 1.26, -0.16], 0.03, 'tan', 8);
-    cy(g, 0.09, 0.07, 0.08, 'tan', 0.1, 0.9, 0.05, 8);
-  },
   crate,
   bed,
-  lamp: candleLamp,
   plant,
   potted_flowers: pottedFlowers,
-  candle_stand: candleStand,
   glass_lamp: glassLamp,
   lantern_post: lanternPost,
-  trestle_table: trestleTable,
-  trestle_bench: (g, w) => trestleBench(g, w),
-  round_table: (g, w) => roundTable(g, w),
   desk: (g, w, d) => desk(g, w, d, 'walnut', 'tan'),
   writing_desk: (g, w, d) => desk(g, w, d, 'walnut', 'oak', true),
   gilded_chair: gildedChair,
@@ -891,7 +571,5 @@ export const CHUNKY_MODELS: Record<string, Build> = {
   banner_stand: bannerStand,
   candelabra,
   iron_brazier: brazier,
-  keg_rack: (g, w) => kegRack(g, w),
   wall_torch: wallTorch,
-  hanging_lantern: hangingLantern,
 };

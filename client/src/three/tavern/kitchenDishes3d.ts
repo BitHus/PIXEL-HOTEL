@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BREW_HEAD } from '../models/tavernCraft.ts';
 import { brewReady, cookReady, getFurnitureType, recalled, STASH_SLOTS, type MaterialId, type TavernView } from '@pixel-hotel/shared';
 import type { RoomView3d } from '../room/roomView.ts';
 import { bakedCarryModel, mergeBaked } from './carryModels3d.ts';
@@ -116,8 +117,8 @@ export class KitchenDishes3d {
         const left = portions[i];
         const plate = left === undefined ? counterPlate(dish) : left === 0 ? counterPlate(dish, true) : platePile(dish, left);
         if (barrel) {
-          // On the raised fatBarrel lid, just forward of the brass airlock.
-          plate.position.set(-0.15, 0.925 * 1.15 + 0.002, 0.18);
+          // On the cask's boarded head, just forward of the brass airlock.
+          plate.position.set(-0.13, BREW_HEAD + 0.002, 0.16);
           plate.rotation.y = Math.PI;
           plate.scale.setScalar(1.24);
         } else if (stove) {

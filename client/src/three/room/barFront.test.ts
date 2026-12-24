@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { createNewPlayer, type Facing } from '@pixel-hotel/shared';
 import { barFront } from './barFront.ts';
 import { mergeInto, staticMeshes } from './mergeStatic.ts';
-import { furnitureModel } from '../models.ts';
-import { mat, U } from '../kit.ts';
-import { CHUNKY_MODELS } from '../models/chunky.ts';
+import { furnitureModel, HAND_MADE } from '../models.ts';
+import { U } from '../kit.ts';
+import { craftFinish } from '../models/craft.ts';
 
 const none = new Set<number>();
 const row = (facing: Facing = 'down') => {
@@ -20,14 +20,22 @@ const bounds = (parts: THREE.Mesh[]) => {
   return box;
 };
 
-describe('tavern bar crest', () => {
-  it('uses the same oak and walnut on every modular segment, including short runs', () => {
+describe('tavern bar front', () => {
+  it('is made of the same painted wood, iron and brass as every modular segment', () => {
     const segment = new THREE.Group();
-    CHUNKY_MODELS.bar!(segment, 1, 1);
+    HAND_MADE.bar!(segment, 1, 1);
     const materials = staticMeshes(segment).map(m => m.material);
-    expect(materials).toContain(mat('oak'));
-    expect(materials).toContain(mat('walnut'));
-    for (const colour of ['green', 'forest', 'pine'] as const) expect(materials).not.toContain(mat(colour));
+    for (const tone of ['oak', 'petrol', 'brass'] as const) expect(materials).toContain(craftFinish(tone));
+    for (const part of barFront(row(), none, none)) expect(materials).toContain(part.material);
+  });
+
+  it('tiles without a gap: the top reaches both x ends of the cell exactly', () => {
+    const segment = new THREE.Group();
+    HAND_MADE.bar!(segment, 1, 1);
+    const box = bounds(staticMeshes(segment));
+    expect(box.min.x).toBeCloseTo(-0.5, 5);
+    expect(box.max.x).toBeCloseTo(0.5, 5);
+    expect(box.max.y).toBeCloseTo(1.12, 5);
   });
 
   it('uses the starter run and adds no call to the existing lean furniture batch', () => {
@@ -45,7 +53,7 @@ describe('tavern bar crest', () => {
     expect(calls(parts)).toBe(calls([]));
   });
 
-  it('centres the inlay on the guest side and stays inside the oak top in all orientations', () => {
+  it('centres the joinery on the guest side and stays inside the oak top in all orientations', () => {
     for (const facing of ['down', 'right', 'up', 'left'] as const) {
       const box = bounds(barFront(row(facing).reverse(), none, none));
       const horizontal = facing === 'down' || facing === 'up';

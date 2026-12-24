@@ -290,3 +290,44 @@ export function lying(g: G, id: string, size: number, x: number, y: number, z: n
 export function sunk(g: G, id: string, y: number, x = 0, z = -0.005, size = 0.235): void {
   set(fish(g, id, size), x, y + fishHalf(id, size) * 0.2, z, 0.35, 0, -Math.PI / 2);
 }
+/** A flat PICTURE of a fish lying on a surface at height `y` (the badge of a fish pie): its own outline and colours, `size` long, about 60 triangles. */
+export function fishPicture(g: G, id: string, size: number, y: number): void {
+  const k = FISH_CHARMS[id] ?? FISH_CHARMS.mudfin!;
+  const o = fishLookOf(id) ?? fishLookOf('mudfin')!;
+  // a shade deeper than the fish itself: candlelight falls straight on a flat picture and bleaches it
+  const c = (h: string): C => solid(`#${new THREE.Color(h).multiplyScalar(0.62).getHexString()}`, 0.85);
+  const p = group(g);
+  p.scale.setScalar(size / fishLen(o));
+  set(p, 0, y, 0, 0.35);
+  const mid0 = id === 'moonscale_eel' ? 0 : -0.18; // the tail fin sticks out: centre the whole length
+  let layer = 0;
+  const lay = (pts: readonly (readonly [number, number])[], col: C, x = 0, up = 0): void => {
+    const shape = new THREE.Shape(pts.map(([u, v]) => new THREE.Vector2(u, v)));
+    put(p, new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), col, x + mid0, 0.012 * layer++, -up, true);
+  };
+  if (id === 'moonscale_eel') {
+    // an eel has no fish body: one S-shaped ribbon with a round head
+    const n = 9;
+    const mid = Array.from({ length: n }, (_, i): [number, number, number] => [-0.68 + i * 0.18, 0.2 * Math.sin(i * 0.85), i === 0 ? 0.17 : 0.21 - i * 0.019]);
+    lay([...mid.map(([x, u, w]) => [x, u + w] as const), ...mid.slice().reverse().map(([x, u, w]) => [x, u - w] as const)], c(k.m));
+    lay([...mid.slice(1).map(([x, u, w]) => [x, u - w * 0.3] as const), ...mid.slice(1).reverse().map(([x, u, w]) => [x, u - w] as const)], c(k.l));
+    lay(Array.from({ length: 8 }, (_, i) => [0.24 * Math.cos((i / 8) * 6.283), 0.21 * Math.sin((i / 8) * 6.283)] as const), c(k.m), -0.7, 0.01);
+    lay([[-0.045, 0], [0, -0.045], [0.045, 0], [0, 0.045]], 'outline', -0.74, 0.04);
+    return;
+  }
+  const a = 0.6 * o.len;
+  const b = 0.6 * o.h;
+  const accent = c(k.a ?? k.d);
+  const finC = k.a && (o.marks === undefined || o.marks === 'stripes') ? accent : c(k.d);
+  const arc = (from: number, to: number, r = 1): [number, number][] => Array.from({ length: 7 }, (_, i) => [a * Math.cos(from + ((to - from) * i) / 6), b * r * Math.sin(from + ((to - from) * i) / 6)]);
+  lay(TAILS[o.tail], finC, a * 0.94);
+  const fin = DORSALS[o.dorsal];
+  lay(fin.length ? fin : [[-0.3, 0], [-0.22, 0.2], [-0.1, 0.08], [0, 0.22], [0.1, 0.08], [0.2, 0.18], [0.3, 0]], finC, -0.04, b * 0.76);
+  lay([[-0.14, 0.04], [0.1, -0.22], [0.2, 0.04]], finC, 0.1 * a, -b * 0.88);
+  lay([...arc(0, Math.PI), ...arc(Math.PI, Math.PI * 2).slice(1, -1)], c(k.m));
+  lay([...arc(Math.PI, Math.PI * 2, 0.98), [0, -b * 0.35]], c(k.l));
+  if (o.marks === 'stripes') for (const x of [-0.1, 0.3]) lay([[-0.06, -b * 0.5], [0.05, -b * 0.5], [0.05, b * 0.82], [-0.06, b * 0.82]], c(k.d), x * a);
+  else if (o.marks === 'spots' || o.marks === 'moss') for (const [x, u] of [[-0.15, 0.4], [0.2, 0.1], [0.45, 0.4]] as const) lay([[-0.09, 0], [0, -0.09], [0.09, 0], [0, 0.09]], accent, x * a, u * b);
+  else if (o.marks) lay([[-a * 0.4, 0], [a * 0.8, 0], [a * 0.7, b * 0.3], [-a * 0.4, b * 0.3]], o.marks === 'line' ? accent : c(k.d));
+  lay([[-0.075, 0], [0, -0.075], [0.075, 0], [0, 0.075]], 'outline', -a * 0.64, b * 0.2);
+}

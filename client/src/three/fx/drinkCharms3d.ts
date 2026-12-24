@@ -62,34 +62,38 @@ function glassMug(k: Ramp): Vessel {
   };
 }
 
-/** CIDER: a tall pint glass (wide mouth, narrow foot, NO handle: its own silhouette), the drink is the body, a low foam head. */
-function pint(k: Ramp): Vessel {
-  const top = 0.52;
-  const foot = 0.36;
-  const rAt = (y: number): number => foot + ((top - foot) * (y + 0.62)) / 1.24;
+/** CIDER (24 Dec, owner's sheet): a wooden stave mug, two iron hoops, a square wooden handle. The drink stands brimful over the rim as a
+ *  broad ring of its colour, with a small foam cap that leaves it in sight from above. */
+function woodMug(k: Ramp): Vessel {
+  const top = 0.5;
+  const foot = 0.56;
+  const rAt = (y: number): number => foot + ((top - foot) * (y + 0.68)) / 1.2;
+  const bar = (r: number, y: number, h: number, w: number): Part => ({ geo: rb(w, h, 0.17, 0.05), c: C.walnut, p: at(HANDLE, r, y), r: [0, HANDLE, 0] });
   return {
     parts: [
-      { geo: cy(foot + 0.03, foot + 0.04, 0.12, 32), c: GLASS, p: [0, -0.68, 0] },
-      { geo: cy(rAt(-0.2), foot, 0.42, 32), c: k.d, p: [0, -0.41, 0] },
-      { geo: cy(top, rAt(-0.2), 0.82, 32), c: k.m, p: [0, 0.21, 0] },
-      { geo: cy(top + 0.012, rAt(0.45) + 0.012, 0.1, 32), c: k.l, p: [0, 0.5, 0] },
-      { geo: ca(0.06, 0.56), c: C.white, p: at(LIT, rAt(0.05) - 0.025, 0.05), s: [0.5, 1, 1], r: [0, LIT, 0] },
-      ...foamHead(top, 0.62, k.a ?? C.white, false).slice(0, 4),
+      { geo: cy(top, foot, 1.2, 12), c: C.oak, p: [0, -0.08, 0] },
+      { geo: cy(rAt(-0.34) + 0.03, rAt(-0.52) + 0.03, 0.18, 24), c: C.pine, p: [0, -0.43, 0] },
+      { geo: cy(rAt(0.34) + 0.03, rAt(0.16) + 0.03, 0.18, 24), c: C.pine, p: [0, 0.25, 0] },
+      { geo: cy(top - 0.02, top + 0.05, 0.16, 24), c: k.m, p: [0, 0.58, 0] },
+      { geo: sp(top * 0.6), c: k.a ?? C.white, p: [-0.06, 0.68, -0.06], s: [1, 0.42, 1] },
+      { geo: sp(top * 0.34), c: k.a ?? C.white, p: [0.2, 0.68, 0.1], s: [1, 0.5, 1] },
+      bar(top + 0.13, 0.25, 0.15, 0.3), bar(top + 0.15, -0.35, 0.15, 0.3), bar(top + 0.27, -0.05, 0.72, 0.15),
     ],
-    bands: [[-0.36, rAt(-0.36)], [0.14, rAt(0.14)]],
-    top: [0.14, 0.92, 0.2],
+    bands: [[-0.1, rAt(-0.1)], [0.06, rAt(0.06)]],
+    top: [0.1, 0.88, 0.16],
   };
 }
 
-/** WINE / MEAD: a goblet, brass foot + stem + knop, a round glass cup that IS the drink, a brass rim, one highlight. */
+/** WINE / MEAD: a goblet, brass foot + stem + knop + lower cup (24 Dec, owner's sheet), the drink above it, a brass rim, one highlight. */
 function goblet(k: Ramp): Vessel {
   return {
     parts: [
       { geo: cy(0.42, 0.5, 0.12, 32), c: C.clay, p: [0, -0.86, 0] },
       { geo: cy(0.1, 0.14, 0.42, 16), c: C.amber, p: [0, -0.6, 0] },
       { geo: sp(0.16), c: C.amber, p: [0, -0.5, 0], s: [1, 0.7, 1] },
-      { geo: sp(0.36), c: k.m, p: [0, -0.16, 0], s: [1, 0.6, 1] },
-      { geo: cy(0.68, 0.36, 0.64, 32), c: k.m, p: [0, 0.16, 0] },
+      { geo: sp(0.36), c: C.clay, p: [0, -0.16, 0], s: [1, 0.6, 1] },
+      { geo: cy(0.5, 0.36, 0.28, 32), c: C.clay, p: [0, -0.02, 0] },
+      { geo: cy(0.68, 0.49, 0.38, 32), c: k.m, p: [0, 0.3, 0] },
       { geo: to(0.68, 0.065), c: C.amber, p: [0, 0.49, 0], r: [Math.PI / 2, 0, 0] },
       { geo: cy(0.64, 0.64, 0.03, 32), c: k.d, p: [0, 0.495, 0] },
       { geo: ca(0.07, 0.2), c: C.white, p: at(LIT, 0.47, 0.12), s: [0.6, 1, 1], r: [0, LIT, 0] },
@@ -258,7 +262,7 @@ function tierParts(v: Vessel, tier: DrinkTier, k: Ramp): Part[] {
   return out;
 }
 
-const VESSELS: Record<string, (k: Ramp) => Vessel> = { glass: glassMug, pint, goblet, flask, horn };
+const VESSELS: Record<string, (k: Ramp) => Vessel> = { glass: glassMug, pint: woodMug, goblet, flask, horn };
 
 /** SAME-MODEL RULE (owner 4 Dec): the local angle of the mug handle (tavern/carryModels3d.ts turns the model so it points +x). */
 export const DRINK_HANDLE_ANGLE = HANDLE;
