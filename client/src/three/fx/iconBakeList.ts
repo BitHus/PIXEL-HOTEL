@@ -38,11 +38,11 @@ const TOOL_UI: readonly [string, string, Ramp][] = [
 // Starter equipment stays distinct from the first copper upgrade.
 const STARTER = R(C.walnut, C.tan, C.cream);
 const TOOL_ITEMS: readonly [string, string, Ramp][] = [
-  ['starter_pickaxe', 'pickaxe_starter', STARTER], ['starter_axe', 'axe', STARTER],
+  ['starter_pickaxe', 'pickaxe_starter', STARTER], ['starter_axe', 'axe_starter', STARTER],
   ['starter_sword', 'sword_starter', STARTER], ['starter_rod', 'rod_starter', STARTER],
   ['copper_pickaxe', 'pickaxe_copper', METALS.copper!], ['iron_pickaxe', 'pickaxe_iron', METALS.iron!], ['steel_pickaxe', 'pickaxe_steel', METALS.steel!],
-  ['copper_axe', 'axe', METALS.copper!], ['iron_axe', 'axe', METALS.iron!], ['steel_axe', 'axe', METALS.steel!],
-  ['copper_shovel', 'shovel', METALS.copper!], ['iron_shovel', 'shovel', METALS.iron!], ['steel_shovel', 'shovel', METALS.steel!],
+  ['copper_axe', 'axe_copper', METALS.copper!], ['iron_axe', 'axe_iron', METALS.iron!], ['steel_axe', 'axe_steel', METALS.steel!],
+  ['copper_shovel', 'shovel_copper', METALS.copper!], ['iron_shovel', 'shovel_iron', METALS.iron!], ['steel_shovel', 'shovel_steel', METALS.steel!],
   ['copper_sword', 'sword_copper', METALS.copper!], ['iron_sword', 'sword_iron', METALS.iron!], ['mithril_sword', 'sword_mithril', METALS.mithril!],
   ['copper_reel_rod', 'rod_copper', METALS.copper!], ['mithril_rod', 'rod_mithril', METALS.mithril!],
   ['bucket', 'bucket', METALS.iron!], ['bucket_full', 'bucket_full', METALS.iron!],

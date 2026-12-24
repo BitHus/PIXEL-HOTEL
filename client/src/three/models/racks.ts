@@ -52,12 +52,15 @@ export function rodRack(g: THREE.Group, w: number): void {
   c.finish(g);
 }
 
-/** A pickaxe hanging by its head on two pegs: a curved forged head, an iron eye, a thick ash handle. (x, y) = the eye. */
+/** A pickaxe hanging by its head on two pegs, the miner's pick of the design sheet: thick bevelled arms, a square eye with the haft's wedge
+ *  on top, a leather grip and an iron butt. (x, y) = the eye. */
 function hungPick(c: Craft, x: number, y: number, z: number, handle: Tone, turn: number): void {
   c.at([x, y, z], [0, 0, turn], 1, () => {
-    c.board(0.075, 0.86, 0.065, handle, 0, -0.84, 0, { edge: 0.018, grain: 'y', taper: [0.8, 0.9] });
-    c.sawn([[-0.31, -0.13], [-0.18, -0.035], [0, -0.01], [0.18, -0.035], [0.31, -0.13], [0.21, 0.035], [0.08, 0.085], [-0.08, 0.085], [-0.21, 0.035]], 0.08, 'ironPale', 0, 0.0, 0.0, { grain: 'x', edge: 0.02 });
-    c.board(0.14, 0.14, 0.12, 'ironDark', 0, -0.035, 0, { edge: 0.022 });
+    c.board(0.085, 0.9, 0.08, handle, 0, -0.84, 0, { edge: 0.022, grain: 'y' });
+    c.turn([[0, -0.78], [0.06, -0.77], [0.066, -0.72], [0.056, -0.68], [0.066, -0.63], [0.056, -0.59], [0.066, -0.54], [0.06, -0.49], [0, -0.48]], 8, 'wine', 0, 0, 0);
+    c.board(0.12, 0.1, 0.112, 'ironDark', 0, -0.88, 0, { edge: 0.024 });
+    c.sawn([[-0.315, -0.17], [-0.2, -0.065], [0, -0.05], [0.2, -0.065], [0.315, -0.17], [0.27, 0], [0.16, 0.055], [-0.16, 0.055], [-0.27, 0]], 0.1, 'ironPale', 0, 0, 0, { grain: 'x', edge: 0.028 });
+    c.board(0.17, 0.16, 0.16, 'ironDark', 0, -0.09, 0, { edge: 0.03 });
   });
 }
 /** PICK RACK: two picks side by side on a pegged board, a coil of rope between them. */
@@ -90,7 +93,8 @@ export function toolRack(g: THREE.Group, w: number): void {
   c.board(k * 2 + 0.2, 0.09, 0.34, 'chestnut', 0, 1.6, z0 + 0.1, { edge: 0.028, streaks: 2 });
   const z = z0 + 0.25;
   const pole = (x: number, y: number, tone: Tone): void => {
-    c.turn([[0.034, y], [0.03, 1.46], [0, 1.47]], 7, tone, x, 0, z);
+    c.turn([[0.042, y], [0.038, 1.46], [0, 1.47]], 7, tone, x, 0, z);
+    c.turn([[0, 0.83], [0.052, 0.84], [0.056, 0.9], [0.048, 0.93], [0.056, 0.99], [0.048, 1.02], [0.056, 1.08], [0.05, 1.12], [0, 1.13]], 7, 'wine', x, 0, z);
     for (const s of [-1, 1]) c.turn([[0.018, 0], [0.018, 0.1], [0.028, 0.11], [0, 0.13]], 5, 'chestnut', x + s * 0.048, 1.29, z0 + 0.17, { rot: [Math.PI / 2, 0, 0] });
   };
   // Spade.

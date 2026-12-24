@@ -3,10 +3,10 @@
 // point forward-down out of the fist (a ready stance; pose3d.ts swing/chop turn them through the arc from there).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ownedPickaxe, ownedRod, ownedWeapon, type GearId, type PaletteName } from '@pixel-hotel/shared';
+import { ownedAxe, ownedPickaxe, ownedRod, ownedShovel, ownedWeapon, type GearId, type PaletteName } from '@pixel-hotel/shared';
 import { mat, matLook } from '../kit.ts';
 import { C as HUE, ic } from '../fx/charmGeo.ts';
-import { bar, ngon, partGeo } from '../fx/toolGeo.ts';
+import { bar, col, ngon, partGeo } from '../fx/toolGeo.ts';
 import { axeLean, axeParts, broomParts, bucketParts, canParts, eyeParts, ladleLean, ladleParts, lanternLean, lanternParts, pickLean, pickParts, reelParts, rodGripParts, rodLean, ROD_LOOKS, ROD_RINGS, shovelParts, swordParts, type PickTier, type RodTier, type SwordTier, type ToolPart } from '../fx/toolTiers3d.ts';
 import type { HeldId } from './look3d.ts';
 
@@ -21,16 +21,8 @@ const ROD_TILT = 0.9;
 const ROD_BUTT_Y = -0.1;
 
 const BUILD: Record<HeldId, (a: Add) => void> = {
-  mug: (a) => {
-    a(C(0.075, 0.07, 0.16), 'oak', 0, 0.02, 0.09);
-    a(C(0.078, 0.078, 0.02), 'dusk', 0, 0.06, 0.09);
-    a(C(0.066, 0.066, 0.02), 'cream', 0, 0.1, 0.09);
-    a(B(0.03, 0.08, 0.04), 'walnut', 0, 0.02, 0.01);
-  },
-  plate: (a) => {
-    a(C(0.17, 0.14, 0.03, 14), 'cream', 0, 0, 0.12);
-    a(C(0.09, 0.1, 0.05, 8), 'rust', 0, 0.03, 0.12);
-  },
+  mug: (a) => placed(a, MUG, 1, 0),
+  plate: (a) => placed(a, PLATE, 1, 0),
   lute: (a) => {
     a(C(0.15, 0.16, 0.07, 14), 'oak', 0, -0.02, 0.16, Math.PI / 2);
     a(C(0.05, 0.05, 0.075, 10), 'outline', 0, -0.02, 0.2, Math.PI / 2);
@@ -42,8 +34,13 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
   pickaxe_copper: (a) => pick(a, 'copper'),
   pickaxe_iron: (a) => pick(a, 'iron'),
   pickaxe_steel: (a) => pick(a, 'steel'),
-  axe: (a) => placed(a, axeParts(FORGED), 0.3, 0.13),
-  shovel: (a) => placed(a, shovelParts(FORGED), 0.28, 0.08),
+  axe: (a) => hafted(a, axeParts('starter')),
+  axe_copper: (a) => hafted(a, axeParts('copper')),
+  axe_iron: (a) => hafted(a, axeParts('iron')),
+  axe_steel: (a) => hafted(a, axeParts('steel')),
+  shovel: (a) => hafted(a, shovelParts('iron')),
+  shovel_copper: (a) => hafted(a, shovelParts('copper')),
+  shovel_steel: (a) => hafted(a, shovelParts('steel')),
   // FISHING 14 Dec: the pole leaves the fist forward and up (ROD_TILT from the forearm line) and is long enough to reach out past
   // the doll's body toward the water (it was 0.9 at 0.5 rad: the tip stayed at the chest, hidden behind the body from behind).
   rod: (a) => rodParts(a, 'starter'),
@@ -71,10 +68,10 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
   broom: (a) => placed(a, broomParts(), 0.4, 0.1),
   ladle: (a) => placed(a, ladleParts(), 0.26, 0),
   // The townsfolk's light copies (TOWN_TOOLS).
-  pickaxe_lite: (a) => placed(a, pickLean(), 0.3, 0.13),
-  axe_lite: (a) => placed(a, axeLean(), 0.3, 0.13),
+  pickaxe_lite: (a) => placed(a, pickLean(), HAFT_K, HAFT_UP),
+  axe_lite: (a) => placed(a, axeLean(), HAFT_K, HAFT_UP),
   rod_lite: (a) => { for (const q of rodLean(ROD_LOOKS.starter, ROD_LEN, poleW('starter', 0))) a(partGeo(q), toolMat(q.c), 0, ROD_BUTT_Y, 0, ROD_TILT); },
-  ladle_lite: (a) => placed(a, ladleLean(HUE.clay), 0.26, 0),
+  ladle_lite: (a) => placed(a, ladleLean(HUE.steel), 0.26, 0),
   lantern_lite: (a) => placed(a, lanternLean(HUE.clay), 0.185, 0),
   // D6 KNIGHT: a plain iron pot helm (no plume: everyday, not the ultra rare knight_helm) carried by its rim, below the fist like the
   // lantern; the same model lies on the table while the knight eats (tavern/guests3d.ts). HOOK for the artist: polish freely.
@@ -95,12 +92,33 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
   },
 };
 
-/** The hand's axe and shovel: forged iron with a bright edge. */
-const FORGED = { d: HUE.slate, m: HUE.slate, l: HUE.silver };
 /** Icon units to hand units, and how far up so the fist closes on the grip. */
 const SWORD_K = 0.42;
 const blade = (a: Add, tier: SwordTier): void => placed(a, swordParts(tier), SWORD_K, 0.68 * SWORD_K);
-const pick = (a: Add, tier: PickTier): void => placed(a, pickParts(tier), 0.3, 0.13);
+/** The hafted tools (pickaxe, axe, shovel): big enough to read on a phone, the fist on the leather. */
+const HAFT_K = 0.36;
+const HAFT_UP = 0.17;
+const hafted = (a: Add, parts: readonly ToolPart[]): void => placed(a, parts, HAFT_K, HAFT_UP);
+const pick = (a: Add, tier: PickTier): void => hafted(a, pickParts(tier));
+
+const lump = (r: number, c: string, x: number, y: number, z: number, s: readonly [number, number, number] = [1, 1, 1]): ToolPart => ({ geo: ic(r), c, p: [x, y, z], s });
+/** The beer mug (sheet 'kleingoed'): oak staves, two iron hoops, a square ear in the fist, a head of foam. */
+const mugHoop = (y: number): ToolPart => ({ geo: col([[y - 0.014, 0.096, 0.096, 0.8], [y + 0.014, 0.093, 0.093, 1.2]], ngon(9)), c: HUE.slate, p: [0, 0, 0.11] });
+const MUG: readonly ToolPart[] = [
+  { geo: col([[-0.08, 0.09], [0.1, 0.084]], ngon(9), { sides: [1.1, 0.85, 1] }), c: HUE.oak, p: [0, 0, 0.11] },
+  mugHoop(-0.045), mugHoop(0.065),
+  { geo: bar([[-0.07, 0.055, 0.017, 0.02], [-0.14, 0.05, 0.017, 0.02], [-0.14, -0.04, 0.017, 0.02], [-0.07, -0.045, 0.017, 0.02]]).rotateY(-Math.PI / 2), c: HUE.walnut, p: [0, 0, 0.11] },
+  { geo: col([[0.088, 0.082, 0.082, 0.9], [0.115, 0.1, 0.1], [0.14, 0.07, 0.07, 1.08]], ngon(9)), c: HUE.cream, p: [0, 0, 0.11] },
+  lump(0.045, HUE.cream, 0.03, 0.138, 0.09), lump(0.04, HUE.cream, -0.035, 0.135, 0.13),
+];
+/** The dinner plate: a wooden dish with a roast leg, greens, potatoes and carrots. */
+const PLATE: readonly ToolPart[] = [
+  { geo: col([[-0.02, 0.1, 0.1, 0.75], [0.02, 0.19, 0.19, 1], [0.028, 0.165, 0.165, 1.2], [0.012, 0.13, 0.13, 0.85]], ngon(12)), c: HUE.oak, p: [0, 0, 0.14] },
+  lump(0.075, HUE.rust, -0.025, 0.06, 0.13, [1.15, 0.8, 0.9]),
+  { geo: bar([[0.04, 0.07, 0.014, 0.014], [0.115, 0.095, 0.014, 0.014], [0.135, 0.1, 0.026, 0.024]]), c: HUE.cream, p: [0, 0, 0.13] },
+  lump(0.05, HUE.green, -0.095, 0.03, 0.18, [1.1, 0.7, 1]), lump(0.036, HUE.butter, 0.07, 0.035, 0.2), lump(0.034, HUE.butter, 0.105, 0.032, 0.155),
+  lump(0.032, HUE.orange, -0.01, 0.03, 0.235, [1.2, 0.7, 1]), lump(0.03, HUE.orange, 0.03, 0.03, 0.225, [1, 0.7, 1.2]),
+];
 
 /** The icons keep to the 32 palette colours; in the world the tools use the in-between shades of the design sheet (CLAUDE.md 12). */
 const WORLD: Readonly<Record<string, string>> = {
@@ -152,7 +170,7 @@ function rodParts(a: Add, tier: RodTier): void {
     { geo: bar(pole, ngon(6)).rotateY(Math.PI / 2), c: k.pole },
     ...rodButt(tier),
     ...ROD_RINGS.flatMap((s) => rodEye(tier, s).map((q) => ({ ...q, p: [0, s * ROD_LEN, -bow(s)] as const }))),
-    ...(k.tip ? [{ geo: ic(0.04), c: k.tip, p: [0, ROD_LEN - 0.03, 0] as const, glow: 1.8 }] : []),
+    ...(k.tip ? [{ geo: ic(0.04), c: k.tip, p: [0, ROD_LEN - 0.03, 0] as const }] : []),
   ];
   for (const q of all) a(partGeo(q), toolMat(q.c, q.glow), 0, ROD_BUTT_Y, 0, ROD_TILT);
 }
@@ -190,7 +208,8 @@ const TOOL_GRIP: Partial<Record<HeldId, { rx: number; ry: number }>> = {
   pickaxe_steel: PICK_GRIP,
   // The axe is built with its blade to +x like its icon: a quarter turn makes the edge lead the strike.
   axe: { rx: Math.PI - TOOL_GRIP_ANGLE, ry: -Math.PI / 2 },
-  shovel: { rx: Math.PI - TOOL_GRIP_ANGLE, ry: 0 },
+  // The shovel's face is turned half out, so the blade shows from the front (flat on it was a stripe).
+  shovel: { rx: Math.PI - TOOL_GRIP_ANGLE, ry: -0.7 },
   bucket: HANG_GRIP,
   bucket_full: HANG_GRIP,
   can: HANG_GRIP,
@@ -199,6 +218,8 @@ const TOOL_GRIP: Partial<Record<HeldId, { rx: number; ry: number }>> = {
   broom: { rx: 0.72, ry: 0 },
   ladle: { rx: 0.4, ry: -Math.PI / 2 },
 };
+for (const id of ['axe_copper', 'axe_iron', 'axe_steel'] as const) TOOL_GRIP[id] = TOOL_GRIP.axe!;
+for (const id of ['shovel_copper', 'shovel_steel'] as const) TOOL_GRIP[id] = TOOL_GRIP.shovel!;
 for (const id of ['pickaxe', 'axe', 'ladle', 'lantern'] as const) TOOL_GRIP[`${id}_lite`] = TOOL_GRIP[id]!;
 const FIST_Y = -0.03;
 /** The tools that rest on the shoulder and strike (people/pose3d.ts TOOL_HOLD, 'chop'). */
@@ -252,7 +273,7 @@ function rodModel(tier: RodTier): THREE.Group {
     parent.add(j);
     parent = j;
   }
-  if (look.tip) parent.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.06, 0).translate(0, seg, 0), toolMat(look.tip, 1.8)));
+  if (look.tip) parent.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.06, 0).translate(0, seg, 0), toolMat(look.tip)));
   const tip = new THREE.Object3D();
   tip.name = HELD_TIP;
   tip.position.y = seg;
@@ -270,7 +291,11 @@ export function toolShapesOf(gear: readonly GearId[]): ToolShapes {
   const pick = ownedPickaxe(gear)?.id;
   const sword = ownedWeapon(gear)?.id;
   const rod = ownedRod(gear)?.id;
+  const axe = ownedAxe(gear)?.id;
+  const shovel = ownedShovel(gear)?.id;
   return {
+    axe: axe === 'copper_axe' ? 'axe_copper' : axe === 'iron_axe' ? 'axe_iron' : axe === 'steel_axe' ? 'axe_steel' : 'axe',
+    shovel: shovel === 'copper_shovel' ? 'shovel_copper' : shovel === 'steel_shovel' ? 'shovel_steel' : 'shovel',
     pickaxe: pick === 'copper_pickaxe' ? 'pickaxe_copper' : pick === 'iron_pickaxe' ? 'pickaxe_iron' : pick === 'steel_pickaxe' ? 'pickaxe_steel' : 'pickaxe',
     sword: sword === 'copper_sword' ? 'fight_sword_copper' : sword === 'iron_sword' ? 'fight_sword_iron' : sword === 'mithril_sword' ? 'fight_sword_mithril' : 'fight_sword',
     rod: rod === 'copper_reel_rod' ? 'rod_copper' : rod === 'mithril_rod' ? 'rod_mithril' : 'rod',
