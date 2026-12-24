@@ -21,6 +21,7 @@ import { jumpToRecipe, showRecipeGrid } from './recipeJump.ts';
 import './recipeGrid.css';
 import { createAgainMemory, type AgainMemory } from './againMemory.ts';
 import { helpFold, iconBox, panelShell } from './panelShell.ts';
+import { stationHead, stationWork } from './stationWork.ts';
 
 export type RecipeInput = { id: MaterialId; have: number; need: number };
 
@@ -314,18 +315,21 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
       const key = left > 0 ? undefined : `${mine.stoveUid}:${mine.food}:${mine.readyAt}:${mine.qty}:${mine.bonus ?? 0}`;
       if (key && key === readyKey) return;
       readyKey = key;
-      const box = el('div', `panel-info cook-state${left > 0 ? '' : ' ready'}`);
-      box.append(el('div', 'catalog-name', `${cookYield(mine)} x ${food.name}`));
-      if ((mine.bonus ?? 0) > 0) box.append(el('div', 'catalog-sub', `${mine.qty} from the crops and ${mine.bonus} from the prep table${mine.bonus === 1 ? '' : 's'}.`));
+      const lines: HTMLElement[] = [];
+      if ((mine.bonus ?? 0) > 0) lines.push(el('div', 'catalog-sub', `${mine.qty} from the crops and ${mine.bonus} from the prep table${mine.bonus === 1 ? '' : 's'}.`));
+      const title = `${cookYield(mine)} x ${food.name}`;
       if (left > 0) {
-        const total = cookMs(food, player ? bonusesOf(player) : undefined);
-        box.append(vesselBar('pot', (1 - left / total) * 100, iconBox(materialIconUrl(food.id))), el('div', 'catalog-sub', `Cooking: ready in ${cookTimeText(left)}. It cooks while the game is closed too.`), el('div', 'catalog-sub', 'One batch at a time: the stove is free again once you collect.'));
+        const pct = (1 - left / cookMs(food, player ? bonusesOf(player) : undefined)) * 100;
+        lines.unshift(el('div', 'catalog-sub station-time', `Cooking: ready in ${cookTimeText(left)}`));
+        lines.push(el('div', 'catalog-sub', 'It cooks while the game is closed too.'));
+        top.replaceChildren(stationWork('stove', { title, item: food.id, pct, bar: vesselBar('pot', pct, iconBox(materialIconUrl(food.id))), lines }));
       } else {
-        box.append(el('div', 'catalog-sub ready-text', 'Ready!'), textButton('Collect', () => {
+        lines.unshift(el('div', 'catalog-sub ready-text', 'Ready!'));
+        const action = textButton('Collect', () => {
           if (key && key === readyKey) hooks.collect(mine.stoveUid);
-        }, 'primary collect-btn'));
+        }, 'primary collect-btn');
+        top.replaceChildren(stationWork('stove', { title, item: food.id, pct: 100, lines, action }));
       }
-      top.replaceChildren(box);
       list.replaceChildren();
       return;
     }
@@ -361,10 +365,9 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
       note: againN < last.qty ? batchShortage(showAgain, player?.materials ?? {}, Math.min(last.qty, batchMax())) : '',
       start: () => { if (uid !== null) hooks.start(uid, showAgain, againN); },
     });
-    top.replaceChildren(...(again ? [again] : []), step);
+    top.replaceChildren(...(again ? [again] : []), stationHead('stove', step, help));
     // A limit says itself: why + stops here.
     if (plus.disabled) top.append(el('div', 'catalog-sub cook-limit', `This stove takes ${batchMax()} dishes at once.${bonus > 0 ? ` The prep table adds ${bonus}, free.` : ''}`));
-    top.append(help);
     const walk = hooks.gardenWalk?.();
 
     const p = player;

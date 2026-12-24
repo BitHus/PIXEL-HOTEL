@@ -94,6 +94,8 @@ export function createFishBar(parent: HTMLElement, hooks: FishBarHooks): FishBar
   // F1 (22 Dec) ONE SHORT LINE in the reel: the lines take turns at reading pace, then the text steps aside (.fish-read): eyes on the water.
   let reels = 0;
   let noteNow = '';
+  /** What the phase drew last: the bar is asked every frame, only a change is written (30 fps on phones came from writes like these). */
+  let drawn = '';
   let lineTimer = 0;
   let shownNow = '';
   const say = (lines: readonly string[]): void => {
@@ -156,6 +158,22 @@ export function createFishBar(parent: HTMLElement, hooks: FishBarHooks): FishBar
   window.addEventListener('keyup', (e) => keyHold(e, false));
   window.addEventListener('blur', () => hold(false));
 
+  const phaseLook = (phase: FishPhase, rank: Rank, inReel: boolean): void => {
+    if (phase !== 'reel') {
+      window.clearTimeout(lineTimer);
+      root.classList.remove('fish-read');
+      text.textContent = nibbling ? NIBBLE_TEXT : TEXT[phase];
+    }
+    track.hidden = !inReel;
+    meter.hidden = !inReel;
+    water.el.hidden = inReel;
+    water.setState(phase === 'bite' ? 'bite' : nibbling ? 'nibble' : 'wait');
+    tap.classList.toggle('on', phase === 'bite');
+    tap.disabled = phase === 'wait' || phase === 'done';
+    tap.querySelector('.fish-tap-text')!.textContent = phase === 'bite' ? 'Tap!' : 'Hold!';
+    setRank(meter, null, inReel ? rank : null);
+    setRank(track, null, inReel ? rank : null);
+  };
   const pct = (v: number): string => `${Math.max(0, Math.min(100, (v / FISH_BAR) * 100))}%`;
 
   return {
@@ -171,28 +189,20 @@ export function createFishBar(parent: HTMLElement, hooks: FishBarHooks): FishBar
       window.clearTimeout(lineTimer);
       root.classList.remove('fish-read');
       if (!on) hold(false);
+      drawn = '';
       if (on) this.set('wait', 'common');
     },
     set(phase, rank, reel, feedback) {
       if (phase !== 'wait') nibbling = false;
       const started = phase === 'reel' && root.dataset.phase !== 'reel';
-      root.dataset.phase = phase;
+      if (root.dataset.phase !== phase) root.dataset.phase = phase;
       if (started) say(reelLines(chestText || TEXT.reel, noteNow, ++reels));
-      else if (phase !== 'reel') {
-        window.clearTimeout(lineTimer);
-        root.classList.remove('fish-read');
-        text.textContent = nibbling ? NIBBLE_TEXT : TEXT[phase];
-      }
       const inReel = phase === 'reel' && reel !== undefined;
-      track.hidden = !inReel;
-      meter.hidden = !inReel;
-      water.el.hidden = inReel;
-      water.setState(phase === 'bite' ? 'bite' : nibbling ? 'nibble' : 'wait');
-      tap.classList.toggle('on', phase === 'bite');
-      tap.disabled = phase === 'wait' || phase === 'done';
-      tap.querySelector('.fish-tap-text')!.textContent = phase === 'bite' ? 'Tap!' : 'Hold!';
-      setRank(meter, null, inReel ? rank : null);
-      setRank(track, null, inReel ? rank : null);
+      const now = `${phase}|${nibbling}|${inReel ? rank : ''}`;
+      if (now !== drawn) {
+        drawn = now;
+        phaseLook(phase, rank, inReel);
+      }
       if (!inReel) {
         track.classList.remove('catching', 'draining');
         return;
@@ -206,7 +216,8 @@ export function createFishBar(parent: HTMLElement, hooks: FishBarHooks): FishBar
       lastFishPos = reel.fishPos;
       const caught = Math.max(0, Math.min(100, (reel.fill / FISH_REEL_FULL) * 100));
       fill.style.width = `${caught}%`;
-      pctText.textContent = `${Math.floor(caught)}%`;
+      const words = `${Math.floor(caught)}%`;
+      if (pctText.textContent !== words) pctText.textContent = words;
       // The box goes green while the fish is inside it.
       const f = feedback ?? { catching: Math.abs(reel.fishPos - reel.boxPos) <= reel.boxSize / 2, draining: false, tension: 0 };
       track.classList.toggle('catching', f.catching);

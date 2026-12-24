@@ -317,3 +317,163 @@ body.in-mine3d #ui .run-bar.cart-here .run-drawer::after {
     linear-gradient(#c9cfd5 0 1px, #6b737d 1px 4px, #17171b 4px) 0 28px / 100% 5px no-repeat;
   pointer-events: none;
 }
+
+/* ---------- 4. THE STATIONS: stove, brewing barrel and forge (ui/stationWork.ts) ---------- */
+/* The stove and the forge are iron; the barrel stands on planks. */
+#ui :is(.cooking-panel, .workshop-panel.at-forge) .panel-frame.ui-panel.ui-panel {
+  border-image-source: url('../assets/ui/painted/frame_iron.webp');
+  background: url('../assets/ui/painted/leather.webp') 0 0 / 128px #37363b;
+  background-blend-mode: luminosity;
+}
+#ui :is(.cooking-panel, .workshop-panel.at-forge) .panel-frame.ui-panel > .panel-title.plate {
+  background: linear-gradient(180deg, #64656d 0, #4a4a52 45%, #37373e 100%);
+}
+#ui .brewing-panel .panel-frame.ui-panel.ui-panel { background: linear-gradient(rgba(30, 12, 8, 0.45), rgba(30, 12, 8, 0.45)), url('../assets/ui/painted/planks.webp') 0 0 / 240px 120px; }
+/* The station's picture on its bricks, the first choices beside it. */
+#ui .station-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+#ui .station-pic { position: relative; flex: none; display: grid; place-items: center; width: 96px; height: 102px; }
+#ui :is(.station-img, .station-dish, .station-well img) { image-rendering: pixelated; }
+#ui .station-pic::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  height: 24px;
+  border-radius: 5px;
+  background:
+    linear-gradient(#2a120c 0 0) 0 11px / 100% 2px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 20px, #2a120c 20px 22px) 0 0 / 100% 11px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 9px, #2a120c 9px 11px, transparent 11px 22px) 0 13px / 100% 11px no-repeat,
+    linear-gradient(180deg, #a4553d, #7c3a2c);
+  box-shadow: 0 0 0 1.5px #2a120c, inset 0 2px 0 rgba(255, 200, 160, 0.25);
+}
+#ui .station-forge .station-pic::before { filter: grayscale(1) brightness(0.95); }
+#ui .station-pic .station-img { position: relative; width: 96px; height: 96px; margin-bottom: 6px; object-fit: contain; filter: drop-shadow(0 2px 0 rgba(32, 12, 8, 0.55)); }
+#ui .station-side { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+#ui .station-side .cook-batch { display: flex; flex-wrap: nowrap; gap: 5px; margin: 0; padding: 0; background: none; box-shadow: none; }
+#ui .station-side .cook-batch .btn { min-width: 44px; padding-left: 6px; padding-right: 6px; }
+#ui .station-side .cook-batch .cook-qty { flex: 1 1 28px; min-width: 28px; text-align: center; }
+#ui .station-side .help-fold > summary.help-q { margin: 0; }
+#ui .station-plate { align-self: flex-start; padding: 6px 14px; border-radius: 6px; background: var(--paper); box-shadow: inset 0 0 0 1px #c99a62, 0 0 0 1px #2a120c, 0 2px 0 #2a120c; color: #3e2731; font-size: 15px; }
+#ui .station-side .again-row { margin: 0; }
+#ui .station-side .again-under { flex-wrap: wrap; }
+#ui .station-side .again-under .recipe-needs { max-width: none; }
+#ui .station-side .btn { white-space: normal; }
+
+/* At work: one object from fire to key. */
+#ui .station-work.cook-state.cook-state { display: flex; flex-direction: column; gap: 0; margin: 0 0 6px; padding: 0; border: 0; background: none; box-shadow: none; }
+#ui .station-front {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 14px;
+  border-radius: 8px;
+  text-align: center;
+}
+#ui .station-front .catalog-name { font-size: 17px; }
+#ui .station-front .catalog-sub { font-size: 14px; }
+#ui .station-front .vessel > .slot { display: none; }
+#ui .station-front .vessel-track { height: 22px; border-radius: 6px; background: var(--bar-well); box-shadow: var(--bar-well-sh); }
+#ui .station-front .vessel-fill {
+  border: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(12.5cqw - 2px), rgba(36, 18, 15, 0.9) calc(12.5cqw - 2px) 12.5cqw), linear-gradient(180deg, #a8e072, #63a14d 60%, #4a7f3a);
+}
+#ui .station-front .vessel-track { container-type: size; }
+#ui .station-barrel .vessel-fill { background: linear-gradient(180deg, #fff1c8 0 4px, #ffc84a 4px, #e39a22 70%, #b9701c); }
+#ui .station-front .collect-btn { width: 100%; min-height: 48px; font-size: 17px; }
+#ui .station-front :is(.station-time, .ready-text) {
+  align-self: center;
+  padding: 5px 14px;
+  border-radius: 6px;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px #c99a62, 0 0 0 1px #2a120c;
+  color: #3e2731;
+  font-size: 15px;
+  text-shadow: none;
+}
+#ui .station-front .ready-text { color: #265c42; font-weight: 700; }
+
+/* The stove: the dish on the hob, flames under it, the dial in the iron. */
+#ui .station-stove .station-stage { position: relative; display: flex; flex-direction: column; align-items: center; padding-top: 4px; }
+#ui .station-dish { position: relative; z-index: 2; width: 96px; height: 96px; object-fit: contain; margin-bottom: -2px; filter: drop-shadow(0 3px 0 rgba(20, 10, 8, 0.6)); }
+#ui .station-hob {
+  position: relative;
+  width: 100%;
+  height: 34px;
+  border-radius: 9px 9px 0 0;
+  background: linear-gradient(180deg, #7c7d86 0 3px, #55565e 3px 12px, #2b2b31 12px);
+  box-shadow: 0 0 0 1.5px #17171b;
+}
+#ui .station-stove:not(.ready) .station-hob::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: 22px;
+  width: 120px;
+  height: 26px;
+  margin-left: -60px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 26'%3E%3Cpath d='M12 1Q21 12 18 20 16 25 12 25 8 25 6 20 3 12 12 1Z' fill='%23f77622'/%3E%3Cpath d='M12 11q5 6 3 10-1 3-3 3t-3-3q-2-4 3-10Z' fill='%23fee761'/%3E%3C/svg%3E") 0 100% / 24px 26px repeat-x;
+  transform-origin: 50% 100%;
+  animation: station-fire 0.5s steps(2) infinite alternate;
+}
+@keyframes station-fire { from { transform: scaleY(0.82); } to { transform: scaleY(1.06); } }
+#ui .station-stove .station-front {
+  border-radius: 0 0 9px 9px;
+  padding-top: 92px;
+  background: linear-gradient(180deg, #4d4d55, #36363c 60%, #2b2b31);
+  box-shadow: 0 0 0 1.5px #17171b, inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+/* Four brass feet and hinges. */
+#ui .station-stove .station-front::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  --brass: linear-gradient(135deg, #f6d884, #c9973a 50%, #8a5a1c);
+  background: var(--brass) 0 0 / 14px 30px no-repeat, var(--brass) 100% 0 / 14px 30px no-repeat, var(--brass) 0 100% / 26px 12px no-repeat, var(--brass) 100% 100% / 26px 12px no-repeat;
+}
+#ui .station-dial {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 12px);
+  left: 50%;
+  width: 136px;
+  height: 70px;
+  margin-left: -68px;
+  overflow: hidden;
+  border-radius: 68px 68px 6px 6px;
+  background:
+    radial-gradient(circle at 50% 66px, #f7e2b6 0 40px, #2a120c 41px 42px, transparent 43px),
+    conic-gradient(from -90deg at 50% 66px, #f0c04a 0 60deg, #d98a2c 60deg 120deg, #63a14d 120deg 180deg, transparent 180deg);
+  box-shadow: 0 0 0 3px #c9ccd2, 0 0 0 4.5px #17171b, inset 0 3px 5px rgba(0, 0, 0, 0.35);
+}
+#ui .station-needle {
+  position: absolute;
+  left: 50%;
+  bottom: 5px;
+  width: 6px;
+  height: 50px;
+  margin-left: -3px;
+  border-radius: 3px 3px 4px 4px;
+  background: #3a2220;
+  transform-origin: 50% 100%;
+}
+#ui .station-dial::after { content: ''; position: absolute; left: 50%; bottom: -3px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #8d8f98, #3a3a40); box-shadow: 0 0 0 1.5px #17171b; }
+
+/* The barrel: on its bricks, its crops in the tray beside it, the ale rising below. */
+#ui .station-barrel .station-stage { display: flex; align-items: center; gap: 12px; padding: 4px 12px 0; }
+#ui .station-work .station-pic { width: 132px; height: 134px; }
+#ui .station-work .station-pic .station-img { width: 128px; height: 128px; margin-bottom: 6px; }
+#ui .station-wells { display: flex; flex-wrap: wrap; gap: 8px; }
+#ui .station-well { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 8px; background: var(--paper); box-shadow: inset 0 0 0 1px #c99a62, 0 0 0 1px #2a120c, 0 2px 0 #2a120c; }
+#ui .station-well img { width: 48px; height: 48px; object-fit: contain; }
+#ui .station-barrel .station-front { background: rgba(32, 14, 10, 0.55); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4), 0 1px 0 rgba(224, 162, 106, 0.35); }
+
+/* The forge: ore in, bar out. */
+#ui .smelt-arrow { flex: none; width: 0; height: 0; margin: 0 -2px; border: solid transparent; border-width: 7px 0 7px 9px; border-left-color: #f0c04a; }
+#ui .workshop-panel .smelt-row > .slot { flex: none; background: #29282d; box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.55), 0 0 0 1px #6d6e76; }
+@media (prefers-reduced-motion: reduce) { #ui .station-hob::before { animation: none !important; } }

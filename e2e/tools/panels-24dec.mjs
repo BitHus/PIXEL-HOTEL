@@ -62,7 +62,7 @@ try {
   await js(async () => {
     const { api, tavern } = window.__ph3d;
     const s = api.state;
-    api.commit({ ...s, player: { ...s.player, gems: 640, xp: 4000, materials: { ...s.player.materials, wood: 20, stone: 14, hop_cone: 3, wild_honey: 2, honey_cakes: 2, copper_ore: 6 } } });
+    api.commit({ ...s, player: { ...s.player, gems: 640, xp: 4000, materials: { ...s.player.materials, wood: 20, stone: 14, hop_cone: 3, wild_honey: 2, honey_cakes: 2, copper_ore: 6, copper_bar: 1, turnip: 9, potato: 6 } } });
     await tavern.store.refresh();
   });
   await page.waitForTimeout(500);
@@ -94,6 +94,26 @@ try {
     for (const [n, type] of [['cook', 'stove'], ['brew', 'brewing_barrel']]) {
       await js((t) => { const { tavern, api } = window.__ph3d; const uid = api.state.items.find((i) => i.typeId === t).uid; tavern.panels[t === 'stove' ? 'openCooking' : 'openBrewing'](uid); }, type);
       await shot(n);
+      await closeAll();
+    }
+  }
+  // UI round 3: the stations at work, ready, and the forge.
+  if (want('forge')) {
+    await js(() => { window.__ph3d.panels.show('workshop'); });
+    await page.waitForTimeout(400);
+    await js(() => [...document.querySelectorAll('.workshop-panel:not(.cooking-panel, .brewing-panel) .tab-btn')].at(-1)?.click());
+    await shot('forge');
+    await closeAll();
+  }
+  if (want('stove-work', 'stove-ready', 'barrel-work', 'barrel-ready')) {
+    for (const [n, type] of [['barrel', 'brewing_barrel'], ['stove', 'stove']]) {
+      await js((t) => { const { tavern, api } = window.__ph3d; const uid = api.state.items.find((i) => i.typeId === t).uid; tavern.panels[t === 'stove' ? 'openCooking' : 'openBrewing'](uid); }, type);
+      await page.waitForTimeout(500);
+      await js(() => [...document.querySelectorAll('.panel:not([hidden]) .recipe-card .btn.primary')][0]?.click());
+      await page.waitForTimeout(n === 'stove' ? 9000 : 3000);
+      if (await js((k) => !document.querySelector(k)?.checkVisibility(), n === 'stove' ? '.cooking-panel' : '.brewing-panel')) await js((t) => { const { tavern, api } = window.__ph3d; const uid = api.state.items.find((i) => i.typeId === t).uid; tavern.panels[t === 'stove' ? 'openCooking' : 'openBrewing'](uid); }, type);
+      await shot(`${n}-work`);
+      if (want(`${n}-ready`)) { await page.waitForFunction(() => document.querySelector('.panel:not([hidden]) .station-work.ready'), null, { timeout: 90000 }).catch(() => console.log('not ready')); await shot(`${n}-ready`); }
       await closeAll();
     }
   }

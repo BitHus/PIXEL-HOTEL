@@ -7,7 +7,7 @@ vi.mock('./panelShell.ts', () => ({
   helpFold: () => document.createElement('details'),
   iconBox: () => document.createElement('span'),
 }));
-vi.mock('./itemIcon.ts', () => ({ materialIconUrl: () => '' }));
+vi.mock('./itemIcon.ts', () => ({ materialIconUrl: () => '', furnitureIconUrl: () => '' }));
 
 // Keep the real button and click listener. Check identity across press/release,
 // without trying to synthesize browser-specific mouse or touch gestures.
