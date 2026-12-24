@@ -14,7 +14,7 @@ export interface WallThing {
   kind: 'window' | 'lantern' | 'door';
 }
 
-/** Half the width of a window's frame (tavernWindows.ts / taproomWindow: 0.8 wide). */
+/** Half the width of a window's frame (tavernWindows.ts: 0.8 wide). */
 const WINDOW_HALF = 0.4;
 /** Half the width of a sconce's cup and of a lantern's cage, with a little air. */
 const SCONCE_HALF = 0.12;

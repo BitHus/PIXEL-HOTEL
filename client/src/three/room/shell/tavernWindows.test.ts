@@ -8,7 +8,7 @@ import { tavernWindow } from './tavernWindows.ts';
 
 it('keeps every tavern sill inside the reserved window and batches it with the timber and glass', () => {
   const glass = new THREE.MeshStandardMaterial({ emissive: 0xffaa44 });
-  for (const [i, shutter, petals] of [[2, 'crimson', 'butter'], [6, 'forest', 'rose'], [10, 'navy', null], [14, 'plum', 'orange']] as const) {
+  for (const [i, shutter, petals] of [[2, 'crimson', 'butter'], [6, 'crimson', 'rose'], [10, 'crimson', null], [14, 'crimson', 'orange']] as const) {
     const group = new THREE.Group();
     tavernWindow(group, i, glass);
     const parts = staticMeshes(group);

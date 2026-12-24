@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { footprintRect, getFurnitureType, rectInsideFloor, rectsOverlap, type Facing, type FurnitureItem, type Rect, type Room } from '@pixel-hotel/shared';
+import { footprintRect, getFurnitureType, rectInsideFloor, rectsOverlap, type Facing, type FurnitureItem, type Rect, type PaletteName, type Room } from '@pixel-hotel/shared';
 import { YAW } from '../core/facing.ts';
 import { mat, U } from '../kit.ts';
+import { BEAM, BOARD, BOARD_LIT } from './shell/tones.ts';
 
 export const BAR_STEP_Y = 0.38;
 export type BarStep = Rect & { facing: Facing };
@@ -44,21 +45,21 @@ export function barStepMeshes(steps: readonly BarStep[]): THREE.Mesh[] {
     const frame = new THREE.Group();
     frame.position.set((s.x + s.w / 2) / U, 0, (s.y + s.h / 2) / U);
     frame.rotation.y = YAW[s.facing];
-    const base = new THREE.Mesh(box, mat('walnut'));
+    const base = new THREE.Mesh(box, BEAM);
     base.scale.set(1, BAR_STEP_Y - 0.006, 1);
     base.position.y = base.scale.y / 2;
     base.receiveShadow = true;
     frame.add(base);
     parts.push(base);
-    const top = (color: Parameters<typeof mat>[0], x: number, z: number, w: number, d: number, y: number) => {
-      const m = new THREE.Mesh(face, mat(color));
+    const top = (color: PaletteName | THREE.Material, x: number, z: number, w: number, d: number, y: number) => {
+      const m = new THREE.Mesh(face, typeof color === 'string' ? mat(color) : color);
       m.scale.set(w, 1, d);
       m.position.set(x, y, z);
       m.receiveShadow = true;
       frame.add(m);
       parts.push(m);
     };
-    for (let i = 0; i < 4; i++) top(i % 2 ? 'oak' : 'clay', 0, i / 4 - 0.375, 0.986, 0.231, BAR_STEP_Y);
+    for (let i = 0; i < 4; i++) top(i % 2 ? BOARD : BOARD_LIT, 0, i / 4 - 0.375, 0.986, 0.231, BAR_STEP_Y);
     top('gold', 0, -0.44, 1, 0.035, BAR_STEP_Y + 0.004);
     for (const x of [-0.4, 0.4]) top('butter', x, -0.44, 0.056, 0.056, BAR_STEP_Y + 0.008);
     frame.updateMatrixWorld();

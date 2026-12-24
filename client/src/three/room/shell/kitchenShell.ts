@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { OVEN_Z0, OVEN_Z1, type PaletteName } from '@pixel-hotel/shared';
 import { cyl, hex, mat } from '../../kit.ts';
 import { archTop, cord, disc, lump, SHELL_DEPTH, slab, wallFrame, YieldBatch } from './shellKit.ts';
+import { BEAM, RAIL, STONE, STONE_DARK, STONE_LIT } from './tones.ts';
 
 /** The annex in units (cells): x0..x1 west to east, z0..z1 north to south. */
 export interface AnnexUnits {
@@ -147,9 +148,9 @@ export function buildKitchenShell(a: AnnexUnits, lay: KitchenLayout, p: KitchenS
   // KITCHEN APART step 2: keep the full width clear in front of the kitchen and serving hatch.
   if (!p.apart) {
     slab(p.west, 0.26, 2.3, 0.26, 'walnut', a.x0, 0, a.z1);
-    slab(p.east, 0.26, 2.3, 0.26, 'walnut', a.x1, 0, a.z1);
+    slab(p.east, 0.26, 2.3, 0.26, BEAM, a.x1, 0, a.z1);
     // The kerb: a flat stone strip in the floor along the annex mouth (a decal: walkable, takes no cell).
-    slab(p.stat, a.x1 - a.x0, 0.018, 0.16, 'tan', (a.x0 + a.x1) / 2, 0, a.z1).castShadow = false;
+    slab(p.stat, a.x1 - a.x0, 0.018, 0.16, STONE_LIT, (a.x0 + a.x1) / 2, 0, a.z1).castShadow = false;
   }
   // The fire's own warm light, low from the back wall (no shadow: a point shadow renders every caster six more times).
   const light = new THREE.PointLight(hex('orange'), cx === null ? 5 : 9, 6.5, 1.4);
@@ -164,10 +165,10 @@ function hearth(f: THREE.Group, cx: number, glass: THREE.Material, y: YieldBatch
   const H = HEARTH_LINTEL_Y;
   // Firebox (outward, v < 0): sooty inner skin, brick outer shell, side walls, roof, ash bed.
   slab(f, 2.5, H, 0.05, 'outline', cx, 0, -0.72);
-  slab(f, 2.9, H + 0.15, 0.12, 'oak', cx, 0, -0.81);
+  slab(f, 2.9, H + 0.15, 0.12, STONE_DARK, cx, 0, -0.81);
   // HEARTH GLITCH 15 DEC: the side walls sit 1 cm back from the jambs' inner faces (at 1.27 they shared the jamb's face plane: z-fight).
-  for (const s of [-1, 1]) slab(f, 0.16, H, 0.62, 'oak', cx + s * 1.28, 0, -0.45);
-  slab(f, 2.9, 0.16, 0.8, 'oak', cx, H, -0.5);
+  for (const s of [-1, 1]) slab(f, 0.16, H, 0.62, STONE_DARK, cx + s * 1.28, 0, -0.45);
+  slab(f, 2.9, 0.16, 0.8, STONE_DARK, cx, H, -0.5);
   slab(f, 2.4, 0.06, 0.62, 'walnut', cx, 0, -0.42).castShadow = false;
   // The fire: three logs on glowing embers (the windows' lit glass), two flames (drawn instanced by the world).
   slab(f, 1.5, 0.05, 0.42, glass, cx, 0.04, -0.38);
@@ -192,13 +193,13 @@ function hearth(f: THREE.Group, cx: number, glass: THREE.Material, y: YieldBatch
   const D = SHELL_DEPTH;
   for (const s of [-1, 1]) {
     const jx = cx + s * 1.42;
-    slab(f, 0.46, H, 0.2 + D - 0.02, 'tan', jx, 0, (D - 0.02 - 0.2) / 2);
-    const blocks: [number, number, number, PaletteName][] = [[0, 0.42, 0.5, 'sand'], [0.44, 0.4, 0.4, 'oak'], [0.86, 0.38, 0.52, 'sand']];
+    slab(f, 0.46, H, 0.2 + D - 0.02, STONE, jx, 0, (D - 0.02 - 0.2) / 2);
+    const blocks: [number, number, number, THREE.Material][] = [[0, 0.42, 0.5, STONE_LIT], [0.44, 0.4, 0.4, STONE_DARK], [0.86, 0.38, 0.52, STONE_LIT]];
     for (const [y0, h, w, c] of blocks) slab(f, w, h - 0.03, 0.03, c, jx + s * (0.5 - w) * 0.25, y0 + 0.015, D - 0.02);
   }
-  slab(f, 3.3, 0.22, 0.2 + D - 0.02, 'tan', cx, H, (D - 0.02 - 0.2) / 2);
-  slab(f, 3.0, 0.03, 0.03, 'sand', cx, H + 0.1, D - 0.02);
-  slab(f, 3.5, 0.15, 0.2 + D, 'walnut', cx, H + 0.22, D / 2 - 0.1);
+  slab(f, 3.3, 0.22, 0.2 + D - 0.02, STONE, cx, H, (D - 0.02 - 0.2) / 2);
+  slab(f, 3.0, 0.03, 0.03, STONE_LIT, cx, H + 0.1, D - 0.02);
+  slab(f, 3.5, 0.15, 0.2 + D, BEAM, cx, H + 0.22, D / 2 - 0.1);
   const mugs = y.chunk(f, 'north');
   for (const dx of [-1.25, -1.05, 1.15]) {
     cyl(mugs, 0.06, 0.06, 0.13, 'silver', cx + dx, H + 0.37, 0.12, 8);
@@ -207,27 +208,27 @@ function hearth(f: THREE.Group, cx: number, glass: THREE.Material, y: YieldBatch
   cyl(mugs, 0.05, 0.05, 0.16, 'cream', cx + 0.85, H + 0.37, 0.12, 6);
   // The hood: two brick courses stepping in, a soot stain over the opening, the chimney breast up through the roof line.
   const h1 = H + 0.37;
-  slab(f, 3.0, 2.3 - h1 - 0.25, 0.2 + D - 0.04, 'oak', cx, h1, (D - 0.04 - 0.2) / 2);
+  slab(f, 3.0, 2.3 - h1 - 0.25, 0.2 + D - 0.04, STONE, cx, h1, (D - 0.04 - 0.2) / 2);
   // Keep the soot strip below the masonry. Overlapping front faces flicker when the camera moves.
   slab(f, 1.9, 0.055, 0.02, 'walnut', cx, h1 + 0.01, D - 0.03);
-  slab(f, 2.2, 0.25, 0.2 + D - 0.12, 'oak', cx, 2.05, (D - 0.12 - 0.2) / 2);
+  slab(f, 2.2, 0.25, 0.2 + D - 0.12, STONE_DARK, cx, 2.05, (D - 0.12 - 0.2) / 2);
   for (let r = 0; r < 2; r++)
     for (let i = 0; i < 5; i++) {
       const x = cx - 1.22 + i * 0.55 + r * 0.24;
-      slab(f, 0.46, 0.11, 0.02, 'tan', x, h1 + 0.1 + r * 0.16, D - 0.03);
+      slab(f, 0.46, 0.11, 0.02, STONE, x, h1 + 0.1 + r * 0.16, D - 0.03);
     }
-  for (let i = 0; i < 4; i++) slab(f, 0.44, 0.1, 0.02, 'tan', cx - 0.8 + i * 0.53, 2.12, D - 0.11);
+  for (let i = 0; i < 4; i++) slab(f, 0.44, 0.1, 0.02, STONE, cx - 0.8 + i * 0.53, 2.12, D - 0.11);
   // Chimney breast above the wall top (outward, seen over the roof line from the room and from the island).
   // OP-3 (owner 17 Dec: "the hearth / chimney looks loose and floating"): the stack starts INSIDE the hood's top course (no seam at the
   // wall top), sits on a stone collar as wide as the wall is deep, and stops lower (a squat stack with a cap, no tall box in the air).
-  slab(f, 1.6, 0.1, 1.2, 'tan', cx, 2.28, -0.36);
-  slab(f, 1.3, 0.78, 0.95, 'oak', cx, 2.1, -0.32);
-  slab(f, 1.5, 0.12, 1.1, 'sand', cx, 2.88, -0.32);
+  slab(f, 1.6, 0.1, 1.2, STONE, cx, 2.28, -0.36);
+  slab(f, 1.3, 0.78, 0.95, STONE, cx, 2.1, -0.32);
+  slab(f, 1.5, 0.12, 1.1, STONE_LIT, cx, 2.88, -0.32);
   // 21 Dec look round (point 8): running bond in two close brick tints with dark mortar joints, a stone cap on top.
-  for (const y of [2.3, 2.5, 2.7]) slab(f, 1.32, 0.02, 0.97, 'walnut', cx, y, -0.32);
+  for (const y of [2.3, 2.5, 2.7]) slab(f, 1.32, 0.02, 0.97, STONE_DARK, cx, y, -0.32);
   // Two full bricks alternate with a centred brick and two half bricks inside the 1.3-wide flue.
-  for (const dx of [-0.3, 0.3]) slab(f, 0.5, 0.12, 0.02, 'sand', cx + dx, 2.44, 0.16);
-  for (const dx of [-0.45, 0, 0.45]) slab(f, dx === 0 ? 0.5 : 0.22, 0.12, 0.02, 'sand', cx + dx, 2.66, 0.16);
+  for (const dx of [-0.3, 0.3]) slab(f, 0.5, 0.12, 0.02, STONE_LIT, cx + dx, 2.44, 0.16);
+  for (const dx of [-0.45, 0, 0.45]) slab(f, dx === 0 ? 0.5 : 0.22, 0.12, 0.02, STONE_LIT, cx + dx, 2.66, 0.16);
   return [
     { x: cx - 0.2, y: 0.1, z: -0.4, s: 0.3 },
     { x: cx + 0.35, y: 0.1, z: -0.45, s: 0.22 },
@@ -242,28 +243,28 @@ export const FOOT_H = 0.5;
  * inside the whole oven while the wall stands (1 to 4 cm smaller on every side) and never leaves the wall's own thickness.
  */
 function ovenFoot(f: THREE.Group, ox: number): void {
-  slab(f, 1.14, 0.41, 0.42, 'tan', ox, 0, 0.035);
+  slab(f, 1.14, 0.41, 0.42, STONE, ox, 0, 0.035);
   slab(f, 0.9, 0.02, 0.32, 'outline', ox, 0.41, 0.035);
   for (const [dx, dz, r, c] of [[-0.26, 0.03, 0.12, 'gold'], [-0.05, 0.08, 0.13, 'orange'], [0.12, 0, 0.12, 'gold'], [0.28, 0.07, 0.11, 'orange']] as const) lump(f, r, 0.07, r * 0.8, c, ox + dx, 0.43, dz);
-  slab(f, 0.98, 0.09, 0.08, 'sand', ox, 0.41, -0.135);
-  for (const s of [-1, 1]) slab(f, 0.12, 0.09, 0.36, 'sand', ox + s * 0.45, 0.41, 0.04);
+  slab(f, 0.98, 0.09, 0.08, STONE_LIT, ox, 0.41, -0.135);
+  for (const s of [-1, 1]) slab(f, 0.12, 0.09, 0.36, STONE_LIT, ox + s * 0.45, 0.41, 0.04);
 }
 
 /** K2 THE BREAD OVEN: a stone front with an arched top on the wall face, a glowing mouth, a log store. K1 22 DEC: nothing outside the wall
  *  line any more (the dome and its base folded down to a pink plate over the grass). */
 function oven(f: THREE.Group, ox: number, glass: THREE.Material): void {
   const D = SHELL_DEPTH;
-  slab(f, 1.2, 0.42, 0.2 + D, 'tan', ox, 0, D / 2 - 0.1);
+  slab(f, 1.2, 0.42, 0.2 + D, STONE, ox, 0, D / 2 - 0.1);
   slab(f, 0.84, 0.28, 0.02, 'outline', ox, 0.07, D - 0.012);
   for (const [dx, dy] of [[-0.24, 0.13], [0, 0.11], [0.24, 0.14], [-0.12, 0.24], [0.13, 0.25]] as const) disc(f, 0.075, 0.03, 'oak', ox + dx, dy, D - 0.02, 6);
-  slab(f, 1.2, 0.04, 0.2 + D, 'sand', ox, 0.42, D / 2 - 0.1);
-  slab(f, 1.1, 0.4, 0.2 + D - 0.04, 'sand', ox, 0.46, D / 2 - 0.12);
-  archTop(f, 0.55, 0.2 + D - 0.04, 'sand', ox, 0.86, D / 2 - 0.12);
+  slab(f, 1.2, 0.04, 0.2 + D, STONE_LIT, ox, 0.42, D / 2 - 0.1);
+  slab(f, 1.1, 0.4, 0.2 + D - 0.04, STONE, ox, 0.46, D / 2 - 0.12);
+  archTop(f, 0.55, 0.2 + D - 0.04, STONE_LIT, ox, 0.86, D / 2 - 0.12);
   // The mouth: a dark arch with embers at its sill.
   slab(f, 0.44, 0.24, 0.02, 'outline', ox, 0.52, D - 0.03);
   archTop(f, 0.22, 0.02, 'outline', ox, 0.76, D - 0.03, 6);
   slab(f, 0.36, 0.05, 0.02, glass, ox, 0.53, D - 0.015);
-  slab(f, 0.56, 0.05, 0.05, 'oak', ox, 0.47, D - 0.03);
+  slab(f, 0.56, 0.05, 0.05, STONE_DARK, ox, 0.47, D - 0.03);
 }
 
 /** Flat details face into the room from an existing wall prop, sharing its cutaway and palette batch. */
@@ -342,15 +343,15 @@ function shelves(y: YieldBatch, f: THREE.Group, a: AnnexUnits, seed: number, hun
   const sw = s1 - s0;
   for (const yy of [1.15, 1.6]) {
     const c = y.chunk(f, 'west');
-    slab(c, sw, 0.06, D, 'walnut', sc, yy, D / 2);
-    for (const x of [s0 + 0.15, s1 - 0.15]) slab(c, 0.05, 0.16, D - 0.04, 'walnut', x, yy - 0.16, (D - 0.04) / 2);
+    slab(c, sw, 0.06, D, RAIL, sc, yy, D / 2);
+    for (const x of [s0 + 0.15, s1 - 0.15]) slab(c, 0.05, 0.16, D - 0.04, BEAM, x, yy - 0.16, (D - 0.04) / 2);
   }
   // Lower shelf: crocks, a green bottle, a cheese wheel, a stack of bowls.
   const low = y.chunk(f, 'west');
   const t = 1.21;
-  cyl(low, 0.1, 0.09, 0.2, 'cream', s0 + 0.25, t, 0.13, 8);
+  cyl(low, 0.1, 0.09, 0.2, 'navy', s0 + 0.25, t, 0.13, 8);
   cyl(low, 0.07, 0.07, 0.03, 'walnut', s0 + 0.25, t + 0.2, 0.13, 8);
-  cyl(low, 0.08, 0.08, 0.16, 'tan', s0 + 0.5, t, 0.13, 8);
+  cyl(low, 0.08, 0.08, 0.16, 'navy', s0 + 0.5, t, 0.13, 8);
   cyl(low, 0.05, 0.05, 0.17, 'forest', s0 + 0.74, t, 0.13, 6);
   cyl(low, 0.02, 0.02, 0.07, 'forest', s0 + 0.74, t + 0.17, 0.13, 4);
   cyl(low, 0.12, 0.12, 0.08, 'butter', s0 + 1.05, t, 0.13, 8);
@@ -359,7 +360,7 @@ function shelves(y: YieldBatch, f: THREE.Group, a: AnnexUnits, seed: number, hun
   // Upper shelf: jars, a red bottle, two plates on edge, a little crock.
   const up = y.chunk(f, 'west');
   const u = 1.66;
-  cyl(up, 0.07, 0.07, 0.15, 'cream', s0 + 0.22, u, 0.13, 8);
+  cyl(up, 0.07, 0.07, 0.15, 'navy', s0 + 0.22, u, 0.13, 8);
   cyl(up, 0.06, 0.06, 0.12, 'sand', s0 + 0.42, u, 0.13, 8);
   cyl(up, 0.045, 0.045, 0.18, 'crimson', s0 + 0.62, u, 0.13, 6);
   cyl(up, 0.018, 0.018, 0.06, 'crimson', s0 + 0.62, u + 0.18, 0.13, 4);
@@ -369,7 +370,7 @@ function shelves(y: YieldBatch, f: THREE.Group, a: AnnexUnits, seed: number, hun
   const p0 = -(a.z0 + 4.85);
   const p1 = -(a.z0 + 3.65);
   const pegs = y.chunk(f, 'west');
-  slab(pegs, p1 - p0, 0.08, 0.05, 'walnut', (p0 + p1) / 2, 1.42, 0.025);
+  slab(pegs, p1 - p0, 0.08, 0.05, RAIL, (p0 + p1) / 2, 1.42, 0.025);
   for (const [x, sx] of [[p0 + 0.28, 0.2], [p0 + 0.62, 0.17]] as const) {
     lump(pegs, sx, 0.27, 0.14, 'tan', x, 1.08, 0.14, 1);
     slab(pegs, 0.1, 0.05, 0.1, 'oak', x, 1.33, 0.12);

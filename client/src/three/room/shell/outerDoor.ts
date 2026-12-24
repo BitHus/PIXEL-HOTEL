@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { box, cyl, mat } from '../../kit.ts';
 import { archTop } from './shellKit.ts';
+import { BEAM, BOARD, BOARD_LIT, IRON, IRON_LIT, PANEL, STONE, STONE_DARK, STONE_LIT } from './tones.ts';
 
 /** Half the clear opening between the jambs (units); the door zone is two cells, the jambs stand just inside its edges. */
 export const DOOR_HALF = 0.86;
@@ -49,30 +50,30 @@ export function buildOuterDoor(front: THREE.Object3D, lamps: THREE.Object3D, cx:
   // Local frame now: +z = into the room, the wall's inner face at z 0, the wall's body at z -0.2..0.
   // Jambs: walnut posts on warm stone plinths, the full wall height (the wall's own pilasters stand at +-1.0: the posts sit just inside).
   for (const s of [-1, 1]) {
-    box(g, 0.24, 2.3, 0.32, 'walnut', s * (H + 0.12), 0, -0.08, 0.03);
-    box(g, 0.34, 0.3, 0.38, 'tan', s * (H + 0.12), 0, -0.07, 0.04);
+    box(g, 0.24, 2.3, 0.32, BEAM, s * (H + 0.12), 0, -0.08, 0.03);
+    box(g, 0.34, 0.3, 0.38, STONE_LIT, s * (H + 0.12), 0, -0.07, 0.04);
   }
   // Over the door: the wall's head beam runs on across it, plaster under it, and the arch of the frame.
   // (Its faces stay off the neighbouring pieces' beam faces: no two coplanar faces.)
-  box(g, 2.0, 0.21, 0.34, 'walnut', 0, 2.12, -0.08, 0.03);
+  box(g, 2.0, 0.21, 0.34, BEAM, 0, 2.12, -0.08, 0.03);
   // Behind the arch an oak overdoor board fills the frame up to the beam (a palette colour: it shares the wall's one batch; the wall's
   // style material here cost the tavern a draw call over its phone budget, tavernBudget.test.ts).
-  box(g, H * 2, 2.12 - DOOR_SPRING, 0.14, 'oak', 0, DOOR_SPRING, -0.11, 0);
+  box(g, H * 2, 2.12 - DOOR_SPRING, 0.14, PANEL, 0, DOOR_SPRING, -0.11, 0);
   // The arch: a walnut half disc set back in the opening (its rim frames the leaves' oak head in front of it).
-  lowArch(g, H + 0.12, DOOR_RISE + 0.12, 0.2, 'walnut', 0, DOOR_SPRING, -0.12);
-  box(g, 0.16, 0.22, 0.32, 'tan', 0, DOOR_SPRING + DOOR_RISE - 0.04, -0.05, 0.03); // the keystone
+  lowArch(g, H + 0.12, DOOR_RISE + 0.12, 0.2, STONE_DARK, 0, DOOR_SPRING, -0.12);
+  box(g, 0.16, 0.22, 0.32, STONE_LIT, 0, DOOR_SPRING + DOOR_RISE - 0.04, -0.05, 0.03); // the keystone
   // The leaves: a walnut back (it shows in the plank seams), six oak planks (one worn tan), the arched head in oak.
   box(g, H * 2, DOOR_SPRING, 0.06, 'walnut', 0, 0, -0.06, 0);
   const pw = (H * 2) / 6;
-  for (let i = 0; i < 6; i++) box(g, pw - 0.025, DOOR_SPRING - 0.02, 0.05, i === 4 ? 'tan' : 'oak', -H + pw * (i + 0.5), 0.01, -0.03, 0.012);
-  lowArch(g, H, DOOR_RISE, 0.05, 'oak', 0, DOOR_SPRING, -0.03);
+  for (let i = 0; i < 6; i++) box(g, pw - 0.025, DOOR_SPRING - 0.02, 0.05, i % 2 ? BOARD : BOARD_LIT, -H + pw * (i + 0.5), 0.01, -0.03, 0.012);
+  lowArch(g, H, DOOR_RISE, 0.05, BOARD, 0, DOOR_SPRING, -0.03);
   box(g, 0.035, DOOR_SPRING + DOOR_RISE - 0.04, 0.03, 'walnut', 0, 0.01, 0.0, 0); // the meeting seam of the two leaves
   // Iron: strap hinges across each leaf (a wider knuckle at the jamb), nail heads, ring pulls on round plates by the seam.
   for (const s of [-1, 1]) {
     for (const y of [0.3, 1.36]) {
-      box(g, H - 0.1, 0.075, 0.03, 'dusk', s * (H / 2 + 0.02), y, 0.0, 0.01);
-      box(g, 0.08, 0.16, 0.05, 'dusk', s * (H - 0.06), y - 0.04, 0.0, 0.015);
-      for (const k of [0.3, 0.62]) box(g, 0.035, 0.035, 0.02, 'steel', s * (H * k + 0.06), y + 0.02, 0.025, 0);
+      box(g, H - 0.1, 0.075, 0.03, IRON, s * (H / 2 + 0.02), y, 0.0, 0.01);
+      box(g, 0.08, 0.16, 0.05, IRON, s * (H - 0.06), y - 0.04, 0.0, 0.015);
+      for (const k of [0.3, 0.62]) box(g, 0.035, 0.035, 0.02, IRON_LIT, s * (H * k + 0.06), y + 0.02, 0.025, 0);
     }
     box(g, 0.1, 0.1, 0.02, 'dusk', s * 0.14, 0.7, 0.01, 0.01);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.017, 4, 10), mat('dusk'));
@@ -94,10 +95,10 @@ export function buildOuterDoor(front: THREE.Object3D, lamps: THREE.Object3D, cx:
  * treads. Built into the room's static group (it never lowers: it is floor). cx, z as buildOuterDoor.
  */
 export function buildOuterStep(stat: THREE.Object3D, cx: number, z: number): void {
-  box(stat, DOOR_HALF * 2, 0.04, 0.2, 'oak', cx, -0.02, z + 0.1, 0.01); // the oak threshold in the wall
-  box(stat, 1.9, 0.63, 0.52, 'tan', cx, -0.65, z + 0.26, 0.03);
-  box(stat, 2.04, 0.32, 0.34, 'sand', cx, -0.65, z + 0.68, 0.03);
+  box(stat, DOOR_HALF * 2, 0.04, 0.2, STONE_LIT, cx, -0.02, z + 0.1, 0.01); // the oak threshold in the wall
+  box(stat, 1.9, 0.63, 0.52, STONE, cx, -0.65, z + 0.26, 0.03);
+  box(stat, 2.04, 0.32, 0.34, STONE_LIT, cx, -0.65, z + 0.68, 0.03);
   // A walnut edge line on each tread's nose (worn stone with a darker joint).
-  box(stat, 1.9, 0.04, 0.04, 'oak', cx, -0.06, z + 0.51, 0);
-  box(stat, 2.04, 0.04, 0.04, 'oak', cx, -0.37, z + 0.84, 0);
+  box(stat, 1.9, 0.04, 0.04, STONE_DARK, cx, -0.06, z + 0.51, 0);
+  box(stat, 2.04, 0.04, 0.04, STONE_DARK, cx, -0.37, z + 0.84, 0);
 }

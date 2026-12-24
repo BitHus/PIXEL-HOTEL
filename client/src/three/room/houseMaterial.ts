@@ -10,9 +10,9 @@ import { PAT, patternOfColour } from '../nature/paint3d.ts';
 
 let house: THREE.MeshStandardMaterial | null = null;
 
-/** How often a pattern repeats per unit: four boards (each 0.29 wide), five stone courses (each 0.22 high), the plaster's patches. */
+/** How often a pattern repeats per unit: four boards (each 0.29 wide), five stone courses (each 0.32 high, hewn blocks; at 0.22 they read as a brick grid), the plaster's patches. */
 const WOOD_SCALE = 0.85;
-const STONE_SCALE = 0.92;
+const STONE_SCALE = 0.62;
 const PLASTER_SCALE = 0.5;
 
 const HOUSE_TILES = new Map<number, Field>();
@@ -69,7 +69,8 @@ let plaster: Set<number> | null = null;
 export function housePattern(o: THREE.Mesh, kind: 'shell' | 'furniture'): number {
   const m = o.material as THREE.MeshStandardMaterial;
   if (m.vertexColors || m.metalness > 0 || m.emissive.getHex() !== 0) return 0;
-  let pat = patternOfColour(m.color);
+  // A tone that names its own paint (room/shell/tones.ts), else what its palette colour is made of.
+  let pat = (m.userData.pat as number | undefined) ?? patternOfColour(m.color);
   plaster ??= new Set([...[hex('sand'), hex('cream')].map((c) => new THREE.Color(c).getHex()), ...LIMEWASH.map((m) => m.color.getHex())]);
   if (plaster.has(m.color.getHex())) pat = PAT.plaster;
   // Table tops are clay-coloured wood; a clay pot is smaller than this.

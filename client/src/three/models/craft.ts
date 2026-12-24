@@ -9,6 +9,7 @@ import { type FinishMat, finishMaterialLean, finishParts } from './finish.ts';
  * true red, white cloth. The warmth comes from the candles in the game and is never painted in here. */
 export const TONE = {
   honey: '#b98652', oak: '#9a6b42', chestnut: '#7b4e34', walnut: '#573a2a', pale: '#cda97c',
+  amber: '#a4632f', russet: '#a03c36', russetLit: '#bb5145', royal: '#3350a0', pewter: '#8f98a6',
   petrol: '#43596b', steel: '#74879a', brass: '#c89c47', brassDark: '#967235',
   oxblood: '#a81d30', oxbloodDark: '#7e1927', forest: '#2f6a48', navy: '#34507a', cream: '#ebe8e0', wax: '#f3ecda', foam: '#fbf9f4', dark: '#352b2a',
   // The workstations (models/stations.ts, from the owner's stations sheet).
@@ -20,7 +21,7 @@ type Axis = 'x' | 'y' | 'z';
 type V3 = readonly [number, number, number];
 /** What a shade is made of: wood shows its grain, iron its hammer marks; cloth, foam and paint stay plain (finish.ts). */
 const MADE_OF: Partial<Record<Tone, FinishMat>> = {
-  honey: 'wood', oak: 'wood', chestnut: 'wood', walnut: 'wood', pale: 'wood', dark: 'wood', petrol: 'iron', steel: 'iron', brass: 'brass', brassDark: 'brass', wax: 'wax',
+  amber: 'wood', russet: 'wood', russetLit: 'wood', pewter: 'iron', honey: 'wood', oak: 'wood', chestnut: 'wood', walnut: 'wood', pale: 'wood', dark: 'wood', petrol: 'iron', steel: 'iron', brass: 'brass', brassDark: 'brass', wax: 'wax',
   iron: 'iron', ironPale: 'iron', ironDark: 'iron', copper: 'brass', brick: 'stone', brickPale: 'stone', stone: 'stone', stonePale: 'stone',
 };
 const matOf = (t: Tone): FinishMat => MADE_OF[t] ?? 'plain';
@@ -389,6 +390,15 @@ function geometry(pos: number[], nor: number[], col: number[]): THREE.BufferGeom
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   return g;
+}
+
+/** A plain mug of glazed clay (royal) or pewter, square handle to +x. 0.2 high at s = 1. */
+export function plainMug(c: Craft, x: number, y: number, z: number, tone: Tone = 'royal', s = 1, turn = 0): void {
+  c.at([x, y, z], [0, turn, 0], s, () => {
+    c.turn([[0, 0], [0.11, 0], [0.112, 0.03], [0.094, 0.045], [0.09, 0.165], [0.102, 0.2], [0.082, 0.2], [0, 0.17]], 8, tone, 0, 0, 0, { tones: [undefined, undefined, undefined, undefined, undefined, undefined, 'dark'] });
+    for (const hy of [0.045, 0.135]) c.board(0.08, 0.03, 0.036, tone, 0.12, hy, 0, { edge: 0, trim: true });
+    c.board(0.03, 0.12, 0.042, tone, 0.165, 0.045, 0, { edge: 0.008 });
+  });
 }
 
 /** Stave mug: two iron bands, a square brass handle, foam over the rim. 0.2 high at s = 1. */
