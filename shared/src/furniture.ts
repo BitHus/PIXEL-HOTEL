@@ -287,6 +287,12 @@ export function doorReachesMiddle(room: Room, blockers: readonly Rect[]): boolea
   return middle !== null && reach[middle] === true;
 }
 
+/** CEL-4: a cellar takes only so many keg racks per level (`items` = the others, without the one being moved). Then no spot of it fits. */
+export function rackLimitReached(room: Room, items: readonly FurnitureItem[], type: FurnitureType, types: FurnitureLookup = getFurnitureType): boolean {
+  if (room.kind !== 'cellar' || !type.casks) return false;
+  return items.filter((o) => o.roomId === room.id && types(o.typeId).casks === true).length >= (CELLAR_RACK_MAX_BY_LEVEL[room.level - 1] ?? 0);
+}
+
 /**
  * True if an item of this type may stand on the floor (or the wall band) at (x, y). `items` are
  * the other items (leave out the one being moved); only those in this room count.
@@ -301,8 +307,7 @@ export function canPlace(
   types: FurnitureLookup = getFurnitureType,
 ): boolean {
   if (!fitsRoomKind(type, room) || !type.facings.includes(facing)) return false;
-  // CEL-4: a cellar takes only so many keg racks per level (the others are in the list without the one being moved).
-  if (room.kind === 'cellar' && type.casks && items.filter((o) => o.roomId === room.id && types(o.typeId).casks === true).length >= (CELLAR_RACK_MAX_BY_LEVEL[room.level - 1] ?? 0)) return false;
+  if (rackLimitReached(room, items, type, types)) return false;
   if (type.wall) {
     // OA-10: anywhere on a back wall band (free x and y, the whole item inside one band).
     const wr = wallItemRect({ x, y, facing }, type);
