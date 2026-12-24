@@ -210,7 +210,8 @@ export interface RecipeHint {
   hint: string;
 }
 
-const hintOf = (p: RecipePage): string =>
+/** One sentence that points the way to a page. */
+export const hintOf = (p: RecipePage): string =>
   p.hint ?? (p.way === 'find' ? `Your first ${getMaterialType(p.from as MaterialId).name.toLowerCase()} will give you an idea.` : 'Your guests will talk. More renown, more pages.');
 
 /** The nearest recipes still out there (never the renown pages: those come to you), at most RECIPE_HINTS_SHOWN. */

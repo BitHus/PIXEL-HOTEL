@@ -1,5 +1,6 @@
 // K1 slice 4 THE RENOWN LADDER: the words of the Renown panel and the rank-up toast (pure, tested in renownText.test.ts). No rules: the numbers come from the GameAPI.
-import { GUEST_RAMP_ENABLED, GUEST_RAMP_LEVELS, guestBaseForLevel, guestLimitOf, RENOWN_RANKS, unlockLines, type RenownView } from '@pixel-hotel/shared';
+import { getMaterialType, isMaterialId, type RenownStep, GUEST_RAMP_ENABLED, GUEST_RAMP_LEVELS, guestBaseForLevel, guestLimitOf, RENOWN_RANKS, unlockLines, type RenownView } from '@pixel-hotel/shared';
+import { recipeName } from '../../ui/recipeBookModel.ts';
 
 /** GUEST RAMP: the toast when the first guests are served and the limit goes from one to two (shown once, when nobody is walking in). */
 export const RAMP_START_TOAST = 'Next goal: two more chairs at your table. See Try next.';
@@ -48,6 +49,13 @@ export function rankUpText(rank: number, guestMaxBase: number): string {
   if (!k) return '';
   const lines = unlockLines(rank, guestMaxBase);
   return `Renown rank ${rank}: ${k.name}!${lines.length > 0 ? ` ${lines.join(', ')}.` : ''}`;
+}
+
+/** LEARNING RECIPES: what the next step gives, e.g. "Next at 240: a page of your choice." */
+export function nextStepLine(next: Pick<RenownStep, 'renown' | 'make'> | null): string {
+  if (!next) return '';
+  const gift = next.make === 'choose' ? 'a page of your choice' : next.make === 'house' ? 'your own dish gets a page' : `the ${isMaterialId(next.make) ? getMaterialType(next.make).name : recipeName(next.make)} recipe`;
+  return `Next at ${next.renown.toLocaleString('en-US')}: ${gift}.`;
 }
 
 /** How renown is earned (the panel's foot line). */

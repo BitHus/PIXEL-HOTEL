@@ -21,6 +21,8 @@ import type { GearId } from './types.ts';
 export interface ChainFacts {
   materials: Readonly<Record<string, number | undefined>>;
   gear?: readonly string[];
+  /** The recipes the player knows: only those are named (absent = every recipe). */
+  recipes?: readonly string[];
 }
 
 export type ChainStation = 'soil' | 'block' |'land' | 'barrel' | 'stove' | 'forge' | 'workshop' | 'dye' | 'taps' | 'menu';
@@ -100,8 +102,8 @@ const step = (from: string, makes: string | null, station: ChainStation, phrase:
 function kitchenStep(id: string, f: ChainFacts): ChainStep | null {
   type Opt = { id: string; inputs: Readonly<Record<string, number | undefined>>; station: 'barrel' | 'stove' };
   const opts: Opt[] = [
-    ...DRINK_TYPES.filter((d) => !d.event && knowsRecipe(undefined, d.id) && (d.inputs as Record<string, number>)[id]).map((d): Opt => ({ id: d.id, inputs: d.inputs, station: 'barrel' })),
-    ...FOOD_TYPES.filter((d) => knowsRecipe(undefined, d.id) && (d.inputs as Record<string, number>)[id]).map((d): Opt => ({ id: d.id, inputs: d.inputs, station: 'stove' })),
+    ...DRINK_TYPES.filter((d) => !d.event && knowsRecipe(f, d.id) && (d.inputs as Record<string, number>)[id]).map((d): Opt => ({ id: d.id, inputs: d.inputs, station: 'barrel' })),
+    ...FOOD_TYPES.filter((d) => knowsRecipe(f, d.id) && (d.inputs as Record<string, number>)[id]).map((d): Opt => ({ id: d.id, inputs: d.inputs, station: 'stove' })),
   ];
   const o = best(opts, (x) => x.inputs, f, id);
   if (!o) return null;

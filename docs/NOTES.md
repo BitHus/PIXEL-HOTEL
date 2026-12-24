@@ -34,6 +34,11 @@
 
 # NOTES
 
+## RECIPE SCREENS 24 DEC (ui, branch claude/recipes2-24dec): package R2 of vault 03 Ontwerp 'Recepten vrijspelen' (switch RECIPES_ENABLED off; look with ?recipes=1)
+- Who knows a recipe: pass the player to knowsRecipe. Client code without a player at hand uses api/recipeViewer.ts recipeViewer(); undefined means 'everything known' and is for rules and tests only.
+- ui/recipeBookModel.ts is the pure list (an open slot is ONE page with a value range); recipeBook.ts and recipeCards.ts draw it; three/tavern/recipes3d.ts wires it and picks the moment (recipeMoment: 3 minutes apart, hands off the screen, nothing else open).
+- A row that scrolls sideways inside a .panel-body needs flex-shrink 0: the body is a flex column and squashes it once the list is long.
+
 ## OWN WORLDS WITH A LOCK BLOCK 23 DEC (coder, branch claude/worldsA-23dec): package A of vault 03 Ontwerp 'Eigen werelden en wereldslot', SAVE 73
 - GameState.realm is ALWAYS the home land; other worlds live in GameState.worlds. In LocalGameAPI `h.state` is the true state and `h.land` is what a realm call reads: use h.land in every api file that works on "the land the player stands on", h.state for things about home (survey, Midwinter lanterns). Both go in through commit / commitSoon / adopt, which fold (realm/worldState.ts); never assign h.state from a realm rule.
 - A rule that adds to a land goes past realmApi.tooFull before the commit ('world_full'). A rule that plants food passes otherCropsOf(state): one crop cap for all lands.

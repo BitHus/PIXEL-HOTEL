@@ -1,3 +1,4 @@
+import { recipeViewer } from '../../api/recipeViewer.ts';
 import {
   DRINK_TYPES, FIXED_FOOD_TYPES, SEED_YIELD, STOVE_BATCH_MAX, batchInputs, getMaterialType,
   type CropType, type MaterialId, knowsRecipe } from '@pixel-hotel/shared';
@@ -21,9 +22,9 @@ export function seedPlans(crop: CropType, bag: Stock) {
     return { name, output, need, plant, buy, cost: buy * price, missing };
   };
   // Prefer a recipe whose other ingredients are already on hand. Preserve cookbook order for ties.
-  const meals = FIXED_FOOD_TYPES.filter(f => knowsRecipe(undefined, f.id) && f.inputs[crop.id])
+  const meals = FIXED_FOOD_TYPES.filter(f => knowsRecipe(recipeViewer(), f.id) && f.inputs[crop.id])
     .map(f => plan(f.name, STOVE_BATCH_MAX + ' dishes', batchInputs(f, STOVE_BATCH_MAX)));
-  const brews = DRINK_TYPES.filter(d => !d.event && knowsRecipe(undefined, d.id) && d.inputs[crop.id])
+  const brews = DRINK_TYPES.filter(d => !d.event && knowsRecipe(recipeViewer(), d.id) && d.inputs[crop.id])
     .map(d => plan(d.name, d.mugs + ' mugs', d.inputs));
   return [meals, brews].flatMap(list => list.sort((a, b) => a.missing.length - b.missing.length).slice(0, 1));
 }

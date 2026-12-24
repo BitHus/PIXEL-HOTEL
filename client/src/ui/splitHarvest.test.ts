@@ -9,7 +9,9 @@ it('splits a harvest into soup and one cider without counting prep portions as c
   const split = splitHarvest(soup, bag, 'carrot', 4, false)!;
   expect(split).toEqual({ qty: 2, drink: 'carrot_cider' });
   expect(cookYield({ qty: split.qty, bonus: 1 })).toBe(3);
-  const fresh = createNewPlayer({ ...DEFAULT_NEW_PLAYER, materials: bag });
+  // A new player knows neither page yet: this test is about the crops, so the player has learned both.
+  const start = createNewPlayer({ ...DEFAULT_NEW_PLAYER, materials: bag });
+  const fresh = { ...start, player: { ...start.player, recipes: [...(start.player.recipes ?? []), 'carrot_soup', 'carrot_cider'] } };
   const stove = fresh.items.find(i => i.typeId === 'stove')!;
   const barrel = fresh.items.find(i => i.typeId === 'brewing_barrel')!;
   const cooking = startCook(fresh, stove.uid, soup.id, split.qty, 1000)!;

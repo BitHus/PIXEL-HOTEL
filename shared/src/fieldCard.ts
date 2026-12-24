@@ -4,7 +4,7 @@
 //   companion rows of farmCompanions.ts, watering.ts ONLY while watering is switched on). No spoilers: a new mix never names its result.
 // - pouchSeeds() / notePouchSeed(): the last seeds you used that you still own (then the rest by count), for the pouch chip.
 // No clock, no rng: `now` is passed in.
-import { knowsRecipe } from './recipeKnown.ts';
+import { knowsRecipe, type RecipeKnower } from './recipeKnown.ts';
 import { SEED_POUCH_SLOTS } from './config.ts';
 import { companionLine } from './farmCompanions.ts';
 import { growthStage, readyInMs, type PlantStage } from './farm.ts';
@@ -83,6 +83,8 @@ export interface FieldCardInput {
   craved?: readonly string[];
   /** FARM 19 DEC C: today's errand (GameAPI getErrand), only its asker and asks are read. */
   errand?: FieldErrand | null;
+  /** Who looks: only recipes this player knows are named. */
+  who?: RecipeKnower;
 }
 
 /** The part of today's errand the field card reads (errands.ts ErrandView fits). */
@@ -113,11 +115,11 @@ function simplest<T extends { inputs: Partial<Record<string, number>> }>(list: r
  * this week that uses it first ("Guests crave Potato stew this week."), else the simplest drink and dish it goes into ("For the tavern:
  * Root ale, Roasted turnip."). Null for a seed that grows no crop or a crop no recipe uses. Event drinks and aged tiers are left out.
  */
-export function fieldUseLine(seed: SeedId, craved: readonly string[] = []): string | null {
+export function fieldUseLine(seed: SeedId, craved: readonly string[] = [], who?: RecipeKnower): string | null {
   const crop = cropOf(seed);
   if (!crop) return null;
-  const drinks = DRINK_TYPES.filter((d) => !d.event && d.tier === undefined && knowsRecipe(undefined, d.id));
-  const dishes = FIXED_FOOD_TYPES.filter((f) => knowsRecipe(undefined, f.id));
+  const drinks = DRINK_TYPES.filter((d) => !d.event && d.tier === undefined && knowsRecipe(who, d.id));
+  const dishes = FIXED_FOOD_TYPES.filter((f) => knowsRecipe(who, f.id));
   const want = [...drinks, ...dishes].find((r) => craved.includes(r.id) && (r.inputs as Partial<Record<string, number>>)[crop]);
   if (want) return `Guests crave ${want.name} this week.`;
   const names = [simplest(drinks, crop), simplest(dishes, crop)].filter((r) => r !== undefined).map((r) => r.name);
@@ -167,7 +169,7 @@ export function fieldCard(i: FieldCardInput): FieldCard {
     // FARM 19 DEC C: an errand ask goes right after the first line; what the crop is for comes last (it gives way when the card is full).
     const ask = fieldErrandLine(plant.seed, i.errand);
     if (ask) lines.splice(lines.length > 0 ? 1 : 0, 0, ask);
-    const use = fieldUseLine(plant.seed, i.craved);
+    const use = fieldUseLine(plant.seed, i.craved, i.who);
     if (use) lines.push(use);
   }
   return {

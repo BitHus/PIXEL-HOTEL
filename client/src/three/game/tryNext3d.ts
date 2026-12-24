@@ -1,6 +1,7 @@
 // GP3-1 TRY NEXT (3D): a Menu tile (no HUD button, owner rule) opens a small card with the 3 nearest unfinished goals from different
 // loops. Every goal has a one-line why and a Go button: it opens the right panel, or says where to tap when the thing stands in the
 // tavern. The ranking is shared/src/tryNext.ts (pure); this file only reads the GameAPI views and draws.
+import { recipeViewer } from '../../api/recipeViewer.ts';
 import { bookFacts, gearFacts, secondTableCost, secondTableOpen, supplyGoal, tryNext, type GameAPI, type MaterialId, type StageView, type TryNextFacts, type TryNextGoal } from '@pixel-hotel/shared';
 import { stageOpen } from './stageStore.ts';
 import { afterHarvest } from './plantedSupply.ts';
@@ -48,7 +49,7 @@ export interface TryNext3dHooks {
 // The garden door still reaches land in one-world mode, even though neither pin is shown.
 export function nextLandGoals(farm: TryNextFacts['farm'], materials: Partial<Record<MaterialId, number>>, stage: StageView, oneWorld = false, land?: TryNextFacts['land'], gardenHere = false) {
   const landOpen = (!stage.staged || stage.open.includes('land')) && stageOpen('land');
-  return { farm: landOpen && !oneWorld ? farm : null, supply: supplyGoal(materials, landOpen || gardenHere), land: landOpen ? (land ?? null) : null };
+  return { farm: landOpen && !oneWorld ? farm : null, supply: supplyGoal(materials, landOpen || gardenHere, recipeViewer()), land: landOpen ? (land ?? null) : null };
 }
 
 /** FH-C1: the way to your land, for Try next and the welcome card: through the garden door (said as a toast) or the Travel map. */
@@ -113,7 +114,7 @@ export function setupTryNext3d(h: TryNext3dHooks) {
       const realm = await api.getRealm().catch(() => null);
       if (realm) {
         planning = afterHarvest(inv.materials, Object.values(realm.realm.plants));
-        landGoals.supply = supplyGoal(planning, true);
+        landGoals.supply = supplyGoal(planning, true, recipeViewer());
       }
     }
     const goals = tryNext({

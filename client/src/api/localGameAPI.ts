@@ -58,6 +58,7 @@ import { setCompanion, startOldHand, undoOldHand, stageView, townTalkFacts, town
 import { stagingOn } from './stageFlag.ts';
 import { recipesApi } from './recipesApi.ts';
 import './recipesFlag.ts';
+import { setRecipeViewer } from './recipeViewer.ts';
 import { savesApi } from './savesApi.ts';
 import { tavernApi } from './tavernApi.ts';
 import { visitorsApi } from './visitorsApi.ts';
@@ -153,6 +154,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     this.grid = this.buildGrid();
     // Customers do not walk while the game is closed: catch up with maths only.
     this.catchUp();
+    setRecipeViewer(() => this.state.player);
   }
 
   /**

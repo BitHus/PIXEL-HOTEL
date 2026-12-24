@@ -13,6 +13,8 @@ import { createGainPopups } from '../ui/gainPopups.ts';
 import { moneyFly } from './fx/moneyFly3d.ts';
 import { type OpenRequest, setupSurprise3d } from './fx/surpriseOpen3d.ts';
 import { foeNear } from './fx/surpriseOpen.ts';
+import { setupRecipes3d } from './tavern/recipes3d.ts';
+import { ingredientHint } from './tavern/kitchenText.ts';
 import { createSurpriseCard } from '../ui/surpriseCard.ts';
 import { anyItemIconUrl } from '../ui/itemCard.ts';
 import { itemName } from '../ui/itemLinks.ts';
@@ -589,6 +591,17 @@ async function start(): Promise<void> {
   closeSurpriseCard = surprise.closeCard;
   earlySurprises.forEach(surprise.open);
 
+  // LEARNING RECIPES (tavern/recipes3d.ts): the recipe book and its one card at a calm moment; nothing while the switch is off.
+  const recipes = setupRecipes3d({
+    api, ui, panels, toast, tavern: () => tavern.store.view, make: tavern.makeRecipe,
+    where: (id) => ingredientHint(id, tavern.store.player.materials, stageOpen('land')),
+    inTavern: () => !roomAway() && (view.room.id === tavern.store.view.roomId || view.room.kind === 'cellar'),
+    inRun: () => mine.active || crypt.active,
+    busy: () => roomAway() !== realm.active || tavern.pour.waiting || panels.open !== null || hud.menu.isOpen || inventory.drawer.isOpen || build.busy || paint.active || chat.isOpen || lake.fishing || me.c.walking
+      || ui.querySelector('.confirm-shade, .stage3d:not([hidden]), .letter-card:not([hidden]), .deed3d:not([hidden])') !== null,
+    sound: () => audio3d.sfx('perfect'),
+  });
+
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).
   if (new URLSearchParams(pageSearch()).has('e2e')) Object.assign(window, { __ph3d: { toast, surprise, particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, doorPush: runs.push, cat, usables, interactive, showcase, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer, bigCatch, companion } });
 
@@ -616,7 +629,7 @@ async function start(): Promise<void> {
     controls: modes.controls,
     viewFocus: () => lake.focus(),
     fishShot: () => lake.shot() ?? tavern.closeShot(),
-    ticks: [bagLift, (now) => first.serving(now, mugFor()), (now) => first.orders(now, tavern.store.view.guests.filter((g) => g.phase === 'order' && g.order !== null), !roomAway() && !tavern.pour.closeUp && !me.c.walking && !rig.freeLooking && !build.busy && panels.open === null), (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
+    ticks: [bagLift, recipes.tick, (now) => first.serving(now, mugFor()), (now) => first.orders(now, tavern.store.view.guests.filter((g) => g.phase === 'order' && g.order !== null), !roomAway() && !tavern.pour.closeUp && !me.c.walking && !rig.freeLooking && !build.busy && panels.open === null), (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
   });
   // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).
   // CR2 (cold reader 8 Dec): a player who never served a guest stays in the tavern (renown 0); the square is a later guide step.

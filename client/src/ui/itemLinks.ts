@@ -14,6 +14,8 @@ export interface LinkLine {
   discovery?: string;
   catalogFurniture?: boolean;
   catalogBlock?: boolean;
+  /** A stove or barrel recipe: while recipes are learned the card shows what the player knows instead. */
+  kitchen?: boolean;
   /** An item id to show with icon and name; absent = plain text only. */
   id?: string;
   /** The text: the item's name when `id` is set, else the whole line. */
@@ -84,9 +86,9 @@ function push(map: Map<string, LinkLine[]>, id: string, line: LinkLine): void {
 /** Builds the whole reverse index from the shared data. Exported for tests; use itemLinks() in the UI (cached). */
 export function buildItemLinks(): Index {
   const ix: Index = { madeFrom: new Map(), usedIn: new Map(), foundIn: new Map() };
-  const make = (out: string, how: string, inputs: Partial<Record<string, number>>): void => {
-    push(ix.madeFrom, out, { text: inputsNote(inputs), note: how });
-    for (const [k, n] of Object.entries(inputs)) push(ix.usedIn, k, { ...item(out), note: `${how}${n && n > 1 ? `, needs ${n}` : ''}` });
+  const make = (out: string, how: string, inputs: Partial<Record<string, number>>, extra: Pick<LinkLine, 'kitchen'> = {}): void => {
+    push(ix.madeFrom, out, { text: inputsNote(inputs), note: how, ...extra });
+    for (const [k, n] of Object.entries(inputs)) push(ix.usedIn, k, { ...item(out), note: `${how}${n && n > 1 ? `, needs ${n}` : ''}`, ...extra });
   };
 
   for (const id of BEACH_FINDS) push(ix.foundIn, id, { text: 'South Beach', note: 'Every ' + BEACH_TIDE_MS / 60_000 + ' min' });
@@ -106,8 +108,8 @@ export function buildItemLinks(): Index {
   // Workshop: furniture, floors and walls.
   for (const r of RECIPES) make(r.makes, r.station === 'carpentry' ? 'Carpentry' : 'Workshop', r.inputs);
   // Tavern: the stove cooks dishes, the barrel brews drinks.
-  for (const f of FIXED_FOOD_TYPES) if (knowsRecipe(undefined, f.id)) make(f.id, 'Stove', f.inputs);
-  for (const d of DRINK_TYPES) if (knowsRecipe(undefined, d.id)) make(d.id, 'Brewing barrel', d.inputs);
+  for (const f of FIXED_FOOD_TYPES) if (knowsRecipe(undefined, f.id)) make(f.id, 'Stove', f.inputs, { kitchen: true });
+  for (const d of DRINK_TYPES) if (knowsRecipe(undefined, d.id)) make(d.id, 'Brewing barrel', d.inputs, { kitchen: true });
   // Forge: ore to bars, bars to gear.
   for (const s of FORGE.smelting) make(s.bar, 'Forge', { [s.ore]: FORGE.orePerBar });
   for (const p of GEAR_PIECES) {

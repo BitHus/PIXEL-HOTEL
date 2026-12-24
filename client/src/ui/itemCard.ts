@@ -1,6 +1,7 @@
 // ITEM CARD (IT 7, docs/RESEARCH-ITEMS.md): a compact card for any item: icon, name in rarity style, rank, a one-line description and
 // the three sections Made from / Used in / Found in (ui/itemLinks.ts, at most CARD_MAX_LINES each then "+N more"). Read only.
-import { GEAR_PIECES, companionLine, firstFoundText, lineageText, provenanceText, spliceLineage, RANK_NAMES, REALM_ISLAND_W, getClothing, getFurnitureType, getMineGear, goldPieceValue, isMaterialId, isRoofBlock, isSeedId, seedRipeLine, type GearId, type MaterialId } from '@pixel-hotel/shared';
+import { GEAR_PIECES, companionLine, firstFoundText, lineageText, provenanceText, spliceLineage, RANK_NAMES, REALM_ISLAND_W, getClothing, getFurnitureType, getMineGear, goldPieceValue, isMaterialId, isRoofBlock, isSeedId, knowsRecipe, seedRipeLine, type GearId, type MaterialId } from '@pixel-hotel/shared';
+import { recipeViewer } from '../api/recipeViewer.ts';
 import './itemCard.css';
 import './gardenBorder.css';
 import { cropSupper } from './fishSupper.ts';
@@ -14,7 +15,9 @@ import { CARD_MAX_LINES, clipLines, fittingsFirst, itemFacts, itemLinks, type Li
 import { mineGearEffect } from './workshopPanel.ts';
 import { iconBox } from './panelShell.ts';
 import { rarityNameEl } from './rarityName.ts';
-import { moneyText } from './moneyWord.ts';
+import { moneyText, moneyWords } from './moneyWord.ts';
+import { type makesWith, valueWords } from './recipeBookModel.ts';
+import './recipeBook.css';
 import { tradeNote } from './itemTradeNote.ts';
 import { ticketSpendLine } from './ticketHint.ts';
 
@@ -112,6 +115,47 @@ export interface ToolCardPart {
 let toolPart: ((id: string) => ToolCardPart | null) | null = null;
 export function setItemCardTool(f: typeof toolPart): void {
   toolPart = f;
+}
+
+/** LEARNING RECIPES: the known recipes that use an item, set by the game while recipes are learned (three/tavern/recipes3d.ts); null = not a kitchen thing. */
+export interface ItemCardRecipes {
+  makes(id: string): ReturnType<typeof makesWith>;
+  /** Opens a page of the recipe book; null = not here. */
+  open(): ((page: string) => void) | null;
+}
+let recipes: ItemCardRecipes | null = null;
+export function setItemCardRecipes(r: ItemCardRecipes | null): void {
+  recipes = r;
+}
+
+function makeSection(id: string, close: () => void): HTMLElement | null {
+  const m = recipes?.makes(id);
+  if (!m) return null;
+  const sec = el('div', 'ic-sec');
+  sec.append(el('h3', '', 'What can I make with this?'));
+  if (m.hint) sec.append(el('div', 'ic-line', `Nothing you know yet. ${m.hint}`));
+  const go = recipes!.open();
+  const add = (p: (typeof m.pages)[number]): void => {
+    const row = el(go ? 'button' : 'div', 'ic-make');
+    if (go) row.addEventListener('click', () => { close(); go(p.id); });
+    const img = el('img');
+    img.src = materialIconUrl(p.icon);
+    img.alt = '';
+    const note = el('span', `ic-note${p.ready ? ' rb-ready' : ''}`, p.ready ? 'Ready to make' : `${valueWords(p.value)} ${moneyWords()}`);
+    row.append(img, el('span', '', p.name), note);
+    sec.append(row);
+  };
+  const { shown, more } = clipLines(m.pages, 4);
+  shown.forEach(add);
+  if (more > 0) {
+    const b = el('button', 'ic-make', `+${more} more`);
+    b.addEventListener('click', () => {
+      b.remove();
+      m.pages.slice(4).forEach(add);
+    });
+    sec.append(b);
+  }
+  return sec;
 }
 
 function tierRow(tiers: ToolCardPart['tiers']): HTMLElement {
@@ -266,6 +310,10 @@ export function buildItemCard(id: string, close: () => void, pair?: PairAction):
     links.madeFrom = links.madeFrom.filter(known);
     links.usedIn = links.usedIn.filter(known);
   }
+  // The stove and the barrel have their own answer: only what this player knows, open slots too.
+  const makes = makeSection(id, close);
+  if (makes) links.usedIn = links.usedIn.filter((l) => !l.kitchen);
+  if (recipes && links.madeFrom.some((l) => l.kitchen) && !knowsRecipe(recipeViewer(), id)) links.madeFrom = [{ text: 'You do not know this recipe yet.' }];
   const personal = !!starterTool(id) || id === 'health_potion' || !!getClothing(id) || GEAR_PIECES.some(g => g.id === id);
   const box = el('div', 'ui-panel confirm-panel item-card');
   box.setAttribute('role', 'dialog');
@@ -320,7 +368,8 @@ export function buildItemCard(id: string, close: () => void, pair?: PairAction):
   // Personal items already explain how to use them. Only show applicable links.
   if (links.madeFrom.length || (!personal && !sold)) body.append(section('Made from', links.madeFrom, lin ? 'Discover this mix by crossing seeds.' : 'Not made: you find it.'));
   // 18E-6: an event ticket with its stall open says where it is spent (ticketHint.ts), not 'Not used in anything yet'.
-  if (!personal || links.usedIn.length) body.append(section('Used in', links.usedIn, ticketSpendLine(id, Date.now()) ?? 'Not used in anything yet.'));
+  if (makes) body.append(makes);
+  if (links.usedIn.length || (!personal && !makes)) body.append(section('Used in', links.usedIn, ticketSpendLine(id, Date.now()) ?? 'Not used in anything yet.'));
   if (!personal || links.foundIn.length) body.append(section('Found in', links.foundIn, 'No fixed source.'));
   const actions = el('div', 'ic-actions');
   if (pair && !pair.missing.length) {
