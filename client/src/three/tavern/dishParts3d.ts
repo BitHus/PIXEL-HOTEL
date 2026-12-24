@@ -45,8 +45,8 @@ export function plate(g: G, rim: C = RIM, body: C = CHINA, oval = false, sides =
   skin(g, st, sides, (b) => (b === 0 ? SHADE : b === 1 || b === 2 ? rim : body));
 }
 /** A round wooden board (tarts, the pasty). */
-export function board(g: G): void {
-  skin(g, [[0.17, 0], [0.198, 0.014], [0.19, BOARD_Y], [0, BOARD_Y]], 14, (b) => (b < 2 ? 'walnut' : 'oak'));
+export function board(g: G, top: C = 'oak', side: C = 'walnut'): void {
+  skin(g, [[0.17, 0], [0.198, 0.014], [0.19, BOARD_Y], [0, BOARD_Y]], 14, (b) => (b < 2 ? side : top));
 }
 /** The clay pie dish; its food starts at PIE_Y. */
 export const PIE_Y = 0.078;
