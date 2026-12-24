@@ -42,16 +42,9 @@ it.each([true,false])('harvests into a full bag, existing turnip stack = %s', st
     state = r.state;
     if (r.full.length) lines.push(fullBagHint(state.realm.drops));
   }
-  expect(lines).toEqual(stacked ? [] : ['Bag full. Make room, then walk over the turnip.']);
+  expect(lines).toEqual([]); // owner 24 Dec: a new kind always fits
   expect(state.player.materials.turnip_seed).toBe(1+harvest.roll.seedQty);
   expect(state.player.wallet.gems).toBe(start+harvest.roll.gems);
-  if (!stacked) {
-    expect(state.player.materials.turnip ?? 0).toBe(0);
-    const drop = state.realm.drops[0]!;
-    expect(drop).toMatchObject({item:'turnip',full:true});
-    state.player.materials.dirt = 0;
-    state = stepRealmDrops(state,{ x:drop.x/32,y:drop.lvl,z:drop.y/32 },100,12100).state;
-  }
   expect(state.player.materials.turnip).toBe(Number(stacked)+harvest.roll.qty);
   expect(state.realm.drops).toEqual([]);
   expect(state.player.wallet.gems).toBe(start+harvest.roll.gems);

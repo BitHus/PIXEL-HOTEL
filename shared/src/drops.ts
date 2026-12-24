@@ -158,12 +158,39 @@ export function magnetStep(d: Drop, avatar: Point, dtMs: number): Drop {
  * (true = it went into the bag; the drop is gone). A drop the bag refuses lies still and is marked full (reported once in
  * `full`); walking onto it later offers it again. Each drop is picked at most once.
  */
-/** `magnetMinPx`: a wider pull for some places (room break drops reach the avatar from punch range); default the mine/crypt radius. */
-export function stepDrops(drops: readonly Drop[], avatar: Point, dtMs: number, take: (d: Drop) => boolean, magnetMinPx: (d: Drop) => number = () => 0, noMagnet: (d: Drop) => boolean = () => false): DropsStep {
+/**
+ * `magnetMinPx`: a wider pull for some places (room break drops reach the avatar from punch range); default the mine/crypt radius.
+ * `fits` (24 Dec): asked for a drop in reach BEFORE it flies. No room = it stays where it lies, `full`, reported once; the moment there is
+ * room it comes by itself. An avatar at Infinity = nobody near: nothing flies, a drop caught in flight lies down again.
+ */
+export function stepDrops(
+  drops: readonly Drop[],
+  avatar: Point,
+  dtMs: number,
+  take: (d: Drop) => boolean,
+  magnetMinPx: (d: Drop) => number = () => 0,
+  noMagnet: (d: Drop) => boolean = () => false,
+  fits?: (d: Drop) => boolean,
+): DropsStep {
+  const near = Number.isFinite(avatar.x) && Number.isFinite(avatar.y);
   const out: Drop[] = [];
   const picked: Drop[] = [];
   const full: Drop[] = [];
-  for (const d0 of drops) {
+  for (const drop of drops) {
+    let d0 = drop;
+    // A drop without a place (saves from before 24 Dec: a flight whose player was out of reach made NaN) lies at the avatar's feet.
+    if (near && !(Number.isFinite(d0.x) && Number.isFinite(d0.y))) d0 = { ...d0, x: avatar.x, y: avatar.y, vx: 0, vy: 0, state: 'rest' };
+    if (near && fits && d0.state !== 'pop') {
+      const open = d0.full ? { ...d0, full: false } : d0;
+      if (inMagnet(open, avatar, magnetMinPx(d0))) {
+        if (!fits(d0)) {
+          if (!d0.full) full.push(d0);
+          out.push({ ...d0, vx: 0, vy: 0, state: 'rest', full: true, ageMs: d0.ageMs + dtMs });
+          continue;
+        }
+        d0 = open;
+      }
+    }
     let d: Drop;
     if (d0.state === 'pop') {
       const fly = Math.min(dtMs, Math.max(0, DROP_POP_MS - d0.ageMs));
@@ -171,10 +198,10 @@ export function stepDrops(drops: readonly Drop[], avatar: Point, dtMs: number, t
       const y = d0.y + (d0.vy * fly) / 1000;
       const ageMs = d0.ageMs + dtMs;
       d = ageMs >= DROP_POP_MS ? { ...d0, x, y, vx: 0, vy: 0, ageMs, state: 'rest' } : { ...d0, x, y, ageMs };
-    } else if (!noMagnet(d0) && inMagnet(d0, avatar, magnetMinPx(d0))) {
+    } else if (near && !noMagnet(d0) && inMagnet(d0, avatar, magnetMinPx(d0))) {
       d = magnetStep(d0, avatar, dtMs);
     } else {
-      d = { ...d0, ageMs: d0.ageMs + dtMs };
+      d = { ...d0, ...(d0.state === 'magnet' ? { state: 'rest' as const, vx: 0, vy: 0 } : {}), ageMs: d0.ageMs + dtMs };
     }
     const touching = d.state !== 'pop' && d.ageMs >= DROP_PICKUP_DELAY_MS && Math.hypot(avatar.x - d.x, avatar.y - d.y) <= DROP_TOUCH_PX;
     if (touching) {

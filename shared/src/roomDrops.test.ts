@@ -10,8 +10,8 @@ import { QUEST_DATA, questProgress } from './questBoard.ts';
 import { readSave } from './save.ts';
 import {
   addRoomDrops,
-  bagHasRoomFor,
   bankExpiredDrops,
+  takeDropsAlong,
   canDropItem,
   dropItem,
   roomDropsHere,
@@ -94,22 +94,22 @@ describe('room drops: a break pops its items on the floor', () => {
     expect(dropsIn(r.s, id)).toHaveLength(2);
   });
 
-  it('a full bag leaves them lying ("Bag full" once), and its life end puts them in the bag anyway', () => {
+  it('a bag with every slot taken still takes a new kind (owner 24 Dec: you always pick it up; the bag tab grows)', () => {
     const { s, id } = broken();
-    // A materials tab that is full without dirt_seed (dirt still stacks).
-    const full: GameState = { ...s, player: { ...s.player, materials: Object.fromEntries(Array.from({ length: BAG_SLOTS - 1 }, (_, i) => [`x${i}`, 1]).concat([["dirt", 1]])) as never } };
-    expect(bagHasRoomFor(full, 'dirt_seed')).toBe(false);
-    expect(bagHasRoomFor(full, 'dirt')).toBe(true);
+    const full: GameState = { ...s, player: { ...s.player, materials: Object.fromEntries(Array.from({ length: BAG_SLOTS }, (_, i) => [`x${i}`, 1])) as never } };
     const r = run(full, id, mid(3, 3), 1000, 3000);
-    expect(r.picked.map((d) => d.item)).toEqual(['dirt']);
-    expect(r.full.map((d) => d.item)).toEqual(['dirt_seed']);
-    expect(dropsIn(r.s, id).map((d) => d.item)).toEqual(['dirt_seed']);
-    const later = run(r.s, id, mid(3, 3), 3000, 4000);
-    expect(later.full).toHaveLength(0); // reported once
-    const end = stepRoomDrops(later.s, id, mid(3, 3), 100, 1000 + DROP_LIFE_MS);
-    expect(end.banked.map((d) => d.item)).toEqual(['dirt_seed']);
-    expect(end.state.player.materials.dirt_seed).toBe(1);
-    expect(dropsIn(end.state, id)).toHaveLength(0);
+    expect(r.picked.map((d) => d.item).sort()).toEqual(['dirt', 'dirt_seed']);
+    expect(r.full).toHaveLength(0);
+    expect(dropsIn(r.s, id)).toHaveLength(0);
+  });
+
+  it('leaving takes along what a break left lying; what the player dropped on purpose stays', () => {
+    const { s, id } = broken();
+    const own = addRoomDrops(s, id, { x: 40, y: 40 }, [{ item: 'wood', qty: 1 }], { by: 'player', from: 'drop', now: 1000 }).state;
+    const left = takeDropsAlong(own, id, 1500);
+    expect(dropsIn(left, id).map((d) => d.item)).toEqual(['wood']);
+    expect(left.player.materials.dirt_seed).toBe((own.player.materials.dirt_seed ?? 0) + 1);
+    expect(takeDropsAlong(left, id, 1600)).toBe(left);
   });
 
   it('a harvest on the farm pops the crop (and the seed back) and the quest counts the harvest once', () => {
@@ -219,9 +219,9 @@ describe('SAVE 46 migration (45 -> 46)', () => {
 describe('room break drops reach the avatar from punch range (owner: picked up automatically)', () => {
   it('ONE radius since 2 Dec: a drop 100 px away is pulled everywhere (break, player drop, mine), one beyond the radius is not', async () => {
     const { stepDrops, magnetRadiusOf } = await import('./drops.ts');
-    const { ROOM_BREAK_MAGNET_PX, DROP_MAGNET_PX, DROP_PICKUP_DELAY_MS, BLOCK_REACH } = await import('./config.ts');
+    const { BREAK_MAGNET_PX, DROP_MAGNET_PX, DROP_PICKUP_DELAY_MS, BLOCK_REACH } = await import('./config.ts');
     const d = { id: 1, item: 'stone', qty: 1, x: 100, y: 0, vx: 0, vy: 0, ageMs: DROP_PICKUP_DELAY_MS + 1, state: 'rest' } as never;
-    expect(ROOM_BREAK_MAGNET_PX).toBe(DROP_MAGNET_PX);
+    expect(BREAK_MAGNET_PX).toBeGreaterThan(DROP_MAGNET_PX); // your own breaks come from every punch reach (24 Dec)
     expect(DROP_MAGNET_PX).toBeGreaterThanOrEqual((BLOCK_REACH + 0.5) * BUILD_CELL);
     for (const item of ['stone', 'gem', 'gold', 'turnip']) expect(magnetRadiusOf(item)).toBe(DROP_MAGNET_PX);
     const near = stepDrops([d], { x: 0, y: 0 }, 50, () => true);

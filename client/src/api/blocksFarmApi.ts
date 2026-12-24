@@ -1,7 +1,7 @@
 // LocalGameAPI helpers: blocks, farm and cooking. Each method takes the API instance first and does what the
 // class method of the same name did (R1 split: no change in behaviour; the class delegates here).
 
-import {
+import { mergeGains,
   gainsSince,
   FARM_HINT,
   buySeeds,
@@ -249,7 +249,7 @@ export const blocksFarmApi = {
     const r = stepRoomDrops(before, room.id, { x: me.x, y: me.y }, dt, now, { pickup: h.pickupFilter });
     if (r.picked.length > 0 || r.banked.length > 0 || r.full.length > 0) h.commitSoon(r.state);
     else h.state = r.state;
-    const gains = r.picked.length > 0 || r.banked.length > 0 ? gainsSince(before, h.state) : [];
+    const gains = mergeGains(h.landed(), r.picked.length > 0 || r.banked.length > 0 ? gainsSince(before, h.state) : []);
     return { roomId: room.id, drops: [...roomDropsOf(h.roomById(room.id) ?? room)], picked: r.picked, gains, bagFull: r.full.length > 0, banked: r.banked };
   },
 

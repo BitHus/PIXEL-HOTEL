@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { CRYPT_EYES_PX, DUNGEON_BLOCK, ENEMY_MISS_RANGE, foeMoveKind, LEAP_AIR_MS, isNewMobKind, isRangedKind, popHeight, windupProgressOf, type DungeonRun, type Enemy, type Rank } from '@pixel-hotel/shared';
 import { disposeOwn } from '../core/disposeTree.ts';
+import { audio3d } from '../audio/audio3d.ts';
 import { FLY_IN_S, flyCurve, followK, magnetLift } from '../fx/gemLook.ts';
 import { GemField, type GemSpot } from '../fx/gems3d.ts';
 import { createMob, type Mob } from '../mobs/createMob.ts';
@@ -455,6 +456,7 @@ export class CryptMobs3d {
       v.root.position.set(v.x + (avatar.x - v.x) * c.p, 0.7 * c.p + c.lift, v.z + (avatar.z - v.z) * c.p);
       v.root.scale.setScalar(Math.max(0.01, c.scale));
       if (v.fly >= 1) {
+        audio3d.pickup(v.rank); // the same clink as in the rooms and on the land (24 Dec)
         disposeOwn(v.root);
         this.drops.delete(id);
       }

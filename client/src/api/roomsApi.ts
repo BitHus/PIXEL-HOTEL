@@ -1,7 +1,7 @@
 // LocalGameAPI helpers: rooms and furniture. Each method takes the API instance first and does what the
 // class method of the same name did (R1 split: no change in behaviour; the class delegates here).
 
-import {
+import { takeDropsAlong,
   placedPlaces,
   type PlacedPlace,
   furnishInn, furnishCellar, plantCellarSprouts, tidyStarterInn, tidyKitchen18, tidyFront19, grantRankWear,
@@ -92,10 +92,18 @@ export function prepareInn(h: LocalGameAPI): void {
   h.tavernGrid = null;
 }
 
+/** Going to another room: what you broke or harvested here and still lies on the floor comes along (roomDrops.ts takeDropsAlong). */
+function bringDrops(h: LocalGameAPI, to: number): void {
+  if (h.state.currentRoomId === to) return;
+  const next = takeDropsAlong(h.state, h.state.currentRoomId, h.now());
+  if (next !== h.state) h.bankGains(next);
+}
+
 export const roomsApi = {
   async enterRoom(h: LocalGameAPI, roomId: number): Promise<RoomState> {
     const room = h.state.rooms.find((r) => r.id === roomId);
     if (!room) throw new Error(`no room ${roomId}`);
+    bringDrops(h, roomId);
     if (h.state.currentRoomId !== roomId) h.commit({ ...h.state, currentRoomId: roomId });
     tavernApi.settleOnEnter(h, roomId); // GUEST RAMP C: guests still walking up outside sit down at once
     h.debugRects = [];
@@ -115,6 +123,7 @@ export const roomsApi = {
     if (!trip) return null;
     const room = h.state.rooms.find((r) => r.id === trip.roomId);
     if (!room) return null;
+    bringDrops(h, trip.roomId);
     h.commit({ ...h.state, currentRoomId: trip.roomId });
     tavernApi.settleOnEnter(h, trip.roomId); // GUEST RAMP C
     h.debugRects = [];

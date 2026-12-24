@@ -9,7 +9,7 @@
 // SHOP_CATCH_UP_GAP_MS (and every time the game opens) is caught up with maths only (catchUpTavern:
 // open orders wait, who was eating has paid). Step S1: nobody sells loot to customers any more.
 
-import {
+import { mergeGains,
   gainsSince, smelt, buySeeds, openPack, buyBlocks, placeBlock, hitBlock, claimBookReward, fishStep,
   hitPlant, plantSeed, spliceSeed, buyGear, SHOP_CATCH_UP_GAP_MS, SHOP_TICK_MS, applyStyle, paintFloor, buyCatalog,
   catchUpTavern, stepTavern, collectBrew, upgradeRoom,
@@ -633,7 +633,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     const now = this.now();
     // ROOM DROPS: a drop whose life ended goes back to the bag even when no client steps the drops (the 2D game, a room left behind).
     const expired = bankExpiredDrops(this.state, now);
-    if (expired.banked.length > 0) this.commit(expired.state);
+    if (expired.banked.length > 0) this.bankGains(expired.state);
     this.runErrand();
     if (now - this.state.tavern.updatedAt > SHOP_CATCH_UP_GAP_MS) {
       this.catchUp();
@@ -755,6 +755,19 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
 
   /** Gains nobody has been told about yet (quest gems, step BG4). */
   pendingGains: GainList = [];
+
+  /** Drops that went into the bag by themselves (their time was up, or you left the place): the next drops step of any place shows them. */
+  private landedGains: GainList = [];
+  bankGains(state: GameState): void {
+    const before = this.state;
+    this.commit(state);
+    this.landedGains = mergeGains(this.landedGains, gainsSince(before, this.state));
+  }
+  landed(): GainList {
+    const out = this.landedGains;
+    this.landedGains = [];
+    return out;
+  }
 
   async takeGains(): Promise<GainList> { return progressApi.takeGains(this); }
   roomById(roomId: number): Room | null { return roomsApi.roomById(this, roomId); }
