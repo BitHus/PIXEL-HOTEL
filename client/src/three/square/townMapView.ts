@@ -1,5 +1,4 @@
 // TOWN MAP OPENING VIEW (TESTER 4 DEC DAY #1 + #4). Pure numbers (px), no DOM: square/townMap3d.ts reads the sizes and applies them.
-// - The smallest zoom FILLS the board (no empty parchment band above and below the town on a tall phone board).
 // - The opening scroll centres 'You', then moves the least so the KEEP boxes (your tavern's pin and its word: the first target) are
 //   fully inside the board too, when they fit together with 'You'; always clamped to the stage.
 
@@ -8,12 +7,6 @@ export interface ViewBox {
   y: number;
   w: number;
   h: number;
-}
-
-/** The zoom (relative to the whole town fitted in the board) at which the town fills the board both ways. */
-export function townFillZoom(fit: { w: number; h: number }, board: { w: number; h: number }): number {
-  if (fit.w <= 0 || fit.h <= 0) return 1;
-  return Math.max(1, board.w / fit.w, board.h / fit.h);
 }
 
 /** Free px kept between a kept box and the board's edge. */
@@ -53,7 +46,7 @@ export const TOWN_PIN_GROW = 1.35;
  *  zoom lets this share of the stall words ask for room (the label rule still drops a word that does not fit); more as you zoom in,
  *  all of them from TOWN_ALL_STALLS_T. (TOWN_OVERVIEW_T 0 = there is no wordless overview any more.) */
 export const TOWN_OVERVIEW_T = 0;
-export const TOWN_OPEN_STALL_SHARE = 0.5;
+export const TOWN_OPEN_STALL_SHARE = 1;
 export const TOWN_ALL_STALLS_T = 0.55;
 
 /** Free px a word keeps from the board's visible edge when it is slid inside. */
@@ -122,8 +115,8 @@ export interface TownZoomLook {
   maxStalls: number;
 }
 
-/** The label line height for a font size. */
-export const townLabelH = (font: number): number => Math.round(font * 1.2);
+/** A name plaque's height for a font size (its 2 px frame included). */
+export const townLabelH = (font: number): number => Math.round(font * 1.2) + 4;
 
 /** Everything the map draws differently at this zoom. */
 export function townZoomLook(zoom: number, open: number, max: number, stalls: number): TownZoomLook {

@@ -36,7 +36,7 @@ describe('placeTravelLabels', () => {
   });
 
   it('tester 19 Dec D: with the town park on, every word shows and none sits right under another pin (412 and 360 px phones)', () => {
-    // The travel map's park layout (travelMap3d.ts LAYOUT + PARK_PIN), in % of the board; word widths as measured in the pixel font.
+    // The travel map's park layout (the layout of 19 Dec), in % of the board; word widths as measured in the pixel font.
     const pins = [
       { x: 50, y: 42, w: 80 }, // Your tavern (here: placed first)
       { x: 78, y: 12, w: 76 }, // Grand Hotel
@@ -63,7 +63,7 @@ describe('placeTravelLabels', () => {
   });
 
   it('tester 19 Dec R3 M1: the town park word (two lines while locked) sits right under its own picture (412 and 360 px phones)', () => {
-    // travelMap3d.ts with the park on: LAYOUT + PARK_PIN (24 / 28) + Your land moved to 20 / 58; pictures PIC_R 22, no tail.
+    // the layout of 19 Dec; pictures PIC_R 22, no tail.
     const pins = [
       { x: 50, y: 42, w: 80, h: 16 }, // Your tavern (here: placed first)
       { x: 78, y: 12, w: 76, h: 16 }, // Grand Hotel

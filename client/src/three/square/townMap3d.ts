@@ -1,24 +1,17 @@
-// TOWN MAP slice 1 (docs/PLAN-TOWN-MAP.md): the parchment TOWN MAP of the castle square. On the square the Worlds button opens this panel
-// instead of the Travel map (square/worldsRoute.ts): an inline-SVG town (walls, streets, the ring road, the fountain plaza, the house
-// blocks with their roofs, the stall rows), one pin per stall plus the fountain, the notice board, your tavern and the Grand Hotel, a
-// 'You are here' dot, and an arrow at each town exit. A tap on a pin walks there (a stall: walk + talk; the tavern / hotel pin walks onto
-// that door). The layout is the pure shared townMap(); Lantern Dark family, parchment board, every target at least 44 px. No rules here.
-// TM5 MAP POLISH: sign words by the pure label rule (shared townBoardLayout: a word shows only where it fits whole and overlaps nothing,
-// so a narrow phone hides the later stalls first), a legend that folds on phones, house names on hover / focus / long press / tap
-// (trade-sign houses carry a little mark), festival marks from squareFestivals.json (snow tint, snowy roofs, the dressed pine), and the
-// exits read generically from the data (any number, open or closed, the label from the data).
-// L2c: while the carnival is on for this page (hook `carnival`), the exit with `to: 'carnival'` shows open as 'Carnival' (shared townExits).
-// TM-PHONE (owner 4 Dec 'far too small on a phone'): the board is a window onto a STAGE that can be larger than it. On a phone the panel
-// fills the screen height and the stage opens zoomed to fill the board (pan with a finger, pinch, or the + / - buttons; 'Me' centres the
-// dot); the label rule runs on the stage's size, so a bigger stage shows more stall words. Desktop opens at the whole town (zoom 1).
-// TOWN MAP ZOOM (owner 4 Dec): the words and pins follow the zoom (townMapView.ts townZoomLook: a clamped font, stage CSS variables, the
-// label rule re-run with the zoomed sizes) and the level of detail caps the stall words (the opening overview: only the key places).
-// TOWN LIST (22 Dec, vault 'De weg vinden' action 4): every place as a row too (the same tap as its pin, the way there in words: townWay.ts).
-// A wide window shows the list beside the board; a narrower one swaps board and list with the List / Map button in the tool row.
+// THE TOWN MAP (rebuilt 24 Dec, owner: 'just really the world map and the town map themselves'; design sheet Desktop/Bladen/plekken/stadskaart,
+// left strip): the TOWN page of the one Map screen, opened by the Worlds button on the square (square/worldsRoute.ts). A drawn pixel town
+// (townArt.ts) that is the real one: every house, stall, tree and lane at its own cell. Over it one tap target per stall (its hanging sign on
+// top), the fountain, the notice board, your tavern and the Grand Hotel, name plaques, a red 'You' pointer where you stand, and an arrow at each
+// way out (a padlock while that road is closed: a tap says why). A tap on a place walks there. The layout is the pure shared townMap(); the
+// words follow the pure label rule (townBoardLayout: a word shows only where it fits whole and overlaps nothing).
+// ZOOM: the board is a window onto the town (one finger pans, pinch or - / + zoom, 'Me' centres you); it opens filled, always at a whole number of
+// device px per art px, and - reaches the whole town. HOUSES: hover, focus, a long press or a tap shows a house's name.
+// LIST: every place as a row with the way in words (townWay.ts), beside the board on a wide screen, behind List / Map on a phone.
+// FESTIVALS (squareFestivals.json): snow, the dressed pine and the event's own stall. Every target at least 44 px. No rules here.
 import {
-  exitLegend, exitText, houseTipBox, isCarnivalExit, readingMs, townBoardLayout, townExits, townFestivalMarks, townHere, townMap, townPct, type Point, type ShopSign, type TownBuildingView,
+  SQUARE_W, exitText, houseTipBox, isCarnivalExit, readingMs, stallBox, townBoardLayout, townExits, townFestivalMarks, townHere, townMap, townPct, type Point, type ShopSign, type TownBuildingView,
   isPaletteName, paletteColor, STALLS, stallWares, BUILD_CELL, type StallId,
-  stormBottleProgress, weeklyBeachOffer, type FestivalStall, type SeenMap, type TownExitView, type TownFestivalMarks, type TownPin,
+  stormBottleProgress, weeklyBeachOffer, type FestivalStall, type SeenMap, type TownExitView, type TownPin,
 } from '@pixel-hotel/shared';
 import { eventTopLineFor } from '../game/eventTop.ts';
 import { el } from '../../ui/dom.ts';
@@ -28,8 +21,9 @@ import { guidePin } from '../game/guidePin.ts';
 import { stageLockLine } from '../game/stageStore.ts';
 import { squareFestival } from './squareFestival3d.ts';
 import { emblemGrid, STALL_EMBLEMS } from './stallEmblems.ts';
-import { labelShift, slideClear, type TownZoomLook, type ViewBox, townFillZoom, townOpenScroll, townZoomLook } from './townMapView.ts';
+import { labelShift, slideClear, type TownZoomLook, type ViewBox, townOpenScroll, townZoomLook } from './townMapView.ts';
 import { townRows, type TownRow } from './townWay.ts';
+import { TOWN_CELL, TOWN_HEAD, townPicture } from './townArt.ts';
 import './townMap3d.css';
 import { TRAVEL_SHEET_TITLE, travelTabStrip, travelTabsShown } from '../game/travelTabs.ts';
 import { mapArtImg } from '../game/mapArt.ts';
@@ -60,141 +54,20 @@ export interface TownMap3d {
   open(): void;
 }
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
-const ROOF: Record<string, string> = { crimson: '#a22633', red: '#e43b44', rust: '#be4a2f', slate: '#3a4466', thatch: '#e4a672', shingle: '#733e39', dusk: '#262b44', navy: '#124e89' };
-/** TM6: the district grounds as faint tints under the streets. */
-const GROUND_TINT: Record<string, string> = { cobble: 'none', setts: '#5a6988', quay: '#c0cbdc', straw: '#e8b796', brick: '#be4a2f' };
-const INK = '#181425';
 /** A long press on a house shows its name after this (a tap or a hover shows it at once). */
 const HOUSE_PRESS_MS = 350;
-/** Stage zoom, relative to the whole town fitted in the board. */
-const ZOOM_MIN = 1;
-const ZOOM_MAX = 4;
+/** The largest zoom in css px per art px, and one step of the - / + buttons. */
+const MAX_K = 4;
 const ZOOM_STEP = 1.5;
 /** A mouse drag that moved less than this is still a click. */
 const DRAG_PX = 8;
-/** Below this many px per town cell the houses' trade-sign marks hide (they read as clutter when small). */
-const SIGN_CELL_PX = 16;
-/** A board this narrow (a phone) opens zoomed to fill it; a wider one opens on the whole town. */
-const PHONE_BOARD_PX = 520;
-
-/** The little trade marks of the signed houses (townLook.ts ShopSign), drawn round (0, 0) within about 0.6 cells. Original shapes. */
-const SIGN_ART: Record<ShopSign, string> = {
-  barrel: '<rect x="-.42" y="-.52" width=".84" height="1.04" rx=".26" fill="#b86f50"/><rect x="-.42" y="-.3" width=".84" height=".12" fill="#3e2731"/><rect x="-.42" y=".18" width=".84" height=".12" fill="#3e2731"/>',
-  loaf: '<ellipse cx="0" cy=".05" rx=".56" ry=".36" fill="#e4a672"/><path d="M-.25,-.12 l.12,.26 M.02,-.16 l.12,.26 M.28,-.1 l.1,.2" stroke="#b86f50" stroke-width=".1" fill="none"/>',
-  candle: '<rect x="-.16" y="-.12" width=".32" height=".66" fill="#ead4aa"/><circle cx="0" cy="-.36" r=".2" fill="#feae34"/>',
-  cloth: '<path d="M-.5,-.42 H.5 V.2 L.25,.5 L0,.2 L-.25,.5 L-.5,.2 Z" fill="#b55088"/><rect x="-.56" y="-.52" width="1.12" height=".14" fill="#ead4aa"/>',
-  ink: '<rect x="-.36" y="-.08" width=".72" height=".6" rx=".14" fill="#124e89"/><rect x="-.13" y="-.4" width=".26" height=".36" fill="#124e89"/><path d="M.1,-.3 L.52,-.62" stroke="#ead4aa" stroke-width=".1"/>',
-};
+/** The little trade marks of the signed houses in words (their picture hangs on the house: townArt.ts). */
 const SIGN_WORD: Record<ShopSign, string> = { barrel: 'barrel sign', loaf: 'loaf sign', candle: 'candle sign', cloth: 'cloth sign', ink: 'ink sign' };
+/** The park and the woodland are one place on both maps. */
+const PARK_WORD = 'Park';
 
-/** A trade mark on a small dark disc at (x, y) in cells. */
-const signMark = (sign: ShopSign, x: number, y: number): string =>
-  `<g class="tw-sign" transform="translate(${x} ${y})"><circle r=".95" fill="${INK}" stroke="#ead4aa" stroke-width=".14"/>${SIGN_ART[sign]}</g>`;
-
-/** The dressed pine of a festival, its foot at (x, y) in cells: three tiers, a star, the festival's bulbs. */
-function pineArt(f: TownFestivalMarks, x: number, y: number): string {
-  const body = f.garland[0] ?? '#265c42';
-  const tip = f.garland[1] ?? '#3e8948';
-  const bulbs = f.bulbs.length > 0 ? f.bulbs : ['#feae34'];
-  const spots: [number, number][] = [[-0.55, -0.55], [0.5, -0.7], [-0.15, -1.25], [0.35, -1.6], [-0.3, -2.0]];
-  return (
-    `<g transform="translate(${x} ${y})"><rect x="-.18" y="-.35" width=".36" height=".4" fill="#733e39"/>` +
-    `<path d="M-1.15,-.3 H1.15 L0,-1.6 Z" fill="${body}" stroke="${INK}" stroke-width=".12"/>` +
-    `<path d="M-.9,-1.05 H.9 L0,-2.2 Z" fill="${tip}" stroke="${INK}" stroke-width=".12"/>` +
-    `<path d="M-.62,-1.75 H.62 L0,-2.75 Z" fill="${body}" stroke="${INK}" stroke-width=".12"/>` +
-    spots.map(([dx, dy], i) => `<circle cx="${dx}" cy="${dy}" r=".17" fill="${bulbs[i % bulbs.length]}"/>`).join('') +
-    `<circle cx="0" cy="-2.85" r=".24" fill="#fee761" stroke="${INK}" stroke-width=".08"/></g>`
-  );
-}
-
-/** The gaps a side's exits cut into its wall: [from, to] along the wall, merged and in order. */
-function wallRuns(len: number, gaps: number[], half: number): [number, number][] {
-  const runs: [number, number][] = [];
-  let at = 0;
-  for (const g of [...gaps].sort((a, b) => a - b)) {
-    if (g - half > at) runs.push([at, g - half]);
-    at = Math.max(at, g + half);
-  }
-  if (at < len) runs.push([at, len]);
-  return runs;
-}
-
-/** The town drawn on parchment, in cell units (viewBox = the town in cells, so the pins' positions line up). */
-function townArt(v: ReturnType<typeof townMap>, fest: TownFestivalMarks | null): SVGSVGElement {
-  const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', `0 0 ${v.w} ${v.h}`);
-  svg.setAttribute('preserveAspectRatio', 'none');
-  svg.setAttribute('class', 'tw-art');
-  svg.setAttribute('aria-hidden', 'true');
-  const rect = (c: number, r: number, w: number, h: number, fill: string, extra = ''): string => `<rect x="${c}" y="${r}" width="${w}" height="${h}" fill="${fill}" ${extra}/>`;
-  const parts: string[] = [];
-  const snow = fest?.snow === true;
-  // VILLAGE 22 DEC: green land with earth paths, the round cobbled plaza, the canal, trees and gardens, as the 3D town shows it.
-  parts.push(rect(0, 0, v.w, v.h, '#63c74d', 'opacity=".55"'), rect(0, 0, v.w, v.h, '#3e8948', 'opacity=".35"'));
-  const path = (pts: readonly (readonly [number, number])[]): string => pts.map((q, i) => `${i ? 'L' : 'M'}${q[0]},${q[1]}`).join(' ');
-  for (const [grow, tone] of [[0.5, '#b86f50'], [0, '#e4a672']] as const)
-    for (const st of v.streets) parts.push(`<path d="${path(st.pts)}" fill="none" stroke="${tone}" stroke-width="${st.w + grow}" stroke-linejoin="round" stroke-linecap="round"/>`);
-  parts.push(`<circle cx="${v.plaza.col}" cy="${v.plaza.row}" r="${v.plaza.r}" fill="#ead4aa" stroke="#8b9bb4" stroke-width=".5"/>`);
-  for (const k of [0.98, 0.72, 0.46]) parts.push(`<circle cx="${v.plaza.col}" cy="${v.plaza.row}" r="${v.plaza.r * k}" fill="none" stroke="#3e2731" stroke-width=".14" opacity=".4"/>`);
-  if (v.canal) {
-    parts.push(`<path d="${path(v.canal.pts)}" fill="none" stroke="#124e89" stroke-width="${v.canal.w + 0.5}" stroke-linejoin="round" opacity=".55"/>`);
-    parts.push(`<path d="${path(v.canal.pts)}" fill="none" stroke="#0099db" stroke-width="${v.canal.w}" stroke-linejoin="round" opacity=".8"/>`);
-    for (const br of v.canal.bridges) parts.push(rect(br.c - 0.3, br.r, br.w + 0.6, br.h, br.kind === 'stone' ? '#c0cbdc' : '#b86f50', 'stroke="#3e2731" stroke-width=".18"'));
-  }
-  const TREE: Record<string, [number, string]> = { oak: [1, '#265c42'], birch: [0.75, '#3e8948'], apple: [0.8, '#3e8948'], pine: [0.8, '#193c3e'], bush: [0.45, '#3e8948'], posy: [0.4, '#f6757a'] };
-  for (const pr of v.props) {
-    const t = TREE[pr.kind];
-    if (t) parts.push(`<circle cx="${pr.rect.c + pr.rect.w / 2}" cy="${pr.rect.r + pr.rect.h / 2}" r="${t[0]}" fill="${t[1]}" opacity=".85"/>`);
-    else if (pr.kind === 'garden') parts.push(rect(pr.rect.c + 0.1, pr.rect.r + 0.1, pr.rect.w - 0.2, pr.rect.h - 0.2, '#733e39', 'stroke="#b86f50" stroke-width=".2" opacity=".85"'));
-  }
-  // Festival snow: a pale tint over the ground (under the houses, so roofs and pins keep their colours).
-  if (snow) parts.push(rect(0, 0, v.w, v.h, '#ffffff', 'opacity=".3"'));
-  if (v.fountain) {
-    const f = v.fountain;
-    parts.push(`<circle cx="${f.c + f.w / 2}" cy="${f.r + f.h / 2}" r="${f.w / 2}" fill="#8b9bb4" stroke="#3e2731" stroke-width=".25"/>`);
-    parts.push(`<circle cx="${f.c + f.w / 2}" cy="${f.r + f.h / 2}" r="${f.w / 2 - 0.6}" fill="#2ce8f5" opacity=".6"/>`);
-  }
-  // Houses on their real footprints: the roof seen from above (two slopes and a ridge line; snow on it in a snowy festival); a
-  // taller house reads a little darker; your tavern has a warm rim.
-  for (const b of v.buildings) {
-    const x = b.rect;
-    const roof = ROOF[b.roof] ?? '#a22633';
-    parts.push(rect(x.c + 0.12, x.r + 0.12, x.w - 0.24, x.h - 0.24, roof, `stroke="${b.tavern ? '#feae34' : '#3e2731'}" stroke-width="${b.tavern ? 0.3 : 0.2}"`));
-    parts.push(rect(x.c + 0.12, x.r + 0.12, x.w - 0.24, (x.h - 0.24) / 2, '#ffffff', `opacity="${0.22 - b.floors * 0.05}"`));
-    parts.push(`<path d="M${x.c + 0.2},${x.r + x.h / 2} H${x.c + x.w - 0.2}" stroke="#3e2731" stroke-width=".14" opacity=".7"/>`);
-    if (snow) parts.push(rect(x.c + 0.25, x.r + 0.25, x.w - 0.5, x.h - 0.5, '#ffffff', 'opacity=".8"'));
-  }
-  // Stalls: a faint awning patch only (TM-PHONE declutter: the pin on top is the stall's one clear mark).
-  for (const s of v.stalls) {
-    parts.push(rect(s.rect.c + 0.15, s.rect.r + 0.15, s.rect.w - 0.3, s.rect.h - 0.3, '#feae34', 'opacity=".3"'));
-    if (snow) parts.push(rect(s.rect.c + 0.25, s.rect.r + 0.25, s.rect.w - 0.5, 0.4, '#ffffff', 'opacity=".9"'));
-  }
-  // BIG-ALL-6: the festival's own stall (its pin stands on the booth's middle, 3 x 2 cells), in the pin's green.
-  for (const p of v.pins.filter((x) => x.kind === 'event')) {
-    parts.push(rect(p.col - 1.35, p.row - 0.85, 2.7, 1.7, '#63c74d', 'opacity=".35"'));
-    if (snow) parts.push(rect(p.col - 1.25, p.row - 0.75, 2.5, 0.4, '#ffffff', 'opacity=".9"'));
-  }
-  // Walls: the castle wall on top, the battlement wall at the bottom, the low side walls; every exit of the data cuts its own gap.
-  const wall = '#8b9bb4';
-  const side = (dir: TownExitView['dir']): TownExitView[] => v.exits.filter((e) => e.dir === dir);
-  parts.push(rect(0, -0.2, v.w, 0.7, wall));
-  // TM9: the water gate in the castle wall (the canal's first point).
-  if (v.canal?.gate) parts.push(rect(v.canal.gate.col, -0.25, v.canal.w, 0.8, '#0099db', 'stroke="#3e2731" stroke-width=".15"'));
-  const south = wallRuns(v.w, side('down').map((e) => e.col), 1.2);
-  for (const [a, b] of south) {
-    parts.push(rect(a, v.h - 0.5, b - a, 0.7, wall));
-  }
-  for (const [a, b] of wallRuns(v.h, side('left').map((e) => e.row), 1.4)) parts.push(rect(0, a, 0.5, b - a, wall));
-  for (const [a, b] of wallRuns(v.h, side('right').map((e) => e.row), 1.4)) parts.push(rect(v.w - 0.5, a, 0.5, b - a, wall));
-  // TM5: the trade marks of the signed houses, at the house front.
-  for (const b of v.buildings) if (b.sign) parts.push(signMark(b.sign, b.rect.c + b.rect.w - 0.9, b.rect.r + b.rect.h - 0.7));
-  // TM5: festival marks (data: squareFestivals.json): the dressed pine and a fixed scatter of flakes.
-  if (fest?.tree) parts.push(pineArt(fest, fest.tree.col + 0.5, fest.tree.row + 1));
-  if (fest) for (const k of fest.flakes) parts.push(`<circle cx="${k.col}" cy="${k.row}" r=".16" fill="#ffffff" stroke="#8b9bb4" stroke-width=".06"/>`);
-  svg.innerHTML = parts.join('');
-  return svg;
-}
+/** The town picture's width in art px. */
+const ART_W = SQUARE_W * TOWN_CELL;
 
 const ARROW: Record<TownExitView['dir'], string> = { up: '↑', down: '↓', left: '←', right: '→' };
 
@@ -222,10 +95,8 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   const zOut = zoomBtn('tw-zout', '-', 'Zoom out');
   const zMe = zoomBtn('tw-zme', 'Me', 'Show where you are');
   board.append(scroller);
-  // You are here: the green ring on the ground and the little doll standing on it (the World page's doll, mapArt.ts).
-  const here = el('span', 'tw-here');
-  here.setAttribute('aria-label', 'You are here');
-  here.append(mapArtImg('doll', 1, 'tw-doll'));
+  // You are here: the World page's red pointer, its tip on the spot where you stand.
+  const here = el('span', 'map-you tw-here', 'You');
   const tip = el('span', 'tw-tip');
   tip.setAttribute('role', 'tooltip');
   tip.hidden = true;
@@ -238,13 +109,19 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   beach.append(task);
   beach.type = 'button';
   beach.addEventListener('click', () => h.beach());
-  const note = el('p', 'tw-note', 'Tap a stall or a door to walk there.');
-  const legend = el('details', 'tw-legend');
-  const legendHead = el('summary', 'tw-legend-head', 'Legend');
-  const legendList = el('ul', 'tw-legend-list');
-  legend.append(legendHead, legendList);
-  let legendSet = false;
-  // The tool row under the board (never over the map): zoom out, zoom in, find me, then the hint.
+  // One line over the foot of the board, only when a closed road was tapped (it leaves at reading pace).
+  const note = el('p', 'tw-note');
+  note.setAttribute('role', 'status');
+  note.hidden = true;
+  let noteTimer = 0;
+  const say = (line: string): void => {
+    window.clearTimeout(noteTimer);
+    note.textContent = line;
+    note.hidden = false;
+    noteTimer = window.setTimeout(() => { note.hidden = true; }, readingMs(line));
+  };
+  board.append(note);
+  // The tool row under the board (never over the map): zoom out, zoom in, find me, the list.
   const tools = el('div', 'tw-tools');
   // TOWN LIST: the rows, and the button that swaps them with the board where there is no room for both (the choice stays while the page is open).
   const list = el('div', 'tw-list');
@@ -263,16 +140,15 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     showList(!listOn);
     if (!listOn) sizeStage(); // the board was not laid out while the list stood in its place
   });
-  tools.append(zOut, zIn, zMe, swap, note);
+  tools.append(zOut, zIn, zMe, swap);
   const routes = el('div', 'tw-routes');
   routes.append(beach);
-  shell.body.append(sheetTabs.el, board, list, tools, legend, routes);
+  shell.body.append(sheetTabs.el, board, list, tools, routes);
 
   let pinEls: HTMLButtonElement[] = [];
   /** The town's width / height in cells (the stage keeps it). */
   let aspect = 4 / 3;
-  let cols = 48;
-  /** 0 = not set yet: the next sizing picks the opening zoom. */
+  /** Relative to the whole town fitted in the board. 0 = not set yet: the next sizing picks the opening zoom. */
   let zoom = 0;
   let centreMe = false;
   let exitEls: HTMLButtonElement[] = [];
@@ -287,7 +163,7 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
 
   // ---- Text widths: measured in the page with the label's own type (at the zoom's font), so a placed word is never wider than its box. ----
   const widths = new Map<string, number>();
-  const ruler = el('span', 'tw-label tw-ruler');
+  const ruler = el('span', 'map-plaque tw-label tw-ruler');
   const measure = (text: string, big: boolean): number => {
     const font = big ? (look?.bigFont ?? 13) : (look?.font ?? 12);
     const key = `${font}${big ? 'B' : 's'}${text}`;
@@ -304,7 +180,8 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   /** TOWN MAP ZOOM: the words and pins follow the zoom by a clamped font / size (CSS variables on the stage: crisp, no scaled bitmap). */
   function applyLook(): TownZoomLook {
     const f = fitSize();
-    const next = townZoomLook(zoom > 0 ? zoom : 1, f.w > 0 ? zoomOpen(f) : 1, f.w > 0 ? zoomMax(f) : ZOOM_MAX, stallCount);
+    // The pins and arrows grow with the picture: the label rule keeps the words off the drawn stalls and houses.
+    const next = { ...townZoomLook(zoom > 0 ? zoom : 1, f.w > 0 ? zoomOpen(f) : 1, f.w > 0 ? zoomMax(f) : MAX_K, stallCount), pin: Math.max(0.8, artK(f)) };
     if (!look || look.font !== next.font || look.bigFont !== next.bigFont || look.pin !== next.pin) {
       stage.style.setProperty('--tw-font', `${next.font}px`);
       stage.style.setProperty('--tw-lh', `${next.labelH}px`);
@@ -333,6 +210,9 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     const lk = applyLook();
     const lay = townBoardLayout({ w, h: hgt }, measure, { x: (me.x / 100) * w, y: (me.y / 100) * hgt }, exits, lk, eventStall);
     lastLay = lay;
+    here.style.left = `${(me.x / 100) * w}px`;
+    here.style.top = `${(me.y / 100) * hgt}px`;
+    here.classList.toggle('under', lay.hereUnder);
     lay.pins.forEach((s, i) => {
       const b = pinEls[i];
       if (!b) return;
@@ -348,7 +228,7 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     labels.replaceChildren(
       ...lay.labels.map((l) => {
         const exit = l.id.startsWith('exit:') ? exits.find((e) => `exit:${e.id}` === l.id) : undefined;
-        const s = el('span', `tw-label${l.id === 'tavern' || l.id === 'hotel' ? ' big' : ''}${l.id === 'here' ? ' here' : ''}${exit ? ' exit' : ''}${exit && !exit.open ? ' later' : ''}${exit?.open && isCarnivalExit(exit) ? ' fair' : ''}`, l.text);
+        const s = el('span', `map-plaque tw-label${l.id === 'tavern' || l.id === 'hotel' ? ' big' : ''}${exit ? ' exit' : ''}${exit && !exit.open ? ' later' : ''}${exit?.open && isCarnivalExit(exit) ? ' fair' : ''}`, l.text);
         s.style.left = `${l.x}px`;
         s.style.top = `${l.y}px`;
         // T19C-4: a tap on a stall's word opens that stall (the word owns its tap, so it never falls through to a neighbour's 44 px target).
@@ -372,7 +252,8 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     const vy = scroller.scrollTop - stage.offsetTop;
     const vw = scroller.clientWidth;
     const vh = scroller.clientHeight;
-    const marks = [...lay.pins, ...lay.exits].map((p) => ({ x: p.x - SLIDE_OBSTACLE_R, y: p.y - SLIDE_OBSTACLE_R, w: 2 * SLIDE_OBSTACLE_R, h: 2 * SLIDE_OBSTACLE_R }));
+    const stalls = new Set(pinEls.flatMap((b, i) => (b.matches('.kind-stall, .kind-event') ? [lay.pins[i]?.id] : [])));
+    const marks = [...lay.pins, ...lay.exits].map((p) => stalls.has(p.id) ? stallBox(p, look?.pin ?? 1) : ({ x: p.x - SLIDE_OBSTACLE_R, y: p.y - SLIDE_OBSTACLE_R, w: 2 * SLIDE_OBSTACLE_R, h: 2 * SLIDE_OBSTACLE_R }));
     // 22 Dec: nor on another word ('Midwinter stall' lay under 'Chip & Chisel' at 360 wide). Words already seen here count where they stand now.
     const words = lay.labels.map((l) => ({ x: l.x, y: l.y, w: l.w, h: l.h }));
     lay.labels.forEach((l, i) => {
@@ -381,7 +262,10 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
       const dx = labelShift(l.x, l.w, vx, vw);
       const dy = labelShift(l.y, l.h, vy, vh);
       // A word mostly out of view would slide onto its neighbours: it waits off the board until a scroll brings its place in.
-      let away = Math.abs(dx) > l.w / 2 || Math.abs(dy) > l.h / 2;
+      // Nor does it name a place that is itself out of view.
+      const at = lay.pins.find((p) => p.id === l.id) ?? lay.exits.find((x) => `exit:${x.id}` === l.id);
+      const gone = at !== undefined && (at.x < vx || at.x > vx + vw || at.y < vy || at.y > vy + vh - 12);
+      let away = gone || Math.abs(dx) > l.w / 2 || Math.abs(dy) > l.h / 2;
       let sx = dx;
       let sy = dy;
       if (!away && (dx !== 0 || dy !== 0)) {
@@ -417,16 +301,24 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     const w = Math.min(vw, vh * aspect);
     return { w, h: w / aspect, vw, vh };
   }
-  /** Sets the stage size for zoom `z`, keeping the town point under `anchor` (board px; default the middle) where it was. */
-  /** TESTER 4 DEC DAY #4: a phone board OPENS filled (no empty parchment band). Owner 7 Dec: zooming out still reaches the whole town. */
-  const zoomOpen = (f: { w: number; h: number; vw: number; vh: number }): number => (f.vw <= PHONE_BOARD_PX ? townFillZoom(f, { w: f.vw, h: f.vh }) : ZOOM_MIN);
-  const zoomMax = (f: { w: number; h: number; vw: number; vh: number }): number => Math.max(ZOOM_MAX, zoomOpen(f) * 2);
+  /** css px per art px at this zoom. */
+  const artK = (f: { w: number }, z = zoom > 0 ? zoom : 1): number => (f.w * z) / ART_W;
+  /** A scale that is a whole number of device px per art px (every pixel of the picture stays square). */
+  const wholeK = (k: number, round: (n: number) => number): number => {
+    const dpr = Math.max(1, Math.round(window.devicePixelRatio || 1));
+    return Math.max(1, round(k * dpr - 0.001)) / dpr;
+  };
+  /** The opening zoom fills the board both ways (sky and castle wall included). */
+  const zoomOpen = (f: { w: number; h: number; vw: number; vh: number }): number =>
+    Math.max(1, (wholeK(Math.max(f.vw / ART_W, f.vh / (ART_W / aspect + TOWN_HEAD)), Math.ceil) * ART_W) / f.w);
+  const zoomMax = (f: { w: number; h: number; vw: number; vh: number }): number => Math.max(zoomOpen(f), (MAX_K * ART_W) / f.w);
+  /** Sets the stage size for zoom `z` (the whole town, or the nearest crisp scale), keeping the town point under `anchor` (board px; default the
+   *  middle) where it was. */
   function setZoom(z: number, anchor?: { x: number; y: number }): void {
     const f = fitSize();
     if (f.w <= 0 || f.h <= 0) return;
-    const lo = ZOOM_MIN;
     const hi = zoomMax(f);
-    const next = Math.max(lo, Math.min(hi, z));
+    const next = z <= 1.01 ? 1 : Math.max(1, Math.min(hi, (wholeK(artK(f, z), Math.round) * ART_W) / f.w));
     const a = anchor ?? { x: f.vw / 2, y: f.vh / 2 };
     const oldW = stage.offsetWidth || f.w;
     const oldH = stage.offsetHeight || f.h;
@@ -437,12 +329,17 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     const hh = Math.round(f.h * next);
     stage.style.width = `${w}px`;
     stage.style.height = `${hh}px`;
-    // Declutter: the houses' trade-sign marks only show once a cell is big enough to read them.
-    stage.classList.toggle('far', w / cols < SIGN_CELL_PX);
+    // The sky and the castle stand above the town's first row; a small town sits in the middle of the board.
+    const head = Math.round(TOWN_HEAD * artK(f));
+    const top = head + Math.max(0, Math.floor((f.vh - hh - head) / 2));
+    stage.style.marginTop = `${top}px`;
+    // Beside and above a small town the same sky and grass go on.
+    const k = artK(f);
+    scroller.style.background = `linear-gradient(#0099db ${top - 39 * k}px, #2ce8f5 0 ${top - 20 * k}px, #265c42 0 ${top}px, #63c74d 0) local`;
     scroller.scrollLeft = fx * w + stage.offsetLeft - a.x;
     scroller.scrollTop = fy * hh + stage.offsetTop - a.y;
     zIn.disabled = next >= hi - 0.01;
-    zOut.disabled = next <= lo + 0.01;
+    zOut.disabled = next <= 1.01;
     layout();
   }
   /** Scrolls so the avatar's dot is in the middle of the board. */
@@ -468,7 +365,8 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
       keep,
     );
     scroller.scrollLeft = s.left + stage.offsetLeft;
-    scroller.scrollTop = s.top + stage.offsetTop;
+    // The castle and the sky show too while you stay in sight.
+    scroller.scrollTop = (me.y / 100) * stage.offsetHeight + stage.offsetTop + 30 <= scroller.clientHeight ? 0 : s.top + stage.offsetTop;
   }
   /** The board got a (new) size. The opening zoom fills the board (on a tall phone board the town is wider than it), later the same zoom. */
   function sizeStage(): void {
@@ -481,8 +379,14 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
       showOpen();
     }
   }
-  zIn.addEventListener('click', () => setZoom(zoom * ZOOM_STEP));
-  zOut.addEventListener('click', () => setZoom(zoom / ZOOM_STEP));
+  /** One button step: at least one crisp scale further. */
+  const stepZoom = (by: number): void => {
+    const before = zoom;
+    setZoom(zoom * by);
+    if (zoom === before) setZoom(by > 1 ? zoom * 2 : 1);
+  };
+  zIn.addEventListener('click', () => stepZoom(ZOOM_STEP));
+  zOut.addEventListener('click', () => stepZoom(1 / ZOOM_STEP));
   zMe.addEventListener('click', () => showMe());
   // Pinch (two fingers): zoom round the fingers' middle. One finger pans natively (the board scrolls).
   let pinch: { d: number; z: number } | null = null;
@@ -637,7 +541,9 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   };
 
   /** A pin's drawn mark (the board and the list show the same one). */
-  const pinDot = (p: TownPin): HTMLElement => {
+  const pinDot = (p: TownPin, row = false): HTMLElement => {
+    // The town's own picture shows a place that is no stall; its row shows the same drawing small.
+    if (row && p.kind !== 'stall') return mapArtImg(p.kind === 'event' ? 'stall' : p.kind, 1);
     const dot = el('span', 'tw-dot');
     dot.setAttribute('aria-hidden', 'true');
     const def = p.kind === 'stall' && p.stall ? STALLS.find((x) => x.id === p.stall) : undefined;
@@ -656,7 +562,7 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   const pinButton = (p: TownPin): HTMLButtonElement => {
     const b = el('button', `tw-pin pin-${p.id} kind-${p.kind}`);
     b.type = 'button';
-    b.append(pinDot(p));
+    if (p.kind === 'stall') b.append(pinDot(p));
     const sub = pinSub(p);
     b.title = `${p.name}: ${sub}`;
     b.setAttribute('aria-label', `${p.name}. ${sub}`);
@@ -673,14 +579,14 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     const b = el('button', `tw-exit dir-${e.dir}${e.open ? '' : ' later'}${fair ? ' fair' : ''}`);
     b.type = 'button';
     b.dataset.exit = e.id;
-    b.append(el('span', 'tw-arrow', ARROW[e.dir]));
+    b.append(e.open ? el('span', 'tw-arrow', ARROW[e.dir]) : mapArtImg('lock', 2));
     const shut = exitLock(e);
     b.disabled = !e.open && shut === null;
     b.title = exitText(e);
     b.setAttribute('aria-label', e.open ? `${e.label}: walk there` : (shut ?? `${e.label}: a road for later`));
     b.addEventListener('click', () => {
       if (e.open) h.goExit(e.id);
-      else if (shut) note.textContent = shut;
+      else if (shut) say(shut);
     });
     return b;
   };
@@ -692,7 +598,7 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     b.type = 'button';
     const mark = el('span', `tw-row-mark${r.kind === 'pin' ? ` tw-pin kind-${r.pin.kind}` : ` tw-exit${isCarnivalExit(r.exit) ? ' fair' : ''}`}`);
     mark.setAttribute('aria-hidden', 'true');
-    mark.append(r.kind === 'pin' ? pinDot(r.pin) : el('span', 'tw-arrow', ARROW[r.exit.dir]));
+    mark.append(r.kind === 'pin' ? pinDot(r.pin, true) : el('span', 'tw-arrow', ARROW[r.exit.dir]));
     const text = el('span', 'tw-row-text');
     const sub = r.kind === 'exit' ? '' : r.pin.stall ? stallWares(r.pin.stall) : pinSub(r.pin);
     text.append(el('span', 'tw-row-name', r.kind === 'pin' ? r.pin.name : r.exit.label));
@@ -703,53 +609,6 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     b.addEventListener('click', () => (r.kind === 'pin' ? h.goPin(r.pin) : h.goExit(r.exit.id)));
     return b;
   };
-
-  /** One legend row: a small sample (the map's own classes) and its word. */
-  const legendRow = (sample: HTMLElement, word: string): HTMLLIElement => {
-    const li = el('li', 'tw-legend-row');
-    const box = el('span', 'tw-legend-sample');
-    box.setAttribute('aria-hidden', 'true');
-    box.appendChild(sample);
-    li.append(box, el('span', 'tw-legend-word', word));
-    return li;
-  };
-  const sampleDot = (cls: string): HTMLElement => {
-    const s = el('span', `tw-pin ${cls}`);
-    s.appendChild(el('span', 'tw-dot'));
-    return s;
-  };
-  const sampleArrow = (kind: 'open' | 'carnival' | 'later'): HTMLElement => {
-    const s = el('span', `tw-exit${kind === 'later' ? ' later' : kind === 'carnival' ? ' fair' : ''}`);
-    s.appendChild(el('span', 'tw-arrow', '→'));
-    return s;
-  };
-  const sampleSvg = (inner: string, view = '-1 -1 2 2'): HTMLElement => {
-    const s = el('span', 'tw-legend-svg');
-    s.innerHTML = `<svg xmlns="${SVG_NS}" viewBox="${view}" width="22" height="22">${inner}</svg>`;
-    return s;
-  };
-
-  function drawLegend(v: ReturnType<typeof townMap>, fest: TownFestivalMarks | null): void {
-    const rows: HTMLLIElement[] = [
-      legendRow(sampleDot('kind-stall'), 'Stall'),
-      ...(eventStall ? [legendRow(sampleDot('kind-event'), eventStall.name)] : []),
-      ...(v.canal ? [legendRow(sampleSvg('<rect x="-1" y="-.45" width="2" height=".9" fill="#0099db"/><rect x="-.35" y="-.7" width=".7" height="1.4" fill="#c0cbdc" stroke="#3e2731" stroke-width=".12"/>'), 'Canal and bridge')] : []),
-      legendRow(sampleSvg(`<rect x="-.9" y="-.7" width="1.8" height="1.4" fill="#a22633" stroke="#3e2731" stroke-width=".12"/><path d="M-.9,0 H.9" stroke="#3e2731" stroke-width=".12"/>`), 'House (hold for its name)'),
-      legendRow(sampleDot('kind-tavern'), 'Door you can walk in'),
-      legendRow(el('span', 'tw-here still'), 'You'),
-    ];
-    for (const r of exitLegend(v.exits)) rows.push(legendRow(sampleArrow(r.kind), r.word));
-    const sign = v.buildings.find((b) => b.sign)?.sign;
-    if (sign) rows.push(legendRow(sampleSvg(`<circle r=".95" fill="${INK}" stroke="#ead4aa" stroke-width=".14"/>${SIGN_ART[sign]}`, '-1.1 -1.1 2.2 2.2'), 'House with a trade sign'));
-    if (fest?.tree) rows.push(legendRow(sampleSvg(pineArt(fest, 0, 0), '-1.5 -3.2 3 3.4'), `${fest.name}: the dressed pine`));
-    else if (fest) rows.push(legendRow(sampleSvg('<circle r=".5" fill="#ffffff" stroke="#8b9bb4" stroke-width=".15"/>'), fest.name));
-    legendList.replaceChildren(...rows);
-    // TM-PHONE declutter: folded at first on every screen (the board gets the room); after that the player's own choice stays.
-    if (!legendSet) {
-      legendSet = true;
-      legend.open = false;
-    }
-  }
 
   function draw(): void {
     const current = ++visit;
@@ -764,27 +623,24 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     eventStall = squareFestival()?.stall ?? null;
     const v = townMap(fair, park, eventStall);
     aspect = v.w > 0 && v.h > 0 ? v.w / v.h : 4 / 3;
-    cols = v.w > 0 ? v.w : cols;
     stallCount = v.pins.filter((p) => p.kind === 'stall').length;
     zoom = 0;
     centreMe = true;
     const fest = townFestivalMarks(squareFestival());
-    exits = townExits(v.exits, fair, park);
-    const me = townHere(h.me());
-    here.style.left = `${me.x}%`;
-    here.style.top = `${me.y}%`;
+    const named = new Set(v.pins.map((p) => p.name));
+    // A way out named like a pin is that pin (the Grand Hotel's door): no second mark beside the castle gate.
+    exits = townExits(v.exits, fair, park).filter((e) => !named.has(e.label)).map((e) => (e.to === 'park' ? { ...e, label: PARK_WORD } : e));
     hideTip();
     pinEls = v.pins.map(pinButton);
     exitEls = exits.map(exitButton);
     const at = h.me();
     list.replaceChildren(...townRows({ col: at.x / BUILD_CELL, row: at.y / BUILD_CELL }, v.pins, exits).map(listRow));
     list.scrollTop = 0;
-    board.classList.toggle('festival', fest !== null);
-    board.classList.toggle('snow', fest?.snow === true);
     // Order = who wins a shared spot: houses under everything, then the arrows, the pins, the words, the avatar's dot, the tooltip.
-    stage.replaceChildren(townArt(v, fest), ...v.buildings.filter((b) => !b.tavern).map(houseButton), ...exitEls, ...pinEls, labels, here, tip, ruler);
-    note.textContent = fest ? `${fest.name} is on. Tap a stall or a door to walk there.` : 'Tap a stall or a door to walk there.';
-    drawLegend(v, fest);
+    const art = townPicture(v, fest);
+    if (art) art.className = 'tw-art map-px';
+    stage.replaceChildren(...(art ? [art] : []), ...v.buildings.filter((b) => !b.tavern).map(houseButton), ...exitEls, ...pinEls, labels, here, tip, ruler);
+    note.hidden = true;
     sheetTabs.button('world')?.classList.toggle('g2-hl', guidePin() !== null && guidePin() !== 'tavern');
     sizeStage();
     // The panel may only get its size after this call: size and place again on the next frame.
