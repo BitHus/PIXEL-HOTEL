@@ -88,6 +88,7 @@ try {
     await S(`y${i}-1-wait`);
     console.log(i, JSON.stringify(await info()), '\n  hud:', await vis());
     await page.waitForFunction(() => { const p = window.__ph3d.lake.fishDebug()?.phase; return p === 'bite' || !p; }, null, { timeout: 30000, polling: 'raf' });
+    if (await page.evaluate(() => window.__ph3d.lake.fishDebug()?.phase === 'bite')) await S(`y${i}-1b-bite`);
     await page.evaluate(() => { window.__ph3d.lake.press(null, null, null); window.__ph3d.lake.release(); window.__reel(); });
     await wait(1300);
     await S(`y${i}-2-reel`);

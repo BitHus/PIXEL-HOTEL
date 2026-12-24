@@ -54,7 +54,7 @@ const closeAll = async () => {
   }
 };
 try {
-  await page.goto(`http://localhost:${port}/three.html?e2e&stage=0`, { timeout: 90000 });
+  await page.goto(`http://localhost:${port}/three.html?e2e&stage=0${process.env.Q ?? ""}`, { timeout: 90000 });
   await page.getByLabel('Display name').fill('Tess', { timeout: 60000 });
   await page.getByText('Open my tavern', { exact: true }).dispatchEvent('click');
   await page.waitForFunction(() => window.__ph3d?.view.room.kind === 'shop', null, { timeout: 90000 });
@@ -62,7 +62,7 @@ try {
   await js(async () => {
     const { api, tavern } = window.__ph3d;
     const s = api.state;
-    api.commit({ ...s, player: { ...s.player, gems: 640, xp: 4000, materials: { ...s.player.materials, wood: 20, stone: 14, hop_cone: 3, wild_honey: 2, honey_cakes: 2, copper_ore: 6 } } });
+    api.commit({ ...s, player: { ...s.player, gems: 640, xp: 4000, materials: { ...s.player.materials, wood: 20, stone: 14, hop_cone: 3, wild_honey: 2, honey_cakes: 2, copper_ore: 6, copper_bar: 1, turnip: 9, potato: 6 } } });
     await tavern.store.refresh();
   });
   await page.waitForTimeout(500);
@@ -94,6 +94,45 @@ try {
     for (const [n, type] of [['cook', 'stove'], ['brew', 'brewing_barrel']]) {
       await js((t) => { const { tavern, api } = window.__ph3d; const uid = api.state.items.find((i) => i.typeId === t).uid; tavern.panels[t === 'stove' ? 'openCooking' : 'openBrewing'](uid); }, type);
       await shot(n);
+      await closeAll();
+    }
+  }
+  if (want('quest-states')) {
+    await js(() => window.__ph3d.panels.show('quests'));
+    await page.waitForTimeout(600);
+    // The three states of a note, on the panel's own rows.
+    await js(() => { const [, b, c] = document.querySelectorAll('.quest-panel .quest-row'); b.className = 'quest-row ready'; b.querySelector('.quest-row-side').innerHTML = '<button class="btn primary quest-take">Claim</button>'; c.className = 'quest-row done'; c.querySelector('.quest-row-side').innerHTML = '<span class="quest-stamp">Done</span>'; });
+    await shot('quest-states');
+    await closeAll();
+  }
+  // The recipe book (Q='&recipes=1'): the list, a page you can make, what is left to find.
+  if (want('rb-list', 'rb-page', 'rb-find')) {
+    await js(() => window.__ph3d.panels.show('recipes'));
+    await page.waitForTimeout(700);
+    await shot('rb-list');
+    await js(() => (document.querySelector('.rb-tile.ready') ?? document.querySelector('.rb-tile'))?.click());
+    await shot('rb-page');
+    await js(() => document.querySelector('.recipe-book .tab-btn[aria-label="To find"]')?.click());
+    await shot('rb-find');
+    await closeAll();
+  }
+  // UI round 3: the stations at work, ready, and the forge.
+  if (want('forge')) {
+    await js(() => { window.__ph3d.panels.show('workshop'); });
+    await page.waitForTimeout(400);
+await js(() => [...document.querySelectorAll('.tab-btn[aria-label="Forge"]')].filter((b) => b.getClientRects().length).forEach((b) => b.click()));
+    await shot('forge');
+    await closeAll();
+  }
+  if (want('stove-work', 'stove-ready', 'barrel-work', 'barrel-ready')) {
+    for (const [n, type] of [['barrel', 'brewing_barrel'], ['stove', 'stove']]) {
+      await js((t) => { const { tavern, api } = window.__ph3d; const uid = api.state.items.find((i) => i.typeId === t).uid; tavern.panels[t === 'stove' ? 'openCooking' : 'openBrewing'](uid); }, type);
+      await page.waitForTimeout(500);
+      await js(() => [...document.querySelectorAll('.panel:not([hidden]) .recipe-card .btn.primary')][0]?.click());
+      await page.waitForTimeout(n === 'stove' ? 9000 : 3000);
+      if (await js((k) => !document.querySelector(k)?.checkVisibility(), n === 'stove' ? '.cooking-panel' : '.brewing-panel')) await js((t) => { const { tavern, api } = window.__ph3d; const uid = api.state.items.find((i) => i.typeId === t).uid; tavern.panels[t === 'stove' ? 'openCooking' : 'openBrewing'](uid); }, type);
+      await shot(`${n}-work`);
+      if (want(`${n}-ready`)) { await page.waitForFunction(() => document.querySelector('.panel:not([hidden]) .station-work.ready'), null, { timeout: 90000 }).catch(() => console.log('not ready')); await shot(`${n}-ready`); }
       await closeAll();
     }
   }

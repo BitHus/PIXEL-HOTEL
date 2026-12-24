@@ -1,0 +1,632 @@
+/* ACTIVITY OBJECTS (24 Dec 2026, owner: the sheets ui-screens and activity-ui). Every activity screen is ONE made thing: the fishing trough of
+   the jetty, the mine's crossbeam, the brewing barrel, the iron stove, the red quest board, the reward chest. Look only: no rule, no timing.
+   Frames: art-src/ui-painted (frame_jetty / iron / board / gilt). Loaded after woodwork.css. */
+
+/* ---------- 1. FISHING: a grey jetty trough with brass corners; the words hang on a paper tag, the water stays in one place ---------- */
+#ui.fishing .fish-bar.fish-bar.ui-panel {
+  overflow: visible;
+  grid-template: 'water water' 56px / 1fr 76px;
+  gap: 4px 8px;
+  padding: 9px 3px 3px;
+  border: 7px solid transparent;
+  border-image: url('../assets/ui/painted/frame_jetty.webp') 84 / 28px / 5px stretch;
+  border-radius: 10px;
+  background: #0f3557;
+  box-shadow: 0 6px 16px rgba(10, 14, 30, 0.45);
+}
+#ui.fishing .fish-bar.fish-bar.ui-panel:is([data-phase='wait'], [data-phase='done']) { grid-template: 'water' 56px / 1fr; }
+#ui.fishing .fish-bar.fish-bar.ui-panel[data-phase='bite'] { grid-template: 'water tap' 56px / 1fr 116px; }
+#ui.fishing .fish-bar.fish-bar.ui-panel[data-phase='reel'] { grid-template: 'track tap' 36px 'meter tap' 16px / 1fr 76px; }
+
+/* The tag: cream paper nailed on the rim, so the line reads on any ground. */
+#ui.fishing .fish-bar .fish-head {
+  position: absolute;
+  grid-area: auto;
+  z-index: 3;
+  left: 50%;
+  top: -28px;
+  transform: translateX(-50%);
+  min-height: 28px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 64px);
+  padding: 4px 10px;
+  border-radius: 5px;
+  background: var(--paper);
+  box-shadow: inset 0 1px 0 #fff3cf, inset 0 0 0 1px #c99a62, 0 0 0 1px #2a120c, 0 3px 0 #2a120c;
+  transition: opacity 250ms;
+}
+#ui.fishing .fish-bar .fish-text { color: #3e2731; font-size: 14px; line-height: 20px; text-align: center; text-shadow: none; }
+#ui.fishing .fish-bar[data-phase='bite'] .fish-head { background: var(--btn-gold); }
+#ui.fishing .fish-bar[data-phase='bite'] .fish-text { color: #3a1a0c; }
+#ui.fishing .fish-bar.fish-read .fish-head { opacity: 0; }
+#ui.fishing .fish-bar.fish-bar.ui-panel .panel-close { position: absolute; grid-area: auto; top: -29px; right: -14px; z-index: 4; }
+
+/* The water before the reel: the same soft water as the track, the float at the left, the goal beside it. */
+#ui .fish-bar .fx-scene,
+#ui .fish-bar .fish-track {
+  border: 0;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 2px #0a2540, inset 0 5px 6px rgba(4, 16, 34, 0.5);
+}
+#ui .fish-bar .fx-scene {
+  grid-area: water;
+  height: 100%;
+  background:
+    radial-gradient(70px 30px at 18% 26%, rgba(44, 232, 245, 0.45), transparent 70%),
+    radial-gradient(120px 26px at 74% 26%, rgba(44, 232, 245, 0.28), transparent 70%),
+    linear-gradient(to bottom, #6fb6d8 0 12px, #d8f3fa 12px 14px, #2aa7dd 14px, #17639f 62%, #0b2f5a);
+}
+#ui .fish-bar .fx-scene[hidden] { display: none; }
+#ui .fish-bar .fx-wave.w1 { top: 20px; }
+#ui .fish-bar .fx-wave.w2 { top: 42px; }
+#ui .fish-bar .fx-scene :is(.fx-bobber, .fx-ring, .fx-bang) { left: 15% !important; }
+#ui .fish-bar .fx-bobber { scale: 2; transform-origin: 50% 0; top: -14px; }
+#ui .fish-bar .fx-bobber::after { display: none; }
+#ui .fish-bar .fx-ring { top: 20px; width: 14px; height: 6px; margin-left: -7px; border-width: 1.5px; }
+#ui .fish-bar .fx-bang { scale: 2; top: 6px; margin-left: 22px; }
+#ui .fish-bar[data-phase='bite'] .fx-scene :is(.fx-bobber, .fx-ring, .fx-bang) { left: 50% !important; }
+#ui.fishing .fish-bar[data-phase='bite'] .fx-scene { cursor: pointer; touch-action: none; }
+#ui.fishing .fish-bar .fish-note:not([hidden]) {
+  position: relative;
+  z-index: 1;
+  grid-area: water;
+  align-self: end;
+  margin: 0 8px 5px 29%;
+  color: #fff;
+  font-size: 13px;
+  line-height: 16px;
+  text-shadow: 0 1px 0 #0a2540, 0 0 3px #0a2540;
+  pointer-events: none;
+}
+#ui.fishing .fish-bar:is([data-phase='bite'], [data-phase='reel']) .fish-note { display: none; }
+
+/* The reel. */
+#ui.fishing .fish-bar .fish-track { height: 36px; }
+#ui.fishing .fish-bar .fish-track[data-rank] { box-shadow: inset 0 0 0 2px var(--rank, #0a2540), inset 0 5px 6px rgba(4, 16, 34, 0.5); }
+#ui.fishing .fish-bar .fish-meter { border: 0; border-radius: 5px; background: var(--bar-well); box-shadow: var(--bar-well-sh); }
+#ui.fishing .fish-bar .fish-tap,
+#ui.fishing .fish-bar[data-phase='bite'] .fish-tap {
+  grid-area: tap;
+  min-height: 56px;
+  height: 56px;
+  border-radius: 9px;
+  background: var(--btn-gold);
+  box-shadow: var(--btn-gold-sh);
+  color: #3a1a0c;
+  text-shadow: 0 1px 0 rgba(255, 240, 190, 0.55);
+  font-size: 15px;
+}
+#ui.fishing .fish-bar[data-phase='bite'] .fish-tap { font-size: 18px; flex-direction: row; gap: 6px; }
+#ui.fishing .fish-bar .fish-tap.held { background: var(--btn-gold-down); box-shadow: var(--btn-down-sh); }
+@supports (corner-shape: bevel) { #ui.fishing .fish-bar .fish-tap { corner-shape: bevel; } }
+
+/* ---------- 2. THE REWARD CHEST: what you caught or opened lies in a lined chest; its name plate says how rare it is.
+   Common = oak and iron, rare = red wood and brass, ultra rare = gilt, legendary = gilt with violet velvet and rays. ---------- */
+#ui :is(.catch-show, .surprise-card).ui-panel {
+  --chest: url('../assets/ui/painted/frame_wood.webp');
+  --velvet: radial-gradient(120% 90% at 50% 30%, #7a2734 0, #5a1c29 55%, #3f121d 100%);
+  --plate: var(--paper);
+  --plate-ink: #3e2731;
+  --plate-rim: #a8733a;
+  border: 7px solid transparent;
+  border-image: var(--chest) 84 / 28px / 5px stretch;
+  border-radius: 10px;
+  background: var(--velvet);
+  box-shadow: 0 8px 20px rgba(20, 8, 6, 0.5);
+}
+#ui :is(.catch-show.rk-card-rare, .surprise-card[data-tier='silver']).ui-panel {
+  --chest: url('../assets/ui/painted/frame_board.webp');
+  --plate: linear-gradient(180deg, #3f8fd0, #1f5f9f);
+  --plate-ink: #fff;
+  --plate-rim: #ffe08a;
+}
+#ui :is(.catch-show.rk-card-ultra_rare, .surprise-card[data-tier='gold']).ui-panel {
+  --chest: url('../assets/ui/painted/frame_gilt.webp');
+  --plate: linear-gradient(180deg, #b25592, #7b2f68);
+  --plate-ink: #fff;
+  --plate-rim: #ffe08a;
+}
+#ui .surprise-card[data-tier='gold'].ui-panel { --plate: var(--btn-gold); --plate-ink: #3a1a0c; --plate-rim: #8a5a1c; }
+#ui :is(.catch-show.rk-card-legendary, .surprise-card[data-tier='diamond']).ui-panel {
+  --chest: url('../assets/ui/painted/frame_gilt.webp');
+  --plate: linear-gradient(180deg, #8a4fc0, #56278a);
+  --plate-ink: #ffeeb4;
+  --plate-rim: #ffe08a;
+  --velvet:
+    repeating-conic-gradient(from 4deg at 50% 38%, rgba(255, 214, 255, 0.13) 0 7deg, transparent 7deg 20deg),
+    radial-gradient(90% 90% at 50% 38%, #9a4fc4 0, #56278a 48%, #2a1350 100%);
+}
+/* The plate on the lid. */
+#ui .catch-show .catch-rank,
+#ui .surprise-card:not(.sc-compact) .sc-title {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: -25px;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  max-width: calc(100% - 90px);
+  padding: 5px 16px 6px;
+  border-radius: 7px;
+  background: var(--plate);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 0 0 2px var(--plate-rim), 0 0 0 3px #2a120c, 0 4px 0 1px #2a120c;
+  color: var(--plate-ink);
+  font-size: 14px;
+  line-height: 18px;
+  text-align: center;
+  white-space: nowrap;
+}
+#ui .surprise-card:not(.sc-compact) .sc-more { color: inherit; }
+/* The catch: the fish on a dark cushion, the words beside it. */
+#ui .catch-show.ui-panel { padding: 12px 6px 6px; }
+#ui .catch-show.record .catch-pic,
+#ui .catch-show .catch-pic { border: 0; border-radius: 8px; background: radial-gradient(circle at 50% 40%, rgba(255, 226, 180, 0.28), rgba(32, 10, 14, 0.75) 72%); box-shadow: inset 0 0 0 2px var(--plate-rim), 0 0 0 1px #2a120c; }
+#ui .catch-show .catch-name { color: #fff3d6; }
+#ui .catch-show.catch-show .catch-tavern { background: var(--btn-oak); box-shadow: var(--btn-oak-sh); }
+#ui .catch-show.catch-show .catch-again { box-shadow: var(--btn-gold-sh); }
+@supports (corner-shape: bevel) { #ui :is(.catch-show .btn, .surprise-card .btn):not(.panel-close) { corner-shape: bevel; border-radius: 8px; } }
+/* The opened chest: every find on its own cushion. */
+#ui .surprise-card:not(.sc-compact).ui-panel { padding: 12px 6px 4px; }
+#ui .surprise-card.sc-compact.ui-panel { padding: 1px 38px 2px 4px; }
+#ui .surprise-card.ui-panel .panel-close { top: -14px; right: -14px; }
+#ui .surprise-card .sc-row { background: rgba(32, 10, 14, 0.6); }
+#ui .surprise-card .sc-row:not([data-rank='common']) { box-shadow: inset 3px 0 0 var(--rank), inset 0 0 0 1px rgba(255, 226, 180, 0.12); }
+#ui .surprise-card.surprise-card .btn.sc-btn { background: var(--btn-oak); box-shadow: var(--btn-oak-sh); }
+#ui .surprise-card.surprise-card .btn.sc-tier { background: rgba(32, 10, 14, 0.5); }
+
+/* ---------- 3. THE MINE: one timber crossbeam with iron shoes across the top. Set into it: the depth, the bag, the way out.
+   Hurt, climbing and the card with the goal hang under it. ---------- */
+body.in-mine3d #ui {
+  --beam-w: min(420px, calc(100vw - 12px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  --beam-edge: calc((100vw - var(--beam-w)) / 2);
+  --beam-top: calc(5px + env(safe-area-inset-top));
+}
+body.in-mine3d #ui .mine3d-top {
+  left: var(--beam-edge);
+  top: var(--beam-top);
+  box-sizing: border-box;
+  width: var(--beam-w);
+  max-width: none;
+  padding: 6px 8px;
+}
+body.in-mine3d #ui .mine3d-top::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 56px;
+  box-sizing: border-box;
+  border: 6px solid transparent;
+  border-image: url('../assets/ui/painted/frame_wood.webp') 84 / 24px / 2px stretch;
+  background: url('../assets/ui/painted/planks.webp') 0 0 / 240px 120px;
+  border-radius: 9px;
+  box-shadow: 0 5px 12px rgba(6, 6, 14, 0.55);
+}
+/* The wells in the beam. */
+body.in-mine3d #ui :is(.mine3d-depth, .run-bar .run-bag-pill, .run3d-mine .run-leave.run-leave) {
+  box-sizing: border-box;
+  height: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 7px;
+  background: #2a1613;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.55), inset 0 0 0 1px #1d0b07, 0 1px 0 rgba(224, 162, 106, 0.45);
+  color: #ffe9c2;
+}
+body.in-mine3d #ui .mine3d-depth {
+  width: calc(100% - 134px);
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 9px;
+  font-size: 14px;
+}
+body.in-mine3d #ui .mine3d-depth-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+body.in-mine3d #ui .mine3d-chevron { flex: none; }
+body.in-mine3d #ui .run-bar.ui-hud.run-bar {
+  z-index: 6;
+  top: calc(var(--beam-top) + 6px);
+  right: calc(var(--beam-edge) + 71px);
+  background: none;
+  box-shadow: none;
+}
+body.in-mine3d #ui .run-bar .run-bag-pill { min-width: 58px; padding: 0 6px; gap: 3px; font-size: 14px; }
+body.in-mine3d #ui .run-bar .run-bag-pill.open { box-shadow: inset 0 0 0 2px var(--ui-accent); }
+body.in-mine3d #ui .run-bar .run-drawer { right: -71px; top: calc(100% + 14px); z-index: 2; }
+/* The gems of this run hang on their own small plate under the beam. */
+body.in-mine3d #ui .run-bar .run-side {
+  position: absolute;
+  top: calc(100% + 11px);
+  right: -65px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  background: var(--btn-oak);
+  box-shadow: var(--btn-oak-sh);
+}
+/* The way out: a key you can press, its word inside it. */
+body.in-mine3d #ui .run3d-corner.run3d-mine { z-index: 6; }
+body.in-mine3d #ui .run3d-corner.run3d-mine .run-leave.run-leave {
+  top: calc(var(--beam-top) + 6px);
+  right: calc(var(--beam-edge) + 8px);
+  bottom: auto;
+  width: 60px;
+  padding: 0;
+  background: var(--btn-oak);
+  box-shadow: var(--btn-oak-sh);
+}
+body.in-mine3d #ui .run3d-mine .run-leave.run-leave:active:not(:disabled) { box-shadow: var(--btn-down-sh); }
+body.in-mine3d #ui .run3d-mine .run-leave.run-leave > .pixel-icon { position: absolute; left: 50%; top: 1px; width: 28px; height: 28px; transform: translateX(-50%); }
+body.in-mine3d #ui .run3d-mine .mine3d-climb.mine3d-climb {
+  left: 0;
+  right: 0;
+  bottom: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #ffe9c2;
+  font-size: 12px;
+  line-height: 13px;
+  text-align: center;
+  text-shadow: 0 1px 0 #2a120c;
+}
+/* What hangs under the beam. */
+body.in-mine3d #ui .mine3d-top > :is(.mine3d-hp, .mine3d-rope) {
+  height: 18px;
+  margin: 8px 0 0 4px;
+  border-radius: 5px;
+  background: var(--bar-well);
+  box-shadow: var(--bar-well-sh);
+}
+body.in-mine3d #ui .mine3d-top > .mine3d-hp { width: 150px; }
+body.in-mine3d #ui :is(.mine3d-hp-text, .mine3d-rope-text) { font-size: 13px; line-height: 18px; }
+body.in-mine3d #ui .mine3d-top > .mine3d-more {
+  width: min(292px, 100%);
+  margin-top: 8px;
+  border: 7px solid transparent;
+  border-image: url('../assets/ui/painted/frame_wood.webp') 84 / 28px / 5px stretch;
+  border-radius: 9px;
+  background: url('../assets/ui/painted/leather.webp') 0 0 / 128px var(--ui-bg-solid);
+  padding: 6px 8px;
+}
+/* The open bag: a wooden tray. On a cart depth it is the ore cart itself, on its wheels and rail. */
+body.in-mine3d #ui .run-bar .run-drawer.run-drawer {
+  gap: 6px;
+  width: 250px;
+  padding: 5px;
+  border: 7px solid transparent;
+  border-image: url('../assets/ui/painted/frame_wood.webp') 84 / 28px / 5px stretch;
+  border-radius: 9px;
+  background: url('../assets/ui/painted/planks.webp') 0 0 / 240px 120px;
+  box-shadow: 0 6px 14px rgba(6, 6, 14, 0.5);
+}
+body.in-mine3d #ui .run-bar .run-drawer .run-slots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; padding: 0; border: 0; background: none; box-shadow: none; }
+body.in-mine3d #ui .run-bar .run-drawer .run-slots .slot { box-sizing: border-box; width: 100%; min-width: 0; height: 37px; border-radius: 6px; background: #2a1613; box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(224, 162, 106, 0.4); }
+body.in-mine3d #ui .run-bar .run-drawer .run-stuck { border-radius: 8px; }
+body.in-mine3d #ui .run-bar .mine3d-cart-note { display: none; padding: 5px 8px; border-radius: 5px; background: var(--paper); color: #3e2731; font: 13px/1.3 var(--font), sans-serif; text-align: center; text-shadow: none; }
+body.in-mine3d #ui .run-bar.cart-here .mine3d-cart-note { display: block; }
+body.in-mine3d #ui .run-bar.cart-here .run-drawer::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: calc(100% + 5px);
+  height: 34px;
+  background:
+    radial-gradient(circle at 17px 14px, #c9cfd5 0 3px, #3f454e 4px 7px, #8b939c 8px 10px, #3a4048 11px 13px, #17171b 14px, transparent 15px) 26px 0 / 34px 30px no-repeat,
+    radial-gradient(circle at 17px 14px, #c9cfd5 0 3px, #3f454e 4px 7px, #8b939c 8px 10px, #3a4048 11px 13px, #17171b 14px, transparent 15px) calc(100% - 26px) 0 / 34px 30px no-repeat,
+    linear-gradient(#c9cfd5 0 1px, #6b737d 1px 4px, #17171b 4px) 0 28px / 100% 5px no-repeat;
+  pointer-events: none;
+}
+
+/* ---------- 4. THE STATIONS: stove, brewing barrel and forge (ui/stationWork.ts) ---------- */
+/* The stove and the forge are iron; the barrel stands on planks. */
+#ui :is(.cooking-panel, .workshop-panel.at-forge) .panel-frame.ui-panel.ui-panel {
+  border-image-source: url('../assets/ui/painted/frame_iron.webp');
+  background: url('../assets/ui/painted/leather.webp') 0 0 / 128px #37363b;
+  background-blend-mode: luminosity;
+}
+#ui :is(.cooking-panel, .workshop-panel.at-forge) .panel-frame.ui-panel > .panel-title.plate {
+  background: linear-gradient(180deg, #64656d 0, #4a4a52 45%, #37373e 100%);
+}
+#ui .brewing-panel .panel-frame.ui-panel.ui-panel { background: linear-gradient(rgba(30, 12, 8, 0.45), rgba(30, 12, 8, 0.45)), url('../assets/ui/painted/planks.webp') 0 0 / 240px 120px; }
+/* The station's picture on its bricks, the first choices beside it. */
+#ui .station-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+#ui .station-pic { position: relative; flex: none; display: grid; place-items: center; width: 96px; height: 102px; }
+#ui :is(.station-img, .station-dish, .station-well img) { image-rendering: pixelated; }
+#ui .station-pic::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  height: 24px;
+  border-radius: 5px;
+  background:
+    linear-gradient(#2a120c 0 0) 0 11px / 100% 2px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 20px, #2a120c 20px 22px) 0 0 / 100% 11px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 9px, #2a120c 9px 11px, transparent 11px 22px) 0 13px / 100% 11px no-repeat,
+    linear-gradient(180deg, #a4553d, #7c3a2c);
+  box-shadow: 0 0 0 1.5px #2a120c, inset 0 2px 0 rgba(255, 200, 160, 0.25);
+}
+#ui .station-forge .station-pic::before { filter: grayscale(1) brightness(0.95); }
+#ui .station-pic .station-img { position: relative; width: 96px; height: 96px; margin-bottom: 6px; object-fit: contain; filter: drop-shadow(0 2px 0 rgba(32, 12, 8, 0.55)); }
+#ui .station-side { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+#ui .station-side .cook-batch { display: flex; flex-wrap: nowrap; gap: 5px; margin: 0; padding: 0; background: none; box-shadow: none; }
+#ui .station-side .cook-batch .btn { min-width: 44px; padding-left: 6px; padding-right: 6px; }
+#ui .station-side .cook-batch .cook-qty { flex: 1 1 28px; min-width: 28px; text-align: center; }
+#ui .station-side .help-fold > summary.help-q { margin: 0; }
+#ui .station-plate { align-self: flex-start; padding: 6px 14px; border-radius: 6px; background: var(--paper); box-shadow: inset 0 0 0 1px #c99a62, 0 0 0 1px #2a120c, 0 2px 0 #2a120c; color: #3e2731; font-size: 15px; }
+#ui .station-side .again-row { margin: 0; }
+#ui .station-side .again-under { flex-wrap: wrap; }
+#ui .station-side .again-under .recipe-needs { max-width: none; }
+#ui .station-side .btn { white-space: normal; }
+
+/* At work: one object from fire to key. */
+#ui .station-work.cook-state.cook-state { display: flex; flex-direction: column; gap: 0; margin: 0 0 6px; padding: 0; border: 0; background: none; box-shadow: none; }
+#ui .station-front {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 14px;
+  border-radius: 8px;
+  text-align: center;
+}
+#ui .station-front .catalog-name { font-size: 17px; }
+#ui .station-front .catalog-sub { font-size: 14px; }
+#ui .station-front .vessel > .slot { display: none; }
+#ui .station-front .vessel-track { height: 22px; border-radius: 6px; background: var(--bar-well); box-shadow: var(--bar-well-sh); }
+#ui .station-front .vessel-fill {
+  border: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(12.5cqw - 2px), rgba(36, 18, 15, 0.9) calc(12.5cqw - 2px) 12.5cqw), linear-gradient(180deg, #a8e072, #63a14d 60%, #4a7f3a);
+}
+#ui .station-front .vessel-track { container-type: size; }
+#ui .station-barrel .vessel-fill { background: linear-gradient(180deg, #fff1c8 0 4px, #ffc84a 4px, #e39a22 70%, #b9701c); }
+#ui .station-front .collect-btn { width: 100%; min-height: 48px; font-size: 17px; }
+#ui .station-front :is(.station-time, .ready-text) {
+  align-self: center;
+  padding: 5px 14px;
+  border-radius: 6px;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px #c99a62, 0 0 0 1px #2a120c;
+  color: #3e2731;
+  font-size: 15px;
+  text-shadow: none;
+}
+#ui .station-front .ready-text { color: #265c42; font-weight: 700; }
+
+/* The stove: the dish on the hob, flames under it, the dial in the iron. */
+#ui .station-stove .station-stage { position: relative; display: flex; flex-direction: column; align-items: center; padding-top: 4px; }
+#ui .station-dish { position: relative; z-index: 2; width: 96px; height: 96px; object-fit: contain; margin-bottom: -2px; filter: drop-shadow(0 3px 0 rgba(20, 10, 8, 0.6)); }
+#ui .station-hob {
+  position: relative;
+  width: 100%;
+  height: 34px;
+  border-radius: 9px 9px 0 0;
+  background: linear-gradient(180deg, #7c7d86 0 3px, #55565e 3px 12px, #2b2b31 12px);
+  box-shadow: 0 0 0 1.5px #17171b;
+}
+#ui .station-stove:not(.ready) .station-hob::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: 22px;
+  width: 120px;
+  height: 26px;
+  margin-left: -60px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 26'%3E%3Cpath d='M12 1Q21 12 18 20 16 25 12 25 8 25 6 20 3 12 12 1Z' fill='%23f77622'/%3E%3Cpath d='M12 11q5 6 3 10-1 3-3 3t-3-3q-2-4 3-10Z' fill='%23fee761'/%3E%3C/svg%3E") 0 100% / 24px 26px repeat-x;
+  transform-origin: 50% 100%;
+  animation: station-fire 0.5s steps(2) infinite alternate;
+}
+@keyframes station-fire { from { transform: scaleY(0.82); } to { transform: scaleY(1.06); } }
+#ui .station-stove .station-front {
+  border-radius: 0 0 9px 9px;
+  padding-top: 92px;
+  background: linear-gradient(180deg, #4d4d55, #36363c 60%, #2b2b31);
+  box-shadow: 0 0 0 1.5px #17171b, inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+/* Four brass feet and hinges. */
+#ui .station-stove .station-front::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  --brass: linear-gradient(135deg, #f6d884, #c9973a 50%, #8a5a1c);
+  background: var(--brass) 0 0 / 14px 30px no-repeat, var(--brass) 100% 0 / 14px 30px no-repeat, var(--brass) 0 100% / 26px 12px no-repeat, var(--brass) 100% 100% / 26px 12px no-repeat;
+}
+#ui .station-dial {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 12px);
+  left: 50%;
+  width: 136px;
+  height: 70px;
+  margin-left: -68px;
+  overflow: hidden;
+  border-radius: 68px 68px 6px 6px;
+  background:
+    radial-gradient(circle at 50% 66px, #f7e2b6 0 40px, #2a120c 41px 42px, transparent 43px),
+    conic-gradient(from -90deg at 50% 66px, #f0c04a 0 60deg, #d98a2c 60deg 120deg, #63a14d 120deg 180deg, transparent 180deg);
+  box-shadow: 0 0 0 3px #c9ccd2, 0 0 0 4.5px #17171b, inset 0 3px 5px rgba(0, 0, 0, 0.35);
+}
+#ui .station-needle {
+  position: absolute;
+  left: 50%;
+  bottom: 5px;
+  width: 6px;
+  height: 50px;
+  margin-left: -3px;
+  border-radius: 3px 3px 4px 4px;
+  background: #3a2220;
+  transform-origin: 50% 100%;
+}
+#ui .station-dial::after { content: ''; position: absolute; left: 50%; bottom: -3px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #8d8f98, #3a3a40); box-shadow: 0 0 0 1.5px #17171b; }
+
+/* The barrel: on its bricks, its crops in the tray beside it, the ale rising below. */
+#ui .station-barrel .station-stage { display: flex; align-items: center; gap: 12px; padding: 4px 12px 0; }
+#ui .station-work .station-pic { width: 132px; height: 134px; }
+#ui .station-work .station-pic .station-img { width: 128px; height: 128px; margin-bottom: 6px; }
+#ui .station-wells { display: flex; flex-wrap: wrap; gap: 8px; }
+#ui .station-well { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 8px; background: var(--paper); box-shadow: inset 0 0 0 1px #c99a62, 0 0 0 1px #2a120c, 0 2px 0 #2a120c; }
+#ui .station-well img { width: 48px; height: 48px; object-fit: contain; }
+#ui .station-barrel .station-front { background: rgba(32, 14, 10, 0.55); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4), 0 1px 0 rgba(224, 162, 106, 0.35); }
+
+/* The forge: ore in, bar out. */
+#ui .smelt-arrow { flex: none; width: 0; height: 0; margin: 0 -2px; border: solid transparent; border-width: 7px 0 7px 9px; border-left-color: #f0c04a; }
+#ui .workshop-panel .smelt-row > .slot { flex: none; background: #29282d; box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.55), 0 0 0 1px #6d6e76; }
+@media (prefers-reduced-motion: reduce) { #ui .station-hob::before { animation: none !important; } }
+
+/* ---------- 5. THE RECIPE BOOK: open on the table. The list lies over two pages with the fold and its rings between them; one recipe is one
+   page with a turned corner. ---------- */
+#ui .recipe-book .panel-body.panel-body {
+  --ui-text: #3e2731;
+  --ui-cream: #3e2731;
+  --ui-soft: #6f4634;
+  --ui-muted: #6f4634;
+  --ring: linear-gradient(90deg, #585f69, #c9cfd5 40%, #8b939c 60%, #4b525c);
+  position: relative;
+  padding: 14px 12px 16px;
+  border-radius: 5px;
+  background:
+    linear-gradient(90deg, transparent calc(50% - 18px), rgba(110, 62, 30, 0.34) calc(50% - 1px), #8a5a3a 50%, rgba(255, 246, 220, 0.6) calc(50% + 2px), transparent calc(50% + 16px)),
+    linear-gradient(90deg, #d9b984 0 2px, #f1dbb0 2px 4px, #d9b984 4px 5px, transparent 5px calc(100% - 5px), #d9b984 calc(100% - 5px) calc(100% - 4px), #f1dbb0 calc(100% - 4px) calc(100% - 2px), #d9b984 calc(100% - 2px)),
+    linear-gradient(180deg, #f8e7c2, #ecd3a4);
+  color: #3e2731;
+  box-shadow: 0 0 0 1px #2a120c, 0 3px 0 #2a120c;
+}
+#ui .recipe-book .rb-grid { gap: 8px 22px; }
+#ui .recipe-book .rb-tile.rb-tile {
+  background: rgba(255, 250, 232, 0.62);
+  box-shadow: inset 0 0 0 1px #c99a62, 0 1px 0 rgba(110, 62, 30, 0.35);
+  color: #3e2731;
+}
+#ui .recipe-book .rb-tile.ready { box-shadow: inset 0 0 0 2px #4f8a3c, 0 1px 0 rgba(110, 62, 30, 0.35); }
+#ui .recipe-book .rb-tile:active { background: #cfe0ee; }
+#ui .recipe-book .rb-ready { color: #265c42; }
+#ui .recipe-book :is(.rb-value, .rb-any, .recipe-short, .rb-note, .rb-hint, .rb-facts) { color: #5a3a2c; text-shadow: none; }
+#ui .recipe-book .recipe-short strong { color: #9c2f2f; }
+#ui .recipe-book .rb-search { padding: 2px 2px 10px; }
+#ui .recipe-book .rb-with { background: rgba(255, 250, 232, 0.72); box-shadow: inset 0 0 0 1px #c99a62; }
+#ui .recipe-book .rb-with[aria-pressed='true'] { background: #a9cbe6; box-shadow: inset 0 0 0 2px #1f5f9f; }
+#ui .recipe-book .rb-hint { border-bottom-color: rgba(140, 90, 50, 0.35); }
+#ui .recipe-book .rb-shadow { filter: brightness(0) opacity(0.45); }
+/* To find and one recipe: a single page, bound at the left, its corner turned. */
+#ui .recipe-book .panel-body:not(:has(.rb-grid)) {
+  padding-left: 30px;
+  background:
+    var(--ring) 7px 26px / 14px 6px no-repeat,
+    var(--ring) 7px 58px / 14px 6px no-repeat,
+    var(--ring) 7px calc(100% - 58px) / 14px 6px no-repeat,
+    var(--ring) 7px calc(100% - 26px) / 14px 6px no-repeat,
+    linear-gradient(225deg, #5a3226 0 13px, #c99a62 13px 14px, #fff3cf 14px 26px, rgba(110, 62, 30, 0.35) 26px 28px, transparent 28px) 100% 0 / 40px 40px no-repeat,
+    linear-gradient(90deg, #5a3226 0 10px, #8a5a3a 10px 11px, rgba(110, 62, 30, 0.35) 11px, transparent 26px),
+    linear-gradient(180deg, #f8e7c2, #ecd3a4);
+}
+#ui .recipe-book .rb-big { padding: 4px; border-radius: 8px; background: rgba(255, 250, 232, 0.72); box-shadow: inset 0 0 0 1px #c99a62; box-sizing: content-box; }
+#ui .recipe-book :is(.rb-title, .rb-title .rk-name) { color: #3e2731; text-shadow: none; }
+#ui .recipe-book .rb-taste { background: #8a5a3a; color: #fff1d6; }
+#ui .recipe-book .rb-needs .need.need { min-width: 56px; padding: 5px; border-radius: 8px; background: rgba(255, 250, 232, 0.8); box-shadow: inset 0 0 0 2px #4f8a3c; color: #265c42; }
+#ui .recipe-book .rb-needs .need.short { box-shadow: inset 0 0 0 2px #b0433f; color: #9c2f2f; }
+#ui .recipe-book .rb-choice { background: rgba(255, 250, 232, 0.62); box-shadow: inset 0 0 0 1px #c99a62; }
+#ui .recipe-book .rb-choice.ready { box-shadow: inset 4px 0 0 #4f8a3c, inset 0 0 0 1px #c99a62; }
+
+/* ---------- 6. QUESTS: the red board with brass corners; every note has its box to tick ---------- */
+#ui .quest-panel .panel-frame.ui-panel.ui-panel { border-image-source: url('../assets/ui/painted/frame_board.webp'); background: url('../assets/ui/painted/leather.webp') 0 0 / 128px #4a1f1c; background-blend-mode: soft-light; }
+#ui .quest-panel .panel-frame.ui-panel > .panel-title.plate { background: linear-gradient(rgba(150, 34, 24, 0.45), rgba(110, 20, 16, 0.5)), url('../assets/ui/painted/planks.webp') 0 0 / 240px 120px; }
+#ui .quest-panel .quest-row .quest-row-icon {
+  width: 28px;
+  height: 28px;
+  justify-self: center;
+  border-radius: 6px;
+  background: #fff6dc;
+  box-shadow: inset 0 0 0 2px #8a5a3a, inset 0 3px 3px rgba(110, 62, 30, 0.3);
+}
+#ui .quest-panel .quest-row .quest-row-icon .pixel-icon { display: none; }
+#ui .quest-panel .quest-row.ready .quest-row-icon { box-shadow: inset 0 0 0 2px #c07a1a, 0 0 0 2px rgba(255, 200, 80, 0.55); }
+#ui .quest-panel .quest-row.done .quest-row-icon { background: linear-gradient(180deg, #6fae52, #4a7f3a); box-shadow: inset 0 0 0 2px #265c42; }
+#ui .quest-panel .quest-row :is(.quest-check) { display: none; }
+#ui .quest-panel .quest-row:is(.ready, .done) .quest-row-icon::after {
+  content: '';
+  width: 7px;
+  height: 13px;
+  margin-top: -4px;
+  border: solid #fff;
+  border-width: 0 4px 4px 0;
+  transform: rotate(45deg);
+}
+#ui .quest-panel .quest-row.ready .quest-row-icon::after { border-color: #4f8a3c; }
+#ui .recipe-book .panel-body .btn:not(.primary, :disabled) { color: #ffe9c2; }
+
+/* ---------- 7. THE CRYPT: black iron. Your life in an iron bracket, the floor's name on a plaque hanging from it, the boss's bar under it;
+   the bag is an iron box. The fight stays free: nothing here is wider than it was needed. ---------- */
+body.in-crypt3d #ui .crypt3d-hp-row {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: fit-content;
+  height: 42px;
+  padding: 0 4px 0 13px;
+  border: 6px solid transparent;
+  border-image: url('../assets/ui/painted/frame_iron.webp') 84 / 24px / 2px stretch;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #4a4a52, #2b2b31);
+}
+body.in-crypt3d #ui .crypt3d-hp-row .crypt3d-hp {
+  width: 190px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--bar-well);
+  box-shadow: var(--bar-well-sh);
+}
+body.in-crypt3d #ui .crypt3d-hp-row .crypt3d-hp-text { line-height: 22px; }
+body.in-crypt3d #ui .crypt3d-hp-heart { left: -8px; top: 0; }
+body.in-crypt3d #ui .crypt3d-xp { position: absolute; left: calc(100% + 6px); }
+/* The plaque with the floor's name. */
+body.in-crypt3d #ui .crypt3d-floor:not(.run3d-trip) {
+  position: relative;
+  margin: 4px 0 0 6px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(38, 37, 43, 0.92);
+  box-shadow: 0 0 0 1px #17171b, inset 0 0 0 1px #5a5b63, inset 0 2px 0 rgba(255, 255, 255, 0.08);
+  font-size: 15px;
+  text-shadow: 0 1px 0 #17171b;
+}
+body.in-crypt3d #ui .crypt3d-floor:not(.run3d-trip)::before {
+  content: '';
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: -8px;
+  height: 9px;
+  background: linear-gradient(90deg, #17171b 0 1px, #8b8d96 1px 4px, #17171b 4px 5px) 0 0 / 5px 100% no-repeat, linear-gradient(90deg, #17171b 0 1px, #8b8d96 1px 4px, #17171b 4px 5px) 100% 0 / 5px 100% no-repeat;
+}
+/* The boss: the same iron, red inside, his name on the rim. */
+body.in-crypt3d #ui .crypt3d-boss {
+  box-sizing: border-box;
+  padding: 3px 8px 7px;
+  margin-top: 4px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #4a4a52, #2b2b31);
+  box-shadow: 0 0 0 1px #17171b, inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 2px 0 #17171b;
+}
+body.in-crypt3d #ui .crypt3d-boss-name { font-size: 15px; color: #ffd58a; }
+body.in-crypt3d #ui .crypt3d-boss-bar { height: 14px; border-radius: 4px; background: var(--bar-well); box-shadow: var(--bar-well-sh); }
+/* The bag: an iron box and its open lid. */
+body.in-crypt3d #ui .run-bar .run-drawer.run-drawer {
+  box-sizing: border-box;
+  padding: 6px;
+  border: 7px solid transparent;
+  border-image: url('../assets/ui/painted/frame_iron.webp') 84 / 28px / 5px stretch;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #42424a, #2b2b31);
+}
+body.in-crypt3d #ui .run-bar .run-drawer .run-slots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; padding: 0; border: 0; background: none; box-shadow: none; }
+body.in-crypt3d #ui .run-bar .run-drawer .run-slots .slot { box-sizing: border-box; width: 100%; min-width: 0; height: 40px; border-radius: 6px; background: #1d1c21; box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.14); }
+body.in-crypt3d #ui .run-bar .run-bag-pill:not(.open) { background: #1d1c21; box-shadow: inset 0 0 0 1px #5a5b63; }
+body.in-crypt3d #ui .run-bar.ui-hud.run-bar { background: linear-gradient(180deg, #4a4a52, #2b2b31); box-shadow: 0 0 0 1px #17171b, inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 2px 0 #17171b; }
+/* The fight keys: an iron rim; the strike key's rim is brass. */
+body.in-crypt3d #ui .fb3d-crypt .fb3d-btn:not(:focus-visible) { outline: 3px solid #6d6e76; outline-offset: -2px; }
+body.in-crypt3d #ui .fb3d-crypt .fb3d-attack:not(:focus-visible) { outline-color: #c9973a; }
+@media (min-width: 700px) { body.in-crypt3d #ui .crypt3d-floor:not(.run3d-trip) { margin: 0; } body.in-crypt3d #ui .crypt3d-floor::before { display: none; } }

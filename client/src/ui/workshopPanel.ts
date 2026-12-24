@@ -66,6 +66,7 @@ import { clothingIconUrl, furnitureIconUrl, gearIconUrl, materialIconUrl, potion
 import { panelShell, priceTag, tabBar } from './panelShell.ts';
 import { pixelIcon, type IconName } from './pixelIcons.ts';
 import { stylePreviewUrl } from '../render/stylePaint.ts';
+import { stationHead } from './stationWork.ts';
 import { createWorkshopBench } from './workshopBench.ts';
 import type { BenchSlot, BenchTryResult } from '@pixel-hotel/shared';
 
@@ -310,7 +311,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
 
   const smeltRow = (bar: BarId, p: Player): HTMLElement => {
     const r = FORGE.smelting.find((x) => x.bar === bar)!;
-    const row = el('div', 'catalog-row');
+    const row = el('div', 'catalog-row smelt-row');
     const have = p.materials[r.ore] ?? 0;
     const needs = el('div', 'recipe-needs');
     needs.append(el('span', have < FORGE.orePerBar ? 'need short' : 'need', `${getMaterialType(r.ore).name} ${have}/${FORGE.orePerBar}`));
@@ -326,7 +327,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     const btns = el('div', 'make-btns');
     btns.append(b);
     if (most > 1) btns.append(textButton(`Max (${most})`, () => hooks.smelt(r.bar, most), 'make-max'));
-    row.append(iconSlot(img(materialIconUrl(r.bar))), info, btns);
+    row.append(iconSlot(img(materialIconUrl(r.ore))), el('i', 'smelt-arrow'), iconSlot(img(materialIconUrl(r.bar))), info, btns);
     return row;
   };
 
@@ -429,6 +430,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
   const draw = (): void => {
     // The Forge has two columns on a wide screen.
     panel.classList.toggle('wide', tab === 'forge');
+    panel.classList.toggle('at-forge', tab === 'forge');
     markTab(tab);
     list.replaceChildren();
     const p = player;
@@ -457,7 +459,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     } else {
       const grid = el('div', 'forge-grid');
       const smelting = el('div', 'forge-smelt');
-      smelting.append(el('h3', '', 'Smelting'), el('div', 'panel-info', `${FORGE.orePerBar} ore and a small fee make 1 bar.`));
+      smelting.append(stationHead('forge', el('h3', '', 'Smelting'), el('div', 'panel-info', `${FORGE.orePerBar} ore and a small fee make 1 bar.`)));
       for (const r of FORGE.smelting) {
         smelting.append(smeltRow(r.bar, p));
         if (bench && r.bar === 'copper_bar' && (p.materials.copper_bar ?? 0) > 0) {

@@ -14,6 +14,7 @@ import { brewGarden, gardenInputs } from './brewGarden.ts';
 import './brewGarden.css';
 import { createAgainMemory, type AgainMemory } from './againMemory.ts';
 import { helpFold, iconBox, panelShell } from './panelShell.ts';
+import { stationHead, stationWork } from './stationWork.ts';
 import { rankName } from './rank.ts';
 import { againRow, cookTimeText, needChip, recipeCraving, recipeHead, shortageLines, shortText, vesselBar } from './cookingPanel.ts';
 import { moneyWords } from './moneyWord.ts';
@@ -158,14 +159,19 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
       const key = left > 0 ? undefined : `${mine.barrelUid}:${mine.drink}:${mine.readyAt}:${mugs}`;
       if (key && key === readyKey) return;
       readyKey = key;
-      const box = el('div', `panel-info cook-state${left > 0 ? '' : ' ready'}`);
-      box.append(el('div', 'catalog-name', `${mugs} mugs of ${d.name}`));
+      const o = { title: `${mugs} mugs of ${d.name}`, item: mine.drink, inputs: Object.keys(d.inputs) as MaterialId[] };
       if (left > 0) {
-        box.append(vesselBar('tankard', (1 - left / brewLengthMs(mine, skills)) * 100, iconBox(materialIconUrl(mine.drink))), el('div', 'catalog-sub', `Brewing: ready in ${cookTimeText(left)}. It brews while the game is closed too.`), el('div', 'catalog-sub', 'One brew at a time: the barrel is free again once you collect.'));
+        const pct = (1 - left / brewLengthMs(mine, skills)) * 100;
+        top.replaceChildren(stationWork('barrel', {
+          ...o, pct, bar: vesselBar('tankard', pct, iconBox(materialIconUrl(mine.drink))),
+          lines: [el('div', 'catalog-sub station-time', `Brewing: ready in ${cookTimeText(left)}`), el('div', 'catalog-sub', 'It brews while the game is closed too.')],
+        }));
       } else {
-        box.append(el('div', 'catalog-sub ready-text', 'Ready!'), textButton('Collect', () => uid !== null && hooks.collect(uid), 'primary collect-btn'));
+        top.replaceChildren(stationWork('barrel', {
+          ...o, pct: 100, lines: [el('div', 'catalog-sub ready-text', 'Ready!')],
+          action: textButton('Collect', () => uid !== null && hooks.collect(uid), 'primary collect-btn'),
+        }));
       }
-      top.replaceChildren(box);
       list.replaceChildren();
       return;
     }
@@ -183,7 +189,7 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
       label: `Again: ${getDrinkType(lastCard.id).name}`, cls: 'brew-again', can: lastCard.can, inputs: lastCard.inputs, where: hooks.ingredientHint,
       hint: warning(getDrinkType(lastCard.id).inputs), start: () => { if (uid !== null) hooks.start(uid, lastCard.id); },
     });
-    top.replaceChildren(...(harvest ? [harvest] : []), ...(again ? [again] : []), helpFold('A barrel brews one drink at a time. Nothing is collected for you: tap the barrel when it is ready. More barrels brew more at once. Put the mugs on the menu (tap the bar) so guests can order them.'));
+    top.replaceChildren(stationHead('barrel', ...(harvest ? [harvest] : []), ...(again ? [again] : []), ...(harvest || again ? [] : [el('div', 'station-plate', 'Pick a brew')]), helpFold('A barrel brews one drink at a time. Nothing is collected for you: tap the barrel when it is ready. More barrels brew more at once. Put the mugs on the menu (tap the bar) so guests can order them.')));
     if (harvest && suggested) showCropHint(harvest, warning(getDrinkType(suggested).inputs));
     // VS 8: cookable first (stable sort keeps the data order inside each group).
     const cards = brewCards(materials, eventOpen, recipeViewer());

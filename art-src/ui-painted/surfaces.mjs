@@ -1,22 +1,31 @@
 // WOOD, BRASS AND LEATHER (ui 24 Dec): the one panel frame (9-slice), the plank header, the leather inside, and the phone title's night sky.
 const K = '#2a120c';
 /** The frame, 96 x 96 css px, corners 28: oak rim 12, a brass inner line, a riveted iron plate on each corner (neutral sheet). The middle stays clear. */
-export const FRAME = (() => {
+const OAK = { wood: '#7c4430', lit: '#c08259', deep: '#3d1a10', line: '#b97d34', metal: ['#c9cfd5', '#8b939c', '#585f69'], shine: '#f4f7f9', rivet: ['#3f454e', '#e9edf0'] };
+const BRASS = { metal: ['#f6d884', '#c9973a', '#8a5a1c'], shine: '#fff2c4', rivet: ['#6b4212', '#ffeeb4'] };
+const frame = ({ wood, lit, deep, line, metal, shine, rivet }) => {
   const plate = `<path d="M2.500 9Q2.500 2.500 9 2.500H25.500V13.500H17Q13.500 13.500 13.500 17V25.500H2.500Z" fill="url(#b)" stroke="${K}" stroke-width="1.600" stroke-linejoin="round"/>
-    <path d="M4.800 23V9.500Q4.800 4.800 9.500 4.800H23" fill="none" stroke="#f4f7f9" stroke-opacity=".75" stroke-width="1.100"/>
-    <circle cx="8.600" cy="8.600" r="2.300" fill="#3f454e"/><circle cx="8.100" cy="8.100" r="1.300" fill="#e9edf0"/><circle cx="21" cy="8" r="1.500" fill="#3f454e"/><circle cx="8" cy="21" r="1.500" fill="#3f454e"/>`;
+    <path d="M4.800 23V9.500Q4.800 4.800 9.500 4.800H23" fill="none" stroke="${shine}" stroke-opacity=".75" stroke-width="1.100"/>
+    <circle cx="8.600" cy="8.600" r="2.300" fill="${rivet[0]}"/><circle cx="8.100" cy="8.100" r="1.300" fill="${rivet[1]}"/><circle cx="21" cy="8" r="1.500" fill="${rivet[0]}"/><circle cx="8" cy="21" r="1.500" fill="${rivet[0]}"/>`;
   const at = ['translate(0 0)', 'translate(96 0) scale(-1 1)', 'translate(0 96) scale(1 -1)', 'translate(96 96) scale(-1 -1)'];
   const grain = (id, f, seed) => `<filter id="${id}" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="${f}" numOctaves="3" seed="${seed}"/><feColorMatrix values="0 0 0 0 .12  0 0 0 0 .04  0 0 0 0 .02  2.200 0 0 0 -.850"/></filter>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="288" height="288"><defs>
-  <linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9cfd5"/><stop offset=".5" stop-color="#8b939c"/><stop offset="1" stop-color="#585f69"/></linearGradient>${grain('h', '.006 .55', 4)}${grain('v', '.55 .006', 7)}
+  <linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${metal[0]}"/><stop offset=".5" stop-color="${metal[1]}"/><stop offset="1" stop-color="${metal[2]}"/></linearGradient>${grain('h', '.006 .55', 4)}${grain('v', '.55 .006', 7)}
   <clipPath id="ring"><path clip-rule="evenodd" d="M9 1.500H87Q94.500 1.500 94.500 9V87Q94.500 94.500 87 94.500H9Q1.500 94.500 1.500 87V9Q1.500 1.500 9 1.500ZM15 12Q12 12 12 15V81Q12 84 15 84H81Q84 84 84 81V15Q84 12 81 12Z"/></clipPath></defs>
-  <g clip-path="url(#ring)"><rect width="96" height="96" fill="#7c4430"/>
+  <g clip-path="url(#ring)"><rect width="96" height="96" fill="${wood}"/>
     <rect width="96" height="13" filter="url(#h)" opacity=".7"/><rect y="83" width="96" height="13" filter="url(#h)" opacity=".7"/><rect width="13" height="96" filter="url(#v)" opacity=".7"/><rect x="83" width="13" height="96" filter="url(#v)" opacity=".7"/>
-    <path d="M0 3.400H96M3.400 0V96" stroke="#c08259" stroke-width="1.800" opacity=".75"/><path d="M0 92H96M92 0V96" stroke="#3d1a10" stroke-width="3" opacity=".55"/><path d="M0 9.500H96M9.500 0V96" stroke="#3d1a10" stroke-width="2" opacity=".45"/></g>
+    <path d="M0 3.400H96M3.400 0V96" stroke="${lit}" stroke-width="1.800" opacity=".75"/><path d="M0 92H96M92 0V96" stroke="${deep}" stroke-width="3" opacity=".55"/><path d="M0 9.500H96M9.500 0V96" stroke="${deep}" stroke-width="2" opacity=".45"/></g>
   <rect x="1.500" y="1.500" width="93" height="93" rx="8" fill="none" stroke="${K}" stroke-width="1.800"/>
-  <rect x="12.200" y="12.200" width="71.600" height="71.600" rx="3.500" fill="none" stroke="${K}" stroke-width="2.200"/><rect x="11.800" y="11.800" width="72.400" height="72.400" rx="4" fill="none" stroke="#b97d34" stroke-width="1"/>
+  <rect x="12.200" y="12.200" width="71.600" height="71.600" rx="3.500" fill="none" stroke="${K}" stroke-width="2.200"/><rect x="11.800" y="11.800" width="72.400" height="72.400" rx="4" fill="none" stroke="${line}" stroke-width="1"/>
   ${at.map((t) => `<g transform="${t}">${plate}</g>`).join('')}</svg>`;
-})();
+};
+export const FRAME = frame(OAK);
+/** The same frame in the material of its activity (sheet ui-screens / activity-ui): the grey jetty with brass, black stove iron, the red
+ *  quest board, and the gilded chest of a legendary find. */
+export const FRAME_JETTY = frame({ ...BRASS, wood: '#7d7f80', lit: '#c3c6c4', deep: '#35383c', line: '#b97d34' });
+export const FRAME_IRON = frame({ ...BRASS, wood: '#4a4a50', lit: '#8d8f98', deep: '#17171b', line: '#8a5a1c' });
+export const FRAME_BOARD = frame({ ...BRASS, wood: '#8a3228', lit: '#cf7a5c', deep: '#3a0f0c', line: '#d9a24a' });
+export const FRAME_GILT = frame({ ...BRASS, wood: '#d39a35', lit: '#ffe39a', deep: '#7a4a10', line: '#fff0b8' });
 
 /** Oak planks, seamless: 192 x 96 css px, three boards. */
 export const PLANKS = (() => {
