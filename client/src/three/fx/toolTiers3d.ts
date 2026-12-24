@@ -166,12 +166,12 @@ export function pickParts(tier: PickTier): ToolPart[] {
   ];
 }
 
-/** The metal of a tier: d = eye and collar, m = the cheek, l = the ground edge. */
+/** The metal of a tier in the icon (the world has HEAD_METAL): d = eye and collar, m = the cheek, l = the ground edge. */
 export const TOOL_METAL: Readonly<Record<AxeTier, Ramp>> = {
-  starter: { d: C.steel, m: C.steel, l: C.silver },
-  copper: { d: C.clay, m: C.clay, l: C.peach },
-  iron: { d: C.slate, m: C.slate, l: C.silver },
-  steel: { d: C.silver, m: C.silver, l: C.white },
+  starter: { d: C.slate, m: C.steel, l: C.silver },
+  copper: { d: C.rust, m: C.clay, l: C.peach },
+  iron: { d: C.dusk, m: C.slate, l: C.silver },
+  steel: { d: C.steel, m: C.silver, l: C.white },
 };
 /** The head's metal in the world, read off the sheet: the grey of the drawn pickaxe, then its row of metals. */
 const HEAD_METAL: Readonly<Record<AxeTier, string>> = { starter: '#8b8792', copper: '#c66f45', iron: '#6d7182', steel: '#b3b7c4' };
@@ -248,9 +248,9 @@ export interface RodLook {
   readonly tip: string | null;
 }
 export const ROD_LOOKS: Readonly<Record<RodTier, RodLook>> = {
-  starter: { pole: C.oak, wrap: C.walnut, band: C.slate, thick: 1.5, reel: { r: 0.12, rim: C.slate, hub: C.slate, knob: C.walnut, open: false }, tip: null },
-  copper: { pole: C.walnut, wrap: LEATHER, band: C.amber, thick: 1.65, reel: { r: 0.14, rim: C.amber, hub: C.clay, knob: LEATHER, open: false }, tip: null },
-  mithril: { pole: C.navy, wrap: LEATHER, band: C.silver, thick: 1.75, reel: { r: 0.17, rim: C.silver, hub: C.sky, knob: LEATHER, open: true }, tip: C.cyan },
+  starter: { pole: C.oak, wrap: LEATHER, band: C.slate, thick: 1.75, reel: { r: 0.13, rim: C.slate, hub: C.slate, knob: C.walnut, open: false }, tip: null },
+  copper: { pole: C.walnut, wrap: LEATHER, band: C.amber, thick: 1.85, reel: { r: 0.145, rim: C.amber, hub: C.clay, knob: LEATHER, open: false }, tip: null },
+  mithril: { pole: C.navy, wrap: LEATHER, band: C.silver, thick: 1.95, reel: { r: 0.17, rim: C.silver, hub: C.sky, knob: LEATHER, open: true }, tip: C.cyan },
 };
 /** Where the line rings sit (share of the pole's length) and the reel (length units from the butt). */
 export const ROD_RINGS = [0.42, 0.66, 0.9] as const;
@@ -287,10 +287,14 @@ export function eyeParts(k: RodLook, w: number): ToolPart[] {
 }
 /** The grip and the iron butt of a rod, from the butt end up (length units). */
 export function rodGripParts(k: RodLook, w: number): ToolPart[] {
+  const sec = ngon(k.tip ? 6 : 7);
   return [
-    put(wrap(0, 0.25, w * 1.45, 3), k.wrap),
-    put(col([[0.236, w * 1.55, w * 1.55, 0.85], [0.262, w * 1.5, w * 1.5, 1.15]], ngon(6)), k.band),
-    put(col([[-0.035, w * 1.3, w * 1.3, 0.75], [-0.02, w * 1.75, w * 1.75, 0.9], [0.03, w * 1.6, w * 1.6, 1.15]], ngon(6)), k.tip ? C.silver : IRON),
+    // three leather bands, an iron collar over the reel's seat, a bevelled butt
+    put(col([[0.03, w * 1.5], [0.092, w * 1.55], [0.102, w * 1.32], [0.112, w * 1.55], [0.168, w * 1.55], [0.178, w * 1.32], [0.188, w * 1.55], [0.246, w * 1.5], [0.255, w * 0.9]], sec, {
+      hollow: true, crease: ROUND, along: [[0.95, 1.1], [1, 0.45], [0.45, 1], [0.95, 1.1], [1, 0.45], [0.45, 1], [0.95, 1.12], [1.2, 0.9]],
+    }), k.wrap),
+    put(col([[0.302, w * 1.35], [0.352, w * 1.3], [0.358, w * 0.9]], sec, { hollow: true, crease: ROUND, along: [[0.95, 1.15], [1.3, 1.2]] }), k.band),
+    put(col([[-0.05, w * 1.15], [-0.03, w * 1.6], [0.02, w * 1.6], [0.032, w * 1.4]], cutSq(0.58), { along: [[0.62, 0.75], [0.95, 1.05], [1.4, 1.2]], across: CORNER, hollow: 'last' }), k.tip ? C.silver : IRON),
   ];
 }
 

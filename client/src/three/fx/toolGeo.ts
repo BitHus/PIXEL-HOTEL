@@ -131,13 +131,13 @@ export function col(rings: readonly (readonly [number, number, number?, number?]
 
 /** A bar along a path in the picture plane: [x, y, half height, half depth, shade]; the ends are cut square to the path. `part` = only the
  *  rings from .. to (inclusive) of that path: two colours on one bar meet without a step. `hollow` = both ends lie inside other parts. */
-export function bar(pts: readonly (readonly [number, number, number, number, number?])[], sec: readonly P2[] = SQ, part: readonly [number, number] = [0, pts.length - 1], hollow = false): THREE.BufferGeometry {
+export function bar(pts: readonly (readonly [number, number, number, number, number?])[], sec: readonly P2[] = SQ, part: readonly [number, number] = [0, pts.length - 1], hollow = false, o: LoftOpt = {}): THREE.BufferGeometry {
   return loft(sec, pts.map(([x, y, h, d, s = 1], i) => {
     const a = pts[Math.max(0, i - 1)]!;
     const b = pts[Math.min(pts.length - 1, i + 1)]!;
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     return { p: [x, y, 0], u: [(-(b[1] - a[1]) / l) * h, ((b[0] - a[0]) / l) * h, 0], v: [0, 0, d], s } satisfies Ring;
-  }).slice(part[0], part[1] + 1), { hollow });
+  }).slice(part[0], part[1] + 1), { hollow, ...o });
 }
 
 /** A block with a cut edge all round its top and foot (28 triangles; `sec` CUT = cut corners too, 60). */

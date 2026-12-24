@@ -192,17 +192,25 @@ function placed(a: Add, parts: readonly ToolPart[], k: number, up: number): void
   for (const q of parts) a(partGeo(q, k, up), toolMat(q.world ?? q.c, q.glow), 0, 0, 0);
 }
 
+/** The drawn bend: straight out of the grip, back, and nodding over toward the water; the tip stays where the line leaves. */
+const rodBow = (share: number): number => 0.55 * (share ** 3 - share ** 2);
 /** The rod merged: everything along the pole (y = 0 at the butt), leaning forward out of the fist (every holder but the angler with a
- *  line out). The pole is bowed a little, like a rod that has caught fish before; its tip stays where the line leaves. */
+ *  line out). The pole nods forward at the tip (rodBow). */
 function rodParts(a: Add, tier: RodTier): void {
   const k = ROD_LOOKS[tier];
-  const bow = (share: number): number => 0.05 * Math.sin(share * Math.PI);
-  const pole = [0, 0.4, 0.75, 1].map((s) => [bow(s), s * ROD_LEN, poleW(tier, s), poleW(tier, s), 0.85 + s * 0.25] as const);
+  const pole = (k.tip ? [0, 0.4, 0.62, 0.82, 1] : [0, 0.3, 0.5, 0.68, 0.84, 1]).map((s) => [-rodBow(s), s * ROD_LEN, poleW(tier, s), poleW(tier, s), 0.9 + s * 0.2] as const);
+  const px = (s: number): number => 500 - s * 420; // the wood grain counts in px of the sheet
   const all: ToolPart[] = [
-    { geo: bar(pole, ngon(6)).rotateY(Math.PI / 2), c: k.pole },
+    {
+      geo: bar(pole, ngon(6), undefined, false, {
+        hollow: 'first', crease: 1.2,
+        trace: (i, k) => { const [y0, y1] = [px(pole[k]![1] / ROD_LEN), px(pole[k + 1]![1] / ROD_LEN)]; return [[i * 22, y0, -1, 0], [i * 22 + 22, y0, -1, 0], [i * 22 + 22, y1, -1, 0], [i * 22, y1, -1, 0]]; },
+      }).rotateY(Math.PI / 2),
+      c: k.pole,
+    },
     ...rodButt(tier),
-    ...ROD_RINGS.flatMap((s) => rodEye(tier, s).map((q) => ({ ...q, p: [0, s * ROD_LEN, -bow(s)] as const }))),
-    ...(k.tip ? [{ geo: ic(0.04), c: k.tip, p: [0, ROD_LEN - 0.03, 0] as const }] : []),
+    ...ROD_RINGS.flatMap((s) => rodEye(tier, s).map((q) => ({ ...q, p: [0, s * ROD_LEN, rodBow(s)] as const, r: [Math.atan((rodBow(s + 0.01) - rodBow(s)) / 0.01 / ROD_LEN), 0, 0] as const }))),
+    ...(k.tip ? [{ geo: ic(0.04), c: k.tip, p: [0, ROD_LEN - 0.03, rodBow(1)] as const }] : []),
   ];
   for (const q of all) a(partGeo(q), toolMat(q.c, q.glow), 0, ROD_BUTT_Y, 0, ROD_TILT);
 }
@@ -258,6 +266,7 @@ const FIST_Y = -0.03;
 export const STRIKE_TOOLS: readonly HeldId[] = ['pickaxe', 'axe', 'shovel'];
 /** How much bigger the mitten is round the haft of such a tool. */
 export const TOOL_FIST = 1.52;
+export const ROD_FIST = 1.35;
 
 /** The name of the tip marker inside a held model (Object3D.getObjectByName). */
 export const HELD_TIP = 'heldTip';
