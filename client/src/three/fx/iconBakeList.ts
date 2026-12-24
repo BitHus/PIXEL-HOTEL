@@ -390,11 +390,7 @@ export function bakeList(nodeBranch: Readonly<Record<string, string>>): BakeItem
     const branch = nodeBranch[id] ?? 'bridge';
     out.push({ out: `ui/skills/${id}.png`, shape, ramp: { ...(BRANCH_RAMPS[branch] ?? BRANCH_RAMPS.bridge!), a }, size: 64, group: 'skill' });
   }
-  for (const [id, [vessel, mark, ramp]] of Object.entries(DRINK_CHARMS)) {
-    for (const tier of DRINK_ICON_TIERS) {
-      out.push({ out: `sprites/icons/${id}${tier === 'fresh' ? '' : `_${tier}`}.png`, shape: drinkShapeId(vessel, mark, tier), ramp, size: 32, group: 'drink' });
-    }
-  }
+  // The drinks are pixel icons since 24 Dec (art-src/ui-icons/drinks-24dec/build.py): DRINK_CHARMS stays the carry model's list, never baked over them.
   for (const [id, [shape, ramp]] of Object.entries(MATERIAL_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'material' });
   for (const [id, [shape, ramp]] of Object.entries(LOOT_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'material' });
   for (const [id, [shape, ramp]] of Object.entries(KEEPSAKE_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'misc' });

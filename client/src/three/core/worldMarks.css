@@ -115,9 +115,9 @@
   justify-content: center;
 }
 .wm-order img {
-  /* LOOK 21 DEC: the icon fills 70% of the 28 px disc. */
-  width: 20px;
-  height: 20px;
+  /* The icon fills the 28 px disc nearly to its rim (24 Dec: 20 px was too small to tell one drink from another). */
+  width: 24px;
+  height: 24px;
   image-rendering: pixelated;
 }
 .wm-order .wm-badge {

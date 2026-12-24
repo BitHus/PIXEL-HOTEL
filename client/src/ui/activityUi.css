@@ -329,28 +329,12 @@ body.in-mine3d #ui .run-bar.cart-here .run-drawer::after {
   background: linear-gradient(180deg, #64656d 0, #4a4a52 45%, #37373e 100%);
 }
 #ui .brewing-panel .panel-frame.ui-panel.ui-panel { background: linear-gradient(rgba(30, 12, 8, 0.45), rgba(30, 12, 8, 0.45)), url('../assets/ui/painted/planks.webp') 0 0 / 240px 120px; }
-/* The station's picture on its bricks, the first choices beside it. */
-#ui .station-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
-#ui .station-pic { position: relative; flex: none; display: grid; place-items: center; width: 96px; height: 102px; }
-#ui :is(.station-img, .station-crops img) { image-rendering: pixelated; }
-#ui .station-pic::before {
-  content: '';
-  position: absolute;
-  left: 2px;
-  right: 2px;
-  bottom: 2px;
-  height: 24px;
-  border-radius: 5px;
-  background:
-    linear-gradient(#2a120c 0 0) 0 11px / 100% 2px no-repeat,
-    repeating-linear-gradient(90deg, transparent 0 20px, #2a120c 20px 22px) 0 0 / 100% 11px no-repeat,
-    repeating-linear-gradient(90deg, transparent 0 9px, #2a120c 9px 11px, transparent 11px 22px) 0 13px / 100% 11px no-repeat,
-    linear-gradient(180deg, #a4553d, #7c3a2c);
-  box-shadow: 0 0 0 1.5px #2a120c, inset 0 2px 0 rgba(255, 200, 160, 0.25);
-}
-#ui .station-forge .station-pic::before { filter: grayscale(1) brightness(0.95); }
-#ui .station-pic .station-img { position: relative; width: 96px; height: 96px; margin-bottom: 6px; object-fit: contain; filter: drop-shadow(0 2px 0 rgba(32, 12, 8, 0.55)); }
-#ui .station-side { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+/* The station waits: the drawn picture fills the head, the first choices stand on a board beside it. */
+#ui .station-head { position: relative; display: flex; align-items: center; justify-content: flex-end; min-height: clamp(128px, 20dvh, 168px); margin-bottom: 8px; padding: 8px; box-sizing: border-box; border-radius: 10px; box-shadow: 0 0 0 2px #26150c; overflow: hidden; }
+#ui .station-head > .station-view { position: absolute; inset: 0; }
+#ui .station-crops img { image-rendering: pixelated; }
+#ui .station-side { position: relative; flex: 0 1 auto; box-sizing: border-box; width: min(calc(100% - 92px), 188px); min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+#ui .station-side > :is(.panel-info:not(.cook-batch), h3) { margin: 0; padding: 4px 8px; border-radius: 6px; background: #6b4b38; box-shadow: 0 0 0 2px #26150c; }
 #ui .station-side .cook-batch { display: flex; flex-wrap: nowrap; gap: 5px; margin: 0; padding: 0; background: none; box-shadow: none; }
 #ui .station-side .cook-batch .btn { min-width: 44px; padding-left: 6px; padding-right: 6px; }
 #ui .station-side .cook-batch .cook-qty { flex: 1 1 28px; min-width: 28px; text-align: center; }

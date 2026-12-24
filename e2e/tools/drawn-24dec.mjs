@@ -26,7 +26,7 @@ console.log(await p.evaluate(async (what) => {
     const v = panelView(STOVE_VIEW, 360, 394);
     const base = { dish: '#c8893f', bits: ['#e0813a', '#e9d9a4', '#7ba05c'], mode: 'work', done: 0.35, turn: 0, green: [207, 288], tone: 'plain', cook: { skin: '#f0c8a0', shirt: '#b0474c' } };
     [base, { ...base, mode: 'stir', turn: 150 }, { ...base, mode: 'stir', turn: 262, tone: 'good' }, { ...base, mode: 'ready', done: 1 }].forEach((l, i) => film(new StoveDrawing(), l, i * 366, v.w, v.h, v));
-    [{ drink: '#c8702c', done: 0.4, ready: false }, { drink: '#c8702c', done: 1, ready: true }].forEach((l, i) => film(new BrewDrawing(), l, (i + 4) * 366, v.w, v.h, panelView(BREW_VIEW, 360, 394)));
+    [{ mode: 'work', done: 0.4 }, { mode: 'ready', done: 1 }].map((l) => ({ drink: '#c8702c', brewer: base.cook, ...l })).forEach((l, i) => film(new BrewDrawing(), l, (i + 4) * 366, v.w, v.h, panelView(BREW_VIEW, 360, 394)));
   } else {
     const { FishDrawing, fishPlace } = await import('/src/three/game/fishDraw.ts');
     const base = { phase: 'wait', nibble: false, reel: null, rank: null, chest: null, tension: 0, catching: false, held: false, end: null, angler: { skin: '#f0c8a0', shirt: '#b0474c', legs: '#4c5a78' } };

@@ -137,13 +137,13 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
     cancelPress();
     if (signBtn.hidden || signWrap.hidden) return;
     if (signOpen) {
-      // GUEST RAMP: a refused ring (bell before rank 1, resting) neither swings the bell nor marks it learned.
+      // GUEST RAMP: a refused ring (bell before rank 1, resting) neither shakes the plate nor marks it learned.
       void Promise.resolve(h.ringBell()).then((ok) => {
         if (ok === false) return;
         learnBell();
-        bell.classList.remove('ring');
-        void bell.offsetWidth; // restart the swing
-        bell.classList.add('ring');
+        board.classList.remove('ring');
+        void board.offsetWidth; // restart the shake
+        board.classList.add('ring');
       });
     } else toast('Tap CLOSED to open the tavern first.');
   };
@@ -340,19 +340,15 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   };
 
   let nightOn = false;
-  // SG-2 (24 Dec, Bladen/sign.png top row): ONE HANGING OBJECT, an oak plank on two chains with the bell hinged under it (hangSign3d.css).
-  // A tap flips the plank about its axle, holding swings the bell. Same button, same tap / hold.
+  // A PLAIN WOODEN PLATE with the word (owner 24 Dec: no bell, no chains; hangSign3d.css). A tap turns it over, holding rings the bell.
   signBtn.classList.add('hang-sign');
   const board = el('span', 'hang-board');
   const face = el('span', 'hang-face');
   const word = el('span', 'hang-word', 'OPEN');
   face.append(word);
-  const bell = el('span', 'hang-bell');
-  bell.append(el('span', 'hang-bell-body'));
-  board.append(el('span', 'hang-chain hang-chain-l'), el('span', 'hang-chain hang-chain-r'), face, bell);
+  board.append(face);
   signBtn.append(board);
-  // The bell says 'hold me' by itself: it leans further while a finger rests on the sign, and until it was rung once on this device
-  // (a device pref) it gives a small jingle now and then and opening the tavern names it. The title and aria label keep saying it.
+  // Until the bell was rung once on this device (a device pref), opening the tavern names the hold. The title and aria label keep saying it.
   const BELL_KEY = 'bell-learned';
   let bellLearned = false;
   try {
@@ -360,11 +356,9 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   } catch {
     /* no storage: the hint stays */
   }
-  signBtn.classList.toggle('bell-new', !bellLearned);
   function learnBell(): void {
     if (bellLearned) return;
     bellLearned = true;
-    signBtn.classList.remove('bell-new');
     try {
       prefixedStorage(browserStorage()).set(BELL_KEY, '1');
     } catch {
@@ -398,8 +392,8 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
     turnTimer = window.setTimeout(showSide, FLIP_MS / 2);
   };
   board.addEventListener('animationend', (e) => {
-    if (e.target === board) board.classList.remove('hang-flip');
-    if (e.animationName === 'hang-ring') bell.classList.remove('ring');
+    if (e.animationName === 'hang-turn') board.classList.remove('hang-flip');
+    if (e.animationName === 'hang-ring') board.classList.remove('ring');
   });
   setOpen(true);
   return {

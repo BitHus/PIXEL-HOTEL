@@ -4,6 +4,7 @@
 import type * as THREE from 'three';
 import type { MaterialId } from '@pixel-hotel/shared';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
+import { setSmallIcon } from '../../ui/sharpIcon.ts';
 import { reducedMotion } from './particles3d.ts';
 import { setPlacedMarks } from './worldMarkStore.ts';
 import { MARK, markMotion, markOpacity, markSize, patienceStep, placeMark, type MarkLook, type PlacedMark, type Rect, type WorldMark } from './worldMarks.ts';
@@ -160,7 +161,7 @@ export class WorldMarks3d {
       } else if (m.look === 'order') {
         const img = r.inner.querySelector('img')!;
         const src = m.icon ? materialIconUrl(m.icon as MaterialId) : '';
-        if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+        setSmallIcon(img, src);
         if (pat !== null) r.inner.querySelector('.wm-pat-arc')!.setAttribute('stroke-dasharray', `${((pat / 100) * PC).toFixed(2)} ${PC.toFixed(2)}`);
       }
     }

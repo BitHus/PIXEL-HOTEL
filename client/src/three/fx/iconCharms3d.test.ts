@@ -82,25 +82,34 @@ describe('icon charm bake list', () => {
 
 describe('DRINK ICONS R9', () => {
   const drinkIds = (drinks as { id: string }[]).map((d) => d.id);
-  it('every drink has a baked icon in the family (plain + 3 cask tiers)', () => {
+  const files = drinkIds.flatMap((id) => ['', '_aged', '_vintage', '_reserve'].map((t) => `sprites/icons/${id}${t}.png`));
+  it('every drink has its pixel icon and three cask tiers, and the 3D bake never writes over them', () => {
+    const outs = new Set(list.map((i) => i.out));
     for (const id of drinkIds) expect(DRINK_CHARMS[id], id).toBeDefined();
-    const outs = list.filter((i) => i.group === 'drink').map((i) => i.out);
-    expect(outs.length).toBe(drinkIds.length * 4);
-    for (const id of drinkIds) for (const t of ['', '_aged', '_vintage', '_reserve']) expect(outs).toContain(`sprites/icons/${id}${t}.png`);
+    for (const f of files) {
+      expect(fs.existsSync(path.join(ASSETS, f)), f).toBe(true);
+      expect(outs.has(f), f).toBe(false);
+    }
   });
   it('every drink ramp colour (and foam) is Endesga 32', () => {
     for (const [, , r] of Object.values(DRINK_CHARMS)) for (const c of [r.d, r.m, r.l, r.a ?? r.l]) expect(PAL.has(c.toLowerCase()), c).toBe(true);
   });
-  it('owner 4 Dec "not fully in frame": no drink icon touches the edge (2 px clear margin all round)', () => {
-    for (const item of list.filter((i) => i.group === 'drink')) {
-      const png = PNG.sync.read(fs.readFileSync(path.join(ASSETS, item.out)));
-      for (let y = 0; y < png.height; y++) {
-        for (let x = 0; x < png.width; x++) {
-          const edge = x < 2 || y < 2 || x >= png.width - 2 || y >= png.height - 2;
-          if (edge) expect(png.data[(y * png.width + x) * 4 + 3] ?? 0, `${item.out} pixel ${x},${y}`).toBeLessThan(24);
-        }
+  it('a drink icon is 32 px, hard pixels in Endesga 32, wholly in its frame, and no two look the same', () => {
+    const seen = new Set<string>();
+    for (const f of files) {
+      const png = PNG.sync.read(fs.readFileSync(path.join(ASSETS, f)));
+      expect([png.width, png.height], f).toEqual([32, 32]);
+      for (let i = 0; i < png.data.length; i += 4) {
+        const a = png.data[i + 3]!;
+        if (a === 0) continue;
+        const [x, y] = [(i / 4) % 32, Math.floor(i / 128)];
+        expect(a, `${f} ${x},${y}`).toBe(255);
+        expect(x > 0 && y > 0 && x < 31 && y < 31, `${f} touches the edge at ${x},${y}`).toBe(true);
+        expect(PAL.has(`#${png.data.subarray(i, i + 3).toString('hex')}`), `${f} colour at ${x},${y}`).toBe(true);
       }
+      seen.add(png.data.toString('base64'));
     }
+    expect(seen.size).toBe(files.length);
   });
 });
 

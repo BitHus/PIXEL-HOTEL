@@ -4,7 +4,7 @@ import { view, type Outside } from './sky.ts';
 import { brass, dice, ell, ink, inside, mix, ramp, rbox, shape, wood, type Pen } from './ink.ts';
 
 export const LINE = '#3b2a22';
-export const [KL, KR] = [-900, 1924];
+export const [KL, KR] = [-900, 3400];
 export const FLOOR = 1010;
 
 /** The stone wall with its foot, and the flagstone floor. */
@@ -14,7 +14,7 @@ export function wall(g: Pen, top: number, bottom: number): void {
   // A few stones show in the plaster, never a full pattern.
   const r = dice(17);
   for (let row = Math.floor(top / 92); row < 11; row++)
-    for (let i = -8; i < 16; i++) {
+    for (let i = -8; i < 21; i++) {
       const w = 118 + r() * 60;
       const on = r();
       const x = i * 170 + (row % 2) * 84 + r() * 16;
