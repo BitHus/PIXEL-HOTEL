@@ -68,36 +68,6 @@ function coatRack(g: THREE.Group): void {
   c.finish(g);
 }
 
-/** The bottle rack: four shelves of crossed laths in an oak case, bottles lying with their necks to you, a few standing places empty. */
-function wineRack(g: THREE.Group, w: number): void {
-  const c = new Craft();
-  const W = w * 0.98;
-  const k = W / 2;
-  const H = 2.01;
-  for (const s of [-1, 1]) {
-    for (const z of [0.17, -0.33]) c.board(0.15, H - 0.12, 0.14, 'chestnut', s * (k - 0.1), 0, z, { grain: 'y' });
-    planks(c, 0.38, H - 0.3, s * (k - 0.09), 0.14, -0.08, 2, ['oak', 'chestnut'], 0.05, true);
-    c.board(0.25, 0.15, 0.7, 'honey', s * (k - 0.115), H - 0.15, -0.08, { edge: 0.034, grain: 'z' });
-  }
-  planks(c, W - 0.28, H - 0.24, 0, 0.12, -0.35, 5, ['walnut', 'chestnut'], 0.05);
-  for (const y of [0.45, 1.45]) c.board(W - 0.28, 0.1, 0.04, 'chestnut', 0, y, -0.39, { edge: 0, trim: true });
-  for (let i = 0; i < 2; i++) c.board(W - 0.46, 0.12, 0.33, i ? 'oak' : 'honey', 0, H - 0.126, -0.25 + i * 0.33, { streaks: 2, edge: 0.022, grain: 'x' });
-  const rows = [0.17, 0.59, 1.01, 1.43];
-  const bottles: Tone[] = ['forest', 'oxblood', 'plum', 'moss'];
-  rows.forEach((y, j) => {
-    c.board(W - 0.3, 0.06, 0.5, j % 2 ? 'oak' : 'honey', 0, y - 0.06, -0.08, { edge: 0, streaks: 2, grain: 'x' });
-    for (let i = 0; i < 4; i++) {
-      const x = -W * 0.31 + i * W * 0.2067;
-      if (i) c.board(0.055, 0.35, 0.4, 'chestnut', x - W * 0.1033, y, -0.08, { edge: 0, grain: 'y' });
-      if ((i + j * 2) % 7 === 3) continue;
-      const t = bottles[(i * 3 + j) % 4]!;
-      // A bottle on its side: belly, neck, wax.
-      c.turn([[0, 0], [0.115, 0.01], [0.115, 0.3], [0.045, 0.4], [0.045, 0.49], [0.055, 0.49], [0.055, 0.55], [0, 0.55]], 7, t, x, y + 0.115, -0.22, { rot: [Math.PI / 2, 0, 0], tones: [t, t, t, t, 'wax', 'wax', 'wax'] });
-    }
-  });
-  c.finish(g);
-}
-
 /** The show case: a boarded chest with a strapped front, a glass box with brass corners, three treasures on a blue cloth. */
 function displayCase(g: THREE.Group, w: number): void {
   const c = new Craft();
@@ -106,7 +76,7 @@ function displayCase(g: THREE.Group, w: number): void {
   for (const s of [-1, 1]) {
     for (const sz of [-1, 1]) c.board(0.16, 0.84, 0.15, 'chestnut', s * (k - 0.1), 0, z + sz * 0.3, { grain: 'y', cuts: 2 });
     planks(c, 0.46, 0.68, s * (k - 0.09), 0.12, z, 3, ['oak', 'chestnut'], 0.05, true);
-    door(c, s * w * 0.205, 0.12, z + 0.31, w * 0.4, 0.73, s as -1 | 1, ['honey', 'oak']);
+    door(c, s * w * 0.205, 0.12, z + 0.31, w * 0.41, 0.73, s as -1 | 1, ['honey', 'oak']);
     for (const sz of [-1, 1]) {
       c.board(0.07, 0.72, 0.07, 'brass', s * w * 0.455, 0.92, z + sz * 0.325, { edge: 0.016 });
       c.board(0.11, 0.08, 0.11, 'brassDark', s * w * 0.455, 0.93, z + sz * 0.325, { edge: 0.016 });
@@ -469,7 +439,6 @@ function windowCurtains(g: THREE.Group, w: number): void {
 export const HOME_CRAFT_MODELS_2: Record<string, Build> = {
   crate,
   coat_rack: coatRack,
-  wine_rack: (g, w) => wineRack(g, w),
   display_case: (g, w) => displayCase(g, w),
   glass_cabinet: glassCabinet,
   plank_table: plankTable,

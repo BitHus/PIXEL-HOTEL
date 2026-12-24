@@ -369,6 +369,49 @@ export class Craft {
     return this;
   }
 
+  /**
+   * A board sawn to an outline: `outline` = [x, y] corners (hollows allowed), t thick along z round its middle, both faces with a cut edge.
+   * For the shaped ends of a rack, a skirt or a frieze. rot [0, -PI / 2, 0] turns the outline's x to the room's z.
+   */
+  sawn(outline: readonly (readonly [number, number])[], t: number, tone: Tone, x = 0, y = 0, z = 0, o: { edge?: number; rot?: V3; trim?: boolean; grain?: Axis } = {}): this {
+    const own = 0.93 + hash(this.seed++, 9) * 0.14;
+    const c = toneOf(tone);
+    const e = Math.min(o.edge ?? 0.016, t / 2.6);
+    const pts = outline.map((p) => new THREE.Vector2(p[0], p[1]));
+    if (THREE.ShapeUtils.area(pts) < 0) pts.reverse();
+    const n = pts.length;
+    const out = pts.map((p, i) => { const q = pts[(i + 1) % n]!; return new THREE.Vector2(q.y - p.y, p.x - q.x).normalize(); });
+    const inner = pts.map((p, i) => {
+      const [a, b] = [out[(i + n - 1) % n]!, out[i]!];
+      return p.clone().addScaledVector(a.clone().add(b), -e / Math.max(0.4, 1 + a.dot(b)));
+    });
+    const pos: number[] = [];
+    const nor: number[] = [];
+    const col: number[] = [];
+    const put = (v: readonly (readonly [THREE.Vector2, number])[], m: V3, k: number): void => {
+      for (const [p, d] of v) { pos.push(p.x, p.y, d); nor.push(...m); col.push(c.r * k * own, c.g * k * own, c.b * k * own); }
+    };
+    const h = t / 2;
+    for (const f of THREE.ShapeUtils.triangulateShape(inner, [])) {
+      const [a, b, d] = [inner[f[0]!]!, inner[f[1]!]!, inner[f[2]!]!];
+      put([[a, h], [b, h], [d, h]], [0, 0, 1], 1);
+      put([[a, -h], [d, -h], [b, -h]], [0, 0, -1], 1);
+    }
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      const [p, q, a, b, m] = [pts[i]!, pts[j]!, inner[i]!, inner[j]!, out[i]!];
+      const g = h - e;
+      put([[p, -g], [q, -g], [q, g], [p, -g], [q, g], [p, g]], [m.x, m.y, 0], 0.92);
+      if (e <= 0) continue;
+      const r = Math.SQRT1_2;
+      put([[p, g], [q, g], [b, h], [p, g], [b, h], [a, h]], [m.x * r, m.y * r, r], 1.2);
+      put([[q, -g], [p, -g], [a, -h], [q, -g], [a, -h], [b, -h]], [m.x * r, m.y * r, -r], 1.2);
+    }
+    const g = o.grain ?? 'y';
+    this.add(geometry(pos, nor, col), tone, [x, y, z], o.rot, o.trim === true, [+(g === 'x'), +(g === 'y'), +(g === 'z')]);
+    return this;
+  }
+
   /** A bent round bar through `pts`. */
   tube(pts: readonly V3[], r: number, tone: Tone, sides = 6, closed = false): this {
     const v = pts.map((p) => new THREE.Vector3(...p));

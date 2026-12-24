@@ -14,6 +14,9 @@ import { matLook } from '../kit.ts';
 import { brass, bx, cy, glass, glow, iron, ring, rod, type Build } from './common.ts';
 import { rb, sph } from './chunky.ts';
 import { disc, dot } from './chunky2.ts';
+import { Craft } from './craft.ts';
+import { hook, hungMug, rackEnd, spiceRack, standingPlate } from './fittings.ts';
+import { planks } from './homeCraft.ts';
 import type { LiveRecipe } from './rareFinds.ts';
 
 const WALL = -0.06; // the wall plane (models/wall.ts W)
@@ -48,23 +51,6 @@ function logBasket(g: THREE.Group): void {
   }
 }
 
-// ---- SPICE RACK (common, wall): an oak board with two shelves, eight little jars with cork lids in rust, butter, green and cream. ----
-function spiceRack(g: THREE.Group, w: number): void {
-  rb(g, w * 0.92, 0.66, 0.05, 'oak', 0, 0.58, WALL + 0.03, 0.02);
-  for (const y of [0.62, 0.92]) bx(g, w * 0.9, 0.04, 0.16, 'walnut', 0, y, WALL + 0.1, 0.01);
-  bx(g, w * 0.9, 0.03, 0.04, 'walnut', 0, 1.2, WALL + 0.05, 0.01);
-  const tones = ['rust', 'butter', 'green', 'cream'] as const;
-  for (let row = 0; row < 2; row++) {
-    for (let i = 0; i < 4; i++) {
-      const x = (i - 1.5) * w * 0.21;
-      const y = 0.66 + row * 0.3;
-      cy(g, 0.055, 0.055, 0.17, glass('sky', 0.5), x, y, WALL + 0.12, 7);
-      cy(g, 0.045, 0.045, 0.11, tones[(i + row) % 4]!, x, y + 0.01, WALL + 0.12, 7);
-      cy(g, 0.05, 0.05, 0.04, 'tan', x, y + 0.17, WALL + 0.12, 7);
-    }
-  }
-}
-
 // ---- HERB SWAG (common, wall): a walnut pole on two pegs with five bundles of drying herbs hanging head down (green, sage, lavender),
 // tied with sand twine, and a cream ribbon looped round the middle. ----
 function herbSwag(g: THREE.Group, w: number): void {
@@ -96,26 +82,23 @@ function cheeseBoard(g: THREE.Group): void {
   bx(g, 0.2, 0.012, 0.03, iron('steel'), -0.12, 0.06, 0.22, 0).rotation.y = 0.3;
 }
 
-// ---- PEWTER PLATE RACK (rare, wall): a walnut plate rack with a pewter trim, three pewter plates standing in it (rims, a gold boss on the
-// middle one), two pewter tankards hanging from hooks below, a glint that runs over the plates (live). ----
+// ---- PEWTER PLATE RACK (rare, wall): a walnut rack with curled ends (models/fittings.ts), three pewter plates standing behind a gilded rail,
+// two pewter tankards on hooks under it, a glint that runs over the plates (live). ----
 function pewterRack(g: THREE.Group, w: number): void {
-  rb(g, w * 0.92, 0.7, 0.05, 'walnut', 0, 0.62, WALL + 0.03, 0.02);
-  bx(g, w * 0.94, 0.03, 0.04, iron('steel'), 0, 1.3, WALL + 0.05, 0.01);
-  bx(g, w * 0.9, 0.05, 0.16, 'walnut', 0, 0.86, WALL + 0.1, 0.01); // the plate shelf
-  bx(g, w * 0.9, 0.03, 0.03, 'walnut', 0, 1.02, WALL + 0.17, 0.005); // the rail that holds the plates
-  for (const [i, x] of [-0.3, 0, 0.3].entries()) {
-    const p = disc(g, 0.17, 0.03, pewter(), x * w, 1.08, WALL + 0.12, 14);
-    p.rotation.x = Math.PI / 2 - 0.15;
-    disc(g, 0.11, 0.035, 'white', x * w, 1.08, WALL + 0.145, 12).rotation.x = Math.PI / 2 - 0.15;
-    if (i === 1) dot(g, 0.035, iron('gold'), x * w, 1.08, WALL + 0.16);
-  }
+  const c = new Craft(0);
+  const k = w * 0.42;
+  for (const s of [-1, 1]) rackEnd(c, s * k, 0.72, WALL, 0.22, 0.58, [0.17], 'walnut', 0.09);
+  planks(c, k * 2 - 0.08, 0.36, 0, 0.93, WALL + 0.02, 4, ['chestnut', 'walnut'], 0.035);
+  c.board(w * 0.93, 0.07, 0.23, 'chestnut', 0, 0.86, WALL + 0.12, { edge: 0.02 });
+  for (const x of [-0.31, 0, 0.31]) standingPlate(c, x, 0.93, WALL + 0.1, 0.17, 'pewter', 'steel');
+  c.board(k * 2 - 0.08, 0.07, 0.04, 'walnut', 0, 0.79, WALL + 0.03, { edge: 0 });
   for (const s of [-1, 1]) {
-    rod(g, [s * w * 0.22, 0.8, WALL + 0.06], [s * (w * 0.22 + 0.09), 0.685, WALL + 0.16], 0.012, iron('gold'), 4);
-    cy(g, 0.07, 0.075, 0.16, pewter(), s * w * 0.22, 0.56, WALL + 0.16, 10);
-    const hd = ring(g, 0.04, 0.012, pewter(), s * w * 0.22 + s * 0.09, 0.64, WALL + 0.16, 8);
-    hd.rotation.x = 0;
-    hd.rotation.y = Math.PI / 2;
+    hook(c, s * 0.24, 0.86, WALL + 0.03);
+    hungMug(c, s * 0.24, 0.71, WALL + 0.185, 'pewter', 0.88, 0.5);
   }
+  c.finish(g);
+  bx(g, k * 2 - 0.09, 0.03, 0.03, iron('gold'), 0, 0.99, WALL + 0.205, 0);
+  for (const s of [-1, 1]) bx(g, 0.03, 0.08, 0.03, iron('steel'), s * 0.155, 0.925, WALL + 0.2, 0);
   const L = live(g, 0, 1.12, WALL + 0.17, { glint: [w * 0.34, 3.4] });
   dot(L, 0.03, glow('white', 2.2), 0, 0, 0);
 }
