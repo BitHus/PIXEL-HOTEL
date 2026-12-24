@@ -248,12 +248,12 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
       streakEl.textContent = streakLabel(streak);
       streakEl.hidden = streakEl.textContent === '';
       if (!look) return;
-      const at = onScreen(552, 300); // on the plaster, over the lever
+      const at = onScreen(552, 185); // on the plaster, over the lever and a tall hat
       const pop = pourGradePop(g);
       gradeWord.textContent = pop.word;
       gradeSub.textContent = pop.sub;
       grade.dataset.tone = pop.tone;
-      grade.style.top = `${at.y}px`
+      grade.style.top = `${Math.max(at.y, (place?.y ?? 0) + 26)}px`;
       // Restart the pop animation even when two pours follow closely.
       grade.hidden = true;
       void grade.offsetWidth;
