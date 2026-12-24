@@ -12,6 +12,7 @@
 //    (menu, comfort, service, 1-5 each; TavernState.critic). A plaque only (no money).
 // Visitors pay normal prices; nothing here pays gems. Their look comes from their data row (guestLook(lookSeed)).
 
+import { knowsRecipe, type RecipeKnower } from './recipeKnown.ts';
 import data from '../data/notables.json';
 import { ANGLER_COOLDOWN_MS, ANGLER_FROM_RANK, ANGLER_RENOWN, BOTANIST_COOLDOWN_MS, BOTANIST_FROM_RANK, CRITIC_COOLDOWN_MS, CRITIC_FROM_RANK, NOTABLE_FROM_RANK, NOTABLE_RENOWN, NOTABLE_RETRY_MS, VISITORS_BOOK_ID } from './config.ts';
 import type { GameState } from './gameState.ts';
@@ -101,10 +102,10 @@ export function hasStockedPond(realm: { pondStock?: Record<string, string[]> } |
   return Object.values(realm?.pondStock ?? {}).some((l) => l.length > 0);
 }
 
-/** The Angler's dish: one of his fish dishes on the menu now (sorted, the day picks), else the first of his list (he names it anyway). */
-export function anglerDish(offerIds: readonly string[], at: number): string {
+/** The Angler's dish: one of his fish dishes on the menu now (sorted, the day picks), else the first of his list the player can make (he names it anyway); null = none yet, so he does not come. */
+export function anglerDish(offerIds: readonly string[], at: number, who?: RecipeKnower): string | null {
   const on = ANGLER.fishDishes.filter((id) => offerIds.includes(id)).sort();
-  return on.length > 0 ? on[Math.floor(at / 86_400_000) % on.length]! : ANGLER.fishDishes[0]!;
+  return on.length > 0 ? on[Math.floor(at / 86_400_000) % on.length]! : (ANGLER.fishDishes.find((id) => knowsRecipe(who, id)) ?? null);
 }
 
 /** The Player.seen key of a tip the Angler gave. */
@@ -167,12 +168,15 @@ export function botanistDish(offerIds: readonly string[], at: number): string | 
  * cooldown passed, an unfound special recipe left and a dish on the menu), else the HOUSE CRITIC (rank 3+, the cooldown passed). Never while a
  * visitor is in already.
  */
-export function pickVisitor(t: TavernState, seen: SeenMap, at: number, offerIds: readonly string[], opts: { stockedPond?: boolean } = {}): VisitorPick | null {
+export function pickVisitor(t: TavernState, seen: SeenMap, at: number, offerIds: readonly string[], opts: { stockedPond?: boolean; who?: RecipeKnower } = {}): VisitorPick | null {
   if (t.guests.some((g) => g.visitor)) return null;
   const rank = renownRankOf(t.renown ?? 0);
   const n = t.notable;
   if (n && !n.met && notableOpen(t.renown ?? 0) && notableOf(n.id) && (n.lastVisitAt === undefined || at >= n.lastVisitAt + NOTABLE_RETRY_MS)) return { kind: 'notable', id: n.id };
-  if (opts.stockedPond && rank >= ANGLER_FROM_RANK && (t.anglerAt === undefined || at >= t.anglerAt + ANGLER_COOLDOWN_MS)) return { kind: 'angler', want: anglerDish(offerIds, at) };
+  if (opts.stockedPond && rank >= ANGLER_FROM_RANK && (t.anglerAt === undefined || at >= t.anglerAt + ANGLER_COOLDOWN_MS)) {
+    const want = anglerDish(offerIds, at, opts.who);
+    if (want) return { kind: 'angler', want };
+  }
   if (rank >= BOTANIST_FROM_RANK && (t.botanistAt === undefined || at >= t.botanistAt + BOTANIST_COOLDOWN_MS) && nextHint(seen)) {
     const want = botanistDish(offerIds, at);
     if (want) return { kind: 'botanist', want };

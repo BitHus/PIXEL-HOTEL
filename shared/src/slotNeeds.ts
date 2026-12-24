@@ -1,6 +1,7 @@
 // THE COUNTER SLATE (tavern comforts, 23 Dec): what every empty tap and plate slot needs next. Pure: it reads the taps, the stash, the
 // machines and the bag; nothing is stored and no rule changes. A slot that ran dry asks for what it held; a slot that never held anything
 // gets the best idea: what a guest waits for, what lies in the bag, what is on the fire, what can be made, else the recipe that lacks least.
+import { knowsRecipe, type RecipeKnower } from './recipeKnown.ts';
 import type { TavernView } from './api.ts';
 import { brewCards } from './brewing.ts';
 import { canCookWith } from './cooking.ts';
@@ -45,7 +46,7 @@ export interface SlotPieces {
 const FAR = { common: 1, rare: 3, ultra_rare: 6, legendary: 10 } as const;
 const RANK: Record<SlotNeedState, number> = { bag: 0, ready: 1, making: 2, make: 3, busy: 4, cellar: 5, missing: 6 };
 
-export function slotNeeds(view: SlotNeedView, pieces: SlotPieces, bag: Bag, now: number, eventOpen = false): SlotNeed[] {
+export function slotNeeds(view: SlotNeedView, pieces: SlotPieces, bag: Bag, now: number, eventOpen = false, who?: RecipeKnower): SlotNeed[] {
   const empty = [
     ...pieces.taps.flatMap((uid) => Array.from({ length: TAP_SLOTS }, (_, slot) => ({ kind: 'tap' as const, uid, slot })).filter((s) => !tapOf(view.taps, uid, s.slot))),
     ...pieces.stash.flatMap((uid) => Array.from({ length: STASH_SLOTS }, (_, slot) => ({ kind: 'stash' as const, uid, slot })).filter((s) => !stashSlotOf(view.stash, uid, s.slot))),
@@ -86,8 +87,8 @@ export function slotNeeds(view: SlotNeedView, pieces: SlotPieces, bag: Bag, now:
     // The same lists as the machines' own panels: a free-slot dish only once its ingredient is there, an event drink only in its season.
     const inBag = (Object.keys(bag) as MaterialId[]).filter((id) => (bag[id] ?? 0) > 0);
     const ids: (FoodId | DrinkId)[] = kind === 'tap'
-      ? [...brewCards(left, eventOpen).map((c) => c.id), ...inBag.filter(isDrinkId)]
-      : [...FOOD_TYPES.filter((f) => (bag[f.id] ?? 0) > 0 || (!slotShadowed(f.id) && (!slotOfDish(f.id) || canCookWith(left, f)))).map((f) => f.id)];
+      ? [...brewCards(left, eventOpen, who).map((c) => c.id), ...inBag.filter(isDrinkId)]
+      : [...FOOD_TYPES.filter((f) => (bag[f.id] ?? 0) > 0 || (knowsRecipe(who, f.id) && !slotShadowed(f.id) && (!slotOfDish(f.id) || canCookWith(left, f)))).map((f) => f.id)];
     const score = (id: FoodId | DrinkId): number => {
       const n = look(id);
       const short = n.lacks.reduce((sum, l) => sum + l.count * FAR[getMaterialType(l.id).rank], 0);

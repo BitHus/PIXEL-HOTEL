@@ -67,7 +67,7 @@ export function sellerCtx(state: GameState, atMs: number): SellerCtx {
   const t = state.tavern;
   let craving: SellerCtx['craving'] = null;
   if (cravingsOpen(t.renown)) {
-    const c = cravings(weekIndexOf(atMs));
+    const c = cravings(weekIndexOf(atMs), state.player);
     const drink = DRINK_TYPES.find((d) => d.id === c.drink);
     const crop = Object.keys(drink?.inputs ?? {})[0];
     craving = { drink: nameOf(c.drink), dish: nameOf(c.dish), crop: crop ? nameOf(crop) : 'crops' };
@@ -144,7 +144,7 @@ export const SQUARE_RULES: readonly string[] = [
 export function squareBoard(state: GameState, atMs: number): SquareBoard {
   const week = weekIndexOf(atMs);
   const weeks = [0, 1].map((i) => {
-    const c = cravings(week + i);
+    const c = cravings(week + i, state.player);
     return { label: i === 0 ? 'This week' : 'Next week', drink: nameOf(c.drink), dish: nameOf(c.dish) };
   });
   const t = state.tavern;

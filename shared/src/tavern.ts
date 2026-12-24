@@ -210,6 +210,8 @@ export interface TavernState {
   renown: number;
   /** K1 slice 4: ranks whose rank-up was collected (gift given), sorted. SAVE 49. */
   renownClaimed: number[];
+  /** LEARNING RECIPES (SAVE 74, recipes.ts): the renown steps collected, by their renown (renownSteps.json; the gifts of the ranks stay renownClaimed). */
+  renownSteps: number[];
   /** K1 slice 5: the commission board's requests (commissions.ts); empty until first opened from rank 1. SAVE 50. */
   commissions: Commission[];
   /** K1 slice 5: today's commission count (day key, gems paid, hand-ins). SAVE 50. */
@@ -284,6 +286,7 @@ export function emptyTavern(roomId: number, at: number): TavernState {
     nightRestUntil: 0,
     renown: 0,
     renownClaimed: [],
+    renownSteps: [],
     commissions: [],
     commissionDay: { key: '', gems: 0, n: 0 },
     claw: { tokens: 0, freeDay: '', freeUsed: 0, pile: null },

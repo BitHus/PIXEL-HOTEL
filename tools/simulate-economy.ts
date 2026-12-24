@@ -98,6 +98,8 @@ import {
 
 import { bestHarvestGemsPerCellMinute, cheapestSpliceCycle, spliceGemRows } from '../shared/src/balance.ts';
 import { commissionWorstShare, cryptRound, runsPerHour } from '../shared/src/balance.ts';
+import { LEARNING_MOMENTS, knownAfter } from '../shared/src/balance.ts';
+import { RECIPE_PAGES, setRecipesOn } from '../shared/src/recipeKnown.ts';
 import { allRecipes } from '../shared/src/spliceRule.ts';
 import { caveVsDig, CAVE_GATE_MS, CAVE_GATE_SEEDS } from '../shared/src/dungeon/caveSim.ts';
 import { isBasicTerrain } from '../shared/src/blockTypes.ts';
@@ -293,6 +295,19 @@ const avgDish = FOOD_TYPES.reduce((a, f) => a + f.baseValue, 0) / FOOD_TYPES.len
 console.log(`\nOne stove visited every 10 min adds up to ${STOVE_BATCH_MAX * 6} dishes/h worth ${f1(avgDish)} gold each on average (${f1(STOVE_BATCH_MAX * 6 * avgDish)} gold/h if guests ordered them all; dishes are off the menu until the player switches them on).`);
 console.log("REPORT (S3): the new start is tuned in section S3 below (7 mugs per 8-minute brew, an early dish, 3 seats); the old 0.5x to 2x of the old shop target is retired with the shop.");
 console.log(GOLD_PER_GEM_NOTE + '.');
+
+console.log('\n=== LEARNING RECIPES. The tavern hour (level 3 setup) with only the recipes learned so far (recipes.ts; lowest and highest of the page choices) ===');
+setRecipesOn(true);
+const fullMenu = guestGoldPerHour('level3').gold;
+for (const m of LEARNING_MOMENTS) {
+  const golds = [0, 1, 2].map((pick) => guestGoldPerHour('level3', 0, 0, undefined, undefined, 1, 0, { recipes: knownAfter(m, pick) }).gold);
+  console.log(`${pad(`${m.min} min`, 9)}${pad(`${knownAfter(m).length} recipes`, 13)}${f1(Math.min(...golds))} to ${f1(Math.max(...golds))} gems/h (all ${RECIPE_PAGES.length} recipes: ${f1(fullMenu)})`);
+}
+setRecipesOn();
+console.log(`Switch off (now): ${STAGES.map((s) => `${s} ${f1(guestGoldPerHour(s).gold)}`).join(', ')}; the first hour ${f1(firstHourGold(60).gold)}.`);
+setRecipesOn(true);
+console.log(`Switch on, everything learned: ${STAGES.map((s) => `${s} ${f1(guestGoldPerHour(s).gold)}`).join(', ')}.`);
+setRecipesOn();
 
 console.log('\n=== S2. The trader is gone (owner 18 Nov): nothing is sold for gold. Gold comes from tavern guests (drinks, dishes, tips) and dungeon run gold; crops, ore, fish, wood and spare clothes stay in the bag (player trading comes later). ===');
 

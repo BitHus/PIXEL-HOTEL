@@ -9,6 +9,7 @@ import { FURNITURE_TYPES } from './furniture.ts';
 import { isSeedId } from './materials.ts';
 import { isTreeKindId } from './treeData.ts';
 import { REALM_CHUNK, REALM_GEN, REALM_H } from './config/realm.ts';
+import { OLD_RECIPES } from './recipeKnown.ts';
 import { REALM_GEN_WORLD, WORLD_LOCK_ID, WORLD_NAME_MAX } from './config/worlds.ts';
 import { chunksOf, decodeChunk, decodeRealm } from './realm/codec.ts';
 import { basePaletteOf, inside, kindOf, type RealmCell } from './realm/grid.ts';
@@ -71,6 +72,9 @@ export function repairState(state: unknown, layers: boolean): { state: unknown; 
   }
   // SAVE 72: a missing or damaged Player.equipped is made readable (settings only: nothing is owned there, so nothing is counted as dropped).
   if (layers && isObj(next.player)) next.player = { ...next.player, equipped: cleanEquipped(next.player.equipped) };
+  // SAVE 74: a damaged recipe list gives every old recipe back (better one too many than one lost); an id this build does not know stays.
+  if (layers && isObj(next.player)) next.player = { ...next.player, recipes: Array.isArray(next.player.recipes) ? next.player.recipes.filter((r) => typeof r === 'string') : [...OLD_RECIPES] };
+  if (layers && isObj(next.tavern) && !Array.isArray(next.tavern.renownSteps)) next.tavern = { ...next.tavern, renownSteps: [] };
   // REALM S2: only in the current shape (the realm exists from SAVE 52 on).
   if (layers) {
     const realm = repairRealm(next.realm, next.player);

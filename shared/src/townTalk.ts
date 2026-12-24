@@ -72,7 +72,7 @@ export function townTalkFacts(state: GameState, at: number, open: readonly Stage
   const tap = (state.tavern?.taps ?? []).find((t) => t.mugs > 0) ?? state.tavern?.taps?.[0];
   const drinkName = tap ? materialName(tap.drink) : null;
 
-  const craving = open.includes('cravings') && cravingsOpen(renown) ? materialName(cravings(weekIndexOf(at)).drink) : null;
+  const craving = open.includes('cravings') && cravingsOpen(renown) ? materialName(cravings(weekIndexOf(at), p).drink) : null;
 
   let fish: string | null = null;
   let cm: number | null = null;

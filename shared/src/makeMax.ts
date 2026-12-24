@@ -4,6 +4,7 @@
 import { maxBatchWith } from './cooking.ts';
 import { getFoodType, isFoodId } from './materials.ts';
 import { brewCards } from './brewing.ts';
+import type { RecipeKnower } from './recipeKnown.ts';
 import { FORGE, smeltRecipe } from './forge.ts';
 import type { Recipe } from './crafting.ts';
 import type { BarId, DrinkId, MaterialId } from './types.ts';
@@ -23,9 +24,9 @@ export function againCookQty(materials: Bag, last: { food: string; qty: number }
 }
 
 /** Again at a barrel: true when the bag holds the crops of the same drink once more. A barrel brews one batch of fixed size, so there is no Max. */
-export function canBrewAgain(materials: Bag, drink: DrinkId | undefined, eventOpen = false): boolean {
+export function canBrewAgain(materials: Bag, drink: DrinkId | undefined, eventOpen = false, who?: RecipeKnower): boolean {
   if (!drink) return false;
-  return brewCards(materials, eventOpen).some((c) => c.id === drink && c.can);
+  return brewCards(materials, eventOpen, who).some((c) => c.id === drink && c.can);
 }
 
 /** The most bars the forge can smelt now: ore for orePerBar each AND the fee in gems for each. */

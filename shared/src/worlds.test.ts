@@ -243,7 +243,7 @@ describe('SAVE 73', () => {
     expect(r.state.realm).toEqual(home);
     expect(r.state.worlds).toEqual({ wild: null, kept: [], nextId: 1, sought: 0 });
     expect(r.state).toEqual(s);
-    expect(SAVE_VERSION).toBe(73);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(73);
   });
 
   it('worlds survive a save and load', () => {

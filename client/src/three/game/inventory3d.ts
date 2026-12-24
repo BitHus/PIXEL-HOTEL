@@ -1,3 +1,4 @@
+import { recipeViewer } from '../../api/recipeViewer.ts';
 import { refreshBagBait } from './bagBait.ts';
 import type { BagOutfit } from '../charMaker/avatar3d.ts';
 // HOTBAR and INVENTORY DRAWER in 3D: the 2D hotbar (ui/hotbar, ui/press) over the canvas is the drawer's peek; the bag is the drawer
@@ -422,7 +423,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     whereIs: (query) => whereIs(query, placed, browsing() || h.anywhere?.() === true || h.room().ownerId !== playerId ? null : h.room().id),
     showPlaced: (id) => { if (h.showPlaced?.(id) === false) toast('It is not here any more.'); },
     furnitureMix: id => furnitureMix(id, foundMixes, inv.materials),
-    next: (id) => chainLine({ materials: inv.materials as Record<string, number | undefined>, gear: gearNow }, id),
+    next: (id) => chainLine({ materials: inv.materials as Record<string, number | undefined>, gear: gearNow, recipes: recipeViewer()?.recipes ?? [] }, id),
     ui: h.ui,
     hotbar: hotbar.el,
     bagButton,

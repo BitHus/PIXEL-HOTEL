@@ -1,4 +1,5 @@
-import { BASE_CATCH_TYPES, FOOD_TYPES, baitFishIds, baitOffers, getCatchType, weekIndexOf, weekStartMs, type BaitOffer, type MaterialId } from '@pixel-hotel/shared';
+import { recipeViewer } from '../../api/recipeViewer.ts';
+import { BASE_CATCH_TYPES, FOOD_TYPES, baitFishIds, baitOffers, getCatchType, weekIndexOf, weekStartMs, type BaitOffer, type MaterialId, knowsRecipe } from '@pixel-hotel/shared';
 import { fishSupper } from '../../ui/fishSupper.ts';
 
 /** An empty species means a first outing for any fish. Only a banked cast can advance the goal. */
@@ -67,6 +68,6 @@ export function goalHint(id: string, bait: BaitOffer | null, materials?: Partial
     const next = fishSupper(id, { ...materials, [fish.id]: (materials[fish.id] ?? 0) + 1 });
     if (next) return `Catch 1 for ${next}`;
   }
-  const recipe = FOOD_TYPES.find(r => Object.hasOwn(r.inputs, id));
+  const recipe = FOOD_TYPES.find(r => knowsRecipe(recipeViewer(), r.id) && Object.hasOwn(r.inputs, id));
   return recipe ? `Try cooking ${recipe.name}` : '';
 }

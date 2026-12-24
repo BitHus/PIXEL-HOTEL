@@ -573,7 +573,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     }
     const [p, inv, t, farm] = await Promise.all([api.getPlayer(), api.getInventory(), api.getTavern(), api.getFarm()]);
     tv = t;
-    stock = guideStock({ gems: p.wallet.gems, materials: inv.materials, bagFurniture: inv.furniture, tavern: t });
+    stock = guideStock({ gems: p.wallet.gems, materials: inv.materials, bagFurniture: inv.furniture, tavern: t, who: p });
     rise('brews', t.brews.length, 'barrel', 'collect');
     rise('taps', t.taps.reduce((s, x) => s + x.mugs, 0), 'load');
     rise('casks', t.casks.length, 'cellar');
@@ -960,7 +960,7 @@ export function setupProgress3d(h: Progress3dHooks) {
       v2Garden = garden;
     }
     // I2: the same for the brew step (a player who cooked the starter turnips first could not brew at all); once per save in the rule.
-    if (!v2BrewAsked && (v2Picked ?? guideV2Current(v2)?.id) === 'brew' && t.brews.length === 0 && !brewCards(inv.materials).some((c) => c.can)) {
+    if (!v2BrewAsked && (v2Picked ?? guideV2Current(v2)?.id) === 'brew' && t.brews.length === 0 && !brewCards(inv.materials, false, p).some((c) => c.can)) {
       v2BrewAsked = true;
       void api.ensureTutorialBrewSupplies().then((given) => (given ? h.refresh() : undefined));
     }

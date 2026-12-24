@@ -163,7 +163,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   async function supplyLine(): Promise<string | null> {
     try {
       const [p, tv] = await Promise.all([api.getPlayer(), api.getTavern()]);
-      const hint = supplyHint({ materials: p.materials, tavern: tv, landOpen: stageOpen('land') });
+      const hint = supplyHint({ materials: p.materials, tavern: tv, landOpen: stageOpen('land'), who: p });
       return hint !== null && (hint.kind === 'buy' || hint.kind === 'plant' || hint.kind === 'grow') ? `${hint.line}.` : null;
     } catch {
       return null;
@@ -174,7 +174,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     try {
       const [p, tv] = await Promise.all([api.getPlayer(), api.getTavern()]);
       if ((p.materials[drink as keyof typeof p.materials] ?? 0) > 0 || tv.brews.length > 0) return null;
-      const goal = supplyGoal(p.materials, stageOpen('land'));
+      const goal = supplyGoal(p.materials, stageOpen('land'), p);
       return goal === null ? null : `${goal.title}: see Try next.`;
     } catch {
       return null;
@@ -1154,6 +1154,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     /** TAVERN 19 DEC C: the regulars' name tags (e2e looks call say()). */
     regulars,
     panels,
+    /** The recipe book: walks to a free stove or barrel for this dish or drink. */
+    makeRecipe: (item: string) => larder.make(item),
     warmRoute() {
       const trip = carryTrip, roomId = store.view.roomId;
       const here = () => trip === carryTrip && roomNow().id === roomId && store.view.roomId === roomId

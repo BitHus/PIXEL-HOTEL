@@ -1,3 +1,4 @@
+import { isNewRecipe } from './recipeKnown.ts';
 import { eventXp } from './xpTest.ts';
 import { describe, expect, it } from 'vitest';
 import { barrels, brewCards, brewOf, brewReady, brewReadyInMs, collectBrew, returnOrphanBrews, startBrew, tutorialBrewSupplies } from './brewing.ts';
@@ -122,7 +123,7 @@ describe('brewing (step 9t)', () => {
 
   it('brewCards: one card per recipe with what the player owns, grey (short) when missing', () => {
     const cards = brewCards({ turnip: 1, potato: 1 });
-    expect(cards.map((c) => c.id)).toEqual(DRINK_TYPES.filter((d) => d.event === undefined).map((d) => d.id)); // EV3-1: event recipes only while their event runs
+    expect(cards.map((c) => c.id)).toEqual(DRINK_TYPES.filter((d) => d.event === undefined && !isNewRecipe(d.id)).map((d) => d.id)); // the SAVE 74 drinks are hidden while RECIPES_ENABLED is off; EV3-1: event recipes only while their event runs
     const ale = cards.find((c) => c.id === 'root_ale')!;
     expect(ale).toMatchObject({ minutes: 8, mugs: 7, value: 9, can: false });
     expect(ale.inputs).toEqual([

@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { BIG_TRAY_MAX, getDrinkType, getMaterialType, isDrinkId, isMaterialId, isPaletteName, paletteColor, type MaterialId, type PaletteName } from '@pixel-hotel/shared';
 import { itemColor } from '../core/itemColor.ts';
-import { C as CHARM, type Part, type Ramp, withCharmDetail } from '../fx/charmGeo.ts';
+import { C as CHARM, taper, type Part, type Ramp, withCharmDetail } from '../fx/charmGeo.ts';
 import { DRINK_HANDLE_ANGLE, drinkCharmLayers, type DrinkTier } from '../fx/drinkCharms3d.ts';
 import { DRINK_CHARMS } from '../fx/iconBakeList.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -16,7 +16,7 @@ import { mat } from '../kit.ts';
 import { fitsHouse, houseMaterial, houseVertices } from '../room/houseMaterial.ts';
 import { clusterShape, paletteFinish, SHADOW_ONLY_LAYER } from '../room/mergeStatic.ts';
 
-export type DrinkVessel = 'glass' | 'pint' | 'goblet' | 'flask';
+export type DrinkVessel = 'glass' | 'pint' | 'goblet' | 'flask' | 'horn';
 export type DishShape = 'bowl' | 'pie' | 'skewer' | 'fish' | 'roast' | 'heap';
 
 /** The plain drink an aged / vintage / reserve tier ripens from (the id itself for a plain drink). */
@@ -146,8 +146,8 @@ const cy = (p: THREE.Object3D, rt: number, rb: number, h: number, c: C, y: numbe
 const sp = (p: THREE.Object3D, r: number, c: C, x: number, y: number, z: number, contents = false, w = 8, h = 5): THREE.Mesh =>
   put(p, new THREE.SphereGeometry(r, w, h), c, x, y, z, contents);
 /** A flat ring lying down (rims, bands). */
-function ring(p: THREE.Object3D, r: number, t: number, c: C, y: number): void {
-  const m = put(p, new THREE.TorusGeometry(r, t, 4, 12), c, 0, y, 0);
+function ring(p: THREE.Object3D, r: number, t: number, c: C, y: number, sides = 4, around = 12): void {
+  const m = put(p, new THREE.TorusGeometry(r, t, sides, around), c, 0, y, 0);
   m.rotation.x = Math.PI / 2;
 }
 /** A soft wisp of steam above a hot dish (two puffs, see-through). */
@@ -192,13 +192,15 @@ function drink(g: THREE.Group, item: MaterialId): void {
   const tier = (drinkTier(item) || 'fresh') as DrinkTier;
   const layers = withCharmDetail(CARRY_DETAIL, () => drinkCharmLayers(vessel, mark, tier, ramp));
   const glow = item.startsWith('glowcap') ? 0.2 : 0;
+  const headGlow = item.startsWith('gravelight') ? 0.35 : 0; // R4: the only drink whose head shines (ultra rare)
   const inner = new THREE.Group();
   // The drink IS the glass body (ramp m, and d except on the flask where d is the cork and foot); the foam is ramp a.
-  const isDrink = (c: string): boolean => c === ramp.m || (vessel !== 'flask' && c === ramp.d);
+  const isDrink = (c: string): boolean => vessel !== 'horn' && (c === ramp.m || (vessel !== 'flask' && c === ramp.d));
   for (const part of layers.vessel) {
     const body = isDrink(part.c);
-    const foamy = !body && ramp.a !== undefined && part.c === ramp.a;
-    const mesh = charmMesh(inner, part, solid(part.c, body ? 0.35 : 0.5, body ? glow : 0), foamy);
+    // a horn hides its drink: only the surface in its mouth is contents
+    const foamy = !body && ((ramp.a !== undefined && part.c === ramp.a) || (vessel === 'horn' && part.c === ramp.m));
+    const mesh = charmMesh(inner, part, solid(part.c, body && !headGlow ? 0.35 : 0.5, body ? glow : foamy ? headGlow : 0), foamy);
     // An empty glass keeps its shape: the body swaps to see-through glass (setCarryEmpty), no extra triangles.
     if (body) mesh.userData.glass = { full: mesh.material, empty: glassShell() };
   }
@@ -216,27 +218,212 @@ function drink(g: THREE.Group, item: MaterialId): void {
 }
 
 // ---- dishes ----
+/** An oak bowl with a tan rim, filled to the brim. */
+function bowlOf(g: THREE.Group, food: C, rimSides = 4): void {
+  cy(g, 0.085, 0.07, 0.03, 'walnut', 0);
+  cy(g, 0.15, 0.09, 0.09, 'oak', 0.03);
+  ring(g, 0.145, 0.02, 'tan', 0.12, rimSides);
+  cy(g, 0.132, 0.132, 0.013, food, 0.11, 14, 0, 0, true); // 3 mm over the bowl's own top: the same height flickered
+}
+/** A plate with a coloured rim; the food stands on PLATE_Y. */
+const PLATE_Y = 0.045;
+function plateOf(g: THREE.Group, rim: C = 'white', body: C = 'cream', under: C = 'sand', rimSides = 4): void {
+  cy(g, 0.15, 0.13, 0.025, under, 0, 12);
+  cy(g, 0.2, 0.15, 0.02, body, 0.025, 14);
+  ring(g, 0.19, 0.016, rim, 0.046, rimSides);
+}
+/** A thing of its own shape (scaled ball) as food. */
+function blob(g: THREE.Group, r: number, c: C, x: number, y: number, z: number, s: readonly [number, number, number], w = 8, h = 5): THREE.Mesh {
+  const m = sp(g, r, c, x, y, z, true, w, h);
+  m.scale.set(...s);
+  return m;
+}
+/** A flat-bottomed half ball (food lying on a plate: no triangles spent on the hidden side). */
+function dome(g: THREE.Group, r: number, c: C, x: number, y: number, z: number, s: readonly [number, number, number], w = 8, h = 3): THREE.Mesh {
+  const m = put(g, new THREE.SphereGeometry(r, w, h, 0, Math.PI * 2, 0, Math.PI / 2), c, x, y, z, true);
+  m.scale.set(...s);
+  return m;
+}
+/** A small cube (salt), a leaf, a bone lying across a bowl, gold specks floating over an ultra rare dish. */
+function cube(g: THREE.Group, s: number, c: C, x: number, y: number, z: number, turn: number): void {
+  put(g, new THREE.BoxGeometry(s, s, s), c, x, y, z, true).rotation.y = turn;
+}
+function leaf(g: THREE.Group, c: C, x: number, y: number, z: number, turn: number, tilt = 0, s = 1): void {
+  blob(g, 0.045, c, x, y, z, [1.5 * s, 0.35 * s, 0.8 * s], 5, 3).rotation.set(0, turn, tilt, 'YXZ');
+}
+function boneIn(g: THREE.Group, x: number, y: number, z: number, turn: number): void {
+  const b = new THREE.Group();
+  put(b, new THREE.CylinderGeometry(0.018, 0.018, 0.17, 6), 'cream', 0, 0, 0, true).rotation.z = Math.PI / 2;
+  for (const [u, w] of [[-0.09, 0.022], [-0.09, -0.022], [0.09, 0.022], [0.09, -0.022]] as const) sp(b, 0.03, 'white', u, w, 0, true, 5, 3);
+  b.position.set(x, y, z);
+  b.rotation.set(0, turn, 0.5, 'YXZ');
+  g.add(b);
+}
+function flecks(g: THREE.Group, y: number): void {
+  for (const [x, z, d] of [[-0.15, 0.08, 0], [0.14, 0.11, 0.03], [-0.02, -0.15, 0.05]] as const) put(g, new THREE.OctahedronGeometry(0.018), solid(CHARM.butter, 0.4, 0.5), x, y + d, z, true);
+}
+/** A whole fish along x, head at -x (a tail, a back fin, two eyes, so it reads from both sides). */
+function fishOn(g: THREE.Group, body: C, back: C, y: number, len = 1): void {
+  blob(g, 0.1, body, -0.01, y, 0, [1.5 * len, 0.6, 0.62], 8, 5);
+  blob(g, 0.085, back, 0.0, y + 0.026, 0, [1.4 * len, 0.5, 0.5], 7, 4);
+  const tail = put(g, new THREE.ConeGeometry(0.06, 0.09, 4), back, 0.16 * len, y + 0.01, 0, true);
+  tail.rotation.z = Math.PI / 2;
+  tail.scale.z = 0.4;
+  for (const z of [-0.036, 0.036]) sp(g, 0.013, 'night', -0.108 * len, y + 0.018, z, true, 5, 3);
+}
+
+/** LEARNING RECIPES R4 (24 Dec): the twelve new dishes, each the same dish as its bag icon (fx/dishCharms3d.ts), light enough for a full house. */
+const NEW_DISHES: Readonly<Record<string, (g: THREE.Group) => void>> = {
+  salt_crust_potatoes: (g) => {
+    const y = PLATE_Y;
+    plateOf(g, 'sky', 'cream', 'sand', 3);
+    cy(g, 0.145, 0.155, 0.02, 'silver', y, 8, 0, 0, true);
+    for (const [x, z, a] of [[-0.06, 0.05, 0.5], [0.07, 0.04, -0.6], [0, -0.07, 0.1]] as const) {
+      blob(g, 0.056, 'clay', x, y + 0.05, z, [1.45, 0.9, 1], 7, 4).rotation.y = a;
+      dome(g, 0.054, 'white', x, y + 0.064, z, [1.36, 0.88, 0.98], 7, 2).rotation.y = a;
+    }
+    for (const [x, z, a] of [[0.01, 0.13, 0.4], [-0.13, -0.05, 0.9], [0.13, -0.06, 0.2]] as const) cube(g, 0.026, 'white', x, y + 0.032, z, a);
+    leaf(g, 'green', 0, y + 0.115, -0.07, 0.6, 0.2, 0.7);
+  },
+  kelp_barley_broth: (g) => {
+    bowlOf(g, 'green', 3);
+    for (const [x, z, h, c] of [[-0.05, -0.03, 0.15, 'forest'], [0.0, 0.05, 0.1, 'lime']] as const) {
+      put(g, withCharmDetail(0.4, () => taper([[0, -0.02, 0, 0.022], [-0.03, h * 0.35, 0.01, 0.026], [0.025, h * 0.7, -0.01, 0.022], [-0.01, h, 0, 0.006]], 16, 14)), c, x, 0.12, z, true);
+    }
+    for (const [x, z] of [[0.07, 0.0], [0.05, -0.06], [-0.07, 0.06]] as const) sp(g, 0.02, 'butter', x, 0.124, z, true, 5, 3);
+    const ear = blob(g, 0.026, 'gold', 0.09, 0.17, 0.04, [0.8, 2.1, 0.8], 6, 5);
+    ear.rotation.z = -0.5;
+  },
+  minted_mash: (g) => {
+    bowlOf(g, 'cream', 3);
+    dome(g, 0.128, 'cream', 0, 0.115, 0, [1, 0.45, 1], 10, 3);
+    dome(g, 0.075, 'white', 0, 0.152, 0, [1, 0.5, 1], 8, 2);
+    for (const a of [0, 2.1, 4.2]) leaf(g, a ? 'green' : 'lime', 0.045 * Math.cos(a), 0.2, -0.045 * Math.sin(a), a, 0.55, 1.05);
+    for (const [x, z] of [[0.08, 0.05], [-0.07, 0.07], [0.01, -0.095]] as const) sp(g, 0.013, 'green', x, 0.155, z, true, 5, 3);
+  },
+  bone_broth: (g) => {
+    bowlOf(g, 'sand', 3);
+    boneIn(g, -0.01, 0.17, -0.01, 0.5);
+    blob(g, 0.045, 'green', 0.065, 0.135, 0.05, [1, 0.85, 1], 7, 4);
+    leaf(g, 'lime', 0.03, 0.135, 0.085, 0.8, 0.2);
+    leaf(g, 'lime', -0.08, 0.124, 0.05, 2.2);
+  },
+  salt_baked_dace: (g) => {
+    const y = PLATE_Y;
+    plateOf(g, 'steel', 'cream', 'sand', 3);
+    dome(g, 0.12, 'white', 0, y, 0, [1.25, 0.32, 1], 10, 3);
+    fishOn(g, 'silver', 'steel', y + 0.075, 0.95);
+    for (const [x, z, a] of [[-0.09, 0.1, 0.3], [0.04, 0.115, 0.8], [0.12, -0.09, 0.4], [-0.05, -0.115, 0.1]] as const) cube(g, 0.03, 'silver', x, y + 0.02, z, a);
+    cy(g, 0.03, 0.03, 0.012, 'butter', y + 0.012, 8, 0.12, 0.09, true);
+  },
+  miners_pasty: (g) => {
+    // on a round board; the half moon stands on its flat side, crimped along the top, the same from the front and the back
+    cy(g, 0.19, 0.19, 0.03, 'walnut', 0, 14);
+    cy(g, 0.17, 0.17, 0.006, 'oak', 0.03, 14);
+    const half = put(g, new THREE.CylinderGeometry(0.135, 0.135, 0.075, 12, 1, false, -Math.PI / 2, Math.PI), 'sand', 0, 0.036, 0, true);
+    half.rotation.x = -Math.PI / 2;
+    blob(g, 0.115, 'sand', 0, 0.045, 0, [1.1, 0.72, 0.62], 8, 5);
+    for (let i = 0; i <= 6; i++) sp(g, 0.027, i % 2 ? 'tan' : 'oak', 0.142 * Math.cos((i / 6) * Math.PI), 0.045 + 0.13 * Math.sin((i / 6) * Math.PI), 0, true, 5, 3);
+    for (const z of [-0.068, 0.068]) for (const x of [-0.035, 0.035]) put(g, new THREE.BoxGeometry(0.01, 0.04, 0.012), 'walnut', x, 0.08, z, true).rotation.z = -0.4;
+    cube(g, 0.024, 'white', 0.1, 0.048, 0.1, 0.4);
+    sp(g, 0.026, 'walnut', -0.09, 0.05, 0.115, true, 5, 3);
+  },
+  honey_cakes: (g) => {
+    const y = PLATE_Y;
+    plateOf(g, 'oak', 'cream', 'sand', 3);
+    cy(g, 0.092, 0.092, 0.13, 'sand', y, 10, 0, 0, true); // the pale sides show between three browned cakes
+    [0.006, -0.008, 0.004].forEach((x, i) => cy(g, 0.1, 0.104, 0.032, 'clay', y + i * 0.046, 10, x, 0, true));
+    cy(g, 0.085, 0.102, 0.016, 'gold', y + 0.126, 10, 0, 0, true);
+    for (const [a, h] of [[0.4, 0.06], [1.9, 0.1], [3.4, 0.055], [4.9, 0.09]] as const) cy(g, 0.016, 0.019, h, 'gold', y + 0.136 - h, 4, 0.1 * Math.cos(a), -0.1 * Math.sin(a), true);
+    cy(g, 0.042, 0.042, 0.028, 'orange', y + 0.14, 6, 0, 0, true);
+    cy(g, 0.027, 0.027, 0.004, 'butter', y + 0.168, 6, 0, 0, true);
+  },
+  smoked_trout: (g) => {
+    // a driftwood plank instead of a plate
+    put(g, new THREE.BoxGeometry(0.4, 0.035, 0.2), 'walnut', 0, 0.0175, 0);
+    for (const z of [-0.055, 0.055]) put(g, new THREE.BoxGeometry(0.37, 0.008, 0.05), 'tan', 0, 0.039, z);
+    for (const [x, z, a, c] of [[-0.07, 0.03, 0.4, 'green'], [0.04, -0.03, 2.0, 'lime'], [0.09, 0.04, 1.0, 'green']] as const) leaf(g, c, x, 0.055, z, a, 0.1, 1.5);
+    fishOn(g, 'clay', 'rust', 0.105, 1.1);
+    wisp(g, 0.2);
+  },
+  puddocks_stew: (g) => {
+    // Puddock's frog pot: green, two eyes on the rim, a grin; the bone and potatoes in the stew
+    for (const a of [0.5, 2.6, 4.7]) put(g, new THREE.BoxGeometry(0.04, 0.03, 0.04), 'forest', 0.085 * Math.cos(a), 0.015, -0.085 * Math.sin(a));
+    cy(g, 0.15, 0.1, 0.105, 'green', 0.02, 12);
+    ring(g, 0.145, 0.02, 'lime', 0.125, 3, 10);
+    cy(g, 0.13, 0.13, 0.01, 'walnut', 0.117, 10, 0, 0, true);
+    for (const x of [-0.07, 0.07]) {
+      sp(g, 0.044, 'lime', x, 0.142, 0.12, false, 6, 3);
+      sp(g, 0.031, 'white', x, 0.15, 0.142, false, 6, 3);
+      sp(g, 0.017, 'night', x, 0.152, 0.164, false, 5, 3);
+    }
+    for (const x of [-0.045, 0, 0.045]) put(g, new THREE.BoxGeometry(0.034, 0.012, 0.012), 'pine', x, 0.066 + x * x * 5, 0.128 - x * x * 5).rotation.z = x * 11;
+    for (const [x, z] of [[0.06, 0.02], [-0.05, 0.06]] as const) sp(g, 0.03, 'sand', x, 0.128, z, true, 5, 3);
+    boneIn(g, -0.01, 0.18, -0.04, 0.2);
+  },
+  full_garden_pie: (g) => {
+    const y = PLATE_Y;
+    plateOf(g, 'white', 'cream', 'sand', 3);
+    cy(g, 0.13, 0.115, 0.06, 'clay', y, 12);
+    put(g, new THREE.CircleGeometry(0.118, 10), 'orange', 0, y + 0.064, 0, true).rotation.x = -Math.PI / 2;
+    ring(g, 0.124, 0.02, 'sand', y + 0.064, 3);
+    for (const d of [-0.05, 0.05]) {
+      put(g, new THREE.BoxGeometry(0.21, 0.014, 0.026), 'sand', 0, y + 0.07, d, true);
+      put(g, new THREE.BoxGeometry(0.026, 0.014, 0.21), 'tan', d, y + 0.078, 0, true);
+    }
+    blob(g, 0.055, 'orange', -0.01, y + 0.105, 0.01, [1.1, 0.8, 1.1], 7, 4);
+    cy(g, 0.008, 0.012, 0.03, 'forest', y + 0.145, 4, -0.01, 0.01, true);
+    blob(g, 0.042, 'lime', 0.07, y + 0.1, -0.035, [1, 0.9, 1], 7, 4);
+    const carrot = put(g, new THREE.ConeGeometry(0.024, 0.1, 7), 'orange', -0.065, y + 0.12, -0.055, true);
+    carrot.rotation.z = Math.PI - 0.35;
+    leaf(g, 'green', -0.088, y + 0.18, -0.055, 0.4, 0.9, 0.7);
+  },
+  lantern_feast: (g) => {
+    const y = PLATE_Y;
+    plateOf(g, 'gold', 'navy', 'gold', 3);
+    for (const [x, z, a] of [[-0.09, -0.08, 0.5], [0.09, 0.0, 2.4]] as const) leaf(g, 'green', x, y + 0.014, z, a, 0.1, 1.3);
+    fishOn(g, 'orange', 'gold', y + 0.085, 1);
+    put(g, new THREE.ConeGeometry(0.05, 0.06, 4), 'butter', 0.01, y + 0.155, 0, true).scale.z = 0.35;
+    for (const [x, z, s] of [[-0.09, 0.11, 1.05], [0.1, 0.105, 1], [0.0, -0.13, 1.05]] as const) {
+      cy(g, 0.01, 0.014, 0.035 * s, 'white', y, 3, x, z, true);
+      dome(g, 0.034 * s, solid(CHARM.cyan, 0.5, 0.5), x, y + 0.033 * s, z, [1, 0.8, 1], 6, 2);
+    }
+    flecks(g, y + 0.18);
+  },
+  long_table_roast: (g) => {
+    const y = PLATE_Y;
+    plateOf(g, 'butter', 'cream', 'gold', 3);
+    dome(g, 0.1, 'crimson', 0, y + 0.075, 0, [1.4, 0.8, 1]).rotation.x = Math.PI;
+    dome(g, 0.104, 'orange', 0, y + 0.075, 0, [1.4, 0.88, 1.01]);
+    for (const [x, z] of [[-0.06, 0.092], [0.05, 0.096], [0.01, -0.1]] as const) cy(g, 0.015, 0.018, 0.055, 'gold', y + 0.04, 4, x, z, true);
+    blob(g, 0.032, 'butter', -0.03, y + 0.162, 0.01, [2, 0.4, 1], 5, 3);
+    for (const lean of [-0.5, 0, 0.5]) put(g, new THREE.ConeGeometry(0.022, 0.09, 4), lean ? 'green' : 'lime', 0.155, y + 0.1, lean * 0.07, true).rotation.set(lean, 0, -1.0);
+    for (const [x, z] of [[-0.12, 0.115], [0.1, -0.13]] as const) {
+      blob(g, 0.04, 'orange', x, y + 0.034, z, [1.1, 0.85, 1.1], 7, 4);
+      cy(g, 0.005, 0.009, 0.018, 'forest', y + 0.062, 3, x, z, true);
+    }
+    flecks(g, y + 0.19);
+  },
+};
+
 function dish(g: THREE.Group, item: MaterialId): void {
+  const own = NEW_DISHES[item];
+  if (own) return own(g);
   const col = itemColor(item);
   const food = solid(col, 0.7);
   const acc = solid(accentOf(item, paletteColor('cream')), 0.7);
   const shape = dishShape(item);
   if (shape === 'bowl') {
     // An oak bowl with a tan rim, the soup to the brim, two chunks and a steam wisp.
-    cy(g, 0.085, 0.07, 0.03, 'walnut', 0);
-    cy(g, 0.15, 0.09, 0.09, 'oak', 0.03);
-    ring(g, 0.145, 0.02, mat('tan'), 0.12);
-    cy(g, 0.132, 0.132, 0.01, food, 0.11, 14, 0, 0, true);
+    bowlOf(g, food);
     sp(g, 0.04, acc, -0.04, 0.126, -0.02, true).scale.y = 0.6;
     sp(g, 0.032, acc, 0.05, 0.126, 0.03, true).scale.y = 0.6;
     wisp(g, 0.21);
     return;
   }
   // A cream plate with a sand rim (light top), the food on it.
-  cy(g, 0.15, 0.13, 0.025, 'sand', 0, 12);
-  cy(g, 0.2, 0.15, 0.02, 'cream', 0.025, 14);
-  ring(g, 0.19, 0.016, mat('white'), 0.046);
-  const y = 0.045;
+  plateOf(g);
+  const y = PLATE_Y;
   switch (shape) {
     case 'pie': {
       // A deep round pie: crust wall, the filling on top, a fat crust rim and a cut slice gap read by two crust bars.

@@ -1,6 +1,7 @@
 // 3.1 TRIP LINE + EXIT CARD + HAUL VALUE (DP9, PW10, FPW4): the words for the crypt / mine entry question, the run HUD line, the exit
 // choice and the result card. The goal is picked ONCE at entry (shared/src/tripLine.ts pickTripGoal) and kept for the whole trip, so the
 // exit card talks about the same thing. No rule here: only text from the shared helpers.
+import { recipeViewer } from '../../api/recipeViewer.ts';
 import { bagMaterials, haulValue, pickTripGoal, tripProgress, type RunBag, type RunResult, type TripGoal, type TripPlace, type TripPlayer } from '@pixel-hotel/shared';
 import { moneyWords } from '../../ui/moneyWord.ts';
 
@@ -16,7 +17,7 @@ export interface TripCard {
 }
 
 function worthLine(label: string, bag: RunBag): string | null {
-  const v = haulValue(bag);
+  const v = haulValue(bag, recipeViewer());
   if (v.total <= 0) return null;
   return `${label} worth about ${v.total} ${moneyWords()}${v.lifted ? ' cooked or forged' : ''}.`;
 }

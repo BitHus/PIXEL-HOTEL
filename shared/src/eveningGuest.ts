@@ -13,6 +13,7 @@
 // 'evening_wish:told' (firstSeenAt = when the guest last said the wish at the table), 'regular_evening:<id>' (count = wishes handed to
 // that regular), 'evening_open:<id>:<kind>:<item>' (a wish the player heard: count 1 = open, 0 = handed over, firstSeenAt = when; at most
 // today's and the missed one). Pure: the time is passed in, no rng (the day number picks).
+import { isNewRecipe, knowsRecipe, type RecipeKnower } from './recipeKnown.ts';
 import data from '../data/eveningGuest.json';
 import { EVENING_GUEST_ENABLED, EVENING_GUEST_MIN_VISITS, EVENING_WISH_QTY } from './config.ts';
 import { seamAt } from './dungeon/mineSeam.ts';
@@ -59,22 +60,26 @@ const isFishDish = (id: string): boolean => {
 };
 
 /** The common dishes made with a caught fish (the wish list of the lake). */
-export const EVENING_FISH_DISHES: readonly MaterialId[] = FIXED_FOOD_TYPES.filter((f) => f.rank === 'common' && isFishDish(f.id)).map((f) => f.id as MaterialId);
+export const EVENING_FISH_DISHES: readonly MaterialId[] = FIXED_FOOD_TYPES.filter((f) => f.rank === 'common' && !isNewRecipe(f.id) && isFishDish(f.id)).map((f) => f.id as MaterialId);
 
 /** Wishes handed to this regular so far (friendPoints counts them). */
 export function eveningWishes(seen: SeenMap, regularId: string): number {
   return seen[eveningKey(regularId)]?.count ?? 0;
 }
 
-/** The kinds this regular can wish for (their own place's kind, else any), limited to open places. */
-function kindsOf(r: Regular, open: readonly StageId[]): EveningWishKind[] {
+/** The fish dishes this regular can wish for: their own favourite, else a common one; always one the player can make. */
+const fishWishes = (r: Regular, who: RecipeKnower): readonly MaterialId[] =>
+  isFishDish(r.favourite) && knowsRecipe(who, r.favourite) ? [r.favourite as MaterialId] : EVENING_FISH_DISHES.filter((id) => knowsRecipe(who, id));
+
+/** The kinds this regular can wish for (their own place's kind, else any), limited to open places and to what the player can make. */
+function kindsOf(r: Regular, open: readonly StageId[], who: RecipeKnower): EveningWishKind[] {
   const own = r.place ? PLACE_KIND[r.place] : undefined;
-  return (own ? [own] : KINDS).filter((k) => open.includes(EVENING_KIND_STAGE[k]));
+  return (own ? [own] : KINDS).filter((k) => open.includes(EVENING_KIND_STAGE[k]) && (k !== 'fish_dish' || fishWishes(r, who).length > 0));
 }
 
 /** The thing a kind asks for today. */
-function wishItem(state: Pick<GameState, 'realm'>, r: Regular, kind: EveningWishKind, at: number): MaterialId {
-  if (kind === 'fish_dish') return isFishDish(r.favourite) ? (r.favourite as MaterialId) : pick(EVENING_FISH_DISHES, utcDay(at));
+function wishItem(state: Pick<GameState, 'player' | 'realm'>, r: Regular, kind: EveningWishKind, at: number): MaterialId {
+  if (kind === 'fish_dish') return pick(fishWishes(r, state.player), utcDay(at));
   if (kind === 'mine') {
     // Today's seam when plain tools can dig it (mithril needs the steel pickaxe), else copper.
     const seam = seamAt(at);
@@ -140,7 +145,7 @@ export function eveningGuest(
 ): EveningGuest | null {
   if (!enabled) return null;
   const seen = state.player.seen;
-  const known = REGULARS.filter((r) => (r.story?.length ?? 0) > 0 && regularVisits(seen, r.id) >= EVENING_GUEST_MIN_VISITS && kindsOf(r, open).length > 0);
+  const known = REGULARS.filter((r) => (r.story?.length ?? 0) > 0 && regularVisits(seen, r.id) >= EVENING_GUEST_MIN_VISITS && kindsOf(r, open, state.player).length > 0);
   if (known.length === 0) return null;
   const day = utcDay(at);
   const done = eveningDone(seen, at);
@@ -158,7 +163,7 @@ export function eveningGuest(
   // One regular never has two wishes: while theirs is still open, that is the wish.
   const missed = missedOf(notes, at);
   if (missed?.regular.id === regular.id) return wishOf(regular, missed.kind, missed.item, utcDay(missed.at));
-  const kind = pick(kindsOf(regular, open), day + REGULARS.indexOf(regular));
+  const kind = pick(kindsOf(regular, open, state.player), day + REGULARS.indexOf(regular));
   return wishOf(regular, kind, wishItem(state, regular, kind, at), day);
 }
 

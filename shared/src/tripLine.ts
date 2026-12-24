@@ -6,6 +6,7 @@
 // - haulValue: the whole bag "worth about N cooked or forged": ore as its share of a bar, a crop as its best share of a dish or a brew,
 //   everything else its baseValue, furniture its baseValue, plus the bag's gold and gems.
 
+import { knowsRecipe, type RecipeKnower } from './recipeKnown.ts';
 import { RECIPES } from './crafting.ts';
 import { LOOT_TABLES } from './dungeon/loot.ts';
 import type { RunBag } from './dungeon/run.ts';
@@ -133,20 +134,20 @@ export function tripProgress(p: TripPlayer, goal: TripGoal, bag?: Partial<Record
 }
 
 /** One input as a share of what it can become: ore -> its share of a bar, a crop -> its best share of a dish or a brew. */
-export function itemWorth(id: MaterialId): number {
+export function itemWorth(id: MaterialId, who?: RecipeKnower): number {
   const own = getMaterialType(id).baseValue;
   let best = own;
   const smelt = FORGE.smelting.find((s) => s.ore === id);
   if (smelt && isMaterialId(smelt.bar)) best = Math.max(best, getMaterialType(smelt.bar).baseValue / FORGE.orePerBar);
   for (const f of FOOD_TYPES) {
     const n = f.inputs[id];
-    if (!n) continue;
+    if (!n || !knowsRecipe(who, f.id)) continue;
     const total = Object.values(f.inputs).reduce((a, b) => a + (b ?? 0), 0);
     best = Math.max(best, (f.baseValue * n) / total);
   }
   for (const d of DRINK_TYPES) {
     const n = d.inputs[id];
-    if (!n) continue;
+    if (!n || !knowsRecipe(who, d.id)) continue;
     const total = Object.values(d.inputs).reduce((a, b) => a + (b ?? 0), 0);
     best = Math.max(best, (d.baseValue * d.mugs * n) / total);
   }
@@ -167,12 +168,12 @@ function about(n: number): number {
 }
 
 /** The whole bag's worth (FPW4): "worth about N cooked or forged". */
-export function haulValue(bag: RunBag): HaulValue {
+export function haulValue(bag: RunBag, who?: RecipeKnower): HaulValue {
   let worth = bag.gold + bag.gems;
   let plain = worth;
   for (const s of bag.slots) {
     if (s.kind === 'material') {
-      worth += itemWorth(s.id) * s.qty;
+      worth += itemWorth(s.id, who) * s.qty;
       plain += getMaterialType(s.id).baseValue * s.qty;
     } else {
       const v = getFurnitureType(s.typeId).baseValue;

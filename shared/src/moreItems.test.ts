@@ -106,7 +106,7 @@ describe('MI-2 Fish Kitchen', () => {
     // Dearest per rank stays 30 / 58 / 70: the best menu earns what it earned.
     expect([best('common', (f) => f.baseValue), best('rare', (f) => f.baseValue), best('ultra_rare', (f) => f.baseValue)]).toEqual([30, 58, 70]);
     const cooked = new Set(FOOD_TYPES.filter((f) => !/^fish_pie_/.test(f.id)).flatMap((f) => Object.keys(f.inputs)));
-    expect(FISH_TYPES.filter((f) => f.kind === 'fish' && cooked.has(f.id)).length).toBe(21); // MI-12b: + the 8 MI-12 fish (shoreSupper.test.ts)
+    expect(FISH_TYPES.filter((f) => f.kind === 'fish' && cooked.has(f.id)).length).toBe(22); // SAVE 74: + the copper trout (smoked_trout); MI-12b: + the 8 MI-12 fish (shoreSupper.test.ts)
   });
 });
 

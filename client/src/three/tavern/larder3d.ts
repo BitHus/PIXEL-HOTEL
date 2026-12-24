@@ -2,7 +2,7 @@
 // crops, and a tap opens the Pantry card (ui/pantryCard.ts). Guests' dirty dishes pile up at the sink and a tap washes them: looks and
 // sound only, no reward, no chore, nothing saved.
 import * as THREE from 'three';
-import { barrels, brewOf, cookOf, STOVE_REACH_PX, stoves, type DrinkId, type FoodId, type FurnitureItem, type MaterialId } from '@pixel-hotel/shared';
+import { barrels, brewOf, cookOf, isDrinkId, STOVE_REACH_PX, stoves, type DrinkId, type FoodId, type FurnitureItem, type MaterialId } from '@pixel-hotel/shared';
 import { createPantryCard } from '../../ui/pantryCard.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -135,11 +135,9 @@ export function setupLarder3d(h: Larder3dHooks) {
       });
     });
   };
-  const card = createPantryCard(h.ui, {
-    cook: (food) => go(() => stoves(h.room.items, h.store.view.roomId).filter((s) => !cookOf(h.store.view.cooks, s.uid)), 'stove', (uid) => h.openCooking(uid, food)),
-    brew: (drink) => go(() => barrels(h.room.items, h.store.view.roomId).filter((b) => !brewOf(h.store.view.brews, b.uid)), 'barrel', (uid) => h.openBrewing(uid, drink)),
-    hint: h.hint,
-  });
+  const cook = (food: FoodId): void => go(() => stoves(h.room.items, h.store.view.roomId).filter((s) => !cookOf(h.store.view.cooks, s.uid)), 'stove', (uid) => h.openCooking(uid, food));
+  const brew = (drink: DrinkId): void => go(() => barrels(h.room.items, h.store.view.roomId).filter((b) => !brewOf(h.store.view.brews, b.uid)), 'barrel', (uid) => h.openBrewing(uid, drink));
+  const card = createPantryCard(h.ui, { cook, brew, hint: h.hint });
   h.panels.add('pantry', card.el);
 
   const wash = (item: FurnitureItem): void => {
@@ -176,6 +174,8 @@ export function setupLarder3d(h: Larder3dHooks) {
 
   return {
     sync,
+    /** Goes to a free stove or barrel with this dish or drink open (the recipe book). */
+    make: (item: string): void => (isDrinkId(item) ? brew(item) : cook(item as FoodId)),
     /** A guest is done: one more dish for the sink. */
     dirtyDish(): void {
       if (dirty >= DIRTY_MAX) return;

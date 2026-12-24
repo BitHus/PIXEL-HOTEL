@@ -78,6 +78,26 @@ export function arc(cx: number, cy0: number, r: number, a0: number, a1: number, 
   }
   return out;
 }
+/** A smooth tapering tube through [x, y, z, radius] points, closed at both ends (R4 recipes: the mead horn, stems, kelp stalks). */
+export function taper(pts: readonly (readonly [number, number, number, number])[], tubular = 28, radial = 20): THREE.BufferGeometry {
+  const curve = new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+  const n = segs(tubular, 5);
+  const m = segs(radial, 4);
+  const g = new THREE.TubeGeometry(curve, n, 1, m, false);
+  const pos = g.getAttribute('position') as THREE.BufferAttribute;
+  const c = new THREE.Vector3();
+  for (let i = 0; i <= n; i++) {
+    curve.getPointAt(i / n, c);
+    const t = curve.getUtoTmapping(i / n, 0) * (pts.length - 1);
+    const j = Math.min(pts.length - 2, Math.floor(t));
+    const r = i === 0 || i === n ? 0 : pts[j]![3] + (pts[j + 1]![3] - pts[j]![3]) * (t - j); // the end rings close to a point
+    for (let k = 0; k <= m; k++) {
+      const v = i * (m + 1) + k;
+      pos.setXYZ(v, c.x + (pos.getX(v) - c.x) * r, c.y + (pos.getY(v) - c.y) * r, c.z + (pos.getZ(v) - c.z) * r);
+    }
+  }
+  return g;
+}
 /** A star outline with `n` points (outer radius ro, inner ri), first point straight up. */
 export function star(n: number, ro: number, ri: number): [number, number][] {
   const out: [number, number][] = [];

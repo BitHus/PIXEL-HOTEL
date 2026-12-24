@@ -24,6 +24,7 @@ import { addFoodStash } from './stashMigration.ts';
 import { backfillRenown } from './renown.ts';
 import { hasHomeRooms, repairState } from './saveRepair.ts';
 import { newRealm, realmSeedFrom } from './realm/state.ts';
+import { OLD_RECIPES } from './recipeKnown.ts';
 import { emptyWorlds } from './realm/worldState.ts';
 import type { LedgerReason, LootRef, Player } from './types.ts';
 import type { GameState } from './gameState.ts';
@@ -511,6 +512,17 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // 72 -> 73 (OWN WORLDS, 23 Dec): GameState.worlds, empty (worlds.ts). The home land stays GameState.realm, untouched. One block (world_lock,
   // no seed): an older build would drop it and the worlds (OLD CLIENT GUARD, saveIds.test.ts).
   72: (state) => (isObject(state) && state.worlds === undefined ? { ...state, worlds: emptyWorlds() } : state),
+  // 73 -> 74 (LEARNING RECIPES, 24 Dec): Player.recipes = every recipe there was (nobody loses one), no renown step collected yet
+  // (TavernState.renownSteps). New bag ids only: an older build would show them as unknown things (OLD CLIENT GUARD, saveIds.test.ts).
+  73: (state) => {
+    if (!isObject(state)) return state;
+    const { player, tavern } = state;
+    return {
+      ...state,
+      ...(isObject(player) ? { player: { ...player, recipes: Array.isArray(player.recipes) ? player.recipes : [...OLD_RECIPES] } } : {}),
+      ...(isObject(tavern) ? { tavern: { ...tavern, renownSteps: Array.isArray(tavern.renownSteps) ? tavern.renownSteps : [] } } : {}),
+    };
+  },
   // 45 -> 46 (ROOM DROPS, owner 30 Nov): rooms keep ground items (Room.drops, roomDrops.ts). Every room starts with none.
   45: (state) => {
     if (!isObject(state) || !Array.isArray(state.rooms)) return state;
@@ -775,6 +787,7 @@ export function isGameState(x: unknown): x is GameState {
   if (!x.rooms.every((r) => isObject(r) && isInt(r.id) && (r.kind === 'hotel' || r.kind === 'shop' || r.kind === 'farm' || r.kind === 'lakeside' || r.kind === 'cellar') && typeof r.shape === 'string')) return false;
   if (typeof x.look.hairStyle !== 'string' || typeof x.look.top !== 'string' || typeof x.look.bottoms !== 'string') return false;
   if (!isObject(p.wardrobe) || !Array.isArray(p.splicesFound) || !isObject(p.packsOpened) || typeof x.playerCreated !== 'boolean' || typeof p.innName !== 'string') return false;
+  if (!Array.isArray(p.recipes) || !isObject(x.tavern) || !Array.isArray(x.tavern.renownSteps)) return false;
   if (p.pet !== null && !(isObject(p.pet) && typeof p.pet.name === 'string')) return false;
   if (!Array.isArray(x.items) || !x.items.every((i) => isObject(i) && isInt(i.uid) && typeof i.typeId === 'string')) return false;
   if (!Array.isArray(x.hotbar) || x.hotbar.length !== HOTBAR_SLOTS) return false;

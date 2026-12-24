@@ -13,6 +13,7 @@ import { inRooms, kitchenRoomIds } from './workRooms.ts';
 import { prepBonus } from './kitchen.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
+import { knowsRecipe } from './recipeKnown.ts';
 import { grantXp } from './xp.ts';
 import { FOOD_TYPES, getFoodType, isFoodId, type FoodType } from './materials.ts';
 import type { FoodId, FurnitureItem, MaterialId } from './types.ts';
@@ -88,12 +89,12 @@ export function maxBatchWith(materials: Partial<Record<MaterialId, number>>, foo
 
 /**
  * Starts a batch on an empty stove that stands in the tavern: the crops leave the bag. Null if it is not such a
- * stove, it is in use, the recipe is unknown, qty is not a whole number from 1 to STOVE_BATCH_MAX, or the inputs
+ * stove, it is in use, the recipe is unknown or not learned yet (recipeKnown.ts), qty is not a whole number from 1 to STOVE_BATCH_MAX, or the inputs
  * are short.
  */
 export function startCook(state: GameState, stoveUid: number, food: string, qty: number, at: number, rng?: () => number): GameState | null {
   if (!isFoodId(food) || !Number.isInteger(qty) || qty < 1 || qty > stoveBatchMaxOf(bonusesOf(state.player))) return null;
-  if (!placedStove(state, stoveUid) || cookOf(state.tavern.cooks, stoveUid)) return null;
+  if (!knowsRecipe(state.player, food) || !placedStove(state, stoveUid) || cookOf(state.tavern.cooks, stoveUid)) return null;
   const type = getFoodType(food);
   const used: Partial<Record<MaterialId, number>> = {};
   for (const [id, n] of Object.entries(batchInputs(type, qty)) as [MaterialId, number][]) used[id] = -n;
@@ -168,6 +169,6 @@ export function returnOrphanCooks(state: GameState, at: number): GameState {
 /** The tutorial's stove step (guide.json 'stove') gives the early dish's ingredient when the player has none: the first brew eats the starter crops (START_CROPS), so the cook step would find an empty bag. Null when a dish can be cooked already. */
 export const TUTORIAL_COOK_CROPS = { turnip: 2 } as const;
 export function tutorialCookSupplies(state: GameState, at: number): GameState | null {
-  if (FOOD_TYPES.some((f) => canCook(f, state))) return null;
+  if (FOOD_TYPES.some((f) => knowsRecipe(state.player, f.id) && canCook(f, state))) return null;
   return applyChange(state, { reason: 'start', materials: TUTORIAL_COOK_CROPS, note: 'tutorial cook' }, at);
 }

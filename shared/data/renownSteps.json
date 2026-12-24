@@ -1,0 +1,30 @@
+{
+  "_help": "RENOWN STEPS (shared/src/recipes.ts, vault 'Recepten vrijspelen'): 25 steps, the 6 of renown.json (rank) and 19 between them. make = the recipe page it gives, choose = pick 1 of 3 pages, house = your signature dish gets its own page. see = [id, text] of what appears in the tavern: dressing, never an item, nothing in the save (package R5 draws it); null = the rank shows itself. No gems and no extra guests here.",
+  "steps": [
+    {"renown": 60, "make": "root_pot", "see": ["door_wreath", "A wreath hangs on the front door"]},
+    {"renown": 100, "make": "barley_bitter", "see": ["herb_bunches", "Herbs dry on the kitchen beam"]},
+    {"renown": 150, "make": "choose", "see": ["recipe_book", "Puddock's book lies on the kitchen table"], "rank": 1},
+    {"renown": 240, "make": "choose", "see": ["second_kettle", "A second kettle hangs over the hearth"]},
+    {"renown": 320, "make": "choose", "see": ["mantel_jugs", "A row of jugs stands on the mantel"]},
+    {"renown": 410, "make": "choose", "see": ["chalk_drawing", "Someone drew on the chalkboard"]},
+    {"renown": 600, "make": "choose", "see": ["trial_pot", "The trial pot stands ready"], "rank": 2},
+    {"renown": 660, "make": "choose", "see": ["copper_pans", "Copper pans hang in the kitchen"]},
+    {"renown": 810, "make": "choose", "see": ["table_candles", "A candle burns on every table"]},
+    {"renown": 960, "make": "choose", "see": ["worn_path", "A worn path leads to your door"]},
+    {"renown": 1120, "make": "choose", "see": ["bread_shelf", "The bread shelf is full"]},
+    {"renown": 1280, "make": "choose", "see": ["outdoor_lantern", "A lantern lights the way outside"]},
+    {"renown": 1500, "make": "choose", "see": null, "rank": 3},
+    {"renown": 1800, "make": "choose", "see": ["painted_beams", "The beams are painted"]},
+    {"renown": 2200, "make": "choose", "see": ["wall_hanging", "A wall hanging keeps the draught out"]},
+    {"renown": 2700, "make": "choose", "see": ["big_chandelier", "A bigger chandelier hangs in the hall"]},
+    {"renown": 3100, "make": "choose", "see": ["flower_boxes", "Flower boxes bloom at the front"]},
+    {"renown": 3500, "make": "choose", "see": null, "rank": 4},
+    {"renown": 4200, "make": "choose", "see": ["stained_window", "A stained glass window glows"]},
+    {"renown": 5000, "make": "choose", "see": ["copper_tap", "The tap is polished copper"]},
+    {"renown": 6000, "make": "choose", "see": ["framed_gem", "Your first gem hangs in a frame"]},
+    {"renown": 7000, "make": "choose", "see": null, "rank": 5},
+    {"renown": 8200, "make": "choose", "see": ["gilded_book", "The recipe book has a gilded edge"]},
+    {"renown": 9600, "make": "choose", "see": ["door_banner", "A banner hangs over the door"]},
+    {"renown": 12000, "make": "house", "see": null, "rank": 6}
+  ]
+}

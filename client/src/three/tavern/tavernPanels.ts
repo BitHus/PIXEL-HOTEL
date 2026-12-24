@@ -133,7 +133,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
   const readNeeds = (): SlotNeed[] => slotNeeds(
     { ...store.view, craved: stageOpen('cravings') ? store.view.craved : [] },
     { taps: tapStands(h.items(), store.view.roomId).map((i) => i.uid), stash: hatchIds(), stoves: stoves(h.items(), store.view.roomId).map((i) => i.uid), barrels: barrels(h.items(), store.view.roomId).map((i) => i.uid) },
-    store.inv.materials, Date.now(),
+    store.inv.materials, Date.now(), false, store.player,
   );
   const toGarden = (n: SlotNeed): boolean => n.state === 'missing' && !!garden?.available()
     && n.lacks.some((l) => CROP_TYPES.some((c) => c.id === l.id && (store.inv.materials[c.seed] ?? 0) > 0));

@@ -3,7 +3,7 @@
 // the bake fits each model to its visible box, so every icon is centred with the same margin (iconCharms3d.test.ts checks the PNGs).
 // Ramp: d = the vessel's dark (foot, handle), m = the DRINK (the body colour), l = the ONE highlight, a = the foam (white for pale drinks,
 // cream for dark ones). The handle sits on the screen's right, the highlight on the lit front-left, so all mugs read the same way.
-import { C, ca, co, cy, rb, sp, to, type Part, type Ramp, type Shape, type V3 } from './charmGeo.ts';
+import { C, ca, co, cy, ic, rb, sp, taper, to, type Part, type Ramp, type Shape, type V3 } from './charmGeo.ts';
 
 /** The bake turns a 'stand' model by -0.12 rad about y; world angle a (x = cos a, z = -sin a): screen right = PI/4, camera = -PI/4. */
 const LOCAL = (worldAngle: number): number => worldAngle + 0.12;
@@ -117,6 +117,28 @@ function flask(k: Ramp): Vessel {
   };
 }
 
+/** OLD HALL MEAD (R4 recipes, ultra rare): a drinking horn on a walnut foot, the only vessel with a curled tail (screen right, where a mug
+ *  has its handle); two butter-gold bands and a ruby. The horn hides the drink, so only its surface and foam are the contents. */
+function horn(k: Ramp): Vessel {
+  const turn: V3 = [0, HANDLE, 0];
+  return {
+    parts: [
+      { geo: taper([[0, 0.62, 0, 0.56], [0, 0.3, 0, 0.5], [0.03, -0.02, 0, 0.42], [0.14, -0.32, 0, 0.33], [0.36, -0.54, 0, 0.25], [0.66, -0.58, 0, 0.18], [0.92, -0.4, 0, 0.12], [1.04, -0.12, 0, 0.07]], 28, 30), c: C.cream, r: turn },
+      { geo: cy(0.56, 0.54, 0.2, 32), c: C.butter, p: [0, 0.54, 0] },
+      { geo: cy(0.48, 0.48, 0.02, 28), c: C.walnut, p: [0, 0.642, 0] }, // the inside, seen when it is empty
+      { geo: cy(0.5, 0.5, 0.04, 28), c: k.m, p: [0, 0.65, 0] },
+      { geo: sp(0.11), c: C.butter, p: at(HANDLE, 1.05, -0.06) },
+      { geo: sp(0.13), c: C.red, p: at(LOCAL(-Math.PI / 4), 0.55, 0.54) },
+      { geo: cy(0.36, 0.46, 0.14, 24), c: C.walnut, p: at(HANDLE, 0.2, -0.94) },
+      { geo: cy(0.16, 0.24, 0.24, 16), c: C.oak, p: at(HANDLE, 0.2, -0.78) },
+      { geo: sp(0.12), c: C.white, p: at(LIT, 0.45, 0.12), s: [0.4, 1.9, 0.7], r: [0, LIT, 0] },
+    ],
+    bands: [[-0.12, 0.42], [0.2, 0.49]],
+    top: [0.05, 0.74, 0.1],
+    band: C.steel,
+  };
+}
+
 /** Each drink's ONE identity mark on the head (critic R9 round 2: hue alone did not tell briar, pumpkin and pinewarm apart). */
 const MARKS: Record<string, (t: V3) => Part[]> = {
   none: () => [],
@@ -170,6 +192,47 @@ const MARKS: Record<string, (t: V3) => Part[]> = {
     { geo: sp(0.09), c: C.butter, p: [x - 0.04, y + 0.13, z + 0.06] },
     { geo: co(0.07, 0.24, 6), c: C.forest, p: [x + 0.12, y + 0.2, z], r: [0, 0, -0.4] },
   ],
+  // R4 RECIPES (24 Dec): what you gathered floats on the head
+  hop: ([x, y, z]) => [
+    { geo: sp(0.2), c: C.lime, p: [x, y + 0.09, z], s: [1, 0.9, 1] },
+    { geo: sp(0.14), c: C.green, p: [x, y + 0.26, z], s: [1, 1.1, 1] },
+    { geo: sp(0.17), c: C.forest, p: [x - 0.27, y + 0.08, z + 0.02], s: [1.4, 0.4, 0.9], r: [0, 0.3, 0.3] },
+  ],
+  mint: ([x, y, z]) => [
+    { geo: sp(0.25), c: C.green, p: [x - 0.2, y + 0.16, z], s: [1.2, 0.35, 0.75], r: [0, 0.4, -0.5] },
+    { geo: sp(0.25), c: C.forest, p: [x + 0.2, y + 0.16, z], s: [1.2, 0.35, 0.75], r: [0, -0.4, 0.5] },
+    { geo: sp(0.17), c: C.green, p: [x, y + 0.32, z], s: [0.6, 1.3, 0.6] },
+    { geo: cy(0.15, 0.15, 0.07, 14), c: C.orange, p: [x + 0.05, y, z + 0.26], r: [0.9, 0, -0.3] },
+  ],
+  kelp: ([x, y, z]) => [
+    { geo: taper([[x - 0.1, y - 0.05, z, 0.1], [x - 0.24, y + 0.14, z, 0.12], [x - 0.04, y + 0.28, z, 0.11], [x - 0.16, y + 0.46, z, 0.05]], 16, 8), c: C.green },
+    { geo: sp(0.13), c: C.lime, p: [x + 0.22, y + 0.12, z + 0.04], s: [0.7, 1.9, 0.6], r: [0, 0, -0.45] },
+  ],
+  coal: ([x, y, z]) => [
+    { geo: ic(0.24), c: C.black, p: [x, y + 0.06, z], r: [0.3, 0.5, 0], flat: true },
+    { geo: ic(0.14), c: C.orange, p: [x - 0.1, y + 0.17, z + 0.1], r: [0.9, 0.2, 0], flat: true },
+    { geo: ic(0.13), c: C.slate, p: [x + 0.26, y, z + 0.06], flat: true },
+  ],
+  comb: ([x, y, z]) => [
+    { geo: cy(0.2, 0.2, 0.15, 6), c: C.orange, p: [x - 0.08, y + 0.2, z], r: [Math.PI / 2 - 0.3, 0, -0.785] },
+    { geo: cy(0.13, 0.13, 0.17, 6), c: C.butter, p: [x - 0.08, y + 0.2, z], r: [Math.PI / 2 - 0.3, 0, -0.785] },
+  ],
+  bramble: ([x, y, z]) => [
+    { geo: sp(0.16), c: C.wine, p: [x + 0.12, y + 0.03, z + 0.06] },
+    { geo: sp(0.13), c: C.red, p: [x + 0.14, y + 0.17, z + 0.04] },
+    { geo: sp(0.17), c: C.lime, p: [x - 0.2, y + 0.06, z], s: [1, 0.8, 1] },
+    { geo: sp(0.12), c: C.green, p: [x - 0.2, y + 0.2, z], s: [1, 1.1, 1] },
+  ],
+  gravecap: ([x, y, z]) => [
+    { geo: sp(0.1), c: C.white, p: [x - 0.04, y + 0.08, z], s: [0.8, 1.5, 0.8] },
+    { geo: sp(0.23), c: C.sky, p: [x - 0.04, y + 0.24, z], s: [1, 0.6, 1] },
+    { geo: sp(0.12), c: C.sky, p: [x + 0.26, y + 0.12, z + 0.04], s: [1, 0.7, 1] },
+  ],
+  royal: ([x, y, z]) => [
+    { geo: cy(0.23, 0.19, 0.15, 20), c: C.butter, p: [x, y + 0.08, z] },
+    ...[0, 1, 2, 3].map((i): Part => ({ geo: co(0.09, 0.2, 5), c: C.butter, p: [x + 0.18 * Math.cos(i * 1.571), y + 0.23, z - 0.18 * Math.sin(i * 1.571)] })),
+    { geo: sp(0.11), c: C.orchid, p: [x, y + 0.2, z] },
+  ],
 };
 
 /** Cask tiers (aged / vintage / reserve, ui/itemIcon.ts caskIconUrl): aged = ONE brass band, vintage = two, reserve = two + a red wax seal. */
@@ -195,7 +258,7 @@ function tierParts(v: Vessel, tier: DrinkTier, k: Ramp): Part[] {
   return out;
 }
 
-const VESSELS: Record<string, (k: Ramp) => Vessel> = { glass: glassMug, pint, goblet, flask };
+const VESSELS: Record<string, (k: Ramp) => Vessel> = { glass: glassMug, pint, goblet, flask, horn };
 
 /** SAME-MODEL RULE (owner 4 Dec): the local angle of the mug handle (tavern/carryModels3d.ts turns the model so it points +x). */
 export const DRINK_HANDLE_ANGLE = HANDLE;

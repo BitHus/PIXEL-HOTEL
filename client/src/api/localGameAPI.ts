@@ -15,7 +15,7 @@ import {
   catchUpTavern, stepTavern, collectBrew, upgradeRoom,
   feedDucks,
   configForChoice, SAVE_BACKUP_KEY, START_CROPS, applyChange, cleanChatText, createNewPlayer, pickUpItem, readSave,
-  saveKey, saveSummary, arrangeState, hotbarToBag, moveSlot, toSaveText, type BookClaim, type TrophyRow, type QuestBoard, type SurveyBoard, type SkillsView, type GainList, type BarId, type GearId, type MineGearId,
+  saveKey, saveSummary, arrangeState, learnDue, type PotResult, type RecipeBookView, type StepsClaimed, hotbarToBag, moveSlot, toSaveText, type BookClaim, type TrophyRow, type QuestBoard, type SurveyBoard, type SkillsView, type GainList, type BarId, type GearId, type MineGearId,
   type PackOpenResult, type BlockResult, type ToyResult, type CastPlan, type FishBait, type ChopUpdate, type FishInput, type FishSession,
   type FishUpdate, type FishChestMemo, type LakesideView, type BookTab, type FarmView, type FoodId, type StirGrade, type SeedId, type DungeonInput,
   type DungeonRun, type DailyCryptView, type RunUpdate, type RunView, type ShopGearId, type MaterialId, type TavernClientEvent,
@@ -56,6 +56,9 @@ import { progressApi } from './progressApi.ts';
 import { surveyApi } from './surveyApi.ts';
 import { setCompanion, startOldHand, undoOldHand, stageView, townTalkFacts, townToday, unlocked, type StageView, type TodayExtras, type TownTalkFacts, type TownToday } from '@pixel-hotel/shared';
 import { stagingOn } from './stageFlag.ts';
+import { recipesApi } from './recipesApi.ts';
+import './recipesFlag.ts';
+import { setRecipeViewer } from './recipeViewer.ts';
 import { savesApi } from './savesApi.ts';
 import { tavernApi } from './tavernApi.ts';
 import { visitorsApi } from './visitorsApi.ts';
@@ -152,6 +155,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     this.grid = this.buildGrid();
     // Customers do not walk while the game is closed: catch up with maths only.
     this.catchUp();
+    setRecipeViewer(() => this.state.player);
   }
 
   /**
@@ -466,6 +470,12 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async handInCommission(slot: number, tzOffsetMin: number): Promise<{ gems: number; renown: number; tickets?: number; tokensLost?: number } | { refused: CommissionRefusal }> { return tavernApi.handInCommission(this, slot, tzOffsetMin); }
   async handInAllCommissions(tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[]; tickets?: number; tokensLost?: number }> { return tavernApi.handInAllCommissions(this, tzOffsetMin); }
   async getCravings(): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }> { return tavernApi.getCravings(this); }
+  async getRecipes(): Promise<RecipeBookView> { return recipesApi.getRecipes(this); }
+  async claimRenownSteps(): Promise<Omit<StepsClaimed, 'state'> | null> { return recipesApi.claimRenownSteps(this); }
+  async chooseRecipe(id: string): Promise<boolean> { return recipesApi.chooseRecipe(this, id); }
+  async tryPot(items: readonly string[]): Promise<PotResult | null> { return recipesApi.tryPot(this, items); }
+  async buyRecipe(id: string): Promise<boolean> { return recipesApi.buyRecipe(this, id); }
+  async seeRecipeNews(): Promise<void> { recipesApi.seeRecipeNews(this); }
   async getTavernCalendar(): ReturnType<GameAPI['getTavernCalendar']> { return tavernApi.getTavernCalendar(this); }
   async wipeCrumbs(key: string): Promise<boolean> { return tavernApi.wipeCrumbs(this, key); }
   async renameSignature(): Promise<SignatureView | null> { return tavernApi.renameSignature(this); }
@@ -654,7 +664,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     // Only events change what is worth saving; walking positions are not saved every step.
     // CODE HEALTH 5: coalesced (one write per SAVE_COALESCE_MS), flushed on hide / pagehide and by every explicit save.
     if (tavernEvents.length > 0 || swept.events.length > 0 || songs.events.length > 0) {
-      this.state = arrangeState(s);
+      this.state = arrangeState(learnDue(s));
       this.saveSoon();
     } else this.state = s;
     for (const e of tavernEvents) this.emitTavern(e);
@@ -722,7 +732,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   commit(state: GameState): void {
     const next = this.fold(state);
     if (!next) return;
-    this.state = arrangeState(next);
+    this.state = arrangeState(learnDue(next));
     this.save();
   }
 
@@ -735,7 +745,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   commitSoon(state: GameState): void {
     const next = this.fold(state);
     if (!next) return;
-    this.state = arrangeState(next);
+    this.state = arrangeState(learnDue(next));
     this.saveSoon();
   }
 

@@ -4,6 +4,7 @@
 // crop is for in the tavern). It replaces the "Not ripe
 // yet: N min" toast. It stays a short while (shared shortTextMs, at most CARD_MAX_MS 4 s), the time line ticks each second, and any press
 // elsewhere closes it. Never a button, never over a panel (fieldCard3d.css). No rules here.
+import { recipeViewer } from '../../api/recipeViewer.ts';
 import { CARD_MAX_MS, fieldCard, shortTextMs, type FieldErrand, type GameAPI, type Plant } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import './fieldCard3d.css';
@@ -67,7 +68,7 @@ export function createFieldCard3d(ui: HTMLElement, api: GameAPI) {
 
   const draw = (): string => {
     if (!shown) return '';
-    const c = fieldCard({ plant: shown.plant, now: shown.now(), found, watering, craved, errand });
+    const c = fieldCard({ plant: shown.plant, now: shown.now(), found, watering, craved, errand, who: recipeViewer() ?? {} });
     name.textContent = c.title;
     name.style.color = `var(--rank-${c.rank}, var(--ui-accent, #feae34))`;
     stage.textContent = c.stageText;

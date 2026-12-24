@@ -1,5 +1,6 @@
 // THE PANTRY CARD's words and lists (pure, tested): what the bag can cook and brew now, and what is in store. Drawn by pantryCard.ts.
-import { DRINK_TYPES, FOOD_TYPES, STOVE_BATCH_MAX, brewCards, getMaterialType, maxBatchWith, type DrinkId, type FoodId, type MaterialId } from '@pixel-hotel/shared';
+import { recipeViewer } from '../api/recipeViewer.ts';
+import { DRINK_TYPES, FOOD_TYPES, STOVE_BATCH_MAX, brewCards, getMaterialType, maxBatchWith, type DrinkId, type FoodId, type MaterialId, knowsRecipe } from '@pixel-hotel/shared';
 import { stoveRecipes } from './fishSupper.ts';
 
 export interface PantryList {
@@ -11,13 +12,13 @@ export interface PantryList {
   short: { dish: string; id: MaterialId; need: number } | null;
 }
 
-const INGREDIENTS: readonly MaterialId[] = [...new Set([...FOOD_TYPES, ...DRINK_TYPES].flatMap((t) => Object.keys(t.inputs) as MaterialId[]))];
+const ingredients = (): MaterialId[] => [...new Set([...FOOD_TYPES, ...DRINK_TYPES].filter((t) => knowsRecipe(recipeViewer(), t.id)).flatMap((t) => Object.keys(t.inputs) as MaterialId[]))];
 
 export function pantryList(bag: Partial<Record<MaterialId, number>>, batchMax = STOVE_BATCH_MAX): PantryList {
   const recipes = stoveRecipes(bag);
   const cook = recipes.ready.map((f) => ({ id: f.id, name: f.name, dishes: maxBatchWith(bag, f, batchMax) }));
-  const brew = brewCards(bag).filter((c) => c.can).map((c) => ({ id: c.id, name: getMaterialType(c.id).name, mugs: c.mugs }));
-  const store = INGREDIENTS.filter((id) => (bag[id] ?? 0) > 0).map((id) => ({ id, count: bag[id]! })).sort((a, b) => b.count - a.count);
+  const brew = brewCards(bag, false, recipeViewer()).filter((c) => c.can).map((c) => ({ id: c.id, name: getMaterialType(c.id).name, mugs: c.mugs }));
+  const store = ingredients().filter((id) => (bag[id] ?? 0) > 0).map((id) => ({ id, count: bag[id]! })).sort((a, b) => b.count - a.count);
   let short: PantryList['short'] = null;
   if (!cook.length && !brew.length) {
     let least = Infinity;
