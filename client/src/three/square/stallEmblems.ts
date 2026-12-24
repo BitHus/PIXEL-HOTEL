@@ -347,14 +347,14 @@ function inBadge(shape: BoardShape, x: number, y: number): boolean {
 }
 
 /**
- * A stall's sign: BADGE_H rows x BADGE_W palette names (null = see-through): a 1 px outline, a wood rim and plain boards painted in the
- * stall's awning colour, with the seams between them. Nothing is drawn on it. `closed` = a covered stall: grey boards. The iron arm is a real
+ * A stall's sign: BADGE_H rows x BADGE_W palette names (null = see-through): a 1 px outline, a wood rim (its shadow falls on the paint) and one plain field in the
+ * stall's awning colour. Nothing is drawn on it, no stripes either. `closed` = a covered stall: grey. The iron arm is a real
  * piece of the booth (stallBooths3d.ts).
  */
 export function stallBadge(id: StallId, awning: PaletteName, closed = false): Fill[][] {
   const { shape } = STALL_EMBLEMS[id];
   const field: PaletteName = closed ? 'steel' : awning;
-  const seam: PaletteName = SHADE[field] ?? 'night';
+  const shade: PaletteName = SHADE[field] ?? 'night';
   const g = grid(BADGE_W, BADGE_H);
   const depth: number[][] = g.map((row, y) => row.map((_, x) => (inBadge(shape, x, y) ? 99 : 0)));
   for (let pass = 1; pass < 5; pass++)
@@ -370,7 +370,7 @@ export function stallBadge(id: StallId, awning: PaletteName, closed = false): Fi
       const d = depth[y]![x]!;
       if (d === 0) continue;
       const lit = x + y < (BADGE_W + BADGE_H) / 2;
-      g[y]![x] = d === 1 ? 'outline' : d <= 3 ? (lit ? 'sand' : 'oak') : d === 4 && lit ? seam : y % 13 === 0 ? seam : field;
+      g[y]![x] = d === 1 ? 'outline' : d <= 3 ? (lit ? 'sand' : 'oak') : d === 4 && lit ? shade : field;
     }
   return g;
 }

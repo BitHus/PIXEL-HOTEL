@@ -31,11 +31,9 @@ export const tombRam: MobBuilder = (k) => {
     const [x, y] = [Math.sin(a) * 0.36, 0.05 + Math.cos(a) * 0.3];
     k.loft(body, [[0, 0.24, 0.13], [l * 0.5, 0.2, 0.11, 0, -0.03], [l, 0.03, 0.03, 0, -0.11]], FLEECE, { sides: 4, at: [x * 0.72, y * 0.8, z], rot: [-0.35, 0, -a], to: FLEECE_LIT });
   }
-  // ---- the slab, its cross, its moss, the chain round the belly
+  // ---- the slab (plain stone: no marks on things, owner 24 Dec), its moss, the chain round the belly
   const slab = k.joint(body, 'slab', 0, 0.36, -0.12);
   k.loft(slab, [[-0.05, 0.5, 0.56], [0.05, 0.47, 0.53]], ['steel', 'slate', 0.45], { mat: 'stone', to: ['silver', 'steel', 0.3], sides: 8, cut: 0.12, outline: true });
-  k.box(slab, 0.07, 0.02, 0.38, 'night', 0, 0.052, 0, { r: 0 });
-  k.box(slab, 0.25, 0.02, 0.07, 'night', 0, 0.052, 0.07, { r: 0 });
   k.loft(slab, [[-0.07, 0.2, 0.2], [0.03, 0.22, 0.2], [0.07, 0.12, 0.12]], MOSS, { sides: 6, at: [0.17, 0, -0.21], to: 'green' });
   for (const s of [-1, 1]) k.tube(body, [[s * 0.2, 0.4, -0.2], [s * 0.3, 0.2, -0.21], [s * 0.27, -0.12, -0.2]], [0.035, 0.035, 0.035], IRON, { ...iron, sides: 4 });
   const tail = k.joint(body, 'tail', 0, 0.06, -0.48);

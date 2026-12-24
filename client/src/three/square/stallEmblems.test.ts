@@ -27,7 +27,7 @@ describe('stall signs and map pins', () => {
           expect(row.length).toBe(BADGE_W);
           for (const c of row) if (c !== null) expect(isPaletteName(c)).toBe(true);
         }
-        // Outline, the two wood tones of the rim, the paint and its seam: no colour left for a picture.
+        // Outline, the two wood tones of the rim, the paint and the rim's shadow: no colour left for a picture.
         expect(new Set(p.flat().filter((c) => c !== null)).size).toBeLessThanOrEqual(5);
         // And both halves are the same (the rim's light aside).
         const paintAt = (x: number, y: number): boolean => ['sand', 'oak', 'outline', null].includes(p[y]![x]!);
