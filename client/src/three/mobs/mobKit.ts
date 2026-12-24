@@ -40,6 +40,8 @@ export interface PartOpts {
   grain?: 'x' | 'y' | 'z';
   /** A second colour that ends ragged (paint, wine): how much, 0..1, at a point of the JOINT's space. Only with kit.finish. */
   coat?: FinishPart['coat'];
+  /** Cut faces instead of a smooth skin: the carved look of 24 Dec. */
+  flat?: boolean;
   /** Baked vertex shading: changes the colour of one point (its place and facing in the joint's space). Runs last. */
   paint?: Paint;
 }
@@ -198,6 +200,82 @@ export function tubeGeo(points: readonly V3[], radii: readonly number[], sides =
   return g;
 }
 
+/** One storey of a loft: its height, width and depth, and how far its middle stands off the axis. */
+export type Ring = readonly [y: number, w: number, d: number, x?: number, z?: number];
+
+/**
+ * MOBS 24 DEC: a chunky carved shape, storey on storey (from the foot up), every face flat. 8 sides = a rectangle with cut corners (`cut` = the
+ * share of its short side), 6 = a hexagon with a flat front, 4 = a plain block. A storey of width 0 is a point. (storeys - 1) x sides x 2 + the two ends.
+ */
+export function loftGeo(rings: readonly Ring[], sides: 4 | 6 | 8 = 8, cut = 0.28): THREE.BufferGeometry {
+  const loop = ([y, w, d, x = 0, z = 0]: Ring): V3[] => {
+    const [a, b] = [w / 2, d / 2];
+    if (sides === 6) return [-30, 30, 90, 150, 210, 270].map((g): V3 => [x + Math.sin((g * Math.PI) / 180) * a, y, z + (Math.cos((g * Math.PI) / 180) * b) / 0.866]);
+    const c = sides === 4 ? 0 : cut * Math.min(w, d);
+    const all: V3[] = [[x + a - c, y, z + b], [x + a, y, z + b - c], [x + a, y, z - b + c], [x + a - c, y, z - b], [x - a + c, y, z - b], [x - a, y, z - b + c], [x - a, y, z + b - c], [x - a + c, y, z + b]];
+    return sides === 4 ? [all[0]!, all[2]!, all[4]!, all[6]!] : all;
+  };
+  const pos: number[] = [];
+  const tri = (a: V3, b: V3, c: V3): void => {
+    const n = [(b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])];
+    if (Math.hypot(n[0]!, n[1]!, n[2]!) > 1e-8) pos.push(...a, ...b, ...c);
+  };
+  const loops = rings.map(loop);
+  loops.slice(1).forEach((up, i) => {
+    const low = loops[i]!;
+    for (let k = 0; k < sides; k++) {
+      const m = (k + 1) % sides;
+      tri(low[k]!, low[m]!, up[m]!);
+      tri(low[k]!, up[m]!, up[k]!);
+    }
+  });
+  const [first, last] = [loops[0]!, loops[loops.length - 1]!];
+  for (let k = 1; k < sides - 1; k++) {
+    tri(first[0]!, first[k + 1]!, first[k]!);
+    tri(last[0]!, last[k]!, last[k + 1]!);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+export interface Cloth {
+  /** Width at the top and at the foot, and the length without its rags. */
+  w: number;
+  foot: number;
+  h: number;
+  /** How far each point of the foot hangs lower: as many as the cloth has points, so columns + 1. */
+  rags: readonly number[];
+  /** How far the sides come forward (a cape bends round a back; negative = an apron round a belly). */
+  bow?: number;
+  /** Depth of the pleats at the foot. */
+  fold?: number;
+  thick?: number;
+}
+/** A hanging cloth with real thickness: its top edge at y 0, folds that run down and a ragged foot; it hangs in the plane z = 0. */
+export function clothGeo({ w, foot, h, rags, bow = 0, fold = 0, thick = 0.03 }: Cloth): THREE.BufferGeometry {
+  const n = rags.length - 1;
+  const at = (i: number, low: boolean, back: boolean): V3 => {
+    const u = (i / n) * 2 - 1;
+    return [(u * (low ? foot : w)) / 2, low ? -h - rags[i]! : 0, bow * u * u + (low ? (i % 2 ? fold : -fold) : 0) + (back ? -thick : thick) / 2];
+  };
+  const pos: number[] = [];
+  const quad = (a: V3, b: V3, c: V3, d: V3): void => void pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+  for (let i = 0; i < n; i++) {
+    quad(at(i, true, false), at(i + 1, true, false), at(i + 1, false, false), at(i, false, false));
+    quad(at(i + 1, true, true), at(i, true, true), at(i, false, true), at(i + 1, false, true));
+    quad(at(i, true, true), at(i + 1, true, true), at(i + 1, true, false), at(i, true, false));
+    quad(at(i, false, false), at(i + 1, false, false), at(i + 1, false, true), at(i, false, true));
+  }
+  quad(at(0, true, true), at(0, true, false), at(0, false, false), at(0, false, true));
+  quad(at(n, true, false), at(n, true, true), at(n, false, true), at(n, false, false));
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
 /** A turned shape: [radius, height] from the foot up. */
 function turnGeo(profile: readonly (readonly [number, number])[], sides: number): THREE.BufferGeometry {
   return new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), sides);
@@ -290,6 +368,8 @@ export class MobKit {
   readonly glow: MobGlow;
   /** MOBS 22 DEC: baked form shading (undersides and feet of parts darker, tops lighter) and two-colour ramps (PartOpts.to). */
   grade = false;
+  /** MOBS 24 DEC: every part gets cut faces, also the round ones (PartOpts.flat switches one part). */
+  carved = false;
   /** The shared last step (models/finish.ts): grain, worn edges, crevice shadow, dirt. Set it before the first part; bake() runs it. */
   finish: (FinishOpts & { /** A name for this exact look: the finished meshes are kept, so the next one of its kind costs nothing. */ key?: string; /** Parts without a `mat` get one by their tone (STUFF), and the net is not cut finer: for the everyday mobs with a small budget. */ byTone?: boolean }) | null = null;
   private readonly pieces: Piece[] = [];
@@ -320,6 +400,7 @@ export class MobKit {
     const { lid, to, sheen } = o;
     const flat = geo.index ? geo.toNonIndexed() : geo;
     if (flat !== geo) geo.dispose();
+    if (o.flat ?? (this.carved && layer !== 'hull')) flat.computeVertexNormals();
     for (const name of Object.keys(flat.attributes)) if (name !== 'position' && name !== 'normal') flat.deleteAttribute(name);
     const q = rot instanceof THREE.Quaternion ? rot : new THREE.Quaternion().setFromEuler(new THREE.Euler(...(rot ?? [0, 0, 0])));
     flat.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...at), q, new THREE.Vector3(1, 1, 1)));
@@ -387,6 +468,20 @@ export class MobKit {
     const [ws, hs] = o.seg ?? [10, 7];
     this.put(j, lumpGeo(w, h, d, o.n, ws, hs, o.cut), color, o.layer ?? 'lit', [x, y, z], o.rot, o);
     if (this.outlined(o, Math.max(w, h, d))) this.put(j, lumpGeo(w + HULL * 2, h + HULL * 2, d + HULL * 2, o.n, 8, 5), 'orange', 'hull', [x, y, z], o.rot);
+  }
+
+  /** A carved shape of storeys (loftGeo), standing at `at`. It gets an elite outline only when asked (`outline: true`). */
+  loft(j: THREE.Group, rings: readonly Ring[], color: Tone, o: PartOpts & { sides?: 4 | 6 | 8; cut?: number; at?: V3 } = {}): void {
+    const at = o.at ?? [0, 0, 0];
+    this.put(j, loftGeo(rings, o.sides, o.cut), color, o.layer ?? 'lit', at, o.rot, o);
+    if (!this.elite || !o.outline) return;
+    const grown = rings.map(([y, w, d, x, z], i): Ring => [y + (i === 0 ? -HULL : i === rings.length - 1 ? HULL : 0), w + HULL * 2, d + HULL * 2, x, z]);
+    this.put(j, loftGeo(grown, o.sides, o.cut), 'orange', 'hull', at, o.rot);
+  }
+
+  /** A hanging cloth (clothGeo), its top edge at `at`. */
+  cloth(j: THREE.Group, c: Cloth, color: Tone, x: number, y: number, z: number, o: PartOpts = {}): void {
+    this.put(j, clothGeo(c), color, o.layer ?? 'lit', [x, y, z], o.rot, o);
   }
 
   /** A tapering tube through points in the joint's space. */
@@ -587,6 +682,30 @@ export function fling(o: THREE.Object3D, d: number, s: number, v: { x?: number; 
   o.rotation.z += (spin.z ?? 0) * run;
 }
 
+/** The share of `strike` at which the blow lands: before it the body still swings (mobs/wire.ts Beat starts that before the rule's moment). */
+export const HIT = 0.3;
+
+/** The three parts of an attack as weights of poses. They run into each other: at no moment does the body stand in its rest pose in between. */
+export interface Blow {
+  /** Drawn back. */
+  w: number;
+  /** Struck out: 1 at the hit, held a moment, back to 0. */
+  hit: number;
+  /** The jolt right after the hit: 1 at the hit, gone soon after. */
+  jar: number;
+}
+/** Out of a held wind-up it swings FASTER AND FASTER into the hit, stays there with a jolt, and comes back slowly. */
+export function blow(p: { windup: number; strike: number }): Blow {
+  const s = p.strike;
+  if (s <= 0 || s >= 1) return { w: anticipate(p.windup), hit: 0, jar: 0 };
+  if (s < HIT) {
+    const k = (s / HIT) ** 1.9;
+    return { w: 1 - k, hit: k, jar: 0 };
+  }
+  const after = (s - HIT) / (1 - HIT);
+  return { w: 0, hit: 1 - span(after, 0.3, 1), jar: Math.exp(-after * 9) * (1 - after) };
+}
+
 /** The blow itself as a pose: out fast (0..0.3), held, back to rest by 1. */
 export const lash = (s: number): number => (s <= 0 || s >= 1 ? 0 : s < 0.3 ? 1 - (1 - s / 0.3) ** 2 : 1 - span(s, 0.5, 1));
 
@@ -600,6 +719,8 @@ export interface MobModel {
   nap?: number;
   /** How long its death runs in the crypt (s). */
   deathS?: number;
+  /** How long it takes from the hit back to rest (s). Missing = STRIKE_S (mobs/wire.ts). */
+  strikeS?: number;
   /** It plays its own flinch (animate reads p.hurt): the shared squash and jolt are only half as strong. */
   flinch?: boolean;
   animate(p: Required<import('./mobTypes.ts').MobPose>): void;

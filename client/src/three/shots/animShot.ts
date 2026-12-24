@@ -3,13 +3,12 @@
 // It drives the REAL code: Character (doll) and createMob + livePose (mobs) with the rules' own times, in steps of 1/60 s. No run rules: a leap or
 // charge that the rule moves over the floor stays in place here.
 import * as THREE from 'three';
-import { ENEMIES, guestLook, HOTEL_WALK_SPEED, type EnemyKind } from '@pixel-hotel/shared';
+import { BOSS_RAIN_WINDUP_MS, BOSS_SLAM_WINDUP_MS, ENEMIES, guestLook, HOTEL_WALK_SPEED, type EnemyKind } from '@pixel-hotel/shared';
 import { Character, type Gesture } from '../character.ts';
 import { ISO_PITCH, ISO_YAW0 } from '../core/isoCamera.ts';
-import { STRIKE_S } from '../crypt/cryptMobs3d.ts';
 import { U } from '../kit.ts';
 import { createMob, MOB_KINDS, type Mob, type MobKind } from '../mobs/createMob.ts';
-import { livePose, MOB_HURT_S, mobKindOf } from '../mobs/wire.ts';
+import { Beat, livePose, MOB_HURT_S, mobKindOf } from '../mobs/wire.ts';
 import { EMOTE_GESTURES, EMOTE_PERIOD_S, type EmoteGesture } from '../people/emotePoses.ts';
 import { routeLeft, stepGait } from '../people/gait.ts';
 import { HELD_IDS, lookOf, type HeldId } from '../people/look3d.ts';
@@ -46,7 +45,7 @@ interface Clip {
 
 const DOLL_LOOPS: readonly Gesture[] = ['cheer', 'eat', 'drink', 'talk', 'drum', 'knit', 'warm', 'stir'];
 const DOLL_MOVES = ['walk', 'start', 'idle', 'sit', 'wave', ...Object.keys(ACTION_MS), ...DOLL_LOOPS, ...EMOTE_GESTURES];
-const MOB_MOVES = ['walk', 'idle', 'attack', 'hurt', 'death'];
+const MOB_MOVES = ['walk', 'idle', 'attack', 'slam', 'rain', 'hurt', 'death'];
 /** A clock that does not start in a blink or at a round number. */
 const CLOCK = 11.3;
 
@@ -121,12 +120,17 @@ function mobClip(ref: AnimRef): Clip {
   if (ref.move === 'idle') return { ...base, loop: true, period: 'free', dur: 3, step: (t) => m.update(pose(t)) };
   if (ref.move === 'hurt') return { ...base, loop: false, dur: MOB_HURT_S + 0.15, step: (t) => m.update(pose(t, 0, t > 0 ? t : -1)) };
   if (ref.move === 'death') return { ...base, loop: false, dur: m.deathS, step: (t) => m.update({ ...pose(t), death: Math.min(0.999, Math.max(0, t / m.deathS)) }) };
-  const w = rule.windupMs / 1000;
+  const act = ref.move === 'slam' || ref.move === 'rain' ? ref.move : null; // the Bone King's other two
+  if (act && foe !== 'bone_king') throw new Error(`only the boss has "${act}"`);
+  const w = (act === 'slam' ? BOSS_SLAM_WINDUP_MS : act === 'rain' ? BOSS_RAIN_WINDUP_MS : rule.windupMs) / 1000;
   if (w <= 0) throw new Error(`${kind} never strikes (its windupMs is 0)`);
-  return { ...base, loop: false, dur: w + STRIKE_S + 0.2, windup: w * 1000, hit: w * 1000, back: (w + STRIKE_S) * 1000, step(t) {
-    const p = pose(t, t > 0 && t < w ? t / w : 0);
-    const since = (t - w) / STRIKE_S;
-    if (since >= 0 && since < 1) p.strike = Math.max(0.001, since);
+  // The rule counts in steps of 100 ms; the crypt's own clock (mobs/wire.ts Beat) draws what lies between.
+  const beat = new Beat();
+  return { ...base, loop: false, dur: w + m.strikeS + 0.2, windup: w * 1000, hit: w * 1000, back: (w + m.strikeS) * 1000, step(t, dt) {
+    const left = t > 0 && t < w - 1e-6 ? w * 1000 - Math.floor((t * 1000) / 100 + 1e-6) * 100 : 0;
+    const p = pose(t);
+    if (act) p.act = act;
+    Object.assign(p, beat.step(dt, left, left > 0 ? 1 - left / (w * 1000) : 0, m.strikeS));
     m.update(p);
   } };
 }

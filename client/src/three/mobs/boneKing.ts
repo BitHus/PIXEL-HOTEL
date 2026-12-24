@@ -1,171 +1,211 @@
-// THE BONE KING (boss, MOBS 22 DEC): twice as broad as he needs to be, hunched under his own crown. A furnace burns where his heart was
-// and shows through the ribs; old skulls sit on his shoulders; the cape is torn; his mace is somebody's gravestone on a pole, chained on.
-// Walk = a stomp that shakes the cape. Wind-ups per move: MELEE = the stone goes back over one shoulder; SLAM = both hands, high over
-// the crown, up on his toes; RAIN = he leans on the mace, head thrown back, the free claw raised and the furnace flaring. Blow = the
-// chop. Death = he sinks to his knees, then the bones let go and the crown rolls.
-import { anticipate, ease, lash, lerp, span, tremble, type MobBuilder } from './mobKit.ts';
-import { bonesFall, bonesWalk, buildBones, skullOn } from './rattlebones.ts';
+// THE BONE KING (boss; carved anew 24 Dec, ideas from the sheet mobs-crypt: the bone knight's plates and the custodian's hollow chest). A
+// mountain of a skeleton: shoulders three times as wide as his hips, arms down to his knees, a small angry skull hung low between them under a
+// tall crown. His chest is an open cage of thick ribs with one cold light in it. His hammer is somebody's gravestone on a pole; it stands on the
+// floor beside him because even he will not carry it for nothing.
+// Walk = a stomp, the stone dragged behind. MELEE = the stone goes back over one shoulder and comes down in front. SLAM = both fists on the pole,
+// high over the crown, up on his toes, straight down. RAIN = he leans on the stone, head thrown back, one claw calling to the ceiling; the blow
+// tears it down. STUCK = down on one knee over the pole, the cage wide open. Death = the light goes out, he falls to his knees, the bones let go.
+// The ARMOUR pieces each sit on their own joint (armor_<id>, ids = shared BOSS_ARMOR_PIECES): crypt/boss3d.ts hides one and drops a copy of it.
+import { blow, clamp01, ease, HIT, lerp, span, tremble, type MobBuilder, type Tint } from './mobKit.ts';
+import { beat, level, paceOf, placeIn, stepAt, toFloor, turnTo, type Gait } from './mobRig.ts';
+import { WINE, WINE_LIT } from './rattlebones.ts';
+import { BONE, BONE_DEEP, BONE_LIT, bone, crumble, deadJoints, HOLLOW, iron, IRON, longBone, skull, stand, type Dead } from './undead.ts';
 
-const KING_SCALE = 1.4;
+const HIP = 0.6;
+const DEATH = 1.8;
+/** Old gold: a dull metal, no glow. */
+const CROWN: Tint = [['tan', 'gold', 0.45], 'slate', 0.22];
+const CROWN_LIT: Tint = [['gold', 'butter', 0.45], 'silver', 0.25];
+const STONE: Tint = ['steel', 'slate', 0.45];
+const STONE_LIT: Tint = ['silver', 'steel', 0.3];
+const stone = { mat: 'stone', to: STONE_LIT } as const;
 
 export const boneKing: MobBuilder = (k) => {
   k.grade = true;
-  const f = buildBones(k, 'orange', 1.05);
-  // The crown: a heavy band, seven uneven tines, one broken.
-  k.turn(f.head, [[0.29, 0], [0.335, 0.02], [0.33, 0.13], [0.27, 0.13], [0.27, 0.0]], 'tan', 0, 0.43, -0.01, { sides: 11, outline: false, to: 'gold' });
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2;
-    const h = i === 2 ? 0.1 : i === 0 ? 0.36 : i % 2 ? 0.25 : 0.2;
-    const [x, z] = [Math.sin(a), Math.cos(a)];
-    k.tube(f.head, [[x * 0.31, 0.53, z * 0.31 - 0.01], [x * 0.36, 0.55 + h * 0.6, z * 0.36 - 0.01], [x * 0.39, 0.55 + h, z * 0.39 - 0.01]], [0.085, 0.055, i === 2 ? 0.045 : 0.01], 'gold', { sides: 4, outline: false, to: 'butter' });
+  const j = deadJoints(k, { hip: HIP, wide: 0.25, thigh: 0.27, shin: 0.25, leg: 0.08, ankle: 0.11, toe: 0.3, waist: 0.12, shoulder: [0.6, 0.6, 0.06], upper: 0.36, fore: 0.38 });
+  for (const l of j.legs) {
+    longBone(k, l.top, l.a, 0.09);
+    longBone(k, l.mid, l.b, 0.085);
+    // A shin plate and a foot like a paving stone.
+    k.loft(l.mid, [[-0.22, 0.17, 0.1, 0, 0.06], [-0.05, 0.24, 0.12, 0, 0.075], [0.06, 0.13, 0.08, 0, 0.08]], IRON, { ...iron });
+    k.loft(l.end, [[-0.11, 0.33, 0.45, 0, 0.08], [-0.01, 0.3, 0.38, 0, 0.05], [0.07, 0.17, 0.18, 0, -0.02]], BONE_DEEP, { ...bone, to: BONE, cut: 0.22 });
   }
-  k.lump(f.head, 0.55, 0.3, 0.55, 'crimson', 0, 0.55, -0.01, { n: 2.4, seg: [9, 4], cut: 0.5, outline: false, to: 'red' });
-  k.gem(f.head, 0.075, 'red', 0, 0.5, 0.325, { layer: 'glow' });
-  // The beard: three plaited tails.
-  for (const [x, l] of [[-0.09, 0.2], [0, 0.3], [0.09, 0.2]] as const) k.tube(f.jaw, [[x, -0.08, 0.2], [x * 1.1, -0.08 - l * 0.6, 0.25], [x * 0.8, -0.1 - l, 0.23]], [0.065, 0.055, 0.012], 'steel', { mat: 'plain', sides: 4, to: 'white', outline: false });
-  // The furnace behind the ribs.
-  const heart = k.joint(f.chest, 'heart', 0, 0.27, 0.08);
-  k.lump(heart, 0.3, 0.24, 0.23, 'orange', 0, 0, 0, { layer: 'glow', seg: [7, 4], to: 'gold' });
-  // The fur collar: a lumpy ruff.
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    k.lump(f.chest, 0.23, 0.17, 0.2, 'steel', Math.sin(a) * 0.31, 0.44 + Math.cos(a) * -0.03, Math.cos(a) * 0.22 - 0.03, { mat: 'plain', seg: [6, 3], to: 'silver', outline: false });
+  k.loft(j.hips, [[-0.13, 0.26, 0.24], [0.0, 0.52, 0.38], [0.11, 0.42, 0.32]], BONE_DEEP, { ...bone, to: BONE });
+
+  // ---- the trunk: a dark hollow under a huge yoke of shoulder, three thick ribs a side that do not meet in front
+  k.loft(j.chest, [[-0.08, 0.26, 0.24, 0, -0.04], [0.1, 0.5, 0.36, 0, -0.06], [0.38, 0.76, 0.42, 0, -0.06], [0.56, 0.8, 0.4, 0, -0.02]], HOLLOW);
+  k.loft(j.chest, [[0.5, 1.02, 0.42, 0, 0.0], [0.62, 1.16, 0.54, 0, 0.01], [0.76, 0.72, 0.42, 0, -0.02]], BONE_DEEP, { ...bone, to: BONE, outline: true });
+  for (const t of [-1, 1]) for (const [y, w, z] of [[0.44, 0.47, 0.32], [0.28, 0.42, 0.31], [0.13, 0.33, 0.27]] as const)
+    k.tube(j.chest, [[t * w * 0.7, y + 0.07, -0.2], [t * w, y + 0.02, 0.03], [t * w * 0.78, y - 0.04, z - 0.04], [t * 0.15, y - 0.065, z + 0.03]], [0.055, 0.068, 0.068, 0.045], BONE, { sides: 5, ...bone });
+  const heart = k.joint(j.chest, 'heart', 0, 0.3, 0.17);
+  k.gem(heart, 0.12, 'cyan', 0, 0, 0, { layer: 'glow', to: 'white' });
+  const halo = k.halo(heart, 0.3, 'cyan', 0.2, 0, 0, 0.12);
+
+  const f: Dead = { ...j, ...skull(k, j.chest, [0, 0.62, 0.3], { s: 0.58, eye: 'cyan', angry: 0.42 }) };
+  // ---- the crown: a heavy band, five tines of unequal height, one broken off
+  const crown = k.joint(f.head, 'crown', 0, 0.44, -0.01);
+  k.loft(crown, [[-0.05, 0.62, 0.58], [0.0, 0.67, 0.63], [0.09, 0.66, 0.62], [0.1, 0.52, 0.48]], CROWN, { mat: 'brass', to: CROWN_LIT, cut: 0.3 });
+  for (const [a, h] of [[0, 0.4], [1.05, 0.26], [2.1, 0.32], [3.14, 0.24], [4.19, 0.3], [5.24, 0.09]] as const) {
+    const [x, z] = [Math.sin(a) * 0.29, Math.cos(a) * 0.27];
+    k.loft(crown, [[0.04, 0.2, 0.1], [0.1 + h * 0.45, 0.15, 0.08, 0, 0.02], [0.1 + h, h < 0.1 ? 0.13 : 0.015, h < 0.1 ? 0.06 : 0.015, 0, 0.045]], CROWN, { mat: 'brass', to: CROWN_LIT, sides: 4, at: [x, 0, z], rot: [0, a, 0] });
   }
-  // D17 CRYPT 3: the ARMOUR pieces each sit on their own joint (armor_<id>, ids = shared BOSS_ARMOR_PIECES) so crypt/boss3d.ts can
-  // hide one and drop a copy of it with a clatter when a phase begins.
+  k.gem(crown, 0.07, 'cyan', 0, 0.09, 0.325, { layer: 'glow' });
+
+  // ---- the arms: thick bones, a cuff of plates, fists like boulders
+  for (const [i, a] of j.arms.entries()) {
+    const t = i ? 1 : -1;
+    longBone(k, a.top, a.a, 0.1);
+    longBone(k, a.mid, a.b, 0.09);
+    k.loft(a.mid, [[-0.33, 0.27, 0.27], [-0.2, 0.31, 0.3], [-0.06, 0.22, 0.22]], IRON, { ...iron });
+    k.spike(a.mid, 0.06, 0.18, BONE_DEEP, t * 0.12, -0.16, -0.04, { rot: [0, 0, -t * 1.2], sides: 4, to: BONE_LIT, mat: 'wax' });
+    k.loft(a.end, [[-0.23, 0.24, 0.25, 0, 0.02], [-0.11, 0.33, 0.33], [0.04, 0.22, 0.22]], BONE, { ...bone, cut: 0.24 });
+    for (const x of [-0.095, 0, 0.095]) k.box(a.end, 0.08, 0.17, 0.07, BONE_LIT, x, -0.13, 0.165, { r: 0, ...bone });
+  }
+
+  // ---- armour: left shoulder = a stack of plates with three horns; right shoulder = an old helm that still has somebody in it
+  const padL = k.joint(j.chest, 'armor_pauldron_l', -0.62, 0.66, 0.02);
+  k.loft(padL, [[-0.16, 0.42, 0.5, -0.05], [-0.03, 0.54, 0.6, -0.04], [0.14, 0.42, 0.46, 0], [0.22, 0.2, 0.22, 0.04]], IRON, { ...iron, cut: 0.3, rot: [0, 0, 0.3], outline: true });
+  k.loft(padL, [[-0.2, 0.5, 0.56, -0.07], [-0.12, 0.58, 0.64, -0.06]], CROWN, { mat: 'brass', to: CROWN_LIT, cut: 0.3, rot: [0, 0, 0.3] });
+  for (const [x, y, z, h, r] of [[-0.2, 0.08, 0.13, 0.3, 0.85], [-0.12, 0.17, -0.03, 0.42, 0.5], [-0.22, 0.05, -0.17, 0.26, 0.95]] as const) k.loft(padL, [[0, 0.17, 0.17], [h * 0.5, 0.12, 0.12, 0.02], [h, 0.012, 0.012, 0.09]], BONE_DEEP, { sides: 6, at: [x, y, z], rot: [0, 0, r], to: BONE_LIT, mat: 'wax' });
+  const padR = k.joint(j.chest, 'armor_pauldron_r', 0.62, 0.66, 0.02);
+  k.loft(padR, [[-0.16, 0.42, 0.5, 0.05], [-0.03, 0.54, 0.6, 0.04], [0.1, 0.44, 0.48, 0], [0.16, 0.3, 0.32, -0.02]], IRON, { ...iron, cut: 0.3, rot: [0, 0, -0.3], outline: true });
+  k.loft(padR, [[-0.2, 0.5, 0.56, 0.07], [-0.12, 0.58, 0.64, 0.06]], CROWN, { mat: 'brass', to: CROWN_LIT, cut: 0.3, rot: [0, 0, -0.3] });
+  k.loft(padR, [[0.08, 0.2, 0.22, 0, 0.02], [0.17, 0.3, 0.28], [0.27, 0.28, 0.28], [0.33, 0.16, 0.16]], BONE_DEEP, { ...bone, to: BONE, at: [0.05, 0, 0.02], rot: [0, 0.35, -0.12] });
+  for (const e of [-1, 1]) k.box(padR, 0.085, 0.09, 0.05, HOLLOW, 0.1 + e * 0.07, 0.2, 0.155 - e * 0.025, { r: 0, rot: [0, 0.35, -0.12] });
+  const plate = k.joint(j.chest, 'armor_breastplate', 0, 0.06, 0.18);
+  k.loft(plate, [[-0.13, 0.2, 0.1, 0, 0.0], [-0.02, 0.5, 0.17, 0, 0.02], [0.07, 0.56, 0.17, 0, 0.02]], IRON, { ...iron });
+  k.loft(plate, [[0.05, 0.6, 0.2, 0, 0.02], [0.1, 0.6, 0.2, 0, 0.02]], CROWN, { mat: 'brass', to: CROWN_LIT });
+  const belt = k.joint(j.chest, 'armor_belt', 0, -0.1, 0);
+  k.loft(belt, [[-0.06, 0.5, 0.42], [0.05, 0.5, 0.42]], 'walnut', { mat: 'wood', to: 'oak' });
+  k.loft(belt, [[-0.09, 0.14, 0.07], [0.01, 0.22, 0.08], [0.08, 0.14, 0.07]], CROWN, { mat: 'brass', to: CROWN_LIT, at: [0, 0, 0.22], sides: 6 });
+  k.cloth(belt, { w: 0.3, foot: 0.36, h: 0.2, rags: [0.02, 0.09, 0.04, 0.12, 0.0], fold: 0.015 }, WINE, 0, -0.03, 0.22, { to: WINE_LIT });
+
+  // ---- the cape: a torn collar on the yoke, a cloth in two lengths so the hem lags behind
+  k.loft(j.chest, [[0.66, 0.96, 0.5, 0, -0.1], [0.76, 0.86, 0.42, 0, -0.12], [0.92, 0.6, 0.2, 0, -0.22]], WINE, { to: WINE_LIT, cut: 0.3 });
+  const cape = k.joint(j.chest, 'cape', 0, 0.7, -0.33);
+  k.cloth(cape, { w: 0.98, foot: 1.14, h: 0.52, rags: [0, 0, 0, 0, 0, 0, 0], bow: 0.13, fold: 0.03, thick: 0.05 }, WINE, 0, 0, 0, { to: WINE_LIT });
+  const hem = k.joint(cape, 'hem', 0, -0.49, 0);
+  k.cloth(hem, { w: 1.12, foot: 1.32, h: 0.4, rags: [0.14, 0, 0.2, 0.04, 0.16, 0.02, 0.18], bow: 0.13, fold: 0.045, thick: 0.045 }, [WINE, 'ink', 0.35], 0, 0, 0, { to: WINE });
+
+  // ---- the hammer: +z out of the fist to a gravestone, cross and crack, chained on
+  const mace = k.joint(j.arms[1]!.end, 'mace', 0, -0.1, 0.03);
+  k.loft(mace, [[-0.4, 0.09, 0.09], [0.52, 0.09, 0.09]], 'walnut', { mat: 'wood', sides: 6, rot: [Math.PI / 2, 0, 0], to: 'oak' });
+  k.box(mace, 0.13, 0.13, 0.08, IRON, 0, 0, -0.4, { r: 0, ...iron });
+  k.loft(mace, [[0.36, 0.52, 0.24], [0.8, 0.52, 0.24], [0.93, 0.38, 0.23], [0.98, 0.18, 0.2]], STONE, { ...stone, cut: 0.16, rot: [Math.PI / 2, 0, 0], outline: true });
+  k.loft(mace, [[0.33, 0.6, 0.31], [0.42, 0.6, 0.31]], STONE, { ...stone, cut: 0.16, rot: [Math.PI / 2, 0, 0] });
   for (const s of [-1, 1]) {
-    const pad = k.joint(f.chest, s < 0 ? 'armor_pauldron_l' : 'armor_pauldron_r', s * 0.45, 0.45, 0);
-    k.lump(pad, 0.4, 0.3, 0.42, 'dusk', 0, 0, 0, { n: 2.6, seg: [9, 5], cut: 0.62, outline: false, rot: [0, 0, -s * 0.25], to: 'steel' });
-    k.turn(pad, [[0.17, 0], [0.225, 0.02], [0.2, 0.05], [0.13, 0.07]], 'tan', s * 0.01, -0.05, 0, { sides: 9, outline: false, rot: [0, 0, -s * 0.25], to: 'gold' });
-    // An old skull looks out over each shoulder.
-    k.lump(pad, 0.21, 0.19, 0.2, 'sand', s * 0.05, 0.14, 0.05, { seg: [7, 4], outline: false, to: 'cream' });
-    for (const e of [-1, 1]) k.lump(pad, 0.06, 0.065, 0.04, 'outline', s * 0.05 + e * 0.045, 0.14, 0.145, { seg: [5, 3], outline: false });
-    k.tube(pad, [[s * 0.13, 0.06, -0.06], [s * 0.27, 0.15, -0.08], [s * 0.3, 0.28, -0.08]], [0.06, 0.04, 0.008], 'steel', { sides: 4, outline: false, to: 'white' });
+    k.box(mace, 0.075, 0.02, 0.36, 'night', 0, s * 0.118, 0.7, { r: 0 });
+    k.box(mace, 0.24, 0.02, 0.075, 'night', 0, s * 0.118, 0.76, { r: 0 });
   }
-  const plate = k.joint(f.chest, 'armor_breastplate', 0, 0.12, 0.13);
-  k.box(plate, 0.46, 0.14, 0.13, 'dusk', 0, 0, 0.02, { r: 0.045, outline: false, to: 'steel' });
-  k.box(plate, 0.5, 0.045, 0.15, 'gold', 0, 0.075, 0.02, { r: 0.018, outline: false });
-  k.spike(plate, 0.08, 0.13, 'gold', 0, 0.07, 0.08, { rot: [0.25, 0, 0], sides: 4, outline: false });
-  const belt = k.joint(f.chest, 'armor_belt', 0, -0.01, 0);
-  k.turn(belt, [[0.03, -0.05], [0.235, -0.03], [0.235, 0.05], [0.03, 0.07]], 'walnut', 0, 0, 0, { sides: 9, outline: false, to: 'oak' });
-  k.lump(belt, 0.17, 0.15, 0.09, 'gold', 0, 0, 0.22, { n: 3, seg: [6, 4], outline: false, to: 'butter' });
-  k.sheet(belt, [[-0.13, 0], [0.13, 0], [0.15, -0.27], [0.06, -0.2], [0, -0.33], [-0.07, -0.21], [-0.14, -0.29]], 'crimson', 0, -0.02, 0.2, { to: 'red' });
-  // The cape in two joints, so the hem lags behind.
-  const cape = k.joint(f.chest, 'cape', 0, 0.42, -0.2);
-  k.box(cape, 0.82, 0.44, 0.06, 'crimson', 0, -0.2, -0.02, { r: 0.025, taper: 0.8, to: 'red' });
-  const hem = k.joint(cape, 'hem', 0, -0.4, -0.02);
-  k.sheet(hem, [[-0.41, 0.02], [0.41, 0.02], [0.5, -0.4], [0.36, -0.27], [0.27, -0.47], [0.13, -0.31], [0.02, -0.5], [-0.14, -0.3], [-0.25, -0.46], [-0.36, -0.3], [-0.51, -0.44]], 'plum', 0, 0, 0, { to: 'crimson' });
-  // The mace: a gravestone on a pole.
-  const mace = k.joint(f.hands[1]!, 'mace', 0.02, 0, 0.02);
-  k.tube(mace, [[0, 0, -0.3], [0, 0, 0.55]], [0.045, 0.045], 'walnut', { sides: 6, outline: false, to: 'oak' });
-  k.box(mace, 0.4, 0.17, 0.36, 'slate', 0, 0, 0.62, { r: 0.03, outline: false, to: 'silver' });
-  k.lump(mace, 0.4, 0.17, 0.38, 'slate', 0, 0, 0.8, { n: 3.2, seg: [8, 5], outline: false, to: 'silver' });
-  for (const s of [-1, 1]) {
-    k.box(mace, 0.045, 0.016, 0.27, 'night', 0, s * 0.088, 0.74, { outline: false, r: 0 });
-    k.box(mace, 0.17, 0.016, 0.045, 'night', 0, s * 0.088, 0.79, { outline: false, r: 0 });
-  }
-  k.tube(mace, [[-0.21, 0.1, 0.52], [0.0, 0.12, 0.6], [0.21, 0.1, 0.66]], [0.03, 0.03, 0.03], 'dusk', { sides: 4, outline: false, to: 'steel' });
-  k.tube(mace, [[-0.21, -0.1, 0.66], [0.0, -0.12, 0.6], [0.21, -0.1, 0.52]], [0.03, 0.03, 0.03], 'dusk', { sides: 4, outline: false, to: 'steel' });
-  k.pose.scale.setScalar(KING_SCALE);
-  const DEATH = 1.8;
+
+  const g: Gait = { speed: paceOf('bone_king'), stride: 0.66, duty: 0.62, lift: 0.15 };
   return {
-    height: 2.35, radius: 0.72, tell: 'orange', nap: 0.7, deathS: DEATH, flinch: true,
+    height: 2.35, radius: 0.72, tell: 'red', nap: 0.7, deathS: DEATH, strikeS: 0.85, flinch: true,
     animate(p) {
-      const step = bonesWalk(f, p, 5.2, 0.09);
-      f.legs.forEach((leg, i) => {
-        leg.position.x += i ? 0.07 : -0.07;
-        leg.scale.set(1.35, 1, 1.35);
-      });
-      // Wide and hunched: the head hangs forward between the shoulders.
-      f.chest.scale.set(f.chest.scale.x * 1.16, f.chest.scale.y, f.chest.scale.z * 1.12);
-      f.chest.rotation.x += 0.13;
-      f.head.position.z += 0.08;
-      f.head.rotation.x = -0.22;
-      f.head.scale.set(1 / 1.16, 1, 1 / 1.12);
-      const hit = lash(p.strike);
-      const w = anticipate(p.windup) * (1 - hit);
-      const slam = p.act === 'slam' ? 1 : 0;
-      const rain = p.act === 'rain' ? 1 : 0;
-      const [free, swing] = [f.arms[0]!, f.arms[1]!];
-      const [freeE, swingE] = [f.elbows[0]!, f.elbows[1]!];
-      // At rest the stone stands on the floor beside him; walking he drags it.
-      swing.rotation.set(-0.2 + step * 0.1, 0, 0.42);
-      swingE.rotation.x = -0.35;
-      mace.rotation.x = lerp(0.72, 0.6, p.move);
-      free.rotation.x = -0.15 - step * 0.45;
-      free.rotation.z = -0.42;
+      const { w, hit, jar } = blow(p);
+      const [slam, rain] = [p.act === 'slam' ? 1 : 0, p.act === 'rain' ? 1 : 0];
+      const melee = 1 - slam - rain;
+      const calm = (1 - w) * (1 - hit);
+      const stuck = p.dazed * calm;
+      const m = p.move * calm * (1 - stuck);
+      const u = beat(g, p.t);
+      const a = u * Math.PI * 2;
+      const breath = Math.sin(p.t * 1.7);
+      // Every foot that comes down shakes him: a short dip twice a round.
+      const thud = Math.exp(-(((u * 2) % 1) + 1) % 1 * 5) * m;
+      const [free, arm] = [f.arms[0]!, f.arms[1]!];
+      // Down on his knees first, then everything lets go.
+      const kneel = ease(p.death / 0.24);
+      const gone = clamp01((p.death - 0.34) / 0.66);
+
+      // ---- the body
+      f.hips.position.x += Math.sin(a) * 0.07 * m;
+      f.hips.position.y += -0.03 + breath * 0.006 - 0.05 * thud + 0.03 * m - w * (0.09 * melee - 0.05 * slam + 0.05 * rain) - hit * (0.1 * melee + 0.09 * slam + 0.08 * rain) - 0.05 * jar - 0.26 * stuck - 0.04 * p.hurt - 0.3 * kneel;
+      f.hips.position.z += -0.12 * w * (1 - rain) + 0.2 * hit * melee + 0.05 * hit * slam;
+      f.hips.rotation.y = Math.sin(a) * 0.12 * m;
+      f.chest.rotation.x = 0.2 + breath * 0.025 + 0.06 * m + 0.07 * thud
+        + w * (-0.34 * melee - 0.42 * slam - 0.42 * rain) + hit * (0.22 * melee + 0.3 * slam + 0.2 * rain) + 0.12 * jar + 0.26 * stuck - 0.22 * p.hurt + 0.28 * kneel + tremble(p.windup, p.t, 0.018);
+      f.chest.rotation.y = -Math.sin(a) * 0.13 * m + melee * (0.6 * w - 0.45 * hit) - rain * 0.25 * w + Math.sin(p.hurt * 7) * 0.12 * p.hurt;
+      f.chest.rotation.z = Math.cos(a) * 0.07 * m + 0.06 * w * melee - 0.12 * stuck;
+      const lean = f.chest.rotation.x;
+
+      // ---- the head hangs low and never leaves you; in the rain it is thrown back
+      f.head.rotation.x = 0.12 - 0.85 * lean + 0.1 * hit + 0.3 * stuck + 0.45 * kneel - rain * (0.55 * w - 0.3 * hit) - 0.25 * p.hurt + 0.05 * thud;
+      f.head.rotation.y = -f.chest.rotation.y * 0.8 + Math.sin(p.t * 0.55) * 0.3 * calm * (1 - m) * (1 - stuck);
+      f.head.rotation.z = -f.chest.rotation.z + Math.sin(p.t * 4) * 0.1 * stuck + Math.sin(p.hurt * 9) * 0.22 * p.hurt;
+      f.jaw.rotation.x = 0.04 + 0.03 * breath + 0.5 * w + 0.35 * hit + 0.3 * stuck + 0.4 * p.hurt + 0.4 * kneel;
+
+      // ---- the hammer arm: the stone stands beside him; walking he drags it behind
+      arm.top.rotation.set(-0.42 - lean * 0.7 + 0.03 * breath, 0, 0.24);
+      arm.mid.rotation.x = -0.62;
+      turnTo(arm.top, m, 0.5 - lean * 0.6 + Math.sin(a) * 0.08, 0, 0.34);
+      turnTo(arm.mid, m, -0.25);
+      let pitch = lerp(1.2, 2.45 + Math.sin(a * 2) * 0.03, m);
+      // Up: over one shoulder, or straight over the crown with both fists.
+      if (!rain) {
+        turnTo(arm.top, w, slam ? -2.75 : -2.55, 0, slam ? -0.12 : 0.36);
+        turnTo(arm.mid, w, slam ? -0.55 : -1.0);
+        pitch = lerp(pitch, slam ? -1.95 : -2.35, w);
+        turnTo(arm.top, hit, slam ? -1.0 : -1.05, 0, slam ? -0.3 : -0.1);
+        turnTo(arm.mid, hit, -0.12);
+      }
+      free.top.rotation.set(-0.1 - lean * 0.75 - Math.sin(a) * 0.4 * m + 0.04 * breath, 0, -0.26 - 0.03 * breath);
+      free.mid.rotation.x = -0.42 - 0.12 * m;
       if (rain) {
-        free.rotation.x = lerp(free.rotation.x, -2.75, w);
-        free.rotation.z = lerp(free.rotation.z, -0.45 + Math.sin(p.t * 16) * 0.05, w);
-        freeE.rotation.x = lerp(freeE.rotation.x, -0.25, w);
-        f.head.rotation.x -= 0.45 * w;
-        f.chest.rotation.x -= 0.25 * w;
+        turnTo(free.top, w, -2.7 + Math.sin(p.t * 15) * 0.03, 0, -0.5);
+        turnTo(free.mid, w, -0.3);
+        turnTo(free.top, hit, -0.75, 0, -0.15);
+        turnTo(free.mid, hit, -0.35);
       } else {
-        swing.rotation.x = lerp(swing.rotation.x, -2.85, w);
-        swing.rotation.z = lerp(swing.rotation.z, slam ? -0.12 : 0.55, w);
-        swingE.rotation.x = lerp(swingE.rotation.x, slam ? -0.15 : -0.7, w);
-        mace.rotation.x = lerp(mace.rotation.x, slam ? 0.35 : 0.75, w);
-        free.rotation.x = lerp(free.rotation.x, slam ? -2.75 : -1.2, w);
-        free.rotation.z = lerp(free.rotation.z, slam ? 0.3 : -0.3, w);
-        f.chest.rotation.x -= (0.36 + 0.08 * slam) * w;
-        f.chest.rotation.y += (slam ? 0 : -0.5) * w;
-        f.head.rotation.x += 0.36 * w;
-        k.pose.position.y += 0.08 * slam * w;
-        f.chest.position.y += 0.05 * w;
+        turnTo(free.top, w, slam ? -2.7 : -1.25, 0, slam ? 0.14 : -0.55);
+        turnTo(free.mid, w, slam ? -0.6 : -0.7);
+        turnTo(free.top, hit, slam ? -1.0 : 0.55, 0, slam ? 0.42 : -0.6);
+        turnTo(free.mid, hit, slam ? -0.15 : -0.5);
       }
-      f.chest.rotation.x += tremble(p.windup, p.t, 0.022);
-      if (hit > 0) {
-        if (rain) free.rotation.x = lerp(free.rotation.x, -0.7, hit);
-        else {
-          swing.rotation.x = lerp(swing.rotation.x, -0.72, hit);
-          swing.rotation.z = lerp(swing.rotation.z, 0, hit);
-          swingE.rotation.x = lerp(swingE.rotation.x, 0, hit);
-          mace.rotation.x = lerp(mace.rotation.x, 0.3, hit);
-          if (slam) free.rotation.x = lerp(free.rotation.x, -0.8, hit);
-          f.chest.rotation.y += 0.35 * hit * (1 - slam);
-          f.legs[0]!.rotation.x -= 0.5 * hit;
-          k.pose.position.z += 0.16 * hit;
-        }
-        f.chest.rotation.x += 0.42 * hit;
-      }
-      // STUCK (his blow missed, or his armour just fell): down over the mace, one knee bent, the crown hanging, the furnace wide open.
-      const stuck = p.dazed * (1 - w) * (1 - hit);
-      if (stuck > 0) {
-        f.chest.rotation.x += 0.5 * stuck;
-        f.chest.position.y -= 0.17 * stuck;
-        f.hips.position.y -= 0.14 * stuck;
-        f.legs[0]!.rotation.x -= 0.55 * stuck;
-        f.legs[1]!.rotation.x += 0.5 * stuck;
-        f.head.rotation.x += 0.42 * stuck;
-        f.head.rotation.z += Math.sin(p.t * 4) * 0.13 * stuck;
-        swing.rotation.x = lerp(swing.rotation.x, -0.95, stuck);
-        free.rotation.x = lerp(free.rotation.x, 0.35, stuck);
-        f.jaw.rotation.x += 0.35 * stuck;
-      }
-      f.jaw.rotation.x += 0.5 * w + 0.3 * p.hurt;
-      f.head.rotation.z += Math.sin(p.hurt * 11) * 0.3 * p.hurt;
-      heart.scale.setScalar((1 + Math.sin(p.t * 5) * 0.05 + 0.2 * w + 0.35 * w * rain + 0.55 * stuck * (0.75 + 0.25 * Math.sin(p.t * 11))) * (1 - span(p.death, 0.35, 0.6) * 0.99));
-      cape.rotation.x = 0.1 + Math.sin(p.t * 1.8) * 0.04 + 0.3 * p.move + 0.25 * w - 0.05 * hit;
-      hem.rotation.x = Math.sin(p.t * 1.8 - 0.9) * 0.08 + 0.3 * p.move + Math.sin(p.t * 10.4) * 0.09 * p.move + 0.35 * hit;
-      hem.rotation.y = step * 0.12;
-      if (p.death > 0) {
-        // Down on his knees first, then everything lets go.
-        const kneel = ease(p.death / 0.32);
-        const gone = Math.max(0, (p.death - 0.36) / 0.64);
-        f.chest.position.y -= 0.24 * kneel;
-        f.hips.position.y -= 0.24 * kneel;
-        f.legs.forEach((leg) => {
-          leg.rotation.x = lerp(leg.rotation.x, 1.35, kneel);
-          leg.position.y -= 0.24 * kneel;
-        });
-        f.chest.rotation.x += 0.3 * kneel;
-        f.head.rotation.x += 0.3 * kneel;
-        mace.rotation.x = lerp(mace.rotation.x, 0.35, kneel);
-        bonesFall(f, gone, DEATH * 0.64);
-        cape.rotation.x = lerp(cape.rotation.x, 0, ease(gone / 0.4));
-        cape.position.y -= 0.34 * ease(gone / 0.4);
-        hem.rotation.x = lerp(hem.rotation.x, 1.45, ease(gone / 0.4));
-        cape.scale.y = lerp(1, 0.5, ease(gone / 0.4));
+      // Stuck, and at the end: both hang on the pole.
+      const hang = Math.max(stuck, kneel);
+      turnTo(arm.top, hang, -0.75 - lean * 0.5, 0, 0.15);
+      turnTo(arm.mid, hang, -0.75);
+      turnTo(free.top, hang, 0.1 - lean, 0, -0.3);
+      turnTo(free.mid, hang, -0.3);
+      for (const [i, l] of f.arms.entries()) l.top.rotation.x += (i ? -0.25 : 0.35) * p.hurt;
+      // The stone lies ON the floor wherever the fist is: beside him, behind him, and where it struck (there it jumps once).
+      const low = toFloor(placeIn(mace, k.pose).y, 0.99, 0.13);
+      pitch = lerp(pitch, low - 0.1 * jar, Math.max(hit * (1 - rain), hang, !rain && p.strike >= HIT ? 1 - 2 * m : 0));
+      pitch = lerp(pitch, m > 0.5 ? Math.PI - low : low, (1 - hit * (1 - rain)) * (1 - w * (1 - rain)) * (1 - hang) * Math.abs(m * 2 - 1));
+      level(mace, pitch, f.chest, arm.top, arm.mid);
+      mace.rotation.z = -arm.top.rotation.z * (1 - w) * (1 - hit);
+
+      // ---- the feet: a wide stance; he steps back to lift and forward to strike; up on his toes for the slam
+      const [l, r] = [stepAt(g, u, m), stepAt(g, u + 0.5, m)];
+      const toes = slam * w;
+      stand(f, HIP, [
+        { x: -0.03 * w, y: l.y + 0.05 * toes, z: l.z + melee * (0.12 * w + 0.36 * hit) + 0.22 * stuck + 0.05 * hit * slam, pitch: l.pitch + 0.45 * toes },
+        { x: 0.05 * w, y: r.y + 0.05 * toes + 0.05 * Math.max(stuck, kneel), z: r.z - melee * (0.2 * w + 0.16 * hit) - 0.26 * stuck - 0.3 * kneel, pitch: r.pitch + 0.45 * toes + 0.4 * melee * hit + 0.9 * Math.max(stuck, kneel) },
+      ]);
+
+      // ---- the cold light: it beats, flares with a wind-up, lies open when he is stuck, goes out first
+      const alive = 1 - span(p.death, 0.05, 0.3);
+      const pulse = 1 + Math.max(0, Math.sin(p.t * 3.4)) * 0.12 + 0.35 * w + 0.4 * w * rain + 0.6 * stuck * (0.8 + 0.2 * Math.sin(p.t * 11));
+      heart.scale.setScalar(Math.max(0.001, pulse * alive));
+      heart.rotation.y = p.t * 0.9;
+      halo.visible = alive > 0.02;
+
+      // ---- the cape hangs down his back and lies on it when he bends; its hem is always late
+      cape.rotation.x = Math.max(0.1, 0.24 - lean * 0.5) + breath * 0.02 + 0.16 * m + 0.05 * thud + 0.12 * w + 0.04 * hit + 0.12 * jar;
+      hem.rotation.x = Math.sin(p.t * 1.7 - 0.9) * 0.05 + 0.24 * m + Math.sin(a * 2 - 1.2) * 0.12 * m - 0.2 * lean + 0.25 * hit + 0.3 * jar;
+      cape.rotation.z = -f.chest.rotation.z * 0.8;
+      hem.rotation.y = -Math.sin(a - 0.7) * 0.1 * m;
+      if (gone > 0) {
+        crumble(f, gone, DEATH * 0.66, 1.5);
+        const drop = ease(gone / 0.4);
+        cape.rotation.x = lerp(cape.rotation.x, 0.9, drop);
+        hem.rotation.x = lerp(hem.rotation.x, 0.5, drop);
+        cape.position.y -= 0.3 * drop;
+        mace.rotation.x = lerp(mace.rotation.x, 1.5, drop);
+        // The crown jumps up and comes down askew.
+        crown.position.y += Math.sin(Math.PI * clamp01(gone / 0.5)) * 0.22;
+        crown.rotation.z = drop * 0.28;
       }
     },
   };
