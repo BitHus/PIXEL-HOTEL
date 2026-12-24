@@ -6,13 +6,13 @@ import { DUNGEON_BLOCK, ENEMY_MISS_RANGE, popHeight, windupProgressOf, type Dung
 import { disposeOwn } from '../core/disposeTree.ts';
 import { dropModel } from '../fx/dropShapes.ts';
 import { createMob, type MiteStone, type Mob } from '../mobs/createMob.ts';
-import { BLOCKY_MOBS, livePose, MOB_DEATH_S, mobKindOf, type DyingMob } from '../mobs/wire.ts';
+import { Beat, BLOCKY_MOBS, livePose, MOB_DEATH_S, mobKindOf, type DyingMob } from '../mobs/wire.ts';
 import { createWindTell, knockOffset, type WindTell } from '../crypt/runFeel3d.ts';
 import { OpenRing3d } from '../crypt/openRing3d.ts';
 import { pushOut } from '../crypt/tickTrail.ts';
 import { holdFor, lootPop, pruneHolds, type PopHold } from '../fx/lootPop.ts';
 import { reducedMotion } from '../core/particles3d.ts';
-import { STRIKE_S, type MobDraw } from '../crypt/cryptMobs3d.ts';
+import type { MobDraw } from '../crypt/cryptMobs3d.ts';
 import { ball, box, hex, mat } from '../kit.ts';
 import { FLY_IN_S, flyCurve, followK, magnetLift } from '../fx/gemLook.ts';
 import { mineBandAt, type MineBandId } from './mineBand.ts';
@@ -37,9 +37,8 @@ interface MobView {
   kz: number;
   /** Bouwlijst 68: 0..1 in the ground (worm) or still a rock (mite), eased. */
   hide: number;
-  /** The last wind-up share and when the blow fell (s): the body follows through. */
-  wind: number;
-  struckAt: number;
+  /** Its attack between the rule's steps: wind-up, swing, way back. */
+  beat: Beat;
   /** The blocky mob (BLOCKY_MOBS): it poses the enemy itself, the old squash / flash code is skipped. */
   mob?: Mob;
 }
@@ -215,7 +214,7 @@ export class MineMobs3d {
         // The warden's circle on the floor is the REAL reach of its blow (stand outside it = the blow misses and it is stuck).
         const tell = createWindTell(m.body, 1, e.id === gid ? { radiusU: ENEMY_MISS_RANGE / U, rootScale: GUARDIAN_SCALE } : e.kind === 'rock_worm' ? { radiusU: WORM_HIT_PX / U, rootScale: 1 } : undefined);
         m.root.add(tell.ground);
-        v = { ...m, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind, tell, kx: 0, kz: 0, hide: e.hid ? 1 : 0, wind: 0, struckAt: -9, mob };
+        v = { ...m, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind, tell, kx: 0, kz: 0, hide: e.hid ? 1 : 0, beat: new Beat(), mob };
         this.mobs.set(e.id, v);
         this.group.add(v.root);
       }
@@ -247,11 +246,8 @@ export class MineMobs3d {
         const pose = livePose(t, windupProgressOf(run, e), t - v.hitAt, speed, e.dazedMs ?? e.staggerMs);
         v.hide += ((e.hid ? 1 : 0) - v.hide) * Math.min(1, dtS * (e.hid ? 7 : e.kind === 'pebble_mite' ? 8 : 16));
         pose.hidden = v.hide < 0.01 ? 0 : v.hide;
-        // The blow itself (as in the crypt): the wind-up ran out, so the body follows through.
-        if (v.wind > 0.8 && e.windupMs <= 0) v.struckAt = t;
-        v.wind = pose.windup ?? 0;
-        const since = (t - v.struckAt) / STRIKE_S;
-        if (since >= 0 && since < 1 && !v.wind) pose.strike = Math.max(0.001, since);
+        // The blow itself (as in the crypt): it swings into the rule's moment and follows through.
+        Object.assign(pose, v.beat.step(dtS, e.windupMs, pose.windup ?? 0, v.mob.strikeS));
         v.mob.update(pose);
         // M1 22 DEC: the model's own update shows it again (createMob.ts); an enemy out of the light stays hidden.
         v.root.visible = inLight && v.root.visible;

@@ -1,6 +1,7 @@
 // Wiring of the blocky mobs (createMob) into the crypt and the mine (Q13, 30 Nov: approved). ONE switch: BLOCKY_MOBS = false gives
 // back the old chunky models in crypt/cryptModels.ts and mine/mineMobs3d.ts. Draw only: maps the run's enemy kinds to mob kinds.
 import type { Enemy } from '@pixel-hotel/shared';
+import { HIT } from './mobKit.ts';
 import type { Mob, MobKind, MobPose } from './mobTypes.ts';
 
 export const BLOCKY_MOBS = true;
@@ -27,6 +28,55 @@ export function mobKindOf(e: Pick<Enemy, 'kind' | 'mimic'>, mine: boolean): MobK
 export const MOB_DEATH_S = 0.45;
 /** Hurt pose length (s). */
 export const MOB_HURT_S = 0.2;
+
+/** How long it takes from the hit back to rest (s), for a kind that does not say so itself (MobModel.strikeS). */
+export const STRIKE_S = 0.42;
+/** The swing begins this long BEFORE the rule's moment, so the weapon arrives when the hit counts (it used to start then: a tenth late). */
+export const SWING_MS = 110;
+/** A wind-up that is broken off sinks back in this long (s). */
+const DROP_S = 0.16;
+/** The rules count in steps of this many ms; between two steps the drawing runs on by itself. */
+const TICK_MS = 100;
+
+/**
+ * 24 DEC: the clock of one enemy's attack, for the crypt and the mine. The rule's wind-up jumps ten times a second; this one runs in between and
+ * never strays more than one step. It hands out the wind-up, the swing that lands exactly on the rule's moment, and the way back.
+ */
+export class Beat {
+  /** Ms to the hit, as drawn (0 = not winding up). */
+  private left = 0;
+  /** The rule's own count at the last picture. */
+  private rule = 0;
+  private wind = 0;
+  /** Seconds since the hit. */
+  private since = 99;
+
+  /** `progress` = the rule's 0..1. A wind-up that ends with more than one step to go was broken off (a finisher): no blow, it sinks back. */
+  step(dtS: number, windupMs: number, progress: number, strikeS: number): { windup: number; strike: number } {
+    const was = this.rule;
+    this.rule = windupMs;
+    if (windupMs > 0) {
+      this.left = this.left <= 0 ? windupMs : Math.max(1, windupMs - TICK_MS, Math.min(windupMs, this.left - dtS * 1000));
+      this.since = 99;
+      const total = progress < 1 ? windupMs / (1 - progress) : windupMs;
+      if (this.left < SWING_MS && total > SWING_MS * 2) {
+        this.wind = 1;
+        return { windup: 1, strike: Math.max(0.001, HIT * (1 - this.left / SWING_MS)) };
+      }
+      this.wind = Math.min(1, Math.max(0, 1 - this.left / total));
+      return { windup: this.wind, strike: 0 };
+    }
+    if (this.left > 0) {
+      if (was <= TICK_MS) this.since = this.wind = 0;
+      this.left = 0;
+    } else {
+      this.since += dtS;
+      this.wind = Math.max(0, this.wind - dtS / DROP_S);
+    }
+    const k = this.since / strikeS;
+    return k < 1 ? { windup: 0, strike: Math.max(0.001, HIT + (1 - HIT) * k) } : { windup: this.wind, strike: 0 };
+  }
+}
 
 export interface DyingMob {
   mob: Mob;
