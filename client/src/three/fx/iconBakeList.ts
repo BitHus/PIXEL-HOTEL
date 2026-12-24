@@ -324,7 +324,7 @@ export const NODE_CHARM: Readonly<Record<string, readonly [string, string]>> = {
 
 /** DRINK ICONS R9: drink id -> [vessel, mark (fx/drinkCharms3d.ts), ramp: d the drink's deeper bottom tone (goblet: its surface; flask: cork
  *  and foot), m THE DRINK (the body), l the glass rim band, a the foam]. Vessel by family: ale / beer / stout / porter = glass mug (porter moved
- *  from the flask, critic round 2), cider = pint glass (no handle), wine / mead = goblet, the bottled tonic = flask. ONE mark per drink. */
+ *  from the flask, critic round 2), cider = a wooden mug, 24 Dec, wine / mead = goblet, the bottled tonic = flask. ONE mark per drink. */
 export const DRINK_CHARMS: Readonly<Record<string, readonly [string, string, Ramp]>> = {
   root_ale: ['glass', 'none', { d: C.orange, m: C.amber, l: C.butter, a: C.white }],
   briar_beer: ['glass', 'berry', { d: C.wine, m: C.rust, l: C.clay, a: C.white }],

@@ -6,7 +6,9 @@
 import * as THREE from 'three';
 import type { CaskTier, PaletteName } from '@pixel-hotel/shared';
 import { iron, cy } from '../models/common.ts';
-import { fatBarrel, rb } from '../models/chunky.ts';
+import { rb } from '../models/chunky.ts';
+import { Craft } from '../models/craft.ts';
+import { caskOf } from '../models/tavernCraft.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { mergeBaked } from './carryModels3d.ts';
 
@@ -26,7 +28,7 @@ export interface CaskSpot {
   belly: number;
 }
 
-/** The barrels of the keg rack (models/chunky.ts kegRack, 2 cells wide): bottom left, bottom right, top, and the small one the 'Cellar racks' skill adds. */
+/** The barrels of the keg rack (models/tavernCraft.ts kegRack, 2 cells wide): bottom left, bottom right, top, and the small one the 'Cellar racks' skill adds. */
 const spot = (x: number, y: number, s: number): CaskSpot => ({ x, y: y + 0.42 * s, z: 0.475 * s + 0.02, r: 0.31 * s, belly: 0.435 * s });
 const EXTRA = { y: 0.3, s: 0.34 };
 export const CASK_SPOTS: readonly CaskSpot[] = [spot(-0.5, 0.08, 0.72), spot(0.5, 0.08, 0.72), spot(0, 0.6, 0.62), spot(0, EXTRA.y, EXTRA.s)];
@@ -67,9 +69,9 @@ function parts(look: CaskLook): THREE.Object3D[] {
     return m;
   };
   if (look.slot === 3) {
-    const k = fatBarrel(g, 0, 0, 0, EXTRA.s, 'oak', iron('steel'), 'sand', false);
-    k.rotation.x = Math.PI / 2;
-    k.position.set(0, EXTRA.y + 0.42 * EXTRA.s, -0.45 * EXTRA.s + 0.02);
+    const k = new Craft(0);
+    k.at([0, EXTRA.y + 0.42 * EXTRA.s, -0.455 * EXTRA.s + 0.02], [Math.PI / 2, 0, 0], EXTRA.s, () => caskOf(k, 'honey', true));
+    k.finish(g);
   }
   if (look.tier === null) {
     // The head is off: a dark inside, a lit crescent of the far staves low in it.

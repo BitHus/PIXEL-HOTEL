@@ -1,6 +1,6 @@
 // 3D CARRY MODELS (artist, 3 Dec; ROADMAP NEXT 6): the mugs, plates and the waiter's tray in the chunky style (docs/ART-FURNITURE-3D.md CH1-CH8).
 // SAME-MODEL RULE (owner 4 Dec): a drink is built from the SAME charm parts as its bag icon (fx/drinkCharms3d.ts + DRINK_CHARMS in
-// fx/iconBakeList.ts: glass mug for ale / beer / stout / porter, pint glass for cider, goblet for wine and mead, flask for the tonic, the
+// fx/iconBakeList.ts: glass mug for ale / beer / stout / porter, wooden mug for cider, goblet for wine and mead, flask for the tonic, the
 // drink's mark, the cask-tier bands and seal), at a lower segment count (withCharmDetail) so it stays a 500-triangle surface prop.
 // A dish gets a bowl (soup colour, chunks, a steam wisp) or a plate with its shape (pie, skewers, fish, roast lumps, else a heap).
 // Everything that is the drink or the food (and its steam) is marked `contents`, so an empty leftover hides just that (setCarryEmpty);
@@ -37,7 +37,7 @@ export function drinkCharmOf(id: MaterialId): { vessel: DrinkVessel; mark: strin
   return { vessel: 'glass', mark: 'none', ramp: { d: col, m: col, l: CHARM.butter, a: CHARM.white } };
 }
 
-/** The vessel of a drink: the SAME as its bag icon (glass mug, pint glass, goblet or flask). */
+/** The vessel of a drink: the SAME as its bag icon (glass mug, wooden mug, goblet or flask). */
 export function drinkVessel(id: MaterialId): DrinkVessel {
   return drinkCharmOf(id).vessel;
 }
@@ -478,19 +478,23 @@ export function setCarryEmpty(g: THREE.Object3D, empty: boolean): void {
   });
 }
 
-/** The waiter's oval wooden tray: a walnut underside, an oak deck, a tan raised rim and two fat end grips. 0.8 x 0.56, deck at TRAY_DECK_Y. */
+/** The waiter's wooden tray (24 Dec, owner's sheet): an oak deck with cut corners in a raised rim, two brass handles. 0.8 x 0.56, deck at TRAY_DECK_Y. */
 export function waiterTray(): THREE.Group {
   const g = new THREE.Group();
   g.name = 'waiter-tray';
-  const oval = new THREE.Group();
-  cy(oval, 0.36, 0.33, 0.025, 'walnut', 0, 20);
-  cy(oval, 0.38, 0.37, 0.025, 'oak', 0.025, 20);
-  ring(oval, 0.375, 0.028, mat('tan'), 0.055);
-  oval.scale.z = 0.7;
-  g.add(oval);
+  const slab = (w: number, d: number, cut: number, h: number, c: C, y: number, hole?: [number, number, number]): void => {
+    const ring = (p: THREE.Path, a: number, b: number, k: number): void => { p.setFromPoints([[a, b - k], [a - k, b], [k - a, b], [-a, b - k], [-a, k - b], [k - a, -b], [a - k, -b], [a, k - b]].map(([x, z]) => new THREE.Vector2(x, z))); };
+    const s = new THREE.Shape();
+    ring(s, w / 2, d / 2, cut);
+    if (hole) { const p = new THREE.Path(); ring(p, ...hole); s.holes.push(p); }
+    put(g, new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }).rotateX(-Math.PI / 2), c, 0, y, 0);
+  };
+  slab(0.7, 0.5, 0.07, 0.05, 'tan', 0);
+  for (const z of [-0.12, 0.12]) put(g, new THREE.BoxGeometry(0.66, 0.004, 0.012), 'walnut', 0, 0.05, z);
+  slab(0.76, 0.56, 0.09, 0.085, 'oak', 0.004, [0.352, 0.252, 0.078]);
   for (const sx of [-1, 1]) {
-    const grip = put(g, new THREE.CylinderGeometry(0.035, 0.035, 0.12, 8), 'tan', sx * 0.4, 0.045, 0);
-    grip.rotation.x = Math.PI / 2;
+    const grip = put(g, new THREE.TorusGeometry(0.07, 0.018, 5, 6, Math.PI), 'gold', sx * 0.375, 0.05, 0);
+    grip.rotation.set(Math.PI / 2, 0, -sx * Math.PI / 2);
   }
   // TAVPERF: baked (5 meshes x main + shadow pass = 10 draw calls -> 2): the same look.
   return bakeCarry(g);
