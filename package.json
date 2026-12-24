@@ -29,7 +29,9 @@
     "visual": "node e2e/visual/run.mjs",
     "visual:update": "node e2e/visual/run.mjs --update",
     "icon-sheet": "node tools/icon-sheet.mjs",
-    "model-check": "node tools/model-check.mjs"
+    "model-check": "node tools/model-check.mjs",
+    "model-shot": "node tools/model-shot.mjs",
+    "anim-shot": "node tools/anim-shot.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",
