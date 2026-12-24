@@ -26,7 +26,8 @@ const known = (fn: () => unknown): boolean => {
 
 describe('the kinds', () => {
   it('every folder in assets/sprites is a known kind', () => {
-    for (const dir of readdirSync(root)) expect(SPRITE_KINDS as readonly string[], dir).toContain(dir);
+    // dishes and icons64 hold whole pictures with their own loader, not sprite sheets
+    for (const dir of readdirSync(root).filter((d) => d !== 'dishes' && d !== 'icons64')) expect(SPRITE_KINDS as readonly string[], dir).toContain(dir);
   });
   it('ids of furniture and materials never meet, so assets/sprites/icons/<id>.png is unambiguous', () => {
     for (const t of FURNITURE_TYPES) expect(isMaterialId(t.id), t.id).toBe(false);

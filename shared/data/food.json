@@ -61,5 +61,5 @@
   {"id": "long_table_roast", "name": "Long table roast", "inputs": {"emberroot": 1, "pumpkin": 1, "wild_honey": 1}, "effect": {"kind": "max_hp", "amount": 14}, "baseValue": 70, "color": 8, "rank": "ultra_rare", "icon": {"shape": "plate", "colors": ["rust", "gold"]}, "cookMs": 300000},
   {"id": "bread", "name": "Bread", "inputs": {"dough": 1}, "effect": {"kind": "heal", "amount": 14}, "baseValue": 26, "color": 4, "rank": "common", "icon": {"shape": "bread", "colors": ["tan", "sand"]}, "cookMs": 60000, "at": "oven"},
   {"id": "sukerbole", "name": "Sûkerbôle", "inputs": {"dough": 1, "sugar": 2}, "effect": {"kind": "max_hp", "amount": 8}, "baseValue": 50, "color": 9, "rank": "rare", "icon": {"shape": "bread", "colors": ["oak", "white"]}, "cookMs": 150000, "at": "oven"},
-  {"id": "kroket", "name": "Kroket", "inputs": {"raw_kroket": 1}, "effect": {"kind": "heal", "amount": 16}, "baseValue": 30, "color": 1, "rank": "common", "icon": {"shape": "plate", "colors": ["clay", "butter"]}, "cookMs": 45000}
+  {"id": "kroket", "name": "Kroket", "inputs": {"raw_kroket": 1}, "effect": {"kind": "heal", "amount": 16}, "baseValue": 30, "color": 1, "rank": "common", "icon": {"shape": "plate", "colors": ["rust", "butter"]}, "cookMs": 45000}
 ]

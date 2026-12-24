@@ -47,7 +47,7 @@ describe('new tavern wall hooks', () => {
 
   it('keeps an inventory decoration in the bag and checks tall pieces without a usable top', () => {
     const bag = { ...shelf, uid: 2, typeId: fresh.typeId, roomId: null };
-    const items = [{ ...shelf, typeId: 'stove' }, bag];
+    const items = [{ ...shelf, typeId: 'pot_belly_stove' }, bag];
     expect(confirmPlacing(shop, items, { ...fresh, uid: 2 }, owner)).toBeNull();
     expect(bag.roomId).toBeNull();
   });
