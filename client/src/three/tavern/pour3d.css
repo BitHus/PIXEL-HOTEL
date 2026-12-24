@@ -1,10 +1,38 @@
 /* SERVING LOOP 4 DEC (docs/PLAN-SERVING-LOOP-4DEC.md): the pour gauge over the tap stand (pour3d.ts) and the grade word.
-   ONE WHOLE (owner 24 Dec): the gauge itself is the tap's own glass tower in the 3D world (pourTower3d.ts). This box lies over that tower on
-   screen and carries only the cue pill, the foam flecks and the streak badge. It never takes a touch (a press anywhere pours). */
+   CLOSE BY (owner 24 Dec): the gauge is the drawn tap itself (.pour3d-view, pourDraw.ts), under the HUD. The .pour3d box stands on the mug's rim and
+   carries only the cue pill, the foam flecks and the streak badge. Nothing here takes a touch (a press anywhere pours). */
+#ui .pour3d-view {
+  position: fixed;
+  z-index: 0;
+  pointer-events: none;
+  animation: pour3d-in 0.16s ease-out both;
+}
+#ui .pour3d-view[hidden] {
+  display: none;
+}
+#ui .pour3d-view.framed {
+  box-sizing: content-box;
+  margin: -6px;
+  border: 6px solid #75533d;
+  border-radius: 20px;
+  background: #d2ccc3;
+  box-shadow: 0 0 0 3px #26150c, inset 0 0 0 2px #26150c, 0 10px 26px rgba(10, 8, 20, 0.5);
+}
+@keyframes pour3d-in {
+  from {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+}
+/* What belongs to the room behind the picture waits until it is gone. */
+#ui:has(.pour3d-view:not([hidden]):not(.framed)) :is(.world-marks, .visitor-tags, .popup-layer) {
+  visibility: hidden;
+}
 #ui .pour3d {
   position: absolute;
   z-index: 30;
-  transform: translate(-50%, -100%);
+  width: 0;
+  height: 0;
   pointer-events: none;
   user-select: none;
   font-family: var(--font);
@@ -15,10 +43,10 @@
 }
 /* RG2 fix (9 Dec): the gauge ('Hold anywhere to pour') sat at z-index 30 over an open Book or any side panel; a press there goes to the
    panel anyway (pour3d blocked()), so the gauge and the grade word hide while a panel is open, like the 2D .pour-hint (skin.css). */
-#ui:has(.panel:not([hidden]):not(.panel-leaving)) .pour3d,
+#ui:has(.panel:not([hidden]):not(.panel-leaving)) :is(.pour3d, .pour3d-view),
 #ui:has(.panel:not([hidden]):not(.panel-leaving)) .pour3d-grade,
 /* FIRST HOUR 18 DEC: the same while the Menu popup (Settings is a page in it) is open: the gauge drew over Settings at 360. */
-#ui:has(.gm3d-back:not([hidden])) .pour3d,
+#ui:has(.gm3d-back:not([hidden])) :is(.pour3d, .pour3d-view),
 #ui:has(.gm3d-back:not([hidden])) .pour3d-grade,
 /* FIRST HOUR 18 DEC: the singer's Join / Hush circles and the visitor name tags (visitors3d.ts, z-index 12) sat on the Travel map. */
 #ui:has(.panel:not([hidden]):not(.panel-leaving)) .visitor-tags,
@@ -31,7 +59,7 @@
 #ui .pour3d-cue {
   position: absolute;
   left: 50%;
-  bottom: calc(100% + 8px);
+  bottom: 44px;
   translate: -50% 0;
   min-height: 30px;
   box-sizing: border-box;
@@ -97,18 +125,6 @@
 #ui .pour3d-grade[data-tone='perfect'] span {
   color: #63c74d;
 }
-#ui .pour3d-grade[data-tone='perfect']::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  left: 50%;
-  top: 40%;
-  width: 96px;
-  height: 96px;
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-  background: radial-gradient(circle, rgba(254, 231, 97, 0.55) 0 30%, rgba(254, 174, 52, 0.22) 50%, transparent 70%);
-}
 
 @keyframes pour3d-breathe {
   to {
@@ -145,6 +161,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  #ui .pour3d-view,
   #ui .pour3d[data-phase='idle'] .pour3d-cue {
     animation: none;
   }
@@ -175,8 +192,8 @@
 /* PERFECT STREAK (owner YES 4 Dec, look only): a small 'x3' badge beside the glass while perfect pours follow in a row (pour3d.ts). */
 #ui .pour3d-streak {
   position: absolute;
-  left: calc(100% + 4px);
-  bottom: 45%;
+  left: 58px;
+  bottom: 8px;
   padding: 2px 7px;
   border-radius: var(--r-full);
   background: #265c42;
@@ -207,7 +224,7 @@
 #ui .pour3d-flecks {
   position: absolute;
   left: 50%;
-  top: 2px; /* the glass's rim */
+  top: 0; /* the mug's rim */
   width: 0;
   height: 0;
 }

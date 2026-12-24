@@ -339,16 +339,28 @@ function anvil(g: THREE.Group): void {
   }, { hidden: true });
 }
 
-/** The tap stand's two levers (models/tavernCraft.ts tapStand): they lean back at rest and are pulled further back, to the barkeep, while you pour. */
-export function tapLever(g: THREE.Group, x: number, order: number): void {
-  part(g, 'lever', [x, 0.62, -0.12], (q) => {
-    q.turn([[0, 0], [0.028, 0], [0.034, 0.12], [0, 0.12]], 6, 'honey');
-    q.turn([[0, 0], [0.04, 0], [0.062, 0.2], [0.05, 0.225], [0, 0.225]], 8, order === 0 ? 'oxblood' : 'forest', 0, 0.1, 0, { staves: true });
-    q.turn([[0, 0], [0.045, 0], [0.04, 0.04], [0, 0.055]], 8, 'brass', 0, 0.322, 0);
-    // The mark of its cask in the wall behind the bar (room/shell/backBar.ts): a round one on the red tap, a diamond on the green.
-    if (order === 0) q.turn([[0, 0], [0.05, 0], [0.05, 0.02], [0, 0.02]], 8, 'cream', 0, 0.23, 0.048, { rot: [Math.PI / 2, 0, 0], trim: true });
-    else q.at([0, 0.23, 0.058], [0, 0, Math.PI / 4], 1, () => q.board(0.075, 0.075, 0.02, 'cream', 0, -0.0375, 0, { edge: 0, trim: true }));
-  }, { rot: [-0.22, 0, 0], order });
+/** THE TAP (owner 24 Dec, sheets v2-tap-*; drawn close by in tavern/pourDraw.ts): where its parts stand, for tap 0 (left) and 1 (right).
+ * tavern/barLooks3d.ts fills the glasses in the pillars, tavern/tavernLife3d.ts puts the mug under the spout, room/stationWork3d.ts pulls the lever. */
+export const TAP = {
+  pillar: { x: [-0.15, 0.15], z: -0.08 },
+  /** The level column in the pillar: from `y`, `h` high. */
+  glass: { r: 0.05, y: 0.19, h: 0.34 },
+  lever: { x: [-0.26, 0.26], y: 0.63, z: -0.08, rest: -0.08, pulled: -0.62 },
+  mug: { x: [-0.31, 0.31], y: 0.07, z: 0.03 },
+  spout: 0.42,
+} as const;
+
+/** One upright lever: a brass neck and a big rounded grip, red on the left tap and green on the right. */
+export function tapLever(g: THREE.Group, order: 0 | 1): void {
+  part(g, 'lever', [TAP.lever.x[order], TAP.lever.y, TAP.lever.z], (q) => {
+    q.turn([[0.03, 0], [0.034, 0.09]], 8, 'brass');
+    q.turn([[0, 0], [0.038, 0], [0.062, 0.19], [0.056, 0.24], [0.034, 0.266], [0, 0.275]], 9, order === 0 ? 'oxblood' : 'forest', 0, 0.085, 0);
+    // The mark of its cask in the wall behind the bar (room/shell/backBar.ts): a round one on the red tap, a diamond on the green; on both sides.
+    for (const s of [-1, 1]) {
+      if (order === 0) q.turn([[0.036, 0], [0.036, 0.016], [0, 0.016]], 8, 'cream', 0, 0.255, s * 0.05, { rot: [(s * Math.PI) / 2, 0, 0], trim: true });
+      else q.at([0, 0.255, s * 0.058], [0, 0, Math.PI / 4], 1, () => q.board(0.056, 0.056, 0.018, 'cream', 0, -0.028, 0, { edge: 0, trim: true }));
+    }
+  }, { rot: [TAP.lever.rest, 0, 0], order });
 }
 
 export const STATION_MODELS: Record<string, Build> = {

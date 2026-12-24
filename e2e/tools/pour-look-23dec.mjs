@@ -19,7 +19,7 @@ await page.addInitScript(() => {
 const report = {};
 const shot = (n) => page.screenshot({ path: `${out}/${n}-${vw}.png` });
 try {
-  await page.goto(`http://localhost:${port}/three.html?e2e&stage=0`, { timeout: 90000 });
+  await page.goto(`http://127.0.0.1:${port}/three.html?e2e&stage=0`, { timeout: 90000 });
   await page.getByLabel('Display name').fill('Tess', { timeout: 60000 });
   await page.getByText('Open my tavern', { exact: true }).click();
   await page.waitForFunction(() => window.__ph3d?.view.room.kind === 'shop', null, { timeout: 90000 });
@@ -32,19 +32,29 @@ try {
   await page.waitForFunction(() => window.__ph3d.api.state.tavern.guests.some((g) => g.phase === 'order' && g.order), null, { timeout: 100000 });
   await page.waitForTimeout(600);
   await page.locator('.orders-chip:visible').first().click();
-  await page.waitForSelector('.pour3d:not([hidden])', { timeout: 30000 });
+  await page.waitForSelector('.pour3d-view:not([hidden])', { timeout: 30000 });
   await page.waitForTimeout(1200);
   const said = () => page.evaluate(() => [...document.querySelectorAll('.pour3d-cue:not([hidden]), .orders-strip')].filter((n) => n.offsetParent !== null).map((n) => n.innerText));
   report.idle = await said();
   await shot('idle');
   await page.mouse.move(vw / 2, vh * 0.6);
   await page.mouse.down();
-  await page.waitForTimeout(650);
+  await page.waitForTimeout(Number(process.env.HOLD ?? 650));
   report.hold = await said();
   await shot('hold');
+  if (process.env.HOLD) await shot('held');
   await page.mouse.up();
   await page.waitForTimeout(250);
   await shot('result');
+  // The drawing itself through the release (30 pictures a second, no screenshot in between).
+  report.after = await page.evaluate(async () => {
+    const out = [];
+    for (let i = 0; i < 6; i++) {
+      out.push([document.querySelector('.pour3d-view')?.hidden, document.querySelector('.pour3d-grade')?.hidden, document.querySelector('.pour3d')?.dataset.result ?? '']);
+      await new Promise((r) => setTimeout(r, 120));
+    }
+    return out;
+  });
 } catch (e) {
   report.fail = String(e);
   await shot('fail');
