@@ -272,6 +272,9 @@ export class TapDoll {
   private pose: TapPose | null = null;
   private worn: Look | null = null;
   private idle = 0;
+  /** The last picture and what it shows; `saved` = the time since. */
+  private shown: { frame: DollFrame; res: number; pull: number; mood: DollAt['mood'] } | null = null;
+  private saved = 0;
 
   /** Makes it ready in the clothes it wears now (cheap when it is). */
   ready(look: Look): boolean {
@@ -281,9 +284,11 @@ export class TapDoll {
     if (!this.pose) this.pose = new TapPose(look);
     else if (this.worn !== look) this.pose.wear(look);
     this.worn = look;
+    this.shown = null;
+    this.saved = 0;
     if (this.view) return true;
     try {
-      const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false, preserveDrawingBuffer: false });
+      const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false, preserveDrawingBuffer: true });
       const mat = new THREE.ShaderMaterial({ ...INKED, depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: { tColor: { value: null }, tSurf: { value: null }, tHands: { value: null }, hands: { value: 0 }, px: { value: new THREE.Vector2() }, rim: { value: 1 }, seam: { value: 1 }, line: { value: new THREE.Color(LINE) } } });
       const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
       quad.frustumCulled = false;
@@ -310,7 +315,13 @@ export class TapDoll {
   readonly draw = (at: DollAt, dt: number, res: number): DollFrame | null => {
     const { view, pose } = this;
     if (!view || !pose) return null;
-    pose.step(dt, at);
+    // While the lever stands still it only breathes: every other frame keeps the last picture (a slow phone has the time back).
+    const old = this.shown;
+    this.saved += dt;
+    if (old && old.res === res && old.mood === at.mood && at.mood !== 'glad' && !at.still && Math.abs(old.pull - at.pull) < 0.003 && this.saved < 0.03) return old.frame;
+    pose.step(this.saved, at);
+    this.saved = 0;
+    const asked = res;
     // On a coarse screen the picture is made twice as fine, so its lines stay smooth.
     if (res < 0.7) res *= 2;
     const { renderer, color, surf, hands, quad, flat } = view;
@@ -341,7 +352,9 @@ export class TapDoll {
       renderer.setScissor(0, part === WHOLE ? h : 0, w, h);
       renderer.render(flat, pose.camera);
     }
-    return { pic: renderer.domElement, pw: w, ph: h, ...BOX, rest: pose.rest };
+    const frame: DollFrame = { pic: renderer.domElement, pw: w, ph: h, ...BOX, rest: pose.rest };
+    this.shown = { frame, res: asked, pull: at.pull, mood: at.mood };
+    return frame;
   };
 
   /** Its colours, then the same pose once more for its surfaces. The glints of rare pieces stay out: the drawing has no loose lights. */
