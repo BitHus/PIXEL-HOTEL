@@ -220,7 +220,7 @@ export function buildPondGarden(winter: boolean): PondGarden {
   mergeInto(loose, group, { palette: true });
   for (const o of loose) o.removeFromParent();
   // MIDWINTER: snow on every top (after the merge, before the catch window: that copies the snowy materials), then the feast's own pieces.
-  const feast = winter ? buildParkWinter(group, parkPlan(LAKE_COLS, LAKE_ROWS, LAKE_COLS / 2)) : null;
+  const feast = winter ? buildParkWinter(group) : null;
   if (winter) {
     const trodden = new Set<THREE.Object3D>([deck, ...(boat ? [boat] : [])]);
     snowCover(group, undefined, new Set<THREE.Object3D>([water, ...(ice ? [ice] : []), ...trodden, ...(feast ? [feast.group] : []), ...park.bare]));

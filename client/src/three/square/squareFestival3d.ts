@@ -84,7 +84,7 @@ const EVENT_AWNING = 'gable' as const;
 /**
  * BIG-ALL-6: the festival's own stall (FestivalStall: cells, awning colour), in the stall's frame like stalls3d.ts (x 0..3 along the
  * counter, z 0 = the back), baked into the square's static mesh with the rest of the dressing: 0 draw calls. On the counter: little
- * lanterns (glow), pine boughs and wrapped parcels; snow on the canopy in a snowy festival.
+ * lanterns (glow) and wrapped parcels; snow on the canopy in a snowy festival.
  * The seller doll, the sign word and the tap box are in stalls3d.ts. Code-built from the kit, no new art asset. About 1.2k triangles.
  */
 function eventStall(t: THREE.Object3D, f: SquareFestival, s: FestivalStall): void {
@@ -98,15 +98,11 @@ function eventStall(t: THREE.Object3D, f: SquareFestival, s: FestivalStall): voi
   }
   const top = COUNTER_H + 0.06;
   const z = (COUNTER_BACK + STALL_D - 0.18) / 2;
-  // Three little lanterns (a glowing glass in a dark frame), pine boughs between them, two wrapped parcels with a ribbon.
+  // Three little lanterns (a glowing glass in a dark frame), two wrapped parcels with a ribbon.
   for (const x of [0.55, 1.5, 2.45]) {
     box(g, 0.2, 0.04, 0.2, 'outline', x, top, z, 0);
     box(g, 0.14, 0.2, 0.14, mat(f.bulbs[0] as PaletteName, 1.6), x, top + 0.04, z, 0);
     box(g, 0.2, 0.04, 0.2, 'outline', x, top + 0.24, z, 0);
-  }
-  for (const x of [1.0, 2.0]) {
-    box(g, 0.34, 0.08, 0.14, f.garland[0], x, top, z - 0.12, 0);
-    box(g, 0.22, 0.06, 0.1, f.garland[1], x, top + 0.06, z - 0.12, 0);
   }
   for (const [x, c] of [[1.0, f.bulbs[1] ?? 'crimson'], [2.0, f.bulbs[3] ?? 'sky']] as const) {
     box(g, 0.2, 0.16, 0.18, c as PaletteName, x, top, z + 0.16, 0);

@@ -385,7 +385,7 @@ export function buildSquareWorld(room: Room): World {
   const blockGlow: { block: FadeBlock; geo: THREE.BufferGeometry }[] = [];
   for (const [id, list] of townBlocks(buildings)) {
     const bt = new THREE.Group();
-    for (const i of list) houseFacade(bt, buildings[i]!, looks[i]!, snowy, fest?.season === 'midwinter'); // BIG-TAV-3: the door wreath
+    for (const i of list) houseFacade(bt, buildings[i]!, looks[i]!, snowy);
     const bb = bakeParts(bakeHide(bt, 'down'));
     freeTemplate(bt);
     const geo = joinBaked(bb.solid.map((x) => x.geo));

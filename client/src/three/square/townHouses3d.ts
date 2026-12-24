@@ -263,7 +263,7 @@ function tavernFoot(p: THREE.Object3D, h: HouseDims): void {
 /** YOUR TAVERN's front: the landmark of the town (SQ5). A stone plinth, an arched door with one leaf open on the warm room, a fanlight,
  * lanterns either side, the name plaque over the door, a hanging BARREL sign with the OPEN / CLOSED board under it, a bench and two casks
  * by the wall, flower boxes under the upper windows and a flagstone DOORSTEP (4 x 2 cells, the plaza's stone) out to the street. */
-function tavernFront(p: THREE.Object3D, w: number, wallH: number, front: number, wreath = false): void {
+function tavernFront(p: THREE.Object3D, w: number, wallH: number, front: number): void {
   const t = front + 0.03;
   const d = front + 0.05;
   const glass = mat('orange', 1.2);
@@ -276,7 +276,7 @@ function tavernFront(p: THREE.Object3D, w: number, wallH: number, front: number,
   }
   // BIG-TAV-3 (artist 19 Dec, owner 18 Dec): the SAME oak door as inside the tavern (room/shell/outerDoor.ts): walnut jambs under a round
   // walnut head with a stone keystone, two closed oak leaves (plank seams, the meeting seam), iron strap hinges and ring pulls, a small lit
-  // grille in the head (the warm room behind it), a two-tread stone step. Midwinter: a pine wreath on a crimson ribbon (`wreath`). About the
+  // grille in the head (the warm room behind it), a two-tread stone step. About the
   // triangles of the old open-leaf door (the square's budget is thin: squareTris.test.ts).
   const head = 1.28;
   const half = (r: number, c: THREE.Material | PaletteName, z: number): THREE.Mesh => {
@@ -304,24 +304,6 @@ function tavernFront(p: THREE.Object3D, w: number, wallH: number, front: number,
   // The step: a stone tread at the door and a wider one under it, out over the doorstep flags.
   openBox(p, 1.5, 0.05, 0.5, 'tan', 0, 0, front + 0.25);
   openBox(p, 1.2, 0.04, 0.26, 'sand', 0, 0.05, front + 0.13);
-  if (wreath) {
-    // The Midwinter wreath (green and lime sprigs: the town light is darker than the room's; cream berries, a red bow), on a crimson ribbon
-    // from a nail under the grille. TESTER 19 DEC: it read as a small dark ring at play zoom, so it is a little bigger and lighter, with
-    // two tiny lit gold berries (the bake's one glow material, no extra call) that catch the eye at dusk.
-    const wy = 0.84;
-    const r = 0.22;
-    const wz = d + 0.03;
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      const m = plate(p, r * 0.8, r * 0.55, i % 2 ? 'lime' : 'green', Math.cos(a) * r, wy + Math.sin(a) * r - r * 0.25, wz);
-      m.rotation.z = a + Math.PI / 2;
-    }
-    for (const a of [0.6, 2.4, 4.0]) plate(p, 0.06, 0.06, 'cream', Math.cos(a) * r, wy + Math.sin(a) * r - 0.03, wz + 0.006);
-    for (const a of [1.5, 5.2]) plate(p, 0.045, 0.045, mat('gold', 1), Math.cos(a) * r, wy + Math.sin(a) * r - 0.03, wz + 0.007);
-    for (const k of [-1, 1]) plate(p, 0.13, 0.09, 'red', k * 0.075, wy - r - 0.08, wz + 0.008).rotation.z = k * 0.35;
-    for (const k of [-1, 1]) plate(p, 0.04, 0.15, 'crimson', k * 0.04, wy - r - 0.21, wz + 0.007).rotation.z = k * 0.22;
-    plate(p, 0.035, head + 0.01 - (wy + r), 'crimson', 0, wy + r, wz - 0.012);
-  }
   // Lanterns either side of the door, the name plaque over it on a walnut board with gold corner studs.
   for (const s of [-1, 1]) wallLantern(p, s * 0.98, 1.08, front);
   // 21 Dec BRAND (one tavern front through the chain): the ONE crimson banner beside the door, as on the title, the land and the map.
@@ -435,7 +417,7 @@ function frameOf(g: THREE.Object3D, h: HouseDims, look: FacadeLook, floors: numb
 }
 
 /** One HOUSE of the town (never entered) in its look, on its footprint, facing its street. `snow` = deep snow on the roof. */
-export function houseFacade(p: THREE.Object3D, b: TownBuilding, look: FacadeLook, snow = false, wreath = false): void {
+export function houseFacade(p: THREE.Object3D, b: TownBuilding, look: FacadeLook, snow = false): void {
   const h = dims(b, look.jetty);
   const g = new THREE.Group();
   g.position.set(b.col + b.w / 2, 0, b.row + b.d / 2);
@@ -495,7 +477,7 @@ export function houseFacade(p: THREE.Object3D, b: TownBuilding, look: FacadeLook
   }
 
   const front = D / 2;
-  if (look.tavern) return tavernFront(g, W, wallH, front, wreath);
+  if (look.tavern) return tavernFront(g, W, wallH, front);
 
   // THE FRONT. Floor f's plane stands JETTY * f out.
   const planeOf = (f: number): number => front + (h.jut > 0 ? JETTY * f : 0) + 0.014;
