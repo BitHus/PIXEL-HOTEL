@@ -7,9 +7,11 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { terrainAt, type GameAPI, type PaletteName, type Point, type Room } from '@pixel-hotel/shared';
 import type { Toast } from '../../ui/toast.ts';
+import { animalGeometry } from '../animals/animals3d.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import type { Place3d } from '../game/places3d.ts';
 import { hex, reducedMotion, U } from '../kit.ts';
+import { softMat } from '../models/softBake.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { glintGeo } from '../people/blocky/rarityFx.ts';
 import { groundY, WATER_Y } from './lakeScene.ts';
@@ -100,17 +102,8 @@ export function addPondJoys(place: Place3d & { readonly fishing?: boolean }, h: 
   const pad = new THREE.Mesh(tinted([[new THREE.CylinderGeometry(0.3, 0.3, 0.02, 10, 1, false, 0.5, Math.PI * 2 - 0.6), 'green']]), mat);
   owned.push(pad.geometry);
   pad.position.set(FROG_PAD.x, WATER_Y + 0.01, FROG_PAD.z);
-  const frogGeo = tinted([
-    [new THREE.SphereGeometry(1, 8, 6).scale(0.11, 0.08, 0.13).translate(0, 0.07, 0), 'green'],
-    [new THREE.SphereGeometry(0.035, 6, 4).translate(-0.05, 0.14, 0.07), 'white'],
-    [new THREE.SphereGeometry(0.035, 6, 4).translate(0.05, 0.14, 0.07), 'white'],
-    [new THREE.SphereGeometry(0.018, 5, 3).translate(-0.05, 0.145, 0.1), 'ink'],
-    [new THREE.SphereGeometry(0.018, 5, 3).translate(0.05, 0.145, 0.1), 'ink'],
-    [new THREE.BoxGeometry(0.06, 0.03, 0.12).translate(-0.1, 0.02, -0.03), 'forest'],
-    [new THREE.BoxGeometry(0.06, 0.03, 0.12).translate(0.1, 0.02, -0.03), 'forest'],
-  ]);
-  owned.push(frogGeo);
-  const frog = new THREE.Mesh(frogGeo, mat);
+  // Its skin is the shared one (animals/animals3d.ts): never freed here.
+  const frog = new THREE.Mesh(animalGeometry('frog'), softMat());
   frog.name = 'pond-frog';
   const frogHome = new THREE.Vector3(FROG_PAD.x, WATER_Y + 0.02, FROG_PAD.z);
   const frogIn = new THREE.Vector3(FROG_PLOP.x, WATER_Y - 0.05, FROG_PLOP.z);

@@ -18,6 +18,8 @@ import { cullDolls } from './squareQuadrants.ts';
 import { mergeDollShadows } from './dollShadows3d.ts';
 import { createTownBubbles } from './townBubbles3d.ts';
 import { createTownNight, townHour } from './townNight3d.ts';
+import { rimPigeons } from './fountain3d.ts';
+import { townBeasts } from './townNature3d.ts';
 import { CARRY_SLOTS, createTownCritters } from './townCritters3d.ts';
 import { RIM_SEAT_Y } from './fountainSeats3d.ts';
 import { createPlazaRoles } from './plazaRoles3d.ts';
@@ -241,8 +243,10 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
     stops: stops.map((s) => s.at),
     path: (a, b) => squarePath(scene, a, b, grid),
     cat: catBench ? { x: catBench.col + (catBench.w ?? 2) - 0.45, y: 0.43, z: catBench.row + 0.52, yaw: 0.3 } : null,
+    beasts: townBeasts(),
+    rim: fr ? rimPigeons(fr) : [],
   });
-  group.add(critters.mesh);
+  group.add(critters.group);
   const sweeper = standers.find((x) => !x.mate) ?? null;
   const benchFront = (b: (typeof benches)[number]): Point => ({ x: (b.col + (b.w ?? 2) / 2) * BUILD_CELL, y: (b.row + 1.5) * BUILD_CELL });
   const benchSeat = (b: (typeof benches)[number]): Point => ({ x: (b.col + (b.w ?? 2) / 2) * BUILD_CELL, y: (b.row + 0.56) * BUILD_CELL });

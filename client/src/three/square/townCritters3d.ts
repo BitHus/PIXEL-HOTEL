@@ -1,25 +1,26 @@
-// TN2 TOWN CRITTERS + CARRIED THINGS (owner 4 Dec: a few animals, crates carried, a sweeper): ONE instanced mesh of unit boxes (per-instance
-// colour, about 230 triangles, one draw call) holds four pigeons that peck round the fountain and flutter off when you come close, a dog that
-// trots between the stalls, a cat curled on a bench, the crates the townsfolk carry and the sweeper's broom. All poses are plain maths on
-// the instance matrices (still under reduced motion). Looks only; no rules here.
-// D27 SMALL JOYS 2 (IDEAS-14DEC F2): a small FLOCK again (PIGEONS 5, +8 boxes = +96 triangles, same draw call); walking through it bursts
+// TN2 TOWN CRITTERS + CARRIED THINGS (owner 4 Dec: a few animals, crates carried, a sweeper): pigeons that peck round the fountain and
+// flutter off when you come close, a dog that trots between the stalls and sits down at each, a cat curled on a bench (ANIMALS 24 DEC: one
+// rounded skin each, animals/animalHerd.ts, one draw call per kind), and ONE instanced mesh of unit boxes for the crates the townsfolk
+// carry and the sweeper's broom. All poses are plain maths (still under reduced motion). Looks only; no rules here.
+// D27 SMALL JOYS 2 (IDEAS-14DEC F2): a small FLOCK (PIGEONS 5, one draw call); walking through it bursts
 // every pigeon near you up into the air in a swinging arc, and they glide down round the far side of the fountain (joys2.ts flockArc).
 import * as THREE from 'three';
 import { BUILD_CELL, paletteColor, type PaletteName, type Point } from '@pixel-hotel/shared';
+import { AnimalHerd } from '../animals/animalHerd.ts';
 import { FLOCK_FLIGHT_S, FLOCK_RADIUS, flockArc, flockStartles } from './joys2.ts';
 import { CRUMB_PECK_CELLS, CRUMB_PULL_CELLS, waddleStep } from './secrets.ts';
 
-const CAP = 48;
+const CAP = 8;
+/** Triangles the town's animals in view may use together: the ones by the middle of the screen get the fine skins (animals/animalHerd.ts). */
+const ANIMAL_ROOM = 620;
 export const PIGEONS = 5;
 /** A pigeon flutters off when you come this close (cells) and lands this far from where it was. */
 export const SCARE_CELLS = 2.4;
 export const FLIGHT_S = 1.1;
 const DOG_SPEED = 1.7;
 
-type Part = { c: PaletteName; s: [number, number, number] };
-
 export interface TownCritters {
-  readonly mesh: THREE.InstancedMesh;
+  readonly group: THREE.Group;
   /** A crate carried at (x, y) px at height h (units), turned yaw; slot 0..CARRY_SLOTS-1; null = hidden. */
   carry(slot: number, at: { x: number; y: number; h: number; yaw: number } | null): void;
   /** The sweeper's broom: base point (px), the way it faces, the sweep angle now. */
@@ -41,6 +42,9 @@ export interface CrittersInput {
   path(a: Point, b: Point): Point[] | null;
   /** The cat's place: x, z in units, height of the seat, yaw. */
   cat: { x: number; y: number; z: number; yaw: number } | null;
+  /** The horse and the donkey at their places (units; they face +x) and the pigeons sitting on the fountain's rim. */
+  beasts: readonly { kind: 'horse' | 'donkey'; x: number; z: number }[];
+  rim: readonly { x: number; y: number; z: number; yaw: number }[];
 }
 
 const hash = (a: number, b: number): number => {
@@ -81,6 +85,9 @@ export function createTownCritters(inp: CrittersInput): TownCritters {
   mesh.receiveShadow = false;
   mesh.frustumCulled = false;
   mesh.count = 0;
+  const group = new THREE.Group();
+  const herd = new AnimalHerd(group, PIGEONS + 2 + inp.beasts.length + inp.rim.length, 'town-animals', ANIMAL_ROOM, true);
+  group.add(mesh);
   const colours: PaletteName[] = [];
   const sizes: [number, number, number][] = [];
   const reg = (c: PaletteName, s: [number, number, number]): number => {
@@ -88,9 +95,6 @@ export function createTownCritters(inp: CrittersInput): TownCritters {
     sizes.push(s);
     return colours.length - 1;
   };
-  const pigeonParts = Array.from({ length: PIGEONS }, (_v, i) => ({ body: reg(i % 2 ? 'silver' : 'steel', [0.15, 0.11, 0.24]), head: reg(i % 2 ? 'steel' : 'slate', [0.085, 0.085, 0.085]) }));
-  const dogParts = { body: reg('oak', [0.2, 0.2, 0.46]), head: reg('sand', [0.17, 0.17, 0.2]), tail: reg('walnut', [0.05, 0.05, 0.22]) };
-  const catParts = inp.cat ? { body: reg('orange', [0.2, 0.14, 0.3]), head: reg('orange', [0.14, 0.13, 0.13]), tail: reg('rust', [0.05, 0.05, 0.3]) } : null;
   const crateParts = Array.from({ length: CARRY_SLOTS }, () => ({ box: reg('oak', [0.34, 0.24, 0.3]), top: reg('green', [0.26, 0.1, 0.22]) }));
   const broomParts = { handle: reg('walnut', [0.04, 0.95, 0.04]), head: reg('butter', [0.24, 0.05, 0.1]) };
   mesh.count = colours.length;
@@ -120,7 +124,7 @@ export function createTownCritters(inp: CrittersInput): TownCritters {
 
   // Pigeons: each on its own roost round the fountain.
   const roosts = inp.roosts;
-  const pigeons: Pigeon[] = pigeonParts.map((_p, i) => {
+  const pigeons: Pigeon[] = Array.from({ length: PIGEONS }, (_p, i) => {
     const r = roosts.length ? roosts[Math.floor(hash(i, 21) * roosts.length) % roosts.length]! : { x: 0, z: 0 };
     return { at: { ...r }, from: { ...r }, to: { ...r }, fly: 1, yaw: hash(i, 4) * 6.28, peckAt: hash(i, 8) * 3, roost: -1, first: i, high: false };
   });
@@ -128,6 +132,18 @@ export function createTownCritters(inp: CrittersInput): TownCritters {
     const s = inp.stops.length ? inp.stops[Math.floor(hash(1, 77) * inp.stops.length)]! : { x: 0, y: 0 };
     return { p: { ...s }, path: [], wait: 2 + hash(2, 5) * 4, yaw: 0, stop: -1, n: 0 };
   })();
+  /** The ones that stay put: a slow nod now and then, a tail that swishes; the rim pigeons look about. */
+  const settled = (t: number, still: boolean): void => {
+    inp.beasts.forEach((b, i) => herd.put(b.kind, b.x, 0, b.z, Math.PI / 2, still ? {} : { head: Math.max(0, Math.sin(t * 0.55 + i * 2)) ** 3 * 0.16, tail: Math.sin(t * 1.9 + i) * 0.22 }));
+    inp.rim.forEach((r, i) => herd.put('pigeon', r.x, r.y, r.z, r.yaw, still ? {} : { head: Math.max(0, Math.sin(t * 1.1 + i * 3)) ** 8 * 0.6 }, 0.95, 0, i % 2 === 0));
+  };
+  // Everybody stands in place before the first frame.
+  herd.begin();
+  pigeons.forEach((g, i) => herd.put('pigeon', g.at.x, 0, g.at.z, g.yaw, {}, 1, 0, i % 2 === 0));
+  herd.put('dog_sit', dog.p.x / BUILD_CELL, 0, dog.p.y / BUILD_CELL, 0, {}, 1.1);
+  if (inp.cat) herd.put('cat_curl', inp.cat.x, inp.cat.y, inp.cat.z, inp.cat.yaw, {}, 0.75);
+  settled(0, true);
+  herd.end();
   const carried: ({ x: number; y: number; h: number; yaw: number } | null)[] = Array.from({ length: CARRY_SLOTS }, () => null);
   let sweeper: { x: number; y: number; yaw: number; sweep: number } | null = null;
   /** D27: where you were last frame (cells), to tell a walk through the flock from standing near it. */
@@ -162,7 +178,7 @@ export function createTownCritters(inp: CrittersInput): TownCritters {
   }
 
   return {
-    mesh,
+    group,
     carry(slot, at) {
       if (slot >= 0 && slot < CARRY_SLOTS) carried[slot] = at;
     },
@@ -179,8 +195,8 @@ export function createTownCritters(inp: CrittersInput): TownCritters {
       let nearest = Infinity;
       if (meU) for (const g of pigeons) if (g.fly >= 1) nearest = Math.min(nearest, Math.hypot(meU.x - g.at.x, meU.z - g.at.z));
       const burst = !reduced && !!meU && roosts.length > 1 && flockStartles(speed, nearest);
+      herd.begin();
       pigeons.forEach((g, i) => {
-        const P = pigeonParts[i]!;
         /** D25: waddling to the crumb (-1 = no, 0 = walking, 1 = there and pecking). */
         let crumbing = -1;
         if (g.fly < 1) {
@@ -225,11 +241,10 @@ export function createTownCritters(inp: CrittersInput): TownCritters {
         } else if (g.fly < 1) air = Math.sin(g.fly * Math.PI) * 1.1;
         const peck = g.fly < 1 || reduced || crumbing === 0 ? 0 : Math.max(0, Math.sin(t * (crumbing === 1 ? 13 : 5) + g.peckAt * 9)) ** (crumbing === 1 ? 2 : 6);
         const flap = g.fly < 1 ? (g.high ? 0.5 : 0.35) * Math.sin(t * (g.high ? 46 : 40) + i) : crumbing === 0 && !reduced ? Math.sin(t * 16 + i) * 0.12 : 0;
-        put(P.body, ax, 0.1 + air, az, g.yaw, 0, 0, 0, peck * 0.35, flap);
-        put(P.head, ax, 0.1 + air, az, g.yaw, 0, 0.1 - peck * 0.09, 0.12 + peck * 0.05);
+        const step = crumbing === 0 && !reduced ? Math.sin(t * 16 + i) * 0.5 : 0;
+        herd.put('pigeon', ax, air, az, g.yaw, { head: peck * 0.85, flap: g.fly < 1 ? flap * 1.5 : 0, step, tail: g.fly < 1 ? 1 : 0 }, 1, peck * 0.4, i % 2 === 0);
       });
       // Dog: trots along its path, sits a while at each stop, tail wagging.
-      const dp = dogParts;
       let moving = false;
       if (dog.path.length > 0) {
         const to = dog.path[0]!;
@@ -253,19 +268,18 @@ export function createTownCritters(inp: CrittersInput): TownCritters {
         const x = dog.p.x / BUILD_CELL;
         const z = dog.p.y / BUILD_CELL;
         const bob = moving && !reduced ? Math.abs(Math.sin(t * 11)) * 0.045 : 0;
-        const sit = moving ? 0 : 0.05;
-        put(dp.body, x, 0.24 - sit + bob, z, dog.yaw, 0, 0, 0, moving ? 0 : -0.25);
-        put(dp.head, x, 0.34 - sit * 0.4 + bob, z, dog.yaw, 0, 0, 0.3);
-        put(dp.tail, x, 0.3 - sit + bob, z, dog.yaw, 0, 0.04, -0.3, -0.6, reduced ? 0 : Math.sin(t * (moving ? 9 : 5)) * 0.5);
+        const wag = reduced ? 0 : Math.sin(t * (moving ? 9 : 5)) * 0.5;
+        // On its feet while it trots; at a stop it sits down and pants.
+        herd.put(moving ? 'dog' : 'dog_sit', x, bob, z, dog.yaw, { step: moving && !reduced ? Math.sin(t * 11) * 0.55 : 0, tail: wag, head: reduced ? 0 : moving ? Math.sin(t * 22) * 0.05 : Math.sin(t * 6) * 0.03 }, 1.1);
       }
       // Cat: curled on its seat, the tail swaying, a slow look round.
-      if (inp.cat && catParts) {
+      if (inp.cat) {
         const c = inp.cat;
         const look = reduced ? 0 : Math.sin(t * 0.35) * 0.5;
-        put(catParts.body, c.x, c.y + 0.1, c.z, c.yaw, 0, 0, 0);
-        put(catParts.head, c.x, c.y + 0.15, c.z, c.yaw + look, 0, 0.02, 0.18);
-        put(catParts.tail, c.x, c.y + 0.05, c.z, c.yaw + (reduced ? 0.4 : 0.4 + Math.sin(t * 1.6) * 0.3), 0.11, 0, -0.12);
+        herd.put('cat_curl', c.x, c.y, c.z, c.yaw, { step: look * 0.7, tail: reduced ? 0 : Math.sin(t * 1.6) * 0.25 }, 0.75);
       }
+      settled(t, reduced);
+      herd.end();
       // Carried crates and the broom (set by the life; re-placed every frame so they follow).
       carried.forEach((at, slot) => {
         const p = crateParts[slot]!;
@@ -305,7 +319,8 @@ export function createTownCritters(inp: CrittersInput): TownCritters {
       return best;
     },
     dispose() {
-      mesh.removeFromParent();
+      group.removeFromParent();
+      herd.dispose();
       geo.dispose();
       mat.dispose();
       mesh.dispose();

@@ -26,7 +26,20 @@ function shown(o: THREE.Object3D): boolean {
   return true;
 }
 
-function trisOf(m: THREE.Mesh): number {
+function trisOf(m: THREE.Mesh, f?: THREE.Frustum): number {
+  const b = m as THREE.BatchedMesh;
+  if (b.isBatchedMesh) {
+    // The animals' herd: every animal counts with its own skin; `f` = only the ones in this window (three culls a batch per animal).
+    let n = 0;
+    const ball = new THREE.Sphere();
+    for (let i = 0; i < b.instanceCount; i++) {
+      if (!b.getVisibleAt(i)) continue;
+      const id = b.getGeometryIdAt(i);
+      if (f && !f.intersectsSphere(b.getBoundingSphereAt(id, ball)!.applyMatrix4(b.getMatrixAt(i, new THREE.Matrix4())))) continue;
+      n += b.getGeometryRangeAt(id)!.vertexCount / 3;
+    }
+    return n;
+  }
   const g = m.geometry as THREE.BufferGeometry;
   const per = g.index ? g.index.count : (g.getAttribute('position')?.count ?? 0);
   return (per / 3) * ((m as THREE.InstancedMesh).isInstancedMesh ? (m as THREE.InstancedMesh).count : 1);
@@ -56,7 +69,7 @@ function windowCount(meshes: readonly THREE.Mesh[], f: THREE.Frustum): { tris: n
   for (const m of meshes) {
     if (!shown(m)) continue;
     if (m.frustumCulled && !f.intersectsObject(m)) continue;
-    tris += trisOf(m);
+    tris += trisOf(m, f);
     n++;
   }
   return { tris: Math.round(tris), calls: n };
@@ -126,6 +139,7 @@ describe('castle square triangle budget', () => {
         for (const yaw of YAWS) {
           const cam = windowCamera({ x: c + 0.5, z: r + 0.5 }, yaw, zoom, aspect);
           b.cull(cam);
+          for (const m of meshes) (m.userData.look as ((c: THREE.Camera) => void) | undefined)?.(cam); // the animals' herd picks its skins per camera
           const f = frustumOf(cam);
           const w = windowCount(meshes, f);
           if (w.tris > top.tris) top = { ...w, at: `cell ${c},${r} yaw ${Math.round((yaw * 180) / Math.PI)}` };

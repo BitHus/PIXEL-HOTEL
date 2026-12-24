@@ -1,4 +1,5 @@
 // D25 ducks in your pond: the pure part (which pond, banks, arrival, paddling over water only, shy, still).
+import { farTris } from '../animals/animals3d.ts';
 import { newGrid, R_AIR, R_GRASS, R_STONE, R_WATER, REALM_MAX, type RealmGrid, setCell } from '@pixel-hotel/shared';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -10,11 +11,11 @@ import {
   LAND_DUCK_BANK_MS,
   LAND_DUCK_HOP_MS,
   LAND_DUCK_MIN_SURFACE,
-  LAND_DUCK_PARTS_MAX,
   newDucks,
   paddleClear,
   pondBanks,
   stepDucks,
+  LAND_DUCK_TRIS_MAX,
 } from './landDucks.ts';
 
 /** A flat land (stone to y 2, grass on y 3), 16 x 16 columns. */
@@ -134,11 +135,11 @@ describe('the ducks', () => {
     expect(d.x).toBeGreaterThan(before);
   });
 
-  it('paddleClear refuses a line over land; the mesh has room for three ducks', () => {
+  it('paddleClear refuses a line over land; three ducks fit their triangle budget', () => {
     const cols = new Set(['2,2', '3,2', '2,3']);
     expect(paddleClear(cols, 2.5, 2.5, { x: 3, y: 3, z: 2 })).toBe(true);
     expect(paddleClear(cols, 3.5, 2.5, { x: 2, y: 3, z: 3 })).toBe(false);
-    expect(LAND_DUCK_PARTS_MAX).toBeGreaterThanOrEqual(12);
+    expect(3 * farTris('duck')).toBeLessThanOrEqual(LAND_DUCK_TRIS_MAX);
   });
 
   it('a dug hole without water is no pond', () => {

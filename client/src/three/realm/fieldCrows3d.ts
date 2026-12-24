@@ -1,15 +1,12 @@
 // FV10 CROWS ON THE FIELD in the realm (3D): a few crows peck between the food crops of a field on your land while you are away and burst
-// up cawing when you walk up (pure part: fieldCrows.ts). They draw into the critters' ONE instanced box mesh (RealmCritters3d.extra,
-// so +0 draw calls); they follow the critter layer (life flag, Low quality hides them). Look only: nothing eaten, nothing saved.
-import * as THREE from 'three';
+// up cawing when you walk up (pure part: fieldCrows.ts). They draw into the critters' herd (RealmCritters3d.extra: one draw
+// call while they are out); they follow the critter layer (life flag, Low quality hides them). Look only: nothing eaten, nothing saved.
 import { parseRealmKey, type Plant } from '@pixel-hotel/shared';
-import type { BoxBatch } from './boxBatch.ts';
-import { CROW_PARTS, type Crow, type CrowPlant, crowPose, crowSpots, crowVisitOf, newCrow, stepCrows } from './fieldCrows.ts';
+import type { AnimalHerd } from '../animals/animalHerd.ts';
+import { type Crow, type CrowPlant, crowPose, crowSpots, crowVisitOf, newCrow, stepCrows } from './fieldCrows.ts';
 
 /** The avatar must move this many columns before the spots are picked again. */
 const REPICK_STEP = 4;
-
-const tmp = { model: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), p: new THREE.Vector3(), s: new THREE.Vector3(1, 1, 1) };
 
 export class FieldCrows3d {
   private plants: CrowPlant[] = [];
@@ -58,20 +55,14 @@ export class FieldCrows3d {
     }
   }
 
-  /** Draws the crows into the critters' box mesh (RealmCritters3d.extra). */
-  fill(batch: BoxBatch, still: boolean): void {
+  /** Draws the crows into the critters' herd (RealmCritters3d.extra). */
+  fill(herd: AnimalHerd, still: boolean): void {
     const t = performance.now();
-    const { model, q, e, p, s } = tmp;
     for (const c of this.crows) {
       const pose = crowPose(c, t, still);
       if (!pose.visible) continue;
-      e.set(0, pose.yaw, 0);
-      model.compose(p.set(pose.x, pose.y, pose.z), q.setFromEuler(e), s);
-      for (const pt of CROW_PARTS) {
-        if (!pt.role) batch.part(model, pt);
-        else if (pt.role === 'head') batch.part(model, { ...pt, y: pt.y - pose.head, z: pt.z + pose.head * 0.8 });
-        else batch.part(model, { ...pt, rz: (pt.role === 'wingL' ? 1 : -1) * (0.15 + pose.flap) });
-      }
+      const air = !still && c.phase !== 'here' ? 1 : 0;
+      herd.put('crow', pose.x, pose.y, pose.z, pose.yaw, { head: pose.head * 13, flap: pose.flap * 0.8, tail: air }, 1, air ? 0 : pose.head * 5);
     }
   }
 

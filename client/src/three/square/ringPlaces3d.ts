@@ -5,6 +5,7 @@
 // (the gates' own exits are the square's, untouched). The falling water's stripes are their own small mesh (outerRing3d.ts moves them).
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
+import { animalAt } from '../animals/animals3d.ts';
 import { mix, pal, type RingBuilder } from './ringBuild.ts';
 import type { RingTones } from './ringHills3d.ts';
 import { pine } from './ringHills3d.ts';
@@ -32,7 +33,7 @@ function lamp(b: RingBuilder, x: number, z: number): void {
   b.glow().box(0.34, 0.34, 0.34, mix('gold', 'butter', 0.3), x, 1.7, z);
 }
 
-/** The park's lake as the square sees it: grass rim, sand, water, a little pier, willows, benches, ducks. */
+/** The park's lake as the square sees it: grass rim, sand, water, a little pier, willows, benches, geese. */
 function tarn(b: RingBuilder, t: RingTones, rnd: () => number): void {
   const { x: cx, z: cz, rx, rz } = TARN;
   b.at(cx, cz);
@@ -65,11 +66,8 @@ function tarn(b: RingBuilder, t: RingTones, rnd: () => number): void {
     for (let i = 0; i < 3; i++) {
       const x = cx + (rnd() - 0.5) * rx;
       const z = cz + (rnd() - 0.5) * rz;
-      const g = new THREE.Matrix4().makeRotationY(rnd() * 6).setPosition(x, 0, z);
       b.at(x, z, true);
-      b.box(0.36, 0.2, 0.24, 'white', 0, 0.06, 0, 0, 0, g);
-      b.box(0.14, 0.2, 0.14, 'white', 0.2, 0.2, 0, 0, 0, g);
-      b.box(0.1, 0.06, 0.08, 'orange', 0.32, 0.26, 0, 0, 0, g);
+      b.model(animalAt('goose', 2), new THREE.Matrix4().makeRotationY(rnd() * 6 + Math.PI / 2).setPosition(x, 0.06, z));
     }
 }
 

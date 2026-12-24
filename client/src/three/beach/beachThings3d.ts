@@ -6,7 +6,7 @@ import { SOUTH_BEACH, type BeachEventId, type ThingId } from '@pixel-hotel/share
 import { ball, box, cyl, hex, mat, reducedMotion } from '../kit.ts';
 import { findLanding, findPhase, waterline, type Landing } from '../square/shoreWave.ts';
 import { shoreFind } from '../square/shoreFind3d.ts';
-import { baked, crabModel } from './beachLife3d.ts';
+import { baked, stillAnimal } from './beachLife3d.ts';
 import { feetY, groundY, HIGH_SHORE } from './beachLand.ts';
 import { barrel, crate, tone } from './beachModels.ts';
 
@@ -55,16 +55,7 @@ const bottle = (g: G): void => {
   box(b, 0.1, 0.2, 0.02, 'cream', 0, 0.06, 0.115, 0);
 };
 const EVENT: Record<BeachEventId, (g: G) => void> = {
-  turtle(g) {
-    ball(g, 0.42, 'forest', 0, 0.2, 0, 1).scale.set(1.15, 0.6, 1);
-    ball(g, 0.3, 'green', 0, 0.33, 0, 1).scale.set(1.1, 0.55, 1);
-    ball(g, 0.17, 'lime', 0.55, 0.24, 0, 1);
-    for (const s of [-1, 1]) {
-      box(g, 0.03, 0.05, 0.03, 'outline', 0.68, 0.28, s * 0.09, 0);
-      box(g, 0.32, 0.07, 0.2, 'lime', 0.26, 0.05, s * 0.42, 0).rotation.y = s * -0.5;
-      box(g, 0.24, 0.07, 0.16, 'lime', -0.34, 0.05, s * 0.34, 0).rotation.y = s * 0.6;
-    }
-  },
+  turtle: (g) => stillAnimal(g, 'turtle', 0.8),
   barrel(g) {
     const b = new THREE.Group();
     b.rotation.set(Math.PI / 2, 0, 0.5);
@@ -73,23 +64,12 @@ const EVENT: Record<BeachEventId, (g: G) => void> = {
     barrel(b, 0, 0, 0, 1.05);
     for (let i = 0; i < 4; i++) box(g, 0.3, 0.02, 0.05, 'forest', Math.sin(i * 2) * 0.45, 0.01, Math.cos(i * 2) * 0.4, 0).rotation.y = i;
   },
-  seal(g) {
-    const c = tone('steel', 'slate', 0.45);
-    ball(g, 0.36, c, 0, 0.26, 0, 1).scale.set(1.5, 0.75, 0.95);
-    ball(g, 0.24, c, 0.45, 0.5, 0, 1).scale.set(0.95, 1.15, 0.95);
-    ball(g, 0.12, tone('silver', 'steel', 0.3), 0.64, 0.46, 0, 1);
-    box(g, 0.05, 0.045, 0.06, 'outline', 0.75, 0.49, 0, 0);
-    for (const s of [-1, 1]) {
-      box(g, 0.045, 0.06, 0.045, 'outline', 0.62, 0.58, s * 0.13, 0);
-      box(g, 0.22, 0.05, 0.2, c, 0.2, 0.03, s * 0.36, 0).rotation.y = s * 0.4;
-      box(g, 0.24, 0.05, 0.14, c, -0.66, 0.1, s * 0.11, 0).rotation.y = s * 0.45;
-    }
-  },
+  seal: (g) => stillAnimal(g, 'seal'),
   crab(g) {
     const big = new THREE.Group();
-    big.scale.setScalar(2.3);
+    big.rotation.y = -Math.PI / 2; // it looks at the water's edge (+z)
     g.add(big);
-    crabModel(big);
+    stillAnimal(big, 'crab', 2.2);
     cyl(g, 0.08, 0.08, 0.26, mat('cyan'), 0.36, 0.3, 0.32, 7).rotation.z = 0.7;
   },
 };

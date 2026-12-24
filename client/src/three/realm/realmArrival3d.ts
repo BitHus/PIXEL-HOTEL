@@ -8,6 +8,7 @@
 // Behind lifeFlags().life (REALM_LIFE_ENABLED / ?life=1). Draw + camera only; no rule, no save (device memory in localStorage).
 import * as THREE from 'three';
 import { getCell, kindOf, type PaletteName, R_AIR, type RealmGrid, realmLandmarks, utcDay } from '@pixel-hotel/shared';
+import { AnimalHerd } from '../animals/animalHerd.ts';
 import { lifeFlags } from '../../api/lifeFlags.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { Screen } from '../core/input.ts';
@@ -15,8 +16,8 @@ import { hex } from '../kit.ts';
 import { ARRIVAL, ARRIVAL_SEEN_KEY, type ArrivalMemory, type ArrivalSpot, type BirdPose, birdPerches, birdPose, type GlidePose, glideFrom, glidePose, guideGlint, type Pt3, punchEdge, readArrival, type SignArm, signArms, signCardX, signSpot, writeArrival } from './realmArrivalPlan.ts';
 import { groundY } from './gardenGatePlan.ts';
 
-/** Instances: signpost (post, cap, 3 arms, 3 tips) + birds x 3 parts + the glint's 2 bars. */
-const CAP = 8 + ARRIVAL.birds * 3 + 2;
+/** Instances: signpost (post, cap, 3 arms, 3 tips) + the glint's 2 bars. The birds are a herd of their own (one call, first visit only). */
+const CAP = 8 + 2;
 /** I2a: device memory: the first punch happened, the punch glow is over for good. */
 const PUNCH_GLOW_KEY = 'pb_realm_punchglow';
 const DONE_LINE = 'Your land! The signpost by the door points the way.';
@@ -61,6 +62,7 @@ export function createRealmArrival3d(h: RealmArrivalHooks) {
   mesh.visible = false;
   mesh.setColorAt(0, new THREE.Color(1, 1, 1)); // makes instanceColor
   group.add(mesh);
+  const flock = new AnimalHerd(group, ARRIVAL.birds, 'arrival-birds', 1_500);
   group.visible = on;
 
   // The sign card (HTML, read near the post). Text only through textContent.
@@ -95,8 +97,6 @@ export function createRealmArrival3d(h: RealmArrivalHooks) {
   let edge: Pt3 | null = null;
   const box = new THREE.Box3();
   const m4 = new THREE.Matrix4();
-  const wingM = new THREE.Matrix4();
-  const bodyM = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const e = new THREE.Euler();
   const pos = new THREE.Vector3();
@@ -132,18 +132,9 @@ export function createRealmArrival3d(h: RealmArrivalHooks) {
   }
 
   function drawBird(p: BirdPose): void {
-    if (!p.shown || n + 3 > CAP) return;
-    e.set(0, p.yaw, 0);
-    const body = bodyM.compose(pos.set(p.x, p.y, p.z), q.setFromEuler(e), sc.set(1, 1, 1));
-    wingM.compose(pos.set(0, 0, 0), q.identity(), sc.set(0.12, 0.1, 0.22));
-    mesh.setMatrixAt(n, wingM.premultiply(body));
-    mesh.setColorAt(n++, col.set(hex('dusk')));
-    for (const s of [-1, 1]) {
-      e.set(0, 0, s * p.flap);
-      wingM.compose(pos.set(s * 0.13, 0.06, 0), q.setFromEuler(e), sc.set(0.2, 0.03, 0.12));
-      mesh.setMatrixAt(n, wingM.premultiply(body));
-      mesh.setColorAt(n++, col.set(hex('slate')));
-    }
+    if (!p.shown) return;
+    const air = p.flap !== 0 ? 1 : 0;
+    flock.put('bird', p.x, p.y - 0.05, p.z, p.yaw, { flap: p.flap * 0.8, tail: air });
   }
 
   function drawGlint(t: number, still: boolean): void {
@@ -260,6 +251,7 @@ export function createRealmArrival3d(h: RealmArrivalHooks) {
         return;
       }
       n = 0;
+      flock.begin();
       // The guide glint: only on the first arrival's day, only while no find lies within 10 columns of the door.
       const g = grid;
       glint = memory.day === utcDay(h.now()) ? guideGlint(door, finds(), (x, z) => groundY(g, x, z)) : null;
@@ -283,6 +275,7 @@ export function createRealmArrival3d(h: RealmArrivalHooks) {
         edgeMark.position.set(edge.x + 0.5, edge.y + 0.5, edge.z + 0.5);
         edgeFill.opacity = still ? 0.3 : 0.2 + 0.14 * (0.5 + 0.5 * Math.sin(t * 5));
       }
+      flock.end();
       mesh.count = n;
       mesh.visible = n > 0;
       mesh.instanceMatrix.needsUpdate = true;
