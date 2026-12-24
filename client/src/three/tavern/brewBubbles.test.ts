@@ -2,7 +2,8 @@ import { Group } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
 import { machineStates, type FurnitureItem } from '@pixel-hotel/shared';
 import type { Particles3d } from '../core/particles3d.ts';
-import { BrewBubbles, brewFoam } from './brewBubbles.ts';
+import { BREW_FOAM } from '../models/stations.ts';
+import { BrewBubbles, brewFoam, MUG_RIM } from './brewBubbles.ts';
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
@@ -26,7 +27,7 @@ function setup(n = 1) {
   return { room, bubbles, one, sync, second };
 }
 
-it('follows an active airlock through refreshes and stops for the ready mug', () => {
+it('follows an active vat through refreshes and stops for the ready mug', () => {
   const { room, bubbles, one, sync, second } = setup(3);
   room.items[1]!.roomId = 2;
   room.items[2]!.typeId = 'stove';
@@ -34,7 +35,7 @@ it('follows an active airlock through refreshes and stops for the ready mug', ()
     sync(999);
     bubbles.emit({ effects: 'light', one }, 0.05);
   }
-  expect(one).toHaveBeenCalledExactlyOnceWith(expect.anything(), 0, 1.38, 5);
+  expect(one).toHaveBeenCalledExactlyOnceWith(expect.anything(), 0, BREW_FOAM[1], 5);
   one.mockClear();
   sync(1000);
   second();
@@ -67,7 +68,7 @@ it('puffs at the turned sample mug only for the visible barrel in this room', ()
   const burst = vi.fn<Particles3d['burst']>();
   const collect = (uid = 1, roomId = 1) => brewFoam(room, roomId, uid, { burst });
   collect();
-  expect(burst).toHaveBeenCalledExactlyOnceWith('foam', 1.18, 1.31, 5.15, 7, [1, 0.78, 0.44]);
+  expect(burst).toHaveBeenCalledExactlyOnceWith('foam', 1 + MUG_RIM[2], MUG_RIM[1], 5 - MUG_RIM[0], 7, [1, 0.78, 0.44]);
   burst.mockClear();
   collect(1, 2);
   collect(5);

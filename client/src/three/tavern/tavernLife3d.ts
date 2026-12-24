@@ -1150,6 +1150,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   return {
     store,
     pour,
+    /** The chopping tables that help a cooking stove now (room/stationWork3d.ts). */
+    prepping: (): ReadonlySet<number> => new Set([...(prep ?? [])].filter(([, l]) => l.mark).map(([uid]) => uid)),
     closeShot,
     /** TAVERN 19 DEC C: the regulars' name tags (e2e looks call say()). */
     regulars,

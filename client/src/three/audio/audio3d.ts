@@ -89,6 +89,9 @@ class Audio3d {
   private townStale = 0;
   private bellTimer = 0;
 
+  /** The town smith strikes: the delays (s) of his strokes (main.ts throws the sparks). */
+  onAnvil: ((delays: readonly number[]) => void) | null = null;
+
   /** Every frame on the castle square (square/townSound3d.ts): (x, y) = where you stand in cells. */
   town(map: TownSoundMap, x: number, y: number, surface: Surface, panelOpen: boolean, dt: number): void {
     window.clearTimeout(this.townStale);
@@ -96,13 +99,16 @@ class Audio3d {
     this.townSteps = surface;
     const gain = this.ambience ? ambienceGain(this.prefs?.ambienceVolume ?? AMBIENCE_DEFAULT_VOLUME) : 0;
     const out = this.sound?.output();
-    if (!out || gain <= 0 || document.hidden) return this.townHush();
     const night = this.isNight();
     const hearing = townHearing(map, x, y);
+    // The clock runs with the sound off too: the smith's sparks follow his strokes (onAnvil).
+    const cues = document.hidden ? [] : this.townClock.tick(townCues(hearing, night), Math.min(dt, 0.25) * 1000, Math.random).map(({ cue, level }) => ({ cue, level, parts: this.townVoice(cue) }));
+    for (const c of cues) if (c.cue === 'anvil') this.onAnvil?.([...new Set(c.parts.map((p) => ('delay' in p && p.delay) || 0))]);
+    if (!out || gain <= 0 || document.hidden) return this.townHush();
     this.townBed.set(out.ctx, out.master, townLoopTargets(hearing, night, panelOpen), gain);
     const duck = panelOpen ? TOWN_PANEL_DUCK : 1;
-    for (const { cue, level } of this.townClock.tick(townCues(hearing, night), Math.min(dt, 0.25) * 1000, Math.random)) {
-      this.cue(scaleParts(this.townVoice(cue), level * gain * duck), { key: `town_${cue}`, priority: 'ambient' });
+    for (const { cue, level, parts } of cues) {
+      this.cue(scaleParts(parts, level * gain * duck), { key: `town_${cue}`, priority: 'ambient' });
     }
     const strokes = this.hourBell.tick(new Date().getHours());
     if (strokes > 0) this.ringHour(strokes, gain * duck);
@@ -140,13 +146,13 @@ class Audio3d {
     window.clearTimeout(this.townStale);
     this.townSteps = null;
     this.hourBell.reset();
+    this.townClock.reset();
     this.townHush();
   }
 
   private townHush(): void {
     window.clearTimeout(this.bellTimer);
     this.townBed.stop();
-    this.townClock.reset();
   }
 
   private townVoice(c: TownCue): CuePart[] {

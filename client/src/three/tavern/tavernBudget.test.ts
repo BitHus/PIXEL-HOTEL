@@ -14,6 +14,7 @@ import { SHADOW_ONLY_LAYER } from '../room/mergeStatic.ts';
 import { frustumOf, windowCamera } from '../square/squareQuadrants.ts';
 import { RoomBatch } from '../room/roomBatch.ts';
 import { RoomView3d } from '../room/roomView.ts';
+import { StationWork3d } from '../room/stationWork3d.ts';
 import { bakedCarryModel, carryModel, drawCalls, fillTray, setCarryEmpty, waiterTray } from './carryModels3d.ts';
 import { LivingTables3d } from './livingTables3d.ts';
 import { TavernMoments3d } from './moments3d.ts';
@@ -45,7 +46,11 @@ const ids = [...DRINK_TYPES, ...TIER_DRINK_TYPES, ...FOOD_TYPES].map((t) => t.id
 /** What a room batch draws (roomBatch.ts): its shown parts. One multi-draw = one call in renderer.info, the triangles are the parts the camera keeps. */
 const partsOf = (m: THREE.Object3D) => (m.parent instanceof RoomBatch ? m.parent.drawnBy(m) : null);
 
+/** The moving parts of the workstations: one batch, only its shown parts are drawn (room/stationWork3d.ts). */
+let work: StationWork3d | null = null;
+
 function trisOf(m: THREE.Mesh): number {
+  if (work && m === work.drawn) return work.tris;
   const parts = partsOf(m);
   if (parts) return parts.reduce((n, p) => n + p.tris, 0);
   const g = m.geometry as THREE.BufferGeometry;
@@ -61,6 +66,7 @@ function cost(root: THREE.Object3D): { calls: number; tris: number; main: number
   root.traverseVisible((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh && !(o as THREE.Points).isPoints) return;
+    if (o.layers.mask === 0) return; // drawn by a batch instead
     const t = m.isMesh ? trisOf(m) : 0;
     if (!o.layers.isEnabled(SHADOW_ONLY_LAYER) && (m.material as THREE.Material).visible !== false) {
       main++;
@@ -153,6 +159,14 @@ describe('TAVPERF the tavern stays inside the phone budget', () => {
         pieceUid, slot, dish: slot % 2 ? 'roasted_turnip' as const : 'grilled_perch' as const, plates: 1,
       })),
     }, 2);
+    // Every station at work: lids off, foam, bubbles, the table chopping.
+    work = new StationWork3d({
+      view, sfx() {}, pouring: () => null,
+      machines: () => new Map(view.items.map((i) => [i.uid, 'cooking'])),
+      prepping: () => new Set(view.items.map((i) => i.uid)),
+    });
+    for (let t = 1; t < 30; t++) work.update(t * 100);
+    expect(work.drawn?.visible).toBe(true);
     scene.updateMatrixWorld(true);
     // The room as the renderer draws it: the shadow pass sees every caster (the sun's 40-unit box holds the whole room), the main pass
     // only what the camera's frustum keeps. The WORST camera window: the avatar on any cell of the room, a turn of the free camera, the
@@ -160,7 +174,7 @@ describe('TAVPERF the tavern stays inside the phone budget', () => {
     const all = cost(view.group);
     const meshes: THREE.Mesh[] = [];
     view.group.traverseVisible((o) => {
-      if ((o as THREE.Mesh).isMesh && !o.layers.isEnabled(SHADOW_ONLY_LAYER) && ((o as THREE.Mesh).material as THREE.Material).visible !== false) meshes.push(o as THREE.Mesh);
+      if ((o as THREE.Mesh).isMesh && o.layers.mask !== 0 && !o.layers.isEnabled(SHADOW_ONLY_LAYER) && ((o as THREE.Mesh).material as THREE.Material).visible !== false) meshes.push(o as THREE.Mesh);
     });
     let worst = { main: 0, mainTris: 0 };
     for (let c = 0; c < room.w / 32; c++)

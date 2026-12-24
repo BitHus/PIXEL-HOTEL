@@ -6,6 +6,7 @@ import type * as THREE from 'three';
 import { type Build, cy, fire, glass, glow } from './common.ts';
 import { rb, sph } from './chunky.ts';
 import { Craft, staveMug, type Tone } from './craft.ts';
+import { tapLever } from './stations.ts';
 
 /** Laid boards over a w x d top: n boards along x, their top at `top`. */
 function deck(c: Craft, w: number, d: number, top: number, th: number, n: number, tones: readonly Tone[], z = 0, streaks = 2, flush = false): void {
@@ -98,29 +99,6 @@ function farmBarrel(g: THREE.Group): void {
   c.finish(g);
   cy(g, 0.292, 0.292, 0.014, 'navy', 0, 0.884, 0, 14);
   cy(g, 0.288, 0.288, 0.008, glass('sky', 0.6), 0, 0.898, 0, 14);
-}
-
-/** Where a ready drink stands on the brewing barrel. */
-export const BREW_HEAD = 1.055;
-/** The brewing barrel: a cask on a stout trestle, two broad riveted hoops, a big brass tap and a glass airlock. */
-function brewing(g: THREE.Group): void {
-  const c = new Craft();
-  // Four stout feet lean against the cask, two bearers carry it.
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    c.board(0.14, 0.38, 0.14, 'honey', sx * 0.33, 0, sz * 0.33, { lean: [-sx * 0.05, -sz * 0.05], cuts: 2 });
-    c.stud([sx * 0.312, 0.13, sz * 0.384], [0, 0, sz], 0.026);
-  }
-  for (const s of [-1, 1]) c.board(0.56, 0.1, 0.1, 'chestnut', 0, 0.07, s * 0.2, { edge: 0.016 });
-  c.board(0.1, 0.09, 0.56, 'chestnut', 0, 0.03, 0, { edge: 0.016 });
-  c.at([0, BREW_HEAD - CASK_HEAD, 0], [0, 0, 0], 1, () => caskOf(c, 'oak', false, [[0.13, 0.24], [0.66, 0.77]]));
-  spigot(c, 0, 0.53, caskR(0.36) - 0.012, 1.45);
-  c.turn([[0, 0], [0.1, 0], [0.09, 0.04], [0.04, 0.06], [0.035, 0.12], [0, 0.12]], 8, 'brass', 0, BREW_HEAD, 0);
-  c.turn([[0, 0], [0.055, 0], [0.055, 0.03], [0.03, 0.05], [0, 0.05]], 8, 'brass', 0, 1.36, 0);
-  c.finish(g);
-  // The airlock: a glass cylinder with a side bulb.
-  const pane = glass('sky', 0.45);
-  cy(g, 0.046, 0.046, 0.2, pane, 0, 1.165, 0, 8);
-  sph(g, 0.045, pane, 0.075, 1.25, 0);
 }
 
 /** A cask lying with its head to the front (+z): centre (x, y), front head at z = zf. */
@@ -467,12 +445,8 @@ function tapStand(g: THREE.Group): void {
   [-0.22, 0.22].forEach((x, i) => {
     c.tube([[x, 0.52, -0.1], [x, 0.51, 0.02], [x, 0.47, 0.065], [x, 0.41, 0.07]], 0.032, 'brass');
     c.turn([[0, 0], [0.066, 0], [0.066, 0.05], [0.045, 0.075], [0, 0.075]], 8, 'brassDark', x, 0.57, -0.12);
-    // The lever leans back, a wrapped grip and a brass cap.
-    c.at([x, 0.62, -0.12], [-0.22, 0, 0], 1, () => {
-      c.turn([[0, 0], [0.028, 0], [0.034, 0.12], [0, 0.12]], 6, 'honey');
-      c.turn([[0, 0], [0.04, 0], [0.062, 0.2], [0.05, 0.225], [0, 0.225]], 8, i === 0 ? 'oxblood' : 'forest', 0, 0.1, 0, { staves: true });
-      c.turn([[0, 0], [0.045, 0], [0.04, 0.04], [0, 0.055]], 8, 'brass', 0, 0.322, 0);
-    });
+    // The lever leans back, a wrapped grip and a brass cap (a moving part).
+    tapLever(g, x, i);
   });
   c.finish(g);
 }
@@ -649,7 +623,6 @@ export const TAVERN_CRAFT_MODELS: Record<string, Build> = {
   bard_stool: bardStool,
   farm_barrel: farmBarrel,
   barrel_table: barrelTable,
-  brewing_barrel: brewing,
   keg_rack: (g, w) => kegRack(g, w),
   keg_stack: kegStack,
   bar: (g) => barRun(g, 1, 'bar'),
