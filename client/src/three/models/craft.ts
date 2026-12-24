@@ -10,7 +10,7 @@ import { type FinishMat, finishMaterialLean, finishParts } from './finish.ts';
 export const TONE = {
   honey: '#b98652', oak: '#9a6b42', chestnut: '#7b4e34', walnut: '#573a2a', pale: '#cda97c',
   amber: '#a4632f', russet: '#a03c36', russetLit: '#bb5145', royal: '#3350a0', pewter: '#8f98a6',
-  moss: '#6f8f3e', patch: '#c9a063',
+  moss: '#6f8f3e', patch: '#c9a063', plum: '#6b3148', cobalt: '#2c5fd0', gem: '#35b8ee', gemDeep: '#1f7fd0',
   petrol: '#43596b', steel: '#74879a', brass: '#c89c47', brassDark: '#967235',
   oxblood: '#a81d30', oxbloodDark: '#7e1927', forest: '#2f6a48', navy: '#34507a', cream: '#ebe8e0', wax: '#f3ecda', foam: '#fbf9f4', dark: '#352b2a',
   // The workstations (models/stations.ts, from the owner's stations sheet).
@@ -22,7 +22,7 @@ type Axis = 'x' | 'y' | 'z';
 type V3 = readonly [number, number, number];
 /** What a shade is made of: wood shows its grain, iron its hammer marks; cloth, foam and paint stay plain (finish.ts). */
 const MADE_OF: Partial<Record<Tone, FinishMat>> = {
-  amber: 'wood', russet: 'wood', russetLit: 'wood', pewter: 'iron', honey: 'wood', oak: 'wood', chestnut: 'wood', walnut: 'wood', pale: 'wood', dark: 'wood', petrol: 'iron', steel: 'iron', brass: 'brass', brassDark: 'brass', wax: 'wax',
+  amber: 'wood', russet: 'wood', russetLit: 'wood', pewter: 'iron', honey: 'wood', oak: 'wood', chestnut: 'wood', walnut: 'wood', pale: 'wood', dark: 'wood', plum: 'wood', petrol: 'iron', steel: 'iron', brass: 'brass', brassDark: 'brass', wax: 'wax',
   iron: 'iron', ironPale: 'iron', ironDark: 'iron', copper: 'brass', brick: 'stone', brickPale: 'stone', stone: 'stone', stonePale: 'stone',
 };
 const matOf = (t: Tone): FinishMat => MADE_OF[t] ?? 'plain';
