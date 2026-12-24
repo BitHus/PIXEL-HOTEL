@@ -90,7 +90,7 @@ await page.screenshot({ path: `${out}/gauge-tag-${w}.png` });
 const measure = await page.evaluate(() => {
   const r = (e) => (e && !e.hidden && e.offsetParent !== null ? e.getBoundingClientRect() : null);
   const tag = [...document.querySelectorAll('.regular-tag')].find((e) => e.style.display !== 'none' && e.querySelector('.regular-line'));
-  const rects = [r(document.querySelector('.pour3d-glass')), r(document.querySelector('.pour3d-cue'))].filter(Boolean);
+  const rects = [r(document.querySelector('.pour3d')), r(document.querySelector('.pour3d-cue'))].filter(Boolean);
   const t = r(tag);
   const gap = (a, b) => Math.max(a.left - b.right, b.left - a.right, a.top - b.bottom, b.top - a.bottom);
   return { tagShown: !!t, line: tag?.querySelector('.regular-line')?.textContent ?? null, gaps: t ? rects.map((x) => Math.round(gap(t, x))) : [], gaugeShown: rects.length };

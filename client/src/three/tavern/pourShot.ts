@@ -18,7 +18,7 @@ export function pourShot(o: { key: number; me: V3; tap: V3; guest: V3 | null; w:
   const top = Math.min(TOP, o.h * 0.2);
   return {
     key: o.key,
-    points: [...post(o.me, 0.5, 0, 2.1), ...post(o.tap, 0.8, -1, 1)],
+    points: [...post(o.me, 0.5, 0, 2.1), ...post(o.tap, 0.8, -1, 1.3)],
     free: { x: SIDE, y: top, w: o.w - 2 * SIDE, h: Math.max(80, o.h - top - BOTTOM) },
     maxZoom: POUR_MAX_ZOOM,
     cut: o.cut,

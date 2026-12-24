@@ -37,7 +37,6 @@ const pour = async (name, ms, turn = 0) => {
   }
   await page.waitForTimeout(1200);
   await shot(`${name}-1-wait`);
-  report[`${name}-side`] = await page.locator('.pour3d').getAttribute('data-side');
   await page.mouse.move(vw / 2, vh * 0.6);
   await page.mouse.down();
   await page.waitForTimeout(ms);

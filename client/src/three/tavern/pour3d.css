@@ -1,13 +1,9 @@
 /* SERVING LOOP 4 DEC (docs/PLAN-SERVING-LOOP-4DEC.md): the pour gauge over the tap stand (pour3d.ts) and the grade word.
-   ONE look (UI tokens of ui/skin.css): an ink pill for the cue, a rounded glass in an ink well with the green perfect band and
-   the drink rising in its own colour under a foam cap. The whole gauge never takes a touch (a press anywhere pours). */
+   ONE WHOLE (owner 24 Dec): the gauge itself is the tap's own glass tower in the 3D world (pourTower3d.ts). This box lies over that tower on
+   screen and carries only the cue pill, the foam flecks and the streak badge. It never takes a touch (a press anywhere pours). */
 #ui .pour3d {
   position: absolute;
   z-index: 30;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
   transform: translate(-50%, -100%);
   pointer-events: none;
   user-select: none;
@@ -33,10 +29,9 @@
   display: none;
 }
 #ui .pour3d-cue {
-  /* outside the box's width: only the glass decides where the gauge stands (pourLook.ts besideStand) */
   position: absolute;
   left: 50%;
-  bottom: calc(100% + 34px); /* over the tap's handle */
+  bottom: calc(100% + 8px);
   translate: -50% 0;
   min-height: 30px;
   box-sizing: border-box;
@@ -68,268 +63,6 @@
   background: #a22633;
   color: #fff6e0;
 }
-#ui .pour3d-glass {
-  position: relative;
-  width: 30px;
-  height: 96px;
-  box-sizing: border-box;
-  overflow: hidden;
-  border-radius: 6px 6px 10px 10px;
-  background: var(--ui-well);
-  /* LOOK 21 DEC: a cream rim of 2 px on a dark well, and an ink line round it so the column stands off a dark wall. */
-  box-shadow: inset 0 0 0 2px #ead4aa, 0 0 0 2px #181425, var(--ui-drop);
-  transition: box-shadow 120ms ease-out;
-}
-/* TAVERN 23 DEC: the brass pipe that ties the glass to its tap: up out of the stand's top (--rise = how far that is under the rim, pour3d.ts),
-   over the gap (POUR_GAP) and down into the glass. */
-#ui .pour3d::before,
-#ui .pour3d::after {
-  content: '';
-  position: absolute;
-  z-index: 1;
-  box-sizing: border-box;
-  filter: drop-shadow(1px 0 0 #181425) drop-shadow(-1px 0 0 #181425) drop-shadow(0 1px 0 #181425) drop-shadow(0 -1px 0 #181425);
-}
-#ui .pour3d::before {
-  right: calc(100% - 14px);
-  top: -8px;
-  width: 43px; /* POUR_GAP + the way into the glass + half the pipe */
-  height: calc(var(--rise, 20px) + 10px);
-  border: 7px solid #feae34;
-  border-right-width: 0;
-  border-bottom: 0;
-  border-top-left-radius: 14px;
-}
-#ui .pour3d::after {
-  right: calc(100% - 16px);
-  top: -8px;
-  width: 10px;
-  height: 16px;
-  background: linear-gradient(90deg, #fee761 0 30%, #feae34 30%);
-  border-radius: 1px 5px 2px 2px;
-}
-#ui .pour3d[data-side='left']::before {
-  right: auto;
-  left: calc(100% - 14px);
-  border-width: 7px 7px 0 0;
-  border-top-left-radius: 0;
-  border-top-right-radius: 14px;
-}
-#ui .pour3d[data-side='left']::after {
-  right: auto;
-  left: calc(100% - 16px);
-}
-/* 24 DEC THE TAP YOU FEEL (pour3d.ts): the stream from the spout to the level (only while the finger is down), the sight glass in the pipe's
-   upright with what is left in the tap, the wooden handle that goes over and snaps back, one drop after the release. */
-#ui .pour3d-stream {
-  position: absolute;
-  top: 6px;
-  left: 9px;
-  width: 6px;
-  display: none;
-  background:
-    repeating-linear-gradient(180deg, rgba(255, 246, 224, 0.55) 0 5px, transparent 5px 14px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.4) 0 2px, transparent 2px),
-    var(--drink, #feae34);
-  background-size: 100% 14px, auto, auto;
-  border-radius: 2px 2px 3px 3px;
-  animation: pour3d-flow 160ms linear infinite;
-}
-#ui .pour3d[data-side='left'] .pour3d-stream {
-  left: auto;
-  right: 9px;
-}
-#ui .pour3d[data-run] .pour3d-stream {
-  display: block;
-}
-/* The last mugs: the stream breaks and spits. */
-#ui .pour3d[data-run][data-keg='low'] .pour3d-stream {
-  animation: pour3d-flow 160ms linear infinite, pour3d-spit 430ms steps(1) infinite;
-}
-#ui .pour3d-keg {
-  position: absolute;
-  z-index: 2;
-  right: calc(100% + 19px);
-  top: 12px;
-  width: 11px;
-  height: max(24px, calc(var(--rise, 20px) - 12px));
-  box-sizing: border-box;
-  overflow: hidden;
-  border: 2px solid #181425;
-  border-radius: 5px;
-  background: linear-gradient(90deg, rgba(192, 203, 220, 0.5) 0 2px, transparent 2px), #3a4466;
-}
-#ui .pour3d-keg i {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.45) 0 2px, transparent 2px), var(--drink, #feae34);
-  box-shadow: inset 0 2px 0 #f6e8c8;
-  transition: height 260ms cubic-bezier(0.3, 1.5, 0.5, 1);
-}
-#ui .pour3d[data-keg='dry'] .pour3d-keg {
-  background: linear-gradient(90deg, rgba(192, 203, 220, 0.35) 0 2px, transparent 2px), #262b44;
-}
-#ui .pour3d[data-side='left'] .pour3d-keg {
-  right: auto;
-  left: calc(100% + 19px);
-}
-#ui .pour3d-lever {
-  position: absolute;
-  right: calc(100% + 19px);
-  bottom: calc(100% + 5px);
-  width: 11px;
-  height: 27px;
-  border-radius: 6px 6px 3px 3px;
-  background: linear-gradient(180deg, #fee761 0 4px, #ead4aa 4px 9px, transparent 9px), linear-gradient(90deg, #f6757a 0 3px, #a22633 3px);
-  box-shadow: 0 0 0 2px #181425;
-  transform-origin: 50% 100%;
-  transition: transform 170ms cubic-bezier(0.3, 2.2, 0.5, 1);
-}
-#ui .pour3d[data-side='left'] .pour3d-lever {
-  right: auto;
-  left: calc(100% + 19px);
-}
-#ui .pour3d[data-run] .pour3d-lever {
-  transform: rotate(-52deg);
-  transition-duration: 60ms;
-}
-#ui .pour3d[data-side='left'][data-run] .pour3d-lever {
-  transform: rotate(52deg);
-}
-#ui .pour3d-drop {
-  position: absolute;
-  z-index: 1;
-  left: 9px;
-  top: 8px;
-  width: 6px;
-  height: 8px;
-  border-radius: 50% 50% 50% 50% / 65% 65% 40% 40%;
-  background: var(--drink, #feae34);
-  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.5);
-  opacity: 0;
-}
-#ui .pour3d[data-side='left'] .pour3d-drop {
-  left: auto;
-  right: 9px;
-}
-#ui .pour3d[data-drop] .pour3d-drop {
-  animation: pour3d-drop 340ms ease-in both;
-}
-/* The crown sinks in after the release. */
-#ui .pour3d[data-drop] .pour3d-level {
-  animation: pour3d-settle 420ms ease-out both;
-}
-@keyframes pour3d-flow {
-  to {
-    background-position: 0 14px, 0 0, 0 0;
-  }
-}
-@keyframes pour3d-spit {
-  0% {
-    opacity: 1;
-    transform: scaleX(1);
-  }
-  28% {
-    opacity: 0;
-  }
-  40% {
-    opacity: 1;
-    transform: scaleX(0.5);
-  }
-  62% {
-    opacity: 0;
-  }
-  70% {
-    opacity: 1;
-    transform: scaleX(1.3);
-  }
-  84% {
-    opacity: 1;
-    transform: scaleX(0.6);
-  }
-}
-@keyframes pour3d-drop {
-  0% {
-    opacity: 1;
-    transform: scale(0.4);
-  }
-  35% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(22px) scale(0.9, 1.1);
-  }
-}
-@keyframes pour3d-settle {
-  0% {
-    box-shadow: inset 0 4px 0 #f6e8c8, 0 -7px 0 #f6e8c8;
-  }
-  45% {
-    box-shadow: inset 0 4px 0 #f6e8c8, 0 -2px 0 #f6e8c8;
-  }
-  70% {
-    box-shadow: inset 0 4px 0 #f6e8c8, 0 -4px 0 #f6e8c8;
-  }
-  100% {
-    box-shadow: inset 0 4px 0 #f6e8c8, 0 0 0 #f6e8c8;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  #ui .pour3d-stream,
-  #ui .pour3d[data-run][data-keg='low'] .pour3d-stream,
-  #ui .pour3d[data-drop] .pour3d-drop,
-  #ui .pour3d[data-drop] .pour3d-level {
-    animation: none;
-  }
-  #ui .pour3d-lever,
-  #ui .pour3d-keg i {
-    transition: none;
-  }
-}
-/* A missed release leaves a small gold notch on the rim for the next attempt. */
-#ui .pour3d-previous:not([hidden]) {
-  position: absolute;
-  right: 1px;
-  transform: translateY(50%);
-  border: 5px solid transparent;
-  border-right: 8px solid #fee761;
-  filter: drop-shadow(0 1px 1px #181425);
-}
-/* The perfect band: a green stripe with a lit edge above and below (the target). */
-#ui .pour3d-band {
-  position: absolute;
-  left: 2px;
-  right: 2px;
-  background: rgba(99, 199, 77, 0.5);
-  box-shadow: inset 0 1px 0 #fee761, inset 0 -1px 0 #fee761;
-}
-/* The drink: its own colour (--drink from the item), a cream foam cap and a lighter left side (light from the top-left). */
-#ui .pour3d-level {
-  position: absolute;
-  left: 2px;
-  right: 2px;
-  bottom: 2px;
-  height: 0;
-  max-height: calc(100% - 4px);
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.22) 0 30%, transparent 30%), var(--drink, #feae34);
-  box-shadow: inset 0 4px 0 #f6e8c8;
-  border-radius: 0 0 8px 8px;
-}
-#ui .pour3d[data-phase='window'] .pour3d-glass {
-  /* only the rim lights, not the whole box */
-  box-shadow: inset 0 0 0 2px #63c74d, 0 0 0 2px #181425, var(--ui-drop);
-}
-#ui .pour3d[data-phase='over'] .pour3d-glass {
-  box-shadow: inset 0 0 0 2px #f6757a, 0 0 0 2px #181425, var(--ui-drop);
-}
-#ui .pour3d[data-phase='over'] .pour3d-level {
-  box-shadow: inset 0 4px 0 #f6e8c8, 0 -3px 0 #f6e8c8;
-}
-
 /* The grade word: pops up over the tap and rises away (1.1 s, the same as GRADE_SHOW_MS). */
 #ui .pour3d-grade {
   position: absolute;
@@ -415,12 +148,6 @@
   #ui .pour3d[data-phase='idle'] .pour3d-cue {
     animation: none;
   }
-  #ui .pour3d-glass {
-    transition: none;
-  }
-  #ui .pour3d[data-phase='window'] .pour3d-glass {
-    transform: none;
-  }
   #ui .pour3d-grade {
     animation: pour3d-fade 1.1s linear both;
   }
@@ -448,8 +175,8 @@
 /* PERFECT STREAK (owner YES 4 Dec, look only): a small 'x3' badge beside the glass while perfect pours follow in a row (pour3d.ts). */
 #ui .pour3d-streak {
   position: absolute;
-  left: calc(50% + 21px);
-  bottom: 64px;
+  left: calc(100% + 4px);
+  bottom: 45%;
   padding: 2px 7px;
   border-radius: var(--r-full);
   background: #265c42;
@@ -459,11 +186,6 @@
   line-height: 1.2;
   white-space: nowrap;
   text-shadow: 0 1px 0 #181425;
-}
-/* on the side without the pipe */
-#ui .pour3d[data-side='left'] .pour3d-streak {
-  left: auto;
-  right: calc(50% + 21px);
 }
 #ui .pour3d-streak[hidden] {
   display: none;
@@ -481,8 +203,7 @@
   filter: drop-shadow(0 2px 0 rgba(32, 18, 17, 0.6));
 }
 
-/* LF3 POUR MOMENT (pour3d.ts RESULT_MS 600): after the release the gauge holds on its spot; the glass squashes (0.9 wide-low, then
-   1.05 tall) and settles, and 8 foam flecks fly from the rim (more lift and a gold tint on a perfect pour). Look only. */
+/* LF3 POUR MOMENT (pour3d.ts RESULT_MS 600): after the release the gauge holds on its spot and 8 foam flecks fly from the rim (more lift and a gold tint on a perfect pour). Look only. */
 #ui .pour3d-flecks {
   position: absolute;
   left: 50%;
@@ -501,10 +222,6 @@
   box-shadow: 0 1px 0 #c28569;
   opacity: 0;
 }
-#ui .pour3d[data-result] .pour3d-glass {
-  animation: pour3d-squash 600ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
-  transform-origin: 50% 100%;
-}
 #ui .pour3d[data-result] .pour3d-flecks i {
   animation: pour3d-fleck 560ms ease-out both;
 }
@@ -514,17 +231,6 @@
 }
 #ui .pour3d[data-result] .pour3d-cue {
   visibility: hidden;
-}
-@keyframes pour3d-squash {
-  0% {
-    transform: scale(1.1, 0.9);
-  }
-  35% {
-    transform: scale(0.96, 1.05);
-  }
-  100% {
-    transform: scale(1, 1);
-  }
 }
 @keyframes pour3d-fleck {
   0% {
@@ -540,7 +246,6 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #ui .pour3d[data-result] .pour3d-glass,
   #ui .pour3d[data-result] .pour3d-flecks i {
     animation: none;
   }
