@@ -7,7 +7,7 @@ import { entryTrail, litTrail } from './entryTrail.ts';
 import { Vector3 } from 'three';
 import { el } from '../../ui/dom.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
-import { nodeLook, WALL_H } from './mineLayout.ts';
+import { NODE_MARK_H, WALL_H } from './mineLayout.ts';
 import { carriedOre, oreTraces, type OreTrace } from './oreTrace.ts';
 import { nextProspect, orePair, prospectBlocked } from './prospect.ts';
 import type { CameraRig } from '../core/cameraRig.ts';
@@ -133,7 +133,7 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
       mark.hidden = cell === undefined;
       if (cell === undefined) continue;
       const solid = !!run.dig?.kinds[cell];
-      const y = solid ? (run.dig?.cave ? nodeLook(cell).h : WALL_H) : 0.12;
+      const y = solid ? (run.dig?.cave ? NODE_MARK_H : WALL_H) : 0.12;
       const p = rig.toScreen(oreAt.set(cell % run.map.cols + 0.5, y, Math.floor(cell / run.map.cols) + 0.5));
       mark.classList.toggle('cut', solid);
       mark.classList.toggle('target', target === cell);

@@ -187,8 +187,8 @@ export function moss(outer: readonly Tri[]): Tri[] {
 
 /** How deep a crystal's foot goes into the rock. */
 const SUNK = 15;
-/** A crystal: six sides from a narrower foot to a shoulder, then an off-centre tip. */
-export function crystal(foot: P3, tip: P3, r: number, turn: number, shoulder = 0.68): Tri[] {
+/** A crystal: six sides (or `sides`) from a narrower foot to a shoulder, then an off-centre tip. */
+export function crystal(foot: P3, tip: P3, r: number, turn: number, shoulder = 0.68, sides = 6): Tri[] {
   const d = sub(tip, foot);
   const l = Math.hypot(...d);
   const u: P3 = [d[0] / l, d[1] / l, d[2] / l];
@@ -196,16 +196,16 @@ export function crystal(foot: P3, tip: P3, r: number, turn: number, shoulder = 0
   const s = Math.hypot(...side0);
   const a: P3 = [side0[0] / s, side0[1] / s, side0[2] / s];
   const b: P3 = [u[1] * a[2] - u[2] * a[1], u[2] * a[0] - u[0] * a[2], u[0] * a[1] - u[1] * a[0]];
-  const ring = (f: number, rr: number): P3[] => Array.from({ length: 6 }, (_, i): P3 => {
-    const w = turn + (i / 6) * Math.PI * 2;
+  const ring = (f: number, rr: number): P3[] => Array.from({ length: sides }, (_, i): P3 => {
+    const w = turn + (i / sides) * Math.PI * 2;
     const [c, q] = [Math.cos(w) * rr, -Math.sin(w) * rr];
     const g = f > 0 ? f * l + chip(i, r) * l * 0.05 : -SUNK;
     return [foot[0] + u[0] * g + a[0] * c + b[0] * q, foot[1] + u[1] * g + a[1] * c + b[1] * q, foot[2] + u[2] * g + a[2] * c + b[2] * q];
   });
   const [lo, hi] = [ring(0, r * 0.72), ring(shoulder, r)];
   const out: Tri[] = [];
-  for (let i = 0; i < 6; i++) {
-    const n = (i + 1) % 6;
+  for (let i = 0; i < sides; i++) {
+    const n = (i + 1) % sides;
     out.push([lo[i]!, lo[n]!, hi[n]!], [lo[i]!, hi[n]!, hi[i]!], [hi[i]!, hi[n]!, tip]);
   }
   // Whatever way the ring runs: every face looks away from the crystal's own line.

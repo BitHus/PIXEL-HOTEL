@@ -86,8 +86,9 @@ export function cryptCapTexture(): THREE.CanvasTexture {
 /**
  * A chunky rock wall block (unit cell, base at y 0, top at y 1): straight sides, chamfered top edges (the rounded blocky look) and a
  * top that bulges a little. Groups: 0 = sides (incl. the chamfers), 1 = top. Cheap: 20 triangles.
+ * `cap`: the chamfers belong to the top (the mine: the wall's stones cut to a strip on a slope read as loose zigzags).
  */
-export function rockGeometry(b = 0.12, c = 0.14, bulge = 0.05): THREE.BufferGeometry {
+export function rockGeometry(b = 0.12, c = 0.14, bulge = 0.05, cap = false): THREE.BufferGeometry {
   // b = chamfer in x/z, c = chamfer drop in y (fraction of the unit height), bulge = how far the top's middle rises.
   const pos: number[] = [];
   const uv: number[] = [];
@@ -104,8 +105,8 @@ export function rockGeometry(b = 0.12, c = 0.14, bulge = 0.05): THREE.BufferGeom
     [[h, -h], [-h, -h]], // -z
     [[-h, -h], [-h, h]], // -x
   ];
+  for (const [[x0, z0], [x1, z1]] of sides) quad([x0, 0, z0], [x1, 0, z1], [x1, yTop, z1], [x0, yTop, z0], [0, 0], [1, 0], [1, yTop], [0, yTop]);
   for (const [[x0, z0], [x1, z1]] of sides) {
-    quad([x0, 0, z0], [x1, 0, z1], [x1, yTop, z1], [x0, yTop, z0], [0, 0], [1, 0], [1, yTop], [0, yTop]);
     // Inset point toward the centre for the chamfer top.
     const ix0 = x0 - Math.sign(x0) * b;
     const iz0 = z0 - Math.sign(z0) * b;
@@ -113,7 +114,7 @@ export function rockGeometry(b = 0.12, c = 0.14, bulge = 0.05): THREE.BufferGeom
     const iz1 = z1 - Math.sign(z1) * b;
     quad([x0, yTop, z0], [x1, yTop, z1], [ix1, 1, iz1], [ix0, 1, iz0], [0, yTop], [1, yTop], [1 - b, 1], [b, 1]);
   }
-  const sideCount = pos.length / 3;
+  const sideCount = cap ? 24 : pos.length / 3;
   // Top: the inset square with a raised middle (4 triangles to a centre point).
   const t = h - b;
   const mid = [0, 1 + bulge, 0];

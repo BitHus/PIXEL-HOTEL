@@ -1,8 +1,10 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { DUNGEON_BLOCK, MINE_BLOCKS, MINE_CAVES, MINE_DEEP_BANDS, generateCaveFloor, generateDigMine, type DungeonRun } from '@pixel-hotel/shared';
-import { caveFloorCells, cellAtPx, clearHeight, cutsView, diggableCell, isCaveRun, kindCounts, ladderOpen, massCells, MASS_ACROSS, MASS_ALONG, nodeCells, nodeCounts, nodeLook, rimCells, rimChunkOf, RIM_CHUNK, ROCK_CUT_H, ROCK_FRONT_H, ROCK_H, rockFace, rockHeight, rockTimber, seenCells, viewCells, VIEW_STEPS } from './mineLayout.ts';
+import { caveFloorCells, cellAtPx, clearHeight, cutsView, diggableCell, isCaveRun, kindCounts, ladderOpen, massCells, MASS_ACROSS, MASS_ALONG, nodeCells, nodeCounts, nodeLook, nodeState, rimCells, rimChunkOf, RIM_CHUNK, ROCK_CUT_H, ROCK_FRONT_H, ROCK_H, rockFace, rockHeight, rockTimber, seenCells, viewCells, VIEW_STEPS } from './mineLayout.ts';
 import { bandDressKind, MINE_BAND_LOOKS, mineBandAt, mistHex } from './mineBand.ts';
 import { nodeGeometry } from './caveNodes.ts';
+import { HurtNodes3d } from './hurtNodes3d.ts';
 import { massGeometry } from './bandStone3d.ts';
 import { rockGeometry } from '../fx/wallStone3d.ts';
 import { caveLightLook, mineBlockLook } from './mineLooks.ts';
@@ -99,10 +101,8 @@ describe('3D cave layout (MINE CAVES slice 2)', () => {
     for (let c = 0; c < 400; c++) {
       const a = nodeLook(c);
       expect(nodeLook(c)).toEqual(a);
-      expect(a.h).toBeGreaterThanOrEqual(0.45);
-      expect(a.h).toBeLessThanOrEqual(0.6);
-      expect(a.scale).toBeGreaterThanOrEqual(0.9);
-      expect(a.scale).toBeLessThanOrEqual(1.1);
+      expect(a.scale).toBeGreaterThanOrEqual(0.86);
+      expect(a.scale).toBeLessThanOrEqual(1.06);
     }
     expect(new Set(Array.from({ length: 50 }, (_, c) => nodeLook(c).yaw.toFixed(3))).size).toBeGreaterThan(40);
   });
@@ -201,10 +201,51 @@ describe('M1 22 DEC: depth bands, the shown cave and the rock mass', () => {
     n += rimCells(deep, every).length * tris(rockGeometry()) + caveFloorCells(deep, every).length * 2;
     const band = mineBandAt(10);
     for (const [id, count] of nodeCounts(deep)) {
-      const t = tris(nodeGeometry(id, mineBlockLook(id), band));
-      expect(t, id).toBeLessThanOrEqual(320);
+      const t = tris(nodeGeometry(id, band));
+      expect(t, id).toBeLessThanOrEqual(300);
       n += t * count;
     }
     expect(n).toBeLessThan(45000);
+  });
+});
+
+describe('mine rocks after the sheet (24 Dec)', () => {
+  const KINDS = MINE_BLOCKS.map((b) => b.id).filter((id) => id !== 'bedrock' && !/lantern|chest/.test(id));
+  it('the state follows the real hits: whole, cracked, nearly broken with one hit to go', () => {
+    expect([0, 1].map((h) => nodeState(h, 2))).toEqual([0, 1]);
+    expect([0, 1, 2].map((h) => nodeState(h, 3))).toEqual([0, 1, 2]);
+    expect([0, 1, 3, 4].map((h) => nodeState(h, 5))).toEqual([0, 1, 1, 2]);
+    expect([0, 5, 6, 7].map((h) => nodeState(h, 8))).toEqual([0, 1, 2, 2]);
+  });
+  it('every kind in every state: 100 to 300 triangles, on the floor, about a cell wide, lower when nearly broken', () => {
+    for (const id of KINDS) {
+      const box = ([0, 1, 2] as const).map((state) => {
+        const g = nodeGeometry(id, mineBandAt(4), state);
+        const n = g.attributes.position!.count / 3;
+        expect(n, `${id} ${state}`).toBeGreaterThanOrEqual(100);
+        expect(n, `${id} ${state}`).toBeLessThanOrEqual(300);
+        expect(Array.from(g.attributes.position!.array).every(Number.isFinite)).toBe(true);
+        g.computeBoundingBox();
+        return g.boundingBox!;
+      });
+      expect(box[0]!.max.x - box[0]!.min.x, id).toBeLessThan(1.35);
+      expect(box[0]!.min.y, id).toBeLessThan(0.02);
+      expect(box[2]!.max.y, id).toBeLessThan(box[0]!.max.y);
+    }
+  });
+  it('the hit nodes share one mesh, and a tap on it finds the right cell', () => {
+    const hurt = new HurtNodes3d(new THREE.MeshBasicMaterial());
+    const [a, b] = [nodeGeometry('stone', mineBandAt(1), 1), nodeGeometry('iron', mineBandAt(1), 2)];
+    hurt.set([{ cell: 7, geo: a }, { cell: 9, geo: b }]);
+    hurt.place(7, new THREE.Matrix4().makeTranslation(1.5, 0, 0.5));
+    hurt.place(9, new THREE.Matrix4().makeTranslation(4.5, 0, 0.5));
+    hurt.mesh.updateMatrixWorld();
+    const at = (x: number): number | null => {
+      const hit = new THREE.Raycaster(new THREE.Vector3(x, 5, 0.5), new THREE.Vector3(0, -1, 0)).intersectObject(hurt.mesh)[0];
+      return hit ? hurt.cellAt(hit.faceIndex!) : null;
+    };
+    expect([at(1.5), at(4.5), at(3)]).toEqual([7, 9, null]);
+    hurt.set([]);
+    expect(hurt.mesh.visible).toBe(false);
   });
 });
