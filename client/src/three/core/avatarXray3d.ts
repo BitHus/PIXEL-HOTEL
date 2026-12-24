@@ -50,9 +50,37 @@ export function pitMaterials(src: THREE.Material | THREE.Material[]): THREE.Mate
   });
 }
 
+/** SOUTH BEACH: how strongly the doll shows through a tower or a hull, in its own colours (a bright one-colour shape read as a ghost). */
+export const THROUGH_OPACITY = 0.72;
+/** The doll drawn once more over everything, a little see-through: over itself that changes nothing, so only what a wall hides is seen.
+ *  Its depth is squeezed into the very front of the range, so its own arms and body still cover each other in the right order;
+ *  `depthOnly` = the first of the two draws, that settles that order without colour. */
+export function throughMaterials(src: THREE.Material | THREE.Material[], depthOnly: boolean): THREE.Material[] {
+  return (Array.isArray(src) ? src : [src]).map((own) => {
+    const c = own.clone();
+    c.transparent = false; // CustomBlending: stays in the opaque pass, right after the doll
+    c.blending = THREE.CustomBlending;
+    c.blendSrc = THREE.SrcAlphaFactor;
+    c.blendDst = THREE.OneMinusSrcAlphaFactor;
+    c.colorWrite = !depthOnly;
+    c.depthWrite = depthOnly;
+    c.polygonOffset = !depthOnly;
+    c.polygonOffsetFactor = -1;
+    c.polygonOffsetUnits = -1;
+    c.onBeforeCompile = (s, r) => {
+      own.onBeforeCompile(s, r);
+      s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z = gl_Position.z * 0.01 - 0.985 * gl_Position.w;');
+      s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>\ngl_FragColor.a = ${THROUGH_OPACITY.toFixed(2)};`);
+    };
+    c.customProgramCacheKey = () => `${own.customProgramCacheKey()}:through`;
+    return c;
+  });
+}
+
 export interface AvatarXray {
-  /** Every frame: `root` = the doll's root, `on` = the silhouette is wanted here, `pit` = a shallow pit (own colours, darkened). */
-  update(root: THREE.Object3D, on: boolean, land?: boolean, pit?: boolean): void;
+  /** Every frame: `root` = the doll's root, `on` = the silhouette is wanted here, `pit` = a shallow pit (own colours, darkened),
+   *  'through' = own colours, see-through (the beach). */
+  update(root: THREE.Object3D, on: boolean, land?: boolean, pit?: boolean | 'through'): void;
 }
 
 export function createAvatarXray(): AvatarXray {
@@ -61,10 +89,16 @@ export function createAvatarXray(): AvatarXray {
   let body: THREE.SkinnedMesh | null = null;
   let ghost: THREE.SkinnedMesh | null = null;
   let pitMats: THREE.Material[] | null = null;
-  let pitOn = false;
+  let first: THREE.SkinnedMesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]> | null = null;
+  let pitOn: boolean | 'through' = false;
   const dropPit = (): void => {
     if (pitMats) for (const m of pitMats) m.dispose();
     pitMats = null;
+    if (first) {
+      first.removeFromParent();
+      for (const m of [first.material].flat()) m.dispose();
+    }
+    first = null;
   };
   const findBody = (root: THREE.Object3D): THREE.SkinnedMesh | null => {
     for (const c of root.children) if ((c as THREE.SkinnedMesh).isSkinnedMesh && !c.userData.xray) return c as THREE.SkinnedMesh;
@@ -106,7 +140,25 @@ export function createAvatarXray(): AvatarXray {
       }
       if (ghost && body && pit !== pitOn) {
         pitOn = pit;
-        if (pit && !pitMats) pitMats = pitMaterials(body.material);
+        dropPit();
+        const through = pit === 'through';
+        if (pit) pitMats = through ? throughMaterials(body.material, false) : pitMaterials(body.material);
+        // The silhouette goes before the doll, the see-through doll after it.
+        body.renderOrder = through ? 0 : 2;
+        ghost.renderOrder = through ? 4 : 1;
+        ghost.receiveShadow = through && body.receiveShadow;
+        if (through) {
+          const mats = throughMaterials(body.material, true);
+          const f = new THREE.SkinnedMesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>(body.geometry, mats.length === 1 ? mats[0]! : mats);
+          f.userData.xray = true;
+          f.bindMode = body.bindMode;
+          f.bind(body.skeleton, body.bindMatrix);
+          f.frustumCulled = false;
+          f.renderOrder = 3;
+          f.raycast = () => {};
+          body.add(f);
+          first = f;
+        }
         ghost.material = pit && pitMats ? (pitMats.length === 1 ? pitMats[0]! : pitMats) : material;
       }
     },

@@ -1,4 +1,3 @@
-import { setupBeach } from './beachBridge.ts';
 // CS1 THE CASTLE SQUARE in 3D (docs/PLAN-CASTLE-SQUARE.md 3): a public data room like the Grand Hotel lobby (negative id, never saved).
 // This module is the square's Place3d: a tap on a stall (its counter, awning, sign or seller) walks to the front of its counter, the seller
 // waves and the STALL PANEL opens (open stalls); a covered stall says it is setting up; the south arch leads to South Beach.
@@ -61,6 +60,8 @@ import { TRAVEL_ROOMS_EVENT } from '../game/travelTabs.ts';
 import { bigWorld } from './worldFlag.ts';
 
 export interface Square3dHooks {
+  /** Out by the south arch: South Beach (beach/beach3d.ts). */
+  goBeach(): void;
   api: GameAPI;
   ui: HTMLElement;
   panels: Panels;
@@ -109,7 +110,6 @@ export interface Square3dHooks {
 export function setupSquare3d(h: Square3dHooks) {
   const { api, toast, view, me } = h;
   const guard = createPublicGuard(api);
-  const shore = setupBeach(h.ui, h.panels, api, () => me.c.look, h.bagChanged, () => h.goTavern());
   /** W1a BIG WORLD (?world=big, worldFlag.ts): set on each visit. The way to South Beach is then the END of the south road (townRoads.ts),
    *  the arch is a plain gate you walk through; the fair grounds' hand-over is the end of the east road. Off = the arch and the gate cells. */
   let big = false;
@@ -119,11 +119,11 @@ export function setupSquare3d(h: Square3dHooks) {
   function beach(): void {
     if (!scene) return;
     h.panels.close();
-    if (onSouth(me.pos)) return shore();
+    if (onSouth(me.pos)) return h.goBeach();
     const a = southRect();
     const here = scene;
     walkThen({ x: a.x + a.w / 2, y: a.y + a.h / 2 }, () => {
-      if (scene === here && !h.panels.open && onSouth(me.pos)) shore();
+      if (scene === here && !h.panels.open && onSouth(me.pos)) h.goBeach();
     });
   }
   let scene: SquareScene | null = null;

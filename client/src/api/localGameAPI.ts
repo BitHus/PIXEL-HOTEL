@@ -67,6 +67,7 @@ import { eventsApi } from './eventsApi.ts';
 import { realmApi } from './realmApi.ts';
 import { worldsApi } from './worldsApi.ts';
 import { realmForageApi } from './realmForageApi.ts';
+import { beachPlaceApi } from './beachPlaceApi.ts';
 import { woodsApi } from './woodsApi.ts';
 import type { WoodsHitResult, WoodsNodeView } from '@pixel-hotel/shared';
 import { realmFindsApi } from './realmFindsApi.ts';
@@ -849,6 +850,10 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async getWoods(): Promise<WoodsNodeView[]> { return woodsApi.getWoods(this); }
   async hitWoods(id: string, from: Point): Promise<{ result: WoodsHitResult; gains: GainList }> { return woodsApi.hitWoods(this, id, from); }
   async woodsFish(target: Point, from: Point, bait?: FishBait): Promise<FishSession | null> { return woodsApi.woodsFish(this, target, from, bait); }
+  // SOUTH BEACH as a place (client/src/api/beachPlaceApi.ts). True while the player is there (session only).
+  inBeach = false;
+  async beachVisit(inside: boolean): Promise<void> { return beachPlaceApi.beachVisit(this, inside); }
+  async beachFish(target: Point, from: Point, bait?: FishBait): Promise<FishSession | null> { return beachPlaceApi.beachFish(this, target, from, bait); }
   // G6 WILD PATCHES (client/src/api/realmForageApi.ts).
   async getRealmForage(): Promise<ForageView[]> { return realmForageApi.getRealmForage(this); }
   async realmForage(cell: RealmCell): Promise<RealmForageResult> { return realmForageApi.realmForage(this, cell); }

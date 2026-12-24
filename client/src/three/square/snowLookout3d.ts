@@ -4,9 +4,9 @@ import { getClothing, ownedClothing, snowmanHat, snowmanTap, type PaletteName, t
 import { hex } from '../kit.ts';
 import { snowmanGeometry } from './snow3d.ts';
 
-// A shelter beside the snowy path. The visitor stands on the left so the figure remains in view.
-export const lookoutPile = [-5.8, -2.5] as const;
-export const lookoutStand = [-6.75, -2.1] as const;
+// Beside South Beach's trail, above the cove (cells of shared/data/southBeach.json). The visitor stands on the left so the figure remains in view.
+export const lookoutPile = [43.5, 17.4] as const;
+export const lookoutStand = [42.5, 17.8] as const;
 const offset = 0.83;
 
 /** The keeper's striped scarf rests on the drift until the head goes on. One mesh for the entire visit. */
@@ -39,7 +39,7 @@ function lookoutGeometry(stage: SnowmanStage, hat: string | null) {
 }
 
 /** Purely local snow play. No collision, tide slot, wardrobe edit or event credit. */
-export function createSnowLookout(scene: THREE.Scene, winter: boolean) {
+export function createSnowLookout(scene: THREE.Object3D, winter: boolean) {
   if (!winter) return null;
   let stage: SnowmanStage = 0;
   let hat: string | null = null;

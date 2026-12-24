@@ -9,6 +9,24 @@ import { finitePoint } from './apiShared.ts';
 import { takeLineIn } from './fishLine.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 
+/** A cast outside the park (the river, the sea): the pond's wait and catch, from the bank the avatar stands on. Null = refused, the bait is kept. */
+export async function castWild(h: LocalGameAPI, target: Point, from: Point, water: (p: Point) => boolean, reach: number, bait?: FishBait): Promise<FishSession | null> {
+  if (!finitePoint(target) || !finitePoint(from)) return null;
+  if (toolProblem(h.state.player, 'rod')) return null;
+  if (h.fish && !fishDone(h.fish)) return structuredClone(h.fish);
+  if (!water(target) || Math.hypot(target.x - from.x, target.y - from.y) > reach + 32) return null;
+  if (!fishRecastReady(h.fishEarlyAt, h.now())) return null;
+  if (bait) {
+    if (!FISH_FAMILIES.includes(bait.family) || !baitOk(bait.dish, bait.family)) return null;
+    const paid = applyChange(h.state, { reason: 'fish', materials: { [bait.dish]: -1 } as Partial<Record<MaterialId, number>>, note: `bait ${bait.dish}` }, h.now());
+    if (!paid) return null;
+    h.commit(paid);
+  }
+  const s = newWaterSession('pond', h.rng, h.state.player.gear, bonusesOf(h.state.player), bait ? baitPool(bait.family) : undefined);
+  h.fish = bait ? { ...s, bait: bait.dish } : s;
+  return structuredClone(h.fish);
+}
+
 export const woodsApi = {
   async woodsVisit(h: LocalGameAPI, inside: boolean): Promise<WoodsNodeView[]> {
     if (h.inWoods !== inside) takeLineIn(h);
@@ -32,19 +50,6 @@ export const woodsApi = {
   },
 
   async woodsFish(h: LocalGameAPI, target: Point, from: Point, bait?: FishBait): Promise<FishSession | null> {
-    if (!h.inWoods || !finitePoint(target) || !finitePoint(from)) return null;
-    if (toolProblem(h.state.player, 'rod')) return null;
-    if (h.fish && !fishDone(h.fish)) return structuredClone(h.fish);
-    if (!woodsWaterAt(target) || Math.hypot(target.x - from.x, target.y - from.y) > WOODS_CAST_REACH_PX + 32) return null;
-    if (!fishRecastReady(h.fishEarlyAt, h.now())) return null;
-    if (bait) {
-      if (!FISH_FAMILIES.includes(bait.family) || !baitOk(bait.dish, bait.family)) return null;
-      const paid = applyChange(h.state, { reason: 'fish', materials: { [bait.dish]: -1 } as Partial<Record<MaterialId, number>>, note: `bait ${bait.dish}` }, h.now());
-      if (!paid) return null;
-      h.commit(paid);
-    }
-    const s = newWaterSession('pond', h.rng, h.state.player.gear, bonusesOf(h.state.player), bait ? baitPool(bait.family) : undefined);
-    h.fish = bait ? { ...s, bait: bait.dish } : s;
-    return structuredClone(h.fish);
+    return h.inWoods ? castWild(h, target, from, woodsWaterAt, WOODS_CAST_REACH_PX, bait) : null;
   },
 };
