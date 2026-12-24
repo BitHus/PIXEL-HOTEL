@@ -25,7 +25,7 @@ export function travelTabStrip(tabs: readonly TravelTab[], pick: (t: TravelTab) 
     const b = el('button', `btn tm-tab tab-${t}`);
     b.type = 'button';
     b.setAttribute('role', 'tab');
-    b.append(mapArtImg(t === 'world' ? 'square' : 'fountain', 1, 'tm-tab-pic'), el('span', 'tm-tab-word', TRAVEL_TAB_NAMES[t]));
+    b.append(mapArtImg(t === 'world' ? 'gate' : 'fountain', 1, 'tm-tab-pic'), el('span', 'tm-tab-word', TRAVEL_TAB_NAMES[t]));
     b.addEventListener('click', () => pick(t));
     strip.append(b);
     return [t, b] as const;

@@ -4530,7 +4530,7 @@ RUN 16 UI fixes (21 Nov): client/src/ui/stashPanel.css (stash grid, toast-top bo
 - LEDGER CONVENTION (count once): the break entry keeps its reason with the gems and the note but NO materials (quests count entries: unchanged); each drop enters the
   bag in ONE 'pickup' entry (note 'pickup <from>' / 'expired <from>' / 'overflow <from>'); the Book (seen + Book-entry xp) counts there. 'drop' is a NO_FIND reason;
   a player drop's pickup carries notFound (no Book count). The ledger sums still equal the bag once every drop is picked or banked.
-- Bag full = no free materials slot for a NEW kind (bagSlotsOf, BAG_SLOTS 36): the drop stays (marked full, "Bag full" once) and goes in anyway at its life end.
+- THE BAG IS NEVER FULL (owner 24 Dec): drops, gifts, trade, the beach kit and the moving crate always go in; BAG_SLOTS 36 is only the size the bag starts with (arrangeSlots grows it). Only the small run bag (mine, crypt) can be full. Guard: bagNeverFull.test.ts.
 - API: GameAPI stepRoomDrops(): RoomDropsView { roomId, drops, picked, gains, bagFull, banked } and dropItem(id, qty): DropItemReply (client/src/api/blocksFarmApi.ts;
   avatar = avatarNow(); saved only when something went in the bag). LocalGameAPI.roomDrops overrides the config (old straight-to-bag API tests set false);
   LocalGameAPI.update() also banks expired drops (so the frozen 2D game, which never steps drops, gets them back after 120 s). Tests: client/src/api/roomDropsAPI.test.ts.
@@ -9514,7 +9514,7 @@ RUN 16 UI fixes (21 Nov): client/src/ui/stashPanel.css (stash grid, toast-top bo
 - LEDGER CONVENTION (count once): the break entry keeps its reason with the gems and the note but NO materials (quests count entries: unchanged); each drop enters the
   bag in ONE 'pickup' entry (note 'pickup <from>' / 'expired <from>' / 'overflow <from>'); the Book (seen + Book-entry xp) counts there. 'drop' is a NO_FIND reason;
   a player drop's pickup carries notFound (no Book count). The ledger sums still equal the bag once every drop is picked or banked.
-- Bag full = no free materials slot for a NEW kind (bagSlotsOf, BAG_SLOTS 36): the drop stays (marked full, "Bag full" once) and goes in anyway at its life end.
+- THE BAG IS NEVER FULL (owner 24 Dec): drops, gifts, trade, the beach kit and the moving crate always go in; BAG_SLOTS 36 is only the size the bag starts with (arrangeSlots grows it). Only the small run bag (mine, crypt) can be full. Guard: bagNeverFull.test.ts.
 - API: GameAPI stepRoomDrops(): RoomDropsView { roomId, drops, picked, gains, bagFull, banked } and dropItem(id, qty): DropItemReply (client/src/api/blocksFarmApi.ts;
   avatar = avatarNow(); saved only when something went in the bag). LocalGameAPI.roomDrops overrides the config (old straight-to-bag API tests set false);
   LocalGameAPI.update() also banks expired drops (so the frozen 2D game, which never steps drops, gets them back after 120 s). Tests: client/src/api/roomDropsAPI.test.ts.
@@ -14381,7 +14381,7 @@ RUN 16 UI fixes (21 Nov): client/src/ui/stashPanel.css (stash grid, toast-top bo
 - LEDGER CONVENTION (count once): the break entry keeps its reason with the gems and the note but NO materials (quests count entries: unchanged); each drop enters the
   bag in ONE 'pickup' entry (note 'pickup <from>' / 'expired <from>' / 'overflow <from>'); the Book (seen + Book-entry xp) counts there. 'drop' is a NO_FIND reason;
   a player drop's pickup carries notFound (no Book count). The ledger sums still equal the bag once every drop is picked or banked.
-- Bag full = no free materials slot for a NEW kind (bagSlotsOf, BAG_SLOTS 36): the drop stays (marked full, "Bag full" once) and goes in anyway at its life end.
+- THE BAG IS NEVER FULL (owner 24 Dec): drops, gifts, trade, the beach kit and the moving crate always go in; BAG_SLOTS 36 is only the size the bag starts with (arrangeSlots grows it). Only the small run bag (mine, crypt) can be full. Guard: bagNeverFull.test.ts.
 - API: GameAPI stepRoomDrops(): RoomDropsView { roomId, drops, picked, gains, bagFull, banked } and dropItem(id, qty): DropItemReply (client/src/api/blocksFarmApi.ts;
   avatar = avatarNow(); saved only when something went in the bag). LocalGameAPI.roomDrops overrides the config (old straight-to-bag API tests set false);
   LocalGameAPI.update() also banks expired drops (so the frozen 2D game, which never steps drops, gets them back after 120 s). Tests: client/src/api/roomDropsAPI.test.ts.
@@ -19194,7 +19194,7 @@ RUN 16 UI fixes (21 Nov): client/src/ui/stashPanel.css (stash grid, toast-top bo
 - LEDGER CONVENTION (count once): the break entry keeps its reason with the gems and the note but NO materials (quests count entries: unchanged); each drop enters the
   bag in ONE 'pickup' entry (note 'pickup <from>' / 'expired <from>' / 'overflow <from>'); the Book (seen + Book-entry xp) counts there. 'drop' is a NO_FIND reason;
   a player drop's pickup carries notFound (no Book count). The ledger sums still equal the bag once every drop is picked or banked.
-- Bag full = no free materials slot for a NEW kind (bagSlotsOf, BAG_SLOTS 36): the drop stays (marked full, "Bag full" once) and goes in anyway at its life end.
+- THE BAG IS NEVER FULL (owner 24 Dec): drops, gifts, trade, the beach kit and the moving crate always go in; BAG_SLOTS 36 is only the size the bag starts with (arrangeSlots grows it). Only the small run bag (mine, crypt) can be full. Guard: bagNeverFull.test.ts.
 - API: GameAPI stepRoomDrops(): RoomDropsView { roomId, drops, picked, gains, bagFull, banked } and dropItem(id, qty): DropItemReply (client/src/api/blocksFarmApi.ts;
   avatar = avatarNow(); saved only when something went in the bag). LocalGameAPI.roomDrops overrides the config (old straight-to-bag API tests set false);
   LocalGameAPI.update() also banks expired drops (so the frozen 2D game, which never steps drops, gets them back after 120 s). Tests: client/src/api/roomDropsAPI.test.ts.

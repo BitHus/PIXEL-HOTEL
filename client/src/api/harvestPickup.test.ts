@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import {
-  MATERIAL_TYPES, applyChange, bagHasRoomFor, bagSlotsOf, bonusesOf, createNewPlayer, decodeRealm,
+  MATERIAL_TYPES, bagSlotsOf, bonusesOf, createNewPlayer, decodeRealm,
   findSpawn, gainsSince, hitRealmPlant, newRealm, plantRealmSeed, realmKey, seededRng, stepRealmDrops,
   type GameState, type MaterialId,
 } from '@pixel-hotel/shared';
@@ -23,7 +23,6 @@ function fullBag(stacked: boolean, seed: number) {
   if (!planted.ok) throw new Error(planted.problem);
   const before = planted.state;
   expect(Object.values(before.player.materials).filter(n => n && n > 0)).toHaveLength(slots);
-  expect(bagHasRoomFor(before, 'turnip')).toBe(stacked);
   const at = before.realm.plants[realmKey(host)]!.readyAt;
   const hit = hitRealmPlant(before, host, at, 0, seededRng(seed), feet);
   if (!hit.ok) throw new Error(hit.problem);
@@ -49,11 +48,6 @@ function fullBag(stacked: boolean, seed: number) {
     }
     return current;
   };
-  const freeSlot = () => {
-    // Remove only the spare kind, retaining all original ground drops and the real wallet.
-    current = applyChange(current, { reason: 'debug', materials: { potato: -1 } }, at + frame * 100)!;
-    expect(bagHasRoomFor(current, 'turnip')).toBe(true);
-  };
   const checkFinal = (end: GameState) => {
     expect(picked).toEqual([crop.id]);
     expect(end.player.materials.turnip).toBe((before.player.materials.turnip ?? 0) + roll.qty);
@@ -61,21 +55,15 @@ function fullBag(stacked: boolean, seed: number) {
     expect(gainsSince(hit.state, end).some(g => g.itemId === 'gems')).toBe(false);
     expect(end.player.wallet.gems).toBe(total);
   };
-  return { step, freeSlot, checkFinal, full, picked, crop };
+  return { step, checkFinal, full };
 }
 
-it.each([13, 4])('keeps the turnip on the ground until a slot opens, then picks it up without a second gem payment (seed %i)', seed => {
+it.each([13, 4])('takes a turnip as a new kind into a bag with every slot taken, without a second gem payment (seed %i)', seed => {
   const run = fullBag(false, seed);
-  const blocked = run.step();
-  expect(run.full).toEqual([run.crop.id]);
-  expect(run.picked).toEqual([]);
-  expect(blocked.realm.drops.find(d => d.id === run.crop.id)).toMatchObject({ full: true, qty: run.crop.qty });
-  run.step(true);
-  run.freeSlot();
-  run.step();
+  run.checkFinal(run.step());
   run.step(true);
   run.checkFinal(run.step());
-  expect(run.full).toEqual([run.crop.id]);
+  expect(run.full).toHaveLength(0);
 });
 
 it.each([13, 4])('stacks a turnip in a full bag and pays no more gems when walking over the spot again (seed %i)', seed => {

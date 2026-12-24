@@ -2,7 +2,6 @@ import { weekIndexOf, weekStartMs } from './cravings.ts';
 import { clothingCount } from './wardrobe.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
-import { canReceive } from './trade.ts';
 import { rngInt, seededRng } from './rng.ts';
 import { addSeen } from './seen.ts';
 import { southBeachAction } from './southBeach.ts';
@@ -28,9 +27,6 @@ export const BEACH_PIER_KIT = {
   cost: { driftwood: 1, cork_float: 1 },
   blocks: { dock_planks: 3, rope_post: 2 },
 } as const;
-
-const lines = (counts: Partial<Record<MaterialId, number>>) =>
-  (Object.entries(counts) as [MaterialId, number][]).map(([id, qty]) => ({ kind: 'material' as const, id, qty }));
 
 // Unlike individual tide spots this marker never expires, even if the keepsake leaves the bag.
 const STORM = 'beach:storm';
@@ -109,9 +105,7 @@ export function beachAction(state: GameState, action: string, now: number): Game
   }
   if (action === 'beach:swap:' + BEACH_PIER_KIT.result) {
     const { blocks, cost } = BEACH_PIER_KIT;
-    const outgoing = lines(cost);
-    if (!canReceive(state, lines(blocks), outgoing)) return null;
-    const materials = { ...Object.fromEntries(outgoing.map(l => [l.id, -l.qty])), ...blocks };
+    const materials = { ...Object.fromEntries(Object.entries(cost).map(([id, n]) => [id, -n])), ...blocks };
     return applyChange(state, { reason: 'craft', materials, note: action }, now);
   }
   const offer = BEACH_OFFERS.find(o => action === `beach:swap:${o.result}`);

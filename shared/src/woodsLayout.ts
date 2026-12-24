@@ -189,7 +189,7 @@ export const PARK_SHAPE = 'park';
 function ensureShape(): void {
   if (ROOM_SHAPES.some((s) => s.id === PARK_SHAPE)) return;
   const level = { rects: [{ x: 0, y: 0, w: WOODS.w, h: WOODS.h }], door: { x: WOODS.w / 2 } };
-  ROOM_SHAPES.push({ id: PARK_SHAPE, name: 'Town park', kind: 'public', levels: [level, level, level] } as unknown as RoomShape);
+  ROOM_SHAPES.push({ id: PARK_SHAPE, name: 'Park', kind: 'public', levels: [level, level, level] } as unknown as RoomShape);
 }
 /** The saved lakeside room as the player walks it: the whole park. Every other room comes back as it is. Never write the answer into a save. */
 export function parkRoom(room: Room): Room {

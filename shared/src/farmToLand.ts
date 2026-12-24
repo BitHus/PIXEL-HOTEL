@@ -7,14 +7,13 @@
 // and watering marks), every block of every stack (precious ones too: they come back whole, once), every ground drop, every placed piece
 // of furniture (by uid). Nothing goes straight to the bag.
 // crateTake: blocks and drops into the bag through ONE ledger entry each ('block_return' for blocks, never a new Book find; 'pickup' for
-// drops, like a room pickup), only what the bag has room for (bagHasRoomFor rule: a stack it holds, or a free slot); the rest stays in
-// the crate. Furniture goes back to the inventory with its old uid (no ledger: furniture only changes place).
+// drops, like a room pickup). The bag always takes everything, new kinds too (owner 24 Dec). Furniture goes back to the inventory with its old uid (no ledger: furniture only changes place).
 // crateHarvest: a RIPE crate plant is harvested exactly like a farm plant (farm.ts harvestPlant + harvestToState, same ledger reasons),
 // its things go in the bag (no floor to pop them on). An unripe one is refused: a tap can never destroy it.
 // crateReplant: a crate plant goes onto a land host block with its timers unchanged, under the land's own plant rules (realmPlantProblem:
 // soil for food crops, the plant cap, reach, no tree in the way). Moving a plant changes no item, so it writes no ledger entry.
 
-import { bagSlotsOf, bonusesOf } from './skillRules.ts';
+import { bonusesOf } from './skillRules.ts';
 import { harvestPlant, harvestToState, isRipe, readyInMs, type HarvestRoll } from './farm.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
@@ -114,56 +113,29 @@ export function crateRipe(crate: MovingCrate, at: number): number[] {
   return crate.plants.flatMap((p, i) => (isRipe(p.plant, at) ? [i] : []));
 }
 
-/**
- * Splits `want` into what the bag can take now (a stack it already holds always; a new id only while a free slot is left, counting the
- * ones this take fills) and what stays.
- */
-function fitBag(state: GameState, want: Counts, slotsUsed: { n: number }): { take: Counts; keep: Counts } {
-  const m = state.player.materials;
-  const slots = bagSlotsOf(bonusesOf(state.player));
-  const take: Counts = {};
-  const keep: Counts = {};
-  for (const id of Object.keys(want).sort() as MaterialId[]) {
-    const n = want[id] ?? 0;
-    if (n <= 0) continue;
-    if ((m[id] ?? 0) > 0) take[id] = n;
-    else if (slotsUsed.n < slots) {
-      take[id] = n;
-      slotsUsed.n++;
-    } else keep[id] = n;
-  }
-  return { take, keep };
-}
-
 const any = (c: Counts): boolean => Object.values(c).some((n) => (n ?? 0) > 0);
 
 export interface CrateTakeResult {
   state: GameState;
   crate: MovingCrate;
-  /** True when something stayed behind because the bag was full. */
-  bagFull: boolean;
 }
 
 /**
  * Takes the crate's blocks, drops and furniture: blocks in ONE 'block_return' entry (notFound: they come back), drops in ONE 'pickup'
- * entry (the player's own ones notFound), furniture to the inventory. Only what the bag has room for; the rest stays in the crate.
+ * entry (the player's own ones notFound), furniture to the inventory. Only the plants stay in the crate.
  * Null = the ledger refused (it never should: these entries only add).
  */
 export function crateTake(state: GameState, crate: MovingCrate, at: number): CrateTakeResult | null {
-  const slotsUsed = { n: Object.values(state.player.materials).filter((n) => (n ?? 0) > 0).length };
-  const b = fitBag(state, crate.blocks, slotsUsed);
-  const d = fitBag(state, crate.drops, slotsUsed);
-  const o = fitBag(state, crate.ownDrops, slotsUsed);
   let s = state;
-  if (any(b.take)) {
-    const next = applyChange(s, { reason: 'block_return', materials: b.take, notFound: b.take, note: `moving crate blocks (room ${crate.fromRoom})` }, at);
+  if (any(crate.blocks)) {
+    const next = applyChange(s, { reason: 'block_return', materials: crate.blocks, notFound: crate.blocks, note: `moving crate blocks (room ${crate.fromRoom})` }, at);
     if (!next) return null;
     s = next;
   }
-  const dropsIn: Counts = { ...d.take };
-  for (const [id, n] of Object.entries(o.take) as [MaterialId, number][]) dropsIn[id] = (dropsIn[id] ?? 0) + n;
+  const dropsIn: Counts = { ...crate.drops };
+  for (const [id, n] of Object.entries(crate.ownDrops) as [MaterialId, number][]) dropsIn[id] = (dropsIn[id] ?? 0) + n;
   if (any(dropsIn)) {
-    const next = applyChange(s, { reason: 'pickup', materials: dropsIn, ...(any(o.take) ? { notFound: o.take } : {}), note: `moving crate drops (room ${crate.fromRoom})` }, at);
+    const next = applyChange(s, { reason: 'pickup', materials: dropsIn, ...(any(crate.ownDrops) ? { notFound: crate.ownDrops } : {}), note: `moving crate drops (room ${crate.fromRoom})` }, at);
     if (!next) return null;
     s = next;
   }
@@ -171,8 +143,8 @@ export function crateTake(state: GameState, crate: MovingCrate, at: number): Cra
     const back = new Set(crate.furniture);
     s = { ...s, items: s.items.map((i) => (back.has(i.uid) ? { ...i, roomId: null, x: 0, y: 0, onItemUid: null } : i)) };
   }
-  const left: MovingCrate = { ...crate, blocks: b.keep, drops: d.keep, ownDrops: o.keep, furniture: [] };
-  return { state: s, crate: left, bagFull: any(b.keep) || any(d.keep) || any(o.keep) };
+  const left: MovingCrate = { ...crate, blocks: {}, drops: {}, ownDrops: {}, furniture: [] };
+  return { state: s, crate: left };
 }
 
 export type CrateHarvestResult =

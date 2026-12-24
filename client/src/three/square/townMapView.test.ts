@@ -1,15 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { TOWN_ALL_STALLS_T, TOWN_FONT, TOWN_KEEP_PAD, TOWN_OPEN_STALL_SHARE, TOWN_OVERVIEW_T, TOWN_PIN_GROW, labelShift, slideClear, townFillZoom, townLabelH, townOpenScroll, townStallCap, townZoomLook, townZoomT } from './townMapView.ts';
+import { TOWN_ALL_STALLS_T, TOWN_FONT, TOWN_KEEP_PAD, TOWN_OPEN_STALL_SHARE, TOWN_OVERVIEW_T, TOWN_PIN_GROW, labelShift, slideClear, townLabelH, townOpenScroll, townStallCap, townZoomLook, townZoomT } from './townMapView.ts';
 
 describe('town map opening view (TESTER 4 DEC DAY #1, #4)', () => {
-  it('the smallest zoom fills a tall phone board (no empty parchment above and below)', () => {
-    // 412 board about 328 x 560; the 48 x 36 town fitted = 328 x 246.
-    const z = townFillZoom({ w: 328, h: 246 }, { w: 328, h: 560 });
-    expect(246 * z).toBeGreaterThanOrEqual(560);
-    expect(328 * z).toBeGreaterThanOrEqual(328);
-    expect(townFillZoom({ w: 600, h: 450 }, { w: 600, h: 450 })).toBe(1);
-  });
-
   it("REPRO: 'Your tavern' pin and word at the right are fully inside the opening view, with You", () => {
     const view = { w: 328, h: 560 };
     const stage = { w: 747, h: 560 };
@@ -68,8 +60,8 @@ describe('TOWN MAP ZOOM: words and pins follow the zoom (owner 4 Dec)', () => {
     }
   });
 
-  it('level of detail: the opening zoom already names half the stalls (TESTER 4 DEC DAY 2 #6), more as you zoom in, all well before the largest zoom', () => {
-    expect(townStallCap(0, 11)).toBe(6);
+  it('level of detail: the opening zoom already asks a word for every stall (24 Dec; the label rule hides what does not fit)', () => {
+    expect(townStallCap(0, 11)).toBe(11);
     expect(townStallCap(TOWN_OVERVIEW_T, 11)).toBe(Math.ceil(11 * TOWN_OPEN_STALL_SHARE));
     expect(townStallCap(0, 0)).toBe(0);
     expect(townStallCap(TOWN_ALL_STALLS_T, 11)).toBe(11);

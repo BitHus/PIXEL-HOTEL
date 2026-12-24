@@ -9,7 +9,7 @@
 // SHOP_CATCH_UP_GAP_MS (and every time the game opens) is caught up with maths only (catchUpTavern:
 // open orders wait, who was eating has paid). Step S1: nobody sells loot to customers any more.
 
-import {
+import { mergeGains,
   gainsSince, smelt, buySeeds, openPack, buyBlocks, placeBlock, hitBlock, claimBookReward, fishStep,
   hitPlant, plantSeed, spliceSeed, buyGear, SHOP_CATCH_UP_GAP_MS, SHOP_TICK_MS, applyStyle, paintFloor, buyCatalog,
   catchUpTavern, stepTavern, collectBrew, upgradeRoom,
@@ -363,7 +363,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async giftTake(item: GiftItem, to: string, key: string): Promise<boolean> { return giftsApi.giftTake(this, item, to, key); }
   async giftsOut(): Promise<GiftOut[]> { return giftsApi.giftsOut(this); }
   async giftSettle(key: string, delivered: boolean): Promise<void> { return giftsApi.giftSettle(this, key, delivered); }
-  async giftReceive(id: number, item: GiftItem): Promise<'added' | 'had' | 'no_room' | 'not_saved'> { return giftsApi.giftReceive(this, id, item); }
+  async giftReceive(id: number, item: GiftItem): Promise<'added' | 'had' | 'not_saved'> { return giftsApi.giftReceive(this, id, item); }
   async getShowcase(uid: number): Promise<ShowcaseView | null> { return roomsApi.getShowcase(this, uid); }
   async setShown(uid: number, slot: number, id: string | null): Promise<{ view: ShowcaseView; items: FurnitureItem[] } | null> { return roomsApi.setShown(this, uid, slot, id); }
   async paintFloor(roomId: number, from: { c: number; r: number }, to: { c: number; r: number }, id: string): Promise<Room | null> { return roomsApi.paintFloor(this, roomId, from, to, id); }
@@ -633,7 +633,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     const now = this.now();
     // ROOM DROPS: a drop whose life ended goes back to the bag even when no client steps the drops (the 2D game, a room left behind).
     const expired = bankExpiredDrops(this.state, now);
-    if (expired.banked.length > 0) this.commit(expired.state);
+    if (expired.banked.length > 0) this.bankGains(expired.state);
     this.runErrand();
     if (now - this.state.tavern.updatedAt > SHOP_CATCH_UP_GAP_MS) {
       this.catchUp();
@@ -755,6 +755,19 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
 
   /** Gains nobody has been told about yet (quest gems, step BG4). */
   pendingGains: GainList = [];
+
+  /** Drops that went into the bag by themselves (their time was up, or you left the place): the next drops step of any place shows them. */
+  private landedGains: GainList = [];
+  bankGains(state: GameState): void {
+    const before = this.state;
+    this.commit(state);
+    this.landedGains = mergeGains(this.landedGains, gainsSince(before, this.state));
+  }
+  landed(): GainList {
+    const out = this.landedGains;
+    this.landedGains = [];
+    return out;
+  }
 
   async takeGains(): Promise<GainList> { return progressApi.takeGains(this); }
   roomById(roomId: number): Room | null { return roomsApi.roomById(this, roomId); }

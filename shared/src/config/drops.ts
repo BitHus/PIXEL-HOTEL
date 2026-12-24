@@ -46,6 +46,7 @@ export const DROP_OWNER_DELAY_MS = 3000;
 /** The Drop button asks first for a ranked item (rare and up) or more than this many at once. */
 export const DROP_CONFIRM_OVER = 10;
 
-/** Room BREAK drops pull from this far (px): punch reach (BLOCK_REACH 3 cells) plus half a cell, so a block broken at full reach still flies
- *  to the avatar (owner: picked up automatically). Since 2 Dec this IS DROP_MAGNET_PX (one radius everywhere); kept as a name for callers. */
-export const ROOM_BREAK_MAGNET_PX = DROP_MAGNET_PX;
+/** What you broke or harvested yourself (rooms and the land) pulls from this far (px): past the farthest corner any punch reaches (the land
+ *  with Long arms: 4 + 4 columns plus half a cell and the pop, about 6.8 cells), so it always flies to you, also while you stand still
+ *  (owner 24 Dec; was 3.5 cells in rooms and 5 on the land: a corner punch or Long arms left it lying). */
+export const BREAK_MAGNET_PX = 7 * 32;

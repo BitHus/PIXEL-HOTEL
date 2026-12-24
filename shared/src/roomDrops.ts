@@ -10,14 +10,13 @@
 // bag in a 'drop' entry (the same state change that creates it) and comes back in a 'pickup' entry marked notFound (no Book count).
 // Pure: time is passed in, no rng (the landing spot is a hash of the id).
 
-import { BUILD_CELL, DROP_LIFE_MS, DROP_OWNER_DELAY_MS, ROOM_BREAK_MAGNET_PX, ROOM_DROP_CAP, ROOM_DROPS_ENABLED } from './config.ts';
+import { BUILD_CELL, BREAK_MAGNET_PX, DROP_LIFE_MS, DROP_OWNER_DELAY_MS, ROOM_DROP_CAP, ROOM_DROPS_ENABLED } from './config.ts';
 import { scatterArc, stepDrops, type Drop, type DropItem } from './drops.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { getMaterialType, isMaterialId } from './materials.ts';
 import { rankOf } from './ranks.ts';
 import type { Room, RoomKind } from './room.ts';
-import { bagSlotsOf, bonusesOf } from './skillRules.ts';
 import type { LedgerReason, MaterialId, Point } from './types.ts';
 
 export type RoomDropBy = 'break' | 'player';
@@ -47,16 +46,6 @@ export const roomDropsOf = (room: Room): readonly RoomDrop[] => room.drops ?? []
 /** True when an item may be dropped on the ground: a known material without the noDrop flag (untradeable). */
 export function canDropItem(id: string): boolean {
   return isMaterialId(id) && getMaterialType(id).noDrop !== true;
-}
-
-/**
- * True when the bag can take this item: it already holds some (it stacks), or the materials tab still has a free slot
- * (bagSlotsOf). A drop the bag cannot take stays on the floor ("Bag full") until its life ends; then it goes in anyway.
- */
-export function bagHasRoomFor(state: GameState, item: MaterialId): boolean {
-  const m = state.player.materials;
-  if ((m[item] ?? 0) > 0) return true;
-  return Object.values(m).filter((n) => (n ?? 0) > 0).length < bagSlotsOf(bonusesOf(state.player));
 }
 
 const withDrops = (state: GameState, roomId: number, drops: RoomDrop[]): GameState => ({
@@ -218,6 +207,9 @@ export interface RoomDropsStep {
   banked: RoomDrop[];
 }
 
+/** The extra pull of what the player broke or harvested (config BREAK_MAGNET_PX). */
+export const breakPull = (d: Drop): number => ((d as RoomDrop).by === 'break' ? BREAK_MAGNET_PX : 0);
+
 /** True while the dropper (solo: the player stepping) must not take this drop yet. */
 export const ownerWaits = (d: RoomDrop, now: number): boolean => d.by === 'player' && d.ownerPickupAt !== undefined && now < d.ownerPickupAt;
 
@@ -261,6 +253,25 @@ export function bankExpiredDrops(state: GameState, now: number): { state: GameSt
   return { state: s, banked };
 }
 
+/**
+ * The player leaves a place (a room id, or 'realm' = the land of this state): what they broke or harvested there and did not take yet comes
+ * along into the bag now (note 'left'), so nothing turns up later from nowhere (owner 24 Dec). Things they dropped on purpose stay.
+ */
+export function takeDropsAlong(state: GameState, place: number | 'realm', now: number): GameState {
+  const list = place === 'realm' ? state.realm.drops : roomDropsOf(state.rooms.find((r) => r.id === place) ?? ({} as Room));
+  if (!list.some((d) => d.by === 'break')) return state;
+  let s = state;
+  const taken = new Set<number>();
+  for (const d of list) {
+    const next = d.by === 'break' ? takeRoomDrop(s, d, now, 'left') : null;
+    if (!next) continue;
+    s = next;
+    taken.add(d.id);
+  }
+  if (place === 'realm') return { ...s, realm: { ...s.realm, drops: s.realm.drops.filter((d) => !taken.has(d.id)) } };
+  return withDrops(s, place, list.filter((d) => !taken.has(d.id)));
+}
+
 /** Pickup filter (device setting): 'all' = the magnet takes everything (default); 'rare' = common drops are not pulled in (walking onto one still takes it). */
 export type PickupFilter = 'all' | 'rare';
 
@@ -270,7 +281,7 @@ export interface RoomDropsStepOptions {
 
 /**
  * One step of the drops in a room for dtMs (the clock passed in): pops land, drops near the avatar fly in and go into the bag (one
- * 'pickup' entry each; a full bag leaves them lying, reported once in `full`), the dropper's own drops wait for ownerPickupAt, and every
+ * 'pickup' entry each; the bag tab grows for a new kind, so it always fits: owner 24 Dec), the dropper's own drops wait for ownerPickupAt, and every
  * drop whose life ended (in any room) goes back to the bag.
  */
 export function stepRoomDrops(state: GameState, roomId: number, avatar: Point, dtMs: number, now: number, opts: RoomDropsStepOptions = {}): RoomDropsStep {
@@ -284,13 +295,12 @@ export function stepRoomDrops(state: GameState, roomId: number, avatar: Point, d
     const waiting = list.filter((d) => ownerWaits(d, now));
     const take = (d: Drop): boolean => {
       const rd = d as RoomDrop;
-      if (!bagHasRoomFor(s, rd.item)) return false;
       const next = takeRoomDrop(s, rd, now);
       if (!next) return false;
       s = next;
       return true;
     };
-    const a = stepDrops(ready, avatar, dtMs, take, (d) => ((d as RoomDrop).by === 'break' ? ROOM_BREAK_MAGNET_PX : 0), (d) => opts.pickup === 'rare' && d.rank === 'common');
+    const a = stepDrops(ready, avatar, dtMs, take, breakPull, (d) => opts.pickup === 'rare' && d.rank === 'common', () => true);
     // The dropper's own drops still land and age, but no magnet reaches them yet.
     const b = stepDrops(waiting, { x: Infinity, y: Infinity }, dtMs, () => false);
     picked.push(...(a.picked as RoomDrop[]));

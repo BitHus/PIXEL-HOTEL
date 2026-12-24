@@ -131,7 +131,7 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
       if (g.itemId.endsWith('_seed')) guideEvent('seed_gained');
       if (g.itemId === 'stone_seed') guideEvent('stone_seed_gained');
     }
-    if (v.picked.length > 0 || v.banked.length > 0 || v.landmarks?.some((l) => l.gift)) h.bagChanged();
+    if (v.gains.length > 0 || v.landmarks?.some((l) => l.gift)) h.bagChanged();
     if (h.onLand() && v.gains.some(g => g.itemId === 'stone_seed')) h.stoneFound?.();
     if (v.picked.length && !v.bagFull && !v.lanterns?.line && !v.landmarks?.length && h.onLand()) {
       const offer = crossNext(v.picked, offered);
@@ -204,7 +204,7 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
         }
         v.x += (d.x / U - v.x) * k;
         v.z += (d.y / U - v.z) * k;
-        v.y = d.lvl;
+        v.y += (d.lvl - v.y) * k;
         const bob = d.state === 'rest' ? Math.sin(t * 3 + d.id) * 0.04 : 0;
         const arc = d.state === 'magnet' ? magnetLift(Math.hypot(d.x - me.x * U, d.y - me.z * U)) : 0;
         v.root.position.set(v.x, v.y + popHeight(d) / U + bob + arc, v.z);
@@ -232,6 +232,7 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
         v.root.scale.setScalar(SCALE * Math.max(0.01, c.scale));
         if (v.fly >= 1) {
           fx.pop(me.x, me.y + 0.9, me.z, v.color);
+          audio3d.pickup(v.rank); // the same clink as in the rooms (24 Dec)
           // RARE BLOCKS (7 Dec): a better pickup beat for rare things: a second pop in the rank's world colour (blocks/rareBlockFx.ts), bigger by rank
           const extra = PICKUP_EXTRA[v.rank];
           if (extra) fx.pop(me.x, me.y + 1.05, me.z, extra[0], extra[1]);

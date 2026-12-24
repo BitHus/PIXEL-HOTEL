@@ -108,7 +108,7 @@ it('keeps Town park off the crop beds and restores the unread card on return', a
   expect(t.card.hidden).toBe(true);
   t.act('refused', false);
   t.stage.tick(3);
-  expect(t.title.textContent).toBe('Town park');
+  expect(t.title.textContent).toBe('The park');
   expect(t.card.hidden).toBe(false);
   t.act('planted');
   t.stage.tick(4);

@@ -20,7 +20,6 @@ import { getFurnitureType } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange, type Change } from './ledger.ts';
 import { getMaterialType, isMaterialId } from './materials.ts';
-import { bagSlotsOf, bonusesOf } from './skillRules.ts';
 import type { Icon } from './icons.ts';
 import type { MaterialId, Rank } from './types.ts';
 import { clothingCount, freeCopies } from './wardrobe.ts';
@@ -256,7 +255,7 @@ export function tradeStep(s0: TradeSession, a: TradeAction, at: number): TradeRe
 // Validation against the real inventories.
 
 /** 'worn' (EI-R1): the last copy of a piece the player wears: "Take it off first". */
-export type TradeProblemCode = 'not_owned' | 'untradeable' | 'unknown_item' | 'rank_blocked' | 'bad_offer' | 'bag_full' | 'worn';
+export type TradeProblemCode = 'not_owned' | 'untradeable' | 'unknown_item' | 'rank_blocked' | 'bad_offer' | 'worn';
 export interface TradeProblem {
   code: TradeProblemCode;
   line?: TradeLine;
@@ -298,14 +297,6 @@ export function validateOffer(state: GameState, offer: readonly TradeLine[]): Tr
     if (!has) out.push({ code: 'not_owned', line: l });
   }
   return out;
-}
-
-/** The receiver's bag must hold the new material kinds (the materials tab has bagSlotsOf slots; stacks of kinds it holds always fit). */
-export function canReceive(state: GameState, incoming: readonly TradeLine[], outgoing: readonly TradeLine[] = []): boolean {
-  const m = { ...state.player.materials };
-  for (const l of outgoing) if (l.kind === 'material') m[l.id] = (m[l.id] ?? 0) - l.qty;
-  for (const l of incoming) if (l.kind === 'material') m[l.id] = (m[l.id] ?? 0) + l.qty;
-  return Object.values(m).filter((n) => (n ?? 0) > 0).length <= Math.max(bagSlotsOf(bonusesOf(state.player)), Object.values(state.player.materials).filter((n) => (n ?? 0) > 0).length);
 }
 
 /** Who may trade at all: the account age (server-supplied) and the finished trades of this UTC day (read from the ledger). */
@@ -364,7 +355,7 @@ function changeFor(give: readonly TradeLine[], get: readonly TradeLine[], tradeI
 
 /**
  * The swap of a finished trade (phase 'done'): both offers checked again against both states, then ONE applyChange per side with the
- * 'trade' reason. Null when anything does not fit (the server then cancels the trade; nothing moved). `a` and `b` are the states of
+ * 'trade' reason. A bag always takes what comes in, new kinds too (owner 24 Dec). Null when anything does not fit (the server then cancels the trade; nothing moved). `a` and `b` are the states of
  * sides[0] and sides[1]. A received furniture piece gets a new uid in the receiver's state.
  */
 export function applyTrade(a: GameState, b: GameState, s: TradeSession, at: number): { a: GameState; b: GameState } | null {
@@ -373,7 +364,6 @@ export function applyTrade(a: GameState, b: GameState, s: TradeSession, at: numb
   if (a.player.id !== sa.playerId || b.player.id !== sb.playerId || sa.playerId === sb.playerId) return null;
   if (!sa.locked || !sb.locked || !sa.accepted || !sb.accepted) return null;
   if (validateOffer(a, sa.offer).length > 0 || validateOffer(b, sb.offer).length > 0) return null;
-  if (!canReceive(a, sb.offer, sa.offer) || !canReceive(b, sa.offer, sb.offer)) return null;
   const na = applyChange(a, changeFor(sa.offer, sb.offer, s.id, sb.playerId), at);
   const nb = applyChange(b, changeFor(sb.offer, sa.offer, s.id, sa.playerId), at);
   if (!na || !nb) return null;

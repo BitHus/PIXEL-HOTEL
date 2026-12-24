@@ -339,8 +339,8 @@ export const MAP_PX = {
   pinEdge: 13, exitEdge: 16,
   /** Label line heights: small (stalls, exits) and big (your tavern, the Grand Hotel). */
   labelH: 13, bigLabelH: 15,
-  /** Half of the avatar dot (You are here). */
-  here: 9,
+  /** The 'You' pointer (its tip on the avatar): half its width and its height. */
+  here: 20, hereH: 34,
 } as const;
 
 /** TOWN MAP ZOOM (owner 4 Dec: the words did not zoom with the map): the board's sizes for one zoom. `labelH` / `bigLabelH` = the
@@ -354,12 +354,12 @@ export interface TownBoardSizes {
 }
 
 /** MAP_PX with the pin sizes grown by `pin` (rounded to whole px). */
-export function mapPx(s: Partial<TownBoardSizes> = {}): { pin: number; big: number; exit: number; pinEdge: number; exitEdge: number; labelH: number; bigLabelH: number; here: number } {
+export function mapPx(s: Partial<TownBoardSizes> = {}): { pin: number; big: number; exit: number; pinEdge: number; exitEdge: number; labelH: number; bigLabelH: number } {
   const k = s.pin !== undefined && s.pin > 0 ? s.pin : 1;
   const g = (n: number): number => Math.round(n * k);
   return {
     pin: g(MAP_PX.pin), big: g(MAP_PX.big), exit: g(MAP_PX.exit), pinEdge: g(MAP_PX.pinEdge), exitEdge: g(MAP_PX.exitEdge),
-    labelH: s.labelH ?? MAP_PX.labelH, bigLabelH: s.bigLabelH ?? MAP_PX.bigLabelH, here: MAP_PX.here,
+    labelH: s.labelH ?? MAP_PX.labelH, bigLabelH: s.bigLabelH ?? MAP_PX.bigLabelH,
   };
 }
 
@@ -370,7 +370,7 @@ export interface MapSpot {
 }
 
 const BIG_KINDS: readonly TownPinKind[] = ['tavern', 'hotel'];
-// BIG-ALL-6: the event stall's word comes right after the notice board (prizes first while an event runs), before 'You are here'.
+// BIG-ALL-6: the event stall's word comes right after the notice board (prizes first while an event runs), before the ways out.
 const KIND_PRIORITY: Record<TownPinKind, number> = { tavern: 0, hotel: 1, fountain: 2, board: 3, event: 4, stall: 20 };
 
 /** Where every pin and exit arrow stands on a board of this size (px, middles). Exits sit just inside their edge; a pin that would
@@ -397,34 +397,27 @@ export function townSpots(board: { w: number; h: number }, exits: readonly TownE
   return { pins, exits: ex.map((e) => ({ id: e.id, x: e.x, y: e.y })) };
 }
 
-/** L2c: the legend rows the exits ask for, in order: open ways out, the carnival's road (only while it shows open), roads for later. */
-export function exitLegend(exits: readonly Pick<TownExitView, 'open' | 'to'>[]): { kind: 'open' | 'carnival' | 'later'; word: string }[] {
-  const rows: { kind: 'open' | 'carnival' | 'later'; word: string }[] = [];
-  if (exits.some((e) => e.open && !isCarnivalExit(e))) rows.push({ kind: 'open', word: 'Way out: open' });
-  if (exits.some((e) => e.open && isCarnivalExit(e))) rows.push({ kind: 'carnival', word: 'Road to the carnival' });
-  if (exits.some((e) => !e.open)) rows.push({ kind: 'later', word: 'Way out: later' });
-  return rows;
-}
-
 /** The word an exit shows: its label from the data; a closed one says so. */
 export const exitText = (e: Pick<TownExitView, 'label' | 'open'>): string => (e.open ? e.label : `${e.label} (later)`);
 
 export interface TownBoardLayout {
   pins: MapSpot[];
   exits: MapSpot[];
-  /** Label ids: a pin's id, 'here', or 'exit:<id>'. A missing id = that label hides at this size. */
+  /** Label ids: a pin's id or 'exit:<id>'. A missing id = that label hides at this size. */
   labels: PlacedLabel[];
+  /** The 'You' pointer hangs under the avatar (a pin's sign is just above it) instead of standing over it. */
+  hereUnder: boolean;
 }
 
 /** Your tavern's short map word. */
 export const TAVERN_SHORT = 'Tavern';
 
-/** The word by the avatar's dot (label id 'here'). */
-export const HERE_TEXT = 'You are here';
+/** What a stall covers on the map: its drawn booth (26 x 19 art px at `k` px each) and the upper half of the sign hanging over it. No word goes there. */
+export const stallBox = (s: { x: number; y: number }, k: number): PxBox => ({ x: s.x - 13 * k, y: s.y - 9 * k - 15, w: 26 * k, h: 19 * k + 15 });
 
 /** The whole board at one size: the spots and the labels that fit. `measure` = the width in px of a text INCLUDING its padding (big =
- * the larger type of your tavern / the Grand Hotel); `here` = the avatar's dot (px): labels keep clear of it and its word is a label too (id 'here').
- * Order of room: your tavern, the Grand Hotel, the fountain, 'You are here' (before the notice board since 22 Dec: that stands by the arrival now), the notice board, the event stall (BIG-ALL-6, `event`), the exits (data order; one named like a pin shows no
+ * the larger type of your tavern / the Grand Hotel); `here` = the avatar (px): labels keep clear of its 'You' pointer.
+ * Order of room: your tavern, the Grand Hotel, the fountain, the notice board, the event stall (BIG-ALL-6, `event`), the exits (data order; one named like a pin shows no
  * word of its own), then the stalls in data order (short sign words): on a narrow board the later stalls hide first. */
 export function townBoardLayout(
   board: { w: number; h: number }, measure: (text: string, big: boolean) => number, here: { x: number; y: number } | null = null,
@@ -444,7 +437,7 @@ export function townBoardLayout(
     const s = spots.pins[i]!;
     const big = BIG_KINDS.includes(p.kind);
     const r = big ? px.big : px.pin;
-    obstacles.push(disc(s, r));
+    obstacles.push(p.kind === 'stall' || p.kind === 'event' ? stallBox(s, px.pin / MAP_PX.pin) : disc(s, r));
     if (p.kind === 'stall' && stallWords-- <= 0) return;
     const text = p.kind === 'stall' ? stallShortLabel(p.name) : p.name;
     // TM6: in the denser town your tavern's word falls back to the short 'Tavern' where the long one finds no room (a narrow phone).
@@ -459,11 +452,14 @@ export function townBoardLayout(
     const text = exitText(e);
     asks.push({ id: `exit:${e.id}`, x: s.x, y: s.y, r: px.exit, priority: 10 + i, options: [{ text, w: Math.ceil(measure(text, false)), h: px.labelH }] });
   });
+  let hereUnder = false;
   if (here) {
-    obstacles.push({ x: here.x - px.here, y: here.y - px.here, w: 2 * px.here, h: 2 * px.here });
-    asks.push({ id: 'here', x: here.x, y: here.y, r: px.here, priority: 2.5, options: [{ text: HERE_TEXT, w: Math.ceil(measure(HERE_TEXT, false)), h: px.labelH }] });
+    const over: PxBox = { x: here.x - MAP_PX.here, y: here.y - MAP_PX.hereH, w: 2 * MAP_PX.here, h: MAP_PX.hereH + 4 };
+    const under: PxBox = { ...over, y: here.y - 4 };
+    hereUnder = obstacles.some((b) => boxesOverlap(b, over)) && !obstacles.some((b) => boxesOverlap(b, under)) && under.y + under.h <= board.h;
+    obstacles.push(hereUnder ? under : over);
   }
-  return { pins: spots.pins, exits: spots.exits, labels: layoutLabels(board, asks, obstacles) };
+  return { pins: spots.pins, exits: spots.exits, labels: layoutLabels(board, asks, obstacles), hereUnder };
 }
 
 /** A house name's tooltip box for a house whose middle is at (x, y) px: on the board, never clipped; null when the board is too small. */

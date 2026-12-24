@@ -14,6 +14,7 @@ import { holdFor, lootPop, pruneHolds, type PopHold } from '../fx/lootPop.ts';
 import { reducedMotion } from '../core/particles3d.ts';
 import type { MobDraw } from '../crypt/cryptMobs3d.ts';
 import { ball, box, hex, mat } from '../kit.ts';
+import { audio3d } from '../audio/audio3d.ts';
 import { FLY_IN_S, flyCurve, followK, magnetLift } from '../fx/gemLook.ts';
 import { mineBandAt, type MineBandId } from './mineBand.ts';
 import { GUARDIAN_SCALE, GUARDIAN_TINTS, guardianId } from './mineGuardian.ts';
@@ -345,6 +346,7 @@ export class MineMobs3d {
       v.root.position.set(v.x + (avatar.x - v.x) * c.p, 0.7 * c.p + c.lift, v.z + (avatar.z - v.z) * c.p);
       v.root.scale.setScalar(Math.max(0.01, c.scale));
       if (v.fly >= 1) {
+        audio3d.pickup(v.rank); // the same clink as in the rooms and on the land (24 Dec)
         disposeOwn(v.root);
         this.drops.delete(id);
       }

@@ -9,6 +9,8 @@
 // children (never merged into the room batch); room/bedchamberLife3d.ts moves them (the canopy stars drift, the rocking chair rocks
 // while you sit in it). Budget per piece (bedchamber.test.ts): <= 10 draw calls and <= 2,400 triangles, live parts and flames included.
 // Every lie seat's mattress top is in BED_TOP (the avatar lies on it).
+import { nightstandCraft } from './homeCraft.ts';
+import { blanketChestCraft, linenPressCraft, washstandCraft } from './homeCraft2.ts';
 import * as THREE from 'three';
 import { matLook } from '../kit.ts';
 import { brass, bx, cy, fire, glass, glow, iron, rod, type Build } from './common.ts';
@@ -55,17 +57,6 @@ function strawPallet(g: THREE.Group, w: number, d: number): void {
   rb(g, w * 0.66, 0.12, 0.3, 'white', 0, 0.3, -d * 0.36, 0.06, 2);
 }
 
-// ---- NIGHTSTAND (common): a little oak cupboard on fat feet, walnut drawer fronts with a brass knob, a light top at 30 px (the data top). ----
-function nightstand(g: THREE.Group, w: number): void {
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) rb(g, 0.12, 0.1, 0.12, 'walnut', sx * w * 0.32, 0, sz * w * 0.32, 0.04);
-  rb(g, w * 0.78, 0.74, w * 0.76, 'oak', 0, 0.1, 0, 0.05);
-  rb(g, w * 0.66, 0.2, 0.04, 'walnut', 0, 0.6, w * 0.38, 0.02);
-  sph(g, 0.04, brass(), 0, 0.7, w * 0.41);
-  rb(g, w * 0.66, 0.36, 0.04, 'walnut', 0, 0.16, w * 0.38, 0.02);
-  bx(g, 0.03, 0.12, 0.03, brass(), w * 0.22, 0.28, w * 0.41, 0);
-  rb(g, w * 0.88, 0.0975, w * 0.86, 'sand', 0, 0.84, 0, 0.03); // the top surface at 0.9375 (30 px)
-}
-
 // ---- NIGHT CANDLE (common): a brass chamber stick with a ring handle, a fat cream candle with wax drips (a real light, it toggles). ----
 function nightCandle(g: THREE.Group): void {
   cy(g, 0.17, 0.19, 0.04, brass(), 0, 0, 0, 12);
@@ -81,43 +72,7 @@ function nightCandle(g: THREE.Group): void {
 
 // ---- LINEN PRESS (common): a tall oak cupboard with a walnut cornice and plinth, two panelled doors with brass knobs, folded linen
 // peeking out of the half-open bottom drawer. A tap opens your look (use 'mirror'). ----
-function linenPress(g: THREE.Group, w: number, d: number): void {
-  rb(g, w * 0.96, 0.16, d * 0.92, 'walnut', 0, 0, 0, 0.04);
-  rb(g, w * 0.9, 2.2, d * 0.82, 'oak', 0, 0.16, -0.02, 0.06);
-  rb(g, w * 0.98, 0.16, d * 0.94, 'walnut', 0, 2.36, 0, 0.05);
-  rb(g, w * 0.7, 0.08, d * 0.7, 'walnut', 0, 2.52, -0.02, 0.03);
-  const front = d * 0.39;
-  for (const s of [-1, 1]) {
-    rb(g, w * 0.4, 1.42, 0.05, 'oak', s * w * 0.22, 0.84, front, 0.02);
-    rb(g, w * 0.3, 1.16, 0.03, 'walnut', s * w * 0.22, 0.97, front + 0.03, 0.015);
-    sph(g, 0.04, brass(), s * w * 0.05, 1.5, front + 0.06);
-  }
-  // The bottom drawer pulled out a little, a stack of folded linen in it (white and cream, a crimson ribbon).
-  rb(g, w * 0.84, 0.5, 0.14, 'oak', 0, 0.22, front, 0.03);
-  for (const [y, c, x] of [[0.6, 'white', -0.1], [0.66, 'cream', 0.08], [0.72, 'white', -0.02]] as const) rb(g, w * 0.36, 0.07, 0.22, c, x, y, front - 0.06, 0.03);
-  bx(g, 0.04, 0.24, 0.24, 'crimson', -0.02, 0.6, front - 0.04, 0);
-  sph(g, 0.04, brass(), 0, 0.47, front + 0.06);
-}
-
 // ---- WASHSTAND (common): an oak stand with a towel rail, a cream basin of clear water and a ewer; a tap gives a little splash (look only). ----
-function washstand(g: THREE.Group, w: number): void {
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) rb(g, 0.09, 0.78, 0.09, 'oak', sx * w * 0.34, 0, sz * w * 0.32, 0.03);
-  rb(g, w * 0.8, 0.07, w * 0.76, 'walnut', 0, 0.26, 0, 0.02);
-  rb(g, w * 0.86, 0.1, w * 0.82, 'oak', 0, 0.78, 0, 0.03);
-  // The basin and its water.
-  cy(g, 0.28, 0.18, 0.18, 'cream', -0.05, 0.88, 0.03, 14);
-  cy(g, 0.25, 0.25, 0.02, glass('sky', 0.8), -0.05, 1.02, 0.03, 14);
-  // The ewer standing at the back right corner, a sky band round its belly.
-  sph(g, 0.13, 'cream', 0.26, 1.02, -0.22).scale.set(1, 1.2, 1);
-  cy(g, 0.06, 0.09, 0.16, 'cream', 0.26, 1.12, -0.22, 8);
-  cy(g, 0.135, 0.135, 0.04, SKY_TRIM, 0.26, 0.98, -0.22, 10);
-  rod(g, [0.33, 1.24, -0.22], [0.4, 1.08, -0.22], 0.02, 'cream');
-  // The towel rail on the left side and a white towel over it.
-  rod(g, [-w * 0.34 - 0.06, 0.62, -w * 0.32], [-w * 0.34 - 0.06, 0.62, w * 0.32], 0.025, 'oak');
-  rb(g, 0.06, 0.34, 0.36, 'white', -w * 0.34 - 0.07, 0.34, 0, 0.02);
-  bx(g, 0.066, 0.04, 0.37, 'crimson', -w * 0.34 - 0.07, 0.42, 0, 0);
-}
-
 // ---- PATCHWORK QUILT RUG (common): nine quilted squares in four colours on a cream border, stitched seams. ----
 function patchworkRug(g: THREE.Group, w: number, d: number): void {
   rb(g, w * 0.96, 0.03, d * 0.96, 'cream', 0, 0, 0, 0.012);
@@ -139,19 +94,6 @@ function patchworkRug(g: THREE.Group, w: number, d: number): void {
 
 // ---- BLANKET CHEST (common): an oak chest with a rounded walnut lid, iron bands and a brass lock plate; a folded crimson blanket on top
 // (two can sit on it). ----
-function blanketChest(g: THREE.Group, w: number, d: number): void {
-  rb(g, w * 0.92, 0.42, d * 0.78, 'oak', 0, 0.04, 0, 0.05);
-  for (const sx of [-1, 1]) rb(g, 0.14, 0.06, d * 0.82, 'oak', sx * w * 0.38, 0, 0, 0.02);
-  rb(g, w * 0.95, 0.12, d * 0.82, 'walnut', 0, 0.44, 0, 0.06, 2);
-  for (const x of [-w * 0.3, w * 0.3]) bx(g, 0.07, 0.5, d * 0.84, iron('steel'), x, 0.05, 0, 0.01);
-  bx(g, 0.16, 0.16, 0.03, brass(), 0, 0.32, d * 0.4, 0.01);
-  dot(g, 0.025, 'walnut', 0, 0.38, d * 0.42);
-  // The blanket folded over the lid, its gold-striped edge hanging down the front.
-  rb(g, w * 0.66, 0.06, d * 0.7, 'crimson', -0.1, 0.56, 0, 0.03);
-  rb(g, w * 0.66, 0.16, 0.04, 'crimson', -0.1, 0.42, d * 0.36, 0.02);
-  bx(g, w * 0.68, 0.025, 0.045, 'butter', -0.1, 0.44, d * 0.37, 0);
-}
-
 // ---- ROCKING CHAIR (rare): two curved rockers, a spindle back with a carved top rail, a crimson cushion, a gilded crest and a pewter
 // trim on the rockers. The whole chair is ONE live part that rocks while you sit in it (room/bedchamberLife3d.ts). ----
 function rockingChair(g: THREE.Group, w: number): void {
@@ -324,12 +266,12 @@ function starcanopyBed(g: THREE.Group, w: number, d: number): void {
 /** The 12 pieces by furniture type id (registered in models.ts HAND_MADE). */
 export const BEDCHAMBER_MODELS: Record<string, Build> = {
   straw_pallet: strawPallet,
-  nightstand: (g, w) => nightstand(g, w),
+  nightstand: nightstandCraft,
   night_candle: nightCandle,
-  linen_press: linenPress,
-  washstand: (g, w) => washstand(g, w),
+  linen_press: linenPressCraft,
+  washstand: (g, w) => washstandCraft(g, w),
   patchwork_rug: patchworkRug,
-  blanket_chest: blanketChest,
+  blanket_chest: blanketChestCraft,
   rocking_chair: (g, w) => rockingChair(g, w),
   folding_screen: (g, w) => foldingScreen(g, w),
   warming_pan: warmingPan,

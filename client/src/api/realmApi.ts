@@ -2,7 +2,7 @@
 // cache (realmGrid, re-decoded when the saved realm's chunks object changes: a load, an import, a new game) and the avatar's body
 // (realmBody, session only). The punch cooldown (lastBlockHitAt) is shared with the rooms. A 'reach' answer walks toward a stand cell in reach.
 
-import {
+import { mergeGains, takeDropsAlong,
   REALM_MAX_DROP,
   feetCell,
   waterRealmPlant,
@@ -115,6 +115,12 @@ function firstLanding({ realm, player }: GameState): Landing | undefined {
   return preview;
 }
 
+/** Leaving a land: what you broke or harvested and still lies there comes along (roomDrops.ts takeDropsAlong). */
+function bringDrops(h: LocalGameAPI): void {
+  const next = takeDropsAlong(h.land, 'realm', h.now());
+  if (next !== h.land) h.bankGains(next);
+}
+
 export const realmApi = {
   /** The decoded grid of the saved realm (decoded again only when its chunks changed outside the realm rules). */
   grid(h: LocalGameAPI): RealmGrid {
@@ -164,6 +170,7 @@ export const realmApi = {
     if (worldId !== 0 && (!h.worldsOn() || !worldById(h.state.worlds, worldId))) return null;
     takeLineIn(h); // the line belongs to the water it is in: before the land changes
     if (worldId !== h.worldId) {
+      if (h.inRealm) bringDrops(h);
       h.worldId = worldId;
       h.realmGrid = null;
       h.giantHits = null;
@@ -186,7 +193,10 @@ export const realmApi = {
 
   async leaveRealm(h: LocalGameAPI): Promise<boolean> {
     const was = h.inRealm;
-    if (was) takeLineIn(h);
+    if (was) {
+      takeLineIn(h);
+      bringDrops(h);
+    }
     h.inRealm = false;
     worldsApi.leaveWorld(h);
     return was;
@@ -415,10 +425,10 @@ export const realmApi = {
     const now = h.now();
     const dt = Number.isFinite(dtMs) ? Math.max(0, Math.min(1000, dtMs)) : 0;
     const before = h.land;
-    const r = stepRealmDrops(before, realmApi.body(h), dt, now, { pickup: h.pickupFilter });
+    const r = stepRealmDrops(before, realmApi.body(h), dt, now, { pickup: h.pickupFilter, grid: realmApi.grid(h) });
     if (r.picked.length > 0 || r.banked.length > 0 || r.full.length > 0) h.commitSoon(r.state);
     else h.adopt(r.state);
-    const gains = r.picked.length > 0 || r.banked.length > 0 ? gainsSince(before, h.land) : [];
+    const gains = mergeGains(h.landed(), r.picked.length > 0 || r.banked.length > 0 ? gainsSince(before, h.land) : []);
     // WG12: a landmark the avatar stands at is found once (xp + its decor piece); the drops tick is the realm's steady poll.
     const lm = h.inRealm ? discoverLandmarks(h.land, realmApi.grid(h), realmApi.body(h), now) : null;
     if (lm && lm.found.length > 0) realmApi.commitRealm(h, lm.state);

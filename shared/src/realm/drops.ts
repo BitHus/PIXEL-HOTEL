@@ -4,13 +4,14 @@
 // the drop lies on. Only a body within REALM_DROP_LEVELS levels pulls it in. Life ends go through roomDrops.ts bankExpiredDrops (it covers
 // the realm). Pure: time is passed in.
 import { BUILD_CELL } from '../config.ts';
-import { REALM_BREAK_MAGNET_PX, REALM_DROP_LEVELS } from '../config/realm.ts';
+import { DROP_PICKUP_DELAY_MS } from '../config/drops.ts';
+import { REALM_DROP_LEVELS } from '../config/realm.ts';
 import { stepDrops, type Drop, type DropItem } from '../drops.ts';
 import type { GameState } from '../gameState.ts';
 import { isMaterialId } from '../materials.ts';
-import { bagHasRoomFor, bankExpiredDrops, ownerWaits, placeDrops, takeRoomDrop, type PickupFilter, type RoomDrop, type RoomDropBy } from '../roomDrops.ts';
+import { bankExpiredDrops, breakPull, ownerWaits, placeDrops, takeRoomDrop, type PickupFilter, type RoomDrop, type RoomDropBy } from '../roomDrops.ts';
 import type { LedgerReason, MaterialId, Point } from '../types.ts';
-import type { RealmCell } from './grid.ts';
+import { getCell, inside, isSolid, isStandTop, R_AIR, type RealmCell, type RealmGrid } from './grid.ts';
 import type { RealmDrop } from './state.ts';
 import type { RealmBody } from './walk.ts';
 
@@ -50,6 +51,45 @@ export function popRealmBreakDrops(state: GameState, cell: RealmCell, materials:
   return s;
 }
 
+/** How far sideways a drop over a hole or water looks for ground (columns). */
+const GROUND_SEARCH = 6;
+
+/** The level things lie on in this column at or under `from` (a block over it lifts it out), or null: no ground, water or lava. */
+function groundAt(g: RealmGrid, x: number, from: number, z: number): number | null {
+  let y = from;
+  while (y < g.h && isSolid(g, x, y, z)) y++;
+  while (y > 0 && !isSolid(g, x, y - 1, z)) {
+    if (getCell(g, x, y - 1, z) !== R_AIR) return null;
+    y--;
+  }
+  return y > 0 ? y : null;
+}
+
+/**
+ * A lying drop on the ground (owner 24 Dec): it falls when the block under it goes, rises out of a block placed over it, and over a hole,
+ * water or lava it lands on the nearest column with ground. A drop that is still popping or flying to the player is left alone.
+ */
+export function settleRealmDrop(g: RealmGrid, d: RealmDrop): RealmDrop {
+  if (d.state !== 'rest' || d.ageMs < DROP_PICKUP_DELAY_MS || !Number.isFinite(d.x) || !Number.isFinite(d.y)) return d;
+  const x = Math.floor(d.x / BUILD_CELL);
+  const z = Math.floor(d.y / BUILD_CELL);
+  const here = groundAt(g, x, d.lvl, z);
+  if (here !== null) return here === d.lvl ? d : { ...d, lvl: here };
+  let best: RealmDrop | null = null;
+  let bestD = Infinity;
+  for (let dz = -GROUND_SEARCH; dz <= GROUND_SEARCH; dz++)
+    for (let dx = -GROUND_SEARCH; dx <= GROUND_SEARCH; dx++) {
+      const dist = Math.hypot(dx, dz);
+      if (dist >= bestD || !inside(g, x + dx, d.lvl, z + dz)) continue;
+      const lvl = groundAt(g, x + dx, d.lvl, z + dz);
+      if (lvl === null || !isStandTop(g, x + dx, lvl - 1, z + dz)) continue;
+      const at = realmDropPoint(x + dx, z + dz);
+      best = { ...d, x: at.x, y: at.y, lvl };
+      bestD = dist;
+    }
+  return best ?? d;
+}
+
 export interface RealmDropsStep {
   state: GameState;
   picked: RealmDrop[];
@@ -60,10 +100,10 @@ export interface RealmDropsStep {
 
 /**
  * One step of the realm's drops for dtMs: pops land, drops near the body (and within REALM_DROP_LEVELS levels) fly in and go into the bag
- * (one 'pickup' entry each; a full bag leaves them lying, reported once), a dropper's own drops wait, and every drop whose life ended
+ * (one 'pickup' entry each; it always fits), one nobody pulls falls to the ground (`grid`), a dropper's own drops wait, and every drop whose life ended
  * (realm and rooms) goes back to the bag.
  */
-export function stepRealmDrops(state: GameState, body: RealmBody, dtMs: number, now: number, opts: { pickup?: PickupFilter } = {}): RealmDropsStep {
+export function stepRealmDrops(state: GameState, body: RealmBody, dtMs: number, now: number, opts: { pickup?: PickupFilter; grid?: RealmGrid } = {}): RealmDropsStep {
   let s = state;
   const picked: RealmDrop[] = [];
   const full: RealmDrop[] = [];
@@ -73,18 +113,17 @@ export function stepRealmDrops(state: GameState, body: RealmBody, dtMs: number, 
     const far = list.filter((d) => ownerWaits(d, now) || !realmDropReach(d, body));
     const take = (d: Drop): boolean => {
       const rd = d as RealmDrop;
-      if (!bagHasRoomFor(s, rd.item)) return false;
       const next = takeRoomDrop(s, rd, now);
       if (!next) return false;
       s = next;
       return true;
     };
-    const a = stepDrops(near, realmBodyPoint(body), dtMs, take, (d) => ((d as RealmDrop).by === 'break' ? REALM_BREAK_MAGNET_PX : 0), (d) => opts.pickup === 'rare' && d.rank === 'common');
+    const a = stepDrops(near, realmBodyPoint(body), dtMs, take, breakPull, (d) => opts.pickup === 'rare' && d.rank === 'common', () => true);
     const b = stepDrops(far, { x: Infinity, y: Infinity }, dtMs, () => false);
     picked.push(...(a.picked as RealmDrop[]));
     full.push(...(a.full as RealmDrop[]));
     const byId = new Map<number, RealmDrop>([...(a.drops as RealmDrop[]), ...(b.drops as RealmDrop[])].map((d) => [d.id, d]));
-    s = { ...s, realm: { ...s.realm, drops: list.filter((d) => byId.has(d.id)).map((d) => byId.get(d.id)!) } };
+    s = { ...s, realm: { ...s.realm, drops: list.filter((d) => byId.has(d.id)).map((d) => (opts.grid ? settleRealmDrop(opts.grid, byId.get(d.id)!) : byId.get(d.id)!)) } };
   }
   const exp = bankExpiredDrops(s, now);
   return { state: exp.state, picked, full, banked: exp.banked };

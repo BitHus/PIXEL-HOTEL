@@ -98,3 +98,9 @@ facade and budget sections below where they differ.
 - No SAVE bump (the square is a data room, never saved). Prices, stock and buying are unchanged (stalls read the catalog's prices).
 - Pure rules in shared/ with tests (townMap.test.ts, square.test.ts, squareFestival.test.ts, squareLife.test.ts, squareStart.test.ts).
 - Not seen in a browser yet (cloud worker): the PC tester checks the look, the panel on a phone and ?stats.
+
+## Rebuilt 24 Dec 2026 (owner: redo the world map and the town map)
+- Both maps are drawn on a canvas in the game palette: shared brushes `client/src/three/game/mapPix.ts`, world pictures `mapArt.ts`, town `client/src/three/square/townArt.ts`. Always whole device px per art px, never a stretched picture.
+- One red You pointer (`.map-you`) on both. A locked place is blue-grey with a padlock. No legend: the map draws the things themselves.
+- World map: town park and woodland are one spot, "Park" (pin `lakeside`); its card also has "The woods". South Beach and Carnival are shown, but travel still goes through the square.
+- Look tool: `node e2e/tools/maps-24dec.mjs <port> <outdir> <w> <h> <tag>` (shots plus a check for overlap, cut words and small targets).

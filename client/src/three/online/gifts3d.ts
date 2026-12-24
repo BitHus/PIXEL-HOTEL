@@ -179,7 +179,6 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
       return;
     }
     const r = await d.api.giftReceive(c.value.id, c.value.item);
-    if (r === 'no_room') return quiet ? undefined : d.toast('Your bag is full. Make room, then open it');
     if (r === 'not_saved') return quiet ? undefined : d.toast('The game could not save. Try again');
     await d.cloud.giftAck(c.value.id);
     if (!quiet || r === 'added') d.toast(`${giftName(c.value.item)} is in your bag`);

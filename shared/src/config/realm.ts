@@ -71,11 +71,9 @@ export const REALM_LAND_PLANT_CAP = 180;
 /** SPLICE TREE S4: on load a land's palette is compacted (realm/paletteCompact.ts) only once it holds at least this many kinds (of at most
  *  255): below it a save reloads to exactly the state that was written (the palette stays append-only while you play). */
 export const REALM_PALETTE_COMPACT_AT = 200;
-/** S2: a realm drop is picked up only by a body standing within this many levels of the drop's level. */
-export const REALM_DROP_LEVELS = 2;
-/** TESTER 20 DEC CLARITY 4: a land break or harvest pulls its drops in from this far (room px; was ROOM_BREAK_MAGNET_PX 3.5 cells): the
- *  reach corner (3 + 3 blocks, about 4.3) plus the pop spread, so a crop punched from the edge of reach flies in instead of waiting on the ground. */
-export const REALM_BREAK_MAGNET_PX = 5 * 32;
+/** S2: a realm drop is picked up only by a body standing within this many levels of the drop's level. The punch reaches 2 up and a plant's
+ *  crop lies one above its host: 3, plus one for a hop (24 Dec; was 2: a tree on a raised bed left its blocks and seed out of reach). */
+export const REALM_DROP_LEVELS = 4;
 /** S2: QUICK BREAK (a setting, never paid): a block takes ceil(hardness / REALM_QUICK_DIV) hits. */
 export const REALM_QUICK_DIV = 2;
 /** S2: the stand check of realmStand: a body may move at most REALM_MOVE_SPEED * dt + this many blocks between two reports. */

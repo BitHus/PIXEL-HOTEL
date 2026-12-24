@@ -18,7 +18,7 @@ export async function setupPlaceLife(g: G8) {
     panels.close();
     if (place === 'dungeon') return late.enterDungeonAsked();
     if (place === 'mine') return late.enterMineAsked();
-    if (place === 'realm' || place === 'woods') return; // the block realm and the woodland are 3D only (never a 2D card)
+    if (place === 'realm') return; // the block realm is 3D only (never a 2D card)
     await late.openRoomKind(place);
   }
 

@@ -62,8 +62,8 @@ export function trophyTakenToast(trophyName: string): string {
   return `Trophy taken: ${trophyName}. It is in your bag.`;
 }
 
-/** The toast when Take is refused (the set changed, or the bag is full). */
-export const TROPHY_REFUSED_TOAST = 'Cannot take that trophy now. Is your bag full?';
+/** The toast when Take is refused (the set changed). */
+export const TROPHY_REFUSED_TOAST = 'That trophy is not ready to take.';
 
 /** The unfolded row shows at most this many missing entries, then "+N more". */
 export const TROPHY_MISSING_SHOWN = 18;

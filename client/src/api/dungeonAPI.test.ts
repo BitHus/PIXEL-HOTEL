@@ -152,7 +152,7 @@ describe('the Blacksmith and crafting', () => {
 });
 
 describe('a run in the game', () => {
-  it('a full bag blocks pickups: the drops are left behind', async () => {
+  it('a full bag: what does not fit lies on the ground, never lost (owner 24 Dec)', async () => {
     const full = Array.from({ length: 12 }, () => ({ kind: 'furniture' as const, typeId: 'wall_torch' }));
     let tested = false;
     for (let seed = 1; seed < 30 && !tested; seed++) {
@@ -163,7 +163,8 @@ describe('a run in the game', () => {
       const r = (await api.dungeonAdvance(2000))!.run;
       expect(r.chests[0]!.opened).toBe(true);
       expect(r.bag.slots).toEqual(full);
-      if (r.lost.slots.length > 0) tested = true;
+      expect(r.lost.slots).toEqual([]);
+      if ((r.drops ?? []).length > 0) tested = true;
     }
     expect(tested).toBe(true);
   });

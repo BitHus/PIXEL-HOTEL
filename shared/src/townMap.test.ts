@@ -9,7 +9,7 @@ import { festivalStallFront, SQUARE_FESTIVALS, withFestivalStall } from './squar
 import { carnivalTownArrival, carnivalTownExit, carnivalTownExitRect, onCarnivalTownExit } from './carnivalGrounds.ts';
 import { CARNIVAL_ENABLED } from './config.ts';
 import {
-  boxesOverlap, CARNIVAL_EXIT_LABEL, exitLegend, exitText, exitWalk, isCarnivalExit, fountainRect, houseTipBox, LABEL_GAP, layoutLabels, MAP_PX, mapPx, onPlaza, stallShortLabel, townBoardLayout, townExits, townExitWalk,
+  boxesOverlap, CARNIVAL_EXIT_LABEL, exitText, exitWalk, isCarnivalExit, fountainRect, houseTipBox, LABEL_GAP, layoutLabels, MAP_PX, mapPx, onPlaza, stallShortLabel, townBoardLayout, townExits, townExitWalk,
   townFestivalMarks, townGround, townHere, townMap, townPaved, townPct, townPin, townPinStall, townPins, townSpots, districtAt, onStreet, streetCells, type LabelAsk, type PxBox,
 } from './townMap.ts';
 
@@ -350,14 +350,22 @@ describe('TM5: the label rule', () => {
     expect(townBoardLayout(PHONE, measure, { x: 100, y: 100 })).toEqual(townBoardLayout(PHONE, measure, { x: 100, y: 100 }));
   });
 
-  it('at the arrival (by the arch) the avatar word and the way out both show their words, on the phone too', () => {
+  it('at the arrival (by the arch) the way out shows its word clear of the You pointer, on the phone too', () => {
     const a = squareArrival();
     for (const board of [PHONE, WIDE]) {
       const here = { x: (a.x / BUILD_CELL / SQUARE_W) * board.w, y: (a.y / BUILD_CELL / SQUARE_H) * board.h };
-      const ids = townBoardLayout(board, measure, here).labels.map((l) => l.id);
-      expect(ids).toContain('here');
-      expect(ids).toContain('exit:south');
+      const lay = townBoardLayout(board, measure, here);
+      const you = { x: here.x - MAP_PX.here, y: lay.hereUnder ? here.y : here.y - MAP_PX.hereH, w: 2 * MAP_PX.here, h: MAP_PX.hereH };
+      expect(lay.labels.map((l) => l.id)).toContain('exit:south');
+      for (const l of lay.labels) expect(boxesOverlap(l, you), `${l.id} on ${board.w}`).toBe(false);
     }
+  });
+
+  it('the You pointer hangs under the avatar when a stall sign is just above it, else it stands over it', () => {
+    const s = townSpots(WIDE).pins.find((p) => p.id === 'odd_shelf')!;
+    expect(townBoardLayout(WIDE, measure, { x: s.x, y: s.y + 14 }).hereUnder).toBe(true);
+    expect(townBoardLayout(WIDE, measure, { x: WIDE.w / 2, y: WIDE.h * 0.33 }).hereUnder).toBe(false);
+    expect(townBoardLayout(WIDE, measure).hereUnder).toBe(false);
   });
 
   it('the wide board names every stall with its short word; the phone hides stalls first, never the big places', () => {
@@ -461,7 +469,6 @@ describe('L2c: the road to the carnival on the town map (the exit with to: carni
     expect(exitWalk(off)).toBeNull();
     expect(townExitWalk(id, false)).toBeNull();
     expect(townMap(false).exits.find((e) => e.id === id)!.open).toBe(false);
-    expect(exitLegend(townExits(TOWN.exits, false)).map((r) => r.kind)).toEqual(['open', 'later']);
   });
 
   it('the shipped default follows the kill switch (on since 18 Dec, the small version)', () => {
@@ -491,16 +498,10 @@ describe('L2c: the road to the carnival on the town map (the exit with to: carni
     expect(townExits(townMap(true).exits, true)).toEqual(townMap(true).exits);
   });
 
-  it('carnival on: the board shows the word Carnival at the arrow and the legend names the road', () => {
+  it('carnival on: the board shows the word Carnival at the arrow', () => {
     const ex = townExits(TOWN.exits, true);
     const lay = townBoardLayout(WIDE_BOARD, measure, null, ex);
     expect(lay.labels.find((l) => l.id === `exit:${id}`)?.text).toBe('Carnival');
-    expect(exitLegend(ex)).toEqual([
-      { kind: 'open', word: 'Way out: open' },
-      { kind: 'carnival', word: 'Road to the carnival' },
-      { kind: 'later', word: 'Way out: later' },
-    ]);
-    expect(exitLegend([{ open: true, to: 'carnival' }]).map((r) => r.kind)).toEqual(['carnival']);
   });
 
   it('the road is data: moved to another edge it still walks to its own cells; a walk cell in the data wins', () => {
