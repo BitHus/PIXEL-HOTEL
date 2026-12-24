@@ -70,7 +70,6 @@ import { el } from '../../ui/dom.ts';
 import { stageOpen } from '../game/stageStore.ts';
 import { mineLockText } from '../game/lockText.ts';
 import { fallenSince, fallShake, newRareSightings, oreSparkle, sightingLine } from './mineMoments.ts';
-import { nodeLook } from './mineLayout.ts';
 import { forkSigns, goalOre, wallNodes } from './wallVeins.ts';
 import { askShaft } from './shaftCard3d.ts';
 import { shaftLook } from './shaftLook.ts';
@@ -931,10 +930,9 @@ export function setupMine3d(h: Mine3dHooks) {
     for (const cell of lit.slice(0, TWINKLE_NODES)) {
       const sp = oreSparkle(d.kinds[cell] as MineBlockId);
       if (!sp || Math.random() > sp.rate * dt) continue;
-      const n = nodeLook(cell);
       const a = Math.random() * Math.PI * 2;
       const rr = 0.18 + Math.random() * 0.18;
-      fx.twinkle((cell % cols) + 0.5 + Math.sin(a) * rr, n.h * (0.55 + Math.random() * 0.45), Math.floor(cell / cols) + 0.5 + Math.cos(a) * rr, sp.color, sp.size);
+      fx.twinkle((cell % cols) + 0.5 + Math.sin(a) * rr, map.nodeTop(cell) * (0.55 + Math.random() * 0.45), Math.floor(cell / cols) + 0.5 + Math.cos(a) * rr, sp.color, sp.size);
     }
     // M3: the first ore that shows in a wall says what it is, once per visit (near enough to walk to).
     if (!wallSaid && performance.now() - sightingToastAt > SIGHTING_TOAST_MS && wallNodes(r, fog.lit).some((n) => Math.hypot((n.cell % cols) + 0.5 - ax, Math.floor(n.cell / cols) + 0.5 - az) < 6)) {
@@ -949,7 +947,7 @@ export function setupMine3d(h: Mine3dHooks) {
       announced.add(cell);
       const kind = d.kinds[cell] as MineBlockId;
       const sp = oreSparkle(kind);
-      fx.sparkle((cell % cols) + 0.5, nodeLook(cell).h, Math.floor(cell / cols) + 0.5, sp?.color ?? hex('white'), 14, 0.8);
+      fx.sparkle((cell % cols) + 0.5, map.nodeTop(cell), Math.floor(cell / cols) + 0.5, sp?.color ?? hex('white'), 14, 0.8);
       const now = performance.now();
       if (now - sightingToastAt > SIGHTING_TOAST_MS) {
         sightingToastAt = now;

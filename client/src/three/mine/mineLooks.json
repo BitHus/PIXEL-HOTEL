@@ -8,7 +8,7 @@
     "copper": { "pattern": "stone", "base": "slate", "detail": "orange", "top": "steel", "overlay": "veins", "glow": 0.15, "shine": 0.35 },
     "iron": { "pattern": "stone", "base": "slate", "detail": "silver", "top": "steel", "overlay": "veins", "glow": 0.12, "shine": 0.4 },
     "mithril": { "pattern": "stone", "base": "navy", "detail": "cyan", "top": "slate", "overlay": "veins", "glow": 0.35, "shine": 0.6 },
-    "crystal": { "pattern": "crystal", "base": "cyan", "detail": "white", "glow": 0.6, "opacity": 0.9 },
+    "crystal": { "pattern": "crystal", "base": "orchid", "detail": "rose", "glow": 0.6, "opacity": 0.9 },
     "gold_vein": { "pattern": "stone", "base": "slate", "detail": "gold", "top": "steel", "overlay": "veins", "glow": 0.25, "shine": 0.7 },
     "diamond": { "pattern": "crystal", "base": "white", "detail": "cyan", "glow": 0.5, "shine": 0.9 },
     "bedrock": { "pattern": "stone", "base": "night", "detail": "ink", "top": "ink", "overlay": "speckle" },

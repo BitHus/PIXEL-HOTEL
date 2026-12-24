@@ -36,7 +36,10 @@ export interface MobOpts {
   hurtTone?: 'white';
   /** C2 (crypt fight2): it carries its own small light and a pale rim, so it stands out from a dark floor (mobGlow.ts). */
   standout?: boolean;
+  /** Pebble Mite only: the stone it wears (look only). Missing = shale. */
+  stone?: MiteStone;
 }
+export type MiteStone = 'shale' | 'clay' | 'frost';
 
 export interface MobPose {
   /** The clock in seconds. */

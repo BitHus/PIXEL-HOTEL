@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { DUNGEON_BLOCK, ENEMY_MISS_RANGE, popHeight, windupProgressOf, type DungeonRun, type Enemy, type Rank, WORM_HIT_PX } from '@pixel-hotel/shared';
 import { disposeOwn } from '../core/disposeTree.ts';
 import { dropModel } from '../fx/dropShapes.ts';
-import { createMob, type Mob } from '../mobs/createMob.ts';
+import { createMob, type MiteStone, type Mob } from '../mobs/createMob.ts';
 import { BLOCKY_MOBS, livePose, MOB_DEATH_S, mobKindOf, type DyingMob } from '../mobs/wire.ts';
 import { createWindTell, knockOffset, type WindTell } from '../crypt/runFeel3d.ts';
 import { OpenRing3d } from '../crypt/openRing3d.ts';
@@ -15,10 +15,13 @@ import { reducedMotion } from '../core/particles3d.ts';
 import { STRIKE_S, type MobDraw } from '../crypt/cryptMobs3d.ts';
 import { ball, box, hex, mat } from '../kit.ts';
 import { FLY_IN_S, flyCurve, followK, magnetLift } from '../fx/gemLook.ts';
+import { mineBandAt, type MineBandId } from './mineBand.ts';
 import { GUARDIAN_SCALE, GUARDIAN_TINTS, guardianId } from './mineGuardian.ts';
 import { GemField, type GemSpot } from '../fx/gems3d.ts';
 
 const U = DUNGEON_BLOCK;
+/** The Pebble Mite wears the stone of its depth (look only). */
+const MITE_STONE: Record<MineBandId, MiteStone> = { earth: 'clay', marble: 'shale', quartz: 'frost', obsidian: 'shale', hollow: 'clay' };
 
 interface MobView {
   root: THREE.Group;
@@ -205,7 +208,7 @@ export class MineMobs3d {
       alive.add(e.id);
       let v = this.mobs.get(e.id);
       if (!v) {
-        const mob = BLOCKY_MOBS ? createMob(mobKindOf(e, true), { seed: e.id }) : undefined;
+        const mob = BLOCKY_MOBS ? createMob(mobKindOf(e, true), { seed: e.id, stone: MITE_STONE[mineBandAt(run.floor).id] }) : undefined;
         const m = mob
           ? { root: mob.root, body: new THREE.Group() as THREE.Object3D, wings: [] as THREE.Object3D[], flashMat: new THREE.MeshStandardMaterial() }
           : e.kind === 'bat' ? batModel() : slimeModel();
@@ -242,7 +245,7 @@ export class MineMobs3d {
       if (v.mob) {
         const inLight = v.root.visible;
         const pose = livePose(t, windupProgressOf(run, e), t - v.hitAt, speed, e.dazedMs ?? e.staggerMs);
-        v.hide += ((e.hid ? 1 : 0) - v.hide) * Math.min(1, dtS * (e.hid ? 7 : 16));
+        v.hide += ((e.hid ? 1 : 0) - v.hide) * Math.min(1, dtS * (e.hid ? 7 : e.kind === 'pebble_mite' ? 8 : 16));
         pose.hidden = v.hide < 0.01 ? 0 : v.hide;
         // The blow itself (as in the crypt): the wind-up ran out, so the body follows through.
         if (v.wind > 0.8 && e.windupMs <= 0) v.struckAt = t;

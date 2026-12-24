@@ -4,16 +4,16 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { PaletteName } from '@pixel-hotel/shared';
+import { CRYSTAL_VIOLET, type PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 import { finishParts, type FinishMat, type FinishOpts, type FinishPart } from '../models/finish.ts';
+import type { P3 } from './facets.ts';
 import { mobGlow, type MobGlow } from './mobGlow.ts';
 
 export type Layer = 'lit' | 'jelly' | 'glow' | 'hull';
 
 /** A palette colour, or a shade between two of them (24 Dec: 3D materials may use in-between shades). */
-export type Tone = PaletteName | THREE.Color;
-const toneColor = (t: Tone): THREE.Color => (t instanceof THREE.Color ? t : new THREE.Color(hex(t)));
+export type Tone = Tint | THREE.Color;
 
 export interface PartOpts {
   /** Corner radius. */
@@ -28,6 +28,8 @@ export interface PartOpts {
   outline?: boolean;
   /** Part of an eye: its middle height; asleep the part folds onto that line (mobGlow.ts). */
   lid?: number;
+  /** Glow layer only: bakes light and dark into the part by the way its surface faces; the number = how bright. */
+  dim?: number;
   /** The colour at the part's TOP (the part's own colour is at its foot): one soft ramp over its height. Only with kit.grade. */
   to?: Tone;
   /** A baked sheen of this colour where the part faces up and forward (brass, wax: no reflections needed). Only with kit.grade. */
@@ -38,7 +40,14 @@ export interface PartOpts {
   grain?: 'x' | 'y' | 'z';
   /** A second colour that ends ragged (paint, wine): how much, 0..1, at a point of the JOINT's space. Only with kit.finish. */
   coat?: FinishPart['coat'];
+  /** Baked vertex shading: changes the colour of one point (its place and facing in the joint's space). Runs last. */
+  paint?: Paint;
 }
+export type Paint = (c: THREE.Color, p: P3, n: P3) => void;
+
+/** A palette colour, the one extra 3D crystal colour ('violet', shared palette.ts), or a shade between two tints (share of the second, 0..1). */
+export type Tint = PaletteName | 'violet' | readonly [Tint, Tint, number];
+export const tint = (c: Tone): THREE.Color => (c instanceof THREE.Color ? c.clone() : typeof c === 'string' ? new THREE.Color(c === 'violet' ? CRYSTAL_VIOLET : hex(c)) : tint(c[0]).lerp(tint(c[1]), c[2]));
 
 /** How far the elite outline stands off a part (units). */
 export const HULL = 0.022;
@@ -307,7 +316,7 @@ export class MobKit {
     for (const name of Object.keys(flat.attributes)) if (name !== 'position' && name !== 'normal') flat.deleteAttribute(name);
     const q = rot instanceof THREE.Quaternion ? rot : new THREE.Quaternion().setFromEuler(new THREE.Euler(...(rot ?? [0, 0, 0])));
     flat.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...at), q, new THREE.Vector3(1, 1, 1)));
-    const col = toneColor(color);
+    const col = tint(color);
     const n = (flat.attributes.position as THREE.BufferAttribute).count;
     const colors = new Float32Array(n * 3);
     if (this.grade && layer !== 'hull') {
@@ -316,9 +325,9 @@ export class MobKit {
       flat.computeBoundingBox();
       const { min, max } = flat.boundingBox!;
       const high = Math.max(1e-4, max.y - min.y);
-      const top = to ? toneColor(to) : col;
+      const top = to ? tint(to) : col;
       const mix = new THREE.Color();
-      const glint = sheen ? toneColor(sheen) : null;
+      const glint = sheen ? tint(sheen) : null;
       for (let i = 0; i < n; i++) {
         const k = (p.getY(i) - min.y) / high;
         mix.copy(col).lerp(top, ease(k));
@@ -388,6 +397,60 @@ export class MobKit {
   /** A thin two-sided sheet (outline in x, y). */
   sheet(j: THREE.Group, outline: readonly (readonly [number, number])[], color: Tone, x: number, y: number, z: number, o: PartOpts = {}): void {
     this.put(j, sheetGeo(outline), color, o.layer ?? 'lit', [x, y, z], o.rot, o);
+  }
+
+  /** The last part put in: its light and dark baked into its colours (nothing lights the glow layer). */
+  private bakeLight(dim: number): void {
+    const { normal: n, color: c } = this.pieces[this.pieces.length - 1]!.geo.attributes as Record<string, THREE.BufferAttribute>;
+    for (let i = 0; i < c!.count; i++) {
+      const k = (0.8 + 0.2 * n!.getY(i) - 0.06 * n!.getX(i)) * dim;
+      c!.setXYZ(i, c!.getX(i) * k, c!.getY(i) * k, c!.getZ(i) * k);
+    }
+  }
+
+  private paintLast(paint: Paint): void {
+    const { position: p, normal: n, color } = this.pieces[this.pieces.length - 1]!.geo.attributes as Record<string, THREE.BufferAttribute>;
+    const c = new THREE.Color();
+    for (let i = 0; i < color!.count; i++) {
+      paint(c.fromBufferAttribute(color!, i), [p!.getX(i), p!.getY(i), p!.getZ(i)], [n!.getX(i), n!.getY(i), n!.getZ(i)]);
+      c.toArray(color!.array, i * 3);
+    }
+  }
+
+  /** A soft light spot round a glowing thing: one additive disc that always faces the camera and fades out to its edge. */
+  halo(j: THREE.Group, radius: number, color: Tint, strength: number, x = 0, y = 0, z = 0): THREE.Mesh {
+    const g = new THREE.CircleGeometry(radius, 16);
+    const c = tint(color).multiplyScalar(strength);
+    // Vertex 0 is the middle, the rest is the rim: bright to black = to nothing.
+    g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position!.count }, (_, i) => (i ? [0, 0, 0] : c.toArray())).flat(), 3));
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.name = 'halo';
+    m.position.set(x, y, z);
+    m.raycast = () => {};
+    const at = new THREE.Vector3();
+    const size = new THREE.Vector3();
+    const q = new THREE.Quaternion();
+    m.onBeforeRender = (_r, _s, camera) => {
+      m.matrixWorld.decompose(at, q, size);
+      m.matrixWorld.compose(at, camera.getWorldQuaternion(q), size);
+    };
+    j.add(m);
+    return m;
+  }
+
+  /** Flat faces (facets.ts), each a polygon counter-clockwise from outside. `dim`: see PartOpts. `hull` = the same shape a little bigger, for the elite outline. */
+  facets(j: THREE.Group, faces: readonly (readonly P3[])[], color: Tint, x = 0, y = 0, z = 0, o: { layer?: Layer; dim?: number; paint?: Paint; hull?: readonly (readonly P3[])[] } = {}): void {
+    const geo = (list: readonly (readonly P3[])[]): THREE.BufferGeometry => {
+      const pos = list.flatMap((f) => f.slice(2).flatMap((p, i) => [...f[0]!, ...f[i + 1]!, ...p]));
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.computeVertexNormals();
+      return g;
+    };
+    this.put(j, geo(faces), color, o.layer ?? 'lit', [x, y, z]);
+    if (o.dim !== undefined) this.bakeLight(o.dim);
+    if (o.paint) this.paintLast(o.paint);
+    if (this.elite && o.hull) this.put(j, geo(o.hull), 'orange', 'hull', [x, y, z]);
   }
 
   /** A gem or pebble (8 triangles) centred at (x, y, z). */
