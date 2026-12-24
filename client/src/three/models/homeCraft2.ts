@@ -37,33 +37,33 @@ function crate(g: THREE.Group): void {
 /** The coat stand: a turned post on three splayed feet, four upturned pegs; a cloak and a satchel on their pegs, a wide felt hat on the top. */
 function coatRack(g: THREE.Group): void {
   const c = new Craft();
-  c.turn([[0, 0.1], [0.1, 0.1], [0.12, 0.2], [0.08, 0.32], [0.058, 0.5], [0.058, 1.72], [0.085, 1.78], [0.085, 1.9], [0.05, 1.96], [0.09, 2.02], [0, 2.1]], 8, 'oak', 0, 0, 0);
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * TAU + 0.5;
-    c.beam([Math.sin(a) * 0.05, 0.24, Math.cos(a) * 0.05], [Math.sin(a) * 0.34, 0.05, Math.cos(a) * 0.34], 0.1, 0.1, 'chestnut', { edge: 0.024 });
-    c.board(0.13, 0.05, 0.13, 'chestnut', Math.sin(a) * 0.35, 0, Math.cos(a) * 0.35, { edge: 0.016, rot: [0, a, 0] });
-  }
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * TAU + Math.PI / 4;
-    c.beam([Math.sin(a) * 0.05, 1.8, Math.cos(a) * 0.05], [Math.sin(a) * 0.29, 1.93, Math.cos(a) * 0.29], 0.06, 0.06, 'chestnut', { edge: 0.014 });
+  // The coat stand of the seating sheet: a stout square post on four stepped feet, a ball on top, two rings of pegs that end in balls.
+  const ball = (x: number, y: number, z: number, r: number): void => { c.turn([[0, -r], [r * 0.72, -r * 0.7], [r, 0], [r * 0.72, r * 0.7], [0, r]], 8, 'honey', x, y, z); };
+  c.board(0.15, 1.72, 0.15, 'amber', 0, 0.14, 0, { cuts: 3, streaks: 2, edge: 0.026, grain: 'y' });
+  c.board(0.25, 0.12, 0.25, 'oak', 0, 0.26, 0, { edge: 0.03 });
+  c.board(0.19, 0.07, 0.19, 'oak', 0, 1.8, 0, { edge: 0.022 });
+  c.turn([[0.05, 0], [0.05, 0.06]], 8, 'amber', 0, 1.86, 0);
+  ball(0, 1.985, 0, 0.1);
+  for (let i = 0; i < 4; i++) c.at([0, 0, 0], [0, (i * Math.PI) / 2, 0], 1, () => {
+    c.board(0.16, 0.17, 0.24, 'amber', 0, 0.08, 0.15, { taper: [1, 0.55], lean: [0, -0.05], edge: 0.024 });
+    c.board(0.15, 0.1, 0.16, 'oak', 0, 0, 0.31, { edge: 0.026 });
+  });
+  // Four pegs high up, two lower ones between them.
+  for (const [a, y, out] of [[0.25, 1.62, 0.27], [0.75, 1.62, 0.27], [1.25, 1.62, 0.27], [1.75, 1.62, 0.27], [0, 1.36, 0.23], [1, 1.36, 0.23]] as const) {
+    const [s, k] = [Math.sin(a * Math.PI), Math.cos(a * Math.PI)];
+    c.beam([s * 0.05, y, k * 0.05], [s * out, y + 0.13, k * out], 0.06, 0.06, 'amber', { edge: 0.014 });
+    ball(s * (out + 0.02), y + 0.15, k * (out + 0.02), 0.062);
   }
   // The cloak, on the front right peg: shoulders, a fall in folds, a lit lining edge.
-  c.at([0.21, 0, 0.21], [0, Math.PI / 4, 0], 1, () => {
+  c.at([0.21, -0.03, 0.21], [0, Math.PI / 4, 0], 1, () => {
     c.board(0.2, 0.17, 0.2, 'oxblood', 0, 1.74, 0.02, { edge: 0.05 });
     for (const [x, w, h, t] of [[-0.17, 0.2, 0.98, 'oxblood'], [0, 0.2, 1.03, 'russet'], [0.17, 0.2, 0.98, 'oxblood']] as const) c.board(w, h, 0.17, t === 'russet' ? 'oxbloodDark' : t, x, 1.78 - h, 0.04 + (x ? 0 : -0.02), { edge: 0.03, taper: [0.5, 0.6], lean: [-x * 0.62, 0], grain: 'y' });
     c.board(0.05, 0.08, 0.05, 'brass', 0, 1.7, 0.13, { edge: 0.016 });
   });
-  // The hat sits on the top of the post (it is what tells a coat stand at bag size).
-  c.at([0, 2.02, 0], [-0.06, 0, 0.08], 1, () => {
+  // The hat hangs on the back left peg.
+  c.at([-0.25, 1.735, -0.25], [-0.42, Math.PI / 4, 0], 0.86, () => {
     c.turn([[0, 0], [0.31, 0], [0.33, 0.035], [0.18, 0.055], [0.155, 0.19], [0.07, 0.24], [0, 0.22]], 10, 'forest');
     c.band(0.182, 0.055, 0.1, 0.008, 10, 'brass', 0, 0, 0, 0.176);
-  });
-  // The satchel on the front left peg.
-  c.at([-0.23, 1.3, 0.23], [0, -Math.PI / 4, 0], 1, () => {
-    c.tube([[-0.11, 0.2, 0], [-0.03, 0.66, -0.06], [0.03, 0.66, -0.06], [0.11, 0.2, 0]], 0.016, 'chestnut', 5);
-    c.board(0.28, 0.22, 0.11, 'russetLit', 0, 0, 0, { edge: 0.034 });
-    c.board(0.285, 0.13, 0.02, 'chestnut', 0, 0.1, 0.06, { edge: 0.006 });
-    c.board(0.05, 0.05, 0.02, 'brass', 0, 0.08, 0.075, { edge: 0.006 });
   });
   c.finish(g);
 }
