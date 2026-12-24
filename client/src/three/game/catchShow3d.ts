@@ -88,7 +88,7 @@ export const hangs = (cm: number | null): boolean => cm !== null && cm <= HANG_M
 /** The held fish's scale (its model is about 1.4 units long): in one hand never longer than the doll's own arm and body. */
 export function heldScale(cm: number | null, rank: Rank): number {
   const len = cm ?? 20;
-  if (hangs(cm)) return 0.3 + (len / HANG_MAX_CM) * 0.26;
+  if (hangs(cm)) return 0.36 + (len / HANG_MAX_CM) * 0.2;
   return Math.max(0.5, Math.min(1.1, 0.42 + len / 150)) * (rank === 'legendary' ? 1.15 : 1) * HELD_K;
 }
 

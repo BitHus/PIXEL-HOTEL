@@ -940,6 +940,15 @@ export function setupLake3d(h: Lake3dHooks) {
     endFishing(supper, caught !== undefined && caught !== null);
   };
 
+  /** Where the fight is now without its side pull: the view closes in as the fish comes in. */
+  const fightAt = (): THREE.Vector3 => {
+    const p = me.c.root.position;
+    const t = target!;
+    const l = Math.hypot(t.x - p.x, t.z - p.z) || 1;
+    const k = (pull.in * Math.max(0, inFrac)) / l;
+    return FIGHT_AT.set(t.x + (p.x - t.x) * k, t.y, t.z + (p.z - t.z) * k);
+  };
+  const FIGHT_AT = new THREE.Vector3();
   const at3 = (p: Point, y: number): THREE.Vector3 => new THREE.Vector3(p.x / U, y, p.y / U);
   /** The rod tip in the fish group's space (where the line, bobber and spot live). FISHING 14 Dec: read from the rod model in the hand
    *  (its tip marker, this frame's pose), so the line stays on the rod while the avatar turns, stands on the pier or in the realm; it was
@@ -1259,7 +1268,7 @@ export function setupLake3d(h: Lake3dHooks) {
       const cut = reducedMotion();
       if (show.busy) return { key: gen, points: catchPoints(p, show.overHead), free: shotFree(innerWidth, innerHeight, CARD_H), maxZoom: CATCH_MAX_ZOOM, cut };
       if (!target || me.c.walking) return null;
-      return { key: gen, points: linePoints(p, target), free: shotFree(innerWidth, innerHeight, STRIP_H), maxZoom: SHOT_MAX_ZOOM, cut };
+      return { key: gen, points: linePoints(p, fightAt()), free: shotFree(innerWidth, innerHeight, STRIP_H), maxZoom: SHOT_MAX_ZOOM, cut };
     },
     focus() {
       if (!active || inPond || !session || !target) return null;
@@ -1390,6 +1399,7 @@ export function setupLake3d(h: Lake3dHooks) {
       // S2: the park's townsfolk and ducks; a bench the avatar left (a walk elsewhere stood it up) is free again.
       life?.remote(onlineLinks()?.parkSeatsHeld() ?? NO_SEATS);
       life?.update(dt, t, prefersReducedMotion());
+      life?.clearView(yaw, dtMs, reducedMotion());
       if (bench && ((bench.sat && !me.c.seated) || (!bench.sat && !me.c.walking && !me.c.seated))) {
         // Stood up on the seat itself (a tap on the avatar): step back onto the floor cell in front, never stand inside the bench.
         if (bench.sat && !me.c.walking) me.c.walk([{ ...me.pos }, { x: bench.seat.stand.x * U, y: bench.seat.stand.z * U }]);
@@ -1402,6 +1412,8 @@ export function setupLake3d(h: Lake3dHooks) {
           if (active) setLake(v);
         });
       }
+      // The hot spots step aside for the fight: one ring on the water, the bobber's own.
+      spots3d.group.visible = session === null || session.phase === 'wait';
       spots3d.update(Date.now(), prefersReducedMotion());
       tray.frame(session === null && !casting && !show.busy && !me.c.seated && atJetty(me.pos) && (tray.on || !me.c.walking), dtMs);
       water.updateAmbient(dtMs, t, session === null && !casting && !prefersReducedMotion());

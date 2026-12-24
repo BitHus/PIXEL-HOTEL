@@ -29,11 +29,7 @@ console.log(await p.evaluate(async (what) => {
     [base, { ...base, mode: 'stir', turn: 150 }, { ...base, mode: 'stir', turn: 262, tone: 'good' }, { ...base, mode: 'ready', done: 1 }].forEach((l, i) => film(new StoveDrawing(), l, i * 366, v.w, v.h, v));
     [{ mode: 'work', done: 0.4 }, { mode: 'ready', done: 1 }].map((l) => ({ drink: '#c8702c', brewer: base.cook, ...l })).forEach((l, i) => film(new BrewDrawing(), l, (i + 4) * 366, v.w, v.h, panelView(BREW_VIEW, 360, 394)));
   } else {
-    const { FishDrawing, fishPlace } = await import('/src/three/game/fishDraw.ts');
-    const base = { phase: 'wait', nibble: false, reel: null, rank: null, chest: null, tension: 0, catching: false, held: false, end: null, angler: { skin: '#f0c8a0', shirt: '#b0474c', legs: '#4c5a78' } };
-    const reel = { fish: 0.52, box: 0.5, size: 0.28, fill: 0.62 };
-    [base, { ...base, phase: 'bite', out: { hours: 'dusk', snow: false } }, { ...base, phase: 'reel', reel, catching: true, held: true }, { ...base, phase: 'reel', reel: { ...reel, fish: 0.84, fill: 0.2 }, tension: 0.95, rank: '#b55088' }, { ...base, phase: 'done', end: 'caught', out: { hours: 'day', snow: true } }, { ...base, phase: 'done', end: 'away', out: { hours: 'night', snow: true } }, { ...base, phase: 'done', end: 'find' }, { ...base, phase: 'done', end: 'caught', chest: '#63a7c7' }, { ...base, phase: 'reel', reel, chest: '#63a7c7', catching: true }]
-      .forEach((l, i) => film(new FishDrawing(), l, i * 366, 360, 780, fishPlace(360, 780)));
+    throw new Error('the drawn fishing box is gone: fishing is in the world, see fishworld-24dec.mjs');
   }
   ms.sort((a, b) => a - b);
   return `ms per frame: median ${ms[ms.length >> 1].toFixed(2)}, worst ${ms.at(-1).toFixed(1)}`;

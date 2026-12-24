@@ -41,7 +41,8 @@ export function shotFree(w: number, h: number, bottom: number): FishShot['free']
 /** The angler from feet to hat, and the bobber with the water the fish drags it over. */
 export function linePoints(angler: V3, bobber: V3): V3[] {
   const s = REEL_SIDE * 0.8;
-  const body = [0, 2.1].flatMap((y) => [-0.35, 0.35].map((d) => ({ x: angler.x + d, y: angler.y + y, z: angler.z - d })));
+  // Round the doll on every side: the view may stand anywhere, and the wind-up swings the rod out behind it.
+  const body = [0, 2.1].flatMap((y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => ({ x: angler.x + dx! * 0.6, y: angler.y + y, z: angler.z + dz! * 0.6 })));
   const water = [[s, 0], [-s, 0], [0, s], [0, -s]].map(([dx, dz]) => ({ x: bobber.x + dx!, y: bobber.y, z: bobber.z + dz! }));
   return [...body, ...water, { x: bobber.x, y: bobber.y + 0.6, z: bobber.z }];
 }

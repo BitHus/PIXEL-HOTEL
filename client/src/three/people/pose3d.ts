@@ -274,11 +274,11 @@ const ANGLE: Key = { ...REEL_ARM, armR: [-0.85, 0.1, -0.5], foreR: [0, 0, 0], ha
 const BITE: Key = { ...REEL_ARM, armR: [-0.93, 0.15, -0.49], foreR: [0, 0, 0], handR: [0.97, -0.05, 0.21], chest: [-0.14, 0.2, 0], head: [0.1, -0.18, 0], footL: 0.09, hipZ: -0.02, squash: -0.06 };
 /** The reel: giving line (leaning after the fish) .. the fish pulls hard (weight on the back foot, the whole doll leans away, rod up). */
 const GIVE: Key = { ...REEL_ARM, armR: [-1.02, 0.21, -0.52], foreR: [0, 0, 0], handR: [0.99, -0.08, 0.23], chest: [0.12, 0.2, 0], head: [-0.04, -0.18, 0], footL: 0.12, hipZ: 0.045 };
-const PULL: Key = { ...REEL_ARM, armR: [-0.77, 0.04, -0.49], foreR: [0, 0, 0], handR: [0.69, -0.12, 0.21], chest: [-0.34, 0.25, 0], head: [0.2, -0.2, 0], footL: 0.11, hipZ: -0.02, squash: 0.02 };
+const PULL: Key = { ...REEL_ARM, armR: [-0.77, 0.04, -0.49], foreR: [0, 0, 0], handR: [0.8, -0.12, 0.21], chest: [-0.46, 0.25, 0], head: [0.28, -0.2, 0], footL: 0.11, hipZ: -0.02, squash: 0.02 };
 /** The fish comes out of the water: the last big heave, rod high. */
 const LAND: Key = { ...REEL_ARM, armR: [-0.92, 0.16, -0.55], foreR: [0, 0, 0], handR: [0.82, -0.1, 0.3], chest: [-0.4, 0.25, 0], head: [0.12, -0.2, 0], footL: 0.12, hipZ: -0.02, squash: -0.05 };
 /** One-handed proud: the fish hangs from the left hand up beside the head, the rod stands in the right. */
-const SHOW: Key = { armR: [-0.35, 0.22, 0.69], foreR: [0, 0, 0], handR: [-0.22, 0.54, -0.37], armL: [-0.5, 0, -2.2], foreL: [0, 0, 0], handL: [0, 0, 0], chest: [-0.06, -0.1, 0.05], head: [-0.06, -0.1, -0.05] };
+const SHOW: Key = { armR: [-0.35, 0.22, 0.69], foreR: [0, 0, 0], handR: [-0.22, 0.54, -0.37], armL: [0.6, 0, -2.3], foreL: [0, 0, 0], handL: [0, 0, 0], chest: [-0.06, -0.1, 0.05], head: [-0.06, -0.1, -0.05] };
 const CAST: Keys = [
   [0, READY],
   [0.34, { ...REEL_ARM, armR: [-1.79, 0.09, 0.27], foreR: [0, 0, 0], handR: [0.84, 0.23, -0.49], chest: [-0.2, 0.7, 0], head: [0.04, -0.5, 0], footL: 0.09, hipZ: -0.015, squash: 0.02 }],

@@ -29,6 +29,8 @@
   transition: opacity 180ms;
 }
 #ui .fish-say.off { opacity: 0; }
+#ui .fish-touch[data-phase='bite'] .fish-say { transition: none; }
+#ui.fishing > .bite-tray { transition: none; opacity: 0; }
 #ui .fish-go {
   position: relative;
   overflow: hidden;
