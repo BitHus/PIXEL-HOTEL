@@ -198,3 +198,26 @@ export function natureMaterial(o: NatureMaterialOpts = {}): THREE.MeshStandardMa
   m.customProgramCacheKey = () => `nature2:${peep ? 1 : 0}${cut ? 1 : 0}`;
   return m;
 }
+
+/** Unlit vertex colours (lantern glass, embers) that open round the player like natureMaterial: the glass hung in the air alone where its lantern was gone. */
+export function peepGlowMaterial(): THREE.MeshBasicMaterial {
+  const m = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uPeep = view.uPeep;
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vPeepV;\nvarying float vPeepY;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvPeepV = mvPosition.xyz;\nvPeepY = (modelMatrix * vec4(transformed, 1.0)).y;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec4 uPeep;\nvarying vec3 vPeepV;\nvarying float vPeepY;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        if (uPeep.w > 0.5 && vPeepY > 0.5) {
+          vec3 peepA = (viewMatrix * vec4(uPeep.xyz, 1.0)).xyz;
+          if (vPeepV.z - peepA.z > 1.1) {
+            float peepR = smoothstep(1.35, 2.5, length((vPeepV.xy - peepA.xy) * vec2(1.0, 0.85)));
+            if (peepR <= fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy * 0.5), vec2(0.06711056, 0.00583715)))) + 0.02) discard;
+          }
+        }`);
+  };
+  m.customProgramCacheKey = () => 'peepGlow1';
+  return m;
+}
