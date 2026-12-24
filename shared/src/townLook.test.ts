@@ -74,7 +74,7 @@ describe('TM7 TOWN LOOK: roofs and extras', () => {
       expect(l.dormers).toBeLessThanOrEqual(2);
     });
     expect(looks.filter((l) => l.jetty).length).toBeGreaterThanOrEqual(3);
-    expect(looks.filter((l) => l.dormers > 0).length).toBeGreaterThanOrEqual(3);
+    expect(looks.filter((l) => l.dormers > 0).length).toBeGreaterThanOrEqual(2); // 24 Dec: the tavern's two became its cross gable
     expect(looks.filter((l) => l.balcony).length).toBeGreaterThanOrEqual(2);
     expect(new Set(TOWN.buildings.map((b) => b.floors))).toEqual(new Set([1, 2, 3]));
     expect(TOWN.buildings.filter((b) => b.gable).length).toBeGreaterThanOrEqual(3);
@@ -102,7 +102,7 @@ describe('HOUSE LOOK v2 (owner 4 Dec): colour variety, chimneys, awnings, landma
     });
     expect(looks.filter((l) => l.awning && !l.sign).length).toBeGreaterThanOrEqual(1);
     const t = looks[TOWN.buildings.findIndex((b) => b.typeId === 'town_tavern')]!;
-    expect(t).toMatchObject({ awning: null, hood: false, landmark: null, chimneyKind: 'brick' });
+    expect(t).toMatchObject({ awning: null, hood: false, landmark: null, chimneyKind: 'stone' });
   });
 
   it('chimneys come in all three builds, stable per house', () => {

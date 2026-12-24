@@ -8,16 +8,16 @@ import type { PaletteName, StallDef } from '@pixel-hotel/shared';
 import { STALL_D, STALL_W } from '@pixel-hotel/shared';
 import { ball, box, cyl, mat } from '../kit.ts';
 import { barrel, crate, sack } from './townProps3d.ts';
-import { plate } from './townHouses3d.ts';
+import { plate, tint } from './townPieces3d.ts';
 
 type T = THREE.Object3D;
 
 /** The rug: a cloth under the whole stall, a border, a strip of it in front of the counter. */
 export function stallRug(t: T, color: PaletteName): void {
   const z1 = STALL_D + 0.38;
-  plate(t, STALL_W + 0.5, z1 + 0.15, color, STALL_W / 2, 0.012, (z1 - 0.15) / 2, 'y');
-  plate(t, STALL_W + 0.3, 0.09, 'cream', STALL_W / 2, 0.016, z1 - 0.12, 'y');
-  for (const x of [-0.12, STALL_W + 0.12]) plate(t, 0.07, 0.5, 'cream', x, 0.016, z1 - 0.3, 'y');
+  // 24 DEC: a worn cloth (its colour half gone to straw) with one woven end: the bright slab with thin white lines read as a marking on the ground.
+  plate(t, STALL_W + 0.5, z1 + 0.15, tint(color, 'tan', 0.5), STALL_W / 2, 0.012, (z1 - 0.15) / 2, 'y');
+  plate(t, STALL_W + 0.5, 0.16, tint(color, 'sand', 0.75), STALL_W / 2, 0.018, z1 - 0.16, 'y');
 }
 
 /** A clay pot. */

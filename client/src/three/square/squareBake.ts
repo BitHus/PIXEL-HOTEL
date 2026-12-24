@@ -37,6 +37,7 @@ function lowPoly(g: THREE.BufferGeometry): THREE.BufferGeometry {
   }
   if (g.type === 'CylinderGeometry') {
     const p = (g as unknown as { parameters: unknown }).parameters as { radiusTop: number; radiusBottom: number; height: number; radialSegments: number };
+    if (Math.max(p.radiusTop, p.radiusBottom) < 0.15 && p.radialSegments > 5) return new THREE.CylinderGeometry(p.radiusTop, p.radiusBottom, p.height, 5);
     if (Math.max(p.radiusTop, p.radiusBottom) < 0.3 && p.radialSegments > 6) return new THREE.CylinderGeometry(p.radiusTop, p.radiusBottom, p.height, 6);
   }
   return g;
@@ -51,7 +52,8 @@ export type BakeHide = 'down' | 'flat';
 
 /** Marks a template mesh (and everything under it) so the bake drops its never-seen faces. Returns the object for chaining. */
 export function bakeHide<T extends THREE.Object3D>(o: T, hide: BakeHide): T {
-  o.traverse((c) => void (c.userData.bakeHide = hide));
+  // A piece already marked 'flat' keeps the stronger mark when its whole group is marked.
+  o.traverse((c) => void (c.userData.bakeHide = c.userData.bakeHide === 'flat' ? 'flat' : hide));
   return o;
 }
 
@@ -166,6 +168,8 @@ export function bake(root: THREE.Object3D): Baked {
 
 /** The one solid material of the square (vertex colours, soft) and the one glow material (unlit). */
 export const bakedSolid = natureMaterial();
+// The undersides are dropped by the bake (bakeHide), so the tops cast the shadow too.
+bakedSolid.shadowSide = THREE.DoubleSide;
 /** The same for what stands on the castle side (north): it sinks to a low wall while the camera looks from behind it. */
 export const bakedNorth = natureMaterial({ cut: true });
 /** Plain vertex colours, no paint: for baked pieces that move or turn (the mill wheel, the falls), where a world-laid pattern would swim. */

@@ -22,7 +22,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=d3
 try {
   const page = await browser.newPage({ viewport: { width: w, height: h } });
   page.on('pageerror', (e) => console.error('page error', e.message));
-  await page.goto(`http://localhost:${port}/three-town.html?at=24,20&yaw=45&zoom=1&night=${rest.includes('--night') ? 1 : 0}${flag('season', '') ? `&season=${flag('season', '')}` : ''}`);
+  await page.goto(`http://localhost:${port}/three-town.html?at=24,20&yaw=45&zoom=1&hour=${flag('hour', '12')}&night=${rest.includes('--night') ? 1 : 0}${flag('season', '') ? `&season=${flag('season', '')}` : ''}`);
   await page.waitForFunction(() => document.title === 'town-ready', null, { timeout: 180_000 });
   const cells = [];
   for (const yaw of yaws)

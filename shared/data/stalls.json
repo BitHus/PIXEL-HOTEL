@@ -906,7 +906,7 @@
         {"col": 12, "row": 0, "w": 4, "d": 3, "floors": 2, "front": "down", "roof": "shingle", "name": "Cooper's row", "block": "north_w", "sign": "barrel", "shape": "workshop"},
         {"col": 28, "row": 0, "w": 4, "d": 4, "floors": 3, "front": "down", "roof": "crimson", "name": "Weigh house", "block": "north_e", "gable": true, "extras": ["jetty"]},
         {"typeId": "town_tavern", "col": 33, "row": 0, "w": 6, "d": 3, "floors": 2, "roof": "plum", "name": "Your tavern", "block": "tavern"},
-        {"col": 40, "row": 0, "w": 4, "d": 3, "floors": 1, "front": "down", "roof": "thatch", "name": "Corner house", "block": "north_e2", "shape": "cottage"},
+        {"col": 40, "row": 0, "w": 4, "d": 3, "floors": 1, "front": "down", "roof": "navy", "name": "Corner house", "block": "north_e2", "shape": "shop"},
         {"col": 44, "row": 0, "w": 4, "d": 5, "floors": 3, "front": "left", "roof": "dusk", "name": "Watch house", "block": "north_e2", "gable": true},
         {"col": 0, "row": 5, "w": 4, "d": 4, "floors": 2, "front": "right", "roof": "red", "name": "Candle house", "block": "bank_n", "sign": "candle", "extras": ["balcony"]},
         {"col": 0, "row": 10, "w": 4, "d": 4, "floors": 2, "front": "right", "roof": "rust", "name": "Ferry house", "block": "bank_m", "gable": true, "extras": ["jetty"]},

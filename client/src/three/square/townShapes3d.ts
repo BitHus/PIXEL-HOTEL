@@ -8,8 +8,8 @@ import * as THREE from 'three';
 import type { FacadeLook, HouseShape, TownBuilding } from '@pixel-hotel/shared';
 import { mat } from '../kit.ts';
 import { painted } from '../nature/paint3d.ts';
-import { chimney, plasterOf, roof, type HouseDims } from './townRoofs3d.ts';
-import { cone, disc, openBox, plate, poly, shell, tint, tube, type Tone } from './townPieces3d.ts';
+import { chimney, chimneyLocal, plasterOf, roof, type HouseDims } from './townRoofs3d.ts';
+import { boxFaces, cone, disc, leaf, openBox, plate, poly, shell, tint, tube, wallLantern, type Tone } from './townPieces3d.ts';
 
 type P = THREE.Object3D;
 type V3 = readonly [number, number, number];
@@ -63,10 +63,9 @@ function walls(g: P, h: HouseDims, body: Tone, pat: 'plaster' | 'stone' | 'plank
   shell(g, W + 0.04, 0.12, D + 0.04, timber, 0, wallH - 0.14, 0);
 }
 
-/** THE COTTAGE: a hipped thatch, thick at the eave, that lifts a little over the door. */
-function cottage(g: P, b: TownBuilding, h: HouseDims, look: FacadeLook, seed: number, snow: boolean): void {
+/** A hipped BELL-CAST roof in two layers, thick at the eave: thatch or tiles. */
+function bellRoof(g: P, b: TownBuilding, h: HouseDims, look: FacadeLook, snow: boolean): void {
   const { W, D, wallH, ridgeY } = h;
-  walls(g, h, plasterOf(look), 'plaster', look.timber);
   const thatch = b.roof === 'thatch';
   const pat = thatch ? 'thatch' : 'tiles';
   const [t0, t1] = look.tiles;
@@ -91,13 +90,20 @@ function cottage(g: P, b: TownBuilding, h: HouseDims, look: FacadeLook, seed: nu
     const dy = i === 0 ? 0.1 : 0.17;
     for (let s = 0; s < 4; s++) {
       const [p0, p1] = [e[s]!, e[(s + 1) % 4]!];
-      painted(poly(g, under, [p0, p1, [p1[0], p1[1] - dy, p1[2]], [p0[0], p0[1] - dy, p0[2]]], outs[s]!), 'thatch');
+      painted(poly(g, under, [p0, p1, [p1[0], p1[1] - dy, p1[2]], [p0[0], p0[1] - dy, p0[2]]], outs[s]!), thatch ? 'thatch' : 'planks');
     }
   });
   // The ridge: a fat roll with crossed pegs.
   const roll = tube(g, 0.13, 0.13, (along ? rx : rz) * 2 + 0.4, snow ? 'white' : look.ridge, 0, 0, 0, 6);
   roll.position.set(0, ridgeY + 0.03, 0);
   roll.rotation.set(along ? 0 : Math.PI / 2, 0, along ? Math.PI / 2 : 0);
+}
+
+/** THE COTTAGE: a hipped thatch, thick at the eave, that lifts a little over the door. */
+function cottage(g: P, b: TownBuilding, h: HouseDims, look: FacadeLook, seed: number, snow: boolean): void {
+  const { W, D } = h;
+  walls(g, h, plasterOf(look), 'plaster', look.timber);
+  bellRoof(g, b, h, look, snow);
   if (look.chimney) chimney(g, h, look.chimneyKind, snow);
   const z = D / 2 + 0.03;
   door(g, -W / 4, z, 0.62, 0.86, tint(look.shutters, 'walnut', 0.25), look.timber);
@@ -113,6 +119,76 @@ function cottage(g: P, b: TownBuilding, h: HouseDims, look: FacadeLook, seed: nu
     f.add(inn);
     g.add(f);
     win(inn, ((seed % 3) - 1) * l * 0.16, 0.66, 0, 0.44, 0.4, (seed + l) % 2 < 1, look.timber, null);
+  }
+}
+
+/** 24 DEC THE CORNER SHOP (the market stalls sheet): blue bell-cast tiles, a little gabled PORCH on two posts over the round-headed door, a round lit
+ * shop window over a flower box, a lantern, a stepped stone chimney and ivy down one corner. */
+function cornerShop(g: P, b: TownBuilding, h: HouseDims, look: FacadeLook, snow: boolean): void {
+  const { W, D, wallH } = h;
+  const wood = tint('walnut', 'oak', 0.6);
+  const stone = tint('steel', 'silver', 0.45);
+  walls(g, h, 'cream', 'plaster', wood);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) painted(shell(g, 0.34, 0.42, 0.34, stone, sx * (W / 2 - 0.04), 0, sz * (D / 2 - 0.04)), 'stone');
+  bellRoof(g, b, h, look, snow);
+  // The chimney: a broad foot out of the roof, a slimmer stack, a cap stone (the smoke rises from chimneyLocal).
+  const c = chimneyLocal(h, look.chimneyKind);
+  painted(shell(g, 0.74, 1.1, 0.7, stone, c.x, wallH + 0.1, c.z), 'stone');
+  painted(shell(g, 0.54, c.y - wallH - 1.32, 0.52, stone, c.x, wallH + 1.2, c.z), 'stone');
+  shell(g, 0.72, 0.13, 0.68, snow ? 'white' : 'silver', c.x, c.y - 0.13, c.z);
+  const z = D / 2 + 0.03;
+  // The porch.
+  const px = -W / 4;
+  const zf = D / 2 + 0.56;
+  const [peak, low, half] = [2.16, 1.36, 0.82];
+  for (const s of [-1, 1] as const) {
+    painted(poly(g, snow ? 'white' : tint(look.tiles[0], look.tiles[1], 0.3), [[px, peak, zf], [px, peak, 0.55], [px + s * half, low, 0.9], [px + s * half, low, zf]], [s, 1, 0]), snow ? 'none' : 'tiles');
+    poly(g, wood, [[px, peak + 0.05, zf + 0.01], [px + s * half, low + 0.05, zf + 0.01], [px + s * half, low - 0.13, zf + 0.01], [px, peak - 0.18, zf + 0.01]], [0, 0, 1]);
+    poly(g, wood, [[px + s * half, low + 0.05, zf + 0.01], [px + s * half, low + 0.05, D / 2], [px + s * half, low - 0.13, D / 2], [px + s * half, low - 0.13, zf + 0.01]], [s, 0, 0]);
+    boxFaces(g, 0.15, low - 0.1, 0.15, wood, px + s * 0.62, 0.2, zf - 0.14, [0, 1, 4, 5]);
+    painted(shell(g, 0.26, 0.26, 0.26, stone, px + s * 0.62, 0, zf - 0.14), 'stone');
+  }
+  painted(poly(g, 'cream', [[px - half + 0.1, low - 0.02, zf - 0.08], [px + half - 0.1, low - 0.02, zf - 0.08], [px, peak - 0.08, zf - 0.08]], [0, 0, 1]), 'plaster');
+  shell(g, half * 2 - 0.1, 0.13, 0.12, wood, px, low - 0.06, zf - 0.1);
+  shell(g, 0.17, 0.26, 0.16, wood, px, peak - 0.14, zf);
+  door(g, px, z, 0.66, 0.84, 'oak', wood);
+  wallLantern(g, px - 0.62, 0.72, zf - 0.08);
+  // The round-headed shop window.
+  const wx = W / 4.2;
+  const pane = (r: number, tone: Tone, dz: number): void => {
+    plate(g, r * 2, 0.34, tone, wx, 0.56, z + dz);
+    const m = new THREE.Mesh(new THREE.CircleGeometry(r, 7, 0, Math.PI), typeof tone === 'string' ? mat(tone) : tone);
+    m.position.set(wx, 0.9, z + dz);
+    g.add(m);
+  };
+  pane(0.44, wood, 0);
+  pane(0.34, LIT(), 0.012);
+  plate(g, 0.05, 0.66, wood, wx, 0.56, z + 0.02);
+  plate(g, 0.68, 0.05, wood, wx, 0.86, z + 0.02);
+  box3(g, wx, 0.6, z, ['white', 'butter', 'white']);
+  // Ivy from the eave down the front corner and round it: leaves in two greens.
+  for (let i = 0; i < 9; i++) {
+    const side = i % 3 === 2;
+    const y = 1.5 - Math.floor(i / 3) * 0.36 - (i % 3) * 0.1;
+    const o: V3 = side ? [1, 0.2, 0] : [0, 0.2, 1];
+    const at: V3 = side ? [W / 2 + 0.2, y, D / 2 - 0.12] : [W / 2 - 0.02 - (i % 3) * 0.24, y, D / 2 + 0.2];
+    leaf(g, i % 2 ? 'lime' : 'green', i % 2 ? 'green' : 'forest', at, [at[0] + (side ? 0.05 : (i % 2 ? 0.08 : -0.06)), y - 0.36, at[2]], side ? [0, 0, 0.32] : [0.32, 0, 0], o, -0.05);
+  }
+  // Timber braces and one small window on the sides, braces alone at the back (as the sheet).
+  for (const [yaw, d, l, w] of [[Math.PI / 2, W / 2, D, true], [-Math.PI / 2, W / 2, D, true], [Math.PI, D / 2, W, false]] as const) {
+    const f = new THREE.Group();
+    f.rotation.y = yaw;
+    const inn = new THREE.Group();
+    inn.position.z = d + 0.03;
+    f.add(inn);
+    g.add(f);
+    if (w) win(inn, 0, 0.66, 0, 0.44, 0.4, false, wood, null);
+    else shell(inn, 0.14, wallH - 0.4, 0.05, wood, 0, 0.36, 0);
+    for (const s of [-1, 1]) for (const e of w ? [1] : [1, 0]) {
+      const x = s * (e ? l / 2 - 0.36 : 0.3);
+      const m = plate(inn, 0.1, 0.62, wood, x, wallH - 0.72, 0.008);
+      m.rotation.z = -s * (e ? 0.72 : -0.72);
+    }
   }
 }
 
@@ -327,6 +403,7 @@ function workshop(g: P, b: TownBuilding, h: HouseDims, look: FacadeLook, seed: n
 /** Builds a shaped house in its own frame `g`. */
 export function shapedHouse(g: P, shape: HouseShape, b: TownBuilding, h: HouseDims, look: FacadeLook, seed: number, snow: boolean): void {
   if (shape === 'cottage') cottage(g, b, h, look, seed, snow);
+  else if (shape === 'shop') cornerShop(g, b, h, look, snow);
   else if (shape === 'barn') barn(g, h, look, snow);
   else if (shape === 'windmill') windmill(g, h, look, snow);
   else if (shape === 'chapel') chapel(g, h, look, seed, snow);

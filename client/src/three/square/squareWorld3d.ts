@@ -25,7 +25,7 @@ import { box, cyl, hex, mat, reducedMotion, U } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 import type { World } from '../world.ts';
 import { natureMaterial, setNearCut, setPeephole } from '../nature/paint3d.ts';
-import { bakeParts, bakedGlow, bakedNorth, bakedPlain, bakedSolid, freeTemplate, joinBaked } from './squareBake.ts';
+import { bakeHide, bakeParts, bakedGlow, bakedNorth, bakedPlain, bakedSolid, freeTemplate, joinBaked } from './squareBake.ts';
 import { dressSquare, squareFestival } from './squareFestival3d.ts';
 import { houseBounds, houseFacade, plate, sailsPose, townChimneys } from './townHouses3d.ts';
 import { canalBed, canalBridges, canalGates, canalHole, canalPosts, wheelMount, wheelPose, wheelTemplate } from './townCanal3d.ts';
@@ -400,7 +400,7 @@ export function buildSquareWorld(room: Room): World {
   for (const [id, list] of townBlocks(buildings)) {
     const bt = new THREE.Group();
     for (const i of list) houseFacade(bt, buildings[i]!, looks[i]!, snowy, fest?.season === 'midwinter'); // BIG-TAV-3: the door wreath
-    const bb = bakeParts(bt);
+    const bb = bakeParts(bakeHide(bt, 'down'));
     freeTemplate(bt);
     if (bb.glow) blockGlow.push(bb.glow);
     const geo = joinBaked(bb.solid.map((x) => x.geo));
@@ -419,7 +419,7 @@ export function buildSquareWorld(room: Room): World {
   if (big) {
     const tt = new THREE.Group();
     buildTapstraat(tt, snowy);
-    const tb = bakeParts(tt);
+    const tb = bakeParts(bakeHide(tt, 'down'));
     freeTemplate(tt);
     tb.glow?.dispose();
     const geo = joinBaked(tb.solid.map((x) => x.geo));
@@ -436,7 +436,7 @@ export function buildSquareWorld(room: Room): World {
   for (let i = 0; i < FOREST_PARTS; i++) {
     const ft = new THREE.Group();
     townForest(ft, w, h, i, snowy);
-    const fb = bakeParts(ft);
+    const fb = bakeParts(bakeHide(ft, 'down'));
     freeTemplate(ft);
     const geo = joinBaked(fb.solid.map((x) => x.geo));
     if (!geo) continue;
@@ -447,7 +447,7 @@ export function buildSquareWorld(room: Room): World {
     wood.receiveShadow = true;
     group.add(wood);
   }
-  const baked = bakeParts(t);
+  const baked = bakeParts(bakeHide(t, 'down')); // 24 DEC: no underside is ever seen from the town camera
   freeTemplate(t);
   const town = splitTown(baked.solid, w, h);
   // The land joins the outskirts mesh (both are always in view and cast no shadow): one draw call less.
