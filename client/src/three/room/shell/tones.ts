@@ -27,7 +27,5 @@ export const STONE_DARK = tone('#74747a');
 /** Blackened iron: bands, hinges, brackets. */
 export const IRON = tone('#474c5a');
 export const IRON_LIT = tone('#7d8494');
-/** Evening behind the leaded glass. */
 /** Inlay in the hall floor. */
 export const INLAY = tone('#7d5638');
-export const DUSK_GLASS = tone('#3f6fae');
