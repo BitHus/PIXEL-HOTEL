@@ -61,3 +61,9 @@ export function isPaletteName(name: string): name is PaletteName {
 export function paletteColor(name: PaletteName): string {
   return PALETTE[PALETTE_NAMES.indexOf(name)]!;
 }
+
+/**
+ * THE ONE EXTRA COLOUR (manager, 24 Dec 2026): Endesga 32 has no clear violet, so crystals in the 3D world may use this one. 3D crystals only:
+ * never in pixel icons or UI (tools/check-palette.mjs stays strict), and no second extra colour without the manager.
+ */
+export const CRYSTAL_VIOLET = '#9a4fd4';

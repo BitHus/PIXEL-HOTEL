@@ -24,9 +24,9 @@ describe('Pebble Mite', () => {
   };
   it('hides as a stone: no legs, no face, lower, only the tip of the crystal; awake it stands on four legs with its face out', () => {
     const awake = box(0).max.y;
-    expect(shown('head') && shown('leg-7865') && shown('leg70-65')).toBe(true);
+    expect(shown('head') && shown('leg-8062') && shown('leg72-65')).toBe(true);
     expect(box(1).max.y).toBeLessThan(awake - 0.3);
-    expect(shown('head') || shown('leg-7865') || shown('leg70-65')).toBe(false);
+    expect(shown('head') || shown('leg-8062') || shown('leg72-65')).toBe(false);
   });
   it('the face is all inside the boulder when hidden (nothing cream pokes out)', () => {
     mite.update({ t: 1, hidden: 0.98 });

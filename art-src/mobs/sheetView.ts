@@ -7,15 +7,16 @@ export type SheetSide = 'front' | 'side' | 'back' | 'top' | 'game';
 const FROM: Record<SheetSide, readonly [number, number, number]> = { front: [0, 0, 1], side: [-1, 0, 0], back: [0, 0, -1], top: [0, 1, 0], game: [0.61, 0.5, 0.61] };
 let gl: THREE.WebGLRenderer | null = null;
 
-/** A PNG data url, see-through behind the mob. (ax, ay) = the pixel where the mob's origin (floor, centre) lands. */
-export function shoot(o: { kind: MobKind; side: SheetSide; w: number; h: number; ax: number; ay: number; perUnit: number; pose?: Partial<MobPose>; turn?: number; elite?: boolean }): { url: string; tris: number; calls: number } {
+/** A PNG data url, see-through behind the mob (then without its halo and floor shadow: only the body is measured), or on `bg`. (ax, ay) = the pixel where the mob's origin (floor, centre) lands. */
+export function shoot(o: { kind: MobKind; side: SheetSide; w: number; h: number; ax: number; ay: number; perUnit: number; pose?: Partial<MobPose>; turn?: number; elite?: boolean; bg?: string }): { url: string; tris: number; calls: number } {
   gl ??= new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   gl.setSize(o.w, o.h, false);
-  gl.setClearColor(0, 0);
+  gl.setClearColor(o.bg ?? 0, o.bg ? 1 : 0);
   const scene = new THREE.Scene();
   const mob = createMob(o.kind, { elite: o.elite });
   mob.update({ t: 0, ...o.pose });
   mob.root.rotation.y = o.turn ?? 0;
+  if (!o.bg) mob.root.traverse((m) => { if (m.name === 'halo' || m.name === 'shade') m.visible = false; });
   scene.add(mob.root);
   const cam = new THREE.OrthographicCamera(-o.ax / o.perUnit, (o.w - o.ax) / o.perUnit, o.ay / o.perUnit, -(o.h - o.ay) / o.perUnit, 0.1, 40);
   const from = new THREE.Vector3(...FROM[o.side]).multiplyScalar(15);

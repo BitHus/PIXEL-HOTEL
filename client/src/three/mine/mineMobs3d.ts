@@ -257,7 +257,7 @@ export class MineMobs3d {
       if (v.mob) {
         const inLight = v.root.visible;
         const pose = livePose(t, windupProgressOf(run, e), t - v.hitAt, speed, e.dazedMs ?? e.staggerMs);
-        v.hide += ((e.hid ? 1 : 0) - v.hide) * Math.min(1, dtS * (e.hid ? 7 : 16));
+        v.hide += ((e.hid ? 1 : 0) - v.hide) * Math.min(1, dtS * (e.hid ? 7 : e.kind === 'pebble_mite' ? 8 : 16));
         pose.hidden = v.hide < 0.01 ? 0 : v.hide;
         // The blow itself (as in the crypt): the wind-up ran out, so the body follows through.
         if (v.wind > 0.8 && e.windupMs <= 0) v.struckAt = t;

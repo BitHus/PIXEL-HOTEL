@@ -52,10 +52,10 @@ const tiles = [];
 for (const r of row) { r.pics.forEach((input, i) => tiles.push({ input, left: x, top: i * (H + 8) })); x += r.w + 8; }
 await sharp({ create: { width: W, height: 3 * (H + 8), channels: 4, background: '#cdcdcd' } }).composite(tiles).png().toFile(`${out}/compare.png`);
 // Loose poses for a look: the game's angle at rest, walking, hidden, fright, hurt, dead.
-const poses = [['idle', { t: 0.4 }], ['walk1', { t: 0.4, move: 1 }], ['walk2', { t: 0.57, move: 1 }], ['hiding .5', { t: 0.4, hidden: 0.5 }], ['hidden', { t: 0.4, hidden: 1 }], ['windup', { t: 0.4, windup: 1 }], ['death .35', { t: 0.4, death: 0.35 }], ['death .7', { t: 0.4, death: 0.7 }]];
+const poses = [['idle', { t: 0.4 }], ['walk1', { t: 0.4, move: 1 }], ['walk2', { t: 0.57, move: 1 }], ['hidden', { t: 0.4, hidden: 1 }], ...[0.7, 0.5, 0.3].map((hidden) => ['waking', { t: 0.4, hidden }]), ['death .7', { t: 0.4, death: 0.7 }]];
 const p = [];
 for (const [i, [, pose]] of poses.entries()) for (const [j, turn] of [0.5, 3.6].entries()) {
-  const r = await shoot({ side: 'game', w: 300, h: 300, ax: 150, ay: 215, perUnit: 200, pose, turn });
+  const r = await shoot({ side: 'game', w: 300, h: 300, ax: 150, ay: 215, perUnit: 200, pose, turn, bg: '#3a4466' });
   writeFileSync(`${out}/pose-${i}-${j}.png`, r.png);
   p.push({ input: r.png, left: i * 300, top: j * 300 });
 }
