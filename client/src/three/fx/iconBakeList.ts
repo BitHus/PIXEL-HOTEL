@@ -152,8 +152,9 @@ export const KEEPSAKE_CHARMS: Readonly<Record<string, readonly [string, Ramp]>> 
 /** ICON AUDIT GARMENT CHARMS R4 (fx/garmentCharms3d.ts): every top, bottoms, hat and outer piece = the doll's own worn piece without
  *  the body. Hair ids are not here (no hair in 3D: they keep their old picture, owner OPEN). */
 export const CLOTHES_ICONS: readonly string[] = CLOTHING.filter((c) => c.slot !== 'hair').map((c) => c.id);
-/** THE KITCHEN CHAIN: real pixel icons (art-src/ui-icons/kitchen-24dec/build.py), 32 px in sprites/icons and 64 px for the station's screen; the bake must not write over them. */
-export const CHAIN_PIXEL_ICONS: readonly string[] = ['wheat', 'wheat_seed', 'flour', 'sugar', 'dough', 'raw_kroket', 'bread', 'sukerbole', 'kroket', 'grain_mill'];
+/** THE KITCHEN CHAIN: real pixel icons (art-src/ui-icons/kitchen-24dec/build.py), 32 px in sprites/icons and 64 px for the station's screen; the bake must not write over them.
+ *  wheat_seed and grain_mill are baked like the other sacks and furniture beside them in the stalls (24 Dec); the mill's 64 px picture stays pixels. */
+export const CHAIN_PIXEL_ICONS: readonly string[] = ['wheat', 'flour', 'sugar', 'dough', 'raw_kroket', 'bread', 'sukerbole', 'kroket'];
 /** ICON AUDIT 4 DEC DISH CHARMS R1: every food id (food.json + the free-slot dishes): 32 px pixel pictures; the 3D carry models stay in fx/dishCharms3d.ts. */
 export const DISH_ICONS: readonly string[] = FOOD_TYPES.map((f) => f.id);
 /** FV4 CROP ICONS: the bag / Book picture of a crop = its harvested 3D model (the farm's ripe model as an item, the ground drop) baked
@@ -238,6 +239,7 @@ export const FURNITURE_ICONS: readonly string[] = [
   'curio_fox_skull',
   // MI-15 Hearth Supper (models/hearthSupper.ts; bake: --set=furniture --ids=<the 8>)
   'log_basket', 'spice_rack', 'herb_swag', 'cheese_board', 'pewter_rack', 'copper_kettle', 'mulling_cauldron', 'ember_punch_bowl',
+  'grain_mill',
 ];
 /** ICONS R11 kept 43 pieces on their old picture; ICONS R12 moved all of them to FURNITURE_ICONS (gold_ingot is an ORES charm, not a
  *  furniture bake). A piece whose world model loses its identity at 32 px goes back here, with the reason in a comment. */
@@ -402,7 +404,7 @@ export function bakeList(nodeBranch: Readonly<Record<string, string>>): BakeItem
   // FISH ICONS R1 (fx/fishCharms3d.ts): the 12 catch fish, one silhouette each, same parts as the 3D catch show
   for (const [id, ramp] of Object.entries(FISH_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape: fishShapeId(id), ramp, size: 32, group: 'fish' });
   for (const id of CROP_ICONS) if (!PIXEL_RAW.has(id)) out.push({ out: `sprites/icons/${id}.png`, shape: 'crop', crop: id, ramp: NO_RAMP, size: 32, group: 'crop' });
-  for (const id of SEED_SACKS) if (!CHAIN_PIXEL_ICONS.includes(id)) out.push({ out: `sprites/icons/${id}.png`, shape: 'seed', seed: id, ramp: NO_RAMP, size: 32, group: 'seed' });
+  for (const id of SEED_SACKS) out.push({ out: `sprites/icons/${id}.png`, shape: 'seed', seed: id, ramp: NO_RAMP, size: 32, group: 'seed' });
   // Dishes are pixel pictures since 24 Dec (art-src/ui-icons/dishes-24dec/build.py): the bake must not write over them.
   for (const id of CLOTHES_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'obj', obj: `wear:${id}`, ramp: NO_RAMP, size: 32, group: 'clothes' });
   for (const id of SEED_POD_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'obj', obj: `seed:${id}`, ramp: NO_RAMP, size: 32, group: 'seedpod' });

@@ -1153,14 +1153,14 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       const ax = disp.x / U;
       const az = disp.y / U;
       fog.update(r.map, disp, sightPx);
+      const seen = (id: number): boolean => mobs.shown(id);
+      const fighting = r.status === 'active' && fightOn(r, seen);
       if (!halted && !document.hidden) {
         if (wing.draw(r, fog.seen)) wisps.hide();
-        else wisps.draw(r, fog.seen, prefersReducedMotion());
+        else wisps.draw(r, fog.seen, prefersReducedMotion(), fighting);
       }
       const g = rig.ground();
       // C2 + C3: is a fight on? The camera leans in, the torch burns higher, what stands in the way goes see-through, messages wait.
-      const seen = (id: number): boolean => mobs.shown(id);
-      const fighting = r.status === 'active' && fightOn(r, seen);
       gate.update(performance.now(), fighting);
       const near = r.fight2 ? foesNear(r, seen, CAM_FOE_BLOCKS * U) : [];
       cam = stepFightCam(cam, dt, r.player, near, prefersReducedMotion());

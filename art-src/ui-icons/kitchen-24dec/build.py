@@ -76,19 +76,21 @@ def finish(cells, size):
 
 # ---------- the ingredients ----------
 def wheat(a):
-    # three fat ears, a gap between them, tied low
-    for tip, foot, turn in (((13, 19), (28, 48), -24), ((51, 19), (36, 48), 24), ((32, 12), (32, 48), 0)):
-        a.line([foot, tip], 3.4, 'clay')
+    # a tied sheaf: five separate ears fanned wide on long straws, a narrow waist with twine, the cut straws flaring out below it
+    waist = (32, 43)
+    ears = (((6, 21), -52), ((58, 21), 52), ((17, 9), -26), ((47, 9), 26), ((32, 5), 0))
+    a.poly([(28, 43), (36, 43), (47, 61), (17, 61)], 'gold'); a.poly([(34, 43), (36, 43), (47, 61), (38, 61)], 'clay')
+    for x in (24, 31, 38): a.line([(32 + (x - 31) * 0.3, 47), (x, 62)], 1.7, 'oak')
+    a.poly([(27, 44), (12, 27), (22, 20), (42, 20), (52, 27), (37, 44)], 'oak')  # the bundle of straw behind: solid, or 32 px falls apart
+    for tip, turn in ears: a.line([waist, tip], 3.4, 'gold' if turn <= 0 else 'oak')
+    for tip, turn in ears:
         r = math.radians(turn)
-        for i in range(4):
-            cx, cy = tip[0] - math.sin(r) * i * 6.6, tip[1] + math.cos(r) * i * 6.6
-            for s in (-1, 1):
-                x, y = cx + s * 4 * math.cos(r), cy + s * 4 * math.sin(r)
-                a.oval(x, y, 4.6, 3.3, 'gold' if s < 0 else 'orange', turn + s * -48)
-                if s < 0: a.oval(x - 0.6, y - 1.2, 2.8, 1.8, 'butter', turn + 48)
-        a.oval(tip[0] + math.sin(r) * 5, tip[1] - math.cos(r) * 5, 2.8, 4.6, 'butter', turn)
-    a.poly([(25, 46), (39, 46), (44, 61), (20, 61)], 'clay'); a.poly([(33, 46), (39, 46), (44, 61), (33, 61)], 'oak')
-    a.poly([(24, 44), (40, 44), (40, 51), (24, 51)], 'crimson'); a.poly([(24, 44), (33, 44), (33, 47), (24, 47)], 'red')
+        at = lambda u, v: (tip[0] + u * math.cos(r) - v * math.sin(r), tip[1] + u * math.sin(r) + v * math.cos(r))
+        for i in range(3):
+            v = 5 + i * 5.4
+            a.oval(*at(-3, v), 3.6, 2.7, 'butter', turn + 50); a.oval(*at(3, v), 3.6, 2.7, 'gold' if turn < 40 else 'clay', turn - 50)
+        a.oval(*at(0, 1), 2.4, 4.2, 'butter', turn)
+    a.poly([(24, 40), (40, 40), (40, 47), (24, 47)], 'walnut'); a.poly([(24, 40), (35, 40), (35, 43.5), (24, 43.5)], 'crimson')
 
 
 def sack(a, main, shade, mark):
@@ -142,16 +144,6 @@ def bread(a):
     a.poly([(9, 32), (16, 23), (28, 16), (39, 15.5), (30, 19), (18, 26), (11, 35)], 'gold')
     for x in (17, 30, 43):
         a.poly([(x - 5, 38), (x - 1, 23), (x + 7, 19), (x + 6, 25), (x + 1, 38), (x - 2, 42)], 'cream'); a.poly([(x + 1, 38), (x + 6, 25), (x + 7, 19), (x + 9, 21), (x + 5, 36), (x - 1, 43)], 'sand')
-
-
-def wheat_seed(a):
-    # the seed family is a sack with its crop: a small sack tied at the neck, grains before it
-    a.poly([(20, 20), (44, 20), (54, 38), (54, 54), (47, 60), (17, 60), (10, 54), (10, 38)], 'clay')
-    a.poly([(40, 20), (44, 20), (54, 38), (54, 54), (47, 60), (36, 60), (46, 46)], 'oak')
-    a.poly([(16, 6), (25, 10), (32, 5), (39, 10), (48, 6), (43, 19), (21, 19)], 'sand'); a.poly([(38, 10), (48, 6), (43, 19), (35, 19)], 'clay')
-    a.poly([(19, 17), (45, 17), (45, 22), (19, 22)], 'crimson')
-    for x, y, t in ((32, 34, 0), (25, 40, 35), (39, 40, -35), (25, 49, 35), (39, 49, -35)): a.oval(x, y, 3.6, 5.6, 'gold', t); a.oval(x - 0.8, y - 1.4, 1.8, 3, 'butter', t)
-    a.line([(32, 56), (32, 42)], 2.4, 'butter')
 
 
 def grain_mill(a):
@@ -209,7 +201,7 @@ def from_sheet(path, box, size):
     return finish({(x, y): near(small.getpixel((x, y))[:3]) for x in range(small.width) for y in range(small.height) if small.getpixel((x, y))[3] >= 140}, size)
 
 
-DRAWN = {f.__name__: f for f in (wheat, wheat_seed, flour, sugar, dough, raw_kroket, bread, grain_mill, station_prep, station_oven)}
+DRAWN = {f.__name__: f for f in (wheat, flour, sugar, dough, raw_kroket, bread, grain_mill, station_prep, station_oven)}
 SHEET = {'kroket': (40, 30, 360, 236), 'sukerbole': (1160, 8, 1500, 236)}
 
 
@@ -226,7 +218,8 @@ def main():
             else: pic = from_sheet(sheet, SHEET[n], size)
             to = os.path.join(ROOT, 'client/src/assets/sprites/dishes') if size == 64 and n in ('bread', 'kroket', 'sukerbole') else where
             os.makedirs(to, exist_ok=True)
-            if size == 64 or not n.startswith('station_'): pic.save(os.path.join(to, f'{n}.png'), optimize=True)
+            # the seed sack and the mill's 32 px picture come from the 3D bake (iconBakeList.ts), like their neighbours in the stall
+            if size == 64 or not n.startswith('station_') and n != 'grain_mill': pic.save(os.path.join(to, f'{n}.png'), optimize=True)
             big = pic.resize((192, 192), Image.NEAREST)
             show.paste(big, (i * 210 + 9, 9 if size == 64 else 219), big)
     if os.environ.get('SHOW'): show.save(os.environ['SHOW'])

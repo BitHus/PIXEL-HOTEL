@@ -44,7 +44,7 @@ export class WispTrail3d {
     this.line('');
   }
 
-  draw(run: DungeonRun, seen: ReadonlySet<number>, reduced: boolean): void {
+  draw(run: DungeonRun, seen: ReadonlySet<number>, reduced: boolean, fighting = false): void {
     const course = this.course;
     if (!course) return;
     const time = run.timeMs;
@@ -75,6 +75,8 @@ export class WispTrail3d {
       this.line(best ? `${progress} · ${best}` : `Wisps ${progress}`);
     } else if (time < this.retryUntil) {
       this.line('Time up! Back to the blue light.');
+    } else if (fighting) {
+      this.line(''); // an invitation can wait until the fight is over; a race under way keeps its clock
     } else if (best) {
       this.line(`${best} · Retry at blue light`);
     } else {

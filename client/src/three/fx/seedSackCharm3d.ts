@@ -11,7 +11,7 @@ let sackMat: THREE.MeshStandardMaterial | null = null;
 const MAT = (): THREE.MeshStandardMaterial => (sackMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, side: THREE.DoubleSide }));
 
 /** Small or long crops lean on the sack a little bigger (they read as a speck at 32 px otherwise). */
-const BIG: Readonly<Record<string, number>> = { leek: 0.95, honey_root: 0.92, potato: 0.86, brown_cap: 0.86, glowcap: 0.8, barley: 0.95, parsnip: 0.92, hedge_plum: 0.86 };
+const BIG: Readonly<Record<string, number>> = { leek: 0.95, honey_root: 0.92, potato: 0.86, brown_cap: 0.86, glowcap: 0.8, barley: 0.95, wheat: 0.95, parsnip: 0.92, hedge_plum: 0.86 };
 
 /** The crop a seed item grows (crops.json seed id), with the seed's two icon colours. */
 export function seedSackInfo(seed: string): { crop: string; colors: readonly [PaletteName, PaletteName] } | null {

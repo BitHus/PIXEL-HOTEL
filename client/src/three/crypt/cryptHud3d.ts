@@ -318,7 +318,7 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
         }
         const k = f.age / FLOAT_S;
         f.node.style.transform = `translate(${Math.round(p.x + f.side)}px, ${Math.round(p.y - 10 - f.lift - k * FLOAT_RISE_PX)}px) translate(-50%, -100%) scale(${k < 0.15 ? 0.7 + k * 3 : 1})`;
-        f.node.style.opacity = String(k > 0.6 ? 1 - (k - 0.6) / 0.4 : 1);
+        f.node.style.opacity = String(k > 0.8 ? 1 - (k - 0.8) / 0.2 : 1);
       }
     },
   };

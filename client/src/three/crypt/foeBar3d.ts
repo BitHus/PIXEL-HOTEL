@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 import { hex } from '../kit.ts';
 
-const W = 0.78;
-const H = 0.15;
+const W = 0.6; // 24 Dec: was 0.78 x 0.15, three foes in a heap showed one yellow stack
+const H = 0.12;
 /** More hits than this and the notches would be a comb: none are drawn. */
 export const NOTCH_MAX = 8;
 /** How fast the white piece drains (share of the bar per second). */

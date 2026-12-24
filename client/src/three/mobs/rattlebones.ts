@@ -1,5 +1,5 @@
-// RATTLEBONES (original; round and soft after the sheet crypte.png, 24 Dec): the crypt's old doorman. Half of him is head: a round skull under a pot of a
-// helmet, rusted through, with a leather band and rivets; a few ribs, a belt with a pouch, mitten hands, and a chipped cleaver in his right hand.
+// RATTLEBONES (original; round and soft after the sheet crypte.png, 24 Dec): the crypt's old doorman. Half of him is head: a round skull under a
+// close dark steel cap with a rusty band, a ridge and a nose guard (24 Dec: the wide pale pot with red patches read as a toadstool); a few ribs, a belt with a pouch, mitten hands, and a chipped cleaver in his right hand.
 // The helmet is too big: it lags behind every move and hops when he is hit.
 // Walk = a limp: he drops onto the short leg and heaves himself over the long one. Wind-up = he steps back, swings the cleaver out wide behind him
 // and holds it there, shaking. Blow = a flat sweep from one side to the other with the whole trunk behind it (the rule's cone). Hit = the skull spins
@@ -16,6 +16,11 @@ const DEATH = 1;
 
 const RUST: Tint = ['walnut', 'crimson', 0.15];
 const RUST_LIT: Tint = ['walnut', 'rust', 0.4];
+/** The helmet: darker than the bones, and its rust dull brown: red spots on a pale dome are a toadstool. */
+const STEEL: Tint = [['dusk', 'night', 0.3], 'walnut', 0.12]; // the crypt's torch lifts it to a mid grey
+const STEEL_LIT: Tint = [['slate', 'dusk', 0.45], 'oak', 0.12];
+const DULL: Tint = ['walnut', 'night', 0.45];
+const DULL_LIT: Tint = [['walnut', 'oak', 0.3], 'night', 0.3];
 
 export const rattlebones: MobBuilder = (k) => {
   k.grade = k.round = true;
@@ -36,13 +41,15 @@ export const rattlebones: MobBuilder = (k) => {
   const f: Dead = { ...j, ...skull(k, j.chest, [0, 0.255, 0.03], 0.58, [12, 7]) };
 
   // ---- the helmet: a dented pot, rust, a riveted band with a seam plate over the brow
-  const helm = k.joint(f.head, 'helm', 0, 0.36, -0.03);
-  const pot: Lump = { balls: [[0, 0, 0, 0.375, 0.335, 0.365]], melt: 0.05, from: [0, 0, 0] };
-  k.lump(helm, 0.75, 0.67, 0.73, IRON, 0, 0, 0, { ...iron, n: 2, seg: [13, 6], cut: 0.56, outline: true });
-  for (const [dir, size, turn] of [[[0.55, 0.6, 0.62], [0.5, 0.42], 0.4], [[-0.8, 0.6, 0.1], [0.42, 0.5], 1.1], [[0.25, 0.75, -0.7], [0.62, 0.45], 0.2]] as const) k.patch(helm, pot, dir, size, RUST, { to: RUST_LIT, turn, n: 3, ragged: 0.2, lift: 0.01 });
-  k.turn(helm, [[0.3, -0.06], [0.405, -0.07], [0.41, 0.045], [0.345, 0.075]], RUST, 0, 0, 0, { sides: 13, to: RUST_LIT, outline: false });
-  k.box(helm, 0.13, 0.15, 0.05, IRON_LIT, 0, 0.0, 0.4, { ...iron, r: 0.02 });
-  for (const a of [-0.75, 0.75, 3.14]) k.gem(helm, 0.026, IRON_LIT, Math.sin(a) * 0.41, -0.008, Math.cos(a) * 0.41, { mat: 'iron' });
+  const helm = k.joint(f.head, 'helm', 0, 0.38, -0.02);
+  const pot: Lump = { balls: [[0, 0, 0, 0.325, 0.275, 0.315]], melt: 0.05, from: [0, 0, 0] };
+  k.lump(helm, 0.65, 0.55, 0.63, STEEL, 0, 0, 0, { ...iron, to: STEEL_LIT, n: 2, seg: [13, 6], cut: 0.56, outline: true });
+  for (const [dir, size, turn] of [[[0.55, 0.6, 0.62], [0.3, 0.24], 0.4], [[-0.8, 0.6, 0.1], [0.26, 0.32], 1.1], [[0.25, 0.75, -0.7], [0.36, 0.26], 0.2]] as const) k.patch(helm, pot, dir, size, DULL, { to: DULL_LIT, turn, n: 3, ragged: 0.2, lift: 0.01 });
+  k.turn(helm, [[0.27, -0.05], [0.335, -0.055], [0.34, 0.03], [0.3, 0.05]], DULL, 0, 0, 0, { sides: 13, to: DULL_LIT, outline: false });
+  // The nose guard over the brow and the ridge from front to back: a helmet, not a hat.
+  k.box(helm, 0.075, 0.24, 0.045, STEEL_LIT, 0, -0.06, 0.335, { ...iron, r: 0.02 });
+  k.box(helm, 0.06, 0.07, 0.25, STEEL_LIT, 0, 0.258, 0, { ...iron, r: 0.02 });
+  for (const a of [-0.75, 0.75, 3.14]) k.gem(helm, 0.026, IRON_LIT, Math.sin(a) * 0.34, -0.008, Math.cos(a) * 0.34, { mat: 'iron' });
 
   for (const a of j.arms) {
     longBone(k, a.top, a.a, 0.04);

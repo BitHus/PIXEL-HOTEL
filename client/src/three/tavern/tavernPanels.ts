@@ -216,7 +216,8 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
         await after();
         if (!ok || !workOf(store.view.works, uid)) return toast('That did not work. Check your ingredients.');
         h.workStarted?.(stationKind);
-        toast(`${qty} × ${getMaterialType(r.makes).name}: ready in ${cookTimeText(workMs(r, store.skills))}.`);
+        // The open panel already shows the batch, its bar and the time left.
+        if (panels.open !== 'station') toast(`${qty} × ${getMaterialType(r.makes).name}: ready in ${cookTimeText(workMs(r, store.skills))}.`);
       }),
     collect: (uid) => void h.collectWork(uid),
   });

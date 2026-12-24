@@ -68,8 +68,10 @@ export function createStationPanel(parent: HTMLElement, hooks: StationPanelHooks
     c.dataset.work = r.id;
     const info = el('div', 'catalog-info');
     const owned = p.materials[r.makes] ?? 0;
+    // Two ways to the same thing (flour of wheat or of barley): the grain is in the name.
+    const name = stationRecipes(kind, p).some((x) => x.id !== r.id && x.makes === r.makes) ? `${type.name} from ${getMaterialType(inputs[0]!.id).name.toLowerCase()}` : type.name;
     const head = el('div', 'sp-name');
-    head.append(rankName('div', 'catalog-name', owned ? `${type.name} (${owned})` : type.name, r.makes), el('span', 'recipe-time', cookTimeText(workMs(r, skills))));
+    head.append(rankName('div', 'catalog-name', owned ? `${name} (${owned})` : name, r.makes), el('span', 'recipe-time', cookTimeText(workMs(r, skills))));
     const needs = el('div', 'recipe-needs');
     needs.append(...inputs.map((i) => needChip(i.id, i.have, i.need)));
     info.append(head, needs, ...shortageLines(inputs, hooks.ingredientHint), el('div', 'catalog-sub', r.dish ? `${moneyText(type.baseValue)} each` : NEXT[r.makes] ?? ''));

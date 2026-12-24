@@ -344,13 +344,13 @@ function barleyStalk(p: SoftPart, yaw: number, lean: number, h: number, ear: num
   const n = lean + 0.35;
   p.add(star(ear * 0.34, ear, { x: tip[0]! + Math.cos(yaw) * Math.sin(n) * ear * 0.9, y: tip[1]! + Math.cos(n) * ear * 0.9, z: tip[2]! + Math.sin(yaw) * Math.sin(n) * ear * 0.9, roll: -Math.cos(yaw) * n, tilt: Math.sin(yaw) * n }), EAR);
 }
-/** One wheat stalk: a straw and a tall ear of two spindles, one on the other, straight on. */
-function wheatStalk(p: SoftPart, yaw: number, lean: number, h: number): void {
-  const at = (d: number): [number, number, number] => [Math.cos(yaw) * Math.sin(lean) * d, Math.cos(lean) * d, Math.sin(yaw) * Math.sin(lean) * d];
-  p.add(stick([0, 0.02, 0], at(h), 0.012, 0.009, 3), tone('butter', 'gold', 'clay'));
-  for (const [d, s] of [[0.05, 1], [0.125, 0.8]] as const) {
+/** One wheat stalk (its foot `foot` out of the middle): a straw and a tall ear of two spindles, one on the other, straight on. */
+function wheatStalk(p: SoftPart, yaw: number, lean: number, h: number, foot = 0, ears: readonly (readonly [number, number, number])[] = [[0.05, 0.034, 0.062], [0.125, 0.027, 0.062]]): void {
+  const at = (d: number): [number, number, number] => [Math.cos(yaw) * (foot + Math.sin(lean) * d), Math.cos(lean) * d, Math.sin(yaw) * (foot + Math.sin(lean) * d)];
+  p.add(stick(at(0.02), at(h), 0.012, 0.009, 3), tone('butter', 'gold', 'clay'));
+  for (const [d, r, long] of ears) {
     const [x, y, z] = at(h + d);
-    p.add(star(0.034 * s, 0.062, { x, y, z, roll: -Math.cos(yaw) * lean, tilt: Math.sin(yaw) * lean }), tone('butter', 'gold', 'orange', 0.3));
+    p.add(star(r, long, { x, y, z, roll: -Math.cos(yaw) * lean, tilt: Math.sin(yaw) * lean }), tone('butter', 'gold', 'orange', 0.3));
   }
 }
 function barleyBlades(p: SoftPart, n: number, h: number): void {
@@ -666,7 +666,8 @@ const ART: Record<CropModelId, CropArt> = {
     small: (p) => barleyBlades(p, 7, 0.26),
     full: (p) => {
       barleyBlades(p, 3, 0.2);
-      for (let i = 0; i < 8; i++) wheatStalk(p, around(i, 8, 0.3), 0.04 + (i % 3) * 0.07, 0.4 - (i % 2) * 0.06);
+      // a full clump: twelve stalks, each with one long fat ear (two spindles per ear would cost four stalks)
+      for (let i = 0; i < 12; i++) wheatStalk(p, around(i, 12, 0.3), 0.05 + (i % 3) * 0.12, 0.42 - (i % 3) * 0.05, 0.02 + (i % 3) * 0.035, [[0.09, 0.043, 0.115]]);
     },
     produce: (p) => {
       for (let i = 0; i < 5; i++) wheatStalk(p, around(i, 5, 0.2), 0.05 + (i % 2) * 0.09, 0.28);

@@ -15,32 +15,33 @@ export function ripeTagText(plant: Plant, now: number): string | null {
 
 /** Where the tag floats above the plant's foot (world units). */
 export const RIPE_TAG_Y = 1.15;
-const TAG_H = 0.2;
-const PX = 16;
+const TAG_H = 0.32; // 24 Dec: 0.2 was too small to read at 360 px
+const PX = 32;
 
 const mats = new Map<string, { mat: THREE.SpriteMaterial; aspect: number }>();
 
 function tagMaterial(text: string): { mat: THREE.SpriteMaterial; aspect: number } {
   let m = mats.get(text);
   if (m) return m;
-  const w = Math.max(PX * 2, text.length * 7 + 8);
+  const w = Math.max(PX * 2, text.length * 15 + 12);
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = PX;
   const g = canvas.getContext('2d');
   if (g) {
     g.imageSmoothingEnabled = false;
-    g.fillStyle = 'rgba(32,24,20,0.82)';
+    g.fillStyle = 'rgba(32,24,20,0.92)';
     g.fillRect(1, 1, w - 2, PX - 2);
     g.fillStyle = '#feae34';
-    g.font = "11px 'Pixelify Sans', monospace";
+    g.font = "24px 'Pixelify Sans', monospace";
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText(text, w / 2, PX / 2 + 1);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
   tex.colorSpace = THREE.SRGBColorSpace;
   m = { mat: new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true, depthWrite: false, fog: false }), aspect: w / PX };
   mats.set(text, m);
