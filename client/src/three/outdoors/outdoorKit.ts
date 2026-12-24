@@ -1,7 +1,7 @@
 // 3D outdoors: small shared pieces for the farm and the lakeside (a seeded hash, a round leafy tree, grass tufts, butterflies,
 // fireflies). Code-made models only, colours from kit.ts. No rules here.
 import * as THREE from 'three';
-import { BARK, LEAF, leafDome, type Soup, stump, trunk } from '../nature/foliage.ts';
+import { BARK, type Bunch, crown as addCrown, LEAF, type Soup, stump, tier, trunk } from '../nature/foliage.ts';
 import { box, cyl, hex, mat } from '../kit.ts';
 import { createSkyBackdrop } from '../fx/skyDome3d.ts';
 
@@ -29,16 +29,20 @@ export function soupGeometry(s: Soup): THREE.BufferGeometry {
 }
 const soup = (): Soup => ({ pos: [], nrm: [], col: [] });
 
-/** The round tree's crown (its middle 1.5 up, about 0.75 wide at s = 1): domes of big leaves. */
-function roundCrown(out: Soup, s: number, seed: number, full: boolean): void {
-  const tone = [LEAF.oak, LEAF.elm, LEAF.apple][seed % 3]!;
-  leafDome(out, 0, 1.3 * s, 0, { rx: 0.72 * s, ry: 0.62 * s, n: 7, rows: 2, yaw: seed, seed }, tone);
-  leafDome(out, 0.4 * s, 1.12 * s, 0.24 * s, { rx: 0.42 * s, ry: 0.36 * s, n: 6, yaw: seed + 1, seed: seed + 1 }, tone);
-  if (full) leafDome(out, -0.42 * s, 1.18 * s, -0.16 * s, { rx: 0.4 * s, ry: 0.36 * s, n: 6, yaw: seed + 2, seed: seed + 2 }, tone);
-  leafDome(out, -0.06 * s, 1.72 * s, -0.04 * s, { rx: 0.48 * s, ry: 0.5 * s, n: 6, yaw: seed + 3, seed: seed + 3 }, tone);
+/** The round tree's crown (its middle 1.5 up, about 0.8 wide at s = 1), four looks by `seed`: a heavy oak, an upright elm, a low apple and
+ * a pale parasol. */
+function roundCrown(out: Soup, s: number, seed: number): void {
+  const looks: readonly [Bunch[], (typeof LEAF)['oak']][] = [
+    [[...tier(5, 0.54, 1.3, 0.42, 0.35, seed), ...tier(3, 0.28, 1.74, 0.44, 0.35, seed + 1)], LEAF.oak],
+    [[...tier(4, 0.36, 1.24, 0.42, 0.38, seed), ...tier(3, 0.26, 1.74, 0.4, 0.36, seed + 1), { x: 0, y: 2.16, z: 0, r: 0.34, h: 0.3 }], LEAF.elm],
+    [[...tier(5, 0.5, 1.22, 0.4, 0.32, seed), ...tier(3, 0.26, 1.58, 0.42, 0.33, seed + 1)], LEAF.apple],
+    [[{ x: 0, y: 1.5, z: 0, r: 0.5, h: 0.32 }, ...tier(6, 0.6, 1.4, 0.36, 0.28, seed), ...tier(3, 0.26, 1.72, 0.38, 0.28, seed + 1)], LEAF.pear],
+  ];
+  const [list, tone] = looks[seed % looks.length]!;
+  addCrown(out, list, tone, { s, seed });
 }
 const roundTrunk = (out: Soup, s: number, seed: number): void =>
-  trunk(out, 0, 0, 0, { line: [[0, 0, 0, 0.2 * s], [0.02 * s, 0.3 * s, 0, 0.13 * s], [0, 1.25 * s, 0, 0.11 * s]], n: 6, roots: 0.8, seed }, BARK.oak);
+  trunk(out, 0, 0, 0, { line: [[0, 0, 0, 0.26 * s], [0.06 * s, 0.22 * s, 0, 0.18 * s], [0, 1.25 * s, 0, 0.13 * s]], n: 6, roots: 0.85, seed }, BARK.oak);
 
 /** A round leafy tree of the leaf kit. y = 0 at its foot; about 2.2 units tall at s = 1. Two draw calls: the trunk, and the crown as a
  *  group of its own (it sways, the tree shakes and falls). */
@@ -46,7 +50,7 @@ export function leafyTree(s = 1, tone = 0): THREE.Group {
   const t = new THREE.Group();
   const [wood, leaves] = [soup(), soup()];
   roundTrunk(wood, s, tone);
-  roundCrown(leaves, s, tone, true);
+  roundCrown(leaves, s, tone);
   const crown = new THREE.Group();
   crown.name = 'crown';
   crown.add(soupMesh(leaves));
@@ -63,7 +67,7 @@ export function youngTree(): THREE.Mesh {
   const s = soup();
   stump(s, 0, 0, 0, { r: 0.2, h: 0.2, n: 8, seed: 3 }, BARK.oak);
   trunk(s, 0.05, 0.18, 0, { line: [[0, 0, 0, 0.04], [0, 0.46, 0, 0.03]], n: 4 }, BARK.birch);
-  leafDome(s, 0.05, 0.6, 0, { rx: 0.22, ry: 0.26, n: 6, seed: 2 }, LEAF.apple);
+  addCrown(s, [{ x: 0.05, y: 0.74, z: 0, r: 0.2, h: 0.17 }, { x: -0.08, y: 0.6, z: 0.05, r: 0.13, h: 0.11 }, { x: 0.17, y: 0.62, z: -0.04, r: 0.13, h: 0.11 }], LEAF.apple, { seed: 2 });
   return soupMesh(s);
 }
 
@@ -279,7 +283,7 @@ export function forest(spots: readonly { x: number; z: number; s: number }[], sa
     if (!list.length) return;
     const s = soup();
     roundTrunk(s, 1, k);
-    roundCrown(s, 1, k, false);
+    roundCrown(s, 1, k);
     g.add(instanced(soupGeometry(s), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), list));
   });
   return g;

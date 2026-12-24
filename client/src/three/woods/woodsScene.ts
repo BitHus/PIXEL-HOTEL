@@ -11,7 +11,7 @@ import { createWaterLook, tagWater } from '../fx/waterLook3d.ts';
 import { box, hex, reducedMotion } from '../kit.ts';
 import { createSkyBackdrop } from '../fx/skyDome3d.ts';
 import { Fireflies, Flyers, instanced, placeAt } from '../outdoors/outdoorKit.ts';
-import { addWood, type TriMesh, triGeometry } from '../outdoors/woodlandKit.ts';
+import { addWood, EVERGREEN, type TriMesh, triGeometry } from '../outdoors/woodlandKit.ts';
 import { mergeStatic } from '../room/mergeStatic.ts';
 import { timberPost } from '../square/streetPieces3d.ts';
 import { createHourGrade, townHour } from '../square/townNight3d.ts';
@@ -298,13 +298,13 @@ export function buildWoodsWorld(_room: Room, dress: WoodsDress = woodsDress()): 
     addWood(t, g.kind, g.v, g.x, g.y, g.z, g.yaw, g.s, g.tone * 1.1);
     const leaf = leafMask(t.col, from);
     tinted(t, from, Math.max(-0.6, Math.min(1, 0.75 * Math.sin(g.x * 0.33 + g.z * 0.21) + 1.5 * (g.yaw / 6.28 - 0.5))));
-    if (g.kind !== 'spruce') seasonGreens(t.col, from, dress);
+    if (!EVERGREEN.has(g.kind)) seasonGreens(t.col, from, dress);
     // Autumn: every tree its own turn, from rust to gold (one orange for all reads as a wall).
-    if (dress.season === 'autumn' && g.kind !== 'spruce') {
+    if (dress.season === 'autumn' && !EVERGREEN.has(g.kind)) {
       const gold = 0.55 + 1.15 * ((g.yaw * 5.3) % 1);
       leaf.forEach((on, i) => { if (on) t.col[from + i * 3 + 1]! *= gold; });
     }
-    footed(t, g.x, g.y, g.z, g.kind === 'bush' || g.kind === 'berry' ? 0 : 1, g.kind === 'spruce');
+    footed(t, g.x, g.y, g.z, g.kind === 'bush' || g.kind === 'berry' ? 0 : 1, EVERGREEN.has(g.kind));
     feet.get(t)!.leaf.push(...leaf);
   }
   s.boulders.forEach((b, i) => {
