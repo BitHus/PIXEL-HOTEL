@@ -120,9 +120,10 @@ export function createMob(kind: MobKind, opts: MobOpts = {}): Mob {
       if (!model.nap && nodder) nodder.rotation.x += 0.5 * nap;
     }
     kit.glow.sleep.value = nap;
+    kit.glow.lamp.value = (1 - nap) * (1 - death);
     if (opts.standout) {
       kit.glow.self.value = selfLight(full.far, nap) * (1 - death);
-      kit.glow.rim.value = GLOW_RIM * (1 - (1 - GLOW_ASLEEP) * nap) * (1 - death);
+      kit.glow.rim.value = GLOW_RIM * (kit.finish ? 0.5 : 1) * (1 - (1 - GLOW_ASLEEP) * nap) * (1 - death);
     }
 
     // Hurt: a quick squash and a jolt backwards.
