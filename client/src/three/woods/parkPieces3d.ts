@@ -13,7 +13,7 @@ const at = (x: number, y: number, z: number, sx = 1, sy = sx, sz = sx, yaw = 0, 
 
 const STONE = [mixCol('slate', 'steel', 0.55), mixCol('steel', 'silver', 0.35), mixCol('silver', 'cream', 0.3)] as const;
 const WOOD = [mixCol('walnut', 'oak', 0.35), mixCol('oak', 'tan', 0.25), mixCol('oak', 'tan', 0.6)] as const;
-const TILE = [mixCol('red', 'crimson', 0.7), mixCol('red', 'crimson', 0.45), mixCol('red', 'orange', 0.22)] as const;
+const TILE = [mixCol('crimson', 'walnut', 0.5), mixCol('crimson', 'walnut', 0.38), mixCol('crimson', 'oak', 0.45)] as const;
 const pick = <T>(list: readonly T[], a: number, b: number, c = 0): T => list[Math.floor(woodHash(a, b, c) * list.length) % list.length]!;
 
 /** Where the gate's lanterns stand (on the two pillars). */

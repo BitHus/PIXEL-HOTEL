@@ -84,9 +84,10 @@ export function woodsScatter(): WoodsScatter {
       const z = lo + (j + (h(2) - 0.5) * 0.7) * STEP;
       const open = woodsOpenness(x, z);
       const edge = bankEdge(x, z);
-      if (open > -0.35 || edge < 1 || pathDist(x, z) < 1.9 || nearNode(x, z, 1.25) || atWood(x, z, 1.2) || Math.hypot(x - PARK_PINE.x, z - PARK_PINE.z) < 2.4) continue;
+      if (open > -0.35 || edge < 1 || pathDist(x, z) < 2.8 || nearNode(x, z, 1.25) || atWood(x, z, 1.2) || Math.hypot(x - PARK_PINE.x, z - PARK_PINE.z) < 2.4) continue;
       if (inRoom(x, z) && !woodsBlocked(Math.floor(x), Math.floor(z))) continue;
       if (open < -4.5 && h(3) < 0.68) continue;
+      if (open > -0.95 && h(9) < 0.35) continue; // calm (24 Dec): the edge breathes, no closed row of bushes
       const y = groundY(x, z) - 0.04;
       // The edge steps up: bushes first, then young trees, then the tall ones.
       if (open > -0.95) {
@@ -100,7 +101,7 @@ export function woodsScatter(): WoodsScatter {
       out.growth.push({ kind, v: Math.floor(h(5) * 3), x, y, z, yaw: h(6) * 6.28, s, tone: 0.86 + h(8) * 0.24 });
     }
   }
-  // The meadow floor: tufts in drifts, thick along the forest edge and the bank, flowers in the sunny middle.
+  // The meadow floor (calm, 24 Dec): open grass stays open; tufts only along the forest edge, the bank and in a few drifts, flowers in small beds.
   for (let j = 0; j < WOODS.h * 1.25; j++) {
     for (let i = 0; i < WOODS.w * 1.25; i++) {
       const h = (k: number): number => woodHash(i, j, 40 + k);
@@ -111,9 +112,10 @@ export function woodsScatter(): WoodsScatter {
       const p = pathDist(x, z);
       if (open < -0.5 || edge < 0.35 || p < 1.25 || nearNode(x, z, 0.75) || atWood(x, z, 0.5)) continue;
       const drift = Math.sin(x * 0.7 + 1.3) * Math.sin(z * 0.6 + 0.4) + 0.5 * Math.sin(x * 1.9 - z * 1.4);
-      const want = 0.12 + 0.55 * smooth(1.4, 0, open) + 0.35 * smooth(0.25, 0.9, drift) + 0.25 * smooth(1.3, 0.5, edge);
+      const bed = Math.sin(x * 0.42 + 2) * Math.sin(z * 0.47 + 1);
+      const want = 0.3 * smooth(0.9, -0.2, open) + 0.16 * smooth(0.7, 1.2, drift) + 0.16 * smooth(1.1, 0.5, edge);
       if (h(3) < want) out.grass.push({ kind: 'grass', v: Math.floor(h(5) * 3), x, y: 0, z, yaw: h(6) * 6.28, s: 0.75 + h(7) * 0.6, tone: 0.95 + h(8) * 0.35 });
-      else if (h(4) < 0.12 + 0.3 * smooth(0.1, -0.7, drift)) out.flowers.push({ x, y: 0, z, k: h(9) });
+      else if (h(4) < 0.3 * smooth(0.6, 0.9, bed)) out.flowers.push({ x, y: 0, z, k: h(9) });
     }
   }
   // Along the river: boulders at the water's edge (they stand in the blocked strip), reeds in the shallows, lily pads in the pool.
@@ -127,7 +129,7 @@ export function woodsScatter(): WoodsScatter {
     if (i % 3 === 0) {
       const big = 0.22 + h(5) * h(5) * 0.42;
       const free = inRoom(x, z) && !woodsBlocked(Math.floor(x), Math.floor(z));
-      if (h(3) < 0.4) out.boulders.push({ x, y: Math.min(0, groundY(x, z)) - 0.05, z, k: free ? Math.min(0.24, big) : big });
+      if (h(3) < 0.26) out.boulders.push({ x, y: Math.min(0, groundY(x, z)) - 0.05, z, k: free ? Math.min(0.24, big) : big });
     } else if (i % 3 === 1) {
       if (h(3) < 0.75 && Math.sin(x * 0.55) > -0.25) out.reeds.push({ x, y: groundY(x, z), z, k: h(5) });
     } else if (x > 1 && x < 16 && h(3) < 0.95) out.pads.push({ x, y: RIVER_Y + 0.02, z, k: h(5) });

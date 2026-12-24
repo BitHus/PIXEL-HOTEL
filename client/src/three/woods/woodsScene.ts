@@ -1,9 +1,8 @@
 // THE TOWN PARK AND ITS WOOD, the World (registered for the room shape 'park', shared/src/woodsLayout.ts): one painted ground (paths, meadow
 // tones, forest floor, shores and beds of pond and river from a small distance field), the pond garden (outdoors/lakeScene.ts) at the top left,
 // the park's own pieces (parkPieces3d.ts: gate, summerhouse, camp fire, crooked tree, mushroom ring), the shared water, and a dense forest merged per 10-cell chunk so the camera and the sun's
-// shadow box only draw what they see. Trees between the camera and the avatar open in a soft hole (a dither, like the land's cut-away),
-// and the forest's trees on the camera's side stand low as saplings
-// (each shrinks about its own foot, shadow too), so no wall of crowns fills the phone's lower half at any camera angle. The season is the
+// shadow box only draw what they see. Trees between the camera and the avatar open in one clean round hole; every tree keeps
+// its full size (the low saplings on the camera's side are gone: owner 24 Dec, 'mini trees everywhere'). The season is the
 // town's (woodsSeason.ts). Draws only; the trees, rocks and patches you use are woodsNodes.ts.
 import * as THREE from 'three';
 import { LAKE_POND_DECOR, PARK_RESTS, TOWN_SEASON_TINTS, WOODS, WOODS_PATHS, woodsBridge, woodsJetty, type PaletteName, type Room } from '@pixel-hotel/shared';
@@ -27,7 +26,7 @@ import { createWoodsBirds } from './woodsBirds.ts';
 import { seasonGreens, SNOW_CAP_GLSL, snowOn, snowRgb, snowUps, woodsDress, type WoodsDress } from './woodsSeason.ts';
 
 const CHUNK = 10;
-/** The see-through hole round the avatar (cells) and how soft its rim is. */
+/** The see-through hole round the avatar (cells) and the ease its edge is measured in (the cut lies half way). */
 export const CUT_R = 1.25;
 const CUT_SOFT = 0.4;
 /** Snow lies on what faces up more than this (world normal y): a cap on crowns, a dust on the things you use. */
@@ -35,27 +34,6 @@ export const SNOW_TREES = 0.46;
 export const SNOW_NODES = 0.72;
 /** The trees you chop open less: only what covers the avatar itself. */
 export const NODE_CUT_R = 0.95;
-
-/** The forest between you and the camera: from this far in front (cells, start and end of the ease) a tree stands at LOW of its size. */
-const LOW_FROM = 0.5;
-const LOW_TO = 2.8;
-const LOW = 0.4;
-const LOW_GLSL = `
-  {
-    float lowK = smoothstep(${LOW_FROM.toFixed(2)}, ${LOW_TO.toFixed(2)}, dot(aFoot.xz - uMe.xz, normalize(uToCam.xz)));
-    transformed = mix(transformed, aFoot + (transformed - aFoot) * ${LOW.toFixed(2)}, lowK * aLow);
-  }`;
-const LOW_DECL = 'attribute vec3 aFoot;\nattribute float aLow;\nuniform vec3 uMe;\nuniform vec3 uToCam;';
-/** The shadow of the trees that stand low. */
-function lowDepth(u: WoodsUniforms): THREE.MeshDepthMaterial {
-  const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-  m.customProgramCacheKey = () => 'woods-low-depth';
-  m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${LOW_DECL}`).replace('#include <begin_vertex>', `#include <begin_vertex>${LOW_GLSL}`);
-  };
-  return m;
-}
 
 /** Leaves on a crown: small dabs in a lighter and a darker tone, laid out in the tree's own space (they never swim, whole from every side). */
 const LEAF_GLSL = `
@@ -84,20 +62,19 @@ export const leafMask = (col: ArrayLike<number>, from = 0): number[] => {
 export interface WoodsUniforms { uT: { value: number }; uMe: { value: THREE.Vector3 }; uToCam: { value: THREE.Vector3 } }
 
 /** The wood's vertex-colour material: leaves sway with their height, and what hides the avatar opens. */
-export function woodsMaterial(u: WoodsUniforms, o: { sway?: number; cut?: boolean; hole?: number; low?: boolean; snow?: number; leafy?: boolean } = {}): THREE.MeshStandardMaterial {
+export function woodsMaterial(u: WoodsUniforms, o: { sway?: number; cut?: boolean; hole?: number; snow?: number; leafy?: boolean } = {}): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
   const sway = o.sway ?? 0.035;
   const cut = o.cut !== false;
   const hole = o.hole ?? CUT_R;
-  const low = o.low === true;
   const snow = o.snow;
   const leafy = o.leafy === true;
-  m.customProgramCacheKey = () => `woods:${sway}:${cut}:${hole}:${low}:${snow}:${leafy}`;
+  m.customProgramCacheKey = () => `woods:${sway}:${cut}:${hole}:${snow}:${leafy}`;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>\nuniform float uT;\nvarying vec3 vWoods;\n${snow === undefined ? '' : 'attribute float aUp;\nvarying float vUp;\n'}${low ? LOW_DECL : ''}${leafy ? '\nattribute float aLeaf;\nvarying float vLeaf;\nvarying vec3 vLeafAt;' : ''}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>${leafy ? `\n  vLeaf = aLeaf;\n  vLeafAt = position${low ? ' - aFoot + fract(aFoot.zxy * 0.37) * 7.0' : ''};` : ''}${low ? LOW_GLSL : ''}
+      .replace('#include <common>', `#include <common>\nuniform float uT;\nvarying vec3 vWoods;\n${snow === undefined ? '' : 'attribute float aUp;\nvarying float vUp;\n'}${leafy ? '\nattribute vec3 aFoot;\nattribute float aLeaf;\nvarying float vLeaf;\nvarying vec3 vLeafAt;' : ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>${leafy ? `\n  vLeaf = aLeaf;\n  vLeafAt = position - aFoot + fract(aFoot.zxy * 0.37) * 7.0;` : ''}
   {
     vec4 wp = vec4(transformed, 1.0);
     #ifdef USE_INSTANCING
@@ -125,8 +102,7 @@ ${snow === undefined ? '' : '    vUp = aUp;\n'}  }`);
     float ct = dot(cv, uToCam);
     if (ct > 0.35 && vWoods.y > uMe.y - 0.72) {
       float edge = (${hole.toFixed(2)} - length(cv - uToCam * ct)) / ${CUT_SOFT.toFixed(2)};
-      float dz = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-      if (edge > dz) discard;
+      if (edge > 0.5) discard; // one clean round opening: the old dotted rim looked like grain (24 Dec)
     }
   }`);
   };
@@ -134,6 +110,9 @@ ${snow === undefined ? '' : '    vUp = aUp;\n'}  }`);
 }
 
 const rgb = (c: THREE.Color): string => `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`;
+
+/** The path's paint with far fewer stones than on the land: a calm park path. */
+const CALM_PAINT = GROUND_PAINT_GLSL.replace('mix(0.86, 0.62,', 'mix(0.985, 0.93,');
 
 /** Snow over the painted ground: open drifts with green between them, thin under the trees, the road trodden bare, white banks. */
 const snowGround = (): string => `
@@ -189,7 +168,7 @@ function groundMesh(d: WoodsDress): { mesh: THREE.Mesh; tex: THREE.DataTexture }
     sh.uniforms.uLand = { value: tex };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWoods;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWoods = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWoods;\nuniform sampler2D uLand;\n${GROUND_PAINT_GLSL}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWoods;\nuniform sampler2D uLand;\n${CALM_PAINT}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
   {
     vec2 p = vWoods.xz;
@@ -201,7 +180,7 @@ function groundMesh(d: WoodsDress): { mesh: THREE.Mesh; tex: THREE.DataTexture }
     vec2 b = p * vec2(5.2, 3.6);
     float bh = gHash(floor(b) + 7.0);
     vec2 bl = fract(b) - 0.5;
-    g *= 1.0 + (step(0.8, bh) - step(bh, 0.17) * 0.8) * 0.15 * step(abs(bl.x), 0.13) * step(abs(bl.y), 0.34);
+    g *= 1.0 + (step(0.8, bh) - step(bh, 0.17) * 0.8) * 0.15 * step(abs(bl.x), 0.13) * step(abs(bl.y), 0.34) * 0.5;
     // under the trees: dark earth and needles, a crisp ragged edge
     float shade = land.b + (n1 - 0.5) * 0.9 + (n2 - 0.5) * 0.3;
     vec3 wood = mix(${rgb(mixCol('forest', 'pine', 0.35))}, ${rgb(mixCol('walnut', 'forest', 0.55))}, step(0.56, gNoise(p * 1.1 + 40.0)) * 0.6) * (0.86 + 0.22 * n2);
@@ -305,16 +284,13 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
       t.col[i + 2]! *= 1 - 0.4 * k;
     }
   };
-  // Each point of the tall mesh knows its tree's foot, and whether it stands low on the camera's side (bushes and boulders never do).
-  const feet = new Map<TriMesh, { foot: number[]; low: number[]; up: number[]; leaf: number[] }>();
-  const footed = (t: TriMesh, x: number, y: number, z: number, low: number, spruce = false): void => {
+  // Each point of the tall mesh knows its tree's foot (the leaves are laid out from there).
+  const feet = new Map<TriMesh, { foot: number[]; up: number[]; leaf: number[] }>();
+  const footed = (t: TriMesh, x: number, y: number, z: number, spruce = false): void => {
     let f = feet.get(t);
-    if (!f) feet.set(t, (f = { foot: [], low: [], up: [], leaf: [] }));
+    if (!f) feet.set(t, (f = { foot: [], up: [], leaf: [] }));
     if (dress.snow) f.up.push(...snowUps(t.nrm, t.col, spruce, f.foot.length));
-    while (f.foot.length < t.pos.length) {
-      f.foot.push(x, y, z);
-      f.low.push(low);
-    }
+    while (f.foot.length < t.pos.length) f.foot.push(x, y, z);
   };
   for (const g of s.growth) {
     const t = chunk(tall, g.x, g.z);
@@ -328,24 +304,24 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
       const gold = 0.55 + 1.15 * ((g.yaw * 5.3) % 1);
       leaf.forEach((on, i) => { if (on) t.col[from + i * 3 + 1]! *= gold; });
     }
-    footed(t, g.x, g.y, g.z, g.kind === 'bush' || g.kind === 'berry' ? 0 : 1, EVERGREEN.has(g.kind));
+    footed(t, g.x, g.y, g.z, EVERGREEN.has(g.kind));
     feet.get(t)!.leaf.push(...leaf);
   }
   s.boulders.forEach((b, i) => {
     const t = chunk(tall, b.x, b.z);
     addBoulder(t, b.x, b.y, b.z, b.k, i % 9);
     const n = t.pos.length;
-    footed(t, b.x, b.y, b.z, 0);
+    footed(t, b.x, b.y, b.z);
     const f = feet.get(t)!;
     while (f.leaf.length < n / 3) f.leaf.push(0);
   });
-  // The crooked tree stands with the forest's trees (same mesh); it never stands low.
+  // The crooked tree stands with the forest's trees (same mesh).
   {
     const { x, y: z } = WOODS.crooked;
     const t = chunk(tall, x, z);
     const from = t.col.length;
     addCrookedTree(t);
-    footed(t, x, 0, z, 0);
+    footed(t, x, 0, z);
     feet.get(t)!.leaf.push(...leafMask(t.col, from));
   }
   // Under snow the meadow is thin and frosted, no flowers, and small ice floes lie where the lily pads were.
@@ -371,20 +347,17 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
     if (dress.snow) addFloe(t, p.x, p.y, p.z, p.k);
     else addPad(t, p.x, p.y, p.z, p.k);
   }
-  const leaves = woodsMaterial(uniforms, { sway: reducedMotion() ? 0 : 0.03, low: true, leafy: true, ...(dress.snow ? { snow: SNOW_TREES } : {}) });
-  const lowShadow = lowDepth(uniforms);
+  const leaves = woodsMaterial(uniforms, { sway: reducedMotion() ? 0 : 0.03, leafy: true, ...(dress.snow ? { snow: SNOW_TREES } : {}) });
   const blades = woodsMaterial(uniforms, { sway: reducedMotion() ? 0 : 0.12, cut: false });
   for (const [map, m, shadow] of [[tall, leaves, true], [low, blades, false]] as const) for (const t of map.values()) {
     const geo = triGeometry(t);
     const f = feet.get(t);
     if (shadow && f) {
       geo.setAttribute('aFoot', new THREE.Float32BufferAttribute(f.foot, 3));
-      geo.setAttribute('aLow', new THREE.Float32BufferAttribute(f.low, 1));
       geo.setAttribute('aLeaf', new THREE.Float32BufferAttribute(f.leaf, 1));
       if (dress.snow) geo.setAttribute('aUp', new THREE.Float32BufferAttribute(f.up, 1));
     }
     const mesh = new THREE.Mesh(geo, m);
-    if (shadow) mesh.customDepthMaterial = lowShadow;
     mesh.castShadow = shadow;
     mesh.receiveShadow = true;
     mesh.name = shadow ? 'woods-trees' : 'woods-grass';
@@ -485,7 +458,6 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
     ground.tex.dispose();
     poolTex.dispose();
     birds.dispose();
-    lowShadow.dispose();
     dropFlames(group);
     flakes?.dispose();
     if (view === me) view = null;

@@ -1,5 +1,5 @@
 // THE LAKESIDE in 3D play (the 3D port of lakeside/lakesideScreen.ts): the 8 trees (tap or hold to chop: walk next to it, swing at
-// the axe cooldown, a shake per hit, a fall, a stump that grows back through a sapling, from LakesideView), and FISHING (tap the water:
+// the axe cooldown, a shake per hit, a fall, a stump that grows back, from LakesideView), and FISHING (tap the water:
 // walk to the cast spot the API picks, cast, the bobber floats, nibbles and goes UNDER on a bite; then the reel in the 2D fish bar,
 // ui/fishBar.ts). While the line is out a press anywhere on the room is the reel press (press = hook / push the box, release = let go),
 // like the pour. The session runs in shared/src/fishing.ts through the GameAPI (fishStart / fishStep / fishStop). No rules here.
@@ -12,7 +12,7 @@ import { bagBait, recordBagCatch, refreshBagBait, setBagFishRecords } from './ba
 import * as THREE from 'three';
 import type { NeededTool } from '@pixel-hotel/shared';
 import {
-  atJetty, AXE_COOLDOWN_MS, bandOdds, getSurpriseSource, escapeText, BASE_CATCH_TYPES, bobberState, dragRoom, fishTopSpeed, FISH_STREAK_N, CHOP_REACH_PX, FISH_NIBBLE_PULSE_MS, FISH_TICK_MS, PALETTE, RANK_COLORS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, TREE_REGROW_MS, weighInTalkLine, weighInView, type WeighInView,
+  atJetty, AXE_COOLDOWN_MS, bandOdds, getSurpriseSource, escapeText, BASE_CATCH_TYPES, bobberState, dragRoom, fishTopSpeed, FISH_STREAK_N, CHOP_REACH_PX, FISH_NIBBLE_PULSE_MS, FISH_TICK_MS, PALETTE, RANK_COLORS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, weighInTalkLine, weighInView, type WeighInView,
   isPaletteName, nearestPondCast, pondRoom, onParkGate, paletteColor, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type FishInput, type FishUpdate, type FishBait, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type RealmCell, type RealmGrid, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
@@ -25,7 +25,7 @@ import type { Toast } from '../../ui/toast.ts';
 import { lacksTool, offerTool } from './toolTake3d.ts';
 import type { Screen } from '../core/input.ts';
 import { ball, cyl, reducedMotion, U } from '../kit.ts';
-import { leafyTree, treeStump, youngTree } from '../outdoors/outdoorKit.ts';
+import { leafyTree, treeStump } from '../outdoors/outdoorKit.ts';
 import { WATER_Y } from '../outdoors/lakeScene.ts';
 import { cloneWithSnow, parkWinter, snowCover } from '../outdoors/parkWinter3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
@@ -67,7 +67,6 @@ import { weighInCatchText, weighInDoneText, weighInWaitText } from './weighInTex
 
 const SHAKE_MS = 220;
 const FALL_MS = 520;
-const SAPLING_PART = 0.3;
 const CAST_MS = 420;
 /** The body's own fishing poses (people/pose3d.ts). */
 const ANGLER: readonly (string | null)[] = ['cast', 'angle', 'reel'];
@@ -76,12 +75,11 @@ const BOBBER_SCALE = 2.4;
 /** The axe stays in the hand this long after a swing. */
 const AXE_MS = 900;
 
-type TreeLook = 'tree' | 'stump' | 'sapling';
+type TreeLook = 'tree' | 'stump';
 interface Tree3d {
   root: THREE.Group;
   tree: THREE.Group;
   stump: THREE.Group;
-  sapling: THREE.Group;
   look: TreeLook | null;
   shake: number;
   fall: number;
@@ -157,12 +155,11 @@ export function setupLake3d(h: Lake3dHooks) {
     const size = 0.95 + (i % 3) * 0.12;
     const tree = leafyTree(size, i);
     const stump = new THREE.Group().add(treeStump());
-    const sapling = new THREE.Group().add(youngTree());
-    root.add(tree, stump, sapling);
+    root.add(tree, stump);
     group.add(root);
-    return { root, tree, stump, sapling, look: null, shake: 0, fall: 0, size, fade: 1, own: null };
+    return { root, tree, stump, look: null, shake: 0, fall: 0, size, fade: 1, own: null };
   });
-  // MIDWINTER: snow on the choppable trees, stumps and saplings, like the rest of the park (only the park: h.toTown).
+  // MIDWINTER: snow on the choppable trees and stumps, like the rest of the park (only the park: h.toTown).
   if (h.toTown && parkWinter()) for (const tr of trees) snowCover(tr.root);
   /** F1: eases a tree to see-through (or back). The clear copies of its materials exist only while it is not solid. */
   const fadeTree = (tr: Tree3d, want: number, dtMs: number): void => {
@@ -206,7 +203,7 @@ export function setupLake3d(h: Lake3dHooks) {
   };
   const lookOf = (i: number): TreeLook => {
     const left = regrowLeft(i);
-    return left === null ? 'tree' : left <= TREE_REGROW_MS * SAPLING_PART ? 'sapling' : 'stump';
+    return left === null ? 'tree' : 'stump'; // no mini tree while it grows back (owner 24 Dec)
   };
   /** WHAT BITES NOW: the small row of shapes while the player stands at the jetty (biteTray3d.ts). */
   const tray = createBiteTray(h.ui);
@@ -221,7 +218,7 @@ export function setupLake3d(h: Lake3dHooks) {
   };
   const pickTree = (ray: THREE.Raycaster, ground: Point | null): number | null => {
     // L2e check 9 Dec: three.js rays also hit HIDDEN meshes: a felled tree's hidden crown stood over the water and ate the cast tap
-    // ('This tree grows back'). Only a hit whose whole chain is visible counts (the stump or sapling still does).
+    // ('This tree grows back'). Only a hit whose whole chain is visible counts (the stump still does).
     const shown = (x: THREE.Object3D | null): boolean => {
       for (let p = x; p; p = p.parent) if (!p.visible) return false;
       return true;
@@ -1374,7 +1371,6 @@ export function setupLake3d(h: Lake3dHooks) {
           tr.tree.rotation.set(0, 0, 0);
           tr.tree.position.y = 0;
           tr.stump.visible = look === 'stump';
-          tr.sapling.visible = look === 'sapling';
         }
         if (tr.shake > 0) {
           tr.shake = Math.max(0, tr.shake - dtMs);
