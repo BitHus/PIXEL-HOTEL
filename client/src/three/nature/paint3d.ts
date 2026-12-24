@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { cobbleField, coursesField, CRISP_GLSL, type Field, flagsField, planksField, plasterField, turned } from '../fx/surfaceTiles.ts';
 import { hex } from '../kit.ts';
+import { leafTexture } from './foliage.ts';
 
 export const PAT = { none: 0, planks: 1, stone: 2, tiles: 3, thatch: 4, plaster: 5, leaves: 6, brick: 7 } as const;
 export type Pattern = keyof typeof PAT;
@@ -140,7 +141,7 @@ export function natureMaterial(o: NatureMaterialOpts = {}): THREE.MeshStandardMa
   const peep = o.peep !== false;
   const cut = o.cut === true;
   const ground = o.ground ?? 0;
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: leafTexture(), roughness: 0.9, metalness: 0 });
   m.onBeforeCompile = (s) => {
     s.uniforms.uPat = { value: patternTexture() };
     s.uniforms.uPeep = view.uPeep;

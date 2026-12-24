@@ -1,19 +1,90 @@
-// THE LEAF KIT (24 Dec, owner's choice: sheet bomen-keuze.png style B): the shapes every tree, bush and stump of the game is made of, so the
-// town, the woodland and your land grow the same plants. A crown is a heap of LEAF BUNCHES: chunky rounded lumps in tiers, each with a flat
-// light top, dark below and dark where it meets the next (no pointed cards on trees). Roots flare out of a bent trunk, pines are thick round
-// shelves, a willow hangs in fat locks. leafDome, the older cap of pointed leaves, stays for small crops and pots only. Everything goes into
-// a plain triangle list (positions, normals, linear vertex colours) in ONE static mesh; callers instance or bake it. Faces that lie inside
-// another bunch are left out, so a full crown costs little. `open` leaves out undersides nobody can see.
+// THE LEAF KIT (24 Dec, model sheet v3-bomen): the shapes every tree, bush and stump of the game is made of, so the town, the woodland and
+// your land grow the same plants. CROWNS are sculpted and painted in Blender (art-src/blender/build_trees.py): soft clumps with a light scalloped
+// cap and dark gaps, painted into ONE atlas (assets/models/leaves.png) as a map seen from the crown's middle, on smooth low meshes in four levels
+// of detail (crownShapes.ts: about 300, 115, 50 and 25 triangles). A FIR is a stack of painted scalloped shelves, the BERRY BUSH a dome of painted
+// pointed leaves, TRUNKS carry painted bark (a sawn knot, the dashes of a birch). Everything goes into a plain triangle list (positions, normals,
+// linear vertex colours, atlas uv) in ONE static mesh; callers instance or bake it. The atlas is a share of the vertex colour (1 = the sunlit
+// leaf), so seasons and snow only change vertex colours. Its corner texel is white: a mesh without uv looks as it always did. Every material that
+// draws this kit needs `map: leafTexture()`. leafDome, the older cap of pointed leaves, stays for small crops and pots only.
 // Colours are clean neutral greens and grey-browns, each kind its own; the light of the place adds the warmth. Looks only, no Math.random.
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
+import leavesUrl from '../../assets/models/leaves.png';
+import { CORE, type CrownShape, MESHES, type Tile, TILES } from './crownShapes.ts';
 
 /** Non-indexed triangles: positions, normals, linear colours (the same shape as woodlandKit's TriMesh). */
 export interface Soup {
   pos: number[];
   nrm: number[];
   col: number[];
+  /** The place in the leaf atlas; corners past its end (or without it) are plain. */
+  uv?: number[];
+}
+
+let atlas: THREE.Texture | null = null;
+/** The painted crowns, shelves and bark (one 1024 atlas, shared, never freed). White until the picture is in. */
+export function leafTexture(): THREE.Texture {
+  if (atlas) return atlas;
+  const t = (atlas = new THREE.Texture());
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.flipY = false;
+  t.anisotropy = 4;
+  if (typeof document === 'undefined') return t; // unit tests
+  const dot = document.createElement('canvas');
+  dot.width = dot.height = 1;
+  const pen = dot.getContext('2d');
+  if (pen) {
+    pen.fillStyle = '#ffffff';
+    pen.fillRect(0, 0, 1, 1);
+  }
+  t.image = dot;
+  t.needsUpdate = true;
+  const img = new Image();
+  img.onload = () => {
+    t.dispose(); // another size: a new upload
+    t.image = img;
+    t.needsUpdate = true;
+  };
+  img.src = leavesUrl;
+  return t;
+}
+const GRID = 4;
+const MAP_R = 0.47;
+/** A place inside a tile (0..1 both ways). */
+function tileUv(tile: Tile, u: number, v: number): [number, number] {
+  const i = TILES.indexOf(tile);
+  return [((i % GRID) + u) / GRID, (Math.floor(i / GRID) + v) / GRID];
+}
+/** Where a direction from the crown's middle lies on its painted map (the formula of build_trees.py tile_dirs). */
+function crownUv(tile: Tile, x: number, y: number, z: number): [number, number] {
+  const flat = Math.hypot(x, z);
+  const th = Math.atan2(flat, y);
+  const knee = (Math.PI * 2) / 3;
+  const r = MAP_R * (th < knee ? (th / knee) * 0.85 : 0.85 + ((th - knee) / (Math.PI - knee)) * 0.15);
+  return flat < 1e-6 ? tileUv(tile, 0.5, 0.5) : tileUv(tile, 0.5 + (x / flat) * r, 0.5 + (z / flat) * r);
+}
+/** The mesh draws the first `seen` corners of its geometry and throws its shadow with the `cast` corners behind them (a plain, lighter body). */
+export function castWith(m: THREE.Mesh, seen: number, cast: number): void {
+  const g = m.geometry;
+  g.setDrawRange(0, seen);
+  m.onBeforeShadow = () => g.setDrawRange(seen, cast);
+  m.onAfterShadow = () => g.setDrawRange(0, seen);
+}
+/** Fills up what was pushed without a place in the atlas. */
+export function padUv(s: Soup): number[] {
+  const uv = (s.uv ??= []);
+  while (uv.length < (s.pos.length / 3) * 2) uv.push(0);
+  return uv;
+}
+/** The one way from a triangle list to a geometry. */
+export function soupGeo(s: Soup): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(s.pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(s.nrm, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(s.col, 3));
+  if (s.uv?.length) g.setAttribute('uv', new THREE.Float32BufferAttribute(padUv(s), 2));
+  return g;
 }
 type V = readonly [number, number, number];
 export type Tone = THREE.Color;
@@ -34,31 +105,34 @@ export const leafTone = (lo: PaletteName, mid: PaletteName, hi: PaletteName): Le
 /** A mix with a touch of a third colour: how the kinds get their own green. */
 const tint = (a: PaletteName, b: PaletteName, t: number, c: PaletteName, k: number): Tone => mixTone(a, b, t).clone().lerp(mixTone(c, c, 0), k);
 export const LEAF: Readonly<Record<'oak' | 'elm' | 'pine' | 'birch' | 'apple' | 'pear' | 'plum' | 'rowan' | 'blossom' | 'willow' | 'bush' | 'fern', LeafTone>> = {
-  oak: { lo: mixTone('pine', 'forest', 0.85), mid: mixTone('forest', 'green', 0.85), hi: mixTone('green', 'lime', 0.55) },
-  elm: { lo: mixTone('pine', 'forest', 0.4), mid: tint('forest', 'green', 0.45, 'sky', 0.05), hi: tint('green', 'lime', 0.2, 'sky', 0.1) },
-  pine: { lo: mixTone('pine', 'forest', 0.15), mid: tint('pine', 'forest', 0.7, 'sky', 0.03), hi: tint('forest', 'green', 0.6, 'sky', 0.08) },
-  birch: { lo: mixTone('green', 'lime', 0.2), mid: tint('green', 'lime', 0.85, 'butter', 0.1), hi: tint('lime', 'lime', 0, 'butter', 0.42) },
-  apple: { lo: mixTone('forest', 'green', 0.8), mid: mixTone('green', 'lime', 0.55), hi: tint('lime', 'lime', 0, 'butter', 0.16) },
-  pear: { lo: mixTone('forest', 'green', 0.9), mid: tint('green', 'lime', 0.5, 'cream', 0.08), hi: tint('green', 'lime', 0.85, 'cream', 0.32) },
+  oak: { lo: mixTone('pine', 'forest', 0.85), mid: mixTone('forest', 'green', 0.85), hi: tint('green', 'lime', 0.75, 'gold', 0.09) },
+  elm: { lo: mixTone('pine', 'forest', 0.4), mid: tint('forest', 'green', 0.45, 'sky', 0.05), hi: tint('green', 'lime', 0.3, 'gold', 0.03) },
+  pine: { lo: mixTone('pine', 'forest', 0.15), mid: tint('pine', 'forest', 0.7, 'sky', 0.03), hi: tint('forest', 'green', 0.95, 'sky', 0.05) },
+  birch: { lo: mixTone('green', 'lime', 0.2), mid: tint('green', 'lime', 0.85, 'butter', 0.1), hi: tint('lime', 'lime', 0, 'gold', 0.2) },
+  apple: { lo: mixTone('forest', 'green', 0.8), mid: mixTone('green', 'lime', 0.55), hi: tint('lime', 'lime', 0, 'gold', 0.12) },
+  pear: { lo: mixTone('forest', 'green', 0.9), mid: tint('green', 'lime', 0.5, 'cream', 0.08), hi: tint('lime', 'lime', 0, 'butter', 0.35) },
   plum: { lo: mixTone('pine', 'plum', 0.55), mid: tint('forest', 'plum', 0.6, 'orchid', 0.14), hi: tint('plum', 'orchid', 0.55, 'sand', 0.22) },
   rowan: { lo: mixTone('pine', 'forest', 0.9), mid: tint('forest', 'green', 0.85, 'gold', 0.03), hi: tint('green', 'lime', 0.45, 'gold', 0.05) },
   blossom: { lo: mixTone('orchid', 'rose', 0.35), mid: tint('rose', 'white', 0.35, 'orchid', 0.12), hi: mixTone('rose', 'white', 0.78) },
   willow: { lo: tint('forest', 'green', 0.75, 'steel', 0.06), mid: tint('green', 'lime', 0.4, 'silver', 0.08), hi: tint('green', 'lime', 0.8, 'cream', 0.14) },
-  bush: { lo: mixTone('pine', 'forest', 0.7), mid: mixTone('forest', 'green', 0.75), hi: mixTone('green', 'lime', 0.4) },
+  bush: { lo: mixTone('pine', 'forest', 0.7), mid: mixTone('forest', 'green', 0.75), hi: tint('green', 'lime', 0.55, 'gold', 0.04) },
   fern: { lo: mixTone('pine', 'forest', 0.8), mid: mixTone('forest', 'green', 0.85), hi: mixTone('green', 'lime', 0.25) },
 };
 /** Browns with the red taken out: living bark is grey-brown. */
 const barkTone = (a: PaletteName, b: PaletteName, t: number, grey: number): Tone => mixTone(a, b, t).clone().lerp(mixTone('slate', 'tan', 0.45), grey).lerp(mixTone('forest', 'oak', 0.45), 0.2);
 /** Bark, dark (foot, gaps) to light. Greyer than the wood of furniture: a living tree is not a plank. */
-export interface BarkTone { lo: Tone; hi: Tone; cut: Tone; ring: Tone }
+export interface BarkTone {
+  lo: Tone; hi: Tone; cut: Tone; ring: Tone;
+  /** The painted bark that lies on it (none = plain tones). */
+  tile?: Tile;
+}
 export const BARK: Readonly<Record<'oak' | 'pine' | 'birch' | 'fruit' | 'willow', BarkTone>> = {
-  oak: { lo: barkTone('walnut', 'outline', 0.45, 0.25), hi: barkTone('walnut', 'tan', 0.5, 0.42), cut: mixTone('tan', 'cream', 0.6), ring: mixTone('oak', 'tan', 0.6) },
-  pine: { lo: barkTone('walnut', 'outline', 0.5, 0.15), hi: barkTone('walnut', 'oak', 0.5, 0.25), cut: mixTone('tan', 'cream', 0.5), ring: mixTone('oak', 'tan', 0.5) },
-  fruit: { lo: barkTone('walnut', 'outline', 0.3, 0.1), hi: barkTone('walnut', 'clay', 0.5, 0.2), cut: mixTone('tan', 'cream', 0.6), ring: mixTone('oak', 'tan', 0.6) },
-  willow: { lo: barkTone('walnut', 'outline', 0.4, 0.5), hi: barkTone('walnut', 'tan', 0.5, 0.75), cut: mixTone('tan', 'cream', 0.6), ring: mixTone('oak', 'tan', 0.6) },
-  birch: { lo: mixTone('steel', 'silver', 0.35), hi: mixTone('silver', 'white', 0.75), cut: mixTone('cream', 'white', 0.3), ring: mixTone('sand', 'cream', 0.4) },
+  oak: { lo: barkTone('walnut', 'outline', 0.45, 0.25), hi: barkTone('oak', 'tan', 0.7, 0.12), cut: mixTone('tan', 'cream', 0.6), ring: mixTone('oak', 'tan', 0.6), tile: 'bark' },
+  pine: { lo: barkTone('walnut', 'outline', 0.5, 0.15), hi: barkTone('oak', 'tan', 0.35, 0.1), cut: mixTone('tan', 'cream', 0.5), ring: mixTone('oak', 'tan', 0.5), tile: 'bark' },
+  fruit: { lo: barkTone('walnut', 'outline', 0.3, 0.1), hi: barkTone('oak', 'tan', 0.55, 0.05), cut: mixTone('tan', 'cream', 0.6), ring: mixTone('oak', 'tan', 0.6), tile: 'bark' },
+  willow: { lo: barkTone('walnut', 'outline', 0.4, 0.5), hi: barkTone('oak', 'tan', 0.5, 0.6), cut: mixTone('tan', 'cream', 0.6), ring: mixTone('oak', 'tan', 0.6), tile: 'bark' },
+  birch: { lo: mixTone('steel', 'silver', 0.35), hi: mixTone('silver', 'white', 0.75), cut: mixTone('cream', 'white', 0.3), ring: mixTone('sand', 'cream', 0.4), tile: 'birchbark' },
 };
-export const BIRCH_MARK = mixTone('slate', 'dusk', 0.6);
 export const PEBBLE: readonly [Tone, Tone] = [mixTone('slate', 'steel', 0.35), mixTone('steel', 'silver', 0.45)];
 
 /** Which way a bunch's side faces there: a flower lies flat on it. */
@@ -114,6 +188,96 @@ export interface Bunch {
   /** Its own leaf colour (default: the crown's). */
   tone?: LeafTone;
 }
+/** One corner: place, normal, colour, atlas place. */
+interface Corner { p: V; n: V; c: Tone; uv: readonly [number, number] }
+/** One smooth triangle, wound so it looks the way its normals do; a normal that turns away from the face is pulled back. */
+function smooth(out: Soup, a: Corner, b: Corner, c: Corner): void {
+  ea.set(b.p[0] - a.p[0], b.p[1] - a.p[1], b.p[2] - a.p[2]);
+  eb.set(c.p[0] - a.p[0], c.p[1] - a.p[1], c.p[2] - a.p[2]);
+  fn.crossVectors(ea, eb);
+  if (fn.lengthSq() < 1e-13) return;
+  fn.normalize();
+  const flip = fn.x * (a.n[0] + b.n[0] + c.n[0]) + fn.y * (a.n[1] + b.n[1] + c.n[1]) + fn.z * (a.n[2] + b.n[2] + c.n[2]) < 0;
+  if (flip) fn.negate();
+  const uv = padUv(out);
+  for (const k of flip ? [a, c, b] : [a, b, c]) {
+    tn.set(k.n[0], k.n[1], k.n[2]).normalize();
+    const d = tn.dot(fn);
+    if (d < 0.05) tn.addScaledVector(fn, 0.06 - d).normalize();
+    out.pos.push(k.p[0], k.p[1], k.p[2]);
+    out.nrm.push(tn.x, tn.y, tn.z);
+    out.col.push(k.c.r, k.c.g, k.c.b);
+    uv.push(k.uv[0], k.uv[1]);
+  }
+}
+
+interface Low { v: Float32Array; tri: Uint8Array }
+const lows = new Map<string, Low>();
+function lowMesh(shape: CrownShape, lod: Lod): Low {
+  const key = shape + lod;
+  let m = lows.get(key);
+  if (!m) {
+    const [a, b] = MESHES[key]!.map((t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0)));
+    const q = new Int16Array(a!.buffer);
+    lows.set(key, (m = { v: Float32Array.from(q, (n, i) => n / (i % 6 < 3 ? 4000 : 32000)), tri: b! }));
+  }
+  return m;
+}
+/** 0 = close by (about 300 triangles), 1 = the hundreds (115), 2 = a wood (50), 3 = the horizon (25). */
+export type Lod = 0 | 1 | 2 | 3;
+export type { CrownShape } from './crownShapes.ts';
+export interface CanopyOpts {
+  /** Where the trunk's foot is. */
+  x?: number; y?: number; z?: number;
+  s?: number; yaw?: number;
+  /** Snow on the tops (0..1). */
+  snow?: number;
+}
+/** A whole painted crown over the foot of its trunk. */
+export function canopy(out: Soup, shape: CrownShape, lod: Lod, tone: LeafTone, o: CanopyOpts = {}): void {
+  put(out, shape, lod, tone.hi, o.x ?? 0, o.y ?? 0, o.z ?? 0, o.s ?? 1, o.s ?? 1, o.yaw ?? 0, o.snow ?? 0);
+}
+function put(out: Soup, shape: CrownShape, lod: Lod, tone: Tone, x: number, y: number, z: number, s: number, sy: number, yaw: number, snow: number, skip?: (p: V) => boolean): void {
+  const { v, tri } = lowMesh(shape, lod);
+  const core = CORE[shape];
+  const [c, n] = [Math.cos(yaw), Math.sin(yaw)];
+  const cold = snow > 0 ? tone.clone().lerp(WHITE, snow) : tone;
+  const at: Corner[] = [];
+  for (let i = 0; i < v.length; i += 6) {
+    const [px, py, pz] = [v[i]!, v[i + 1]!, v[i + 2]!];
+    const [nx, ny, nz] = [v[i + 3]! / s, v[i + 4]! / sy, v[i + 5]! / s];
+    at.push({
+      p: [x + (px * c + pz * n) * s, y + py * sy, z + (pz * c - px * n) * s], n: [nx * c + nz * n, ny, nz * c - nx * n],
+      c: tone, uv: crownUv(shape, px - core[0], py - core[1], pz - core[2]),
+    });
+  }
+  for (let i = 0; i < tri.length; i += 3) {
+    const [a, b, d] = [at[tri[i]!]!, at[tri[i + 1]!]!, at[tri[i + 2]!]!];
+    if (skip && skip(a.p) && skip(b.p) && skip(d.p)) continue;
+    // Snow lies plain on the top: the leaf picture would shine through it blue.
+    if (snow > 0 && v[tri[i]! * 6 + 4]! + v[tri[i + 1]! * 6 + 4]! + v[tri[i + 2]! * 6 + 4]! > 1.35) smooth(out, { ...a, c: cold, uv: [0, 0] }, { ...b, c: cold, uv: [0, 0] }, { ...d, c: cold, uv: [0, 0] });
+    else smooth(out, a, b, d);
+  }
+}
+
+/** The point on a painted crown `a` round it and `up` (-1..1, the height of the direction from its middle), `out` 1 = on the leaves. Fruit
+ *  and blooms sit there. In the crown's own space at s = 1, not turned. */
+export function onCanopy(shape: CrownShape, lod: Lod, a: number, up: number, out = 1): V {
+  const { v, tri } = lowMesh(shape, lod);
+  const core = new THREE.Vector3(...CORE[shape]);
+  const k = Math.sqrt(1 - up * up);
+  const ray = new THREE.Ray(core, new THREE.Vector3(Math.cos(a) * k, up, Math.sin(a) * k));
+  const p = [0, 1, 2].map(() => new THREE.Vector3());
+  const hit = new THREE.Vector3();
+  let far = 0;
+  for (let i = 0; i < tri.length; i += 3) {
+    p.forEach((q, j) => q.fromArray(v, tri[i + j]! * 6));
+    if (ray.intersectTriangle(p[0]!, p[1]!, p[2]!, false, hit)) far = Math.max(far, hit.distanceTo(core));
+  }
+  const at = ray.at(far * out, hit);
+  return [at.x, at.y, at.z];
+}
+
 export interface CrownOpts {
   seed?: number;
   /** Everything times this. */
@@ -134,107 +298,23 @@ export function tier(count: number, R: number, y: number, r: number, h: number, 
   });
 }
 
-/** Rings of one bunch: [radius, height (of h), share of the leaf tone: 1 light .. 0 dark, half a side turned]. */
-const LUMP = {
-  1: [[0.68, 0.7, 0.58], [1, -0.08, 0.26]],
-  2: [[0.66, 0.74, 0.6], [1, 0.12, 0.44], [0.84, -0.5, 0.14]],
-} as const;
-
 /**
- * A crown out of leaf bunches round the trunk's line at (0, 0, 0). Side bunches lean outward so their light tops show from the side, low
- * ones are darker than high ones, and a corner that touches another bunch is darker still. A face inside another bunch is left out.
+ * A crown out of loose painted clumps round (0, 0, 0): bushes, hedges, odd trees. Low ones are darker than high ones; a triangle inside another
+ * clump is left out. A clump costs 16 (rows 1), 26 (full) or 44 triangles (n 8 and up).
  */
 export function crown(out: Soup, list: readonly Bunch[], tone: LeafTone, o: CrownOpts = {}): void {
   const s = o.s ?? 1;
   const seed = o.seed ?? 1;
-  const snow = o.snow ?? 0;
   const ys = list.map((b) => b.y);
   const [y0, y1] = [Math.min(...ys), Math.max(...ys)];
-  const cx = list.reduce((k, b) => k + b.x, 0) / list.length;
-  const cz = list.reduce((k, b) => k + b.z, 0) / list.length;
-  const lumps = list.map((b, i) => {
-    const n = b.n ?? 6;
-    const [dx, dz] = [b.x - cx, b.z - cz];
-    const far = Math.hypot(dx, dz);
-    const lean = Math.min(0.42, (far / b.r) * 0.32) * (o.open ? 0.7 : 1);
-    const [ux, uz] = far > 0.01 ? [dx / far, dz / far] : [1, 0];
-    const [cl, sl] = [Math.cos(lean), Math.sin(lean)];
-    const mid: V = [b.x * s, b.y * s, b.z * s];
-    const at = (a: number, rr: number, h: number): V => {
-      const [px, py, pz] = [Math.cos(a) * rr * b.r, h * b.h, Math.sin(a) * rr * b.r];
-      // Lean the lump over toward (ux, uz).
-      const along = px * ux + pz * uz;
-      const [na, ny] = [along * cl + py * sl, py * cl - along * sl];
-      return [mid[0] + (px + (na - along) * ux) * s, mid[1] + ny * s, mid[2] + (pz + (na - along) * uz) * s];
-    };
-    const yaw = dent(i, seed, 9) * Math.PI * 2;
-    const count = LUMP[b.rows ?? 2].length;
-    const rings = LUMP[b.rows ?? 2].map(([rr, h], j) => Array.from({ length: n }, (_v, k): V => {
-      const w = dent(k, seed + i * 5, j + 1);
-      // SOFT CLUMPS (24 Dec, model sheet v3-bomen): every other corner of the light cap and of the lowest rim stands out and hangs a
-      // little, so both end in round lobes; the normals run round (soft below), so a clump reads as one soft lump, not as a cut stone.
-      const rim = j === count - 1;
-      const lobe = k % 2 ? -1 : 1;
-      return at(((k + (j % 2) * 0.5) / n) * Math.PI * 2 + yaw, rr * (0.95 + 0.1 * w) * (1 + lobe * (j === 0 ? 0.12 : rim ? 0.08 : 0)), h + (j ? (w - 0.5) * 0.1 : 0) - (j === 0 ? lobe * 0.1 : rim ? lobe * 0.12 : 0));
-    }));
-    const faces: [V, V, V, number, number, number][] = [];
-    const top = rings[0]!;
-    // The light domed cap (1 = the cap colour).
-    const peak = at(0, 0, 1.04);
-    for (let k = 0; k < n; k++) faces.push([peak, top[k]!, top[(k + 1) % n]!, 1, 0.9, 0.9]);
-    const light = LUMP[b.rows ?? 2].map((r) => r[2]);
-    for (let j = 0; j + 1 < rings.length; j++) {
-      const [a, c, la, lc] = [rings[j]!, rings[j + 1]!, light[j]!, light[j + 1]!];
-      for (let k = 0; k < n; k++) {
-        const m = (k + 1) % n;
-        // Every other ring stands half a side further.
-        if (j % 2 === 0) faces.push([a[k]!, a[m]!, c[k]!, la, la, lc], [a[m]!, c[k]!, c[m]!, la, lc, lc]);
-        else faces.push([a[k]!, a[m]!, c[m]!, la, la, lc], [a[k]!, c[k]!, c[m]!, la, lc, lc]);
-      }
-    }
-    const planes = (list2: typeof faces): [V, number][] => list2.map(([p, q, r]) => {
-      ea.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
-      eb.set(r[0] - p[0], r[1] - p[1], r[2] - p[2]);
-      fn.crossVectors(ea, eb).normalize();
-      const d = fn.x * (p[0] - mid[0]) + fn.y * (p[1] - mid[1]) + fn.z * (p[2] - mid[2]);
-      return d < 0 ? [[-fn.x, -fn.y, -fn.z], -d] : [[fn.x, fn.y, fn.z], d];
-    });
-    const last = rings[rings.length - 1]!;
-    const foot = at(0, 0, b.rows === 1 ? -0.62 : -0.86);
-    const under: typeof faces = last.map((p, k) => [p, last[(k + 1) % n]!, foot, light[light.length - 1]!, light[light.length - 1]!, 0]);
-    // What counts as inside: the closed lump, or for an open one everything above its rim.
-    const walls = planes([...faces, ...under]);
-    if (!o.open) faces.push(...under);
-    return { b, i, mid, faces, walls };
+  list.forEach((b, i) => {
+    const t = b.tone ?? tone;
+    const level = y1 > y0 ? (b.y - y0) / (y1 - y0) : 1;
+    const own = t.hi.clone().lerp(t.mid, Math.max(0, 0.42 * (1 - level) + (dent(i, seed, 4) - 0.5) * 0.3));
+    const lod: Lod = (b.n ?? 6) >= 8 ? 1 : b.rows === 1 ? 3 : 2;
+    put(out, 'clump', lod, own, b.x * s, b.y * s, b.z * s, b.r * s, b.h * s, dent(i, seed, 9) * 6.28, o.snow ?? 0, (p) =>
+      list.some((q) => q !== b && Math.hypot((p[0] / s - q.x) / q.r, (p[1] / s - q.y) / q.h, (p[2] / s - q.z) / q.r) < 0.82));
   });
-  const inside = (p: V, l: (typeof lumps)[number]): boolean => l.walls.every(([m, d]) => m[0] * (p[0] - l.mid[0]) + m[1] * (p[1] - l.mid[1]) + m[2] * (p[2] - l.mid[2]) < d - 1e-4);
-  /** 0 = free, 1 = deep in the crease against another bunch. */
-  const crease = (p: V, me: (typeof lumps)[number]): number => {
-    let k = 0;
-    for (const l of lumps) {
-      if (l === me) continue;
-      const d = Math.hypot((p[0] - l.mid[0]) / (l.b.r * s), (p[1] - l.mid[1]) / (l.b.h * s), (p[2] - l.mid[2]) / (l.b.r * s));
-      // Under a bunch is darker than beside or on top of it.
-      const above = l.mid[1] - p[1] > 0 ? 1 : 0.45;
-      k = Math.max(k, Math.min(1, Math.max(0, (1.32 - d) / 0.55)) * above);
-    }
-    return k;
-  };
-  for (const me of lumps) {
-    const t = me.b.tone ?? tone;
-    const level = y1 > y0 ? (me.b.y - y0) / (y1 - y0) : 1;
-    const own = (dent(me.i, seed, 4) - 0.5) * 0.22 - (1 - level) * 0.2;
-    const paint = (p: V, light: number): Tone => {
-      const cap = light >= 0.9;
-      const k = Math.max(0, Math.min(1, light + own - crease(p, me) * (cap ? 0.25 : 0.45)));
-      const c = mixed(t, k);
-      return snow > 0 ? c.lerp(WHITE, snow * (cap ? 1 : light > 0.6 ? 0.7 : 0)) : c;
-    };
-    for (const [a, b, c, la, lb, lc] of me.faces) {
-      if (lumps.some((l) => l !== me && inside(a, l) && inside(b, l) && inside(c, l))) continue;
-      facet(out, a, b, c, paint(a, la), paint(b, lb), paint(c, lc), me.mid, 0.86);
-    }
-  }
 }
 /** A point on the outside of a bunch: `a` round it, `up` -1..1, `reach` 1 = its very corners. Fruit and blooms sit there. */
 export function onBunch(b: Bunch, a: number, up: number, s = 1, reach = 0.93): V {
@@ -344,12 +424,18 @@ export interface TrunkOpts {
   /** Closes the top flat (a sawn or broken end). */
   cap?: boolean;
   seed?: number;
+  /** A bough (no knot in its bark). */
+  arm?: boolean;
 }
-/** A trunk or thick bough along a bent line; its foot flares into roots. n x 2 triangles a piece (n for a closed top, or a tip of radius 0). */
+/** A trunk or thick bough along a bent line, smooth and round; its foot flares into roots. n x 2 triangles a piece (n for a closed top, or a
+ *  tip of radius 0). Painted bark lies on it once, top to foot; `o.arm` = a bough: the plain part of the bark, without the knot. */
 export function trunk(out: Soup, x: number, y: number, z: number, o: TrunkOpts, bark: BarkTone): void {
   const n = o.n ?? 6;
   const L = o.line;
-  const ring = (i: number): V[] => {
+  const far = [0];
+  for (let i = 1; i < L.length; i++) far.push(far[i - 1]! + Math.hypot(L[i]![0] - L[i - 1]![0], L[i]![1] - L[i - 1]![1], L[i]![2] - L[i - 1]![2]));
+  const long = far[far.length - 1]! || 1;
+  const ring = (i: number): Corner[] => {
     const [px, py, pz, r] = L[i]!;
     const a = L[Math.max(0, i - 1)]!;
     const b = L[Math.min(L.length - 1, i + 1)]!;
@@ -359,27 +445,28 @@ export function trunk(out: Soup, x: number, y: number, z: number, o: TrunkOpts, 
     const u = Math.abs(up.y) > 0.95 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(up.z, 0, -up.x).normalize();
     const w = u.clone().cross(up).normalize();
     const u2 = up.clone().cross(w).normalize();
-    return Array.from({ length: n }, (_v, k) => {
+    const k0 = far[i]! / long;
+    const plain = bark.lo.clone().lerp(bark.hi, Math.min(1, 0.25 + k0));
+    const tone = bark.tile ? (i === 0 ? bark.hi.clone().lerp(bark.lo, 0.2) : bark.hi) : plain;
+    // A flaring foot looks a little upward.
+    const flare = i === 0 && o.roots ? 0.55 : 0;
+    return Array.from({ length: n + 1 }, (_v, k) => {
       const t = (k / n) * Math.PI * 2 + (o.seed ?? 0);
       const f = i === 0 && o.roots ? (k % 2 ? 0.92 : 1 + o.roots * 0.6) : 1;
-      const [c, s] = [Math.cos(t) * r * f, Math.sin(t) * r * f];
-      return [x + px + u2.x * c + w.x * s, y + py + u2.y * c + w.y * s, z + pz + u2.z * c + w.z * s] as const;
+      const [c, s] = [Math.cos(t), Math.sin(t)];
+      const nn: V = [u2.x * c + w.x * s, u2.y * c + w.y * s, u2.z * c + w.z * s];
+      const v = o.arm ? 0.78 - 0.24 * k0 : 0.985 - 0.97 * k0;
+      return { p: [x + px + nn[0] * r * f, y + py + nn[1] * r * f, z + pz + nn[2] * r * f], n: [nn[0], nn[1] + flare, nn[2]], c: tone, uv: bark.tile ? tileUv(bark.tile, 0.015 + (k / n) * 0.97, v) : [0, 0] };
     });
   };
   let lo = ring(0);
   for (let i = 0; i + 1 < L.length; i++) {
     const hi = ring(i + 1);
-    const [a, b] = [L[i]!, L[i + 1]!];
-    const mid: V = [x + (a[0] + b[0]) / 2, y + (a[1] + b[1]) / 2, z + (a[2] + b[2]) / 2];
     for (let k = 0; k < n; k++) {
-      const m = (k + 1) % n;
-      // Ridges: every other side a shade darker, like split bark.
-      const c0 = (k % 2 ? bark.lo : bark.lo.clone().lerp(bark.hi, 0.35)).clone().lerp(bark.hi, (i / L.length) * 0.6);
-      const c1 = k % 2 ? bark.hi.clone().lerp(bark.lo, 0.3) : bark.hi;
-      if (b[3] <= 0.001) facet(out, lo[k]!, lo[m]!, hi[0]!, c0, c0, c1, mid, 0.7);
+      if (L[i + 1]![3] <= 0.001) smooth(out, lo[k]!, lo[k + 1]!, hi[k]!);
       else {
-        facet(out, lo[k]!, lo[m]!, hi[m]!, c0, c0, c1, mid, 0.7);
-        facet(out, lo[k]!, hi[m]!, hi[k]!, c0, c1, c1, mid, 0.7);
+        smooth(out, lo[k]!, lo[k + 1]!, hi[k + 1]!);
+        smooth(out, lo[k]!, hi[k + 1]!, hi[k]!);
       }
     }
     lo = hi;
@@ -387,39 +474,81 @@ export function trunk(out: Soup, x: number, y: number, z: number, o: TrunkOpts, 
   if (!o.cap) return;
   const e = L[L.length - 1]!;
   const c: V = [x + e[0], y + e[1], z + e[2]];
-  for (let k = 0; k < n; k++) facet(out, c, lo[k]!, lo[(k + 1) % n]!, bark.ring, bark.cut, bark.cut, [c[0], c[1] - 1, c[2]], 0);
+  for (let k = 0; k < n; k++) facet(out, c, lo[k]!.p, lo[k + 1]!.p, bark.ring, bark.cut, bark.cut, [c[0], c[1] - 1, c[2]], 0);
 }
 
+/** Boughs round one shelf of a fir (as painted). */
+const BOUGHS = 7;
+/** The place on the painted fir shelf: `a` round it, `rr` 0 = its middle .. 1 = the tips of the boughs. */
+export const firUv = (a: number, rr: number): readonly [number, number] => tileUv('fir', 0.5 + Math.cos(a) * rr * MAP_R * 0.985, 0.5 + Math.sin(a) * rr * MAP_R * 0.985);
 /**
- * One shelf of a pine: a thick round skirt with a scalloped rim that hangs a little, light on its shoulder and dark below. n is even.
- * Triangles: 4n (open 3n); `full` = a bent shoulder, 2n more.
+ * One shelf of a fir, its rim at (x, y, z): 7 rounded boughs that hang a little, painted light on their backs, and a flat dark underside.
+ * Triangles: 42 (open 21; `coarse` 28 / 14); `full` = close by: a bent shoulder and a thick rim, 126 (open 105).
  */
-export function pineSkirt(out: Soup, x: number, y: number, z: number, r: number, h: number, n: number, turn: number, tone: LeafTone, seed: number, open = false, snow = 0, full = false): void {
-  const at = (k: number, rr: number, yy: number): V => {
-    const a = (k / n) * Math.PI * 2 + turn;
-    return [x + Math.cos(a) * rr, y + yy, z + Math.sin(a) * rr];
+export function pineSkirt(out: Soup, x: number, y: number, z: number, r: number, h: number, turn: number, tone: LeafTone, o: { open?: boolean; snow?: number; full?: boolean; coarse?: boolean; /** The topmost shelf: no shade of another one above it. */ tip?: boolean } = {}): void {
+  // Round a bough: the notch, then its broad end (one corner when coarse).
+  const per = o.coarse ? 2 : 3;
+  const n = BOUGHS * per;
+  const cold = o.snow ? tone.hi.clone().lerp(WHITE, o.snow) : tone.hi;
+  // Snow lies white on the shelf and lets the green tips show.
+  const edge = o.snow ? tone.mid : tone.hi;
+  const low = tone.lo;
+  const at = (k: number, rr: number, yy: number, up: number, c: Tone, flat = false): Corner => {
+    const part = ((k % per) + per) % per;
+    const a = ((Math.floor(k / per) + (per === 2 ? part / 2 : [0, 0.3, 0.7][part]!)) / BOUGHS) * Math.PI * 2;
+    const [cx, sz] = [Math.cos(a + turn), Math.sin(a + turn)];
+    return { p: [x + cx * rr * r, y + yy * h, z + sz * rr * r], n: [cx * (1 - up), flat ? -1 : up, sz * (1 - up)], c, uv: flat || o.snow ? [0, 0] : tileUv('fir', 0.5 + Math.cos(a) * on(rr), 0.5 + Math.sin(a) * on(rr)) };
   };
-  const mid: V = [x, y + h * 0.15, z];
-  const cold = (c: Tone, k: number): Tone => (snow ? c.clone().lerp(WHITE, snow * k) : c);
-  const top = at(0, 0, h);
-  // Every other corner is the end of a bough: further out and lower.
-  const rim = (k: number): V => (k % 2 ? at(k, r * 0.84, h * 0.15) : at(k, r * (1 + 0.08 * dent(k % n, seed, 3)), -h * 0.04));
-  const low = (k: number): V => (k % 2 ? at(k, r * 0.76, h * 0.02) : at(k, r * 0.9, -h * 0.2));
-  const bend = (k: number): V => at(k, r * (k % 2 ? 0.52 : 0.58), h * 0.46);
-  const under: V = [x, y + h * 2, z];
-  const inner = at(0, 0, h * 0.05);
-  const [cap, mids, gap, deep] = [cold(tone.hi, 1), cold(tone.mid.clone().lerp(tone.hi, 0.35), 0.5), cold(tone.mid, 0.6), tone.lo.clone().lerp(tone.mid, 0.25)];
+  const on = (rr: number): number => MAP_R * 0.985 * (o.tip ? 0.4 + 0.6 * rr : rr);
+  const tip = (k: number): boolean => k % per !== 0;
+  const rim = (k: number): Corner => (tip(k) ? at(k, 1, -0.05, 0.42, edge) : at(k, 0.86, 0.1, 0.5, edge));
+  const bend = (k: number): Corner => (tip(k) ? at(k, 0.6, 0.46, 0.62, cold) : at(k, 0.55, 0.42, 0.55, cold));
+  const lip = (k: number): Corner => {
+    const c = tip(k) ? at(k, 0.93, -0.17, -0.3, low, true) : at(k, 0.8, 0, -0.3, low, true);
+    return { ...c, n: [c.p[0] - x, -0.4 * r, c.p[2] - z] };
+  };
+  const heart: Corner = { p: [x, y + h * 0.06, z], n: [0, -1, 0], c: low, uv: [0, 0] };
   for (let k = 0; k < n; k++) {
-    const m = k + 1;
-    const [ck, cm] = k % 2 ? [gap, mids] : [mids, gap];
-    if (full) {
-      facet(out, top, bend(k), bend(m), cap, cap, cap, mid, 0.65);
-      facet(out, bend(k), rim(k), rim(m), cap, ck, cm, mid, 0.65);
-      facet(out, bend(k), rim(m), bend(m), cap, cm, cap, mid, 0.65);
-    } else facet(out, top, rim(k), rim(m), cap, ck, cm, mid, 0.65);
-    facet(out, rim(k), low(k), low(m), gap, deep, deep, mid, 0.6);
-    facet(out, rim(k), low(m), rim(m), gap, deep, gap, mid, 0.6);
-    if (!open) facet(out, inner, low(k), low(m), tone.lo, tone.lo, tone.lo, under, 0);
+    const top: Corner = { ...at(k, 0, 1, 0.7, cold), n: at(k, 0.1, 1, 0.55, cold).n };
+    if (o.full) {
+      smooth(out, top, bend(k), bend(k + 1));
+      smooth(out, bend(k), rim(k), rim(k + 1));
+      smooth(out, bend(k), rim(k + 1), bend(k + 1));
+      smooth(out, rim(k), lip(k), lip(k + 1));
+      smooth(out, rim(k), lip(k + 1), rim(k + 1));
+      if (!o.open) smooth(out, heart, { ...lip(k), n: heart.n }, { ...lip(k + 1), n: heart.n });
+    } else {
+      smooth(out, top, rim(k), rim(k + 1));
+      if (!o.open) smooth(out, heart, { ...rim(k), n: heart.n, c: low, uv: [0, 0] }, { ...rim(k + 1), n: heart.n, c: low, uv: [0, 0] });
+    }
+  }
+}
+
+/** The leafy dome of a berry bush: painted rows of pointed leaves on a round heap with a ragged rim. 50 triangles, `coarse` 24. Middle (x, y, z). */
+export function leafyDome(out: Soup, x: number, y: number, z: number, r: number, h: number, yaw: number, tone: LeafTone, coarse = false, snow = 0): void {
+  const n = coarse ? 6 : 10;
+  const cold = snow ? tone.hi.clone().lerp(WHITE, snow) : tone.hi;
+  const at = (a: number, th: number, k: number, c = tone.hi): Corner => {
+    const d: V = [Math.sin(th) * Math.cos(a), Math.cos(th), Math.sin(th) * Math.sin(a)];
+    const [ca, sa] = [Math.cos(yaw), Math.sin(yaw)];
+    return { p: [x + (d[0] * ca + d[2] * sa) * r * k, y + d[1] * h * k, z + (d[2] * ca - d[0] * sa) * r * k], n: [d[0] * ca + d[2] * sa, d[1] + 0.25, d[2] * ca - d[0] * sa], c, uv: crownUv('leafy', ...d) };
+  };
+  const step = (Math.PI * 2) / n;
+  const top = at(0, 0.001, 1, cold);
+  for (let i = 0; i < n; i++) {
+    const a = i * step;
+    const [p, q] = [at(a, 0.72, 1.03, cold), at(a + step, 0.72, 1.03, cold)];
+    // The leaf tips stand out over the row below.
+    const [t0, m, t1] = [at(a, 1.55, 1.05), at(a + step / 2, 1.42, 1), at(a + step, 1.55, 1.05)];
+    smooth(out, top, p, q);
+    smooth(out, p, t0, coarse ? t1 : m);
+    if (coarse) smooth(out, p, t1, q);
+    else {
+      smooth(out, p, m, q);
+      smooth(out, m, t1, q);
+      smooth(out, m, at(a + step / 2, 1.72, 0.98), i % 2 ? t0 : t1);
+    }
+    if (coarse) smooth(out, t0, at(a + step / 2, 1.9, 0.95), t1);
   }
 }
 
@@ -440,8 +569,8 @@ export function strand(out: Soup, x: number, y: number, z: number, a: number, le
     for (let k = 0; k < 4; k++) {
       const m = (k + 1) % 4;
       const [ca, cb] = k === 3 ? [tone.lo, tone.lo] : [col[i]!.clone().lerp(tone.lo, 0.45 * (1 - side[k]!)), col[i + 1]!.clone().lerp(tone.lo, 0.45 * (1 - side[k]!))];
-      facet(out, p[k]!, p[m]!, q[m]!, ca, ca, cb, mid, 0.7);
-      facet(out, p[k]!, q[m]!, q[k]!, ca, cb, cb, mid, 0.7);
+      facet(out, p[k]!, p[m]!, q[m]!, ca, ca, cb, mid, 1);
+      facet(out, p[k]!, q[m]!, q[k]!, ca, cb, cb, mid, 1);
     }
   }
   const [first, e] = [rows[0]!, rows[3]!];
@@ -449,8 +578,8 @@ export function strand(out: Soup, x: number, y: number, z: number, a: number, le
   facet(out, first[0], first[1], first[2], tone.mid, tone.mid, tone.mid, below, 0);
   facet(out, first[0], first[2], first[3], tone.mid, tone.mid, tone.mid, below, 0);
   const above: V = [e[0][0], y + 1, e[0][2]];
-  facet(out, e[0], e[1], e[2], tone.lo, tone.lo, tone.lo, above, 0);
-  facet(out, e[0], e[2], e[3], tone.lo, tone.lo, tone.lo, above, 0);
+  facet(out, e[0], e[1], e[2], tone.hi, tone.hi, tone.hi, above, 0);
+  facet(out, e[0], e[2], e[3], tone.hi, tone.hi, tone.hi, above, 0);
 }
 /** A leaf tone from dark (0) to light (1). */
 function mixed(t: LeafTone, k: number): Tone {
@@ -504,23 +633,30 @@ export function frond(out: Soup, x: number, y: number, z: number, a: number, len
   both(p(0, -0.12), p(0, 0.12), p(1, 0), tone.lo, tone.lo, tone.mid);
 }
 
-/** A round fruit or berry with a lit top. `n` 3 = 9 triangles, 4 = 12, 5 = 20 with a dimple. */
+/** A round smooth fruit or berry with a lit top. `n` 3 = 12 triangles, 4 = 16, 5 = 26 with a dimple and a stalk. */
 export function fruit(out: Soup, x: number, y: number, z: number, r: number, n: 3 | 4 | 5, skin: Tone, light: Tone, dark: Tone): void {
-  const mid: V = [x, y, z];
-  const at = (k: number, rr: number, yy: number, o = 0): V => [x + Math.cos(((k + o) / n) * Math.PI * 2) * rr * r, y + yy * r, z + Math.sin(((k + o) / n) * Math.PI * 2) * rr * r];
-  const [top, bot]: [V, V] = [[x, y + r * (n === 5 ? 0.72 : 1), z], [x, y - r * 0.95, z]];
-  for (let k = 0; k < n; k++) {
-    const [a0, a1, b0, b1] = n === 5 ? [at(k, 0.72, 0.78), at(k + 1, 0.72, 0.78), at(k, 0.92, -0.25), at(k + 1, 0.92, -0.25)] : [at(k, 0.95, 0.2), at(k + 1, 0.95, 0.2), at(k, 0.95, 0.2), at(k + 1, 0.95, 0.2)];
-    if (n === 5) facet(out, top, a0, a1, dark, light, light, [x, y - r, z], 0);
-    else facet(out, top, a0, a1, light, skin, skin, mid, 0.7);
+  const q = n === 5 ? 6 : n;
+  const at = (k: number, rr: number, yy: number, c: Tone): Corner => {
+    const a = (k / q) * Math.PI * 2;
+    return { p: [x + Math.cos(a) * rr * r, y + yy * r, z + Math.sin(a) * rr * r], n: [Math.cos(a) * rr, yy, Math.sin(a) * rr], c, uv: [0, 0] };
+  };
+  for (let k = 0; k < q; k++) {
     if (n === 5) {
-      facet(out, a0, a1, b1, light, skin, skin, mid, 0.8);
-      facet(out, a0, b1, b0, light, skin, skin, mid, 0.8);
-      facet(out, bot, b0, b1, dark, skin, skin, mid, 0.8);
-    } else if (n === 4) {
-      facet(out, bot, a0, a1, dark, skin, skin, mid, 0.7);
-    } else facet(out, bot, a0, a1, dark, skin, skin, mid, 0.7);
+      const [a, b, c, d] = [at(k, 0.72, 0.72, light), at(k + 1, 0.72, 0.72, light), at(k, 0.98, -0.12, skin), at(k + 1, 0.98, -0.12, skin)];
+      smooth(out, { ...at(0, 0, 0.66, dark), n: [0, 1, 0] }, a, b);
+      smooth(out, a, c, d);
+      smooth(out, a, d, b);
+      smooth(out, at(0, 0, -0.95, dark), c, d);
+    } else {
+      const [a, b, c, d] = [at(k, 0.95, 0.42, light), at(k + 1, 0.95, 0.42, light), at(k + 0.5, 0.95, -0.42, skin), at(k + 1.5, 0.95, -0.42, skin)];
+      smooth(out, at(0, 0, 1, light), a, b);
+      smooth(out, a, c, b);
+      smooth(out, b, c, d);
+      smooth(out, at(0, 0, -1, dark), c, d);
+    }
   }
+  if (n === 5) facet(out, [x - 0.06 * r, y + 0.6 * r, z], [x + 0.14 * r, y + 0.6 * r, z], [x + 0.18 * r, y + 1.15 * r, z + 0.05 * r], dark, dark, dark, [x, y + 0.7 * r, z - r], 0);
+  if (n === 5) facet(out, [x - 0.06 * r, y + 0.6 * r, z - 0.004], [x + 0.14 * r, y + 0.6 * r, z - 0.004], [x + 0.18 * r, y + 1.15 * r, z + 0.046 * r], dark, dark, dark, [x, y + 0.7 * r, z + r], 0);
 }
 
 /** An open flower lying on a crown, facing (dx, dy, dz): five round petals and a gold heart. 13 triangles (`petals` 4: 8 + 3). */
@@ -609,19 +745,3 @@ export function stump(out: Soup, x: number, y: number, z: number, o: StumpOpts, 
   }
 }
 
-/** Dark bark marks round a birch trunk, a hair proud of it: 2 triangles each. */
-export function birchMarks(out: Soup, x: number, y: number, z: number, h: number, r0: number, r1: number, count: number, seed: number, dx = 0): void {
-  for (let i = 0; i < count; i++) {
-    const f = (i + 0.55) / (count + 0.4);
-    const a = i * 2.4 + seed;
-    const r = (r0 + (r1 - r0) * f) * 1.03;
-    const w = 0.55 + 0.25 * dent(i, seed, 3);
-    const ph = 0.05 * h * (0.7 + 0.6 * dent(i, seed, 4));
-    const at = (da: number, yy: number, rr = r): V => [x + dx * f + Math.cos(a + da) * rr, y + h * f + yy, z + Math.sin(a + da) * rr];
-    const c: V = [x + dx * f, y + h * f, z];
-    // Two slivers that meet in front, so the mark wraps the trunk instead of cutting into it.
-    const [l, m0, m1, q] = [at(-w, 0), at(0, -ph, r * 1.05), at(0, ph, r * 1.05), at(w, ph * 0.4)];
-    facet(out, l, m0, m1, BIRCH_MARK, BIRCH_MARK, BIRCH_MARK, c, 0.3);
-    facet(out, m0, q, m1, BIRCH_MARK, BIRCH_MARK, BIRCH_MARK, c, 0.3);
-  }
-}

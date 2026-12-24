@@ -4,6 +4,7 @@
 // the hour of the day and the falling snow are the whole park's (woods/woodsScene.ts, 24 Dec 2026: pond and wood are one place). The trees
 // (chop, fall, stump, regrow) and the bobber belong to the place (game/lakePlay3d.ts) because they change. No rules here.
 import * as THREE from 'three';
+import { leafTexture } from '../nature/foliage.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { woodGeometry } from './woodlandKit.ts';
 import { isPierCell, isWaterCell, LAKE_BUSHES, LAKE_COLS, LAKE_PIER, LAKE_POND_DECOR, LAKE_ROWS, terrainAt } from '@pixel-hotel/shared';
@@ -106,10 +107,12 @@ function baked(from: readonly THREE.InstancedMesh[]): THREE.Mesh {
       out.setAttribute('position', g.getAttribute('position'));
       out.setAttribute('normal', g.getAttribute('normal'));
       out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      // The leaf kit's place in its atlas; everything else is plain (the white corner).
+      out.setAttribute('uv', own ? g.getAttribute('uv') : new THREE.BufferAttribute(new Float32Array(n * 2), 2));
       parts.push(out);
     }
   }
-  const mesh = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
+  const mesh = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ vertexColors: true, map: leafTexture(), roughness: 0.9 }));
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
 }
@@ -170,7 +173,7 @@ export function buildPondGarden(winter: boolean): PondGarden {
   still.push(instanced(new THREE.CylinderGeometry(0.06, 0.07, 0.8, 6), mat('walnut'), posts));
 
   // Bushes and flower bushes of the woodland kit, each kind one instanced mesh.
-  const leaves = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+  const leaves = new THREE.MeshStandardMaterial({ vertexColors: true, map: leafTexture(), roughness: 0.9 });
   for (const kind of ['bush', 'bloom'] as const) {
     const at = LAKE_BUSHES.flatMap((b, i) => ((i % 3 === 0) === (kind === 'bloom') ? [placeAt(b.x / U, -0.02, b.y / U - 0.15, 0.78, 0.78, 0.78, hash2(i, 4, 3) * 6.28)] : []));
     if (at.length) still.push(instanced(woodGeometry(kind, 1), leaves, at));

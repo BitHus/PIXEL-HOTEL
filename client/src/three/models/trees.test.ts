@@ -43,18 +43,30 @@ describe('WG2 tree art (models/trees.ts)', () => {
   it('colours: no black surfaces, several tones, and every full tree is mostly green leaf', () => {
     for (const kind of TREE_ART_KINDS) {
       for (const stage of TREE_STAGES) {
-        const c = treeGeometry(kind, stage).getAttribute('color');
+        const g = treeGeometry(kind, stage);
+        const c = g.getAttribute('color');
+        const isGreen = (i: number): boolean => c.getY(i) > c.getX(i) && c.getY(i) > c.getZ(i);
         const seen = new Set<string>();
-        let green = 0;
         for (let i = 0; i < c.count; i++) {
           const [r, gr, b] = [c.getX(i), c.getY(i), c.getZ(i)];
           expect(Math.max(r, gr, b), `${kind}:${stage} vertex ${i}`).toBeGreaterThan(0.035); // linear light
-          if (gr > r && gr > b) green++;
           seen.add(`${r.toFixed(2)},${gr.toFixed(2)},${b.toFixed(2)}`);
         }
         if (stage === 'full') {
           expect(seen.size, `${kind} full has 5+ tones`).toBeGreaterThanOrEqual(5);
-          expect(green / c.count, `${kind} full is mostly leaf`).toBeGreaterThan(0.5);
+          // By surface: the painted crowns have few corners, a small apple has many.
+          const pos = g.getAttribute('position');
+          const ix = g.getIndex()!;
+          const p = [0, 1, 2].map(() => new THREE.Vector3());
+          const tri = new THREE.Triangle(p[0], p[1], p[2]);
+          let [green, all] = [0, 0];
+          for (let i = 0; i < ix.count; i += 3) {
+            p.forEach((v, k) => v.fromBufferAttribute(pos, ix.getX(i + k)));
+            all += tri.getArea();
+            if ([0, 1, 2].every((k) => isGreen(ix.getX(i + k)))) green += tri.getArea();
+          }
+          expect(green / all, `${kind} full is mostly leaf`).toBeGreaterThan(0.5);
+          for (const f of ['pear', 'plum', 'rowan', 'blossom'] as const) if (kind === 'fruit') expect(treeGeometry(kind, stage, f).userData.tris, f).toBeLessThanOrEqual(TREE_TRI_BUDGET);
         }
       }
     }

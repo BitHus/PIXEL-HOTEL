@@ -43,7 +43,9 @@ export function groundY(x: number, z: number): number {
   return smooth(0, 7, deep) * (1.1 + 0.5 * Math.sin(x * 0.31 + 1) * Math.cos(z * 0.27)) + 0.07 * Math.sin(x * 1.7) * Math.sin(z * 1.5) * clamp01(deep);
 }
 
-export interface Growth { kind: WoodKind; v: number; x: number; y: number; z: number; yaw: number; s: number; tone: number }
+export interface Growth { kind: WoodKind; v: number; x: number; y: number; z: number; yaw: number; s: number; tone: number;
+  /** Stands behind others: the light version of the same tree. */
+  far?: boolean }
 export interface Spot { x: number; y: number; z: number; k: number }
 export interface WoodsScatter {
   /** Trees and bushes of the forest (they stand on blocked ground, or past the room). */
@@ -69,6 +71,8 @@ function treeKind(x: number, z: number, h: number): WoodKind {
   return h > 0.62 ? 'round' : 'tall';
 }
 
+/** Trees deeper in the wood than this (cells from the open ground) are the light version: only their tops show between the first rows. */
+const FAR_OPEN = -2.2;
 export function woodsScatter(): WoodsScatter {
   const out: WoodsScatter = { growth: [], grass: [], boulders: [], flowers: [], reeds: [], pads: [] };
   const bridge = woodsBridge();
@@ -99,7 +103,7 @@ export function woodsScatter(): WoodsScatter {
       // Now and then a crooked one where you can see it: a leaning oak, up north a wind-blown pine.
       const usual = treeKind(x, z, h(4));
       const kind = open > -2.6 && h(10) < 0.07 ? (usual === 'spruce' ? 'windpine' : 'bent') : usual;
-      out.growth.push({ kind, v: Math.floor(h(5) * 3), x, y, z, yaw: h(6) * 6.28, s, tone: 0.86 + h(8) * 0.24 });
+      out.growth.push({ kind, v: Math.floor(h(5) * 3), x, y, z, yaw: h(6) * 6.28, s, tone: 0.86 + h(8) * 0.24, far: open < FAR_OPEN });
     }
   }
   // The meadow floor (calm, 24 Dec): open grass stays open; tufts only along the forest edge, the bank and in a few drifts, flowers in small beds.
