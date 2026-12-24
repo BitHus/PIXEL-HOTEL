@@ -3,23 +3,25 @@
 // It drives the REAL code: Character (doll) and createMob + livePose (mobs) with the rules' own times, in steps of 1/60 s. No run rules: a leap or
 // charge that the rule moves over the floor stays in place here.
 import * as THREE from 'three';
-import { ENEMIES, guestLook, HOTEL_WALK_SPEED, type EnemyKind } from '@pixel-hotel/shared';
+import { CUSTOMER_WALK_SPEED, ENEMIES, guestLook, HOTEL_WALK_SPEED, type EnemyKind } from '@pixel-hotel/shared';
 import { Character, type Gesture } from '../character.ts';
 import { ISO_PITCH, ISO_YAW0 } from '../core/isoCamera.ts';
 import { STRIKE_S } from '../crypt/cryptMobs3d.ts';
 import { U } from '../kit.ts';
+import { furnitureModel } from '../models.ts';
 import { createMob, MOB_KINDS, type Mob, type MobKind } from '../mobs/createMob.ts';
 import { livePose, MOB_HURT_S, mobKindOf } from '../mobs/wire.ts';
 import { EMOTE_GESTURES, EMOTE_PERIOD_S, type EmoteGesture } from '../people/emotePoses.ts';
 import { routeLeft, stepGait } from '../people/gait.ts';
 import { HELD_IDS, lookOf, type HeldId } from '../people/look3d.ts';
-import { ACTION_MS, STRIDE_PX, type ActionGesture } from '../people/pose3d.ts';
+import { ACTION_MS, type ActionGesture } from '../people/pose3d.ts';
 import { STRIKE_TOOLS } from '../people/held3d.ts';
 import { strikeTiming } from '../people/strike.ts';
+import { strideOf } from '../people/stride.ts';
 import { BAD, canvas, GOOD, PHONE_PPU, Sheet, SPOT, tile, WARN, type LightId, type Line, type View } from './shotKit.ts';
 import { deepest, partsOf, poseGap, snapshot, standing, type Snap } from './animMaths.ts';
 
-export interface AnimRef { model: string; move: string; tool?: string }
+export interface AnimRef { model: string; move: string; tool?: string; /** Other clothes for the doll: a piece of a Look as JSON. */ wear?: string }
 
 /** Marks in ms from the start of the motion. */
 interface Clip {
@@ -36,6 +38,8 @@ interface Clip {
   hit?: number;
   back?: number;
   flies?: boolean;
+  /** Stands with it in the picture, never measured (the chair it sits on). */
+  prop?: THREE.Object3D;
   /** What the doll holds: its idle twin holds the same. */
   tool?: string;
   /** To the pose at time t (s) of the motion; called in order. Negative = the run-up. */
@@ -45,7 +49,7 @@ interface Clip {
 }
 
 const DOLL_LOOPS: readonly Gesture[] = ['cheer', 'eat', 'drink', 'talk', 'drum', 'knit', 'warm', 'stir'];
-const DOLL_MOVES = ['walk', 'start', 'idle', 'sit', 'wave', ...Object.keys(ACTION_MS), ...DOLL_LOOPS, ...EMOTE_GESTURES];
+const DOLL_MOVES = ['walk', 'stroll', 'carry', 'start', 'idle', 'sit', 'wave', ...Object.keys(ACTION_MS), ...DOLL_LOOPS, ...EMOTE_GESTURES];
 const MOB_MOVES = ['walk', 'idle', 'attack', 'hurt', 'death'];
 /** A clock that does not start in a blink or at a round number. */
 const CLOCK = 11.3;
@@ -57,7 +61,9 @@ function dollClip(ref: AnimRef): Clip {
   const look = lookOf(guestLook(3));
   delete look.held;
   delete look.hat; // a bare head: nothing hides the arms and shoulders
-  const c = new Character(look, { x: 0, y: 0 }, HOTEL_WALK_SPEED, 1);
+  if (ref.wear) Object.assign(look, JSON.parse(ref.wear) as Partial<typeof look>);
+  const pace = move === 'stroll' ? CUSTOMER_WALK_SPEED : HOTEL_WALK_SPEED;
+  const c = new Character(look, { x: 0, y: 0 }, pace, 1);
   const fight = move === 'swing' || move.startsWith('slash');
   const tool = (ref.tool ?? (move === 'chop' ? 'pickaxe' : fight ? 'sword' : null)) as HeldId | null;
   c.hold(tool);
@@ -67,9 +73,10 @@ function dollClip(ref: AnimRef): Clip {
     c.update(dt, CLOCK + t);
   };
   const base = { root: c.root, speed: 0, lead: 1, ...(tool ? { tool } : {}) };
-  if (move === 'walk') {
+  if (move === 'walk' || move === 'stroll' || move === 'carry') {
+    c.carry(move === 'carry');
     c.walk([{ x: 0, y: 0 }, { x: 0, y: 1e5 }]);
-    return { ...base, loop: true, dur: STRIDE_PX / HOTEL_WALK_SPEED, speed: HOTEL_WALK_SPEED / U, step: tick };
+    return { ...base, loop: true, dur: strideOf(pace) / pace, speed: pace / U, step: tick };
   }
   let on = false;
   const once = (act: () => void, rest: Partial<Clip> & { dur: number; loop: boolean }): Clip => ({
@@ -85,7 +92,11 @@ function dollClip(ref: AnimRef): Clip {
   });
   if (move === 'start') return once(() => c.walk([{ x: 0, y: 0 }, { x: 0, y: 48 }]), { dur: 0.8, loop: false });
   if (move === 'idle') return { ...base, loop: true, period: 'free', dur: 3, step: tick };
-  if (move === 'sit') return once(() => c.sit(c.pos, 0), { dur: 0.8, loop: false });
+  if (move === 'sit') {
+    const prop = furnitureModel('chair', 32, 32);
+    prop.position.z = -2 / U; // where the rules put the doll on it (seatSpots)
+    return once(() => c.sit(c.pos, 0), { dur: 0.8, loop: false, flies: true, prop });
+  }
   if (move in ACTION_MS) {
     const ms = ACTION_MS[move as ActionGesture];
     if (move === 'chop' || move === 'punch') {
@@ -143,6 +154,7 @@ function started(ref: AnimRef): { clip: Clip; holder: THREE.Group; at: number; t
   const holder = new THREE.Group();
   holder.position.copy(SPOT);
   holder.add(clip.root);
+  if (clip.prop) holder.add(clip.prop);
   let n = -Math.round(clip.lead / DT);
   for (; n <= 0; n++) clip.step(n * DT, DT);
   const me = {
@@ -170,7 +182,7 @@ function measure(ref: AnimRef): Measured {
   const n = Math.round(span / DT);
   const frames: Snap[] = [];
   // Its twin that does nothing, on the same clock: what differs from it is the motion (not the breath or a swaying scarf).
-  const idle = started({ model: ref.model, move: 'idle', ...(clip.tool ? { tool: clip.tool } : {}) });
+  const idle = started({ model: ref.model, move: 'idle', ...(clip.tool ? { tool: clip.tool } : {}), ...(ref.wear ? { wear: ref.wear } : {}) });
   const idleParts = partsOf(idle.clip.root);
   const calm: Snap[] = [];
   for (let i = 0; i <= n; i++) {

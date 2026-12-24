@@ -53,10 +53,10 @@ const TUCKED = new Set(['skirt', 'bell_skirt', 'moonweave', 'kilt', 'breeches', 
 /** Tops that reach the floor all round (the bottoms under them are never seen). */
 export const FLOOR_ROBES: ReadonlySet<string> = new Set(['ember_robe', 'kirtle']);
 
-/** Skirts, robes and coats: the legs under them take smaller steps, or a boot comes through the cloth. Nearly to the floor = nearly half. */
+/** Skirts, robes and coats: the legs under them take smaller steps, or a boot comes through the cloth (the knees stay inside every bell: people/stride.ts). */
 const HEM_STEP: Readonly<Record<string, number>> = {
-  ember_robe: 0.55, kirtle: 0.55, monk_robe: 0.55, bell_skirt: 0.55, moonweave: 0.55,
-  skirt: 0.75, kilt: 0.75, tunic: 0.75, smock: 0.75, patch_coat: 0.75, apron: 0.75, tabard: 0.75, oilskin_slicker: 0.75, mason_apron: 0.75,
+  ember_robe: 0.72, kirtle: 0.72, monk_robe: 0.72, bell_skirt: 0.72, moonweave: 0.72,
+  skirt: 0.92, kilt: 0.92, tunic: 0.92, smock: 0.92, patch_coat: 0.92, apron: 0.92, tabard: 0.92, oilskin_slicker: 0.92, mason_apron: 0.92,
 };
 /** The share of a full step this look walks with. */
 export const hemStep = (L: Look): number => Math.min(HEM_STEP[L.top] ?? 1, HEM_STEP[L.bottoms] ?? 1, HEM_STEP[L.outer ?? ''] ?? 1);
