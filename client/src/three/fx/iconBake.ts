@@ -31,7 +31,10 @@ renderer.setPixelRatio(1);
 renderer.setClearColor(0x000000, 0);
 renderer.toneMapping = THREE.NoToneMapping;
 const scene = new THREE.Scene();
-scene.add(new THREE.HemisphereLight('#fff4e0', '#5a6988', 1.6));
+const sky = new THREE.HemisphereLight('#fff4e0', '#5a6988', 1.6);
+scene.add(sky);
+/** 24 Dec (owner: no warm cast): these sets bake in white light; the others keep the light their shipped icons were made in. */
+const NEUTRAL: ReadonlySet<BakeItem['group']> = new Set(['furniture', 'drink', 'dish'] as const);
 const yaw = ISO_YAW0;
 const leftDir = new THREE.Vector3(-Math.cos(yaw), 0, Math.sin(yaw));
 const toCam = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
@@ -179,6 +182,9 @@ function alphaBox(): { x: number; y: number }[] | null {
 }
 
 function bake(item: BakeItem): Record<number, string> {
+  const white = NEUTRAL.has(item.group);
+  sky.color.set(white ? '#f8f8fa' : '#fff4e0');
+  key.color.set(white ? '#fbf8f4' : '#fff0d8');
   const g = build(item);
   scene.add(g);
   g.updateMatrixWorld(true);
