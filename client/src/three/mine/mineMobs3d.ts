@@ -6,7 +6,7 @@ import { DUNGEON_BLOCK, ENEMY_MISS_RANGE, PALETTE, popHeight, RANK_COLORS, windu
 import { disposeOwn } from '../core/disposeTree.ts';
 import { itemColor, readableColor } from '../core/itemColor.ts';
 import { dropChunk } from '../fx/dropShapes.ts';
-import { createMob, type Mob } from '../mobs/createMob.ts';
+import { createMob, type MiteStone, type Mob } from '../mobs/createMob.ts';
 import { BLOCKY_MOBS, livePose, MOB_DEATH_S, mobKindOf, type DyingMob } from '../mobs/wire.ts';
 import { createWindTell, knockOffset, type WindTell } from '../crypt/runFeel3d.ts';
 import { OpenRing3d } from '../crypt/openRing3d.ts';
@@ -16,10 +16,13 @@ import { reducedMotion } from '../core/particles3d.ts';
 import { STRIKE_S, type MobDraw } from '../crypt/cryptMobs3d.ts';
 import { ball, box, hex, mat } from '../kit.ts';
 import { FLY_IN_S, flyCurve, followK, magnetLift } from '../fx/gemLook.ts';
+import { mineBandAt, type MineBandId } from './mineBand.ts';
 import { GUARDIAN_SCALE, GUARDIAN_TINTS, guardianId } from './mineGuardian.ts';
 import { GemField, type GemSpot } from '../fx/gems3d.ts';
 
 const U = DUNGEON_BLOCK;
+/** The Pebble Mite wears the stone of its depth (look only). */
+const MITE_STONE: Record<MineBandId, MiteStone> = { earth: 'clay', marble: 'shale', quartz: 'frost', obsidian: 'shale', hollow: 'clay' };
 
 interface MobView {
   root: THREE.Group;
@@ -220,7 +223,7 @@ export class MineMobs3d {
       alive.add(e.id);
       let v = this.mobs.get(e.id);
       if (!v) {
-        const mob = BLOCKY_MOBS ? createMob(mobKindOf(e, true), { seed: e.id }) : undefined;
+        const mob = BLOCKY_MOBS ? createMob(mobKindOf(e, true), { seed: e.id, stone: MITE_STONE[mineBandAt(run.floor).id] }) : undefined;
         const m = mob
           ? { root: mob.root, body: new THREE.Group() as THREE.Object3D, wings: [] as THREE.Object3D[], flashMat: new THREE.MeshStandardMaterial() }
           : e.kind === 'bat' ? batModel() : slimeModel();

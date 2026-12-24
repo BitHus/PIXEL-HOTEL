@@ -34,7 +34,7 @@ await page.evaluate(() => {
 });
 await page.waitForTimeout(800);
 await click('.confirm-take, button:has-text("Take it")');
-await click('.mine-lift-btn[data-depth="4"]');
+await click(`.mine-lift-btn[data-depth="${process.env.DEPTH ?? 4}"]`); // the stone goes by depth: 1 clay, 4 shale, 7 frost
 await click('.confirm-yes');
 await page.waitForFunction(() => window.__ph3d.mine.active && window.__ph3d.mine.run, null, { timeout: 30000 });
 await page.waitForTimeout(6000);

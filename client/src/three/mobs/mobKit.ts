@@ -28,11 +28,14 @@ export interface PartOpts {
   dim?: number;
   /** The colour at the part's TOP (the part's own colour is at its foot): one soft ramp over its height. Only with kit.grade. */
   to?: PaletteName;
+  /** Baked vertex shading: changes the colour of one point (its place and facing in the joint's space). Runs last. */
+  paint?: Paint;
 }
+export type Paint = (c: THREE.Color, p: P3, n: P3) => void;
 
 /** A palette colour, the one extra 3D crystal colour ('violet', shared palette.ts), or a shade between two tints (share of the second, 0..1). */
 export type Tint = PaletteName | 'violet' | readonly [Tint, Tint, number];
-const tint = (c: Tint): THREE.Color => (typeof c === 'string' ? new THREE.Color(c === 'violet' ? CRYSTAL_VIOLET : hex(c)) : tint(c[0]).lerp(tint(c[1]), c[2]));
+export const tint = (c: Tint): THREE.Color => (typeof c === 'string' ? new THREE.Color(c === 'violet' ? CRYSTAL_VIOLET : hex(c)) : tint(c[0]).lerp(tint(c[1]), c[2]));
 
 /** How far the elite outline stands off a part (units). */
 export const HULL = 0.022;
@@ -328,12 +331,14 @@ export class MobKit {
     const [ws, hs] = o.seg ?? [10, 7];
     this.put(j, lumpGeo(w, h, d, o.n, ws, hs, o.cut), color, o.layer ?? 'lit', [x, y, z], o.rot, o.lid, o.to);
     if (o.dim !== undefined) this.bakeLight(o.dim);
+    if (o.paint) this.paintLast(o.paint);
     if (this.outlined(o, Math.max(w, h, d))) this.put(j, lumpGeo(w + HULL * 2, h + HULL * 2, d + HULL * 2, o.n, 8, 5), 'orange', 'hull', [x, y, z], o.rot);
   }
 
   /** A tapering tube through points in the joint's space. */
   tube(j: THREE.Group, points: readonly V3[], radii: readonly number[], color: Tint, o: PartOpts & { sides?: number } = {}): void {
     this.put(j, tubeGeo(points, radii, o.sides ?? 6), color, o.layer ?? 'lit', [0, 0, 0], undefined, undefined, o.to);
+    if (o.paint) this.paintLast(o.paint);
     if (this.outlined(o, 1)) this.put(j, tubeGeo(points, radii.map((r) => r + HULL), 5), 'orange', 'hull', [0, 0, 0]);
   }
 
@@ -354,6 +359,15 @@ export class MobKit {
     for (let i = 0; i < c!.count; i++) {
       const k = (0.8 + 0.2 * n!.getY(i) - 0.06 * n!.getX(i)) * dim;
       c!.setXYZ(i, c!.getX(i) * k, c!.getY(i) * k, c!.getZ(i) * k);
+    }
+  }
+
+  private paintLast(paint: Paint): void {
+    const { position: p, normal: n, color } = this.pieces[this.pieces.length - 1]!.geo.attributes as Record<string, THREE.BufferAttribute>;
+    const c = new THREE.Color();
+    for (let i = 0; i < color!.count; i++) {
+      paint(c.fromBufferAttribute(color!, i), [p!.getX(i), p!.getY(i), p!.getZ(i)], [n!.getX(i), n!.getY(i), n!.getZ(i)]);
+      c.toArray(color!.array, i * 3);
     }
   }
 
@@ -379,7 +393,7 @@ export class MobKit {
   }
 
   /** Flat faces (facets.ts), each a polygon counter-clockwise from outside. `dim`: see PartOpts. `hull` = the same shape a little bigger, for the elite outline. */
-  facets(j: THREE.Group, faces: readonly (readonly P3[])[], color: Tint, x = 0, y = 0, z = 0, o: { layer?: Layer; dim?: number; hull?: readonly (readonly P3[])[] } = {}): void {
+  facets(j: THREE.Group, faces: readonly (readonly P3[])[], color: Tint, x = 0, y = 0, z = 0, o: { layer?: Layer; dim?: number; paint?: Paint; hull?: readonly (readonly P3[])[] } = {}): void {
     const geo = (list: readonly (readonly P3[])[]): THREE.BufferGeometry => {
       const pos = list.flatMap((f) => f.slice(2).flatMap((p, i) => [...f[0]!, ...f[i + 1]!, ...p]));
       const g = new THREE.BufferGeometry();
@@ -389,6 +403,7 @@ export class MobKit {
     };
     this.put(j, geo(faces), color, o.layer ?? 'lit', [x, y, z]);
     if (o.dim !== undefined) this.bakeLight(o.dim);
+    if (o.paint) this.paintLast(o.paint);
     if (this.elite && o.hull) this.put(j, geo(o.hull), 'orange', 'hull', [x, y, z]);
   }
 
