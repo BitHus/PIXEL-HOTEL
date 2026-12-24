@@ -7,7 +7,7 @@
 import { blow, ease, lerp, tremble, type MobBuilder, type Tint } from './mobKit.ts';
 import { beat, level, paceOf, stepAt, turnTo, type Gait } from './mobRig.ts';
 import type { Lump } from './blob.ts';
-import { BONE, BONE_DEEP, bone, crumble, deadJoints, fist, HOLLOW, iron, IRON, IRON_LIT, longBone, SHAFT, SHAFT_LIT, skull, stand, type Dead } from './undead.ts';
+import { BONE, BONE_DEEP, bone, crumble, deadJoints, fist, HOLLOW, iron, IRON_LIT, longBone, SHAFT, SHAFT_LIT, skull, stand, type Dead } from './undead.ts';
 
 const HIP = 0.31;
 export const WINE: Tint = ['crimson', 'plum', 0.2];

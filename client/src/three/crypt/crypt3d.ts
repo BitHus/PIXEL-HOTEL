@@ -29,7 +29,6 @@ import { NO_STICK, STICK_STEER_REACH, stickScreenPoint, type StickVec } from '..
 import { runTapRoute } from '../core/thumbs.ts';
 import { createRunSteer } from '../core/runSteer.ts';
 import type { Stage } from '../core/stage.ts';
-import { hex } from '../kit.ts';
 import { RIM_COOL, RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
 import { floatAbove } from '../people/blocky/heights.ts';
 import { toolShapesOf } from '../people/held3d.ts';
