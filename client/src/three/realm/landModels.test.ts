@@ -1,7 +1,6 @@
 // B7 (23 Dec): every cube on the land has a drawn face, the blocks with a shape of their own wear it, and nothing floats on a half shape.
 import { describe, expect, it } from 'vitest';
 import { BLOCK_TYPES, formOf, kindIndex, newGrid, placedKind, REALM_MAX, setCell } from '@pixel-hotel/shared';
-import { glintsAt } from '../blocks/rareBlocks3d.ts';
 import { landModelOf } from './landModels.ts';
 import { atlasTable } from './realmChunks.ts';
 import { isSeeThrough, meshLookOf } from './realmLooks.ts';
@@ -42,13 +41,15 @@ describe('blocks on the land', () => {
     }
   });
 
-  it('a topper shows only with air above it, and a boxed-in cut stone costs nothing', () => {
-    const crown = tris([[4, 4, 4, 'hearthstar']]);
-    expect(crown).toBe(92);
-    expect(tris([[4, 4, 4, 'hearthstar'], [4, 5, 4, 'obsidian']])).toBe(44 + 44);
+  it('a cut stone is a true cube; the moonwell shows its sunken water only with air above it, and a boxed-in stone costs nothing', () => {
+    expect(tris([[4, 4, 4, 'obsidian']])).toBe(tris([[4, 4, 4, 'stone']]));
+    expect(tris([[4, 4, 4, 'hearthstar']])).toBe(92); // the raised frame of a legendary
+    expect(tris([[4, 4, 4, 'moonwell']])).toBe(108);
+    const pair = (id: string): number => tris([[4, 4, 4, id], [4, 5, 4, 'stone']]);
+    expect(pair('moonwell')).toBe(pair('hearthstar')); // closed under another block
     const around = [[3, 4, 4], [5, 4, 4], [4, 3, 4], [4, 5, 4], [4, 4, 3], [4, 4, 5]] as const;
     const shell = around.map(([x, y, z]) => [x, y, z, 'stone'] as const);
-    expect(tris([...shell, [4, 4, 4, 'obsidian']])).toBe(tris(shell) );
+    expect(tris([...shell, [4, 4, 4, 'obsidian']])).toBe(tris(shell) - 12); // only the six inner faces it hides are gone
   });
 
   it('a fence reaches to the fence beside it and packs inside the chunk', () => {
@@ -61,13 +62,9 @@ describe('blocks on the land', () => {
     expect(buildPacked(chunkSlab(g, 0, 0), table).solid).not.toBeNull();
   });
 
-  it('emblems and auras sit on whole cubes only, and a glint on about a third of them', () => {
+  it('emblems and auras sit on whole cubes only', () => {
     const at = (id: string) => realmRareSpots(land([[4, 4, 4, placedKind(id, 2)]]).g).length;
     expect(at('marble')).toBe(1);
     for (const id of ['marble_slab', 'marble_post', 'marble_stairs']) expect(at(id), id).toBe(0);
-    let n = 0;
-    for (let x = 0; x < 30; x++) for (let z = 0; z < 30; z++) if (glintsAt({ x: x + 0.5, y: 4, z: z + 0.5 })) n++;
-    expect(n / 900).toBeGreaterThan(0.25);
-    expect(n / 900).toBeLessThan(0.42);
   });
 });

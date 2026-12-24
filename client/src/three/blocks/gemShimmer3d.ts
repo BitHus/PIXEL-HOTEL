@@ -1,6 +1,5 @@
 // GEM BLOCKS 19 DEC: the SHIMMER of a rare+ gem block (gemLooks.ts): a 3-texel light band sweeps diagonally (top-left to bottom-right) over
-// every face of the look's shared material, then rests; the prism changes the band colour every sweep (colour play). Pixel-crisp (the band
-// steps whole texels of the 32 face). Cost: one small fragment addition on the look's existing material, no extra draw call, texture or
+// every face of the look's shared material, then rests; the prism changes the band colour every sweep (colour play). Soft-edged, like the painted faces. Cost: one small fragment addition on the look's existing material, no extra draw call, texture or
 // triangle; every gem material shares ONE shader program (customProgramCacheKey). Reduced motion parks the band off the face.
 import * as THREE from 'three';
 import type { Rank } from '@pixel-hotel/shared';
@@ -26,9 +25,9 @@ const hearts: { m: THREE.MeshStandardMaterial; phase: number }[] = [];
 const BAND_GLSL = `
 #include <emissivemap_fragment>
 #ifdef USE_MAP
-  vec2 gemQ = floor(vMapUv * 32.0);
+  vec2 gemQ = vMapUv * 32.0;
   float gemD = gemQ.x + (31.0 - gemQ.y) - uGemPos;
-  float gemB = (gemD >= 0.0 && gemD < 2.0) ? 1.0 : ((gemD >= -1.0 && gemD < 3.0) ? 0.4 : 0.0);
+  float gemB = smoothstep(3.2, 0.4, abs(gemD - 1.0));
   float gemL = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
   totalEmissiveRadiance += uGemCol * gemB * (0.35 + 0.65 * gemL);
 #endif
@@ -60,7 +59,7 @@ export function addGemShimmer(m: THREE.MeshStandardMaterial, look: BlockLook, se
       .replace('void main() {', 'uniform float uGemPos;\nuniform vec3 uGemCol;\nvoid main() {')
       .replace('#include <emissivemap_fragment>', BAND_GLSL);
   };
-  m.customProgramCacheKey = () => 'gem-shimmer-1';
+  m.customProgramCacheKey = () => 'gem-shimmer-2';
   live.push(s);
 }
 

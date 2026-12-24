@@ -1,5 +1,9 @@
 # OWNER-BESLISSINGEN (30 nov 2026, 1 lijst, kort antwoord)
 
+
+## 24 Dec 2026: the player doll becomes variant D
+Owner chose D from Desktop\Bladen\doll-keuze.png: rounded-cube head as now, slightly taller, separate arms and real boots, so clothing shows better. Still no hair, no eyebrows, never naked; clothing ids never change; every clothing piece must fit. Replaces "the dolls stay as they are".
+
 ## 23 december (eigenaar, in de chat): geen huisjes op je land
 - Eigenaar: "ik wil geen huisjes op your land". Op je land staat alleen wat de speler zelf bouwt, plus de natuur.
 - Keuze van de manager bij de uitwerking: het schachthuisje wordt een open mijnmond in de grond (lage rand, ladder, lantaarntje) en een stenen trap omlaag voor de crypt. De herberggevel op oudere landen wordt een laag tuinhek. Geen muren, geen dak.

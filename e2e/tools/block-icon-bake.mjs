@@ -22,10 +22,12 @@ const ICONS = 'client/src/assets/sprites/icons';
 fs.mkdirSync(DIR, { recursive: true });
 fs.mkdirSync(OLD, { recursive: true });
 
-const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+// PB_GPU=1: render on the GPU (as in icon-bake.mjs)
+const browser = await chromium.launch({ args: process.env.PB_GPU ? ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'] : ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
+page.on('console', (m) => { if (m.text().includes('Context Lost')) { console.error('the renderer lost its context: the pictures would be empty (try PB_GPU=1)'); process.exit(1); } });
 await page.goto(`http://127.0.0.1:${port}/three-blockicons.html${ids ? `?ids=${ids}` : ''}`);
 await page.waitForFunction(() => globalThis.__blockIcons, null, { timeout: 90000 });
 const out = await page.evaluate(() => globalThis.__blockIcons);

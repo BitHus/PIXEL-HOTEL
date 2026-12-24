@@ -4,7 +4,8 @@ import { roofStandY } from './realmWalker.ts';
 import { meshLookOf } from './realmLooks.ts';
 import { chunkSlab, meshChunk } from './realmMesher.ts';
 import { atlasId, atlasTable } from './realmChunks.ts';
-import { ATLAS_PAIRS, ATLAS_ROWS, buildPacked, PAINTED, POS_Q } from './realmMeshCore.ts';
+import { SHEET_H, SHEET_W } from '../blocks/faceAtlas.ts';
+import { buildPacked, PAINTED, POS_Q } from './realmMeshCore.ts';
 
 function scene() {
   const g = newGrid(1, 1, REALM_MAX);
@@ -28,7 +29,7 @@ it('keeps old flat roofs intact and pitches all three new finishes toward the se
     const { g, put, look, top } = scene();
     put(5, 5, id);
     expect([...top().values()]).toEqual([5, 5, 5, 5]);
-    expect(atlasTable(g, look).atlasRow![kindIndex(g, id)]).toBe(0);
+    expect(atlasTable(g, look).atlasRow![kindIndex(g, id)]).toBe(PAINTED.indexOf(id) + 1); // 24 Dec: painted like the slopes
     FACING_VEC.forEach(([dx, dz], face) => {
       const kind = id + '@' + face;
       put(5, 5, kind);
@@ -94,9 +95,9 @@ it('paints every splice-tree family block from the atlas on the land (never a pl
     expect(atlasTable(g, look).atlasRow![kindIndex(g, b.id)]).toBe(PAINTED.indexOf(b.id) + 1);
   }
   expect(atlasTable(g, look).atlasRow![kindIndex(g, 'granite_slab@h')]).toBe(PAINTED.indexOf('granite') + 1);
-  // the atlas stays inside every phone's texture limit (64 px rows, at most 4096 px each way; SPLICE TREE S3: 120 rows in 2 pairs)
-  expect(ATLAS_ROWS * 64).toBeLessThanOrEqual(4096);
-  expect(ATLAS_PAIRS * 2 * 64).toBeLessThanOrEqual(4096);
+  // the atlas stays inside every phone's texture limit (at most 4096 px each way)
+  expect(SHEET_H).toBeLessThanOrEqual(4096);
+  expect(SHEET_W).toBeLessThanOrEqual(4096);
 });
 
 it('SPLICE TREE S4: a grown slab is meshed half high, a post as a thin pillar; the block beside them keeps its side face', () => {

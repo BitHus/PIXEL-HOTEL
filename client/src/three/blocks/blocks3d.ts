@@ -42,7 +42,7 @@ const STAIRS = '|stairs';
 /** D16: the group key suffix of a fence, slab or pane ('|fence' ...): one instanced mesh per look + shape, like the stairs. */
 const SHAPED = /\|(fence|trellis|slab|pane|post)$/;
 /** B1 (21 Dec): the group key suffix of an ultra rare / legendary cube: its gem shape (gemShapes.ts; a topper only on the top of a stack). */
-const GEM_SHAPED = /\|gem-(bevel|crown|bowl|spires|caps|bow|hood|bell|cushion|bollard|padlock)$/;
+const GEM_SHAPED = /\|gem-(bevel|framed|well|bell|cushion|bollard|padlock)$/;
 const shapeSuffix = (b: BlockInstance, open = true): string => {
   if (b.stairs) return STAIRS;
   if (b.shape) return `|${b.shape}`;
@@ -69,12 +69,13 @@ const glowMats: THREE.MeshStandardMaterial[] = [];
 const BLOCK_LIGHT = 2.2;
 /** I2: how often the dusk share is read again (ms of the API clock). */
 const DUSK_EVERY_MS = 1000;
+const glowAt = (m: THREE.Material, dusk: number): number => (m.userData.glow as number) * Math.max(dusk, m.userData.day as number);
 function materialsOf(look: BlockLook): THREE.MeshStandardMaterial[] {
   const had = lookMats.get(look.key);
   if (had) return had;
   const f = lookFaces(look);
   const make = (map: THREE.Texture, glowMap?: THREE.Texture): THREE.MeshStandardMaterial => {
-    const m = new THREE.MeshStandardMaterial({ map, roughness: 1 - look.shine * 0.7, metalness: look.pattern === 'metal' ? 0.6 : 0 });
+    const m = new THREE.MeshStandardMaterial({ map, roughness: 1 - look.shine * 0.7, metalness: look.pattern === 'metal' ? 0.2 : 0 });
     if (look.opacity < 1) {
       m.transparent = true;
       m.opacity = look.opacity;
@@ -85,8 +86,10 @@ function materialsOf(look: BlockLook): THREE.MeshStandardMaterial[] {
     if (look.glow > 0) {
       m.emissive = new THREE.Color('#ffffff');
       m.emissiveMap = glowMap ?? map; // MORE BLOCKS 10 DEC: a glowOnly look glows only in its light colours
-      m.emissiveIntensity = look.glow * duskNow;
-      m.userData.glow = look.glow;
+      m.userData.glow = look.rarity === 'radiant' ? Math.max(0.9, look.glow) : look.glow;
+      // a precious block is a light of its own: the day dims it less than a lamp
+      m.userData.day = look.rarity === 'radiant' ? 0.85 : look.rarity === 'twinkle' ? 0.55 : 0;
+      m.emissiveIntensity = glowAt(m, duskNow);
       glowMats.push(m);
     }
     // GEM BLOCKS 19 DEC: a rare+ gem look's light band (gemShimmer3d.ts; no-op for every other look)
@@ -196,11 +199,11 @@ export class BlockLayer3d {
     this.sparkly = list.filter((b) => isTopOfStack(room, b) && ['twinkle', 'radiant'].includes(lookOf.get(b.id)!.rarity)).slice(0, MAX_TWINKLES);
     this.twinkle.count = this.sparkly.length;
     // DB-3: a toy is a small model, not a cube: no cube-face emblems on it (the campfire's own flame and light are its rare look).
-    this.rares.set(list.filter((b) => !b.toy && !b.find && !TOY_SHAPE_KINDS.has(gemShapeOf(b.id, isTopOfStack(room, b)) as GemShapeKind)).map((b) => ({ id: b.id, x: b.c + 0.5, y: blockY(b.level), z: b.r + 0.5 })));
+    this.rares.set(list.filter((b) => !b.toy && !b.find && !TOY_SHAPE_KINDS.has(gemShapeOf(b.id, isTopOfStack(room, b)) as GemShapeKind)).map((b) => ({ id: b.id, x: b.c + 0.5, y: blockY(b.level), z: b.r + 0.5, open: isTopOfStack(room, b) })));
     this.fires = list.filter((b) => b.toy === 'campfire').slice(0, MAX_FLAMES);
     this.writeFlames(0);
     this.apply(this.crackMeshes, groupBy(list.filter((b) => b.crack > 0 && !b.find), (b) => `${b.crack}${shapeSuffix(b)}`), (key) => ({
-      geo: key.endsWith(STAIRS) ? stairCrackGeo : SHAPED.test(key) ? shapeGeometry(SHAPED.exec(key)![1] as ShapeKind, 0.012) : GEM_SHAPED.test(key) && !/bow$/.test(key) ? (/(bell|cushion|bollard)$/.test(key) ? gemShapeCached(GEM_SHAPED.exec(key)![1] as GemShapeKind, 0.012, true) : gemShapeCached(/hood$/.test(key) ? 'hood' : 'bevel', 0.012)) : crackGeo,
+      geo: key.endsWith(STAIRS) ? stairCrackGeo : SHAPED.test(key) ? shapeGeometry(SHAPED.exec(key)![1] as ShapeKind, 0.012) : GEM_SHAPED.test(key) ? gemShapeCached(GEM_SHAPED.exec(key)![1] as GemShapeKind, 0.012, true) : crackGeo,
       mat: new THREE.MeshBasicMaterial({ map: crackTexture(Math.min(BLOCK_CRACK_STAGES - 1, parseInt(key, 10))), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
       shadow: false,
     }));
@@ -458,7 +461,7 @@ export class BlockLayer3d {
   setDusk(share: number): void {
     this.dusk = share;
     duskNow = share;
-    for (const m of glowMats) m.emissiveIntensity = (m.userData.glow as number) * share;
+    for (const m of glowMats) m.emissiveIntensity = glowAt(m, share);
     for (const l of this.lights) if (l.intensity > 0) l.intensity = BLOCK_LIGHT * share * ((l.userData.k as number | undefined) ?? 1);
   }
 

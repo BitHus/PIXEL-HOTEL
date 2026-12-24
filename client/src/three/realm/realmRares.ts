@@ -41,7 +41,7 @@ function scanArea(g: RealmGrid, ids: readonly (string | null)[], a: ColumnArea, 
       for (let y = 1; y < g.h; y++) {
         const id = ids[getCell(g, x, y, z)];
         if (!id) continue;
-        if (open(x + 1, y, z) || open(x - 1, y, z) || open(x, y + 1, z) || open(x, y - 1, z) || open(x, y, z + 1) || open(x, y, z - 1)) out.push({ id, x: x + 0.5, y, z: z + 0.5 });
+        if (open(x + 1, y, z) || open(x - 1, y, z) || open(x, y + 1, z) || open(x, y - 1, z) || open(x, y, z + 1) || open(x, y, z - 1)) out.push({ id, x: x + 0.5, y, z: z + 0.5, ...(open(x, y + 1, z) ? { open: true } : {}) });
       }
 }
 

@@ -7,7 +7,10 @@ import { bevelEdge } from './bevel.ts';
 import type { BlockLook } from './blockLooks.ts';
 import { GEM_RAMPS, GEM_S, GLINT_AT, PRISM_FIRE, PRISM_OPAL, gemCutColor, gemZone, type GemKind } from './gemLooks.ts';
 import { HEART_GLOW, heartGlowShares, heartTexels, type HeartKind } from './gemHearts.ts';
-import { drawB7Face, drawB7Overlay, runsOn } from './b7Faces.ts';
+import { drawB7Face, drawB7Overlay } from './b7Faces.ts';
+import { allBlockIds, blockLook } from './blockLooks.ts';
+import { FACE_INNER, FACE_PAD, faceSheet, faceSheetFailed, faceSlot, onFaceSheet, tileAt } from './faceAtlas.ts';
+import { formOf } from '@pixel-hotel/shared';
 import { drawB1Face } from './b1Faces.ts';
 import { B2_PATTERNS, b2Edge, drawB2Face, fireflyLights, goldVein, mossCap } from './b2Faces.ts';
 import { B5_PATTERNS, drawB5Face } from './b5Faces.ts';
@@ -1133,9 +1136,87 @@ function heartGlow(src: THREE.CanvasTexture, heart: HeartKind): THREE.CanvasText
   });
 }
 
+let slots: Map<string, number> | null = null;
+/** The baked tiles of a look (faceAtlas.ts); a grown shape wears its material's. -1 = no baked face (a new look, a toy model): the 32 px drawing. */
+export function slotOfLook(look: BlockLook): number {
+  if (!slots) {
+    slots = new Map();
+    for (const id of allBlockIds()) {
+      const own = faceSlot(id);
+      const slot = own >= 0 ? own : faceSlot(formOf(id)?.material ?? id);
+      const key = blockLook(id).key;
+      if (slot >= 0 && !slots.has(key)) slots.set(key, slot);
+    }
+  }
+  return slots.get(look.key) ?? -1;
+}
+
+/** A texture cut out of the baked sheet: smooth, with mipmaps. While the sheet loads it shows `stand` (the 32 px drawing). */
+function sheetTexture(paint: (g: G) => boolean): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = FACE_INNER;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.imageSmoothingEnabled = false;
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  paint(g);
+  if (!faceSheet() && !faceSheetFailed()) onFaceSheet(() => { if (paint(g)) t.needsUpdate = true; });
+  return t;
+}
+/** The pixels of a baked tile: rgb = the face, a = its light (255 = none). */
+function tilePixels(g: G, slot: number, side: boolean): ImageData | null {
+  const img = faceSheet();
+  if (!img) return null;
+  const { x, y } = tileAt(slot, side);
+  g.clearRect(0, 0, FACE_INNER, FACE_INNER);
+  g.drawImage(img, x + FACE_PAD, y + FACE_PAD, FACE_INNER, FACE_INNER, 0, 0, FACE_INNER, FACE_INNER);
+  return g.getImageData(0, 0, FACE_INNER, FACE_INNER);
+}
+function bakedFace(look: BlockLook, slot: number, side: boolean): THREE.CanvasTexture {
+  return sheetTexture((g) => {
+    const px = tilePixels(g, slot, side);
+    if (!px) {
+      g.drawImage(pixelTexture(S, (q, rnd) => drawPattern(q, rnd, look, !side)).image as HTMLCanvasElement, 0, 0, FACE_INNER, FACE_INNER);
+      return false;
+    }
+    for (let i = 3; i < px.data.length; i += 4) px.data[i] = 255;
+    g.putImageData(px, 0, 0);
+    return true;
+  });
+}
+/** The light of a baked face: its own colour where it shines, black elsewhere; a face without a light of its own shines as a whole. */
+function bakedGlow(slot: number, side: boolean): THREE.CanvasTexture {
+  return sheetTexture((g) => {
+    const px = tilePixels(g, slot, side);
+    if (!px) {
+      g.fillStyle = '#000000';
+      g.fillRect(0, 0, FACE_INNER, FACE_INNER);
+      return false;
+    }
+    const d = px.data;
+    let any = false;
+    for (let i = 3; i < d.length && !any; i += 4) any = d[i]! < 240;
+    for (let i = 0; i < d.length; i += 4) {
+      const k = any ? Math.pow(Math.min(1, (1 - d[i + 3]! / 255) * 2), 1 / 2.2) : 1; // the stored colour is sRGB
+      for (let c = 0; c < 3; c++) d[i + c] = d[i + c]! * k;
+      d[i + 3] = 255;
+    }
+    g.putImageData(px, 0, 0);
+    return true;
+  });
+}
+
 /** The side and top textures of a look (made once per look key, shared by every block with that look). */
 export function lookFaces(look: BlockLook): LookFaces {
   let f = faces.get(look.key);
+  const slot = f ? -1 : slotOfLook(look);
+  if (!f && slot >= 0) {
+    f = { side: bakedFace(look, slot, true), top: bakedFace(look, slot, false) };
+    if (look.glow > 0) Object.assign(f, { glowSide: bakedGlow(slot, true), glowTop: bakedGlow(slot, false) });
+    faces.set(look.key, f);
+  }
   if (!f) {
     f = { side: pixelTexture(S, (g, rnd) => drawPattern(g, rnd, look, false)), top: pixelTexture(S, (g, rnd) => drawPattern(g, rnd, look, true)) };
     if (look.glowOnly.length > 0) {
@@ -1148,15 +1229,6 @@ export function lookFaces(look: BlockLook): LookFaces {
     }
     faces.set(look.key, f);
   }
-  return f;
-}
-
-const landCache = new Map<string, Pick<LookFaces, 'side' | 'top'>>();
-/** The faces the LAND's atlas draws: a pattern that runs on (b7Faces.ts runsOn) comes without its bevel, so a wall has no grid. */
-export function landFaces(look: BlockLook): Pick<LookFaces, 'side' | 'top'> {
-  if (!runsOn(look)) return lookFaces(look);
-  let f = landCache.get(look.key);
-  if (!f) landCache.set(look.key, (f = { side: pixelTexture(S, (g, rnd) => drawPattern(g, rnd, look, false, false)), top: pixelTexture(S, (g, rnd) => drawPattern(g, rnd, look, true, false)) }));
   return f;
 }
 
