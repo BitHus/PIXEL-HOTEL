@@ -23,7 +23,6 @@ it.each([1, 3] as const)('the cellar of level %i stays under 70 calls and 35,000
     calls += passes;
     tris += t * passes;
   });
-  console.log(`cellar L${level}: ${calls} calls, ${Math.round(tris)} triangles, ${lights} lights`);
   expect(calls).toBeLessThanOrEqual(70);
   expect(tris).toBeLessThanOrEqual(35_000);
   expect(lights).toBeLessThanOrEqual(2);
