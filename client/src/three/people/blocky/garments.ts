@@ -4,7 +4,7 @@
 import type { PaletteName } from '@pixel-hotel/shared';
 import type { MatKind } from '../rig3d.ts';
 import type { BlockyBuilder } from './builder.ts';
-import { button, inside, patch, raised, type Paint, type Ring, sew, shell } from './clothKit.ts';
+import { button, inside, patch, raised, ringAt, ringPoint, type Paint, type Ring, sew, shell } from './clothKit.ts';
 
 type F = BlockyBuilder;
 export const SIDES = ['L', 'R'] as const;
@@ -372,10 +372,14 @@ export function cape(f: F, o: CapeOpts): Ring[] {
   const n = o.strips?.length ?? 2;
   const kt = o.trim ? 1 - (o.trimH ?? 0.05) / H : 1;
   const hem = o.hem;
+  // over a wide skirt the cape swings wider: the skirt stays under it
+  const wide = f.hemFront === null ? 0 : f.hemFront - P.torsoD / 2;
+  const out = Math.max(o.out, sideW * 0.05 + wide + d + 0.03);
+  const back = Math.max(o.back ?? o.out * 0.7, P.torsoD / 2 - backD - 0.035 + wide + d + 0.03);
   const ring = (k: number, sh: number): Ring => ({
     y: top - H * k,
-    rx: sideW * 0.95 + o.out * k ** 0.9,
-    rz: backD + 0.035 + (o.back ?? o.out * 0.7) * k,
+    rx: sideW * 0.95 + out * k ** 0.9,
+    rz: backD + 0.035 + back * k,
     z: cz,
     e: 0.8,
     sh,
@@ -423,6 +427,20 @@ export function mantle(f: F, c: Paint, o: { low?: number; out?: number; gap?: nu
   return r;
 }
 
+/** What closes a mantle at the throat: a bar from its one front edge to the other (`gap` as given to mantle), with a gold disc on each
+ *  edge (`pair`). Gives the middle of the bar, for a jewel. */
+export function clasp(f: F, r: readonly Ring[], gap: number, c: PaletteName, o: { y?: number; pair?: number; bar?: number; kind?: MatKind } = {}): { y: number; z: number } {
+  const y = o.y ?? f.P.torsoH - 0.075;
+  const n = r.length - 1;
+  const j = Math.max(0, r.findIndex((q, i) => i < n && r[i + 1]!.y <= y));
+  const k = j + (r[j]!.y - y) / Math.max(0.001, r[j]!.y - r[j + 1]!.y);
+  const p = ringPoint(ringAt(r, y), gap * (0.6 + (0.4 * k) / n));
+  if (o.pair) for (const sx of [-1, 1]) f.add('chest', button(o.pair, o.pair * 0.6, 8), c, sx * (p.x + o.pair * 0.4), y, p.z - 0.004, { rx: -0.2, ry: sx * 0.3, kind: o.kind ?? 'metal' });
+  const h = o.bar ?? 0.02;
+  f.box('chest', p.x * 2 + 0.02, h, h * 0.8, c, 0, y, p.z + 0.004, { s: 0, kind: o.kind ?? 'metal' });
+  return { y, z: p.z + 0.004 + h * 0.4 };
+}
+
 /** A hood UP round the head: a soft dome to a point that leans back, an arched opening framing the face, a trimmed edge. */
 export function hood(f: F, c: PaletteName, o: { trim: PaletteName; trimKind?: MatKind; peak?: number; peakBack?: number; low?: number; grow?: number }): Ring[] {
   const P = f.P;
@@ -435,12 +453,12 @@ export function hood(f: F, c: PaletteName, o: { trim: PaletteName; trimKind?: Ma
   const e = 0.5;
   const r: Ring[] = [
     { y: t + pk, rx: 0.012, rz: 0.012, z: -pb - 0.06, e, sh: 1 },
-    { y: t + pk * 0.55, rx: W * 0.32, rz: D * 0.42, z: -pb * 0.55, e: 0.8 },
-    { y: t + 0.045, rx: W * 0.86, rz: D * 0.96, z: -0.01, e: 0.58 },
-    { y: t - 0.085, rx: W * 1.0, rz: D * 1.1, z: 0.01, e },
-    { y: t - 0.2, rx: W * 1.02, rz: D * 1.02, z: 0.0, e },
-    { y: P.headH * 0.22, rx: W, rz: D, z: 0, e, sh: 0.95 },
-    { y: o.low ?? -0.03, rx: W * 0.8, rz: D * 0.82, z: 0, e: 0.6, sh: 0.8 },
+    { y: t + pk * 0.55, rx: W * 0.36, rz: D * 0.44, z: -pb * 0.55, e: 0.85 },
+    { y: t + 0.045, rx: W * 0.75, rz: D * 0.84, z: -0.02, e: 0.72 },
+    { y: t - 0.085, rx: W * 0.965, rz: D * 1.05, z: 0.01, e: 0.56 },
+    { y: t - 0.2, rx: W * 1.045, rz: D * 1.05, z: 0.0, e: 0.54 },
+    { y: P.headH * 0.22, rx: W * 1.0, rz: D * 1.0, z: 0, e: 0.54, sh: 0.95 },
+    { y: o.low ?? -0.03, rx: W * 0.74, rz: D * 0.76, z: 0, e: 0.66, sh: 0.8 },
   ];
   const gap = [-0.03, -0.03, -0.03, 0.1, 0.62, 0.8, 0.66];
   const T: Paint = o.trimKind ? [o.trim, o.trimKind] : o.trim;

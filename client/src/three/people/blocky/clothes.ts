@@ -8,7 +8,7 @@ import { ramp4, type Look, type Ramp4 } from '../look3d.ts';
 import type { BlockyBuilder } from './builder.ts';
 import { blade, bow, button, feather, inside, patch, raised, ringAt, ringPoint, sew, shell, type Paint, type Ring } from './clothKit.ts';
 import { addDrapeBands } from './drape.ts';
-import { belt, body, bodyRings, boots, buttons, cape, capeCz, floorY, hood, laces, longSleeves, mantle, shortSleeves, SIDES, skinArms, sideOf, skirt, tie, vNeck } from './garments.ts';
+import { belt, body, bodyRings, boots, buttons, cape, capeCz, clasp, floorY, hood, laces, longSleeves, mantle, shortSleeves, SIDES, skinArms, sideOf, skirt, tie, vNeck } from './garments.ts';
 import { emberGeo, glintGeo } from './rarityFx.ts';
 import * as THREE from 'three';
 
@@ -278,12 +278,13 @@ export const TOPS: Record<string, Part> = {
     belt(f, 'outline', 'gold');
     if (L.outer === 'cloak' || L.outer === 'tabard') return void sew(f, 'chest', r, patch(0.02, h * 0.5, 0.006), 'oak', 0, h * 0.5);
     cape(f, { up: 0.035, out: 0.24, back: 0.2, folds: 5, depth: 0.06, arc: 1.5, c: T[1], lining: T[2], trim: acc, trimKind: 'metal', trimH: 0.05 });
-    mantle(f, T[1], { low: h * 0.42, out: 0.17, gap: 0.4, trim: acc, trimKind: 'metal', trimH: 0.04, dip: 0.05, lining: T[2] });
+    const m = mantle(f, T[1], { low: h * 0.42, out: 0.17, gap: 0.4, trim: acc, trimKind: 'metal', trimH: 0.04, dip: 0.05, lining: T[2] });
     if (!L.hat) {
       hood(f, T[1], { trim: acc, trimKind: 'metal' });
       glint(f, 'head', 'butter', 0.07, 0.13, 0, P.headH + 0.2, -0.16);
     }
-    f.add('chest', gem(0.1, 0.12, 0.04), 'gold', 0, h - 0.075, P.torsoD / 2 + 0.085, { rx: -0.2, kind: 'metal' });
+    const cl = clasp(f, m, 0.4, 'gold');
+    f.add('chest', gem(0.1, 0.12, 0.04), 'gold', 0, cl.y, cl.z - 0.004, { kind: 'metal' });
     glint(f, 'chest', 'white', 0.07, 0.47, 0.02, h - 0.055, P.torsoD / 2 + 0.14);
     const low = floorY(f) + 0.06 - (h - 0.03);
     glint(f, 'cape', 'butter', 0.06, 0.29, 0.36, low, capeCz(f) - 0.2);
@@ -306,7 +307,7 @@ export const TOPS: Record<string, Part> = {
     // the great cape: ember red, burning at the hem, its points edged with light
     const point = (t: number): number => (Math.abs(((t * 5) % 1) - 0.5) < 0.26 ? -0.045 : 0.045);
     cape(f, { up: 0.075, out: 0.46, back: 0.36, folds: 5, depth: 0.05, arc: 1.62, c: 'crimson', lining: 'walnut', strips: ['walnut', 'crimson', 'rust', 'orange'], trim: 'butter', trimKind: 'glow', trimH: 0.05, hem: point });
-    mantle(f, 'crimson', { low: h * 0.4, out: 0.27, gap: 0.42, trim: 'orange', trimKind: 'glow', trimH: 0.05, dip: 0.06, lining: 'walnut' });
+    const m = mantle(f, 'crimson', { low: h * 0.4, out: 0.27, gap: 0.42, trim: 'orange', trimKind: 'glow', trimH: 0.05, dip: 0.06, lining: 'walnut' });
     // the collar: a flaring fan behind the head, gold rim
     const col: Ring[] = [
       { y: h + 0.31, rx: 0.58, rz: 0.44, z: -0.02, e: 0.8, at: (th) => ({ dy: 0.05 * Math.cos(6 * (th - PI)) - 0.13 * Math.max(0, Math.cos(th) + 0.75) }) },
@@ -328,8 +329,9 @@ export const TOPS: Record<string, Part> = {
       f.add(back ? 'cape' : 'skirt', feather(tall * 1.25, 0.11, 0.014, (i % 2 ? 1 : -1) * 0.9, [0.9, 1, 0.6, 0.3, 0]), i % 2 ? 'orange' : 'butter', p.x, bottom + (back ? 0.05 - (h - 0.03) : 0.02), p.z + (back ? capeCz(f) : 0), { ry: a, rx: 0, rz: 0, kind: 'glow' });
     }
     // the jewel at the throat
-    f.add('chest', gem(0.15, 0.17, 0.03), 'gold', 0, h - 0.085, D + 0.085, { rx: -0.2, kind: 'metal' });
-    f.add('chest', gem(0.09, 0.105, 0.045), 'orange', 0, h - 0.085, D + 0.098, { rx: -0.2, kind: 'glow' });
+    const cl = clasp(f, m, 0.42, 'gold', { y: h - 0.085 });
+    f.add('chest', gem(0.15, 0.17, 0.03), 'gold', 0, cl.y, cl.z - 0.004, { kind: 'metal' });
+    f.add('chest', gem(0.09, 0.105, 0.045), 'orange', 0, cl.y, cl.z + 0.012, { kind: 'glow' });
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * PI * 2 + 0.4;
       ember(f, 'skirt', i % 3 ? 'orange' : 'butter', (i * 0.137 + 0.05) % 1, Math.sin(a) * (W + 0.2), bottom + 0.06 + (i % 3) * 0.05, Math.cos(a) * (D + 0.2));

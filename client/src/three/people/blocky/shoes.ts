@@ -20,10 +20,10 @@ const star = (s: number): ReturnType<typeof raised> => raised(Array.from({ lengt
 }), 0.012, s * 0.2);
 
 /** A toe that runs out to a point and curls up; gives the tip (y, z) for its bell or pompom. */
-const curl = (f: F, bone: 'shinL' | 'shinR', c: PaletteName, y: number, z: number, len: number, w: number, kind: 'matte' | 'metal' = 'matte', bend = -1.9, splay = 0): [number, number] => {
+const curl = (f: F, bone: 'shinL' | 'shinR', c: PaletteName, y: number, z: number, len: number, w: number, kind: 'matte' | 'metal' = 'matte', bend = -1.9, splay = 0, x = 0): [number, number] => {
   // laid forward its own front looks DOWN, so it bends the other way: up
   const lay = PI / 2 + 0.08;
-  f.add(bone, feather(len, w, 0.036, bend, [1, 0.85, 0.6, 0.4, 0.2], true), c, 0, y + 0.05, z - 0.03, { rx: lay, rz: splay, kind });
+  f.add(bone, feather(len, w, 0.036, bend, [1, 0.95, 0.75, 0.5, 0.25], true), c, x, y + 0.05, z - 0.03, { rx: lay, rz: splay, kind });
   let [ty, tz] = [y + 0.05, z - 0.03];
   for (let i = 1; i <= 4; i++) {
     const a = bend * (i / 4) ** 2 + lay;
@@ -33,6 +33,8 @@ const curl = (f: F, bone: 'shinL' | 'shinR', c: PaletteName, y: number, z: numbe
   return [ty, tz];
 };
 
+/** How far the golden toes turn out. */
+const SPLAY = 0.29;
 export const SHOES: Record<string, Piece> = {
   // common: carved wooden clogs with a raised round toe, a strap and a painted flower
   clogs: (f, a, b) => {
@@ -47,16 +49,16 @@ export const SHOES: Record<string, Piece> = {
   },
   // common: soft felt shoes with a long point curling up to a pompom, a folded cuff
   pointed_shoes: (f, a, b) => {
-    boots(f, a, { shaft: 0.105, sole: 'outline', cuff: b, cuffOut: 0.016, cuffH: 0.03 });
-    each(f, (bone, _sx, y) => {
+    boots(f, a, { shaft: 0.105, sole: 'outline', cuff: b, cuffOut: 0.02, cuffH: 0.03, wide: 0.012 });
+    each(f, (bone, sx, y) => {
       const z = f.P.legW / 2 + 0.05;
-      const [ty, tz] = curl(f, bone, a, y, z, 0.3, 0.17);
-      f.ball(bone, 0.034, b, 0, ty, tz, 1, 1, 1, 1);
+      const [ty, tz] = curl(f, bone, a, y, z, 0.27, 0.165, 'matte', -2.0, -sx * 0.22);
+      f.ball(bone, 0.042, b, sx * 0.04, ty, tz, 1, 1, 1, 1);
     });
   },
   // common: good leather boots with a wide turned-down cuff
   leather_boots: (f, a, b) => {
-    const r = boots(f, a, { shaft: 0.175, wide: 0.006, toe: 0.02, cuff: b, cuffOut: 0.034, cuffH: 0.055 });
+    const r = boots(f, a, { shaft: 0.175, wide: 0.006, toe: 0.02, cuff: b, cuffOut: 0.034, cuffH: 0.06 });
     each(f, (bone, _sx, y) => sew(f, bone, r.slice(3), patch(0.12, 0.018, 0.01), b, 0, y + 0.092));
   },
   // common: a thick wooden sole, rope wound over the toes and round the ankle
@@ -78,16 +80,16 @@ export const SHOES: Record<string, Piece> = {
     each(f, (bone, sx, y) => {
       const r: Ring[] = [
         { y: 0.035, rx: k + 0.02, rz: k + 0.02, sh: 0.5 },
-        { y: 0.05, rx: k + 0.086, rz: k + 0.06 },
-        { y: 0.036, rx: k + 0.088, rz: k + 0.062 },
-        { y: -0.03, rx: k + 0.028, rz: k + 0.03, sh: 0.86 },
+        { y: 0.05, rx: k + 0.056, rz: k + 0.046 },
+        { y: 0.036, rx: k + 0.058, rz: k + 0.048 },
+        { y: -0.055, rx: k + 0.028, rz: k + 0.03, sh: 0.86 },
         { y: y + 0.1, rx: k + 0.012, rz: k + 0.018 },
       ];
       const out = r.map((q) => ({ ...q, x: sx * Math.max(0, q.rx - f.P.legX + 0.006) }));
       shell(f, bone, out, ['outline', [b, 'metal'], 'crimson', 'walnut'], { cols: 10, turn: 0.5 });
       shell(f, bone, [{ y: y + 0.112, rx: k + 0.02, rz: k + 0.028 }, { y: y + 0.084, rx: k + 0.026, rz: k + 0.034, sh: 0.86 }], 'outline', { cols: 8, turn: 0.5 });
       f.add(bone, patch(0.06, 0.05, 0.02), b, 0, y + 0.1, k + 0.03, { kind: 'sheen' });
-      f.add(bone, blade(0.05, 0.16, 0.02), b, 0, y + 0.06, -k - 0.01, { rx: -PI / 2 + 0.2, kind: 'metal' });
+      f.add(bone, blade(0.06, 0.18, 0.022), b, sx * k * 0.75, y + 0.06, -k * 0.75, { rx: -PI / 2 + 0.2, rz: -sx * 0.95, kind: 'metal' });
     });
   },
   // ultra rare, TWINKLE: magenta velvet slippers with a long golden toe that curls up to a bell
@@ -95,15 +97,15 @@ export const SHOES: Record<string, Piece> = {
     boots(f, b, { shaft: 0.1, sole: 'gold', soleH: 0.02, rim: 0.008, cuff: a, cuffOut: 0.014, cuffH: 0.024 });
     each(f, (bone, sx, y) => {
       const z = f.P.legW / 2 + 0.045;
-      const [ty, tz] = curl(f, bone, a, y, z, 0.58, 0.15, 'metal', -0.9, -sx * 0.14);
-      f.ball(bone, 0.036, 'butter', sx * 0.075, ty, tz, 1, 1, 1, 1, { kind: 'metal' });
+      const [ty, tz] = curl(f, bone, a, y, z, 0.52, 0.15, 'metal', -1.5, -sx * SPLAY);
+      f.ball(bone, 0.04, 'butter', sx * Math.sin(SPLAY) * (tz - z + 0.03), ty, z - 0.03 + (tz - z + 0.03) * Math.cos(SPLAY), 1, 1, 1, 1, { kind: 'metal' });
       f.add(bone, star(0.036), a, 0, y + 0.095, z + 0.022, { rx: -0.8, kind: 'metal' });
       f.add(bone, glintGeo(0.045, 40 + (sx > 0 ? 1 : 0)), 'white', sx * 0.1, y + 0.2, z + 0.3, { kind: 'spark' });
     });
   },
   // common: soft clay felt boots with a fat rolled cream cuff and stitches over the toe
   felt_boots: (f, a, b) => {
-    const r = boots(f, a, { shaft: 0.185, wide: 0.014, toe: 0.016, cuff: b, cuffOut: 0.032, cuffH: 0.062, sole: 'walnut' });
+    const r = boots(f, a, { shaft: 0.185, wide: 0.014, toe: 0.016, cuff: b, cuffOut: 0.024, cuffH: 0.062, sole: 'walnut' });
     each(f, (bone, _sx, y) => {
       for (const x of [-0.04, 0, 0.04]) sew(f, bone, r.slice(3), patch(0.012, 0.034, 0.008), b, x, y + 0.088);
     });
@@ -122,9 +124,11 @@ export const SHOES: Record<string, Piece> = {
   steel_sabatons: (f, a, b) => {
     const k = f.P.legW / 2;
     boots(f, a, { shaft: 0.15, kind: 'metal', wide: 0.004, cuff: 'silver', cuffOut: 0.026, cuffH: 0.03 });
-    each(f, (bone, _sx, y) => {
-      f.add(bone, feather(0.34, 0.17, 0.042, 0, [1, 0.85, 0.5, 0], true), a, 0, y + 0.046, k + 0.02, { rx: PI / 2, kind: 'metal' });
+    each(f, (bone, sx, y) => {
+      f.add(bone, feather(0.21, 0.175, 0.045, 0, [1, 0.92, 0.65, 0], true), a, 0, y + 0.046, k + 0.02, { rx: PI / 2, kind: 'metal' });
       for (const [i, dz] of [[0, 0.0], [1, 0.045], [2, 0.09]] as const) shell(f, bone, [{ y: y + 0.112 - i * 0.02, rx: k + 0.006 - i * 0.008, rz: 0.045, z: k + dz - 0.03, e: 0.7 }, { y: y + 0.06 - i * 0.012, rx: k + 0.018 - i * 0.01, rz: 0.075, z: k + dz - 0.01, e: 0.7, sh: 0.8 }], ['silver', 'metal'], { cols: 4, arc: () => [-1.5, 1.5] });
+      // a winged plate at the outer ankle
+      f.add(bone, blade(0.12, 0.225, 0.03, 1, 0.45), 'silver', sx * (k - 0.005), y + 0.1, -0.01, { rz: -sx * 0.95, ry: sx * 0.3, kind: 'metal' });
       f.add(bone, button(0.03, 0.02, 8), b, 0, y + 0.128, k + 0.034, { kind: 'sheen' });
     });
   },
@@ -156,7 +160,7 @@ export const SHOES: Record<string, Piece> = {
     for (const s of SIDES) {
       const sx = sideOf(s);
       const q = (y: number, g: number, sh = 1, w = 0): Ring => ({ y, rx: k + g, rz: k + g + 0.01, x: sx * Math.max(0, k + g - 0.1), sh, w });
-      shell(f, `thigh${s}`, [q(-0.044, 0.052), q(-0.1, 0.06, 0.85, 0.2), q(-0.104, 0.012, 0.7, 0.3), q(-0.18, 0.016, 0.9, 1)], [b, a, a], { cols: 6, turn: 0.5, bone2: `shin${s}` });
+      shell(f, `thigh${s}`, [q(-0.034, -0.004, 0.5), q(-0.044, 0.046), q(-0.1, 0.06, 0.85, 0.2), q(-0.104, 0.012, 0.7, 0.3), q(-0.18, 0.016, 0.9, 1)], [b, b, a, a], { cols: 6, turn: 0.5, bone2: `shin${s}` });
       f.add(`thigh${s}`, flatPoly([[-0.03, -0.022], [0.03, -0.022], [0.03, 0.022], [-0.03, 0.022]]), 'gold', sx * 0.012, -0.074, k + 0.072, { kind: 'sheen' });
     }
   },

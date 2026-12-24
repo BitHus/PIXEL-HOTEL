@@ -42,7 +42,7 @@ export const BOTTOMS: Record<string, Part> = {
     const B = L.legsColor;
     seat(f, B[1]);
     skinLegs(f, L.skin[1]);
-    legs(f, B[1], { up: 0.15, thigh: 0.008, hem: 0.02, cuff: B[2], cuffH: 0.026 });
+    legs(f, B[1], { up: 0.172, thigh: 0.022, knee: 0.03, hem: 0.034, cuff: B[2], cuffH: 0.028 });
   },
   skirt: (f, L) => {
     const B = L.legsColor;
@@ -61,7 +61,7 @@ export const BOTTOMS: Record<string, Part> = {
       for (const k of [-1, 1]) sew(f, s, r, patch(0.012, 0.034, 0.006), 'cream', k * 0.03, y + 0.042, { rz, out: 0.012 });
       for (const k of [-1, 1]) sew(f, s, r, patch(0.034, 0.012, 0.006), 'cream', k * 0.057, y, { rz, out: 0.01 });
     }
-    sew(f, 'hips', [{ y: 0.05, rx: f.P.torsoW / 2, rz: f.P.torsoD / 2 }, { y: -0.08, rx: f.P.torsoW / 2, rz: f.P.torsoD / 2 }], patch(0.12, 0.09, 0.012), other('sky', 'sand'), 0.08, -0.045, { dir: -1, rz: 0.1 });
+    sew(f, 'hips', [{ y: 0.05, rx: f.P.torsoW / 2, rz: f.P.torsoD / 2 - 0.012 }, { y: -0.05, rx: f.P.torsoW / 2, rz: f.P.torsoD / 2 - 0.012 }, { y: -0.092, rx: f.P.torsoW / 2 - 0.03, rz: f.P.torsoD / 2 - 0.045 }], patch(0.12, 0.07, 0.012), other('sky', 'sand'), 0.08, -0.04, { dir: -1, rz: 0.1 });
   },
   // striped hose under a short pumpkin trunk of panes
   striped_hose: (f, L) => {
@@ -81,7 +81,7 @@ export const BOTTOMS: Record<string, Part> = {
   // wide soft legs gathered into a band over the boot, a drawstring
   baggy: (f, L) => {
     const B = L.legsColor;
-    trousers(f, B[1], { thigh: 0.02, knee: 0.036, hem: 0.0, up: 0.085, cuff: B[2], cuffH: 0.026 });
+    trousers(f, B[1], { thigh: 0.05, knee: 0.056, hem: 0.004, up: 0.085, cuff: B[2], cuffH: 0.026 });
     for (const sx of [-1, 1]) f.add('hips', patch(0.022, 0.09, 0.012), 'cream', sx * 0.028, -0.05, f.P.torsoD / 2 + 0.004, { rz: sx * 0.24 });
   },
   // sheet: a bib with a pocket, buttoned straps crossing the back, side pockets, turned-up pale hems
@@ -154,7 +154,7 @@ export const BOTTOMS: Record<string, Part> = {
     const [, acc] = fixedRamp('breeches', 'cream');
     const B = ramp4('oak');
     // under a tunic or smock the balloons are pressed flat (they would stand through its skirt)
-    const k = LONG_TOPS.has(L.top) ? 0.15 : 1;
+    const k = LONG_TOPS.has(L.top) ? 0 : 1;
     const W = f.P.torsoW / 2;
     const D = f.P.torsoD / 2;
     const T = thighLen(f);
