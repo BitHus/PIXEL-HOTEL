@@ -128,15 +128,25 @@ function hangingStock(g: THREE.Group, x: number, fish: boolean): void {
   }
 }
 
-function keg(g: THREE.Group, x: number): void {
+/** A cask in the wall. `mark` = the tap of the bar it feeds (models/stations.ts tapLever): a round red plug left, a green diamond right. */
+function keg(g: THREE.Group, x: number, mark: 'round' | 'diamond'): void {
   disc(g, 0.229, 0.18, 'dusk', x, 1.263, 0.147, 8);
   const head = new THREE.Mesh(new THREE.CircleGeometry(0.194, 8), mat('clay'));
   head.position.set(x, 1.263, 0.242);
   head.receiveShadow = true;
   g.add(head);
   for (const s of [-1, 1]) face(g, 'walnut', 0.018, 0.306, x + s * 0.078, 1.263, 0.268);
-  face(g, 'outline', 0.095, 0.082, x, 1.2, 0.273);
-  face(g, 'gold', 0.068, 0.065, x, 1.2, 0.278);
+  face(g, 'gold', 0.06, 0.05, x, 1.13, 0.273);
+  if (mark === 'round') {
+    for (const [r, tone, z] of [[0.086, 'cream', 0.274], [0.062, 'crimson', 0.279]] as const) {
+      const m = new THREE.Mesh(new THREE.CircleGeometry(r, 8), mat(tone));
+      m.position.set(x, 1.285, z);
+      g.add(m);
+    }
+  } else {
+    face(g, 'cream', 0.14, 0.14, x, 1.285, 0.274, Math.PI / 4);
+    face(g, 'forest', 0.098, 0.098, x, 1.285, 0.279, Math.PI / 4);
+  }
 }
 
 export function buildBackBar(room: Room, north: THREE.Group, yields: YieldBatch): void {
@@ -170,11 +180,11 @@ export function buildBackBar(room: Room, north: THREE.Group, yields: YieldBatch)
       else bottle(g, x, colour, (n + i) % 3 !== 1);
     });
     if (!bay.wide) {
-      keg(g, 0);
+      keg(g, 0, 'round');
       continue;
     }
     for (const s of [-1, 1]) {
-      keg(g, s * 0.49);
+      keg(g, s * 0.49, s < 0 ? 'round' : 'diamond');
       const x = s * 0.128;
       cyl(g, 0.099, 0.105, 0.255, 'cream', x, 1.03, 0.15, 5);
       face(g, 'tan', 0.064, 0.127, x + s * 0.105, 1.16, 0.18);

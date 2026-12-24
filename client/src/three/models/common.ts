@@ -154,6 +154,7 @@ function takeLive(raw: THREE.Group): THREE.Group[] {
     const b = bake(inner);
     b.userData = { ...data, dynamic: true };
     m.decompose(b.position, b.quaternion, b.scale);
+    b.visible = l.visible; // a part that only shows while the piece works (models/stations.ts)
     return b;
   });
 }
