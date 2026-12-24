@@ -1,3 +1,4 @@
+25 Dec 2026 (not live yet): no more symbols on things in town: the shops hang the thing itself; banners, gate, hall and map pins are plain.
 24 Dec 2026 (not live yet): fishing happens right at the water: your own doll casts, reels and holds up the catch. Hold to reel, let go when the line turns red.
 24 Dec 2026 (not live yet): packs, catalogue tiles and floor and wall samples in the shops are crisp pixel pictures like the bag.
 24 Dec 2026 (not live yet): pickaxes, axes, shovels and rods look like the design sheet: bigger in the hand, leather grip, iron cap, wood grain.
