@@ -78,7 +78,7 @@ export interface FreeLookInput {
   avatar: Ground | null;
   /** A finger or button still drags the view: never re-centre under it. */
   dragging: boolean;
-  /** Build or paint mode: no idle re-centre (the view is the builder's). */
+  /** Build or paint mode: the view is the builder's. Nothing but an action ends the look, and its idle time counts from leaving the mode. */
   hold: boolean;
   /** The player acted since the last frame (tap to walk, use, sit, serve). */
   acted: boolean;
@@ -89,8 +89,9 @@ export function freeLookStep(s: FreeLook, i: FreeLookInput): { state: FreeLook; 
   if (!s.on) return { state: s, recentre: false };
   const off = { state: FREE_LOOK_OFF, recentre: true };
   if (i.acted) return off;
+  if (i.hold) return { state: { ...s, lastPanAt: i.now, anchor: i.avatar ?? s.anchor }, recentre: false };
   const anchor = s.anchor ?? i.avatar;
   if (i.avatar && anchor && Math.hypot(i.avatar.x - anchor.x, i.avatar.z - anchor.z) > FREE_LOOK_WALK_U) return off;
-  if (!i.dragging && !i.hold && i.now - s.lastPanAt >= FREE_LOOK_IDLE_MS) return off;
+  if (!i.dragging && i.now - s.lastPanAt >= FREE_LOOK_IDLE_MS) return off;
   return { state: anchor === s.anchor ? s : { ...s, anchor }, recentre: false };
 }

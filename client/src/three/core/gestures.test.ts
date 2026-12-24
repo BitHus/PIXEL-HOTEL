@@ -42,6 +42,7 @@ describe('TWO THUMBS: the stick thumb tap route', () => {
 
 describe('REVIEW M5: a second finger on a claimed press', () => {
   it('a build drag keeps its press (never placed at the half-way cell)', () => expect(secondFingerOnClaim('build')).toBe('keep'));
+  it('a build press that moves no piece yet makes way for two fingers', () => expect(secondFingerOnClaim('build', false)).toBe('release'));
   it('a held pour keeps its press', () => expect(secondFingerOnClaim('pour')).toBe('keep'));
   it('blocks, paint, the lake and no owner end it (two fingers never hit)', () => {
     for (const o of ['blocks', 'paint', 'lake', null]) expect(secondFingerOnClaim(o)).toBe('release');

@@ -27,9 +27,10 @@ import type { RoomView3d } from '../room/roomView.ts';
 import type { CameraRig } from './cameraRig.ts';
 import type { GameMenu } from './gameMenu3d.ts';
 import { attachInput, type Screen } from './input.ts';
-import { controlsStyle, defaultMode, type MoveMode, placeMode, tapWalkOn, runStickOn } from './moveMode.ts';
+import { controlsStyle, defaultMode, isMoveKey, keysDir, type MoveMode, placeMode, tapWalkOn, runStickOn } from './moveMode.ts';
 import { createStick3d } from './stick3d.ts';
 import { secondFingerOnClaim } from './gestures.ts';
+import { edgeScroll, keepPiece, viewKeysScroll } from '../build/buildView.ts';
 import { type ThumbCtx, type ThumbPlace, zoneOf } from './thumbs.ts';
 import { PALM_PX } from './thumbsConfig.ts';
 import { beatsStand, type PourPassTarget, pourPasses } from '../tavern/pourPass.ts';
@@ -64,6 +65,8 @@ export interface MoveModes3d {
   moveMode(): MoveMode;
   /** TWO THUMBS (?controls=thumbs): Settings 'Left-handed' (the stick on the right). */
   leftHand: boolean;
+  /** The last press was a finger or a pen (a mouse: false). */
+  touch(): boolean;
   /** TWO THUMBS: the scheme is on for the pointer now (style thumbs, not Tap only, the last press was a finger or a pen; a mouse never). */
   thumbs(): boolean;
   /** TWO THUMBS: the screen context of core/thumbs.ts zoneOf (size, hand, safe area, top bar) for this place. */
@@ -103,6 +106,7 @@ export function createMoveModes3d(storage: SaveStorage, inRun: () => boolean, in
       const run = inRun() || (style === 'thumbs' && inRealm());
       return placeMode(run ? 'run' : 'room', style, m.chosen ?? defaultMode(touchFirst, innerWidth, innerHeight), touchNow);
     },
+    touch: () => touchNow,
     thumbs: () => m.controls() === 'thumbs' && m.chosen !== 'tap' && touchNow,
     thumbCtx: (place) => {
       const safe = safeInsets();
@@ -320,6 +324,9 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
   };
   /** Who owns the press now: the pour, building, the lake, the blocks or the paint. */
   let owner: 'pour' | 'build' | 'lake' | 'place' | 'blocks' | 'paint' | null = null;
+  /** PAINT: where the painting finger went down and is now (null = none), for the edge scroll. */
+  let dragFrom: Screen | null = null;
+  let dragAt: Screen | null = null;
   /** The camera a held Z / C spins (REVIEW L2). */
   let spunOn: { spin(dir: -1 | 0 | 1): void } | null = null;
   attachInput(h.canvas, {
@@ -331,9 +338,10 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       if (h.glass?.on()) return false;
       if (paint.press(at)) {
         owner = 'paint';
+        dragFrom = dragAt = at;
         return true;
       }
-      if (view.room.kind === 'shop' && h.pour.claims(at)) {
+      if (!build.busy && view.room.kind === 'shop' && h.pour.claims(at)) {
         h.pour.down(at);
         owner = 'pour';
       } else if (build.press(at)) owner = 'build';
@@ -353,6 +361,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
     move: (at) => {
       const rn = h.runOn();
       if (rn) return rn.move(at);
+      if (owner === 'paint' && dragFrom) dragAt = at;
       if (owner === 'paint') paint.move(at);
       if (owner === 'build') build.move(at);
       if (owner === 'blocks') blocks.move(at);
@@ -365,12 +374,13 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
         places.current.hands?.move(r, view.groundPoint(r));
       }
     },
-    release: (at, tap) => {
+    release: (at, tap, cancelled) => {
+      dragFrom = dragAt = null;
       const rn = h.runOn();
       if (rn) return rn.release(at, tap);
       if (owner === 'pour') h.pour.up(tap ? at : undefined);
-      if (owner === 'paint') paint.release(at, tap);
-      if (owner === 'build') build.release(at, tap);
+      if (owner === 'paint') cancelled ? paint.cancel() : paint.release(at, tap);
+      if (owner === 'build') build.release(at, tap, cancelled);
       if (owner === 'blocks') blocks.release();
       if (owner === 'lake') lake.release();
       if (owner === 'place') places.current.hands?.release();
@@ -382,7 +392,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
     disown: () => stick.release(),
     // REVIEW M5: a second finger never places a dragged piece at the half-way cell, nor ends a held pour (gestures.ts).
     // TWO THUMBS fishing: the reel keeps its press (no pinch while a line is out; the other finger does nothing).
-    keepsClaim: () => (modes.thumbs() && fishingNow()) || (!h.runOn() && secondFingerOnClaim(owner) === 'keep'),
+    keepsClaim: () => (modes.thumbs() && fishingNow()) || (!h.runOn() && secondFingerOnClaim(owner, build.dragging !== null) === 'keep'),
     // TWO THUMBS: a palm is ignored; fingers from the move and the act zone never join a pinch / twist (move + act at once).
     ignore: (e) => modes.thumbs() && e.pointerType !== 'mouse' && (e.width ?? 0) > PALM_PX,
     sameSide: (a, b) => {
@@ -396,6 +406,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       if (build.tap(at)) return;
       h.answer?.(at, tapRoom(at));
     }),
+    canHold: () => !build.busy,
     hold: (at) => {
       if (build.busy || h.glass?.on()) return;
       // A press on the pond never hold-walks (a tap casts); with a block selected a hold places a line.
@@ -430,13 +441,17 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
     // FREE LOOK (owner 4 Dec, core/freeLook.ts): a one-finger drag on free floor, TWO FINGERS (their midpoint, with pinch and twist), the
     // middle mouse button or SHIFT + left drag pan the room view; it eases back onto the avatar on an action, a walk or 4 s idle.
     pan: (dx, dy) => {
-      // REVIEW L5: a run (crypt, mine, realm) steers its own camera; a middle drag there never moves the hidden room view.
-      if (h.runOn() || realm.active) return;
-      // The player took over the view: the first-view framing stops.
+      // REVIEW L5: a run (crypt, mine) steers its own camera, your land has its own look around (realm/realmCamera.ts); a middle drag there never moves the hidden room view.
+      if (h.runOn()) {
+        if (realm.active) realm.pan(dx, dy);
+        return;
+      }
+      // The player took over the view: the first-view framing stops, and so does an ease to a new ghost or a listed piece.
       h.walked();
+      build.lookedAround();
       rig.pan(dx, dy);
     },
-    panEnd: () => rig.panEnd(),
+    panEnd: () => (realm.active ? realm : rig).panEnd(),
     // PC MOUSE: in a room the zoom eases to its goal (wheel softer, pinch tighter); runs keep their own camera.
     zoom: (f, pinch) => {
       const rn = h.runOn();
@@ -483,7 +498,37 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
     }
     return true;
   });
-  return { stick, stickWalk };
+  // BUILD MODE KEYS: the avatar stands while you build, so WASD / arrows move the view (the walk keys, game/stickWalk3d.ts, take over after it).
+  const viewKeys = new Set<string>();
+  const keysLook = (): boolean => (build.busy || paint.active) && !h.runOn() && panels.open === null && !menu.isOpen;
+  addEventListener('keydown', (e) => {
+    const field = e.target instanceof HTMLElement && (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable);
+    if (e.ctrlKey || e.metaKey || e.altKey || field || !isMoveKey(e.code) || !keysLook()) return;
+    e.preventDefault();
+    viewKeys.add(e.code);
+  });
+  addEventListener('keyup', (e) => viewKeys.delete(e.code));
+  addEventListener('blur', () => viewKeys.clear());
+  let keyVel = { x: 0, y: 0 };
+  /** Every room frame, before the camera step: the keys, a dragged piece or a painting finger at the screen edge move the view. */
+  const buildView = (dt: number): void => {
+    if (viewKeys.size > 0 && !keysLook()) viewKeys.clear();
+    keyVel = viewKeysScroll(keyVel, keysDir(viewKeys), dt);
+    const d = build.dragging ?? (dragFrom && dragAt ? { from: dragFrom, at: dragAt } : null);
+    const edge = d ? edgeScroll(d.from, d.at, innerWidth, innerHeight) : { x: 0, y: 0 };
+    const ghost = build.dragging && (edge.x !== 0 || edge.y !== 0) ? build.ghostAt() : null;
+    const e = ghost ? keepPiece(edge, ghost, innerWidth, innerHeight) : edge;
+    const x = (keyVel.x + e.x) * dt;
+    const y = (keyVel.y + e.y) * dt;
+    if (x === 0 && y === 0) return;
+    h.walked();
+    build.lookedAround();
+    rig.slide(x, y);
+    // The finger did not move but the floor under it did: the piece stays under the finger.
+    if (build.dragging) build.follow();
+    else if (dragAt) paint.move(dragAt);
+  };
+  return { stick, stickWalk, buildView };
 }
 
 export type InputRouter3d = ReturnType<typeof setupInputRouter3d>;

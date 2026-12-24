@@ -40,6 +40,8 @@ export interface CameraRig {
   /** Moves the view with the finger (CSS px): the floor follows it. */
   /** `unclamped` (the guide peek): no room-bounds clamp, so a target near the room edge can still be eased into view. */
   pan(dx: number, dy: number, unclamped?: boolean): void;
+  /** Moves the view like a pan but without a glide after it (build mode: a piece at the screen edge, WASD, the ease to a piece). */
+  slide(dx: number, dy: number): void;
   /** The room's size in world units: panning stays within PAN_MARGIN of it. `wallH` (indoors) = its back walls' height, for the view settle. */
   setBounds(w: number, d: number, wallH?: number): void;
   /** TAVERN VIEW 22 DEC: the world points a view settle (after a turn or a stop) brings on screen beside the avatar (the tavern's bar line); empty = none. */
@@ -384,6 +386,14 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
         settleAt = null;
       }
       applyPan(dx, dy, unclamped);
+    },
+    slide(dx, dy) {
+      look = freeLookPan(look, performance.now(), home);
+      recentring = false;
+      panning = false;
+      panSpeed = { x: 0, y: 0 };
+      settleAt = null;
+      applyPan(dx, dy, false);
     },
     panEnd() {
       if (!panning) return;

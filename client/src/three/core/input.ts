@@ -29,11 +29,13 @@ export interface InputHooks {
   press(at: Screen): boolean;
   /** A claimed press moved (drags of a ghost or an item). */
   move(at: Screen): void;
-  /** A claimed press ended; tap = it stayed under TAP_MOVE_PX and TAP_MS. */
-  release(at: Screen, tap: boolean): void;
+  /** A claimed press ended; tap = it stayed under TAP_MOVE_PX and TAP_MS; cancelled = a second finger, a lost window or the browser took it. */
+  release(at: Screen, tap: boolean, cancelled?: boolean): void;
   tap(at: Screen): void;
   /** The hold-walk: called when it starts and while the pointer moves. */
   hold(at: Screen): void;
+  /** False = nothing walks or acts on a hold now (building): a finger that rested first still drags the view. */
+  canHold?(): boolean;
   /** Z / C: one turn step (PC keys). */
   turn(dir: 1 | -1): void;
   /** Z / C held longer than a tap: the room spins that way until the key lifts (spin(0)). */
@@ -154,7 +156,7 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) {
       // A second finger: the press is a pinch now (a claimed press ends first; a pan ends so its glide state is clean, REVIEW L6).
-      if (down?.claimed) h.release(down.last, false);
+      if (down?.claimed) h.release(down.last, false, true);
       if (down?.panning) {
         cursor('');
         h.panEnd?.();
@@ -187,7 +189,7 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     if (!claimed && !h.blocked()) {
       down.armed = true;
       holdTimer = window.setTimeout(() => {
-        if (!down || down.claimed || down.panning) return;
+        if (!down || down.claimed || down.panning || h.canHold?.() === false) return;
         down.holding = true;
         h.hold(down.last);
       }, HOLD_WALK_MS);
@@ -287,7 +289,7 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     const ms = pressMs(d.stamp, e.timeStamp, d.t, performance.now());
     if (d.claimed) {
       const at = { x: e.clientX, y: e.clientY };
-      h.release(at, !cancelled && Math.hypot(at.x - d.x, at.y - d.y) < TAP_MOVE_PX && ms < TAP_MS);
+      h.release(at, !cancelled && Math.hypot(at.x - d.x, at.y - d.y) < TAP_MOVE_PX && ms < TAP_MS, cancelled);
       return;
     }
     if (d.panning) {
@@ -324,7 +326,7 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
       cursor('');
       h.panEnd?.();
     }
-    if (down?.claimed) h.release(down.last, false);
+    if (down?.claimed) h.release(down.last, false, true);
     down = null;
     pointers.clear();
     owned.clear();

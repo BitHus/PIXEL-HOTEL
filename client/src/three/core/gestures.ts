@@ -32,11 +32,12 @@ export function stickTapRoute(place: 'run' | 'realm' | 'room', tapWalk: boolean,
 
 /**
  * A second finger came down while the first press is CLAIMED (M5). 'keep' = the claim goes on and the second finger is ignored (a build
- * drag must never be placed at the half-way cell, a held pour must not end early; the rotate buttons and Z / C still turn). 'release' =
+ * drag must never be placed at the half-way cell, a held pour must not end early; the rotate buttons and Z / C still turn). A build press
+ * that does not move a piece yet (`moving` false) lets go: two fingers that land on furniture move, zoom and twist the view. 'release' =
  * the claimed press ends as a non-tap and the two fingers pinch / twist (blocks, paint, the lake, the runs: two fingers never hit).
  */
-export function secondFingerOnClaim(owner: string | null): 'keep' | 'release' {
-  return owner === 'build' || owner === 'pour' ? 'keep' : 'release';
+export function secondFingerOnClaim(owner: string | null, moving = true): 'keep' | 'release' {
+  return (owner === 'build' && moving) || owner === 'pour' ? 'keep' : 'release';
 }
 
 /** Z / C turn the camera only without Ctrl / Cmd / Alt (L4: Ctrl+C copies, Ctrl+Z undoes) and outside text fields. */

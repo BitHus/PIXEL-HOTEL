@@ -54,6 +54,8 @@ export interface FrameLoop3dHooks {
   realm: Realm3d;
   places: Places3d;
   build: Build3d;
+  /** Paint mode is on (the view is the painter's, as in build mode). */
+  painting(): boolean;
   blocks: BlockPlay3d;
   particles: Particles3d;
   roomDrops: RoomDrops3d;
@@ -157,7 +159,8 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     // FREE LOOK (core/freeLook.ts): the rig always knows where the avatar stands, so a look around eases back onto it.
     homeAt.at.x = feetX;
     homeAt.at.z = feetZ;
-    homeAt.hold = build.busy;
+    homeAt.hold = build.busy || h.painting();
+    h.input.buildView(dt);
     // FISHING 10 Dec: standing with a line out, the view eases to frame the angler AND the bobber (no slack: it centres on the pair).
     const focus = follow ? null : (h.viewFocus?.() ?? places.current.focus?.() ?? null);
     rig.setShot(follow ? null : (h.fishShot?.() ?? null));
