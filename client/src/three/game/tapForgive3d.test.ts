@@ -99,7 +99,7 @@ describe('forgivePick and chooseTap3d', () => {
 const W = 400;
 const H = 400;
 const shop = createNewPlayer().rooms.find(r => r.kind === 'shop')!;
-function scene(items: FurnitureItem[], tv: TavernView | null = null, portrait = false) {
+function scene(items: FurnitureItem[], tv: TavernView | null = null, portrait = false, station?: (it: FurnitureItem | null) => boolean) {
   const cam = new THREE.OrthographicCamera(-W / 2 / U, W / 2 / U, H / 2 / U, -H / 2 / U, 0.1, 100);
   cam.position.set(0, 20, 0.001);
   cam.lookAt(0, 0, 0);
@@ -146,7 +146,7 @@ function scene(items: FurnitureItem[], tv: TavernView | null = null, portrait = 
     },
     pickDoor: () => null,
   };
-  const f = setupTapForgive3d({ view: view as never, rayAt, toScreen, tavern: () => tv, touch: () => true, bigTaps: () => portrait, now: () => 0 });
+  const f = setupTapForgive3d({ ...(station ? { station } : {}), view: view as never, rayAt, toScreen, tavern: () => tv, touch: () => true, bigTaps: () => portrait, now: () => 0 });
   return { f, view, rayAt, toScreen };
 }
 const item = (uid: number, typeId: string, x: number, y: number): FurnitureItem => ({ uid, typeId, roomId: 1, x, y, facing: 'down', onItemUid: null }) as FurnitureItem;
@@ -197,6 +197,14 @@ describe('setupTapForgive3d', () => {
     const s = scene([item(1, 'prep_table', 0, 0), item(2, 'stove', 32, 0)], tv);
     expect(s.f.choose({ x: 200, y: 200 })).toBe('exact');
     expect(s.f.choose({ x: 340, y: 340 })).toBeNull();
+  });
+  it('THE KITCHEN CHAIN: a tap on a work place is never pulled to the stove beside it', () => {
+    const tv = { roomId: 1, guests: [], tray: [], cooks: [], brews: [] } as unknown as TavernView;
+    const items = [item(1, 'grain_mill', 0, 0), item(2, 'stove', 32, 0)];
+    expect(scene(items, tv).f.choose({ x: 200, y: 200 })).not.toBe('exact'); // chapter closed: a decor piece
+    expect(scene(items, tv, false, (it) => it?.typeId === 'grain_mill').f.choose({ x: 200, y: 200 })).toBe('exact');
+    // the oven in the wall has no piece: the ray decides
+    expect(scene([items[1]!], tv, false, (it) => it === null).f.choose({ x: 200, y: 200 })).toBe('exact');
   });
   it('a real hit on a usable piece stays exact', () => {
     const s = scene([item(1, 'chair', 0, 0), item(2, 'stove', 48, 0)]);

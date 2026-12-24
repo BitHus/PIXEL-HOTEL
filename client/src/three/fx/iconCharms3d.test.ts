@@ -8,7 +8,7 @@ import { PALETTE } from '@pixel-hotel/shared';
 import skills from '../../../../shared/data/skills.json';
 import drinks from '../../../../shared/data/drinks.json';
 import { BRANCH_RAMPS, C, METALS, SHAPE_IDS, shapeOf } from './iconCharms3d.ts';
-import { BRANCH_EMBLEM, CLOTHES_ICONS, DRINK_CHARMS, FAVICON_SIZES, FURNITURE_ICONS, KEEPSAKE_CHARMS, LOOT_CHARMS, MATERIAL_CHARMS, NODE_CHARM, TAB_CHARMS, WHERE_BADGES, bakeList } from './iconBakeList.ts';
+import { BRANCH_EMBLEM, CHAIN_PIXEL_ICONS, CLOTHES_ICONS, DRINK_CHARMS, FAVICON_SIZES, FURNITURE_ICONS, KEEPSAKE_CHARMS, LOOT_CHARMS, MATERIAL_CHARMS, NODE_CHARM, TAB_CHARMS, WHERE_BADGES, bakeList } from './iconBakeList.ts';
 import { FAMILY_ITEM_ICONS } from '../core/familyIcons.ts';
 
 const PAL = new Set(PALETTE.map((c) => c.toLowerCase()));
@@ -150,6 +150,30 @@ describe('MATERIAL ICON FAMILY R10 + furniture rebake + FAVICON F6', () => {
       expect(png.width).toBe(s);
       expect(png.height).toBe(s);
       if (s === 180) expect(png.data[3]).toBe(255);
+    }
+  });
+});
+
+describe('THE KITCHEN CHAIN pictures (24 Dec)', () => {
+  it('32 and 64 px, hard Endesga 32 pixels, one piece, dark all round; the bake leaves them alone', () => {
+    const outs = new Set(list.map((i) => i.out));
+    for (const id of CHAIN_PIXEL_ICONS) for (const n of [32, 64]) {
+      const f = n === 32 ? `sprites/icons/${id}.png` : [`sprites/icons64/${id}.png`, `sprites/dishes/${id}.png`].find((x) => fs.existsSync(path.join(ASSETS, x)))!;
+      expect(outs.has(f), f).toBe(false);
+      const { data, width, height } = PNG.sync.read(fs.readFileSync(path.join(ASSETS, f)));
+      expect([width, height], f).toEqual([n, n]);
+      const at = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < n && y < n && data[(y * n + x) * 4 + 3]! > 0;
+      const near = (i: number): [number, number][] => [[(i % n) + 1, Math.floor(i / n)], [(i % n) - 1, Math.floor(i / n)], [i % n, Math.floor(i / n) + 1], [i % n, Math.floor(i / n) - 1]];
+      const full = [...Array(n * n).keys()].filter((i) => data[i * 4 + 3]! > 0);
+      for (const i of full) {
+        expect(data[i * 4 + 3], f).toBe(255);
+        expect(PAL.has(`#${data.subarray(i * 4, i * 4 + 3).toString('hex')}`), f).toBe(true);
+        if (near(i).some(([x, y]) => !at(x, y))) expect(data[i * 4]! + data[i * 4 + 1]! + data[i * 4 + 2]!, `${f} rim ${i % n},${Math.floor(i / n)}`).toBeLessThan(90);
+      }
+      const met = new Set([full[0]!]);
+      const todo = [full[0]!];
+      while (todo.length) for (const [x, y] of near(todo.pop()!)) if (at(x, y) && !met.has(y * n + x)) { met.add(y * n + x); todo.push(y * n + x); }
+      expect(met.size, `${f} loose specks`).toBe(full.length);
     }
   });
 });

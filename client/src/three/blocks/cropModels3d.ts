@@ -15,7 +15,7 @@ import { bean, heightShade, SoftPart, type Paint } from '../models/softBake.ts';
 export type CropStage = 'sprout' | 'small' | 'full';
 export const CROP_MODEL_IDS = ['turnip', 'potato', 'carrot', 'beet', 'onion', 'leek', 'pepper', 'berry', 'pumpkin', 'sunmelon', 'honey_root', 'brown_cap', 'glowcap',
   // MI-8 FIELD AND CASK
-  'barley', 'cabbage', 'parsnip', 'butter_squash', 'hedge_plum', 'emberroot'] as const;
+  'barley', 'cabbage', 'parsnip', 'butter_squash', 'hedge_plum', 'emberroot', 'wheat'] as const;
 export type CropModelId = (typeof CROP_MODEL_IDS)[number];
 export const isCropModelId = (id: string): id is CropModelId => (CROP_MODEL_IDS as readonly string[]).includes(id);
 /** Triangle budget per crop and stage (FV2). */
@@ -336,6 +336,15 @@ function barleyStalk(p: SoftPart, yaw: number, lean: number, h: number, ear: num
   const n = lean + 0.35;
   p.add(star(ear * 0.34, ear, { x: tip[0]! + Math.cos(yaw) * Math.sin(n) * ear * 0.9, y: tip[1]! + Math.cos(n) * ear * 0.9, z: tip[2]! + Math.sin(yaw) * Math.sin(n) * ear * 0.9, roll: -Math.cos(yaw) * n, tilt: Math.sin(yaw) * n }), EAR);
 }
+/** One wheat stalk: a straw and a tall ear of two spindles, one on the other, straight on. */
+function wheatStalk(p: SoftPart, yaw: number, lean: number, h: number): void {
+  const at = (d: number): [number, number, number] => [Math.cos(yaw) * Math.sin(lean) * d, Math.cos(lean) * d, Math.sin(yaw) * Math.sin(lean) * d];
+  p.add(stick([0, 0.02, 0], at(h), 0.012, 0.009, 3), tone('butter', 'gold', 'clay'));
+  for (const [d, s] of [[0.05, 1], [0.125, 0.8]] as const) {
+    const [x, y, z] = at(h + d);
+    p.add(star(0.034 * s, 0.062, { x, y, z, roll: -Math.cos(yaw) * lean, tilt: Math.sin(yaw) * lean }), tone('butter', 'gold', 'orange', 0.3));
+  }
+}
 function barleyBlades(p: SoftPart, n: number, h: number): void {
   for (let i = 0; i < n; i++) {
     const a = around(i, n, 0.3);
@@ -643,6 +652,19 @@ const ART: Record<CropModelId, CropArt> = {
       p.add(new THREE.CylinderGeometry(0.035, 0.035, 0.03, 6, 1, true).translate(0, 0.1, 0), tone('oak', 'oak', 'walnut'));
     },
   },
+  // THE KITCHEN CHAIN: wheat stands straight and dense, with long fat ears (barley nods).
+  wheat: {
+    sprout: (p) => sproutBlades(p),
+    small: (p) => barleyBlades(p, 7, 0.26),
+    full: (p) => {
+      barleyBlades(p, 3, 0.2);
+      for (let i = 0; i < 8; i++) wheatStalk(p, around(i, 8, 0.3), 0.04 + (i % 3) * 0.07, 0.4 - (i % 2) * 0.06);
+    },
+    produce: (p) => {
+      for (let i = 0; i < 5; i++) wheatStalk(p, around(i, 5, 0.2), 0.05 + (i % 2) * 0.09, 0.28);
+      p.add(new THREE.CylinderGeometry(0.04, 0.04, 0.035, 6, 1, true).translate(0, 0.12, 0), tone('red', 'crimson', 'crimson'));
+    },
+  },
   cabbage: {
     sprout: (p) => sproutDicot(p),
     small: (p) => {
@@ -788,6 +810,6 @@ export function cropProduce(id: string, icon = false): THREE.Mesh | null {
   return mesh;
 }
 /** Long produce LIES on its side (carrot, leek): a spinning drop then always shows its length (tilted half up, it went end-on). */
-const PRODUCE_ROLL: Partial<Record<CropModelId, number>> = { carrot: 1.3, leek: -1.25, parsnip: 1.3, barley: -1.25 };
+const PRODUCE_ROLL: Partial<Record<CropModelId, number>> = { carrot: 1.3, leek: -1.25, parsnip: 1.3, barley: -1.25, wheat: -1.25 };
 /** FV4: in a still picture (icon, seed sack) they lean DIAGONAL, the classic carrot read. */
-const ICON_ROLL: Partial<Record<CropModelId, number>> = { carrot: 0.75, leek: -0.8, parsnip: 0.75, barley: -0.8 };
+const ICON_ROLL: Partial<Record<CropModelId, number>> = { carrot: 0.75, leek: -0.8, parsnip: 0.75, barley: -0.8, wheat: -0.8 };

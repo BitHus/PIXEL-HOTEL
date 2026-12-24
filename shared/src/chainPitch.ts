@@ -14,6 +14,7 @@ import { GEAR_PIECES, type GearPiece } from './gear.ts';
 import { CROP_TYPES, DRINK_TYPES, FOOD_TYPES, getMaterialType, isMaterialId, materialGroup } from './materials.ts';
 import { SPLICE_SEEDS } from './spliceData.ts';
 import { findStyle } from './styles.ts';
+import { STATION_RECIPES, type StationKind } from './stations.ts';
 import { TREE_DATA } from './treeData.ts';
 import type { GearId } from './types.ts';
 
@@ -25,7 +26,7 @@ export interface ChainFacts {
   recipes?: readonly string[];
 }
 
-export type ChainStation = 'soil' | 'block' |'land' | 'barrel' | 'stove' | 'forge' | 'workshop' | 'dye' | 'taps' | 'menu';
+export type ChainStation = 'soil' | 'block' |'land' | 'barrel' | 'stove' | 'mill' | 'prep' | 'oven' | 'forge' | 'workshop' | 'dye' | 'taps' | 'menu';
 
 /** One step of the loop: from an item, what it becomes (null = the loop ends here, e.g. a drink goes on the taps). */
 export interface ChainStep {
@@ -42,7 +43,7 @@ export interface ChainStep {
 export const CHAIN_LINE_MAX = 3;
 
 const AT: Record<ChainStation, string> = {
-  soil: 'on soil', block: 'on a block', land: 'on open land', barrel: 'at the barrel', stove: 'at the stove',
+  soil: 'on soil', block: 'on a block', land: 'on open land', barrel: 'at the barrel', stove: 'at the stove', mill: 'at the hand mill', prep: 'at the prep table', oven: 'in the bread oven',
   forge: 'at the forge', workshop: 'in the workshop', dye: 'at the dye tub', taps: 'at the taps', menu: 'on the menu',
 };
 
@@ -98,16 +99,20 @@ const step = (from: string, makes: string | null, station: ChainStation, phrase:
   from, makes, station, phrase: `${phrase} ${AT[station]}`, short: makes ? `${nameOf(makes)} ${AT[station]}` : AT[station].replace(/^(at|on|in) /, ''),
 });
 
-/** A crop or fish: the drink (barrel) or dish (stove) it goes into. Event drinks are left out (they come and go). */
+const GOODS: ReadonlySet<string> = new Set(['flour', 'sugar', 'dough', 'bread']);
+
+/** A crop, fish or kitchen ingredient: the drink (barrel) or dish (stove) it goes into. Event drinks are left out (they come and go). */
 function kitchenStep(id: string, f: ChainFacts): ChainStep | null {
-  type Opt = { id: string; inputs: Readonly<Record<string, number | undefined>>; station: 'barrel' | 'stove' };
+  type Opt = { id: string; inputs: Readonly<Record<string, number | undefined>>; station: 'barrel' | 'stove' | StationKind; verb: string };
   const opts: Opt[] = [
-    ...DRINK_TYPES.filter((d) => !d.event && knowsRecipe(f, d.id) && (d.inputs as Record<string, number>)[id]).map((d): Opt => ({ id: d.id, inputs: d.inputs, station: 'barrel' })),
-    ...FOOD_TYPES.filter((d) => knowsRecipe(f, d.id) && (d.inputs as Record<string, number>)[id]).map((d): Opt => ({ id: d.id, inputs: d.inputs, station: 'stove' })),
+    ...DRINK_TYPES.filter((d) => !d.event && knowsRecipe(f, d.id) && (d.inputs as Record<string, number>)[id]).map((d): Opt => ({ id: d.id, inputs: d.inputs, station: 'barrel', verb: 'brew' })),
+    ...FOOD_TYPES.filter((d) => !d.at && knowsRecipe(f, d.id) && (d.inputs as Record<string, number>)[id]).map((d): Opt => ({ id: d.id, inputs: d.inputs, station: 'stove', verb: 'cook' })),
+    // The kitchen chain comes after the plain dishes: a new player hears of the pot first.
+    ...STATION_RECIPES.filter((r) => (r.inputs as Record<string, number>)[id]).map((r): Opt => ({ id: r.makes, inputs: r.inputs, station: r.station, verb: r.station === 'mill' ? 'grind' : r.station === 'oven' ? 'bake' : 'make' })),
   ];
   const o = best(opts, (x) => x.inputs, f, id);
   if (!o) return null;
-  return step(id, o.id, o.station, `${o.station === 'barrel' ? 'brew' : 'cook'} ${aName(o.id)}`);
+  return step(id, o.id, o.station, `${o.verb} ${GOODS.has(o.id) ? nameOf(o.id).toLowerCase() : aName(o.id)}`);
 }
 
 /** A bar: the next forge piece (per open slot) that uses it, the one closest to done first. */

@@ -55,7 +55,7 @@ export const recipePage = (item: string): RecipePage | undefined => BY_ID.get(re
 /** One of the recipes that came with SAVE 74. */
 export const isNewRecipe = (item: string): boolean => recipePage(item)?.new === true;
 
-/** Everything a save from before SAVE 74 could make. */
+/** Everything a save from before SAVE 74 could make, and the dishes of the kitchen chain (SAVE 75: nobody has to learn those while the switch is off). */
 export const OLD_RECIPES: readonly string[] = RECIPE_PAGES.filter((p) => !p.new).map((p) => p.id);
 export const START_RECIPES: readonly string[] = RECIPE_PAGES.filter((p) => p.way === 'start').map((p) => p.id);
 

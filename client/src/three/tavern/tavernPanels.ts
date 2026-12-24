@@ -2,7 +2,7 @@
 // Food stash, the bar's Menu (Serve / Menu) and the orders strip with the tray. Every button goes through the GameAPI.
 import {
   barrels, brewOf, brewReady, brewMsNow, brewMugsOf, cookMs, cookOf, cookYield, getDrinkType, getFurnitureType, getMaterialType, hatchNeeds, isFoodId, isDrinkId, isCraved, ordersStrip, paletteColor, prepBonus, stashPieces, tapCapOf, tapStands,
-  CROP_TYPES, hatchFill, houseGlance, slateNeeds, slotNeeds, stashCards, stashStockFor, stoves, type SlotNeed, type DrinkId, type FoodId, type FurnitureItem, type GameAPI, type Guest, type MaterialId, type MenuRowView, type Room,
+  CROP_TYPES, hatchFill, houseGlance, slateNeeds, slotNeeds, stashCards, stashStockFor, stoves, stationUids, workMs, workOf, type StationKind, type SlotNeed, type DrinkId, type FoodId, type FurnitureItem, type GameAPI, type Guest, type MaterialId, type MenuRowView, type Room,
 } from '@pixel-hotel/shared';
 import { createBrewingPanel } from '../../ui/brewingPanel.ts';
 import { cookTimeText, createCookingPanel } from '../../ui/cookingPanel.ts';
@@ -16,6 +16,7 @@ import { createAgainMemory } from '../../ui/againMemory.ts';
 import { slotNeedText, type EmptySlot } from '../../ui/slotNeedText.ts';
 import type { LastCook } from '../../ui/cookingPanel.ts';
 import { createStashPanel, type HatchTarget } from '../../ui/stashPanel.ts';
+import { createStationPanel } from '../../ui/stationPanel.ts';
 import { createTapsPanel } from '../../ui/tapsPanel.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
@@ -41,6 +42,8 @@ export interface TavernPanels {
   setGardenWalk(available: () => boolean, walk: () => void): void;
   /** The way down to the cellar (rooms3d.ts): false = no cellar door here. The slate's Ripe column walks there. */
   setCellarWalk(walk: () => boolean): void;
+  /** THE KITCHEN CHAIN: the mill, a prep table or the oven (`uid` OVEN_UID = the one in the wall). */
+  openStation(uid: number, kind: StationKind, recipe?: string): void;
   openTaps(): void;
   openStash(dish?: MaterialId): void;
   openMenu(): void;
@@ -56,6 +59,10 @@ export interface TavernPanels {
 export interface TavernPanelHooks {
   collectBrew: GameAPI['collectBrew'];
   api: GameAPI;
+  /** Collects a mill, prep table or oven and says what is next. */
+  collectWork(uid: number): Promise<void>;
+  /** A batch started: the doll puts its hands to it. */
+  workStarted?(kind: StationKind): void;
   store: TavernStore;
   room: () => Room;
   /** The tavern's placed items (as last read). */
@@ -132,7 +139,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
   // THE COUNTER SLATE: every empty tap and plate slot with what it needs; the Bar panel, the taps and the food counter say the same words.
   const readNeeds = (): SlotNeed[] => slotNeeds(
     { ...store.view, craved: stageOpen('cravings') ? store.view.craved : [] },
-    { taps: tapStands(h.items(), store.view.roomId).map((i) => i.uid), stash: hatchIds(), stoves: stoves(h.items(), store.view.roomId).map((i) => i.uid), barrels: barrels(h.items(), store.view.roomId).map((i) => i.uid) },
+    { taps: tapStands(h.items(), store.view.roomId).map((i) => i.uid), stash: hatchIds(), stoves: stoves(h.items(), store.view.roomId).map((i) => i.uid), barrels: barrels(h.items(), store.view.roomId).map((i) => i.uid), ovens: stationUids(h.room(), h.items(), 'oven') },
     store.inv.materials, Date.now(), false, store.player,
   );
   const toGarden = (n: SlotNeed): boolean => n.state === 'missing' && !!garden?.available()
@@ -200,6 +207,20 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       }),
   });
   panels.add('cooking', cooking.el);
+
+  let stationKind: StationKind = 'mill';
+  const station = createStationPanel(ui, {
+    ingredientHint: (id) => ingredientHint(id, store.player.materials, stageOpen('land')),
+    start: (uid, r, qty) =>
+      void api.startWork(uid, r.id, qty).then(async (ok) => {
+        await after();
+        if (!ok || !workOf(store.view.works, uid)) return toast('That did not work. Check your ingredients.');
+        h.workStarted?.(stationKind);
+        toast(`${qty} × ${getMaterialType(r.makes).name}: ready in ${cookTimeText(workMs(r, store.skills))}.`);
+      }),
+    collect: (uid) => void h.collectWork(uid),
+  });
+  panels.add('station', station.el);
 
   let tapEvent = false;
   let tapRequest = 0;
@@ -506,7 +527,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
           used = true;
           const item = drink ? batch.drink : batch.food;
           if (!isDrinkId(item) && !isFoodId(item)) return tp.openTaps();
-          if (panels.open === (drink ? 'brewing' : 'cooking')) panels.close();
+          if (panels.open === (drink ? 'brewing' : 'cooking') || panels.open === 'station') panels.close();
           h.carryBatch(item, qty);
         },
       });
@@ -541,6 +562,12 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
         stoveEvent = true;
         cooking.refresh(store.player);
       }).catch(() => {});
+    },
+    openStation(uid, kind, recipe) {
+      stationKind = kind;
+      station.refresh(store.player, store.view.works);
+      station.open(uid, kind, recipe);
+      panels.show('station');
     },
     openTaps() {
       const request = ++tapRequest;
@@ -585,6 +612,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
         cooking.refresh(store.player);
         cooking.setCooks(store.view.cooks);
       }
+      if (panels.open === 'station') station.refresh(store.player, store.view.works);
       if (panels.open === 'taps') drawTaps();
       if (panels.open === 'stash') drawStash();
       if (panels.open === 'menu') void refreshMenu();
@@ -592,6 +620,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     tick() {
       if (panels.open === 'brewing') brewing.tick();
       if (panels.open === 'cooking') cooking.tick();
+      if (panels.open === 'station') station.tick();
     },
   };
   return tp;

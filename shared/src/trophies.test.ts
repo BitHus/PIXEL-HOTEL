@@ -254,7 +254,7 @@ describe('TP1 trophies: state and claim', () => {
   });
 
   it('10. Book hygiene: the Furniture tab, the Book total and New! never include a trophy', () => {
-    expect(bookEntries('furniture')).toHaveLength(283); // THE TAVERN LOOP: + food counter. RB4: + jewel plinth. MI-15: + 8 Hearth Supper pieces. MI-9: + 12 claw prizes; MI-13: + 19 pressed blooms + 8 wild curios. South Beach adds Beacon in a Bottle. MI-11: + 12 Garden and Barn pieces.
+    expect(bookEntries('furniture')).toHaveLength(285); // KITCHEN CHAIN: + hand mill, pressed wheat. THE TAVERN LOOP: + food counter. RB4: + jewel plinth. MI-15: + 8 Hearth Supper pieces. MI-9: + 12 claw prizes; MI-13: + 19 pressed blooms + 8 wild curios. South Beach adds Beacon in a Bottle. MI-11: + 12 Garden and Barn pieces.
     expect(bookEntries('furniture').filter(e => e.id === 'beacon_bottle')).toHaveLength(1);
     expect(bookEntries('furniture').some((e) => isTrophy(e.id))).toBe(false);
     const full = fill(fresh(), set('fish'));

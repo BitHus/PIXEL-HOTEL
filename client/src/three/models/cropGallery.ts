@@ -6,7 +6,7 @@ import { mat } from '../kit.ts';
 import { plantModel } from '../blocks/plants3d.ts';
 import { bx, modelStats } from './common.ts';
 
-export const CROP_GALLERY_IDS = ['turnip', 'potato', 'carrot', 'beet', 'onion', 'leek', 'pepper', 'berry', 'pumpkin', 'sunmelon', 'honey_root', 'brown_cap', 'glowcap', 'barley', 'cabbage', 'parsnip', 'butter_squash', 'hedge_plum', 'emberroot'] as const;
+export const CROP_GALLERY_IDS = ['turnip', 'potato', 'carrot', 'beet', 'onion', 'leek', 'pepper', 'berry', 'pumpkin', 'sunmelon', 'honey_root', 'brown_cap', 'glowcap', 'barley', 'cabbage', 'parsnip', 'butter_squash', 'hedge_plum', 'emberroot', 'wheat'] as const;
 const SEED: Record<string, string> = { glowcap: 'glowcap_spore' };
 const STAGES = ['sprout', 'small', 'full'] as const;
 

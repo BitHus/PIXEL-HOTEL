@@ -2,7 +2,7 @@
 // time (brewing barrel, stove): it fills clockwise while the batch works, becomes the gold tick when it is ready, and is gone while the
 // station is idle. NO digits anywhere. Pure (no THREE, no DOM): the fill fraction from the batch's ready time and its full length, and
 // the list of rings now. The LOOK is the world mark family's (core/worldMarks.ts stationMark, drawn by core/worldMarks3d.ts).
-import { brewLengthMs, cookMs, getFoodType, type Bonuses, type Brew, type Cook } from '@pixel-hotel/shared';
+import { brewLengthMs, cookMs, getFoodType, type Bonuses, stationRecipe, workMs, type Brew, type Cook, type Work } from '@pixel-hotel/shared';
 
 /** What a ring shows: working (fills), ready (the tick), needs input (no rule uses it yet: no mark). */
 export type StationRingState = 'working' | 'ready' | 'needs';
@@ -43,9 +43,13 @@ export function cookTotalMs(cook: Cook, skills?: Bonuses): number {
 }
 
 /** Every station ring to draw now: one per running or ready brew and stove batch, idle stations are left out. */
-export function stationRings(view: { brews: readonly Brew[]; cooks: readonly Cook[] }, now: number, skills?: Bonuses): StationRing[] {
+export function stationRings(view: { brews: readonly Brew[]; cooks: readonly Cook[]; works?: readonly Work[] }, now: number, skills?: Bonuses): StationRing[] {
   const out: StationRing[] = [];
   for (const b of view.brews) out.push(stationRing(b.barrelUid, { readyAt: b.readyAt, totalMs: brewTotalMs(b, skills) }, now, 'mug')!);
   for (const c of view.cooks) out.push(stationRing(c.stoveUid, { readyAt: c.readyAt, totalMs: cookTotalMs(c, skills) }, now, 'pot')!);
+  for (const w of view.works ?? []) {
+    const r = stationRecipe(w.recipe);
+    if (r) out.push(stationRing(w.uid, { readyAt: w.readyAt, totalMs: workMs(r, skills) }, now)!);
+  }
   return out;
 }

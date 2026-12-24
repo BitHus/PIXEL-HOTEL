@@ -84,7 +84,7 @@ export function moveGhost(s: PlacingSession, center: Point): PlacingSession {
 // The sprite height includes the floor. Use the actual top of shelving, plus pieces
 // reaching 1.8 cells or more above the floor without a high usable top (18 Dec tavern audit).
 const tallSilhouettes = new Set([
-  'stall_table', 'bone_throne', 'sunken_throne', 'stove', 'heartwood_throne', 'bonbon_shelf',
+  'stall_table', 'bone_throne', 'sunken_throne', 'heartwood_throne', 'bonbon_shelf',
   'lollipop_lamp', 'grand_jelly_throne', 'shard_obelisk', 'folding_screen', 'stone_fireplace',
   'lantern_post', 'glass_cabinet', 'brick_pillar', 'claw_cabinet', 'midwinter_lantern_post',
   'garden_well', 'pumpkin_scarecrow', 'rose_arch', 'pot_belly_stove', 'moonveil_screen',

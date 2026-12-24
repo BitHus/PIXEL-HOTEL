@@ -176,7 +176,9 @@ const LISTED: readonly string[] = [
   'claw_plush_slime', 'claw_plush_duck', 'claw_toy_barrow', 'claw_sticker_sun', 'claw_paper_lantern', 'claw_plush_bat', 'claw_plush_skeleton',
   'claw_toy_windmill', 'claw_fair_bunting', 'claw_plush_bone_king', 'claw_toy_tavern', 'claw_barrelby',
   'pressed_turnip', 'pressed_potato', 'pressed_carrot', 'pressed_pumpkin', 'pressed_glowcap', 'pressed_beet', 'pressed_leek', 'pressed_onion',
-  'pressed_pepper', 'pressed_berry', 'pressed_brown_cap', 'pressed_sunmelon', 'pressed_honey_root', 'pressed_barley', 'pressed_cabbage', 'pressed_parsnip', 'pressed_butter_squash', 'pressed_hedge_plum', 'pressed_emberroot',
+  'pressed_pepper', 'pressed_berry', 'pressed_brown_cap', 'pressed_sunmelon', 'pressed_honey_root', 'pressed_barley', 'pressed_cabbage', 'pressed_parsnip', 'pressed_butter_squash', 'pressed_hedge_plum', 'pressed_emberroot', 'pressed_wheat',
+  // THE KITCHEN CHAIN 24 DEC: pixel icons (art-src/ui-icons/kitchen-24dec)
+  'wheat', 'wheat_seed', 'flour', 'sugar', 'dough', 'raw_kroket', 'bread', 'sukerbole', 'kroket', 'grain_mill',
   'curio_bird_nest', 'curio_feather_jar', 'curio_spiral_shell', 'curio_pebble_stack', 'curio_lucky_horseshoe', 'curio_acorn_garland', 'curio_amber_bug',
   'curio_fox_skull',
   // MI-15 Hearth Supper (18 Dec): 8 pieces, 6 dishes, the Hearth Host clothes

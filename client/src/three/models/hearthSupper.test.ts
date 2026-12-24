@@ -42,13 +42,15 @@ describe("MI-15 Hearth Supper: every piece has its own chunky model", () => {
     }
   });
 
-  it('rare looks rare: the punch bowl glows, its slices turn and two glints cross; every rare has a live part; the cauldron bubbles rest when off', () => {
+  it('rare looks rare: the slices of the punch bowl turn and nothing in it gives light (owner 24 Dec: no glow on things); every rare has a live part; the cauldron bubbles rest when off', () => {
     const t = getFurnitureType('ember_punch_bowl');
     expect(t.rank).toBe('ultra_rare');
     expect(t.light).toBeDefined();
     const lives = liveParts(furnitureModel('ember_punch_bowl', t.w, t.d));
-    expect(lives.length).toBeGreaterThanOrEqual(3);
-    expect(lives.filter((l) => l.userData.glint !== undefined).length).toBe(2);
+    furnitureModel('ember_punch_bowl', t.w, t.d).traverse((o) => {
+      const m = o instanceof THREE.Mesh ? (o.material as THREE.MeshStandardMaterial) : null;
+      if (m?.emissive) expect(m.emissive.getHex() === 0 || m.emissiveIntensity === 0).toBe(true);
+    });
     expect(lives.some((l) => l.userData.spin !== undefined)).toBe(true);
     expect(lives.every((l) => l.userData.dynamic === true)).toBe(true);
     for (const id of HEARTH_SUPPER_PIECES.filter((x) => getFurnitureType(x).rank === 'rare')) {

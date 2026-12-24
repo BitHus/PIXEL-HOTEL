@@ -1,3 +1,4 @@
+import { stageOpen } from '../three/game/stageStore.ts';
 import { recipeViewer } from '../api/recipeViewer.ts';
 import { BASE_CATCH_TYPES, CROP_TYPES, FOOD_TYPES, canCookWith, getMaterialType, slotOfDish, slotShadowed, type FoodType, type MaterialId, knowsRecipe } from '@pixel-hotel/shared';
 
@@ -18,9 +19,9 @@ export function stoveRecipes(materials: Partial<Record<MaterialId, number>>, ing
   const ready: FoodType[] = [];
   const missing: FoodType[] = [];
   for (const food of FOOD_TYPES) {
-    if (slotShadowed(food.id) || !knowsRecipe(recipeViewer(), food.id)) continue;
+    if (food.at || slotShadowed(food.id) || !knowsRecipe(recipeViewer(), food.id)) continue;
     if (canCookWith(materials, food)) ready.push(food);
-    else if (!slotOfDish(food.id)) missing.push(food);
+    else if (!slotOfDish(food.id) && (food.id !== 'kroket' || stageOpen('mill'))) missing.push(food);
   }
   return filterStoveRecipes({ ready, missing }, ingredient);
 }

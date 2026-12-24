@@ -34,6 +34,46 @@ const DISHES: Readonly<Record<string, Dish>> = {
     dome(g, 0.045, 'orchid', -0.02, Y, 0.12, [1.1, 0.7, 0.8], 7, 2);
     herb(g, -0.13, Y + 0.012, 0.07, 0.4);
   },
+  // ---- the kitchen chain (dough and raw krokets lie on the prep table until you collect them) ----
+  dough: (g) => {
+    board(g);
+    dome(g, 0.125, 'cream', 0, BOARD_Y, 0, [1.05, 0.95, 1], 12, 4);
+    dome(g, 0.05, 'sand', 0.09, BOARD_Y, 0.09, [1, 0.6, 1], 8, 2);
+  },
+  raw_kroket: (g) => {
+    board(g);
+    for (const [x, y] of [[-0.055, 0.04], [0.055, 0.04], [0, 0.112]] as const) put(g, new THREE.CapsuleGeometry(0.042, 0.13, 3, 8), 'tan', x, BOARD_Y + y, 0, true).rotation.x = FLAT;
+  },
+  bread: (g) => {
+    // a long loaf on a board, three pale cuts, one slice before it
+    board(g);
+    const loaf = dome(g, 0.115, 'clay', -0.02, BOARD_Y, -0.035, [1.45, 0.95, 0.85], 12, 4);
+    loaf.rotation.y = 0.12;
+    for (const x of [-0.09, -0.02, 0.05]) blob(g, 0.036, 'cream', x, BOARD_Y + 0.093 - Math.abs(x + 0.02) * 0.2, -0.035, [0.42, 0.62, 1.15], 6, 3).rotation.y = 0.4;
+    put(g, new THREE.CylinderGeometry(0.062, 0.062, 0.022, 10), 'clay', 0.08, BOARD_Y + 0.011, 0.105, true);
+    put(g, new THREE.CylinderGeometry(0.052, 0.052, 0.006, 10), 'cream', 0.08, BOARD_Y + 0.025, 0.105, true);
+  },
+  sukerbole: (g) => {
+    // a square loaf cut open: the sugar swirl on the cut side, lumps on the crust, one slice lying
+    plate(g, 'sky');
+    put(g, new THREE.BoxGeometry(0.17, 0.105, 0.13), 'clay', -0.045, Y + 0.0525, -0.03, true);
+    dome(g, 0.075, 'clay', -0.045, Y + 0.09, -0.03, [1.13, 0.55, 0.87], 8, 3);
+    put(g, new THREE.BoxGeometry(0.006, 0.09, 0.108), 'cream', 0.043, Y + 0.054, -0.03, true);
+    for (const [r, c] of [[0.036, 'rust'], [0.025, 'cream'], [0.013, 'rust']] as const) put(g, new THREE.CylinderGeometry(r, r, 0.004 + (0.04 - r) * 0.15, 8), c, 0.047, Y + 0.056, -0.03, true).rotation.z = FLAT;
+    for (const [x, z, t] of [[-0.09, -0.05, 0.4], [-0.045, 0.0, 1], [-0.01, -0.055, 0.2], [-0.06, -0.03, 0.8]] as const) cube(g, 0.02, 'white', x, Y + 0.13, z, t);
+    put(g, new THREE.CylinderGeometry(0.062, 0.062, 0.024, 8), 'clay', 0.045, Y + 0.012, 0.1, true);
+    for (const [i, [r, c]] of ([[0.052, 'cream'], [0.036, 'rust'], [0.024, 'cream'], [0.012, 'rust']] as const).entries()) put(g, new THREE.CylinderGeometry(r, r, 0.004, 8), c, 0.045, Y + 0.026 + i * 0.002, 0.1, true);
+  },
+  kroket: (g) => {
+    // a crisp kroket on a slice of bread, mustard beside it
+    plate(g, 'sky');
+    put(g, new THREE.BoxGeometry(0.24, 0.03, 0.15), 'clay', 0, Y + 0.015, 0.015, true).rotation.y = 0.15;
+    put(g, new THREE.BoxGeometry(0.22, 0.006, 0.13), 'cream', 0, Y + 0.032, 0.015, true).rotation.y = 0.15;
+    const k = put(g, new THREE.CapsuleGeometry(0.044, 0.15, 3, 9), 'rust', 0, Y + 0.075, 0, true);
+    k.rotation.set(0, 0.15, FLAT);
+    for (const [x, y, z] of [[-0.07, 0.112, 0.012], [-0.02, 0.116, -0.014], [0.03, 0.115, 0.014], [0.075, 0.108, -0.004]] as const) blob(g, 0.012, 'orange', x, Y + y, z, [1.6, 0.5, 1], 5, 2);
+    dome(g, 0.034, 'butter', 0.1, Y + 0.0, 0.115, [1.2, 0.7, 1], 8, 2);
+  },
   potato_stew: (g) => {
     bowl(g, 'oak');
     for (const [x, z, s] of [[-0.05, -0.04, 0.085], [0.055, 0.0, 0.075], [-0.03, 0.065, 0.065]] as const) set(veg(g, 'potato', s), x, S - 0.022, z, x * 30, 0.4);

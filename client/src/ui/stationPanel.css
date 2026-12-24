@@ -1,0 +1,19 @@
+/* THE KITCHEN CHAIN: the mill, the prep table and the oven (stationPanel.ts). Pictures are 64 px pixel art on whole steps: 64 on a card, 128 at work. */
+.big-pic { image-rendering: pixelated; width: 64px; height: 64px; flex: none; }
+.station-panel .sp-head { display: flex; align-items: center; gap: 12px; padding: 4px 4px 10px; }
+.station-panel .sp-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
+.station-panel .sp-step { display: flex; align-items: center; gap: 6px; }
+.station-panel .sp-step .btn { min-width: 44px; min-height: 44px; }
+.station-panel .sp-qty { min-width: 32px; text-align: center; font-weight: 700; }
+.panel-frame.ui-panel .station-panel-list { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.panel-frame.ui-panel .station-panel-list .recipe-card { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 4px 10px; align-items: center; height: auto; }
+.station-panel-list .recipe-card .btn { grid-column: 1 / -1; min-height: 44px; }
+.station-panel-list .sp-name { display: flex; justify-content: space-between; gap: 8px; }
+.station-panel-list .recipe-needs { display: flex; flex-wrap: wrap; gap: 4px; }
+.station-panel .sp-work { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px 8px; text-align: center; }
+.station-panel .sp-work .big-pic { width: 128px; height: 128px; }
+.station-panel .sp-bar { width: min(260px, 90%); height: 14px; border-radius: 7px; background: #181425; box-shadow: 0 0 0 2px var(--ui-line, #5a4a5c); overflow: hidden; }
+.station-panel .sp-bar > i { display: block; height: 100%; background: #feae34; }
+.station-panel .sp-work.ready .sp-bar > i { background: #63c74d; }
+.station-panel .sp-work .btn { min-height: 48px; min-width: 180px; }
+@media (min-width: 720px) { .panel-frame.ui-panel .station-panel-list { grid-template-columns: 1fr 1fr; } }

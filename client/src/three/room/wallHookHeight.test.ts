@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { furnitureModel } from '../models.ts';
 
 // The shared placement rule cannot inspect Three meshes. Measure the floor-to-top
-// distance here, including overhangs such as the stove hood, before any wall lift.
+// distance here, including overhangs such as the pot on the stove, before any wall lift.
 function topOfModel(type: FurnitureType): number {
   const model = furnitureModel(type.id, type.w, type.d);
   return new Box3().setFromObject(model, true).max.y;
@@ -16,7 +16,7 @@ describe('tavern hook clearance against the actual furniture models', () => {
     ['shelf', 2.11, true],
     ['display_case', 1.74, true],
     ['boat_shelf', 1.68, true],
-    ['stove', 2.26, true],
+    ['stove', 1.69, false],
     ['lord_chair', 1.80, true],
   ] as const)('%s keeps its clearance within one world pixel of the audit', (id, auditedHeight, blocked) => {
     const type = getFurnitureType(id);

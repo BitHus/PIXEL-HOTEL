@@ -27,6 +27,7 @@ const KNOWN_IDS_AT: Record<number, string> = {
   72: '920:706218cb', // WHAT YOU WEAR AND HOLD: a shape bump (Player.equipped), no new repair ids (basic_sword is gear: repair never drops gear)
   73: '921:da5249ee', // + OWN WORLDS: 1 block (world_lock), no seed; and GameState.worlds
   74: '921:da5249ee', // LEARNING RECIPES: a shape bump (Player.recipes, TavernState.renownSteps); 25 new bag ids, which repair never drops
+  75: '924:b300ff56', // + THE KITCHEN CHAIN: 2 furniture types (grain_mill, pressed_wheat) and wheat_seed; TavernState.works
 };
 /** Bumps for a changed GameState shape only: these repeat the id list of the version before them. */
 const SHAPE_ONLY = [70, 72, 74];
@@ -316,5 +317,21 @@ describe('THE TAVERN LOOP save (70 -> 71)', () => {
     if (!r.ok) return;
     expect(r.state.items.find((i) => i.uid === uid)).toMatchObject({ typeId: 'food_counter', onItemUid: tap.onItemUid });
     expect(r.state.tavern.stash).toEqual(with1.tavern.stash);
+  });
+});
+
+describe('THE KITCHEN CHAIN save (74 -> 75)', () => {
+  it('a SAVE 74 save loads at 75 with nothing lost: no work yet, its own recipes and the three new dishes', () => {
+    const s = applyChange(createNewPlayer(undefined, 1_000), { reason: 'debug', gems: 55, materials: { barley: 7, potato_stew: 2 }, addFurniture: ['prep_table', 'brick_oven'] }, 1_500)!;
+    const own = s.player.recipes.filter((id) => !['bread', 'sukerbole', 'kroket'].includes(id));
+    const file = JSON.parse(toSaveText(s, 2_000)) as { version: number; state: { player: { recipes: string[] }; tavern: { works?: unknown } } };
+    file.version = 74;
+    file.state.player.recipes = own;
+    delete file.state.tavern.works;
+    const r = readSave(JSON.stringify(file));
+    expect(r.ok && [r.migrated, r.dropped, r.returnedToBag]).toEqual([true, 0, 0]);
+    if (!r.ok) return;
+    expect(new Set(r.state.player.recipes)).toEqual(new Set([...own, 'bread', 'sukerbole', 'kroket']));
+    expect({ ...r.state, player: { ...r.state.player, recipes: s.player.recipes } }).toEqual(s);
   });
 });

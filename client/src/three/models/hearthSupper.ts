@@ -5,7 +5,7 @@
 //   common     oak, walnut, cream and one food colour (log basket, spice rack, herb swag, cheese board);
 //   rare       a gilded or copper part and metal trim + a small motion (a glint runs over the pewter plates, steam curls from the kettle
 //              spout, the mulled wine bubbles while the cauldron is lit);
-//   ultra rare the ember punch bowl: a glass bowl on a gilded foot full of GLOWING ember punch, orange slices that turn slowly on top,
+//   ultra rare the ember punch bowl: a glass bowl on a gilded foot full of ember punch, orange slices that turn slowly on top,
 //              two glints and a warm light row.
 // MOVING PARTS are live groups with a rareFinds LiveRecipe: models/common.ts keeps them dynamic, room/rareFindLife3d.ts moves them (it also
 // takes HEARTH_SUPPER_PIECES). Budget per piece (hearthSupper.test.ts): <= 10 calls, <= 2,400 triangles.
@@ -170,17 +170,17 @@ function mullingCauldron(g: THREE.Group): void {
   for (const [x, z, r] of [[-0.05, -0.05, 0.03], [0.07, 0.04, 0.025], [-0.12, 0.1, 0.02]] as const) dot(B, r, glow('red', 0.8), x, 0, z);
 }
 
-// ---- EMBER PUNCH BOWL (ultra rare, on a surface, toggle, light): a gilded foot and stem holding a wide glass bowl full of GLOWING
-// ember punch (orange round a butter heart), orange slices that turn slowly on top (live spin), a gold ladle, two glints. ----
+// ---- EMBER PUNCH BOWL (ultra rare, on a surface, toggle, light): a gilded foot and stem holding a wide glass bowl full of ember
+// punch, orange slices that turn slowly on top (live spin), a gold ladle. No light of its own (owner 24 Dec). ----
 function emberPunchBowl(g: THREE.Group): void {
   cy(g, 0.16, 0.2, 0.04, brass(), 0, 0, 0, 14);
   cy(g, 0.04, 0.05, 0.14, brass(), 0, 0.04, 0, 10);
   sph(g, 0.06, brass(), 0, 0.18, 0);
   const bowl = sph(g, 0.3, glass('white', 0.22), 0, 0.36, 0);
   bowl.scale.set(1, 0.6, 1);
-  const punch = sph(g, 0.26, glow('orange', 1.5), 0, 0.33, 0);
+  const punch = sph(g, 0.26, 'orange', 0, 0.33, 0);
   punch.scale.set(1, 0.5, 1);
-  cy(g, 0.25, 0.25, 0.015, glow('butter', 1.8), 0, 0.43 - 0.015 / 2, 0, 16);
+  cy(g, 0.25, 0.25, 0.015, 'gold', 0, 0.43 - 0.015 / 2, 0, 16);
   ring(g, 0.3, 0.02, brass(), 0, 0.46, 0, 18).rotation.x = Math.PI / 2;
   rod(g, [0.12, 0.42, 0.05], [0.33, 0.62, 0.1], 0.016, brass(), 5); // the gold ladle
   sph(g, 0.045, brass(), 0.12, 0.43, 0.05);
@@ -189,10 +189,6 @@ function emberPunchBowl(g: THREE.Group): void {
     cy(S, 0.055, 0.055, 0.015, 'orange', x, 0 - 0.015 / 2, z, 10);
     cy(S, 0.04, 0.04, 0.015, 'butter', x, 0.008 - 0.015 / 2, z, 10);
   }
-  const A = live(g, 0, 0.5, 0.26, { glint: [0.24, 3.1] });
-  dot(A, 0.028, glow('white', 2.2), 0, 0, 0);
-  const B = live(g, 0, 0.3, 0.3, { glint: [0.2, 4.6] });
-  dot(B, 0.024, glow('butter', 2.2), 0, 0, 0);
 }
 
 /** The 8 pieces by furniture type id (registered in models.ts HAND_MADE). */

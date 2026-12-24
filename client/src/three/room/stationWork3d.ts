@@ -13,7 +13,7 @@ import { ANVIL_FACE, BREW_TAP, DIAL_AT, PUMP_POOL, PUMP_SPOUT, TAP, type Station
 import { dripAt, ease, POKE_HITS, POKE_S, pumpFlow, pumpStroke, strike, swell, toward } from './stationWork.ts';
 import type { RoomView3d } from './roomView.ts';
 
-const STATIONS: ReadonlySet<string> = new Set(['stove', 'brewing_barrel', 'prep_table', 'sink', 'brick_oven', 'anvil', 'tap_stand']);
+const STATIONS: ReadonlySet<string> = new Set(['stove', 'brewing_barrel', 'prep_table', 'grain_mill', 'sink', 'brick_oven', 'anvil', 'tap_stand']);
 /** Hot sparks off the anvil; water off the pool. */
 export const SPARK: Preset = { count: 10, life: [0.25, 0.5], speed: [0.7, 1.7], rise: [0.7, 1.7], gravity: 6, size: [0.06, 0.02], color: [1, 0.42, 0.08], spread: 0.03 };
 const SPLASH: Preset = { count: 6, life: [0.2, 0.35], speed: [0.15, 0.4], rise: [0.4, 0.8], gravity: 5, size: [0.04, 0.03], color: [0.55, 0.75, 0.85], spread: 0.05 };
@@ -253,15 +253,28 @@ export class StationWork3d {
         return;
       }
       case 'prep_table': {
-        const work = this.prep.has(s.uid) || poked;
+        const work = this.prep.has(s.uid) || poked || cooking;
         for (const p of s.parts) {
           if (p.work === 'whole') p.o.visible = !work;
           else if (p.work === 'cut') p.o.visible = work;
           else if (!work) { p.o.position.copy(p.p); p.o.rotation.copy(p.r); } else {
             // It stands in the cabbage; three chops when you tap.
-            const up = poked && !still ? strike(s.poke, POKE_HITS.prep_table!) : 0;
+            const up = still ? 0 : poked ? strike(s.poke, POKE_HITS.prep_table!) : cooking ? strike((t * 0.8) % 1.5, POKE_HITS.prep_table!) : 0; // kneading and cutting go on
             p.o.position.set(-0.32, 1.09 + up * 0.26, 0.0);
             p.o.rotation.set(0, 0, 0.42 - up * 0.5);
+          }
+        }
+        return;
+      }
+      case 'grain_mill': {
+        // The upper stone goes round while it grinds; the bowl under the spout fills and stays full until you collect.
+        s.k = toward(s.k, cooking ? 1 : 0, dt, 0.5, still);
+        for (const p of s.parts) {
+          if (p.work === 'stone') { if (!still) p.o.rotation.y -= dt * 2.6 * ease(s.k); }
+          else {
+            p.o.visible = cooking || state === 'ready';
+            const want = state === 'ready' ? 1 : 0.55;
+            p.o.scale.y = still ? want : p.o.scale.y + (want - p.o.scale.y) * Math.min(1, dt * 0.8);
           }
         }
         return;
@@ -280,7 +293,7 @@ export class StationWork3d {
         return;
       }
       case 'brick_oven': {
-        s.k = toward(s.k, poked && s.poke < POKE_S.brick_oven! - 0.6 ? 1 : 0, dt, 0.45, still);
+        s.k = toward(s.k, cooking || (poked && s.poke < POKE_S.brick_oven! - 0.6) ? 1 : 0, dt, 0.45, still);
         for (const f of s.fires) f.mesh.visible = s.k > 0.05;
         for (const p of s.parts) p.o.rotation.y = -2.5 * ease(s.k);
         return;

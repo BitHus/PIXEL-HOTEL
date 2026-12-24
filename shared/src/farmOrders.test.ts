@@ -23,13 +23,13 @@ function ready(at = T0, renown = 150): GameState {
 }
 
 describe('FV13 the crop box: what it asks', () => {
-  it('the pool is the plain crops whose seeds the Seed Barrow sells (a new save can grow them all)', () => {
+  it('the pool is the plain crops whose seeds the Seed Barrow sells (a new save can grow them all: not a crop of a later chapter, wheat)', () => {
     expect(FARM_BOX_POOL.length).toBeGreaterThanOrEqual(FARM_ORDER.crops);
     for (const c of FARM_BOX_POOL) {
       expect(c.spliceOnly, c.id).toBeFalsy();
       expect(c.seedPrice, c.id).not.toBeNull();
     }
-    expect(FARM_BOX_POOL.map((c) => c.id)).toEqual(CROP_TYPES.filter((c) => !c.spliceOnly && c.seedPrice !== null).map((c) => c.id));
+    expect(FARM_BOX_POOL.map((c) => c.id)).toEqual(CROP_TYPES.filter((c) => !c.spliceOnly && c.seedPrice !== null && !c.stage).map((c) => c.id));
   });
 
   it('property: every week asks FARM_ORDER.crops different crops, FARM_ORDER.qty each, pays the dearest asked seed; the same week = the same box', () => {

@@ -117,7 +117,7 @@ export function boneIn(g: G, x: number, y: number, z: number, turn: number): voi
 }
 
 // ---- vegetables: root / foot at y 0, growing up; h = the height without the greens ----
-export type Veg = 'turnip' | 'potato' | 'carrot' | 'parsnip' | 'onion' | 'beet' | 'leek' | 'honey_root' | 'emberroot' | 'pepper' | 'berry' | 'pumpkin' | 'sunmelon' | 'glowcap' | 'brown_cap' | 'barley' | 'cabbage' | 'butter_squash' | 'hedge_plum';
+export type Veg = 'turnip' | 'potato' | 'carrot' | 'parsnip' | 'onion' | 'beet' | 'leek' | 'honey_root' | 'emberroot' | 'pepper' | 'berry' | 'pumpkin' | 'sunmelon' | 'glowcap' | 'brown_cap' | 'barley' | 'wheat' | 'cabbage' | 'butter_squash' | 'hedge_plum';
 /** A turned body: [radius, height] as shares of h. */
 const turned = (g: G, h: number, st: readonly (readonly [number, number])[], sides: number, c: PaletteOf, wave = 0): void =>
   void skin(g, st.map(([r, y]): Station => [r * h, y * h]), sides, c, true, wave);
@@ -192,6 +192,7 @@ export function veg(p: G, id: Veg, h: number, greens = true): THREE.Group {
       break;
     }
     case 'barley':
+    case 'wheat':
       put(g, new THREE.CylinderGeometry(h * 0.03, h * 0.03, h * 0.5, 4), 'sand', 0, h * 0.25, 0, true);
       turned(g, h, [[0, 0.42], [0.13, 0.52], [0.09, 0.6], [0.14, 0.68], [0.08, 0.77], [0.11, 0.84], [0, 1.05]], 5, (b) => (b % 2 ? 'orange' : 'gold'));
       break;

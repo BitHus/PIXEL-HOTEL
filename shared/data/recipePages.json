@@ -87,7 +87,7 @@
     {"id": "lantern_feast", "way": "stall", "tastes": ["strange", "fresh"], "new": true, "hint": "Morwen has a page she does not show to everyone."},
     {"id": "kings_mead", "way": "pot", "tastes": ["sweet", "strange"], "new": true, "hint": "A royal thing and twice something golden. Try it in the pot."},
     {"id": "long_table_roast", "way": "pot", "tastes": ["hearty", "sweet"], "new": true, "hint": "A burning root, a big orange friend, and something from a hollow tree."},
-    {"id": "bread", "way": "find", "tastes": ["hearty"], "from": "flour"},
+    {"id": "bread", "way": "find", "tastes": ["hearty"], "from": "dough"},
     {"id": "sukerbole", "way": "find", "tastes": ["sweet"], "from": "sugar"},
     {"id": "kroket", "way": "find", "tastes": ["salty"], "from": "raw_kroket"}
   ]

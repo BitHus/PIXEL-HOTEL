@@ -460,7 +460,7 @@ async function start(): Promise<void> {
   const bedLife = setupBedchamberLife3d({ view, me: () => ({ seated: me.c.seated, lying: me.c.lying, at: me.c.pos }) });
   const showcase = setupShowcasePanel3d({ api, ui, panels, toast, view, itemsChanged, sfx: () => audio3d.sfx('place') });
   // TAP FORGIVENESS (game/tapForgive3d.ts): a near miss aims at the nearest usable thing (NOTES 3D TAP FORGIVENESS).
-  const forgive = setupTapForgive3d({ view, rayAt, toScreen, tavern: () => (view.room.kind === 'shop' ? tavern.store.view : null), pourWaiting: () => tavern.pour.waiting });
+  const forgive = setupTapForgive3d({ view, rayAt, toScreen, tavern: () => (view.room.kind === 'shop' ? tavern.store.view : null), pourWaiting: () => tavern.pour.waiting, station: (item, ray) => tavern.station(item, ray) });
   // DARTS 2.0 (game/dartsSwipe3d.ts): drag from a dartboard = aimed throw; a plain press keeps the one-tap throw.
   setupDartsSwipe3d({
     ui, rayAt, pick: (r) => view.pick(r), isBoard: (i) => i.typeId === 'dartboard',

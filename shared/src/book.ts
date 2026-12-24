@@ -2,6 +2,7 @@
 // tab is filled and the rewards for that (shared/data/bookRewards.json). What the player has seen
 // is Player.seen (seen.ts).
 
+import { stationMaking } from './stations.ts';
 import { isNewKitchenItem } from './recipeKnown.ts';
 import { RENOWN_RANKS } from './renown.ts';
 import { isClawPrize } from './claw.ts';
@@ -125,7 +126,9 @@ export function sourceOf(id: string): string {
   if (isSaplingId(id)) parts.push('Felling trees on your land'); // WG1
   if (isSpliceResult(id) || FURNITURE_GROWN.has(id) || CLOTHING_GROWN.has(id) || (material?.group === 'seed' && (SPLICE_SEEDS.some((s) => s.id === id) || CROP_TYPES.some((c) => c.seed === id && c.spliceOnly)))) parts.push('Splicing');
   if (material?.group === 'crop') parts.push('Farm');
-  if (material?.group === 'food') parts.push('Cooked');
+  const made = stationMaking(id); // THE KITCHEN CHAIN
+  if (made && !made.dish) parts.push(made.station === 'mill' ? 'Ground on the hand mill' : 'Made on the prep table');
+  if (material?.group === 'food') parts.push(made ? 'Baked' : 'Cooked');
   if (material?.group === 'drink') parts.push(/_(aged|vintage|reserve)$/.test(id) ? 'Ripened in a cask' : 'Brewed');
   if (material?.group === 'block') {
     const bt = BLOCK_TYPES.find((b) => b.id === id);

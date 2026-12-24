@@ -17,19 +17,19 @@ const fillMat = (drink: MaterialId): THREE.MeshStandardMaterial => {
   let m = fillMats.get(drink);
   if (!m) {
     const c = new THREE.Color(itemColor(drink));
-    m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.45, emissive: c, emissiveIntensity: 0.25 });
+    m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.45 });
     fillMats.set(drink, m);
   }
   return m;
 };
 
-/** Bottle glass: the drink's colour lifted toward cream so a dark drink (root ale) still reads against the dark floor behind the bar. */
+/** No light of its own on a drink or a bottle (owner 24 Dec: no glow on things). Bottle glass: the drink's colour lifted toward cream so a dark drink (root ale) still reads against the dark floor behind the bar. */
 const bottleMats = new Map<string, THREE.MeshStandardMaterial>();
 const bottleMat = (drink: MaterialId): THREE.MeshStandardMaterial => {
   let m = bottleMats.get(drink);
   if (!m) {
     const c = new THREE.Color(itemColor(drink)).lerp(new THREE.Color(0xf6ca9f), 0.4);
-    m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.35, emissive: c, emissiveIntensity: 0.2 });
+    m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.35 });
     bottleMats.set(drink, m);
   }
   return m;

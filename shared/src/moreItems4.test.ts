@@ -71,8 +71,8 @@ describe('MI-9 claw pile, second shelf (12 prizes)', () => {
 
 describe('MI-13 pressed blooms (one frame per crop)', () => {
   const ids = CROP_TYPES.map((c) => pressedBloomId(c.id));
-  it('one wall frame per crop (19), rank = the crop rank, workshop: 1 of the crop + 1 glass + 1 wood, worth no more than its inputs', () => {
-    expect(ids).toHaveLength(19);
+  it('one wall frame per crop (20), rank = the crop rank, workshop: 1 of the crop + 1 glass + 1 wood, worth no more than its inputs', () => {
+    expect(ids).toHaveLength(20);
     for (const c of CROP_TYPES) {
       const id = pressedBloomId(c.id);
       const t = getFurnitureType(id);

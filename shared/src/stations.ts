@@ -68,6 +68,13 @@ export function stationAt(state: Pick<GameState, 'items' | 'rooms' | 'tavern' | 
   return item && inRooms(item.roomId, kitchenRoomIds(state)) ? stationKindOf(getFurnitureType(item.typeId)) : null;
 }
 
+/** The stations of a kind in the tavern's own room, the oven in the wall first. */
+export function stationUids(room: Room | undefined, items: readonly FurnitureItem[], kind: StationKind): number[] {
+  if (!room) return [];
+  const placed = items.filter((i) => i.roomId === room.id && stationKindOf(getFurnitureType(i.typeId)) === kind).map((i) => i.uid);
+  return kind === 'oven' && wallOvenWorks(room, items) ? [OVEN_UID, ...placed] : placed;
+}
+
 export const workOf = (works: readonly Work[], uid: number): Work | undefined => works.find((w) => w.uid === uid);
 export const workReady = (work: Work, now: number): boolean => now >= work.readyAt;
 export const workReadyInMs = (work: Work, now: number): number => Math.max(0, work.readyAt - now);

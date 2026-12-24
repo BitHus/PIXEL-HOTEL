@@ -152,8 +152,10 @@ export const KEEPSAKE_CHARMS: Readonly<Record<string, readonly [string, Ramp]>> 
 /** ICON AUDIT GARMENT CHARMS R4 (fx/garmentCharms3d.ts): every top, bottoms, hat and outer piece = the doll's own worn piece without
  *  the body. Hair ids are not here (no hair in 3D: they keep their old picture, owner OPEN). */
 export const CLOTHES_ICONS: readonly string[] = CLOTHING.filter((c) => c.slot !== 'hair').map((c) => c.id);
+/** THE KITCHEN CHAIN: real pixel icons (art-src/ui-icons/kitchen-24dec/build.py), 32 px in sprites/icons and 64 px for the station's screen; the bake must not write over them. */
+export const CHAIN_PIXEL_ICONS: readonly string[] = ['wheat', 'wheat_seed', 'flour', 'sugar', 'dough', 'raw_kroket', 'bread', 'sukerbole', 'kroket', 'grain_mill'];
 /** ICON AUDIT 4 DEC DISH CHARMS R1: every food id (food.json + the free-slot dishes) is a baked dish charm (fx/dishCharms3d.ts). */
-export const DISH_ICONS: readonly string[] = FOOD_TYPES.map((f) => f.id);
+export const DISH_ICONS: readonly string[] = FOOD_TYPES.map((f) => f.id).filter((id) => !CHAIN_PIXEL_ICONS.includes(id));
 /** FV4 CROP ICONS: the bag / Book picture of a crop = its harvested 3D model (the farm's ripe model as an item, the ground drop) baked
  *  on the furniture rig. turnip and potato keep their R12 MATERIAL_CHARMS. 32 px, sprites/icons/<id>.png. */
 export const CROP_ICONS: readonly string[] = ['carrot', 'beet', 'onion', 'leek', 'pepper', 'berry', 'pumpkin', 'sunmelon', 'honey_root', 'brown_cap', 'glowcap',
@@ -162,7 +164,7 @@ export const CROP_ICONS: readonly string[] = ['carrot', 'beet', 'onion', 'leek',
 export const SEED_SACKS: readonly string[] = [
   'turnip_seed', 'potato_seed', 'carrot_seed', 'beet_seed', 'onion_seed', 'leek_seed', 'pepper_seed', 'berry_seed', 'pumpkin_seed',
   'sunmelon_seed', 'honey_root_seed', 'brown_cap_seed', 'glowcap_spore',
-  'barley_seed', 'cabbage_seed', 'parsnip_seed', 'butter_squash_seed', 'hedge_plum_seed', 'emberroot_seed',
+  'barley_seed', 'cabbage_seed', 'parsnip_seed', 'butter_squash_seed', 'hedge_plum_seed', 'emberroot_seed', 'wheat_seed',
 ];
 /** ICON AUDIT 4 DEC SEED POD CHARMS R1 (fx/seedPodCharms3d.ts): every seed item that is not an FV4 crop seed sack (block, splice, saplings). */
 export const SEED_POD_ICONS: readonly string[] = MATERIAL_TYPES.filter((m) => m.group === 'seed' && !SEED_SACKS.includes(m.id)).map((m) => m.id);
@@ -228,7 +230,7 @@ export const FURNITURE_ICONS: readonly string[] = [
   'claw_plush_slime', 'claw_plush_duck', 'claw_toy_barrow', 'claw_sticker_sun', 'claw_paper_lantern', 'claw_plush_bat', 'claw_plush_skeleton',
   'claw_toy_windmill', 'claw_fair_bunting', 'claw_plush_bone_king', 'claw_toy_tavern', 'claw_barrelby',
   'pressed_turnip', 'pressed_potato', 'pressed_carrot', 'pressed_pumpkin', 'pressed_glowcap', 'pressed_beet', 'pressed_leek', 'pressed_onion',
-  'pressed_pepper', 'pressed_berry', 'pressed_brown_cap', 'pressed_sunmelon', 'pressed_honey_root', 'pressed_barley', 'pressed_cabbage', 'pressed_parsnip', 'pressed_butter_squash', 'pressed_hedge_plum', 'pressed_emberroot',
+  'pressed_pepper', 'pressed_berry', 'pressed_brown_cap', 'pressed_sunmelon', 'pressed_honey_root', 'pressed_barley', 'pressed_cabbage', 'pressed_parsnip', 'pressed_butter_squash', 'pressed_hedge_plum', 'pressed_emberroot', 'pressed_wheat',
   'curio_bird_nest', 'curio_feather_jar', 'curio_spiral_shell', 'curio_pebble_stack', 'curio_lucky_horseshoe', 'curio_acorn_garland', 'curio_amber_bug',
   'curio_fox_skull',
   // MI-15 Hearth Supper (models/hearthSupper.ts; bake: --set=furniture --ids=<the 8>)
@@ -401,7 +403,7 @@ export function bakeList(nodeBranch: Readonly<Record<string, string>>): BakeItem
   // FISH ICONS R1 (fx/fishCharms3d.ts): the 12 catch fish, one silhouette each, same parts as the 3D catch show
   for (const [id, ramp] of Object.entries(FISH_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape: fishShapeId(id), ramp, size: 32, group: 'fish' });
   for (const id of CROP_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'crop', crop: id, ramp: NO_RAMP, size: 32, group: 'crop' });
-  for (const id of SEED_SACKS) out.push({ out: `sprites/icons/${id}.png`, shape: 'seed', seed: id, ramp: NO_RAMP, size: 32, group: 'seed' });
+  for (const id of SEED_SACKS) if (!CHAIN_PIXEL_ICONS.includes(id)) out.push({ out: `sprites/icons/${id}.png`, shape: 'seed', seed: id, ramp: NO_RAMP, size: 32, group: 'seed' });
   // ICON AUDIT 4 DEC DISH CHARMS R1 (fx/dishCharms3d.ts): every dish, the 18 fixed + the free-slot ones (shared slotRecipes ids)
   for (const id of DISH_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'obj', obj: `dish:${id}`, ramp: NO_RAMP, size: 32, group: 'dish' });
   for (const id of CLOTHES_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'obj', obj: `wear:${id}`, ramp: NO_RAMP, size: 32, group: 'clothes' });

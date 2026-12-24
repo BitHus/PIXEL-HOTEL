@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BREW_LID, STOVE_DISH } from '../models/stations.ts';
-import { brewReady, cookReady, getFurnitureType, recalled, STASH_SLOTS, type MaterialId, type TavernView } from '@pixel-hotel/shared';
+import { brewReady, cookReady, getFurnitureType, recalled, STASH_SLOTS, stationRecipe, workReady, type MaterialId, type TavernView } from '@pixel-hotel/shared';
 import type { RoomView3d } from '../room/roomView.ts';
 import { bakedCarryModel, mergeBaked } from './carryModels3d.ts';
 import { hex } from '../kit.ts';
@@ -62,7 +62,7 @@ function platePile(dish: MaterialId, portions: number): THREE.Group {
   return pile;
 }
 
-type Kitchen = Pick<TavernView, 'brews' | 'cooks' | 'stash' | 'roomId'> & Partial<Pick<TavernView, 'lastLoaded'>>;
+type Kitchen = Pick<TavernView, 'brews' | 'cooks' | 'stash' | 'roomId'> & Partial<Pick<TavernView, 'lastLoaded' | 'works'>>;
 type Stations = Pick<RoomView3d, 'items' | 'model'>;
 
 /** Local to each fixture so hiding, turning and moving the furniture moves the plates too. */
@@ -78,13 +78,19 @@ export class KitchenDishes3d {
     const keep = new Set<number>();
     for (const { uid, typeId, roomId } of room.items) {
       const barrel = typeId === 'brewing_barrel';
-      if (roomId !== view.roomId || (!barrel && typeId !== 'stove' && typeId !== 'serving_hatch' && typeId !== 'food_counter')) continue;
+      if (roomId !== view.roomId || (!barrel && typeId !== 'stove' && typeId !== 'serving_hatch' && typeId !== 'food_counter' && typeId !== 'prep_table' && typeId !== 'brick_oven')) continue;
       const counter = getFurnitureType(typeId).foodCounter === true;
       let slots: number[] = [];
       let portions: number[] = [];
       const stove = typeId === 'stove';
       const food: MaterialId[] = [];
-      if (barrel) {
+      const chain = typeId === 'prep_table' || typeId === 'brick_oven';
+      if (chain) {
+        // THE KITCHEN CHAIN: what is made lies there until you collect it.
+        const work = view.works?.find((w) => w.uid === uid);
+        const made = work && workReady(work, now) ? stationRecipe(work.recipe) : undefined;
+        if (made) food.push(made.makes);
+      } else if (barrel) {
         const batch = view.brews.find(b => b.barrelUid === uid);
         if (batch && brewReady(batch, now)) food.push(batch.drink);
       } else if (stove) {
@@ -116,7 +122,11 @@ export class KitchenDishes3d {
       const plates = food.map((dish, i) => {
         const left = portions[i];
         const plate = left === undefined ? counterPlate(dish) : left === 0 ? counterPlate(dish, true) : platePile(dish, left);
-        if (barrel) {
+        if (chain) {
+          if (typeId === 'prep_table') plate.position.set(0.12, 0.96, 0.14);
+          else plate.position.set(0.44, 0.56, 0.12);
+          plate.scale.setScalar(1.25);
+        } else if (barrel) {
           // On the vat's flat lid, before its grip.
           plate.position.set(BREW_LID[0], BREW_LID[1] + 0.002, BREW_LID[2]);
           plate.rotation.y = Math.PI;

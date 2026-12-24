@@ -37,6 +37,8 @@ export interface TapForgive3dHooks {
   tavern?: () => TavernView | null;
   /** True while the avatar waits at the taps for a pour (the stand is then urgent). */
   pourWaiting?: () => boolean;
+  /** THE KITCHEN CHAIN: is this piece a work place now (mill, prep table, bread oven); null = does the ray hit the oven in the wall? */
+  station?: (item: FurnitureItem | null, ray: THREE.Ray) => boolean;
   /** True = a finger (coarse pointer). Default: matchMedia('(pointer: coarse)'). */
   touch?: () => boolean;
   /** 'Big tap targets' on. Default: the shared prefs (prefs.bigTaps, null = on for touch). */
@@ -66,10 +68,12 @@ export function setupTapForgive3d(h: TapForgive3dHooks) {
   const v = new THREE.Vector3();
   const project = (p: Vec3): Point => h.toScreen(v.set(p.x, p.y, p.z));
 
+  const noRay = new THREE.Ray();
   /** The state of a piece (null = a tap has no use for it). */
   const stateOf = (item: FurnitureItem, tv: TavernView | null, ready: Map<number, string> | null) =>
     tv && item.roomId === tv.roomId && item.typeId === 'prep_table' && placedMarkOf(markThing('item', item.uid))
       ? { kind: 'stove' as const }
+      : tv && h.station?.(item, noRay) ? { kind: 'stove' as const, ready: ready?.get(item.uid) === 'ready' }
       : larderUse(item, h.view.room) ? { kind: 'use' as const } // R22-KITCHEN-2: pantry, sink, crate
       : itemTapState(getFurnitureType(item.typeId), {
       ready: ready?.get(item.uid) === 'ready',
@@ -173,6 +177,8 @@ export function setupTapForgive3d(h: TapForgive3dHooks) {
         if (piece.show || (piece.onSurface && piece.use === 'toggle')) return 'exact';
       }
       const tv = h.tavern?.() ?? null;
+      // The same for every work place, also the oven in the wall.
+      if (tv && h.station?.(hit, ray.ray)) return 'exact';
       // A direct prep table tap must not snap to a neighbouring machine.
       if (tv && hit?.typeId === 'prep_table' && hit.roomId === tv.roomId) return 'exact';
       const state = hit ? stateOf(hit, tv, tv ? machineStates(tv, (h.now ?? Date.now)()) : null) : null;

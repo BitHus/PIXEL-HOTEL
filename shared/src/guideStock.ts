@@ -33,7 +33,7 @@ export function guideStock(i: GuideStockInput): GuideStock {
   const wallTypes = catalogTypes().filter((t) => getFurnitureType(t.id).wall);
   const wallPrice = wallTypes.length ? Math.min(...wallTypes.map((t) => catalogPrice(t.id))) : 0;
   return {
-    canCook: FOOD_TYPES.some((f) => knowsRecipe(i.who, f.id) && canCookWith(mats, f)),
+    canCook: FOOD_TYPES.some((f) => !f.at && knowsRecipe(i.who, f.id) && canCookWith(mats, f)),
     canBrew: brewCards(mats, false, i.who).some((c) => c.can),
     mugs: bagMugs + tapMugs + (i.tavern.tray?.length ?? 0),
     gems: i.gems,

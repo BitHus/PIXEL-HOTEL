@@ -12,7 +12,7 @@ import { pourShot } from './pourShot.ts';
 import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import { RAMP_START_TOAST } from './renownText.ts';
 import {
-  BARREL_REACH_PX, barrels, stoves, type DrinkId, type FoodId, type CropId, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
+  OVEN_UID, BARREL_REACH_PX, barrels, stoves, type DrinkId, type FoodId, type CropId, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
   tapCapOf, stashPieces, houseGlance, innDoorSpots, supplyGoal, supplyHint, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, firstGuestsPatient, secondTableOpen, tavernSeats, kitchenZone, type FurnitureItem, type GameAPI, type MaterialId, type MenuRowView, type Point, type Room,
   paletteColor,
 } from '@pixel-hotel/shared';
@@ -64,6 +64,7 @@ import { MugFill } from './mugFill3d.ts';
 import { drawnWorld } from '../drawn/scene.ts';
 import { outsideNow } from '../game/outsideNow.ts';
 import { setupStir3d } from './stir3d.ts';
+import { setupChain3d } from './chain3d.ts';
 import { setupLarder3d } from './larder3d.ts';
 import { ingredientHint } from './kitchenText.ts';
 import { PayNoteMemo } from './payNote3d.ts';
@@ -215,6 +216,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   /** Where each marked piece's top is (world units) and where it stands (world px); cleared when the items move. */
   const markTops = new Map<number, { top: THREE.Vector3; x: number; y: number } | null>();
   const markTop = (uid: number) => {
+    if (uid === OVEN_UID) return chain.ovenTop();
     let at = markTops.get(uid);
     if (at === undefined) {
       const item = room.items.find((i) => i.uid === uid);
@@ -525,6 +527,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   };
   const panels = createTavernPanels(h.ui, {
     collectBrew,
+    collectWork: (uid) => chain.collect(uid),
+    workStarted: (kind) => chain.started(kind),
     api,
     store,
     room: roomNow,
@@ -536,6 +540,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       const here = () => trip === carryTrip && roomNow().id === roomId && store.view.roomId === roomId
         && !h.ui.classList.contains('away-from-tavern');
       if (!here()) return;
+      if (!drink && chain.make(need.item)) return;
       const all = (drink ? barrels : stoves)(room.items, roomId);
       const stop = favouriteStop(need.item, room.items, store.view, store.inv.materials, Date.now(), me.pos);
       const target = (stop && 'target' in stop ? stop.target : undefined) ?? all.find((i) => i.uid === need.machineUid) ?? all[0];
@@ -834,7 +839,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   }, 1000);
 
   /** Walks next to a machine (when farther than reach), then runs `arrived`. */
-  const walkNear = (item: FurnitureItem, reach: number, what: string, arrived: () => void): void => {
+  const walkNear = (item: Pick<FurnitureItem, 'uid' | 'x' | 'y'>, reach: number, what: string, arrived: () => void): void => {
     const c = room.centreOf(item.uid) ?? item;
     if (Math.hypot(me.pos.x - c.x, me.pos.y - c.y) <= reach && !me.c.walking) return arrived();
     void api.walk({ x: item.x, y: item.y + 16 }).then((path) => {
@@ -853,6 +858,17 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     busy: () => h.panels.open !== null || pour.waiting || roomNow().id !== store.view.roomId
       || h.ui.classList.contains('away-from-tavern') || document.body.classList.contains('in-realm3d'),
     walkTo: (stove, arrived) => walkNear(stove, STOVE_REACH_PX, 'stove', arrived),
+  });
+
+  // THE KITCHEN CHAIN: the mill, the prep table and the bread oven (chain3d.ts).
+  const chain = setupChain3d({
+    api, store, room, me, toast, walkNear,
+    here: () => roomNow().id === store.view.roomId && !h.ui.classList.contains('away-from-tavern'),
+    openStation: (uid, kind, recipe) => panels.openStation(uid, kind, recipe),
+    openStove: (uid, food) => panels.openCooking(uid, food),
+    dishDone: (food, qty) => panels.collected({ food, qty }),
+    panelOpen: () => h.panels.open,
+    closePanel: () => h.panels.close(),
   });
 
   // R22-KITCHEN-2: the pantry, the crates and the sink (larder3d.ts), here and in the cellar.
@@ -1168,8 +1184,12 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     /** TAVERN 19 DEC C: the regulars' name tags (e2e looks call say()). */
     regulars,
     panels,
+    /** The bread oven in the wall (e2e looks). */
+    ovenAt: chain.ovenTop,
+    /** Mill, prep table or bread oven under a tap (game/tapForgive3d.ts). */
+    station: chain.claims,
     /** The recipe book: walks to a free stove or barrel for this dish or drink. */
-    makeRecipe: (item: string) => larder.make(item),
+    makeRecipe: (item: string) => (chain.make(item) ? undefined : larder.make(item)),
     warmRoute() {
       const trip = carryTrip, roomId = store.view.roomId;
       const here = () => trip === carryTrip && roomNow().id === roomId && store.view.roomId === roomId
@@ -1245,6 +1265,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       const type = item && getFurnitureType(item.typeId);
       if (item && type?.brews) walkNear(item, BARREL_REACH_PX, 'barrel', () => void barrelArrived(uid));
       else if (item && type?.cooks) visitStove(item);
+      else chain.visit(uid);
     },
     /** K1 slice 5: opens the commission board (the Menu tile). */
     openCommissions: () => commissions.open(),
@@ -1349,6 +1370,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         walkNear(item, BARREL_REACH_PX, 'barrel', () => void barrelArrived(item.uid));
         return true;
       }
+      if (chain.tap(item, ray.ray)) return true;
       if (casks.tapRack(item, ray)) return true;
       const gid = guests.pick(ray, ground);
       if (gid !== null && tapGuest(gid, false)) return true;

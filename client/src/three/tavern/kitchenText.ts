@@ -1,4 +1,4 @@
-import { CATCH_TYPES, CROP_TYPES, getStall, sourceOf, whenLabel, type MaterialId, type Player } from '@pixel-hotel/shared';
+import { CATCH_TYPES, CROP_TYPES, getMaterialType, getStall, stationMaking, type StationKind, sourceOf, whenLabel, type MaterialId, type Player } from '@pixel-hotel/shared';
 import { squareEnabled } from '../square/squareFlag.ts';
 
 // The square is a per-page choice. Worlds opens its stall map only after stepping outside.
@@ -14,8 +14,17 @@ export function dishCollectedText(qty: number, name: string): string {
     : `${qty} x ${name} are in your bag. Tap the food counter and put them out for guests.`;
 }
 
+/** THE KITCHEN CHAIN: which work place makes a missing ingredient, and from what. */
+const MADE: Readonly<Record<StationKind, (from: string) => string>> = {
+  mill: (from) => `Grind ${from} on the hand mill.`,
+  prep: (from) => `Make it from ${from} on the prep table.`,
+  oven: (from) => `Bake it from ${from} in the bread oven.`,
+};
+
 /** Where a missing ingredient comes from. Keep splice pairs and undiscovered destinations private. */
 export function ingredientHint(id: MaterialId, materials: Player['materials'] = {}, landOpen = true): string | null {
+  const made = stationMaking(id);
+  if (made && !made.dish) return MADE[made.station](getMaterialType(Object.keys(made.inputs)[0] as MaterialId).name.toLowerCase());
   const crop = CROP_TYPES.find((c) => c.id === id);
   if (crop) {
     const seeds = materials[crop.seed] ?? 0;

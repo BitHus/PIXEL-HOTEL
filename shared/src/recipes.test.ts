@@ -43,12 +43,12 @@ beforeEach(() => setRecipesOn(true));
 afterEach(() => setRecipesOn());
 
 describe('the recipe pages', () => {
-  it('every dish and every drink without an event has exactly one page: 66 old ones and 20 new ones', () => {
+  it('every dish and every drink without an event has exactly one page: 69 known to all (66 old, 3 of the kitchen chain) and 20 new ones', () => {
     const ids = RECIPE_PAGES.map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);
     const all = new Set([...FOOD_TYPES, ...DRINK_TYPES.filter((d) => d.event === undefined)].map((t) => recipeIdOf(t.id)));
     expect(new Set(ids)).toEqual(all);
-    expect(OLD_RECIPES).toHaveLength(66);
+    expect(OLD_RECIPES).toHaveLength(69);
     expect(RECIPE_PAGES.filter((p) => p.new)).toHaveLength(20);
     for (const p of RECIPE_PAGES) expect(RECIPE_ITEMS.get(p.id)!.length, p.id).toBeGreaterThan(0);
   });
@@ -88,7 +88,7 @@ describe('the recipe pages', () => {
 describe('the switch', () => {
   it('is off until the book and the gathering are built', () => expect(RECIPES_ENABLED).toBe(false));
 
-  it('off: a player makes all 66 old recipes whatever the save says, and none of the 20 new ones', () => {
+  it('off: a player makes all 69 open recipes whatever the save says, and none of the 20 new ones', () => {
     setRecipesOn(false);
     const s = save({ recipes: [], bag: { carrot: 9, turnip: 9, potato: 9, barley: 9, hop_cone: 9, cave_salt: 9 }, renown: 9999, seen: { carrot: 1 }, gems: 9999 });
     expect(RECIPE_PAGES.filter((p) => knowsRecipe(s.player, p.id)).map((p) => p.id)).toEqual(OLD_RECIPES);
@@ -96,7 +96,7 @@ describe('the switch', () => {
     expect(startCook(s, stoveOf(s), 'salt_crust_potatoes', 1, T)).toBeNull();
     expect(learnDue(s)).toBe(s);
     expect([claimRenownSteps(s), tryPot(s, ['turnip', 'turnip']), buyRecipe(s, 'bramble_hop', T)]).toEqual([null, null, null]);
-    expect([recipeHints(s), renownSights(9999), recipeBook(s).on, recipeBook(s).known.length]).toEqual([[], [], false, 66]);
+    expect([recipeHints(s), renownSights(9999), recipeBook(s).on, recipeBook(s).known.length]).toEqual([[], [], false, 69]);
     // A save made now loses nothing when the switch goes on later.
     expect(createNewPlayer(undefined, T).player.recipes).toEqual(OLD_RECIPES);
     expect(commissionPool(30).some((c) => isNewKitchenItem(c.id))).toBe(false);
@@ -293,7 +293,7 @@ describe('nobody asks the impossible', () => {
 });
 
 describe('SAVE 74', () => {
-  it('an older save keeps all 66 recipes and the rest of the save', () => {
+  it('an older save keeps all its recipes and the rest of the save', () => {
     setRecipesOn(false);
     const s = createNewPlayer(undefined, T);
     const file = JSON.parse(toSaveText(s, T)) as { version: number; state: { player: Record<string, unknown>; tavern: Record<string, unknown> } };
@@ -306,7 +306,7 @@ describe('SAVE 74', () => {
     expect(r.state).toEqual(s);
     expect(r.state.player.recipes).toEqual(OLD_RECIPES);
     setRecipesOn(true);
-    expect(recipeBook(r.state).known).toHaveLength(66);
+    expect(recipeBook(r.state).known).toHaveLength(69);
   });
   it('a damaged list gives every old recipe back; an unknown page stays', () => {
     const s = createNewPlayer(undefined, T);
@@ -319,8 +319,8 @@ describe('SAVE 74', () => {
     const later = readSave(JSON.stringify(broken));
     expect(later.ok && later.state.player.recipes).toEqual(['root_ale', 'from_a_later_build']);
   });
-  it('the new things are bag items with their own icon, 25 with a base id', () => {
-    expect(MATERIAL_TYPES.filter((m) => isNewKitchenItem(m.id) && !/_(aged|vintage|reserve)$/.test(m.id))).toHaveLength(25);
+  it('the new things are bag items with their own icon: 25 of SAVE 74 and 9 of the kitchen chain', () => {
+    expect(MATERIAL_TYPES.filter((m) => isNewKitchenItem(m.id) && !/_(aged|vintage|reserve)$/.test(m.id))).toHaveLength(34);
     for (const id of RECIPE_INGREDIENTS) expect(isMaterialId(id)).toBe(true);
   });
 });

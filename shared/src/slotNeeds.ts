@@ -12,6 +12,7 @@ import { recalled, type SlotKind } from './slotMemo.ts';
 import { slotOfDish, slotShadowed } from './slotRecipes.ts';
 import { stashSlotOf } from './stash.ts';
 import { tapOf } from './taps.ts';
+import { STATION_RECIPES, stationMaking } from './stations.ts';
 import type { DrinkId, FoodId, MaterialId } from './types.ts';
 
 type Bag = Partial<Record<MaterialId, number>>;
@@ -34,17 +35,24 @@ export interface SlotNeed {
   lacks: { id: MaterialId; count: number }[];
 }
 
-export type SlotNeedView = Pick<TavernView, 'taps' | 'stash' | 'lastLoaded' | 'brews' | 'cooks' | 'guests' | 'tray'> & Partial<Pick<TavernView, 'craved'>>;
+export type SlotNeedView = Pick<TavernView, 'taps' | 'stash' | 'lastLoaded' | 'brews' | 'cooks' | 'guests' | 'tray'> & Partial<Pick<TavernView, 'craved' | 'works'>>;
 export interface SlotPieces {
   taps: readonly number[];
   stash: readonly number[];
   stoves: readonly number[];
   barrels: readonly number[];
+  /** THE KITCHEN CHAIN: the ovens (stations.ts); absent = none. */
+  ovens?: readonly number[];
 }
 
 /** How far away one missing ingredient is: a glowcap from the crypt is no idea for a first evening. */
 const FAR = { common: 1, rare: 3, ultra_rare: 6, legendary: 10 } as const;
 const RANK: Record<SlotNeedState, number> = { bag: 0, ready: 1, making: 2, make: 3, busy: 4, cellar: 5, missing: 6 };
+
+const baked = (id: string): boolean => stationMaking(id)?.station === 'oven';
+/** A dish of the kitchen chain is an idea only once its ingredients are there (like a free-slot dish): the mill comes later. */
+const GOODS: ReadonlySet<string> = new Set(STATION_RECIPES.filter((r) => !r.dish).map((r) => r.makes));
+const chained = (id: FoodId): boolean => Object.keys(getFoodType(id).inputs).some((i) => GOODS.has(i));
 
 export function slotNeeds(view: SlotNeedView, pieces: SlotPieces, bag: Bag, now: number, eventOpen = false, who?: RecipeKnower): SlotNeed[] {
   const empty = [
@@ -64,14 +72,16 @@ export function slotNeeds(view: SlotNeedView, pieces: SlotPieces, bag: Bag, now:
     if (isDrinkId(item) && !isBaseDrinkId(item)) return { ...none, state: 'cellar' };
     const batches = isDrinkId(item)
       ? view.brews.map((b) => ({ uid: b.barrelUid, item: b.drink as string, readyAt: b.readyAt }))
-      : view.cooks.map((c) => ({ uid: c.stoveUid, item: c.food as string, readyAt: c.readyAt }));
+      : baked(item)
+        ? (view.works ?? []).filter((w) => pieces.ovens?.includes(w.uid)).map((w) => ({ uid: w.uid, item: w.recipe, readyAt: w.readyAt }))
+        : view.cooks.map((c) => ({ uid: c.stoveUid, item: c.food as string, readyAt: c.readyAt }));
     const soonest = batches.sort((a, b) => a.readyAt - b.readyAt);
     const mine = soonest.find((b) => b.item === item);
     if (mine) return { ...none, state: mine.readyAt <= now ? 'ready' : 'making', leftMs: Math.max(0, mine.readyAt - now), machineUid: mine.uid };
     const inputs = Object.entries(isDrinkId(item) ? getDrinkType(item).inputs : getFoodType(item).inputs) as [MaterialId, number][];
     const lacks = inputs.map(([id, n]) => ({ id, count: n - (left[id] ?? 0) })).filter((l) => l.count > 0);
     if (lacks.length > 0) return { ...none, state: 'missing', lacks };
-    const machines = isDrinkId(item) ? pieces.barrels : pieces.stoves;
+    const machines = isDrinkId(item) ? pieces.barrels : baked(item) ? (pieces.ovens ?? []) : pieces.stoves;
     if (machines.some((uid) => !soonest.some((b) => b.uid === uid)) || !soonest[0]) return { ...none, state: 'make' };
     return { ...none, state: 'busy', leftMs: Math.max(0, soonest[0].readyAt - now), machineUid: soonest[0].uid };
   };
@@ -88,7 +98,7 @@ export function slotNeeds(view: SlotNeedView, pieces: SlotPieces, bag: Bag, now:
     const inBag = (Object.keys(bag) as MaterialId[]).filter((id) => (bag[id] ?? 0) > 0);
     const ids: (FoodId | DrinkId)[] = kind === 'tap'
       ? [...brewCards(left, eventOpen, who).map((c) => c.id), ...inBag.filter(isDrinkId)]
-      : [...FOOD_TYPES.filter((f) => (bag[f.id] ?? 0) > 0 || (knowsRecipe(who, f.id) && !slotShadowed(f.id) && (!slotOfDish(f.id) || canCookWith(left, f)))).map((f) => f.id)];
+      : [...FOOD_TYPES.filter((f) => (bag[f.id] ?? 0) > 0 || (knowsRecipe(who, f.id) && !slotShadowed(f.id) && ((!slotOfDish(f.id) && !chained(f.id)) || canCookWith(left, f)))).map((f) => f.id)];
     const score = (id: FoodId | DrinkId): number => {
       const n = look(id);
       const short = n.lacks.reduce((sum, l) => sum + l.count * FAR[getMaterialType(l.id).rank], 0);

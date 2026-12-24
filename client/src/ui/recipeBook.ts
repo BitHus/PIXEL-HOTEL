@@ -1,7 +1,7 @@
 // THE RECIPE BOOK (vault 'Recepten vrijspelen'): what you can cook and brew, found by an ingredient from your bag. Three tabs: Food, Drinks and
 // To find (at most six silhouettes with one sentence, never a counter). A page says what goes in, where the rest comes from, how long it takes,
 // what it is worth and how it tastes. An open slot ("any fish") is one page with its value range and what each thing in your bag makes of it.
-import { getMaterialType, isDrinkId, type MaterialId, type Player, type RecipeBookView } from '@pixel-hotel/shared';
+import { getMaterialType, isDrinkId, stationMaking, type MaterialId, type Player, type RecipeBookView } from '@pixel-hotel/shared';
 import { cookTimeText, needChip, shortageLines } from './cookingPanel.ts';
 import { el, textButton } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
@@ -153,7 +153,7 @@ export function createRecipeBook(parent: HTMLElement, h: RecipeBookHooks) {
       b.disabled = !p.ready;
       parts.push(b);
     }
-    if (!make) parts.push(el('div', 'rb-note', p.drink ? 'Brew this at a barrel in your tavern.' : 'Cook this at the stove in your tavern.'));
+    if (!make) parts.push(el('div', 'rb-note', p.drink ? 'Brew this at a barrel in your tavern.' : stationMaking(p.id) ? 'Bake this in the bread oven in your tavern.' : 'Cook this at the stove in your tavern.'));
     parts.push(el('div', 'rb-from', p.from));
     return parts;
   };

@@ -8,7 +8,7 @@ import { rb } from './chunky.ts';
 import { Craft, type Tone } from './craft.ts';
 
 export type StationPart =
-  | 'lid' | 'chunk' | 'bubble' | 'spoon' | 'foam' | 'drop' | 'knife' | 'whole' | 'cut' | 'lever' | 'water' | 'door' | 'hammer' | 'bar' | 'needle' | 'level' | 'flame';
+  | 'lid' | 'chunk' | 'bubble' | 'spoon' | 'foam' | 'drop' | 'knife' | 'whole' | 'cut' | 'lever' | 'water' | 'door' | 'hammer' | 'bar' | 'needle' | 'level' | 'flame' | 'stone' | 'meal';
 type P3 = readonly [number, number, number];
 
 /** The range: where the stew stands (steam and bubbles rise here, tavern/stir3d.ts stirs here). */
@@ -105,12 +105,12 @@ function masonry(c: Craft, o: Masonry): (row: number) => number {
 
 // ---------- the cooking range ----------
 
-/** The range (sheet v3-kok): brick courses that step in, a thick cast-iron plate, a black pot in the middle and the dial in the front. The pipe at the
- * back is not on the sheet: a brick fire needs its smoke led off, and the wall-hook rule counts the stove as a tall piece. */
+/** The range (sheet v3-kok): brick courses that step in, a thick plate of light iron, a black pot in the middle and the dial in the front. No pipe
+ * (manager 24 Dec: not on the sheet), so with its pot it is 1.69 cells high and no tall piece for the wall-hook rule (shared placing.ts). */
 function stove(g: THREE.Group, w: number): void {
   const c = new Craft();
   const face = masonry(c, { x: 0, z: 0, foot: [w * 0.94, 0.9], head: [w * 0.85, 0.82], rows: 4, rowH: 0.2, n: [4, 2], mouth: { r: 0.25, ring: 0.09, y: 0.15, deep: 0.17 } });
-  c.board(w * 0.985, 0.14, 0.97, 'cast', 0, 0.8, 0, { edge: 0.045 });
+  c.board(w * 0.985, 0.14, 0.97, 'castTop', 0, 0.8, 0, { edge: 0.045 });
   for (const s of [-1, 1]) c.stud([s * w * 0.42, 0.865, 0.485], [0, 0, 1], 0.026, 'castLit');
   // The dial is let into the bricks over the mouth: a brass ring, a white face, a green mark.
   const [dy, dz] = [DIAL[1], face(3) - 0.02];
@@ -121,10 +121,6 @@ function stove(g: THREE.Group, w: number): void {
   c.turn([[0, 0], [0.2, 0], [0.29, 0.08], [0.31, 0.19], [0.285, 0.3], [0.32, 0.317], [0.32, 0.362], [0.262, 0.362], [0.255, 0.312], [0, 0.312]], 10, 'cast', px, 0.938, pz,
     { tones: ['cast', 'cast', 'cast', 'cast', 'castLit', 'castLit', 'castLit', 'soot', 'stew'] });
   for (const s of [-1, 1]) c.tube([[px + s * 0.29, 1.21, pz - 0.09], [px + s * 0.4, 1.225, pz - 0.075], [px + s * 0.4, 1.225, pz + 0.075], [px + s * 0.29, 1.21, pz + 0.09]], 0.03, 'castLit', 5);
-  // The pipe: a flange on the plate, one iron pipe with a collar, a rain cap.
-  const [sx, sz] = [w * 0.36, -0.27];
-  c.turn([[0, 0], [0.17, 0], [0.16, 0.05], [0.115, 0.06], [0.115, 0.5], [0.145, 0.51], [0.145, 0.58], [0.112, 0.59], [0.11, 1.12], [0, 1.12]], 8, 'cast', sx, 0.935, sz, { tones: [undefined, 'castLit', 'castLit', undefined, 'castLit', 'castLit', 'castLit'] });
-  c.turn([[0, 0], [0.23, 0], [0.235, 0.03], [0.06, 0.19], [0.045, 0.235], [0, 0.24]], 8, 'cast', sx, 2.05, sz);
   c.finish(g);
   // Banked coals: they stay when the fire sleeps.
   for (const [dx, s] of [[-0.12, 0.09], [0.02, 0.11], [0.14, 0.08]] as const) rb(g, s, 0.045, 0.07, glow('orange', 1.1), dx, 0.0, 0.38, 0);
@@ -359,6 +355,36 @@ function breadOven(g: THREE.Group, w: number): void {
   });
 }
 
+// ---------- the hand mill ----------
+
+/** The top of the mill's stone, where the grain goes in. */
+export const MILL_TOP = 0.86;
+/** The hand mill (own model, 24 Dec): an oak tub on the floor, two thick grey stones in it, a wooden grip on the upper one, and a spout over a bowl.
+ * The upper stone turns while it grinds; the bowl fills. The same from every side but the spout. */
+function handMill(g: THREE.Group): void {
+  const c = new Craft();
+  const n = 12;
+  for (const a of [0.785, 2.356, 3.927, 5.498]) c.board(0.13, 0.14, 0.13, 'chestnut', Math.cos(a) * 0.27, 0, Math.sin(a) * 0.27, { edge: 0.012 });
+  c.turn([[0, 0], [0.36, 0], [0.4, 0.36], [0.4, 0.42], [0.34, 0.42], [0.34, 0.36], [0, 0.36]], n, 'oak', 0, 0.12, 0, { staves: true, tones: ['chestnut', undefined, 'honey', 'honey', undefined, 'chestnut'] });
+  c.band(0.367, 0.17, 0.24, 0.022, n, 'iron', 0, 0, 0, 0.375);
+  c.band(0.393, 0.4, 0.47, 0.022, n, 'iron', 0, 0, 0, 0.4);
+  // The lower stone lies in the tub, a wide lip round it.
+  c.turn([[0, 0], [0.33, 0], [0.33, 0.13], [0.31, 0.15], [0, 0.15]], n, 'stone', 0, 0.48, 0);
+  // The spout, and the bowl it runs into.
+  c.board(0.2, 0.05, 0.2, 'honey', 0, 0.44, 0.42, { edge: 0.01, rot: [0.25, 0, 0] });
+  for (const s of [-1, 1]) c.board(0.035, 0.1, 0.2, 'chestnut', s * 0.1, 0.45, 0.42, { edge: 0.008, rot: [0.25, 0, 0] });
+  c.turn([[0, 0], [0.09, 0], [0.15, 0.11], [0.125, 0.11], [0.08, 0.03], [0, 0.03]], 10, 'cream', 0, 0, 0.44);
+  c.finish(g);
+  part(g, 'stone', [0, 0.645, 0], (q) => {
+    q.turn([[0.09, 0], [0.33, 0], [0.33, 0.14], [0.3, 0.185], [0.09, 0.185], [0.075, 0.15]], n, 'stonePale', 0, 0, 0, { tones: [undefined, undefined, undefined, undefined, 'stone'] });
+    q.turn([[0, 0], [0.085, 0.0], [0.05, 0.03], [0, 0.04]], 8, 'grain', 0, 0.14, 0, { trim: true });
+    // Two dressed grooves show that it turns; a thick grip stands near the rim.
+    for (const a of [0.9, 3.1, 5.0]) q.board(0.035, 0.012, 0.17, 'stone', Math.sin(a) * 0.2, 0.18, Math.cos(a) * 0.2, { edge: 0, trim: true, rot: [0, a, 0] });
+    q.turn([[0, 0], [0.05, 0], [0.045, 0.04], [0.036, 0.05], [0.042, 0.2], [0.05, 0.24], [0.03, 0.27], [0, 0.275]], 9, 'russetLit', 0.23, 0.18, 0);
+  });
+  part(g, 'meal', [0, 0.035, 0.44], (q) => q.turn([[0, 0], [0.09, 0], [0.12, 0.05], [0.06, 0.12], [0, 0.14]], 9, 'flour'), { hidden: true });
+}
+
 // ---------- the anvil ----------
 
 function anvil(g: THREE.Group): void {
@@ -421,5 +447,6 @@ export const STATION_MODELS: Record<string, Build> = {
   prep_table: choppingTable,
   sink: (g) => pump(g),
   brick_oven: (g, w) => breadOven(g, w),
+  grain_mill: (g) => handMill(g),
   anvil: (g) => anvil(g),
 };

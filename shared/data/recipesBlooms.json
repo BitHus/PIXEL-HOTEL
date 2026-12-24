@@ -17,5 +17,6 @@
   {"id":"pressed_parsnip","makes":"pressed_parsnip","makesKind":"furniture","station":"carpentry","inputs":{"parsnip":1,"glass":1,"wood":1}},
   {"id":"pressed_butter_squash","makes":"pressed_butter_squash","makesKind":"furniture","station":"carpentry","inputs":{"butter_squash":1,"glass":1,"wood":1}},
   {"id":"pressed_hedge_plum","makes":"pressed_hedge_plum","makesKind":"furniture","station":"carpentry","inputs":{"hedge_plum":1,"glass":1,"wood":1}},
-  {"id":"pressed_emberroot","makes":"pressed_emberroot","makesKind":"furniture","station":"carpentry","inputs":{"emberroot":1,"glass":1,"wood":1}}
+  {"id":"pressed_emberroot","makes":"pressed_emberroot","makesKind":"furniture","station":"carpentry","inputs":{"emberroot":1,"glass":1,"wood":1}},
+  {"id":"pressed_wheat","makes":"pressed_wheat","makesKind":"furniture","station":"carpentry","inputs":{"wheat":1,"glass":1,"wood":1}}
 ]
