@@ -97,6 +97,8 @@ export interface World {
   backdrop?: string;
   /** Optional (TAVERN 24 DEC): lamp-lit indoors: dusk with candle light at night (stage.ts setLamplit). */
   lamplit?: boolean | 'vault';
+  /** Optional (CELLAR 24 DEC): where the room's three lamps hang (world x, z); absent = spread over the room (stage.ts addLamps). */
+  lampSpots?: readonly (readonly [number, number])[];
   /** Optional (THE PARK 24 DEC): out of doors: no ceiling lamps (stage.ts setOpenAir). */
   openAir?: boolean;
 }
@@ -927,7 +929,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     windowGlass: glass,
     shellKey: shellPlanKey(plan),
     ...(cellarShellOn ? { backdrop: hex('ink') } : {}),
-    ...(tavern ? { lamplit: true } : cellarShellOn ? { lamplit: 'vault' as const } : {}),
+    ...(tavern ? { lamplit: true } : cellarShellOn ? { lamplit: 'vault' as const, ...(vault ? { lampSpots: vault.lamps } : {}) } : {}),
     ...(vault?.board ? { ledgerBoard: () => ((dirs.get('0,-1')?.group.scale.y ?? 1) < 0.6 ? null : vault.board) } : {}),
     ...(calendar ? { wallCalendar: () => ((dirs.get(`${calendar.nx},${calendar.nz}`)?.group.scale.y ?? 1) < 0.6 ? null : calendarHit) } : {}),
     cutaway(camX, camZ, dt) {
