@@ -7,7 +7,7 @@
 import { blow, ease, lerp, tremble, type MobBuilder, type Tint } from './mobKit.ts';
 import { beat, level, paceOf, stepAt, turnTo, type Gait } from './mobRig.ts';
 import type { Lump } from './blob.ts';
-import { BONE, BONE_DEEP, bone, crumble, deadJoints, fist, HOLLOW, iron, IRON, IRON_LIT, longBone, SHAFT, SHAFT_LIT, skull, stand, type Dead } from './undead.ts';
+import { BONE, BONE_DEEP, bone, crumble, deadJoints, fist, HOLLOW, iron, IRON_LIT, longBone, SHAFT, SHAFT_LIT, skull, stand, type Dead } from './undead.ts';
 
 const HIP = 0.31;
 export const WINE: Tint = ['crimson', 'plum', 0.2];
@@ -17,8 +17,8 @@ const DEATH = 1;
 const RUST: Tint = ['walnut', 'crimson', 0.15];
 const RUST_LIT: Tint = ['walnut', 'rust', 0.4];
 /** The helmet: darker than the bones, and its rust dull brown: red spots on a pale dome are a toadstool. */
-const STEEL: Tint = [['dusk', 'night', 0.3], 'walnut', 0.12]; // the crypt's torch lifts it to a mid grey
-const STEEL_LIT: Tint = [['slate', 'dusk', 0.45], 'oak', 0.12];
+const STEEL: Tint = [['dusk', 'gold', 0.17], 'ink', 0.38]; // a touch of gold takes the purple out: dark neutral steel
+const STEEL_LIT: Tint = [['steel', 'gold', 0.12], 'ink', 0.32];
 const DULL: Tint = ['walnut', 'night', 0.45];
 const DULL_LIT: Tint = [['walnut', 'oak', 0.3], 'night', 0.3];
 
@@ -41,15 +41,16 @@ export const rattlebones: MobBuilder = (k) => {
   const f: Dead = { ...j, ...skull(k, j.chest, [0, 0.255, 0.03], 0.58, [12, 7]) };
 
   // ---- the helmet: a dented pot, rust, a riveted band with a seam plate over the brow
-  const helm = k.joint(f.head, 'helm', 0, 0.38, -0.02);
-  const pot: Lump = { balls: [[0, 0, 0, 0.325, 0.275, 0.315]], melt: 0.05, from: [0, 0, 0] };
-  k.lump(helm, 0.65, 0.55, 0.63, STEEL, 0, 0, 0, { ...iron, to: STEEL_LIT, n: 2, seg: [13, 6], cut: 0.56, outline: true });
-  for (const [dir, size, turn] of [[[0.55, 0.6, 0.62], [0.3, 0.24], 0.4], [[-0.8, 0.6, 0.1], [0.26, 0.32], 1.1], [[0.25, 0.75, -0.7], [0.36, 0.26], 0.2]] as const) k.patch(helm, pot, dir, size, DULL, { to: DULL_LIT, turn, n: 3, ragged: 0.2, lift: 0.01 });
-  k.turn(helm, [[0.27, -0.05], [0.335, -0.055], [0.34, 0.03], [0.3, 0.05]], DULL, 0, 0, 0, { sides: 13, to: DULL_LIT, outline: false });
+  // 24 Dec, seen from the crypt's camera (above): lower, smaller and pushed to the back of his head, so the brow, both sockets and the teeth are free.
+  const helm = k.joint(f.head, 'helm', 0, 0.4, -0.06);
+  const pot: Lump = { balls: [[0, 0, 0, 0.3, 0.215, 0.295]], melt: 0.05, from: [0, 0, 0] };
+  k.lump(helm, 0.6, 0.43, 0.59, STEEL, 0, 0, 0, { ...iron, to: STEEL_LIT, n: 2, seg: [13, 6], cut: 0.56, outline: true });
+  for (const [dir, size, turn] of [[[0.7, 0.6, 0.4], [0.2, 0.14], 0.4], [[-0.6, 0.6, -0.6], [0.2, 0.22], 1.1]] as const) k.patch(helm, pot, dir, size, DULL, { to: DULL_LIT, turn, n: 3, ragged: 0.2, lift: 0.01 });
+  k.turn(helm, [[0.25, -0.045], [0.312, -0.05], [0.316, 0.025], [0.28, 0.045]], DULL, 0, 0, 0, { sides: 13, to: DULL_LIT, outline: false });
   // The nose guard over the brow and the ridge from front to back: a helmet, not a hat.
-  k.box(helm, 0.075, 0.24, 0.045, STEEL_LIT, 0, -0.06, 0.335, { ...iron, r: 0.02 });
-  k.box(helm, 0.06, 0.07, 0.25, STEEL_LIT, 0, 0.258, 0, { ...iron, r: 0.02 });
-  for (const a of [-0.75, 0.75, 3.14]) k.gem(helm, 0.026, IRON_LIT, Math.sin(a) * 0.34, -0.008, Math.cos(a) * 0.34, { mat: 'iron' });
+  k.box(helm, 0.07, 0.13, 0.045, STEEL_LIT, 0, -0.045, 0.312, { ...iron, r: 0.02 });
+  k.lump(helm, 0.075, 0.5, 0.64, STEEL_LIT, 0, 0, 0, { ...iron, cut: 0.56, n: 2, seg: [6, 5] }); // it follows the dome, just proud of it
+  for (const a of [-0.75, 0.75, 3.14]) k.gem(helm, 0.026, IRON_LIT, Math.sin(a) * 0.316, -0.008, Math.cos(a) * 0.316, { mat: 'iron' });
 
   for (const a of j.arms) {
     longBone(k, a.top, a.a, 0.04);
@@ -90,15 +91,15 @@ export const rattlebones: MobBuilder = (k) => {
       f.jaw.rotation.x = Math.max(0, Math.sin(p.t * 19)) * (Math.sin(p.t * 1.3) > 0.75 ? 0.22 : 0.02) + 0.5 * w + 0.28 * hit + 0.4 * p.hurt;
       if (p.hurt > 0) f.head.rotation.y -= (1 - (1 - p.hurt) ** 2) * Math.PI * 2;
 
-      // ---- the cleaver: carried upright in front of his shoulder, clear of the helmet, RAISED high over the helmet, then a chop down across the front; the empty arm stays at his side
-      sword.top.rotation.set(0.15 + Math.sin(a) * 0.3 * m, 0, 0.7);
-      sword.mid.rotation.x = -0.85 + Math.sin(a + 0.6) * 0.12 * m;
+      // ---- the cleaver: carried low at his side, its tip behind him (24 Dec: held out in front it lay in the doll he stands next to and hid his own face), clear of the helmet, RAISED high over the helmet, then a chop down across the front; the empty arm stays at his side
+      sword.top.rotation.set(0.1 + Math.sin(a) * 0.3 * m, 0, 0.5);
+      sword.mid.rotation.x = -0.35 + Math.sin(a + 0.6) * 0.12 * m;
       turnTo(sword.top, w, -2.55, 0, 0.62);
       turnTo(sword.mid, w, -0.45);
       turnTo(sword.top, hit, -1.38, 0, 0.12);
       turnTo(sword.mid, hit, -0.12);
       // Its tip lags behind the hand and catches up after the hit.
-      level(blade, lerp(lerp(-0.7 + Math.sin(a * 2) * 0.08 * m + breath * 0.04, -1.85, w), 0.0 - 0.1 * jar, hit), f.chest, sword.top, sword.mid);
+      level(blade, lerp(lerp(-3.5 + Math.sin(a * 2) * 0.08 * m + breath * 0.04, -1.85, w), 0.0 - 0.1 * jar, hit), f.chest, sword.top, sword.mid);
       blade.rotation.x = lerp(blade.rotation.x, 1.45, hit);
       blade.rotation.y = 0.5 * (1 - w) * (1 - hit);
       blade.rotation.z = 0;
@@ -118,7 +119,7 @@ export const rattlebones: MobBuilder = (k) => {
       // The helmet comes a moment after the head, tips over his eyes in the blow and jumps when he is hit.
       const rattle = Math.sin(a * 2 - 0.8) * m;
       helm.position.y += 0.012 * Math.abs(rattle) + 0.09 * Math.sin(Math.min(1, p.hurt * 1.4) * Math.PI) + 0.03 * jar;
-      helm.rotation.set(-0.05 + 0.05 * rattle - 0.16 * w + 0.2 * hit + 0.1 * jar, 0.05 * Math.sin(p.t * 0.7 - 0.5), 0.07 + 0.05 * Math.sin(a - 0.7) * m + 0.03 * Math.sin(p.t * 1.1 - 0.6) - 0.1 * w);
+      helm.rotation.set(-0.36 + 0.05 * rattle - 0.16 * w + 0.2 * hit + 0.1 * jar, 0.05 * Math.sin(p.t * 0.7 - 0.5), 0.07 + 0.05 * Math.sin(a - 0.7) * m + 0.03 * Math.sin(p.t * 1.1 - 0.6) - 0.1 * w);
       crumble(f, p.death, DEATH, 0.8);
       if (p.death > 0) blade.rotation.x = lerp(blade.rotation.x, 1.57, ease(p.death / 0.4));
     },

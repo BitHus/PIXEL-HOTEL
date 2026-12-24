@@ -29,7 +29,6 @@ import { NO_STICK, STICK_STEER_REACH, stickScreenPoint, type StickVec } from '..
 import { runTapRoute } from '../core/thumbs.ts';
 import { createRunSteer } from '../core/runSteer.ts';
 import type { Stage } from '../core/stage.ts';
-import { hex } from '../kit.ts';
 import { RIM_COOL, RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
 import { floatAbove } from '../people/blocky/heights.ts';
 import { toolShapesOf } from '../people/held3d.ts';
@@ -46,6 +45,7 @@ import { buildCoin } from './cryptModels.ts';
 import { CryptMap3d } from './cryptMap3d.ts';
 import { CryptMobs3d } from './cryptMobs3d.ts';
 import { CryptFx3d } from './cryptFx3d.ts';
+import { GroundShade3d } from './groundShade3d.ts';
 import { bossLookOf } from './bossLook.ts';
 import { bossBar } from './cryptBeats.ts';
 import { TIER_WORD } from '../../ui/surpriseCardText.ts';
@@ -63,7 +63,7 @@ import { boonToast } from './shrineCards.ts';
 import { FoeTells3d } from './foeTells3d.ts';
 import { WardFx3d } from './wardFx3d.ts';
 import { knockOffset, playSlash, playSwing, rollSquash, ROLL_ANIM_S } from './runFeel3d.ts';
-import { CAM_FOE_BLOCKS, CAM_ZOOM, camK, FIGHT_CAM_OFF, fightOn, foeAsleep, foesNear, stepFightCam } from './fightCam.ts';
+import { CAM_FOE_BLOCKS, CAM_ZOOM, CAM_ZOOM_PHONE, camK, FIGHT_CAM_OFF, fightOn, foeAsleep, foesNear, stepFightCam } from './fightCam.ts';
 import { PopupGate } from './popupGate.ts';
 import { setPropFade } from './propFade3d.ts';
 import { hitStopS, nextNudge, type Nudge, nudgeOffset, shakeAmp } from '../core/hitFeel.ts';
@@ -138,7 +138,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   const moon = new THREE.DirectionalLight('#b9b8d0', CRYPT_LOOK.moon);
   moon.position.set(-4, 10, -2);
   // The avatar's torch: the one warm light that always goes with you (soft, a slow gentle flicker).
-  const torch = new THREE.PointLight(hex('orange'), CRYPT_LOOK.torch, CRYPT_LOOK.torchReach, 1.7);
+  // 24 Dec: warm white, not orange: the floor stays stone and every foe keeps its own colour.
+  const torch = new THREE.PointLight('#ffdcb4', CRYPT_LOOK.torch, CRYPT_LOOK.torchReach, 1.7);
   let torchPower = CRYPT_LOOK.torch;
   let torchReach = CRYPT_LOOK.torchReach;
   /** D11 LF18: the fog's light radius (px) of this run's torch (darkEyes.ts cryptSightPx). */
@@ -164,7 +165,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   }
   scene.add(hemi, moon, moon.target, torch);
   const map = new CryptMap3d(scene);
-  const mobs = new CryptMobs3d(scene);
+  const shade = new GroundShade3d(scene);
+  const mobs = new CryptMobs3d(scene, shade);
   /** RT4: the mood's floating motes (one Points draw call). */
   const motes = new CryptMotes3d(scene);
   // L7 DODGE ENEMIES (?dodge=1): aim lines, warning lines, beams, arrows (nothing to draw in a run without the flag).
@@ -1165,16 +1167,17 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         else wisps.draw(r, fog.seen, prefersReducedMotion(), fighting);
       }
       const g = rig.ground();
-      // C2 + C3: is a fight on? The camera leans in, the torch burns higher, what stands in the way goes see-through, messages wait.
+      // C2 + C3: is a fight on? The camera leans in, the torch burns higher, what stands in the way sinks, messages wait.
       gate.update(performance.now(), fighting);
       const near = r.fight2 ? foesNear(r, seen, CAM_FOE_BLOCKS * U) : [];
       cam = stepFightCam(cam, dt, r.player, near, prefersReducedMotion());
       const lean = camK(cam);
-      rig.setFocus(1 + CAM_ZOOM * lean, cam.x * lean, cam.z * lean);
-      const foe = near.length > 0 ? near.reduce((a, b) => (Math.hypot(a.x - disp.x, a.y - disp.y) <= Math.hypot(b.x - disp.x, b.y - disp.y) ? a : b)) : null;
-      setPropFade(r.fight2 && fighting ? 1 : 0, { x: ax, z: az }, foe ? { x: foe.x / U, z: foe.y / U } : null, g);
+      rig.setFocus(1 + (innerWidth < innerHeight ? CAM_ZOOM_PHONE : CAM_ZOOM) * lean, cam.x * lean, cam.z * lean);
+      const mid = near.length > 0 ? { x: near.reduce((a, e) => a + e.x, 0) / near.length / U, z: near.reduce((a, e) => a + e.y, 0) / near.length / U } : null;
+      setPropFade(r.fight2 && fighting ? 1 : 0, { x: ax, z: az }, mid, g, dt);
       const calm = !gate.busy(performance.now());
       map.refresh(r, fog.seen, { x: ax, z: az }, g);
+      map.setCalm(r.fight2 ? lean : 0);
       map.update(dt, t, fog.seen, { x: ax, z: az });
       // The small scenery bursts when you walk, roll or strike through it (look only: no loot, no rule).
       const broke = map.breakClutter({ x: ax, z: az }, swung, fog.seen);
@@ -1182,7 +1185,10 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       for (const b of broke) fx.kill(b.tones, b.at, b.at.x - ax, b.at.z - az, prefersReducedMotion(), b.style);
       if (broke.length > 0) h.sfx?.('break', 0.4);
       motes.update(dt, t, { x: ax, z: az }, prefersReducedMotion());
+      shade.begin();
       mobs.update(dt, t, r, fog.lit, { x: ax, z: az }, { pos: (id) => mobTrails.at(id, rt), frozen: t < hitStopUntil });
+      shade.end();
+      fx.fight = fighting;
       dodgeFx.update(t, r, fog.lit, prefersReducedMotion());
       // TWO THUMBS: the facing (stick, else the drawn movement), the ACTION word and the target ring.
       const sp = stickAim ? floorPx(stickAim) : null;

@@ -21,6 +21,9 @@ import { eyesInDark } from './darkEyes.ts';
 import { OpenRing3d } from './openRing3d.ts';
 import { createWindTell, knockOffset, type WindTell } from './runFeel3d.ts';
 import { pushOut } from './tickTrail.ts';
+import { foeShifts } from './foeRoom.ts';
+import { FoeRim3d } from './foeRim3d.ts';
+import type { GroundShade3d } from './groundShade3d.ts';
 import { lootPop } from '../fx/lootPop.ts';
 import { reducedMotion } from '../core/particles3d.ts';
 
@@ -36,6 +39,9 @@ const FAR_FROM = 2;
 const FAR_FULL = 6;
 /** C6: how high a leaping slime flies (units, by its size). */
 const LEAP_H = 0.95;
+/** 24 Dec: how fast a drawn body gives way to another (1/s), and how long the foe you just hit keeps its full bar (s). */
+const SHIFT_RATE = 9;
+const BAR_LOUD_S = 1.4;
 /** How fast one falls asleep / wakes (1/s). */
 const SLEEP_RATE = 7;
 
@@ -92,6 +98,10 @@ interface MobView {
   /** C6: when the leap left the floor (s; -9 = on the floor). */
   airAt: number;
   head?: THREE.Object3D | null;
+  /** 24 Dec (draw only): how far it is drawn from the rule's place (foeRoom.ts), and the pale edge while it winds up. */
+  sx: number;
+  sz: number;
+  rim: FoeRim3d | null;
 }
 
 interface DropView {
@@ -128,7 +138,7 @@ export class CryptMobs3d {
   private readonly eyeV = new THREE.Vector3();
   private readonly eyeS = new THREE.Vector3();
 
-  constructor(parent: THREE.Object3D) {
+  constructor(parent: THREE.Object3D, private readonly shade: GroundShade3d) {
     parent.add(this.group);
     this.gemField = new GemField(this.group);
     this.openRing = new OpenRing3d(this.group);
@@ -147,6 +157,7 @@ export class CryptMobs3d {
     this.openRing.clear();
     for (const p of this.poofs) disposeOwn(p.mesh);
     for (const v of this.mobs.values()) {
+      v.rim?.dispose();
       v.mob?.dispose();
       v.bar.dispose();
     }
@@ -172,10 +183,14 @@ export class CryptMobs3d {
   kill(id: number): void {
     const v = this.mobs.get(id);
     if (!v) return;
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.36, 8, 6), new THREE.MeshBasicMaterial({ color: 0xc0cbdc, transparent: true, opacity: 0.7, depthWrite: false }));
-    mesh.position.set(v.x, 0.4, v.z);
-    this.group.add(mesh);
-    this.poofs.push({ mesh, age: 0 });
+    v.rim?.dispose();
+    if (!v.mob) {
+      // The old models only: a blocky mob falls apart by itself, and the white ball hid it and the doll beside it (24 Dec).
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.36, 8, 6), new THREE.MeshBasicMaterial({ color: 0xc0cbdc, transparent: true, opacity: 0.7, depthWrite: false }));
+      mesh.position.set(v.x, 0.4, v.z);
+      this.group.add(mesh);
+      this.poofs.push({ mesh, age: 0 });
+    }
     v.bar.root.visible = false;
     v.bar.dispose();
     v.tag?.removeFromParent(); // the name goes at once (the body still poofs)
@@ -187,7 +202,7 @@ export class CryptMobs3d {
   /** Units position of an enemy (the damage text and the loot pop start there). */
   where(id: number): THREE.Vector3 | null {
     const v = this.mobs.get(id);
-    return v ? new THREE.Vector3(v.x, v.top, v.z) : null;
+    return v ? new THREE.Vector3(v.x + v.sx, v.top, v.z + v.sz) : null;
   }
 
   /** CRYPT 10 DEC: true while the enemy is drawn (lit and in sight). */
@@ -209,7 +224,7 @@ export class CryptMobs3d {
       if (!v?.root.visible) continue;
       // The body's middle and its feet both count (a tall skeleton is easy to hit).
       for (const y of [v.top * 0.5, 0.1]) {
-        const s = toScreen(new THREE.Vector3(v.x, y, v.z));
+        const s = toScreen(new THREE.Vector3(v.x + v.sx, y, v.z + v.sz));
         const d = Math.hypot(s.x - at.x, s.y - at.y);
         if (d < bestD) {
           bestD = d;
@@ -237,6 +252,26 @@ export class CryptMobs3d {
     this.updateRest(dtS, t, run, avatar);
   }
 
+  /** 24 Dec: how far every body in a fight is drawn from its place, so they do not stand in one heap (foeRoom.ts; only a fight2 run). */
+  private readonly shifts = new Map<number, { x: number; z: number }>();
+  private spread(run: DungeonRun, avatar: { x: number; z: number }): void {
+    this.shifts.clear();
+    if (!run.fight2) return;
+    const list = run.enemies.filter((e) => e.hp > 0 && this.mobs.get(e.id)?.root.visible && !foeAsleep(run, e) && Math.hypot(e.x / U - avatar.x, e.y / U - avatar.z) < 5);
+    const { map } = run;
+    const solid = this.solidOf(run);
+    const open = (x: number, z: number): boolean => {
+      const k = Math.floor(z) * map.cols + Math.floor(x);
+      return map.blocks[k] === 'floor' && !solid.has(k);
+    };
+    const free = (x: number, z: number): boolean => [-0.25, 0.25].every((a) => open(x + a, z - 0.25) && open(x + a, z + 0.25));
+    const bodies = list.map((e) => {
+      const v = this.mobs.get(e.id)!;
+      return { x: v.x, z: v.z, fixed: e.windupMs > 0 || !!e.move || !!e.charge || e.kind === 'bone_king', air: e.kind === 'bat' };
+    });
+    foeShifts(bodies, avatar, free).forEach((s, i) => this.shifts.set(list[i]!.id, s));
+  }
+
   private updateEnemies(dtS: number, t: number, run: DungeonRun, lit: ReadonlySet<number>, avatar: { x: number; z: number }, draw: MobDraw): void {
     const cols = run.map.cols;
     const k = Math.min(1, dtS * 12);
@@ -244,6 +279,9 @@ export class CryptMobs3d {
     let eyesShown = 0;
     let openMs = 0;
     const openAt = { x: 0, z: 0 };
+    this.spread(run, avatar);
+    // Of two that strike, the one whose blow falls first has the bright edge.
+    const first = Math.min(...run.enemies.filter((e) => e.hp > 0 && e.windupMs > 0 && this.mobs.get(e.id)?.root.visible).map((e) => e.windupMs));
     for (const e of run.enemies) {
       if (e.hp <= 0) continue;
       alive.add(e.id);
@@ -285,8 +323,10 @@ export class CryptMobs3d {
         const honest = run.fight2 && !foeMoveKind(run, e) && !isRangedKind(e.kind) && !isNewMobKind(e.kind) ? { radiusU: ENEMY_MISS_RANGE / U, rootScale: size } : undefined;
         const tell = createWindTell(body, e.kind === 'bone_king' ? 1.6 : e.kind === 'slime' ? 1 : 1.15, honest);
         root.add(tell.ground);
+        // 24 Dec: the plain ring of the later kinds lies on the floor too, under the bodies (it was painted over them).
+        if (run.fight2 && !honest) tell.ground.traverse((o) => { if (o instanceof THREE.Mesh) (o.material as THREE.Material).depthTest = true; });
         if (foeMoveKind(run, e)) tell.ground.scale.setScalar(0); // C6: its own shape lies on the floor (foeTells3d.ts)
-        v = { root, body, wings: [body.getObjectByName('wingL'), body.getObjectByName('wingR')].filter((w): w is THREE.Object3D => !!w), mats, base: mats.map((m) => m.emissive.clone()), bar, tag, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind, top, tell, kx: 0, kz: 0, mob, sleep: foeAsleep(run, e) ? 1 : 0, beat: new Beat(), airAt: -9 };
+        v = { root, body, wings: [body.getObjectByName('wingL'), body.getObjectByName('wingR')].filter((w): w is THREE.Object3D => !!w), mats, base: mats.map((m) => m.emissive.clone()), bar, tag, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind, top, tell, kx: 0, kz: 0, mob, sleep: foeAsleep(run, e) ? 1 : 0, beat: new Beat(), airAt: -9, sx: 0, sz: 0, rim: mob && run.fight2 ? new FoeRim3d(mob.root) : null };
         this.mobs.set(e.id, v);
         this.group.add(root);
       }
@@ -308,7 +348,11 @@ export class CryptMobs3d {
       else if (Math.hypot(dx, dz) > 0.004) turnTo(v.root, Math.atan2(dx, dz), Math.min(1, dtS * (e.kind === 'bone_king' ? 7 : 14)));
       else if (!asleep) v.root.rotation.y += Math.atan2(Math.sin(Math.atan2(avatar.x - v.x, avatar.z - v.z) - v.root.rotation.y), Math.cos(Math.atan2(avatar.x - v.x, avatar.z - v.z) - v.root.rotation.y)) * k * 0.5;
       // Draw-only: never inside the avatar, and the knockback after a hit.
-      const sep = e.kind === 'bat' ? { x: v.x, z: v.z } : pushOut(v.x, v.z, avatar.x, avatar.z, BODY_GAP);
+      const give = this.shifts.get(e.id);
+      const ease = Math.min(1, dtS * SHIFT_RATE);
+      v.sx += ((give?.x ?? 0) - v.sx) * ease;
+      v.sz += ((give?.z ?? 0) - v.sz) * ease;
+      const sep = e.kind === 'bat' ? { x: v.x + v.sx, z: v.z + v.sz } : pushOut(v.x + v.sx, v.z + v.sz, avatar.x, avatar.z, BODY_GAP);
       const kb = knockOffset(v.hitAt, v.kx, v.kz, t);
       // C6: a slime in its leap flies in an arc (the rule moves it over the floor), and comes down when the blow does.
       const air = e.move?.kind === 'leap' && e.windupMs > 0 && e.windupMs <= LEAP_AIR_MS;
@@ -321,6 +365,7 @@ export class CryptMobs3d {
       const near = Math.hypot(e.x / U - avatar.x, e.y / U - avatar.z) * U <= CRYPT_EYES_PX;
       const inSight = (isLit || near) && canSee(run.map, avatar.x, avatar.z, e.x / U, e.y / U, this.solidOf(run));
       v.root.visible = isLit && inSight;
+      if (v.root.visible) this.shade.spot(v.root.position.x, v.root.position.z, (v.mob?.radius ?? 0.35) * v.root.scale.x, up + (e.kind === 'bat' ? 0.6 : 0));
       // D11: beyond the light, an awake enemy in sight shows two glinting eyes (darkEyes.ts) that look at the avatar.
       if (eyesShown < EYES_MAX && !asleep && eyesInDark(run, e, v.root.visible, inSight, { x: avatar.x * U, y: avatar.z * U })) this.eyePair(eyesShown++, v, e.id, t, avatar);
       const ownRing = e.boss?.move === 'slam' || e.boss?.move === 'rain' || e.ringing === true; // boss3d.ts draws where those land; a bell hurts nobody
@@ -334,6 +379,8 @@ export class CryptMobs3d {
       if (v.mob) {
         // Blocky mob: the wind-up swell, hurt squash and flashes all come from its pose (mobs/createMob.ts).
         // MOB-19: a dazed Tomb Ram (run dazedMs) wobbles with the three circling stars over its head.
+        const strikes = v.root.visible && e.windupMs > 0 && !ownRing;
+        v.rim?.update(strikes ? Math.max(0.01, windupProgressOf(run, e)) : e.move?.leftPx !== undefined || e.charge ? 1 : 0, t, reducedMotion(), strikes && e.windupMs > first);
         const pose = livePose(t, windupProgressOf(run, e), t - v.hitAt, speed, e.dazedMs ?? Math.max(reel, e.guardMs ?? 0)); // C1 FIGHT 2: reeling from a finisher = the dazed wobble; so is a warden while its lid is knocked aside
         // D2 M2 (shared cryptLife.ts): a sleeping bat hangs wrapped in its wings until it wakes; a headless skeleton shows no head.
         // C5: a pack that has not woken sleeps where it is: eyes shut, bones in a heap, slimes flat (mobs/createMob.ts).
@@ -359,7 +406,7 @@ export class CryptMobs3d {
         }
         // C3: in a fight2 run the bar shows as soon as it is awake; else once hurt.
         v.bar.root.visible = v.root.visible && (e.hp < e.maxHp || (run.fight2 === true && !asleep && e.kind !== 'bone_king'));
-        v.bar.set(e.hp / e.maxHp, notchStep(e.maxHp, run.player.attackMin, run.player.attackMax), dtS);
+        v.bar.set(e.hp / e.maxHp, notchStep(e.maxHp, run.player.attackMin, run.player.attackMax), dtS, run.fight2 === true && !strikes && t - v.hitAt > BAR_LOUD_S);
         if (v.tag) v.tag.visible = v.root.visible;
         continue;
       }

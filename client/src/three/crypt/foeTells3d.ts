@@ -120,6 +120,9 @@ export class FoeTells3d {
   }
 
   update(dtS: number, t: number, run: DungeonRun, shown: (id: number) => boolean, pos: (id: number) => { x: number; y: number } | null, reduced: boolean): void {
+    // 24 Dec: two at once: the one that lands first is drawn full, the other a step quieter.
+    const left = (e: Enemy): number => (e.move?.leftPx !== undefined ? 0 : e.windupMs);
+    const next = Math.min(...run.enemies.filter((e) => e.hp > 0 && e.move && shown(e.id)).map(left));
     for (const e of run.enemies) {
       if (!e.move) {
         this.smooth.delete(e.id);
@@ -135,7 +138,7 @@ export class FoeTells3d {
       const s = this.slotFor(e.id);
       s.last = tell;
       s.landAt = -9;
-      this.draw(s, tell, t, reduced);
+      this.draw(s, tell, t, reduced, left(e) > next ? 0.55 : 1);
     }
     for (const s of this.slots) {
       if (s.id < 0 || run.enemies.some((e) => e.id === s.id && e.move && shown(e.id))) continue;
@@ -157,7 +160,7 @@ export class FoeTells3d {
     }
   }
 
-  private draw(s: Slot, f: FoeTell, t: number, reduced: boolean): void {
+  private draw(s: Slot, f: FoeTell, t: number, reduced: boolean, alpha: number): void {
     const u = s.mat.uniforms;
     s.mesh.geometry = f.shape === 2 ? this.lane : this.square;
     s.mesh.visible = f.len > 0.02;
@@ -171,7 +174,7 @@ export class FoeTells3d {
     u.uRing!.value = 0;
     u.uLen!.value = Math.max(0.1, f.len);
     u.uT!.value = reduced ? 0 : t * 2.2;
-    u.uAlpha!.value = 1;
+    u.uAlpha!.value = alpha;
   }
 
   clear(): void {

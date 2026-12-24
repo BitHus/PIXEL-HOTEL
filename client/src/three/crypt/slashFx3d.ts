@@ -7,9 +7,9 @@
 import * as THREE from 'three';
 
 /** How long one arc shows (ms). */
-export const SLASH_MS = 200;
+export const SLASH_MS = 150; // 24 Dec: was 200 and 290, over everything: the doll went lost behind its own blow
 /** The finisher's arc (ms): a little longer, it is the heavy one. */
-export const SLASH_FINISHER_MS = 290;
+export const SLASH_FINISHER_MS = 190;
 /** The fan's own angle (degrees): the plain steps, the finisher (= the rule's cone). */
 export const SLASH_ARC_DEG = { plain: 108, finisher: 120 } as const;
 
@@ -44,7 +44,7 @@ export function slashShape(step: number, k: number): SlashShape {
     yaw: side * (ease - 0.5) * travel,
     opacity: c >= 1 ? 0 : c < 0.4 ? 1 : 1 - ((c - 0.4) / 0.6) ** 1.4, // it stands a moment, then goes
     scale: (finisher ? 1.0 : 0.92) + ease * (finisher ? 0.14 : 0.08),
-    y: finisher ? 0.95 : 0.8,
+    y: finisher ? 0.62 : 0.52, // chest high and lower: the doll's face stays free
     side,
     finisher,
   };
@@ -102,9 +102,9 @@ export interface SlashFx3d {
 
 /** reachU = the player's hit reach, cleaveU = the finisher's reach (world units, from the rule's numbers). */
 export function createSlashFx3d(parent: THREE.Object3D, reachU: number, cleaveU: number, bands: SlashBands = BANDS): SlashFx3d {
-  const plain = fanGeo(SLASH_ARC_DEG.plain, reachU * 0.5, reachU, 12, bands);
-  const wide = fanGeo(SLASH_ARC_DEG.finisher, cleaveU * 0.4, cleaveU, 18, bands);
-  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const plain = fanGeo(SLASH_ARC_DEG.plain, reachU * 0.68, reachU, 12, bands);
+  const wide = fanGeo(SLASH_ARC_DEG.finisher, cleaveU * 0.62, cleaveU, 18, bands);
+  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }); // depth-tested: it goes round the bodies, never over a face
   const mesh = new THREE.Mesh(plain, mat);
   mesh.visible = false;
   mesh.renderOrder = 21; // over the danger circle

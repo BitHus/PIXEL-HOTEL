@@ -14,7 +14,8 @@ import { mergeInto, staticMeshes } from '../room/mergeStatic.ts';
 import { CRYPT_CHAMFER, CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, evenLowRuns, ghostCells, pillarCells, cellHash, frontWall, floorCells, gateAcrossX, lowWall, propBurns, propFloorCells, propLook, torchCells, SIDES, wallCells, wallCut, wallNorth, type Cell, type PropLook } from './cryptLayout.ts';
 import { moodOf, moodScatter } from './cryptMood.ts';
 import { buildChest, buildProp, buildStairs, gateMesh, type Fire } from './cryptModels.ts';
-import { fadeTwin } from './propFade3d.ts';
+import { fadeTwin, markProps } from './propFade3d.ts';
+import { calmFloor, type CalmFloor } from './calmFloor3d.ts';
 import { CryptGround3d, fadeToFog, fadeUniforms } from './cryptGround3d.ts';
 import { CRYPT_LOOK, cryptLook, type CryptLook } from './cryptLook.ts';
 import { CryptDressing3d, paletteHex } from './cryptDressing3d.ts';
@@ -116,6 +117,9 @@ function instanced(geo: THREE.BufferGeometry, m: THREE.Material | THREE.Material
 /** One prop, built once per floor (never in the scene itself): its static meshes are merged into its chunk while it is seen. */
 interface PropRec {
   cell: number;
+  /** Its middle (units). */
+  x: number;
+  z: number;
   stat: THREE.Mesh[];
   /** Never-merged parts (flames, soft-baked statues): moved into the chunk group while seen. */
   dyn: THREE.Object3D[];
@@ -158,6 +162,7 @@ const NICHE_FIRES = 14;
 export class CryptMap3d {
   readonly group = new THREE.Group();
   private readonly floorMat = new THREE.MeshStandardMaterial({ roughness: 1 });
+  private readonly calm: CalmFloor;
   private readonly wallMats: THREE.MeshStandardMaterial[];
   /** MOBS + WORLD 22 DEC: the kind of place of every cell, and the layer of the tile / wall textures per instance (cryptTiles3d.ts). */
   private places: RoomCell[] = [];
@@ -264,13 +269,14 @@ export class CryptMap3d {
     this.pools.renderOrder = 1;
     this.group.add(this.brackets, this.flames, this.stairs, this.fill, this.gateGroup);
     for (let i = 0; i < FIRE_LIGHTS; i++) {
-      const l = new THREE.PointLight(hex('orange'), 0, 6, 1.6);
+      const l = new THREE.PointLight(hex('orange'), 0, 4.2, 1.6);
       this.lights.push(l);
       this.group.add(l);
     }
     for (const m of new Set([this.floorMat, ...this.wallMats, ...this.lowWallMats])) fadeToFog(m, this.dim);
     layered(side, wallTiles(), true);
     layered(this.floorMat, floorTiles(), false);
+    this.calm = calmFloor(this.floorMat);
     this.bays3d = new CryptBays3d(this.group, this.dim);
     this.clutter = new CryptClutter3d(this.group, this.dim);
     this.waterLook = createWaterLook(
@@ -378,7 +384,7 @@ export class CryptMap3d {
         if (o !== g && o.userData.dynamic && !dyn.some((p) => isUnder(o, p))) dyn.push(o);
       });
       for (const o of dyn) o.traverse((x) => keep.delete(x));
-      ch.props.push({ cell: d.r * m.cols + d.c, stat: [...keep] as THREE.Mesh[], dyn });
+      ch.props.push({ cell: d.r * m.cols + d.c, x: d.c + 0.5, z: d.r + 0.5, stat: [...keep] as THREE.Mesh[], dyn });
       if (propBurns(look)) {
         for (const f of fires) {
           const p = g.localToWorld(new THREE.Vector3(f.x, f.y, f.z));
@@ -532,7 +538,7 @@ export class CryptMap3d {
       for (const f of this.fires) {
         if (!seen.has(f.cell) || pn >= this.fires.length) continue;
         const wall = f.y > 1.1;
-        const r = (f.out ? 3 : wall ? 4.2 : 3.4) * this.look.pool;
+        const r = (f.out ? 2.2 : wall ? 3 : 2.6) * this.look.pool; // 24 Dec: warm only near its own flame (was 3 / 4.2 / 3.4)
         this.m.compose(this.v.set(f.x + (f.out?.[0] ?? 0) * 0.45, 0.075, f.z + (wall ? (f.out ? f.out[1] * 0.45 : 0.55) : 0)), this.q, this.s.set(r, 1, r));
         this.pools.setMatrixAt(pn, this.m);
         this.pools.setColorAt(pn++, this.tint.copy(wall ? this.poolWall : this.poolFloor).multiplyScalar(this.look.pool));
@@ -682,8 +688,13 @@ export class CryptMap3d {
     this.group.add(into);
     into.updateMatrixWorld(true);
     mergeInto(on.flatMap((p) => p.stat), into);
-    // C2: the crypt's props use their own copy of each material, with the see-through-in-a-fight look (propFade3d.ts).
-    for (const o of into.children) if (o instanceof THREE.Mesh && !Array.isArray(o.material)) o.material = fadeTwin(o.material);
+    // C2: the crypt's props use their own copy of each material: one in the way of a fight sinks into the floor (propFade3d.ts); one with a flame stays.
+    const at = on.map((p) => ({ x: p.x, z: p.z, stay: p.dyn.length > 0 }));
+    for (const o of into.children) {
+      if (!(o instanceof THREE.Mesh) || Array.isArray(o.material)) continue;
+      markProps(o.geometry, at);
+      o.material = fadeTwin(o.material);
+    }
     for (const p of on) for (const o of p.dyn) into.attach(o);
     this.dropChunk(ch);
     ch.group = into;
@@ -697,6 +708,11 @@ export class CryptMap3d {
     for (const o of old.children) if (o instanceof THREE.Mesh && !dyn.has(o)) o.geometry.dispose();
     old.removeFromParent();
     ch.group = null;
+  }
+
+  /** 24 Dec: 0..1 a fight is on: the floor round you calms down (calmFloor3d.ts). */
+  setCalm(k: number): void {
+    this.calm.uCalm.value = k;
   }
 
   /** Per frame: flames flicker, the warm light pool follows the nearest seen fires, chest lids swing. */

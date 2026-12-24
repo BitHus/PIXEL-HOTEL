@@ -8,7 +8,7 @@ import { el, textButton } from '../../ui/dom.ts';
 import { pixelIcon } from '../../ui/pixelIcons.ts';
 import { hex } from '../kit.ts';
 import type { BurstStyle } from './cryptFx3d.ts';
-import { addPropFade } from './propFade3d.ts';
+import { propSink } from './propFade3d.ts';
 import './cryptLife3d.css';
 
 const U = DUNGEON_BLOCK;
@@ -39,7 +39,8 @@ const MATS = {
   // D11 D2-ART: a faint warm RIM round the body (a back-face shell, fog off) so a breakable reads in the dark beside the solid decor.
   rimGlow: new THREE.MeshBasicMaterial({ color: hex('butter'), side: THREE.BackSide, transparent: true, opacity: 0.3, depthWrite: false, fog: false }),
 };
-for (const m of Object.values(MATS)) addPropFade(m); // C2: one in the way of a fight goes see-through
+/** C2: one in the way of a fight sinks this far (units; propFade3d.ts); its top still shows. */
+const SINK = 0.26;
 /** D11 D2-ART: the rim shell's size against the piece it wraps. */
 const RIM_SCALE = 1.14;
 /** D11 D2-ART: a breakable leans this much (rad, at most; seeded by id) and rattles for RATTLE_S every RATTLE_EVERY_S (as if something
@@ -355,6 +356,7 @@ export class CryptLife3d {
       const g = this.items.get(b.id);
       if (!g) continue;
       g.visible = seen.has(Math.floor(b.y / U) * cols + Math.floor(b.x / U));
+      g.position.y = -SINK * propSink(b.x / U, b.y / U);
       const lean = g.userData.lean as { x: number; z: number } | undefined;
       if (lean && !REDUCED) g.rotation.z = lean.z + rattleAt(b.id, t);
     }
