@@ -261,6 +261,7 @@ export function setupBuild3d(h: Build3dHooks) {
     onChange: (on) => {
       // TESTER 20 DEC B #4: a public room (the Grand Hotel lobby, a landing: negative ids) has no build mode, not even by the B key.
       if (on && publicHere) return void build.set(false);
+      h.ui.classList.toggle('building', on); // the guests' chips and bubbles wait (build3d.css)
       if (!on) {
         autoBuild = false;
         placer.cancel();

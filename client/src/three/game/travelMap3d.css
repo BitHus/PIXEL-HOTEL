@@ -42,7 +42,7 @@
 /* The board: the painted country (canvas, whole css px per art px) under the place pictures. A phone gives it all the height the tabs and the
    pick card leave. */
 #ui .travel-map .tm-board {
-  position: relative; flex: none; width: 100%; height: clamp(440px, calc(100dvh - 324px), 560px); box-sizing: border-box; overflow: hidden;
+  position: relative; flex: none; width: 100%; height: clamp(390px, calc(100dvh - 298px), 640px); box-sizing: border-box; overflow: hidden;
   border-radius: 8px; border: 2px solid #2a120c; background: #63c74d; box-shadow: 0 0 0 1px #a8733a, 0 0 0 2px #2a120c;
 }
 #ui .travel-map .tm-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
