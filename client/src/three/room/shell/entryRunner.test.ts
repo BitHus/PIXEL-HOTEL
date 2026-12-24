@@ -46,7 +46,7 @@ describe('woven entrance runner', () => {
       expect(visible).toHaveLength(1);
       const geo = (visible[0] as THREE.Mesh).geometry;
       const tris = geo.getAttribute('position').count / 3;
-      expect(tris).toBeGreaterThan(150);
+      expect(tris).toBeGreaterThanOrEqual(12); // 24 Dec: the plain house rug (field, cream line, stepped border)
       expect(tris).toBeLessThan(600);
     }
   });

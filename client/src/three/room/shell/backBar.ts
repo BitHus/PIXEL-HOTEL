@@ -60,36 +60,6 @@ function face(g: THREE.Group, colour: PaletteName | THREE.Material, w: number, h
   g.add(panel);
 }
 
-/** A fanlight in the same reserved window opening as the side walls. Glass follows the room's day/night cycle. */
-export function taproomWindow(g: THREE.Group, glass: THREE.Material): void {
-  const spring = 1.48;
-  slab(g, 0.8, 0.09, 0.19, 'walnut', 0, 1, 0.085);
-  face(g, 'sand', 0.8, 0.035, 0, 1.066, 0.183);
-  // Three concentric arches: carved surround, brass bead, warm glass.
-  function arch(r: number, z: number, material: THREE.Material) {
-    const pane = new THREE.Mesh(new THREE.CircleGeometry(r, 8, 0, Math.PI), material);
-    pane.position.set(0, spring, z);
-    pane.receiveShadow = true;
-    g.add(pane);
-  }
-  arch(0.36, 0.034, mat('walnut'));
-  arch(0.313, 0.044, mat('gold'));
-  arch(0.28, 0.054, glass);
-  face(g, glass, 0.56, 0.4, 0, 1.28, 0.054);
-  for (const side of [-1, 1]) {
-    const x = side * 0.331;
-    slab(g, 0.106, 0.41, 0.115, 'walnut', x, 1.08, 0.053);
-    face(g, 'oak', 0.042, 0.39, x, 1.28, 0.115);
-    face(g, 'gold', 0.125, 0.061, x, spring, 0.124);
-    face(g, 'outline', 0.027, 0.39, side * 0.115, 1.28, 0.066);
-    face(g, 'walnut', 0.032, 0.28, side * 0.099, spring + 0.099, 0.068, -side * Math.PI / 4);
-  }
-  face(g, 'walnut', 0.032, 0.28, 0, spring + 0.14, 0.068);
-  face(g, 'walnut', 0.56, 0.048, 0, spring, 0.08);
-  face(g, 'gold', 0.115, 0.115, 0, spring, 0.09, Math.PI / 4);
-  face(g, 'rust', 0.065, 0.065, 0, spring, 0.1, Math.PI / 4);
-}
-
 function bottle(g: THREE.Group, x: number, colour: PaletteName, tall: boolean): void {
   const h = tall ? 0.25 : 0.18;
   cyl(g, 0.088, 0.106, h, colour, x, 1.57, 0.16, 5);

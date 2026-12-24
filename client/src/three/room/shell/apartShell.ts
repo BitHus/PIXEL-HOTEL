@@ -14,6 +14,7 @@ import type { ApartRooms, PaletteName, Rect } from '@pixel-hotel/shared';
 import { cyl, hex, mat } from '../../kit.ts';
 import type { StyleLook } from '../styleLooks.ts';
 import { slab, type PoolDisc } from './shellKit.ts';
+import { STONE_LIT } from './tones.ts';
 
 const U = 32;
 
@@ -51,8 +52,9 @@ const inside = (q: UnitRect, c: number, r: number): boolean => c >= q.x0 && c < 
 
 /** Item 1: the brewhouse's warm stone flags, the kitchen's warm clay tile, the staff strip's worn red runner.
  *  BIG-TAV-0 slice B (20 Dec, ART-TAVERN-STYLE 2 + 7): warm stone (tan and oak flags, walnut joint); cool slate is the cellar's only. */
-export const BREW_FLOOR: StyleLook = { pattern: 'flagstones', colors: ['tan', 'oak', 'walnut'] };
-export const KITCHEN_FLOOR: StyleLook = { pattern: 'quarry', colors: ['clay', 'clay', 'oak'] };
+export const BREW_FLOOR: StyleLook = { pattern: 'pavers', colors: ['tan', 'oak', 'walnut'] };
+/** 24 Dec: grey flagstones, the cooking strip told apart from the honey boards of the hall. */
+export const KITCHEN_FLOOR: StyleLook = { pattern: 'flagstones', colors: ['steel', 'tan', 'slate'] };
 export const RUNNER_FLOOR: StyleLook = { pattern: 'carpet', colors: ['crimson', 'rust', 'oak'] };
 
 /**
@@ -116,7 +118,7 @@ export function buildApartShell(u: ApartUnits, vat: number | null, p: ApartShell
   for (const q of u.nook ? [u.kitchen] : [u.brew, u.kitchen]) {
     const x = (q.x0 + q.x1) / 2;
     const w = q.x1 - q.x0;
-    slab(p.stat, w, 0.012, 0.18, 'oak', x, 0, u.staff.z0).castShadow = false;
+    slab(p.stat, w, 0.012, 0.18, STONE_LIT, x, 0, u.staff.z0).castShadow = false;
     slab(p.stat, w, 0.005, 0.045, 'gold', x, 0.012, u.staff.z0).castShadow = false;
   }
   if (vat !== null) brewVat(p.east, u, vat);

@@ -8,6 +8,7 @@ import { shellOn } from './shell/shellFlags.ts';
 import { WALL_FACE } from './itemPose.ts';
 import { mergeStatic } from './mergeStatic.ts';
 import { buildDoorMats } from './doorMats3d.ts';
+import { BEAM, BOARD, BOARD_LIT, IRON, IRON_LIT, STONE, STONE_DARK, STONE_LIT } from './shell/tones.ts';
 import { wordSign } from './wordSign3d.ts';
 
 export const DOOR_H = 1.75;
@@ -210,14 +211,14 @@ export function landSign(g: THREE.Group, w: number, H: number): void {
  */
 function sideFrame(g: THREE.Group, w: number, cellar: boolean, ownHead = false): void {
   for (const s of [-1, 1]) {
-    box(g, 0.2, 2.3, 0.12, 'walnut', s * (w / 2 + 0.1), 0, 0.02, 0);
-    box(g, 0.3, 0.26, 0.17, cellar ? 'slate' : 'tan', s * (w / 2 + 0.1), 0, 0.03, 0);
+    box(g, 0.2, 2.3, 0.12, BEAM, s * (w / 2 + 0.1), 0, 0.02, 0);
+    box(g, 0.3, 0.26, 0.17, STONE_LIT, s * (w / 2 + 0.1), 0, 0.03, 0);
   }
   // TAVERN SLICE 5: the suite door's pediment and crest are its head (a beam there would cut through them).
   if (cellar || ownHead) return;
-  box(g, w + 0.44, 0.16, 0.13, 'walnut', 0, DOOR_H + 0.3, 0.03, 0);
+  box(g, w + 0.44, 0.16, 0.13, BEAM, 0, DOOR_H + 0.3, 0.03, 0);
   for (const s of [-1, 1]) {
-    const brace = box(g, 0.42, 0.08, 0.06, 'walnut', 0, 0, 0.05, 0);
+    const brace = box(g, 0.42, 0.08, 0.06, BEAM, 0, 0, 0.05, 0);
     brace.position.set(s * (w / 2 - 0.02), DOOR_H + 0.22, 0.05);
     brace.rotation.z = s * 0.7;
   }
@@ -261,25 +262,15 @@ function cellarDoor(g: THREE.Group, w: number): void {
 export function cellarWallDoor(g: THREE.Group, w: number): void {
   const H = 1.22;
   const R = w / 2 - 0.3;
-  for (const s of [-1, 1]) {
-    const x = s * (R + 0.12);
-    box(g, 0.26, H, 0.2, 'tan', x, 0, 0.07, 0);
-    for (const y of [0.02, 0.62]) box(g, 0.32, 0.27, 0.23, 'sand', x, y, 0.075, 0);
-  }
-  for (let i = 0; i < 9; i++) {
-    const a = ((i + 0.5) / 9) * Math.PI;
-    const stone = box(g, 0.27, 0.27, 0.21, i === 4 ? 'sand' : i % 2 ? 'clay' : 'tan', 0, 0, 0.07, 0);
-    stone.position.set(Math.cos(a) * (R + 0.12), H + Math.sin(a) * (R + 0.12), 0.075);
-    stone.rotation.z = a;
-  }
+  stoneArch(g, H, R);
   // The leaf: a dark back, five oak planks, the round top.
   box(g, 2 * R, H, 0.04, 'outline', 0, 0, 0.02, 0);
   archTop(g, R, 0.03, 'outline', 0, H, 0.02, 12);
   const pw = (2 * R - 0.06) / 5;
-  for (let i = 0; i < 5; i++) box(g, pw - 0.025, H - 0.02, 0.05, i % 2 ? 'clay' : 'oak', -R + 0.03 + pw * (i + 0.5), 0.02, 0.055, 0);
+  for (let i = 0; i < 5; i++) box(g, pw - 0.025, H - 0.02, 0.05, i % 2 ? BOARD : BOARD_LIT, -R + 0.03 + pw * (i + 0.5), 0.02, 0.055, 0);
   // The cask head over the planks: hoop, staves, a brass tap.
-  disc(g, R - 0.05, 0.05, 'dusk', 0, H + 0.02, 0.075, 14);
-  disc(g, R - 0.13, 0.05, 'tan', 0, H + 0.02, 0.095, 14);
+  disc(g, R - 0.05, 0.05, IRON, 0, H + 0.02, 0.075, 14);
+  disc(g, R - 0.13, 0.05, BOARD_LIT, 0, H + 0.02, 0.095, 14);
   for (const x of [-0.27, 0, 0.27]) box(g, 0.025, 2 * Math.sqrt((R - 0.15) ** 2 - x * x), 0.02, 'walnut', x, H + 0.02 - Math.sqrt((R - 0.15) ** 2 - x * x), 0.115, 0);
   box(g, 0.09, 0.09, 0.2, 'gold', 0, H - 0.2, 0.2, 0);
   box(g, 0.07, 0.12, 0.07, 'gold', 0, H - 0.3, 0.27, 0);
@@ -287,8 +278,8 @@ export function cellarWallDoor(g: THREE.Group, w: number): void {
   box(g, 0.2, 0.05, 0.05, 'gold', 0, H - 0.02, 0.22, 0);
   // Long strap hinges with studs, the ring pull.
   for (const y of [0.22, 0.52]) {
-    box(g, 2 * R - 0.24, 0.09, 0.03, 'ink', -0.09, y, 0.09, 0);
-    for (let i = 0; i < 4; i++) box(g, 0.05, 0.05, 0.02, 'steel', -R + 0.16 + i * 0.3, y + 0.02, 0.11, 0);
+    box(g, 2 * R - 0.24, 0.09, 0.03, IRON, -0.09, y, 0.09, 0);
+    for (let i = 0; i < 4; i++) box(g, 0.05, 0.05, 0.02, IRON_LIT, -R + 0.16 + i * 0.3, y + 0.02, 0.11, 0);
   }
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.02, 4, 10), mat('gold'));
   ring.position.set(R - 0.16, 0.76, 0.11);
@@ -296,13 +287,13 @@ export function cellarWallDoor(g: THREE.Group, w: number): void {
   // The lanterns' iron: a plate, an arm, a cap and a base (their glass: cellarLanterns).
   for (const s of [-1, 1]) {
     const x = s * CELLAR_LANTERN.x;
-    box(g, 0.12, 0.2, 0.03, 'ink', x, 1.62, 0.02, 0);
-    box(g, 0.04, 0.04, CELLAR_LANTERN.out + 0.02, 'ink', x, 1.74, CELLAR_LANTERN.out / 2, 0);
-    box(g, 0.2, 0.05, 0.2, 'ink', x, CELLAR_LANTERN.y + 0.23, CELLAR_LANTERN.out, 0);
-    box(g, 0.19, 0.04, 0.19, 'ink', x, CELLAR_LANTERN.y - 0.04, CELLAR_LANTERN.out, 0);
+    box(g, 0.12, 0.2, 0.03, IRON, x, 1.62, 0.02, 0);
+    box(g, 0.04, 0.04, CELLAR_LANTERN.out + 0.02, IRON, x, 1.74, CELLAR_LANTERN.out / 2, 0);
+    box(g, 0.2, 0.05, 0.2, IRON, x, CELLAR_LANTERN.y + 0.23, CELLAR_LANTERN.out, 0);
+    box(g, 0.19, 0.04, 0.19, IRON, x, CELLAR_LANTERN.y - 0.04, CELLAR_LANTERN.out, 0);
   }
-  box(g, 2 * R + 0.3, 0.06, 0.34, 'tan', 0, 0, 0.27, 0);
-  box(g, 2 * R + 0.06, 0.03, 0.62, 'sand', 0, 0, 0.42, 0);
+  box(g, 2 * R + 0.3, 0.06, 0.34, STONE, 0, 0, 0.27, 0);
+  box(g, 2 * R + 0.06, 0.03, 0.62, STONE_LIT, 0, 0, 0.42, 0);
 }
 
 /** TAVERN 22 DEC: the lanterns beside the planV 3 cellar door: from the doorway's middle, up, out of the wall face (units). */
@@ -324,22 +315,22 @@ export function cellarHatch(p: THREE.Object3D, x: number, z: number): void {
   g.position.set(x, 0, z);
   p.add(g);
   for (const s of [-1, 1]) {
-    box(g, 0.24, 0.62, 0.62, 'tan', s * 0.92, G, -0.56, 0);
-    box(g, 0.24, 0.34, 0.55, 'sand', s * 0.92, G, -1.1, 0);
+    box(g, 0.24, 0.62, 0.62, STONE, s * 0.92, G, -0.56, 0);
+    box(g, 0.24, 0.34, 0.55, STONE_LIT, s * 0.92, G, -1.1, 0);
   }
-  box(g, 2.08, 0.16, 0.2, 'sand', 0, G, -1.46, 0);
+  box(g, 2.08, 0.16, 0.2, STONE_LIT, 0, G, -1.46, 0);
   const slope = new THREE.Group();
   slope.position.set(0, G + 0.36, -0.82);
   slope.rotation.x = -0.42;
   g.add(slope);
   box(slope, 1.62, 0.05, 1.28, 'outline', 0, -0.05, 0, 0);
   for (const s of [-1, 1]) {
-    for (let i = 0; i < 3; i++) box(slope, 0.24, 0.05, 1.24, i % 2 ? 'clay' : 'oak', s * (0.15 + i * 0.26), 0, 0, 0);
-    for (const dz of [-0.38, 0.38]) box(slope, 0.68, 0.03, 0.09, 'ink', s * 0.42, 0.05, dz, 0);
+    for (let i = 0; i < 3; i++) box(slope, 0.24, 0.05, 1.24, i % 2 ? BOARD : BOARD_LIT, s * (0.15 + i * 0.26), 0, 0, 0);
+    for (const dz of [-0.38, 0.38]) box(slope, 0.68, 0.03, 0.09, IRON, s * 0.42, 0.05, dz, 0);
     box(slope, 0.05, 0.05, 0.16, 'gold', s * 0.1, 0.05, 0, 0);
   }
   cyl(g, 0.27, 0.24, 0.66, 'oak', 1.5, G, -0.72, 9);
-  for (const y of [0.12, 0.48]) cyl(g, 0.29, 0.29, 0.06, 'dusk', 1.5, G + y, -0.72, 9);
+  for (const y of [0.12, 0.48]) cyl(g, 0.29, 0.29, 0.06, IRON, 1.5, G + y, -0.72, 9);
 }
 
 /**
@@ -418,51 +409,51 @@ export function gardenEdge(p: THREE.Object3D, x: number, z: number): void {
   }
 }
 
+/** A round arch of wedge stones over straight stone jambs, H = where it springs, R = half the opening (24 Dec: every inner door of the house). */
+function stoneArch(g: THREE.Group, H: number, R: number, wedges = 9): void {
+  for (const s of [-1, 1]) {
+    const x = s * (R + 0.12);
+    box(g, 0.24, H, 0.2, STONE_DARK, x, 0, 0.07, 0);
+    for (let y = 0.02, k = 0; y < H - 0.2; y += 0.31, k++) box(g, k % 2 ? 0.26 : 0.33, 0.29, 0.23, k % 2 ? STONE_DARK : STONE_LIT, x, y, 0.075, 0);
+  }
+  for (let i = 0; i < wedges; i++) {
+    const a = ((i + 0.5) / wedges) * Math.PI;
+    const key = i === (wedges - 1) / 2;
+    const stone = box(g, key ? 0.34 : 0.27, 0.27, key ? 0.24 : 0.21, i % 2 ? STONE_DARK : STONE_LIT, 0, 0, 0.07, 0);
+    stone.position.set(Math.cos(a) * (R + 0.12), H + Math.sin(a) * (R + 0.12), 0.075);
+    stone.rotation.z = a;
+  }
+}
+
 /**
- * TAVERN SLICE 5 (plan A5): the suite door, the way to your rooms: carved oak jambs on stone plinths, a lintel with a low pediment and a
- * crescent moon on a night-blue medallion, two oak leaves with raised panels, strap hinges and brass ring pulls, a plum mat with a gold
- * edge. Same size and spot as every Inn door (the tap target is the group); nothing reaches past the door spot into the room but the mat.
+ * The suite door, the way to your rooms. 24 DEC (sheet herberg-zaal): two round-topped plank leaves on long iron straps in a ring of grey
+ * stones, brass ring pulls, a navy mat with a gold edge. Same size and spot as every Inn door (the tap target is the group); nothing
+ * reaches past the door spot into the room but the mat.
  */
 function suiteDoor(g: THREE.Group, w: number): void {
+  const R = w / 2 - 0.3;
+  const H = DOOR_H - 0.5;
+  stoneArch(g, H, R);
+  box(g, 2 * R, H, 0.04, 'outline', 0, 0, 0.02, 0);
+  archTop(g, R, 0.03, 'outline', 0, H, 0.02, 12);
+  archTop(g, R - 0.03, 0.05, BOARD, 0, H, 0.03, 12);
+  const pw = (2 * R - 0.04) / 6;
+  for (let i = 0; i < 6; i++) box(g, pw - 0.022, H, 0.05, i % 2 ? BOARD : BOARD_LIT, -R + 0.02 + pw * (i + 0.5), 0.01, 0.055, 0);
+  box(g, 0.035, H + R - 0.05, 0.02, 'outline', 0, 0.01, 0.085, 0);
   for (const s of [-1, 1]) {
-    const x = s * (w / 2 - 0.12);
-    box(g, 0.2, DOOR_H + 0.12, 0.16, 'oak', x, 0, 0.06, 0);
-    box(g, 0.05, DOOR_H - 0.25, 0.02, 'walnut', x, 0.3, 0.145, 0); // a fluted groove down the jamb
-    box(g, 0.26, 0.28, 0.2, 'tan', x, 0, 0.07, 0);
-    box(g, 0.24, 0.08, 0.2, 'walnut', x, DOOR_H - 0.1, 0.07, 0); // a carved capital under the lintel
-  }
-  box(g, w + 0.06, 0.2, 0.18, 'oak', 0, DOOR_H, 0.07, 0);
-  box(g, w - 0.1, 0.04, 0.02, 'walnut', 0, DOOR_H + 0.08, 0.165, 0);
-  // The pediment: two sloped boards meeting over the medallion.
-  for (const s of [-1, 1]) {
-    const board = box(g, w / 2 + 0.06, 0.08, 0.12, 'walnut', 0, 0, 0.06, 0);
-    board.position.set(s * (w / 4 - 0.02), DOOR_H + 0.3, 0.06);
-    board.rotation.z = -s * 0.24;
-  }
-  const disc = (r: number, c: Parameters<typeof cyl>[4], x: number, y: number, z: number): void => {
-    cyl(g, r, r, 0.03, c, x, y, z, 12).rotation.x = Math.PI / 2;
-  };
-  disc(0.15, 'gold', 0, DOOR_H + 0.2, 0.14);
-  disc(0.12, 'navy', 0, DOOR_H + 0.2, 0.16);
-  disc(0.075, 'butter', -0.02, DOOR_H + 0.2, 0.18);
-  disc(0.065, 'navy', 0.025, DOOR_H + 0.225, 0.19);
-  // The two leaves: an outline back, oak boards, raised panels in walnut frames, hinges and rings.
-  box(g, w - 0.4, DOOR_H, 0.05, 'outline', 0, 0, 0.02, 0);
-  const lw = (w - 0.44) / 2 - 0.02;
-  for (const s of [-1, 1]) {
-    const lx = s * (lw / 2 + 0.02);
-    box(g, lw, DOOR_H - 0.02, 0.06, 'oak', lx, 0, 0.035, 0);
-    for (const [y, h] of [[0.15, 0.62], [0.95, 0.66]] as const) {
-      box(g, lw - 0.14, h, 0.02, 'walnut', lx, y, 0.075, 0);
-      box(g, lw - 0.24, h - 0.1, 0.03, 'oak', lx, y + 0.05, 0.08, 0);
+    for (const y of [0.25, 1.05]) {
+      box(g, R - 0.12, 0.08, 0.03, IRON, s * (R / 2 + 0.06), y, 0.09, 0);
+      for (const k of [0.3, 0.75]) box(g, 0.045, 0.045, 0.02, IRON_LIT, s * R * k + s * 0.05, y + 0.018, 0.11, 0);
     }
-    for (const y of [0.3, 1.38]) box(g, 0.32, 0.05, 0.03, 'dusk', s * (lw - 0.12), y, 0.085, 0);
-    const ring = cyl(g, 0.045, 0.045, 0.02, 'gold', s * 0.08, 0.86, 0.1, 8);
-    ring.rotation.x = Math.PI / 2;
+    box(g, 0.1, 0.1, 0.02, IRON, s * 0.13, 0.76, 0.088, 0);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.018, 4, 10), mat('gold'));
+    ring.position.set(s * 0.13, 0.74, 0.115);
+    g.add(ring);
   }
+  box(g, 2 * R + 0.3, 0.05, 0.3, STONE_LIT, 0, 0, 0.24, 0);
   // The mat: the spot you walk onto (as wide as every Inn door's).
-  box(g, w - 0.3, 0.03, 0.7, 'plum', 0, 0, 0.5, 0);
-  for (const s of [-1, 1]) box(g, w - 0.36, 0.008, 0.05, 'gold', 0, 0.03, 0.5 + s * 0.29, 0);
+  box(g, w - 0.3, 0.03, 0.6, 'navy', 0, 0, 0.55, 0);
+  for (const s of [-1, 1]) box(g, w - 0.36, 0.008, 0.05, 'gold', 0, 0.03, 0.55 + s * 0.24, 0);
 }
 
 /** Where a suite door's lantern hangs (pure): on the wall beside the door, 0.32 past its edge; normal (nx, nz) points into the room. */
@@ -485,13 +476,13 @@ export function suiteLanterns(room: Room, wallGroup: (outX: number, outZ: number
     const l = new THREE.Group();
     l.position.set(at.x + at.nx * WALL_FACE, 0, at.z + at.nz * WALL_FACE);
     l.rotation.y = Math.atan2(at.nx, at.nz);
-    box(l, 0.12, 0.18, 0.03, 'dusk', 0, 1.82, 0.015, 0);
-    box(l, 0.04, 0.04, 0.22, 'dusk', 0, 1.95, 0.12, 0);
-    box(l, 0.02, 0.07, 0.02, 'dusk', 0, 1.88, 0.2, 0);
-    cyl(l, 0.02, 0.085, 0.07, 'dusk', 0, 1.81, 0.2, 4).rotation.y = Math.PI / 4;
+    box(l, 0.12, 0.18, 0.03, IRON, 0, 1.82, 0.015, 0);
+    box(l, 0.04, 0.04, 0.22, IRON, 0, 1.95, 0.12, 0);
+    box(l, 0.02, 0.07, 0.02, IRON, 0, 1.88, 0.2, 0);
+    cyl(l, 0.02, 0.085, 0.07, IRON, 0, 1.81, 0.2, 4).rotation.y = Math.PI / 4;
     box(l, 0.11, 0.15, 0.11, glass, 0, 1.64, 0.2, 0);
-    for (const [sx, sz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]] as const) box(l, 0.02, 0.17, 0.02, 'dusk', sx * 0.06, 1.63, 0.2 + sz * 0.06, 0);
-    box(l, 0.15, 0.03, 0.15, 'dusk', 0, 1.6, 0.2, 0);
+    for (const [sx, sz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]] as const) box(l, 0.02, 0.17, 0.02, IRON, sx * 0.06, 1.63, 0.2 + sz * 0.06, 0);
+    box(l, 0.15, 0.03, 0.15, IRON, 0, 1.6, 0.2, 0);
     l.traverse((o) => {
       if (o instanceof THREE.Mesh) o.castShadow = false;
     });

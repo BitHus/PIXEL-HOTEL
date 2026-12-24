@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { BUILD_CELL, cellOnFloor, doorX, doorY, floorStyleAt, isPublicRoomId, roomApart, type PaletteName, type Room } from '@pixel-hotel/shared';
 import { mat } from '../../kit.ts';
+import { BEAM, BOARD_LIT, INLAY, RAIL } from './tones.ts';
+
+/** The inlay's woods (24 Dec: palette walnut and clay drew a purple band round the honey floor). */
+const WOODS: Partial<Record<PaletteName, THREE.Material>> = { outline: BEAM, walnut: INLAY, oak: RAIL, clay: BOARD_LIT, tan: BOARD_LIT };
 
 /** Flush marquetry on the original hall boards. All faces join the static palette batch below the runner and player rugs. */
 export function buildHallInlay(room: Room, stat: THREE.Group): void {
@@ -69,7 +73,7 @@ export function buildHallInlay(room: Room, stat: THREE.Group): void {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
     geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, mat(colour));
+    const mesh = new THREE.Mesh(geo, WOODS[colour] ?? mat(colour));
     mesh.receiveShadow = true;
     stat.add(mesh);
   }

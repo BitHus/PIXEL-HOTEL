@@ -17,7 +17,7 @@ import { buildCellarShell, type CellarLayout, cellarLayout, type CellarShell } f
 import { buildLoamBed } from './room/shell/loamBed.ts';
 import { buildKitchenShell, HEARTH_LINTEL_Y, type KitchenLayout, kitchenLayout, type KitchenShell, type ShellFlame } from './room/shell/kitchenShell.ts';
 import { tavernWindow } from './room/shell/tavernWindows.ts';
-import { buildBackBar, openSquareHall, taproomWindow } from './room/shell/backBar.ts';
+import { buildBackBar, openSquareHall } from './room/shell/backBar.ts';
 import { buildEntryRunner } from './room/shell/entryRunner.ts';
 import { buildOuterDoor, buildOuterStep } from './room/shell/outerDoor.ts';
 import { buildHallInlay } from './room/shell/hallInlay.ts';
@@ -31,16 +31,22 @@ import { roomWarmth, warmShare } from './tavern/hearthWarmth.ts';
 import { shellLow, shellOn, tavernLeanOn } from './room/shell/shellFlags.ts';
 import { type PoolDisc, poolGeometry, poolMaterial, wallSpans, type YieldBox } from './room/shell/shellKit.ts';
 import type { PoolSpot } from './room/shell/lightPoolPlan.ts';
+import { BEAM, IRON, PANEL, RAIL, STONE, STONE_DARK, STONE_LIT } from './room/shell/tones.ts';
 import { LIMEWASH } from './room/houseMaterial.ts';
 import { lookFor, type StyleLook, styleMaterial, WALL_SPAN } from './room/styleLooks.ts';
 
 const WALL_H = 2.3;
 /** The hall hearth's light, its floor pool, and how long the fire takes to wake from its ember (s; STORY 23 DEC). */
-const HEARTH_LIGHT = 12;
-const HEARTH_POOL = 0.26;
+const HEARTH_LIGHT = 5.5;
+const HEARTH_POOL = 0.2;
 const HEARTH_POOL_R = 2.6;
 const HEARTH_WAKE_S = 1.4;
 const LOW = 0.12;
+/** The meadow in the evening (the room's neutral light would make it noon). */
+const NIGHT_GRASS = new THREE.MeshStandardMaterial({ color: '#2b5a4c', roughness: 0.9, metalness: 0 });
+/** The floor pools' candle light and how much of their old strength the pale floor takes (24 Dec). */
+const CANDLE_POOL = new THREE.Color('#ff9f4a');
+const POOL_K = 0.6;
 /** The kitchen tiles' look before TAVERN LOOK 13 DEC (shown under ?shell=0). */
 const OLD_KITCHEN_TILES: StyleLook = { pattern: 'tiles', colors: ['slate', 'steel', 'dusk'] };
 /** The bare cellar's look before CELLAR 13 DEC (shown under ?shell=0). */
@@ -88,6 +94,8 @@ export interface World {
   wallCalendar?(): THREE.Box3 | null;
   /** Optional (T13C-5, artist 17 Dec): the scene's sky colour in this room over night and day (the cellar under the tavern: dark earth). */
   backdrop?: string;
+  /** Optional (TAVERN 24 DEC): lamp-lit indoors: neutral light at night (stage.ts setLamplit). */
+  lamplit?: boolean;
   /** Optional (BIG-TAV-3): the tavern's front door group (it lowers with the front wall); the season wreath hangs in it (tavern/doorWreath3d.ts). */
   frontDoor?: { group: THREE.Group; x: number; z: number };
 }
@@ -104,7 +112,7 @@ export function registerShapeWorld(shape: string, build: (room: Room) => World):
 }
 
 /** DRAW1b 22 Dec: the tavern's own bare floor, wide boards that read at phone size. */
-const TAVERN_BOARDS: StyleLook = { pattern: 'boards', colors: ['walnut', 'outline', 'oak'] };
+const TAVERN_BOARDS: StyleLook = { pattern: 'boards', colors: ['oak', 'walnut', 'tan'] };
 
 /** Wall upper-part materials: the tavern's bare wall alternates sand / tan, a style (or the hotel and cellar interior) is one textured material. */
 function wallUppers(room: Room): THREE.Material[] {
@@ -131,11 +139,11 @@ interface PieceLook {
   lamp?: boolean;
 }
 
-/** Footing stones a little proud of a kitchen wall's stone band (width, height, x, y, colour), varied by the piece index. */
-const FOOTING_STONES: readonly (readonly [number, number, number, number, PaletteName])[][] = [
-  [[0.34, 0.2, -0.24, 0.08, 'sand'], [0.28, 0.18, 0.2, 0.42, 'oak']],
-  [[0.3, 0.22, 0.1, 0.12, 'oak'], [0.36, 0.17, -0.18, 0.47, 'sand']],
-  [[0.26, 0.2, 0.28, 0.3, 'sand'], [0.32, 0.19, -0.3, 0.5, 'tan']],
+/** Footing stones a little proud of a cellar wall's stone band (width, height, x, y, a dark one), varied by the piece index. */
+const FOOTING_STONES: readonly (readonly [number, number, number, number, boolean])[][] = [
+  [[0.34, 0.2, -0.24, 0.08, false], [0.28, 0.18, 0.2, 0.42, true]],
+  [[0.3, 0.22, 0.1, 0.12, true], [0.36, 0.17, -0.18, 0.47, false]],
+  [[0.26, 0.2, 0.28, 0.3, false], [0.32, 0.19, -0.3, 0.5, false]],
 ];
 
 function wallPiece(p: THREE.Object3D, nx: number, nz: number, x: number, z: number, ...rest: WallPieceRest): void {
@@ -148,7 +156,7 @@ function wallPiece(p: THREE.Object3D, nx: number, nz: number, x: number, z: numb
       if (m.isMesh && m.material.userData.worldWall) wallUv(m, -nz * x + nx * z);
     });
 }
-type WallPieceRest = [i: number, hasWindow: boolean, glass: THREE.Material, uppers: THREE.Material[], trim: PaletteName, doorway?: boolean, look?: PieceLook];
+type WallPieceRest = [i: number, hasWindow: boolean, glass: THREE.Material, uppers: THREE.Material[], trim: PaletteName | THREE.Material, doorway?: boolean, look?: PieceLook];
 /** Lays a wall face's texture by its place: along the wall (`at` = where the piece stands on it) and by its height. */
 function wallUv(m: THREE.Mesh, at: number): void {
   const pos = m.geometry.attributes.position as THREE.BufferAttribute;
@@ -161,7 +169,7 @@ function wallUv(m: THREE.Mesh, at: number): void {
   }
   m.geometry = m.geometry.clone().setAttribute('uv', uv);
 }
-function wallPieceParts(p: THREE.Object3D, nx: number, nz: number, x: number, z: number, i: number, hasWindow: boolean, glass: THREE.Material, uppers: THREE.Material[], trim: PaletteName, doorway = false, look: PieceLook = {}): void {
+function wallPieceParts(p: THREE.Object3D, nx: number, nz: number, x: number, z: number, i: number, hasWindow: boolean, glass: THREE.Material, uppers: THREE.Material[], trim: PaletteName | THREE.Material, doorway = false, look: PieceLook = {}): void {
   const group = new THREE.Group();
   group.position.set(x, 0, z);
   group.rotation.y = Math.atan2(-nx, -nz);
@@ -172,43 +180,34 @@ function wallPieceParts(p: THREE.Object3D, nx: number, nz: number, x: number, z:
     return;
   }
   if (look.kitchen) {
-    // Kitchen: a rough stone footing (warm tan stone, a few stones proud) under limewash; no wooden rail.
-    box(group, 1.02, 0.8, 0.22, 'tan', 0, 0, -0.09, 0);
-    box(group, 1.02, 0.04, 0.24, 'oak', 0, 0.78, -0.08, 0);
-    for (const [w, h, sx, sy, c] of FOOTING_STONES[i % FOOTING_STONES.length]!) box(group, w, h, 0.03, c, sx, sy, 0.02, 0);
+    // Kitchen: a grey stone band (24 Dec: the cooking strip is stone) under limewash; no wooden rail.
+    box(group, 1.02, 0.8, 0.22, STONE, 0, 0, -0.09, 0);
+    box(group, 1.02, 0.05, 0.25, STONE_LIT, 0, 0.78, -0.08, 0);
     box(group, 1.02, WALL_H - 0.8, 0.18, uppers[i % uppers.length]!, 0, 0.8, -0.1, 0);
     box(group, 1.04, 0.14, 0.28, trim, 0, WALL_H - 0.12, -0.08);
     if (i % 3 === 0 && !doorway) box(group, 0.16, WALL_H, 0.26, trim, -0.5, 0, -0.08);
     if (hasWindow && !doorway) {
-      box(group, 0.7, 0.78, 0.26, 'walnut', 0, 1.05, -0.08);
-      box(group, 0.54, 0.62, 0.29, glass, 0, 1.13, -0.08, 0);
-      box(group, 0.05, 0.64, 0.31, 'walnut', 0, 1.12, -0.08, 0);
-      box(group, 0.56, 0.05, 0.31, 'walnut', 0, 1.42, -0.08, 0);
-      box(group, 0.82, 0.08, 0.34, 'tan', 0, 1.0, -0.04, 0);
+      tavernWindow(group, i, glass, !shellLow());
     }
     p.add(group);
     return;
   }
   if (look.cellar) {
     const warm = look.brew === true;
-    box(group, 1.02, 0.42, 0.22, warm ? 'oak' : 'dusk', 0, 0, -0.09, 0);
-    box(group, 1.02, 0.04, 0.24, warm ? 'walnut' : 'night', 0, 0.4, -0.08, 0);
-    for (const [w, h, sx, sy, c] of FOOTING_STONES[i % FOOTING_STONES.length]!) box(group, w, h * 0.8, 0.03, c === 'oak' ? 'walnut' : warm ? 'tan' : 'slate', sx, sy * 0.55, 0.02, 0);
+    box(group, 1.02, 0.42, 0.22, warm ? STONE : 'dusk', 0, 0, -0.09, 0);
+    box(group, 1.02, 0.04, 0.24, warm ? STONE_LIT : 'night', 0, 0.4, -0.08, 0);
+    if (!warm) for (const [w, h, sx, sy, dark] of FOOTING_STONES[i % FOOTING_STONES.length]!) box(group, w, h * 0.8, 0.03, dark ? 'walnut' : 'slate', sx, sy * 0.55, 0.02, 0);
     box(group, 1.02, WALL_H - 0.42, 0.18, uppers[i % uppers.length]!, 0, 0.42, -0.1, 0);
     box(group, 1.04, 0.14, 0.28, trim, 0, WALL_H - 0.12, -0.08);
     // KITCHEN APART step 2: the brewhouse wears this stone look too and keeps the windows the shared wall rule gives it (cellars have none).
     if (hasWindow && !doorway) {
-      box(group, 0.7, 0.78, 0.26, 'walnut', 0, 1.05, -0.08);
-      box(group, 0.54, 0.62, 0.29, glass, 0, 1.13, -0.08, 0);
-      box(group, 0.05, 0.64, 0.31, 'walnut', 0, 1.12, -0.08, 0);
-      box(group, 0.56, 0.05, 0.31, 'walnut', 0, 1.42, -0.08, 0);
-      box(group, 0.82, 0.08, 0.34, warm ? 'tan' : 'slate', 0, 1.0, -0.04, 0);
+      tavernWindow(group, i, glass, !shellLow());
     }
     p.add(group);
     return;
   }
   if (look.frame) {
-    framePiece(group, i, hasWindow, glass, uppers, doorway, nz === -1, look.sconce !== false, look.brace !== false);
+    framePiece(group, i, hasWindow, glass, uppers, doorway, look.sconce !== false, look.brace !== false);
     if (look.lamp && !doorway) wallLamp(group, glass);
     p.add(group);
     return;
@@ -235,32 +234,33 @@ function wallPieceParts(p: THREE.Object3D, nx: number, nz: number, x: number, z:
  * the oak rail, the daub above, a walnut WALL PLATE on top; every third piece a walnut POST on a stone plinth with a knee BRACE to the
  * plate, every sixth an iron SCONCE with a candle (its tip shares the windows' lit glass: no new draw call). Never deeper than 0.3.
  */
-function framePiece(group: THREE.Group, i: number, hasWindow: boolean, glass: THREE.Material, uppers: THREE.Material[], doorway: boolean, back: boolean, sconce = true, brace = true): void {
-  // DRAW1b 22 Dec: two courses of painted fieldstone (0.22 each, houseMaterial.ts) under upright boards; the loose bricks were specks on a phone.
-  box(group, 1.02, 0.44, 0.23, 'tan', 0, 0, -0.085, 0);
-  box(group, 1.02, 0.31, 0.2, 'walnut', 0, 0.44, -0.1, 0);
+function framePiece(group: THREE.Group, i: number, hasWindow: boolean, glass: THREE.Material, uppers: THREE.Material[], doorway: boolean, sconce = true, brace = true): void {
+  // TAVERN 24 DEC (sheets herberg-zaal, herberg-leven): the wall in clear layers. One course of grey fieldstone, upright panelling, a pale rail,
+  // calm lime plaster, a dark plate with iron bands. Bands and rails cast no shadow of their own (the post and the plate do).
+  const trim = (w: number, h: number, d: number, c: THREE.Material, x: number, y: number, z: number): void => void (box(group, w, h, d, c, x, y, z, 0).castShadow = false);
+  box(group, 1.02, 0.32, 0.26, STONE, 0, 0, -0.07, 0);
+  box(group, 1.02, 0.43, 0.2, PANEL, 0, 0.32, -0.1, 0);
   box(group, 1.02, WALL_H - 0.75, 0.18, uppers[i % uppers.length]!, 0, 0.75, -0.1, 0);
-  if (!doorway) box(group, 1.04, 0.1, 0.26, 'oak', 0, 0.74, -0.08, 0);
-  box(group, 1.04, 0.2, 0.3, 'walnut', 0, WALL_H - 0.18, -0.07, 0);
+  if (!doorway) trim(1.04, 0.1, 0.26, RAIL, 0, 0.74, -0.08);
+  box(group, 1.04, 0.2, 0.3, BEAM, 0, WALL_H - 0.18, -0.07, 0);
+  if (i % 3 === 1) trim(0.13, 0.22, 0.32, IRON, 0.1, WALL_H - 0.19, -0.07);
   if (i % 3 === 0 && !doorway) {
-    box(group, 0.24, WALL_H, 0.28, 'walnut', -0.5, 0, -0.07, 0);
-    box(group, 0.32, 0.24, 0.3, 'tan', -0.5, 0, -0.06, 0);
+    box(group, 0.24, WALL_H, 0.28, BEAM, -0.5, 0, -0.07, 0);
+    box(group, 0.36, 0.36, 0.33, STONE_LIT, -0.5, 0, -0.06, 0);
+    for (const y of [0.52, 1.98]) trim(0.27, 0.08, 0.3, IRON, -0.5, y, -0.065);
     if (!hasWindow && brace) {
-      const knee = box(group, 0.82, 0.1, 0.06, 'walnut', 0, 0, 0.0, 0);
-      knee.position.set(-0.13, 1.78, 0.0);
+      const knee = box(group, 0.82, 0.13, 0.09, BEAM, 0, 0, 0.0, 0);
+      knee.position.set(-0.13, 1.78, 0.02);
       knee.rotation.z = 0.68;
     }
     if (i % 6 === 0 && sconce) {
-      box(group, 0.05, 0.05, 0.2, 'dusk', -0.5, 1.48, 0.15, 0);
-      box(group, 0.14, 0.03, 0.14, 'dusk', -0.5, 1.48, 0.22, 0);
-      cyl(group, 0.04, 0.045, 0.12, 'cream', -0.5, 1.51, 0.22, 6);
-      box(group, 0.035, 0.07, 0.035, glass, -0.5, 1.63, 0.22, 0);
+      trim(0.05, 0.05, 0.2, IRON, -0.5, 1.48, 0.15);
+      trim(0.15, 0.03, 0.15, IRON, -0.5, 1.48, 0.22);
+      cyl(group, 0.045, 0.05, 0.13, 'cream', -0.5, 1.51, 0.22, 6);
+      trim(0.04, 0.08, 0.04, glass, -0.5, 1.64, 0.22);
     }
   }
-  if (hasWindow && !doorway) {
-    if (back) taproomWindow(group, glass);
-    else tavernWindow(group, i, glass, !shellLow());
-  }
+  if (hasWindow && !doorway) tavernWindow(group, i, glass, !shellLow());
 }
 
 /**
@@ -268,13 +268,24 @@ function framePiece(group: THREE.Group, i: number, hasWindow: boolean, glass: TH
  * plate, an arm, a hanging lantern with dark corner bars round the windows' lit glass (shared material: no new draw call). Local +z = room.
  */
 function wallLamp(group: THREE.Group, glass: THREE.Material): void {
-  box(group, 0.14, 0.22, 0.03, 'ink', 0, 1.44, 0.01, 0);
-  box(group, 0.04, 0.04, 0.26, 'ink', 0, 1.6, 0.13, 0);
-  box(group, 0.03, 0.08, 0.03, 'ink', 0, 1.52, 0.24, 0);
-  box(group, 0.22, 0.05, 0.22, 'ink', 0, 1.47, 0.24, 0);
+  box(group, 0.14, 0.22, 0.03, IRON, 0, 1.44, 0.01, 0);
+  box(group, 0.04, 0.04, 0.26, IRON, 0, 1.6, 0.13, 0);
+  box(group, 0.03, 0.08, 0.03, IRON, 0, 1.52, 0.24, 0);
+  box(group, 0.22, 0.05, 0.22, IRON, 0, 1.47, 0.24, 0);
   box(group, 0.15, 0.22, 0.15, glass, 0, 1.25, 0.24, 0);
-  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) box(group, 0.03, 0.22, 0.03, 'ink', sx * 0.085, 1.25, 0.24 + sz * 0.085, 0);
-  box(group, 0.2, 0.04, 0.2, 'ink', 0, 1.21, 0.24, 0);
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) box(group, 0.03, 0.22, 0.03, IRON, sx * 0.085, 1.25, 0.24 + sz * 0.085, 0);
+  box(group, 0.2, 0.04, 0.2, IRON, 0, 1.21, 0.24, 0);
+}
+
+/** One blade of grass: three sides and no bottom (a four-sided closed cone cost four times that, hundreds of times over). */
+const BLADE = new THREE.ConeGeometry(0.05, 1, 3, 1, true);
+function grassBlade(p: THREE.Object3D, h: number, x: number, z: number): THREE.Mesh {
+  const m = new THREE.Mesh(BLADE, mat('green'));
+  m.scale.y = h;
+  m.position.set(x, h / 2 - 0.02, z);
+  m.receiveShadow = true;
+  p.add(m);
+  return m;
 }
 
 /** Every island tree as ONE instanced mesh (trunk, pine cones, top cone; the colours in the vertices, DRAW1 22 Dec: six calls -> two); sway() bends them each frame. */
@@ -499,7 +510,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const doorCx = doorX(room) / U;
   const doorZ = doorY(room) / U;
   const uppers = wallUppers(room);
-  const trim: PaletteName = cellar ? 'dusk' : 'walnut';
+  const trim = cellar ? 'dusk' : tavern && shellOn() ? BEAM : 'walnut';
   // TAVERN LOOK 13 DEC (room/shell, ?shell=0 = the old look): the kitchen annex gets its own walls and architecture.
   const shell = shellOn();
   const wear = shell ? createFloorWear(room) : null;
@@ -628,12 +639,12 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     // The mug goes through the wood so both faces share one silhouette and one palette batch.
     sign.position.set(signX, 2.14, doorZ - 0.32);
     for (const x of [-0.44, 0.44]) {
-      box(sign, 0.09, 1.04, 0.12, 'walnut', x, -1.04, 0, 0);
+      box(sign, 0.09, 1.04, 0.12, BEAM, x, -1.04, 0, 0);
       box(sign, 0.13, 0.06, 0.16, 'gold', x, -0.03, 0, 0);
       box(sign, 0.08, 0.08, 0.36, 'ink', x, -0.12, 0.18, 0);
     }
-    box(sign, 1.04, 0.72, 0.13, 'oak', 0, -0.84, 0, 0);
-    box(sign, 0.92, 0.61, 0.15, 'walnut', 0, -0.785, 0, 0);
+    box(sign, 1.04, 0.72, 0.13, RAIL, 0, -0.84, 0, 0);
+    box(sign, 0.92, 0.61, 0.15, PANEL, 0, -0.785, 0, 0);
     box(sign, 0.22, 0.26, 0.17, 'gold', 0.18, -0.63, 0, 0);
     box(sign, 0.1, 0.13, 0.19, 'walnut', 0.18, -0.57, 0, 0);
     box(sign, 0.34, 0.36, 0.2, 'gold', -0.07, -0.7, 0, 0);
@@ -667,30 +678,13 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     const hearth = new THREE.Group();
     hearth.position.set(fireWall ? -0.38 : 0.34, 0, hz);
     if (fireWall) hallHearth(fireWall, hz, glass);
-    // Tester 2 Dec: slate read as a blue monolith from behind. Warm brick (clay mortar, rust courses) on every outer face.
-    box(hearth, 0.66, 1.25, 1.9, 'clay', 0, 0, 0, 0.1);
-    const bricks = (x: number, y: number, z: number, along: 'x' | 'z', len: number, h: number): void => {
-      const rows = Math.round(h / 0.22);
-      const n = Math.max(2, Math.round(len / 0.32));
-      for (let r = 0; r < rows; r++) for (let i = 0; i < n; i++) {
-        if ((i + r) % 2) continue;
-        const o = -len / 2 + (len / n) * (i + 0.5);
-        const w = len / n - 0.04;
-        const ph = h / rows - 0.04;
-        if (along === 'z') box(hearth, 0.02, ph, w, 'rust', x, y + (h / rows) * r + 0.02, z + o, 0);
-        else box(hearth, w, ph, 0.02, 'rust', x + o, y + (h / rows) * r + 0.02, z, 0);
-      }
-    };
-    bricks(-0.33, 0, 0, 'z', 1.9, 1.25); // back
-    bricks(0, 0, 0.95, 'x', 0.66, 1.25); // north end
-    bricks(0, 0, -0.95, 'x', 0.66, 1.25); // south end
-    bricks(-0.31, 1.4, 0, 'z', 0.9, 1.8); // chimney back
-    bricks(-0.08, 1.4, 0.45, 'x', 0.46, 1.8);
-    bricks(-0.08, 1.4, -0.45, 'x', 0.46, 1.8);
+    // 24 Dec: the painted fieldstone of the whole house on the back and the chimney (it was a red and clay checkerboard of 180 loose bricks).
+    box(hearth, 0.66, 1.25, 1.9, STONE, 0, 0, 0, 0);
     box(hearth, 0.3, 0.78, 1.15, 'ink', 0.22, 0.08, 0);
-    box(hearth, 0.86, 0.16, 2.1, 'walnut', 0.06, 1.25, 0);
-    box(hearth, 0.46, 1.8, 0.9, 'clay', -0.08, 1.4, 0, 0.08);
-    bricks(0.15, 1.4, 0, 'z', 0.9, 1.8); // chimney front
+    box(hearth, 0.86, 0.16, 2.1, BEAM, 0.06, 1.25, 0);
+    box(hearth, 0.46, 1.8, 0.9, STONE, -0.08, 1.4, 0, 0);
+    box(hearth, 0.62, 0.16, 1.06, STONE_LIT, -0.08, 3.04, 0, 0);
+    box(hearth, 0.36, 0.1, 0.6, STONE_DARK, -0.08, 3.18, 0, 0);
     // TAVERN LOOK 13 DEC: with the shell on, the hearth's flames join the kitchen fire's in ONE instanced flame mesh (3 draw calls -> 1).
     for (const [z, s] of [[-0.25, 0.17], [0.05, 0.25], [0.3, 0.14]] as const) {
       if (shell) fireSpots.push({ x: fireWall ? 0.23 : 0.7, y: 0.16, z: hz + z, s, kitchen: false });
@@ -750,19 +744,20 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   let hearthT = -1;
   const drawPools = (): void => {
     if (!pools) return;
-    const tone = { gold: new THREE.Color(hex('gold')), orange: new THREE.Color(hex('orange')) };
+    // Candle light, not paint: on the honey boards a gold pool turned lime (24 Dec).
+    const tone = { gold: CANDLE_POOL, orange: CANDLE_POOL };
     pools.geometry.dispose();
-    pools.geometry = poolGeometry([...fixedPools, ...poolSpots.map((p) => ({ x: p.x, z: p.z, r: p.r, s: p.s, color: tone[p.tone] }))]);
+    pools.geometry = poolGeometry([...fixedPools, ...poolSpots.map((p) => ({ x: p.x, z: p.z, r: p.r, s: p.s * POOL_K, color: tone[p.tone] }))]);
   };
   let pools: THREE.Mesh | null = null;
   // TAVERN SLICE 5 (plan T3): a lit lantern beside each suite door, in its wall's glass batch (the cellar has no suite door).
   const lanterns = cellar ? [] : suiteLanterns(room, dirGroup, glass);
   if (tavern && shell) {
-    for (const l of lanterns) fixedPools.push({ x: l.x, z: l.z, r: 0.9, s: 0.12, color: new THREE.Color(hex('gold')) });
-    if (showFire) fixedPools.push((hearthPool = { x: 1.0, z: hz, r: HEARTH_POOL_R, s: HEARTH_POOL, color: new THREE.Color(hex('orange')) }));
-    fixedPools.push({ x: doorCx, z: doorZ - 0.8, r: 1.4, s: 0.1, color: new THREE.Color(hex('gold')) });
+    for (const l of lanterns) fixedPools.push({ x: l.x, z: l.z, r: 0.9, s: 0.12 * POOL_K, color: CANDLE_POOL });
+    if (showFire) fixedPools.push((hearthPool = { x: 1.0, z: hz, r: HEARTH_POOL_R, s: HEARTH_POOL, color: CANDLE_POOL }));
+    fixedPools.push({ x: doorCx, z: doorZ - 0.8, r: 1.4, s: 0.1 * POOL_K, color: CANDLE_POOL });
     if (annex && hearthCols.length) fixedPools.push({ x: hearthCols[0]! + 1.5, z: annex.z0 + 0.9, r: 2.2, s: 0.22, color: new THREE.Color(hex('orange')) });
-    fixedPools.push(...apartPools); // KITCHEN APART step 2: one light tint per zone (pass, brewhouse vat, kitchen prep side)
+    fixedPools.push(...apartPools.map((p) => ({ ...p, s: p.s * POOL_K, color: CANDLE_POOL }))); // KITCHEN APART step 2: one light tint per zone (pass, brewhouse vat, kitchen prep side)
     // K1 22 DEC: a cool green breath from the cellar at the foot of the stairs behind the bar.
     for (const d of innDoorSpots(room)) if (d.stairs) fixedPools.push({ x: (d.spot.x + d.spot.w / 2) / U, z: d.spot.y / U + 0.5, r: 1.1, s: 0.22, color: new THREE.Color(hex('green')) });
     pools = new THREE.Mesh(poolGeometry(fixedPools), poolMaterial());
@@ -785,10 +780,10 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const meadow = tavern ? 26 : 0;
   const lawnSnow = tavern && parkWinter();
   if (meadow > 0) {
-    const lawn = cyl(stat, radius + meadow, radius + meadow, 0.5, 'green', cx, -1.15, cz, 40);
+    const lawn = cyl(stat, radius + meadow, radius + meadow, 0.5, NIGHT_GRASS, cx, -1.15, cz, 40);
     lawn.castShadow = false;
-    // moonlit snow: a warm grey, because the tavern's blue night light turns a neutral one into loud royal blue
-    if (lawnSnow) lawn.material = new THREE.MeshStandardMaterial({ color: '#a8a48a', roughness: 0.9, metalness: 0 });
+    // moonlit snow: blue by itself, because the tavern's lamp-lit light is neutral (24 Dec)
+    if (lawnSnow) lawn.material = new THREE.MeshStandardMaterial({ color: '#4f5c78', roughness: 0.9, metalness: 0 });
   }
   else cyl(stat, radius, radius - 0.4, 0.5, cellarShellOn ? 'outline' : 'forest', cx, -1.15, cz, 40).castShadow = false;
   // T13C-5 (artist 17 Dec): the cellar has no floating rock under it: its earth melts into the dark backdrop (World.backdrop).
@@ -841,7 +836,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
       const turn = rnd() * Math.PI * 2;
       for (let b = 0; b < 3; b++) {
         const a = turn + (b * Math.PI * 2) / 3;
-        const blade = cyl(outside, 0, 0.05, h * (1 - b * 0.15), 'green', x + Math.cos(a) * 0.03, -0.02, z + Math.sin(a) * 0.03, 4);
+        const blade = grassBlade(outside, h * (1 - b * 0.15), x + Math.cos(a) * 0.03, z + Math.sin(a) * 0.03);
         blade.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35);
         blade.castShadow = false;
       }
@@ -870,7 +865,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     for (const [dx, dz] of [[-0.75, 0.25], [0.7, 0.05], [-0.25, 0.55], [0.35, 0.6]] as const) {
       for (let b = 0; b < 3; b++) {
         const a = dx * 7 + (b * Math.PI * 2) / 3;
-        const blade = cyl(outside, 0, 0.05, 0.22 - b * 0.03, 'green', doorCx + dx + Math.cos(a) * 0.03, -0.02, lastStone + dz + Math.sin(a) * 0.03, 4);
+        const blade = grassBlade(outside, 0.22 - b * 0.03, doorCx + dx + Math.cos(a) * 0.03, lastStone + dz + Math.sin(a) * 0.03);
         blade.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35);
         blade.castShadow = false;
       }
@@ -894,8 +889,8 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   // it read as a panel floating over the grass. Its posts go on down into the grass on a flat stone; behind the raised wall they are hidden.
   if (tavern) {
     for (const x of [-0.44, 0.44]) {
-      box(outside, 0.09, 0.66, 0.12, 'walnut', signX + x, 0, doorZ + 0.62, 0);
-      box(outside, 0.24, 0.07, 0.26, 'tan', signX + x, -0.02, doorZ + 0.62, 0.02).castShadow = false;
+      box(outside, 0.09, 0.66, 0.12, BEAM, signX + x, 0, doorZ + 0.62, 0);
+      box(outside, 0.24, 0.07, 0.26, STONE_LIT, signX + x, -0.02, doorZ + 0.62, 0.02).castShadow = false;
     }
   }
   const sway = trees(outside, treeSpots, lawnSnow);
@@ -941,6 +936,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     windowGlass: glass,
     shellKey: shellPlanKey(plan),
     ...(cellarShellOn ? { backdrop: hex('ink') } : {}),
+    ...(tavern ? { lamplit: true } : {}),
     ...(vault?.board ? { ledgerBoard: () => ((dirs.get('0,-1')?.group.scale.y ?? 1) < 0.6 ? null : vault.board) } : {}),
     ...(calendar ? { wallCalendar: () => ((dirs.get(`${calendar.nx},${calendar.nz}`)?.group.scale.y ?? 1) < 0.6 ? null : calendarHit) } : {}),
     ...(oakDoor ? { frontDoor: { group: front, x: doorCx, z: doorZ } } : {}),
@@ -1044,7 +1040,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
         vault.lights.forEach((l, i) => (l.intensity = (i === 0 ? 5 : 4) * flameFactor(1.1 + i * 2.7, t * 1.2, reducedMotion()) * k));
         (vault.pools.material as THREE.MeshBasicMaterial).opacity = isNight ? 1 : 0.4;
       }
-      if (kitchen) kitchen.light.intensity = 9 * flameFactor(2.3, t * 1.3, reducedMotion()) * (isNight ? 1 : 0.35);
+      if (kitchen) kitchen.light.intensity = 6 * flameFactor(2.3, t * 1.3, reducedMotion()) * (isNight ? 1 : 0.35);
       if (smoke) smoke.mesh.visible = (hearthWall?.scale.y ?? 1) > 0.5 && hearthK > 0.5;
       if (smoke?.mesh.visible) {
         for (let i = 0; i < SMOKE_PUFFS; i++) {

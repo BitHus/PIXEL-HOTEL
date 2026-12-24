@@ -94,7 +94,9 @@ const PAINT: Record<string, (g: G, rnd: () => number, c: StyleLook['colors'], n:
   },
   boards(g, _r, [a, line, b], n) {
     // The tavern's floor: wide old boards that read on a phone: every board its own tone, two-pixel seams, grain and nails.
-    paintField(g, planksField(n, n, { board: 16, min: 54, gap: 2, seam: 0.5, nails: true, tones: [0.86, 1, 1.08, 0.93, 1.03], seed: 5 }), toneOf(a, line, b, 0.4, 'tan', GREY.wood));
+    // 24 Dec (sheet herberg-leven): honey oak, calm (the boards differ a little, the seams stay thin), so dolls, rugs and tables stand out on it.
+    void [a, line, b];
+    paintField(g, planksField(n, n, { board: 16, min: 54, gap: 1, seam: 0.5, nails: true, tones: [0.9, 1, 1.06, 0.95, 1.02], seed: 5 }), { body: '#b88a58', shade: '#8f6440', lit: '#d8b080', gap: '#6b4a33' });
   },
   herringbone(g, _r, [a, line, b], n) {
     // Herringbone oak: long narrow boards on the diagonal (the Grand Hotel's own floor).
