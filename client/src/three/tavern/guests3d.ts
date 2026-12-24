@@ -45,6 +45,8 @@ export function guestGapOffset(pos: { x: number; y: number }, avatar: { x: numbe
 }
 
 interface GuestView {
+  /** MOMENTS 24 DEC: when the served hop started (visual only). */
+  hopAt?: number;
   /** GUEST RAMP C: when a walking-up guest appeared (s); cleared once fully grown. */
   bornAt?: number;
   /** The eased draw offset (world px) of RUN 3D-5 #12. */
@@ -104,6 +106,18 @@ export function idleGesture(posture: WaitPosture | null, gag: OddGag | null, sea
 export const SERVED_CHEER_MS = 900;
 export const HELLO_WAVE_MS = 1100;
 export const BYE_WAVE_MS = 1500;
+export const RAISED_MUG_MS = 1400;
+
+/** MOMENTS 24 DEC: a perfect pour = the mug goes up, a perfect pour or a dish = a little hop and a "yay"; any other drink keeps the small cheer. */
+export function servedMoment(drink: boolean, perfect: boolean): { g: 'toast' | 'cheer'; ms: number; hop: boolean } {
+  if (drink && perfect) return { g: 'toast', ms: RAISED_MUG_MS, hop: true };
+  return { g: 'cheer', ms: SERVED_CHEER_MS, hop: !drink };
+}
+
+export const HOP_S = 0.34;
+export const HOP_UNITS = 0.11;
+/** Height of the one little hop `since` seconds after it started (0 outside it). */
+export const hopHeight = (since: number): number => (since > 0 && since < HOP_S ? Math.sin((since / HOP_S) * Math.PI) * HOP_UNITS : 0);
 
 export function goodbyeGesture(g: Guest, previous: Guest['phase'], reduced: boolean): 'wave' | 'shrug' | null {
   // A missing seat or empty menu can leave the guest without a price reaction.
@@ -291,6 +305,10 @@ export class GuestViews3d {
       }
       v.c.update(dt, t, glance);
       const r = v.c.root;
+      if (v.hopAt !== undefined) {
+        r.position.y += hopHeight(t - v.hopAt);
+        if (t - v.hopAt >= HOP_S) v.hopAt = undefined;
+      }
       if (v.bornAt !== undefined) {
         const k = growInScale(t - v.bornAt);
         r.scale.setScalar(k);
@@ -330,9 +348,12 @@ export class GuestViews3d {
   }
 
   /** TAVERN 10 DEC: a guest was just served: a small cheer before the first sip. */
-  served(id: number): void {
+  served(id: number, drink: boolean, perfect = false): void {
     const v = this.views.get(id);
-    if (v) this.momentOf(v, 'cheer', SERVED_CHEER_MS);
+    if (!v) return;
+    const m = servedMoment(drink, perfect);
+    this.momentOf(v, m.g, m.ms);
+    v.hopAt = m.hop && !reducedMotion() ? this.now : undefined;
   }
 
   /**

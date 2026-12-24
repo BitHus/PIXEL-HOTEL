@@ -238,7 +238,7 @@ export type TavernClientEvent =
   /** G2: the pour was released: the grade of the fill (a perfect one pays a tip on delivery). */
   | { t: 'poured'; grade: 'under' | 'perfect' | 'over' }
   /** The order was put on the guest's table spot. */
-  | { t: 'served'; guestId: number; item: MaterialId; spot: Point; /** MW2: what the serve did for Midwinter Lights (absent outside it). */ midwinter?: MidwinterServeNote }
+  | { t: 'served'; guestId: number; item: MaterialId; spot: Point; /** The mug was a perfect pour (the guest raises it). */ perfect?: boolean; /** MW2: what the serve did for Midwinter Lights (absent outside it). */ midwinter?: MidwinterServeNote }
   /** GP2 THE WHOLE ROUND: a table group got all its orders on one tray trip and raises a toast (`tip` = the group tip in total). */
   | { t: 'whole_round'; guestIds: number[]; tip: number }
   /** GP3-10 PAIRINGS: a drink + dish pairing at one table (renown only). */

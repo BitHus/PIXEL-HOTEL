@@ -55,6 +55,7 @@ describe('cues are soft, finite and short', () => {
     ['pillClink', C.pillClink(4, 1)],
     ['coinShower', C.coinShower()],
     ['cheer', C.cheer(3, r)],
+    ['guestYay', C.guestYay(r)],
     ['laugh', C.laugh(r)],
     ['party', C.partyCheer(r)],
     ['bell', C.nightBell(3)],

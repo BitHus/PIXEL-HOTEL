@@ -92,6 +92,15 @@ export function cheer(size: number, rng: Rng): CuePart[] {
   return parts;
 }
 
+/** MOMENTS 24 DEC: one guest's happy "hey-ya!" when a perfect pour or a dish lands: two short rising voiced notes, soft. */
+export function guestYay(rng: Rng): CuePart[] {
+  const hz = 300 + rng() * 90;
+  return [
+    { t: 'tone', wave: 'triangle', f0: hz, f1: hz * 1.15, s: 0.09, g: 0.03 },
+    { t: 'tone', wave: 'triangle', f0: hz * 1.33, f1: hz * 1.68, s: 0.17, g: 0.035, delay: 0.1 },
+  ];
+}
+
 /** The full-house party: a quiet rising three-note flourish (C-E-G-C) with a soft crowd "hooray" under it and a little sparkle on top. */
 export function partyCheer(rng: Rng): CuePart[] {
   const notes = [659, 784, 988, 1319];

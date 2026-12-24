@@ -3,6 +3,7 @@
 // (mapping: audioMap3d.ts, pure + tested). The audio context starts on the first tap or key (browser autoplay rules) and sleeps in a hidden tab.
 // Settings: the device prefs of the 2D game (api/prefs.ts: sound, volume, musicVolume), shown in the 3D More menu (mountSettings).
 // HOOK FOR MINE / CRYPT: audio3d.setPlace('mine') / audio3d.setPlace('crypt') when that place opens; audio3d.sfx(...) for events.
+import { isDrinkId } from '../../../../shared/src/materials.ts';
 import { AMBIENCE_DEFAULT_VOLUME, noteHz, type BlockResult, type CaskTier, type Rank, type SurpriseTier, type TavernClientEvent } from '@pixel-hotel/shared';
 import { loadPrefs, savePrefs, type Prefs } from '../../api/prefs.ts';
 import { browserStorage } from '../../api/saveStorage.ts';
@@ -22,7 +23,7 @@ import { ceremonyTone, drumRoll, fightCue, rankBangCue, type FightCue } from './
 import { surpriseCue } from './surpriseCues3d.ts';
 import { bungPop, caskFill, caskKnock, caskPlop, tapOpen, tapShut, tapSputter } from './barCues3d.ts';
 import { DAY_GAP_MS, dayParts, type DayCue } from './dayCues3d.ts';
-import { bubble, crowCaw, frogVoice, sizzle, toastClink, frogCroak, gullCry, millCreak, stoneHum, birdChirp, callBellDing, ripeChime, songChime, springBoing, toyDoor, ballKick, cheer, partyCheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, coinShower, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
+import { bubble, crowCaw, frogVoice, sizzle, toastClink, frogCroak, gullCry, millCreak, stoneHum, birdChirp, callBellDing, guestYay, ripeChime, songChime, springBoing, toyDoor, ballKick, cheer, partyCheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, coinShower, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
 import { bitePlunge, fishSplash, landedFlourish, lineZing, nibblePlip, rodCreak, strikeZing } from './fishCues3d.ts';
 import { footstep, placeSurface, type Surface } from './surfaces3d.ts';
 import { toastCue, watchToasts } from './uiCues3d.ts';
@@ -50,7 +51,7 @@ const BELL_GAP_MS = 1600;
 /** FISHING FEEL 17 DEC cue throttle gaps in ms (fishCues3d.ts). */
 const FISH_CUE_GAP_MS = { nibble: 150, plunge: 300, strike: 300, zing: 380, creak: 700, leap: 250, landed: 800 } as const;
 /** THE LIVING TAVERN cue names (cues3d.ts) with their throttle gap in ms. */
-const CUE_GAP_MS = { gurgle: 70, clink: 120, kaching: 180, cheer: 900, party: 3000, laugh: 1500, bell: 1500, tick: 40, whoosh: 120, toast: 350, fanfare: 1200, error: 250, step: 110, pill: 90, ripe: 700, buy: 300, quest: 1500, unhappy: 2500, empty: 1200, dry: 800, ready: 1500, kitchenOne: 250, crows: 2500 } as const;
+const CUE_GAP_MS = { gurgle: 70, clink: 120, kaching: 180, yay: 600, cheer: 900, party: 3000, laugh: 1500, bell: 1500, tick: 40, whoosh: 120, toast: 350, fanfare: 1200, error: 250, step: 110, pill: 90, ripe: 700, buy: 300, quest: 1500, unhappy: 2500, empty: 1200, dry: 800, ready: 1500, kitchenOne: 250, crows: 2500 } as const;
 
 class Audio3d {
   private sound: Sound | null = null;
@@ -467,6 +468,8 @@ class Audio3d {
       this.seated = e.guests.filter((g) => g.seated).length;
       this.applyAmbience();
     }
+    // MOMENTS 24 DEC: the served guest's own "yay" (perfect pour or dish), a beat after the mug or plate lands.
+    if (e.t === 'served' && (e.perfect || !isDrinkId(e.item))) window.setTimeout(() => this.cue(guestYay(Math.random), { key: 'yay', gapMs: CUE_GAP_MS.yay }), 160);
     // The room cheers a free mug (2.27 On the house) and a perfect pour.
     if (e.t === 'treat' || (e.t === 'poured' && e.grade === 'perfect')) this.cheer();
     if (e.t === 'poured' && e.grade === 'perfect') this.duckMusic('perfect'); // EON5: the music dips under the perfect-pour ping
