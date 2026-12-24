@@ -30,7 +30,7 @@ import { attachInput, type Screen } from './input.ts';
 import { controlsStyle, defaultMode, isMoveKey, keysDir, type MoveMode, placeMode, tapWalkOn, runStickOn } from './moveMode.ts';
 import { createStick3d } from './stick3d.ts';
 import { secondFingerOnClaim } from './gestures.ts';
-import { edgeScroll, keepPiece, viewKeysScroll } from '../build/buildView.ts';
+import { edgeScroll, keepPiece, keepRoom, viewKeysScroll } from '../build/buildView.ts';
 import { type ThumbCtx, type ThumbPlace, zoneOf } from './thumbs.ts';
 import { PALM_PX } from './thumbsConfig.ts';
 import { beatsStand, type PourPassTarget, pourPasses } from '../tavern/pourPass.ts';
@@ -191,6 +191,9 @@ export interface InputRouter3dHooks {
   /** TWO THUMBS: the first-time stick hint (core/stickHint3d.ts) counts the stick's use. */
   hint?: { engaged(): void; pushed(ms: number): void };
 }
+
+/** How far (room px) behind the floor's edge a back wall still shows. */
+const WALL_BEHIND_PX = 128;
 
 export function setupInputRouter3d(h: InputRouter3dHooks) {
   const { api, panels, menu, rig, view, me, modes, rayAt, realm, build, paint, blocks, lake, places, cat, usables, forgive, inventory } = h;
@@ -510,12 +513,18 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
   addEventListener('keyup', (e) => viewKeys.delete(e.code));
   addEventListener('blur', () => viewKeys.clear());
   let keyVel = { x: 0, y: 0 };
+  /** This screen point shows the room: its floor, or (for wall pieces and paint) its back walls, which stand over ground up to `behind` px behind it. */
+  const showsRoom = (behind: number) => (p: Screen): boolean => {
+    const g = view.groundPoint(rayAt(p));
+    return g !== null && g.x >= -behind && g.y >= -behind && g.x <= view.room.w + behind && g.y <= view.room.h + behind;
+  };
   /** Every room frame, before the camera step: the keys, a dragged piece or a painting finger at the screen edge move the view. */
   const buildView = (dt: number): void => {
     if (viewKeys.size > 0 && !keysLook()) viewKeys.clear();
     keyVel = viewKeysScroll(keyVel, keysDir(viewKeys), dt);
     const d = build.dragging ?? (dragFrom && dragAt ? { from: dragFrom, at: dragAt } : null);
-    const edge = d ? edgeScroll(d.from, d.at, innerWidth, innerHeight) : { x: 0, y: 0 };
+    const wish = d ? edgeScroll(d.from, d.at, innerWidth, innerHeight) : { x: 0, y: 0 };
+    const edge = d && (wish.x !== 0 || wish.y !== 0) ? keepRoom(wish, d.at, showsRoom(build.dragging && !build.wallPiece ? 0 : WALL_BEHIND_PX)) : wish;
     const ghost = build.dragging && (edge.x !== 0 || edge.y !== 0) ? build.ghostAt() : null;
     const e = ghost ? keepPiece(edge, ghost, innerWidth, innerHeight) : edge;
     const x = (keyVel.x + e.x) * dt;
