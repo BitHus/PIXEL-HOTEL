@@ -8,7 +8,7 @@ import { PALETTE } from '@pixel-hotel/shared';
 import skills from '../../../../shared/data/skills.json';
 import { FOOD_TYPES, slotOfDish } from '@pixel-hotel/shared';
 import { DISHES, dishArt, dishPicture } from '../drawn/dishDraw.ts';
-import { wholePixelSize } from '../../ui/sharpIcon.ts';
+import { fitPixelSize, wholePixelSize } from '../../ui/sharpIcon.ts';
 import drinks from '../../../../shared/data/drinks.json';
 import { BRANCH_RAMPS, C, METALS, SHAPE_IDS, shapeOf } from './iconCharms3d.ts';
 import { BRANCH_EMBLEM, CHAIN_PIXEL_ICONS, CLOTHES_ICONS, DRINK_CHARMS, FAVICON_SIZES, FURNITURE_ICONS, KEEPSAKE_CHARMS, LOOT_CHARMS, MATERIAL_CHARMS, NODE_CHARM, PIXEL_RAW, TAB_CHARMS, WHERE_BADGES, bakeList } from './iconBakeList.ts';
@@ -172,6 +172,14 @@ describe('DISH PICTURES 24 DEC', () => {
       if (!slotOfDish(id)) expect(DISHES[id], `${id} has no pan food`).toBeDefined();
     }
   });
+  it('a 32 px picture in any box gets whole screen pixels without outgrowing the box by much', () => {
+    for (const dpr of [2, 2.625, 3]) for (const want of [22, 24, 28, 32, 40, 48, 56]) {
+      const size = fitPixelSize(want, dpr);
+      expect(size).toBeLessThanOrEqual(want * 1.25);
+      expect(size).toBeGreaterThanOrEqual(want * 0.74);
+      if (size !== want) expect(((size * dpr) / 32) % 1).toBeCloseTo(0, 6);
+    }
+  });
   it('a small icon always has whole screen pixels and is never much smaller than asked', () => {
     for (const dpr of [1, 1.5, 2, 2.625, 3, 3.5]) for (const want of [20, 22, 28, 32]) {
       const size = wholePixelSize(want, dpr);
@@ -207,12 +215,12 @@ describe('MATERIAL ICON FAMILY R10 + furniture rebake + FAVICON F6', () => {
   it('every baked material and furniture picture is a listed family icon of the 3D page', () => {
     for (const id of [...Object.keys(MATERIAL_CHARMS), ...Object.keys(LOOT_CHARMS), ...Object.keys(KEEPSAKE_CHARMS), ...CLOTHES_ICONS, ...FURNITURE_ICONS]) expect(FAMILY_ITEM_ICONS, id).toContain(id);
   });
-  it('no material, ore or furniture icon touches the edge (2 px clear margin all round)', () => {
+  it('no material, ore or furniture icon touches the edge (1 px clear margin all round: 24 Dec one size for the whole bag, 28 px + the dark rim)', () => {
     for (const item of r10) {
       const png = PNG.sync.read(fs.readFileSync(path.join(ASSETS, item.out)));
       for (let y = 0; y < png.height; y++) {
         for (let x = 0; x < png.width; x++) {
-          const edge = x < 2 || y < 2 || x >= png.width - 2 || y >= png.height - 2;
+          const edge = x < 1 || y < 1 || x >= png.width - 1 || y >= png.height - 1;
           if (edge) expect(png.data[(y * png.width + x) * 4 + 3] ?? 0, `${item.out} pixel ${x},${y}`).toBeLessThan(24);
         }
       }

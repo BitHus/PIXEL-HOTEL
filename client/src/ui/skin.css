@@ -3207,11 +3207,6 @@ img[src*="/gem."], img[src*="/gem-"], img[src*="/gems."], img[src*="/gems-"],
    tools, ores and ingots in item slots (sprites/icons, matched by file name in dev and build). Sizes and offsets are untouched. */
 .pixel-icon.px-render image,
 .skill-emblem,
-.skills-panel .slot-icon,
-img[src*="_pickaxe"], img[src*="_axe"], img[src*="_shovel"], img[src*="_sword"], img[src*="_rod"], img[src*="/bucket"],
-img[src*="_ale"], img[src*="_beer"], img[src*="_cider"], img[src*="_stout"], img[src*="_porter"], img[src*="_wine"], img[src*="_tonic"],
-.pixel-icon image[href*="_ale"], .pixel-icon image[href*="_beer"], .pixel-icon image[href*="_cider"], .pixel-icon image[href*="_stout"],
-.pixel-icon image[href*="_porter"], .pixel-icon image[href*="_wine"], .pixel-icon image[href*="_tonic"],
-img[src*="gold_ingot"], img[src*="gold_nugget"], img[src*="/coal"] {
+.skills-panel .slot-icon {
   image-rendering: auto !important;
 }

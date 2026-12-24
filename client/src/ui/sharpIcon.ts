@@ -17,3 +17,33 @@ export function setSmallIcon(img: HTMLImageElement, url: string, want = 24): voi
   img.style.height = size;
   img.style.imageRendering = 'pixelated';
 }
+
+/** The whole-pixel size for a box of `want` CSS px: up to a tenth larger, else smaller; a quarter off or more is taken one step up, and past
+ *  a quarter too large the box keeps its own size. */
+export function fitPixelSize(want: number, dpr: number): number {
+  const at = (n: number): number => (ART * n) / dpr;
+  let n = Math.max(1, Math.floor((want * dpr * 1.1) / ART));
+  if (at(n) < want * 0.75) n++;
+  return at(n) > want * 1.25 ? want : at(n);
+}
+
+/** ONE rule for every place (24 Dec, owner: right size everywhere): any 32 px picture in an <img> is drawn at a whole number of screen pixels
+ *  per picture pixel. `scale` keeps the layout as it is, so no panel moves. */
+export function installSharpIcons(): void {
+  if (typeof ResizeObserver === 'undefined') return;
+  const fit = (img: HTMLImageElement): void => {
+    const want = Math.min(img.offsetWidth, img.offsetHeight);
+    if (img.naturalWidth !== ART || img.naturalHeight !== ART || !want) return;
+    img.style.scale = String(fitPixelSize(want, globalThis.devicePixelRatio || 1) / want);
+    img.style.imageRendering = 'pixelated';
+  };
+  const sizes = new ResizeObserver((all) => all.forEach((e) => fit(e.target as HTMLImageElement)));
+  document.addEventListener('load', (e) => {
+    const img = e.target;
+    if (!(img instanceof HTMLImageElement)) return;
+    if (img.naturalWidth === ART && img.naturalHeight === ART) {
+      sizes.observe(img);
+      fit(img);
+    } else if (img.style.scale) img.style.scale = '';
+  }, true);
+}

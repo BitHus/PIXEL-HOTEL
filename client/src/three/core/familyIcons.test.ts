@@ -6,6 +6,8 @@ import { caskIconUrl, gearIconUrl, materialIconUrl } from '../../ui/itemIcon.ts'
 import { starterTools } from '../../ui/starterTools.ts';
 import { FAMILY_ITEM_ICONS, familyIconUrls, installFamilyIcons } from './familyIcons.ts';
 
+const PAL = new Set([...readFileSync(new URL('../../../../shared/src/palette.ts', import.meta.url), 'utf8').matchAll(/'(#[0-9a-fA-F]{6})'/g)].slice(0, 32).map((m) => m[1]!.toLowerCase()));
+
 describe('3D family item icons', () => {
   it('has a PNG for every listed id (the glob pattern follows the list)', () => {
     expect([...familyIconUrls().keys()].sort()).toEqual([...FAMILY_ITEM_ICONS].sort());
@@ -47,7 +49,7 @@ describe('3D family item icons', () => {
     expect(caskIconUrl('sweetmead', 'reserve')).toBe(familyIconUrls().get('sweetmead_reserve'));
     expect(caskIconUrl('root_ale', 'fresh')).toBe(familyIconUrls().get('root_ale'));
   });
-  // 24 Dec (owner): a block in the bag is the 3D model with a pixel effect, never a code drawing and never a smooth 96 px picture.
+  // 24 Dec (owner): a block in the bag is its own baked render made into real pixels, never a code drawing and never a smooth picture.
   // Red? Bake it: PB_GPU=1 node e2e/tools/block-icon-bake.mjs --live --ids=<id> <port> (seeds: e2e/tools/icon-bake.mjs --live --only=<id>_seed)
   it('every block and block seed shows its own baked 32 px render', () => {
     installFamilyIcons();
@@ -57,9 +59,14 @@ describe('3D family item icons', () => {
       if (!urls.has(id) || materialIconUrl(id, b.rank) !== urls.get(id)) { wrong.push(`${id}: no baked icon`); continue; }
       const png = PNG.sync.read(readFileSync(new URL(`../../assets/sprites/icons/${id}.png`, import.meta.url)));
       if (png.width !== 32 || png.height !== 32) wrong.push(`${id}: ${png.width} x ${png.height}, not 32 x 32`);
-      const colours = new Set<number>();
-      for (let i = 0; i < png.data.length; i += 4) if (png.data[i + 3]! > 200) colours.add(png.data.readUInt32BE(i));
-      if (colours.size < 40) wrong.push(`${id}: ${colours.size} colours, a flat drawing and not a render`);
+      const colours = new Set<string>();
+      let soft = 0;
+      for (let i = 0; i < png.data.length; i += 4) {
+        const a = png.data[i + 3]!;
+        if (a === 255) colours.add(`#${png.data.toString('hex', i, i + 3)}`);
+        else if (a > 0) soft++;
+      }
+      if (soft || [...colours].some((c) => !PAL.has(c))) wrong.push(`${id}: not real pixels (art-src/ui-icons/pixel-24dec/build.py)`);
     }
     expect(wrong).toEqual([]);
   });
