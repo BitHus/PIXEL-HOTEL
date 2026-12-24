@@ -198,8 +198,9 @@ function vat(g: THREE.Group): void {
   const [tx, tz] = KETTLE_GLASS;
   for (const y of [0.32, 0.53]) c.board(0.062, 0.03, 0.075, 'brass', tx, y, tz - 0.02, { edge: 0, trim: true });
   c.board(0.044, GLASS.kettle + 0.02, 0.034, 'glass', tx, 0.345, tz - 0.012, { edge: 0, trim: true });
+  // Dead coals; the flames are there only while it brews. Nothing here shines of itself (owner 24 Dec: glow only for real fire and lamps).
+  for (const [dx, t] of [[-0.04, 'soot'], [0.03, 'dark']] as const) c.board(0.06, 0.03, 0.05, t, kx - 0.025 + dx, 0, 0.4, { edge: 0, trim: true });
   c.finish(g);
-  rb(g, 0.11, 0.028, 0.05, glow('orange', 0.9), kx - 0.025, 0, 0.4, 0);
 
   const local = (x: number, y: number, z: number): P3 => [VAT.x + x * Math.cos(VAT.turn) + z * Math.sin(VAT.turn), y, VAT.z - x * Math.sin(VAT.turn) + z * Math.cos(VAT.turn)];
   // The boarded oak lid turns on its hinge at the back; a ready drink stands on it, before the grip.
