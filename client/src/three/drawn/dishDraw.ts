@@ -1,8 +1,7 @@
 // EVERY DISH AS ITSELF (24 Dec, sheet Bladen/gerechten.png): what lies in the pan while it cooks (drawn), and the finished dish: a real 64 px pixel
-// picture (assets/sprites/dishes, put there by art-src/ui-icons/dishes-24dec/build.py; pixelPic.ts). A dish is one row: kind of food, and two or three colours; a family dish (slot recipes) takes its colours from the crop or fish chosen.
+// picture (assets/sprites/dishes, put there by art-src/ui-icons/dishes-24dec/build.py; pixelPic.ts). A dish is one row: kind of food, and two or three colours, those of its picture.
 // LOOK ONLY. The food is drawn round a point, on an ellipse `R` wide (the pan's or the vessel's mouth); 1 unit = the drawing's unit.
-import { getFoodType, slotOfDish, type Cook } from '@pixel-hotel/shared';
-import { itemColor } from '../core/itemColor.ts';
+import { slotOfDish, type Cook } from '@pixel-hotel/shared';
 import { dice, ell, ink, inside, mix, ramp, rbox, shape, type Pen } from './ink.ts';
 
 export type Food = 'stew' | 'fishstew' | 'soup' | 'rings' | 'caps' | 'roast' | 'fish' | 'saltfish' | 'pie' | 'slice' | 'tart' | 'pudding' | 'slices' | 'skewers' | 'fishskewers' | 'cakes' | 'pasty' | 'grains' | 'rolls' | 'mash' | 'dumplings' | 'steak' | 'fritters' | 'potatoes';
@@ -12,79 +11,74 @@ const GREEN = '#6f9a4c';
 const CRUST = '#d9a05e';
 /** food, main, second, third. */
 export const DISHES: Readonly<Record<string, readonly [Food, string, string, string?]>> = {
-  roasted_turnip: ['roast', '#9c4a78', '#f0e2c4'],
-  potato_stew: ['stew', '#b5622e', '#ecd382', '#e07b34'],
+  roasted_turnip: ['roast', '#a83a2c', '#f0c890'],
+  potato_stew: ['stew', '#b5522a', '#f0b040', '#e0702c'],
   carrot_soup: ['soup', '#e58a35', '#f6bd72'],
   pumpkin_pie: ['slice', '#d9772c', CRUST],
-  glowcap_broth: ['caps', '#5fb6c4', '#c9f2f2', '#3f8ea8'],
+  glowcap_broth: ['caps', '#a8683c', '#ead4b4', '#7a4a30'],
   grilled_perch: ['fish', '#c99a5e', '#f2cf52'],
-  carp_stew: ['fishstew', '#b5562e', '#a7b0b4', '#efc9a0'],
-  eel_pie: ['pie', '#7a5a80', CRUST],
-  pickled_beets: ['slices', '#9a2c55', '#c4517a'],
-  beet_stew: ['stew', '#99304f', '#e3c988', '#c04a6c'],
-  leek_broth: ['rings', '#c2c97a', '#e6efb0', '#86ab52'],
+  carp_stew: ['fishstew', '#b5562e', '#d8b088', '#efc9a0'],
+  eel_pie: ['pie', '#8a4a28', '#d9a05e'],
+  pickled_beets: ['slices', '#8e2238', '#b83048'],
+  beet_stew: ['stew', '#8e2a2e', '#c23a44', '#6f9a4c'],
+  leek_broth: ['rings', '#8fae52', '#f0cc5a', '#4f9a44'],
   onion_tart: ['tart', '#e4b45e', '#f2e3c0', '#a5688a'],
-  pepper_roast: ['roast', '#c9402f', '#f09a5a'],
-  berry_pudding: ['pudding', '#b5447a', '#4a3a72', '#d8445a'],
-  cap_skewers: ['skewers', '#9a6a46', '#e6cfa4', '#e9dcc8'],
-  hearty_hotpot: ['stew', '#8f5a34', '#b98a5e', '#9dbb62'],
-  sunmelon_tart: ['tart', '#f0c04e', '#f6dc86', '#b5447a'],
-  honeyed_roots: ['roast', '#e0913a', '#f8cd78'],
+  pepper_roast: ['steak', '#a8603c', '#d8402c'],
+  berry_pudding: ['pudding', '#c8324a', '#34304f', '#d8445a'],
+  cap_skewers: ['skewers', '#a8603a', '#d89a5a'],
+  hearty_hotpot: ['stew', '#9a4a2a', '#e8a040', '#9dbb62'],
+  sunmelon_tart: ['tart', '#e8c850', '#f0e070', '#8cc060'],
+  honeyed_roots: ['potatoes', '#e0782e', '#f4b850', '#a8322c'],
   mudfin_fritters: ['fritters', '#c98f4c', '#ead7a4'],
-  minnow_skewers: ['fishskewers', '#9fb0a0', '#dfe5d6'],
-  goby_crisps: ['fritters', '#dcb068', '#f0d9a0'],
-  smoked_dace: ['fish', '#a9a49a', '#e9dcc8'],
-  loach_leek_pot: ['fishstew', '#8fa05a', '#9a8f74', '#e6d7b4'],
-  catfish_chowder: ['fishstew', '#ead9b2', '#8c8478', '#f3e6cc'],
-  glowgill_broth: ['caps', '#6f78b0', '#c6d0f2', '#4a5488'],
-  frostfin_on_leeks: ['fish', '#8fb9cc', '#a8c46c'],
-  peppered_pike: ['fish', '#8a9c6c', '#d8503a'],
-  sturgeon_roast: ['fish', '#a9c4cc', '#e6a94e'],
-  barley_broth: ['grains', '#dcc290', '#f0e2bc', '#86ab52'],
-  parsnip_mash: ['mash', '#f0e4c0', '#e8b84a'],
+  minnow_skewers: ['fishskewers', '#b5713c', '#e8c088'],
+  goby_crisps: ['fritters', '#d98a3c', '#f0c880'],
+  smoked_dace: ['fish', '#b5622e', '#f0e0cc'],
+  loach_leek_pot: ['fishstew', '#9a5228', '#8a5a3c', '#dfe08a'],
+  catfish_chowder: ['fishstew', '#e2c498', '#f0e0c4', '#f8ecd8'],
+  glowgill_broth: ['fishstew', '#a85a30', '#ecc8a0', '#f0dcc0'],
+  frostfin_on_leeks: ['fish', '#e6dcc6', '#8cc060'],
+  peppered_pike: ['fish', '#b0683c', '#f2a83c'],
+  sturgeon_roast: ['fish', '#a8764e', '#f2a83c'],
+  barley_broth: ['grains', '#d0823c', '#f0c890', '#86ab52'],
+  parsnip_mash: ['mash', '#f0e4c0', '#e6d4a4'],
   stuffed_cabbage: ['rolls', '#a9bf5e', '#b0482e'],
-  squash_bake: ['slices', '#e09a3e', '#f4c468'],
+  squash_bake: ['slices', '#e0863a', '#f0b050'],
   plum_dumplings: ['dumplings', '#efe0c2', '#7a3a6c'],
-  emberroot_roast: ['roast', '#c2452c', '#f3b45c'],
-  sunspot_fry: ['fish', '#e0a844', '#ecd382'],
-  shiner_glaze: ['fishskewers', '#d8743a', '#f2b45e'],
-  mistveil_soup: ['soup', '#c9d2b4', '#e8edd6'],
-  tench_pie: ['pie', '#86a05a', CRUST],
-  stormwhisker_stew: ['fishstew', '#6d7a8c', '#98a5b4', '#e3dccb'],
-  gar_steak: ['steak', '#b5735a', '#f0e4c0'],
-  koi_glaze: ['fish', '#e88f3a', '#b5447a'],
-  northlight_supper: ['fish', '#7fb0c0', '#e09a3e'],
+  emberroot_roast: ['potatoes', '#c8502c', '#f0a850', '#e08a34'],
+  sunspot_fry: ['potatoes', '#e0903c', '#fbe6b0', '#fbf3e0'],
+  shiner_glaze: ['fishskewers', '#b5622e', '#e8a860'],
+  mistveil_soup: ['fishstew', '#cfa878', '#f0dcc0', '#e6d7b4'],
+  tench_pie: ['pie', '#5f9a48', '#d9a05e'],
+  stormwhisker_stew: ['fishstew', '#98422a', '#d0a080', '#efc9a0'],
+  gar_steak: ['steak', '#c07a48', '#c23f3a'],
+  koi_glaze: ['steak', '#d8663a', '#f0b0a0'],
+  northlight_supper: ['fishstew', '#a85c34', '#e8cfa8', '#f3e0c4'],
   hearth_porridge: ['grains', '#e2c795', '#f3e6c4', '#7a4a34'],
-  root_hash: ['potatoes', '#d79a4e', '#f0e2c4', '#a5688a'],
-  winter_roots_bake: ['slices', '#c4694a', '#ecd9a6'],
-  spiced_plum_pudding: ['pudding', '#7a3a6c', '#4a2f5c', '#d8445a'],
-  pepper_pot: ['stew', '#c23f2a', '#ecd382', '#e8743a'],
-  ember_hearth_pie: ['pie', '#d8602c', CRUST],
+  root_hash: ['potatoes', '#d0803c', '#f0b860', '#a8402c'],
+  winter_roots_bake: ['slices', '#d8703a', '#ecd0a0'],
+  spiced_plum_pudding: ['pudding', '#5a3028', '#3a2024', '#c8322c'],
+  pepper_pot: ['stew', '#8e3424', '#b5603c', '#d8502c'],
+  ember_hearth_pie: ['pie', '#c04a28', '#d9a05e'],
   salt_crust_potatoes: ['potatoes', '#e4c78a', '#ffffff', '#ffffff'],
-  kelp_barley_broth: ['grains', '#a9b27e', '#e6ddb4', '#3f6b48'],
-  minted_mash: ['mash', '#e6e8c4', '#8cc06a'],
-  bone_broth: ['rings', '#dcc48e', '#f6efde', '#a9bf5e'],
+  kelp_barley_broth: ['grains', '#a07848', '#e0c090', '#4f9a44'],
+  minted_mash: ['mash', '#e8e0a0', '#6fb050'],
+  bone_broth: ['soup', '#a85c30', '#d08a50'],
   salt_baked_dace: ['saltfish', '#a7b0b4', '#ffffff'],
   miners_pasty: ['pasty', '#dda14e', '#f0c47c'],
   honey_cakes: ['cakes', '#c97f3c', '#ffffff', '#f0b440'],
-  smoked_trout: ['fish', '#c4835a', '#5f7f52'],
-  puddocks_stew: ['stew', '#a4683a', '#f0dfae', '#f6efde'],
-  full_garden_pie: ['pie', '#dd8436', CRUST],
-  lantern_feast: ['fish', '#e0b04a', '#7fd0d0'],
-  long_table_roast: ['roast', '#cc5a30', '#f4c468'],
+  smoked_trout: ['fish', '#b5743c', '#f2cf52'],
+  puddocks_stew: ['stew', '#8e4428', '#b5703c', '#e0863a'],
+  full_garden_pie: ['tart', '#e08a3c', '#d84a30', '#8cb450'],
+  lantern_feast: ['potatoes', '#e0b060', '#f6e4b0', '#a8323c'],
+  long_table_roast: ['steak', '#b5503c', '#e89040'],
 };
-const FLESH: Readonly<Record<string, string>> = { turnip: '#f0e2c4', potato: '#f0dc9c', carrot: '#f2a452', onion: '#f2e3c0', beet: '#c4517a', leek: '#dfe9a8', honey_root: '#f8cd78' };
+/** A free-slot dish cooks and looks like its base dish (the pictures: art-src/ui-icons/dishes-24dec/build.py BASE). */
+const BASE: Readonly<Record<string, string>> = { root_pot: 'potato_stew', root_roast: 'roasted_turnip', fruit_glaze: 'honeyed_roots', fish_pie: 'eel_pie' };
 
+/** What lies in the pan: the kind and the colours of the finished picture. */
 export function dishArt(id: Cook['food']): DishArt {
-  const row = DISHES[id];
-  if (row) return { id, food: row[0], main: row[1], second: row[2], third: row[3] ?? GREEN };
-  const slot = slotOfDish(id);
-  const tone = itemColor(slot?.member ?? Object.keys(getFoodType(id).inputs)[0] ?? id);
-  const flesh = FLESH[slot?.member ?? ''] ?? mix(tone, '#ffffff', 0.5);
-  if (slot?.template.id === 'root_roast') return { id, food: 'roast', main: tone, second: flesh, third: GREEN };
-  if (slot?.template.id === 'fruit_glaze') return { id, food: 'roast', main: tone, second: mix(tone, '#ffd890', 0.6), third: GREEN };
-  if (slot?.template.id === 'fish_pie') return { id, food: 'pie', main: tone, second: CRUST, third: GREEN };
-  return { id, food: 'stew', main: mix(tone, '#8a4a22', 0.3), second: flesh, third: GREEN };
+  const [food, main, second, third] = DISHES[id] ?? DISHES[BASE[slotOfDish(id)?.template.id ?? ''] ?? 'potato_stew']!;
+  return { id, food, main, second, third: third ?? GREEN };
 }
 /** Food that swims: the pan is full to the rim. The rest lies on a little fat. */
 const WET: readonly Food[] = ['stew', 'fishstew', 'soup', 'rings', 'caps', 'pudding', 'slices', 'grains', 'dumplings'];

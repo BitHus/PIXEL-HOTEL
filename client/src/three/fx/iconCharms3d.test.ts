@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { PALETTE } from '@pixel-hotel/shared';
 import skills from '../../../../shared/data/skills.json';
 import { FOOD_TYPES, slotOfDish } from '@pixel-hotel/shared';
-import { dishArt, dishPicture } from '../drawn/dishDraw.ts';
+import { DISHES, dishArt, dishPicture } from '../drawn/dishDraw.ts';
 import { wholePixelSize } from '../../ui/sharpIcon.ts';
 import drinks from '../../../../shared/data/drinks.json';
 import { BRANCH_RAMPS, C, METALS, SHAPE_IDS, shapeOf } from './iconCharms3d.ts';
@@ -150,6 +150,7 @@ describe('DISH PICTURES 24 DEC', () => {
     for (const { id } of FOOD_TYPES) {
       expect(dishPicture(id), id).toBeDefined();
       expect(dishArt(id).main, id).toMatch(/^#[0-9a-f]{6}$/i);
+      if (!slotOfDish(id)) expect(DISHES[id], `${id} has no pan food`).toBeDefined();
     }
   });
   it('a small icon always has whole screen pixels and is never much smaller than asked', () => {
