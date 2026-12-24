@@ -176,8 +176,8 @@ export function natureMaterial(o: NatureMaterialOpts = {}): THREE.MeshStandardMa
           vec3 natA = (viewMatrix * vec4(uPeep.xyz, 1.0)).xyz;
           vec3 natV = -vViewPosition;
           if (natV.z - natA.z > 1.1) {
-            float natR = smoothstep(1.35, 2.5, length((natV.xy - natA.xy) * vec2(1.0, 0.85)));
-            if (natR <= natDither(floor(gl_FragCoord.xy * 0.5)) + 0.02) discard;
+            float natR = smoothstep(1.75, 2.15, length((natV.xy - natA.xy) * vec2(1.0, 0.85)));
+            if (natR < 1.0 && natR <= natDither(floor(gl_FragCoord.xy * 0.5)) + 0.02) discard; // < 1.0: past the rim 2 in 100 pixels stayed open (24 DEC: the speckles on roofs and trees)
           }
         }` : ''}
         {
@@ -199,7 +199,7 @@ export function natureMaterial(o: NatureMaterialOpts = {}): THREE.MeshStandardMa
           diffuseColor.rgb *= mix(0.66, 1.0, smoothstep(0.0, 0.5, vNatP.y${ground === 0 ? '' : ` + ${(-ground).toFixed(2)}`} + max(0.0, vNatN.y) * 0.5));
         }`);
   };
-  m.customProgramCacheKey = () => `nature2:${peep ? 1 : 0}${cut ? 1 : 0}${ground === 0 ? '' : `:${ground}`}`;
+  m.customProgramCacheKey = () => `nature3:${peep ? 1 : 0}${cut ? 1 : 0}${ground === 0 ? '' : `:${ground}`}`;
   return m;
 }
 
@@ -219,11 +219,11 @@ export function peepGlowMaterial(): THREE.MeshBasicMaterial {
         } else if (uPeep.w > 0.5 && vPeepY > 0.5) {
           vec3 peepA = (viewMatrix * vec4(uPeep.xyz, 1.0)).xyz;
           if (vPeepV.z - peepA.z > 1.1) {
-            float peepR = smoothstep(1.35, 2.5, length((vPeepV.xy - peepA.xy) * vec2(1.0, 0.85)));
-            if (peepR <= fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy * 0.5), vec2(0.06711056, 0.00583715)))) + 0.02) discard;
+            float peepR = smoothstep(1.75, 2.15, length((vPeepV.xy - peepA.xy) * vec2(1.0, 0.85)));
+            if (peepR < 1.0 && peepR <= fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy * 0.5), vec2(0.06711056, 0.00583715)))) + 0.02) discard;
           }
         }`);
   };
-  m.customProgramCacheKey = () => 'peepGlow2';
+  m.customProgramCacheKey = () => 'peepGlow3';
   return m;
 }

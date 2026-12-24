@@ -104,6 +104,7 @@ describe('castle square triangle budget', () => {
     const parent = new THREE.Group();
     // W1b: `big` = the big world's room (the Tappoort, the road to the land bridge, the walkers on the Tapstraat).
     const world = buildSquareWorld(squareRoom(big));
+    expect(world.openAir).toBe(true); // no tavern ceiling lamps over the town (24 DEC: a yellow patch in its north-west)
     parent.add(world.group);
     buildStalls(parent, { ...(await api.getSquare()), festival });
     // SQ9: the plaza's people by the hour (plazaHours.ts); no hour = no clock here = the honey day (midday, the busiest hour).

@@ -121,11 +121,13 @@ export function buildFountain(p: THREE.Object3D, f: CellRect, snow = false): voi
   tube(p, W.drumR, W.drumR + 0.04, W.drumH + 0.06, 'steel', x, W.topY - 0.06, z, 8);
   flat(p, W.drumR, 8, 'silver', x, W.topY + W.drumH, z);
   fountainStatue(p, x, W.topY + W.drumH, z, Math.PI / 4, 1.12);
-  // The footprint's corners (outside the round plinth): a clipped bush each with a few blooms on top (plates: 2 triangles a bloom).
+  // The footprint's corners (outside the round plinth): a stone tub each with a clipped bush
+  // (24 DEC: loose on the cobbles they read as stray green balls).
   for (const [dx, dz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) {
     const cx = x + dx * (f.w / 2 - 0.42);
     const cz = z + dz * (f.h / 2 - 0.42);
-    bush(p, cx, cz, 0.62, Math.round(dx * 2 + dz + 4), natureLook(snow), true);
+    tube(p, 0.36, 0.3, 0.3, 'silver', cx, 0, cz, 8);
+    bush(p, cx, cz, 0.62, Math.round(dx * 2 + dz + 4), natureLook(snow), false, 0.22);
   }
 }
 

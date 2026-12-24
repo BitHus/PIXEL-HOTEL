@@ -16,7 +16,6 @@
 // SQ1 PLAZA DRESS (docs/PLAN-SQUARE-POLISH.md): the fountain is the wide two-tier one with a sit rim (fountain3d.ts); the lamp posts are
 // 4-sided (open post and glass, a pyramid roof: half the triangles) in dusk iron, and only the 8 PLAZA lamps carry a banner; the flower
 // beds' flowers are plates. Paid for inside the slice: the phone's worst window stays within +0.3k (squareTris.test.ts).
-import { keptLamps } from './lampKeep.ts';
 import * as THREE from 'three';
 import {
   BIG_SQUARE_SHAPE, BUILD_CELL, SQUARE_H, SQUARE_W, TAPSTRAAT, canalCells, facadeLook, tapBuildings, tapGatePassage, tapProps, fountainRect, lampBanner, onPlaza, SQUARE_ARCH_COL, SQUARE_BOARD_CELL, SQUARE_HOTEL_DOOR, squareLookup, squareScene, TOWN, townFacades, type LampBanner, type PaletteName, type Room,
@@ -118,11 +117,6 @@ export function lampPost(p: THREE.Object3D, x: number, z: number, banner: LampBa
       face(0.4, 0.05, 1.1, banner.emblem, 0.017);
     }
   }
-}
-
-/** An unlit lamp post: the stone foot and a short iron post (keeps the blocked cell readable, 2 small solids). */
-function stubPost(p: THREE.Object3D, x: number, z: number): void {
-  timberPost(p, x, z, 0.78, 0.15, 0.32);
 }
 
 /** SQ6: a plaza lamp's banner: a festival hangs its own; the plain town's cloth follows the season. */
@@ -239,7 +233,7 @@ function splitGlow(geo: THREE.BufferGeometry | null): [THREE.BufferGeometry | nu
 
 /** CALM TOWN (23 Dec): the lightest a snowy surface may be: a blue-white under the snowy town's full light (townGrade.ts), so a
  * doll is lighter than the snow it stands on. Linear, as the vertex colours are. */
-const SNOW_TOP = new THREE.Color(hex('silver')).lerp(new THREE.Color(hex('steel')), 0.48);
+const SNOW_TOP = new THREE.Color(hex('silver')).lerp(new THREE.Color(hex('steel')), 0.14);
 /** The darkest parts (black timber, iron, plum shade) go toward this shade, the more the darker they are; from DARK_END up nothing changes. */
 const DARK_LIFT = new THREE.Color(hex('slate'));
 const DARK_END = 0.1;
@@ -341,18 +335,12 @@ export function buildSquareWorld(room: Room): World {
   // SH14 dressing: flower beds with low fences and lamp posts (with a banner on the ring-road ones) where the square data puts them.
   const lamps: { x: number; z: number }[] = [];
   let banners = 0;
-  const lit = keptLamps(scene);
   for (const it of scene.items) {
     if (it.typeId === 'square_lamp') {
       const x = it.x / U;
       const z = (it.y - BUILD_CELL / 2) / U;
       // MARKET M1: the posting barrel stands in this lamp's cell (its own lantern is the light); no post is drawn here.
       if (Math.floor(x) === TODAY_BOARD_LAMP.col && Math.floor(z) === TODAY_BOARD_LAMP.row) {
-        if (lit.has(it)) lamps.push({ x, z });
-        continue;
-      }
-      if (!lit.has(it)) {
-        stubPost(t, x, z); // 21 Dec: half of the posts stay as a short unlit stone post (lampKeep.ts)
         continue;
       }
       lamps.push({ x, z });
@@ -527,6 +515,7 @@ export function buildSquareWorld(room: Room): World {
   let sink = 7.5;
   setNearCut(99);
   return {
+    openAir: true, // 24 DEC: the tavern's three ceiling lamps burned on over the north-west of the town (a yellow patch by day, orange at night)
     group,
     floor: [ground],
     windowGlass: new THREE.MeshStandardMaterial(),

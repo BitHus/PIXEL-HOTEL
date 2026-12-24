@@ -158,7 +158,7 @@ export function townGroundTexture(cols: number, rows: number, dress: GroundDress
   const g = canvas.getContext('2d')!;
   const snow = dress.snow === true;
   paintGrass(g, cols, rows, PX, { snow });
-  if (snow) paintSnow(g, cols, rows, PX, 0.62);
+  if (snow) paintSnow(g, cols, rows, PX, 0.95);
   paintPaths(g, [...TOWN.streets.map((s) => ({ pts: s.pts, w: s.w + 0.25 })), ...trodden(), ...(dress.paths ?? [])], PX, { snow });
   plaza(g);
   decks(g);
