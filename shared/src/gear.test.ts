@@ -43,6 +43,9 @@ describe('the forge (section 10c)', () => {
     expect(FORGE.smelting).toEqual([
       { bar: 'copper_bar', ore: 'copper_ore', fee: 2 },
       { bar: 'iron_bar', ore: 'iron_ore', fee: 4 },
+      { bar: 'silver_bar', ore: 'silver_ore', fee: 5 },
+      { bar: 'gold_bar', ore: 'gold_ore', fee: 6 },
+      { bar: 'cobalt_bar', ore: 'cobalt_ore', fee: 7 },
       { bar: 'mithril_bar', ore: 'mithril_ore', fee: 8 },
     ]);
   });

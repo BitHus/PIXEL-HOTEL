@@ -1,6 +1,7 @@
 """CROPS, SHEAVES, ORES AND BARS as strict pixel icons (24 Dec): Endesga 32, hard pixels, 1 px dark outline, no glow, no shine from outside.
 Source: Desktop/Bladen/grondstof.png through pixel-hotel-team/bladen/maak-pixels-grondstof.py, with the colours of four items put right here; seven more
 crops of a second sheet are cleaned; the bars are drawn here on the grid. Writes <id>-32.png and <id>-64.png to the team folder and the 32 px ones of known ids to the game (wheat: files only).
+The ores and bars come from ../bars-24dec/build.py since 24 Dec evening.
 python build.py [sheet.png]"""
 import os, re, sys
 from PIL import Image, ImageFilter
@@ -161,7 +162,7 @@ for n in (64, 32):
 os.makedirs(TEAM + 'grondstof-pixels', exist_ok=True)
 for (item, n), im in pics.items():
     im.save(f'{TEAM}grondstof-pixels/{item}-{n}.png', optimize=True)
-    if n == 32 and item != 'wheat': im.save(os.path.join(ROOT, f'client/src/assets/sprites/icons/{item}.png'), optimize=True)
+    if n == 32 and item != 'wheat' and not item.endswith(('_ore', '_bar')): im.save(os.path.join(ROOT, f'client/src/assets/sprites/icons/{item}.png'), optimize=True)
 if len(sys.argv) > 1:
     ids = list(MORE) + SHEET + list(BARS)
     sheet = Image.new('RGB', (7 * 270, 4 * 200), (58, 46, 52))

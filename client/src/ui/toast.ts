@@ -28,7 +28,8 @@ export function toastKind(text: string): { icon: IconName | 'gem'; tone: 'good' 
   const grant = /^(?:book reward|quest done|job done|commission done|guide): \+([1-9]\d*) (\w+)\b/.exec(t);
   if (grant && grant[2] === moneyWords()) return { icon: 'gem', tone: 'good', reward: Number(grant[1]) };
   if (/\bgems?\b/.test(t)) return { icon: 'gem', tone: 'good' };
-  if (/\b(?:gold|sold|coins?)\b/.test(t)) return { icon: 'coin', tone: 'good' };
+  // Gold ore, a gold vein and a gold bar are materials (24 Dec), never the money.
+  if (/\b(?:gold(?! (?:ore|bar|vein)s?\b)|sold|coins?)\b/.test(t)) return { icon: 'coin', tone: 'good' };
   if (/book|recipe/.test(t)) return { icon: 'book', tone: 'good' };
   if (/level|unlocked|new /.test(t)) return { icon: 'level', tone: 'good' };
   return { icon: 'journal', tone: 'info' };

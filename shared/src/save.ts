@@ -512,6 +512,9 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // 72 -> 73 (OWN WORLDS, 23 Dec): GameState.worlds, empty (worlds.ts). The home land stays GameState.realm, untouched. One block (world_lock,
   // no seed): an older build would drop it and the worlds (OLD CLIENT GUARD, saveIds.test.ts).
   72: (state) => (isObject(state) && state.worlds === undefined ? { ...state, worlds: emptyWorlds() } : state),
+  // 75 -> 76 (SILVER, GOLD, COBALT, 24 Dec): no shape change. Six new bag ids and three mine rocks (a run in the save may stand on a floor with
+  // them): an older build does not know them (OLD CLIENT GUARD, saveIds.test.ts). Nothing an older save holds changes.
+  75: (state) => state,
   // 74 -> 75 (THE KITCHEN CHAIN, 24 Dec): TavernState.works (mill, prep table, oven; stations.ts), empty, and the three new recipes are known like
   // every recipe an older save had. New ids: wheat_seed, grain_mill, pressed_wheat (an older build would drop them: OLD CLIENT GUARD).
   74: (state) => {

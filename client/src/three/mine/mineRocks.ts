@@ -263,6 +263,19 @@ const chunksOf = (kind: string, state: NodeState): Chunk[] => {
         ? [ch(0, 38, -24, 58, 50, 24, 91, { few: true }), arc(-58, 46, 25, 93, 8), arc(0, 40, 26, 94, 2), arc(56, 46, 24, 95, 4), ch(-60, 16, 14, 24, 22, 24, 97, { few: true }), ch(66, 14, 8, 20, 18, 22, 98, { few: true }), peb(4, 46, 10, 5), peb(76, 30, 7, 4)]
         : [ch(0, 54, -24, 74, 68, 30, 91, { few: true }), arc(-106, 60, 27, 92), arc(-54, 60, 27, 93, 8), arc(-2, 58, 27, 94, 4), arc(51, 60, 27, 95, 8), arc(105, 60, 27, 96), ch(-2, 8, 30, 50, 13, 15, 98, { few: true })];
     }
+    // The three tiers between iron and mithril (sheet Bladen/baren.png): blocky silver, two fat lumps of gold, pointed cobalt.
+    case 'silver':
+      return broken
+        ? [ch(-14, 38, -14, 36, 46, 28, 131), ch(-54, 20, 2, 25, 28, 24, 133, { few: true }), ch(48, 18, 12, 28, 24, 24, 135, { few: true }), ore(18, 42, 14, 25, 34, 19, 141, { lean: [0.2, 0] }), ore(-28, 22, 26, 20, 22, 16, 144), ore(8, 36, -34, 22, 28, 15, 146), peb(74, 24, 8, 4), peb(-4, 42, 7, 2)]
+        : [ch(-6, 54, -12, 46, 60, 34, 131), ch(-56, 27, 2, 29, 33, 32, 133, { few: true }), ch(54, 26, -2, 32, 34, 34, 135, { few: true }), ch(24, 20, 26, 34, 26, 22, 137, { few: true }), ore(26, 70, 14, 25, 32, 19, 141, { lean: [0.15, 0] }), ore(-22, 42, 26, 22, 27, 17, 144, { lean: [0.2, 0] }), ore(-14, 66, -40, 24, 26, 14, 146), ore(56, 48, -22, 15, 18, 14, 148)];
+    case 'gold_rock':
+      return broken
+        ? [ch(-14, 38, -14, 38, 46, 28, 151), ch(-56, 20, 2, 25, 28, 24, 153, { few: true }), ch(44, 18, 16, 30, 24, 24, 155, { few: true }), ore(20, 44, 12, 30, 29, 20, 161), ore(-22, 24, 26, 25, 22, 17, 164), ore(12, 42, -32, 25, 24, 15, 166), peb(72, 26, 8, 4), peb(-2, 46, 7, 6)]
+        : [ch(-6, 54, -10, 48, 60, 36, 151), ch(-56, 28, 2, 28, 34, 32, 153, { few: true }), ch(52, 27, 0, 33, 37, 34, 155, { few: true }), ch(-4, 14, 32, 34, 18, 20, 157, { few: true }), ore(30, 72, 14, 29, 28, 21, 161), ore(-24, 48, 26, 28, 26, 19, 164), ore(26, 32, 34, 14, 13, 12, 167), ore(0, 66, -42, 30, 25, 14, 166)];
+    case 'cobalt':
+      return broken
+        ? [ch(-10, 36, -14, 38, 48, 28, 171, { lean: [0.15, 0] }), ch(-54, 20, 4, 24, 30, 24, 173, { few: true }), ch(48, 18, 10, 28, 26, 24, 175, { few: true }), ore(18, 38, 14, 22, 38, 17, 181, { lean: [0.4, 0] }), ore(-28, 24, 26, 18, 26, 15, 184, { lean: [0.4, 0] }), ore(6, 44, -32, 18, 30, 14, 186, { lean: [-0.25, 0] }), peb(76, 16, 9, 4), peb(-10, 42, 8, 6)]
+        : [ch(-4, 50, -12, 44, 66, 34, 171, { lean: [0.18, 0] }), ch(-52, 28, 0, 32, 38, 34, 173, { few: true }), ch(52, 24, 0, 32, 36, 34, 175, { few: true }), ore(28, 72, 14, 23, 36, 18, 181, { lean: [0.3, 0] }), ore(-20, 46, 26, 22, 28, 17, 184, { lean: [0.4, 0] }), ore(44, 34, 26, 13, 16, 12, 188, { lean: [0.3, 0] }), ore(-16, 68, -38, 20, 30, 14, 186, { lean: [-0.25, 0] })];
     case 'coal':
       return broken
         ? [ch(-14, 34, -12, 38, 42, 28, 51), ch(46, 20, 6, 28, 28, 26, 55, { few: true }), ore(10, 40, 14, 26, 30, 20, 101), ore(-42, 20, 18, 24, 22, 20, 104), ore(20, 28, -30, 24, 24, 17, 107), peb(70, 24, 9, 4, { tone: 'ore' }), peb(-6, 42, 9, 6, { tone: 'ore' })]
@@ -332,4 +345,24 @@ export function wallRib(): RockPart[] {
 /** Four lumps of ore that stick out of a wall face (the middle of a +z face of one unit). */
 export function wallLumps(): RockPart[] {
   return build(([[-32, 45, 17, 201], [18, 80, 23, 202], [42, 32, 14, 203], [-18, 116, 14, 204]] as const).map(([x, y, r, s]) => ore(x, y, 78, r, r * 1.05, r * 0.7, s)));
+}
+
+/** ORE IN THE HAND (sheet Bladen/baren.png): one lump and two crumbs of pure ore, no rock; mithril and cobalt stand in points. `middle` = the heart
+ *  of a stone, to know its outside. */
+export function orePile(metal: string): (RockPart & { middle: P3 })[] {
+  const lumps: Record<string, Chunk[]> = {
+    copper: [ch(-4, 36, 0, 54, 42, 42, 201, { fan: true }), ch(56, 16, 30, 26, 19, 20, 203, { few: true }), ch(-52, 9, 38, 15, 11, 12, 205, { few: true })],
+    iron: [ch(-10, 42, -2, 50, 50, 42, 211, { fan: true }), ch(54, 19, 6, 23, 23, 22, 213, { few: true }), ch(34, 13, 42, 21, 15, 16, 215, { few: true })],
+    silver: [ch(-10, 38, -2, 52, 46, 40, 221, { lean: [0.12, 0], fan: true }), ch(56, 17, 10, 22, 20, 20, 223, { few: true }), ch(32, 13, 42, 20, 15, 15, 225, { few: true })],
+    gold: [ch(0, 38, -4, 52, 45, 44, 231, { fan: true }), ch(-54, 15, 18, 20, 17, 18, 233, { few: true }), ch(50, 13, 34, 23, 15, 17, 235, { few: true }), ch(-26, 12, 46, 20, 13, 14, 237, { few: true })],
+  };
+  const spikes: Record<string, [P3, P3, number][]> = {
+    cobalt: [[[-6, 0, -4], [10, 92, -6], 30], [[36, 0, 22], [68, 34, 34], 17], [[-44, 0, 18], [-60, 34, 26], 15]],
+    mithril: [[[2, 0, -4], [40, 100, -10], 22], [[-24, 0, 0], [-42, 60, 4], 17], [[34, 0, 22], [72, 28, 34], 14], [[-8, 0, 26], [-20, 26, 42], 11]],
+  };
+  const parts = spikes[metal] ? prisms(spikes[metal]) : build(lumps[metal] ?? lumps.iron!);
+  return parts.map((p) => {
+    const all = p.tris.flat();
+    return { ...p, middle: [0, 1, 2].map((k) => all.reduce((a, q) => a + q[k]!, 0) / all.length) as unknown as P3 };
+  });
 }

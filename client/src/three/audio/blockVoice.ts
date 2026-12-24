@@ -16,7 +16,7 @@ const MATERIAL: Record<string, BlockMaterial> = {
   planks: 'wood', plank_stairs: 'wood', oak_stairs: 'wood', lantern_block: 'wood',
   copper_plate: 'metal', cinder_block: 'metal', rune_stone: 'metal',
   // MINE CAVES (slice 2): the mine's node kinds (stone, dirt and clay are above / below).
-  coal: 'stone', bedrock: 'stone', copper: 'metal', iron: 'metal', mithril: 'metal', gold_vein: 'metal', crystal: 'glass', diamond: 'glass',
+  coal: 'stone', bedrock: 'stone', copper: 'metal', iron: 'metal', silver: 'metal', gold_rock: 'metal', cobalt: 'metal', mithril: 'metal', gold_vein: 'metal', crystal: 'glass', diamond: 'glass',
   stone: 'stone', brick: 'stone', mossy_stone: 'stone', marble: 'stone', obsidian: 'stone',
   // MORE BLOCKS 10 DEC
   roof_tiles: 'stone', slate_roof: 'stone', cobblestone: 'stone', castle_stone: 'stone',

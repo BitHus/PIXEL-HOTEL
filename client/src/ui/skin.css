@@ -3212,6 +3212,6 @@ img[src*="_pickaxe"], img[src*="_axe"], img[src*="_shovel"], img[src*="_sword"],
 img[src*="_ale"], img[src*="_beer"], img[src*="_cider"], img[src*="_stout"], img[src*="_porter"], img[src*="_wine"], img[src*="_tonic"],
 .pixel-icon image[href*="_ale"], .pixel-icon image[href*="_beer"], .pixel-icon image[href*="_cider"], .pixel-icon image[href*="_stout"],
 .pixel-icon image[href*="_porter"], .pixel-icon image[href*="_wine"], .pixel-icon image[href*="_tonic"],
-img[src*="_ore"], img[src*="copper_bar"], img[src*="iron_bar"], img[src*="mithril_bar"], img[src*="gold_ingot"], img[src*="gold_nugget"], img[src*="/coal"] {
+img[src*="gold_ingot"], img[src*="gold_nugget"], img[src*="/coal"] {
   image-rendering: auto !important;
 }

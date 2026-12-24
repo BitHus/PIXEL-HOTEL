@@ -26,14 +26,14 @@ await click('button:has-text("Next: your room")');
 await click('button:has-text("Open my tavern")');
 await page.waitForFunction(() => window.__ph3d?.api, null, { timeout: 90000 });
 await page.waitForTimeout(2500);
-await page.evaluate(() => {
+await page.evaluate((seed) => {
   const a = window.__ph3d.api;
   a.state.player.level = 3;
   a.state.player.mineDeepest = 12;
   // The same floor every run: the seed is always drawn from this number.
-  Object.defineProperty(a, 'rng', { configurable: true, writable: true, value: () => 1010.5 / (2 ** 31 - 1) });
+  Object.defineProperty(a, 'rng', { configurable: true, writable: true, value: () => seed / (2 ** 31 - 1) });
   void window.__ph3d.mine.askEnter();
-});
+}, Number(process.env.SEED ?? 1010) + 0.5); // SEED=n: another floor
 await page.waitForTimeout(800);
 await click('.confirm-take, button:has-text("Take it")');
 await click(`.mine-lift-btn[data-depth="${process.env.DEPTH ?? 4}"]`); // the stone goes by depth: 1 clay, 4 shale, 7 frost
@@ -48,7 +48,7 @@ if (process.env.MIX) console.log(JSON.stringify(await page.evaluate((hurt) => {
   const [px, py] = [r.player.x / 32, r.player.y / 32];
   const d = (c) => Math.hypot((c % cols) + 0.5 - px, Math.floor(c / cols) + 0.5 - py);
   const cells = k.map((_, i) => i).filter((c) => k[c] && k[c] !== 'bedrock' && !/lantern|chest/.test(k[c]) && !r.dig.walls?.some((v) => [...v.trunk, ...v.fork[0].cells, ...v.fork[1].cells].includes(c))).sort((a, b) => d(a) - d(b));
-  const want = ['crystal', 'mithril', 'iron', 'copper', 'gold_vein', 'diamond', 'coal', 'stone', 'clay', 'dirt'];
+  const want = ['silver', 'gold_rock', 'cobalt', 'copper', 'iron', 'mithril', 'crystal', 'gold_vein', 'diamond', 'coal', 'stone', 'clay', 'dirt'];
   let n = 0;
   for (const id of want) {
     const from = cells.findIndex((c, i) => i >= n && k[c] === id);
@@ -57,13 +57,18 @@ if (process.env.MIX) console.log(JSON.stringify(await page.evaluate((hurt) => {
     n++;
   }
   // HURT=1: some of them hit by the pickaxe as the rules store it.
-  if (hurt) cells.slice(0, n).forEach((c, i) => { r.dig.hits[c] = [6, 1, 4, 1, 1, 1, 1, 1, 1, 1][want.indexOf(k[c])] ?? 1; if (k[c] === 'dirt' || k[c] === 'clay') delete r.dig.hits[c]; });
+  if (hurt) cells.slice(0, n).forEach((c, i) => { r.dig.hits[c] = { crystal: 6, iron: 4 }[k[c]] ?? 1; if (k[c] === 'dirt' || k[c] === 'clay') delete r.dig.hits[c]; });
   r.dig.rev = (r.dig.rev ?? 0) + 1;
   return cells.slice(0, n).map((c) => [k[c], d(c).toFixed(1)]);
 }, !!process.env.HURT)));
+// DROPS=1: the six ores and the six bars lie on the floor in front of the player (test only).
+if (process.env.DROPS) await page.evaluate(() => {
+  const r = window.__ph3d.mine.run;
+  ['copper', 'iron', 'silver', 'gold', 'cobalt', 'mithril'].forEach((m, i) => ['ore', 'bar'].forEach((f, j) => (r.drops ??= []).push({ id: 90000 + i * 2 + j, item: `${m}_${f}`, qty: 1, rank: 'common', x: r.player.x + 14 + (i - 2.5) * 17 + j * 20, y: r.player.y + 14 - (i - 2.5) * 17 + j * 20, vx: 0, vy: 0, ageMs: 0, state: 'rest', full: true })));
+});
 await page.waitForTimeout(800);
 const tag = `d${process.env.DEPTH ?? 4}${process.env.HURT ? '-hurt' : ''}`;
-console.log('draw calls', await page.evaluate(() => window.__ph3d.mine.calls?.()), 'nodes', await page.evaluate(() => window.__ph3d.mine.run.dig.kinds.filter((k) => k && k !== 'bedrock').length));
+console.log('run seed', await page.evaluate(() => window.__ph3d.mine.run.seed), 'draw calls', await page.evaluate(() => window.__ph3d.mine.calls?.()), 'nodes', await page.evaluate(() => window.__ph3d.mine.run.dig.kinds.filter((k) => k && k !== 'bedrock').length));
 await page.screenshot({ path: `${out}/${tag}.png` });
 // DIG=iron: really digs that node by tapping it from the cell beside it: a picture per hit.
 if (process.env.DIG) {

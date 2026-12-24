@@ -329,8 +329,8 @@ export type EnemyDropId =
   | 'bone_dust' | 'rusty_buckle' | 'grave_ring' | 'ancient_skull'
   | 'chest_hinge' | 'mimic_tongue' | 'gilded_lock' | 'greedy_heart'
   | 'royal_bone' | 'king_seal' | 'crown_shard' | 'kings_heart';
-export type OreId = 'copper_ore' | 'iron_ore' | 'mithril_ore';
-export type BarId = 'copper_bar' | 'iron_bar' | 'mithril_bar';
+export type OreId = 'copper_ore' | 'iron_ore' | 'silver_ore' | 'gold_ore' | 'cobalt_ore' | 'mithril_ore';
+export type BarId = 'copper_bar' | 'iron_bar' | 'silver_bar' | 'gold_bar' | 'cobalt_bar' | 'mithril_bar';
 /** Farm goods (section 10b, step 9b): seeds (crops.json), crops (crops.json) and food (food.json). */
 export type CropSeedId = 'turnip_seed' | 'potato_seed' | 'carrot_seed' | 'pumpkin_seed' | 'glowcap_spore'
   | 'beet_seed' | 'leek_seed' | 'onion_seed' | 'pepper_seed' | 'berry_seed' | 'brown_cap_seed' | 'sunmelon_seed' | 'honey_root_seed'

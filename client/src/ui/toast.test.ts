@@ -58,6 +58,8 @@ describe('toastKind', () => {
   it('leaves gold, non-money rewards, sales and refusals alone', () => {
     expect(toastKind('+100 gold.')).toEqual({ icon:'coin', tone:'good' });
     expect(toastKind('Guide: +25 gems.').icon).toBe('gem');
+    expect(toastKind('Something glints: Gold vein!').icon).toBe('journal');
+    expect(toastKind('Smelted a gold bar.').icon).toBe('journal');
     expect(toastKind('A golden arrangement.').icon).toBe('journal');
     expect(toastKind('A gemstone.').icon).toBe('journal');
     expect(toastKind('Sold for 25 gold.').icon).toBe('coin');

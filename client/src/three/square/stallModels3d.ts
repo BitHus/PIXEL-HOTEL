@@ -3,6 +3,7 @@
 // read at phone distance. Left out on purpose: the orange cast, small clutter, and what makes no sense on a counter (a chair, a table).
 // Finished on all sides: the stock bench at the back shows the same trade from behind. Looks only: nothing is sold from these pieces.
 import * as THREE from 'three';
+import { barGeometry, barStackGeometry, metalMaterial } from '../models/metals3d.ts';
 import { STALL_W, type StallId } from '@pixel-hotel/shared';
 import { disc, plate, poly, tube, type Tone } from './townPieces3d.ts';
 import { roofLook, type RoofLook } from './stallRoofs3d.ts';
@@ -490,8 +491,13 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
       block(t, 0.56, 0.17, 0.28, STONE_D, ANVIL.x + 0.04, 0.67, ANVIL.z);
       const horn = round(t, 0.02, 0.1, 0.26, STONE_D, ANVIL.x - 0.24, 0.76, ANVIL.z, 6);
       horn.rotation.z = Math.PI / 2;
-      // On the counter: a bar of iron and a hammer.
-      block(t, 0.5, 0.07, 0.1, STONE_L, 1.62, TOP, 1.44);
+      // On the counter: a stack of iron, a bar of copper and a hammer.
+      for (const [geo, metal, x, z, turn] of [[barStackGeometry('iron'), 'iron', 1.7, 1.42, 0.2], [barGeometry('copper'), 'copper', 1.34, 1.42, -0.25]] as const) {
+        const m = new THREE.Mesh(geo, metalMaterial(metal));
+        m.position.set(x, TOP, z);
+        m.rotation.y = turn;
+        t.add(m);
+      }
       beam(t, [1.2, TOP + 0.05, 1.66], [1.5, TOP + 0.05, 1.7], 0.05, WOOD_D);
       block(t, 0.1, 0.12, 0.22, IRON, 1.2, TOP, 1.66);
       // Behind: a rack with two picks and two hammers, seen from both sides.

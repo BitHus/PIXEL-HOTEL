@@ -12,6 +12,7 @@ import { gemShapeGeometry, isCutStone } from '../blocks/gemShapes.ts';
 import { cropProduce, isCropModelId } from '../blocks/cropModels3d.ts';
 import { itemColor, readableColor } from '../core/itemColor.ts';
 import { hex } from '../kit.ts';
+import { barGeometry, metalItem, metalMaterial, oreGeometry } from '../models/metals3d.ts';
 import { SEED_LOOK_ROWS, derivedSeedRow, seedLook } from './seedLooks.ts';
 import { patternTexture, pipGeometry } from './seedPip3d.ts';
 
@@ -149,6 +150,12 @@ function accent(item: string, fallback: string): string {
 export function dropChunk(item: string, color: string): THREE.Group {
   const g = new THREE.Group();
   g.name = 'chunk';
+  // BARS AND ORES 24 DEC: the six metals are real little models (models/metals3d.ts), in their own colour without a glow.
+  const metal = metalItem(item);
+  if (metal) {
+    add(g, metal.form === 'bar' ? barGeometry(metal.metal) : oreGeometry(metal.metal), metalMaterial(metal.metal), 0, 0.03, 0);
+    return g;
+  }
   const main = dm(color);
   switch (dropShapeOf(item)) {
     case 'block': {
