@@ -264,7 +264,8 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     const line = depthTitle(shownFloor, last?.floor === shownFloor ? last.dig?.shaft : undefined);
     if (depthName.textContent !== line) depthName.textContent = line;
     const lines = last ? floorLines(last, deepestEver) : [];
-    bar.el.classList.toggle('cart-here', !!last && cartBanksHere(last));
+    const cart = !!last && cartBanksHere(last);
+    if (bar.el.classList.contains('cart-here') !== cart) bar.el.classList.toggle('cart-here', cart);
     const key = lines.join('|');
     if (key === countsKey) return;
     countsKey = key;

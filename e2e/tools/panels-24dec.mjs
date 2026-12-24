@@ -54,7 +54,7 @@ const closeAll = async () => {
   }
 };
 try {
-  await page.goto(`http://localhost:${port}/three.html?e2e&stage=0`, { timeout: 90000 });
+  await page.goto(`http://localhost:${port}/three.html?e2e&stage=0${process.env.Q ?? ""}`, { timeout: 90000 });
   await page.getByLabel('Display name').fill('Tess', { timeout: 60000 });
   await page.getByText('Open my tavern', { exact: true }).dispatchEvent('click');
   await page.waitForFunction(() => window.__ph3d?.view.room.kind === 'shop', null, { timeout: 90000 });
@@ -97,11 +97,30 @@ try {
       await closeAll();
     }
   }
+  if (want('quest-states')) {
+    await js(() => window.__ph3d.panels.show('quests'));
+    await page.waitForTimeout(600);
+    // The three states of a note, on the panel's own rows.
+    await js(() => { const [, b, c] = document.querySelectorAll('.quest-panel .quest-row'); b.className = 'quest-row ready'; b.querySelector('.quest-row-side').innerHTML = '<button class="btn primary quest-take">Claim</button>'; c.className = 'quest-row done'; c.querySelector('.quest-row-side').innerHTML = '<span class="quest-stamp">Done</span>'; });
+    await shot('quest-states');
+    await closeAll();
+  }
+  // The recipe book (Q='&recipes=1'): the list, a page you can make, what is left to find.
+  if (want('rb-list', 'rb-page', 'rb-find')) {
+    await js(() => window.__ph3d.panels.show('recipes'));
+    await page.waitForTimeout(700);
+    await shot('rb-list');
+    await js(() => (document.querySelector('.rb-tile.ready') ?? document.querySelector('.rb-tile'))?.click());
+    await shot('rb-page');
+    await js(() => document.querySelector('.recipe-book .tab-btn[aria-label="To find"]')?.click());
+    await shot('rb-find');
+    await closeAll();
+  }
   // UI round 3: the stations at work, ready, and the forge.
   if (want('forge')) {
     await js(() => { window.__ph3d.panels.show('workshop'); });
     await page.waitForTimeout(400);
-    await js(() => [...document.querySelectorAll('.workshop-panel:not(.cooking-panel, .brewing-panel) .tab-btn')].at(-1)?.click());
+await js(() => [...document.querySelectorAll('.tab-btn[aria-label="Forge"]')].filter((b) => b.getClientRects().length).forEach((b) => b.click()));
     await shot('forge');
     await closeAll();
   }

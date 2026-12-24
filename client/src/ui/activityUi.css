@@ -477,3 +477,84 @@ body.in-mine3d #ui .run-bar.cart-here .run-drawer::after {
 #ui .smelt-arrow { flex: none; width: 0; height: 0; margin: 0 -2px; border: solid transparent; border-width: 7px 0 7px 9px; border-left-color: #f0c04a; }
 #ui .workshop-panel .smelt-row > .slot { flex: none; background: #29282d; box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.55), 0 0 0 1px #6d6e76; }
 @media (prefers-reduced-motion: reduce) { #ui .station-hob::before { animation: none !important; } }
+
+/* ---------- 5. THE RECIPE BOOK: open on the table. The list lies over two pages with the fold and its rings between them; one recipe is one
+   page with a turned corner. ---------- */
+#ui .recipe-book .panel-body.panel-body {
+  --ui-text: #3e2731;
+  --ui-cream: #3e2731;
+  --ui-soft: #6f4634;
+  --ui-muted: #6f4634;
+  --ring: linear-gradient(90deg, #585f69, #c9cfd5 40%, #8b939c 60%, #4b525c);
+  position: relative;
+  padding: 14px 12px 16px;
+  border-radius: 5px;
+  background:
+    linear-gradient(90deg, transparent calc(50% - 18px), rgba(110, 62, 30, 0.34) calc(50% - 1px), #8a5a3a 50%, rgba(255, 246, 220, 0.6) calc(50% + 2px), transparent calc(50% + 16px)),
+    linear-gradient(90deg, #d9b984 0 2px, #f1dbb0 2px 4px, #d9b984 4px 5px, transparent 5px calc(100% - 5px), #d9b984 calc(100% - 5px) calc(100% - 4px), #f1dbb0 calc(100% - 4px) calc(100% - 2px), #d9b984 calc(100% - 2px)),
+    linear-gradient(180deg, #f8e7c2, #ecd3a4);
+  color: #3e2731;
+  box-shadow: 0 0 0 1px #2a120c, 0 3px 0 #2a120c;
+}
+#ui .recipe-book .rb-grid { gap: 8px 22px; }
+#ui .recipe-book .rb-tile.rb-tile {
+  background: rgba(255, 250, 232, 0.62);
+  box-shadow: inset 0 0 0 1px #c99a62, 0 1px 0 rgba(110, 62, 30, 0.35);
+  color: #3e2731;
+}
+#ui .recipe-book .rb-tile.ready { box-shadow: inset 0 0 0 2px #4f8a3c, 0 1px 0 rgba(110, 62, 30, 0.35); }
+#ui .recipe-book .rb-tile:active { background: #cfe0ee; }
+#ui .recipe-book .rb-ready { color: #265c42; }
+#ui .recipe-book :is(.rb-value, .rb-any, .recipe-short, .rb-note, .rb-hint, .rb-facts) { color: #5a3a2c; text-shadow: none; }
+#ui .recipe-book .recipe-short strong { color: #9c2f2f; }
+#ui .recipe-book .rb-search { padding: 2px 2px 10px; }
+#ui .recipe-book .rb-with { background: rgba(255, 250, 232, 0.72); box-shadow: inset 0 0 0 1px #c99a62; }
+#ui .recipe-book .rb-with[aria-pressed='true'] { background: #a9cbe6; box-shadow: inset 0 0 0 2px #1f5f9f; }
+#ui .recipe-book .rb-hint { border-bottom-color: rgba(140, 90, 50, 0.35); }
+#ui .recipe-book .rb-shadow { filter: brightness(0) opacity(0.45); }
+/* To find and one recipe: a single page, bound at the left, its corner turned. */
+#ui .recipe-book .panel-body:not(:has(.rb-grid)) {
+  padding-left: 30px;
+  background:
+    var(--ring) 7px 26px / 14px 6px no-repeat,
+    var(--ring) 7px 58px / 14px 6px no-repeat,
+    var(--ring) 7px calc(100% - 58px) / 14px 6px no-repeat,
+    var(--ring) 7px calc(100% - 26px) / 14px 6px no-repeat,
+    linear-gradient(225deg, #5a3226 0 13px, #c99a62 13px 14px, #fff3cf 14px 26px, rgba(110, 62, 30, 0.35) 26px 28px, transparent 28px) 100% 0 / 40px 40px no-repeat,
+    linear-gradient(90deg, #5a3226 0 10px, #8a5a3a 10px 11px, rgba(110, 62, 30, 0.35) 11px, transparent 26px),
+    linear-gradient(180deg, #f8e7c2, #ecd3a4);
+}
+#ui .recipe-book .rb-big { padding: 4px; border-radius: 8px; background: rgba(255, 250, 232, 0.72); box-shadow: inset 0 0 0 1px #c99a62; box-sizing: content-box; }
+#ui .recipe-book :is(.rb-title, .rb-title .rk-name) { color: #3e2731; text-shadow: none; }
+#ui .recipe-book .rb-taste { background: #8a5a3a; color: #fff1d6; }
+#ui .recipe-book .rb-needs .need.need { min-width: 56px; padding: 5px; border-radius: 8px; background: rgba(255, 250, 232, 0.8); box-shadow: inset 0 0 0 2px #4f8a3c; color: #265c42; }
+#ui .recipe-book .rb-needs .need.short { box-shadow: inset 0 0 0 2px #b0433f; color: #9c2f2f; }
+#ui .recipe-book .rb-choice { background: rgba(255, 250, 232, 0.62); box-shadow: inset 0 0 0 1px #c99a62; }
+#ui .recipe-book .rb-choice.ready { box-shadow: inset 4px 0 0 #4f8a3c, inset 0 0 0 1px #c99a62; }
+
+/* ---------- 6. QUESTS: the red board with brass corners; every note has its box to tick ---------- */
+#ui .quest-panel .panel-frame.ui-panel.ui-panel { border-image-source: url('../assets/ui/painted/frame_board.webp'); background: url('../assets/ui/painted/leather.webp') 0 0 / 128px #4a1f1c; background-blend-mode: soft-light; }
+#ui .quest-panel .panel-frame.ui-panel > .panel-title.plate { background: linear-gradient(rgba(150, 34, 24, 0.45), rgba(110, 20, 16, 0.5)), url('../assets/ui/painted/planks.webp') 0 0 / 240px 120px; }
+#ui .quest-panel .quest-row .quest-row-icon {
+  width: 28px;
+  height: 28px;
+  justify-self: center;
+  border-radius: 6px;
+  background: #fff6dc;
+  box-shadow: inset 0 0 0 2px #8a5a3a, inset 0 3px 3px rgba(110, 62, 30, 0.3);
+}
+#ui .quest-panel .quest-row .quest-row-icon .pixel-icon { display: none; }
+#ui .quest-panel .quest-row.ready .quest-row-icon { box-shadow: inset 0 0 0 2px #c07a1a, 0 0 0 2px rgba(255, 200, 80, 0.55); }
+#ui .quest-panel .quest-row.done .quest-row-icon { background: linear-gradient(180deg, #6fae52, #4a7f3a); box-shadow: inset 0 0 0 2px #265c42; }
+#ui .quest-panel .quest-row :is(.quest-check) { display: none; }
+#ui .quest-panel .quest-row:is(.ready, .done) .quest-row-icon::after {
+  content: '';
+  width: 7px;
+  height: 13px;
+  margin-top: -4px;
+  border: solid #fff;
+  border-width: 0 4px 4px 0;
+  transform: rotate(45deg);
+}
+#ui .quest-panel .quest-row.ready .quest-row-icon::after { border-color: #4f8a3c; }
+#ui .recipe-book .panel-body .btn:not(.primary, :disabled) { color: #ffe9c2; }
