@@ -16,4 +16,3 @@
 .station-panel .sp-bar > i { display: block; height: 100%; background: #feae34; }
 .station-panel .sp-work.ready .sp-bar > i { background: #63c74d; }
 .station-panel .sp-work .btn { min-height: 48px; min-width: 180px; }
-@media (min-width: 720px) { .panel-frame.ui-panel .station-panel-list { grid-template-columns: 1fr 1fr; } }

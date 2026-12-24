@@ -99,5 +99,8 @@ try {
   await step('1-mill', uids.mill, 'flour_wheat');
   await step('2-prep', uids.prep, 'dough');
   await step('3-oven', OVEN, 'bread');
+  await page.evaluate(() => { const { api } = window.__ph3d; const s = api.state; api.commit({ ...s, player: { ...s.player, materials: { ...s.player.materials, raw_kroket: 2, dough: 1, sugar: 2 } } }); });
+  await step('4-oven', OVEN, 'sukerbole');
+  await step('5-stove', uids.stove, 'kroket');
   console.log('errors', errors.length, errors.slice(0, 4).join(' | '));
 } catch (e) { console.log('FAILED', String(e).slice(0, 400)); await shot('fail'); console.log(errors.slice(0, 4).join(' | ')); } finally { await browser.close(); }
