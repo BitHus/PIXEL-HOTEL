@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { matLook } from '../kit.ts';
 import { brass, bx, cy, fire, glass, glow, iron, rod, type Build } from './common.ts';
 import { rb, sph } from './chunky.ts';
-import { disc, dot, ex, starPts } from './chunky2.ts';
+import { disc, dot, ex } from './chunky2.ts';
 
 const WALL = -0.06; // the wall plane (models/wall.ts W)
 const SKY_TRIM = 'sky'; // rare trim (world rank colour)
@@ -128,7 +128,7 @@ function rockingChair(g: THREE.Group, w: number): void {
   }
 }
 
-// ---- FOLDING SCREEN (rare): three tall walnut-framed panels standing zig-zag, red cloth painted with a cream bough and a bird,
+// ---- FOLDING SCREEN (rare): three tall walnut-framed panels standing zig-zag, red cloth with two cream stripes,
 // gilded finials, a sky trim at the feet. ----
 function foldingScreen(g: THREE.Group, w: number): void {
   const pw = w * 0.31;
@@ -144,14 +144,8 @@ function foldingScreen(g: THREE.Group, w: number): void {
     for (const s of [-1, 1]) rb(p, 0.07, H, 0.08, 'walnut', s * (pw / 2 - 0.035), 0.1, 0, 0.025);
     rb(p, pw, 0.09, 0.09, 'walnut', 0, H + 0.04, 0, 0.03);
     bx(p, pw - 0.12, H - 0.36, 0.03, 'crimson', 0, 0.3, 0, 0.01); // BIG-TAV-0 slice D (20 Dec): madder lacquer, not pure red
-    // The painted bough (cream twig and three leaves) and, on the middle panel, a little bird.
-    rod(p, [-pw * 0.3, 0.9 + i * 0.25, 0.02], [pw * 0.3, 1.3 + i * 0.2, 0.02], 0.018, 'cream', 5);
-    for (const k of [0, 1, 2]) dot(p, 0.045, 'cream', -pw * 0.15 + k * pw * 0.15, 1.02 + i * 0.25 + k * 0.08, 0.025).scale.set(1.4, 0.8, 0.4);
-    if (i === 1) {
-      sph(p, 0.07, 'cream', 0.02, 1.7, 0.025).scale.set(1.3, 1, 0.4);
-      dot(p, 0.04, 'cream', 0.1, 1.76, 0.025).scale.set(1, 1, 0.4);
-      dot(p, 0.015, 'butter', 0.14, 1.76, 0.035);
-    }
+    // Two plain cream stripes across the cloth, on both faces (no painted motif: owner, no symbols).
+    for (const y of [1.55, 1.7]) bx(p, pw - 0.14, 0.06, 0.04, 'cream', 0, y, 0, 0);
     sph(p, 0.05, brass(), 0, H + 0.17, 0);
   });
 }
@@ -205,21 +199,18 @@ function boxBed(g: THREE.Group, w: number, d: number): void {
   bx(g, w * 0.4, 0.05, 0.18, 'oak', w * 0.18, 1.4, back + 0.22, 0.01);
   cy(g, 0.04, 0.045, 0.14, 'cream', w * 0.25, 1.45, back + 0.22, 6);
   dot(g, 0.03, glow('butter', 1.4), w * 0.25, 1.63, back + 0.22);
-  // The two sliding doors pushed to the front corners, each with a heart cut-out (a crimson heart in the panel).
+  // The two sliding doors pushed to the front corners, each with a cream rail across the panel.
   for (const s of [-1, 1]) {
     rb(g, w * 0.26, H - 0.5, 0.07, 'sand', s * (w / 2 - w * 0.17), 0.32, d / 2 - 0.08, 0.03);
     rb(g, w * 0.2, H - 0.9, 0.03, 'walnut', s * (w / 2 - w * 0.17), 0.52, d / 2 - 0.04, 0.015);
-    ex(g, [[0, -0.07], [0.08, 0.02], [0.05, 0.07], [0, 0.04], [-0.05, 0.07], [-0.08, 0.02]], 0.02, 'crimson', s * (w / 2 - w * 0.17), 2.05, d / 2 - 0.035, 0.008);
+    bx(g, w * 0.2, 0.07, 0.02, 'cream', s * (w / 2 - w * 0.17), 1.7, d / 2 - 0.022, 0);
   }
-  // A heart window in each side panel (you can peek in from the side too).
-  for (const s of [-1, 1]) {
-    const hw = ex(g, [[0, -0.12], [0.14, 0.03], [0.09, 0.12], [0, 0.07], [-0.09, 0.12], [-0.14, 0.03]], 0.02, 'crimson', s * (w / 2 - 0.03), 1.7, 0.1, 0.01);
-    hw.rotation.y = s * Math.PI / 2;
-  }
+  // A round peep window in each side panel (you can peek in from the side too).
+  for (const s of [-1, 1]) disc(g, 0.13, 0.02, 'crimson', s * (w / 2 - 0.03), 1.7, 0.1, 14).rotation.z = Math.PI / 2;
 }
 
-// ---- STARCANOPY BED (ultra rare): a moon-silver bed with white sheets and a star-sewn quilt, four gilded posts with star finials, a
-// navy canopy sewn with gold stars, orchid drapes tied at the posts, a soft glow pool, and five little stars that DRIFT in a slow ring
+// ---- STARCANOPY BED (ultra rare): a moon-silver bed with white sheets and a buttoned quilt, four gilded posts with bead finials, a
+// navy canopy with gold buttons, orchid drapes tied at the posts, a soft glow pool, and five little lights that DRIFT in a slow ring
 // under the canopy (a live part). ----
 function starcanopyBed(g: THREE.Group, w: number, d: number): void {
   const back = -d / 2;
@@ -230,36 +221,31 @@ function starcanopyBed(g: THREE.Group, w: number, d: number): void {
   rb(g, w * 0.94, 0.34, d * 0.92, 'silver', 0, 0.04, 0.02, 0.07);
   bx(g, w * 0.96, 0.05, d * 0.94, ORCHID_TRIM, 0, 0.06, 0.02, 0.01);
   rb(g, w * 0.86, 0.18, d * 0.84, 'white', 0, 0.36, 0.02, 0.08);
-  // The sky-blue star quilt over the foot two thirds, gold stars on it.
+  // The sky-blue quilt over the foot two thirds, gold buttons on it (dots, not stars: owner, no symbols).
   rb(g, w * 0.9, 0.08, d * 0.56, 'sky', 0, 0.52, d * 0.16, 0.04);
-  for (const [x, z] of [[-0.45, 0.1], [0.3, 0.45], [-0.1, 0.9], [0.5, 1.15], [-0.55, 1.2]] as const) ex(g, starPts(0.08, 0.035), 0.015, brass(), x, 0.61, z, 0).rotation.x = -Math.PI / 2;
+  for (const [x, z] of [[-0.45, 0.1], [0.3, 0.45], [-0.1, 0.9], [0.5, 1.15], [-0.55, 1.2]] as const) dot(g, 0.04, brass(), x, 0.6, z);
   for (const x of [-w * 0.2, w * 0.2]) rb(g, w * 0.34, 0.15, 0.4, 'white', x, 0.52, back + 0.42, 0.07);
-  // The headboard: a navy arch with a gold crescent moon.
+  // The headboard: a silver board with two gold rails.
   rb(g, w * 0.86, 1.2, 0.1, 'silver', 0, 0.3, back + 0.08, 0.05);
-  const moon = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.05, 5, 12, Math.PI * 1.25), brass());
-  moon.position.set(0, 1.1, back + 0.15);
-  moon.rotation.z = 0.9;
-  g.add(moon);
-  for (const a of [0.9, 0.9 + Math.PI * 1.25]) dot(g, 0.052, brass(), Math.cos(a) * 0.2, 1.1 + Math.sin(a) * 0.2, back + 0.15); // round horns
-  // Four gilded posts, star finials.
+  for (const y of [0.98, 1.26]) rb(g, w * 0.7, 0.05, 0.04, brass(), 0, y, back + 0.13, 0.015);
+  // Four gilded posts, glowing bead finials.
   for (const sx of [-1, 1]) for (const z of [back + 0.07, d / 2 - 0.07]) {
     cy(g, 0.055, 0.065, H, brass(), sx * (w / 2 - 0.12), 0, z, 8);
-    ex(g, starPts(0.1, 0.045), 0.04, glow('butter', 1.3), sx * (w / 2 - 0.12), H + 0.12, z - 0.02, 0);
+    dot(g, 0.075, glow('butter', 1.3), sx * (w / 2 - 0.12), H + 0.1, z);
   }
-  // The canopy: a navy cloth roof with a scalloped front valance and gold stars, orchid drapes tied at the four posts.
+  // The canopy: a navy cloth roof with a scalloped front valance and gold buttons, orchid drapes tied at the four posts.
   rb(g, w * 0.98, 0.08, d * 0.98, navy, 0, H - 0.02, 0, 0.03);
   for (let i = 0; i < 5; i++) dot(g, 0.1, navy, -w * 0.4 + (i * w * 0.8) / 4, H - 0.04, d / 2 - 0.06).scale.set(1.2, 0.8, 0.5);
-  for (const [x, z] of [[-0.4, -0.8], [0.35, 0.2], [-0.2, 0.9], [0.5, -0.3]] as const) ex(g, starPts(0.09, 0.04), 0.015, brass(), x, H + 0.07, z, 0).rotation.x = -Math.PI / 2;
+  for (const [x, z] of [[-0.4, -0.8], [0.35, 0.2], [-0.2, 0.9], [0.5, -0.3]] as const) dot(g, 0.045, brass(), x, H + 0.07, z);
   for (const sx of [-1, 1]) for (const z of [back + 0.16, d / 2 - 0.16]) {
     cy(g, 0.08, 0.12, H - 0.6, ORCHID_TRIM, sx * (w / 2 - 0.2), 0.55, z, 7);
     cy(g, 0.13, 0.13, 0.06, brass(), sx * (w / 2 - 0.2), 1.2, z, 7);
   }
-  // The drifting stars (live): five glowing stars on a ring under the canopy.
+  // The drifting lights (live): five glowing beads on a ring under the canopy.
   const L = live(g, 0, H - 0.75, 0.1, 'drift');
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2;
-    const s = ex(L, starPts(0.07, 0.03), 0.02, glow('butter', 1.8), Math.cos(a) * 0.5, (i % 2) * 0.16, Math.sin(a) * 0.8, 0);
-    s.rotation.y = -a;
+    dot(L, 0.045, glow('butter', 1.8), Math.cos(a) * 0.5, (i % 2) * 0.16, Math.sin(a) * 0.8);
   }
 }
 

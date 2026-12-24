@@ -362,10 +362,9 @@ function baneTopper(g: THREE.Group, metal: Metal): void {
     const tilt = Math.PI / 2 - 0.3;
     for (const k of [-1, 1]) s.add(new THREE.CircleGeometry(0.245, 8, k * Math.PI / 2).rotateX(-k * Math.PI / 2).translate(0, k * 0.03, 0), mp, [0, T + 0.25, 0], [tilt, 0, 0]);
     s.add(hoop(0.24, 0.268, 0.066, 8), (_c, n) => (n.dot(lightIn(Y)) > 0.25 ? r.m : r.d), [0, T + 0.25, 0], [tilt, 0, 0]);
-    // a cross of straps on the face (so it reads as a shield, not a coin) and the slime splat (a blob with two dark eyes)
+    // one strap across the face (no cross) (so it reads as a shield, not a coin) and the slime splat (a blob with two dark eyes)
     const face = (dz: number): number[] => [0, T + 0.25 + 0.296 * dz, 0.955 * dz];
     const strap: Paint = (_c, n) => (n.y > 0.5 || n.dot(lightIn(Y)) > 0.3 ? r.m : r.d);
-    s.add(new THREE.BoxGeometry(0.07, 0.46, 0.02), strap, face(0.035), [-0.3, 0, 0]);
     s.add(new THREE.BoxGeometry(0.46, 0.07, 0.02), strap, face(0.036), [-0.3, 0, 0]);
     s.add(bean(0.1, 0.075, 0.035, 6, 3), two(Y, 'lime', 'green'), [-0.1, T + 0.15, 0.075], [-0.3, 0, 0.15]);
     for (const x of [-0.13, -0.075]) s.add(bean(0.017, 0.021, 0.01, 4, 3), 'forest', [x, T + 0.17, 0.11]);
@@ -549,8 +548,8 @@ function lanternTopper(g: THREE.Group, metal: Metal): void {
 }
 
 // THE POCKET BARREL (bronze / silver / golden by tier): the game's own small barrel upright (hoops, a tap), a laurel wreath (accent
-// green leaves) round its front; the golden tier wears a star on its lid.
-function barrelTopper(withStar: boolean): (g: THREE.Group, metal: Metal) => void {
+// green leaves) round its front..
+function barrelTopper(): (g: THREE.Group, metal: Metal) => void {
   return (g, metal) => topper(g, metal, Y, (s, mp) => {
     const r = RAMPS[metal];
     const H = 0.6;
@@ -566,7 +565,6 @@ function barrelTopper(withStar: boolean): (g: THREE.Group, metal: Metal) => void
       const ry = 0.15, cyw = T + 0.31;
       s.add(new THREE.OctahedronGeometry(1, 0), leaf, [Math.cos(a) * ry, cyw + Math.sin(a) * ry, 0.2 - Math.abs(Math.cos(a)) * 0.04], [0, 0, a + Math.PI / 2 + (k % 2 ? 0.35 : -0.35)], [0.075, 0.032, 0.03]);
     }
-    if (withStar) s.add(star(0.09, 0.042, 0.045), (_c, n) => (n.z > 0.5 || n.y > 0.5 ? r.l : r.m), [0, T + H + 0.06, 0]);
   });
 }
 
@@ -585,9 +583,9 @@ const TOPPERS: Record<string, (g: THREE.Group, m: Metal) => void> = {
   trophy_wardrobe: shearsTopper,
   trophy_landmarks: cairnTopper,
   trophy_lanterns: lanternTopper,
-  trophy_barrel_bronze: barrelTopper(false),
-  trophy_barrel_silver: barrelTopper(false),
-  trophy_barrel_gold: barrelTopper(true),
+  trophy_barrel_bronze: barrelTopper(),
+  trophy_barrel_silver: barrelTopper(),
+  trophy_barrel_gold: barrelTopper(),
   trophy_fish: fishTopper,
   trophy_flotsam: bootTopper,
   trophy_crops: cropsTopper,

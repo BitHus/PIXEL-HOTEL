@@ -81,11 +81,10 @@ function ticketBase(k: Ramp): Part[] {
   out.push({ geo: rb(0.16, 0.6, 0.05, 0.03), c: k.d, p: [0.67, 0, 0.06] });
   return out;
 }
-/** CARNIVAL TICKET: orange stub ticket, a red star. */
+/** CARNIVAL TICKET: orange stub ticket, two red stripes. */
 function carnivalTicket(k: Ramp): Part[] {
-  return [...ticketBase(k), { geo: ext(star(5, 0.3, 0.13), 0.06, 0.02), c: A(k, C.red), p: [-0.15, 0, 0.12] }];
+  return [...ticketBase(k), ...[-0.3, 0.02].map((x): Part => ({ geo: rb(0.13, 0.66, 0.06, 0.02), c: A(k, C.red), p: [x, 0, 0.12] }))];
 }
-/** MIDWINTER TICKET: red stub ticket, a white snowflake. */
 function snowflake(r: number, c: string, z: number, x = 0, y = 0): Part[] {
   const out: Part[] = [];
   for (let i = 0; i < 3; i++) {
@@ -100,17 +99,18 @@ function snowflake(r: number, c: string, z: number, x = 0, y = 0): Part[] {
   out.push({ geo: sp(r * 0.22), c, p: [x, y, z + 0.02] });
   return out;
 }
+/** MIDWINTER TICKET: red stub ticket, two white bars lying flat. */
 function midwinterTicket(k: Ramp): Part[] {
-  return [...ticketBase(k), ...snowflake(0.27, A(k, C.white), 0.12, -0.15, 0)];
+  return [...ticketBase(k), ...[-0.17, 0.17].map((y): Part => ({ geo: rb(0.66, 0.13, 0.06, 0.02), c: A(k, C.white), p: [-0.14, y, 0.12] }))];
 }
-/** CARNIVAL PRIZE TOKEN: a fat brass token with a raised rim and a red star set in it. */
+/** CARNIVAL PRIZE TOKEN: a fat brass token with a raised rim and a plain red inlay. */
 function carnivalToken(k: Ramp): Part[] {
   const out: Part[] = [
     { geo: cy(0.8, 0.8, 0.2, 40), c: k.m, r: [PI / 2, 0, 0] },
     { geo: cy(0.8, 0.8, 0.04, 40), c: k.d, p: [0, 0, -0.1], r: [PI / 2, 0, 0] },
     { geo: to(0.72, 0.07), c: k.l, p: [0, 0, 0.1] },
     { geo: cy(0.6, 0.6, 0.05, 40), c: k.d, p: [0, 0, 0.09], r: [PI / 2, 0, 0] },
-    { geo: ext(star(5, 0.46, 0.2), 0.08, 0.03), c: A(k, C.red), p: [0, -0.02, 0.14] },
+    { geo: cy(0.34, 0.34, 0.08, 32), c: A(k, C.red), p: [0, 0, 0.12], r: [PI / 2, 0, 0] },
     { geo: sp(0.12), c: C.white, p: [-0.45, 0.45, 0.14], s: [1.3, 0.8, 0.4] },
   ];
   // the punched pips round the rim

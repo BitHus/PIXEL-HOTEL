@@ -9,14 +9,7 @@ import { fatCandle, rb, sph, tankard } from './chunky.ts';
 import { cyX, disc, dot, ex, starPts } from './chunky2.ts';
 
 const WALL = -0.06;
-const heartPts = (s: number): [number, number][] => {
-  const out: [number, number][] = [];
-  for (let i = 0; i < 16; i++) {
-    const t = (i / 16) * Math.PI * 2;
-    out.push([((16 * Math.sin(t) ** 3) * s) / 17, ((13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * s) / 17]);
-  }
-  return out;
-};
+
 
 function fireplace(g: THREE.Group, w: number): void {
   // Hearth slab, two fat brick piers, a firebox, a walnut mantel and a chimney breast.
@@ -37,14 +30,6 @@ function fireplace(g: THREE.Group, w: number): void {
   const course = 0.36;
   for (let r = 0; r < 2; r++) rb(g, 0.74, course, 0.5, r % 2 ? 'oak' : 'tan', 0, 1.44 + r * course, -0.2, 0.06);
   rb(g, 0.8, 0.12, 0.56, 'walnut', 0, 1.44 + 2 * course, -0.2, 0.04);
-  // A pale ear of grain on a walnut shield between mug and candle.
-  ex(g, [[-0.27, 0.274], [0.27, 0.274], [0.27, -0.085], [0.194, -0.203], [0, -0.302],
-    [-0.194, -0.203], [-0.27, -0.085]], 0.046, 'walnut', 0, 1.81, 0.043, 0.017);
-  ex(g, [[0, 0.23], [0.062, 0.13], [0, 0.046], [-0.062, 0.13]], 0.023, 'sand', 0, 1.81, 0.102, 0);
-  for (const s of [-1, 1]) for (const y of [1.804, 1.671]) {
-    ex(g, [[s * 0.015, 0.023], [s * 0.174, 0.11], [s * 0.16, 0.004], [s * 0.015, -0.076]],
-      0.023, 'sand', 0, y, 0.102, 0);
-  }
   fatCandle(g, w / 2 - 0.16, 1.44, 0.12, 0.16, 0, 0.05);
   tankard(g, -w / 2 + 0.2, 1.44, 0.1, 'walnut', false);
   fire(g, 0, 0.4, 0.2, 0.15, 3, 4.5);
@@ -57,7 +42,7 @@ function brickPillar(g: THREE.Group): void {
   for (let r = 0; r < 5; r++) rb(g, 0.72, course, 0.72, r === 2 ? 'rust' : r % 2 ? 'tan' : 'oak', 0, 0.2 + r * course, 0, 0.07);
   rb(g, 0.94, 0.22, 0.94, 'sand', 0, 0.2 + 5 * course, 0, 0.07, 2);
   rb(g, 0.6, 0.62, 0.08, 'crimson', 0, 1.1, 0.38, 0.04);
-  disc(g, 0.15, 0.08, brass(), 0, 1.45, 0.46, 12);
+  for (const y of [1.14, 1.64]) rb(g, 0.62, 0.05, 0.04, brass(), 0, y, 0.42, 0.015);
   for (const s of [-1, 1]) sph(g, 0.07, brass(), s * 0.2, 0.84, 0.41);
 }
 
@@ -89,10 +74,10 @@ function jellySettle(g: THREE.Group, w: number): void {
 function sweetheartSettle(g: THREE.Group, w: number): void {
   const gilt = matLook('gold', { rough: 0.55, metal: 0.4 });
   settle(g, w, 'crimson', (z) => {
-    ex(g, heartPts(0.4), 0.14, 'walnut', 0, 1.38, z - 0.04, 0.04);
-    ex(g, heartPts(0.33), 0.04, gilt, 0, 1.38, z + 0.11, 0.02);
-    ex(g, heartPts(0.28), 0.035, 'crimson', 0, 1.38, z + 0.165, 0.015);
-    ex(g, [[0, 0.09], [0.07, 0], [0, -0.09], [-0.07, 0]], 0.03, 'cream', 0, 1.36, z + 0.215, 0.008);
+    // A rounded padded crest on the back: walnut frame, gilt band, crimson field (no heart: owner, no symbols).
+    rb(g, 0.9, 0.5, 0.14, 'walnut', 0, 1.16, z - 0.04, 0.07, 2);
+    rb(g, 0.76, 0.38, 0.04, gilt, 0, 1.22, z + 0.05, 0.02);
+    rb(g, 0.66, 0.29, 0.04, 'crimson', 0, 1.265, z + 0.08, 0.02);
   });
 }
 
@@ -127,15 +112,18 @@ function tableForTwo(g: THREE.Group, w: number, d: number): void {
   }
   rb(g, W, 0.15, D, 'oak', 0, 0.6, 0, 0.07, 2);
   rb(g, 0.4, 0.04, D, 'sand', 0, 0.72, 0, 0.012);
-  for (const s of [-1, 1]) ex(g, heartPts(0.08), 0.03, 'crimson', s * W * 0.27, 0.62, D / 2 - 0.005, 0.01);
+  bx(g, W * 0.9, 0.04, 0.02, 'crimson', 0, 0.65, D / 2, 0);
   // Candle in its turned holder. The flame keeps the original height and light.
   cy(g, 0.11, 0.09, 0.08, 'walnut', 0, 0.75, 0, 10);
   cy(g, 0.084, 0.096, 0.04, gilt, 0, 0.8, 0, 10);
   cy(g, 0.04, 0.043, 0.12, 'cream', 0, 0.84, 0, 8);
   fire(g, 0, 0.96, 0, 0.065, 1.4, 3);
-  // A gilt outline and enamel heart echo the sweetheart settle.
-  ex(g, heartPts(0.2), 0.05, gilt, 0, 0.97, -0.2, 0.02);
-  ex(g, heartPts(0.15), 0.02, 'crimson', 0, 0.97, -0.136, 0.008);
+  // A small vase with two blooms behind the candle.
+  cy(g, 0.06, 0.09, 0.17, 'cream', 0, 0.75, -0.22, 8);
+  for (const s of [-1, 1]) {
+    rod(g, [0, 0.9, -0.22], [s * 0.08, 1.05, -0.22], 0.012, 'forest', 4);
+    dot(g, 0.065, 'crimson', s * 0.08, 1.08, -0.22);
+  }
   for (const s of [-1, 1]) cy(g, 0.15, 0.13, 0.03, 'cream', s * W * 0.3, 0.75, 0, 12);
 }
 
@@ -295,7 +283,6 @@ function claw(m: THREE.Group, w: number, d: number): void {
   bx(m, 0.38, 0.16, 0.04, 'crimson', -0.5, 0.53, front + 0.07, 0).rotation.x = -0.5;
   bx(m, 0.26, 0.3, 0.04, gilt, 0.51, 0.42, front, 0);
   bx(m, 0.05, 0.16, 0.03, glow('orange', 1.6), 0.51, 0.49, front + 0.025, 0);
-  ex(m, starPts(0.13, 0.055), 0.02, gilt, 0, 0.54, front, 0);
   // Joystick and both buttons stay inside the front lip.
   rb(m, W, 0.1, 0.94, 'oak', 0, 0.96, 0.015, 0.045);
   cy(m, 0.09, 0.1, 0.04, 'dusk', -0.41, 1.06, 0.35, 8);
@@ -313,7 +300,7 @@ function claw(m: THREE.Group, w: number, d: number): void {
   cy(m, 0.13, 0.13, 0.01, 'dusk', -0.61, 1.23, 0.02, 10);
   clawPrizes(m);
   for (const s of [-1, 1]) {
-    ex(m, starPts(0.16, 0.07), 0.02, gilt, s * W * 0.475, 0.54, -0.05, 0).rotation.y = s * Math.PI / 2;
+    for (const z of [-0.18, 0.08]) bx(m, 0.02, 0.6, 0.09, 'tan', s * W * 0.479, 0.24, z, 0);
     for (const z of [-0.4, 0.22]) rb(m, 0.12, 1.06, 0.12, 'oak', s * 0.87, 1.06, z, 0.035);
     bx(m, 0.06, 0.06, 0.52, gilt, s * 0.79, 2.02, -0.09, 0);
   }
@@ -321,7 +308,7 @@ function claw(m: THREE.Group, w: number, d: number): void {
   rb(m, W, 0.13, D, 'walnut', 0, 2.12, -0.07, 0.04);
   // Pale wood inlay faces the room camera and stays under the old 2.28 cap.
   bx(m, W * 0.96, 0.02, D * 0.96, 'walnut', 0, 2.25, -0.07, 0);
-  ex(m, starPts(0.34, 0.16), 0.015, 'cream', 0, 2.265, -0.05, 0).rotation.x = -Math.PI / 2;
+  for (const z of [-0.2, 0.08]) bx(m, W * 0.86, 0.012, 0.1, 'tan', 0, 2.262, z, 0);
   // Fixed carriage and three hooked fingers above the mouse.
   bx(m, 1.62, 0.05, 0.07, gilt, 0, 1.99, 0.02, 0);
   bx(m, 0.16, 0.1, 0.12, 'crimson', -0.17, 1.96, 0.02, 0);

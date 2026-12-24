@@ -149,13 +149,12 @@ function honeyTable(g: THREE.Group, w: number, d: number): void {
 const coffinPts = (L: number, W: number): [number, number][] => [[-L / 2, -W * 0.3], [-L / 2 + L * 0.3, -W / 2], [L / 2, -W * 0.34], [L / 2, W * 0.34], [-L / 2 + L * 0.3, W / 2], [-L / 2, W * 0.3]];
 
 function coffinTable(g: THREE.Group, w: number, d: number): void {
-  // ICONS R12: the top IS a coffin (six-sided lid, plum inlay, gold cross; it read as a plain table). Lid top stays 0.72 (OUTDOOR_SURFACES).
+  // ICONS R12: the top IS a coffin (six-sided lid, plum inlay, two gold bands; it read as a plain table). Lid top stays 0.72 (OUTDOOR_SURFACES).
   const body = ex(g, coffinPts(w * 0.94, d * 0.86), 0.12, 'dusk', 0, 0.56, 0, 0.03);
   body.rotation.x = -Math.PI / 2;
   const lid = ex(g, coffinPts(w * 0.78, d * 0.64), 0.02, 'plum', 0, 0.69, 0, 0.01);
   lid.rotation.x = -Math.PI / 2;
-  bx(g, 0.12, 0.03, 0.4, 'gold', -w * 0.16, 0.715, 0, 0);
-  bx(g, 0.36, 0.03, 0.12, 'gold', -w * 0.16, 0.716, 0, 0);
+  for (const [x, len] of [[-w * 0.2, d * 0.6], [w * 0.2, d * 0.5]] as const) bx(g, 0.09, 0.03, len, 'gold', x, 0.715, 0, 0);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) cy(g, 0.08, 0.12, 0.56, 'night', sx * (w / 2 - 0.22), 0, sz * (d / 2 - 0.2), 8);
   for (const sx of [-1, 1]) sph(g, 0.06, iron('steel'), sx * w * 0.3, 0.63, d * 0.41);
 }
@@ -388,7 +387,7 @@ function tallyBoard(g: THREE.Group, w: number): void {
   sph(g, 0.07, brass(), 0, 1.16, WALL + 0.07);
 }
 
-/** Swinging tavern sign (wall, 40 px): a thick iron bracket and a shield board with a gold barrel emblem. */
+/** Swinging tavern sign (wall, 40 px): a thick iron bracket and a shield board with two gold trim bands. */
 function swingSign(g: THREE.Group): void {
   rb(g, 0.16, 0.34, 0.07, iron('dusk'), 0, 1.24, WALL + 0.035, 0.03);
   rod(g, [0, 1.46, WALL], [0, 1.46, 0.6], 0.05, iron('dusk'), 6);
@@ -399,10 +398,9 @@ function swingSign(g: THREE.Group): void {
   board.rotation.y = Math.PI / 2;
   board.position.set(-0.05, 0.82, 0.35 + 0.0);
   for (const s of [-1, 1]) {
-    // A lying barrel in relief on both faces: an oak belly, two gold hoops, a cream head.
-    rb(g, 0.05, 0.3, 0.46, 'oak', s * 0.095, 0.7, 0.35, 0.02);
-    for (const z of [-0.12, 0.12]) bx(g, 0.056, 0.32, 0.05, 'gold', s * 0.102, 0.69, 0.35 + z, 0);
-    bx(g, 0.07, 0.12, 0.12, 'cream', s * 0.1, 0.79, 0.35, 0);
+    // Plain trim on both faces: two gold bands and a cream line.
+    for (const y of [0.64, 1.02]) bx(g, 0.04, 0.05, 0.62, 'gold', s * 0.09, y, 0.35, 0);
+    bx(g, 0.04, 0.035, 0.62, 'cream', s * 0.088, 0.85, 0.35, 0);
   }
 }
 
@@ -424,7 +422,7 @@ function copperStill(g: THREE.Group, w: number): void {
   rb(g, 0.3, 0.14, 0.03, brass(), -w * 0.22, 0.62, 0.395, 0.015);
 }
 
-/** Gilded landmark cask (2 x 1): one huge lying cask on a carved cradle, gold hoops, a gold crest on the head and a fat tap. */
+/** Gilded landmark cask (2 x 1): one huge lying cask on a carved cradle, gold hoops, plain heads and a fat tap. */
 function gildedCask(g: THREE.Group, w: number): void {
   for (const x of [-w * 0.3, w * 0.3]) {
     rb(g, 0.2, 0.36, 0.86, 'walnut', x, 0, 0, 0.06);
@@ -443,9 +441,7 @@ function gildedCask(g: THREE.Group, w: number): void {
     cyX(g, 0.425, 0.07, gold, s * L * 0.455, 0.72, 0, 16);
   }
   cyX(g, 0.515, 0.08, gold, 0, 0.72, 0, 16);
-  // The crest (a star on a cream plate) and the tap on the front belly.
-  rb(g, 0.4, 0.3, 0.05, matLook('cream', { glow: 0.25 }), 0, 0.62, 0.5, 0.03);
-  ex(g, starPts(0.12, 0.055), 0.03, gold, 0, 0.77, 0.52, 0.01);
+  // The tap on the front belly.
   const tap = cy(g, 0.055, 0.055, 0.2, gold, 0, 0, 0, 8);
   tap.rotation.x = Math.PI / 2;
   tap.position.set(w * 0.3, 0.42, 0.5);
@@ -514,7 +510,6 @@ function miniMug(gold: boolean): Build {
     sph(g, 0.2, 'cream', -0.03, 0.37, 0).scale.set(1, 0.5, 1);
     sph(g, 0.09, 'cream', 0.08, 0.44, 0.06);
     sph(g, 0.07, 'white', -0.1, 0.45, -0.02);
-    if (gold) ex(g, starPts(0.12, 0.052), 0.02, 'butter', -0.03, 0.18, 0.225, 0.008); // ICONS R12: 1.5x star
   };
 }
 
@@ -573,7 +568,7 @@ const toyCastle: Build = (g) => {
 };
 
 /** A wall pennant (24 px wide): a fat rod with brass ends and a chunky pointed flag. stripes = colours top to bottom. */
-function pennant(stripes: readonly PaletteName[], emblem?: (g: THREE.Group) => void): Build {
+function pennant(stripes: readonly PaletteName[]): Build {
   return (g) => {
     cyX(g, 0.04, 0.72, 'oak', 0, 0.86, WALL + 0.07, 6);
     for (const s of [-1, 1]) sph(g, 0.06, brass(), s * 0.36, 0.86, WALL + 0.07);
@@ -587,7 +582,6 @@ function pennant(stripes: readonly PaletteName[], emblem?: (g: THREE.Group) => v
       const pts: [number, number][] = i === n - 1 ? [[-wAt(y1), y1], [wAt(y1), y1], [0, bot]] : [[-wAt(y1), y1], [wAt(y1), y1], [wAt(y0), y0], [-wAt(y0), y0]];
       ex(g, pts, 0.05, c, 0, 0, WALL + 0.03, n > 1 ? 0 : 0.015);
     });
-    emblem?.(g);
   };
 }
 
@@ -802,8 +796,8 @@ export const CHUNKY2_MODELS: Record<string, Build> = {
   claw_toy_blocks: toyBlocks,
   claw_toy_knight: toyKnight,
   claw_toy_castle: toyCastle,
-  claw_pennant: pennant(['crimson'], (g) => { ex(g, starPts(0.1, 0.045), 0.02, 'gold', 0, 0.62, WALL + 0.09, 0.008); }),
-  claw_barrel_banner: pennant(['forest'], (g) => { disc(g, 0.11, 0.03, 'oak', 0, 0.62, WALL + 0.1, 12); disc(g, 0.07, 0.03, 'tan', 0, 0.62, WALL + 0.115, 12); }),
+  claw_pennant: pennant(['crimson', 'sand', 'crimson', 'crimson', 'crimson']),
+  claw_barrel_banner: pennant(['forest', 'tan', 'forest', 'tan', 'forest']),
   // Three wool dyes separated by bands of undyed linen, still six stripes.
   claw_rainbow_pennant: pennant(['crimson', 'sand', 'cream', 'forest', 'sand', 'navy']),
   claw_sticker_star: stickerStar,

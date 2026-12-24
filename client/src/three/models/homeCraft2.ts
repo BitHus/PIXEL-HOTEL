@@ -364,7 +364,7 @@ function dartboard(g: THREE.Group): void {
   c.finish(g);
 }
 
-/** The house sign: an iron arm with a brace, a boarded sign on two chains with a wooden mug cut proud on both sides. */
+/** The house sign: an iron arm with a brace, a boarded sign on two chains with one plain cream stripe. */
 function sign(g: THREE.Group, w: number): void {
   const c = new Craft(0);
   c.board(0.12, 0.42, 0.05, 'petrol', 0, 1.24, WALL + 0.025, { edge: 0.014 });
@@ -375,14 +375,8 @@ function sign(g: THREE.Group, w: number): void {
   for (let i = 0; i < 3; i++) c.board(w * (i === 1 ? 0.76 : 0.72), 0.2, 0.08, (['honey', 'oak', 'honey'] as const)[i]!, 0, 0.72 + i * 0.2, 0.34, { streaks: 2, edge: 0.02, grain: 'x' });
   for (const s of [-1, 1]) {
     c.board(0.07, 0.63, 0.11, 'chestnut', s * w * 0.32, 0.705, 0.34, { grain: 'y', edge: 0.016 });
-    c.at([-0.03 * s, 0.83, 0.34], [0, s > 0 ? 0 : Math.PI, 0], 1, () => {
-      c.board(0.24, 0.26, 0.04, 'ale', 0, 0, 0.055, { edge: 0.014, grain: 'y' });
-      c.board(0.3, 0.1, 0.06, 'foam', 0, 0.23, 0.06, { edge: 0.03 });
-      c.board(0.1, 0.035, 0.035, 'ale', 0.16, 0.17, 0.055, { edge: 0 });
-      c.board(0.1, 0.035, 0.035, 'ale', 0.16, 0.04, 0.055, { edge: 0 });
-      c.board(0.035, 0.175, 0.045, 'ale', 0.2, 0.035, 0.055, { edge: 0 });
-    });
   }
+  c.board(w * 0.58, 0.05, 0.095, 'foam', 0, 0.99, 0.34, { edge: 0, grain: 'x' });
   c.finish(g);
 }
 

@@ -170,18 +170,15 @@ function bannerPole(g: THREE.Group): void {
   cy(g, 0.06, 0.07, 2.5, 'walnut', 0, 0.2, 0, 8);
   sph(g, 0.1, brass(), 0, 2.74, 0);
   cy(g, 0, 0.06, 0.14, brass(), 0, 2.8, 0, 6);
-  // The streamer: a crossarm and a long cloth with a swallowtail, gold above, forest below, a coin emblem on it.
+  // The streamer: a crossarm and a long cloth with a swallowtail, gold above, forest below, plain.
   rod(g, [0, 2.5, 0.02], [0.62, 2.5, 0.02], 0.03, 'walnut', 6);
   // Two bands that only touch at their seam (never overlap: no shared face), each ending in one tail of the swallowtail.
   ex(g, [[0, 0], [0.74, -0.02], [0.6, -0.18], [0, -0.18]], 0.04, 'gold', 0.05, 2.46, -0.02, 0.015);
   ex(g, [[0, 0], [0.6, 0], [0.74, -0.2], [0, -0.17]], 0.04, 'forest', 0.05, 2.28, -0.02, 0.015);
-  disc(g, 0.09, 0.03, 'crimson', 0.3, 2.28, 0.05, 12);
-  disc(g, 0.05, 0.02, 'butter', 0.3, 2.28, 0.07, 10);
-  // A hanging round trade token halfway up: a brass ring, a crimson disc, a gold coin face.
-  rod(g, [0, 1.62, 0.06], [0, 1.5, 0.14], 0.012, 'walnut', 4);
-  disc(g, 0.19, 0.05, 'crimson', 0, 1.3, 0.16, 16);
-  disc(g, 0.13, 0.03, 'gold', 0, 1.3, 0.2, 14);
-  disc(g, 0.07, 0.02, 'butter', 0, 1.3, 0.222, 10);
+  // A crimson tassel on a twine halfway up (was a coin token).
+  rod(g, [0, 1.62, 0.06], [0, 1.45, 0.14], 0.012, 'walnut', 4);
+  sph(g, 0.06, 'gold', 0, 1.43, 0.15);
+  cy(g, 0.04, 0.11, 0.26, 'crimson', 0, 1.14, 0.15, 10);
 }
 
 // ---- 6. HANGING LANTERN SIGN (wall, 40 px): a scrolled iron bracket, a shield-shaped trade board, a warm lantern under it ----
@@ -196,11 +193,8 @@ function lanternSign(g: THREE.Group, w: number): void {
   const shield: [number, number][] = [[-0.3, 0.3], [0.3, 0.3], [0.3, 0.02], [0.16, -0.18], [0, -0.26], [-0.16, -0.18], [-0.3, 0.02]];
   ex(g, shield, 0.07, 'oak', 0, 1.16, 0.3, 0.025);
   ex(g, shield.map(([x, y]) => [x * 0.78, y * 0.78 + 0.02] as [number, number]), 0.02, 'crimson', 0, 1.16, 0.395, 0.012);
-  // Emblem: a balance in gold (post, beam, two pans).
-  bx(g, 0.03, 0.2, 0.015, 'gold', 0, 1.1, 0.435, 0);
-  bx(g, 0.26, 0.03, 0.015, 'gold', 0, 1.3, 0.435, 0);
-  for (const x of [-0.11, 0.11]) disc(g, 0.05, 0.015, 'gold', x, 1.22, 0.436, 10).scale.set(1, 0.5, 1);
-  bx(g, 0.12, 0.03, 0.015, 'gold', 0, 1.08, 0.435, 0);
+  // Two brass trim bands across the field (plain: no emblem).
+  for (const [y, bw] of [[1.28, 0.44], [1.06, 0.36]] as const) bx(g, bw, 0.035, 0.015, 'gold', 0, y, 0.43, 0);
   // The lantern below the board.
   rod(g, [w * 0.34, 1.6, 0.34], [w * 0.34, 1.14, 0.34], 0.014, iron('dusk'), 4);
   cy(g, 0.04, 0.12, 0.08, iron('dusk'), w * 0.34, 1.06, 0.34, 4).rotation.y = Math.PI / 4;

@@ -10,35 +10,17 @@ import { cyX, disc, dot, ex } from './chunky2.ts';
 
 const WALL = -0.06; // the wall plane (models/wall.ts W)
 
-/** A hanging cloth banner: fat dark pole with brass knobs, a chunky tapered cloth with a pointed tail, a gold border and an emblem. */
-function banner(g: THREE.Group, w: number, cloth: PaletteName, trim: PaletteName, emblem: 'ring' | 'crown' | 'flake'): void {
+/** A hanging cloth banner: fat dark pole with brass knobs, a chunky tapered cloth with a pointed tail, a gold border and a plain stripe. */
+function banner(g: THREE.Group, w: number, cloth: PaletteName, trim: PaletteName, stripes: 'upright' | 'bars'): void {
   const hw = Math.min(0.4, w * 0.4);
   cyX(g, 0.04, hw * 2 + 0.1, 'walnut', 0, 1.62, WALL + 0.08, 6);
   for (const s of [-1, 1]) sph(g, 0.06, brass(), s * (hw + 0.05), 1.62, WALL + 0.08);
   ex(g, [[-hw, 1.56], [hw, 1.56], [hw, 0.34], [0, 0.12], [-hw, 0.34]], 0.05, cloth, 0, 0, WALL + 0.03, 0.02);
   rb(g, hw * 2 + 0.04, 0.09, 0.05, trim, 0, 1.44, WALL + 0.1, 0.03);
   rb(g, hw * 2 + 0.04, 0.07, 0.05, trim, 0, 0.5, WALL + 0.1, 0.025);
-  if (emblem === 'crown') {
-    // ICONS R12: the crown 1.45x with pointed tips and three red jewels (it was a small gold comb at 32 px).
-    rb(g, 0.5, 0.18, 0.06, trim, 0, 0.82, WALL + 0.12, 0.05);
-    for (const x of [-0.19, 0, 0.19]) {
-      rb(g, 0.12, 0.2, 0.06, trim, x, 0.98, WALL + 0.12, 0.035);
-      cy(g, 0, 0.07, 0.12, trim, x, 1.16, WALL + 0.15, 4);
-    }
-    for (const x of [-0.15, 0, 0.15]) dot(g, 0.045, 'crimson', x, 0.91, WALL + 0.17);
-  } else if (emblem === 'flake') {
-    // MIDWINTER BANNER (ICONS R12, own model; was the plain banner tinted navy): a big white six-armed snowflake.
-    for (let i = 0; i < 3; i++) {
-      const a = (i / 3) * Math.PI;
-      const dx = Math.cos(a) * 0.24, dy = Math.sin(a) * 0.24;
-      rod(g, [-dx, 0.98 - dy, WALL + 0.13], [dx, 0.98 + dy, WALL + 0.13], 0.035, trim, 6);
-      for (const s of [-1, 1]) dot(g, 0.05, trim, s * dx, 0.98 + s * dy, WALL + 0.13);
-    }
-    dot(g, 0.07, 'sky', 0, 0.98, WALL + 0.15);
-  } else {
-    disc(g, 0.17, 0.05, trim, 0, 0.98, WALL + 0.12, 14);
-    disc(g, 0.09, 0.05, cloth, 0, 0.98, WALL + 0.15, 12);
-  }
+  // Plain stripes only (owner: no emblems): one broad upright stripe, or three thin bars.
+  if (stripes === 'upright') rb(g, hw * 0.42, 0.86, 0.04, trim, 0, 0.56, WALL + 0.09, 0.015);
+  else for (const y of [0.78, 0.96, 1.14]) rb(g, hw * 2 + 0.02, 0.06, 0.04, trim, 0, y, WALL + 0.09, 0.015);
 }
 
 /** Brass wall lantern: a fat bracket plate, a thick arm, a glass box with a lit flame and a cap. */
@@ -228,8 +210,8 @@ function mimicChest(g: THREE.Group): void {
 
 /** Round 4 (2 Dec): the rebuilt pieces by furniture type id. */
 export const CHUNKY4_MODELS: Record<string, Build> = {
-  kings_banner: (g, w) => banner(g, w, 'plum', 'gold', 'crown'),
-  midwinter_banner: (g, w) => banner(g, w, 'navy', 'white', 'flake'),
+  kings_banner: (g, w) => banner(g, w, 'plum', 'gold', 'upright'),
+  midwinter_banner: (g, w) => banner(g, w, 'navy', 'white', 'bars'),
   brass_wall_lantern: brassWallLantern,
   mounted_fish: (g, w) => mountedFish(g, w),
   bat_wing_fan: (g, w) => batWingFan(g, w),

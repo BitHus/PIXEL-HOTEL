@@ -7,11 +7,7 @@ import { brass, bx, cy, fire, glass, glow, ring, rod, type Build } from './commo
 import { rb, sph } from './chunky.ts';
 import { cyX, disc, dot, ex } from './chunky2.ts';
 
-/** A heart outline of half-width about s (the classic parametric heart, 16 points). */
-const HEART = (s: number): [number, number][] => Array.from({ length: 16 }, (_, i) => {
-  const t = (i / 16) * Math.PI * 2;
-  return [((16 * Math.sin(t) ** 3) * s) / 17, ((13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * s) / 17] as [number, number];
-});
+
 
 // Warm sugar glass and frosted foliage keep their original transmission and lamp strength.
 const sugarGlass = (c: PaletteName, opacity: number, glow: number): THREE.Material => matLook(c, { rough: 0.8, opacity, glow });
@@ -113,7 +109,7 @@ function bonbonShelf(g: THREE.Group, w: number): void {
   crystal(g, 0.09, mat('crimson'), 0, H + 0.03, 0.27);
 }
 
-/** Oak dais, carved arms and a high padded back with a marzipan heart. */
+/** Oak dais, carved arms and a high padded back with three piped stripes. */
 function grandJellyThrone(g: THREE.Group, w: number, d: number): void {
   const W = w * 0.9, D = d * 0.9;
   rb(g, W, 0.16, D, 'oak', 0, 0, 0, 0.07);
@@ -124,7 +120,7 @@ function grandJellyThrone(g: THREE.Group, w: number, d: number): void {
   rb(g, W * 0.62, 0.44, D * 0.52, 'crimson', 0, 0.16, -0.04, 0.12, 2);
   rb(g, W * 0.74, 1.44, 0.32, 'oak', 0, 0.16, -D * 0.32, 0.14, 2);
   rb(g, W * 0.51, 0.82, 0.06, 'crimson', 0, 0.68, -D * 0.32 + 0.16, 0.03);
-  ex(g, HEART(0.22), 0.04, 'cream', 0, 1.19, -D * 0.32 + 0.185, 0.016);
+  for (const x of [-0.14, 0, 0.14]) rb(g, 0.05, 0.62, 0.03, 'cream', x, 0.78, -D * 0.32 + 0.19, 0.012);
   for (const s of [-1, 1]) {
     rb(g, 0.26, 0.52, D * 0.56, 'tan', s * W * 0.36, 0.16, -0.04, 0.1);
     cy(g, 0.08, 0.15, 0.2, 'walnut', s * W * 0.36, 0.68, D * 0.16, 10);
@@ -179,7 +175,7 @@ function brickOven(g: THREE.Group, w: number): void {
   sph(g, 0.1, 'sand', 0.56, 0.63, 0.5).scale.set(1.2, 0.7, 1);
 }
 
-/** Heartwood throne (1 cell): gold plinth, a fat oak seat and tall rounded back, crimson cushions, gold finials and a heart crest. */
+/** Heartwood throne (1 cell): gold plinth, a fat oak seat and tall rounded back, crimson cushions, gold finials and gold trim. */
 function heartwoodThrone(g: THREE.Group, w: number, d: number): void {
   rb(g, w * 0.92, 0.14, d * 0.92, 'gold', 0, 0, 0, 0.05);
   rb(g, w * 0.72, 0.38, d * 0.62, 'oak', 0, 0.12, 0.03, 0.08, 2);
@@ -192,13 +188,9 @@ function heartwoodThrone(g: THREE.Group, w: number, d: number): void {
     cy(g, 0.07, 0.09, 0.24, 'gold', s * w * 0.28, 1.8, -d * 0.3, 8);
     sph(g, 0.1, 'gold', s * w * 0.28, 2.1, -d * 0.3);
   }
-  // The crest: a gold disc with a red heart. ICONS R12: + a BIG gold-rimmed heart on the red back panel (the 'heart' of heartwood at 32 px).
-  disc(g, 0.2, 0.08, 'gold', 0, 1.9, -d * 0.3 + 0.03, 14);
-  for (const s of [-1, 1]) dot(g, 0.07, 'crimson', s * 0.05, 1.93, -d * 0.3 + 0.08).scale.z = 0.5;
-  const tip = cy(g, 0.1, 0, 0.12, 'crimson', 0, 1.78, -d * 0.3 + 0.08, 4);
-  tip.scale.z = 0.3;
-  ex(g, HEART(0.34), 0.04, 'gold', 0, 1.14, -d * 0.3 + 0.15, 0.015);
-  ex(g, HEART(0.26), 0.04, 'red', 0, 1.15, -d * 0.3 + 0.18, 0.015);
+  // Plain trim (owner: no symbols): a gold top rail and two gold stripes on the red back panel.
+  rb(g, w * 0.46, 0.08, 0.05, 'gold', 0, 1.86, -d * 0.3 + 0.11, 0.025);
+  for (const s of [-1, 1]) rb(g, 0.06, 0.9, 0.03, 'gold', s * w * 0.13, 0.7, -d * 0.3 + 0.14, 0.012);
 }
 
 /** Brass banister post: a fat oak plinth, a thick brass shaft with two collars and a big navy glass ball with a glint. */

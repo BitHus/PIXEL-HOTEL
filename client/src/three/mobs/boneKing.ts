@@ -86,16 +86,13 @@ export const boneKing: MobBuilder = (k) => {
   const hem = k.joint(cape, 'hem', 0, -0.49, 0);
   k.cloth(hem, { w: 1.12, foot: 1.32, h: 0.4, rags: [0.14, 0, 0.2, 0.04, 0.16, 0.02, 0.18], bow: 0.13, fold: 0.045, thick: 0.045 }, [WINE, 'ink', 0.35], 0, 0, 0, { to: WINE });
 
-  // ---- the hammer: +z out of the fist to a gravestone, cross and crack, chained on
+  // ---- the hammer: +z out of the fist to a plain gravestone, chained on
   const mace = k.joint(j.arms[1]!.end, 'mace', 0, -0.1, 0.03);
   k.loft(mace, [[-0.4, 0.09, 0.09], [0.52, 0.09, 0.09]], SHAFT, { mat: 'wood', sides: 6, rot: [Math.PI / 2, 0, 0], to: SHAFT_LIT });
   k.box(mace, 0.13, 0.13, 0.08, IRON, 0, 0, -0.4, { r: 0, ...iron });
   k.loft(mace, [[0.36, 0.52, 0.24], [0.8, 0.52, 0.24], [0.93, 0.38, 0.23], [0.98, 0.18, 0.2]], STONE, { ...stone, cut: 0.16, rot: [Math.PI / 2, 0, 0], outline: true });
   k.loft(mace, [[0.33, 0.6, 0.31], [0.42, 0.6, 0.31]], STONE, { ...stone, cut: 0.16, rot: [Math.PI / 2, 0, 0] });
-  for (const s of [-1, 1]) {
-    k.box(mace, 0.075, 0.02, 0.36, 'night', 0, s * 0.118, 0.7, { r: 0 });
-    k.box(mace, 0.24, 0.02, 0.075, 'night', 0, s * 0.118, 0.76, { r: 0 });
-  }
+
 
   const g: Gait = { speed: paceOf('bone_king'), stride: 0.66, duty: 0.62, lift: 0.15 };
   return {

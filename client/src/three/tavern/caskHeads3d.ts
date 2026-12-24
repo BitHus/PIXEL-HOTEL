@@ -1,7 +1,7 @@
 // THE CASKS ON THE RACK (24 Dec, build list 65; replaces the stage plates of R21-CELLAR-1a, which sank into the barrels and could not be seen):
 // every place of a keg rack IS one of its barrels, and the barrel itself says how it is. Empty = the head is off, you look into a dark cask.
-// Filled = its head darkens with age and wears the hoop of its stage: fresh a chalk mark on pale wood, aged copper, vintage silver, reserve gold
-// with a wax seal. Strokes on the plate (1 to 4) say the same without colour. No clock and no words in the world.
+// Filled = its head darkens with age and wears the hoop of its stage: fresh iron on pale wood, aged copper, vintage silver, reserve gold
+// on walnut. The head wood gets darker per stage, so it reads without colour too. No labels, marks, clock or words on a barrel (owner 24 Dec).
 // The parts hang on the rack's own model, so they are right for every facing.
 import * as THREE from 'three';
 import type { CaskTier, PaletteName } from '@pixel-hotel/shared';
@@ -12,10 +12,9 @@ import { caskOf } from '../models/tavernCraft.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { mergeBaked } from './carryModels3d.ts';
 
-/** The colour per stage (the rank ladder bronze / silver / gold; fresh = chalk). The ledger board uses it too. */
+/** The colour per stage (the rank ladder bronze / silver / gold; fresh = cream). The ledger board uses it too. */
 export const CASK_LABEL_COLOR: Record<CaskTier, PaletteName> = { fresh: 'cream', aged: 'rust', vintage: 'silver', reserve: 'gold' };
 const HEAD_WOOD: Record<CaskTier, PaletteName> = { fresh: 'sand', aged: 'tan', vintage: 'oak', reserve: 'walnut' };
-export const CASK_STROKES: Record<CaskTier, number> = { fresh: 1, aged: 2, vintage: 3, reserve: 4 };
 
 export interface CaskSpot {
   /** Middle of the barrel's head, its front, in the rack model's space (z = towards the room). */
@@ -89,13 +88,6 @@ function parts(look: CaskLook): THREE.Object3D[] {
     const h = 2 * Math.sqrt(0.86 ** 2 - dx * dx) * s.r * 0.94;
     rb(g, 0.012, h, 0.008, look.tier === 'reserve' ? 'outline' : 'walnut', s.x + dx * s.r, s.y - h / 2, s.z + 0.03, 0.003);
   }
-  // The plate with its strokes.
-  const w = s.r * 1.12;
-  const plate = s.r * 0.56;
-  rb(g, w, plate, 0.02, 'cream', s.x, s.y - plate / 2 + s.r * 0.1, s.z + 0.042, 0.02);
-  const n = CASK_STROKES[look.tier];
-  for (let i = 0; i < n; i++) rb(g, s.r * 0.1, plate * 0.62, 0.012, 'walnut', s.x + (i - (n - 1) / 2) * s.r * 0.24, s.y - plate * 0.31 + s.r * 0.1, s.z + 0.056, 0.004);
-  if (look.tier === 'reserve') face(s.r * 0.2, 0.035, 'crimson', 0.05, -s.r * 0.36, 0, 10);
   // The bung on its belly: what is filled is shut.
   cy(g, 0.05, 0.042, 0.08, look.tier === 'fresh' ? 'tan' : 'walnut', s.x, s.y + s.belly - 0.02, 0.0, 8);
   return [g];
