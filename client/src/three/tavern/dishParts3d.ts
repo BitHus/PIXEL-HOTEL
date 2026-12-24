@@ -3,7 +3,7 @@
 // iron pot, clay pie dish, coloured plate rims. Fish take their body numbers and colours from the bag fish (fx/fishCharms3d.ts).
 import * as THREE from 'three';
 import { C as CHARM, taper, withCharmDetail } from '../fx/charmGeo.ts';
-import { FISH_CHARMS, fishLookOf } from '../fx/fishCharms3d.ts';
+import { FISH_CHARMS, fishBuildOf, fishLookOf } from '../fx/fishCharms3d.ts';
 import { put, skin, solid, sp, steam, type C, type Station } from './carryKit.ts';
 
 type G = THREE.Object3D;
@@ -236,6 +236,7 @@ const BODY = [[-1, 0], [-0.88, 0.45], [-0.55, 0.88], [-0.1, 1], [0.38, 0.8], [0.
 export function fish(p: G, id: string, size: number): THREE.Group {
   const o = fishLookOf(id) ?? fishLookOf('mudfin')!;
   const k = FISH_CHARMS[id] ?? FISH_CHARMS.mudfin!;
+  const build = fishBuildOf(id);
   const c = (h: string): C => solid(h, 0.85); // the kit's finish: a fish joins its plate's draw call
   const outer = group(p);
   const g = group(outer);
@@ -243,7 +244,7 @@ export function fish(p: G, id: string, size: number): THREE.Group {
   const b = 0.6 * o.h;
   const thick = 0.27;
   const accent = c(k.a ?? k.d);
-  const finC = k.a && (k.marks === undefined || k.marks === 'stripes') ? accent : c(k.d);
+  const finC = k.a && (build.marks === undefined || build.marks === 'stripes') ? accent : c(k.d);
   const st = BODY.map(([x, r], i): Station => {
     const w = i === 1 ? (o.snout === 'flat' ? 0.72 : o.snout === 'pointed' ? 0.28 : r) : r; // a blunt or a long snout
     const far = i === 0 ? (o.snout === 'pointed' ? 1.3 : o.snout === 'flat' ? 0.95 : 1) : 1;
@@ -254,16 +255,16 @@ export function fish(p: G, id: string, size: number): THREE.Group {
     const side = s === 0 || s === 7 ? 0 : s === 1 || s === 6 ? 1 : s === 2 || s === 5 ? 2 : 3; // back, upper, lower, belly
     if (side === 3) return c(k.l);
     if (band >= 1) {
-      if (k.marks === 'stripes' && (band === 2 || band === 4)) return c(k.d);
-      if ((k.marks === 'spots' || k.marks === 'moss') && side === 1 && (band === 2 || band === 4)) return accent;
-      if (k.marks === 'line' && side === 1 && band < 5) return accent;
-      if (k.marks === 'band' && side === 1) return c(k.d);
+      if (build.marks === 'stripes' && (band === 2 || band === 4)) return c(k.d);
+      if ((build.marks === 'spots' || build.marks === 'moss') && side === 1 && (band === 2 || band === 4)) return accent;
+      if (build.marks === 'line' && side === 1 && band < 5) return accent;
+      if (build.marks === 'band' && side === 1) return c(k.d);
     }
     return c(side === 0 ? k.d : k.m);
   }, true);
   body.quaternion.setFromAxisAngle(new THREE.Vector3(Math.SQRT1_2, Math.SQRT1_2, 0), Math.PI); // swaps x and y: the back up, the nose at -x
   put(g, flat(TAILS[o.tail], 0.07), finC, a, 0, 0, true);
-  const fin = DORSALS[o.dorsal];
+  const fin = DORSALS[(build.dorsal ?? 'round') as keyof typeof DORSALS] ?? DORSALS.round;
   if (fin.length) put(g, flat(fin, 0.06), finC, -0.04, b * 0.76, 0, true);
   else for (let i = 0; i < 4; i++) put(g, new THREE.ConeGeometry(0.09, 0.2, 4), accent, a * (-0.45 + i * 0.3), b * (0.98 - Math.abs(i - 1.3) * 0.1), 0, true);
   put(g, flat([[-0.14, 0.04], [0.1, -0.22], [0.2, 0.04]], 0.06), finC, 0.1 * a, -b * 0.94, 0, true);
@@ -273,7 +274,7 @@ export function fish(p: G, id: string, size: number): THREE.Group {
   blob(g, 0.1, 'white', ex, b * 0.2, ez, [1, 1, 0.6], 5, 3);
   put(g, new THREE.OctahedronGeometry(0.072), 'outline', ex - 0.01, b * 0.2, ez + 0.035, true).scale.z = 0.7;
   for (let i = 0; i < Math.min(2, o.whiskers ?? 0); i++) {
-    const w = put(g, new THREE.ConeGeometry(0.035, 0.34, 3), c(o.lightWhiskers ? k.l : k.d), -a * 0.86 + 0.09, -b * 0.3 - 0.12, (i ? -1 : 1) * 0.12, true);
+    const w = put(g, new THREE.ConeGeometry(0.035, 0.34, 3), c(k.d), -a * 0.86 + 0.09, -b * 0.3 - 0.12, (i ? -1 : 1) * 0.12, true);
     w.rotation.set(i ? 0.3 : -0.3, 0, Math.PI + 0.6); // hanging back from the mouth
   }
   g.scale.setScalar(size / fishLen(o));
@@ -293,6 +294,7 @@ export function sunk(g: G, id: string, y: number, x = 0, z = -0.005, size = 0.23
 /** A flat PICTURE of a fish lying on a surface at height `y` (the badge of a fish pie): its own outline and colours, `size` long, about 60 triangles. */
 export function fishPicture(g: G, id: string, size: number, y: number): void {
   const k = FISH_CHARMS[id] ?? FISH_CHARMS.mudfin!;
+  const build = fishBuildOf(id);
   const o = fishLookOf(id) ?? fishLookOf('mudfin')!;
   // a shade deeper than the fish itself: candlelight falls straight on a flat picture and bleaches it
   const c = (h: string): C => solid(`#${new THREE.Color(h).multiplyScalar(0.62).getHexString()}`, 0.85);
@@ -318,16 +320,16 @@ export function fishPicture(g: G, id: string, size: number, y: number): void {
   const a = 0.6 * o.len;
   const b = 0.6 * o.h;
   const accent = c(k.a ?? k.d);
-  const finC = k.a && (o.marks === undefined || o.marks === 'stripes') ? accent : c(k.d);
+  const finC = k.a && (build.marks === undefined || build.marks === 'stripes') ? accent : c(k.d);
   const arc = (from: number, to: number, r = 1): [number, number][] => Array.from({ length: 7 }, (_, i) => [a * Math.cos(from + ((to - from) * i) / 6), b * r * Math.sin(from + ((to - from) * i) / 6)]);
   lay(TAILS[o.tail], finC, a * 0.94);
-  const fin = DORSALS[o.dorsal];
+  const fin = DORSALS[(build.dorsal ?? 'round') as keyof typeof DORSALS] ?? DORSALS.round;
   lay(fin.length ? fin : [[-0.3, 0], [-0.22, 0.2], [-0.1, 0.08], [0, 0.22], [0.1, 0.08], [0.2, 0.18], [0.3, 0]], finC, -0.04, b * 0.76);
   lay([[-0.14, 0.04], [0.1, -0.22], [0.2, 0.04]], finC, 0.1 * a, -b * 0.88);
   lay([...arc(0, Math.PI), ...arc(Math.PI, Math.PI * 2).slice(1, -1)], c(k.m));
   lay([...arc(Math.PI, Math.PI * 2, 0.98), [0, -b * 0.35]], c(k.l));
-  if (o.marks === 'stripes') for (const x of [-0.1, 0.3]) lay([[-0.06, -b * 0.5], [0.05, -b * 0.5], [0.05, b * 0.82], [-0.06, b * 0.82]], c(k.d), x * a);
-  else if (o.marks === 'spots' || o.marks === 'moss') for (const [x, u] of [[-0.15, 0.4], [0.2, 0.1], [0.45, 0.4]] as const) lay([[-0.09, 0], [0, -0.09], [0.09, 0], [0, 0.09]], accent, x * a, u * b);
-  else if (o.marks) lay([[-a * 0.4, 0], [a * 0.8, 0], [a * 0.7, b * 0.3], [-a * 0.4, b * 0.3]], o.marks === 'line' ? accent : c(k.d));
+  if (build.marks === 'stripes') for (const x of [-0.1, 0.3]) lay([[-0.06, -b * 0.5], [0.05, -b * 0.5], [0.05, b * 0.82], [-0.06, b * 0.82]], c(k.d), x * a);
+  else if (build.marks === 'spots' || build.marks === 'moss') for (const [x, u] of [[-0.15, 0.4], [0.2, 0.1], [0.45, 0.4]] as const) lay([[-0.09, 0], [0, -0.09], [0.09, 0], [0, 0.09]], accent, x * a, u * b);
+  else if (build.marks) lay([[-a * 0.4, 0], [a * 0.8, 0], [a * 0.7, b * 0.3], [-a * 0.4, b * 0.3]], build.marks === 'line' ? accent : c(k.d));
   lay([[-0.075, 0], [0, -0.075], [0.075, 0], [0, 0.075]], 'outline', -a * 0.64, b * 0.2);
 }

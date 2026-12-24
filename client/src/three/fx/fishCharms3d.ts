@@ -50,6 +50,9 @@ const BUILDS: Readonly<Record<string, Build>> = {
 };
 const FALLBACK: Build = BUILDS.mudfin!;
 
+/** Marks and back fin of a fish, for the small fish on a pie (tavern/dishParts3d.ts). */
+export const fishBuildOf = (id: string): Pick<FishSpec, 'marks' | 'dorsal'> => BUILDS[id] ?? FALLBACK;
+
 /** The body type of a fish (undefined = not a fish). */
 export const fishBodyOf = (id: string): FishBody | undefined => BUILDS[id]?.body;
 
