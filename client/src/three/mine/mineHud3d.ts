@@ -2,7 +2,7 @@
 // edge (runPortalHint: shows within the hint radius or after the pity time, stronger and pulsing the nearer the portal is), a rope-up
 // progress line, the 2D run bar (ui/runBar.ts: bag, gems) and the potion + ROPE UP (its Leave) as corner discs. Buttons only call hooks.
 import './mine3d.css';
-import { blockAt, getMaterialType, getMineBlock, mineDepthLook, shaftName, type DungeonRun, type MineShaft, type PortalHint } from '@pixel-hotel/shared';
+import { blockAt, cartBanksHere, getMaterialType, getMineBlock, mineDepthLook, shaftName, type DungeonRun, type MineShaft, type PortalHint } from '@pixel-hotel/shared';
 import { entryTrail, litTrail } from './entryTrail.ts';
 import { Vector3 } from 'three';
 import { el } from '../../ui/dom.ts';
@@ -236,6 +236,8 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     leave.textContent = 'Climb out';
     leave.title = 'Climb out from here with everything (3 s, damage breaks it)';
   }
+  // 24 Dec (sheet activity-ui): on a cart depth the open bag stands on the ore cart's wheels and says what the ladder does with it.
+  bar.el.querySelector('.run-drawer')?.append(el('div', 'mine3d-cart-note', 'The ore cart is here: take the ladder and this rides up safe.'));
   // PLAN-3D-UI slice 6: Potion and Rope up as corner discs bottom-right (core/runCorner3d.ts).
   const corner = dockRunButtons(ui, bar.el, 'mine');
   if (leave) leave.append(el('span', 'mine3d-climb', leave.dataset.word));
@@ -261,6 +263,7 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     const line = depthTitle(shownFloor, last?.floor === shownFloor ? last.dig?.shaft : undefined);
     if (depthName.textContent !== line) depthName.textContent = line;
     const lines = last ? floorLines(last, deepestEver) : [];
+    bar.el.classList.toggle('cart-here', !!last && cartBanksHere(last));
     const key = lines.join('|');
     if (key === countsKey) return;
     countsKey = key;
