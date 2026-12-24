@@ -228,7 +228,6 @@ function mimicChest(g: THREE.Group): void {
 
 /** Round 4 (2 Dec): the rebuilt pieces by furniture type id. */
 export const CHUNKY4_MODELS: Record<string, Build> = {
-  banner: (g, w) => banner(g, w, 'crimson', 'gold', 'ring'),
   kings_banner: (g, w) => banner(g, w, 'plum', 'gold', 'crown'),
   midwinter_banner: (g, w) => banner(g, w, 'navy', 'white', 'flake'),
   brass_wall_lantern: brassWallLantern,
