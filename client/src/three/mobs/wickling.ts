@@ -18,21 +18,19 @@ function flame(k: MobKit, j: THREE.Group, s: number): void {
 }
 
 export const wickling: MobBuilder = (k) => {
-  k.grade = true;
+  k.grade = k.round = true;
   const body = k.joint(k.pose, 'wax', 0, 0.19, 0);
   k.loft(body, [[0, 0.4, 0.38], [0.04, 0.54, 0.5], [0.17, 0.52, 0.48, 0.01], [0.34, 0.43, 0.4, -0.01], [0.5, 0.46, 0.42], [0.57, 0.36, 0.33]], WAX, { ...wax, cut: 0.32, outline: true });
   k.loft(body, [[0.56, 0.3, 0.27], [0.575, 0.22, 0.2]], ['tan', 'steel', 0.4], { mat: 'wax' });
   // Drips over the rim, thick at the end.
   for (const [a, h] of [[0.85, 0.2], [2.05, 0.3], [3.25, 0.17], [4.5, 0.32], [5.5, 0.13]] as const)
-    k.loft(body, [[-h - 0.05, 0.05, 0.05], [-h, 0.115, 0.1], [-h * 0.5, 0.075, 0.07], [0.03, 0.13, 0.11], [0.07, 0.07, 0.07, 0, -0.06]], WAX, { ...wax, sides: 6, at: [Math.sin(a) * 0.21, 0.5, Math.cos(a) * 0.2], rot: [0, a, 0] });
+    k.loft(body, [[-h - 0.05, 0.05, 0.05], [-h, 0.115, 0.1], [-h * 0.5, 0.075, 0.07], [0.03, 0.13, 0.11], [0.058, 0.07, 0.07, 0, -0.06]], WAX, { ...wax, sides: 6, at: [Math.sin(a) * 0.21, 0.5, Math.cos(a) * 0.2], rot: [0, a, 0] });
   // The saucer and its ring.
   k.loft(body, [[-0.05, 0.42, 0.42], [0.0, 0.62, 0.62], [0.06, 0.72, 0.72], [0.075, 0.66, 0.66], [0.02, 0.5, 0.5]], PEWTER, { mat: 'iron', to: ['gold', 'butter', 0.45], cut: 0.31 });
   k.tube(body, [[0.02, 0.05, -0.34], [0.02, 0.0, -0.46], [0.02, 0.1, -0.55], [0.02, 0.2, -0.46], [0.02, 0.13, -0.35]], [0.032, 0.032, 0.032, 0.032, 0.032], PEWTER, { sides: 5, to: 'gold', flat: true });
   const face = k.joint(body, 'face', 0, 0.33, 0.2);
+  k.ovals(face, 0, 0.025, 0.09, 0.085, 0.14);
   for (const s of [-1, 1]) {
-    k.loft(face, [[-0.09, 0.09, 0.05], [0, 0.145, 0.07], [0.09, 0.1, 0.05]], ['white', 'silver', 0.3], { layer: 'glow', sides: 6, at: [s * 0.085, 0, 0], lid: 0 });
-    k.box(face, 0.06, 0.09, 0.03, 'ink', s * 0.072, -0.01, 0.045, { layer: 'glow', r: 0, lid: 0 });
-    k.box(face, 0.022, 0.028, 0.02, 'white', s * 0.072 - 0.014, 0.018, 0.056, { layer: 'glow', r: 0, lid: 0 });
     // A fold of wax sags over the outer corner: that is the worry.
     k.loft(face, [[-0.025, 0.15, 0.1], [0.04, 0.12, 0.07, 0, -0.02]], WAX, { ...wax, sides: 4, at: [s * 0.095, 0.095, -0.01], rot: [0, 0, -s * 0.38] });
   }
@@ -59,7 +57,7 @@ export const wickling: MobBuilder = (k) => {
   for (const [x, y, rz] of [[-0.09, 0.1, 0.55], [0.09, 0.13, -0.55], [0, 0.28, 0]] as const) k.spike(hot, 0.055, 0.19, 'red', x, y, 0, { rot: [0, 0, rz], layer: 'glow', sides: 4 });
   // One last thread of smoke.
   const smoke = k.joint(k.pose, 'smoke', 0, 0.3, 0);
-  for (const [x, y, r] of [[0, 0, 0.05], [0.04, 0.12, 0.065], [-0.02, 0.26, 0.05], [0.03, 0.38, 0.03]] as const) k.gem(smoke, r, 'steel', x, y, 0, { layer: 'glow' });
+  for (const [x, y, r] of [[0, 0, 0.05], [0.04, 0.12, 0.065], [-0.02, 0.26, 0.05], [0.03, 0.38, 0.03]] as const) k.gem(smoke, r, 'steel', x, y, 0);
   const legs = [-1, 1].map((s) => {
     const l = limb(k, k.pose, `leg${s}`, [s * 0.13, 0.24, 0], 0.09, 0.09);
     k.loft(l.top, [[-0.09, 0.09, 0.09], [0.02, 0.1, 0.1]], SHAFT, { sides: 6 });

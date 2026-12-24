@@ -1,6 +1,6 @@
 // THE BONE KING (boss; carved anew 24 Dec, ideas from the sheet mobs-crypt: the bone knight's plates and the custodian's hollow chest). A
 // mountain of a skeleton: shoulders three times as wide as his hips, arms down to his knees, a small angry skull hung low between them under a
-// tall crown. His chest is an open cage of thick ribs with one cold light in it. His hammer is somebody's gravestone on a pole; it stands on the
+// tall crown. His chest is an open cage of thick ribs with one cold blue stone in it. His hammer is somebody's gravestone on a pole; it stands on the
 // floor beside him because even he will not carry it for nothing.
 // Walk = a stomp, the stone dragged behind. MELEE = the stone goes back over one shoulder and comes down in front. SLAM = both fists on the pole,
 // high over the crown, up on his toes, straight down. RAIN = he leans on the stone, head thrown back, one claw calling to the ceiling; the blow
@@ -21,7 +21,7 @@ const STONE_LIT: Tint = ['silver', 'steel', 0.3];
 const stone = { mat: 'stone', to: STONE_LIT } as const;
 
 export const boneKing: MobBuilder = (k) => {
-  k.grade = true;
+  k.grade = k.round = true;
   const j = deadJoints(k, { hip: HIP, wide: 0.25, thigh: 0.27, shin: 0.25, leg: 0.08, ankle: 0.11, toe: 0.3, waist: 0.12, shoulder: [0.6, 0.6, 0.06], upper: 0.36, fore: 0.38 });
   for (const l of j.legs) {
     longBone(k, l.top, l.a, 0.09);
@@ -38,10 +38,9 @@ export const boneKing: MobBuilder = (k) => {
   for (const t of [-1, 1]) for (const [y, w, z] of [[0.44, 0.47, 0.32], [0.28, 0.42, 0.31], [0.13, 0.33, 0.27]] as const)
     k.tube(j.chest, [[t * w * 0.7, y + 0.07, -0.2], [t * w, y + 0.02, 0.03], [t * w * 0.78, y - 0.04, z - 0.04], [t * 0.15, y - 0.065, z + 0.03]], [0.055, 0.068, 0.068, 0.045], BONE, { sides: 5, ...bone });
   const heart = k.joint(j.chest, 'heart', 0, 0.3, 0.17);
-  k.gem(heart, 0.12, 'cyan', 0, 0, 0, { layer: 'glow', to: 'white' });
-  const halo = k.halo(heart, 0.3, 'cyan', 0.2, 0, 0, 0.12);
+  k.gem(heart, 0.12, 'cyan', 0, 0, 0, { to: 'white' });
 
-  const f: Dead = { ...j, ...skull(k, j.chest, [0, 0.62, 0.3], { s: 0.58, eye: 'cyan', angry: 0.42 }) };
+  const f: Dead = { ...j, ...skull(k, j.chest, [0, 0.62, 0.3], 0.58, [12, 8]) };
   // ---- the crown: a heavy band, five tines of unequal height, one broken off
   const crown = k.joint(f.head, 'crown', 0, 0.44, -0.01);
   k.loft(crown, [[-0.05, 0.62, 0.58], [0.0, 0.67, 0.63], [0.09, 0.66, 0.62], [0.1, 0.52, 0.48]], CROWN, { mat: 'brass', to: CROWN_LIT, cut: 0.3 });
@@ -49,7 +48,7 @@ export const boneKing: MobBuilder = (k) => {
     const [x, z] = [Math.sin(a) * 0.29, Math.cos(a) * 0.27];
     k.loft(crown, [[0.04, 0.2, 0.1], [0.1 + h * 0.45, 0.15, 0.08, 0, 0.02], [0.1 + h, h < 0.1 ? 0.13 : 0.015, h < 0.1 ? 0.06 : 0.015, 0, 0.045]], CROWN, { mat: 'brass', to: CROWN_LIT, sides: 4, at: [x, 0, z], rot: [0, a, 0] });
   }
-  k.gem(crown, 0.07, 'cyan', 0, 0.09, 0.325, { layer: 'glow' });
+  k.gem(crown, 0.07, 'cyan', 0, 0.09, 0.325);
 
   // ---- the arms: thick bones, a cuff of plates, fists like boulders
   for (const [i, a] of j.arms.entries()) {
@@ -189,7 +188,6 @@ export const boneKing: MobBuilder = (k) => {
       const pulse = 1 + Math.max(0, Math.sin(p.t * 3.4)) * 0.12 + 0.35 * w + 0.4 * w * rain + 0.6 * stuck * (0.8 + 0.2 * Math.sin(p.t * 11));
       heart.scale.setScalar(Math.max(0.001, pulse * alive));
       heart.rotation.y = p.t * 0.9;
-      halo.visible = alive > 0.02;
 
       // ---- the cape hangs down his back and lies on it when he bends; its hem is always late
       cape.rotation.x = Math.max(0.1, 0.24 - lean * 0.5) + breath * 0.02 + 0.16 * m + 0.05 * thud + 0.12 * w + 0.04 * hit + 0.12 * jar;

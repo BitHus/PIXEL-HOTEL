@@ -17,7 +17,7 @@ const PULL = 0.36;
 const STRING = 0.52;
 
 export const ashBowman: MobBuilder = (k) => {
-  k.grade = true;
+  k.grade = k.round = true;
   const cloak = k.joint(k.pose, 'cloak');
   const skirt = k.joint(cloak, 'skirt');
   k.loft(skirt, [[0.14, 0.7, 0.62], [0.36, 0.55, 0.48], [0.6, 0.42, 0.36], [0.68, 0.36, 0.3]], ASH, { ...cloth, outline: true });
@@ -45,7 +45,7 @@ export const ashBowman: MobBuilder = (k) => {
   k.loft(head, [[-0.03, 0.26, 0.1], [0.12, 0.37, 0.12], [0.3, 0.32, 0.1], [0.39, 0.16, 0.08]], HOLLOW, { at: [0, 0, 0.215] });
   // The rolled lip of the hood frames the dark.
   k.tube(head, [[-0.14, -0.05, 0.25], [-0.22, 0.13, 0.25], [-0.17, 0.32, 0.24], [0, 0.42, 0.25], [0.17, 0.32, 0.24], [0.22, 0.13, 0.25], [0.14, -0.05, 0.25]], [0.04, 0.05, 0.052, 0.06, 0.052, 0.05, 0.04], ['steel', 'slate', 0.3], { sides: 5, to: 'silver', flat: true });
-  for (const s of [-1, 1]) k.box(head, 0.1, 0.06, 0.04, 'orange', s * 0.085, 0.17, 0.275, { layer: 'glow', r: 0, rot: [0, 0, s * 0.42], lid: 0.17, to: 'gold' });
+  for (const s of [-1, 1]) k.box(head, 0.1, 0.06, 0.04, 'butter', s * 0.085, 0.17, 0.275, { r: 0, rot: [0, 0, s * 0.42], lid: 0.17, to: 'white' });
 
   // ---- arms: wide sleeves, bone hands; they always reach for the bow and the string
   const arms = [-1, 1].map((s) => {

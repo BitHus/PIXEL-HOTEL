@@ -3,10 +3,11 @@
 // Layers: lit (matte), jelly (see-through slime), glow (unshaded: eyes, flames), hull (elite outline). Palette colours only.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CRYSTAL_VIOLET, type PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 import { finishParts, type FinishMat, type FinishOpts, type FinishPart } from '../models/finish.ts';
+import { blobGeo, facing, front, patchGeo, type Lump } from './blob.ts';
 import type { P3 } from './facets.ts';
 import { mobGlow, type MobGlow } from './mobGlow.ts';
 
@@ -58,6 +59,8 @@ const HULL_MIN = 0.2;
 /** A part whose middle side is smaller than this stays a plain box (12 triangles): at phone size its corners are under a pixel. */
 const SHARP_UNDER = 0.095;
 const HULL_SHARP_R = 0.06;
+/** kit.round: two faces that meet flatter than this shade as one bend (radians). */
+const CREASE = 1.15;
 
 /**
  * A box with cut edges whose corner points keep their face's normal: the faces stay flat and the edges shade round. 44 triangles.
@@ -326,6 +329,23 @@ function sheetGeo(outline: readonly (readonly [number, number])[]): THREE.Buffer
   return g;
 }
 
+/** Half a barrel lying along x (a chest's lid): `w` long, `d` deep, `h` high, its flat side at y 0. */
+export function archGeo(w: number, h: number, d: number, n = 8): THREE.BufferGeometry {
+  const at = (i: number): [y: number, z: number] => [Math.sin((i / n) * Math.PI) * h, (Math.cos((i / n) * Math.PI) * d) / 2];
+  const pos: number[] = [];
+  const quad = (a: V3, b: V3, c: V3, e: V3): void => void pos.push(...a, ...b, ...c, ...a, ...c, ...e);
+  const [l, r] = [-w / 2, w / 2];
+  for (let i = 0; i < n; i++) {
+    const [[y0, z0], [y1, z1]] = [at(i), at(i + 1)];
+    quad([l, y0, z0], [r, y0, z0], [r, y1, z1], [l, y1, z1]);
+    pos.push(r, 0, 0, r, y1, z1, r, y0, z0, l, 0, 0, l, y0, z0, l, y1, z1);
+  }
+  quad([l, 0, -d / 2], [r, 0, -d / 2], [r, 0, d / 2], [l, 0, d / 2]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  return toCreasedNormals(g, 0.6);
+}
+
 interface Piece {
   joint: THREE.Group;
   layer: Layer;
@@ -370,6 +390,8 @@ export class MobKit {
   grade = false;
   /** MOBS 24 DEC: every part gets cut faces, also the round ones (PartOpts.flat switches one part). */
   carved = false;
+  /** CRYPT 24 DEC (sheet crypte.png): the storeys of a loft run into each other instead of showing cut faces: soft, round toys. No extra triangles. */
+  round = false;
   /** The shared last step (models/finish.ts): grain, worn edges, crevice shadow, dirt. Set it before the first part; bake() runs it. */
   finish: (FinishOpts & { /** A name for this exact look: the finished meshes are kept, so the next one of its kind costs nothing. */ key?: string; /** Parts without a `mat` get one by their tone (STUFF), and the net is not cut finer: for the everyday mobs with a small budget. */ byTone?: boolean }) | null = null;
   private readonly pieces: Piece[] = [];
@@ -470,10 +492,47 @@ export class MobKit {
     if (this.outlined(o, Math.max(w, h, d))) this.put(j, lumpGeo(w + HULL * 2, h + HULL * 2, d + HULL * 2, o.n, 8, 5), 'orange', 'hull', [x, y, z], o.rot);
   }
 
+  /** Balls melted into one skin (blob.ts), `seg` = faces round and up. */
+  blob(j: THREE.Group, l: Lump, color: Tone, o: PartOpts & { seg?: readonly [number, number] } = {}): void {
+    const [ws, hs] = o.seg ?? [18, 12];
+    this.put(j, blobGeo(l, ws, hs), color, o.layer ?? 'lit', [0, 0, 0], undefined, o);
+    if (this.outlined(o, 1)) this.put(j, blobGeo(l, 12, 8, HULL), 'orange', 'hull', [0, 0, 0]);
+  }
+
+  /** Half a barrel lying along x (archGeo), its flat side at (x, y, z). */
+  arch(j: THREE.Group, w: number, h: number, d: number, color: Tone, x: number, y: number, z: number, o: PartOpts = {}): void {
+    this.put(j, archGeo(w, h, d), color, o.layer ?? 'lit', [x, y, z], o.rot, o);
+    if (this.outlined(o, w)) this.put(j, archGeo(w + HULL * 2, h + HULL, d + HULL * 2), 'orange', 'hull', [x, y, z], o.rot);
+  }
+
+  /** A patch that lies on such a skin (blob.ts patchGeo). */
+  patch(j: THREE.Group, l: Lump, dir: V3, size: readonly [number, number], color: Tone, o: PartOpts & { turn?: number; lift?: number; n?: number; ragged?: number } = {}): void {
+    this.put(j, patchGeo(l, dir, size, o), color, o.layer ?? 'lit', [0, 0, 0], undefined, o);
+  }
+
+  /**
+   * The eyes of the crypt (sheet crypte.png): two plain black ovals, a small fleck of white in the upper corner. Dull, never a light. `on` = the skin
+   * they lie on: they follow it. 52 triangles an eye; without the fleck they are the sockets of a skull.
+   */
+  ovals(j: THREE.Group, y: number, z: number, gap: number, w: number, h: number, on?: Lump, fleck = true): void {
+    for (const s of [-1, 1]) {
+      const p = on ? front(on, s * gap, y) : new THREE.Vector3(s * gap, y, z);
+      const n = on ? facing(on, p) : new THREE.Vector3(s * 0.15, 0, 1).normalize();
+      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+      const tip = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
+      const at = p.clone().addScaledVector(n, w * -0.08);
+      this.put(j, lumpGeo(w, w * 0.76, h, 2.2, 8, 3, 0.5), 'ink', 'lit', [at.x, at.y, at.z], q.clone().multiply(tip), { lid: p.y });
+      if (!fleck) continue;
+      const f = new THREE.Vector3(-w * 0.16, h * 0.2, w * 0.27).applyQuaternion(q).add(p);
+      this.put(j, new THREE.BoxGeometry(w * 0.26, w * 0.3, w * 0.1), 'white', 'lit', [f.x, f.y, f.z], q, { lid: p.y });
+    }
+  }
+
   /** A carved shape of storeys (loftGeo), standing at `at`. It gets an elite outline only when asked (`outline: true`). */
   loft(j: THREE.Group, rings: readonly Ring[], color: Tone, o: PartOpts & { sides?: 4 | 6 | 8; cut?: number; at?: V3 } = {}): void {
     const at = o.at ?? [0, 0, 0];
-    this.put(j, loftGeo(rings, o.sides, o.cut), color, o.layer ?? 'lit', at, o.rot, o);
+    const geo = loftGeo(rings, o.sides, o.cut);
+    this.put(j, this.round && !o.flat ? toCreasedNormals(geo, CREASE) : geo, color, o.layer ?? 'lit', at, o.rot, o);
     if (!this.elite || !o.outline) return;
     const grown = rings.map(([y, w, d, x, z], i): Ring => [y + (i === 0 ? -HULL : i === rings.length - 1 ? HULL : 0), w + HULL * 2, d + HULL * 2, x, z]);
     this.put(j, loftGeo(grown, o.sides, o.cut), 'orange', 'hull', at, o.rot);
