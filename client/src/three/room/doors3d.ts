@@ -125,7 +125,7 @@ function gardenArch(g: THREE.Group, w: number): void {
   const R = w / 2 - 0.12;
   // K1 22 DEC: a garden seen through the arch: low golden light, a round tree and rows of leafy bushes in front of it (the flat slate sheet
   // read as a dark blue panel). The light is the lanterns' own lit material (no new draw call).
-  const lit = mat('butter', LAND_LANTERN_GLOW);
+  const lit = mat('tan', LAND_LANTERN_GLOW);
   box(g, w - 0.36, 0.6, 0.04, lit, 0, H - 0.6, 0.01, 0);
   box(g, w - 0.36, 0.72, 0.03, 'forest', 0, 0, 0.02, 0);
   box(g, 0.1, 0.6, 0.02, 'oak', -0.44, 0.5, 0.035, 0);
@@ -169,10 +169,10 @@ function gardenArch(g: THREE.Group, w: number): void {
 }
 
 /**
- * PHONE VIEW 20 DEC: the lantern glass AND the evening light in the garden arch share ONE lit material (a warm butter glow), so the land door
+ * PHONE VIEW 20 DEC: the lantern glass AND the evening light in the garden arch share ONE lit material (a soft evening glow; 24 Dec: butter at 0.7 read as a pale yellow spot), so the land door
  * adds a single draw call (the tavern's phone budget, tavernBudget.test.ts); everything else on the sign uses the arch's own colours.
  */
-export const LAND_LANTERN_GLOW = 0.7;
+export const LAND_LANTERN_GLOW = 0.4;
 
 /**
  * PHONE VIEW 20 DEC (tester 20 Dec #9, owner "the phone screen is unclear": the land door was a faint frame at the kitchen's far edge, no
@@ -182,7 +182,7 @@ export const LAND_LANTERN_GLOW = 0.7;
  */
 export function landSign(g: THREE.Group, w: number, H: number): void {
   const y = H + 0.06;
-  const lit = mat('butter', LAND_LANTERN_GLOW);
+  const lit = mat('tan', LAND_LANTERN_GLOW);
   // Chains from the crown, the board (walnut rim, a pale face: K1 22 Dec, the light now stands behind it in the arch).
   for (const s of [-1, 1]) box(g, 0.025, 0.3, 0.025, 'dusk', s * 0.3, y + 0.44, 0.2, 0);
   box(g, 0.68, 0.48, 0.05, 'walnut', 0, y, 0.2, 0);

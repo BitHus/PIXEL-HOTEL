@@ -50,7 +50,7 @@ export interface Stage {
  * pools and brown shadow between them. 24 Dec, owner ("as if the fluorescent tubes were on"): the sky light had been set to near white (#c3bfd0),
  * the moon too, and the lamps and the fire to half. Warmth belongs here, never in the materials.
  */
-export const LAMPLIT = { sky: '#7a7499', ground: '#3c2622', skyPower: 1.25, moon: '#8f9ce8', moonPower: 0.85, lamp: '#ffba78', lampPower: 10 } as const;
+export const LAMPLIT = { sky: '#7a7499', ground: '#3c2622', skyPower: 1.25, moon: '#8f9ce8', moonPower: 0.85, lamp: '#ffc592', lampPower: 9 } as const;
 
 /** What stays of the sky light and of each room lamp while the hall hearth is cold. */
 const COLD_SKY = 0.85;
