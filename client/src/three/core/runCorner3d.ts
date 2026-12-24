@@ -8,6 +8,15 @@ import { pixelIcon } from '../../ui/pixelIcons.ts';
 import { HUD_ICON, type HudIcon } from './hudIcons.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
 
+/** P24-4 (24 Dec): everything the run bar, its corner discs and the money pill draw, as one word. The HUD is asked every frame; writing the
+ *  same texts and titles again made the browser restyle the whole page each time (about 60% of a frame on a slow processor), so the
+ *  caller writes only when this changes. */
+export function runBarKey(run: DungeonRun): string {
+  const p = run.player;
+  const slots = run.bag.slots.map((s) => (!s ? '' : s.kind === 'material' ? `${s.id}*${s.qty}` : s.typeId)).join(',');
+  return [run.place, run.status, slots, run.bag.gold, run.bag.gems, p.bagSlots ?? '', p.potions, p.hp >= p.maxHp, p.food.join(',')].join('|');
+}
+
 export function dockRunButtons(ui: HTMLElement, bar: HTMLElement, place: 'crypt' | 'mine'): HTMLElement {
   const stack = el('div', `side-buttons hud3d-col run3d-corner run3d-${place}`);
   const moved = bar.querySelector<HTMLElement>('.run-buttons');

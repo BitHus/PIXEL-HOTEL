@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import { BEACH_TIDE_MS, beachBlocked, beachTide, beachTideSpots, SOUTH_BEACH, SOUTH_BEACH_TOWER_H, southBeachRoom, TOWER } from '@pixel-hotel/shared';
 import { feetY, groundY, HIGH_SHORE, SEA_HIGH, SEA_LOWEST, seaY } from './beachLand.ts';
 import { BUILT, towerWall } from './beachModels.ts';
-import { buildSouthBeachWorld } from './beachScene3d.ts';
+import { buildSouthBeachWorld, snowTops } from './beachScene3d.ts';
 import { createBeachThings } from './beachThings3d.ts';
 import { findLanding } from '../square/shoreWave.ts';
 
@@ -77,4 +77,21 @@ it('a find washes up with a wave, rests at its spot and is gone once taken; the 
   expect(things.where('bottle')!.y).toBe(0);
   things.dispose();
   expect(scene.children).toHaveLength(0);
+});
+
+it('P24-5: winter lies on a whole roof, never on half of it', () => {
+  const g = new THREE.PlaneGeometry(5.1, 2.6).rotateX(-Math.PI / 2 + 0.57).toNonIndexed();
+  for (let at = 0; at < 12; at += 0.7) {
+    const one = g.clone().translate(at, 2, 9);
+    one.setAttribute('color', new THREE.BufferAttribute(new Float32Array(one.getAttribute('position').count * 3), 3));
+    snowTops(one);
+    expect(Math.min(...one.getAttribute('color').array)).toBeGreaterThan(0.5);
+  }
+  // A small plank is white or bare as one piece.
+  for (let at = 0; at < 30; at += 0.31) {
+    const one = new THREE.PlaneGeometry(0.9, 0.4).rotateX(-Math.PI / 2).toNonIndexed().translate(at, 1, 9);
+    one.setAttribute('color', new THREE.BufferAttribute(new Float32Array(18), 3));
+    snowTops(one);
+    expect(new Set(one.getAttribute('color').array.filter((_, i) => i % 3 === 0)).size).toBe(1);
+  }
 });

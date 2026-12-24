@@ -24,6 +24,11 @@ export function mountEventPennant(ui: HTMLElement, flags: HTMLElement, onMenuRea
   const drawChips = (): void => {
     flags.replaceChildren(...queue.chips().map((c) => el('span', 'evp3d-chip', c.text)));
   };
+  /** P24-3: under the guide pill as tall as it is now (the frog's picture is taller than the old fixed row), else the CSS place. */
+  const underGuide = (): void => {
+    const g = ui.querySelector<HTMLElement>('.g2:not([hidden])')?.getBoundingClientRect();
+    flag.style.top = g && g.height > 0 && g.top < innerHeight / 3 ? `${Math.round(g.bottom - ui.getBoundingClientRect().top + 6)}px` : '';
+  };
   const frame = (): void => {
     raf = 0;
     const reduced = mq?.matches ?? false;
@@ -35,7 +40,8 @@ export function mountEventPennant(ui: HTMLElement, flags: HTMLElement, onMenuRea
       raf = requestAnimationFrame(frame);
       return;
     }
-    const hold = ui.classList.contains('g2-teach');
+    // P24-3 (24 Dec): the place's name (placeBeat3d.ts) is read first, then the flag.
+    const hold = ui.classList.contains('g2-teach') || document.body.classList.contains('place-arriving');
     const v = queue.view(performance.now(), reduced, hold);
     if (!v) {
       flag.hidden = true;
@@ -44,7 +50,10 @@ export function mountEventPennant(ui: HTMLElement, flags: HTMLElement, onMenuRea
       return;
     }
     if (flag.textContent !== v.event.text) flag.textContent = v.event.text;
-    flag.hidden = false;
+    if (flag.hidden) {
+      flag.hidden = false;
+      underGuide();
+    }
     const open = v.phase === 'unfurl' ? v.t : v.phase === 'fold' ? 1 - v.t : 1;
     flag.style.transform = reduced ? '' : `scaleY(${open.toFixed(3)})`;
     flag.style.opacity = reduced ? '1' : String(Math.min(1, open * 1.5));
