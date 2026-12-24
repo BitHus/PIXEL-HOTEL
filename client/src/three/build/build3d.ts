@@ -450,6 +450,16 @@ export function setupBuild3d(h: Build3dHooks) {
     return !!r && s.x >= r.x - GRAB_MARGIN_PX && s.x <= r.x + r.w + GRAB_MARGIN_PX && s.y >= r.y - GRAB_MARGIN_PX && s.y <= r.y + r.h + GRAB_MARGIN_PX;
   };
 
+  /** The finger is on the piece itself (or its plate), not just in the box round it. */
+  const onGhost = (s: Screen): boolean => placer.object !== null && h.rayAt(s).intersectObject(placer.object, true).length > 0;
+
+  /** The ghost goes to where the finger tapped. */
+  const tapTo = (s: Screen): void => {
+    const a = aim(s, placer.typeId!, placer.hiddenUids());
+    if (a) placer.moveTo(a.p, a.wall);
+    else if (getFurnitureType(placer.typeId!).wall) toast('That goes on a wall: tap a wall you can see.');
+  };
+
   const followTo = (s: Screen): void => {
     if (!drag) return;
     const a = aim(drag.aimAt(s), drag.typeId, placer.hiddenUids());
@@ -555,11 +565,13 @@ export function setupBuild3d(h: Build3dHooks) {
       drag.moved = true;
       followTo(s);
     },
-    release(_s: Screen, _tap: boolean, cancelled = false) {
+    release(s: Screen, tap: boolean, cancelled = false) {
       const d = drag;
       drag = null;
       if (!d) return;
       if (d.view) return h.lookEnd();
+      // 24 DEC: the grab box is wider than the piece; a tap on the floor inside it moves the ghost like any other floor tap.
+      if (d.on === 'ghost' && !d.moved && tap && !cancelled && placer.active && !onGhost(s)) return tapTo(s);
       if (d.uid !== null && !d.moved) {
         // A tap on an item selects it (a slower press too; a held one did already).
         if (!cancelled && !d.held) selectItem(d.uid);
@@ -577,9 +589,7 @@ export function setupBuild3d(h: Build3dHooks) {
     /** A tap that nothing claimed; true = building used it (never walks while building). */
     tap(s: Screen): boolean {
       if (placer.active) {
-        const a = aim(s, placer.typeId!, placer.hiddenUids());
-        if (a) placer.moveTo(a.p, a.wall);
-        else if (getFurnitureType(placer.typeId!).wall) toast('That goes on a wall: tap a wall you can see.');
+        tapTo(s);
         return true;
       }
       if (!build.on) return false;

@@ -76,7 +76,12 @@ export function wordSign(words: string, width = 1.9): THREE.Sprite | null {
     mid.setFromMatrixPosition(s.matrixWorld).project(camera);
     const w = (s.scale.x * camera.projectionMatrix.elements[0]! * innerWidth) / 2;
     const box = { x: ((mid.x + 1) / 2) * innerWidth, y: ((1 - mid.y) / 2) * innerHeight, w, h: (w * H) / W };
-    s.center.x = 0.5 + clearOfColumn(box, buttonColumn()) / w;
+    const off = clearOfColumn(box, buttonColumn()) / w;
+    s.center.x = 0.5 + off;
+    // Moved along the screen it would cut into the wall's timbers: pulled toward the camera by as much (depth units of a 24 bit buffer).
+    const cam = camera as THREE.OrthographicCamera;
+    mat.polygonOffset = off > 0;
+    mat.polygonOffsetUnits = (-(off * s.scale.x + 0.3) / (cam.far - cam.near)) * 2 ** 24;
   };
   return s;
 }
