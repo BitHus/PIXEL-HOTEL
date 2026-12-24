@@ -38,6 +38,8 @@ for (const id of out.ids) {
   // the door, ball and campfire pictures belong to the charm bake (fx/iconBakeList.ts, e2e/tools/icon-bake.mjs): never shipped from here
   if (live && !['toy_door', 'kick_ball', 'campfire_block'].includes(id)) fs.copyFileSync(`${DIR}/${id}-${SHIP}.png`, `${ICONS}/${id}.png`);
 }
+// real pixels like every other bag picture (24 Dec)
+if (live && out.ids.length) execFileSync('python', ['art-src/ui-icons/pixel-24dec/build.py', ...out.ids]);
 console.log(`baked ${out.ids.length} blocks${live ? ', live -> sprites/icons' : ''}`);
 
 if (args.includes("--nosheet")) process.exit(0);

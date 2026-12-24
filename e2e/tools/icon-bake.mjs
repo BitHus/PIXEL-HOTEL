@@ -53,5 +53,8 @@ if (live) {
   const pixel = new Set(fs.readFileSync('art-src/ui-icons/gear-24dec/ids.txt', 'utf8').split(/\s+/));
   const redo = Object.keys(icons).map((o) => /^sprites\/icons\/(\w+)\.png$/.exec(o)?.[1]).filter((i) => i && pixel.has(i));
   if (redo.length) execFileSync('python', ['art-src/ui-icons/gear-24dec/build.py', ...redo]);
+  // ...and every other item picture too (24 Dec, owner: the whole bag is one pixel style); pixel ones are left alone.
+  const rest = Object.keys(icons).map((o) => /^sprites\/icons\/(\w+)\.png$/.exec(o)?.[1]).filter((i) => i && !pixel.has(i));
+  if (rest.length) execFileSync('python', ['art-src/ui-icons/pixel-24dec/build.py', ...rest]);
 }
 console.log(`${n} icons baked${live ? ' and shipped' : ''} -> ${DIR}`);

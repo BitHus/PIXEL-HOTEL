@@ -21996,3 +21996,6 @@ The earth band's floor is dark and cool under warm walls (mineBand.ts), so finds
 - `node e2e/tools/stall-alone.mjs <port> <outDir> <tag> --ref=<folder with kraam-<id>.png>` puts every stall beside its drawing.
 - Rounded timber without triangles: block / stick / beam lean their normals out to the corners (stallKit3d.ts soften). chunk() is the bevelled block for feet, joints and cap stones.
 - The forge fire (FIRE), the anvil (ANVIL) and the smith's chimney live in square/stallMarks.ts; fire flickers inside the one glow mesh.
+
+## Bag and shop pictures are real pixels (24 Dec)
+Every `sprites/icons` picture: 32 px, Endesga 32, hard alpha, dark rim, one size (28 + rim). After a bake the icon-bake tools call `art-src/ui-icons/pixel-24dec/build.py` (tools and clothes: `gear-24dec`). `installSharpIcons` (ui/sharpIcon.ts) draws every 32 px img at whole screen pixels. Gems stay smooth.
