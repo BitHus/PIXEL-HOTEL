@@ -2,7 +2,7 @@
 // leftover hides only the contents, and the tray layout keeps three plates apart.
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { DRINK_TYPES, FOOD_TYPES, TIER_DRINK_TYPES, type MaterialId, isNewRecipe, RECIPES_ENABLED } from '@pixel-hotel/shared';
+import { DRINK_TYPES, FOOD_TYPES, TIER_DRINK_TYPES, type MaterialId } from '@pixel-hotel/shared';
 import { DRINK_CHARMS } from '../fx/iconBakeList.ts';
 import { carryFootprint, carryModel, dishShape, drinkVessel, fillTray, setCarryEmpty, TRAY_DECK_HALF, trayLayout, trayScale, triangles, waiterTray } from './carryModels3d.ts';
 
@@ -57,7 +57,6 @@ describe('carryModels3d', () => {
 
   it('SAME-MODEL RULE: every drink uses its bag icon charm, and the data icon agrees (bottle = flask, else mug)', () => {
     for (const d of DRINK_TYPES) {
-      if (!RECIPES_ENABLED && isNewRecipe(d.id)) continue; // needs its charm from the day it can be learned
       const charm = DRINK_CHARMS[d.id];
       expect(charm, d.id).toBeDefined();
       expect(drinkVessel(d.id as MaterialId), d.id).toBe(charm![0]);

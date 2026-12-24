@@ -10,6 +10,7 @@ import { SKILL_SHAPES } from './skillCharms3d.ts';
 import { DRINK_SHAPES } from './drinkCharms3d.ts';
 import { MATERIAL_SHAPES } from './materialCharms3d.ts';
 import { LOOT_SHAPES } from './lootCharms3d.ts';
+import { RECIPE_SHAPES } from './recipeCharms3d.ts';
 import { KEEPSAKE_SHAPES } from './keepsakeCharms3d.ts';
 import { FISH_SHAPES } from './fishCharms3d.ts';
 
@@ -300,6 +301,8 @@ const SHAPES: Record<string, Shape> = {
   ...LOOT_SHAPES,
   // ---- KEEPSAKE CHARMS R3 (icon audit 4 Dec, fx/keepsakeCharms3d.ts): armors, carnival, pets, water things, Midwinter ----
   ...KEEPSAKE_SHAPES,
+  // ---- LEARNING RECIPES R4 (fx/recipeCharms3d.ts): the five gathered ingredients ----
+  ...RECIPE_SHAPES,
 };
 
 /** Every shape id the library has. */

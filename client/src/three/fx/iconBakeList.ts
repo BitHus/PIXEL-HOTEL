@@ -9,7 +9,7 @@
 import { BRANCH_RAMPS, C, METALS, type Ramp } from './iconCharms3d.ts';
 import { drinkShapeId } from './drinkCharms3d.ts';
 import { FISH_CHARMS, fishShapeId } from './fishCharms3d.ts';
-import { CLOTHING, FOOD_TYPES, MATERIAL_TYPES, SURPRISE_TIERS, type SurpriseCarrier, isNewRecipe, RECIPES_ENABLED } from '@pixel-hotel/shared';
+import { CLOTHING, FOOD_TYPES, MATERIAL_TYPES, SURPRISE_TIERS, type SurpriseCarrier } from '@pixel-hotel/shared';
 
 export interface BakeItem {
   /** Path under client/src/assets, e.g. 'ui/icons/pickaxe.png'. */
@@ -110,6 +110,12 @@ export const LOOT_CHARMS: Readonly<Record<string, readonly [string, Ramp]>> = {
   sunward_setting: ['lt_sun_setting', { d: C.clay, m: C.amber, l: C.butter, a: C.red }],
   moonward_setting: ['lt_moon_setting', { d: C.slate, m: C.silver, l: C.white, a: C.sky }],
   dowsing_lantern: ['lt_dowse_lantern', { d: C.walnut, m: C.oak, l: C.sand, a: C.cyan }],
+  // LEARNING RECIPES R4 (24 Dec, fx/recipeCharms3d.ts): the five gathered ingredients (bake --set=material --ids=...)
+  hop_cone: ['rc_hop', { d: C.forest, m: C.green, l: C.lime, a: C.butter }],
+  river_mint: ['rc_mint', { d: C.forest, m: C.lime, l: C.butter, a: C.orchid }],
+  sea_kelp: ['rc_kelp', { d: C.forest, m: C.green, l: C.lime, a: C.clay }],
+  cave_salt: ['rc_salt', { d: C.slate, m: C.silver, l: C.white, a: C.peach }],
+  wild_honey: ['rc_honey', { d: C.clay, m: C.amber, l: C.butter, a: C.walnut }],
 };
 /** ICON AUDIT KEEPSAKE CHARMS R3 (fx/keepsakeCharms3d.ts): the last pixel / CODE bag things outside clothes: the 3 forged armors,
  *  the carnival ticket + prize token, the 3 pets, the 6 water things and the Midwinter ticket / stamp / pine bough. Same rules as
@@ -146,9 +152,8 @@ export const KEEPSAKE_CHARMS: Readonly<Record<string, readonly [string, Ramp]>> 
 /** ICON AUDIT GARMENT CHARMS R4 (fx/garmentCharms3d.ts): every top, bottoms, hat and outer piece = the doll's own worn piece without
  *  the body. Hair ids are not here (no hair in 3D: they keep their old picture, owner OPEN). */
 export const CLOTHES_ICONS: readonly string[] = CLOTHING.filter((c) => c.slot !== 'hair').map((c) => c.id);
-/** ICON AUDIT 4 DEC DISH CHARMS R1: every food id (food.json + the free-slot dishes) is a baked dish charm (fx/dishCharms3d.ts).
- *  LEARNING RECIPES: the 12 new dishes join as soon as RECIPES_ENABLED is on (nobody can have one before): then they need their charm and picture. */
-export const DISH_ICONS: readonly string[] = FOOD_TYPES.filter((f) => RECIPES_ENABLED || !isNewRecipe(f.id)).map((f) => f.id);
+/** ICON AUDIT 4 DEC DISH CHARMS R1: every food id (food.json + the free-slot dishes) is a baked dish charm (fx/dishCharms3d.ts). */
+export const DISH_ICONS: readonly string[] = FOOD_TYPES.map((f) => f.id);
 /** FV4 CROP ICONS: the bag / Book picture of a crop = its harvested 3D model (the farm's ripe model as an item, the ground drop) baked
  *  on the furniture rig. turnip and potato keep their R12 MATERIAL_CHARMS. 32 px, sprites/icons/<id>.png. */
 export const CROP_ICONS: readonly string[] = ['carrot', 'beet', 'onion', 'leek', 'pepper', 'berry', 'pumpkin', 'sunmelon', 'honey_root', 'brown_cap', 'glowcap',
@@ -343,6 +348,15 @@ export const DRINK_CHARMS: Readonly<Record<string, readonly [string, string, Ram
   harvest_porter: ['glass', 'squash', { d: C.ink, m: C.walnut, l: C.oak, a: C.cream }],
   plum_wine: ['goblet', 'plum', { d: C.plum, m: C.wine, l: C.rose }],
   emberroot_toddy: ['pint', 'ember_root', { d: C.wine, m: C.red, l: C.orange, a: C.butter }],
+  // LEARNING RECIPES R4 (24 Dec): two commons, four rare, two ultra rare (the only glowing head and the only drinking horn)
+  hedgerow_ale: ['glass', 'hop', { d: C.green, m: C.lime, l: C.butter, a: C.white }],
+  riverbank_cordial: ['pint', 'mint', { d: C.lime, m: C.butter, l: C.white, a: C.white }],
+  tidewater_sour: ['glass', 'kelp', { d: C.navy, m: C.sky, l: C.cyan, a: C.white }],
+  lampblack_ale: ['glass', 'coal', { d: C.night, m: C.dusk, l: C.orange, a: C.sand }],
+  golden_hive_ale: ['glass', 'comb', { d: C.amber, m: C.butter, l: C.white, a: C.cream }],
+  bramble_hop: ['pint', 'bramble', { d: C.plum, m: C.orchid, l: C.rose, a: C.white }],
+  gravelight_stout: ['glass', 'gravecap', { d: C.black, m: C.night, l: C.cyan, a: C.cyan }],
+  kings_mead: ['horn', 'royal', { d: C.orange, m: C.amber, l: C.butter }],
 };
 /** Every drink has the plain icon and the three cask tiers (<id>_aged | _vintage | _reserve). */
 export const DRINK_ICON_TIERS = ['fresh', 'aged', 'vintage', 'reserve'] as const;
