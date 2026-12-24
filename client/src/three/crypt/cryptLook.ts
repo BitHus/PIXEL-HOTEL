@@ -30,7 +30,7 @@ export const CRYPT_LOOK: Readonly<CryptLook> = {
   // MOBS + WORLD 22 DEC: a touch more, now that the light is neutral instead of blue (the dark floor too: 0.85 / 0.22 before).
   hemi: 2.9,
   moon: 1.2,
-  torch: 4.2,
+  torch: 3.6, // 24 Dec: 4.2 of pure orange before; now warm white (crypt3d.ts), which is brighter by itself
   torchReach: 8,
   dim: { near: 3, far: 9, max: 0 },
   ground: { near: 5.5, far: 15 },

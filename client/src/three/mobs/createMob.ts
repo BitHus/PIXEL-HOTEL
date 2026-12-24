@@ -157,7 +157,7 @@ export function createMob(kind: MobKind, opts: MobOpts = {}): Mob {
     const blink = tell > 0.7 ? 0.5 + 0.5 * Math.sign(Math.sin(full.t * 38)) : 0;
     const wind = tell * 0.07 + blink * 0.17;
     for (const m of lit) {
-      if (full.hurt > 0.05) m.emissive.copy(hurtColor).multiplyScalar(full.hurt * (opts.standout ? 0.4 : 0.95));
+      if (full.hurt > 0.05) m.emissive.copy(hurtColor).multiplyScalar(full.hurt * (opts.standout ? 0.26 : 0.95));
       else if (wind > 0) m.emissive.copy(tellColor).multiplyScalar(wind);
       else if (elite) m.emissive.copy(eliteColor).multiplyScalar(0.025 + 0.02 * Math.sin(full.t * 4));
       else m.emissive.setRGB(0, 0, 0);

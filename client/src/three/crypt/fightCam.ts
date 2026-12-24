@@ -7,6 +7,8 @@ import { DUNGEON_BLOCK, ENEMY_CHASE_RANGE, packAsleep, type DungeonRun, type Ene
 /** Foes this near (blocks) pull the camera in. */
 export const CAM_FOE_BLOCKS = 3;
 export const CAM_ZOOM = 0.18;
+/** 24 Dec: on an upright phone it comes closer: there is height to spare, and 4.8 blocks across still hold every blow round you. */
+export const CAM_ZOOM_PHONE = 0.46;
 export const CAM_IN_S = 0.4;
 export const CAM_OUT_S = 0.7;
 export const CAM_HOLD_S = 1.5;

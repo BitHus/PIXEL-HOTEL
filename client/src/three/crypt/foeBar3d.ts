@@ -23,7 +23,8 @@ const geo = new THREE.PlaneGeometry(1, 1);
 
 export interface FoeBar {
   root: THREE.Mesh;
-  set(frac: number, step: number, dtS: number): void;
+  /** `quiet` = not the foe that strikes or that you just hit: half as strong (24 Dec: four equal bars said nothing). */
+  set(frac: number, step: number, dtS: number, quiet?: boolean): void;
   dispose(): void;
 }
 
@@ -33,6 +34,7 @@ export function buildFoeBar(): FoeBar {
       uFrac: { value: 1 },
       uLag: { value: 1 },
       uStep: { value: 0 },
+      uAlpha: { value: 1 },
       uFill: { value: new THREE.Color(hex('gold')) },
       uLip: { value: new THREE.Color(hex('butter')) },
       uInk: { value: new THREE.Color(hex('ink')) },
@@ -40,7 +42,7 @@ export function buildFoeBar(): FoeBar {
     },
     // A billboard: the quad is laid out in view space round the mesh's own origin (the parents' scale counts, their turn does not).
     vertexShader: `varying vec2 vP; void main() { vP = uv; float s = length(modelMatrix[1].xyz); vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); c.xy += position.xy * vec2(${W}, ${H}) * s; gl_Position = projectionMatrix * c; }`,
-    fragmentShader: `uniform float uFrac; uniform float uLag; uniform float uStep; uniform vec3 uFill; uniform vec3 uLip; uniform vec3 uInk; uniform vec3 uEmpty; varying vec2 vP;
+    fragmentShader: `uniform float uFrac; uniform float uLag; uniform float uStep; uniform float uAlpha; uniform vec3 uFill; uniform vec3 uLip; uniform vec3 uInk; uniform vec3 uEmpty; varying vec2 vP;
       void main() {
         vec2 b = vec2(${(0.028 / W).toFixed(4)}, ${(0.028 / H).toFixed(4)});
         vec3 c = uInk;
@@ -49,7 +51,7 @@ export function buildFoeBar(): FoeBar {
           c = q.x < uFrac ? (q.y > 0.62 ? uLip : uFill) : q.x < uLag ? vec3(1.0) : uEmpty;
           if (uStep > 0.0 && q.x < uFrac) { float m = mod(q.x, uStep); if (q.x > uStep * 0.5 && min(m, uStep - m) < 0.014) c = uInk; }
         }
-        gl_FragColor = vec4(c, 1.0);
+        gl_FragColor = vec4(c, uAlpha);
         #include <colorspace_fragment>
       }`,
     transparent: true, // drawn after the solid world, over it
@@ -64,7 +66,9 @@ export function buildFoeBar(): FoeBar {
   let lag = 1;
   return {
     root,
-    set(frac, step, dtS) {
+    set(frac, step, dtS, quiet = false) {
+      const al = mat.uniforms.uAlpha!;
+      al.value += ((quiet ? 0.45 : 1) - al.value) * Math.min(1, dtS * 12);
       const f = Math.min(1, Math.max(0, frac));
       lag = Math.max(f, lag - LAG_PER_S * dtS * Math.max(0.15, lag - f + 0.15));
       mat.uniforms.uFrac!.value = f;

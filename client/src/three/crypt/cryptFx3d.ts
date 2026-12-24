@@ -104,6 +104,8 @@ function pillarGeo(): THREE.BufferGeometry {
 }
 
 export class CryptFx3d {
+  /** 24 Dec: a fight is on: a light pillar stays low and thin, it stood as a gold wall over the doll. */
+  fight = false;
   private readonly shards: Shard[] = [];
   private readonly mesh: THREE.InstancedMesh;
   private readonly dust: { mesh: THREE.Mesh; age: number }[] = [];
@@ -209,7 +211,7 @@ export class CryptFx3d {
     const p = this.pillars.reduce((a, b) => (a.life <= 0 ? a : b.life <= 0 ? b : a.age / a.life > b.age / b.life ? a : b));
     p.age = 0;
     p.life = PILLAR_S * (0.8 + tall * 0.2);
-    p.tall = tall;
+    p.tall = this.fight ? -0.7 : tall; // -0.7 = about 0.6 high
     (p.col.material as THREE.MeshBasicMaterial).color.set(color);
     (p.ring.material as THREE.MeshBasicMaterial).color.set(color);
     p.col.position.set(at.x, 0.02, at.z);
@@ -303,7 +305,7 @@ export class CryptFx3d {
       const up = Math.min(1, k / 0.15);
       const fade = k < 0.4 ? 1 : 1 - (k - 0.4) / 0.6;
       p.col.scale.set(1 - k * 0.25, (1.6 + p.tall * 1.4) * up, 1 - k * 0.25);
-      (p.col.material as THREE.MeshBasicMaterial).opacity = 0.75 * fade;
+      (p.col.material as THREE.MeshBasicMaterial).opacity = (p.tall < 0 ? 0.4 : 0.75) * fade;
       p.ring.scale.setScalar(0.7 + k * 1.6);
       (p.ring.material as THREE.MeshBasicMaterial).opacity = 0.6 * fade;
     }

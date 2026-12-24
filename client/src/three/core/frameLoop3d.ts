@@ -125,7 +125,7 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     if (crypt.active) {
       // FIXLIST CX-7: the Bone King and tall skeletons hid the avatar fully: the same see-through silhouette as behind the square's
       // roofs (one extra draw call; it paints only where something nearer covers the doll). Set before the crypt draws this frame.
-      xray.update(me.c.root, me.c.root.visible);
+      xray.update(me.c.root, me.c.root.visible, false, 'through'); // 24 Dec: behind a foe you show in your own colours; the cream shape lay as a white rag over the fight
       crypt.frame(dt, t);
       return runTicks(now);
     }
