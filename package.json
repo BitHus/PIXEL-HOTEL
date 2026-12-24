@@ -28,7 +28,8 @@
     "shots": "node tools/shots/run.mjs",
     "visual": "node e2e/visual/run.mjs",
     "visual:update": "node e2e/visual/run.mjs --update",
-    "icon-sheet": "node tools/icon-sheet.mjs"
+    "icon-sheet": "node tools/icon-sheet.mjs",
+    "model-check": "node tools/model-check.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",
