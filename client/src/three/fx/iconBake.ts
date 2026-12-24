@@ -48,11 +48,11 @@ camera.lookAt(0, 0, 0);
 camera.updateMatrixWorld(true);
 
 const mats = new Map<string, THREE.Material>();
-const matOf = (c: string, flat: boolean): THREE.Material => {
-  const k = `${c}|${flat}`;
+const matOf = (c: string, flat: boolean, vertexColors = false): THREE.Material => {
+  const k = `${c}|${flat}|${vertexColors}`;
   let m = mats.get(k);
   if (!m) {
-    m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, metalness: 0, flatShading: flat });
+    m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, metalness: 0, flatShading: flat, vertexColors });
     mats.set(k, m);
   }
   return m;
@@ -115,7 +115,7 @@ function build(item: BakeItem): THREE.Group {
   const inner = new THREE.Group();
   for (const p of shape.parts(k)) {
     const c = mono && p.c !== k.d && p.c !== k.m && p.c !== k.l && p.c !== k.a ? k.d : p.c;
-    const mesh = new THREE.Mesh(p.geo, matOf(c, p.flat ?? false));
+    const mesh = new THREE.Mesh(p.geo, matOf(c, p.flat ?? false, p.geo.hasAttribute('color')));
     if (p.p) mesh.position.set(...p.p);
     if (p.r) mesh.rotation.set(...p.r);
     if (p.s) mesh.scale.set(...p.s);

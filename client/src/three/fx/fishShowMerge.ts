@@ -19,14 +19,15 @@ export function mergeFishGeometry(g: THREE.Object3D): THREE.BufferGeometry | nul
     geo.setAttribute('position', src.getAttribute('position').clone());
     const nrm = src.getAttribute('normal');
     if (nrm) geo.setAttribute('normal', nrm.clone());
-    src.dispose();
     if (!geo.getAttribute('normal')) geo.computeVertexNormals();
     geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
     const mat = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshStandardMaterial | undefined;
     tmpColor.copy(mat?.color ?? new THREE.Color('#ffffff'));
     const n = geo.getAttribute('position').count;
     const col = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) col.set([tmpColor.r, tmpColor.g, tmpColor.b], i * 3);
+    const own = src.getAttribute('color'); // a fish body brings its own colours
+    for (let i = 0; i < n; i++) col.set(own ? [own.getX(i) * tmpColor.r, own.getY(i) * tmpColor.g, own.getZ(i) * tmpColor.b] : [tmpColor.r, tmpColor.g, tmpColor.b], i * 3);
+    src.dispose();
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geos.push(geo);
   });
