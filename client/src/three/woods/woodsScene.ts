@@ -1,7 +1,7 @@
 // THE TOWN PARK AND ITS WOOD, the World (registered for the room shape 'park', shared/src/woodsLayout.ts): one painted ground (paths, meadow
 // tones, forest floor, shores and beds of pond and river from a small distance field), the pond garden (outdoors/lakeScene.ts) at the top left,
 // the park's own pieces (parkPieces3d.ts: gate, summerhouse, camp fire, crooked tree, mushroom ring), the shared water, and a dense forest merged per 10-cell chunk so the camera and the sun's
-// shadow box only draw what they see. Trees between the camera and the avatar open in one clean round hole; every tree keeps
+// shadow box only draw what they see. Trees between the camera and the avatar open in one clean window the shape of the doll; every tree keeps
 // its full size (the low saplings on the camera's side are gone: owner 24 Dec, 'mini trees everywhere'). The season is the
 // town's (woodsSeason.ts). Draws only; the trees, rocks and patches you use are woodsNodes.ts.
 import * as THREE from 'three';
@@ -101,8 +101,12 @@ ${snow === undefined ? '' : '    vUp = aUp;\n'}  }`);
     vec3 cv = vWoods - uMe;
     float ct = dot(cv, uToCam);
     if (ct > 0.35 && vWoods.y > uMe.y - 0.72) {
-      float edge = (${hole.toFixed(2)} - length(cv - uToCam * ct)) / ${CUT_SOFT.toFixed(2)};
-      if (edge > 0.5) discard; // one clean round opening: the old dotted rim looked like grain (24 Dec)
+      // The window has the doll's shape (higher than wide), so a tree beside you keeps its side.
+      vec3 cp = cv - uToCam * ct;
+      float up = cp.y / sqrt(max(1e-3, 1.0 - uToCam.y * uToCam.y));
+      float side = sqrt(max(0.0, dot(cp, cp) - up * up));
+      float edge = (${hole.toFixed(2)} - length(vec2(side * 1.45, up))) / ${CUT_SOFT.toFixed(2)};
+      if (edge > 0.5) discard; // one clean edge: the old dotted rim looked like grain (24 Dec)
     }
   }`);
   };

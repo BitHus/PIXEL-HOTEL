@@ -158,7 +158,7 @@ type LeafKind = Exclude<TreeKind, 'pine'>;
 const CROWN: Record<LeafKind, readonly Bunch[]> = {
   oak: [...tier(4, 0.56, 1.5, 0.58, 0.43, 0.4, 2, 5), { x: 0.05, y: 2.0, z: 0, r: 0.64, h: 0.46, rows: 1 }],
   birch: [...tier(3, 0.32, 1.62, 0.38, 0.34, 0.4, 2, 5), { x: 0.16, y: 2.02, z: 0.08, r: 0.4, h: 0.34, rows: 1 }, { x: -0.12, y: 2.24, z: -0.04, r: 0.38, h: 0.36, rows: 1, n: 5 }],
-  apple: [...tier(4, 0.46, 1.2, 0.49, 0.37, 0.1, 2, 5), { x: 0, y: 1.62, z: 0, r: 0.56, h: 0.4, rows: 1 }],
+  apple: [...tier(4, 0.46, 1.2, 0.49, 0.4, 0.1, 1, 6), { x: 0, y: 1.62, z: 0, r: 0.56, h: 0.4, rows: 1 }],
 };
 /** The same, seen from a distance: three or four bunches. */
 const FAR_CROWN: Record<LeafKind, readonly Bunch[]> = {

@@ -65,6 +65,7 @@ function treeKind(x: number, z: number, h: number): WoodKind {
   // Round the pond and the lawn it stays a friendly park: leaf trees.
   const north = clamp01((34 - z) / 14) * 0.55 * smooth(8, 17, z) + 0.25 * Math.sin(x * 0.22 + z * 0.13);
   if (h < 0.22 + north) return 'spruce';
+  if (h > 0.9 && z < 30) return 'apple'; // a few old fruit trees round the lawn
   return h > 0.62 ? 'round' : 'tall';
 }
 
