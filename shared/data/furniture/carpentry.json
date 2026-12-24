@@ -485,6 +485,7 @@
     "category": "carpentry_furniture",
     "theme": "carpentry",
     "placeIn": "shop",
+    "bakes": true,
     "appeal": 4,
     "w": 64,
     "d": 32,

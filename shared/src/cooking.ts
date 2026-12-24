@@ -93,7 +93,7 @@ export function maxBatchWith(materials: Partial<Record<MaterialId, number>>, foo
  * are short.
  */
 export function startCook(state: GameState, stoveUid: number, food: string, qty: number, at: number, rng?: () => number): GameState | null {
-  if (!isFoodId(food) || !Number.isInteger(qty) || qty < 1 || qty > stoveBatchMaxOf(bonusesOf(state.player))) return null;
+  if (!isFoodId(food) || getFoodType(food).at === 'oven' || !Number.isInteger(qty) || qty < 1 || qty > stoveBatchMaxOf(bonusesOf(state.player))) return null;
   if (!knowsRecipe(state.player, food) || !placedStove(state, stoveUid) || cookOf(state.tavern.cooks, stoveUid)) return null;
   const type = getFoodType(food);
   const used: Partial<Record<MaterialId, number>> = {};

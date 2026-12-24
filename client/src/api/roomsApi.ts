@@ -29,6 +29,7 @@ import { takeDropsAlong,
   returnOrphanStash,
   returnOrphanCasks,
   returnOrphanCooks,
+  returnOrphanWorks,
   unlockStyle,
   upgradeRoom,
   buildCellar,
@@ -359,7 +360,7 @@ export const roomsApi = {
   setItems(h: LocalGameAPI, items: FurnitureItem[]): FurnitureItem[] {
     // A barrel or stove that left the tavern gives its crops back to the bag.
     // C5: a showcase piece that left its room gives its shelf things back to the bag first.
-    let next = returnOrphanStash(returnOrphanCasks(returnOrphanTaps(returnOrphanCooks(returnOrphanBrews(returnOrphanShown({ ...h.state, items }, h.now()), h.now()), h.now()), h.now()), h.now()), h.now());
+    let next = returnOrphanWorks(returnOrphanStash(returnOrphanCasks(returnOrphanTaps(returnOrphanCooks(returnOrphanBrews(returnOrphanShown({ ...h.state, items }, h.now()), h.now()), h.now()), h.now()), h.now()), h.now()), h.now());
     if (h.state.currentRoomId === next.tavern.roomId) {
       h.tavernGrid = null;
       next = repathGuests(next, h.tavernWorld(next));

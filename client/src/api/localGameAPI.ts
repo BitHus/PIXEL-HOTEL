@@ -524,6 +524,8 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async startCook(stoveUid: number, food: FoodId, qty: number): Promise<boolean> { return tavernApi.startCook(this, stoveUid, food, qty); }
   async stirCook(stoveUid: number, heldMs: number): Promise<{ grade: StirGrade; savedMs: number } | null> { return tavernApi.stirCook(this, stoveUid, heldMs); }
   async collectCook(stoveUid: number): Promise<{ food: FoodId; qty: number; gains: GainList } | null> { return tavernApi.collectCook(this, stoveUid); }
+  async startWork(uid: number, recipe: string, qty: number): Promise<boolean> { return tavernApi.startWork(this, uid, recipe, qty); }
+  async collectWork(uid: number): Promise<{ item: MaterialId; qty: number; gains: GainList } | null> { return tavernApi.collectWork(this, uid); }
   inTavern(): boolean { return tavernApi.inTavern(this); }
   inWork(): boolean { return tavernApi.inWork(this); }
 

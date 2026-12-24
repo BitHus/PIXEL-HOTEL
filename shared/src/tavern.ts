@@ -26,6 +26,7 @@ import type { TidyState } from './tableTidy.ts';
 import type { SignatureState } from './signature.ts';
 import type { Cask } from './casks.ts';
 import type { Cook } from './cooking.ts';
+import type { Work } from './stations.ts';
 import type { GuestBarSpot } from './barSpots.ts';
 import type { TrayMug } from './tray.ts';
 import { counterUids, platesInStash, stashStockFor, stashStop, takePlate, type StashSlot } from './stash.ts';
@@ -181,6 +182,8 @@ export interface TavernState {
   brews: Brew[];
   /** Batches cooking on stoves (step K1, cooking.ts). */
   cooks: Cook[];
+  /** THE KITCHEN CHAIN (SAVE 75, stations.ts): batches on the mill, the prep tables and the oven. */
+  works: Work[];
   /** Mugs ripening in casks on keg racks (step K2, casks.ts); a free slot is not stored. */
   casks: Cask[];
   /** Drinks on the taps (step T1, taps.ts): only taps that hold at least one mug. */
@@ -274,6 +277,7 @@ export function emptyTavern(roomId: number, at: number): TavernState {
     nextMessId: 1,
     brews: [],
     cooks: [],
+    works: [],
     casks: [],
     taps: [],
     stash: [],

@@ -49,6 +49,8 @@ import {
   collectCook,
   startCook,
   stirCook,
+  startWork,
+  collectWork,
   type StirGrade,
   openOrders,
   loadTap,
@@ -198,7 +200,7 @@ export const tavernApi = {
   async getTavern(h: LocalGameAPI): Promise<TavernView> {
     const t = h.state.tavern;
     const room = h.roomById(t.roomId);
-    return structuredClone({ roomId: t.roomId, workRooms: tavernWorkRoomIds(h.state), ...(h.state.player.cellarRoomId !== undefined ? { cellarRoomId: h.state.player.cellarRoomId } : {}), guests: t.guests, mess: t.mess, serveQueue: t.serveQueue, toTap: tavernApi.toTap(h), tray: t.tray, trayMax: trayMaxFor(h.state), brews: t.brews, cooks: t.cooks, taps: t.taps, stash: t.stash, lastLoaded: t.lastLoaded ?? {}, lowStock: lowStockMarks(h.state), casks: t.casks, caskCaps: Object.fromEntries(h.state.items.filter((i) => getFurnitureType(i.typeId).casks === true).map((i) => [i.uid, rackTierCap(h.state, i.uid)])), appeal: room ? tavernAppeal(room, h.state.items, attachedRooms(h.state), undefined, gardenAppeal(h.state.realm)) : 0, garden: pondCharmOf(h.state.realm), at: h.now(), introSeen: t.introSeen, open: tavernOpen(t), arrival: { inMs: t.nextGuestInMs, nextId: t.nextGuestId }, night: nightActive(t) ? { leftMs: t.night!.leftMs, lastRound: lastRound(t) } : null, nightCard: nightCard(t), nightRestMs: nightRestLeft(t, h.now()), renown: renownView(t, rampGuestLimit({ seen: h.state.player.seen, renown: t.renown ?? 0, level: h.state.player.level, bonuses: bonusesOf(h.state.player) }) - rankGuestAdds(t.renown ?? 0)), craved: activeCravings(t.renown, h.now(), h.state.player), house: houseView(t), crumbs: liveCrumbs(t.tidy, h.now()), signature: signatureView(h.state) });
+    return structuredClone({ roomId: t.roomId, workRooms: tavernWorkRoomIds(h.state), ...(h.state.player.cellarRoomId !== undefined ? { cellarRoomId: h.state.player.cellarRoomId } : {}), guests: t.guests, mess: t.mess, serveQueue: t.serveQueue, toTap: tavernApi.toTap(h), tray: t.tray, trayMax: trayMaxFor(h.state), brews: t.brews, cooks: t.cooks, works: t.works, taps: t.taps, stash: t.stash, lastLoaded: t.lastLoaded ?? {}, lowStock: lowStockMarks(h.state), casks: t.casks, caskCaps: Object.fromEntries(h.state.items.filter((i) => getFurnitureType(i.typeId).casks === true).map((i) => [i.uid, rackTierCap(h.state, i.uid)])), appeal: room ? tavernAppeal(room, h.state.items, attachedRooms(h.state), undefined, gardenAppeal(h.state.realm)) : 0, garden: pondCharmOf(h.state.realm), at: h.now(), introSeen: t.introSeen, open: tavernOpen(t), arrival: { inMs: t.nextGuestInMs, nextId: t.nextGuestId }, night: nightActive(t) ? { leftMs: t.night!.leftMs, lastRound: lastRound(t) } : null, nightCard: nightCard(t), nightRestMs: nightRestLeft(t, h.now()), renown: renownView(t, rampGuestLimit({ seen: h.state.player.seen, renown: t.renown ?? 0, level: h.state.player.level, bonuses: bonusesOf(h.state.player) }) - rankGuestAdds(t.renown ?? 0)), craved: activeCravings(t.renown, h.now(), h.state.player), house: houseView(t), crumbs: liveCrumbs(t.tidy, h.now()), signature: signatureView(h.state) });
   },
 
   /** CR5: the avatar walks to the taps for a queued DRINK (the errand to the bar; nextServe pours the first open queued order). */
@@ -580,6 +582,23 @@ export const tavernApi = {
     const gains = gainsSince(h.state, r.state);
     h.commit(r.state);
     return { food: r.food, qty: r.qty, gains };
+  },
+
+  async startWork(h: LocalGameAPI, uid: number, recipe: string, qty: number): Promise<boolean> {
+    if (!h.inWork()) return false;
+    const next = startWork(h.state, uid, recipe, qty, h.now());
+    if (!next) return false;
+    h.commit(next);
+    return true;
+  },
+
+  async collectWork(h: LocalGameAPI, uid: number): Promise<{ item: MaterialId; qty: number; gains: GainList } | null> {
+    if (!h.inWork()) return null;
+    const r = collectWork(h.state, uid, h.now());
+    if (!r) return null;
+    const gains = gainsSince(h.state, r.state);
+    h.commit(r.state);
+    return { item: r.item, qty: r.qty, gains };
   },
 
   /** CEL-2: the tavern or its attached kitchen or cellar (where barrels, stoves and racks work). */

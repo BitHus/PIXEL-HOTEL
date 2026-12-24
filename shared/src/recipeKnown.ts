@@ -82,4 +82,7 @@ export const recipeTastes = (item: string): readonly Taste[] => recipePage(item)
 
 /** The bag items that came with SAVE 74 (five gathered ingredients, the new dishes and drinks): kept out of the old Book tabs and trophy sets. */
 export const RECIPE_INGREDIENTS: readonly string[] = ['hop_cone', 'river_mint', 'sea_kelp', 'cave_salt', 'wild_honey'];
-export const isNewKitchenItem = (id: string): boolean => RECIPE_INGREDIENTS.includes(id) || isNewRecipe(id);
+/** THE KITCHEN CHAIN (SAVE 75, stations.ts): its dishes and everything it adds to the bag. Out of the old Book tabs and sets for the same reason. */
+export const CHAIN_DISHES: readonly string[] = ['bread', 'sukerbole', 'kroket'];
+export const CHAIN_ITEMS: readonly string[] = ['wheat', 'wheat_seed', 'flour', 'sugar', 'dough', 'raw_kroket', ...CHAIN_DISHES];
+export const isNewKitchenItem = (id: string): boolean => RECIPE_INGREDIENTS.includes(id) || CHAIN_ITEMS.includes(id) || isNewRecipe(id);

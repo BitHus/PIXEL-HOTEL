@@ -23,7 +23,7 @@ const HOME_GENS: readonly number[] = [1, 2];
 
 type Obj = Record<string, unknown>;
 const isObj = (x: unknown): x is Obj => typeof x === 'object' && x !== null && !Array.isArray(x);
-const TAVERN_LISTS = ['guests', 'mess', 'brews', 'cooks', 'casks', 'taps', 'stash', 'tray', 'commissions'] as const;
+const TAVERN_LISTS = ['guests', 'mess', 'brews', 'cooks', 'works', 'casks', 'taps', 'stash', 'tray', 'commissions'] as const;
 
 /**
  * `layers` = also check the room layers (blocks, plants): only for a state in the CURRENT shape (after the migrations; old block
@@ -75,6 +75,8 @@ export function repairState(state: unknown, layers: boolean): { state: unknown; 
   // SAVE 74: a damaged recipe list gives every old recipe back (better one too many than one lost); an id this build does not know stays.
   if (layers && isObj(next.player)) next.player = { ...next.player, recipes: Array.isArray(next.player.recipes) ? next.player.recipes.filter((r) => typeof r === 'string') : [...OLD_RECIPES] };
   if (layers && isObj(next.tavern) && !Array.isArray(next.tavern.renownSteps)) next.tavern = { ...next.tavern, renownSteps: [] };
+  // SAVE 75: a missing or damaged list of station batches is an empty one.
+  if (layers && isObj(next.tavern) && !Array.isArray(next.tavern.works)) next.tavern = { ...next.tavern, works: [] };
   // REALM S2: only in the current shape (the realm exists from SAVE 52 on).
   if (layers) {
     const realm = repairRealm(next.realm, next.player);

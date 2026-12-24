@@ -43,6 +43,8 @@ export interface CropType {
   noSplice?: boolean;
   /** R21-CELLAR-1a: true = it likes the dark (the mushrooms): it also grows on the cellar's loam (farm.ts isDarkSeed). */
   dark?: boolean;
+  /** The stage (staging.ts) that brings this crop: its seed is not on the stall and nobody asks for it before that. */
+  stage?: 'mill';
 }
 
 export type FoodEffect =
@@ -63,6 +65,8 @@ export interface FoodType {
   rank: Rank;
   /** Time for one batch on a stove, ms (real time); without it config COOK_MS by rank. */
   cookMs?: number;
+  /** Where it is made: missing = the stove; 'oven' = the bread oven (stations.ts). */
+  at?: 'oven';
 }
 
 /** A drink (drinks.json, step 9t): brewed in a brewing barrel from crops, in real time. */

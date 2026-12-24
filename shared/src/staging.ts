@@ -8,6 +8,7 @@ import { WORLD_LOCK_ID } from './config/worlds.ts';
 import { STAGE_CARD_AFTER_SERVED, STAGE_CARD_GAP_MS, STAGE_CARD_GUIDE_QUIET_MS, STAGING_ENABLED } from './config/staging.ts';
 import type { GameState } from './gameState.ts';
 import { getFurnitureType } from './furniture.ts';
+import { CROP_TYPES } from './materials.ts';
 import { STARTER_WARDROBE } from './clothing.ts';
 import { isTrophy } from './trophyIds.ts';
 import { isBasicTool } from './toolNeed.ts';
@@ -16,7 +17,7 @@ import { isBasicTool } from './toolNeed.ts';
 export const ALWAYS_OPEN = ['tavern', 'square', 'hotel', 'online'] as const;
 export type AlwaysOpenId = (typeof ALWAYS_OPEN)[number];
 
-export const STAGE_IDS = ['land', 'lake', 'crypt', 'mine', 'worlds', 'commissions', 'workshop', 'quests', 'castle', 'tailor', 'book', 'cellar', 'cravings', 'skills', 'carnival', 'claw', 'photo', 'showcase', 'bench', 'trophies', 'bardsBeat'] as const;
+export const STAGE_IDS = ['land', 'lake', 'crypt', 'mine', 'mill', 'worlds', 'commissions', 'workshop', 'quests', 'castle', 'tailor', 'book', 'cellar', 'cravings', 'skills', 'carnival', 'claw', 'photo', 'showcase', 'bench', 'trophies', 'bardsBeat'] as const;
 export type StageId = (typeof STAGE_IDS)[number];
 
 /**
@@ -191,6 +192,7 @@ export function nextStage(f: StageFacts, enabled: boolean = STAGING_ENABLED): { 
 /** The staged thing a furniture type belongs to (the claw cabinet, a showcase piece), or null: hidden from the stalls while locked. */
 export function furnitureStage(typeId: string): StageId | null {
   if (typeId === 'claw_cabinet') return 'claw';
+  if (typeId === 'grain_mill') return 'mill';
   try {
     return getFurnitureType(typeId).show ? 'showcase' : null;
   } catch {
@@ -202,6 +204,8 @@ export function furnitureStage(typeId: string): StageId | null {
 export function goodOpen(kind: string, id: string, open: readonly StageId[]): boolean {
   if (kind === 'clothes') return open.includes('tailor');
   if (id === WORLD_LOCK_ID) return open.includes('worlds'); // OWN WORLDS: nothing to lock before the first wild world
+  const crop = CROP_TYPES.find((c) => c.seed === id);
+  if (crop?.stage) return open.includes(crop.stage); // THE KITCHEN CHAIN: wheat comes with the mill
   if (kind !== 'furniture') return true;
   const st = furnitureStage(id);
   return st === null || open.includes(st);

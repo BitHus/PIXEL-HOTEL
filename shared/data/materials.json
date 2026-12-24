@@ -62,5 +62,9 @@
   {"id": "river_mint", "name": "River mint", "baseValue": 5, "color": 12, "rank": "common", "icon": {"shape": "leaf", "colors": ["lime", "white"]}},
   {"id": "sea_kelp", "name": "Sea kelp", "baseValue": 4, "color": 14, "rank": "common", "icon": {"shape": "leaf", "colors": ["forest", "steel"]}},
   {"id": "cave_salt", "name": "Cave salt", "baseValue": 5, "color": 19, "rank": "common", "icon": {"shape": "ore", "colors": ["white", "silver"]}},
-  {"id": "wild_honey", "name": "Wild honey", "baseValue": 16, "color": 10, "rank": "rare", "icon": {"shape": "jar", "colors": ["gold", "butter"]}}
+  {"id": "wild_honey", "name": "Wild honey", "baseValue": 16, "color": 10, "rank": "rare", "icon": {"shape": "jar", "colors": ["gold", "butter"]}},
+  {"id": "flour", "name": "Flour", "baseValue": 12, "color": 2, "rank": "common", "icon": {"shape": "dust", "colors": ["white", "cream"]}},
+  {"id": "sugar", "name": "Beet sugar", "baseValue": 10, "color": 19, "rank": "common", "icon": {"shape": "dust", "colors": ["white", "silver"]}},
+  {"id": "dough", "name": "Dough", "baseValue": 14, "color": 2, "rank": "common", "icon": {"shape": "blob", "colors": ["cream", "sand"]}},
+  {"id": "raw_kroket", "name": "Uncooked kroket", "baseValue": 18, "color": 3, "rank": "common", "icon": {"shape": "log", "colors": ["sand", "tan"]}}
 ]

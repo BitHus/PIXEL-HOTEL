@@ -1,0 +1,7 @@
+[
+  {"id": "flour_wheat", "station": "mill", "makes": "flour", "inputs": {"wheat": 2}, "ms": 20000},
+  {"id": "flour_barley", "station": "mill", "makes": "flour", "inputs": {"barley": 2}, "ms": 20000},
+  {"id": "sugar", "station": "mill", "makes": "sugar", "inputs": {"beet": 1}, "ms": 30000},
+  {"id": "dough", "station": "prep", "makes": "dough", "inputs": {"flour": 1}, "ms": 15000},
+  {"id": "raw_kroket", "station": "prep", "makes": "raw_kroket", "inputs": {"flour": 1, "potato": 1}, "ms": 20000}
+]

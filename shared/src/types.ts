@@ -150,6 +150,10 @@ export interface FurnitureType {
   till?: boolean;
   /** True for the prep table (step T1): inside the kitchen zone and next to a stove it adds dishes to a batch (kitchen.ts). */
   preps?: boolean;
+  /** True for the hand mill (stations.ts): grain becomes flour, beet becomes sugar. */
+  mills?: boolean;
+  /** True for a placed oven (stations.ts): it bakes like the kitchen's own bread oven. */
+  bakes?: boolean;
   /** True for kitchen furniture (step T1): pantry, sink, serving hatch, prep table. Only for the Room panel and the Book text; no rule. */
   kitchen?: boolean;
   /** A light source (atmosphere step): the client draws a warm pool around the item. Drawing only. */
@@ -315,6 +319,8 @@ export type BaseMaterialId =
   | 'pet_pocket_dragon'
   // LEARNING RECIPES (SAVE 74): five ingredients gathered on the way (materials.json, recipeKnown.ts RECIPE_INGREDIENTS).
   | 'hop_cone' | 'river_mint' | 'sea_kelp' | 'cave_salt' | 'wild_honey'
+  // THE KITCHEN CHAIN (SAVE 75, stations.ts): what the mill and the prep table make.
+  | 'flour' | 'sugar' | 'dough' | 'raw_kroket'
   // SH1: the dyes (materials.json, crafted at the Dye tub from crops and coal).
   | DyeId;
 export type EnemyDropId =
@@ -329,7 +335,8 @@ export type BarId = 'copper_bar' | 'iron_bar' | 'mithril_bar';
 export type CropSeedId = 'turnip_seed' | 'potato_seed' | 'carrot_seed' | 'pumpkin_seed' | 'glowcap_spore'
   | 'beet_seed' | 'leek_seed' | 'onion_seed' | 'pepper_seed' | 'berry_seed' | 'brown_cap_seed' | 'sunmelon_seed' | 'honey_root_seed'
   // MI-8 FIELD AND CASK
-  | 'barley_seed' | 'cabbage_seed' | 'parsnip_seed' | 'butter_squash_seed' | 'hedge_plum_seed' | 'emberroot_seed';
+  | 'barley_seed' | 'cabbage_seed' | 'parsnip_seed' | 'butter_squash_seed' | 'hedge_plum_seed' | 'emberroot_seed'
+  | 'wheat_seed';
 /** Every block has a seed (step BG6): `<block id>_seed`; planted, it grows blocks. */
 export type BlockSeedId = `${BlockId}_seed`;
 /** Seeds that only splicing makes (step BG7, shared/data/spliceSeeds.json): they grow drinks, furniture, clothes and rarer goods. */
@@ -354,7 +361,8 @@ export type SeedId = CropSeedId | BlockSeedId | SpliceSeedId | SaplingId;
 export type CropId = 'turnip' | 'potato' | 'carrot' | 'pumpkin' | 'glowcap'
   | 'beet' | 'leek' | 'onion' | 'pepper' | 'berry' | 'brown_cap' | 'sunmelon' | 'honey_root'
   // MI-8 FIELD AND CASK
-  | 'barley' | 'cabbage' | 'parsnip' | 'butter_squash' | 'hedge_plum' | 'emberroot';
+  | 'barley' | 'cabbage' | 'parsnip' | 'butter_squash' | 'hedge_plum' | 'emberroot'
+  | 'wheat';
 export type FoodId = 'roasted_turnip' | 'potato_stew' | 'carrot_soup' | 'pumpkin_pie' | 'glowcap_broth' | 'grilled_perch' | 'carp_stew' | 'eel_pie'
   | 'pickled_beets' | 'beet_stew' | 'leek_broth' | 'onion_tart' | 'pepper_roast' | 'berry_pudding' | 'cap_skewers' | 'hearty_hotpot' | 'sunmelon_tart' | 'honeyed_roots'
   // MI-2 FISH KITCHEN (docs/PLAN-MORE-ITEMS-10DEC.md): ten dishes from fish that had no dish.
@@ -369,6 +377,8 @@ export type FoodId = 'roasted_turnip' | 'potato_stew' | 'carrot_soup' | 'pumpkin
   // LEARNING RECIPES (SAVE 74): twelve dishes with their own way to be learned (recipePages.json).
   | 'salt_crust_potatoes' | 'kelp_barley_broth' | 'minted_mash' | 'bone_broth' | 'salt_baked_dace' | 'miners_pasty' | 'honey_cakes' | 'smoked_trout'
   | 'puddocks_stew' | 'full_garden_pie' | 'lantern_feast' | 'long_table_roast'
+  // THE KITCHEN CHAIN (SAVE 75): two loaves from the oven and the kroket.
+  | 'bread' | 'sukerbole' | 'kroket'
   | SlotFoodId;
 /** TC 7 free-slot dishes (slotRecipes.ts expands template x family member into `<template>_<member>`). */
 export type SlotFoodId = `${'root_pot' | 'root_roast'}_${CropId}` | `fruit_glaze_${CropId}` | `fish_pie_${FishId}`;

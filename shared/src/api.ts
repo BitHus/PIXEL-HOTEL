@@ -72,6 +72,7 @@ import type { UndoCell } from './blockUndo.ts';
 import type { Guest, Mess } from './tavern.ts';
 import type { Brew } from './brewing.ts';
 import type { Cook, StirGrade } from './cooking.ts';
+import type { Work } from './stations.ts';
 import type { Cask, CaskView } from './casks.ts';
 import type { Tap } from './taps.ts';
 import type { StashSlot } from './stash.ts';
@@ -163,6 +164,8 @@ export interface TavernView {
   brews: Brew[];
   /** What cooks on the stoves (stove uid, dish, how many, the time it is ready; step K1). */
   cooks: Cook[];
+  /** THE KITCHEN CHAIN: the batches on the mill, the prep tables and the oven (stations.ts). */
+  works: Work[];
   /** The drinks on the taps (stand uid, slot, drink, mugs; step T1). */
   taps: Tap[];
   /** 3e FOOD STASH: the plates in the stash slots (piece uid, slot, dish, plates). */
@@ -852,6 +855,10 @@ export interface GameAPI extends RealmGameAPI {
   stirCook(stoveUid: number, heldMs: number): Promise<{ grade: StirGrade; savedMs: number } | null>;
   /** Collects the dishes of a ready batch from a stove (nothing is collected by itself). Null if it is not ready. */
   collectCook(stoveUid: number): Promise<{ food: FoodId; qty: number; gains: GainList } | null>;
+  /** THE KITCHEN CHAIN (stations.ts): a batch of `qty` on an empty mill, prep table or oven (`uid`, or OVEN_UID for the oven in the wall). False = refused. */
+  startWork(uid: number, recipe: string, qty: number): Promise<boolean>;
+  /** Collects the ready batch of a station into the bag. Null if it is not ready. */
+  collectWork(uid: number): Promise<{ item: MaterialId; qty: number; gains: GainList } | null>;
   // ---------- R22-PLACE THE WOODLAND (woods.ts): session flag; the client says where the avatar stands (it checks the reach) ----------
   /** Walked into / out of the woodland. In: its trees, rocks and patches as they are now. Out: the line comes in, [] . */
   woodsVisit(inside: boolean): Promise<WoodsNodeView[]>;

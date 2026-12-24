@@ -16,6 +16,7 @@ import { applyChange } from './ledger.ts';
 import { returnOrphanBrews } from './brewing.ts';
 import { returnOrphanCasks } from './casks.ts';
 import { returnOrphanCooks } from './cooking.ts';
+import { returnOrphanWorks } from './stations.ts';
 import { createRoom, type Room } from './room.ts';
 import type { FurnitureItem, Player, Rect } from './types.ts';
 
@@ -73,7 +74,7 @@ function moveInto(state: GameState, room: Room, list: readonly FurnitureItem[], 
 /** A batch whose machine went to the bag gives its crops back (the same rule as picking a machine up). */
 function settleOrphans(state: GameState): GameState {
   const at = state.tavern.updatedAt;
-  return returnOrphanCasks(returnOrphanCooks(returnOrphanBrews(state, at), at), at);
+  return returnOrphanWorks(returnOrphanCasks(returnOrphanCooks(returnOrphanBrews(state, at), at), at), at);
 }
 
 /**

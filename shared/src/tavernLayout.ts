@@ -27,6 +27,7 @@ import { edgeAdjacent } from './kitchen.ts';
 import { returnOrphanBrews } from './brewing.ts';
 import { returnOrphanCasks } from './casks.ts';
 import { returnOrphanCooks } from './cooking.ts';
+import { returnOrphanWorks } from './stations.ts';
 import { returnOrphanStash } from './stash.ts';
 import { returnOrphanTaps } from './taps.ts';
 import { cellOnFloor, doorZoneRect, rectInsideFloor, rectsOverlap, roomAnnex, roomApart, roomAtLevel, shapeHasApart, startSpotsOf, wallBands, type Room } from './room.ts';
@@ -543,5 +544,5 @@ function settleFloor(state: GameState, id: number, at: number): GameState {
     return { c, r, seed: p.seed as string };
   }), at);
   next = clearDoorSpots(next, id, at).state;
-  return returnOrphanStash(returnOrphanTaps(returnOrphanCasks(returnOrphanCooks(returnOrphanBrews(next, at), at), at), at), at);
+  return returnOrphanWorks(returnOrphanStash(returnOrphanTaps(returnOrphanCasks(returnOrphanCooks(returnOrphanBrews(next, at), at), at), at), at), at);
 }

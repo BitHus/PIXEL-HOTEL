@@ -17,7 +17,7 @@ import { addSeen } from './seen.ts';
 import type { MaterialId, SeenMap } from './types.ts';
 
 /** What a box may ask: the plain crops whose seeds The Seed Barrow sells, in data order. */
-export const FARM_BOX_POOL: readonly CropType[] = CROP_TYPES.filter((c) => !c.spliceOnly && c.seedPrice !== null);
+export const FARM_BOX_POOL: readonly CropType[] = CROP_TYPES.filter((c) => !c.spliceOnly && c.seedPrice !== null && !c.stage);
 
 export interface FarmBox {
   week: number;
