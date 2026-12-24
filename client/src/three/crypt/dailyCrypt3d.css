@@ -151,3 +151,6 @@
   filter: saturate(0.35);
   opacity: 0.7;
 }
+
+/* 24 Dec playtest: 'Enter for 10 gems' ran out of the button at 360 px wide: a long answer takes its own row. */
+#ui .confirm-panel.crypt-entry > .confirm-buttons:not(.exit-buttons) > .btn { flex: 1 1 auto; min-width: max-content; }
