@@ -1,86 +1,9 @@
-// The mine critters that are not slimes or bats: Pebble Mite (a rock with an ore glint; awake it stands on six legs with pincers),
-// Rock Worm (fat pink-brown rings with a toothed maw, out of a ring of broken stone; under ground only cracks show),
+// The mine critters that are not slimes or bats: Rock Worm (fat pink-brown rings with a toothed maw, out of a ring of broken stone; under ground only cracks show),
 // Glint Beetle (a small, fast, shiny blue beetle carrying a sack of gems on its back: harmless, run after it).
 import type * as THREE from 'three';
 import { anticipate, ease, fall, lerp, span, tremble, type MobBuilder } from './mobKit.ts';
 
-const MITE_SCALE = 1.12;
 const BEETLE_SCALE = 1.15;
-
-/** hidden 1 = a lump of ore rock on the floor. Wind-up: the rattle: it rears up, pincers wide, the shell stones jump. */
-export const pebbleMite: MobBuilder = (k) => {
-  const shell = k.joint(k.pose, 'shell', 0, 0.25, -0.03);
-  k.box(shell, 0.54, 0.31, 0.48, 'steel', 0, 0.05, 0, { r: 0.12, soft: true, taper: 0.74 });
-  const stones = k.joint(shell, 'stones', 0, 0.18, 0);
-  k.box(stones, 0.24, 0.16, 0.22, 'silver', -0.11, 0.04, -0.04, { r: 0.06, rot: [0.15, 0.5, 0.2] });
-  k.box(stones, 0.18, 0.13, 0.18, 'slate', 0.14, 0.03, 0.05, { r: 0.05, rot: [-0.1, 0.2, -0.3] });
-  // THE GLINT: the same gold the player digs for.
-  k.spike(stones, 0.065, 0.2, 'gold', 0.07, 0.04, -0.07, { rot: [-0.2, 0, -0.3], sides: 4 });
-  k.gem(stones, 0.06, 'butter', 0.13, 0.12, 0.09, { layer: 'glow' });
-  k.gem(stones, 0.04, 'butter', -0.15, 0.13, 0.07, { layer: 'glow' });
-  const head = k.joint(k.pose, 'head', 0, 0.19, 0.24);
-  k.box(head, 0.32, 0.19, 0.18, 'walnut', 0, 0, 0.02, { r: 0.075 });
-  k.eyes(head, 0.035, 0.118, 0.075, 0.07, 'orange', { angry: 0.3 });
-  const claws = [-1, 1].map((s) => {
-    const c = k.joint(head, `claw${s}`, s * 0.13, -0.04, 0.07);
-    k.bar(c, [0, 0, 0], [s * 0.13, 0, 0.12], 0.07, 'clay');
-    k.bar(c, [s * 0.13, 0, 0.12], [s * 0.04, 0, 0.26], 0.065, 'sand');
-    k.spike(c, 0.035, 0.1, 'cream', s * 0.04, 0, 0.26, { rot: [Math.PI / 2, 0, s * 0.8], sides: 4, outline: false });
-    return c;
-  });
-  const legs: THREE.Group[] = [];
-  for (const s of [-1, 1])
-    for (const [i, z] of [0.14, -0.04, -0.21].entries()) {
-      const leg = k.joint(k.pose, `leg${s}${i}`, s * 0.22, 0.22, z);
-      k.bar(leg, [0, 0, 0], [s * 0.18, 0.04, (1 - i) * 0.04], 0.065, 'walnut');
-      k.bar(leg, [s * 0.18, 0.04, (1 - i) * 0.04], [s * 0.25, -0.2, (1 - i) * 0.07], 0.055, 'clay');
-      legs.push(leg);
-    }
-  k.pose.scale.setScalar(MITE_SCALE);
-  return {
-    height: 0.76, radius: 0.45, tell: 'orange',
-    animate(p) {
-      const hide = ease(p.hidden);
-      const w = anticipate(p.windup) * (1 - hide);
-      const scuttle = p.t * 18;
-      legs.forEach((leg, i) => {
-        const s = i < 3 ? -1 : 1;
-        leg.rotation.y = Math.sin(scuttle + i * 2.1) * 0.45 * p.move;
-        leg.rotation.z = s * Math.max(0, Math.cos(scuttle + i * 2.1)) * 0.3 * p.move;
-        leg.scale.setScalar(Math.max(0.001, 1 - hide));
-      });
-      shell.position.y += Math.sin(p.t * 3) * 0.012 * (1 - hide) - 0.14 * hide;
-      head.position.z -= 0.2 * hide;
-      head.position.y -= 0.06 * hide;
-      head.scale.setScalar(Math.max(0.001, 1 - hide));
-      claws.forEach((c, i) => {
-        const s = i ? 1 : -1;
-        c.rotation.y = s * (Math.max(0, Math.sin(p.t * 5)) * 0.18 + 0.75 * w);
-        c.rotation.x = -0.65 * w;
-      });
-      // The rear-up and the rattle.
-      shell.rotation.x = -0.38 * w;
-      shell.position.y += 0.1 * w;
-      head.position.y += 0.2 * w;
-      head.rotation.x = -0.35 * w;
-      k.pose.position.x += Math.sin(p.t * 47) * 0.035 * span(p.windup, 0, 0.35);
-      stones.position.y += Math.abs(Math.sin(p.t * 31)) * 0.05 * w;
-      stones.rotation.y = Math.sin(p.t * 37) * 0.12 * w;
-      // Death: flips onto its back and the stones spill off.
-      if (p.death > 0) {
-        const d = ease(p.death / 0.55);
-        shell.rotation.z = d * 2.7;
-        shell.position.y += Math.sin(Math.min(1, p.death / 0.5) * Math.PI) * 0.25 - 0.08 * d;
-        fall(head, p.death, { y: 0.08, z: 0.36, rz: 0.5 });
-        legs.forEach((leg, i) => {
-          leg.rotation.z = (i < 3 ? -1 : 1) * d * 0.9;
-        });
-        stones.position.x += d * 0.36;
-        stones.position.y -= d * 0.16;
-      }
-    },
-  };
-};
 
 const SEGMENTS = 5;
 /** The resting S curve, ring by ring (each adds to the one below). */

@@ -142,7 +142,7 @@ describe('3D mobs', () => {
 
   it('uses palette colours only (the graded crypt mobs: a palette colour or a ramp between two, times the baked form shade)', () => {
     const allowed = PALETTE.map((h) => new THREE.Color(h));
-    const GRADED = new Set(['bog_slime', 'twin_ooze', 'rattlebones', 'ash_bowman', 'tomb_ram', 'wickling', 'gloom_bat', 'mimic', 'bone_king']);
+    const GRADED = new Set(['bog_slime', 'twin_ooze', 'rattlebones', 'ash_bowman', 'tomb_ram', 'wickling', 'gloom_bat', 'mimic', 'bone_king', 'pebble_mite']);
     for (const kind of MOB_KINDS.filter((m) => !GRADED.has(m))) {
       createMob(kind, { elite: true }).root.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return;
