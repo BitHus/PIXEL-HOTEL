@@ -5,7 +5,7 @@ import { barFront } from './barFront.ts';
 import { mergeInto, staticMeshes } from './mergeStatic.ts';
 import { furnitureModel, HAND_MADE } from '../models.ts';
 import { U } from '../kit.ts';
-import { craftFinish } from '../models/craft.ts';
+import { finishMaterialLean } from '../models/finish.ts';
 
 const none = new Set<number>();
 const row = (facing: Facing = 'down') => {
@@ -25,7 +25,7 @@ describe('tavern bar front', () => {
     const segment = new THREE.Group();
     HAND_MADE.bar!(segment, 1, 1);
     const materials = staticMeshes(segment).map(m => m.material);
-    for (const tone of ['oak', 'petrol', 'brass'] as const) expect(materials).toContain(craftFinish(tone));
+    expect(materials).toContain(finishMaterialLean());
     for (const part of barFront(row(), none, none)) expect(materials).toContain(part.material);
   });
 

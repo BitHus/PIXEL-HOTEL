@@ -12,6 +12,7 @@ import { C as CHARM, type Part, type Ramp, withCharmDetail } from '../fx/charmGe
 import { DRINK_HANDLE_ANGLE, drinkCharmLayers, type DrinkTier } from '../fx/drinkCharms3d.ts';
 import { DRINK_CHARMS } from '../fx/iconBakeList.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { finishNeeds } from '../models/finish.ts';
 import { fitsHouse, houseMaterial, houseVertices } from '../room/houseMaterial.ts';
 import { clusterShape, paletteFinish, SHADOW_ONLY_LAYER } from '../room/mergeStatic.ts';
 import { glassShell, put, solid, type C } from './carryKit.ts';
@@ -179,7 +180,7 @@ function proxyMaterial(side: THREE.Side): THREE.Material {
 /** The attributes a material reads besides position and normal (a map reads uv, vertexColors reads color). */
 function extraOf(m: THREE.Material): string[] {
   const s = m as THREE.MeshStandardMaterial;
-  return [...(s.map ? ['uv'] : []), ...(s.vertexColors ? ['color'] : [])];
+  return [...(s.map ? ['uv'] : []), ...(finishNeeds(s) ?? (s.vertexColors ? ['color'] : []))];
 }
 
 /** A placed, non-indexed copy with position + normal (+ `keep`) (+ a flat colour when `paint` is given). */

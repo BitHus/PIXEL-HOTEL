@@ -56,6 +56,11 @@ export interface FinishOpts {
   budget?: number;
   /** Small baked lamps, in the space of the standing model. */
   lights?: readonly FinishLight[];
+  /**
+   * For a room full of things (24 Dec: furniture): only the pattern and the edges, packed small (16 bytes a corner), no coat and no lamps, a
+   * coarser shadow grid. Draw it with finishMaterialLean(). Many models in one batch cost ONE draw call together.
+   */
+  lean?: boolean;
 }
 
 // ---- the shared pattern ----
@@ -179,11 +184,14 @@ const WELD = 4000;
 const vertexKey = (x: number, y: number, z: number): number => ((Math.round(x * WELD) + 65536) * 131072 + (Math.round(y * WELD) + 65536)) * 131072 + (Math.round(z * WELD) + 65536);
 /** Edge distances: below FAR = a worn (outer) edge, FAR and up = a hollow one, 2 x FAR = no edge. */
 const FAR = 10;
+/** The lean form keeps the pattern's place as a share of this (a part longer than this many repeats does not exist). */
+const FIN_MAX = 16;
 const HARD = Math.cos(0.4);
 
 interface Shells { shell: Int32Array; count: number; edges: Float32Array; along: THREE.Vector3[]; mid: THREE.Vector3[] }
 
 function shellsOf(pos: ArrayLike<number>, nor: ArrayLike<number>): Shells {
+  // Plain numbers instead of vectors: this runs for every triangle of every model the first time it is seen.
   const tris = pos.length / 9;
   const ids = new Map<number, number>();
   const vid = new Int32Array(tris * 3);
@@ -193,50 +201,64 @@ function shellsOf(pos: ArrayLike<number>, nor: ArrayLike<number>): Shells {
     if (id === undefined) ids.set(k, (id = ids.size));
     vid[i] = id;
   }
-  const P = (i: number): THREE.Vector3 => new THREE.Vector3(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
-  const fn: THREE.Vector3[] = [];
-  const flat: boolean[] = [];
+  const fn = new Float64Array(tris * 3);
+  const flat = new Uint8Array(tris);
   for (let t = 0; t < tris; t++) {
-    const a = P(t * 3);
-    const n = P(t * 3 + 1).sub(a).cross(P(t * 3 + 2).sub(a)).normalize();
-    fn.push(n);
-    let f = true;
-    for (let k = 0; k < 9; k += 3) if (nor[t * 9 + k]! * n.x + nor[t * 9 + k + 1]! * n.y + nor[t * 9 + k + 2]! * n.z < 0.992) f = false;
-    flat.push(f);
+    const o = t * 9;
+    const ux = pos[o + 3]! - pos[o]!;
+    const uy = pos[o + 4]! - pos[o + 1]!;
+    const uz = pos[o + 5]! - pos[o + 2]!;
+    const vx = pos[o + 6]! - pos[o]!;
+    const vy = pos[o + 7]! - pos[o + 1]!;
+    const vz = pos[o + 8]! - pos[o + 2]!;
+    const x = uy * vz - uz * vy;
+    const y = uz * vx - ux * vz;
+    const z = ux * vy - uy * vx;
+    const l = Math.sqrt(x * x + y * y + z * z) || 1;
+    fn[t * 3] = x / l;
+    fn[t * 3 + 1] = y / l;
+    fn[t * 3 + 2] = z / l;
+    let f = 1;
+    for (let k = o; k < o + 9; k += 3) if ((nor[k]! * x + nor[k + 1]! * y + nor[k + 2]! * z) / l < 0.992) f = 0;
+    flat[t] = f;
   }
+  const facing = (t: number, o: number): number => fn[t * 3]! * fn[o * 3]! + fn[t * 3 + 1]! * fn[o * 3 + 1]! + fn[t * 3 + 2]! * fn[o * 3 + 2]!;
   // Side e of triangle t runs from corner e to corner e + 1.
-  const sides = new Map<number, number[]>();
+  const next = (s: number): number => (s % 3 === 2 ? s - 2 : s + 1);
+  const sides = new Map<number, number>(); // the first side here; `twin` = the second (a third or more is let be)
+  const twin = new Int32Array(tris * 3).fill(-1);
   const size = ids.size;
   for (let s = 0; s < tris * 3; s++) {
-    const t = Math.floor(s / 3);
-    const [a, b] = [vid[s]!, vid[t * 3 + ((s % 3) + 1) % 3]!];
-    const k = Math.min(a, b) * size + Math.max(a, b);
+    const a = vid[s]!;
+    const b = vid[next(s)]!;
+    const k = a < b ? a * size + b : b * size + a;
     const l = sides.get(k);
-    if (l) l.push(s);
-    else sides.set(k, [s]);
+    if (l === undefined) sides.set(k, s);
+    else if (twin[l]! < 0) twin[l] = s;
   }
   const near = new Int32Array(tris * 3).fill(-1); // the triangle over a side
   /** 0 = runs on, 1 = an outer edge, 2 = a hollow. */
   const kind = new Uint8Array(tris * 3);
   const bevel = new Uint8Array(tris);
-  const nAt = (t: number, id: number): THREE.Vector3 => {
-    for (let c = 0; c < 3; c++) if (vid[t * 3 + c] === id) return new THREE.Vector3(nor[(t * 3 + c) * 3], nor[(t * 3 + c) * 3 + 1], nor[(t * 3 + c) * 3 + 2]);
-    return fn[t]!;
-  };
-  for (const l of sides.values()) {
-    if (l.length === 1) kind[l[0]!] = 1;
-    if (l.length < 2) continue;
-    const [s, r] = [l[0]!, l[1]!];
-    const [t, o] = [Math.floor(s / 3), Math.floor(r / 3)];
+  /** Where the normal of triangle t at point id is written. */
+  const nAt = (t: number, id: number): number => (vid[t * 3] === id ? t * 9 : vid[t * 3 + 1] === id ? t * 9 + 3 : t * 9 + 6);
+  for (const s of sides.values()) {
+    const r = twin[s]!;
+    if (r < 0) {
+      kind[s] = 1;
+      continue;
+    }
+    const t = Math.floor(s / 3);
+    const o = Math.floor(r / 3);
     near[s] = o;
     near[r] = t;
-    const bend = fn[t]!.dot(fn[o]!);
-    if (bend > HARD) continue;
-    const id = vid[s]!;
-    const split = nAt(t, id).dot(nAt(o, id)) < 0.94;
+    if (facing(t, o) > HARD) continue;
+    const n1 = nAt(t, vid[s]!);
+    const n2 = nAt(o, vid[s]!);
+    const split = nor[n1]! * nor[n2]! + nor[n1 + 1]! * nor[n2 + 1]! + nor[n1 + 2]! * nor[n2 + 2]! < 0.94;
     if (!split && flat[t] === flat[o]) continue;
-    const third = r % 3 === 0 ? 2 : (r % 3) - 1;
-    const hollow = P(o * 3 + third).sub(P(s)).dot(fn[t]!) > 1e-5;
+    const third = next(next(r)) * 3;
+    const hollow = (pos[third]! - pos[s * 3]!) * fn[t * 3]! + (pos[third + 1]! - pos[s * 3 + 1]!) * fn[t * 3 + 1]! + (pos[third + 2]! - pos[s * 3 + 2]!) * fn[t * 3 + 2]! > 1e-5;
     kind[s] = kind[r] = hollow ? 2 : 1;
     if (!split) bevel[flat[t] ? o : t] = 1;
   }
@@ -248,63 +270,98 @@ function shellsOf(pos: ArrayLike<number>, nor: ArrayLike<number>): Shells {
     if (shell[first]! >= 0) continue;
     const list = [first];
     shell[first] = count;
-    const ways: { d: THREE.Vector3; w: number }[] = [];
-    const box = new THREE.Box3();
+    const ways: { x: number; y: number; z: number; w: number }[] = [];
+    const lo = [Infinity, Infinity, Infinity];
+    const hi = [-Infinity, -Infinity, -Infinity];
     for (let i = 0; i < list.length; i++) {
       const t = list[i]!;
       for (let e = 0; e < 3; e++) {
         const s = t * 3 + e;
-        box.expandByPoint(P(s));
+        for (let c = 0; c < 3; c++) {
+          const v = pos[s * 3 + c]!;
+          if (v < lo[c]!) lo[c] = v;
+          if (v > hi[c]!) hi[c] = v;
+        }
         const o = near[s]!;
         if (o >= 0 && shell[o]! < 0) {
           shell[o] = count;
           list.push(o);
         }
         if (!kind[s]) continue;
-        const d = P(t * 3 + ((e + 1) % 3)).sub(P(s));
-        const len = d.length();
+        const q = next(s) * 3;
+        let x = pos[q]! - pos[s * 3]!;
+        let y = pos[q + 1]! - pos[s * 3 + 1]!;
+        let z = pos[q + 2]! - pos[s * 3 + 2]!;
+        const len = Math.sqrt(x * x + y * y + z * z);
         if (len < 1e-5) continue;
-        d.divideScalar(len);
-        const w = ways.find((q) => Math.abs(q.d.dot(d)) > 0.97);
+        x /= len;
+        y /= len;
+        z /= len;
+        const w = ways.find((d) => Math.abs(d.x * x + d.y * y + d.z * z) > 0.97);
         if (w) w.w += len * len;
-        else if (ways.length < 40) ways.push({ d, w: len * len });
+        else if (ways.length < 40) ways.push({ x, y, z, w: len * len });
       }
     }
-    const span = box.getSize(new THREE.Vector3());
-    const best = ways.sort((a, b) => b.w - a.w)[0]?.d;
-    along.push(best ?? (span.y >= span.x && span.y >= span.z ? new THREE.Vector3(0, 1, 0) : span.x >= span.z ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1)));
-    mid.push(box.getCenter(new THREE.Vector3()));
+    const sx = hi[0]! - lo[0]!;
+    const sy = hi[1]! - lo[1]!;
+    const sz = hi[2]! - lo[2]!;
+    const best = ways.sort((a, b) => b.w - a.w)[0];
+    along.push(best ? new THREE.Vector3(best.x, best.y, best.z) : sy >= sx && sy >= sz ? new THREE.Vector3(0, 1, 0) : sx >= sz ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1));
+    mid.push(new THREE.Vector3((lo[0]! + hi[0]!) / 2, (lo[1]! + hi[1]!) / 2, (lo[2]! + hi[2]!) / 2));
     count++;
   }
   // How far each corner lies from (at most four of) the edges of the flat face its triangle is part of.
   const edges = new Float32Array(tris * 12).fill(FAR * 2);
+  /** How far corner c lies inside the line through a with the inward way (mx, my, mz). */
+  const off = (c: number, a: number, mx: number, my: number, mz: number): number => (pos[c * 3]! - pos[a * 3]!) * mx + (pos[c * 3 + 1]! - pos[a * 3 + 1]!) * my + (pos[c * 3 + 2]! - pos[a * 3 + 2]!) * mz;
+  const face: number[] = [];
   for (let t = 0; t < tris; t++) {
     if (bevel[t]) {
       for (let c = 0; c < 3; c++) edges[(t * 3 + c) * 4] = 0;
       continue;
     }
-    const face = [t];
-    for (let i = 0, end = 1; i < face.length && face.length < 9; i++) {
+    face.length = 0;
+    face.push(t);
+    for (let i = 0; i < face.length && face.length < 9; i++) {
       for (let e = 0; e < 3; e++) {
         const s = face[i]! * 3 + e;
         const o = near[s]!;
-        if (!kind[s] && o >= 0 && !bevel[o] && fn[o]!.dot(fn[t]!) > 0.97 && !face.includes(o)) face.push(o);
+        if (!kind[s] && o >= 0 && !bevel[o] && facing(o, t) > 0.97 && !face.includes(o)) face.push(o);
       }
-      if (i === end) end = face.length;
     }
-    const lines: { d: number[]; low: number }[] = [];
+    const lines: { a: number; b: number; c: number; far: number; low: number }[] = [];
     for (const o of face)
       for (let e = 0; e < 3; e++) {
         const s = o * 3 + e;
         if (!kind[s]) continue;
-        const a = P(s);
-        const m = fn[o]!.clone().cross(P(o * 3 + ((e + 1) % 3)).sub(a)).normalize();
-        if (o !== t && face.some((q) => [0, 1, 2].some((c) => P(q * 3 + c).sub(a).dot(m) < -0.004))) continue;
-        const d = [0, 1, 2].map((c) => Math.max(0, P(t * 3 + c).sub(a).dot(m)));
-        if (lines.some((l) => l.d.every((v, c) => Math.abs((v % FAR) - d[c]!) < 1e-3))) continue;
-        lines.push({ d: d.map((v) => Math.min(v, FAR - 1) + (kind[s] === 2 ? FAR : 0)), low: Math.min(...d) - (o === t ? 1 : 0) });
+        const q = next(s) * 3;
+        const ex = pos[q]! - pos[s * 3]!;
+        const ey = pos[q + 1]! - pos[s * 3 + 1]!;
+        const ez = pos[q + 2]! - pos[s * 3 + 2]!;
+        const nx = fn[o * 3]!;
+        const ny = fn[o * 3 + 1]!;
+        const nz = fn[o * 3 + 2]!;
+        let mx = ny * ez - nz * ey;
+        let my = nz * ex - nx * ez;
+        let mz = nx * ey - ny * ex;
+        const l = Math.sqrt(mx * mx + my * my + mz * mz) || 1;
+        mx /= l;
+        my /= l;
+        mz /= l;
+        if (o !== t && face.some((f) => off(f * 3, s, mx, my, mz) < -0.004 || off(f * 3 + 1, s, mx, my, mz) < -0.004 || off(f * 3 + 2, s, mx, my, mz) < -0.004)) continue;
+        const a = Math.max(0, off(t * 3, s, mx, my, mz));
+        const b = Math.max(0, off(t * 3 + 1, s, mx, my, mz));
+        const c = Math.max(0, off(t * 3 + 2, s, mx, my, mz));
+        if (lines.some((d) => Math.abs(d.a - a) < 1e-3 && Math.abs(d.b - b) < 1e-3 && Math.abs(d.c - c) < 1e-3)) continue;
+        lines.push({ a: Math.min(a, FAR - 1), b: Math.min(b, FAR - 1), c: Math.min(c, FAR - 1), far: kind[s] === 2 ? FAR : 0, low: Math.min(a, b, c) - (o === t ? 1 : 0) });
       }
-    lines.sort((a, b) => a.low - b.low).slice(0, 4).forEach((l, i) => l.d.forEach((v, c) => (edges[(t * 3 + c) * 4 + i] = v)));
+    if (lines.length > 4) lines.sort((a, b) => a.low - b.low);
+    for (let i = 0; i < Math.min(4, lines.length); i++) {
+      const l = lines[i]!;
+      edges[t * 12 + i] = l.a + l.far;
+      edges[t * 12 + 4 + i] = l.b + l.far;
+      edges[t * 12 + 8 + i] = l.c + l.far;
+    }
   }
   return { shell, count, edges, along, mid };
 }
@@ -332,18 +389,31 @@ class Grid {
     this.nz = Math.ceil(s.z) + 1;
     this.cells = new Uint8Array(this.nx * this.ny * this.nz);
   }
+  /** Marks the cells a triangle runs through: rows along its two sides from the corner opposite the shortest side, so a sliver costs few points. */
   fill(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3): void {
-    const long = Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a));
-    const k = Math.max(1, Math.ceil(long / (this.cell * 0.7)));
-    for (let i = 0; i <= k; i++)
-      for (let j = 0; j <= k - i; j++) {
-        const [u, v] = [i / k, j / k];
-        const w = 1 - u - v;
-        const x = Math.round((a.x * w + b.x * u + c.x * v - this.min.x) / this.cell);
-        const y = Math.round((a.y * w + b.y * u + c.y * v - this.min.y) / this.cell);
-        const z = Math.round((a.z * w + b.z * u + c.z * v - this.min.z) / this.cell);
+    const ab = a.distanceToSquared(b);
+    const bc = b.distanceToSquared(c);
+    const ca = c.distanceToSquared(a);
+    if (bc < ab && bc <= ca) this.rows(a, b, c, Math.max(ab, ca), bc);
+    else if (ca < ab) this.rows(b, c, a, Math.max(ab, bc), ca);
+    else this.rows(c, a, b, Math.max(bc, ca), ab);
+  }
+  private rows(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, long: number, short: number): void {
+    const step = this.cell * 0.7;
+    const n = Math.max(1, Math.ceil(Math.sqrt(long) / step));
+    const wide = Math.sqrt(short) / step;
+    for (let i = 0; i <= n; i++) {
+      const k = i / n;
+      const m = Math.ceil(wide * k);
+      for (let j = 0; j <= m; j++) {
+        const v = m ? (k * j) / m : 0;
+        const u = k - v;
+        const x = Math.round((a.x + (b.x - a.x) * u + (c.x - a.x) * v - this.min.x) / this.cell);
+        const y = Math.round((a.y + (b.y - a.y) * u + (c.y - a.y) * v - this.min.y) / this.cell);
+        const z = Math.round((a.z + (b.z - a.z) * u + (c.z - a.z) * v - this.min.z) / this.cell);
         this.cells[(y * this.nz + z) * this.nx + x] = 1;
       }
+    }
   }
   /** How full it is round a point, 0..1. */
   at(px: number, py: number, pz: number): number {
@@ -472,7 +542,7 @@ export function finishParts(parts: readonly FinishPart[], o: FinishOpts = {}): v
   });
   if (!work.length) return;
   const size = box.getSize(new THREE.Vector3());
-  const grid = new Grid(box, Math.max(0.02, Math.max(size.x, size.y, size.z) / 64), foot > 0);
+  const grid = new Grid(box, Math.max(o.lean ? 0.03 : 0.02, Math.max(size.x, size.y, size.z) / (o.lean ? 44 : 64)), foot > 0);
   const [A, B, C] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   let total = 0;
   for (const w of work) {
@@ -606,15 +676,23 @@ export function finishParts(parts: readonly FinishPart[], o: FinishOpts = {}): v
         lit[i * 3 + 2]! += l.color.b * f;
       }
     }
-    geo.setAttribute('aLamp', new THREE.BufferAttribute(lit, 3));
+    if (o.lean) {
+      geo.deleteAttribute('aCoat');
+      geo.setAttribute('aFin', new THREE.BufferAttribute(Int16Array.from(fin, (v) => Math.round((v / FIN_MAX) * 32767)), 4, true));
+      geo.setAttribute('aEdge', new THREE.BufferAttribute(Uint16Array.from(geo.attributes.aEdge!.array, (v) => Math.round((v / (FAR * 2)) * 65535)), 4, true));
+    } else geo.setAttribute('aLamp', new THREE.BufferAttribute(lit, 3));
     geo.boundingBox = null;
     geo.boundingSphere = null;
   }
 }
 
 /** Puts the drawing side into a standard material's shader (call from onBeforeCompile; give the material a customProgramCacheKey). */
-export function finishHook(sh: { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string }, lamp: { value: number } = { value: 1 }): void {
+export function finishHook(sh: { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string }, lamp: { value: number } = { value: 1 }, lean = false): void {
   sh.uniforms.uFin = { value: finishTexture() };
+  if (lean) {
+    hookLean(sh);
+    return;
+  }
   sh.uniforms.uFinLamp = lamp;
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', '#include <common>\nattribute vec4 aFin;\nattribute vec4 aEdge;\nattribute vec4 aCoat;\nattribute vec3 aLamp;\nvarying vec4 vFin;\nvarying vec4 vEdge;\nvarying vec4 vCoat;\nvarying vec3 vLamp;')
@@ -675,6 +753,34 @@ export function finishHook(sh: { uniforms: Record<string, { value: unknown }>; v
       #include <opaque_fragment>`);
 }
 
+/** How much of the pattern a lean model shows (1 = all). */
+const LEAN_GRAIN = 0.72;
+/** The same drawing without coat and lamps; the two attributes are unpacked. Made from finishHook's own text, so both always look alike. */
+function hookLean(sh: { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string }): void {
+  const full = { uniforms: {}, vertexShader: sh.vertexShader, fragmentShader: sh.fragmentShader };
+  finishHook(full);
+  const swap = (s: string, pairs: readonly (readonly [string, string])[]): string => pairs.reduce((t, [a, b]) => {
+    if (!t.includes(a)) throw new Error(`finish: ${a} is gone`);
+    return t.replace(a, b);
+  }, s);
+  sh.vertexShader = swap(full.vertexShader, [
+    ['attribute vec4 aCoat;\nattribute vec3 aLamp;', ''],
+    ['varying vec4 vCoat;\nvarying vec3 vLamp;', ''],
+    ['vFin = aFin;', `vFin = aFin * ${FIN_MAX.toFixed(1)};`],
+    ['vEdge = aEdge;', `vEdge = aEdge * ${(FAR * 2).toFixed(1)};`],
+    ['vCoat = aCoat;\n  vLamp = aLamp;', ''],
+  ]);
+  sh.fragmentShader = swap(full.fragmentShader, [
+    ['uniform float uFinLamp;', ''],
+    ['varying vec4 vCoat;', ''],
+    ['varying vec3 vLamp;', ''],
+    ['mix(diffuseColor.rgb, vCoat.rgb, smoothstep(0.44, 0.56, vCoat.a + (finT.g - 0.5) * 1.1 * step(0.001, vCoat.a)))', 'diffuseColor.rgb'],
+    ['finC *= finT.r * 2.0;', `finC *= mix(1.0, finT.r * 2.0, ${LEAN_GRAIN.toFixed(2)});`],
+    ['+ vec3(0.035, 0.026, 0.019), finWorn * 0.62)', '+ vec3(0.035, 0.026, 0.019), finWorn * 0.48)'],
+    ['outgoingLight += (diffuseColor.rgb * 0.85 + 0.02) * vLamp * uFinLamp;', ''],
+  ]);
+}
+
 let shared: THREE.MeshStandardMaterial | null = null;
 /** The one shared material for finished things that stand still or need no uniforms of their own. */
 export function finishMaterial(): THREE.MeshStandardMaterial {
@@ -683,6 +789,29 @@ export function finishMaterial(): THREE.MeshStandardMaterial {
   shared.onBeforeCompile = (sh) => finishHook(sh);
   shared.customProgramCacheKey = () => 'finish1';
   return shared;
+}
+
+let small: THREE.MeshStandardMaterial | null = null;
+/** The attributes a material of this file reads besides position and normal (null = not one of ours): whoever merges or copies geometry keeps them. */
+export const finishNeeds = (m: THREE.Material): readonly string[] | null => (m.userData.finishNeeds as string[] | undefined) ?? null;
+/** The one material of everything finished with `lean` (rooms full of furniture). Its grain is calmer: it fills the picture. */
+export function finishMaterialLean(): THREE.MeshStandardMaterial {
+  if (small) return small;
+  small = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0 });
+  small.name = 'finishLean';
+  small.userData.finishNeeds = ['color', 'aFin', 'aEdge'];
+  hookOf(small);
+  return small;
+}
+const hookOf = (m: THREE.Material): void => {
+  m.onBeforeCompile = (sh) => finishHook(sh, undefined, true);
+  m.customProgramCacheKey = () => 'finishLean1';
+};
+/** A copy of a material (a see-through one, say) that keeps the finish: three's clone() forgets the shader hook. */
+export function cloneFinished(m: THREE.Material): THREE.Material {
+  const c = m.clone();
+  if (finishNeeds(m)) hookOf(c);
+  return c;
 }
 
 export interface FinishObjectOpts extends FinishOpts {

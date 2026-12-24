@@ -8,6 +8,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { flames } from '../kit.ts';
 import { ISO_PITCH } from '../core/isoCamera.ts';
+import { finishNeeds } from '../models/finish.ts';
 import { fitsHouse, houseMaterial, housePattern, houseVertices } from './houseMaterial.ts';
 import { hasLean, hiddenIn, keepTriangles, leanLook, leanShadow, type Solid, solidOf } from '../models/leanTwin.ts';
 
@@ -188,13 +189,13 @@ function paint(geo: THREE.BufferGeometry, c: THREE.Color): void {
 }
 
 /** A copy of `src` placed by `matrix`, non-indexed, with only the attributes in `keep` (uv filled with zeros when kept but missing). */
-function placed(src: THREE.BufferGeometry, matrix: THREE.Matrix4, keepUv: boolean, keepColor = false): THREE.BufferGeometry {
+function placed(src: THREE.BufferGeometry, matrix: THREE.Matrix4, keepUv: boolean, keepColor = false, needs: readonly string[] | null = null): THREE.BufferGeometry {
   const geo = src.index ? src.toNonIndexed() : src.clone();
-  for (const name of Object.keys(geo.attributes)) if (name !== 'position' && !(keepColor && name === 'color') && (!keepUv || (name !== 'normal' && name !== 'uv'))) geo.deleteAttribute(name);
+  for (const name of Object.keys(geo.attributes)) if (name !== 'position' && !(keepColor && name === 'color') && (!keepUv || (name !== 'normal' && (needs ? !needs.includes(name) : name !== 'uv')))) geo.deleteAttribute(name);
   // TROPHIES 9 DEC: a vertex-colour material (softBake pieces: the trophies) keeps its tones; dropping them drew the piece BLACK in rooms.
   // A geometry without colours under such a material gets white, so the batch's attributes always match.
   if (keepColor && !geo.attributes.color) geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array((geo.attributes.position as THREE.BufferAttribute).count * 3).fill(1), 3));
-  if (keepUv && !geo.attributes.uv) geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((geo.attributes.position as THREE.BufferAttribute).count * 2), 2));
+  if (keepUv && !needs && !geo.attributes.uv) geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((geo.attributes.position as THREE.BufferAttribute).count * 2), 2));
   geo.applyMatrix4(matrix);
   return geo;
 }
@@ -240,7 +241,7 @@ export function mergeInto(meshes: readonly THREE.Mesh[], into: THREE.Object3D, o
     // HOTEL 10 DEC: a baked model carries its one-segment look as geometry.userData.lite (models/common.ts bake).
     const liteSrc = (src.userData.lite as THREE.BufferGeometry | undefined) ?? liteLook(src);
     const leanSrc = lean ? leanLook(src) : null;
-    let geo = placed(leanSrc ?? (lite ? liteSrc : src), m, true, (mat as THREE.MeshStandardMaterial).vertexColors === true);
+    let geo = placed(leanSrc ?? (lite ? liteSrc : src), m, true, (mat as THREE.MeshStandardMaterial).vertexColors === true, finishNeeds(mat));
     front = mat.side === THREE.FrontSide;
     if (lean && m.determinant() > 0 && (front || solids.length > 0)) {
       const kept = keepTriangles(geo, seen);

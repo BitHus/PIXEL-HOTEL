@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { BUILD_CELL, footprintRect, getFurnitureType, rectsOverlap, hasOnOff, inStaffZone, isPublicRoomId, kitchenZone, staffZones, topRect, wallHookBlocked, wallRuns, WALL_SIDES, type AvatarLook, type FurnitureItem, type Point, type Rect, type Room, type WallRun, type WallSide } from '@pixel-hotel/shared';
 import { dropFlames, U } from '../kit.ts';
+import { cloneFinished } from '../models/finish.ts';
 import { furnitureModel, SURFACE_Y } from '../models.ts';
 import { outfitDummy3d } from '../people/outfitDummy3d.ts';
 import { YAW } from '../core/facing.ts';
@@ -74,7 +75,7 @@ const faded = new WeakMap<THREE.Material, THREE.Material>();
 function fadedMaterial(m: THREE.Material): THREE.Material {
   let f = faded.get(m);
   if (!f) {
-    f = m.clone();
+    f = cloneFinished(m);
     f.transparent = true;
     f.opacity = FADE_OPACITY;
     f.depthWrite = false;
