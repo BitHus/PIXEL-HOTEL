@@ -21,5 +21,5 @@ it('puts the box on the right block of a stack', () => {
   const low = blockBoxes('stone', room);
   expect(low).toHaveLength(1);
   expect(low[0]!.max.y).toBeCloseTo(top - BLOCK_H);
-  expect([low[0]!.min.x, low[0]!.max.z]).toEqual([expect.closeTo(2.02), expect.closeTo(3.98)]);
+  expect([low[0]!.min.x, low[0]!.max.z]).toEqual([expect.closeTo(2), expect.closeTo(4)]);
 });
