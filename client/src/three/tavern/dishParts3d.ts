@@ -1,0 +1,292 @@
+// The parts every table dish is made of (dishModels3d.ts): crockery, vegetables, fish, crusts and small garnishes. All low (a dish stays
+// under 500 triangles), all from the same vocabulary as the bag icons (fx/dishCharms3d.ts): cream pottery bowl with a sky glaze band,
+// iron pot, clay pie dish, coloured plate rims. Fish take their body numbers and colours from the bag fish (fx/fishCharms3d.ts).
+import * as THREE from 'three';
+import { C as CHARM, taper, withCharmDetail } from '../fx/charmGeo.ts';
+import { FISH_CHARMS, fishLookOf } from '../fx/fishCharms3d.ts';
+import { put, skin, solid, sp, steam, type C, type Station } from './carryKit.ts';
+
+type G = THREE.Object3D;
+/** Places a part: x, y, z, then leaned about z, then turned about y (`rx` first: rolls a fish onto its side). */
+export function set<T extends G>(o: T, x: number, y: number, z: number, turn = 0, lean = 0, rx = 0): T {
+  o.position.set(x, y, z);
+  o.rotation.set(rx, turn, lean, 'YZX');
+  return o;
+}
+const group = (p: G): THREE.Group => {
+  const g = new THREE.Group();
+  p.add(g);
+  return g;
+};
+
+// ---- crockery (never `contents`: it stays when the dish is eaten) ----
+/** The height food stands on in a plate, on a board, and of the soup in a bowl / pot. */
+export const PLATE_Y = 0.045;
+export const BOARD_Y = 0.034;
+export const SOUP_Y = 0.123;
+/** A hollow bowl (cream pottery, a glaze band, a white lip) with its soup just under the lip. */
+export function bowl(g: G, soup: C, band: C = 'sky', lip: C = 'white', sides = 12): void {
+  skin(g, [[0.078, 0], [0.086, 0.026], [0.134, 0.074], [0.151, 0.1], [0.161, 0.13], [0.15, 0.142], [0.135, 0.13], [0.1, 0.06], [0, 0.045]], sides,
+    (b) => (b === 0 ? 'tan' : b === 2 ? band : b === 4 || b === 5 ? lip : 'cream'));
+  put(g, new THREE.CircleGeometry(0.133, sides), soup, 0, SOUP_Y, 0, true).rotation.x = -Math.PI / 2;
+}
+/** The iron pot: a round belly, a steel lip, two ears; `body` / `lip` / `ear` recolour it, no `ear` = none (Puddock's frog pot). */
+export function pot(g: G, soup: C, body: C = 'slate', lip: C = 'steel', ear: C | null = 'dusk'): void {
+  skin(g, [[0.07, 0], [0.128, 0.03], [0.156, 0.075], [0.146, 0.112], [0.158, 0.128], [0.148, 0.141], [0.134, 0.13], [0.1, 0.05], [0, 0.04]], 12, (b) => (b === 3 || b === 4 || b === 5 ? lip : body));
+  if (ear) for (const s of [-1, 1]) put(g, new THREE.TorusGeometry(0.03, 0.011, 3, 5, Math.PI), ear, s * 0.147, 0.09, 0).rotation.set(Math.PI / 2, 0, -s * Math.PI / 2);
+  put(g, new THREE.CircleGeometry(0.132, 12), soup, 0, SOUP_Y, 0, true).rotation.x = -Math.PI / 2;
+}
+/** A round plate with a coloured rim; `oval` = the fish platter. */
+export function plate(g: G, rim: C = 'tan', body: C = 'cream', oval = false, sides = 14): void {
+  const o = oval ? 0.8 : 1;
+  const st: Station[] = [[0.11, 0], [0.186, 0.04], [0.203, 0.056], [0.19, 0.062], [0.16, PLATE_Y], [0, PLATE_Y]].map(([r, y]): Station => [r!, y!, r! * o]);
+  skin(g, st, sides, (b) => (b === 0 ? 'sand' : b === 1 || b === 2 ? rim : body));
+}
+/** A round wooden board (tarts, the pasty). */
+export function board(g: G): void {
+  skin(g, [[0.17, 0], [0.198, 0.014], [0.19, BOARD_Y], [0, BOARD_Y]], 14, (b) => (b < 2 ? 'walnut' : 'oak'));
+}
+/** The clay pie dish; its food starts at PIE_Y. */
+export const PIE_Y = 0.078;
+export function pieDish(g: G): void {
+  skin(g, [[0.105, 0], [0.152, 0.062], [0.166, 0.074], [0.156, 0.086], [0.14, 0.076], [0.1, 0.02], [0, 0.016]], 12, (b) => (b === 1 || b === 2 || b === 3 ? 'rust' : 'clay'));
+}
+
+// ---- small things ----
+/** A soft curl of steam (see-through, no shadow). */
+export function curl(g: G, y: number, x = 0, z = 0, h = 0.15): void {
+  put(g, withCharmDetail(0.3, () => taper([[0, 0, 0, 0.012], [0.026, h * 0.3, 0.01, 0.02], [-0.02, h * 0.62, -0.008, 0.018], [0.014, h, 0, 0.004]], 24, 12)), steam(), x, y, z, true);
+}
+/** A flat-bottomed half ball (food lying on a plate: no triangles spent on the hidden side). */
+export function dome(g: G, r: number, c: C, x: number, y: number, z: number, s: readonly [number, number, number], w = 8, h = 3): THREE.Mesh {
+  const m = put(g, new THREE.SphereGeometry(r, w, h, 0, Math.PI * 2, 0, Math.PI / 2), c, x, y, z, true);
+  m.scale.set(...s);
+  return m;
+}
+/** A ball of its own shape. */
+export function blob(g: G, r: number, c: C, x: number, y: number, z: number, s: readonly [number, number, number] = [1, 1, 1], w = 7, h = 4): THREE.Mesh {
+  const m = sp(g, r, c, x, y, z, true, w, h);
+  m.scale.set(...s);
+  return m;
+}
+/** A lump cut from something bigger, turned so it never lies square. */
+export function chunk(g: G, s: number, c: C, x: number, y: number, z: number, turn = 0, tilt = 0.25): THREE.Mesh {
+  const m = put(g, new THREE.BoxGeometry(s, s * 0.8, s), c, x, y, z, true);
+  m.rotation.set(tilt, turn, tilt * 0.6);
+  return m;
+}
+/** A pointed leaf lying along its own x (8 triangles). */
+export function leaf(g: G, c: C, x: number, y: number, z: number, turn = 0, lean = 0, l = 0.06, w = 0.5): THREE.Mesh {
+  const m = put(g, new THREE.OctahedronGeometry(l), c, x, y, z, true);
+  m.scale.set(1, 0.22, w);
+  m.rotation.set(0, turn, lean, 'YXZ');
+  return m;
+}
+/** Two herb leaves. */
+export function herb(g: G, x: number, y: number, z: number, turn = 0): void {
+  leaf(g, 'green', x, y, z, turn, 0.12, 0.05);
+  leaf(g, 'lime', x + 0.03, y + 0.005, z + 0.02, turn + 1.5, 0.12, 0.042);
+}
+/** A cut ring (onion, leek). */
+export function hoop(g: G, r: number, c: C, x: number, y: number, z: number, h = 0.018): void {
+  skin(group(g), [[r, 0], [r * 0.82, h], [r * 0.5, 0]], 7, () => c, true).position.set(x, y, z);
+}
+export function flecks(g: G, y: number): void {
+  for (const [x, z, d] of [[-0.15, 0.08, 0], [0.14, 0.1, 0.02], [-0.02, -0.14, 0.03]] as const) put(g, new THREE.OctahedronGeometry(0.018), solid(CHARM.butter, 0.4, 0.5), x, y + d, z, true);
+}
+/** The closed crust of a pie: a fluted golden edge over the dish's lip, a low lid, two steam cuts. `cut` = what shows in them. */
+export function crust(g: G, a: C = 'sand', b: C = 'tan', cut: C = 'walnut', cuts = true): void {
+  skin(g, [[0.15, PIE_Y - 0.004], [0.172, PIE_Y + 0.012], [0.152, PIE_Y + 0.032], [0.13, PIE_Y + 0.026], [0.075, PIE_Y + 0.05], [0, PIE_Y + 0.056]], 16, (i, k) => (i < 3 && k % 4 > 1 ? b : a), true, 0.035);
+  if (cuts) for (const s of [-1, 1]) put(g, new THREE.BoxGeometry(0.012, 0.01, 0.06), cut, s * 0.045, PIE_Y + 0.05, 0.055, true).rotation.set(0.18, s * 0.5, 0);
+}
+/** The height of the crust's top at its middle. */
+export const CRUST_Y = PIE_Y + 0.05;
+/** An open pie or tart: the fluted edge alone, and the filling inside it. `y` = its foot. */
+export function openCrust(g: G, y: number, fill: C, a: C = 'sand', b: C = 'tan', r = 0.165): void {
+  skin(g, [[r * 0.9, y], [r, y + 0.03], [r * 0.93, y + 0.05], [r * 0.8, y + 0.034]], 18, (_i, k) => (k % 2 ? a : b), true, 0.03);
+  put(g, new THREE.CircleGeometry(r * 0.86, 14), fill, 0, y + 0.036, 0, true).rotation.x = -Math.PI / 2;
+}
+/** A bone lying across a dish, its four knobs the read. */
+export function boneIn(g: G, x: number, y: number, z: number, turn: number): void {
+  const b = group(g);
+  put(b, new THREE.CylinderGeometry(0.018, 0.018, 0.17, 6), 'cream', 0, 0, 0, true).rotation.z = Math.PI / 2;
+  for (const [u, w] of [[-0.09, 0.022], [-0.09, -0.022], [0.09, 0.022], [0.09, -0.022]] as const) sp(b, 0.03, 'white', u, w, 0, true, 5, 3);
+  set(b, x, y, z, turn, 0.5);
+}
+
+// ---- vegetables: root / foot at y 0, growing up; h = the height without the greens ----
+export type Veg = 'turnip' | 'potato' | 'carrot' | 'parsnip' | 'onion' | 'beet' | 'leek' | 'honey_root' | 'emberroot' | 'pepper' | 'berry' | 'pumpkin' | 'sunmelon' | 'glowcap' | 'brown_cap' | 'barley' | 'cabbage' | 'butter_squash' | 'hedge_plum';
+/** A turned body: [radius, height] as shares of h. */
+const turned = (g: G, h: number, st: readonly (readonly [number, number])[], sides: number, c: PaletteOf, wave = 0): void =>
+  void skin(g, st.map(([r, y]): Station => [r * h, y * h]), sides, c, true, wave);
+type PaletteOf = Parameters<typeof skin>[3];
+/** A tuft of `n` leaves on top. */
+function tuft(g: G, y: number, l: number, cs: readonly C[], spread = 0.45): void {
+  cs.forEach((c, i) => {
+    const a = (i / cs.length) * Math.PI * 2 + 0.6;
+    const m = put(g, new THREE.OctahedronGeometry(l / 2), c, Math.cos(a) * l * spread * 0.45, y + l * 0.4, -Math.sin(a) * l * spread * 0.45, true);
+    m.scale.set(0.42, 1, 0.2);
+    m.rotation.set(0, a, -spread, 'YXZ');
+  });
+}
+const CONE = [[0, 0], [0.09, 0.12], [0.17, 0.6], [0.2, 0.88], [0.13, 0.99], [0, 1]] as const;
+export function veg(p: G, id: Veg, h: number, greens = true): THREE.Group {
+  const g = group(p);
+  const green = (cs: readonly C[], l: number, spread?: number): void => {
+    if (greens) tuft(g, h * 0.97, l, cs, spread);
+  };
+  switch (id) {
+    case 'turnip':
+      turned(g, h, [[0, 0], [0.38, 0.14], [0.56, 0.45], [0.42, 0.82], [0, 0.98]], 8, (b) => (b < 2 ? 'cream' : 'orchid'));
+      green(['green', 'lime', 'green'], h * 0.75);
+      break;
+    case 'beet':
+      turned(g, h, [[0, 0], [0.4, 0.14], [0.55, 0.48], [0.36, 0.86], [0, 0.98]], 8, 'crimson');
+      green(['green', 'plum', 'green'], h * 0.75);
+      break;
+    case 'potato':
+      turned(g, h, [[0, 0], [0.42, 0.16], [0.56, 0.5], [0.44, 0.84], [0, 1]], 7, (b, k) => ((b * 3 + k) % 7 === 2 ? 'oak' : 'tan'));
+      break;
+    case 'carrot':
+    case 'parsnip':
+      turned(g, h, CONE, 6, id === 'carrot' ? (b, k) => ((b * 2 + k) % 5 === 0 && b < 4 ? 'clay' : 'orange') : (b, k) => ((b * 2 + k) % 5 === 0 && b < 4 ? 'sand' : 'cream'));
+      green(['green', 'lime', 'green'], h * 0.42, 0.4);
+      break;
+    case 'honey_root': {
+      turned(g, h, [[0, 0], [0.16, 0.14], [0.3, 0.55], [0.26, 0.86], [0, 0.98]], 6, (b) => (b < 1 ? 'orange' : 'gold'));
+      for (const s of [-1, 1]) put(g, new THREE.ConeGeometry(h * 0.13, h * 0.5, 5), 'butter', 0, h * 0.44, s * h * 0.24, true).rotation.x = s * 2.4 - Math.PI;
+      green(['lime', 'green'], h * 0.4);
+      break;
+    }
+    case 'emberroot':
+      turned(g, h, [[0, 0], [0.13, 0.12], [0.34, 0.46], [0.42, 0.74], [0.24, 0.96], [0, 1]], 8, (b, k) => (b < 1 ? 'gold' : b === 1 ? 'orange' : (b + k) % 4 === 0 ? 'orange' : 'red'));
+      green(['orange', 'gold', 'orange'], h * 0.5, 0.35);
+      break;
+    case 'onion':
+      turned(g, h, [[0, 0], [0.42, 0.12], [0.58, 0.4], [0.36, 0.68], [0.09, 0.84], [0, 1.02]], 8, (_b, k) => (k % 2 ? 'sand' : 'clay'));
+      break;
+    case 'leek':
+      turned(g, h, [[0, 0], [0.1, 0.02], [0.1, 0.32], [0.11, 0.6], [0.13, 0.86], [0, 0.88]], 6, (b) => (b < 2 ? 'white' : b === 2 ? 'lime' : 'green'));
+      green(['green', 'forest', 'green'], h * 0.5, 0.5);
+      break;
+    case 'pepper':
+      turned(g, h, [[0, 0], [0.13, 0.1], [0.27, 0.5], [0.3, 0.8], [0.17, 0.96], [0, 0.92]], 7, (_b, k) => (k === 2 ? 'orange' : 'red'));
+      if (greens) put(g, new THREE.CylinderGeometry(h * 0.04, h * 0.07, h * 0.2, 5), 'green', 0, h * 1.0, 0, true);
+      break;
+    case 'berry':
+      for (const [x, y, z] of [[-0.3, 0.28, 0.12], [0.3, 0.28, 0.14], [0, 0.28, -0.34], [0, 0.7, 0]] as const) sp(g, h * 0.3, y > 0.5 ? 'red' : 'crimson', x * h, y * h, z * h, true, 6, 4);
+      if (greens) leaf(g, 'green', h * 0.12, h * 1.03, 0, 0.4, 0.3, h * 0.36);
+      break;
+    case 'pumpkin':
+    case 'sunmelon':
+      turned(g, h, [[0, 0], [0.5, 0.12], [0.72, 0.48], [0.5, 0.88], [0, 0.86]], 12, id === 'pumpkin' ? (_b, k) => (k % 4 === 1 ? 'clay' : 'orange') : (_b, k) => (k % 4 < 2 ? 'gold' : 'green'), id === 'pumpkin' ? 0.05 : 0);
+      if (greens) put(g, new THREE.CylinderGeometry(h * 0.05, h * 0.09, h * 0.26, 5), 'green', 0, h * 0.95, 0, true).rotation.z = 0.25;
+      break;
+    case 'glowcap':
+    case 'brown_cap': {
+      const cap = id === 'glowcap' ? solid(CHARM.cyan, 0.5, 0.45) : 'walnut';
+      put(g, new THREE.CylinderGeometry(h * 0.13, h * 0.17, h * 0.62, 6), id === 'glowcap' ? 'white' : 'cream', 0, h * 0.31, 0, true);
+      turned(g, h, [[0.12, 0.52], [0.5, 0.5], [0.38, 0.84], [0, 1]], 8, (b) => (b === 0 ? 'cream' : cap));
+      break;
+    }
+    case 'barley':
+      put(g, new THREE.CylinderGeometry(h * 0.03, h * 0.03, h * 0.5, 4), 'sand', 0, h * 0.25, 0, true);
+      turned(g, h, [[0, 0.42], [0.13, 0.52], [0.09, 0.6], [0.14, 0.68], [0.08, 0.77], [0.11, 0.84], [0, 1.05]], 5, (b) => (b % 2 ? 'orange' : 'gold'));
+      break;
+    case 'cabbage':
+      turned(g, h, [[0, 0], [0.4, 0.1], [0.56, 0.48], [0.38, 0.86], [0, 0.98]], 8, (b, k) => ((k + (b > 1 ? 1 : 0)) % 3 ? 'lime' : 'green'));
+      break;
+    case 'butter_squash':
+      turned(g, h, [[0, 0], [0.32, 0.08], [0.38, 0.3], [0.2, 0.62], [0.2, 0.86], [0, 0.97]], 8, (_b, k) => (k % 4 === 0 ? 'gold' : 'butter'));
+      if (greens) put(g, new THREE.CylinderGeometry(h * 0.04, h * 0.06, h * 0.16, 5), 'green', 0, h * 1.0, 0, true);
+      break;
+    case 'hedge_plum':
+      turned(g, h, [[0, 0], [0.4, 0.14], [0.52, 0.5], [0.34, 0.86], [0, 0.94]], 8, (_b, k) => (k === 6 ? 'magenta' : 'plum'));
+      if (greens) leaf(g, 'green', h * 0.16, h * 1.0, 0, 0.3, 0.35, h * 0.34);
+      break;
+  }
+  return g;
+}
+
+// ---- fish ----
+const flat = (pts: readonly (readonly [number, number])[], t: number): THREE.BufferGeometry =>
+  new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), { depth: t, bevelEnabled: false }).translate(0, 0, -t / 2);
+const TAILS = {
+  fork: [[-0.12, 0.07], [0.42, 0.44], [0.26, 0], [0.42, -0.44], [-0.12, -0.07]],
+  fan: [[-0.12, 0.08], [0.32, 0.5], [0.46, 0], [0.32, -0.5], [-0.12, -0.08]],
+  round: [[-0.12, 0.08], [0.22, 0.34], [0.42, 0.12], [0.42, -0.12], [0.22, -0.34], [-0.12, -0.08]],
+  shark: [[-0.12, 0.08], [0.54, 0.56], [0.32, 0.02], [0.28, -0.28], [-0.12, -0.08]],
+} as const;
+const DORSALS = {
+  spiky: [[-0.42, 0], [-0.32, 0.32], [-0.18, 0.12], [-0.06, 0.34], [0.08, 0.12], [0.2, 0.28], [0.34, 0]],
+  round: [[-0.4, 0], [-0.22, 0.27], [0.16, 0.27], [0.42, 0]],
+  low: [[-0.3, 0], [-0.1, 0.18], [0.4, 0]],
+  tiny: [[-0.16, 0], [0.04, 0.24], [0.2, 0]],
+  back: [[0.1, -0.08], [0.32, 0.22], [0.52, -0.12]],
+  plates: [],
+} as const;
+/** The whole length of a fish in its own units: the body, the tail fin, a long snout. */
+const fishLen = (o: { len: number; snout?: string } | undefined): number => 1.2 * (o?.len ?? 1.2) + 0.42 + (o?.snout === 'pointed' ? 0.18 * o.len : 0);
+/** Body stations nose to tail: [x share of the half length, share of the half height]. */
+const BODY = [[-1, 0], [-0.88, 0.45], [-0.55, 0.88], [-0.1, 1], [0.38, 0.8], [0.78, 0.4], [1, 0]] as const;
+/**
+ * A fish `size` long, head at -x, back +y, centred on its body: its own silhouette (length, height, fins, tail, snout, whiskers) and
+ * colours; stripes, spots and the belly are painted faces.
+ */
+export function fish(p: G, id: string, size: number): THREE.Group {
+  const o = fishLookOf(id) ?? fishLookOf('mudfin')!;
+  const k = FISH_CHARMS[id] ?? FISH_CHARMS.mudfin!;
+  const c = (h: string): C => solid(h, 0.85); // the kit's finish: a fish joins its plate's draw call
+  const outer = group(p);
+  const g = group(outer);
+  const a = 0.6 * o.len;
+  const b = 0.6 * o.h;
+  const thick = 0.27;
+  const accent = c(k.a ?? k.d);
+  const finC = k.a && (o.marks === undefined || o.marks === 'stripes') ? accent : c(k.d);
+  const st = BODY.map(([x, r], i): Station => {
+    const w = i === 1 ? (o.snout === 'flat' ? 0.72 : o.snout === 'pointed' ? 0.28 : r) : r; // a blunt or a long snout
+    const far = i === 0 ? (o.snout === 'pointed' ? 1.3 : o.snout === 'flat' ? 0.95 : 1) : 1;
+    return [w * b, x * far * a, w * thick];
+  });
+  // the skin turns about +y; laid along x its side angle 0 (+x) becomes the back
+  const body = skin(g, st, 8, (band, s) => {
+    const side = s === 0 || s === 7 ? 0 : s === 1 || s === 6 ? 1 : s === 2 || s === 5 ? 2 : 3; // back, upper, lower, belly
+    if (side === 3) return c(k.l);
+    if (band >= 1) {
+      if (o.marks === 'stripes' && (band === 2 || band === 4)) return c(k.d);
+      if ((o.marks === 'spots' || o.marks === 'moss') && side === 1 && (band === 2 || band === 4)) return accent;
+      if (o.marks === 'line' && side === 1 && band < 5) return accent;
+      if (o.marks === 'band' && side === 1) return c(k.d);
+    }
+    return c(side === 0 ? k.d : k.m);
+  }, true);
+  body.quaternion.setFromAxisAngle(new THREE.Vector3(Math.SQRT1_2, Math.SQRT1_2, 0), Math.PI); // swaps x and y: the back up, the nose at -x
+  put(g, flat(TAILS[o.tail], 0.07), finC, a, 0, 0, true);
+  const fin = DORSALS[o.dorsal];
+  if (fin.length) put(g, flat(fin, 0.06), finC, -0.04, b * 0.76, 0, true);
+  else for (let i = 0; i < 4; i++) put(g, new THREE.ConeGeometry(0.09, 0.2, 4), accent, a * (-0.45 + i * 0.3), b * (0.98 - Math.abs(i - 1.3) * 0.1), 0, true);
+  put(g, flat([[-0.14, 0.04], [0.1, -0.22], [0.2, 0.04]], 0.06), finC, 0.1 * a, -b * 0.94, 0, true);
+  // one eye: a dish shows its fish lying on its side
+  const ex = -a * 0.64;
+  const ez = thick * (o.snout === 'flat' ? 0.84 : 0.72);
+  blob(g, 0.1, 'white', ex, b * 0.2, ez, [1, 1, 0.6], 5, 3);
+  put(g, new THREE.OctahedronGeometry(0.072), 'outline', ex - 0.01, b * 0.2, ez + 0.035, true).scale.z = 0.7;
+  for (let i = 0; i < Math.min(2, o.whiskers ?? 0); i++) {
+    const w = put(g, new THREE.ConeGeometry(0.035, 0.34, 3), c(o.lightWhiskers ? k.l : k.d), -a * 0.86 + 0.09, -b * 0.3 - 0.12, (i ? -1 : 1) * 0.12, true);
+    w.rotation.set(i ? 0.3 : -0.3, 0, Math.PI + 0.6); // hanging back from the mouth
+  }
+  g.scale.setScalar(size / fishLen(o));
+  g.position.x = (o.snout === 'pointed' ? 0.15 * a - 0.18 : -0.18) * g.scale.x; // the tail fin sticks out: centre the whole length
+  return outer;
+}
+/** Half the thickness of a fish lying on its side (where its middle goes above the plate). */
+export const fishHalf = (id: string, size: number): number => (0.27 * size) / fishLen(fishLookOf(id));
+/** A whole fish lying on its side on a plate, its head to -x. */
+export function lying(g: G, id: string, size: number, x: number, y: number, z: number, turn = 0): void {
+  set(fish(g, id, size), x, y + fishHalf(id, size) * 0.86, z, turn, 0, -Math.PI / 2);
+}
+/** A small whole fish on its side, half sunk: floating in a soup, or baked into the top of a pie. */
+export function sunk(g: G, id: string, y: number, x = 0, z = -0.005, size = 0.235): void {
+  set(fish(g, id, size), x, y + fishHalf(id, size) * 0.2, z, 0.35, 0, -Math.PI / 2);
+}

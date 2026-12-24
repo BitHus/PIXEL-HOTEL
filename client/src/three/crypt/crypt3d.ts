@@ -41,7 +41,7 @@ import { CryptMotes3d } from './cryptMotes3d.ts';
 import { createFightButtons3d } from './fightButtons3d.ts';
 import { createSlashFx3d, FOE_BANDS } from './slashFx3d.ts';
 import { nearestOnScreen } from './cryptLayout.ts';
-import { buildDrop } from './cryptModels.ts';
+import { buildCoin } from './cryptModels.ts';
 import { CryptMap3d } from './cryptMap3d.ts';
 import { CryptMobs3d } from './cryptMobs3d.ts';
 import { CryptFx3d } from './cryptFx3d.ts';
@@ -824,7 +824,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   /** The loot pop: coins jump out of an opened chest. */
   function burst(at: THREE.Vector3, n: number): void {
     for (let i = 0; i < n; i++) {
-      const mesh = buildDrop('gold', 'common');
+      const mesh = buildCoin();
       mesh.position.set(at.x, 0.5, at.z);
       const a = (i / n) * Math.PI * 2;
       coins.push({ mesh, v: new THREE.Vector3(Math.cos(a) * 1.1, 3 + (i % 3) * 0.6, Math.sin(a) * 1.1), age: 0 });

@@ -74,9 +74,12 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
   fight_sword_iron: (a) => fightSword(a, 'silver', 'white', 'steel'),
   fight_sword_mithril: (a) => fightSword(a, 'cyan', 'white', 'navy'),
   lantern: (a) => {
-    a(B(0.13, 0.16, 0.13), metal('slate'), 0, -0.16, 0.02);
-    a(B(0.09, 0.11, 0.09), mat('butter', 1.4), 0, -0.16, 0.02);
-    a(C(0.01, 0.01, 0.1, 4), metal('slate'), 0, -0.03, 0.02);
+    // An open iron frame (foot, four posts, a pointed roof, a ring in the fist) around the light, so it shines out on every side.
+    a(B(0.14, 0.025, 0.14), metal('slate'), 0, -0.245, 0.02);
+    for (const x of [-0.055, 0.055]) for (const z of [-0.055, 0.055]) a(B(0.018, 0.13, 0.018), metal('slate'), x, -0.17, 0.02 + z);
+    a(C(0.028, 0.112, 0.06, 4).rotateY(Math.PI / 4), metal('slate'), 0, -0.08, 0.02);
+    a(new THREE.TorusGeometry(0.03, 0.008, 4, 8), metal('slate'), 0, -0.026, 0.02);
+    a(B(0.088, 0.13, 0.088), mat('butter', 1.4), 0, -0.17, 0.02);
   },
   broom: (a) => {
     a(B(0.035, 0.95, 0.035), 'oak', 0, 0.05, 0.04);
@@ -89,8 +92,8 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
     a(C(0.1, 0.1, 0.025, 12), metal('rust'), 0, -0.065, 0.03);
     a(C(0.108, 0.108, 0.02, 12), metal('rust'), 0, -0.23, 0.03);
     a(B(0.035, 0.09, 0.035), 'walnut', 0, -0.02, 0.03);
-    a(C(0.016, 0.026, 0.22, 6), metal('orange'), 0, -0.12, 0.17, -0.9);
-    a(C(0.045, 0.02, 0.05, 8), metal('rust'), 0, -0.05, 0.25, -0.9);
+    a(C(0.016, 0.026, 0.22, 6), metal('orange'), 0, -0.12, 0.17, 0.9);
+    a(C(0.045, 0.02, 0.05, 8), metal('rust'), 0, -0.043, 0.267, 0.9); // the rose sits on the spout's end
   },
   // BUCKET 18 DEC: the realm's water bucket hangs from the fist by its bail like the can: an iron-hooped oak pail; FULL = a bright water
   // disc just under the rim (empty = the dark inside shows). HOOK for the artist: polish freely, keep the two ids.
@@ -105,8 +108,9 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
   helmet: (a) => {
     a(C(0.15, 0.16, 0.2, 12), metal('slate'), 0, -0.2, 0.04);
     a(new THREE.SphereGeometry(0.15, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), metal('slate'), 0, -0.1, 0.04);
-    a(B(0.22, 0.03, 0.02), 'outline', 0, -0.2, 0.2);
-    a(B(0.03, 0.14, 0.02), 'outline', 0, -0.24, 0.2);
+    // The eye slit follows the helm's own round (the same 12 sides, a hair further out); the breath slit stands in its front.
+    a(new THREE.CylinderGeometry(0.16, 0.162, 0.032, 4, 1, true, -Math.PI / 3, (Math.PI * 2) / 3), 'outline', 0, -0.2, 0.04);
+    a(B(0.03, 0.12, 0.03), 'outline', 0, -0.235, 0.188);
   },
   // D6 KNITTING GRAN: two needles and a long red scarf on them, the ball of wool hanging under the hands. HOOK for the artist.
   knitting: (a) => {
@@ -124,9 +128,7 @@ function bucketParts(a: Add, full: boolean): void {
   a(C(0.1, 0.1, 0.022, 12), metal('slate'), 0, -0.27, 0.03);
   // The body's top is at -0.105: the inside disc sits just over it (empty = dark wood), the water a little higher and brighter.
   a(C(0.105, 0.105, 0.012, 12), full ? mat('cyan', 0.6) : 'walnut', 0, full ? -0.094 : -0.1, 0.03);
-  a(B(0.012, 0.13, 0.012), metal('steel'), 0.11, -0.07, 0.03, 0, 0.35);
-  a(B(0.012, 0.13, 0.012), metal('steel'), -0.11, -0.07, 0.03, 0, -0.35);
-  a(B(0.1, 0.014, 0.014), metal('steel'), 0, -0.01, 0.03);
+  a(new THREE.TorusGeometry(0.116, 0.009, 4, 10, Math.PI), metal('steel'), 0, -0.118, 0.03); // the bail: one bow from hoop to hoop
 }
 
 /** A broad blade (a third longer and wider than the everyday sword), a bright edge along both sides, a chunky gold guard. The blade has a

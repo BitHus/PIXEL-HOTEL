@@ -2,10 +2,9 @@
 // squash when hit, a poof when killed), the ground drops (OB-8 run.drops: a chunk of the item's colour on a rank ring, the pop arc from
 // shared popHeight, flying into the avatar on pickup) and the gem piles. Draws only: positions come from the run (shared/ rules).
 import * as THREE from 'three';
-import { DUNGEON_BLOCK, ENEMY_MISS_RANGE, PALETTE, popHeight, RANK_COLORS, windupProgressOf, type DungeonRun, type Enemy, type Rank } from '@pixel-hotel/shared';
+import { DUNGEON_BLOCK, ENEMY_MISS_RANGE, popHeight, windupProgressOf, type DungeonRun, type Enemy, type Rank } from '@pixel-hotel/shared';
 import { disposeOwn } from '../core/disposeTree.ts';
-import { itemColor, readableColor } from '../core/itemColor.ts';
-import { dropChunk } from '../fx/dropShapes.ts';
+import { dropModel } from '../fx/dropShapes.ts';
 import { createMob, type Mob } from '../mobs/createMob.ts';
 import { BLOCKY_MOBS, livePose, MOB_DEATH_S, mobKindOf, type DyingMob } from '../mobs/wire.ts';
 import { createWindTell, knockOffset, type WindTell } from '../crypt/runFeel3d.ts';
@@ -95,21 +94,7 @@ function batModel(): { root: THREE.Group; body: THREE.Object3D; wings: THREE.Obj
   return { root, body, wings, flashMat };
 }
 
-const rankColor = (rank: Rank): string => PALETTE[RANK_COLORS[rank]] ?? '#ffffff';
-
-/** The OB-8 ground drop model (a chunk of the item colour on a rank ring; also the room drops, three/game/roomDrops3d.ts). */
-export function dropModel(item: string, rank: Rank): THREE.Group {
-  const g = new THREE.Group();
-  let color = hex('steel');
-  if (item === 'gold') color = hex('gold');
-  else if (item === 'gem') color = hex('cyan');
-  else color = readableColor(itemColor(item, color)); // RUN 3D-5 #4: never a near-black chunk
-  const chunk = dropChunk(item, color); // the shape says what it is (fx/dropShapes.ts); the rank ring below is unchanged
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.2, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: rankColor(rank), transparent: true, opacity: rank === 'common' ? 0.35 : 0.8, depthWrite: false }));
-  ring.position.y = 0.02;
-  g.add(chunk, ring);
-  return g;
-}
+export { dropModel };
 
 export class MineMobs3d {
   readonly group = new THREE.Group();
