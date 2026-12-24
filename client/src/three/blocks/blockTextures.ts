@@ -9,6 +9,8 @@ import { GEM_RAMPS, GEM_S, GLINT_AT, PRISM_FIRE, PRISM_OPAL, gemCutColor, gemZon
 import { HEART_GLOW, heartGlowShares, heartTexels, type HeartKind } from './gemHearts.ts';
 import { drawB7Face, drawB7Overlay } from './b7Faces.ts';
 import { allBlockIds, blockLook } from './blockLooks.ts';
+import { CHEEK_SIDE } from '../realm/realmMeshCore.ts';
+import { faceTiles, FRAMED } from './faceVariants.ts';
 import { FACE_INNER, FACE_PAD, faceSheet, faceSheetFailed, faceSlot, onFaceSheet, tileAt } from './faceAtlas.ts';
 import { formOf } from '@pixel-hotel/shared';
 import { drawB1Face } from './b1Faces.ts';
@@ -1093,6 +1095,8 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
 
 /** The face textures of a look; glowSide / glowTop = the emissive masks of a look with glowOnly colours (absent: the whole face glows). */
 export interface LookFaces {
+  /** A block with more than one side face (faceVariants.ts): all of them, `side` first. */
+  sides?: { map: THREE.CanvasTexture; glow?: THREE.CanvasTexture }[];
   side: THREE.CanvasTexture;
   top: THREE.CanvasTexture;
   glowSide?: THREE.CanvasTexture;
@@ -1137,6 +1141,7 @@ function heartGlow(src: THREE.CanvasTexture, heart: HeartKind): THREE.CanvasText
 }
 
 let slots: Map<string, number> | null = null;
+const idOfSlot = new Map<number, string>();
 /** The baked tiles of a look (faceAtlas.ts); a grown shape wears its material's. -1 = no baked face (a new look, a toy model): the 32 px drawing. */
 export function slotOfLook(look: BlockLook): number {
   if (!slots) {
@@ -1145,7 +1150,10 @@ export function slotOfLook(look: BlockLook): number {
       const own = faceSlot(id);
       const slot = own >= 0 ? own : faceSlot(formOf(id)?.material ?? id);
       const key = blockLook(id).key;
-      if (slot >= 0 && !slots.has(key)) slots.set(key, slot);
+      if (slot >= 0 && !slots.has(key)) {
+        slots.set(key, slot);
+        idOfSlot.set(slot, own >= 0 ? id : (formOf(id)?.material ?? id));
+      }
     }
   }
   return slots.get(look.key) ?? -1;
@@ -1166,17 +1174,43 @@ function sheetTexture(paint: (g: G) => boolean): THREE.CanvasTexture {
   return t;
 }
 /** The pixels of a baked tile: rgb = the face, a = its light (255 = none). */
-function tilePixels(g: G, slot: number, side: boolean): ImageData | null {
+function tilePixels(g: G, slot: number, side: boolean, edge: Edge | null = null): ImageData | null {
   const img = faceSheet();
   if (!img) return null;
   const { x, y } = tileAt(slot, side);
   g.clearRect(0, 0, FACE_INNER, FACE_INNER);
   g.drawImage(img, x + FACE_PAD, y + FACE_PAD, FACE_INNER, FACE_INNER, 0, 0, FACE_INNER, FACE_INNER);
-  return g.getImageData(0, 0, FACE_INNER, FACE_INNER);
+  const px = g.getImageData(0, 0, FACE_INNER, FACE_INNER);
+  if (edge) paintEdge(px.data, edge);
+  return px;
 }
-function bakedFace(look: BlockLook, slot: number, side: boolean): THREE.CanvasTexture {
+/** NO COPIES (faceVariants.ts): the edge the land draws round a group of joined blocks; a room block is a loose cube, so its face gets it here.
+ *  `open` = left, right, bottom, top. */
+interface Edge { spec: (typeof FRAMED)[string]; open: readonly [boolean, boolean, boolean, boolean]; top?: boolean }
+function paintEdge(d: Uint8ClampedArray, { spec, open, top }: Edge): void {
+  const rgbOf = (h: string): number[] => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const trim = rgbOf(spec.trim), lip = rgbOf(spec.lip ?? spec.trim), n = FACE_INNER;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const far = [x, n - 1 - x, n - 1 - y, y].map((v, i) => (open[i] ? (v + 0.5) / n : 9));
+    const near = Math.min(...far), e = far.indexOf(near), i = (y * n + x) * 4;
+    if (near < spec.w) {
+      const c = top ? lip : trim;
+      for (let k = 0; k < 3; k++) d[i + k] = c[k]!;
+      d[i + 3] = spec.glow ? 198 : 255;
+    } else if (near < spec.w + spec.cheek) for (let k = 0; k < 3; k++) d[i + k] = Math.min(255, d[i + k]! * Math.pow(CHEEK_SIDE[e]!, 1 / 2.2));
+  }
+}
+/** The bag icon (blockIconBake.ts): the face a loose block wears in the world, `pick` = which of its sides; its gold line twice as wide, so it lives at 32 px. */
+export function iconFace(g: G, look: BlockLook, top: boolean, pick: (sides: number) => number): ImageData {
+  const slot = slotOfLook(look), id = idOfSlot.get(slot) ?? '';
+  const tiles = faceTiles(id, 'side') ?? [slot * 2 + 1];
+  const t = top ? slot * 2 : tiles[id === 'tidestone' ? 0 : pick(tiles.length)]!;
+  const f = FRAMED[id];
+  return tilePixels(g, t >> 1, (t & 1) === 1, f ? { spec: { ...f, w: Math.max(f.w, 0.065), glow: false }, open: [true, true, true, top || id !== 'tidestone'], top } : null)!;
+}
+function bakedFace(look: BlockLook, slot: number, side: boolean, edge: Edge | null = null): THREE.CanvasTexture {
   return sheetTexture((g) => {
-    const px = tilePixels(g, slot, side);
+    const px = tilePixels(g, slot, side, edge);
     if (!px) {
       g.drawImage(pixelTexture(S, (q, rnd) => drawPattern(q, rnd, look, !side)).image as HTMLCanvasElement, 0, 0, FACE_INNER, FACE_INNER);
       return false;
@@ -1187,9 +1221,9 @@ function bakedFace(look: BlockLook, slot: number, side: boolean): THREE.CanvasTe
   });
 }
 /** The light of a baked face: its own colour where it shines, black elsewhere; a face without a light of its own shines as a whole. */
-function bakedGlow(slot: number, side: boolean): THREE.CanvasTexture {
+function bakedGlow(slot: number, side: boolean, edge: Edge | null = null): THREE.CanvasTexture {
   return sheetTexture((g) => {
-    const px = tilePixels(g, slot, side);
+    const px = tilePixels(g, slot, side, edge);
     if (!px) {
       g.fillStyle = '#000000';
       g.fillRect(0, 0, FACE_INNER, FACE_INNER);
@@ -1213,8 +1247,16 @@ export function lookFaces(look: BlockLook): LookFaces {
   let f = faces.get(look.key);
   const slot = f ? -1 : slotOfLook(look);
   if (!f && slot >= 0) {
-    f = { side: bakedFace(look, slot, true), top: bakedFace(look, slot, false) };
-    if (look.glow > 0) Object.assign(f, { glowSide: bakedGlow(slot, true), glowTop: bakedGlow(slot, false) });
+    const id = idOfSlot.get(slot) ?? '';
+    const stream = look.pattern === 'tide';
+    const edge = (part: number): Edge | null => (FRAMED[id] ? { spec: FRAMED[id]!, open: stream ? [true, true, part === 0 || part === 3, false] : [true, true, true, true] } : null);
+    const all = [true, true, true, true] as const;
+    const topEdge = FRAMED[id] ? { spec: FRAMED[id]!, open: all, top: true } : null;
+    const tiles = faceTiles(id, 'side') ?? [slot * 2 + 1];
+    const sides = tiles.map((t, i) => ({ map: bakedFace(look, t >> 1, (t & 1) === 1, edge(i)), ...(look.glow > 0 ? { glow: bakedGlow(t >> 1, (t & 1) === 1, edge(i)) } : {}) }));
+    f = { side: sides[0]!.map, top: bakedFace(look, slot, false, topEdge) };
+    if (sides.length > 1) f.sides = sides;
+    if (look.glow > 0) Object.assign(f, { glowSide: sides[0]!.glow, glowTop: bakedGlow(slot, false, topEdge) });
     faces.set(look.key, f);
   }
   if (!f) {

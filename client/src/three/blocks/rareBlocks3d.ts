@@ -127,9 +127,35 @@ export class RareBlocks3d {
     const views: View[] = [];
     let shards = 0;
     let auras = 0;
+    // blocks of one kind side by side (the land) wear ONE rim of light round the group, not one each: whole boxes, as large as they go
+    const kin = new Map(this.size === 1 ? list.map((s) => [`${s.id}@${s.x},${s.y},${s.z}`, s] as const) : []);
+    const taken = new Set<RareSpot>();
+    const span = new Map<RareSpot, [number, number, number]>();
+    for (const s of list) {
+      if (taken.has(s)) continue;
+      const n: [number, number, number] = [1, 1, 1];
+      const cells = (from: readonly number[], to: readonly number[]): RareSpot[] | null => {
+        const got: RareSpot[] = [];
+        for (let i = from[0]!; i < to[0]!; i++) for (let j = from[1]!; j < to[1]!; j++) for (let k = from[2]!; k < to[2]!; k++) {
+          const o = i + j + k === 0 ? s : kin.get(`${s.id}@${s.x + i},${s.y + j},${s.z + k}`);
+          if (!o || taken.has(o)) return null;
+          got.push(o);
+        }
+        return got;
+      };
+      for (const a of [0, 2, 1]) for (;;) {
+        const from = [0, 0, 0], to = [...n];
+        from[a] = n[a]!;
+        to[a] = n[a]! + 1;
+        if (!cells(from, to)) break;
+        n[a]!++;
+      }
+      for (const o of cells([0, 0, 0], n) ?? [s]) taken.add(o);
+      span.set(s, n);
+    }
     for (const spot of list) {
       const fx = rareFxOf(spot.id)!;
-      views.push({ spot, fx, shard: fx.rank === 'legendary' && spot.open ? shards++ : -1, aura: fx.halo ? auras++ : -1, next: 0 });
+      views.push({ spot, fx, shard: fx.rank === 'legendary' && spot.open ? shards++ : -1, aura: fx.halo && span.has(spot) ? auras++ : -1, next: 0 });
     }
     this.shards = this.grow(this.shards, Math.max(1, shards));
     const auraOn = this.auras.visible;
@@ -139,8 +165,9 @@ export class RareBlocks3d {
     for (const v of views) {
       const { x, y, z } = v.spot;
       if (v.aura >= 0) {
-        this.v.set(x, y + S / 2, z);
-        this.s.setScalar(S * 1.07);
+        const [nx, ny, nz] = span.get(v.spot)!;
+        this.v.set(x + (nx - 1) / 2, y + S / 2 + (ny - 1) / 2, z + (nz - 1) / 2);
+        this.s.set(nx - 1 + S * 1.07, ny - 1 + S * 1.07, nz - 1 + S * 1.07);
         this.m.compose(this.v, this.q.identity(), this.s);
         this.auras.setMatrixAt(v.aura, this.m);
       }

@@ -1,6 +1,7 @@
 // DEV-ONLY (client/three-landblocks.html; never built): CONTACT SHEET of the blocks as the LAND draws them (the real chunk mesher, atlas,
 // toys, placed finds and rare emblems under the 11 o'clock sky), each with its shipped bag icon at 48 css px (2x) under it.
-// URL: ?ids=a,b (default every block)  &yaw=0..3 (quarter turns).
+// URL: ?ids=a,b (default every block)  &yaw=0..3 (quarter turns)  &wall=1 (each block large: a wall of 3 x 3 x 2 with a loose one before it;
+// repeats, corners and stacks show here).
 // window.__landSheet = [{ png, ids }] pages of 60; e2e/tools/land-block-sheet.mjs saves them.
 import { pageSearch } from '../../api/pageQuery.ts';
 import * as THREE from 'three';
@@ -18,11 +19,12 @@ const q = new URLSearchParams(pageSearch());
 const only = (q.get('ids') ?? '').split(',').filter(Boolean);
 const ids = BLOCK_TYPES.map((b) => b.id as string).filter((id) => !only.length || only.includes(id));
 const yaw = ISO_YAW0 + Number(q.get('yaw') ?? 0) * (Math.PI / 2);
-const W = 176;
-const H = 176;
-const CELL_H = 296;
-const COLS = 10;
-const PAGE = 60;
+const wall = q.get('wall') === '1';
+const W = wall ? 400 : 176;
+const H = W;
+const CELL_H = H + 120;
+const COLS = wall ? 4 : 10;
+const PAGE = wall ? 12 : 60;
 
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 r.setSize(W, H, false);
@@ -58,6 +60,12 @@ async function page(list: string[]): Promise<{ png: string; ids: string[] }> {
     const x = g.x0 + 3 + (i % 8) * 7;
     const z = g.z0 + 3 + Math.floor(i / 8) * 7;
     const k = kindIndex(g, placedKind(id, 2));
+    if (wall) {
+      for (let a = 0; a < 3; a++) for (let b = 0; b < 2; b++) for (let h = 0; h < 3; h++) if (h < 2 || a < 2) setCell(g, x + a, 10 + h, z + b, k);
+      setCell(g, x + 1, 10, z + 3, k);
+      setCell(g, x + 4, 10, z + 1, k);
+      return { x: x + 1.7, z: z + 1.4 };
+    }
     // two wide with one on top; a shape nothing stands on stays a row of two
     setCell(g, x, 10, z, k);
     setCell(g, x + 1, 10, z, k);
@@ -74,7 +82,7 @@ async function page(list: string[]): Promise<{ png: string; ids: string[] }> {
   toys.set(g);
   let me = { x: 0, y: 10, z: 0 };
   const wild = createWildFinds3d({ api: { getRealmWild: async () => ({ finds: [], ring: null }) } as never, parent: scene, toast: (() => {}) as never, toScreen: () => ({ x: 0, y: 0 }), avatar: () => me, follow: () => {}, faceTo: () => {}, taken: () => {}, ringEvent: () => {}, active: () => true, grid: () => g });
-  const cam = new THREE.OrthographicCamera(-1.7, 1.7, 1.7, -1.7, 0.1, 100);
+  const cam = new THREE.OrthographicCamera(...(wall ? ([-3, 3, 3, -3] as const) : ([-1.7, 1.7, 1.7, -1.7] as const)), 0.1, 100);
   const spots = realmRareSpots(g);
   const sheet = document.createElement('canvas');
   sheet.width = COLS * W;

@@ -8,6 +8,7 @@ import type * as THREE from 'three';
 import { heartPulse } from '../blocks/gemHearts.ts';
 import { BAND_FROM, BAND_OFF, BAND_TO, shimmerSpec } from '../blocks/gemLooks.ts';
 import { LAMP_SHARE } from '../blocks/faceAtlas.ts';
+import { STREAM_RECTS } from '../blocks/faceVariants.ts';
 import { ATLAS_INSET, ATLAS_PAIRS, ATLAS_ROWS } from './realmMeshCore.ts';
 
 /** The land shimmer timing: every land gem sweeps like an ultra rare room gem (the jewels' rank). */
@@ -42,10 +43,27 @@ export function updateGemUniforms(u: GemUniforms, t: number, reduced: boolean): 
 
 const f = (n: number): string => n.toFixed(4);
 
+/** TIDESTONE (24 Dec): the falling water runs. Light and dark threads slide down over the painted fall, by their place in the WORLD, so a whole
+ *  wall is one stream, over every seam and round the corner. A few sums on those faces only; reduced motion: it stands still. */
+export const STREAM_FN = `float stHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float stNoise(vec2 p) { vec2 i = floor(p), q = fract(p); q = q * q * (3.0 - 2.0 * q); return mix(mix(stHash(i), stHash(i + vec2(1.0, 0.0)), q.x), mix(stHash(i + vec2(0.0, 1.0)), stHash(i + vec2(1.0, 1.0)), q.x), q.y); }`;
+export function streamGlsl(pos: string, time: string, when: string): string {
+  return `if (${when}) {
+    float stA = ${pos}.x - ${pos}.z;
+    float stT = mod(${time}, 600.0);
+    float st1 = stNoise(vec2(stA * 9.0, (${pos}.y + stT * 1.5) * 1.1));
+    float st2 = stNoise(vec2(stA * 17.0 + 9.0, (${pos}.y + stT * 2.3) * 1.7));
+    ${pos === 'vWPos' ? 'stK = 1.0;' : ''}
+    diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - 0.3 * smoothstep(0.5, 0.15, st1)), diffuse * vec3(0.75, 0.97, 1.0), 0.55 * smoothstep(0.6, 0.85, st1 * 0.55 + st2 * 0.45));
+  }`;
+}
+
 /** The GLSL: after map_fragment reads the share and restores the alpha; after emissivemap_fragment adds the glow and the band. */
 export const GEM_MAP_GLSL = `#include <map_fragment>
   float gemM = clamp((1.0 - diffuseColor.a / max(opacity, 0.001)) * 2.0, 0.0, 1.0);
-  diffuseColor.a = opacity;`;
+  diffuseColor.a = opacity;
+  float stK = 0.0;
+  ${streamGlsl('vWPos', 'uGemT * uGemOn', STREAM_RECTS.map((r) => `(vMapUv.x > ${r[0].toFixed(6)} && vMapUv.x < ${r[2].toFixed(6)} && vMapUv.y > ${r[1].toFixed(6)} && vMapUv.y < ${r[3].toFixed(6)})`).join(' || '))}`;
 
 export const GEM_EMISSIVE_GLSL = `#include <emissivemap_fragment>
   if (gemM > 0.01) {
@@ -57,7 +75,7 @@ export const GEM_EMISSIVE_GLSL = `#include <emissivemap_fragment>
     float gemU = mod(uGemT + gemP, ${f(LAND_SHIMMER.periodS)});
     float gemPos = gemU < ${f(LAND_SHIMMER.sweepS)} ? ${f(BAND_FROM)} + gemU / ${f(LAND_SHIMMER.sweepS)} * ${f(BAND_TO - BAND_FROM)} : ${f(BAND_OFF)};
     float gemD = gemQ.x + (31.0 - gemQ.y) - gemPos;
-    float gemB = smoothstep(3.2, 0.4, abs(gemD - 1.0)); // a soft band on the painted faces
+    float gemB = smoothstep(3.2, 0.4, abs(gemD - 1.0)) * (1.0 - stK); // a soft band on the painted faces (falling water has its own light)
     float gemL = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
     totalEmissiveRadiance += vec3(uGemOn * ${f(LAND_SHIMMER.amp)} * gemB * (0.35 + 0.65 * gemL));
   }`;
@@ -66,7 +84,7 @@ export const GEM_EMISSIVE_GLSL = `#include <emissivemap_fragment>
 export function addGemChunks(sh: { uniforms: Record<string, THREE.IUniform>; fragmentShader: string }, u: GemUniforms): void {
   Object.assign(sh.uniforms, u);
   sh.fragmentShader = sh.fragmentShader
-    .replace('#include <common>', '#include <common>\nuniform float uGemT;\nuniform float uGemOn;\nuniform float uGemHeart;')
+    .replace('#include <common>', '#include <common>\nuniform float uGemT;\nuniform float uGemOn;\nuniform float uGemHeart;\n' + STREAM_FN)
     .replace('#include <map_fragment>', GEM_MAP_GLSL)
     .replace('#include <emissivemap_fragment>', GEM_EMISSIVE_GLSL);
 }

@@ -11,10 +11,11 @@ import { formOf, PALETTE, PALETTE_NAMES, type RealmGrid as Realm } from '@pixel-
 import { blockLook } from '../blocks/blockLooks.ts';
 import { drawPattern } from '../blocks/blockTextures.ts';
 import { FACE_TILE, faceSheet, onFaceSheet, tileAt } from '../blocks/faceAtlas.ts';
+import { EXTRA_FACES, extraTile, faceTiles, FRAMED, GOLD_TILE, TURNED_TOPS } from '../blocks/faceVariants.ts';
 import { HAZE } from '../blocks/heightReads.ts';
 import { joinOf } from './realmLooks.ts';
 import { landModelOf } from './landModels.ts';
-import { ATLAS_INSET, ATLAS_PAIRS, ATLAS_ROWS, FORM_FENCE, FORM_MODEL, PAINTED, buildPacked, COL_MAX, type LookTable, type PackedChunk, type PackedMesh, POS_Q } from './realmMeshCore.ts';
+import { ATLAS_INSET, ATLAS_PAIRS, ATLAS_ROWS, FORM_FENCE, FORM_MODEL, FRAME_N, PAINTED, buildPacked, COL_MAX, type LookTable, type PackedChunk, type PackedMesh, POS_Q } from './realmMeshCore.ts';
 import { CHUNK, chunkSlab, lookTable, type MeshLook, touchedChunks } from './realmMesher.ts';
 import { type MeshClient, meshClient } from './realmMeshPool.ts';
 import { addGemChunks, gemUniforms, type GemUniforms, updateGemUniforms } from './realmGems.ts';
@@ -41,10 +42,27 @@ export function atlasTable(realm: Realm, look: MeshLook): LookTable {
   table.atlasRow = Uint8Array.from(realm.palette, (kind) => PAINTED.indexOf(atlasId(kind)) + 1);
   table.join = new Uint8Array(256);
   table.trim = new Float64Array(256 * 3);
+  table.sides = [];
+  table.tops = [];
+  table.turnTop = new Uint8Array(256);
+  table.stream = new Uint8Array(256);
+  table.frame = new Float64Array(256 * FRAME_N);
   realm.palette.forEach((kind, i) => {
     const j = joinOf(kind);
     table.join![i] = j.join;
     table.trim!.set(j.trim, i * 3);
+    // NO COPIES (blocks/faceVariants.ts)
+    const id = atlasId(kind);
+    table.sides![i] = faceTiles(id, 'side');
+    table.tops![i] = faceTiles(id, 'top');
+    table.turnTop![i] = TURNED_TOPS.has(id) ? 1 : 0;
+    table.stream![i] = id === 'tidestone' ? 1 : 0;
+    const e = FRAMED[id];
+    if (e) {
+      const plain = 255 / 238; // the ground tile's flat middle is 238
+      const lin = (hex: string): number[] => new THREE.Color(hex).toArray().map((v) => v * (e.glow ? 1 : plain));
+      table.frame!.set([e.w, e.cheek, ...lin(e.trim), e.glow ? GOLD_TILE : 0, ...(e.lip ? lin(e.lip) : [-1, -1, -1])], i * FRAME_N);
+    }
     // B7: blocks with a shape of their own (a bare block id only: stairs, slabs and posts have theirs)
     const model = kind === 'plank_fence' ? null : landModelOf(kind);
     if (!model && kind !== 'plank_fence') return;
@@ -103,6 +121,14 @@ function standIn(): HTMLCanvasElement {
       drawPattern(q, () => (seed = (seed * 16807) % 2147483647) / 2147483647, blockLook(id), !side);
       put(i + 1, side);
     }
+  });
+  EXTRA_FACES.forEach(([id, part], i) => {
+    let seed = 7;
+    if (id === 'gold') {
+      q.fillStyle = '#ffffff';
+      q.fillRect(0, 0, 32, 32);
+    } else drawPattern(q, () => (seed = (seed * 16807) % 2147483647) / 2147483647, blockLook(id), part === 'top');
+    put(extraTile(i) >> 1, (extraTile(i) & 1) === 1);
   });
   return c;
 }

@@ -42,7 +42,8 @@ describe('blocks on the land', () => {
   });
 
   it('a cut stone is a true cube; the moonwell shows its sunken water only with air above it, and a boxed-in stone costs nothing', () => {
-    expect(tris([[4, 4, 4, 'obsidian']])).toBe(tris([[4, 4, 4, 'stone']]));
+    expect(tris([[4, 4, 4, 'obsidian']])).toBe(92); // NO COPIES 24 DEC: its gold line and cut edge are drawn round the group (faceVariants.ts), a loose one costs as much as a legendary frame
+    expect(tris([[4, 4, 4, 'obsidian'], [5, 4, 4, 'obsidian'], [6, 4, 4, 'obsidian']]) - tris([[4, 4, 4, 'obsidian'], [5, 4, 4, 'obsidian']])).toBe(32); // one more in a row
     expect(tris([[4, 4, 4, 'hearthstar']])).toBe(92); // the raised frame of a legendary
     expect(tris([[4, 4, 4, 'moonwell']])).toBe(108);
     const pair = (id: string): number => tris([[4, 4, 4, id], [4, 5, 4, 'stone']]);

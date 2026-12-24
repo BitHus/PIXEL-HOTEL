@@ -13,6 +13,7 @@ export const SHEET_W = FACE_TILE * 2 * ATLAS_PAIRS;
 export const SHEET_H = FACE_TILE * ATLAS_ROWS;
 
 /** Blocks that only rooms draw from the sheet (glass is a plain tint on the land, the shaped ones use their material's row there): from the last place down. */
+/** Their number is ROOM_FACE_COUNT (faceVariants.ts). */
 export const ROOM_FACES: readonly string[] = ['glass', 'window_pane', 'red_glass', 'orange_glass', 'yellow_glass', 'green_glass', 'blue_glass', 'purple_glass', 'white_glass', 'black_glass', 'ice_crystal', 'plank_stairs', 'stone_slab'];
 
 /** The logical place of a block's two tiles (0 = the land's own ground), or -1. */
