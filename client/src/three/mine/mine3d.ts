@@ -800,7 +800,7 @@ export function setupMine3d(h: Mine3dHooks) {
       else if (e.t === 'drop_full') toast('Bag full: that one stays on the ground.');
       else if (e.t === 'unstuck') toast('Back at the start of this floor.');
       else if (e.t === 'unstuck_no') toast('Not now: something is after you.');
-      else if (e.t === 'rope_start') toast('Climbing out: stand still for 3 seconds.');
+      // rope_start: the bar under the beam says 'Climbing out... stand still' and fills; no second text (playtest 24 Dec).
       else if (e.t === 'rope_broken') toast(e.why === 'hurt' ? 'The rope slipped: you were hurt.' : 'You let go of the rope.');
       else if (e.t === 'potion') toast(`+${e.healed} hp`);
       else if (e.t === 'gem_pickup') {

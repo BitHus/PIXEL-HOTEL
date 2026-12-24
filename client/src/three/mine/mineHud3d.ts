@@ -260,9 +260,14 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
   let veilTimer = 0;
   let last: DungeonRun | null = null;
   let countsKey = '';
+  let depthLine = '';
   const depthText = (): void => {
     const line = depthTitle(shownFloor, last?.floor === shownFloor ? last.dig?.shaft : undefined);
-    if (depthName.textContent !== line) depthName.textContent = line;
+    if (line !== depthLine) {
+      // Two short lines, the number and the name: on one line a phone cut the name off (playtest 24 Dec).
+      depthLine = line;
+      depthName.replaceChildren(...line.split(' \u00b7 ').map((t) => el('span', '', t)));
+    }
     const lines = last ? floorLines(last, deepestEver) : [];
     const cart = !!last && cartBanksHere(last);
     if (bar.el.classList.contains('cart-here') !== cart) bar.el.classList.toggle('cart-here', cart);

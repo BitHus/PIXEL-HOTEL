@@ -1,6 +1,7 @@
 /* TESTER 18 DEC H1: the Snowball button (snow3d.ts) belongs to the castle square only. A mine, crypt or land run started from the square
    draws over it while the square stays the place underneath (frameLoop3d.ts returns early, so square.leave() never ran): the button sat on
-   top of 'Climb out' / 'Abandon'. Any run (and the photo mode) hides it. */
-body:is(.in-mine3d, .in-crypt3d, .in-realm3d, .photo-mode) #ui .sn3d {
+   top of 'Climb out' / 'Abandon'. Any run (and the photo mode) hides it, and so does the result card of a run, which comes after it. */
+body:is(.in-mine3d, .in-crypt3d, .in-realm3d, .photo-mode) #ui .sn3d,
+#ui:has(> .run-shade) .sn3d {
   display: none;
 }
