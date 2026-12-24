@@ -29,9 +29,9 @@ export const TOWN_GRADE: Readonly<Record<TownGradeKey, GradeRow>> = {
   dawn: { sky: ['rose', 'cream', 0.55], hemi: ['rose', 'cream', 0.62], ground: ['walnut', 'tan', 0.45], hemiI: 1.55, sun: ['skin', 'white', 0.3], sunI: 1.85, pools: 0.3 },
   // 24 DEC (owner: 'the light is a bit strange'): the sky fill had grown stronger than the sun, so nothing threw a clear shadow. The sun leads again.
   day: { sky: ['sky', 'cream', 0.5], hemi: ['cream', 'white', 0.55], ground: ['tan', 'steel', 0.45], hemiI: 1.9, sun: ['gold', 'white', 0.68], sunI: 2.5, pools: 0 },
-  dusk: { sky: ['sand', 'plum', 0.45], hemi: ['sand', 'steel', 0.55], ground: ['walnut', 'plum', 0.4], hemiI: 1.75, sun: ['orange', 'cream', 0.6], sunI: 1.7, pools: 0.5 },
+  dusk: { sky: ['sand', 'plum', 0.45], hemi: ['sand', 'steel', 0.55], ground: ['walnut', 'plum', 0.4], hemiI: 2.5, sun: ['orange', 'cream', 0.68], sunI: 2.3, pools: 0.5 },
   // NIGHT IS ITS OWN COLOUR SET (23 Dec): blue sky light and a pale blue moon, so orange earth and red roofs go dull and the amber pools stand out.
-  night: { sky: ['ink', 'night', 0.6], hemi: ['steel', 'dusk', 0.3], ground: ['slate', 'dusk', 0.4], hemiI: 1.95, sun: ['steel', 'silver', 0.2], sunI: 0.9, pools: 1 },
+  night: { sky: ['ink', 'night', 0.6], hemi: ['steel', 'dusk', 0.3], ground: ['slate', 'dusk', 0.4], hemiI: 2.35, sun: ['steel', 'silver', 0.2], sunI: 1.15, pools: 1 },
 };
 
 /** MW1 SNOWY TOWN LIGHT (Midwinter): the warm rows above turn snow into orange sand at dusk. Under snow the LIGHT parts are cooler (a

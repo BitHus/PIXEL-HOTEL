@@ -334,7 +334,7 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
       g.translate(pose.x, pose.y, pose.z);
       return g;
     });
-    const material = Object.assign(natureMaterial({ peep: false }), signLook);
+    const material = Object.assign(natureMaterial(), signLook);
     const mesh = new THREE.Mesh(mergeAll(boards), material);
     mesh.name = 'tavern-words';
     group.add(mesh);

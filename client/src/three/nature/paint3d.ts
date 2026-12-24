@@ -2,8 +2,8 @@
 // flat one-colour faces. This gives them a PAINTED surface without a triangle or a draw call: seven small tiling patterns (planks, stone, roof
 // tiles, thatch, plaster, leaves, brick) in ONE texture array, drawn here in code. A baked vertex carries the number of its pattern (attribute `pat`,
 // 0 = plain); the shader lays the pattern in world size on the face (so nothing is ever stretched) and multiplies it with the vertex colour.
-// On top: a soft dark FOOT (things sit on the ground), and two ways to keep the view clear with a free camera:
-// - the PEEPHOLE: whatever stands between the camera and the player opens in a soft dotted round hole (any tree, wall or roof);
+// On top: a soft dark FOOT (things sit on the ground), and with a free camera
+// - NOTHING IS CUT OPEN ROUND THE PLAYER (24 DEC, owner: the dotted hole looked like a glitch): the doll itself shows through (core/avatarXray3d.ts);
 // - the NEAR CUT: the castle side sinks to a low wall while the camera looks at the town from behind it, like a room's near wall.
 // Use natureMaterial() for any baked mesh (bakeParts writes `pat`); the land and the woodland can use the same. No rules here.
 import * as THREE from 'three';
@@ -110,16 +110,10 @@ export function painted<T extends THREE.Object3D>(o: T, p: Pattern): T {
   return o;
 }
 
-/** The view of this frame, shared by every nature material: who must stay in sight, and how low the castle side stands. */
+/** The view of this frame, shared by every nature material: how low the castle side stands. */
 const view = {
-  uPeep: { value: new THREE.Vector4(0, 0, 0, 0) },
   uCut: { value: 99 },
 };
-/** The player's place (world units); null closes the peephole. */
-export function setPeephole(at: { x: number; y?: number; z: number } | null): void {
-  if (at) view.uPeep.value.set(at.x, at.y ?? 0.8, at.z, 1);
-  else view.uPeep.value.w = 0;
-}
 /** The height the north (castle) side is cut at (world units); 99 = whole. */
 export function setNearCut(h: number): void {
   view.uCut.value = h;
@@ -128,8 +122,6 @@ export const nearCut = (): number => view.uCut.value;
 
 /* The cut takes z < 1 (the castle wall and its front), and by the gate (x 24) the braziers a step farther out. */
 export interface NatureMaterialOpts {
-  /** Opens round the player (default true). */
-  peep?: boolean;
   /** Stands on the castle side: takes part in the near cut (default false). */
   cut?: boolean;
   /** The height its ground lies at (default 0): the soft dark foot starts there. */
@@ -138,13 +130,11 @@ export interface NatureMaterialOpts {
 
 /** A vertex-coloured, painted material for baked meshes. `Material.clone()` loses the paint: call this again for another copy (the program is shared). */
 export function natureMaterial(o: NatureMaterialOpts = {}): THREE.MeshStandardMaterial {
-  const peep = o.peep !== false;
   const cut = o.cut === true;
   const ground = o.ground ?? 0;
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: leafTexture(), roughness: 0.9, metalness: 0 });
   m.onBeforeCompile = (s) => {
     s.uniforms.uPat = { value: patternTexture() };
-    s.uniforms.uPeep = view.uPeep;
     s.uniforms.uCut = view.uCut;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float pat;\nvarying float vPat;\nvarying vec3 vNatP;\nvarying vec3 vNatN;')
@@ -161,25 +151,13 @@ export function natureMaterial(o: NatureMaterialOpts = {}): THREE.MeshStandardMa
       .replace('#include <common>', `#include <common>
         precision highp sampler2DArray;
         uniform sampler2DArray uPat;
-        uniform vec4 uPeep;
         uniform float uCut;
         varying float vPat;
         varying vec3 vNatP;
         varying vec3 vNatN;
-        ${CRISP_GLSL}
-        float natDither(vec2 p) {
-          return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
-        }`)
+        ${CRISP_GLSL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         ${cut ? 'if ((vNatP.z < 1.0 || (vNatP.z < 2.2 && vNatP.y > 1.3 && abs(vNatP.x - 24.0) < 6.0)) && vNatP.y > (vNatP.z < -1.3 ? uCut - 0.65 : uCut)) discard;' : ''}
-        ${peep ? `if (uPeep.w > 0.5 && vNatP.y > 0.5) {
-          vec3 natA = (viewMatrix * vec4(uPeep.xyz, 1.0)).xyz;
-          vec3 natV = -vViewPosition;
-          if (natV.z - natA.z > 1.1) {
-            float natR = smoothstep(1.75, 2.15, length((natV.xy - natA.xy) * vec2(1.0, 0.85)));
-            if (natR < 1.0 && natR <= natDither(floor(gl_FragCoord.xy * 0.5)) + 0.02) discard; // < 1.0: past the rim 2 in 100 pixels stayed open (24 DEC: the speckles on roofs and trees)
-          }
-        }` : ''}
         {
           int natL = int(vPat + 0.5);
           if (natL > 0) {
@@ -199,31 +177,21 @@ export function natureMaterial(o: NatureMaterialOpts = {}): THREE.MeshStandardMa
           diffuseColor.rgb *= mix(0.66, 1.0, smoothstep(0.0, 0.5, vNatP.y${ground === 0 ? '' : ` + ${(-ground).toFixed(2)}`} + max(0.0, vNatN.y) * 0.5));
         }`);
   };
-  m.customProgramCacheKey = () => `nature3:${peep ? 1 : 0}${cut ? 1 : 0}${ground === 0 ? '' : `:${ground}`}`;
+  m.customProgramCacheKey = () => `nature4:${cut ? 1 : 0}${ground === 0 ? '' : `:${ground}`}`;
   return m;
 }
 
-/** Unlit vertex colours (lantern glass, embers) that open round the player like natureMaterial: the glass hung in the air alone where its lantern was gone. */
-export function peepGlowMaterial(): THREE.MeshBasicMaterial {
+/** Unlit vertex colours (lantern glass, embers); a stretch marked aGone over a half is left out, with the house it hangs on (square/townFade3d.ts). */
+export function houseGlowMaterial(): THREE.MeshBasicMaterial {
   const m = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   m.onBeforeCompile = (s) => {
-    s.uniforms.uPeep = view.uPeep;
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aGone;\nvarying float vGone;\nvarying vec3 vPeepV;\nvarying float vPeepY;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvGone = aGone;\nvPeepV = mvPosition.xyz;\nvPeepY = (modelMatrix * vec4(transformed, 1.0)).y;');
+      .replace('#include <common>', '#include <common>\nattribute float aGone;\nvarying float vGone;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvGone = aGone;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec4 uPeep;\nvarying float vGone;\nvarying vec3 vPeepV;\nvarying float vPeepY;')
-      .replace('#include <color_fragment>', `#include <color_fragment>
-        if (vGone > 0.0) {
-          if (fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy * 0.5), vec2(0.06711056, 0.00583715)))) < vGone - 0.001) discard;
-        } else if (uPeep.w > 0.5 && vPeepY > 0.5) {
-          vec3 peepA = (viewMatrix * vec4(uPeep.xyz, 1.0)).xyz;
-          if (vPeepV.z - peepA.z > 1.1) {
-            float peepR = smoothstep(1.75, 2.15, length((vPeepV.xy - peepA.xy) * vec2(1.0, 0.85)));
-            if (peepR < 1.0 && peepR <= fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy * 0.5), vec2(0.06711056, 0.00583715)))) + 0.02) discard;
-          }
-        }`);
+      .replace('#include <common>', '#include <common>\nvarying float vGone;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nif (vGone > 0.5) discard;');
   };
-  m.customProgramCacheKey = () => 'peepGlow3';
+  m.customProgramCacheKey = () => 'houseGlow';
   return m;
 }

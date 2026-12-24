@@ -2,7 +2,7 @@
 // vertex-coloured geometry (the tavernFront3d.ts pattern), plus one geometry of the glowing parts (lantern glass, embers). Textures are
 // dropped: each face keeps its material's colour. No rules here.
 import * as THREE from 'three';
-import { natureMaterial, patternOfColour, peepGlowMaterial } from '../nature/paint3d.ts';
+import { natureMaterial, patternOfColour, houseGlowMaterial } from '../nature/paint3d.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export interface Baked {
@@ -178,7 +178,7 @@ bakedSolid.shadowSide = THREE.DoubleSide;
 export const bakedNorth = natureMaterial({ cut: true });
 /** Plain vertex colours, no paint: for baked pieces that move or turn (the mill wheel, the falls), where a world-laid pattern would swim. */
 export const bakedPlain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0 });
-export const bakedGlow = peepGlowMaterial();
+export const bakedGlow = houseGlowMaterial();
 
 /** Frees the geometry of a template group after baking (shared kit materials stay; furniture models share cached geometry: kept). */
 export function freeTemplate(root: THREE.Object3D): void {

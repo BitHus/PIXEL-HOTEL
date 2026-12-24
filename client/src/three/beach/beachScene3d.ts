@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { beachCell, beachCoast, beachNorth, beachPathDist, SOUTH_BEACH, SOUTH_BEACH_TOWER_H, type Room } from '@pixel-hotel/shared';
 import { createSkyBackdrop } from '../fx/skyDome3d.ts';
 import { hex, reducedMotion } from '../kit.ts';
-import { setNearCut, setPeephole } from '../nature/paint3d.ts';
+import { setNearCut } from '../nature/paint3d.ts';
 import { bush, flowers, grass, rock, tree } from '../nature/plants3d.ts';
 import { instanced, placeAt } from '../outdoors/outdoorKit.ts';
 import { createBeachSwash } from '../square/beachSwash3d.ts';
@@ -211,10 +211,8 @@ export function buildSouthBeachWorld(_room: Room, snow = woodsDress().snow): Wor
   };
   view = it;
   setNearCut(99);
-  setPeephole(null);
   group.addEventListener('removed', () => {
     grade.restore();
-    setPeephole(null);
     land.dispose();
     swash.dispose();
     life.dispose();

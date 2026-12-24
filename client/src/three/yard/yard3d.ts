@@ -51,7 +51,7 @@ function meltAway<M extends THREE.Material>(m: M, key: string, line: string): M 
   m.customProgramCacheKey = () => key;
   return m;
 }
-const solidMat = meltAway(natureMaterial({ peep: false, ground: YARD_Y }), 'yard-solid', 'gl_FragColor.rgb = mix(gl_FragColor.rgb, uSky, yardFar);');
+const solidMat = meltAway(natureMaterial({ ground: YARD_Y }), 'yard-solid', 'gl_FragColor.rgb = mix(gl_FragColor.rgb, uSky, yardFar);');
 const glowMat = meltAway(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), 'yard-glow', 'gl_FragColor.rgb *= 1.0 - yardFar;');
 const VILLAGE_TONE = new THREE.Color(1.15, 1.13, 1.04);
 const GARDEN_TONE = new THREE.Color(1.02, 0.94, 0.76);

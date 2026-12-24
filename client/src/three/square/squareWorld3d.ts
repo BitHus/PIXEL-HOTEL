@@ -23,12 +23,12 @@ import {
 import { box, cyl, hex, mat, reducedMotion, U } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 import type { World } from '../world.ts';
-import { natureMaterial, painted, setNearCut, setPeephole } from '../nature/paint3d.ts';
+import { natureMaterial, painted, setNearCut } from '../nature/paint3d.ts';
 import { bakeHide, bakeParts, bakedGlow, bakedNorth, bakedPlain, bakedSolid, freeTemplate, joinBaked } from './squareBake.ts';
 import { dressSquare, squareFestival } from './squareFestival3d.ts';
 import { houseBounds, houseFacade, plate, sailsPose, townChimneys } from './townHouses3d.ts';
 import { canalBed, canalBridges, canalGates, canalHole, canalPosts, wheelMount, wheelPose, wheelTemplate } from './townCanal3d.ts';
-import { stepTownFade, townAvatar, townBlocks, type FadeBlock } from './townFade3d.ts';
+import { stepTownFade, townBlocks, type FadeBlock } from './townFade3d.ts';
 import { townGroundGeometry, townGroundTexture } from './townGround3d.ts';
 import { FOREST_PARTS, townForest, townGreens } from './townNature3d.ts';
 import { windmillSails } from './townShapes3d.ts';
@@ -380,7 +380,7 @@ export function buildSquareWorld(room: Room): World {
     const geo = joinBaked(bb.solid.map((x) => x.geo));
     if (!geo) continue;
     geo.computeBoundingSphere();
-    const material = natureMaterial({ peep: false }); // the block fade shows you; clone() would lose the paint
+    const material = natureMaterial(); // the block fade shows you; clone() would lose the paint
     material.shadowSide = THREE.DoubleSide; // the roofs are plates: let them cast their shadow too
     const mesh = new THREE.Mesh(geo, material);
     mesh.name = `town-block-${id}`;
@@ -527,8 +527,7 @@ export function buildSquareWorld(room: Room): World {
     cutaway(camX: number, camZ: number, dt: number) {
       const len = Math.hypot(camX, camZ) || 1;
       stepTownFade(blocks, { x: camX / len, z: camZ / len }, dt);
-      // CLEAR SIGHT (22 Dec): baked trees and props open round you; the castle side sinks to a low wall while the camera is behind it.
-      setPeephole(townAvatar());
+      // CLEAR SIGHT (22 Dec): the castle side sinks to a low wall while the camera is behind it.
       const want = camZ / len < -0.25 ? 0.55 : 7.5;
       sink += (want - sink) * (reducedMotion() ? 1 : 1 - Math.exp(-dt * 6));
       setNearCut(sink > 7.3 ? 99 : sink);
