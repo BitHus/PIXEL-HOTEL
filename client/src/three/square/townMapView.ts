@@ -25,6 +25,12 @@ function axis(me: number, view: number, stage: number, lo: number | null, hi: nu
   return Math.max(0, Math.min(Math.max(0, stage - view), start));
 }
 
+/** Do You and every box fit in one view together, with their free edge? */
+export function townFits(view: { w: number; h: number }, me: { x: number; y: number }, boxes: readonly ViewBox[]): boolean {
+  const span = (lo: number[], hi: number[]): number => Math.max(...hi) - Math.min(...lo) + 2 * TOWN_KEEP_PAD;
+  return span([me.x, ...boxes.map((b) => b.x)], [me.x, ...boxes.map((b) => b.x + b.w)]) <= view.w && span([me.y, ...boxes.map((b) => b.y)], [me.y, ...boxes.map((b) => b.y + b.h)]) <= view.h;
+}
+
 /** The scroll (left, top) of a board of `view` size over a stage of `stage` size (both px) that shows `me` and, when they fit, every keep box. */
 export function townOpenScroll(view: { w: number; h: number }, stage: { w: number; h: number }, me: { x: number; y: number }, keep: readonly ViewBox[]): { left: number; top: number } {
   const lx = keep.length ? Math.min(...keep.map((k) => k.x)) : null;
@@ -39,7 +45,7 @@ export function townOpenScroll(view: { w: number; h: number }, stage: { w: numbe
 // the key places). `t` = where the zoom stands between the opening zoom (0) and the largest (1), on a log scale (zoom steps multiply).
 
 /** Label font px at the opening zoom and at the largest zoom (small words: stalls, exits, You; big words: your tavern, the Grand Hotel). */
-export const TOWN_FONT = { min: 12,max: 18, bigMin: 13, bigMax: 20 } as const;
+export const TOWN_FONT = { min: 14, max: 18, bigMin: 15, bigMax: 20 } as const;
 /** How much the pins and exit arrows grow at the largest zoom (1 = no growth). */
 export const TOWN_PIN_GROW = 1.35;
 /** TESTER 4 DEC DAY 2 #6: the opening view carried NO stall names (only aria labels), so a pin read as a blank dot. Now the opening

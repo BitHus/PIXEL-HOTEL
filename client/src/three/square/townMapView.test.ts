@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TOWN_ALL_STALLS_T, TOWN_FONT, TOWN_KEEP_PAD, TOWN_OPEN_STALL_SHARE, TOWN_OVERVIEW_T, TOWN_PIN_GROW, labelShift, slideClear, townLabelH, townOpenScroll, townStallCap, townZoomLook, townZoomT } from './townMapView.ts';
+import { TOWN_ALL_STALLS_T, TOWN_FONT, TOWN_KEEP_PAD, TOWN_OPEN_STALL_SHARE, TOWN_OVERVIEW_T, TOWN_PIN_GROW, labelShift, slideClear, townFits, townLabelH, townOpenScroll, townStallCap, townZoomLook, townZoomT } from './townMapView.ts';
 
 describe('town map opening view (TESTER 4 DEC DAY #1, #4)', () => {
   it("REPRO: 'Your tavern' pin and word at the right are fully inside the opening view, with You", () => {
@@ -21,6 +21,13 @@ describe('town map opening view (TESTER 4 DEC DAY #1, #4)', () => {
     expect(townOpenScroll({ w: 300, h: 500 }, { w: 700, h: 500 }, { x: 350, y: 250 }, [])).toEqual({ left: 200, top: 0 });
     expect(townOpenScroll({ w: 300, h: 500 }, { w: 700, h: 500 }, { x: 690, y: 250 }, []).left).toBe(400);
     expect(townOpenScroll({ w: 300, h: 500 }, { w: 700, h: 500 }, { x: 10, y: 250 }, []).left).toBe(0);
+  });
+
+  it('the fountain comes along only when it fits with You and the tavern', () => {
+    const tavern = { x: 500, y: 60, w: 90, h: 40 };
+    const fountain = { x: 350, y: 330, w: 60, h: 44 };
+    expect(townFits({ w: 740, h: 420 }, { x: 540, y: 160 }, [tavern, fountain])).toBe(true);
+    expect(townFits({ w: 240, h: 450 }, { x: 540, y: 160 }, [tavern, fountain])).toBe(false);
   });
 
   it('a keep box too far from You to share the view: You stays centred', () => {

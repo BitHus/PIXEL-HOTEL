@@ -68,6 +68,7 @@
 #ui .town-map .tw-label {
   position: absolute; box-sizing: border-box; height: var(--tw-lh, 18px); padding: 0 4px; font-size: var(--tw-font, 12px); line-height: calc(var(--tw-lh, 18px) - 4px); pointer-events: none;
 }
+#ui .town-map .tw-label:not(.exit) { background: #fff3cf; color: #181425; }
 #ui .town-map .tw-label.big { height: var(--tw-bigh, 20px); font-size: var(--tw-bigfont, 13px); line-height: calc(var(--tw-bigh, 20px) - 4px); }
 /* A way out is a walnut sign; a closed road is dimmed like a closed place of the World page. */
 #ui .town-map .tw-label.exit { background: #3e2731; color: #ead4aa; border-color: #181425; box-shadow: inset 0 1px 0 #733e39; }
