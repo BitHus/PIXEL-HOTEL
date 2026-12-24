@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GUIDE_V2_TEXT_MAX_WORDS, SQUARE_TRAVEL, STALLS, TOWN, townExits, townMap, townPins } from '@pixel-hotel/shared';
 import { turnipPrompt } from '../game/guideFocus.ts';
-import { STALL_EMBLEMS } from './stallEmblems.ts';
+import { STALL_SIGNS } from './stallSigns.ts';
 import { createGuideWay, exitWay, pastFountain, pinWay, SIGN_WORDS, townRows } from './townWay.ts';
 
 const GATE = { col: 24, row: 29 }; // the arrival by the south arch
@@ -16,7 +16,7 @@ describe('the way in words', () => {
     for (const s of STALLS) {
       const words = SIGN_WORDS[s.id];
       const c = colour[s.awning]!;
-      expect(words, s.id).toBe(`${c} ${STALL_EMBLEMS[s.id].shape} sign`);
+      expect(words, s.id).toBe(`${c} ${STALL_SIGNS[s.id]} sign`);
     }
     expect(new Set(Object.values(SIGN_WORDS)).size).toBe(STALLS.length);
   });

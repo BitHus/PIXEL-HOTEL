@@ -9,7 +9,7 @@
 // LIST: every place as a row with the way in words (townWay.ts), beside the board on a wide screen, behind List / Map on a phone.
 // FESTIVALS (squareFestivals.json): snow, the dressed pine and the event's own stall. Every target at least 44 px. No rules here.
 import {
-  SQUARE_W, exitText, houseTipBox, isCarnivalExit, readingMs, stallBox, townBoardLayout, townExits, townFestivalMarks, townHere, townMap, townPct, type Point, type ShopSign, type TownBuildingView,
+  SQUARE_W, exitText, houseTipBox, isCarnivalExit, readingMs, stallBox, townBoardLayout, townExits, townFestivalMarks, townHere, townMap, townPct, type Point, type PaletteName, type ShopSign, type TownBuildingView,
   isPaletteName, paletteColor, STALLS, stallWares, BUILD_CELL, type StallId,
   stormBottleProgress, weeklyBeachOffer, type FestivalStall, type SeenMap, type TownExitView, type TownPin,
 } from '@pixel-hotel/shared';
@@ -20,7 +20,7 @@ import type { Panels } from '../../ui/panels.ts';
 import { guidePin } from '../game/guidePin.ts';
 import { stageLockLine } from '../game/stageStore.ts';
 import { squareFestival } from './squareFestival3d.ts';
-import { emblemGrid, STALL_EMBLEMS } from './stallEmblems.ts';
+import { BADGE_H, BADGE_W, stallBadge } from './stallSigns.ts';
 import { labelShift, slideClear, type TownZoomLook, type ViewBox, TOWN_KEEP_PAD, townFits, townOpenScroll, townZoomLook } from './townMapView.ts';
 import { townRows, type TownRow } from './townWay.ts';
 import { TOWN_CELL, TOWN_HEAD, townPicture } from './townArt.ts';
@@ -61,8 +61,8 @@ const MAX_K = 4;
 const ZOOM_STEP = 1.5;
 /** A mouse drag that moved less than this is still a click. */
 const DRAG_PX = 8;
-/** The little trade marks of the signed houses in words (their picture hangs on the house: townArt.ts). */
-const SIGN_WORD: Record<ShopSign, string> = { barrel: 'barrel sign', loaf: 'loaf sign', candle: 'candle sign', cloth: 'cloth sign', ink: 'ink sign' };
+/** What hangs on a bracket at the signed houses, in words (townHouses3d.ts hangingThing). */
+const SIGN_WORD: Record<ShopSign, string> = { barrel: 'hanging barrel', loaf: 'hanging loaf', candle: 'hanging candle', cloth: 'hanging bolt of cloth', ink: 'hanging ink pot' };
 /** The park and the woodland are one place on both maps. */
 const PARK_WORD = 'Park';
 
@@ -529,23 +529,23 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     return btn;
   };
 
-  /** R21-TR-3: a stall's map pin is a round badge with its trade emblem (interface only: the stall's own sign is plain), ringed in the stall's awning
-   * colour (the sign's pixels drawn twice the size, so the browser scales a 56 px picture down to the badge). One picture per stall, made once. */
-  const emblemUrls = new Map<StallId, string>();
-  const emblemUrl = (id: StallId): string => {
-    let url = emblemUrls.get(id);
+  /** A stall's map pin is the stall's own plain sign board (stallSigns.ts: its awning colour and shape), nothing drawn on it: the same words
+   * ("the green arched sign") fit the pin and the stall. One picture per stall, made once. */
+  const boardUrls = new Map<StallId, string>();
+  const boardUrl = (id: StallId, awning: PaletteName): string => {
+    let url = boardUrls.get(id);
     if (url === undefined) {
-      const grid = emblemGrid(id);
       const c = document.createElement('canvas');
-      c.width = c.height = grid.length * 2;
+      c.width = BADGE_W;
+      c.height = BADGE_H;
       const g = c.getContext('2d');
-      if (g) grid.forEach((row, y) => row.forEach((col, x) => {
+      if (g) stallBadge(id, awning).forEach((row, y) => row.forEach((col, x) => {
         if (!col) return;
         g.fillStyle = paletteColor(col);
-        g.fillRect(x * 2, y * 2, 2, 2);
+        g.fillRect(x, y, 1, 1);
       }));
       try { url = g ? c.toDataURL('image/png') : ''; } catch { url = ''; }
-      emblemUrls.set(id, url);
+      boardUrls.set(id, url);
     }
     return url;
   };
@@ -557,12 +557,10 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     const dot = el('span', 'tw-dot');
     dot.setAttribute('aria-hidden', 'true');
     const def = p.kind === 'stall' && p.stall ? STALLS.find((x) => x.id === p.stall) : undefined;
-    const url = def ? emblemUrl(def.id) : '';
-    if (def && url) {
-      dot.classList.add('tw-emblem');
-      dot.style.backgroundColor = paletteColor(STALL_EMBLEMS[def.id].field);
+    const url = def && isPaletteName(def.awning) ? boardUrl(def.id, def.awning) : '';
+    if (url) {
+      dot.classList.add('tw-plain');
       dot.style.backgroundImage = `url(${url})`;
-      if (isPaletteName(def.awning)) dot.style.borderColor = paletteColor(def.awning);
     }
     return dot;
   };

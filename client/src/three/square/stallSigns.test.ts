@@ -1,16 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { isPaletteName, paletteColor, STALLS, type PaletteName } from '@pixel-hotel/shared';
-import { BADGE_H, BADGE_W, emblemGrid, STALL_EMBLEMS, stallBadge } from './stallEmblems.ts';
-
-const lum = (n: PaletteName): number => {
-  const h = paletteColor(n);
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
-  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
-};
+import { isPaletteName, STALLS, type PaletteName } from '@pixel-hotel/shared';
+import { BADGE_H, BADGE_W, STALL_SIGNS, stallBadge } from './stallSigns.ts';
 
 describe('stall signs and map pins', () => {
   it('every stall has one, and only stalls', () => {
-    expect(Object.keys(STALL_EMBLEMS).sort()).toEqual(STALLS.map((s) => s.id).sort());
+    expect(Object.keys(STALL_SIGNS).sort()).toEqual(STALLS.map((s) => s.id).sort());
   });
 
   it('two stalls never hang the same board', () => {
@@ -37,18 +31,5 @@ describe('stall signs and map pins', () => {
       }
     });
 
-    it(`${s.id}: its map pin's emblem reads in grayscale`, () => {
-      const field = STALL_EMBLEMS[s.id].field;
-      let ink = 0;
-      let light = 0;
-      for (const row of emblemGrid(s.id))
-        for (const c of row) {
-          if (c === null || c === 'outline') continue;
-          ink++;
-          if (lum(c) - lum(field) > 0.2) light++;
-        }
-      expect(ink).toBeGreaterThan(28 * 28 * 0.25);
-      expect(light / ink).toBeGreaterThan(0.5);
-    });
   }
 });

@@ -157,7 +157,7 @@ function keeper(t: THREE.Object3D, x: number, z: number, tunic: PaletteName, cap
 function gameProp(t: THREE.Object3D, game: CarnivalGameId, x: number, z: number): void {
   const top = 0.92;
   if (game === 'darts') {
-    // A round board on the back cloth: three rings and a red heart.
+    // A round board on the back cloth: three rings and a red middle.
     const g = new THREE.Group();
     cyl(g, 0.52, 0.52, 0.06, 'outline', 0, 0, 0, 12);
     cyl(g, 0.46, 0.46, 0.07, 'cream', 0, 0, 0, 12);

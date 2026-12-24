@@ -169,12 +169,6 @@ export function buildTownWall(t: THREE.Object3D, plan: WallPlan): THREE.Mesh {
     poly(t, 'walnut', [[mid - span / 2 - 0.1, 2.48, gz + 0.04 + s * 0.42], [mid + span / 2 + 0.1, 2.48, gz + 0.04 + s * 0.42], [mid + span / 2 + 0.1, 2.57, gz + 0.04 + s * 0.42], [mid - span / 2 - 0.1, 2.57, gz + 0.04 + s * 0.42]], [0, 0, s]);
     poly(t, 'oak', [[mid + s * (span / 2), 2.96, gz + 0.04], [mid + s * (span / 2), 2.55, gz - 0.3], [mid + s * (span / 2), 2.55, gz + 0.42]], [s, 0, 0]);
   }
-  // The village's mark under the beam, seen from both sides: a little barrel shield.
-  for (const [z, turn] of [[gz + 0.17, 0], [gz - 0.09, Math.PI]] as const) {
-    plate(t, 0.46, 0.4, 'crimson', mid, 2.0, z).rotation.y = turn;
-    plate(t, 0.2, 0.24, 'gold', mid, 2.08, z + (turn ? -0.01 : 0.01)).rotation.y = turn;
-  }
-
   // Snow on the castle wall's walk in midwinter (the low walls have theirs above).
   if (snow) plate(t, w + 6.1, 1.0, 'white', w / 2, plan.northH + 0.172, -0.5, 'y');
 

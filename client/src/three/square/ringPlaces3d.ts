@@ -17,12 +17,12 @@ function road(b: RingBuilder, t: RingTones, pts: readonly Pt[], w: number): void
   b.ribbon(line, w, 0.04, t.snow ? mix('sand', 'white', 0.6) : pal('sand'));
 }
 
-function sign(b: RingBuilder, x: number, z: number, col: PaletteName, ry = 0): void {
+/** A signpost of the outer ring: two plain boards (owner: no coloured marks). */
+function sign(b: RingBuilder, x: number, z: number, ry = 0): void {
   const g = new THREE.Matrix4().makeRotationY(ry).setPosition(x, 0, z);
   b.at(x, z);
   b.box(0.16, 1.9, 0.16, 'walnut', 0, 0, 0, 0, 0, g);
   b.box(1.3, 0.42, 0.1, 'oak', 0.4, 1.3, 0, 0, 0, g);
-  b.box(0.3, 0.3, 0.12, col, 0.1, 1.36, 0, 0, 0, g);
   b.box(1.1, 0.36, 0.1, 'tan', -0.3, 0.84, 0, 0, 0, g);
 }
 
@@ -239,10 +239,10 @@ function terraces(b: RingBuilder, t: RingTones, rnd: () => number): void {
 export function buildRingPlaces(b: RingBuilder, t: RingTones): void {
   const rnd = ringRng(23);
   for (const r of ROADS) road(b, t, r.pts, r.w);
-  sign(b, 26.4, 39.6, 'green');
-  sign(b, -5.6, 20.4, 'forest');
-  sign(b, 59.4, 12.6, 'steel');
-  sign(b, 60.6, 16.4, 'plum', Math.PI);
+  sign(b, 26.4, 39.6);
+  sign(b, -5.6, 20.4);
+  sign(b, 59.4, 12.6);
+  sign(b, 60.6, 16.4, Math.PI);
   lamp(b, 21.4, 39);
   lamp(b, 26.6, 39);
   tarn(b, t, rnd);

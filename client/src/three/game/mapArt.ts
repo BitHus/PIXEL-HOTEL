@@ -81,7 +81,6 @@ const DRAW: Record<MapArt, () => HTMLCanvasElement | null> = {
     win(x, 6, 24, 5, 4); win(x, 15, 24, 5, 4); R(x, 4, 30, 18, 2, E.green2);
     for (let k = 5; k < 22; k += 3) R(x, k, 30, 1, 1, k % 2 ? E.rose : E.white);
     R(x, 23, 20, 1, 13, E.brown2); door(x, 26, 24, 6, 9); win(x, 36, 27, 3, 3);
-    R(x, 40, 21, 7, 9, E.ink); R(x, 41, 23, 5, 6, E.brown2); R(x, 42, 25, 3, 3, E.gold); R(x, 42, 24, 3, 1, E.white); R(x, 45, 25, 1, 2, E.gold);
   }, 6),
   square: () => sprite(48, 36, (x) => {
     ell(x, 24, 30, 23, 5, E.tan); ell(x, 24, 29, 23, 5, E.parch);

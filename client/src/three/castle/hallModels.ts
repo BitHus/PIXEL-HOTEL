@@ -24,16 +24,7 @@ function courses(g: THREE.Group, w: number, y0: number, y1: number, z: number, c
   for (let y = y0 + step; y < y1 - 0.05; y += step) bx(g, w, 0.025, 0.02, c, x, y, z, 0);
 }
 
-/** A barrel crest on a shield (the town's own mark): gold rim, crimson field, a little oak barrel with dark hoops. */
-function crest(g: THREE.Group, x: number, y: number, z: number, s = 1): void {
-  bx(g, 0.62 * s, 0.7 * s, 0.05, brass(), x, y, z, 0);
-  bx(g, 0.52 * s, 0.6 * s, 0.03, 'crimson', x, y + 0.05 * s, z + 0.03, 0);
-  const b = cy(g, 0.13 * s, 0.13 * s, 0.32 * s, 'oak', x, y + 0.19 * s, z + 0.06, 8);
-  b.scale.z = 0.4;
-  for (const k of [0.27, 0.43]) bx(g, 0.27 * s, 0.025 * s, 0.03, 'outline', x, y + k * s, z + 0.1, 0);
-}
-
-/** A hanging banner on a brass rod: crimson (or navy) cloth with a gold edge, the crest, a swallow tail. y = its top. */
+/** A hanging banner on a brass rod: crimson (or navy) cloth with a gold edge, plain (owner: no crests), a swallow tail. y = its top. */
 function banner(g: THREE.Group, x: number, top: number, z: number, h: number, cloth: PaletteName): void {
   rod(g, [x - 0.55, top, z + 0.04], [x + 0.55, top, z + 0.04], 0.03, brass(), 6);
   for (const s of [-1, 1]) bl(g, 0.05, brass(), x + s * 0.58, top, z + 0.04, 0);
@@ -44,10 +35,9 @@ function banner(g: THREE.Group, x: number, top: number, z: number, h: number, cl
     const t = bx(g, 0.43, 0.42, 0.03, cloth, x + s * 0.215, top - h - 0.3, z + 0.05, 0);
     t.rotation.z = s * 0.5;
   }
-  crest(g, x, top - h * 0.62, z + 0.07, 0.8);
 }
 
-/** The great hearth (3 x 1): stone jambs, a dark firebox, a walnut mantel with candles, a tall stone hood with the crest, and the hall's
+/** The great hearth (3 x 1): stone jambs, a dark firebox, a walnut mantel with candles, a tall stone hood, and the hall's
  * ONE real light (the fire). */
 function hearth(g: THREE.Group, w: number, d: number): void {
   const back = -d / 2;
@@ -75,7 +65,6 @@ function hearth(g: THREE.Group, w: number, d: number): void {
   bx(g, w - 1.0, 1.5, 0.55, 'silver', 0, 2.53, back + 0.27, 0.04);
   courses(g, w - 0.98, 2.53, 4.03, back + 0.55);
   bx(g, w - 0.85, 0.14, 0.62, 'steel', 0, 2.5, back + 0.3, 0);
-  crest(g, 0, 1.75, back + 0.76, 1.1);
   for (const s of [-1, 1]) {
     cy(g, 0.045, 0.045, 0.2, 'cream', s * 1.15, 1.53, back + 0.62, 6);
     bx(g, 0.04, 0.08, 0.04, glow('butter', 2), s * 1.15, 1.73, back + 0.62, 0);
@@ -132,14 +121,13 @@ function dais(g: THREE.Group, w: number, d: number): void {
   }
 }
 
-/** The wall behind the dais (6 wide, on the back wall; hides with the cut-away back wall): a navy tapestry with the crest, crimson banners either side. */
+/** The wall behind the dais (6 wide, on the back wall; hides with the cut-away back wall): a plain navy tapestry, crimson banners either side. */
 function daisWall(g: THREE.Group, _w: number, d: number): void {
   const back = -d / 2;
   // Everything stays under the wall's top (2.3): nothing hangs in the sky above a low wall.
   bx(g, 1.2, 1.5, 0.03, 'navy', 0, 0.62, back + 0.03, 0);
   bx(g, 1.3, 0.06, 0.05, brass(), 0, 2.12, back + 0.04, 0);
   for (const y of [0.66, 2.04]) bx(g, 1.2, 0.05, 0.035, 'gold', 0, y, back + 0.05, 0);
-  crest(g, 0, 1.0, back + 0.06, 1.15);
   banner(g, -2.1, 2.2, back, 1.25, 'crimson');
   banner(g, 2.1, 2.2, back, 1.25, 'crimson');
 }

@@ -19,7 +19,14 @@ function shade(hex: string, k = 0.68): string {
   const f = (v: number): string => Math.round(v * k).toString(16).padStart(2, '0');
   return `#${f(n >> 16)}${f((n >> 8) & 255)}${f(n & 255)}`;
 }
-const SIGN: Record<string, string> = { barrel: E.brown1, loaf: E.tan, candle: E.yellow, cloth: E.rose, ink: E.blue };
+/** What hangs at a shop, drawn small (townHouses3d.ts hangingThing): the thing itself under its iron arm, no board and no picture. */
+const HANGING: Record<string, (x: Ctx, a: number, b: number) => void> = {
+  barrel: (x, a, b) => { R(x, a, b, 6, 5, E.ink); R(x, a + 1, b + 1, 4, 3, E.brown1); R(x, a + 2, b, 1, 5, E.ink); R(x, a + 4, b, 1, 5, E.ink); },
+  loaf: (x, a, b) => { R(x, a, b + 2, 7, 3, E.ink); R(x, a + 1, b + 1, 5, 3, E.tan); R(x, a + 2, b + 1, 1, 2, E.parch); R(x, a + 4, b + 1, 1, 2, E.parch); },
+  candle: (x, a, b) => { R(x, a + 1, b + 5, 5, 1, E.gold); R(x, a + 2, b + 2, 3, 3, E.parch); R(x, a + 3, b, 1, 2, E.yellow); },
+  cloth: (x, a, b) => { R(x, a, b + 1, 7, 3, E.ink); R(x, a + 1, b + 2, 5, 1, E.rose); R(x, a + 1, b + 3, 4, 3, E.rose); },
+  ink: (x, a, b) => { R(x, a + 1, b + 3, 4, 3, E.ink); R(x, a + 2, b + 4, 2, 1, E.blue); R(x, a + 3, b + 2, 1, 1, E.white); R(x, a + 4, b + 1, 1, 1, E.white); R(x, a + 5, b, 1, 1, E.white); },
+};
 const isTones = (k: string): k is keyof typeof ROOFS => k in ROOFS;
 
 function house(b: View['buildings'][number], snow: boolean): HTMLCanvasElement | null {
@@ -38,7 +45,7 @@ function house(b: View['buildings'][number], snow: boolean): HTMLCanvasElement |
     const base = roofH + wallH;
     door(x, (w >> 1) - 2, base - 7, 5, 7);
     for (let f = 0; f < b.floors; f++) for (let X = 5; X < w - 6; X += 7) if (f > 0 || Math.abs(X + 1 - w / 2) > 5) win(x, X, base - 5 - f * 5, 3, 2);
-    if (b.sign) { R(x, w - 7, base - 8, 6, 6, E.ink); R(x, w - 6, base - 7, 4, 4, SIGN[b.sign] ?? E.tan); }
+    if (b.sign) { R(x, w - 7, base - 10, 6, 1, E.ink); R(x, w - 4, base - 9, 1, 2, E.ink); HANGING[b.sign]?.(x, w - 7, base - 7); }
     // The windmill's four sails.
     if (mill) for (let k = -9; k <= 9; k++) { R(x, w / 2 + k, 8 + k, 2, 2, E.ink); R(x, w / 2 - k, 8 + k, 2, 2, E.ink); if (Math.abs(k) > 2) { R(x, w / 2 + k, 7 + k, 2, 2, E.parch); R(x, w / 2 - k, 9 + k, 2, 2, E.parch); } }
   }, b.name === 'Windmill' ? 3 : 0);
@@ -178,7 +185,7 @@ export function townPicture(v: View, fest: TownFestivalMarks | null): HTMLCanvas
       ell(t, 21, 24, 6, 6, E.black); R(t, 15, 24, 13, 10, E.black);
       for (let k = 16; k < 28; k += 3) R(t, k, 19, 1, 6, E.grey3);
       tower(t, 1, 8, 9, 34, 9); tower(t, 32, 8, 9, 34, 9);
-      for (const X of [4, 35]) { R(t, X, 17, 4, 8, E.wine); R(t, X, 17, 4, 1, E.gold); R(t, X + 1, 20, 2, 2, E.gold); }
+      for (const X of [4, 35]) { R(t, X, 17, 4, 8, E.wine); R(t, X, 17, 4, 1, E.gold); }
       flag(t, 5, -5); flag(t, 36, -5);
     }, 5)!, g - 22, 5 - 41);
   }

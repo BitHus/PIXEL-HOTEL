@@ -86,8 +86,7 @@ function wallBannerGeos(): { rod: THREE.BufferGeometry; cloth: THREE.BufferGeome
   s.lineTo(-0.23, 0.66);
   s.closePath();
   const cloth = new THREE.ExtrudeGeometry(s, { depth: 0.025, bevelEnabled: false }).translate(0, 0, z - 0.012);
-  const dia = new THREE.BoxGeometry(0.13, 0.13, 0.02).rotateZ(Math.PI / 4).translate(0, 1.12, z + 0.022);
-  const gold = mergeGeometries([new THREE.BoxGeometry(0.48, 0.05, 0.035).translate(0, 1.43, z + 0.006).toNonIndexed(), dia.toNonIndexed()])!;
+  const gold = new THREE.BoxGeometry(0.48, 0.05, 0.035).translate(0, 1.43, z + 0.006).toNonIndexed();
   return { rod, cloth: cloth.index ? cloth.toNonIndexed() : cloth, gold };
 }
 

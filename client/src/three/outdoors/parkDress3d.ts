@@ -91,14 +91,6 @@ function gate(p: THREE.Object3D, glass: THREE.Material, g: ParkPlan['gate']): vo
   box(p, 0.24, 0.05, 0.24, 'ink', g.x, 2.08, g.z + 0.02, 0);
   box(p, 0.18, 0.24, 0.18, glass, g.x, 1.84, g.z + 0.02, 0);
   box(p, 0.22, 0.04, 0.22, 'ink', g.x, 1.8, g.z + 0.02, 0);
-  // The board on the left trunk, facing the pond: a little tree painted on it (the way into the wood).
-  const bx = g.x - half + 0.02;
-  const bz = g.z - 0.22;
-  box(p, 0.62, 0.34, 0.05, 'oak', bx, 0.95, bz, 0);
-  box(p, 0.52, 0.24, 0.02, 'cream', bx, 1.0, bz - 0.03, 0);
-  box(p, 0.05, 0.1, 0.012, 'walnut', bx, 1.01, bz - 0.045, 0);
-  box(p, 0.22, 0.06, 0.012, 'forest', bx, 1.09, bz - 0.045, 0);
-  box(p, 0.13, 0.06, 0.012, 'forest', bx, 1.15, bz - 0.045, 0);
 }
 
 /** Soft warm pools under the lamps at night: one mesh of flat discs, additive. */

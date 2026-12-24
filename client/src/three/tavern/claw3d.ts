@@ -142,7 +142,7 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
     const W = w * S;
     const D = d * S;
     // Claw redesign 9 Dec: the same cabinet as in the room, seen from the player's spot: a crimson body with a gold band and a
-    // bulb lip, oak corner posts, a LIT plum back wall with stars, glass sides with glints, a brass gantry (side rails, a bridge
+    // bulb lip, oak corner posts, a LIT plum back wall, glass sides with glints, a brass gantry (side rails, a bridge
     // and a red carriage that ride with the claw) and the CLAW marquee on top.
     const brassM = matLook('gold', { rough: 0.35, metal: 0.5 });
     const glossRed = matLook('crimson', { rough: 0.22, metal: 0.05 });
@@ -151,7 +151,7 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
     const floor = new THREE.Mesh(new THREE.BoxGeometry(W, 0.02, D), matLook('crimson', { rough: 1 }));
     floor.position.set(W / 2, -0.01, D / 2);
     scene.add(floor);
-    // The back wall: plum, softly lit, a diamond lattice and small stars (canvas, nearest filter).
+    // The back wall: plum, softly lit, a dotted lattice (canvas, nearest filter).
     const backTex = (() => {
       const c = document.createElement('canvas');
       c.width = 96;
@@ -161,13 +161,6 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
       g.fillRect(0, 0, 96, 48);
       g.fillStyle = '#68386c';
       for (let y = 0; y < 48; y += 8) for (let x = (y / 8) % 2 ? 4 : 0; x < 96; x += 8) g.fillRect(x + 3, y + 3, 2, 2);
-      for (const [x, y] of [[12, 10], [44, 6], [78, 12], [28, 30], [64, 26], [88, 36]] as const) {
-        g.fillStyle = '#feae34';
-        g.fillRect(x, y - 2, 1, 5);
-        g.fillRect(x - 2, y, 5, 1);
-        g.fillStyle = '#fee761';
-        g.fillRect(x, y, 1, 1);
-      }
       const t = new THREE.CanvasTexture(c);
       t.magFilter = THREE.NearestFilter;
       t.minFilter = THREE.NearestFilter;

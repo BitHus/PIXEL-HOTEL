@@ -10,7 +10,7 @@ import type { SquareFestival } from './squareFestival.ts';
 export type FacadeVariant = 'frame' | 'braced' | 'stone';
 export const FACADE_VARIANTS: readonly FacadeVariant[] = ['frame', 'braced', 'stone'];
 
-/** The hanging shop signs (original little emblems built from boxes). */
+/** What hangs on a bracket at a shop: the thing itself (a barrel, a loaf, a candle, a bolt of cloth, an ink pot). */
 export type ShopSign = 'barrel' | 'loaf' | 'candle' | 'cloth' | 'ink';
 export const SHOP_SIGNS: readonly ShopSign[] = ['barrel', 'loaf', 'candle', 'cloth', 'ink'];
 
@@ -176,20 +176,17 @@ export const townFacades = (): FacadeLook[] => TOWN.buildings.map((b, i) => faca
 export interface LampBanner {
   cloth: PaletteName;
   band: PaletteName;
-  emblem: PaletteName;
-  /** 'crest' = a small square crest (the plain town), 'flake' = a snow cross (a festival with snow). */
-  mark: 'crest' | 'flake';
 }
 
 const PLAIN_CLOTH: readonly PaletteName[] = ['crimson', 'navy', 'forest'];
 
 /** The banner of ring-road lamp post `i` (in the order the square data lists them): the plain town cycles three cloths with a gold band;
  * a festival with banner data (squareFestivals.json) hangs its own cloths in turn. */
-export function lampBanner(festival: Pick<SquareFestival, 'banner' | 'snow'> | null, i: number): LampBanner {
+export function lampBanner(festival: Pick<SquareFestival, 'banner'> | null, i: number): LampBanner {
   const n = Math.abs(Math.trunc(i));
   const fb = festival?.banner;
-  if (fb && fb.cloth.length > 0) return { cloth: fb.cloth[n % fb.cloth.length]!, band: fb.band, emblem: fb.emblem, mark: festival?.snow ? 'flake' : 'crest' };
-  return { cloth: PLAIN_CLOTH[n % PLAIN_CLOTH.length]!, band: 'gold', emblem: 'butter', mark: 'crest' };
+  if (fb && fb.cloth.length > 0) return { cloth: fb.cloth[n % fb.cloth.length]!, band: fb.band };
+  return { cloth: PLAIN_CLOTH[n % PLAIN_CLOTH.length]!, band: 'gold' };
 }
 
 /** SQ5 YOUR TAVERN'S FRONT: the longest name the plaque shows (an inn name is at most 16 + "'s Tavern" = 25 letters). */

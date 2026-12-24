@@ -85,20 +85,6 @@ function ticketBase(k: Ramp): Part[] {
 function carnivalTicket(k: Ramp): Part[] {
   return ticketBase(k);
 }
-function snowflake(r: number, c: string, z: number, x = 0, y = 0): Part[] {
-  const out: Part[] = [];
-  for (let i = 0; i < 3; i++) {
-    const a = (i * PI) / 3 + PI / 2;
-    out.push(...line(x - Math.cos(a) * r, y - Math.sin(a) * r, x + Math.cos(a) * r, y + Math.sin(a) * r, r * 0.13, c, z));
-    for (const s of [-1, 1]) {
-      // the little side twigs near each tip
-      const tx = x + s * Math.cos(a) * r * 0.62, ty = y + s * Math.sin(a) * r * 0.62;
-      out.push({ geo: sp(r * 0.16), c, p: [tx, ty, z] });
-    }
-  }
-  out.push({ geo: sp(r * 0.22), c, p: [x, y, z + 0.02] });
-  return out;
-}
 /** MIDWINTER TICKET: a plain red stub ticket. */
 function midwinterTicket(k: Ramp): Part[] {
   return ticketBase(k);
@@ -120,7 +106,7 @@ function carnivalToken(k: Ramp): Part[] {
   }
   return out;
 }
-/** MIDWINTER STAMP: a red wax seal with a lumpy edge, a raised face with a snowflake (accent) and two ribbon tails. */
+/** MIDWINTER STAMP: a red wax seal with a lumpy edge, a plain raised face (owner: no marks) and two ribbon tails. */
 function midwinterStamp(k: Ramp): Part[] {
   const out: Part[] = [
     // ribbon tails behind
@@ -135,7 +121,6 @@ function midwinterStamp(k: Ramp): Part[] {
   out.push(
     { geo: to(0.5, 0.06), c: k.d, p: [0, 0.12, 0.09] },
     { geo: cy(0.46, 0.46, 0.04, 32), c: k.l, p: [0, 0.12, 0.08], r: [PI / 2, 0, 0], s: [1, 1, 1] },
-    ...snowflake(0.34, A(k, C.white), 0.13, 0, 0.12),
     { geo: sp(0.1), c: C.white, p: [-0.46, 0.55, 0.12], s: [1.3, 0.8, 0.4] },
   );
   return out;

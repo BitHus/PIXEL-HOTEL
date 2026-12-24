@@ -33,17 +33,13 @@ function pine(t: THREE.Object3D, x: number, z: number, s: number): void {
   for (const rz of [0, Math.PI / 4]) bx(t, 0.16 * s, 0.16 * s, 0.05, glow('gold', 1.8), x, 1.48 * s, z, 0).rotation.z = rz;
 }
 
-/** A Midwinter banner on the back wall: forest cloth, gold edges and band, a white six-armed star, a swallow tail. top = its rod. */
+/** A Midwinter banner on the back wall: forest cloth, gold edges and band, plain (owner: no star or emblem), a swallow tail. top = its rod. */
 function banner(t: THREE.Object3D, x: number, top: number, z: number, h: number): void {
   bx(t, 0.9, 0.05, 0.05, 'gold', x, top, z + 0.03, 0);
   bx(t, 0.8, h, 0.03, 'forest', x, top - h, z + 0.05, 0);
   for (const s of [-1, 1]) bx(t, 0.05, h, 0.035, 'gold', x + s * 0.4, top - h, z + 0.05, 0);
   bx(t, 0.8, 0.07, 0.035, 'gold', x, top - 0.17, z + 0.06, 0);
   for (const s of [-1, 1]) bx(t, 0.4, 0.36, 0.03, 'forest', x + s * 0.2, top - h - 0.26, z + 0.05, 0).rotation.z = s * 0.5;
-  // The star (snow on a winter night): three crossed bars and a gold heart.
-  const cyM = top - h * 0.55;
-  for (const rz of [0, Math.PI / 3, -Math.PI / 3]) bx(t, 0.05, 0.42, 0.02, 'white', x, cyM - 0.21, z + 0.075, 0).rotation.z = rz;
-  bx(t, 0.08, 0.08, 0.025, 'gold', x, cyM - 0.04, z + 0.085, 0);
 }
 
 /** Three candles of different heights with glowing tips (no kit flame: a flame is a draw call each). */

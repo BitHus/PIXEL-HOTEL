@@ -184,8 +184,6 @@ const BUILD: Readonly<Record<BayPiece, (p: Pile) => void>> = {
     // A round shield over the crossed spears.
     p.disc(0.29, 0.06, hex('steel'), 0, 0.92, 0.13);
     p.disc(0.245, 0.07, hex('crimson'), 0, 0.92, 0.135);
-    p.box(0.08, 0.46, 0.02, hex('gold'), 0, 0.92, 0.176);
-    p.box(0.46, 0.08, 0.02, hex('gold'), 0, 0.92, 0.176);
     p.lump(0.16, 0.16, 0.1, hex('silver'), 0, 0.92, 0.18, { seg: [7, 4] });
   },
   casks: (p) => {

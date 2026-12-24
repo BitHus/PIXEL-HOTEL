@@ -37,7 +37,7 @@ describe('TM2 TOWN LOOK: facade variants', () => {
     expect(t.boxes.length).toBe(0);
   });
 
-  it('a few shops hang a sign (3 to 6), each a known emblem, and most houses have a window box', () => {
+  it('a few shops hang a sign (3 to 6), each a known hanging thing, and most houses have a window box', () => {
     const signs = looks.filter((l) => l.sign);
     expect(signs.length).toBeGreaterThanOrEqual(3);
     expect(signs.length).toBeLessThanOrEqual(6);
@@ -123,22 +123,21 @@ describe('HOUSE LOOK v2 (owner 4 Dec): colour variety, chimneys, awnings, landma
 });
 
 describe('TM2 TOWN LOOK: lamp-post banners', () => {
-  it('the plain town cycles three cloths under a gold band with a crest', () => {
+  it('the plain town cycles three cloths under a gold band', () => {
     const cloths = [0, 1, 2, 3].map((i) => lampBanner(null, i).cloth);
     expect(new Set(cloths).size).toBe(3);
     expect(cloths[3]).toBe(cloths[0]);
-    expect(lampBanner(null, 0)).toMatchObject({ band: 'gold', mark: 'crest' });
+    expect(lampBanner(null, 0)).toEqual({ cloth: cloths[0], band: 'gold' });
   });
 
-  it('a festival hangs its own banners from the festival data (Midwinter: a snow cross), in palette colours', () => {
+  it('a festival hangs its own banners from the festival data plain (no mark), in palette colours', () => {
     for (const f of SQUARE_FESTIVALS) {
       if (!f.banner) continue;
-      for (const c of [...f.banner.cloth, f.banner.band, f.banner.emblem]) expect(isPaletteName(c), c).toBe(true);
+      for (const c of [...f.banner.cloth, f.banner.band]) expect(isPaletteName(c), c).toBe(true);
       for (let i = 0; i < 6; i++) {
         const b = lampBanner(f, i);
         expect(f.banner.cloth).toContain(b.cloth);
-        expect(b.emblem).not.toBe(b.cloth);
-        expect(b.mark).toBe(f.snow ? 'flake' : 'crest');
+        expect(Object.keys(b).sort()).toEqual(['band', 'cloth']);
       }
     }
     const mid = SQUARE_FESTIVALS.find((f) => f.season === 'midwinter')!;
@@ -147,7 +146,7 @@ describe('TM2 TOWN LOOK: lamp-post banners', () => {
   });
 
   it('a festival without banner data keeps the plain banners', () => {
-    expect(lampBanner({ snow: true }, 1)).toEqual(lampBanner(null, 1));
+    expect(lampBanner({}, 1)).toEqual(lampBanner(null, 1));
   });
 });
 

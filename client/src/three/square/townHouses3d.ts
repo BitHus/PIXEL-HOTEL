@@ -16,7 +16,7 @@ import { landmarkCrown, TOWER_W } from './townLandmarks3d.ts';
 import { painted } from '../nature/paint3d.ts';
 import { gabledHood, post } from './buildingParts3d.ts';
 import { SAILS, shapedHouse } from './townShapes3d.ts';
-import { boxFaces, disc, openBox, plate, poly, scallop, shell, tint, tube, wallLantern, type Tone } from './townPieces3d.ts';
+import { boxFaces, cone, disc, openBox, plate, poly, scallop, shell, tint, tube, wallLantern, type Tone } from './townPieces3d.ts';
 import { chimney, chimneyLocal, dormer, plasterOf, roof, tileTone, WALL_GAP, type HouseDims } from './townRoofs3d.ts';
 
 export { openBox, plate, type PlateFace } from './townPieces3d.ts';
@@ -165,26 +165,51 @@ function awning(p: THREE.Object3D, x: number, z: number, w: number, cols: readon
   plate(p, w, 0.09, cols[0], x, low - 0.09, z + out);
 }
 
-/** Emblem pieces of a shop sign: [dz, dy, depth along z, height, colour], drawn on both faces of the board. */
-const SIGN_ART: Record<ShopSign, readonly (readonly [number, number, number, number, Tone])[]> = {
-  barrel: [[0, 0.07, 0.24, 0.28, 'oak'], [0, 0.12, 0.26, 0.04, 'night'], [0, 0.26, 0.26, 0.04, 'night']],
-  loaf: [[0, 0.1, 0.32, 0.14, 'sand'], [0, 0.24, 0.22, 0.07, 'tan'], [-0.06, 0.16, 0.03, 0.06, 'rust'], [0.06, 0.16, 0.03, 0.06, 'rust']],
-  candle: [[0, 0.07, 0.09, 0.22, 'cream'], [0, 0.29, 0.07, 0.09, mat('gold', 1.6)], [0, 0.05, 0.2, 0.04, 'gold']],
-  cloth: [[-0.11, 0.08, 0.1, 0.26, 'red'], [0, 0.08, 0.1, 0.26, 'butter'], [0.11, 0.08, 0.1, 0.26, 'sky']],
-  ink: [[0, 0.07, 0.2, 0.16, 'navy'], [0, 0.23, 0.09, 0.07, 'navy'], [0.06, 0.28, 0.04, 0.12, 'white']],
-};
+/** A short lying body along x, thick in the middle (a loaf): two tapered 6-sided tubes and both ends closed. */
+function lying(p: THREE.Object3D, x: number, y: number, z: number, len: number, r: number, end: number, tone: Tone, flat = 1): THREE.Group {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  g.scale.y = flat;
+  p.add(g);
+  const lay = new THREE.Group();
+  lay.rotation.z = Math.PI / 2;
+  g.add(lay);
+  tube(lay, r, end, len / 2, tone, 0, -len / 2, 0, 6);
+  tube(lay, end, r, len / 2, tone, 0, 0, 0, 6);
+  for (const s of [-1, 1]) disc(lay, end, tone, 0, (s * len) / 2, 0, 6).rotation.x = -s * Math.PI / 2;
+  return g;
+}
 
-/** A hanging shop sign: an iron bracket out of the wall, a wooden board across it (seen from both sides of the street), the emblem.
- * Hangs above head height (bottom at 1.85), so nobody walks through it. */
-function shopSign(p: THREE.Object3D, x: number, front: number, kind: ShopSign): void {
-  const y = 1.85;
-  const zc = front + 0.38;
-  openBox(p, 0.05, 0.05, 0.62, 'night', x, y + 0.5, front + 0.31);
-  box(p, 0.05, 0.46, 0.44, 'walnut', x, y, zc, 0);
-  for (const s of [1, -1] as const) {
-    plate(p, 0.38, 0.4, 'cream', x + s * 0.03, y + 0.03, zc, s === 1 ? 'x+' : 'x-');
-    for (const [dz, dy, dw, dh, c] of SIGN_ART[kind]) plate(p, dw, dh, c, x + s * 0.04, y + dy, zc + dz * s, s === 1 ? 'x+' : 'x-');
+/** THE THING that hangs at a shop (owner 24 Dec: no pictures or symbols; the thing itself says whose door it is). (x, y, z) = the middle of its foot. */
+function hangingThing(p: THREE.Object3D, x: number, y: number, z: number, kind: ShopSign): void {
+  const shelf = (): void => void openBox(p, 0.34, 0.04, 0.26, 'walnut', x, y, z);
+  if (kind === 'barrel') cask(p, x, y + 0.19, z, 0.46, 0.18, false);
+  else if (kind === 'loaf') {
+    lying(p, x, y + 0.11, z, 0.5, 0.17, 0.09, 'tan', 0.72);
+    for (const dx of [-0.09, 0.09]) openBox(p, 0.04, 0.03, 0.2, 'sand', x + dx, y + 0.2, z);
+  } else if (kind === 'candle') {
+    shelf();
+    tube(p, 0.11, 0.08, 0.04, 'gold', x, y + 0.04, z, 6);
+    tube(p, 0.05, 0.05, 0.2, 'cream', x, y + 0.08, z, 6);
+    cone(p, 0.04, 0.11, mat('gold', 1.6), x, y + 0.28, z);
+  } else if (kind === 'cloth') {
+    lying(p, x, y + 0.24, z, 0.46, 0.1, 0.1, 'rose');
+    openBox(p, 0.36, 0.24, 0.03, 'rose', x, y, z + 0.085);
+  } else {
+    shelf();
+    tube(p, 0.08, 0.1, 0.14, 'navy', x - 0.03, y + 0.04, z, 6);
+    tube(p, 0.045, 0.045, 0.06, 'navy', x - 0.03, y + 0.18, z, 6);
+    openBox(p, 0.05, 0.26, 0.02, 'white', x + 0.04, y + 0.16, z).rotation.z = -0.45;
   }
+}
+
+/** A shop's hanging thing: an iron bracket out of the wall and the thing on a short chain, above head height (nobody walks through it). */
+function shopSign(p: THREE.Object3D, x: number, front: number, kind: ShopSign): void {
+  const y = 1.9;
+  const zc = front + 0.38;
+  openBox(p, 0.05, 0.05, 0.54, 'night', x, y + 0.5, front + 0.27);
+  openBox(p, 0.03, kind === 'barrel' ? 0.14 : 0.24, 0.03, 'night', x, kind === 'barrel' ? y + 0.36 : y + 0.26, zc);
+  hangingThing(p, x, y, zc, kind);
 }
 
 /** SQ5 YOUR TAVERN'S FRONT (docs/PLAN-SQUARE-POLISH.md SQ5): where the two word boards of the front stand, in the house's own frame
@@ -192,7 +217,7 @@ function shopSign(p: THREE.Object3D, x: number, front: number, kind: ShopSign): 
  * sign atlas (stalls3d.ts, one draw call); the wooden backs are built here. */
 // The plaque HANGS from the eave's front edge (out 0.36, the eave stands 0.3 out): flat on the wall the eave hid it from the town camera.
 export const TAVERN_PLAQUE = { x: 0, y: 2.22, out: 0.36, w: 2.08, h: 0.52 } as const;
-/** The OPEN / CLOSED board hangs under the barrel sign, on the left corner over the beer-garden table (never over a walkway). */
+/** The OPEN / CLOSED board hangs on an iron arm, on the left corner over the beer-garden table (never over a walkway). */
 export const TAVERN_BOARD = { x: -2.34, y: 1.6, out: 0.62, w: 1.12, h: 0.28 } as const;
 
 /** A chunky barrel lying along x (the hanging sign) or standing (`up`): two open tubes that bulge at the middle, a dark hoop round the
@@ -261,7 +286,7 @@ function tavernFoot(p: THREE.Object3D, h: HouseDims): void {
 }
 
 /** YOUR TAVERN's front: the landmark of the town (SQ5). A stone plinth, an arched door with one leaf open on the warm room, a fanlight,
- * lanterns either side, the name plaque over the door, a hanging BARREL sign with the OPEN / CLOSED board under it, a bench and two casks
+ * lanterns either side, the name plaque over the door, the OPEN / CLOSED board on its iron arm, a bench and two casks
  * by the wall, flower boxes under the upper windows and a flagstone DOORSTEP (4 x 2 cells, the plaza's stone) out to the street. */
 function tavernFront(p: THREE.Object3D, w: number, wallH: number, front: number): void {
   const t = front + 0.03;
@@ -317,15 +342,14 @@ function tavernFront(p: THREE.Object3D, w: number, wallH: number, front: number)
     plate(p, 0.04, 0.16, 'night', P.x + s * 0.8, P.y + P.h / 2 + 0.06, front + P.out - 0.035);
     for (const yy of [-1, 1]) plate(p, 0.06, 0.06, 'gold', P.x + s * (P.w / 2 + 0.03), P.y + yy * (P.h / 2 + 0.03) - 0.03, front + P.out - 0.003);
   }
-  // The hanging BARREL sign: an iron arm with a brace out of the left corner, a chunky barrel on two chains, the board under it.
+  // The OPEN / CLOSED board on two chains under an iron arm with a brace, out of the left corner.
   const B = TAVERN_BOARD;
-  const armY = 2.42;
+  const armY = B.y + B.h / 2 + 0.2;
   openBox(p, 0.06, 0.06, B.out + 0.22, 'night', B.x, armY, front + (B.out + 0.22) / 2);
-  const brace = plate(p, 0.05, 0.62, 'night', B.x, armY - 0.42, front + 0.25, 'x+');
+  const brace = plate(p, 0.05, 0.5, 'night', B.x, armY - 0.36, front + 0.2, 'x+');
   brace.rotation.x = -0.72;
-  for (const s of [-1, 1]) plate(p, 0.03, 0.1, 'night', B.x + s * 0.2, armY - 0.1, front + B.out);
-  cask(p, B.x, armY - 0.33, front + B.out, 0.62, 0.22, false);
-  for (const s of [-1, 1]) plate(p, 0.03, 0.16, 'night', B.x + s * 0.34, B.y + B.h / 2, front + B.out);
+  for (const s of [-1, 1]) plate(p, 0.03, 0.2, 'night', B.x + s * 0.34, B.y + B.h / 2, front + B.out);
+  openBox(p, 0.74, 0.04, 0.04, 'night', B.x, armY - 0.01, front + B.out);
   openBox(p, B.w + 0.08, B.h + 0.08, 0.04, 'walnut', B.x, B.y - B.h / 2 - 0.04, front + B.out);
   // Ground-floor windows, upper windows with shutters and flower boxes.
   for (const sx of [-w / 2 + 0.7, w / 2 - 0.7]) windowAt(p, sx, 0.75, t, 0.7, 0.6, glass, null, 'walnut', false);

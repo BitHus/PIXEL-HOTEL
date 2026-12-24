@@ -142,12 +142,11 @@ export function quoins(p: THREE.Object3D, x: number, z: number, sx: 1 | -1, y0: 
 }
 
 /** A forked CLOTH on a wooden rod, one broad mended patch (no crest: a mark that comes back everywhere is no mark). Front at z, top at y. */
-export function forkedBanner(p: THREE.Object3D, x: number, top: number, z: number, w: number, len: number, cloth: Tone, patch: 1 | -1): void {
+export function forkedBanner(p: THREE.Object3D, x: number, top: number, z: number, w: number, len: number, cloth: Tone): void {
   openBox(p, w + 0.26, 0.09, 0.1, CASTLE.wood(), x, top, z + 0.05);
   plate(p, w, len, cloth, x, top - len, z + 0.05);
   const b = top - len;
   for (const s of [-1, 1]) poly(p, cloth, [[x + (s * w) / 2, b, z + 0.05], [x, b, z + 0.05], [x + (s * w) / 2, b - w * 0.55, z + 0.05]], [0, 0, 1]);
-  plate(p, w * 0.46, w * 0.4, 'cream', x + patch * w * 0.14, b + 0.1, z + 0.065).rotation.z = patch * 0.12;
 }
 
 /** A small GABLED HOOD over a door on two struts: tiles, a plaster front, barge boards. (x, y) = the middle of its eaves on the wall plane z. */

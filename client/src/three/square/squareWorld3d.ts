@@ -93,28 +93,20 @@ export function lampPost(p: THREE.Object3D, x: number, z: number, banner: LampBa
   lanternPost(p, x, z, mat('gold', 1.6));
   // The banner hangs from the post, beside the lantern.
   const bz = z - 0.3;
-  // TM2: a small SEASONAL banner on an arm (shared townLook.ts lampBanner: the plain town cycles three cloths with a crest; a festival hangs
-  // its own from squareFestivals.json, Midwinter = a SNOW STAR: owner 22 Dec, the white cross read as first aid). SQ1: only the plaza's 8 lamps carry one; cloth, band and emblems are
-  // plates on both faces (the arm a 4-sided tube).
+  // TM2: a small SEASONAL cloth on an arm (shared townLook.ts lampBanner: the plain town cycles three cloths; a festival hangs its own from
+  // squareFestivals.json). SQ1: only the plaza's 8 lamps carry one. PLAIN (owner 24 Dec: no crest, star or snow mark on anything): the cloth and
+  // its hem over the arm, plates on both faces (the arm a 4-sided tube).
   if (banner) {
     const arm = tube(p, 0.025, 0.025, 0.5, 'dusk', 0, 0, 0, 4);
     arm.rotation.z = Math.PI / 2;
     arm.position.set(x + 0.25, 1.87, bz);
     for (const s of [1, -1]) {
-      const face = (pw: number, ph: number, y: number, tone: PaletteName, lift: number, turn = 0): void => {
+      const face = (pw: number, ph: number, y: number, tone: PaletteName, lift: number): void => {
         const m = plate(p, pw, ph, tone, x + 0.35, y, bz + s * lift);
         if (s < 0) m.rotation.y = Math.PI;
-        m.rotation.z = turn;
       };
       face(0.4, 0.7, 1.1, banner.cloth, 0.008);
       face(0.42, 0.08, 1.7, banner.band, 0.016);
-      if (banner.mark === 'flake') {
-        // Eight arms: an upright cross and a thinner one turned an eighth.
-        face(0.26, 0.055, 1.3925, banner.emblem, 0.017);
-        face(0.055, 0.26, 1.29, banner.emblem, 0.017);
-        for (const turn of [Math.PI / 4, -Math.PI / 4]) face(0.2, 0.04, 1.4, banner.emblem, 0.018, turn);
-      } else face(0.16, 0.18, 1.34, banner.emblem, 0.017);
-      face(0.4, 0.05, 1.1, banner.emblem, 0.017);
     }
   }
 }

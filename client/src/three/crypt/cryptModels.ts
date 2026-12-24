@@ -377,7 +377,7 @@ export function buildProp(g: THREE.Group, look: PropLook, seed: number, acrossX 
     }
     case 'banner': {
       // FIXLIST S-11: a banner with no wall behind it hung in mid air at head height (the avatar walks through it: not solid). In the
-      // open it is a FALLEN banner: the cloth lies on the floor in two soft folds with its gold band and emblem, the pole snapped beside
+      // open it is a FALLEN banner: the cloth lies on the floor in two soft folds with its gold band, the pole snapped beside
       // it. Nothing stands above 0.08, so it never reaches the avatar. A banner with a wall to the north hangs on it (cryptMap3d).
       const cloth = seed % 2 ? 'crimson' : 'navy';
       const fold = bx(g, 0.46, 0.022, 0.5, cloth, 0, 0.004, -0.2, 0.008);
@@ -385,8 +385,6 @@ export function buildProp(g: THREE.Group, look: PropLook, seed: number, acrossX 
       const tail = bx(g, 0.44, 0.022, 0.4, cloth, 0.02, 0.008, 0.24, 0.008);
       tail.rotation.set(0.07, 0.12, 0);
       bx(g, 0.5, 0.026, 0.06, 'gold', 0, 0.012, -0.44, 0.008);
-      const dia = bx(g, 0.12, 0.02, 0.12, 'gold', 0, 0.022, -0.16, 0.004);
-      dia.rotation.y = Math.PI / 4;
       rod(g, [-0.34, 0.035, -0.5], [0.22, 0.035, -0.48], 0.022, mat('walnut'));
       rod(g, [0.26, 0.03, -0.42], [0.44, 0.03, -0.2], 0.022, mat('walnut'));
       bl(g, 0.035, 'gold', -0.36, 0.04, -0.5, 0);

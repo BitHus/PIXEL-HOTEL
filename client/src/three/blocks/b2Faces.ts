@@ -106,20 +106,6 @@ export function fireflyLights(g: G): void {
   }
 }
 
-/** A six-armed snow flake of radius r. */
-function flake(g: G, cx: number, cy: number, r: number, c: string): void {
-  paint(g, (x, y) => {
-    const dx = x - cx, dy = y - cy;
-    for (let i = 0; i < 3; i++) {
-      const a = (i / 3) * Math.PI + Math.PI / 2;
-      const along = Math.abs(dx * Math.cos(a) + dy * Math.sin(a));
-      const off = Math.abs(-dx * Math.sin(a) + dy * Math.cos(a));
-      if (along <= r && (off < 0.8 || (Math.abs(along - r * 0.62 - off * 0.7) < 0.8 && off < r * 0.38))) return c;
-    }
-    return null;
-  });
-}
-
 /** The colour the 1-texel bevel steps from: the frame of a framed face, else the face itself (null). */
 export function b2Edge(look: BlockLook, top: boolean): string | null {
   if (look.pattern === 'timber' && !top) return hex(look.detail);
@@ -415,8 +401,11 @@ export function drawB2Face(g: G, look: BlockLook, top: boolean): boolean {
     }
     case 'icebrick': {
       if (top) {
-        // the iced top carries one big flake
-        flake(g, 15.5, 15.5, 11, hex('sky'));
+        // the iced top: two uneven pools of darker ice, no figure (owner: no symbols)
+        for (const [x, y, w, h] of [[4, 6, 13, 8], [15, 18, 12, 9]] as const) {
+          rect(g, x + 2, y, w - 4, h, hex('sky'));
+          rect(g, x, y + 2, w, h - 4, hex('sky'));
+        }
         return true;
       }
       // three courses of ice blocks under a hanging cap of rime with icicles

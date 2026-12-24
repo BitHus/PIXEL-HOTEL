@@ -96,7 +96,7 @@ function drumTower(p: THREE.Object3D, x: number, side: 1 | -1, snow: boolean): v
   // ALL SIDES: two slits on the yard side.
   for (const a of [Math.PI * 0.75, -Math.PI * 0.75]) plate(turned(a), 0.12, 0.6, 'outline', 0, 3.3, 0.02);
   plate(p, 0.12, 0.5, 'outline', x, 5.2, face + 0.02);
-  forkedBanner(p, x, 4.75, face + 0.02, 0.6, 1.25, 'crimson', side);
+  forkedBanner(p, x, 4.75, face + 0.02, 0.6, 1.25, 'crimson');
   // The wall brazier: an iron arm, a bowl, glowing coals and a flame (the fire bakes into the glow mesh).
   const bz = face + 0.32;
   openBox(p, 0.07, 0.07, 0.34, 'night', x, BRAZIER_Y - 0.14, face + 0.17);

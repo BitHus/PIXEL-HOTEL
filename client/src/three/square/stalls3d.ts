@@ -28,7 +28,7 @@ import { stallRoof } from './stallModels3d.ts';
 import { roofLook, type RoofLook } from './stallRoofs3d.ts';
 import { STALL_SIGN } from './stallKit3d.ts';
 import { plate, tavernBoardPose } from './townHouses3d.ts';
-import { BADGE_H, BADGE_W, stallBadge } from './stallEmblems.ts';
+import { BADGE_H, BADGE_W, stallBadge } from './stallSigns.ts';
 
 export { COUNTER_BACK, COUNTER_FRONT, SELLER_Z, SHELF_FRONT } from './stallBooths3d.ts';
 
@@ -79,7 +79,7 @@ interface SignBoard {
   big?: boolean;
 }
 
-/** A stall's small sign (stallEmblems.ts stallBadge) is drawn PX_PER texels per art pixel in a CELL_W x CELL_H slot (a padding ring keeps mip levels apart). */
+/** A stall's small sign (stallSigns.ts stallBadge) is drawn PX_PER texels per art pixel in a CELL_W x CELL_H slot (a padding ring keeps mip levels apart). */
 const PX_PER = 4;
 const CELL_W = BADGE_W * PX_PER + 16;
 const CELL_H = BADGE_H * PX_PER + 16;
@@ -96,7 +96,7 @@ interface UvRect {
 }
 
 /**
- * The sign atlas (ONE texture, ONE material, the signs merged into ONE mesh): first a grid of stall PLAQUES (stallEmblems.ts: a plain
+ * The sign atlas (ONE texture, ONE material, the signs merged into ONE mesh): first a grid of stall PLAQUES (stallSigns.ts: a plain
  * painted board in the stall's colour and shape; a covered stall gets a grey one), then the word boards under it (the
  * festival board: the page font, warm wood and gold letters, 256 x 64). Returns the texture and the UV rectangle of each plaque and board.
  */
@@ -276,7 +276,7 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
   }
 
   // Signs: one atlas, one plane per stall standing on the awning's front edge, merged into one mesh.
-  // PLAIN SIGNS (owner 24 Dec: no logos on things): a stall's sign is a plain board in its colour and shape (stallEmblems.ts), not its name: the name stays in the stall
+  // PLAIN SIGNS (owner 24 Dec: no logos on things): a stall's sign is a plain board in its colour and shape (stallSigns.ts), not its name: the name stays in the stall
   // panel title, the town map label and the seller's nameplate. Same count of planes as the old word boards: 0 new triangles or calls.
   // CS7: a festival adds its word board as one more atlas row (no extra draw call).
   const words: SignBoard[] = fest ? [{ sign: fest.sign.text, band: fest.bulbs[1] ?? fest.bulbs[0] ?? 'crimson', sub: null }] : [];

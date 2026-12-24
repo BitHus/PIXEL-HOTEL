@@ -1,8 +1,8 @@
 // DOOR PLATES of a landing (GH3, docs/PLAN-GRAND-HOTEL.md 2.3): ONE canvas atlas per landing (7 plates, one draw call), drawn by code: a brass
-// plate, the name on one or two lines, 1-5 small stars, a tiny hat in the owner's hat colours and a plum 'Townsfolk' ribbon; your own plate has a
+// plate, the name on one or two lines, the stars in words and a plum 'Townsfolk' ribbon; your own plate has a
 // gold rim and says 'Your room'. Pixel-crisp (nearest filter). The plate data comes from shared grandHotel.ts plateOf / landingOf.
 import * as THREE from 'three';
-import { PALETTE, PALETTE_NAMES, getClothing, type LandingDoor, type PaletteName, type Plate } from '@pixel-hotel/shared';
+import { PALETTE, PALETTE_NAMES, type LandingDoor, type PaletteName, type Plate } from '@pixel-hotel/shared';
 
 /** One plate on the atlas, in canvas px (the plate frame model is 1.2 x 0.42 units: about 3 : 1). */
 export const PLATE_PX = { w: 120, h: 42 };
@@ -27,26 +27,16 @@ function drawPlate(g: CanvasRenderingContext2D, p: Plate, x: number, y: number):
   g.fillRect(x, y + h - 2, w, 2);
   g.fillRect(x, y, 2, h);
   g.fillRect(x + w - 2, y, 2, h);
-  // The hat: a tiny cap in its own colours (left), or a key for 'Your room' without a hat.
-  if (p.hat) {
-    const cols: readonly string[] = getClothing(p.hat)?.icon?.colors ?? ['crimson'];
-    g.fillStyle = pal(cols[0] ?? 'crimson');
-    g.fillRect(x + 6, y + 12, 16, 8);
-    g.fillStyle = pal(cols[1] ?? cols[0] ?? 'crimson');
-    g.fillRect(x + 4, y + 19, 20, 3);
-  }
   g.fillStyle = pal('ink');
   g.font = `${p.lines.length > 1 ? 11 : 13}px 'Pixelify Sans', monospace`;
   g.textBaseline = 'top';
-  const tx = x + (p.hat ? 28 : 8);
+  const tx = x + 8;
   p.lines.forEach((line, i) => g.fillText(line, tx, y + (p.lines.length > 1 ? 4 + i * 12 : 8), w - (tx - x) - 4));
-  // Stars under the name.
-  for (let s = 0; s < p.stars; s++) {
+  // The stars of the room in words under the name (owner: no symbols or little pictures on a thing).
+  if (p.stars > 0) {
     g.fillStyle = pal('crimson');
-    const sx = tx + s * 9;
-    const sy = y + 30;
-    g.fillRect(sx + 2, sy, 3, 7);
-    g.fillRect(sx, sy + 2, 7, 3);
+    g.font = "9px 'Pixelify Sans', monospace";
+    g.fillText(p.stars === 1 ? '1 star' : `${p.stars} stars`, tx, y + 30, 44);
   }
   if (p.townsfolk) {
     g.fillStyle = pal('plum');

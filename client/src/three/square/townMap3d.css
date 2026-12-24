@@ -54,11 +54,8 @@
 /* A big place answers on its whole picture. */
 #ui .town-map .tw-pin.kind-tavern, #ui .town-map .tw-pin.kind-hotel { min-width: calc(42px * var(--tw-pin, 1)); min-height: calc(34px * var(--tw-pin, 1)); margin-top: calc(-8px * var(--tw-pin, 1)); }
 #ui .town-map .tw-pin.kind-fountain { min-width: calc(36px * var(--tw-pin, 1)); }
-/* A stall's hanging sign: its emblem on the sign's field, ringed in the awning's colour (set per stall in townMap3d.ts), over the drawn awning. */
-#ui .town-map .tw-dot {
-  width: 26px; height: 26px; box-sizing: border-box; border-radius: 5px; border: 2px solid #3e2731;
-  background-repeat: no-repeat; background-position: center; background-size: 84% 84%; box-shadow: 0 0 0 1.5px #181425, 0 2px 0 1.5px rgba(24, 20, 37, 0.4);
-}
+/* A stall's pin: its own plain sign board (townMap3d.ts boardUrl; the outline is in the picture), over the drawn awning. */
+#ui .town-map .tw-dot { width: 24px; height: 27px; image-rendering: pixelated; background-repeat: no-repeat; background-size: 100% 100%; filter: drop-shadow(0 2px 0 rgba(24, 20, 37, 0.45)); }
 #ui .town-map .tw-stage .tw-dot { transform: translateY(calc(-9px * var(--tw-pin, 1))); }
 #ui .town-map .tw-stage .tw-pin:not(:disabled):active .tw-dot { transform: translateY(calc(-9px * var(--tw-pin, 1))) scale(0.9); }
 #ui .town-map .tw-pin:focus-visible, #ui .town-map .tw-exit:focus-visible { outline: 2px solid var(--ui-accent, #feae34); outline-offset: 2px; border-radius: 6px; }
