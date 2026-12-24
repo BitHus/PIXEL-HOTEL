@@ -1,3 +1,4 @@
+25 Dec 2026 (not live yet): crypt fights are easier to read: the foe about to strike lights up, foes stand apart, calmer floor, closer camera on phones.
 25 Dec 2026 (not live yet): at the tap you now stand there yourself: your own doll in your own clothes pulls the handle.
 25 Dec 2026 (not live yet): no more symbols on things in town: the shops hang the thing itself; banners, gate, hall and map pins are plain.
 25 Dec 2026 (not live yet): every block picture is redrawn as crisp pixels: clear bricks, boards and stones, a dark rim and as large as the other things in your bag.
