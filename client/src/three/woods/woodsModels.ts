@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { ball, box, cyl, hex, mat } from '../kit.ts';
+import { BARK, blade, bloom, facet, LEAF, leafDome, mixTone, stump, trunk } from '../nature/foliage.ts';
 import { addWood, type TriMesh, triGeometry, woodHash } from '../outdoors/woodlandKit.ts';
 
 export const mixCol = (a: PaletteName, b: PaletteName, t: number): THREE.Color => new THREE.Color(hex(a)).lerp(new THREE.Color(hex(b)), t);
@@ -91,19 +92,12 @@ export function rubbleGeometry(): THREE.BufferGeometry {
   return triGeometry(t);
 }
 
-const BARK = mixCol('walnut', 'oak', 0.4);
+const LOG = mixCol('walnut', 'oak', 0.4);
 const CUT = mixCol('tan', 'sand', 0.4);
+/** What is left of a tree you chopped: roots in the ground, a pale cut with rings, moss at its foot. */
 export function stumpGeometry(): THREE.BufferGeometry {
   const t = emptyTri();
-  const trunk = new THREE.CylinderGeometry(0.21, 0.27, 0.34, 9, 1, true);
-  const top = new THREE.CircleGeometry(0.21, 9).rotateX(-Math.PI / 2);
-  const ring = new THREE.RingGeometry(0.08, 0.12, 9).rotateX(-Math.PI / 2);
-  pushGeo(t, trunk, M(0, 0.15, 0), BARK);
-  pushGeo(t, top, M(0, 0.32, 0), CUT);
-  pushGeo(t, ring, M(0, 0.325, 0), mixCol('oak', 'tan', 0.4));
-  const root = new THREE.IcosahedronGeometry(0.1, 0);
-  for (let k = 0; k < 4; k++) pushGeo(t, root, M(Math.cos(k * 1.7) * 0.26, 0.03, Math.sin(k * 1.7) * 0.26, 1, 0.8, 1, k), BARK);
-  for (const g of [trunk, top, ring, root]) g.dispose();
+  stump(t, 0, -0.02, 0, { r: 0.23, h: 0.34, n: 8, seed: 2, moss: true }, BARK.oak);
   return triGeometry(t);
 }
 
@@ -151,21 +145,23 @@ export function herbGeometry(picked = false): THREE.BufferGeometry {
   return triGeometry(t);
 }
 
-/** Reeds: thin blades and two brown heads. */
+/** Reeds: broad bent leaves and two or three stems with a brown cigar and a thin tip. */
 export function addReed(out: TriMesh, x: number, y: number, z: number, k: number): void {
-  const blade = new THREE.ConeGeometry(0.035, 1, 3);
-  const head = new THREE.CylinderGeometry(0.045, 0.045, 0.2, 5);
-  const g = mixCol('green', 'forest', 0.35);
-  const g2 = mixCol('lime', 'green', 0.5);
+  const [lo, hi, pale] = [LEAF.bush.lo, mixTone('green', 'lime', 0.45), mixTone('green', 'lime', 0.2)];
+  const seed = Math.round(k * 99);
   for (let i = 0; i < 6; i++) {
-    const a = i * 2.4 + k * 6;
-    const h = 0.95 + 0.45 * woodHash(i, Math.round(k * 99), 4);
-    const [dx, dz] = [Math.cos(a) * 0.14, Math.sin(a) * 0.14];
-    pushGeo(out, blade, M(x + dx, y + h / 2, z + dz, 1, h, 1, a, 0.09), i % 2 ? g : g2);
-    if (i < 2) pushGeo(out, head, M(x + dx * 0.4, y + h + 0.05, z + dz * 0.4), mixCol('walnut', 'oak', 0.3));
+    const a = i * 1.05 + k * 6;
+    blade(out, x + Math.cos(a) * 0.07, y, z + Math.sin(a) * 0.07, a, 0.7 + 0.45 * woodHash(i, seed, 4), 0.14, 0.24 + 0.14 * woodHash(i, seed, 5), lo, i % 2 ? hi : pale);
   }
-  blade.dispose();
-  head.dispose();
+  const brown = { lo: mixTone('walnut', 'outline', 0.2), hi: mixTone('walnut', 'oak', 0.55), cut: mixTone('walnut', 'oak', 0.7), ring: mixTone('walnut', 'oak', 0.7) };
+  const stem = { ...brown, lo, hi: pale };
+  for (let i = 0; i < 2; i++) {
+    const a = i * 2.6 + k * 9;
+    const h = 1.05 + 0.3 * woodHash(i, seed, 6);
+    const [tx, tz] = [Math.cos(a) * 0.16, Math.sin(a) * 0.16];
+    trunk(out, x, y, z, { line: [[tx * 0.3, 0, tz * 0.3, 0.02], [tx, h, tz, 0.016]], n: 3 }, stem);
+    trunk(out, x + tx, y + h, z + tz, { line: [[0, -0.02, 0, 0.035], [0, 0.05, 0, 0.058], [0, 0.2, 0, 0.05], [0, 0.32, 0, 0]], n: 5 }, brown);
+  }
 }
 
 export function addPad(out: TriMesh, x: number, y: number, z: number, k: number): void {
@@ -210,33 +206,59 @@ export function addFloe(out: TriMesh, x: number, y: number, z: number, k: number
   }
 }
 
-/** The leaf trees you chop: the wood's own shape with extra leaf clumps, so the big ones near you are full and lumpy, not one smooth egg. */
+/** The leaf trees you chop: the wood's own shape with extra boughs of leaves, so the big ones near you are full on every side. */
 export function chopTreeGeometry(kind: 'round' | 'tall'): THREE.BufferGeometry {
   const t = emptyTri();
   addWood(t, kind, 1, 0, 0, 0);
-  const clumps = kind === 'tall'
-    ? ([[0.5, 2.35, 0.45, 0.4, 0.95], [-0.55, 1.95, 0.42, 2.1, 1.05], [-0.4, 2.5, -0.55, 3.6, 0.95], [0.45, 1.7, -0.5, 5.2, 0.9]] as const)
-    : ([[0.7, 1.55, 0.5, 0.4, 0.9], [-0.7, 1.6, 0.5, 2.4, 0.95], [-0.1, 1.5, -0.8, 4.2, 0.9]] as const);
-  for (const [x, y, z, yaw, s] of clumps) addWood(t, 'bush', 2, x, y, z, yaw, s, 1.25);
+  const tone = kind === 'tall' ? LEAF.elm : LEAF.oak;
+  const domes = kind === 'tall'
+    ? ([[0.5, 1.55, 0.4, 0.42, 0.4], [-0.52, 1.62, 0.3, 0.42, 1.9], [-0.05, 1.5, -0.6, 0.42, 4.4]] as const)
+    : ([[-0.62, 1.52, 0.38, 0.52, 2.2], [-0.2, 1.55, -0.7, 0.5, 4.4], [0.1, 1.42, 0.72, 0.42, 1.4]] as const);
+  domes.forEach(([x, y, z, r, yaw], i) => leafDome(t, x, y, z, { rx: r, ry: r * 0.85, n: 6, rows: i ? 1 : 2, yaw, seed: i + 3 }, tone));
+  for (let i = 0; i < 5; i++) {
+    const a = i * 1.35 + 0.5;
+    blade(t, Math.cos(a) * 0.36, -0.02, Math.sin(a) * 0.36, a, 0.24 + 0.07 * (i % 3), 0.08, 0.1, LEAF.bush.lo, LEAF.bush.hi);
+  }
   return triGeometry(t);
 }
 
-/** Wild flowers: three heads of one colour on short stems, a gold heart in the biggest. */
+/** Wild flowers, three on their own stems over a few leaves: daisies with a gold heart, bluebells that hang their heads, or foxgloves with bells
+ * all the way up (`k` 0..1 picks the kind and the colour). */
 export function addFlower(out: TriMesh, x: number, z: number, k: number): void {
-  const head = new THREE.CylinderGeometry(1, 0.35, 0.5, 6, 1);
-  const stem = new THREE.ConeGeometry(0.025, 1, 3);
-  const heart = new THREE.OctahedronGeometry(0.035, 0);
-  const cols = [mixCol('white', 'cream', 0.4), mixCol('butter', 'gold', 0.35), mixCol('orchid', 'rose', 0.4), mixCol('sky', 'silver', 0.35), mixCol('red', 'orange', 0.3)];
-  const c = cols[Math.floor(k * cols.length)]!;
+  const kind = Math.floor(k * 5); // 0, 1 daisy; 2 buttercup; 3 bluebell; 4 foxglove
+  const [lo, mid, hi] = [LEAF.bush.lo, LEAF.bush.mid, LEAF.bush.hi];
+  const stem = { lo, hi: mid, cut: mid, ring: mid };
   for (let i = 0; i < 3; i++) {
-    const a = i * 2.2 + k * 40;
-    const [px, pz] = [x + Math.cos(a) * 0.16 * (i ? 1 : 0.2), z + Math.sin(a) * 0.16 * (i ? 1 : 0.2)];
-    const h = 0.3 - i * 0.06 + 0.08 * k;
-    pushGeo(out, stem, M(px, h / 2, pz, 1, h, 1), mixCol('green', 'forest', 0.3));
-    pushGeo(out, head, M(px, h, pz, 0.085 - i * 0.012, 0.09, 0.085 - i * 0.012, a), c);
-    if (i === 0) pushGeo(out, heart, M(px, h + 0.03, pz), mixCol('gold', 'butter', 0.4));
+    const a = i * 2.1 + k * 31;
+    blade(out, x + Math.cos(a) * 0.05, 0, z + Math.sin(a) * 0.05, a, 0.13, 0.09, 0.14, lo, hi, true);
   }
-  for (const g of [head, stem, heart]) g.dispose();
+  const heads = kind === 4 ? 1 : 3;
+  for (let i = 0; i < heads; i++) {
+    const a = i * 2.2 + k * 40;
+    const r = i ? 0.13 : 0.03;
+    const [px, pz] = [x + Math.cos(a) * r, z + Math.sin(a) * r];
+    const h = (kind === 4 ? 0.52 : 0.32) - i * 0.06 + 0.06 * k;
+    const nod = kind === 3 ? ([[px - x + Math.cos(a) * 0.05, h - 0.02, pz - z + Math.sin(a) * 0.05, 0.01]] as const) : [];
+    trunk(out, x, 0, z, { line: [[0, 0, 0, 0.018], [px - x, h, pz - z, 0.012], ...nod], n: 3 }, stem);
+    if (kind <= 2) {
+      const [petal, edge] = kind === 2 ? [mixTone('butter', 'gold', 0.35), mixTone('gold', 'orange', 0.3)] : [mixTone('white', 'silver', 0.12), mixTone('silver', 'white', 0.4)];
+      bloom(out, px, h, pz, 0.1 - i * 0.012, [Math.cos(a) * 0.35, 1, Math.sin(a) * 0.35], petal, edge, mixTone('gold', 'orange', kind === 2 ? 0.6 : 0.15));
+    } else if (kind === 3) bell(out, px + Math.cos(a) * 0.05, h - 0.035, pz + Math.sin(a) * 0.05, 0.075, mixTone('orchid', 'sky', 0.55), mixTone('plum', 'sky', 0.35));
+    else for (let j = 0; j < 5; j++) {
+      const b = j * 2.4 + k * 9;
+      const s = 1 - j * 0.14;
+      bell(out, px + Math.cos(b) * 0.055 * s, h * (0.42 + j * 0.13), pz + Math.sin(b) * 0.055 * s, 0.06 * s, mixTone('orchid', 'rose', 0.35), mixTone('orchid', 'plum', 0.4));
+    }
+  }
+}
+
+/** A flower bell that hangs open downward (8 triangles). */
+function bell(out: TriMesh, x: number, y: number, z: number, r: number, light: THREE.Color, dark: THREE.Color): void {
+  const at = (i: number, rr: number, yy: number): readonly [number, number, number] => [x + Math.cos((i / 4) * 6.283) * rr * r, y + yy * r, z + Math.sin((i / 4) * 6.283) * rr * r];
+  for (let i = 0; i < 4; i++) {
+    facet(out, [x, y + r * 0.35, z], at(i, 1, -1.5), at(i + 1, 1, -1.5), light, dark, light, [x, y - r, z], 0.5);
+    facet(out, [x, y - r * 0.7, z], at(i, 1, -1.5), at(i + 1, 1, -1.5), dark, dark, dark, [x, y + r * 2, z], 0);
+  }
 }
 
 /** A round lantern on a post top or a wall: iron cage, warm glass. `glass` is shared so the dusk can light every one. */
@@ -366,7 +388,7 @@ export function logPile(x: number, z: number, yaw: number): THREE.Group {
   const t = emptyTri();
   for (let r = 0; r < 3; r++) for (let k = 0; k < 4 - r; k++) {
     const [lx, ly] = [(k - (3 - r) / 2) * 0.31, 0.15 + r * 0.265];
-    pushGeo(t, log, M(lx, ly, 0), BARK);
+    pushGeo(t, log, M(lx, ly, 0), LOG);
     pushGeo(t, face, M(lx, ly, 0.553), CUT);
     pushGeo(t, face, M(lx, ly, -0.553, 1, 1, 1, Math.PI), CUT);
   }

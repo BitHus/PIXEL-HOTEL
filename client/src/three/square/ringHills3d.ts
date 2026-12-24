@@ -22,7 +22,7 @@ export function ringTones(snow: boolean) {
 }
 export type RingTones = ReturnType<typeof ringTones>;
 
-/** One pine: a four-sided trunk and three five-sided tiers (23 triangles); `y` lifts it onto a slope. Midwinter: a white top tier. */
+/** One pine: a three-sided trunk and two skirts of drooping boughs (19 triangles); `y` lifts it onto a slope. Midwinter: a white top tier. */
 export function pine(b: RingBuilder, t: RingTones, rnd: () => number, x: number, z: number, s: number, y = 0): void {
   const k = s * (0.85 + rnd() * 0.4);
   const turn = rnd() * 6;
@@ -30,10 +30,9 @@ export function pine(b: RingBuilder, t: RingTones, rnd: () => number, x: number,
   const a: PaletteName = dark ? 'pine' : 'forest';
   const c: PaletteName = dark ? 'forest' : 'pine';
   b.at(x, z);
-  b.tube(0.12 * k, 0.16 * k, 0.7 * k, 4, 'walnut', x, y - 0.1, z, turn);
-  b.cone(0.95 * k, 1.5 * k, 5, t.snow ? mix(a, 'white', 0.2) : a, x, y + 0.5 * k, z, turn);
-  b.cone(0.72 * k, 1.3 * k, 5, t.snow ? mix(c, 'white', 0.35) : c, x, y + 1.35 * k, z, turn + 0.6);
-  b.cone(0.48 * k, 1.1 * k, 5, t.snow ? 'white' : a, x, y + 2.1 * k, z, turn + 1.2);
+  b.tube(0.12 * k, 0.17 * k, 0.8 * k, 3, 'walnut', x, y - 0.1, z, turn);
+  b.skirt(1.0 * k, 1.7 * k, 7, t.snow ? mix(a, 'white', 0.25) : a, x, y + 0.55 * k, z, turn);
+  b.skirt(0.68 * k, 1.75 * k, 6, t.snow ? 'white' : c, x, y + 1.45 * k, z, turn + 0.6);
 }
 
 /** A rock on the grass: one or two flat gems. */

@@ -8,9 +8,6 @@ import {
 
 /** Linear vertex colour -> palette name (exact match after the sRGB round trip), or null. */
 const byHex = new Map(PALETTE_NAMES.map((n) => [new THREE.Color(hex(n)).getHexString(), n]));
-function paletteOf(r: number, g: number, b: number): string | null {
-  return byHex.get(new THREE.Color(r, g, b).getHexString()) ?? null;
-}
 
 describe('WG2 tree art (models/trees.ts)', () => {
   it('every kind and stage is one cheap, indexed geometry standing on its foot', () => {
@@ -43,18 +40,23 @@ describe('WG2 tree art (models/trees.ts)', () => {
     for (const k of TREE_ART_KINDS) if (k !== 'giant') expect(h('giant', 'full')).toBeGreaterThan(h(k, 'full'));
   });
 
-  it('colours: Endesga only, never outline or ink (no black surfaces)', () => {
+  // 24 DEC: mixes between palette shades are allowed for 3D (CLAUDE.md 12, 22 Dec), so this checks what the eye would: no black, green leaves.
+  it('colours: no black surfaces, several tones, and every full tree is mostly green leaf', () => {
     for (const kind of TREE_ART_KINDS) {
       for (const stage of TREE_STAGES) {
         const c = treeGeometry(kind, stage).getAttribute('color');
         const seen = new Set<string>();
+        let green = 0;
         for (let i = 0; i < c.count; i++) {
-          const name = paletteOf(c.getX(i), c.getY(i), c.getZ(i));
-          expect(name, `${kind}:${stage} vertex ${i}`).not.toBeNull();
-          seen.add(name!);
+          const [r, gr, b] = [c.getX(i), c.getY(i), c.getZ(i)];
+          expect(Math.max(r, gr, b), `${kind}:${stage} vertex ${i}`).toBeGreaterThan(0.035); // linear light
+          if (gr > r && gr > b) green++;
+          seen.add(`${r.toFixed(2)},${gr.toFixed(2)},${b.toFixed(2)}`);
         }
-        expect(seen.has('outline') || seen.has('ink'), `${kind}:${stage}`).toBe(false);
-        if (stage === 'full') expect(seen.size, `${kind} full has 3+ tones`).toBeGreaterThanOrEqual(5);
+        if (stage === 'full') {
+          expect(seen.size, `${kind} full has 5+ tones`).toBeGreaterThanOrEqual(5);
+          expect(green / c.count, `${kind} full is mostly leaf`).toBeGreaterThan(0.5);
+        }
       }
     }
   });
@@ -75,7 +77,7 @@ describe('WG2 tree art (models/trees.ts)', () => {
     for (let i = 0; i < stump.count; i++) expect(stump.getX(i)).toBe(0);
   });
 
-  it('G2-2 willow: a low wide dome with drapes that reach down, their tips butter and swaying most', () => {
+  it('G2-2 willow: a low wide dome with drapes that reach down, their tips lighter than their roots and swaying most', () => {
     const g = treeGeometry('willow', 'full');
     const oak = treeGeometry('oak', 'full');
     expect(g.userData.height as number).toBeLessThan(oak.userData.height as number); // lower than an oak
@@ -83,14 +85,19 @@ describe('WG2 tree art (models/trees.ts)', () => {
     const pos = g.getAttribute('position');
     const col = g.getAttribute('color');
     const sway = g.getAttribute('sway');
-    let tips = 0;
+    let [tips, tipLight, topLight, top] = [0, 0, 0, 0];
     for (let i = 0; i < pos.count; i++) {
       if (Math.hypot(pos.getX(i), pos.getZ(i)) > 0.7 && pos.getY(i) < 0.8) {
-        if (paletteOf(col.getX(i), col.getY(i), col.getZ(i)) === 'butter') tips++;
+        tips++;
+        tipLight += col.getY(i);
         expect(sway.getX(i)).toBeGreaterThan(0.7);
+      } else if (Math.hypot(pos.getX(i), pos.getZ(i)) > 0.7 && pos.getY(i) < 1.6) {
+        top++;
+        topLight += col.getY(i);
       }
     }
     expect(tips).toBeGreaterThanOrEqual(6);
+    expect(tipLight / tips).toBeGreaterThan(topLight / Math.max(1, top));
   });
 
   it('geometries are cached; fruit picks a variant only on the fruit kind', () => {

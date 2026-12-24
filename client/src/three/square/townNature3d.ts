@@ -7,10 +7,12 @@ import { isCanalWater, squareScene, BUILD_CELL, TOWN, TOWN_ROADS, townGround, sq
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mat } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
-import { bush, fence, flowers, footBlot, grass, log, rock, shade, stump, tree, type NatureLook, type TreeKind } from '../nature/plants3d.ts';
+import { addSoup, bloomsOn, bush, fence, flowers, footBlot, grass, log, rock, shade, stump, tree, type NatureLook, type TreeKind } from '../nature/plants3d.ts';
+import { leafDome, leafTone, type LeafTone, type Soup } from '../nature/foliage.ts';
 import { painted } from '../nature/paint3d.ts';
 import { windingLine } from '../nature/groundPaint.ts';
-import { cone, plate, shell, tube } from './townPieces3d.ts';
+import { IRON, WOOD, WOOD_LIGHT } from './streetPieces3d.ts';
+import { boxFaces, cone, plate, poly, shell, tube } from './townPieces3d.ts';
 import { seasonLeaf, seasonTint, townSeason } from './townSeason3d.ts';
 
 type P = THREE.Object3D;
@@ -58,7 +60,7 @@ function beast(p: P, x: number, z: number, s: number, coat: PaletteName, dark: P
 }
 
 /** A spoked wheel standing across z. */
-function wheel(p: P, x: number, y: number, z: number, r: number): void {
+export function wheel(p: P, x: number, y: number, z: number, r: number): void {
   for (const s of [-1, 1]) {
     const ring = new THREE.Mesh(new THREE.RingGeometry(r * 0.76, r, 10, 1), new THREE.MeshStandardMaterial({ color: shade('walnut', 'outline', 0.25) }));
     ring.position.set(x, y, z + s * 0.045);
@@ -75,6 +77,23 @@ function wheel(p: P, x: number, y: number, z: number, r: number): void {
   tread.rotation.x = Math.PI / 2;
 }
 
+/** Leaves with a few blooms on them, sitting on (x, y, z): a pot, a planter, a basket. */
+export function posyLeaves(p: P, x: number, y: number, z: number, r: number, seed: number, look: NatureLook, n = 3): void {
+  const leaf = look.leaf && !look.snow ? look.leaf : (k: PaletteName): PaletteName => k;
+  const out: Soup = { pos: [], nrm: [], col: [] };
+  leafDome(out, x, y + r * 0.12, z, { rx: r, ry: r * 0.85, n: 5, yaw: seed, seed, open: true, snow: look.snow ? 0.85 : 0, droop: 0.3 }, leafTone(leaf('forest'), leaf('green'), leaf('lime')));
+  addSoup(p, out);
+  const B = look.snow ? (['red', 'crimson'] as const) : (look.blooms ?? SUMMER_BLOOMS);
+  bloomsOn(p, x, y, z, r, seed, B, n);
+}
+
+/** A climbing plant against a wall. */
+export function ivy(p: P, x: number, y: number, z: number, seed: number): void {
+  const out: Soup = { pos: [], nrm: [], col: [] };
+  for (const [dy, r] of [[0.1, 0.17], [-0.16, 0.13]] as const) leafDome(out, x, y + dy, z, { rx: r, ry: r, n: 5, yaw: seed + dy * 9, seed, open: true, droop: 0.6 }, leafTone('forest', 'green', 'lime'));
+  addSoup(p, out);
+}
+
 /** The nature kinds of the town's props (townProps3d.ts adds them to its own). */
 export const NATURE_KINDS: Readonly<Record<string, Kind>> = {
   oak: treeKind('oak', 1),
@@ -85,34 +104,30 @@ export const NATURE_KINDS: Readonly<Record<string, Kind>> = {
   rock: (p, x, z, _w, _d, seed, snow) => rock(p, x, z, 0.85, seed, natureLook(snow)),
   stump: (p, x, z, _w, _d, seed, snow) => stump(p, x, z, 1 + (seed % 3) * 0.08, natureLook(snow)),
   log: (p, x, z, w, _d, _seed, snow) => log(p, x, z, w - 0.25, 0.16, natureLook(snow)),
-  /** A flower bed with an edge of fieldstones on the plaza: a round bush in the middle, blooms round it. */
+  /** A flower planter on the plaza (24 Dec sheet): a splayed timber box with iron corners, full of leaves and blooms (1 or 2 cells long). */
   posy(p, x, z, w, d, seed, snow) {
     const look = natureLook(snow);
-    const B = look.blooms ?? SUMMER_BLOOMS;
-    const soil = painted(shell(p, w - 0.2, 0.14, d - 0.2, snow ? 'white' : 'walnut', x, 0, z), 'none');
-    soil.castShadow = false;
-    const stones = Math.round((w + d) * 2);
-    for (let i = 0; i < stones; i++) {
-      // Along the edge of the bed, one after the other.
-      const t = (i / stones) * 2 * (w + d - 0.4);
-      const [a, b] = [w - 0.2, d - 0.2];
-      const [ex, ez] = t < a ? [t - a / 2, -b / 2] : t < a + b ? [a / 2, t - a - b / 2] : t < 2 * a + b ? [a / 2 - (t - a - b), b / 2] : [-a / 2, b / 2 - (t - 2 * a - b)];
-      const s = shell(p, 0.36, 0.18 + hash2(i, seed, 3) * 0.08, 0.26, i % 3 ? 'silver' : 'steel', x + ex, 0, z + ez);
-      s.rotation.y = hash2(seed, i, 4);
+    const along = w >= d;
+    const [len, wide] = [Math.max(w, d) - 0.22, Math.min(w, d) - 0.36];
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    if (!along) g.rotation.y = Math.PI / 2;
+    p.add(g);
+    // The box is wider at its rim than at its foot.
+    const h = 0.42;
+    const [a, b] = [len / 2, wide / 2];
+    const c = 0.86;
+    painted(poly(g, WOOD, [[-a * c, 0.05, b * c], [a * c, 0.05, b * c], [a, h, b], [-a, h, b]], [0, 0, 1]), 'planks');
+    painted(poly(g, WOOD, [[-a * c, 0.05, -b * c], [a * c, 0.05, -b * c], [a, h, -b], [-a, h, -b]], [0, 0, -1]), 'planks');
+    for (const s of [-1, 1]) {
+      painted(poly(g, WOOD, [[s * a * c, 0.05, -b * c], [s * a * c, 0.05, b * c], [s * a, h, b], [s * a, h, -b]], [s, 0, 0]), 'planks');
+      // A thick end board with iron on it: the feet the box stands on.
+      painted(shell(g, 0.1, h + 0.05, wide + 0.06, WOOD_LIGHT, s * (a - 0.1), 0, 0), 'planks');
+      painted(boxFaces(g, 0.045, h + 0.055, wide + 0.075, IRON, s * (a - 0.1), 0, 0, [2, 4, 5]), 'none');
     }
-    const n = Math.max(w, d) > 1 ? 2 : 1;
-    for (let i = 0; i < n; i++) {
-      const off = n === 1 ? 0 : i - 0.5;
-      const [bx, bz] = [x + (w > d ? off : 0), z + (d > w ? off : 0)];
-      bush(p, bx, bz, 0.72, seed + i * 2, look, true, 0.08);
-      if (snow) continue;
-      for (let k = 0; k < 4; k++) {
-        const a = (k / 4) * Math.PI * 2 + 0.3;
-        const c = B[(seed + k) % B.length]!;
-        cone(p, 0.08, 0.2, seasonLeaf('green'), bx + Math.cos(a) * 0.36, 0.13, bz + Math.sin(a) * 0.32, 3);
-        plate(p, 0.15, 0.15, c, bx + Math.cos(a) * 0.36, 0.34, bz + Math.sin(a) * 0.32, 'y');
-      }
-    }
+    plate(g, len, wide, snow ? 'white' : 'walnut', 0, h - 0.03, 0, 'y');
+    const n = len > 1 ? 3 : 2;
+    for (let i = 0; i < n; i++) posyLeaves(g, ((i + 0.5) / n - 0.5) * (len - 0.1), h - 0.05, (i % 2 ? -0.05 : 0.05), n === 3 ? 0.34 : 0.29, seed + i * 2, look, 3);
   },
   /** A fenced vegetable garden: dark beds with cabbages, carrots and beans, a rail fence with an open corner. Under snow: white rows. */
   garden(p, x, z, w, d, seed, snow) {
@@ -122,28 +137,26 @@ export const NATURE_KINDS: Readonly<Record<string, Kind>> = {
     fence(p, x0, z0, x0, z1, look);
     fence(p, x1, z0, x1, z1, look);
     fence(p, x0, z1, x1 - 0.95, z1, look);
+    const g: Soup[] = [];
     const rows = Math.max(2, Math.round((d - 0.5) / 0.6));
     for (let r = 0; r < rows; r++) {
       const rz = z0 + 0.42 + (r * (d - 1.05)) / Math.max(1, rows - 1);
       const bed = painted(shell(p, w - 0.7, 0.11, 0.38, shadeMat('walnut', 'outline', 0.2), x, 0, rz), 'none');
       bed.castShadow = false;
       if (snow) plate(p, w - 0.76, 0.28, 'white', x, 0.12, rz, 'y');
-      const n = Math.round((w - 0.8) / 0.5);
+      const n = Math.round((w - 0.8) / 0.62);
       for (let i = 0; i < n; i++) {
         const px = x - (w - 1.0) / 2 + (i * (w - 1.0)) / Math.max(1, n - 1);
         const kind = (seed + r) % 3;
-        if (kind === 0) {
-          const c = painted(cone(p, 0.19, 0.18, 'lime', px, 0.1, rz, 5), 'leaves');
-          c.rotation.y = i;
-        } else if (kind === 1) {
-          cone(p, 0.09, 0.24, 'green', px, 0.11, rz, 3);
-          if (!snow) cone(p, 0.05, 0.05, 'orange', px, 0.1, rz + 0.08, 3);
-        } else {
-          cone(p, 0.12, 0.42, seasonLeaf('forest'), px, 0.1, rz, 4);
-          if (!snow) plate(p, 0.08, 0.08, 'red', px, 0.28, rz + 0.08);
-        }
+        const at = { pos: [], nrm: [], col: [] } as Soup;
+        const put = (rx: number, ry: number, y: number, leaves: number, tone: LeafTone): void => leafDome(at, px, y, rz, { rx, ry, n: leaves, yaw: i * 1.3 + r, seed: seed + i + r * 5, open: true, droop: 0.25, snow: snow ? 0.6 : 0 }, tone);
+        if (kind === 0) put(0.24, 0.27, 0.15, 5, leafTone('green', 'lime', 'lime')); // cabbage
+        else if (kind === 1) put(0.18, 0.34, 0.12, 4, leafTone('forest', 'green', 'lime')); // carrots: bushy tops
+        else put(0.16, 0.5, 0.13, 4, leafTone('pine', seasonLeaf('forest'), seasonLeaf('green'))); // beans
+        g.push(at);
       }
     }
+    for (const at of g) addSoup(p, at);
   },
   /** A brown horse in front of a two-wheeled cart with straw and sacks (3 x 1 cells, the horse to the east). */
   horsecart(p, x, z, w, _d, _seed, snow) {

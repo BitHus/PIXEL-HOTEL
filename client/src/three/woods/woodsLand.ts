@@ -76,7 +76,7 @@ export function woodsScatter(): WoodsScatter {
       const y = groundY(x, z) - 0.04;
       // The edge steps up: bushes first, then young trees, then the tall ones.
       if (open > -0.95) {
-        out.growth.push({ kind: h(4) < 0.12 ? 'berry' : 'bush', v: Math.floor(h(5) * 3), x, y, z, yaw: h(6) * 6.28, s: 0.85 + h(7) * 0.45, tone: 0.92 + h(8) * 0.2 });
+        out.growth.push({ kind: h(4) < 0.1 ? 'berry' : h(4) < 0.24 ? 'bloom' : h(4) < 0.42 ? 'fern' : 'bush', v: Math.floor(h(5) * 3), x, y, z, yaw: h(6) * 6.28, s: 0.85 + h(7) * 0.45, tone: 0.92 + h(8) * 0.2 });
         continue;
       }
       const s = (open > -2 ? 0.82 : open < -4.5 ? 1.25 : 1.02) * (0.88 + h(7) * 0.28);

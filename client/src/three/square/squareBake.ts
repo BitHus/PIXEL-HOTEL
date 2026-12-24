@@ -36,8 +36,8 @@ function lowPoly(g: THREE.BufferGeometry): THREE.BufferGeometry {
     if (p.detail === 0 && p.radius < 0.12) return new THREE.OctahedronGeometry(p.radius, 0);
   }
   if (g.type === 'CylinderGeometry') {
-    const p = (g as unknown as { parameters: unknown }).parameters as { radiusTop: number; radiusBottom: number; height: number; radialSegments: number };
-    if (Math.max(p.radiusTop, p.radiusBottom) < 0.3 && p.radialSegments > 6) return new THREE.CylinderGeometry(p.radiusTop, p.radiusBottom, p.height, 6);
+    const p = (g as unknown as { parameters: unknown }).parameters as { radiusTop: number; radiusBottom: number; height: number; radialSegments: number; openEnded?: boolean };
+    if (Math.max(p.radiusTop, p.radiusBottom) < 0.3 && p.radialSegments > 6) return new THREE.CylinderGeometry(p.radiusTop, p.radiusBottom, p.height, 6, 1, p.openEnded); // a hoop stays open (24 Dec: it came back with two lids)
   }
   return g;
 }

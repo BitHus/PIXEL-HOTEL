@@ -7,8 +7,8 @@
 /** THE LANTERN: a tap within this many units of a lamp post's line (foot to knob) hits it; the knob top is LAMP_TOP_Y up. */
 export const LAMP_TAP_RADIUS = 0.42;
 export const LAMP_TOP_Y = 2.7;
-/** The lantern head's pivot (where it sits on the post) and how far you may stand to set it rocking (cells; farther = walk up first). */
-export const LAMP_PIVOT_Y = 2.08;
+/** The lantern head's pivot (where it hangs from the arm) and how far you may stand to set it rocking (cells; farther = walk up first). */
+export const LAMP_PIVOT_Y = 2.5;
 export const LAMP_REACH_CELLS = 5;
 /** The wobble: peak angle (radians), its swing rate (radians per second) and how long it lasts (seconds). */
 export const LAMP_SWING_RAD = 0.12;

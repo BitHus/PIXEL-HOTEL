@@ -13,6 +13,7 @@ import { box, cyl, mat } from '../kit.ts';
 import { bush } from '../nature/plants3d.ts';
 import { natureLook } from './townNature3d.ts';
 import { fountainStatue } from './fountainStatue3d.ts';
+import { timberBench } from './streetPieces3d.ts';
 import { cone, plate, shell, tube } from './townPieces3d.ts';
 import { FOUNTAIN_WATER } from './townWater3d.ts';
 
@@ -68,8 +69,8 @@ function icicles(p: THREE.Object3D, r: number, y: number, n: number, long: numbe
 /** The seat height of a plaza bench (its plank's top), for the doll's sit (fountainSeats3d.ts). */
 export const PLAZA_BENCH_SEAT_Y = 0.46;
 
-/** SQ1: a PLAZA BENCH (a square_bench piece of the data: 2 seats in the shared seat rule, sat on through the square's tap): an oak plank on
- * two stone feet with a two-plank back on iron uprights, turned so the sitter looks the way the piece faces (at the water). Baked with the
+/** SQ1: a PLAZA BENCH (a square_bench piece of the data: 2 seats in the shared seat rule, sat on through the square's tap): the timber bench of
+ * streetPieces3d.ts, turned so the sitter looks the way the piece faces (at the water). Baked with the
  * town: about 70 triangles, where a registered room-view bench was 624 and 2 more draw calls. */
 export function plazaBench(p: THREE.Object3D, item: FurnitureItem, type: FurnitureType, snow = false): void {
   const fp = footprintRect(item, type);
@@ -77,13 +78,7 @@ export function plazaBench(p: THREE.Object3D, item: FurnitureItem, type: Furnitu
   g.position.set((fp.x + fp.w / 2) / BUILD_CELL, 0, (fp.y + fp.h / 2) / BUILD_CELL);
   g.rotation.y = YAW[item.facing];
   const L = type.w / BUILD_CELL - 0.2;
-  box(g, L, 0.08, 0.44, snow ? 'white' : 'oak', 0, PLAZA_BENCH_SEAT_Y - 0.08, 0.03, 0);
-  for (const s of [-1, 1]) {
-    shell(g, 0.14, PLAZA_BENCH_SEAT_Y - 0.08, 0.4, 'steel', s * (L / 2 - 0.16), 0, 0.03);
-    tube(g, 0.03, 0.03, 0.5, 'dusk', s * (L / 2 - 0.16), PLAZA_BENCH_SEAT_Y, -0.17, 4);
-  }
-  box(g, L, 0.16, 0.05, 'oak', 0, PLAZA_BENCH_SEAT_Y + 0.14, -0.19, 0);
-  box(g, L, 0.14, 0.05, snow ? 'white' : 'tan', 0, PLAZA_BENCH_SEAT_Y + 0.36, -0.19, 0);
+  timberBench(g, L, PLAZA_BENCH_SEAT_Y, snow);
   p.add(g);
 }
 

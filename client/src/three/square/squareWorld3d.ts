@@ -24,7 +24,7 @@ import {
 import { box, cyl, hex, mat, reducedMotion, U } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 import type { World } from '../world.ts';
-import { natureMaterial, setNearCut, setPeephole } from '../nature/paint3d.ts';
+import { natureMaterial, painted, setNearCut, setPeephole } from '../nature/paint3d.ts';
 import { bakeParts, bakedGlow, bakedNorth, bakedPlain, bakedSolid, freeTemplate, joinBaked } from './squareBake.ts';
 import { dressSquare, squareFestival } from './squareFestival3d.ts';
 import { houseBounds, houseFacade, plate, sailsPose, townChimneys } from './townHouses3d.ts';
@@ -48,6 +48,7 @@ import { createTownWater } from './townWater3d.ts';
 import { townDarkNow } from './townNight3d.ts';
 import { buildFountain, plazaBench } from './fountain3d.ts';
 import { buildCastleFront, castleWallGaps, WING } from './castleFront3d.ts';
+import { arrowBoard, lanternPost, tileRoof, timberPost, WOOD, WOOD_LIGHT } from './streetPieces3d.ts';
 import { cone, shell, tube } from './townPieces3d.ts';
 import { bakeTodayBoard, TODAY_BOARD_LAMP } from './squareBoard3d.ts';
 import { seasonLeaf, seasonOfPage, seasonTint, setTownSeason } from './townSeason3d.ts';
@@ -68,10 +69,9 @@ function tower(p: THREE.Object3D, x: number, z: number, r: number, h: number, ro
 }
 
 /** A side-exit post with an arrow board (TOWN MAP: the west and east roads, for later). */
-function exitPost(p: THREE.Object3D, x: number, z: number, dir: 1 | -1): void {
-  box(p, 0.12, 1.7, 0.12, 'walnut', x, 0, z, 0);
-  box(p, 0.9, 0.3, 0.06, 'oak', x + dir * 0.3, 1.25, z, 0);
-  box(p, 0.24, 0.24, 0.07, 'gold', x + dir * 0.7, 1.25, z, 0);
+export function exitPost(p: THREE.Object3D, x: number, z: number, dir: 1 | -1): void {
+  timberPost(p, x, z, 1.72);
+  arrowBoard(p, 0.78, 0.32, x, 1.4, z, dir > 0 ? 0 : Math.PI);
 }
 
 /** L2e: the park road's mark on its exit board (both faces): a cream patch with a green crown on a brown trunk. */
@@ -83,11 +83,11 @@ function parkSign(p: THREE.Object3D, x: number, z: number, dir: 1 | -1): void {
 
 /** The notice board (CS2 fills it): two posts, a board with papers, a little roof. MARKET M1: it stands free, so its BACK carries papers
  * too (a flat thing in the open has no bare side). */
-function noticeBoard(p: THREE.Object3D, x: number, z: number): void {
-  for (const sx of [-0.85, 0.85]) box(p, 0.12, 1.9, 0.12, 'walnut', x + sx, 0, z, 0.02);
-  box(p, 1.65, 1.05, 0.08, 'oak', x, 0.75, z + 0.02, 0.02);
-  box(p, 1.75, 0.08, 0.12, 'walnut', x, 1.8, z, 0);
-  box(p, 1.95, 0.08, 0.5, 'crimson', x, 1.92, z + 0.05, 0);
+export function noticeBoard(p: THREE.Object3D, x: number, z: number): void {
+  for (const sx of [-0.85, 0.85]) timberPost(p, x + sx, z, 1.94, 0.15, 0.32);
+  painted(box(p, 1.65, 1.05, 0.08, WOOD_LIGHT, x, 0.75, z + 0.02, 0), 'planks');
+  for (const y of [0.68, 1.78]) painted(box(p, 1.72, 0.1, 0.12, WOOD, x, y, z + 0.02, 0), 'planks');
+  tileRoof(p, 2.1, 0.36, 0.55, x, 2.18, z);
   const papers: [number, number, number, number, PaletteName][] = [[-0.5, 1.2, 0.4, 0.42, 'cream'], [0.02, 1.32, 0.36, 0.34, 'butter'], [0.5, 1.15, 0.38, 0.46, 'cream'], [-0.2, 0.86, 0.46, 0.28, 'sand'], [0.38, 0.84, 0.3, 0.26, 'white']];
   for (const [dx, y, w, h, c] of papers) {
     plate(p, w, h, c, x + dx, y, z + 0.07);
@@ -99,21 +99,22 @@ function noticeBoard(p: THREE.Object3D, x: number, z: number): void {
   }
 }
 
-/** An iron lamp post: a stone foot, a thin post, a lantern head with a glowing glass (baked into the glow mesh). Low-poly on purpose.
- * SQ1: 4-SIDED and open where nobody looks: a shell foot (no underside), an open square post, an open square glass under a 4-sided
- * pyramid roof with a knob (about 34 triangles, was 70); the iron is dusk, one ramp step lighter than ink (20 black posts read as clutter). */
-function lampPost(p: THREE.Object3D, x: number, z: number, banner: LampBanner | null = null, _snow = false): void {
-  shell(p, 0.32, 0.16, 0.32, 'slate', x, 0, z);
+/** A street lantern (its glass bakes into the glow mesh). Low-poly on purpose.
+ * 24 DEC (street sheet): a timber post on a fieldstone foot with an arm, the lantern hanging from it in the middle of the cell (streetPieces3d.ts). */
+export function lampPost(p: THREE.Object3D, x: number, z: number, banner: LampBanner | null = null, _snow = false): void {
+  lanternPost(p, x, z, mat('gold', 1.6));
+  // The banner hangs from the post, beside the lantern.
+  const bz = z - 0.3;
   // TM2: a small SEASONAL banner on an arm (shared townLook.ts lampBanner: the plain town cycles three cloths with a crest; a festival hangs
   // its own from squareFestivals.json, Midwinter = a SNOW STAR: owner 22 Dec, the white cross read as first aid). SQ1: only the plaza's 8 lamps carry one; cloth, band and emblems are
   // plates on both faces (the arm a 4-sided tube).
   if (banner) {
     const arm = tube(p, 0.025, 0.025, 0.5, 'dusk', 0, 0, 0, 4);
     arm.rotation.z = Math.PI / 2;
-    arm.position.set(x + 0.25, 1.87, z);
+    arm.position.set(x + 0.25, 1.87, bz);
     for (const s of [1, -1]) {
       const face = (pw: number, ph: number, y: number, tone: PaletteName, lift: number, turn = 0): void => {
-        const m = plate(p, pw, ph, tone, x + 0.35, y, z + s * lift);
+        const m = plate(p, pw, ph, tone, x + 0.35, y, bz + s * lift);
         if (s < 0) m.rotation.y = Math.PI;
         m.rotation.z = turn;
       };
@@ -128,16 +129,11 @@ function lampPost(p: THREE.Object3D, x: number, z: number, banner: LampBanner | 
       face(0.4, 0.05, 1.1, banner.emblem, 0.017);
     }
   }
-  tube(p, 0.05, 0.06, 1.98, 'dusk', x, 0.16, z, 4);
-  tube(p, 0.12, 0.1, 0.27, mat('gold', 1.6), x, 2.13, z, 4);
-  cone(p, 0.22, 0.2, 'dusk', x, 2.4, z, 4);
-  cone(p, 0.05, 0.1, 'dusk', x, 2.58, z, 4);
 }
 
 /** An unlit lamp post: the stone foot and a short iron post (keeps the blocked cell readable, 2 small solids). */
 function stubPost(p: THREE.Object3D, x: number, z: number): void {
-  shell(p, 0.32, 0.16, 0.32, 'slate', x, 0, z);
-  tube(p, 0.07, 0.08, 0.7, 'dusk', x, 0.16, z, 4);
+  timberPost(p, x, z, 0.78, 0.15, 0.32);
 }
 
 /** SQ6: a plaza lamp's banner: a festival hangs its own; the plain town's cloth follows the season. */
@@ -150,7 +146,7 @@ function seasonBanner(fest: ReturnType<typeof squareFestival>, i: number): LampB
 
 /** A raised flower bed (w x d cells, centred on x, z): a soil box, a low picket fence round it, flowers in rows (plain boxes: 24 tris a flower,
  * the square's triangle budget). */
-function flowerBed(p: THREE.Object3D, x: number, z: number, cw: number, cd: number, seed: number, snow = false): void {
+export function flowerBed(p: THREE.Object3D, x: number, z: number, cw: number, cd: number, seed: number, snow = false): void {
   const w = cw - 0.2;
   const d = cd - 0.2;
   box(p, w, 0.14, d, 'walnut', x, 0, z, 0);
