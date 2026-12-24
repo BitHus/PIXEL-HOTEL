@@ -291,7 +291,7 @@ export class StationWork3d {
       }
       case 'tap_stand': {
         for (const p of s.parts) {
-          const want = pour !== null && pour.standUid === s.uid && pour.slot === p.order ? 0.62 : -0.22;
+          const want = pour !== null && pour.standUid === s.uid && pour.slot === p.order ? -0.95 : -0.22;
           p.o.rotation.x = still ? want : p.o.rotation.x + (want - p.o.rotation.x) * Math.min(1, dt * 14);
         }
       }

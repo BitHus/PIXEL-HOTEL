@@ -20,7 +20,7 @@ import { strideOf } from '../people/stride.ts';
 import { BAD, canvas, GOOD, PHONE_PPU, Sheet, SPOT, tile, WARN, type LightId, type Line, type View } from './shotKit.ts';
 import { deepest, partsOf, poseGap, snapshot, standing, type Snap } from './animMaths.ts';
 
-export interface AnimRef { model: string; move: string; tool?: string; /** Other clothes for the doll: a piece of a Look as JSON. */ wear?: string }
+export interface AnimRef { model: string; move: string; tool?: string; /** Other clothes for the doll: a piece of a Look as JSON. */ wear?: string; /** The time of a chop or punch in ms (blocks 250, rocks and trees 400). */ ms?: string }
 
 /** Marks in ms from the start of the motion. */
 interface Clip {
@@ -48,7 +48,7 @@ interface Clip {
 }
 
 const DOLL_LOOPS: readonly Gesture[] = ['cheer', 'eat', 'drink', 'talk', 'drum', 'knit', 'warm', 'stir', 'angle', 'reel'];
-const DOLL_MOVES = ['walk', 'stroll', 'carry', 'start', 'idle', 'sit', 'wave', 'cast', ...Object.keys(ACTION_MS), ...DOLL_LOOPS, ...EMOTE_GESTURES];
+const DOLL_MOVES = ['walk', 'stroll', 'carry', 'start', 'idle', 'sit', 'wave', 'cast', 'pour', ...Object.keys(ACTION_MS), ...DOLL_LOOPS, ...EMOTE_GESTURES];
 const FISHING = ['cast', 'angle', 'reel'];
 const MOB_MOVES = ['walk', 'idle', 'attack', 'slam', 'rain', 'hurt', 'death'];
 /** A clock that does not start in a blink or at a round number. */
@@ -98,9 +98,21 @@ function dollClip(ref: AnimRef): Clip {
     return once(() => c.sit(c.pos, 0), { dur: 0.8, loop: false, flies: true, prop });
   }
   if (move === 'cast') return once(() => c.gesture('cast', CAST_POSE_MS + 100), { dur: (CAST_POSE_MS + 600) / 1000, loop: false });
+  if (move === 'pour') {
+    // The hand goes to the lever, pulls for 0.6 s and lets go.
+    return { ...base, loop: false, dur: 1.7, step(t, dt) {
+      if (t > 0 && !on) {
+        on = true;
+        c.gesture('pour');
+      }
+      c.pull = t > 0.4 && t < 1 ? 1 : 0;
+      if (t > 1.2) c.gesture(null);
+      tick(t, dt);
+    } };
+  }
   c.pull = 0.7;
   if (move in ACTION_MS) {
-    const ms = ACTION_MS[move as ActionGesture];
+    const ms = Number(ref.ms ?? ACTION_MS[move as ActionGesture]);
     if (move === 'chop' || move === 'punch') {
       const s = strikeTiming(ms);
       if (move === 'chop' && tool && !STRIKE_TOOLS.includes(tool)) throw new Error(`chop needs one of: ${STRIKE_TOOLS.join(' ')}`);

@@ -17,8 +17,9 @@ export type BodyState = 'idle' | 'walk' | 'sit' | 'lie';
 export type Gesture = FishGesture | 'wave' | 'cheer' | 'holdup' | 'eat' | 'drink' | ActionGesture | 'death' | 'talk' | 'toast' | 'floorsit' | GuestGesture | EmoteGesture;
 /** D6 (owner 14 Dec) tavern guests: the waiting posture (shared waitPosture.ts: 'drum' = fingers tap the table and the eyes wander,
  *  'call' = head up and a wave now and then) and the odd guests' gags ('warm' = rubs and blows on cold hands, 'knit'). Loops.
- *  R22-KITCHEN-3 'stir': the player's own arm goes round over the pan (also scrubbing at the sink). */
-export type GuestGesture = 'drum' | 'call' | 'warm' | 'knit' | 'stir';
+ *  R22-KITCHEN-3 'stir': the player's own arm goes round over the pan (also scrubbing at the sink).
+ *  24 DEC 'pour': at the tap (tavern/tavernLife3d.ts): one hand up at the lever, the other on the counter; PoseIn.pull 1 = the lever is pulled. */
+export type GuestGesture = 'drum' | 'call' | 'warm' | 'knit' | 'stir' | 'pour';
 /** 24 DEC the angler (game/lakePlay3d.ts): 'cast' once over CAST_POSE_MS, 'angle' = both hands on the rod, waiting, 'reel' = winding the line
  *  in and leaning back against the fish (PoseIn.pull). */
 export type FishGesture = 'cast' | 'angle' | 'reel';
@@ -76,8 +77,10 @@ export interface PoseIn {
   lute?: boolean;
   /** Seconds the gesture lasts (a strike fits the tool's cooldown); unknown = ACTION_MS. */
   gdur?: number;
-  /** 0..1 how hard the fish pulls on the rod ('reel'); default 0. */
+  /** 0..1 how hard the fish pulls on the rod ('reel'), or how far the tap's lever is over ('pour'); default 0. */
   pull?: number;
+  /** 'pour': the left hand has the lever (it stands on that side); default the right. */
+  left?: boolean;
   /** 0..1 how big a strike plays (reduced motion = a small nudge); default 1. */
   amp?: number;
   /** WINGS 10 DEC: 0..1 how much the figure is in the air (a jump or a fall): worn wings beat fast. Unknown = 0. */
@@ -270,6 +273,23 @@ const CAST: Keys = [
   [0.62, { armR: [-1.3, 0, 0.1], foreR: [-0.15, 0, 0], handR: [1.5, 0, 0], armL: [0.3, 0, -0.42], foreL: [-0.4, 0, 0], handL: [0, 0, 0], chest: [0.14, -0.28, 0], head: [-0.05, 0.2, 0], footL: 0.13, hipZ: 0.03 }],
   [1, ANGLE],
 ];
+
+/** At the tap, the lever in the right hand: a step up to the counter, the arm up and out past the big head, the free hand on the bar. */
+const TAP: Key = { armR: [-1.75, 0, 0.75], foreR: [-0.35, 0, -0.25], handR: [0, 0, 0], armL: [-1.0, 0, -0.1], foreL: [-0.5, 0, 0], handL: [0, 0, 0], chest: [0.08, -0.12, 0.08], head: [-0.05, 0.06, -0.05], footL: 0.2, footR: 0.2, hipZ: 0.2 };
+/** Pulled: the arm comes down with the lever, the whole doll hangs its weight on it and looks into the mug. */
+const TAP_PULL: Key = { ...TAP, armR: [-1.3, 0, 0.5], foreR: [-0.8, 0, -0.2], chest: [0.16, 0.14, -0.06], head: [0.1, -0.1, 0.04], hipZ: 0.17, squash: 0.05 };
+/** The same pose with left and right changed over. */
+function mirrorKey(k: Key): Key {
+  const flip = (v: readonly [number, number, number]): readonly [number, number, number] => [v[0], -v[1], -v[2]];
+  const out: Record<string, unknown> = { ...k, footL: k.footR, footR: k.footL };
+  for (const n of ['chest', 'head'] as const) if (k[n]) out[n] = flip(k[n]!);
+  for (const n of ['arm', 'fore', 'hand'] as const) {
+    out[`${n}L`] = flip(k[`${n}R`]!);
+    out[`${n}R`] = flip(k[`${n}L`]!);
+  }
+  return out as Key;
+}
+const [TAP_LEFT, TAP_PULL_LEFT] = [mirrorKey(TAP), mirrorKey(TAP_PULL)];
 
 /** Smooth 0..1 pulse that is on for a part of a slow cycle (for idle glances). */
 function pulse(t: number, period: number, seed: number): number {
@@ -642,6 +662,13 @@ export function poseFor(p: PoseIn): Pose {
         r.chest.z += Math.sin((p.gt ?? t) * 7) * 0.05 * pull;
         r.armR.x += Math.sin((p.gt ?? t) * 7.7) * 0.06 * pull;
       } else r.head.y = look * 0.6;
+      break;
+    }
+    case 'pour': {
+      if (p.state !== 'idle') break;
+      const breath = r.chest.x;
+      mixKeys(o, p.left ? TAP_LEFT : TAP, p.left ? TAP_PULL_LEFT : TAP_PULL, Math.min(1, Math.max(0, p.pull ?? 0)), p.walkMix);
+      r.chest.x += breath;
       break;
     }
     case 'chop':

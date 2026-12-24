@@ -64,8 +64,10 @@ export class Character {
   private gestUntil = Infinity;
   /** When the gesture started (the frame clock), for the one-shot actions. */
   private gestAt = 0;
-  /** 0..1 how hard the fish pulls while the gesture is 'reel' (game/lakePlay3d.ts). */
+  /** 0..1 how hard the fish pulls while the gesture is 'reel' (game/lakePlay3d.ts), or how far the tap's lever is over ('pour'). */
   pull = 0;
+  /** 'pour': the lever is in the left hand. */
+  left = false;
   /** O20: how big the current strike plays (reduced motion = a nudge). */
   private gestAmp = 1;
   private carrying = false;
@@ -401,7 +403,7 @@ export class Character {
     this.air += ((vy > 1.2 ? 1 : 0) - this.air) * Math.min(1, dt * 8);
 
     const lute = BLOCKY_CHARACTERS && this.look.hand === 'lute' && !this.heldId && !moving && !prefersReducedMotion();
-    const target = poseFor({ state: this.state, gesture: this.gest, carry: this.carrying, phase: this.phase, t, gt: t - this.gestAt, seed: this.seed, walkMix: this.walkMix, stride: this.stride, step: BLOCKY_CHARACTERS ? hemStep(this.look) : 1, st: t - this.satAt, tool: this.heldId !== null && STRIKE_TOOLS.includes(this.heldId), sword: isSword(this.heldId), lute, gdur: Number.isFinite(this.gestUntil) ? this.gestUntil - this.gestAt : undefined, amp: this.gestAmp, pull: this.pull, air: this.air });
+    const target = poseFor({ state: this.state, gesture: this.gest, carry: this.carrying, phase: this.phase, t, gt: t - this.gestAt, seed: this.seed, walkMix: this.walkMix, stride: this.stride, step: BLOCKY_CHARACTERS ? hemStep(this.look) : 1, st: t - this.satAt, tool: this.heldId !== null && STRIKE_TOOLS.includes(this.heldId), sword: isSword(this.heldId), lute, gdur: Number.isFinite(this.gestUntil) ? this.gestUntil - this.gestAt : undefined, amp: this.gestAmp, pull: this.pull, left: this.left, air: this.air });
     if (BLOCKY_CHARACTERS && (BLOCKY.id === 'dA' || BLOCKY.soft)) {
       seatLegs(target.rot, this.state === 'sit', this.look.shoesStyle, k, this.bone('thighL'), this.bone('thighR'), hemStep(this.look) < 1);
     }

@@ -103,6 +103,33 @@ describe('a blow or a cast', () => {
   });
 });
 
+describe('at the tap', () => {
+  for (const left of [false, true]) {
+    it(`the ${left ? 'left' : 'right'} hand works the lever, clear of the head, and the boots stay on the floor`, () => {
+      const c = doll();
+      c.left = left;
+      c.gesture('pour');
+      const head = c.root.getObjectByName('head')!;
+      const [own, other] = left ? ['handL', 'handR'] : ['handR', 'handL'];
+      const y = (n: string): number => c.root.getObjectByName(n)!.getWorldPosition(new THREE.Vector3()).y;
+      let t = 1;
+      let up = 0;
+      for (let i = 0; i < 120; i++) {
+        c.pull = i > 60 ? 1 : 0;
+        c.update(DT, (t += DT));
+        for (const v of [...points(c, own), ...points(c, other)]) {
+          const h = head.worldToLocal(v);
+          expect(Math.min(BLOCKY.headW / 2 - Math.abs(h.x), BLOCKY.headD / 2 - Math.abs(h.z), h.y, BLOCKY.headH - h.y), `head, frame ${i}`).toBeLessThan(0.08);
+        }
+        if (i === 60) up = y(own);
+      }
+      expect(up).toBeGreaterThan(y(other) + 0.15);
+      expect(y(own)).toBeLessThan(up - 0.05);
+      expect(Math.abs(low([...points(c, 'shinL'), ...points(c, 'shinR')]))).toBeLessThan(0.02);
+    });
+  }
+});
+
 describe('seated', () => {
   it('a skirt lies down round the hips and does not hang through the seat', () => {
     const c = doll();
