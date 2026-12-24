@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { CLOSE, ICONS } from './icons.mjs';
-import { FRAME, LEATHER, NIGHT, PLANKS } from './surfaces.mjs';
+import { FRAME, LANTERN, LEATHER, NIGHT, PLANKS } from './surfaces.mjs';
 /** Shipped: the buttons that still had a small upscaled picture. The baked 3D charms (bag, settings ...) stay: they match the items. */
 export const SHIPPED = ['chat', 'map', 'help', 'sort'];
 const OUT = fileURLToPath(new URL('../../client/src/assets/ui/', import.meta.url));
@@ -21,3 +21,4 @@ await webp(FRAME, 'frame_wood.webp', 92);
 await webp(PLANKS, 'planks.webp', 78);
 await webp(LEATHER, 'leather.webp', 60);
 await webp(NIGHT, 'title_night.webp', 84);
+await webp(LANTERN, 'lantern.webp', 92);
