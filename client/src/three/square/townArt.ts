@@ -90,6 +90,8 @@ function things(v: View, fest: TownFestivalMarks | null): Thing[] {
   return out.sort((a, b) => a.foot - b.foot);
 }
 
+/** Midwinter (24 Dec, calmer): soft off-white drifts on muted winter grass, and trodden earth clearly darker than both. */
+const SNOW = { lit: '#dfe3e2', shade: '#c3ccd2', grass: '#7fa678', tuft: '#6b9268', lane: '#c98f63', laneLit: '#d39c70', edge: '#7d5140', sett: '#d6ab80', joint: '#bd8a62' };
 /** The ground: grass, earth lanes, the ringed cobbles of the plaza, the canal, and the sky and hills over the north wall. */
 function ground(x: Ctx, v: View, snow: boolean): void {
   const S = TOWN_CELL;
@@ -106,7 +108,7 @@ function ground(x: Ctx, v: View, snow: boolean): void {
       if (r < 0) {
         const hill = 24 + Math.sin(i / 21) * 6 + Math.sin(i / 9) * 2;
         col = j < 5 ? E.blue : j < hill ? E.cyan : j < hill + 1 ? E.green2 : E.green3;
-        if (snow && j >= hill) col = h > 0.94 ? E.grey1 : E.white;
+        if (snow && j >= hill) col = j < hill + 1 ? SNOW.shade : SNOW.lit;
       } else {
         const pd = Math.hypot(c - v.plaza.col, r - v.plaza.row);
         const water = v.canal ? lineDist(c, r, v.canal.pts) - v.canal.w / 2 : 9;
@@ -116,14 +118,15 @@ function ground(x: Ctx, v: View, snow: boolean): void {
           const ring = Math.floor((pd * S) / 5);
           const a = (Math.atan2(r - v.plaza.row, c - v.plaza.col) / 6.2832 + 0.5) * Math.max(6, ring * 5) + ring * 0.5;
           const joint = (pd * S) % 5 < 1 || (a % 1) * ring < 0.32;
-          col = pd > v.plaza.r - 0.2 ? E.brown1 : joint ? E.tan : h > 0.93 ? E.skin : E.parch;
+          col = pd > v.plaza.r - 0.2 ? E.brown1 : joint ? (snow ? SNOW.joint : E.tan) : snow ? SNOW.sett : h > 0.93 ? E.skin : E.parch;
         } else if (water < 0) col = h > 0.97 || ((i + (j >> 1)) % 13 < 3 && j % 7 === 0) ? E.cyan : water > -0.25 ? E.blue2 : E.blue;
         else if (water < 0.3) col = j % 4 === 0 ? E.grey3 : E.grey2;
-        else if (lane < 0) col = lane > -0.16 ? E.brown1 : h > 0.9 ? E.tan : h < 0.03 ? E.skin : E.parch;
+        else if (lane < 0) col = snow ? (lane > -0.16 ? SNOW.edge : h > 0.94 ? SNOW.laneLit : SNOW.lane) : lane > -0.16 ? E.brown1 : h > 0.9 ? E.tan : h < 0.03 ? E.skin : E.parch;
         else {
           const patch = Math.sin(i / 15 + Math.sin(j / 11) * 2) + Math.sin(j / 13 + i / 27);
           col = (patch > 1.2 && (i + j) % 2 === 0) || h > 0.97 ? E.green2 : E.green;
-          if (snow && patch < 0.75) col = patch > 0.65 || h > 0.96 ? E.grey1 : E.white;
+          // A drift lies in patches with one shaded rim, never against a lane.
+          if (snow) col = patch < -0.35 && lane > 0.45 ? (patch > -0.5 || lane < 0.6 ? SNOW.shade : SNOW.lit) : h > 0.97 ? SNOW.tuft : SNOW.grass;
         }
       }
       setPx(d, (j * W + i) * 4, col);

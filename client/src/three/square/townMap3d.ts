@@ -21,7 +21,7 @@ import { guidePin } from '../game/guidePin.ts';
 import { stageLockLine } from '../game/stageStore.ts';
 import { squareFestival } from './squareFestival3d.ts';
 import { emblemGrid, STALL_EMBLEMS } from './stallEmblems.ts';
-import { labelShift, slideClear, type TownZoomLook, type ViewBox, townOpenScroll, townZoomLook } from './townMapView.ts';
+import { labelShift, slideClear, type TownZoomLook, type ViewBox, TOWN_KEEP_PAD, townFits, townOpenScroll, townZoomLook } from './townMapView.ts';
 import { townRows, type TownRow } from './townWay.ts';
 import { TOWN_CELL, TOWN_HEAD, townPicture } from './townArt.ts';
 import './townMap3d.css';
@@ -352,21 +352,31 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
    *  are fully on the board too when they fit together (square/townMapView.ts). */
   function showOpen(): void {
     const me = townHere(h.me());
-    const keep: ViewBox[] = [];
-    const i = pinEls.findIndex((b) => b.classList.contains('pin-tavern'));
-    const spot = i >= 0 ? lastLay?.pins[i] : undefined;
-    if (spot) keep.push({ x: spot.x - 22, y: spot.y - 22, w: 44, h: 44 });
-    const word = lastLay?.labels.find((l) => l.id === 'tavern');
-    if (word) keep.push({ x: word.x, y: word.y, w: word.w, h: word.h });
+    const boxes = (id: string): ViewBox[] => {
+      const out: ViewBox[] = [];
+      const spot = lastLay?.pins.find((p) => p.id === id);
+      if (spot) out.push({ x: spot.x - 22, y: spot.y - 22, w: 44, h: 44 });
+      const word = lastLay?.labels.find((l) => l.id === id);
+      if (word) out.push({ x: word.x, y: word.y, w: word.w, h: word.h });
+      return out;
+    };
+    const you = { x: (me.x / 100) * stage.offsetWidth, y: (me.y / 100) * stage.offsetHeight };
+    const view = { w: scroller.clientWidth, h: scroller.clientHeight };
+    // The fountain, the heart of the town, comes along when it fits with you and your tavern.
+    const both = [...boxes('tavern'), ...boxes('fountain')];
+    const withFountain = townFits(view, you, both);
+    const keep = withFountain ? both : boxes('tavern');
     const s = townOpenScroll(
-      { w: scroller.clientWidth, h: scroller.clientHeight },
+      view,
       { w: stage.offsetWidth, h: stage.offsetHeight },
-      { x: (me.x / 100) * stage.offsetWidth, y: (me.y / 100) * stage.offsetHeight },
+      you,
       keep,
     );
     scroller.scrollLeft = s.left + stage.offsetLeft;
     // The castle and the sky show too while you stay in sight.
-    scroller.scrollTop = (me.y / 100) * stage.offsetHeight + stage.offsetTop + 30 <= scroller.clientHeight ? 0 : s.top + stage.offsetTop;
+    const foot = Math.max(you.y + 30, ...(withFountain ? both.map((b) => b.y + b.h + TOWN_KEEP_PAD) : []));
+    const over = foot + stage.offsetTop - view.h;
+    scroller.scrollTop = over <= 0 ? 0 : withFountain ? over : s.top + stage.offsetTop;
   }
   /** The board got a (new) size. The opening zoom fills the board (on a tall phone board the town is wider than it), later the same zoom. */
   function sizeStage(): void {
