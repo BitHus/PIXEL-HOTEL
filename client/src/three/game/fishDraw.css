@@ -1,0 +1,146 @@
+/* THE FISHING BOX (owner 24 Dec, sheet v2-vis): the drawing (fishDraw.ts) lies under the HUD; the fishing bar (ui/fishBar.ts) keeps its words, its touch
+   targets and its keys, laid over the drawn window, tube and crank. --fk = one unit of the drawing, --fx / --fy = its corner (fishPicture.ts). */
+#ui .fish-view {
+  position: fixed;
+  z-index: 0;
+  pointer-events: none;
+  animation: fish-view-in 0.18s ease-out both;
+}
+#ui .fish-view[hidden] { display: none; }
+#ui .fish-view.framed {
+  box-sizing: content-box;
+  margin: -6px;
+  border: 6px solid #75533d;
+  border-radius: 20px;
+  background: #aec7d6;
+  box-shadow: 0 0 0 3px #26150c, 0 10px 26px rgba(10, 8, 20, 0.5);
+}
+@keyframes fish-view-in { from { opacity: 0; } }
+/* What belongs to the world behind the picture waits until it is gone. */
+#ui:has(.fish-view:not([hidden]):not(.framed)) :is(.world-marks, .visitor-tags, .popup-layer) { visibility: hidden; }
+
+#ui.fishing .fish-bar.fish-bar.fish-drawn.fish-drawn.ui-panel {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+  transform: none;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-image: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  pointer-events: none;
+  animation: none;
+}
+#ui.fishing .fish-bar.fish-drawn > * { position: absolute; margin: 0; }
+#ui.fishing .fish-bar.fish-drawn :is(.fx-scene, .fish-box, .fish-fish, .fish-fill) { visibility: hidden; }
+#ui.fishing .fish-bar.fish-drawn.fish-soon :is(.fish-track, .fish-meter, .fish-tap, .fish-note) { display: none; }
+
+/* The words: one paper tag under the top bar, the X beside it. */
+#ui.fishing .fish-bar.fish-drawn.fish-drawn .fish-head {
+  left: calc(var(--fl, 0px) + var(--fw, 100vw) / 2 - 22px);
+  top: calc(max(var(--ft, 0px) - 4px, 60px) + 12px);
+  min-height: 36px;
+  max-width: calc(var(--fw, 100vw) - 84px);
+  padding: 8px 12px;
+}
+#ui.fishing .fish-bar.fish-drawn.fish-drawn .fish-text { line-height: 20px; }
+#ui.fishing .fish-bar.fish-bar.fish-drawn.fish-drawn.ui-panel .panel-close {
+  left: calc(var(--fl, 0px) + var(--fw, 100vw) - 52px);
+  right: auto;
+  top: calc(max(var(--ft, 0px) - 4px, 60px) + 8px);
+  pointer-events: auto;
+}
+#ui.fishing .fish-bar.fish-drawn.fish-drawn .fish-note:not([hidden]) {
+  left: calc(var(--fl, 0px) + var(--fw, 100vw) / 2 - 22px);
+  top: calc(max(var(--ft, 0px) - 4px, 60px) + 54px);
+  translate: -50% 0;
+  margin: 0;
+  width: max-content;
+  max-width: calc(var(--fw, 100vw) - 84px);
+  padding: 3px 9px;
+  border-radius: 5px;
+  background: rgba(24, 36, 48, 0.72);
+  color: #fff;
+  font-size: 13px;
+  line-height: 17px;
+  text-align: center;
+  text-shadow: none;
+}
+
+/* The drawn window, tube and crank. */
+#ui.fishing .fish-bar.fish-drawn.fish-drawn .fish-track {
+  left: calc(var(--fx) + 100 * var(--fk));
+  top: calc(var(--fy) + 968 * var(--fk));
+  width: calc(534 * var(--fk));
+  height: calc(206 * var(--fk));
+  border: 0;
+  background: none;
+  box-shadow: none;
+  animation: none;
+  pointer-events: auto;
+}
+#ui.fishing .fish-bar.fish-drawn :is(.fish-track, .fish-meter)::before,
+#ui.fishing .fish-bar.fish-drawn :is(.fish-track, .fish-meter)::after { display: none; }
+#ui.fishing .fish-bar.fish-drawn.fish-drawn .fish-meter {
+  left: calc(var(--fx) + 160 * var(--fk));
+  top: calc(var(--fy) + 1228 * var(--fk));
+  width: calc(432 * var(--fk));
+  height: calc(94 * var(--fk));
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+#ui.fishing .fish-bar.fish-drawn .fish-pct { font-size: 14px; text-shadow: 0 1px 0 #26321c, 0 0 3px #26321c, 0 0 3px #26321c; }
+#ui.fishing .fish-bar.fish-drawn.fish-drawn.fish-drawn .fish-tap {
+  --size: max(56px, calc(330 * var(--fk)));
+  left: calc(var(--fx) + 806 * var(--fk) - var(--size) / 2);
+  top: calc(var(--fy) + 1156 * var(--fk) - var(--size) / 2);
+  width: var(--size);
+  height: var(--size);
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  corner-shape: round;
+  background: none;
+  box-shadow: none;
+  opacity: 1;
+  filter: none;
+  translate: none;
+  transform: none;
+  animation: none;
+  pointer-events: auto;
+}
+#ui.fishing .fish-bar.fish-drawn .fish-tap .pixel-icon { display: none; }
+#ui.fishing .fish-bar.fish-drawn.fish-drawn .fish-tap:disabled { display: none; }
+#ui.fishing .fish-bar.fish-drawn .fish-tap-text {
+  margin-bottom: -4px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: var(--paper);
+  box-shadow: 0 0 0 2px #26150c, 0 2px 0 2px #26150c;
+  color: #3e2731;
+  font-size: 14px;
+  line-height: 18px;
+  text-shadow: none;
+}
+#ui.fishing .fish-bar.fish-drawn[data-phase='bite'] .fish-tap-text { font-size: 18px; line-height: 22px; animation: fish-tap-now 0.36s ease-in-out infinite alternate; }
+@keyframes fish-tap-now { to { transform: scale(1.12); } }
+/* The narrowest phones: the wait line takes two rows, so it stands alone. */
+@media (max-width: 340px) { #ui.fishing .fish-bar.fish-drawn.fish-drawn .fish-note:not([hidden]) { display: none; } }
+@media (max-width: 680px) {
+  #ui.fishing:has(.fish-drawn) .toast.toast.ui-hud:not([hidden]) { bottom: auto; top: 118px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #ui .fish-view,
+  #ui.fishing .fish-bar.fish-drawn[data-phase='bite'] .fish-tap-text { animation: none; }
+}

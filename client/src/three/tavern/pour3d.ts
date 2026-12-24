@@ -9,30 +9,23 @@
 // it never changes the tip or any rule, and any other grade resets it.
 // THE TAP YOU FEEL (24 Dec, build list 61, look and sound only): the tap's own lever goes over with the finger, the stream runs down to the level,
 // the last two mugs sputter, and the moment the finger lifts everything stops with a dull knock.
-// ONE WHOLE (owner 24 Dec): the gauge is the tap itself: a glass tower on its column (pourTower3d.ts). Only words, flecks and the streak are HTML.
+// CLOSE BY (owner 24 Dec, sheets activity-ui and v2-tap-*): the gauge is the tap itself, drawn big: a brass tap with the glass in its pillar, the mug,
+// the guest (pourDraw.ts). On a phone it is the whole screen under the HUD, on a wide screen a framed picture. The order card and the HUD stay on top.
 import { getMaterialType, POUR_MAX_FILL, pourFill, pourRangeOf, tapCapOf, type GameAPI, type MaterialId } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { createPourControl } from '../../game/pourControl.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { haptic } from '../core/haptics3d.ts';
-import { cardSaysHold, clampAnchor, kegLook, pourBand, pourCue, pourGradePop, pourPhase, type PourPhase } from './pourLook.ts';
-import type { TowerLook, TowerRect } from './pourTower3d.ts';
+import { cardSaysHold, kegLook, pourBand, pourCue, pourGradePop, pourPhase, type PourPhase } from './pourLook.ts';
+import { TapDrawing, tapPlace, type TapLook, type TapPlace } from './pourDraw.ts';
+import { itemColor } from '../core/itemColor.ts';
+import { reducedMotion } from '../kit.ts';
+import { setWorldCovered } from '../drawn/cover.ts';
 import { nextStreak, streakLabel } from './serveLoop.ts';
 import type { TavernStore } from './tavernStore.ts';
 import { feelBlink } from '../fx/feelBlink3d.ts';
 import './pour3d.css';
 
-/** The words stay under the top HUD band (top bar + guide chip, CSS px). */
-const POUR_TOP_CLEAR = 104;
-/** TESTER 4 DEC EVENING 2: the lowest edge of the (expanded) guide card on screen + room for the cue pill, 0 when no card shows. */
-function guideBottom(): number {
-  let b = 0;
-  for (const c of document.querySelectorAll<HTMLElement>('.g2.ui-panel, .first-ten.ui-panel')) {
-    if (c.hidden || c.offsetParent === null) continue;
-    b = Math.max(b, c.getBoundingClientRect().bottom + 34);
-  }
-  return b;
-}
 /** How long the grade word shows (ms; its CSS animation has the same length). */
 const GRADE_SHOW_MS = 1100;
 
@@ -42,8 +35,8 @@ export interface Pour3dHooks {
   toast: Toast;
   /** Screen point (CSS px) of a stand's top and the height of its foot (on the bar), or null. */
   standScreen(uid: number): { x: number; y: number; foot: number } | null;
-  /** The gauge itself, on the tap (pourTower3d.ts): drawn every frame, null = away. Returns its place on screen. */
-  tower(look: TowerLook | null): TowerRect | null;
+  /** The colours of the guest you pour for (null = gone). */
+  guest(id: number): { skin: string; shirt: string } | null;
   /** True when a panel owns the pointer. */
   blocked(): boolean;
   /** CR5: true while the avatar walks to the taps for a pour (a press then waits for the pour instead of walking away). */
@@ -59,10 +52,31 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
   let waitFor: { standUid: number; item: MaterialId; guestId: number } | null = null;
   let fill = 0;
   let lastStand: number | null = null;
-  let lastAnchor: { x: number; y: number } | null = null;
   let phase: PourPhase = 'idle';
-  /** What the tower shows; it stays for the result moment. */
-  let look: TowerLook | null = null;
+  /** What the drawing shows; it stays for the result moment. */
+  let look: TapLook | null = null;
+  const drawing = new TapDrawing();
+  const pic = drawing.canvas;
+  pic.className = 'pour3d-view';
+  pic.hidden = true;
+  let place: TapPlace | null = null;
+  let placedAt = 0;
+  let cover = false;
+  let shownAt = 0;
+  /** The place on screen; asked again now and then (the order card may grow, the phone may turn). */
+  const placeNow = (now: number): TapPlace => {
+    if (place && now - placedAt < 300) return place;
+    placedAt = now;
+    const card = document.querySelector<HTMLElement>('.orders-strip');
+    const top = card && card.offsetParent !== null ? card.getBoundingClientRect().top : 0;
+    const p = tapPlace(innerWidth, innerHeight, top > innerHeight * 0.5 ? top : innerHeight - 132);
+    if (place && p.k === place.k && p.w === place.w && p.h === place.h && p.uy === place.uy) return place;
+    pic.classList.toggle('framed', !p.full);
+    pic.style.cssText = `left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px`;
+    return (place = p);
+  };
+  /** A point of the drawing on screen. */
+  const onScreen = (x: number, y: number): { x: number; y: number } => (place ? { x: place.x + (x - place.ux) * place.k, y: place.y + (y - place.uy) * place.k } : { x: innerWidth / 2, y: innerHeight / 2 });
   /** COLD READER round 2: the room tap a quick tap may go through to (set by the input router: setPassTap). */
   let passTap: ((at: { x: number; y: number }, waitedGuest: number | null) => boolean) | null = null;
   const box = document.createElement('div');
@@ -105,6 +119,7 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
   const gradeWord = document.createElement('b');
   const gradeSub = document.createElement('span');
   grade.append(gradeWord, gradeSub);
+  ui.prepend(pic); // under every other part of the HUD
   ui.append(box, grade);
   let gradeTimer = 0;
 
@@ -151,8 +166,6 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
       release = pourFill(ms, h.store.skills) / POUR_MAX_FILL;
       setLevel(release);
       shut(true);
-      const k = kegNow();
-      if (k && look) look.keg = k.frac * (1 - 1 / Math.max(1, k.mugs)); // the mug is out of the tap at once; the server's view follows
       control.done();
       void h.api.pourHeld(ms, pick).then((ok) => {
         if (!ok) {
@@ -214,7 +227,9 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
       lastStand = standUid;
       fill = 0;
       const k = kegNow();
-      look = { standUid, item, level: 0, band: pourBand(pourRangeOf(h.store.skills)), previous: lastMiss, phase: 'idle', run: false, spit: k?.low ?? false, keg: k?.frac ?? 0 };
+      look = { slot: k?.slot ?? 0, drink: itemColor(item), level: 0, band: pourBand(pourRangeOf(h.store.skills)), previous: lastMiss, phase: 'idle', run: false, spit: k?.low ?? false, result: null, guest: h.guest(guestId) };
+      drawing.reset();
+      place = null;
       // The first glass of a new tavern always succeeds (nobody served yet, nothing on the tray).
       control.wait(standUid, item, h.store.view.renown.renown === 0 && h.store.view.tray.length === 0);
       setPhase('idle');
@@ -222,18 +237,18 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
     /** Event 'poured': the grade word pops over the tap (the mug goes on the tray in every case). */
     graded(g: 'under' | 'perfect' | 'over'): void {
       lastMiss = g === 'perfect' ? null : release;
-      if (look) look.previous = lastMiss;
+      if (look) look.result = g;
       if (release !== null) setLevel(release);
       streak = nextStreak(streak, g);
       streakEl.textContent = streakLabel(streak);
       streakEl.hidden = streakEl.textContent === '';
-      const at = lastAnchor;
-      if (!at) return;
+      if (!look) return;
+      const at = onScreen(552, 300); // on the plaster, over the lever
       const pop = pourGradePop(g);
       gradeWord.textContent = pop.word;
       gradeSub.textContent = pop.sub;
       grade.dataset.tone = pop.tone;
-      grade.style.top = `${at.y - 8}px`; // over the lid
+      grade.style.top = `${at.y}px`
       // Restart the pop animation even when two pours follow closely.
       grade.hidden = true;
       void grade.offsetWidth;
@@ -257,13 +272,16 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
       window.clearTimeout(gradeTimer);
       gradeTimer = window.setTimeout(() => (grade.hidden = true), GRADE_SHOW_MS);
     },
-    /** TAVERN 19 DEC C: what of the gauge is on screen now (cue pill, tower, grade word; viewport CSS px), so name tags keep clear (tagDodge.ts). */
+    /** TAVERN 19 DEC C: what of the gauge is on screen now (viewport CSS px), so name tags keep clear (tagDodge.ts). */
     screenRects(): DOMRect[] {
-      if (box.hidden) return grade.hidden ? [] : [grade.getBoundingClientRect()];
-      const out = [box.getBoundingClientRect()];
-      if (cue.textContent) out.push(cue.getBoundingClientRect());
+      const out = pic.hidden ? [] : [pic.getBoundingClientRect()];
       if (!grade.hidden) out.push(grade.getBoundingClientRect());
       return out;
+    },
+    /** The framed picture's left edge (CSS px): the room keeps the space beside it. Null = it fills the screen. */
+    get besideX(): number | null {
+      const p = placeNow(performance.now());
+      return p.full ? null : p.x;
     },
     /** PERFECT STREAK (look only): perfect pours in a row this session. */
     get streak(): number {
@@ -271,40 +289,44 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
     },
     /** Event 'poured', 'tray' (the mug is lifted) or 'pour_cancel' / 'tap_empty': the wait is over. */
     stop,
-    /** Every frame: the gauge follows the stand on screen. */
+    /** Every frame: the drawing follows the finger. */
     update(): void {
-      const s = waitFor ? h.standScreen(waitFor.standUid) : null;
+      const now = performance.now();
       // The stream is exactly as long as the press; a press that ended without a pour (a quick tap, a panel) shuts it too.
       if (control.pressing && !running) {
         running = true;
       } else if (!control.pressing) shut(false);
-      const result = performance.now() < resultUntil;
-      if (s && waitFor && look) {
+      const result = now < resultUntil;
+      if (waitFor && look) {
         setPhase(pourPhase(fill, control.pressing, pourRangeOf(h.store.skills)));
         // From the release to the grade the glass keeps the level the finger left.
         if (release === null) setLevel(Math.min(1, fill / POUR_MAX_FILL));
         look.phase = phase;
         look.run = running;
+        look.guest = h.guest(waitFor.guestId) ?? look.guest;
       } else if (!result) look = null;
-      const r = h.tower(h.blocked() ? null : look);
-      box.hidden = !look || !r;
-      if (!r || box.hidden) return;
+      const show = look !== null && !h.blocked();
+      const wasHidden = pic.hidden;
+      pic.hidden = !show;
+      box.hidden = !show;
+      if (show && look) {
+        if (wasHidden) shownAt = now;
+        const p = placeNow(now);
+        if (look.phase !== 'idle' && look.result === null && release !== null) look.phase = 'idle';
+        drawing.draw(look, p, now, reducedMotion());
+        const rim = onScreen(552, 912);
+        box.style.left = `${Math.round(rim.x)}px`;
+        box.style.top = `${Math.round(rim.y)}px`;
+      }
+      // Once it is all there, the world behind it rests.
+      const full = show && place?.full === true && now - shownAt > 200;
+      if (full !== cover) setWorldCovered('tap', (cover = full));
+      if (!show) return;
       // MANAGER 23 DEC: one text only. The order card says to hold in every form it has; the pill speaks only when no card does.
       const strip = document.querySelector<HTMLElement>('.orders-strip');
       const card = strip && strip.offsetParent !== null ? strip.innerText : '';
       // LOOK 21 DEC: ONE pill, never two, and it goes the moment the hand holds (the glass is the signal then).
       cue.hidden = !waitFor || phase !== 'idle' || cardSaysHold(card);
-      box.style.left = `${Math.round(r.x)}px`;
-      box.style.top = `${Math.round(r.bottom)}px`;
-      box.style.width = `${Math.round(r.half * 2)}px`;
-      box.style.height = `${Math.round(r.bottom - r.top)}px`;
-      // The words hang over the lid, inside the screen and under the top bar.
-      const top = Math.max(POUR_TOP_CLEAR, guideBottom());
-      lastAnchor = clampAnchor(r.x, r.top, innerWidth, innerHeight, 8, 0, top);
-      if (!cue.hidden) {
-        const at = clampAnchor(r.x, r.top - 8, innerWidth, innerHeight, cue.offsetWidth / 2, cue.offsetHeight, top);
-        cue.style.translate = `calc(-50% + ${Math.round(at.x - r.x)}px) ${Math.round(at.y - (r.top - 8))}px`;
-      }
     },
   };
 }

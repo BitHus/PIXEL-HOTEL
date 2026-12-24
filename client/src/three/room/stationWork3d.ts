@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { getStall, type MachineState } from '@pixel-hotel/shared';
 import type { Particles3d, Preset } from '../core/particles3d.ts';
 import { flames, reducedMotion, type Flame } from '../kit.ts';
-import { ANVIL_FACE, BREW_TAP, PUMP_POOL, PUMP_SPOUT, type StationPart } from '../models/stations.ts';
+import { ANVIL_FACE, BREW_TAP, PUMP_POOL, PUMP_SPOUT, TAP, type StationPart } from '../models/stations.ts';
 import { dripAt, ease, POKE_HITS, POKE_S, pumpFlow, pumpStroke, strike, swell, toward } from './stationWork.ts';
 import type { RoomView3d } from './roomView.ts';
 
@@ -291,7 +291,7 @@ export class StationWork3d {
       }
       case 'tap_stand': {
         for (const p of s.parts) {
-          const want = pour !== null && pour.standUid === s.uid && pour.slot === p.order ? -0.95 : -0.22;
+          const want = pour !== null && pour.standUid === s.uid && pour.slot === p.order ? TAP.lever.pulled : TAP.lever.rest;
           p.o.rotation.x = still ? want : p.o.rotation.x + (want - p.o.rotation.x) * Math.min(1, dt * 14);
         }
       }

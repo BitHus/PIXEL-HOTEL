@@ -6,7 +6,7 @@ import type * as THREE from 'three';
 import { type Build, cy, fire, glass, glow } from './common.ts';
 import { rb, sph } from './chunky.ts';
 import { Craft, plainMug, staveMug, type Tone } from './craft.ts';
-import { tapLever } from './stations.ts';
+import { TAP, tapLever } from './stations.ts';
 
 /** Laid boards over a w x d top: n boards along x, their top at `top`. */
 function deck(c: Craft, w: number, d: number, top: number, th: number, n: number, tones: readonly Tone[], z = 0, streaks = 2, flush = false): void {
@@ -448,21 +448,31 @@ function barRun(g: THREE.Group, w: number, style: 'bar' | 'counter' | 'extension
 }
 
 /**
- * The tap stand: a riveted iron base (tavern/barLooks3d.ts stands its glass gauges on it at x = +-0.22, z 0.17: its top stays 0.07), one stepped
- * brass column, a cross pipe with two bent spouts and two leaning levers: the grip of the left tap is oxblood, of the right one green.
+ * The tap stand (sheets v2-tap-*): an oak drip tray with two brass pillars. Each has its level glass built in, open to the front and the back
+ * (tavern/barLooks3d.ts fills it), a wide collar with a round cap, and on the outer side the valve with its spout over the mug and the lever.
  */
 function tapStand(g: THREE.Group): void {
   const c = new Craft(0.05);
-  c.board(0.84, 0.07, 0.5, 'petrol', 0, 0, 0, { edge: 0.018 });
-  for (const x of [-0.36, 0, 0.36]) for (const s of [-1, 1]) c.stud([x, 0.035, s * 0.25], [0, 0, s], 0.022);
-  c.turn([[0, 0], [0.16, 0], [0.155, 0.05], [0.13, 0.065], [0.1, 0.29], [0.125, 0.31], [0.125, 0.35], [0.085, 0.37], [0.085, 0.6], [0.1, 0.61], [0.1, 0.65], [0.05, 0.7], [0.045, 0.76], [0, 0.78]], 10, 'brass', 0, 0.07, -0.12,
-    { tones: [undefined, 'brassDark', undefined, undefined, 'brassDark', 'brassDark', 'brassDark', undefined, 'brassDark', 'brassDark'] });
-  c.tube([[-0.32, 0.53, -0.12], [0.32, 0.53, -0.12]], 0.055, 'brass', 8);
-  [-0.22, 0.22].forEach((x, i) => {
-    c.tube([[x, 0.52, -0.1], [x, 0.51, 0.02], [x, 0.47, 0.065], [x, 0.41, 0.07]], 0.032, 'brass');
-    c.turn([[0, 0], [0.066, 0], [0.066, 0.05], [0.045, 0.075], [0, 0.075]], 8, 'brassDark', x, 0.57, -0.12);
-    // The lever leans back, a wrapped grip and a brass cap (a moving part).
-    tapLever(g, x, i);
+  c.board(0.84, 0.045, 0.5, 'chestnut', 0, 0, 0, { edge: 0.014, streaks: 3 });
+  c.board(0.8, 0.025, 0.46, 'oak', 0, 0.045, 0, { edge: 0.01, streaks: 4 });
+  // The slots the drops fall through, under both spouts.
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) c.board(0.03, 0.006, 0.2, 'dark', s * (0.26 + i * 0.05), 0.0675, 0.06, { edge: 0, trim: true });
+  const z = TAP.pillar.z;
+  ([0, 1] as const).forEach((i) => {
+    const x = TAP.pillar.x[i];
+    const out = i === 0 ? -1 : 1;
+    c.turn([[0.125, 0], [0.122, 0.03], [0.086, 0.078], [0.083, 0.13], [0, 0.13]], 10, 'brass', x, 0.07, z);
+    for (const a of [-1, 1]) for (const q of [-0.55, 0.55]) c.stud([x + Math.sin(q) * 0.115, 0.11, z + a * Math.cos(q) * 0.115], [Math.sin(q), 0, a * Math.cos(q)], 0.016, 'brass');
+    // The glass between two brass staves.
+    c.turn([[TAP.glass.r, 0], [TAP.glass.r, 0.38]], 10, 'cream', x, 0.18, z);
+    for (const s of [-1, 1]) c.board(0.036, 0.38, 0.125, 'brass', x + s * 0.066, 0.18, z, { edge: 0.012 });
+    c.turn([[0, 0], [0.108, 0], [0.108, 0.09], [0.1, 0.1], [0.07, 0.104], [0.056, 0.14], [0, 0.158]], 10, 'brass', x, 0.55, z, { tones: ['brassDark', undefined, undefined, 'brassDark'] });
+    // Valve, spout, nozzle.
+    const lx = TAP.lever.x[i];
+    c.turn([[0, 0], [0.042, 0.016], [0.054, 0.05], [0.042, 0.084], [0, 0.1]], 8, 'brass', lx, 0.55, z);
+    c.tube([[lx, 0.6, z], [lx + out * 0.025, 0.6, z + 0.055], [TAP.mug.x[i], 0.565, TAP.mug.z - 0.012], [TAP.mug.x[i], 0.45, TAP.mug.z]], 0.027, 'brass', 7);
+    c.turn([[0, 0], [0.036, 0], [0.036, 0.03], [0, 0.03]], 8, 'brassDark', TAP.mug.x[i], TAP.spout, TAP.mug.z);
+    tapLever(g, i);
   });
   c.finish(g);
 }

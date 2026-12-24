@@ -14,6 +14,7 @@ import { RAMP_START_TOAST } from './renownText.ts';
 import {
   BARREL_REACH_PX, barrels, stoves, type DrinkId, type FoodId, type CropId, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
   tapCapOf, stashPieces, houseGlance, innDoorSpots, supplyGoal, supplyHint, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, firstGuestsPatient, secondTableOpen, tavernSeats, kitchenZone, type FurnitureItem, type GameAPI, type MaterialId, type MenuRowView, type Point, type Room,
+  paletteColor,
 } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -59,7 +60,9 @@ import { guestLook3dOf } from './regularLook3d.ts';
 import { LivingTables3d } from './livingTables3d.ts';
 import { setupCasks3d } from './casks3d.ts';
 import { createPour3d } from './pour3d.ts';
-import { MugFill, PourTower3d } from './pourTower3d.ts';
+import { TAP } from '../models/stations.ts';
+import { LINEN, lookOf } from '../people/look3d.ts';
+import { MugFill } from './mugFill3d.ts';
 import { setupStir3d } from './stir3d.ts';
 import { setupLarder3d } from './larder3d.ts';
 import { ingredientHint } from './kitchenText.ts';
@@ -689,9 +692,13 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     },
     chipRelease: () => pour.control.holdEnd(),
   });
-  const tower = new PourTower3d(h.scene, (uid) => room.model(uid), h.toScreen);
   const pour = createPour3d(h.ui, {
-    tower: (look) => tower.draw(look, performance.now(), reducedMotion()),
+    guest: (id) => {
+      const g = store.view.guests.find((x) => x.id === id);
+      if (!g) return null;
+      const l = lookOf(g.look);
+      return { skin: paletteColor(l.skin[0]), shirt: l.top === LINEN ? '#e8dcc0' : paletteColor(l.topColor[0]) };
+    },
     api,
     store,
     toast,
@@ -712,8 +719,11 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   const closeShot = (): FishShot | null => {
     const tap = pour.closeUp && pour.lastStand !== null && panels.panels.open === null ? room.topOf(pour.lastStand) : null;
     if (!tap) return null;
+    // The drawn tap fills a phone's screen: the room stays as it is behind it.
+    const beside = pour.besideX;
+    if (beside === null) return null;
     shotGuest = pour.guestId ?? shotGuest;
-    return pourShot({ key: shotGuest, me: me.c.root.position, tap, guest: guests.headOf(shotGuest), w: innerWidth, h: innerHeight, cut: reducedMotion() });
+    return pourShot({ key: shotGuest, me: me.c.root.position, tap, guest: guests.headOf(shotGuest), w: beside, h: innerHeight, cut: reducedMotion() });
   };
   /** SERVE 17 DEC: the API's 'pour_ready' waiting for the avatar on screen to reach the tap (null = none). */
   let pourReady: { standUid: number; item: MaterialId; guestId: number; since: number } | null = null;
@@ -1399,7 +1409,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
           tapMug.mug.scale.setScalar(0.72);
         }
         if (tapMug.mug.parent !== stand) stand.add(tapMug.mug);
-        tapMug.mug.position.set(ps.slot === 0 ? -0.22 : 0.22, 0.07, 0);
+        tapMug.mug.position.set(TAP.mug.x[ps.slot === 0 ? 0 : 1], TAP.mug.y, TAP.mug.z);
         tapMug.fill.set(ps.fill, ps.over);
       } else if (tapMug) {
         tapMug.mug.removeFromParent();
@@ -1409,11 +1419,11 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       if (ps && stand && !me.c.walking && (me.c.gestureNow === null || me.c.gestureNow === 'pour')) {
         const at = stand.getWorldPosition(guestSpot);
         me.c.face(Math.atan2(at.x - me.c.root.position.x, at.z - me.c.root.position.z));
-        me.c.left = stand.localToWorld(LEVER.set(ps.slot === 0 ? -0.22 : 0.22, 0, 0)).sub(at).dot(SIDE.set(1, 0, 0).applyQuaternion(me.c.root.quaternion)) < 0;
+        me.c.left = stand.localToWorld(LEVER.set(TAP.lever.x[ps.slot === 0 ? 0 : 1], 0, 0)).sub(at).dot(SIDE.set(1, 0, 0).applyQuaternion(me.c.root.quaternion)) < 0;
         me.c.pull = ps.pressing ? 1 : 0;
         if (me.c.gestureNow === null) me.c.gesture('pour');
       } else if (!ps && me.c.gestureNow === 'pour') me.c.gesture(null);
-      const top = ps?.pressing && stand ? stand.localToWorld(new THREE.Vector3(ps.slot === 0 ? -0.22 : 0.22, 0.4, 0)) : null;
+      const top = ps?.pressing && stand ? stand.localToWorld(new THREE.Vector3(TAP.mug.x[ps.slot === 0 ? 0 : 1], TAP.spout, TAP.mug.z)) : null;
       if (room.room.kind !== 'cellar') casks.update(dt);
       fx.update(dt, t, ps && top ? { top, drink: ps.item, fill: ps.fill } : null);
       night.update(dt);

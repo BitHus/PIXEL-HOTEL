@@ -58,6 +58,8 @@ import {
   DIVE_DIP, LET_GO_NOTE, lineMix, lineStrain, pondTally, pondTallyText, RARE_SHADOW_PLUS, rareInWater, redLineNote, reelNote, reelSide, REEL_SIDE, shadowDistance, shadowLength, shadowOpacity,
   REEL_SHADOW_K, REEL_SHADOW_OPACITY, shadowShimmers, tugBuzz, tugNow,
 } from './fishLook.ts';
+import { LINEN } from '../people/look3d.ts';
+import { createFishPicture } from './fishPicture.ts';
 import { CARD_H, CATCH_MAX_ZOOM, catchPoints, crownHides, linePoints, SHOT_MAX_ZOOM, shotFree, STRIP_H, type FishShot } from './fishShot.ts';
 import { CATCH_LEAP_MS } from './fishFeel.ts';
 import { setLakeSee } from '../outdoors/lakeSee3d.ts';
@@ -297,7 +299,17 @@ export function setupLake3d(h: Lake3dHooks) {
   });
 
   // ---------- Fishing ----------
-  const bar = createFishBar(h.ui, { onHold: (on) => push(on ? 'press' : 'release'), onStop: () => stopFishing() });
+  // 24 DEC THE FISHING BOX (sheet v2-vis): the pond and the meter in one drawn picture; Settings 'Fishing close-up' off = the bar in the world.
+  const picture = createFishPicture({
+    ui: h.ui,
+    angler: () => {
+      const l = me.c.look;
+      return { skin: paletteColor(l.skin[0]), shirt: l.top === LINEN ? '#e8dcc0' : paletteColor(l.topColor[0]), legs: l.bottoms === LINEN ? '#e8dcc0' : paletteColor(l.legsColor[0]) };
+    },
+    rank: (s) => (s.rank === 'common' ? null : (PALETTE[RANK_COLORS[s.rank]] ?? null)),
+    chest: (s) => (s.chest ? (chestColor(s.chest) ?? '#c0cbdc') : null),
+  });
+  const bar = createFishBar(h.ui, { onHold: (on) => push(on ? 'press' : 'release'), onStop: () => stopFishing(), picture });
   const bobber = new THREE.Group();
   ball(bobber, 0.07, 'red', 0, 0.03, 0, 1);
   ball(bobber, 0.05, 'white', 0, 0.09, 0, 1);
@@ -431,6 +443,7 @@ export function setupLake3d(h: Lake3dHooks) {
 
   function push(t: 'press' | 'release' | 'tap'): void {
     if (session) queue.push({ t });
+    picture.held = t === 'press' && session !== null; // a press anywhere turns the crank
   }
   type SupperCard = { id: string; add: (recipe: string, lead?: string) => void };
   function retryAction(round: ThreeCastRound | null) {
@@ -548,7 +561,9 @@ export function setupLake3d(h: Lake3dHooks) {
     pondShow?.close();
     closeUp = h.closeUp?.() ?? true;
     h.castStarted?.();
+    picture.drop();
     bar.show(true);
+    bar.picture(closeUp, true);
     bar.set('wait', 'common');
     me.c.hold('rod', true); // FISHING FEEL 17 DEC: the bendable rod
     audio3d.sfx('cast');
@@ -582,6 +597,7 @@ export function setupLake3d(h: Lake3dHooks) {
       curReel = null;
       lastTimeMs = -1;
       bar.show(true);
+      bar.picture(closeUp);
       bar.set('wait', s.rank);
       // FISHING 10 Dec: the fish that will come (its shadow's size and shimmer) and the pond's Book tally (the lake only: realm water
       // has its own table and its own hint).
@@ -828,6 +844,7 @@ export function setupLake3d(h: Lake3dHooks) {
       }
     }
     if (s.phase !== 'done') return;
+    if (s.outcome !== 'cancelled') picture.end(s.outcome !== 'caught' ? 'away' : caught && getCatchType(caught.id).kind !== 'fish' ? 'find' : 'caught');
     let supper: SupperCard | undefined;
     if (caught) {
       const type = getCatchType(caught.id);
@@ -922,6 +939,7 @@ export function setupLake3d(h: Lake3dHooks) {
   };
 
   const updateFishing = (dtMs: number, t: number): void => {
+    picture.update();
     ringAge += dtMs;
     nibbleAge += dtMs;
     const rm = ring.material as THREE.MeshBasicMaterial;
@@ -1191,7 +1209,7 @@ export function setupLake3d(h: Lake3dHooks) {
       const cut = reducedMotion();
       if (show.busy) return { key: gen, points: catchPoints(p), free: shotFree(innerWidth, innerHeight, CARD_H), maxZoom: CATCH_MAX_ZOOM, cut };
       if (!target || me.c.walking) return null;
-      return { key: gen, points: linePoints(p, target), free: shotFree(innerWidth, innerHeight, STRIP_H), maxZoom: SHOT_MAX_ZOOM, cut };
+      return { key: gen, points: linePoints(p, target), free: shotFree(picture.besideX ?? innerWidth, innerHeight, STRIP_H), maxZoom: SHOT_MAX_ZOOM, cut };
     },
     focus() {
       if (!active || inPond || !session || !target) return null;
@@ -1231,6 +1249,7 @@ export function setupLake3d(h: Lake3dHooks) {
       void refreshBait();
     },
     leave() {
+      picture.drop();
       if (!active) return;
       stopFishing();
       hold.stop();
