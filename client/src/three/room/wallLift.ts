@@ -4,7 +4,7 @@ import type { Box3, Group } from 'three';
 const GAP = 0.04;
 const RAIL = 2.12;
 
-/** Lift the drawing and its pick target together. The shell and garland use these same boxes.
+/** Lift the drawing and its pick target together. The shell uses these same boxes.
  * A full-height cupboard or another decoration in the way leaves the original hanging intact. */
 export function liftWallDecor(pieces: readonly { b: Box3; model: Group; wall: boolean }[]): void {
   for (const piece of pieces) {

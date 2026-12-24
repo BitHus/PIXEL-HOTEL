@@ -1,7 +1,7 @@
 // MIDWINTER IN THE TOWN PARK (ROADMAP R21-PW-7 / MW13-3, 23 Dec): the lakeside under snow while the season look runs (the same check as the
 // woodland's road: woods/woodsSeason.ts woodsDress; ?season=midwinter shows it any day). Everything here is a look: no rule, no save, nothing
 // blocks a walk or a cast. What it does: snow lies on every top face (shader on the pieces that are there already: 0 extra draw calls), an
-// ice shelf along the shore (the pond itself stays open for fishing), pine ropes with bulbs over the south hedge and the gate, a dressed pine
+// ice shelf along the shore (the pond itself stays open for fishing), a crimson bow on the gate, a dressed pine
 // behind the pond with a golden fish on top, a snowman by the hedge, falling snow. COST: +6 draw calls, about 6k triangles (parkWinter.test.ts).
 import * as THREE from 'three';
 import { SQUARE_FESTIVALS, type PaletteName } from '@pixel-hotel/shared';
@@ -111,7 +111,6 @@ export const PARK_PINE = { x: 8.45, z: -2.3, s: 1.5 } as const;
 export const PARK_SNOWMAN = { x: 12.1, z: 13.35 } as const;
 
 const FEST = SQUARE_FESTIVALS.find((f) => f.season === 'midwinter');
-const ROPE = (FEST?.garland ?? ['forest', 'green']) as readonly PaletteName[];
 const BULBS = (FEST?.bulbs ?? ['gold', 'crimson', 'butter', 'sky']) as readonly PaletteName[];
 
 type V3 = readonly [number, number, number];
@@ -123,22 +122,6 @@ const bulb = (l: Lights, x: number, y: number, z: number, size = 0.055): void =>
   l.at.push(placeAt(x, y, z, size, size * 1.25, size));
   l.tone.push(hex(BULBS[l.at.length % BULBS.length]!));
 };
-
-/** A pine rope from a to b that hangs through by `sag`, a bulb under every second piece. */
-function rope(p: THREE.Object3D, l: Lights, a: V3, b: V3, sag: number): void {
-  const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-  const n = Math.max(3, Math.ceil(len / 0.24));
-  const at = (u: number): THREE.Vector3 => new THREE.Vector3(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - Math.sin(u * Math.PI) * sag, a[2] + (b[2] - a[2]) * u);
-  for (let i = 0; i < n; i++) {
-    const p0 = at(i / n);
-    const p1 = at((i + 1) / n);
-    const d = p1.clone().sub(p0);
-    const m = cyl(p, 0.045, 0.07, d.length() + 0.05, ROPE[i % ROPE.length]!, 0, 0, 0, 5);
-    m.position.copy(p0).add(p1).multiplyScalar(0.5);
-    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
-    if (i % 2 === 1) bulb(l, p0.x, p0.y - 0.11, p0.z);
-  }
-}
 
 /** The dressed pine: five full skirts in a tub of stones, a spiral of bulbs, and the park's own topper: a golden fish. */
 function pine(p: THREE.Object3D, l: Lights, gold: THREE.Group): void {
@@ -190,7 +173,7 @@ export interface ParkWinter {
   update(t: number, calm: boolean): void;
 }
 
-/** The winter pieces of the park (`plan` = where the gate, hedges and lamps stand). Call before cutForCatch: ropes open for a catch too. */
+/** The winter pieces of the park (`plan` = where the gate, hedges and lamps stand). Call before cutForCatch. */
 export function buildParkWinter(parent: THREE.Object3D, plan: ParkPlan): ParkWinter {
   const group = new THREE.Group();
   group.name = 'park-winter';
@@ -199,21 +182,7 @@ export function buildParkWinter(parent: THREE.Object3D, plan: ParkPlan): ParkWin
   const fish = new THREE.Group();
   const l: Lights = { at: [], tone: [] };
   const g = plan.gate;
-  const half = g.gap / 2 + 0.3;
-  // South: gate to lamp on both sides, over the hedge and the bench, each in two loops held by a slim post.
-  for (const lamp of plan.lamps.slice(0, 2)) {
-    const side = lamp.x < g.x ? -1 : 1;
-    const from: V3 = [g.x + side * (half + 0.42), 1.95, g.z + 0.1];
-    const mid: V3 = [(from[0] + lamp.x) / 2, 1.8, lamp.z + 0.12];
-    cyl(solid, 0.04, 0.05, 1.86, 'walnut', mid[0], 0, mid[2], 6);
-    ball(solid, 0.08, 'crimson', mid[0], 1.9, mid[2], 1);
-    rope(solid, l, from, mid, 0.34);
-    rope(solid, l, mid, [lamp.x, 1.84, lamp.z], 0.34);
-  }
-  // The gate: a rope wound along the bent trunks, inside the arch, and a crimson bow under its lantern chain.
-  const arch: readonly (readonly [number, number])[] = [[half - 0.2, 0.75], [half - 0.42, 1.55], [0.6, 2.05], [0.14, 2.24]];
-  for (const s of [-1, 1])
-    for (let i = 0; i < arch.length - 1; i++) rope(solid, l, [g.x + s * arch[i]![0], arch[i]![1], g.z + 0.2], [g.x + s * arch[i + 1]![0], arch[i + 1]![1], g.z + 0.2], 0.02);
+  // A crimson bow under the gate's lantern chain.
   for (const s of [-1, 1]) {
     box(solid, 0.22, 0.15, 0.07, 'crimson', g.x + s * 0.13, 2.24, g.z + 0.3, 0.02).rotation.z = s * 0.35;
     box(solid, 0.07, 0.26, 0.05, 'crimson', g.x + s * 0.06, 2.0, g.z + 0.3, 0).rotation.z = s * 0.25;

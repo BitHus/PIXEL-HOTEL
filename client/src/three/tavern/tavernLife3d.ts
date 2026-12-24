@@ -44,8 +44,6 @@ import type { RoomView3d } from '../room/roomView.ts';
 import { BarLooks3d } from './barLooks3d.ts';
 import { TableCandles3d } from './tableCandles3d.ts';
 import { FeastCandles3d } from './feastCandles3d.ts';
-import { hearthFromKey, WinterGarland3d } from './winterGarland3d.ts';
-import { DoorWreath3d } from './doorWreath3d.ts';
 import { TavernMoments3d } from './moments3d.ts';
 import { seatHeight, wantedItem } from './guestPose.ts';
 import { stationRings } from './stationTimer.ts';
@@ -311,12 +309,6 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     },
   });
   feast.setSeason(season !== null);
-  // TESTER 3 DEC EVENING #5: the candles alone were too small to read the season; a pine garland with bulbs swags along the back wall.
-  const garland = new WinterGarland3d(h.scene, roomNow, () => hearthFromKey(room.world.shellKey));
-  garland.setSeason(season !== null);
-  // BIG-TAV-3: a pine wreath on the tavern's front door, the same season check (tavern/doorWreath3d.ts).
-  const wreath = new DoorWreath3d(() => room.world);
-  wreath.setSeason(season !== null);
   // D26 TAVERN MOMENTS: closing dims the room, opening lights the candles one by one; the tip jar on the bar (moments3d.ts).
   const moments = new TavernMoments3d({ scene: h.scene, room, ui: h.ui });
   let menuRows: readonly MenuRowView[] = [];
@@ -329,7 +321,6 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     prep = readPrep();
     barLooks.sync(store.view, menuRows);
     candles.sync();
-    garland.sync(room.shellBoxes);
   };
 
   // A second chosen stop joins the current walk. Only the first tap starts a new path.
@@ -1290,8 +1281,6 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       barLooks.setVisible(true);
       candles.setVisible(true);
       feast.setVisible(true);
-      garland.setVisible(true);
-      wreath.setVisible(true);
       commissions.place(room.room.kind === 'shop' ? room.room : null);
       night.enter();
       moments.enter();
@@ -1319,8 +1308,6 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       barLooks.setVisible(false);
       candles.setVisible(false);
       feast.setVisible(false);
-      garland.setVisible(false);
-      wreath.setVisible(false);
       commissions.place(null);
       night.leave();
       moments.leave();
@@ -1397,8 +1384,6 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       tideChime.update(dt);
       bard.update(dt, t, room.room.id === store.view.roomId && !h.ui.classList.contains('away-from-tavern') && !document.body.classList.contains('in-realm3d'));
       room.world.hearthCheer?.(guests.shown && room.room.id === store.view.roomId ? hearthTarget : 0, dt);
-      garland.update(cameraYaw);
-      wreath.update();
       lantern?.update(t, innerWidth, innerHeight);
       armPour();
       pour.update();

@@ -97,8 +97,6 @@ export interface World {
   lamplit?: boolean;
   /** Optional (THE PARK 24 DEC): out of doors: no ceiling lamps (stage.ts setOpenAir). */
   openAir?: boolean;
-  /** Optional (BIG-TAV-3): the tavern's front door group (it lowers with the front wall); the season wreath hangs in it (tavern/doorWreath3d.ts). */
-  frontDoor?: { group: THREE.Group; x: number; z: number };
 }
 
 /** OUTDOOR kinds (farm, lakeside) build their own ground instead of the tavern building (outdoors/farmScene.ts, lakeScene.ts). */
@@ -936,7 +934,6 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     ...(tavern ? { lamplit: true } : {}),
     ...(vault?.board ? { ledgerBoard: () => ((dirs.get('0,-1')?.group.scale.y ?? 1) < 0.6 ? null : vault.board) } : {}),
     ...(calendar ? { wallCalendar: () => ((dirs.get(`${calendar.nx},${calendar.nz}`)?.group.scale.y ?? 1) < 0.6 ? null : calendarHit) } : {}),
-    ...(oakDoor && tavern ? { frontDoor: { group: front, x: doorCx, z: doorZ } } : {}),
     cutaway(camX, camZ, dt) {
       const len = Math.hypot(camX, camZ) || 1;
       for (const w of walls) {

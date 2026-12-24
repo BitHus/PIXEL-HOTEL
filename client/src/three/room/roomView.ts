@@ -103,8 +103,6 @@ function occluderPartsOf(model: THREE.Object3D): Box3u[] {
 export class RoomView3d {
   readonly group = new THREE.Group();
   world: World;
-  /** Reuse the shell's world-space model bounds for seasonal dressing. */
-  shellBoxes: readonly YieldBox[] = [];
   doors: THREE.Group;
   /** `tall` = a fade candidate (a floor piece with a part that can hide the avatar); `parts` = those parts' boxes, measured once when the model is built. */
   private readonly models = new Map<number, { model: THREE.Group; key: string; wall: boolean; placedY: number; side: WallSide; typeId: string; tall: boolean; parts: Box3u[] }>();
@@ -354,7 +352,6 @@ export class RoomView3d {
       this.still.refresh();
       this.onWorldRebuilt?.();
     }
-    this.shellBoxes = items;
     this.world.shellYield?.(items);
   }
 
