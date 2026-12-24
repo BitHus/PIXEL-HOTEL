@@ -1,3 +1,12 @@
+## TESTER RUN 24 DEC PLAY24 (LOCAL production build of 7954f308, vite preview; headless Chromium touch emulation 360x780, short look 1280x800; shots Game vault Beelden/Speeltest-24dec-*.png)
+No blocker found. SAVE 73 made with the origin/main build loads as 74 with nothing lost.
+- [ ] P24-1 (medium, NEW in this bundle) Crypt entry dialog at 360 wide: "Enter for 10 gems" runs out of the yellow button and over the frame (164 px of text in 150 px; on origin/main it fits). Map > World > The crypt > Go there. Shot 1.
+- [ ] P24-2 (medium, also on origin/main) Crypt run bag: Roll and Attack lie on top of the open bag and hide text and slots; Escape does not close it. Shot 2.
+- [ ] P24-3 (medium) Castle square at 360: talk bubbles are too small to read; the Midwinter ribbon touches the guide pill and the place name covers a bubble on arrival. Shot 3.
+- [ ] P24-4 (medium, also on origin/main) Mine depth 1 and crypt floor 1 run at about 30 fps (median 33 ms, max 67 ms) where every other place holds 60 on the same PC. Shot 4.
+- [ ] P24-5 (low, not checked against origin/main) South Beach, camera turned: the boathouse roof shows loose diagonal stripes and a see-through half. Shot 5.
+- [ ] P24-6 (low) Buying a table while in the cellar starts placing with a green ghost there, though the card says hotel room or tavern. Place itself not pressed. Shot 6.
+
 ## CALM SCREEN 20 DEC (ui ui/calm-screen-20dec; owner shot owner-photos-20dec/tavern-clutter.jpeg + TESTER-20DEC-CLARITY.md; NOTES CALM SCREEN 20 DEC)
 - [x] Owner: too much on screen. One text at a time (speech waits for toast / guide card / pour), pour focus mode, compass only when turned, bell hint until learned, corner stack Worlds + Build 46 px (Catalog via coins + Menu), empty tray hidden, quiet empty hotbar cells, no fine-tap count, far info dots fade.
 - [x] Tester 1, 2 (partly), 5, 13: busy bar badges; one speaking order card ('Tap to pour' / 'Tap to serve'), no face / tick / '!'; the '6' over the taps gone.
