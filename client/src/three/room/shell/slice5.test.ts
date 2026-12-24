@@ -4,7 +4,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { createRoom, innDoorSpots, kitchenRoomRect, roomAnnex } from '@pixel-hotel/shared';
-import { garlandCells } from '../../tavern/winterGarland3d.ts';
 import { shellPlan } from '../../world.ts';
 import { suiteLanterns, suiteLanternSpot } from '../doors3d.ts';
 import { buildKitchenShell, hungRowKinds, kitchenLayout } from './kitchenShell.ts';
@@ -71,22 +70,3 @@ describe('A5 / T3 the suite door lantern', () => {
   });
 });
 
-describe('Midwinter check: the garland never runs through the kitchen hearth hood', () => {
-  it('no swag cell over the cooking hearth columns, every tavern shape and level', () => {
-    let seen = 0;
-    for (const shape of ['square_shop', 'long', 'l_shape', 'plus', 'wide_hall'])
-      for (const level of [1, 2, 3] as const) {
-        const room = createRoom(1, 'shop', level, 1, shape);
-        const k = kitchenRoomRect(room);
-        const hearth = shellPlan(room).kitchen?.hearth ?? [];
-        if (!k || !hearth.length) continue;
-        seen++;
-        const z0 = k.y / U;
-        const cells = garlandCells(room);
-        for (const c of hearth) expect(cells.some((g) => g.r === z0 && g.c === c), `${shape} L${level} col ${c}`).toBe(false);
-        // The rest of the kitchen's back wall still carries its swag.
-        expect(cells.some((g) => g.r === z0)).toBe(true);
-      }
-    expect(seen).toBeGreaterThan(0);
-  });
-});

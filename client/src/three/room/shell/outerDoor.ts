@@ -2,7 +2,7 @@
 // from inside, in the front wall's opening (the door zone: two cells wide on the room's bottom edge). One medieval oak door in the tavern's
 // timber frame (docs/ART-TAVERN-STYLE.md): walnut jambs on stone plinths under the wall's head beam, a low walnut arch, two closed oak leaves
 // of planks with iron strap hinges, nail heads and ring pulls, an iron lantern on a bracket over the door, and a stone stair outside. The square shows the same door on your tavern's facade (square/townHouses3d.ts tavernFront). Look only: the door zone, the
-// mat and every tap stay where they were (game/tavernFrontDoor.ts). The Midwinter wreath hangs on DOOR_WREATH (tavern/doorWreath3d.ts).
+// mat and every tap stay where they were (game/tavernFrontDoor.ts).
 import * as THREE from 'three';
 import { box, cyl, mat } from '../../kit.ts';
 import { archTop } from './shellKit.ts';
@@ -14,12 +14,6 @@ export const DOOR_HALF = 0.86;
 export const DOOR_SPRING = 1.5;
 /** The arch's rise over DOOR_SPRING (a flattened half circle). */
 export const DOOR_RISE = 0.36;
-
-/**
- * Where the Midwinter wreath hangs on the door, relative to the door's middle on the wall's inner face (x across, y up, z out of the door
- * into the room = -z in the world): in front of the planks and straps, above the ring pulls, under the lantern.
- */
-export const DOOR_WREATH = { y: 1.3, r: 0.22, out: 0.07, nailY: 1.72 } as const;
 
 /** A flattened arch (a half disc squashed to `rise`), facing local +z; its straight edge's middle at (x, y, z). */
 function lowArch(p: THREE.Object3D, r: number, rise: number, d: number, c: Parameters<typeof archTop>[3], x: number, y: number, z: number): THREE.Mesh {

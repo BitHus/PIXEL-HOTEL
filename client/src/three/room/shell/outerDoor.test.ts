@@ -1,9 +1,8 @@
 // BIG-TAV-3: the tavern's oak front door stays inside its frame (the door zone, under the wall top), its lantern within a hanging lamp's
-// depth, and the Midwinter wreath shows only with the season on and the front wall standing.
+// depth.
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { buildOuterDoor, buildOuterStep, DOOR_HALF, DOOR_WREATH } from './outerDoor.ts';
-import { wreathParts, wreathShown } from '../../tavern/doorWreath3d.ts';
+import { buildOuterDoor, buildOuterStep, DOOR_HALF } from './outerDoor.ts';
 
 const bounds = (o: THREE.Object3D): THREE.Box3 => {
   o.updateMatrixWorld(true);
@@ -45,21 +44,4 @@ describe('BIG-TAV-3 tavern outer door', () => {
     expect(b.min.y).toBeGreaterThanOrEqual(-0.66);
   });
 
-  it('the wreath hangs on the door face, between the jambs, under its nail', () => {
-    const g = new THREE.Group();
-    wreathParts(g, DOOR_WREATH.y, DOOR_WREATH.out, DOOR_WREATH.r, DOOR_WREATH.nailY);
-    const b = bounds(g);
-    expect(b.min.x).toBeGreaterThan(-DOOR_HALF);
-    expect(b.max.x).toBeLessThan(DOOR_HALF);
-    expect(b.max.y).toBeLessThanOrEqual(DOOR_WREATH.nailY + 0.03);
-    expect(b.min.y).toBeGreaterThan(0.75); // above the ring pulls
-    expect(b.min.z).toBeGreaterThan(0);
-  });
-
-  it('the wreath shows only with the season on, the tavern shown and the front wall up', () => {
-    expect(wreathShown(true, true, 1)).toBe(true);
-    expect(wreathShown(false, true, 1)).toBe(false);
-    expect(wreathShown(true, false, 1)).toBe(false);
-    expect(wreathShown(true, true, 0.12)).toBe(false);
-  });
 });

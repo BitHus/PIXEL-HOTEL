@@ -135,7 +135,7 @@ export function buildHallProps(parent: THREE.Object3D, scene: CastleScene, winte
   if (winter) {
     const dress = new THREE.Group();
     floor.add(dress);
-    dressHallMidwinter(dress, wall, scene, HALL_TABLE_TOP);
+    dressHallMidwinter(dress, wall, scene);
     // Small pieces cast no shadow (the shadow pass stays in the hall's budget, like QUIET_SHADOW).
     dress.traverse((o) => {
       if (o instanceof THREE.Mesh) o.castShadow = false;

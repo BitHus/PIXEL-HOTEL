@@ -1,8 +1,7 @@
 // MW7 THE GREAT HALL DRESSED FOR MIDWINTER (FIXLIST MW7): only while the season look is on (api.getSeason, 15 Dec - 5 Jan;
 // ?season=midwinter shows it any day), in the same language as the square's festival dressing (squareFestival3d.ts: small dressed
-// pines with a gold star, forest + green). Two stockings and a wreath on the great hearth, two dressed pines by the thrones, two green
-// Midwinter banners in the back corners, wreaths and candle clusters on the four pillars, pine sprigs at the feast candelabra.
-// No garlands along the back wall or the mantel (owner, 24 Dec 2026).
+// pines with a gold star, forest + green). Two stockings on the great hearth, two dressed pines by the thrones, two green Midwinter
+// banners in the back corners, candle clusters on the four pillars. No garlands, wreaths or sprigs (owner, 24 Dec 2026).
 // COST: plain meshes added to the hall's floor / wall groups BEFORE mergeStatic (hallProps3d.ts), so they bake into the one-mesh-per-
 // material merge: only the new colours add calls (forest, green, crimson glow, gold glow; about +7 calls, about 3k triangles,
 // castleTris.test.ts). No point lights: the bulbs and candle tips glow (emissive), the hearth stays the hall's one real light.
@@ -16,25 +15,6 @@ type Mat = THREE.Material;
 const PINE = ['forest', 'green'] as const;
 /** The bulbs in turn (gold, crimson, butter: the square's festival lights, the hall's own warm butter glow). */
 const bulbs = (): Mat[] => [glow('gold', 1.8), glow('crimson', 1.6), glow('butter', 2)];
-
-/** A small crimson bow with two tails. */
-function bow(t: THREE.Object3D, x: number, y: number, z: number, s = 1): void {
-  for (const k of [-1, 1]) bx(t, 0.11 * s, 0.09 * s, 0.03, 'crimson', x + k * 0.06 * s, y, z, 0).rotation.z = k * 0.35;
-  bx(t, 0.05 * s, 0.05 * s, 0.04, 'red', x, y + 0.02 * s, z + 0.01, 0);
-  for (const k of [-1, 1]) bx(t, 0.035 * s, 0.14 * s, 0.025, 'crimson', x + k * 0.035 * s, y - 0.12 * s, z, 0).rotation.z = k * 0.25;
-}
-
-/** A pine wreath standing upright, facing +z: a ring of pine pieces, three berries and a bow at the bottom. */
-function wreath(t: THREE.Object3D, x: number, y: number, z: number, r: number): void {
-  const n = 10;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2;
-    const p = bx(t, r * 0.62, r * 0.42, 0.07, PINE[i % 2]!, x + Math.cos(a) * r, y + Math.sin(a) * r - r * 0.21, z, 0);
-    p.rotation.z = a + Math.PI / 2;
-  }
-  for (const a of [0.6, 1.9, 3.6]) bx(t, 0.05, 0.05, 0.05, 'red', x + Math.cos(a) * r, y + Math.sin(a) * r - 0.025, z + 0.05, 0);
-  bow(t, x, y - r - 0.02, z + 0.05, r / 0.3);
-}
 
 /** A small dressed pine in a walnut tub: three tiers, bulbs spiralling up, a gold star (the square's pine, sized for the hall). */
 function pine(t: THREE.Object3D, x: number, z: number, s: number): void {
@@ -75,18 +55,8 @@ function candles(t: THREE.Object3D, x: number, y: number, z: number): void {
   }
 }
 
-/** A sprig of pine with berries lying on a table round a candelabra foot (x, y = table top, z). */
-function sprig(t: THREE.Object3D, x: number, y: number, z: number): void {
-  // A little ring of pine round the foot (pieces along the ring, not spokes: spokes read as a cross).
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    bx(t, 0.14, 0.05, 0.08, PINE[i % 2]!, x + Math.cos(a) * 0.17, y, z + Math.sin(a) * 0.17, 0).rotation.y = -a + Math.PI / 2;
-  }
-  for (const [dx, dz] of [[-0.05, 0.19], [0.04, 0.2], [0.17, 0.06]] as const) bx(t, 0.045, 0.045, 0.045, 'red', x + dx, y + 0.04, z + dz, 0);
-}
-
 /** Midwinter dressing of the hall: `floor` = merged with the floor pieces, `wall` = hides with the cut-away back wall. World units. */
-export function dressHallMidwinter(floor: THREE.Object3D, wall: THREE.Object3D, scene: CastleScene, tableTop: number): void {
+export function dressHallMidwinter(floor: THREE.Object3D, wall: THREE.Object3D, scene: CastleScene): void {
   // The top-left cell of each piece of a type (items hold the anchor in px: the bottom centre of the footprint; these pieces face down).
   const at = (typeId: string): { x: number; z: number }[] => {
     const t = castleLookup(typeId);
@@ -102,7 +72,7 @@ export function dressHallMidwinter(floor: THREE.Object3D, wall: THREE.Object3D, 
   banner(wall, 0.55, 1.92, 0, 1.05);
   banner(wall, 17.45, 1.92, 0, 1.05);
 
-  // The great hearth: two stockings, a wreath on the chimney breast.
+  // The great hearth: two stockings.
   for (const h of at('hall_hearth')) {
     const cx = h.x + 1.5;
     // The stockings hang in front of the stone jambs (the firebox stays open), toes pointing outward.
@@ -111,19 +81,11 @@ export function dressHallMidwinter(floor: THREE.Object3D, wall: THREE.Object3D, 
       bx(floor, 0.2, 0.08, 0.07, 'white', cx + dx, 1.25, 1.07, 0);
       bx(floor, 0.14, 0.1, 0.06, 'crimson', cx + dx + Math.sign(dx) * 0.08, 1.0, 1.07, 0);
     }
-    wreath(floor, cx, 3.12, 0.6, 0.3);
   }
-  // The pillars: a wreath over the torch facing the room, a pine ring round the capital, a candle cluster on the plinth.
+  // The pillars: a candle cluster on the plinth.
   for (const p of at('hall_pillar')) {
     const x = p.x + 0.5;
     const z = p.z + 0.5;
-    wreath(floor, x, 1.92, z + 0.36, 0.17);
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2;
-      bx(floor, 0.26, 0.1, 0.1, PINE[i % 2]!, x + Math.cos(a) * 0.45, 2.04, z + Math.sin(a) * 0.45, 0).rotation.y = -a + Math.PI / 2;
-    }
     candles(floor, x - 0.2, 0.32, z + 0.32);
   }
-  // The feast: a pine sprig with berries round each candelabra foot (2 per table).
-  for (const tb of at('hall_table')) for (const dx of [-1.2, 1.2]) sprig(floor, tb.x + 2 + dx, tableTop, tb.z + 0.5);
 }
