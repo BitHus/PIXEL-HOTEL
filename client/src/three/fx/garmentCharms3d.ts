@@ -13,7 +13,7 @@ import { BlockyBuilder } from '../people/blocky/builder.ts';
 import { BOTTOMS, OUTER, TOPS } from '../people/blocky/clothes.ts';
 import { HATS } from '../people/blocky/hats.ts';
 import { BACK_MI6_ICON } from '../people/blocky/backPieces.ts';
-import { BACK, FACE, HAND, SHOES } from '../people/blocky/slots.ts';
+import { BACK, FACE, HAND, HAND_ICON, SHOES } from '../people/blocky/slots.ts';
 import { buildLanternWings } from '../people/blocky/wings.ts';
 import { HEAD_BOTTOM } from '../people/blocky/proportions.ts';
 import { BLOCKY_MATS } from '../people/blocky/rim.ts';
@@ -67,7 +67,6 @@ export const GARMENT_VIEWS: Readonly<Record<string, GarmentView>> = {
   rope_sandals: { turn: 1.0, lift: -0.35 },
   riding_boots: { turn: 1.4, lift: -0.3 },
   gilded_slippers: { turn: 1.2, lift: -0.2 },
-  broom: { turn: 0.38, roll: -0.75 },
   landing_net: { turn: 0.3, roll: -0.6 },
   ember_torch: { turn: 0.3, roll: -0.5 },
   half_mask: { turn: 0, lift: -0.55 },
@@ -146,6 +145,7 @@ function build(id: string, skin: PaletteName): BlockyBuilder | null {
   else if (id === 'moth_wings') buildLanternWings(f, WING_ICON_RAISE);
   else if (BACK_MI6_ICON[id]) BACK_MI6_ICON[id]!(f, ...two(['green', 'lime']));
   else if (c.slot === 'back' && BACK[id]) BACK[id]!(f, ...two(['walnut', 'gold']));
+  else if (HAND_ICON[id]) HAND_ICON[id]!(f, ...two(['walnut', 'gold']));
   else if (c.slot === 'hand' && HAND[id]) HAND[id]!(f, ...two(['walnut', 'gold']));
   else if (c.slot === 'face' && FACE[id]) FACE[id]!(f, ...two(['walnut', 'gold']));
   else if (c.slot === 'shoes' && SHOES[id]) SHOES[id]!(f, ...two(['walnut', 'tan']));

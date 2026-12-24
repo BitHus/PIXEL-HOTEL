@@ -11,7 +11,7 @@ import { DRINK_SHAPES } from './drinkCharms3d.ts';
 import { MATERIAL_SHAPES } from './materialCharms3d.ts';
 import { LOOT_SHAPES } from './lootCharms3d.ts';
 import { KEEPSAKE_SHAPES } from './keepsakeCharms3d.ts';
-import { pickParts, rodIconParts, swordParts } from './toolTiers3d.ts';
+import { axeParts, bucketParts, canParts, pickParts, rodIconParts, shovelParts, swordParts } from './toolTiers3d.ts';
 import { FISH_SHAPES } from './fishCharms3d.ts';
 
 export { C, type Part, type Pose, type Ramp, type Shape, type V3 } from './charmGeo.ts';
@@ -63,24 +63,6 @@ export const toolPickaxe = (m: Ramp): Part[] => [
   { geo: ext(PICK_TIP.map(([x, y]) => [-x, y] as const), 0.2, 0.03), c: m.l, p: [0, 0.92, 0.05] },
   { geo: rb(0.42, 0.5, 0.36, 0.12), c: m.d, p: [0, 0.86, 0] },
 ];
-// The axe head: a flat bearded blade (extruded outline) to the right of the shaft, the bit edge one step lighter.
-const AXE_EDGE_A = 1.0;
-const AXE_BLADE: readonly [number, number][] = [[0.05, -0.02], [0.42, -0.14], ...arc(0.3, 0.1, 0.52, -AXE_EDGE_A, AXE_EDGE_A, 14), [0.42, 0.34], [0.05, 0.22]];
-const AXE_EDGE: readonly [number, number][] = [...arc(0.3, 0.1, 0.52, -AXE_EDGE_A, AXE_EDGE_A, 14), ...arc(0.3, 0.1, 0.4, AXE_EDGE_A, -AXE_EDGE_A, 14)];
-export const toolAxe = (m: Ramp): Part[] => [
-  ...handle(-1.05, 0.95, 0.19),
-  { geo: ext(AXE_BLADE, 0.14), c: m.m, p: [0, 0.55, 0] },
-  { geo: ext(AXE_EDGE, 0.15, 0.04), c: m.l, p: [0.01, 0.55, 0] },
-  { geo: rb(0.34, 0.5, 0.32, 0.1), c: m.d, p: [0, 0.65, 0] },
-];
-// The shovel: shaft with a T-grip, a socket and a rounded spade blade with a point.
-const SPADE: readonly [number, number][] = [[-0.36, 0.3], [0.36, 0.3], [0.36, -0.1], ...arc(0, -0.1, 0.36, 0, -Math.PI / 2, 8), ...arc(0, -0.1, 0.36, -Math.PI / 2, -Math.PI, 8)];
-export const toolShovel = (m: Ramp): Part[] => [
-  { geo: rb(0.18, 1.45, 0.18, 0.08), c: C.oak, p: [0, -0.25, 0] },
-  { geo: rb(0.56, 0.18, 0.2, 0.08), c: C.walnut, p: [0, -1.0, 0] },
-  { geo: rb(0.26, 0.32, 0.24, 0.09), c: m.d, p: [0, 0.5, 0] },
-  { geo: ext(SPADE, 0.1), c: m.m, p: [0, 0.98, 0], r: [0, 0, Math.PI] },
-];
 export const toolSword = (m: Ramp): Part[] => [
   { geo: rb(0.38, 1.35, 0.12, 0.06), c: m.m, p: [0, 0.38, 0] },
   { geo: rb(0.13, 1.2, 0.14, 0.05), c: m.l, p: [-0.05, 0.35, 0.01] },
@@ -104,31 +86,6 @@ export const toolRod = (m: Ramp): Part[] => [
   { geo: sp(0.2), c: C.red, p: [0.62, 0.08, 0], s: [1, 0.6, 1] },
   { geo: sp(0.2), c: C.white, p: [0.62, 0.0, 0], s: [1, 0.6, 1] },
 ];
-export function toolBucket(full: boolean): Part[] {
-  const out: Part[] = [
-    { geo: cy(0.62, 0.48, 0.95, 28), c: C.oak, p: [0, -0.1, 0] },
-    { geo: to(0.6, 0.05), c: C.steel, p: [0, 0.22, 0], r: [Math.PI / 2, 0, 0] },
-    { geo: to(0.51, 0.05), c: C.steel, p: [0, -0.4, 0], r: [Math.PI / 2, 0, 0] },
-    { geo: to(0.6, 0.045, Math.PI), c: C.slate, p: [0, 0.37, 0], r: [0, Math.PI / 4, 0] },
-  ];
-  out.push({ geo: cy(0.56, 0.56, 0.02, 28), c: full ? C.sky : C.walnut, p: [0, 0.385, 0] });
-  return out;
-}
-
-/** FV7: the forged watering can (the green_thumb skill can's silhouette as an item: metal pot, dark rim and foot, a top handle, a long
- *  spout with its rose; no droplets, so the bag picture reads as the tool, not the skill). */
-export const toolWateringCan = (m: Ramp): Part[] => [
-  { geo: cy(0.5, 0.56, 0.78, 24), c: m.m, p: [-0.12, -0.24, 0] },
-  { geo: cy(0.58, 0.58, 0.09, 24), c: m.d, p: [-0.12, -0.6, 0] },
-  { geo: sp(0.5), c: m.m, p: [-0.12, 0.14, 0], s: [1, 0.35, 1] },
-  { geo: cy(0.53, 0.53, 0.07, 24), c: m.d, p: [-0.12, 0.1, 0] },
-  { geo: to(0.34, 0.075, Math.PI), c: C.walnut, p: [-0.17, 0.22, 0] },
-  { geo: cy(0.07, 0.11, 1.0, 12), c: m.m, p: [0.55, 0.05, 0], r: [0, 0, -0.9] },
-  { geo: cy(0.2, 0.09, 0.17, 16), c: m.d, p: [0.98, 0.39, 0], r: [0, 0, -0.9] },
-  { geo: cy(0.19, 0.19, 0.02, 16), c: m.l, p: [1.04, 0.44, 0], r: [0, 0, -0.9] },
-  { geo: sp(0.16), c: m.l, p: [-0.42, -0.05, 0.38], s: [1, 2.2, 0.4] },
-];
-
 // ---- ores and ingots (pose 'stand'; ONE rock, ONE ingot shape, metal = hue; same size class) ----
 export function ore(metal: Ramp, coal = false): Part[] {
   const rock = coal ? C.dusk : C.slate;
@@ -154,8 +111,8 @@ const HEART: readonly [number, number][] = [...arc(-0.36, 0.28, 0.4, -0.75, Math
 const T = (k: Ramp): Ramp => k;
 const SHAPES: Record<string, Shape> = {
   pickaxe: { pose: 'face', parts: (k) => toolPickaxe(T(k)) },
-  axe: { pose: 'face', parts: (k) => toolAxe(k) },
-  shovel: { pose: 'face', parts: (k) => toolShovel(k) },
+  axe: { pose: 'face', parts: (k) => axeParts(k) },
+  shovel: { pose: 'face', parts: (k) => shovelParts(k) },
   sword: { pose: 'face', parts: (k) => toolSword(k) },
   hammer: { pose: 'face', parts: (k) => toolHammer(k) },
   rod: { pose: 'face', parts: (k) => toolRod(k) },
@@ -163,9 +120,9 @@ const SHAPES: Record<string, Shape> = {
   ...Object.fromEntries((['starter', 'copper', 'iron', 'mithril'] as const).map((t) => [`sword_${t}`, { pose: 'face', parts: () => swordParts(t) } satisfies Shape])),
   ...Object.fromEntries((['starter', 'copper', 'iron', 'steel'] as const).map((t) => [`pickaxe_${t}`, { pose: 'face', parts: () => pickParts(t) } satisfies Shape])),
   ...Object.fromEntries((['starter', 'copper', 'mithril'] as const).map((t) => [`rod_${t}`, { pose: 'face', parts: () => rodIconParts(t) } satisfies Shape])),
-  bucket: { pose: 'stand', parts: () => toolBucket(false) },
-  bucket_full: { pose: 'stand', parts: () => toolBucket(true) },
-  watering_can: { pose: 'stand', turn: 0.2, parts: (k) => toolWateringCan(k) },
+  bucket: { pose: 'stand', parts: () => bucketParts(false) },
+  bucket_full: { pose: 'stand', parts: () => bucketParts(true) },
+  watering_can: { pose: 'stand', turn: 0.2, parts: () => canParts() },
   ore: { pose: 'stand', parts: (k) => ore(k) },
   coal: { pose: 'stand', parts: (k) => ore(k, true) },
   nugget: { pose: 'stand', parts: (k) => nugget(k) },
