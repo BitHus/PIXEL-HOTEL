@@ -328,7 +328,7 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
     portrait.alt = '';
     portrait.draggable = false;
     try {
-      portrait.src = thumbOfLook(sellerLook(v.seller.role), 'head');
+      portrait.src = thumbOfLook({ ...sellerLook(v.seller.role), town: false }, 'head');
     } catch {
       portrait.hidden = true;
     }

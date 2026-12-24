@@ -103,14 +103,18 @@ function bakeLook(L: Look, P: Proportions): Baked {
   // CLOTH 24 DEC: a very full outfit is cut a little coarser, so every look stays in the triangle budget (round pieces lose columns,
   // patterns and silhouettes stay).
   for (const lean of LEAN) {
+    if (L.town && lean > TOWN_LEAN) continue;
     const f = new BlockyBuilder(P);
     f.lean = lean;
     buildBlocky(f, L);
-    if (lean === LEAN[LEAN.length - 1] || f.triangles() < (lean > 0.65 ? BLOCKY_MAX_TRIS - 10 : BLOCKY_PLAYER_MAX_TRIS - 40)) return f.bake();
+    if (lean === LEAN[LEAN.length - 1] || f.triangles() < (L.town ? TOWN_MAX_TRIS : lean > 0.65 ? BLOCKY_MAX_TRIS - 10 : BLOCKY_PLAYER_MAX_TRIS - 40)) return f.bake();
   }
   throw new Error('unreachable');
 }
 const LEAN = [1, 0.8, 0.65, 0.5, 0.4] as const;
+/** DOLL 24 DEC: the finest cut of a town doll (Look.town), and the size at which a full outfit is cut coarser still. */
+export const TOWN_LEAN = 0.65;
+export const TOWN_MAX_TRIS = 1450;
 
 /** The baked geometry and materials of a look, with one reference taken: call `release()` when the figure goes away. */
 export function acquireBlockyFigure(L: Look, P: Proportions = BLOCKY): Baked & { release: () => void } {
