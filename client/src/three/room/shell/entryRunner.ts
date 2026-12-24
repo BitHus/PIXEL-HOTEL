@@ -1,14 +1,18 @@
 import * as THREE from 'three';
-import { BUILD_CELL, doorX, doorY, floorStyleAt, rectInsideFloor, type PaletteName, type Room } from '@pixel-hotel/shared';
-import { mat } from '../../kit.ts';
+import { BUILD_CELL, doorX, doorY, floorStyleAt, rectInsideFloor, type Room } from '@pixel-hotel/shared';
+import { tone } from './tones.ts';
 
 // 24 DEC (sheets herberg-zaal, herberg-leven): the house rug of the tavern: madder red, an indigo border with stepped corners, one cream line.
 // Cells of a tenth by an eighth unit; [colour, from u, from v, wide, long], each patch lies a hair over the one before.
 const LONG = 39;
-const WEAVE: readonly (readonly [PaletteName, number, number, number, number])[] = [
-  ['navy', 1, 0, 17, LONG], ['navy', 0, 3, 19, LONG - 6],
-  ['cream', 2, 3, 15, LONG - 6], ['cream', 4, 1.5, 11, LONG - 3],
-  ['crimson', 2.5, 3.5, 14, LONG - 7], ['crimson', 4.5, 2, 10, LONG - 4],
+// The cloth shades of models/craft.ts, so this one and the house rug are one weave.
+const BLUE = tone('#3350a0');
+const CREAM = tone('#ebe8e0');
+const MADDER = tone('#a81d30');
+const WEAVE: readonly (readonly [THREE.Material, number, number, number, number])[] = [
+  [BLUE, 1, 0, 17, LONG], [BLUE, 0, 3, 19, LONG - 6],
+  [CREAM, 2, 3, 15, LONG - 6], [CREAM, 4, 1.5, 11, LONG - 3],
+  [MADDER, 2.5, 3.5, 14, LONG - 7], [MADDER, 4.5, 2, 10, LONG - 4],
 ];
 
 /** One flat weave through the threshold. Only use the plain mat when this returns false. */
@@ -23,7 +27,7 @@ export function buildEntryRunner(room: Room, stat: THREE.Group): boolean {
 
   const plane = new THREE.PlaneGeometry().rotateX(-Math.PI / 2);
   WEAVE.forEach(([colour, u, v, wide, long], k) => {
-    const mesh = new THREE.Mesh(plane, mat(colour));
+    const mesh = new THREE.Mesh(plane, colour);
     mesh.scale.set(wide / 10, 1, long / 8);
     mesh.position.set(x + 0.05 + (u + wide / 2) / 10, 0.009 + k * 0.001, z + 0.05 + (v + long / 2) / 8);
     mesh.receiveShadow = true;

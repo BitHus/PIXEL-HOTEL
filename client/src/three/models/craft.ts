@@ -10,6 +10,7 @@ import { type FinishMat, finishMaterialLean, finishParts } from './finish.ts';
 export const TONE = {
   honey: '#b98652', oak: '#9a6b42', chestnut: '#7b4e34', walnut: '#573a2a', pale: '#cda97c',
   amber: '#a4632f', russet: '#a03c36', russetLit: '#bb5145', royal: '#3350a0', pewter: '#8f98a6',
+  moss: '#6f8f3e', patch: '#c9a063',
   petrol: '#43596b', steel: '#74879a', brass: '#c89c47', brassDark: '#967235',
   oxblood: '#a81d30', oxbloodDark: '#7e1927', forest: '#2f6a48', navy: '#34507a', cream: '#ebe8e0', wax: '#f3ecda', foam: '#fbf9f4', dark: '#352b2a',
 } as const;
