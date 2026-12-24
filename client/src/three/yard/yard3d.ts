@@ -11,7 +11,7 @@ import { bush, fence, flowers, grass, type NatureLook, rock, shade, tree } from 
 import { hash2 } from '../outdoors/outdoorKit.ts';
 import { windmillSails, SAILS } from '../square/townShapes3d.ts';
 import { chimneyTop, houseFacade } from '../square/townHouses3d.ts';
-import { boxFaces, cone, disc, material, plate, shell, tint, type Tone, tube } from '../square/townPieces3d.ts';
+import { cone, disc, plate, shell, tint, type Tone, tube } from '../square/townPieces3d.ts';
 import { townProp } from '../square/townProps3d.ts';
 import { setTownSeason } from '../square/townSeason3d.ts';
 import { LANTERN_Y, lanternPost, STONE, STONE_LIGHT, WOOD_DARK } from '../square/streetPieces3d.ts';
