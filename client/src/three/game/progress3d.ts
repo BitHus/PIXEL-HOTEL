@@ -32,6 +32,7 @@ import { everyMs } from './frameClock.ts';
 import { GUIDE_EVENT, type GuideEventDetail } from './guideEvents3d.ts';
 import { createGuideCard3d } from './guideCard3d.ts';
 import { guidePopupGains } from './guideReward.ts';
+import { inOtherWorld } from './worldsLinks.ts';
 import { createDeedCard3d } from './deedCard3d.ts';
 import { createRareFindWatch } from './rareFindWatch3d.ts';
 import { createHighlight3d, findTarget, hudButtonEl } from './highlight3d.ts';
@@ -864,10 +865,10 @@ export function setupProgress3d(h: Progress3dHooks) {
   let deedSeen = v2Store.get(LAND_DEED_KEY) !== null;
   let squareSeen = v2Store.get(GUIDE_SQUARE_SEEN_KEY) !== null;
   async function pollLand(): Promise<void> {
-    if (!(h.inRealm?.() ?? false)) return deed.hide();
+    if (!(h.inRealm?.() ?? false) || inOtherWorld()) return deed.hide(); // OWN WORLDS: 'This land is yours' is said at home, never over a wild world's wonder
     if (deedSeen && !guideV2CanDoNow(v2, 'land_walk')) return; // nothing left to learn from where the avatar stands
     const view = await api.getRealm();
-    if (view.worldId !== 0) return; // OWN WORLDS: a wild world is not 'your land' of the guide
+    if (view.worldId !== 0) return;
     if (!(h.inRealm?.() ?? false) || !onOwnLand(view.realm, view.body.x, view.body.z)) return;
     // CAM 13 DEC (360x780): the deed card and a New card ("Your land") overlapped: one at a time, the deed waits for Got it.
     const newCardUp = ui.querySelector('.stage3d:not([hidden])') !== null;

@@ -26,6 +26,7 @@ import {
   R_LAVA,
   realmBlockId,
   islandGen,
+  standingWonder,
   world4,
   WORLD_LOCK_ID,
   type WorldCard,
@@ -154,7 +155,7 @@ import { LandDucks3d } from './landDucks3d.ts';
 import { LAND_DUCK_PARTS_MAX } from './landDucks.ts';
 import { RealmFishJumps3d } from './realmFishJumps3d.ts';
 import { createRealmLandmarks3d } from './realmLandmarks3d.ts';
-import { createWonder3d } from '../wonders/wonder3d.ts';
+import { BOUNDS, createWonder3d } from '../wonders/wonder3d.ts';
 import { ISO_VIEW_H } from '../core/isoCamera.ts';
 import { RealmPieces3d, setLanternGlow } from './realmPieces3d.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
@@ -202,7 +203,7 @@ const SUN_LEN = Math.hypot(REALM_SUN_OFFSET.x, REALM_SUN_OFFSET.y, REALM_SUN_OFF
 export const STAND_EVERY_MS = 150;
 const HOT_EVERY_MS = 900;
 /** OWN WORLDS: the wide view on arrival: the furthest it zooms out (x the normal zoom), and how long it takes to go (s). */
-const WIDE_ZOOM_MIN = 0.42;
+const WIDE_ZOOM_MIN = 0.32;
 const WIDE_OUT_S = 1.4;
 /** The lock's light before the name is asked. */
 const LOCK_GLOW_MS = 1100;
@@ -613,7 +614,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   let worldId = 0;
   let otherCrops = 0;
   /** OWN WORLDS: the wide view on arrival in a world, so its landmark is seen whole; it eases away with the first steps. */
-  let wide: { zoom: number; far: number; aim: THREE.Vector3; k: number; leaving: boolean } | null = null;
+  let wide: { zoom: number; far: number; aim: THREE.Vector3; k: number; leaving: boolean; see: THREE.Vector3[]; turned: THREE.Quaternion } | null = null;
   const beam = new PreciousBeam3d(scene);
   let realm: RealmState | null = null;
   let chunks: ChunkView | null = null;
@@ -1106,25 +1107,39 @@ export function setupRealm3d(h: Realm3dHooks) {
 
   /** OWN WORLDS: from the arrival cell the camera takes in the world's landmark too. */
   function lookWide(g: RealmGrid, from: RealmCell): void {
-    const { landmark } = world4(g.seed);
     const feet = new THREE.Vector3(from.x + 0.5, from.y + 0.8, from.z + 0.5);
-    const all = new THREE.Box3().setFromPoints([feet, ...landmark.cells.map((c) => new THREE.Vector3(c.x + 0.5, c.y + 0.5, c.z + 0.5))]);
-    wide = { zoom: cam.camera.zoom, far: 1, aim: all.getCenter(new THREE.Vector3()), k: 1, leaving: false };
-    frameWide(0, feet, true);
-    // As far out as it takes to see the doll and the whole landmark between the HUD edges, never further than WIDE_ZOOM_MIN.
-    const [w, h2] = [h.ui.clientWidth || innerWidth, h.ui.clientHeight || innerHeight];
-    let fit = 1;
-    for (const x of [all.min.x, all.max.x]) for (const y of [all.min.y, all.max.y]) for (const z of [all.min.z, all.max.z]) {
-      const p = cam.toScreen(new THREE.Vector3(x, y, z));
-      fit = Math.min(fit, (w / 2 - 16) / Math.max(1, Math.abs(p.x - w / 2)), (h2 / 2 - 84) / Math.max(1, Math.abs(p.y - h2 / 2)));
+    const see = [feet, ...world4(g.seed).landmark.cells.map((c) => new THREE.Vector3(c.x + 0.5, c.y + 0.5, c.z + 0.5))];
+    // The wonder by the landmark (island, heights, valley) is the first thing to see: all of it, high carp and long tail too.
+    const giant = standingWonder(g);
+    if (giant) {
+      const b = BOUNDS[giant.id];
+      for (const x of [b[0], b[3]]) for (const y of [b[1], b[4]]) for (const z of [b[2], b[5]]) see.push(new THREE.Vector3(giant.at.x + x, giant.at.y + y, giant.at.z + z));
     }
-    wide.far = Math.max(WIDE_ZOOM_MIN, fit);
+    wide = { zoom: cam.camera.zoom, far: 1, aim: feet.clone(), k: 1, leaving: false, see, turned: new THREE.Quaternion() };
     frameWide(0, feet, true);
+    fitWide(feet);
+    frameWide(0, feet, true);
+  }
+  /** Aims at the middle of all there is to see, as far out as it takes to have it between the HUD edges (never past WIDE_ZOOM_MIN); again after each turn. */
+  function fitWide(feet: THREE.Vector3): void {
+    if (!wide || wide.turned.equals(cam.camera.quaternion)) return;
+    wide.turned.copy(cam.camera.quaternion);
+    const [w, h2] = [h.ui.clientWidth || innerWidth, h.ui.clientHeight || innerHeight];
+    const now = cam.camera.zoom / wide.zoom;
+    const px = wide.see.map((p) => cam.toScreen(p));
+    const [x0, x1] = [Math.min(...px.map((p) => p.x)), Math.max(...px.map((p) => p.x))];
+    const [y0, y1] = [Math.min(...px.map((p) => p.y)), Math.max(...px.map((p) => p.y))];
+    const [top, foot] = [70, h2 - 150]; // under the top row, above the hotbar
+    wide.far = Math.max(WIDE_ZOOM_MIN, Math.min(1, ((w - 48) * now) / Math.max(1, x1 - x0), ((foot - top) * now) / Math.max(1, y1 - y0)));
+    const at = (x: number, y: number): THREE.Vector3 => new THREE.Vector3((x / w) * 2 - 1, 1 - (y / h2) * 2, 0).unproject(cam.camera);
+    const me = cam.toScreen(feet);
+    wide.aim.copy(feet).add(at((x0 + x1) / 2, (y0 + y1) / 2 + (((h2 - top - foot) / 2) * now) / wide.far).sub(at(me.x, me.y)));
   }
   /** One frame of the wide view; true while it holds the camera. */
   function frameWide(dt: number, feet: THREE.Vector3, jump = false): boolean {
     if (!wide) return false;
     if (walkingNow) wide.leaving = true;
+    if (!jump) fitWide(feet);
     if (wide.leaving) wide.k = prefersReducedMotion() ? 0 : Math.max(0, wide.k - dt / WIDE_OUT_S);
     const e = wide.k * wide.k * (3 - 2 * wide.k);
     cam.zoomBy((wide.zoom * (1 - (1 - wide.far) * e)) / cam.camera.zoom);

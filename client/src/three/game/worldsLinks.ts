@@ -12,6 +12,11 @@ export interface WorldsLinks {
   nameNew(id: number): void;
 }
 
+/** True while the avatar stands in a wild or kept world (not at home): the home land's cards wait. Set by runs3d.ts as a land is entered or left. */
+let inOther = false;
+export const setOtherWorld = (on: boolean): void => void (inOther = on);
+export const inOtherWorld = (): boolean => inOther;
+
 let links: WorldsLinks | null = null;
 export const bindWorlds = (l: WorldsLinks): void => void (links = l);
 export const worldsLinks = (): WorldsLinks | null => links;

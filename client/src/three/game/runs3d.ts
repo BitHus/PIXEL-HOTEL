@@ -19,7 +19,7 @@ import { reducedMotion, U } from '../kit.ts';
 import { setupMine3d } from '../mine/mine3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { Panels } from '../../ui/panels.ts';
-import { worldsLinks } from './worldsLinks.ts';
+import { setOtherWorld, worldsLinks } from './worldsLinks.ts';
 import { setupWorldsPanel } from './worldsPanel3d.ts';
 import { setupRealm3d } from '../realm/realm3d.ts';
 import { createWayDownSlot } from '../realm/wayDown3d.ts';
@@ -135,6 +135,7 @@ export function setupRuns3d(h: Runs3dHooks) {
     sfx: (name) => audio3d.sfx(name),
     selected: () => h.blocks.selected,
     entered: (world) => {
+      setOtherWorld(world.id !== 0);
       audio3d.setPlace('farm', doorFade());
       places.beat.arrive(world.title ?? placeTitle('realm')); // OWN WORLDS: another world says its own name
       worldsLinks()?.look();
@@ -143,6 +144,7 @@ export function setupRuns3d(h: Runs3dHooks) {
       void h.refresh();
     },
     left: async () => {
+      setOtherWorld(false);
       worldsLinks()?.look();
       audio3d.setPlace(view.room.kind, doorFade());
       h.showOpenSign(view.room.kind === 'shop');
