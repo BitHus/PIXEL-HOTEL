@@ -5,13 +5,15 @@
 // The sheet's copper patch with a gold stud is a repeated mark of its maker: NOT built, on nothing.
 // Upright tools: the grip at the bottom, the business end up. Sword: the fist closes at y = -0.68. Pickaxe, axe, shovel: at y = -0.43.
 // Hanging things (bucket, can, lantern): the bar in the fist lies along x at y = 0, the rest hangs under it.
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import { C, ic, line, type Part, type Ramp, type V3 } from './charmGeo.ts';
-import { bar, block, col, CUT, leaf, ngon, SQ, wrap } from './toolGeo.ts';
+import { bar, block, col, CUT, cutSq, horn, leaf, ngon, SQ, wrap, type Trace } from './toolGeo.ts';
 
 /** A part of a tool; glow = its own light in the 3D world (the icon stays flat): up to 0.5 a lift in the dark, above that a lamp. */
 export interface ToolPart extends Part {
   readonly glow?: number;
+  /** Its colour in the 3D world, where that is another than the palette colour of the icon. */
+  readonly world?: string;
 }
 export type SwordTier = 'starter' | 'copper' | 'iron' | 'mithril';
 export type PickTier = 'starter' | 'copper' | 'iron' | 'steel';
@@ -87,113 +89,143 @@ export function swordParts(tier: SwordTier): ToolPart[] {
 }
 
 // ---------- HAFTED TOOLS ----------
-/** The stout oak haft from the butt up to y1 with a leather grip and an iron butt; `plain` = the starter's bare stick. */
-function haft(y1: number, plain = false): ToolPart[] {
-  const w = 0.125;
+/** PIXELS OF THE SHEET (24 Dec, second round: 'as close to the drawing as you can'): the parts below are measured off the drawn pickaxe,
+ *  542 px from the wedge on top (171) to the butt (713); Y and K turn them into tool units. */
+const K = 1 / 240;
+const Y = (px: number): number => (713 - px) * K - 1.12;
+const HAFT_SEC = cutSq(0.62);
+/** Round over a cut corner: wood and leather are soft, forged iron keeps its hard bevels. */
+const ROUND = 1;
+/** An eighth of the way round the grip; 0 = the middle of the front. */
+const TURN = Math.PI / 4;
+/** The stout oak haft from the butt up to y1: two leather bands with a slanting lap between them, an iron butt; `plain` = the starter's. */
+function haft(y1: number, plain = false, thin = 1): ToolPart[] {
+  const r = (px: number, half: number, deep = half): readonly [number, number, number, number] => [Y(px), half * K * thin, deep * K * thin, 1];
   return [
-    put(plain ? col([[-1, w, w, 0.8], [y1 - 0.05, w, w, 1], [y1, 0.09, 0.09, 1.2]], CUT) : col([[-0.9, w, w, 0.8], [y1, w, w, 1]], CUT, { hollow: true }), C.oak),
-    put(wrap(-0.82, plain ? -0.3 : -0.1, 0.175, plain ? 2 : 3, plain ? 0 : 0.28), plain ? C.walnut : LEATHER),
-    plain ? put(block(0.33, 0.17, 0.33, 0.05), C.walnut, [0, -0.93, 0]) : put(col([[-1.12, 0.14, 0.14, 0.75], [-1.06, 0.195, 0.195, 0.9], [-0.8, 0.185, 0.185, 1.15]], CUT), IRON),
+    put(col([[Y(640), 34 * K * thin, 31 * K * thin, 0.95], [y1, 36 * K * thin, 31.5 * K * thin, 1]], HAFT_SEC, {
+      hollow: true, crease: ROUND, across: [[0.8, 0.98], [1, 0.94], [0.98, 0.8], [0.88, 0.88]],
+      trace: (i) => { const [a, b] = [i * 24, i * 24 + 24]; const top = 713 - (y1 + 1.12) / K; return [[a, 640, -1, 0], [b, 640, -1, 0], [b, top, -1, 0], [a, top, -1, 0]]; },
+    }), C.oak),
+    put(col([r(640, 41.5), r(607, 42.5), r(602, 38.5), r(595, 43), r(550, 43), r(541, 38.5), r(536, 42.5), r(504, 42), r(500, 34, 30.5)], HAFT_SEC, {
+      hollow: true, crease: ROUND,
+      along: [[0.95, 1.12], [1, 0.45], [0.45, 0.95], [0.97, 1.05], [1, 0.45], [0.5, 1], [0.98, 1.12], [1.25, 0.95]],
+      trace: (i, k) => { if (k !== 3) return null; const [a, b] = [(i - 5.5) * TURN, (i - 4.5) * TURN]; return [[a, 595, -2, 0], [b, 595, -2, 0], [b, 550, -2, 0], [a, 550, -2, 0]]; },
+    }), plain ? C.walnut : LEATHER),
+    put(col([r(713, 33, 32), r(694, 47, 45), r(651, 47, 45), r(640, 38, 37)], cutSq(0.58), {
+      hollow: 'last', along: [[0.62, 0.72], [0.95, 1.05], [1.4, 1.2]], across: CORNER, trace: rim(1, 27, 21.5),
+    }), IRON),
   ];
 }
-const capped = (y: number, c: string = C.oak): ToolPart => put(col([[y - 0.06, 0.17, 0.17], [y + 0.08, 0.13, 0.13, 1.2]], CUT), c);
+/** A cut corner of forged iron runs light to the face it borders. */
+const CORNER: readonly (readonly [number, number])[] = [[1.0, 1.2], [1, 1], [1.2, 1.0], [1, 1]];
+/** The light rim on the four faces of a block: ring segment `seg`, half width and height of the face in px. */
+const rim = (seg: number, w: number, h: number) => (i: number, k: number): readonly [Trace, Trace, Trace, Trace] | null => (k === seg && i % 2 ? [[-w, -h, w, h], [w, -h, w, h], [w, h, w, h], [-w, h, w, h]] : null);
+/** The wedge of the haft that sticks out over the head; y = the top of the head. */
+const capped = (y: number, c: string = C.oak): ToolPart => put(col([[y - 0.02, 36.5 * K, 31 * K, 0.7], [y + 12 * K, 36.5 * K, 31 * K, 1], [y + 17 * K, 32 * K, 27 * K, 1.2]], cutSq(0.72), { hollow: 'first', along: [[0.55, 0.92], [0.97, 1.12]] }), c);
 /** A forged bar: broad cheeks, a ground bevel above and below. */
 const FORGE: readonly (readonly [number, number])[] = [[1, 0.35], [0.4, 1], [-0.4, 1], [-1, 0.35], [-1, -0.35], [-0.4, -1], [0.4, -1], [1, -0.35]];
-/** One curved point of a pickaxe: out to `s` (-1 left, 1 right), falling to a tip; light where it is ground sharp. */
-const point = (s: number, pts: readonly (readonly [number, number, number, number])[], c: string, tip: string): ToolPart[] => {
-  const p = pts.map(([x, y, h, d], i) => [s * x, y, h, d, i ? 1 : 0.85] as const);
-  const cut = p.length - 2;
-  return [put(bar(p, FORGE, [0, cut]), c), put(bar(p, FORGE, [cut, cut + 1]), tip)];
-};
-const both = (pts: Parameters<typeof point>[1], c: string, tip: string): ToolPart[] => [...point(-1, pts, c, tip), ...point(1, pts, c, tip)];
+/** A forged eye round the haft, from px `low` up to `top`: bevelled all round, a light rim on its four faces (half width `face`); `shut` = it reaches past the haft. */
+function forged(low: number, top: number, w: number, d: number, face: number, shut = false): THREE.BufferGeometry {
+  const b = 14 * K;
+  return col([shut ? [Y(low), w - b, d - b, 0.62] : [Y(low), 35 * K, 30.5 * K], [Y(low - 13), w, d], [Y(top + 12), w, d], shut ? [Y(top), w - b, d - b, 1.12] : [Y(top), 36 * K, 30.5 * K]], cutSq(0.7), {
+    hollow: !shut, along: [[0.62, 0.78], [0.96, 1.04], [1.2, 1.35]], across: CORNER, trace: rim(1, face, (low - top - 25) / 2),
+  });
+}
+/** A pickaxe point's cross-section, from its upper edge: a flat back, a bevel that catches the light, the cheek, a dark ground underside. */
+const HORN: readonly (readonly [number, number])[] = [[1, -0.8], [1, 0.8], [0.36, 1], [-0.7, 1], [-1, 0], [-0.7, -1], [0.36, -1]];
+/** The drawn point: upper and lower edge in px of the sheet from the middle of the haft, and the half depth. */
+const POINT: readonly (readonly [number, number, number, number, number])[] = [
+  [44, 199, 44, 276, 31], [77, 203.5, 80, 277, 30], [108, 212, 106, 281.5, 28], [136, 225.5, 129, 288, 25.5], [161, 243, 150, 294, 23], [181, 262.5, 169, 300.5, 20.5], [198, 284.5, 185, 307, 17.5], [209, 304, 202, 313.5, 14.5],
+];
+/** How each metal pulls the drawn head: reach of the points, droop of the tips, size of the eye. */
+const PICK_SIZE: Readonly<Record<PickTier, readonly [number, number, number]>> = { starter: [1, 1, 1], copper: [1.01, 1.06, 1], iron: [1.03, 1, 1.01], steel: [1.07, 0.94, 1.03] };
 
+/** The drawn pickaxe: two curved points out of a bevelled eye, the wedge of the haft on top. Every metal is the same tool, like the sheet's row. */
 export function pickParts(tier: PickTier): ToolPart[] {
-  if (tier === 'starter') {
-    // A stone wedge lashed to a stick: one point, a blunt back.
-    return [
-      ...haft(1.12, true),
-      ...point(-1, [[-0.56, 0.74, 0.17, 0.14], [-0.44, 0.76, 0.26, 0.21], [0.3, 0.75, 0.25, 0.2], [0.64, 0.64, 0.17, 0.14], [0.92, 0.46, 0.03, 0.03]], C.steel, C.silver),
-      put(block(0.12, 0.64, 0.5, 0.03), C.cream, [0, 0.75, 0], [0, 0, 0.38]),
-      put(block(0.12, 0.6, 0.46, 0.03), C.cream, [0, 0.75, 0], [0, 0, -0.38]),
-    ];
-  }
-  if (tier === 'copper') {
-    // Short and round: two horns that hang down from a small eye.
-    return [
-      ...haft(1), capped(1.09),
-      ...both([[0.14, 0.8, 0.21, 0.17], [0.44, 0.75, 0.19, 0.15], [0.72, 0.54, 0.14, 0.11], [0.9, 0.24, 0.02, 0.025]], C.clay, C.peach),
-      put(block(0.46, 0.5, 0.46, 0.08, CUT), C.rust, [0, 0.8, 0]),
-    ];
-  }
-  if (tier === 'iron') {
-    // The miner's pick: wide level arms behind a square collar, a big square eye, the wedge of the haft on top.
-    return [
-      ...haft(1), capped(1.14),
-      ...both([[0.2, 0.83, 0.18, 0.15], [0.54, 0.83, 0.19, 0.14], [0.84, 0.64, 0.15, 0.11], [1.06, 0.34, 0.02, 0.025]], IRON, C.silver),
-      ...[-1, 1].map((s) => put(block(0.17, 0.46, 0.4, 0.05), C.steel, [s * 0.3, 0.82, 0])),
-      put(block(0.5, 0.6, 0.5, 0.09, CUT), IRON, [0, 0.82, 0]),
-    ];
-  }
-  // Steel: broad swept wings and a cut crown standing up over the eye.
+  const k = TOOL_METAL[tier];
+  const [reach, droop, eye] = PICK_SIZE[tier];
+  const arm = (s: number): ToolPart => metal(tier, put(horn(POINT.map(([tx, ty, lx, ly, d], i) => {
+    const x = (v: number): number => s * (44 + (v - 44) * reach) * K;
+    const y = (v: number): number => Y(199 + (v - 199) * (i ? droop : 1));
+    return [x(tx), y(ty), x(lx), y(ly), d * K, [0.72, 0.95, 1, 1.02, 1.05, 1.08, 1.12, 1.16][i]!] as const;
+  }), HORN, {
+    hollow: 'first', crease: 0.62,
+    // the ridge between the bevel and the cheek is drawn as a light line
+    trace: (i, k) => {
+      const h = (n: number): number => Math.hypot(POINT[n]![0] - POINT[n]![2], POINT[n]![1] - POINT[n]![3]) * 0.54;
+      const [p, q] = [h(k), h(k + 1)];
+      const [f, g] = [POINT[k]![4] * 0.8, POINT[k + 1]![4] * 0.8];
+      if (i === 0) return [[-f, 0, f, 1e3], [f, 0, f, 1e3], [g, 0, g, 1e3], [-g, 0, g, 1e3]];
+      return i === 2 ? [[0, p, 1e3, p], [0, 0, 1e3, p], [0, 0, 1e3, q], [0, q, 1e3, q]] : i === 5 ? [[0, 0, 1e3, p], [0, p, 1e3, p], [0, q, 1e3, q], [0, 0, 1e3, q]] : null;
+    },
+    across: [[1.15, 1.15], [1.1, 1.25], [1, 0.9], [0.66, 0.5], [0.5, 0.66], [0.9, 1], [1.25, 1.1]] }), k.m));
+  const [w, d] = [53 * K * eye, 45.5 * K * eye];
   return [
-    ...haft(0.7),
-    put(col([[0.32, 0.17, 0.17, 0.8], [0.4, 0.22, 0.22], [0.52, 0.22, 0.22, 1.1]], CUT), IRON),
-    ...both([[0.16, 0.86, 0.27, 0.19], [0.54, 0.93, 0.26, 0.16], [0.9, 0.7, 0.18, 0.12], [1.16, 0.22, 0.02, 0.025]], C.silver, C.white),
-    put(col([[0.44, 0.16, 0.16, 0.75], [0.7, 0.37, 0.33, 0.9], [1.08, 0.33, 0.3, 1.05], [1.44, 0.02, 0.02, 1.25]], ngon(6)), C.steel),
+    ...haft(Y(290)), capped(Y(188)), arm(-1), arm(1),
+    metal(tier, put(forged(300, 188, w, d, 37), k.d)),
   ];
 }
 
-/** The metal of a tier: d = eye and collar, m = the cheek, l = the ground edge. */
+/** The metal of a tier in the icon (the world has HEAD_METAL): d = eye and collar, m = the cheek, l = the ground edge. */
 export const TOOL_METAL: Readonly<Record<AxeTier, Ramp>> = {
   starter: { d: C.slate, m: C.steel, l: C.silver },
   copper: { d: C.rust, m: C.clay, l: C.peach },
-  iron: { d: C.slate, m: C.slate, l: C.silver },
+  iron: { d: C.dusk, m: C.slate, l: C.silver },
   steel: { d: C.steel, m: C.silver, l: C.white },
 };
-/** How far each axe's blade reaches out, and up and down. */
-const AXE_SIZE: Readonly<Record<AxeTier, readonly [number, number]>> = { starter: [0.84, 0.7], copper: [0.94, 0.86], iron: [1.02, 1], steel: [1.06, 1.12] };
+/** The head's metal in the world, read off the sheet: the grey of the drawn pickaxe, then its row of metals. */
+const HEAD_METAL: Readonly<Record<AxeTier, string>> = { starter: '#8b8792', copper: '#c66f45', iron: '#6d7182', steel: '#b3b7c4' };
+/** The same metal where it is ground bright. */
+const GROUND_METAL: Readonly<Record<AxeTier, string>> = { starter: '#b0acb6', copper: '#e09768', iron: '#a7a9b6', steel: '#dfe3ea' };
+const metal = (tier: AxeTier, q: ToolPart): ToolPart => ({ ...q, world: HEAD_METAL[tier] });
+const ground = (tier: AxeTier, q: ToolPart): ToolPart => ({ ...q, world: GROUND_METAL[tier] });
+/** How much each metal pulls the drawn blade: reach, and height. */
+const AXE_SIZE: Readonly<Record<AxeTier, readonly [number, number]>> = { starter: [0.94, 0.92], copper: [0.98, 0.97], iron: [1.02, 1.02], steel: [1.06, 1.1] };
+/** The drawn axe blade from the beard up, px of the sheet: x and y at the eye, twice between, where the grind starts, and at the edge. */
+const AXE_ROWS: readonly (readonly [number, number, number, number, number, number, number, number, number, number])[] = [
+  [26, 296, 72, 313, 104, 331, 128, 356, 171, 393], [26, 279, 74, 291, 109, 304, 141, 322, 188, 351], [26, 261, 75, 268, 112, 276, 147, 291, 201, 306],
+  [26, 243, 75, 245, 113, 248, 151, 253, 205, 257], [26, 225, 73, 220, 110, 215, 146, 211, 200, 208], [26, 206, 68, 192, 98, 181, 131, 171, 180, 158],
+];
 
-/** The felling axe: a deep blade to +x with a ground edge, a square eye and a poll; steel has a pick at the back. */
+/** The drawn axe: a deep blade to +x with a broad ground edge, a square eye that runs through to a poll. */
 export function axeParts(tier: AxeTier): ToolPart[] {
   const k = TOOL_METAL[tier];
   const [sx, sy] = AXE_SIZE[tier];
-  // rows from the beard (bottom) to the upper horn: x at the eye, halfway, where the grind starts, and the edge itself
-  const row: readonly (readonly [number, number, number, number, number, number, number, number])[] = [
-    [0.1, 0.54, 0.42, 0.42, 0.7, 0.0, 0.8, -0.12],
-    [0.1, 0.65, 0.45, 0.58, 0.79, 0.34, 0.94, 0.28],
-    [0.1, 0.76, 0.46, 0.74, 0.81, 0.68, 0.97, 0.68],
-    [0.1, 0.87, 0.45, 0.9, 0.78, 0.97, 0.92, 1.03],
-    [0.1, 0.98, 0.42, 1.02, 0.68, 1.2, 0.78, 1.3],
-  ];
-  const c = (i: 0 | 2 | 4 | 6, z: number, s: number): (readonly [number, number, number, number])[] => row.map((r) => [r[i] * sx, 0.76 + (r[(i + 1) as 1]! - 0.76) * (i ? sy : 1), z, s] as const);
+  const at = (i: 0 | 2 | 4 | 6 | 8, half: number, s: number, low = s): (readonly [number, number, number, number])[] =>
+    AXE_ROWS.map((r, j) => [(26 + (r[i] - 26) * sx) * K, Y(250 + (r[(i + 1) as 1] - 250) * (i ? sy : 1)), half * K, low + ((s - low) * j) / 5] as const);
   return [
-    ...haft(1.12, tier === 'starter'), ...(tier === 'starter' ? [] : [capped(1.1)]),
-    put(leaf([c(0, 0.18, 0.75), c(2, 0.14, 1), c(4, 0.08, 1.05)], 'r'), k.m),
-    put(leaf([c(4, 0.08, 1), c(6, 0, 1.12)], 'l'), k.l),
-    put(block(0.46, 0.58, 0.46, 0.08, CUT), k.d, [0, 0.76, 0]),
-    tier === 'steel'
-      ? put(bar([[-0.16, 0.8, 0.19, 0.16, 0.85], [-0.42, 0.78, 0.14, 0.12], [-0.78, 0.62, 0.02, 0.025, 1.15]], FORGE), k.m)
-      : put(block(0.2, 0.42, 0.37, 0.06), k.d, [-0.29, 0.76, 0]),
+    ...haft(Y(290)), capped(Y(194)),
+    metal(tier, put(leaf([at(0, 33, 0.72), at(2, 30, 0.95, 0.88), at(4, 27, 1.02, 0.92), at(6, 24, 1.08, 0.95)], 'lr', { crease: 0.6 }), k.m)),
+    // the grind: a light line where it starts, a blunt bright edge
+    ground(tier, put(leaf([at(6, 24, 1), at(8, 9, 1.1, 1)], 'l', { crease: 0.5, trace: (c) => (c ? [0, 0, 50, 1e3] : [50, 0, 50, 1e3]) }), k.l)),
+    metal(tier, put(forged(309, 187, 58 * K, 43 * K, 41, true), k.d, [-19 * K, 0, 0])),
   ];
 }
 
-/** Each shovel's blade from the shoulders to the point: [y, half width]. */
-const SHOVEL_BLADE: Readonly<Record<ShovelTier, readonly (readonly [number, number])[]>> = {
-  copper: [[0.42, 0.26], [0.54, 0.39], [0.92, 0.41], [1.18, 0.27], [1.32, 0]],
-  iron: [[0.36, 0.42], [0.46, 0.47], [0.98, 0.45], [1.24, 0.27], [1.46, 0]],
-  steel: [[0.3, 0.52], [0.42, 0.5], [0.92, 0.42], [1.3, 0.26], [1.64, 0]],
-};
-/** The shovel, blade up: a leather grip, an iron butt and socket, a pointed blade with a raised spine. */
+/** How much each metal pulls the drawn shovel blade: width, and length. */
+const SHOVEL_SIZE: Readonly<Record<ShovelTier, readonly [number, number]>> = { copper: [0.94, 0.95], iron: [1, 1], steel: [1.04, 1.06] };
+/** The drawn blade from the shoulders to the point, px of the sheet: half width and height of the rim outside and inside, and the fold's height. */
+const SHOVEL_ROWS: readonly (readonly [number, number, number, number, number])[] = [
+  [110, 328, 92, 331, 338], [112, 317, 94, 310, 314], [112, 197, 94, 203, 205], [93, 169, 79, 181, 181], [64, 141, 54, 157, 160], [32, 121, 27, 137, 141], [0, 109, 0, 125, 125],
+];
+/** The drawn shovel, blade up: a folded scoop with a bright rim, a pointed socket with a collar. */
 export function shovelParts(tier: ShovelTier): ToolPart[] {
   const k = TOOL_METAL[tier];
-  const b = SHOVEL_BLADE[tier];
-  const edge = (s: number): (readonly [number, number, number, number])[] => b.map(([y, w], i) => [s * w, y, i === 4 ? 0 : 0.03, 1.15] as const);
-  const mid = (s: number): (readonly [number, number, number, number])[] => b.map(([y, w], i) => [s * Math.max(0, w - 0.1), i === 4 ? y - 0.14 : y, 0.065, 1] as const);
+  const [sx, sy] = SHOVEL_SIZE[tier];
+  type P = readonly [number, number, number, number, number];
+  const y = (px: number): number => Y(338 + (px - 338) * sy);
+  const side = (s: number, i: 0 | 2, front: number, back: number, shade: number): P[] => SHOVEL_ROWS.map((r) => [s * r[i] * sx * K, y(r[(i + 1) as 1]), front * K, shade, back * K] as const);
+  const fold: P[] = SHOVEL_ROWS.map((r, i) => [0, y(r[4]), (i === 6 ? 9 : i === 5 ? 2 : -7) * K, i ? 0.82 : 1.3, -(37 - i * 4) * K] as const);
+  const rimLine = (inner: number) => (c: number): Trace => (c === inner ? [18, 0, 18, 1e3] : [0, 0, 18, 1e3]);
   return [
-    ...haft(0.2),
-    put(col([[0.02, 0.17, 0.17, 0.8], [0.1, 0.19, 0.19], [0.24, 0.17, 0.17, 1.1], [0.46, 0.14, 0.13], [0.98, 0.04, 0.07, 1.15]], CUT), tier === 'iron' ? C.steel : k.d),
-    put(leaf([mid(-1), mid(1)], 'lr'), k.m),
-    put(leaf([edge(-1), mid(-1)], 'r'), k.l), put(leaf([mid(1), edge(1)], 'l'), k.l),
+    ...haft(Y(360), false, 0.92),
+    metal(tier, put(leaf([side(-1, 2, 10, -16, 1.02), fold, side(1, 2, 10, -16, 1.02)], 'lr', { crease: 0.3 }), k.m)),
+    ground(tier, put(leaf([side(-1, 0, 14, -11, 1), side(-1, 2, 10, -16, 0.92)], 'r', { trace: rimLine(1) }), k.l)),
+    ground(tier, put(leaf([side(1, 2, 10, -16, 0.92), side(1, 0, 14, -11, 1)], 'l', { trace: rimLine(0) }), k.l)),
+    metal(tier, put(col([[Y(386), 33 * K, 29 * K], [Y(382), 36 * K, 32 * K], [Y(347), 36 * K, 32 * K], [Y(343), 32 * K, 29 * K], [Y(303), 33 * K, 29 * K], [Y(270), 21 * K, 21 * K], [Y(241), 1 * K, 5 * K]], HAFT_SEC, {
+      hollow: true, crease: 0.9, mod: (p, _i, n) => { if (n > 3) p[2] += [6, 10, 5][n - 4]! * K; }, // the point lies on the front of the blade
+      along: [[0.6, 0.85], [0.95, 1.1], [1.5, 0.75], [0.75, 1.05], [1.05, 1.15], [1.15, 1.3]],
+    }), k.m)),
   ];
 }
 
@@ -216,9 +248,9 @@ export interface RodLook {
   readonly tip: string | null;
 }
 export const ROD_LOOKS: Readonly<Record<RodTier, RodLook>> = {
-  starter: { pole: C.oak, wrap: C.walnut, band: C.slate, thick: 1.5, reel: { r: 0.12, rim: C.slate, hub: C.slate, knob: C.walnut, open: false }, tip: null },
-  copper: { pole: C.walnut, wrap: LEATHER, band: C.amber, thick: 1.65, reel: { r: 0.14, rim: C.amber, hub: C.clay, knob: LEATHER, open: false }, tip: null },
-  mithril: { pole: C.navy, wrap: LEATHER, band: C.silver, thick: 1.75, reel: { r: 0.17, rim: C.silver, hub: C.sky, knob: LEATHER, open: true }, tip: C.cyan },
+  starter: { pole: C.oak, wrap: LEATHER, band: C.slate, thick: 1.75, reel: { r: 0.13, rim: C.slate, hub: C.slate, knob: C.walnut, open: false }, tip: null },
+  copper: { pole: C.walnut, wrap: LEATHER, band: C.amber, thick: 1.85, reel: { r: 0.145, rim: C.amber, hub: C.clay, knob: LEATHER, open: false }, tip: null },
+  mithril: { pole: C.navy, wrap: LEATHER, band: C.silver, thick: 1.95, reel: { r: 0.17, rim: C.silver, hub: C.sky, knob: LEATHER, open: true }, tip: C.cyan },
 };
 /** Where the line rings sit (share of the pole's length) and the reel (length units from the butt). */
 export const ROD_RINGS = [0.42, 0.66, 0.9] as const;
@@ -255,10 +287,14 @@ export function eyeParts(k: RodLook, w: number): ToolPart[] {
 }
 /** The grip and the iron butt of a rod, from the butt end up (length units). */
 export function rodGripParts(k: RodLook, w: number): ToolPart[] {
+  const sec = ngon(k.tip ? 6 : 7);
   return [
-    put(wrap(0, 0.25, w * 1.45, 3), k.wrap),
-    put(col([[0.236, w * 1.55, w * 1.55, 0.85], [0.262, w * 1.5, w * 1.5, 1.15]], ngon(6)), k.band),
-    put(col([[-0.035, w * 1.3, w * 1.3, 0.75], [-0.02, w * 1.75, w * 1.75, 0.9], [0.03, w * 1.6, w * 1.6, 1.15]], ngon(6)), k.tip ? C.silver : IRON),
+    // three leather bands, an iron collar over the reel's seat, a bevelled butt
+    put(col([[0.03, w * 1.5], [0.092, w * 1.55], [0.102, w * 1.32], [0.112, w * 1.55], [0.168, w * 1.55], [0.178, w * 1.32], [0.188, w * 1.55], [0.246, w * 1.5], [0.255, w * 0.7]], sec, {
+      hollow: true, crease: ROUND, along: [[0.95, 1.1], [1, 0.45], [0.45, 1], [0.95, 1.1], [1, 0.45], [0.45, 1], [0.95, 1.12], [1.2, 0.9]],
+    }), k.wrap),
+    put(col([[0.302, w * 1.35], [0.352, w * 1.3], [0.358, w * 0.5]], sec, { hollow: 'last', crease: ROUND, along: [[0.95, 1.15], [1.3, 1.2]] }), k.band),
+    put(col([[-0.05, w * 1.15], [-0.03, w * 1.6], [0.02, w * 1.6], [0.032, w * 1.4]], cutSq(0.58), { along: [[0.62, 0.75], [0.95, 1.05], [1.4, 1.2]], across: CORNER }), k.tip ? C.silver : IRON),
   ];
 }
 

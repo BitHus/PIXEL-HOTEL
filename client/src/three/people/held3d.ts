@@ -96,8 +96,8 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
 const SWORD_K = 0.42;
 const blade = (a: Add, tier: SwordTier): void => placed(a, swordParts(tier), SWORD_K, 0.68 * SWORD_K);
 /** The hafted tools (pickaxe, axe, shovel): big enough to read on a phone, the fist on the leather. */
-const HAFT_K = 0.36;
-const HAFT_UP = 0.17;
+const HAFT_K = 0.44;
+const HAFT_UP = 0.185;
 const hafted = (a: Add, parts: readonly ToolPart[]): void => placed(a, parts, HAFT_K, HAFT_UP);
 const pick = (a: Add, tier: PickTier): void => hafted(a, pickParts(tier));
 
@@ -122,7 +122,7 @@ const PLATE: readonly ToolPart[] = [
 
 /** The icons keep to the 32 palette colours; in the world the tools use the in-between shades of the design sheet (CLAUDE.md 12). */
 const WORLD: Readonly<Record<string, string>> = {
-  [HUE.oak]: '#ab7a4a', [HUE.walnut]: '#77533a', [HUE.wine]: '#994347', [HUE.slate]: '#7a7e8a', [HUE.steel]: '#a0a6b0', [HUE.silver]: '#c6cedb',
+  [HUE.oak]: '#bb7c49', [HUE.walnut]: '#77533a', [HUE.wine]: '#9c4f3e', [HUE.slate]: '#84818d', [HUE.steel]: '#a0a6b0', [HUE.silver]: '#c6cedb',
   [HUE.clay]: '#d38052', [HUE.amber]: '#d6a94e', [HUE.forest]: '#527c7e', [HUE.sand]: '#e0b468', [HUE.rust]: '#a9573a', [HUE.navy]: '#3b678f', [HUE.peach]: '#eba67a',
 };
 const toolMats = new Map<string, THREE.MeshStandardMaterial>();
@@ -131,13 +131,45 @@ const PAINTED = painted(0.1);
 /** The same for blades: they light up a little more by themselves (glow up to LAMP). */
 const PAINTED_BRIGHT = painted(0.32);
 const LAMP = 0.5;
+/** The drawn lines (fx/toolGeo.ts Trace), in px of the design sheet. A line never gets thinner than a screen pixel; it fades instead. */
+const TRACE_GLSL = `
+  if (vTrace.z > 0.5) { // iron: a light line just inside the rim
+    vec2 q = abs(vTrace.xy) - vTrace.zw + 7.0; // rounded corners
+    float d = 7.0 - length(max(q, 0.0)) - min(max(q.x, q.y), 0.0);
+    float w = fwidth(d) + 1e-4;
+    float k = 1.0 - smoothstep(0.8, 2.6 + w, abs(d - 1.2));
+    float lit = vTrace.w > 500.0 || vTrace.z > 500.0 ? 0.9 : 0.62 + 0.38 * vTrace.y / vTrace.w; // the upper rim catches more light
+    diffuseColor.rgb += (diffuseColor.rgb * 0.95 + 0.2) * k * lit * min(1.0, 3.0 / w);
+  } else if (vTrace.z < -1.5) { // leather: two slanting laps, a dark crease with a light lip under it
+    float w = fwidth(vTrace.y) + 1e-4;
+    float far = min(1.0, 3.0 / w);
+    for (int i = 0; i < 2; i++) {
+      float y = vTrace.y - (i == 0 ? 556.0 + 17.0 * sin(vTrace.x) : 588.0 + 15.0 * sin(vTrace.x + 0.5));
+      diffuseColor.rgb *= 1.0 - far * 0.5 * smoothstep(-1.5 - w, 0.0, y) * (1.0 - smoothstep(0.5, 2.5 + w, y));
+      diffuseColor.rgb *= 1.0 + far * 0.3 * smoothstep(-6.0 - w, -3.0, y) * (1.0 - smoothstep(-2.5, -0.5 + w, y));
+    }
+  } else if (vTrace.z < -0.5) { // wood: soft streaks up the haft and a few cracks
+    diffuseColor.rgb *= 0.62 + 0.38 * smoothstep(296.0, 326.0, vTrace.y); // the shade of the head
+    float x = vTrace.x + 2.5 * sin(vTrace.y * 0.021 + vTrace.x * 0.05);
+    float w = fwidth(vTrace.x) + 1e-4;
+    float far = min(1.0, 1.6 / w);
+    float g = sin(x * 0.55) * 0.5 + sin(x * 1.27 + 1.3) * 0.32 + sin(x * 2.1 + 4.0) * 0.18;
+    diffuseColor.rgb *= 1.0 + 0.1 * g * far;
+    float c = abs(mod(vTrace.x + 6.0 * sin(vTrace.y * 0.035) + 2.0 * sin(vTrace.y * 0.11), 31.0) - 15.5);
+    float run = smoothstep(0.1, 0.7, sin(vTrace.y * 0.047 + floor(vTrace.x / 31.0) * 2.4));
+    diffuseColor.rgb *= 1.0 - 0.5 * far * run * (1.0 - smoothstep(0.35 * run, 0.7 + w, c));
+  }`;
 /** `lift` = the share of its own colour a tool shows without any light (iron was a black shape in the crypt and by the tavern's door). */
 function painted(lift: number): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.12 });
   m.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * ${lift.toFixed(2)};`);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 trace;\nvarying vec4 vTrace;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vTrace = trace;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec4 vTrace;')
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${TRACE_GLSL}`)
+     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * ${lift.toFixed(2)};`);
   };
-  m.customProgramCacheKey = () => `tool-lift-${lift}`;
+  m.customProgramCacheKey = () => `tool-lift-trace-${lift}`;
   return m;
 }
 /** The parts that are painted: their colour and which of the two paints. */
@@ -157,20 +189,28 @@ function toolMat(c: string, glow = 0): THREE.MeshStandardMaterial {
 }
 
 function placed(a: Add, parts: readonly ToolPart[], k: number, up: number): void {
-  for (const q of parts) a(partGeo(q, k, up), toolMat(q.c, q.glow), 0, 0, 0);
+  for (const q of parts) a(partGeo(q, k, up), toolMat(q.world ?? q.c, q.glow), 0, 0, 0);
 }
 
+/** The drawn bend: straight out of the grip, back, and nodding over toward the water; the tip stays where the line leaves. */
+const rodBow = (share: number): number => 0.55 * (share ** 3 - share ** 2);
 /** The rod merged: everything along the pole (y = 0 at the butt), leaning forward out of the fist (every holder but the angler with a
- *  line out). The pole is bowed a little, like a rod that has caught fish before; its tip stays where the line leaves. */
+ *  line out). The pole nods forward at the tip (rodBow). */
 function rodParts(a: Add, tier: RodTier): void {
   const k = ROD_LOOKS[tier];
-  const bow = (share: number): number => 0.05 * Math.sin(share * Math.PI);
-  const pole = [0, 0.4, 0.75, 1].map((s) => [bow(s), s * ROD_LEN, poleW(tier, s), poleW(tier, s), 0.85 + s * 0.25] as const);
+  const pole = (k.tip ? [0, 0.4, 0.62, 0.82, 1] : [0, 0.3, 0.5, 0.68, 0.84, 1]).map((s) => [-rodBow(s), s * ROD_LEN, poleW(tier, s), poleW(tier, s), 0.9 + s * 0.2] as const);
+  const px = (s: number): number => 500 - s * 420; // the wood grain counts in px of the sheet
   const all: ToolPart[] = [
-    { geo: bar(pole, ngon(6)).rotateY(Math.PI / 2), c: k.pole },
+    {
+      geo: bar(pole, ngon(6), undefined, false, {
+        hollow: k.tip ? true : 'first', crease: 1.2, // the jewel closes the top
+        trace: (i, k) => { const [y0, y1] = [px(pole[k]![1] / ROD_LEN), px(pole[k + 1]![1] / ROD_LEN)]; return [[i * 22, y0, -1, 0], [i * 22 + 22, y0, -1, 0], [i * 22 + 22, y1, -1, 0], [i * 22, y1, -1, 0]]; },
+      }).rotateY(Math.PI / 2),
+      c: k.pole,
+    },
     ...rodButt(tier),
-    ...ROD_RINGS.flatMap((s) => rodEye(tier, s).map((q) => ({ ...q, p: [0, s * ROD_LEN, -bow(s)] as const }))),
-    ...(k.tip ? [{ geo: ic(0.04), c: k.tip, p: [0, ROD_LEN - 0.03, 0] as const }] : []),
+    ...ROD_RINGS.flatMap((s) => rodEye(tier, s).map((q) => ({ ...q, p: [0, s * ROD_LEN, rodBow(s)] as const, r: [Math.atan((rodBow(s + 0.01) - rodBow(s)) / 0.01 / ROD_LEN), 0, 0] as const }))),
+    ...(k.tip ? [{ geo: ic(0.04), c: k.tip, p: [0, ROD_LEN - 0.03, rodBow(1)] as const }] : []),
   ];
   for (const q of all) a(partGeo(q), toolMat(q.c, q.glow), 0, ROD_BUTT_Y, 0, ROD_TILT);
 }
@@ -224,6 +264,9 @@ for (const id of ['pickaxe', 'axe', 'ladle', 'lantern'] as const) TOOL_GRIP[`${i
 const FIST_Y = -0.03;
 /** The tools that rest on the shoulder and strike (people/pose3d.ts TOOL_HOLD, 'chop'). */
 export const STRIKE_TOOLS: readonly HeldId[] = ['pickaxe', 'axe', 'shovel'];
+/** How much bigger the mitten is round the haft of such a tool. */
+export const TOOL_FIST = 1.52;
+export const ROD_FIST = 1.35;
 
 /** The name of the tip marker inside a held model (Object3D.getObjectByName). */
 export const HELD_TIP = 'heldTip';
@@ -325,7 +368,11 @@ function merged(build: (a: Add) => void): THREE.Mesh[] {
         col.set([paint.color.r * s, paint.color.g * s, paint.color.b * s], i * 3);
       }
       g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    } else g.deleteAttribute('color');
+      if (!g.hasAttribute('trace')) g.setAttribute('trace', new THREE.BufferAttribute(new Float32Array(n * 4), 4));
+    } else {
+      g.deleteAttribute('color');
+      g.deleteAttribute('trace');
+    }
     byMat.set(m, [...(byMat.get(m) ?? []), g]);
   });
   return [...byMat].map(([m, list]) => new THREE.Mesh(mergeGeometries(list, false)!, m));

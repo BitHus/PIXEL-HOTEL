@@ -9,7 +9,7 @@ import { U } from './kit.ts';
 import { prefersReducedMotion } from './core/drawer3d.ts';
 import { figureOf } from './people/figure3d.ts';
 import { bodyMesh, loadBody, onBody } from './people/body3d.ts';
-import { HELD_TIP, heldModel, isSword, ROD_JOINT, ROD_SEGS, STRIKE_TOOLS, type ToolShapes } from './people/held3d.ts';
+import { HELD_TIP, heldModel, isSword, ROD_FIST, ROD_JOINT, ROD_SEGS, STRIKE_TOOLS, TOOL_FIST, type ToolShapes } from './people/held3d.ts';
 /** Scratch for Character.bendHeld. */
 const BEND_V = new THREE.Vector3();
 const BEND_AXIS = new THREE.Vector3();
@@ -308,7 +308,13 @@ export class Character {
     this.heldObj = id ? heldModel(this.shapes[id] ?? id, bend) : null;
     this.heldId = id;
     this.heldBend = bend;
-    if (this.heldObj) this.bone('handR').add(this.heldObj);
+    // TOOLS 24 DEC: a thick haft vanished the mitten; round a tool the fist closes bigger, as on the design sheet (the tool keeps its own size)
+    const fist = id && STRIKE_TOOLS.includes(id) ? TOOL_FIST : id === 'rod' ? ROD_FIST : 1;
+    this.bone('handR').scale.setScalar(fist);
+    if (this.heldObj) {
+      this.heldObj.scale.setScalar(1 / fist);
+      this.bone('handR').add(this.heldObj);
+    }
   }
 
   /** FISHING 14 Dec: the world position of the held item's tip (the rod's end, where the line leaves), this frame's pose; null = the
