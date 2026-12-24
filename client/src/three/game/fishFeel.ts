@@ -36,7 +36,7 @@ export function rodLoad(look: BobberLook, strain = 0, mood?: string): number {
   if (look === 'float') return 0.06;
   if (look === 'nibble') return 0.12;
   if (look === 'under') return 0.75;
-  if (look === 'reel') return 0.45 + 0.75 * clamp01(strain) + (mood === 'pull' || mood === 'dive' ? 0.15 : 0);
+  if (look === 'reel') return 0.25 + 1.05 * clamp01(strain) + (mood === 'pull' || mood === 'dive' ? 0.15 : 0);
   return 0;
 }
 
@@ -66,7 +66,7 @@ export function lineSag(look: BobberLook, length: number, strain = 0): number {
   if (look === 'float') return belly;
   if (look === 'nibble') return belly * 0.75;
   if (look === 'under') return 0.01;
-  if (look === 'reel') return 0.05 * (1 - clamp01(strain));
+  if (look === 'reel') return 0.45 * clamp01(1 - 2.2 * strain); // 24 Dec: a slack belly = reel in; from about half strain it is straight
   return 0.1;
 }
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { BASE_CATCH_TYPES, FISH_BAR, FISH_SIZE_POWER } from '@pixel-hotel/shared';
 import {
-  LET_GO_NOTE, LINE_CALM_AT, LINE_RED_AT, lineMix, lineStrain, pondTally, pondTallyText, rareInWater, redLineNote, reelNote, reelSide, SHADOW_APPROACH_MS, SHADOW_BITE, SHADOW_FAR,
+  pondTally, pondTallyText, rareInWater, reelNote, reelSide, SHADOW_APPROACH_MS, SHADOW_BITE, SHADOW_FAR,
   SHADOW_NEAR, SHADOW_REEL, shadowDistance, shadowLength, shadowOpacity, shadowShimmers, STYLE_NOTE, tugBuzz, tugNow,
 } from './fishLook.ts';
 
@@ -48,11 +48,6 @@ describe('FISHING LOOK 10 Dec', () => {
     expect(reelSide(FISH_BAR / 2)).toBe(0);
     expect(reelSide(FISH_BAR * 3)).toBe(1);
   });
-  it('line strain grows with tension and draining, inside 0 .. 1', () => {
-    expect(lineStrain(0, false)).toBe(0);
-    expect(lineStrain(1, true)).toBe(1);
-    expect(lineStrain(0.5, true)).toBeGreaterThan(lineStrain(0.5, false));
-  });
   it('a tug only at the start of a burst', () => {
     expect(tugNow('swim', 'burst')).toBe(true);
     expect(tugNow('burst', 'burst')).toBe(false);
@@ -81,19 +76,6 @@ describe('D3 FISH FIGHT STYLES (look)', () => {
     expect(tugBuzz('burst')).toBe('tug');
     expect(tugBuzz('pull')).toBe('bite');
     expect(tugBuzz('dive')).toBe('hurt');
-  });
-  it('with a style the line colour IS the rule tension; without one the old strain', () => {
-    expect(lineMix(0.7, 0.1)).toBe(0.7);
-    expect(lineMix(1.4, 0)).toBe(1);
-    expect(lineMix(undefined, 0.3)).toBe(0.3);
-  });
-  it('the red-line note comes on from LINE_RED_AT and goes under LINE_CALM_AT (no flicker), never without a style', () => {
-    expect(redLineNote(false, LINE_RED_AT)).toBe(true);
-    expect(redLineNote(false, LINE_RED_AT - 0.01)).toBe(false);
-    expect(redLineNote(true, LINE_CALM_AT + 0.01)).toBe(true);
-    expect(redLineNote(true, LINE_CALM_AT - 0.01)).toBe(false);
-    expect(redLineNote(true, undefined)).toBe(false);
-    expect(LET_GO_NOTE.length).toBeLessThan(24);
   });
   it('the reel note names the style in a few words (no text walls)', () => {
     expect(reelNote('common', 1, 'heavy')).toBe(''); // F4: read it in the water

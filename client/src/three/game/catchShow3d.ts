@@ -82,13 +82,26 @@ function fishMat(c: string, flat: boolean, vertexColors: boolean): THREE.Materia
   return m;
 }
 
-export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; anchor: () => THREE.Vector3; /** The top of the avatar's head (world y). */ headTop: () => number }) {
+/** 24 DEC (sheet visposes): a fish up to this long hangs by its mouth from one hand, held up beside the head; a longer one lies on both hands over it. */
+export const HANG_MAX_CM = 60;
+export const hangs = (cm: number | null): boolean => cm !== null && cm <= HANG_MAX_CM;
+/** The held fish's scale (its model is about 1.4 units long): in one hand never longer than the doll's own arm and body. */
+export function heldScale(cm: number | null, rank: Rank): number {
+  const len = cm ?? 20;
+  if (hangs(cm)) return 0.3 + (len / HANG_MAX_CM) * 0.26;
+  return Math.max(0.5, Math.min(1.1, 0.42 + len / 150)) * (rank === 'legendary' ? 1.15 : 1) * HELD_K;
+}
+
+export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; anchor: () => THREE.Vector3; /** The top of the avatar's head (world y). */ headTop: () => number; /** The hand that holds a small fish up (world). */ hand: () => THREE.Vector3 }) {
   const root = new THREE.Group();
   root.visible = false;
   h.scene.add(root);
   const sparkGeo = new THREE.OctahedronGeometry(0.07);
   const sparks: THREE.Mesh[] = [];
   let fishObj: THREE.Group | null = null;
+  /** The fish hangs from one hand, and where its mouth is (along its own length). */
+  let hung = false;
+  let mouthAt = 0;
   let card: HTMLElement | null = null;
   let age = 0;
   let life = 0;
@@ -176,6 +189,10 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
     get busy(): boolean {
       return life > 0;
     },
+    /** The fish is held over the head (the view needs more room there). */
+    get overHead(): boolean {
+      return !hung;
+    },
     /** Still the reeling thumb's moment: presses do nothing yet. */
     get quiet(): boolean {
       return life > 0 && age < AGAIN_GUARD_MS;
@@ -186,6 +203,7 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
     },
     show(c: CatchInfo): (recipe: string, lead?: string) => void {
       clear();
+      hung = false;
       now = c;
       const type = getCatchType(c.id);
       const big = c.rank === 'legendary';
@@ -193,8 +211,10 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
       // Only a fish is held up; a boot or a bottle is on the card alone (its model would be a fish silhouette).
       if (type.kind === 'fish') {
         fishObj = buildFish3d(c.id, type.icon.colors);
-        const len = c.cm ?? type.minCm ?? 20;
-        fishObj.scale.setScalar(Math.max(0.5, Math.min(1.1, 0.42 + len / 150)) * (big ? 1.15 : 1) * HELD_K);
+        const k = heldScale(c.cm, c.rank);
+        hung = hangs(c.cm);
+        mouthAt = new THREE.Box3().setFromObject(fishObj).min.x * k;
+        fishObj.scale.setScalar(k);
         root.add(fishObj);
       }
       const nSparks = RANK_SPARKS[c.rank];
@@ -279,7 +299,13 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
       const p = h.anchor();
       if (Math.hypot(p.x - stood.x, p.z - stood.z) > 0.4) return clear();
       root.position.set(p.x, h.headTop() + 0.5 + Math.sin(t * 2) * 0.03 - (1 - k) * 0.25, p.z);
-      if (fishObj) {
+      if (fishObj && hung) {
+        // From the hand by its mouth, head up, side to the camera; it swings out and comes to rest.
+        root.position.copy(h.hand());
+        const swing = 0.5 * Math.exp(-age / 420) * Math.sin(age / 85) + Math.sin(t * 2.2) * 0.05;
+        fishObj.rotation.set(0, yaw, swing - Math.PI / 2);
+        fishObj.position.set(-mouthAt * Math.sin(swing) * Math.cos(yaw), mouthAt * Math.cos(swing), mouthAt * Math.sin(swing) * Math.sin(yaw));
+      } else if (fishObj) {
         // Its side to the camera, a slow sway: the fish is always a fish, never a thin edge.
         fishObj.rotation.y = yaw + Math.sin(t * 1.6) * 0.35;
         fishObj.rotation.z = Math.sin(t * 3) * 0.08;

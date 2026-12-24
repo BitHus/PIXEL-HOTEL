@@ -47,9 +47,9 @@ interface Clip {
   lead: number;
 }
 
-const DOLL_LOOPS: readonly Gesture[] = ['cheer', 'eat', 'drink', 'talk', 'drum', 'knit', 'warm', 'stir', 'angle', 'reel'];
+const DOLL_LOOPS: readonly Gesture[] = ['cheer', 'eat', 'drink', 'talk', 'drum', 'knit', 'warm', 'stir', 'angle', 'reel', 'bite', 'land', 'showfish'];
 const DOLL_MOVES = ['walk', 'stroll', 'carry', 'start', 'idle', 'sit', 'wave', 'cast', 'pour', ...Object.keys(ACTION_MS), ...DOLL_LOOPS, ...EMOTE_GESTURES];
-const FISHING = ['cast', 'angle', 'reel'];
+const FISHING = ['cast', 'angle', 'reel', 'bite', 'land', 'showfish'];
 const MOB_MOVES = ['walk', 'idle', 'attack', 'slam', 'rain', 'hurt', 'death'];
 /** A clock that does not start in a blink or at a round number. */
 const CLOCK = 11.3;
@@ -66,10 +66,11 @@ function dollClip(ref: AnimRef): Clip {
   const c = new Character(look, { x: 0, y: 0 }, pace, 1);
   const fight = move === 'swing' || move.startsWith('slash');
   const tool = (ref.tool ?? (FISHING.includes(move) ? 'rod' : move === 'chop' ? 'pickaxe' : fight ? 'sword' : null)) as HeldId | null;
-  c.hold(tool);
+  c.hold(tool, tool === 'rod');
   const tick = (t: number, dt: number): void => {
     // Like the own avatar (people/ownAvatar.ts): the soft start and stop.
     c.gait = stepGait(c.gait, routeLeft(c.pos, c.route), dt);
+    if (move === 'reel') c.wind = t * Math.PI * 4;
     c.update(dt, CLOCK + t);
   };
   const base = { root: c.root, speed: 0, lead: 1, ...(tool ? { tool } : {}) };

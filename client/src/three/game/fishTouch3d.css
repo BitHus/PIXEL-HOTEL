@@ -1,0 +1,77 @@
+/* FISHING IN THE WORLD (owner 24 Dec): one big button at the thumb and one short line over it (fishTouch3d.ts); the water has the rest. */
+#ui .fish-bar.fish-touch {
+  left: 50%;
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  width: min(340px, calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  padding: 0;
+  gap: 10px;
+  justify-items: center;
+  background: none;
+  border: 0;
+  font-family: var(--font);
+  pointer-events: none;
+}
+#ui .fish-bar.fish-touch[hidden] { display: none; }
+#ui .fish-say {
+  box-sizing: border-box;
+  max-width: calc(100% - 104px);
+  min-height: 32px;
+  padding: 7px 14px;
+  border-radius: 16px;
+  background: var(--paper, #f6e3bd);
+  box-shadow: 0 0 0 2px #2a120c, 0 3px 0 1px #2a120c;
+  color: #3e2731;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 700;
+  text-align: center;
+  text-wrap: balance;
+  transition: opacity 180ms;
+}
+#ui .fish-say.off { opacity: 0; }
+#ui .fish-go {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  height: 76px;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: #c8792c;
+  box-shadow: 0 0 0 2px #2a120c, 0 6px 0 1px #2a120c, inset 0 3px 0 rgba(255, 240, 190, 0.35);
+  color: #3a1a0c;
+  font: 700 24px/1 var(--font);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 60ms, box-shadow 60ms, height 160ms, opacity 160ms;
+}
+/* How far the fish is in: the button fills. */
+#ui .fish-go-fill { position: absolute; inset: 0 auto 0 0; width: 0; background: #feae34; box-shadow: inset 0 3px 0 rgba(255, 240, 190, 0.55); }
+#ui .fish-go-word { position: relative; text-shadow: 0 1px 0 rgba(255, 240, 190, 0.5); }
+#ui .fish-go.held { transform: translateY(4px); box-shadow: 0 0 0 2px #2a120c, 0 2px 0 1px #2a120c, inset 0 3px 6px rgba(42, 18, 12, 0.35); }
+/* Waiting: nothing to press yet. */
+#ui .fish-touch[data-phase='wait'] .fish-go,
+#ui .fish-touch[data-phase='done'] .fish-go {
+  height: 52px;
+  background: #3a4466;
+  box-shadow: 0 0 0 2px #181425, 0 3px 0 1px #181425;
+  color: #c0cbdc;
+  font-size: 18px;
+  cursor: default;
+}
+#ui .fish-touch:is([data-phase='wait'], [data-phase='done']) .fish-go-word { text-shadow: none; }
+#ui .fish-touch[data-phase='bite'] .fish-go { background: #fee761; font-size: 30px; animation: fish-now 260ms ease-in-out infinite alternate; }
+/* Too tight: the button goes red with the line, and says it. */
+#ui .fish-touch.ease .fish-go { background: #9e2835; color: #fff; }
+#ui .fish-touch.ease .fish-go-fill { background: #e43b44; box-shadow: none; }
+#ui .fish-touch.ease .fish-go-word { text-shadow: 0 1px 0 #3a1a0c; }
+#ui .fish-bar.fish-touch .fish-quit { position: absolute; right: 0; top: -6px; min-width: 44px; min-height: 44px; pointer-events: auto; }
+@keyframes fish-now { from { transform: scale(1); } to { transform: scale(1.04); } }
+@media (max-width: 680px) { #ui:has(.fish-touch:not([hidden])) { --fish-bar-h: 84px; } }
+#ui.fishing .toast.toast.ui-hud:not([hidden]) { bottom: calc(154px + env(safe-area-inset-bottom)); }
+@media (prefers-reduced-motion: reduce) {
+  #ui .fish-touch .fish-go { animation: none; transition: none; }
+}

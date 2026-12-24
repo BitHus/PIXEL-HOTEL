@@ -1,66 +1,11 @@
 /* F1 + F2 (22 Dec): THE WATER HAS THE SCREEN. While a line is out (#ui.fishing) or a catch is held up (#ui.catch-on) the HUD that has
-   nothing to do with it steps aside; the player chip, the gems and the Menu stay. The fishing bar is one slim strip at the bottom edge,
-   the catch one card in the same place. */
+   nothing to do with it steps aside; the player chip, the gems and the Menu stay. The fishing button
+   (fishTouch3d.css) is at the bottom edge, the catch one card in the same place. */
 #ui > :is(.g2, .hotbar, .side-buttons, .rot3d, .letter-env, .orders-strip) { transition: opacity 200ms; }
 #ui:is(.fishing, .catch-on) > :is(.g2, .hotbar, .side-buttons, .rot3d, .letter-env, .orders-strip) {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-}
-#ui.fishing .fish-bar.ui-panel {
-  left: 50%;
-  bottom: calc(var(--fish-lift, 10px) + env(safe-area-inset-bottom));
-  width: min(420px, calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)));
-  grid-template: 'head head' auto 'note note' auto 'track tap' 34px 'meter tap' 16px / 1fr 64px;
-  gap: 4px 8px;
-  padding: 6px 8px 8px;
-  border-radius: 10px;
-}
-#ui .fish-bar .fish-head { grid-area: head; min-height: 24px; padding-right: 36px; }
-#ui .fish-bar .fish-text { font-size: 14px; line-height: 1.2; transition: opacity 250ms; }
-#ui .fish-bar.fish-read .fish-text { opacity: 0; }
-#ui .fish-bar .fish-note { grid-area: note; margin: 0; }
-/* One short line at a time once a fish bites (ui/fishBar.ts reelLines). */
-#ui .fish-bar:is([data-phase='bite'], [data-phase='reel']) .fish-note { display: none; }
-#ui .fish-bar .fish-track { grid-area: track; height: 34px; }
-#ui .fish-bar .fish-meter { grid-area: meter; height: 16px; border-width: 1px; position: relative; border-radius: 8px; }
-#ui .fish-bar .fish-pct { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; font-size: 11px; line-height: 1; color: #fff; text-shadow: 0 1px 0 #181425, 0 0 3px #181425; pointer-events: none; }
-/* UNDERWATER (owner 23 Dec): soft water behind the fish, light from above, a few small bubbles. Smooth, not the hard bands. */
-#ui .fish-bar .fish-track {
-  border-radius: 10px;
-  overflow: hidden;
-  background-image:
-    linear-gradient(rgba(228, 59, 68, calc(var(--tension, 0) * 0.28)), rgba(228, 59, 68, calc(var(--tension, 0) * 0.28))),
-    radial-gradient(60px 26px at 22% 0, rgba(44, 232, 245, 0.55), transparent 70%),
-    radial-gradient(90px 30px at 68% 10%, rgba(44, 232, 245, 0.35), transparent 70%),
-    radial-gradient(70px 22px at 45% 100%, rgba(62, 137, 72, 0.35), transparent 70%),
-    linear-gradient(to bottom, #2aa7dd, #124e89 55%, #0a2a52);
-}
-/* The bubbles rise; the layer lies over the water, under the catch box and the fish. */
-#ui .fish-bar .fish-track::before {
-  background:
-    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.1) 1.5px, rgba(255, 255, 255, 0.75) 2.5px, transparent 3.5px) 12px 0 / 71px 34px repeat,
-    radial-gradient(circle at 50% 50%, transparent 0.5px, rgba(255, 255, 255, 0.65) 1.5px, transparent 2.5px) 40px 0 / 47px 34px repeat,
-    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.5) 1px, transparent 2px) 3px 0 / 29px 34px repeat;
-  opacity: 0.6;
-  filter: blur(0.4px);
-  animation: fish-bubbles 3.6s linear infinite;
-}
-#ui .fish-bar .fish-box, #ui .fish-bar .fish-fish { z-index: 1; }
-@keyframes fish-bubbles { to { background-position: 12px -34px, 40px -68px, 3px -34px; } }
-@media (prefers-reduced-motion: reduce) {
-  #ui .fish-bar .fish-track::before { animation: none; }
-}
-/* The Hold button: small, at the side; a press anywhere does the same. */
-#ui .fish-bar .fish-tap { grid-area: tap; flex-direction: column; gap: 0; min-height: 48px; min-width: 0; padding: 0; font-size: 13px; letter-spacing: 0; }
-#ui .fish-bar .fish-tap .pixel-icon { width: 20px; height: 20px; }
-#ui .fish-bar[data-phase='bite'] .fish-tap { grid-area: 3 / 1 / 5 / 3; flex-direction: row; gap: 8px; }
-#ui.fishing .fish-bar.ui-panel:is([data-phase='wait'], [data-phase='done']) { grid-template: 'head' auto 'note' auto / 1fr; }
-@media (max-width: 680px) {
-  /* Owner 23 Dec: the thumb rests at the very bottom, so the strip sits above it. */
-  #ui { --fish-lift: clamp(96px, 17vh, 150px); }
-  #ui:has(.fish-bar:not([hidden])) { --fish-bar-h: 108px; }
-  #ui.fishing .toast.toast.ui-hud:not([hidden]) { bottom: calc(var(--fish-lift) + 118px + env(safe-area-inset-bottom)); }
 }
 
 /* ---------- The catch card ---------- */

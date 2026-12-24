@@ -18,23 +18,6 @@ export interface FishBarHooks {
   /** The hold began (true) or ended (false): the button, the track or Space. */
   onHold(on: boolean): void;
   onStop(): void;
-  /** The 3D game: a drawn picture of the pond with the meter in it (three/game/fishPicture.ts); the bar's own parts then lie over it, unseen. */
-  picture?: FishPicture;
-}
-
-/** What the bar tells the picture (`el` = the bar, `state` = everything it shows). */
-export interface FishPicture {
-  live(on: boolean, el: HTMLElement): void;
-  show(state: FishPictureState): void;
-}
-export interface FishPictureState {
-  phase: FishPhase;
-  nibble: boolean;
-  reel: ReelView | null;
-  rank: Rank;
-  chest: SurpriseTier | null;
-  tension: number;
-  catching: boolean;
 }
 
 /** What the reel shows: positions in bar units (0 to FISH_BAR), the catch bar (0 to FISH_REEL_FULL). */
@@ -59,8 +42,6 @@ export interface FishBar {
   /** SURPRISE LADDER V5: a chest of this tier is on the line (its picture rides the track, `reelText` replaces the reel line); null = a
    *  fish again. A new show() clears it. */
   chest(tier: SurpriseTier | null, reelText?: string): void;
-  /** The drawn picture (hooks.picture) on or off; until the line is in the water (`waiting`) only the words and the X show. */
-  picture(on: boolean, waiting?: boolean): void;
 }
 
 const TEXT: Record<FishPhase, string> = {
@@ -193,12 +174,6 @@ export function createFishBar(parent: HTMLElement, hooks: FishBarHooks): FishBar
     setRank(meter, null, inReel ? rank : null);
     setRank(track, null, inReel ? rank : null);
   };
-  /** The drawn picture: what it shows now. */
-  let drawnLook: 'off' | 'soon' | 'on' = 'off';
-  let onLine: SurpriseTier | null = null;
-  const paint = (phase: FishPhase, rank: Rank, reel: ReelView | null, tension = 0, catching = false): void => {
-    if (drawnLook === 'on') hooks.picture?.show({ phase, nibble: nibbling, reel, rank, chest: onLine, tension, catching });
-  };
   const pct = (v: number): string => `${Math.max(0, Math.min(100, (v / FISH_BAR) * 100))}%`;
 
   return {
@@ -213,10 +188,7 @@ export function createFishBar(parent: HTMLElement, hooks: FishBarHooks): FishBar
       this.chest(null);
       window.clearTimeout(lineTimer);
       root.classList.remove('fish-read');
-      if (!on) {
-        hold(false);
-        this.picture(false);
-      }
+      if (!on) hold(false);
       drawn = '';
       if (on) this.set('wait', 'common');
     },
@@ -233,7 +205,6 @@ export function createFishBar(parent: HTMLElement, hooks: FishBarHooks): FishBar
       }
       if (!inReel) {
         track.classList.remove('catching', 'draining');
-        paint(phase, rank, null);
         return;
       }
       box.style.left = pct(reel.boxPos - reel.boxSize / 2);
@@ -252,26 +223,14 @@ export function createFishBar(parent: HTMLElement, hooks: FishBarHooks): FishBar
       track.classList.toggle('catching', f.catching);
       track.classList.toggle('draining', f.draining);
       track.style.setProperty('--tension', f.tension.toFixed(2));
-      paint(phase, rank, reel, f.tension, f.catching);
-    },
-    picture(on, waiting = false) {
-      const want = !on || !hooks.picture ? 'off' : waiting ? 'soon' : 'on';
-      if (want === drawnLook) return;
-      drawnLook = want;
-      root.classList.toggle('fish-drawn', want !== 'off');
-      root.classList.toggle('fish-soon', want === 'soon');
-      if (want !== 'soon') hooks.picture?.live(want === 'on', root);
-      if (want === 'on') paint('wait', 'common', null);
     },
     nibble() {
       nibbling = true;
       if (root.dataset.phase !== 'wait') return;
       text.textContent = NIBBLE_TEXT;
       water.setState('nibble');
-      paint('wait', 'common', null);
     },
     chest(tier, reelText = '') {
-      onLine = tier;
       chestIcon?.remove();
       chestIcon = tier ? pixelIcon(`surprise_chest_${tier}` as IconName) : null;
       if (chestIcon) fish.appendChild(chestIcon);

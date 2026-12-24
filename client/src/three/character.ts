@@ -9,11 +9,19 @@ import { U } from './kit.ts';
 import { prefersReducedMotion } from './core/drawer3d.ts';
 import { figureOf } from './people/figure3d.ts';
 import { bodyMesh, loadBody, onBody } from './people/body3d.ts';
-import { HELD_TIP, heldModel, isSword, ROD_JOINT, ROD_SEGS, STRIKE_TOOLS, type ToolShapes } from './people/held3d.ts';
+import { HELD_TIP, heldModel, isSword, ROD_CRANK, ROD_CRANK_GRIP, ROD_JOINT, ROD_SEGS, STRIKE_TOOLS, type ToolShapes } from './people/held3d.ts';
 /** Scratch for Character.bendHeld. */
 const BEND_V = new THREE.Vector3();
 const BEND_AXIS = new THREE.Vector3();
 const BEND_Q = new THREE.Quaternion();
+/** Scratch for Character.reachReel, and the gestures with both hands on the rod. */
+const REACH_TO = new THREE.Vector3();
+const REACH_SIDE = new THREE.Vector3();
+const REACH_ELBOW = new THREE.Vector3();
+const REACH_DOWN = new THREE.Vector3(0, -1, 0);
+const REACH_Q = new THREE.Quaternion();
+const REACH_Q2 = new THREE.Quaternion();
+const ROD_GESTURES: ReadonlySet<Gesture> = new Set<Gesture>(['cast', 'angle', 'bite', 'reel', 'land']);
 import { STRIKE_NUDGE_AMP, STRIKE_NUDGE_MS, strikeTiming } from './people/strike.ts';
 import type { HeldId, Look } from './people/look3d.ts';
 import { faceFor, gestureBlend, JOINTS, poseFor, type BodyState, type Gesture, type JointName, type Mood, type Pose } from './people/pose3d.ts';
@@ -66,6 +74,10 @@ export class Character {
   private gestAt = 0;
   /** 0..1 how hard the fish pulls while the gesture is 'reel' (game/lakePlay3d.ts), or how far the tap's lever is over ('pour'). */
   pull = 0;
+  /** The reel's crank (radians, FISHING IN THE WORLD 24 Dec): the caller turns it while the angler winds; the other hand goes round with it. */
+  wind = 0;
+  /** 0..1: how much the other hand is on the reel (eased). */
+  private reach = 0;
   /** 'pour': the lever is in the left hand. */
   left = false;
   /** O20: how big the current strike plays (reduced motion = a nudge). */
@@ -346,6 +358,33 @@ export class Character {
     }
   }
 
+  /** FISHING IN THE WORLD (24 Dec): the free hand on the reel's crank, whatever the pose: a two-bone reach from the shoulder. When the rod is
+   *  out of its reach (the wind-up) the arm stretches toward it. */
+  private reachReel(dt: number): void {
+    const on = this.heldBend && this.gest !== null && ROD_GESTURES.has(this.gest);
+    this.reach += ((on ? 1 : 0) - this.reach) * Math.min(1, dt * 14);
+    const crank = this.heldBend ? this.heldObj?.getObjectByName(ROD_CRANK) : undefined;
+    if (!crank || this.reach < 0.01) return;
+    crank.rotation.x = this.wind;
+    const [arm, fore, hand] = [this.bone('armL'), this.bone('foreL'), this.bone('handL')];
+    const grip = crank.getObjectByName(ROD_CRANK_GRIP)!;
+    grip.updateWorldMatrix(true, false);
+    const to = arm.parent!.worldToLocal(grip.getWorldPosition(REACH_TO)).sub(arm.position);
+    const [up, low] = [BLOCKY.upper, BLOCKY.fore + BLOCKY.hand * 0.5];
+    const hold = this.reach * Math.max(0, Math.min(1, 1 - (to.length() - up - low) / 0.22));
+    const far = Math.min(up + low - 0.004, Math.max(Math.abs(up - low) + 0.01, to.length()));
+    to.normalize();
+    // The elbow gives way down and outward.
+    const side = REACH_SIDE.set(-0.7, -1, -0.1).addScaledVector(to, -(to.x * -0.7 + to.y * -1 + to.z * -0.1)).normalize();
+    const cos = (up * up + far * far - low * low) / (2 * up * far);
+    const sin = Math.sqrt(Math.max(0, 1 - cos * cos));
+    const elbow = REACH_ELBOW.copy(to).multiplyScalar(cos).addScaledVector(side, sin);
+    arm.quaternion.slerp(REACH_Q.setFromUnitVectors(REACH_DOWN, elbow), hold);
+    const rest = to.multiplyScalar(far).addScaledVector(elbow, -up).normalize().applyQuaternion(REACH_Q2.copy(REACH_Q).invert());
+    fore.quaternion.slerp(REACH_Q.setFromUnitVectors(REACH_DOWN, rest), hold);
+    hand.quaternion.slerp(REACH_Q.identity(), hold);
+  }
+
   private bone(n: BoneName): THREE.Bone {
     return this.bones[BONE_INDEX[n]]!;
   }
@@ -446,6 +485,7 @@ export class Character {
     const dy = hipY - hips.position.y;
     hips.position.y += Math.abs(dy) < 0.06 || this.gest === 'cheer' ? dy : dy * k;
     hips.position.z += (hipZ - hips.position.z) * k;
+    if (this.heldBend || this.reach > 0) this.reachReel(dt);
     this.faceUpdate(t);
     this.place();
     // Seated or lying: the body is higher over the floor, so the disc shrinks a little; lying stretches it.

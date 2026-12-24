@@ -20,12 +20,13 @@ export type Gesture = FishGesture | 'wave' | 'cheer' | 'holdup' | 'eat' | 'drink
  *  R22-KITCHEN-3 'stir': the player's own arm goes round over the pan (also scrubbing at the sink).
  *  24 DEC 'pour': at the tap (tavern/tavernLife3d.ts): one hand up at the lever, the other on the counter; PoseIn.pull 1 = the lever is pulled. */
 export type GuestGesture = 'drum' | 'call' | 'warm' | 'knit' | 'stir' | 'pour';
-/** 24 DEC the angler (game/lakePlay3d.ts): 'cast' once over CAST_POSE_MS, 'angle' = both hands on the rod, waiting, 'reel' = winding the line
- *  in and leaning back against the fish (PoseIn.pull). */
-export type FishGesture = 'cast' | 'angle' | 'reel';
+/** 24 DEC the angler (game/lakePlay3d.ts): 'cast' once over CAST_POSE_MS, 'angle' = both hands on the rod, waiting, 'bite' = the start when
+ *  the bobber goes, 'reel' = leaning back against the fish (PoseIn.pull 0 = giving line .. 1 = it pulls hard), 'land' = the last heave, 'showfish' =
+ *  the catch held up by one hand. The hand on the reel follows the crank (Character.wind). */
+export type FishGesture = 'cast' | 'angle' | 'bite' | 'reel' | 'land' | 'showfish';
 /** The cast: rod back over the shoulder, whipped forward (the line leaves at CAST_LOOSE_MS), both hands on the rod. */
-export const CAST_POSE_MS = 620;
-export const CAST_LOOSE_MS = 230;
+export const CAST_POSE_MS = 820;
+export const CAST_LOOSE_MS = 430;
 /** D6: the 'call' posture waves for this long (s) at the start of every WAIT_CALL_EVERY_S. */
 export const WAIT_CALL_WAVE_S = 1.2;
 export const WAIT_CALL_EVERY_S = 3;
@@ -45,6 +46,7 @@ export function gestureBlend(g: Gesture | null): number {
   if (g === 'cheer') return 40; // the crouch and the landing keep the boots on the floor
   if (g === 'cast') return 45;
   if (g === 'wave' || g === 'reel') return 18;
+  if (g === 'bite' || g === 'land') return 24;
   if (isEmoteGesture(g)) return 28; // EMOTES 3D: the chuckle shake and the beats must not be smoothed away; loops ease in themselves
   return 12;
 }
@@ -262,15 +264,27 @@ function playStrike(o: Pose, ms: number, durMs: number, S: StrikeKeys, amp: numb
   mixKeys(o, a, b, strikeEase(phase, k), walk, amp, S.rest);
 }
 
-/** Both hands on the rod, low in front; the rod points forward and up over the water. */
-const ANGLE: Key = { armR: [-0.62, 0, 0], foreR: [-0.75, 0, 0], handR: [1.32, 0, 0], armL: [-0.75, 0, 0.12], foreL: [-0.95, 0, 0.1], handL: [0, 0, 0], chest: [0.03, 0, 0], head: [0.02, 0, 0], footL: 0.05, hipZ: 0.02 };
-/** The fish pulls hard: weight on the back foot, the whole doll leans away and the rod stands up. */
-const PULL: Key = { ...ANGLE, armR: [-0.85, 0, 0.05], foreR: [-0.95, 0, 0], handR: [1.25, 0, 0], armL: [-0.95, 0, 0.12], foreL: [-1.0, 0, 0.1], chest: [-0.24, 0, 0], head: [0.16, 0, 0], footL: 0.05, hipZ: -0.015, squash: 0.03 };
+/** THE ANGLER (sheet visposes, 24 Dec). The right fist holds the rod in front of the belly, the right shoulder a little back, so the left hand
+ *  can be on the reel: that arm is not a key, it follows the crank (Character reachReel); its angles here only count without the jointed rod. */
+const REEL_ARM: Key = { armL: [-0.95, 0, 0.35], foreL: [-0.5, 0, 0.1], handL: [0, 0, 0] };
+const READY: Key = { ...REEL_ARM, armR: [-0.87, 0.11, -0.52], foreR: [0, 0, 0], handR: [0.75, -0.16, 0.21], chest: [0, 0.25, 0], head: [-0.02, -0.22, 0], footL: 0.05, hipZ: 0.02 };
+/** Waiting: the rod low over the water, the look along the line. */
+const ANGLE: Key = { ...REEL_ARM, armR: [-0.85, 0.1, -0.5], foreR: [0, 0, 0], handR: [0.95, -0.03, 0.31], chest: [0.03, 0.25, 0], head: [0.05, -0.22, 0], footL: 0.05, hipZ: 0.02 };
+/** The bite: a start backwards, shoulders up, the rod tight in both hands. */
+const BITE: Key = { ...REEL_ARM, armR: [-0.93, 0.15, -0.49], foreR: [0, 0, 0], handR: [0.97, -0.05, 0.21], chest: [-0.14, 0.2, 0], head: [0.1, -0.18, 0], footL: 0.09, hipZ: -0.02, squash: -0.06 };
+/** The reel: giving line (leaning after the fish) .. the fish pulls hard (weight on the back foot, the whole doll leans away, rod up). */
+const GIVE: Key = { ...REEL_ARM, armR: [-1.02, 0.21, -0.52], foreR: [0, 0, 0], handR: [0.99, -0.08, 0.23], chest: [0.12, 0.2, 0], head: [-0.04, -0.18, 0], footL: 0.12, hipZ: 0.045 };
+const PULL: Key = { ...REEL_ARM, armR: [-0.77, 0.04, -0.49], foreR: [0, 0, 0], handR: [0.69, -0.12, 0.21], chest: [-0.34, 0.25, 0], head: [0.2, -0.2, 0], footL: 0.11, hipZ: -0.02, squash: 0.02 };
+/** The fish comes out of the water: the last big heave, rod high. */
+const LAND: Key = { ...REEL_ARM, armR: [-0.92, 0.16, -0.55], foreR: [0, 0, 0], handR: [0.82, -0.1, 0.3], chest: [-0.4, 0.25, 0], head: [0.12, -0.2, 0], footL: 0.12, hipZ: -0.02, squash: -0.05 };
+/** One-handed proud: the fish hangs from the left hand up beside the head, the rod stands in the right. */
+const SHOW: Key = { armR: [-0.35, 0.22, 0.69], foreR: [0, 0, 0], handR: [-0.22, 0.54, -0.37], armL: [-0.5, 0, -2.2], foreL: [0, 0, 0], handL: [0, 0, 0], chest: [-0.06, -0.1, 0.05], head: [-0.06, -0.1, -0.05] };
 const CAST: Keys = [
-  [0, ANGLE],
-  [0.27, { armR: [-2.2, 0, 1.0], foreR: [-0.4, 0, 0], handR: [0.9, 0, 0], armL: [-1.0, 0, -0.3], foreL: [-0.5, 0, 0], handL: [0, 0, 0], chest: [-0.12, 0.38, 0], head: [0, -0.28, 0], footL: 0.07, hipZ: -0.02, squash: -0.03, arc: 0.3 }],
-  [0.42, { armR: [-1.45, 0, 0.1], foreR: [-0.05, 0, 0], handR: [1.6, 0, 0], armL: [0.45, 0, -0.5], foreL: [-0.4, 0, 0], handL: [0, 0, 0], chest: [0.2, -0.36, 0], head: [-0.08, 0.26, 0], footL: 0.13, hipZ: 0.035, squash: 0.03 }],
-  [0.62, { armR: [-1.3, 0, 0.1], foreR: [-0.15, 0, 0], handR: [1.5, 0, 0], armL: [0.3, 0, -0.42], foreL: [-0.4, 0, 0], handL: [0, 0, 0], chest: [0.14, -0.28, 0], head: [-0.05, 0.2, 0], footL: 0.13, hipZ: 0.03 }],
+  [0, READY],
+  [0.34, { ...REEL_ARM, armR: [-1.79, 0.09, 0.27], foreR: [0, 0, 0], handR: [0.84, 0.23, -0.49], chest: [-0.2, 0.7, 0], head: [0.04, -0.5, 0], footL: 0.09, hipZ: -0.015, squash: 0.02 }],
+  [0.44, { ...REEL_ARM, armR: [-1.79, 0.09, 0.27], foreR: [0, 0, 0], handR: [0.74, 0.23, -0.49], chest: [-0.24, 0.74, 0], head: [0.05, -0.52, 0], footL: 0.09, hipZ: -0.02, squash: 0.03 }],
+  [0.58, { ...REEL_ARM, armR: [-1.24, 0.73, -0.59], foreR: [0, 0, 0], handR: [1.45, 0.15, 0.37], chest: [0.28, -0.05, 0], head: [-0.16, 0.04, 0], footL: 0.17, hipZ: 0.05, squash: -0.04 }],
+  [0.76, { ...REEL_ARM, armR: [-1.24, 0.6, -0.59], foreR: [0, 0, 0], handR: [1.3, 0.1, 0.35], chest: [0.2, 0.05, 0], head: [-0.1, -0.05, 0], footL: 0.17, hipZ: 0.04 }],
   [1, ANGLE],
 ];
 
@@ -645,23 +659,44 @@ export function poseFor(p: PoseIn): Pose {
       playKeys(o, Math.min(1, (p.gt ?? 0) / (CAST_POSE_MS / 1000)), CAST, p.walkMix);
       break;
     }
-    case 'angle':
-    case 'reel': {
-      const pull = p.gesture === 'reel' ? Math.min(1, Math.max(0, p.pull ?? 0)) : 0;
-      const { x: bx, y: by } = r.chest;
+    case 'angle': {
+      const { x: bx } = r.chest;
       const look = r.head.y;
-      mixKeys(o, ANGLE, PULL, pull, p.walkMix);
+      mixKeys(o, ANGLE, ANGLE, 0, p.walkMix);
       r.chest.x += bx;
-      r.chest.y += by;
-      if (p.gesture === 'reel') {
-        // The left hand winds beside the rod, slower the harder it pulls; the body works along.
-        const a = (p.gt ?? t) * 13;
-        r.armL.x += Math.sin(a) * 0.16;
-        r.foreL.x += Math.cos(a) * 0.24;
-        r.chest.x += Math.sin(a) * 0.02;
-        r.chest.z += Math.sin((p.gt ?? t) * 7) * 0.05 * pull;
-        r.armR.x += Math.sin((p.gt ?? t) * 7.7) * 0.06 * pull;
-      } else r.head.y = look * 0.6;
+      r.head.y += look * 0.6;
+      break;
+    }
+    case 'bite': {
+      // It jumps back past the pose and settles; the rod trembles while the bobber is gone.
+      const at = p.gt ?? 1;
+      mixKeys(o, ANGLE, BITE, 1 + 0.45 * Math.exp(-at * 9) * Math.cos(at * 22), p.walkMix);
+      r.armR.x += Math.sin(at * 38) * 0.025;
+      break;
+    }
+    case 'reel': {
+      const pull = Math.min(1, Math.max(0, p.pull ?? 0));
+      mixKeys(o, GIVE, PULL, pull, p.walkMix);
+      // Fighting: the body rocks with the fish, harder the tighter the line.
+      const at = p.gt ?? t;
+      r.chest.z += Math.sin(at * 6.3) * 0.05 * pull;
+      r.chest.x += Math.sin(at * 9) * 0.025;
+      r.armR.x += Math.sin(at * 7.7) * 0.05 * pull;
+      break;
+    }
+    case 'land': {
+      const at = p.gt ?? 1;
+      mixKeys(o, PULL, LAND, 1 + 0.35 * Math.exp(-at * 7) * Math.sin(at * 16), p.walkMix);
+      break;
+    }
+    case 'showfish': {
+      const at = p.gt ?? 1;
+      const { x: bx } = r.chest;
+      mixKeys(o, SHOW, SHOW, 0, p.walkMix);
+      r.chest.x += bx;
+      // Up with a little overshoot, then a slow proud sway.
+      r.armL.z -= 0.25 * Math.exp(-at * 6) * Math.sin(at * 14);
+      r.chest.z += Math.sin(t * 2) * 0.03;
       break;
     }
     case 'pour': {
@@ -778,12 +813,15 @@ export function faceFor(mood: Mood, gesture: Gesture | null, blink: boolean, t: 
     default:
       break;
   }
-  if (gesture === 'cheer' || gesture === 'holdup') {
+  if (gesture === 'cheer' || gesture === 'holdup' || gesture === 'showfish' || gesture === 'land') {
     f.joy = true;
     f.mouth = 'o';
   } else if (gesture === 'wave') {
     f.mouth = 'smile';
-  } else if (gesture === 'reel' || gesture === 'cast') {
+  } else if (gesture === 'bite') {
+    f.mouth = 'o';
+    f.eyes = 1.15;
+  } else if (gesture === 'reel') {
     f.mouth = 'o';
   } else if (gesture === 'eat') {
     f.mouth = Math.sin(t * 14) > 0 ? 'o' : 'flat';
