@@ -26,6 +26,15 @@ export function setPeopleRim(color: string): void {
   rimColor.value.set(color);
 }
 
+/** Draws something without the rim (the ink-lined doll of a drawn screen: tavern/tapDoll3d.ts), then puts it back. */
+export function withoutRim(draw: () => void): void {
+  const kept = rimColor.value;
+  rimColor.value = NO_RIM;
+  draw();
+  rimColor.value = kept;
+}
+const NO_RIM = new THREE.Color(0);
+
 function rimmed(base: THREE.Material, extra?: typeof addSheen, extraKey = 'sheen'): THREE.Material {
   if (!(base instanceof THREE.MeshStandardMaterial)) return base;
   const m = base.clone();

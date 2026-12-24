@@ -1,6 +1,6 @@
 // THE TAP CLOSE BY (owner 24 Dec: "make the tap like activity-ui.png, with the meter in the tap itself"; drawn after the sheets v2-tap-*): while a pour waits, this drawing comes up: a
 // brass tap with the sight glass built INTO its pillar, a lever that goes over with your finger, a mug on the drip tray that fills, foams and runs
-// over, the cosy bar behind it and the guest who waits. Drawn in code (drawn/ink.ts) in the units of the sheet (1024 wide).
+// over, the cosy bar behind it and your own doll at the lever (tapDoll3d.ts). Drawn in code (drawn/ink.ts) in the units of the sheet (1024 wide).
 // On a phone it is the whole screen under the HUD, on a wide screen a framed picture beside the room. The tap on the bar itself
 // has the same build (models/tavernCraft.ts tapStand). Look only: every number comes from pour3d.ts.
 import { closePlace, type Place } from '../drawn/place.ts';
@@ -25,11 +25,16 @@ export interface TapLook {
   spit: boolean;
   /** After the release: how it came out. */
   result: 'under' | 'perfect' | 'over' | null;
-  /** The one you pour for: skin and shirt; null = left. */
   /** What the window shows. */
   out?: Outside;
-  guest: { skin: string; shirt: string } | null;
+  /** Paints your own doll behind the tap (tapDoll3d.ts); null = no picture of it (then the bar stands empty). */
+  doll?: ((at: DollAt, dt: number, res: number) => DollFrame | null) | null;
 }
+export type DollMood = 'calm' | 'glad' | 'shock';
+/** What the doll must do now: `grip` = where the lever is held (sheet), `pull` 0..1 how far it is over. */
+export interface DollAt { grip: [number, number]; pull: number; mood: DollMood; still: boolean }
+/** The doll's picture (`pw` x `ph` px; the part round its forearms and hands alone lies right under that), the part of the sheet it covers, and where its free hand rests. */
+export interface DollFrame { pic: CanvasImageSource; pw: number; ph: number; x: number; y: number; w: number; h: number; rest: readonly [number, number] }
 
 /** The part of the sheet that must be seen: the tray from side to side, the lever's top to the tray's foot. */
 const VIEW = { mid: 493, wide: 850, top: 352, foot: 1306 };
@@ -45,6 +50,8 @@ const NOZZLE = { x: 440, y: 716 };
 const VALVE = { x: 328, y: 618 };
 const LEVERS = [['#e5464a', '#c1252b', '#84121c'], ['#4fb765', '#2c8a49', '#155a30']] as const;
 const LINE = '#48301f';
+/** How far the lever goes over (radians). */
+const PULLED = 0.5;
 
 type Band = { bottom: number; height: number };
 /** The mug's fill for a level of the gauge: the green lies at a full mug with its head on the rim. Pure. */
@@ -402,38 +409,10 @@ function foam(g: Pen, t: number, m: MugState, live: number): void {
   if (o < 0.12) ink(g, shape(`M${x + 10} ${top + 7} C${x + 50} ${top + 25} ${x + w - 50} ${top + 25} ${x + w - 10} ${top + 7}`), null, 6, '#e6e9f2');
 }
 
-/** The guest behind the bar: a plain doll in their own skin and shirt colour. */
-function guest(g: Pen, k: TapLook, t: number, still: boolean): void {
-  if (!k.guest) return;
-  const { skin, shirt } = k.guest;
-  const glad = k.result === 'perfect';
-  const shock = k.phase === 'over' || k.result === 'over';
-  const line = '#57331d';
-  g.save();
-  g.translate(786, 712 + (still ? 0 : glad ? -Math.abs(Math.sin(t * 9)) * 16 : Math.sin(t * 1.9) * 2.5));
-  ink(g, shape('M-64 30 V-34 C-64 -78 -40 -98 -6 -98 H10 C44 -98 64 -78 64 -34 V30 Z'), ramp(g, -64, 0, 64, 0, [[0, mix(shirt, '#5a3216', 0.24)], [0.3, mix(shirt, '#ffffff', 0.14)], [1, mix(shirt, '#5a3216', 0.3)]]), 6, line);
-  ink(g, shape('M-60 -76 C-84 -60 -96 -26 -98 -10 C-98 6 -72 8 -66 -6 C-60 -22 -56 -40 -52 -52 Z'), mix(shirt, '#5a3216', 0.08), 6, line);
-  ink(g, shape('M60 -76 C84 -60 96 -26 98 -10 C98 6 72 8 66 -6 C60 -22 56 -40 52 -52 Z'), mix(shirt, '#5a3216', 0.16), 6, line);
-  ink(g, shape('M-64 -22 H64 V-4 H-64 Z'), '#7d4420', 4, line);
-  ink(g, rbox(-98, -16, 34, 30, 13), skin, 5, line);
-  ink(g, rbox(64, -16, 34, 30, 13), skin, 5, line);
-  const face = shape('M-22 -252 H22 C60 -252 80 -232 80 -194 V-160 C80 -122 62 -104 22 -104 H-22 C-62 -104 -80 -122 -80 -160 V-194 C-80 -232 -60 -252 -22 -252 Z');
-  ink(g, face, ramp(g, 0, -252, 0, -104, [[0, mix(skin, '#ffffff', 0.25)], [0.4, skin], [1, mix(skin, '#8a4a22', 0.26)]]), 0);
-  g.fillStyle = 'rgba(255,255,255,.35)';
-  g.fill(ell(-22, -238, 40, 7));
-  ink(g, face, null, 6, line);
-  const dark = '#1b1412';
-  // It waits, blinks, is glad of a perfect mug and stares at one that runs over.
-  for (const ex of [-37, 17]) {
-    if (glad) ink(g, shape(`M${ex - 14} -166 Q${ex} -188 ${ex + 14} -166`), null, 8, dark);
-    else if (shock) {
-      ink(g, ell(ex - 1, -176, 16, 17), dark, 0);
-      ink(g, ell(ex - 5, -183, 5), '#fff', 0);
-    } else if (!still && t % 3.7 < 0.12) ink(g, shape(`M${ex - 7} -164 H${ex + 7}`), null, 7, dark);
-    else ink(g, rbox(ex - 8, -186, 16, 38, 8), dark, 0);
-  }
-  g.restore();
-}
+/** The doll's hand holds the lever here (the lever's own length from the ball). */
+const HOLD = 122;
+/** Where that is on the sheet with the lever this far over. Pure. */
+export const gripAt = (turn: number): [number, number] => [TAP.x + VALVE.x + Math.sin(turn) * HOLD, TAP.y + VALVE.y - Math.cos(turn) * HOLD];
 
 /** The living drawing: it keeps the spring of the lever, the falling stream and the settling foam between frames. */
 export class TapDrawing {
@@ -465,15 +444,36 @@ export class TapDrawing {
     const where = `${at.k}|${at.ux}|${at.uy}`;
     const out = k.out ?? FAIR;
     this.far.lay(g, `${where}|${out.hours}${out.snow}`, (p) => wall(p, at.uy - 10, out));
-    guest(g, k, t, still);
+    const grip = gripAt(this.pull);
+    const mood = k.result === 'perfect' ? 'glad' : k.phase === 'over' || k.result === 'over' ? 'shock' : 'calm';
+    const res = g.getTransform().a;
+    const doll = k.doll?.({ grip, pull: Math.min(1, Math.max(0, this.pull / PULLED)), mood, still }, dt, res) ?? null;
+    if (doll) {
+      g.save();
+      // Its soft shade on the wall, to the same side as the window's and the shelf's.
+      g.shadowColor = 'rgba(50,34,26,.34)';
+      g.shadowBlur = 14 * res;
+      g.shadowOffsetX = 17 * res;
+      g.shadowOffsetY = 20 * res;
+      g.drawImage(doll.pic, 0, 0, doll.pw, doll.ph, doll.x, doll.y, doll.w, doll.h);
+      g.restore();
+    }
     this.near.lay(g, where, (p) => {
       counter(p);
       p.translate(TAP.x, TAP.y);
       pillar(p);
     });
+    if (doll) {
+      g.fillStyle = 'rgba(44,28,20,.3)';
+      g.fill(ell(doll.rest[0] + 9, doll.rest[1] + 21, 40, 9));
+    }
+    g.save();
+    g.translate(TAP.x, TAP.y);
+    lever(g, k.slot, this.pull);
+    g.restore();
+    if (doll) g.drawImage(doll.pic, 0, doll.ph, doll.pw, doll.ph, doll.x, doll.y, doll.w, doll.h); // its hands, over the lever and the bar
     g.translate(TAP.x, TAP.y);
     gauge(g, k, t);
-    lever(g, k.slot, this.pull);
     spout(g);
     const m = { fill: k.level > 0.004 ? mugLevel(k.level, k.band) : 0, head: this.head, over: spill(k.level, k.band) };
     mug(g, k, t, m);
@@ -483,7 +483,7 @@ export class TapDrawing {
   }
 
   private step(k: TapLook, dt: number, still: boolean): void {
-    const want = k.run ? 0.5 : 0;
+    const want = k.run ? PULLED : 0;
     if (still) this.pull = want;
     else {
       this.speed += ((want - this.pull) * 520 - this.speed * 27) * dt;

@@ -372,23 +372,32 @@ export class Character {
     const crank = this.heldBend ? this.heldObj?.getObjectByName(ROD_CRANK) : undefined;
     if (!crank || this.reach < 0.01) return;
     crank.rotation.x = this.wind;
-    const [arm, fore, hand] = [this.bone('armL'), this.bone('foreL'), this.bone('handL')];
     const grip = crank.getObjectByName(ROD_CRANK_GRIP)!;
     grip.updateWorldMatrix(true, false);
-    const to = arm.parent!.worldToLocal(grip.getWorldPosition(REACH_TO)).sub(arm.position);
+    this.reachTo('L', grip.getWorldPosition(REACH_TO), this.reach, 0.22);
+  }
+
+  /** One hand to a point of the world, after update(): a two-bone reach from the shoulder, `share` of the way there (0..1). A point further than the arm
+   *  loses its hold over `slack` cells. Returns how far out of reach the point is (0 = the hand is on it). `at` is used up. */
+  reachTo(side: 'L' | 'R', at: THREE.Vector3, share = 1, slack = Infinity): number {
+    const [arm, fore, hand] = [this.bone(`arm${side}`), this.bone(`fore${side}`), this.bone(`hand${side}`)];
+    const out = side === 'L' ? -0.7 : 0.7;
+    const to = arm.parent!.worldToLocal(at).sub(arm.position);
     const [up, low] = [BLOCKY.upper, BLOCKY.fore + BLOCKY.hand * 0.5];
-    const hold = this.reach * Math.max(0, Math.min(1, 1 - (to.length() - up - low) / 0.22));
+    const over = to.length() - up - low;
+    const hold = share * Math.max(0, Math.min(1, 1 - over / slack));
     const far = Math.min(up + low - 0.004, Math.max(Math.abs(up - low) + 0.01, to.length()));
     to.normalize();
     // The elbow gives way down and outward.
-    const side = REACH_SIDE.set(-0.7, -1, -0.1).addScaledVector(to, -(to.x * -0.7 + to.y * -1 + to.z * -0.1)).normalize();
+    const bend = REACH_SIDE.set(out, -1, -0.1).addScaledVector(to, -(to.x * out - to.y - to.z * 0.1)).normalize();
     const cos = (up * up + far * far - low * low) / (2 * up * far);
     const sin = Math.sqrt(Math.max(0, 1 - cos * cos));
-    const elbow = REACH_ELBOW.copy(to).multiplyScalar(cos).addScaledVector(side, sin);
+    const elbow = REACH_ELBOW.copy(to).multiplyScalar(cos).addScaledVector(bend, sin);
     arm.quaternion.slerp(REACH_Q.setFromUnitVectors(REACH_DOWN, elbow), hold);
     const rest = to.multiplyScalar(far).addScaledVector(elbow, -up).normalize().applyQuaternion(REACH_Q2.copy(REACH_Q).invert());
     fore.quaternion.slerp(REACH_Q.setFromUnitVectors(REACH_DOWN, rest), hold);
     hand.quaternion.slerp(REACH_Q.identity(), hold);
+    return Math.max(0, over);
   }
 
   private bone(n: BoneName): THREE.Bone {

@@ -59,7 +59,7 @@ import { LivingTables3d } from './livingTables3d.ts';
 import { setupCasks3d } from './casks3d.ts';
 import { createPour3d } from './pour3d.ts';
 import { TAP } from '../models/stations.ts';
-import { LINEN, lookOf } from '../people/look3d.ts';
+import { LINEN } from '../people/look3d.ts';
 import { MugFill } from './mugFill3d.ts';
 import { drawnWorld } from '../drawn/scene.ts';
 import { outsideNow } from '../game/outsideNow.ts';
@@ -691,12 +691,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     chipRelease: () => pour.control.holdEnd(),
   });
   const pour = createPour3d(h.ui, {
-    guest: (id) => {
-      const g = store.view.guests.find((x) => x.id === id);
-      if (!g) return null;
-      const l = lookOf(g.look);
-      return { skin: paletteColor(l.skin[0]), shirt: l.top === LINEN ? '#e8dcc0' : paletteColor(l.topColor[0]) };
-    },
+    look: () => me.c.look,
     api,
     store,
     toast,
