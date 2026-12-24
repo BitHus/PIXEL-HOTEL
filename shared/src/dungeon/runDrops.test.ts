@@ -108,3 +108,38 @@ describe('ground drops in a run (OB-8 J2)', () => {
     expect(next.drops ?? []).toEqual([]);
   });
 });
+
+describe('a full run bag never destroys a find (owner 24 Dec)', () => {
+  const ids = ['wood', 'cloth', 'bone', 'crystal', 'copper_ore', 'iron_ore', 'mithril_ore', 'coal', 'gold_nugget', 'diamond', 'copper_bar', 'iron_bar'] as const;
+  const bag = { slots: ids.map((id) => ({ kind: 'material' as const, id, qty: 1 })), gold: 0, gems: 0 };
+  const lying: Drop = { id: 1, item: 'rune_stone', qty: 2, rank: 'rare', x: 300, y: 300, vx: 0, vy: 0, ageMs: 900, state: 'rest' };
+
+  it('lies at your feet, says so once, and comes by itself once a slot is free', () => {
+    const base = testRun();
+    let r: DungeonRun = { ...base, bag, drops: [{ ...lying, x: base.player.x + 40, y: base.player.y }] };
+    let said = 0;
+    for (let i = 0; i < 20; i++) {
+      r = step(r, [], 100, seededRng(1));
+      said += r.events.filter((e) => e.t === 'drop_full').length;
+    }
+    expect(said).toBe(1);
+    expect(r.drops).toHaveLength(1);
+    r = step({ ...r, bag: { ...r.bag, slots: r.bag.slots.slice(1) } }, [], 1500, seededRng(1));
+    expect(r.drops).toEqual([]);
+    expect(total(r.bag, 'rune_stone')).toBe(2);
+  });
+
+  it('leaving takes it along', () => {
+    const r = step({ ...testRun(), status: 'exit_choice', bag, drops: [lying] }, [{ t: 'choose_exit', choice: 'leave' }], 0, seededRng(1));
+    expect(total(r.banked, 'rune_stone')).toBe(2);
+    expect(r.lost.slots).toEqual([]);
+  });
+
+  it('going deeper it comes down with you and waits at the new stairs', () => {
+    const r = step({ ...testRun(), status: 'exit_choice', bag, drops: [lying] }, [{ t: 'choose_exit', choice: 'deeper' }], 0, seededRng(1));
+    expect(r.floor).toBe(2);
+    expect(r.drops).toHaveLength(1);
+    expect(r.drops![0]).toMatchObject({ item: 'rune_stone', qty: 2, rank: 'rare', full: true, x: r.player.x, y: r.player.y });
+    expect(r.lost.slots).toEqual([]);
+  });
+});

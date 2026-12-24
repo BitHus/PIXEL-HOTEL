@@ -52,7 +52,7 @@ import {
   DROP_POP_MS,
 } from '../config.ts';
 import { nextFloorPouches, openPouch, sweepPouches, tickPouches } from './minePouch.ts';
-import { dropsLoot, inMagnet, magnetStep, nextDropId, scatterArc, spawnDrops, stepDrops, type Drop } from '../drops.ts';
+import { dropsLoot, inMagnet, magnetStep, nextDropId, scatterArc, spawnDrops, stepDrops, type Drop, type DropItem } from '../drops.ts';
 import { gemStacks } from '../gemStacks.ts';
 import { POTION } from '../gear.ts';
 import { gemDrop, type GemSource } from '../gems.ts';
@@ -613,13 +613,31 @@ function collectGems(r: DungeonRun): void {
 }
 
 function addLoot(r: DungeonRun, loot: readonly (Loot & { rank?: Rank })[]): void {
-  const added = addToBag(r.bag, loot, r.player.bagSlots);
-  r.bag = added.bag;
-  for (const l of loot) r.events.push({ t: 'loot', item: l.item, qty: l.qty, ...(l.rank && l.rank !== 'common' ? { rank: l.rank } : {}) });
-  if (added.leftBehind.length > 0) {
-    r.lost = addToBag(r.lost, bagLoot({ slots: added.leftBehind, gold: 0, gems: 0 }), Infinity).bag;
-    for (const item of added.leftBehind) r.events.push({ t: 'left_behind', item });
+  layDown(r, putIn(r, loot, r.player.bagSlots));
+}
+
+/** Loot into the run bag; what does not fit comes back (never lost: owner 24 Dec). The 'loot' event counts what went in. */
+function putIn(r: DungeonRun, loot: readonly (Loot & { rank?: Rank })[], limit?: number): DropItem[] {
+  const rest: DropItem[] = [];
+  for (const l of loot) {
+    const added = addToBag(r.bag, [l], limit);
+    r.bag = added.bag;
+    const left = added.leftBehind.reduce((a, s) => a + (s.kind === 'material' ? s.qty : 1), 0);
+    if (l.qty > left) r.events.push({ t: 'loot', item: l.item, qty: l.qty - left, ...(l.rank && l.rank !== 'common' ? { rank: l.rank } : {}) });
+    if (left > 0) rest.push({ item: l.item, qty: left, ...(l.rank ? { rank: l.rank } : {}) });
   }
+  return rest;
+}
+
+/** What the bag had no room for lies at the player's feet (one pile per kind, "Bag full" once) and comes by itself once there is room. */
+function layDown(r: DungeonRun, rest: readonly DropItem[]): void {
+  if (rest.length === 0) return;
+  const piles = new Map<string, DropItem>();
+  for (const l of rest) piles.set(`${l.item}|${l.rank ?? ''}`, { ...l, qty: l.qty + (piles.get(`${l.item}|${l.rank ?? ''}`)?.qty ?? 0) });
+  const have = r.drops ?? [];
+  const { drops } = spawnDrops(r.player, [...piles.values()], nextDropId(have), Infinity);
+  r.drops = [...have, ...drops.map((d) => ({ ...d, full: true }))];
+  r.events.push({ t: 'drop_full', id: drops[0]!.id });
 }
 
 /**
@@ -651,20 +669,21 @@ function takeDrop(r: DungeonRun, d: Pick<Drop, 'item' | 'qty' | 'rank'>): boolea
 /** One tick of the ground drops: they land, fly to the player and go in the bag. */
 function tickDrops(r: DungeonRun): void {
   if (!r.drops || r.drops.length === 0) return;
-  const s = stepDrops(r.drops, r.player, TICK, (d) => takeDrop(r, d));
+  const s = stepDrops(r.drops, r.player, TICK, (d) => takeDrop(r, d), undefined, undefined, (d) => addToBag(r.bag, [d], r.player.bagSlots).leftBehind.length === 0);
   r.drops = s.drops;
   for (const d of s.full) if (!d.soft) r.events.push({ t: 'drop_full', id: d.id });
 }
 
-/** Leaving the floor (exit, deeper, leave): every drop still lying there goes in the bag; what does not fit is left behind (filler is just left). */
-function sweepDrops(r: DungeonRun): void {
+/** Leaving the floor (exit, deeper, leave): every drop still lying there goes in the bag (`limit` Infinity = the bag is emptied right after,
+ *  so all of it fits); what does not fit comes back for the caller to lay down on the next floor (filler is just left). */
+function sweepDrops(r: DungeonRun, limit = r.player.bagSlots): DropItem[] {
   sweepPouches(r); // SURPRISE LADDER V3: a pouch is never left behind
   packFlush(r); // C5: the held loot of a room left unfinished comes along
   const all = r.drops ?? [];
-  if (all.length === 0) return;
+  if (all.length === 0) return [];
   r.drops = [];
   for (const d of all) if (d.soft) takeDrop(r, d);
-  addLoot(r, dropsLoot(all.filter((d) => !d.soft)));
+  return putIn(r, dropsLoot(all.filter((d) => !d.soft)), limit);
 }
 
 /** Death in the crypt: the drops on the floor are lost with the bag (filler is not counted). */
@@ -781,7 +800,7 @@ export function leaveNow(run: DungeonRun): DungeonRun {
 }
 
 function leave(r: DungeonRun): void {
-  sweepDrops(r);
+  sweepDrops(r, Infinity);
   bankBag(r);
   r.status = 'left';
   r.events.push({ t: 'left' });
@@ -827,7 +846,7 @@ function die(r: DungeonRun): void {
  * this visit (rounded down). Gems, potions and xp stay.
  */
 function carriedOut(r: DungeonRun): void {
-  sweepDrops(r); // OB-8: the ore on the ground counts like the bag (half of each ore is lost below)
+  sweepDrops(r, Infinity); // OB-8: the ore on the ground counts like the bag (half of each ore is lost below)
   const { kept, lost } = carriedOutSplit(bagLoot(r.bag));
   r.banked = { ...addToBag(r.banked, kept, Infinity).bag, gold: r.banked.gold + r.bag.gold, gems: r.banked.gems + r.bag.gems };
   r.lost = addToBag(r.lost, lost, Infinity).bag;
@@ -844,7 +863,7 @@ function deeper(r: DungeonRun, shaft: MineShaft | null = null): void {
   const things = cart ? bagThings(r.bag) : 0;
   const gems = cart ? r.bag.gems + r.bag.gold : 0;
   if (cart) bankBag(r);
-  sweepDrops(r);
+  const rest = sweepDrops(r, cart ? Infinity : r.player.bagSlots);
   if (cart) {
     const swept = bagThings(r.bag);
     const sweptGems = r.bag.gems + r.bag.gold;
@@ -921,6 +940,7 @@ function deeper(r: DungeonRun, shaft: MineShaft | null = null): void {
   p.hp += healed;
   p.x = plan.map.spawn.x;
   p.y = plan.map.spawn.y;
+  layDown(r, rest); // no room for it: it came down along with you
   p.path = [];
   p.targetDig = null;
   p.pendingDig = false;

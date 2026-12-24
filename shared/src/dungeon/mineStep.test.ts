@@ -117,7 +117,7 @@ describe('digging a block', () => {
     expect(r.events).toEqual([]);
   });
 
-  it('filler blocks drop only now and then and never push ore out of a full bag; ore in a full bag is left behind', () => {
+  it('filler blocks drop only now and then and never push ore out of a full bag; ore in a full bag stays on the ground and comes along when you leave', () => {
     // A full bag of 12 different materials (no room for anything new).
     const ids = ['wood', 'cloth', 'bone', 'crystal', 'copper_ore', 'iron_ore', 'mithril_ore', 'coal', 'gold_nugget', 'diamond', 'copper_bar', 'iron_bar'] as const;
     const full: DungeonRun['bag'] = { slots: ids.map((id) => ({ kind: 'material' as const, id, qty: 10 })), gold: 0, gems: 0 };
@@ -130,7 +130,7 @@ describe('digging a block', () => {
     // Leaving: filler that does not fit is just left, never counted as lost.
     const outR = step(r, [{ t: 'leave' }], 0, rng);
     expect(outR.lost.slots).toEqual([]);
-    // Ore: it stays on the ground ("Bag full" once) and is left behind when the visit ends.
+    // Ore: it stays on the ground ("Bag full" once) and is never lost: leaving takes it along (owner 24 Dec).
     let o = { ...withKind(run(), 11, 10, 'dirt'), bag: full };
     o = withKind(o, 11, 10, 'coal');
     for (let k = 0; k < 6; k++) o = step(o, [{ t: 'click_dig', c: 11, r: 10 }], PICKAXE_COOLDOWN_MS, seededRng(k + 1));
@@ -139,7 +139,8 @@ describe('digging a block', () => {
     expect(o.lost.slots).toEqual([]);
     o = step(o, [{ t: 'leave' }], 0, rng);
     expect(o.drops).toEqual([]);
-    expect(o.lost.slots.length).toBeGreaterThan(0);
+    expect(o.lost.slots).toEqual([]);
+    expect(o.banked.slots.reduce((n, x) => n + (x.kind === 'material' && x.id === 'coal' ? x.qty : 0), 0)).toBeGreaterThan(10);
     // The chance is a config number.
     expect(DIG_FILLER_DROP_CHANCE).toBeGreaterThan(0);
     expect(DIG_FILLER_DROP_CHANCE).toBeLessThan(0.5);
