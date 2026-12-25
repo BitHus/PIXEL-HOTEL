@@ -8,3 +8,6 @@ export const SHOWCASE_APPEAL_MAX = 3;
 export const SHOWCASE_TALK_CELLS = 4;
 /** Of the table lines of such a guest, this share is about the showcase (PROPOSAL; words only, nothing pays). */
 export const SHOWCASE_TALK_SHARE = 0.35;
+/** CATCH WALL (25 Dec, sheet vangstwand): the mounted fish is `min` cells long at `minCm` and `max` cells (tail past the rim) at `maxCm`. The root of
+ *  the length is used, so a mudfin of 8 or 18 cm already looks different while a sturgeon stays the biggest thing on the wall. */
+export const TROPHY_LENGTH = { min: 0.45, max: 1.4, minCm: 5, maxCm: 200 } as const;

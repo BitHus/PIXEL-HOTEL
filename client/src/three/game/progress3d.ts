@@ -120,7 +120,7 @@ export interface Progress3dHooks {
   nudge(dx: number, dy: number): void;
   /** Automatic pans and zooms wait until the inventory drawer has released the camera. */
   bagOwnsView(): boolean;
-  /** R2-2: eases the zoom goal by factor f (below 1 = zoom out); a tavern station peek uses it once so the avatar and the target fit. */
+  /** R2-2: zooms out by factor f so the avatar and a tavern station fit; it goes back to the player's zoom by itself (core/zoomVisit.ts). */
   zoomOut?(f: number): void;
   /** TURN STEP (13 Dec): the room camera's yaw now (radians); missing = the turn step only lapses. */
   yaw?(): number;
@@ -1413,8 +1413,10 @@ export function setupProgress3d(h: Progress3dHooks) {
     const zoomF = inTavernNow && zoomKey !== null && peekZoomKey !== zoomKey && h.zoomOut ? (landDoorRing ? peekZoomDoor : peekZoom)(s, avatarScreen(), peekRect(cardBottom, pad)) : 1;
     // CAM 13 DEC: a target already in view (no shift, no zoom) does not use up its one peek (guidePeek.ts peekStep `needed`).
     const offScreen = s.x < 0 || s.y < 0 || s.x > innerWidth || s.y > innerHeight;
-    const pk = peekStep(peekV2, peekKey, now, h.walking() || pressAt > 0, zoomF < 1 || Math.abs(dx) + Math.abs(dy) > 1, offScreen);
+    const pk = peekStep(peekV2, peekKey, now, h.walking() || pressAt > 0, zoomF < 1 || Math.abs(dx) + Math.abs(dy) > 1, offScreen && v2Walked);
     peekV2 = pk.state;
+    // The second peek is for a walk that carried the target off the screen, not for the zoom that went home after the first.
+    v2Walked = h.walking() || (v2Walked && !pk.allow);
     if (!pk.allow) {
       v2At = now;
       return;
@@ -1437,6 +1439,8 @@ export function setupProgress3d(h: Progress3dHooks) {
   let hearthTurn = 0;
   /** R2-2: the peek key that already had its zoom-out (one per target). */
   let peekZoomKey: string | null = null;
+  /** The avatar walked since the last peek. */
+  let v2Walked = false;
   let v2StuckKey = '';
   let v2StuckMs = 0;
   /** TESTER 22 DEC #5: a guide step is on the card this frame (false between steps, a brew wait): New cards wait for it. */

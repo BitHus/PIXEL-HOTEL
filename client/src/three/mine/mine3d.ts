@@ -61,7 +61,7 @@ import { OreCart3d } from './oreCart3d.ts';
 import { MineFinds3d } from './mineFinds3d.ts';
 import { MinePouches3d } from './minePouches3d.ts';
 import type { OpenRequest } from '../fx/surpriseOpen3d.ts';
-import { createMineDepth3d } from './mineDepth3d.ts';
+import { createMineDepth3d, MINE_LIGHT_KEEP } from './mineDepth3d.ts';
 import { canProspect, prospectNote } from './prospect.ts';
 import { barLeadNote, forgeHint } from './forgeHint.ts';
 import { cryptTripBag } from '../crypt/cryptLoot.ts';
@@ -74,6 +74,7 @@ import { fallenSince, fallShake, newRareSightings, oreSparkle, sightingLine } fr
 import { forkSigns, goalOre, wallNodes } from './wallVeins.ts';
 import { askShaft } from './shaftCard3d.ts';
 import { shaftLook } from './shaftLook.ts';
+import { calmLight } from '../crypt/moodCalm.ts';
 import { createForkSigns3d } from './forkSigns3d.ts';
 import { needsTool } from '../game/toolTake3d.ts';
 
@@ -359,6 +360,7 @@ export function setupMine3d(h: Mine3dHooks) {
     // TWO SHAFTS: the shaft colours your light and the sky.
     const shaft = r.dig?.shaft;
     if (shaft) lantern.color.lerp(new THREE.Color(hex(shaftLook(shaft).lamp)), shaftLook(shaft).pull);
+    calmLight(lantern.color, MINE_LIGHT_KEEP);
     depthLook.set(r.floor, shaft);
     hazardSeen.clear();
     announced.clear();

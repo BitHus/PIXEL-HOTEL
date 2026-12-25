@@ -32,7 +32,8 @@ export const TOWN_GRADE: Readonly<Record<TownGradeKey, GradeRow>> = {
   day: { sky: ['sky', 'cream', 0.5], hemi: ['silver', 'white', 0.8], ground: ['tan', 'steel', 0.6], hemiI: 1.9, sun: ['cream', 'white', 0.6], sunI: 2.5, pools: 0 },
   dusk: { sky: ['sand', 'plum', 0.45], hemi: ['cream', 'silver', 0.75], ground: ['tan', 'slate', 0.5], hemiI: 1.7, sun: ['sand', 'white', 0.64], sunI: 2.0, pools: 0.5 },
   // NIGHT IS ITS OWN COLOUR SET (23 Dec): blue sky light and a pale blue moon, so orange earth and red roofs go dull and the amber pools stand out.
-  night: { sky: ['ink', 'night', 0.6], hemi: ['steel', 'dusk', 0.2], ground: ['slate', 'dusk', 0.6], hemiI: 3.1, sun: ['steel', 'silver', 0.3], sunI: 1.35, pools: 1 },
+  // 25 Dec (models keep their own colour): the same night a good step nearer to grey; wood stays brown under it, the blue is in the sky and the shadows.
+  night: { sky: ['ink', 'night', 0.6], hemi: ['steel', 'silver', 0.3], ground: ['slate', 'dusk', 0.6], hemiI: 2.35, sun: ['steel', 'silver', 0.65], sunI: 1.15, pools: 1 },
 };
 
 /** MW1 SNOWY TOWN LIGHT (Midwinter): the warm rows above turn snow into orange sand at dusk. Under snow the LIGHT parts are cooler (a
@@ -42,7 +43,7 @@ export const TOWN_SNOW_GRADE: Readonly<Partial<Record<TownGradeKey, Omit<GradeRo
   dawn: { hemi: ['silver', 'white', 0.4], ground: ['slate', 'steel', 0.45], hemiI: 1.5, sun: ['skin', 'white', 0.4], sunI: 1.7 },
   day: { hemi: ['silver', 'white', 0.12], ground: ['slate', 'steel', 0.7], hemiI: 3.05, sun: ['gold', 'white', 0.88], sunI: 2.2 },
   dusk: { hemi: ['steel', 'silver', 0.45], ground: ['slate', 'dusk', 0.35], hemiI: 1.9, sun: ['sand', 'white', 0.35], sunI: 1.5 },
-  night: { hemi: ['steel', 'silver', 0.15], ground: ['slate', 'steel', 0.25], hemiI: 2.45, sun: ['steel', 'silver', 0.3], sunI: 1.3 },
+  night: { hemi: ['steel', 'silver', 0.4], ground: ['slate', 'steel', 0.25], hemiI: 1.87, sun: ['steel', 'silver', 0.65], sunI: 1.15 },
 };
 
 /** The key hours (local, 0..24): night holds until 5, dawn peaks 6.5, honey day 8.5 to 17, dusk peaks 19.5, night from 21 (23 Dec, was 21.5: 21:00 must read as night). */

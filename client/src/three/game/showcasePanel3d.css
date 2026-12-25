@@ -95,3 +95,9 @@
   min-height: 44px;
   margin-bottom: 8px;
 }
+.showcase-biggest {
+  display: grid;
+  width: 100%;
+  min-height: 56px;
+  margin-bottom: 8px;
+}

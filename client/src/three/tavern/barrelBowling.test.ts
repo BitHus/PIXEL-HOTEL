@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import { carnivalWinScore } from '@pixel-hotel/shared';
 import {
   FRAMES,
+  LANES,
+  LANE_W,
   MAX_AIM,
   MAX_TOTAL,
   PIN_COUNT,
+  PIN_R,
   addRoll,
   bestLine,
   frameViews,
   isDone,
+  laneLine,
+  laneOf,
   newBowl,
   pathBend,
   pinSpots,
@@ -17,16 +23,32 @@ import {
   simulateRoll,
   swipeToInput,
   totalOf,
+  type RollInput,
 } from './barrelBowling.ts';
 
 const ALL = [true, true, true, true, true, true];
 const play = (rolls: number[]) => rolls.reduce((s, r) => addRoll(s, r), newBowl());
 
 describe('knock-over physics', () => {
-  it('a straight roll down the middle is a strike', () => {
-    const r = simulateRoll(ALL, { angle: 0, power: 0.7, curve: 0 });
-    expect(r.knocked.length).toBe(PIN_COUNT);
-    expect(r.gutter).toBe(false);
+  it('a level lane: on the front tankard is a strike, a little beside it is not, and it falls off step by step', () => {
+    const at = (angle: number, power = 0.8) => simulateRoll(ALL, { angle, power, curve: 0 }).knocked.length;
+    for (const a of [-0.02, 0, 0.02]) expect(at(a)).toBe(PIN_COUNT);
+    for (const s of [-1, 1]) {
+      expect(at(0.07 * s)).toBeLessThan(PIN_COUNT);
+      expect(at(0.13 * s)).toBeLessThan(at(0.07 * s));
+    }
+    expect(at(0, 0.4)).toBeLessThan(PIN_COUNT);
+    expect(at(0, 1)).toBeLessThan(PIN_COUNT);
+  });
+  it('power counts: too soft or too hard knocks fewer down over the same aims', () => {
+    const sum = (power: number) => Array.from({ length: 17 }, (_, i) => simulateRoll(ALL, { angle: (i - 8) * 0.01, power, curve: 0 }).knocked.length).reduce((a, b) => a + b);
+    expect(sum(0.35)).toBeLessThan(sum(0.8));
+    expect(sum(1)).toBeLessThan(sum(0.8));
+  });
+  it('the leaning floor pulls a slow barrel further off its line than a fast one', () => {
+    const drift = (power: number) => simulateRoll([false, false, false, false, false, false], { angle: 0, power, curve: 0 }, pinSpots(), 10).frames.find((f) => f.ball.y >= 80)!.ball.x - 28;
+    expect(drift(0.9)).toBeGreaterThan(1);
+    expect(drift(0.4)).toBeGreaterThan(drift(0.9) * 1.5);
   });
   it('is deterministic', () => {
     const a = simulateRoll(ALL, { angle: 0.07, power: 0.6, curve: 0.3 });
@@ -161,5 +183,62 @@ describe('cheer and best', () => {
     expect(recordBest(0, 0).isNewBest).toBe(false);
     expect(bestLine(0)).toMatch(/No game/);
     expect(bestLine(14)).toBe('Best game: 14 points');
+  });
+});
+
+describe('the lanes (SPEELTEST 25 DEC: one straight swipe, repeated, was five strikes)', () => {
+  /** A whole game with a roll picked per situation. */
+  const game = (no: number, pick: (st: readonly boolean[], spots: readonly { x: number; y: number }[], lean: number) => RollInput): number => {
+    let s = newBowl();
+    let rack = 0;
+    let lane = laneOf(no, rack++);
+    let st = ALL.slice();
+    let spots = pinSpots(lane.shift);
+    while (!isDone(s.rolls)) {
+      const r = simulateRoll(st, pick(st, spots, lane.lean), spots, lane.lean);
+      const end = r.frames.at(-1)!.pins;
+      s = addRoll(s, r.knocked.length);
+      if (position(s.rolls).up === PIN_COUNT) {
+        lane = laneOf(no, rack++);
+        st = ALL.slice();
+        spots = pinSpots(lane.shift);
+      } else {
+        spots = spots.map((q, i) => (st[i] ? { x: end[i]!.x, y: end[i]!.y } : q));
+        st = st.map((up, i) => up && !end[i]!.fallen);
+      }
+    }
+    return totalOf(s.rolls);
+  };
+  it('one and the same swipe all game almost never wins the booth token, straight ahead never', () => {
+    let won = 0;
+    let all = 0;
+    for (const no of [0, 1, 2]) {
+      for (let a = -30; a <= 30; a += 2) for (const power of [0.5, 0.75, 0.85, 1]) {
+        all++;
+        if (game(no, () => ({ angle: a / 100, power, curve: 0 })) >= carnivalWinScore('bowling')) won++;
+      }
+      for (const power of [0.5, 0.75, 1]) expect(game(no, () => ({ angle: 0, power, curve: 0 }))).toBeLessThan(carnivalWinScore('bowling'));
+    }
+    expect(won / all).toBeLessThan(0.02);
+  });
+  it('a player who reads the lane and holds the good power wins well', () => {
+    for (const no of [0, 1, 2]) {
+      const total = game(no, (st, spots, lean) => {
+        let best: RollInput = { angle: 0, power: 0.8, curve: 0 };
+        let most = -1;
+        for (let a = -30; a <= 30; a++) {
+          const n = simulateRoll(st, { ...best, angle: a / 100 }, spots, lean).knocked.length;
+          if (n > most) [most, best] = [n, { ...best, angle: a / 100 }];
+        }
+        return best;
+      });
+      expect(total).toBeGreaterThan(40);
+    }
+  });
+  it('every set-up fits on the lane and says what to look at', () => {
+    for (const l of LANES.flat()) {
+      for (const p of pinSpots(l.shift)) expect(Math.abs(p.x - LANE_W / 2) + PIN_R).toBeLessThan(LANE_W / 2);
+      expect(laneLine(l)).toMatch(l.lean > 0 ? /leans right/ : l.lean < 0 ? /leans left/ : /stand to the/);
+    }
   });
 });

@@ -1,6 +1,7 @@
 // 3D camera rig (owner 29 Nov): an ORTHOGRAPHIC camera at the fixed isometric tilt (isoCamera.ts). FREE ROTATION (owner 2 Dec): the yaw turns
 // freely (drag, two-finger twist, rotate buttons, keys; yawCtl.ts), eased; 'Snap to quarters' (cameraPrefs.ts) is an option. Zoom is free
 // between ISO_ZOOM_MIN and ISO_ZOOM_MAX, and the camera follows the avatar only as far as needed.
+import { startZoomVisit, zoomVisitStep, type ZoomVisit } from './zoomVisit.ts';
 import * as THREE from 'three';
 import { cameraSnap, followShared, rememberYaw, sessionYaw, yawSync } from './cameraPrefs.ts';
 import { cameraOffset, clampZoom, DRAG_TURN_RAD_PER_PX, FOLLOW_DEADZONE, followTarget, frameZoom, ISO_DISTANCE, ISO_VIEW_H, ISO_YAW0, panGround, spanZoomFloor, turnAbout } from './isoCamera.ts';
@@ -68,7 +69,11 @@ export interface CameraRig {
   frame(points: readonly THREE.Vector3[], free: { x: number; y: number; w: number; h: number }, maxZoom?: number): number;
   /** Eases the view so the player (`own`) and `other` are both in `free`, zooming out no further than `minZoom`; when they cannot both fit
    *  the view stays (an empty half screen beside the player helps nobody). A walk, a turn or a pan takes the view back. */
-  showPair(own: readonly THREE.Vector3[], other: readonly THREE.Vector3[], free: { x: number; y: number; w: number; h: number }, minZoom: number, closer?: number): void;
+  showPair(own: readonly THREE.Vector3[], other: readonly THREE.Vector3[], free: { x: number; y: number; w: number; h: number }, minZoom: number, closer?: number, visit?: boolean): void;
+  /** Zooms out by `f` to show something and comes back by itself (core/zoomVisit.ts); showPair does the same with `visit`. */
+  zoomVisit(f: number): void;
+  /** The zoom the view rests at: the one a running visit goes back to, else zoomGoal. */
+  readonly restZoom: number;
   /** SQ2 (per place): the lowest zoom spans at most this many world units of ground (isoCamera spanZoomFloor); null = plain ISO_ZOOM_MIN. */
   setZoomSpan(span: number | null): void;
   /** SQ2 (per place): the yaw of this place's first view (the compass goes back to it); null = the usual first view. */
@@ -123,6 +128,7 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
   let zoom = 1;
   let zoomGoal = 1;
   let zoomVel = 0;
+  let visit: ZoomVisit | null = null;
   let zoomSmooth = WHEEL_ZOOM_SMOOTH_S;
   /** The follow ease's velocities, the pan speed (px/s) while dragging, when it last moved, and whether a pan is going. */
   let shownVel = { x: 0, z: 0 };
@@ -288,6 +294,17 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
     if (!s) return null;
     const g = panGround(s.dx, s.dy, yawCtl.yaw, ISO_VIEW_H / zoom / h);
     return { x: shown.x + g.x, z: shown.z + g.z };
+  };
+
+  /** The room's rest round the avatar, at the zoom the view goes to. */
+  const settleHome = (at: { x: number; z: number }): void => {
+    const z = zoom;
+    zoom = zoomGoal;
+    frustum();
+    settleAt = settleGoal(at, interest());
+    zoom = z;
+    frustum();
+    place();
   };
 
   return {
@@ -461,6 +478,19 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
         zoomVel = 0;
         frustum();
       }
+      // A zoom-out that only showed something goes home: the player's own zoom, the avatar in the room's rest (a walk's follow does that itself).
+      if (visit) {
+        const r = zoomVisitStep(visit, zoomGoal, dtS, avatar !== null);
+        visit = r.visit;
+        if (r.home !== null) {
+          zoomGoal = clampZ(r.home);
+          zoomSmooth = SHOT_SMOOTH_S;
+          if (home && !avatar && !look.on && !recentring && !shot) {
+            target = { ...home };
+            settleHome(home);
+          }
+        }
+      }
       // Eased zoom (wheel / pinch): critically damped in log space.
       if (zoom !== zoomGoal) {
         const z = smoothZoom({ value: zoom, vel: zoomVel }, zoomGoal, zoomSmooth, dtS);
@@ -547,16 +577,27 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       place();
       return c.fit;
     },
-    showPair(own, other, free, minZoom, closer = 0) {
+    zoomVisit(f) {
+      visit = startZoomVisit(visit, zoomGoal, clampZ(zoomGoal * f));
+      visit.to = clampZ(visit.to);
+      zoomGoal = visit.to;
+      zoomSmooth = SHOT_SMOOTH_S;
+      shotOwnZoom = true;
+    },
+    get restZoom() {
+      return visit && Math.abs(visit.to - zoomGoal) < 1e-6 ? visit.from : zoomGoal;
+    },
+    showPair(own, other, free, minZoom, closer = 0, asVisit = false) {
       const c = solveFrame([...own, ...other], free, Math.max(zoomGoal, closer), yawCtl.goal);
       if (c.fit < Math.min(zoomGoal, minZoom)) return;
+      visit = asVisit && c.zoom < zoomGoal - 1e-6 ? { ...startZoomVisit(visit, zoomGoal, c.zoom), to: c.zoom } : null;
       zoomGoal = c.zoom;
       zoomSmooth = SHOT_SMOOTH_S;
       settleAt = { x: c.x, z: c.z };
     },
     setShot(s) {
       if (s) {
-        if (!shot) shotBefore = zoomGoal;
+        if (!shot) shotBefore = this.restZoom;
         if (!shot || shot.key !== s.key) shotOwnZoom = false;
         shotCut = s.cut;
       } else if (shot) {
@@ -567,16 +608,7 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
         }
         if (home && !look.on) {
           target = { ...home };
-          if (shot.settle) {
-            // The room's rest at the zoom the view goes back to.
-            const z = zoom;
-            zoom = zoomGoal;
-            frustum();
-            settleAt = settleGoal(home, interest());
-            zoom = z;
-            frustum();
-            place();
-          }
+          if (shot.settle) settleHome(home);
         }
       }
       shot = s;

@@ -449,7 +449,7 @@ export function houseFacade(p: THREE.Object3D, b: TownBuilding, look: FacadeLook
   p.add(g);
   const { W, D, wallH } = h;
   // Never negative (an outskirt house west of the town has a negative column); the same number as before for every town house.
-  const seed = (((b.col * 7 + b.row * 13) % 9973) + 9973) % 9973;
+  const seed = ((Math.round(b.col * 7 + b.row * 13) % 9973) + 9973) % 9973; // whole: a house on half a cell got no tile colour (white roofs)
   const plaster = plasterOf(look);
   const tim = look.timber;
   const built = look.base !== 'plaster' && !look.tavern;

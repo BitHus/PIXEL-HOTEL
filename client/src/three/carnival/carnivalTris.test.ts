@@ -6,6 +6,9 @@ import * as THREE from 'three';
 import { carnivalRoom, carnivalScene } from '@pixel-hotel/shared';
 import { buildBoothHits } from './carnivalHits3d.ts';
 import { buildCarnivalWorld, setCarnivalLook } from './carnivalWorld3d.ts';
+import { surroundings } from './carnivalLand3d.ts';
+import { bake, bakeHide } from '../square/squareBake.ts';
+import { PAT } from '../nature/paint3d.ts';
 
 const TRIS_MAX = 25_000;
 const CALLS_MAX = 30;
@@ -51,5 +54,21 @@ describe('carnival grounds triangle and draw-call budget', () => {
     const g = buildCarnivalWorld(carnivalRoom()).group;
     expect(g.children.filter((c) => c.name === 'carnival-solid')).toHaveLength(1);
     expect(g.children.filter((c) => c.name === 'carnival-glow')).toHaveLength(1);
+  });
+});
+
+describe('the town behind the gate', () => {
+  it('every roof tile has its colour, also for a house on half a cell (they came out white)', () => {
+    const g = new THREE.Group();
+    surroundings(g, false, { snow: false, leaf: (n) => n });
+    const s = bake(bakeHide(g, 'down')).solid!;
+    const [c, pat] = [s.getAttribute('color'), s.getAttribute('pat')];
+    let [tiles, white] = [0, 0];
+    for (let i = 0; i < pat.count; i++) if (Math.round(pat.getX(i)) === PAT.tiles) {
+      tiles++;
+      if (c.getX(i) > 0.95 && c.getY(i) > 0.95) white++;
+    }
+    expect(tiles).toBeGreaterThan(100);
+    expect(white).toBe(0);
   });
 });

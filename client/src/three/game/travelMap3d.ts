@@ -161,11 +161,11 @@ export interface TravelMapOptions {
   /** H2: the Grand Hotel pin goes live (status line, here, walk in by the front door). Absent = Coming soon. */
   grand?: { status(): string; here(): boolean; go(): void };
   /** CS1: the castle square pin (flag on). Absent = no pin. */
-  square?: { status(): string; here(): boolean; go(): void };
+  square?: { status(): string; here(): boolean; go(lookFor?: 'beach' | 'carnival'): void };
   /** South Beach and the carnival, reached through the town: only while they exist on this page. */
   ways?(): TownWays;
   /** P4 ONE TRAVEL SHEET: the Town tab (shown while here() = on the castle square) swaps to the town map. */
-  town?: { here(): boolean; open(): void };
+  town?: { here(): boolean; open(lookFor?: 'beach' | 'carnival'): void };
   /** OWN WORLDS: the button 'Your worlds' on the Your land card, and the name of the other world the player is in now. */
   worlds?: { shown(): boolean; hereName(): string | null; open(): void };
   /** GUEST OF THE EVENING: at most one line per place, who a wish is for (tavern/eveningGuestText.ts eveningPlaceLines). */
@@ -244,7 +244,11 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
   const travelTo = (p: Pin): void => {
     if (!canGo(p)) return;
     if (p.id === 'grand') return opts.grand?.go();
-    if (p.viaTown) return opts.square?.here() && opts.town ? opts.town.open() : opts.square?.go();
+    // PLAYTEST 25 DEC: the town map opened on 'You' and the carnival was out of sight. It opens on the way out you asked for.
+    if (p.viaTown) {
+      const to = p.id === 'beach' ? 'beach' : 'carnival';
+      return opts.square?.here() && opts.town ? opts.town.open(to) : opts.square?.go(to);
+    }
     if (p.id === 'square') return opts.square?.go();
     if (p.place) opts.go(p.place);
   };

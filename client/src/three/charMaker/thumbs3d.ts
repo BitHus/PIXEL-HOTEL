@@ -1,6 +1,7 @@
 // 3D character maker: small pictures of a clothing choice ON the avatar (pick by looking): the figure rendered once per
 // look and crop into a data URL, cached. One small offscreen renderer, made on first use and freed by disposeThumbs().
 import * as THREE from 'three';
+import { DOLL_LIGHT } from '../core/dollLight.ts';
 import type { AvatarLook } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { lookKey, lookOf, type Look } from '../people/look3d.ts';
@@ -21,8 +22,8 @@ function setup(): NonNullable<typeof r> {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
   const scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight('#fff1d6', '#4a2a2a', 1.7));
-  const key = new THREE.DirectionalLight('#ffe2b0', 2.4);
+  scene.add(new THREE.HemisphereLight(DOLL_LIGHT.sky, DOLL_LIGHT.ground, 1.7));
+  const key = new THREE.DirectionalLight(DOLL_LIGHT.key, 2.4);
   key.position.set(-2, 3, 4);
   scene.add(key);
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 30);

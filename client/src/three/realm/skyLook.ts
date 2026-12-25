@@ -21,8 +21,8 @@ interface SkyRow {
  * light from above and a stronger sun, so tops, sides and shadows part and the colours keep their own hue. */
 export const SKY_TABLE: Readonly<Record<SkyKey, SkyRow>> = {
   night: { sky: ['night', 'navy', 0.15], hemi: ['steel', 'sky', 0.2], ground: ['outline', 'night', 0.25], hemiI: 1.9, sun: ['silver', 'sky', 0.3], sunI: 1.6 },
-  dawn: { sky: ['rose', 'steel', 0.45], hemi: ['skin', 'white', 0.75], ground: ['tan', 'slate', 0.5], hemiI: 1.6, sun: ['skin', 'white', 0.5], sunI: 1.8 },
-  day: { sky: ['sky', 'white', 0.35], hemi: ['sky', 'white', 0.72], ground: ['tan', 'cream', 0.35], hemiI: 1.75, sun: ['white', 'sand', 0.4], sunI: 3.0 },
+  dawn: { sky: ['rose', 'steel', 0.45], hemi: ['skin', 'white', 0.75], ground: ['tan', 'slate', 0.7], hemiI: 1.6, sun: ['skin', 'white', 0.65], sunI: 1.8 },
+  day: { sky: ['sky', 'white', 0.35], hemi: ['sky', 'white', 0.72], ground: ['tan', 'silver', 0.5], hemiI: 1.75, sun: ['white', 'sand', 0.18], sunI: 2.8 },
   golden: { sky: ['skin', 'rose', 0.35], hemi: ['silver', 'white', 0.5], ground: ['tan', 'steel', 0.5], hemiI: 1.6, sun: ['sand', 'white', 0.5], sunI: 2.5 },
   dusk: { sky: ['plum', 'dusk', 0.5], hemi: ['silver', 'orchid', 0.12], ground: ['slate', 'plum', 0.3], hemiI: 1.45, sun: ['skin', 'white', 0.45], sunI: 1.8 },
 };

@@ -1,15 +1,16 @@
 // KERMIS 25 DEC: WHERE THE FAIR STANDS (it was a disc with a black rim in a starry sky). The ground runs on out of sight like round the square: a painted
 // ground (snow or grass, winding trodden paths, a cobbled round in the middle), then open land that melts into the sky colour; the town's wall with its
-// gate and roofs in the west where the road comes from, woods on the other sides, and close by the fair's own back field: painted carts, a pretzel stand,
+// gate and the street behind it in the west where the road comes from, woods on the other sides, and close by the fair's own back field: painted carts, a pretzel stand,
 // an apple stand, a ticket hut. All of it lies outside the walked room (shared carnival.json), so nothing changes in where you can walk.
 // SIGHT RULE (yard/yardPlan.ts sightTop): what stands `out` cells from the fence is low enough not to hide the field when the camera looks from there.
 import * as THREE from 'three';
-import { CARNIVAL, CARNIVAL_BOOTHS } from '@pixel-hotel/shared';
+import { CARNIVAL, CARNIVAL_BOOTHS, facadeLook, type TownBuilding } from '@pixel-hotel/shared';
 import { between, COBBLE_GREY, cobble, type G, type Line, paintCobbles, paintFoot, paintGrass, paintPaths, paintRingCobbles, paintSnow, paintSpot } from '../nature/groundPaint.ts';
 import { painted } from '../nature/paint3d.ts';
 import { bush, footBlot, grass, type NatureLook, rock, tree } from '../nature/plants3d.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 import { boxFaces, cone, disc, plate, poly, shell, tint, type Tone, tube } from '../square/townPieces3d.ts';
+import { houseFacade } from '../square/townHouses3d.ts';
 import { rampart, tower } from '../yard/yard3d.ts';
 import { ballProfile, beam, BERRY, BLUE, bulb, CORAL, counter, CREAM, DARK, hem, HONEY, IRON, keg, lineEdge, MINT, type P, post, roundCloth, Sheet, SNOW, STONE, turnedThing, type V3, WOOD, WOOD_DARK, WOOD_LIGHT } from './carnivalKit3d.ts';
 import { CAROUSEL, WHEEL } from './carnivalRides3d.ts';
@@ -109,8 +110,8 @@ export function openLand(p: P, snow: boolean): void {
   const base = css(snow ? between('white', 'silver', 0.5) : between('green', 'lime', 0.34));
   const low = css(snow ? between('white', 'silver', 0.8) : between('green', 'forest', 0.25));
   const M = MARGIN;
-  const xs = [-52, -38, -28, -20, -M + 0.3, 0, 11, W, W + M - 0.3, 42, 50, 62, 74];
-  const zs = [-50, -38, -28, -20, -M + 0.3, 0, H, H + M - 0.3, 34, 42, 52, 64];
+  const xs = [-52, -30, -20, -M + 0.3, 11, W + M - 0.3, 42, 52, 74];
+  const zs = [-50, -30, -20, -M + 0.3, H + M - 0.3, 34, 44, 64];
   const [pos, col]: [number[], number[]] = [[], []];
   const tone = (x: number, z: number): THREE.Color => {
     const out = Math.max(-M - x, x - W - M, -M - z, z - H - M);
@@ -132,40 +133,35 @@ export function openLand(p: P, snow: boolean): void {
   p.add(painted(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true })), 'none'));
 }
 
-/** The trodden road where the painted ground has ended: the paint's own mean colour. */
-function roadTone(snow: boolean): THREE.Material {
-  const m = (tint('clay', 'steel', 0.34) as THREE.MeshStandardMaterial).clone();
-  m.color.multiply(snow ? new THREE.Color().setRGB(0.87, 1.225, 1.29) : new THREE.Color().setRGB(0.66, 0.86, 0.5));
-  return m;
-}
+/** The town's own cobbles behind its gate. */
+const cobbles = (snow: boolean): THREE.Material => new THREE.MeshStandardMaterial({ color: snow ? '#8f8a92' : '#a3937f' });
 
 const outOf = (x: number, z: number): number => Math.hypot(Math.max(0, -x, x - W), Math.max(0, -z, z - H));
 
-/** A house behind the town wall, whole on every side: plaster in a timber frame, a gable roof (ridge along z), lit windows. */
-function townHouse(p: P, x: number, z: number, w: number, d: number, roof: Tone, snow: boolean): void {
-  const [h, top] = [2.5, 4.4];
-  painted(shell(p, d, h, w, CREAM, x, 0, z), 'none');
-  painted(shell(p, d + 0.1, 0.5, w + 0.1, STONE, x, 0, z), 'stone');
-  for (const s of [-1, 1]) {
-    for (const q of [-1, 1]) painted(shell(p, 0.2, h, 0.2, WOOD_DARK, x + (s * d) / 2, 0, z + (q * w) / 2), 'planks');
-    painted(boxFaces(p, 0.12, 0.18, w, WOOD_DARK, x + (s * d) / 2, h - 0.2, z, [0, 1, 3]), 'planks');
-    poly(p, CREAM, [[x - d / 2, h, z + (s * w) / 2], [x + d / 2, h, z + (s * w) / 2], [x, top - 0.15, z + (s * w) / 2]], [0, 0, s]);
-    const slope = (k: number, y: number, m: Tone, pat: 'tiles' | 'none'): void => {
-      const [ax, ay] = [x + s * (d / 2 + 0.35), h - 0.3 + y];
-      const [bx, by] = [ax + (x - ax) * k, ay + (top + y - ay) * k];
-      const sh = new Sheet();
-      const o = w / 2 + 0.3;
-      sh.quad([bx, by, z - o], [bx, by, z + o], [x, top + y, z + o], [x, top + y, z - o], [s * 0.66, 0.75, 0]);
-      sh.mesh(p, m, pat);
-    };
-    slope(0, 0, roof, 'tiles');
-    if (snow) slope(0.3, 0.06, SNOW, 'none');
-    for (const q of [-0.27, 0.27]) {
-      painted(boxFaces(p, 0.08, 0.86, 0.72, WOOD, x + s * (d / 2 + 0.04), 0.95, z + q * w, [0, 1]), 'planks');
-      painted(boxFaces(p, 0.1, 0.62, 0.5, q * s > 0 ? bulb() : BLUE, x + s * (d / 2 + 0.05), 1.07, z + q * w, [0, 1]), 'none');
-    }
-  }
-  painted(shell(p, 0.5, 1.5, 0.5, STONE, x + d * 0.2, 3.2, z + w * 0.26), 'stone');
+/**
+ * THE TOWN BEHIND THE GATE (SPEELTEST 25 DEC: the road ran on into the sky between bare boxes under big white roofs). The road comes out on a
+ * cobbled lane along the wall and a house closes the view; the front row are the town's own houses (square/townHouses3d.ts), turned to the lane.
+ * Behind them only pines, where the land already melts into the sky.
+ */
+const LANE_X = -14;
+const TOWN_ROW: readonly Pick<TownBuilding, 'row' | 'w' | 'd' | 'floors' | 'roof' | 'gable' | 'extras'>[] = [
+  { row: ROAD_Z - 2.5, w: 4, d: 5, floors: 2, roof: 'crimson', extras: ['dormer'] },
+  { row: ROAD_Z - 7.1, w: 4, d: 4, floors: 1, roof: 'slate' },
+  { row: ROAD_Z + 3.1, w: 4, d: 4, floors: 1, roof: 'rust', gable: true },
+  { row: ROAD_Z - 14.2, w: 4, d: 4, floors: 1, roof: 'rust' },
+  { row: ROAD_Z + 10.2, w: 4, d: 4, floors: 1, roof: 'slate' },
+];
+function townBehind(p: P, snow: boolean, look: NatureLook): void {
+  const stone = cobbles(snow);
+  // From the gate to the lane, and the lane itself along the wall.
+  painted(plate(p, TOWN_X - 0.5 - LANE_X, 3.4, stone, (TOWN_X - 0.5 + LANE_X) / 2, 0.02, ROAD_Z, 'y'), 'stone');
+  painted(plate(p, 2.6, 54, stone, LANE_X, 0.03, ROAD_Z, 'y'), 'stone');
+  TOWN_ROW.forEach((h, i) => {
+    const b: TownBuilding = { typeId: `town_h_${h.w}x${h.d}`, col: LANE_X - 1.7 - h.w, front: 'right', name: `Gate row ${i}`, block: 'gate', ...h };
+    houseFacade(p, b, facadeLook(b, i), snow);
+  });
+  // Pines between and behind the roofs, already in the haze.
+  for (const [x, z, k] of [[-21.4, 9.6, 1.5], [-22, 3.4, 1.8], [-20.6, -2.6, 1.5], [-21.2, 16.2, 1.7], [-17.4, -9.6, 1.6], [-17.6, 23.6, 1.6]] as const) tree(p, 'pine', x, z, k, Math.round(z), { ...look, cover: 0.5 }, true);
 }
 
 /** The town in the west, the woods, bushes and stones. */
@@ -177,11 +173,10 @@ export function surroundings(p: P, snow: boolean, look: NatureLook): void {
   painted(shell(p, 1.0, 0.75, 4, STONE, TOWN_X, 2.35, ROAD_Z), 'stone');
   painted(boxFaces(p, 0.9, 0.06, 3.6, DARK, TOWN_X, 2.3, ROAD_Z, [3]), 'none');
   if (snow) shell(p, 1.04, 0.08, 3.6, SNOW, TOWN_X, 3.08, ROAD_Z);
-  plate(p, 24, 2.5, roadTone(snow), -MARGIN - 12, 0.02, ROAD_Z, 'y');
+  townBehind(p, snow, look);
   for (const z of [ROAD_Z - 2.3, ROAD_Z + 2.3]) tower(p, TOWN_X, z, 3.3, snow);
-  for (const [z, w, d, tone] of [[-5.5, 5, 4.4, 'crimson'], [1.2, 4.4, 4, 'slate'], [13.6, 5, 4.4, 'rust'], [20.5, 4.6, 4, 'crimson']] as const) townHouse(p, -16.2, z, w, d, tint(tone, 'clay', 0.3), snow);
   // Woods: a loose grid, thinner by the field, open where the road, the rides and the carts are.
-  const step = 4.8;
+  const step = 5.2;
   let i = 0;
   for (let gz = -21; gz <= H + 21; gz += step) for (let gx = -7; gx <= W + 21; gx += step) {
     i++;
@@ -190,6 +185,8 @@ export function surroundings(p: P, snow: boolean, look: NatureLook): void {
     const z = gz + (hash2(b, a, 62) - 0.5) * 2.6;
     const out = outOf(x, z);
     const pick = hash2(a, b, 63);
+    // What the haze has swallowed is not built (yard3d.ts FADE).
+    if (Math.hypot(x - W / 2, z - H / 2) > 30.5) continue;
     if (out < 5.6 || pick < 0.08 || (x < 0 && Math.abs(z - ROAD_Z) < 3)) continue;
     if (Math.hypot(x - WHEEL.x, z - WHEEL.z) < 4.6 || Math.hypot(x - CAROUSEL.x, z - CAROUSEL.z) < 4.4 || Math.hypot(x - BIG_TENT.x, z - BIG_TENT.z) < 6.8) continue;
     if (YARD.some((c) => Math.abs(x - c.x) < c.w / 2 + 1.6 && Math.abs(z - c.z) < c.d / 2 + 1.6)) continue;
@@ -198,7 +195,7 @@ export function surroundings(p: P, snow: boolean, look: NatureLook): void {
     footBlot(p, x, z, 0.6 * s, snow);
   }
   // Bushes and stones along the outside of the fence, never in front of the way in.
-  for (let k = 0; k < 15; k++) {
+  for (let k = 0; k < 11; k++) {
     const side = k % 3;
     const f = hash2(k, 1, 71);
     const q = 0.9 + hash2(k, 2, 72) * 2.2;

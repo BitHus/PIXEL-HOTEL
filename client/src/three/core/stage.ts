@@ -1,6 +1,5 @@
 // 3D stage: the WebGL renderer, the scene, the lights (night / day) and the canvas size. No game rules here.
 import * as THREE from 'three';
-import { hex } from '../kit.ts';
 import { lampWarmth, warmShare } from '../tavern/hearthWarmth.ts';
 import { SHADOW_ONLY_LAYER } from '../room/mergeStatic.ts';
 import { LightPool3d } from './lightPool3d.ts';
@@ -64,13 +63,19 @@ export const LAMPLIT = { sky: '#7f7e94', ground: '#42362f', skyPower: 1.5, moon:
 // Owner 25 Dec: never yellow models. The even light is pure grey, day and night; warmth is only a small pool at a torch (lampReach) and the hearth's own fire.
 export const HALL = { sky: '#c6c6c6', ground: '#777777', skyPower: 2.3, moon: '#dcdcdc', moonPower: 1.5, lamp: '#ffc592', lampPower: 1.8, lampReach: 3 } as const;
 
+/** TRUE COLOURS 25 DEC: every other room in the evening (your hotel room, the Grand Hotel): a calm, nearly neutral dusk with small warm white lamps. A blue sky under gold
+ *  lamps painted a white doll pink (tools/true-colour.mjs: a 12.8). */
+export const ROOM = { sky: '#9497a8', ground: '#4a4646', skyPower: 1.7, moon: '#a9b0d2', moonPower: 0.95, lamp: '#ffdfc0', lampPower: 5 } as const;
+/** TRUE COLOURS 25 DEC: indoor daylight (the stage's day toggle): white sun, a hint of warmth; it was cream over a brown bounce (b 9). */
+export const DAYLIGHT = { sky: '#f4f5f8', ground: '#77716c', skyPower: 1.7, sun: '#fff7ec', sunPower: 2.4, lamp: '#ffdfc0', lampPower: 1.5 } as const;
+
 /** What stays of the sky light and of each room lamp while the hall hearth is cold. */
 const COLD_SKY = 0.85;
 const COLD_LAMP = 0.2;
 /** addLamps' lamps in the order the fire wakes them: the one by the hearth, the one by the door, the far one. */
 const LAMP_RANK = [1, 2, 0] as const;
 
-const dusk = (l: Lamplit) => (l === 'hall' ? HALL : LAMPLIT);
+const dusk = (l: Lamplit) => (l === 'hall' ? HALL : l ? LAMPLIT : ROOM);
 
 /** centre: the middle of the room in world units (the sun aims there). */
 export function createStage(host: HTMLElement, centre: THREE.Vector3): Stage {
@@ -113,7 +118,7 @@ export function createStage(host: HTMLElement, centre: THREE.Vector3): Stage {
   const warmthHooks: ((k: number) => void)[] = [];
   let night = true;
   let warmth = 1;
-  const hemiLight = (): void => void (hemi.intensity = (lamplit === 'vault' ? VAULT.skyPower : !night ? 1.7 : lamplit ? dusk(lamplit).skyPower : 1.5) * warmShare(warmth, COLD_SKY));
+  const hemiLight = (): void => void (hemi.intensity = (lamplit === 'vault' ? VAULT.skyPower : !night ? DAYLIGHT.skyPower : openAir ? 1.5 : dusk(lamplit).skyPower) * warmShare(warmth, COLD_SKY));
   let backdrop: string | null = null;
   let lamplit: Lamplit = false;
   let lampSpots: readonly (readonly [number, number])[] | undefined;
@@ -202,12 +207,12 @@ export function createStage(host: HTMLElement, centre: THREE.Vector3): Stage {
       night = on;
       scene.background = new THREE.Color(sky());
       const vault = lamplit === 'vault';
-      hemi.color.set(vault ? VAULT.sky : lamplit === 'hall' ? HALL.sky : !on ? '#fff4e0' : lamplit ? dusk(lamplit).sky : '#6f7fc4');
-      hemi.groundColor.set(vault ? VAULT.ground : lamplit === 'hall' ? HALL.ground : !on ? '#8a6a4a' : lamplit ? dusk(lamplit).ground : '#2a1a24');
+      hemi.color.set(vault ? VAULT.sky : lamplit === 'hall' ? HALL.sky : !on ? DAYLIGHT.sky : openAir ? '#6f7fc4' : dusk(lamplit).sky);
+      hemi.groundColor.set(vault ? VAULT.ground : lamplit === 'hall' ? HALL.ground : !on ? DAYLIGHT.ground : openAir ? '#2a1a24' : dusk(lamplit).ground);
       hemiLight();
       renderer.toneMappingExposure = on || vault ? 1.25 : 1;
-      sun.color.set(vault ? VAULT.moon : lamplit === 'hall' ? HALL.moon : !on ? '#ffe9c2' : lamplit ? dusk(lamplit).moon : '#8ea4ff');
-      sun.intensity = vault ? VAULT.moonPower : !on ? 2.4 : lamplit ? dusk(lamplit).moonPower : 1.1;
+      sun.color.set(vault ? VAULT.moon : lamplit === 'hall' ? HALL.moon : !on ? DAYLIGHT.sun : openAir ? '#8ea4ff' : dusk(lamplit).moon);
+      sun.intensity = vault ? VAULT.moonPower : !on ? DAYLIGHT.sunPower : openAir ? 1.1 : dusk(lamplit).moonPower;
       for (const f of nightHooks) f(on);
     },
     get warmth() {
@@ -266,19 +271,19 @@ export function createStage(host: HTMLElement, centre: THREE.Vector3): Stage {
 /** Warm lamp lights over the room (fractions of its size), dimmed by day. */
 export function addLamps(stage: Stage, wUnits: number, hUnits: number): void {
   const lamps = ([[0.28, 0.72], [0.72, 0.72], [0.34, 0.42]] as const).map(([fx, fz]) => {
-    const l = new THREE.PointLight(hex('gold'), 9, 11, 1.2);
+    const l = new THREE.PointLight(ROOM.lamp, ROOM.lampPower, 11, 1.2);
     l.position.set(wUnits * fx, 2.9, hUnits * fz);
     stage.scene.add(l);
     return l;
   });
   const home = lamps.map((l) => l.position.clone());
-  // Candle amber in a lamp-lit room; pure gold painted every wall, board and doll the same orange.
-  const power = (): number => (stage.openAir ? 0 : stage.lamplit === 'vault' ? VAULT.lampPower : !stage.night ? 2 : stage.lamplit ? dusk(stage.lamplit).lampPower : 9);
+  // Candle amber in the tavern, warm white elsewhere; pure gold painted every wall, board and doll the same orange.
+  const power = (): number => (stage.openAir ? 0 : stage.lamplit === 'vault' ? VAULT.lampPower : !stage.night ? DAYLIGHT.lampPower : dusk(stage.lamplit ?? false).lampPower);
   const light = (): void => lamps.forEach((l, i) => {
     const spot = stage.lampSpots?.[i];
     if (spot) l.position.set(spot[0], VAULT.lampHeight, spot[1]);
     else l.position.copy(home[i]!);
-    l.color.set(stage.lamplit === 'vault' ? VAULT.lamp : stage.lamplit ? dusk(stage.lamplit).lamp : hex('gold'));
+    l.color.set(stage.lamplit === 'vault' ? VAULT.lamp : !stage.night ? DAYLIGHT.lamp : dusk(stage.lamplit ?? false).lamp);
     l.distance = stage.lamplit === 'hall' ? HALL.lampReach : 11;
     l.intensity = power() * warmShare(lampWarmth(stage.warmth, LAMP_RANK[i]!, lamps.length), COLD_LAMP);
   });

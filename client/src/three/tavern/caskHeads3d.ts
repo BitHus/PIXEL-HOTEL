@@ -8,7 +8,7 @@ import type { CaskTier, PaletteName } from '@pixel-hotel/shared';
 import { iron, cy } from '../models/common.ts';
 import { rb } from '../models/chunky.ts';
 import { Craft } from '../models/craft.ts';
-import { caskOf, RACK_CASKS } from '../models/tavernCraft.ts';
+import { caskOf, RACK_CASKS, RACK_TOP } from '../models/tavernCraft.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { mergeBaked } from './carryModels3d.ts';
 
@@ -27,10 +27,10 @@ export interface CaskSpot {
   belly: number;
 }
 
-/** The barrels of the keg rack (models/tavernCraft.ts kegRack, 2 cells wide): bottom left, bottom right, top, and the small one the 'Cellar racks' skill adds. */
+/** The barrels of the keg rack (models/tavernCraft.ts kegRack, 2 cells wide): two in the frame, one on the top rails, and the small one the 'Cellar racks' skill adds beside it. */
 const spot = (x: number, k: { y: number; s: number; z: number }): CaskSpot => ({ x, y: k.y, z: k.z + 0.025 * k.s, r: 0.31 * k.s, belly: 0.435 * k.s });
 const EXTRA = RACK_CASKS.keg;
-export const CASK_SPOTS: readonly CaskSpot[] = [spot(-0.5, RACK_CASKS.lower), spot(0.5, RACK_CASKS.lower), spot(0, RACK_CASKS.upper), spot(0, EXTRA)];
+export const CASK_SPOTS: readonly CaskSpot[] = [spot(-RACK_CASKS.lower.x, RACK_CASKS.lower), spot(RACK_CASKS.lower.x, RACK_CASKS.lower), spot(RACK_CASKS.upper.x, RACK_CASKS.upper), spot(EXTRA.x, EXTRA)];
 
 export interface CaskLook {
   slot: number;
@@ -69,7 +69,9 @@ function parts(look: CaskLook): THREE.Object3D[] {
   };
   if (look.slot === 3) {
     const k = new Craft(0);
-    k.at([0, EXTRA.y, EXTRA.z - 0.905 * EXTRA.s], [Math.PI / 2, 0, 0], EXTRA.s, () => caskOf(k, 'honey', true));
+    k.at([EXTRA.x, EXTRA.y, EXTRA.z - 0.905 * EXTRA.s], [Math.PI / 2, 0, 0], EXTRA.s, () => caskOf(k, 'honey', true));
+    // Two bearers from rail to rail carry it.
+    for (const dx of [-0.1, 0.1]) k.board(0.06, 0.075, 0.66, 'oak', EXTRA.x + dx, RACK_TOP - 0.005, 0, { edge: 0.01 });
     k.finish(g);
   }
   if (look.tier === null) {

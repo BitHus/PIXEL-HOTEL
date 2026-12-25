@@ -29,6 +29,24 @@ type PixelMap = { rows: string[]; colors: Record<string, string> };
 const O = PALETTE[6]; // dark warm outline
 
 const BASE_ICONS = {
+  // The Snowball button on the square (snow3d.ts): a packed ball, light from the top left.
+  snowball: {
+    rows: [
+      '...oooooo...',
+      '..owwwwsso..',
+      '.owwwwwwsso.',
+      'owwwwwwwwsso',
+      'owwswwwwwsso',
+      'owwwwwwwwsso',
+      'owwwwwswwsbo',
+      'owwwwwwwssbo',
+      'oswwwwwsssbo',
+      '.osssssssbo.',
+      '..obbbbbbo..',
+      '...oooooo...',
+    ],
+    colors: { o: O, w: PALETTE[19], s: PALETTE[20], b: PALETTE[21] },
+  },
   bag: {
     rows: [
       '....oooo....',
