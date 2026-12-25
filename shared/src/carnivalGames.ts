@@ -40,14 +40,14 @@ export function carnivalWon(game: CarnivalGameId, score: number): boolean {
 
 const UNIT: Record<CarnivalGameId, (n: number) => string> = {
   darts: (n) => `${n} points with three darts`,
-  claw: () => 'one prize lifted out',
+  claw: () => 'one prize',
   bard_beat: (n) => `a streak of ${n} notes`,
   mug_tower: (n) => `a tower of ${n} mugs`,
   bowling: (n) => `${n} points`,
 };
 
 /** The line a booth shows before play: what a round needs for a token. */
-export const carnivalWinLine = (game: CarnivalGameId): string => `Reach ${UNIT[game](carnivalWinScore(game))} for a prize token.`;
+export const carnivalWinLine = (game: CarnivalGameId): string => game === 'claw' ? 'Lift out one prize for a prize token.' : `Reach ${UNIT[game](carnivalWinScore(game))} for a prize token.`;
 
 /** FUN 19 Dec: the booth card's 'your best' line from the device best of the game (score only); null for the claw (no score to beat). */
 export function carnivalBestLine(game: CarnivalGameId, best: number): string | null {
@@ -74,6 +74,16 @@ export function startCarnivalGame(
   const paid = applyChange(state, { reason: 'carnival', materials: { [CARNIVAL_TICKET]: -CARNIVAL_TICKETS_PER_GAME } as Partial<Record<MaterialId, number>>, note: `play:${booth.id}` }, at);
   if (!paid) return { ok: false, problem: 'ticket' };
   return { ok: true, state: paid, play: { booth: booth.id, game: booth.game, startedAt: at } };
+}
+
+/**
+ * What a game's own restart button may do. 'free' = start again (the tavern, or a round that has not begun). 'none' = a round a ticket paid
+ * for is being played: starting over would be a second try for one ticket. 'ticket' = that round is over: the next one takes a ticket.
+ */
+export type CarnivalRestart = 'free' | 'none' | 'ticket';
+export function carnivalRestart(r: { paid: boolean; offered: boolean; begun: boolean }): CarnivalRestart {
+  if (r.offered) return 'ticket';
+  return r.paid && r.begun ? 'none' : 'free';
 }
 
 /**

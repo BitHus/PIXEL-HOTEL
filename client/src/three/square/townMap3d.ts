@@ -51,7 +51,8 @@ export interface TownMapHooks {
 
 export interface TownMap3d {
   readonly el: HTMLElement;
-  open(): void;
+  /** `lookFor` = open on that way out and mark it (else on 'You'). */
+  open(lookFor?: 'beach' | 'carnival'): void;
 }
 
 /** A long press on a house shows its name after this (a tap or a hover shows it at once). */
@@ -151,6 +152,10 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   /** Relative to the whole town fitted in the board. 0 = not set yet: the next sizing picks the opening zoom. */
   let zoom = 0;
   let centreMe = false;
+  /** The way out this visit is about (Worlds > Carnival > Town map): the map opens on it and marks it. */
+  let aim: 'beach' | 'carnival' | null = null;
+  let nextAim: 'beach' | 'carnival' | null = null;
+  const aimExit = (): TownExitView | undefined => (aim ? exits.find((e) => (aim === 'beach' ? e.id === 'south' : isCarnivalExit(e))) : undefined);
   let exitEls: HTMLButtonElement[] = [];
   let exits: TownExitView[] = [];
   /** The last placed layout (stage px): the opening view keeps your tavern's pin and word in sight. */
@@ -360,8 +365,20 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
       if (word) out.push({ x: word.x, y: word.y, w: word.w, h: word.h });
       return out;
     };
+    const goal = aimExit();
     const you = { x: (me.x / 100) * stage.offsetWidth, y: (me.y / 100) * stage.offsetHeight };
     const view = { w: scroller.clientWidth, h: scroller.clientHeight };
+    if (goal) {
+      const at = lastLay?.exits.find((e) => e.id === goal.id);
+      const word = boxes(`exit:${goal.id}`)[0];
+      if (at) {
+        // The way out in the middle, its word whole; you too when both fit.
+        const s = townOpenScroll(view, { w: stage.offsetWidth, h: stage.offsetHeight }, at, [{ x: at.x - 22, y: at.y - 22, w: 44, h: 44 }, ...(word ? [word] : [])]);
+        scroller.scrollLeft = s.left + stage.offsetLeft;
+        scroller.scrollTop = s.top + stage.offsetTop;
+        return;
+      }
+    }
     // The fountain, the heart of the town, comes along when it fits with you and your tavern.
     const both = [...boxes('tavern'), ...boxes('fountain')];
     const withFountain = townFits(view, you, both);
@@ -620,6 +637,8 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
 
   function draw(): void {
     const current = ++visit;
+    aim = nextAim;
+    nextAim = null;
     task.textContent = '';
     void h.beachSeen().then(seen => {
       if (current !== visit) return;
@@ -649,6 +668,13 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     if (art) art.className = 'tw-art map-px';
     stage.replaceChildren(...(art ? [art] : []), ...v.buildings.filter((b) => !b.tavern).map(houseButton), ...exitEls, ...pinEls, labels, here, tip, ruler);
     note.hidden = true;
+    const goal = aimExit();
+    if (goal) {
+      showList(false);
+      exitEls.find((b) => b.dataset.exit === goal.id)?.classList.add('g2-hl');
+      // The arrow to the beach stands at the foot of the board, where the line would cover it.
+      if (goal.open && aim === 'carnival') say(`${goal.label}: tap the arrow to walk there.`);
+    }
     sheetTabs.button('world')?.classList.toggle('g2-hl', guidePin() !== null && guidePin() !== 'tavern');
     sizeStage();
     // The panel may only get its size after this call: size and place again on the next frame.
@@ -658,7 +684,8 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   h.panels.add('townMap', shell.el, draw);
   return {
     el: shell.el,
-    open() {
+    open(lookFor) {
+      nextAim = lookFor ?? null;
       h.panels.show('townMap');
     },
   };

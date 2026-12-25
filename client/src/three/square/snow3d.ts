@@ -16,6 +16,7 @@ import {
   type GameAPI, type PaletteName, type Point, type SnowArc, type SnowHit, type SnowmanStage, type SquareScene,
 } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
+import { pixelIcon } from '../../ui/pixelIcons.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { hex, reducedMotion, U } from '../kit.ts';
@@ -122,7 +123,9 @@ export function createSnowPlay3d(h: SnowPlayHooks) {
   btn.type = 'button';
   btn.title = 'Snowball: hold to throw further, let go to throw';
   btn.setAttribute('aria-label', 'Snowball');
-  btn.append(el('span', 'rl3d-label', 'Snow'));
+  const ball2d = pixelIcon('snowball');
+  ball2d.classList.add('rl3d-icon');
+  btn.append(ball2d, el('span', 'rl3d-label', 'Snow'));
   wrap.append(btn);
   h.ui.append(wrap);
 

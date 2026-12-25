@@ -362,13 +362,18 @@ export function setupPlaces3d(h: Places3dHooks) {
     void hotel?.enterLobby();
   };
   /** Onto the castle square by its south arch (leaves the realm first). */
-  const goSquareFrom = (from: 'arch' | 'tavern'): void => {
+  const goSquareFrom = (from: 'arch' | 'tavern', lookFor?: 'beach' | 'carnival'): void => {
     panels.close();
     const there = away();
-    if (there) return leaveThen(there, () => square?.enter(from));
-    void square?.enter(from);
+    // On the way to the beach or the carnival: once in town, the town map shows the road there.
+    const enter = async (): Promise<void> => {
+      await square?.enter(from);
+      if (lookFor && square?.inSquare && panels.open === null) square.openTownMap(lookFor);
+    };
+    if (there) return leaveThen(there, enter);
+    void enter();
   };
-  const goSquare = (): void => goSquareFrom('arch');
+  const goSquare = (lookFor?: 'beach' | 'carnival'): void => goSquareFrom('arch', lookFor);
   // CS4: Find it in the Shop and the Build pieces list ask for the square (squareFlag askGoSquare); R3-7: the tavern front door arrives at the facade.
   if (h.square) globalThis.addEventListener?.(SQUARE_GO_EVENT, (e) => goSquareFrom(squareGoFrom(e)));
   /** BIG-LAND-6: the old farm room still has plants (its Travel pin shows); false for every new save. */
@@ -399,7 +404,7 @@ export function setupPlaces3d(h: Places3dHooks) {
     // P4 ONE TRAVEL SHEET: on the square the Town tab swaps to the town map (square/worldsRoute.ts says where the player stands).
     wishes: () => wishLines,
     worlds: { shown: () => worldsLinks()?.shown() ?? false, hereName: () => worldsLinks()?.hereName() ?? null, open: () => worldsLinks()?.open() },
-    town: { here: () => worldsPanel() === 'townMap', open: () => panels.show('townMap') },
+    town: { here: () => worldsPanel() === 'townMap', open: (lookFor) => (square ? square.openTownMap(lookFor) : panels.show('townMap')) },
   });
   bindReception(() => { if (panels.open === 'travel') travel.refreshVisits(); });
   // BIG-LAND-6 step 1 (owner 18 Dec): farming happens on your land; the old farm room keeps a pin only while plants still grow on it

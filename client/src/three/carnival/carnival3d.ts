@@ -26,10 +26,11 @@ import type { RoomView3d } from '../room/roomView.ts';
 import { registerShapeWorld } from '../world.ts';
 import { setupCarnivalDarts3d } from './carnivalDarts3d.ts';
 import { createCarnivalFolk, type CarnivalFolk } from './carnivalFolk3d.ts';
+import { BIG_TENT } from './carnivalTents3d.ts';
 import { buildBoothHits, type BoothHits } from './carnivalHits3d.ts';
 import { createCarnivalPanels } from './carnivalPanels3d.ts';
 import { buildCarnivalWorld, setCarnivalLook } from './carnivalWorld3d.ts';
-import { hasMinigame, offerPaidAgain, onMinigame, openMinigame } from './minigameBus.ts';
+import { hasMinigame, offerPaidAgain, onMinigame, openMinigame, setPaidRound } from './minigameBus.ts';
 
 export interface Carnival3dHooks {
   api: GameAPI;
@@ -55,6 +56,9 @@ export interface Carnival3dHooks {
 const GAME_PANEL: Record<CarnivalGameId, PanelName> = { darts: 'carnivalDarts', mug_tower: 'mugtower', bowling: 'barrelbowling', bard_beat: 'bardbeat', claw: 'claw' };
 /** How often the gate's hour is looked at again while you stand on the grounds (s). */
 const GATE_CHECK_S = 10;
+/** Before the rope of the big tent, and what a tap on it brings (the show itself does not exist yet: the lines promise nothing). */
+const TENT_FRONT = { x: (BIG_TENT.x - BIG_TENT.r - 1.2) * U, y: (BIG_TENT.z + 0.4) * U };
+const TENT_LINES = ['No show today: the acrobats are practising.', 'Drums behind the cloth. Then a loud sneeze.', 'Somebody whispers: "Left foot. Other left."'] as const;
 /** A game that never opened its panel is given up after this long (s). */
 const OPEN_GRACE_S = 6;
 const tz = (): number => new Date().getTimezoneOffset();
@@ -75,6 +79,8 @@ export function setupCarnival3d(h: Carnival3dHooks) {
   let sinceCheck = 0;
   /** The round a ticket paid for: its game, whether its panel has been seen open, and how long it has run. */
   let round: { game: CarnivalGameId; booth: string; seen: boolean; age: number } | null = null;
+  /** A ticket is being taken (a second press waits). */
+  let starting = false;
   /** The game whose own restart button offers the next ticketed round (its panel is still open after a paid round). */
   let offered: CarnivalGameId | null = null;
   const takeOffer = (): void => {
@@ -108,14 +114,15 @@ export function setupCarnival3d(h: Carnival3dHooks) {
   /** Play at a booth: the game must exist here, then ONE ticket through the GameAPI, then the game opens. */
   async function play(boothId: string): Promise<void> {
     const booth = getCarnivalBooth(boothId);
-    if (!booth || round) return;
+    if (!booth || round || starting) return;
     if (!hasMinigame(booth.game)) return toast('This booth is still setting up.');
     if (booth.game === 'claw') {
       // The claw keeps its own rule (its free tries of the day, then tavern tokens): no ticket is taken when it has no try to give.
       const c = await api.getClaw(tz());
       if (!c.enabled || c.free + c.tokens <= 0) return toast('The claw has no tries left for today.');
     }
-    const r = await api.startCarnivalGame(boothId);
+    starting = true;
+    const r = await api.startCarnivalGame(boothId).finally(() => (starting = false));
     if (!r.ok) {
       toast(carnivalProblemLine(r.problem));
       return cards.refresh();
@@ -123,6 +130,7 @@ export function setupCarnival3d(h: Carnival3dHooks) {
     h.bagChanged?.();
     takeOffer();
     round = { game: r.game, booth: boothId, seen: false, age: 0 };
+    setPaidRound(r.game);
     panels.close();
     openMinigame(r.game);
   }
@@ -132,6 +140,7 @@ export function setupCarnival3d(h: Carnival3dHooks) {
     if (!round || round.game !== game) return;
     const booth = round.booth;
     round = null;
+    setPaidRound(null);
     // The game's panel stays open on its score: its own restart now offers the next TICKETED round (never a free one that counts
     // for nothing). Set before the game draws its button (this runs inside reportMinigame); taken back when the panel closes.
     if (!gaveUp) {
@@ -157,6 +166,9 @@ export function setupCarnival3d(h: Carnival3dHooks) {
     });
   }
 
+  /** How often the big tent was tapped: each tap its next line. */
+  let tentTap = 0;
+
   async function sayGate(): Promise<void> {
     const v = await api.getCarnival(tz());
     toast(v.gate.line);
@@ -170,6 +182,14 @@ export function setupCarnival3d(h: Carnival3dHooks) {
       if (spot?.kind === 'gate') {
         if (scene.open) walkThen({ x: carnivalGateFront().x + 64, y: carnivalGateFront().y }, null);
         else walkThen(carnivalGateFront(), () => void sayGate());
+        return true;
+      }
+      if (spot?.kind === 'tent') {
+        if (!scene.open && !insideCarnival(me.pos)) walkThen(carnivalGateFront(), () => void sayGate());
+        else walkThen(TENT_FRONT, () => {
+          me.c.face(YAW.right);
+          toast(TENT_LINES[tentTap++ % TENT_LINES.length]!);
+        });
         return true;
       }
       if (spot) {
@@ -221,6 +241,8 @@ export function setupCarnival3d(h: Carnival3dHooks) {
       }
     },
     leave() {
+      // A round still running is over: its score may not be made up in the tavern.
+      if (round) void finish(round.game, 0, true);
       takeOffer();
       hits?.dispose();
       hits = null;

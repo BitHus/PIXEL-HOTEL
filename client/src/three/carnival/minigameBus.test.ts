@@ -19,22 +19,28 @@ describe('minigame bus', () => {
   });
 });
 
-describe('the next paid round', () => {
-  it('a restart goes to the carnival only while it offers the next round', async () => {
-    const { againLabel, offerPaidAgain, paidAgain, PAID_AGAIN_LABEL } = await import('./minigameBus.ts');
+describe('one ticket is one round', () => {
+  it('no restart while a paid round is played, then only with a ticket, and never a free one behind a refusal', async () => {
+    const { againButton, mayRestart, offerPaidAgain, PAID_AGAIN_LABEL, setPaidRound } = await import('./minigameBus.ts');
+    const b = { hidden: false, textContent: '' } as HTMLButtonElement;
     let n = 0;
-    expect(againLabel('mug_tower', 'Play again')).toBe('Play again');
-    expect(paidAgain('mug_tower')).toBe(false); // free practice in the tavern
+    expect(mayRestart('mug_tower', true)).toBe(true); // the tavern
+    setPaidRound('mug_tower');
+    expect(mayRestart('mug_tower', false)).toBe(true); // the round's own first start
+    expect(mayRestart('mug_tower', true)).toBe(false);
+    againButton(b, 'mug_tower', 'Play again', true);
+    expect(b.hidden).toBe(true);
+    expect(mayRestart('bowling', true)).toBe(true);
+    setPaidRound(null);
     offerPaidAgain('mug_tower', () => n++);
-    expect(againLabel('mug_tower', 'Play again')).toBe(PAID_AGAIN_LABEL);
-    expect(againLabel('bowling', 'New game')).toBe('New game');
-    expect(paidAgain('mug_tower')).toBe(true);
-    expect(n).toBe(1);
-    expect(paidAgain('mug_tower')).toBe(false); // taken once: a second press waits for the next offer
-    offerPaidAgain('darts', () => n++);
-    offerPaidAgain('darts', null);
-    expect(paidAgain('darts')).toBe(false);
-    expect(n).toBe(1);
+    againButton(b, 'mug_tower', 'Play again', true);
+    expect([b.hidden, b.textContent]).toEqual([false, PAID_AGAIN_LABEL]);
+    expect(mayRestart('mug_tower', true)).toBe(false);
+    expect(mayRestart('mug_tower', false)).toBe(false); // refused (no ticket) and pressed again: still a ticket
+    expect(n).toBe(2);
+    offerPaidAgain('mug_tower', null); // the panel closed
+    againButton(b, 'mug_tower', 'Play again', true);
+    expect([b.hidden, b.textContent, mayRestart('mug_tower', true), n]).toEqual([false, 'Play again', true, 2]);
   });
 });
 

@@ -131,6 +131,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   function takeMaterial(id: string): void {
     material = id;
     beforeTool = null;
+    redrawBag();
     if (putAwayNotice?.id === id) {
       toast.clear?.(putAwayNotice.text);
       putAwayNotice = null;
@@ -157,11 +158,16 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   const select = (index: number | null): void => {
     selected = index;
     hotbar.setSelected(index);
+    redrawBag();
   };
   const putAway = (): void => {
     if (material !== null) h.selectMaterial(null);
     material = null;
   };
+  /** The open bag says what is in the hand (the check mark, 'in your hand'): drawn again when that changes (playtest 25 Dec). */
+  function redrawBag(): void {
+    if (drawer.isOpen) drawer.refresh(stacks);
+  }
 
   let rendered: (InvEntry | null)[] = [];
   let quickId: string | null = null;

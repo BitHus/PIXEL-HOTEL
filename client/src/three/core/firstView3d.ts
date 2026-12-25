@@ -357,7 +357,7 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
       if (now - handsSince < SERVE_AFTER_MS) return;
       handsSince = Infinity;
       if (!isPhoneSize() || view.room.kind !== 'shop') return;
-      const zoom = rig.zoomGoal;
+      const zoom = rig.restZoom;
       if (ownZoom !== null && Math.abs(zoom - ownZoom) > 0.01) return;
       const a = tavernArea(innerWidth, innerHeight);
       const inset = innerWidth * 0.1;
@@ -384,9 +384,8 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
       if (!to) return;
       orderId = to.id;
       orderPoints = guestPoints(to);
-      const mine = ownZoom === null || Math.abs(rig.zoomGoal - ownZoom) <= 0.01;
-      rig.showPair(avatarPoints(TAVERN_AV_PAD), orderPoints, free, TAVERN_FIT_ZOOM_MIN);
-      if (mine) ownZoom = rig.zoomGoal;
+      // A look at the order, then back to the zoom you had (core/zoomVisit.ts).
+      rig.showPair(avatarPoints(TAVERN_AV_PAD), orderPoints, free, TAVERN_FIT_ZOOM_MIN, 0, true);
     },
     followOn(now) {
       if (framedAt && Math.hypot(me.pos.x - framedAt.x, me.pos.y - framedAt.y) < FRAME_LEAVE_PX) return false;

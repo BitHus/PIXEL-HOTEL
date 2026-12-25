@@ -11,7 +11,7 @@ const fakeEl = (): El => {
   const e: El = { hidden: false, className: '', style: {}, children: [], append: (...c) => void e.children.push(...c), setAttribute() {}, addEventListener() {}, classList: { add() {}, remove() {} } };
   return e;
 };
-(globalThis as { document?: unknown }).document ??= { createElement: () => fakeEl() };
+(globalThis as { document?: unknown }).document ??= { createElement: () => fakeEl(), createElementNS: () => fakeEl() };
 
 function tris(root: THREE.Object3D): number {
   let n = 0;

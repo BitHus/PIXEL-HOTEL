@@ -27,7 +27,7 @@ import type { Panels } from '../../ui/panels.ts';
 import { rarityNameEl } from '../../ui/rarityName.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
-import { reportMinigame } from '../carnival/minigameBus.ts';
+import { mayRestart, PAID_AGAIN_LABEL, reportMinigame, restartOf } from '../carnival/minigameBus.ts';
 import { hex, matLook, reducedMotion, U } from '../kit.ts';
 import { furnitureModel } from '../models.ts';
 import { rb } from '../models/chunky.ts';
@@ -435,7 +435,8 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
     // S-24: how to get extra tries is said UNDER the button (TESTER 4 DEC DAY 3 #4: in the header it wrapped to 3 lines and moved the button).
     tries.title = 'Extra tries come from night cards, commissions and renown ranks.';
     earn.hidden = v.tokens > 0;
-    action.textContent = actionLabel(stage, v);
+    // At the fair a paid try is over: the next one takes a ticket (carnival/minigameBus.ts).
+    action.textContent = stage === 'idle' && restartOf('claw', false) === 'ticket' ? PAID_AGAIN_LABEL : actionLabel(stage, v);
     action.disabled = stage === 'busy' || (stage === 'idle' && ((v.free <= 0 && v.tokens <= 0) || v.prizes.length === 0));
     action.classList.toggle('live', stage === 'x' || stage === 'z' || stage === 'swing');
     action.dataset.stage = stage;
@@ -474,7 +475,7 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
     if (!v) return;
     const now = performance.now();
     if (stage === 'idle') {
-      if ((v.free <= 0 && v.tokens <= 0) || v.prizes.length === 0) return;
+      if ((v.free <= 0 && v.tokens <= 0) || v.prizes.length === 0 || !mayRestart('claw', false)) return;
       result.replaceChildren();
       result.classList.remove('win', 'miss');
       view.classList.remove('win', 'miss');
