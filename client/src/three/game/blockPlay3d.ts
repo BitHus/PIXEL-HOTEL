@@ -126,6 +126,8 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     },
   });
   let selected: string | null = null;
+  /** The held seed or block was told once that it does not go here (speeltest 25 Dec: the same line came with every walk tap). */
+  let toldAway = false;
   /** The player's block reach with skills (the rule uses blockReachOf too), refreshed whenever the ghost shows up. */
   let reach = BLOCK_REACH;
   /** GP3-5: the forged pickaxe's tier (refreshed with the reach). */
@@ -676,6 +678,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     },
     /** The hotbar picked a block or seed (null = put away). */
     select(id: string | null): boolean {
+      if (selected !== id) toldAway = false;
       selected = id;
       if (id === null && aim && !aimTouch) aim = null;
       if (id !== null && room?.kind === 'lakeside') toast('No blocks or seeds by the lake.');
@@ -739,6 +742,12 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
         toast('Precious: HOLD to break (likely lost).');
       }
     },
+    /** The held block or seed does something at this point (it fits, or a block / plant is there): the tap is exact, no near-miss help. */
+    handAt(s: Screen): boolean {
+      if (!room || selected === null) return false;
+      const at = cellAt(s);
+      return at !== null && (at.on !== 'floor' || problemOf(at.c, at.r, standing()) === null);
+    },
     /** A tap with a block or seed selected: place it, stack it or plant it. True = used (else the tap walks). */
     tap(s: Screen): boolean {
       // D7: a tap on a door, ball or campfire uses it (also with nothing in the hand).
@@ -769,8 +778,10 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
         void doBlock('place', c, r, selected);
         return true;
       }
-      if (problem === 'no_soil') {
-        toast(REFUSALS.no_soil!);
+      // Nothing in the hand goes in this room: said once per pick, and the tap still walks.
+      if (problem === 'no_soil' || problem === 'not_here') {
+        if (!toldAway) refuse(problem);
+        toldAway = true;
         return false;
       }
       if (REFUSALS[problem] && !['wrong_room', 'empty', 'not_buildable', 'taken'].includes(problem)) {

@@ -240,7 +240,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
   let roomTap: (at: Screen) => void = () => {};
   /** COLD READER round 2: the next room tap uses the exact hit (no forgiveness), set by the pour's pass-through. */
   let exactNext = false;
-  const discAt = (at: Screen) => view.room.kind === 'shop' && !exactNext && !build.busy && !paint.active && blocks.selected === null
+  const discAt = (at: Screen) => view.room.kind === 'shop' && !exactNext && !build.busy && !paint.active && !blocks.handAt(at)
     ? orderDiscGuest(at, placedMarks()) : null;
   const stick = createStick3d(h.canvas, h.ui, {
     // A run's own press handles taps; the stick must still be on there (Q8), so the run counts as Both (Same) or Joystick (By place).
@@ -299,7 +299,8 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
     // F8: another player under the finger (exact ray, before the forgiveness aims at a usable thing).
     if (h.people?.tap(rayAt(at).ray)) return true;
     // SERVE 17 DEC (tester 17 Dec: the 'Go out' ring lost to the stove beside it): a tap on the guide's doorstep ring walks through that door.
-    const ring = blocks.selected === null && !exactNext ? forgive.guideDoorAt(at) : null;
+    const inHand = blocks.handAt(at); // speeltest 25 Dec: a seed that cannot go here switched the near-miss help off (tap stand missed)
+    const ring = !inHand && !exactNext ? forgive.guideDoorAt(at) : null;
     if (ring) {
       const rr = rayAt(ring);
       const ground = view.groundPoint(rr);
@@ -307,7 +308,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       return true;
     }
     // rayAt shares one Raycaster: aim() runs before the rayAt that sets r. A place's own exact hit (a stall) skips the forgiveness.
-    const exact = exactNext || blocks.selected !== null || view.room.kind === 'lakeside' || (places.current.claims?.(rayAt(at)) ?? false);
+    const exact = exactNext || inHand || view.room.kind === 'lakeside' || (places.current.claims?.(rayAt(at)) ?? false);
     const r = rayAt(exact ? at : forgive.aim(at, me.c.walking));
     const ground = view.groundPoint(r);
     if (seatedNow() && tapsSelf(r)) {
