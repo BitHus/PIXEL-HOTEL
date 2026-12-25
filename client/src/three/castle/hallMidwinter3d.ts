@@ -72,10 +72,10 @@ export function dressHallMidwinter(floor: THREE.Object3D, wall: THREE.Object3D, 
   for (const h of at('hall_hearth')) {
     const cx = h.x + 1.5;
     // The stockings hang in front of the stone jambs (the firebox stays open), toes pointing outward.
-    for (const dx of [-1.2, 1.2]) {
-      bx(floor, 0.16, 0.3, 0.06, 'crimson', cx + dx, 1.0, 1.07, 0);
-      bx(floor, 0.2, 0.08, 0.07, 'white', cx + dx, 1.25, 1.07, 0);
-      bx(floor, 0.14, 0.1, 0.06, 'crimson', cx + dx + Math.sign(dx) * 0.08, 1.0, 1.07, 0);
+    for (const dx of [-0.83, 0.83]) {
+      bx(floor, 0.16, 0.3, 0.06, 'crimson', cx + dx, 1.0, 0.88, 0);
+      bx(floor, 0.2, 0.08, 0.07, 'white', cx + dx, 1.25, 0.88, 0);
+      bx(floor, 0.14, 0.1, 0.06, 'crimson', cx + dx + Math.sign(dx) * 0.08, 0.99, 0.885, 0);
     }
   }
   // The pillars: a candle cluster on the plinth.

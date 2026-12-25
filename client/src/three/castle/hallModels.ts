@@ -7,7 +7,8 @@
 import type * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { U } from '../kit.ts';
-import { bl, brass, bx as softBox, cy, fire, glow, instance, iron, rod, type Build, type C } from '../models/common.ts';
+import { bl, brass, bx as softBox, cy, glow, instance, iron, rod, type Build, type C } from '../models/common.ts';
+import { hearth } from './hallCraft.ts';
 
 /** Sharp boxes (12 triangles) unless a piece asks for a soft edge of 0.04 or more (the thrones, the jambs): the hall is big, the budget small. */
 function bx(p: THREE.Object3D, w: number, h: number, d: number, c: C, x = 0, y = 0, z = 0, r = 0): THREE.Mesh {
@@ -18,11 +19,6 @@ function bx(p: THREE.Object3D, w: number, h: number, d: number, c: C, x = 0, y =
 export const HALL_TABLE_TOP = 0.8;
 /** The benches' seat height (units). */
 export const HALL_BENCH_SEAT = 0.46;
-
-/** Stone courses on a face: thin darker strips every `step` units (looks like cut blocks). */
-function courses(g: THREE.Group, w: number, y0: number, y1: number, z: number, c: PaletteName = 'steel', step = 0.32, x = 0): void {
-  for (let y = y0 + step; y < y1 - 0.05; y += step) bx(g, w, 0.025, 0.02, c, x, y, z, 0);
-}
 
 /** A hanging banner on a brass rod: crimson (or navy) cloth with a gold edge, plain (owner: no crests), a swallow tail. y = its top. */
 function banner(g: THREE.Group, x: number, top: number, z: number, h: number, cloth: PaletteName): void {
@@ -35,44 +31,6 @@ function banner(g: THREE.Group, x: number, top: number, z: number, h: number, cl
     const t = bx(g, 0.43, 0.42, 0.03, cloth, x + s * 0.215, top - h - 0.3, z + 0.05, 0);
     t.rotation.z = s * 0.5;
   }
-}
-
-/** The great hearth (3 x 1): stone jambs, a dark firebox, a walnut mantel with candles, a tall stone hood, and the hall's
- * ONE real light (the fire). */
-function hearth(g: THREE.Group, w: number, d: number): void {
-  const back = -d / 2;
-  bx(g, w, 0.08, d, 'steel', 0, 0, 0, 0);
-  for (const s of [-1, 1]) {
-    bx(g, 0.55, 1.25, 0.9, 'silver', s * (w / 2 - 0.3), 0.08, back + 0.45, 0.04);
-    // HEARTH GLITCH 15 DEC: the jambs' courses were drawn at x 0 (twice, one on the other) and hung across the fire mouth; on the jambs now.
-    courses(g, 0.56, 0.08, 1.33, back + 0.91, 'steel', 0.32, s * (w / 2 - 0.3));
-  }
-  bx(g, w - 1.1, 1.0, 0.1, 'ink', 0, 0.08, back + 0.08, 0);
-  bx(g, w - 1.1, 0.06, 0.7, 'night', 0, 0.08, back + 0.4, 0);
-  // Firedogs and logs.
-  for (const s of [-1, 1]) {
-    bx(g, 0.06, 0.32, 0.06, iron('slate'), s * 0.55, 0.12, back + 0.71, 0); // 1 cm behind the ash bed's front face (at 0.72 they shared it)
-    bl(g, 0.05, brass(), s * 0.55, 0.47, back + 0.72, 0);
-  }
-  rod(g, [-0.6, 0.2, back + 0.5], [0.6, 0.24, back + 0.42], 0.08, 'walnut', 6);
-  rod(g, [-0.5, 0.26, back + 0.3], [0.55, 0.3, back + 0.55], 0.07, 'oak', 6);
-  cy(g, 0.42, 0.48, 0.03, glow('orange', 1.4), 0, 0.14, back + 0.45, 8);
-  fire(g, 0, 0.32, back + 0.45, 0.5, 3.2, 10);
-  // Mantel, hood, chimney breast.
-  bx(g, w + 0.1, 0.2, 1.0, 'walnut', 0, 1.33, back + 0.5, 0.03);
-  bx(g, w - 0.3, 1.0, 0.75, 'silver', 0, 1.53, back + 0.37, 0.04);
-  courses(g, w - 0.28, 1.53, 2.53, back + 0.75);
-  bx(g, w - 1.0, 1.5, 0.55, 'silver', 0, 2.53, back + 0.27, 0.04);
-  courses(g, w - 0.98, 2.53, 4.03, back + 0.55);
-  bx(g, w - 0.85, 0.14, 0.62, 'steel', 0, 2.5, back + 0.3, 0);
-  for (const s of [-1, 1]) {
-    cy(g, 0.045, 0.045, 0.2, 'cream', s * 1.15, 1.53, back + 0.62, 6);
-    bx(g, 0.04, 0.08, 0.04, glow('butter', 2), s * 1.15, 1.73, back + 0.62, 0);
-    cy(g, 0.07, 0.07, 0.03, brass(), s * 1.15, 1.53, back + 0.62, 6);
-  }
-  // A brass pot and two jugs on the mantel ends.
-  cy(g, 0.12, 0.09, 0.2, brass(), -0.75, 1.53, back + 0.66, 8);
-  cy(g, 0.08, 0.1, 0.22, 'clay', 0.75, 1.53, back + 0.66, 8);
 }
 
 /** One throne: a walnut seat with a crimson cushion, a tall carved back with a gold rim and finials, armrests. `crown` = the taller one. */

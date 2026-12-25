@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { createRoom, roomAnnex } from '@pixel-hotel/shared';
+import { DOLL, HEARTH } from '../castle/hallCraft.ts';
 import { buildHallModelRaw } from '../castle/hallModels.ts';
 import { coplanarHits, faceBoxes } from './coplanarFaces.ts';
 import { innDoorCells } from './doorCells.ts';
@@ -58,14 +59,18 @@ describe('HEARTH GLITCH 15 DEC: the hearths have no z-fighting faces', () => {
     expect(built).toBeGreaterThan(0);
   });
 
-  it('the great hall hearth: no shared seen face planes, and the jambs carry their own stone courses (none across the fire mouth)', () => {
+  it('the great hall hearth (sheet zaal, 25 Dec): its size, no shared seen face planes, and no block across the fire mouth', () => {
     const g = new THREE.Group();
     buildHallModelRaw(g, 'hall_hearth', 96, 32);
     const boxes = faceBoxes(g);
     expect(coplanarHits(boxes)).toEqual([]);
-    // The jamb courses: 0.56 wide strips low on the jambs' fronts (y < 1.33); none may span the middle of the fire mouth.
-    const jambCourses = boxes.filter((b) => Math.abs(b.max.x - b.min.x - 0.56) < 1e-3 && b.max.y < 1.33);
-    expect(jambCourses.length).toBe(6);
-    for (const b of jambCourses) expect(b.min.x > 0.5 || b.max.x < -0.5, `course at x ${b.min.x}..${b.max.x}`).toBe(true);
+    const all = new THREE.Box3().setFromObject(g);
+    expect(all.max.y / DOLL).toBeCloseTo(2.2, 1);
+    // Inside its three cells and off the floor's other side.
+    expect(Math.max(-all.min.x, all.max.x)).toBeLessThanOrEqual(1.5);
+    expect(Math.max(-all.min.z, all.max.z)).toBeLessThanOrEqual(0.55);
+    // Stone in front of the fire room (z over 0.1), over the irons and under the arch: none may cross the middle of the mouth.
+    const across = boxes.filter((b) => b.max.z > 0.22 && b.min.y > 0.6 && b.max.y < HEARTH.crown - 0.05 && b.min.x < 0 && b.max.x > 0);
+    expect(across).toEqual([]);
   });
 });
