@@ -1,6 +1,6 @@
-// C5 SHOWCASE PANEL (docs/PLAN-WAVE-C.md C5): a tap on a Curio Shelf or a Best-Catch Plaque in play mode opens this panel.
+// C5 SHOWCASE PANEL (docs/PLAN-WAVE-C.md C5): a tap on a Curio Shelf or a Catch Wall in play mode opens this panel.
 // Shelf: three slots on top (tap one to pick it), the bag things below (tap = put ONE on that slot; a thing already there goes back).
-// Plaque: the record it shows, then your records (completed round first, then heaviest). One tap each way, one GameAPI call per tap
+// Catch wall: the record it shows, 'Hang my biggest', then your other records (completed round first, then heaviest). One tap each way, one GameAPI call per tap
 // (getShowcase / setShown); the panel redraws from what comes back. No rules here (shared/src/showcase.ts).
 import { guardPanelPress } from '../../ui/panelPress.ts';
 import type * as THREE from 'three';
@@ -82,23 +82,30 @@ export function setupShowcasePanel3d(h: ShowcasePanelHooks): ShowcasePanel3d {
       shell.body.append(el('h3', '', 'From your bag'));
       shell.body.append(choiceList(v.choices, (c) => set(slot, c.id), EMPTY_LINES.showcase));
     } else {
-      const p = v.plaque;
-      shell.body.append(p ? el('div', `showcase-record ${rankClassOf(p.rank)}`, `${p.name}: ${p.line}`) : el('div', 'panel-info', 'Pick a fish you hold a record of. The plaque updates itself when you beat it.'));
-      if (p) {
-        const off = el('button', 'btn showcase-off', 'Take down');
-        off.type = 'button';
-        off.addEventListener('click', () => set(0, null));
-        shell.body.append(off);
-      }
-      const round = threeCasts.round;
-      const featured = round?.done && round.best > 0 ? v.choices.find(c => c.id === round.target.id) : null;
-      if (featured && round) {
-        shell.body.append(el('div', 'panel-info', `Three casts · ${featured.name} · ${round.best} cm. The plaque shows your personal best.`));
-      }
-      const records = featured ? [featured, ...v.choices.filter(c => c !== featured)] : v.choices;
-      shell.body.append(el('h3', '', 'Your records'));
-      shell.body.append(choiceList(records, (c) => set(0, c.id), 'No fish records yet. Catch one at the lake.'));
+      drawCatch(v);
     }
+  };
+
+  // CATCH WALL (25 Dec): one line (what hangs there), one big button (your longest record), then your other records. The Three casts round of
+  // this outing puts its fish on top and says so in that fish's own row, so no second text is needed.
+  const drawCatch = (v: ShowcaseView): void => {
+    const p = v.plaque;
+    if (p) shell.body.append(el('div', `showcase-record ${rankClassOf(p.rank)}`, `${p.name}: ${p.line}`));
+    const big = v.biggest && v.biggest.id !== p?.id ? v.biggest : null;
+    if (big) {
+      const b = el('button', 'btn primary showcase-biggest', 'Hang my biggest');
+      b.type = 'button';
+      b.append(el('span', 'showcase-count', `${big.name}, ${big.cm} cm`));
+      b.addEventListener('click', () => set(0, big.id));
+      shell.body.append(b);
+    }
+    if (p) shell.body.append(textButton('Take down', () => set(0, null), 'showcase-off'));
+    const round = threeCasts.round;
+    const mark = round?.done && round.best > 0 ? round : null;
+    const rows = v.choices.filter((c) => c.id !== p?.id && c.id !== big?.id).map((c) => (c.id === mark?.target.id ? { ...c, line: `Three casts ${mark.best} cm, best ${c.line}` } : c));
+    rows.sort((a, b) => Number(b.id === mark?.target.id) - Number(a.id === mark?.target.id));
+    if (rows.length) shell.body.append(el('h3', '', p ? 'Hang another' : 'Your records'), choiceList(rows, (c) => set(0, c.id), ''));
+    else if (!p) shell.body.append(el('div', 'panel-info', 'No fish records yet. Catch one at the lake.'));
   };
 
   // SHOWCASES FOR VISITORS (19 Dec): someone else's shelf or plaque on a visit: what it shows, look only (no bag, no buttons).
@@ -114,7 +121,7 @@ export function setupShowcasePanel3d(h: ShowcasePanelHooks): ShowcasePanel3d {
       if (!v.slots.some((s) => s)) shell.body.append(el('div', 'panel-info', 'Nothing on show yet.'));
     } else {
       const p = v.plaque;
-      shell.body.append(p ? el('div', `showcase-record ${rankClassOf(p.rank)}`, `${p.name}: ${p.line}`) : el('div', 'panel-info', 'No fish on this plaque yet.'));
+      shell.body.append(p ? el('div', `showcase-record ${rankClassOf(p.rank)}`, `${p.name}: ${p.line}`) : el('div', 'panel-info', 'No fish on this wall yet.'));
     }
     shell.body.append(el('div', 'panel-info', 'On show in this room. Look only.'));
   };

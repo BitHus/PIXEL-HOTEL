@@ -1,12 +1,12 @@
 // C5 SHOWCASE PIECES (docs/PLAN-WAVE-C.md C5, slice a): furniture that shows off what you found or caught.
 // - 'items' (the Curio Shelf, 3 slots): ONE of a bag thing moves onto a ledge (ledger 'display', no find, no xp) and back; a piece that leaves
 //   the room (picked up, a room change) gives everything back first (returnOrphanShown, the tap stand pattern). Nothing is made or lost.
-// - 'fish' (the Best-Catch Plaque, 1 slot): names one species of Player.fishRecords; the length and weight are read LIVE, so the plaque
+// - 'fish' (the Catch Wall, 1 slot): names one species of Player.fishRecords; the length and weight are read LIVE, so the plaque
 //   updates itself when you beat the record. Nothing is held.
 // - 'jewel' (RB4 the Jewel Plinth, 1 slot): the shelf rule for ONE jewel block (jewels.ts isJewelBlock, RB11: the Sevenfold too): it moves out of the bag onto the plinth
 //   (ledger 'display') and back, the same take-back and orphan return; nothing else may stand on it.
 // Pure: time comes in as `at`; no rng.
-import { BUILD_CELL, SHOWCASE_APPEAL_MAX, SHOWCASE_FILLED_APPEAL } from './config.ts';
+import { BUILD_CELL, SHOWCASE_APPEAL_MAX, SHOWCASE_FILLED_APPEAL, TROPHY_LENGTH } from './config.ts';
 import { FISH_TYPES } from './fish.ts';
 import { fishWeightG, formatWeight } from './fishWeight.ts';
 import { getFurnitureType } from './furniture.ts';
@@ -150,6 +150,23 @@ export function plaqueOf(id: string, r: Pick<FishRecord, 'cm' | 'g'> | null | un
   return { id, name: type.name, rank: type.rank, cm: r.cm, g, line: `${r.cm} cm${g > 0 ? `, ${formatWeight(g)}` : ''}` };
 }
 
+/** How long the mounted fish is (cells) for a record of `cm`: grows with every centimetre, between TROPHY_LENGTH.min and .max. */
+export function trophyLength(cm: number): number {
+  const { min, max, minCm, maxCm } = TROPHY_LENGTH;
+  const t = (Math.sqrt(Math.max(minCm, Math.min(maxCm, cm))) - Math.sqrt(minCm)) / (Math.sqrt(maxCm) - Math.sqrt(minCm));
+  return min + (max - min) * t;
+}
+
+/** The player's longest record (the heavier one on a tie, then by id): what 'Hang my biggest' hangs. Null without a record. */
+export function biggestRecord(state: Pick<GameState, 'player'>): PlaqueView | null {
+  let best: PlaqueView | null = null;
+  for (const [id, r] of Object.entries(state.player.fishRecords ?? {})) {
+    const v = plaqueOf(id, r);
+    if (v && (!best || v.cm > best.cm || (v.cm === best.cm && (v.g > best.g || (v.g === best.g && v.id < best.id))))) best = v;
+  }
+  return best;
+}
+
 /** True when `id` may stand on a showcase of this kind (a bag material on a shelf, a jewel block on a plinth, a known species on a plaque). */
 export function isShowableId(kind: ShowKind, id: string): boolean {
   // RB11: the Sevenfold may stand on the plinth too (isJewelBlock = the six + the Sevenfold).
@@ -241,6 +258,8 @@ export interface ShowcaseView {
   slots: (ShownThing | null)[];
   /** The plaque's live record (fish kind only). */
   plaque: PlaqueView | null;
+  /** Your longest record (fish kind, own room only): the 'Hang my biggest' button. */
+  biggest?: PlaqueView | null;
   /** What may go on it now. */
   choices: ShowChoice[];
   /** True = someone else's piece seen on a visit: look only (visitShowcaseView). */
@@ -257,5 +276,5 @@ export function showcaseView(state: Pick<GameState, 'player' | 'items'>, uid: nu
     if (kind === 'fish') return plaque ? { id, name: plaque.name, rank: plaque.rank } : null;
     return isShowableId(kind, id) ? { id, name: getMaterialType(id as MaterialId).name, rank: getMaterialType(id as MaterialId).rank } : null;
   });
-  return { uid, typeId: item.typeId, kind, slots, plaque, choices: showChoices(state, item.typeId) };
+  return { uid, typeId: item.typeId, kind, slots, plaque, ...(kind === 'fish' ? { biggest: biggestRecord(state) } : {}), choices: showChoices(state, item.typeId) };
 }

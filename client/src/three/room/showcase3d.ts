@@ -1,24 +1,22 @@
-// C5 SHOWCASE PIECES in 3D (docs/PLAN-WAVE-C.md C5): draws what a Curio Shelf or a Best-Catch Plaque shows, on top of its own model.
+// C5 SHOWCASE PIECES in 3D (docs/PLAN-WAVE-C.md C5): draws what a Curio Shelf or a Catch Wall shows, on top of its own model.
 // The room's furniture is one merged batch (roomView.ts), so the things live in their own small group per piece that follows the
 // piece's model (its world matrix and its visibility: a cut-away wall hides its plaque too). No rules here: the shelf ids come with the
 // items (FurnitureItem.shown), the plaque's live record comes from GameAPI.getShowcase (shared/src/showcase.ts).
 // - shelf: each thing = its bag icon (the baked charm picture) standing upright on a small walnut foot, in its cubby;
-// - plaque: the fish = the SAME model as the held-up catch (game/catchShow3d.ts buildFish3d), and the record ("45 cm, 1.5 kg") on the brass plate.
+// - plaque: the fish = the SAME model as the held-up catch (mountedFish.ts), as long as the record says, and the record ("45 cm, 1.5 kg") on the brass plate.
 // - plinth (RB4): the jewel = a small cube in the block's OWN look (blocks3d lookMaterials, the gem cut), floating and turning slowly.
 import * as THREE from 'three';
-import { getCatchType, isMaterialId, showKindOf, type FurnitureItem, type GameAPI, type PlaqueView } from '@pixel-hotel/shared';
+import { isMaterialId, showKindOf, type FurnitureItem, type GameAPI, type PlaqueView } from '@pixel-hotel/shared';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
-import { buildFish3d } from '../game/catchShow3d.ts';
 import { blockLook } from '../blocks/blockLooks.ts';
 import { lookMaterials } from '../blocks/blocks3d.ts';
 import { reducedMotion } from '../kit.ts';
 import { PLAQUE_TEXT_SPOT, SHOWCASE_SPOTS } from '../models/showcase.ts';
+import { mountedFish } from './mountedFish.ts';
 import type { RoomView3d } from './roomView.ts';
 
 /** Size of a thing's picture on a shelf (units; a cubby is about 0.5 wide). */
 const THING = 0.34;
-/** The plaque fish is scaled to about this many units long. */
-const FISH_SCALE = 0.45;
 /** RB4: the plinth jewel's cube size (units) and its slow turn (radians a second) and bob (units). */
 const JEWEL = 0.3;
 const JEWEL_TURN = 0.6;
@@ -86,20 +84,9 @@ function shelfThings(item: FurnitureItem): THREE.Group {
   return g;
 }
 
-function plaqueThings(item: FurnitureItem, v: PlaqueView | null): THREE.Group {
+function plaqueThings(v: PlaqueView | null): THREE.Group {
   const g = new THREE.Group();
-  const at = SHOWCASE_SPOTS[item.typeId]?.[0];
-  if (!v || !at) return g;
-  let colors: readonly string[] = [];
-  try {
-    colors = getCatchType(v.id).icon.colors;
-  } catch {
-    colors = [];
-  }
-  const fish = buildFish3d(v.id, colors);
-  fish.scale.setScalar(FISH_SCALE);
-  fish.position.set(at.x, at.y, at.z);
-  g.add(fish, plateText(v.line));
+  if (v) g.add(mountedFish(v.id, v.cm), plateText(v.line));
   return g;
 }
 
@@ -197,7 +184,7 @@ export function setupShowcase3d(h: { scene: THREE.Scene; view: RoomView3d; api: 
           const k = `${key}|${v?.plaque?.line ?? ''}`;
           if (pieces.get(item.uid)?.key === k) return;
           drop(item.uid);
-          const g = plaqueThings(item, v?.plaque ?? null);
+          const g = plaqueThings(v?.plaque ?? null);
           g.matrixAutoUpdate = false;
           root.add(g);
           pieces.set(item.uid, { key: k, g });
