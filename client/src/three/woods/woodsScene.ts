@@ -1,7 +1,7 @@
 // THE TOWN PARK AND ITS WOOD, the World (registered for the room shape 'park', shared/src/woodsLayout.ts): one painted ground (paths, meadow
 // tones, forest floor, shores and beds of pond and river from a small distance field), the pond garden (outdoors/lakeScene.ts) at the top left,
 // the park's own pieces (parkPieces3d.ts: gate, summerhouse, camp fire, crooked tree, mushroom ring), the shared water, and a dense forest merged per 10-cell chunk so the camera and the sun's
-// shadow box only draw what they see. Trees between the camera and the avatar open in one clean window the shape of the doll; every tree keeps
+// shadow box only draw what they see. Nothing is cut open for the view (25 Dec): behind a tree the doll shows through it (core/avatarXray3d.ts, Place3d.shade); every tree keeps
 // its full size (the low saplings on the camera's side are gone: owner 24 Dec, 'mini trees everywhere'). The season is the
 // town's (woodsSeason.ts). Draws only; the trees, rocks and patches you use are woodsNodes.ts.
 import * as THREE from 'three';
@@ -27,14 +27,9 @@ import { createWoodsBirds } from './woodsBirds.ts';
 import { seasonGreens, SNOW_CAP_GLSL, snowOn, snowRgb, snowUps, woodsDress, type WoodsDress } from './woodsSeason.ts';
 
 const CHUNK = 10;
-/** The see-through hole round the avatar (cells) and the ease its edge is measured in (the cut lies half way). */
-export const CUT_R = 1.25;
-const CUT_SOFT = 0.4;
 /** Snow lies on what faces up more than this (world normal y): a cap on crowns, a dust on the things you use. */
 export const SNOW_TREES = 0.46;
 export const SNOW_NODES = 0.72;
-/** The trees you chop open less: only what covers the avatar itself. */
-export const NODE_CUT_R = 0.95;
 
 /** 1 on a leaf, 0 on bark, stone and berries (asked before the season colours the leaves). */
 export const leafMask = (col: ArrayLike<number>, from = 0): number[] => {
@@ -43,19 +38,17 @@ export const leafMask = (col: ArrayLike<number>, from = 0): number[] => {
   return out;
 };
 
-/** Shared by every material of the wood: the clock, the avatar and the way to the camera. */
+/** Shared by the whole wood: the clock (the materials), the avatar (snow, birds) and the way to the camera (where you stand to chop). */
 export interface WoodsUniforms { uT: { value: number }; uMe: { value: THREE.Vector3 }; uToCam: { value: THREE.Vector3 } }
 
-/** The wood's vertex-colour material: leaves sway with their height, and what hides the avatar opens. */
-export function woodsMaterial(u: WoodsUniforms, o: { sway?: number; cut?: boolean; hole?: number; snow?: number } = {}): THREE.MeshStandardMaterial {
+/** The wood's vertex-colour material: leaves sway with their height. */
+export function woodsMaterial(u: WoodsUniforms, o: { sway?: number; snow?: number } = {}): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: leafTexture(), roughness: 0.88 });
   const sway = o.sway ?? 0.035;
-  const cut = o.cut !== false;
-  const hole = o.hole ?? CUT_R;
   const snow = o.snow;
-  m.customProgramCacheKey = () => `woods:${sway}:${cut}:${hole}:${snow}`;
+  m.customProgramCacheKey = () => `woods:${sway}:${snow}`;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u);
+    sh.uniforms.uT = u.uT;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\nuniform float uT;\nvarying vec3 vWoods;\n${snow === undefined ? '' : 'attribute float aUp;\nvarying float vUp;\n'}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -71,24 +64,8 @@ export function woodsMaterial(u: WoodsUniforms, o: { sway?: number; cut?: boolea
     vWoods = wp.xyz;
 ${snow === undefined ? '' : '    vUp = aUp;\n'}  }`);
     if (snow !== undefined) sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vUp;${cut ? '' : '\nvarying vec3 vWoods;'}\n${SNOW_CAP_GLSL}`)
+      .replace('#include <common>', `#include <common>\nvarying float vUp;\nvarying vec3 vWoods;\n${SNOW_CAP_GLSL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, ${snowRgb()}, snowCap(vUp, vWoods, ${snow.toFixed(2)}));`);
-    if (!cut) return;
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWoods;\nuniform vec3 uMe;\nuniform vec3 uToCam;')
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-  {
-    vec3 cv = vWoods - uMe;
-    float ct = dot(cv, uToCam);
-    if (ct > 0.35 && vWoods.y > uMe.y - 0.72) {
-      // The window has the doll's shape (higher than wide), so a tree beside you keeps its side.
-      vec3 cp = cv - uToCam * ct;
-      float up = cp.y / sqrt(max(1e-3, 1.0 - uToCam.y * uToCam.y));
-      float side = sqrt(max(0.0, dot(cp, cp) - up * up));
-      float edge = (${hole.toFixed(2)} - length(vec2(side * 1.45, up))) / ${CUT_SOFT.toFixed(2)};
-      if (edge > 0.5) discard; // one clean edge: the old dotted rim looked like grain (24 Dec)
-    }
-  }`);
   };
   return m;
 }
@@ -336,7 +313,7 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
     else addPad(t, p.x, p.y, p.z, p.k);
   }
   const leaves = woodsMaterial(uniforms, { sway: reducedMotion() ? 0 : 0.03, ...(dress.snow ? { snow: SNOW_TREES } : {}) });
-  const blades = woodsMaterial(uniforms, { sway: reducedMotion() ? 0 : 0.12, cut: false });
+  const blades = woodsMaterial(uniforms, { sway: reducedMotion() ? 0 : 0.12 });
   for (const [map, m, shadow] of [[tall, leaves, true], [low, blades, false]] as const) for (const t of map.values()) {
     const seen = t.pos.length / 3;
     const cast = shadeOf.get(t);

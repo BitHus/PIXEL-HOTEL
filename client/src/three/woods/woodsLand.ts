@@ -1,7 +1,7 @@
 // THE PARK AND ITS WOOD, the lie of the land (pure, no scene): ground height, the ragged river bank, the pond's shore, and where every tree, bush, tuft and
 // boulder of the scenery stands. Asks shared/src/woodsLayout.ts what is open, path and river, so the picture and the walk rule always agree:
 // scenery that stands up (trees, boulders, bushes) only grows on blocked ground, grass and flowers anywhere off the path.
-import { pathDist, pondInside, riverEdge, terrainAt, WOODS, WOODS_NODES, woodsBlocked, woodsBridge, woodsJetty, woodsOpenness, type Point } from '@pixel-hotel/shared';
+import { pathDist, pondInside, riverEdge, terrainAt, WOODS, WOODS_NODES, woodsBlocked, woodsBridge, woodsJetty, woodsOpenness } from '@pixel-hotel/shared';
 import { groundY as pondGroundY, POND_WATERLINE } from '../outdoors/lakeScene.ts';
 import { PARK_PINE } from '../outdoors/parkWinter3d.ts';
 import { type WoodKind, woodHash } from '../outdoors/woodlandKit.ts';
@@ -165,14 +165,4 @@ export function landField(per = 2): { data: Float32Array; w: number; h: number }
     }
   }
   return { data, w, h };
-}
-
-/** True when a thing (px) stands between the camera and the avatar, inside the see-through hole (radius in cells). */
-export function inCutHole(at: Point, me: Point, yaw: number, pitchTan: number, r: number, y = 1.2): boolean {
-  const dx = (at.x - me.x) / 32;
-  const dz = (at.y - me.y) / 32;
-  const along = dx * Math.sin(yaw) + dz * Math.cos(yaw);
-  if (along < 0.4) return false;
-  const across = dx * Math.cos(yaw) - dz * Math.sin(yaw);
-  return Math.hypot(across, (y - 0.6 - along * pitchTan) * Math.cos(Math.atan(pitchTan))) < r;
 }

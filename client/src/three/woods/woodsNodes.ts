@@ -5,9 +5,8 @@ import * as THREE from 'three';
 import { WOODS, WOODS_NODES, woodsRegrowMs, type Point, type WoodsNode, type WoodsNodeView } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 import { type WoodKind, woodGeometry, woodHash } from '../outdoors/woodlandKit.ts';
-import { NODE_CUT_R, SNOW_NODES, SNOW_TREES, woodsMaterial, type WoodsView } from './woodsScene.ts';
+import { SNOW_NODES, SNOW_TREES, woodsMaterial, type WoodsView } from './woodsScene.ts';
 import { seasonGreens, snowUps } from './woodsSeason.ts';
-import { inCutHole } from './woodsLand.ts';
 import { chopTreeGeometry, herbGeometry, mushroomGeometry, oreRockGeometry, rubbleGeometry, stumpGeometry } from './woodsModels.ts';
 
 const SHAKE_MS = 320;
@@ -36,8 +35,8 @@ interface Item {
 
 export interface WoodsNodes3d {
   set(list: readonly WoodsNodeView[]): void;
-  /** The thing under the ray (its index in WOODS_NODES), or null; things opened by the see-through hole let the tap through. */
-  pick(ray: THREE.Raycaster, me: Point): number | null;
+  /** The thing under the ray (its index in WOODS_NODES), or null. */
+  pick(ray: THREE.Raycaster): number | null;
   ready(i: number): boolean;
   hit(i: number, done: boolean, from: Point): void;
   update(dtMs: number): void;
@@ -49,8 +48,8 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
   group.name = 'woods-nodes';
   view.group.add(group);
   const snow = view.dress.snow;
-  const leaves = woodsMaterial(view.uniforms, { sway: 0.03, hole: NODE_CUT_R, ...(snow ? { snow: SNOW_TREES } : {}) });
-  const solid = woodsMaterial(view.uniforms, { sway: 0, hole: NODE_CUT_R, ...(snow ? { snow: SNOW_NODES } : {}) });
+  const leaves = woodsMaterial(view.uniforms, { sway: 0.03, ...(snow ? { snow: SNOW_TREES } : {}) });
+  const solid = woodsMaterial(view.uniforms, { sway: 0, ...(snow ? { snow: SNOW_NODES } : {}) });
   const geos: THREE.BufferGeometry[] = [];
   /** A tree or bush in the town's season (spruces stay green). */
   const wood = (kind: WoodKind): THREE.BufferGeometry => {
@@ -174,7 +173,6 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
   for (const it of items) draw(it);
   const box = new THREE.Box3();
   const hitAt = new THREE.Vector3();
-  const dir = view.uniforms.uToCam.value;
   let since = 0;
   /** Each kind is one mesh over the whole park: it is drawn (and throws a shadow) only while one of its things is near the view. */
   const cull = (): void => {
@@ -198,10 +196,9 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
         draw(it);
       });
     },
-    pick(ray, me) {
+    pick(ray) {
       let best: number | null = null;
       let bestD = Infinity;
-      const flat = Math.hypot(dir.x, dir.z) || 1;
       items.forEach((it, i) => {
         const [r, h0] = REACH[it.node.kind];
         const h = it.look === 'whole' ? h0 : 0.5;
@@ -210,8 +207,6 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
         box.max.set(x + r, h, z + r);
         const p = ray.ray.intersectBox(box, hitAt);
         if (!p) return;
-        // A tree the see-through hole has opened lets the tap through (only its foot still counts).
-        if (it.node.kind === 'tree' && p.y > 0.6 && inCutHole(it.node, me, Math.atan2(dir.x, dir.z), dir.y / flat, NODE_CUT_R, p.y)) return;
         const d = p.distanceToSquared(ray.ray.origin);
         if (d < bestD) {
           bestD = d;

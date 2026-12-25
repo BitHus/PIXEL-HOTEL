@@ -4,7 +4,7 @@ import { inPondCell, pathDist, riverEdge, squareFestivalAt, WOODS, WOODS_NODES, 
 import { bankEdge, groundY, RIVER_Y, woodsScatter } from './woodsLand.ts';
 import { hex } from '../kit.ts';
 import { BIRD_SCARE, birdSpots, createWoodsBirds } from './woodsBirds.ts';
-import { buildParkWorld } from './woodsScene.ts';
+import { buildParkWorld, SNOW_TREES, woodsMaterial } from './woodsScene.ts';
 import { seasonGreens, woodsDress } from './woodsSeason.ts';
 
 const tris = (m: THREE.Mesh): number => {
@@ -110,5 +110,17 @@ describe('the park and its wood', () => {
     expect(all).toBeLessThan(260_000);
     expect(worst).toBeLessThan(150_000);
     expect(calls).toBeLessThan(75);
+  });
+});
+
+describe('nothing in the wood is cut open for the view (25 Dec)', () => {
+  it('no tree, stone or park piece throws pixels away round the doll', () => {
+    for (const snow of [undefined, SNOW_TREES]) {
+      const m = woodsMaterial({ uT: { value: 0 }, uMe: { value: new THREE.Vector3() }, uToCam: { value: new THREE.Vector3() } }, snow === undefined ? {} : { snow });
+      const sh = { uniforms: {} as Record<string, unknown>, vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <common>\n#include <color_fragment>\n#include <clipping_planes_fragment>' };
+      m.onBeforeCompile(sh as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
+      expect(sh.fragmentShader).not.toContain('discard');
+      expect(sh.uniforms.uT).toBeDefined();
+    }
   });
 });

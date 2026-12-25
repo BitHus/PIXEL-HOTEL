@@ -187,7 +187,7 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
 
   lake.press = (s, ray, ground) => {
     if (nodes && !lake.fishing) {
-      const i = nodes.pick(ray, me.pos);
+      const i = nodes.pick(ray);
       if (i !== null && nodes.ready(i)) {
         castGen++;
         hold.start({ kind: 'tree', index: i });
@@ -198,7 +198,7 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
   };
   lake.move = (s, ray, ground) => {
     if (!hold.repeating || !nodes) return base.move(s, ray, ground);
-    const i = nodes.pick(ray, me.pos);
+    const i = nodes.pick(ray);
     if (i !== null && nodes.ready(i)) hold.retarget({ kind: 'tree', index: i });
   };
   lake.release = () => {
@@ -217,7 +217,7 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
   lake.tap = (ray, ground) => {
     if (!nodes || lake.fishing) return base.tap(ray, ground);
     castGen++;
-    const i = nodes.pick(ray, me.pos);
+    const i = nodes.pick(ray);
     if (i !== null) {
       toast(restingLine(WOODS_NODES[i]!));
       return true;
