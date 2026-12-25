@@ -1,6 +1,7 @@
 // CAN YOU READ THE FIGHT (24 Dec): the same crypt, the same room and the same four foes round your doll, frame by frame at 360x780, so two
 // builds can be laid side by side. The run clock is stepped by hand (the api's advance is gated), the rolls and the day are fixed.
-// node e2e/tools/crypt-read-24dec.mjs <port> <outdir> [--pc] [--room=N] [--seed=N] [--yaw=0..3] [--dark] [--set=four|late|king]
+// node e2e/tools/crypt-read-24dec.mjs <port> <outdir> [--pc] [--room=N] [--seed=N] [--yaw=0..3] [--dark] [--set=four|late|king|crowd] [--still] [--oldcrowd]
+// --still: the doll does not hit back. --oldcrowd: the build without spacing.ts (foes stand in each other), for a before picture.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 const port = process.argv[2] ?? '5871';
@@ -22,6 +23,7 @@ const page = await ctx.newPage();
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => (m.type() === 'error' || /THREE|shader/i.test(m.text())) && errors.push(m.text()));
 await page.routeWebSocket(/.*/, () => {});
+if (process.argv.includes('--oldcrowd')) await page.route('**/dungeon/spacing.ts*', (r) => r.fulfill({ contentType: 'text/javascript', body: 'export const spreadFoes = () => {}; export const leapSpotFree = () => true; export const foeGapPx = () => 0;' }));
 await page.goto(`http://localhost:${port}/three.html?notitle&e2e&square=0&stage=0`);
 await page.waitForFunction(() => !!window.__ph3d || !!document.querySelector('input'), null, { timeout: 120000 });
 await page.waitForTimeout(2500);
@@ -62,7 +64,7 @@ const put = (room, foes, windups) => page.evaluate(({ room, foes, windups }) => 
   st.run = { ...r, player: p, packs: [], traps: undefined, foeMoves: true, fight2: true, enemies: foes.map(([kind, dx, dy], i) => ({ id: base + i, kind: kind === 'mimic' ? 'skeleton' : kind, mimic: kind === 'mimic', hp: 90, maxHp: 90, x: p.x + dx, y: p.y + dy, windupMs: 0, cooldownMs: windups?.[i] ?? 300 + i * 500, path: [], repathMs: 0, awake: true })) };
 }, { room, foes, windups });
 const state = () => page.evaluate(() => { const r = window.__ph3d.api.state.run; const p = r.player; return r.enemies.map((e) => `${e.mimic ? 'mimic' : e.kind}${e.windupMs > 0 || e.move ? `*${e.windupMs}` : ''}@${Math.round(e.x - p.x)},${Math.round(e.y - p.y)}`).join(' '); });
-const FOES = { four: [['slime', -44, 14], ['bat', 6, 40], ['skeleton', 40, -8], ['mimic', -8, -42]], late: [['twin_ooze', -40, 10], ['bell_keeper', 40, -6], ['ash_bowman', 6, -60], ['tomb_ram', 0, 54]], king: [['bone_king', 40, -30], ['lid_warden', -40, 20], ['wickling', 0, 60]] };
+const FOES = { four: [['slime', -44, 14], ['bat', 6, 40], ['skeleton', 40, -8], ['mimic', -8, -42]], late: [['twin_ooze', -40, 10], ['bell_keeper', 40, -6], ['ash_bowman', 6, -60], ['tomb_ram', 0, 54]], king: [['bone_king', 40, -30], ['lid_warden', -40, 20], ['wickling', 0, 60]], crowd: [['skeleton', 66, -6], ['slime', 74, 4], ['mimic', 82, -2], ['skeleton', 90, 6], ['twin_ooze', 80, 12]] };
 const room = Number(arg('room', 1));
 for (let i = 0; i < Number(arg('yaw', 0)); i++) { await page.evaluate(() => window.__ph3d.crypt.turn(1)); await page.waitForTimeout(500); }
 const log = [];
@@ -71,7 +73,7 @@ const set = arg('set', 'four');
 await put(room, FOES[set]);
 await page.waitForTimeout(900);
 // The film: 200 ms of run time per frame, the attack button held as a player does.
-await atk.dispatchEvent('pointerdown', { pointerId: 7, pointerType: 'touch', isPrimary: true });
+if (!process.argv.includes('--still')) await atk.dispatchEvent('pointerdown', { pointerId: 7, pointerType: 'touch', isPrimary: true });
 const n = Number(arg('frames', 12));
 for (let i = 0; i < n; i++) {
   await page.evaluate(() => { window.__ms = 200; });
