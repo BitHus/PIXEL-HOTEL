@@ -3,7 +3,7 @@
 // down and the chests (lids open on the 'chest' event). Only seen blocks are drawn (FogMemory.seen); the rest stays black. Walls
 // between the avatar and the camera drop to a stub (cryptLayout.wallCut). A small pool of warm point lights goes to the fires nearest
 // the avatar (fixed count: no shader recompiles). Draws only: the rules are in shared/.
-import { calmTint, FIRE_WHITE, MOOD_FIRE_KEEP, MOOD_FLOOR_KEEP, MOOD_WALL_KEEP } from './moodCalm.ts';
+import { calmTint, CANDLE_LIGHT, CANDLE_POOL, CANDLE_WHITE, FIRE_WHITE, MOOD_FIRE_KEEP, MOOD_FLOOR_KEEP, MOOD_WALL_KEEP } from './moodCalm.ts';
 import * as THREE from 'three';
 import { moodDressing, moodPropLook, type DecorProp, type MoodDressing, type DungeonRun, type FloorMood } from '@pixel-hotel/shared';
 import { hex, reducedMotion } from '../kit.ts';
@@ -105,6 +105,9 @@ function poolTexture(): THREE.CanvasTexture {
   return new THREE.CanvasTexture(c);
 }
 const poolGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+/** The ember tone of a torch's or brazier's pool (times the mood's fire). */
+const FIRE_POOL = new THREE.Color('#8a5a2c');
+const CANDLE_COLOR = new THREE.Color(CANDLE_WHITE);
 
 function instanced(geo: THREE.BufferGeometry, m: THREE.Material | THREE.Material[], cap: number): THREE.InstancedMesh {
   const mesh = new THREE.InstancedMesh(geo, m, Math.max(1, cap));
@@ -152,6 +155,8 @@ interface FireSpot {
   cell: number;
   /** A fire on a wall: which way it throws its light out into the room (missing = south, the wall torches). */
   out?: readonly [number, number];
+  /** Candles: warm white and weak, whatever the mood's fire is. */
+  candle?: true;
 }
 
 /** The flooded room's water lies this high: just under the walking floor, over its sunken tiles. */
@@ -191,7 +196,7 @@ export class CryptMap3d {
   private lowCells = new Set<number>();
   private readonly brackets = instanced(bracketGeo, new THREE.MeshStandardMaterial({ color: hex('dusk'), roughness: 0.6, metalness: 0.4 }), 64);
   private readonly flames = cryptFlames();
-  private readonly poolMat = new THREE.MeshBasicMaterial({ map: poolTexture(), color: '#8a5a2c', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  private readonly poolMat = new THREE.MeshBasicMaterial({ map: poolTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
   private pools = instanced(poolGeo, this.poolMat, 1);
   private readonly lights: THREE.PointLight[] = [];
   private readonly floorsAt: Cell[] = [];
@@ -230,8 +235,9 @@ export class CryptMap3d {
   private look: Readonly<CryptLook> = CRYPT_LOOK;
   /** RT4 FLOOR MOODS (cryptMood.ts): this floor's mood (floor tint, fire colour, flame tint, prop swaps, scatter decor). */
   private mood: FloorMood | null = null;
-  private readonly poolWall = new THREE.Color('#c08040');
-  private readonly poolFloor = new THREE.Color('#c07030');
+  private readonly poolWall = new THREE.Color();
+  private readonly poolFloor = new THREE.Color();
+  private readonly fireLight = new THREE.Color();
   private readonly flameTint = new THREE.Color(1, 1, 1);
   private readonly glows: { m: THREE.MeshStandardMaterial; base: number }[] = [];
   /** LF18: lit wall tops, the lantern circle, chains, sconces and cobwebs (cryptDressing3d.ts, 6 draw calls). */
@@ -307,10 +313,10 @@ export class CryptMap3d {
     this.mood = mood;
     const plain = mood.id === 'old_crypt';
     const fire = new THREE.Color(FIRE_WHITE).lerp(new THREE.Color(mood.fire), MOOD_FIRE_KEEP);
-    this.poolWall.copy(fire).multiplyScalar(0.42);
-    this.poolFloor.copy(fire).multiplyScalar(0.36);
+    this.poolWall.copy(fire).multiply(FIRE_POOL).multiplyScalar(0.42);
+    this.poolFloor.copy(fire).multiply(FIRE_POOL).multiplyScalar(0.36);
     this.flameTint.setRGB(mood.flame[0], mood.flame[1], mood.flame[2]);
-    for (const l of this.lights) l.color.copy(fire);
+    this.fireLight.copy(fire);
     const start = { c: Math.floor(run.player.x / 32), r: Math.floor(run.player.y / 32) };
     this.cols = m.cols;
     this.group.remove(this.floor, this.walls, this.lowWalls, this.ghosts, this.pillars, this.stumps);
@@ -386,7 +392,9 @@ export class CryptMap3d {
       });
       for (const o of dyn) o.traverse((x) => keep.delete(x));
       ch.props.push({ cell: d.r * m.cols + d.c, x: d.c + 0.5, z: d.r + 0.5, stat: [...keep] as THREE.Mesh[], dyn });
-      if (propBurns(look)) {
+      // One soft light for a whole candlestick (its three flames each threw their own).
+      if (look === 'candles') this.fires.push({ x: d.c + 0.5, y: 1.3, z: d.r + 0.5, cell: d.r * m.cols + d.c, out: [0, 0], candle: true });
+      else if (propBurns(look)) {
         for (const f of fires) {
           const p = g.localToWorld(new THREE.Vector3(f.x, f.y, f.z));
           this.fires.push({ x: p.x, y: p.y + 0.15, z: p.z, cell: d.r * m.cols + d.c });
@@ -407,7 +415,7 @@ export class CryptMap3d {
       if (b.piece !== 'candles' || niches >= NICHE_FIRES) continue;
       niches++;
       const [dc, dr] = SIDES[b.side]!;
-      this.fires.push({ x: b.c + 0.5 + dc * 0.62, y: 1.15, z: b.r + 0.5 + dr * 0.62, cell: (b.r + dr) * m.cols + b.c + dc, out: [dc, dr] });
+      this.fires.push({ x: b.c + 0.5 + dc * 0.62, y: 1.15, z: b.r + 0.5 + dr * 0.62, cell: (b.r + dr) * m.cols + b.c + dc, out: [dc, dr], candle: true });
     }
     this.setClutter(run, start);
     this.setWater(m);
@@ -542,7 +550,7 @@ export class CryptMap3d {
         const r = (f.out ? 2.2 : wall ? 3 : 2.6) * this.look.pool; // 24 Dec: warm only near its own flame (was 3 / 4.2 / 3.4)
         this.m.compose(this.v.set(f.x + (f.out?.[0] ?? 0) * 0.45, 0.075, f.z + (wall ? (f.out ? f.out[1] * 0.45 : 0.55) : 0)), this.q, this.s.set(r, 1, r));
         this.pools.setMatrixAt(pn, this.m);
-        this.pools.setColorAt(pn++, this.tint.copy(wall ? this.poolWall : this.poolFloor).multiplyScalar(this.look.pool));
+        this.pools.setColorAt(pn++, (f.candle ? this.tint.copy(CANDLE_COLOR).multiplyScalar(CANDLE_POOL) : this.tint.copy(wall ? this.poolWall : this.poolFloor)).multiplyScalar(this.look.pool));
       }
       this.pools.count = pn;
       this.pools.instanceMatrix.needsUpdate = true;
@@ -743,7 +751,8 @@ export class CryptMap3d {
         return;
       }
       l.position.set(f.x, f.y + 0.2, f.z);
-      l.intensity = 2.6 * this.look.fireLight * (0.88 + Math.sin(t * 9 + i * 2) * 0.08 + Math.sin(t * 21 + i) * 0.04);
+      l.color.copy(f.candle ? CANDLE_COLOR : this.fireLight);
+      l.intensity = (f.candle ? CANDLE_LIGHT : 1) * 2.6 * this.look.fireLight * (0.88 + Math.sin(t * 9 + i * 2) * 0.08 + Math.sin(t * 21 + i) * 0.04);
     });
     this.dressing.update(t, avatar, near);
     this.fade.uRtCenter.value.set(avatar.x, avatar.z);

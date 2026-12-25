@@ -11,6 +11,10 @@ export const MOOD_LIGHT_KEEP = 0.5;
 export const MOOD_FIRE_KEEP = 0.35;
 /** What a torch gives when it has no mood: the warm white of the doll's own torch (crypt3d.ts). */
 export const FIRE_WHITE = '#ffdcb4';
+/** A candlestick or a candle niche (25 Dec, it laid an orange patch on the floor): a small warm white light in every mood, weaker than a torch. */
+export const CANDLE_WHITE = '#fff0e0';
+export const CANDLE_LIGHT = 0.6;
+export const CANDLE_POOL = 0.11;
 
 type Rgb = { r: number; g: number; b: number };
 /** A light colour pulled toward grey of the same strength (linear). */
