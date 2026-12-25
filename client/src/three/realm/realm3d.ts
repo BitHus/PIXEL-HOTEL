@@ -334,7 +334,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   const skyClock = lifeFlags().sky;
   const rain = createRainfall3d(scene);
   let nightForced = false;
-  let nightSeen = false;
+  let nightWas = h.stage.night;
   let skyLive = false;
   let skyHour: number | null = hourOverrideFrom(pageSearch());
   /** Debug weather (?weather=rain, e2e skyWeather): replaces the clock's weather; null = the seeded weather. */
@@ -348,8 +348,9 @@ export function setupRealm3d(h: Realm3dHooks) {
   const baseTint: [number, number, number] = [1, 1, 1];
   const sunOff: { x: number; y: number; z: number } = { ...REALM_SUN_OFFSET };
   h.stage.onNight((on) => {
-    if (nightSeen) nightForced = on;
-    nightSeen = true;
+    // The stage re-sends the same night on every change of place (core/stage.ts setLamplit / setOpenAir): only a switched value is a choice.
+    if (on !== nightWas) nightForced = on;
+    nightWas = on;
   });
   const applyNight = (on: boolean): void => {
     if (skyClock) {
