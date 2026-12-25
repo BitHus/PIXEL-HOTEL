@@ -156,7 +156,8 @@ export async function setupTavernHud3d(h: TavernHud3dHooks) {
     ui,
     saveAgeMs: () => {
       const start = saveStartMs(api.state);
-      return start === null ? null : api.now() - start;
+      // 25 Dec: a level 9 save got the welcome letter too: who is this far is no newcomer.
+      return start === null || api.state.player.level >= 5 ? null : api.now() - start;
     },
   });
   // COMING HOME (23 Dec): after 2 hours or more away the frog greets you with what is ready; main.ts starts it once the places exist.

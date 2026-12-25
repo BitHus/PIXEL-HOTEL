@@ -9,7 +9,7 @@ describe('ripeTagText', () => {
     expect(ripeTagText(plant(), 500)).toBeNull();
   });
   it('shows a count for a ripe plant', () => {
-    expect(ripeTagText(plant(), 1000)).toMatch(/^x\d+(-\d+)?$/);
+    expect(ripeTagText(plant(), 1000)).toMatch(/^(x\d+|\d+ to \d+)$/);
   });
   it('shows nothing for a spliced plant', () => {
     expect(ripeTagText(plant({ with: 'stone_seed' } as Partial<Plant>), 2000)).toBeNull();

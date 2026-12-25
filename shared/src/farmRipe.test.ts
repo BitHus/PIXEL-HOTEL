@@ -9,7 +9,7 @@ import type { SeedId } from './types.ts';
 describe('W-B8 ripe count', () => {
   it('basic terrain: the yield range by rank plus the guaranteed seed', () => {
     expect(ripeCount({ seed: 'dirt_seed' })).toEqual({ item: 'dirt', min: SEED_YIELD.common.min, max: SEED_YIELD.common.max, seedsSure: 1 });
-    expect(ripeCountText(ripeCount({ seed: 'dirt_seed' }))).toBe('x2-4');
+    expect(ripeCountText(ripeCount({ seed: 'dirt_seed' }))).toBe('2 to 4');
   });
 
   it('a non-basic seed has no sure seed; Bountiful adds one at the top', () => {

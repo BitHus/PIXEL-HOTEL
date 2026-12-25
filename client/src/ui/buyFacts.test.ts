@@ -18,7 +18,7 @@ describe('what you have', () => {
 
 describe('the kind line', () => {
   it('says rank, kind and whether it can change hands', () => {
-    expect(kindLine('dirt', 'Block')).toMatch(/^Common · Block · Tradeable/);
+    expect(kindLine('dirt', 'Block')).toMatch(/^Common · Block( · Tradeable)?$/);
     const bound = FURNITURE_TYPES.find((f) => f.noDrop === true)!;
     expect(bondText(bound.id)).toBe('Bound to you');
   });

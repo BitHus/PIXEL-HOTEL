@@ -55,6 +55,19 @@ export function serveBeforeLeaving(stepId: string | null, inTavern: boolean, ser
 }
 
 /**
+ * DRY TAPS (SPEELTEST 25 DEC: seven ales in the bag, both taps empty, the guide sent the player to the garden and no guest came any more):
+ * in the tavern the ale goes to the tap first. The mugs in the bag lead to the tap, else a finished brew to its barrel; null = the path
+ * order goes on. `busy` = something else is in the hands (a dish on its way, a piece being placed, a batch on the fire).
+ */
+export function restockStep(o: { inTavern: boolean; brewed: boolean; taps: readonly { mugs: number }[] | null; drinkInBag: boolean; brewReady: boolean; busy: boolean }): 'load_tap' | 'collect_brew' | null {
+  if (!o.inTavern || !o.brewed || o.busy || o.taps === null || o.taps.some((t) => t.mugs > 0)) return null;
+  return o.drinkInBag ? 'load_tap' : o.brewReady ? 'collect_brew' : null;
+}
+
+/** A tavern step while you stand in another room of the house (your own room, the hotel): there is no hearth, tap or stove here. */
+export const BACK_TO_TAVERN_LINE = 'Go back to your tavern';
+
+/**
  * ONE VOICE (23 Dec, comparison with other games: the frog said 'stretch your legs' over 'Wants Root ale: tap here'): in the tavern a big
  * learning card that can be served now (or a mug in hand) is the only one that gives an order: the guide card is just the frog's face,
  * no other thing is marked and no new talk starts. `busy` = a panel, a piece being placed or a dish on its way: that goes first.
@@ -234,7 +247,9 @@ export function panelMarkSelectors(stepId: string | null, wallCell: string | nul
         '.place-bar:not([hidden]) .ok:not(:disabled)',
         '.inv3d .inv3d-acts .inv3d-place:not(:disabled)',
         ...(wallCell ? [wallCell] : []),
-        // FIRST HOUR 18 DEC: the card names First buys and the candle stand: Buy (candle picked), the candle card, the First buys tile.
+        // 25 DEC: a chair first (it seats one more guest, and it is the cheapest); the candle stand while a chair is out of reach.
+        '.ui-panel:has(.hub-card[data-id="chair"].on) .hub-info-act:not(:disabled)',
+        '.hub-card[data-id="chair"]:not(.poor):not(.on)',
         '.ui-panel:has(.hub-card[data-id="lamp"].on) .hub-info-act:not(:disabled)',
         '.hub-card[data-id="lamp"]:not(.poor):not(.on)',
         '.hub-tile[aria-label^="First buys"]',

@@ -4,7 +4,7 @@
 // windows, lanterns and their light on the ground. No shadow pass (the ground carries a painted foot under every piece), nothing to tap.
 // The far edge melts into the sky colour of the stage, so there is no rim. The room's own light is untouched: these are only more things under it.
 import * as THREE from 'three';
-import { facadeLook, type FacadeLook, TOWN_SEASON_TINTS, townLeaf, type PaletteName } from '@pixel-hotel/shared';
+import { facadeLook, type FacadeLook, TOWN_SEASON_TINTS, townLeaf, type PaletteName, type TownGrade, type TownRgb } from '@pixel-hotel/shared';
 import { mat } from '../kit.ts';
 import { windingLine } from '../nature/groundPaint.ts';
 import { natureMaterial, painted } from '../nature/paint3d.ts';
@@ -16,6 +16,7 @@ import { cone, disc, plate, shell, tint, type Tone, tube } from '../square/townP
 import { townProp } from '../square/townProps3d.ts';
 import { setTownSeason } from '../square/townSeason3d.ts';
 import { LANTERN_Y, lanternPost, STONE, STONE_LIGHT, WOOD_DARK } from '../square/streetPieces3d.ts';
+import { townHour, townTarget } from '../square/townNight3d.ts';
 import { bake, bakeHide, freeTemplate } from '../square/squareBake.ts';
 import { woodsDress, type WoodsDress } from '../woods/woodsSeason.ts';
 import { outOf, planYard, roadGap, YARD_Y, type YardPlan, type YardRoom } from './yardPlan.ts';
@@ -34,7 +35,7 @@ export interface Yard {
   night(on: boolean): void;
 }
 
-const uniforms = { uSky: { value: new THREE.Color() }, uMid: { value: new THREE.Vector2() } };
+const uniforms = { uSky: { value: new THREE.Color() }, uMid: { value: new THREE.Vector2() }, uGain: { value: new THREE.Color(1, 1, 1) } };
 /** Mixes the finished pixel into the sky colour far out (after tone mapping: the sky itself is not tone mapped). */
 function meltAway<M extends THREE.Material>(m: M, key: string, line: string): M {
   const was = m.onBeforeCompile;
@@ -43,10 +44,10 @@ function meltAway<M extends THREE.Material>(m: M, key: string, line: string): M 
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vYard;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvYard = (modelMatrix * vec4(position, 1.0)).xz;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uSky;\nuniform vec2 uMid;\nvarying vec2 vYard;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uSky;\nuniform vec2 uMid;\nuniform vec3 uGain;\nvarying vec2 vYard;')
       // The lamps and the kitchen fire inside do not colour the land outside (owner 24 Dec: no orange wash); it is lighter work for a phone too.
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('( NUM_POINT_LIGHTS > 0 )', '( 0 > 1 )'))
-      .replace('#include <tonemapping_fragment>', `#include <tonemapping_fragment>\nfloat yardFar = smoothstep(${FADE[0].toFixed(1)}, ${FADE[1].toFixed(1)}, distance(vYard, uMid));\n${line}`);
+      .replace('#include <tonemapping_fragment>', `${key === 'yard-solid' ? 'gl_FragColor.rgb *= uGain;\n' : ''}#include <tonemapping_fragment>\nfloat yardFar = smoothstep(${FADE[0].toFixed(1)}, ${FADE[1].toFixed(1)}, distance(vYard, uMid));\n${line}`);
   };
   m.customProgramCacheKey = () => key;
   return m;
@@ -60,6 +61,34 @@ const NIGHT_GLOW = 0.62;
 const DAY_GLOW = 0.2;
 /** LANTERNS 24 DEC: at night the village's lantern pools (only those, not the windows) burn this much stronger; by day they are as they were. */
 const NIGHT_POOL = 3.2;
+
+/**
+ * DAY OUTSIDE (25 Dec, play test: noon on the square, night round the tavern one door further). The room keeps its candlelight at every hour;
+ * only the land outside and the sky follow the square's clock. At night the gain is 1: the approved evening look does not change.
+ * DAY_SHARE: the land stays under the square's full noon, so the room in the middle still reads as the lit, warm place.
+ */
+const DAY_SHARE = 0.62;
+const WHITE = new THREE.Color(1, 1, 1);
+const lum = (sky: THREE.Color, skyI: number, sun: THREE.Color, sunI: number): THREE.Color => sky.clone().multiplyScalar(skyI).add(sun.clone().multiplyScalar(sunI * 0.7));
+const srgb = (c: TownRgb): THREE.Color => new THREE.Color().setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace);
+/** What the land outside must be multiplied by, given the light the room has now (linear, per channel). */
+export function yardGain(g: Pick<TownGrade, 'hemi' | 'hemiI' | 'sun' | 'sunI' | 'pools'>, hemi: THREE.HemisphereLight, sun: THREE.DirectionalLight): THREE.Color {
+  const want = lum(srgb(g.hemi), g.hemiI, srgb(g.sun), g.sunI);
+  const have = lum(hemi.color, hemi.intensity, sun.color, sun.intensity);
+  const day = 1 - Math.max(0, Math.min(1, g.pools));
+  const k = (w: number, h: number): number => 1 + (Math.max(1, (w / Math.max(0.05, h)) * DAY_SHARE) - 1) * day;
+  return new THREE.Color(k(want.r, have.r), k(want.g, have.g), k(want.b, have.b));
+}
+const gradeNow = (snow: boolean): TownGrade => townTarget(true, townHour(), snow);
+/** The sky over a room with land round it at this hour; null = the stage's own (night, or the stage's day toggle). */
+export function yardSky(world: { group: THREE.Object3D }, stageNight: boolean): string | null {
+  const yard = stageNight ? world.group.getObjectByName('yard') : undefined;
+  if (!yard) return null;
+  const g = gradeNow(yard.userData.snow === true);
+  if (g.pools >= 1) return null;
+  const night = new THREE.Color('#141a33');
+  return `#${srgb(g.sky).lerp(night, Math.max(0, Math.min(1, g.pools))).getHexString()}`;
+}
 
 const mats = new Map<string, THREE.MeshStandardMaterial>();
 /** Any colour as a material for the bake (it only reads the colour). */
@@ -433,10 +462,24 @@ export function buildYard(room: YardRoom, nowMs = Date.now()): Yard {
   const lit = new THREE.Mesh(b.glow, glowMat);
   lit.renderOrder = 2;
   solid.receiveShadow = true;
+  group.userData.snow = dress.snow;
+  let hemi: THREE.HemisphereLight | undefined;
+  let sun: THREE.DirectionalLight | undefined;
+  let isNight = true;
+  let shownPools = -1;
+  let nextAt = 0;
   solid.onBeforeRender = function (this: THREE.BatchedMesh, r, scene, ...rest) {
     THREE.BatchedMesh.prototype.onBeforeRender.call(this, r, scene, ...rest); // leaves out the tiles the camera does not see
     if (scene.background instanceof THREE.Color) uniforms.uSky.value.copy(scene.background);
     uniforms.uMid.value.set(room.w / 2, room.h / 2);
+    if (performance.now() < nextAt) return;
+    nextAt = performance.now() + 500;
+    hemi ??= scene.children.find((o): o is THREE.HemisphereLight => (o as THREE.HemisphereLight).isHemisphereLight === true);
+    sun ??= scene.children.find((o): o is THREE.DirectionalLight => (o as THREE.DirectionalLight).isDirectionalLight === true);
+    if (!hemi || !sun) return;
+    const g = gradeNow(dress.snow);
+    uniforms.uGain.value.copy(isNight ? yardGain(g, hemi, sun) : WHITE);
+    glowAt(isNight ? Math.max(0, Math.min(1, g.pools)) : 0);
   };
   for (const m of [solid, lit]) {
     m.raycast = () => {};
@@ -444,13 +487,20 @@ export function buildYard(room: YardRoom, nowMs = Date.now()): Yard {
   }
   const chimneys = b.plan.homes.filter((q, i) => !q.name.startsWith('Yard far') && facadeLook(q, i).chimney).slice(0, 3).map((q) => { const c = chimneyTop(q); return { x: c.x, y: c.y + YARD_Y, z: c.z }; });
   const { glow: litGeo, pool } = b;
-  const night = (on: boolean): void => {
-    glowMat.opacity = on ? NIGHT_GLOW : DAY_GLOW;
+  /** The windows and lanterns at this darkness (0 day .. 1 night). */
+  const glowAt = (dark: number): void => {
+    if (Math.abs(dark - shownPools) < 0.02) return;
+    shownPools = dark;
+    glowMat.opacity = DAY_GLOW + (NIGHT_GLOW - DAY_GLOW) * dark;
     const col = litGeo.getAttribute('color') as THREE.BufferAttribute;
-    const k = on && room.theme === 'village' ? NIGHT_POOL : 1;
+    const k = room.theme === 'village' ? 1 + (NIGHT_POOL - 1) * dark : 1;
     const all = col.array as Float32Array;
     pool.forEach((v, i) => void (all[all.length - pool.length + i] = v * k));
     col.needsUpdate = true;
+  };
+  const night = (on: boolean): void => {
+    isNight = on;
+    nextAt = 0; // the next frame reads the clock again
   };
   return { group, chimneys, snow: dress.snow, plan: b.plan, night };
 }

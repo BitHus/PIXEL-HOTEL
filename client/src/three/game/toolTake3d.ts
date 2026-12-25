@@ -64,9 +64,16 @@ export function offerTool(h: ToolTakeHooks, slot: NeededTool, now: number = perf
   });
 }
 
-/** Asks first: true = the tool is missing and the hint is shown (the caller stops), false = go on. */
+/**
+ * On the way in (the mine): the free tool is simply taken and the trip goes on (SPEELTEST 25 DEC: 'Go there' led nowhere but to a message
+ * whose 'Take it' was gone after a few seconds). True = it could not be taken: the hint is shown and the caller stops.
+ */
 export async function needsTool(h: ToolTakeHooks, slot: NeededTool): Promise<boolean> {
   if (!(await lacksTool(h.api, slot))) return false;
+  if ((await h.api.forge(BASIC_TOOL[slot])) || !(await lacksTool(h.api, slot))) {
+    h.toast(TOOL_TAKEN_TEXT[slot]);
+    return false;
+  }
   offerTool(h, slot);
   return true;
 }
