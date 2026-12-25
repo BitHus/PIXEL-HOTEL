@@ -14,7 +14,7 @@ import { drawPattern } from '../blocks/blockTextures.ts';
 import { FACE_TILE, faceSheet, onFaceSheet, tileAt } from '../blocks/faceAtlas.ts';
 import { EXTRA_FACES, extraTile, faceTiles, FRAMED, GOLD_TILE, TURNED_TOPS } from '../blocks/faceVariants.ts';
 import { HAZE } from '../blocks/heightReads.ts';
-import { joinOf } from './realmLooks.ts';
+import { BANK_COLORS, groundOf, joinOf } from './realmLooks.ts';
 import { landModelOf } from './landModels.ts';
 import { ATLAS_INSET, ATLAS_PAIRS, ATLAS_ROWS, FORM_FENCE, FORM_MODEL, FRAME_N, PAINTED, buildPacked, COL_MAX, type LookTable, type PackedChunk, type PackedMesh, POS_Q } from './realmMeshCore.ts';
 import { CHUNK, chunkSlab, lookTable, type MeshLook, touchedChunks } from './realmMesher.ts';
@@ -29,11 +29,19 @@ export const CUT_START = 0.6;
 /** Only what is higher than this above the feet is cut (a low wall in front stays: it hides only the legs). */
 export const CUT_ABOVE = 1;
 
+/** The painted block each wild (terrain) kind wears. Not here = plain ground in its own colour (path, tilled, dirt, moss, heath: the ground
+ *  paint lies over their tops and their sides are painted earth, realmMeshCore.ts earthSide). */
+export const WILD_FACE: Readonly<Record<string, string>> = {
+  't:granite': 'granite', 't:oak_log': 'oak_log', 't:hedge_block': 'hedge_block', 't:stone': 'stone', 't:cobble': 'cobblestone', 't:planks': 'planks',
+  't:thatch': 'thatch', 't:brick': 'brick', 't:clay': 'clay', 't:fence': 'plank_fence', 't:sand': 'sand',
+};
+
 /** The block whose painted row a kind uses: wild granite = granite; SPLICE TREE S4: a grown shape (granite stairs, a slab "<id>@h", a post)
  *  uses its MATERIAL's row (no row of its own: the shape is the difference). */
 export function atlasId(kind: string): string {
   // OWN WORLDS: the oak trunks and leaf roofs of a wild world wear the very faces of their blocks
-  const id = kind === 't:granite' || kind === 't:oak_log' || kind === 't:hedge_block' ? kind.slice(2) : kind.split('@')[0]!;
+  // LAND BANK 25 DEC: and so does every wild kind that is a block (loose stones, the ruins' planks and bricks stood there as bare cubes)
+  const id = WILD_FACE[kind] ?? kind.split('@')[0]!;
   return formOf(id)?.material ?? id;
 }
 
@@ -48,9 +56,12 @@ export function atlasTable(realm: Realm, look: MeshLook): LookTable {
   table.turnTop = new Uint8Array(256);
   table.stream = new Uint8Array(256);
   table.frame = new Float64Array(256 * FRAME_N);
+  table.ground = new Uint8Array(256);
+  table.bank = Float64Array.from(BANK_COLORS.flat());
   realm.palette.forEach((kind, i) => {
     const j = joinOf(kind);
     table.join![i] = j.join;
+    table.ground![i] = groundOf(kind);
     table.trim!.set(j.trim, i * 3);
     // NO COPIES (blocks/faceVariants.ts)
     const id = atlasId(kind);
@@ -65,8 +76,9 @@ export function atlasTable(realm: Realm, look: MeshLook): LookTable {
       table.frame!.set([e.w, e.cheek, ...lin(e.trim), e.glow ? GOLD_TILE : 0, ...(e.lip ? lin(e.lip) : [-1, -1, -1])], i * FRAME_N);
     }
     // B7: blocks with a shape of their own (a bare block id only: stairs, slabs and posts have theirs)
-    const model = kind === 'plank_fence' ? null : landModelOf(kind);
-    if (!model && kind !== 'plank_fence') return;
+    const fence = kind === 'plank_fence' || kind === 't:fence';
+    const model = fence ? null : landModelOf(kind);
+    if (!model && !fence) return;
     (table.form ??= new Uint8Array(256))[i] = model ? FORM_MODEL : FORM_FENCE;
     if (model) (table.models ??= [])[i] = model;
   });

@@ -9,6 +9,7 @@ import {
   BLOCK_HEAL_MS,
   rankOf,
   getCell,
+  R_WATER,
   isSolid,
   REALM_H,
   hopPauseOn,
@@ -113,7 +114,7 @@ import type { Lake3d } from '../game/lakePlay3d.ts';
 import { floatAbove } from '../people/blocky/heights.ts';
 import { createRealmCamera } from './realmCamera.ts';
 import { createGroundDecals, type GroundDecals } from './groundDecals3d.ts';
-import { createChunks, type ChunkView } from './realmChunks.ts';
+import { createChunks, CUT_RADIUS, type ChunkView } from './realmChunks.ts';
 import { createPlate3d, type Plate3d } from './plate3d.ts';
 import { harvestGems } from '../fx/harvestGems.ts';
 import { moneyFly } from '../fx/moneyFly3d.ts';
@@ -628,6 +629,8 @@ export function setupRealm3d(h: Realm3dHooks) {
   /** ST3-4: tufts, flowers and pebbles on the ground (one merged mesh per chunk). */
   let decals: GroundDecals | null = null;
   let decalHosts = '';
+  /** The water's own cut-away radius (0 while the doll wades). */
+  const waterCutR = { value: CUT_RADIUS };
   /** REALM WATER 3D: every water cell (natural + poured), water3d.ts. */
   let openSea: OpenSea3d | null = null;
   let water: Water3d | null = null;
@@ -956,7 +959,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       scene.remove(water.group);
       water.dispose();
     }
-    water = createWater3d(grid, { calm: prefersReducedMotion(), now: apiNow, cut: chunks.cut, openSea: grid.gen !== REALM_GEN_PLATE, onRecede: () => audio3d.day('recede') }); // T19B-6: water in front of the avatar fades
+    water = createWater3d(grid, { calm: prefersReducedMotion(), now: apiNow, cut: { ...chunks.cut, uR: waterCutR }, openSea: grid.gen !== REALM_GEN_PLATE, onRecede: () => audio3d.day('recede') }); // T19B-6: water in front of the avatar fades
     water.syncFlow(r, true);
     water.flush();
     scene.add(water.group);
@@ -2087,6 +2090,8 @@ export function setupRealm3d(h: Realm3dHooks) {
       chunks.cut.uCut.value.set(feet.x, feet.y + 0.9, feet.z);
       chunks.cut.uCam.value.copy(cam.toCamera());
       chunks.cut.uFeet.value = feet.y;
+      // LAND BANK 25 DEC: only water that stands ABOVE the ground opens for the doll; wading, the water stays whole and covers the legs
+      waterCutR.value = grid && getCell(grid, Math.floor(feet.x), Math.floor(feet.y + 0.01), Math.floor(feet.z)) === R_WATER ? 0 : CUT_RADIUS;
       chunks.cut.uOpen.value = grid && walker && roofed(grid, walker.cell) ? 1 : 0;
       chunks.flush();
       chunks.cull(view.needs);

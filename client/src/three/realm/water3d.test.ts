@@ -1,6 +1,6 @@
 // REALM WATER 3D: the water mesh of a chunk (tops, sides only toward air, winding, wave and shore attributes).
 import { describe, expect, it } from 'vitest';
-import { chunkOf, decodeRealm, R_AIR, getCell, kindIndex, newGrid, newRealmTerrain, R_STONE, R_WATER, REALM_CHUNK, REALM_MAX, type RealmGrid, setCell, storeChunk } from '@pixel-hotel/shared';
+import { chunkOf, decodeRealm, R_AIR, getCell, kindIndex, newGrid, newRealmTerrain, R_BEDROCK, R_WATER, REALM_CHUNK, REALM_MAX, type RealmGrid, setCell, storeChunk } from '@pixel-hotel/shared';
 import { gridOf, syncChunks } from './realmSync.ts';
 import { streamView } from './streamView.ts';
 import { createWater3d, FALL_INSET, WATER_CUT_ALPHA, waterCutAlpha, type FlowAt, flowTop, meshWater, WATER_SIDE_SHADE, WATER_TOP, type WaterMesh } from './water3d.ts';
@@ -9,9 +9,9 @@ import { REALM_POUR_DRY_MS, realmWaterFlow } from '@pixel-hotel/shared';
 /** An all-air grid whose window is the whole footprint. */
 const empty = (): RealmGrid => newGrid(1, 1, REALM_MAX);
 const quads = (m: WaterMesh): number => m.idx.length / 6;
-/** A stone floor at y 0..ground-1 under the whole chunk (0, 0). */
+/** A hard floor at y 0..ground-1 under the whole chunk (0, 0): no natural ground, so its water keeps straight walls (banks: landBank.test.ts). */
 const floor = (g: RealmGrid, ground: number): void => {
-  for (let x = 0; x < 2 * REALM_CHUNK; x++) for (let z = 0; z < 2 * REALM_CHUNK; z++) for (let y = 0; y < ground; y++) setCell(g, x, y, z, R_STONE);
+  for (let x = 0; x < 2 * REALM_CHUNK; x++) for (let z = 0; z < 2 * REALM_CHUNK; z++) for (let y = 0; y < ground; y++) setCell(g, x, y, z, R_BEDROCK);
 };
 const tops = (m: WaterMesh): number => m.nrm.filter((v, i) => i % 3 === 1 && v === 1).length / 4;
 
@@ -81,7 +81,7 @@ describe('realm water mesh', () => {
     expect(quads(m)).toBe(5);
     expect(tops(m)).toBe(1);
     expect(m.shade.filter((s) => s === WATER_SIDE_SHADE).length).toBe(16);
-    setCell(g, 5, 4, 4, R_STONE);
+    setCell(g, 5, 4, 4, R_BEDROCK);
     setCell(g, 3, 4, 4, R_WATER);
     expect(quads(meshWater(g, 0, 0))).toBe(2 + 5); // two tops; the pair shows 5 open sides (n, s of each + the far x side)
   });
@@ -90,9 +90,9 @@ describe('realm water mesh', () => {
     const g = empty();
     floor(g, 4);
     setCell(g, 0, 4, 4, R_WATER); // x 0 = the window's west edge
-    setCell(g, 1, 4, 4, R_STONE);
-    setCell(g, 0, 4, 3, R_STONE);
-    setCell(g, 0, 4, 5, R_STONE);
+    setCell(g, 1, 4, 4, R_BEDROCK);
+    setCell(g, 0, 4, 3, R_BEDROCK);
+    setCell(g, 0, 4, 5, R_BEDROCK);
     const m = meshWater(g, 0, 0);
     expect(tops(m)).toBe(1);
     expect(quads(m)).toBe(2); // the top + the outer (-x) side
@@ -115,7 +115,7 @@ describe('realm water mesh', () => {
     const g = empty();
     floor(g, 5);
     setCell(g, 4, 4, 4, R_WATER);
-    setCell(g, 4, 5, 4, R_STONE);
+    setCell(g, 4, 5, 4, R_BEDROCK);
     expect(quads(meshWater(g, 0, 0))).toBe(0);
   });
 
@@ -168,7 +168,15 @@ describe('realm water mesh', () => {
     for (let cz = 0; cz < Math.ceil(g.d / REALM_CHUNK); cz++)
       for (let cx = 0; cx < Math.ceil(g.w / REALM_CHUNK); cx++) {
         const m = meshWater(g, cx, cz);
-        tops += m.nrm.filter((v, i) => i % 3 === 1 && v === 1).length / 4;
+        // a cell beside natural ground has a cut surface (landBank.ts): count columns, not quads
+        const cols = new Set<string>();
+        for (let i = 0; i < m.idx.length; i += 3) {
+          const [p, q, r] = [m.idx[i]!, m.idx[i + 1]!, m.idx[i + 2]!];
+          if (m.nrm[p * 3 + 1] !== 1) continue;
+          const mid = (k: number): number => Math.floor((m.pos[p * 3 + k]! + m.pos[q * 3 + k]! + m.pos[r * 3 + k]!) / 3);
+          cols.add(`${mid(0)},${mid(2)}`);
+        }
+        tops += cols.size;
       }
     const ms = performance.now() - t0;
     for (let z = g.z0; z < g.z0 + g.size; z++)
@@ -266,7 +274,7 @@ describe('realm water mesh', () => {
     it('a real poured stream (realmWaterFlow on open gen 2 ground) draws no running cell at full height away from its source', () => {
       const g = newGrid(2, 1, 96);
       const FY = 10;
-      for (let x = 30; x <= 60; x++) for (let z = 30; z <= 60; z++) setCell(g, x, FY - 1, z, R_STONE);
+      for (let x = 30; x <= 60; x++) for (let z = 30; z <= 60; z++) setCell(g, x, FY - 1, z, R_BEDROCK);
       setCell(g, 40, FY, 40, R_WATER);
       const realm = { water: ['40,10,40'], plants: {}, pouredAt: { '40,10,40': 0 } };
       const flow = realmWaterFlow(g, realm, 0);
@@ -285,7 +293,7 @@ describe('realm water mesh', () => {
 
     it('tickFlow: the edge of a poured stream dries on screen when its time comes, with no block change', () => {
       const g = newGrid(2, 1, 96);
-      for (let x = 30; x <= 60; x++) for (let z = 30; z <= 60; z++) setCell(g, x, 9, z, R_STONE);
+      for (let x = 30; x <= 60; x++) for (let z = 30; z <= 60; z++) setCell(g, x, 9, z, R_BEDROCK);
       setCell(g, 40, 10, 40, R_WATER);
       let now = 1000;
       const w = createWater3d(g, { calm: true, now: () => now });
