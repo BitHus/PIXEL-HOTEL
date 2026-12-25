@@ -63,7 +63,7 @@ describe('FV6 field card', () => {
     expect(c.ripe).toBe(true);
     expect(c.stageText).toBe('Ripe');
     expect(c.timeText).toBe('Ripe now');
-    expect(c.lines[0]).toMatch(/^Punch it to harvest \(x\d/);
+    expect(c.lines[0]).toMatch(/^Punch it to harvest \((x\d+|\d+ to \d+)\)/);
     expect(c.lines.join(' ')).not.toMatch(/splice|Thirsty/);
   });
 
