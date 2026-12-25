@@ -15,6 +15,7 @@ import {
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
+import { holdToasts } from '../../ui/toastHold.ts';
 import type { Place, PlaceCard } from '../../ui/travelPanel.ts';
 import { createTravelMap } from './travelMap3d.ts';
 import { eveningPlaceLines } from '../tavern/eveningGuestText.ts';
@@ -418,6 +419,9 @@ export function setupPlaces3d(h: Places3dHooks) {
       if (panels.open === 'travel') travel.refresh(cards());
     });
   });
+  // SPEELTEST 25 DEC: a message with a button came up while the map was open, the sheet shrank for it and the tap meant for 'Go there' opened
+  // the Wardrobe. Messages wait until the map is closed (they show one by one then); whatever the map itself has to say stands on its card.
+  panels.onChange(() => holdToasts(travel, panels.open === 'travel' || panels.open === 'townMap'));
   // P4 ONE TRAVEL SHEET: the Town map's Rooms tab opens this sheet on its Rooms tab.
   globalThis.addEventListener?.(TRAVEL_ROOMS_EVENT, () => {
     panels.show('travel');
