@@ -58,6 +58,8 @@ const VILLAGE_TONE = new THREE.Color(1.15, 1.13, 1.04);
 /** 25 DEC: the great hall lights itself evenly (core/stage.ts HALL); at night the court outside takes that light back to a blue evening. */
 const COURT_NIGHT = new THREE.Color(0.37, 0.45, 0.8);
 const GARDEN_TONE = new THREE.Color(1.02, 0.94, 0.76);
+/** 25 DEC: your own room has a neutral light now (core/stage.ts ROOM); the garden outside keeps its blue evening. */
+const GARDEN_NIGHT = new THREE.Color(0.62, 0.68, 0.98);
 /** The windows and lanterns by night and by day. Owner 24 Dec: no yellow glow over everything; the outside stays calm and cool, the lamps small. */
 const NIGHT_GLOW = 0.62;
 const DAY_GLOW = 0.2;
@@ -494,6 +496,7 @@ export function buildYard(room: YardRoom, nowMs = Date.now()): Yard {
     if (Math.abs(dark - shownPools) < 0.02) return;
     shownPools = dark;
     if (room.theme === 'court') solidMat.color.copy(VILLAGE_TONE).lerp(COURT_NIGHT, dark);
+    if (room.theme === 'garden') solidMat.color.copy(GARDEN_TONE).lerp(GARDEN_NIGHT, dark);
     glowMat.opacity = DAY_GLOW + (NIGHT_GLOW - DAY_GLOW) * dark;
     const col = litGeo.getAttribute('color') as THREE.BufferAttribute;
     const k = room.theme !== 'garden' ? 1 + (NIGHT_POOL - 1) * dark : 1;

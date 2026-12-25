@@ -7,6 +7,7 @@
 // down, close, the GRIP METER fills against the prize's weight (a short tension beat), up (a slip drops it part way), carry, drop.
 // Closing the panel mid-try plays the try at the times reached (no free practice). A tap skips the motion. Rendering only, no rules.
 import * as THREE from 'three';
+import { DOLL_LIGHT } from '../core/dollLight.ts';
 import {
   clawRailX,
   clawRailZ,
@@ -132,11 +133,11 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
     caseW = w;
     caseD = d;
     scene.clear();
-    scene.add(new THREE.HemisphereLight('#fff1d6', '#3a2420', 1.6));
-    const key = new THREE.DirectionalLight('#ffe2b0', 2.2);
+    scene.add(new THREE.HemisphereLight(DOLL_LIGHT.sky, DOLL_LIGHT.ground, 1.6));
+    const key = new THREE.DirectionalLight(DOLL_LIGHT.key, 2.2);
     key.position.set(-2, 4, 3);
     scene.add(key);
-    const lamp = new THREE.PointLight(hex('orange'), 4, 5, 1.5);
+    const lamp = new THREE.PointLight('#ffd9b0', 3, 5, 1.5);
     lamp.position.set((w * S) / 2, CASE_H + 0.3, (d * S) / 2);
     scene.add(lamp);
     const W = w * S;

@@ -13,12 +13,14 @@ if (!port || !out) {
   process.exit(2);
 }
 const opt = (n) => rest.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? '';
-const HOURS = { tavern: [21], cellar: [21], crypt: [21], square: [12, 18.5, 22], beach: [12, 18.5, 22], park: [12, 18.5, 22], land: [12, 18.5, 22], carnival: [12, 18.5, 22] };
+const HOURS = { tavern: [21], tavernday: [12], kitchen: [21], cellar: [21], room: [21], roomday: [12], lobby: [21], hall: [12, 21], mine1: [12], mine4: [12], mine7: [12], mine9: [12], crypt: [21], square: [12, 18.5, 22], beach: [12, 18.5, 22], park: [12, 18.5, 22], land: [12, 18.5, 22], carnival: [12, 18.5, 22] };
 const only = opt('only').split(',').filter(Boolean);
 const hours = opt('hours').split(',').filter(Boolean).map(Number);
 const date = opt('date');
 /** The most yellow the white ball may be: the median of the spots, so the light over everything; one spot under a lamp may be warmer. */
 const LIMIT = { tavern: 6, cellar: 5, crypt: 6, other: 6 };
+/** The most red (or pink): blue sky light under gold lamps does that. The tavern and its kitchen keep their approved candlelight. */
+const RED = { tavern: 9, kitchen: 9, mine9: 8, other: 6 };
 const ROOT = fileURLToPath(new URL('..', import.meta.url)).replaceAll('\\', '/').replace(/\/$/, '');
 mkdirSync(out, { recursive: true });
 
@@ -36,6 +38,7 @@ async function visit(place, hour) {
   // the same dice every time: the same land, and the crypt floor set below
   await ctx.addInitScript(() => {
     let a = 7;
+    window.__dice = () => void (a = 7);
     Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   });
   if (date) await ctx.addInitScript((d) => {
@@ -48,6 +51,8 @@ async function visit(place, hour) {
   const ready = () => page.waitForFunction(() => window.__ph3d?.view?.room?.kind === 'shop');
   await page.goto(`http://localhost:${port}/three.html?e2e&stage=0&quality=high&weather=clear&hour=${hour}`, { timeout: 120000 });
   await page.getByLabel('Display name').fill('Robin');
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => window.__dice());
   for (const t of ['Next: your room', 'Open my tavern']) if (await page.getByText(t, { exact: true }).count()) {
     await page.getByText(t, { exact: true }).first().click();
     await page.waitForTimeout(700);
@@ -74,7 +79,33 @@ async function visit(place, hour) {
     if (p === 'land') void places.goPlace('realm');
     if (p === 'cellar') void places.walkToDoor('tavern_to_cellar');
     if (p === 'crypt') void crypt.askEnter();
+    if (p === 'hall') void places.enterCastle();
+    if (p.startsWith('room')) void places.goPlace('hotel');
+    if (p === 'kitchen') {
+      const { me, view } = window.__ph3d;
+      const s = view.items.find((i) => i.typeId === 'stove');
+      void window.__ph3d.api.walk({ x: s.x, y: s.y + 48 }).then((path) => me.follow(path ?? []));
+    }
+    if (p.endsWith('day')) window.__ph3d.stage.setNight(false);
   }, place);
+  if (place === 'lobby') {
+    await page.locator('button:has-text("Worlds"), [aria-label*="Worlds"]').first().dispatchEvent('click');
+    await page.waitForTimeout(900);
+    await page.locator('.tm-row:has-text("Grand Hotel")').first().dispatchEvent('click');
+  }
+  // the mine: a depth of each band, by the plain start (no shaft)
+  if (place.startsWith('mine')) await page.evaluate(async ({ depth, root }) => {
+    const { api, mine } = window.__ph3d;
+    const s = api.state;
+    api.state = { ...s, run: null, player: { ...s.player, mineDeepest: 10, gear: [...new Set([...s.player.gear, 'basic_pickaxe', 'pickaxe'])] } };
+    await api.mineStart(1);
+    const { newCaveRun } = await import(`/@fs/${root}/shared/src/dungeon/run.ts`);
+    const p = api.state.player;
+    const run = newCaveRun({ seed: 7, xp: p.xp, gear: p.gear, potions: 0, depth });
+    api.state = { ...api.state, run };
+    run.enemies = [];
+    await mine.enter(run, false);
+  }, { depth: Number(place.slice(4)), root: ROOT });
   if (place === 'crypt') for (let i = 0; i < 4; i++) {
     await page.waitForTimeout(900);
     const l = page.locator('[data-run="random"], .confirm-yes, .confirm-take').first();
@@ -83,6 +114,9 @@ async function visit(place, hour) {
   if (place === 'cellar') await page.waitForFunction(() => window.__ph3d.view.room.kind === 'cellar');
   if (place === 'land') await page.waitForFunction(() => window.__ph3d.realm.active);
   if (place === 'crypt') await page.waitForFunction(() => window.__ph3d.crypt.active);
+  if (place.startsWith('mine')) await page.waitForFunction(() => window.__ph3d.mine.active);
+  if (place.startsWith('room')) await page.waitForFunction(() => window.__ph3d.view.room.kind === 'hotel');
+  if (place === 'lobby' || place === 'hall') await page.waitForFunction(() => window.__ph3d.places.dataPlaceIn());
   // A fixed floor of the green mood, the strongest colour the crypt has, without foes.
   if (place === 'crypt') await page.evaluate(async (root) => {
     const { generateFloor } = await import(`/@fs/${root}/shared/src/dungeon/generate.ts`);
@@ -218,9 +252,9 @@ for (const place of Object.keys(HOURS).filter((p) => !only.length || only.includ
     try {
       const row = await visit(place, hour);
       numbers.push(row);
-      const over = row.white.b > (LIMIT[place] ?? LIMIT.other);
+      const over = row.white.b > (LIMIT[place] ?? LIMIT.other) || row.white.a > (RED[place] ?? RED.other);
       if (over) bad++;
-      console.log(`${place} ${hour}`.padEnd(15), `white L${row.white.L} a${row.white.a} b${row.white.b} (worst b${row.worst})  grey b${row.grey.b}  wood a${row.wood.a} b${row.wood.b} (true a${row.wood.true.a} b${row.wood.true.b})  picture L${row.picture.L} b${row.picture.b}`, over ? 'TOO YELLOW' : '');
+      console.log(`${place} ${hour}`.padEnd(15), `white L${row.white.L} a${row.white.a} b${row.white.b} (worst b${row.worst})  grey b${row.grey.b}  wood a${row.wood.a} b${row.wood.b} (true a${row.wood.true.a} b${row.wood.true.b})  picture L${row.picture.L} b${row.picture.b}`, over ? 'TOO YELLOW OR RED' : '');
     } catch (e) {
       bad++;
       console.log('NOT MEASURED', place, hour, String(e).split('\n')[0].slice(0, 200));
