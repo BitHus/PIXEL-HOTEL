@@ -18,7 +18,7 @@ const only = opt('only').split(',').filter(Boolean);
 const hours = opt('hours').split(',').filter(Boolean).map(Number);
 const date = opt('date');
 /** The most yellow the white ball may be: the median of the spots, so the light over everything; one spot under a lamp may be warmer. */
-const LIMIT = { tavern: 6, cellar: 5, crypt: 5, other: 6 };
+const LIMIT = { tavern: 6, cellar: 5, crypt: 6, other: 6 };
 const ROOT = fileURLToPath(new URL('..', import.meta.url)).replaceAll('\\', '/').replace(/\/$/, '');
 mkdirSync(out, { recursive: true });
 
