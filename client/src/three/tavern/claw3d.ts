@@ -525,8 +525,9 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
       toast(refusalText(r.refused));
       return refresh();
     }
-    reportMinigame('claw', r.prize ? 1 : 0); // L2c: a carnival booth may be listening (the claw's own rule is unchanged)
     const after = (): void => {
+      // L2c: a carnival booth may be listening. Only now: it says 'prize token' or 'no token', and the claw was still going down (25 Dec 2026).
+      reportMinigame('claw', r.prize ? 1 : 0);
       stage = 'idle';
       swing = 0;
       v = r.view;

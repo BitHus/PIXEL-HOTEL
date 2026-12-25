@@ -57,7 +57,7 @@ export interface CameraRig {
   /** Eases the turn and the follow; `avatar` in world units (x, z), or null while it stands (the view stays put). */
   /** `deadzone` = the follow slack as a share of the view height (default FOLLOW_DEADZONE; the runs pass a tighter one on a phone). */
   /** `here` (rooms only) = where the avatar stands now, walking or not, and `hold` = build / paint mode: it drives the FREE LOOK re-centre. */
-  update(dtS: number, avatar: { x: number; z: number } | null, deadzone?: number, here?: { at: { x: number; z: number }; hold: boolean }): void;
+  update(dtS: number, avatar: { x: number; z: number } | null, deadzone?: number, here?: { at: { x: number; z: number }; hold: boolean; feet?: { x: number; z: number } }): void;
   /** The camera direction on the ground (from the target to the camera), for the wall cut-away. */
   ground(): { x: number; z: number };
   /** Screen point (CSS px) of a world point; `out` (optional) is filled and returned, so a per-frame caller makes no garbage. */
@@ -145,6 +145,11 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
   let actedSince = false;
   let recentring = false;
   let home: { x: number; z: number } | null = null;
+  /**
+   * What a turn goes round and a free look is anchored to: the avatar's real spot. Up on a tower `home` (the ground point that lies behind
+   * the avatar as the camera looks) moves with the yaw, so turning round it threw the view out to sea (play test 3, 25 Dec 2026).
+   */
+  let feet: { x: number; z: number } | null = null;
   const endLook = (): void => {
     look = FREE_LOOK_OFF;
     actedSince = false;
@@ -170,9 +175,9 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
   let wasMoving = false;
   const swing = (before: number): void => {
     const d = yawCtl.yaw - before;
-    if (!pivotTurn || d === 0 || !home || look.on || recentring || shot) return;
-    shown = turnAbout(shown, home, d);
-    target = turnAbout(target, home, d);
+    if (!pivotTurn || d === 0 || !feet || look.on || recentring || shot) return;
+    shown = turnAbout(shown, feet, d);
+    target = turnAbout(target, feet, d);
     const v = turnAbout(shownVel, { x: 0, z: 0 }, d);
     shownVel = { x: v.x, z: v.z };
   };
@@ -395,7 +400,7 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
         panning = true;
         panAt = now;
         // A player pan: the free look starts (or goes on); an ease back that was running stops under the finger.
-        look = freeLookPan(look, now, home);
+        look = freeLookPan(look, now, feet);
         recentring = false;
       } else {
         // The guide peek (a NEW target) takes the view: it is no free look, so the idle re-centre never undoes it, nor does a settle.
@@ -405,7 +410,7 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       applyPan(dx, dy, unclamped);
     },
     slide(dx, dy) {
-      look = freeLookPan(look, performance.now(), home);
+      look = freeLookPan(look, performance.now(), feet);
       recentring = false;
       panning = false;
       panSpeed = { x: 0, y: 0 };
@@ -447,10 +452,12 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       follow();
       if (here) {
         home = { x: here.at.x, z: here.at.z };
+        const f = here.feet ?? here.at;
+        feet = { x: f.x, z: f.z };
         const now = performance.now();
         // A drag still going (a pan input within the last second: a build edge pan never calls panEnd) or a glide after it.
         const dragging = (panning && now - panAt < 1000) || panSpeed.x !== 0 || panSpeed.y !== 0;
-        const r = freeLookStep(look, { now, avatar: home, dragging, hold: here.hold, acted: actedSince });
+        const r = freeLookStep(look, { now, avatar: feet, dragging, hold: here.hold, acted: actedSince });
         actedSince = false;
         look = r.state;
         if (r.recentre) {

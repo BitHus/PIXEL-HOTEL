@@ -18,6 +18,35 @@ export function joinsTwist(ageMs: number, movedPx: number, sameZone = true): boo
 }
 
 /**
+ * TWIST OR WALK (25 Dec 2026, play test 3: a twist with a finger on each half of the screen walked and dug the land away). The finger the
+ * stick took and a second one look the same until they move, so for a moment neither of them does anything:
+ * - both move: a twist / pinch ('twist'), nobody walks and nothing is hit;
+ * - only the stick finger moves: a walk with the other thumb acting ('apart');
+ * - only the other one moves: a twist round a resting finger;
+ * - both rest `wait` ms, or one lifts: 'apart'.
+ */
+/** A second finger may still make a pair with a first one that has not moved for this long (ms). */
+export const PAIR_JOIN_MS = 400;
+/** This much (CSS px) of the slower finger is a move, not a trembling thumb. */
+export const PAIR_BOTH_PX = 3;
+/** Once one finger moved, the other gets this long (ms) to follow. */
+export const PAIR_FOLLOW_MS = 60;
+/** On the land, in the mine and in rooms a pair may rest this long (ms) before the second finger acts; in a fight only PRESS_WAIT_MS. */
+export const PAIR_WAIT_MS = 300;
+/** A touch press waits this long (ms) for a second finger before it hits, places or grabs; a tap that lifts sooner acts at once. */
+export const PRESS_WAIT_MS = 90;
+
+export function pairVerdict(p: { stickPx: number; otherPx: number; ageMs: number; movedMs: number; wait: number }): 'twist' | 'apart' | 'wait' {
+  if (Math.max(p.stickPx, p.otherPx) >= TAP_MOVE_PX) {
+    if (Math.min(p.stickPx, p.otherPx) >= PAIR_BOTH_PX) return 'twist';
+    if (p.movedMs < PAIR_FOLLOW_MS) return 'wait';
+    return p.stickPx >= TAP_MOVE_PX ? 'apart' : 'twist';
+  }
+  if (p.ageMs < p.wait) return 'wait';
+  return Math.min(p.stickPx, p.otherPx) >= PAIR_BOTH_PX ? 'twist' : 'apart'; // a slow twist has begun
+}
+
+/**
  * A short tap by the stick finger (it never moved; M1). In the crypt and the mine it ACTS like a tap anywhere else (hit, open, dig: the
  * run's press + release), whatever the controls: a run's stick zone is never dead for acting. AUDIT 2 DEC (owner: the stick stole taps on
  * guests): in the ROOMS it is a normal room tap too (serve, use, sit; empty floor walks only with Tap or Both, the room tap's own rule).
