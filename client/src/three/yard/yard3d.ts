@@ -54,6 +54,8 @@ function meltAway<M extends THREE.Material>(m: M, key: string, line: string): M 
 const solidMat = meltAway(natureMaterial({ ground: YARD_Y }), 'yard-solid', 'gl_FragColor.rgb = mix(gl_FragColor.rgb, uSky, yardFar);');
 const glowMat = meltAway(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), 'yard-glow', 'gl_FragColor.rgb *= 1.0 - yardFar;');
 const VILLAGE_TONE = new THREE.Color(1.15, 1.13, 1.04);
+/** 25 DEC: the great hall lights itself evenly (core/stage.ts HALL); at night the court outside takes that light back to a blue evening. */
+const COURT_NIGHT = new THREE.Color(0.37, 0.45, 0.8);
 const GARDEN_TONE = new THREE.Color(1.02, 0.94, 0.76);
 /** The windows and lanterns by night and by day. Owner 24 Dec: no yellow glow over everything; the outside stays calm and cool, the lamps small. */
 const NIGHT_GLOW = 0.62;
@@ -445,9 +447,10 @@ export function buildYard(room: YardRoom, nowMs = Date.now()): Yard {
   const chimneys = b.plan.homes.filter((q, i) => !q.name.startsWith('Yard far') && facadeLook(q, i).chimney).slice(0, 3).map((q) => { const c = chimneyTop(q); return { x: c.x, y: c.y + YARD_Y, z: c.z }; });
   const { glow: litGeo, pool } = b;
   const night = (on: boolean): void => {
+    if (room.theme === 'court') solidMat.color.copy(on ? COURT_NIGHT : VILLAGE_TONE);
     glowMat.opacity = on ? NIGHT_GLOW : DAY_GLOW;
     const col = litGeo.getAttribute('color') as THREE.BufferAttribute;
-    const k = on && room.theme === 'village' ? NIGHT_POOL : 1;
+    const k = on && room.theme !== 'garden' ? NIGHT_POOL : 1;
     const all = col.array as Float32Array;
     pool.forEach((v, i) => void (all[all.length - pool.length + i] = v * k));
     col.needsUpdate = true;
