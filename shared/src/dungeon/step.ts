@@ -81,6 +81,7 @@ import { packFight, spreadFight } from './cryptFight.ts';
 import { foeMoveKind, foeMoveTick } from './foeMoves.ts';
 import { clonePacks, openBoss, openFoe, packAfterKill, packFlush, packAsleep, packMark, packTouched, packWakeTick, startPacks, windupSlotFree } from './fight2Packs.ts';
 import { firstStrikePlus, floorShrine, ironSkinCut, shrineInput, stairsHealShare } from './shrine.ts';
+import { spreadFoes } from './spacing.ts';
 import { applySmash, batAsleep, headOff, headTick, landmarkInput, smashAfterWalk, smashInput, smashNearest, wardEats, type SmashHooks } from './cryptLife.ts';
 import { carriedOutSplit } from './stopPoint.ts';
 import { bossAfterHit, bossExposedPlus, bossMoveWindup, bossTick } from './bossPhases.ts';
@@ -1068,6 +1069,7 @@ function tick(r: DungeonRun, rng: Rng): void {
       return;
     }
   }
+  spreadFoes(r, grid); // ROOM TO READ: foes make room for each other and for the one that strikes (fight2)
 
   // D17: this floor's traps (a run started with them).
   if (r.traps) {

@@ -21,6 +21,7 @@ import { enemyStopPx, pushEnemy } from './fight2.ts';
 import { openFoe, windupSlotFree } from './fight2Packs.ts';
 import { distToSegment, rayEnd } from './ranged.ts';
 import type { DungeonRun, Enemy } from './run.ts';
+import { leapSpotFree } from './spacing.ts';
 
 const TICK = DUNGEON_TICK_MS;
 const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
@@ -163,7 +164,7 @@ export function foeMoveTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng, h:
   e.cooldownMs = Math.max(0, e.cooldownMs - TICK);
   const range = kind === 'leap' ? LEAP_RANGE_PX : kind === 'dive' ? DIVE_RANGE_PX : ATTACK_REACH;
   if (e.cooldownMs === 0 && dist(e, p) <= range && lineOfSight(grid, e, p)) {
-    if (!windupSlotFree(r)) e.cooldownMs = PACK_WINDUP_WAIT_MS;
+    if (!windupSlotFree(r) || (kind === 'leap' && !leapSpotFree(r, p))) e.cooldownMs = PACK_WINDUP_WAIT_MS;
     else {
       e.move = start(r, e, kind, grid);
       e.windupMs = h.windupMs;
