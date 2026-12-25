@@ -13,7 +13,7 @@ import { LETTER_BIRD, LETTER_WRITER, UPDATE_LETTERS, letterDay, letterPick, lett
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { el } from '../../ui/dom.ts';
 import { audio3d } from '../audio/audio3d.ts';
-import { bundleArt, doodleArt, sealArt } from './letterArt3d.ts';
+import { bundleArt, sealArt } from './letterArt3d.ts';
 import birdUrl from '../../assets/ui/icons/mail_bird.png';
 import wingUrl from '../../assets/ui/icons/mail_wing.png';
 import letterUrl from '../../assets/ui/icons/mail_letter.png';
@@ -156,7 +156,7 @@ export function setupUpdateLetter3d(h: UpdateLetter3dHooks) {
     body.append(...l.lines.map((t) => el('p', 'letter-line', t)));
     if (l.ps) body.append(el('p', 'letter-ps', l.ps));
     const sign = el('div', 'letter-sign');
-    sign.append(doodleArt(l.doodle), el('div', 'letter-by', `With warm regards,\n${LETTER_WRITER}`));
+    sign.append(el('div', 'letter-by', `With warm regards,\n${LETTER_WRITER}`));
     body.append(sign);
 
     const foot = el('div', 'letter-foot');
