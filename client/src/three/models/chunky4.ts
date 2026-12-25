@@ -182,14 +182,6 @@ function stonePlanter(g: THREE.Group): void {
   for (const [x, y, z] of [[0.1, 0.84, 0.3], [-0.24, 0.8, 0.06], [0.04, 1.2, 0.04]] as const) dot(g, 0.06, 'butter', x, y, z);
 }
 
-/** Straw bale: a fat butter bale with two thick tan bands and gold straw tufts. */
-function strawBale(g: THREE.Group): void {
-  rb(g, 0.88, 0.58, 0.72, 'butter', 0, 0, 0, 0.12, 2);
-  for (const x of [-0.22, 0.22]) rb(g, 0.1, 0.6, 0.76, 'tan', x, 0, 0, 0.04);
-  for (let i = 0; i < 4; i++) rb(g, 0.16, 0.05, 0.05, 'gold', -0.3 + i * 0.2, 0.2 + (i % 2) * 0.16, 0.37, 0.02).rotation.z = i % 2 ? 0.3 : -0.3;
-  for (let i = 0; i < 3; i++) rb(g, 0.04, 0.04, 0.16, 'sand', -0.26 + i * 0.26, 0.565, (i % 2) * 0.1, 0.015).rotation.y = i;
-}
-
 /** Mimic chest: a fat oak chest with brass straps, a wide open lid, a red mouth with big teeth and glowing eyes. */
 function mimicChest(g: THREE.Group): void {
   rb(g, 0.82, 0.5, 0.62, 'oak', 0, 0, 0, 0.08);
@@ -222,6 +214,5 @@ export const CHUNKY4_MODELS: Record<string, Build> = {
   gumball_chair: gumballChair,
   skull_trophy: skullTrophy,
   stone_planter: stonePlanter,
-  straw_bale: strawBale,
   mimic_chest: mimicChest,
 };

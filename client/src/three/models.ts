@@ -19,9 +19,8 @@ import { CHUNKY2_MODELS } from './models/chunky2.ts';
 import { CHUNKY3_MODELS } from './models/chunky3.ts';
 import { CHUNKY4_MODELS } from './models/chunky4.ts';
 import { MIDWINTER_MODELS } from './models/midwinter.ts';
-import { CHUNKY5_MODELS, CHUNKY5_SURFACES } from './models/chunky5.ts';
+import { CHUNKY5_MODELS } from './models/chunky5.ts';
 import { TROPHY_MODELS } from './models/trophies.ts';
-import { MARKET_MODELS, MARKET_SURFACES } from './models/market6.ts';
 import { SHOWCASE_MODELS } from './models/showcase.ts';
 import { SHARD_DECOR_MODELS } from './models/shardDecor.ts';
 import { KEEPSAKE_MODELS } from './models/keepsakes.ts';
@@ -39,12 +38,14 @@ import { HOME_CRAFT_MODELS } from './models/homeCraft.ts';
 import { HOME_CRAFT_MODELS_2 } from './models/homeCraft2.ts';
 import { FITTINGS_MODELS } from './models/fittings.ts';
 import { STATION_MODELS } from './models/stations.ts';
+import { SHOP_CRAFT_MODELS, SHOP_SURFACES } from './models/shopCraft.ts';
+import { SHOP_CRAFT_MODELS_2 } from './models/shopCraft2.ts';
 import { pageSearch } from '../api/pageQuery.ts';
 
 export { barrel } from './models/barrel.ts';
 
 /** The top of every surface piece in units (what onSurface items stand on). */
-export const SURFACE_Y: Record<string, number> = { ...TAVERN_SURFACES, ...KITCHEN_SURFACES, ...HOME_SURFACES, ...OUTDOOR_SURFACES, ...CANDY_SURFACES, ...CHUNKY5_SURFACES, ...MARKET_SURFACES };
+export const SURFACE_Y: Record<string, number> = { ...TAVERN_SURFACES, ...KITCHEN_SURFACES, ...HOME_SURFACES, ...OUTDOOR_SURFACES, ...CANDY_SURFACES, ...SHOP_SURFACES };
 
 /** The builds from before furniture round 1 (kept so the dev gallery can show a before / after: ?old=1). */
 const HAND_MADE_OLD: Record<string, Build> = { ...TAVERN_MODELS, ...KITCHEN_MODELS, ...HOME_MODELS, ...WALL_MODELS, ...OUTDOOR_MODELS, ...CANDY_MODELS, ...STAIR_MODELS, ...CLAW_MODELS, ...GOLD_MODELS };
@@ -53,7 +54,7 @@ const HAND_MADE_OLD: Record<string, Build> = { ...TAVERN_MODELS, ...KITCHEN_MODE
 const SHOW_OLD = typeof location !== 'undefined' && location.pathname.endsWith('three-models.html') && new URLSearchParams(pageSearch()).get('old') === '1';
 
 /** Every hand-made model by furniture type id; the round 1 + 2 chunky rebuilds (models/chunky.ts, chunky2.ts; docs/ART-FURNITURE-3D.md) win over the older builds. */
-export const HAND_MADE: Record<string, Build> = SHOW_OLD ? HAND_MADE_OLD : { ...HAND_MADE_OLD, ...CHUNKY_MODELS, ...CHUNKY2_MODELS, ...CHUNKY3_MODELS, ...CHUNKY4_MODELS, ...CHUNKY5_MODELS, ...MIDWINTER_MODELS, ...TROPHY_MODELS, ...MARKET_MODELS, ...SHOWCASE_MODELS, ...SHARD_DECOR_MODELS, ...KEEPSAKE_MODELS, ...RARE_FIND_MODELS, ...BEDCHAMBER_MODELS, ...MINER_LODGE_MODELS, ...FISHERS_REST_MODELS, beacon_bottle: beaconBottle, ...BARDS_CORNER_MODELS, ...GARDEN_BARN_MODELS, ...CLAW_SHELF2_MODELS, ...BLOOMS_CURIOS_MODELS, ...HEARTH_SUPPER_MODELS, ...TAVERN_CRAFT_MODELS, ...HOME_CRAFT_MODELS, ...HOME_CRAFT_MODELS_2, ...FITTINGS_MODELS, ...STATION_MODELS };
+export const HAND_MADE: Record<string, Build> = SHOW_OLD ? HAND_MADE_OLD : { ...HAND_MADE_OLD, ...CHUNKY_MODELS, ...CHUNKY2_MODELS, ...CHUNKY3_MODELS, ...CHUNKY4_MODELS, ...CHUNKY5_MODELS, ...MIDWINTER_MODELS, ...TROPHY_MODELS, ...SHOWCASE_MODELS, ...SHARD_DECOR_MODELS, ...KEEPSAKE_MODELS, ...RARE_FIND_MODELS, ...BEDCHAMBER_MODELS, ...MINER_LODGE_MODELS, ...FISHERS_REST_MODELS, beacon_bottle: beaconBottle, ...BARDS_CORNER_MODELS, ...GARDEN_BARN_MODELS, ...CLAW_SHELF2_MODELS, ...BLOOMS_CURIOS_MODELS, ...HEARTH_SUPPER_MODELS, ...TAVERN_CRAFT_MODELS, ...HOME_CRAFT_MODELS, ...HOME_CRAFT_MODELS_2, ...FITTINGS_MODELS, ...STATION_MODELS, ...SHOP_CRAFT_MODELS, ...SHOP_CRAFT_MODELS_2 };
 
 /** EV3 soft tint: the opaque, non-glowing materials of a reused model lean TINT_AMOUNT toward the tint colour. One clone per material, so the draw calls stay as flat as the plain model. */
 const TINT_AMOUNT = 0.32;

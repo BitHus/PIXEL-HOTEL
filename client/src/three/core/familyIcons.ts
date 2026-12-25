@@ -123,9 +123,9 @@ const LISTED: readonly string[] = [
   'trophy_land_fish', 'trophy_forester', 'trophy_dyes', 'trophy_enemies', 'trophy_spoils', 'trophy_carpenter', 'trophy_market', 'trophy_claw',
   'trophy_splice_recipes', 'trophy_splice_seeds', 'trophy_hats', 'trophy_wardrobe', 'trophy_landmarks', 'trophy_lanterns',
   'trophy_barrel_bronze', 'trophy_barrel_silver', 'trophy_barrel_gold',
-  // TW0 market decor set (fx/iconBakeList.ts FURNITURE_ICONS, baked from models/market6.ts)
+  // TW0 market decor set (fx/iconBakeList.ts FURNITURE_ICONS, baked from models/shopCraft.ts)
   'market_stall', 'market_price_easel', 'market_crate_stack', 'market_scales', 'market_banner_pole', 'market_lantern_sign',
-  'market_trade_sign', 'market_barrel_seat',
+  'market_trade_sign', 'market_barrel_seat', 'food_counter',
   // C5 showcase pieces (fx/iconBakeList.ts FURNITURE_ICONS, baked from models/showcase.ts)
   'curio_shelf', 'best_catch_plaque', 'jewel_plinth',
   // RG2 regulars' keepsakes (fx/iconBakeList.ts FURNITURE_ICONS, baked from models/keepsakes.ts)

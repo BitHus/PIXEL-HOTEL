@@ -1,5 +1,5 @@
 // C5 SHOWCASE PIECES (docs/PLAN-WAVE-C.md C5): the Curio Shelf and the Catch Wall, two wall pieces (+ RB4 the Jewel Plinth, floor) in the chunky language of
-// models/chunky*.ts and market6.ts (fat rounded parts, warm woods, brass, light from the top-left, no black). The THINGS they show are not
+// models/chunky*.ts and shopCraft.ts (fat rounded parts, warm woods, brass, light from the top-left, no black). The THINGS they show are not
 // part of the model: room/showcase3d.ts draws them at SHOWCASE_SPOTS (model space), so the merged room batch never has to change.
 // Footprints and heights match shared/data/furniture.json (curio_shelf 64 x 8 px, 40 high; best_catch_plaque 48 x 6 px, 34 high).
 import * as THREE from 'three';
