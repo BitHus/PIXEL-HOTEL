@@ -390,6 +390,7 @@ function flower(s: Skin, at: Vec, r: number, yaw: number): void {
     k.push(i % 2 ? col('white', 'rose', 0.3) : col('white'));
     tris.push(0, 1 + ((i + 1) % 10), 1 + i);
   }
+  stalk(s, [[at[0] * 0.3, at[1] - 0.2, at[2] * 0.3], at], 0.022, 0, VINE_GREEN);
   s.piece(v, k, tris, v.map(() => [Math.cos(yaw) * 0.4, 0.92, Math.sin(yaw) * 0.4] as const));
 }
 function tuber(s: Skin, x: number, z: number, r: number, yaw: number): void {
@@ -485,13 +486,13 @@ export const SHEET_CROPS = {
     small: (s) => potatoBush(s, [[6, 0.12, 0.7, 0.42, 0.14], [4, 0.2, 0.2, 0.3, 0.12]]),
     half: (s) => {
       potatoBush(s, [[6, 0.17, 0.85, 0.52, 0.2], [5, 0.33, 0.7, 0.44, 0.19], [3, 0.44, 0.2, 0.27, 0.13]]);
-      flower(s, [0.12, 0.6, 0.07], 0.12, 0.5);
-      flower(s, [-0.11, 0.58, -0.07], 0.11, 3.6);
+      flower(s, [0.12, 0.57, 0.07], 0.12, 0.5);
+      flower(s, [-0.11, 0.55, -0.07], 0.11, 3.6);
     },
     full: (s) => {
       potatoBush(s, [[6, 0.22, 0.85, 0.54, 0.22], [5, 0.38, 0.7, 0.46, 0.2], [2, 0.49, 0.2, 0.28, 0.16]]);
-      flower(s, [0.13, 0.66, 0.07], 0.13, 0.5);
-      flower(s, [-0.12, 0.64, -0.07], 0.12, 3.6);
+      flower(s, [0.13, 0.61, 0.07], 0.13, 0.5);
+      flower(s, [-0.12, 0.59, -0.07], 0.12, 3.6);
       for (const [a, d, q] of [[0.75, 0.42, 0.145], [1.75, 0.41, 0.125], [4.1, 0.42, 0.14]] as const) tuber(s, Math.cos(a) * d, Math.sin(a) * d, q, a + 1.4);
     },
   },
