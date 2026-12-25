@@ -39,9 +39,9 @@ export const TOWN_GRADE: Readonly<Record<TownGradeKey, GradeRow>> = {
  * blue-violet shade from the sky, the low sun stays golden-rose, so dusk is still golden on the lit sides only); sky colours and the glow
  * pools stay the rows' own; the night light is lower (23 Dec: moonlit snow stayed as pale as by day). */
 export const TOWN_SNOW_GRADE: Readonly<Partial<Record<TownGradeKey, Omit<GradeRow, 'sky' | 'pools'>>>> = {
-  dawn: { hemi: ['orchid', 'white', 0.8], ground: ['slate', 'steel', 0.45], hemiI: 1.5, sun: ['skin', 'white', 0.4], sunI: 1.7 },
+  dawn: { hemi: ['silver', 'white', 0.4], ground: ['slate', 'steel', 0.45], hemiI: 1.5, sun: ['skin', 'white', 0.4], sunI: 1.7 },
   day: { hemi: ['silver', 'white', 0.12], ground: ['slate', 'steel', 0.7], hemiI: 3.05, sun: ['gold', 'white', 0.88], sunI: 2.2 },
-  dusk: { hemi: ['steel', 'silver', 0.45], ground: ['slate', 'dusk', 0.35], hemiI: 1.9, sun: ['orange', 'cream', 0.62], sunI: 1.5 },
+  dusk: { hemi: ['steel', 'silver', 0.45], ground: ['slate', 'dusk', 0.35], hemiI: 1.9, sun: ['sand', 'white', 0.35], sunI: 1.5 },
   night: { hemi: ['steel', 'silver', 0.15], ground: ['slate', 'steel', 0.25], hemiI: 2.45, sun: ['steel', 'silver', 0.3], sunI: 1.3 },
 };
 
