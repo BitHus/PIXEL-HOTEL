@@ -62,6 +62,8 @@ export function plantLook(seed: SeedId): PlantLook {
 
 export interface PlantState {
   stage: PlantStage;
+  /** The look drawn: as `stage`, but the last part of the small stage is drawn half grown (looks only, 25 Dec). */
+  look: PlantStage | 'half';
   ripe: boolean;
   /** 0 at planting to 1 when fully grown (a smooth size between the stage steps). */
   grow: number;
@@ -69,13 +71,19 @@ export interface PlantState {
   spliced: boolean;
 }
 
+/** From this share of its time a small plant is drawn half grown (its fruit starts to show). */
+export const HALF_GROWN_AT = 0.75;
+
 /** The state of a plant at `now` (the API clock). */
 export function plantState(plant: Plant, now: number): PlantState {
   const total = Math.max(1, plant.readyAt - plant.plantedAt);
+  const stage = growthStage(plant, now);
+  const grow = Math.max(0, Math.min(1, (now - plant.plantedAt) / total));
   return {
-    stage: growthStage(plant, now),
+    stage,
+    look: stage === 'small' && grow >= HALF_GROWN_AT ? 'half' : stage,
     ripe: isRipe(plant, now),
-    grow: Math.max(0, Math.min(1, (now - plant.plantedAt) / total)),
+    grow,
     spliced: plant.with !== undefined,
   };
 }
