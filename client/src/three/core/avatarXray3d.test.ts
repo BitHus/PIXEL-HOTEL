@@ -1,23 +1,18 @@
-import { GreaterDepth, Group, MeshBasicMaterial, MeshStandardMaterial, Skeleton, SkinnedMesh } from 'three';
+import { BoxGeometry, GreaterDepth, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Skeleton, SkinnedMesh } from 'three';
 import { expect, it } from 'vitest';
-import { createAvatarXray, PIT_SHADE, THROUGH_OPACITY, XRAY_COLOR, XRAY_OPACITY } from './avatarXray3d.ts';
+import { createAvatarXray, PIT_SHADE, showThrough, THROUGH_OPACITY, XRAY_COLOR, XRAY_OPACITY } from './avatarXray3d.ts';
 
-it('keeps one visible silhouette behind bright island blocks and restores town colours on return', () => {
+it('keeps one silhouette and drops it when it is not wanted', () => {
   const avatar = new Group();
   const body = new SkinnedMesh();
   body.bind(new Skeleton([]));
   avatar.add(body);
   const xray = createAvatarXray();
-  xray.update(avatar, true, true);
-  const ghost = body.children[0] as SkinnedMesh;
-  const mat = ghost.material as MeshBasicMaterial;
-  expect(mat.opacity).toBeGreaterThan(XRAY_OPACITY);
-  expect(mat.color.getHex()).not.toBe(XRAY_COLOR);
+  xray.update(avatar, true);
   xray.update(avatar, true);
   expect(body.children).toHaveLength(1);
-  expect(body.children[0]).toBe(ghost);
-  expect(mat.color.getHex()).toBe(XRAY_COLOR);
-  expect(mat.opacity).toBe(XRAY_OPACITY);
+  const mat = (body.children[0] as SkinnedMesh).material as MeshBasicMaterial;
+  expect([mat.color.getHex(), mat.opacity]).toEqual([XRAY_COLOR, XRAY_OPACITY]);
   xray.update(avatar, false);
   expect(body.children).toHaveLength(0);
 });
@@ -29,7 +24,7 @@ it('TESTER 19 DEC L3: in a one-block pit the hidden body keeps its own colours, 
   body.bind(new Skeleton([]));
   avatar.add(body);
   const xray = createAvatarXray();
-  xray.update(avatar, true, true, true);
+  xray.update(avatar, true, true);
   const ghost = body.children[0] as SkinnedMesh;
   const pit = ghost.material as MeshStandardMaterial;
   expect(pit).not.toBe(own);
@@ -37,7 +32,7 @@ it('TESTER 19 DEC L3: in a one-block pit the hidden body keeps its own colours, 
   expect(pit.depthWrite).toBe(false);
   expect(pit.color.r).toBeCloseTo(own.color.r * PIT_SHADE, 5);
   expect(own.color.getHex()).toBe(0xe43b44);
-  xray.update(avatar, true, true, false);
+  xray.update(avatar, true, false);
   expect(ghost.material).toBeInstanceOf(MeshBasicMaterial);
 });
 
@@ -48,7 +43,7 @@ it('behind the lighthouse the doll shows through in its own colours, and nothing
   body.bind(new Skeleton([]));
   avatar.add(body);
   const xray = createAvatarXray();
-  xray.update(avatar, true, false, 'through');
+  xray.update(avatar, true, 'through');
   const [colour, depth] = body.children as SkinnedMesh[];
   const [a, b] = [colour!.material as MeshStandardMaterial, depth!.material as MeshStandardMaterial];
   expect(a.color.getHex()).toBe(0xe43b44);
@@ -63,4 +58,18 @@ it('behind the lighthouse the doll shows through in its own colours, and nothing
   expect(body.renderOrder).toBe(2);
   xray.update(avatar, false);
   expect(body.children).toHaveLength(0);
+});
+
+it('the line and the bobber show through what stands in front of them, once', () => {
+  const own = new MeshStandardMaterial({ color: 0xe43b44 });
+  const ball = new Mesh(new BoxGeometry(), own);
+  const root = new Group().add(ball);
+  showThrough(root);
+  showThrough(root);
+  expect(ball.children).toHaveLength(1);
+  const ghost = ball.children[0] as Mesh;
+  const m = ghost.material as MeshStandardMaterial;
+  expect(ghost.geometry).toBe(ball.geometry);
+  expect([m.depthFunc, m.depthWrite, m.color.getHex()]).toEqual([GreaterDepth, false, 0xe43b44]);
+  expect(own.depthFunc).not.toBe(GreaterDepth);
 });

@@ -125,15 +125,15 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     if (crypt.active) {
       // FIXLIST CX-7: the Bone King and tall skeletons hid the avatar fully: the same see-through silhouette as behind the square's
       // roofs (one extra draw call; it paints only where something nearer covers the doll). Set before the crypt draws this frame.
-      xray.update(me.c.root, me.c.root.visible, false, 'through'); // 24 Dec: behind a foe you show in your own colours; the cream shape lay as a white rag over the fight
+      xray.update(me.c.root, me.c.root.visible, 'through'); // 24 Dec: behind a foe you show in your own colours; the cream shape lay as a white rag over the fight
       crypt.frame(dt, t);
       return runTicks(now);
     }
     if (realm.active) {
       stick.frame();
       audio3d.frame(dt, realm.walking, panels.open !== null); // footsteps by surface, wind and birds on the land
-      // A one-block pit: no cyan ghost legs (19 Dec D #1) and no floating head (19 Dec L3): the hidden body in its own colours, shaded.
-      xray.update(me.c.root, me.c.root.visible, true, realm.xrayPit());
+      // Behind a block or a tree (and in a pit) the hidden part of the doll shows in its own colours, shaded.
+      xray.update(me.c.root, me.c.root.visible, true);
       realm.frame(dt, t);
       return runTicks(now);
     }
@@ -194,7 +194,7 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     const partition = me.carryingBatch && g.z > 0 ? roomApart(view.room) : null;
     const behind = partition !== null && me.pos.y < partition.shift;
     const through = places.current.shade === true || townAvatar() !== null || view.avatarBehind;
-    xray.update(me.c.root, (through || behind) && me.c.root.visible, false, through ? 'through' : false);
+    xray.update(me.c.root, (through || behind) && me.c.root.visible, through ? 'through' : false);
     view.world.cull?.(rig.camera); // SQ3: the square's tight box cull (after every camera move of this frame)
     if (!worldCovered()) stage.renderer.render(stage.scene, rig.camera); // a drawn close look fills a phone's screen
   }

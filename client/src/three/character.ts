@@ -347,6 +347,11 @@ export class Character {
     return tip.getWorldPosition(out);
   }
 
+  /** The thing in the hand now (null = none). */
+  get heldModel(): THREE.Object3D | null {
+    return this.heldObj ?? null;
+  }
+
   /** FISHING FEEL 17 DEC: bends the held rod's joint chain (held3d rodModel) toward `toward` (world; the line's far end) by `amount`
    *  radians over the whole pole, more toward the tip; a negative amount whips it the other way; null or 0 = straight. No rod = nothing. */
   bendHeld(toward: THREE.Vector3 | null, amount: number): void {

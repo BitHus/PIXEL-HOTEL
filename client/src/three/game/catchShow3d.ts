@@ -4,6 +4,7 @@
 // until the thumb is up and quiet (pressGuard.ts); every other toast waits until the card is gone (toastHold.ts). A tap beside the card
 // ends it and goes to the game. Rare and up: glow, sparks and a longer stay. One shared group, reused for every catch.
 
+import { showThrough } from '../core/avatarXray3d.ts';
 import * as THREE from 'three';
 import { PALETTE, PALETTE_NAMES, RANK_COLORS, RANK_NAMES, type MaterialId, fishWeightG, formatWeight, getCatchType, paletteColor, readingMs, type PaletteName, type Rank } from '@pixel-hotel/shared';
 import { C as CHARM, withCharmDetail } from '../fx/charmGeo.ts';
@@ -216,6 +217,7 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
         mouthAt = new THREE.Box3().setFromObject(fishObj).min.x * k;
         fishObj.scale.setScalar(k);
         root.add(fishObj);
+        showThrough(fishObj);
       }
       const nSparks = RANK_SPARKS[c.rank];
       if (nSparks > 0) {

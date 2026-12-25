@@ -165,7 +165,7 @@ export function buildWonder(id: WonderId, hi: boolean, still: THREE.Material, mo
   };
 }
 
-const plainCut = (): CutUniforms => ({ uCut: { value: new THREE.Vector3() }, uCam: { value: new THREE.Vector3(0, 1, 0) }, uFeet: { value: 0 }, uR: { value: -1 }, ...plainSeasonUniforms() });
+const plainCut = (): CutUniforms => ({ uCut: { value: new THREE.Vector3() }, uCam: { value: new THREE.Vector3(0, 1, 0) }, uFeet: { value: 0 }, uR: { value: -1 }, uOpen: { value: 0 }, ...plainSeasonUniforms() });
 
 /** The materials and clocks the wonders share. */
 export function wonderLook(cut: CutUniforms = plainCut()) {
