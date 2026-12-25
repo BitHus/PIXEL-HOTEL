@@ -17,6 +17,7 @@ import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { PanelName, Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { YAW } from '../core/facing.ts';
+import { U } from '../kit.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
 import type { Place3d } from '../game/places3d.ts';
 import { createPublicGuard } from '../hotel/publicGuard.ts';
@@ -24,6 +25,7 @@ import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { registerShapeWorld } from '../world.ts';
 import { setupCarnivalDarts3d } from './carnivalDarts3d.ts';
+import { createCarnivalFolk, type CarnivalFolk } from './carnivalFolk3d.ts';
 import { buildBoothHits, type BoothHits } from './carnivalHits3d.ts';
 import { createCarnivalPanels } from './carnivalPanels3d.ts';
 import { buildCarnivalWorld, setCarnivalLook } from './carnivalWorld3d.ts';
@@ -45,6 +47,8 @@ export interface Carnival3dHooks {
   popups?: GainPopups;
   /** The bag changed (a ticket spent, a token or a prize came in). */
   bagChanged?(): void;
+  /** The sun's shadow window follows a point while you are here (core/stage.ts), like on the square; null = as it was. */
+  sunFollow?(p: { x: number; z: number } | null): void;
 }
 
 /** The panel each game plays in: a round is forfeit when its panel closes before the game reported a score. */
@@ -64,6 +68,8 @@ export function setupCarnival3d(h: Carnival3dHooks) {
   const guard = createPublicGuard(api);
   let scene: CarnivalScene | null = null;
   let hits: BoothHits | null = null;
+  let folk: CarnivalFolk | null = null;
+  let clock = 0;
   /** The road back: armed once the avatar stood off it (arriving next to it never sends you away). */
   let exitArmed = false;
   let sinceCheck = 0;
@@ -192,6 +198,9 @@ export function setupCarnival3d(h: Carnival3dHooks) {
     },
     update(dt) {
       if (!scene) return;
+      clock += dt;
+      folk?.update(dt, clock);
+      h.sunFollow?.({ x: me.pos.x / U, z: me.pos.y / U });
       const on = onCarnivalExit(me.pos);
       if (on && exitArmed) {
         exitArmed = false;
@@ -215,6 +224,9 @@ export function setupCarnival3d(h: Carnival3dHooks) {
       takeOffer();
       hits?.dispose();
       hits = null;
+      folk?.dispose();
+      folk = null;
+      h.sunFollow?.(null);
       scene = null;
       h.hudForPublic(false);
       if (panels.open === 'carnivalBooth' || panels.open === 'carnivalPrize') panels.close();
@@ -254,7 +266,9 @@ export function setupCarnival3d(h: Carnival3dHooks) {
     sinceCheck = 0;
     hits?.dispose();
     hits = buildBoothHits(next);
-    (view.group.parent ?? view.group).add(hits.group);
+    folk?.dispose();
+    folk = createCarnivalFolk();
+    (view.group.parent ?? view.group).add(hits.group, folk.group);
     if (first) me.c.face(YAW.right);
     h.hudForPublic(true);
     if (said !== v.gate.open) {

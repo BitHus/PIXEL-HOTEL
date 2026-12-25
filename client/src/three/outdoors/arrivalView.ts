@@ -4,7 +4,7 @@
 // avatar, as before). Pure picking of points; main.ts hands them to cameraRig.frame. No rules here.
 import * as THREE from 'three';
 import {
-  BUILD_CELL, buildingCols, cellCorners, isSoil, isSquareRoomId, LAKE_CELL, LAKE_COLS, LAKE_ROWS, SQUARE_H, SQUARE_W, SQUARE_ZOOM_RING_CELLS, squareArrival, squareArrivalSpots, squareScene, squareTavernDoorSpot, TOWN,
+  BUILD_CELL, buildingCols, cellCorners, isCarnivalRoomId, isSoil, isSquareRoomId, LAKE_CELL, LAKE_COLS, LAKE_ROWS, SQUARE_H, SQUARE_W, SQUARE_ZOOM_RING_CELLS, squareArrival, squareArrivalSpots, squareScene, squareTavernDoorSpot, TOWN,
   type Room,
 } from '@pixel-hotel/shared';
 import type { CameraRig } from '../core/cameraRig.ts';
@@ -87,6 +87,11 @@ function squarePoints(pts: THREE.Vector3[], essential: boolean): void {
   }
 }
 
+/** KERMIS 25 DEC: onto the fair the camera looks up the main path (east, a little north): you in front, the big striped tent at its end. */
+export const CARNIVAL_ARRIVAL_YAW = -1.47;
+/** The part of the big tent the arrival frames (units): its middle, half its width, its height (carnival/carnivalTents3d.ts BIG_TENT). */
+const FAIR_TENT = { x: 25.5, z: 7, half: 2, top: 4.3 } as const;
+
 /** L2e: an arrival within this many cells of the west or east town edge is a side-road arrival (the park's road, the carnival's). */
 export const SQUARE_SIDE_ARRIVAL_CELLS = 5;
 /** L2e: how far into town (cells) the side-road frame looks. */
@@ -113,7 +118,7 @@ export function frameWoods(rig: CameraRig, at: { x: number; y: number }, free: F
 /** True when the arrival frame of `room` is the whole picture: no phone zoom-in to the avatar after it (the square shows its stalls,
  *  the park frames you in its middle, frameWoods). */
 export function arrivalKeepsZoom(room: Room): boolean {
-  return isSquareRoomId(room.id) || room.kind === 'lakeside';
+  return isSquareRoomId(room.id) || isCarnivalRoomId(room.id) || room.kind === 'lakeside';
 }
 
 /**
@@ -208,6 +213,8 @@ export function arrivalPoints(room: Room, at: { x: number; y: number }, essentia
     const ahead = sideRoadAhead(at);
     if (ahead) corners(pts, ahead.x, ahead.z, 1, 1);
     else squarePoints(pts, essential);
+  } else if (isCarnivalRoomId(room.id)) {
+    corners(pts, FAIR_TENT.x - FAIR_TENT.half, FAIR_TENT.z - FAIR_TENT.half, 2 * FAIR_TENT.half, FAIR_TENT.top);
   } else return null;
   if (pts.length === 0) return null;
   const x = at.x / U;

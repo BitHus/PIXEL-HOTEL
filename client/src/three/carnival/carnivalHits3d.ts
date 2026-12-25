@@ -4,6 +4,9 @@ import * as THREE from 'three';
 import { CARNIVAL, CARNIVAL_BOOTHS, CARNIVAL_PRIZE_BOOTH_ID, carnivalBoothRect, type CarnivalScene } from '@pixel-hotel/shared';
 import { U } from '../kit.ts';
 
+/** How tall each stall stands (carnivalTents3d.ts): a tap on its roof is a tap on the stall. */
+const TALL: Readonly<Record<string, number>> = Object.fromEntries(CARNIVAL_BOOTHS.map((b) => [b.id, { darts: 2.9, mug_tower: 2.7, bowling: 2.5, bard_beat: 3.2, claw: 2.8 }[b.game]]));
+
 export type CarnivalSpot = { kind: 'booth'; id: string } | { kind: 'prizes' } | { kind: 'gate' };
 
 export interface BoothHits {
@@ -24,7 +27,7 @@ export function buildBoothHits(_scene: CarnivalScene): BoothHits {
   };
   for (const id of [...CARNIVAL_BOOTHS.map((b) => b.id), CARNIVAL_PRIZE_BOOTH_ID]) {
     const r = carnivalBoothRect(id)!;
-    add(id === CARNIVAL_PRIZE_BOOTH_ID ? { kind: 'prizes' } : { kind: 'booth', id }, r.x / U, r.y / U, r.w / U, r.h / U, 2.4);
+    add(id === CARNIVAL_PRIZE_BOOTH_ID ? { kind: 'prizes' } : { kind: 'booth', id }, r.x / U, r.y / U, r.w / U, r.h / U, TALL[id] ?? 2.9);
   }
   // The gate (both leaves and the arch) and the hour sign beside it.
   add({ kind: 'gate' }, CARNIVAL.gate.col + 0.2, CARNIVAL.gate.row - 0.3, 0.6, 2.6, 2.8);

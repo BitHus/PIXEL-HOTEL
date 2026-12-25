@@ -4,9 +4,9 @@
 // for a moment (RUN 3D-1 #11). LF4 / LF14 / LF17: every arrival but the square's fills the free area with the room and what matters
 // (core/arrivalFrame.ts), never the doormat with the outside strip under it. No rules here.
 import * as THREE from 'three';
-import { arrivalDoorMat, doorZoneRect, HOTEL_LOBBY_ID, isSquareRoomId, isSouthBeachRoomId, isParkRoom, type Room } from '@pixel-hotel/shared';
+import { arrivalDoorMat, doorZoneRect, HOTEL_LOBBY_ID, isCarnivalRoomId, isSquareRoomId, isSouthBeachRoomId, isParkRoom, type Room } from '@pixel-hotel/shared';
 import { U } from '../kit.ts';
-import { ARRIVAL_MAX_ZOOM, arrivalFree, arrivalKeepsZoom, arrivalPoints, frameArrival, frameTavernDoor, frameWoods, squareArrivalYaw, squareHomeYaw, squareZoomSpan } from '../outdoors/arrivalView.ts';
+import { ARRIVAL_MAX_ZOOM, CARNIVAL_ARRIVAL_YAW, arrivalFree, arrivalKeepsZoom, arrivalPoints, frameArrival, frameTavernDoor, frameWoods, squareArrivalYaw, squareHomeYaw, squareZoomSpan } from '../outdoors/arrivalView.ts';
 import { arrivalShift, arrivalZoom, LOW_THIRD_WEIGHT, type Pt, screenBox } from './arrivalFrame.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
@@ -407,10 +407,13 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
       const square = isSquareRoomId(room.id);
       rig.setZoomSpan(square ? squareZoomSpan() : null);
       const portrait = !cameraSnap() && isPhoneSize() && innerHeight > innerWidth;
-      rig.setHomeYaw(square ? squareHomeYaw(portrait) : null);
+      const fair = isCarnivalRoomId(room.id);
+      rig.setHomeYaw(square ? squareHomeYaw(portrait) : fair ? CARNIVAL_ARRIVAL_YAW : null);
       const yaw = squareArrivalYaw(room, me.pos, portrait);
       const face = yaw !== null && !hasChosenYaw();
       if (face) rig.faceYaw(yaw);
+      // KERMIS 25 DEC: onto the fair you look down its main path to the big tent.
+      else if (fair && !hasChosenYaw()) rig.faceYaw(CARNIVAL_ARRIVAL_YAW);
       faceTavern();
       // RUN 3D-1 #11: outdoors the arrival frames the soil beds (farm) or the pond (lakeside) with the avatar. LF4 / LF14 / LF17:
       // indoors (tavern, hotel, cellar) the room's furniture with the avatar, so the room fills the screen, not the outside strip.
