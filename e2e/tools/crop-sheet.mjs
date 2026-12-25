@@ -10,11 +10,13 @@ const args = process.argv.slice(2);
 const opt = (k, d = '') => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const [port, out] = args.filter((a) => !a.startsWith('--'));
 /** Where each row of the drawing starts and ends, and the middle of its seven pictures. */
-const ROWS = { turnip: [28, 141], carrot: [143, 241], leek: [243, 343], barley: [345, 432], wheat: [434, 527], pumpkin: [529, 623], cabbage: [625, 710], potato: [712, 803], beet: [804, 902], onion: [904, 1016] };
+const ROWS = { turnip: [28, 141], carrot: [143, 241], leek: [243, 343], barley: [345, 432], wheat: [434, 527], pumpkin: [529, 623], cabbage: [625, 710], potato: [712, 803], beet: [804, 902], onion: [904, 1016],
+  // the second drawing, gewas3d-2.png
+  pepper: [30, 141], berry: [143, 241], sunmelon: [243, 343], honey_root: [345, 439], brown_cap: [441, 536], glowcap: [538, 636], parsnip: [638, 729], butter_squash: [731, 823], hedge_plum: [825, 914], emberroot: [916, 1022] };
 const MIDDLE = [254, 442, 626, 814, 1065, 1247, 1433];
 const STAGES = ['sprout', 'small', 'half', 'full'];
 const shots = [...STAGES.map((stage) => ({ stage, yaw: 45, pitch: 32 })), ...[0, 90, 180].map((yaw) => ({ stage: 'full', yaw, pitch: 10 }))];
-const ids = opt('ids', Object.keys(ROWS).join()).split(',');
+const ids = opt('ids', Object.keys(ROWS).slice(...(opt('sheet').includes('-2') ? [10] : [0, 10])).join()).split(',');
 const cell = [174, 150];
 const sheet = opt('sheet');
 const here = path.dirname(fileURLToPath(import.meta.url)).replace(/\\/g, '/');

@@ -197,6 +197,22 @@ function crypt(b: RingBuilder, rnd: () => number, snow: boolean): void {
   for (const [rz, yy] of [[0.9, 1.5], [-0.8, 1.8], [0.5, 2.1]] as const) b.box(0.12, 1.3, 0.12, 'dusk', Math.sign(rz) * 0.45, yy - 0.3, 0, 0, -rz, tree);
 }
 
+/** A post and rail fence round a field, standing on height `y`: two rails, a post about every 1.9 cells. */
+function fence(b: RingBuilder, x0: number, z0: number, x1: number, z1: number, y: number): void {
+  const side = (ax: number, az: number, bx: number, bz: number): void => {
+    const len = Math.hypot(bx - ax, bz - az);
+    const n = Math.max(1, Math.round(len / 1.9));
+    const along = Math.abs(bx - ax) > Math.abs(bz - az);
+    b.at((ax + bx) / 2, (az + bz) / 2);
+    for (const h of [0.24, 0.46]) b.box(along ? len : 0.08, 0.07, along ? 0.08 : len, 'oak', (ax + bx) / 2, y + h, (az + bz) / 2);
+    for (let i = 0; i <= n; i++) b.box(0.14, 0.64, 0.14, 'walnut', ax + ((bx - ax) * i) / n, y, az + ((bz - az) * i) / n);
+  };
+  side(x0, z0, x1, z0);
+  side(x0, z1, x1, z1);
+  side(x0, z0, x0, z1);
+  side(x1, z0, x1, z1);
+}
+
 /** YOUR LAND below the south wall: stepped terraces of fields with dry-stone walls, crops and hay. */
 function terraces(b: RingBuilder, t: RingTones, rnd: () => number): void {
   const looks: [PaletteName, PaletteName, PaletteName][] = [['walnut', 'oak', 'lime'], ['oak', 'gold', 'butter'], ['walnut', 'oak', 'orange'], ['oak', 'lime', 'green'], ['walnut', 'oak', 'crimson'], ['oak', 'butter', 'gold']];
@@ -209,6 +225,11 @@ function terraces(b: RingBuilder, t: RingTones, rnd: () => number): void {
       const top = 0.48 - r * 0.2;
       b.at(x0 + w / 2, z + 1.6);
       b.box(w + 0.6, top, 3.9, t.snow ? mix('white', 'silver', r * 0.3) : pal(r % 2 ? 'green' : 'lime'), x0 + w / 2 - 0.5, -0.02, z + 1.6);
+      // MIDWINTER (25 Dec): a soft snow field inside one fence. The loose wall stones and furrow bars read as piano keys.
+      if (t.snow) {
+        fence(b, x0 - 0.4, z - 0.1, x0 + w - 0.4, z + 3.4, top);
+        continue;
+      }
       for (const p of alongLine([[x0 - 0.6, z + 3.5], [x0 + w - 0.2, z + 3.5]], 0.85)) b.box(0.8, 0.5 + rnd() * 0.25 + 0.3 - r * 0.2, 0.5, stone[Math.floor(rnd() * 4)]!, p[0], 0, p[1]);
       for (let c = 0; c < cols; c++) {
         const fw = 5, fd = 3.0;
@@ -217,13 +238,13 @@ function terraces(b: RingBuilder, t: RingTones, rnd: () => number): void {
         const [base, row, crop] = looks[(k++ * 5 + r) % looks.length]!;
         const alongX = (c + r) % 2 === 0;
         b.at(fx, fz);
-        b.box(fw, 0.06, fd, t.snow ? mix(base, 'white', 0.75) : base, fx, top + 0.01, fz);
+        b.box(fw, 0.06, fd, base, fx, top + 0.01, fz);
         const n = Math.floor((alongX ? fd : fw) / 0.8);
         for (let i = 0; i < n; i++) {
           const tt = -((alongX ? fd : fw) / 2) + 0.5 + i * 0.8;
-          b.box(alongX ? fw - 0.5 : 0.36, 0.2, alongX ? 0.36 : fd - 0.5, t.snow ? mix(row, 'white', 0.7) : row, alongX ? fx : fx + tt, top + 0.05, alongX ? fz + tt : fz);
+          b.box(alongX ? fw - 0.5 : 0.36, 0.2, alongX ? 0.36 : fd - 0.5, row, alongX ? fx : fx + tt, top + 0.05, alongX ? fz + tt : fz);
         }
-        if (!t.snow) for (let i = 0; i < 6; i++) b.box(0.26, 0.3, 0.26, crop, fx + (rnd() - 0.5) * (fw - 1), top + 0.2, fz + (rnd() - 0.5) * (fd - 1));
+        for (let i = 0; i < 6; i++) b.box(0.26, 0.3, 0.26, crop, fx + (rnd() - 0.5) * (fw - 1), top + 0.2, fz + (rnd() - 0.5) * (fd - 1));
       }
     }
   };

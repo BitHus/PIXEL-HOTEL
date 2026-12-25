@@ -201,7 +201,7 @@ export function buildSouthBeachWorld(_room: Room, snow = woodsDress().snow): Wor
   flat.visible = tower.visible = false;
   group.add(flat, tower);
 
-  const grade = createHourGrade(group, townHour);
+  const grade = createHourGrade(group, townHour, snow);
   const me = new THREE.Vector3(b.arrival.x, 0.6, b.arrival.y);
   const it: BeachView = {
     group, snow, me, dark: () => grade.dark,

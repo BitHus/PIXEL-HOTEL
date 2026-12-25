@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { DUNGEON_BLOCK, MINE_BLOCKS, MINE_CAVES, MINE_DEEP_BANDS, generateCaveFloor, generateDigMine, type DungeonRun } from '@pixel-hotel/shared';
 import { caveFloorCells, cellAtPx, clearHeight, cutsView, diggableCell, isCaveRun, kindCounts, ladderOpen, massCells, MASS_ACROSS, MASS_ALONG, nodeCells, nodeCounts, nodeLook, nodeState, rimCells, rimChunkOf, RIM_CHUNK, ROCK_CUT_H, ROCK_FRONT_H, ROCK_H, rockFace, rockHeight, rockTimber, seenCells, viewCells, VIEW_STEPS } from './mineLayout.ts';
+import { boulders, caveFocus, dollCeiling, ROCK_PROP_H, rockFeatures } from './mineLayout.ts';
 import { bandDressKind, MINE_BAND_LOOKS, mineBandAt, mistHex } from './mineBand.ts';
 import { nodeGeometry } from './caveNodes.ts';
 import { HurtNodes3d } from './hurtNodes3d.ts';
-import { massGeometry } from './bandStone3d.ts';
-import { rockGeometry } from '../fx/wallStone3d.ts';
+import { boulderGeometry, rockPropGeometry, wallStoneGeometry } from './rockShapes3d.ts';
+
 import { caveLightLook, mineBlockLook } from './mineLooks.ts';
 
 function digRun(): DungeonRun {
@@ -162,7 +163,7 @@ describe('M1 22 DEC: depth bands, the shown cave and the rock mass', () => {
     for (const b of MINE_DEEP_BANDS) expect(mineBandAt(b.from).id).toBe(b.block);
     const four = [1, 4, 7, 9].map(mineBandAt);
     expect(new Set(four.map(mistHex)).size).toBe(4);
-    expect(new Set(four.map((b) => b.wall.body.join())).size).toBe(4);
+    expect(new Set(four.map((b) => b.rock.join())).size).toBe(4);
     for (const b of four) expect(Math.max(...[1, 3, 5].map((i) => parseInt(mistHex(b).slice(i, i + 2), 16)))).toBeGreaterThan(0x28);
   });
   it('nothing grows in the obsidian; the earth has brown caps, the quartz glow caps', () => {
@@ -196,16 +197,51 @@ describe('M1 22 DEC: depth bands, the shown cave and the rock mass', () => {
     const tris = (g: { attributes: Record<string, { count: number } | undefined> }): number => g.attributes.position!.count / 3;
     const mass = massCells(20, 20, { x: 0.7, z: 0.7 }, () => false, () => false);
     expect(mass.length).toBeLessThanOrEqual(Math.PI * (MASS_ACROSS + 1) * (MASS_ALONG + 1));
-    let n = mass.length * tris(massGeometry());
+    let n = boulders(mass, 20.5, 20.5, { x: 0.7, z: 0.7 }).length * tris(boulderGeometry());
     const every = new Set(deep.dig!.kinds.map((_, i) => i));
-    n += rimCells(deep, every).length * tris(rockGeometry()) + caveFloorCells(deep, every).length * 2;
+    n += rimCells(deep, every).length * tris(wallStoneGeometry()) + caveFloorCells(deep, every).length * 2;
     const band = mineBandAt(10);
     for (const [id, count] of nodeCounts(deep)) {
       const t = tris(nodeGeometry(id, band));
       expect(t, id).toBeLessThanOrEqual(300);
       n += t * count;
     }
+    // 25 DEC: with the things on the rock.
+    const rocks = boulders(mass, 20.5, 20.5, { x: 0.7, z: 0.7 });
+    for (const x of rockFeatures(rocks, mineBandAt(1).prop.kinds, () => false, 20.5, 20.5, { x: 0.7, z: 0.7 })) if (x.fits) n += tris(rockPropGeometry(x.kind, '#888888', '#0099db', '#733e39'));
     expect(n).toBeLessThan(45000);
+  });
+});
+
+describe('mine view (25 Dec): the doll stays whole and the screen holds cave', () => {
+  const g = { x: Math.SQRT1_2, z: Math.SQRT1_2 };
+  it('no rock between the avatar and the camera stands higher than knee height; behind it and far aside nothing changes', () => {
+    for (const d of [0.7, 1.4]) expect(dollCeiling(10 + g.x * d, 10 + g.z * d, 0.5, 10, 10, g)).toBeLessThan(0.7);
+    expect(dollCeiling(10 - g.x, 10 - g.z, 0.5, 10, 10, g)).toBe(Infinity);
+    expect(dollCeiling(10 + g.z * 2, 10 - g.x * 2, 0.5, 10, 10, g)).toBe(Infinity);
+    for (const b of boulders(massCells(10.5, 10.5, g, () => false, () => false), 10.5, 10.5, g)) expect(b.h).toBeLessThanOrEqual(dollCeiling(b.x, b.z, b.w / 2, 10.5, 10.5, g) * 1.01);
+  });
+  it('the boulders cover every mass cell once and most are big', () => {
+    const cells = massCells(20, 20, g, () => false, () => false);
+    const rocks = boulders(cells, 20, 20, g);
+    expect(new Set(rocks.map((b) => b.id)).size).toBe(rocks.length);
+    expect(rocks.length).toBeLessThan(cells.length / 2);
+  });
+  it('things on the rock: one per 3 x 3 block at most, never over cave floor or the avatar', () => {
+    const rocks = boulders(massCells(20.5, 20.5, g, () => false, () => false), 20.5, 20.5, g);
+    const open = rockFeatures(rocks, ['spire'], () => false, 20.5, 20.5, g).filter((x) => x.fits);
+    expect(open.length).toBeGreaterThan(10);
+    expect(new Set(open.map((x) => `${Math.floor(x.at.x / 3)},${Math.floor(x.at.z / 3)}`)).size).toBe(open.length);
+    for (const x of open) expect(x.at.h + ROCK_PROP_H.spire * x.size).toBeLessThanOrEqual(dollCeiling(x.at.x, x.at.z, 0.6, 20.5, 20.5, g));
+    expect(rockFeatures(rocks, ['spire'], () => true, 20.5, 20.5, g).some((x) => x.fits)).toBe(false);
+  });
+  it('the view leans toward the floor, never far, and stays on the avatar without floor', () => {
+    const cols = 40;
+    const east = [11, 12, 13, 14].map((c) => 10 * cols + c);
+    const f = caveFocus(east, cols, 10.5, 10.5, g);
+    expect(f.x).toBeGreaterThan(10.5);
+    expect(Math.hypot(f.x - 10.5, f.z - 10.5)).toBeLessThan(2.6);
+    expect(caveFocus([], cols, 3, 4, g)).toEqual({ x: 3, z: 4 });
   });
 });
 

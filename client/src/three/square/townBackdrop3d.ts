@@ -3,13 +3,12 @@
 // only ever sees ground, so there is never a rim or a void), and a cheap BACKDROP on the four sides: the roads run on out of the gates,
 // rows of roofs along them, field strips with hedges, tree clumps; north = the castle's inner yard behind a second curtain wall.
 // Everything is original code-built art, baked (squareBake.ts) into four side meshes that are culled on their own; no shadow casters.
-// Owner 4 Dec: the near row outside the south and side walls is NORMAL-SIZE town houses (townOutskirts.ts); the small 16-triangle
-// house() below is only the castle's halls now.
-// A backdrop house is 16 triangles (a 5-face box, a 2-quad roof, 2 gable triangles); a far tree about 30. No rules here: nothing is walked.
+// Owner 4 Dec: the near row outside the south and side walls is NORMAL-SIZE town houses (townOutskirts.ts); 25 Dec: the castle's halls are
+// that same house builder too. A far tree is about 30 triangles. No rules here: nothing is walked.
 import * as THREE from 'three';
 import { farTree } from '../nature/plants3d.ts';
 import { seasonLeaf } from './townSeason3d.ts';
-import { facadeLook, type PaletteName, type TownExit } from '@pixel-hotel/shared';
+import { facadeLook, type PaletteName, type TownBuilding, type TownExit } from '@pixel-hotel/shared';
 import { box, cyl, hex } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 import { bakeParts, bakedGlow, bakedNorth, bakedSolid, freeTemplate, joinBaked } from './squareBake.ts';
@@ -91,31 +90,6 @@ function patch(p: THREE.Object3D, x0: number, z0: number, x1: number, z1: number
   p.add(m);
 }
 
-/** A backdrop house: a box body and a two-slope roof with closed gables (16 triangles). `turn` = the ridge runs along z. */
-function house(p: THREE.Object3D, x: number, z: number, w: number, d: number, wallH: number, wall: THREE.Material, roof: THREE.Material, turn: boolean): void {
-  const g = new THREE.Group();
-  g.position.set(x, 0, z);
-  if (turn) g.rotation.y = Math.PI / 2;
-  box(g, w, wallH, d, wall, 0, 0, 0, 0);
-  const rise = d * 0.42;
-  const over = 0.14;
-  const len = Math.hypot(d / 2 + over, rise * (1 + over / (d / 2)));
-  for (const s of [-1, 1]) {
-    const slab = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.24, len), roof);
-    slab.rotation.x = -Math.PI / 2 + s * Math.atan2(rise, d / 2);
-    slab.position.set(0, wallH + rise / 2 - 0.02, s * (d / 4 + over / 2));
-    g.add(slab);
-    const tri = new THREE.BufferGeometry();
-    const a = [s * (w / 2), wallH, -d / 2];
-    const b = [s * (w / 2), wallH, d / 2];
-    const top = [s * (w / 2), wallH + rise, 0];
-    tri.setAttribute('position', new THREE.Float32BufferAttribute(s === 1 ? [...a, ...top, ...b] : [...a, ...b, ...top], 3));
-    tri.setAttribute('normal', new THREE.Float32BufferAttribute([s, 0, 0, s, 0, 0, s, 0, 0], 3));
-    g.add(new THREE.Mesh(tri, wall));
-  }
-  p.add(g);
-}
-
 /** A far tree of the leaf kit (24 to 36 triangles): a fir or, near the walls, a round crown. */
 function tree(p: THREE.Object3D, x: number, z: number, s: number, leaf: THREE.MeshStandardMaterial, trunk: THREE.MeshStandardMaterial, round: boolean): void {
   farTree(p, round ? 'round' : 'pine', x, z, s * 0.9, leaf.color, trunk.color, Math.abs(Math.round(x * 3 + z * 7)));
@@ -185,15 +159,14 @@ function sideTemplate(side: BackdropSide, w: number, h: number, exits: readonly 
       cyl(t, 1.25, 1.35, 3.8, tint('steel', 0.14, snow), x, 0, z, 8);
       cyl(t, 0, 1.5, 2.2, tint(snow ? 'white' : 'plum', 0.14, snow), x, 3.8, z, 8);
     }
-    const halls: [number, number, number, number][] = [[6, 9, 7, 3], [15, 11, 5, 3], [w - 7, 9, 7, 3], [w - 16, 11, 5, 3], [3, 4, 4, 2.6], [w - 3, 4, 4, 2.6]];
+    // The halls are the town's own houses (timber frame, roof edge, snow cap), 25 Dec: they stood there as bare boxes with a door.
+    const halls: [number, number, number, number][] = [[6, 9, 7, 3], [15, 11, 5, 3], [w - 7, 9, 7, 3], [w - 16, 11, 5, 3], [3, 4, 4, 3], [w - 3, 4, 4, 3]];
     halls.forEach(([x, v, hw, hd], i) => {
-      const hz = -1.3 - v;
-      house(t, x, hz, hw, hd, 1.9, tint(i % 2 ? 'sand' : 'cream', 0.14, snow), tint(snow ? 'white' : i % 2 ? 'crimson' : 'plum', 0.12, snow), false);
-      // The front (towards the town): an oak door in the middle, dark windows either side.
-      const front = hz + hd / 2 + 0.03;
-      box(t, 0.6, 1.05, 0.06, tint('walnut', 0.1, snow), x, 0, front, 0);
-      const n = Math.max(1, Math.floor((hw / 2 - 0.6) / 1.3));
-      for (let k = 1; k <= n; k++) for (const s of [-1, 1]) box(t, 0.42, 0.5, 0.06, tint('night', 0.1, snow), x + s * (0.4 + k * 1.3), 0.85, front, 0);
+      const b: TownBuilding = {
+        typeId: `town_h_${hw}x${hd}`, col: Math.round(x - hw / 2), row: Math.round(-1.3 - v - hd / 2), w: hw, d: hd, floors: 1, front: 'down',
+        roof: i % 2 ? 'crimson' : 'slate', name: `Castle hall ${i}`, block: 'castle_yard',
+      };
+      houseFacade(t, b, facadeLook(b, OUTSKIRT_LOOK_INDEX + i), snow);
     });
     // A few round trees on the lawns (between the halls and the path).
     const leaf = tint(seasonLeaf('green'), 0.12, snow);

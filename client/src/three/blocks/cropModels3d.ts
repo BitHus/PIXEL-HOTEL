@@ -11,7 +11,7 @@ import { seedProduct, type PaletteName, type SeedId } from '@pixel-hotel/shared'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hex } from '../kit.ts';
 import { LEAF as LEAVES, leafDome, type Soup } from '../nature/foliage.ts';
-import { isSheetCrop, sheetCrop, type SheetCropId, type SheetStage } from './cropSheet3d.ts';
+import { sheetCrop, type SheetStage } from './cropSheet3d.ts';
 import { bean, heightShade, SoftPart, type Paint } from '../models/softBake.ts';
 
 export type CropStage = SheetStage;
@@ -24,10 +24,8 @@ export const isCropModelId = (id: string): id is CropModelId => (CROP_MODEL_IDS 
 export const CROP_TRI_BUDGET = 200;
 
 // R2: the base shade is lighter (0.74 -> 0.8): under a crown the baked dark plus the real shadow made pods and berries near-black.
-const SHADE = heightShade(0, 0.4, 0.8, 1.06);
 /** R2: ripe models are drawn up to this much bigger (they read small next to the avatar), capped by the cell reach. */
 export const RIPE_GROW = 1.18;
-const RIPE_REACH = 0.37;
 let cropMat: THREE.MeshStandardMaterial | null = null;
 /** ONE shared matte vertex-colour material for every crop and stage. DOUBLE SIDED (R2): leaves and fronds are single thin blades
  *  (10-14 tris for a curled, folded leaf instead of a puffy 8-tri lozenge). */
@@ -44,12 +42,9 @@ function cropGlow(tint: PaletteName, k: number): THREE.MeshStandardMaterial {
 // ---------- paint ----------
 /** Up / side / down tones by the face normal. */
 const tone = (up: PaletteName, side: PaletteName, down: PaletteName, k = 0.4): Paint => (_c, n) => (n.y > k ? up : n.y < -0.3 ? down : side);
-const _LEAF = tone('lime', 'green', 'forest');
-const _DARK_LEAF = tone('green', 'forest', 'forest');
 /** Leaf tones: [base, tip] for the LIGHT half and the DARK half of a blade (the fold between them reads as the midrib). */
 interface LeafTones { light: readonly [PaletteName, PaletteName]; dark: readonly [PaletteName, PaletteName]; at?: number }
 const L_FRESH: LeafTones = { light: ['green', 'lime'], dark: ['forest', 'green'] };
-const L_DEEP: LeafTones = { light: ['forest', 'green'], dark: ['pine', 'forest'] };
 const L_BEET: LeafTones = { light: ['crimson', 'green'], dark: ['plum', 'forest'], at: 0.32 };
 
 // ---------- geometry helpers (each returns a geometry already placed in the crop frame) ----------
@@ -164,20 +159,8 @@ function star(r: number, h: number, p: Place): THREE.BufferGeometry {
 const around = (i: number, n: number, off = 0): number => (i / n) * Math.PI * 2 + off;
 
 // ---------- sprouts ----------
-function sproutDicot(p: SoftPart, stem: PaletteName = 'green'): void {
-  p.add(stick([0, 0, 0], [0, 0.12, 0], 0.018, 0.014, 4), stem);
-  for (const yaw of [0, Math.PI]) addLeaf(p, 0.055, 0.11, { y: 0.115, tilt: 1.05, yaw: yaw + 0.3 }, L_FRESH, { mid: 0.5, curl: 0.35, seg: 2 });
-}
-function sproutPins(p: SoftPart, cap: Paint): void {
-  for (const [x, z, h] of [[-0.04, 0.01, 0.08], [0.045, -0.025, 0.06]] as const) {
-    p.add(stick([x, 0, z], [x, h, z], 0.016, 0.013, 4), 'white');
-    p.add(blob(0.04, 0.032, 0.04, 6, 3, { x, y: h, z }), cap);
-  }
-}
 
 // ---------- the crops (full = ripe, small = growing) ----------
-type Build = (p: SoftPart, glow: SoftPart) => void;
-interface CropArt { sprout: (p: SoftPart) => void; small: Build; full: Build; produce: (p: SoftPart) => void }
 
 function turnipLeaves(p: SoftPart, n: number, len: number, y: number): void {
   for (let i = 0; i < n; i++) addLeaf(p, 0.075 * (len / 0.3), len, { y, tilt: 0.55 + (i % 2) * 0.25, yaw: around(i, n, 0.4) }, L_FRESH, { mid: 0.62, curl: 0.9 });
@@ -240,26 +223,7 @@ function leekStalk(p: SoftPart, x: number, z: number, h: number, r: number, blad
   }
 }
 
-/** A bramble cane: a thick woody arch out of the bush, returns its tip (berries hang there). */
-function cane(p: SoftPart, yaw: number, len: number, h: number): THREE.Vector3 {
-  const out = (d: number, y: number): number[] => [Math.cos(yaw) * d, y, Math.sin(yaw) * d];
-  const mid = out(len * 0.55, h);
-  const tip = out(len, h * 0.78);
-  const wood: Paint = 'plum';
-  p.add(stick(out(0.06, 0.12), mid, 0.024, 0.02, 4), wood);
-  p.add(stick(mid, tip, 0.02, 0.014, 4), wood);
-  return new THREE.Vector3(tip[0], tip[1], tip[2]);
-}
-/** A hanging cluster of 3 berries (round, a light cap on top). */
-function berries(p: SoftPart, at: THREE.Vector3, r: number): void {
-  for (const [dx, dy, dz] of [[0, -0.02, 0], [0.038, -0.05, 0.02], [-0.03, -0.06, 0.03]] as const) {
-    p.add(star(r, r * 0.95, { x: at.x + dx, y: at.y + dy, z: at.z + dz, yaw: 0.4 }), (_c, n) => (n.y > 0.75 ? 'rose' : n.y < -0.4 ? 'plum' : 'magenta'));
-  }
-}
 
-function groundLeaves(p: SoftPart, n: number, len: number, off: number, tones: LeafTones = L_DEEP): void {
-  for (let i = 0; i < n; i++) addLeaf(p, len * 0.6, len, { y: 0.015, tilt: 1.25, yaw: around(i, n, off) }, tones, { mid: 0.5, curl: 0.25, fold: 0.2 });
-}
 
 function mushroomCap(p: SoftPart, x: number, z: number, stemH: number, capR: number, capH: number, cap: Paint, gill: PaletteName, stemTone: PaletteName): void {
   p.add(new THREE.CylinderGeometry(capR * 0.28, capR * 0.34, stemH, 6, 1, true).translate(x, stemH / 2, z), stemTone);
@@ -294,16 +258,6 @@ function pod(p: SoftPart, x: number, y: number, z: number, len: number, r: numbe
   // the cap is found in the pod's OWN frame (a lying pod, the produce, keeps its green cap at the stalk end)
   const toLocal = new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationY(yaw)).multiply(new THREE.Matrix4().makeRotationZ(lean)).invert();
   p.add(place(g, { x, y, z, roll: lean, yaw }), (c) => (c.clone().applyMatrix4(toLocal).y > -0.012 ? 'green' : col));
-}
-function pepperCrown(p: SoftPart, y: number, s: number): void {
-  leaves(p, 0, y - 0.03 * s, 0, 0.17 * s, 0.13 * s, 6, 1);
-  leaves(p, -0.02 * s, y + 0.05 * s, 0, 0.11 * s, 0.1 * s, 5, 2);
-}
-/** A clump of big pointed leaves, the same as on the bushes and trees (nature/foliage.ts). */
-function leaves(p: SoftPart, x: number, y: number, z: number, r: number, h: number, n: number, seed: number, dark = false): void {
-  const s: Soup = { pos: [], nrm: [], col: [] };
-  leafDome(s, x, y, z, { rx: r, ry: h, n, yaw: seed * 1.7, seed }, dark ? LEAVES.oak : LEAVES.bush);
-  p.soup(s);
 }
 
 const PUMPKIN: Paint = (_c, n) => (n.y > 0.6 ? 'gold' : n.y < -0.35 ? 'rust' : 'orange');
@@ -398,14 +352,6 @@ function butterSquash(p: SoftPart, x: number, y: number, z: number, s: number, y
   p.add(stick([x + end.x, y + end.y, z + end.z], [x + end.x * 1.25, y + 0.05 * s, z + end.z * 1.25], 0.016, 0.012, 4), tone('oak', 'walnut', 'walnut'));
 }
 const PLUM: Paint = (_c, n) => (n.y > 0.65 ? 'orchid' : n.y < -0.3 ? 'dusk' : 'plum');
-/** A hedge plum tree's crown: two leafy mounds on a little walnut trunk. */
-function plumTree(p: SoftPart, s: number): void {
-  p.add(stick([0, 0, 0], [0, 0.2 * s, 0], 0.024 * s, 0.018 * s, 4), tone('oak', 'walnut', 'walnut'));
-  p.add(stick([0, 0.16 * s, 0], [0.09 * s, 0.25 * s, 0.03 * s], 0.014, 0.011, 3), 'walnut');
-  p.add(stick([0, 0.18 * s, 0], [-0.08 * s, 0.27 * s, -0.04 * s], 0.014, 0.011, 3), 'walnut');
-  leaves(p, 0, 0.25 * s, 0, 0.2 * s, 0.16 * s, 6, 1, true);
-  leaves(p, 0.03 * s, 0.35 * s, -0.02 * s, 0.13 * s, 0.11 * s, 6, 2);
-}
 /** Emberroot, as on its icon: one big round wine-red root with a curling tail and rootlets, ORANGE ember cracks over it (the ripe
  *  plant's second mesh, a soft glow), broad dark leaves on red stalks. */
 const L_EMBER: LeafTones = { light: ['crimson', 'forest'], dark: ['crimson', 'pine'], at: 0.3 };
@@ -443,7 +389,7 @@ function emberLeaves(p: SoftPart, n: number, len: number, y: number, tilt = 0.45
   }
 }
 
-const ART: { [K in CropModelId]: K extends SheetCropId ? Pick<CropArt, 'produce'> : CropArt } = {
+const ART: Record<CropModelId, { produce: (p: SoftPart) => void }> = {
   turnip: {
     produce: (p) => {
       p.add(blob(0.13, 0.12, 0.13, 8, 5, { y: 0.12 }), TURNIP);
@@ -481,20 +427,6 @@ const ART: { [K in CropModelId]: K extends SheetCropId ? Pick<CropArt, 'produce'
     produce: (p) => leekStalk(p, 0, 0, 0.34, 0.05, 4, 0.4),
   },
   pepper: {
-    sprout: (p) => sproutDicot(p),
-    small: (p) => {
-      p.add(stick([0, 0, 0], [0, 0.2, 0], 0.018, 0.014, 4), tone('oak', 'oak', 'walnut'));
-      pepperCrown(p, 0.24, 0.75);
-      p.add(star(0.03, 0.018, { x: 0.09, y: 0.29, z: 0.03 }), tone('white', 'silver', 'silver'));
-      p.add(star(0.028, 0.016, { x: -0.06, y: 0.3, z: -0.06 }), tone('white', 'silver', 'silver'));
-    },
-    full: (p) => {
-      // a bush: short woody stem, a crown, four fat bright pods hanging OUT past its rim (outside its shadow, readable from every side)
-      p.add(stick([0, 0, 0], [0, 0.26, 0], 0.024, 0.018, 4), tone('oak', 'oak', 'walnut'));
-      pepperCrown(p, 0.34, 1);
-      const pods: [number, PaletteName][] = [[0.3, 'red'], [1.9, 'red'], [3.5, 'red'], [5.0, 'crimson']];
-      for (const [a, col] of pods) pod(p, Math.cos(a) * 0.15, 0.31, Math.sin(a) * 0.15, 0.17, 0.05, 0.3, -a, col);
-    },
     produce: (p) => {
       pod(p, 0, 0.1, 0, 0.28, 0.085, Math.PI / 2 - 0.2, 0.3, 'red', true);
       pod(p, 0.06, 0.08, 0.1, 0.22, 0.07, Math.PI / 2 - 0.12, -0.6, 'crimson', true);
@@ -502,20 +434,6 @@ const ART: { [K in CropModelId]: K extends SheetCropId ? Pick<CropArt, 'produce'
     },
   },
   berry: {
-    sprout: (p) => sproutDicot(p, 'plum'),
-    small: (p) => {
-      leaves(p, 0, 0.04, 0, 0.15, 0.12, 6, 1);
-      leaves(p, 0.08, 0.03, 0.06, 0.1, 0.09, 5, 2);
-      for (let i = 0; i < 2; i++) cane(p, around(i, 2, 0.6), 0.22, 0.17);
-      p.add(star(0.03, 0.018, { x: 0.05, y: 0.16, z: 0.04 }), tone('white', 'silver', 'silver'));
-    },
-    full: (p) => {
-      // three leafy mounds in two greens (was one dark dome), three thick arching canes, a berry cluster hanging from each cane tip
-      for (const [x, z, s, top] of [[-0.06, -0.04, 1, true], [0.08, -0.02, 0.85, false], [0, 0.08, 0.8, false]] as const) {
-        leaves(p, x, 0.05 * s, z, 0.15 * s, 0.17 * s, top ? 5 : 4, Math.round(s * 20), !top);
-      }
-      for (let i = 0; i < 3; i++) berries(p, cane(p, around(i, 3, 0.5), 0.23, 0.25), 0.044);
-    },
     produce: (p) => {
       for (const [x, y, z] of [[0, 0.05, 0], [0.08, 0.05, 0.02], [-0.07, 0.05, 0.04], [0.02, 0.05, 0.09], [0.03, 0.12, 0.03], [-0.04, 0.115, -0.03]] as const) {
         p.add(blob(0.05, 0.05, 0.05, 5, 4, { x, y, z }), (_c, n) => (n.y > 0.75 ? 'rose' : n.y < -0.4 ? 'plum' : 'magenta'));
@@ -530,20 +448,6 @@ const ART: { [K in CropModelId]: K extends SheetCropId ? Pick<CropArt, 'produce'
     },
   },
   sunmelon: {
-    sprout: (p) => sproutDicot(p),
-    small: (p) => {
-      groundLeaves(p, 3, 0.18, 1.1, L_FRESH);
-      p.add(stick([0, 0.01, 0], [-0.03, 0.09, 0.02], 0.014, 0.011, 4), 'green');
-      p.add(star(0.06, 0.018, { x: -0.035, y: 0.1, z: 0.02, yaw: 0.4 }), tone('butter', 'gold', 'gold', 0.2));
-    },
-    full: (p) => {
-      p.add(blob(0.19, 0.17, 0.19, 10, 6, { y: 0.16 }), MELON);
-      p.add(stick([0, 0.32, 0], [0.01, 0.36, 0], 0.018, 0.014, 4), 'green');
-      p.add(star(0.07, 0.02, { x: 0.01, y: 0.37, z: 0, yaw: 0.4 }), tone('butter', 'gold', 'gold', 0.2));
-      p.add(star(0.025, 0.02, { x: 0.01, y: 0.385, z: 0 }), 'orange');
-      addLeaf(p, 0.13, 0.22, { y: 0.015, tilt: 1.3, yaw: 1.2 }, L_FRESH, { curl: 0.3, fold: 0.2 });
-      addLeaf(p, 0.12, 0.2, { y: 0.015, tilt: 1.3, yaw: 3.3 }, L_FRESH, { curl: 0.3, fold: 0.2 });
-    },
     produce: (p) => {
       p.add(blob(0.19, 0.17, 0.19, 10, 6, { y: 0.17 }), MELON);
       p.add(stick([0, 0.33, 0], [0.03, 0.38, 0], 0.018, 0.014, 4), 'green');
@@ -551,43 +455,18 @@ const ART: { [K in CropModelId]: K extends SheetCropId ? Pick<CropArt, 'produce'
     },
   },
   honey_root: {
-    sprout: (p) => sproutDicot(p),
-    small: (p) => honeyTop(p, 3, 0.27, 0.01),
-    full: (p) => {
-      honeyRoots(p, 0.19);
-      honeyTop(p, 4, 0.24, 0.19);
-    },
     produce: (p) => {
       honeyRoots(p, 0.26);
       honeyTop(p, 3, 0.17, 0.26);
     },
   },
   brown_cap: {
-    sprout: (p) => sproutPins(p, tone('oak', 'walnut', 'walnut')),
-    small: (p) => {
-      for (const [x, z, s] of [[-0.04, 0.03, 1], [0.08, -0.06, 0.75]] as const) {
-        p.add(new THREE.CylinderGeometry(0.025 * s, 0.03 * s, 0.07 * s, 6, 1, true).translate(x, 0.035 * s, z), 'cream');
-        p.add(blob(0.065 * s, 0.05 * s, 0.065 * s, 6, 4, { x, y: 0.08 * s, z }), tone('oak', 'walnut', 'sand'));
-      }
-    },
-    full: (p) => {
-      mushroomCap(p, -0.05, 0.03, 0.17, 0.16, 0.1, BROWN_CAP, 'cream', 'white');
-      mushroomCap(p, 0.13, -0.09, 0.11, 0.1, 0.065, BROWN_CAP, 'cream', 'white');
-    },
     produce: (p) => {
       mushroomCap(p, -0.04, 0.02, 0.15, 0.16, 0.1, BROWN_CAP, 'cream', 'white');
       mushroomCap(p, 0.12, 0.08, 0.09, 0.09, 0.06, BROWN_CAP, 'cream', 'white');
     },
   },
   glowcap: {
-    sprout: (p) => sproutPins(p, tone('orchid', 'plum', 'plum', 0.8)),
-    small: (p) => {
-      for (const [x, z, h] of [[-0.04, 0.02, 0.16], [0.06, -0.04, 0.12], [0.02, 0.08, 0.09]] as const) {
-        p.add(new THREE.CylinderGeometry(0.016, 0.022, h, 5, 1, true).translate(x, h / 2, z), 'cream');
-        p.add(blob(0.04, 0.035, 0.04, 6, 3, { x, y: h, z }), tone('orchid', 'plum', 'plum', 0.8));
-      }
-    },
-    full: (p, glow) => glowcaps(p, glow),
     produce: (p) => glowcaps(p, p),
   },
   // MI-8 FIELD AND CASK
@@ -612,43 +491,15 @@ const ART: { [K in CropModelId]: K extends SheetCropId ? Pick<CropArt, 'produce'
     },
   },
   parsnip: {
-    sprout: (p) => sproutDicot(p),
-    small: (p) => parsnipTop(p, 3, 0.15, 0, 0.85),
-    full: (p) => {
-      parsnipRoot(p, 0.085, 0.15, 0.05);
-      parsnipTop(p, 4, 0.2, 0.06, 1);
-    },
     produce: (p) => {
       parsnipRoot(p, 0.09, 0.36, 0.36);
       parsnipTop(p, 2, 0.1, 0.36, 0.7);
     },
   },
   butter_squash: {
-    sprout: (p) => sproutDicot(p),
-    small: (p) => {
-      groundLeaves(p, 3, 0.19, 0.9);
-      p.add(stick([0, 0.01, 0], [-0.04, 0.08, 0.02], 0.016, 0.012, 4), 'green');
-      p.add(place(new THREE.ConeGeometry(0.05, 0.07, 5, 1, true).rotateX(Math.PI), { x: -0.05, y: 0.11, z: 0.025 }), tone('butter', 'butter', 'gold', 0.2));
-    },
-    full: (p) => {
-      butterSquash(p, 0.02, 0.1, 0, 1, 0.5);
-      addLeaf(p, 0.14, 0.24, { y: 0.015, tilt: 1.3, yaw: 2.6 }, L_DEEP, { curl: 0.3, fold: 0.2, seg: 2 });
-      addLeaf(p, 0.12, 0.2, { y: 0.015, tilt: 1.3, yaw: 4.4 }, L_DEEP, { curl: 0.3, fold: 0.2, seg: 2 });
-    },
     produce: (p) => butterSquash(p, 0, 0.1, 0, 1, 0),
   },
   hedge_plum: {
-    sprout: (p) => sproutDicot(p, 'plum'),
-    small: (p) => {
-      p.add(stick([0, 0, 0], [0, 0.15, 0], 0.018, 0.014, 4), tone('oak', 'walnut', 'walnut'));
-      leaves(p, 0, 0.16, 0, 0.14, 0.13, 6, 1);
-      p.add(star(0.03, 0.018, { x: 0.07, y: 0.25, z: 0.03 }), tone('white', 'rose', 'rose'));
-    },
-    full: (p) => {
-      plumTree(p, 1);
-      // four plums hang OUT under the rim of the crown (readable from every side)
-      for (const [a, y] of [[0.4, 0.24], [2.0, 0.22], [3.5, 0.25], [5.1, 0.21]] as const) p.add(blob(0.042, 0.048, 0.042, 5, 3, { x: Math.cos(a) * 0.15, y, z: Math.sin(a) * 0.15 }), PLUM);
-    },
     produce: (p) => {
       for (const [x, z] of [[0, 0], [0.085, 0.03], [-0.03, 0.08]] as const) p.add(blob(0.05, 0.056, 0.05, 6, 4, { x, y: 0.056, z }), PLUM);
       p.add(stick([0.02, 0.1, 0.03], [0.0, 0.16, 0.0], 0.008, 0.006, 3), 'walnut');
@@ -656,12 +507,6 @@ const ART: { [K in CropModelId]: K extends SheetCropId ? Pick<CropArt, 'produce'
     },
   },
   emberroot: {
-    sprout: (p) => sproutDicot(p, 'crimson'),
-    small: (p) => emberLeaves(p, 4, 0.19, 0, 0.75),
-    full: (p, glow) => {
-      emberBulb(p, glow);
-      emberLeaves(p, 4, 0.22, 0.23);
-    },
     produce: (p) => {
       emberBulb(p, p);
       emberLeaves(p, 3, 0.18, 0.23);
@@ -700,31 +545,12 @@ export function cropModelForSeed(seed: string, stage: CropStage): THREE.Group | 
  *  R2: the ripe model is drawn RIPE_GROW bigger (capped so it stays inside the cell). */
 export function cropModel(id: string, stage: CropStage): THREE.Group | null {
   if (!isCropModelId(id)) return null;
-  const p = new SoftPart();
-  if (isSheetCrop(id)) {
-    p.soup(sheetCrop(id, stage));
-    const root = new THREE.Group();
-    root.name = `crop:${id}:${stage}`;
-    root.add(p.mesh(MAT()));
-    return root;
-  }
-  if (stage === 'half') return null; // no look of its own: the caller keeps the young plant
-  const art = ART[id];
-  const glow = new SoftPart();
-  /** Only the ripe glowcap's caps glow (the one crop with a second mesh). */
-  const glowing = GLOWING[`${id}:${stage}`];
-  if (stage === 'sprout') art.sprout(p);
-  else art[stage](p, glow);
   const root = new THREE.Group();
   root.name = `crop:${id}:${stage}`;
-  root.add(p.mesh(MAT(), SHADE));
-  if (glowing) root.add(glow.mesh(cropGlow(glowing[0], glowing[1]), SHADE));
-  if (stage === 'full') {
-    const box = new THREE.Box3().setFromObject(root);
-    const reach = Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z);
-    const s = Math.min(RIPE_GROW, RIPE_REACH / reach);
-    root.traverse((o) => { if (o instanceof THREE.Mesh) (o.geometry as THREE.BufferGeometry).scale(s, s, s); });
-  }
+  const { body, glow } = sheetCrop(id, stage);
+  root.add(new SoftPart().soup(body).mesh(MAT()));
+  const glowing = GLOWING[`${id}:${stage}`];
+  if (glowing && glow.pos.length) root.add(new SoftPart().soup(glow).mesh(cropGlow(glowing[0], glowing[1])));
   return root;
 }
 

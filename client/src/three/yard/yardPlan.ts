@@ -17,7 +17,7 @@ export const YARD_Y = -0.65;
 /** How high (from the ground outside) a thing may be that stands `out` units from the room. */
 export const sightTop = (out: number): number => -YARD_Y + Math.max(0, out) * Math.tan(ISO_PITCH);
 
-export type YardTheme = 'village' | 'garden';
+export type YardTheme = 'village' | 'garden' | 'court';
 export interface YardRoom {
   theme: YardTheme;
   w: number;
@@ -47,7 +47,13 @@ export interface YardPlan {
   /** The place of the spruce that is dressed in Midwinter, and the snowman's place. */
   festive: { x: number; z: number };
   snowman: { x: number; z: number };
+  /** The castle court's curtain wall (straight runs) and its corner and gate towers; empty elsewhere. */
+  walls: [number, number, number, number][];
+  towers: { x: number; z: number; h: number }[];
 }
+
+/** How far the castle court's wall stands from the great hall (units). */
+export const COURT_WALL = 6.5;
 
 type Side = 'north' | 'south' | 'west' | 'east';
 const FRONT: Record<Side, HouseFront> = { north: 'down', south: 'up', west: 'right', east: 'left' };
@@ -75,7 +81,7 @@ export const roadGap = (roads: readonly YardRoad[], x: number, z: number): numbe
 export function planYard(o: YardRoom): YardPlan {
   const { w, h, doorX } = o;
   const [cx, cz] = [w / 2, h / 2];
-  const plan: YardPlan = { homes: [], trees: [], bushes: [], props: [], fences: [], hedges: [], roads: [], lamps: [], pools: [], fields: [], basin: null, festive: { x: w + 3.6, z: h + 3.6 }, snowman: { x: doorX + 3.6, z: h + 2.6 } };
+  const plan: YardPlan = { walls: [], towers: [], homes: [], trees: [], bushes: [], props: [], fences: [], hedges: [], roads: [], lamps: [], pools: [], fields: [], basin: null, festive: { x: w + 3.6, z: h + 3.6 }, snowman: { x: doorX + 3.6, z: h + 2.6 } };
   /** The point `f` (-1..1) along a side, `out` from its wall. */
   const at = (side: Side, f: number, out: number): [number, number] =>
     side === 'north' ? [cx + f * (cx + 6), -out] : side === 'south' ? [doorX + f * (cx + 6), h + out] : side === 'west' ? [-out, cz + f * (cz + 6)] : [w + out, cz + f * (cz + 6)];
@@ -96,6 +102,22 @@ export function planYard(o: YardRoom): YardPlan {
   };
   const treeAt = (kind: YardTree['kind'], x: number, z: number, s: number, far = false): void => void plan.trees.push({ kind, x, z, s, far });
 
+  if (o.theme === 'court') {
+    // THE GREAT HALL'S COURT (25 Dec): a paved court, the castle wall round it with its gate before the hall door, roofs and pines beyond.
+    const M = COURT_WALL;
+    const [x0, x1, z0, z1] = [-M, w + M, -M, h + M];
+    plan.walls.push([x0, z0, x1, z0], [x0, z0, x0, z1], [x1, z0, x1, z1], [x0, z1, doorX - 2.4, z1], [doorX + 2.4, z1, x1, z1]);
+    for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]] as const) plan.towers.push({ x, z, h: 3.1 });
+    for (const s of [-1, 1]) plan.towers.push({ x: doorX + s * 2.6, z: z1, h: 2.5 });
+    // The paving: a broad walk round the hall and the way out through the gate.
+    plan.roads.push({ pts: [[-2, -2], [w + 2, -2], [w + 2, h + 2], [-2, h + 2], [-2, -2]], w: 3 }, { pts: [[doorX, h + 1], [doorX, z1 + 9]], w: 2.8 });
+    for (const [x, z] of [[-3.6, -3.6], [w + 3.6, -3.6], [-3.6, h + 3.6], [w + 3.6, h + 3.6], [doorX - 2.2, h + 4.4], [doorX + 2.2, h + 4.4]] as const) lamp(x, z, 0);
+    for (const [side, f] of [['north', -0.55], ['north', 0.45], ['west', -0.35], ['west', 0.55], ['east', -0.5], ['east', 0.3]] as const) home(side, f, 5, 3, f < 0 ? 'slate' : 'crimson', {}, M + 2.5);
+    plan.festive = { x: w + 3.9, z: h / 2 };
+    plan.snowman = { x: -3.6, z: h / 2 };
+    woods(plan, w, h, M + 7);
+    return plan;
+  }
   if (o.theme === 'village') {
     const L = LANE;
     plan.roads.push(

@@ -1,7 +1,8 @@
 // SOUTH BEACH, the things you use: mounds, pools, crates, the three secrets, the storm bottle, the cave's chest, the event of the day and what the
 // tide washes up. Each has its place, its height, a box your finger hits, its look when it is new and when it is used, a shake per hit and a
-// soft halo while there is something to get (one instanced mesh for all). Draws and picks only; what you get is southBeach.ts / beach.ts.
+// small glint now and then while there is something to get (one instanced mesh for all). Draws and picks only; what you get is southBeach.ts / beach.ts.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SOUTH_BEACH, type BeachEventId, type ThingId } from '@pixel-hotel/shared';
 import { ball, box, cyl, hex, mat, reducedMotion } from '../kit.ts';
 import { findLanding, findPhase, waterline, type Landing } from '../square/shoreWave.ts';
@@ -95,10 +96,10 @@ interface Thing {
   half: number;
   tall: number;
   yaw: number;
-  /** null = drawn by the scene itself (the boat, a pool): only the box and the halo are here. */
+  /** null = drawn by the scene itself (the boat, a pool): only the box and the glint are here. */
   build: ((g: G, used: boolean) => void) | null;
-  /** Hint light while new (a secret keeps quiet: a small glint only). */
-  halo: number;
+  /** Size of the glint while new (a secret keeps quiet: a smaller one). */
+  glint: number;
   state: ThingState | null;
   model: G | null;
   shake: number;
@@ -107,7 +108,10 @@ interface Thing {
 export interface TideFind { slot: number; item: ThingId; x: number; z: number }
 interface Find extends TideFind { model: G; landing: Landing }
 
-const HALOS = 40;
+const GLINTS = 40;
+/** A glint flashes this long, once in this many seconds; with reduced motion it stands still, small. */
+const GLINT_S = 0.5;
+const GLINT_EVERY_S = 2.6;
 
 export function createBeachThings(parent: THREE.Object3D, eventId: BeachEventId) {
   const b = SOUTH_BEACH;
@@ -116,31 +120,24 @@ export function createBeachThings(parent: THREE.Object3D, eventId: BeachEventId)
   parent.add(root);
   const things = new Map<ThingKey, Thing>();
   const add = (key: ThingKey, at: { x: number; y: number }, build: Thing['build'], o: Partial<Thing> = {}): void =>
-    void things.set(key, { key, x: at.x, z: at.y, y: feetY(at.x, at.y), half: 0.62, tall: 0.9, yaw: 0, build, halo: 1, state: null, model: null, shake: 0, leave: 0, ...o });
+    void things.set(key, { key, x: at.x, z: at.y, y: feetY(at.x, at.y), half: 0.62, tall: 0.9, yaw: 0, build, glint: 1, state: null, model: null, shake: 0, leave: 0, ...o });
   for (const s of b.spots) add(`dig:${s.id}`, s, s.kind === 'mound' ? mound : s.kind === 'pool' ? null : (g, used) => (used ? planksLeft(g) : void crate(g, 0, 0, 0, 0.78, 0.3)), s.kind === 'pool' ? { half: 1, tall: 0.4 } : {});
-  add('secret:rowboat', b.secrets.rowboat, null, { half: 1, tall: 0.8, halo: 0.45 });
-  add('secret:strongbox', b.secrets.strongbox, (g, used) => chest(g, used, true), { yaw: -0.9, halo: 0.6 });
-  add('secret:bell', b.secrets.bell, bell, { half: 0.75, tall: 2, yaw: 0.35, halo: 0.6 });
+  add('secret:rowboat', b.secrets.rowboat, null, { half: 1, tall: 0.8, glint: 0.6 });
+  add('secret:strongbox', b.secrets.strongbox, (g, used) => chest(g, used, true), { yaw: -0.9, glint: 0.7 });
+  add('secret:bell', b.secrets.bell, bell, { half: 0.75, tall: 2, yaw: 0.35, glint: 0.7 });
   add('cave', b.chest, (g, used) => chest(g, used, false), { yaw: -Math.PI / 2 });
   add('bottle', b.bottle, (g, used) => (used ? undefined : bottle(g)), { half: 0.6 });
   const ev = b.events.find((e) => e.id === eventId)!;
   add('event', ev, (g, used) => (used ? undefined : EVENT[eventId](g)), { half: 0.75, yaw: 0.5, y: 0 });
 
-  // ---------- halos: one soft disc a thing ----------
-  const N = 32;
-  const px = new Uint8Array(N * N * 4);
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const r = Math.hypot(i + 0.5 - N / 2, j + 0.5 - N / 2) / (N / 2);
-    px.set([255, 255, 255, Math.round(255 * Math.min(1, Math.max(0, 1 - r) * 1.7))], (j * N + i) * 4);
-  }
-  const map = new THREE.DataTexture(px, N, N);
-  map.magFilter = map.minFilter = THREE.LinearFilter;
-  map.needsUpdate = true;
-  const haloMat = new THREE.MeshBasicMaterial({ color: hex('butter'), map, transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false });
-  const halos = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), haloMat, HALOS);
-  halos.frustumCulled = false;
-  halos.renderOrder = 2;
-  root.add(halos);
+  // ---------- glints: one small star a thing, a short flash now and then (no glow on things, owner 24 Dec) ----------
+  const spikes = [[1, 0.16, 0.16], [0.16, 1, 0.16], [0.16, 0.16, 1]].map(([x, y, z]) => new THREE.OctahedronGeometry(0.18).scale(x!, y!, z!));
+  const star = mergeGeometries(spikes)!;
+  for (const g of spikes) g.dispose();
+  const glintMat = new THREE.MeshBasicMaterial({ color: hex('gold'), toneMapped: false });
+  const glints = new THREE.InstancedMesh(star, glintMat, GLINTS);
+  glints.frustumCulled = false;
+  root.add(glints);
   const m4 = new THREE.Matrix4();
 
   let finds: Find[] = [];
@@ -148,7 +145,7 @@ export function createBeachThings(parent: THREE.Object3D, eventId: BeachEventId)
     g.removeFromParent();
     g.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
   };
-  /** Low things keep only their light disc: a shadow would cost one more draw for each. */
+  /** Low things cast no shadow: it would cost one more draw for each. */
   const flat = (g: G): G => {
     g.traverse((o) => void (o.castShadow = false));
     return g;
@@ -211,13 +208,14 @@ export function createBeachThings(parent: THREE.Object3D, eventId: BeachEventId)
     update(dt: number, t: number, nowS: number): void {
       const still = reducedMotion();
       let n = 0;
-      const halo = (x: number, y: number, z: number, size: number): void => {
-        if (n >= HALOS || size <= 0) return;
-        const s = size * (still ? 1 : 0.92 + 0.12 * Math.sin(t * 1.8 + x));
-        halos.setMatrixAt(n++, m4.makeScale(s, 1, s).setPosition(x, y + 0.03, z));
+      const glint = (x: number, y: number, z: number, size: number): void => {
+        if (n >= GLINTS || size <= 0) return;
+        const at = (t + x * 0.73 + z * 0.41) % GLINT_EVERY_S;
+        const s = still ? size * 0.6 : at < GLINT_S ? size * Math.sin((at / GLINT_S) * Math.PI) : 0;
+        if (s > 0) glints.setMatrixAt(n++, m4.makeScale(s, s, s).setPosition(x + 0.14, y, z + 0.1));
       };
       for (const it of things.values()) {
-        if (it.state === 'new' && it.halo > 0) halo(it.x, it.y, it.z, (it.half * 2 + 0.7) * it.halo);
+        if (it.state === 'new' && it.glint > 0) glint(it.x, it.y + it.tall * 0.8, it.z, it.glint);
         if (!it.model) continue;
         if (it.shake > 0) it.shake = Math.max(0, it.shake - dt / 0.24);
         it.model.rotation.z = still ? 0 : Math.sin(it.shake * Math.PI * 5) * 0.09 * it.shake;
@@ -244,18 +242,17 @@ export function createBeachThings(parent: THREE.Object3D, eventId: BeachEventId)
         f.model.visible = phase !== 'away';
         if (phase === 'riding') f.model.position.set(f.x, 0.03 + Math.sin(t * 5) * 0.02, Math.max(f.z, waterline(HIGH_SHORE, nowS, f.x)));
         else f.model.position.set(f.x, 0, f.z);
-        if (phase === 'resting' || phase === 'washed') halo(f.x, 0, f.z, 1.2);
+        if (phase === 'resting' || phase === 'washed') glint(f.x, 0.34, f.z, 1);
       }
-      halos.count = n;
-      halos.instanceMatrix.needsUpdate = true;
+      glints.count = n;
+      glints.instanceMatrix.needsUpdate = true;
     },
     dispose(): void {
       for (const t of things.values()) if (t.model) freed(t.model);
       for (const f of finds) freed(f.model);
-      halos.dispose();
-      halos.geometry.dispose();
-      haloMat.dispose();
-      map.dispose();
+      glints.dispose();
+      star.dispose();
+      glintMat.dispose();
       root.removeFromParent();
     },
   };

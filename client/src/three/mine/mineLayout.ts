@@ -199,8 +199,141 @@ export function rockHeight(run: DungeonRun, cell: number, ax: number, az: number
   const c = cell % cols;
   const r = Math.floor(cell / cols);
   if (cutsView(c, r, ax, az, g)) return ROCK_CUT_H;
-  const h = clearHeight((cc, rr) => caveAt(run, cc, rr), c, r, g);
+  const h = Math.min(clearHeight((cc, rr) => caveAt(run, cc, rr), c, r, g), dollCeiling(c + 0.5, r + 0.5, 0.5, ax, az, g));
   return h < ROCK_H ? h : ROCK_H * (0.86 + cellHash(cell, 21) * 0.28);
+}
+
+/** The height of a stone right beside or before the avatar: below the knees. */
+const DOLL_FOOT_H = 0.3;
+
+/**
+ * 25 DEC (owner's look round: a wall cut through the doll): the highest a rock at (x, z) with this radius may stand so the avatar stays
+ * whole: a knee-high stone beside and just before it, a step higher the farther it lies toward the camera. Infinity = it cannot hide it.
+ */
+export function dollCeiling(x: number, z: number, radius: number, ax: number, az: number, g: { x: number; z: number }): number {
+  const dx = x - ax;
+  const dz = z - az;
+  const ahead = dx * g.x + dz * g.z;
+  const side = Math.abs(dx * g.z - dz * g.x);
+  if (ahead <= -0.2 || side >= radius + 0.8 || ahead > radius + 3.6) return Infinity;
+  return DOLL_FOOT_H + Math.max(0, ahead - radius - 0.3) * 0.5;
+}
+
+export interface Boulder {
+  /** World units: its middle, width and height; `id` is stable for hashing. */
+  x: number;
+  z: number;
+  w: number;
+  h: number;
+  id: number;
+}
+
+/** The mass cells as boulders: one big one where a whole 2 x 2 block (fixed on the map) is free, else one small one per cell. */
+export function boulders(cells: readonly { c: number; r: number; h: number }[], ax: number, az: number, g: { x: number; z: number }): Boulder[] {
+  const key = (c: number, r: number): number => (r + 100) * 1000 + c + 100;
+  const left = new Map(cells.map((m) => [key(m.c, m.r), m]));
+  const out: Boulder[] = [];
+  const put = (x: number, z: number, w: number, limit: number, id: number): void => {
+    const h = Math.min(limit, dollCeiling(x, z, w / 2, ax, az, g), ROCK_H * (0.55 + cellHash(id, 28) * 0.6));
+    out.push({ x, z, w: w * (0.9 + cellHash(id, 29) * 0.22), h: h * (0.62 + cellHash(id, 30) * 0.38), id });
+  };
+  for (const m of cells) {
+    const c = m.c - (((m.c % 2) + 2) % 2);
+    const r = m.r - (((m.r % 2) + 2) % 2);
+    const four = [left.get(key(c, r)), left.get(key(c + 1, r)), left.get(key(c, r + 1)), left.get(key(c + 1, r + 1))];
+    if (!left.has(key(m.c, m.r))) continue;
+    const id = key(m.c, m.r);
+    if (four.every((f) => f !== undefined) && cellHash(key(c, r), 33) > 0.14) {
+      for (const f of four) left.delete(key(f!.c, f!.r));
+      const j = key(c, r);
+      put(c + 1 + (cellHash(j, 31) - 0.5) * 0.3, r + 1 + (cellHash(j, 32) - 0.5) * 0.3, 2.35, Math.min(...four.map((f) => f!.h)), j);
+    } else {
+      left.delete(id);
+      put(m.c + 0.5 + (cellHash(id, 31) - 0.5) * 0.2, m.r + 0.5 + (cellHash(id, 32) - 0.5) * 0.2, 1.4, m.h, id);
+    }
+  }
+  return out;
+}
+
+export type RockPropKind = 'spire' | 'beams' | 'cart' | 'lamp' | 'crystal';
+
+/** How tall each thing on the rock stands (world units, at size 1). */
+export const ROCK_PROP_H: Record<RockPropKind, number> = { spire: 1.6, beams: 1.4, cart: 0.7, lamp: 0.95, crystal: 0.95 };
+
+export interface RockFeature {
+  at: Boulder;
+  kind: RockPropKind;
+  /** Uniform size factor. */
+  size: number;
+  /** False = no room for it now (it would hide cave floor or the avatar): it sinks away. */
+  fits: boolean;
+}
+
+/**
+ * The things on the rock mass near the screen, spread evenly: at most one per 3 x 3 block of the map, on a big boulder. Every candidate is listed, the
+ * chosen one with `fits`, so the drawing can let a thing sink away instead of blinking off.
+ */
+export function rockFeatures(rocks: readonly Boulder[], kinds: readonly RockPropKind[], isCave: (c: number, r: number) => boolean, ax: number, az: number, g: { x: number; z: number }): RockFeature[] {
+  const blocks = new Map<number, Boulder[]>();
+  for (const b of rocks) {
+    // Only round what the screen can show (so the triangles go where they are seen).
+    const along = (b.x - ax) * g.x + (b.z - az) * g.z;
+    const across = (b.x - ax) * g.z - (b.z - az) * g.x;
+    if (b.w < 1.8 || Math.hypot(across / 7, along / 13) > 1) continue;
+    const k = (Math.floor(b.z / 3) + 60) * 200 + Math.floor(b.x / 3) + 60;
+    const list = blocks.get(k);
+    if (list) list.push(b);
+    else blocks.set(k, [b]);
+  }
+  /** Nothing of the cave lies behind a thing this tall (the camera looks down 30 degrees: it hides 1.73 times its height). */
+  const clear = (x: number, z: number, top: number): boolean => {
+    for (let d = 0.5; d <= top * 1.73 + 0.5; d += 0.5) {
+      for (const side of [-0.6, 0, 0.6]) if (isCave(Math.floor(x - g.x * d + g.z * side), Math.floor(z - g.z * d - g.x * side))) return false;
+    }
+    return true;
+  };
+  const out: RockFeature[] = [];
+  for (const [k, list] of blocks) {
+    if (cellHash(k, 50) < 0.3) continue;
+    const kind = kinds[Math.floor(cellHash(k, 51) * kinds.length)]!;
+    list.sort((a, b) => cellHash(a.id, 52) - cellHash(b.id, 52));
+    let taken = false;
+    for (const b of list) {
+      const size = 0.95 + cellHash(b.id, 44) * 0.35;
+      const top = b.h + ROCK_PROP_H[kind] * size;
+      const fits: boolean = !taken && dollCeiling(b.x, b.z, 0.6, ax, az, g) >= top && clear(b.x, b.z, top);
+      taken ||= fits;
+      out.push({ at: b, kind, size, fits });
+    }
+  }
+  return out;
+}
+
+/** How far the view may lean from the avatar into the cave: across the screen and along the view (ground units). */
+const LEAN_ACROSS = 0.9;
+const LEAN_ALONG = 2.4;
+
+/**
+ * 25 DEC: where the camera looks: from the avatar toward the middle of the floor round it, so the screen holds cave instead of rock.
+ * Near floor weighs more (no jumps as floor appears at the far edge); the lean is capped, so the avatar stays well on screen.
+ */
+export function caveFocus(floor: Iterable<number>, cols: number, ax: number, az: number, g: { x: number; z: number }): { x: number; z: number } {
+  let sx = 0;
+  let sz = 0;
+  let sum = 0;
+  for (const cell of floor) {
+    const dx = (cell % cols) + 0.5 - ax;
+    const dz = Math.floor(cell / cols) + 0.5 - az;
+    const k = 1 - Math.hypot(dx, dz) / 7;
+    if (k <= 0) continue;
+    sx += dx * k;
+    sz += dz * k;
+    sum += k;
+  }
+  if (sum === 0) return { x: ax, z: az };
+  const along = Math.min(LEAN_ALONG, Math.max(-LEAN_ALONG, (sx * g.x + sz * g.z) / sum));
+  const across = Math.min(LEAN_ACROSS, Math.max(-LEAN_ACROSS, (sx * g.z - sz * g.x) / sum));
+  return { x: ax + along * g.x + across * g.z, z: az + along * g.z - across * g.x };
 }
 
 // ---------- M1 22 DEC: the whole cave you stand in shows, and rock fills the rest of the screen ----------

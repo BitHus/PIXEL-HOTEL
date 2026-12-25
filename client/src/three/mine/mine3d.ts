@@ -34,7 +34,7 @@ import { itemName } from '../../ui/itemLinks.ts';
 import { RIM_COOL, RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
 import { floatAbove } from '../people/blocky/heights.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
-import { cellAtPx, diggableCell } from './mineLayout.ts';
+import { caveFloorCells, caveFocus, cellAtPx, diggableCell } from './mineLayout.ts';
 import { aheadDig, enemyInReach } from './mineReach.ts';
 import { playSwing, rollSquash, ROLL_ANIM_S } from '../crypt/runFeel3d.ts';
 import { type FeelKind, hitStopS, nextNudge, type Nudge, nudgeOffset, shakeAmp } from '../core/hitFeel.ts';
@@ -84,7 +84,7 @@ const POUCH_TAP_PX = 26;
 /** The mine's start zoom (a little closer than the rooms: the cave is dark, the blocks near). */
 const MINE_ZOOM = 1.25;
 /** MINE CAVES: the cave floors are wider and lit by pools, so the view sits at the default zoom (about 1.0). */
-const CAVE_ZOOM = 1.0;
+const CAVE_ZOOM = 1.2;
 /** The longest real gap one frame feeds the run (ms): after a hidden tab the run does not jump ahead. */
 const RUN_GAP_MAX_MS = 250;
 /** The camera's follow slack in the mine (share of the view height; the rooms use FOLLOW_DEADZONE 0.16). */
@@ -1315,7 +1315,9 @@ export function setupMine3d(h: Mine3dHooks) {
       fx.setView(rig.camera.quaternion);
       fx.update(dt, t, { x: ax, z: az });
       // A tight follow (the cave is dark: the avatar stays near the middle; on a narrow phone the slack shrinks with the width).
-      rig.update(dt, { x: ax, z: az }, MINE_FOLLOW_SLACK * Math.min(1, innerWidth / innerHeight));
+      // 25 DEC: on a cave floor the view leans from the avatar into the cave (caveFocus), so the screen holds cave instead of rock.
+      const look = r.dig?.cave ? caveFocus(caveFloorCells(r, shown), r.map.cols, ax, az, g) : { x: ax, z: az };
+      rig.update(dt, look, MINE_FOLLOW_SLACK * Math.min(1, innerWidth / innerHeight));
       if (shake > 0) {
         shake = Math.max(0, shake - dt);
         const a = shakeAmp(shake, prefersReducedMotion()); // AF10: no shake with reduced motion
