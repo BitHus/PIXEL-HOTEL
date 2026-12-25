@@ -466,8 +466,8 @@ export const SHEET_CROPS = {
     sprout: (s) => pair(s, FRESH.rib, 0.14, 0.34, -0.95, VINE),
     small: (s) => { for (const [i, l] of [1, 0.75, 0.95, 0.7].entries()) vineLeaf(s, [0, 0, 0], ring(i, 4, -0.78), 0.26 * l, 0.36 * l, 0.2 * l); },
     half: (s) => {
-      gourd(s, 0.21, leafy('green', 'lime', 0.5, 0.1), leafy('lime', 'butter', 0.12), leafy('forest', 'green', 0.7));
-      for (const [i, l] of [1, 0.9, 0.95].entries()) vineLeaf(s, [0, 0.23, 0], ring(i, 3, 0.4), 0.12, 0.44 * l, 0.24 * l, 0.14, 1.15);
+      gourd(s, 0.25, leafy('green', 'lime', 0.5, 0.1), leafy('lime', 'butter', 0.12), leafy('forest', 'green', 0.7));
+      for (const [i, l] of [1, 0.9, 0.95].entries()) vineLeaf(s, [0, 0.28, 0], ring(i, 3, 0.4), 0.16, 0.31 * l, 0.18 * l, 0.24, 1.0);
     },
     full: (s) => {
       gourd(s, 0.38, col('orange', 'gold', 0.12), col('orange', 'gold', 0.45), col('rust', 'orange', 0.3));
