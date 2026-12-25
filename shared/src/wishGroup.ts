@@ -12,8 +12,9 @@
 
 import data from '../data/wishGroups.json';
 import type { AvatarLook } from './avatar.ts';
-import { WISH_GROUP_ENABLED, WISH_GROUP_GAP_SERVED, WISH_GROUP_RENOWN, WISH_GROUP_SIZE } from './config.ts';
+import { BUILD_CELL, WISH_CLEAR_H, WISH_CLEAR_MIN, WISH_CLEAR_W, WISH_LONG_TABLE_W, WISH_GROUP_ENABLED, WISH_GROUP_GAP_SERVED, WISH_GROUP_RENOWN, WISH_GROUP_SIZE } from './config.ts';
 import { servedTotal } from './firstGuests.ts';
+import { getFurnitureType } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { rampLearning } from './guestRamp.ts';
 import { kitchenZone } from './kitchen.ts';
@@ -25,7 +26,7 @@ import { addSeen, isSeen, seenCount } from './seen.ts';
 import { unlocked } from './staging.ts';
 import { stashStockFor } from './stash.ts';
 import { stockFor } from './taps.ts';
-import { freeTavernSeats, tavernSeats, type Guest, type MenuOffer, type TavernSeat } from './tavern.ts';
+import { freeTavernSeats, isTable, tavernSeats, type Guest, type MenuOffer, type TavernSeat } from './tavern.ts';
 import type { MaterialId, SeenMap } from './types.ts';
 
 export interface WishNeed {
@@ -98,10 +99,34 @@ function fullestTable(seats: readonly TavernSeat[]): TavernSeat[] {
   return [...by.values()].sort((a, b) => b.length - a.length)[0] ?? [];
 }
 
-/** WISH_GROUP_SIZE seats at one table out of the free ones, or null. */
+/** How well two seats read apart in the worst of the eight views: 1 = two whole dolls, 0 = one behind the other. */
+export function seatsClear(a: { x: number; y: number }, b: { x: number; y: number }): number {
+  const x = (a.x - b.x) / BUILD_CELL;
+  const z = (a.y - b.y) / BUILD_CELL;
+  const view = (yaw: number): number => {
+    const side = Math.abs(x * Math.cos(yaw) - z * Math.sin(yaw));
+    const up = Math.abs(x * Math.sin(yaw) + z * Math.cos(yaw)) / 2; // the camera's pitch is 30 degrees
+    return Math.max(side / WISH_CLEAR_W, up / WISH_CLEAR_H);
+  };
+  return Math.min(...[0, 1, 2, 3].map((k) => view((k * Math.PI) / 4)));
+}
+
+/** The WISH_GROUP_SIZE (3) free seats at one table where they read best, or null when no table has three that do not hide each other. */
 export function wishGroupSeats(free: readonly TavernSeat[]): TavernSeat[] | null {
-  const t = fullestTable(free);
-  return t.length >= WISH_GROUP_SIZE ? t.slice(0, WISH_GROUP_SIZE) : null;
+  let best: TavernSeat[] | null = null;
+  let score = WISH_CLEAR_MIN;
+  for (let i = 0; i < free.length; i++) for (let j = i + 1; j < free.length; j++) {
+    const [a, b] = [free[i]!, free[j]!];
+    if (a.tableUid !== b.tableUid) continue;
+    const ab = seatsClear(a, b);
+    if (ab < score) continue;
+    for (const c of free.slice(j + 1)) {
+      if (c.tableUid !== a.tableUid) continue;
+      const s = Math.min(ab, seatsClear(a, c), seatsClear(b, c));
+      if (s > score || (s === score && !best)) [best, score] = [[a, b, c], s];
+    }
+  }
+  return best;
 }
 
 export interface WishNeedView {
@@ -116,6 +141,8 @@ export interface WishNeedView {
   bag: string | null;
   /** piece / seats: what to buy. wish: null. */
   buy: string | null;
+  /** seats: enough at one table, but so close that the guests would hide each other. */
+  crowded?: boolean;
   /** wish: how many of them lie in the bag (they still have to go on a tap or the food counter). */
   inBag?: number;
 }
@@ -147,12 +174,21 @@ export function wishGroupView(state: GameState, enabled = WISH_GROUP_ENABLED): W
   const inBag = (id: string): boolean => state.items.some((i) => i.roomId === null && i.typeId === id);
   const seats = tavernSeats(state.items, room.id, kitchenZone(room));
   const most = Math.min(WISH_GROUP_SIZE, fullestTable(seats).length);
+  // A plain table is mostly too small for three to read apart: without a long one the card points there first, then at chairs.
+  const long = (i: { typeId: string }): boolean => {
+    const t = getFurnitureType(i.typeId);
+    return isTable(t) && t.servedFromBehind !== true && t.w >= WISH_LONG_TABLE_W;
+  };
+  const roomy = wishGroupSeats(seats) !== null;
+  const seatHelp = state.items.some((i) => i.roomId === room.id && long(i))
+    ? { bag: inBag('chair') ? 'chair' : null, buy: 'chair' }
+    : { bag: state.items.find((i) => i.roomId === null && long(i))?.typeId ?? null, buy: 'long_table' };
   const stock = wishGroupOffers(state, g).reduce((n, o) => n + o.stock, 0);
   const needs: WishNeedView[] = g.needs.map((n) => {
     const have = Math.min(n.count, state.items.filter((i) => i.roomId === room.id && n.anyOf.includes(i.typeId)).length);
     return { kind: 'piece', label: n.label, have, want: n.count, ok: have >= n.count, icon: n.buy, bag: n.anyOf.find(inBag) ?? null, buy: n.buy };
   });
-  needs.push({ kind: 'seats', label: 'Seats at one table', have: most, want: WISH_GROUP_SIZE, ok: most >= WISH_GROUP_SIZE, icon: 'chair', bag: inBag('chair') ? 'chair' : null, buy: 'chair' });
+  needs.push({ kind: 'seats', label: 'Long table, 3 seats', have: most, want: WISH_GROUP_SIZE, ok: roomy, crowded: !roomy && most >= WISH_GROUP_SIZE, icon: 'long_table', ...seatHelp });
   needs.push({
     kind: 'wish', label: g.wish.label, have: Math.min(WISH_GROUP_SIZE, stock), want: WISH_GROUP_SIZE, ok: stock >= WISH_GROUP_SIZE, icon: g.wish.icon, bag: null, buy: null,
     inBag: g.wish.items.reduce((n, id) => n + (state.player.materials[id] ?? 0), 0),

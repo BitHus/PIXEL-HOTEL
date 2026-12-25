@@ -17,12 +17,15 @@ import { openOrders, tavernSeats } from './tavern.ts';
 import { tavernWorld, withAle, withLongTable } from './tavernTest.ts';
 import type { MaterialId } from './types.ts';
 import { inviteWishGroup, sendWishGroupOff } from './wishGroupArrive.ts';
-import { WISH_GROUPS, WISH_SINCE_KEY, WISH_TURN_KEY, wishGroupBook, wishGroupHere, wishGroupNow, wishGroupView, wishHereKey, wishMetKey } from './wishGroup.ts';
+import { WISH_GROUPS, WISH_SINCE_KEY, WISH_TURN_KEY, wishGroupBook, wishGroupHere, wishGroupNow, wishGroupSeats, wishGroupView, wishHereKey, wishMetKey } from './wishGroup.ts';
 
 const seenOf = (o: Record<string, number>): GameState['player']['seen'] => Object.fromEntries(Object.entries(o).map(([k, count]) => [k, { count, firstSeenAt: 0 }]));
-/** A tavern past the first hour with `n` orders served and one long table with three stools. */
+/** A tavern past the first hour with `n` orders served and one long table with a chair at either end and one behind it. */
 function later(n = 40, over: Record<string, number> = {}): GameState {
-  const s = withLongTable(withAle());
+  let s = withLongTable(withAle());
+  const t = s.items.find((i) => i.typeId === 'long_table')!;
+  const chair = (k: number, dx: number, dy: number, facing: 'left' | 'right' | 'down') => ({ uid: 800 + k, typeId: 'chair', ownerId: 1, roomId: t.roomId, x: t.x + dx, y: t.y + dy, facing, onItemUid: null });
+  s = { ...s, items: [...s.items.filter((i) => i.typeId !== 'bar_stool'), chair(1, -80, 0, 'right'), chair(2, 80, 0, 'left'), chair(3, 0, -32, 'down')] };
   return { ...s, player: { ...s.player, staged: true, seen: { ...s.player.seen, ...seenOf({ 'served:root_ale': n, ...over }) } }, tavern: { ...s.tavern, renown: stageStep('wishGroup').renown, nextGuestInMs: 1e9 } };
 }
 let uid = 900;
@@ -104,7 +107,7 @@ describe('wish group: the note', () => {
     expect(wishGroupView(furnished(s))!.ready).toBe(true);
     const dry = furnished({ ...s, tavern: { ...s.tavern, taps: s.tavern.taps.map((t) => ({ ...t, mugs: 2 })) } });
     expect(wishGroupView(dry)!.needs.at(-1)).toMatchObject({ kind: 'wish', have: 2, want: 3, ok: false });
-    const inBag = { ...s, items: [...s.items, { uid: 800, typeId: 'candle_stand', ownerId: 1, roomId: null, x: 0, y: 0, facing: 'down' as const, onItemUid: null }] };
+    const inBag = { ...s, items: [...s.items, { uid: 850, typeId: 'candle_stand', ownerId: 1, roomId: null, x: 0, y: 0, facing: 'down' as const, onItemUid: null }] };
     expect(wishGroupView(inBag)!.needs[0]!.bag).toBe('candle_stand');
   });
   it('another time: free, and the next group writes after WISH_GROUP_GAP_SERVED more orders, in turn', () => {
@@ -115,6 +118,34 @@ describe('wish group: the note', () => {
     const served = (n: number): GameState => ({ ...off, player: { ...off.player, seen: { ...off.player.seen, ...seenOf({ 'served:root_ale': n }) } } });
     expect(wishGroupNow(served(39 + WISH_GROUP_GAP_SERVED))).toBeNull();
     expect(wishGroupNow(served(40 + WISH_GROUP_GAP_SERVED))?.id).toBe('pond_crew');
+  });
+});
+
+describe('wish group: the seats', () => {
+  const at = (uid: number, x: number, y: number) => ({ uid, index: 0, x, y, facing: 'down' as const, tableUid: 7, spot: { x, y } });
+  it('the ends and the middle of a long table read from every side; three in a row or huddled in a corner do not', () => {
+    expect(wishGroupSeats([at(1, 114, 368), at(2, 270, 368), at(3, 208, 338)])).not.toBeNull();
+    expect(wishGroupSeats([at(1, 146, 368), at(2, 238, 368), at(3, 208, 338)])).toBeNull(); // plain table, seen 25 Dec: two hid each other
+    expect(wishGroupSeats([at(1, 268, 252), at(2, 300, 252), at(3, 332, 252)])).toBeNull();
+    expect(wishGroupSeats([at(1, 146, 368), at(2, 174, 336), at(3, 174, 400)])).toBeNull();
+    expect(wishGroupSeats([at(1, 402, 208), at(2, 494, 208), { ...at(3, 448, 178), tableUid: 8 }])).toBeNull();
+  });
+  it('with more chairs the best three are taken', () => {
+    const seats = [at(1, 402, 208), at(4, 420, 185), at(2, 494, 208), at(3, 448, 178)];
+    expect(wishGroupSeats(seats)!.map((s) => s.uid)).toEqual([1, 2, 3]);
+  });
+  it('without a long table the card points at one, in the bag or for sale', () => {
+    const s = later();
+    const bare = { ...s, items: s.items.filter((i) => i.typeId !== 'long_table') };
+    const seat = (x: GameState) => wishGroupView(x)!.needs.find((n) => n.kind === 'seats');
+    expect(seat(bare)).toMatchObject({ ok: false, bag: null, buy: 'long_table' });
+    expect(seat({ ...s, items: s.items.map((i) => (i.typeId === 'long_table' ? { ...i, roomId: null } : i)) })).toMatchObject({ bag: 'long_table' });
+    expect(seat(s)).toMatchObject({ ok: true, buy: 'chair' });
+  });
+  it('the card says when they are too close', () => {
+    const s = withLongTable(withAle());
+    const tight = { ...later(), items: s.items };
+    expect(wishGroupView(tight)!.needs.find((n) => n.kind === 'seats')).toMatchObject({ have: 3, ok: false, crowded: true });
   });
 });
 
