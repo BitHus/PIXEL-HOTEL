@@ -7,7 +7,11 @@ import { calmLight, MOOD_LIGHT_KEEP } from '../crypt/moodCalm.ts';
 import { LAND_LAMP } from '../realm/landLamp3d.ts';
 import { hexRgb, skyLook, type Rgb } from '../realm/skyLook.ts';
 import type { SkyKey } from '@pixel-hotel/shared';
-import { HALL, LAMPLIT, VAULT } from './stage.ts';
+import { MINE_BAND_LOOKS } from '../mine/mineBand.ts';
+import { MINE_LIGHT_KEEP } from '../mine/mineDepth3d.ts';
+import { FLAME_LIGHT, hex } from '../kit.ts';
+import { DOLL_LIGHT } from './dollLight.ts';
+import { DAYLIGHT, HALL, LAMPLIT, ROOM, VAULT } from './stage.ts';
 
 const lin = (c: Rgb): THREE.Color => new THREE.Color().setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace);
 /** CIELAB a and b of white at a fixed lightness (L 75) under a light colour (linear). */
@@ -42,11 +46,35 @@ describe('true colours: white stays white', () => {
   });
   it('indoors and in every crypt mood the light over everything is not yellow', () => {
     const col = (h: string): THREE.Color => new THREE.Color(h);
-    for (const l of [LAMPLIT, VAULT, HALL]) expect(cast(over(col(l.sky), col(l.ground), l.skyPower, col(l.moon), l.moonPower)).b).toBeLessThan(YELLOW);
+    for (const l of [LAMPLIT, VAULT, HALL, ROOM]) expect(cast(over(col(l.sky), col(l.ground), l.skyPower, col(l.moon), l.moonPower)).b).toBeLessThan(YELLOW);
     for (const m of FLOOR_MOODS) expect(cast(over(calmLight(col(m.sky), MOOD_LIGHT_KEEP), calmLight(col(m.ground), MOOD_LIGHT_KEEP), 1, col('#b9b8d0'), 0.4)).b, m.id).toBeLessThan(YELLOW);
   });
   it('the way lantern on your land is warm white, not gold; the check does see gold', () => {
     expect(cast(new THREE.Color(LAND_LAMP)).b).toBeLessThan(25);
     expect(cast(lin(hexRgb(paletteColor('gold')))).b).toBeGreaterThan(50);
+  });
+  it('rooms by day, the close-ups of the dolls and every mine band: neither yellow nor red', () => {
+    const col = (h: string): THREE.Color => new THREE.Color(h);
+    const calm = (n: Parameters<typeof hex>[0]): THREE.Color => calmLight(col(hex(n)), MINE_LIGHT_KEEP);
+    const lights: [string, THREE.Color][] = [
+      ['day', over(col(DAYLIGHT.sky), col(DAYLIGHT.ground), DAYLIGHT.skyPower, col(DAYLIGHT.sun), DAYLIGHT.sunPower)],
+      ['doll', over(col(DOLL_LIGHT.sky), col(DOLL_LIGHT.ground), 1.6, col(DOLL_LIGHT.key), 2.4)],
+      ['room', over(col(ROOM.sky), col(ROOM.ground), ROOM.skyPower, col(ROOM.moon), ROOM.moonPower)],
+      ...MINE_BAND_LOOKS.map((b): [string, THREE.Color] => [b.id, over(calm(b.sky), calm(b.ground), b.hemi, calm(b.lantern), 1)]),
+    ];
+    for (const [id, l] of lights) {
+      expect(cast(l).b, id).toBeLessThan(YELLOW);
+      expect(cast(l).a, id).toBeLessThan(RED);
+    }
+  });
+  it('room lamps and candles are warm white, not orange or gold', () => {
+    for (const c of [ROOM.lamp, DAYLIGHT.lamp, FLAME_LIGHT]) expect(cast(new THREE.Color(c)).b, c).toBeLessThan(35);
+    expect(cast(new THREE.Color(hex('orange'))).b).toBeGreaterThan(50);
+  });
+  it('the outdoor night is blue in the sky; on things it stays moderate', () => {
+    for (const snow of [false, true]) {
+      const g = townGradeAt(0, null, snow);
+      expect(cast(over(lin(g.hemi), lin(g.ground), g.hemiI, lin(g.sun), g.sunI)).b).toBeGreaterThan(-15);
+    }
   });
 });
