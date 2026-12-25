@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { COUNTER_STEP } from '../models/shopCraft.ts';
 import { BREW_LID, STOVE_DISH } from '../models/stations.ts';
 import { brewReady, cookReady, getFurnitureType, recalled, STASH_SLOTS, stationRecipe, workReady, type MaterialId, type TavernView } from '@pixel-hotel/shared';
 import type { RoomView3d } from '../room/roomView.ts';
@@ -36,8 +37,8 @@ function remove(group: THREE.Group): void {
   for (const mesh of group.children) if (mesh instanceof THREE.Mesh) mesh.geometry.dispose();
 }
 
-/** THE TAVERN LOOP: slot 0..3 of the food counter: two plates on the front step, two on the back step (models/chunky.ts foodCounter). */
-const COUNTER_SPOTS: readonly (readonly [number, number, number])[] = [[-0.22, 0.108, 0.2], [0.22, 0.108, 0.2], [-0.22, 0.348, -0.23], [0.22, 0.348, -0.23]];
+/** THE TAVERN LOOP: slot 0..3 of the food counter: two plates on the front step, two on the back step (models/shopCraft.ts foodCounter). */
+const COUNTER_SPOTS: readonly (readonly [number, number, number])[] = [COUNTER_STEP.front, COUNTER_STEP.back].flatMap(({ y, z }) => [-0.22, 0.22].map((x) => [x, y + 0.003, z] as const));
 
 /** The dish stands on a pile of its own plates, one per portion: how high = how many are left (THE TAVERN LOOP, at a glance). */
 const PLATE_STEP = 0.034;

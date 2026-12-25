@@ -14,6 +14,9 @@ BIG = ROOT / 'art-src/ui-icons/charms-r1'
 cols = re.findall(r"'#([0-9a-fA-F]{6})'", (ROOT / 'shared/src/palette.ts').read_text(encoding='utf-8'))[:32]
 PAL = [tuple(int(c[i:i + 2], 16) for i in (0, 2, 4)) for c in cols]
 DARK = (0x18, 0x14, 0x25)
+# Dark oak and iron that sank into the dark bag slot: baked a step lighter (the hues stay).
+LIFT = {i: 1.16 for i in ('market_stall market_crate_stack market_price_easel market_scales market_trade_sign market_barrel_seat market_banner_pole '
+                         'market_lantern_sign step_block claw_cabinet scarecrow brass_post').split()}
 KEEP = {'gem', 'gems'}  # owner: the gem icon stays
 N4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
 N8 = N4 + ((1, 1), (-1, -1), (1, -1), (-1, 1))
@@ -52,7 +55,7 @@ def body(src, side, alpha):
     out.paste(small, ((32 - small.width) // 2, (32 - small.height) // 2))
     return out, {(x, y) for y in range(32) for x in range(32) if out.getpixel((x, y))[3] >= alpha}
 
-def pixels(src):
+def pixels(src, lift=1.0):
     src = src.convert('RGBA')
     side = 28  # one size for every picture: 28 + the rim = 30 of 32
     im, inside = body(src, side, 128)
@@ -63,7 +66,7 @@ def pixels(src):
     if len(faint - inside) > 0.3 * len(inside):  # a glass body (the bottle round the ship): it is part of the shape
         inside = faint
     light = sum(lum(im.getpixel(p)) for p in inside) / len(inside)
-    rgb = ImageEnhance.Color(ImageEnhance.Contrast(ImageEnhance.Brightness(im.convert('RGB')).enhance(0.95 if light > 165 else 1.04)).enhance(1.12)).enhance(1.08)
+    rgb = ImageEnhance.Color(ImageEnhance.Contrast(ImageEnhance.Brightness(im.convert('RGB')).enhance(lift * (0.95 if light > 165 else 1.04))).enhance(1.12)).enhance(1.08)
     col = {p: near(rgb.getpixel(p)) for p in inside}
     # no lone pixels: a colour with no like neighbour takes the commonest one beside it, unless it is a real accent (eye, glint, gem)
     for p in sorted(col):
@@ -107,6 +110,6 @@ if __name__ == '__main__':
         shipped = Image.open(f).convert('RGBA')
         if is_pixel(shipped):
             continue
-        pixels(source(i, shipped)).save(f)
+        pixels(source(i, shipped), LIFT.get(i, 1.0)).save(f)
         n += 1
     print(f'{n} pictures made pixel')

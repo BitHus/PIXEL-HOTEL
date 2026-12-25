@@ -74,21 +74,6 @@ export function fatBarrel(g: THREE.Object3D, x = 0, y = 0, z = 0, s = 1, wood: P
 
 // ---------- tavern ----------
 
-/**
- * THE TAVERN LOOP: the food counter on the bar: two oak steps, four dishes on them (tavern/kitchenDishes3d.ts COUNTER_SPOTS stands the plates
- * on the front step at y 0.1 and the back step at y 0.34), linen runners, a brass rail at the guests' side and a dark back like a crate.
- */
-function foodCounter(g: THREE.Group): void {
-  rb(g, 0.94, 0.1, 0.9, 'oak', 0, 0, 0, 0.03);
-  rb(g, 0.94, 0.225, 0.44, 'walnut', 0, 0.1, -0.23, 0.03);
-  rb(g, 0.96, 0.03, 0.46, 'oak', 0, 0.31, -0.23, 0.012);
-  bx(g, 0.8, 0.008, 0.3, 'cream', 0, 0.098, 0.2, 0);
-  bx(g, 0.8, 0.008, 0.3, 'cream', 0, 0.338, -0.23, 0);
-  for (const x of [-0.44, 0.44]) cy(g, 0.022, 0.022, 0.12, brass(), x, 0.1, 0.41, 8);
-  bx(g, 0.88, 0.028, 0.028, brass(), 0, 0.2, 0.41, 0);
-  for (const x of [-0.22, 0.22]) bx(g, 0.3, 0.13, 0.012, 'tan', x, 0.15, -0.452, 0);
-}
-
 // ---------- kitchen and brewing ----------
 
 /** Big proud bricks in running bond on all four sides of a w x d block from y0 (KITCHEN K1): the same masonry from every camera side. */
@@ -341,7 +326,6 @@ function wallTorch(g: THREE.Group): void {
 
 /** Round 1 (2 Dec): the rebuilt pieces by furniture type id. */
 export const CHUNKY_MODELS: Record<string, Build> = {
-  food_counter: foodCounter,
   stove: (g, w) => stove(g, w),
   prep_table: prepTable,
   sink,

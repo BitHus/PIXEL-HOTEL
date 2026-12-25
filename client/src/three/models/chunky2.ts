@@ -203,26 +203,6 @@ function driftwoodBench(g: THREE.Group, w: number): void {
 
 // ---------- 4. small surface props (one fat shape each) ----------
 
-function diceCup(g: THREE.Group): void {
-  cy(g, 0.17, 0.14, 0.3, 'oak', -0.1, 0, -0.02, 12);
-  cy(g, 0.18, 0.18, 0.05, 'walnut', -0.1, 0.27, -0.02, 12);
-  cy(g, 0.175, 0.175, 0.05, 'walnut', -0.1, 0.04, -0.02, 12);
-  // ICONS R12: two 1.3x dice WITH pips on the top and the two faces the camera sees (cheap flat squares, not balls).
-  const pips: Record<number, [number, number][]> = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]] };
-  for (const [x, z, r, top, front, side] of [[0.2, 0.12, 0.3, 5, 3, 2], [0.26, -0.16, 0.9, 3, 1, 5]] as const) {
-    const die = new THREE.Group();
-    die.position.set(x, 0, z);
-    die.rotation.y = r;
-    g.add(die);
-    const s = 0.2;
-    rb(die, s, s, s, 'cream', 0, 0, 0, 0.032, 2);
-    const q = s * 0.27;
-    for (const [a, b] of pips[top]!) bx(die, 0.038, 0.012, 0.038, 'crimson', a * q, s, b * q, 0);
-    for (const [a, b] of pips[front]!) bx(die, 0.038, 0.038, 0.012, 'night', a * q, s / 2 - 0.019 + b * q, s / 2, 0);
-    for (const [a, b] of pips[side]!) bx(die, 0.012, 0.038, 0.038, 'night', s / 2, s / 2 - 0.019 + b * q, a * q, 0);
-  }
-}
-
 function emberLamp(g: THREE.Group): void {
   cy(g, 0.2, 0.24, 0.07, iron('dusk'), 0, 0, 0, 10);
   cy(g, 0.19, 0.17, 0.34, glass('orange', 0.45), 0, 0.07, 0, 10);
@@ -637,28 +617,6 @@ function anchor(g: THREE.Group): void {
   rod(g, [0.08, 1.12, 0.07], [0.28, 0.2, 0.26], 0.04, 'tan', 5);
 }
 
-function scarecrow(g: THREE.Group): void {
-  cy(g, 0.08, 0.09, 1.86, 'oak', 0, 0, -0.05, 6);
-  cyX(g, 0.06, 1.04, 'oak', 0, 1.35, -0.05, 6);
-  const shirt = cy(g, 0.24, 0.32, 0.62, 'crimson', 0, 0.8, 0, 10);
-  shirt.scale.z = 0.65;
-  // ICONS R12: longer sleeves and fat straw tufts at the cuffs (the arms-out cross is what says scarecrow), a sand patch on the shirt.
-  for (const s of [-1, 1]) {
-    cyX(g, 0.12, 0.5, 'crimson', s * 0.36, 1.35, -0.02, 8);
-    sph(g, 0.13, 'butter', s * 0.66, 1.33, -0.02).scale.set(1, 0.8, 0.9);
-    cy(g, 0.02, 0.05, 0.16, 'gold', s * 0.72, 1.16, -0.02, 4);
-  }
-  rb(g, 0.14, 0.14, 0.03, 'sand', 0.08, 1.06, 0.2, 0.02);
-  rb(g, 0.54, 0.09, 0.36, 'walnut', 0, 0.92, 0, 0.03);
-  sph(g, 0.22, 'sand', 0, 1.64, 0);
-  for (const s of [-1, 1]) dot(g, 0.04, 'night', s * 0.08, 1.67, 0.2);
-  bx(g, 0.14, 0.03, 0.02, 'walnut', 0, 1.56, 0.205, 0);
-  cy(g, 0.15, 0.2, 0.2, 'butter', 0, 1.8, 0, 10);
-  cy(g, 0.38, 0.38, 0.05, 'butter', 0, 1.78, 0, 14);
-  cy(g, 0.21, 0.21, 0.05, 'crimson', 0, 1.82, 0, 10);
-  for (let i = 0; i < 4; i++) cy(g, 0.02, 0.05, 0.18, 'butter', -0.18 + i * 0.12, 0.64, 0.12, 4);
-}
-
 function anvil(g: THREE.Group): void {
   cy(g, 0.34, 0.38, 0.42, 'oak', 0, 0, 0, 12);
   cy(g, 0.3, 0.3, 0.025, 'tan', 0, 0.42, 0, 12);
@@ -713,26 +671,6 @@ function boneThrone(g: THREE.Group, w: number, d: number): void {
   skull(g, 0, 1.5, -d * 0.1, 0.36, glow('cyan', 1.5));
 }
 
-function petBasket(g: THREE.Group): void {
-  cy(g, 0.44, 0.36, 0.26, 'sand', 0, 0, 0, 16);
-  for (const y of [0.07, 0.17]) ring(g, y < 0.1 ? 0.39 : 0.425, 0.03, 'tan', 0, y, 0, 16);
-  ring(g, 0.43, 0.065, 'oak', 0, 0.28, 0, 16);
-  cy(g, 0.36, 0.36, 0.11, 'crimson', 0, 0.18, 0, 16);
-  // ICONS R12: a curled sleeping cat on the cushion (the bag icon is a basket WITH a cat): a fat orange body, a head with two ears and
-  // closed eyes, a cream chest, a tail wrapped round the front; the rose yarn ball beside it.
-  sph(g, 0.24, 'orange', 0.04, 0.33, -0.04).scale.set(1.2, 0.62, 1);
-  sph(g, 0.15, 'orange', -0.16, 0.42, 0.12);
-  sph(g, 0.09, 'cream', -0.14, 0.38, 0.22).scale.set(1, 0.8, 0.7);
-  for (const s of [-1, 1]) cy(g, 0, 0.06, 0.12, 'rust', -0.16 + s * 0.08, 0.52, 0.1, 4);
-  for (const s of [-1, 1]) bx(g, 0.05, 0.015, 0.015, 'walnut', -0.16 + s * 0.055, 0.44, 0.27, 0);
-  const tail = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.05, 5, 10, Math.PI * 0.9), m('rust'));
-  tail.rotation.x = Math.PI / 2;
-  tail.rotation.z = 0.2;
-  tail.position.set(0.1, 0.33, 0.04);
-  g.add(tail);
-  sph(g, 0.08, 'rose', 0.3, 0.32, 0.2);
-}
-
 // ---------- 9. keg stack, the green throne ----------
 
 function sunkenThrone(g: THREE.Group): void {
@@ -771,7 +709,6 @@ export const CHUNKY2_MODELS: Record<string, Build> = {
   stall_table: stallTable,
   vine_bench: (g, w) => vineBench(g, w),
   driftwood_bench: (g, w) => driftwoodBench(g, w),
-  dice_cup: diceCup,
   ember_lamp: emberLamp,
   skull_lamp: skullLamp,
   shell_lamp: shellLamp,
@@ -803,10 +740,8 @@ export const CHUNKY2_MODELS: Record<string, Build> = {
   claw_sticker_star: stickerStar,
   claw_sticker_moon: stickerMoon,
   anchor,
-  scarecrow,
   anvil,
   bone_chair: boneChair,
   bone_throne: boneThrone,
-  pet_basket: petBasket,
   sunken_throne: sunkenThrone,
 };
