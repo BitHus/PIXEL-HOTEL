@@ -15,7 +15,7 @@ describe('C6 visitors 3D texts', () => {
 
   it('the fold: a title with the count, the chalk line, 12 rows', () => {
     const rows = notableRows({}, { notable: { id: 'marrow_finch', week: 0, met: false } });
-    const lines = visitorsFoldLines({ chalk: "This week's visitor: Marrow Finch, wants any root pot", open: true, fromRank: 4, rows, critic: null, hints: 0, tips: 0, song: null });
+    const lines = visitorsFoldLines({ chalk: "This week's visitor: Marrow Finch, wants any root pot", open: true, fromRank: 4, rows, critic: null, hints: 0, tips: 0, groups: [], song: null });
     expect(lines[0]).toBe("Visitors' Book (0/12)");
     expect(lines[1]).toMatch(/Marrow Finch/);
     expect(lines).toHaveLength(14);

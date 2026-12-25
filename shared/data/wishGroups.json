@@ -1,0 +1,65 @@
+{
+  "_help": "A GROUP WITH A WISH (shared/src/wishGroup.ts, the owner's own idea, 25 Dec). Each group asks for a few pieces in the hall and one thing to eat or drink. `needs`: any piece of `anyOf` counts, `buy` is the one the card names when you have none (always sold on the square). `wish.items`: any mix of these. The words are ours; a group never asks for a piece that cannot stand in the tavern (wishGroup.test.ts).",
+  "groups": [
+    {
+      "id": "mill_hands",
+      "name": "The mill hands",
+      "note": "Three of us, one deck of cards and nowhere to play. Would you have a corner for us?",
+      "needs": [
+        { "label": "Candle stand", "buy": "lamp", "count": 1, "anyOf": ["lamp", "candle_stand", "night_candle", "midwinter_candle_stand", "candelabra"] },
+        { "label": "Rug", "buy": "rug", "count": 1, "anyOf": ["rug", "shop_rug", "patchwork_rug"] }
+      ],
+      "wish": { "label": "Root ale", "icon": "root_ale", "items": ["root_ale"] },
+      "here": "The mill hands are in. The cards are on the table.",
+      "happy": "The mill hands: \"Best hand of the week, and nobody minds the flour.\"",
+      "book": "played cards till the candle was a stub",
+      "gesture": "drum",
+      "looks": [
+        { "skin": "skin", "top": "smock", "shirt": "cream", "bottoms": "baggy", "legs": "walnut", "shoes": "walnut", "hat": "wool_cap" },
+        { "skin": "oak", "top": "apron", "shirt": "silver", "bottoms": "trousers", "legs": "night", "shoes": "outline", "hat": "hood_coif" },
+        { "skin": "sand", "top": "vest", "shirt": "cream", "bottoms": "patched", "legs": "dusk", "shoes": "walnut", "hat": "straw_hat" }
+      ]
+    },
+    {
+      "id": "pond_crew",
+      "name": "The pond crew",
+      "note": "Wet boots, empty bellies and one very tall tale. Could we sit down to some fish?",
+      "needs": [
+        { "label": "Barrel", "buy": "barrel", "count": 1, "anyOf": ["barrel", "rain_barrel", "bait_barrel", "barrel_table", "keg_stack"] },
+        { "label": "Bench", "buy": "bench", "count": 1, "anyOf": ["bench", "vine_bench", "driftwood_bench", "plank_bench", "trestle_bench", "cushion_bench", "minecart_bench", "feast_long_bench"] }
+      ],
+      "wish": {
+        "label": "Fish dish", "icon": "grilled_perch",
+        "items": ["grilled_perch", "carp_stew", "eel_pie", "mudfin_fritters", "minnow_skewers", "goby_crisps", "smoked_dace", "loach_leek_pot", "catfish_chowder", "glowgill_broth", "frostfin_on_leeks", "peppered_pike", "sturgeon_roast", "sunspot_fry", "shiner_glaze", "mistveil_soup", "tench_pie", "stormwhisker_stew", "gar_steak", "koi_glaze", "northlight_supper", "salt_baked_dace", "smoked_trout", "lantern_feast", "fish_pie_mudfin", "fish_pie_reed_minnow", "fish_pie_pebble_perch", "fish_pie_silver_dace", "fish_pie_pond_loach", "fish_pie_lantern_carp", "fish_pie_stripe_pike", "fish_pie_moss_catfish", "fish_pie_copper_trout"]
+      },
+      "here": "The pond crew is in. The tale has already begun.",
+      "happy": "The pond crew: \"It was THIS big. And your fish was even better.\"",
+      "book": "told of a fish that grew with every plate",
+      "gesture": "wave",
+      "looks": [
+        { "skin": "tan", "top": "striped_shirt", "shirt": "navy", "bottoms": "shorts", "legs": "pine", "shoes": "ink", "hat": "fisher_hat", "back": "fish_basket" },
+        { "skin": "walnut", "top": "poncho", "shirt": "pine", "bottoms": "trousers", "legs": "night", "shoes": "outline", "hat": "sailor_cap" },
+        { "skin": "skin", "top": "long_sleeve", "shirt": "slate", "bottoms": "overalls", "legs": "navy", "shoes": "walnut", "outer": "long_scarf" }
+      ]
+    },
+    {
+      "id": "deep_shift",
+      "name": "The deep shift",
+      "note": "We come up at dusk, black to the elbows. A long table, a good light and stew: is that too much?",
+      "needs": [
+        { "label": "Long table", "buy": "long_table", "count": 1, "anyOf": ["long_table", "trestle_table", "feast_long_table", "feast_table", "hunters_table"] },
+        { "label": "Wall lantern", "buy": "hanging_lantern", "count": 1, "anyOf": ["hanging_lantern", "brass_wall_lantern", "mithril_lantern", "keepsake_mine_lantern"] }
+      ],
+      "wish": { "label": "Stew", "icon": "potato_stew", "items": ["potato_stew", "beet_stew", "carp_stew", "stormwhisker_stew", "puddocks_stew", "hearty_hotpot", "pepper_pot", "loach_leek_pot"] },
+      "here": "The deep shift is in. Somebody left soot on the door.",
+      "happy": "The deep shift: \"Mugs up! That stew reached all the way to our boots.\"",
+      "book": "raised a toast to daylight, after dark",
+      "gesture": "cheer",
+      "looks": [
+        { "skin": "sand", "top": "jerkin", "shirt": "rust", "bottoms": "overalls", "legs": "outline", "shoes": "outline", "hat": "miner_lamp_cap" },
+        { "skin": "oak", "top": "vest", "shirt": "slate", "bottoms": "patched", "legs": "night", "shoes": "ink", "hat": "miner_lamp_cap", "outer": "belt" },
+        { "skin": "skin", "top": "patch_coat", "shirt": "walnut", "bottoms": "trousers", "legs": "outline", "shoes": "outline", "hat": "wool_cap" }
+      ]
+    }
+  ]
+}

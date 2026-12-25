@@ -7,7 +7,7 @@ import { dressGuest, dyed, guestLook3d } from '../people/guestDress3d.ts';
 import { lookOf, type Look } from '../people/look3d.ts';
 
 /** The 3D look of a guest: a regular with their own clothes as they are, an odd guest in its own pieces, anyone else dressed by guestLook3d. */
-export function guestLook3dOf(g: Pick<Guest, 'look' | 'regular'> & { odd?: string }, winter = false): Look {
+export function guestLook3dOf(g: Pick<Guest, 'look' | 'regular' | 'wishGroup'> & { odd?: string }, winter = false): Look {
   const r = regularOf(g.regular);
   if (r?.look) {
     const own = regularLook(r);
@@ -16,6 +16,7 @@ export function guestLook3dOf(g: Pick<Guest, 'look' | 'regular'> & { odd?: strin
     const { hatDye: _hat, ...warm } = dyed({ ...own, outer: 'long_scarf' }, own);
     return warm;
   }
+  if (g.wishGroup) return lookOf(g.look); // A GROUP WITH A WISH: their own clothes, as they are (wishGroups.json)
   const odd = oddKindOf(g.odd);
   if (!odd?.dress && !odd?.gag) return guestLook3d(g.look, winter);
   const out = dressGuest(g.look, winter);

@@ -214,6 +214,8 @@ export { showMeFacts } from './regularShowMe.ts';
 export * from './keepsakeSeat.ts';
 export * from './regularEvenings.ts';
 export * from './eveningGuest.ts';
+export * from './wishGroup.ts';
+export * from './wishGroupArrive.ts';
 export * from './song.ts';
 export * from './notables.ts';
 export * from './visitors.ts';

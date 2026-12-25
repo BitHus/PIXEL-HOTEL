@@ -56,7 +56,7 @@ const pick = (list: readonly string[], n: number): string => list[Math.abs(Math.
 const idx = (name: PaletteName): number => Math.max(0, PALETTE_NAMES.indexOf(name));
 
 /** The regular's look: their own clothes when the data has them, else the old seeded look. */
-export function regularLook(r: Regular): AvatarLook {
+export function regularLook(r: Pick<Regular, 'look' | 'lookSeed'>): AvatarLook {
   const l = r.look;
   if (!l) return guestLook(r.lookSeed);
   const base = guestLook(r.lookSeed); // hair colour + style stay seeded (3D draws no hair; the 2D doll still needs them)

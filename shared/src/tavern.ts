@@ -141,6 +141,8 @@ export interface Guest {
   pointedAt?: true;
   /** IDEAS B4 (regularChat.ts): this regular already chatted with another regular this visit (runtime, no SAVE bump). */
   chatted?: true;
+  /** A GROUP WITH A WISH (wishGroup.ts): the id of the invited group this guest came with (runtime, no SAVE bump). Absent = an ordinary guest. */
+  wishGroup?: string;
 }
 
 /** What a guest left on a table spot. It blocks the seat until the coins are taken and the dish is cleared. */

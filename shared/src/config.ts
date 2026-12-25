@@ -44,6 +44,7 @@ export * from './config/southBeach.ts';
 export * from './config/sweep.ts';
 export * from './config/bardBeat.ts';
 export * from './config/bardVisit.ts';
+export * from './config/wishGroup.ts';
 export * from './config/dodge.ts';
 export * from './config/newMobs.ts';
 export * from './config/bench.ts';

@@ -32,7 +32,7 @@ import { carnivalApi } from './carnivalApi.ts';
 import { carnivalOn } from './carnivalFlag.ts';
 import { cheatsAllowed } from './cheatGate.ts';
 import { seasonForceFrom, squareView, type CastleView, type GoodsKind, type StallBuyResult, type StallId, type LanternProblem, type MidwinterView, type MidwinterStallView, type MidwinterStallProblem, type SeasonLook } from '@pixel-hotel/shared';
-import type { EveningGift, EveningGuestView, EveningRefusal, EveningWhich } from '@pixel-hotel/shared';
+import type { EveningGift, EveningGuestView, EveningRefusal, EveningWhich, WishGroupRefusal, WishGroupView } from '@pixel-hotel/shared';
 import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, NightRefusal, CommissionBoard, CommissionRefusal, WeekCravings, ClawInput, ClawOutcome, ClawRefusal, ClawView, AwaySummary, VisitorsView, SquareView } from '@pixel-hotel/shared';
 import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED, realmSeedFrom, retireDigRun, DIG_RUN_RETIRED_NOTICE, SAVE_COALESCE_MS, foldWorld, lensWorld, WORLDS_ENABLED, type LockResult, type NameResult, type SeekResult, type WorldsView } from '@pixel-hotel/shared';
 import { memoryStorage, type SaveStorage } from './saveStorage.ts';
@@ -465,6 +465,9 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async closeNightCard(): Promise<void> { return tavernApi.closeNightCard(this); }
   async claimRenownRank(rank: number): Promise<{ gift: string | null; wear?: string; tokensLost?: number } | null> { return tavernApi.claimRenownRank(this, rank); }
   async getCommissionBoard(tzOffsetMin: number): Promise<CommissionBoard> { return tavernApi.getCommissionBoard(this, tzOffsetMin); }
+  async getWishGroup(): Promise<WishGroupView | null> { return tavernApi.getWishGroup(this); }
+  async inviteWishGroup(): Promise<{ ok: true } | { refused: WishGroupRefusal }> { return tavernApi.inviteWishGroup(this); }
+  async declineWishGroup(): Promise<boolean> { return tavernApi.declineWishGroup(this); }
   async getEveningGuest(): Promise<EveningGuestView | null> { return tavernApi.getEveningGuest(this); }
   async giveEveningWish(which?: EveningWhich): Promise<EveningGift | { refused: EveningRefusal }> { return tavernApi.giveEveningWish(this, which); }
   async handInCommission(slot: number, tzOffsetMin: number): Promise<{ gems: number; renown: number; tickets?: number; tokensLost?: number } | { refused: CommissionRefusal }> { return tavernApi.handInCommission(this, slot, tzOffsetMin); }

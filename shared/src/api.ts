@@ -32,6 +32,8 @@ import type { Crumb } from './tableTidy.ts';
 import type { SignatureView } from './signature.ts';
 import type { CommissionBoard, CommissionRefusal } from './commissions.ts';
 import type { EveningGift, EveningGuestView, EveningRefusal, EveningWhich } from './eveningGuest.ts';
+import type { WishGroupView } from './wishGroup.ts';
+import type { WishGroupRefusal } from './wishGroupArrive.ts';
 import type { WeekCravings } from './cravings.ts';
 import type { CalendarWeek, WeeklyRoundUp } from './tavernCalendar.ts';
 import type { WeekThing } from './thisWeek.ts';
@@ -698,6 +700,12 @@ export interface GameAPI extends RealmGameAPI {
   getEveningGuest(): Promise<EveningGuestView | null>;
   /** GUEST OF THE EVENING: hands the wish over from the bag (ledger 'keepsake'; friendship, a story step or memory, maybe their keepsake), or why not. Never gems. */
   giveEveningWish(which?: EveningWhich): Promise<EveningGift | { refused: EveningRefusal }>;
+  /** A GROUP WITH A WISH (wishGroup.ts): the note at the door (or the group that is inside): what they ask for and what is ready. Null = no note. */
+  getWishGroup(): Promise<WishGroupView | null>;
+  /** 'Let them come': the group walks in (only in the tavern, with everything ready and room at one table), or why not. */
+  inviteWishGroup(): Promise<{ ok: true } | { refused: WishGroupRefusal }>;
+  /** 'Another time': the note goes, at no cost; members inside who are not eating walk out. False = no note. */
+  declineWishGroup(): Promise<boolean>;
   /** K1 slice 6: the cravings chalkboard: this week and the next two (shown from renown rank 2; open = the pay counts). */
   getCravings(): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }>;
   /** LEARNING RECIPES (recipes.ts, switch RECIPES_ENABLED): the recipe book: what is known, new pages, the pages on the table, what to look for. */
