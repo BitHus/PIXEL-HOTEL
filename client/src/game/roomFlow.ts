@@ -3,7 +3,7 @@
 
 import {
   INTRO_COINS, doorY, getFurnitureType, INTRO_COIN_EVERY_MS, INTRO_COIN_FLY_MS, INTRO_FIRST_POP_MS, INTRO_STEP_MS, barCoinPoint,
-  roomBoundsRect, worldToScreen, TAVERN_INTRO_NEW, CELLAR_BUILD_COST, CELLAR_RACK_MAX_BY_LEVEL, CELLAR_UNLOCK_LEVEL, innDoorHint, innDoorSpots, type RoomKind, type RoomState,
+  roomBoundsRect, worldToScreen, TAVERN_INTRO_NEW, CELLAR_BUILD_COST, cellarCaskCap, CELLAR_UNLOCK_LEVEL, innDoorHint, innDoorSpots, type RoomKind, type RoomState,
 } from '@pixel-hotel/shared';
 import { flyCoin } from '../ui/coinFly.ts';
 import { savePrefs } from '../api/prefs.ts';
@@ -184,7 +184,7 @@ export async function setupRoomFlow(g: G13) {
       toast(`There is no cellar yet. Reach level ${CELLAR_UNLOCK_LEVEL}, then build it for ${CELLAR_BUILD_COST} gems.`);
       return;
     }
-    const detail = `There is no cellar behind this door yet. Build one: a cool room under the tavern with a keg rack, where mugs you leave ripen and sell for more. Up to ${CELLAR_RACK_MAX_BY_LEVEL[0]} racks at first.`;
+    const detail = `There is no cellar behind this door yet. Build one: a cool room under the tavern with two big casks, where mugs you leave ripen and sell for more. Room for ${cellarCaskCap(1)} casks at first.`;
     if (!(await confirmBuy(uiRoot, { name: 'The cellar', detail, price: CELLAR_BUILD_COST, yes: 'Build', gold: st.walletGold }))) return;
     const room = await api.buildCellar();
     if (!room) {

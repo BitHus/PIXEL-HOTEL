@@ -155,7 +155,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       if (store.view.tray.length || store.view.serveQueue.length || store.view.toTap || pouring) return toast('Finish serving first.');
       if (n.state === 'cellar') {
         panels.close();
-        if (!cellarWalk?.()) toast(`${getMaterialType(n.item).name} ripens on a keg rack in the cellar.`);
+        if (!cellarWalk?.()) toast(`${getMaterialType(n.item).name} ripens in a cask in the cellar.`);
       } else if (toGarden(n)) {
         panels.close();
         garden?.walk();
@@ -360,7 +360,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
   const slate = createHouseSlate((col, first) => {
     if (col !== 'ripe') return isDrinkId(first.item) ? tp.openTaps() : tp.openStash(first.item);
     panels.close();
-    if (!cellarWalk?.()) toast(`${getMaterialType(first.item).name} is ready on the keg rack.`);
+    if (!cellarWalk?.()) toast(`${getMaterialType(first.item).name} is ready in its cask.`);
   });
   menu.el.querySelector('.panel-body')?.prepend(slate.el);
   const sharedWalk = sharedGarden(menu.el, api, () => store.inv.materials,

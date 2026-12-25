@@ -136,8 +136,10 @@ export interface FurnitureType {
   tint?: string;
   /** True for the brewing barrel (step 9t): crops go in, mugs come out (brewing.ts). */
   brews?: boolean;
-  /** True for the keg rack (step K2): it holds CASK_SLOTS casks, each ripening mugs of one drink (casks.ts). */
+  /** True for the keg rack and the cellar cask (step K2): it holds casks, each ripening mugs of one drink (casks.ts). */
   casks?: boolean;
+  /** How many casks it holds when that is not CASK_SLOTS: 1 for the loose cellar cask (no skill adds a place to it: it IS one cask). */
+  caskSlots?: number;
   /** True for the stove (step K1): crops go in, dishes come out in real time (cooking.ts). */
   cooks?: boolean;
   /** True for the tap stand (step T1): TAP_SLOTS taps, each holds one brewed drink (taps.ts). It stands ON the bar. */

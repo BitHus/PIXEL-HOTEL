@@ -40,7 +40,7 @@ import gardenBarnFurnitureData from '../data/furniture/gardenBarn.json';
 import claw2FurnitureData from '../data/furniture/claw2.json';
 import bloomsCuriosFurnitureData from '../data/furniture/bloomsCurios.json';
 import hearthSupperFurnitureData from '../data/furniture/hearthSupper.json';
-import { APPROACH_REACH_PX, BUILD_CELL, CASHIER_BEHIND_PX, CELLAR_RACK_MAX_BY_LEVEL, PLACE_FREE_GAP, WALL_WINDOWS_FREE_BACK,
+import { APPROACH_REACH_PX, BUILD_CELL, CASHIER_BEHIND_PX, CASK_SLOTS, CELLAR_RACK_MAX_BY_LEVEL, PLACE_FREE_GAP, WALL_WINDOWS_FREE_BACK,
   STAFF_ZONE_DEPTH_PX,
   STAFF_ZONE_SIDE_PX, SNAP, WALL_BAND } from './config.ts';
 import { barExtensionsConnected, canRemoveBarPiece, isBarPiece } from './barExtension.ts';
@@ -287,10 +287,16 @@ export function doorReachesMiddle(room: Room, blockers: readonly Rect[]): boolea
   return middle !== null && reach[middle] === true;
 }
 
-/** CEL-4: a cellar takes only so many keg racks per level (`items` = the others, without the one being moved). Then no spot of it fits. */
+/** How many casks a cellar of this level holds in all: its keg racks x CASK_SLOTS (config CELLAR_RACK_MAX_BY_LEVEL). A loose cellar cask counts as one. */
+export function cellarCaskCap(level: number): number {
+  return (CELLAR_RACK_MAX_BY_LEVEL[level - 1] ?? 0) * CASK_SLOTS;
+}
+
+/** CEL-4: a cellar takes only so many casks per level (`items` = the others, without the one being moved). Then no spot of it fits. */
 export function rackLimitReached(room: Room, items: readonly FurnitureItem[], type: FurnitureType, types: FurnitureLookup = getFurnitureType): boolean {
   if (room.kind !== 'cellar' || !type.casks) return false;
-  return items.filter((o) => o.roomId === room.id && types(o.typeId).casks === true).length >= (CELLAR_RACK_MAX_BY_LEVEL[room.level - 1] ?? 0);
+  const holds = (t: FurnitureType): number => (t.casks ? t.caskSlots ?? CASK_SLOTS : 0);
+  return items.reduce((n, o) => (o.roomId === room.id ? n + holds(types(o.typeId)) : n), holds(type)) > cellarCaskCap(room.level);
 }
 
 /**

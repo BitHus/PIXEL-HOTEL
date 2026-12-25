@@ -38,7 +38,7 @@ const LISTED: readonly string[] = [
   't_shirt', 'long_sleeve', 'hoodie', 'smock', 'striped_shirt', 'kirtle', 'doublet', 'overalls', 'baggy', 'patched', 'striped_hose', 'pigtails',
   'bowl', 'fluffy', 'side_swept', 'claw_plush_mouse', 'claw_plush_frog', 'claw_mini_mug', 'claw_toy_blocks', 'claw_pennant', 'claw_sticker_star',
   'claw_plush_cat', 'claw_mini_keg', 'claw_toy_knight', 'claw_barrel_banner', 'claw_sticker_moon', 'claw_plush_dragon', 'claw_gold_tankard',
-  'claw_toy_castle', 'claw_plush_owl', 'bar', 'keg_rack', 'scarecrow', 'straw_bale', 'farm_barrel', 'waiting_bench', 'barrel_table', 'tankard_rack',
+  'claw_toy_castle', 'claw_plush_owl', 'bar', 'keg_rack', 'cellar_cask', 'scarecrow', 'straw_bale', 'farm_barrel', 'waiting_bench', 'barrel_table', 'tankard_rack',
   'writing_desk', 'bard_stool', 'stair_runner', 'brass_post', 'brass_wall_lantern', 'step_block', 'plank_stool', 'plank_bench', 'plank_table',
   'stone_fireplace', 'glass_lamp', 'brick_oven', 'thatch_rug', 'clay_jug', 'stone_planter', 'lantern_post', 'glass_cabinet', 'brick_pillar',
   'hearth_stool', 'trestle_bench', 'candle_stand', 'banner_stand', 'candelabra', 'hunters_table', 'cushion_bench', 'renown_tally_board',

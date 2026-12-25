@@ -89,7 +89,7 @@ const tallSilhouettes = new Set([
   'lantern_post', 'glass_cabinet', 'brick_pillar', 'claw_cabinet', 'midwinter_lantern_post',
   'garden_well', 'pumpkin_scarecrow', 'rose_arch', 'pot_belly_stove', 'moonveil_screen',
   'nightpearl_orrery', 'ancestor_shrine', 'royal_bone_harp', 'kings_heart_jar', 'diamond_prism',
-  'golden_oak', 'banner_stand', 'hunters_table', 'coat_rack', 'lord_chair',
+  'golden_oak', 'banner_stand', 'hunters_table', 'coat_rack', 'lord_chair', 'keg_rack',
 ]);
 
 /** A tall floor piece against a tavern wall needs a clear strip behind it. */

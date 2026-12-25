@@ -937,7 +937,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     shellKey: shellPlanKey(plan),
     ...(cellarShellOn ? { backdrop: hex('ink') } : {}),
     ...(tavern ? { lamplit: true, lampSpots: [[cols * 0.28, rows * 0.72], [cols * 0.8, rows * 0.82], [cols * 0.34, rows * 0.42]] as const } : cellarShellOn ? { lamplit: 'vault' as const, ...(vault ? { lampSpots: vault.lamps } : {}) } : court ? { lamplit: 'hall' as const, lampSpots: HALL_LAMPS } : {}),
-    ...(vault?.board ? { ledgerBoard: () => ((dirs.get('0,-1')?.group.scale.y ?? 1) < 0.6 ? null : vault.board) } : {}),
+    ...(vault?.board ? { ledgerBoard: () => ((dirs.get('0,-1')?.group.scale.y ?? 1) < 0.6 || vault.yields.covered(vault.board!) ? null : vault.board) } : {}),
     ...(calendar ? { wallCalendar: () => ((dirs.get(`${calendar.nx},${calendar.nz}`)?.group.scale.y ?? 1) < 0.6 ? null : calendarHit) } : {}),
     cutaway(camX, camZ, dt) {
       const len = Math.hypot(camX, camZ) || 1;

@@ -59,57 +59,63 @@ class Pic(dict):
         im.save(ROOT / f'client/src/assets/sprites/icons/{name}.png')
 
 
-def cask(cx, cy, s=1.0, L=5):
-    """A lying cask, its head to the front left, its body away to the top right; grey iron hoops and an iron tap."""
+def cask(cx, cy, r, L, hoops, tap=True):
+    """A big lying cask (sheet grote-vaten), its head to the front left: a light raised rim round a brown boarded head, dark iron hoops, a pewter tap."""
     p = Pic()
-    rx, ry = 4.2 * s, 4.9 * s
-    for k in range(40, -1, -1) if L else ():
-        t = k / 40
+    rx, ry = r * .86, r
+    for k in range(60, -1, -1):
+        t = k / 60
         bulge = 1 + .1 * math.sin(math.pi * t)
-        x, y = cx + L * t, cy - L * .5 * t
-        hoop = .3 < t < .62
-        def c(u, v, y=y, r=ry * bulge):
-            h = (v - y) / r
-            if hoop: return 'silver' if h < -.45 else 'steel' if h < .35 else 'slate'
-            return 'tan' if h < .2 else 'oak'
-        p.oval(x, y, rx * bulge, ry * bulge, c)
-    p.oval(cx, cy, rx, ry, 'oak')
+        y = cy - L * .5 * t
+        hoop = any(a <= t < b for a, b in hoops)
+        def c(u, v, y=y, q=ry * bulge, hoop=hoop):
+            h = (v - y) / q
+            if hoop: return 'steel' if h < -.5 else 'slate' if h < .3 else 'dusk'
+            return 'sand' if h < -.72 else 'tan' if h < .25 else 'oak'
+        p.oval(cx + L * t, y, rx * bulge, ry * bulge, c)
+    p.oval(cx, cy, rx, ry, 'sand')
     x, y = int(cx), int(cy)
-    p.oval(cx, cy, rx - .9, ry - .9, lambda u, v: 'tan' if int(u) == x + 1 else 'cream' if u < cx - 1 and v < cy else 'sand')  # one board seam
-    p.dots('silver', (x - 2, y + 1), (x - 1, y + 1), (x, y + 1))  # the iron tap: its bar, its spout
-    p.dots('steel', (x - 1, y + 2), (x - 1, y + 3))
+    seams = {x} if r < 7 else {x - 3, x, x + 3}
+    p.oval(cx, cy, rx - 1.3, ry - 1.3, lambda u, v: 'oak' if int(u) in seams and v > cy - ry * .55 else 'tan')
+    if tap:
+        w = 1 if r < 7 else 2
+        p.dots('white', *[(x + i, y + 1) for i in range(-w, w + 1)])
+        p.dots('silver', (x, y + 2), (x, y + 3), *([(x - 1, y + 2), (x - 1, y + 3), (x, y + 4), (x - 1, y + 4)] if w == 2 else []))
     return p
 
 
-def keg_rack():
-    """25 Dec, the new model: a post frame with iron corner blocks and feet, two big casks in it, the third on the top rails."""
+def stone(p, x, y, w, h=3):
+    b = Pic()
+    for i in range(w):
+        for j in range(h): b[x + i, y + j] = 'silver' if j == 0 else 'steel' if i < w - 1 else 'slate'
+    p.lay(b)
+
+
+def cellar_cask():
+    """The loose cask on its oak trestle with stone feet."""
     p = Pic()
-    def beam(pts, c='oak'):
-        b = Pic(); b.poly(pts, c); p.lay(b)
-    def cube(x, y, w=4, h=4, foot=False):
-        b = Pic()
-        for i in range(w):
-            for j in range(h): b[x + i, y + j] = ('slate' if j == 0 else 'dusk') if foot else 'silver' if j == 0 else 'steel' if i < w - 1 else 'slate'
-        p.lay(b)
-    # the back of the frame
-    beam([(10, 6), (28, 15), (28, 17), (10, 8)], 'walnut')
-    beam([(25, 15), (28, 15), (28, 26), (25, 26)], 'walnut')
-    cube(24, 24, 5, 3, True)
-    # the front: posts, rails, iron
-    beam([(5, 18.6), (20, 26.1), (20, 28.4), (5, 20.9)], lambda u, v: 'tan' if v < 19.6 + (u - 5) * .5 else 'oak')
-    beam([(5, 8), (20, 15.5), (20, 17.8), (5, 10.3)], lambda u, v: 'tan' if v < 9 + (u - 5) * .5 else 'oak')
-    for x, y in ((8.6, 16), (15.6, 19.5)):  # the two big ones, whole round heads between the rails
-        p.lay(cask(x, y, .88, 0))
-    beam([(2, 8), (5, 8), (5, 21), (2, 21)], lambda u, v: 'tan' if u < 3 else 'oak')
-    beam([(20, 17), (24, 17), (24, 29), (20, 29)], lambda u, v: 'tan' if u < 21 else 'oak')
-    beam([(24, 16), (27, 14.5), (27, 16.5), (24, 18)], 'walnut')
-    cube(1, 20, 4, 3, True)
-    cube(20, 27, 5, 3, True)
-    cube(25, 12)
-    p.lay(cask(12.5, 8.5, .82, 5.5))
-    cube(1, 6)
-    cube(20, 14, 5, 4)
-    p.dots('D', *[(x, y) for x in range(32) for y in range(32) if (x, y) not in p and all((x + a, y + b) in p for a, b in N4)])  # no pinholes
+    beam = Pic(); beam.poly([(13, 27), (29, 19), (29, 22.5), (13, 30.5)], lambda u, v: 'tan' if v < 28.4 - (u - 13) * .5 else 'oak'); p.lay(beam)
+    stone(p, 25, 22, 4)
+    p.lay(cask(11.2, 17.4, 9.4, 10.4, ((.16, .3), (.42, .56), (.76, .9))))
+    cross = Pic(); cross.poly([(3, 25), (16, 28), (16, 30.5), (3, 27.5)], lambda u, v: 'tan' if v < 26.2 + (u - 3) * .23 else 'oak'); p.lay(cross)
+    stone(p, 2, 27, 4)
+    stone(p, 14, 28, 5)
+    bung = Pic(); bung.dots('sand', (16, 4), (17, 4)); bung.dots('tan', (16, 5), (17, 5)); p.lay(bung)
+    p.dots('D', *[(x, y) for x in range(32) for y in range(32) if (x, y) not in p and all((x + a, y + b) in p for a, b in N4)])
+    p.save('cellar_cask')
+
+
+def keg_rack():
+    """The stand: two big casks below, the third nested above."""
+    p = Pic()
+    H = ((.25, .5), (.7, .92))
+    p.lay(cask(20.4, 21, 5.6, 4.5, H))
+    p.lay(cask(8.2, 19, 5.6, 4.5, H))
+    p.lay(cask(14.2, 10.4, 5.6, 4.5, H))
+    beam = Pic(); beam.poly([(3, 24), (27, 27), (27, 29.5), (3, 26.5)], lambda u, v: 'tan' if v < 25.2 + (u - 3) * .125 else 'oak'); p.lay(beam)
+    stone(p, 2, 26, 4)
+    stone(p, 23, 28, 5)
+    p.dots('D', *[(x, y) for x in range(32) for y in range(32) if (x, y) not in p and all((x + a, y + b) in p for a, b in N4)])
     p.save('keg_rack')
 
 
@@ -213,4 +219,4 @@ def bar():
     p.save('bar')
 
 
-for f in (keg_rack, brewing_barrel, stove, bar): f()
+for f in (keg_rack, cellar_cask, brewing_barrel, stove, bar): f()

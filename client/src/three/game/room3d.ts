@@ -3,7 +3,7 @@
 // once), Paint cells / Paint soil (build/paint3d.ts), and in the tavern and cellar the Rooms cards (open the tavern or the cellar,
 // build the cellar). Every change is one GameAPI call; the caller redraws the room that comes back. No rules here.
 import { themeLine } from '../../ui/themeLine.ts';
-import { CELLAR_BUILD_COST, CELLAR_RACK_MAX_BY_LEVEL, innDoorSpots, pondCharmLine, roomScore, upgradeCost, type DoorRoom, type FurnitureItem, type GameAPI, type Room } from '@pixel-hotel/shared';
+import { CELLAR_BUILD_COST, cellarCaskCap, innDoorSpots, pondCharmLine, roomScore, upgradeCost, type DoorRoom, type FurnitureItem, type GameAPI, type Room } from '@pixel-hotel/shared';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { ROOM_NAMES } from '../../ui/infoPanel.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -83,7 +83,7 @@ export function setupRoom3d(h: Room3dHooks): Room3d {
       void h.openRoom(roomId);
     },
     buildCellar: async () => {
-      const detail = `A cool room under the tavern. It comes with one keg rack: mugs you leave there ripen and sell for more. Up to ${CELLAR_RACK_MAX_BY_LEVEL[0]} racks at first.`;
+      const detail = `A cool room under the tavern. It comes with two big casks: mugs you leave in them ripen and sell for more. Room for ${cellarCaskCap(1)} casks at first.`;
       if (!(await confirmBuy(h.ui, { name: 'The cellar', detail, price: CELLAR_BUILD_COST, yes: 'Build', gold: gems }))) return;
       const room = await api.buildCellar();
       if (!room) return toast('The cellar cannot be built yet.');
