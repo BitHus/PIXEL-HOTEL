@@ -52,6 +52,9 @@ export interface BuyQuestion {
 
 let open: ((ok: boolean | 'more') => void) | null = null;
 
+/** True while a question is on screen (the crypt's run stands still meanwhile). */
+export const questionOpen = (): boolean => open !== null;
+
 /** Asks; resolves true when the player confirms ('more' for the second button), false otherwise. */
 export function confirmBuy(parent: HTMLElement, q: BuyQuestion): Promise<boolean | 'more'> {
   open?.(false);

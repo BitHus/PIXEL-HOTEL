@@ -21,6 +21,7 @@ import { cryptLootLines, cryptTripBag } from './cryptLoot.ts';
 import { newCryptWearables, skullTrophyHint } from './cryptRewards.ts';
 import { FogMemory } from '../../dungeon/fog.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
+import { questionOpen } from '../../ui/confirmBuy.ts';
 import { flashScreen, showExitChoice, showResume, showRunResult } from '../../ui/runScreens.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { createCameraRig } from '../core/cameraRig.ts';
@@ -207,6 +208,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     potion: () => input({ t: 'drink_potion' }),
     eat: () => input({ t: 'eat' }),
     abandon: () => {
+      if (run?.status !== 'active') return;
       abandoned = true;
       input({ t: 'abandon' });
     },
@@ -335,7 +337,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   }
 
   function input(i: DungeonInput): void {
-    if (!run || halted) return;
+    if (!run || halted || questionOpen()) return;
     void api.dungeonInput(i).then((u) => u && handle(u));
   }
 
@@ -1126,7 +1128,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       const now = performance.now();
       const realMs = lastNow > 0 ? Math.min(RUN_CATCHUP_MS, now - lastNow) : dt * 1000;
       lastNow = now;
-      if (!halted && !document.hidden) {
+      // A question over the run ("Abandon run?", "Are you stuck?") stops its clock: nothing hits you while you read.
+      if (!halted && !document.hidden && !questionOpen()) {
         pendingMs += realMs;
         if (!busy) {
           const take = pendingMs;
