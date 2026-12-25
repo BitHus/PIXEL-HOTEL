@@ -1,3 +1,4 @@
+// 25 DEC: the ten crops of the sheet gewas3d.png grow after cropSheet3d.ts (four looks); here they keep only their harvested form (produce).
 // FV2 CROP MODELS R1 (docs/ART-CROPS-FV2.md): every one of the 13 crops has its OWN silhouette in THREE real stage looks (sprout = two
 // seed leaves / blades / pins; growing = its own foliage, no fruit; ripe = the fruit shows or the top swells). Built with the soft-bake
 // kit of the trophies and rare critters (models/softBake.ts): primitives painted a palette tone PER TRIANGLE by the face's up / side /
@@ -10,9 +11,10 @@ import { seedProduct, type PaletteName, type SeedId } from '@pixel-hotel/shared'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hex } from '../kit.ts';
 import { LEAF as LEAVES, leafDome, type Soup } from '../nature/foliage.ts';
+import { isSheetCrop, sheetCrop, type SheetCropId, type SheetStage } from './cropSheet3d.ts';
 import { bean, heightShade, SoftPart, type Paint } from '../models/softBake.ts';
 
-export type CropStage = 'sprout' | 'small' | 'full';
+export type CropStage = SheetStage;
 export const CROP_MODEL_IDS = ['turnip', 'potato', 'carrot', 'beet', 'onion', 'leek', 'pepper', 'berry', 'pumpkin', 'sunmelon', 'honey_root', 'brown_cap', 'glowcap',
   // MI-8 FIELD AND CASK
   'barley', 'cabbage', 'parsnip', 'butter_squash', 'hedge_plum', 'emberroot', 'wheat'] as const;
@@ -165,10 +167,6 @@ const around = (i: number, n: number, off = 0): number => (i / n) * Math.PI * 2 
 function sproutDicot(p: SoftPart, stem: PaletteName = 'green'): void {
   p.add(stick([0, 0, 0], [0, 0.12, 0], 0.018, 0.014, 4), stem);
   for (const yaw of [0, Math.PI]) addLeaf(p, 0.055, 0.11, { y: 0.115, tilt: 1.05, yaw: yaw + 0.3 }, L_FRESH, { mid: 0.5, curl: 0.35, seg: 2 });
-}
-function sproutBlades(p: SoftPart): void {
-  p.add(place(new THREE.ConeGeometry(0.02, 0.22, 4), { y: 0.11, roll: 0.12 }), tone('lime', 'green', 'green'));
-  p.add(place(new THREE.ConeGeometry(0.017, 0.16, 4), { x: 0.03, y: 0.08, roll: -0.25 }), tone('lime', 'lime', 'green'));
 }
 function sproutPins(p: SoftPart, cap: Paint): void {
   for (const [x, z, h] of [[-0.04, 0.01, 0.08], [0.045, -0.025, 0.06]] as const) {
@@ -363,13 +361,6 @@ function wheatStalk(p: SoftPart, yaw: number, lean: number, h: number, foot = 0,
     p.add(star(r, long, { x, y, z, roll: -Math.cos(yaw) * lean, tilt: Math.sin(yaw) * lean }), tone('butter', 'gold', 'orange', 0.3));
   }
 }
-function barleyBlades(p: SoftPart, n: number, h: number): void {
-  for (let i = 0; i < n; i++) {
-    const a = around(i, n, 0.3);
-    const hh = h * (1 - (i % 3) * 0.15);
-    p.add(place(new THREE.ConeGeometry(0.018, hh, 4), { x: Math.cos(a) * 0.03, y: hh / 2, z: Math.sin(a) * 0.03, roll: -Math.cos(a) * 0.35, tilt: Math.sin(a) * 0.35 }), tone('lime', 'green', 'green'));
-  }
-}
 /** The cabbage head: pale lime top, the sides striped lime / green like folded leaves, dark under. */
 const CABBAGE: Paint = (c, n) => {
   if (n.y > 0.72) return 'lime';
@@ -452,14 +443,8 @@ function emberLeaves(p: SoftPart, n: number, len: number, y: number, tilt = 0.45
   }
 }
 
-const ART: Record<CropModelId, CropArt> = {
+const ART: { [K in CropModelId]: K extends SheetCropId ? Pick<CropArt, 'produce'> : CropArt } = {
   turnip: {
-    sprout: (p) => sproutDicot(p),
-    small: (p) => turnipLeaves(p, 4, 0.25, 0),
-    full: (p) => {
-      p.add(blob(0.13, 0.12, 0.13, 8, 5, { y: 0.09 }), TURNIP);
-      turnipLeaves(p, 5, 0.3, 0.17);
-    },
     produce: (p) => {
       p.add(blob(0.13, 0.12, 0.13, 8, 5, { y: 0.12 }), TURNIP);
       p.add(place(new THREE.ConeGeometry(0.03, 0.08, 4), { y: 0.0, roll: Math.PI }), 'white');
@@ -467,20 +452,6 @@ const ART: Record<CropModelId, CropArt> = {
     },
   },
   potato: {
-    sprout: (p) => sproutDicot(p, 'forest'),
-    small: (p) => {
-      leaves(p, 0, 0.04, 0, 0.16, 0.13, 6, 1);
-      leaves(p, 0.02, 0.12, 0, 0.09, 0.08, 5, 2);
-    },
-    full: (p) => {
-      leaves(p, -0.05, 0.05, -0.03, 0.18, 0.16, 6, 1, true);
-      leaves(p, 0.09, 0.05, 0.05, 0.14, 0.13, 6, 2, true);
-      leaves(p, 0, 0.16, 0, 0.13, 0.12, 6, 3);
-      p.add(star(0.045, 0.024, { x: 0.02, y: 0.275, z: 0.01 }), tone('white', 'silver', 'silver'));
-      p.add(star(0.04, 0.022, { x: -0.1, y: 0.2, z: 0.05, yaw: 0.6 }), tone('white', 'silver', 'silver'));
-      p.add(blob(0.065, 0.045, 0.05, 6, 3, { x: 0.2, y: 0.025, z: 0.12, yaw: 0.5 }), tone('sand', 'tan', 'oak'));
-      p.add(blob(0.055, 0.04, 0.045, 6, 3, { x: -0.13, y: 0.02, z: 0.2, yaw: 2.1 }), tone('sand', 'tan', 'oak'));
-    },
     produce: (p) => {
       const skin: Paint = (c, n) => (speckle(c, 0.12) ? 'oak' : n.y > 0.45 ? 'sand' : 'tan');
       p.add(blob(0.15, 0.1, 0.11, 8, 5, { y: 0.1, yaw: 0.3 }), skin);
@@ -488,29 +459,12 @@ const ART: Record<CropModelId, CropArt> = {
     },
   },
   carrot: {
-    sprout: (p) => {
-      p.add(stick([0, 0, 0], [0, 0.11, 0], 0.012, 0.009, 3), 'green');
-      for (const yaw of [0.3, 0.3 + Math.PI]) addLeaf(p, 0.022, 0.1, { y: 0.1, tilt: 0.9, yaw }, L_FRESH, { curl: 0.3, seg: 2 });
-    },
-    small: (p) => carrotTop(p, 4, 0.27, 5, 0.02, 0.11),
-    full: (p) => {
-      carrotRoot(p, 0.1, 0.17, 0.06); // the orange shoulder stands out of the soil with its rings
-      carrotTop(p, 5, 0.42, 6, 0.06, 0.115);
-    },
     produce: (p) => {
       carrotRoot(p, 0.095, 0.36, 0.36);
       carrotTop(p, 3, 0.22, 4, 0.36, 0.085, 0.6);
     },
   },
   beet: {
-    sprout: (p) => sproutDicot(p, 'crimson'),
-    small: (p) => {
-      for (let i = 0; i < 4; i++) beetLeaf(p, around(i, 4, 0.3), 0.72);
-    },
-    full: (p) => {
-      p.add(blob(0.105, 0.095, 0.105, 7, 4, { y: 0.06 }), BEET_ROOT);
-      for (let i = 0; i < 5; i++) beetLeaf(p, around(i, 5, 0.2), 1, 0.12);
-    },
     produce: (p) => {
       p.add(blob(0.13, 0.12, 0.13, 8, 5, { y: 0.15 }), BEET_ROOT);
       p.add(place(new THREE.ConeGeometry(0.028, 0.1, 4), { y: 0.02, roll: Math.PI }), 'plum');
@@ -518,27 +472,12 @@ const ART: Record<CropModelId, CropArt> = {
     },
   },
   onion: {
-    sprout: (p) => sproutBlades(p),
-    small: (p) => {
-      p.add(new THREE.CylinderGeometry(0.03, 0.035, 0.05, 5, 1, true).translate(0, 0.025, 0), 'white');
-      onionTubes(p, 3, 0.22, 0.04);
-    },
-    full: (p) => {
-      onionBulb(p);
-      onionTubes(p, 5, 0.34, 0.2);
-    },
     produce: (p) => {
       onionBulb(p);
       onionTubes(p, 3, 0.1, 0.2);
     },
   },
   leek: {
-    sprout: (p) => sproutBlades(p),
-    small: (p) => leekStalk(p, 0, 0, 0.18, 0.03, 2, 0.4),
-    full: (p) => {
-      leekStalk(p, -0.06, 0.04, 0.32, 0.05, 4, 0.4);
-      leekStalk(p, 0.09, -0.06, 0.24, 0.04, 3, 1.3);
-    },
     produce: (p) => leekStalk(p, 0, 0, 0.34, 0.05, 4, 0.4),
   },
   pepper: {
@@ -585,17 +524,6 @@ const ART: Record<CropModelId, CropArt> = {
     },
   },
   pumpkin: {
-    sprout: (p) => sproutDicot(p),
-    small: (p) => {
-      groundLeaves(p, 3, 0.2, 0.4);
-      p.add(stick([0, 0.01, 0], [0.04, 0.08, 0.02], 0.016, 0.012, 4), 'green');
-      p.add(place(new THREE.ConeGeometry(0.05, 0.07, 5, 1, true).rotateX(Math.PI), { x: 0.05, y: 0.11, z: 0.025 }), tone('butter', 'gold', 'orange', 0.2));
-    },
-    full: (p) => {
-      pumpkinGourd(p);
-      addLeaf(p, 0.15, 0.25, { y: 0.015, tilt: 1.3, yaw: 2.3 }, L_DEEP, { curl: 0.3, fold: 0.2, seg: 2 });
-      addLeaf(p, 0.13, 0.22, { y: 0.015, tilt: 1.3, yaw: 4.1 }, L_DEEP, { curl: 0.3, fold: 0.2, seg: 2 });
-    },
     produce: (p) => {
       pumpkinGourd(p);
       addLeaf(p, 0.07, 0.11, { x: 0.07, y: 0.37, z: 0.03, tilt: 1.0, yaw: 1.2 }, L_FRESH, { curl: 0.5 });
@@ -664,12 +592,6 @@ const ART: Record<CropModelId, CropArt> = {
   },
   // MI-8 FIELD AND CASK
   barley: {
-    sprout: (p) => sproutBlades(p),
-    small: (p) => barleyBlades(p, 6, 0.2),
-    full: (p) => {
-      barleyBlades(p, 3, 0.16);
-      for (let i = 0; i < 8; i++) barleyStalk(p, around(i, 8, 0.4), 0.1 + (i % 3) * 0.1, 0.32 - (i % 2) * 0.05, 0.085);
-    },
     produce: (p) => {
       // a little sheaf: straws bundled by an oak band, the ears fanned on top
       for (let i = 0; i < 5; i++) barleyStalk(p, around(i, 5, 0.2), 0.08 + (i % 2) * 0.1, 0.3, 0.07);
@@ -678,29 +600,12 @@ const ART: Record<CropModelId, CropArt> = {
   },
   // THE KITCHEN CHAIN: wheat stands straight and dense, with long fat ears (barley nods).
   wheat: {
-    sprout: (p) => sproutBlades(p),
-    small: (p) => barleyBlades(p, 7, 0.26),
-    full: (p) => {
-      barleyBlades(p, 3, 0.2);
-      // a full clump: twelve stalks, each with one long fat ear (two spindles per ear would cost four stalks)
-      for (let i = 0; i < 12; i++) wheatStalk(p, around(i, 12, 0.3), 0.05 + (i % 3) * 0.12, 0.42 - (i % 3) * 0.05, 0.02 + (i % 3) * 0.035, [[0.09, 0.043, 0.115]]);
-    },
     produce: (p) => {
       for (let i = 0; i < 5; i++) wheatStalk(p, around(i, 5, 0.2), 0.05 + (i % 2) * 0.09, 0.28);
       p.add(new THREE.CylinderGeometry(0.04, 0.04, 0.035, 6, 1, true).translate(0, 0.12, 0), tone('red', 'crimson', 'crimson'));
     },
   },
   cabbage: {
-    sprout: (p) => sproutDicot(p),
-    small: (p) => {
-      p.add(blob(0.05, 0.045, 0.05, 6, 3, { y: 0.04 }), CABBAGE);
-      cabbageWrap(p, 5, 0.075, 0.13, 1.0, 0.02, 0.2);
-    },
-    full: (p) => {
-      p.add(blob(0.13, 0.115, 0.13, 8, 5, { y: 0.11 }), CABBAGE);
-      cabbageWrap(p, 5, 0.12, 0.18, 1.2, 0.02, 0.5);
-      cabbageWrap(p, 2, 0.1, 0.13, 0.35, 0.05, 1.1);
-    },
     produce: (p) => {
       p.add(blob(0.13, 0.115, 0.13, 8, 5, { y: 0.12 }), CABBAGE);
       cabbageWrap(p, 3, 0.1, 0.13, 0.6, 0.04, 0.3);
@@ -795,8 +700,16 @@ export function cropModelForSeed(seed: string, stage: CropStage): THREE.Group | 
  *  R2: the ripe model is drawn RIPE_GROW bigger (capped so it stays inside the cell). */
 export function cropModel(id: string, stage: CropStage): THREE.Group | null {
   if (!isCropModelId(id)) return null;
-  const art = ART[id];
   const p = new SoftPart();
+  if (isSheetCrop(id)) {
+    p.soup(sheetCrop(id, stage));
+    const root = new THREE.Group();
+    root.name = `crop:${id}:${stage}`;
+    root.add(p.mesh(MAT()));
+    return root;
+  }
+  if (stage === 'half') return null; // no look of its own: the caller keeps the young plant
+  const art = ART[id];
   const glow = new SoftPart();
   /** Only the ripe glowcap's caps glow (the one crop with a second mesh). */
   const glowing = GLOWING[`${id}:${stage}`];

@@ -19,9 +19,9 @@ import { roomPlantBrushed, SWAY_MS, swayTilt } from './fieldLife.ts';
 const RECHECK_MS = 1000;
 const SHAKE_MS = 360;
 /** RUN 3D-1 #11: plants drawn bigger than the cell math alone gives, so a ripe crop reads at the outdoor zoom and peeks out from behind the avatar. */
-const PLANT_SCALE = 1.35;
+export const PLANT_SCALE = 1.35;
 /** FARM #4 (tester 4 Dec): young stages read too small next to the avatar; extra scale per stage on top of PLANT_SCALE (full stays 1). */
-const STAGE_BOOST: Record<'sprout' | 'small' | 'full', number> = { sprout: 1.7, small: 1.35, full: 1 };
+export const STAGE_BOOST: Record<'sprout' | 'small' | 'half' | 'full', number> = { sprout: 1.7, small: 1.35, half: 1, full: 1 };
 
 function leafBlade(p: THREE.Object3D, color: PaletteName, a: number, tilt: number, h: number): void {
   const m = box(p, 0.07, h, 0.03, color, 0, 0, 0, 0.012);
@@ -141,7 +141,7 @@ function sproutModel(form: PlantForm, l: PlantLook): THREE.Group {
 
 const templates = new Map<string, THREE.Group>();
 
-export function plantModel(seed: string, stage: 'sprout' | 'small' | 'full'): THREE.Group {
+export function plantModel(seed: string, stage: 'sprout' | 'small' | 'half' | 'full'): THREE.Group {
   const key = `${seed}:${stage}`;
   let t = templates.get(key);
   // FV2: the 13 crops have their own model per stage, at their true size (cropModels3d.ts); other seeds keep the forms below.
@@ -151,6 +151,7 @@ export function plantModel(seed: string, stage: 'sprout' | 'small' | 'full'): TH
     templates.set(key, (t = crop));
   }
   if (!t) {
+    if (stage === 'half') return plantModel(seed, 'small'); // only the crops of the sheet have a half grown look
     const look = plantLook(seed as never);
     if (look.form === 'blockbud') {
       // SEED TREES 9 DEC: a block seed grows its own patterned tree (seedTrees3d.ts), true size per stage
@@ -223,7 +224,7 @@ export class PlantLayer3d {
       const s = plantState(plant, now);
       const y = cellTop(room, c, r);
       const shown = shownSeed(plant); // SPLICE AT ONCE: a spliced plant shows its result, one plant per cell
-      const key = `${shown}:${s.stage}:${s.spliced}:${y}`;
+      const key = `${shown}:${s.look}:${s.spliced}:${y}`;
       const had = this.views.get(cell);
       if (had?.key === key) continue;
       if (had) this.drop(had);
@@ -231,7 +232,7 @@ export class PlantLayer3d {
       root.position.set(c + 0.5, y, r + 0.5);
       root.rotation.y = ((c * 7 + r * 13) % 8) * 0.4; // a little variety
       root.userData.cell = cell;
-      root.add(plantModel(shown, s.stage));
+      root.add(plantModel(shown, s.look));
       let glint: THREE.Mesh | null = null;
       let tag: THREE.Sprite | null = null;
       if (s.ripe) {

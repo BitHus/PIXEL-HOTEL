@@ -228,7 +228,7 @@ export class RealmPlants3d {
       const wet = plantIsWet(plant, s.stage);
       const giant = giantOf.get(host) ?? null;
       const shown = shownSeed(plant); // SPLICE AT ONCE: a spliced plant shows its result, one plant per cell
-      const key = `${shown}:${s.stage}:${s.spliced}:${wet}:${giant ?? ''}`;
+      const key = `${shown}:${s.look}:${s.spliced}:${wet}:${giant ?? ''}`;
       const had = this.views.get(host);
       if (had?.key === key) continue;
       // FARM 17 DEC: a stage-up or ripe while this plant was drawn (not a new plant, not entering the land)
@@ -243,7 +243,7 @@ export class RealmPlants3d {
       const root = new THREE.Group();
       root.position.set(c.x + 0.5, c.y + 1, c.z + 0.5);
       root.rotation.y = ((c.x * 7 + c.z * 13) % 8) * 0.4; // a little variety
-      root.add(plantModel(shown, s.stage));
+      root.add(plantModel(shown, s.look));
       if (wet) root.add(wetPatch());
       let glint: THREE.Mesh | null = null;
       let glintRoot: THREE.Group | null = null;
