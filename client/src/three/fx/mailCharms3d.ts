@@ -4,7 +4,7 @@
 // The bird's WING is its own picture so the page can flap it (game/updateLetter3d.ts); body and wing share the 'face' pose.
 // Drawn in the picture plane: x right, y up, z toward the camera; the bird is drawn looking right and MIRRORED (looks left), because the
 // 'face' pose turns the -x side toward the camera: his face reads, and he flies in from the right toward the letter disc on the left.
-import { C, co, cy, ext, line, rb, sp, star, to, type Part, type Shape } from './charmGeo.ts';
+import { C, co, cy, ext, line, rb, sp, to, type Part, type Shape } from './charmGeo.ts';
 
 const PI = Math.PI;
 
@@ -77,7 +77,7 @@ function wing(): Part[] {
 
 const FLAP: readonly [number, number][] = [[-0.72, 0.47], [0.72, 0.47], [0, -0.1]];
 
-/** The sealed letter: a cream envelope, its sand flap, a red wax seal with a gold star, a little blue stamp. */
+/** The sealed letter: a cream envelope, its sand flap, a plain red wax seal, a little blue stamp. */
 function letter(): Part[] {
   return [
     { geo: rb(1.5, 1.0, 0.1, 0.05), c: C.cream, p: [0, 0, 0] },
@@ -90,7 +90,6 @@ function letter(): Part[] {
     // the wax seal
     { geo: cy(0.22, 0.22, 0.08), c: C.red, p: [0, -0.08, 0.14], r: [PI / 2, 0, 0] },
     { geo: to(0.21, 0.045), c: C.wine, p: [0, -0.08, 0.17] },
-    { geo: ext(star(5, 0.12, 0.055), 0.03, 0.01), c: C.butter, p: [0, -0.08, 0.2] },
     { geo: sp(0.035), c: C.white, p: [-0.12, 0.03, 0.21] },
   ];
 }

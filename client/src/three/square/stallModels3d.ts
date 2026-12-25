@@ -700,7 +700,7 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
       skin(t, [low(-1), zs.map((z) => [0.56, 3.46, z] as V3), low(1)], () => SNOW, [0.56, 0, 0.58]);
     },
   },
-  /** The roof is an envelope: a mustard cloth over the stall, its flap closed with a round seal. */
+  /** A mustard cloth in broad light and dark panels over the stall (25 Dec: no envelope flap and seal any more, no symbols on things). */
   parcel_counter: {
     ...badge(2.1),
     build(t) {
@@ -708,35 +708,8 @@ export const STALL_MODELS: Readonly<Record<StallId, StallModel>> = {
       const xs = [-0.34, 0.02, 0.76, 1.5, 2.24, 2.98, W + 0.34];
       const dy = (x: number): number => 0.1 * Math.abs((x - 1.5) / 1.5) ** 2 - (Math.abs(x - 1.5) > 1.7 ? 0.36 : 0);
       const rows = pulled(prof, xs, dy);
-      skin(t, rows, () => GOLD, MID);
+      skin(t, rows, (_r, c) => (c % 2 ? GOLD_L : GOLD), MID);
       for (const k of [0, 5]) lobes(t, rows[k]!, 0.1, () => GOLD_D, MID, true);
-      // The flap, lying on the front slope: a wide V with a darker rim.
-      const bend = (x: number): number => {
-        const i = xs.findIndex((v) => v >= x - 1e-6);
-        if (i <= 0) return dy(xs[0]!);
-        const [a, b] = [xs[i - 1]!, xs[i]!];
-        return dy(a) + ((dy(b) - dy(a)) * (x - a)) / (b - a);
-      };
-      const at = (x: number, v: number, lift: number): V3 => {
-        const f = 2 + v * 3;
-        const i = Math.min(4, Math.floor(f + 1e-6));
-        const u = f - i;
-        const [a, b] = [prof[i]!, prof[i + 1]!];
-        return [x, a[1] + (b[1] - a[1]) * u + bend(x) + lift, a[0] + (b[0] - a[0]) * u + lift * 0.8];
-      };
-      // Columns where the V crosses a fold of the cloth, so it lies on the cloth and never dips through it.
-      const flap = (lift: number, more: number): V3[][] => {
-        const deep = (x: number): number => 0.12 + more + 0.72 * (1 - Math.abs(x - 1.5) / 1.48);
-        const cross = [1 / 3, 2 / 3].map((v) => (1 - (v - 0.12 - more) / 0.72) * 1.48);
-        const fx = [...new Set([0, 0.74, 1.48, ...cross].flatMap((q) => [1.5 - q, 1.5 + q]))].sort((a, b) => a - b);
-        return [0, 1 / 3, 2 / 3, 1].map((v) => fx.map((x) => at(x, Math.min(v, deep(x)), lift)));
-      };
-      skin(t, flap(0.03, 0.07), () => GOLD_D, MID);
-      skin(t, flap(0.06, 0), () => GOLD_L, MID);
-      const seal = round(t, 0.17, 0.19, 0.06, RED, 1.5, 0, 0);
-      const p = at(1.5, 0.76, 0.05);
-      seal.position.set(...p);
-      seal.rotation.x = 1.0;
     },
     body(t) {
       frame(t);

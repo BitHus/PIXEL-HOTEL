@@ -21,8 +21,8 @@ const CORE = tone('#8d8880');
 /** The hall's foundation strip outside, in place of the black one. */
 export const HALL_BASE = tone('#9a958d');
 
-/** Where the hall's three soft lamps hang: by the front tables left and right, and over the board and the errand post (the hearth lights the fourth corner). */
-export const HALL_LAMPS: readonly (readonly [number, number])[] = [[5, 9.2], [13, 9.2], [13.6, 2.6]];
+/** The hall's three small warm pools: at the torches of the two front pillars and the back right one (the hearth is the fourth). */
+export const HALL_LAMPS: readonly (readonly [number, number])[] = [[2.5, 10.4], [15.5, 10.4], [17.2, 3.4]];
 
 interface Side { nx: number; nz: number; x: number; z: number; len: number; posts: readonly number[]; windows: readonly number[]; door?: boolean }
 /** Where everything stands along each wall (local x: 0 = the wall's middle), clear of the hearth, the dais, the armour and the boards. */
@@ -31,8 +31,8 @@ function sides(w: number, h: number): Side[] {
   return [
     { nx: 0, nz: -1, x: w / 2, z: 0, len: w, posts: [-end(w), -3.45, 3.45, end(w)], windows: [-4.42, 4.42] },
     { nx: 0, nz: 1, x: w / 2, z: h, len: w, posts: [-end(w), -5.6, -2.45, 2.45, 5.6, end(w)], windows: [-7.2, -4.03, 4.03, 7.2], door: true },
-    { nx: -1, nz: 0, x: 0, z: h / 2, len: h, posts: [-end(h), -1.9, 1.9, end(h)], windows: [-3.9, 0, 3.9] },
-    { nx: 1, nz: 0, x: w, z: h / 2, len: h, posts: [-end(h), -1.9, 1.9, end(h)], windows: [-3.9, 0, 3.9] },
+    { nx: -1, nz: 0, x: 0, z: h / 2, len: h, posts: [-end(h), -1.9, 1.9, end(h)], windows: [-3.9, 0, 2.6] },
+    { nx: 1, nz: 0, x: w, z: h / 2, len: h, posts: [-end(h), -1.9, 1.9, end(h)], windows: [-2.6, 0, 3.9] },
   ];
 }
 
@@ -198,8 +198,8 @@ function wall(parent: THREE.Object3D, s: Side, index: number, glass: THREE.Mater
 
 /** The hall's four walls; `dir` = the cut-away group of a wall by its outward normal, `glass` = the windows' live glass (night changes its light). */
 export function buildHallShell(w: number, h: number, dir: (nx: number, nz: number) => THREE.Object3D, glass: THREE.MeshStandardMaterial): void {
-  // White is white: the hall's panes show the sky over the court, not a lamp behind them.
-  glass.color.set('#cfd8e0');
-  glass.emissive.set('#5d6b7e');
+  // Candle-lit panes, softer than the tavern's: warm, never an orange lamp.
+  glass.color.set('#e3cfa8');
+  glass.emissive.set('#a87a45');
   sides(w, h).forEach((s, i) => void wall(dir(s.nx, s.nz), s, i, glass));
 }

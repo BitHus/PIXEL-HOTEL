@@ -74,13 +74,13 @@ export class WispTrail3d {
       const progress = `${next}/3 · ${seconds}s`;
       this.line(best ? `${progress} · ${best}` : `Wisps ${progress}`);
     } else if (time < this.retryUntil) {
-      this.line('Time up! Back to the blue light.');
+      this.line('Time up! The first wisp is back.');
     } else if (fighting) {
       this.line(''); // an invitation can wait until the fight is over; a race under way keeps its clock
     } else if (best) {
-      this.line(`${best} · Retry at blue light`);
+      this.line(`${best} · Chase the wisps again`);
     } else {
-      this.line(seen.has(blockIndex(run.map, course.path[stop]!)) ? 'Walk to blue light to race' : '');
+      this.line(seen.has(blockIndex(run.map, course.path[stop]!)) ? `Catch 3 wisps in ${WISP_TIME_MS / 1000} s` : '');
     }
     // On the way back, gold leads to the first blue light. Stay on explored tiles.
     if (!next && (finish !== undefined || this.retryUntil > 0)) {

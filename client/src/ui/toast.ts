@@ -32,6 +32,8 @@ export function toastKind(text: string): { icon: IconName | 'gem'; tone: 'good' 
   if (/\b(?:gold(?! (?:ore|bar|vein)s?\b)|sold|coins?)\b/.test(t)) return { icon: 'coin', tone: 'good' };
   if (/book|recipe/.test(t)) return { icon: 'book', tone: 'good' };
   if (/level|unlocked|new /.test(t)) return { icon: 'level', tone: 'good' };
+  // 25 Dec: a red book beside a pickaxe or a seed said nothing: things show the bag, the rest a plain star.
+  if (/pickaxe|\brod\b|\baxe\b|\bbag\b|seed|turnip|potato|\btool/.test(t)) return { icon: 'bag', tone: 'info' };
   return { icon: 'journal', tone: 'info' };
 }
 

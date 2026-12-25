@@ -41,10 +41,10 @@ export function bondText(id: string): string {
       bound = false; // clothes: every copy is a counted item
     }
   }
-  return bound ? 'Bound to you' : TRADE_ENABLED ? 'Tradeable' : 'Tradeable\u00a0later';
+  return bound ? 'Bound to you' : TRADE_ENABLED ? 'Tradeable' : ''; // 25 Dec: no promise of a trade that is not there
 }
 
-/** 'Rare · Block · Tradeable later'. */
+/** 'Rare · Block', and 'Bound to you' or 'Tradeable' when that says something. */
 export function kindLine(id: string, what: string, rank: Rank = rankOf(id)): string {
-  return `${RANK_NAMES[rank]} · ${what} · ${bondText(id)}`;
+  return [RANK_NAMES[rank], what, bondText(id)].filter(Boolean).join(' · ');
 }

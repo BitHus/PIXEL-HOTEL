@@ -1,3 +1,5 @@
+25 Dec 2026 (not live yet): great hall: the fire is in full view, the hearth is wider, the light is clean and it is evening outside again.
+25 Dec 2026 (not live yet): outside your tavern it is day when it is day; the crypt waits while you answer a question; the guide shows what to do when your taps run dry.
 25 Dec 2026 (not live yet): the great hall has dressed stone walls, a big stone hearth, oak feast tables and carved thrones.
 25 Dec 2026 (not live yet): the mine reads as rock: boulders and stone walls, no more loose stripes, and walls no longer cut through your doll.
 25 Dec 2026 (not live yet): cool snow on beach and park, a readable square at night, houses behind the town wall, a courtyard around the great hall, no more gold diamonds or yellow glow on the beach.
