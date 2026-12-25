@@ -38,6 +38,7 @@ import { createCryptHud3d } from './cryptHud3d.ts';
 import { askCryptRun } from './dailyCryptCard.ts';
 import { CRYPT_LOOK, cryptLook, twistChip } from './cryptLook.ts';
 import { moodFog, moodOf } from './cryptMood.ts';
+import { calmLight, MOOD_LIGHT_KEEP } from './moodCalm.ts';
 import { CryptMotes3d } from './cryptMotes3d.ts';
 import { createFightButtons3d } from './fightButtons3d.ts';
 import { createSlashFx3d, FOE_BANDS } from './slashFx3d.ts';
@@ -153,8 +154,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     const fogHex = moodFog(mood, look.dark);
     (scene.background as THREE.Color).set(fogHex);
     fogged.color.set(fogHex);
-    hemi.color.set(mood.sky);
-    hemi.groundColor.set(mood.ground);
+    calmLight(hemi.color.set(mood.sky), MOOD_LIGHT_KEEP);
+    calmLight(hemi.groundColor.set(mood.ground), MOOD_LIGHT_KEEP);
     hemi.intensity = look.hemi * mood.hemi;
     moon.intensity = look.moon;
     motes.setKind(mood.motes, { x: r.player.x / U, z: r.player.y / U });
