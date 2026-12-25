@@ -1,3 +1,4 @@
+25 Dec 2026 (not live yet): now and then a small group leaves a note at your tavern door; get ready what they ask for and let them come when it suits you.
 25 Dec 2026 (not live yet): South Beach has new palms with snow on their leaves in winter; the keg rack, brew vat, stove and bar piece have clear new pictures.
 25 Dec 2026 (not live yet): no more speckled see-through in the park and on your land; you shine through instead.
 25 Dec 2026 (not live yet): the carnival has a big striped tent, different stalls and lies in the fields outside town; mugs, plates, brooms, rods and cans are big enough to see in your hand.
