@@ -32,6 +32,7 @@ import { spliceSeedType } from './seeds.ts';
 import { SPLICE_RECIPES } from './spliceData.ts';
 import type { Guest, TavernState } from './tavern.ts';
 import type { SeenMap } from './types.ts';
+import { wishGroupBook } from './wishGroup.ts';
 
 export type VisitorKind = 'notable' | 'botanist' | 'critic' | 'angler';
 
@@ -336,6 +337,8 @@ export interface VisitorsView {
   hints: number;
   /** WG8b: fishing tips the Angler gave so far. */
   tips: number;
+  /** A GROUP WITH A WISH: a line per group that came (wishGroup.ts). */
+  groups: string[];
   /** C6: the song running now (null = none). */
   song: SongView | null;
 }
@@ -351,6 +354,7 @@ export function visitorsView(state: GameState, at: number): VisitorsView {
     critic: t.critic ?? null,
     hints: Object.keys(seen).filter((k) => k.startsWith('hint:')).length,
     tips: Object.keys(seen).filter((k) => k.startsWith('fishtip:')).length,
+    groups: wishGroupBook(seen),
     song: songView(t, at),
   };
 }

@@ -69,6 +69,7 @@ import {
   RIDDLES_ENABLED,
   DOOR_LINE_ENABLED,
   GUESTS_WAIT_FOR_MENU,
+  WISH_GROUP_RETRY_MS,
 } from './config.ts';
 import { canServeSoon } from './serveReady.ts';
 import { firstGuestsPatient, firstRegularDue } from './firstGuests.ts';
@@ -130,6 +131,8 @@ import { busyHint } from './regularHint.ts';
 import { blockRemark, wornRemark } from './regularRemark.ts';
 import { worldAskStep } from './regularWorldAsk.ts';
 import { eveningWishLine } from './eveningGuest.ts';
+import { noteWishServed, stepWishGroup, wishGroupOf, wishGroupOffers } from './wishGroup.ts';
+import { stepWishArrival } from './wishGroupArrive.ts';
 import { showMeStep } from './regularShowMe.ts';
 import { askHint, favouriteSeat, noteRequestServed, regularLook, requestDue, requestLine, tellStory, usualDue, usualRiddle } from './regularsStory.ts';
 import type { FurnitureItem, MaterialId, Player, Point, Reaction, Rng, SeenMap } from './types.ts';
@@ -192,6 +195,8 @@ export type TavernEvent =
   | PackedEvent
   /** C6 / GT9 / FH3: a named visitor left (signed the Visitors' Book, gave a notebook page, wrote a review; visitorsLive.ts). */
   | VisitorEvent
+  /** A GROUP WITH A WISH (wishGroup.ts): all of them were served: the renown they gave, and who still sits there. */
+  | { t: 'wish_group'; id: string; renown: number; guestIds: number[] }
   /** Owner 4 Dec: the guest clock is due but nothing can be served (serveReady.ts): nobody comes. Once per quiet spell, only while the player is here and the sign is open. */
   | { t: 'quiet' };
 
@@ -217,7 +222,7 @@ export function rollGroupSize(rng: Rng): number {
 
 const between = (rng: Rng, lo: number, hi: number): number => lo + Math.floor(rng() * (hi - lo));
 
-function newGuest(id: number, groupId: number, rng: Rng, at: Point, seat: TavernSeat | null, bar?: BarSpot): Guest {
+export function newGuest(id: number, groupId: number, rng: Rng, at: Point, seat: TavernSeat | null, bar?: BarSpot): Guest {
   const kind = rollGuestKind(rng);
   let speed = CUSTOMER_WALK_SPEED * (1 + (rng() * 2 - 1) * CUSTOMER_SPEED_VARIATION);
   if (kind === 'hurried') speed *= 1 + HURRIED_SPEED_BONUS;
@@ -258,7 +263,7 @@ function withTavern(state: GameState, tavern: Partial<TavernState>): GameState {
 }
 
 /** The seats a guest can walk to from the door (the walk ends at most GUEST_SEAT_REACH_PX from the seat). */
-function reachable(g: NavGrid, door: Point, seats: readonly TavernSeat[]): TavernSeat[] {
+export function reachable(g: NavGrid, door: Point, seats: readonly TavernSeat[]): TavernSeat[] {
   return seats.filter((s) => {
     const path = npcPath(g, door, s);
     const end = path[path.length - 1] ?? door;
@@ -386,7 +391,7 @@ export function deliverOrder(state: GameState, rng: Rng, guestId: number, at = 0
     tavern: noteNightServed(addRenown(tidied, renownFor(guest.order, perfect) + (pairing ? PAIRING_RENOWN : 0) + extraRenown), hold.item),
     // D-TR11: every hand-over counts in Player.seen ('served:<item>') for the Book's "Served N" (bookCounts.ts).
     // RG2: a regular's request handed over is a friendship step ('regular_req:<id>').
-    player: { ...served0.player, seen: noteRequest(guest, recordServed(pairing ? recordPairing(served0.player.seen, pairing, at) : served0.player.seen, hold.item, at), at) },
+    player: { ...served0.player, seen: noteWishServed(noteRequest(guest, recordServed(pairing ? recordPairing(served0.player.seen, pairing, at) : served0.player.seen, hold.item, at), at), guest, at) },
   };
   // GP2 THE WHOLE ROUND: the trip this guest was served on; a whole table group on one trip raises a toast (wholeRound.ts).
   const secondTable = route === 'manual_second' && guest.seated && guest.kind2 !== 'bar' && !!guest.seat && hold.pitcher === undefined;
@@ -478,6 +483,13 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
   };
   const leave = (c: Guest): Guest => ({ ...c, phase: 'leave', seat: null, seated: false, order: null, waitMs: 0, path: exit(c) });
 
+  // A GROUP WITH A WISH that was invited while the tables were taken: they come first (wishGroupArrive.ts; no rng while they wait).
+  const invited = stepWishArrival(s, w, rng, at);
+  if (invited?.came) {
+    s = invited.state;
+    changed = true;
+  }
+
   // The guest timer.
   const ramp = rampOf(s);
   const rampOn = w.guestRamp ?? GUEST_RAMP_ENABLED;
@@ -486,7 +498,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
   const clock = s.tavern.nextGuestInMs;
   let left = (w.playerHere && s.tavern.closed !== true ? rampClock(clock, ramp, s.tavern.guests.length, rampOn) : clock) - dtMs;
   // GUEST RAMP C (breather): no new group while too many guests have not started eating yet (guestRamp.ts rampOpenMax).
-  const openFull = openGuests(s.tavern.guests) >= rampOpenMax(ramp, night, rampOn);
+  const openFull = invited?.hold === true || openGuests(s.tavern.guests) >= rampOpenMax(ramp, night, rampOn);
   // Owner 4 Dec: nothing to serve now or soon = nobody comes; the clock waits at 0, so a restock brings ONE group (serveReady.ts).
   // The closed sign keeps its own rule (the timer runs, nobody comes). No rng is used here.
   const waitsForMenu = left <= 0 && s.tavern.closed !== true && ((w.waitForMenu ?? GUESTS_WAIT_FOR_MENU) && !canServeSoon(s) || openFull);
@@ -798,13 +810,20 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
         const offered = menuOffers(s, [...out, ...all.filter((o) => !out.some((x) => x.id === o.id))]);
         // TF: a bar guest orders drinks only (plan open decision 5).
         const pool = c.kind2 === 'bar' ? offered.filter((o) => isDrinkId(o.id)) : offered;
+        // A GROUP WITH A WISH: only what they came for; when somebody else just took the last one they sit and look again (no clock, no leaving).
+        const group = wishGroupOf(c.wishGroup);
+        const groupOffers = group ? wishGroupOffers(s, group, [...out, ...all.filter((o) => !out.some((x) => x.id === o.id))]) : [];
+        if (group && groupOffers.length === 0) {
+          out.push({ ...c, waitMs: WISH_GROUP_RETRY_MS });
+          continue;
+        }
         // G4: a regular looks at their favourite first, then their tastes (the normal price rule), else orders like anyone.
         const reg = regularOf(c.regular);
         // C6 / GT9: a visitor's wish steers the order when the menu has a match; else they say their wish and order like anyone (visitors.ts).
         // RG2: a regular's open request that is on the menu now is ordered first (now and then: requestDue).
         const asked = reg ? requestDue(s.player.seen, reg) : null;
         const askedOffers = asked ? pool.filter((o) => o.id === asked) : [];
-        const wished = askedOffers.length > 0 ? askedOffers : reg ? wishOffers(reg, pool) : c.visitor ? visitorOffers(c.visitor, pool, craved) : [];
+        const wished = group ? groupOffers : askedOffers.length > 0 ? askedOffers : reg ? wishOffers(reg, pool) : c.visitor ? visitorOffers(c.visitor, pool, craved) : [];
         const wishLine = c.visitor && wished.length === 0 ? visitorWishLine(c.visitor, c.id) : null;
         if (wishLine) events.push({ t: 'say', guestId: c.id, text: wishLine });
         // LS3 (live smoke 8 Dec): before the first serve (renown 0) nobody refuses a price the Menu panel shows as fine (the first guest
@@ -823,7 +842,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
           const isRequest = !!asked && o.id === asked;
           // F5-1 THE USUAL: a well-known regular at a table orders their favourite with no ticket while the player is here (regularsStory.ts).
           const usual = riddlesOn && w.playerHere && seat && c.kind2 !== 'bar' && reg && !isRequest && offered.length >= REGULAR_USUAL_MIN_OFFERS && regularWish(reg, o.id) === 'fav' && usualDue(s.player.seen, reg) ? usualRiddle(reg, o.id, seatGemsNow, regularVisits(s.player.seen, reg.id)) : null;
-          const riddle = usual ?? (riddlesOn && seat && c.kind2 !== 'bar' && !reg && isRiddleGuest(c.id) ? makeRiddle(c.id, o.id, offered.map((x) => x.id), seatGemsNow) : null);
+          const riddle = usual ?? (riddlesOn && seat && c.kind2 !== 'bar' && !reg && !group && isRiddleGuest(c.id) ? makeRiddle(c.id, o.id, offered.map((x) => x.id), seatGemsNow) : null);
           const order1: GuestOrder = isRequest ? { ...order, request: true } : order;
           c = { ...c, phase: 'order', reaction: choice.reaction, patienceMs: c.kind2 === 'bar' ? BAR_PATIENCE_MS : guestPatienceOf(bonusesOf(s.player)), warned: false, order: riddle ? { ...order1, riddle } : order1 };
           events.push({ t: 'order', guestId: c.id, item: o.id, price: o.price, reaction: choice.reaction, ...(choice.refused ? { refused: choice.refused.id } : {}), ...(riddle ? { riddle: riddle.text } : {}) });
@@ -842,7 +861,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
         }
       }
     } else if (c.phase === 'order') {
-      if (w.playerHere && !learning) {
+      if (w.playerHere && !learning && !c.wishGroup) {
         c = { ...c, patienceMs: c.patienceMs - dtMs };
         if (!c.warned && c.patienceMs <= (c.kind2 === 'bar' ? BAR_PATIENCE_WARN_MS : GUEST_PATIENCE_WARN_MS)) {
           c = { ...c, warned: true };
@@ -993,6 +1012,12 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
     s = goal.state;
     events.push({ t: 'say', guestId: goal.guestId, text: goal.text });
   }
+  // A GROUP WITH A WISH: all served = their renown, once; everybody gone unserved = the note hangs there again (wishGroup.ts; no rng).
+  const wish = stepWishGroup(s, at);
+  if (wish) {
+    s = wish.state;
+    if (wish.done) events.push({ t: 'wish_group', ...wish.done });
+  }
   if (changed) events.unshift({ t: 'guests', guests: out });
   // D-TR15: packed house marks and the full-house party (packedHouse.ts; xp only, no money).
   if (PACKED_HOUSE_ENABLED) {
@@ -1035,6 +1060,15 @@ export function settleOnEnter(state: GameState, w: TavernWorld, rng: Rng): GameS
     guests.push({ ...c, seat: { uid: seat.uid, index: seat.index }, x: seat.x, y: seat.y, facing: seat.facing, path: [], seated: true, phase: 'settle', waitMs: wait + (isDawdler(c, state.tavern.renown ?? 0, true) ? dawdleMs(c.id) : 0) });
   }
   return withTavern(state, { guests, nextGuestInMs: Math.max(state.tavern.nextGuestInMs, GUEST_LEAD_MS) });
+}
+
+/** These guests walk out now (they were asked to come another time): their open order and queue place go, no unhappy mark. */
+export function sendHome(state: GameState, w: TavernWorld, ids: readonly number[]): GameState {
+  const g = npcGrid(w.grid, guestZones(w.items, w.room));
+  const guests = state.tavern.guests.map((c): Guest =>
+    ids.includes(c.id) ? { ...c, phase: 'leave', seat: null, seated: false, order: null, waitMs: 0, path: isOutside(w.room, c) ? [exitOutside(w.room)] : [...npcPath(g, c, leaveSpot(w.room)), exitOutside(w.room)] } : c,
+  );
+  return withTavern(state, { guests, serveQueue: state.tavern.serveQueue.filter((id) => !ids.includes(id)) });
 }
 
 /** Walking guests get a new path to where they were going (the furniture changed). */

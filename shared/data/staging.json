@@ -22,6 +22,7 @@
     { "id": "showcase", "renown": 1240, "title": "Showcase pieces", "line": "Show off your best catch and finds on a curio shelf or plaque.", "how": "Place a showcase piece and fill it." },
     { "id": "bench", "renown": 1320, "title": "The bench", "line": "Lay things on the workshop bench and find hidden recipes.", "how": "Open Menu, Workshop, then the Bench tab." },
     { "id": "trophies", "renown": 1400, "title": "Trophies", "line": "Fill a Book set and take its trophy: decor to show off.", "how": "Open Menu, Book, then the Trophies tab." },
-    { "id": "bardsBeat", "renown": 1500, "title": "The bard's beat", "line": "A travelling bard drops by: stay for his set to learn his tune.", "how": "Keep the tavern open with guests seated. His tunes join Bard's Beat (tap the register, Tavern fun)." }
+    { "id": "bardsBeat", "renown": 1500, "title": "The bard's beat", "line": "A travelling bard drops by: stay for his set to learn his tune.", "how": "Keep the tavern open with guests seated. His tunes join Bard's Beat (tap the register, Tavern fun)." },
+    { "id": "wishGroup", "renown": 1560, "title": "Groups with a wish", "line": "Now and then a small group leaves a note at your door: what they would like to see, and what they would like to eat or drink.", "how": "Tap the note by your front door. Get it ready, then let them come when it suits you. There is no hurry." }
   ]
 }

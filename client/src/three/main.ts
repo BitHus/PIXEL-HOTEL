@@ -250,6 +250,11 @@ async function start(): Promise<void> {
     pickBlock: (s) => blocks.pickUpAt(s),
   });
   build.setItems(await api.getItems());
+  // Read first: a piece bought a moment ago may not be in the list yet.
+  tavern.wish.placeWith(async (id) => {
+    build.setItems(await api.getItems());
+    build.startPlacing(id);
+  });
   hud.addButton(build.build.button);
 
   // Blocks and plants (every room but the lakeside): place, stack, punch, plant, harvest, splice.

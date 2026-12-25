@@ -35,6 +35,7 @@ export function visitorsFoldLines(v: VisitorsView): string[] {
   const lines: string[] = [];
   lines.push(v.chalk ?? `A notable visitor comes from renown rank ${v.fromRank}.`);
   for (const r of v.rows) lines.push(r.met ? `${r.name}, ${r.title}: "${r.signature}"` : r.thisWeek ? `${r.name} (this week): wants ${r.wish}` : '???');
+  lines.push(...v.groups);
   if (v.critic) lines.push(`House critic: menu ${v.critic.menu}, comfort ${v.critic.comfort}, service ${v.critic.service}. "${v.critic.quote}"`);
   if (v.hints > 0) lines.push(`Botanist's pages: ${v.hints}`);
   if ((v.tips ?? 0) > 0) lines.push(`Angler's tips: ${v.tips}`);

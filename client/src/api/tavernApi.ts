@@ -104,6 +104,11 @@ import {
   type EveningRefusal,
   type EveningWhich,
   noteEveningWish,
+  inviteWishGroup,
+  sendWishGroupOff,
+  wishGroupView,
+  type WishGroupRefusal,
+  type WishGroupView,
   type WeekCravings,
   rampGuestLimit,
   settleOnEnter,
@@ -414,6 +419,30 @@ export const tavernApi = {
     const lost = clawTokensLostBy(h.state, r.state, CLAW_TOKENS_COMMISSION); // AD7 #9
     h.commit(r.state);
     return { gems: r.gems, renown: r.renown, ...(r.tickets > 0 ? { tickets: r.tickets } : {}), ...(lost > 0 ? { tokensLost: lost } : {}) };
+  },
+
+  /** A GROUP WITH A WISH (wishGroup.ts): the note at the door, or the group that is inside. */
+  async getWishGroup(h: LocalGameAPI): Promise<WishGroupView | null> {
+    return structuredClone(wishGroupView(h.state));
+  },
+
+  /** 'Let them come': three guests walk up to the door. */
+  async inviteWishGroup(h: LocalGameAPI): Promise<{ ok: true; waiting: boolean } | { refused: WishGroupRefusal }> {
+    if (!h.inTavern()) return { refused: 'away' };
+    const r = inviteWishGroup(h.state, tavernApi.tavernWorld(h, h.state), h.rng, h.now());
+    if ('refused' in r) return r;
+    h.commit(r.state);
+    h.emitTavern({ t: 'guests', guests: structuredClone(r.state.tavern.guests) });
+    return { ok: true, waiting: r.waiting };
+  },
+
+  /** 'Another time': no cost, no unhappy guest. */
+  async declineWishGroup(h: LocalGameAPI): Promise<boolean> {
+    const next = sendWishGroupOff(h.state, tavernApi.tavernWorld(h, h.state), h.now());
+    if (!next) return false;
+    h.commit(next);
+    h.emitTavern({ t: 'guests', guests: structuredClone(next.tavern.guests) });
+    return true;
   },
 
   /** GUEST OF THE EVENING (eveningGuest.ts): today's guest and wish, plus the one missed wish; the first look of a day notes the wish (it can stay open). */
