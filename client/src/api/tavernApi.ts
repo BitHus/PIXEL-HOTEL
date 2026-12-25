@@ -427,13 +427,13 @@ export const tavernApi = {
   },
 
   /** 'Let them come': three guests walk up to the door. */
-  async inviteWishGroup(h: LocalGameAPI): Promise<{ ok: true } | { refused: WishGroupRefusal }> {
+  async inviteWishGroup(h: LocalGameAPI): Promise<{ ok: true; waiting: boolean } | { refused: WishGroupRefusal }> {
     if (!h.inTavern()) return { refused: 'away' };
     const r = inviteWishGroup(h.state, tavernApi.tavernWorld(h, h.state), h.rng, h.now());
     if ('refused' in r) return r;
     h.commit(r.state);
     h.emitTavern({ t: 'guests', guests: structuredClone(r.state.tavern.guests) });
-    return { ok: true };
+    return { ok: true, waiting: r.waiting };
   },
 
   /** 'Another time': no cost, no unhappy guest. */

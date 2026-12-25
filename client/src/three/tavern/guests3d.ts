@@ -507,6 +507,12 @@ export class GuestViews3d {
     for (const o of near.slice(0, count)) this.momentOf(o.v, g, ms);
   }
 
+  /** These guests do the same thing together (a group that was served). */
+  together(ids: readonly number[], g: 'cheer' | 'wave' | 'drum', ms = 2400): void {
+    if (!this.root.visible) return;
+    for (const [id, v] of this.views) if (ids.includes(id)) this.momentOf(v, g, ms);
+  }
+
   get count(): number {
     return this.views.size;
   }

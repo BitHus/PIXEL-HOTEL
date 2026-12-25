@@ -466,7 +466,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async claimRenownRank(rank: number): Promise<{ gift: string | null; wear?: string; tokensLost?: number } | null> { return tavernApi.claimRenownRank(this, rank); }
   async getCommissionBoard(tzOffsetMin: number): Promise<CommissionBoard> { return tavernApi.getCommissionBoard(this, tzOffsetMin); }
   async getWishGroup(): Promise<WishGroupView | null> { return tavernApi.getWishGroup(this); }
-  async inviteWishGroup(): Promise<{ ok: true } | { refused: WishGroupRefusal }> { return tavernApi.inviteWishGroup(this); }
+  async inviteWishGroup(): Promise<{ ok: true; waiting: boolean } | { refused: WishGroupRefusal }> { return tavernApi.inviteWishGroup(this); }
   async declineWishGroup(): Promise<boolean> { return tavernApi.declineWishGroup(this); }
   async getEveningGuest(): Promise<EveningGuestView | null> { return tavernApi.getEveningGuest(this); }
   async giveEveningWish(which?: EveningWhich): Promise<EveningGift | { refused: EveningRefusal }> { return tavernApi.giveEveningWish(this, which); }

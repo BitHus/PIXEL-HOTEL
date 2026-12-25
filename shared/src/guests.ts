@@ -132,6 +132,7 @@ import { blockRemark, wornRemark } from './regularRemark.ts';
 import { worldAskStep } from './regularWorldAsk.ts';
 import { eveningWishLine } from './eveningGuest.ts';
 import { noteWishServed, stepWishGroup, wishGroupOf, wishGroupOffers } from './wishGroup.ts';
+import { stepWishArrival } from './wishGroupArrive.ts';
 import { showMeStep } from './regularShowMe.ts';
 import { askHint, favouriteSeat, noteRequestServed, regularLook, requestDue, requestLine, tellStory, usualDue, usualRiddle } from './regularsStory.ts';
 import type { FurnitureItem, MaterialId, Player, Point, Reaction, Rng, SeenMap } from './types.ts';
@@ -482,6 +483,13 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
   };
   const leave = (c: Guest): Guest => ({ ...c, phase: 'leave', seat: null, seated: false, order: null, waitMs: 0, path: exit(c) });
 
+  // A GROUP WITH A WISH that was invited while the tables were taken: they come first (wishGroupArrive.ts; no rng while they wait).
+  const invited = stepWishArrival(s, w, rng, at);
+  if (invited?.came) {
+    s = invited.state;
+    changed = true;
+  }
+
   // The guest timer.
   const ramp = rampOf(s);
   const rampOn = w.guestRamp ?? GUEST_RAMP_ENABLED;
@@ -490,7 +498,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
   const clock = s.tavern.nextGuestInMs;
   let left = (w.playerHere && s.tavern.closed !== true ? rampClock(clock, ramp, s.tavern.guests.length, rampOn) : clock) - dtMs;
   // GUEST RAMP C (breather): no new group while too many guests have not started eating yet (guestRamp.ts rampOpenMax).
-  const openFull = openGuests(s.tavern.guests) >= rampOpenMax(ramp, night, rampOn);
+  const openFull = invited?.hold === true || openGuests(s.tavern.guests) >= rampOpenMax(ramp, night, rampOn);
   // Owner 4 Dec: nothing to serve now or soon = nobody comes; the clock waits at 0, so a restock brings ONE group (serveReady.ts).
   // The closed sign keeps its own rule (the timer runs, nobody comes). No rng is used here.
   const waitsForMenu = left <= 0 && s.tavern.closed !== true && ((w.waitForMenu ?? GUESTS_WAIT_FOR_MENU) && !canServeSoon(s) || openFull);

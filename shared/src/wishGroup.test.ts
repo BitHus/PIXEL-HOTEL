@@ -165,6 +165,34 @@ describe('wish group: the visit', () => {
     const full = play({ ...dry, tavern: { ...dry.tavern, taps } }, (x) => openOrders(x.tavern).length === 3, false);
     expect(openOrders(full.s.tavern).length).toBe(3);
   });
+  it('every table taken: they wait, nobody new comes before them, and they walk in when it empties', () => {
+    const base = furnished(later());
+    const theirs = invite(base).tavern.guests[0]!;
+    const seat = tavernSeats(base.items, base.tavern.roomId).find((k) => k.uid === theirs.seat!.uid && k.index === theirs.seat!.index)!;
+    const s0 = { ...base, tavern: { ...base.tavern, nextGuestInMs: 0 } };
+    // One ordinary guest sits at the only long table.
+    const one = { ...theirs, id: -500, wishGroup: undefined, phase: 'order' as const, seated: true, path: [], x: seat.x, y: seat.y, order: { item: 'root_ale' as const, price: 5 } };
+    const taken = { ...s0, tavern: { ...s0.tavern, guests: [one] } } as unknown as GameState;
+    const r = inviteWishGroup(taken, world(taken), seededRng(1), 0);
+    if ('refused' in r) throw new Error(r.refused);
+    expect(r.waiting).toBe(true);
+    expect(wishGroupView(r.state)).toMatchObject({ coming: true, here: false });
+    const held = play(r.state, () => false, false, 60_000).s;
+    expect(held.tavern.guests.length).toBe(1);
+    const came = play({ ...held, tavern: { ...held.tavern, guests: [] } }, (x) => wishGroupHere(x.player.seen) !== null, false, 5_000).s;
+    expect(came.tavern.guests.filter((g) => g.wishGroup).length).toBe(3);
+    expect(Object.keys(came.player.seen).some((k) => k.startsWith('wishgroup:wait'))).toBe(false);
+    // Something missing meanwhile: the evening goes on, ordinary guests keep coming.
+    const missing = { ...r.state, tavern: { ...r.state.tavern, guests: [], taps: r.state.tavern.taps.map((t) => ({ ...t, mugs: 2 })) } };
+    expect(play(missing, (x) => x.tavern.guests.length > 0, false, 3 * 60_000).s.tavern.guests.length).toBeGreaterThan(0);
+    // Another time also takes a waiting group away.
+    expect(wishGroupView(sendWishGroupOff(r.state, world(r.state), 1)!)).toBeNull();
+  });
+  it('no way to the seats is said at once, never a wait that keeps guests out', () => {
+    const s = furnished(later());
+    const w = world(s);
+    expect(inviteWishGroup(s, { ...w, grid: { ...w.grid, blocked: w.grid.blocked.map(() => true) } as typeof w.grid }, seededRng(1), 0)).toEqual({ refused: 'blocked' });
+  });
   it('another time while they are inside: they walk out, nothing is lost, no unhappy guest', () => {
     const waiting = play(invite(furnished(later())), (x) => openOrders(x.tavern).length === 3, false).s;
     const off = sendWishGroupOff(waiting, world(waiting), waiting.tavern.updatedAt)!;

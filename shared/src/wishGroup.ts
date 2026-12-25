@@ -7,7 +7,8 @@
 // One note at a time; the next one after WISH_GROUP_GAP_SERVED more orders served, the groups in turn.
 // STATE: Player.seen (no SAVE bump): 'wishgroup:turn' (count = groups done or sent off: whose turn it is), 'wishgroup:since' (count = orders
 // served when the last one ended), 'wishgroup:here:<id>' (they are inside; count = orders handed to them), 'wishgroup:met:<id>' (count =
-// visits). Plus Guest.wishGroup, runtime like Guest.regular. Pure: the time is passed in.
+// visits), 'wishgroup:wait:<id>' (invited while the tables were taken: they walk in once one is free, and nobody new comes before them).
+// Plus Guest.wishGroup, runtime like Guest.regular. Pure: the time is passed in.
 
 import data from '../data/wishGroups.json';
 import type { AvatarLook } from './avatar.ts';
@@ -54,6 +55,7 @@ export const wishGroupOf = (id: string | undefined): WishGroup | undefined => WI
 export const WISH_TURN_KEY = 'wishgroup:turn';
 export const WISH_SINCE_KEY = 'wishgroup:since';
 export const wishHereKey = (id: string): string => `wishgroup:here:${id}`;
+export const wishWaitKey = (id: string): string => `wishgroup:wait:${id}`;
 export const wishMetKey = (id: string): string => `wishgroup:met:${id}`;
 
 /** The clothes of the group's member k. */
@@ -124,6 +126,8 @@ export interface WishGroupView {
   note: string;
   /** False = the note at the door; true = they are inside. */
   here: boolean;
+  /** Invited; they walk in as soon as a table is free. */
+  coming: boolean;
   /** Inside: orders handed over so far. */
   served: number;
   size: number;
@@ -155,20 +159,17 @@ export function wishGroupView(state: GameState, enabled = WISH_GROUP_ENABLED): W
   });
   const here = isSeen(state.player.seen, wishHereKey(g.id));
   return {
-    id: g.id, name: g.name, note: g.note, here, served: here ? seenCount(state.player.seen, wishHereKey(g.id)) : 0, size: WISH_GROUP_SIZE, needs,
+    id: g.id, name: g.name, note: g.note, here, coming: !here && isSeen(state.player.seen, wishWaitKey(g.id)), served: here ? seenCount(state.player.seen, wishHereKey(g.id)) : 0, size: WISH_GROUP_SIZE, needs,
     ready: needs.every((n) => n.ok), tableFree: wishGroupSeats(freeTavernSeats(state.tavern, seats)) !== null, renown: WISH_GROUP_RENOWN,
   };
 }
 
 const withSeen = (state: GameState, seen: SeenMap): GameState => ({ ...state, player: { ...state.player, seen } });
-const without = (seen: SeenMap, key: string): SeenMap => {
-  const { [key]: _gone, ...rest } = seen;
-  return rest;
-};
+const without = (seen: SeenMap, ...keys: string[]): SeenMap => Object.fromEntries(Object.entries(seen).filter(([k]) => !keys.includes(k)));
 
 /** The group's turn is over (they came, or were sent off): the next note after WISH_GROUP_GAP_SERVED more orders. */
 function endTurn(state: GameState, id: string, at: number): GameState {
-  const seen = addSeen(without(state.player.seen, wishHereKey(id)), WISH_TURN_KEY, 1, at);
+  const seen = addSeen(without(state.player.seen, wishHereKey(id), wishWaitKey(id)), WISH_TURN_KEY, 1, at);
   return withSeen(state, { ...seen, [WISH_SINCE_KEY]: { count: servedTotal(seen), firstSeenAt: at } });
 }
 

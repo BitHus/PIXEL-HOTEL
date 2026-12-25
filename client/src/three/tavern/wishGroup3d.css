@@ -1,0 +1,15 @@
+/* A GROUP WITH A WISH: the card of the note at the door (Lantern Dark). */
+#ui .wish-group-panel .panel-body { display: flex; flex-direction: column; gap: 8px; font-family: var(--font), sans-serif; }
+#ui .wish-group-panel .panel-body > * { flex: none; }
+#ui .wish-group-panel .wish-faces { display: flex; justify-content: center; gap: 10px; }
+#ui .wish-group-panel .wish-face { width: 56px; height: 56px; }
+#ui .wish-group-panel .wish-note { margin: 0; text-align: center; color: var(--ui-text, #ead4aa); font-size: var(--fs-md, 15px); line-height: 1.4; }
+#ui .wish-group-panel .wish-rows[hidden], #ui .wish-group-panel .wish-come[hidden] { display: none; }
+#ui .wish-group-panel .wish-row .catalog-info { flex: 1 1 0; min-width: 0; }
+#ui .wish-group-panel .wish-row .catalog-sub { white-space: normal; }
+#ui .wish-group-panel .wish-count { flex: none; color: var(--ui-muted); font-size: var(--fs-sm, 13px); }
+#ui .wish-group-panel .wish-row.ok .wish-count { color: #63c74d; }
+#ui .wish-group-panel .wish-place { flex: none; min-height: 44px; min-width: 60px; }
+#ui .wish-group-panel .wish-line { text-align: center; white-space: normal; }
+#ui .wish-group-panel .wish-come, #ui .wish-group-panel .wish-later { min-height: 44px; width: 100%; }
+#ui .wish-group-panel .wish-later { background: none; border-color: transparent; box-shadow: none; color: var(--ui-muted); }

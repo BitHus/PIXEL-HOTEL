@@ -702,8 +702,8 @@ export interface GameAPI extends RealmGameAPI {
   giveEveningWish(which?: EveningWhich): Promise<EveningGift | { refused: EveningRefusal }>;
   /** A GROUP WITH A WISH (wishGroup.ts): the note at the door (or the group that is inside): what they ask for and what is ready. Null = no note. */
   getWishGroup(): Promise<WishGroupView | null>;
-  /** 'Let them come': the group walks in (only in the tavern, with everything ready and room at one table), or why not. */
-  inviteWishGroup(): Promise<{ ok: true } | { refused: WishGroupRefusal }>;
+  /** 'Let them come': the group walks in, or (`waiting`) comes as soon as a table is free; or why not (only in the tavern, with everything ready). */
+  inviteWishGroup(): Promise<{ ok: true; waiting: boolean } | { refused: WishGroupRefusal }>;
   /** 'Another time': the note goes, at no cost; members inside who are not eating walk out. False = no note. */
   declineWishGroup(): Promise<boolean>;
   /** K1 slice 6: the cravings chalkboard: this week and the next two (shown from renown rank 2; open = the pay counts). */
