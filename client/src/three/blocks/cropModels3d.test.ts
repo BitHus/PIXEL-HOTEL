@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { CROP_TYPES as CROPS, type Plant } from '@pixel-hotel/shared';
-import { isSheetCrop } from './cropSheet3d.ts';
 import { plantState } from './plantLooks.ts';
 import { CROP_MODEL_IDS, CROP_TRI_BUDGET, cropModel, cropOfSeedModel, GLOWING, type CropStage } from './cropModels3d.ts';
 
@@ -41,11 +40,8 @@ describe('FV2 crop models', () => {
     }
   });
 
-  it('the crops of the sheet have a half grown look between young and ripe, in the same budget', () => {
-    const half = CROP_MODEL_IDS.filter((id) => cropModel(id, 'half'));
-    expect(half).toEqual(CROP_MODEL_IDS.filter(isSheetCrop));
-    expect(half).toHaveLength(10);
-    for (const id of half) {
+  it('every crop has a half grown look between young and ripe, in the same budget', () => {
+    for (const id of CROP_MODEL_IDS) {
       const x = stats(cropModel(id, 'half')!);
       expect(x.tris, id).toBeLessThanOrEqual(CROP_TRI_BUDGET);
       expect(x.calls, id).toBe(1);
