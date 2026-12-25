@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { carnivalClock, carnivalGateSign, carnivalOnOf } from './carnival.ts';
 import {
-  CARNIVAL_TICKET, CARNIVAL_TOKEN, carnivalProblemLine, carnivalTickets, carnivalTokens, carnivalView, carnivalWinLine, carnivalWinScore, carnivalWon,
+  CARNIVAL_TICKET, CARNIVAL_TOKEN, carnivalProblemLine, carnivalTickets, carnivalTokens, carnivalView, carnivalWinLine, carnivalRestart, carnivalWinScore, carnivalWon,
   drawCarnivalPrize, finishCarnivalGame, startCarnivalGame,
 } from './carnivalGames.ts';
 import {
@@ -279,5 +279,19 @@ describe('the town exit that leads to the carnival (data: stalls.json town.exits
     // The town map's own exit rule follows the flag: a road for later while off, the walk to the grounds while on.
     expect(townExitWalk('east', false)).toBeNull();
     expect(townExitWalk('east', true)).not.toBeNull();
+  });
+});
+
+describe('one ticket is one round (SPEELTEST 25 DEC: Play again restarted a paid round for free)', () => {
+  it('a paid round that has begun never starts over', () => {
+    expect(carnivalRestart({ paid: true, offered: false, begun: true })).toBe('none');
+    expect(carnivalRestart({ paid: true, offered: false, begun: false })).toBe('free'); // the first start of the round
+  });
+  it('after it the next round takes a ticket, begun or not', () => {
+    expect(carnivalRestart({ paid: false, offered: true, begun: true })).toBe('ticket');
+    expect(carnivalRestart({ paid: false, offered: true, begun: false })).toBe('ticket');
+  });
+  it('in the tavern every restart is free', () => {
+    for (const begun of [true, false]) expect(carnivalRestart({ paid: false, offered: false, begun })).toBe('free');
   });
 });

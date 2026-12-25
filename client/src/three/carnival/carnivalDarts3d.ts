@@ -13,7 +13,7 @@ import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { audio3d } from '../audio/audio3d.ts';
-import { againLabel, paidAgain, registerMinigame, reportMinigame } from './minigameBus.ts';
+import { againButton, mayRestart, registerMinigame, reportMinigame } from './minigameBus.ts';
 
 export interface CarnivalDartsHooks {
   /** The device storage for the bests. Without it the bests last for the session. */
@@ -97,9 +97,8 @@ export function setupCarnivalDarts3d(ui: HTMLElement, panels: Panels, h: Carniva
     note.textContent = dartsEndLine(total, after);
     showBest();
     if (after.newAllTime) h.toast?.(`New best: ${total} points!`);
-    again.hidden = false;
     reportMinigame('darts', total);
-    again.textContent = againLabel('darts', 'Throw again'); // the next round takes a ticket (the booth offers it)
+    againButton(again, 'darts', 'Throw again', true); // the next round takes a ticket (the booth offers it)
   }
 
   board.addEventListener('pointerdown', (e) => {
@@ -134,8 +133,7 @@ export function setupCarnivalDarts3d(ui: HTMLElement, panels: Panels, h: Carniva
     throwDart({ x: 0, y: 1 }, 0.5 + 0.5 * Math.abs(Math.sin(performance.now() / 600)));
   });
   again.addEventListener('click', () => {
-    if (thrown >= CARNIVAL_DARTS_PER_ROUND && paidAgain('darts')) return;
-    reset();
+    if (mayRestart('darts', thrown > 0)) reset();
   });
   closeBtn.addEventListener('click', () => panels.close());
 

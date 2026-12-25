@@ -1,7 +1,7 @@
 // L2c: a tiny bus between the tavern's minigames and the carnival booths. A minigame says "a round ended with this score"
 // (reportMinigame, one line in its finish); the carnival listens while a paid round runs (carnival3d.ts). Nobody listening = nothing
 // happens: in the tavern the games stay free, score-only fun. No rules, no rewards here.
-import type { CarnivalGameId } from '@pixel-hotel/shared';
+import { carnivalRestart, type CarnivalGameId, type CarnivalRestart } from '@pixel-hotel/shared';
 
 type Listener = (game: CarnivalGameId, score: number) => void;
 const listeners = new Set<Listener>();
@@ -23,33 +23,43 @@ export function onMinigame(fn: Listener): () => void {
   return () => listeners.delete(fn);
 }
 
-// ---------- the next paid round: a game's own 'Play again' after a carnival round ----------
-// After a paid booth round the game's panel stays open with its own restart button; a free restart there would count for nothing.
-// While the carnival offers the next round (offerPaidAgain), that button reads PAID_AGAIN_LABEL and a restart from the game-over
-// state goes to the carnival instead (it takes the next ticket through the GameAPI). Cleared when the panel closes.
+// ---------- one ticket is one round: a game's own restart button at a booth ----------
+// While a round a ticket paid for is played (setPaidRound) the game offers no restart at all; once it is over the carnival offers the next
+// ticketed round (offerPaidAgain) and the button reads PAID_AGAIN_LABEL and goes to the carnival. The offer stays while the panel is open,
+// also when it was refused (no ticket left): there is never a free round behind it. The rule: shared carnivalGames.ts carnivalRestart.
 
 /** The restart button's words while the next ticketed round is offered. */
 export const PAID_AGAIN_LABEL = 'Again: 1 ticket';
-const paid = new Map<CarnivalGameId, () => void>();
+let paidRound: CarnivalGameId | null = null;
+const offers = new Map<CarnivalGameId, () => void>();
+
+/** The game whose paid round runs now (null = none). */
+export function setPaidRound(game: CarnivalGameId | null): void {
+  paidRound = game;
+}
 
 /** The carnival offers (run) or takes back (null) the next ticketed round of `game`. */
 export function offerPaidAgain(game: CarnivalGameId, run: (() => void) | null): void {
-  if (run) paid.set(game, run);
-  else paid.delete(game);
+  if (run) offers.set(game, run);
+  else offers.delete(game);
 }
 
-/** The restart button's words: PAID_AGAIN_LABEL while the next ticketed round is offered, else the game's own. */
-export function againLabel(game: CarnivalGameId, free: string): string {
-  return paid.has(game) ? PAID_AGAIN_LABEL : free;
+/** What a restart of `game` may do now. `begun` = the round has started (or has just ended). */
+export const restartOf = (game: CarnivalGameId, begun: boolean): CarnivalRestart =>
+  carnivalRestart({ paid: paidRound === game, offered: offers.has(game), begun });
+
+/** The player asks for a (re)start: true = the game may start by itself; false = it does nothing (the carnival took it, or a paid round runs). */
+export function mayRestart(game: CarnivalGameId, begun: boolean): boolean {
+  const r = restartOf(game, begun);
+  if (r === 'ticket') offers.get(game)?.();
+  return r === 'free';
 }
 
-/** A restart from the game-over state: true = the carnival took it (the next ticketed round starts there; the game does nothing). */
-export function paidAgain(game: CarnivalGameId): boolean {
-  const run = paid.get(game);
-  if (!run) return false;
-  paid.delete(game);
-  run();
-  return true;
+/** The restart button for this moment: its words, and gone while a paid round is played. */
+export function againButton(b: HTMLButtonElement, game: CarnivalGameId, free: string, begun: boolean): void {
+  const r = restartOf(game, begun);
+  b.hidden = r === 'none';
+  b.textContent = r === 'ticket' ? PAID_AGAIN_LABEL : free;
 }
 
 // ---------- openers: how a booth starts a game that lives somewhere else (the tavern's panels) ----------

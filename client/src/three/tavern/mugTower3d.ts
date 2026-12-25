@@ -8,8 +8,9 @@ import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
+import { boardFont } from './boardFont.ts';
 import { audio3d } from '../audio/audio3d.ts';
-import { againLabel, paidAgain, reportMinigame } from '../carnival/minigameBus.ts';
+import { againButton, mayRestart, reportMinigame } from '../carnival/minigameBus.ts';
 import { FIELD, bestLine, dropMug, endLine, heightOf, newTower, recordBest, slideSpeed, sliderX, swayAt, type DropKind, type TowerState } from './mugTower.ts';
 
 export interface MugTower3dHooks {
@@ -26,6 +27,9 @@ const VIEW_H = 125;
 const MUG_H = 12;
 const BAR_Y = 106;
 const GAP = 12;
+/** Board px (fine enough for crisp words) and the outline's px. */
+const BOARD_W = 400;
+const LINE = 2;
 const FALL_MS = 130;
 const col = (i: number): string => PALETTE[i]!;
 
@@ -49,8 +53,8 @@ export function setupMugTower3d(ui: HTMLElement, h: MugTower3dHooks) {
   const shell = panelShell(ui, 'mug-tower-panel', 'Mug Tower');
   const chalk = el('div', 'catalog-sub mug-chalk', bestLine(best));
   const canvas = el('canvas', 'mug-board');
-  canvas.width = 200;
-  canvas.height = Math.round((200 * VIEW_H) / FIELD);
+  canvas.width = BOARD_W;
+  canvas.height = Math.round((BOARD_W * VIEW_H) / FIELD);
   canvas.setAttribute('aria-label', 'Mug Tower board. Tap to drop the mug.');
   const note = el('div', 'catalog-sub mug-note');
   shell.body.append(chalk, canvas, note);
@@ -85,7 +89,7 @@ export function setupMugTower3d(ui: HTMLElement, h: MugTower3dHooks) {
   const start = (now: number): void => {
     reset();
     phase = 'play';
-    again.textContent = 'Play again';
+    againButton(again, 'mug_tower', 'Play again', true);
     slideT0 = now;
     note.textContent = 'Tap to drop. A perfect landing keeps the mug whole.';
   };
@@ -112,7 +116,7 @@ export function setupMugTower3d(ui: HTMLElement, h: MugTower3dHooks) {
     }
     note.textContent = endLine(height, best, rec.isNewBest);
     reportMinigame('mug_tower', height); // L2c: a carnival booth may be listening (no reward here)
-    again.textContent = againLabel('mug_tower', 'Play again'); // after a paid booth round: the next round takes a ticket
+    againButton(again, 'mug_tower', 'Play again', true); // after a paid booth round: the next round takes a ticket
   }
 
   function drop(now: number): void {
@@ -145,7 +149,7 @@ export function setupMugTower3d(ui: HTMLElement, h: MugTower3dHooks) {
     const px = (v: number): number => Math.round(v * s);
     const left = x - w / 2;
     g.fillStyle = col(6);
-    g.fillRect(px(left) - 1, px(y) - 1, px(w) + 2, px(MUG_H) + 2); // outline
+    g.fillRect(px(left) - LINE, px(y) - LINE, px(w) + 2 * LINE, px(MUG_H) + 2 * LINE); // outline
     g.fillStyle = col(1);
     g.fillRect(px(left), px(y), px(w), px(MUG_H));
     g.fillStyle = col(3); // light from the top-left
@@ -160,7 +164,7 @@ export function setupMugTower3d(ui: HTMLElement, h: MugTower3dHooks) {
     }
     // handle on the right
     g.fillStyle = col(6);
-    g.fillRect(px(left + w) - 1, px(y + 1.6), px(2.4) + 2, px(MUG_H - 3.2));
+    g.fillRect(px(left + w) - LINE, px(y + 1.6), px(2.4) + 2 * LINE, px(MUG_H - 3.2));
     g.fillStyle = col(1);
     g.fillRect(px(left + w), px(y + 2.4), px(1.4), px(MUG_H - 4.8));
   }
@@ -171,7 +175,7 @@ export function setupMugTower3d(ui: HTMLElement, h: MugTower3dHooks) {
     g.fillStyle = col(24);
     g.fillRect(0, 0, canvas.width, canvas.height);
     g.fillStyle = col(6); // wall planks
-    for (let i = 0; i < 8; i++) g.fillRect(0, Math.round(((i * 17 + scrollOf()) % 140) * s), canvas.width, 1);
+    for (let i = 0; i < 8; i++) g.fillRect(0, Math.round(((i * 17 + scrollOf()) % 140) * s), canvas.width, LINE);
     const barTop = (BAR_Y + MUG_H + scrollOf()) * s; // the bar top
     g.fillStyle = col(5);
     g.fillRect(0, barTop, canvas.width, canvas.height - barTop);
@@ -199,18 +203,18 @@ export function setupMugTower3d(ui: HTMLElement, h: MugTower3dHooks) {
     for (const p of pieces) mug(p.x, p.y, p.w, false);
     for (const sp of sparkles) {
       g.fillStyle = sp.age % 0.2 < 0.1 ? col(11) : col(19);
-      g.fillRect(Math.round(sp.x * s), Math.round(sp.y * s), 2, 2);
+      g.fillRect(Math.round(sp.x * s), Math.round(sp.y * s), 4, 4);
     }
     if (flash > 0) {
       g.fillStyle = `rgba(254,231,97,${(flash * 0.25).toFixed(2)})`;
       g.fillRect(0, 0, canvas.width, canvas.height);
     }
     g.textAlign = 'center';
-    g.font = `bold ${Math.round(canvas.width * 0.09)}px var(--font, monospace)`;
+    g.font = `bold ${Math.round(canvas.width * 0.09)}px ${boardFont()}`;
     g.fillStyle = col(11);
     g.fillText(String(heightOf(tower)), canvas.width / 2, canvas.width * 0.13);
     if (phase !== 'play') {
-      g.font = `bold ${Math.round(canvas.width * 0.055)}px var(--font, monospace)`;
+      g.font = `bold ${Math.round(canvas.width * 0.055)}px ${boardFont()}`;
       g.fillStyle = col(19);
       g.fillText(phase === 'ready' ? 'Tap to start' : 'Tower down!', canvas.width / 2, canvas.width * 0.26);
     }
@@ -253,8 +257,7 @@ export function setupMugTower3d(ui: HTMLElement, h: MugTower3dHooks) {
   // The note line under the board is a 44 px tap area too (one thumb on a phone).
   note.addEventListener('pointerdown', tap);
   again.addEventListener('click', () => {
-    if (phase === 'over' && paidAgain('mug_tower')) return; // L2c: after a paid booth round the carnival offers the next ticketed one
-    start(performance.now());
+    if (mayRestart('mug_tower', phase !== 'ready')) start(performance.now()); // at a booth: one ticket, one tower
   });
   window.addEventListener('keydown', onKey, true);
 
@@ -264,7 +267,7 @@ export function setupMugTower3d(ui: HTMLElement, h: MugTower3dHooks) {
     () => {
       reset();
       phase = 'ready';
-      again.textContent = 'Play again';
+      againButton(again, 'mug_tower', 'Start', false);
       note.textContent = 'Tap to drop. Only what lands on the stack stays.';
       chalk.textContent = bestLine(best);
       last = performance.now();

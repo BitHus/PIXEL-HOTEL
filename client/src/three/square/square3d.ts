@@ -630,7 +630,7 @@ export function setupSquare3d(h: Square3dHooks) {
       return { id: talkLast, n: talkN };
     },
     /** TOWN MAP slice 1: the town map panel (e2e; the Worlds button opens it on the square). */
-    openTownMap: (): void => townMap.open(),
+    openTownMap: (lookFor?: 'beach' | 'carnival'): void => townMap.open(lookFor),
     /** The arch's middle (e2e: walk out to South Beach). */
     archMid: (): Point => {
       const r = southRect();

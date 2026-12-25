@@ -41,8 +41,8 @@ export const CARNIVAL_PET_IDS: readonly string[] = ['pet_ember_mouse', 'pet_lant
 /** The grounds' room id (a data room like the castle square: negative, never saved). */
 export const CARNIVAL_ROOM_ID = -101;
 /** The score a paid round needs for ONE prize token, per booth game (darts = total of CARNIVAL_DARTS_PER_ROUND darts, mug tower = mugs,
- *  bowling = points, bard's beat = best streak, claw = prizes lifted out). A win pays a token, never gems or gold. */
-export const CARNIVAL_WIN_SCORE = { darts: 60, claw: 1, bard_beat: 8, mug_tower: 8, bowling: 20 } as const;
+ *  bowling = points (25 Dec: 20 -> 26, together with the leaning lanes of barrelBowling.ts: a steady hand wins, one swipe repeated does not), bard's beat = best streak, claw = prizes lifted out). A win pays a token, never gems or gold. */
+export const CARNIVAL_WIN_SCORE = { darts: 60, claw: 1, bard_beat: 8, mug_tower: 8, bowling: 26 } as const;
 /** Darts thrown in one paid round at the darts booth. */
 export const CARNIVAL_DARTS_PER_ROUND = 3;
 /** GATE (balanceFaucets carnivalTicketGate): the average gems one ticket can turn into (odds x gem prizes) must stay at or under this. */

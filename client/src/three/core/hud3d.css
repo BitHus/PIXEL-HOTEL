@@ -933,7 +933,7 @@ body.house-roaring #ui .hud3d-sign.on > .pixel-icon {
 #ui .bowl-lane {
   display: block;
   width: 100%;
-  max-width: 164px;
+  max-width: 204px;
   margin: 0 auto;
   image-rendering: pixelated;
   touch-action: none;
@@ -960,6 +960,11 @@ body.house-roaring #ui .hud3d-sign.on > .pixel-icon {
 #ui .bowl-frame.now {
   border-style: solid;
   border-color: #fee761;
+}
+
+/* The last frame holds three boxes. */
+#ui .bowl-frame:nth-child(3) {
+  flex: 1.5;
 }
 
 #ui .bowl-total {

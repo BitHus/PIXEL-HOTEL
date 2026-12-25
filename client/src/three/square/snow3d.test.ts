@@ -6,12 +6,12 @@ import { createNewPlayer, squareScene, SNOW_BURST, type GameAPI, type Point } fr
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { createSnowPlay3d, snowmanGeometry } from './snow3d.ts';
 
-type El = { hidden: boolean; className: string; style: Record<string, string>; children: El[]; append(...c: El[]): void; setAttribute(): void; addEventListener(): void; classList: { add(): void; remove(): void }; type?: string; title?: string; textContent?: string };
+type El = { hidden: boolean; className: string; style: Record<string, string>; children: El[]; append(...c: El[]): void; appendChild(c: El): void; setAttribute(): void; addEventListener(): void; classList: { add(): void; remove(): void }; type?: string; title?: string; textContent?: string };
 const fakeEl = (): El => {
-  const e: El = { hidden: false, className: '', style: {}, children: [], append: (...c) => void e.children.push(...c), setAttribute() {}, addEventListener() {}, classList: { add() {}, remove() {} } };
+  const e: El = { hidden: false, className: '', style: {}, children: [], append: (...c) => void e.children.push(...c), appendChild: (c) => void e.children.push(c), setAttribute() {}, addEventListener() {}, classList: { add() {}, remove() {} } };
   return e;
 };
-(globalThis as { document?: unknown }).document ??= { createElement: () => fakeEl() };
+(globalThis as { document?: unknown }).document ??= { createElement: () => fakeEl(), createElementNS: () => fakeEl() };
 
 function tris(root: THREE.Object3D): number {
   let n = 0;

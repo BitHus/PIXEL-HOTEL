@@ -9,10 +9,12 @@ export const PIN_COUNT = 6;
 export const FRAMES = 3;
 export const BALL_R = 3.4;
 export const PIN_R = 3;
+/** Between two neighbours in a row. */
+export const PIN_GAP = 9.6;
 export const BALL_START = { x: LANE_W / 2, y: 6 } as const;
 /** The biggest aim angle (rad) from straight ahead. */
 export const MAX_AIM = 0.3;
-export const MIN_SPEED = 58;
+export const MIN_SPEED = 26;
 export const MAX_SPEED = 118;
 /** Sideways pull (units/s^2) of a full bend. */
 export const CURVE_ACCEL = 13;
@@ -20,21 +22,54 @@ const STEP = 1 / 120;
 /** One recorded frame per this many steps (the view plays them at 60 fps). */
 const REC_EVERY = 2;
 const MAX_STEPS = 120 * 5;
-const KNOCK_BALL = 9;
-const KNOCK_PIN = 13;
+const KNOCK_BALL = 14;
+/** How hard one tankard must hit the next to tip it. These numbers were picked by sweeping them (25 Dec): one clean strike window of about
+ *  0.03 rad either side of the front tankard at a good power, fewer down step by step beside it, no strike when rolled softly or too hard. */
+const KNOCK_PIN = 16;
+/** Harder than this and the tankards fly off before they tip each other: every bit of power above it asks HARD_KNOCK more. */
+export const GOOD_POWER = { from: 0.7, to: 0.88 } as const;
+const HARD_FROM = 0.85;
+const HARD_KNOCK = 260;
 const PIN_FRICTION = 2.4;
 const BALL_FRICTION = 0.05;
-const BALL_MASS = 4;
+const BALL_MASS = 1.5;
 
 export interface Vec {
   x: number;
   y: number;
 }
 
+/**
+ * SPEELTEST 25 DEC (one straight swipe, repeated, was five strikes): every new set-up of tankards has its own lane. `shift` = how far the
+ * tankards stand beside the middle, `lean` = the sideways pull of the leaning floor (units/s^2, + = to the right). Both are DRAWN before the
+ * roll and follow a fixed list: no luck. A slow barrel is pulled further off its line than a fast one, so aim and power belong together.
+ */
+export interface LaneSet {
+  shift: number;
+  lean: number;
+}
+/** The set-ups of a game in order (a game has at most FRAMES + 2 fresh ones); the next game takes the next list. */
+export const LANES: readonly (readonly LaneSet[])[] = [
+  [{ shift: 0, lean: 32 }, { shift: 11, lean: 0 }, { shift: -12, lean: 14 }, { shift: 2, lean: -14 }, { shift: 6, lean: -30 }],
+  [{ shift: 8, lean: 0 }, { shift: 0, lean: 34 }, { shift: 8, lean: -30 }, { shift: -9, lean: 12 }, { shift: 3, lean: 16 }],
+  [{ shift: -9, lean: 0 }, { shift: 0, lean: -34 }, { shift: -8, lean: 28 }, { shift: 9, lean: 14 }, { shift: -4, lean: -14 }],
+];
+/** The lane of set-up `rack` (0 = the first) in game number `game` of this visit. */
+export function laneOf(game: number, rack: number): LaneSet {
+  const g = LANES[((game % LANES.length) + LANES.length) % LANES.length]!;
+  return g[rack % g.length]!;
+}
+/** What the player reads before the first roll at a set-up. */
+export function laneLine(l: LaneSet): string {
+  if (l.lean !== 0) return `The floor leans ${l.lean > 0 ? 'right' : 'left'}. Aim against it.`;
+  if (l.shift !== 0) return `The tankards stand to the ${l.shift > 0 ? 'right' : 'left'}.`;
+  return 'A level lane. Aim at the front tankard.';
+}
+
 /** The six tankards as a triangle: 1 in front, 2, then 3 at the back. Ids 0..5. */
-export function pinSpots(): Vec[] {
-  const c = LANE_W / 2;
-  const d = 7.2;
+export function pinSpots(shift = 0): Vec[] {
+  const c = LANE_W / 2 + shift;
+  const d = PIN_GAP;
   return [
     { x: c, y: 80 },
     { x: c - d / 2, y: 86 },
@@ -110,11 +145,12 @@ interface Body {
 type Pin = Body & { fallen: boolean; alive: boolean };
 
 /** The roll: simulate until everything rests; frames are for the view. `standing` marks which tankards (ids 0..5) are up. */
-export function simulateRoll(standing: readonly boolean[], input: RollInput, spotsIn?: readonly Vec[]): RollResult {
+export function simulateRoll(standing: readonly boolean[], input: RollInput, spotsIn?: readonly Vec[], lean = 0): RollResult {
   const spots = spotsIn ?? pinSpots();
   const speed = MIN_SPEED + (MAX_SPEED - MIN_SPEED) * input.power;
   const ball: Body = { x: BALL_START.x, y: BALL_START.y, vx: Math.sin(input.angle) * speed, vy: Math.cos(input.angle) * speed, r: BALL_R, m: BALL_MASS };
   const pins: Pin[] = spots.map((s, i) => ({ x: s.x, y: s.y, vx: 0, vy: 0, r: PIN_R, m: 1, fallen: false, alive: standing[i] === true }));
+  const knockPin = KNOCK_PIN + Math.max(0, input.power - HARD_FROM) * HARD_KNOCK;
   let gutter = false;
   let ballOn = true;
   const frames: RollFrame[] = [];
@@ -125,8 +161,8 @@ export function simulateRoll(standing: readonly boolean[], input: RollInput, spo
   for (let step = 1; step <= MAX_STEPS; step++) {
     if (ballOn) {
       if (!gutter) {
-        // the bend pulls sideways
-        ball.vx += input.curve * CURVE_ACCEL * STEP;
+        // the bend and the leaning floor pull sideways
+        ball.vx += (input.curve * CURVE_ACCEL + lean) * STEP;
         if (ball.x < BALL_R * 0.4 || ball.x > LANE_W - BALL_R * 0.4) gutter = true;
       }
       if (gutter) {
@@ -173,7 +209,7 @@ export function simulateRoll(standing: readonly boolean[], input: RollInput, spo
         const sb = Math.hypot(b.vx, b.vy);
         if ((a.fallen && sa < 2) || (b.fallen && sb < 2) || (sa < 2 && sb < 2)) continue;
         // the knock needs a real hit; both tankards of a hard hit fall (the chain)
-        if (collide(a, b, KNOCK_PIN, 0.6)) {
+        if (collide(a, b, knockPin, 0.2)) {
           a.fallen = true;
           b.fallen = true;
         }

@@ -1,5 +1,6 @@
 // BARREL BOWLING view (PLAN-FUN-MINIGAMES item 1, owner Q51): a score-only game from a row in the bar's Menu panel, next to Mug Tower.
-// Swipe up on the lane (phone) or drag and release (PC): the swipe sets aim and power, a bend in it curves the barrel. Space rolls straight (arrows aim).
+// Swipe up on the lane (phone) or drag and release (PC): the swipe sets aim and power, a bend in it curves the barrel. PC keys: left / right aim, up / down power, Space rolls.
+// Every set-up has its own lane (barrelBowling.ts LANES): the tankards stand beside the middle or the floor leans (the arrows on it point down the slope).
 // 3 frames of 2 rolls, a chalk scoreboard, the best total is a device pref (prefs.barrelBowlingBest). No rules in shared/, no save. The maths is barrelBowling.ts.
 import { PALETTE } from '@pixel-hotel/shared';
 import { loadPrefs, reduceShakeOn, savePrefs } from '../../api/prefs.ts';
@@ -8,11 +9,12 @@ import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
+import { boardFont } from './boardFont.ts';
 import { audio3d } from '../audio/audio3d.ts';
-import { againLabel, paidAgain, reportMinigame } from '../carnival/minigameBus.ts';
+import { againButton, mayRestart, reportMinigame } from '../carnival/minigameBus.ts';
 import {
-  BALL_R, BALL_START, FRAMES, LANE_L, LANE_W, MAX_AIM, PIN_COUNT, PIN_R, addRoll, bestLine, endLine, frameViews, isDone, newBowl, pathBend, pinSpots, position, recordBest,
-  rollKind, simulateRoll, swipeToInput, totalOf, type BowlState, type RollFrame, type RollInput, type Vec,
+  BALL_R, BALL_START, GOOD_POWER, LANE_L, LANE_W, MAX_AIM, PIN_COUNT, PIN_R, addRoll, bestLine, endLine, frameViews, isDone, laneLine, laneOf, newBowl, pathBend, pinSpots, position,
+  recordBest, rollKind, simulateRoll, swipeToInput, totalOf, type BowlState, type LaneSet, type RollFrame, type RollInput, type Vec,
 } from './barrelBowling.ts';
 
 export interface BarrelBowling3dHooks {
@@ -81,6 +83,13 @@ export function setupBarrelBowling3d(ui: HTMLElement, h: BarrelBowling3dHooks) {
   let flash = 0;
   let shake = 0;
   let kbAim = 0;
+  let kbPower = 0.75;
+  /** The keys aimed since the last roll: their line and power show. */
+  let kbShown = false;
+  /** Which game of this visit it is, which fresh set-up of it, and its lane. */
+  let gameNo = -1;
+  let rack = 0;
+  let lane: LaneSet = laneOf(0, 0);
   let raf = 0;
   let last = 0;
   let drag: { pts: Vec[]; id: number } | null = null;
@@ -88,19 +97,21 @@ export function setupBarrelBowling3d(ui: HTMLElement, h: BarrelBowling3dHooks) {
 
   const setUp = (all: boolean): void => {
     if (all) {
-      spots = pinSpots();
+      lane = laneOf(gameNo, rack++);
+      spots = pinSpots(lane.shift);
       standing = Array.from({ length: PIN_COUNT }, () => true);
     }
     lying = [];
     firstAtSetup = all;
   };
-  /** A restart by the player: L2c after a paid booth round the carnival offers the next ticketed game (minigameBus paidAgain). */
+  /** A restart by the player. At a booth a paid game is never restarted for free: the next one takes a ticket (minigameBus mayRestart). */
   const restart = (): void => {
-    if (phase === 'over' && paidAgain('bowling')) return;
-    resetGame();
+    if (mayRestart('bowling', true)) resetGame();
   };
   const resetGame = (): void => {
-    again.textContent = 'New game';
+    againButton(again, 'bowling', 'New game', true);
+    gameNo++;
+    rack = 0;
     bowl = newBowl();
     phase = 'ready';
     sparks = [];
@@ -111,7 +122,7 @@ export function setupBarrelBowling3d(ui: HTMLElement, h: BarrelBowling3dHooks) {
     pending = null;
     setUp(true);
     renderBoard();
-    note.textContent = 'Swipe up to roll. Aim with the swipe, bend it to curve.';
+    note.textContent = laneLine(lane);
   };
 
   function renderBoard(): void {
@@ -133,7 +144,7 @@ export function setupBarrelBowling3d(ui: HTMLElement, h: BarrelBowling3dHooks) {
   function roll(input: RollInput): void {
     if (phase !== 'ready') return;
     const pos = position(bowl.rolls);
-    const res = simulateRoll(standing, input, spots);
+    const res = simulateRoll(standing, input, spots, lane.lean);
     pending = { knocked: res.knocked.length, up: pos.up, first: firstAtSetup, ids: res.knocked };
     frames = res.frames;
     fi = 0;
@@ -197,7 +208,7 @@ export function setupBarrelBowling3d(ui: HTMLElement, h: BarrelBowling3dHooks) {
     setUp(pos.up === PIN_COUNT);
     if (pos.up !== PIN_COUNT) lying = [];
     phase = 'ready';
-    if (!note.textContent || /down|Missed|Spare|Strike|Gutter/.test(note.textContent)) note.textContent = `Frame ${pos.frame + 1}${pos.frame === FRAMES - 1 && pos.roll > 0 ? ', bonus roll' : ''}: swipe up to roll.`;
+    note.textContent = pos.up === PIN_COUNT ? laneLine(lane) : `${pos.up} left. Roll again.`;
   }
 
   function finish(): void {
@@ -214,7 +225,7 @@ export function setupBarrelBowling3d(ui: HTMLElement, h: BarrelBowling3dHooks) {
     }
     note.textContent = endLine(total, best, rec.isNewBest);
     reportMinigame('bowling', total); // L2c: a carnival booth may be listening (no reward here)
-    again.textContent = againLabel('bowling', 'New game'); // after a paid booth round: the next game takes a ticket
+    againButton(again, 'bowling', 'New game', true); // after a paid booth round: the next game takes a ticket
     banner = { text: rec.isNewBest ? 'New best!' : 'Game over', t: 0 };
   }
 
@@ -267,6 +278,17 @@ export function setupBarrelBowling3d(ui: HTMLElement, h: BarrelBowling3dHooks) {
     g.fillRect(sx(x) - 1, sy(y) - r, 2, r * 2);
   }
 
+  /** The floor leans: rows of arrows down the slope, one to three by how much. */
+  function leanArrows(): void {
+    const dir = Math.sign(lane.lean);
+    const n = Math.min(3, Math.max(1, Math.round(Math.abs(lane.lean) / 12)));
+    g.fillStyle = col(2);
+    for (const y of [26, 46, 66]) for (let k = 0; k < n; k++) {
+      const x = LANE_W / 2 + (k - (n - 1) / 2) * 8;
+      for (let q = 0; q < 4; q++) for (const s of [-1, 1]) g.fillRect(sx(x + dir * (1.5 - q)), sy(y + s * q), 4, 4);
+    }
+  }
+
   function draw(): void {
     const calm = reduced();
     const ox = shake > 0 && !calm ? Math.round((Math.random() - 0.5) * 6 * shake) : 0;
@@ -284,6 +306,7 @@ export function setupBarrelBowling3d(ui: HTMLElement, h: BarrelBowling3dHooks) {
     g.fillStyle = col(3); // foul line and arrows
     g.fillRect(sx(0), sy(BALL_START.y + 6), px(LANE_W), 2);
     for (let i = -2; i <= 2; i++) g.fillRect(sx(LANE_W / 2 + i * 7) - 1, sy(30 + Math.abs(i) * 5), 3, px(3));
+    if (lane.lean !== 0 && phase !== 'over') leanArrows();
     g.fillStyle = col(24); // the pit behind the tankards
     g.fillRect(sx(0), 0, px(LANE_W), sy(LANE_L - 4));
     g.fillStyle = col(6);
@@ -306,37 +329,28 @@ export function setupBarrelBowling3d(ui: HTMLElement, h: BarrelBowling3dHooks) {
     // the barrel
     if (phase === 'rolling' && f) barrel(f.ball.x, f.ball.y);
     else if (phase === 'ready') {
-      const kb = drag ? 0 : kbAim;
       barrel(BALL_START.x, BALL_START.y);
-      // aim guide: from the swipe, else the keys
-      let angle = kb;
-      if (drag && drag.pts.length > 1) {
+      // The aim: from the swipe, else from the keys. Only the first stretch of your own line: what the floor does to it is yours to judge.
+      let aim: RollInput | null = kbShown ? { angle: kbAim, power: kbPower, curve: 0 } : null;
+      if (drag) {
         const a = drag.pts[0]!;
         const b = drag.pts[drag.pts.length - 1]!;
-        const inp = swipeToInput(b.x - a.x, b.y - a.y, pathBend(drag.pts), canvas.getBoundingClientRect().height * 0.45);
-        if (inp) angle = inp.angle;
-        else angle = Number.NaN;
-        if (inp) {
-          // power gauge beside the barrel
-          g.fillStyle = col(6);
-          g.fillRect(px(2), sy(BALL_START.y + 30), px(3) + 2, px(30) + 2);
-          g.fillStyle = col(11);
-          g.fillRect(px(2) + 1, sy(BALL_START.y + 30) + 1 + Math.round((1 - inp.power) * px(30)), px(3), Math.round(inp.power * px(30)));
-          const c = inp.curve;
-          g.fillStyle = col(19);
-          for (let k = 1; k <= 6; k++) {
-            const t = k / 6;
-            const yy = BALL_START.y + t * 60;
-            const xx = BALL_START.x + Math.sin(inp.angle) * t * 60 + 0.5 * c * 13 * (t * 0.5) * (t * 0.5) * 60;
-            g.fillRect(sx(xx) - 1, sy(yy) - 1, 3, 3);
-          }
+        aim = swipeToInput(b.x - a.x, b.y - a.y, pathBend(drag.pts), canvas.getBoundingClientRect().height * 0.45);
+      }
+      if (aim) {
+        // The power beside the barrel, the good stretch marked.
+        const [gx, gy, gw, gh] = [px(1.5), sy(BALL_START.y + 38), px(4), px(38)];
+        g.fillStyle = col(6);
+        g.fillRect(gx - 1, gy - 1, gw + 2, gh + 2);
+        g.fillStyle = col(12);
+        g.fillRect(gx, gy + Math.round((1 - GOOD_POWER.to) * gh), gw, Math.round((GOOD_POWER.to - GOOD_POWER.from) * gh));
+        g.fillStyle = col(aim.power >= GOOD_POWER.from && aim.power <= GOOD_POWER.to ? 11 : 9);
+        g.fillRect(gx + 3, gy + Math.round((1 - aim.power) * gh), gw - 6, Math.round(aim.power * gh));
+        g.fillStyle = col(19);
+        for (let k = 1; k <= 5; k++) {
+          const t = k / 5;
+          g.fillRect(sx(BALL_START.x + Math.sin(aim.angle) * t * 34 + aim.curve * 3 * t * t) - 1, sy(BALL_START.y + Math.cos(aim.angle) * t * 34) - 1, 4, 4);
         }
-      } else if (kb !== 0) {
-        angle = kb;
-      } else angle = Number.NaN;
-      if (!Number.isNaN(angle) && !drag) {
-        g.fillStyle = col(11);
-        for (let k = 1; k <= 8; k++) g.fillRect(sx(BALL_START.x + Math.sin(angle) * k * 9) - 1, sy(BALL_START.y + Math.cos(angle) * k * 9) - 1, 3, 3);
       }
     }
     for (const s of sparks) {
@@ -350,7 +364,7 @@ export function setupBarrelBowling3d(ui: HTMLElement, h: BarrelBowling3dHooks) {
     }
     if (banner) {
       g.textAlign = 'center';
-      g.font = `bold ${Math.round(canvas.width * 0.16)}px monospace`;
+      g.font = `bold ${Math.round(canvas.width * 0.16)}px ${boardFont()}`;
       g.fillStyle = col(6);
       g.fillText(banner.text, canvas.width / 2 + 2, canvas.height * 0.45 + 2);
       g.fillStyle = col(11);
@@ -395,6 +409,7 @@ export function setupBarrelBowling3d(ui: HTMLElement, h: BarrelBowling3dHooks) {
     e.preventDefault();
     if (phase === 'over') return restart();
     if (phase !== 'ready') return;
+    kbShown = false;
     drag = { pts: [local(e)], id: e.pointerId };
     try {
       canvas.setPointerCapture(e.pointerId);
@@ -429,12 +444,18 @@ export function setupBarrelBowling3d(ui: HTMLElement, h: BarrelBowling3dHooks) {
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault();
       e.stopPropagation();
-      kbAim = Math.max(-MAX_AIM, Math.min(MAX_AIM, kbAim + (e.key === 'ArrowLeft' ? -0.02 : 0.02)));
+      kbAim = Math.max(-MAX_AIM, Math.min(MAX_AIM, kbAim + (e.key === 'ArrowLeft' ? -0.01 : 0.01)));
+      kbShown = true;
+    } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      e.stopPropagation();
+      kbPower = Math.max(0.25, Math.min(1, kbPower + (e.key === 'ArrowUp' ? 0.05 : -0.05)));
+      kbShown = true;
     } else if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
       e.preventDefault();
       e.stopPropagation();
       if (phase === 'over') restart();
-      else roll({ angle: kbAim, power: 0.75, curve: 0 });
+      else roll({ angle: kbAim, power: kbPower, curve: 0 });
     }
   };
   again.addEventListener('click', () => restart());
@@ -445,6 +466,8 @@ export function setupBarrelBowling3d(ui: HTMLElement, h: BarrelBowling3dHooks) {
     shell.el,
     () => {
       kbAim = 0;
+      kbPower = 0.75;
+      kbShown = false;
       resetGame();
       chalk.textContent = bestLine(best);
       last = performance.now();
