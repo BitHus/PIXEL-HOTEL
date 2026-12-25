@@ -113,8 +113,9 @@ export function createTapsPanel(parent: HTMLElement, hooks: TapsHooks): TapsPane
       const step = el('div', 'menu-price');
       step.append(minus, el('span', 'menu-price-num', `${qty} mug${qty === 1 ? '' : 's'}`), plus);
       const load = textButton(`Load ${qty}`, () => { picked.delete(key); hooks.load(c.standUid, c.slot, opt.drink, qty); }, 'primary tap-load');
-      const fillBtn = textButton('Fill', () => { picked.delete(key); hooks.load(c.standUid, c.slot, opt.drink, opt.fits); });
-      controls.append(step, load, fillBtn);
+      controls.append(step, load);
+      // Fill only when it does something Load does not (25 Dec: 'Load 7' and 'Fill' stood side by side for the same 7).
+      if (qty < opt.fits) controls.append(textButton(`Fill ${opt.fits}`, () => { picked.delete(key); hooks.load(c.standUid, c.slot, opt.drink, opt.fits); }));
       // A limit says itself: why + stops here.
       if (plus.disabled) controls.append(el('p', 'tap-hint tap-limit', opt.fits < opt.inBag ? `One tap holds ${tapCap} mugs.` : 'That is all you have.'));
     } else if (!brew && c.mugs === 0 && need && need.item !== last) {

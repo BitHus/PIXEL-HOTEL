@@ -29,7 +29,7 @@ export function ripeCount(plant: Pick<Plant, 'seed' | 'with'>, skills?: Bonuses)
   return { item: g.id, min: y.min, max: y.max + bonus, seedsSure: isBasicTerrain(g.id) ? BASIC_SEED_GUARANTEED : 0 };
 }
 
-/** The tag text: "x3" when fixed, else "x2-4". */
+/** The tag text: "x3" when fixed, else "2 to 4" ("x2-4" read as x8-4). */
 export function ripeCountText(rc: Pick<RipeCount, 'min' | 'max'>): string {
-  return rc.min === rc.max ? `x${rc.min}` : `x${rc.min}-${rc.max}`;
+  return rc.min === rc.max ? `x${rc.min}` : `${rc.min} to ${rc.max}`;
 }

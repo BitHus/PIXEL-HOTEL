@@ -247,7 +247,9 @@ export function panelMarkSelectors(stepId: string | null, wallCell: string | nul
         '.place-bar:not([hidden]) .ok:not(:disabled)',
         '.inv3d .inv3d-acts .inv3d-place:not(:disabled)',
         ...(wallCell ? [wallCell] : []),
-        // FIRST HOUR 18 DEC: the card names First buys and the candle stand: Buy (candle picked), the candle card, the First buys tile.
+        // 25 DEC: a chair first (it seats one more guest, and it is the cheapest); the candle stand while a chair is out of reach.
+        '.ui-panel:has(.hub-card[data-id="chair"].on) .hub-info-act:not(:disabled)',
+        '.hub-card[data-id="chair"]:not(.poor):not(.on)',
         '.ui-panel:has(.hub-card[data-id="lamp"].on) .hub-info-act:not(:disabled)',
         '.hub-card[data-id="lamp"]:not(.poor):not(.on)',
         '.hub-tile[aria-label^="First buys"]',
