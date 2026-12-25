@@ -1142,7 +1142,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         }
       }
       // RUN 3D-3 #5: draw one tick behind the run clock, interpolated between the two tick positions around it (constant speed).
-      const rt = renderClock.step(realMs, r.timeMs, r.carryMs, DUNGEON_TICK_MS);
+      const rt = renderClock.step(questionOpen() ? 0 : realMs, r.timeMs, r.carryMs, DUNGEON_TICK_MS);
       const lp = trail.at(rt) ?? r.player;
       disp = { x: lp.x, y: lp.y };
       const kb = knockOffset(hurtAt, hurtDir.x, hurtDir.z, t);
