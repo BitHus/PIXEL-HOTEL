@@ -90,6 +90,9 @@ export function flameFactor(phase: number, t: number, reduced = false): number {
   return 0.9 + slow + shimmer + dip;
 }
 
+/** TRUE COLOURS 25 DEC: what a candle or a lamp gives the things round it. The flame itself is orange; its light is a warm white (pure orange made white cloth and grey stone orange). */
+export const FLAME_LIGHT = '#ffc08a';
+
 export function flame(p: THREE.Object3D, x: number, y: number, z: number, size: number, light = 0, range = 4): void {
   // A chunky layered flame (fx/flame3d.ts: tongues, core, embers, glow; it animates itself), base at (x, y, z).
   const mesh = flameMesh(size);
@@ -97,7 +100,7 @@ export function flame(p: THREE.Object3D, x: number, y: number, z: number, size: 
   p.add(mesh);
   let l: THREE.PointLight | null = null;
   if (light > 0) {
-    l = new THREE.PointLight(hex('orange'), light, range, 1.6);
+    l = new THREE.PointLight(FLAME_LIGHT, light, range, 1.6);
     l.position.set(x, y + size * 2, z);
     p.add(l);
   }
