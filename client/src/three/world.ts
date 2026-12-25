@@ -32,6 +32,8 @@ import { buildWallCalendar, calendarBox, calendarSpot } from './room/shell/wallC
 import { braceFits, sconceFits, wallThings } from './room/shell/wallClutter.ts';
 import { roomWarmth, warmShare } from './tavern/hearthWarmth.ts';
 import { shellLow, shellOn, tavernLeanOn } from './room/shell/shellFlags.ts';
+import { buildHallShell, HALL_BASE, HALL_LAMPS } from './castle/hallShell.ts';
+import type { Lamplit } from './core/stage.ts';
 import { type PoolDisc, poolGeometry, poolMaterial, wallSpans, type YieldBox } from './room/shell/shellKit.ts';
 import type { PoolSpot } from './room/shell/lightPoolPlan.ts';
 import { BEAM, IRON, PANEL, RAIL, STONE, STONE_DARK, STONE_LIT, SANDSTONE, SANDSTONE_LIT } from './room/shell/tones.ts';
@@ -96,7 +98,7 @@ export interface World {
   /** Optional (T13C-5, artist 17 Dec): the scene's sky colour in this room over night and day (the cellar under the tavern: dark earth). */
   backdrop?: string;
   /** Optional (TAVERN 24 DEC): lamp-lit indoors: dusk with candle light at night (stage.ts setLamplit). */
-  lamplit?: boolean | 'vault';
+  lamplit?: Lamplit;
   /** Optional (CELLAR 24 DEC): where the room's three lamps hang (world x, z); absent = spread over the room (stage.ts addLamps). */
   lampSpots?: readonly (readonly [number, number])[];
   /** Optional (THE PARK 24 DEC): out of doors: no ceiling lamps (stage.ts setOpenAir). */
@@ -118,6 +120,9 @@ export function registerShapeWorld(shape: string, build: (room: Room) => World):
 const TAVERN_BOARDS: StyleLook = { pattern: 'boards', colors: ['oak', 'walnut', 'tan'] };
 /** 24 Dec: the floor of your own room, a parquet of plain oak (the palette's oak on walnut read orange). */
 const HOME_PARQUET: StyleLook = { pattern: 'parquet', colors: ['oak', 'walnut', 'tan'] };
+
+/** 25 Dec: the castle's great hall: uneven flags in warm grey (the sheet zaal). */
+const HALL_FLAGS: StyleLook = { pattern: 'hallstone', colors: ['silver', 'steel', 'slate'] };
 
 /** Wall upper-part materials: the tavern's bare wall alternates sand / tan, a style (or the hotel and cellar interior) is one textured material. */
 function wallUppers(room: Room): THREE.Material[] {
@@ -519,6 +524,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   // TAVERN LOOK 13 DEC (room/shell, ?shell=0 = the old look): the kitchen annex gets its own walls and architecture.
   const shell = shellOn();
   const home = shell && isHomeRoom(room);
+  const court = room.shape === 'castle_hall'; // 25 Dec: the great hall: its own walls and floor (castle/hallShell.ts) in a castle court (yard/yard3d.ts)
   const wear = shell ? createFloorWear(room) : null;
   const hz = doorZ - 2.6;
   const ax = tavern && shell ? kitchenRoomRect(room) : null; // KITCHEN APART (SAVE 56): the kitchen room (else the open annex)
@@ -564,17 +570,17 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
       // TAVERN LOOK 13 DEC: kitchen tiles are warm stone now (styleLooks.json); ?shell=0 shows the old cold slate for the comparison.
       // KITCHEN APART step 2: the apart tavern's staff zone (shared: all kitchen_tiles) gets three looks: cobble, pale tile, runner.
       const apartLook = apart && shell && style === 'kitchen_tiles' ? apartFloorLook(apart, c, r) : null;
-      const look = apartLook ?? (!shell && style === 'kitchen_tiles' ? OLD_KITCHEN_TILES : !shell && cellar && style === 'bare' ? OLD_CELLAR.floor : tavern && shell && style === 'bare' ? TAVERN_BOARDS : home && style === 'bare' ? HOME_PARQUET : lookFor('floor', style, room.kind));
+      const look = apartLook ?? (court ? HALL_FLAGS : !shell && style === 'kitchen_tiles' ? OLD_KITCHEN_TILES : !shell && cellar && style === 'bare' ? OLD_CELLAR.floor : tavern && shell && style === 'bare' ? TAVERN_BOARDS : home && style === 'bare' ? HOME_PARQUET : lookFor('floor', style, room.kind));
       const tile = new THREE.Mesh(floorCell(c, r, on), styleMaterial('floor', look));
       tile.receiveShadow = true;
       wear?.(tile, c, r, style);
       floorGroup.add(tile);
       // Foundation under the cell (never seen from above: no shadow). TAVPERF: without its hidden bottom and inner sides.
-      const base = box(stat, 1, 0.45, 1, 'night', c + 0.5, -0.65, r + 0.5, 0);
+      const base = box(stat, 1, 0.45, 1, court ? HALL_BASE : 'night', c + 0.5, -0.65, r + 0.5, 0);
       base.geometry = hiddenFacesOff(base.geometry as THREE.BoxGeometry, c, r, on);
       base.castShadow = false;
       for (const [dx, dz] of [[0, -1], [0, 1], [-1, 0], [1, 0]] as const) {
-        if (on(c + dx, r + dz)) continue;
+        if (court || on(c + dx, r + dz)) continue;
         const x = c + 0.5 + dx * 0.5;
         const z = r + 0.5 + dz * 0.5;
         if (!cellar && dz === 1 && Math.abs(r + 1 - doorZ) < 0.1 && Math.abs(c + 0.5 - doorCx) < 1) continue;
@@ -608,6 +614,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     }
   }
 
+  if (court) buildHallShell(cols, rows, dirGroup, glass);
   // The shared floor includes the full openings. The perimeter loop above closes their outer edges.
   // K1 22 DEC: the garden's edge outside the kitchen's land door (steps, bushes, a bit of fence) stays when the wall is cut away.
   if (tavern && shell) for (const d of innDoorSpots(room))
@@ -631,7 +638,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     buildOuterDoor(front, doorLamps, doorCx, doorZ, glass);
     doorLamps.traverse((o) => void (o.castShadow = false));
     buildOuterStep(stat, doorCx, doorZ);
-  } else if (!cellar) {
+  } else if (!cellar && !court) {
     group.add(front);
     for (const sx of [-1.08, 1.08]) {
       box(front, 0.2, 1.9, 0.3, trim, doorCx + sx, 0, doorZ + 0.08);
@@ -669,7 +676,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   if (shell && tavern) buildHallInlay(room, stat);
   const hasRunner = shell && tavern && buildEntryRunner(room, stat);
   if (home) buildHomeFloor(room, stat);
-  else if (!cellar && !hasRunner) box(stat, 1.9, 0.06, 0.9, 'crimson', doorCx, 0.0, doorZ - 0.55);
+  else if (!cellar && !hasRunner && !court) box(stat, 1.9, 0.06, 0.9, 'crimson', doorCx, 0.0, doorZ - 0.55);
 
   // The hearth (tavern only) stands outside the west wall's inner face; its chimney smokes.
   const fireWall = plan.hallFire ? dirGroup(-1, 0) : null;
@@ -678,7 +685,6 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const hearthWall = tavern ? dirGroup(-1, 0) : null;
   let smoke: ChimneySmoke | null = null;
   // OUTSIDE 24 DEC (yard/yardPlan.ts): the village round the tavern, the hotel garden round your own room, the court round the great hall.
-  const court = room.shape === 'castle_hall'; // 25 Dec: the great hall stands in a castle court, not on a green disc in the void
   const yard = shell && (tavern || home || court) ? buildYard({ theme: tavern ? 'village' : court ? 'court' : 'garden', w: cols, h: rows, doorX: doorCx, inside: on }) : null;
   if (yard) group.add(yard.group);
   let fireLight: THREE.PointLight | null = null;
@@ -903,7 +909,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   // L5 (tester 7 Dec): the tavern, the first room every player sees, merges lite too.
   // HOTEL 10 DEC: the player's own hotel room too (its walls alone were ~60k triangles in two passes).
   // CELLAR 13 DEC: the tavern merges LEAN too (hidden and down-facing faces gone, part shadows; same picture), untiled (draw calls are short).
-  const lite = isPublicRoomId(room.id) || tavern || room.kind === 'hotel' || cellarShellOn ? { lite: true, chunk: ROOM_CHUNK, lean: room.shape.startsWith('grand_') || ((tavern || cellarShellOn) && tavernLeanOn()), untiled: tavern || cellarShellOn, house: tavern || home, ...(tavern || home ? { paint: 'shell' as const } : {}) } : { lite: false };
+  const lite = isPublicRoomId(room.id) || tavern || room.kind === 'hotel' || cellarShellOn ? { lite: true, chunk: ROOM_CHUNK, lean: room.shape.startsWith('grand_') || court || ((tavern || cellarShellOn) && tavernLeanOn()), untiled: tavern || cellarShellOn, house: tavern || home, ...(tavern || home ? { paint: 'shell' as const } : {}) } : { lite: false };
   // R21-CELLAR-1a / R22-KITCHEN-2: the loam beds (farm.ts cellarLoamCells) as one bed with a plank kerb (room/shell/loamBed.ts).
   buildLoamBed(stat, cellarLoamCells(room), cols, rows);
   mergeStatic(stat, lite);
@@ -930,7 +936,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     windowGlass: glass,
     shellKey: shellPlanKey(plan),
     ...(cellarShellOn ? { backdrop: hex('ink') } : {}),
-    ...(tavern ? { lamplit: true, lampSpots: [[cols * 0.28, rows * 0.72], [cols * 0.8, rows * 0.82], [cols * 0.34, rows * 0.42]] as const } : cellarShellOn ? { lamplit: 'vault' as const, ...(vault ? { lampSpots: vault.lamps } : {}) } : {}),
+    ...(tavern ? { lamplit: true, lampSpots: [[cols * 0.28, rows * 0.72], [cols * 0.8, rows * 0.82], [cols * 0.34, rows * 0.42]] as const } : cellarShellOn ? { lamplit: 'vault' as const, ...(vault ? { lampSpots: vault.lamps } : {}) } : court ? { lamplit: 'hall' as const, lampSpots: HALL_LAMPS } : {}),
     ...(vault?.board ? { ledgerBoard: () => ((dirs.get('0,-1')?.group.scale.y ?? 1) < 0.6 ? null : vault.board) } : {}),
     ...(calendar ? { wallCalendar: () => ((dirs.get(`${calendar.nx},${calendar.nz}`)?.group.scale.y ?? 1) < 0.6 ? null : calendarHit) } : {}),
     cutaway(camX, camZ, dt) {

@@ -22,7 +22,7 @@ export const TONE = {
   // The home pieces (models/homeCraft.ts, from the furniture-home sheet): sea blue bedding, fired clay, dark leaves, undyed sacks and a few flowers.
   woad: '#46699c', woadLit: '#5b80b3', clay: '#b5694a', clayPale: '#cc8a68', leafDark: '#4f7d3d', sack: '#c9b088', onion: '#c98a45', rose: '#d9697f', sun: '#f0c548', beet: '#7c3a6b',
   // The castle's great hall (castle/hallCraft.ts, from the sheet zaal): warm grey dressed stone in three shades with its joint, carved oak and its lit leaves, deep red wool.
-  ashlar: '#969087', ashlarPale: '#aaa49a', ashlarDark: '#827c74', ashlarJoint: '#5a554f', castleOak: '#875a38', castleOakLit: '#a57347', castleOakDark: '#62402a', wool: '#97212f', woolDark: '#701a25',
+  ashlar: '#a8a299', ashlarPale: '#bdb7ad', ashlarDark: '#938d85', ashlarJoint: '#66615a', castleOak: '#875a38', castleOakLit: '#a57347', castleOakDark: '#62402a', wool: '#97212f', woolDark: '#701a25',
 } as const;
 export type Tone = keyof typeof TONE;
 type Axis = 'x' | 'y' | 'z';

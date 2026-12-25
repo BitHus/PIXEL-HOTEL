@@ -15,8 +15,8 @@ import { feastBench, feastTable, hearth, pillar, throne } from './hallCraft.ts';
 /** The older pieces (board, desks, lectern, armour's plinth) in the sheet's own oak, dark oak and warm grey stone, so nothing stands out blue or orange. */
 const OAK = BOARD;
 const DARK_OAK = BEAM;
-const STONE = tone('#969087');
-const STONE_DARK = tone('#7b756d');
+const STONE = tone('#a8a299');
+const STONE_DARK = tone('#938e87');
 
 /** Sharp boxes (12 triangles) unless a piece asks for a soft edge of 0.04 or more (the thrones, the jambs): the hall is big, the budget small. */
 function bx(p: THREE.Object3D, w: number, h: number, d: number, c: C, x = 0, y = 0, z = 0, r = 0): THREE.Mesh {
@@ -76,7 +76,7 @@ function dais(g: THREE.Group, w: number, d: number): void {
 
 /** The wall behind the dais (6 wide, on the back wall; hides with the cut-away back wall): a plain navy tapestry, crimson banners either side. */
 function daisWall(g: THREE.Group, _w: number, d: number): void {
-  const back = -d / 2;
+  const back = -d / 2 + 0.05; // clear of the dressed blocks (hallShell.ts: 0.045 proud)
   // Everything stays under the wall's top (2.3): nothing hangs in the sky above a low wall.
   bx(g, 1.2, 1.5, 0.03, 'navy', 0, 0.62, back + 0.03, 0);
   bx(g, 1.3, 0.06, 0.05, brass(), 0, 2.12, back + 0.04, 0);

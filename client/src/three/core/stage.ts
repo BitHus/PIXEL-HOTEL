@@ -9,6 +9,9 @@ import { createQualityControl, type QualityControl } from './qualityStage3d.ts';
 import { ShadowDirty3d } from './shadowDirty3d.ts';
 import { followStep, shadowTexel, snapShadowCentre, SUN_FOLLOW_COARSE } from './sunFollow.ts';
 
+/** A lamp-lit room: true = the tavern's dusk (LAMPLIT), 'vault' = under the ground (VAULT), 'hall' = the castle's great hall (HALL). */
+export type Lamplit = boolean | 'vault' | 'hall';
+
 export interface Stage {
   renderer: THREE.WebGLRenderer;
   scene: THREE.Scene;
@@ -24,13 +27,13 @@ export interface Stage {
   /** T13C-5 (artist 17 Dec): a room's own sky colour (the cellar's dark earth) over night and day; null = the night / day sky. */
   setBackdrop?(color: string | null): void;
   /** TAVERN 24 DEC: true = a lamp-lit room (LAMPLIT below): dusk, with the light coming from the candles and the fire (outdoors keeps the blue moon). */
-  setLamplit?(on: boolean | 'vault', spots?: readonly (readonly [number, number])[]): void;
+  setLamplit?(on: Lamplit, spots?: readonly (readonly [number, number])[]): void;
   /** The room's own places for the three lamps (world x, z), or undefined (addLamps' usual ones). */
   readonly lampSpots?: readonly (readonly [number, number])[];
   /** Out of doors (the park): the room's three ceiling lamps are off, light comes only from what stands there. */
   setOpenAir?(on: boolean): void;
   readonly openAir?: boolean;
-  readonly lamplit?: boolean | 'vault';
+  readonly lamplit?: Lamplit;
   /** The chunky low-resolution look (a toggle, not the default). */
   setPixel(on: boolean): void;
   readonly pixel: boolean;
@@ -56,11 +59,16 @@ export interface Stage {
 export const VAULT = { sky: '#98a0b8', ground: '#57545a', skyPower: 1.55, moon: '#c9d0e2', moonPower: 0.9, lamp: '#ffd3a6', lampPower: 3.6, lampHeight: 1.9 } as const;
 export const LAMPLIT = { sky: '#7f7a98', ground: '#46302a', skyPower: 1.5, moon: '#8f9ce8', moonPower: 0.85, lamp: '#ffc592', lampPower: 9 } as const;
 
+/** 25 DEC (sheet zaal): the castle's great hall: an even, nearly neutral dusk, so dressed stone stays warm grey and the wool red; the hearth and the torches are the warm spots. */
+export const HALL = { sky: '#c2c4c8', ground: '#7c766f', skyPower: 2.2, moon: '#dadcdc', moonPower: 1.35, lamp: '#ffe2c2', lampPower: 3.2 } as const;
+
 /** What stays of the sky light and of each room lamp while the hall hearth is cold. */
 const COLD_SKY = 0.85;
 const COLD_LAMP = 0.2;
 /** addLamps' lamps in the order the fire wakes them: the one by the hearth, the one by the door, the far one. */
 const LAMP_RANK = [1, 2, 0] as const;
+
+const dusk = (l: Lamplit) => (l === 'hall' ? HALL : LAMPLIT);
 
 /** centre: the middle of the room in world units (the sun aims there). */
 export function createStage(host: HTMLElement, centre: THREE.Vector3): Stage {
@@ -103,9 +111,9 @@ export function createStage(host: HTMLElement, centre: THREE.Vector3): Stage {
   const warmthHooks: ((k: number) => void)[] = [];
   let night = true;
   let warmth = 1;
-  const hemiLight = (): void => void (hemi.intensity = (lamplit === 'vault' ? VAULT.skyPower : !night ? 1.7 : lamplit ? LAMPLIT.skyPower : 1.5) * warmShare(warmth, COLD_SKY));
+  const hemiLight = (): void => void (hemi.intensity = (lamplit === 'vault' ? VAULT.skyPower : !night ? 1.7 : lamplit ? dusk(lamplit).skyPower : 1.5) * warmShare(warmth, COLD_SKY));
   let backdrop: string | null = null;
-  let lamplit: boolean | 'vault' = false;
+  let lamplit: Lamplit = false;
   let lampSpots: readonly (readonly [number, number])[] | undefined;
   let openAir = false;
   const sky = (): string => backdrop ?? (night ? '#141a33' : '#8fc9ee');
@@ -192,12 +200,12 @@ export function createStage(host: HTMLElement, centre: THREE.Vector3): Stage {
       night = on;
       scene.background = new THREE.Color(sky());
       const vault = lamplit === 'vault';
-      hemi.color.set(vault ? VAULT.sky : !on ? '#fff4e0' : lamplit ? LAMPLIT.sky : '#6f7fc4');
-      hemi.groundColor.set(vault ? VAULT.ground : !on ? '#8a6a4a' : lamplit ? LAMPLIT.ground : '#2a1a24');
+      hemi.color.set(vault ? VAULT.sky : !on ? '#fff4e0' : lamplit ? dusk(lamplit).sky : '#6f7fc4');
+      hemi.groundColor.set(vault ? VAULT.ground : !on ? '#8a6a4a' : lamplit ? dusk(lamplit).ground : '#2a1a24');
       hemiLight();
       renderer.toneMappingExposure = on || vault ? 1.25 : 1;
-      sun.color.set(vault ? VAULT.moon : !on ? '#ffe9c2' : lamplit ? LAMPLIT.moon : '#8ea4ff');
-      sun.intensity = vault ? VAULT.moonPower : !on ? 2.4 : lamplit ? LAMPLIT.moonPower : 1.1;
+      sun.color.set(vault ? VAULT.moon : !on ? '#ffe9c2' : lamplit ? dusk(lamplit).moon : '#8ea4ff');
+      sun.intensity = vault ? VAULT.moonPower : !on ? 2.4 : lamplit ? dusk(lamplit).moonPower : 1.1;
       for (const f of nightHooks) f(on);
     },
     get warmth() {
@@ -263,12 +271,12 @@ export function addLamps(stage: Stage, wUnits: number, hUnits: number): void {
   });
   const home = lamps.map((l) => l.position.clone());
   // Candle amber in a lamp-lit room; pure gold painted every wall, board and doll the same orange.
-  const power = (): number => (stage.openAir ? 0 : stage.lamplit === 'vault' ? VAULT.lampPower : !stage.night ? 2 : stage.lamplit ? LAMPLIT.lampPower : 9);
+  const power = (): number => (stage.openAir ? 0 : stage.lamplit === 'vault' ? VAULT.lampPower : !stage.night ? 2 : stage.lamplit ? dusk(stage.lamplit).lampPower : 9);
   const light = (): void => lamps.forEach((l, i) => {
     const spot = stage.lampSpots?.[i];
     if (spot) l.position.set(spot[0], VAULT.lampHeight, spot[1]);
     else l.position.copy(home[i]!);
-    l.color.set(stage.lamplit === 'vault' ? VAULT.lamp : stage.lamplit ? LAMPLIT.lamp : hex('gold'));
+    l.color.set(stage.lamplit === 'vault' ? VAULT.lamp : stage.lamplit ? dusk(stage.lamplit).lamp : hex('gold'));
     l.intensity = power() * warmShare(lampWarmth(stage.warmth, LAMP_RANK[i]!, lamps.length), COLD_LAMP);
   });
   stage.onNight(light);

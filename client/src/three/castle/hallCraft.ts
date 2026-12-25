@@ -96,7 +96,7 @@ export function hearth(g: THREE.Group, _w: number, d: number): void {
   log(0.03, foot + 0.31, z - 0.03, 0.74, 0.08, 0.32, 0.08);
   c.finish(g);
   // The hall's one living fire, inside the mouth.
-  fire(g, 0, foot + 0.32, z - 0.03, 0.36, 3.2, 10);
+  fire(g, 0, foot + 0.32, z - 0.03, 0.36, 1.7, 8);
 }
 
 /** The pillar's height: 2.0 dolls. */
@@ -107,7 +107,7 @@ export function pillar(g: THREE.Group): void {
   const c = new Craft(0.3);
   c.board(0.96, 0.26, 0.96, 'ashlar', 0, 0, 0, { edge: 0.04 });
   c.board(0.82, 0.16, 0.82, 'ashlarPale', 0, 0.26, 0, { edge: 0.035 });
-  const n = 14;
+  const n = 12;
   const y0 = 0.42;
   const top = PILLAR_H - 0.42;
   const drum = (top - y0) / 3;

@@ -65,8 +65,8 @@ export function dressHallMidwinter(floor: THREE.Object3D, wall: THREE.Object3D, 
     pine(floor, dais.x + 7.5, 0.48, 0.95);
   }
   // Midwinter banners in the two back corners.
-  banner(wall, 0.55, 1.92, 0, 1.05);
-  banner(wall, 17.45, 1.92, 0, 1.05);
+  banner(wall, 0.7, 1.92, 0.05, 1.05);
+  banner(wall, 17.3, 1.92, 0.05, 1.05);
 
   // The great hearth: two stockings.
   for (const h of at('hall_hearth')) {

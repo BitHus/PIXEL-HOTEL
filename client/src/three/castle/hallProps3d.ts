@@ -70,7 +70,6 @@ function runner(p: THREE.Object3D, x: number, z0: number, z1: number): void {
   const len = z1 - z0;
   bx(p, 1.7, 0.012, len, 'crimson', x, 0.004, z0 + len / 2, 0);
   for (const s of [-1, 1]) bx(p, 0.07, 0.014, len, 'gold', x + s * 0.8, 0.004, z0 + len / 2, 0);
-  for (let z = z0 + 1; z < z1 - 0.5; z += 2) bx(p, 0.5, 0.014, 0.08, 'gold', x, 0.004, z, 0);
 }
 
 /** Builds the hall's pieces under `parent`. `winter` = the Midwinter dressing (MW7, hallMidwinter3d.ts; only while the season look is on). */
@@ -164,8 +163,9 @@ export function buildHallProps(parent: THREE.Object3D, scene: CastleScene, winte
     if (o instanceof THREE.Mesh) o.castShadow = false;
   });
   // GH-NEXT lite merge (one-segment rounding; floor pieces cast through one coarse shadow proxy).
-  mergeStatic(floor, { lite: true });
-  mergeStatic(wall, { lite: true });
+  // LEAN (25 Dec, the sheet's fuller models): faces hidden in the solids or never seen from above are left out, in tiles a phone can skip.
+  mergeStatic(floor, { lean: true });
+  mergeStatic(wall, { lean: true });
   for (const g of [floor, wall]) g.traverse((o) => o instanceof THREE.Mesh && !o.userData.dynamic && owned.push(o.geometry));
 
   return {
