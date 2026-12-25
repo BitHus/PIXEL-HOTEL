@@ -226,6 +226,7 @@ export function buildSouthBeachWorld(_room: Room, snow = woodsDress().snow): Wor
   return {
     group,
     floor: [flat, land.ground, tower],
+    openAir: true, // 25 DEC: the tavern's three gold ceiling lamps burned over the sand (the square had the same on 24 Dec)
     windowGlass: new THREE.MeshStandardMaterial(),
     cutaway() {},
     animate(t) {
