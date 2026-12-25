@@ -2,7 +2,7 @@
 // rock mass, stacked rounded stones for the cave wall and the small things that lie on the rock. All shading is baked into vertex colours as
 // plain brightness, so one geometry serves every depth band (the material's colour is the band's stone). Draws only.
 import * as THREE from 'three';
-import { cellHash } from './mineLayout.ts';
+import { cellHash, type RockPropKind } from './mineLayout.ts';
 
 /** One ring of a stone: height and half width (unit cell). */
 type Ring = [y: number, half: number];
@@ -60,30 +60,46 @@ export function wallStoneGeometry(): THREE.BufferGeometry {
   return build(pos, col);
 }
 
-export type RockPropKind = 'spikes' | 'ore' | 'caps' | 'lamp';
-
 type Part = [geo: THREE.BufferGeometry, colour: string, glow: number];
 
-/** A small thing on top of a boulder (base at y 0, under 0.75 tall), vertex colours with aGlow (what shines by itself). */
+/** A box turned about z (then moved): a beam, a plank, a rail. */
+const beam = (w: number, h: number, d: number, x: number, y: number, z: number, lean = 0): THREE.BufferGeometry => new THREE.BoxGeometry(w, h, d).rotateZ(lean).translate(x, y, z);
+
+/** A thing on top of a boulder (base at y 0, heights in ROCK_PROP_H), vertex colours with aGlow (what shines by itself). */
 export function rockPropGeometry(kind: RockPropKind, stoneHex: string, accent: string, wood: string): THREE.BufferGeometry {
   const parts: Part[] = [];
-  if (kind === 'spikes') {
-    for (const [x, z, r, h] of [[0, 0, 0.17, 0.62], [0.24, 0.1, 0.11, 0.36], [-0.2, 0.14, 0.09, 0.28]] as const) {
-      parts.push([new THREE.ConeGeometry(r, h, 6).translate(x, h / 2, z), stoneHex, 0]);
+  const lit = `#${new THREE.Color(wood).multiplyScalar(1.45).getHexString()}`;
+  if (kind === 'spire') {
+    // Tall broken rock needles, the biggest leaning a little.
+    for (const [x, z, r, h, lean] of [[0, 0, 0.34, 1.6, 0.08], [0.34, 0.16, 0.22, 1.0, -0.22], [-0.3, 0.2, 0.18, 0.66, 0.3]] as const) {
+      parts.push([new THREE.ConeGeometry(r, h, 5, 1, true).translate(0, h / 2, 0).rotateZ(lean).translate(x, -0.05, z), stoneHex, 0]);
     }
-  } else if (kind === 'ore') {
-    for (const [x, z, r, lean] of [[0, 0, 0.15, 0.1], [0.19, 0.07, 0.1, -0.5], [-0.17, 0.1, 0.11, 0.5]] as const) {
-      parts.push([new THREE.OctahedronGeometry(r).scale(0.8, 1.7, 0.8).translate(0, r, 0).rotateZ(lean).translate(x, 0, z), accent, 0.5]);
-    }
-  } else if (kind === 'caps') {
-    for (const [x, z, r, h] of [[0, 0, 0.19, 0.24], [0.26, 0.12, 0.11, 0.15], [-0.22, 0.14, 0.13, 0.13]] as const) {
-      parts.push([new THREE.CylinderGeometry(r * 0.32, r * 0.42, h, 6).translate(x, h / 2, z), '#ead4aa', 0.1]);
-      parts.push([new THREE.SphereGeometry(r, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.75, 1).translate(x, h, z), accent, 0.35]);
+  } else if (kind === 'beams') {
+    // An old shoring frame, half fallen: two posts, the cap slid down on one side, a plank against it.
+    parts.push([beam(0.17, 1.35, 0.17, -0.45, 0.62, 0, 0.06), wood, 0]);
+    parts.push([beam(0.17, 1.0, 0.17, 0.46, 0.45, 0, -0.2), wood, 0]);
+    parts.push([beam(1.35, 0.17, 0.2, 0.02, 1.15, 0, -0.24), lit, 0]);
+    parts.push([beam(0.12, 0.95, 0.09, 0.05, 0.38, 0.22, 0.85), lit, 0]);
+  } else if (kind === 'cart') {
+    // A tipped cart on the end of its old rails.
+    const tip = 0.38;
+    const turn = (p: THREE.BufferGeometry): THREE.BufferGeometry => p.rotateZ(tip).translate(0.08, 0.14, 0);
+    parts.push([turn(beam(0.74, 0.36, 0.52, 0, 0.28, 0)), lit, 0]);
+    parts.push([turn(beam(0.8, 0.07, 0.58, 0, 0.47, 0)), '#5a6988', 0]);
+    parts.push([turn(beam(0.62, 0.02, 0.4, 0, 0.51, 0)), '#3e2731', 0]);
+    for (const [x, z] of [[-0.24, 0.29], [0.24, 0.29], [-0.24, -0.29], [0.24, -0.29]] as const) parts.push([turn(new THREE.CylinderGeometry(0.13, 0.13, 0.07, 6).rotateX(Math.PI / 2).translate(x, 0.1, z)), '#8b9bb4', 0]);
+    for (const z of [-0.24, 0.24]) parts.push([beam(1.5, 0.055, 0.055, -0.25, 0.08, z, 0.08), '#8b9bb4', 0]);
+    for (const x of [-0.85, -0.45, -0.05]) parts.push([beam(0.13, 0.06, 0.72, x, 0.02, 0, 0.08), wood, 0]);
+  } else if (kind === 'crystal') {
+    parts.push([new THREE.ConeGeometry(0.42, 0.3, 5, 1, true).translate(0, 0.12, 0), stoneHex, 0]);
+    for (const [x, z, r, lean] of [[0, 0, 0.17, 0.1], [0.24, 0.1, 0.11, -0.45], [-0.22, 0.14, 0.12, 0.5]] as const) {
+      parts.push([new THREE.OctahedronGeometry(r).scale(0.85, 2.9, 0.85).translate(0, r * 2.4, 0).rotateZ(lean).translate(x, 0, z), accent, 0.45]);
     }
   } else {
-    parts.push([new THREE.BoxGeometry(0.09, 0.44, 0.09).translate(0, 0.22, 0), wood, 0]);
-    parts.push([new THREE.BoxGeometry(0.2, 0.2, 0.2).translate(0, 0.53, 0), '#feae34', 1.6]);
-    parts.push([new THREE.ConeGeometry(0.19, 0.12, 4).rotateY(Math.PI / 4).translate(0, 0.69, 0), wood, 0]);
+    parts.push([new THREE.ConeGeometry(0.3, 0.24, 5, 1, true).translate(0, 0.1, 0), stoneHex, 0]);
+    parts.push([beam(0.1, 0.72, 0.1, 0, 0.34, 0), wood, 0]);
+    parts.push([new THREE.BoxGeometry(0.2, 0.2, 0.2).translate(0, 0.76, 0), '#feae34', 1.6]);
+    parts.push([new THREE.ConeGeometry(0.19, 0.13, 4).rotateY(Math.PI / 4).translate(0, 0.92, 0), wood, 0]);
   }
   const pos: number[] = [];
   const col: number[] = [];

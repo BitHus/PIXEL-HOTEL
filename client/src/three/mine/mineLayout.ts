@@ -255,6 +255,60 @@ export function boulders(cells: readonly { c: number; r: number; h: number }[], 
   return out;
 }
 
+export type RockPropKind = 'spire' | 'beams' | 'cart' | 'lamp' | 'crystal';
+
+/** How tall each thing on the rock stands (world units, at size 1). */
+export const ROCK_PROP_H: Record<RockPropKind, number> = { spire: 1.6, beams: 1.4, cart: 0.7, lamp: 0.95, crystal: 0.95 };
+
+export interface RockFeature {
+  at: Boulder;
+  kind: RockPropKind;
+  /** Uniform size factor. */
+  size: number;
+  /** False = no room for it now (it would hide cave floor or the avatar): it sinks away. */
+  fits: boolean;
+}
+
+/**
+ * The things on the rock mass near the screen, spread evenly: at most one per 3 x 3 block of the map, on a big boulder. Every candidate is listed, the
+ * chosen one with `fits`, so the drawing can let a thing sink away instead of blinking off.
+ */
+export function rockFeatures(rocks: readonly Boulder[], kinds: readonly RockPropKind[], isCave: (c: number, r: number) => boolean, ax: number, az: number, g: { x: number; z: number }): RockFeature[] {
+  const blocks = new Map<number, Boulder[]>();
+  for (const b of rocks) {
+    // Only round what the screen can show (so the triangles go where they are seen).
+    const along = (b.x - ax) * g.x + (b.z - az) * g.z;
+    const across = (b.x - ax) * g.z - (b.z - az) * g.x;
+    if (b.w < 1.8 || Math.hypot(across / 7, along / 13) > 1) continue;
+    const k = (Math.floor(b.z / 3) + 60) * 200 + Math.floor(b.x / 3) + 60;
+    const list = blocks.get(k);
+    if (list) list.push(b);
+    else blocks.set(k, [b]);
+  }
+  /** Nothing of the cave lies behind a thing this tall (the camera looks down 30 degrees: it hides 1.73 times its height). */
+  const clear = (x: number, z: number, top: number): boolean => {
+    for (let d = 0.5; d <= top * 1.73 + 0.5; d += 0.5) {
+      for (const side of [-0.6, 0, 0.6]) if (isCave(Math.floor(x - g.x * d + g.z * side), Math.floor(z - g.z * d - g.x * side))) return false;
+    }
+    return true;
+  };
+  const out: RockFeature[] = [];
+  for (const [k, list] of blocks) {
+    if (cellHash(k, 50) < 0.3) continue;
+    const kind = kinds[Math.floor(cellHash(k, 51) * kinds.length)]!;
+    list.sort((a, b) => cellHash(a.id, 52) - cellHash(b.id, 52));
+    let taken = false;
+    for (const b of list) {
+      const size = 0.95 + cellHash(b.id, 44) * 0.35;
+      const top = b.h + ROCK_PROP_H[kind] * size;
+      const fits: boolean = !taken && dollCeiling(b.x, b.z, 0.6, ax, az, g) >= top && clear(b.x, b.z, top);
+      taken ||= fits;
+      out.push({ at: b, kind, size, fits });
+    }
+  }
+  return out;
+}
+
 /** How far the view may lean from the avatar into the cave: across the screen and along the view (ground units). */
 const LEAN_ACROSS = 0.9;
 const LEAN_ALONG = 2.4;
