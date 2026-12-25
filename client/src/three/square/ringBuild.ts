@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
-import { firUv } from '../nature/foliage.ts';
+import { firUv, WINTER_V } from '../nature/foliage.ts';
 import { ringBin, ringDetailBin, ringFlatBin } from './ringPlan.ts';
 
 const colours = new Map<PaletteName, THREE.Color>();
@@ -176,19 +176,20 @@ export class RingBuilder {
     }
   }
 
-  /** A shelf of a fir (7 triangles): the leaf kit's painted boughs (nature/foliage.ts) on a round cone with soft normals. `plain` = snow on it. */
-  shelf(r: number, h: number, col: THREE.Color, x: number, y: number, z: number, turn = 0, plain = false): void {
+  /** A shelf of a fir (7 triangles): the leaf kit's painted boughs (nature/foliage.ts) on a round cone with soft normals. `snow` = the winter picture (its own colours). */
+  shelf(r: number, h: number, col: THREE.Color, x: number, y: number, z: number, turn = 0, snow = false): void {
     const n = 7;
+    const uv = (a: number, rr: number): number[] => { const [u, v] = firUv(a, rr); return [u, snow ? v + WINTER_V : v]; };
     const l = this.cur;
     // A corner sits in the middle of a bough: the painted notch between two boughs lies on the edge.
     const rim = (i: number): number[] => {
       const a = ((i + 0.5) / n) * Math.PI * 2;
       const [c, s] = [Math.cos(a + turn), Math.sin(a + turn)];
-      return [x + c * r, y, z + s * r, c * 0.6, 0.6, s * 0.6, ...(plain ? [0, 0] : firUv(a, 0.98))];
+      return [x + c * r, y, z + s * r, c * 0.6, 0.6, s * 0.6, ...uv(a, 0.98)];
     };
     for (let i = 0; i < n; i++) {
       const [p, q] = [rim(i), rim(i + 1)];
-      const top = [x, y + h, z, p[3]! + q[3]!, 1, p[5]! + q[5]!, ...(plain ? [0, 0] : firUv(((i + 1) / n) * Math.PI * 2, 0.3))];
+      const top = [x, y + h, z, p[3]! + q[3]!, 1, p[5]! + q[5]!, ...uv(((i + 1) / n) * Math.PI * 2, 0.3)];
       for (const v of [p, top, q]) {
         l.pos.push(v[0]!, v[1]!, v[2]!);
         l.nrm.push(v[3]!, v[4]!, v[5]!);

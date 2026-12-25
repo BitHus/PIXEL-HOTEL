@@ -249,7 +249,7 @@ function basin(p: P, x: number, z: number, snow: boolean): void {
 /** The village spruce, taller than the roofs' eaves; in Midwinter it wears bulbs and a star. */
 function festiveTree(p: P, x: number, z: number, look: NatureLook): void {
   const s = 1.9;
-  tree(p, 'pine', x, z, s, 5, { ...look, cover: 0.45 });
+  tree(p, 'pine', x, z, s, 5, look);
   if (!look.snow) return;
   const tones = ['gold', 'red', 'cyan', 'orange'] as const;
   for (let i = 0; i < 22; i++) {
@@ -349,7 +349,7 @@ export function yardPieces(plan: YardPlan, room: YardRoom, dress: WoodsDress): T
     f(g);
   };
   plan.trees.forEach((q, i) => piece(`tree ${q.kind}`, (g) => {
-    tree(g, q.kind, q.x, q.z, q.s, i + 3, { ...look, cover: q.kind === 'pine' ? 0.5 : 0.72 }, q.far);
+    tree(g, q.kind, q.x, q.z, q.s, i + 3, look, q.far);
     treeFoot(under, q.x + 0.15, q.z - 0.1, 1.1 * q.s, foot, soil, q.far ? 5 : 8);
   }));
   plan.bushes.forEach((q, i) => piece('bush', (g) => bush(g, q.x, q.z, q.s, i, look, i % 2 === 0)));

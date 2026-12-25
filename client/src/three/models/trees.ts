@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PaletteName } from '@pixel-hotel/shared';
-import { BARK, blade, bloom, type BarkTone, canopy, crown, type CrownShape, dent, facet, fruit as fruitBall, LEAF, leafDome, leafTexture, type LeafTone, mixTone, onCanopy, pebble, pineSkirt, type Soup, soupGeo, strand, stump as addStump, tier, trunk } from '../nature/foliage.ts';
+import { BARK, blade, bloom, type BarkTone, canopy, crown, type CrownShape, dent, facet, fruit as fruitBall, LEAF, LEAF_SNOW_GLSL, leafDome, leafTexture, type LeafTone, mixTone, onCanopy, pebble, pineSkirt, type Soup, soupGeo, strand, stump as addStump, tier, trunk } from '../nature/foliage.ts';
 
 export type TreeArtKind = 'oak' | 'pine' | 'birch' | 'fruit' | 'giant' | 'willow';
 export type TreeStage = 'sapling' | 'young' | 'full' | 'stump';
@@ -110,12 +110,12 @@ function oak(s: number, full: boolean): Built {
 }
 
 /** Shelves from the ground up: height of the rim, how wide, how tall, turn. */
-const PINE_SKIRTS: readonly (readonly [number, number, number, number])[] = [[0.66, 0.96, 0.7, 0], [1.06, 0.83, 0.66, 0.45], [1.45, 0.68, 0.62, 0.9], [1.82, 0.52, 0.58, 1.35], [2.16, 0.35, 0.62, 1.8]];
+const PINE_SKIRTS: readonly (readonly [number, number, number, number])[] = [[0.62, 1.0, 0.86, 0], [1.18, 0.81, 0.8, 0.45], [1.7, 0.61, 0.74, 0.9], [2.16, 0.41, 0.72, 1.35]];
 function pine(s: number, full: boolean): Built {
   const out = soup();
   trunk(out, 0, 0, 0, { line: [[0, 0, 0, thick(0.27, s)], [0.01, 0.14 * s, 0, thick(0.2, s)], [0, 0.95 * s, 0, thick(0.15, s)]], n: full ? 8 : 6, roots: 0.7, arm: true }, BARK.pine);
-  const list = full ? PINE_SKIRTS : PINE_SKIRTS.slice(2);
-  const drop = full ? 0 : 0.78;
+  const list = full ? PINE_SKIRTS : PINE_SKIRTS.slice(1);
+  const drop = full ? 0 : 0.6;
   list.forEach(([y, r, h, turn], i) => pineSkirt(out, 0, (y - drop) * s, 0, r * s, h * s, turn, LEAF.pine, { full: i < list.length - 1, open: i > 0, tip: i === list.length - 1 }));
   if (full) footing(out, 0.44, 4);
   return { soup: out, swayFrom: 0.7 * s };
@@ -325,7 +325,7 @@ export function treeGeometry(kind: TreeArtKind, stage: TreeStage, fruit?: TreeFr
 /** Feed these every frame: time in seconds, amp in blocks at the crown top (0 = still, e.g. reduced motion). */
 export const TREE_SWAY = { time: { value: 0 }, amp: { value: 0.04 } };
 
-/** R22-PLACE: Midwinter snow on the crowns: 0 = none (the plain look), 1 = full caps on every upward face. The land sets it (realm3d applySeason). */
+/** R22-PLACE: Midwinter snow on the crowns: 0 = none (the plain look), 1 = the pillows of the winter crowns (nature/foliage.ts), caps on plain upward faces. The land sets it (realm3d applySeason). */
 export const TREE_SNOW = { amount: { value: 0 } };
 
 let shared: THREE.MeshStandardMaterial | null = null;
@@ -354,10 +354,14 @@ export function treeMaterial(): THREE.MeshStandardMaterial {
         ].join('\n'),
       );
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uTreeSnow;\nvarying float vTreeUp;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.92), uTreeSnow * smoothstep(0.50, 0.68, vTreeUp));');
+      .replace('#include <common>', `#include <common>\nuniform float uTreeSnow;\nvarying float vTreeUp;\n${LEAF_SNOW_GLSL}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+if (uTreeSnow > 0.0) {
+  vec4 treeS = leafSnow(map, vMapUv);
+  diffuseColor.rgb = treeS.a < 0.0 ? mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.92), uTreeSnow * smoothstep(0.50, 0.68, vTreeUp)) : mix(diffuseColor.rgb, treeS.rgb * 0.95, uTreeSnow * treeS.a);
+}`);
   };
-  m.customProgramCacheKey = () => 'tree-sway-2';
+  m.customProgramCacheKey = () => 'tree-sway-3';
   shared = m;
   return m;
 }

@@ -191,7 +191,7 @@ export function surroundings(p: P, snow: boolean, look: NatureLook): void {
     if (Math.hypot(x - WHEEL.x, z - WHEEL.z) < 4.6 || Math.hypot(x - CAROUSEL.x, z - CAROUSEL.z) < 4.4 || Math.hypot(x - BIG_TENT.x, z - BIG_TENT.z) < 6.8) continue;
     if (YARD.some((c) => Math.abs(x - c.x) < c.w / 2 + 1.6 && Math.abs(z - c.z) < c.d / 2 + 1.6)) continue;
     const s = Math.min(1 + hash2(b, a, 64) * 0.6, 0.72 + out * 0.1);
-    tree(p, pick < 0.62 ? 'pine' : pick < 0.88 ? 'oak' : 'birch', x, z, s, i, { ...look, cover: pick < 0.62 ? 0.5 : 0.72 }, true);
+    tree(p, pick < 0.62 ? 'pine' : pick < 0.88 ? 'oak' : 'birch', x, z, s, i, look, true);
     footBlot(p, x, z, 0.6 * s, snow);
   }
   // Bushes and stones along the outside of the fence, never in front of the way in.
