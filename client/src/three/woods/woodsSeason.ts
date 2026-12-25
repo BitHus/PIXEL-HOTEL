@@ -49,7 +49,7 @@ float snowCap(float up, vec3 at, float from) {
   return smoothstep(from, from + 0.07, up + n);
 }`;
 export const snowRgb = (): string => {
-  const c = new THREE.Color(hex('white')).lerp(new THREE.Color(hex('silver')), 0.22);
+  const c = new THREE.Color(hex('white')).lerp(new THREE.Color(hex('silver')), 0.22).lerp(new THREE.Color('#9cc4ff'), 0.3).multiplyScalar(0.9); // cool like the square's (25 Dec)
   return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`;
 };
 
