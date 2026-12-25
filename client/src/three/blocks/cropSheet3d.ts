@@ -540,7 +540,7 @@ function emberRoot(s: Skin, r: number, glows: boolean): void {
   for (let i = 0; i < 3; i++) {
     const a = ring(i, 3, 0.8);
     const v = [on(a - 0.05, 0.68), on(a + 0.05, 0.68), on(a + 0.2, 0.42), on(a + 0.32, 0.4), on(a - 0.02, 0.1), on(a + 0.55, 0.2)];
-    s.piece(v, v.map(() => hot), [0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 2, 5], v.map((p) => { const l = Math.hypot(...p); return [p[0] / l, p[1] / l, p[2] / l] as const; }), s.glow);
+    s.piece(v, v.map(() => hot), [0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 2], v.map((p) => { const l = Math.hypot(...p); return [p[0] / l, p[1] / l, p[2] / l] as const; }), s.glow);
   }
 }
 
