@@ -1,3 +1,4 @@
+25 Dec 2026 (not live yet): your land: streams and ponds have a soft shore, wild stones are drawn, and no round hole in the water when you stand at the side.
 25 Dec 2026 (not live yet): true colours: no yellow wash over the beach, your land, the park, the town and the carnival; lamps are small and warm white.
 25 Dec 2026 (not live yet): now and then a small group leaves a note at your tavern door; get ready what they ask for and let them come when it suits you.
 25 Dec 2026 (not live yet): South Beach has new palms with snow on their leaves in winter; the keg rack, brew vat, stove and bar piece have clear new pictures.
