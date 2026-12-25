@@ -255,6 +255,8 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
   // F2 (toastHold.ts): lines that came while a catch card was up; they show one by one once it closed.
   let waiting: HeldToast<Parameters<Toast>>[] = [];
   let drainTimer = 0;
+  /** What the box shows now, as it was asked for. */
+  let current: Parameters<Toast> | null = null;
   const drain = (): void => {
     window.clearTimeout(drainTimer);
     if (toastsHeld() || waiting.length === 0) return;
@@ -268,7 +270,16 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
   onToastHold((held) => {
     if (!held) return drain();
     window.clearTimeout(drainTimer);
-    if (!box.hidden) hide();
+    if (box.hidden) return;
+    // 25 Dec: it leaves at once (a 900 ms fade slid along under the card); one that still offers something comes back after the card.
+    const [text, action] = current ?? [];
+    if (text && action && !action.guarded && !action.guideTarget && !box.classList.contains('fading')) {
+      waiting = holdPush(waiting, { key: toastPlain(text), hasAction: true, item: current! });
+    }
+    window.clearTimeout(showTimer);
+    window.clearTimeout(hideTimer);
+    if (placing) stopPlacing();
+    box.hidden = true;
   });
   const show: Toast = (input, action, source) => {
     if (source !== undefined && toastDropped(source, sceneOf(parent))) return;
@@ -276,6 +287,7 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
       waiting = holdPush(waiting, { key: toastPlain(input), hasAction: action !== undefined, item: [input, action, source] });
       return;
     }
+    current = [input, action, source];
     currentParts = typeof input === 'string' || action ? null : input;
     window.clearTimeout(guardTimer);
     guardAt = null;

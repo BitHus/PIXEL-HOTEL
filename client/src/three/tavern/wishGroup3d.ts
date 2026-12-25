@@ -10,6 +10,7 @@ import { furnitureIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
 import { iconBox, panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
+import { holdToasts } from '../../ui/toastHold.ts';
 import { disposeThumbs, thumbOf } from '../charMaker/thumbs3d.ts';
 import type { WorldMark } from '../core/worldMarks.ts';
 import { box, cyl, U } from '../kit.ts';
@@ -70,6 +71,8 @@ export function setupWishGroup3d(ui: HTMLElement, h: WishGroupHooks) {
   const later = textButton('Another time', () => void decline(), 'wish-later');
   shell.body.append(faces, note, rows, line, come, later);
   panels.add('wishGroup', shell.el);
+  // Messages wait while the card is up, as with the map (places3d.ts).
+  panels.onChange(() => holdToasts(shell, panels.open === 'wishGroup'));
 
   let view: WishGroupView | null = null;
   let room: Room | null = null;
@@ -162,8 +165,9 @@ export function setupWishGroup3d(ui: HTMLElement, h: WishGroupHooks) {
       const name = view?.name ?? '';
       const r = await api.inviteWishGroup();
       if ('refused' in r) {
-        toast(groupRefusalText(r.refused));
-        return await refresh();
+        await refresh();
+        line.textContent = groupRefusalText(r.refused); // toasts wait while the card is open
+        return;
       }
       panels.close();
       toast(r.waiting ? `${name} come in as soon as a table is free.` : `${name} are on their way.`);

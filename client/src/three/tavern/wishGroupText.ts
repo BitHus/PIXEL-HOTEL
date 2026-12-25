@@ -10,14 +10,15 @@ export function needHint(v: WishGroupView, n: WishNeedView): string | null {
     if (!drink && (n.inBag ?? 0) > 0) return `${n.inBag} in your bag. Put them on the food counter.`;
     return `${(g?.wish.items.length ?? 1) > 1 ? 'Any kind will do. ' : ''}${drink ? 'Brew it and fill a tap.' : 'Cook it and put it on the food counter.'}`;
   }
-  if (n.bag) return n.kind === 'seats' ? 'A chair is in your bag.' : n.bag === n.buy ? 'In your bag.' : `${getFurnitureType(n.bag).name} is in your bag.`;
+  if (n.crowded && n.buy === 'chair') return 'Too close together. Spread the chairs around the table.';
+  if (n.bag) return n.kind !== 'seats' && n.bag === n.buy ? 'In your bag.' : `${getFurnitureType(n.bag).name} is in your bag.`;
   const stall = n.buy ? stallOfItem('furniture', n.buy) : null;
-  const shop = n.buy && stall ? `${getFurnitureType(n.buy).name}: ${goodsPrice('furniture', n.buy)} gems at ${getStall(stall)!.sign}.` : '';
-  return n.kind === 'seats' ? `Put chairs or a bench at one table. ${shop}` : shop;
+  const shop = n.buy && stall ? `${getFurnitureType(n.buy).name === n.label ? '' : `${getFurnitureType(n.buy).name}: `}${goodsPrice('furniture', n.buy)} gems at ${getStall(stall)!.sign}.` : '';
+  return n.kind === 'seats' && n.buy === 'chair' ? `Put chairs around it. ${shop}` : shop;
 }
 
 /** The count at the right of a row. */
-export const needCount = (n: WishNeedView): string => (n.want === 1 ? (n.ok ? 'Ready' : 'Missing') : `${n.have} of ${n.want}`);
+export const needCount = (n: WishNeedView): string => (n.crowded && n.buy === 'chair' ? 'Too close' : n.want === 1 ? (n.ok ? 'Ready' : 'Missing') : `${n.have} of ${n.want}`);
 
 /** The quiet line above the buttons. */
 export function groupLine(v: WishGroupView): string {
