@@ -40,13 +40,14 @@ describe('cellar stores', () => {
   it('leaves the full middle aisle, exit and both rack approaches clear', () => {
     const { built, room, rack } = starter();
     const next = furnishCellar(built, 3);
-    const second = { ...rack, uid: next.nextUid, x: 192 };
-    const type = getFurnitureType(rack.typeId);
+    // The rack you buy fits beside the two loose casks.
+    const second = { ...rack, uid: next.nextUid, typeId: 'keg_rack', x: 192 };
+    const type = getFurnitureType(second.typeId);
     expect(canPlace(room, next.items, type, second.x, second.y, second.facing)).toBe(true);
     const grid = buildNavGrid(room, roomBlockers(room, [...next.items, second]));
     const entry = innTravel(next, next.tavern.roomId, 'tavern_to_cellar')!;
     expect(lineOfSight(grid, entry.stepTo, entry.point)).toBe(true);
-    for (const piece of [rack, second]) expect(lineOfSight(grid, entry.stepTo, standPointFor(piece, type))).toBe(true);
+    for (const piece of [rack, second]) expect(lineOfSight(grid, entry.stepTo, standPointFor(piece, getFurnitureType(piece.typeId)))).toBe(true);
     expect(lineOfSight(grid, { x: 16, y: room.h / 2 }, { x: room.w - 16, y: room.h / 2 })).toBe(true);
   });
 
@@ -60,6 +61,16 @@ describe('cellar stores', () => {
     if (!save.ok) throw new Error(save.problem);
     expect(save.state.player.seen['cellar:furnished']).toEqual({ firstSeenAt: 3, count: 1 });
     expect(furnishCellar(save.state, 6)).toBe(save.state);
+  });
+
+  it('still furnishes a cellar built before SAVE 78, with its one keg rack', () => {
+    const { built, room, rack } = starter();
+    const other = built.items.find(i => i.roomId === room.id && i !== rack)!;
+    const old = { ...built, items: built.items.filter(i => i !== other).map(i => i === rack ? { ...rack, typeId: 'keg_rack', x: 128 } : i) };
+    const next = furnishCellar(old, 4);
+    expect(next.items.length).toBe(old.items.length + 5);
+    expect(next.items.filter(i => i.typeId === 'keg_rack')).toHaveLength(1);
+    expect(next.items.some(i => i.typeId === 'cellar_cask')).toBe(false);
   });
 
   it('leaves missing, upgraded and customised rooms alone', () => {

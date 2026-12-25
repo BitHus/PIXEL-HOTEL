@@ -1,9 +1,9 @@
-// THE CASKS in 3D (step K2b / CEL-5, the 3D port of the cask part of game/tavernLife.ts): a tap on a keg rack (in the tavern or the
+// THE CASKS in 3D (step K2b / CEL-5, the 3D port of the cask part of game/tavernLife.ts): a tap on a keg rack or a loose cellar cask (in the tavern or the
 // cellar) walks the avatar next to it (CASK_REACH_PX), then opens the 2D Cask panel (ui/caskPanel): fill a slot with mugs from the bag,
 // watch them ripen (fresh, vintage, reserve in a cellar of level 2+), collect them. Every button is one GameAPI call (fillCask,
 // collectCask); the panel draws the tavern view the store read. cellarPlace() is the cellar's Place3d: racks first, then seats.
 import * as THREE from 'three';
-import { CASK_REACH_PX, caskSlotsOf, caskTier, tapCapOf, getDrinkType, getFurnitureType, getMaterialType, type CaskTier, type FurnitureItem, type GameAPI, type Point } from '@pixel-hotel/shared';
+import { CASK_REACH_PX, caskSlotsOn, caskTier, tapCapOf, getDrinkType, getFurnitureType, getMaterialType, type CaskTier, type FurnitureItem, type GameAPI, type Point } from '@pixel-hotel/shared';
 import { createCaskPanel } from '../../ui/caskPanel.ts';
 import { createLedgerPanel } from '../../ui/ledgerPanel.ts';
 import { cellarLedger, tasteLine } from '../../ui/ledgerText.ts';
@@ -53,7 +53,7 @@ export interface Casks3d {
   goUpstairs(): void;
   /** R22-KITCHEN-2: the cellar's crates and barrels (larder3d.ts). */
   setLarder(tap: (item: FurnitureItem | null) => boolean): void;
-  /** A tap on this item: true when it is a keg rack (the avatar walks over, then the panel opens). */
+  /** A tap on this item: true when it is a keg rack or cellar cask (the avatar walks over, then the panel opens). */
   tapRack(item: FurnitureItem | null, ray?: THREE.Raycaster): boolean;
   /** Every frame: the casks of this room stir (a bubble, a glint); in the cellar dust drifts in the light. */
   update(dt: number): void;
@@ -79,6 +79,7 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
   let collecting = false;
   const panel = createCaskPanel(h.ui, {
     skills: () => store.skills,
+    all: () => openLedger(),
     tapHint: (item, mugs) => caskTapHint(h.room.room.id === store.view.roomId ? h.room.items : bar,
       store.view, item, mugs, tapCapOf(store.skills)),
     fill: (rackUid, slot, drink, qty) => {
@@ -136,8 +137,11 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
   });
   panels.add('casks', panel.el);
 
+  /** The piece with this uid in this room, and how many casks it holds. */
+  const typeOf = (uid: number) => getFurnitureType(h.room.items.find((i) => i.uid === uid)?.typeId ?? 'keg_rack');
+  const slotsOf = (uid: number): number => caskSlotsOn(typeOf(uid), store.skills);
   const sync = (): void => {
-    panel.update(store.view.casks, store.inv.materials, store.view.caskCaps, caskSlotsOf(store.skills));
+    panel.update(store.view.casks, store.inv.materials, store.view.caskCaps, panel.rackUid === null ? undefined : slotsOf(panel.rackUid));
   };
   // THE CASKS THEMSELVES (caskHeads3d.ts): every place of a rack is one of its barrels; its head says empty, young or old.
   const heads = new CaskHeads3d(h.room);
@@ -146,13 +150,12 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
   const syncLabels = (): void => {
     const here = h.room.room.id;
     const now = Date.now();
-    const slots = caskSlotsOf(store.skills);
     living = [];
     const racks = new Map<number, CaskLook[]>();
     for (const rack of h.room.items) {
       if (rack.roomId !== here || getFurnitureType(rack.typeId).casks !== true) continue;
       const cap = store.view.caskCaps[rack.uid] ?? 'vintage';
-      const looks = Array.from({ length: slots }, (_, slot): CaskLook => ({ slot, tier: null, best: false }));
+      const looks = Array.from({ length: slotsOf(rack.uid) }, (_, slot): CaskLook => ({ slot, tier: null, best: false }));
       for (const c of store.view.casks) {
         if (c.rackUid !== rack.uid) continue;
         const tier = caskTier(c, now, cap, store.skills);
@@ -163,7 +166,7 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
       }
       racks.set(rack.uid, looks.filter(Boolean));
     }
-    heads.sync(racks);
+    heads.sync(racks, (uid) => typeOf(uid).id);
   };
   /** Foam at the bung, in the drink's colour. */
   const foam = (rackUid: number, slot: number, drink: Parameters<typeof itemColor>[0], n: number): void => {
@@ -211,13 +214,14 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
     board.sync(boardAt(), now.rows);
     if (panels.open === 'ledger') ledger.update(now);
   };
+  function openLedger(): void {
+    ledger.update(readLedger());
+    panels.show('ledger');
+  }
   const tapBoard = (ray: THREE.Raycaster): boolean => {
     const at = boardAt();
     if (!at || !board.under(ray, at)) return false;
-    const show = (): void => {
-      ledger.update(readLedger());
-      panels.show('ledger');
-    };
+    const show = openLedger;
     const spot = { x: at.x * U, y: 2.2 * U };
     if (Math.hypot(h.me.pos.x - spot.x, h.me.pos.y - spot.y) <= CASK_REACH_PX && !h.me.c.walking) {
       show();
@@ -239,21 +243,21 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
     await store.refresh();
     // Knuckles on the cask you point at: hollow = empty, bright = young, deep = old.
     if (slot !== undefined) audio3d.cask('knock', living.find((c) => c.rackUid === uid && c.slot === slot)?.tier ?? null);
-    panel.open(uid, slot);
+    panel.open(uid, slot, typeOf(uid).name);
     sync();
     panels.show('casks');
   };
 
   const tapRack = (item: FurnitureItem | null, ray?: THREE.Raycaster): boolean => {
     if (!item || getFurnitureType(item.typeId).casks !== true) return false;
-    const slot = ray ? heads.under(item.uid, ray.ray, Math.max(caskSlotsOf(store.skills), ...living.filter((c) => c.rackUid === item.uid).map((c) => c.slot + 1))) ?? undefined : undefined;
+    const slot = ray ? heads.under(item.uid, ray.ray, Math.max(slotsOf(item.uid), ...living.filter((c) => c.rackUid === item.uid).map((c) => c.slot + 1))) ?? undefined : undefined;
     const c = h.room.centreOf(item.uid) ?? item;
     if (Math.hypot(h.me.pos.x - c.x, h.me.pos.y - c.y) <= CASK_REACH_PX && !h.me.c.walking) {
       void arrived(item.uid, slot);
       return true;
     }
     void api.walk({ x: item.x, y: item.y + 16 }).then((path) => {
-      if (!path) toast('There is no way to the keg rack.');
+      if (!path) toast(`There is no way to the ${getFurnitureType(item.typeId).name.toLowerCase()}.`);
       else h.me.follow(path, () => void arrived(item.uid, slot), true);
     });
     return true;

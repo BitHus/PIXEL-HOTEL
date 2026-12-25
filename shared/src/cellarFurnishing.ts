@@ -1,9 +1,11 @@
 import { canPlace, getFurnitureType } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
-import { cellarRackSpot } from './cellarRooms.ts';
+import { CELLAR_START, cellarRackSpot } from './cellarRooms.ts';
+import { BUILD_CELL } from './config.ts';
 import { createRoom } from './room.ts';
 import { addSeen, isSeen } from './seen.ts';
+import type { FurnitureItem } from './types.ts';
 
 const MARK = 'cellar:furnished';
 
@@ -16,7 +18,7 @@ const STORES = [
   { typeId: 'barrel', x: 336, y: 256, facing: 'down' },
 ] as const;
 
-/** Furnish the original level-one layout once. Never move a rack or touch its ageing batches. */
+/** Furnish the original level-one layout once. Never move a rack or cask or touch its ageing batches. */
 export function furnishCellar(state: GameState, at: number): GameState {
   const { player } = state;
   if (player.cellarRoomId === undefined || isSeen(player.seen, MARK)) return state;
@@ -28,12 +30,15 @@ export function furnishCellar(state: GameState, at: number): GameState {
       room.private || room.worldType || room.drops?.length || Object.keys(room.floorCells ?? {}).length ||
       Object.keys(room.blocks).length || Object.keys(room.plants).length) return state;
   const here = state.items.filter(i => i.roomId === room.id);
-  const rack = here[0];
-  if (here.length !== 1 || !rack || rack.typeId !== 'keg_rack' || rack.ownerId !== player.id ||
-      (rack.x !== 128 && rack.x !== cellarRackSpot(room)) || rack.y !== 32 || rack.facing !== 'down' || rack.rot || rack.onItemUid !== null) return state;
+  // Untouched: the two loose casks of a new cellar, or the one rack of a cellar built before SAVE 78.
+  const mid = cellarRackSpot(room);
+  const stands = (i: FurnitureItem | undefined, typeId: string, xs: readonly number[]): boolean => i !== undefined && i.typeId === typeId && i.ownerId === player.id && xs.includes(i.x) && i.y === 32 && i.facing === 'down' && !i.rot && i.onItemUid === null;
+  const asBuilt = here.length === 1 ? stands(here[0], 'keg_rack', [128, mid])
+    : here.length === CELLAR_START.length && CELLAR_START.every((id, k) => stands(here[k], id, [mid + (k - 0.5) * BUILD_CELL]));
+  if (!asBuilt) return state;
   // If the original build has aged out of the ledger, a replacement rack could look identical.
   const build = state.ledger.find(e => e.reason === 'build' && e.note === 'the cellar');
-  if (!build?.furnitureUids?.includes(rack.uid)) return state;
+  if (!here.every(i => build?.furnitureUids?.includes(i.uid))) return state;
 
   const gift = applyChange(state, { reason: 'start', addFurniture: STORES.map(p => p.typeId), note: 'cellar stores' }, at);
   if (!gift) return state;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SAVE_VERSION, WOODS_NODES, applyChange, stashPieces, craft, createNewPlayer, getRecipe, readSave, toSaveText } from './index.ts';
+import { SAVE_VERSION, WOODS_NODES, applyChange, buildCellar, fillCask, stashPieces, craft, createNewPlayer, getRecipe, readSave, toSaveText } from './index.ts';
 import { idsFingerprint, repairKnownIds } from './saveIds.ts';
 
 /**
@@ -30,6 +30,7 @@ const KNOWN_IDS_AT: Record<number, string> = {
   75: '924:b300ff56', // + THE KITCHEN CHAIN: 2 furniture types (grain_mill, pressed_wheat) and wheat_seed; TavernState.works
   76: '924:b300ff56', // SILVER, GOLD, COBALT: six new bag ids and three mine rocks, no new repair ids
   77: '924:b300ff56', // THE BIG CELLAR: a shape bump (Room.plan, the 12 x 8 cellar), no new repair ids
+  78: '925:792a60be', // + BIG CASKS: 1 furniture type (cellar_cask)
 };
 /** Bumps for a changed GameState shape only: these repeat the id list of the version before them. */
 const SHAPE_ONLY = [70, 72, 74, 76, 77];
@@ -335,5 +336,25 @@ describe('THE KITCHEN CHAIN save (74 -> 75)', () => {
     if (!r.ok) return;
     expect(new Set(r.state.player.recipes)).toEqual(new Set([...own, 'bread', 'sukerbole', 'kroket']));
     expect({ ...r.state, player: { ...r.state.player, recipes: s.player.recipes } }).toEqual(s);
+  });
+
+  it('BIG CASKS: a SAVE 77 save with racks and ripening mugs loads at 78 exactly, and a loose cask with its mugs survives repair', () => {
+    const s = createNewPlayer(undefined, 1_000);
+    const rich = applyChange({ ...s, player: { ...s.player, level: 9 } }, { reason: 'debug', gems: 5_000, materials: { root_ale: 9 } }, 1_100)!;
+    const built = buildCellar(rich, 1_200)!;
+    const room = built.player.cellarRoomId!;
+    const [cask] = built.items.filter((i) => i.typeId === 'cellar_cask');
+    const racks = [[901, 192, 32], [902, 256, 32]].map(([uid, x, y]) => ({ ...cask!, uid: uid!, typeId: 'keg_rack', roomId: room, x: x!, y: y! }));
+    const bagged = { ...racks[0]!, uid: 903, roomId: null };
+    let full = { ...built, nextUid: 904, items: [...built.items, ...racks, bagged] };
+    for (const [uid, slot, qty] of [[901, 0, 2], [901, 2, 1], [902, 1, 3], [cask!.uid, 0, 2]] as const) full = fillCask(full, uid, slot, 'root_ale', qty, 1_300 + slot)! as typeof full;
+    expect(full.tavern.casks).toHaveLength(4);
+    const file = JSON.parse(toSaveText(full, 2_000)) as { version: number };
+    file.version = 77;
+    const r = readSave(JSON.stringify(file));
+    expect(r.ok && r.dropped).toBe(0);
+    expect(r.ok && r.migrated).toBe(true);
+    if (!r.ok) return;
+    expect(r.state).toEqual(full);
   });
 });

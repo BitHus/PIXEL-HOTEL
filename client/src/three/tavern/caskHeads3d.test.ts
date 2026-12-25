@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { CASK_SLOTS } from '@pixel-hotel/shared';
 import { HAND_MADE } from '../models.ts';
-import { CASK_LABEL_COLOR, CASK_SPOTS, CaskHeads3d, caskUnder } from './caskHeads3d.ts';
+import { CASK_LABEL_COLOR, CASK_SPOTS, CaskHeads3d, caskSpots, caskUnder } from './caskHeads3d.ts';
 
 const rayAt = (x: number, y: number) => new THREE.Ray(new THREE.Vector3(x, y, 5), new THREE.Vector3(0, 0, -1));
 
@@ -15,6 +15,22 @@ describe('the casks on the rack', () => {
     expect(caskUnder(rayAt(3, 0.4), CASK_SLOTS)).toBeNull();
     // the small fourth cask only exists with the skill
     expect(caskUnder(rayAt(CASK_SPOTS[3]!.x, CASK_SPOTS[3]!.y), CASK_SLOTS + 1)).toBe(3);
+  });
+
+  it('a loose cellar cask is one place, in the middle, and its stage sits on its own head', () => {
+    const [s, ...rest] = caskSpots('cellar_cask');
+    expect(rest).toEqual([]);
+    expect(s!.x).toBe(0);
+    expect(caskUnder(rayAt(0, s!.y), 1, caskSpots('cellar_cask'))).toBe(0);
+    const model = new THREE.Group();
+    HAND_MADE.cellar_cask!(model, 1, 1);
+    const heads = new CaskHeads3d({ model: () => model });
+    heads.sync(new Map([[7, [{ slot: 0, tier: 'aged' as const, best: false }]]]), () => 'cellar_cask');
+    model.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(model.getObjectByName('cask-heads')!);
+    expect(box.getCenter(new THREE.Vector3()).x).toBeCloseTo(0);
+    expect(heads.at(7, 0, 'head')!.x).toBeCloseTo(0);
+    expect(heads.under(7, rayAt(0, s!.y), 1)).toBe(0);
   });
 
   it('every stage has its own colour and its own number of strokes', () => {
@@ -31,7 +47,8 @@ describe('the casks on the rack', () => {
     const group = model.getObjectByName('cask-heads')!;
     const box = new THREE.Box3().setFromObject(group);
     expect(box.max.z).toBeGreaterThan(bare.max.z - 0.15);
-    expect(box.max.z).toBeLessThan(0.5);
+    // The big casks (25 Dec) look 0.1 over the front of the cell, like the wood they sit in; never through their own rim.
+    expect(box.max.z).toBeLessThan(0.62);
     expect(box.min.x).toBeGreaterThan(-1);
     expect(box.max.x).toBeLessThan(1);
     heads.sync(new Map([[7, looks]]));

@@ -98,4 +98,16 @@ describe('CELLAR 13 DEC cellar shell', () => {
     shell.yields.yieldTo([]);
     expect(shell.yields.hiddenCount).toBe(0);
   });
+
+  it('a tall keg rack folds the ledger board away (its live chalk must know); a loose cask fits under it', () => {
+    const { parts, shell } = build(1);
+    shell.yields.finish(parts.group);
+    const at = shell.board!;
+    const piece = (maxY: number) => ({ minX: at.x - 0.9, maxX: at.x + 0.9, minY: 0, maxY, minZ: 0.015, maxZ: 1.2, floor: true });
+    expect(shell.yields.covered(at)).toBe(false);
+    shell.yields.yieldTo([piece(1.15)]);
+    expect(shell.yields.covered(at)).toBe(false);
+    shell.yields.yieldTo([piece(2.01)]);
+    expect(shell.yields.covered(at)).toBe(true);
+  });
 });

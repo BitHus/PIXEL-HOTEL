@@ -3348,6 +3348,65 @@
     }
   },
   {
+    "id": "cellar_cask",
+    "name": "Cellar cask",
+    "category": "shop_furniture",
+    "theme": "tavern",
+    "placeIn": "shop",
+    "appeal": 2,
+    "w": 32,
+    "d": 32,
+    "height": 36,
+    "blocks": true,
+    "sittable": false,
+    "surface": false,
+    "onSurface": false,
+    "wall": false,
+    "facings": [
+      "down",
+      "right"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 5,
+    "rank": "common",
+    "casks": true,
+    "caskSlots": 1,
+    "inCatalog": true,
+    "art": {
+      "boxes": [
+        {
+          "dx": -14,
+          "dy": 0,
+          "w": 28,
+          "d": 28,
+          "z": 0,
+          "h": 8,
+          "color": 5
+        },
+        {
+          "dx": -15,
+          "dy": 0,
+          "w": 30,
+          "d": 30,
+          "z": 8,
+          "h": 28,
+          "color": 4
+        }
+      ]
+    },
+    "icon": {
+      "shape": "barrel",
+      "colors": [
+        "walnut",
+        "orange"
+      ]
+    }
+  },
+  {
     "id": "brewing_barrel",
     "name": "Brewing barrel",
     "category": "shop_furniture",

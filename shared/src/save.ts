@@ -513,6 +513,9 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // 72 -> 73 (OWN WORLDS, 23 Dec): GameState.worlds, empty (worlds.ts). The home land stays GameState.realm, untouched. One block (world_lock,
   // no seed): an older build would drop it and the worlds (OLD CLIENT GUARD, saveIds.test.ts).
   72: (state) => (isObject(state) && state.worlds === undefined ? { ...state, worlds: emptyWorlds() } : state),
+  // 77 -> 78 (BIG CASKS, 25 Dec): no shape change. One furniture type (cellar_cask, a loose cask with one ripening place): an older build
+  // would drop the piece (OLD CLIENT GUARD, saveIds.test.ts). Racks, their spot and what ripens in them (keyed by uid) stay exactly.
+  77: (state) => state,
   // 76 -> 77 (THE BIG CELLAR, 24 Dec): every cellar is 12 x 8, mushrooms follow their bed, what hung on a wall that moved hangs on the new one,
   // bought floor becomes tile credit (Room.plan, bigCellar.ts). Room.plan is read from this version on (roomPlan.ts).
   76: (state) => (isObject(state) && Array.isArray(state.rooms) && Array.isArray(state.items) && isObject(state.player) && isObject(state.tavern) ? growCellar(state as unknown as GameState) : state),

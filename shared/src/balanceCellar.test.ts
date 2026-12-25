@@ -56,7 +56,7 @@ describe('CEL balance (docs/PLAN-CELLAR.md 4.3)', () => {
     const level = { ...s0, player: { ...s0.player, level: 2, wallet: { ...s0.player.wallet, gems: 1000 } } };
     const built = buildCellar(level, 1)!;
     expect(TIER_DRINK_TYPES.length).toBeGreaterThan(0);
-    const rack = built.items.find((i) => i.typeId === 'keg_rack' && i.roomId === built.player.cellarRoomId)!;
+    const rack = built.items.find((i) => i.typeId === 'cellar_cask' && i.roomId === built.player.cellarRoomId)!;
     const withAle = applyChange(built, { reason: 'debug', materials: { root_ale: 7 } }, 1)!;
     const before = ledgerMaterials(withAle);
     const filled = fillCask(withAle, rack.uid, 0, 'root_ale', 7, 10)!;
@@ -79,7 +79,7 @@ describe('CEL balance (docs/PLAN-CELLAR.md 4.3)', () => {
     const MIN = 60_000;
     const s0 = createNewPlayer(undefined, 0);
     const built = applyChange(buildCellar({ ...s0, player: { ...s0.player, level: 2, wallet: { ...s0.player.wallet, gems: 5000 } } }, 1)!, { reason: 'debug', materials: { root_ale: 14 } }, 1)!;
-    const rack = built.items.find((i) => i.typeId === 'keg_rack' && i.roomId === built.player.cellarRoomId)!;
+    const rack = built.items.find((i) => i.typeId === 'cellar_cask' && i.roomId === built.player.cellarRoomId)!;
     const l1 = fillCask(built, rack.uid, 0, 'root_ale', 7, 0)!;
     const wait = 720 * MIN;
     expect(collectCask(l1, rack.uid, 0, wait)!.tier).toBe('vintage');

@@ -9,7 +9,7 @@ import { MINER_SEAT_TOP } from '../models/minerLodge.ts';
 import { FISHER_LIE_TOP, FISHER_SEAT_TOP } from '../models/fishersRest.ts';
 import * as THREE from 'three';
 import {
-  CELLAR_BUILD_COST, farmPlaceShown, parkArrival, CELLAR_RACK_MAX_BY_LEVEL, CELLAR_UNLOCK_LEVEL, doorTapAt, doorWalkPoint, getFurnitureType, innDoorHint, innDoorWalkSpot, isPublicRoomId,
+  CELLAR_BUILD_COST, farmPlaceShown, parkArrival, cellarCaskCap, CELLAR_UNLOCK_LEVEL, doorTapAt, doorWalkPoint, getFurnitureType, innDoorHint, innDoorWalkSpot, isPublicRoomId,
   isMaterialId, suiteArrival, type AvatarLook, type FurnitureItem, type GameAPI, type Inventory, type Point, type PublicScene, type Room, type RoomKind, type RoomState, type StallId, SOUTH_BEACH_ROOM_ID,
 } from '@pixel-hotel/shared';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
@@ -226,7 +226,7 @@ export function setupPlaces3d(h: Places3dHooks) {
 
   async function offerCellar(level: number): Promise<void> {
     if (level < CELLAR_UNLOCK_LEVEL) return toast(`The cellar: ${levelLock(level, CELLAR_UNLOCK_LEVEL).locked}`);
-    const detail = `There is no cellar behind this door yet. Build one: a cool room under the tavern with a keg rack, where mugs you leave ripen and sell for more, and a dark bed where mushrooms grow. Up to ${CELLAR_RACK_MAX_BY_LEVEL[0]} racks at first.`;
+    const detail = `There is no cellar behind this door yet. Build one: a cool room under the tavern with two big casks, where mugs you leave ripen and sell for more, and a dark bed where mushrooms grow. Room for ${cellarCaskCap(1)} casks at first.`;
     if (!(await confirmBuy(h.ui, { name: 'The cellar', detail, price: CELLAR_BUILD_COST, yes: 'Build', gold: h.gold() }))) return;
     const built = await api.buildCellar();
     if (built) h.bagChanged(); // TESTER 22 DEC #6: the gem pill kept the old total until the next room change

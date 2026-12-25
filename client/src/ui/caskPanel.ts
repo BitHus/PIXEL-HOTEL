@@ -21,12 +21,14 @@ export interface CaskHooks {
   taste?(rackUid: number, slot: number): void;
   /** Collect a slot (the mugs at their current tier). */
   collect(rackUid: number, slot: number): void;
+  /** Every cask of the cellar at once (3D: the ledger; a tall rack may stand before its board on the wall). */
+  all?(): void;
 }
 
 export interface CaskPanel {
   readonly el: HTMLElement;
   /** The rack the panel is about (set before showing it). */
-  open(rackUid: number, slot?: number): void;
+  open(rackUid: number, slot?: number, title?: string): void;
   readonly rackUid: number | null;
   /** The casks of the tavern and the bag (call when either changed). */
   update(casks: readonly Cask[], materials: Partial<Record<MaterialId, number>>, caps?: Readonly<Record<number, 'vintage' | 'reserve'>>, slots?: number): void;
@@ -39,6 +41,7 @@ export function createCaskPanel(parent: HTMLElement, hooks: CaskHooks, now: () =
   const heads = el('div', 'cask-heads');
   const list = el('div', 'catalog-list cask-list');
   shell.body.append(heads, list, el('div', 'panel-info', CASK_HINT));
+  if (hooks.all) shell.body.append(textButton('All casks', () => hooks.all!()));
   let chosen: number | null = null;
   let drawn = '';
   let uid: number | null = null;
@@ -172,7 +175,7 @@ export function createCaskPanel(parent: HTMLElement, hooks: CaskHooks, now: () =
   draw();
   return {
     el: shell.el,
-    open(u, slot) { uid = u; chosen = slot ?? null; picked.clear(); draw(); },
+    open(u, slot, title = 'Keg rack') { shell.title.textContent = title; uid = u; chosen = slot ?? null; picked.clear(); draw(); },
     get rackUid() { return uid; },
     update(c, m, k = {}, n = CASK_SLOTS) { casks = c; materials = m; caps = k; slotCount = n; draw(); },
     tick() {

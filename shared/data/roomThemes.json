@@ -59,7 +59,7 @@
       "badge": "Keg Warden",
       "blurb": "Kegs, crates and stone pillars in the cool.",
       "needs": [
-        { "label": "a keg rack", "anyOf": ["keg_rack"], "count": 1 },
+        { "label": "a keg rack or cellar cask", "anyOf": ["keg_rack", "cellar_cask"], "count": 1 },
         { "label": "a barrel", "anyOf": ["barrel", "farm_barrel"], "count": 2 },
         { "label": "a crate", "anyOf": ["crate"], "count": 2 },
         { "label": "a stone pillar", "anyOf": ["brick_pillar"], "count": 1 },
