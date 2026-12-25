@@ -19,6 +19,7 @@ import { ActionRing3d } from '../crypt/actionRing3d.ts';
 import { FogMemory } from '../../dungeon/fog.ts';
 import { containerTitle } from '../../ui/surpriseCardText.ts';
 import { askMineEntry } from './mineLift3d.ts';
+import { questionOpen } from '../../ui/confirmBuy.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import { flashScreen, showExitChoice, showResume, showRunResult } from '../../ui/runScreens.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -327,7 +328,7 @@ export function setupMine3d(h: Mine3dHooks) {
   };
 
   function input(i: DungeonInput): void {
-    if (!run || halted) return;
+    if (!run || halted || questionOpen()) return;
     void api.dungeonInput(i).then((u) => u && handle(u));
   }
 
@@ -1232,7 +1233,9 @@ export function setupMine3d(h: Mine3dHooks) {
       const nowMs = performance.now();
       const realMs = lastFrameAt === null ? dt * 1000 : Math.min(RUN_GAP_MAX_MS, nowMs - lastFrameAt);
       lastFrameAt = nowMs;
-      if (!halted) {
+      // A question over the run ('Are you stuck?') stops its clock, as in the crypt: nothing hits you while you read.
+      const asked = questionOpen();
+      if (!halted && !asked) {
         pendingMs += realMs;
         if (!busy) {
           const take = pendingMs;
@@ -1247,7 +1250,7 @@ export function setupMine3d(h: Mine3dHooks) {
       holdDig();
       // RUN 3D-3 #5: draw one tick behind the run clock, interpolated between the tick positions around it (constant speed; a jump
       // such as a new depth starts a new trail, no glide).
-      const rt = renderClock.step(realMs, r.timeMs, r.carryMs, DUNGEON_TICK_MS);
+      const rt = renderClock.step(asked ? 0 : realMs, r.timeMs, r.carryMs, DUNGEON_TICK_MS);
       const lp = trail.at(rt) ?? r.player;
       disp = { x: lp.x, y: lp.y };
       if (Math.hypot(disp.x - me.c.pos.x, disp.y - me.c.pos.y) > 0.05) {
