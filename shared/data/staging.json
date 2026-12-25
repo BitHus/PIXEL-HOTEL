@@ -19,7 +19,7 @@
     { "id": "carnival", "renown": 1000, "title": "The carnival", "line": "Five booths of skill games past the east road. Quests, board requests and errands give carnival tickets.", "how": "East road out of the square (the town map names it). One ticket a round; a good score wins a prize token for the Prize Tent." },
     { "id": "claw", "renown": 1080, "title": "The tavern claw", "line": "A daily pile of cute prizes. Skill only: three free tries a day.", "how": "Buy it from Pim at The Odd Shelf, set it in your tavern, tap it." },
     { "id": "photo", "renown": 1160, "title": "Photos", "line": "Hide the screen furniture and take a picture of your tavern or your land.", "how": "Open Menu, then Photo." },
-    { "id": "showcase", "renown": 1240, "title": "Showcase pieces", "line": "Show off your best catch and finds on a curio shelf or plaque.", "how": "Place a showcase piece and fill it." },
+    { "id": "showcase", "renown": 1240, "title": "Showcase pieces", "line": "Show off your best catch and finds on a curio shelf or catch wall.", "how": "Place a showcase piece and fill it." },
     { "id": "bench", "renown": 1320, "title": "The bench", "line": "Lay things on the workshop bench and find hidden recipes.", "how": "Open Menu, Workshop, then the Bench tab." },
     { "id": "trophies", "renown": 1400, "title": "Trophies", "line": "Fill a Book set and take its trophy: decor to show off.", "how": "Open Menu, Book, then the Trophies tab." },
     { "id": "bardsBeat", "renown": 1500, "title": "The bard's beat", "line": "A travelling bard drops by: stay for his set to learn his tune.", "how": "Keep the tavern open with guests seated. His tunes join Bard's Beat (tap the register, Tavern fun)." },

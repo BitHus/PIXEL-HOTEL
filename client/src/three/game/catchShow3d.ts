@@ -54,11 +54,12 @@ export const RANK_MS: Record<Rank, number> = { common: 6000, rare: 7500, ultra_r
 const pal = (n: string | undefined, fallback: PaletteName): PaletteName => (n && PALETTE_NAMES.includes(n as PaletteName) ? (n as PaletteName) : fallback);
 
 /** FISH ICONS R1 (SAME-MODEL RULE): the held-up fish is built from the SAME charm parts as its bag icon (fx/fishCharms3d.ts), at half
- *  the segment count; a non-fish catch (boot, shell) keeps a fish silhouette in its own icon colours. Head to -x, lying in the xy plane. */
-export function buildFish3d(id: string, colors: readonly string[]): THREE.Group {
+ *  the segment count; a non-fish catch (boot, shell) keeps a fish silhouette in its own icon colours. Head to -x, lying in the xy plane.
+ *  `bold` = the picture version with the big eye and larger marks (the catch wall: read from across the room). */
+export function buildFish3d(id: string, colors: readonly string[], bold = false): THREE.Group {
   const g = new THREE.Group();
   const fallback = { d: paletteColor(pal(colors[1], 'steel')), m: paletteColor(pal(colors[0], 'silver')), l: CHARM.cream };
-  const { parts, roll } = withCharmDetail(0.5, () => fishCharmParts(id, fallback));
+  const { parts, roll } = withCharmDetail(0.5, () => fishCharmParts(id, fallback, bold));
   const inner = new THREE.Group();
   for (const p of parts) {
     const m = new THREE.Mesh(p.geo, fishMat(p.c, p.flat ?? false, p.geo.hasAttribute('color')));

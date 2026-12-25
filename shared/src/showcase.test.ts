@@ -3,13 +3,14 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { tavernAppeal } from './appeal.ts';
-import { SHOWCASE_APPEAL_MAX, SHOWCASE_FILLED_APPEAL } from './config.ts';
+import { SHOWCASE_APPEAL_MAX, SHOWCASE_FILLED_APPEAL, TROPHY_LENGTH } from './config.ts';
 import { getFurnitureType, pickUpItem } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { NPC_LINES } from './npcTalk.ts';
 import {
+  biggestRecord,
   clearShown,
   isShowcaseFilled,
   plaqueView,
@@ -21,6 +22,8 @@ import {
   showKindOf,
   showSlotsOf,
   shownIds,
+  showcaseView,
+  trophyLength,
 } from './showcase.ts';
 
 /** A new game with a curio shelf and a plaque hung in the tavern, some bag things and two fish records. */
@@ -170,6 +173,36 @@ describe('C5 best-catch plaque (fish)', () => {
     const fish = showChoices(s, 'best_catch_plaque');
     expect(fish.map((f) => f.id).sort()).toEqual(['mudfin', 'reed_minnow']);
     expect(fish.every((f) => typeof f.line === 'string')).toBe(true);
+  });
+});
+
+describe('Catch wall: hang my biggest', () => {
+  const withRecords = (fishRecords: NonNullable<GameState['player']['fishRecords']>) => {
+    const { s, plaque } = setup();
+    return { plaque, s: { ...s, player: { ...s.player, fishRecords } } };
+  };
+
+  it('picks the longest fish, not the heaviest, and hangs it with the normal action', () => {
+    const { s, plaque } = withRecords({ mudfin: { cm: 18, g: 9000, at: 1 }, stripe_pike: { cm: 82, g: 4000, at: 2 }, no_such_fish: { cm: 900, g: 1, at: 3 } });
+    const big = showcaseView(s, plaque)!.biggest!;
+    expect(big).toMatchObject({ id: 'stripe_pike', cm: 82 });
+    const t = setShown(s, plaque, 0, big.id, 4)!;
+    expect(showcaseView(t, plaque)!.plaque).toMatchObject({ id: 'stripe_pike', cm: 82 });
+    expect(t.ledger).toBe(s.ledger);
+  });
+
+  it('a tie goes to the heavier, then to the id; no record = nothing to hang; a shelf has no such button', () => {
+    expect(biggestRecord(withRecords({ mudfin: { cm: 15, g: 50, at: 1 }, bark_chub: { cm: 15, g: 60, at: 1 } }).s)!.id).toBe('bark_chub');
+    expect(biggestRecord(withRecords({ mudfin: { cm: 15, g: 50, at: 1 }, bark_chub: { cm: 15, g: 50, at: 1 } }).s)!.id).toBe('bark_chub');
+    expect(biggestRecord(withRecords({}).s)).toBeNull();
+    const { s, shelf } = setup();
+    expect(showcaseView(s, shelf)!.biggest).toBeUndefined();
+  });
+
+  it('the mounted fish grows with every centimetre between its two limits', () => {
+    expect(trophyLength(1)).toBe(TROPHY_LENGTH.min);
+    expect(trophyLength(999)).toBeCloseTo(TROPHY_LENGTH.max);
+    for (let cm = TROPHY_LENGTH.minCm; cm < TROPHY_LENGTH.maxCm; cm++) expect(trophyLength(cm + 1)).toBeGreaterThan(trophyLength(cm));
   });
 });
 
