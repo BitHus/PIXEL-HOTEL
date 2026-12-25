@@ -4,7 +4,6 @@
 // pure (parkLife.ts); they walk the lakeside's own walk grid (shared buildWalkGrid + findPath). Look only: no save, no rules, no network.
 import { crownHides } from '../game/fishShot.ts';
 import { ISO_PITCH } from '../core/isoCamera.ts';
-import { seePoints, seeStep, thinOut } from './lakeSee3d.ts';
 import * as THREE from 'three';
 import { buildWalkGrid, doorX, findPath, guestLook, parkIdleLine, readingMs, type Point, type Room } from '@pixel-hotel/shared';
 import { AnimalHerd } from '../animals/animalHerd.ts';
@@ -50,8 +49,6 @@ export interface ParkLife3d {
   /** JOYS D5: a handful thrown from `me()`: crumbs fly, the ducks swim up and follow `me()` along the bank for DUCK_FEED_S. */
   feed(me: () => Cell2): void;
   /** Where the ducks are now (e2e, debug). */
-  /** Who stands in front of the line that is out thins out (lakeSee3d.ts); the camera's yaw. */
-  clearView(yaw: number, dtMs: number, cut: boolean): void;
   ducks(): readonly Cell2[];
   /** PARK TALK: the stroller under a ray (tap forgiveness PARK_FOLK_TAP_RADIUS round the body; hidden ones never), or null. say() turns
    *  it to `me` (unless it sits) and shows a bubble over its head; a staying figure lingers while it talks. */
@@ -203,7 +200,6 @@ export function createParkLife(room: Room, day: number, opts: ParkLifeOpts = {})
   };
   const winter = guestWinter();
   const looks: Look[] = [];
-  const thin: { k: number }[] = [];
   const folk: Folk[] = Array.from({ length: PARK_FOLK }, (_, who) => {
     const seed = Math.abs(day * 7 + who * 131) % 50_000;
     const speed = PARK_FOLK_SPEED[0] + parkHash(day, who, 5) * (PARK_FOLK_SPEED[1] - PARK_FOLK_SPEED[0]);
@@ -213,7 +209,6 @@ export function createParkLife(room: Room, day: number, opts: ParkLifeOpts = {})
     c.root.traverse((o) => void (o.castShadow = false));
     group.add(c.root);
     cullDolls(c.root);
-    thin.push(thinOut(c.root));
     const f: Folk = { c, who, n: 1, leg: { kind: parkFirstLeg(who), wait: 0, k: who * 3 }, phase: 'stay', wait: 0, seat: NOBODY, anchor: px(plan.gateIn), said: 0 };
     // The opening picture: one already on a bench, one at the pier, the third walks in soon.
     const first = parkFirstLeg(who);
@@ -336,15 +331,6 @@ export function createParkLife(room: Room, day: number, opts: ParkLifeOpts = {})
           }
         } else if (o === REMOTE) owner[i] = NOBODY;
       }
-    },
-    clearView(yaw, dtMs, cut) {
-      const see = seePoints();
-      folk.forEach((f, i) => {
-        const p = f.c.root.position;
-        const t = thin[i]!;
-        if (see.length === 0 && t.k === 0) return;
-        t.k = seeStep(t.k, see.some((q) => [0.4, 1, 1.6].some((y) => crownHides({ x: p.x, y: p.y + y, z: p.z }, 0.45, q, yaw, ISO_PITCH))), dtMs, cut);
-      });
     },
     ducks: () => swim.map((s) => ({ x: s.x, z: s.z })),
     folkAt: () => folk.filter((f) => f.phase !== 'hidden' && f.c.root.visible).map((f) => ({ x: f.c.pos.x, y: f.c.pos.y })),

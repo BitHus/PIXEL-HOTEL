@@ -48,6 +48,7 @@ import type { OpenRequest } from '../fx/surpriseOpen3d.ts';
 import { type Carrier3d, createCarrier3d } from '../fx/surpriseCarrier3d.ts';
 import { CHEST_BEHIND, CHEST_DIP, CHEST_REEL_NOTE, CHEST_SHADOW, CHEST_SUNK, CHEST_WAIT_NOTE, chestColor, chestLostText, chestRank, chestReelText } from './fishChestLook.ts';
 import { createBiteMark } from './biteMark3d.ts';
+import { showThrough } from '../core/avatarXray3d.ts';
 import { createFishLeap } from './fishLeap3d.ts';
 import { createFishLine } from './fishLine3d.ts';
 import { bobberPose, fishGlint, NIBBLE_WEIGHT, fightLeapNow, lineHum, lineSag, openingMove, OPENING_LEAP_MS, rodKick, rodLoad, sagStep, springStep, thrashSplash, waterRing, type RodSpring } from './fishFeel.ts';
@@ -61,7 +62,7 @@ import {
 } from './fishLook.ts';
 import { CARD_H, CATCH_MAX_ZOOM, catchPoints, crownHides, linePoints, SHOT_MAX_ZOOM, shotFree, STRIP_H, type FishShot } from './fishShot.ts';
 import { CATCH_LEAP_MS } from './fishFeel.ts';
-import { clearPosts, setLakeSee } from '../outdoors/lakeSee3d.ts';
+import { setLakeSee } from '../outdoors/lakeSee3d.ts';
 import { ISO_PITCH } from '../core/isoCamera.ts';
 import { sessionYaw } from '../core/cameraPrefs.ts';
 import { weighInCatchText, weighInDoneText, weighInWaitText } from './weighInText.ts';
@@ -348,6 +349,9 @@ export function setupLake3d(h: Lake3dHooks) {
   // The line, bobber, ring and halo: their own group, in the lake's group or (W6) moved into the realm scene for a pond cast.
   const fishGroup = new THREE.Group();
   fishGroup.add(bobber, ring, halo, line, mark.sprite, splash.mesh, water.rim, water.one, water.glint, word.sprite);
+  // 25 DEC: a tree or a hedge in front stays whole: the line and the bobber show through it.
+  showThrough(bobber);
+  showThrough(line);
   // FISHING FEEL 17 DEC: the fish breaking the surface (fight leaps, the catch flying out to the angler) and the rod's bend spring.
   const leap = createFishLeap();
   fishGroup.add(leap.group);
@@ -587,6 +591,7 @@ export function setupLake3d(h: Lake3dHooks) {
     landing = false;
     bar.show(true);
     me.c.hold('rod', true); // FISHING FEEL 17 DEC: the bendable rod
+    if (me.c.heldModel) showThrough(me.c.heldModel);
     audio3d.sfx('cast');
     return my;
   }
@@ -1226,6 +1231,7 @@ export function setupLake3d(h: Lake3dHooks) {
       stop(): void;
     };
   } = {
+    shade: true,
     pond: {
       get fishing() {
         return inPond && (session !== null || casting || nowShow().quiet);
@@ -1320,7 +1326,7 @@ export function setupLake3d(h: Lake3dHooks) {
       tray.frame(false, 0);
       show.close();
       for (const tr of trees) fadeTree(tr, 1, 1e9);
-      setLakeSee(null, 0, true);
+      setLakeSee(null);
       h.scene.remove(group);
     },
     press(_s, ray, ground) {
@@ -1399,7 +1405,6 @@ export function setupLake3d(h: Lake3dHooks) {
       // S2: the park's townsfolk and ducks; a bench the avatar left (a walk elsewhere stood it up) is free again.
       life?.remote(onlineLinks()?.parkSeatsHeld() ?? NO_SEATS);
       life?.update(dt, t, prefersReducedMotion());
-      life?.clearView(yaw, dtMs, reducedMotion());
       if (bench && ((bench.sat && !me.c.seated) || (!bench.sat && !me.c.walking && !me.c.seated))) {
         // Stood up on the seat itself (a tap on the avatar): step back onto the floor cell in front, never stand inside the bench.
         if (bench.sat && !me.c.walking) me.c.walk([{ ...me.pos }, { x: bench.seat.stand.x * U, y: bench.seat.stand.z * U }]);
@@ -1422,9 +1427,8 @@ export function setupLake3d(h: Lake3dHooks) {
         me.c.hold(null);
       }
       const lineOut = (target !== null && !me.c.walking) || show.busy;
-      // F3: everything else that stands in front (ring trees, lamps, reeds, the pier board) opens a window round the picture.
-      setLakeSee({ a: me.c.root.position, b: lineOut && !show.busy ? target : null, walk: !lineOut }, dtMs, reducedMotion());
-      clearPosts(yaw, dtMs, reducedMotion());
+      // F3: the pier board fades while it stands in front of the picture; the rest of the scenery stays whole and you show through it.
+      setLakeSee(lineOut ? { at: me.c.root.position, bobber: show.busy ? null : target } : null);
       trees.forEach((tr, i) => {
         const look = lookOf(i);
         fadeTree(tr, look === 'tree' && tr.fall === 0 && hidesView(tr, yaw) ? (lineOut ? TREE_FADE : TREE_FADE_WALK) : 1, reducedMotion() ? 1e4 : dtMs);

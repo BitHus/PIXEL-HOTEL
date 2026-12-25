@@ -9,8 +9,6 @@ import * as THREE from 'three';
 /** The silhouette's colour (Endesga cream) and strength. */
 export const XRAY_COLOR = 0xead4aa;
 export const XRAY_OPACITY = 0.55;
-// A cream silhouette vanishes against lantern glass and snow. Use a stronger cool colour on the island.
-const LAND_COLOR = 0x37cef5;
 
 /** A material for the occluded parts: blended in the OPAQUE pass (CustomBlending keeps it out of the transparent list, so it draws
  *  before the doll), depth test greater, pulled a hair toward the camera so the soles on the ground never count as hidden. */
@@ -31,9 +29,9 @@ export function xrayMaterial(): THREE.MeshBasicMaterial {
   });
 }
 
-/** TESTER 19 DEC L3 (only the head showed in a one-block pit, a "floating head"): in a shallow pit the hidden body is drawn in its OWN
- *  colours, darkened as if in the pit's shade (PIT_SHADE), not as the cool silhouette (that read as a cyan ghost, 19 Dec D #1). */
-export const PIT_SHADE = 0.6;
+/** ON YOUR LAND (and TESTER 19 DEC L3): what a block or a tree hides of the doll is drawn in its OWN colours, darkened as in its shade, not
+ *  as the cool silhouette (that read as a cyan ghost, 19 Dec D #1). */
+export const PIT_SHADE = 0.85;
 
 /** The doll's own materials for the hidden part: same look, darkened, depth test greater, no depth write, pulled toward the camera. */
 export function pitMaterials(src: THREE.Material | THREE.Material[]): THREE.Material[] {
@@ -78,14 +76,13 @@ export function throughMaterials(src: THREE.Material | THREE.Material[], depthOn
 }
 
 export interface AvatarXray {
-  /** Every frame: `root` = the doll's root, `on` = the silhouette is wanted here, `pit` = a shallow pit (own colours, darkened),
-   *  'through' = own colours, see-through (the beach). */
-  update(root: THREE.Object3D, on: boolean, land?: boolean, pit?: boolean | 'through'): void;
+  /** Every frame: `root` = the doll's root, `on` = the silhouette is wanted here, `pit` = own colours, darkened (your land),
+   *  'through' = own colours, see-through (the beach, the park). */
+  update(root: THREE.Object3D, on: boolean, pit?: boolean | 'through'): void;
 }
 
 export function createAvatarXray(): AvatarXray {
   const material = xrayMaterial();
-  let onLand = false;
   let body: THREE.SkinnedMesh | null = null;
   let ghost: THREE.SkinnedMesh | null = null;
   let pitMats: THREE.Material[] | null = null;
@@ -112,12 +109,7 @@ export function createAvatarXray(): AvatarXray {
     dropPit();
   };
   return {
-    update(root, on, land = false, pit = false) {
-      if (land !== onLand) {
-        onLand = land;
-        material.color.setHex(land ? LAND_COLOR : XRAY_COLOR);
-        material.opacity = land ? 0.84 : XRAY_OPACITY;
-      }
+    update(root, on, pit = false) {
       const b = on ? findBody(root) : null;
       if (b !== body) {
         drop(); // a new look built a new mesh (setLook): follow it
@@ -163,4 +155,42 @@ export function createAvatarXray(): AvatarXray {
       }
     },
   };
+}
+
+/** 25 DEC (owner: no dots): a thing in or by the hand (the rod, the line, the bobber, the fish held up) keeps its shape where the scenery
+ *  stands in front of it, a little see-through, instead of the scenery being cut open. A second mesh on the same geometry, hung under the
+ *  first (it hides and moves with it), painted only where something nearer covers it. Calling it again adds nothing. */
+export function showThrough(root: THREE.Object3D): void {
+  const found: THREE.Mesh[] = [];
+  root.traverse((o) => {
+    if (o instanceof THREE.Mesh && !o.userData.xray && !o.children.some((c) => c.userData.xray)) found.push(o);
+  });
+  for (const m of found) {
+    const mats = throughMaterials(m.material, false).map((c) => {
+      c.depthFunc = THREE.GreaterDepth;
+      c.polygonOffsetFactor = -2;
+      c.polygonOffsetUnits = -4;
+      // Not the doll's squeezed depth: the plain one, so only what really lies behind something is painted.
+      const own = [m.material].flat()[0]!;
+      c.onBeforeCompile = (s, r) => {
+        own.onBeforeCompile(s, r);
+        s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>\ngl_FragColor.a = ${THROUGH_OPACITY.toFixed(2)};`);
+      };
+      c.customProgramCacheKey = () => `${own.customProgramCacheKey()}:shows`;
+      return c;
+    });
+    const mat = mats.length === 1 ? mats[0]! : mats;
+    let g: THREE.Mesh;
+    if (m instanceof THREE.SkinnedMesh) {
+      const skinned = new THREE.SkinnedMesh(m.geometry, mat);
+      skinned.bindMode = m.bindMode;
+      skinned.bind(m.skeleton, m.bindMatrix);
+      g = skinned;
+    } else g = new THREE.Mesh(m.geometry, mat);
+    g.userData.xray = true;
+    g.frustumCulled = false;
+    g.renderOrder = 1; // after the scenery, before the doll draws over it
+    g.raycast = () => {};
+    m.add(g);
+  }
 }

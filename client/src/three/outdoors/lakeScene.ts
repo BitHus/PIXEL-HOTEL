@@ -12,7 +12,6 @@ import { ball, box, cyl, hex, mat, matLook, reducedMotion, U } from '../kit.ts';
 import { createWaterLook, tagWater } from '../fx/waterLook3d.ts';
 import { hash2, instanced, placeAt } from './outdoorKit.ts';
 import { mergeInto, mergeStatic, paletteFinish } from '../room/mergeStatic.ts';
-import { cutForCatch, setPosts } from './lakeSee3d.ts';
 import { buildParkDress } from './parkDress3d.ts';
 import { parkPlan } from './parkPlan.ts';
 import { buildParkWinter, iceShelf, SNOW_TRODDEN, snowCover } from './parkWinter3d.ts';
@@ -229,9 +228,6 @@ export function buildPondGarden(winter: boolean): PondGarden {
     snowCover(group, undefined, new Set<THREE.Object3D>([water, ...(ice ? [ice] : []), ...trodden, ...(feast ? [feast.group] : []), ...park.bare]));
     for (const o of trodden) snowCover(o, SNOW_TRODDEN);
   }
-  // F3: what stands in front of a cast opens a window (lakeSee3d.ts); the water, the deck and the boat stay whole.
-  cutForCatch(group, new Set<THREE.Object3D>([water, ...(ice ? [ice] : []), deck, ...(boat ? [boat] : [])]), new Set([park.glass]));
-  setPosts([...park.posts, ...LAKE_POND_DECOR.filter((d) => d.kind === 'lantern').map((d) => ({ x: d.x / U, z: d.y / U - 0.05 }))]);
 
   group.addEventListener('removed', () => look.dispose());
   return {

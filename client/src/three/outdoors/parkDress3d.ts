@@ -15,9 +15,7 @@ import { parkPlan, type ParkPlan } from './parkPlan.ts';
 
 export interface ParkDress {
   group: THREE.Group;
-  /** Where the lamp posts stand. */
-  posts: readonly { x: number; z: number }[];
-  /** The lamps' glass (its glow follows the hour: lakeSee3d.ts must not copy it). */
+  /** The lamps' glass (its glow follows the hour). */
   glass: THREE.Material;
   /** Midwinter: what is kept clear of snow (the swept benches); empty otherwise. */
   bare: readonly THREE.Object3D[];
@@ -150,7 +148,6 @@ export function buildParkDress(parent: THREE.Object3D, winter = false): ParkDres
   parent.add(group);
   return {
     group,
-    posts: plan.lamps,
     glass,
     bare: winter ? [benches] : [],
     dusk(dark) {

@@ -2,7 +2,8 @@
 // 16 x REALM_H x 16), ONE soft material with the block ATLAS for every solid block and one glowing lava material, so a 24 x 24 land is
 // 4 + 4 draw calls (plus shadows). A block change rebuilds only its chunk (and the neighbour across a border, realmMesher touchedChunks).
 // Both materials share the CUT-AWAY (B4 fade): fragments between the avatar and the camera (a soft-edged tube from the avatar's chest
-// toward the camera) are not drawn, with a dithered edge.
+// toward the camera) are not drawn. 25 DEC (owner: no dots): only UNDER A ROOF, and then whole blocks; else every block stays whole and
+// the doll shows through it (core/avatarXray3d.ts).
 // OW1 (2 Dec): chunks are meshed in a WEB WORKER (realmMeshPool.ts / realmMeshWorker.ts, the pure realmMeshCore.ts) into PACKED vertex
 // arrays (19 bytes a vertex, transferred, no copy); the main thread only uploads, at most ONE finished edit batch per frame. When the
 // worker cannot run, the same core runs here (the old cost). The look is the old mesher's, proven by realmMeshGolden.test.ts.
@@ -160,6 +161,8 @@ export interface CutUniforms {
   uCam: { value: THREE.Vector3 };
   uFeet: { value: number };
   uR: { value: number };
+  /** 25 DEC: 1 = the player is under a roof: the blocks in the tube are left out; 0 = every block stays whole. */
+  uOpen: { value: number };
   /** ST3-2 TOP-FACE COVER (season look, outside only): 0..1 lerp of top faces toward uSnowCol (0 = none, the plain look byte for byte). */
   uSnow: { value: number };
   uSnowCol: { value: THREE.Color };
@@ -290,17 +293,18 @@ export function withCut(m: THREE.Material, u: CutUniforms, season: boolean | 'ro
         );
     }
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nuniform vec3 uCut;\nuniform vec3 uCam;\nuniform float uFeet;\nuniform float uR;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nuniform vec3 uCut;\nuniform vec3 uCam;\nuniform float uFeet;\nuniform float uR;\nuniform float uOpen;')
       .replace(
         '#include <clipping_planes_fragment>',
         `#include <clipping_planes_fragment>
   {
-    vec3 cv = vWPos - uCut;
-    float ct = dot(cv, uCam);
-    if (ct > ${CUT_START.toFixed(2)} && vWPos.y > uFeet + ${(CUT_ABOVE + 0.02).toFixed(2)}) {
-      float edge = uR - length(cv - uCam * ct);
-      float dz = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
-      if (edge > 0.0 && (edge > 0.15 || dz < edge / 0.15)) discard;
+    if (uOpen > 0.5) {
+      // Whole blocks, never a dotted or a half one: the block this point belongs to (half a hair under its face) decides.
+      vec3 face = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
+      vec3 cell = floor(vWPos - face * 0.02) + 0.5;
+      vec3 cv = cell - uCut;
+      float ct = dot(cv, uCam);
+      if (ct > ${CUT_START.toFixed(2)} && cell.y > uFeet + ${(CUT_ABOVE + 0.02).toFixed(2)} && length(cv - uCam * ct) < uR) discard;
     }
   }`,
       )
@@ -365,7 +369,7 @@ const WORKER_TIMEOUT_MS = 3000;
 export function createChunks(realm: Realm, look: MeshLook): ChunkView {
   const group = new THREE.Group();
   group.name = 'realmChunks';
-  const cut: CutUniforms = { uCut: { value: new THREE.Vector3(0, -99, 0) }, uCam: { value: new THREE.Vector3(0, 1, 0) }, uFeet: { value: -99 }, uR: { value: CUT_RADIUS }, ...plainSeasonUniforms() };
+  const cut: CutUniforms = { uCut: { value: new THREE.Vector3(0, -99, 0) }, uCam: { value: new THREE.Vector3(0, 1, 0) }, uFeet: { value: -99 }, uR: { value: CUT_RADIUS }, uOpen: { value: 0 }, ...plainSeasonUniforms() };
   const atlas = atlasTexture();
   // OW1: packed vertex colours are colour / COL_MAX; the material colour COL_MAX brings them back (diffuse = colour x map x vertex colour).
   const solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: atlas, roughness: 0.82, metalness: 0, color: new THREE.Color(COL_MAX, COL_MAX, COL_MAX) });

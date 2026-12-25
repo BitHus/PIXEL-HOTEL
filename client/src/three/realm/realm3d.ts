@@ -10,6 +10,7 @@ import {
   rankOf,
   getCell,
   isSolid,
+  REALM_H,
   hopPauseOn,
   isSaplingId,
   isSeedId,
@@ -162,7 +163,6 @@ import { haptic } from '../core/haptics3d.ts';
 import { portalStep, sameTerrain } from './realmPortal.ts';
 import { gridOf, syncChunks } from './realmSync.ts';
 import { RealmWalker } from './realmWalker.ts';
-import { shallowCoverOnly } from './landXray.ts';
 import { createGardenGate, type GardenGate } from './gardenGate3d.ts';
 import { createMidwinterLanterns3d } from './midwinterLanterns3d.ts';
 import { createSnowfall3d } from './snowfall3d.ts';
@@ -306,6 +306,12 @@ const REALM_SKY = {
   day: { sky: '#8fc9ee', hemi: '#fff4e0', ground: '#c8a888', hemiI: 2.3, sun: '#ffe9c2', sunI: 2.3 },
   night: { sky: '#1d2747', hemi: '#7f8fd0', ground: '#3a2a30', hemiI: 1.6, sun: '#9fb2ff', sunI: 1.1 },
 } as const;
+
+/** 25 DEC: is there a block above the player's head (a house, a cave)? Then what stands before them opens, whole blocks at a time. */
+function roofed(g: Parameters<typeof isSolid>[0], c: { x: number; y: number; z: number }): boolean {
+  for (let y = c.y + 2; y < REALM_H; y++) if (isSolid(g, c.x, y, c.z)) return true;
+  return false;
+}
 
 export function setupRealm3d(h: Realm3dHooks) {
   const { api, me, toast } = h;
@@ -1946,15 +1952,6 @@ export function setupRealm3d(h: Realm3dHooks) {
         }
       })();
     },
-    /** TESTER 19 DEC D #1 + L3: standing in a one-block pit (only a one-block rim in front covers the body): the X-ray silhouette is not
-     *  the cyan ghost here (D #1) but the hidden body in its own colours, shaded (L3: only the head showed). Else the plain silhouette. */
-    xrayPit(): boolean {
-      if (!active || !grid || !walker) return false;
-      const g = grid;
-      const p = cam.camera.position;
-      const c = walker.cell;
-      return shallowCoverOnly((x, y, z) => isSolid(g, x, y, z), c, p.x - (c.x + 0.5), p.z - (c.z + 0.5));
-    },
     /** The avatar moved last frame (footsteps, audio3d.frame). */
     get walking(): boolean {
       return active && walkingNow;
@@ -2090,6 +2087,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       chunks.cut.uCut.value.set(feet.x, feet.y + 0.9, feet.z);
       chunks.cut.uCam.value.copy(cam.toCamera());
       chunks.cut.uFeet.value = feet.y;
+      chunks.cut.uOpen.value = grid && walker && roofed(grid, walker.cell) ? 1 : 0;
       chunks.flush();
       chunks.cull(view.needs);
       chunks.update(t);
