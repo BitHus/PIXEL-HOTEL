@@ -2,11 +2,11 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { DUNGEON_BLOCK, MINE_BLOCKS, MINE_CAVES, MINE_DEEP_BANDS, generateCaveFloor, generateDigMine, type DungeonRun } from '@pixel-hotel/shared';
 import { caveFloorCells, cellAtPx, clearHeight, cutsView, diggableCell, isCaveRun, kindCounts, ladderOpen, massCells, MASS_ACROSS, MASS_ALONG, nodeCells, nodeCounts, nodeLook, nodeState, rimCells, rimChunkOf, RIM_CHUNK, ROCK_CUT_H, ROCK_FRONT_H, ROCK_H, rockFace, rockHeight, rockTimber, seenCells, viewCells, VIEW_STEPS } from './mineLayout.ts';
-import { boulders, caveFocus, dollCeiling } from './mineLayout.ts';
+import { boulders, caveFocus, dollCeiling, ROCK_PROP_H, rockFeatures } from './mineLayout.ts';
 import { bandDressKind, MINE_BAND_LOOKS, mineBandAt, mistHex } from './mineBand.ts';
 import { nodeGeometry } from './caveNodes.ts';
 import { HurtNodes3d } from './hurtNodes3d.ts';
-import { boulderGeometry, wallStoneGeometry } from './rockShapes3d.ts';
+import { boulderGeometry, rockPropGeometry, wallStoneGeometry } from './rockShapes3d.ts';
 
 import { caveLightLook, mineBlockLook } from './mineLooks.ts';
 
@@ -206,6 +206,9 @@ describe('M1 22 DEC: depth bands, the shown cave and the rock mass', () => {
       expect(t, id).toBeLessThanOrEqual(300);
       n += t * count;
     }
+    // 25 DEC: with the things on the rock.
+    const rocks = boulders(mass, 20.5, 20.5, { x: 0.7, z: 0.7 });
+    for (const x of rockFeatures(rocks, mineBandAt(1).prop.kinds, () => false, 20.5, 20.5, { x: 0.7, z: 0.7 })) if (x.fits) n += tris(rockPropGeometry(x.kind, '#888888', '#0099db', '#733e39'));
     expect(n).toBeLessThan(45000);
   });
 });
@@ -223,6 +226,14 @@ describe('mine view (25 Dec): the doll stays whole and the screen holds cave', (
     const rocks = boulders(cells, 20, 20, g);
     expect(new Set(rocks.map((b) => b.id)).size).toBe(rocks.length);
     expect(rocks.length).toBeLessThan(cells.length / 2);
+  });
+  it('things on the rock: one per 3 x 3 block at most, never over cave floor or the avatar', () => {
+    const rocks = boulders(massCells(20.5, 20.5, g, () => false, () => false), 20.5, 20.5, g);
+    const open = rockFeatures(rocks, ['spire'], () => false, 20.5, 20.5, g).filter((x) => x.fits);
+    expect(open.length).toBeGreaterThan(10);
+    expect(new Set(open.map((x) => `${Math.floor(x.at.x / 3)},${Math.floor(x.at.z / 3)}`)).size).toBe(open.length);
+    for (const x of open) expect(x.at.h + ROCK_PROP_H.spire * x.size).toBeLessThanOrEqual(dollCeiling(x.at.x, x.at.z, 0.6, 20.5, 20.5, g));
+    expect(rockFeatures(rocks, ['spire'], () => true, 20.5, 20.5, g).some((x) => x.fits)).toBe(false);
   });
   it('the view leans toward the floor, never far, and stays on the avatar without floor', () => {
     const cols = 40;

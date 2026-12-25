@@ -16,7 +16,7 @@ export interface MineBandLook {
   /** The dark between the boulders. */
   crevice: [PaletteName, PaletteName, number];
   /** What lies on the rock and its colour (25 DEC). */
-  prop: { kinds: ('spikes' | 'ore' | 'caps' | 'lamp')[]; accent: PaletteName };
+  prop: { kinds: ('spire' | 'beams' | 'cart' | 'lamp' | 'crystal')[]; accent: PaletteName };
   floor: { base: PaletteName; dark: PaletteName; light: PaletteName };
   /** The mist: two palette colours and the share of the second. Never black. */
   mist: [PaletteName, PaletteName, number];
@@ -34,7 +34,7 @@ export interface MineBandLook {
 const EARTH: Omit<MineBandLook, 'id' | 'from' | 'to'> = {
   rock: ['slate', 'tan', 0.5],
   crevice: ['night', 'walnut', 0.35],
-  prop: { kinds: ['spikes', 'spikes', 'spikes', 'spikes', 'lamp'], accent: 'clay' },
+  prop: { kinds: ['spire', 'spire', 'spire', 'beams', 'beams', 'beams', 'cart', 'lamp', 'lamp', 'crystal'], accent: 'sky' },
   // 23 Dec (manager's look check): a dark cool floor under the warm walls; ore and finds stand out on it.
   floor: { base: 'dusk', dark: 'night', light: 'slate' },
   mist: ['night', 'plum', 0.3],
@@ -53,7 +53,7 @@ export const MINE_BAND_LOOKS: readonly MineBandLook[] = [
     id: 'marble', from: 4, to: 6,
     rock: ['slate', 'steel', 0.4],
     crevice: ['night', 'dusk', 0.2],
-    prop: { kinds: ['spikes', 'spikes', 'spikes', 'lamp'], accent: 'silver' },
+    prop: { kinds: ['spire', 'spire', 'spire', 'beams', 'cart', 'lamp', 'crystal'], accent: 'silver' },
     floor: { base: 'dusk', dark: 'night', light: 'slate' },
     mist: ['night', 'dusk', 0.45],
     sky: 'silver',
@@ -68,7 +68,7 @@ export const MINE_BAND_LOOKS: readonly MineBandLook[] = [
     id: 'quartz', from: 7, to: 8,
     rock: ['steel', 'orchid', 0.2],
     crevice: ['night', 'plum', 0.45],
-    prop: { kinds: ['ore', 'ore', 'spikes', 'caps'], accent: 'rose' },
+    prop: { kinds: ['spire', 'spire', 'crystal', 'crystal', 'beams'], accent: 'rose' },
     floor: { base: 'slate', dark: 'plum', light: 'steel' },
     mist: ['plum', 'night', 0.6],
     sky: 'silver',
@@ -83,7 +83,7 @@ export const MINE_BAND_LOOKS: readonly MineBandLook[] = [
     id: 'obsidian', from: 9, to: 10,
     rock: ['dusk', 'slate', 0.3],
     crevice: ['ink', 'red', 0.45],
-    prop: { kinds: ['spikes', 'spikes', 'spikes', 'lamp'], accent: 'orange' },
+    prop: { kinds: ['spire', 'spire', 'spire', 'cart', 'lamp', 'crystal'], accent: 'orange' },
     floor: { base: 'dusk', dark: 'night', light: 'walnut' },
     mist: ['ink', 'crimson', 0.2],
     sky: 'steel',
