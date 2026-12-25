@@ -532,6 +532,7 @@ export function setupPlaces3d(h: Places3dHooks) {
         show: showData,
         goTown: () => void square?.enter('carnival'),
         hudForPublic: hud,
+        ...(h.square.sunFollow ? { sunFollow: h.square.sunFollow } : {}),
         ...(h.carnival.popups ? { popups: h.carnival.popups } : {}),
         ...(h.carnival.bagChanged ? { bagChanged: h.carnival.bagChanged } : {}),
       });
