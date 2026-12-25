@@ -49,7 +49,11 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     depth.setAttribute('aria-expanded', String(on));
     depth.title = on ? 'Close' : 'Goal and what is on this floor';
   };
-  depth.addEventListener('click', () => unfold(!!more.hidden));
+  // The card and the bag open over the same spot: opening one closes the other.
+  depth.addEventListener('click', () => {
+    if (more.hidden && !drawer?.hidden) bagButton?.click();
+    unfold(!!more.hidden);
+  });
   const hpBar = el('div', 'mine3d-hp');
   const hpFill = el('div', 'mine3d-hp-fill');
   const hpText = el('span', 'mine3d-hp-text');
@@ -236,8 +240,11 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     leave.textContent = 'Climb out';
     leave.title = 'Climb out from here with everything (3 s, damage breaks it)';
   }
+  const drawer = bar.el.querySelector<HTMLElement>('.run-drawer');
+  const bagButton = bar.el.querySelector<HTMLButtonElement>('.run-bag-pill');
+  bagButton?.addEventListener('click', () => unfold(false));
   // 24 Dec (sheet activity-ui): on a cart depth the open bag stands on the ore cart's wheels and says what the ladder does with it.
-  bar.el.querySelector('.run-drawer')?.append(el('div', 'mine3d-cart-note', 'The ore cart is here: take the ladder and this rides up safe.'));
+  drawer?.append(el('div', 'mine3d-cart-note', 'The ore cart is here: take the ladder and this rides up safe.'));
   // PLAN-3D-UI slice 6: Potion and Rope up as corner discs bottom-right (core/runCorner3d.ts).
   const corner = dockRunButtons(ui, bar.el, 'mine');
   if (leave) leave.append(el('span', 'mine3d-climb', leave.dataset.word));
