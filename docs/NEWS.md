@@ -1,3 +1,4 @@
+25 Dec 2026 (not live yet): the carnival has a big striped tent, different stalls and lies in the fields outside town; mugs, plates, brooms, rods and cans are big enough to see in your hand.
 25 Dec 2026 (live 25 Dec): great hall: the fire is in full view, the hearth is wider, the light is clean and it is evening outside again.
 25 Dec 2026 (live 25 Dec): outside your tavern it is day when it is day; the crypt waits while you answer a question; the guide shows what to do when your taps run dry.
 25 Dec 2026 (live 25 Dec): the great hall has dressed stone walls, a big stone hearth, oak feast tables and carved thrones.
