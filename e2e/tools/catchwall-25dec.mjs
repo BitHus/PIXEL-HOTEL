@@ -67,12 +67,18 @@ try {
   console.log('walk', walked);
   await page.waitForTimeout(5000);
   // Close by first, then back out for the four sides.
-  const at = await page.evaluate(() => { const v = window.__ph3d.view.model(window.__uids[1]).position.clone().project(window.__ph3d.stage.camera ?? window.__ph3d.rig.camera); return [(v.x + 1) / 2, (1 - v.y) / 2]; });
+  const at = await page.evaluate(() => { const v = window.__ph3d.view.model(window.__uids[1]).localToWorld(window.__ph3d.view.model(window.__uids[1]).position.clone().set(0, 0.55, 0.1)).project(window.__ph3d.stage.camera ?? window.__ph3d.rig.camera); return [(v.x + 1) / 2, (1 - v.y) / 2]; });
   const wheel = async (d) => {
     await page.mouse.move(at[0] * vw, at[1] * vh);
     for (let i = 0; i < 4; i++) { await page.mouse.wheel(0, d); await page.waitForTimeout(120); }
     await page.waitForTimeout(1200);
   };
+  // A real tap on the board opens the panel.
+  await page.mouse.click(at[0] * vw, at[1] * vh);
+  await page.waitForTimeout(900);
+  console.log('tap opens', await page.locator('.showcase-panel').isVisible());
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(400);
   await wheel(-240);
   await shot('close');
   await wheel(240);
