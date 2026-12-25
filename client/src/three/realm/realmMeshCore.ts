@@ -8,6 +8,7 @@
 // The face and corner maths are the old realmMesher.ts meshChunk line by line (per-corner AO, tone, drop-edge lips, the brighter diagonal),
 // so the look is unchanged: realmMeshGolden.test.ts compares it with a frozen copy of the old mesher.
 import { DROP_LIP, levelTone, toneJitter } from '../blocks/heightReads.ts';
+import { BANK_AROUND, bankAt, bankLines, LINE_AT } from './landBank.ts';
 import { glassJoin, hedgeJoin, JOIN_GLASS, JOIN_HEDGE, JOIN_PATH, pathKerb, roofTrim } from './realmJoins.ts';
 
 /** The shared grid's fixed indices and flag (asserted equal to shared/src/realm/grid.ts in realmMeshGolden.test.ts). */
@@ -112,7 +113,19 @@ export interface LookTable {
   turnTop?: Uint8Array;
   stream?: Uint8Array;
   frame?: Float64Array;
+  /** LAND BANK 25 DEC: natural ground (GROUND_*): it slopes into still water and shows painted earth at its sides. Absent = as before. */
+  ground?: Uint8Array;
+  /** The colours of the slope: wet earth at the waterline, sand under water (rgb, rgb). */
+  bank?: Float64Array;
 }
+/** Ground whose own tile goes round it; with bare earth sides; with a turf fringe over the earth (like grass: moss and heath). */
+export const GROUND_OWN = 1;
+export const GROUND_EARTH = 2;
+export const GROUND_TURF = 3;
+/** The water's surface in its cell (shared REALM_POND_WATER_TOP; asserted in landBank.test.ts: this file bundles nothing of shared). */
+export const BANK_WATER = 0.8;
+/** Earth sides are lifted this much: a wall in the shade read as a black hole. */
+export const EARTH_LIFT = 1.95;
 export const FRAME_N = 9;
 
 /** B7: one block shape in cell space (0..1). `col` = its own vertex colours (no tile); `turns` = a flat thing that turns with its neighbours. */
@@ -363,6 +376,79 @@ function modelQuads(m: MeshArrays, x: number, y: number, z: number, model: LandM
   for (const i of idx) m.idx.push(base + i);
 }
 
+/** One side of natural ground: painted earth (the soil part of the ground's side tile, at its own size: mirrored halfway up, never stretched).
+ *  `sh` = the shade of the four corners (order of FACES[fi].c). */
+function earthSide(m: MeshArrays, x: number, y: number, z: number, fi: number, sh: readonly number[]): void {
+  const f = FACES[fi]!;
+  const [a, , b] = f.c;
+  const t1 = f.n[0] !== 0 ? 2 : 0;
+  for (const lo of [0, 0.5]) {
+    const base = m.pos.length / 3;
+    for (const [c, h, s0, s1] of [[a!, lo, 0, 1], [a!, lo + 0.5, 0, 1], [b!, lo + 0.5, 3, 2], [b!, lo, 3, 2]] as const) {
+      m.pos.push(x + c[0], y + h, z + c[2]);
+      m.nrm.push(f.n[0], f.n[1], f.n[2]);
+      const k = (sh[s0]! + (sh[s1]! - sh[s0]!) * h) * EARTH_LIFT;
+      atlasUv(m, 0, true, c[t1]!, 0.08 + (h > 0.5 ? 1 - h : h));
+      m.col.push(k, k, k);
+    }
+    m.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+}
+
+/** LAND BANK: the ground beside still water runs into it (landBank.ts): its own colour over the shoulder, wet earth at the line, sand below;
+ *  `bed` = a step in the bed under deeper water: one slope of sand. */
+function bankQuads(m: MeshArrays, bed: boolean, x: number, y: number, z: number, t: LookTable, get: (x: number, y: number, z: number) => number, opaque: (i: number) => boolean): void {
+  const land = BANK_AROUND.map(([dx, dz]) => t.ground![get(x + dx, y, z + dz)]! > 0);
+  if (!land.includes(true)) return;
+  const tops = BANK_AROUND.map(([dx, dz], i) => {
+    if (!land[i]) return null;
+    const c = get(x + dx, y, z + dz) * 6 + (!bed && opaque(get(x + dx, y + 1, z + dz)) ? 3 : 0);
+    const k = toneJitter(x + dx, y, z + dz) * levelTone(y);
+    return [t.col[c]! * k, t.col[c + 1]! * k, t.col[c + 2]! * k];
+  });
+  const [U, V] = bankLines(land, bed);
+  const n = U.length;
+  const at = (u: number, v: number) => bankAt(land, x, z, u, v, bed ? 1 : BANK_WATER);
+  const pts = V.flatMap((v) => U.map((u) => at(u, v)));
+  const slot = new Int32Array(pts.length).fill(-1);
+  const bank = t.bank!;
+  const vertex = (i: number): number => {
+    if (slot[i]! >= 0) return slot[i]!;
+    const u = U[i % n]!, v = V[Math.floor(i / n)]!, p = pts[i]!;
+    const E = 0.02;
+    const nx = (at(u - E, v).h - at(u + E, v).h) / (2 * E), nz = (at(u, v - E).h - at(u, v + E).h) / (2 * E);
+    const len = Math.hypot(nx, 1, nz);
+    // the ground's colour here: the nearest land counts most
+    const c = [0, 0, 0];
+    let sum = 0;
+    tops.forEach((top, k) => {
+      if (!top) return;
+      const [dx, dz] = BANK_AROUND[k]!;
+      const w = Math.max(0, 1 - Math.hypot(Math.max(dx - u, u - dx - 1, 0), Math.max(dz - v, v - dz - 1, 0))) ** 6;
+      sum += w;
+      for (let j = 0; j < 3; j++) c[j]! += top[j]! * w;
+    });
+    const wet = bed ? 0 : Math.max(0, Math.min(1, (p.t / LINE_AT - 0.45) / 0.45));
+    const sand = bed ? 1 : Math.max(0, Math.min(1, (p.t / LINE_AT - 0.95) / 0.7));
+    for (let j = 0; j < 3; j++) {
+      let k = sum > 0 ? c[j]! / sum : bank[j + 3]!;
+      k += (bank[j]! - k) * wet;
+      m.col.push(k + (bank[j + 3]! - k) * sand);
+    }
+    m.pos.push(x + u, y + Math.round(p.h * POS_Q) / POS_Q, z + v);
+    m.nrm.push(nx / len, 1 / len, nz / len);
+    atlasUv(m, 0, false, 0.5, 0.5);
+    return (slot[i] = m.pos.length / 3 - 1);
+  };
+  for (let r = 0; r + 1 < V.length; r++)
+    for (let c = 0; c + 1 < n; c++) {
+      const i = r * n + c;
+      if (Math.max(pts[i]!.h, pts[i + 1]!.h, pts[i + n]!.h, pts[i + n + 1]!.h) < 0.02) continue;
+      const [p, q, s, o] = [vertex(i), vertex(i + n), vertex(i + n + 1), vertex(i + 1)];
+      m.idx.push(p, q, s, p, s, o);
+    }
+}
+
 const FENCE_LO = 0.4;
 const FENCE_HI = 0.6;
 /** B7: a fence: one post, two rails to every side where a fence or a full block stands; alone it keeps a short rail left and right. */
@@ -476,12 +562,21 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
     const i = get(x, y, z);
     return opaque(i) || join?.[i] === JOIN_HEDGE || (form?.[i] === FORM_MODEL && !t.models?.[i]?.open?.turns) ? 1 : 0; // a joined hedge is not a full cube, but its foot still shades the ground
   };
+  /** Water with this over it gets its sloping bank (open water, or a step in the bed). */
+  const banked = (over: number): boolean => over === AIR || over === WATER;
+  /** A top's rim beside this cell is a drop (ground beside still water is not: it slopes on into it). */
+  const drop = (i: number, ground: number): boolean => t.solid[i] !== 1 && !(ground > 0 && i === WATER);
   for (let y = s.from ?? 0; y < h; y++)
     for (let z = z0; z < z0 + CHUNK_W; z++)
       for (let x = x0; x < x0 + CHUNK_W; x++) {
         const id = get(x, y, z);
         // W6: pond water is drawn by water3d.ts (WT1 shared look); the faces round it are made like faces to air.
-        if (id === AIR || id === WATER) continue;
+        if (id === AIR) continue;
+        if (id === WATER) {
+          const over = get(x, y + 1, z);
+          if (t.ground && banked(over)) bankQuads(out.solid, over === WATER, x, y, z, t, get, opaque);
+          continue;
+        }
         const isLava = id === LAVA;
         const isGlass = see !== undefined && see[id] === 1;
         const m = isLava ? out.lava : isGlass ? out.glass : out.solid;
@@ -528,6 +623,7 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
           continue;
         }
         const row = t.atlasRow?.[id] ?? 0;
+        const ground = t.ground?.[id] ?? 0;
         if (joins === JOIN_PATH) pathKerb(m, x, y, z, id, j, ctx);
         const capped = opaque(get(x, y + 1, z));
         const lavaTop = isLava && get(x, y + 1, z) !== LAVA ? LAVA_TOP : 1;
@@ -537,6 +633,8 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
         for (const [fi, f] of FACES.entries()) {
           const nb = get(x + f.n[0], y + f.n[1], z + f.n[2]);
           if (isLava ? nb !== AIR : opaque(nb) || (isGlass && nb === id)) continue;
+          // behind a sloping bank the cube's own side is never seen; left in, it threw a ragged shadow on the slope
+          if (ground > 0 && f.n[1] === 0 && nb === WATER && banked(get(x + f.n[0], y + 1, z + f.n[2]))) continue;
           const ax = f.n[0] !== 0 ? 0 : f.n[1] !== 0 ? 1 : 2;
           const t1 = ax === 0 ? 2 : 0;
           const t2 = ax === 1 ? 2 : 1;
@@ -544,6 +642,10 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
           const ao: number[] = [];
           const framed = edged && f.n[1] !== -1; // nobody sees the underside
           const upright = f.n[1] === 0;
+          const under = ground > 0 && nb === WATER; // the bed: the water gives it its depth, no corner shade (that read as a dark chessboard)
+          const fringed = upright && !capped && (id === GRASS || ground === GROUND_TURF); // turf hangs over the earth
+          const earth = ground >= GROUND_EARTH && upright && !fringed;
+          const sandy = under && f.n[1] === 1; // every bed is one sand: the banks run down to it in that colour
           const list = own ? (upright ? t.sides![id] : f.n[1] === 1 ? t.tops![id] : null) : null;
           const tileNo = !list ? row * 2 + (f.n[1] === 1 ? 0 : 1)
             : list[!upright ? (((x + z) % list.length) + list.length) % list.length : t.stream![id] ? streamPick(get(x, y + 1, z) === id, get(x, y - 1, z) === id) : sidePick(list.length, x, y, z, fi)]!;
@@ -552,14 +654,15 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
             tileUv(m, tileNo, (upright && LEFTWARD[fi]) || (turned && (x & 1) === 1) ? 1 - a : a, turned && (z & 1) === 1 ? 1 - b : b);
           const sh: number[] = [];
           for (const c of f.c) {
-            if (!framed) {
+            if (!framed && !earth) {
               m.pos.push(x + c[0], y + (c[1] === 1 ? lavaTop : 0), z + c[2]);
               m.nrm.push(f.n[0], f.n[1], f.n[2]);
             }
-            const grassSide = id === GRASS && f.n[1] === 0 && t.sideTile[id] === 1;
+            const grassSide = f.n[1] === 0 && ((id === GRASS && t.sideTile[id] === 1) || (fringed && ground > 0));
             const tile = grassSide || row !== 0;
             // Dock planks (first painted row) face north like the unturned landing and room boards.
-            if (framed) { /* framedFace places its own points */ }
+            if (sandy) atlasUv(m, 0, false, 0.5, 0.5);
+            else if (framed || earth) { /* framedFace and earthSide place their own points */ }
             else if (own && row !== 1) faceUv(c[t1]!, c[t2]!);
             else if (row === 1 && f.n[1] === 1) atlasUv(m, row, false, c[0], 1 - c[2]);
             else if (t.atlasRow && !isLava) atlasUv(m, row, grassSide || (row !== 0 && f.n[1] !== 1), c[t1]!, c[t2]!);
@@ -578,21 +681,25 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
             const n = isLava || isGlass ? 0 : a1 && a2 ? 3 : a1 + a2 + occ(k[0]!, k[1]!, k[2]!);
             ao.push(n);
             const co = f.n[1] === 1 ? ci : ci + 3;
-            const r0 = tile ? 1 : t.col[co]!;
-            const r1 = tile ? 1 : t.col[co + 1]!;
-            const r2 = tile ? 1 : t.col[co + 2]!;
+            const r0 = sandy ? t.bank![3]! : tile ? 1 : t.col[co]!;
+            const r1 = sandy ? t.bank![4]! : tile ? 1 : t.col[co + 1]!;
+            const r2 = sandy ? t.bank![5]! : tile ? 1 : t.col[co + 2]!;
             // Dark lip on every drop edge: the top of an exposed side face, and the rim of a top face that has air beside it.
             let lip = 1;
-            if (!isLava && !isGlass) {
+            if (!isLava && !isGlass && !under) {
               if (f.n[1] === 0 && c[1] === 1 && !capped) lip = DROP_LIP.side;
-              else if (f.n[1] === 1 && (t.solid[get(x + (c[0] * 2 - 1), y, z)] !== 1 || t.solid[get(x, y, z + (c[2] * 2 - 1))] !== 1)) lip = DROP_LIP.top;
+              else if (f.n[1] === 1 && (drop(get(x + (c[0] * 2 - 1), y, z), ground) || drop(get(x, y, z + (c[2] * 2 - 1)), ground))) lip = DROP_LIP.top;
             }
-            const shade = AO[n]! * j * lip * (f.n[1] === -1 ? 0.6 : 1) * (own ? drift(x + c[0], y + c[1], z + c[2]) : 1);
-            if (framed) { sh.push(shade); continue; }
+            const shade = (under ? 1 : AO[n]!) * j * lip * (f.n[1] === -1 ? 0.6 : 1) * (own ? drift(x + c[0], y + c[1], z + c[2]) : 1) * (fringed && ground ? EARTH_LIFT : 1);
+            if (framed || earth) { sh.push(shade); continue; }
             m.col.push(r0 * shade, r1 * shade, r2 * shade);
           }
           if (framed) {
             framedFace(m, x, y, z, fi, id, t, sh, faceUv, get, f.n[1] === 0 ? CHEEK_SIDE : CHEEK_TOP);
+            continue;
+          }
+          if (earth) {
+            earthSide(m, x, y, z, fi, sh);
             continue;
           }
           // Split the quad along the brighter diagonal (no dark streaks across a lit face).

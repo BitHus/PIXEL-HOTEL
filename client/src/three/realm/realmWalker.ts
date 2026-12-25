@@ -3,8 +3,10 @@
 // GameAPI.realmWalk), one cell at a time, so a new path starts from the cell it is heading to. A change of level is a little HOP (up a
 // block it jumps a bit before the edge, down it steps off and drops). W-B3: in the air (a real jump or a fall, shared stepMotion) the
 // height is the motion's own (setAir), no eased hop. Draws only.
+import { BANK_AROUND, bankAt } from './landBank.ts';
+import { groundOf } from './realmLooks.ts';
 import { roofProfile } from './realmMeshCore.ts';
-import { HOTEL_WALK_SPEED, isHalfKind, isRoofKind, kindOf, type RealmGrid, type RealmBody, type RealmCell } from '@pixel-hotel/shared';
+import { getCell, HOTEL_WALK_SPEED, isHalfKind, isRoofKind, kindOf, R_WATER, REALM_POND_WATER_TOP, type RealmGrid, type RealmBody, type RealmCell } from '@pixel-hotel/shared';
 import type { Character } from '../character.ts';
 import { U } from '../kit.ts';
 
@@ -12,11 +14,19 @@ const HOP_MS = 260;
 /** Extra height of the hop arc (world units) on top of the level change. */
 const HOP_ARC = 0.42;
 
+/** The lowest the boots go on a bank: just under the water's surface. */
+const BOOTS_WET = 0.7;
+
 /** The walk grid stays integral. Only lower the drawn boots to the actual roof surface. */
 export function roofStandY(g: RealmGrid, body: RealmBody): number {
   const x = Math.floor(body.x);
   const z = Math.floor(body.z);
   const y = body.y - 1;
+  // LAND BANK 25 DEC: the rules let a body lean over the water's edge; the boots then follow the drawn slope instead of hanging in the air
+  if (getCell(g, x, y, z) === R_WATER) {
+    const land = BANK_AROUND.map(([dx, dz]) => groundOf(kindOf(g, x + dx, y, z + dz)) > 0);
+    return land.some(Boolean) ? y + Math.max(BOOTS_WET, bankAt(land, x, z, body.x - x, body.z - z, REALM_POND_WATER_TOP).h) : body.y;
+  }
   const kind = kindOf(g, x, y, z);
   if (isHalfKind(kind)) return y + 0.5; // SPLICE TREE S4: on a grown slab the boots sit on its half-high top
   if (!isRoofKind(kind)) return body.y;

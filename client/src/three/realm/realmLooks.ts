@@ -8,6 +8,7 @@ import { REALM_TOY } from '../blocks/heightReads.ts';
 import type { BlockColors, MeshLook, Rgb } from './realmMesher.ts';
 import { JOIN_GLASS, JOIN_GROUND, JOIN_HEDGE, JOIN_PATH, JOIN_WAY } from './realmJoins.ts';
 import { placedFindModel } from './wildFindsPlan.ts';
+import { GROUND_EARTH, GROUND_OWN, GROUND_TURF } from './realmMeshCore.ts';
 
 export function rgb(n: PaletteName): Rgb {
   // THREE.Color reads a hex as sRGB and stores it in the linear working space (what vertex colours need).
@@ -98,6 +99,15 @@ export function meshLookOf(palette: () => readonly string[]): MeshLook {
 const PATH_BLOCKS = new Set(['pale_gravel', 'cobblestone', 'grit']);
 const WAY_KINDS = new Set(['t:path', 't:cobble']);
 const GROUND_KINDS = new Set(['grass', 'dirt', 't:dirt', 't:sand', 't:moss', 't:heath', 't:tilled']);
+
+/** LAND BANK 25 DEC: the natural ground kinds (they slope into still water, landBank.ts) and what their sides show. */
+const BANK_KINDS: Readonly<Record<string, number>> = {
+  grass: GROUND_EARTH, dirt: GROUND_OWN, 't:dirt': GROUND_EARTH, 't:path': GROUND_EARTH, 't:tilled': GROUND_EARTH, 't:moss': GROUND_TURF, 't:heath': GROUND_TURF,
+  't:sand': GROUND_OWN, 't:clay': GROUND_OWN, 't:stone': GROUND_OWN,
+};
+export const groundOf = (kind: string): number => BANK_KINDS[kind] ?? 0;
+/** The slope's colours: wet earth at the waterline, sand under water. */
+export const BANK_COLORS: readonly [Rgb, Rgb] = [mix(mix(rgb('oak'), rgb('walnut'), 0.25), rgb('steel'), 0.2), mix(rgb('sand'), rgb('tan'), 0.35)];
 
 /** The frame round a pane: clear glass and ice in pale cut glass, stained glass in lead, a window in its own wood (like their painted faces). */
 function glassFrame(id: string): Rgb {

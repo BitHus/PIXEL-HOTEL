@@ -186,6 +186,7 @@ export function createOpenSea3d(w: SeaWindow, water: THREE.Material, cut: CutUni
   fill('aDeep', 4, () => 2); // 2 = the open sea: fully deep and solid (water3d.ts), there is no bed under it
   fill('aFlow', 2, () => 0);
   fill('aKind', 1, () => 0);
+  fill('aLine', 1, () => 9);
   geo.setIndex(idx);
   const sea = new THREE.Mesh(geo, water);
   sea.name = 'openSeaWater';

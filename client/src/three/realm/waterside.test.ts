@@ -5,7 +5,7 @@ import {
 } from '@pixel-hotel/shared';
 import { atlasTable } from './realmChunks.ts';
 import { meshLookOf } from './realmLooks.ts';
-import { ATLAS_INSET, ATLAS_PAIRS, ATLAS_ROWS, buildPacked, meshSlab, POS_Q } from './realmMeshCore.ts';
+import { ATLAS_INSET, ATLAS_PAIRS, ATLAS_ROWS, buildPacked, meshSlab, PAINTED, POS_Q } from './realmMeshCore.ts';
 
 /** Undo the atlas layout (SPLICE TREE S2: ATLAS_PAIRS side + top pairs per physical row): logical row, side face, local u and v. */
 function atlasAt(u: number, v: number): { row: number; side: boolean; lu: number; lv: number } {
@@ -136,8 +136,8 @@ describe('waterside blocks on the land', () => {
       for (let v = 0; v < solid.pos.length / 3; v++) {
         const up = solid.nrm[v * 3 + 1] === 1;
         const at = atlasAt(solid.uv[v * 2]!, solid.uv[v * 2 + 1]!);
-        expect(at.row).toBe(Math.min(3, i));
-        expect(at.side).toBe(i !== 0 && !up);
+        expect(at.row).toBe(i === 0 ? PAINTED.indexOf('stone') + 1 : Math.min(3, i)); // 25 Dec: wild stone is painted too
+        expect(at.side).toBe(!up);
         if (up && solid.pos[v * 3 + 1] === 2) top.push(v);
       }
       if (i < 3) continue;
