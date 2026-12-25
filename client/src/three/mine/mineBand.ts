@@ -7,24 +7,16 @@ import type { DressKind, DressPiece } from './caveDress.ts';
 
 export type MineBandId = 'earth' | 'marble' | 'quartz' | 'obsidian' | 'hollow';
 
-export interface StoneTones {
-  /** The big stones' body tones, their lit top-left edge, their shaded edge and the crack between them. */
-  body: PaletteName[];
-  lit: PaletteName;
-  shade: PaletteName;
-  crack: PaletteName;
-}
-
 export interface MineBandLook {
   id: MineBandId;
   from: number;
   to: number;
-  wall: StoneTones;
-  /** Stones per wall texture across and up: flat layers, slabs or tall columns. */
-  grain: [number, number];
-  /** Coloured lines through the wall (marble veins) or light in its cracks (embers). */
-  vein: PaletteName | null;
-  ember: PaletteName | null;
+  /** The stone of the wall and the rock round the cave: two palette colours and the share of the second. */
+  rock: [PaletteName, PaletteName, number];
+  /** The dark between the boulders. */
+  crevice: [PaletteName, PaletteName, number];
+  /** What lies on the rock and its colour (25 DEC). */
+  prop: { kinds: ('spikes' | 'ore' | 'caps' | 'lamp')[]; accent: PaletteName };
   floor: { base: PaletteName; dark: PaletteName; light: PaletteName };
   /** The mist: two palette colours and the share of the second. Never black. */
   mist: [PaletteName, PaletteName, number];
@@ -40,16 +32,15 @@ export interface MineBandLook {
 }
 
 const EARTH: Omit<MineBandLook, 'id' | 'from' | 'to'> = {
-  wall: { body: ['tan', 'oak', 'tan'], lit: 'sand', shade: 'oak', crack: 'walnut' },
-  grain: [2, 4],
-  vein: null,
-  ember: null,
+  rock: ['slate', 'tan', 0.5],
+  crevice: ['night', 'walnut', 0.35],
+  prop: { kinds: ['spikes', 'spikes', 'spikes', 'spikes', 'lamp'], accent: 'clay' },
   // 23 Dec (manager's look check): a dark cool floor under the warm walls; ore and finds stand out on it.
-  floor: { base: 'dusk', dark: 'outline', light: 'slate' },
-  mist: ['outline', 'walnut', 0.1],
+  floor: { base: 'dusk', dark: 'night', light: 'slate' },
+  mist: ['night', 'plum', 0.3],
   sky: 'silver',
-  ground: 'oak',
-  hemi: 0.75,
+  ground: 'slate',
+  hemi: 1.15,
   lantern: 'cream',
   pool: 'steel',
   host: { base: 'tan', light: 'cream', dark: 'oak' },
@@ -60,10 +51,9 @@ export const MINE_BAND_LOOKS: readonly MineBandLook[] = [
   { ...EARTH, id: 'earth', from: 1, to: 3 },
   {
     id: 'marble', from: 4, to: 6,
-    wall: { body: ['slate', 'slate', 'dusk'], lit: 'steel', shade: 'dusk', crack: 'night' },
-    grain: [2, 5],
-    vein: 'white',
-    ember: null,
+    rock: ['slate', 'steel', 0.4],
+    crevice: ['night', 'dusk', 0.2],
+    prop: { kinds: ['spikes', 'spikes', 'spikes', 'lamp'], accent: 'silver' },
     floor: { base: 'dusk', dark: 'night', light: 'slate' },
     mist: ['night', 'dusk', 0.45],
     sky: 'silver',
@@ -76,10 +66,9 @@ export const MINE_BAND_LOOKS: readonly MineBandLook[] = [
   },
   {
     id: 'quartz', from: 7, to: 8,
-    wall: { body: ['silver', 'steel', 'silver'], lit: 'white', shade: 'steel', crack: 'plum' },
-    grain: [4, 2],
-    vein: null,
-    ember: null,
+    rock: ['steel', 'orchid', 0.2],
+    crevice: ['night', 'plum', 0.45],
+    prop: { kinds: ['ore', 'ore', 'spikes', 'caps'], accent: 'rose' },
     floor: { base: 'slate', dark: 'plum', light: 'steel' },
     mist: ['plum', 'night', 0.6],
     sky: 'silver',
@@ -92,10 +81,9 @@ export const MINE_BAND_LOOKS: readonly MineBandLook[] = [
   },
   {
     id: 'obsidian', from: 9, to: 10,
-    wall: { body: ['dusk', 'night', 'dusk'], lit: 'steel', shade: 'night', crack: 'ink' },
-    grain: [2, 2],
-    vein: null,
-    ember: 'orange',
+    rock: ['dusk', 'slate', 0.3],
+    crevice: ['ink', 'red', 0.45],
+    prop: { kinds: ['spikes', 'spikes', 'spikes', 'lamp'], accent: 'orange' },
     floor: { base: 'dusk', dark: 'night', light: 'walnut' },
     mist: ['ink', 'crimson', 0.2],
     sky: 'steel',
@@ -114,12 +102,17 @@ export function mineBandAt(depth: number): MineBandLook {
   return MINE_BAND_LOOKS.find((b) => depth >= b.from && depth <= b.to) ?? MINE_BAND_LOOKS[0]!;
 }
 
-/** The mist colour of a band as a CSS hex (the scene background is the same colour, so the rock mass has no edge). */
-export function mistHex(b: MineBandLook): string {
+/** A mix of two palette colours as a CSS hex. */
+export function toneHex([first, second, k]: [PaletteName, PaletteName, number]): string {
   const at = (n: PaletteName): number => parseInt(PALETTE[PALETTE_NAMES.indexOf(n)]!.slice(1), 16);
-  const [a, c, k] = [at(b.mist[0]), at(b.mist[1]), b.mist[2]];
+  const [a, c] = [at(first), at(second)];
   const ch = (s: number): number => Math.round(((a >> s) & 255) * (1 - k) + ((c >> s) & 255) * k);
   return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0')}`;
+}
+
+/** The mist colour of a band (the scene background is the same colour, so the rock mass has no edge). */
+export function mistHex(b: MineBandLook): string {
+  return toneHex(b.mist);
 }
 
 /** What a dressing piece becomes in a band: brown caps in the earth, glow caps in the quartz; nothing grows in the obsidian (ember cracks). */
