@@ -110,5 +110,20 @@ TypeScript; npm workspaces client/, server/, shared/. Client: Vite + Three.js, H
 - Trial words in the URL (?stage=0, ?e2e and so on) work only on local hosts; public hosts keep ?hour, ?weather, ?quality and ?stats.
 - Answer the owner in short, plain Dutch (or the language he uses).
 
+## 15. THE FIXED WAY OF WORKING (owner 25 Dec 2026: hard rule, every day, everyone)
+Read first: pixel-hotel-team\START-HIER.md and MAAKGIDS.md (full recipe; this is the short form).
+GAMEPLAY
+- Research first (real life and other games), then design. Check that style, gameplay and logic agree, and add what is missing.
+- One complete result: gameplay, looks, items, UI and controls together; smooth, a quick answer to every input, physically sensible.
+- World actions (fishing, fighting, mining) happen with the player's own doll in the world; minigame screens (tap, barrels, kitchen) show the player's own doll.
+GENERATING SHEETS
+- Sheet first. A sharp prompt: one subject large, sizes in dolls and cells, materials, views, a style anchor, what NOT.
+- NEVER yellow: neutral white light, white background, true colours. No logos, emblems or symbols.
+- Judge every sheet (MAAKGIDS 'BLADEN GENEREREN', 6 points); a weak one is made again. Sheets are examples only: the world gets our own 3D, items and UI our own sharp pixel pictures.
+MODELS AND BLENDER
+- Know the shapes before building: silhouette, then parts, then detail. Blender for round or curved things, code for straight boards and walls; say which and why.
+- Sizes from the table, seen from all sides, models keep their true colours (no yellow cast in game).
+- Done = sheet, old and new in one picture, checked in the game at 360x780, differences said honestly. Never make the owner repeat a wish.
+
 ## File map and open points
 Where code lives, the npm scripts and what still waits for the owner: docs/FILE-MAP.md.
