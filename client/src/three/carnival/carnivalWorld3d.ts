@@ -11,7 +11,7 @@ import { hex, reducedMotion } from '../kit.ts';
 import { natureMaterial, painted } from '../nature/paint3d.ts';
 import type { NatureLook } from '../nature/plants3d.ts';
 import { bake, bakedGlow, bakedSolid, bakeHide, freeTemplate } from '../square/squareBake.ts';
-import { createHourGrade, GLOW_DAY_SHARE, glowTexture, type Pool, poolGeometry, townHour } from '../square/townNight3d.ts';
+import { asLight, createHourGrade, GLOW_DAY_SHARE, glowTexture, type Pool, poolGeometry, townHour } from '../square/townNight3d.ts';
 import { setTownSeason } from '../square/townSeason3d.ts';
 import { boxFaces, shell } from '../square/townPieces3d.ts';
 import { woodsDress } from '../woods/woodsSeason.ts';
@@ -132,8 +132,8 @@ function gate(t: P, x: number, z0: number, z1: number, open: boolean, snow: bool
 
 /** Every lamp's soft light on the ground after dark (square/townNight3d.ts: capped, never white). */
 function lampPools(lanterns: readonly (readonly [number, number])[], snow: boolean): Pool[] {
-  // Snow throws nearly all light back: less of it, and warmer, or it burns white.
-  const warm = snow ? ([1, 0.66, 0.34] as const) : ([1, 0.8, 0.56] as const);
+  // Snow throws nearly all light back: less of it, and warmer, so blue moonlit snow turns a soft warm white.
+  const warm = snow ? ([1, 0.55, 0.2] as const) : ([1, 0.8, 0.56] as const);
   const out: Pool[] = lanterns.map(([x, z]) => ({ kind: 'lamp', x, z, w: 4.6, d: 4.6, rgb: warm, k: 0.7 }));
   for (const b of CARNIVAL_BOOTHS) out.push({ kind: 'stall', x: b.col + 1.5, z: b.row + 2.4, w: 4.6, d: 3.2, rgb: warm, k: 0.75 });
   out.push({ kind: 'stall', x: CARNIVAL.prizeBooth.col + 2, z: CARNIVAL.prizeBooth.row + 2.4, w: 5.6, d: 3.2, rgb: warm, k: 0.75 });
@@ -142,7 +142,7 @@ function lampPools(lanterns: readonly (readonly [number, number])[], snow: boole
   out.push({ kind: 'door', x: BIG_TENT.x - 3.4, z: BIG_TENT.z, w: 5, d: 4.4, rgb: [1, 0.72, 0.5], k: 0.85 });
   out.push({ kind: 'lamp', x: CAROUSEL.x, z: CAROUSEL.z, w: 7.4, d: 7.4, rgb: warm, k: 0.7 }, { kind: 'lamp', x: WHEEL.x, z: WHEEL.z + 0.6, w: 6.4, d: 4.4, rgb: warm, k: 0.55 });
   for (const c of YARD) if (c.kind === 'cart' || c.kind === 'hut' || c.kind === 'pretzels') out.push({ kind: 'window', x: c.x, z: c.z + (c.z < 0 ? 1.2 : -1.2), w: 3, d: 2.4, rgb: warm, k: 0.6 });
-  if (snow) return out.map((q) => ({ ...q, k: q.k * (q.kind === 'lamp' && q.w < 5 ? 0.28 : 0.5) }));
+  if (snow) return out.map((q) => (q.kind === 'lamp' && q.w < 5 ? { ...q, w: 3.4, d: 3.4, k: q.k * 0.25 } : { ...q, k: q.k * 0.65 }));
   return out;
 }
 
@@ -273,7 +273,7 @@ export function buildCarnivalWorld(_room: Room): World {
 
   // LIGHT: the town's hour, its lamps' pools after dark.
   const poolMap = glowTexture();
-  const poolMat = new THREE.MeshBasicMaterial({ map: poolMap, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
+  const poolMat = asLight(new THREE.MeshBasicMaterial({ map: poolMap, vertexColors: true, transparent: true, depthWrite: false, fog: false }));
   const poolGeo = poolGeometry(lampPools(lanterns, snow));
   const pools = new THREE.Mesh(poolGeo, poolMat);
   pools.renderOrder = 4;

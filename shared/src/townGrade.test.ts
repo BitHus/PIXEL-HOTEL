@@ -36,11 +36,12 @@ describe('SQ6 town hour grade', () => {
     expect(townGradeAt(23, 'day')).toEqual(townGradeAt(12.5));
     expect(townGradeAt(Number.NaN).key).toBe('day');
   });
-  it('day is honey (warm sun and sky light), night is slate (cool, dark sky), dawn and dusk are warm', () => {
+  it('TRUE COLOURS 25 DEC (owner: never yellow): the day sun is only just warm and its sky light neutral, night is slate, dawn and dusk a touch warmer than day', () => {
     const day = townGradeRow('day');
     const night = townGradeRow('night');
-    expect(warmth(day.sun)).toBeGreaterThan(0.15);
-    expect(warmth(day.hemi)).toBeGreaterThan(0.05);
+    expect(warmth(day.sun)).toBeGreaterThan(0.05);
+    expect(warmth(day.sun)).toBeLessThan(0.15);
+    expect(Math.abs(warmth(day.hemi))).toBeLessThan(0.06);
     expect(warmth(night.hemi)).toBeLessThan(0);
     expect(lum(night.sky)).toBeLessThan(0.15);
     expect(lum(day.sky)).toBeGreaterThan(0.5);

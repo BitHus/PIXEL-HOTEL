@@ -18,7 +18,7 @@ import { addWood, EVERGREEN, type TriMesh, triGeometry } from '../outdoors/woodl
 import { createSnowfall3d } from '../realm/snowfall3d.ts';
 import { mergeStatic } from '../room/mergeStatic.ts';
 import { lanternPost, timberBench } from '../square/streetPieces3d.ts';
-import { createHourGrade, townHour } from '../square/townNight3d.ts';
+import { asLight, createHourGrade, townHour } from '../square/townNight3d.ts';
 import type { World } from '../world.ts';
 import { addCrookedTree, addParkPieces, GATE_TOP, gatePillars, roofDrift } from './parkPieces3d.ts';
 import { bankEdge, groundY, LAND_PAD, landField, RIVER_Y, riverBank, woodsScatter } from './woodsLand.ts';
@@ -426,7 +426,7 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
     t.needsUpdate = true;
     return t;
   })();
-  const poolMat = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
+  const poolMat = asLight(new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, opacity: 0 }));
   const pondLamps = LAKE_POND_DECOR.filter((d) => d.kind === 'lantern').map((d) => [d.x / 32, d.y / 32] as const);
   const lamps = [...WOODS.lamps, ...pondLamps, ...gatePillars().map((p) => [p.x - 0.7, p.z] as const), ...[0, 0].map(() => [WOODS.fire.x, WOODS.fire.y] as const), [WOODS.gazebo.x, WOODS.gazebo.y], [tx, tz], [lx, lz], [bridge.c - 0.2, bridge.r + bridge.h - 0.35], [bridge.c + bridge.w + 0.2, bridge.r + 0.35]] as const;
   const pools = instanced(new THREE.PlaneGeometry(5.2, 5.2).rotateX(-Math.PI / 2), poolMat, lamps.map(([x, z]) => placeAt(x, 0.05, z)), lamps.map(([x]) => (x === WOODS.fire.x ? '#ffa04a' : '#ffe3bd')), false);

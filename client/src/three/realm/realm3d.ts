@@ -894,7 +894,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     portal?.gate.setGlow(look.glow);
     setLanternGlow(look.dark);
     wayLamp.setDark(look.dark);
-    if (chunks) chunks.cut.uWarm.value = 0.46 * look.dark;
+    if (chunks) chunks.cut.uWarm.value = 0.26 * look.dark;
     // D27: glowing blocks and lantern toys burn low by day, full from dusk to dawn (the land's own hour: ?hour or the local clock).
     const dusk = duskGlow(hour);
     glows.setDusk(dusk);

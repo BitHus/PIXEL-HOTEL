@@ -292,7 +292,7 @@ export function buildCellarShell(w: number, h: number, lay: CellarLayout, p: Cel
   };
   // 24 DEC (sheet kelderlicht): the light hangs a step into the room and falls off slowly: a wide warm pool, never one hot spot on the wall.
   const real = (at: number, power: number): void => {
-    const l = new THREE.PointLight('#ffd0a0', power, 9, 1.05);
+    const l = new THREE.PointLight('#ffdcb8', power, 9, 1.05);
     l.position.set(at, 1.75, 1.35);
     p.stat.add(l);
     lights.push(l);

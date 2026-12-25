@@ -28,7 +28,9 @@ export const tone = (a: PaletteName, b: PaletteName, t: number): THREE.MeshStand
 const PLASTER = (): THREE.Material => tone('cream', 'white', 0.3);
 const ROCK = (): THREE.Material => tone('slate', 'steel', 0.45);
 const DARKROCK = (): THREE.Material => tone('slate', 'dusk', 0.35);
-const LAMP = (): THREE.Material => mat('butter', 1.4);
+/** Lit glass: warm white (butter was a hard yellow block). */
+const LAMP_GLASS = new THREE.MeshStandardMaterial({ color: '#ffe4bd', emissive: '#ffe4bd', emissiveIntensity: 0.8 });
+const LAMP = (): THREE.Material => LAMP_GLASS;
 
 const rnd = (seed: number): number => {
   const s = Math.sin(seed * 127.1 + 311.7) * 43758.5453;

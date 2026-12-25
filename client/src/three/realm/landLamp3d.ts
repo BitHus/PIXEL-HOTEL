@@ -12,7 +12,9 @@ import { LANTERN_GLASS } from './realmPieces3d.ts';
 /** The lantern's height over the ground and its reach (blocks). */
 export const LAMP_LIGHT_Y = 2.55;
 const REACH = 11;
-const NIGHT = 26;
+/** 25 Dec (never yellow): half of it and warm white; at 26 of orange gold the path under it was one orange sheet. */
+const NIGHT = 13;
+export const LAND_LAMP = '#ffe2c4';
 /** The budget of the whole model (894 bare, 1070 with its snow; one on the whole land). */
 export const LAMP_TRIS = 1100;
 
@@ -87,7 +89,7 @@ export function createLandLamp3d(scene: THREE.Scene, light: () => boolean): Land
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
   const body = new THREE.Mesh(new THREE.BufferGeometry(), mat);
   const glass = new THREE.Mesh(new THREE.BufferGeometry(), LANTERN_GLASS);
-  const lamp = new THREE.PointLight(new THREE.Color(hex('gold')).lerp(new THREE.Color(hex('orange')), 0.45), 0, REACH, 1.3);
+  const lamp = new THREE.PointLight(LAND_LAMP, 0, REACH, 1.3);
   body.castShadow = true;
   group.add(body, glass, lamp);
   let made: boolean | null = null;

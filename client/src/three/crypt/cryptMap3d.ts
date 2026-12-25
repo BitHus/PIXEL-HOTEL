@@ -3,7 +3,7 @@
 // down and the chests (lids open on the 'chest' event). Only seen blocks are drawn (FogMemory.seen); the rest stays black. Walls
 // between the avatar and the camera drop to a stub (cryptLayout.wallCut). A small pool of warm point lights goes to the fires nearest
 // the avatar (fixed count: no shader recompiles). Draws only: the rules are in shared/.
-import { calmTint, MOOD_FLOOR_KEEP, MOOD_WALL_KEEP } from './moodCalm.ts';
+import { calmTint, FIRE_WHITE, MOOD_FIRE_KEEP, MOOD_FLOOR_KEEP, MOOD_WALL_KEEP } from './moodCalm.ts';
 import * as THREE from 'three';
 import { moodDressing, moodPropLook, type DecorProp, type MoodDressing, type DungeonRun, type FloorMood } from '@pixel-hotel/shared';
 import { hex, reducedMotion } from '../kit.ts';
@@ -306,10 +306,11 @@ export class CryptMap3d {
     const mood = moodOf(run);
     this.mood = mood;
     const plain = mood.id === 'old_crypt';
-    this.poolWall.set(plain ? '#c08040' : mood.fire).multiplyScalar(plain ? 1 : 0.72);
-    this.poolFloor.set(plain ? '#c07030' : mood.fire).multiplyScalar(plain ? 1 : 0.66);
+    const fire = new THREE.Color(FIRE_WHITE).lerp(new THREE.Color(mood.fire), MOOD_FIRE_KEEP);
+    this.poolWall.copy(fire).multiplyScalar(0.42);
+    this.poolFloor.copy(fire).multiplyScalar(0.36);
     this.flameTint.setRGB(mood.flame[0], mood.flame[1], mood.flame[2]);
-    for (const l of this.lights) l.color.set(mood.fire);
+    for (const l of this.lights) l.color.copy(fire);
     const start = { c: Math.floor(run.player.x / 32), r: Math.floor(run.player.y / 32) };
     this.cols = m.cols;
     this.group.remove(this.floor, this.walls, this.lowWalls, this.ghosts, this.pillars, this.stumps);

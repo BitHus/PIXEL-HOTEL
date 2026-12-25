@@ -11,7 +11,7 @@ import { bush, flowers, grass, rock, tree } from '../nature/plants3d.ts';
 import { instanced, placeAt } from '../outdoors/outdoorKit.ts';
 import { createBeachSwash } from '../square/beachSwash3d.ts';
 import { bakedGlow, bakedSolid, bakeParts, freeTemplate, joinBaked } from '../square/squareBake.ts';
-import { createHourGrade, townHour } from '../square/townNight3d.ts';
+import { asLight, createHourGrade, townHour } from '../square/townNight3d.ts';
 import { natureLook } from '../square/townNature3d.ts';
 import { woodsDress } from '../woods/woodsSeason.ts';
 import type { World } from '../world.ts';
@@ -183,12 +183,12 @@ export function buildSouthBeachWorld(_room: Room, snow = woodsDress().snow): Wor
   const px = new Uint8Array(N * N * 4);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const k = Math.max(0, 1 - Math.hypot(i + 0.5 - N / 2, j + 0.5 - N / 2) / (N / 2));
-    px.set([255, 180, 95, Math.round(255 * k * k)], (j * N + i) * 4);
+    px.set([255, snow ? 150 : 180, snow ? 60 : 110, Math.round(255 * k * k)], (j * N + i) * 4);
   }
   const poolTex = new THREE.DataTexture(px, N, N);
   poolTex.magFilter = THREE.LinearFilter;
   poolTex.needsUpdate = true;
-  const poolMat = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
+  const poolMat = asLight(new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, opacity: 0 }));
   const lamps = [[9, 2.6], [14, 2.6], [10.15, 22.6], [12.85, 26.6], [10.15, 34], [7.3, 38.4], [15.7, 38.4], [18.6, 9.2], [24, 10.6], [31.5, 11.6], [38.4, 10.4], [27, 9.6], [39.5, 18.5], [76.8, 13.6], [81.9, 15.6], [79.9, 13.2], [89.4, 29.8]];
   const pools = instanced(new THREE.PlaneGeometry(5.4, 5.4).rotateX(-Math.PI / 2), poolMat, lamps.map(([x, z]) => placeAt(x!, 0.06, z!)), undefined, false);
   pools.receiveShadow = false;
@@ -228,6 +228,7 @@ export function buildSouthBeachWorld(_room: Room, snow = woodsDress().snow): Wor
   return {
     group,
     floor: [flat, land.ground, tower],
+    openAir: true, // 25 DEC: the tavern's three gold ceiling lamps burned over the sand (the square had the same on 24 Dec)
     windowGlass: new THREE.MeshStandardMaterial(),
     cutaway() {},
     animate(t) {
