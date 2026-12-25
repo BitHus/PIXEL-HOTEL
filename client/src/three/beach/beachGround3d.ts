@@ -87,8 +87,8 @@ export function createBeachGround(group: THREE.Object3D, snow: boolean) {
     float n1 = gNoise(p * 2.1);
     float n2 = gNoise(p * 6.3 + 5.0);
     float drift = gDrift(p * 1.4 + 4.0);
-    // dry sand: two calm tones, wind ripples, a few grains
-    vec3 g = mix(${rgb(mixCol('sand', 'cream', 0.78))}, ${rgb(mixCol('sand', 'cream', 0.42))}, smoothstep(0.5, 0.54, drift));
+    // dry sand (pale, 25 Dec: pure sand and cream lay there as one yellow sheet): two calm tones, wind ripples, a few grains
+    vec3 g = mix(${rgb(mixCol('cream', 'silver', 0.35))}, ${rgb(mixCol('cream', 'steel', 0.24))}, smoothstep(0.5, 0.54, drift));
     float rip = sin(p.y * 7.0 + sin(p.x * 0.9) * 1.6 + n1 * 2.4);
     g *= 1.0 - 0.055 * smoothstep(0.35, 0.8, rip) * smoothstep(0.36, 0.5, gNoise(p * 0.5 + 9.0));
     g *= 1.0 - 0.13 * step(0.93, gHash(floor(p * 9.0)));
@@ -100,7 +100,7 @@ ${snow ? `    // winter: wind-laid snow above the tide line, bare round the trai
     // the trail: trodden, darker, a few flat stones at its rim
     float tr = land.r + (n1 - 0.5) * 0.45;
     float trail = smoothstep(1.0, 0.72, tr);
-    g = mix(g, ${rgb(mixCol('tan', 'silver', 0.3))} * (0.94 + 0.1 * n2), trail * 0.8);
+    g = mix(g, ${rgb(mixCol('cream', 'walnut', 0.3))} * (0.94 + 0.1 * n2), trail * 0.8);
     // green dunes in the north with a ragged foot
     float up = land.b + (n1 - 0.5) * 1.3 + (n2 - 0.5) * 0.4;
     vec3 turf = ${rgb(mixCol('green', 'lime', snow ? 0.12 : 0.5))} * meadowTone(p);
