@@ -1,5 +1,5 @@
 // TN1 TOWN AT NIGHT (owner 4 Dec: "the whole town is a flat dark blue"): warm light pools on the cobbles instead of one uniform blue.
-// Everything is a BAKED GLOW QUAD (additive, unlit, one soft round texture, vertex colours): window light spilling into the street, lamp post
+// Everything is a BAKED GLOW QUAD (it lights the ground under it, asLight, 25 Dec; unlit, one soft round texture, vertex colours): window light spilling into the street, lamp post
 // pools, stall lantern pools, a cool bright fountain, the two big doors. No real light is added. Two meshes (west and east half, so the
 // renderer culls one) and, only under ?weather=rain, one more with puddle sheen. The ambient sky light is made softer and greyer-violet with a
 // warm ground bounce while it is night (the stage's own colours are restored when the square closes). Looks only; no rules here.
@@ -228,6 +228,9 @@ function rootOf(from: THREE.Object3D): THREE.Object3D {
   return o;
 }
 
+/** Snow throws nearly all light back: weaker pools, and less blue in them, so blue night snow turns a soft neutral white (as on the carnival). */
+const SNOW_POOL: Rgb = [0.85, 0.62, 0.4];
+
 /** How fast the shown grade follows a new target (seconds to most of the way: a night toggle fades, the clock drifts). */
 const EASE_S = 0.7;
 
@@ -235,7 +238,7 @@ export function createTownNight(parent: THREE.Object3D, scene: SquareScene, w: n
   const group = new THREE.Group();
   group.name = 'town-night';
   const map = glowTexture();
-  const mat = new THREE.MeshBasicMaterial({ map, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
+  const mat = asLight(new THREE.MeshBasicMaterial({ map, vertexColors: true, transparent: true, depthWrite: false, fog: false }));
   const owned: { dispose(): void }[] = [map, mat];
   // TOWN 10 DEC (tester L5): the houses outside the walls spill window light too (they stood dark at night); same quads, no extra call.
   // CS-1 OUTER RING: the outskirt houses are gone with the ring (outerRing3d.ts), so are their window pools.
@@ -257,6 +260,8 @@ export function createTownNight(parent: THREE.Object3D, scene: SquareScene, w: n
   if (rain) {
     const geo = poolGeometry(puddlePools(scene, free, w, rows), 0.05);
     wetMat = mat.clone();
+    wetMat.blending = THREE.AdditiveBlending; // a puddle's sheen is a reflection on top, not light on the ground
+    wetMat.premultipliedAlpha = false;
     owned.push(geo, wetMat);
     const m = new THREE.Mesh(geo, wetMat);
     m.name = 'town-puddles';
@@ -291,6 +296,7 @@ export function createTownNight(parent: THREE.Object3D, scene: SquareScene, w: n
   // SQ6 HOUR GRADE (TOWN 10 DEC: its own piece, createHourGrade, so the town park grades by the same clock).
   const snow = squareFestival()?.snow ?? false;
   const grade = createHourGrade(parent, hour, snow);
+  if (snow) mat.color.setRGB(...SNOW_POOL);
 
   return {
     get night() {

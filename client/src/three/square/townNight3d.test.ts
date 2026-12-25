@@ -50,6 +50,14 @@ describe('town night pools (TN1)', () => {
     const col = poolGeometry(nightPools(scene)).getAttribute('color');
     for (let i = 0; i < col.count * 3; i++) expect(col.array[i]!).toBeLessThanOrEqual(TOWN_POOL_CAP + 1e-6);
   });
+  it('25 DEC: a pool lights the ground (ground x light), it never paints its colour over snow; only a puddle keeps its sheen on top', () => {
+    const parent = new THREE.Group();
+    const n = createTownNight(parent, scene, 48, true, () => true, 36, () => 22);
+    const mat = (name: string): THREE.Material => (parent.getObjectByName(name) as THREE.Mesh).material as THREE.Material;
+    for (const name of ['town-night-0', 'town-night-1']) expect([mat(name).blending, mat(name).blendSrc, mat(name).blendDst]).toEqual([THREE.CustomBlending, THREE.DstColorFactor, THREE.OneFactor]);
+    expect(mat('town-puddles').blending).toBe(THREE.AdditiveBlending);
+    n.dispose();
+  });
   it('MW1: the hour wins over the stage night toggle (the square follows the clock); no hour = honey day or night', () => {
     expect(townTarget(true, 12).key).toBe('day');
     expect(townTarget(true, 19.5).key).toBe('dusk');
