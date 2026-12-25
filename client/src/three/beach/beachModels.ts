@@ -131,29 +131,6 @@ export function rowboat(p: P, x: number, y: number, z: number, yaw: number, hull
   slab(g, 1.6, 0.05, 0.07, 'tan', 0.1, 0.48, 0.2).rotation.y = 0.12;
 }
 
-/** A palm-like shore pine: a leaning bare trunk with drooping fans. Winter keeps its green. */
-export function palm(p: P, x: number, y: number, z: number, s: number, seed: number, snow: boolean): void {
-  const g = at(p, x, y, z, rnd(seed) * 6.28);
-  g.scale.setScalar(s);
-  let [px, py] = [0, 0];
-  for (let i = 0; i < 5; i++) {
-    const m = cyl(g, 0.11 - i * 0.012, 0.14 - i * 0.012, 0.62, i % 2 ? 'oak' : tone('oak', 'walnut', 0.4), 0, 0, 0, 6);
-    m.position.set(px + 0.05, py + 0.29, 0);
-    m.rotation.z = -0.1 - i * 0.05;
-    px += 0.1 + i * 0.035;
-    py += 0.56;
-  }
-  for (let i = 0; i < 8; i++) {
-    const f = at(g, px, py, 0, (i / 8) * Math.PI * 2 + 0.2);
-    for (const [j, w] of [0.3, 0.34, 0.22].entries()) {
-      const leaf = painted(slab(f, 0.52, 0.05, w, snow && j < 2 && i % 2 ? 'white' : j === 0 ? 'lime' : i % 2 ? 'green' : 'forest'), 'none');
-      leaf.position.set(0.25 + j * 0.42, 0.06 - j * j * 0.13, 0);
-      leaf.rotation.z = -0.1 - j * 0.36;
-    }
-  }
-  for (const k of [0, 2, 4]) ball(g, 0.09, 'walnut', px + Math.cos(k) * 0.13, py - 0.08, Math.sin(k) * 0.13, 0);
-}
-
 /** The way back to town: the town's own wall with a gatehouse arch, and the road through it. */
 export function gate(p: P): void {
   const x0 = SOUTH_BEACH.exit.c + 1.5;

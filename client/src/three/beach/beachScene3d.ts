@@ -18,7 +18,8 @@ import type { World } from '../world.ts';
 import { createBeachGround } from './beachGround3d.ts';
 import { beachShore, groundY, SLOPE } from './beachLand.ts';
 import { createBeachLife } from './beachLife3d.ts';
-import { bellFrame, cave, cove, duneBits, gate, harbour, keeperHut, lighthouse, market, palm, pier, tidePools, towerWalk, wreck } from './beachModels.ts';
+import { palm, type PalmCrown } from './palm3d.ts';
+import { bellFrame, cave, cove, duneBits, gate, harbour, keeperHut, lighthouse, market, pier, tidePools, towerWalk, wreck } from './beachModels.ts';
 
 /** The baked parts of the shore (cells): small enough that a phone view holds two or three. */
 const CHUNK = { x: 14, z: 22 } as const;
@@ -28,7 +29,7 @@ const rnd = (a: number, b: number): number => {
 };
 
 /** What grows: a wood on the northern dunes, dune grass and bushes at its foot and on the hills, a few palms by the sand. */
-function plants(root: THREE.Group, snow: boolean): void {
+function plants(root: THREE.Group, snow: boolean): PalmCrown[] {
   const look = natureLook(snow);
   for (let j = 0; j < 7; j++) for (let i = -9; i < 57; i++) {
     const x = i * 2.05 + rnd(i, j) * 1.3;
@@ -55,11 +56,11 @@ function plants(root: THREE.Group, snow: boolean): void {
     else if (k % 29 === 0) rock(g, x, z, 0.5, k, look);
     else grass(g, x, z, 1 + rnd(k, 3) * 0.6, k, look, 6);
   }
-  for (const [x, z, s] of [[2.6, 13.4, 1], [15.8, 5.4, 1.1], [32.6, 5.6, 1], [40.6, 7.2, 1.15], [41.8, 9, 0.9], [49.2, 14.4, 1], [70, 7.6, 1.1], [71.4, 8.6, 0.9]] as const) palm(root, x, groundY(x, z), z, s, x, snow);
+  return ([[2.6, 13.4, 1], [15.8, 5.4, 1.1], [32, 5.4, 1], [40.6, 7.2, 1.15], [41.8, 9, 0.9], [49.2, 14.4, 1], [70, 7.6, 1.1], [72, 9.1, 0.9]] as const).map(([x, z, s]) => palm(root, x, groundY(x, z), z, s, rnd(x, 3) * 6.28, snow));
 }
 
-/** Winter lies on every top face above the knee. */
-export function snowTops(g: THREE.BufferGeometry): void {
+/** Winter lies on every top face above the knee; palm leaves carry their own (`palms`). */
+export function snowTops(g: THREE.BufferGeometry, palms: readonly PalmCrown[] = []): void {
   const p = g.getAttribute('position');
   const n = g.getAttribute('normal');
   const c = g.getAttribute('color');
@@ -71,6 +72,7 @@ export function snowTops(g: THREE.BufferGeometry): void {
   for (let i = 0; i < p.count; i += 3) {
     if ((n.getY(i) + n.getY(i + 1) + n.getY(i + 2)) / 3 < 0.62 || p.getY(i) < 0.3) continue;
     const [x, z] = [p.getX(i), p.getZ(i)];
+    if (palms.some((c) => Math.hypot(x - c.x, z - c.z) < c.r && Math.abs(p.getY(i) - c.y) < c.r)) continue;
     // Hobb keeps his stairs and terrace swept; the wall round them wears an unbroken white cap.
     const r = Math.hypot(x - SOUTH_BEACH.tower.x, z - SOUTH_BEACH.tower.y);
     if (r < 5.6 && p.getY(i) < SOUTH_BEACH_TOWER_H + 0.1) continue;
@@ -131,7 +133,7 @@ export function buildSouthBeachWorld(_room: Room, snow = woodsDress().snow): Wor
   cave(root, roof);
   keeperHut(root, snow);
   lighthouse(root);
-  plants(root, snow);
+  const palms = plants(root, snow);
   const chunks = new Map<string, THREE.BufferGeometry[]>();
   const parts = bakeParts(root);
   freeTemplate(root);
@@ -144,7 +146,7 @@ export function buildSouthBeachWorld(_room: Room, snow = woodsDress().snow): Wor
   const owned: THREE.BufferGeometry[] = [];
   const mesh = (geo: THREE.BufferGeometry | null, m: THREE.Material, name: string): THREE.Mesh => {
     const g = geo ?? new THREE.BufferGeometry();
-    if (snow && m === bakedSolid) snowTops(g);
+    if (snow && m === bakedSolid) snowTops(g, palms);
     owned.push(g);
     const out = new THREE.Mesh(g, m);
     out.name = name;

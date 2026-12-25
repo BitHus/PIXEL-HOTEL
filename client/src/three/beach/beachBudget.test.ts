@@ -4,6 +4,7 @@ import { expect, it } from 'vitest';
 import { BEACH_TIDE_MS, beachBlocked, beachTide, beachTideSpots, SOUTH_BEACH, SOUTH_BEACH_TOWER_H, southBeachRoom, TOWER } from '@pixel-hotel/shared';
 import { feetY, groundY, HIGH_SHORE, SEA_HIGH, SEA_LOWEST, seaY } from './beachLand.ts';
 import { BUILT, towerWall } from './beachModels.ts';
+import { palm } from './palm3d.ts';
 import { buildSouthBeachWorld, snowTops } from './beachScene3d.ts';
 import { createBeachThings } from './beachThings3d.ts';
 import { findLanding } from '../square/shoreWave.ts';
@@ -94,4 +95,28 @@ it('P24-5: winter lies on a whole roof, never on half of it', () => {
     snowTops(one);
     expect(new Set(one.getAttribute('color').array.filter((_, i) => i % 3 === 0)).size).toBe(1);
   }
+});
+
+it('a palm is 3 high, stands in the sand, stays under 1,800 triangles, and the snowfall of the shore leaves its green alone', () => {
+  for (const snow of [false, true]) {
+    const root = new THREE.Group();
+    const crown = palm(root, 5, 0, 5, 1, 0.7, snow);
+    const box = new THREE.Box3().setFromObject(root);
+    expect(box.min.y).toBeLessThan(0);
+    expect(box.max.y).toBeGreaterThan(2.5);
+    expect(box.max.y).toBeLessThan(3.2);
+    let tris = 0;
+    root.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      tris += o.geometry.index!.count / 3;
+      const p = o.geometry.getAttribute('position');
+      const v = new THREE.Vector3();
+      for (let i = 0; i < p.count; i++) if (v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).y > crown.y + 0.1) expect(Math.hypot(v.x - crown.x, v.z - crown.z)).toBeLessThan(crown.r);
+    });
+    expect(tris).toBeLessThan(1800);
+  }
+  const g = new THREE.PlaneGeometry(0.4, 0.4).rotateX(-Math.PI / 2).toNonIndexed().translate(4, 2, 9);
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(18), 3));
+  snowTops(g, [{ x: 4, y: 2, z: 9, r: 1.6 }]);
+  expect(Math.max(...g.getAttribute('color').array)).toBe(0);
 });
