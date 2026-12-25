@@ -2,6 +2,7 @@
 // round plank stage in warm candle light; drag sideways (or the turn buttons) to turn it, it turns slowly by itself when
 // left alone. Its own small WebGL renderer, made and disposed with the screen. No game rules here.
 import * as THREE from 'three';
+import { DOLL_LIGHT } from '../core/dollLight.ts';
 import type { AvatarLook } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { hex } from '../kit.ts';
@@ -41,15 +42,15 @@ export function createLookPreview(cls: string, look: AvatarLook, zoom = 1): Look
   host.appendChild(canvas);
 
   const scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight('#fff1d6', '#4a2a2a', 1.5));
-  const key = new THREE.DirectionalLight('#ffe2b0', 2.6);
+  scene.add(new THREE.HemisphereLight(DOLL_LIGHT.sky, DOLL_LIGHT.ground, 1.5));
+  const key = new THREE.DirectionalLight(DOLL_LIGHT.key, 2.6);
   key.position.set(-2.2, 4, 3);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
   Object.assign(key.shadow.camera, { left: -2, right: 2, top: 3, bottom: -1, near: 0.5, far: 12 });
   key.shadow.bias = -0.0008;
   key.shadow.normalBias = 0.02;
-  const rim = new THREE.PointLight(hex('orange'), 6, 6, 1.4);
+  const rim = new THREE.PointLight('#ffe0c4', 4, 6, 1.4);
   rim.position.set(1.6, 1.8, -1.4);
   const fill = new THREE.PointLight(hex('sky'), 1.5, 6, 1.6);
   fill.position.set(2, 1, 2.2);

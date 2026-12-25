@@ -3,6 +3,7 @@
 // from the screen's top-left. ONE shared offscreen WebGL renderer, made on first use and freed after THUMB_IDLE_MS without a render
 // (phones have few WebGL contexts). The pictures themselves are cached by thumbCache.ts.
 import * as THREE from 'three';
+import { DOLL_LIGHT } from '../core/dollLight.ts';
 import { getFurnitureType } from '@pixel-hotel/shared';
 import { dropFlames } from '../kit.ts';
 import { furnitureModel, HAND_MADE } from '../models.ts';
@@ -23,12 +24,12 @@ function setup(): NonNullable<typeof r> {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.1;
   const scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight('#fff1d6', '#5a3a30', 1.6));
+  scene.add(new THREE.HemisphereLight(DOLL_LIGHT.sky, DOLL_LIGHT.ground, 1.6));
   // Key light from the screen's top-left: camera right = (cos yaw, 0, -sin yaw), so screen-left + toward the camera + up.
   const yaw = ISO_YAW0;
   const left = new THREE.Vector3(-Math.cos(yaw), 0, Math.sin(yaw));
   const toCam = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
-  const key = new THREE.DirectionalLight('#ffe6bf', 2.2);
+  const key = new THREE.DirectionalLight(DOLL_LIGHT.key, 2.2);
   key.position.copy(left.multiplyScalar(2).add(toCam.multiplyScalar(1.4))).setY(3.2);
   scene.add(key, key.target);
   const fill = new THREE.DirectionalLight('#cfe0ff', 0.35); // a faint cool fill from the right so the dark side keeps its shape
