@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { CASK_SLOTS } from '@pixel-hotel/shared';
 import { HAND_MADE } from '../models.ts';
+import { BIG_CASK } from '../models/tavernCraft.ts';
 import { CASK_LABEL_COLOR, CASK_SPOTS, CaskHeads3d, caskSpots, caskUnder } from './caskHeads3d.ts';
 
 const rayAt = (x: number, y: number) => new THREE.Ray(new THREE.Vector3(x, y, 5), new THREE.Vector3(0, 0, -1));
@@ -40,13 +41,13 @@ describe('the casks on the rack', () => {
   it('the heads sit on the front of the real barrels, inside the rack\'s cells, and change only when a stage does', () => {
     const model = new THREE.Group();
     HAND_MADE.keg_rack!(model, 2, 1);
-    const bare = new THREE.Box3().setFromObject(model);
     const heads = new CaskHeads3d({ model: () => model });
     const looks = [{ slot: 0, tier: null, best: false }, { slot: 1, tier: 'reserve' as const, best: true }, { slot: 2, tier: 'fresh' as const, best: false }];
     heads.sync(new Map([[7, looks]]));
     const group = model.getObjectByName('cask-heads')!;
     const box = new THREE.Box3().setFromObject(group);
-    expect(box.max.z).toBeGreaterThan(bare.max.z - 0.15);
+    // On the head of the big casks, not sunk into them.
+    expect(box.max.z).toBeGreaterThan(BIG_CASK.front - 0.02);
     // The big casks (25 Dec) look 0.1 over the front of the cell, like the wood they sit in; never through their own rim.
     expect(box.max.z).toBeLessThan(0.62);
     expect(box.min.x).toBeGreaterThan(-1);
