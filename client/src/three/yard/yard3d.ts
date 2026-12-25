@@ -34,13 +34,13 @@ export interface Yard {
   night(on: boolean): void;
 }
 
-const uniforms = { uSky: { value: new THREE.Color() }, uMid: { value: new THREE.Vector2() } };
+export const meltUniforms = { uSky: { value: new THREE.Color() }, uMid: { value: new THREE.Vector2() } };
 /** Mixes the finished pixel into the sky colour far out (after tone mapping: the sky itself is not tone mapped). */
-function meltAway<M extends THREE.Material>(m: M, key: string, line: string): M {
+export function meltAway<M extends THREE.Material>(m: M, key: string, line: string): M {
   const was = m.onBeforeCompile;
   m.onBeforeCompile = (s, r) => {
     was.call(m, s, r);
-    Object.assign(s.uniforms, uniforms);
+    Object.assign(s.uniforms, meltUniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vYard;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvYard = (modelMatrix * vec4(position, 1.0)).xz;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 uSky;\nuniform vec2 uMid;\nvarying vec2 vYard;')
@@ -154,7 +154,7 @@ function houseFoot(p: P, x0: number, z0: number, x1: number, z1: number, tone: T
 }
 
 /** One run of the castle's curtain wall: coursed stone, a lighter coping, merlons, snow along the top in winter. */
-function rampart(p: P, x0: number, z0: number, x1: number, z1: number, snow: boolean): void {
+export function rampart(p: P, x0: number, z0: number, x1: number, z1: number, snow: boolean): void {
   const len = Math.hypot(x1 - x0, z1 - z0);
   const ax = Math.abs(x1 - x0) > Math.abs(z1 - z0);
   const [x, z] = [(x0 + x1) / 2, (z0 + z1) / 2];
@@ -173,7 +173,7 @@ function rampart(p: P, x0: number, z0: number, x1: number, z1: number, snow: boo
 }
 
 /** A round wall tower with a pointed roof (white under snow). */
-function tower(p: P, x: number, z: number, h: number, snow: boolean): void {
+export function tower(p: P, x: number, z: number, h: number, snow: boolean): void {
   painted(tube(p, 1.05, 1.15, h, STONE, x, 0, z, 10), 'stone');
   painted(tube(p, 1.25, 1.25, 0.18, STONE_LIGHT, x, h, z, 10), 'none');
   painted(cone(p, 1.35, 1.7, snow ? paint(shade('white', 'sky', 0.16)) : tint('slate', 'navy', 0.3), x, h + 0.18, z, 10), 'none');
@@ -435,8 +435,8 @@ export function buildYard(room: YardRoom, nowMs = Date.now()): Yard {
   solid.receiveShadow = true;
   solid.onBeforeRender = function (this: THREE.BatchedMesh, r, scene, ...rest) {
     THREE.BatchedMesh.prototype.onBeforeRender.call(this, r, scene, ...rest); // leaves out the tiles the camera does not see
-    if (scene.background instanceof THREE.Color) uniforms.uSky.value.copy(scene.background);
-    uniforms.uMid.value.set(room.w / 2, room.h / 2);
+    if (scene.background instanceof THREE.Color) meltUniforms.uSky.value.copy(scene.background);
+    meltUniforms.uMid.value.set(room.w / 2, room.h / 2);
   };
   for (const m of [solid, lit]) {
     m.raycast = () => {};
