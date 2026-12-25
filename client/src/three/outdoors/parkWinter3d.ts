@@ -9,6 +9,7 @@ import { ball, box, cyl, hex } from '../kit.ts';
 import { mergeStatic } from '../room/mergeStatic.ts';
 import { snowmanGeometry } from '../square/snow3d.ts';
 import { SNOW_CAP_GLSL, woodsDress } from '../woods/woodsSeason.ts';
+import { LEAF_SNOW_GLSL, leafTexture } from '../nature/foliage.ts';
 import { hash2, instanced, placeAt } from './outdoorKit.ts';
 
 /** The park's snow: white leaning to the sky's blue, because the town's sun is warm and turned plain white into sand. */
@@ -45,7 +46,9 @@ export function snowCover(root: THREE.Object3D, from = SNOW_ON_TOPS, skip: Reado
 
 function snowy(was: THREE.MeshStandardMaterial, from: number): THREE.Material {
   const m = was.clone();
-  m.customProgramCacheKey = () => `park-snow:${from}`;
+  // Trees and hedges of the leaf kit wear the pillows of their winter picture; everything else a cap on what faces up.
+  const leaves = was.map === leafTexture();
+  m.customProgramCacheKey = () => `park-snow2:${from}:${leaves}`;
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSnowAt;\nvarying float vSnowUp;')
@@ -60,8 +63,10 @@ vSnowAt = (snowM * vec4(transformed, 1.0)).xyz;
 vSnowUp = normalize(mat3(snowM) * normal).y;`,
       );
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vSnowAt;\nvarying float vSnowUp;\n${SNOW_CAP_GLSL}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_RGB}, snowCap(vSnowUp, vSnowAt, ${from.toFixed(2)}));`);
+      .replace('#include <common>', `#include <common>\nvarying vec3 vSnowAt;\nvarying float vSnowUp;\n${SNOW_CAP_GLSL}${leaves ? LEAF_SNOW_GLSL : ''}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+vec4 leafS = ${leaves ? 'leafSnow(map, vMapUv)' : 'vec4(-1.0)'};
+diffuseColor.rgb = leafS.a < 0.0 ? mix(diffuseColor.rgb, ${SNOW_RGB}, snowCap(vSnowUp, vSnowAt, ${from.toFixed(2)})) : mix(diffuseColor.rgb, leafS.rgb * ${SNOW_RGB} * 1.08, leafS.a);`);
   };
   return m;
 }

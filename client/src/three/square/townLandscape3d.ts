@@ -215,8 +215,8 @@ const FOREST: readonly PaletteName[] = ['forest', 'pine', 'green', 'forest'];
 /** A tree for the forest edges and orchards: the leaf kit's lightest ones (nature/plants3d.ts farTree). */
 function landTree(t: THREE.Object3D, kind: 'pine' | 'round' | 'birch', x: number, z: number, s: number, k: ScapeKit, f: number, i: number): void {
   const colour = (c: PaletteName): THREE.Color => (k.tint(c, f, k.snow) as THREE.MeshStandardMaterial).color;
-  const leaf = k.snow && (kind !== 'pine' || i % 2) ? 'white' : seasonLeaf(kind === 'pine' ? FOREST[i % FOREST.length]! : (kind === 'birch' ? i % 2 : i % 3 === 0) ? 'lime' : 'green');
-  farTree(t, kind, x, z, s, colour(leaf), colour(kind === 'birch' ? (k.snow ? 'silver' : 'white') : 'walnut'), i);
+  const leaf = seasonLeaf(kind === 'pine' ? FOREST[i % FOREST.length]! : (kind === 'birch' ? i % 2 : i % 3 === 0) ? 'lime' : 'green');
+  farTree(t, kind, x, z, s, colour(leaf), colour(kind === 'birch' ? (k.snow ? 'silver' : 'white') : 'walnut'), i, k.snow);
 }
 
 /** Builds the whole landscape into one template group `t` (world units = cells). */

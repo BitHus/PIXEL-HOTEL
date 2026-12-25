@@ -91,8 +91,8 @@ function patch(p: THREE.Object3D, x0: number, z0: number, x1: number, z1: number
 }
 
 /** A far tree of the leaf kit (24 to 36 triangles): a fir or, near the walls, a round crown. */
-function tree(p: THREE.Object3D, x: number, z: number, s: number, leaf: THREE.MeshStandardMaterial, trunk: THREE.MeshStandardMaterial, round: boolean): void {
-  farTree(p, round ? 'round' : 'pine', x, z, s * 0.9, leaf.color, trunk.color, Math.abs(Math.round(x * 3 + z * 7)));
+function tree(p: THREE.Object3D, x: number, z: number, s: number, leaf: THREE.MeshStandardMaterial, trunk: THREE.MeshStandardMaterial, round: boolean, snow: boolean): void {
+  farTree(p, round ? 'round' : 'pine', x, z, s * 0.9, leaf.color, trunk.color, Math.abs(Math.round(x * 3 + z * 7)), snow);
 }
 
 /** The look index of the first outskirt house (past the town's own houses: facadeLook then picks the variant from it). */
@@ -171,7 +171,7 @@ function sideTemplate(side: BackdropSide, w: number, h: number, exits: readonly 
     // A few round trees on the lawns (between the halls and the path).
     const leaf = tint(seasonLeaf('green'), 0.12, snow);
     const trunk = tint('walnut', 0.12, snow);
-    for (const [u, v] of [[mid - 8, 3.2], [mid + 8, 3.2], [mid - 3.5, 12.4], [mid + 3.5, 12.4]] as const) tree(t, u, -1.3 - v, 1, leaf, trunk, true);
+    for (const [u, v] of [[mid - 8, 3.2], [mid + 8, 3.2], [mid - 3.5, 12.4], [mid + 3.5, 12.4]] as const) tree(t, u, -1.3 - v, 1, leaf, trunk, true, snow);
   }
   const inCastle = (u: number, v: number): boolean => !!castle && u > castle.x0 - 1.5 && u < castle.x1 + 1.5 && v < castle.deep + 1.6;
   // The roads run on out of the gates as swaying ribbons with cart tracks (townLandscape3d.ts).
@@ -251,7 +251,7 @@ function sideTemplate(side: BackdropSide, w: number, h: number, exits: readonly 
     const s = 0.85 + hash2(i, 5, salt + 16) * 0.6;
     const round = v < BACKDROP_NEAR && i % 3 !== 0;
     const leaf: PaletteName = snow && i % 3 === 0 ? 'white' : round ? (i % 2 ? 'green' : 'lime') : LEAVES[i % LEAVES.length]!;
-    tree(t, p.x, p.z, s, tint(seasonLeaf(leaf), f, snow), tint('walnut', f, snow), round); // SQ6: the crown follows the season
+    tree(t, p.x, p.z, s, tint(seasonLeaf(leaf), f, snow), tint('walnut', f, snow), round, snow); // SQ6: the crown follows the season
   }
   return t;
 }

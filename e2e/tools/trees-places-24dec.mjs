@@ -4,7 +4,7 @@ import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 const [port, out, ...rest] = process.argv.slice(2);
 const opt = (n, d) => rest.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d;
-const SPOTS = { pond: ['park', 13, 12], lawn: ['park', 26, 14], wood: ['park', 27, 46.6], river: ['park', 12, 36], gate: ['park', 37.4, 7.5], square: ['square'], edge: ['square', 4, 24], realm: ['realm'], tavern: ['tavern'], hotel: ['hotel'], beach: ['beach'], carnival: ['carnival'] };
+const SPOTS = { pond: ['park', 13, 12], lawn: ['park', 26, 14], wood: ['park', 27, 46.6], river: ['park', 12, 36], gate: ['park', 37.4, 7.5], square: ['square'], edge: ['square', 4, 24], realm: ['realm'], tavern: ['tavern'], hotel: ['hotel'], beach: ['beach'], dune: ['beach', 82, 5.5], keep: ['beach', 34, 2.5], farm: ['farm'], carnival: ['carnival'] };
 const only = opt('only', 'pond,lawn,wood,river,gate,square,realm,tavern').split(','), yaws = opt('yaws', '0,90,180,270').split(',').map(Number);
 fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
@@ -32,11 +32,13 @@ for (const spot of only) {
     was = place;
   }
   if (x) {
-    await page.evaluate(([a, c]) => { const p = window.__ph3d; if (p.me.teleport) p.me.teleport({ x: a * 32, y: c * 32 }); }, [x, z]);
+    await page.evaluate(([a, c]) => { const p = window.__ph3d; if (p.me.teleport) p.me.teleport({ x: a * 32, y: c * 32 }); else if (p.view.room.id === -130) { p.me.pos.x = a * 32; p.me.pos.y = c * 32; p.rig.jumpTo({ x: a, z: c }); } }, [x, z]);
     const near = await page.evaluate(async ([a, c]) => { const p = window.__ph3d; const path = await p.api.walk({ x: a * 32, y: c * 32 }).catch(() => null); if (path) p.me.follow(path, null, false); return !!path; }, [x, z]);
     if (!near) console.log('no path', spot);
     let last = ''; for (let i = 0; i < 40; i++) { await wait(700); const q = JSON.stringify(await page.evaluate(() => window.__ph3d.me.pos)); if (q === last) break; last = q; }
   }
+  // On the land: look at the grown tree with the most neighbours.
+  if (place === 'realm') { console.log(await page.evaluate(() => { const l = window.__ph3d.realm.e2e.trees().list.filter((t) => t.stage === 'grown'); const n = (t) => l.filter((o) => Math.hypot(o.x - t.x, o.z - t.z) < 6).length; const t = l.sort((a, b) => n(b) - n(a))[0]; if (t) window.__ph3d.rig.jumpTo({ x: t.x + 1, z: t.z + 2 }); return t ? `boom ${t.x},${t.z} ${l.length} bomen` : 'geen boom'; })); await wait(1500); }
   const home = await page.evaluate(() => window.__ph3d.rig.yaw);
   for (const y of yaws) {
     await page.evaluate(([h, y, z]) => { const r = window.__ph3d.rig; r.faceYaw(h + (y * Math.PI) / 180); if (z) r.zoomBy(z / r.camera.zoom); }, [home, y, Number(opt('zoom', '0'))]);
