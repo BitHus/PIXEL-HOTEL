@@ -74,7 +74,7 @@ function catchWall(g: THREE.Group): void {
         const w = (i / 8) * Math.PI * 2;
         return [s * (0.565 + Math.cos(w) * 0.02), 0.715 + Math.cos(w) * 0.082, RIM_Z - 0.004 + Math.sin(w) * 0.078] as const;
       }), 0.024, 'sack', 5, true);
-      rope(c, [s * 0.565, 0.785, 0.02], [0, 1.045, 0.02], 5);
+      rope(c, [s * 0.565, 0.785, 0.02], [0, 1.045, 0.02], 4);
     }
     // One iron nail, its round head in front of the rope.
     c.turn([[0.016, 0], [0.016, 0.11], [0.04, 0.115], [0.036, 0.14], [0, 0.152]], 8, 'iron', 0, 1.036, -0.075, { rot: [Math.PI / 2, 0, 0] });
