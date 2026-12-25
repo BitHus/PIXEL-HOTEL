@@ -10,9 +10,9 @@ it('the race hint waits while a fight is on and comes back after it', () => {
   wisps.reset(r);
   const seen = new Set(r.map.blocks.map((_, i) => i));
   wisps.draw(r, seen, true);
-  expect(text).toContain('blue light');
+  expect(text).toBe('Catch 3 wisps in 25 s');
   wisps.draw(r, seen, true, true);
   expect(text).toBe('');
   wisps.draw(r, seen, true);
-  expect(text).toContain('blue light');
+  expect(text).toBe('Catch 3 wisps in 25 s');
 });
