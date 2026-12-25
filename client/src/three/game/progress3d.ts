@@ -56,8 +56,8 @@ import { madeMoment } from '../../ui/packBoxesPlan.ts';
 import { gainIconUrl } from '../../ui/itemIcon.ts';
 import { decorateAway, decorateLine, decoratePhase, decorateTarget, decorPieceInBag, tavernPieceCount } from './decorateTarget.ts';
 import { createGuideWay } from '../square/townWay.ts';
-import { orderLeads, SERVE_FIRST_LINE, cropGrowingLine, cropReadyAt, gardenStepsAside, goodsInHand, keptStep, stepStarted, cellarReturn, cheerWord, guideCovered, guideTeaching, type CookGarden, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, type CookPhase, panelMarkSelectors, recoverCookStep, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
-import { hudColumnLeft, PEEK_IDLE, peekEase, peekSafeRect, peekShift, peekStep, peekZoom, peekZoomDoor } from './guidePeek.ts';
+import { orderLeads, BACK_TO_TAVERN_LINE, restockStep, SERVE_FIRST_LINE, cropGrowingLine, cropReadyAt, gardenStepsAside, goodsInHand, keptStep, stepStarted, cellarReturn, cheerWord, guideCovered, guideTeaching, type CookGarden, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, type CookPhase, panelMarkSelectors, recoverCookStep, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
+import { hudColumnLeft, PEEK_IDLE, PEEK_WINDOW_MS, peekEase, peekSafeRect, peekShift, peekStep, peekZoom, peekZoomDoor } from './guidePeek.ts';
 import { type FirstGuestView, firstGuestHint } from './firstGuestWait.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
@@ -78,6 +78,7 @@ import { el } from '../../ui/dom.ts';
 import { createFirstTenGuide } from '../../ui/firstTenGuide.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import { edgeArrowSpot } from './guideEdgeBuild.ts';
+import { wallShows } from '../room/itemPose.ts';
 import { createGuidePointer, edgeOff } from '../../ui/guidePointer.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { createQuestPanel } from '../../ui/questPanel.ts';
@@ -123,6 +124,8 @@ export interface Progress3dHooks {
   zoomOut?(f: number): void;
   /** TURN STEP (13 Dec): the room camera's yaw now (radians); missing = the turn step only lapses. */
   yaw?(): number;
+  /** Turns the room back to its first view (the hearth's wall shows from there). */
+  homeView?(): void;
   walking(): boolean;
   buildOn(): boolean;
   /** T13B-1: the ghost being placed (its type and whether it fits), null = none. */
@@ -518,13 +521,16 @@ export function setupProgress3d(h: Progress3dHooks) {
     }
     return out;
   }, () => {
-    // T15D-1: a tap on the edge arrow: toward the land door the avatar walks there (and steps through); any other target gets one more
-    // camera peek (the view eases over to it).
+    // T15D-1: a tap on the edge arrow: toward the land door the avatar walks there (and steps through); for any other target the
+    // view goes over to it, also when you and the target do not fit on the screen together (SPEELTEST 25 DEC: a plain extra peek keeps the
+    // avatar in view, so for a target that far the tap did nothing). The next walk takes the view back.
     if (v2EdgeLand && h.walkToLandDoor) h.walkToLandDoor();
-    else peekV2 = PEEK_IDLE;
+    else v2LookUntil = performance.now() + PEEK_WINDOW_MS;
   });
   /** T15D-1: the edge arrow points at the garden door to the land this frame. */
   let v2EdgeLand = false;
+  /** Until when the view goes over to the guide's target because the player tapped the edge arrow. */
+  let v2LookUntil = 0;
   let tv: TavernView | null = null;
   let pouring = false;
   let stock: GuideStock | undefined;
@@ -838,6 +844,9 @@ export function setupProgress3d(h: Progress3dHooks) {
   let cookSupplies: 'idle' | 'pending' | 'done' = 'idle';
   let v2BrewAsked = false;
   let v2Brews: TavernView['brews'] = [];
+  /** DRY TAPS (guideFocus.ts restockStep), polled. */
+  let v2Taps: TavernView['taps'] | null = null;
+  let v2DrinkInBag = false;
   let v2BrewAts: number[] = [];
   /** LAND MARKS: a seed is in the bag (the plant step's mark needs one; polled). */
   let v2HasSeed = false;
@@ -916,6 +925,8 @@ export function setupProgress3d(h: Progress3dHooks) {
     v2Servable = servableDrinkWaiting(t.guests, t.taps);
     v2ServeAny = servableOrderWaiting(t.guests, t.taps, t.stash);
     v2Brews = t.brews;
+    v2Taps = t.taps;
+    v2DrinkInBag = drinksInBag;
     v2Cooks = t.cooks;
     // T15B-1 (tester 15 Dec B): the decorate step looped for a player who bought from First buys (no wall piece there). In the TAVERN any
     // new piece placed ticks it (decorateTarget.ts tavernPieceCount); elsewhere only a wall piece counts, as before.
@@ -1120,7 +1131,12 @@ export function setupProgress3d(h: Progress3dHooks) {
     const keep = placingDecor ? 'decorate' : v2On() && v2Lead !== null ? keptStep(v2, v2Lead, aside, stepStarted(v2Lead, {
       inTavern: h.roomKind() === 'shop' && !h.inRealm?.() && h.runOn() === null, cookPhase: cookPhase(v2Cooks, Date.now(), v2Dish), decorating: v2BagWall,
     })) : null;
-    const step = v2On() ? ((v2Picked ? guideV2Step(v2Picked) : null) ?? guideV2Forced(v2) ?? (keep ? guideV2Step(keep) : null) ?? guideV2CurrentAside(v2, aside)) : null;
+    const restock = v2On() ? restockStep({
+      inTavern: h.roomKind() === 'shop' && !h.inRealm?.() && h.runOn() === null,
+      brewed: v2.done.includes('brew'), taps: v2Taps, drinkInBag: v2DrinkInBag, brewReady: v2Brews.some((b) => b.readyAt <= Date.now()),
+      busy: placingDecor || v2Dish || v2Cooks.length > 0,
+    }) : null;
+    const step = v2On() ? ((v2Picked ? guideV2Step(v2Picked) : null) ?? guideV2Forced(v2) ?? (restock ? guideV2Step(restock) : null) ?? (keep ? guideV2Step(keep) : null) ?? guideV2CurrentAside(v2, aside)) : null;
     v2Lead = step?.id ?? null;
     v2Card.setLead(v2Lead);
     // FIRST HARVEST 23 DEC: the crop's clock is the step's own line, or a small line under the step that leads meanwhile (on the land).
@@ -1263,11 +1279,15 @@ export function setupProgress3d(h: Progress3dHooks) {
     // A2: the barrel step leads while the ale still brews only when nothing else is left: it says so (never a false "tap the barrel").
     const stillBrewing = !v2ServeFirst && barrelStep && wait !== null && !wait.ready;
     const upstairs = !inRealm && h.runOn() === null && h.roomKind() === 'cellar' ? cellarReturn(h.room(), step?.id) : null;
+    // SPEELTEST 25 DEC: 'Tap the cold hearth' in your own room, where there is none.
+    const elsewhere = !there && !upstairs && !inRealm && !onSquare && h.runOn() === null && !roaming() && h.roomKind() !== 'shop' && step?.target.kind === 'building' && step.target.building === 'tavern';
+    // The restock step names its own press, also once its lesson is done (the card would show the next step of the path).
+    const restockLine = restock && step?.id === restock ? step.text : null;
     // TESTER 19 DEC R3 L3: the pour step with a poured mug in hand (its order card says "Serve next") names the serve, not "Pour ale".
     const mugReady = step?.id === 'pour' && inTavernNow && ui.querySelector('.orders-strip:not([hidden]) .orders-chip[data-state="ready"]') !== null;
     // FIRST MINUTES 20 DEC: ONE sentence for the card and the pill (the brew wait keeps its clock in the sentence).
     v2Card.setOverride(
-      upstairs ? 'Take the stairs back to the tavern' : fgWait ? fgWait.line : v2ServeFirst ? SERVE_FIRST_LINE : decNow ? decNow.line : stillBrewing ? `${BREW_STILL_LINE}: ${wait.clock}` : harvestWaits ? cropGrowingLine(brewClock(cropLeft)) : mugReady ? POUR_SERVE_LINE : (cookNow?.line ?? null),
+      upstairs ? 'Take the stairs back to the tavern' : elsewhere ? BACK_TO_TAVERN_LINE : fgWait ? fgWait.line : v2ServeFirst ? SERVE_FIRST_LINE : decNow ? decNow.line : stillBrewing ? `${BREW_STILL_LINE}: ${wait.clock}` : harvestWaits ? cropGrowingLine(brewClock(cropLeft)) : mugReady ? POUR_SERVE_LINE : restockLine ? restockLine : (cookNow?.line ?? null),
     );
     // FIRST MINUTES 20 DEC: while the guide teaches a hands-on step here and now, chatter, banners and 'chatter' toasts wait (#ui.g2-teach:
     // regulars3d.ts, eventPennant3d.ts, ui/toastSource.ts).
@@ -1305,6 +1325,20 @@ export function setupProgress3d(h: Progress3dHooks) {
     const own = garden ? LAND_DOOR_TARGET : cookTarget(step?.id ?? null, step?.target ?? null, v2Dish);
     const inTavernDeco = inTavernNow || ghost !== null;
     const target = fgWait || carryButton || v2ServeFirst || v2OrderLeads || step?.id === GUIDE_TURN_STEP ? null : (there?.target ?? decorateTarget(step?.id ?? null, own, decPh ?? 'buy', inTavernDeco) ?? waitStep?.target ?? null);
+    // SPEELTEST 25 DEC: the mark stood round nothing when the player had turned the view: the hearth's wall was cut away. The view turns back
+    // to it once when the step starts, and once more when the player is stuck.
+    if (step?.id === GUIDE_HEARTH_STEP && hearthSpot() && !covered && !talk.talking && !h.walking() && pressAt === 0) {
+      const turn = stuck ? 2 : 1;
+      const yaw = h.yaw?.() ?? 0;
+      if (hearthTurn < turn) {
+        hearthTurn = turn;
+        if (!wallShows('left', Math.sin(yaw), Math.cos(yaw))) {
+          h.homeView?.();
+          peekV2 = PEEK_IDLE;
+          peekZoomKey = null;
+        }
+      }
+    }
     const spot = upstairs && panels.open === null ? upstairs : target && (!inRealm || target.kind === 'hudButton') && h.runOn() === null && panels.open === null ? findTarget(target, {
       room: h.room(), items: h.roomItems(), avatar: h.avatar(), lastPunched: v2Cell, itemTop: h.itemTop, landDoor: h.landDoorSpot?.() ?? null, hearth: hearthSpot(),
       brews: barrelStep || waitStep ? v2Brews : undefined,
@@ -1362,6 +1396,16 @@ export function setupProgress3d(h: Progress3dHooks) {
     // TESTER 19 DEC R3 M7: the garden door is a wide frame round its ring: it keeps DOOR_PEEK_PAD more from the side edges (it sat half off the right edge).
     const pad = landDoorRing ? DOOR_PEEK_PAD : 0;
     const { dx, dy } = peekFrame(s, cardBottom, !landDoorRing, pad);
+    // The player asked for it (a tap on the edge arrow): the view goes to the target, whoever else leaves the screen.
+    if (now < v2LookUntil && !h.walking() && pressAt === 0) {
+      const to = peekFrame(s, cardBottom, false, pad);
+      const share = peekEase(now - v2At, PEEK_RATE);
+      if (Math.abs(to.dx) + Math.abs(to.dy) > 1) h.nudge(to.dx * share, to.dy * share);
+      else v2LookUntil = 0;
+      v2At = now;
+      return;
+    }
+    v2LookUntil = 0;
     // R2-2: a tavern station that cannot share the view with the avatar (the barrel at 360 after the first serve) zooms out ONCE per
     // peek key so both fit; the shift below then frames them as the zoom eases in (guidePeek.ts peekZoom).
     // CAM 13 DEC: the one second peek of a key (target fully off screen after a walk) may zoom once more too.
@@ -1389,6 +1433,8 @@ export function setupProgress3d(h: Progress3dHooks) {
   let turnYaw: number | null = null;
   let turnAcc = 0;
   let turnShownMs = 0;
+  /** The hearth step turned the view back to the hearth: 1 = at its start, 2 = also when the player was stuck. */
+  let hearthTurn = 0;
   /** R2-2: the peek key that already had its zoom-out (one per target). */
   let peekZoomKey: string | null = null;
   let v2StuckKey = '';

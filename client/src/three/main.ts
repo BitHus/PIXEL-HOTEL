@@ -492,6 +492,7 @@ async function start(): Promise<void> {
     itemTop: (uid) => view.topOf(uid),
     nudge: (dx, dy) => rig.pan(dx, dy, true),
     bagOwnsView: () => bagOwnsView(ui, rig) || placedMark.looking,
+    homeView: () => rig.resetYaw(),
     yaw: () => rig.yaw, // TURN STEP (13 Dec): the guide ticks a real turn of the view
     zoomOut: (f) => rig.zoomEased(f),
     guestTop: () => tavern.guideGuest(),
