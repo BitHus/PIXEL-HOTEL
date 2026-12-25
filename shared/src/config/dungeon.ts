@@ -183,6 +183,14 @@ export const FINISHER_PUSH_PX = 24;
 export const STAGGER_MS = 500;
 export const FIGHT2_STOP_PX = 32;
 /**
+ * ROOM TO READ (25 Dec; dungeon/spacing.ts, fight2 runs): two foes keep FOE_SPACING_PX between their middles, FOE_STRIKER_SPACING_PX around
+ * one that winds up; whoever stands too close slides away, at most FOE_SPREAD_MAX_PX a tick. Keep it at 32 or
+ * less: beyond that two neighbours at FIGHT2_STOP_PX from the player no longer fit in the finisher's 120 degree cone.
+ */
+export const FOE_SPACING_PX = 32;
+export const FOE_STRIKER_SPACING_PX = 40;
+export const FOE_SPREAD_MAX_PX = 10;
+/**
  * C5 PACKS (22 Dec, fight2 life runs; cryptFight.ts packFight, fight2Packs.ts): the floor's enemies are MOVED (never added) into packs
  * of PACK_MIN to PACK_MAX (floor 1: at most PACK_MAX_FLOOR1) in about half of the fight rooms of at least PACK_ROOM_MIN_BLOCKS a side;
  * the other rooms are calm. A pack sleeps until the player steps into its room (or one of it is hit), then all wake at once
