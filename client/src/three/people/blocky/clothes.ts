@@ -252,15 +252,16 @@ export const TOPS: Record<string, Part> = {
   },
   // rare, SHEEN: a laced leather jerkin over a cream shirt, two-step shoulder caps standing past the arms, a skirt of leather tabs, a
   // broad belt; the sheen runs over the brass
-  jerkin: (f) => {
+  jerkin: (f, L) => {
     const [T, acc] = fixedRamp('jerkin', 'walnut');
     const h = f.P.torsoH;
     shirtFront(f, 'cream');
     longSleeves(f, 'cream', { puff: 0.024, cuff: acc });
     const r = waistcoat(f, T[1], { open: 0.3, edge: acc, lining: T[3], grow: 0.022, low: 0 });
-    laces(f, r, 'cream', h * 0.3, h * 0.72, 3, 0.1);
+    // Under a tabard the crossed laces came through its cloth and read as an emblem (owner: no marks).
+    if (L.outer !== 'tabard') laces(f, r, 'cream', h * 0.3, h * 0.72, 3, 0.1);
     for (const s of SIDES) shoulderCap(f, s, [[0.19, 0.0, T[1]], [0.15, 0.045, T[2]]], 'gold', 'sheen');
-    for (const sx of [-1, 1]) buttons(f, r, 'gold', sx * 0.165, [h * 0.3, h * 0.55], 0.02, 'sheen');
+    if (L.outer !== 'tabard') for (const sx of [-1, 1]) buttons(f, r, 'gold', sx * 0.165, [h * 0.3, h * 0.55], 0.02, 'sheen');
     tabs(f, T[1], acc, 8, 0.17, 0.12);
     belt(f, T[3], 'gold', 'sheen', { h: 0.075, size: 0.062, grow: 0.03 });
   },
