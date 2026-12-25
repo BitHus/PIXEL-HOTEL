@@ -60,7 +60,8 @@ export const VAULT = { sky: '#98a0b8', ground: '#57545a', skyPower: 1.55, moon: 
 export const LAMPLIT = { sky: '#7f7a98', ground: '#46302a', skyPower: 1.5, moon: '#8f9ce8', moonPower: 0.85, lamp: '#ffc592', lampPower: 9 } as const;
 
 /** 25 DEC (sheet zaal): the castle's great hall: an even, nearly neutral dusk, so dressed stone stays warm grey and the wool red; the hearth and the torches are the warm spots. */
-export const HALL = { sky: '#c2c4c8', ground: '#7c766f', skyPower: 2.2, moon: '#dadcdc', moonPower: 1.35, lamp: '#ffe2c2', lampPower: 3.2 } as const;
+// Owner 25 Dec: never yellow models. The even light is pure grey, day and night; warmth is only a small pool at a torch (lampReach) and the hearth's own fire.
+export const HALL = { sky: '#c6c6c6', ground: '#777777', skyPower: 2.3, moon: '#dcdcdc', moonPower: 1.5, lamp: '#ffc592', lampPower: 1.8, lampReach: 3 } as const;
 
 /** What stays of the sky light and of each room lamp while the hall hearth is cold. */
 const COLD_SKY = 0.85;
@@ -200,11 +201,11 @@ export function createStage(host: HTMLElement, centre: THREE.Vector3): Stage {
       night = on;
       scene.background = new THREE.Color(sky());
       const vault = lamplit === 'vault';
-      hemi.color.set(vault ? VAULT.sky : !on ? '#fff4e0' : lamplit ? dusk(lamplit).sky : '#6f7fc4');
-      hemi.groundColor.set(vault ? VAULT.ground : !on ? '#8a6a4a' : lamplit ? dusk(lamplit).ground : '#2a1a24');
+      hemi.color.set(vault ? VAULT.sky : lamplit === 'hall' ? HALL.sky : !on ? '#fff4e0' : lamplit ? dusk(lamplit).sky : '#6f7fc4');
+      hemi.groundColor.set(vault ? VAULT.ground : lamplit === 'hall' ? HALL.ground : !on ? '#8a6a4a' : lamplit ? dusk(lamplit).ground : '#2a1a24');
       hemiLight();
       renderer.toneMappingExposure = on || vault ? 1.25 : 1;
-      sun.color.set(vault ? VAULT.moon : !on ? '#ffe9c2' : lamplit ? dusk(lamplit).moon : '#8ea4ff');
+      sun.color.set(vault ? VAULT.moon : lamplit === 'hall' ? HALL.moon : !on ? '#ffe9c2' : lamplit ? dusk(lamplit).moon : '#8ea4ff');
       sun.intensity = vault ? VAULT.moonPower : !on ? 2.4 : lamplit ? dusk(lamplit).moonPower : 1.1;
       for (const f of nightHooks) f(on);
     },
@@ -277,6 +278,7 @@ export function addLamps(stage: Stage, wUnits: number, hUnits: number): void {
     if (spot) l.position.set(spot[0], VAULT.lampHeight, spot[1]);
     else l.position.copy(home[i]!);
     l.color.set(stage.lamplit === 'vault' ? VAULT.lamp : stage.lamplit ? dusk(stage.lamplit).lamp : hex('gold'));
+    l.distance = stage.lamplit === 'hall' ? HALL.lampReach : 11;
     l.intensity = power() * warmShare(lampWarmth(stage.warmth, LAMP_RANK[i]!, lamps.length), COLD_LAMP);
   });
   stage.onNight(light);
