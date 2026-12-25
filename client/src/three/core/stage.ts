@@ -56,8 +56,9 @@ export interface Stage {
  * the moon too, and the lamps and the fire to half. Warmth belongs here, never in the materials.
  */
 /** 24 DEC (sheet kelder): under the ground, day and night: a cool, even grey, so stone is grey and wood brown; the warmth is the lanterns'. */
-export const VAULT = { sky: '#98a0b8', ground: '#57545a', skyPower: 1.55, moon: '#c9d0e2', moonPower: 0.9, lamp: '#ffd3a6', lampPower: 3.6, lampHeight: 1.9 } as const;
-export const LAMPLIT = { sky: '#7f7a98', ground: '#46302a', skyPower: 1.5, moon: '#8f9ce8', moonPower: 0.85, lamp: '#ffc592', lampPower: 9 } as const;
+export const VAULT = { sky: '#98a0b8', ground: '#57545a', skyPower: 1.55, moon: '#c9d0e2', moonPower: 0.9, lamp: '#ffdfc0', lampPower: 3.6, lampHeight: 1.9 } as const;
+// 25 Dec (never yellow, wood stays wood): the same evening, the sky a step less violet, the floor's bounce less red, the candles a step whiter.
+export const LAMPLIT = { sky: '#7f7e94', ground: '#42362f', skyPower: 1.5, moon: '#8f9ce8', moonPower: 0.85, lamp: '#ffca9a', lampPower: 8.4 } as const;
 
 /** 25 DEC (sheet zaal): the castle's great hall: an even, nearly neutral dusk, so dressed stone stays warm grey and the wool red; the hearth and the torches are the warm spots. */
 // Owner 25 Dec: never yellow models. The even light is pure grey, day and night; warmth is only a small pool at a torch (lampReach) and the hearth's own fire.

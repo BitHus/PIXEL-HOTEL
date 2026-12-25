@@ -708,7 +708,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
       else flame(hearth, 0.36, 0.16, z, s);
     }
     // No shadow from the fire light: a point-light shadow renders every caster 6 more times (the cube map).
-    const fire = (fireLight = new THREE.PointLight('#ff9a4a', HEARTH_LIGHT, 11, 1.2));
+    const fire = (fireLight = new THREE.PointLight('#ffa866', HEARTH_LIGHT, 11, 1.2));
     fire.position.set(1.24, 0.7, hz);
     stat.add(fire);
     (hearthWall ?? stat).add(hearth);
