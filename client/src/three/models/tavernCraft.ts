@@ -123,20 +123,20 @@ export const RACK_TOP = 1.28;
 function rackCask(c: Craft, x: number, k: { y: number; s: number; z: number }): void {
   const n = 12;
   c.at([x, k.y, k.z - 0.905 * k.s], [Math.PI / 2, Math.PI / 2, 0], k.s, () => {
-    c.turn([[0, 0], ...belly, [0, 0.885]], n, 'oak', 0, 0, 0, { staves: true, boards: 4, tones: ['honey', ...belly.slice(1).map(() => 'oak' as const), 'honey'] });
-    c.turn([[0.336, 0.86], [0.352, 0.905], [0.3, 0.905], [0.296, 0.883]], n, 'chestnut', 0, 0, 0, { trim: true });
-    c.turn([[0.296, 0.002], [0.3, -0.022], [0.352, -0.022], [0.338, 0.03]], n, 'chestnut', 0, 0, 0, { trim: true });
+    c.turn([[0, 0], ...belly, [0, 0.885]], n, 'oak', 0, 0, 0, { staves: true, boards: 4, tones: ['castleOak', ...belly.slice(1).map(() => 'oak' as const), 'castleOak'] });
+    c.turn([[0.336, 0.86], [0.352, 0.905], [0.274, 0.905], [0.27, 0.883]], n, 'vatOak', 0, 0, 0, { trim: true });
+    c.turn([[0.27, 0.002], [0.274, -0.022], [0.352, -0.022], [0.338, 0.03]], n, 'vatOak', 0, 0, 0, { trim: true });
     for (const [y0, y1] of [[0.1, 0.21], [0.67, 0.78]] as const) c.band(caskR(y0) + 0.004, y0, y1, 0.018, n, 'castLit', 0, 0, 0, caskR(y1) + 0.004);
     // The seams of the head boards, upright, on the back as on the front.
-    const seams = (): void => { for (const z of k === RACK_CASKS.lower ? [-0.155, 0, 0.155] : [-0.1, 0.1]) c.strip(z ? 0.5 : 0.59, 0.016, 'walnut', 0, 0.004, z); };
+    const seams = (): void => { for (const z of k === RACK_CASKS.lower ? [-0.155, 0, 0.155] : [-0.1, 0.1]) c.strip(z ? 0.44 : 0.54, 0.016, 'walnut', 0, 0.004, z); };
     c.at([0, 0, 0], [Math.PI, 0, 0], 1, seams);
     c.at([0, 0.885, 0], [0, 0, 0], 1, seams);
   });
   const t = 0.55 + 0.45 * (k.s / 0.92);
   c.at([x, k.y - 0.24 * k.s, k.z - 0.02], [0, 0, 0], t, () => {
-    c.tube([[0, 0, 0], [0, 0, 0.085], [0, -0.03, 0.112], [0, -0.12, 0.112]], 0.04, 'castTop', 5);
-    c.board(0.044, 0.08, 0.044, 'castTop', 0, 0.02, 0.085, { edge: 0 });
-    c.board(0.19, 0.05, 0.056, 'castTop', 0, 0.085, 0.085, { edge: k.s < 0.8 ? 0 : 0.012 });
+    c.tube([[0, 0, 0], [0, 0, 0.085], [0, -0.035, 0.112], [0, -0.155, 0.112]], 0.052, 'castTop', 5);
+    c.board(0.056, 0.1, 0.05, 'castTop', 0, 0.02, 0.085, { edge: 0 });
+    c.board(0.25, 0.066, 0.07, 'castTop', 0, 0.105, 0.085, { edge: 0 });
   });
 }
 function kegRack(g: THREE.Group, w: number): void {
@@ -146,8 +146,10 @@ function kegRack(g: THREE.Group, w: number): void {
   const pz = 0.255;
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      c.board(0.3, 0.2, 0.27, 'cast', sx * (px - 0.01), 0, sz * (pz + 0.005), { edge: 0.035, taper: [0.84, 0.88] });
-      c.board(0.19, 1.0, 0.18, 'chestnut', sx * px, 0.18, sz * pz, { edge: 0.025 });
+      c.board(0.36, 0.2, 0.33, 'castLit', sx * (px - 0.05), 0, sz * (pz - 0.005), { edge: 0.035, taper: [0.8, 0.84] });
+      // The wooden block the rails meet in, on the foot. (The posts and rails at the back have no cut edge: that pays for the blocks.)
+      c.board(0.25, 0.2, 0.24, 'chestnut', sx * px, 0.19, sz * pz, { edge: 0.03 });
+      c.board(0.19, 1.0, 0.18, 'chestnut', sx * px, 0.18, sz * pz, { edge: sz > 0 ? 0.025 : 0 });
       c.board(0.26, 0.25, 0.25, 'castLit', sx * px, 1.115, sz * pz, { edge: 0.035 });
       c.stud([sx * px, 1.24, sz * (pz + 0.124)], [0, 0, sz], 0.045, 'castTop');
       c.stud([sx * (px + 0.129), 1.24, sz * pz], [sx, 0, 0], 0.045, 'castTop');
@@ -158,8 +160,8 @@ function kegRack(g: THREE.Group, w: number): void {
     c.board(0.16, 0.14, 0.4, 'chestnut', sx * px, 1.13, 0, { edge: 0 });
   }
   for (const z of [-pz, pz]) {
-    c.board(2 * px - 0.1, 0.18, 0.17, 'chestnut', 0, 0.2, z, { edge: 0.025 });
-    c.board(2 * px - 0.1, 0.15, 0.17, 'chestnut', 0, RACK_TOP - 0.15, z, { edge: 0.025 });
+    c.board(2 * px - 0.1, 0.18, 0.17, 'chestnut', 0, 0.2, z, { edge: z > 0 ? 0.025 : 0 });
+    c.board(2 * px - 0.1, 0.15, 0.17, 'chestnut', 0, RACK_TOP - 0.15, z, { edge: z > 0 ? 0.025 : 0 });
     // The saddle the third cask lies in.
     const bow = [-0.22, -0.11, 0, 0.11, 0.22].map((x) => [x, upper.y - Math.sqrt((0.375 * upper.s) ** 2 - x * x) - RACK_TOP + 0.012] as const);
     c.sawn([[-0.29, -0.01], [0.29, -0.01], [0.26, bow[4]![1]], ...[...bow].reverse(), [-0.26, bow[0]![1]]], 0.11, 'oak', 0, RACK_TOP, z * 0.78, { edge: 0, grain: 'x' });
