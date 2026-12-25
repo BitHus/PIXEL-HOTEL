@@ -128,6 +128,17 @@ export function glowTexture(): THREE.DataTexture {
   return t;
 }
 
+/** TRUE COLOURS (25 Dec): a lamp pool that LIGHTS the ground (ground x (1 + pool)) instead of painting its colour over it: grass stays green, snow turns
+ * a soft warm white, never a white blob. For materials with a dark-to-light map; the opacity still fades it. */
+export function asLight(m: THREE.MeshBasicMaterial): THREE.MeshBasicMaterial {
+  m.blending = THREE.CustomBlending;
+  m.blendSrc = THREE.DstColorFactor;
+  m.blendDst = THREE.OneFactor;
+  m.premultipliedAlpha = true; // the blend has no alpha of its own
+  m.toneMapped = false;
+  return m;
+}
+
 /** A flat quad per pool (positions y = LIFT, uv 0..1, vertex colour = rgb * k), merged. */
 export function poolGeometry(pools: readonly Pool[], lift = 0.04): THREE.BufferGeometry {
   const pos = new Float32Array(pools.length * 12);
