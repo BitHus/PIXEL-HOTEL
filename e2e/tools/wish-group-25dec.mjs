@@ -148,7 +148,7 @@ try {
     });
     await page.waitForFunction((n) => window.__ph3d.api.state.tavern.guests.filter((g) => g.wishGroup && g.phase === 'order').length === n, 2 - i, { timeout: 30000 });
   }
-  await page.waitForTimeout(3000);
+  await page.waitForTimeout(4200);
   await shot('8-thanks');
   report.toast = await page.locator('.toast:visible').allInnerTexts();
   report.after = await page.evaluate(async () => ({ renown: window.__ph3d.api.state.tavern.renown, seen: Object.entries(window.__ph3d.api.state.player.seen).filter(([k]) => k.startsWith('wishgroup')), next: await window.__ph3d.api.getWishGroup() }));
