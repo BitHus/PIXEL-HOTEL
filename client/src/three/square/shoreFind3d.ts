@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { PALETTE, RANK_COLORS, getMaterialType, type ThingId } from '@pixel-hotel/shared';
-import { ball, box, cyl, hex } from '../kit.ts';
+import type { ThingId } from '@pixel-hotel/shared';
+import { ball, box, cyl } from '../kit.ts';
 
 /** Drop-sized beach versions of the bag keepsakes (about the size of a room drop, well under knee height of the avatar),
  *  half sunk in a damp patch of sand with a thin foam ring on the sea side, a few wisps of wrack and, for driftwood, the drag
@@ -77,62 +77,3 @@ export function shoreFind(item: ThingId) {
   return root;
 }
 
-/** A small soft halo on the sand under each revealed find, with a slow gentle pulse (owner 17 Dec: drop-sized finds may glow).
- *  Normal blending, unlit: it reads on day sand, night sand and snow. Rarer finds glow in their rank colour. */
-export const GLOW_RADIUS = 0.6;
-export function createFindGlow() {
-  const size = 32;
-  const data = new Uint8Array(size * size * 4);
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const r = Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) / (size / 2);
-    data.set([255, 255, 255, Math.round(255 * Math.min(1, Math.max(0, 1 - r) * 1.7))], (y * size + x) * 4);
-  }
-  const map = new THREE.DataTexture(data, size, size);
-  map.magFilter = map.minFilter = THREE.LinearFilter;
-  map.needsUpdate = true;
-  const geo = new THREE.PlaneGeometry(GLOW_RADIUS * 2, GLOW_RADIUS * 2);
-  geo.rotateX(-Math.PI / 2);
-  const discs = new Map<ThingId, THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>>();
-  const STRENGTH = 0.75;
-  return {
-    hideAll() {
-      for (const d of discs.values()) d.visible = false;
-    },
-    place(root: THREE.Object3D, item: ThingId, x: number, z: number) {
-      let d = discs.get(item);
-      if (!d) {
-        const { rank } = getMaterialType(item);
-        // Warm for common finds. Rare is navy in the UI, which would read as a shadow: its light sister, sky, on the sand.
-        const color = rank === 'common' ? hex('orange') : rank === 'rare' ? hex('sky') : PALETTE[RANK_COLORS[rank]]!;
-        d = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, map, transparent: true, opacity: STRENGTH, depthWrite: false, toneMapped: false }));
-        d.name = 'glow';
-        d.visible = false;
-        root.add(d);
-        discs.set(item, d);
-      }
-      d.position.set(x, 0.022, z);
-    },
-    show(item: ThingId) {
-      const d = discs.get(item);
-      if (d) d.visible = true;
-    },
-    hide(item: ThingId) {
-      const d = discs.get(item);
-      if (d) d.visible = false;
-    },
-    /** Not called with reduced motion: the halo then stays still at full strength. */
-    update(t: number) {
-      let k = 0;
-      for (const d of discs.values()) {
-        const wave = 0.5 + 0.5 * Math.sin(t * 1.8 + k++ * 1.3);
-        d.material.opacity = STRENGTH * (0.7 + 0.3 * wave);
-        d.scale.setScalar(0.92 + 0.14 * wave);
-      }
-    },
-    dispose() {
-      for (const d of discs.values()) d.material.dispose();
-      geo.dispose();
-      map.dispose();
-    },
-  };
-}

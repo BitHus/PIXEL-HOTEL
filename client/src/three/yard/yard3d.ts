@@ -153,6 +153,32 @@ function houseFoot(p: P, x0: number, z0: number, x1: number, z1: number, tone: T
   p.add(m);
 }
 
+/** One run of the castle's curtain wall: coursed stone, a lighter coping, merlons, snow along the top in winter. */
+function rampart(p: P, x0: number, z0: number, x1: number, z1: number, snow: boolean): void {
+  const len = Math.hypot(x1 - x0, z1 - z0);
+  const ax = Math.abs(x1 - x0) > Math.abs(z1 - z0);
+  const [x, z] = [(x0 + x1) / 2, (z0 + z1) / 2];
+  const lid = snow ? paint(shade('white', 'sky', 0.12)) : STONE_LIGHT;
+  painted(shell(p, ax ? len : 0.8, 1.35, ax ? 0.8 : len, STONE, x, 0, z), 'stone');
+  painted(shell(p, ax ? len : 1, 0.16, ax ? 1 : len, STONE_LIGHT, x, 1.35, z), 'none');
+  plate(p, ax ? len : 1, ax ? 1 : len, STONE_LIGHT, x, 1.51, z, 'y');
+  const n = Math.max(1, Math.round(len / 1.3));
+  for (let i = 0; i < n; i++) {
+    const k = (i + 0.5) / n;
+    const [mx, mz] = [x0 + (x1 - x0) * k, z0 + (z1 - z0) * k];
+    painted(shell(p, ax ? 0.66 : 0.9, 0.42, ax ? 0.9 : 0.66, STONE, mx, 1.51, mz), 'stone');
+    painted(shell(p, ax ? 0.74 : 0.98, 0.12, ax ? 0.98 : 0.74, lid, mx, 1.93, mz), 'none');
+    plate(p, ax ? 0.74 : 0.98, ax ? 0.98 : 0.74, lid, mx, 2.05, mz, 'y');
+  }
+}
+
+/** A round wall tower with a pointed roof (white under snow). */
+function tower(p: P, x: number, z: number, h: number, snow: boolean): void {
+  painted(tube(p, 1.05, 1.15, h, STONE, x, 0, z, 10), 'stone');
+  painted(tube(p, 1.25, 1.25, 0.18, STONE_LIGHT, x, h, z, 10), 'none');
+  painted(cone(p, 1.35, 1.7, snow ? paint(shade('white', 'sky', 0.16)) : tint('slate', 'navy', 0.3), x, h + 0.18, z, 10), 'none');
+}
+
 /** A clipped hedge with a softer top edge, snow along it in winter. */
 function hedge(p: P, x0: number, z0: number, x1: number, z1: number, snow: boolean, leaf: (n: PaletteName) => PaletteName): void {
   const [w, d] = [Math.abs(x1 - x0) + 0.6, Math.abs(z1 - z0) + 0.6];
@@ -263,6 +289,8 @@ export function yardPieces(plan: YardPlan, room: YardRoom, dress: WoodsDress): T
     }
   }
 
+  for (const f of plan.walls) rampart(t, ...f, snow);
+  for (const q of plan.towers) tower(t, q.x, q.z, q.h, snow);
   plan.homes.forEach((b, i) => {
     const g = new THREE.Group();
     g.name = `home ${b.name}`;
@@ -330,8 +358,8 @@ export function yardPieces(plan: YardPlan, room: YardRoom, dress: WoodsDress): T
       for (const s of [-1, 1]) plate(g, 0.045, 0.05, 'outline', x + s * 0.07, 1.18, z + 0.176);
     });
   }
-  // Grass, flowers and a few stones on the open ground near the room.
-  for (let i = 0; i < 70; i++) {
+  // Grass, flowers and a few stones on the open ground near the room (none in the paved court).
+  for (let i = 0; i < (room.theme === 'court' ? 0 : 70); i++) {
     const [x, z] = [-9 + hash2(i, 1, 21) * (w + 18), -9 + hash2(i, 2, 22) * (h + 18)];
     const out = outOf(x, z, w, h);
     if (out < 0.5 || roadGap(plan.roads, x, z) < 0.3 || (Math.abs(x - room.doorX) < 1.6 && z > h)) continue;

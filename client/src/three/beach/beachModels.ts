@@ -170,8 +170,15 @@ export function gate(p: P): void {
     painted(slab(stone, 1.5, 0.3, 1.9, 'steel', k * 2.25, 3.7, -1), 'stone');
     const top = cyl(stone, 0.02, 1.25, 1.2, tone('crimson', 'rust', 0.3), k * 2.25, 4, -1, 4);
     top.rotation.y = Math.PI / 4;
-    slab(stone, 0.5, 1.1, 0.06, 'navy', k * 2.25, 1.9, -0.1);
-    slab(stone, 0.24, 0.24, 0.08, 'gold', k * 2.25, 2.4, -0.1).rotation.z = Math.PI / 4;
+    // a plain cloth on its rod: a broad hem over a forked end (no emblem)
+    slab(stone, 0.64, 0.08, 0.1, 'walnut', k * 2.25, 3.0, -0.09);
+    slab(stone, 0.5, 0.85, 0.06, 'navy', k * 2.25, 2.15, -0.1);
+    slab(stone, 0.52, 0.17, 0.07, 'sky', k * 2.25, 2.15, -0.1);
+    for (const side of [-1, 1]) {
+      const tail = cyl(stone, 0.176, 0.001, 0.34, 'navy', k * 2.25 + side * 0.125, 1.81, -0.1, 4);
+      tail.rotation.y = Math.PI / 4;
+      tail.scale.z = 0.18;
+    }
   }
   painted(slab(stone, 3.4, 0.75, 1.2, 'silver', 0, 2.75, -1), 'stone');
   slab(stone, 3.2, 0.14, 1.25, 'walnut', 0, 2.66, -1);

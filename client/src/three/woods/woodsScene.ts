@@ -443,7 +443,7 @@ export function buildParkWorld(dress: WoodsDress = woodsDress()): World {
   group.add(birds.group);
 
   // The hour of the day is the town's (the same clock, so the road from town never jumps to another time).
-  const grade = createHourGrade(group, townHour);
+  const grade = createHourGrade(group, townHour, dress.snow);
   const me: WoodsView = { centre: { x: WOODS.arrival.x, z: WOODS.arrival.y, r: 99 }, group, uniforms, dress, dark: () => grade.dark };
   view = me;
   group.addEventListener('removed', () => {

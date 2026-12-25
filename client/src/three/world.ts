@@ -677,8 +677,9 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
    * read as a lone brick block); fireWall still picks the built-in hall hearth's look and spot. */
   const hearthWall = tavern ? dirGroup(-1, 0) : null;
   let smoke: ChimneySmoke | null = null;
-  // OUTSIDE 24 DEC (yard/yardPlan.ts): the village round the tavern, the hotel garden round your own room.
-  const yard = shell && (tavern || home) ? buildYard({ theme: tavern ? 'village' : 'garden', w: cols, h: rows, doorX: doorCx, inside: on }) : null;
+  // OUTSIDE 24 DEC (yard/yardPlan.ts): the village round the tavern, the hotel garden round your own room, the court round the great hall.
+  const court = room.shape === 'castle_hall'; // 25 Dec: the great hall stands in a castle court, not on a green disc in the void
+  const yard = shell && (tavern || home || court) ? buildYard({ theme: tavern ? 'village' : court ? 'court' : 'garden', w: cols, h: rows, doorX: doorCx, inside: on }) : null;
   if (yard) group.add(yard.group);
   let fireLight: THREE.PointLight | null = null;
   const fireSpots: (ShellFlame & { kitchen: boolean })[] = [];
@@ -784,7 +785,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const cz = room.h / U / 2;
   const radius = Math.hypot(cx, cz) + 3.4;
   // CELLAR 13 DEC: the cellar is dug into dark earth (no grass, no pines, no flowers, no fireflies: it is under the tavern).
-  // OUTSIDE 24 DEC: the tavern and your own room stand in a yard (above), every other room keeps its island.
+  // OUTSIDE 24 DEC: the tavern, your own room and the great hall stand in a yard (above), every other room keeps its island.
   if (!yard) cyl(stat, radius, radius - 0.4, 0.5, cellarShellOn ? new THREE.MeshBasicMaterial({ color: hex('ink'), toneMapped: false, fog: false }) : 'forest', cx, -1.15, cz, 40).castShadow = false;
   // T13C-5 (artist 17 Dec): the cellar has no floating rock under it: its earth melts into the dark backdrop (World.backdrop).
   if (!cellarShellOn && !yard) {
