@@ -107,32 +107,67 @@ function farmBarrel(g: THREE.Group): void {
 }
 
 /** A cask lying with its head to the front (+z): centre (x, y), front head at z = zf. */
-function lying(c: Craft, x: number, y: number, zf: number, s: number, tone: Tone, tap: boolean): void {
+function lying(c: Craft, x: number, y: number, zf: number, s: number, tone: Tone): void {
   c.at([x, y, zf - 0.905 * s], [Math.PI / 2, 0, 0], s, () => caskOf(c, tone, true));
-  if (tap) spigot(c, x, y - 0.2 * s, zf - 0.022 * s, 0.9);
 }
 
-/** 24 Dec, owner ("the barrels are too small"): three casks as big as the two cells allow, the upper one higher than a doll. Centre height,
- * scale and front head of [lower, upper, the skill's hand keg between them]; tavern/caskHeads3d.ts puts the heads and the taps there. */
-export const RACK_CASKS = { lower: { y: 0.66, s: 1, z: 0.395 }, upper: { y: 1.375, s: 1, z: 0.395 }, keg: { y: 0.3, s: 0.4, z: 0.3 } } as const;
+/**
+ * THE KEG RACK (25 Dec, sheet meubelplaatjes-v2): a heavy post frame with iron corner blocks and iron feet, two big casks with taps in it. The rack
+ * holds THREE casks (CASK_SLOTS), so the third lies on the top rails, a size smaller, and stays as readable as the other two. Centre, scale and front
+ * head of [lower, upper, the skill's hand keg beside it]; tavern/caskHeads3d.ts puts the heads there.
+ */
+export const RACK_CASKS = { lower: { x: 0.39, y: 0.755, s: 0.92, z: 0.4 }, upper: { x: 0, y: 1.555, s: 0.78, z: 0.38 }, keg: { x: 0.56, y: 1.485, s: 0.4, z: 0.3 } } as const;
+/** The top of the rails the upper casks lie on. */
+export const RACK_TOP = 1.28;
+/** A lying cask, its axis along z: boarded heads sunk in a rim at BOTH ends, two broad iron hoops, a stubby iron tap. */
+function rackCask(c: Craft, x: number, k: { y: number; s: number; z: number }): void {
+  const n = 12;
+  c.at([x, k.y, k.z - 0.905 * k.s], [Math.PI / 2, Math.PI / 2, 0], k.s, () => {
+    c.turn([[0, 0], ...belly, [0, 0.885]], n, 'oak', 0, 0, 0, { staves: true, boards: 4, tones: ['castleOak', ...belly.slice(1).map(() => 'oak' as const), 'castleOak'] });
+    c.turn([[0.336, 0.86], [0.352, 0.905], [0.274, 0.905], [0.27, 0.883]], n, 'vatOak', 0, 0, 0, { trim: true });
+    c.turn([[0.27, 0.002], [0.274, -0.022], [0.352, -0.022], [0.338, 0.03]], n, 'vatOak', 0, 0, 0, { trim: true });
+    for (const [y0, y1] of [[0.1, 0.21], [0.67, 0.78]] as const) c.band(caskR(y0) + 0.004, y0, y1, 0.018, n, 'castLit', 0, 0, 0, caskR(y1) + 0.004);
+    // The seams of the head boards, upright, on the back as on the front.
+    const seams = (): void => { for (const z of k === RACK_CASKS.lower ? [-0.155, 0, 0.155] : [-0.1, 0.1]) c.strip(z ? 0.44 : 0.54, 0.016, 'walnut', 0, 0.004, z); };
+    c.at([0, 0, 0], [Math.PI, 0, 0], 1, seams);
+    c.at([0, 0.885, 0], [0, 0, 0], 1, seams);
+  });
+  const t = 0.55 + 0.45 * (k.s / 0.92);
+  c.at([x, k.y - 0.24 * k.s, k.z - 0.02], [0, 0, 0], t, () => {
+    c.tube([[0, 0, 0], [0, 0, 0.085], [0, -0.035, 0.112], [0, -0.155, 0.112]], 0.052, 'castTop', 5);
+    c.board(0.056, 0.1, 0.05, 'castTop', 0, 0.02, 0.085, { edge: 0 });
+    c.board(0.25, 0.066, 0.07, 'castTop', 0, 0.105, 0.085, { edge: 0 });
+  });
+}
 function kegRack(g: THREE.Group, w: number): void {
   const c = new Craft();
   const { lower, upper } = RACK_CASKS;
-  // A heavy cradle: two beams, a sawn saddle under each lower cask, wedges that hold the upper one.
-  for (const z of [-0.3, 0.2]) {
-    c.board(w * 0.98, 0.13, 0.2, 'chestnut', 0, 0, z, { streaks: 1, cuts: 2, edge: 0.03 });
-    for (const x of [-w / 4, w / 4]) {
-      const bow = Array.from({ length: 5 }, (_, i) => {
-        const a = -Math.PI / 2 - ((i - 2) / 2) * 0.72;
-        return [Math.cos(a) * 0.412, lower.y + Math.sin(a) * 0.412] as const;
-      });
-      // Open towards the middle, where the hand keg lies.
-      c.sawn([[-0.3, 0.1], [0.3, 0.1], [0.3, 0.42], ...bow.sort((p, q) => q[0] - p[0]), [-0.3, 0.42]], 0.15, 'oak', x, 0, z, { edge: 0.022, grain: 'x' });
+  const px = w / 2 - 0.135; // the posts' middle
+  const pz = 0.255;
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      c.board(0.36, 0.2, 0.33, 'castLit', sx * (px - 0.05), 0, sz * (pz - 0.005), { edge: 0.035, taper: [0.8, 0.84] });
+      // The wooden block the rails meet in, on the foot. (The posts and rails at the back have no cut edge: that pays for the blocks.)
+      c.board(0.25, 0.2, 0.24, 'chestnut', sx * px, 0.19, sz * pz, { edge: 0.03 });
+      c.board(0.19, 1.0, 0.18, 'chestnut', sx * px, 0.18, sz * pz, { edge: sz > 0 ? 0.025 : 0 });
+      c.board(0.26, 0.25, 0.25, 'castLit', sx * px, 1.115, sz * pz, { edge: 0.035 });
+      c.stud([sx * px, 1.24, sz * (pz + 0.124)], [0, 0, sz], 0.045, 'castTop');
+      c.stud([sx * (px + 0.129), 1.24, sz * pz], [sx, 0, 0], 0.045, 'castTop');
+      // The K of the side: from the corners to the middle of the back post.
+      c.beam([sx * (px + sz * 0.008), sz > 0 ? 1.08 : 0.42, 0.2], [sx * (px + sz * 0.008), 0.75, -0.2], 0.09, 0.09, 'oak', { edge: 0 });
     }
+    c.board(0.17, 0.16, 0.42, 'chestnut', sx * px, 0.2, 0, { edge: 0 });
+    c.board(0.16, 0.14, 0.4, 'chestnut', sx * px, 1.13, 0, { edge: 0 });
   }
-  lying(c, -w / 4, lower.y, lower.z, lower.s, 'oak', true);
-  lying(c, w / 4, lower.y, lower.z, lower.s, 'honey', true);
-  lying(c, 0, upper.y, upper.z, upper.s, 'oak', true);
+  for (const z of [-pz, pz]) {
+    c.board(2 * px - 0.1, 0.18, 0.17, 'chestnut', 0, 0.2, z, { edge: z > 0 ? 0.025 : 0 });
+    c.board(2 * px - 0.1, 0.15, 0.17, 'chestnut', 0, RACK_TOP - 0.15, z, { edge: z > 0 ? 0.025 : 0 });
+    // The saddle the third cask lies in.
+    const bow = [-0.22, -0.11, 0, 0.11, 0.22].map((x) => [x, upper.y - Math.sqrt((0.375 * upper.s) ** 2 - x * x) - RACK_TOP + 0.012] as const);
+    c.sawn([[-0.29, -0.01], [0.29, -0.01], [0.26, bow[4]![1]], ...[...bow].reverse(), [-0.26, bow[0]![1]]], 0.11, 'oak', 0, RACK_TOP, z * 0.78, { edge: 0, grain: 'x' });
+  }
+  for (const s of [-1, 1]) rackCask(c, s * lower.x, lower);
+  rackCask(c, upper.x, upper);
   c.finish(g);
 }
 function kegStack(g: THREE.Group): void {
@@ -142,7 +177,7 @@ function kegStack(g: THREE.Group): void {
     for (const s of [-1, 1]) c.board(0.13, 0.17, 0.13, 'honey', s * 0.4, 0, z, { taper: [0.5, 1], lean: [s * 0.03, 0] });
   }
   for (const [x, y, tone] of [[-0.215, 0.27, 'oak'], [0.215, 0.27, 'honey'], [0, 0.614, 'oak']] as const) {
-    lying(c, x, y, 0.23, 0.5, tone, false);
+    lying(c, x, y, 0.23, 0.5, tone);
     c.board(0.05, 0.05, 0.1, 'brass', x, y - 0.1, 0.26, { edge: 0, trim: true });
     c.board(0.04, 0.09, 0.04, 'brass', x, y - 0.15, 0.3, { edge: 0, trim: true });
     c.board(0.09, 0.025, 0.03, 'brass', x, y - 0.054, 0.27, { edge: 0, trim: true });
