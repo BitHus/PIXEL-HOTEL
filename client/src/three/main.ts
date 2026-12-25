@@ -1,6 +1,7 @@
 // 3D GAME PAGE (client/three.html). Only wiring: it opens the real game on the 3D page's own save and connects the parts in order (stage,
 // room, avatar, camera + first view, HUD + chat, tavern, build, blocks, bag, catalog, places, runs, guides, settings, input, frame loop).
 // Rules: shared/ through the GameAPI only. Module layout: docs/NOTES.md "3D MODULE LAYOUT" and "MAIN SPLIT".
+import { yardSky } from './yard/yard3d.ts';
 import '../api/previewStorageInstall.ts';
 import './styles3d.ts';
 import * as THREE from 'three';
@@ -162,8 +163,9 @@ async function start(): Promise<void> {
     view.world.night?.(stage.night);
     stage.setLamplit?.(view.world.lamplit ?? false, view.world.lampSpots);
     stage.setOpenAir?.(view.world.openAir === true);
-    stage.setBackdrop?.(view.world.backdrop ?? null); // T13C-5: the cellar lies in dark earth, never under a pale day sky
+    stage.setBackdrop?.(view.world.backdrop ?? yardSky(view.world, stage.night)); // T13C-5: the cellar lies in dark earth; a room with land round it has the hour's sky
   };
+  setInterval(() => stage.setBackdrop?.(view.world.backdrop ?? yardSky(view.world, stage.night)), 5000);
   stage.onNight(lightRoom);
   stage.onWarmth(lightGlass);
   view.onWorldRebuilt = lightRoom; // T13C-1: the building is rebuilt round a wall item (the kitchen hearth gives way)
