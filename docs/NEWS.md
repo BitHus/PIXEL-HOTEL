@@ -1,28 +1,28 @@
-25 Dec 2026 (not live yet): great hall: the fire is in full view, the hearth is wider, the light is clean and it is evening outside again.
-25 Dec 2026 (not live yet): outside your tavern it is day when it is day; the crypt waits while you answer a question; the guide shows what to do when your taps run dry.
-25 Dec 2026 (not live yet): the great hall has dressed stone walls, a big stone hearth, oak feast tables and carved thrones.
-25 Dec 2026 (not live yet): the mine reads as rock: boulders and stone walls, no more loose stripes, and walls no longer cut through your doll.
-25 Dec 2026 (not live yet): cool snow on beach and park, a readable square at night, houses behind the town wall, a courtyard around the great hall, no more gold diamonds or yellow glow on the beach.
-25 Dec 2026 (not live yet): all twenty crops on your land have new models with their own half grown look.
-25 Dec 2026 (not live yet): the crops on your land are rebuilt: ten vegetables and grains with four clear growth stages.
-25 Dec 2026 (not live yet): seed bags redrawn as a clear sack with the crop in front; every sapling has its own crown.
-25 Dec 2026 (not live yet): fishing looks better up close: a real wooden rod that bends in one curve, bigger casts and pulls, closer view of your doll.
-25 Dec 2026 (not live yet): crypt fights are easier to read: the foe about to strike lights up, foes stand apart, calmer floor, closer camera on phones.
-25 Dec 2026 (not live yet): at the tap you now stand there yourself: your own doll in your own clothes pulls the handle.
-25 Dec 2026 (not live yet): no more symbols on things in town: the shops hang the thing itself; banners, gate, hall and map pins are plain.
-25 Dec 2026 (not live yet): every block picture is redrawn as crisp pixels: clear bricks, boards and stones, a dark rim and as large as the other things in your bag.
-24 Dec 2026 (not live yet): fishing happens right at the water: your own doll casts, reels and holds up the catch. Hold to reel, let go when the line turns red.
-24 Dec 2026 (not live yet): packs, catalogue tiles and floor and wall samples in the shops are crisp pixel pictures like the bag.
-24 Dec 2026 (not live yet): pickaxes, axes, shovels and rods look like the design sheet: bigger in the hand, leather grip, iron cap, wood grain.
-24 Dec 2026 (not live yet): kroket, sugar loaf, bread and dough look like the real thing; the brew corner has a tall vat beside a bright copper kettle.
-24 Dec 2026 (not live yet): cellar casks no longer float, building follows every tap, market signs are plain painted boards.
-24 Dec 2026 (not live yet): tools look like tools now: chunky pickaxes, axes and shovels, each metal with its own shape, and you can see which one you carry.
-24 Dec 2026 (not live yet): every picture in the bag and shop is crisp pixel art now, in one style and one size.
-24 Dec 2026 (not live yet): no more logos or marks on things; coins, bars, banners, signs and furniture are plain.
-24 Dec 2026 (not live yet): the cellar has big casks, taller than you, and a malting floor, a foaming vat and a wine press in the middle; its light is softer and clearer. Rod, pick, tool and smoking racks, the boat cupboard and the curio shelf are rebuilt.
-24 Dec 2026 (not live yet): the tavern racks, cupboards and till are rebuilt: shaped shelves, a dresser with plates, a bottle rack and a counter till with a bell and scales.
-24 Dec 2026 (not live yet): clearer light on the castle square: real sun and shadow, no yellow patch, whiter snow, no more specks on roofs and trees, fewer loose posts and balls, and you can see the smith's forge.
-24 Dec 2026 (not live yet): the cellar is much bigger now, 12 by 8, with stone arches and lanterns; everything you had is still there.
+25 Dec 2026 (live 25 Dec): great hall: the fire is in full view, the hearth is wider, the light is clean and it is evening outside again.
+25 Dec 2026 (live 25 Dec): outside your tavern it is day when it is day; the crypt waits while you answer a question; the guide shows what to do when your taps run dry.
+25 Dec 2026 (live 25 Dec): the great hall has dressed stone walls, a big stone hearth, oak feast tables and carved thrones.
+25 Dec 2026 (live 25 Dec): the mine reads as rock: boulders and stone walls, no more loose stripes, and walls no longer cut through your doll.
+25 Dec 2026 (live 25 Dec): cool snow on beach and park, a readable square at night, houses behind the town wall, a courtyard around the great hall, no more gold diamonds or yellow glow on the beach.
+25 Dec 2026 (live 25 Dec): all twenty crops on your land have new models with their own half grown look.
+25 Dec 2026 (live 25 Dec): the crops on your land are rebuilt: ten vegetables and grains with four clear growth stages.
+25 Dec 2026 (live 25 Dec): seed bags redrawn as a clear sack with the crop in front; every sapling has its own crown.
+25 Dec 2026 (live 25 Dec): fishing looks better up close: a real wooden rod that bends in one curve, bigger casts and pulls, closer view of your doll.
+25 Dec 2026 (live 25 Dec): crypt fights are easier to read: the foe about to strike lights up, foes stand apart, calmer floor, closer camera on phones.
+25 Dec 2026 (live 25 Dec): at the tap you now stand there yourself: your own doll in your own clothes pulls the handle.
+25 Dec 2026 (live 25 Dec): no more symbols on things in town: the shops hang the thing itself; banners, gate, hall and map pins are plain.
+25 Dec 2026 (live 25 Dec): every block picture is redrawn as crisp pixels: clear bricks, boards and stones, a dark rim and as large as the other things in your bag.
+24 Dec 2026 (live 25 Dec): fishing happens right at the water: your own doll casts, reels and holds up the catch. Hold to reel, let go when the line turns red.
+24 Dec 2026 (live 25 Dec): packs, catalogue tiles and floor and wall samples in the shops are crisp pixel pictures like the bag.
+24 Dec 2026 (live 25 Dec): pickaxes, axes, shovels and rods look like the design sheet: bigger in the hand, leather grip, iron cap, wood grain.
+24 Dec 2026 (live 25 Dec): kroket, sugar loaf, bread and dough look like the real thing; the brew corner has a tall vat beside a bright copper kettle.
+24 Dec 2026 (live 25 Dec): cellar casks no longer float, building follows every tap, market signs are plain painted boards.
+24 Dec 2026 (live 25 Dec): tools look like tools now: chunky pickaxes, axes and shovels, each metal with its own shape, and you can see which one you carry.
+24 Dec 2026 (live 25 Dec): every picture in the bag and shop is crisp pixel art now, in one style and one size.
+24 Dec 2026 (live 25 Dec): no more logos or marks on things; coins, bars, banners, signs and furniture are plain.
+24 Dec 2026 (live 25 Dec): the cellar has big casks, taller than you, and a malting floor, a foaming vat and a wine press in the middle; its light is softer and clearer. Rod, pick, tool and smoking racks, the boat cupboard and the curio shelf are rebuilt.
+24 Dec 2026 (live 25 Dec): the tavern racks, cupboards and till are rebuilt: shaped shelves, a dresser with plates, a bottle rack and a counter till with a bell and scales.
+24 Dec 2026 (live 25 Dec): clearer light on the castle square: real sun and shadow, no yellow patch, whiter snow, no more specks on roofs and trees, fewer loose posts and balls, and you can see the smith's forge.
+24 Dec 2026 (live 25 Dec): the cellar is much bigger now, 12 by 8, with stone arches and lanterns; everything you had is still there.
 24 Dec 2026: the mine and the crypt open in one tap; the name board in the cave and the arrival lines are gone; with a choice (depth or run) a tap on it goes in.
 24 Dec 2026 (night): the smithy on the square is rebuilt: a stone forge with a moving fire, a tool rack, the anvil on its stump and smoke from the chimney; all stalls have warmer, rounder timber.
 24 Dec 2026: barley looks like a sheaf, honey root and emberroot grow as on their pictures, tools and clothes in the bag are sharp pixel pictures without emblems, a softer garden door and tavern light.
