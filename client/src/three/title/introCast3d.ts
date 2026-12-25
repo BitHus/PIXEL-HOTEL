@@ -7,7 +7,6 @@
 import * as THREE from 'three';
 import { Character } from '../character.ts';
 import { roleLook } from '../people/roles3d.ts';
-import { heldModel } from '../people/held3d.ts';
 import type { Look } from '../people/look3d.ts';
 import { createFrogModel, FROG_STYLE, FROG_STYLES, type FrogModel, type FrogStyle } from '../game/frogModel3d.ts';
 import { throatPuff } from '../game/guideFrog.ts';
@@ -65,15 +64,7 @@ export function createIntroCast(scene: THREE.Scene, take: IntroTake, frogStyle: 
   doll.face(-0.12); // a little toward the barrel and the frog, still facing you
   doll.setMood('happy');
   // Owner 18 Dec: a friendly wave with a mug in the other hand: the mug rides the left hand bone (the right one waves).
-  let leftMug: THREE.Object3D | null = null;
-  if (take === 'mug') {
-    const hand = doll.root.getObjectByName('handL');
-    if (hand) {
-      leftMug = heldModel('mug');
-      leftMug.scale.x = -1; // the handle on the outside of the left hand
-      hand.add(leftMug);
-    }
-  }
+  if (take === 'mug') doll.holdLeft('mug');
 
   const frog = createFrogModel(frogStyle);
   frog.root.scale.setScalar(FROG_SIZE);
@@ -126,7 +117,7 @@ export function createIntroCast(scene: THREE.Scene, take: IntroTake, frogStyle: 
       return doll.heldTip(out);
     },
     dispose() {
-      leftMug?.removeFromParent(); // shared held geometry (held3d.ts): never disposed
+      doll.holdLeft(null); // shared held geometry (held3d.ts): never disposed
       doll.dispose();
       holder.removeFromParent();
       frog.dispose();

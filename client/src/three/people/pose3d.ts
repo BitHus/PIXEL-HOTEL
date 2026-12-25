@@ -75,6 +75,12 @@ export interface PoseIn {
   tool?: boolean;
   /** FIXLIST S-4: a sword is in the right hand: carried upright at the side (SWORD_HOLD), the blade never drags on the floor. */
   sword?: boolean;
+  /** HAND 25 DEC: a thing carried up and out beside the body (HOLDS), so it is seen from the game's camera. */
+  hold?: HoldId | undefined;
+  /** The same in the left hand (the mug of the title's keeper), also while the right hand waves. */
+  holdL?: HoldId | undefined;
+  /** The hand piece worn in the left hand (WORN_HOLDS knows the big ones). */
+  worn?: string | undefined;
   /** Wandering Bard hand piece, with the opposite hand free to play. */
   lute?: boolean;
   /** Seconds the gesture lasts (a strike fits the tool's cooldown); unknown = ACTION_MS. */
@@ -207,6 +213,25 @@ const SWING: Keys = [
  * front and on a phone which tool it is (pointing forward it was one line on the belly). Found by trying poses against the big head for
  * every tier (dollMoves.test.ts holds it). Also the start and end of every tool strike, so a held press loops without a pop. */
 export const TOOL_HOLD = { armR: [-0.6, 0, 0.64], foreR: [-0.72, 0, 0], handR: [-0.65, 1.18, 1.37] } as const satisfies Key;
+/** HAND 25 DEC (sheet 'kleingoed'): where the fist is for everything else you carry. Hanging straight down it vanished under the big head on a
+ * phone. The thing's own turn is people/held3d.ts HELD_REST: it stays upright whatever the arm does. */
+export const HOLDS = {
+  mug: { arm: [-0.5, 0, 0.72], fore: [-0.6, 0, 0] },
+  plate: { arm: [-0.5, 0, 0.7], fore: [-0.75, 0, 0] },
+  can: { arm: [-0.45, 0, 0.6], fore: [-0.6, 0, 0] },
+  bucket: { arm: [-0.12, 0, 0.55], fore: [-0.2, 0, 0] },
+  broom: { arm: [-0.55, 0, 1.0], fore: [-0.6, 0, 0] },
+  ladle: { arm: [-0.55, 0, 0.65], fore: [-0.6, 0, 0] },
+  rod: { arm: [-0.5, 0, 0.6], fore: [-0.65, 0, 0] },
+} as const satisfies Record<string, { arm: readonly [number, number, number]; fore: readonly [number, number, number] }>;
+export type HoldId = keyof typeof HOLDS;
+/** The big hand pieces of the wardrobe (LEFT hand, baked into the doll: blocky/slots.ts HAND): the same arm, mirrored, and the wrist turn that
+ *  stands each of them up as its right-hand twin does. While the arm works or carries they hang as before. */
+export const WORN_HOLDS: Readonly<Record<string, { readonly as: HoldId; readonly hand: readonly [number, number, number] }>> = {
+  broom: { as: 'broom', hand: [0.97, -0.44, 0.97] },
+  wooden_ladle: { as: 'ladle', hand: [0.26, -0.59, 0.29] },
+  tankard: { as: 'mug', hand: [0.74, 0.59, 0.77] },
+};
 /** FIXLIST S-4 SWORD HOLD: the sword (held3d GRIP, the blade continues the forearm for the slash) hung point-down from the hanging arm
  * and dragged through the floor. Now the fist sits low at the side like the tool hold and the wrist turns the blade UP, forward and a
  * little OUT (blade about (0.29, 0.72, 0.63): a ready guard; straight up it crossed the big doll head); the slash starts and ends here. */
@@ -477,6 +502,18 @@ export function poseFor(p: PoseIn): Pose {
       r.armR = j(H.armR[0] - s * 0.1, H.armR[1], H.armR[2]);
       r.foreR = j(H.foreR[0] + Math.cos(2 * p.phase - 3.2) * 0.07 * w, H.foreR[1], H.foreR[2]);
       r.handR = j(...H.handR);
+    }
+    // HAND 25 DEC: the arm out with what it carries, rocking a little with the stride.
+    for (const side of ['R', 'L'] as const) {
+      const worn = side === 'L' && !p.gesture && p.worn ? WORN_HOLDS[p.worn] : undefined;
+      const id = side === 'R' ? p.hold : (p.holdL ?? worn?.as);
+      if (!id || p.carry) continue;
+      const { arm, fore } = HOLDS[id];
+      const m = side === 'R' ? 1 : -1;
+      const s = w > 0 ? Math.sin(p.phase) * w * m : 0;
+      r[`arm${side}`] = j(arm[0] - s * 0.09, arm[1] * m, arm[2] * m);
+      r[`fore${side}`] = j(fore[0] + Math.cos(2 * p.phase - 3.2) * 0.05 * w, fore[1] * m, fore[2] * m);
+      r[`hand${side}`] = j(...(worn?.hand ?? []));
     }
     if (p.lute && p.state === 'idle' && !p.carry && !p.gesture && !w && !p.tool && !p.sword && (p.air ?? 0) < 0.02) {
       // Bring the soundboard across the chest. Two soft strokes, then rest on the strings.

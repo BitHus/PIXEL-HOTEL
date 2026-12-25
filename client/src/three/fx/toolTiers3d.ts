@@ -356,6 +356,8 @@ export function bucketParts(full: boolean): ToolPart[] {
 
 /** The watering can: a round iron pot on a broad foot band, open under a thick rim, an arched handle with a leather grip, a stout spout and
  *  a big rose. */
+/** Where the fist closes on the can's back ear. */
+export const CAN_EAR = [-1.0, -0.9] as const;
 export function canParts(): ToolPart[] {
   const sec = ngon(9);
   const rose = Math.PI / 4;
@@ -369,6 +371,8 @@ export function canParts(): ToolPart[] {
     ...([[0, 0], [0.15, 0], [-0.15, 0], [0, 0.15], [0, -0.15]] as const).map(([h, z]) => put(bar([[...at(0.14, h), 0.04, 0.04], [...at(0.19, h), 0.04, 0.04]]), C.ink, [0, 0, z])),
     arm(-1), arm(1),
     ...handBar(0.32, 0.1),
+    // the ear at the back (sheet 'kleingoed'): the can is carried by it
+    put(bar([[-0.46, -0.66, 0.08, 0.1, 1.15], [-0.86, -0.6, 0.08, 0.1, 1.2], [-1.05, -0.8, 0.08, 0.1, 1.1], [-0.98, -1.1, 0.08, 0.1, 0.95], [-0.52, -1.32, 0.08, 0.1, 0.75]], SQ, [0, 4], true), IRON),
   ];
 }
 
@@ -398,11 +402,12 @@ export function lanternParts(roof: string = C.clay, trim: string = C.amber): Too
 
 // ---------- BROOM AND LADLE ----------
 /** The broom, straw down: a stout stick, a full flat skirt of straw tied under a tuft by two leather bands. The stick runs to y = 1.06. */
-export function broomParts(straw: string = C.sand, stick: string = C.oak): ToolPart[] {
+export function broomParts(straw: string = C.sand, stick: string = C.oak, thick = 1): ToolPart[] {
+  const w = 0.1 * thick;
   const sec = ngon(10);
   const tie = (y: number, w: number, d: number): ToolPart => put(col([[y - 0.05, w, d, 0.8], [y + 0.05, w, d, 1.15]], sec), LEATHER);
   return [
-    put(bar([[0, -0.3, 0.1, 0.1, 0.8], [0.02, 0.3, 0.1, 0.1], [-0.01, 0.98, 0.105, 0.105, 1.1], [0, 1.06, 0.08, 0.08, 1.25]], ngon(6)), stick),
+    put(bar([[0, -0.3, w, w, 0.8], [0.02, 0.3, w, w], [-0.01, 0.98, w * 1.05, w * 1.05, 1.1], [0, 1.06, w * 0.8, w * 0.8, 1.25]], ngon(6)), stick),
     put(col([[-1.08, 0.5, 0.25, 0.95], [-0.72, 0.42, 0.23, 1.05], [-0.42, 0.22, 0.17, 0.85], [-0.27, 0.19, 0.155, 0.85], [-0.12, 0.24, 0.19, 1.15]], sec, {
       sides: [1.15, 0.8, 1.02, 0.72, 1.12, 0.84],
       mod: (p, i, k) => { if (k === 0 || k === 4) p[1] += [0, 0.07, 0.015, 0.09, 0.03][i % 5]!; },
@@ -412,7 +417,7 @@ export function broomParts(straw: string = C.sand, stick: string = C.oak): ToolP
 }
 
 /** The ladle, bowl down and open upward: a stout handle with a leather grip and a hanging ring, an iron neck, a deep beaten bowl to +x. */
-export function ladleParts(bowl: string = C.steel, stem: string = C.oak): ToolPart[] {
+export function ladleParts(bowl: string = C.steel, stem: string = C.oak, big = 1): ToolPart[] {
   const bx = 0.36;
   return [
     put(bar([[0.02, -0.82, 0.08, 0.07, 0.85], [0, -0.55, 0.07, 0.07], [0, -0.22, 0.07, 0.07, 1.05]], SQ), bowl),
@@ -421,7 +426,7 @@ export function ladleParts(bowl: string = C.steel, stem: string = C.oak): ToolPa
     put(wrap(-0.12, 0.46, 0.155, 3, 0.25), LEATHER),
     put(ringGeo(0.16, 0.095, 0.08, 6), IRON, [0, 0.9, 0], [Math.PI / 2, 0, 0]),
     // down the outside, over the rim, down the inside
-    put(col([[-1.14, 0.17, 0.17, 0.7], [-1.02, 0.32, 0.32, 0.85], [-0.74, 0.41, 0.41, 1.05], [-0.72, 0.35, 0.35, 1.35], [-0.98, 0.2, 0.2, 0.6]], ngon(8, Math.PI / 8)), bowl, [bx, 0, 0]),
+    put(col([[-1.14, 0.17, 0.17, 0.7], [-1.02, 0.32, 0.32, 0.85], [-0.74, 0.41, 0.41, 1.05], [-0.72, 0.35, 0.35, 1.35], [-0.98, 0.2, 0.2, 0.6]].map(([y, x, z, s]) => [-0.74 + (y! + 0.74) * big, x! * big, z! * big, s!] as const), ngon(8, Math.PI / 8)), bowl, [bx * big, 0, 0]),
   ];
 }
 
@@ -441,22 +446,22 @@ export function lanternLean(roof: string): ToolPart[] {
     put(bar([[-0.26, 0, 0.11, 0.11, 0.9], [0.26, 0, 0.11, 0.11, 1.1]]), LEATHER),
   ];
 }
-export function broomLean(): ToolPart[] {
+export function broomLean(thick = 1): ToolPart[] {
   const sec = ngon(8);
   const open = { hollow: true };
   const tie = (y: number, w: number, d: number): ToolPart => put(col([[y - 0.06, w, d, 0.8], [y + 0.06, w, d, 1.15]], sec, open), LEATHER);
   return [
-    put(bar([[0, -0.3, 0.1, 0.1, 0.8], [0, 1.06, 0.095, 0.095, 1.2]]), C.oak),
+    put(bar([[0, -0.3, 0.1 * thick, 0.1 * thick, 0.8], [0, 1.06, 0.095 * thick, 0.095 * thick, 1.2]]), C.oak),
     put(col([[-1.08, 0.5, 0.25, 0.95], [-0.42, 0.21, 0.16, 0.85], [-0.12, 0.24, 0.19, 1.1]], sec, { sides: [1.15, 0.8, 1.02, 0.72], mod: (p, i, k) => { if (k === 0) p[1] += i % 2 ? 0.08 : 0; } }), C.sand),
     tie(-0.44, 0.26, 0.2), tie(-0.28, 0.245, 0.195),
   ];
 }
-export function ladleLean(bowl: string): ToolPart[] {
+export function ladleLean(bowl: string, big = 1): ToolPart[] {
   return [
     put(bar([[0.02, -0.82, 0.08, 0.07, 0.85], [0, -0.2, 0.07, 0.07]]), bowl),
     put(col([[-0.24, 0.115, 0.115, 0.85], [0.84, 0.11, 0.11, 1.15]]), C.oak),
     put(col([[-0.12, 0.15, 0.15, 0.85], [0.46, 0.15, 0.15, 1.1]]), LEATHER),
-    put(col([[-1.14, 0.2, 0.2, 0.7], [-0.74, 0.41, 0.41, 1.05], [-0.72, 0.35, 0.35, 1.35], [-0.98, 0.18, 0.18, 0.6]], ngon(7)), bowl, [0.36, 0, 0]),
+    put(col([[-1.14, 0.2, 0.2, 0.7], [-0.74, 0.41, 0.41, 1.05], [-0.72, 0.35, 0.35, 1.35], [-0.98, 0.18, 0.18, 0.6]].map(([y, x, z, s]) => [-0.74 + (y! + 0.74) * big, x! * big, z! * big, s!] as const), ngon(7)), bowl, [0.36 * big, 0, 0]),
   ];
 }
 

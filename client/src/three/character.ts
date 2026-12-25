@@ -9,7 +9,7 @@ import { U } from './kit.ts';
 import { prefersReducedMotion } from './core/drawer3d.ts';
 import { figureOf } from './people/figure3d.ts';
 import { bodyMesh, loadBody, onBody } from './people/body3d.ts';
-import { HELD_TIP, heldModel, isSword, ROD_CRANK, ROD_CRANK_GRIP, ROD_FIST, ROD_JOINT, ROD_SEGS, STRIKE_TOOLS, TOOL_FIST, type ToolShapes } from './people/held3d.ts';
+import { HELD_REST, HELD_TIP, heldModel, HOLD_FIST, holdOf, isSword, ROD_CRANK, ROD_CRANK_GRIP, ROD_FIST, ROD_JOINT, ROD_SEGS, STRIKE_TOOLS, TOOL_FIST, type ToolShapes } from './people/held3d.ts';
 /** Scratch for Character.bendHeld. */
 const BEND_V = new THREE.Vector3();
 const BEND_AXIS = new THREE.Vector3();
@@ -54,6 +54,7 @@ const SKIRT_Y = 0.02;
 const HEM_DROP = 0.33;
 const HEM_OUT = 0.31;
 
+const LEVEL_Q = new THREE.Quaternion();
 /** Out of the hand; the angler's rod has a skeleton of its own (held3d.ts ownRod). */
 function dropHeld(o: THREE.Object3D): void {
   o.removeFromParent();
@@ -115,6 +116,11 @@ export class Character {
     this.hold(id, this.heldBend);
   }
   private heldObj: THREE.Object3D | null = null;
+  /** HAND 25 DEC: how the thing sits in the fist of a working arm, and 0..1 how much it hangs in its own rest turn instead (HELD_REST). */
+  private readonly heldGrip = new THREE.Quaternion();
+  private heldLevel = 1;
+  private leftId: HeldId | null = null;
+  private leftObj: THREE.Object3D | null = null;
   private now = 0;
   /** WINGS 10 DEC: 0..1 in the air (from how fast groundY changes: a jump or a fall), eased; worn wings beat fast (pose3d wingPose). */
   private air = 0;
@@ -165,6 +171,7 @@ export class Character {
     this.heldObj = null;
     this.heldId = null;
     this.hold(held ?? look.held ?? null);
+    if (this.leftId) this.holdLeft(this.leftId);
   }
 
   /** DOLL D: groups on the fixed attach points (blocky/attach.ts), made when first asked for; they move to the new bones on setLook. */
@@ -330,11 +337,40 @@ export class Character {
     this.heldId = id;
     this.heldBend = bend;
     // TOOLS 24 DEC: a thick haft vanished the mitten; round a tool the fist closes bigger, as on the design sheet (the tool keeps its own size)
-    const fist = id && STRIKE_TOOLS.includes(id) ? TOOL_FIST : id === 'rod' ? ROD_FIST : 1;
+    const fist = id && STRIKE_TOOLS.includes(id) ? TOOL_FIST : id === 'rod' ? ROD_FIST : holdOf(id) ? HOLD_FIST : 1;
     this.bone('handR').scale.setScalar(fist);
     if (this.heldObj) {
       this.heldObj.scale.setScalar(1 / fist);
       this.bone('handR').add(this.heldObj);
+      this.heldGrip.copy(this.heldObj.quaternion);
+      this.heldLevel = 1;
+    }
+  }
+
+  /** HAND 25 DEC: a thing in the LEFT hand too, mirrored (the title's keeper raises a mug there while the right hand waves). */
+  holdLeft(id: HeldId | null): void {
+    this.leftObj?.removeFromParent();
+    this.leftId = id;
+    this.leftObj = id ? heldModel(id) : null;
+    this.bone('handL').scale.setScalar(id ? HOLD_FIST : 1);
+    if (!this.leftObj) return;
+    this.leftObj.scale.set(-1 / HOLD_FIST, 1 / HOLD_FIST, 1 / HOLD_FIST);
+    this.bone('handL').add(this.leftObj);
+  }
+
+  /** What is carried keeps its own turn (a mug never tips over), whatever the arm does; a broom or rod follows the arm while it works. */
+  private levelHeld(dt: number): void {
+    const rest = this.heldId && !this.heldBend ? HELD_REST[this.heldId] : undefined;
+    if (this.heldObj && rest) {
+      this.heldLevel += ((rest.stay || !this.gest ? 1 : 0) - this.heldLevel) * Math.min(1, dt * (this.gest ? gestureBlend(this.gest) : 30));
+      LEVEL_Q.copy(this.bone('armR').quaternion).multiply(this.bone('foreR').quaternion).multiply(this.bone('handR').quaternion).invert().multiply(rest.turn);
+      this.heldObj.quaternion.copy(this.heldGrip).slerp(LEVEL_Q, this.heldLevel);
+    }
+    const left = this.leftId ? HELD_REST[this.leftId] : undefined;
+    if (this.leftObj && left) {
+      const { x, y, z, w } = left.turn;
+      LEVEL_Q.copy(this.bone('armL').quaternion).multiply(this.bone('foreL').quaternion).multiply(this.bone('handL').quaternion).invert();
+      this.leftObj.quaternion.copy(LEVEL_Q).multiply(LEVEL_Q.set(x, -y, -z, w));
     }
   }
 
@@ -466,7 +502,7 @@ export class Character {
     this.air += ((vy > 1.2 ? 1 : 0) - this.air) * Math.min(1, dt * 8);
 
     const lute = BLOCKY_CHARACTERS && this.look.hand === 'lute' && !this.heldId && !moving && !prefersReducedMotion();
-    const target = poseFor({ state: this.state, gesture: this.gest, carry: this.carrying, phase: this.phase, t, gt: t - this.gestAt, seed: this.seed, walkMix: this.walkMix, stride: this.stride, step: BLOCKY_CHARACTERS ? hemStep(this.look) : 1, st: t - this.satAt, tool: this.heldId !== null && STRIKE_TOOLS.includes(this.heldId), sword: isSword(this.heldId), lute, gdur: Number.isFinite(this.gestUntil) ? this.gestUntil - this.gestAt : undefined, amp: this.gestAmp, pull: this.pull, left: this.left, air: this.air });
+    const target = poseFor({ state: this.state, gesture: this.gest, carry: this.carrying, phase: this.phase, t, gt: t - this.gestAt, seed: this.seed, walkMix: this.walkMix, stride: this.stride, step: BLOCKY_CHARACTERS ? hemStep(this.look) : 1, st: t - this.satAt, tool: this.heldId !== null && STRIKE_TOOLS.includes(this.heldId), sword: isSword(this.heldId), hold: this.heldBend ? undefined : holdOf(this.heldId), holdL: holdOf(this.leftId), worn: this.look.hand ?? undefined, lute, gdur: Number.isFinite(this.gestUntil) ? this.gestUntil - this.gestAt : undefined, amp: this.gestAmp, pull: this.pull, left: this.left, air: this.air });
     if (BLOCKY_CHARACTERS && (BLOCKY.id === 'dA' || BLOCKY.soft)) {
       seatLegs(target.rot, this.state === 'sit', this.look.shoesStyle, k, this.bone('thighL'), this.bone('thighR'), hemStep(this.look) < 1);
     }
@@ -484,6 +520,7 @@ export class Character {
       a.z += (b.z - a.z) * q;
       this.bone(n as JointName).rotation.set(a.x, a.y, a.z);
     }
+    this.levelHeld(dt);
     // The soft body: pressed flat it grows wider. A seated skirt lies down over the lap.
     this.cur.squash += (target.squash - this.cur.squash) * k;
     this.cur.lap += (target.lap - this.cur.lap) * k;
