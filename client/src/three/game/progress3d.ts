@@ -999,6 +999,16 @@ export function setupProgress3d(h: Progress3dHooks) {
       v2Save();
     },
   });
+  /** 25 DEC the very first line in the water, ever (this device; not for who caught a fish before): the frog says once how it goes. */
+  const FISH_SAID_KEY = 'pixel-hotel.guide-fish-said'; // accountReset.ts FIRST_HOUR_KEYS
+  window.addEventListener(GUIDE_EVENT, (e) => {
+    const { name } = (e as CustomEvent<GuideEventDetail>).detail;
+    if (name === 'line_in') return talk.hushAnywhere();
+    const say = guideV2Step('fishing')?.say;
+    if (name !== 'line_out' || !storyOn || !say || talk.talking || v2Store.get(FISH_SAID_KEY)) return;
+    v2Store.set(FISH_SAID_KEY, '1');
+    if (!CATCH_TYPES.some((c) => (player?.seen[c.id]?.count ?? 0) > 0)) talk.chat([say], true);
+  });
   const hearthSpot = (): { x: number; z: number } | null =>
     h.roomKind() === 'shop' && !h.inRealm?.() && h.runOn() === null ? (h.world?.().hearthAt ?? null) : null;
   let lighting = false;

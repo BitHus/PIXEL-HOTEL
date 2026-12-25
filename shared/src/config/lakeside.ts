@@ -68,8 +68,12 @@ export const CAST_REACH_PX = 24;
  * turned a little toward the tap, never a walk around the pond.
  */
 export const CAST_AIM_WEIGHT = 0.5;
-/** The bobber lands at least this far from the avatar (a cast goes out into the lake; more than the avatar is tall, so it is not hidden behind it), px. */
-export const CAST_MIN_PX = 80;
+/** The bobber lands at least this far from the avatar, px. 25 Dec (owner: 'waar je klikt'): was 80, which pushed every tap near the bank away. */
+export const CAST_MIN_PX = 36;
+/** 25 Dec WHERE YOU TAP: a line flies at most this far (px); farther = as far as it goes that way. */
+export const CAST_FAR_PX = 192;
+/** 25 Dec: to land on the tap the avatar walks at most this much farther than to its nearest cast spot, px (never a walk round the pond). */
+export const CAST_WALK_PX = 384;
 /** FIXLIST FI-4: the bobber lands at least this far from the pier's edge (its posts stand on the edge), px. Look only: no catch odds or timing. */
 export const PIER_CLEAR_PX = 16;
 /** F3 (22 Dec) THE LINE NEVER CROSSES THE PIER: a shore cast passes the planks at least this far off, px (a hair of air beside the edge). */
@@ -86,7 +90,7 @@ export const FISH_WAIT_MIN_MS = 2000;
 export const FISH_WAIT_MAX_MS = 8000;
 /** J10 BOBBER DIP: the bobber stays UNDER the water this long (tap while it is under to hook; it comes back up after), by the rank
  *  of the fish: the rarer, the shorter. Owner 23 Dec: the old 700 to 450 was too short to tap. */
-export const FISH_BITE_MS = { common: 1400, rare: 1250, ultra_rare: 1100, legendary: 950 } as const;
+export const FISH_BITE_MS = { common: 2000, rare: 1800, ultra_rare: 1600, legendary: 1400 } as const;
 /** J10: a tap or press while the bobber still floats (before the dip) = 'early': the line comes up (nothing lost, the cast is
  *  wasted) and a new cast waits this long, so fast tapping is never a way to hook. [OWNER OPEN] */
 export const FISH_EARLY_LOCK_MS = 800;

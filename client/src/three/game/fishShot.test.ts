@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { createCameraRig } from '../core/cameraRig.ts';
 import { ISO_PITCH, ISO_VIEW_H } from '../core/isoCamera.ts';
-import { CARD_H, CATCH_MAX_ZOOM, catchPoints, crownHides, linePoints, SHOT_MAX_ZOOM, SHOT_TOP, shotFree, STRIP_H, type FishShot } from './fishShot.ts';
+import { CARD_H, CATCH_MAX_ZOOM, catchPoints, crownHides, linePoints, SHOT_MAX_ZOOM, SHOT_TOP, shotFree, STRIP_H, stripH, type FishShot } from './fishShot.ts';
 
 const angler = { x: 7, y: 0, z: 9 };
 const bobber = { x: 11, y: -0.14, z: 7 };
@@ -16,7 +16,7 @@ describe('the fishing view', () => {
   beforeAll(() => {
     vi.stubGlobal('performance', { now: () => 0 });
   });
-  const shot = (w: number, h: number, key = 1, cut = false): FishShot => ({ key, points: linePoints(angler, bobber), free: shotFree(w, h, STRIP_H), maxZoom: SHOT_MAX_ZOOM, cut });
+  const shot = (w: number, h: number, key = 1, cut = false): FishShot => ({ key, points: linePoints(angler, bobber), free: shotFree(w, h, stripH(h)), maxZoom: SHOT_MAX_ZOOM, cut });
   for (const [w, h] of [[320, 640], [360, 780], [1280, 800], [780, 360]] as const) {
     for (const yaw of [0.25, 0.75, 1.25, 1.75].map((k) => k * Math.PI)) {
       it(`${w}x${h} yaw ${yaw.toFixed(1)}: angler and bobber stand between the top bar and the strip, closer than before`, () => {
@@ -32,7 +32,7 @@ describe('the fishing view', () => {
           expect(s.x).toBeGreaterThan(0);
           expect(s.x).toBeLessThan(w);
           expect(s.y).toBeGreaterThan(Math.min(SHOT_TOP, h * 0.2) - 2);
-          expect(s.y).toBeLessThan(h - STRIP_H + 2);
+          expect(s.y).toBeLessThan(h - stripH(h) + 2);
         }
         if (h > w || w > 1000) expect(rig.camera.zoom).toBeGreaterThan(0.75);
       });

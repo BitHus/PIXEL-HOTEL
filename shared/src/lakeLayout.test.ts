@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUILD_CELL, LAKE_CELL, LAKE_LEVELS, LAKE_PIER, LAKE_POND_DECOR, LAKE_TREES, CAST_MIN_PX, CAST_REACH_PX, PIER_CLEAR_PX, TREE_FOOTPRINT } from './config.ts';
+import { BUILD_CELL, LAKE_CELL, LAKE_LEVELS, LAKE_PIER, LAKE_POND_DECOR, LAKE_TREES, CAST_FAR_PX, CAST_MIN_PX, CAST_REACH_PX, CAST_WALK_PX, PIER_CLEAR_PX, TREE_FOOTPRINT } from './config.ts';
 import { doorPoint, doorReachesMiddle, roomBlockers } from './furniture.ts';
 import { fixedBlockers } from './farmLayout.ts';
 import {
@@ -155,7 +155,7 @@ describe('the lakeside layout (section 10d)', () => {
   });
 });
 
-describe('casting (A3: the nearest spot by path, never round the pond)', () => {
+describe('casting (25 Dec, owner: the bobber lands where you tap; A3: never a walk round the pond)', () => {
   it('1.9b: no cast spot stands in the water (a shore cell whose centre is watery is no spot)', () => {
     for (const p of castSpots(grid)) expect(isWater(p), `${p.x},${p.y}`).toBe(false);
   });
@@ -175,26 +175,30 @@ describe('casting (A3: the nearest spot by path, never round the pond)', () => {
     expect(spots.some((p) => p.x > 480)).toBe(true);
   });
 
-  it('standing on the shore, a tap anywhere on the pond casts from where the avatar stands (no walk round)', () => {
+  it('standing on the shore, a tap in reach casts from there; a far one walks to a bank that reaches it, never round the pond', () => {
     const spots = castSpots(grid);
     const taps = [{ x: 520, y: 100 }, { x: 300, y: 230 }, { x: 420, y: 60 }, { x: 460, y: 200 }];
     for (const stand of spots) {
       for (const tap of taps) {
         const spot = nearestCastSpot(grid, stand, tap)!;
         expect(spot).not.toBeNull();
-        // Never a long walk: at most two cells from where it stood, by path.
-        expect(walkPx(stand, spot), `${stand.x},${stand.y} -> ${tap.x},${tap.y}`).toBeLessThanOrEqual(2 * 32 * Math.SQRT2 + 0.01);
+        const at = `${stand.x},${stand.y} -> ${tap.x},${tap.y}`;
+        const d = Math.hypot(stand.x - tap.x, stand.y - tap.y);
+        if (d >= CAST_MIN_PX && d <= CAST_FAR_PX && lineClearOfPier(stand, tap)) expect(spot, at).toEqual(stand);
+        expect(walkPx(stand, spot), at).toBeLessThanOrEqual(CAST_WALK_PX + 0.01);
       }
     }
   });
 
-  it('from the door the avatar walks to the nearest shore by path, not the far side near the tap', () => {
+  it('from the door the avatar walks to the nearest shore that reaches the tap', () => {
     const spots = castSpots(grid);
     const nearestByPath = Math.min(...spots.map((p) => walkPx(door, p)));
     for (const tap of [{ x: 520, y: 60 }, { x: 330, y: 70 }, { x: 460, y: 220 }]) {
       const spot = nearestCastSpot(grid, door, tap)!;
       expect(spot).not.toBeNull();
-      expect(walkPx(door, spot)).toBeLessThanOrEqual(nearestByPath + 3 * 32);
+      expect(walkPx(door, spot)).toBeLessThanOrEqual(nearestByPath + CAST_WALK_PX);
+      const b = bobberPoint(spot, tap);
+      if (isWater(tap)) expect(Math.hypot(b.x - tap.x, b.y - tap.y)).toBeLessThanOrEqual(8);
     }
     // From a blocked cell there is no way.
     expect(nearestCastSpot(grid, { x: 12 * 32 + 16, y: 4 * 32 + 16 }, { x: 400, y: 100 })).toBeNull();
@@ -218,8 +222,12 @@ describe('casting (A3: the nearest spot by path, never round the pond)', () => {
     const onPier = { x: LAKE_PIER.x + LAKE_PIER.w - 16, y: LAKE_PIER.y + 16 };
     const b = bobberPoint(onPier, { x: onPier.x + 20, y: onPier.y - 20 });
     expect(Math.hypot(b.x - onPier.x, b.y - onPier.y)).toBeGreaterThanOrEqual(CAST_MIN_PX - 0.001);
-    // A far tap keeps the tapped water point.
-    expect(bobberPoint(onPier, { x: 480, y: 100 })).toEqual({ x: 480, y: 100 });
+    // A tap in reach keeps the tapped water point; farther = the end of the line, that way.
+    expect(bobberPoint(onPier, { x: 460, y: 100 })).toEqual({ x: 460, y: 100 });
+    const far = bobberPoint(onPier, { x: 545, y: 120 });
+    expect(Math.hypot(far.x - onPier.x, far.y - onPier.y)).toBeGreaterThan(CAST_FAR_PX - 5);
+    expect(Math.hypot(far.x - onPier.x, far.y - onPier.y)).toBeLessThanOrEqual(CAST_FAR_PX + 0.001);
+    expect(Math.abs(Math.atan2(far.y - onPier.y, far.x - onPier.x) - Math.atan2(120 - onPier.y, 545 - onPier.x))).toBeLessThan(0.05); // the tapped edge itself moves a hand
   });
 
   it('FIXLIST FI-4: a tap right beside the pier lands the bobber PIER_CLEAR_PX out from its posts, still in the water', () => {
@@ -244,7 +252,8 @@ describe('casting (A3: the nearest spot by path, never round the pond)', () => {
 
   it('F3: from every shore and pier spot to every water cell the line never crosses the pier, and the bobber lies in the water off the feet', () => {
     const spots = castSpots(grid);
-    let moved = 0;
+    let all = 0;
+    let onTap = 0;
     for (const stand of spots) {
       for (let r = 0; r < LAKE_ROWS; r++) {
         for (let c = 0; c < LAKE_COLS; c++) {
@@ -256,12 +265,14 @@ describe('casting (A3: the nearest spot by path, never round the pond)', () => {
           expect(lineClearOfPier(spot, b), at).toBe(true);
           expect(isWater(b), at).toBe(true);
           expect(Math.hypot(b.x - spot.x, b.y - spot.y), at).toBeGreaterThanOrEqual(CAST_MIN_PX - PIER_CLEAR_PX - 0.001);
-          expect(walkPx(stand, spot), at).toBeLessThanOrEqual(2 * 32 * Math.SQRT2 + 0.02);
-          if (Math.hypot(b.x - tap.x, b.y - tap.y) > 1) moved++;
+          expect(walkPx(stand, spot), at).toBeLessThanOrEqual(CAST_WALK_PX + 0.02);
+          all++;
+          if (Math.hypot(b.x - tap.x, b.y - tap.y) <= 16) onTap++;
         }
       }
     }
-    expect(moved).toBeGreaterThan(0);
+    // Nearly every tap from everywhere lands within half a cell of the finger.
+    expect(onTap / all).toBeGreaterThan(0.95);
   });
 
   it('F3: a fish drags the bobber only over open water, never into the pier', () => {

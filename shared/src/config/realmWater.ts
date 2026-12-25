@@ -39,6 +39,10 @@ export const REALM_WATER_GEMS = 0;
 export const REALM_FISH_MIN_SURFACE = 6;
 /** WG5: a cast from the body's bank reaches water within this many blocks (the W6 REALM_POND_CAST_REACH). */
 export const REALM_WATER_CAST_REACH = 1.3;
+/** 25 Dec WHERE YOU TAP: a line flies at most this many blocks; farther = you walk to a nearer bank, or it lands as far that way as it can. */
+export const REALM_WATER_CAST_FAR = 6;
+/** ... and to reach the tap you walk at most this many blocks when you already stand at the water. */
+export const REALM_WATER_CAST_WALK = 14;
 /** WG5: a cast cell stands at most this many blocks above the water's surface cell (a bank on a low hill still fishes). */
 export const REALM_WATER_BANK_UP = 2;
 

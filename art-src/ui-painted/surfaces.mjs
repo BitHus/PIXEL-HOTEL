@@ -23,6 +23,8 @@ export const FRAME = frame(OAK);
 /** The same frame in the material of its activity (sheet ui-screens / activity-ui): the grey jetty with brass, black stove iron, the red
  *  quest board, and the gilded chest of a legendary find. */
 export const FRAME_JETTY = frame({ ...BRASS, wood: '#7d7f80', lit: '#c3c6c4', deep: '#35383c', line: '#b97d34' });
+/** The fishing panel (25 Dec, sheet vissen-spel-a3): dark oak with brass corners. */
+export const FRAME_FISH = frame({ ...BRASS, wood: '#5d3526', lit: '#a56f4c', deep: '#2c120b', line: '#b9934a', metal: ['#e6d3a0', '#b59a5c', '#75602f'] });
 export const FRAME_IRON = frame({ ...BRASS, wood: '#4a4a50', lit: '#8d8f98', deep: '#17171b', line: '#8a5a1c' });
 export const FRAME_BOARD = frame({ ...BRASS, wood: '#8a3228', lit: '#cf7a5c', deep: '#3a0f0c', line: '#d9a24a' });
 export const FRAME_GILT = frame({ ...BRASS, wood: '#d39a35', lit: '#ffe39a', deep: '#7a4a10', line: '#fff0b8' });

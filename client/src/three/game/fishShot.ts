@@ -27,8 +27,11 @@ export const SHOT_MAX_ZOOM = 3.6;
 export const CATCH_MAX_ZOOM = 3.4;
 /** The top bar (player chip, gems, Menu) stays. */
 export const SHOT_TOP = 68;
-/** The fishing button and its line at the bottom edge (fishTouch3d.css), with their gap. */
-export const STRIP_H = 152;
+/** The fishing panel at the bottom edge (fishTouch3d.css) with its bars out, and its gap: kept free from the cast on, so the view never
+ *  jumps when the panel comes in at the bite. */
+export const STRIP_H = 262;
+/** A phone on its side: the lane lies beside the reel (fishTouch3d.css max-height 480px). */
+export const stripH = (h: number): number => (h <= 480 ? 168 : STRIP_H);
 /** The catch card at the bottom edge, with its gap. */
 export const CARD_H = 262;
 const SIDE = 8;

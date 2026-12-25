@@ -68,6 +68,8 @@ export interface Rooms3dHooks {
   surprise?(r: OpenRequest): void;
   /** A fishing line goes out (any water): an open surprise card leaves. */
   castStarted?(): void;
+  /** 25 DEC: makes the shaders of `o` ready for `scene` in the background (the first cast does not stall). */
+  warm?(o: THREE.Object3D, scene: THREE.Object3D): void;
   /** Painting hides the hotbar like placing. */
   setPlacing(on: boolean): void;
   /** CS1 THE CASTLE SQUARE (flag on): its stall buys and the HUD switch. */
@@ -170,6 +172,7 @@ export function setupRooms3d(h: Rooms3dHooks) {
       if (slot === 'rod' && view.room.kind === 'lakeside') h.placeTool?.('lakeside', true); // the new rod goes straight into the hand
     },
     closeUp: () => loadPrefs(h.storage).fishCamera,
+    ...(h.warm ? { warm: h.warm } : {}),
     toTavern() {
       if (view.room.kind !== 'lakeside' || places.away() || places.dataPlaceIn()) return;
       panels.close();

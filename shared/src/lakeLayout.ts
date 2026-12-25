@@ -3,7 +3,7 @@
 // 3 deep); a cell whose four corners are all water (2+) is a WATER cell and blocks walking (the pier cells do not); the shore
 // cells (some corners water, some land) stay walkable. The cast spots are the free cells next to the water and the pier. Pure.
 
-import { CAST_AIM_WEIGHT, CAST_CLEAR_WALK_PX, CAST_MIN_PX, CAST_REACH_PX, LAKE_CELL, LAKE_LEVELS, LAKE_PIER, LAKE_TREES, LINE_OVER_PIER_PX, LINE_PIER_PAD_PX, PIER_CLEAR_PX, TREE_FOOTPRINT } from './config.ts';
+import { CAST_AIM_WEIGHT, CAST_CLEAR_WALK_PX, CAST_FAR_PX, CAST_MIN_PX, CAST_REACH_PX, CAST_WALK_PX, LAKE_CELL, LAKE_LEVELS, LAKE_PIER, LAKE_TREES, LINE_OVER_PIER_PX, LINE_PIER_PAD_PX, PIER_CLEAR_PX, TREE_FOOTPRINT } from './config.ts';
 import { cellCenter, cellAt, isCellFree, pathCosts, type NavGrid } from './nav.ts';
 import type { Room } from './room.ts';
 import type { Point, Rect } from './types.ts';
@@ -190,11 +190,11 @@ export function castSpots(grid: NavGrid): Point[] {
 }
 
 /**
- * A3 (owner bug: tapping the water walked all around it): the cast spot for a tap on the water at `target`, walking from
- * `from`: the reachable spot with the least path length (px) + CAST_AIM_WEIGHT x its straight distance to the tap. So the
- * avatar walks to the NEAREST shore or pier spot BY PATH (turned a little toward the tap) and casts from there; standing on
- * a cast spot it casts at once. F3: a spot whose line to the bobber is clear of the pier wins while it is at most CAST_CLEAR_WALK_PX
- * farther than the nearest one (never a walk round the pond). Null when `from` is not a free cell or no spot can be reached.
+ * The cast spot for a tap on the water at `target`, walking from `from`. 25 Dec (owner: 'waar je klikt'): the spot with the least walk (px) +
+ * CAST_AIM_WEIGHT x its straight distance to the tap FROM WHICH THE BOBBER LANDS ON THE TAP (in reach, the line clear of the pier), at most
+ * CAST_WALK_PX farther than the nearest spot, so standing at a bank that reaches it casts at once and nobody walks round the pond (A3). Is
+ * there none, then the nearest spot with a clear line (F3, at most CAST_CLEAR_WALK_PX farther): the bobber lands as near the tap as it can.
+ * Null when `from` is not a free cell or no spot can be reached.
  */
 export function nearestCastSpot(grid: NavGrid, from: Point, target: Point): Point | null {
   const sc = cellAt(grid, from);
@@ -210,7 +210,15 @@ export function nearestCastSpot(grid: NavGrid, from: Point, target: Point): Poin
     .sort((a, b) => a.score - b.score);
   const first = all[0];
   if (!first) return null;
-  const reach = Math.max(first.walk, Math.min(...all.map((s) => s.walk)) + CAST_CLEAR_WALK_PX) + 0.01;
+  const least = Math.min(...all.map((s) => s.walk));
+  // What the tap means without a spot: a tap on the pier's edge or the shore's lip is the nearest open water off the planks.
+  const want = clearOfPier(target, tappedWater(target));
+  const exact = all.find((s) => {
+    const d = Math.hypot(s.p.x - want.x, s.p.y - want.y);
+    return s.walk <= least + CAST_WALK_PX && d >= CAST_MIN_PX && d <= CAST_FAR_PX && lineClearOfPier(s.p, want);
+  });
+  if (exact) return exact.p;
+  const reach = Math.max(first.walk, least + CAST_CLEAR_WALK_PX) + 0.01;
   return (all.find((s) => s.walk <= reach && lineClearOfPier(s.p, clearOfPier(s.p, castPoint(s.p, target)))) ?? first).p;
 }
 
@@ -250,7 +258,7 @@ function clearBobber(spot: Point, want: Point): Point {
   for (let y = step / 2; y < LAKE_ROWS * LAKE_CELL; y += step) {
     for (let x = step / 2; x < LAKE_COLS * LAKE_CELL; x += step) {
       const p = { x, y };
-      if (!isWater(p) || distToRect(p, pier) < PIER_CLEAR_PX || !lineClearOfPier(spot, p)) continue;
+      if (!isWater(p) || distToRect(p, pier) < PIER_CLEAR_PX || Math.hypot(x - spot.x, y - spot.y) > CAST_FAR_PX || !lineClearOfPier(spot, p)) continue;
       const short = Math.max(0, CAST_MIN_PX - Math.hypot(x - spot.x, y - spot.y));
       const score = Math.hypot(x - want.x, y - want.y) + short * 10;
       if (score < bestScore) {
@@ -263,7 +271,7 @@ function clearBobber(spot: Point, want: Point): Point {
 }
 
 /**
- * Where the bobber lands for a cast from `spot` at a tapped water point: the nearest water point to the tap, but at least
+ * Where the bobber lands for a cast from `spot` at a tapped water point: on the tap (its nearest water point), at most CAST_FAR_PX and at least
  * CAST_MIN_PX out from the avatar (along the line to the tap, or straight into the pond when the tap is right at the feet)
  * so the bobber never sits on the avatar. F3: never across the pier (clearBobber).
  */
@@ -298,9 +306,26 @@ export function dragRoom(p: Point, dir: Point, max: number): number {
   return max;
 }
 
+/** The water a tap means: the tapped point when it lies in the water with a hand's width round it, else the first such point toward the
+ *  nearest open water (a tap on the very edge moves a hand, not a cell). */
+function tappedWater(p: Point): Point {
+  const w = nearestWaterPoint(p);
+  const d = Math.hypot(w.x - p.x, w.y - p.y);
+  for (let k = 0; k < d; k += 2) {
+    const q = { x: p.x + ((w.x - p.x) * k) / d, y: p.y + ((w.y - p.y) * k) / d };
+    if ([[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6]].every(([dx, dy]) => isWater({ x: q.x + dx!, y: q.y + dy! }))) return q;
+  }
+  return w;
+}
+
 function castPoint(spot: Point, target: Point): Point {
-  const w = nearestWaterPoint(target);
+  const w = tappedWater(target);
   const d = Math.hypot(w.x - spot.x, w.y - spot.y);
+  // Too far: as far as the line goes that way (back from there to the first water).
+  for (let k = CAST_FAR_PX; d > CAST_FAR_PX && k >= CAST_MIN_PX; k -= 4) {
+    const q = { x: spot.x + ((w.x - spot.x) / d) * k, y: spot.y + ((w.y - spot.y) / d) * k };
+    if (isWater(q)) return q;
+  }
   if (d >= CAST_MIN_PX) return w;
   let dir = d > 0.5 ? { x: (w.x - spot.x) / d, y: (w.y - spot.y) / d } : null;
   if (!dir) {

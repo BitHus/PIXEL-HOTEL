@@ -136,7 +136,7 @@ describe('the fishing session step(session, inputs, dtMs, rng)', () => {
     expect(s.phase).toBe('bite');
     expect(s.events).toEqual([{ t: 'bite' }]);
     expect(s.biteMs).toBe(FISH_BITE_MS.common);
-    expect(FISH_BITE_MS.common).toBe(1400);
+    expect(FISH_BITE_MS.common).toBe(2000); // owner 25 Dec: the bite was too quick (1400 before)
     // Not hooked in time: the fish is gone, nothing is lost.
     s = step(s, [], FISH_BITE_MS.common - 50, rng);
     expect(s.phase).toBe('bite');

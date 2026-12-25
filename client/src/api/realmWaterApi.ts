@@ -14,7 +14,9 @@ import {
   waterTierOf,
   FISH_FAMILIES,
   bucketOf,
+  castBlocks,
   castBodyNear,
+  castLanding,
   changedChunks,
   factsOf,
   fillBucket,
@@ -23,6 +25,8 @@ import {
   fishRecastReady,
   newBodySession,
   parseRealmKey,
+  REALM_WATER_CAST_FAR,
+  REALM_WATER_CAST_WALK,
   placeCellOf,
   pondStockView,
   stockedIn,
@@ -185,19 +189,26 @@ export const realmWaterApi = {
     if (!top || !body) return { kind: 'refused', problem: 'no_water' };
     if (!fishable(body)) return { kind: 'refused', problem: 'too_small' };
     const here = castBodyNear(h.land.realm, g, realmApi.body(h));
-    if (here && here.cells.has(`${top.x},${top.y},${top.z}`)) {
-      if (h.fish && h.fish.phase !== 'done') return { kind: 'cast', session: structuredClone(h.fish), water: viewOf(h, body, conditionsOf(h, g, body)), bobber: top };
+    const from = standCell(g, realmApi.body(h));
+    const spots = new Set(waterCastSpots(g, body).map((c) => `${c.x},${c.y},${c.z}`));
+    // 25 Dec WHERE YOU TAP: a bank the line reaches the tapped water from comes first; at the water already, only when it is near.
+    // The open sea is bigger than one flood (capped): far out it is still the water you stand at.
+    const atWater = here !== null && (here.cells.has(`${top.x},${top.y},${top.z}`) || (here.capped && body.capped));
+    const reaches = castBlocks(from, top) <= REALM_WATER_CAST_FAR;
+    const nearer = atWater && reaches ? null : findRealmPath(g, from, (c) => castBlocks(c, top) <= REALM_WATER_CAST_FAR && spots.has(`${c.x},${c.y},${c.z}`), top);
+    const walkNearer = nearer !== null && nearer.reached && nearer.path.length > 1 && (!atWater || nearer.path.length - 1 <= REALM_WATER_CAST_WALK);
+    if (atWater && !walkNearer) {
+      const bobber = castLanding(here, from, top);
+      if (h.fish && h.fish.phase !== 'done') return { kind: 'cast', session: structuredClone(h.fish), water: viewOf(h, here, conditionsOf(h, g, here)), bobber };
       if (!fishRecastReady(h.fishEarlyAt, h.now())) return { kind: 'refused', problem: 'cooldown' };
-      const s = realmWaterApi.bodySession(h, body, bait);
+      const s = realmWaterApi.bodySession(h, here, bait);
       if (!s) return { kind: 'refused', problem: bait ? 'cooldown' : 'too_small' };
       h.fish = s;
-      return { kind: 'cast', session: structuredClone(s), water: viewOf(h, body, conditionsOf(h, g, body)), bobber: top };
+      return { kind: 'cast', session: structuredClone(s), water: viewOf(h, here, conditionsOf(h, g, here)), bobber };
     }
     // Walk to the bank cell nearest the tapped water (by path), then the client asks again on arrival.
-    const spots = new Set(waterCastSpots(g, body).map((c) => `${c.x},${c.y},${c.z}`));
     if (spots.size === 0) return { kind: 'refused', problem: 'reach' };
-    const from = standCell(g, realmApi.body(h));
-    const res = findRealmPath(g, from, (c) => spots.has(`${c.x},${c.y},${c.z}`), top);
+    const res = walkNearer ? nearer : findRealmPath(g, from, (c) => spots.has(`${c.x},${c.y},${c.z}`), top);
     if (!res.reached || res.path.length === 0) return { kind: 'refused', problem: 'reach' };
     realmApi.arrive(h, res.path);
     return { kind: 'walk', path: res.path };

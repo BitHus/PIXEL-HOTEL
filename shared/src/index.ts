@@ -64,6 +64,7 @@ export * from './woodcut.ts';
 export { bankCatch, bankCatchResult, type CatchRecord, bobberState, catchesOfRank, fishDone, fishInBox, fishPowerOf, fishRecastReady, fishStep, fishTopSpeed, newFishSession, rollCatch, type FishMood } from './fishing.ts';
 export type { FishEvent, FishInput, FishOutcome, FishPhase, FishSession } from './fishing.ts';
 export { baitKept, escapeSizeT, escapeText, escapedBig } from './fishEscape.ts';
+export { castToward } from './castToward.ts';
 export { castPool, castWaitMult, castWaterAt, DEPTH_FAMILIES, featurePool, fishSpotsAt, lakeCastSession, nextStreak, spotAt, streakReady, waterDepthAt, type CastWater, type FishSpot, type FishSpotsNow, type WaterDepth } from './fishSpots.ts';
 export * from './book.ts';
 export * from './bookLand.ts';

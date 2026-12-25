@@ -23,6 +23,7 @@ import {
   REALM_WATER_CAP_BASE,
   REALM_WATER_CAP_MAX,
   REALM_WATER_CAP_PER_STRIP,
+  REALM_WATER_CAST_FAR,
   REALM_WATER_CAST_REACH,
   REALM_WATER_DEPTH_MAX,
   REALM_WATER_FLOOD_CAP,
@@ -445,6 +446,25 @@ export function waterCastOk(g: RealmGrid, body: Pick<WaterBody, 'surface'>, b: R
     if (Math.hypot(dx, dz) <= REALM_WATER_CAST_REACH) return true;
   }
   return false;
+}
+
+/** Blocks between two columns (how far a line flies). */
+export const castBlocks = (a: { x: number; z: number }, b: { x: number; z: number }): number => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** 25 Dec WHERE YOU TAP: where a line from the stand cell `from` lands for a tap on `tap`: on it, or out of reach the surface column of the same
+ *  water within REALM_WATER_CAST_FAR that lies nearest to it. */
+export function castLanding(body: Pick<WaterBody, 'surface'>, from: { x: number; z: number }, tap: RealmCell): RealmCell {
+  if (castBlocks(from, tap) <= REALM_WATER_CAST_FAR) return tap;
+  let best = tap;
+  let bestD = Number.POSITIVE_INFINITY;
+  for (const c of body.surface) {
+    const d = castBlocks(c, tap);
+    if (d < bestD && castBlocks(from, c) <= REALM_WATER_CAST_FAR) {
+      bestD = d;
+      best = c;
+    }
+  }
+  return { x: best.x, y: best.y, z: best.z };
 }
 
 /** The water body the avatar can cast into from where it stands (the nearest surface column in cast reach), or null. */
