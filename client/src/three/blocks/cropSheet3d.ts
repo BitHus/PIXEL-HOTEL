@@ -465,9 +465,9 @@ function plums(s: Skin, n: number, d: number, y: number, r: number, skin: Col, l
   }
 }
 /** A mushroom: a stem that swells at the foot, pale gills, a round cap (`cap` goes to the glowing mesh when it glows). */
-function mushroom(s: Skin, x: number, z: number, h: number, r: number, stem: number, cap: Col, top: Col, n: number, glows = false): void {
+function mushroom(s: Skin, x: number, z: number, h: number, r: number, stem: number, cap: Col, top: Col, n: number, glows = false, spots: readonly (readonly [side: number, row: number, size: number])[] = []): void {
   const [pale, shade] = [col('white', 'cream', 0.5), col('cream', 'sand', 0.25)];
-  turned(s, [[stem * 1.18, -0.01], ...(n > 9 ? [[stem * 0.9, h * 0.5] as const] : []), [stem * 0.86, h]], n > 9 ? 8 : 6, (row) => (row === 0 ? shade : pale), { x, z });
+  turned(s, [[stem * 1.18, -0.01], ...(n > 9 ? [[stem * 0.9, h * 0.5] as const] : []), [stem * 0.86, h]], 6, (row) => (row === 0 ? shade : pale), { x, z });
   turned(s, [[0, h * 1.02], [r, h * 0.97]], n, (row) => (row ? col('cream', 'tan', 0.35) : col('sand', 'tan', 0.4)), { x, z });
   const dome: (readonly [number, number])[] = n > 9 ? [[r, h * 0.97], [r * 0.92, h * 0.97 + r * 0.26], [r * 0.56, h * 0.97 + r * 0.54], [0, h * 0.97 + r * 0.66]] : [[r, h * 0.97], [r * 0.78, h * 0.97 + r * 0.4], [0, h * 0.97 + r * 0.66]];
   const v: Vec[] = [];
@@ -491,31 +491,50 @@ function mushroom(s: Skin, x: number, z: number, h: number, r: number, stem: num
     tris.push(last * n + i, last * n + n, last * n + j);
   }
   s.piece(v, k, tris, nrm, glows ? s.glow : s.soup);
+  // pale spots: a diamond flat on one side of the cap, a hair in front of it
+  for (const [i, row, size] of spots) {
+    const [a, b, c, d] = [row * n + i, row * n + ((i + 1) % n), (row + 1) * n + i, (row + 1) * n + ((i + 1) % n)].map((q) => new THREE.Vector3(...v[q]!)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
+    const mid = a.clone().add(b).add(c).add(d).multiplyScalar(0.25);
+    const side = b.clone().sub(a).normalize();
+    const up = c.clone().add(d).sub(a).sub(b).normalize();
+    const face = up.clone().cross(side).normalize();
+    const at = (w: number, h: number): Vec => { const q = mid.clone().addScaledVector(side, w * size * r).addScaledVector(up, h * size * r).addScaledVector(face, 0.004); return [q.x, q.y, q.z]; };
+    const f: Vec = [face.x, face.y, face.z];
+    s.piece([at(-1, 0), at(0, 1), at(1, 0), at(0, -1)], Array<Col>(4).fill(i % 2 ? col('cyan', 'white', 0.25) : col('white')), [0, 1, 2, 0, 2, 3], [f, f, f, f], glows ? s.glow : s.soup);
+  }
 }
 /** One big mushroom between two small ones; `size` 1 = ripe. */
-function mushrooms(s: Skin, caps: number, size: number, cap: Col, top: Col, glows = false): void {
-  mushroom(s, 0, 0, 0.42 * size, 0.36 * size, 0.14 * size, cap, top, caps > 2 ? 12 : 10, glows);
-  for (const [i, a] of [2.45, 5.5].slice(0, caps - 1).entries()) mushroom(s, Math.cos(a) * 0.34 * size, Math.sin(a) * 0.34 * size, (0.21 - i * 0.03) * size, (0.21 - i * 0.02) * size, 0.085 * size, cap, top, 8, glows);
+function mushrooms(s: Skin, caps: number, size: number, cap: Col, top: Col, glows = false, spotted = false): void {
+  mushroom(s, 0, 0, 0.42 * size, 0.36 * size, 0.14 * size, cap, top, caps > 2 ? 12 : 10, glows, spotted ? [[1, 1, 0.17], [3, 0, 0.11], [4, 1, 0.13], [6, 1, 0.17], [9, 1, 0.15]] : []);
+  for (const [i, a] of [2.45, 5.5].slice(0, caps - 1).entries()) mushroom(s, Math.cos(a) * 0.34 * size, Math.sin(a) * 0.34 * size, (0.21 - i * 0.03) * size, (0.21 - i * 0.02) * size, 0.085 * size, cap, top, 8, glows, spotted ? [[i ? 7 : 2, 0, 0.2]] : []);
 }
 const BROWN = [mix(col('walnut', 'clay', 0.4), col('green'), 0.16), mix(col('walnut', 'clay', 0.7), col('green'), 0.16)] as const;
-const BLUE = [mix(col('sky', 'navy', 0.4), col('orchid'), 0.16), mix(col('sky'), col('orchid'), 0.1)] as const;
+const GLOWCAP = [col('plum', 'orchid', 0.08), col('plum', 'orchid', 0.42)] as const;
 function button(s: Skin): void {
   const c = col('white', 'cream', 0.4);
   turned(s, [[0.075, -0.01], [0.06, 0.07]], 7, () => col('cream', 'sand', 0.2));
   turned(s, [[0.07, 0.06], [0.125, 0.12], [0.09, 0.21], [0, 0.245]], 9, () => c, { round: 0.12 });
 }
-/** The striped sunmelon: every rib one stripe, green and butter by turns. */
-function melon(s: Skin, r: number, n: number): void {
-  const [dark, pale] = [leafy('green', 'forest', 0.3, 0.05), col('butter', 'lime', 0.12)];
+/** The sunmelon: golden, with a narrow green stripe after every two slices (its icon and its harvest). */
+function melon(s: Skin, r: number, stripes: number, skin: Col, light: Col): void {
+  const green = leafy('green', 'lime', 0.25, 0.05);
+  const edge = [0, 0.4, 0.8, 1];
   const prof = [[0.72, -0.01], [1, 0.62], [0.74, 1.3], [0, 1.58]] as const;
-  for (let i = 0; i < n; i++) {
-    const v = prof.flatMap(([d, y]) => (d ? [0, 1] : [0]).map((e): Vec => [Math.cos(ring(i + e, n)) * d * r, y * r, Math.sin(ring(i + e, n)) * d * r]));
-    s.piece(v, v.map(() => (i % 2 ? pale : dark)), [0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5, 4, 6, 5], v.map((p) => { const l = Math.hypot(p[0], p[1] - r * 0.72, p[2]); return [p[0] / l, (p[1] - r * 0.72) / l, p[2] / l] as const; }));
+  for (let i = 0; i < stripes * 3; i++) {
+    const part = i % 3;
+    const turn = (e: number) => ring(Math.floor(i / 3) + edge[part + e]!, stripes);
+    const v = prof.flatMap(([d, y]) => (d ? [0, 1] : [0]).map((e): Vec => [Math.cos(turn(e)) * d * r, y * r, Math.sin(turn(e)) * d * r]));
+    s.piece(v, v.map(() => [skin, light, green][part]!), [0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5, 4, 6, 5], v.map((p) => { const l = Math.hypot(p[0], p[1] - r * 0.72, p[2]); return [p[0] / l, (p[1] - r * 0.72) / l, p[2] / l] as const; }));
   }
 }
-function honeyRoot(s: Skin, r: number): void {
-  const gold = col('gold', 'sand', 0.45);
-  turned(s, [[r * 0.94, 0], [r, r * 0.36], [r * 0.72, r * 0.84], [0, r * 1.02]], 11, (row) => (row >= 2 ? col('gold', 'butter', 0.55) : gold), { round: 0.05 });
+/** The forked honey root: a shoulder pushed out of the soil on three thick legs that end in the ground (its icon and its harvest). */
+function honeyRoot(s: Skin, r: number, h: number): void {
+  const [gold, light, foot] = [col('gold', 'sand', 0.5), col('gold', 'butter', 0.5), col('sand', 'clay', 0.45)];
+  turned(s, [[r * 0.86, h * 0.5], [r * 1.06, h * 0.78], [0, h * 1.12]], 8, (row) => (row ? light : gold), { round: h * 0.6 });
+  for (let i = 0; i < 3; i++) {
+    const [x, z] = around(i, 3, 1);
+    stalk(s, [[x * r * 0.36, h * 0.72, z * r * 0.36], [x * r * 0.82, h * 0.34, z * r * 0.82], [x * r * 1.12, -0.03, z * r * 1.12]], r * 0.62, 0, gold, foot, 5);
+  }
 }
 function parsnipRoot(s: Skin, r: number, h: number): void {
   const [pale, line] = [mix(col('cream', 'white', 0.3), col('butter'), 0.22), col('sand', 'tan', 0.15)];
@@ -676,14 +695,14 @@ export const SHEET_CROPS = {
   sunmelon: {
     sprout: (s) => pair(s, FRESH.rib, 0.125, 0.36, -0.85, VINE),
     small: (s) => { for (const [i, l] of [1, 0.8, 0.9].entries()) vineLeaf(s, [0, 0, 0], ring(i, 3, -0.9), 0.24 * l, 0.36 * l, 0.2 * l); tendril(s, 0.2, 0.26, 0.4, 0.1, 5); },
-    half: (s) => { melon(s, 0.22, 10); for (const yaw of BEHIND) vineLeaf(s, [0, 0.32, 0], yaw, 0.12, 0.36, 0.2, 0.2, 1.05); },
-    full: (s) => { melon(s, 0.33, 12); for (const yaw of [2.6, 4.3]) vineLeaf(s, [0, 0.49, 0], yaw, 0.09, 0.44, 0.25, 0.2, 1.1); tendril(s, 0.5, 0.34, -0.5, 0.15); },
+    half: (s) => { melon(s, 0.22, 4, col('lime', 'gold', 0.55), col('lime', 'butter', 0.65)); for (const yaw of BEHIND) vineLeaf(s, [0, 0.32, 0], yaw, 0.12, 0.36, 0.2, 0.2, 1.05); },
+    full: (s) => { melon(s, 0.33, 5, col('gold', 'orange', 0.3), col('gold', 'butter', 0.35)); for (const yaw of [2.6, 4.3]) vineLeaf(s, [0, 0.49, 0], yaw, 0.09, 0.44, 0.25, 0.2, 1.1); tendril(s, 0.5, 0.34, -0.5, 0.15); },
   },
   honey_root: {
     sprout: (s) => pair(s, HONEY_LEAF.rib, 0.085, 0.37, -0.6, HONEY_LEAF),
     small: (s) => crown(s, OVAL, HONEY_LEAF, 5, 0, 0.56, 0.13, 0.62, 0.65, -0.78),
-    half: (s) => { honeyRoot(s, 0.2); crown(s, OVAL, HONEY_LEAF, 7, 0.16, 0.6, 0.14, 0.62, 1.0); },
-    full: (s) => { honeyRoot(s, 0.29); crown(s, OVAL, HONEY_LEAF, 8, 0.26, 0.62, 0.15, 0.6, 1.1); },
+    half: (s) => { honeyRoot(s, 0.14, 0.2); crown(s, OVAL, HONEY_LEAF, 7, 0.19, 0.6, 0.14, 0.62, 1.0); },
+    full: (s) => { honeyRoot(s, 0.2, 0.38); crown(s, OVAL, HONEY_LEAF, 8, 0.38, 0.62, 0.15, 0.6, 1.1); },
   },
   brown_cap: {
     sprout: button,
@@ -693,9 +712,9 @@ export const SHEET_CROPS = {
   },
   glowcap: {
     sprout: button,
-    small: (s) => mushrooms(s, 2, 0.55, ...BLUE),
-    half: (s) => mushrooms(s, 2, 0.8, ...BLUE),
-    full: (s) => mushrooms(s, 3, 1.05, ...BLUE, true),
+    small: (s) => mushrooms(s, 2, 0.55, ...GLOWCAP, false, true),
+    half: (s) => mushrooms(s, 2, 0.8, ...GLOWCAP, false, true),
+    full: (s) => mushrooms(s, 3, 1.05, ...GLOWCAP, true, true),
   },
   parsnip: {
     sprout: (s) => pair(s, FRESH.rib, 0.06, 0.36, -0.6, CARROT_LEAF),

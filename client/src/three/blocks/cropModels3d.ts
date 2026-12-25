@@ -522,7 +522,7 @@ function glowcaps(p: SoftPart, caps: SoftPart): void {
 }
 
 /** The ripe crops with a glowing second mesh, and its glow tint + strength. */
-export const GLOWING: Readonly<Record<string, readonly [PaletteName, number]>> = { 'glowcap:full': ['navy', 0.8], 'emberroot:full': ['orange', 0.7] };
+export const GLOWING: Readonly<Record<string, readonly [PaletteName, number]>> = { 'glowcap:full': ['plum', 0.8], 'emberroot:full': ['orange', 0.7] };
 
 /** The crop a seed grows, when it is one of the 19 modelled crops (splice seeds that grow a crop look like it too). */
 export function cropOfSeedModel(seed: string): CropModelId | null {
