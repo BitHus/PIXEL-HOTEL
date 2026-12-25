@@ -13,8 +13,8 @@ export function needHint(v: WishGroupView, n: WishNeedView): string | null {
   if (n.crowded && n.buy === 'chair') return 'Too close together. Spread the chairs around the table.';
   if (n.bag) return n.kind !== 'seats' && n.bag === n.buy ? 'In your bag.' : `${getFurnitureType(n.bag).name} is in your bag.`;
   const stall = n.buy ? stallOfItem('furniture', n.buy) : null;
-  const shop = n.buy && stall ? `${getFurnitureType(n.buy).name === n.label ? '' : `${getFurnitureType(n.buy).name}: `}${goodsPrice('furniture', n.buy)} gems at ${getStall(stall)!.sign}.` : '';
-  return n.kind === 'seats' && n.buy === 'chair' ? `Put chairs around it. ${shop}` : shop;
+  const where = n.buy && stall ? `${getFurnitureType(n.buy).name === n.label ? '' : `${getFurnitureType(n.buy).name}: `}${goodsPrice('furniture', n.buy)} gems at ${getStall(stall)!.sign}.` : '';
+  return n.kind === 'seats' && n.buy === 'chair' ? `Put chairs around it. ${where}` : where;
 }
 
 /** The count at the right of a row. */
