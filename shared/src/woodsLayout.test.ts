@@ -11,7 +11,7 @@ import { createRoom, rectsOverlap } from './room.ts';
 import { onParkGate, parkArrival } from './townPark.ts';
 import { woodsCast, woodsStands, woodsWaterAt } from './woods.ts';
 import {
-  inPondCell, isParkRoom, PARK_RESTS, parkRoom, pondRoom, pondWirePoint, riverMid, WOODS, WOODS_NODES, woodsArrival, woodsBlocked, woodsBridge, woodsCell,
+  inPondCell, isParkRoom, lineDistTo, pathDist, WOODS_PATHS, PARK_RESTS, parkRoom, pondRoom, pondWirePoint, riverMid, WOODS, WOODS_NODES, woodsArrival, woodsBlocked, woodsBridge, woodsCell,
   woodsExitRect, woodsGateAt,
 } from './woodsLayout.ts';
 
@@ -116,5 +116,37 @@ describe('the town park and its wood are one place', () => {
       const w = cellAt(small, pondWirePoint(p));
       expect(isCellFree(small, w.c, w.r), `${p.x},${p.y}`).toBe(true);
     }
+  });
+});
+
+describe('the quick distance to a path (25 Dec 2026)', () => {
+  /** The plain walk over every segment, as it was. */
+  const plain = (lines: readonly (readonly (readonly [number, number])[])[], x: number, y: number): number => {
+    let best = Infinity;
+    for (const line of lines) {
+      for (let i = 1; i < line.length; i++) {
+        const [ax, ay] = line[i - 1]!;
+        const [bx, by] = line[i]!;
+        const dx = bx - ax;
+        const dy = by - ay;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+        best = Math.min(best, Math.hypot(x - ax - dx * t, y - ay - dy * t));
+      }
+    }
+    return best;
+  };
+  it('answers exactly what the plain walk answers, over the whole park and past its edge, in any order', () => {
+    const trails = lineDistTo(WOODS.trails);
+    for (let i = 0; i < 6000; i++) {
+      const x = ((i * 0.754877) % 1) * (WOODS.w + 24) - 12;
+      const y = ((i * 0.56984) % 1) * (WOODS.h + 24) - 12;
+      expect(pathDist(x, y)).toBe(plain(WOODS_PATHS, x, y));
+      expect(trails(x, y)).toBe(plain(WOODS.trails, x, y));
+    }
+  });
+  it('knows no lines, a point line and a line of one point', () => {
+    expect(lineDistTo([])(1, 2)).toBe(Infinity);
+    expect(lineDistTo([[[1, 1]]])(1, 2)).toBe(Infinity);
+    expect(lineDistTo([[[1, 1], [1, 1]]])(4, 5)).toBe(5);
   });
 });

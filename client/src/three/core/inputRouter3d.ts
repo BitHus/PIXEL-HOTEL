@@ -29,7 +29,7 @@ import type { GameMenu } from './gameMenu3d.ts';
 import { attachInput, type Screen } from './input.ts';
 import { controlsStyle, defaultMode, isMoveKey, keysDir, type MoveMode, placeMode, tapWalkOn, runStickOn } from './moveMode.ts';
 import { createStick3d } from './stick3d.ts';
-import { secondFingerOnClaim } from './gestures.ts';
+import { PAIR_WAIT_MS, PRESS_WAIT_MS, secondFingerOnClaim } from './gestures.ts';
 import { edgeScroll, keepPiece, keepRoom, viewKeysScroll } from '../build/buildView.ts';
 import { type ThumbCtx, type ThumbPlace, zoneOf } from './thumbs.ts';
 import { PALM_PX } from './thumbsConfig.ts';
@@ -161,6 +161,8 @@ export interface InputRouter3dHooks {
   /** The run on screen, or null in a room. */
   runOn(): RunInput | null;
   mineOrCrypt(): boolean;
+  /** The crypt is on: a hit there goes out at the press. */
+  fight(): boolean;
   realm: Realm3d;
   build: Build3d;
   paint: Paint3d;
@@ -326,6 +328,8 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
     walkTo(at, true);
     return false;
   };
+  /** The finger's own timing counts: a line is out, or a pour waits under it. */
+  const timed = (at: Screen): boolean => fishingNow() || (!h.runOn() && !build.busy && view.room.kind === 'shop' && h.pour.claims(at));
   /** Who owns the press now: the pour, building, the lake, the blocks or the paint. */
   let owner: 'pour' | 'build' | 'lake' | 'place' | 'blocks' | 'paint' | null = null;
   /** PAINT: where the painting finger went down and is now (null = none), for the edge scroll. */
@@ -403,6 +407,10 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       const ctx = thumbsNow();
       return !ctx || zoneOf(a.x, a.y, ctx) === zoneOf(b.x, b.y, ctx);
     },
+    // TWIST OR WALK (gestures.ts pairVerdict): a pour and the reel are timed by the finger, a fight wants its hit at once.
+    pressWait: (at) => (h.fight() || timed(at) ? 0 : PRESS_WAIT_MS),
+    pairWait: (at) => (timed(at) ? 0 : h.fight() ? PRESS_WAIT_MS : PAIR_WAIT_MS),
+    undecided: (on) => stick.wait(on),
     tap: (roomTap = (at) => {
       // A tap on the room with a panel open only closes the panel.
       if (panels.open !== null) return panels.close();

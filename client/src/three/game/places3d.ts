@@ -104,6 +104,8 @@ export interface Places3dHooks {
   gold(): number;
   /** A room opened: the caller redraws what depends on it (build grid, bag, HUD, camera). */
   opened(state: RoomState, items: FurnitureItem[]): void | Promise<void>;
+  /** The park (many shaders): runs the switch with the world undrawn under the dusk cover and lets the new shaders link beside the game. */
+  unseen?<T>(swap: () => Promise<T>): Promise<T>;
   /** ONE WORLD trial: this door of this room kind opens the realm instead of its room (see game/oneWorld.ts). */
   opensRealm?(roomKind: RoomKind, doorId: string): boolean;
   /** ONE WORLD trial: go into the realm (the Worlds card's entry). */
@@ -286,7 +288,8 @@ export function setupPlaces3d(h: Places3dHooks) {
     try {
       await beat.through(async () => {
         await before?.();
-        await open(id, undefined, spot);
+        const swap = (): Promise<void> => open(id, undefined, spot);
+        await (kind === 'lakeside' && h.unseen ? h.unseen(swap) : swap());
       }, titleNow);
     } finally {
       busy = false;
