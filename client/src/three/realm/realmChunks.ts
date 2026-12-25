@@ -288,7 +288,7 @@ export function withCut(m: THREE.Material, u: CutUniforms, season: boolean | 'ro
           `#include <emissivemap_fragment>
   {
     vec3 wd = vWPos - uCut;
-    totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.52, 0.2) * uWarm * exp(-dot(wd, wd) / 11.0);
+    totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.86, 0.7) * uWarm * exp(-dot(wd, wd) / 11.0);
   }`,
         );
     }
