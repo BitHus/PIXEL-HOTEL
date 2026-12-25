@@ -618,10 +618,10 @@ export function poseFor(p: PoseIn): Pose {
       const gt = p.gt ?? 0;
       const k = gt < 0.3 ? gt / 0.3 : gt < 1.2 ? 1 : Math.max(0, 1 - (gt - 1.2) / (TOAST_POSE_S - 1.2));
       const bump = gt > 0.5 && gt < 0.75 ? Math.sin(((gt - 0.5) / 0.25) * Math.PI) : 0;
-      r.armR.x = -1.85 * k - bump * 0.18;
-      r.foreR.x = -0.45 * k;
-      r.armR.z = 0.15;
-      r.armR.y = -0.3 * k;
+      // It starts and ends just over the table top (a big mug at a hanging arm went through it), and goes up beside the face.
+      r.armR.x = -1.4 - 0.65 * k - bump * 0.18;
+      r.foreR.x = -0.8 + 0.35 * k;
+      r.armR.z = 0.45;
       r.head.x = -0.12 * k;
       break;
     }

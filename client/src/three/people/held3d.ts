@@ -63,7 +63,7 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
   fight_sword_mithril: (a) => blade(a, 'mithril'),
   // These hang from the fist by the bar of their bail (y = 0); their long side runs with the walk (TOOL_GRIP turns x to the front).
   lantern: (a) => placed(a, lanternParts(), 0.185, 0),
-  can: (a) => placed(a, canParts().map((q) => ({ ...q, p: [(q.p?.[0] ?? 0) - CAN_EAR[0], (q.p?.[1] ?? 0) - CAN_EAR[1], q.p?.[2] ?? 0], ...(q.c === HUE.steel ? { world: '#7492a6' } : {}) })), 0.265, 0),
+  can: (a) => placed(a, canParts().map((q) => ({ ...q, p: [(q.p?.[0] ?? 0) - CAN_EAR[0], (q.p?.[1] ?? 0) - CAN_EAR[1], q.p?.[2] ?? 0], ...(q.c === HUE.steel ? { world: '#7c8f9c' } : {}) })), 0.265, 0),
   bucket: (a) => placed(a, bucketParts(false), 0.235, 0),
   bucket_full: (a) => placed(a, bucketParts(true), 0.235, 0),
   broom: (a) => placed(a, broomParts(undefined, undefined, 1.5), 0.47, -0.03),
@@ -107,7 +107,7 @@ const lump = (r: number, c: string, x: number, y: number, z: number, s: readonly
 /** Real white foam, dark iron, brown oak: the three stay apart in the warm light of the tavern. */
 const FOAM = '#fbf6ea';
 const HOOP = '#5b606c';
-const STAVE = '#a4693d';
+const STAVE = '#b27440';
 /** The beer mug: 0.38 of the doll high with its foam, 0.3 wide; oak staves, two iron hoops, a thick ear in the fist, foam running over the rim. */
 const MUG_Z = 0.27;
 const mugHoop = (y: number, r: number): ToolPart => ({ geo: col([[y - 0.032, r - 0.02, r - 0.02, 0.6], [y - 0.026, r + 0.012, r + 0.012, 0.9], [y + 0.026, r + 0.009, r + 0.009, 1.1], [y + 0.032, r - 0.02, r - 0.02, 1.4]], ngon(10), { hollow: true }), c: HUE.slate, world: HOOP, p: [0, 0, MUG_Z] });
@@ -126,8 +126,7 @@ const PLATE_Z = 0.2;
 const PLATE_Y = 0.045;
 const onPlate = (q: ToolPart): ToolPart => ({ ...q, p: [q.p?.[0] ?? 0, (q.p?.[1] ?? 0) + PLATE_Y, (q.p?.[2] ?? 0) + PLATE_Z] });
 const PLATE: readonly ToolPart[] = [
-  { geo: col([[-0.02, 0.15, 0.15, 0.7], [0.045, 0.272, 0.272, 1], [0.065, 0.278, 0.278, 1.2], [0.065, 0.24, 0.24, 1.25], [0.03, 0.19, 0.19, 0.8]], ngon(14), { hollow: 'last' }), c: HUE.oak, world: STAVE },
-  { geo: col([[0.03, 0.195, 0.195, 0.85], [0.034, 0.02, 0.02, 0.85]], ngon(14), { hollow: true }), c: HUE.oak, world: STAVE },
+  { geo: col([[-0.02, 0.15, 0.15, 0.7], [0.045, 0.272, 0.272, 1], [0.065, 0.278, 0.278, 1.2], [0.065, 0.24, 0.24, 1.25], [0.03, 0.19, 0.19, 0.8]], ngon(14)), c: HUE.oak, world: STAVE },
   { geo: bar([[-0.15, 0.105, 0.03, 0.04, 0.9], [-0.115, 0.11, 0.085, 0.1], [-0.02, 0.115, 0.098, 0.11, 1.08], [0.06, 0.13, 0.055, 0.06, 1], [0.09, 0.14, 0.035, 0.038, 0.85]], ngon(8), [0, 4], false, { crease: 1.1 }), c: HUE.rust, p: [0, 0, -0.045] },
   { geo: bar([[0.07, 0.135, 0.024, 0.024, 0.9], [0.17, 0.165, 0.024, 0.024, 1]], ngon(5), [0, 1], true), c: HUE.cream, world: FOAM, p: [0, 0, -0.045] },
   lump(0.036, HUE.cream, 0.18, 0.188, -0.06, [1, 1, 1], FOAM), lump(0.036, HUE.cream, 0.196, 0.158, -0.03, [1, 1, 1], FOAM),
