@@ -87,7 +87,7 @@ const SHAPES: Record<string, Shape> = {
   ...Object.fromEntries((['starter', 'copper', 'mithril'] as const).map((t) => [`rod_${t}`, { pose: 'face', parts: () => rodIconParts(t) } satisfies Shape])),
   bucket: { pose: 'stand', parts: () => bucketParts(false) },
   bucket_full: { pose: 'stand', parts: () => bucketParts(true) },
-  watering_can: { pose: 'stand', turn: 0.2, parts: () => canParts() },
+  watering_can: { pose: 'stand', turn: 0.62, parts: () => canParts() },
   ore: { pose: 'stand', parts: (k) => ore(k) },
   coal: { pose: 'stand', parts: (k) => ore(k, true) },
   nugget: { pose: 'stand', parts: (k) => nugget(k) },
