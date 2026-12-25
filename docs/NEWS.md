@@ -1,3 +1,4 @@
+25 Dec 2026 (not live yet): all twenty crops on your land have new models with their own half grown look.
 25 Dec 2026 (not live yet): the crops on your land are rebuilt: ten vegetables and grains with four clear growth stages.
 25 Dec 2026 (not live yet): seed bags redrawn as a clear sack with the crop in front; every sapling has its own crown.
 25 Dec 2026 (not live yet): fishing looks better up close: a real wooden rod that bends in one curve, bigger casts and pulls, closer view of your doll.
