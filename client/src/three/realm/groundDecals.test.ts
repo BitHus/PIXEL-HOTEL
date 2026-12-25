@@ -1,6 +1,6 @@
 // ST3-4: ground decals are seeded (same land = same decals), at the asked rates, never on paths, plants, plots or covered tops.
 import { describe, expect, it } from 'vitest';
-import { decodeRealm, getCell, newRealmTerrain, REALM_CHUNK, setCell, tavernPlot, topSolid } from '@pixel-hotel/shared';
+import { decodeRealm, getCell, newRealmTerrain, REALM_BASE_PALETTE, REALM_CHUNK, REALM_GEN2_KINDS, setCell, tavernPlot, topSolid } from '@pixel-hotel/shared';
 import { decalGround, decalHash, decalsForCell, decalsForChunk, type Decal, type DecalGround } from './groundDecals.ts';
 import { decalMeshData } from './groundDecals3d.ts';
 
@@ -20,8 +20,12 @@ describe('decal placement', () => {
   it('grounds: only grass, dirt, sand and stone families', () => {
     expect(decalGround('grass')).toBe('grass');
     expect(decalGround('t:dirt')).toBe('dirt');
-    expect(decalGround('sand')).toBe('sand');
-    expect(decalGround('cobble')).toBe('stone');
+    expect(decalGround('t:sand')).toBe('sand');
+    expect(decalGround('t:cobble')).toBe('stone');
+    expect(decalGround('t:moss')).toBe('grass');
+    expect(decalGround('t:heath')).toBe('grass');
+    for (const k of ['grass', 't:dirt', 't:stone', 't:sand', 't:cobble', 't:moss', 't:heath']) expect([...REALM_BASE_PALETTE, ...REALM_GEN2_KINDS], k).toContain(k); // the names the land really uses
+    for (const k of ['sand', 'cobble', 'moss', 'heath']) expect(decalGround(k), `placed ${k}`).toBeNull();
     for (const k of ['path', 'tilled', 'lava', 'bedrock', 'air', 'planks', 'stone@2', '']) expect(decalGround(k)).toBeNull();
   });
 

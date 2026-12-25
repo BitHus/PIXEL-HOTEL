@@ -33,19 +33,20 @@ export const DECAL_RATES: Readonly<Record<DecalGround, { rate: number; mix: read
   stone: { rate: 1 / 12, mix: [['pebble', 1]] },
 };
 
-/** The decal ground of a realm kind, or null (path, tilled soil, lava, placed blocks, stairs...). */
+/** The decal ground of a realm kind, or null (path, tilled soil, lava, placed blocks, stairs...). The land's own ground has the 't:' prefix
+ *  (shared realm/grid.ts; only grass has none); without it the name is a block a player placed, and that stays clean. */
 export function decalGround(kind: string): DecalGround | null {
   switch (kind) {
     case 'grass':
-    case 'moss':
-    case 'heath':
+    case 't:moss':
+    case 't:heath':
       return 'grass';
     case 't:dirt':
       return 'dirt';
-    case 'sand':
+    case 't:sand':
       return 'sand';
     case 't:stone':
-    case 'cobble':
+    case 't:cobble':
       return 'stone';
     default:
       return null;
