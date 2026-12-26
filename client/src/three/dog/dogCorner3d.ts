@@ -13,7 +13,7 @@ import { IRON, slab, tileRoof, timberPost, WOOD, WOOD_DARK, WOOD_LIGHT } from '.
 import { townLook3d } from '../square/townDress3d.ts';
 import { shell, tint, tube } from '../square/townPieces3d.ts';
 import { DogBody } from './dogBody3d.ts';
-import { dogNameField, NAME_RULE } from './dogName.ts';
+import { dogNameField, dogNameRow, NAME_RULE } from './dogName.ts';
 
 /** Maud's look comes from this guest seed. */
 const MAUD = 4;
@@ -50,11 +50,14 @@ function corner(snow: boolean): THREE.Group {
   const k = kennel(snow);
   k.position.set(0.8, 0, 0.62);
   g.add(k);
+  // A dark woollen blanket on the straw: the sandy dog stands out against it (its own colours stay as the owner approved them).
   const straw = tint('butter', 'oak', 0.35);
-  cyl(g, 0.56, 0.62, 0.03, straw, DOG_AT.x, 0, DOG_AT.z, 9);
+  cyl(g, 0.6, 0.66, 0.03, 'navy', DOG_AT.x, 0, DOG_AT.z, 12);
+  cyl(g, 0.52, 0.52, 0.012, 'slate', DOG_AT.x, 0.03, DOG_AT.z, 12);
+  cyl(g, 0.44, 0.44, 0.012, 'navy', DOG_AT.x, 0.038, DOG_AT.z, 12);
   for (let i = 0; i < 9; i++) {
     const a = i * 2.4;
-    shell(g, 0.34, 0.02, 0.035, straw, DOG_AT.x + Math.cos(a) * 0.52, 0.02, DOG_AT.z + Math.sin(a) * 0.45).rotation.y = a * 1.7;
+    shell(g, 0.34, 0.02, 0.035, straw, DOG_AT.x + Math.cos(a) * 0.7, 0.005, DOG_AT.z + Math.sin(a) * 0.62).rotation.y = a * 1.7;
   }
   // The water bowl, and a post with a hook for the lead.
   tube(g, 0.17, 0.13, 0.1, IRON, 2.1, 0, 1.72, 8);
@@ -115,7 +118,7 @@ export function createDogCorner(h: DogCornerHooks, parent: THREE.Object3D, snow:
         const field = dogNameField(name);
         const yes = await confirmBuy(h.ui, {
           name: 'The town spaniel', title: 'Give this dog a home?', yes: 'Adopt', no: 'Not now', price: view.price, gold: h.gems(),
-          detail: 'It follows you, rests by your tavern fire, and digs up small things outdoors. Its name:', extra: field,
+          detail: 'It follows you, rests by your tavern fire, and digs up small things outdoors.', extra: dogNameRow(field),
         });
         if (yes !== true) return;
         name = field.value;
