@@ -57,6 +57,16 @@ export const PIE_Y = 0.078;
 export function pieDish(g: G): void {
   skin(g, [[0.105, 0], [0.152, 0.062], [0.166, 0.074], [0.156, 0.086], [0.14, 0.076], [0.1, 0.02], [0, 0.016]], 12, (b) => (b === 1 || b === 2 || b === 3 ? 'rust' : 'clay'));
 }
+/** The long oven dish: china, a painted line, an ear at each end; the glaze lies at OVEN_Y. */
+export const OVEN_Y = 0.07;
+export function ovenDish(g: G, sauce: C): void {
+  const st: Station[] = [[0.148, 0, 0.088], [0.17, 0.03, 0.108], [0.178, 0.056, 0.115], [0.19, 0.092, 0.126], [0.172, 0.092, 0.108], [0.16, 0.05, 0.098]];
+  skin(g, st, 14, (b) => (b === 1 ? RIM : CHINA));
+  for (const s of [-1, 1]) put(g, new THREE.TorusGeometry(0.034, 0.013, 4, 5, Math.PI), CHINA, s * 0.174, 0.078, 0).rotation.set(Math.PI / 2, 0, -s * Math.PI / 2);
+  const glazed = put(g, new THREE.CircleGeometry(1, 14), sauce, 0, OVEN_Y, 0, true);
+  glazed.rotation.x = -Math.PI / 2;
+  glazed.scale.set(0.168, 0.104, 1);
+}
 
 // ---- small things ----
 /** A soft curl of steam (see-through, no shadow). */

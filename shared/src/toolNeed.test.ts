@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { kitInHand } from './toolClass.ts';
 import { GEAR_PIECES } from './gear.ts';
 import { canForge, forgePiece, nextPiece } from './forge.ts';
 import { createNewPlayer } from './newPlayer.ts';
@@ -85,23 +86,26 @@ describe('rules refuse without the tool', () => {
     const s0 = made();
     const s = { ...s0, player: { ...s0.player, level: Math.max(MINE_UNLOCK_LEVEL, s0.player.level) } };
     expect(startMine(s, 7, 1, 1000)).toBeNull();
-    const ok = startMine(withGear(s, ['basic_pickaxe']), 7, 1, 1000);
+    expect(startMine(withGear(s, ['basic_pickaxe']), 7, 1, 1000)).toBeNull(); // in the bag is not enough
+    const ok = startMine(giveBasicTools(s, 'pickaxe'), 7, 1, 1000);
     expect(ok).not.toBeNull();
   });
   it('a park tree needs an axe', () => {
     const s = made();
     expect(chop(s, 0, 10_000, seededRng(1))).toBeNull();
-    expect(chop(withGear(s, ['basic_axe']), 0, 10_000, seededRng(1))).not.toBeNull();
+    expect(chop(withGear(s, ['basic_axe']), 0, 10_000, seededRng(1))).toBeNull(); // in the bag is not enough
+    expect(chop(giveBasicTools(s, 'axe'), 0, 10_000, seededRng(1))).not.toBeNull();
   });
 });
 
 describe('the hand (toolProblem)', () => {
   const p = (gear: GearId[], hand: 'rod' | 'axe' | 'weapon' | null = null) => ({ gear, equipped: { ...newEquipped(true), hand } });
-  it('the brake is off in this package: owning is enough and the crypt asks for nothing', () => {
-    expect(HAND_REQUIRED).toBe(false);
-    expect(toolProblem(p(['basic_rod']), 'rod')).toBeNull();
-    expect(toolProblem(p([]), 'rod')).toBe('missing');
-    expect(toolProblem(p([]), 'weapon')).toBeNull();
+  it('is on (owner 26 Dec); with the brake pulled owning is enough and the crypt asks for nothing', () => {
+    expect(HAND_REQUIRED).toBe(true);
+    expect(toolProblem(p(['basic_rod']), 'rod')).toBe('not_held');
+    expect(toolProblem(p(['basic_rod']), 'rod', false)).toBeNull();
+    expect(toolProblem(p([]), 'rod', false)).toBe('missing');
+    expect(toolProblem(p([]), 'weapon', false)).toBeNull();
   });
   it.each(NEEDED_TOOLS)('hand rule on, %s: missing, in the bag, wrong tool held, right tool held', (slot) => {
     const other = slot === 'axe' ? 'rod' : 'axe';
@@ -163,7 +167,7 @@ describe('SAVE 71 -> 72: nobody loses or is locked out of anything', () => {
   it('everything else in the save is the same: gems, bag, hotbar, clothes, look, rooms and a mine visit under way', () => {
     const s0 = withGear({ ...old(), hotbar: ['turnip_seed', null, null, null, null, null] }, ['steel_pickaxe', 'iron_armor']);
     const rich = { ...s0, player: { ...s0.player, level: 8, materials: { ...s0.player.materials, turnip_seed: 4, copper_ore: 9 } } };
-    const going = startMine(rich, 7, 1, 1000)!;
+    const going = startMine({ ...rich, player: { ...rich.player, equipped: { ...rich.player.equipped, hand: 'pickaxe' } } }, 7, 1, 1000)!;
     const busy: GameState = { ...going.state, run: going.run };
     const s = load(at71(busy));
     const { gear, equipped, ...player } = s.player;
@@ -199,5 +203,14 @@ describe('staging', () => {
     const s = withGear(made(), ['basic_rod', 'basic_axe', 'basic_pickaxe', 'basic_sword']);
     expect(stageFacts(s).used).not.toContain('workshop');
     expect(stageFacts(withGear(s, ['copper_axe'])).used).toContain('workshop');
+  });
+});
+
+describe('blocks and the hand (kitInHand)', () => {
+  const kit = { pickaxe: 'iron', axe: 'steel', shovel: 'copper' } as const;
+  it('only the tool in the hand helps a block hit; the fist and other things help none', () => {
+    expect(kitInHand(kit, 'axe')).toEqual({ pickaxe: 'hand', axe: 'steel', shovel: 'hand' });
+    for (const h of [null, 'rod', 'weapon', 'dirt']) expect(kitInHand(kit, h)).toEqual({ pickaxe: 'hand', axe: 'hand', shovel: 'hand' });
+    expect(kitInHand(kit, null, false)).toBe(kit);
   });
 });

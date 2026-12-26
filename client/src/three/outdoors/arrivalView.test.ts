@@ -30,6 +30,8 @@ describe('square arrival view (SQ2 FIRST VIEW; was FIXLIST tester 3 Dec evening 
     for (const p of squareArrivalSpots()) expect(squareArrivalYaw(room, p)).toBe(SQUARE_ARRIVAL_YAW);
     expect(squareArrivalYaw(room, { x: 24 * BUILD_CELL, y: 2 * BUILD_CELL })).toBeNull();
     expect(squareArrivalYaw({ ...room, id: 1 }, at)).toBeNull();
+    expect(squareArrivalYaw(room, squareTavernArrival())).toBeNull();
+    expect(squareArrivalYaw(room, squareTavernArrival(), true)).toBe(SQUARE_PHONE_YAW);
   });
 
   it('the zoom span is the town plus a 2-cell ring', () => {

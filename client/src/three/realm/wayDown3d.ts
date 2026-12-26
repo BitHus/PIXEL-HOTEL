@@ -406,7 +406,7 @@ export function createWayDownSlot(h: WayDownHooks): WayDownSlot {
     const p = await h.api.getPlayer();
     const lock = mineLockText(p.level);
     if (lock) return h.toast(`The mine: ${lock}`);
-    if (await needsTool({ api: h.api, toast: h.toast, afterTake: () => void goMine() }, 'pickaxe')) return; // TOOLS 21 DEC: the free pickaxe first ('Take it')
+    if (await needsTool({ api: h.api, toast: h.toast, afterTake: () => void goMine() }, 'pickaxe')) return; // the pickaxe in the hand first
     const depth = await askMineEntry(h.ui, p);
     if (depth === null) return;
     await h.leaveRealm();
@@ -417,6 +417,7 @@ export function createWayDownSlot(h: WayDownHooks): WayDownSlot {
 
   /** The crypt steps: the key (free under its cost) and the lunch box, as crypt3d askEnter; a yes leaves the realm and starts the run. */
   async function goCrypt(): Promise<void> {
+    if (await needsTool({ api: h.api, toast: h.toast, afterTake: () => void goCrypt() }, 'weapon')) return;
     const asked = await askCryptRun(h.api, h.ui, h.toast, h.leaveRealm);
     if (!asked) return;
     if (!asked.run) return h.toast('The crypt cannot be entered now.');

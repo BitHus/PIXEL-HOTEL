@@ -24,6 +24,7 @@ import { newRealm } from '../state.ts';
 import { baseCell, findSpawn } from '../terrain.ts';
 import { always, realmKit } from '../testKit.ts';
 import { chopRealmTree, realmTrees, realmTreeTrunkCells } from '../trees.ts';
+import { giveBasicTools } from '../../toolNeed.ts';
 import { findRealmPath, setRealmTrunks, standable, steps } from '../walk.ts';
 import { regionAt } from '../water.ts';
 import { realmWaterFlow } from '../waterFlow.ts';
@@ -273,7 +274,7 @@ describe('gen 4: the find and the trees', { timeout: 60_000 }, () => {
     s = { ...s, player: { ...s.player, gear: withBasicTools(s.player.gear) } };
     let felled = false;
     for (let i = 1; i < 40 && !felled; i++) {
-      const r = chopRealmTree(s, g, t, i * 5000, 0, always(0.5), null);
+      const r = chopRealmTree(giveBasicTools(s, 'axe'), g, t, i * 5000, 0, always(0.5), null);
       if (!r.ok) throw new Error(r.problem);
       s = r.state;
       felled = r.kind === 'felled';

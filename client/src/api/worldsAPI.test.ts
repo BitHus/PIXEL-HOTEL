@@ -88,6 +88,7 @@ describe('own worlds through the GameAPI', () => {
     await act('trees', () => api.getRealmTrees());
     t += 9 * 86_400_000;
     await act('harvest', () => api.realmHit(ground(0, 1)));
+    await api.holdTool('axe');
     for (let i = 0; i < 12; i++) await act('chop', () => api.realmChop(ground(-2, 0)));
     await act('drops', () => api.realmDropsStep(100));
     // Water: dig a pit beside the bank, fill the bucket at the shore, pour it in the pit.
@@ -100,6 +101,7 @@ describe('own worlds through the GameAPI', () => {
     const back = api.realmBody!;
     api.realmBody = { x: shore!.x + 1.5, y: stand, z: shore!.z + 0.5 };
     await act('fill', () => api.realmFill(shore!));
+    await api.holdTool('rod');
     await act('fish', () => api.realmFish(shore!));
     await act('fishStop', () => api.fishStop());
     await act('stock', () => api.realmStock('pebble_perch'));

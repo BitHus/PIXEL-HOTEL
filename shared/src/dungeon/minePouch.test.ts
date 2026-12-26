@@ -108,7 +108,7 @@ describe('mine pouches: opening', () => {
 
 describe('mine pouches: paid at home', () => {
   const player = (): GameState => {
-    const s = giveBasicTools(createNewPlayer(undefined, 0));
+    const s = giveBasicTools(createNewPlayer(undefined, 0), 'pickaxe');
     return { ...s, player: { ...s.player, level: 5 } };
   };
 
@@ -200,7 +200,7 @@ describe('the mine chest (R21-CHEST-1c): one ladder chest in the vault', () => {
   });
 
   it('is paid at home as a mine chest: the mine table with one floor roll more, never gems, the card gets the extra roll', () => {
-    const s = giveBasicTools(createNewPlayer(undefined, 0));
+    const s = giveBasicTools(createNewPlayer(undefined, 0), 'pickaxe');
     const events: DungeonRun['events'] = [{ t: 'pouch_open', id: 3, tier: 'silver', x: 40, y: 50, chest: true }];
     const g = grantRunSurprises(s, { events, floor: 5 }, seededRng(4), 5);
     expect(g.opened[0]).toMatchObject({ source: 'mine_chest', tier: 'silver', depth: 5, first: false, extraFloorRoll: true });

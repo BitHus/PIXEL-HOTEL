@@ -83,10 +83,11 @@ export function dogDig(state: GameState, place: DogPlace, now: number, rng: Rng)
 }
 
 // ---------- Maud's corner at the castle square ----------
-/** Its footprint (cells): the open green just outside your tavern's door, where nothing hides it from the camera. The kennel stands at the back, the dog and Maud in front of it. */
-export const DOG_CORNER = { col: 34, row: 7, w: 3, d: 2 } as const;
+/** Its footprint (cells): the open paving between the fountain and the barrel stall, in view when you step out of your tavern
+ * (26 Dec: at the tavern door the stall's roof hid it on a phone and took the taps). The kennel stands at the back, the dog and Maud in front of it. */
+export const DOG_CORNER = { col: 28, row: 11, w: 3, d: 2 } as const;
 export const DOG_CORNER_UID = -3991;
-/** Where you stand to meet the dog (px): on its left, clear of the birch, so nothing hides the two of you. */
+/** Where you stand to meet the dog (px): on its left, so nothing hides the two of you. */
 export const dogCornerFront = (): Point => ({ x: (DOG_CORNER.col - 0.5) * BUILD_CELL, y: (DOG_CORNER.row + 1.5) * BUILD_CELL });
 
 /** The square scene with the corner as one more blocking piece (like the festival's booth). Pure: a new scene. */

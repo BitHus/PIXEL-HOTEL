@@ -9,7 +9,7 @@ import { C as CHARM, taper, withCharmDetail } from '../fx/charmGeo.ts';
 import { CRUMB, cutBread, cutLoaf, doughHeap, kroketRoll, TONE } from './bakedFood3d.ts';
 import { cy, glassShell, put, skin, solid, sp, type C } from './carryKit.ts';
 import {
-  blob, board, BOARD_Y, boneIn, bowl, chunk, crust, CRUST_Y, curl, dome, ears, fish, fishPicture, flecks, herb, hoop, leaf, lying, openCrust, PIE_Y, pieDish, pieWedge, plate, PLATE_Y, pot, set, SOUP_Y, sunk, turnipHalf, veg, type Veg,
+  blob, board, BOARD_Y, boneIn, bowl, chunk, crust, CRUST_Y, curl, dome, ears, fish, fishPicture, flecks, herb, hoop, leaf, lying, openCrust, OVEN_Y, ovenDish, PIE_Y, pieDish, pieWedge, plate, PLATE_Y, pot, set, SOUP_Y, sunk, turnipHalf, veg, type Veg,
 } from './dishParts3d.ts';
 
 type G = THREE.Group;
@@ -540,20 +540,28 @@ function rootRoast(g: G, id: Veg): void {
   for (const [x, z, a] of [[-0.055, 0.128, 0.3], [0.03, 0.122, 1]] as const) chunk(g, 0.042, bit, x, Y + 0.018, z, a, 0.12);
   herb(g, 0.115, Y + 0.012, -0.06, 0.4);
 }
-/** A whole fruit in a shining pool of glaze on a gold-rimmed plate. */
+/** A long oven dish with two ears and a painted line, full of glazed fruit: the dish of the bag picture (26 Dec; it was a whole fruit on a
+ *  round plate). The fill differs per fruit: berries in a heap, strips of pepper, pumpkin wedges, melon slices with their rind. */
 function fruitGlaze(g: G, id: Veg): void {
-  plate(g, 'gold');
-  dome(g, 0.14, solid(CHARM.butter, 0.35), 0, Y - 0.001, 0, [1, 0.07, 1], 12, 2);
-  if (id === 'pepper') {
-    set(veg(g, id, 0.2), -0.12, Y + 0.056, -0.035, 0.2, -FLAT + 0.08);
-    set(veg(g, id, 0.17), 0.1, Y + 0.046, 0.065, Math.PI + 0.1, -FLAT + 0.08);
-    glaze(g, [[-0.01, Y + 0.108, -0.045], [0.02, Y + 0.09, 0.06]]);
-    return;
-  }
-  set(veg(g, id, 0.15), 0, Y - 0.002, 0, 0.3);
-  // the glaze runs down from the top
-  if (id !== 'berry') for (const [a, l] of [[0.4, 0.05], [1.9, 0.07], [3.3, 0.045], [4.9, 0.065]] as const) blob(g, 0.016, 'butter', 0.09 * Math.cos(a), Y + 0.105, -0.09 * Math.sin(a), [1, l / 0.03, 0.8], 5, 3).rotation.set(Math.sin(a) * 0.6, 0, Math.cos(a) * 0.6);
-  else glaze(g, [[-0.03, Y + 0.145, 0.02], [0.055, Y + 0.078, 0.05], [-0.06, Y + 0.075, 0.03]]);
+  ovenDish(g, solid(id === 'berry' ? '#4a1c3a' : '#8a3416', 0.4));
+  const arc = (r: number, t: number, len: number, c: C, x: number, y: number, z: number, turn: number, lean = 0): void =>
+    void put(g, new THREE.TorusGeometry(r, t, 4, 4, len), c, x, y, z, true).rotation.set(-FLAT + lean, 0, turn);
+  const T = OVEN_Y + (id === 'berry' ? 0 : 0.01);
+  if (id === 'berry')
+    for (const [x, z, y, c] of [[-0.115, 0.02, 0, 'navy'], [-0.07, -0.045, 0, 'crimson'], [-0.062, 0.05, 0, 'plum'], [-0.01, -0.052, 0, 'navy'], [0, 0.055, 0, 'crimson'], [0.055, -0.045, 0, 'plum'], [0.065, 0.045, 0, 'navy'], [0.118, 0, 0, 'red'], [-0.06, 0.002, 0.03, 'red'], [-0.002, 0.004, 0.036, 'plum'], [0.056, 0.002, 0.03, 'navy']] as const)
+      put(g, new THREE.IcosahedronGeometry(0.034), c, x, T + 0.012 + y, z, true).rotation.set(x * 30, z * 40, 0);
+  else if (id === 'pepper')
+    for (const [x, z, turn, c, y] of [[-0.1, 0.045, 0.3, 'red', 0], [-0.03, -0.03, 2.6, 'crimson', 0], [0.05, 0.05, 0.9, 'red', 0], [0.11, -0.02, 2.2, 'crimson', 0], [-0.07, -0.02, 1.2, 'orange', 0.014], [0.03, 0.02, 0.2, 'orange', 0.02], [-0.11, 0.01, 1.8, 'green', 0.016], [0.09, 0.03, 1.5, 'green', 0.02]] as const)
+      arc(0.045, 0.013, 2, c, x, T + 0.008 + y, z, turn);
+  else if (id === 'pumpkin')
+    for (const [x, z, turn, c, y] of [[-0.1, 0.03, 0.4, 'orange', 0], [-0.045, -0.03, 0.9, 'rust', 0], [0.015, 0.035, 0.3, 'orange', 0.004], [0.065, -0.03, 1, 'orange', 0], [0.115, 0.03, 0.5, 'rust', 0], [-0.03, 0.01, 1.3, 'orange', 0.026], [0.06, 0.012, 0.2, 'orange', 0.026]] as const)
+      arc(0.04, 0.024, 2.1, c, x, T + 0.012 + y, z, turn, 0.25);
+  else
+    for (let i = 0; i < 5; i++) {
+      const x = -0.115 + i * 0.05;
+      arc(0.05, 0.021, 2.6, i % 2 ? 'orange' : 'butter', x, T + 0.004, 0.02, -0.75, 0.55);
+      if (i % 2 === 0) arc(0.076, 0.009, 2.6, 'green', x, T + 0.004, 0.02, -0.75, 0.55);
+    }
 }
 /** Every fish pie is the SAME golden pie (owner 24 Dec: no whole fish on a crust). Which fish is in it shows on the round pastry badge in the
  *  middle: a small flat picture of that fish in its own colours, lying flat so it reads from every side. The bag icon has the same badge. */

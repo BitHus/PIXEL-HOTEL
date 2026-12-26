@@ -1060,7 +1060,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       }
       case 'served':
         // SERVING LOOP 4 DEC: a puff of foam where a mug lands, a curl of steam over a plate (the clink sound is audioMap3d 'serve').
-        h.particles?.burst(isDrinkId(e.item) ? 'foam' : 'steam', e.spot.x / U, SERVED_FOAM_Y, e.spot.y / U, 8);
+        if (isDrinkId(e.item)) h.particles?.burst('foam', e.spot.x / U, SERVED_FOAM_Y, e.spot.y / U, 8);
+        else h.particles?.burst('wisp', e.spot.x / U, SERVED_FOAM_Y, e.spot.y / U, 6);
         feast.served(store.view.guests.find((g) => g.id === e.guestId) ?? e.spot);
         guests.served(e.guestId, isDrinkId(e.item), e.perfect); // a cheer before the first sip; perfect pour = raised mug
         haptic('serve'); // HF1: a soft tick as the mug lands (the pay buzz follows when the coins reach the pill)

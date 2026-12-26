@@ -10,7 +10,7 @@ let t = 1000;
 const clock = (): number => t;
 
 function player(level: number, extra: Partial<GameState> = {}): GameState {
-  const s = applyChange(giveBasicTools(createNewPlayer(undefined, 0)), { reason: 'debug', gems: 400 }, 0)!;
+  const s = applyChange(giveBasicTools(createNewPlayer(undefined, 0), 'pickaxe'), { reason: 'debug', gems: 400 }, 0)!;
   return { ...s, playerCreated: true, player: { ...s.player, level, xp: level >= 3 ? 40 : 0 }, ...extra };
 }
 
@@ -76,6 +76,7 @@ describe('the mine through the GameAPI', () => {
     expect(await forge.forge('iron_sword')).toBeNull(); // needs the copper sword first
     expect(await forge.forge('copper_sword')).toEqual([{ itemId: 'copper_sword', count: 1, rank: 'common' }]);
     expect((await forge.getPlayer()).gear).toEqual(['basic_rod', 'basic_axe', 'basic_pickaxe', 'copper_sword']);
+    await forge.holdTool('weapon');
     const dungeon = await forge.dungeonStart();
     expect(dungeon?.player).toMatchObject({ attackMin: 5 + 1, attackMax: 7 + 1 }); // level 3: +1 from level 2
     const end2 = forge.snapshot();

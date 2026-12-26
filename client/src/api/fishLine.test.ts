@@ -9,7 +9,7 @@ const lakeId = (api: LocalGameAPI): Promise<number> => api.getPlayer().then((p) 
 /** At the park lake with a line in the water; `chest` = a chest of that tier on it. */
 async function fishing(chest: 'gold' | null, memo: FishChestMemo | null = null, first = false): Promise<LocalGameAPI> {
   const state: GameState = { ...createNewPlayer(undefined, 0), playerCreated: true };
-  const api = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(giveBasicTools(state), 0) }), () => 1000, seededRng(4)).api;
+  const api = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(giveBasicTools(state, 'rod'), 0) }), () => 1000, seededRng(4)).api;
   await api.enterRoom(await lakeId(api));
   const s = (await api.fishStart())!;
   const { chest: _c, chestFirst: _f, ...plain } = s;

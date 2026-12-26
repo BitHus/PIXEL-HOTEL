@@ -3,7 +3,7 @@
 // In your tavern it goes and rests by the fire, away from the cat's rug. Outdoors it now and then stops, sniffs and digs something up
 // (GameAPI.dogDig: the rules and the daily limit live there). A tap pets it, with Rename in the line. Where it stands is never saved.
 import * as THREE from 'three';
-import { buildNavGrid, catStools, doorY, doorZoneRect, dogOf, getMaterialType, rankOf, roomBlockers, type DogPlace, type GameAPI, type NavGrid, type Player, type Point } from '@pixel-hotel/shared';
+import { buildNavGrid, catStools, doorY, doorZoneRect, dogOf, getMaterialType, rankOf, roomBlockers, type DogPlace, type GameAPI, type MaterialId, type NavGrid, type Player, type Point } from '@pixel-hotel/shared';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { Sfx3d } from '../audio/audioMap3d.ts';
@@ -65,6 +65,12 @@ export interface Dog3dHooks {
   found(): void;
 }
 
+/** 'a bone', 'some clay': a find in the middle of a sentence. */
+export function dugName(item: MaterialId): string {
+  const name = getMaterialType(item).name.toLowerCase();
+  return `${['bone', 'pine_bough', 'turnip_seed'].includes(item) ? 'a' : 'some'} ${name}`;
+}
+
 export function setupDog3d(h: Dog3dHooks) {
   let name: string | null = null;
   let body: DogBody | null = null;
@@ -85,6 +91,7 @@ export function setupDog3d(h: Dog3dHooks) {
   /** You: standing still since (s), where you were, and the spot beside you it goes to (null = none is free). */
   let meStood = 0;
   const meWas = { x: 0, z: 0 };
+  let wasAngling = false;
   let beside: { x: number; z: number } | null | undefined;
 
   function nextWait(): number {
@@ -111,13 +118,20 @@ export function setupDog3d(h: Dog3dHooks) {
     const [c, r] = [Math.floor((x * U) / g.cell), Math.floor((z * U) / g.cell)];
     return c >= 0 && r >= 0 && c < g.cols && r < g.rows && !g.blocked[r * g.cols + c];
   }
-  /** The free side of you (left or right on the screen) nearest to the dog. */
+  /** The free side of you (left or right on the screen) nearest to the dog. With the rod in your hand it keeps to the right or behind you:
+   *  the catch is held up on the left (play test 26 Dec: the dog sat in front of the fish). */
   function sideOf(me: THREE.Vector3): { x: number; z: number } | null {
     const a = h.yaw();
+    if (angling()) {
+      const at2 = (right: number, near: number) => ({ x: me.x + (right * Math.cos(a) + near * Math.sin(a)) * BESIDE, z: me.z + (-right * Math.sin(a) + near * Math.cos(a)) * BESIDE });
+      return [at2(1, 0.1), at2(0.75, -0.75), at2(0, -1.1), at2(-0.75, -0.95)].find((p) => free(p.x, me.y, p.z)) ?? null;
+    }
     const spots = [-1, 1].map((s) => ({ x: me.x + (s * Math.cos(a) + 0.25 * Math.sin(a)) * BESIDE, z: me.z + (-s * Math.sin(a) + 0.25 * Math.cos(a)) * BESIDE }));
     spots.sort((p, q) => Math.hypot(p.x - at.x, p.z - at.z) - Math.hypot(q.x - at.x, q.z - at.z));
     return spots.find((p) => free(p.x, me.y, p.z)) ?? null;
   }
+
+  const angling = (): boolean => h.me.c.heldBagTool === 'rod';
 
   function planRest(): Point[] {
     const { view } = h;
@@ -175,7 +189,7 @@ export function setupDog3d(h: Dog3dHooks) {
       if (!item) return;
       body?.pat();
       h.sfx('collect');
-      h.toast([`${who} dug up `, { name: getMaterialType(item).name, rank: rankOf(item) }, '.']);
+      h.toast([`${who} dug up `, { name: dugName(item), rank: rankOf(item) }, '.']);
       h.found();
     });
     return 'stand';
@@ -219,6 +233,10 @@ export function setupDog3d(h: Dog3dHooks) {
       meStood = Math.hypot(me.position.x - meWas.x, me.position.z - meWas.z) > 0.002 ? 0 : meStood + dt;
       meWas.x = me.position.x;
       meWas.z = me.position.z;
+      if (wasAngling !== angling()) {
+        wasAngling = !wasAngling;
+        beside = undefined;
+      }
       if (meStood < BESIDE_AFTER_S) beside = undefined;
       else if (beside === undefined) beside = sideOf(me.position);
       if (beside) {

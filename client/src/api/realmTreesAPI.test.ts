@@ -10,7 +10,7 @@ const clock = (): number => t;
 function open() {
   const s0 = createNewPlayer(undefined, 0);
   const s: GameState = { ...applyChange(s0, { reason: 'debug', materials: { oak_sapling: 3 } }, 0)!, playerCreated: true };
-  return LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(giveBasicTools(s), 0) }), clock, seededRng(7)).api;
+  return LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(giveBasicTools(s, 'axe'), 0) }), clock, seededRng(7)).api;
 }
 
 describe('realm trees through the GameAPI', () => {

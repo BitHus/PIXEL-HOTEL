@@ -11,7 +11,6 @@ import './fishCalm3d.css';
 import { createDoorWatch, matMiddle, OUT_RIGHT, tapsDoorway, type DoorHere } from './doorIntent.ts';
 import { bagBait, recordBagCatch, refreshBagBait, setBagFishRecords } from './bagBait.ts';
 import * as THREE from 'three';
-import type { NeededTool } from '@pixel-hotel/shared';
 import {
   atJetty, AXE_COOLDOWN_MS, bandOdds, getSurpriseSource, escapeText, BASE_CATCH_TYPES, FISH_REEL_FULL, FISH_REEL_START, bobberState, dragRoom, fishTopSpeed, FISH_STREAK_N, CHOP_REACH_PX, FISH_NIBBLE_PULSE_MS, FISH_TICK_MS, PALETTE, RANK_COLORS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, weighInTalkLine, weighInView, type WeighInView,
   isPaletteName, nearestPondCast, pondRoom, onParkGate, paletteColor, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type FishInput, type FishUpdate, type FishBait, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type RealmCell, type RealmGrid, type Room,
@@ -104,8 +103,6 @@ interface Tree3d {
 }
 
 export interface Lake3dHooks {
-  /** TOOLS 21 DEC: a free tool was taken here (the rod goes into the hand). */
-  toolTaken?(slot: NeededTool): Promise<void>;
   api: GameAPI;
   ui: HTMLElement;
   scene: THREE.Object3D;
@@ -156,7 +153,7 @@ const TREE_FADE_WALK = 0.35;
 
 export function setupLake3d(h: Lake3dHooks) {
   const { api, me, toast } = h;
-  const takeHooks = { api, toast, afterTake: (slot: NeededTool) => void (h.toolTaken ? h.toolTaken(slot) : h.afterChange()) };
+  const takeHooks = { api, toast, afterTake: () => h.afterChange() };
   const group = new THREE.Group();
   const HAND_AT = new THREE.Vector3();
   const makeShow = (scene: THREE.Object3D) => setupCatchShow3d({ scene, ui: h.ui, anchor: () => me.c.root.position, headTop: () => me.c.headTopY(), hand: () => me.c.socket('handL').getWorldPosition(HAND_AT) });

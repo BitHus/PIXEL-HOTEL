@@ -41,8 +41,8 @@ import {
   BUILD_CELL,
   hitsToBreak,
   HAND_KIT,
-  hasTool,
   toolKitOf,
+  kitInHand,
   type ToolKit,
   realmSweepPreview,
   hoeRowLength,
@@ -108,7 +108,7 @@ import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { guideBlockEvents } from '../game/guideEvents3d.ts';
 import { stageOpen } from '../game/stageStore.ts';
 import { fieldCard3dFor } from '../game/fieldCard3d.ts';
-import { createToolFlash, toolInHand } from '../game/toolInHand.ts';
+import { toolInHand } from '../game/toolInHand.ts';
 import { waitImpact } from '../people/strike.ts';
 import type { Lake3d } from '../game/lakePlay3d.ts';
 import { floatAbove } from '../people/blocky/heights.ts';
@@ -654,8 +654,8 @@ export function setupRealm3d(h: Realm3dHooks) {
   let tier: SweepTier = 'hand';
   /** WG10: the owned tools (pickaxe, axe, shovel tiers): the crack bar's hits and the tool shown in the hand. */
   let kit: ToolKit = HAND_KIT;
-  let ownsRod = false;
-  const flashTool = createToolFlash(() => me.c);
+  /** 26 DEC: only the tool in the hand helps a hit (the API reads the same hand). `kit` = everything owned (the crop bed's shovel). */
+  const kitNow = (): ToolKit => kitInHand(kit, me.c.heldBagTool);
   /** GP3-5 hoe ghost: cells one seed tap plants (1 = no wide hoe or Sweep off). */
   let hoeLen = 1;
   let home: { x: number; y: number } | null = null;
@@ -1037,7 +1037,6 @@ export function setupRealm3d(h: Realm3dHooks) {
     bonus = realmReachBonus(player);
     tier = sweepTierOf(player.gear);
     kit = toolKitOf(player.gear);
-    ownsRod = hasTool(player.gear, 'rod');
     hoeLen = hoeRowLength(player.gear);
     await waterPlay.sync();
     await watering.sync(); // FV7: the watering can (watering on + forged)
@@ -1449,7 +1448,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         // W-B5: show the thock, chips and crack at once from what is known; the answer below confirms or rolls it back.
         const hardNow =
           realm && breakable(g, cell.x, cell.y, cell.z) && !realm.plants[realmKey(cell)] && inRealmReach(walker.feet, cell, bonus)
-            ? hitsToBreak(was, { tier: kit, quick: h.quickBreak() })
+            ? hitsToBreak(was, { tier: kitNow(), quick: h.quickBreak() })
             : null;
         const pr = realm ? predictHit(realmHitsNow(realm, cell, apiNow()), hardNow) : null;
         if (pr) {
@@ -1552,8 +1551,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         arrival.punched(); // I2a: the first punch ends the punch glow
         playToy(toy, note, cell);
         // O20: the strike (tool or fist) starts now; the sound, crack and chips land on its impact.
-        const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(was, kit, me.c.heldBagTool), reduced: prefersReducedMotion() });
-        flashTool(was, kit); // WG10: the picked tool in the hand
+        const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(was, kitNow(), me.c.heldBagTool), reduced: prefersReducedMotion() });
         walker.faceTo(cell.x + 0.5, cell.z + 0.5);
         await waitImpact(hitMs);
         if (!active) return res;
@@ -1571,8 +1569,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       }
       case 'broken': {
         playToy(toy, note, cell);
-        const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(was, kit, me.c.heldBagTool), reduced: prefersReducedMotion() });
-        flashTool(was, kit);
+        const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(was, kitNow(), me.c.heldBagTool), reduced: prefersReducedMotion() });
         walker.faceTo(cell.x + 0.5, cell.z + 0.5);
         await waitImpact(hitMs); // O20: the block breaks on the impact
         if (!active) return res;
@@ -1624,7 +1621,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       }
       case 'giant_hit': {
         // FV9: a giant takes GIANT_HITS punches: each one squashes it and knocks out a few leaves
-        const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(was, kit, me.c.heldBagTool), reduced: prefersReducedMotion() });
+        const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(was, kitNow(), me.c.heldBagTool), reduced: prefersReducedMotion() });
         walker.faceTo(res.centre.x + 0.5, res.centre.z + 0.5);
         await waitImpact(hitMs);
         if (!active) return res;
@@ -1635,7 +1632,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         break;
       }
       case 'giant_harvested': {
-        const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(was, kit, me.c.heldBagTool), reduced: prefersReducedMotion() });
+        const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(was, kitNow(), me.c.heldBagTool), reduced: prefersReducedMotion() });
         walker.faceTo(res.centre.x + 0.5, res.centre.z + 0.5);
         await waitImpact(hitMs);
         if (!active) return res;
@@ -1830,12 +1827,11 @@ export function setupRealm3d(h: Realm3dHooks) {
   // REALM WATER 3D: the bucket (scoop / pour) and fishing any water (realmWater3d.ts).
   const waterPlay = createRealmWater3d({
     rodHeld: () => me.c.heldBagTool === 'rod',
-    // TOOLS 21 DEC: a bare hand casts at a gauge beside fishable water too (the rod is picked for you); a dry gauge is an ordinary block then.
+    // 26 DEC: only with the rod in the hand; to any other hand a gauge is an ordinary block.
     gaugeCast: post => {
       const rodHeld = me.c.heldBagTool === 'rod';
-      if (!active || !grid || !realm || !(rodHeld || (ownsRod && me.c.heldBagTool === null))) return null;
-      const target = gaugeCast(grid, realm, post, water?.flowsAt);
-      return typeof target === 'string' && !rodHeld ? null : target;
+      if (!active || !grid || !realm || !rodHeld) return null;
+      return gaugeCast(grid, realm, post, water?.flowsAt);
     },
     api,
     toast,
@@ -1942,7 +1938,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       if (at - c.hitAt > BLOCK_HEAL_MS) continue;
       const cell = parseRealmKey(k);
       if (!cell) continue;
-      const hard = hitsToBreak(kindOf(grid, cell.x, cell.y, cell.z), { tier: kit, quick: h.quickBreak() }); // WG10: the best tool per family
+      const hard = hitsToBreak(kindOf(grid, cell.x, cell.y, cell.z), { tier: kitNow(), quick: h.quickBreak() }); // WG10: the tool in the hand
       const hits = realmHitsNow(realm, cell, at);
       if (!hard || hits <= 0) continue;
       out.push({ ...cell, share: Math.min(1, hits / hard), d: Math.hypot(cell.x - f.x, cell.y - f.y, cell.z - f.z) });

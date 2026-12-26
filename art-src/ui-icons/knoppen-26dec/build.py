@@ -161,7 +161,7 @@ def bake(group, name):
 
 
 # in place: the HUD set (fx/hudCharms3d.ts)
-HUD = ('worlds build bag firststeps account packs glass fish run_potion run_food lantern sign_open sign_shut run_leave punch jump dodge more sleep heart').split()
+HUD = ('worlds build firststeps account packs glass fish run_potion run_food lantern sign_open sign_shut run_leave punch jump dodge more sleep heart').split()
 PAINTED = 'chat map help sort'.split()
 TOOLS = 'pickaxe axe sword hammer rod shovel act_down act_use'.split()
 TAB_SHEET = {'quest': 'quest', 'journal': 'journal', 'workshop': 'workshop', 'house': 'house', 'hat': 'hat'}  # a tab and its Menu tile are one picture
@@ -185,6 +185,8 @@ def pictures():
         out[(OVER if n == 'hat' else UI) / f'icons/{n}.png'] = convert(from_sheet(n), n)
     for n in HUD:
         out[UI / f'icons/{n}.png'] = convert(bake('icons', n), n)
+    # the bag button is the backpack of the Deep pockets skill (bedroll, flap, green pocket): the old bake read as a doll's head with hair
+    out[UI / 'icons/bag.png'] = convert(bake('skills', 'deep_pockets'), 'skill_deep_pockets')
     for n in TOOLS:
         out[OVER / f'icons/{n}.png'] = convert(bake('icons', n), n)
     for n, s in TAB_SHEET.items():

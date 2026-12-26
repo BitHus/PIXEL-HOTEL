@@ -7,7 +7,7 @@ import { memoryStorage } from './saveStorage.ts';
 describe('swimming on the own land', () => {
   it('in, fishing from the water, out, and loading a save made in the water', async () => {
     let t = 1_000;
-    const n = giveBasicTools({ ...createNewPlayer(undefined, 0), playerCreated: true });
+    const n = giveBasicTools({ ...createNewPlayer(undefined, 0), playerCreated: true }, 'rod');
     const s = { ...n, realm: newRealm(7, undefined, 2) };
     const { api } = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(s, 0) }), () => t, seededRng(7));
     await api.enterRealm();
