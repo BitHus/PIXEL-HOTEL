@@ -56,6 +56,8 @@ import {
   loadTap,
   unloadTap,
   nextOrder,
+  NO_GUEST,
+  pourAhead,
   pourOrder,
   pourStop,
   returnTray,
@@ -157,7 +159,7 @@ import {
   type Room,
 } from '@pixel-hotel/shared';
 import { tableStops } from './tableStops.ts';
-import type { TableStop, TavernTask } from './apiShared.ts';
+import type { TableStop, TapSpot, TavernTask } from './apiShared.ts';
 import { eventsApi } from './eventsApi.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 
@@ -176,6 +178,15 @@ const attachedRooms = (s: GameState): number[] => tavernWorkRoomIds(s).filter((i
 
 /** C3: the time of the last call-bell ring that counted, per API (session state, never saved). */
 const bellRungAt = new WeakMap<LocalGameAPI, number>();
+
+/** Drops a wait at the taps that is for nobody (pourAt), so an order can take over. */
+function endFreePour(h: LocalGameAPI): void {
+  const task = h.walkState.task;
+  if (!h.errand || task?.stage !== 'pourwait' || task.guestId !== NO_GUEST) return;
+  h.walkState = { ...h.walkState, task: undefined };
+  h.errand = false;
+  h.emitTavern({ t: 'pour_cancel' });
+}
 
 export const tavernApi = {
   /**
@@ -211,6 +222,7 @@ export const tavernApi = {
   /** CR5: the avatar walks to the taps for a queued DRINK (the errand to the bar; nextServe pours the first open queued order). */
   toTap(h: LocalGameAPI): boolean {
     if (!h.errand || h.walkState.task?.stage !== 'bar') return false;
+    if (h.walkState.task.tap) return true;
     const open = openOrders(h.state.tavern);
     const id = h.state.tavern.serveQueue.find((q) => open.some((g) => g.id === q));
     const item = open.find((g) => g.id === id)?.order?.item;
@@ -267,6 +279,7 @@ export const tavernApi = {
     }
     const next = requestServe(h.state, guestId);
     if (!next) return false;
+    endFreePour(h);
     h.commit(next);
     h.emitTavern({ t: 'queue', queue: [...next.tavern.serveQueue] });
     if (h.errand) return true; // The queue is worked off after the walk or the pour the avatar is busy with.
@@ -651,11 +664,43 @@ export const tavernApi = {
     return true;
   },
 
+  /**
+   * POUR AT THE TAP (26 Dec): the player tapped this tap. The avatar goes there and waits for pourHeld: for the guest who waits longest for this
+   * drink, else for nobody (the mug goes on the tray). Close by it is ready at once. False = busy, an empty tap, a full tray or no way there.
+   */
+  async pourAt(h: LocalGameAPI, standUid: number, slot: number): Promise<boolean> {
+    if (!h.inTavern()) return false;
+    const spot = { standUid, slot };
+    const tap = tapOf(h.state.tavern.taps, standUid, slot);
+    if (!tap || h.state.tavern.tray.length >= trayMaxFor(h.state)) return false;
+    endFreePour(h);
+    if (h.errand) return false;
+    const stop = pourStop(h.state, tap.drink, spot);
+    if (!stop) return false;
+    if (h.state.tavern.serveQueue.length === 0) {
+      const waiting = openOrders(h.state.tavern).filter((g) => g.order!.item === tap.drink).sort((a, b) => a.patienceMs - b.patienceMs);
+      for (const g of waiting) {
+        const next = requestServe(h.state, g.id);
+        if (!next) continue;
+        h.commit(next);
+        h.emitTavern({ t: 'queue', queue: [...next.tavern.serveQueue] });
+        break;
+      }
+    }
+    if (!h.startErrand(stop.at, { stage: 'bar', tap: spot })) {
+      h.dropServe();
+      return false;
+    }
+    if (h.walkState.path.length === 0) h.runErrand(); // already there: no wait for the clock
+    return true;
+  },
+
   /** G2: the player held the pour for heldMs at the taps. The mug comes off the tap; perfect = a small tip on delivery. */
   async pourHeld(h: LocalGameAPI, heldMs: number, pick?: { standUid: number; slot: number }): Promise<boolean> {
     const w = h.walkState;
     if (!h.inTavern() || !h.errand || w.task?.stage !== 'pourwait' || w.path.length > 0) return false;
-    const r = pourOrder(h.state, pick);
+    const free = w.task.guestId === NO_GUEST ? w.task.tap : undefined;
+    const r = free ? pourAhead(h.state, free.standUid, free.slot) : pourOrder(h.state, pick);
     h.walkState = { ...w, task: undefined };
     h.errand = false;
     if (!r) return false;
@@ -679,13 +724,19 @@ export const tavernApi = {
   },
 
   /** COD-1: at the taps with room on the tray and a drink queued: wait for the next pour (event 'pour_ready'). False = nothing to pour here. */
-  armNextPour(h: LocalGameAPI): boolean {
+  armNextPour(h: LocalGameAPI, tap?: TapSpot): boolean {
     const next = nextOrder(h.state);
-    const stop = next && isDrinkId(next.item) ? pourStop(h.state, next.item) : null;
-    if (!next || !stop) return false;
-    h.walkState = { ...h.walkState, task: { stage: 'pourwait', guestId: next.guestId, item: next.item } };
+    const held = tap && tapOf(h.state.tavern.taps, tap.standUid, tap.slot);
+    // POUR AT THE TAP: nobody is queued and the player chose this tap: the mug is for the tray.
+    const free = !next && held && h.state.tavern.tray.length < trayMaxFor(h.state) ? held : undefined;
+    const item = next?.item ?? free?.drink;
+    const stop = item && isDrinkId(item) ? pourStop(h.state, item, tap) : null;
+    if (!item || !stop) return false;
+    const guestId = next?.guestId ?? NO_GUEST;
+    const spot = { standUid: stop.stand.uid, slot: stop.tap.slot };
+    h.walkState = { ...h.walkState, task: { stage: 'pourwait', guestId, item, ...(tap && { tap: spot }) } };
     h.errand = true;
-    h.emitTavern({ t: 'pour_ready', guestId: next.guestId, item: next.item, standUid: stop.stand.uid });
+    h.emitTavern({ t: 'pour_ready', guestId, item, ...spot });
     return true;
   },
 
@@ -749,6 +800,7 @@ export const tavernApi = {
     if (!h.inTavern()) return false;
     const r = grabAll(h.state);
     if (!r) return false;
+    endFreePour(h);
     h.commit(r.state);
     h.emitTavern({ t: 'queue', queue: [...r.state.tavern.serveQueue] });
     if (h.errand) return true;
@@ -845,17 +897,22 @@ export const tavernApi = {
     const now = h.now();
     // G2: the avatar stands at the taps until the player holds the pour (pourHeld); a new walk drops the task.
     if (task.stage === 'pourwait') {
+      if (task.guestId === NO_GUEST) {
+        const held = task.tap && tapOf(h.state.tavern.taps, task.tap.standUid, task.tap.slot);
+        if (held?.drink !== task.item || h.state.tavern.tray.length >= trayMaxFor(h.state)) h.dropServe();
+        return;
+      }
       // The guest left (or the order was served otherwise) while the avatar waited: nothing to pour for, no stuck avatar.
       if (nextOrder(h.state)?.guestId !== task.guestId) h.dropServe();
       // The stand (or its drink) went away while the avatar waited at it: the order stays open, nothing to pour, no stuck avatar.
-      else if (!pourStop(h.state, task.item)) h.dropServe();
+      else if (!pourStop(h.state, task.item, task.tap)) h.dropServe();
       return;
     }
     h.walkState = { ...w, task: undefined };
     h.errand = false;
     if (task.stage === 'bar') {
       // A drink is poured by hand (step G2): the avatar waits at the taps for pourHeld.
-      if (tavernApi.armNextPour(h)) return;
+      if (tavernApi.armNextPour(h, task.tap)) return;
     }
     if (task.stage === 'bar') {
       const r = pourOrder(h.state);

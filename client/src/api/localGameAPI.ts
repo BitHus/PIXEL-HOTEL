@@ -445,6 +445,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
 
   async serveGuest(guestId: number): Promise<boolean> { return tavernApi.serveGuest(this, guestId); }
   async learnBardTune(tuneId: string): Promise<boolean> { return tavernApi.learnBardTune(this, tuneId); }
+  async pourAt(standUid: number, slot: number): Promise<boolean> { return tavernApi.pourAt(this, standUid, slot); }
   async pourHeld(heldMs: number, pick?: { standUid: number; slot: number }): Promise<boolean> { return tavernApi.pourHeld(this, heldMs, pick); }
   async carryHeld(guestId: number): Promise<boolean> { return tavernApi.carryHeld(this, guestId); }
   async riddleChoices(guestId: number): Promise<MaterialId[]> { return tavernApi.riddleChoices(this, guestId); }
