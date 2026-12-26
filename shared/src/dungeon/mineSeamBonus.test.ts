@@ -95,7 +95,8 @@ describe('19 DEC C SEAM WORDS: the arrival line and tomorrow\'s seam', () => {
     for (const kind of ['iron', 'mithril'] as const) {
       const r = seamRun(kind);
       const n = r.dig!.seam!.length;
-      expect(seamArrivalLine(r)).toBe(`Today's ${kind} seam runs on this floor: break all ${n} of its nodes for a sure ${kind} bar.`);
+      const last = r.dig!.hearts!.some((h) => h.vein.includes(r.dig!.seam![0]!)) ? ', its heart last,' : '';
+      expect(seamArrivalLine(r)).toBe(`Today's ${kind} seam runs on this floor: break all ${n} of its nodes${last} for a sure ${kind} bar.`);
       expect(seamArrivalLine({ ...r, floor: r.seam!.depth - 1 })).toBeNull();
       expect(seamArrivalLine({ ...r, floor: r.seam!.depth + 1 })).toBeNull();
       expect(seamArrivalLine({ ...r, dig: { ...r.dig!, seamPaid: true } })).toBeNull();

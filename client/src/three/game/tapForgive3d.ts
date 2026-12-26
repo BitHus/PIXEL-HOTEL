@@ -150,6 +150,10 @@ export function setupTapForgive3d(h: TapForgive3dHooks) {
   return {
     /** The pick options now (touch or mouse, Big tap targets). */
     options: opts,
+    /** What a tap on this piece would use (null = nothing): the near cue reads it (game/roomCues3d.ts). */
+    state(item: FurnitureItem) {
+      return stateOf(item, h.tavern?.() ?? null, null);
+    },
     /** Every usable thing on screen (for a later hover tag, E key or Tab cycle: gap 5). */
     candidates,
     /**

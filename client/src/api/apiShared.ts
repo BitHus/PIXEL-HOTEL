@@ -24,11 +24,14 @@ export interface WalkState {
 /** A hand-picked delivery lives only as long as this walk. */
 export type TableStop = { guestId: number; item: MaterialId; tableUid: number };
 
+export type TapSpot = { standUid: number; slot: number };
+
 /** The player's tavern errand: to the bar for an order, to the guest's table with it, or to a table spot to tidy it. */
 export type TavernTask =
-  | { stage: 'bar' }
+  /** `tap` = the tap the player chose (pourAt). */
+  | { stage: 'bar'; tap?: TapSpot | undefined }
   /** G2: the avatar stands at the taps and waits for pourHeld (the player holds the pour). */
-  | { stage: 'pourwait'; guestId: number; item: string }
+  | { stage: 'pourwait'; guestId: number; item: string; tap?: TapSpot }
   | { stage: 'table'; guestId: number; manual?: TableStop; next?: TableStop | null }
   /** TF: the avatar stands on the staff side of the bar and hands ONE mug to a bar guest. */
   | { stage: 'handover'; guestId: number }

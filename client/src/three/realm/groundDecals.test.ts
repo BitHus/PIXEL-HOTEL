@@ -1,7 +1,7 @@
 // ST3-4: ground decals are seeded (same land = same decals), at the asked rates, never on paths, plants, plots or covered tops.
 import { describe, expect, it } from 'vitest';
-import { decodeRealm, getCell, newRealmTerrain, R_AIR, R_WATER, REALM_BASE_PALETTE, REALM_CHUNK, REALM_GEN2_KINDS, setCell, tavernPlot, topSolid } from '@pixel-hotel/shared';
-import { decalGround, decalHash, decalsForCell, decalsForChunk, shoreStonesForChunk, type Decal, type DecalGround } from './groundDecals.ts';
+import { decodeRealm, getCell, newRealmTerrain, R_WATER, REALM_BASE_PALETTE, REALM_CHUNK, REALM_GEN2_KINDS, setCell, tavernPlot, topSolid } from '@pixel-hotel/shared';
+import { decalGround, decalHash, decalsForCell, decalsForChunk, type Decal, type DecalGround } from './groundDecals.ts';
 import { decalMeshData } from './groundDecals3d.ts';
 
 const land = (seed: number, gen = 1) => decodeRealm(newRealmTerrain(seed, undefined, gen));
@@ -121,52 +121,31 @@ describe('decals on a land', () => {
 });
 
 describe('decal mesh data', () => {
-  it('builds valid small meshes just above the top face, with a colour and a normal for every point', () => {
+  it('builds valid indexed quads just above the top face with matching colours', () => {
     const decals: Decal[] = [];
     for (let x = 0; x < 80; x++) decals.push(...decalsForCell(4, x, 0, 2, 'grass'));
     const m = decalMeshData(decals);
-    expect(m.pos.length % 3).toBe(0);
+    expect(m.pos.length % 12).toBe(0);
     expect(m.col.length).toBe(m.pos.length);
-    expect(m.nrm.length).toBe(m.pos.length);
-    for (let i = 0; i < m.nrm.length; i += 3) expect(Math.hypot(m.nrm[i]!, m.nrm[i + 1]!, m.nrm[i + 2]!)).toBeCloseTo(1, 5);
-    expect(m.idx.length % 3).toBe(0);
+    expect(m.idx.length).toBe((m.pos.length / 12) * 6);
     expect(Math.max(...m.idx)).toBeLessThan(m.pos.length / 3);
     for (let i = 1; i < m.pos.length; i += 3) {
-      expect(m.pos[i]).toBeGreaterThanOrEqual(2); // a pebble's foot stands on the ground
-      expect(m.pos[i]).toBeLessThan(2.6); // tall grass in a drift
+      expect(m.pos[i]).toBeGreaterThan(2);
+      expect(m.pos[i]).toBeLessThan(2.4);
     }
   });
 });
 
-describe('shore stones (LAND GROUND 26 DEC)', () => {
-  const stones = (g: ReturnType<typeof land>): Decal[] => {
-    const out: Decal[] = [];
-    for (let cz = 0; cz * REALM_CHUNK < g.d; cz++) for (let cx = 0; cx * REALM_CHUNK < g.w; cx++) out.push(...shoreStonesForChunk(g, cx, cz));
-    return out;
-  };
-
-  it('the same land gives the same stones, each in an open water cell at the waterline', () => {
-    const g = land(7, 2);
-    const all = stones(g);
-    expect(all).toEqual(stones(land(7, 2)));
-    expect(all.length).toBeGreaterThan(100);
-    for (const s of all) {
-      const [x, y, z] = [Math.floor(s.x), Math.floor(s.y), Math.floor(s.z)];
-      const wet = [-0.05, 0, 0.05].some((d) => [-0.05, 0, 0.05].some((e) => getCell(g, Math.floor(s.x + d), y, Math.floor(s.z + e)) === R_WATER));
-      expect(wet, `${x},${y},${z}`).toBe(true);
-      expect(s.scale).toBeLessThanOrEqual(0.2);
+it('owner 26 Dec: no pebble lies beside water', () => {
+  let pebbles = 0;
+  for (const seed of [7, 11, 23]) {
+    const g = land(seed, 2);
+    for (let cx = 0; cx * REALM_CHUNK < g.w; cx++) for (let cz = 0; cz * REALM_CHUNK < g.d; cz++) for (const d of decalsForChunk(g, cx, cz, new Set())) {
+      if (d.kind !== 'pebble') continue;
+      pebbles++;
+      const [x, y, z] = [Math.floor(d.x), Math.floor(d.y) - 1, Math.floor(d.z)];
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) expect(getCell(g, x + a, y, z + b)).not.toBe(R_WATER);
     }
-  });
-
-  it('stays affordable: all stones of an island under 16k triangles', () => {
-    for (const seed of [3, 7, 77]) expect(decalMeshData(stones(land(seed, 2))).idx.length / 3, `seed ${seed}`).toBeLessThan(16000);
-  });
-
-  it('water dug away takes its stones along', () => {
-    const g = land(7, 2);
-    const s = stones(g)[0]!;
-    const y = Math.floor(s.y);
-    for (let x = Math.floor(s.x) - 1; x <= s.x + 1; x++) for (let z = Math.floor(s.z) - 1; z <= s.z + 1; z++) if (getCell(g, x, y, z) === R_WATER) setCell(g, x, y, z, R_AIR);
-    expect(stones(g).some((o) => o.x === s.x && o.z === s.z)).toBe(false);
-  });
+  }
+  expect(pebbles).toBeGreaterThan(20);
 });

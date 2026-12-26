@@ -1,6 +1,6 @@
 // RUN 3D-3 #8: a pressed mine block the rule cannot reach (a diagonal block with solid sides, or one with no open side on a path):
 // the client digs TOWARD it instead, one block next to the avatar on the way there (the larger axis first). Pure, tested.
-import { ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, getMineBlock, isFoe, type DungeonRun } from '@pixel-hotel/shared';
+import { ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, getMineBlock, heartGuarded, isFoe, type DungeonRun } from '@pixel-hotel/shared';
 import { diggableCell } from './mineLayout.ts';
 
 /** The diggable block beside the avatar (px position) on the way to `target`, or null (none: say it cannot be reached). */
@@ -18,7 +18,7 @@ export function stepToward(run: DungeonRun, seen: ReadonlySet<number>, from: { x
   for (const [c, r] of order) {
     if ((c === ac && r === ar) || c < 0 || r < 0 || c >= cols || r >= run.map.rows) continue;
     const cell = diggableCell(run, r * cols + c, seen);
-    if (cell !== null && cell !== target) return cell;
+    if (cell !== null && cell !== target && !heartGuarded(run.dig, cell)) return cell; // VEIN HEARTS: never by the way
   }
   return null;
 }
@@ -53,7 +53,7 @@ export function aheadDig(run: DungeonRun, seen: ReadonlySet<number>, from: { x: 
     const r = ar + dr;
     if (c < 0 || r < 0 || c >= run.map.cols || r >= run.map.rows) continue;
     const cell = diggableCell(run, r * run.map.cols + c, seen);
-    if (cell !== null) return cell;
+    if (cell !== null && !heartGuarded(run.dig, cell)) return cell;
   }
   // 23 Dec (playtest: a tap cracked the rock, Dig said 'Nothing to dig ahead'): the same reach as a tap, the way you face first; then the
   // nearest rock a step or two away. Never a lantern or a rock the pickaxe cannot break (those take a tap of your own).
@@ -71,7 +71,8 @@ export function aheadDig(run: DungeonRun, seen: ReadonlySet<number>, from: { x: 
       const far = Math.hypot(x, y);
       if (far > DIG_STEP_PX) continue;
       const turn = 1 - (x * d.x + y * d.y) / (far || 1); // 0 = straight ahead, 2 = behind
-      const key = far <= DIG_REACH_PX ? turn : 10 + far / DUNGEON_BLOCK + turn * 0.5;
+      // VEIN HEARTS: taking the heart first is the player's own choice (face it or tap it): Dig picks anything else before it.
+      const key = (heartGuarded(run.dig, cell) ? 100 : 0) + (far <= DIG_REACH_PX ? turn : 10 + far / DUNGEON_BLOCK + turn * 0.5);
       if (key < bestKey) {
         bestKey = key;
         best = cell;

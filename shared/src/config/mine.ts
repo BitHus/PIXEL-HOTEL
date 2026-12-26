@@ -338,6 +338,27 @@ export const WALL_SPAWN_CLEAR = 3;
 export const WALL_VEIN_GAP = 9;
 export const WALL_NEAR_PICK = 4;
 
+// ---------- VEIN HEARTS (26 Dec, vault 'Diepte bos mijn crypte' step 3; shared/src/dungeon/veinHeart.ts). Held by the caveSim gate in veinHeart.test.ts. ----------
+/** Kill switch: false = big veins without a heart (a visit started with it on keeps its hearts). */
+export const VEIN_HEARTS_ENABLED = true;
+/** From this depth, in every group of at least this many touching ore nodes of one kind (the lodes and today's seam are such groups). */
+export const VEIN_HEART_FROM_DEPTH = 2;
+export const VEIN_HEART_MIN = 5;
+/** Extra ore in the heart, whether you take it first or last. */
+export const VEIN_HEART_ORE = 2;
+/** Loose ore nodes that turn to stone per heart, on average (a node holds about 1.5 ore), so the extra comes out of the floor's own ore. */
+export const VEIN_HEART_BUDGET = 4 / 3;
+/** Floor cells of the colour trail that leads to the heart. */
+export const VEIN_HEART_TRAIL = 9;
+
+// ---------- ORE SIZES (26 Dec, owner: ores in different sizes; shared/src/dungeon/oreSize.ts). Held by the caveSim gate in oreSize.test.ts. ----------
+/** Kill switch: false = every ore node is normal (a visit started with sizes keeps them). */
+export const ORE_SIZES_ENABLED = true;
+/** share = the part of the ore nodes, hits = x the kind's own hits (rounded). A small one pays the least its kind can (1 ore) and its gem rolls
+ *  count `gems` of the time; a big one rolls ore and gems twice. The small share stays 3 x the big one: then the hour pays the same. */
+export const ORE_SIZE_SMALL = { share: 0.45, hits: 0.6, gems: 2 / 3 } as const;
+export const ORE_SIZE_BIG = { share: 0.15, hits: 1.8, rolls: 2 } as const;
+
 // ---------- SILVER, GOLD, COBALT (24 Dec, owner: tiers between iron and mithril; shared/src/dungeon/mineMetals.ts) ----------
 /** This share of a cave floor's loose COAL veins is one of these metals instead. Only coal gives way: copper, iron and mithril stay as they were. */
 export const METAL_SHARE = 0.4;

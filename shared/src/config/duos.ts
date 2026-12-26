@@ -1,6 +1,6 @@
 import type { EnemyKind } from './dungeon.ts';
 
-// ---------- SET PAIRS (26 Dec; vault note 'Diepte bos mijn crypte', slab 2): the crypt's packs become pairs that cover each other. ----------
+// ---------- SET PAIRS (26 Dec; vault note 'Diepte bos mijn crypte', slab 2): some of the crypt's packs become pairs that cover each other. ----------
 // Rules: dungeon/duos.ts. The same enemies as before, only put together on purpose, after every kind of the floor is known. Only a run
 // STARTED with the switch has them (run.duos): an older saved run plays on as it was. No new ids, no SAVE change.
 
@@ -25,7 +25,7 @@ export interface DuoDef {
  * - ram: a Tomb Ram with a walker before it. Lure the ram into the wall, then strike.
  * - cover (floor 1): a slow foe before a shooter: walk round it, the shooter is weak up close.
  * - dive (floor 1): a hopper and a bat. Keep moving, but never along the bat's line.
- * A floor tries them in this order (bell and ram take turns to go first).
+ * Which ones a floor gets, and how many, is a hash of its seed and number.
  */
 export const FOE_DUOS: readonly DuoDef[] = [
   { id: 'shield', from: 2, front: ['lid_warden'], back: ['ash_bowman', 'laser_sentinel'] },
@@ -34,6 +34,15 @@ export const FOE_DUOS: readonly DuoDef[] = [
   { id: 'dive', from: 1, front: ['slime', 'twin_ooze'], back: ['bat'] },
   { id: 'cover', from: 1, front: ['twin_ooze', 'slime', 'skeleton'], back: ['ash_bowman', 'laser_sentinel'] },
 ];
+
+/**
+ * LOOSER (owner 26 Dec: not always a duo). How many set pairs a floor wants, in percent: none, one, two. Never more than two.
+ * A floor may end up with fewer when its foes do not fit a pair.
+ */
+export const DUO_COUNT_PERCENT: readonly number[] = [15, 50, 35];
+/** The other foes stand alone, except now and then one group of three (from this floor on; a floor without a pair always tries one). */
+export const TRIO_PERCENT = 60;
+export const TRIO_FROM_FLOOR = 2;
 
 /** How far from the door side of the room the two stand (blocks): both in one phone picture, with a step to go round the first. */
 export const DUO_FRONT_BLOCKS = 2;

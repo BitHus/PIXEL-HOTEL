@@ -174,11 +174,15 @@ import { streamDiversion } from './streamDiversion.ts';
 import { createStoneHunt } from './stoneHunt3d.ts';
 import { REALM_SUN_OFFSET, RealmView } from './realmCull.ts';
 import { createPondFish3d, type PondFish3d } from './pondFish3d.ts';
+import { createSwim3d } from './swim3d.ts';
 import { BUCKET_TOOL, createRealmWater3d, WATER_REFUSALS } from './realmWater3d.ts';
 import { gaugeCast } from './gaugeCast.ts';
 import { CAN_TOOL, createRealmWatering3d } from './realmWatering3d.ts';
 import { gatePlan, type GatePlan } from './gardenGatePlan.ts';
-import { pickWay } from './landWays.ts';
+import { pickWay, type WayPick } from './landWays.ts';
+import { personCue } from '../core/cueShapes.ts';
+import type { Cue, CueAct } from '../core/nearCue.ts';
+import type { CueStage } from '../core/nearCue3d.ts';
 import { setupBlockUndo3d } from '../game/blockUndo3d.ts';
 import { lifeFlags } from '../../api/lifeFlags.ts';
 import { createRainfall3d } from './rainfall3d.ts';
@@ -1822,6 +1826,7 @@ export function setupRealm3d(h: Realm3dHooks) {
 
   // REALM WATER 3D: the bucket (scoop / pour) and fishing any water (realmWater3d.ts).
   const waterPlay = createRealmWater3d({
+    rodHeld: () => me.c.heldBagTool === 'rod',
     // 26 DEC: only with the rod in the hand; to any other hand a gauge is an ordinary block.
     gaugeCast: post => {
       const rodHeld = me.c.heldBagTool === 'rod';
@@ -1840,6 +1845,16 @@ export function setupRealm3d(h: Realm3dHooks) {
     refresh: (changed) => refresh(changed),
     sound: (kind) => h.sfx(kind === 'pour' ? 'pourWater' : 'scoop'),
     active: () => active,
+  });
+
+  // SWIM 26 DEC: the splash, the rings and the doll's stroke (swim3d.ts); the rules are shared/src/realm/walk.ts.
+  const swim = createSwim3d({
+    scene,
+    doll: me.c,
+    grid: () => (active ? grid : null),
+    walker: () => walker,
+    airborne: () => input.airborne,
+    splash: (at, n) => { fx?.burst(at.x, at.y, at.z, [0.45, 0.72, 0.95], n); h.sfx('scoop'); },
   });
 
   /** BUCKET 18 DEC: the bucket in the hand while it is the picked tool, full or empty as it is (people/held3d.ts 'bucket' / 'bucket_full');
@@ -1935,6 +1950,36 @@ export function setupRealm3d(h: Realm3dHooks) {
     get active(): boolean {
       return active;
     },
+    /** NEAR CUE (core/nearCue3d.ts): the ways off the land and the people by the road. Blocks and plants have the yellow aim box. */
+    cueStage(): CueStage | null {
+      if (!active || !walker) return null;
+      const feet = walker.feet;
+      return {
+        key: 'realm', scene, toScreen: (p) => cam.toScreen(p), me: { x: feet.x, z: feet.z }, walking: walker.walking,
+        cues: () => {
+          const out: Cue[] = [];
+          const way = (p: WayPick, id: string, act: CueAct): void => {
+            const mid = p.box.getCenter(new THREE.Vector3());
+            const half = p.box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+            out.push({ id, x: p.cell.x + 0.5, z: p.cell.z + 0.5, y: p.cell.y, hw: 0.4, hd: 0.4, top: Math.max(1.2, p.box.max.y - p.cell.y), over: { x: mid.x, z: mid.z }, act,
+              body: { x: mid.x, z: mid.z, hw: half.x, hd: half.z, h: Math.max(0.3, p.box.max.y - p.cell.y) } });
+          };
+          const gate = portal?.gate.picks[0];
+          if (gate) way(gate, 'gate', 'home');
+          // The two openings stand first in the list: the mine mouth, then the crypt steps (wayDown3d.ts).
+          const seen = new Set<string>();
+          for (const p of h.wayDown?.picks ?? []) {
+            const key = `${p.cell.x},${p.cell.z}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            const plan = h.wayDown?.plan;
+            way(p, `way:${key}`, plan && plan.mine.x === p.cell.x && plan.mine.z === p.cell.z ? 'pickaxe' : 'down');
+          }
+          for (const f of roadFolk.talkers()) out.push({ ...personCue(`road:${f.id}`, { x: f.x * 32, y: f.z * 32 }), y: f.y, quiet: f.talking });
+          return out;
+        },
+      };
+    },
     /** COMING HOME (game/homeGo3d.ts): walks up beside the nearest of these plants (realm keys of their soil); a step of the player cancels it. */
     walkToPlants(keys: readonly string[]): void {
       if (!active || !walker) return;
@@ -1955,7 +2000,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     },
     /** The avatar moved last frame (footsteps, audio3d.frame). */
     get walking(): boolean {
-      return active && walkingNow;
+      return active && walkingNow && !me.c.swim; // no footsteps in the water
     },
     /** LW4 AREA SOUND: the land's generator, seed and the avatar's column while in the realm, else null (soundWire3d areaProbe). */
     areaProbe(): { gen: number; seed: number; x: number; z: number } | null {
@@ -2033,7 +2078,9 @@ export function setupRealm3d(h: Realm3dHooks) {
       const hit = input.pick(at);
       const onPlant = hit !== null && realm?.plants[realmKey(hit)] !== undefined;
       const feet = walker?.feet ?? { x: 0, z: 0 };
-      if (!onPlant && !input.tool && (h.petDog?.(at, (p) => cam.toScreen(p)) || landmarks.press(at, feet) || roadFolk.press(at, feet))) return true;
+      // SWIM 26 DEC: the home pond's card still opens on a tap on its water, but the tap swims (or casts) as well.
+      const onWater = hit !== null && !!grid && getCell(grid, hit.x, hit.y, hit.z) === R_WATER;
+      if (!onPlant && !input.tool && (h.petDog?.(at, (p) => cam.toScreen(p)) || (landmarks.press(at, feet) && !onWater) || roadFolk.press(at, feet))) return true;
       return trees.press(at, hit) || input.press(at);
     },
     move: (at: Screen) => input.move(at),
@@ -2069,6 +2116,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       if (standDirty) reportStand(false);
       // The walker sets the height (hops); the character then walks and places itself (not me.update: that eases to the room floor).
       walker.update(t, grid);
+      swim.update(dt, t);
       me.c.update(dt, t);
       const feet = walker.feet;
       // LW5 ARRIVAL: the once-only shot holds the camera (a step skips it, like a tap); then the normal follow eases back to the avatar.
@@ -2087,7 +2135,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       view.update(cam.camera, HAZE.far);
       chunks.cut.uCut.value.set(feet.x, feet.y + 0.9, feet.z);
       chunks.cut.uCam.value.copy(cam.toCamera());
-      chunks.cut.uFeet.value = feet.y;
+      chunks.cut.uFeet.value = feet.y + (me.c.swim ? 1 : 0); // a swimmer: the bank before it stays whole
       // LAND BANK 25 DEC: only water that stands ABOVE the ground opens for the doll; wading, the water stays whole and covers the legs
       waterCutR.value = grid && getCell(grid, Math.floor(feet.x), Math.floor(feet.y + 0.01), Math.floor(feet.z)) === R_WATER ? 0 : CUT_RADIUS;
       chunks.cut.uOpen.value = grid && walker && roofed(grid, walker.cell) ? 1 : 0;

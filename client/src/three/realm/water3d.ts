@@ -18,7 +18,6 @@
 import * as THREE from 'three';
 import { streamView } from './streamView.ts';
 import { realmFlowNextChange, realmWaterFlow, type RealmState, getCell, inside, R_AIR, R_WATER, REALM_CHUNK, REALM_POND_WATER_TOP, type RealmGrid } from '@pixel-hotel/shared';
-import { BANK_AROUND, bankAt, bankLines } from './landBank.ts';
 import { groundOf } from './realmLooks.ts';
 import { createWaterLook, tagWater, WATER_WAVE } from '../fx/waterLook3d.ts';
 
@@ -50,8 +49,6 @@ export interface WaterMesh {
   flow: number[];
   /** BIG-LAND-1b: per vertex: 1 = a falling stream face (the drip: streaks running down), 0 = water. */
   kind: number[];
-  /** LAND BANK 25 DEC: per vertex: blocks past the waterline of a sloping bank (landBank.ts; below 0 = under the ground), 9 = no such bank here. */
-  line: number[];
   idx: number[];
 }
 
@@ -128,13 +125,13 @@ const SIDES = [
 /**
  * The water of column chunk (cx, cz): top quads, side quads where water meets air (see the file head).
  * BIG-LAND-1b: with `flowAt` (the running stream), a running cell's surface stands by its LEVEL (flowTop: a thin film at the edge, as
- * full as a pond near its source), every surface corner is the mean of the surfaces around it (so a stream slopes smoothly and never
- * cracks), a sloped top carries its downhill way (the ripple) and a cell water FALLS into is a narrow column of drip faces; the cell a
+ * full as a pond near its source), every cell is a flat block of water with a straight step down to the lower one beside it (26 Dec, owner:
+ * water stays blocks), a top beside lower water carries its downhill way (the ripple) and a cell water FALLS into is a narrow column of drip faces; the cell a
  * fall lands in has its own pool surface. `openSea` = the sea runs on past the window (openSea3d.ts): no outer side faces.
  * Without `flowAt` (or for still water) nothing changes: every surface sits at WATER_TOP.
  */
 export function meshWater(g: RealmGrid, cx: number, cz: number, flowAt?: FlowAt, openSea = false): WaterMesh {
-  const m: WaterMesh = { pos: [], nrm: [], wave: [], edges: [], shade: [], deep: [], flow: [], kind: [], line: [], idx: [] };
+  const m: WaterMesh = { pos: [], nrm: [], wave: [], edges: [], shade: [], deep: [], flow: [], kind: [], idx: [] };
   const x0 = cx * REALM_CHUNK;
   const z0 = cz * REALM_CHUNK;
   const quad = (
@@ -157,7 +154,6 @@ export function meshWater(g: RealmGrid, cx: number, cz: number, flowAt?: FlowAt,
       m.deep.push(deep[0]!, deep[1]!, deep[2]!, deep[3]!);
       m.flow.push(flow[0], flow[1]);
       m.kind.push(kind);
-      m.line.push(9);
     }
     m.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
   };
@@ -175,33 +171,14 @@ export function meshWater(g: RealmGrid, cx: number, cz: number, flowAt?: FlowAt,
     const f = flow(x, y, z);
     return f ? flowTop(f.level) : WATER_TOP;
   };
-  /** A surface corner (x, z) at level y: the mean surface of the (up to 4) surface cells around it, so neighbours share it exactly. */
-  const cornerCache = new Map<number, number>();
-  const corner = (x: number, y: number, z: number): number => {
-    const k = (y * (g.d + 1) + z) * (g.w + 1) + x;
-    const hit = cornerCache.get(k);
-    if (hit !== undefined) return hit;
-    let sum = 0;
-    let n = 0;
-    let lo = Number.POSITIVE_INFINITY;
-    let hi = Number.NEGATIVE_INFINITY;
-    for (const [ox, oz] of [[-1, -1], [0, -1], [-1, 0], [0, 0]] as const) {
-      if (!inside(g, x + ox, 0, z + oz) || !hasSurf(x + ox, y, z + oz)) continue;
-      const t = ownTop(x + ox, y, z + oz);
-      sum += t;
-      n++;
-      lo = Math.min(lo, t);
-      hi = Math.max(hi, t);
-    }
-    const v = n === 0 ? WATER_TOP : lo === hi ? lo : sum / n;
-    cornerCache.set(k, v);
-    return v;
-  };
   /** A surface corner's wave share: full on still water, less on a thin film (so a film never dips through its bed). */
   const waveOf = (h: number): number => Math.min(1, Math.round((h / WATER_TOP) * 1000) / 1000);
   /** 1 when column (x, z) holds no water at level y (that edge is a shore). */
   // Past the window's edge (the gen 2 sea runs off it) is open sea: no foam line along the edge of the land.
   const shoreAt = (x: number, y: number, z: number): number => (!inside(g, x, 0, z) || isWater(g, x, y, z) ? 0 : 1);
+  /** The wave share of corner (x, z) of a top at height h: none along a bank, so the water's edge is a straight line on the blocks. */
+  const wave = (x: number, y: number, z: number, h: number): number =>
+    shoreAt(x - 1, y, z - 1) || shoreAt(x, y, z - 1) || shoreAt(x - 1, y, z) || shoreAt(x, y, z) ? 0 : waveOf(h - y);
   /** How deep cell (x, y, z) reads, 0..1: its distance to the nearest bank at level y (up to DEEP_REACH, past the window = water) and
    *  how many water cells stand under it. Not water = 0 (a corner on a bank stays shallow). A running film reads shallow. Cached per call. */
   const deepCache = new Map<number, number>();
@@ -232,42 +209,6 @@ export function meshWater(g: RealmGrid, cx: number, cz: number, flowAt?: FlowAt,
   };
   /** A top corner (x, z): the mean of the four cells around it, so the tint runs smoothly over cell borders. */
   const deepCorner = (x: number, y: number, z: number): number => (deepAt(x - 1, y, z - 1) + deepAt(x, y, z - 1) + deepAt(x - 1, y, z) + deepAt(x, y, z)) / 4;
-  // LAND BANK 25 DEC: natural ground beside still water slopes into it (realmMeshCore.ts bankQuads draws that slope). Such a cell's surface is
-  // cut on the same grid lines, so the foam lies exactly along the line where the slope goes under.
-  const bankKind = g.palette.map((k) => groundOf(k) > 0);
-  const bankLand = (x: number, y: number, z: number): boolean => inside(g, x, 0, z) && bankKind[getCell(g, x, y, z)] === true;
-  const banked = (x: number, y: number, z: number): boolean =>
-    inside(g, x, 0, z) && isWater(g, x, y, z) && getCell(g, x, y + 1, z) === R_AIR && !flow(x, y, z) && BANK_AROUND.some(([dx, dz]) => bankLand(x + dx, y, z + dz)) &&
-    !BANK_AROUND.some(([dx, dz]) => flow(x + dx, y, z + dz)) // a pour that runs off keeps its own sloped surface;
-  /** The wave is still along a cut cell: a cut edge and an uncut one beside it stay one line. */
-  const stillCorner = (x: number, y: number, z: number): boolean => banked(x - 1, y, z - 1) || banked(x, y, z - 1) || banked(x - 1, y, z) || banked(x, y, z);
-  const bankTop = (x: number, y: number, z: number, edges: readonly number[], deep: readonly number[]): void => {
-    const land = BANK_AROUND.map(([dx, dz]) => bankLand(x + dx, y, z + dz));
-    const [U, V] = bankLines(land, false);
-    const n = U.length;
-    const out = V.flatMap((v) => U.map((u) => bankAt(land, x, z, u, v, WATER_TOP).out));
-    const slot = new Int32Array(out.length).fill(-1);
-    const vertex = (i: number): number => {
-      if (slot[i]! >= 0) return slot[i]!;
-      m.pos.push(x + U[i % n]!, y + WATER_TOP, z + V[Math.floor(i / n)]!);
-      m.nrm.push(0, 1, 0);
-      m.wave.push(0);
-      m.edges.push(edges[0]!, edges[1]!, edges[2]!, edges[3]!);
-      m.shade.push(1);
-      m.deep.push(deep[0]!, deep[1]!, deep[2]!, deep[3]!);
-      m.flow.push(0, 0);
-      m.kind.push(0);
-      m.line.push(out[i]!);
-      return (slot[i] = m.pos.length / 3 - 1);
-    };
-    for (let r = 0; r + 1 < V.length; r++)
-      for (let c = 0; c + 1 < n; c++) {
-        const i = r * n + c;
-        if (Math.max(out[i]!, out[i + 1]!, out[i + n]!, out[i + n + 1]!) < -0.02) continue; // wholly under the ground
-        const [p, q, s, o] = [vertex(i), vertex(i + n), vertex(i + n + 1), vertex(i + 1)];
-        m.idx.push(p, q, s, p, s, o);
-      }
-  };
   for (let z = z0; z < z0 + REALM_CHUNK; z++)
     for (let x = x0; x < x0 + REALM_CHUNK; x++) {
       if (!inside(g, x, 0, z)) continue;
@@ -304,30 +245,24 @@ export function meshWater(g: RealmGrid, cx: number, cz: number, flowAt?: FlowAt,
         }
         const above = getCell(g, x, y + 1, z);
         const surf = hasSurf(x, y, z);
-        /** This cell's water height at corner (cx, cz) of the cell (0 / 1). */
-        const own = (ox: number, oz: number): number => (surf ? y + corner(x + ox, y, z + oz) : above === R_WATER ? y + 1 : y + ownTop(x, y, z));
-        if (surf && banked(x, y, z)) {
-          const wall = (dx: number, dz: number): number => (bankLand(x + dx, y, z + dz) ? 0 : shoreAt(x + dx, y, z + dz));
-          bankTop(x, y, z, [wall(1, 0), wall(-1, 0), wall(0, 1), wall(0, -1)], [deepCorner(x, y, z), deepCorner(x, y, z + 1), deepCorner(x + 1, y, z + 1), deepCorner(x + 1, y, z)]);
-        } else if (surf) {
-          const h00 = own(0, 0);
-          const h01 = own(0, 1);
-          const h11 = own(1, 1);
-          const h10 = own(1, 0);
-          // Downhill: minus the height gradient of the quad (x then z), only when it really slopes.
-          const gx = (h10 + h11 - h00 - h01) / 2;
-          const gz = (h01 + h11 - h00 - h10) / 2;
+        /** The world height of this cell's water: flat, one block. */
+        const top = (!surf && above === R_WATER ? y + 1 : y + ownTop(x, y, z));
+        if (surf) {
+          // Downhill: toward the lower water beside it (x then z): the way the ripples run over a step of running water.
+          const beside = (dx: number, dz: number): number => (inside(g, x + dx, 0, z + dz) && hasSurf(x + dx, y, z + dz) ? ownTop(x + dx, y, z + dz) : top - y);
+          const gx = (beside(1, 0) - beside(-1, 0)) / 2;
+          const gz = (beside(0, 1) - beside(0, -1)) / 2;
           const run: [number, number] = Math.abs(gx) + Math.abs(gz) > 0.02 ? [-gx, -gz] : [0, 0];
           // Counter-clockwise seen from above (normal up): (x, z) -> (x, z+1) -> (x+1, z+1) -> (x+1, z).
           quad(
             [
-              [x, h00, z],
-              [x, h01, z + 1],
-              [x + 1, h11, z + 1],
-              [x + 1, h10, z],
+              [x, top, z],
+              [x, top, z + 1],
+              [x + 1, top, z + 1],
+              [x + 1, top, z],
             ],
             [0, 1, 0],
-            [stillCorner(x, y, z) ? 0 : waveOf(h00 - y), stillCorner(x, y, z + 1) ? 0 : waveOf(h01 - y), stillCorner(x + 1, y, z + 1) ? 0 : waveOf(h11 - y), stillCorner(x + 1, y, z) ? 0 : waveOf(h10 - y)],
+            [wave(x, y, z, top), wave(x, y, z + 1, top), wave(x + 1, y, z + 1, top), wave(x + 1, y, z, top)],
             [shoreAt(x + 1, y, z), shoreAt(x - 1, y, z), shoreAt(x, y, z + 1), shoreAt(x, y, z - 1)],
             1,
             [deepCorner(x, y, z), deepCorner(x, y, z + 1), deepCorner(x + 1, y, z + 1), deepCorner(x + 1, y, z)],
@@ -344,18 +279,14 @@ export function meshWater(g: RealmGrid, cx: number, cz: number, flowAt?: FlowAt,
           if (out && openSea) continue;
           const nCell = out ? R_AIR : getCell(g, nx, y, nz);
           let ba = y;
-          let bb = y;
           if (!out && nCell !== R_AIR) {
             if (nCell !== R_WATER) continue;
             if (!midFall(nx, y, nz)) {
-              if (surf || !hasSurf(nx, y, nz)) continue;
-              ba = y + corner(x + s.a[0], y, z + s.a[1]);
-              bb = y + corner(x + s.b[0], y, z + s.b[1]);
+              if (!hasSurf(nx, y, nz)) continue;
+              ba = y + ownTop(nx, y, nz);
             }
           }
-          const ta = own(s.a[0], s.a[1]);
-          const tb = own(s.b[0], s.b[1]);
-          if (ta - ba < 0.01 && tb - bb < 0.01) continue;
+          if (top - ba < 0.01) continue;
           const ax = x + s.a[0];
           const az = z + s.a[1];
           const bx = x + s.b[0];
@@ -363,12 +294,12 @@ export function meshWater(g: RealmGrid, cx: number, cz: number, flowAt?: FlowAt,
           quad(
             [
               [ax, ba, az],
-              [ax, ta, az],
-              [bx, tb, bz],
-              [bx, bb, bz],
+              [ax, top, az],
+              [bx, top, bz],
+              [bx, ba, bz],
             ],
             [s.dx, 0, s.dz],
-            [ba > y ? waveOf(ba - y) : 0, surf ? waveOf(ta - y) : 0, surf ? waveOf(tb - y) : 0, bb > y ? waveOf(bb - y) : 0],
+            [ba > y ? wave(ax, y, az, ba) : 0, surf ? wave(ax, y, az, top) : 0, surf ? wave(bx, y, bz, top) : 0, ba > y ? wave(bx, y, bz, ba) : 0],
             [0, 0, 0, 0],
             WATER_SIDE_SHADE,
             [0.6, 0.6, 0.6, 0.6],
@@ -418,15 +349,14 @@ export function createWater3d(g: RealmGrid, opts: { calm?: boolean; now?: () => 
     {
       key: opts.cut ? 'realm-cut' : 'realm',
       vDecl:
-        'attribute float aWave;\nattribute vec4 aEdges;\nattribute float aShade;\nattribute vec4 aDeep;\nattribute vec2 aFlow;\nattribute float aKind;\nattribute float aLine;\nvarying float vLine;\nvarying vec4 vEdges;\nvarying float vShade;\nvarying vec4 vDeep;\nvarying vec2 vFlow;\nvarying float vKind;',
+        'attribute float aWave;\nattribute vec4 aEdges;\nattribute float aShade;\nattribute vec4 aDeep;\nattribute vec2 aFlow;\nattribute float aKind;\nvarying vec4 vEdges;\nvarying float vShade;\nvarying vec4 vDeep;\nvarying vec2 vFlow;\nvarying float vKind;',
       vBody: `transformed.y += aWave * uAmp * sin(wp.x * 1.7 + uTime * ${WATER_WAVE.speed.toFixed(2)}) * cos(wp.z * 1.3 + uTime * ${(WATER_WAVE.speed * 0.8).toFixed(2)});
     vEdges = aEdges;
     vShade = aShade;
     vDeep = aDeep;
     vFlow = aFlow;
-    vKind = aKind;
-    vLine = aLine;`,
-      fDecl: `varying float vLine;\nvarying vec4 vEdges;\nvarying float vShade;\nvarying vec4 vDeep;\nvarying vec2 vFlow;\nvarying float vKind;${opts.cut ? '\nuniform vec3 uCut;\nuniform vec3 uCam;\nuniform float uFeet;\nuniform float uR;' : ''}`,
+    vKind = aKind;`,
+      fDecl: `varying vec4 vEdges;\nvarying float vShade;\nvarying vec4 vDeep;\nvarying vec2 vFlow;\nvarying float vKind;${opts.cut ? '\nuniform vec3 uCut;\nuniform vec3 uCam;\nuniform float uFeet;\nuniform float uR;' : ''}`,
       uniforms: opts.cut ? { uCut: opts.cut.uCut, uCam: opts.cut.uCam, uFeet: opts.cut.uFeet, uR: opts.cut.uR } : undefined,
       fBody: `vec2 cl = fract(vWaterPos.xz);
     wDeep = mix(mix(vDeep.x, vDeep.w, cl.x), mix(vDeep.y, vDeep.z, cl.x), cl.y);
@@ -436,8 +366,8 @@ export function createWater3d(g: RealmGrid, opts: { calm?: boolean; now?: () => 
     wShore = min(wShore, mix(9.0, cl.x, step(0.5, vEdges.y)));
     wShore = min(wShore, mix(9.0, 1.0 - cl.y, step(0.5, vEdges.z)));
     wShore = min(wShore, mix(9.0, cl.y, step(0.5, vEdges.w)));
-    if (vLine < 1.0) wShore = min(wShore, max(0.0, vLine)); // a sloping bank: its own soft line
     wKind = vKind;
+    wWavy = 0.0;
     // R22-PLACE: the light streaks come and go in slow patches (on a whole screen of sea they were one striped sheet).
     wStreak = 0.05 + 0.4 * smoothstep(0.1, 0.75, sin(vWaterPos.x * 0.31 + 1.3 + uTime * uLive * 0.04) * sin(vWaterPos.z * 0.27 + 0.4) + 0.25 * sin((vWaterPos.x + vWaterPos.z) * 0.6));`,
       // BIG-LAND-1b RIPPLE: on a sloped running surface, soft pale bands that run downhill (faster where it is steeper); still water has
@@ -499,7 +429,6 @@ export function createWater3d(g: RealmGrid, opts: { calm?: boolean; now?: () => 
       geo.setAttribute('aDeep', new THREE.Float32BufferAttribute(w.deep, 4));
       geo.setAttribute('aFlow', new THREE.Float32BufferAttribute(w.flow, 2));
       geo.setAttribute('aKind', new THREE.Float32BufferAttribute(w.kind, 1));
-      geo.setAttribute('aLine', new THREE.Float32BufferAttribute(w.line, 1));
       geo.setIndex(w.idx);
       geo.computeBoundingSphere();
       if (geo.boundingSphere) geo.boundingSphere.radius += WATER_WAVE.amp;

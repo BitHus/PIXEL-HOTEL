@@ -89,7 +89,8 @@ export function seamArrivalLine(r: Pick<DungeonRun, 'floor' | 'seam' | 'dig'>): 
   if (!n || n.broken >= n.total) return null;
   const bonus = seamBonusFor(seam.kind) ? BONUS_WORDS[seam.kind] : undefined;
   const head = `Today's ${seam.kind} seam runs on this floor`;
-  return bonus ? `${head}: break all ${n.total} of its nodes for a sure ${bonus}.` : `${head}: ${n.total} nodes, follow the sparkle.`;
+  const last = r.dig.hearts?.some((h) => h.vein.includes(r.dig!.seam![0]!)) ? ', its heart last,' : ''; // VEIN HEARTS: the heart first ends the seam
+  return bonus ? `${head}: break all ${n.total} of its nodes${last} for a sure ${bonus}.` : `${head}: ${n.total} nodes, follow the sparkle.`;
 }
 
 /** The seam of the NEXT UTC day, for the climb-out card: "Tomorrow: a mithril seam at depth 6." (null with the kill switch off). */

@@ -3,7 +3,7 @@
 //   (gravity) instead of snapping down, and a Jump within REALM_COYOTE_MS after leaving the edge still fires (COYOTE).
 // - JUMP: take-off speed sqrt(2 g apex) = apex REALM_JUMP_APEX above the take-off level; a press up to REALM_JUMP_BUFFER_MS before
 //   landing fires on landing (BUFFER). In the air the body moves per axis (wall slide), bumps its head, lands on the first floor.
-//   The air never takes the body's middle out of the window and never drops it into lava or pond water; a fall after WALKING off keeps
+//   The air never takes the body's middle out of the window and never drops it into lava; water catches it at its surface (SWIM, walk.ts); a fall after WALKING off keeps
 //   the old drop limits (REALM_MAX_DROP, the soft-push ledge stop), a real jump may come down anywhere (no fall damage).
 // - AIRBORNE BUILD (the tower move): in the air the place target is the cell under the feet, once the feet are fully above it, one place
 //   per jump, only into free air next to a solid (the 'support' rule stays: placeable).
@@ -27,7 +27,7 @@ import { REALM_SPRING_APEX, REALM_SPRING_JUMP_APEX, REALM_SPRING_KEEP, REALM_SPR
 import { realmToyUnder } from './toys.ts';
 import { getCell, inside, isLava, isRealmWater, isSolid, R_AIR, type RealmCell, type RealmGrid } from './grid.ts';
 import { placeable, type RealmTarget } from './target.ts';
-import { bodyColumns, moveStep, type MoveOpts, type RealmBody } from './walk.ts';
+import { bodyColumns, isSwimCell, moveStep, settle, type MoveOpts, type RealmBody } from './walk.ts';
 
 /** The longest tick (ms): a slow frame is cut into ticks, so a fall never skips a row (20 blocks/s x 16 ms = 0.32 block). */
 const TICK_MS = 16;
@@ -87,7 +87,7 @@ export function motionIdle(m: RealmMotion): boolean {
   return m.grounded && !(m.bufMs <= REALM_JUMP_BUFFER_MS);
 }
 
-const open = (g: RealmGrid, x: number, y: number, z: number): boolean => !isSolid(g, x, y, z) && !isLava(g, x, y, z) && !isRealmWater(g, x, y, z);
+const open = (g: RealmGrid, x: number, y: number, z: number): boolean => !isSolid(g, x, y, z) && !isLava(g, x, y, z) && (!isRealmWater(g, x, y, z) || isSwimCell(g, x, y, z));
 
 /** The rows a body with its feet at h covers (2 cells tall: 2 rows at a whole height, 3 between). */
 function rows(h: number): [number, number] {
@@ -105,7 +105,7 @@ export function fitsAtHeight(g: RealmGrid, x: number, z: number, h: number): boo
 const middleInside = (g: RealmGrid, x: number, z: number): boolean => inside(g, Math.floor(x), 0, Math.floor(z));
 
 /**
- * The air may take the body to (x, z) at height h: the middle inside the window, no covered column comes down into lava or water, and
+ * The air may take the body to (x, z) at height h: the middle inside the window, no covered column comes down into lava, and
  * (minLevel not null) at least one covered column has a floor at minLevel or higher.
  */
 function airOk(g: RealmGrid, x: number, z: number, h: number, minLevel: number | null): boolean {
@@ -115,7 +115,7 @@ function airOk(g: RealmGrid, x: number, z: number, h: number, minLevel: number |
   for (const [cx, cz] of bodyColumns(x, z)) {
     let y = lo - 1;
     while (y >= 0 && open(g, cx, y, cz)) y--;
-    if (isLava(g, cx, y, cz) || isRealmWater(g, cx, y, cz)) return false;
+    if (isLava(g, cx, y, cz)) return false;
     if (minLevel !== null && y + 1 >= minLevel) floorOk = true;
   }
   return floorOk;
@@ -298,6 +298,9 @@ export function hopPauseOn(sincePlaceMs: number, placedStill: boolean): boolean 
  */
 export function restMotion(g: RealmGrid, b: RealmBody): RealmMotion | null {
   const falling: RealmMotion = { ...motionOf(b), grounded: false, fromJump: true, offMs: Infinity };
+  // Water poured over a swimmer: it floats up to the surface.
+  const up = settle(g, b);
+  if (up.y > b.y && isSwimCell(g, Math.floor(up.x), up.y, Math.floor(up.z))) return { ...motionOf(up), grounded: false, fromJump: true, offMs: Infinity };
   if (!fitsAtHeight(g, b.x, b.z, b.y)) return fitsAtHeight(g, b.x, b.z, b.y + 1) ? falling : null;
-  return bodyColumns(b.x, b.z).every(([x, z]) => open(g, x, b.y - 1, z)) ? falling : null;
+  return bodyColumns(b.x, b.z).every(([x, z]) => open(g, x, b.y - 1, z) && !isSwimCell(g, x, b.y, z)) ? falling : null;
 }

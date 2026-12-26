@@ -25,8 +25,11 @@ describe('pairUp: the placement', () => {
   it('moves, never adds or changes; every pair is a real pair in one room; deterministic', () => {
     const seen: Partial<Record<DuoId, number>> = {};
     let pairs = 0;
+    let none = 0;
     for (const floor of [1, 2, 3]) {
       let withPair = 0;
+      let alone = 0;
+      let trios = 0;
       for (let seed = 1; seed <= 25; seed++) {
         const was = runOn(seed, floor, false);
         const r = runOn(seed, floor, true);
@@ -51,7 +54,8 @@ describe('pairUp: the placement', () => {
             expect(Math.max(Math.abs(c.c - spawn.c), Math.abs(c.r - spawn.r))).toBeGreaterThanOrEqual(CRYPT_SPAWN_SAFE_BLOCKS);
           }
           const kinds = kindsOf(r, p.ids);
-          expect(new Set(kinds.filter((k) => p.bell === undefined || k !== 'bell_keeper')).size).toBeLessThanOrEqual(2);
+          if (!p.duo) expect(p.ids.length).toBe(3); // no chance pairs
+          if (p.duo) expect(new Set(kinds.filter((k) => p.bell === undefined || k !== 'bell_keeper')).size).toBeLessThanOrEqual(2);
           if (floor === 1) expect(kinds.filter(isRangedKind).length).toBeLessThanOrEqual(1);
           if (!p.duo) continue;
           pairs++;
@@ -62,12 +66,20 @@ describe('pairUp: the placement', () => {
           expect(def.back).toContain(kinds[1]);
           expect(p.bell).toBe(p.duo === 'bell' ? p.ids[1] : undefined);
         }
-        if (r.packs!.some((p) => p.duo)) withPair++;
+        const n = r.packs!.filter((p) => p.duo).length;
+        expect(n).toBeLessThanOrEqual(2);
+        if (n > 0) withPair++;
+        if (n === 0) none++;
+        trios += r.packs!.filter((p) => !p.duo).length;
+        alone += r.enemies.filter((e) => !fixedEnemy(e) && !r.packs!.some((p) => p.ids.includes(e.id))).length;
       }
-      expect(withPair).toBeGreaterThanOrEqual(17); // most floors hold a set pair
+      expect(withPair).toBeGreaterThanOrEqual(12);
+      expect(alone / 25).toBeGreaterThan(1); // most floors have loners
+      expect(trios > 0).toBe(floor > 1);
     }
-    for (const d of FOE_DUOS) expect(seen[d.id] ?? 0, d.id).toBeGreaterThan(2);
-    expect(pairs).toBeGreaterThan(60);
+    for (const d of FOE_DUOS) expect(seen[d.id] ?? 0, d.id).toBeGreaterThan(0);
+    expect(none).toBeGreaterThan(0);
+    expect(pairs).toBeGreaterThan(45);
   });
 
   it('nobody stands loose in a room that sleeps, and a sentinel or a ram keeps a real room', () => {

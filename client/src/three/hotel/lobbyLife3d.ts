@@ -58,6 +58,8 @@ export interface LobbyLife3d {
   pick(ray: THREE.Raycaster): string | null;
   /** A tap on a figure: it faces `me`, waves and says its next line. */
   talk(id: string, me: Point): void;
+  /** NEAR CUE: where everybody is now; `stands` = a tap walks up to them (the porter and his broom come by themselves). */
+  people(): { id: string; at: Point; stands: boolean; talking: boolean }[];
   /** The desk bell: the keeper looks up and answers. */
   bell(me: Point): void;
   update(dt: number, t: number, me: Point): void;
@@ -147,6 +149,7 @@ export function buildLobbyLife(parent: THREE.Object3D, scene: PublicScene): Lobb
       if (!reducedMotion()) f.c.gesture('wave', 900);
       say(f, lobbyLine(f.def.lines ?? pairLines(id), f.said++), true);
     },
+    people: () => [...figures.values()].map((f) => ({ id: f.def.id, at: f.c.pos, stands: f !== porter, talking: bubbles.talking(f.c.root) })),
     bell(me) {
       const k = figures.get('keeper');
       if (!k) return;

@@ -13,6 +13,7 @@ import {
   isMaterialId, suiteArrival, type AvatarLook, type FurnitureItem, type GameAPI, type Inventory, type Point, type PublicScene, type Room, type RoomKind, type RoomState, type StallId, SOUTH_BEACH_ROOM_ID,
 } from '@pixel-hotel/shared';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
+import type { Cue } from '../core/nearCue.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { holdToasts } from '../../ui/toastHold.ts';
@@ -55,6 +56,8 @@ export interface Place3d {
   /** True when the EXACT tap ray hits something this place owns (a market stall): the router then skips tap forgiveness, so a piece
    * near it (a bench in front of a stall) never steals the tap. A real hit wins (CLAUDE.md INPUT). */
   claims?(ray: THREE.Raycaster): boolean;
+  /** NEAR CUE (core/nearCue.ts): the things a tap can use here, now. The nearest lights up; a tapped one flashes. */
+  cues?(): Cue[];
   /** The camera follows the feet up here (dunes, the lighthouse stairs), not the ground under them. */
   lift?: boolean;
   /** You show through what stands before you here, in your own colours (core/avatarXray3d.ts 'through'). */
@@ -616,6 +619,10 @@ export function setupPlaces3d(h: Places3dHooks) {
     /** A Worlds card that starts a run (the mine: its level gate and its entry). */
     registerRun(place: Place, run: RunPlace3d) {
       runs.set(place, run);
+    },
+    /** True in the player's own rooms (tavern, cellar, suite): no data place is shown. */
+    get own(): boolean {
+      return !dataPlaceIn();
     },
     get current(): Place3d {
       return current();

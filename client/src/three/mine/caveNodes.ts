@@ -6,7 +6,7 @@ import { CRYSTAL_VIOLET, type MineBlockId } from '@pixel-hotel/shared';
 import { hex, mat } from '../kit.ts';
 import { mergeInto } from '../room/mergeStatic.ts';
 import type { MineBandLook } from './mineBand.ts';
-import { rockParts, SHEET_PX, wallLumps, wallRib, type NodeState, type RockPart } from './mineRocks.ts';
+import { isSizedOre, oreCrumb, oreParts, rockParts, SHEET_PX, wallLumps, wallRib, type NodeState, type RockPart, type RockSize } from './mineRocks.ts';
 import { mist, patchMaterial } from './mineMist3d.ts';
 
 /** Kinds that are plain rock or clods (no ore on them). */
@@ -73,21 +73,22 @@ function paint(parts: readonly RockPart[], tones: (tone: string) => Tones, glow:
 const geos = new Map<string, THREE.BufferGeometry>();
 
 /** The geometry of a node kind in a band and a state (cached; true size, floor at y 0, front to +z): the sheet's rock, with a hint of the band's own colour. */
-export function nodeGeometry(kind: MineBlockId, band: MineBandLook, state: NodeState = 0): THREE.BufferGeometry {
-  const key = `${kind}|${band.id}|${state}`;
+export function nodeGeometry(kind: MineBlockId, band: MineBandLook, state: NodeState = 0, size: RockSize = 'normal'): THREE.BufferGeometry {
+  const key = `${kind}|${band.id}|${state}|${size}`;
   let g = geos.get(key);
   if (g) return g;
   const own = 0.1; // a hint of the band, not its brown
   const host = [band.host.dark, band.host.base, band.host.light];
   const body = (BODY[kind] ?? ROCK).map((t, i) => `#${new THREE.Color(t).lerp(new THREE.Color(hex(host[i]!)), own).getHexString()}`) as unknown as Tones;
-  g = paint(rockParts(kind, state), (tone) => (tone === 'rock' ? body : tone === 'ore' ? ORE[kind] ?? ORE.iron! : TONES[tone]!), GLOW[kind] ?? 0.3);
+  const ore = ORE[kind] ?? ORE.iron!;
+  g = paint(isSizedOre(kind) ? oreParts(kind, size, state) : rockParts(kind, state), (tone) => (tone === 'rock' ? body : tone === 'ore' ? ore : TONES[tone]!), GLOW[kind] ?? 0.3);
   geos.set(key, g);
   return g;
 }
 
 /** How high a whole node stands (world units, before its own size). */
-export function nodeHeight(kind: MineBlockId, band: MineBandLook): number {
-  const g = nodeGeometry(kind, band);
+export function nodeHeight(kind: MineBlockId, band: MineBandLook, size: RockSize = 'normal'): number {
+  const g = nodeGeometry(kind, band, 0, size);
   if (!g.boundingBox) g.computeBoundingBox();
   return g.boundingBox!.max.y;
 }
@@ -96,6 +97,13 @@ export function nodeHeight(kind: MineBlockId, band: MineBandLook): number {
 export function fleckGeometry(): THREE.BufferGeometry {
   return paint(wallLumps(), () => ['#77737c', '#d8d5dc', '#ffffff'], 1);
 }
+
+/** A crumb of ore on the floor (the instance colour is the ore's). */
+export function crumbGeometry(): THREE.BufferGeometry {
+  return paint(oreCrumb(), () => ['#77737c', '#d8d5dc', '#ffffff'], 0.5);
+}
+/** An ore's own colour (the middle tone of its lumps). */
+export const oreColour = (kind: MineBlockId): string => (ORE[kind] ?? ORE.iron!)[kind === 'coal' ? 2 : 1];
 
 /** The marble rib of a tall wall. */
 export function ribGeometry(): THREE.BufferGeometry {
