@@ -54,6 +54,9 @@ import {
   settle,
   standCell,
   standOn,
+  swimming,
+  swimOn,
+  REALM_SWIM_SPEED,
   stairFacingFrom,
   stillValid,
   BUILD_CELL,
@@ -444,6 +447,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     if (!g || !f) return 'far';
     const kind = toolKind(tool);
     if (handTool(kind)) return 'far'; // only without the water hook: the bucket and the can never punch or place
+    if (swimOn(g, hit) && !deckTap(hit)) return 'walk'; // SWIM 26 DEC: a block still builds on the water; the rod and the bucket had their turn
     const near = inRealmReach(f, hit, h.bonus());
     const walk = tapWalkOn(h.moveMode());
     const plantHere = h.realm()?.plants[realmKey(hit)] !== undefined;
@@ -573,7 +577,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
   function walkTo(hit: Face): void {
     const g = h.grid();
     if (!g || steering || (motion !== null && !motion.grounded)) return; // no tap-walk from the air
-    const goal = standOn(g, hit) ?? placeCellOf(hit);
+    const goal = swimOn(g, hit) ?? standOn(g, hit) ?? placeCellOf(hit);
     h.walkTo(goal);
   }
 
@@ -607,7 +611,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     if (motion === null || motion.grounded) motion = { ...motionOf(settle(g, w.body)), bufMs: motion?.bufMs ?? Infinity };
     const toCam = h.camera.toCamera();
     const dir = groundDir(v.x, v.y, toCam.x, toCam.z);
-    const d = steering ? REALM_MOVE_SPEED * v.m * dt : 0;
+    const d = steering ? REALM_MOVE_SPEED * v.m * dt * (motion.grounded && swimming(g, bodyOfMotion(motion)) ? REALM_SWIM_SPEED : 1) : 0;
     const from = motion;
     const res = stepMotion(g, from, dir.x * d, dir.z * d, dt * 1000, jump, { ledgeStop: true, push: v.m, noHop: h.hopPaused(h.clock()) });
     motion = res.m;
@@ -1069,7 +1073,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
         if (does === 'punch' || does === 'plant') return run(does, hit, false);
       }
       const g = h.grid();
-      if (hit && g && hit.n[1] === 1 && standOn(g, hit)) walkTo(hit);
+      if (hit && g && (swimOn(g, hit) || (hit.n[1] === 1 && standOn(g, hit)))) walkTo(hit);
     },
     action(down: boolean): void {
       if (down === actionHeld || (down && h.pond?.fishing)) return; // the hands hold the rod

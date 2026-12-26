@@ -3,30 +3,23 @@
 // GameAPI.realmWalk), one cell at a time, so a new path starts from the cell it is heading to. A change of level is a little HOP (up a
 // block it jumps a bit before the edge, down it steps off and drops). W-B3: in the air (a real jump or a fall, shared stepMotion) the
 // height is the motion's own (setAir), no eased hop. Draws only.
-import { BANK_AROUND, bankAt } from './landBank.ts';
-import { groundOf } from './realmLooks.ts';
 import { roofProfile } from './realmMeshCore.ts';
-import { getCell, HOTEL_WALK_SPEED, isHalfKind, isRoofKind, kindOf, R_WATER, REALM_POND_WATER_TOP, type RealmGrid, type RealmBody, type RealmCell } from '@pixel-hotel/shared';
+import { HOTEL_WALK_SPEED, isHalfKind, isRoofKind, kindOf, REALM_SWIM_SPEED, swimming, type RealmGrid, type RealmBody, type RealmCell } from '@pixel-hotel/shared';
 import type { Character } from '../character.ts';
 import { U } from '../kit.ts';
 
 const HOP_MS = 260;
 /** Extra height of the hop arc (world units) on top of the level change. */
 const HOP_ARC = 0.42;
-
-/** The lowest the boots go on a bank: just under the water's surface. */
-const BOOTS_WET = 0.7;
+/** SWIM 26 DEC: how high over its cell's floor a swimmer's boots float (the water then stands at the chest), and its bob. */
+const SWIM_LIFT = 0.3;
+const SWIM_BOB = 0.035;
 
 /** The walk grid stays integral. Only lower the drawn boots to the actual roof surface. */
 export function roofStandY(g: RealmGrid, body: RealmBody): number {
   const x = Math.floor(body.x);
   const z = Math.floor(body.z);
   const y = body.y - 1;
-  // LAND BANK 25 DEC: the rules let a body lean over the water's edge; the boots then follow the drawn slope instead of hanging in the air
-  if (getCell(g, x, y, z) === R_WATER) {
-    const land = BANK_AROUND.map(([dx, dz]) => groundOf(kindOf(g, x + dx, y, z + dz)) > 0);
-    return land.some(Boolean) ? y + Math.max(BOOTS_WET, bankAt(land, x, z, body.x - x, body.z - z, REALM_POND_WATER_TOP).h) : body.y;
-  }
   const kind = kindOf(g, x, y, z);
   if (isHalfKind(kind)) return y + 0.5; // SPLICE TREE S4: on a grown slab the boots sit on its half-high top
   if (!isRoofKind(kind)) return body.y;
@@ -203,6 +196,8 @@ export class RealmWalker {
   /** Per frame, BEFORE the character's own update (it places the root from groundY). */
   update(t: number, grid?: RealmGrid): void {
     this.now = t * 1000;
+    const wet = !!grid && this.air === null && swimming(grid, this.body);
+    if (this.path.length) this.c.speed = HOTEL_WALK_SPEED * (wet ? REALM_SWIM_SPEED : 1);
     if (this.air !== null) {
       this.shownY = this.air;
       this.y = this.cell.y;
@@ -224,6 +219,7 @@ export class RealmWalker {
         this.hop = null;
       }
     }
-    this.c.groundY = grid && !this.hop ? roofStandY(grid, this.body) : this.shownY;
+    if (wet) this.c.groundY = this.shownY + SWIM_LIFT + Math.sin(t * 2.6) * SWIM_BOB;
+    else this.c.groundY = grid && !this.hop ? roofStandY(grid, this.body) : this.shownY;
   }
 }

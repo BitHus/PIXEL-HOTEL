@@ -128,13 +128,14 @@ function pier() {
   camera.updateMatrixWorld();
   const walker = { body, feet: body, stop() {} };
   const water = vi.fn(() => true);
+  const walkTo = vi.fn();
   const act = vi.fn(async (_kind: string, _cell: RealmCell) => null);
   const input = createRealmInput3d({
     canvas: new EventTarget(), grid: () => grid, walker: () => walker, realm: () => null,
     camera: { camera, toCamera: () => new Vector3(0, 1, 0) },
-    clock: () => 0, bonus: () => 0, moveMode: () => 'both', act, water: { tap: water },
+    clock: () => 0, bonus: () => 0, moveMode: () => 'both', act, walkTo, water: { tap: water },
   } as unknown as RealmInputHooks);
-  return { input, grid, water, act, bank, body, deck: { x, y: 4, z }, at: { x: 180, y: 320 } };
+  return { input, grid, water, act, walkTo, bank, body, deck: { x, y: 4, z }, at: { x: 180, y: 320 } };
 }
 
 it.each(['press', 'tapWalk'] as const)('uses %s on source water to place above it with normal support', method => {
@@ -417,4 +418,13 @@ it('a drag that starts out of reach moves the view and does nothing to the land;
   input.move({ x: 200, y: 320 });
   expect(actions).toEqual(['punch']);
   expect(camera.pan).toHaveBeenCalledTimes(2);
+});
+
+it.each(['press', 'tapWalk'] as const)('SWIM 26 DEC: %s on water swims there when no rod or block takes the tap', method => {
+  const { input, water, act, at, walkTo, deck } = pier();
+  water.mockReturnValue(false);
+  input.select(null);
+  if (method === 'press') { input.press(at); input.release(at, true); } else input.tapWalk(at);
+  expect(act).not.toHaveBeenCalled();
+  expect(walkTo).toHaveBeenCalledWith({ ...deck, y: deck.y - 1 });
 });

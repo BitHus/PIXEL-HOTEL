@@ -110,9 +110,9 @@ export const WATER_LOOK_GLSL = `
       col = mix(col, col * vec3(0.5, 0.62, 0.95), uNight * 0.45);
       col *= wShade;
       // The soft shore: a foam line that breathes and a faint second ring that laps in and out.
-      float edge = uFoamW + 0.05 * sin(t * 1.6 + (p.x + p.y) * 3.1);
+      float edge = uFoamW + 0.05 * sin(t * 1.6 + (p.x + p.y) * 3.1 * wWavy);
       float foam = (1.0 - smoothstep(0.03, edge, wShore)) * top;
-      float lap = 0.5 + 0.5 * sin(t * 0.8 + (p.x - p.y) * 0.7);
+      float lap = 0.5 + 0.5 * sin(t * 0.8 + (p.x - p.y) * 0.7 * wWavy);
       float ringAt = edge + 0.06 + 0.1 * lap;
       foam = max(foam, (1.0 - smoothstep(0.0, 0.045, abs(wShore - ringAt))) * 0.12 * top); // WT2: a faint second ring (was 0.35)
       vec3 fc = mix(vec3(0.93, 0.97, 1.0), vec3(0.6, 0.72, 0.92), uNight);
@@ -209,6 +209,7 @@ export function createWaterLook(site: WaterSite, opts: { tone?: WaterToneName; c
   vec3 wGlow = vec3(0.0);
   {
     float wShore = 9.0;
+    float wWavy = 1.0; // 0 = the foam runs in a straight line (the own land's square blocks)
     float wDeep = 0.5;
     float wKind = 0.0;
     float wShade = 1.0;
