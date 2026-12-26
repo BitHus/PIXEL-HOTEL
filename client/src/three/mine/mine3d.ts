@@ -10,7 +10,7 @@ import {
   ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, runLadderHint, steerCellChange,
   dungeonNavGrid, type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type Player, type RunResult, type RunUpdate,
   PICKAXE_COOLDOWN_MS, useTarget, deepBandAt, getBlockType, tallyCount, PALETTE, RANK_COLORS, cartBanksHere, DIG_DEPTH_MAX,
-  helmGlintCells, heartGuarded, nodeHits, oreSizeAt, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, type GearId, pickTripGoal, type TripGoal, seamArrivalLine, seamTomorrowLine, shaftName, shaftOffers, stopPoint, type ShaftId,
+  MINE_SPECIAL_LINES, helmGlintCells, heartGuarded, nodeHits, oreSizeAt, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, type GearId, pickTripGoal, type TripGoal, seamArrivalLine, seamTomorrowLine, shaftMaps, shaftName, shaftOffers, stopPoint, type ShaftId,
 } from '@pixel-hotel/shared';
 import { gearLine, gearMoment } from './mineGearWords.ts';
 import { chipCount } from './digFeel.ts';
@@ -74,7 +74,7 @@ import { fallenSince, fallShake, newRareSightings, oreSparkle, sightingLine } fr
 import { forkSigns, goalOre, wallNodes } from './wallVeins.ts';
 import { crumbleOrder, heartWords } from './veinHearts.ts';
 import { askShaft } from './shaftCard3d.ts';
-import { shaftLook } from './shaftLook.ts';
+import { floorLook } from './mineMood.ts';
 import { calmLight } from '../crypt/moodCalm.ts';
 import { createForkSigns3d } from './forkSigns3d.ts';
 import { needsTool } from '../game/toolTake3d.ts';
@@ -360,9 +360,10 @@ export function setupMine3d(h: Mine3dHooks) {
     lantern.color.set(hex(mineBandAt(r.floor).lantern));
     // TWO SHAFTS: the shaft colours your light and the sky.
     const shaft = r.dig?.shaft;
-    if (shaft) lantern.color.lerp(new THREE.Color(hex(shaftLook(shaft).lamp)), shaftLook(shaft).pull);
+    const look = floorLook(r); // or the run's mood
+    if (look) lantern.color.lerp(new THREE.Color(hex(look.lamp)), look.pull);
     calmLight(lantern.color, MINE_LIGHT_KEEP);
-    depthLook.set(r.floor, shaft);
+    depthLook.set(r.floor, look);
     hazardSeen.clear();
     announced.clear();
     // MINE 10 Dec: going down the ladder: the screen comes up out of black with the new depth's name.
@@ -374,7 +375,12 @@ export function setupMine3d(h: Mine3dHooks) {
     // 19 DEC C: climbing down onto today's seam says so, in the same toast as a band's word (one calm line, not two).
     const seamWords = deeper ? seamArrivalLine(r) : null;
     const band = deepBandAt(r.floor);
-    if (band && deeper && !bandsSaid.has(band.block)) {
+    const special = r.dig?.special;
+    // EVERY RUN ANOTHER MINE: a special floor says so in one line (the band's word then waits for the next floor).
+    if (special && r.floor < DIG_DEPTH_MAX && (deeper || r.timeMs < 1500)) {
+      sightingToastAt = performance.now(); // a glint nearby still sparkles, but does not talk over this line
+      toast(`${MINE_SPECIAL_LINES[special.id]}${seamWords ? ` ${seamWords}` : ''}`);
+    } else if (band && deeper && !bandsSaid.has(band.block)) {
       bandsSaid.add(band.block);
       toast(`${band.name}: the stone here may break into ${getBlockType(band.block).name.toLowerCase()}.${seamWords ? ` ${seamWords}` : ''}`);
     } else if (seamWords) toast(seamWords);
@@ -1031,7 +1037,7 @@ export function setupMine3d(h: Mine3dHooks) {
     if (offers) {
       // TWO SHAFTS: which way down, under the stop point's three lines; the trip's goal in one more.
       void askShaft(h.ui, {
-        offers, depth: r.floor + 1, hp: r.player.hp, maxHp: r.player.maxHp, stop: stopPoint(r), notes: notes.slice(0, 1),
+        offers, maps: shaftMaps(r), depth: r.floor + 1, hp: r.player.hp, maxHp: r.player.maxHp, stop: stopPoint(r), notes: notes.slice(0, 1),
         goal: (s) => {
           const g = s.id === 'lode' && s.ore ? goalOre(s.ore, goal, goalHome, r.bag) : null;
           return g && g.have < g.need ? g : null;

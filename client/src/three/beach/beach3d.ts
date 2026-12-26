@@ -19,7 +19,7 @@ import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { Character } from '../character.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
-import { personCue, thingCue, waterCue } from '../core/cueShapes.ts';
+import { personCue, thingCue } from '../core/cueShapes.ts';
 import { YAW } from '../core/facing.ts';
 import { readEffects } from '../core/particles3d.ts';
 import { createDoorWatch, OUT_UP, type DoorHere } from '../game/doorIntent.ts';
@@ -31,6 +31,7 @@ import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { roleLook } from '../people/roles3d.ts';
 import { waitImpact } from '../people/strike.ts';
 import { createSnowfall3d } from '../realm/snowfall3d.ts';
+import { matsMesh, roadMat } from '../room/doorMats3d.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { KEEPER_NAME, keeperLine, lighthouseLine } from '../square/beachKeeper.ts';
 import { openBeachTrade } from '../square/beachTrade.ts';
@@ -91,6 +92,13 @@ export function setupBeach3d(h: Beach3dHooks) {
   const tideWord = new URLSearchParams(pageSearch()).get('tide');
 
   let things: BeachThings3d | null = null;
+  /** The light on the ground at the ways out (room/doorMats3d.ts; the material is shared). */
+  let mats: ReturnType<typeof matsMesh> = null;
+  const dropMats = (): void => {
+    mats?.removeFromParent();
+    mats?.geometry.dispose();
+    mats = null;
+  };
   let nella: Character | null = null;
   let hobb: Character | null = null;
   let snow: ReturnType<typeof createSnowfall3d> | null = null;
@@ -422,17 +430,16 @@ export function setupBeach3d(h: Beach3dHooks) {
       const out = KEYS.filter((k) => shown.ready(k)).flatMap((k) => {
         const p = shown.where(k);
         const act = toolOf(k) ?? (k === 'event' || k === 'secret:bell' ? 'look' : k.startsWith('dig') ? 'dig' : 'open');
-        return p ? [thingCue(k, p.x, p.z, k === 'secret:rowboat' ? 0.9 : 0.5, 0.95, act, { y: p.y })] : [];
+        return p ? [thingCue(k, p.x, p.z, k === 'secret:rowboat' ? 0.9 : 0.5, 0.95, act, { y: p.y, quiet: k !== 'event' && k !== 'cave' })] : []; // digs and secrets keep their glint: finding them is the fun
       });
       if (stormBottleProgress(seen) === 'shore') out.push(thingCue('bottle', B.bottle.x, B.bottle.y, 0.4, 0.7, 'open', { y: feetY(B.bottle.x, B.bottle.y) }));
       const counter = { x: B.counter.x * U, y: B.counter.y * U };
       if (nella) out.push(personCue('nella', counter, 'shop', { over: { x: B.nella.x, z: B.nella.y }, body: { x: B.nella.x, z: B.nella.y - 0.9, hw: 1.9, hd: 1.9, h: 2.2 }, y: feetY(B.counter.x, B.counter.y) }));
-      if (hobb) out.push(personCue('hobb', { x: B.keeper.x * U, y: B.keeper.y * U }, 'talk', { y: feetY(B.keeper.x, B.keeper.y) }));
-      out.push(thingCue('post', 14.5, 14.5, 0.4, 1.8, 'look', { y: feetY(14.5, 14.5) }));
-      if (high()) out.push(thingCue('lamp', B.tower.x, B.tower.y, 0.95, 1.8, 'light', { y: SOUTH_BEACH_TOWER_H }));
-      if (lookout) out.push(thingCue('snow', lookoutPile[0], lookoutPile[1], 0.7, 1.3, 'dig', { y: feetY(lookoutPile[0], lookoutPile[1]) }));
-      const wet = high() ? null : waterCue(me.pos, beachWaterAt, seaY(level));
-      return wet ? [...out, wet] : out;
+      if (hobb) out.push(personCue('hobb', { x: B.keeper.x * U, y: B.keeper.y * U }, 'talk', { y: feetY(B.keeper.x, B.keeper.y), quiet: true }));
+      out.push(thingCue('post', 14.5, 14.5, 0.4, 1.8, 'look', { y: feetY(14.5, 14.5), quiet: true }));
+      if (high()) out.push(thingCue('lamp', B.tower.x, B.tower.y, 0.95, 1.8, 'light', { y: SOUTH_BEACH_TOWER_H, quiet: stormBottleProgress(seen) !== 'lighthouse' }));
+      if (lookout) out.push(thingCue('snow', lookoutPile[0], lookoutPile[1], 0.7, 1.3, 'dig', { y: feetY(lookoutPile[0], lookoutPile[1]), quiet: true }));
+      return out;
     },
     claims: (ray) => (things?.pick(ray) ?? null) !== null || pickBox(ray) !== null,
     hands: {
@@ -592,6 +599,7 @@ export function setupBeach3d(h: Beach3dHooks) {
       release = null;
       things?.dispose();
       things = null;
+      dropMats();
       for (const c of [nella, hobb]) {
         c?.root.removeFromParent();
         c?.dispose();
@@ -616,6 +624,11 @@ export function setupBeach3d(h: Beach3dHooks) {
     if (!world) return;
     things?.dispose();
     things = createBeachThings(world.group, beachEvent(now).id);
+    dropMats();
+    // On the sand before the gate: under the arch the wall would hide it.
+    const out = southBeachExit();
+    mats = matsMesh([roadMat({ ...out, y: out.y + 1.7 * U }, 'up', feetY((out.x + out.w / 2) / U, 2.8))]);
+    if (mats) (world.group).add(mats);
     void refresh();
   }
 

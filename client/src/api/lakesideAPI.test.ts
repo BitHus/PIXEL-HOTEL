@@ -34,7 +34,7 @@ function fresh(extra: Partial<GameState> = {}): GameState {
 }
 
 function open(state: GameState, seed = 4) {
-  const storage = memoryStorage({ [saveKey()]: toSaveText(giveBasicTools(state), 0) });
+  const storage = memoryStorage({ [saveKey()]: toSaveText(giveBasicTools(state, 'rod'), 0) });
   return { storage, api: LocalGameAPI.open(storage, clock, seededRng(seed)).api };
 }
 
@@ -55,6 +55,7 @@ describe('woodcutting through the GameAPI', () => {
     expect(lake.trees).toHaveLength(8);
     expect(lake.trees.every((x) => x.hits === 0 && x.regrowInMs === null)).toBe(true);
     // Too far away: refused.
+    await api.holdTool('axe');
     expect(await api.chopTree(0)).toBeNull();
     await goTo(api, treeStand(0));
     const wood = (await api.getPlayer()).materials.wood ?? 0;
@@ -107,6 +108,7 @@ describe('woodcutting through the GameAPI', () => {
     await goTo(api, treeStand(1));
     const kinds: string[] = [];
     for (let k = 0; k < 3; k++) {
+      await api.holdTool('axe');
       kinds.push((await api.chopTree(1))!.kind);
       t += AXE_COOLDOWN_MS;
     }

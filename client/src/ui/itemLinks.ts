@@ -205,12 +205,12 @@ function gearUse(piece: GearPiece | WateringCanType): string {
     case 'can': return 'When watering is enabled, select the can on your land and tap a young plant to water it.';
     case 'bucket': return 'Tap water to fill the bucket. Pour into an enclosed hole on your land to make a pond. On open land it runs downhill like a little spring for up to ' + REALM_POUR_REACH + ' blocks, then dries to a small puddle.';
     case 'hoe': return 'Retired tool. Plant one seed per tap.';
-    case 'weapon': return `Double-tap to hold. Deals ${piece.attackMin} to ${piece.attackMax} damage per hit.`;
+    case 'weapon': return `Tap it on the hotbar to hold it. Deals ${piece.attackMin} to ${piece.attackMax} damage per hit.`;
     case 'armor': return `Equipped automatically. Reduces each hit by ${piece.damageReduction}, down to ${piece.minDamage} damage.`;
-    case 'pickaxe': return 'Double-tap to hold. Used automatically. ' + pickaxeEffect(piece);
-    case 'axe': return 'Double-tap to hold. Used automatically. ' + axeEffect(piece);
-    case 'shovel': return 'Double-tap to hold. ' + shovelEffect(piece);
-    case 'rod': return 'Double-tap to hold. Tap water to fish. Widens the catch box and improves the odds of rare fish.';
+    case 'pickaxe': return 'Tap it on the hotbar to hold it for the mine and ore rocks. ' + pickaxeEffect(piece);
+    case 'axe': return 'Tap it on the hotbar to hold it, then chop trees. ' + axeEffect(piece);
+    case 'shovel': return 'Tap it on the hotbar to hold it. ' + shovelEffect(piece);
+    case 'rod': return 'Tap it on the hotbar to hold it. Tap water to fish. Widens the catch box and improves the odds of rare fish.';
   }
 }
 

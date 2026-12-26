@@ -11,7 +11,6 @@ import './fishCalm3d.css';
 import { createDoorWatch, matMiddle, OUT_RIGHT, tapsDoorway, type DoorHere } from './doorIntent.ts';
 import { bagBait, recordBagCatch, refreshBagBait, setBagFishRecords } from './bagBait.ts';
 import * as THREE from 'three';
-import type { NeededTool } from '@pixel-hotel/shared';
 import {
   atJetty, AXE_COOLDOWN_MS, bandOdds, getSurpriseSource, escapeText, BASE_CATCH_TYPES, FISH_REEL_FULL, FISH_REEL_START, bobberState, dragRoom, fishTopSpeed, FISH_STREAK_N, CHOP_REACH_PX, FISH_NIBBLE_PULSE_MS, FISH_TICK_MS, PALETTE, RANK_COLORS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, weighInTalkLine, weighInView, type WeighInView,
   isPaletteName, nearestPondCast, pondRoom, onParkGate, paletteColor, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type FishInput, type FishUpdate, type FishBait, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type RealmCell, type RealmGrid, type Room,
@@ -32,7 +31,7 @@ import { ball, cyl, mat, reducedMotion, U } from '../kit.ts';
 import { leafyTree, treeStump } from '../outdoors/outdoorKit.ts';
 import { WATER_Y } from '../outdoors/lakeScene.ts';
 import { PIER_BOARD } from '../outdoors/pierBoard.ts';
-import { personCue, thingCue, waterCue } from '../core/cueShapes.ts';
+import { personCue, thingCue } from '../core/cueShapes.ts';
 import { cloneWithSnow, parkWinter, snowCover } from '../outdoors/parkWinter3d.ts';
 import { heldModel } from '../people/held3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
@@ -104,8 +103,6 @@ interface Tree3d {
 }
 
 export interface Lake3dHooks {
-  /** TOOLS 21 DEC: a free tool was taken here (the rod goes into the hand). */
-  toolTaken?(slot: NeededTool): Promise<void>;
   api: GameAPI;
   ui: HTMLElement;
   scene: THREE.Object3D;
@@ -156,7 +153,7 @@ const TREE_FADE_WALK = 0.35;
 
 export function setupLake3d(h: Lake3dHooks) {
   const { api, me, toast } = h;
-  const takeHooks = { api, toast, afterTake: (slot: NeededTool) => void (h.toolTaken ? h.toolTaken(slot) : h.afterChange()) };
+  const takeHooks = { api, toast, afterTake: () => h.afterChange() };
   const group = new THREE.Group();
   const HAND_AT = new THREE.Vector3();
   const makeShow = (scene: THREE.Object3D) => setupCatchShow3d({ scene, ui: h.ui, anchor: () => me.c.root.position, headTop: () => me.c.headTopY(), hand: () => me.c.socket('handL').getWorldPosition(HAND_AT) });
@@ -1425,12 +1422,11 @@ export function setupLake3d(h: Lake3dHooks) {
       if (!active || !parkRoom) return [];
       const out = trees.flatMap((_, i) => {
         const a = treeAnchor(i);
-        return lookOf(i) === 'tree' ? [thingCue(`tree:${i}`, a.x / U, a.y / U, 0.5, 1.7, 'axe', { reach: 1.1 })] : [];
+        return lookOf(i) === 'tree' ? [thingCue(`tree:${i}`, a.x / U, a.y / U, 0.5, 1.7, 'axe', { quiet: true })] : [];
       });
-      for (const p of life?.folkAt() ?? []) out.push(personCue(`folk:${p.who}`, p, 'talk', { reach: 0.9, rest: true, quiet: p.talking }));
-      if (h.toTown) out.push(thingCue('pier-board', PIER_BOARD.x, PIER_BOARD.z, 0.42, 1.3, 'read'));
-      const wet = waterCue(me.pos, (p) => place.waterAt(p), WATER_Y);
-      return wet ? [...out, wet] : out;
+      for (const p of life?.folkAt() ?? []) out.push(personCue(`folk:${p.who}`, p, 'talk', { quiet: true }));
+      if (h.toTown) out.push(thingCue('pier-board', PIER_BOARD.x, PIER_BOARD.z, 0.42, 1.3, 'read', { quiet: true }));
+      return out;
     },
     tap(ray, ground) {
       if (!active) return false;

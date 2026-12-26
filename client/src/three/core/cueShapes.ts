@@ -21,19 +21,5 @@ export const frontCue = (id: string, front: Point, over: Point, top: number, act
   ...(body ? { body: { x: (body.x + body.w / 2) / U, z: (body.y + body.h / 2) / U, hw: body.w / 2 / U, hd: body.h / 2 / U, h: top } } : {}), ...more,
 });
 
-/** Water you can cast into from where you stand: the nearest cell of it, while you stand still (null = none near). */
-export function waterCue(me: Point, isWater: (p: Point) => boolean, level: number, far = 2): Cue | null {
-  const [c, r] = [Math.floor(me.x / U), Math.floor(me.y / U)];
-  let best: Point | null = null;
-  let near = far * U;
-  for (let dr = -2; dr <= 2; dr++)
-    for (let dc = -2; dc <= 2; dc++) {
-      const p = { x: (c + dc + 0.5) * U, y: (r + dr + 0.5) * U };
-      const d = Math.hypot(p.x - me.x, p.y - me.y);
-      if (d < near && isWater(p)) [best, near] = [p, d];
-    }
-  return best && { id: `water:${best.x / U},${best.y / U}`, x: best.x / U, z: best.y / U, y: level, hw: 0.36, hd: 0.36, top: 0.35, act: 'rod', rest: true, reach: far };
-}
-
 /** Something you walk up to from any side: the ring round it (cells). */
 export const thingCue = (id: string, x: number, z: number, r: number, top: number, act: CueAct, more: Partial<Cue> = {}): Cue => ({ id, x, z, hw: r, hd: r, top, act, ...more });

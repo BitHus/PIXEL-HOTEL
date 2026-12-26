@@ -12,13 +12,13 @@ interface StarterTool {
 // These are display entries for the built-in tools. Never grant them as gear or materials.
 const starters: readonly StarterTool[] = [
   { id: 'starter_rod', slot: 'rod', name: 'Fishing rod', iconId: 'copper_reel_rod',
-    line: 'Double-tap to hold. Tap water to fish. Choose optional bait in your bag.' },
+    line: 'Tap it on the hotbar to hold it. Tap water to fish. Choose optional bait in your bag.' },
   { id: 'starter_sword', slot: 'weapon', name: 'Starting sword', iconId: 'copper_sword',
-    line: 'Double-tap to hold. Your starting gear for the crypt. Upgrade at the Forge.' },
+    line: 'Tap it on the hotbar to hold it. You need it to enter the crypt. Upgrade at the Forge.' },
   { id: 'starter_pickaxe', slot: 'pickaxe', name: 'Basic pickaxe', iconId: 'copper_pickaxe',
-    line: 'Double-tap to hold. Mines copper and iron automatically when you dig.' },
+    line: 'Tap it on the hotbar to hold it. You need it to enter the mine and to break ore rocks.' },
   { id: 'starter_axe', slot: 'axe', name: 'Basic axe', iconId: 'copper_axe',
-    line: 'Double-tap to hold. Tap a tree to chop it. Upgrade at the Forge.' },
+    line: 'Tap it on the hotbar to hold it. Tap a tree to chop it. Upgrade at the Forge.' },
 ];
 
 export function starterTool(id: string): StarterTool | undefined {

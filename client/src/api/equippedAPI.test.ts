@@ -26,8 +26,13 @@ describe('what you hold and wear, through the GameAPI', () => {
     expect((await again.holdTool(null))?.hand).toBeNull();
     expect((await again.hotbarToBag(2))?.hotbar[2]).toBeNull();
   });
-  it('the crypt opens without a sword while the hand rule is off', async () => {
+  it('the crypt opens only with the sword in the hand', async () => {
     const storage = memoryStorage({ [saveKey()]: toSaveText({ ...createNewPlayer(undefined, 0), playerCreated: true }, 0) });
-    expect(await LocalGameAPI.open(storage, () => 1000, seededRng(1)).api.dungeonStart()).not.toBeNull();
+    const api = LocalGameAPI.open(storage, () => 1000, seededRng(1)).api;
+    expect(await api.dungeonStart()).toBeNull();
+    await api.forge('basic_sword');
+    expect(await api.dungeonStart()).toBeNull(); // in the bag is not enough
+    await api.holdTool('weapon');
+    expect(await api.dungeonStart()).not.toBeNull();
   });
 });

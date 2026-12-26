@@ -78,7 +78,7 @@ import { REALM_DOOR_ID, WORLD_MODE_KEY, landDoorOn, worldModeOf } from './game/o
 import { setupProgress3d, type Progress3d } from './game/progress3d.ts';
 import { setupRoomDrops3d } from './game/roomDrops3d.ts';
 import { setupRooms3d } from './game/rooms3d.ts';
-import { placeToolNote } from './game/toolTake3d.ts';
+import { setHandFor } from './game/toolTake3d.ts';
 import { stageOpen } from './game/stageStore.ts';
 import { resumeRun3d, setupRuns3d } from './game/runs3d.ts';
 import { setupSoundWire3d } from './game/soundWire3d.ts';
@@ -321,6 +321,7 @@ async function start(): Promise<void> {
     companion: { out: () => companion?.out() ?? null, toggle: async (id) => companion?.toggle(id) },
   });
   invRef = inventory;
+  setHandFor((slot) => inventory.holdSlot(slot));
   walletChanged = () => void inventory.refresh();
   await inventory.refresh();
 
@@ -338,11 +339,7 @@ async function start(): Promise<void> {
     castStarted: () => closeSurpriseCard?.(),
     warm: (o, scene) => void stage.renderer.compileAsync(o, rig.camera, scene as THREE.Scene).catch(() => undefined),
     refresh: () => inventory.refresh(),
-    placeTool: (kind, quiet) => {
-      const held = inventory.placeTool(kind === 'lakeside' ? 'rod' : null);
-      const note = quiet ? null : placeToolNote(storage3d, held);
-      if (note) toast(note);
-    },
+    settleHand: () => inventory.settleHand(),
     setPlacing: (on) => invRef?.setPlacing(on),
     // CS1 THE CASTLE SQUARE (flag off by default; ?square=1 or Settings > Debug): its stalls buy through the catalog's own flows.
     ...(squareEnabled()
@@ -387,6 +384,7 @@ async function start(): Promise<void> {
     surprise: (r) => (showSurprise ? showSurprise(r) : void earlySurprises.push(r)),
     api, ui, stage, me, toast, popups, view, rig, places, panels, blocks,
     refresh: () => inventory.refresh(),
+    settleHand: () => inventory.settleHand(),
     visitKitchen: crop => void tavern.visitKitchen(crop),
     pinHarvest: async id => {
       if (!realmRef?.active) return;

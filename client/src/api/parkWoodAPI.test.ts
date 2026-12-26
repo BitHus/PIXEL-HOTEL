@@ -7,7 +7,7 @@ import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
 
 function open() {
-  const first = giveBasicTools({ ...createNewPlayer(undefined, 0), playerCreated: true });
+  const first = giveBasicTools({ ...createNewPlayer(undefined, 0), playerCreated: true }, 'rod');
   const storage = memoryStorage({ [saveKey()]: toSaveText(first, 0) });
   return LocalGameAPI.open(storage, () => 1000, seededRng(4)).api;
 }

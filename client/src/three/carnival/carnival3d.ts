@@ -24,6 +24,7 @@ import { prefixedStorage } from '../core/storage3d.ts';
 import type { Place3d } from '../game/places3d.ts';
 import { createPublicGuard } from '../hotel/publicGuard.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
+import { matsMesh, roadMat } from '../room/doorMats3d.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { registerShapeWorld } from '../world.ts';
 import { setupCarnivalDarts3d } from './carnivalDarts3d.ts';
@@ -75,6 +76,13 @@ export function setupCarnival3d(h: Carnival3dHooks) {
   let scene: CarnivalScene | null = null;
   let hits: BoothHits | null = null;
   let folk: CarnivalFolk | null = null;
+  /** The light on the ground at the ways out (room/doorMats3d.ts; the material is shared). */
+  let mats: ReturnType<typeof matsMesh> = null;
+  const dropMats = (): void => {
+    mats?.removeFromParent();
+    mats?.geometry.dispose();
+    mats = null;
+  };
   let clock = 0;
   /** The road back: armed once the avatar stood off it (arriving next to it never sends you away). */
   let exitArmed = false;
@@ -183,14 +191,14 @@ export function setupCarnival3d(h: Carnival3dHooks) {
       const out: Cue[] = [];
       const gate = carnivalGateFront();
       if (!scene.open) {
-        out.push(frontCue('gate', gate, { x: gate.x + U, y: gate.y }, 2, 'look', { x: gate.x + U / 2, y: gate.y - 1.2 * U, w: U, h: 2.4 * U }));
+        out.push(frontCue('gate', gate, { x: gate.x + U, y: gate.y }, 2, 'look', { x: gate.x + U / 2, y: gate.y - 1.2 * U, w: U, h: 2.4 * U }, { quiet: true }));
         if (!insideCarnival(me.pos)) return out;
       }
       for (const id of [...CARNIVAL_BOOTHS.map((b) => b.id), CARNIVAL_PRIZE_BOOTH_ID]) {
         const [front, rect] = [carnivalBoothFront(id), carnivalBoothRect(id)];
         if (front && rect) out.push(frontCue(`booth:${id}`, front, { x: front.x, y: front.y - U }, 1.9, id === CARNIVAL_PRIZE_BOOTH_ID ? 'shop' : 'play', rect));
       }
-      out.push(frontCue('tent', TENT_FRONT, { x: TENT_FRONT.x + U, y: TENT_FRONT.y }, 1.9, 'look', { x: (BIG_TENT.x - BIG_TENT.r) * U, y: (BIG_TENT.z - BIG_TENT.r) * U, w: 2 * BIG_TENT.r * U, h: 2 * BIG_TENT.r * U }));
+      out.push(frontCue('tent', TENT_FRONT, { x: TENT_FRONT.x + U, y: TENT_FRONT.y }, 1.9, 'look', { x: (BIG_TENT.x - BIG_TENT.r) * U, y: (BIG_TENT.z - BIG_TENT.r) * U, w: 2 * BIG_TENT.r * U, h: 2 * BIG_TENT.r * U }, { quiet: true }));
       return out;
     },
     tap(ray: THREE.Raycaster, ground: Point | null): boolean {
@@ -265,6 +273,7 @@ export function setupCarnival3d(h: Carnival3dHooks) {
       hits = null;
       folk?.dispose();
       folk = null;
+      dropMats();
       h.sunFollow?.(null);
       scene = null;
       h.hudForPublic(false);
@@ -307,6 +316,9 @@ export function setupCarnival3d(h: Carnival3dHooks) {
     hits = buildBoothHits(next);
     folk?.dispose();
     folk = createCarnivalFolk();
+    dropMats();
+    mats = matsMesh([roadMat(carnivalExitRect(), 'left')]);
+    if (mats) (view.group.parent ?? view.group).add(mats);
     (view.group.parent ?? view.group).add(hits.group, folk.group);
     if (first) me.c.face(YAW.right);
     h.hudForPublic(true);

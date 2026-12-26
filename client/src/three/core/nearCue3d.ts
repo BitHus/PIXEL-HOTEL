@@ -47,11 +47,11 @@ void main(){
   float r = min(min(uHalf.x, uHalf.y), 0.42);
   vec2 q = abs(vP) - uHalf + r;
   float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
-  float line = 1.0 - smoothstep(0.022, 0.05, abs(d));
-  float dark = 1.0 - smoothstep(0.05, 0.1, abs(d));
+  float line = 1.0 - smoothstep(0.032, 0.062, abs(d));
+  float dark = 1.0 - smoothstep(0.062, 0.12, abs(d));
   float glow = 0.42 * exp(-abs(d) * (d > 0.0 ? 13.0 : 6.5));
-  float a = max(line, max(dark * 0.34, glow));
-  vec3 c = mix(vec3(0.09, 0.05, 0.04), uColor, max(line, step(dark * 0.34, glow)));
+  float a = max(line, max(dark * 0.5, glow));
+  vec3 c = mix(vec3(0.09, 0.05, 0.04), uColor, max(line, step(dark * 0.5, glow)));
   gl_FragColor = vec4(c, a * uA);
   #include <colorspace_fragment>
 }`;
@@ -112,12 +112,19 @@ export function createNearCue3d(h: NearCueHooks) {
       if (b.width > 0 && b.height > 0 && b.width < innerWidth * 0.98) hud.push({ x: b.left - 4, y: b.top - 4, w: b.width + 8, h: b.height + 8 });
     }
   };
-  /** Puts a mark with its tail on a point; false = it would leave the screen or cover the HUD. */
+  /** Puts a mark with its tail on a point; beside a HUD button it steps aside a little; false = off the screen or still under the HUD. */
   const put = (el: HTMLElement, s: CueStage, c: Cue, size: number, lift: number): boolean => {
     const at = s.toScreen(v.set(c.over?.x ?? c.x, (c.y ?? 0) + c.top, c.over?.z ?? c.z));
-    const x = at.x;
-    const y = at.y - lift - size / 2;
+    let x = at.x;
+    let y = at.y - lift - size / 2;
     const r = size / 2 + 2;
+    for (const b of hud) {
+      if (!(x + r > b.x && x - r < b.x + b.w && y + r > b.y && y - r < b.y + b.h)) continue;
+      const [dx, dy] = [[b.x - r - x, 0], [b.x + b.w + r - x, 0], [0, b.y - r - y], [0, b.y + b.h + r - y]].sort((p, q) => Math.abs(p[0]! + p[1]!) - Math.abs(q[0]! + q[1]!))[0]!;
+      if (Math.abs(dx! + dy!) > CUE.asidePx) return false;
+      x += dx!;
+      y += dy!;
+    }
     if (!(x > r && x < innerWidth - r && y > r && y < innerHeight - r)) return false;
     if (hud.some((b) => x + r > b.x && x - r < b.x + b.w && y + r > b.y && y - r < b.y + b.h)) return false;
     el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
@@ -180,7 +187,7 @@ export function createNearCue3d(h: NearCueHooks) {
       // On the way the ring alone says where to: the bubble has done its work.
       const say = lit && shown?.id === lit.id && !step.chosen ? lit : null;
       let on = false;
-      if (say) {
+      if (say && !say.mute) {
         const tool = CUE_TOOL[say.act];
         bubble.set(say.ready ?? say.icon ?? pixelIconUrl(CUE_ICON[say.act]), !say.ready && tool !== undefined && !h.has(tool));
         on = put(bubble.el, place, say, BUBBLE_PX, say.named ? 30 : BUBBLE_TAIL);

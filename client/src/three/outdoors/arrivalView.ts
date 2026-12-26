@@ -4,7 +4,7 @@
 // avatar, as before). Pure picking of points; main.ts hands them to cameraRig.frame. No rules here.
 import * as THREE from 'three';
 import {
-  BUILD_CELL, buildingCols, cellCorners, isCarnivalRoomId, isSoil, isSquareRoomId, LAKE_CELL, LAKE_COLS, LAKE_ROWS, SQUARE_H, SQUARE_W, SQUARE_ZOOM_RING_CELLS, squareArrival, squareArrivalSpots, squareScene, squareTavernDoorSpot, TOWN,
+  BUILD_CELL, buildingCols, cellCorners, isCarnivalRoomId, isSoil, isSquareRoomId, LAKE_CELL, LAKE_COLS, LAKE_ROWS, SQUARE_H, SQUARE_W, SQUARE_ZOOM_RING_CELLS, squareArrival, squareArrivalSpots, squareScene, squareTavernArrival, squareTavernDoorSpot, TOWN,
   type Room,
 } from '@pixel-hotel/shared';
 import type { CameraRig } from '../core/cameraRig.ts';
@@ -63,10 +63,14 @@ export function squareZoomSpan(): number {
   return ((Math.max(SQUARE_W, SQUARE_H) + 2 * SQUARE_ZOOM_RING_CELLS) * BUILD_CELL) / U;
 }
 
-/** SQ2: the yaw for this arrival: the square's first view when the avatar came in by the arch (on one of the arrival spots), else null (keep the yaw). */
+/** You stand where your tavern's door lets you out. */
+export const outOfTavern = (at: { x: number; y: number }): boolean => Math.hypot(squareTavernArrival().x - at.x, squareTavernArrival().y - at.y) < BUILD_CELL / 2;
+
+/** SQ2: the yaw for this arrival: the square's first view when the avatar came in by the arch (on one of the arrival spots), else null (keep the yaw).
+ *  26 DEC: on an upright phone also out of your tavern: the tavern's own turned view came along and the barrel stall hid Maud's dog corner. */
 export function squareArrivalYaw(room: Room, at: { x: number; y: number }, portrait = false): number | null {
   if (!isSquareRoomId(room.id)) return null;
-  return squareArrivalSpots().some((p) => Math.hypot(p.x - at.x, p.y - at.y) < BUILD_CELL / 2) ? squareHomeYaw(portrait) : null;
+  return (portrait && outOfTavern(at)) || squareArrivalSpots().some((p) => Math.hypot(p.x - at.x, p.y - at.y) < BUILD_CELL / 2) ? squareHomeYaw(portrait) : null;
 }
 
 /** The castle square: the fountain (whole footprint, statue height) and, unless `essential`, the castle front at the north exit. */

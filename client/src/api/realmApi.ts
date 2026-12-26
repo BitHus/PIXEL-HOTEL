@@ -41,6 +41,8 @@ import { mergeGains, takeDropsAlong,
   gainsSince,
   sweepHitRealm,
   toolKitOf,
+  kitInHand,
+  handOf,
   treeHitsNeeded,
   hitRealmGiant,
   hitRealmPlant,
@@ -187,6 +189,7 @@ export const realmApi = {
     }
     h.inRealm = true;
     h.realmBody = settle(g, middle(spawn));
+    h.realmPath = [];
     h.realmStandAt = h.now();
     return realmApi.view(h);
   },
@@ -212,8 +215,9 @@ export const realmApi = {
     const ok =
       inside(g, Math.floor(next.x), Math.max(0, next.y), Math.floor(next.z)) &&
       fits(g, next.x, next.z, next.y) &&
-      Math.hypot(next.x - cur.x, next.z - cur.z) <= maxD &&
-      Math.abs(next.y - cur.y) <= maxD + REALM_MAX_DROP;
+      // A tap-walk puts the body at its end at once; a new tap on the way reports where the doll really is: any cell of that path.
+      (h.realmPath.some((c) => c.x === Math.floor(next.x) && c.z === Math.floor(next.z) && c.y === next.y) ||
+        (Math.hypot(next.x - cur.x, next.z - cur.z) <= maxD && Math.abs(next.y - cur.y) <= maxD + REALM_MAX_DROP));
     if (!ok) return cur;
     h.realmBody = next;
     h.realmStandAt = now;
@@ -233,6 +237,7 @@ export const realmApi = {
   /** The body is at the end of a walk path (local play trusts the client's walk; the stick reports go on from there). */
   arrive(h: LocalGameAPI, path: readonly RealmCell[]): void {
     h.realmBody = middle(path[path.length - 1]!);
+    h.realmPath = path;
     h.realmStandAt = h.now();
   },
 
@@ -330,8 +335,8 @@ export const realmApi = {
     const g = realmApi.grid(h);
     if (realmTreeAt(h.land.realm, g, cell, now, realmRegrowMs(h.land))) return realmApi.realmChop(h, cell); // WG1: a punch on a tree's host chops
     if (kindOf(g, cell.x, cell.y, cell.z) === WORLD_LOCK_ID) return { kind: 'refused', problem: 'lock_there' };
-    // GP3-5 + WG10: the owned tool kit; the rule picks the best tool for the kind's family (fewer hits, one block).
-    const tier = toolKitOf(h.land.player.gear);
+    // GP3-5 + WG10: the tool in the hand (26 Dec); it helps on the kind's family (fewer hits, one block).
+    const tier = kitInHand(toolKitOf(h.land.player.gear), handOf(h.land.player));
     const res = sweepHitRealm(h.land, g, cell, now, h.lastBlockHitAt, h.rng, body, { quick, ground: realmApi.ground(h), tier, sweep });
     if (!res.ok) return res.problem === 'reach' ? realmApi.walkCloser(h, cell) : { kind: 'refused', problem: res.problem };
     if (realmApi.tooFull(h, res.state)) return { kind: 'refused', problem: 'world_full' };

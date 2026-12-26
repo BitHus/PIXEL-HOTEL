@@ -41,8 +41,8 @@ import {
   BUILD_CELL,
   hitsToBreak,
   HAND_KIT,
-  hasTool,
   toolKitOf,
+  kitInHand,
   type ToolKit,
   realmSweepPreview,
   hoeRowLength,
@@ -108,7 +108,7 @@ import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { guideBlockEvents } from '../game/guideEvents3d.ts';
 import { stageOpen } from '../game/stageStore.ts';
 import { fieldCard3dFor } from '../game/fieldCard3d.ts';
-import { createToolFlash, toolInHand } from '../game/toolInHand.ts';
+import { toolInHand } from '../game/toolInHand.ts';
 import { waitImpact } from '../people/strike.ts';
 import type { Lake3d } from '../game/lakePlay3d.ts';
 import { floatAbove } from '../people/blocky/heights.ts';
@@ -654,8 +654,8 @@ export function setupRealm3d(h: Realm3dHooks) {
   let tier: SweepTier = 'hand';
   /** WG10: the owned tools (pickaxe, axe, shovel tiers): the crack bar's hits and the tool shown in the hand. */
   let kit: ToolKit = HAND_KIT;
-  let ownsRod = false;
-  const flashTool = createToolFlash(() => me.c);
+  /** 26 DEC: only the tool in the hand helps a hit (the API reads the same hand). `kit` = everything owned (the crop bed's shovel). */
+  const kitNow = (): ToolKit => kitInHand(kit, me.c.heldBagTool);
   /** GP3-5 hoe ghost: cells one seed tap plants (1 = no wide hoe or Sweep off). */
   let hoeLen = 1;
   let home: { x: number; y: number } | null = null;
@@ -1037,7 +1037,6 @@ export function setupRealm3d(h: Realm3dHooks) {
     bonus = realmReachBonus(player);
     tier = sweepTierOf(player.gear);
     kit = toolKitOf(player.gear);
-    ownsRod = hasTool(player.gear, 'rod');
     hoeLen = hoeRowLength(player.gear);
     await waterPlay.sync();
     await watering.sync(); // FV7: the watering can (watering on + forged)
@@ -1423,6 +1422,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     if (kind === 'punch' && finds.punch(cell, quiet)) return null; // LW3: the Action button / E on a find digs it up (a tap, no repeat)
     if (kind === 'punch' && wild.punch(cell, quiet)) return null; // BIG-LAND-4: a punch on a wild find's cell takes it
     if (!quiet && retry) actionIntent++;
+    if (!quiet) reportHere();
     busy = true;
     let res: RealmResult;
     const g = grid;
@@ -1449,7 +1449,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         // W-B5: show the thock, chips and crack at once from what is known; the answer below confirms or rolls it back.
         const hardNow =
           realm && breakable(g, cell.x, cell.y, cell.z) && !realm.plants[realmKey(cell)] && inRealmReach(walker.feet, cell, bonus)
-            ? hitsToBreak(was, { tier: kit, quick: h.quickBreak() })
+            ? hitsToBreak(was, { tier: kitNow(), quick: h.quickBreak() })
             : null;
         const pr = realm ? predictHit(realmHitsNow(realm, cell, apiNow()), hardNow) : null;
         if (pr) {
@@ -1552,8 +1552,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         arrival.punched(); // I2a: the first punch ends the punch glow
         playToy(toy, note, cell);
         // O20: the strike (tool or fist) starts now; the sound, crack and chips land on its impact.
-        const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(was, kit, me.c.heldBagTool), reduced: prefersReducedMotion() });
-        flashTool(was, kit); // WG10: the picked tool in the hand
+        const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(was, kitNow(), me.c.heldBagTool), reduced: prefersReducedMotion() });
         walker.faceTo(cell.x + 0.5, cell.z + 0.5);
         await waitImpact(hitMs);
         if (!active) return res;
@@ -1571,8 +1570,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       }
       case 'broken': {
         playToy(toy, note, cell);
-        const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(was, kit, me.c.heldBagTool), reduced: prefersReducedMotion() });
-        flashTool(was, kit);
+        const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(was, kitNow(), me.c.heldBagTool), reduced: prefersReducedMotion() });
         walker.faceTo(cell.x + 0.5, cell.z + 0.5);
         await waitImpact(hitMs); // O20: the block breaks on the impact
         if (!active) return res;
@@ -1624,7 +1622,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       }
       case 'giant_hit': {
         // FV9: a giant takes GIANT_HITS punches: each one squashes it and knocks out a few leaves
-        const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(was, kit, me.c.heldBagTool), reduced: prefersReducedMotion() });
+        const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(was, kitNow(), me.c.heldBagTool), reduced: prefersReducedMotion() });
         walker.faceTo(res.centre.x + 0.5, res.centre.z + 0.5);
         await waitImpact(hitMs);
         if (!active) return res;
@@ -1635,7 +1633,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         break;
       }
       case 'giant_harvested': {
-        const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(was, kit, me.c.heldBagTool), reduced: prefersReducedMotion() });
+        const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(was, kitNow(), me.c.heldBagTool), reduced: prefersReducedMotion() });
         walker.faceTo(res.centre.x + 0.5, res.centre.z + 0.5);
         await waitImpact(hitMs);
         if (!active) return res;
@@ -1736,6 +1734,14 @@ export function setupRealm3d(h: Realm3dHooks) {
     void api.realmStand(walker.body);
   }
 
+  /** Before a new tap acts: where the doll really is (on the way = the cell it steps onto, where a new path starts). Without it a tap during
+   *  a walk or a swim first went on to the old goal, which looked like a dead tap (26 Dec). */
+  function reportHere(): void {
+    if (!walker || !active || walker.airborne) return;
+    const n = walker.next;
+    void api.realmStand(walker.walking ? { x: n.x + 0.5, y: n.y, z: n.z + 0.5 } : walker.body);
+  }
+
   const input = createRealmInput3d({
     stairStock: async (id) => ((await api.getInventory()).materials[id] ?? 0) > 0,
     plantAt: (ray) => plants.pickPlant(ray),
@@ -1780,6 +1786,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     walkTo: (goal) => {
       pierTrail.cancelReturn();
       actionIntent++;
+      reportHere();
       void api.realmWalk(goal).then((r) => {
         if (r && walker) walker.follow(r.path);
       });
@@ -1797,6 +1804,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       else h.wayDown?.aim(door);
       pierTrail.cancelReturn();
       actionIntent++;
+      reportHere();
       void api.realmWalk(door).then((r) => {
         if (r && walker) walker.follow(r.path);
       });
@@ -1804,13 +1812,12 @@ export function setupRealm3d(h: Realm3dHooks) {
     ...(h.lake ? { pond: h.lake.pond } : {}),
     // FV7: the watering can in hand goes to realmWatering3d (a tap on a plant waters it), everything else to the water play.
     water: {
-      tap: (hit, tool, stickTap) => (tool === CAN_TOOL ? watering.tap(hit) : waterPlay.tap(hit, tool, stickTap)),
+      tap: (hit, tool, stickTap) => (reportHere(), tool === CAN_TOOL ? watering.tap(hit) : waterPlay.tap(hit, tool, stickTap)),
       action: () => (input.tool === CAN_TOOL ? watering.action() : waterPlay.action()),
       label: () => (input.tool === CAN_TOOL ? watering.label() : waterPlay.label()),
     },
     // W6 POND: the realm walk, resolved on arrival (a walk cut short by the stick or a new walk never resolves; the cast checks its own generation).
-    walkArrive: (goal) =>
-      api.realmWalk(goal).then((r) => {
+    walkArrive: (goal) => (reportHere(), api.realmWalk(goal)).then((r) => {
         const w = walker;
         if (!r || !w || !active) return false;
         return new Promise<boolean>((done) => w.follow(r.path, () => done(true)));
@@ -1830,12 +1837,11 @@ export function setupRealm3d(h: Realm3dHooks) {
   // REALM WATER 3D: the bucket (scoop / pour) and fishing any water (realmWater3d.ts).
   const waterPlay = createRealmWater3d({
     rodHeld: () => me.c.heldBagTool === 'rod',
-    // TOOLS 21 DEC: a bare hand casts at a gauge beside fishable water too (the rod is picked for you); a dry gauge is an ordinary block then.
+    // 26 DEC: only with the rod in the hand; to any other hand a gauge is an ordinary block.
     gaugeCast: post => {
       const rodHeld = me.c.heldBagTool === 'rod';
-      if (!active || !grid || !realm || !(rodHeld || (ownsRod && me.c.heldBagTool === null))) return null;
-      const target = gaugeCast(grid, realm, post, water?.flowsAt);
-      return typeof target === 'string' && !rodHeld ? null : target;
+      if (!active || !grid || !realm || !rodHeld) return null;
+      return gaugeCast(grid, realm, post, water?.flowsAt);
     },
     api,
     toast,
@@ -1921,8 +1927,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     camera: () => cam.camera,
     grid: () => grid,
     toast,
-    walkArrive: (goal) =>
-      api.realmWalk(goal).then((r) => {
+    walkArrive: (goal) => (reportHere(), api.realmWalk(goal)).then((r) => {
         const w = walker;
         if (!r || !w || !active) return false;
         return new Promise<boolean>((done) => w.follow(r.path, () => done(true)));
@@ -1942,7 +1947,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       if (at - c.hitAt > BLOCK_HEAL_MS) continue;
       const cell = parseRealmKey(k);
       if (!cell) continue;
-      const hard = hitsToBreak(kindOf(grid, cell.x, cell.y, cell.z), { tier: kit, quick: h.quickBreak() }); // WG10: the best tool per family
+      const hard = hitsToBreak(kindOf(grid, cell.x, cell.y, cell.z), { tier: kitNow(), quick: h.quickBreak() }); // WG10: the tool in the hand
       const hits = realmHitsNow(realm, cell, at);
       if (!hard || hits <= 0) continue;
       out.push({ ...cell, share: Math.min(1, hits / hard), d: Math.hypot(cell.x - f.x, cell.y - f.y, cell.z - f.z) });
@@ -1954,7 +1959,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     get active(): boolean {
       return active;
     },
-    /** NEAR CUE (core/nearCue3d.ts): the ways off the land and the people by the road. Blocks and plants have the yellow aim box. */
+    /** NEAR CUE (core/nearCue3d.ts): the ways off the land and the people by the road: a tap on one flashes. Blocks and plants have the yellow aim box. */
     cueStage(): CueStage | null {
       if (!active || !walker) return null;
       const feet = walker.feet;
@@ -1965,7 +1970,7 @@ export function setupRealm3d(h: Realm3dHooks) {
           const way = (p: WayPick, id: string, act: CueAct): void => {
             const mid = p.box.getCenter(new THREE.Vector3());
             const half = p.box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
-            out.push({ id, x: p.cell.x + 0.5, z: p.cell.z + 0.5, y: p.cell.y, hw: 0.4, hd: 0.4, top: Math.max(1.2, p.box.max.y - p.cell.y), over: { x: mid.x, z: mid.z }, act,
+            out.push({ id, x: p.cell.x + 0.5, z: p.cell.z + 0.5, y: p.cell.y, hw: 0.4, hd: 0.4, top: Math.max(1.2, p.box.max.y - p.cell.y), over: { x: mid.x, z: mid.z }, act, quiet: true,
               body: { x: mid.x, z: mid.z, hw: half.x, hd: half.z, h: Math.max(0.3, p.box.max.y - p.cell.y) } });
           };
           const gate = portal?.gate.picks[0];
@@ -1979,7 +1984,7 @@ export function setupRealm3d(h: Realm3dHooks) {
             const plan = h.wayDown?.plan;
             way(p, `way:${key}`, plan && plan.mine.x === p.cell.x && plan.mine.z === p.cell.z ? 'pickaxe' : 'down');
           }
-          for (const f of roadFolk.talkers()) out.push({ ...personCue(`road:${f.id}`, { x: f.x * 32, y: f.z * 32 }), y: f.y, quiet: f.talking });
+          for (const f of roadFolk.talkers()) out.push({ ...personCue(`road:${f.id}`, { x: f.x * 32, y: f.z * 32 }), y: f.y, quiet: true });
           return out;
         },
       };
@@ -2121,7 +2126,9 @@ export function setupRealm3d(h: Realm3dHooks) {
       // The walker sets the height (hops); the character then walks and places itself (not me.update: that eases to the room floor).
       walker.update(t, grid);
       swim.update(dt, t);
+      const onWay = walker.walking;
       me.c.update(dt, t);
+      if (onWay && !walker.walking) reportStand(true); // arrived: a tap on the way may have told an earlier spot
       const feet = walker.feet;
       // LW5 ARRIVAL: the once-only shot holds the camera (a step skips it, like a tap); then the normal follow eases back to the avatar.
       if (arrival.gliding && walkingNow) arrival.skip();

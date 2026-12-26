@@ -833,6 +833,8 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   /** The avatar's accepted body in the realm and when it was accepted (session only). */
   realmBody: RealmBody | null = null;
   realmStandAt = 0;
+  /** The cells of the last tap-walk on the land: the body may still be on its way along them (realmStand). */
+  realmPath: readonly RealmCell[] = [];
   /** True between enterRealm and leaveRealm (session only). */
   inRealm = false;
   // OWN WORLDS (client/src/api/worldsApi.ts). The world the avatar is in: 0 = the home land (session only, never saved).

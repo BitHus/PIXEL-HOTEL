@@ -12,13 +12,13 @@ import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
-import { thingCue, waterCue } from '../core/cueShapes.ts';
-import { WATER_Y } from '../outdoors/lakeScene.ts';
+import { thingCue } from '../core/cueShapes.ts';
 import { createDoorWatch, type DoorHere, OUT_RIGHT } from '../game/doorIntent.ts';
 import type { Lake3d } from '../game/lakePlay3d.ts';
 import { tapOnPlane } from '../game/tapPlane.ts';
 import { lacksTool, offerTool } from '../game/toolTake3d.ts';
 import { U } from '../kit.ts';
+import { matsMesh, roadMat } from '../room/doorMats3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { waitImpact } from '../people/strike.ts';
 import { createParkBall, type ParkBall } from './parkBall.ts';
@@ -56,6 +56,13 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
   let world: WoodsView | null = null;
   let nodes: WoodsNodes3d | null = null;
   let ball: ParkBall | null = null;
+  /** The light on the ground at the road to your land (room/doorMats3d.ts; the material is shared). */
+  let mats: ReturnType<typeof matsMesh> = null;
+  const dropMats = (): void => {
+    mats?.removeFromParent();
+    mats?.geometry.dispose();
+    mats = null;
+  };
   /** Counts visits and casts, so an answer that comes late is dropped. */
   let visit = 0;
   let castGen = 0;
@@ -214,6 +221,8 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
     world = woodsView3d();
     nodes = world ? createWoodsNodes(world) : null;
     ball = world ? createParkBall(world.group) : null;
+    dropMats();
+    if (world && (mats = matsMesh([roadMat(woodsExitRect('land'), 'right')]))) world.group.add(mats);
     const my = visit;
     if (nodes) void api.getWoods().then((v) => { if (my === visit) nodes?.set(v); });
   };
@@ -249,14 +258,13 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
   };
   lake.cues = () => {
     if (!nodes) return base.cues?.() ?? [];
-    const out = (base.cues?.() ?? []).filter((c) => !c.id.startsWith('water:'));
+    const out = base.cues?.() ?? [];
     WOODS_NODES.forEach((n, i) => {
       if (!nodes?.ready(i)) return;
       const act = n.kind === 'tree' ? 'axe' : n.kind === 'rock' ? 'pickaxe' : 'pick';
-      out.push(thingCue(`wood:${n.id}`, n.x / U, n.y / U, 0.5, n.kind === 'tree' ? 1.7 : 1, act, { reach: 1.1 }));
+      out.push(thingCue(`wood:${n.id}`, n.x / U, n.y / U, 0.5, n.kind === 'tree' ? 1.7 : 1, act, { quiet: true }));
     });
-    const wet = waterCue(me.pos, woodsWaterAt, RIVER_Y) ?? waterCue(me.pos, base.waterAt, WATER_Y);
-    return wet ? [...out, wet] : out;
+    return out;
   };
   lake.tap = (ray, ground) => {
     if (!nodes || lake.fishing) return base.tap(ray, ground);
@@ -326,6 +334,7 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
       watch.reset();
       nodes.dispose();
       ball?.dispose();
+      dropMats();
       nodes = null;
       ball = null;
       world = null;

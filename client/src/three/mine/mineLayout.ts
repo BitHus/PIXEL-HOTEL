@@ -95,13 +95,25 @@ export function nodeState(hits: number, total: number): 0 | 1 | 2 {
   return digHitProgress(hits, total).stage === 3 || (total > 2 && total - hits <= 1) ? 2 : 1;
 }
 
+const wetSets = new WeakMap<readonly number[], ReadonlySet<number>>();
+const DRY: ReadonlySet<number> = new Set();
+/** The water of a floor (cavePlans.ts): 'bedrock' to the rules, but drawn as water. */
+export function waterCells(run: DungeonRun): ReadonlySet<number> {
+  const list = run.dig?.water;
+  if (!list) return DRY;
+  let set = wetSets.get(list);
+  if (!set) wetSets.set(list, (set = new Set(list)));
+  return set;
+}
+/** True for solid rock round the cave: bedrock that is no water. */
+export const isRock = (run: DungeonRun, cell: number): boolean => run.dig?.kinds[cell] === 'bedrock' && !waterCells(run).has(cell);
+
 /** The seen bedrock cells that touch (8 neighbours) a cave cell, floor or node: the rim lips. Cells are in seen order. */
 export function rimCells(run: DungeonRun, seen: ReadonlySet<number>): number[] {
-  const kinds = run.dig?.kinds ?? [];
   const { cols, rows } = run.map;
   const out: number[] = [];
   for (const cell of seen) {
-    if (kinds[cell] !== 'bedrock') continue;
+    if (!isRock(run, cell)) continue;
     const c = cell % cols;
     const r = Math.floor(cell / cols);
     let touches = false;
@@ -110,7 +122,7 @@ export function rimCells(run: DungeonRun, seen: ReadonlySet<number>): number[] {
         const cc = c + dc;
         const rr = r + dr;
         if ((dc === 0 && dr === 0) || cc < 0 || rr < 0 || cc >= cols || rr >= rows) continue;
-        if (kinds[rr * cols + cc] !== 'bedrock') {
+        if (!isRock(run, rr * cols + cc)) {
           touches = true;
           break;
         }
@@ -171,11 +183,11 @@ export const ROCK_H = 2;
 export const ROCK_FRONT_H = 0.42;
 export const ROCK_CUT_H = 0.24;
 
-/** True when the cell at (c, r) is cave (floor or node), never bedrock and never off the map. */
+/** True when the cell at (c, r) is cave (floor, node or water), never bedrock and never off the map. */
 function caveAt(run: DungeonRun, c: number, r: number): boolean {
   const { cols, rows } = run.map;
   if (c < 0 || r < 0 || c >= cols || r >= rows) return false;
-  return (run.dig?.kinds ?? [])[r * cols + c] !== 'bedrock';
+  return !isRock(run, r * cols + c);
 }
 
 /**
@@ -364,7 +376,7 @@ export function viewCells(run: DungeonRun, from: number, into: Set<number>): num
         for (let dc = -1; dc <= 1; dc++) {
           if (c + dc < 0 || r + dr < 0 || c + dc >= cols || r + dr >= rows) continue;
           const n = (r + dr) * cols + c + dc;
-          if (kinds[n] === 'bedrock') {
+          if (isRock(run, n)) {
             if (step <= VIEW_STEPS) into.add(n);
           } else if ((dr === 0 || dc === 0) && !done.has(n)) {
             done.add(n);

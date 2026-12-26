@@ -1,8 +1,8 @@
 // WG10 TOOLS + BLOCK FAMILIES (docs/PLAN-WORLD-GAMEPLAY.md 2; NOTES WG10 TOOLS + FAMILIES). Every block has a FAMILY (blocks.json
 // `family`): soil, wood, stone, glass, metal. The RIGHT tool class breaks a block of its family in fewer hits (the tier's SWEEP_HIT_FACTOR,
-// toolHardness); the wrong one changes nothing; the fist always works. The game picks the best owned tool BY ITSELF for the block hit
-// (no hotbar swap). One block per swing (owner 3 Dec), no drop multiplier: items per block never change. Pure.
+// toolHardness); the wrong one changes nothing; the fist always works. Only the tool IN THE HAND counts (owner 26 Dec, kitInHand): nothing is picked by itself. One block per swing (owner 3 Dec), no drop multiplier: items per block never change. Pure.
 import { getBlockType, isBlockId, type BlockFamily } from './blockTypes.ts';
+import { HAND_REQUIRED } from './config/tools.ts';
 import { AXE_TIER_OF_AXE, SHOVEL_HIT_FACTOR, SHOVEL_TIER_OF_SHOVEL, SWEEP_HIT_FACTOR, SWEEP_TIER_OF_PICKAXE, type SweepTier } from './config/sweep.ts';
 import { ownedAxe, ownedPickaxe, ownedShovel, type ShovelType } from './gear.ts';
 import { realmBlockId } from './realm/kinds.ts';
@@ -34,6 +34,13 @@ export function toolKitOf(gear: readonly GearId[]): ToolKit {
     axe: (a && AXE_TIER_OF_AXE[a.id]) || 'hand',
     shovel: (s && SHOVEL_TIER_OF_SHOVEL[s.id]) || 'hand',
   };
+}
+
+/** What the hand brings to a block hit: the kit with only the held class in it; a bare hand, a rod or a block in the hand = the fist. */
+export function kitInHand(kit: ToolKit, hand: string | null, enabled: boolean = HAND_REQUIRED): ToolKit {
+  if (!enabled) return kit;
+  const at = (c: ToolClass): SweepTier => (hand === c ? kit[c] : 'hand');
+  return { pickaxe: at('pickaxe'), axe: at('axe'), shovel: at('shovel') };
 }
 
 /** The family of a block id or a realm kind ("t:stone", "grass", "oak_stairs@2"); null = no block (air, bedrock, lava, unknown). */
@@ -87,11 +94,11 @@ export const FOOD_BED = {
   steel: { width: 7, rows: 2 },
 } as const satisfies Record<SweepTier, { width: number; rows: number }>;
 
-/** Workshop text of a shovel (the tool is picked by itself when you punch soil). */
+/** Workshop text of a shovel (it counts while it is in the hand). */
 export function shovelEffect(s: ShovelType): string {
   const tier = SHOVEL_TIER_OF_SHOVEL[s.id] ?? 'hand';
   const less = Math.round((1 - SHOVEL_HIT_FACTOR[tier]) * 100);
   const { width, rows } = FOOD_BED[tier];
   const extent = rows === 2 ? 'two rows of ' + width : 'a row of ' + width;
-  return `Dig soil in ${less}% fewer hits. Start in the middle and tap Plant for each crop, up to ${extent}.`;
+  return `In your hand it digs soil in ${less}% fewer hits. Start in the middle and tap Plant for each crop, up to ${extent}.`;
 }

@@ -44,7 +44,7 @@ function fresh(extra: Partial<GameState> = {}): GameState {
 }
 
 function open(state: GameState, rng: Rng = low) {
-  const storage = memoryStorage({ [saveKey()]: toSaveText(giveBasicTools(state), 0) });
+  const storage = memoryStorage({ [saveKey()]: toSaveText(giveBasicTools(state, 'rod'), 0) });
   return LocalGameAPI.open(storage, clock, rng).api;
 }
 
@@ -68,6 +68,7 @@ describe('gems come back in the gains list of every source', () => {
     await goTo(api, treeStand(0));
     let last: GainList = [];
     for (let i = 0; i < TREE_HITS; i++) {
+      await api.holdTool('axe');
       const r = (await api.chopTree(0))!;
       last = r.gains;
       t += AXE_COOLDOWN_MS;

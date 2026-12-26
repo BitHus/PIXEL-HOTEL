@@ -296,10 +296,10 @@ export class RealmRoadFolk3d {
   }
 
   /** NEAR CUE (core/nearCue.ts): the two who have something to say (the walkers only pass by). */
-  talkers(): { id: string; x: number; y: number; z: number; talking: boolean }[] {
+  talkers(): { id: string; x: number; y: number; z: number }[] {
     if (!this.group.visible) return [];
     return this.figs.filter((f) => f.kind !== 'walker' && f.shown)
-      .map((f) => ({ id: f.kind, x: f.x, y: f.y, z: f.z, talking: this.bubbles?.talking(this.anchors[f.kind as RoadFolkKind]) ?? false }));
+      .map((f) => ({ id: f.kind, x: f.x, y: f.y, z: f.z }));
   }
 
   /**

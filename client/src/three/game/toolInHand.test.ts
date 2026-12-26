@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { HAND_KIT, type ToolKit } from '@pixel-hotel/shared';
 import type { HeldId } from '../people/look3d.ts';
-import { createToolFlash, TOOL_SHOW_MS, toolInHand } from './toolInHand.ts';
+import { toolInHand } from './toolInHand.ts';
 
 const kit: ToolKit = { pickaxe: 'iron', axe: 'copper', shovel: 'copper' };
 
@@ -25,20 +25,5 @@ describe('WG10 tool in hand', () => {
     expect(toolInHand('grass', HAND_KIT, 'pickaxe')).toBeNull();
     expect(toolInHand('stone', HAND_KIT, 'rod')).toBeNull();
     expect(toolInHand('glass', { ...HAND_KIT, pickaxe: 'iron' }, 'axe')).toBe('pickaxe');
-  });
-  it('shows the tool, puts it away after TOOL_SHOW_MS, never takes a mug out of the hand', () => {
-    vi.useFakeTimers();
-    const hand = { held: null as HeldId | null, hold(id: HeldId | null) { this.held = id; } };
-    const flash = createToolFlash(() => hand);
-    flash('dirt', kit);
-    expect(hand.held).toBe('shovel');
-    flash('stone', kit);
-    expect(hand.held).toBe('pickaxe');
-    vi.advanceTimersByTime(TOOL_SHOW_MS + 1);
-    expect(hand.held).toBeNull();
-    hand.held = 'mug';
-    flash('dirt', kit);
-    expect(hand.held).toBe('mug');
-    vi.useRealTimers();
   });
 });

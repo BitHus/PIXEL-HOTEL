@@ -7,7 +7,7 @@ import { memoryStorage } from './saveStorage.ts';
 describe('swimming on the own land', () => {
   it('in, fishing from the water, out, and loading a save made in the water', async () => {
     let t = 1_000;
-    const n = giveBasicTools({ ...createNewPlayer(undefined, 0), playerCreated: true });
+    const n = giveBasicTools({ ...createNewPlayer(undefined, 0), playerCreated: true }, 'rod');
     const s = { ...n, realm: newRealm(7, undefined, 2) };
     const { api } = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(s, 0) }), () => t, seededRng(7));
     await api.enterRealm();
@@ -48,5 +48,28 @@ describe('swimming on the own land', () => {
     await again.enterRealm();
     const b = again.realmBody!;
     expect(standable(g, Math.floor(b.x), b.y, Math.floor(b.z)) && fits(g, b.x, b.z, b.y)).toBe(true);
+  });
+
+  it('a new tap on the way starts where the doll is, not at the end of the old walk; a spot off the path is refused', async () => {
+    let t = 1_000;
+    const n = giveBasicTools({ ...createNewPlayer(undefined, 0), playerCreated: true });
+    const { api } = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText({ ...n, realm: newRealm(7, undefined, 2) }, 0) }), () => t, seededRng(7));
+    await api.enterRealm();
+    const g = decodeRealm(api.land.realm);
+    const at = api.realmBody!;
+    let path: RealmCell[] = [];
+    for (let x = g.x0; x < g.x0 + g.w && path.length < 12; x++) for (let z = g.z0; z < g.z0 + g.d && path.length < 12; z++) for (let y = 1; y < 20; y++) {
+      if (!isSwimCell(g, x, y, z) || Math.hypot(x - at.x, z - at.z) > 40) continue;
+      const r = await api.realmWalk({ x, y, z });
+      if (r && r.path.length >= 12) { path = r.path; break; }
+    }
+    expect(path.length).toBeGreaterThanOrEqual(12);
+    const here = path[3]!;
+    t += 100;
+    const body = { x: here.x + 0.5, y: here.y, z: here.z + 0.5 };
+    const end = api.realmBody!;
+    expect(await api.realmStand({ x: end.x + 30, y: end.y, z: end.z })).toEqual(end);
+    expect(await api.realmStand(body)).toEqual(body);
+    expect((await api.realmWalk(path[0]!))!.path[0]).toEqual(here);
   });
 });

@@ -7,7 +7,7 @@ import type * as THREE from 'three';
 import {
   OWN_SLOT, TO_LET_TAP, doorOfNeighbour, hotelDoorTarget, landingOf, landingScene, liftButtons, liftSpotRect, lobbyScene, neighbourById,
   onMainDoor, publicArrival, publicSpotAt, type GameAPI, type HotelFloor, type HotelTarget, type LandingDoor, type LiftButton, type Point,
-  type PublicScene, type PublicSpot, PALETTE_NAMES, roomScore, type AvatarLook, type OwnDoor,
+  type PublicScene, type PublicSpot, PALETTE_NAMES, roomScore, type AvatarLook, type OwnDoor, doorZoneRect,
 } from '@pixel-hotel/shared';
 import type { Toast } from '../../ui/toast.ts';
 import { personCue, thingCue } from '../core/cueShapes.ts';
@@ -15,6 +15,7 @@ import type { Cue, CueAct } from '../core/nearCue.ts';
 import type { Place3d } from '../game/places3d.ts';
 import { U } from '../kit.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
+import { matsMesh, stepMat } from '../room/doorMats3d.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { localHotelSource, type HotelSource } from './hotelSource.ts';
 import { buildHotelProps, type HotelHit, type HotelProps } from './hotelScene3d.ts';
@@ -46,11 +47,11 @@ export interface Hotel3dHooks {
   playing?(): boolean;
 }
 
-/** NEAR CUE: what each lobby piece is for (the ones that share the desk's walk stay quiet: one thing lit there). */
+/** NEAR CUE: what each lobby piece is for. Only the desk (whose room to visit) lights up; the lift is a way out: its mat says so. */
 const HOTEL_CUES: Readonly<Record<string, { act: CueAct; quiet?: boolean }>> = {
   hotel_desk: { act: 'book' }, guest_ledger: { act: 'book', quiet: true }, key_pigeonholes: { act: 'book', quiet: true }, desk_bell: { act: 'talk', quiet: true },
-  lift_gate: { act: 'down' }, grand_stair: { act: 'down', quiet: true }, upper_arch: { act: 'down', quiet: true }, fire_bowl: { act: 'light', quiet: true },
-  hotel_notice_board: { act: 'read' }, portrait_frame: { act: 'look' }, welcome_chest: { act: 'open' }, welcome_lectern: { act: 'book' },
+  lift_gate: { act: 'down', quiet: true }, grand_stair: { act: 'down', quiet: true }, upper_arch: { act: 'down', quiet: true }, fire_bowl: { act: 'light', quiet: true },
+  hotel_notice_board: { act: 'read', quiet: true }, portrait_frame: { act: 'look', quiet: true }, welcome_chest: { act: 'open', quiet: true }, welcome_lectern: { act: 'book', quiet: true },
 };
 
 const spotKey = (s: PublicSpot): string => (s ? (s.at === 'landingDoor' ? `door:${s.slot}` : s.at) : '');
@@ -62,6 +63,13 @@ export function setupHotel3d(h: Hotel3dHooks) {
   let scene: PublicScene | null = null;
   let doors: LandingDoor[] = [];
   let props: HotelProps | null = null;
+  /** The light on the ground at the ways out (room/doorMats3d.ts; the material is shared). */
+  let mats: ReturnType<typeof matsMesh> = null;
+  const dropMats = (): void => {
+    mats?.removeFromParent();
+    mats?.geometry.dispose();
+    mats = null;
+  };
   /** GH7 slice a: the lobby's staff, porter and chatting townsfolk (lobby only). */
   let life: LobbyLife3d | null = null;
   /** The spot the avatar stood on last frame (a walk-on acts once, on stepping onto it). */
@@ -97,6 +105,9 @@ export function setupHotel3d(h: Hotel3dHooks) {
     scene = next;
     doors = nextDoors;
     props = buildHotelProps(view.group.parent ?? view.group, next, doors);
+    dropMats();
+    mats = matsMesh([...(next.place === 'lobby' ? [{ ...stepMat('square', doorZoneRect(next.room), 'down'), ground: 0.04 /* over the woven doormat */ }] : []), stepMat('landing', liftSpotRect(), 'up')]);
+    if (mats) (view.group.parent ?? view.group).add(mats);
     life = next.place === 'lobby' ? buildLobbyLife(view.group.parent ?? view.group, next) : null;
     lastSpot = spotKey(publicSpotAt(next, at));
     doorWatch.reset();
@@ -257,7 +268,7 @@ export function setupHotel3d(h: Hotel3dHooks) {
         const act = HOTEL_CUES[t.hit.typeId];
         if (act) out.push(thingCue(`hotel:${t.hit.uid}`, t.x, t.z, 0.4, Math.min(1.9, t.h), act.act, { hw: t.hw, hd: t.hd, ...(act.quiet ? { quiet: true } : {}) }));
       }
-      for (const p of life?.people() ?? []) out.push(personCue(`lobby:${p.id}`, p.at, 'talk', { quiet: p.talking, reach: 1, ...(p.stands ? {} : { rest: true }) }));
+      for (const p of life?.people() ?? []) out.push(personCue(`lobby:${p.id}`, p.at, 'talk', { quiet: true }));
       return out;
     },
     tap(ray: THREE.Raycaster, ground: Point | null): boolean {
@@ -313,6 +324,7 @@ export function setupHotel3d(h: Hotel3dHooks) {
       doorWatch.reset();
       props?.dispose();
       props = null;
+      dropMats();
       life?.dispose();
       life = null;
       scene = null;

@@ -38,7 +38,7 @@ function mineOut(r: DungeonRun, id: number): { run: DungeonRun; swings: number; 
 }
 
 const level3 = (): GameState => {
-  const s = giveBasicTools(createNewPlayer(undefined, 0));
+  const s = giveBasicTools(createNewPlayer(undefined, 0), 'pickaxe');
   return { ...s, player: { ...s.player, level: 3, xp: 40 } };
 };
 
@@ -152,7 +152,7 @@ describe('ending a visit', () => {
   });
 
   it('a visit is free, opens at level 3, counts visits, and banks the ore through the ledger', () => {
-    expect(startMine(giveBasicTools(createNewPlayer(undefined, 0)), 1)).toBeNull();
+    expect(startMine(giveBasicTools(createNewPlayer(undefined, 0), 'pickaxe'), 1)).toBeNull();
     const s0 = applyChange(level3(), { reason: 'debug', gold: 0 }, 0)!;
     const started = startMine({ ...s0, player: { ...s0.player, potions: 2 } }, 9)!;
     expect(started.run.place).toBe('mine');

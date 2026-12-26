@@ -4,7 +4,7 @@ import { GEAR_PIECES, getMaterialType, nextPiece, type GearId, type MaterialId, 
 import { starterTool } from './starterTools.ts';
 
 /** Where the hand is now: a room kind, your land, or a public place where nothing in the bag is used. */
-export type ToolSpot = RoomKind | 'land' | 'town';
+export type ToolSpot = RoomKind | 'land' | 'town' | 'beach';
 /** The place 'Go there' leads to. */
 export type ToolHome = 'lakeside' | 'mine' | 'realm';
 
@@ -18,10 +18,10 @@ interface ToolUse {
 const BLOCK_SPOTS: readonly ToolSpot[] = ['land', 'hotel', 'farm'];
 /** Weapon and armor stay as they were (phase 2 of the spec): no entry = works anywhere. */
 const USES: Partial<Record<ToolSlot, ToolUse>> = {
-  rod: { spots: ['lakeside', 'land'], home: 'lakeside', where: 'Used in the park and on your land.' },
-  axe: { spots: ['lakeside', ...BLOCK_SPOTS], home: 'lakeside', where: 'Used on trees and wooden blocks.' },
-  pickaxe: { spots: BLOCK_SPOTS, home: 'mine', where: 'Used in the mine and on stone blocks.' },
-  shovel: { spots: BLOCK_SPOTS, home: 'realm', where: 'Used on soil blocks.' },
+  rod: { spots: ['lakeside', 'land', 'beach'], home: 'lakeside', where: 'Hold it to fish: the park, South Beach and your land.' },
+  axe: { spots: ['lakeside', 'beach', ...BLOCK_SPOTS], home: 'lakeside', where: 'Hold it to chop trees. Wooden blocks break faster with it.' },
+  pickaxe: { spots: ['lakeside', 'beach', ...BLOCK_SPOTS], home: 'mine', where: 'Hold it for the mine and for ore rocks. Stone blocks break faster with it.' },
+  shovel: { spots: BLOCK_SPOTS, home: 'realm', where: 'Hold it to dig soil blocks faster.' },
   bucket: { spots: ['land'], home: 'realm', where: 'Used on your land.' },
   can: { spots: ['land'], home: 'realm', where: 'Used on your land.' },
 };
@@ -50,6 +50,7 @@ export function toolReadyText(id: string, name: string, spot: ToolSpot): string 
   const slot = toolSlotOf(id);
   if (slot === 'rod') return `${name} in hand. Tap water to cast.`;
   if (slot === 'axe' && (spot === 'lakeside' || spot === 'land')) return `${name} in hand. Tap a tree to chop it.`;
+  if (slot === 'pickaxe' && (spot === 'lakeside' || spot === 'beach')) return `${name} in hand. Tap a rock to break it.`;
   if (slot === 'weapon') return `${name} in hand.`;
   return `${name} ready. Tap a matching block to break it.`;
 }

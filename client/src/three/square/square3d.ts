@@ -14,10 +14,10 @@ import { U } from '../kit.ts';
 import { claimSeason, seasonRun, seasonShown } from '../core/seasonOnce.ts';
 import { frontCue, personCue } from '../core/cueShapes.ts';
 import type { Cue } from '../core/nearCue.ts';
-import { matsMesh, stepMat } from '../room/doorMats3d.ts';
+import { matsMesh, roadMat, stepMat } from '../room/doorMats3d.ts';
 import { createSnowfall3d } from '../realm/snowfall3d.ts';
 import {
-  carnivalTownArrival, onCarnivalTownExit, onParkTownExit, parkTownArrival, getStall, onSquareArch, onSquareHotelDoor, onSquareTavernDoor, squareArchRect, squareArrival, squareHotelDoorRect, squareTavernDoorRect, townExitWalk, squareDayOf, squareHotelArrival, squareLookup, squareTavernArrival, squareScene, squareViewItems, stallFront, stallRect,
+  carnivalTownArrival, carnivalTownExit, parkTownExit, townExitCells, onCarnivalTownExit, onParkTownExit, parkTownArrival, getStall, onSquareArch, onSquareHotelDoor, onSquareTavernDoor, squareArchRect, squareArrival, squareHotelDoorRect, squareTavernDoorRect, townExitWalk, squareDayOf, squareHotelArrival, squareLookup, squareTavernArrival, squareScene, squareViewItems, stallFront, stallRect,
   type FurnitureItem, type GameAPI, type Point, type TodayExtras, type Room, type SquareScene, type StageId, type StallId, type TownPin,
   ownedClothing,
   castleGateMid, castleGateRect, castleSquareArrival, onCastleGate, townTalkLine,
@@ -333,8 +333,8 @@ export function setupSquare3d(h: Square3dHooks) {
       const out: Cue[] = [];
       for (const s of stalls?.sellers() ?? []) {
         const [front, rect] = [stallFront(s.id), stallRect(s.id)];
-        // While the seller calls out, the words have the place over the head.
-        if (front && rect) out.push(frontCue(`stall:${s.id}`, front, s.at, 1.75, 'shop', rect, { quiet: life?.talking(s.root) ?? false, named: true }));
+        // The purse on top of the name plate; while the seller calls out, the words have that place and only the ring shows.
+        if (front && rect) out.push(frontCue(`stall:${s.id}`, front, s.at, 1.75, 'shop', rect, { mute: life?.saying(s.root) ?? false, named: true }));
       }
       if (eventStall) {
         const front = festivalStallFront(eventStall);
@@ -346,9 +346,9 @@ export function setupSquare3d(h: Square3dHooks) {
         out.push(frontCue('today', todayBoardFront(), mid, 1.9, 'read', { x: mid.x - U, y: mid.y - U / 2, w: 2 * U, h: U }));
       }
       const b = boardFront();
-      out.push(frontCue('board', b, { x: b.x, y: b.y - U }, 1.9, 'read', { x: b.x - 1.2 * U, y: b.y - 1.4 * U, w: 2.4 * U, h: 0.8 * U }));
+      out.push(frontCue('board', b, { x: b.x, y: b.y - U }, 1.9, 'read', { x: b.x - 1.2 * U, y: b.y - 1.4 * U, w: 2.4 * U, h: 0.8 * U }, { quiet: true }));
       if (life?.errandAt) out.push(personCue('errand', life.errandAt, 'task', { news: true }));
-      life?.folkAt().forEach((p, i) => out.push(personCue(`folk:${i}`, p, 'talk', { reach: 0.9, rest: true })));
+      life?.folkAt().forEach((p, i) => out.push(personCue(`folk:${i}`, p, 'talk', { quiet: true })));
       return out;
     },
     tap(ray: THREE.Raycaster, ground: Point | null): boolean {
@@ -621,7 +621,9 @@ export function setupSquare3d(h: Square3dHooks) {
     doorMats?.geometry.dispose();
     // DOORS D5: the castle gate lights too while it is open (a closed portcullis gives no light: PLAN-DOORS 5, 'closed = no glow').
     const gate = h.goCastle && h.castleOpen?.() ? castleGateRect() : null;
-    doorMats = matsMesh([stepMat('tavern', squareTavernDoorRect(), 'up'), stepMat('landing', squareHotelDoorRect(), 'up'), stepMat('square', southRect(), 'down'), ...(gate ? [stepMat('hall', gate, 'up')] : [])]);
+    // The roads off the edge that lead somewhere now (a road still shut gives no sign, like the closed gate).
+    const roads = [fairRoad() ? carnivalTownExit() : null, parkRoad() ? parkTownExit() : null].flatMap((e) => (e ? [roadMat(townExitCells(e), e.dir)] : []));
+    doorMats = matsMesh([stepMat('tavern', squareTavernDoorRect(), 'up'), stepMat('landing', squareHotelDoorRect(), 'up'), stepMat('square', southRect(), 'down'), ...(gate ? [stepMat('hall', gate, 'up')] : []), ...roads]);
     if (doorMats) parent.add(doorMats);
     if (v.festival?.snow) {
       snow = createSnowfall3d(parent as THREE.Scene);

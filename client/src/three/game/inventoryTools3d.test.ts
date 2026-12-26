@@ -25,15 +25,13 @@ describe('tools in hand', () => {
     expect(tap(id, 800)).toBe(true);
   });
 
-  it('requires two consecutive taps on the same hand tool, including after an upgrade', () => {
+  it('one tap takes a tool or puts it away; the second tap of a quick pair does not undo it', () => {
     const tap = hotbarToolTaps();
-    expect(tap('starter_rod', 0)).toBe(false);
-    expect(tap('copper_reel_rod', 100)).toBe(false);
-    expect(tap('copper_reel_rod', 480)).toBe(true);
-    expect(tap('starter_axe', 600)).toBe(false);
-    tap(null, 650);
-    expect(tap('starter_axe', 700)).toBe(false);
-    expect(tap('starter_axe', 1081)).toBe(false);
-    expect(tap('starter_axe', 1170)).toBe(true);
+    expect(tap('starter_rod', 0)).toBe(true);
+    expect(tap('starter_rod', 200)).toBe(false);
+    expect(tap('starter_rod', 900)).toBe(true);
+    expect(tap('starter_axe', 1000)).toBe(true);
+    expect(tap(null, 1050)).toBe(false);
+    expect(tap('starter_axe', 1100)).toBe(true);
   });
 });
