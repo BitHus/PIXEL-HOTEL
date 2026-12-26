@@ -1,3 +1,5 @@
+- 26 Dec (bundle, not live): every crypt run is different (six floor shapes, stronger moods, sometimes a find; foes stay hidden in the dark).
+- 26 Dec (bundle, not live): the title picture shows at once; the Midwinter board at the fountain is gone.
 - 26 Dec (bundle, not live): every mine run is different (five moods, six floor shapes, special floors, two shafts to two maps).
 - 26 Dec (bundle, not live): tools must be in your hand, one tap takes or holds them; a ring and bubble on usable things; a new tap turns a swimmer at once; the dog corner is in view outside your tavern.
 25 Dec 2026 (not live yet): crypt: monsters no longer stand inside each other, so you can see who is about to strike.
