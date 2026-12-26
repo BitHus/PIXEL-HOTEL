@@ -462,6 +462,8 @@ export function createWater3d(g: RealmGrid, opts: { calm?: boolean; now?: () => 
     },
     { tone: 'land', calm: opts.calm, wave: WATER_WAVE.amp },
   );
+  // LAND GROUND 26 DEC: the surface is flat, so a glossy one mirrors the low sun over a whole pond at once and bleaches it white.
+  look.material.roughness = 0.85;
   const mat = look.material;
 
   const nx = Math.ceil(g.w / REALM_CHUNK);

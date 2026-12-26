@@ -14,6 +14,8 @@ export const BANK_REACH = 0.58;
 const CORNER_FILL = 3.4;
 /** In a hole or a ditch (land on two facing sides) far less, or a one-block pond would fill up. */
 const NARROW_FILL = 0.3;
+/** LAND GROUND 26 DEC: and there the slope is steep: two gentle ones left a strip so thin that it was all foam, no water. */
+const NARROW_STEEP = 0.5;
 /** The share of the reach where the slope passes the water's surface. */
 export const LINE_AT = 0.48;
 /** Where it has gone down to the bed, in shares of the reach. */
@@ -48,6 +50,25 @@ const ease = (x: number): number => {
 /** Slow ups and downs of the reach (world place), so a long straight bank is not a ruler. */
 const wander = (x: number, z: number): number => 1 + 0.1 * Math.sin(x * 1.7 + z * 0.6 + 0.8) + 0.08 * Math.sin(z * 2.1 - x * 0.9);
 
+/** Land faces land across this cell, or the ditch bends here (the corner inside the bend is land too). */
+const isNarrow = ([nw, n, ne, w, e, sw, s, se]: readonly boolean[]): boolean =>
+  !!((n && s) || (w && e) || (w && s && ne) || (w && n && se) || (e && s && nw) || (e && n && sw));
+/** How narrow the water is at (u, v), 0..1. An edge two water cells share is narrow when land stands at both its ends: both cells see the
+ *  same columns there, so they agree; inside, the cell's own answer blends in. */
+function narrowAt(land: readonly boolean[], u: number, v: number): number {
+  const [nw, n, ne, w, e, sw, s, se] = land;
+  let sum = isNarrow(land) ? 2 : 0;
+  let all = 2;
+  for (const [closed, d, a, b] of [[w, u, n || nw, s || sw], [e, 1 - u, n || ne, s || se], [n, v, w || nw, e || ne], [s, 1 - v, w || sw, e || se]] as const) {
+    if (closed) continue;
+    const k = a && b ? 1 : 0;
+    if (d < 1e-6) return k;
+    sum += k / d;
+    all += 1 / d;
+  }
+  return sum / all;
+}
+
 /** The slope at (u, v) of a water cell at world column (x, z); `water` = the surface height in the cell
  *  (1 = a step in the bed, wholly under water). */
 export function bankAt(land: readonly boolean[], x: number, z: number, u: number, v: number, water: number): BankPoint {
@@ -60,7 +81,8 @@ export function bankAt(land: readonly boolean[], x: number, z: number, u: number
   // an inner corner fills up; at the cell's open edges this is 0, so the next cell agrees
   const [n, w, e, s] = [land[1]!, land[3]!, land[4]!, land[6]!];
   const corner = Math.max(w ? 1 - u : 0, e ? u : 0) * Math.max(n ? 1 - v : 0, s ? v : 0);
-  const reach = (BANK_REACH + ((w && e) || (n && s) ? NARROW_FILL : CORNER_FILL) * corner) * wander(x + u, z + v);
+  const narrow = narrowAt(land, u, v);
+  const reach = (1 - NARROW_STEEP * narrow) * (BANK_REACH + (isNarrow(land) ? NARROW_FILL : CORNER_FILL) * corner) * wander(x + u, z + v);
   const t = d / reach;
   // a gentle shoulder (a steep one shades itself in ragged teeth), a short beach, then down to the bed
   const h = t < LINE_AT ? 1 - (1 - water) * (t / LINE_AT) ** 1.2 : water * (1 - ease((t - LINE_AT) / (BANK_END - LINE_AT)));

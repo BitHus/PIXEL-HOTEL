@@ -50,7 +50,7 @@ describe('land bank', () => {
       for (let z = 0; z < 40; z++) {
         for (const v of BANK_LINES) expect(bankAt(all, x, z, 0, v, 0.8).h).toBe(1);
         const mid = bankAt(all, x, z, 0.5, 0.5, 0.8);
-        expect(mid.out).toBeGreaterThan(0.08);
+        expect(mid.out).toBeGreaterThan(0.2); // more than the foam's width: blue water shows
         expect(mid.h).toBeLessThan(0.8);
       }
   });
