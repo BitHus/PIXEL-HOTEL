@@ -34,6 +34,8 @@ export interface MatSpec {
   color: THREE.Color;
   /** Share of the fan's light (default 1). The tavern's pale boards take half: more turned them lime (24 Dec). */
   fan?: number;
+  /** How big the chevrons are (default 1; a road seen from afar takes more). */
+  size?: number;
 }
 
 /**
@@ -85,9 +87,10 @@ export function matTriangles(s: MatSpec): { pos: number[]; col: number[]; alpha:
   put(-bw, 0.22, s.color, 0, -1);
   put(bw, 0.22, s.color, 0, -1);
   // The chevrons: two arms each, tip toward the doorway.
-  const arm = Math.min(0.3, s.w / 2 - 0.25);
-  const rise = 0.17;
-  const th = 0.1;
+  const size = s.size ?? 1;
+  const arm = Math.min(0.3 * size, s.w / 2 - 0.25);
+  const rise = 0.17 * size;
+  const th = 0.1 * size;
   for (let i = 0; i < MAT_CHEVRONS; i++) {
     const zc = s.chevronStart + i * s.chevronGap;
     // The rim first (drawn under the chevron): the same V a little wider and longer, dark, half see-through.
@@ -276,6 +279,18 @@ export function stepMat(place: DoorPlace, r: Rect, edge: 'up' | 'down'): DoorMat
   return edge === 'up'
     ? { key: 'town', spec, x: (r.x + r.w / 2) / U, z: r.y / U, yaw: 0 }
     : { key: 'town', spec, x: (r.x + r.w / 2) / U, z: (r.y + r.h) / U, yaw: Math.PI };
+}
+
+/**
+ * A way out by road (26 Dec: the roads to the park, the fair, the beach and your land had no sign on the ground): the same three chevrons,
+ * bigger, straw yellow (they must read on snow, sand and paving) and without the fan of light (nothing shines out of a road), pointing off the edge the road leaves by.
+ */
+export function roadMat(r: Rect, edge: 'up' | 'down' | 'left' | 'right', ground = 0): DoorMat {
+  const side = edge === 'left' || edge === 'right';
+  const spec: MatSpec = { w: (side ? r.h : r.w) / U, depth: 1.8, chevronStart: 0.3, chevronGap: 0.58, color: new THREE.Color(hex('butter')), fan: 0, size: 1.8 };
+  const [mx, mz] = [(r.x + r.w / 2) / U, (r.y + r.h / 2) / U];
+  const at = { up: [mx, r.y / U, 0], down: [mx, (r.y + r.h) / U, Math.PI], left: [r.x / U, mz, Math.PI / 2], right: [(r.x + r.w) / U, mz, -Math.PI / 2] }[edge] as [number, number, number];
+  return { key: 'town', spec, ground, x: at[0], z: at[1], yaw: at[2] };
 }
 
 /** One mesh (one draw call) with these mats, null for none. */

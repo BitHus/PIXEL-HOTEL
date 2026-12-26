@@ -71,8 +71,8 @@ export interface SquareLife3d {
   folkAt(): Point[];
   /** Where the errand asker stands, while an errand is on offer. */
   readonly errandAt: Point | null;
-  /** True while this doll says something (its bubble is up). */
-  talking(root: THREE.Object3D): boolean;
+  /** True while this doll's words are on the screen. */
+  saying(root: THREE.Object3D): boolean;
   /** D25 LITTLE SECRETS (secrets3d.ts): the crumb the pigeons go for (cells, null = none), the grounded pigeon near a point (cells), and
    *  a seller's wave + bubble line. */
   crumb(at: { x: number; z: number } | null): void;
@@ -548,7 +548,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
       bubbles.say(s.root, text, now, true); // CALM PLACES 20 DEC: a greeting to you never waits
     },
     errandAt: asker ? ERRAND_AT : null,
-    talking: (root) => bubbles.talking(root),
+    saying: (root) => bubbles.saying(root),
     folkAt() {
       return talkers.filter((t) => !t.f?.gone && shown(t.c.root)).map((t) => ({ ...t.c.pos }));
     },

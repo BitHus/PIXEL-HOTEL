@@ -1,4 +1,4 @@
-// ST3-3 NAMEPLATES (3D): a small rounded plate over a head, name only (+ a small rank pip), drawn as ONE depth-tested sprite per plate
+// ST3-3 NAMEPLATES (3D): a small rounded plate over a head, name only (+ a small rank pip), drawn as ONE sprite per plate, over everything (26 Dec: roofs and trees cut the sellers' names in half)
 // (a canvas texture per distinct name+pip, reused; a pool of at most NAMEPLATE_MAX sprites). Which plates show and how opaque is the pure
 // rule nameplatePick.ts; this file only draws it. Sources give the people (players of the lobby later, the castle square sellers now);
 // the own avatar never has one in play. A chat line from a person hides their plate while their bubble hangs (watchChat). No rules here.
@@ -39,7 +39,7 @@ export class Nameplates3d {
     this.group.renderOrder = 20;
     scene.add(this.group);
     for (let i = 0; i < NAMEPLATE_MAX; i++) {
-      const mat = new THREE.SpriteMaterial({ transparent: true, depthTest: true, depthWrite: false, fog: false });
+      const mat = new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, fog: false });
       const sprite = new THREE.Sprite(mat);
       sprite.visible = false;
       sprite.renderOrder = 20;

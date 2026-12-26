@@ -31,7 +31,7 @@ import { ball, cyl, mat, reducedMotion, U } from '../kit.ts';
 import { leafyTree, treeStump } from '../outdoors/outdoorKit.ts';
 import { WATER_Y } from '../outdoors/lakeScene.ts';
 import { PIER_BOARD } from '../outdoors/pierBoard.ts';
-import { personCue, thingCue, waterCue } from '../core/cueShapes.ts';
+import { personCue, thingCue } from '../core/cueShapes.ts';
 import { cloneWithSnow, parkWinter, snowCover } from '../outdoors/parkWinter3d.ts';
 import { heldModel } from '../people/held3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
@@ -1422,12 +1422,11 @@ export function setupLake3d(h: Lake3dHooks) {
       if (!active || !parkRoom) return [];
       const out = trees.flatMap((_, i) => {
         const a = treeAnchor(i);
-        return lookOf(i) === 'tree' ? [thingCue(`tree:${i}`, a.x / U, a.y / U, 0.5, 1.7, 'axe', { reach: 1.1 })] : [];
+        return lookOf(i) === 'tree' ? [thingCue(`tree:${i}`, a.x / U, a.y / U, 0.5, 1.7, 'axe', { quiet: true })] : [];
       });
-      for (const p of life?.folkAt() ?? []) out.push(personCue(`folk:${p.who}`, p, 'talk', { reach: 0.9, rest: true, quiet: p.talking }));
-      if (h.toTown) out.push(thingCue('pier-board', PIER_BOARD.x, PIER_BOARD.z, 0.42, 1.3, 'read'));
-      const wet = waterCue(me.pos, (p) => place.waterAt(p), WATER_Y);
-      return wet ? [...out, wet] : out;
+      for (const p of life?.folkAt() ?? []) out.push(personCue(`folk:${p.who}`, p, 'talk', { quiet: true }));
+      if (h.toTown) out.push(thingCue('pier-board', PIER_BOARD.x, PIER_BOARD.z, 0.42, 1.3, 'read', { quiet: true }));
+      return out;
     },
     tap(ray, ground) {
       if (!active) return false;

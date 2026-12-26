@@ -1,7 +1,7 @@
 // NEAR CUE rules (nearCue.ts): one thing lit, no flicker, a tapped thing stays lit until the doll is there.
 import { describe, expect, it } from 'vitest';
 import { CUE, CUE_ICON, createCueState, cueDistance, furnitureAct, newsCues, pickCue, readyCues, type Cue } from './nearCue.ts';
-import { frontCue, personCue, waterCue } from './cueShapes.ts';
+import { frontCue, personCue } from './cueShapes.ts';
 import { pixelIconUrl } from '../../ui/pixelIcons.ts';
 
 const at = (id: string, x: number, z: number, more: Partial<Cue> = {}): Cue => ({ id, x, z, hw: 0.4, hd: 0.4, top: 1, act: 'talk', ...more });
@@ -29,10 +29,8 @@ describe('which thing is lit', () => {
     expect(pickCue([cues[0]!], { x: edge, z: 0 }, null)).toBeNull();
     expect(pickCue([cues[0]!], { x: edge, z: 0 }, 'a')?.id).toBe('a');
   });
-  it('quiet things never light by walking past; resting ones only while you stand still', () => {
+  it('quiet things never light by walking past', () => {
     expect(pickCue([at('chair', 0, 0, { quiet: true })], { x: 0, z: 0 }, null)).toBeNull();
-    expect(pickCue([at('water', 0, 0, { rest: true })], { x: 0, z: 0 }, null, new Set(), true)).toBeNull();
-    expect(pickCue([at('water', 0, 0, { rest: true })], { x: 0, z: 0 }, null)?.id).toBe('water');
   });
   it('a "!" is for something new, at most a few, and not on the lit thing', () => {
     const cues = [at('a', 0, 0, { news: true }), at('b', 3, 0, { news: true }), at('c', 5, 0, { news: true }), at('d', 1, 0), at('z', 99, 0, { news: true })];
@@ -87,10 +85,5 @@ describe('the pictures and shapes', () => {
     expect([c.x, c.z, c.over]).toEqual([1.5, 3.5, { x: 1.5, z: 1.5 }]);
     expect(c.body).toEqual({ x: 1.5, z: 2, hw: 1.5, hd: 1, h: 1.7 });
     expect(personCue('p', { x: 32, y: 32 }).act).toBe('talk');
-  });
-  it('water: the nearest wet cell, none when the bank is too far', () => {
-    const wet = (p: { x: number }): boolean => p.x > 96;
-    expect(waterCue({ x: 80, y: 16 }, wet, -0.1)).toMatchObject({ x: 3.5, z: 0.5, act: 'rod', rest: true });
-    expect(waterCue({ x: 16, y: 16 }, wet, -0.1)).toBeNull();
   });
 });
