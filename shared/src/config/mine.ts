@@ -351,6 +351,14 @@ export const VEIN_HEART_BUDGET = 4 / 3;
 /** Floor cells of the colour trail that leads to the heart. */
 export const VEIN_HEART_TRAIL = 9;
 
+// ---------- ORE SIZES (26 Dec, owner: ores in different sizes; shared/src/dungeon/oreSize.ts). Held by the caveSim gate in oreSize.test.ts. ----------
+/** Kill switch: false = every ore node is normal (a visit started with sizes keeps them). */
+export const ORE_SIZES_ENABLED = true;
+/** share = the part of the ore nodes, hits = x the kind's own hits (rounded). A small one pays the least its kind can (1 ore) and its gem rolls
+ *  count `gems` of the time; a big one rolls ore and gems twice. The small share stays 3 x the big one: then the hour pays the same. */
+export const ORE_SIZE_SMALL = { share: 0.45, hits: 0.6, gems: 2 / 3 } as const;
+export const ORE_SIZE_BIG = { share: 0.15, hits: 1.8, rolls: 2 } as const;
+
 // ---------- SILVER, GOLD, COBALT (24 Dec, owner: tiers between iron and mithril; shared/src/dungeon/mineMetals.ts) ----------
 /** This share of a cave floor's loose COAL veins is one of these metals instead. Only coal gives way: copper, iron and mithril stay as they were. */
 export const METAL_SHARE = 0.4;

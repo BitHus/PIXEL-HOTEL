@@ -17,6 +17,7 @@ import {
   MINE_HOLLOW_ENABLED,
   MINE_POCKET_ENABLED,
   MINE_SHAFTS_ENABLED,
+  ORE_SIZES_ENABLED,
   VEIN_HEARTS_ENABLED,
   MINE_LANTERN_MS,
   PLAYER_ATTACK_COOLDOWN_MS,
@@ -38,6 +39,7 @@ import { generateFloor, generateMine, type FloorPlan } from './generate.ts';
 import { generateCaveFloor } from './caveGen.ts';
 import { withPocket } from './minePocket.ts';
 import { withVeinHearts, type VeinHeart } from './veinHeart.ts';
+import { withOreSizes } from './oreSize.ts';
 import { withWallVeins, type WallVein } from './wallVein.ts';
 import { withCaps, type CapKind } from './caveCaps.ts';
 import { applyDodge } from './dodgeSpawn.ts';
@@ -194,6 +196,8 @@ export interface DigState {
   walls?: WallVein[];
   /** VEIN HEARTS (veinHeart.ts): the big veins whose heart still stands; missing = a visit without them (older saved runs too). */
   hearts?: VeinHeart[];
+  /** ORE SIZES (oreSize.ts): the small and big ore nodes by cell (not listed = normal); missing = a visit without them (older saved runs too). */
+  sizes?: Record<number, 'small' | 'big'>;
   /** TWO SHAFTS (mineShafts.ts): the shaft the player took down to this floor; missing = a plain floor. */
   shaft?: MineShaft;
 }
@@ -918,11 +922,12 @@ export function caveFloor(seed: number, depth: number, seam: DungeonRun['seam'] 
 }
 
 /** MINE CAVES: a new cave visit at `depth` (default 1; the lift of slice 4 starts deeper): cave floors down to DIG_DEPTH_MAX. */
-export function newCaveRun(o: NewRunOptions & { depth?: number; seam?: DungeonRun['seam'] | null; hollow?: boolean; pocket?: boolean; shafts?: boolean; hearts?: boolean; pouches?: { first: boolean } }): DungeonRun {
+export function newCaveRun(o: NewRunOptions & { depth?: number; seam?: DungeonRun['seam'] | null; hollow?: boolean; pocket?: boolean; shafts?: boolean; hearts?: boolean; sizes?: boolean; pouches?: { first: boolean } }): DungeonRun {
   const depth = Math.max(1, Math.min(DIG_DEPTH_MAX, Math.floor(o.depth ?? 1)));
   // RT5 PUZZLE POCKET (minePocket.ts): laid after the floor is made (own rng); the run remembers it for the floors below.
   const pockets = MINE_POCKET_ENABLED && o.pocket !== false;
-  const cave = withVeinHearts(caveFloor(o.seed, depth, o.seam ?? null, pockets), o.seed, depth, VEIN_HEARTS_ENABLED && o.hearts !== false);
+  const hearted = withVeinHearts(caveFloor(o.seed, depth, o.seam ?? null, pockets), o.seed, depth, VEIN_HEARTS_ENABLED && o.hearts !== false);
+  const cave = withOreSizes(hearted, o.seed, depth, ORE_SIZES_ENABLED && o.sizes !== false);
   const plan = o.critters ? applyMineMobs(cave, o.seed, depth, ownedPickaxe(o.gear)?.minesMithril ?? false) : cave;
   const run = runFrom(o, plan, 1, 'mine');
   // MINE FLOOR TALLY: the floor's veins (no rng); the run remembers the choice for the floors below (dig.tally present or not).

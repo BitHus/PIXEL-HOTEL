@@ -10,7 +10,7 @@ import {
   ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, runLadderHint, steerCellChange,
   dungeonNavGrid, type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type Player, type RunResult, type RunUpdate,
   PICKAXE_COOLDOWN_MS, useTarget, deepBandAt, getBlockType, tallyCount, PALETTE, RANK_COLORS, cartBanksHere, DIG_DEPTH_MAX,
-  helmGlintCells, heartGuarded, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, type GearId, pickTripGoal, type TripGoal, seamArrivalLine, seamTomorrowLine, shaftName, shaftOffers, stopPoint, type ShaftId,
+  helmGlintCells, heartGuarded, nodeHits, oreSizeAt, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, type GearId, pickTripGoal, type TripGoal, seamArrivalLine, seamTomorrowLine, shaftName, shaftOffers, stopPoint, type ShaftId,
 } from '@pixel-hotel/shared';
 import { gearLine, gearMoment } from './mineGearWords.ts';
 import { chipCount } from './digFeel.ts';
@@ -545,7 +545,9 @@ export function setupMine3d(h: Mine3dHooks) {
       planName.textContent = forGear?.name ?? 'Lantern block';
       steps.textContent = line;
     }
-    label.show(String(cell), mb.name, r.dig?.hits[cell] ?? 0, mb.hits, performance.now());
+    const size = oreSizeAt(r.dig, cell);
+    const name = size === 'normal' ? mb.name : `${size === 'big' ? 'Big' : 'Small'} ${mb.name.toLowerCase()}`;
+    label.show(String(cell), name, r.dig?.hits[cell] ?? 0, nodeHits(r.dig!, cell), performance.now());
     labelCell = cell;
   }
 
@@ -861,7 +863,7 @@ export function setupMine3d(h: Mine3dHooks) {
   /** Hits done over the hardness of the node (0..1) for the block voice pitch. */
   function blockProgress(r: DungeonRun, cell: number): number {
     const kind = r.dig?.kinds[cell];
-    return kind ? Math.min(1, (r.dig?.hits[cell] ?? 0) / Math.max(1, getMineBlock(kind).hits)) : 0;
+    return kind ? Math.min(1, (r.dig?.hits[cell] ?? 0) / Math.max(1, nodeHits(r.dig!, cell))) : 0;
   }
 
   function faceCell(cell: number): void {

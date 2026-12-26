@@ -5,7 +5,7 @@
 // rock walls round the floor (two blocks tall where they hide nothing), nodes = low rocks / ore / crystals (caveNodes.ts), the LADDER instead of the portal,
 // a glint on the ladder rock while the hint is on, a warm pool of light at the avatar. Draws only: the rules are in shared/.
 import * as THREE from 'three';
-import { DIG_CAVEIN_TELL_MS, DIG_COLS, DIG_ROWS, digHitProgress, getMineBlock, getMineCave, glintingCells, type DungeonRun, type MineBlockId, type PaletteName } from '@pixel-hotel/shared';
+import { DIG_CAVEIN_TELL_MS, DIG_COLS, DIG_ROWS, digHitProgress, getMineCave, glintingCells, nodeHits, type DungeonRun, type MineBlockId, type PaletteName } from '@pixel-hotel/shared';
 import { crackTexture, lookFaces } from '../blocks/blockTextures.ts';
 import { faceSheet, faceSheetFailed, onFaceSheet } from '../blocks/faceAtlas.ts';
 import { PUNCH_FLASH_MS, PUNCH_MS, punchSquash } from './digFeel.ts';
@@ -15,6 +15,7 @@ import { reducedMotion } from '../core/particles3d.ts';
 import type { BlockLook } from '../blocks/blockLooks.ts';
 import { rampShade } from '../core/ramps.ts';
 import { hex, mat, pixelTexture } from '../kit.ts';
+import { isSizedOre, type RockSize } from './mineRocks.ts';
 import { buildBeam, buildLadder, buildPool, fleckGeometry, isOreKind, glowPatch, nodeGeometry, nodeHeight, nodeMaterial, type LadderLook } from './caveNodes.ts';
 import { bandStone, decorMaterial } from './bandStone3d.ts';
 import { boulderGeometry, rockPropGeometry, wallStoneGeometry } from './rockShapes3d.ts';
@@ -131,14 +132,14 @@ function instanced(geo: THREE.BufferGeometry, m: THREE.Material | THREE.Material
   return mesh;
 }
 
-/** A mesh of the map: a kind, or the heart of a vein of it. */
-type LookKey = MineBlockId | `heart:${MineBlockId}`;
+/** A mesh of the map: a kind, or an ore of another size (oreSize.ts) or the heart of a vein. */
+type LookKey = MineBlockId | `${'small' | 'big' | 'heart'}:${MineBlockId}`;
 
 export class MineMap3d {
   readonly group = new THREE.Group();
   private kinds = new Map<LookKey, { mesh: THREE.InstancedMesh; cells: number[] }>();
-  /** VEIN HEARTS: the heart cells this floor started with, their colour trails, and crumbled nodes that still look like ore until their turn. */
-  private readonly hearts = new Set<number>();
+  /** ORE SIZES and VEIN HEARTS: the cells this floor started with that are not normal, the hearts' colour trails, and crumbled nodes that still look like ore until their turn. */
+  private readonly sizes = new Map<number, 'small' | 'big' | 'heart'>();
   private readonly trail: HeartTrail3d;
   private readonly ghosts = new Map<number, MineBlockId>();
   private floor: THREE.InstancedMesh;
@@ -330,14 +331,18 @@ export class MineMap3d {
     this.lingering.clear();
     this.pending.clear();
     this.punches.clear();
-    this.hearts.clear();
+    this.sizes.clear();
     this.ghosts.clear();
-    for (const h of run.dig?.hearts ?? []) {
-      this.hearts.add(h.cell);
-      const key = `heart:${h.kind}` as const;
-      if (this.kinds.has(key)) continue;
-      const max = run.dig!.hearts!.length;
-      const mesh = instanced(nodeGeometry(h.kind, this.band, 0, true), nodeMaterial(0.3), max); // the mist takes less of it: it lures from afar
+    for (const [cell, size] of Object.entries(run.dig?.sizes ?? {})) this.sizes.set(Number(cell), size);
+    for (const h of run.dig?.hearts ?? []) this.sizes.set(h.cell, 'heart');
+    const sized = new Map<LookKey, number>();
+    for (const cell of this.sizes.keys()) {
+      const key = this.lookKey(cell, run.dig!.kinds[cell] as MineBlockId);
+      sized.set(key, (sized.get(key) ?? 0) + 1);
+    }
+    for (const [key, max] of sized) {
+      const [size, kind] = key.split(':') as [RockSize, MineBlockId];
+      const mesh = instanced(nodeGeometry(kind, this.band, 0, size), nodeMaterial(size === 'heart' ? 0.3 : 0.45), max); // the mist takes less of a heart: it lures from afar
       for (let i = 0; i < max; i++) mesh.setColorAt(i, this.white);
       mesh.userData.kind = key;
       this.kinds.set(key, { mesh, cells: [] });
@@ -451,19 +456,24 @@ export class MineMap3d {
         look.set('stone', (nodes.get('stone') ?? []).filter((c) => !this.ghosts.has(c)));
         for (const [cell, id] of this.ghosts) if (seen.has(cell)) look.set(id, [...(look.get(id) ?? []), cell]);
       }
-      for (const cell of this.hearts) {
-        const id = this.kindAt(cell);
-        if (!id || id === 'stone' || !seen.has(cell)) continue;
-        look.set(id, (look.get(id) ?? []).filter((c) => c !== cell));
-        const key = `heart:${id}` as const;
-        look.set(key, [...(look.get(key) ?? []), cell]);
+      if (this.sizes.size > 0) {
+        for (const id of [...look.keys()]) {
+          const cells = look.get(id)!;
+          look.set(id, []);
+          for (const cell of cells) {
+            const key = this.lookKey(cell, id as MineBlockId);
+            const list = look.get(key);
+            if (list) list.push(cell);
+            else look.set(key, [cell]);
+          }
+        }
       }
       this.trail.show(run, seen);
       // MINE LANTERN 20 DEC: the miners' chest throws its lid back once every lantern burned.
       const chest = this.kinds.get('hollow_chest');
       if (chest) chest.mesh.geometry = pocketGeometry('hollow_chest', run.dig?.hollow?.open === true);
       this.hurtState = this.findHurt(run, seen);
-      this.hurt.set([...this.hurtState].map(([cell, state]) => ({ cell, geo: nodeGeometry(this.kindAt(cell) as MineBlockId, this.band, state, this.hearts.has(cell)) })));
+      this.hurt.set([...this.hurtState].map(([cell, state]) => ({ cell, geo: nodeGeometry(this.kindAt(cell) as MineBlockId, this.band, state, this.sizes.get(cell)) })));
       for (const cell of this.hurtState.keys()) this.hurt.place(cell, this.nodeMatrix(cell, cols, 1));
       for (const [id, k] of this.kinds) {
         k.cells = (look.get(id) ?? []).filter((cell) => !this.hurtState.has(cell));
@@ -518,7 +528,7 @@ export class MineMap3d {
       if (!kind || !seen.has(cell)) continue;
       const h = this.pending.get(cell) ?? hits;
       shown.set(cell, h);
-      const stage = digHitProgress(h, getMineBlock(kind).hits).stage;
+      const stage = digHitProgress(h, this.hitsOf(cell, kind)).stage;
       if (stage > 0 && boxed(cell)) byStage[stage - 1]!.push(cell);
     }
     this.shownHits = shown;
@@ -701,7 +711,7 @@ export class MineMap3d {
     const out = new Map<number, 1 | 2>();
     const add = (cell: number, kind: MineBlockId | undefined | '' | null, hits: number): void => {
       if (!kind || kind === 'bedrock' || isPocketProp(kind) || !seen.has(cell) || run.dig?.finds?.[cell]?.kind === 'cap') return;
-      const state = nodeState(hits, getMineBlock(kind).hits);
+      const state = nodeState(hits, this.hitsOf(cell, kind));
       if (state > 0) out.set(cell, state as 1 | 2);
     };
     for (const [cell, hits] of Object.entries(run.dig?.hits ?? {})) add(Number(cell), run.dig!.kinds[Number(cell)], this.pending.get(Number(cell)) ?? hits);
@@ -716,7 +726,19 @@ export class MineMap3d {
   /** The mesh a cell is drawn in. */
   private meshAt(cell: number): { mesh: THREE.InstancedMesh; cells: number[] } | undefined {
     const kind = this.kindAt(cell);
-    return kind ? this.kinds.get(this.hearts.has(cell) ? `heart:${kind}` : kind) : undefined;
+    return kind ? this.kinds.get(this.lookKey(cell, kind)) : undefined;
+  }
+  private lookKey(cell: number, kind: MineBlockId): LookKey {
+    const size = isSizedOre(kind) ? this.sizes.get(cell) : undefined;
+    return size ? `${size}:${kind}` : kind;
+  }
+  /** The hits the node on a cell takes (or took, while a broken one still stands: linger). */
+  private hitsOf(cell: number, kind: MineBlockId): number {
+    const d = this.run?.dig;
+    if (d?.kinds[cell]) return nodeHits(d, cell);
+    const kinds: MineBlockId[] = [];
+    kinds[cell] = kind;
+    return nodeHits({ kinds, sizes: d?.sizes, hearts: this.sizes.get(cell) === 'heart' ? [{ cell, kind, vein: [], trail: [] }] : [] }, cell);
   }
 
   /** VEIN HEARTS: the rest of a vein whose heart was taken: it keeps its look (hold) until its turn, then it is stone (crumble). */
@@ -790,7 +812,7 @@ export class MineMap3d {
     const kind = this.run?.dig?.kinds[cell];
     const now = this.run?.dig?.hits[cell];
     if (!kind || now === undefined) return false;
-    const total = getMineBlock(kind).hits;
+    const total = this.hitsOf(cell, kind);
     return digHitProgress(now, total).stage > digHitProgress(before, total).stage;
   }
 
@@ -815,7 +837,7 @@ export class MineMap3d {
   nodeTop(cell: number): number {
     const kind = this.kindAt(cell);
     if (this.cave && kind && isPocketProp(kind)) return pocketPropH(kind);
-    return this.cave ? nodeLook(cell).scale * nodeHeight(kind && kind !== 'bedrock' ? kind : 'stone', this.band, this.hearts.has(cell)) : WALL_H;
+    return this.cave ? nodeLook(cell, isOreKind(kind)).scale * nodeHeight(kind && kind !== 'bedrock' ? kind : 'stone', this.band, this.sizes.get(cell)) : WALL_H;
   }
 
   /** The cell of the drawn block under a ray (null = none). */
