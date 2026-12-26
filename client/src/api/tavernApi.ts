@@ -179,6 +179,9 @@ const attachedRooms = (s: GameState): number[] => tavernWorkRoomIds(s).filter((i
 /** C3: the time of the last call-bell ring that counted, per API (session state, never saved). */
 const bellRungAt = new WeakMap<LocalGameAPI, number>();
 
+/** A walk this short (px) is standing there already. */
+const AT_STOP_PX = 8;
+
 /** Drops a wait at the taps that is for nobody (pourAt), so an order can take over. */
 function endFreePour(h: LocalGameAPI): void {
   const task = h.walkState.task;
@@ -691,7 +694,11 @@ export const tavernApi = {
       h.dropServe();
       return false;
     }
-    if (h.walkState.path.length === 0) h.runErrand(); // already there: no wait for the clock
+    const { avatar, path } = h.walkState;
+    if (path.every((q) => Math.hypot(q.x - avatar.x, q.y - avatar.y) <= AT_STOP_PX)) {
+      h.walkState = { ...h.walkState, path: [], avatar: { ...avatar, state: 'idle' } };
+      h.runErrand(); // already there: no wait for the clock
+    }
     return true;
   },
 

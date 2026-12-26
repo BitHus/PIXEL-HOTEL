@@ -229,7 +229,7 @@ export function panelMarkSelectors(stepId: string | null, wallCell: string | nul
     case 'collect_brew':
       return ['.brewing-panel .collect-btn'];
     case 'load_tap':
-      return ['.taps-panel .tap-refill', '.taps-panel .tap-load:not(:disabled)'];
+      return ['.station-bag[data-station="taps"] .sb-item.fits'];
     case 'cook':
       if (phase === 'stock') return ['.stash-panel .stash-dish:not(:disabled)', '.cooking-panel .panel-close'];
       // The earliest ready batch may be on another stove. Closing restores its world marker.

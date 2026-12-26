@@ -72,6 +72,8 @@ export interface InputHooks {
   pairWait?(at: Screen): number;
   /** The owner of the first finger waits (true) or goes on (false) while the two are undecided. */
   undecided?(on: boolean): void;
+  /** The right mouse button was clicked without a drag. */
+  alt?(at: Screen): void;
 }
 
 export function attachInput(canvas: HTMLElement, h: InputHooks): void {
@@ -82,7 +84,7 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
   const ignored = new Set<number>();
   let down: { id: number; x: number; y: number; t: number; stamp: number; claimed: boolean; waiting: boolean; armed: boolean; holding: boolean; panning: boolean; last: Screen } | null = null;
   /** The right mouse button is turning the room: its pointer id and last x (CSS px). */
-  let turning: { id: number; x: number } | null = null;
+  let turning: { id: number; x: number; y: number; moved: number } | null = null;
   /** PC MOUSE: the middle button (bit 4) or SHIFT + left drag (bit 1, FREE LOOK 4 Dec) pans the view (pointer id, last point, its buttons bit). */
   let midPan: { id: number; x: number; y: number; bit: number } | null = null;
   /** FREE LOOK (owner 4 Dec): TWO FINGERS pan by their midpoint (after a dead zone, freeLook.ts midPanStep) while they pinch and twist. */
@@ -252,7 +254,7 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     // The right mouse button turns the room, the middle one pans (PC only); other non-left buttons do nothing. Only the left button (or a finger / pen) acts.
     if (e.button !== 0) {
       pointers.delete(e.pointerId);
-      if (e.pointerType === 'mouse' && e.button === 2 && !down && !turning && !midPan && !h.blocked()) turning = { id: e.pointerId, x: e.clientX };
+      if (e.pointerType === 'mouse' && e.button === 2 && !down && !turning && !midPan && !h.blocked()) turning = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 };
       if (e.pointerType === 'mouse' && e.button === 1 && !down && !turning && !midPan && !h.blocked()) {
         midPan = { id: e.pointerId, x: e.clientX, y: e.clientY, bit: 4 };
         cursor('grabbing');
@@ -285,6 +287,8 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
       if ((e.buttons & 2) === 0) return endTurn();
       if (h.blocked()) return endTurn();
       cursor('grabbing');
+      turning.moved += Math.abs(e.clientX - turning.x) + Math.abs(e.clientY - turning.y);
+      turning.y = e.clientY;
       h.drag(e.clientX - turning.x);
       turning.x = e.clientX;
       return;
@@ -356,7 +360,12 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
       if (pair?.stick === e.pointerId) splitPair();
       return;
     }
-    if (turning && turning.id === e.pointerId && (cancelled || (e.buttons & 2) === 0)) return endTurn();
+    if (turning && turning.id === e.pointerId && (cancelled || (e.buttons & 2) === 0)) {
+      const click = !cancelled && turning.moved < TAP_MOVE_PX;
+      endTurn();
+      if (click) h.alt?.({ x: e.clientX, y: e.clientY });
+      return;
+    }
     if (midPan && midPan.id === e.pointerId && (cancelled || (e.buttons & midPan.bit) === 0)) return endMid();
     pointers.delete(e.pointerId);
     if (pointers.size < 2) {

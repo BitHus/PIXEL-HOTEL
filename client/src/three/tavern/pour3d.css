@@ -1,6 +1,6 @@
 /* SERVING LOOP 4 DEC (docs/PLAN-SERVING-LOOP-4DEC.md): the pour gauge over the tap stand (pour3d.ts) and the grade word.
-   CLOSE BY (owner 24 Dec): the gauge is the drawn tap itself (.pour3d-view, pourDraw.ts), under the HUD. The .pour3d box stands on the mug's rim and
-   carries only the cue pill, the foam flecks and the streak badge. Nothing here takes a touch (a press anywhere pours). */
+   IN THE WORLD (owner 26 Dec): the .pour3d box stands over the tap and carries the gauge (pourGauge.ts), the cue pill, the foam flecks, the streak
+   badge and the tap's slot (the only part that takes a touch). .pour3d-view is the drawn stove of the stirring (stirPicture.ts). */
 #ui .pour3d-view {
   position: fixed;
   z-index: 0;
@@ -28,8 +28,30 @@
 #ui:has(.pour3d-view:not([hidden]):not(.framed)) :is(.world-marks, .visitor-tags, .popup-layer) {
   visibility: hidden;
 }
+#ui .pour3d-gauge {
+  position: absolute;
+  left: -50px;
+  bottom: 0;
+  width: 92px;
+  height: 98px;
+  overflow: visible;
+  filter: drop-shadow(0 3px 0 rgba(24, 20, 37, 0.35));
+}
+#ui .pg-over { opacity: 0.55; }
+#ui .pg-rays { opacity: 0; }
+#ui .pour3d[data-phase='window'] .pg-over { opacity: 0.9; }
+#ui .pour3d:is([data-phase='window'], [data-result='perfect']) .pg-rays { opacity: 1; }
+#ui .pour3d:not([data-result])[data-phase='over'] .pour3d-gauge { animation: pour3d-shake 0.16s linear infinite; }
+#ui .pour3d[data-result='perfect'] .pour3d-gauge { animation: pour3d-cheer 0.3s ease-out; transform-origin: 50% 100%; }
+@keyframes pour3d-shake { 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+@keyframes pour3d-cheer { 40% { transform: scale(1.14); } }
+#ui .pour3d-slot { position: absolute; left: 50px; bottom: 22px; pointer-events: auto; }
+#ui .pour3d-slot[hidden] { display: none; }
+#ui .pour3d-slot .slot { width: 48px; height: 48px; background: var(--ui-hud); }
 #ui .pour3d {
   position: absolute;
+  left: 0;
+  top: 0;
   z-index: 30;
   width: 0;
   height: 0;
@@ -59,7 +81,7 @@
 #ui .pour3d-cue {
   position: absolute;
   left: 50%;
-  bottom: 44px;
+  bottom: 106px;
   translate: -50% 0;
   min-height: 30px;
   box-sizing: border-box;
@@ -162,6 +184,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   #ui .pour3d-view,
+  #ui .pour3d .pour3d-gauge,
   #ui .pour3d[data-phase='idle'] .pour3d-cue {
     animation: none;
   }
@@ -192,8 +215,8 @@
 /* PERFECT STREAK (owner YES 4 Dec, look only): a small 'x3' badge beside the glass while perfect pours follow in a row (pour3d.ts). */
 #ui .pour3d-streak {
   position: absolute;
-  left: 58px;
-  bottom: 8px;
+  left: 50px;
+  bottom: 76px;
   padding: 2px 7px;
   border-radius: var(--r-full);
   background: #265c42;
@@ -224,7 +247,7 @@
 #ui .pour3d-flecks {
   position: absolute;
   left: 50%;
-  top: 0; /* the mug's rim */
+  top: -82px; /* the mug's rim */
   width: 0;
   height: 0;
 }

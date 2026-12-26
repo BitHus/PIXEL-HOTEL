@@ -1,0 +1,87 @@
+/* SLOT + BAG (stationBag3d.ts): the station's slots float over it, the bag is a sheet at the bottom like the inventory drawer (Lantern Dark). */
+#ui .station-bag {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  font-family: var(--font), sans-serif;
+  color: var(--ui-text, #ead4aa);
+}
+#ui .station-bag[hidden] { display: none; }
+#ui .sb-sheet.ui-panel {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  translate: -50% 0;
+  box-sizing: border-box;
+  width: min(560px, 100vw);
+  min-height: 210px;
+  max-height: min(320px, 44vh);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  pointer-events: auto;
+  animation: sb-up 0.18s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+@keyframes sb-up { from { transform: translateY(100%); } }
+#ui .station-bag.panel-leaving .sb-sheet { transform: translateY(100%); transition: transform 0.12s ease-in; animation: none; }
+#ui .station-bag.panel-leaving .sb-slots { opacity: 0; }
+#ui .sb-head { display: flex; align-items: center; gap: 8px; min-height: 44px; padding-right: 48px; }
+#ui .sb-title { margin: 0; font-size: 18px; line-height: 1.1; color: var(--ui-accent, #feae34); }
+#ui .sb-more { margin-left: auto; }
+#ui .sb-more .btn { min-height: 44px; }
+#ui .sb-line { display: flex; align-items: center; gap: 8px; min-height: 22px; font-size: 14px; line-height: 1.25; }
+#ui .sb-line .btn { flex: none; min-height: 44px; margin-left: auto; }
+#ui .sb-grid { grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); }
+#ui .sb-grid .slot.sb-item { height: 52px; transition: transform 0.08s ease-out; }
+#ui .sb-grid .sb-item.fits { background: #4b3524; box-shadow: inset 0 0 0 2px var(--ui-accent, #feae34); }
+#ui .sb-grid .sb-item.fits:active { transform: scale(0.92); }
+#ui .sb-grid .sb-item.dim { opacity: 0.34; filter: saturate(0.5); }
+#ui .sb-item.no { animation: sb-no 0.22s ease-out; }
+@keyframes sb-no { 25% { transform: translateX(-4px); } 65% { transform: translateX(4px); } }
+
+#ui .sb-slots {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--ui-hud, #2a1817);
+  box-shadow: 0 0 0 2px #181425, 0 6px 14px rgba(10, 8, 20, 0.4);
+  pointer-events: auto;
+}
+#ui .sb-slots::after {
+  content: '';
+  position: absolute;
+  left: var(--tail, 50%);
+  bottom: -9px;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  rotate: 45deg;
+  background: inherit;
+  box-shadow: 2px 2px 0 #181425;
+}
+#ui .sb-cell { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 72px; }
+#ui .slot.sb-slot { position: relative; width: 64px; height: 64px; }
+#ui .slot.sb-slot .slot-icon { width: 48px; height: 48px; }
+#ui .slot.sb-slot .slot-n { font-size: 16px; }
+#ui .slot.sb-slot.on { box-shadow: inset 0 0 0 3px var(--ui-accent, #feae34); }
+#ui .slot.sb-slot.done { box-shadow: inset 0 0 0 3px #fee761; }
+#ui .sb-plus { font-size: 26px; line-height: 1; color: var(--ui-soft, #c0a98a); }
+#ui .sb-bar { position: absolute; left: 6px; right: 6px; bottom: 4px; height: 5px; border-radius: 3px; background: linear-gradient(90deg, #feae34 var(--p), #181425 var(--p)); box-shadow: 0 0 0 1px #181425; }
+#ui .sb-slot:has(.sb-bar) .slot-n { bottom: 9px; }
+#ui .sb-note { font-size: 12px; line-height: 1.15; text-align: center; }
+#ui .sb-slot.pop { animation: sb-pop 0.24s ease-out; }
+@keyframes sb-pop { 40% { transform: scale(1.16); } }
+#ui .sb-fly { position: fixed; left: 0; top: 0; z-index: 9; width: 44px; height: 44px; image-rendering: pixelated; pointer-events: none; }
+
+/* The bag is up: what lives at the bottom and the floating marks wait. */
+#ui:has(.station-bag:not([hidden])) :is(.orders-strip, .hotbar, .world-marks, .visitor-tags, .pour3d, .pour3d-grade, .hud3d-col, .st3d-rest, .g2.pinned, .toast.ui-hud:not(.toast-warn)) { visibility: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  #ui .sb-sheet.ui-panel, #ui .sb-slot.pop, #ui .sb-item.no { animation: none; }
+}

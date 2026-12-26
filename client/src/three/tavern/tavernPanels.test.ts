@@ -18,7 +18,8 @@ vi.mock('../../ui/cookingPanel.ts', () => ({ createCookingPanel: vi.fn(() => ({}
 vi.mock('../../ui/menuPanel.ts', () => ({ createMenuPanel: vi.fn(() => ({ el: { querySelector: () => null } })) }));
 vi.mock('../../ui/houseSlate.ts', () => ({ createHouseSlate: () => ({ el: {}, update: vi.fn() }) }));
 vi.mock('../../ui/ordersStrip.ts', () => ({ createOrdersStrip: () => ({}) }));
-vi.mock('../../ui/tapsPanel.ts', () => ({ createTapsPanel: () => ({}) }));
+vi.mock('../../ui/tapsPanel.ts', () => ({ noDrinkText: () => '' }));
+vi.mock('../station/stationBag3d.ts', () => ({ createStationBag: () => ({}) }));
 vi.mock('../../ui/stationPanel.ts', () => ({ createStationPanel: vi.fn(() => ({})), STATION_WORDS: {} }));
 vi.mock('../../ui/stashPanel.ts', () => ({ createStashPanel: vi.fn(() => ({})) }));
 vi.mock('../game/guideEvents3d.ts', () => ({ guideEvent: vi.fn() }));
