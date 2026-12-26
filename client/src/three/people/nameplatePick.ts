@@ -42,5 +42,8 @@ export function pickPlates(subjects: readonly PlateSubject[], mode: NameplateMod
     if (alpha > 0.02) out.push({ id: s.id, alpha, dist: s.dist });
   }
   out.sort((a, b) => a.dist - b.dist || (a.id < b.id ? -1 : 1));
-  return out.slice(0, NAMEPLATE_MAX).map(({ id, alpha }) => ({ id, alpha }));
+  // Between two stalls: only the nearest one tells its name (one text at a time, 26 Dec).
+  const npc = new Set(subjects.filter((s) => s.kind === 'npc').map((s) => s.id));
+  const first = out.find((o) => npc.has(o.id))?.id;
+  return (mode === 'all' ? out : out.filter((o) => !npc.has(o.id) || o.id === first)).slice(0, NAMEPLATE_MAX).map(({ id, alpha }) => ({ id, alpha }));
 }

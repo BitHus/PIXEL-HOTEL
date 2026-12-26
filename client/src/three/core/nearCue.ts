@@ -47,7 +47,9 @@ export interface Cue {
   news?: boolean;
   /** Not important enough to light up: only a tap flashes it. */
   quiet?: boolean;
-  /** Something else already says what it is (a name plate): only the ring shows. */
+  /** A name plate hangs over this head (people/nameplateWire3d.ts): the bubble sits on top of it. */
+  named?: boolean;
+  /** Words hang over it now: only the ring shows. */
   mute?: boolean;
   /** How far off it lights up (cells from its ring's edge). */
   reach?: number;

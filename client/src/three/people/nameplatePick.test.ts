@@ -30,6 +30,11 @@ describe('nameplate pick', () => {
     expect(pickPlates([{ ...n, tappedAt: 1000 }], 'near', 6000)).toEqual([]);
     expect(pickPlates([n], 'all', 0)).toHaveLength(1);
   });
+  it('Near: of two sellers side by side only the nearest shows its name', () => {
+    const n = (id: string, dist: number): PlateSubject => ({ id, kind: 'npc', name: id, dist });
+    expect(pickPlates([n('b', 2.5), n('a', 1.5), P('friend', 4)], 'near', 0).map((s) => s.id)).toEqual(['a', 'friend']);
+    expect(pickPlates([n('b', 2.5), n('a', 1.5)], 'all', 0)).toHaveLength(2);
+  });
   it('a chat bubble replaces the plate; nothing past 12 cells', () => {
     expect(pickPlates([P('a', 2, { talking: true })], 'near', 0)).toEqual([]);
     expect(pickPlates([P('far', 13)], 'all', 0)).toEqual([]);

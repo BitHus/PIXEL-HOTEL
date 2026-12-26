@@ -333,8 +333,8 @@ export function setupSquare3d(h: Square3dHooks) {
       const out: Cue[] = [];
       for (const s of stalls?.sellers() ?? []) {
         const [front, rect] = [stallFront(s.id), stallRect(s.id)];
-        // The name plate (people/nameplateWire3d.ts) says who and what; the ring adds that you can come here. No second mark over it.
-        if (front && rect) out.push(frontCue(`stall:${s.id}`, front, s.at, 1.75, 'shop', rect, { mute: true }));
+        // The purse on top of the name plate; while the seller calls out, the words have that place and only the ring shows.
+        if (front && rect) out.push(frontCue(`stall:${s.id}`, front, s.at, 1.75, 'shop', rect, { mute: life?.saying(s.root) ?? false, named: true }));
       }
       if (eventStall) {
         const front = festivalStallFront(eventStall);

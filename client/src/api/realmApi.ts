@@ -187,6 +187,7 @@ export const realmApi = {
     }
     h.inRealm = true;
     h.realmBody = settle(g, middle(spawn));
+    h.realmPath = [];
     h.realmStandAt = h.now();
     return realmApi.view(h);
   },
@@ -212,8 +213,9 @@ export const realmApi = {
     const ok =
       inside(g, Math.floor(next.x), Math.max(0, next.y), Math.floor(next.z)) &&
       fits(g, next.x, next.z, next.y) &&
-      Math.hypot(next.x - cur.x, next.z - cur.z) <= maxD &&
-      Math.abs(next.y - cur.y) <= maxD + REALM_MAX_DROP;
+      // A tap-walk puts the body at its end at once; a new tap on the way reports where the doll really is: any cell of that path.
+      (h.realmPath.some((c) => c.x === Math.floor(next.x) && c.z === Math.floor(next.z) && c.y === next.y) ||
+        (Math.hypot(next.x - cur.x, next.z - cur.z) <= maxD && Math.abs(next.y - cur.y) <= maxD + REALM_MAX_DROP));
     if (!ok) return cur;
     h.realmBody = next;
     h.realmStandAt = now;
@@ -233,6 +235,7 @@ export const realmApi = {
   /** The body is at the end of a walk path (local play trusts the client's walk; the stick reports go on from there). */
   arrive(h: LocalGameAPI, path: readonly RealmCell[]): void {
     h.realmBody = middle(path[path.length - 1]!);
+    h.realmPath = path;
     h.realmStandAt = h.now();
   },
 

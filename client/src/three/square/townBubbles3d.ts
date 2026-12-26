@@ -137,6 +137,8 @@ export interface TownBubbles {
   say(target: THREE.Object3D, text: string, now: number, direct?: boolean): void;
   /** True while this figure has a bubble up (or one waiting its turn). */
   talking(target: THREE.Object3D): boolean;
+  /** True only while its words can be read now. */
+  saying(target: THREE.Object3D): boolean;
   update(now: number): void;
   dispose(): void;
 }
@@ -318,6 +320,7 @@ export function createTownBubbles(parent: THREE.Object3D): TownBubbles {
       place(b);
     },
     talking: (target) => pool.some((b) => b.target === target && b.live),
+    saying: (target) => pool.some((b) => b.target === target && b.live && b.sprite.visible),
     update(now) {
       const away = pool.some((b) => b.live) && !!document.querySelector('#ui:is(.fishing, .catch-on)');
       for (const b of pool) {

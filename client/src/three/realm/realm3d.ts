@@ -1423,6 +1423,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     if (kind === 'punch' && finds.punch(cell, quiet)) return null; // LW3: the Action button / E on a find digs it up (a tap, no repeat)
     if (kind === 'punch' && wild.punch(cell, quiet)) return null; // BIG-LAND-4: a punch on a wild find's cell takes it
     if (!quiet && retry) actionIntent++;
+    if (!quiet) reportHere();
     busy = true;
     let res: RealmResult;
     const g = grid;
@@ -1736,6 +1737,14 @@ export function setupRealm3d(h: Realm3dHooks) {
     void api.realmStand(walker.body);
   }
 
+  /** Before a new tap acts: where the doll really is (on the way = the cell it steps onto, where a new path starts). Without it a tap during
+   *  a walk or a swim first went on to the old goal, which looked like a dead tap (26 Dec). */
+  function reportHere(): void {
+    if (!walker || !active || walker.airborne) return;
+    const n = walker.next;
+    void api.realmStand(walker.walking ? { x: n.x + 0.5, y: n.y, z: n.z + 0.5 } : walker.body);
+  }
+
   const input = createRealmInput3d({
     stairStock: async (id) => ((await api.getInventory()).materials[id] ?? 0) > 0,
     plantAt: (ray) => plants.pickPlant(ray),
@@ -1780,6 +1789,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     walkTo: (goal) => {
       pierTrail.cancelReturn();
       actionIntent++;
+      reportHere();
       void api.realmWalk(goal).then((r) => {
         if (r && walker) walker.follow(r.path);
       });
@@ -1797,6 +1807,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       else h.wayDown?.aim(door);
       pierTrail.cancelReturn();
       actionIntent++;
+      reportHere();
       void api.realmWalk(door).then((r) => {
         if (r && walker) walker.follow(r.path);
       });
@@ -1804,13 +1815,12 @@ export function setupRealm3d(h: Realm3dHooks) {
     ...(h.lake ? { pond: h.lake.pond } : {}),
     // FV7: the watering can in hand goes to realmWatering3d (a tap on a plant waters it), everything else to the water play.
     water: {
-      tap: (hit, tool, stickTap) => (tool === CAN_TOOL ? watering.tap(hit) : waterPlay.tap(hit, tool, stickTap)),
+      tap: (hit, tool, stickTap) => (reportHere(), tool === CAN_TOOL ? watering.tap(hit) : waterPlay.tap(hit, tool, stickTap)),
       action: () => (input.tool === CAN_TOOL ? watering.action() : waterPlay.action()),
       label: () => (input.tool === CAN_TOOL ? watering.label() : waterPlay.label()),
     },
     // W6 POND: the realm walk, resolved on arrival (a walk cut short by the stick or a new walk never resolves; the cast checks its own generation).
-    walkArrive: (goal) =>
-      api.realmWalk(goal).then((r) => {
+    walkArrive: (goal) => (reportHere(), api.realmWalk(goal)).then((r) => {
         const w = walker;
         if (!r || !w || !active) return false;
         return new Promise<boolean>((done) => w.follow(r.path, () => done(true)));
@@ -1921,8 +1931,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     camera: () => cam.camera,
     grid: () => grid,
     toast,
-    walkArrive: (goal) =>
-      api.realmWalk(goal).then((r) => {
+    walkArrive: (goal) => (reportHere(), api.realmWalk(goal)).then((r) => {
         const w = walker;
         if (!r || !w || !active) return false;
         return new Promise<boolean>((done) => w.follow(r.path, () => done(true)));
@@ -2121,7 +2130,9 @@ export function setupRealm3d(h: Realm3dHooks) {
       // The walker sets the height (hops); the character then walks and places itself (not me.update: that eases to the room floor).
       walker.update(t, grid);
       swim.update(dt, t);
+      const onWay = walker.walking;
       me.c.update(dt, t);
+      if (onWay && !walker.walking) reportStand(true); // arrived: a tap on the way may have told an earlier spot
       const feet = walker.feet;
       // LW5 ARRIVAL: the once-only shot holds the camera (a step skips it, like a tap); then the normal follow eases back to the avatar.
       if (arrival.gliding && walkingNow) arrival.skip();
