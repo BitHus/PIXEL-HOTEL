@@ -142,8 +142,10 @@ function distToRect(p: Point, r: Rect): number {
 
 /** The distance from a point to the nearest water cell. */
 export function distToWater(p: Point): number {
-  return Math.min(...waterRects().map((r) => distToRect(p, r)));
+  water ??= waterRects(); // the shore never moves; a cast asks this for every cell of the park
+  return Math.min(...water.map((r) => distToRect(p, r)));
 }
+let water: readonly Rect[] | null = null;
 
 /** The open water (a water cell, not under the pier) at cell (c, r). */
 function openWater(c: number, r: number): boolean {

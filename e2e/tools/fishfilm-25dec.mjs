@@ -59,7 +59,8 @@ try {
     const { lake, me } = window.__ph3d;
     const log = (window.__log = []);
     let last = performance.now();
-    const x = (sel) => { const e = document.querySelector(sel); return e ? Math.round(e.getBoundingClientRect().left * 10) / 10 : null; };
+    // From the style text: asking for its rectangle forced a layout every frame (25 Dec: 15% of the slowed processor went to this film).
+    const x = (sel) => { const m = /translateX\(([-\d.]+)px/.exec(document.querySelector(sel)?.style.transform ?? ''); return m ? Number(m[1]) : null; };
     const tick = (t) => {
       const d = lake.fishDebug();
       log.push({ at: performance.timeOrigin + t, ms: t - last, phase: d?.phase ?? null, y: d?.y ?? null, bite: d?.biteMs ?? 0, pose: me.c.gestureNow, box: x('.fish-lane-box'), fish: x('.fish-lane-fish') });
@@ -72,11 +73,15 @@ try {
   const water = await page.evaluate(([W, H, at]) => {
     const { rig, me } = window.__ph3d;
     const scr = (x, y) => { const v = me.c.root.position.clone(); v.set(x / 32, -0.14, y / 32); return rig.toScreen(v); };
-    for (const [x, y] of at ? [at] : [[300, 128], [330, 120], [300, 112], [360, 110], [400, 100]]) { const p = scr(x, y); if (at || (p.x > 40 && p.x < W - 40 && p.y > 90 && p.y < H - 150)) return { ...p, wx: x, wy: y }; }
-    return { ...scr(300, 128), wx: 300, wy: 128 };
+    for (const [x, y] of at ? [at] : [[330, 120], [300, 112], [300, 128], [360, 110], [400, 100]]) { const p = scr(x, y); if (at || (p.x > 40 && p.x < W - 40 && p.y > 90 && p.y < H - 150)) return { ...p, wx: x, wy: y }; }
+    return { ...scr(330, 120), wx: 330, wy: 120 };
   }, [W, H, process.env.AT ? process.env.AT.split(',').map(Number) : null]);
+  // IDLE=1: the same place on the same (slowed) processor before the cast, to tell the scene's own cost from the fishing's.
+  if (process.env.IDLE) { await wait(4000); const i = (await page.evaluate(() => window.__log.splice(0))).slice(5).map((l) => l.ms).sort((a, b) => a - b); console.log('idle p50', i[i.length >> 1]?.toFixed(1), 'p95', i[Math.floor(i.length * 0.95)]?.toFixed(1), 'worst', i.at(-1)?.toFixed(1)); }
+  if (process.env.TRACE) await browser.startTracing(page, { path: `${dir}/trace.json`, categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'toplevel', 'blink.user_timing', ...(process.env.TRACE === '2' ? ['disabled-by-default-devtools.timeline.invalidationTracking', 'disabled-by-default-devtools.timeline.stack'] : [])] });
+  if (process.env.PROF) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await cdp.send('Profiler.start'); }
   await down({ x: water.x, y: water.y }); await wait(60); await up();
-  await page.waitForFunction(() => window.__ph3d.lake.fishDebug()?.phase, null, { timeout: 20000 });
+  await page.waitForFunction(() => window.__ph3d.lake.fishDebug()?.phase, null, { timeout: 20000 }).catch(async (e) => { await page.screenshot({ path: `${dir}/no-cast.png` }); console.log('no cast', water, await page.evaluate(() => [...document.querySelectorAll('.toast')].map((t) => t.textContent)), errors); throw e; });
   await wait(1500);
   const lands = await page.evaluate(() => { const d = window.__ph3d.lake.fishDebug(); return d ? { x: Math.round(d.x * 32), y: Math.round(d.z * 32) } : null; });
   console.log('tapped', water.wx, water.wy, 'at screen', Math.round(water.x), Math.round(water.y), 'bobber at', lands);
@@ -96,6 +101,8 @@ try {
   }
   await up();
   await wait(3200);
+  if (process.env.TRACE) await browser.stopTracing();
+  if (process.env.PROF) writeFileSync(`${dir}/prof.cpuprofile`, JSON.stringify((await cdp.send('Profiler.stop')).profile));
   if (shots.length) await cdp.send('Page.stopScreencast');
   const log = await page.evaluate(() => window.__log);
   const line = log.filter((l) => l.phase);
@@ -106,6 +113,8 @@ try {
   const step = (key, rows) => Math.max(0, ...rows.slice(1).map((l, i) => (l[key] === null || rows[i][key] === null ? 0 : Math.abs(l[key] - rows[i][key])))).toFixed(3);
   const reel = line.filter((l) => l.phase === 'reel').slice(20);
   console.log(JSON.stringify({ name, slow, frames: g.length, p50: q(0.5), p95: q(0.95), p99: q(0.99), worst: q(1), over34: g.filter((x) => x > 34).length, over50: g.filter((x) => x > 50).length, biteShownMs: Math.round(bite.at(-1)?.at - bite[0]?.at), bobberStepBite: step('y', line.filter((l) => l.phase !== 'reel').slice(60)), boxStepPx: step('box', reel), fishStepPx: step('fish', reel), reelS: ((reel.at(-1)?.at - reel[0]?.at) / 1000).toFixed(1), last: await page.evaluate(() => document.querySelector('.catch-show')?.textContent?.slice(0, 80) ?? document.querySelector('.toast')?.textContent), errors }));
+  const w0 = log[0]?.at;
+  if (process.env.WORST) console.log('worst', log.filter((l) => l.ms > 60).map((l) => `${Math.round(l.at - w0)}:${l.phase ?? '-'}:${Math.round(l.ms)}`).join(' '));
   if (process.env.LOG) writeFileSync(`${dir}/log.json`, JSON.stringify(log));
   const t0 = bite[0]?.at ?? log[0].at;
   let kept = -1e9;

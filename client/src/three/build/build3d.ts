@@ -42,7 +42,7 @@ import { edgeArea } from '../core/freeArea.ts';
 import { dragMoves, HOLD_GRAB_MS } from './buildView.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { holdSpin } from './holdSpin3d.ts';
-import { el } from '../../ui/dom.ts';
+import { el, setHidden } from '../../ui/dom.ts';
 import { DoorMat3d, ghostOnDoorMat } from './doorMat3d.ts';
 import { whyNot } from './whyNot.ts';
 import './build3d.css';
@@ -653,7 +653,7 @@ export function setupBuild3d(h: Build3dHooks) {
       const anotherItem = another && !placer.active && menu.uid === null && !h.away?.() && performance.now() < another.until ? view.item(another.uid) : undefined;
       const left = anotherItem ? countInInventory(all, anotherItem.typeId) : 0;
       if (another && (!anotherItem || left === 0)) another = null;
-      anotherBar.hidden = !anotherItem || left === 0;
+      setHidden(anotherBar, !anotherItem || left === 0);
       if (!anotherBar.hidden) {
         const word = `Another one (${left})`;
         if (anotherWord.textContent !== word) {

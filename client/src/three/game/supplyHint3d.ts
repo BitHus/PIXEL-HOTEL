@@ -8,7 +8,7 @@ import './supplyHint3d.css';
 import { CROP_TYPES, readingMs, supplyGoal, supplyHint, type GameAPI, type Plant, type Player, type SupplyHint } from '@pixel-hotel/shared';
 import { squareEnabled } from '../square/squareFlag.ts';
 import { afterHarvest } from './plantedSupply.ts';
-import { el } from '../../ui/dom.ts';
+import { el, setHidden } from '../../ui/dom.ts';
 import { stageOpen } from './stageStore.ts';
 
 export interface SupplyHint3dHooks {
@@ -63,7 +63,7 @@ export function supplyLineMs(text: string): number {
 export function setupSupplyHint3d(h: SupplyHint3dHooks): SupplyHint3d {
   const line = el('button', 'ui-panel supply3d');
   line.type = 'button';
-  line.hidden = true;
+  setHidden(line, true);
   line.setAttribute('aria-live', 'polite');
   h.ui.append(line);
   let hint: SupplyHint | null = null;
@@ -83,12 +83,12 @@ export function setupSupplyHint3d(h: SupplyHint3dHooks): SupplyHint3d {
       if (!walk || walked) return;
       walked = true;
       if (hint) dismissed = keyOf(hint);
-      line.hidden = true;
+      setHidden(line, true);
       walk();
       return;
     }
     if (hint) dismissed = keyOf(hint);
-    line.hidden = true;
+    setHidden(line, true);
   });
 
   const visible = (sel: string): boolean => {
@@ -130,7 +130,7 @@ export function setupSupplyHint3d(h: SupplyHint3dHooks): SupplyHint3d {
         hint = null;
         at = -Infinity;
         walked = false;
-        line.hidden = true;
+        setHidden(line, true);
         shownSince = null;
         dismissed = null; // back in the tavern the line may speak once more
         return;
@@ -149,7 +149,7 @@ export function setupSupplyHint3d(h: SupplyHint3dHooks): SupplyHint3d {
       }
       const text = hidden ? null : garden ? 'Walk to garden' : supplyLineOf(hint, dismissed);
       if (text === null) {
-        line.hidden = true;
+        setHidden(line, true);
         shownSince = null;
         return;
       }
@@ -162,11 +162,11 @@ export function setupSupplyHint3d(h: SupplyHint3dHooks): SupplyHint3d {
       // like a tap would; the same shortage speaks again only after the stock changed or the next time you walk into the tavern.
       if (!garden && hint && now - shownSince >= supplyLineMs(text)) {
         dismissed = keyOf(hint);
-        line.hidden = true;
+        setHidden(line, true);
         shownSince = null;
         return;
       }
-      line.hidden = false;
+      setHidden(line, false);
     },
     shown: () => (line.hidden ? null : line.textContent),
   };

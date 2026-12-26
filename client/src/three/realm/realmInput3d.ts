@@ -787,7 +787,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     showSweep([]);
     if (!g || !realm || !b || !fx) return null;
     const kind = toolKind(tool);
-    if (handTool(kind)) {
+    if (handTool(kind) || h.pond?.fishing) { // a line is out: no yellow block to act on
       tag.hide();
       ghost.hide();
       fx.target(null);
@@ -1072,12 +1072,13 @@ export function createRealmInput3d(h: RealmInputHooks) {
       if (hit && g && hit.n[1] === 1 && standOn(g, hit)) walkTo(hit);
     },
     action(down: boolean): void {
-      if (down === actionHeld) return;
+      if (down === actionHeld || (down && h.pond?.fishing)) return; // the hands hold the rod
       actionHeld = down;
       if (down) actOnTarget(false);
     },
     /** The Jump button / Space went down (W-B3: a real jump on the next frame; buffered just before a landing, coyote just after a ledge). */
     jump(): void {
+      if (h.pond?.fishing) return; // Space is the reel now
       jumpPressed = true;
     },
     /** In the air (a jump or a fall). */

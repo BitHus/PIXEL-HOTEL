@@ -118,6 +118,7 @@ export function createFishTouch(ui: HTMLElement, h: { onHold(on: boolean): void;
   let face = 1;
   let beat = 0;
   let color = '';
+  let boxW = '';
   const measure = (): void => void (laneW = lane.clientWidth);
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(measure).observe(lane);
 
@@ -230,7 +231,8 @@ export function createFishTouch(ui: HTMLElement, h: { onHold(on: boolean): void;
       if (laneW <= 0) measure();
       const px = laneW / FISH_BAR;
       tension = r.tension;
-      box.style.width = `${(r.boxSize * px).toFixed(1)}px`;
+      const wide = `${(r.boxSize * px).toFixed(1)}px`;
+      if (wide !== boxW) box.style.width = boxW = wide; // a width is a new layout: only when it changes
       box.style.transform = `translateX(${((r.boxPos - r.boxSize / 2) * px).toFixed(2)}px)`;
       box.style.opacity = Math.abs(r.fishPos - r.boxPos) <= r.boxSize / 2 ? '1' : '0.62';
       const v = fishX < 0 ? 0 : r.fishPos - fishX;

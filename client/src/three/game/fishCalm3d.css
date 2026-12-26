@@ -1,8 +1,8 @@
 /* F1 + F2 (22 Dec): THE WATER HAS THE SCREEN. While a line is out (#ui.fishing) or a catch is held up (#ui.catch-on) the HUD that has
    nothing to do with it steps aside; the player chip, the gems and the Menu stay. The fishing panel
    (fishTouch3d.css) comes in at the bite, the catch one card in the same place. */
-#ui > :is(.g2, .hotbar, .side-buttons, .rot3d, .letter-env, .orders-strip) { transition: opacity 200ms; }
-#ui:is(.fishing, .catch-on) > :is(.g2, .hotbar, .side-buttons, .rot3d, .letter-env, .orders-strip) {
+#ui > :is(.g2, .hotbar, .side-buttons, .rot3d, .letter-env, .orders-strip, .rl3d) { transition: opacity 200ms; }
+#ui:is(.fishing, .catch-on) > :is(.g2, .hotbar, .side-buttons, .rot3d, .letter-env, .orders-strip, .rl3d) {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;

@@ -613,6 +613,21 @@ export function setupLake3d(h: Lake3dHooks) {
     h.warm(top, top); // and what the close view brings into the picture (the garden round the pond, a stroller)
   }
 
+  /** The fish of this line as it will be held up (its see-through copy too): the shaders are made while the bobber floats, not at the catch. */
+  let fishReady: THREE.Object3D | null = null;
+  function warmFish(s: FishSession): void {
+    const type = getCatchType(s.catchId);
+    if (!h.warm || s.chest || type.kind !== 'fish') return;
+    const was = fishReady;
+    fishReady = buildFish3d(s.catchId, type.icon.colors);
+    showThrough(fishReady);
+    h.warm(fishReady, warmFor ?? h.scene);
+    // Its own copies only: the fish's materials are shared (catchShow3d fishMat), the shapes never reached the card.
+    was?.traverse((o) => {
+      if (o.userData.xray && o instanceof THREE.Mesh) for (const m of [o.material].flat()) (m as THREE.Material).dispose();
+    });
+  }
+
   /** The angler turns to the line, a little across it (standAside): the rod is seen from its side. */
   function faceLine(yaw: number): void {
     me.c.face(yaw + standAside(yaw, camYaw));
@@ -670,6 +685,7 @@ export function setupLake3d(h: Lake3dHooks) {
       // has its own table and its own hint).
       if (s.chest) water.castLook(CHEST_SHADOW[s.chest], chestColor(s.chest), true); // V5: a square shadow, in the tier colour above Bronze
       else fishShadow(s, 1);
+      window.setTimeout(() => my === gen && session && warmFish(s), 900); // after the throw, well before the first bite
       dropChest();
       shadowFrom = openWaterSide();
       pull = pullRoom();

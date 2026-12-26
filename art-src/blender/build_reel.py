@@ -46,10 +46,11 @@ def wood(name, dark, light, rough, scale=(1.2, 11, 1)):
     nt.links.new(no.outputs['Fac'], ra.inputs['Fac']); nt.links.new(ra.outputs['Color'], nt.nodes['Principled BSDF'].inputs['Base Color'])
     return m
 
-BRASS = material('brass', '#b8a06c', 0.3, 0.9)
+BRASS = material('brass', '#d0b274', 0.26, 0.92)
 LINE = material('line', '#efe6cf', 0.8)
 DARK = material('dark', '#1d100c', 0.9)
-WOOD = wood('wood', '#552815', '#a05a33', 0.5, (1.1, 9, 1))
+WOOD = wood('wood', '#3f1c08', '#8f4a1b', 0.5, (1.8, 26, 1))  # 26 Dec: measured on the sheet (it was pinker, with half the grain)
+WOOD.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = 0.12  # no white film over the grain
 KNOB = wood('knob', '#5a2415', '#8d4024', 0.25, (5, 5, 2))
 RINGWOOD = wood('ringwood', '#4c2415', '#6e3520', 0.5)
 # The plate is turned on a lathe: fine round grooves.
@@ -146,6 +147,13 @@ for n, f in (('base', base), ('front', front), ('knob', knob), ('cap', cap)): la
 
 world = bpy.data.worlds.new('w'); sc.world = world; world.use_nodes = True
 world.node_tree.nodes['Background'].inputs[0].default_value = (1, 1, 1, 1)
+# 26 Dec: brass is what it mirrors. An even white room made it a flat olive; dark and light bands give it the sheet's dark edges and pale streaks
+# (only for the parts that stand still).
+_t = world.node_tree; _wc = _t.nodes.new('ShaderNodeTexCoord'); _ws = _t.nodes.new('ShaderNodeSeparateXYZ'); BANDS = _t.nodes.new('ShaderNodeValToRGB')
+_t.links.new(_wc.outputs['Generated'], _ws.inputs['Vector']); _t.links.new(_ws.outputs['Y'], BANDS.inputs['Fac'])
+for _at, _v in ((0.0, 0.25), (0.2, 0.08), (0.45, 1.3), (0.6, 0.5), (0.8, 1.9)):
+    _e = BANDS.color_ramp.elements.new(_at); _e.color = (_v, _v, _v, 1)
+BANDS.color_ramp.elements.remove(BANDS.color_ramp.elements[-1])
 def area(at, size, power):
     d = bpy.data.lights.new('a', 'AREA'); d.size = size; d.energy = power
     o = bpy.data.objects.new('a', d); sc.collection.objects.link(o); o.location = at
@@ -162,7 +170,10 @@ def shoot(name, w, h, mid_y, turning):
     for n, os in layers.items():
         for o in os: o.hide_render = n != name
     key.hide_render = fill.hide_render = turning; front.hide_render = not turning
-    world.node_tree.nodes['Background'].inputs[1].default_value = 0.5 if turning else 0.32
+    back = world.node_tree.nodes['Background']
+    for l in list(back.inputs[0].links): world.node_tree.links.remove(l)
+    if not turning: world.node_tree.links.new(BANDS.outputs['Color'], back.inputs[0])
+    back.inputs[1].default_value = 0.5 if turning else 0.6
     cam.ortho_scale = max(w, h); co.location.y = mid_y
     sc.render.resolution_x, sc.render.resolution_y = round(w * 165), round(h * 165)
     sc.render.filepath = f'{out}/reel_{name}.png'

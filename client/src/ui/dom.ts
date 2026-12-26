@@ -9,6 +9,12 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text
   return e;
 }
 
+/** Hides or shows `e`, writing only a change. `hidden = true` on a hidden thing is a new write to the browser: every ':has(... [hidden])' rule is
+ *  matched again for the whole screen (25 Dec: 60 to 90 ms a time on a slow phone). For anything that runs per frame or on a clock. */
+export function setHidden(e: HTMLElement, hidden: boolean): void {
+  if (e.hidden !== hidden) e.hidden = hidden;
+}
+
 /** A framed text button. */
 export function textButton(text: string, onClick: () => void, cls = ''): HTMLButtonElement {
   const b = el('button', `btn ${cls}`.trim(), text);

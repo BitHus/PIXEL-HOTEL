@@ -7,7 +7,7 @@ import {
   firstTenFinished, firstTenGoal, firstTenOpen, firstTenProgress, firstTenReplay, firstTenSkip, guideCardText, firstTenToastDue, machineTipOnce, type FirstTenState, type FirstTenStep, type GuideStock, type MachineTip,
 } from '@pixel-hotel/shared';
 import type { SaveStorage } from '../api/saveStorage.ts';
-import { el, textButton } from './dom.ts';
+import { el, setHidden, textButton } from './dom.ts';
 import { pixelIcon } from './pixelIcons.ts';
 import type { Toast } from './toast.ts';
 
@@ -84,14 +84,12 @@ export function createFirstTenGuide(parent: HTMLElement, storage: SaveStorage, t
 
   function draw(): void {
     const goal = firstTenGoal(state, waiting);
-    card.hidden = !visible || goal === null || (idle !== undefined && !idle.guideAllowed());
+    setHidden(card, !visible || goal === null || (idle !== undefined && !idle.guideAllowed()));
+    if (card.hidden) return announce(); // asked four times a second: nothing is written on a card nobody sees (it is drawn again when it comes back)
     // Stack order on a wide screen: the orders strip is above the card; when it shows, the card sits right under it (on a phone the rail is at the bottom, the card stays in the top band).
     const strip = document.querySelector<HTMLElement>('.orders-strip:not([hidden])');
     card.style.top = strip && !folds() ? `${strip.offsetTop + strip.offsetHeight + 6}px` : '';
-    if (goal === null) {
-      announce();
-      return;
-    }
+    if (goal === null) return;
     count.textContent = `${firstTenProgress(state)}/${FIRST_TEN_STEPS.length}`;
     // RUN 5: a folded card on a phone shows the step's short line (never cut off); a tap on the card shows the whole text.
     // A1e: when something real blocks the step (no crops, no mugs, no gold) the card says how to fix that instead.
