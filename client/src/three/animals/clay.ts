@@ -12,9 +12,9 @@ export type V3 = readonly [number, number, number];
 export type Tone = PaletteName | THREE.Color;
 
 /** What a vertex bends round: the head nods, a wing opens and beats, a leg swings, a tail or a claw turns sideways, a
- *  resting head looks round. */
-export type JointKind = 'head' | 'wing' | 'leg' | 'tail' | 'look';
-export const JOINT_ID: Readonly<Record<JointKind, number>> = { head: 1, wing: 2, leg: 3, tail: 4, look: 5 };
+ *  resting head looks round, a long ear nods with the head and swings from its root (w = how far below the root, in blocks: hang()). */
+export type JointKind = 'head' | 'wing' | 'leg' | 'tail' | 'look' | 'ear';
+export const JOINT_ID: Readonly<Record<JointKind, number>> = { head: 1, wing: 2, leg: 3, tail: 4, look: 5, ear: 6 };
 export interface Joint {
   kind: JointKind;
   at: V3;
@@ -116,8 +116,8 @@ export class Clay {
     return this;
   }
 
-  /** A small smooth mesh set into the skin. */
-  bead(geo: THREE.BufferGeometry, c: Tone | ((p: THREE.Vector3) => Tone), at: V3, o: BeadOpts = {}): this {
+  /** A small smooth mesh set into the skin; `c` null = the geometry brings its own vertex colours. */
+  bead(geo: THREE.BufferGeometry, c: Tone | ((p: THREE.Vector3) => Tone) | null, at: V3, o: BeadOpts = {}): this {
     for (const s of o.pair ? [1, -1] : [1]) {
       const g = geo.index ? geo.toNonIndexed() : geo.clone();
       const r = o.rot ?? [0, 0, 0];
@@ -126,7 +126,7 @@ export class Clay {
         const p = g.getAttribute('position');
         const n = g.getAttribute('normal');
         for (const a of [p, n]) for (let i = 0; i < a.count; i++) a.setX(i, -a.getX(i));
-        for (const a of [p, n])
+        for (const a of c ? [p, n] : [p, n, g.getAttribute('color')])
           for (let i = 0; i < a.count; i += 3) {
             const t = [a.getX(i + 1), a.getY(i + 1), a.getZ(i + 1)] as const;
             a.setXYZ(i + 1, a.getX(i + 2), a.getY(i + 2), a.getZ(i + 2));
@@ -134,12 +134,14 @@ export class Clay {
           }
       }
       g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(s * at[0], at[1], at[2]), new THREE.Quaternion().setFromEuler(new THREE.Euler(r[0], s * r[1], s * r[2])), new THREE.Vector3(1, 1, 1)));
-      for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
+      for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && (c || name !== 'color')) g.deleteAttribute(name);
       const n = g.getAttribute('position').count;
       const col = new Float32Array(n * 3);
       const p = new THREE.Vector3();
-      for (let i = 0; i < n; i++) toneOf(typeof c === 'function' ? c(p.fromBufferAttribute(g.getAttribute('position'), i)) : c).toArray(col, i * 3);
-      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      if (c) {
+        for (let i = 0; i < n; i++) toneOf(typeof c === 'function' ? c(p.fromBufferAttribute(g.getAttribute('position'), i)) : c).toArray(col, i * 3);
+        g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      }
       const j = o.joint;
       setJoint(g, () => (j ? { ...j, at: [s * j.at[0], j.at[1], j.at[2]], w: j.kind === 'tail' ? s * j.w : j.w } : null));
       this.beads.push(g);
@@ -148,6 +150,61 @@ export class Clay {
     return this;
   }
 
+  /** Every vertex bead of joint `kind` so far follows by how far it hangs below `rootY` (at most `len`). */
+  hang(kind: JointKind, rootY: number, len: number): this {
+    for (const g of this.beads) {
+      const jt = g.getAttribute('aJoint');
+      const p = g.getAttribute('position');
+      for (let i = 0; i < jt.count; i++) if (jt.getX(i) === JOINT_ID[kind]) jt.setY(i, Math.min(len, Math.max(0, rootY - p.getY(i))));
+    }
+    return this;
+  }
+
+  /** From `at` (inside the lumps so far) along `dir` to the skin: where it comes out, and the way out there. */
+  private hit(at: THREE.Vector3, dir: THREE.Vector3): { p: THREE.Vector3; n: THREE.Vector3 } {
+    const p = at.clone();
+    for (let i = 0; i < 60; i++) p.addScaledVector(dir, Math.max(0, -this.field(p)) * 0.6);
+    return { p, n: this.grad(p, new THREE.Vector3()) };
+  }
+  /** How far forward (z) the skin is at height y in the middle, seen from z0 inside it. */
+  front(y: number, z0: number): number {
+    return this.hit(new THREE.Vector3(0, y, z0), new THREE.Vector3(0, 0, 1)).p.z;
+  }
+  /** A ribbon through pairs of edge points on the skin: a flat top `out` above it and a skirt down into it on both sides. */
+  private ribbon(rows: { p: THREE.Vector3; n: THREE.Vector3 }[][], out: number, c: Tone, closed: boolean): this {
+    const pos: number[] = [];
+    const idx: number[] = [];
+    for (const [a, b] of rows as [{ p: THREE.Vector3; n: THREE.Vector3 }, { p: THREE.Vector3; n: THREE.Vector3 }][])
+      for (const [q, k] of [[a, -0.6], [a, 1], [b, 1], [b, -0.6]] as const) pos.push(...q.p.clone().addScaledVector(q.n, out * k).toArray());
+    const n = rows.length;
+    for (let i = 0; i < (closed ? n : n - 1); i++) {
+      const [a, b] = [i * 4, ((i + 1) % n) * 4];
+      for (let k = 0; k < 3; k++) idx.push(a + k, a + k + 1, b + k, a + k + 1, b + k + 1, b + k);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    const flat = g.toNonIndexed();
+    flat.computeVertexNormals();
+    return this.bead(flat, c, [0, 0, 0]);
+  }
+  /** A band lying snug round the skin: through `at`, tipped `lean` forward (radians), `w` wide. Call it after the lumps. */
+  band(at: V3, lean: number, w: number, out: number, c: Tone, seg: number): this {
+    const o = new THREE.Vector3(...at);
+    const across = new THREE.Vector3(0, Math.sin(lean), Math.cos(lean)); // the band's width runs this way
+    const up = new THREE.Vector3(0, Math.cos(lean), -Math.sin(lean));
+    const rows = Array.from({ length: seg }, (_v, i) => {
+      const a = (i / seg) * Math.PI * 2;
+      const dir = new THREE.Vector3(Math.sin(a), 0, 0).addScaledVector(up, Math.cos(a));
+      return [-0.5, 0.5].map((k) => this.hit(o.clone().addScaledVector(across, k * w), dir));
+    });
+    return this.ribbon(rows, out, c, true);
+  }
+  /** A strap down the middle of the breast from height y0 to y1, seen from z0 inside the body. */
+  strap(y0: number, y1: number, z0: number, w: number, out: number, c: Tone, seg: number): this {
+    const rows = Array.from({ length: seg + 1 }, (_v, i) => [0.5, -0.5].map((k) => this.hit(new THREE.Vector3(k * w, y0 + ((y1 - y0) * i) / seg, z0), new THREE.Vector3(0, 0, 1))));
+    return this.ribbon(rows, out, c, false);
+  }
   private field(p: THREE.Vector3): number {
     let d = Infinity;
     for (const l of this.lumps) d = d === Infinity ? l.d(p) : smin(d, l.d(p), this.melt);

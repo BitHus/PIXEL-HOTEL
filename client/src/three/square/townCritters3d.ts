@@ -270,7 +270,7 @@ export function createTownCritters(inp: CrittersInput): TownCritters {
         const bob = moving && !reduced ? Math.abs(Math.sin(t * 11)) * 0.045 : 0;
         const wag = reduced ? 0 : Math.sin(t * (moving ? 9 : 5)) * 0.5;
         // On its feet while it trots; at a stop it sits down and pants.
-        herd.put(moving ? 'dog' : 'dog_sit', x, bob, z, dog.yaw, { step: moving && !reduced ? Math.sin(t * 11) * 0.55 : 0, tail: wag, head: reduced ? 0 : moving ? Math.sin(t * 22) * 0.05 : Math.sin(t * 6) * 0.03 }, 1.1);
+        herd.put(moving ? 'dog' : 'dog_sit', x, bob, z, dog.yaw, { step: moving && !reduced ? Math.sin(t * 11) * 0.55 : 0, tail: wag, head: reduced ? 0 : moving ? Math.sin(t * 22) * 0.05 : Math.sin(t * 6) * 0.03, flap: reduced ? 0 : moving ? 0.3 + Math.sin(t * 22 - 0.9) * 0.22 : Math.sin(t * 1.3) * 0.05 }, 1.1);
       }
       // Cat: curled on its seat, the tail swaying, a slow look round.
       if (inp.cat) {
