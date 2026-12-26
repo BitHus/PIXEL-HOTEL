@@ -81,13 +81,13 @@
       "AAAAAAAAAAAAA",
       "AAAAA#AAAAAAA",
       "##########BBB",
-      "CCCCCCCCC#BBB",
-      "CCCCCCCCC#BBB",
-      "CCCCC#CCC#BBB",
+      "CCCEEEEEE#BBB",
+      "CCCEEEEEE#BBB",
+      "CCCEE#EEE#BBB",
       "CCC#######BBB",
-      "CCC#DDDDDDBBB",
-      "CCC#DDDDDDBBB",
-      "CCC#DDDDDDBBB"
+      "CCCDDDDDDDBBB",
+      "CCCDDDDDDDBBB",
+      "CCCDDDDDDDBBB"
     ] },
     {"id": "round_gallery", "shape": "ring", "themes": ["crossroads", "sarcophagus", "guard_post"], "rows": [
       "##AAAAAAAAAA##",

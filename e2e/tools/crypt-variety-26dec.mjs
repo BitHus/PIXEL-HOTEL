@@ -67,6 +67,7 @@ for (const [name, want] of Object.entries(CASES).filter(([k]) => arg('only', Obj
   if (!got) continue;
   await page.waitForTimeout(2600);
   await page.screenshot({ path: `${out}/${name}.png` });
+  console.log('   ', await page.evaluate(() => { const g = window.__ph3d, r = g.api.state.run, U = 32, C = r.map.cols, seen = g.crypt.seen(); const near = r.enemies.filter((e) => Math.hypot(e.x - r.player.x, e.y - r.player.y) < 320); return JSON.stringify({ calls: g.crypt.calls(), hp: r.player.hp, seen: seen.size, foes: near.map((e) => [e.kind, Math.round(Math.hypot(e.x - r.player.x, e.y - r.player.y) / U), seen.has(Math.floor(e.y / U) * C + Math.floor(e.x / U)), r.map.blocks[Math.floor(e.y / U) * C + Math.floor(e.x / U)]].join(':')) }); }));
 }
 console.log('errors', errors.length, [...new Set(errors)].slice(0, 5).join(' | ').slice(0, 1500));
 await browser.close();

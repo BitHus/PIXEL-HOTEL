@@ -846,7 +846,7 @@ export function generateCryptLayout(seed: number, n: number, round: DungeonRound
       if (e.kind === 'bone_king') return;
       let dest: Cell | null = null;
       rooms.forEach((_, ri) => {
-        if (ri === 0) return;
+        if (ri === 0 || (lmFind && ri === findRoom)) return; // nobody is led into the calm camp or well
         if (enemies.filter((o, j) => j !== k && roomIndexOf(o) === ri).length >= ENEMIES_PER_ROOM_MAX) return;
         for (const p of freeCells(ri, farFromSpawn)) if (!dest || cheb(p, tgt) < cheb(dest, tgt)) dest = p;
       });

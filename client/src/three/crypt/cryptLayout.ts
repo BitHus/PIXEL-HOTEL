@@ -158,7 +158,7 @@ export function propLook(kind: string): PropLook {
     [/pillar|column/, 'pillar'],
     [/candle/, 'candles'],
     [/bone|skull/, 'bones'],
-    [/rubble|rock|debris/, 'rubble'],
+    [/rubble|rock|debris|crack/, 'rubble'],
     [/web/, 'web'],
     [/banner|flag/, 'banner'],
     [/glowcap|mushroom|fung|root/, 'fungus'],

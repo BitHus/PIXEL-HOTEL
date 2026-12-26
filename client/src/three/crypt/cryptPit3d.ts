@@ -9,7 +9,7 @@ type Bottom = NonNullable<MoodSceneData['pit']>;
 /** How deep it looks, and the colour of the bottom (null = the floor's fog, darker). Water stands higher. */
 const LOOKS: Readonly<Record<Bottom, { y: number; color: string | null; foot: number }>> = {
   dark: { y: -3, color: null, foot: 0.05 },
-  water: { y: -0.75, color: '#1f5a66', foot: 0.35 },
+  water: { y: -0.9, color: '#133a56', foot: 0.3 },
   ember: { y: -2.2, color: '#a8321c', foot: 0.3 },
   glow: { y: -2.4, color: null, foot: 0.12 },
 };
