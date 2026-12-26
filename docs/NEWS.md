@@ -1,3 +1,5 @@
+- 26 Dec (bundle, not live): every mine run is different (five moods, six floor shapes, special floors, two shafts to two maps).
+- 26 Dec (bundle, not live): tools must be in your hand, one tap takes or holds them; a ring and bubble on usable things; a new tap turns a swimmer at once; the dog corner is in view outside your tavern.
 25 Dec 2026 (not live yet): crypt: monsters no longer stand inside each other, so you can see who is about to strike.
 - 26 Dec: LIVE 6d93aa92f (client only, SAVE 77): less yellow, playtest fixes, the catch wall and the night work.
 25 Dec 2026 (not live yet): the mine waits while you read a question, lamps and candles give calm light, trees in the park stay whole, heath and moss get grass and flowers.
