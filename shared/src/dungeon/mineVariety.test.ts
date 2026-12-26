@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { MINE_SHAPE_WEIGHTS, MINE_SPECIAL_CHANCE } from '../config.ts';
-import { CAVE_PLANS, MINE_SHAPES, mineShapeOf } from './cavePlans.ts';
+import { CAVE_PLANS, MINE_SHAPE_WORDS, MINE_SHAPES, mineShapeOf } from './cavePlans.ts';
 import { simulateMine } from './caveSim.ts';
 import { blockAt } from './grid.ts';
 import { getMineBlock } from './mineBlocks.ts';
 import { MINE_MOODS, mineDayOf, mineMoodOf, mineSpecialOf, runMood, withSpecial, type MineSpecialId } from './mineVariety.ts';
 import { caveFloor, newCaveRun, type DigState, type DungeonMap } from './run.ts';
 import { withOreSizes } from './oreSize.ts';
+import { shaftMaps, shaftOffers, shaftsTo, withShaft } from './mineShafts.ts';
+import { step } from './step.ts';
 
 const SEEDS = 400;
 const DEPTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
@@ -43,8 +45,11 @@ describe('every run another mine', () => {
     const seen = new Set<string>();
     for (let seed = 1; seed <= SEEDS; seed++) {
       const depth = DEPTHS[seed % 10]!;
-      const { map, dig, enemies } = caveFloor(seed, depth, null, true, true);
-      const tag = `seed ${seed} depth ${depth} ${dig.shape} ${dig.special?.id ?? ''}`;
+      // A plain floor, the calm shaft's, the bold shaft's: each in turn.
+      const way = depth === 1 ? 0 : seed % 3;
+      const shaft = way === 0 ? null : shaftsTo(seed, depth, true)[way - 1]!;
+      const { map, dig, enemies } = withShaft(caveFloor(seed, depth, null, true, true, way === 2), seed, depth, shaft);
+      const tag = `seed ${seed} depth ${depth} ${dig.shape} ${dig.special?.id ?? ''} ${shaft?.id ?? ''}`;
       seen.add(dig.shape!);
       const walk = reached(map, dig, false);
       const all = reached(map, dig, true);
@@ -134,6 +139,28 @@ describe('every run another mine', () => {
       for (const id of ['camp', 'nook', 'dark'] as const) expect(ore(withSpecial(plain, seed, 4, id).dig), `${id} ${seed}`).toBe(ore(plain.dig));
       expect(ore(withSpecial(plain, seed, 4, 'caps').dig)).toBeLessThanOrEqual(ore(plain.dig));
     }
+  });
+
+  it('the two shafts lead to two different maps, neither one of the floor above, and the card tells the truth', () => {
+    for (let seed = 1; seed <= 300; seed++) {
+      const mood = mineMoodOf(seed);
+      for (let depth = 2; depth <= 10; depth++) {
+        const both = [mineShapeOf(seed, depth, mood), mineShapeOf(seed, depth, mood, true)];
+        const above = [mineShapeOf(seed, depth - 1, mood), mineShapeOf(seed, depth - 1, mood, true)];
+        expect(new Set([...both, ...above]).size, `seed ${seed} depth ${depth}`).toBe(4);
+      }
+    }
+    for (let seed = 1; seed <= 12; seed++) {
+      for (const pick of [0, 1] as const) {
+        const start = newCaveRun({ seed, xp: 0, gear: ['steel_pickaxe'], potions: 0 });
+        const r = { ...start, status: 'exit_choice' as const };
+        const words = shaftMaps(r)!;
+        const next = step(r, [{ t: 'choose_exit', choice: 'deeper', shaft: shaftOffers(r)![pick].id }], 0, () => 0.5);
+        expect(next.floor).toBe(2);
+        expect(MINE_SHAPE_WORDS[next.dig!.shape!], `seed ${seed} way ${pick}`).toBe(words[pick]);
+      }
+    }
+    expect(shaftMaps(newCaveRun({ seed: 3, xp: 0, gear: [], potions: 0, varied: false }))).toBeNull();
   });
 
   it('a run remembers it; one without it is as before', () => {

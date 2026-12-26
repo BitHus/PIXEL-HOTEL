@@ -10,7 +10,7 @@ import {
   ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, runLadderHint, steerCellChange,
   dungeonNavGrid, type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type Player, type RunResult, type RunUpdate,
   PICKAXE_COOLDOWN_MS, useTarget, deepBandAt, getBlockType, tallyCount, PALETTE, RANK_COLORS, cartBanksHere, DIG_DEPTH_MAX,
-  MINE_SPECIAL_LINES, helmGlintCells, heartGuarded, nodeHits, oreSizeAt, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, type GearId, pickTripGoal, type TripGoal, seamArrivalLine, seamTomorrowLine, shaftName, shaftOffers, stopPoint, type ShaftId,
+  MINE_SPECIAL_LINES, helmGlintCells, heartGuarded, nodeHits, oreSizeAt, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, type GearId, pickTripGoal, type TripGoal, seamArrivalLine, seamTomorrowLine, shaftMaps, shaftName, shaftOffers, stopPoint, type ShaftId,
 } from '@pixel-hotel/shared';
 import { gearLine, gearMoment } from './mineGearWords.ts';
 import { chipCount } from './digFeel.ts';
@@ -377,8 +377,10 @@ export function setupMine3d(h: Mine3dHooks) {
     const band = deepBandAt(r.floor);
     const special = r.dig?.special;
     // EVERY RUN ANOTHER MINE: a special floor says so in one line (the band's word then waits for the next floor).
-    if (special && (deeper || r.timeMs < 1500)) toast(`${MINE_SPECIAL_LINES[special.id]}${seamWords ? ` ${seamWords}` : ''}`);
-    else if (band && deeper && !bandsSaid.has(band.block)) {
+    if (special && r.floor < DIG_DEPTH_MAX && (deeper || r.timeMs < 1500)) {
+      sightingToastAt = performance.now(); // a glint nearby still sparkles, but does not talk over this line
+      toast(`${MINE_SPECIAL_LINES[special.id]}${seamWords ? ` ${seamWords}` : ''}`);
+    } else if (band && deeper && !bandsSaid.has(band.block)) {
       bandsSaid.add(band.block);
       toast(`${band.name}: the stone here may break into ${getBlockType(band.block).name.toLowerCase()}.${seamWords ? ` ${seamWords}` : ''}`);
     } else if (seamWords) toast(seamWords);
@@ -1035,7 +1037,7 @@ export function setupMine3d(h: Mine3dHooks) {
     if (offers) {
       // TWO SHAFTS: which way down, under the stop point's three lines; the trip's goal in one more.
       void askShaft(h.ui, {
-        offers, depth: r.floor + 1, hp: r.player.hp, maxHp: r.player.maxHp, stop: stopPoint(r), notes: notes.slice(0, 1),
+        offers, maps: shaftMaps(r), depth: r.floor + 1, hp: r.player.hp, maxHp: r.player.maxHp, stop: stopPoint(r), notes: notes.slice(0, 1),
         goal: (s) => {
           const g = s.id === 'lode' && s.ore ? goalOre(s.ore, goal, goalHome, r.bag) : null;
           return g && g.have < g.need ? g : null;

@@ -34,7 +34,7 @@ const stone = ((): readonly number[][] => {
 export class MineWater3d {
   private readonly look = createWaterLook(
     { key: 'mine', vDecl: 'attribute float aShore;\nvarying float vShore;', vBody: 'vShore = aShore;', fDecl: 'varying float vShore;', fBody: 'wShore = vShore;\n    wDeep = smoothstep(0.0, 1.6, vShore);' },
-    { tone: 'land', foam: 0.07 },
+    { tone: 'land', foam: 0.12 }, // the breathing line swings 0.05 and must stay over 0.03, or it fills whole stripes
   );
   private readonly bankMat = mist(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9 }), 0.85);
   private readonly surface = tagWater(new THREE.Mesh(new THREE.BufferGeometry(), mist(this.look.material, 0.6)));

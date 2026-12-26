@@ -34,13 +34,16 @@ export const runMood = (r: Pick<DungeonRun, 'seed' | 'varied'>): MineMoodId | nu
 
 const weighted = <T extends string>(table: Readonly<Record<T, number>>): { id: T; weight: number }[] => (Object.keys(table) as T[]).map((id) => ({ id, weight: table[id] }));
 
+/** The bold shaft leads to another floor than the calm one: its own rolls. */
+const way = (bold: boolean): number => (bold ? 50 : 0);
+
 /** How the ore of a depth lies. */
-export const mineDayOf = (seed: number, depth: number): MineDay => pickWeighted(floorRng(seed, 16100 + depth), weighted(MINE_DAY_WEIGHTS)).id;
+export const mineDayOf = (seed: number, depth: number, bold = false): MineDay => pickWeighted(floorRng(seed, 16100 + way(bold) + depth), weighted(MINE_DAY_WEIGHTS)).id;
 
 /** The special of a depth, or null (most floors). */
-export function mineSpecialOf(seed: number, depth: number): MineSpecialId | null {
+export function mineSpecialOf(seed: number, depth: number, bold = false): MineSpecialId | null {
   if (depth < MINE_SPECIAL_FROM_DEPTH) return null;
-  const rng = floorRng(seed, 16300 + depth);
+  const rng = floorRng(seed, 16300 + way(bold) + depth);
   return rng() < MINE_SPECIAL_CHANCE ? pickWeighted(rng, weighted(MINE_SPECIAL_WEIGHTS)).id : null;
 }
 

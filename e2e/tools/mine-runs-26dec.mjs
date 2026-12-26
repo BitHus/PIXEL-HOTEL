@@ -72,12 +72,15 @@ for (const w of WANT) {
   const col = { '#': [40, 38, 48], '.': [128, 126, 140], o: [92, 84, 80], '*': [240, 160, 60], '~': [40, 110, 190], L: [90, 220, 110] };
   await sharp(Buffer.from([...map].flatMap((ch, i) => (i === spawn ? [255, 255, 255] : col[ch]))), { raw: { width: 40, height: 40, channels: 3 } }).resize(360, 360, { kernel: 'nearest' }).png().toFile(`${out}/${w.name}-map.png`);
   await page.waitForTimeout(500);
-  const line = await page.evaluate(() => [...document.querySelectorAll('[class*=toast]')].map((e) => e.textContent).filter(Boolean)[0] ?? '');
+  const line = await page.evaluate(() => document.querySelector('.toast')?.textContent?.slice(0, 120) ?? '');
   await page.waitForTimeout(2600);
   await page.screenshot({ path: `${out}/${w.name}.png` });
   if (process.argv.includes('--turn')) for (let i = 1; i < 4; i++) { await page.evaluate(() => window.__ph3d.mine.turn(1)); await page.waitForTimeout(1000); await page.screenshot({ path: `${out}/${w.name}-${i * 90}.png` }); }
   const info = await page.evaluate(() => window.__ph3d.stage.renderer.info.render);
   console.log(w.name, JSON.stringify(rest), 'line:', line, 'calls', info.calls, 'tris', info.triangles);
 }
+// The ladder's card of a varied visit: the two maps in words, on this screen.
+await page.evaluate(() => { const a = window.__ph3d.api; a.state.run = { ...a.state.run, status: 'exit_choice' }; });
+await page.waitForSelector('.shaft-panel', { timeout: 6000 }).then(() => page.waitForTimeout(500)).then(() => page.screenshot({ path: `${out}/card.png` })).catch(() => console.log('no shaft card'));
 console.log('errors', JSON.stringify([...new Set(errors)].slice(0, 6)));
 await browser.close();

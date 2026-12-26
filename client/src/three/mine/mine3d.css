@@ -590,9 +590,14 @@ body.in-mine3d #ui .run-bar .run-drawer {
   font-size: var(--fs-md, 16px);
 }
 
+.shaft-map,
 .shaft-gives,
 .shaft-asks {
   font-size: var(--fs-xs);
+}
+
+.shaft-map {
+  color: #c0cbdc;
 }
 
 .shaft-gives {

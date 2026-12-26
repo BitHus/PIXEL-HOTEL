@@ -22,14 +22,18 @@ import { boulderGeometry, rockPropGeometry, wallStoneGeometry } from './rockShap
 import { HurtNodes3d } from './hurtNodes3d.ts';
 import { mineBandAt, toneHex, type MineBandLook } from './mineBand.ts';
 import { mist, setMistView, worldRock } from './mineMist3d.ts';
-import { CUT_H, ROCK_H, boulders, dollCeiling, caveFloorCells, cellHash, cutsView, isCaveRun, isRock, waterCells, kindCounts, ladderOpen, MASS_ACROSS, MASS_ALONG, massCells, clearHeight, nodeCells, nodeCounts, nodeLook, nodeState, rimCells, rockFace, rockHeight, rockTimber, seenCells, viewCells, WALL_H, ROCK_PROP_H, rockFeatures, type RockPropKind } from './mineLayout.ts';
+import { CUT_H, ROCK_H, boulders, caveFloorCells, cellHash, cutsView, isCaveRun, isRock, waterCells, kindCounts, ladderOpen, MASS_ACROSS, MASS_ALONG, massCells, clearHeight, nodeCells, nodeCounts, nodeLook, nodeState, rimCells, rockFace, rockHeight, rockTimber, seenCells, viewCells, WALL_H, ROCK_PROP_H, rockFeatures, type RockPropKind } from './mineLayout.ts';
 import { ladderHintAfterGuardian, lodeGlowCells, seamGlintCells } from './mineGuardian.ts';
 import { caveLightLook, mineBlockLook } from './mineLooks.ts';
 import { wallNodes, type WallNode } from './wallVeins.ts';
 import { HeartTrail3d } from './heartTrail3d.ts';
+import { floorLook } from './mineMood.ts';
 import { MineWater3d, WATER_BED } from './mineWater3d.ts';
 import { isPocketProp, pocketGeometry, pocketMaterials, pocketPropH } from './pocketModels.ts';
 
+/** How much of a mood's colour the floor takes, and how light it is against the plain floor. */
+const GROUND_TINT = 0.5;
+const GROUND_LIFT = 1.35;
 /** Real point lights for the caves near the avatar (always in the scene, unused at 0: no shader recompiles). */
 const CAVE_LIGHTS = 3;
 const MAX_GLINTS = 32;
@@ -144,6 +148,7 @@ export class MineMap3d {
   private readonly trail: HeartTrail3d;
   /** EVERY RUN ANOTHER MINE: the lakes of a floor. */
   private readonly water: MineWater3d;
+  private readonly ground = new THREE.Color(1, 1, 1);
   private readonly ghosts = new Map<number, MineBlockId>();
   private floor: THREE.InstancedMesh;
   private readonly cracks: THREE.InstancedMesh[] = [];
@@ -354,6 +359,13 @@ export class MineMap3d {
     }
     this.trail.setFloor(run);
     this.water.setFloor(run, this.band);
+    // The stone underfoot takes a part of the run's (or the shaft's) colour, a little lighter: no two moods walk on the same floor.
+    const look = floorLook(run);
+    this.ground.setScalar(1);
+    if (look) {
+      this.ground.lerp(this.tint.set(hex(look.light)), GROUND_TINT);
+      this.ground.multiplyScalar(GROUND_LIFT / (0.2126 * this.ground.r + 0.7152 * this.ground.g + 0.0722 * this.ground.b));
+    }
     const counts = this.cave ? nodeCounts(run) : kindCounts(run);
     // MINE LANTERN 20 DEC: a tap flips lanterns between dark and lit, so both kinds get room for the whole ring from the start
     // (sized by the floor's first counts, a kind missing at the start had no mesh and a lit lantern never showed).
@@ -517,8 +529,8 @@ export class MineMap3d {
       if (wallAt(cell + cols)) walls++;
       // LOOK 21 DEC point 10: a darker foot where it meets a wall (M1: the floor's colour is the band's own)
       const fl = (0.95 + ((cell * 7) % 5) * 0.025) * (1 - walls * 0.2) * 1.06;
-      if (i >= shownFloor) this.floor.setColorAt(i, this.tint.setScalar(0.55));
-      else this.floor.setColorAt(i, this.tint.setScalar(fl));
+      if (i >= shownFloor) this.floor.setColorAt(i, this.tint.copy(this.ground).multiplyScalar(0.55));
+      else this.floor.setColorAt(i, this.tint.copy(this.ground).multiplyScalar(fl));
     });
     if (this.floor.instanceColor) this.floor.instanceColor.needsUpdate = true;
     this.floor.count = open.length;

@@ -38,7 +38,7 @@ import { effective, type Bonuses } from '../stats.ts';
 import type { Rank, FoodId, GearId, MaterialId, Point } from '../types.ts';
 import { generateFloor, generateMine, type FloorPlan } from './generate.ts';
 import { generateCaveFloor, maskWater } from './caveGen.ts';
-import { withSpecial, type MineDay, type MineSpecial } from './mineVariety.ts';
+import { mineSpecialOf, withSpecial, type MineDay, type MineSpecial } from './mineVariety.ts';
 import type { MineShape } from '../config/mine.ts';
 import { withPocket } from './minePocket.ts';
 import { withVeinHearts, type VeinHeart } from './veinHeart.ts';
@@ -928,13 +928,13 @@ export function newDigRun(o: NewRunOptions): DungeonRun {
 }
 
 /** A cave floor as it is played: the cave, the metals in its coal, its puzzle pocket, the veins in its walls (M3) and its caps (M4), each with its own rng. */
-export function caveFloor(seed: number, depth: number, seam: DungeonRun['seam'] | null, pockets: boolean, varied = false) {
-  const base = generateCaveFloor(seed, depth, seam, varied);
+export function caveFloor(seed: number, depth: number, seam: DungeonRun['seam'] | null, pockets: boolean, varied = false, bold = false) {
+  const base = generateCaveFloor(seed, depth, seam, varied, bold);
   const water = base.dig.water;
   const wet = water ? { ...base, dig: { ...base.dig, kinds: maskWater(base.dig.kinds, water) } } : base; // rooms and veins are cut into rock, never into water
   const plan = withCaps(withWallVeins(withPocket(withMetals(wet, seed, depth), seed, depth, pockets), seed, depth), seed, depth);
   if (water) for (const i of water) plan.dig.kinds[i] = 'bedrock';
-  return varied ? withSpecial(plan, seed, depth) : plan;
+  return varied ? withSpecial(plan, seed, depth, mineSpecialOf(seed, depth, bold)) : plan;
 }
 
 /** MINE CAVES: a new cave visit at `depth` (default 1; the lift of slice 4 starts deeper): cave floors down to DIG_DEPTH_MAX. */

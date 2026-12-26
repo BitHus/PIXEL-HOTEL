@@ -256,15 +256,15 @@ function hasFreeNeighbour(layer: NodeLayer, cell: number): boolean {
 }
 
 /** `seam` (RT3, mineSeam.ts): the day's seam; it changes only the floor of its own depth. `varied`: a drawn shape and the floor's own ore day
- *  (mineVariety.ts); without it the rolled caves, as before. */
-export function generateCaveFloor(seed: number, depth: number, seam: Pick<MineSeam, 'depth' | 'kind'> | null = null, varied = false): CavePlan {
+ *  (mineVariety.ts); without it the rolled caves, as before. `bold`: the floor under the bold shaft, another one than under the calm. */
+export function generateCaveFloor(seed: number, depth: number, seam: Pick<MineSeam, 'depth' | 'kind'> | null = null, varied = false, bold = false): CavePlan {
   const g = CAVE_GEOM;
   const rng = floorRng(seed, 2000 + depth);
 
   // (a) the caves; every other cell is the bedrock rim.
   const mood = mineMoodOf(seed);
-  const shape = varied ? mineShapeOf(seed, depth, mood) : 'mixed';
-  const day = varied ? mineDayOf(seed, depth) : 'even';
+  const shape = varied ? mineShapeOf(seed, depth, mood, bold) : 'mixed';
+  const day = varied ? mineDayOf(seed, depth, bold) : 'even';
   const drawn = shape === 'mixed' ? null : planCaves(rng, depth, shape, mood, g);
   const rolled = drawn ?? rollCaves(rng, depth, g);
   const caves: DigCave[] = rolled.caves.map((cv) => ({ ...cv, cells: [...cv.cells] }));

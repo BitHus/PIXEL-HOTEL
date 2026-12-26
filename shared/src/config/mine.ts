@@ -429,7 +429,7 @@ export const MINE_WET_CHANCE = 0.2;
 export const MINE_PLAN_ROUND_OFF = 0.55;
 export const MINE_PLAN_WIDEN = 0.16;
 /** The node budget of a drawn floor counts its cells as this many plus a share of its own size: a wide cavern is roomy, not richer. */
-export const MINE_PLAN_CELLS = { base: 300, share: 0.35 } as const;
+export const MINE_PLAN_CELLS = { base: 390, share: 0.35 } as const;
 /** How a floor's ore lies: weights. 'vein' and 'scatter' weigh the same, so big and small ore level out. */
 export const MINE_DAY_WEIGHTS = { even: 4, vein: 2, scatter: 2, one: 2 } as const;
 /** 'vein': the one great vein (nodes); 'one': how much more its ore weighs. */

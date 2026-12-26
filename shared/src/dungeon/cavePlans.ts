@@ -229,15 +229,30 @@ export const CAVE_PLANS: Readonly<Record<Exclude<MineShape, 'mixed'>, readonly (
 
 export const MINE_SHAPES = Object.keys(MINE_SHAPE_WEIGHTS) as MineShape[];
 
-/** The cave shape of a depth of this run: by the run's mood, never the same twice in a row. Same seed and depth = the same shape. */
-export function mineShapeOf(seed: number, depth: number, mood: MineMoodId): MineShape {
-  let last: MineShape | null = null;
+/** The cave shape of a depth of this run: by the run's mood. The calm and the bold shaft (`bold`) lead to two different shapes, and neither is a
+ *  shape of the depth above, so no way down gives the same map twice in a row. Same seed, depth and way = the same shape. */
+export function mineShapeOf(seed: number, depth: number, mood: MineMoodId, bold = false): MineShape {
+  let above: readonly MineShape[] = [];
   for (let d = 1; ; d++) {
-    const pool = MINE_SHAPES.filter((id) => id !== last).map((id) => ({ id, weight: MINE_SHAPE_WEIGHTS[id].weight * (MINE_SHAPE_WEIGHTS[id].mood === mood ? 2 : 1) }));
-    last = pickWeighted(floorRng(seed, 15000 + d), pool).id;
-    if (d >= depth) return last;
+    const rng = floorRng(seed, 15000 + d);
+    const pick = (not: readonly MineShape[]): MineShape =>
+      pickWeighted(rng, MINE_SHAPES.filter((id) => !not.includes(id)).map((id) => ({ id, weight: MINE_SHAPE_WEIGHTS[id].weight * (MINE_SHAPE_WEIGHTS[id].mood === mood ? 2 : 1) }))).id;
+    const calm = pick(above);
+    const other = pick([...above, calm]);
+    if (d >= depth) return bold ? other : calm;
+    above = [calm, other];
   }
 }
+
+/** What the ladder's card says of the map a shaft leads to. */
+export const MINE_SHAPE_WORDS: Readonly<Record<MineShape, string>> = {
+  mixed: 'Joined caves',
+  cavern: 'One wide cavern',
+  warren: 'Winding tunnels',
+  isles: 'Islands in a lake',
+  gallery: 'Long hall, side rooms',
+  ring: 'A ring of caves',
+};
 
 /** What a mood likes best among the caves of its floors (mineCaves.json ids). */
 const MOOD_CAVE: Readonly<Record<MineMoodId, string>> = { flooded: 'flooded_pocket', mushroom: 'mushroom_grotto', crystal: 'crystal_vault', works: 'collapsed_gallery', dark: 'echo_hall' };

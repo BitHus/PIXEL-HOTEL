@@ -21,6 +21,8 @@ function picture(s: MineShaft, depth: number): string {
 
 export interface ShaftAsk {
   offers: readonly [MineShaft, MineShaft];
+  /** The map each leads to, in a few words (null = an older visit). */
+  maps?: readonly [string, string] | null;
   /** The depth they lead to. */
   depth: number;
   hp: number;
@@ -44,7 +46,8 @@ export function askShaft(ui: HTMLElement, o: ShaftAsk): Promise<ShaftAnswer> {
       resolve(a);
     };
     const row = el('div', 'shaft-row');
-    for (const s of o.offers) {
+    for (const [i, s] of o.offers.entries()) {
+      const map = o.maps?.[i];
       const w = shaftWords(s, o.depth);
       const b = textButton('', () => finish({ choice: 'deeper', shaft: s.id }), `shaft-btn ${isCalmShaft(s.id) ? 'calm' : 'bold'}`);
       b.dataset.shaft = s.id;
@@ -55,7 +58,7 @@ export function askShaft(ui: HTMLElement, o: ShaftAsk): Promise<ShaftAnswer> {
       img.alt = '';
       img.draggable = false;
       mouth.append(img);
-      b.append(mouth, el('strong', 'shaft-name', w.name), el('span', 'shaft-gives', w.gives), el('span', 'shaft-asks', w.asks));
+      b.append(mouth, el('strong', 'shaft-name', w.name), ...(map ? [el('span', 'shaft-map', map)] : []), el('span', 'shaft-gives', w.gives), el('span', 'shaft-asks', w.asks));
       const goal = o.goal(s);
       if (goal) {
         const tag = el('span', 'shaft-goal');
@@ -65,7 +68,7 @@ export function askShaft(ui: HTMLElement, o: ShaftAsk): Promise<ShaftAnswer> {
         tag.append(g, el('span', '', `For your ${goal.name.toLowerCase()}`));
         b.append(tag);
       }
-      b.setAttribute('aria-label', `${w.name}. ${w.gives}. ${w.asks}.${goal ? ` For your ${goal.name}.` : ''}`);
+      b.setAttribute('aria-label', `${w.name}.${map ? ` ${map}.` : ''} ${w.gives}. ${w.asks}.${goal ? ` For your ${goal.name}.` : ''}`);
       row.append(b);
     }
     const foot = el('div', 'confirm-buttons shaft-foot');
