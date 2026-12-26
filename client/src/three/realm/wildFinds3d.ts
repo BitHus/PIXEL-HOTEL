@@ -40,6 +40,7 @@ interface Shown {
 
 const GLOW_K = 1.7;
 const SPARK_K = 1.6;
+const WHITE = new THREE.Color(1, 1, 1);
 
 export function createWildFinds3d(h: WildFindsHooks) {
   const group = new THREE.Group();
@@ -48,7 +49,14 @@ export function createWildFinds3d(h: WildFindsHooks) {
   const cap = WILD_BUDGET.shown * WILD_PARTS_MAX + RING_MUSHROOMS_MAX * RING_MUSHROOM.length;
   const geo = new THREE.BoxGeometry(1, 1, 1);
   geo.translate(0, 0.5, 0); // bottom-centre anchor: a part's y is where it sits
-  const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }), cap);
+  // LAND GROUND 26 DEC: a part may run to a point (WildPart.tip): the box's upper four corners draw in, so stones and crystals cost no more
+  const tips = new THREE.InstancedBufferAttribute(new Float32Array(cap).fill(1), 1);
+  geo.setAttribute('aTip', tips);
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, flatShading: true });
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTip;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.xz *= mix(1.0, aTip, step(0.5, position.y));');
+  };
+  const mesh = new THREE.InstancedMesh(geo, mat, cap);
   mesh.castShadow = false;
   mesh.receiveShadow = false;
   mesh.frustumCulled = false; // a handful of near finds: the whole set is drawn or none
@@ -144,11 +152,13 @@ export function createWildFinds3d(h: WildFindsHooks) {
   }
 
   function put(n: number, pt: (typeof RING_MUSHROOM)[number], x: number, y: number, z: number, sway: number, k: number, bright: number): void {
-    e.set(0, pt.ry, pt.rz + sway * (pt.y + pt.sy) * 0.6);
+    e.set(0, pt.ry, pt.rz + (pt.tip === undefined ? sway * (pt.y + pt.sy) * 0.6 : 0));
+    tips.setX(n, pt.tip ?? 1);
     pos.set(x + pt.x, y + pt.y, z + pt.z);
     m4.compose(pos, q.setFromEuler(e), sc.set(pt.sx * k, pt.sy * k, pt.sz * k));
     mesh.setMatrixAt(n, m4);
     col.set(hex(pt.pal));
+    if (pt.pale) col.lerp(WHITE, pt.pale);
     if (bright !== 1) col.multiplyScalar(bright);
     mesh.setColorAt(n, col);
   }
@@ -221,6 +231,7 @@ export function createWildFinds3d(h: WildFindsHooks) {
             m4.compose(pos, q.setFromEuler(e), sc.set(pt.sx * pose.spark, pt.sy * pose.spark, pt.sz * pose.spark));
             mesh.setMatrixAt(n, m4);
             mesh.setColorAt(n, col.set(hex(pt.pal)).multiplyScalar(SPARK_K));
+            tips.setX(n, 1);
             n++;
             continue;
           }
@@ -240,6 +251,7 @@ export function createWildFinds3d(h: WildFindsHooks) {
             m4.compose(pos, q.setFromEuler(e), sc.set(pt.sx * pose.spark, pt.sy * pose.spark, pt.sz * pose.spark));
             mesh.setMatrixAt(n, m4);
             mesh.setColorAt(n, col.set(hex(pt.pal)).multiplyScalar(SPARK_K));
+            tips.setX(n, 1);
             n++;
             continue;
           }
@@ -259,6 +271,7 @@ export function createWildFinds3d(h: WildFindsHooks) {
       mesh.count = n;
       mesh.visible = n > 0;
       mesh.instanceMatrix.needsUpdate = true;
+      tips.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     },
     /** Leaving the realm: nothing shown until the next load. */

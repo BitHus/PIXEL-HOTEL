@@ -4,9 +4,12 @@
 // placed blocks, stairs, under a plant, on or next to a plot (tavern, way down, pond, the doorstep) or where something lies above the
 // surface. groundDecals3d.ts turns the list into one merged mesh per chunk. The terrain's own per-block tone jitter is
 // blocks/heightReads.ts toneJitter (already in the chunk vertex colours); decals add a per-decal tone on top of that.
-import { getCell, R_AIR, REALM_CHUNK, tavernPlot, topSolid, type RealmGrid } from '@pixel-hotel/shared';
+import { getCell, R_AIR, R_WATER, REALM_CHUNK, REALM_POND_WATER_TOP, tavernPlot, topSolid, type RealmGrid } from '@pixel-hotel/shared';
+import { BANK_AROUND, bankAt } from './landBank.ts';
+import { groundOf, layOf } from './realmLooks.ts';
+import { LAY_HEATH } from './realmMeshCore.ts';
 
-export type DecalKind = 'tuft' | 'flower' | 'pebble';
+export type DecalKind = 'tuft' | 'flower' | 'pebble' | 'stone';
 export type DecalGround = 'grass' | 'dirt' | 'sand' | 'stone';
 
 export interface Decal {
@@ -17,7 +20,7 @@ export interface Decal {
   z: number;
   /** Turn around the vertical axis, radians. */
   rot: number;
-  /** Size multiplier 0.8..1.2; a tuft in the middle of a drift grows to 1.9 (tall grass). */
+  /** Size multiplier 0.8..1.2; a tuft in the middle of a drift grows to 1.9 (tall grass). A shore stone: its radius in blocks. */
   scale: number;
   /** Tone multiplier 0.9..1.1 (a half-step of the ramp). */
   tone: number;
@@ -127,5 +130,58 @@ export function decalsForChunk(g: RealmGrid, cx: number, cz: number, plantHosts:
       out.push(...decalsForCell(g.seed, x, z, y + 1, ground));
     }
   }
+  return out;
+}
+
+/**
+ * LAND GROUND 26 DEC (sheet landgrond.png): round stones in a row along the waterline where grass, moss or heath runs into still water
+ * (landBank.ts draws that slope; a stone lies exactly where it goes under). A sandy shore stays a beach: only now and then one small stone.
+ * Pure on the grid and its seed, like the decals: a dug or filled cell only changes its own shore.
+ */
+export function shoreStonesForChunk(g: RealmGrid, cx: number, cz: number): Decal[] {
+  const out: Decal[] = [];
+  const kinds = g.palette.map((k) => (groundOf(k) ? (layOf(k) >= LAY_HEATH ? 2 : 1) : 0));
+  for (let x = cx * REALM_CHUNK; x < (cx + 1) * REALM_CHUNK; x++)
+    for (let z = cz * REALM_CHUNK; z < (cz + 1) * REALM_CHUNK; z++) {
+      if (x < g.x0 || z < g.z0 || x >= g.x0 + g.size || z >= g.z0 + g.size) continue;
+      for (let y = 1; y < g.h - 1; y++) {
+        if (getCell(g, x, y, z) !== R_WATER || getCell(g, x, y + 1, z) !== R_AIR) continue;
+        const near = BANK_AROUND.map(([dx, dz]) => kinds[getCell(g, x + dx, y, z + dz)] ?? 0);
+        if (!near.some(Boolean)) continue;
+        const land = near.map(Boolean);
+        /** A stone on the way from the point (u, v) at the land's edge, along (du, dv), where the bank meets the water. */
+        const put = (u: number, v: number, du: number, dv: number, salt: number, r: number): void => {
+          for (let d = 0.02; d < 0.62; d += 0.03) {
+            if (bankAt(land, x, z, u + du * d, v + dv * d, REALM_POND_WATER_TOP).out < 0) continue;
+            const k = d - 0.03 + (decalHash(g.seed, x, z, salt) - 0.5) * 0.08;
+            out.push({ kind: 'stone', x: x + u + du * k, y: y + REALM_POND_WATER_TOP, z: z + v + dv * k, rot: decalHash(g.seed, x, z, salt + 1) * Math.PI * 2, scale: r, tone: 0.92 + decalHash(g.seed, x, z, salt + 2) * 0.16, variant: Math.min(2, Math.floor(decalHash(g.seed, x, z, salt + 3) * 3)) });
+            return;
+          }
+        };
+        BANK_AROUND.forEach(([dx, dz], i) => {
+          const h = (n: number): number => decalHash(g.seed, x, z, 100 + i * 20 + n);
+          if (!near[i]) return;
+          const beach = near[i] === 1;
+          if (dx && dz) {
+            // a corner of the land sticks out into this cell
+            const [a, b] = [BANK_AROUND.findIndex(([p, q]) => p === dx && q === 0), BANK_AROUND.findIndex(([p, q]) => p === 0 && q === dz)];
+            if (!land[a] && !land[b] && !beach) put(dx > 0 ? 1 : 0, dz > 0 ? 1 : 0, -dx * 0.707, -dz * 0.707, 101 + i * 20, 0.15 + 0.05 * h(9));
+            return;
+          }
+          if (beach) {
+            if (h(0) < 0.12) put(dx ? (dx > 0 ? 1 : 0) : 0.3 + 0.4 * h(1), dz ? (dz > 0 ? 1 : 0) : 0.3 + 0.4 * h(1), -dx, -dz, 102 + i * 20, 0.09 + 0.05 * h(2));
+            return;
+          }
+          let at = 0.02 + 0.08 * h(3);
+          for (let n = 0; n < 4; n++) {
+            const r = 0.1 + 0.1 * h(4 + n);
+            at += r * 0.9;
+            if (at > 0.98) break;
+            if (h(12 + n) > 0.1) put(dx ? (dx > 0 ? 1 : 0) : at, dz ? (dz > 0 ? 1 : 0) : at, -dx, -dz, 104 + i * 20 + n * 4, r);
+            at += r * 0.9;
+          }
+        });
+      }
+    }
   return out;
 }

@@ -33,6 +33,8 @@ export interface WaterTone {
 /** The game's water tones (Endesga 32 mixes). 'clear' = every outdoor water; 'crypt' = still cold puddles under torchlight. */
 export const WATER_TONES = {
   clear: { shallow: ['cyan', 'sky', 0.62], deep: ['navy', 'sky', 0.3], alpha: [0.6, 0.93], glint: ['white', 'cyan', 0.2], foam: 0.3, nightK: 1 },
+  // LAND GROUND 26 DEC: the player's own land: clear blue-green water, no milk over the bed, a thin line along the stones.
+  land: { shallow: ['navy', 'cyan', 0.3], deep: ['navy', 'cyan', 0.1], alpha: [0.78, 0.95], glint: ['white', 'cyan', 0.2], foam: 0.13, nightK: 1 },
   // VISUAL 18 DEC: a darker bank (the pale slate rim read as a grey hoop lying on the dark crypt floor; the puddles also thin their foam).
   crypt: { shallow: ['dusk', 'navy', 0.45], deep: ['night', 'navy', 0.35], alpha: [0.6, 0.92], glint: ['butter', 'white', 0.5], foam: 0.12, nightK: 0 },
 } as const satisfies Record<string, WaterTone>;

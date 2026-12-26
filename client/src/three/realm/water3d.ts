@@ -439,10 +439,16 @@ export function createWater3d(g: RealmGrid, opts: { calm?: boolean; now?: () => 
     if (vLine < 1.0) wShore = min(wShore, max(0.0, vLine)); // a sloping bank: its own soft line
     wKind = vKind;
     // R22-PLACE: the light streaks come and go in slow patches (on a whole screen of sea they were one striped sheet).
-    wStreak = 0.12 + 0.88 * smoothstep(0.1, 0.75, sin(vWaterPos.x * 0.31 + 1.3 + uTime * uLive * 0.04) * sin(vWaterPos.z * 0.27 + 0.4) + 0.25 * sin((vWaterPos.x + vWaterPos.z) * 0.6));`,
+    wStreak = 0.05 + 0.4 * smoothstep(0.1, 0.75, sin(vWaterPos.x * 0.31 + 1.3 + uTime * uLive * 0.04) * sin(vWaterPos.z * 0.27 + 0.4) + 0.25 * sin((vWaterPos.x + vWaterPos.z) * 0.6));`,
       // BIG-LAND-1b RIPPLE: on a sloped running surface, soft pale bands that run downhill (faster where it is steeper); still water has
       // no vFlow and stays as it was. Under reduced motion t stands still, so the bands do too.
-      fAfter: `float fl = length(vFlow);
+      fAfter: `if (wKind < 0.5 && wShade > 0.99) {
+      // LAND GROUND 26 DEC: short soft light strokes that drift over the water (the sheet's ripples), none at the very edge
+      float rl = sin(p.y * 6.1 + sin(p.x * 2.6 + t * 0.35) * 1.1 + p.x * 1.4 + t * 0.5);
+      float rm = sin(p.x * 3.4 - p.y * 1.1 - t * 0.2) * sin(p.y * 1.7 + p.x * 0.6 + 2.0);
+      diffuseColor.rgb += vec3(0.12, 0.24, 0.27) * smoothstep(0.8, 1.0, rl) * smoothstep(0.1, 0.7, rm) * smoothstep(0.12, 0.35, wShore) * (0.4 + wStreak) * (1.0 - 0.6 * uNight);
+    }
+    float fl = length(vFlow);
     if (fl > 0.001 && wKind < 0.5) {
       vec2 fd = vFlow / fl;
       float along = dot(p, fd);
@@ -454,7 +460,7 @@ export function createWater3d(g: RealmGrid, opts: { calm?: boolean; now?: () => 
     }
     if (vDeep.x > 1.5) diffuseColor.a = 1.0; // openSea3d.ts: no bed under the open sea${opts.cut ? WATER_CUT_GLSL : ''}`,
     },
-    { tone: 'clear', calm: opts.calm, wave: WATER_WAVE.amp },
+    { tone: 'land', calm: opts.calm, wave: WATER_WAVE.amp },
   );
   const mat = look.material;
 

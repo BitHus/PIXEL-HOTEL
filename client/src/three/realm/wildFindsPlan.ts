@@ -20,12 +20,25 @@ export interface WildPart {
   glow?: boolean;
   /** The sparkle: twinkles and spins. */
   spark?: boolean;
+  /** How wide the top is against the foot: 1 (absent) = a box, 0 = a point. Such a part is stone or ice: it never sways. */
+  tip?: number;
+  /** 0..1 toward white (an in-between shade: ice). */
+  pale?: number;
 }
 
-const p = (pal: PaletteName, x: number, y: number, z: number, sx: number, sy: number, sz: number, ry = 0, rz = 0, extra: { glow?: boolean; spark?: boolean } = {}): WildPart => ({
+const p = (pal: PaletteName, x: number, y: number, z: number, sx: number, sy: number, sz: number, ry = 0, rz = 0, extra: { glow?: boolean; spark?: boolean; tip?: number; pale?: number } = {}): WildPart => ({
   pal, x, y, z, sx, sy, sz, ry, rz, ...extra,
 });
 const g = { glow: true } as const;
+
+/** LAND GROUND 26 DEC: one clear crystal: a prism that widens a little and a long point on it, leaning by rz about its foot. */
+const crystal = (pal: PaletteName, x: number, y: number, z: number, w: number, h: number, ry: number, rz = 0): WildPart[] => {
+  const b = h * 0.62;
+  return [
+    p(pal, x, y, z, w, b, w, ry, rz, { tip: 1.18, pale: 0.24 }),
+    p(pal, x - b * Math.sin(rz) * Math.cos(ry), y + b * Math.cos(rz), z + b * Math.sin(rz) * Math.sin(ry), w * 1.18, h - b, w * 1.18, ry, rz, { tip: 0, pale: 0.4, glow: true }),
+  ];
+};
 
 /** Height of a rare find's sparkle over the ground top. */
 export const WILD_SPARK_Y = 0.85;
@@ -161,11 +174,13 @@ export const WILD_MODELS: Readonly<Record<string, readonly WildPart[]>> = {
     p('sky', -0.1, 0.2, -0.17, 0.16, 0.06, 0.04, 0.3),
   ],
   ice_crystal: [
-    p('sky', 0, 0, 0, 0.3, 0.06, 0.26, 0.3),
-    p('cyan', 0, 0.04, 0, 0.12, 0.56, 0.12, Math.PI / 4, 0, g),
-    p('cyan', -0.1, 0.02, 0.04, 0.09, 0.36, 0.09, Math.PI / 4, 0.35, g),
-    p('sky', 0.1, 0.02, -0.03, 0.08, 0.3, 0.08, Math.PI / 4, -0.4, g),
-    p('white', 0, 0.2, 0, 0.06, 0.22, 0.06, Math.PI / 4, 0, g),
+    // three ice crystals grown out of a foot of grey stones
+    p('steel', -0.02, 0, 0.02, 0.5, 0.17, 0.42, 0.35, 0, { tip: 0.66 }),
+    p('silver', 0.23, 0, 0.17, 0.25, 0.13, 0.22, 0.9, 0, { tip: 0.6 }),
+    p('steel', -0.25, 0, -0.16, 0.22, 0.11, 0.2, 0.2, 0, { tip: 0.6 }),
+    ...crystal('cyan', 0, 0.1, -0.04, 0.19, 0.68, Math.PI / 4),
+    ...crystal('cyan', -0.17, 0.08, 0.07, 0.14, 0.4, 0.35, 0.16),
+    ...crystal('cyan', 0.18, 0.08, 0.03, 0.13, 0.34, 0.6, -0.2),
     ...SPARKLE,
   ],
   // THE RING'S GIFT (placed as a block it is a cube; this is how it lies when it pops).
