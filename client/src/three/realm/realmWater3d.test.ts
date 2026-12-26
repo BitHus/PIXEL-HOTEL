@@ -1,6 +1,6 @@
 // REALM WATER 3D: every water refusal has friendly words; the bucket is its own tool kind (never a block or a punch).
 import { describe, expect, it, vi } from 'vitest';
-import { newGrid, type Face, type RealmCell } from '@pixel-hotel/shared';
+import { newGrid, R_WATER, setCell, type Face, type RealmCell } from '@pixel-hotel/shared';
 import { BUCKET_TOOL, createRealmWater3d, WATER_REFUSALS, type RealmWater3dHooks } from './realmWater3d.ts';
 import { toolKind } from './realmInput3d.ts';
 
@@ -125,5 +125,25 @@ describe('BUCKET 18 DEC: a scoop re-reads the realm so the runoff follows', () =
     h.water.tap(hit, BUCKET_TOOL, false);
     await flush();
     expect(h.toast).toHaveBeenCalledWith('You scooped up the puddle.');
+  });
+});
+
+describe('SWIM 26 DEC: who takes a tap on water', () => {
+  it('the rod casts; an empty hand or a block leaves the tap to the swimmer', () => {
+    const grid = newGrid(2, 17, 16);
+    const hit: Face = { x: grid.x0 + 5, y: 7, z: grid.z0 + 5, n: [0, 1, 0] };
+    setCell(grid, hit.x, hit.y, hit.z, R_WATER);
+    let rod = false;
+    const realmFish = vi.fn(async () => ({ kind: 'refused', problem: 'cooldown' }));
+    const water = createRealmWater3d({
+      api: { realmFish }, pond: { fishing: false, bait: () => undefined }, rodHeld: () => rod,
+      grid: () => grid, walker: () => null, active: () => true, toast: vi.fn(),
+    } as unknown as RealmWater3dHooks);
+    expect(water.tap(hit, null, false)).toBe(false);
+    expect(water.tap(hit, 'stone', false)).toBe(false);
+    expect(realmFish).not.toHaveBeenCalled();
+    rod = true;
+    expect(water.tap(hit, null, false)).toBe(true);
+    expect(realmFish).toHaveBeenCalledTimes(1);
   });
 });

@@ -195,7 +195,7 @@ export const realmWaterApi = {
     // The open sea is bigger than one flood (capped): far out it is still the water you stand at.
     const atWater = here !== null && (here.cells.has(`${top.x},${top.y},${top.z}`) || (here.capped && body.capped));
     const reaches = castBlocks(from, top) <= REALM_WATER_CAST_FAR;
-    const nearer = atWater && reaches ? null : findRealmPath(g, from, (c) => castBlocks(c, top) <= REALM_WATER_CAST_FAR && spots.has(`${c.x},${c.y},${c.z}`), top);
+    const nearer = atWater && reaches ? null : findRealmPath(g, from, (c) => castBlocks(c, top) <= REALM_WATER_CAST_FAR && spots.has(`${c.x},${c.y},${c.z}`), top, true);
     const walkNearer = nearer !== null && nearer.reached && nearer.path.length > 1 && (!atWater || nearer.path.length - 1 <= REALM_WATER_CAST_WALK);
     if (atWater && !walkNearer) {
       const bobber = castLanding(here, from, top);
@@ -208,7 +208,7 @@ export const realmWaterApi = {
     }
     // Walk to the bank cell nearest the tapped water (by path), then the client asks again on arrival.
     if (spots.size === 0) return { kind: 'refused', problem: 'reach' };
-    const res = walkNearer ? nearer : findRealmPath(g, from, (c) => spots.has(`${c.x},${c.y},${c.z}`), top);
+    const res = walkNearer ? nearer : findRealmPath(g, from, (c) => spots.has(`${c.x},${c.y},${c.z}`), top, true);
     if (!res.reached || res.path.length === 0) return { kind: 'refused', problem: 'reach' };
     realmApi.arrive(h, res.path);
     return { kind: 'walk', path: res.path };

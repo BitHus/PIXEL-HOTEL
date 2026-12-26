@@ -174,6 +174,7 @@ import { streamDiversion } from './streamDiversion.ts';
 import { createStoneHunt } from './stoneHunt3d.ts';
 import { REALM_SUN_OFFSET, RealmView } from './realmCull.ts';
 import { createPondFish3d, type PondFish3d } from './pondFish3d.ts';
+import { createSwim3d } from './swim3d.ts';
 import { BUCKET_TOOL, createRealmWater3d, WATER_REFUSALS } from './realmWater3d.ts';
 import { gaugeCast } from './gaugeCast.ts';
 import { CAN_TOOL, createRealmWatering3d } from './realmWatering3d.ts';
@@ -1825,6 +1826,7 @@ export function setupRealm3d(h: Realm3dHooks) {
 
   // REALM WATER 3D: the bucket (scoop / pour) and fishing any water (realmWater3d.ts).
   const waterPlay = createRealmWater3d({
+    rodHeld: () => me.c.heldBagTool === 'rod',
     // TOOLS 21 DEC: a bare hand casts at a gauge beside fishable water too (the rod is picked for you); a dry gauge is an ordinary block then.
     gaugeCast: post => {
       const rodHeld = me.c.heldBagTool === 'rod';
@@ -1844,6 +1846,16 @@ export function setupRealm3d(h: Realm3dHooks) {
     refresh: (changed) => refresh(changed),
     sound: (kind) => h.sfx(kind === 'pour' ? 'pourWater' : 'scoop'),
     active: () => active,
+  });
+
+  // SWIM 26 DEC: the splash, the rings and the doll's stroke (swim3d.ts); the rules are shared/src/realm/walk.ts.
+  const swim = createSwim3d({
+    scene,
+    doll: me.c,
+    grid: () => (active ? grid : null),
+    walker: () => walker,
+    airborne: () => input.airborne,
+    splash: (at, n) => { fx?.burst(at.x, at.y, at.z, [0.45, 0.72, 0.95], n); h.sfx('scoop'); },
   });
 
   /** BUCKET 18 DEC: the bucket in the hand while it is the picked tool, full or empty as it is (people/held3d.ts 'bucket' / 'bucket_full');
@@ -1959,7 +1971,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     },
     /** The avatar moved last frame (footsteps, audio3d.frame). */
     get walking(): boolean {
-      return active && walkingNow;
+      return active && walkingNow && !me.c.swim; // no footsteps in the water
     },
     /** LW4 AREA SOUND: the land's generator, seed and the avatar's column while in the realm, else null (soundWire3d areaProbe). */
     areaProbe(): { gen: number; seed: number; x: number; z: number } | null {
@@ -2037,7 +2049,9 @@ export function setupRealm3d(h: Realm3dHooks) {
       const hit = input.pick(at);
       const onPlant = hit !== null && realm?.plants[realmKey(hit)] !== undefined;
       const feet = walker?.feet ?? { x: 0, z: 0 };
-      if (!onPlant && !input.tool && (h.petDog?.(at, (p) => cam.toScreen(p)) || landmarks.press(at, feet) || roadFolk.press(at, feet))) return true;
+      // SWIM 26 DEC: the home pond's card still opens on a tap on its water, but the tap swims (or casts) as well.
+      const onWater = hit !== null && !!grid && getCell(grid, hit.x, hit.y, hit.z) === R_WATER;
+      if (!onPlant && !input.tool && (h.petDog?.(at, (p) => cam.toScreen(p)) || (landmarks.press(at, feet) && !onWater) || roadFolk.press(at, feet))) return true;
       return trees.press(at, hit) || input.press(at);
     },
     move: (at: Screen) => input.move(at),
@@ -2073,6 +2087,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       if (standDirty) reportStand(false);
       // The walker sets the height (hops); the character then walks and places itself (not me.update: that eases to the room floor).
       walker.update(t, grid);
+      swim.update(dt, t);
       me.c.update(dt, t);
       const feet = walker.feet;
       // LW5 ARRIVAL: the once-only shot holds the camera (a step skips it, like a tap); then the normal follow eases back to the avatar.
@@ -2091,7 +2106,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       view.update(cam.camera, HAZE.far);
       chunks.cut.uCut.value.set(feet.x, feet.y + 0.9, feet.z);
       chunks.cut.uCam.value.copy(cam.toCamera());
-      chunks.cut.uFeet.value = feet.y;
+      chunks.cut.uFeet.value = feet.y + (me.c.swim ? 1 : 0); // a swimmer: the bank before it stays whole
       // LAND BANK 25 DEC: only water that stands ABOVE the ground opens for the doll; wading, the water stays whole and covers the legs
       waterCutR.value = grid && getCell(grid, Math.floor(feet.x), Math.floor(feet.y + 0.01), Math.floor(feet.z)) === R_WATER ? 0 : CUT_RADIUS;
       chunks.cut.uOpen.value = grid && walker && roofed(grid, walker.cell) ? 1 : 0;

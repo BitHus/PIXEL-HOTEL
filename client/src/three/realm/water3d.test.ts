@@ -1,6 +1,6 @@
 // REALM WATER 3D: the water mesh of a chunk (tops, sides only toward air, winding, wave and shore attributes).
 import { describe, expect, it } from 'vitest';
-import { chunkOf, decodeRealm, R_AIR, getCell, kindIndex, newGrid, newRealmTerrain, R_BEDROCK, R_WATER, REALM_CHUNK, REALM_MAX, type RealmGrid, setCell, storeChunk } from '@pixel-hotel/shared';
+import { chunkOf, decodeRealm, R_AIR, getCell, kindIndex, newGrid, newRealmTerrain, R_STONE, R_WATER, REALM_CHUNK, REALM_MAX, type RealmGrid, setCell, storeChunk } from '@pixel-hotel/shared';
 import { gridOf, syncChunks } from './realmSync.ts';
 import { streamView } from './streamView.ts';
 import { createWater3d, FALL_INSET, WATER_CUT_ALPHA, waterCutAlpha, type FlowAt, flowTop, meshWater, WATER_SIDE_SHADE, WATER_TOP, type WaterMesh } from './water3d.ts';
@@ -9,21 +9,21 @@ import { REALM_POUR_DRY_MS, realmWaterFlow } from '@pixel-hotel/shared';
 /** An all-air grid whose window is the whole footprint. */
 const empty = (): RealmGrid => newGrid(1, 1, REALM_MAX);
 const quads = (m: WaterMesh): number => m.idx.length / 6;
-/** A hard floor at y 0..ground-1 under the whole chunk (0, 0): no natural ground, so its water keeps straight walls (banks: landBank.test.ts). */
+/** A stone floor at y 0..ground-1 under the whole chunk (0, 0). */
 const floor = (g: RealmGrid, ground: number): void => {
-  for (let x = 0; x < 2 * REALM_CHUNK; x++) for (let z = 0; z < 2 * REALM_CHUNK; z++) for (let y = 0; y < ground; y++) setCell(g, x, y, z, R_BEDROCK);
+  for (let x = 0; x < 2 * REALM_CHUNK; x++) for (let z = 0; z < 2 * REALM_CHUNK; z++) for (let y = 0; y < ground; y++) setCell(g, x, y, z, R_STONE);
 };
 const tops = (m: WaterMesh): number => m.nrm.filter((v, i) => i % 3 === 1 && v === 1).length / 4;
 
 describe('realm water mesh', () => {
-  it('a water cell in a closed hole draws only its top quad, WATER_TOP up, waving', () => {
+  it('a water cell in a closed hole draws only its top quad, WATER_TOP up; its edge lies still and straight', () => {
     const g = empty();
     floor(g, 5);
     setCell(g, 4, 4, 4, R_WATER);
     const m = meshWater(g, 0, 0);
     expect(quads(m)).toBe(1);
     expect(m.pos.filter((_, i) => i % 3 === 1).every((y) => y === 4 + WATER_TOP)).toBe(true);
-    expect(m.wave).toEqual([1, 1, 1, 1]);
+    expect(m.wave).toEqual([0, 0, 0, 0]);
     // A lone column meets the shore on all four edges (a foam ring).
     expect(m.edges).toEqual(Array(16).fill(1));
   });
@@ -81,7 +81,7 @@ describe('realm water mesh', () => {
     expect(quads(m)).toBe(5);
     expect(tops(m)).toBe(1);
     expect(m.shade.filter((s) => s === WATER_SIDE_SHADE).length).toBe(16);
-    setCell(g, 5, 4, 4, R_BEDROCK);
+    setCell(g, 5, 4, 4, R_STONE);
     setCell(g, 3, 4, 4, R_WATER);
     expect(quads(meshWater(g, 0, 0))).toBe(2 + 5); // two tops; the pair shows 5 open sides (n, s of each + the far x side)
   });
@@ -90,9 +90,9 @@ describe('realm water mesh', () => {
     const g = empty();
     floor(g, 4);
     setCell(g, 0, 4, 4, R_WATER); // x 0 = the window's west edge
-    setCell(g, 1, 4, 4, R_BEDROCK);
-    setCell(g, 0, 4, 3, R_BEDROCK);
-    setCell(g, 0, 4, 5, R_BEDROCK);
+    setCell(g, 1, 4, 4, R_STONE);
+    setCell(g, 0, 4, 3, R_STONE);
+    setCell(g, 0, 4, 5, R_STONE);
     const m = meshWater(g, 0, 0);
     expect(tops(m)).toBe(1);
     expect(quads(m)).toBe(2); // the top + the outer (-x) side
@@ -100,22 +100,26 @@ describe('realm water mesh', () => {
     expect(m.edges.slice(0, 4)).toEqual([1, 0, 1, 1]); // +x shore (stone), -x the edge (no foam), +z / -z stone
   });
 
-  it('a column of 3 water cells: one top, no faces between them; sides of the lower cells do not wave', () => {
+  it('a column of 3 water cells: one top, no faces between them, no wave along the edge', () => {
     const g = empty();
     floor(g, 2);
     for (let y = 2; y < 5; y++) setCell(g, 4, y, 4, R_WATER);
     const m = meshWater(g, 0, 0);
     expect(tops(m)).toBe(1);
     expect(quads(m)).toBe(1 + 3 * 4);
-    // Only the top cell's sides carry wave corners (2 of 4 each), plus the 4 top corners.
-    expect(m.wave.filter((w) => w === 1).length).toBe(4 + 4 * 2);
+    // WATER STAYS BLOCKS (26 Dec): only a corner with water all round it waves.
+    expect(m.wave.every((w) => w === 0)).toBe(true);
+    const lake = empty();
+    floor(lake, 5);
+    for (let x = 3; x < 6; x++) for (let z = 3; z < 6; z++) setCell(lake, x, 4, z, R_WATER);
+    expect(meshWater(lake, 0, 0).wave.filter((w) => w === 1).length).toBe(4 * 4);
   });
 
   it('water under a block has no top face', () => {
     const g = empty();
     floor(g, 5);
     setCell(g, 4, 4, 4, R_WATER);
-    setCell(g, 4, 5, 4, R_BEDROCK);
+    setCell(g, 4, 5, 4, R_STONE);
     expect(quads(meshWater(g, 0, 0))).toBe(0);
   });
 
@@ -168,15 +172,7 @@ describe('realm water mesh', () => {
     for (let cz = 0; cz < Math.ceil(g.d / REALM_CHUNK); cz++)
       for (let cx = 0; cx < Math.ceil(g.w / REALM_CHUNK); cx++) {
         const m = meshWater(g, cx, cz);
-        // a cell beside natural ground has a cut surface (landBank.ts): count columns, not quads
-        const cols = new Set<string>();
-        for (let i = 0; i < m.idx.length; i += 3) {
-          const [p, q, r] = [m.idx[i]!, m.idx[i + 1]!, m.idx[i + 2]!];
-          if (m.nrm[p * 3 + 1] !== 1) continue;
-          const mid = (k: number): number => Math.floor((m.pos[p * 3 + k]! + m.pos[q * 3 + k]! + m.pos[r * 3 + k]!) / 3);
-          cols.add(`${mid(0)},${mid(2)}`);
-        }
-        tops += cols.size;
+        tops += m.nrm.filter((v, i) => i % 3 === 1 && v === 1).length / 4;
       }
     const ms = performance.now() - t0;
     for (let z = g.z0; z < g.z0 + g.size; z++)
@@ -204,7 +200,7 @@ describe('realm water mesh', () => {
       return out;
     };
 
-    it('a stream thins by level: lower surface per block, never full height away from its source, sloped corners shared (no cracks), ripple downhill', () => {
+    it('a stream thins by level: lower surface per block, never full height away from its source, flat blocks with a straight step (no cracks), ripple downhill', () => {
       const g = empty();
       floor(g, 4);
       for (let x = 3; x <= 7; x++) setCell(g, x, 4, 4, R_WATER); // x 3 = the source (still water), 4..7 running, thinner each block
@@ -213,24 +209,26 @@ describe('realm water mesh', () => {
       expect(flowTop(1)).toBeCloseTo(WATER_TOP * 0.15);
       expect(flowTop(9)).toBe(WATER_TOP);
       const tv = topVerts(m);
-      // Every surface corner at the same spot has the same height (neighbours share it: the stream never cracks).
-      const at = new Map<string, number>();
-      for (const [x, y, z] of tv) {
-        const k = `${x},${z}`;
-        if (at.has(k)) expect(at.get(k)).toBeCloseTo(y!);
-        else at.set(k, y!);
+      // WATER STAYS BLOCKS (owner 26 Dec): every top is flat at its own cell's height, each next one lower.
+      const tops = [3, 4, 5, 6, 7].map((x) => {
+        for (let q = 0; q < tv.length; q += 4) if (Math.min(...tv.slice(q, q + 4).map((v) => v[0]!)) === x) return [...new Set(tv.slice(q, q + 4).map((v) => v[1]!))];
+        return [];
+      });
+      expect(tops.every((t) => t.length === 1)).toBe(true);
+      expect(tops[0]![0]).toBe(4 + WATER_TOP);
+      for (let i = 1; i < tops.length; i++) expect(tops[i]![0]).toBeLessThan(tops[i - 1]![0]!);
+      expect(tops[4]![0]).toBeCloseTo(4 + flowTop(1));
+      // A straight step closes the edge between two heights, so the stream never cracks.
+      for (let i = 1; i < 5; i++) {
+        const ys = [];
+        for (let v = 0; v < m.pos.length / 3; v++) if (m.nrm[v * 3] === 1 && m.pos[v * 3] === 3 + i) ys.push(m.pos[v * 3 + 1]!);
+        expect([Math.min(...ys), Math.max(...ys)]).toEqual([tops[i]![0], tops[i - 1]![0]]);
       }
-      // Downhill: each corner along +x is lower than the one before; the source's far side stays at WATER_TOP; no running corner is full.
-      const line = [3, 4, 5, 6, 7, 8].map((x) => at.get(`${x},4`)!);
-      expect(line[0]).toBe(4 + WATER_TOP);
-      for (let i = 1; i < line.length; i++) expect(line[i]).toBeLessThan(line[i - 1]!);
-      for (const [x, y] of tv) if (x! >= 5) expect(y).toBeLessThan(4 + WATER_TOP - 0.1);
-      expect(line[5]).toBeCloseTo(4 + flowTop(1));
-      // The sloped tops carry the downhill way (+x) for the ripple; the still source's own quad slopes too at its running side.
+      // The tops carry the downhill way (+x) for the ripple.
       const flows = m.flow.filter((_, i) => i % 2 === 0);
       expect(flows.some((f) => f > 0)).toBe(true);
       expect(flows.every((f) => f >= 0)).toBe(true);
-      // Sides toward the air (n, s) follow the slope too: no side vertex of a running cell stands above its surface corner.
+      // Sides toward the air (n, s) stay low too: no side vertex of a running cell stands above its surface.
       for (let v = 0; v < m.pos.length / 3; v++) {
         if (m.nrm[v * 3 + 1] === 1) continue;
         const x = m.pos[v * 3]!;
@@ -274,7 +272,7 @@ describe('realm water mesh', () => {
     it('a real poured stream (realmWaterFlow on open gen 2 ground) draws no running cell at full height away from its source', () => {
       const g = newGrid(2, 1, 96);
       const FY = 10;
-      for (let x = 30; x <= 60; x++) for (let z = 30; z <= 60; z++) setCell(g, x, FY - 1, z, R_BEDROCK);
+      for (let x = 30; x <= 60; x++) for (let z = 30; z <= 60; z++) setCell(g, x, FY - 1, z, R_STONE);
       setCell(g, 40, FY, 40, R_WATER);
       const realm = { water: ['40,10,40'], plants: {}, pouredAt: { '40,10,40': 0 } };
       const flow = realmWaterFlow(g, realm, 0);
@@ -293,7 +291,7 @@ describe('realm water mesh', () => {
 
     it('tickFlow: the edge of a poured stream dries on screen when its time comes, with no block change', () => {
       const g = newGrid(2, 1, 96);
-      for (let x = 30; x <= 60; x++) for (let z = 30; z <= 60; z++) setCell(g, x, 9, z, R_BEDROCK);
+      for (let x = 30; x <= 60; x++) for (let z = 30; z <= 60; z++) setCell(g, x, 9, z, R_STONE);
       setCell(g, 40, 10, 40, R_WATER);
       let now = 1000;
       const w = createWater3d(g, { calm: true, now: () => now });

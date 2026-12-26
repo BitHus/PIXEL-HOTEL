@@ -93,6 +93,9 @@ export interface PoseIn {
   amp?: number;
   /** WINGS 10 DEC: 0..1 how much the figure is in the air (a jump or a fall): worn wings beat fast. Unknown = 0. */
   air?: number;
+  /** SWIM 26 DEC: 0..1 how much the figure is swimming, and how much of that is stroke (0 = treading water). */
+  swim?: number;
+  stroke?: number;
 }
 
 export interface Joint {
@@ -408,6 +411,30 @@ const LAP_TILT = -0.1;
 /** One hop of a cheer (s). */
 const HOP_S = 0.45;
 
+/** Chest-deep: a breaststroke while it moves (reach, sweep wide, pull in), small wide sculls while it treads water; the legs flutter behind. */
+function swimPose(r: Pose['rot'], t: number, swim: number, go: number): void {
+  const mix = (a: Joint, x: number, y: number, z: number): void => {
+    a.x += (x - a.x) * swim;
+    a.y += (y - a.y) * swim;
+    a.z += (z - a.z) * swim;
+  };
+  const beat = t * (3 + 2.5 * go);
+  const open = 0.5 - 0.5 * Math.cos(beat); // 0 = reaching ahead, 1 = swept wide
+  const x = -1.35 + 0.2 * open;
+  const z = 0.1 + (0.45 + 0.6 * go) * open + 0.45 * (1 - go);
+  mix(r.armL, x, 0, -z);
+  mix(r.armR, x, 0, z);
+  mix(r.foreL, -0.15 - 0.35 * open, 0, 0);
+  mix(r.foreR, -0.15 - 0.35 * open, 0, 0);
+  const kick = Math.sin(t * (4 + 5 * go)) * (0.22 + 0.13 * go);
+  mix(r.thighL, 0.15 + 0.2 * go + kick, 0, 0);
+  mix(r.thighR, 0.15 + 0.2 * go - kick, 0, 0);
+  mix(r.shinL, 0.35, 0, 0);
+  mix(r.shinR, 0.35, 0, 0);
+  mix(r.hips, 0.06 + 0.2 * go, 0, Math.sin(t * 1.3) * 0.04);
+  mix(r.head, -0.04 - 0.16 * go, r.head.y, 0);
+}
+
 export function poseFor(p: PoseIn): Pose {
   const o = blank();
   const r = o.rot;
@@ -495,6 +522,7 @@ export function poseFor(p: PoseIn): Pose {
       add(r.skirt, 0.05 * pace + lag * 0.05, 0, -side * 0.07);
       add(r.cape, 0.2 + 0.14 * pace + lag * 0.09);
     }
+    if (p.swim) swimPose(r, t + p.seed, p.swim, p.stroke ?? 0);
     // O20: a tool rests on the shoulder; the right arm only bobs a little with the stride.
     if ((p.tool || p.sword) && !p.carry) {
       const H = p.sword ? SWORD_HOLD : TOOL_HOLD;

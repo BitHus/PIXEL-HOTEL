@@ -4,7 +4,7 @@
 //   game/inventory3d.ts; no new button), an EMPTY bucket scoops at the tapped water (realmFill), a FULL one pours into the cell the
 //   tapped face looks into (realmBucket; on water: on top of it). 'walk' answers walk closer and try once more; refusals are toasts.
 //   The Action button scoops the water in front / pours in front.
-// - FISHING ANY WATER: a tap on water with any other tool casts (realmFish walks to the bank first, then the lake's fishing flow and
+// - FISHING ANY WATER: a tap on water with the fishing rod in the hand casts (realmFish walks to the bank first, then the lake's fishing flow and
 //   catch card run as at the lakeside: lakePlay3d pond.castAt). Bodies under REALM_FISH_MIN_SURFACE columns say so.
 // The water mesh (water3d.ts) is told which cells changed; the client grid gets the API's answer (poured = water, scooped = air).
 import * as THREE from 'three';
@@ -61,6 +61,8 @@ export const WATER_REFUSALS: Readonly<Record<string, string>> = {
 };
 
 export interface RealmWater3dHooks {
+  /** SWIM 26 DEC: the fishing rod is in the hand: only then a tap on water casts (anything else swims there). */
+  rodHeld(): boolean;
   /** A held rod at a gauge can point to one open fishing cell or explain why it cannot. */
   gaugeCast?(post: RealmCell): RealmCell | string | null;
   api: GameAPI;
@@ -258,7 +260,7 @@ export function createRealmWater3d(h: RealmWater3dHooks) {
           return true;
         }
       }
-      if (getCell(g, hit.x, hit.y, hit.z) !== R_WATER || !h.pond) return false;
+      if (getCell(g, hit.x, hit.y, hit.z) !== R_WATER || !h.pond || !h.rodHeld()) return false;
       void fish({ x: hit.x, y: hit.y, z: hit.z });
       return true;
     },

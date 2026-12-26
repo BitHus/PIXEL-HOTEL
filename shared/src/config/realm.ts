@@ -34,6 +34,10 @@ export const REALM_POOL_DIST = { min: 14, max: 17 } as const;
 export const REALM_POOL_R = 1.6;
 /** The biggest drop one step may take (blocks). */
 export const REALM_MAX_DROP = 3;
+/** SWIM 26 DEC (owner): the share of the walking speed in water, and how high a bank a swimmer pulls itself onto. It never WALKS into water deeper down
+ *  than that, so it always gets out where it went in. */
+export const REALM_SWIM_SPEED = 0.6;
+export const REALM_SWIM_CLIMB = 2;
 /** Half the body's width (blocks). */
 export const REALM_BODY_R = 0.3;
 /** Walking speed in blocks per second at full stick (the game's 128 px/s = 4 blocks). */
