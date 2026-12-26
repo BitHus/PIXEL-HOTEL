@@ -347,6 +347,7 @@ export function setupSquare3d(h: Square3dHooks) {
       }
       const b = boardFront();
       out.push(frontCue('board', b, { x: b.x, y: b.y - U }, 1.9, 'read', { x: b.x - 1.2 * U, y: b.y - 1.4 * U, w: 2.4 * U, h: 0.8 * U }, { quiet: true }));
+      if (dogCorner) out.push(dogCorner.cue());
       if (life?.errandAt) out.push(personCue('errand', life.errandAt, 'task', { news: true }));
       life?.folkAt().forEach((p, i) => out.push(personCue(`folk:${i}`, p, 'talk', { quiet: true })));
       return out;
@@ -640,7 +641,7 @@ export function setupSquare3d(h: Square3dHooks) {
     }
     life = buildSquareLife(parent, next, squareDayOf(Date.now()), await errandSeed(), townHooks);
     dogCorner?.dispose();
-    dogCorner = dogView.corner ? createDogCorner({ api, ui: h.ui, toast, gems: h.gems, here: () => scene === next && !h.panels.open, changed: h.bagChanged }, parent, !!v.festival?.snow, dogView) : null;
+    dogCorner = dogView.corner ? createDogCorner({ api, ui: h.ui, toast, gems: h.gems, me: () => me.c.root.position, here: () => scene === next && !h.panels.open, changed: h.bagChanged }, parent, !!v.festival?.snow, dogView) : null;
     secrets.enter(next, Date.now());
     todayHit?.dispose();
     todayHit = todayBoardHit(parent);

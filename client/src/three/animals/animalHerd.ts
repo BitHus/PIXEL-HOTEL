@@ -4,7 +4,7 @@
 // everybody starts with the far-off skin and the ones nearest the middle of the screen get the finer ones while there is room (zoomed far
 // out nobody does). Fill it every frame (begin, put ..., end). Draw only.
 import * as THREE from 'three';
-import { animalAt, type AnimalKind, type Detail, warmAnimals } from './animals3d.ts';
+import { animalAt, animalFine, type AnimalKind, type Detail, warmAnimals } from './animals3d.ts';
 
 export interface AnimalPose {
   /** The head's nod (radians, + = down). */
@@ -94,8 +94,9 @@ export class AnimalHerd {
   private readonly s = new THREE.Vector3();
   private readonly pose = new THREE.Vector4();
 
-  /** `cap` = the most animals at once. `room` = the most triangles they may use together (may change every frame). */
-  constructor(private readonly parent: THREE.Object3D, private readonly cap: number, private readonly name: string, public room = Infinity, private readonly shadow = false) {}
+  /** `cap` = the most animals at once. `room` = the most triangles they may use together (may change every frame). `fine` = one animal that
+   *  matters (the dog): in a wide view (the square on a phone) it wears animalFine instead of the far-off skin. */
+  constructor(private readonly parent: THREE.Object3D, private readonly cap: number, private readonly name: string, public room = Infinity, private readonly shadow = false, private readonly fine = false) {}
 
   private batch(): THREE.BatchedMesh {
     if (this.mesh) return this.mesh;
@@ -116,12 +117,12 @@ export class AnimalHerd {
     return (this.mesh = mesh);
   }
 
-  private geo(kind: AnimalKind, d: Detail): number {
+  private geo(kind: AnimalKind, d: Detail | 'fine'): number {
     const k = `${kind}${d}`;
     let id = this.ids.get(k);
     if (id !== undefined) return id;
     const mesh = this.batch();
-    const g = animalAt(kind, d);
+    const g = d === 'fine' ? animalFine(kind) : animalAt(kind, d);
     this.verts += g.getAttribute('position').count;
     mesh.setGeometrySize(this.verts, 0);
     id = mesh.addGeometry(g);
@@ -140,6 +141,7 @@ export class AnimalHerd {
     const i = this.n++;
     // All three skins at once: the batch must not grow in the middle of a picture.
     if (!this.ids.has(`${kind}0`)) for (const d of [0, 1, 2] as const) this.geo(kind, d);
+    if (this.fine) this.geo(kind, 'fine');
     if (i >= mesh.instanceCount) mesh.addInstance(this.geo(kind, 2));
     const one = (this.all[i] ??= { kind, i, far: 0, detail: 2 });
     one.kind = kind;
@@ -199,8 +201,9 @@ export class AnimalHerd {
           o.detail = d;
           left -= more;
         }
-    for (let i = 0; i < this.n; i++) mesh.setGeometryIdAt(i, this.geo(this.all[i]!.kind, this.all[i]!.detail));
-    for (const o of order) this.used += trisAt(o.kind, o.detail);
+    const fine = this.fine && wide;
+    for (let i = 0; i < this.n; i++) mesh.setGeometryIdAt(i, this.geo(this.all[i]!.kind, fine ? 'fine' : this.all[i]!.detail));
+    for (const o of order) this.used += fine ? animalFine(o.kind).getAttribute('position').count / 3 : trisAt(o.kind, o.detail);
   }
 
   /** Draw calls now. */

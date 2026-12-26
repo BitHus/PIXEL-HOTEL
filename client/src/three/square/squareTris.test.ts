@@ -9,6 +9,7 @@ import { applyChange, createNewPlayer, squareFestivalAt, squareGrid, squareScene
 import { LocalGameAPI } from '../../api/localGameAPI.ts';
 import { memoryStorage } from '../../api/saveStorage.ts';
 import { buildStalls } from './stalls3d.ts';
+import { createDogCorner } from '../dog/dogCorner3d.ts';
 import { buildSquareLife } from './squareLife3d.ts';
 import { buildSquareWorld } from './squareWorld3d.ts';
 import { setSquareFestival } from './squareFestival3d.ts';
@@ -96,7 +97,7 @@ interface Built {
 }
 
 describe('castle square triangle budget', () => {
-  const build = async (force: string | null, hour?: number, big = false): Promise<Built> => {
+  const build = async (force: string | null, hour?: number, big = false, dog = false): Promise<Built> => {
     const base = applyChange({ ...createNewPlayer(undefined, 0), playerCreated: true }, { reason: 'debug', gems: 500 }, 0)!;
     const api = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(base, 0) }), () => 1000, () => 0.5).api;
     const festival = squareFestivalAt(Date.UTC(2026, 6, 15), force);
@@ -109,6 +110,7 @@ describe('castle square triangle budget', () => {
     buildStalls(parent, { ...(await api.getSquare()), festival });
     // SQ9: the plaza's people by the hour (plazaHours.ts); no hour = no clock here = the honey day (midday, the busiest hour).
     buildSquareLife(parent, squareScene(big), 1, null, hour === undefined ? {} : { hour: () => hour });
+    if (dog) createDogCorner({ api, ui: null as never, toast: () => {}, gems: () => 0, me: () => ({ x: 0, z: 0 }), here: () => false, changed: () => {} }, parent, festival !== null, { ...(await api.getDog()), corner: true }).update(0, 0);
     setSquareFestival(null);
     parent.updateMatrixWorld(true);
     return {
@@ -196,6 +198,21 @@ describe('castle square triangle budget', () => {
     expect(w.plainPhone.maxCalls).toBeLessThanOrEqual(PHONE_CALLS_CAP);
     expect(w.winterPhone.maxCalls).toBeLessThanOrEqual(PHONE_CALLS_CAP);
   }, 120_000);
+
+  // The other sums here leave Maud's corner out (it came later). Its draw calls (about 8) put the town over the CALL caps above: open point for
+  // the market redesign, reported 27 Dec. The triangles do fit, with the dog in its own 820-triangle skin (animalFine).
+  it('THE DOG 27 DEC: with Maud\'s corner and the fine dog the phone window keeps its triangles', async () => {
+    const out: Record<string, unknown> = {};
+    for (const [season, room, far] of [[null, SQ3_PHONE_ROOM, ZOOMED_OUT_CAPS.tris], ['midwinter', WINDOW_CAPS.winterPhone, ZOOMED_OUT_CAPS.winterTris]] as const) {
+      const b = await build(season, 8, false, true); // 8:00 = the busiest hour
+      const [phone, wide] = [worst(b, SCREENS.phone), worst(b, SCREENS.phone, spanZoomFloor(squareZoomSpan(), 360, 780), 3)];
+      out[season ?? 'plain'] = { whole: b.tris, phone, wide };
+      expect(b.tris).toBeLessThan(WHOLE_CAPS.winter);
+      expect(phone.tris).toBeLessThan(room);
+      expect(wide.tris).toBeLessThan(far);
+    }
+    console.info('square tris with the dog', JSON.stringify(out));
+  }, 240_000);
 
   it('SQ9: the other hours of the plaza table (morning crier, evening busker + rim, dusk lamplighter, night guards) stay under the caps', async () => {
     for (const hour of [8, 17.5, 19.5, 23]) {
