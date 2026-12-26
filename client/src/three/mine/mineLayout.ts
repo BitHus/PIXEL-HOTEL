@@ -147,6 +147,7 @@ export function nodeCounts(run: DungeonRun): Map<MineBlockId, number> {
   const out = kindCounts(run);
   out.delete('bedrock');
   for (const [k, n] of wallKindCounts(run)) out.set(k, (out.get(k) ?? 0) + n); // M3: ore that comes free in the wall
+  for (const h of run.dig?.hearts ?? []) out.set('stone', (out.get('stone') ?? 0) + h.vein.length - 1); // VEIN HEARTS: what may crumble
   return out;
 }
 

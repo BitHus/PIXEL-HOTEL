@@ -10,7 +10,7 @@ import {
   ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, runLadderHint, steerCellChange,
   dungeonNavGrid, type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type Player, type RunResult, type RunUpdate,
   PICKAXE_COOLDOWN_MS, useTarget, deepBandAt, getBlockType, tallyCount, PALETTE, RANK_COLORS, cartBanksHere, DIG_DEPTH_MAX,
-  helmGlintCells, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, type GearId, pickTripGoal, type TripGoal, seamArrivalLine, seamTomorrowLine, shaftName, shaftOffers, stopPoint, type ShaftId,
+  helmGlintCells, heartGuarded, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, type GearId, pickTripGoal, type TripGoal, seamArrivalLine, seamTomorrowLine, shaftName, shaftOffers, stopPoint, type ShaftId,
 } from '@pixel-hotel/shared';
 import { gearLine, gearMoment } from './mineGearWords.ts';
 import { chipCount } from './digFeel.ts';
@@ -72,6 +72,7 @@ import { stageOpen } from '../game/stageStore.ts';
 import { mineLockText } from '../game/lockText.ts';
 import { fallenSince, fallShake, newRareSightings, oreSparkle, sightingLine } from './mineMoments.ts';
 import { forkSigns, goalOre, wallNodes } from './wallVeins.ts';
+import { crumbleOrder, heartSign, heartWords } from './veinHearts.ts';
 import { askShaft } from './shaftCard3d.ts';
 import { shaftLook } from './shaftLook.ts';
 import { calmLight } from '../crypt/moodCalm.ts';
@@ -558,6 +559,10 @@ export function setupMine3d(h: Mine3dHooks) {
     toast(m.line);
     return true;
   }
+  /** When the pickaxe of the last break lands (its strike's impact, ms). */
+  let brokeMs = 0;
+  /** When the last node broke (performance.now): its loot pops have the air over your head first, then a heart's sign may show. */
+  let brokeAt = -1e9;
   function effects(r: DungeonRun): void {
     const tally = tallyCount(r.dig);
     if (tally && tally.total > 0) {
@@ -572,6 +577,7 @@ export function setupMine3d(h: Mine3dHooks) {
         const cave = !!r.dig?.cave;
         const progress = blockProgress(r, e.cell);
         showLabel(r, e.cell);
+        if (heartGuarded(r.dig, e.cell)) sayOnce('heart', 'The heart of the vein! Take it now and the rest crumbles to stone.');
         faceCell(e.cell);
         map.pend(e.cell); // DIG + FIGHT FEEL: the new crack shows when the pickaxe lands, not at the tap
         void waitImpact(hitMs).then(() => {
@@ -594,6 +600,8 @@ export function setupMine3d(h: Mine3dHooks) {
         }
         // O20 + MINE 10 Dec: the rock stays standing until the pickaxe lands, THEN it bursts (sound, chunks, dust, the nudge).
         const hitMs = me.c.strike(PICKAXE_COOLDOWN_MS, { tool: 'pickaxe', reduced: prefersReducedMotion() });
+        brokeMs = hitMs;
+        brokeAt = performance.now();
         const cave = !!r.dig?.cave;
         if (cave) map.linger(e.cell, e.kind);
         faceCell(e.cell);
@@ -715,6 +723,28 @@ export function setupMine3d(h: Mine3dHooks) {
         fx.sparkle((e.cell % cols) + 0.5, 0.6, Math.floor(e.cell / cols) + 0.5, hex('gold'), 24, 1.2);
         haptic('break');
         toast(`The heart of the vein: +${e.qty} ${itemName(e.item)}!`);
+      } else if (e.t === 'vein_heart') {
+        // VEIN HEARTS: what still stood of the vein keeps its look until the pickaxe lands, then it crumbles away from the heart, node by node.
+        const cols = r.map.cols;
+        const floorN = r.map.n;
+        map.hold(e.crumbled, e.kind);
+        // A bar for the seam or a cleared floor has its own words.
+        const words = r.events.some((x) => x.t === 'seam_cleared' || x.t === 'tally_full') ? null : heartWords(e);
+        void waitImpact(brokeMs).then(() => {
+          if (!active || run?.map.n !== floorN) return;
+          if (words) toast(words);
+          fx.sparkle((e.cell % cols) + 0.5, 0.7, Math.floor(e.cell / cols) + 0.5, hex('gold'), 22, 1.2);
+          for (const { cell, wait } of crumbleOrder(e.crumbled, e.cell, cols, prefersReducedMotion())) {
+            window.setTimeout(() => {
+              if (!active || run?.map.n !== floorN) return;
+              breakBurst(cell, e.kind);
+              fx.puff((cell % cols) + 0.5, 0.35, Math.floor(cell / cols) + 0.5, 5, 0.22);
+              map.crumble(cell);
+              if (h.block) h.block('break', 'stone', 0.5);
+            }, wait);
+          }
+          if (e.crumbled.length > 0) shake = Math.max(shake, 0.12);
+        });
       } else if (e.t === 'cave_crack') {
         if (!gearToast(e)) toast(e.roof ? 'The roof cracks! Step back.' : 'The floor cracks! Step away.');
         if (e.roof) shake = Math.max(shake, 0.08);
@@ -1341,8 +1371,12 @@ export function setupMine3d(h: Mine3dHooks) {
         label.place(lp.x, lp.y, performance.now());
       }
       // M3: the choice at a fork, over its two ores, while you stand near.
-      const fork = halted ? null : forkSigns(r, fog.lit);
-      signs.show(fork, (cell) => rig.toScreen(new THREE.Vector3((cell % r.map.cols) + 0.5, 1.1, Math.floor(cell / r.map.cols) + 0.5)));
+      // VEIN HEARTS: else what taking the heart beside you now would cost (never while you dig: the hit bar is there then).
+      const fork = halted ? null : (forkSigns(r, fog.lit) ?? (label.key === null && performance.now() - brokeAt > 2200 ? heartSign(r, fog.lit, ax, az) : null));
+      signs.show(fork, (cell) => {
+        const p = rig.toScreen(new THREE.Vector3((cell % r.map.cols) + 0.5, 1.1, Math.floor(cell / r.map.cols) + 0.5));
+        return fork?.length === 1 ? { x: p.x, y: Math.min(p.y - 14, head.y - 6) } : p; // a heart is tall, and you may stand behind it: never over your doll
+      });
       const portal = rig.toScreen(new THREE.Vector3(r.map.exit.c + 0.5, 0.6, r.map.exit.r + 0.5));
       const from = rig.toScreen(new THREE.Vector3(ax, 0.8, az));
       hud.arrow(hint, from, portal, t);

@@ -17,6 +17,7 @@ import {
   MINE_HOLLOW_ENABLED,
   MINE_POCKET_ENABLED,
   MINE_SHAFTS_ENABLED,
+  VEIN_HEARTS_ENABLED,
   MINE_LANTERN_MS,
   PLAYER_ATTACK_COOLDOWN_MS,
   PLAYER_BASE_ATTACK_MAX,
@@ -36,6 +37,7 @@ import type { Rank, FoodId, GearId, MaterialId, Point } from '../types.ts';
 import { generateFloor, generateMine, type FloorPlan } from './generate.ts';
 import { generateCaveFloor } from './caveGen.ts';
 import { withPocket } from './minePocket.ts';
+import { withVeinHearts, type VeinHeart } from './veinHeart.ts';
 import { withWallVeins, type WallVein } from './wallVein.ts';
 import { withCaps, type CapKind } from './caveCaps.ts';
 import { applyDodge } from './dodgeSpawn.ts';
@@ -190,6 +192,8 @@ export interface DigState {
   hollow?: MineHollow;
   /** M3 WALL VEINS (wallVein.ts): the veins that run into the rock; their cells ahead are 'bedrock' in kinds until they come free. Missing = none. */
   walls?: WallVein[];
+  /** VEIN HEARTS (veinHeart.ts): the big veins whose heart still stands; missing = a visit without them (older saved runs too). */
+  hearts?: VeinHeart[];
   /** TWO SHAFTS (mineShafts.ts): the shaft the player took down to this floor; missing = a plain floor. */
   shaft?: MineShaft;
 }
@@ -559,6 +563,9 @@ export type RunEvent =
   | { t: 'wall_fork'; firm: number; rich: number }
   | { t: 'wall_shut'; cell: number }
   | { t: 'wall_heart'; cell: number; item: string; qty: number }
+  /** VEIN HEARTS: the heart of a big vein broke (its extra ore lies there as the usual drop). `crumbled` = the vein's other nodes, plain stone
+   *  now (empty = the whole vein was dug first). */
+  | { t: 'vein_heart'; cell: number; kind: MineBlockId; item: string; qty: number; crumbled: number[] }
   /** MINE CAVES: the rock over the ladder broke (by a swing or a Blaster burst); the exit is open now. */
   | { t: 'ladder_found'; cell: number }
   /** GP3-8: the ladder rock cannot be dug while the cave guardian lives. */
@@ -911,11 +918,11 @@ export function caveFloor(seed: number, depth: number, seam: DungeonRun['seam'] 
 }
 
 /** MINE CAVES: a new cave visit at `depth` (default 1; the lift of slice 4 starts deeper): cave floors down to DIG_DEPTH_MAX. */
-export function newCaveRun(o: NewRunOptions & { depth?: number; seam?: DungeonRun['seam'] | null; hollow?: boolean; pocket?: boolean; shafts?: boolean; pouches?: { first: boolean } }): DungeonRun {
+export function newCaveRun(o: NewRunOptions & { depth?: number; seam?: DungeonRun['seam'] | null; hollow?: boolean; pocket?: boolean; shafts?: boolean; hearts?: boolean; pouches?: { first: boolean } }): DungeonRun {
   const depth = Math.max(1, Math.min(DIG_DEPTH_MAX, Math.floor(o.depth ?? 1)));
   // RT5 PUZZLE POCKET (minePocket.ts): laid after the floor is made (own rng); the run remembers it for the floors below.
   const pockets = MINE_POCKET_ENABLED && o.pocket !== false;
-  const cave = caveFloor(o.seed, depth, o.seam ?? null, pockets);
+  const cave = withVeinHearts(caveFloor(o.seed, depth, o.seam ?? null, pockets), o.seed, depth, VEIN_HEARTS_ENABLED && o.hearts !== false);
   const plan = o.critters ? applyMineMobs(cave, o.seed, depth, ownedPickaxe(o.gear)?.minesMithril ?? false) : cave;
   const run = runFrom(o, plan, 1, 'mine');
   // MINE FLOOR TALLY: the floor's veins (no rng); the run remembers the choice for the floors below (dig.tally present or not).

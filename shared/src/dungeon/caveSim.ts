@@ -22,6 +22,7 @@ import { hollowLit, ringSolve } from './mineHollow.ts';
 import { emptyRunBag, newCaveRun, newDigRun, type DigState, type DungeonInput, type DungeonRun } from './run.ts';
 import { shaftOffers, type ShaftId } from './mineShafts.ts';
 import { step } from './step.ts';
+import { heartGuarded } from './veinHeart.ts';
 
 export type MineSimMode = 'dig' | 'cave';
 
@@ -48,6 +49,9 @@ export interface MineSimOptions {
   /** TWO SHAFTS: the bot takes this side at every ladder ('turns' = one after the other), or this very shaft whenever it is offered (else a
    *  plain floor). Missing = plain floors, the baseline. */
   shaft?: 'calm' | 'bold' | 'turns' | ShaftId;
+  /** VEIN HEARTS: 'last' (default) = the bot digs a big vein neatly, its heart last (the upper bound); 'first' = it takes every heart first;
+   *  'off' = visits without hearts (the 'before' column). */
+  hearts?: 'last' | 'first' | 'off';
 }
 
 export interface MineSimResult {
@@ -87,9 +91,9 @@ const MINE_SIM_STALL_MS = 20_000;
 const PUZZLE_KINDS: ReadonlySet<MineBlockId | ''> = new Set<MineBlockId>(['lantern_dark', 'lantern_lit', 'hollow_chest']);
 const ORE_ITEMS: ReadonlySet<MaterialId> = new Set(MINE_BLOCKS.filter((b) => b.drop && !b.filler).map((b) => b.drop!.item));
 
-function startVisit(mode: MineSimMode, seed: number, gear: readonly GearId[], seam: DungeonRun['seam'] | null = null, tally?: boolean, worn: readonly string[] = [], pocket?: boolean): DungeonRun {
+function startVisit(mode: MineSimMode, seed: number, gear: readonly GearId[], seam: DungeonRun['seam'] | null = null, tally?: boolean, worn: readonly string[] = [], pocket?: boolean, hearts?: MineSimOptions['hearts']): DungeonRun {
   const o = { seed, xp: 0, gear, potions: 0, worn };
-  return mode === 'cave' ? newCaveRun({ ...o, seam, hollow: false, ...(tally === false ? { tally: false } : {}), ...(pocket === false ? { pocket: false } : {}) }) : newDigRun(o);
+  return mode === 'cave' ? newCaveRun({ ...o, seam, hollow: false, ...(tally === false ? { tally: false } : {}), ...(pocket === false ? { pocket: false } : {}), ...(hearts === 'off' ? { hearts: false } : {}) }) : newDigRun(o);
 }
 
 /** No fights in the probe: the depth's enemies and cave-in tiles go (D4: gas pockets too; they hold nothing). */
@@ -98,7 +102,7 @@ const noGas = (finds: NonNullable<DigState['finds']>): NonNullable<DigState['fin
   Object.fromEntries(Object.entries(finds).filter(([, f]) => f.kind !== 'gas'));
 
 /** The bot's next input, or null (keep doing what it does). `banned` = cells it gave up on. */
-function decide(r: DungeonRun, detourMax: number, banned: Set<number>, rhythm = false): DungeonInput | null {
+function decide(r: DungeonRun, detourMax: number, banned: Set<number>, rhythm = false, hearts: MineSimOptions['hearts'] = 'last'): DungeonInput | null {
   const d = r.dig!;
   const p = r.player;
   const cols = r.map.cols;
@@ -123,10 +127,11 @@ function decide(r: DungeonRun, detourMax: number, banned: Set<number>, rhythm = 
   const cost = digDistances(kinds, from, g);
   let goal = -1;
   let best = Infinity;
+  const waits = new Set((d.hearts ?? []).flatMap((h) => (heartGuarded(d, h.cell) ? (hearts === 'first' ? h.vein.filter((c) => c !== h.cell) : [h.cell]) : [])));
   d.kinds.forEach((k, cell) => {
     // D4 M2: a buried crate is worth the detour; a geode only to a bot that taps on the beat.
     const find = d.finds?.[cell]?.kind;
-    if (k === '' || banned.has(cell) || !canBreak(k) || (getMineBlock(k).filler && find !== 'crate' && find !== 'cap') || (find === 'geode' && !rhythm)) return;
+    if (k === '' || banned.has(cell) || !canBreak(k) || (getMineBlock(k).filler && find !== 'crate' && find !== 'cap') || (find === 'geode' && !rhythm) || waits.has(cell)) return;
     if (cost[cell]! <= detourMax && cost[cell]! < best) {
       best = cost[cell]!;
       goal = cell;
@@ -170,14 +175,14 @@ export function simulateMine(o: MineSimOptions): MineSimResult {
   const detourMax = o.detourMax ?? MINE_SIM_DETOUR;
   const rng = seededRng(o.seed);
   const out: MineSimResult = { mode: o.mode, seed: o.seed, hours: ms / 3_600_000, ore: 0, gemDrops: 0, oreGems: 0, rocks: 0, oreNodes: 0, xp: 0, depths: 0, visits: 1, stalls: 0, value: 0, tallyBonuses: 0, tallyValue: 0, items: {}, pockets: 0 };
-  let run = calm(startVisit(o.mode, o.seed, gear, o.seam, o.tally, o.worn, o.pocket));
+  let run = calm(startVisit(o.mode, o.seed, gear, o.seam, o.tally, o.worn, o.pocket, o.hearts));
   let floor = run.floor;
   let banned = new Set<number>();
   let lastProgress = 0;
   let t = 0;
   const nextVisit = (): void => {
     out.xp += run.xpGained;
-    run = calm(startVisit(o.mode, o.seed + out.visits * 7919, gear, o.seam, o.tally, o.worn, o.pocket));
+    run = calm(startVisit(o.mode, o.seed + out.visits * 7919, gear, o.seam, o.tally, o.worn, o.pocket, o.hearts));
     out.visits += 1;
     floor = run.floor;
     banned = new Set();
@@ -203,7 +208,7 @@ export function simulateMine(o: MineSimOptions): MineSimResult {
       floor = run.floor;
       banned = new Set();
     }
-    const input = decide(run, detourMax, banned, o.rhythm === true);
+    const input = decide(run, detourMax, banned, o.rhythm === true, o.hearts);
     const before = { x: run.player.x, y: run.player.y };
     run = step(run, input ? [input] : [], DUNGEON_TICK_MS, rng);
     // M3: no falling roof either (a wall vein's rich side lays its cave-in tiles while it is dug).

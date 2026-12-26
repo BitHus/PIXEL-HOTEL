@@ -121,11 +121,11 @@ function build(chunks: readonly Chunk[]): RockPart[] {
 
 type Line = readonly P3[]; // x, y, half width
 /** A dark crack laid over the front (or, turned about, over the back) of the rock. */
-function cracks(body: readonly RockPart[], lines: readonly Line[], back = false): RockPart {
+function cracks(body: readonly RockPart[], lines: readonly Line[], back = false, on: readonly string[] = ['rock']): RockPart {
   const turn = (p: P3): P3 => (back ? [-p[0], p[1], -p[2]] : p);
   const outer = body.filter((b) => b.tone !== 'pebble').flatMap((b) => b.tris.map((t) => t.map(turn) as unknown as Tri));
   // Not over the ore, and not on faces that turn away: there the line would run out into a long smear.
-  const rock = body.filter((b) => b.tone === 'rock').flatMap((b) => b.tris.map((t) => t.map(turn) as unknown as Tri)).filter((t) => normalOf(t)[2] > 0.36);
+  const rock = body.filter((b) => on.includes(b.tone)).flatMap((b) => b.tris.map((t) => t.map(turn) as unknown as Tri)).filter((t) => normalOf(t)[2] > 0.36);
   const pieces = lines.flatMap((line) => {
     const edge = line.map(([x, y, w], i) => {
       const [a, b] = [line[Math.max(0, i - 1)]!, line[Math.min(line.length - 1, i + 1)]!];
@@ -304,6 +304,30 @@ function brilliant(cx: number, y: number, cz: number, r: number): RockPart {
   }
   return { tris, shade: s, tone: 'ore', glow: true };
 }
+
+/** 26 Dec THE HEART OF A VEIN (same family as the sheet): one big stone of pure ore, taller than any node round it, that has burst its shell; the
+ *  shell's pieces lean at its foot and crumbs of ore lie before it. It reads from every side. Cobalt and mithril stand in points. */
+const heartChunks = (kind: string, state: NodeState): Chunk[] => {
+  const points = kind === 'cobalt' || kind === 'mithril';
+  const shell = [ch(-52, 24, 14, 27, 34, 28, 301, { few: true, lean: [-0.15, 0] }), ch(50, 22, 18, 27, 31, 26, 302, { few: true, lean: [0.15, 0] }), ch(4, 12, 44, 34, 18, 18, 303, { few: true }), ch(-30, 28, -34, 34, 38, 26, 304, { few: true })];
+  const crumbs = [peb(-34, 58, 11, 4, { tone: 'ore', glow: true })];
+  if (state === 2) {
+    return points
+      ? [ore(-4, 46, 0, 28, 60, 28, 311, { few: false, lean: [0.2, 0] }), ore(34, 28, 14, 17, 34, 16, 312, { lean: [0.4, 0] }), ...shell.slice(2), ch(-58, 16, 14, 24, 20, 22, 306, { few: true }), ...crumbs]
+      : [ore(-14, 40, 0, 34, 48, 34, 331, { few: false, lean: [-0.1, 0] }), ore(30, 26, 12, 27, 32, 25, 332, { lean: [0.25, 0] }), ...shell.slice(2), ch(-58, 16, 14, 24, 20, 22, 306, { few: true }), ...crumbs];
+  }
+  return points
+    ? [ore(-4, 76, -4, 28, 98, 28, 311, { few: false, lean: [0.12, 0] }), ore(-32, 52, 8, 21, 56, 19, 312, { lean: [-0.32, 0] }), ore(30, 56, 8, 21, 60, 20, 313, { lean: [0.35, 0] }), ore(4, 50, -34, 21, 47, 18, 314, { lean: [-0.15, -0.25] }), ...shell, ...crumbs]
+    : [ore(-10, 82, -6, 38, 70, 36, 331, { few: false, lean: [0.1, 0] }), ore(30, 53, 8, 34, 49, 31, 332, { lean: [0.12, 0] }), ore(-34, 41, 16, 27, 38, 24, 333, { lean: [-0.12, 0] }), ore(6, 47, -34, 32, 44, 22, 334), ...shell, ...crumbs];
+};
+export function heartParts(kind: MineBlockId | string, state: NodeState): RockPart[] {
+  const body = build(heartChunks(kind, state));
+  if (state !== 1) return body;
+  return [...body, cracks(body, FRONT_CRACK.slice(0, 1), false, ['rock', 'ore']), cracks(body, BACK_CRACK.slice(0, 1), true, ['rock', 'ore'])];
+}
+
+/** One crumb of ore that lies on the floor. */
+export const oreCrumb = (): RockPart[] => build([ch(0, 8, 0, 15, 11, 13, 321, { few: true, tone: 'ore', glow: true })]);
 
 /** Everything one node is made of. */
 export function rockParts(kind: MineBlockId | string, state: NodeState): RockPart[] {

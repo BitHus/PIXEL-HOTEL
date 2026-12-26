@@ -1,4 +1,4 @@
-import { addToBag, blockAt, oreQtyOf, digCellCenter, DUNGEON_BLOCK, getMineBlock, runGlintBlocks, type DungeonRun, type MaterialId } from '@pixel-hotel/shared';
+import { addToBag, blockAt, oreQtyOf, digCellCenter, DUNGEON_BLOCK, getMineBlock, heartGuarded, runGlintBlocks, type DungeonRun, type MaterialId } from '@pixel-hotel/shared';
 import { orePair, prospectBlocked } from './prospect.ts';
 
 export interface OreTrace {
@@ -36,7 +36,7 @@ export function oreTraces(run: DungeonRun, lit: ReadonlySet<number>, goal: 'pair
     const kind = dig!.kinds[cell];
     if (kind) {
       const b = getMineBlock(kind);
-      if (b.hard || b.unbreakable) return;
+      if (b.hard || b.unbreakable || heartGuarded(dig, cell)) return; // VEIN HEARTS: never lead to a heart before its vein
       if (!b.filler) {
         const item = b.drop?.item;
         if (!item || (goal === 'pair' && pair.includes(item)) || routes.some(route => route.item === item)) return;

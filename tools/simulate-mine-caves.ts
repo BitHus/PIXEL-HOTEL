@@ -52,3 +52,18 @@ for (const [label, gear, detourMax] of [['bare pickaxe', [], 16], ['bare pickaxe
   console.log(`\nRT5 PUZZLE POCKET, cave floors, ${label}, detour ${detourMax}, ${n} seeds x ${minutes} min`);
   console.log(`  value/h off ${off.value} on ${on.value} (x${(on.value / Math.max(1, off.value)).toFixed(3)}, gate <= 1.05) | ore/h off ${off.ore} on ${on.ore} (x${(on.ore / Math.max(1, off.ore)).toFixed(3)}) | pockets/h ${on.pockets} | depths/h ${off.depths} -> ${on.depths} | stalls ${on.stalls}`);
 }
+
+// VEIN HEARTS (veinHeart.ts): the cave floors without hearts, with every vein dug neatly (heart last) and with every heart taken first, on the
+// same seeds. Gate (veinHeart.test.ts): neat inside +-15% of without; heart first never above neat.
+for (const [label, gear, detourMax] of [['bare pickaxe', [], 16], ['bare pickaxe', [], 40], ['steel pickaxe', ['steel_pickaxe'], 40]] as [string, GearId[], number][]) {
+  console.log(`\nVEIN HEARTS, cave floors, ${label}, detour ${detourMax}, ${n} seeds x ${minutes} min`);
+  let base = { ore: 1, value: 1 };
+  for (const hearts of ['off', 'last', 'first'] as const) {
+    const runs = seeds.map((seed) => simulateMine({ mode: 'cave', seed, gear, detourMax, ms: minutes * 60_000, hearts }));
+    const h = runs.reduce((a, x) => a + x.hours, 0);
+    const per = (f: (x: (typeof runs)[number]) => number): number => Math.round((runs.reduce((a, x) => a + f(x), 0) / h) * 10) / 10;
+    const [ore, value] = [per((x) => x.ore), per((x) => x.value)];
+    if (hearts === 'off') base = { ore, value };
+    console.log(`  ${hearts.padEnd(5)} ore/h ${ore} (x${(ore / base.ore).toFixed(3)}) | value/h ${value} (x${(value / base.value).toFixed(3)}) | gems/h ${per((x) => x.oreGems)} | tally bonuses/h ${per((x) => x.tallyBonuses)} | depths/h ${per((x) => x.depths)} | stalls ${runs.reduce((a, x) => a + x.stalls, 0)}`);
+  }
+}

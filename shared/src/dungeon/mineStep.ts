@@ -38,6 +38,7 @@ import { hollowChest, hollowTap } from './mineHollow.ts';
 import { pouchOnBreak } from './minePouch.ts';
 import { seamBonus } from './mineSeam.ts';
 import { tallyBonus } from './mineTally.ts';
+import { veinHeartOnBreak } from './veinHeart.ts';
 import { wallVeinOnBreak } from './wallVein.ts';
 import { wornHazardDamage } from '../mineGear.ts';
 import { isHarmless } from './moreMobs.ts';
@@ -258,6 +259,9 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
   const at = digCellCenter(cell, r.map.cols);
   const heart = wallVeinOnBreak(r, cell); // M3: the vein in the wall goes on
   if (heart) hooks.addLoot([heart], at);
+  const inSeam = d.seam?.includes(cell) === true; // asked before the heart: taken first, it ends the seam
+  const veinHeart = veinHeartOnBreak(r, cell, kind); // the heart of a big vein: extra ore, and what still stands of the vein crumbles
+  if (veinHeart) hooks.addLoot([veinHeart], at);
   pouchOnBreak(r, cell, kind, at); // SURPRISE LADDER V3 (its own rng: the drops below roll as before)
   // BIG-MINE-1: the hollow's chest (or an RT5 puzzle pocket's) pays its sure contents (items only).
   if (kind === 'hollow_chest') {
@@ -299,7 +303,7 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
   hooks.addLoot(loot, at);
   hooks.gainXp(b.rank === 'common' ? xpFor({ t: 'ore', qty }) : xpFor({ t: 'rare_block' }));
   // RT3: a TODAY'S SEAM node pays ore only, never a gem pile (the seam must not raise the gem income).
-  if (b.gemRank && !d.seam?.includes(cell)) hooks.dropGems(b.gemRank, at);
+  if (b.gemRank && !inSeam) hooks.dropGems(b.gemRank, at);
 }
 
 /** One tick of the cave-in tiles. Returns true when the player was hurt (step.ts checks hp). */

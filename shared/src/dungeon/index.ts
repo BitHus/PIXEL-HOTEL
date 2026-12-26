@@ -52,4 +52,5 @@ export { floorRunes, noRunes, planRunes, runeLabel, runesSealed, runeTick, type 
 export * from './gateChoice.ts';
 export * from './elders.ts';
 export { tallyBonus, tallyBonusFor, tallyCount, tallyLabel, type MineTally } from './mineTally.ts';
+export { heartGuarded, veinHeartAt, type VeinHeart } from './veinHeart.ts';
 export { bagThings, cartBanksHere, cartLabel, isCartDepth, nextCartDepth } from './oreCart.ts';
