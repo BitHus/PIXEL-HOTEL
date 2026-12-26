@@ -101,8 +101,7 @@ export function createCaskPanel(parent: HTMLElement, hooks: CaskHooks, now: () =
     const options = DRINK_TYPES.filter((d): d is typeof d & { id: BaseDrinkId } => isBaseDrinkId(d.id) && (materials[d.id] ?? 0) > 0);
     const pick = picked.get(v.slot);
     const opt = options.find((d) => d.id === pick?.drink) ?? options[0];
-    const label = opt && options.length === 1 ? opt.name : 'free';
-    row.append(iconBox(caskIconUrl(opt?.id ?? 'root_ale', 'fresh'), opt ? '' : 'dim'), el('div', 'tap-head', `Slot ${v.slot + 1}: ${label}`));
+    row.append(iconBox(caskIconUrl(opt?.id ?? 'root_ale', 'fresh'), opt ? '' : 'dim'), el('div', 'tap-head', `Slot ${v.slot + 1}: empty`));
     if (!opt) {
       const aged = TIER_DRINK_TYPES.some((d) => (materials[d.id] ?? 0) > 0);
       row.append(el('div', 'catalog-sub', aged ? 'Only fresh mugs ripen here. The aged mugs in your bag go on a tap.' : 'No brewed drink in your bag. Brew one at a barrel and collect it.'));

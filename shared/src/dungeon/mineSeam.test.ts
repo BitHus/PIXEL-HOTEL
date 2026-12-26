@@ -45,7 +45,7 @@ describe("RT3 today's seam: the day's pick", () => {
 
 describe("RT3 today's seam: a mine visit carries it", () => {
   it('startMine with a time carries that day\'s seam; the seam depth floor has the vein; without a time there is none', () => {
-    const s0 = giveBasicTools(createNewPlayer(undefined, 1000));
+    const s0 = giveBasicTools(createNewPlayer(undefined, 1000), 'pickaxe');
     const state: GameState = { ...s0, player: { ...s0.player, level: 3, xp: 200, mineDeepest: 7 } };
     let day = 20_400;
     while (seamOfDay(day)!.depth !== 4) day++;

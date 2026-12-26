@@ -77,7 +77,8 @@ describe('free-slot recipes (TC 7)', () => {
     expect(CROP_TYPES.find((c) => c.id === 'honey_root')!.spliceOnly).toBe(true);
     expect(FOOD_TYPES.some((f) => f.id === 'root_roast_honey_root')).toBe(true);
   });
-  it('RUN 3D-5 #16: a variant with exactly the inputs of a fixed dish is shadowed (Roast turnip vs Roasted turnip), the rest are not', () => {
+  it('RUN 3D-5 #16: a variant with exactly the inputs of a fixed dish is shadowed (Baked turnip vs Roasted turnip), the rest are not', () => {
+    expect(getFoodType('root_roast_turnip').name).toBe('Baked turnip');
     expect(slotShadowed('root_roast_turnip')).toBe(true);
     expect(slotShadowed('roasted_turnip')).toBe(false);
     expect(slotShadowed('root_roast_potato')).toBe(false);

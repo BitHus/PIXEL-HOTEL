@@ -86,7 +86,7 @@ describe('each land job ticks from its own ledger entries', () => {
   });
   it('fell: a realm tree felled counts, a lakeside tree does not', () => {
     const { s: s1, g } = realmKit();
-    const s0 = giveBasicTools(s1); // TOOLS 21 DEC: chopping needs an axe
+    const s0 = giveBasicTools(s1, 'axe'); // TOOLS 21 DEC: chopping needs an axe
     const q = byId('d_land_fell');
     let s = applyChange(s0, { reason: 'chop', materials: { wood: 2 }, note: 'felled tree 0' }, t0)!;
     expect(questProgress(s, q, day.startMs)).toBe(0);

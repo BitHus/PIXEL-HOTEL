@@ -131,7 +131,7 @@ describe('event hats', () => {
   });
   it('the 10th mine visit unlocks the miner lamp cap', () => {
     const s = { ...base, player: { ...base.player, level: 8, mineVisits: 8 } };
-    const ninth = startMine(s, 1)!;
+    const ninth = startMine(giveBasicTools(s, 'pickaxe'), 1)!;
     expect(clothingCount(ninth.state.player, 'miner_lamp_cap')).toBe(0);
     const tenth = startMine(ninth.state, 2)!;
     expect(tenth.state.player.mineVisits).toBe(10);
@@ -161,7 +161,7 @@ describe('MI-10 + EI-A3 deeds (18 Dec): woodsman, greenfinger, crypt knight, cla
   it('the lakeside chop counts a felled tree', () => {
     let s = base;
     let at = 1000;
-    for (let i = 0; i < 20 && seenCount(s.player.seen, FELLED_KEY) === 0; i++, at += 1000) s = chop(s, 0, at, () => 0.5)!.state;
+    for (let i = 0; i < 20 && seenCount(s.player.seen, FELLED_KEY) === 0; i++, at += 1000) s = chop(giveBasicTools(s, 'axe'), 0, at, () => 0.5)!.state;
     expect(seenCount(s.player.seen, FELLED_KEY)).toBe(1);
   });
   it('splice recipes found earn the leaf jerkin (10) and the vine wrap (25)', () => {

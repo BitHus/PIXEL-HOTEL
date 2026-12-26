@@ -68,7 +68,7 @@
       "keepsakeLines": ["My old basket! You kept it out where I can see it.", "I'll sit by my basket. Feels like a washday, only nicer."],
       "lines": {
         "arrive": ["Sheets are on the line. I'm off duty.", "My hands are pink. My feet are done.", "Odo's cloak is in my tub again."],
-        "fav": ["Roast turnip! You remembered.", "Warm and crisp. Just right."],
+        "fav": ["Roasted turnip! You remembered.", "Warm and crisp. Just right."],
         "plain": ["Lovely. I'd still take a turnip.", "Not bad at all, dear."]
       }
     },

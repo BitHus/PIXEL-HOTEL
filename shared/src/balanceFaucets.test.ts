@@ -260,7 +260,7 @@ describe('GP3-5 axe tiers and the wide hoe: time saved only, no faucet', () => {
   });
   it('items per tree do not depend on the axe: the same rng gives the same loot with every tier', () => {
     const loot = (gear: string[]): unknown => {
-      const base = giveBasicTools(createNewPlayer(undefined, 0));
+      const base = giveBasicTools(createNewPlayer(undefined, 0), 'axe');
       let st: GameState = { ...base, player: { ...base.player, gear: gear as never } };
       for (let i = 0; i < 20; i++) {
         const r = chop(st, 0, 1000 + i * AXE_COOLDOWN_MS, seededRng(11))!;
@@ -273,7 +273,7 @@ describe('GP3-5 axe tiers and the wide hoe: time saved only, no faucet', () => {
     for (const g of [['copper_axe'], ['iron_axe'], ['steel_axe']]) expect(loot(g)).toEqual(hand);
   });
   it('the wide hoe costs one seed per plant: a row of N uses exactly N seeds, plants N, pays no gems', () => {
-    const base = applyChange(giveBasicTools(createNewPlayer(undefined, 0)), { reason: 'debug', materials: { turnip_seed: 9 } }, 0)!;
+    const base = applyChange(giveBasicTools(createNewPlayer(undefined, 0), 'axe'), { reason: 'debug', materials: { turnip_seed: 9 } }, 0)!;
     const farm = base.player.farmRoomId;
     const c = FARM_START_SOIL.c + 2;
     const r = FARM_START_SOIL.r;

@@ -37,7 +37,7 @@ import type { Places3dHooks } from './places3d.ts';
 
 export interface Rooms3dHooks {
   /** TOOLS 21 DEC: a room opened: the place's tool goes in the hand (the park: the rod) or an auto tool is put away. */
-  placeTool?(kind: Room['kind'], quiet?: boolean): void;
+  settleHand?(): void;
   api: GameAPI;
   storage: SaveStorage;
   /** True while the 0-100 guide runs (also before the progress part exists). */
@@ -110,7 +110,7 @@ export function setupRooms3d(h: Rooms3dHooks) {
       h.first.arrived(state.room);
       if (state.room.kind === 'hotel') void api.getPlayer().then((p) => maybeShapeHint(state.room, next, p.hotelRoomId, toast)); // FH-S
       await h.refresh();
-      h.placeTool?.(state.room.kind);
+      h.settleHand?.();
       await roomPanel.refresh();
     },
   });
@@ -170,10 +170,6 @@ export function setupRooms3d(h: Rooms3dHooks) {
     api, ui, scene: h.scene, me, toast, popups: h.popups, afterChange: () => void h.refresh(), ...(toTown ? { toTown } : {}), playing: () => panels.open === null,
     ...(h.surprise ? { surprise: h.surprise } : {}),
     ...(h.castStarted ? { castStarted: h.castStarted } : {}),
-    toolTaken: async (slot) => {
-      await h.refresh();
-      if (slot === 'rod' && view.room.kind === 'lakeside') h.placeTool?.('lakeside', true); // the new rod goes straight into the hand
-    },
     closeUp: () => loadPrefs(h.storage).fishCamera,
     ...(h.warm ? { warm: h.warm } : {}),
     toTavern() {

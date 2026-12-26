@@ -9,7 +9,7 @@ const clock = (): number => t;
 
 function open() {
   const s: GameState = { ...createNewPlayer(undefined, 0), playerCreated: true };
-  const storage = memoryStorage({ [saveKey()]: toSaveText(giveBasicTools(s), 0) });
+  const storage = memoryStorage({ [saveKey()]: toSaveText(giveBasicTools(s, 'rod'), 0) });
   return LocalGameAPI.open(storage, clock, seededRng(3)).api;
 }
 

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import {
   BLOCK_HIT_COOLDOWN_MS, HIT_QUEUE_MAX, hitDueIn, queueHit, BLOCK_REACH, BUILD_CELL, blockInCell, blockKey, blockProblem, blockReachOf, bonusesOf, blockStack, isSoil, blockTapAction, cellOf, getBlockType, getClothing, inReach, isSeedId, plantInCell, plantProblem, rankOf,
-  isPreciousBlock, jewelPlaceLine, PLANT_REFUSALS, PRECIOUS_HOLD_MS, roomBlocksProblem, roomSweepPreview, sweepTierOf, type SweepTier, HAND_KIT, toolKitOf, type ToolKit, roomSongNote, roomToyAt, isTapToy, roomTapToyAt, TOY_BREAK_HOLD_MS, type ToyResult, splice, splicePreciousAsk, isTurnableId, placeFacingFrom, shapeOf as blockShapeOf, topTurnable, turnFacing, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
+  isPreciousBlock, jewelPlaceLine, PLANT_REFUSALS, PRECIOUS_HOLD_MS, roomBlocksProblem, roomSweepPreview, sweepTierOf, type SweepTier, HAND_KIT, toolKitOf, kitInHand, type ToolKit, roomSongNote, roomToyAt, isTapToy, roomTapToyAt, TOY_BREAK_HOLD_MS, type ToyResult, splice, splicePreciousAsk, isTurnableId, placeFacingFrom, shapeOf as blockShapeOf, topTurnable, turnFacing, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { HoldControl, type HoldResult, type HoldTarget } from '../../input/holdControl.ts';
@@ -16,7 +16,7 @@ import { askSplice } from '../../game/spliceDialog.ts';
 import { askPrecious as askPreciousPlace, PRECIOUS_LINE_TOAST } from './preciousAsk3d.ts';
 import { guideBlockEvents, guideEvent } from './guideEvents3d.ts';
 import { fieldCard3dFor } from './fieldCard3d.ts';
-import { createToolFlash, toolInHand } from './toolInHand.ts';
+import { toolInHand } from './toolInHand.ts';
 import { waitImpact } from '../people/strike.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { haptic } from '../core/haptics3d.ts';
@@ -134,7 +134,6 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
   let tier: SweepTier = 'hand';
   /** WG10: the owned tools; a punch shows the picked one in the hand (the hits come back from the rule). */
   let kit: ToolKit = HAND_KIT;
-  const flashTool = createToolFlash(() => me.c);
   const sweepOn = (): boolean => h.sweep?.() ?? true;
   let reachAsked = false;
   const refreshReach = (): void => {
@@ -391,8 +390,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     if ((res.kind === 'cracked' || res.kind === 'broken') && toy) playToy(toy, toyNote);
     if (struck) {
       const topId = was[was.length - 1]!.id;
-      const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(topId, kit, me.c.heldBagTool), reduced: prefersReducedMotion() });
-      flashTool(topId, kit); // WG10
+      const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(topId, kitInHand(kit, me.c.heldBagTool), me.c.heldBagTool), reduced: prefersReducedMotion() });
       await waitImpact(hitMs);
       if (!room || room.id !== before.id) return 'stop'; // left the room meanwhile
       if (!predicted) sound();
