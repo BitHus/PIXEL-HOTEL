@@ -356,8 +356,6 @@ export function bucketParts(full: boolean): ToolPart[] {
 
 /** The watering can: a round iron pot on a broad foot band, open under a thick rim, an arched handle with a leather grip, a stout spout and
  *  a big rose. */
-/** Where the fist closes on the can's back ear. */
-export const CAN_EAR = [-1.0, -0.9] as const;
 export function canParts(): ToolPart[] {
   const sec = ngon(9);
   const rose = Math.PI / 4;
@@ -371,7 +369,7 @@ export function canParts(): ToolPart[] {
     ...([[0, 0], [0.15, 0], [-0.15, 0], [0, 0.15], [0, -0.15]] as const).map(([h, z]) => put(bar([[...at(0.14, h), 0.04, 0.04], [...at(0.19, h), 0.04, 0.04]]), C.ink, [0, 0, z])),
     arm(-1), arm(1),
     ...handBar(0.32, 0.1),
-    // the ear at the back (sheet 'kleingoed'): the can is carried by it
+    // the ear at the back, for tipping it (carried by the leather on top)
     put(bar([[-0.46, -0.66, 0.08, 0.088, 1.15], [-0.86, -0.6, 0.08, 0.088, 1.2], [-1.05, -0.8, 0.08, 0.088, 1.1], [-0.98, -1.1, 0.08, 0.088, 0.95], [-0.52, -1.32, 0.08, 0.088, 0.75]], SQ, [0, 4], true), IRON),
   ];
 }

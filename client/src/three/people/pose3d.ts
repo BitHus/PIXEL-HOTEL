@@ -79,7 +79,7 @@ export interface PoseIn {
   hold?: HoldId | undefined;
   /** The same in the left hand (the mug of the title's keeper), also while the right hand waves. */
   holdL?: HoldId | undefined;
-  /** The hand piece worn in the left hand (WORN_HOLDS knows the big ones). */
+  /** The hand piece worn in the left hand (WORN_HOLDS). */
   worn?: string | undefined;
   /** Wandering Bard hand piece, with the opposite hand free to play. */
   lute?: boolean;
@@ -212,33 +212,50 @@ const SWING: Keys = [
   [1, REST2],
 ];
 
-/** O20 TOOL HOLD (24 Dec, sheet 'gereedschap'): carried upright and OUT to the right, the head turned half to the front, so you see from the
- * front and on a phone which tool it is (pointing forward it was one line on the belly). Found by trying poses against the big head for
- * every tier (dollMoves.test.ts holds it). Also the start and end of every tool strike, so a held press loops without a pop. */
-export const TOOL_HOLD = { armR: [-0.6, 0, 0.64], foreR: [-0.72, 0, 0], handR: [-0.65, 1.18, 1.37] } as const satisfies Key;
+/** O20 TOOL HOLD (GRIP 27 DEC): the elbow bent beside the body, the forearm ahead, the tool upright beside the big head like a stick in
+ * a hand, its working side turned to the front, so it reads from every side (it was held out sideways like a flag, the wrist twisted 1.9 rad).
+ * Found by trying arms and hafts for every tier against the head and the body (grip.test.ts holds it). Also the start and end of every strike. */
+export const TOOL_HOLD = { armR: [-0.7, 0, 0.9], foreR: [-0.7, 0, 0], handR: [-0.136, 0.946, -0.197] } as const satisfies Key;
 /** HAND 25 DEC (sheet 'kleingoed'): where the fist is for everything else you carry. Hanging straight down it vanished under the big head on a
  * phone. The thing's own turn is people/held3d.ts HELD_REST: it stays upright whatever the arm does. */
 export const HOLDS = {
   mug: { arm: [-0.5, 0, 0.72], fore: [-0.6, 0, 0] },
   plate: { arm: [-0.5, 0, 0.7], fore: [-0.75, 0, 0] },
-  can: { arm: [-0.45, 0, 0.6], fore: [-0.6, 0, 0] },
+  helmet: { arm: [-0.5, 0, 0.85], fore: [-0.75, 0, 0] },
+  can: { arm: [-0.35, 0, 0.65], fore: [-0.9, 0, 0] },
   bucket: { arm: [-0.12, 0, 0.55], fore: [-0.2, 0, 0] },
-  broom: { arm: [-0.55, 0, 1.0], fore: [-0.6, 0, 0] },
+  lantern: { arm: [-0.6, 0, 0.6], fore: [-0.8, 0, 0] },
+  broom: { arm: [-1.0, 0, 0.75], fore: [-0.9, 0, 0] },
   ladle: { arm: [-0.55, 0, 0.65], fore: [-0.6, 0, 0] },
-  rod: { arm: [-0.5, 0, 0.6], fore: [-0.65, 0, 0] },
+  lute: { arm: [-0.45, 0, 0.6], fore: [-0.7, 0, 0] },
+  rod: { arm: [-0.5, 0, 0.75], fore: [-0.5, 0, 0] },
 } as const satisfies Record<string, { arm: readonly [number, number, number]; fore: readonly [number, number, number] }>;
 export type HoldId = keyof typeof HOLDS;
-/** The big hand pieces of the wardrobe (LEFT hand, baked into the doll: blocky/slots.ts HAND): the same arm, mirrored, and the wrist turn that
- *  stands each of them up as its right-hand twin does. While the arm works or carries they hang as before. */
-export const WORN_HOLDS: Readonly<Record<string, { readonly as: HoldId; readonly hand: readonly [number, number, number] }>> = {
-  broom: { as: 'broom', hand: [0.97, -0.44, 0.97] },
-  wooden_ladle: { as: 'ladle', hand: [0.26, -0.59, 0.29] },
-  tankard: { as: 'mug', hand: [0.74, 0.59, 0.77] },
+/** The hand pieces of the wardrobe (LEFT hand, baked into the doll: blocky/slots.ts HAND): the arm of a HOLDS line, mirrored, and how the piece stands
+ *  beside the doll (x, y, z turn; its outer side is -x). The hand itself turns to keep it so (Character.levelHeld): a staff swung flat backwards with
+ *  every step until 27 Dec. */
+export const WORN_HOLDS: Readonly<Record<string, { readonly as: HoldId; readonly turn: readonly [number, number, number] }>> = {
+  broom: { as: 'broom', turn: [-0.72, -0.4, -0.08] },
+  wooden_ladle: { as: 'ladle', turn: [-1.17, -0.28, -0.35] },
+  tankard: { as: 'mug', turn: [0, 0.9, 0] },
+  hand_lantern: { as: 'lantern', turn: [0, -0.4, 0] },
+  tallow_lantern: { as: 'lantern', turn: [0, 0.4, 0] },
+  mooring_net: { as: 'bucket', turn: [0, 0.3, 0] },
+  orb_staff: { as: 'rod', turn: [0.1, 0.5, 0] },
+  starseam_lantern: { as: 'rod', turn: [0.05, 0.3, -0.12] },
+  landing_net: { as: 'rod', turn: [0.1, 0.5, 0] },
+  ember_torch: { as: 'rod', turn: [0.12, 0.5, -0.15] },
+  toasting_fork: { as: 'rod', turn: [0.1, 0.6, 0] },
+  hatchet: { as: 'rod', turn: [0.1, 0.7, 0] },
+  mason_trowel: { as: 'rod', turn: [0.1, 0.6, 0] },
+  bouquet: { as: 'plate', turn: [0.15, 0.4, 0] },
+  lute: { as: 'lute', turn: [0, 0.3, 0] },
 };
-/** FIXLIST S-4 SWORD HOLD: the sword (held3d GRIP, the blade continues the forearm for the slash) hung point-down from the hanging arm
- * and dragged through the floor. Now the fist sits low at the side like the tool hold and the wrist turns the blade UP, forward and a
- * little OUT (blade about (0.29, 0.72, 0.63): a ready guard; straight up it crossed the big doll head); the slash starts and ends here. */
-export const SWORD_HOLD = { armR: [-0.1, 0, 0.42], foreR: [-0.9, 0, 0], handR: [-0.5, 0.3, 0.5] } as const satisfies Key;
+/** FIXLIST S-4 SWORD HOLD: a ready guard, the fist in front of the hip, the blade up, forward and a little out, an edge ahead; the slash starts and
+ * ends here. */
+export const SWORD_HOLD = { armR: [-0.5, 0, 0.8], foreR: [-0.9, 0, 0], handR: [-0.207, 0.926, 0.085] } as const satisfies Key;
+/** The wrist rolled a quarter about the blade: a slash that goes flat across still cuts with the edge (the grip has it ready for a blow from above). */
+const FLAT = [Math.PI / 4 - 0.0146, 0.7708, -Math.PI / 2] as const;
 const SWING_HELD: Keys = [[0, { ...REST2, ...SWORD_HOLD }], ...SWING.slice(1, -1), [1, { ...REST2, ...SWORD_HOLD }]];
 /** C2 THE COMBO (22 Dec, crypt fight2): the blow has already landed when these start, so the wind-up is only a blink and the follow-through
  * is HELD: that is the picture you see. 1 = flat across from the sword side, 2 = the way back, out wide, 3 = over the head with the whole
@@ -246,16 +263,16 @@ const SWING_HELD: Keys = [[0, { ...REST2, ...SWORD_HOLD }], ...SWING.slice(1, -1
 const HOLD: Key = { ...REST2, ...SWORD_HOLD };
 const SLASH1: Keys = [
   [0, HOLD],
-  [0.1, { ...REST2, armR: [-1.45, 0.2, 1.3], foreR: [-0.35, 0, 0], handR: [0, 0, 0], chest: [-0.04, 0.45, 0], head: [0, -0.35, 0], armL: [-0.6, 0, -0.4], foreL: [-0.7, 0, 0], hipZ: -0.02 }],
-  [0.32, { ...REST2, armR: [-1.4, -0.2, -0.35], foreR: [-0.05, 0, 0], handR: [0, 0, 0], chest: [0.14, -0.62, 0], head: [-0.04, 0.45, 0], armL: [0.6, 0, -0.6], footR: 0.14, hipZ: 0.03, squash: 0.03 }],
-  [0.68, { ...REST2, armR: [-1.35, -0.2, -0.4], foreR: [-0.1, 0, 0], handR: [0, 0, 0], chest: [0.12, -0.68, 0], head: [-0.03, 0.48, 0], armL: [0.5, 0, -0.55], footR: 0.14, hipZ: 0.025 }],
+  [0.1, { ...REST2, armR: [-1.45, 0.2, 1.3], foreR: [-0.35, 0, 0], handR: FLAT, chest: [-0.04, 0.45, 0], head: [0, -0.35, 0], armL: [-0.6, 0, -0.4], foreL: [-0.7, 0, 0], hipZ: -0.02 }],
+  [0.32, { ...REST2, armR: [-1.4, -0.2, -0.35], foreR: [-0.05, 0, 0], handR: FLAT, chest: [0.14, -0.62, 0], head: [-0.04, 0.45, 0], armL: [0.6, 0, -0.6], footR: 0.14, hipZ: 0.03, squash: 0.03 }],
+  [0.68, { ...REST2, armR: [-1.35, -0.2, -0.4], foreR: [-0.1, 0, 0], handR: FLAT, chest: [0.12, -0.68, 0], head: [-0.03, 0.48, 0], armL: [0.5, 0, -0.55], footR: 0.14, hipZ: 0.025 }],
   [1, HOLD],
 ];
 const SLASH2: Keys = [
   [0, HOLD],
-  [0.1, { ...REST2, armR: [-1.4, -0.3, -0.6], foreR: [-0.2, 0, 0], handR: [0, 0, 0], chest: [0.02, -0.5, 0], head: [0, 0.36, 0], armL: [0.3, 0, -0.45], hipZ: -0.02 }],
-  [0.32, { ...REST2, armR: [-1.4, 0.25, 1.3], foreR: [-0.05, 0, 0], handR: [0, 0, 0], chest: [0.1, 0.6, 0], head: [-0.03, -0.42, 0], armL: [-0.8, 0, -0.45], foreL: [-0.6, 0, 0], footL: 0.14, hipZ: 0.03, squash: 0.03 }],
-  [0.68, { ...REST2, armR: [-1.3, 0.25, 1.4], foreR: [-0.1, 0, 0], handR: [0, 0, 0], chest: [0.08, 0.66, 0], head: [-0.02, -0.46, 0], armL: [-0.7, 0, -0.42], foreL: [-0.6, 0, 0], footL: 0.14, hipZ: 0.025 }],
+  [0.1, { ...REST2, armR: [-1.4, -0.3, -0.6], foreR: [-0.2, 0, 0], handR: FLAT, chest: [0.02, -0.5, 0], head: [0, 0.36, 0], armL: [0.3, 0, -0.45], hipZ: -0.02 }],
+  [0.32, { ...REST2, armR: [-1.4, 0.25, 1.3], foreR: [-0.05, 0, 0], handR: FLAT, chest: [0.1, 0.6, 0], head: [-0.03, -0.42, 0], armL: [-0.8, 0, -0.45], foreL: [-0.6, 0, 0], footL: 0.14, hipZ: 0.03, squash: 0.03 }],
+  [0.68, { ...REST2, armR: [-1.3, 0.25, 1.4], foreR: [-0.1, 0, 0], handR: FLAT, chest: [0.08, 0.66, 0], head: [-0.02, -0.46, 0], armL: [-0.7, 0, -0.42], foreL: [-0.6, 0, 0], footL: 0.14, hipZ: 0.025 }],
   [1, HOLD],
 ];
 const SLASH3: Keys = [
@@ -267,6 +284,19 @@ const SLASH3: Keys = [
   [1, HOLD],
 ];
 const ACTIONS: Readonly<Record<Exclude<ActionGesture, 'chop' | 'punch'>, Keys>> = { swing: SWING, slash1: SLASH1, slash2: SLASH2, slash3: SLASH3 };
+/** The same pose with left and right changed over. */
+function mirrorKey(k: Key): Key {
+  const flip = (v: readonly [number, number, number]): readonly [number, number, number] => [v[0], -v[1], -v[2]];
+  const out: Record<string, unknown> = { ...k, footL: k.footR, footR: k.footL };
+  for (const n of ['chest', 'head'] as const) if (k[n]) out[n] = flip(k[n]);
+  for (const n of ['arm', 'fore', 'hand'] as const) {
+    const [l, r] = [k[`${n}L`], k[`${n}R`]];
+    if (r) out[`${n}L`] = flip(r);
+    if (l) out[`${n}R`] = flip(l);
+    else delete out[`${n}R`];
+  }
+  return out as Key;
+}
 interface StrikeKeys {
   rest: Key;
   wind: Key;
@@ -289,6 +319,9 @@ const FIST_STRIKE: StrikeKeys = {
   recoil: { armR: [-1.4, 0, -0.1], foreR: [-0.35, 0, 0], handR: [0, 0, 0], chest: [0.1, -0.3, 0], head: [-0.03, 0.24, 0], armL: [0.2, 0, -0.4], foreL: [-1.2, 0, 0], footR: 0.12, hipZ: 0.02, squash: 0.02 },
 };
 
+/** The same jab with the left fist: the right one holds a thing. */
+const FIST_LEFT: StrikeKeys = { rest: mirrorKey(FIST_STRIKE.rest), wind: mirrorKey(FIST_STRIKE.wind), hit: mirrorKey(FIST_STRIKE.hit), recoil: mirrorKey(FIST_STRIKE.recoil) };
+
 /** Writes a strike `ms` into its play (timing from people/strike.ts) onto o, scaled by amp (0 = the rest pose). */
 function playStrike(o: Pose, ms: number, durMs: number, S: StrikeKeys, amp: number, walk: number): void {
   const T = strikeTiming(durMs);
@@ -302,7 +335,7 @@ function playStrike(o: Pose, ms: number, durMs: number, S: StrikeKeys, amp: numb
 const REEL_ARM: Key = { armL: [-0.95, 0, 0.35], foreL: [-0.5, 0, 0.1], handL: [0, 0, 0] };
 const READY: Key = { ...REEL_ARM, armR: [-0.87, 0.11, -0.52], foreR: [0, 0, 0], handR: [0.75, -0.16, 0.21], chest: [0, 0.25, 0], head: [-0.02, -0.22, 0], footL: 0.05, hipZ: 0, hipY: 0 };
 /** Waiting: the rod low over the water, the look along the line. */
-const ANGLE: Key = { ...REEL_ARM, armR: [-0.85, 0.1, -0.5], foreR: [0, 0, 0], handR: [0.95, -0.03, 0.31], chest: [0.03, 0.25, 0], head: [0.05, -0.22, 0], footL: 0.05, hipZ: 0, hipY: 0 };
+const ANGLE: Key = { ...REEL_ARM, armR: [-0.85, 0.1, -0.5], foreR: [0, 0, 0], handR: [1.0, -0.03, 0.31], chest: [0.03, 0.25, 0], head: [0.05, -0.22, 0], footL: 0.05, hipZ: 0, hipY: 0 };
 /** The bite: a start backwards, shoulders up, the rod tight in both hands. */
 const BITE: Key = { ...REEL_ARM, armR: [-0.79, 0.16, -0.51], foreR: [0, 0, 0], handR: [0.93, -0.11, 0.21], chest: [-0.28, 0.2, 0], head: [0.16, -0.18, 0], footL: 0.08, footR: -0.03, hipZ: -0.03, hipY: 0, squash: -0.07 };
 /** The reel: giving line (leaning after the fish) .. the fish pulls hard (weight on the back foot, the whole doll leans away, rod up). */
@@ -325,17 +358,6 @@ const CAST: Keys = [
 const TAP: Key = { armR: [-1.75, 0, 0.75], foreR: [-0.35, 0, -0.25], handR: [0, 0, 0], armL: [-1.0, 0, -0.1], foreL: [-0.5, 0, 0], handL: [0, 0, 0], chest: [0.08, -0.12, 0.08], head: [-0.05, 0.06, -0.05], footL: 0.2, footR: 0.2, hipZ: 0.2 };
 /** Pulled: the arm comes down with the lever, the whole doll hangs its weight on it and looks into the mug. */
 const TAP_PULL: Key = { ...TAP, armR: [-1.3, 0, 0.5], foreR: [-0.8, 0, -0.2], chest: [0.16, 0.14, -0.06], head: [0.1, -0.1, 0.04], hipZ: 0.17, squash: 0.05 };
-/** The same pose with left and right changed over. */
-function mirrorKey(k: Key): Key {
-  const flip = (v: readonly [number, number, number]): readonly [number, number, number] => [v[0], -v[1], -v[2]];
-  const out: Record<string, unknown> = { ...k, footL: k.footR, footR: k.footL };
-  for (const n of ['chest', 'head'] as const) if (k[n]) out[n] = flip(k[n]!);
-  for (const n of ['arm', 'fore', 'hand'] as const) {
-    out[`${n}L`] = flip(k[`${n}R`]!);
-    out[`${n}R`] = flip(k[`${n}L`]!);
-  }
-  return out as Key;
-}
 const [TAP_LEFT, TAP_PULL_LEFT] = [mirrorKey(TAP), mirrorKey(TAP_PULL)];
 
 /** Smooth 0..1 pulse that is on for a part of a slow cycle (for idle glances). */
@@ -435,6 +457,40 @@ function swimPose(r: Pose['rot'], t: number, swim: number, go: number): void {
   mix(r.head, -0.04 - 0.16 * go, r.head.y, 0);
 }
 
+/** The gestures done with what the right hand holds: that hand does not keep its hold (HOLDS, TOOL_HOLD) while they play. */
+const WITH_HELD: ReadonlySet<Gesture> = new Set<Gesture>(['swing', 'chop', 'slash1', 'slash2', 'slash3', 'cast', 'angle', 'bite', 'reel', 'land', 'showfish', 'toast', 'knit', 'death']);
+/** Both hands (or the working one) are needed: a tool is put away for as long as it lasts. */
+const EMPTY_HANDS: ReadonlySet<Gesture> = new Set<Gesture>(['holdup', 'pour', 'stir']);
+/** Played by the right hand alone. */
+const RIGHT_HANDED: ReadonlySet<Gesture> = new Set<Gesture>(['wave', 'talk', 'drum', 'call', 'eat', 'drink', 'kiss', 'point', 'bow']);
+export const usesHeld = (g: Gesture, id?: HoldId): boolean => WITH_HELD.has(g) || EMPTY_HANDS.has(g) || (g === 'drink' && id === 'mug');
+/** The thing in the hand is out of sight during this gesture. */
+export const putsAway = (g: Gesture | null, id?: HoldId): boolean => g !== null && EMPTY_HANDS.has(g) && !(g === 'stir' && id === 'ladle');
+
+/** The arms round what they hold, standing, walking or seated. */
+function holdPose(r: Pose['rot'], p: PoseIn): void {
+  const w = p.state === 'idle' ? p.walkMix : 0;
+  // O20: the tool arm only bobs a little with the stride.
+  if (p.tool || p.sword) {
+    const H = p.sword ? SWORD_HOLD : TOOL_HOLD;
+    const s = w > 0 ? Math.sin(p.phase) * w : 0;
+    r.armR = j(H.armR[0] - s * 0.1, H.armR[1], H.armR[2]);
+    r.foreR = j(H.foreR[0] + Math.cos(2 * p.phase - 3.2) * 0.07 * w, H.foreR[1], H.foreR[2]);
+    r.handR = j(...H.handR);
+  }
+  // HAND 25 DEC: the arm out with what it carries, rocking a little with the stride.
+  for (const side of ['R', 'L'] as const) {
+    const id = side === 'R' ? p.hold : (p.holdL ?? (p.worn && !p.lute ? WORN_HOLDS[p.worn]?.as : undefined));
+    if (!id) continue;
+    const { arm, fore } = HOLDS[id];
+    const m = side === 'R' ? 1 : -1;
+    const s = w > 0 ? Math.sin(p.phase) * w * m : 0;
+    r[`arm${side}`] = j(arm[0] - s * 0.09, arm[1] * m, arm[2] * m);
+    r[`fore${side}`] = j(fore[0] + Math.cos(2 * p.phase - 3.2) * 0.05 * w, fore[1] * m, fore[2] * m);
+    r[`hand${side}`] = j();
+  }
+}
+
 export function poseFor(p: PoseIn): Pose {
   const o = blank();
   const r = o.rot;
@@ -523,26 +579,6 @@ export function poseFor(p: PoseIn): Pose {
       add(r.cape, 0.2 + 0.14 * pace + lag * 0.09);
     }
     if (p.swim) swimPose(r, t + p.seed, p.swim, p.stroke ?? 0);
-    // O20: a tool rests on the shoulder; the right arm only bobs a little with the stride.
-    if ((p.tool || p.sword) && !p.carry) {
-      const H = p.sword ? SWORD_HOLD : TOOL_HOLD;
-      const s = w > 0 ? Math.sin(p.phase) * w : 0;
-      r.armR = j(H.armR[0] - s * 0.1, H.armR[1], H.armR[2]);
-      r.foreR = j(H.foreR[0] + Math.cos(2 * p.phase - 3.2) * 0.07 * w, H.foreR[1], H.foreR[2]);
-      r.handR = j(...H.handR);
-    }
-    // HAND 25 DEC: the arm out with what it carries, rocking a little with the stride.
-    for (const side of ['R', 'L'] as const) {
-      const worn = side === 'L' && !p.gesture && p.worn ? WORN_HOLDS[p.worn] : undefined;
-      const id = side === 'R' ? p.hold : (p.holdL ?? worn?.as);
-      if (!id || p.carry) continue;
-      const { arm, fore } = HOLDS[id];
-      const m = side === 'R' ? 1 : -1;
-      const s = w > 0 ? Math.sin(p.phase) * w * m : 0;
-      r[`arm${side}`] = j(arm[0] - s * 0.09, arm[1] * m, arm[2] * m);
-      r[`fore${side}`] = j(fore[0] + Math.cos(2 * p.phase - 3.2) * 0.05 * w, fore[1] * m, fore[2] * m);
-      r[`hand${side}`] = j(...(worn?.hand ?? []));
-    }
     if (p.lute && p.state === 'idle' && !p.carry && !p.gesture && !w && !p.tool && !p.sword && (p.air ?? 0) < 0.02) {
       // Bring the soundboard across the chest. Two soft strokes, then rest on the strings.
       const beat = (t + p.seed * 0.37) % 4;
@@ -557,6 +593,7 @@ export function poseFor(p: PoseIn): Pose {
       r.head.y *= 0.25;
     }
   }
+  if (p.state !== 'lie' && !p.carry) holdPose(r, p);
   // ---- arms busy: carrying the tray or a gesture ----
   if (p.carry && p.state !== 'lie') {
     r.armL.x = r.armR.x = -0.95;
@@ -567,6 +604,9 @@ export function poseFor(p: PoseIn): Pose {
     r.armR.y = 0.2;
     r.handL.z = r.handR.z = 0;
   }
+  const holding = !p.carry && p.state !== 'lie' && (p.tool || p.sword || p.hold !== undefined);
+  const kept = holding && p.gesture && !usesHeld(p.gesture, p.hold) ? { arm: r.armR, fore: r.foreR, hand: r.handR } : null;
+  if (kept) [r.armR, r.foreR, r.handR] = [{ ...r.armR }, { ...r.foreR }, { ...r.handR }];
   if (p.gesture) r.handR.z = 0;
   switch (p.gesture) {
     case 'wave': {
@@ -780,7 +820,7 @@ export function poseFor(p: PoseIn): Pose {
     case 'punch': {
       // O20: one strike fitted into the gesture's time (the tool's cooldown); loops while held without a time.
       const durMs = (p.gdur ?? ACTION_MS[p.gesture] / 1000) * 1000;
-      playStrike(o, (p.gt ?? 0) * 1000, durMs, p.gesture === 'chop' ? TOOL_STRIKE : FIST_STRIKE, Math.min(1, Math.max(0, p.amp ?? 1)), p.walkMix);
+      playStrike(o, (p.gt ?? 0) * 1000, durMs, p.gesture === 'chop' ? TOOL_STRIKE : kept ? FIST_LEFT : FIST_STRIKE, Math.min(1, Math.max(0, p.amp ?? 1)), p.walkMix);
       break;
     }
     case 'death': {
@@ -831,6 +871,19 @@ export function poseFor(p: PoseIn): Pose {
       // EMOTES 3D (4 Dec): laugh, the four dances, blow kiss and star jump (people/emotePoses.ts); lying never emotes.
       if (isEmoteGesture(p.gesture) && p.state !== 'lie') applyEmote(o, p.gesture, p.gt ?? 0, p.state === 'sit');
       break;
+  }
+  if (kept) {
+    // GRIP 27 DEC: a full hand keeps its hold; the free one waves, points and eats (a waved pickaxe went through the head).
+    if (RIGHT_HANDED.has(p.gesture!)) {
+      r.armL = j(r.armR.x, -r.armR.y, -r.armR.z);
+      r.foreL = j(r.foreR.x, -r.foreR.y, -r.foreR.z);
+      r.handL = j(r.handR.x, -r.handR.y, -r.handR.z);
+      r.head.y *= -1;
+      r.head.z *= -1;
+    }
+    r.armR = kept.arm;
+    r.foreR = kept.fore;
+    r.handR = kept.hand;
   }
   if (!o.lap && p.state === 'idle') {
     // The cloth gives way: a leg in front lifts the front of the skirt, one behind the back.
