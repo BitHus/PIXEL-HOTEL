@@ -295,6 +295,13 @@ export class RealmRoadFolk3d {
     this.boxes = batch.count - from;
   }
 
+  /** NEAR CUE (core/nearCue.ts): the two who have something to say (the walkers only pass by). */
+  talkers(): { id: string; x: number; y: number; z: number; talking: boolean }[] {
+    if (!this.group.visible) return [];
+    return this.figs.filter((f) => f.kind !== 'walker' && f.shown)
+      .map((f) => ({ id: f.kind, x: f.x, y: f.y, z: f.z, talking: this.bubbles?.talking(this.anchors[f.kind as RoadFolkKind]) ?? false }));
+  }
+
   /**
    * A tap at screen `at`: a road folk under it, with the avatar within ROAD_TALK_R blocks, says its next line in a bubble over its
    * head (reading pace; a tap while it talks is swallowed). True = the tap was used.

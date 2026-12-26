@@ -20,6 +20,8 @@ export interface HotelProps {
   readonly group: THREE.Group;
   /** The hotel piece or landing door under a ray (invisible boxes), or null. */
   pick(ray: THREE.Raycaster): HotelHit | null;
+  /** NEAR CUE: every piece with a tap box: where it stands and how big it is (units). */
+  things(): { hit: HotelHit; x: number; z: number; hw: number; hd: number; h: number }[];
   /** Per frame: the wall pieces hide while their back wall is cut away; sparks fly. */
   update(backWallsShow: boolean): void;
   /** GH-NEXT lobby life: a tap on the fire bowl sends a burst of sparks up (none with reduced motion). False = no fire here. */
@@ -170,6 +172,11 @@ export function buildHotelProps(parent: THREE.Object3D, scene: PublicScene, door
       const hit = ray.intersectObjects(hits.children, false)[0];
       return (hit?.object.userData.hit as HotelHit | undefined) ?? null;
     },
+    things: () =>
+      (hits.children as THREE.Mesh<THREE.BoxGeometry>[]).map((m) => {
+        const { width, height, depth } = m.geometry.parameters;
+        return { hit: m.userData.hit as HotelHit, x: m.position.x, z: m.position.z, hw: width / 2, hd: depth / 2, h: m.position.y + height / 2 };
+      }),
     update(show) {
       wall.visible = show;
       if (!sparkMesh.visible) return;

@@ -179,7 +179,10 @@ import { BUCKET_TOOL, createRealmWater3d, WATER_REFUSALS } from './realmWater3d.
 import { gaugeCast } from './gaugeCast.ts';
 import { CAN_TOOL, createRealmWatering3d } from './realmWatering3d.ts';
 import { gatePlan, type GatePlan } from './gardenGatePlan.ts';
-import { pickWay } from './landWays.ts';
+import { pickWay, type WayPick } from './landWays.ts';
+import { personCue } from '../core/cueShapes.ts';
+import type { Cue, CueAct } from '../core/nearCue.ts';
+import type { CueStage } from '../core/nearCue3d.ts';
 import { setupBlockUndo3d } from '../game/blockUndo3d.ts';
 import { lifeFlags } from '../../api/lifeFlags.ts';
 import { createRainfall3d } from './rainfall3d.ts';
@@ -1950,6 +1953,36 @@ export function setupRealm3d(h: Realm3dHooks) {
   return {
     get active(): boolean {
       return active;
+    },
+    /** NEAR CUE (core/nearCue3d.ts): the ways off the land and the people by the road. Blocks and plants have the yellow aim box. */
+    cueStage(): CueStage | null {
+      if (!active || !walker) return null;
+      const feet = walker.feet;
+      return {
+        key: 'realm', scene, toScreen: (p) => cam.toScreen(p), me: { x: feet.x, z: feet.z }, walking: walker.walking,
+        cues: () => {
+          const out: Cue[] = [];
+          const way = (p: WayPick, id: string, act: CueAct): void => {
+            const mid = p.box.getCenter(new THREE.Vector3());
+            const half = p.box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+            out.push({ id, x: p.cell.x + 0.5, z: p.cell.z + 0.5, y: p.cell.y, hw: 0.4, hd: 0.4, top: Math.max(1.2, p.box.max.y - p.cell.y), over: { x: mid.x, z: mid.z }, act,
+              body: { x: mid.x, z: mid.z, hw: half.x, hd: half.z, h: Math.max(0.3, p.box.max.y - p.cell.y) } });
+          };
+          const gate = portal?.gate.picks[0];
+          if (gate) way(gate, 'gate', 'home');
+          // The two openings stand first in the list: the mine mouth, then the crypt steps (wayDown3d.ts).
+          const seen = new Set<string>();
+          for (const p of h.wayDown?.picks ?? []) {
+            const key = `${p.cell.x},${p.cell.z}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            const plan = h.wayDown?.plan;
+            way(p, `way:${key}`, plan && plan.mine.x === p.cell.x && plan.mine.z === p.cell.z ? 'pickaxe' : 'down');
+          }
+          for (const f of roadFolk.talkers()) out.push({ ...personCue(`road:${f.id}`, { x: f.x * 32, y: f.z * 32 }), y: f.y, quiet: f.talking });
+          return out;
+        },
+      };
     },
     /** COMING HOME (game/homeGo3d.ts): walks up beside the nearest of these plants (realm keys of their soil); a step of the player cancels it. */
     walkToPlants(keys: readonly string[]): void {

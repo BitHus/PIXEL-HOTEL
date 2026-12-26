@@ -237,7 +237,7 @@ export type TavernClientEvent =
   /** 2.27 ON THE HOUSE: a seated guest got a free mug (renown 0 = the night's cap reached or no night). */
   | { t: 'treat'; guestId: number; item: MaterialId; renown: number }
   /** G2: the avatar stands at the taps and waits for the player to hold the pour (pourHeld). */
-  | { t: 'pour_ready'; guestId: number; item: MaterialId; standUid: number }
+  | { t: 'pour_ready'; /** NO_GUEST (0) = the player chose the tap, the mug is for the tray (pourAt). */ guestId: number; item: MaterialId; standUid: number; slot: number }
   /** G2: the pour was released: the grade of the fill (a perfect one pays a tip on delivery). */
   | { t: 'poured'; grade: 'under' | 'perfect' | 'over' }
   /** The order was put on the guest's table spot. */
@@ -631,6 +631,8 @@ export interface GameAPI extends RealmGameAPI {
   serveGuest(guestId: number): Promise<boolean>;
   /** A9 THE TRAVELLING BARD (bardVisit.ts): the player stayed for a whole set of a tune he teaches; it goes into Player.seen. False = refused (not in the tavern, not a taught tune, known already). */
   learnBardTune(tuneId: string): Promise<boolean>;
+  /** POUR AT THE TAP (26 Dec): walk to this tap and wait there to pour (event 'pour_ready'): for a guest who ordered its drink, else for the tray. False = busy, empty tap, full tray, no way. */
+  pourAt(standUid: number, slot: number): Promise<boolean>;
   /** G2: the avatar waits at the taps (event 'pour_ready'); the player held the pour for heldMs (capped) on the tap `pick` (default: the first tap holding the drink). Takes the mug; false = nothing to pour. */
   pourHeld(heldMs: number, pick?: { standUid: number; slot: number }): Promise<boolean>;
   /** COD-1: the player taps a guest who waits for something on the tray: the avatar carries exactly ONE matching mug to their table (a dish goes by itself). False = no matching mug or no way. */
