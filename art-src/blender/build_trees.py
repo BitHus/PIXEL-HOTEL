@@ -283,6 +283,7 @@ for i, name in enumerate(order):
     y, x = divmod(i, GRID)
     for k, pic in ((0, img), (3, cold)): atlas[(y + k) * TILE:(y + k + 1) * TILE, x * TILE:(x + 1) * TILE] = pic
 atlas[:4, :4] = 1  # plain white: everything without a picture
+# The game reads leaves.webp: npx sharp-cli or sharp(png).webp({ lossless: true, exact: true, effort: 6 }), then remove the PNG (same pixels, a quarter smaller).
 png(os.path.join(CLIENT, 'assets', 'models', 'leaves.png'), atlas)
 for name, c in S.items():
     for lod in range(4):

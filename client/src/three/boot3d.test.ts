@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { posterHtml, stylesAfterPicture } from '../../startPicture.ts';
 
 const read = (rel: string): string => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 
@@ -23,5 +24,31 @@ describe('first load split', () => {
   it('the shared rules package is free of import side effects (the bundler keeps only the rules a chunk uses)', () => {
     const pkg = JSON.parse(read('../../../shared/package.json')) as { sideEffects?: unknown };
     expect(pkg.sideEffects).toBe(false);
+  });
+});
+
+describe('the start picture (26 Dec)', () => {
+  const assets = fileURLToPath(new URL('../assets', import.meta.url));
+
+  it('stands in the page itself, before any script or style sheet has to come in', () => {
+    const built = '<head>\n  <link rel="stylesheet" crossorigin href="./assets/a.css">\n</head>';
+    const page = stylesAfterPicture(posterHtml(read('../../three.html').replace('</head>', () => built.slice(7)), assets));
+    const splash = page.indexOf('id="boot-splash"');
+    expect(splash).toBeGreaterThan(0);
+    expect(page.slice(0, splash).match(/data:image\/webp;base64,/g)).toHaveLength(2); // the night sky and the title's scene
+    expect(page.slice(0, splash)).not.toContain('rel="stylesheet"');
+    expect(page.match(/rel="stylesheet"/g)).toHaveLength(2); // style.css and the built one, both after the picture
+    expect(page.indexOf('a.css')).toBeGreaterThan(splash);
+    expect(page).not.toContain('<!--start-picture');
+  });
+
+  it('stays small: a phone waits for the whole page before its scripts run', () => {
+    expect(posterHtml(read('../../three.html'), assets).length).toBeLessThan(90_000);
+  });
+
+  it('the title brings no sound code, error card or save rules along: they load behind it', () => {
+    for (const f of ['./boot3d.ts', './title/title3d.ts', './title/titleSound.ts', './title/introText.ts', './core/webglCheck.ts']) {
+      expect(read(f), f).not.toMatch(/from '[^']*(audio3d|bootError|introCopy|safeLoad)\.ts'/);
+    }
   });
 });

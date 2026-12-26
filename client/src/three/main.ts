@@ -30,7 +30,8 @@ import { setupPhoto3d } from './photo/photo3d.ts';
 import { runCharMaker3d } from './charMaker/charMaker3d.ts';
 import { addOldHandSetting } from './game/oldHand3d.ts';
 import { openGame3d } from './core/boot.ts';
-import { showBootError, showNoWebgl, webglAvailable } from './core/bootError.ts';
+import { showBootError, showNoWebgl } from './core/bootError.ts';
+import { webglAvailable } from './core/webglCheck.ts';
 import { installCrashGuard } from './core/crashGuard3d.ts';
 import { installButtonSpring } from './core/buttonSpring3d.ts';
 import { setCameraSnap } from './core/cameraPrefs.ts';
@@ -101,7 +102,7 @@ import type { Realm3d } from './realm/realm3d.ts';
 import { setupDowsing3d } from './game/dowsing3d.ts';
 import { setupPlacedMark3d } from './game/placedMark3d.ts';
 import { RoomView3d } from './room/roomView.ts';
-import { runTitle3d } from './title/title3d.ts';
+import { runTitle3d, titleGone } from './title/title3d.ts';
 import { playArrival3d } from './title/arrival3d.ts';
 import { registerShapeWorld, registerWorld } from './world.ts';
 import { askGoSquare, squareEnabled } from './square/squareFlag.ts';
@@ -136,7 +137,7 @@ async function start(): Promise<void> {
   const storage3d = plateTrial ? sandboxStorage(prefixedStorage(browserStorage())) : prefixedStorage(browserStorage());
   runWorldEpoch(storage3d, pageSearch(), Date.now()); // GREAT RESET (api/epoch.ts): an old-world save moves to an archive key, then a new game
   startStepTimings(storage3d, performance.now()); // 2.1
-  const game = await openGame3d(storage3d, Date.now, Math.random, () => runCharMaker3d(ui), (a) => (opened = a), startChoice(storage3d));
+  const game = await openGame3d(storage3d, Date.now, Math.random, () => { const made = runCharMaker3d(ui); titleGone(); return made; }, (a) => (opened = a), startChoice(storage3d));
   // START BEHIND YOUR BAR (trial, game/startBar3d.ts): a new bar-start game begins its guide at the tap and its first evening.
   if (game.fresh === 'bar') beginBarStart(storage3d);
   else if (game.fresh) clearBarStart(storage3d);
@@ -711,6 +712,7 @@ async function start(): Promise<void> {
     fishShot: () => lake.shot(),
     ticks: [bagLift, (now) => nearCue.update(now), (now) => dog?.tick(now), recipes.tick, (now) => first.serving(now, mugFor()), (now) => first.orders(now, tavern.store.view.guests.filter((g) => g.phase === 'order' && g.order !== null), !roomAway() && !tavern.pour.closeUp && !me.c.walking && !rig.freeLooking && !build.busy && panels.open === null), (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => stationWork.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
   });
+  requestAnimationFrame(() => requestAnimationFrame(titleGone)); // the first frame is drawn: the title's last picture goes
   // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).
   // CR2 (cold reader 8 Dec): a player who never served a guest stays in the tavern (renown 0); the square is a later guide step.
   const servedAny = game.fresh === null && squareEnabled() && (await api.getTavern()).renown.renown > 0;
@@ -727,5 +729,6 @@ async function start(): Promise<void> {
 start().catch((e: unknown) => {
   console.error('The game could not start', e);
   opened?.halt();
+  titleGone();
   showBootError(prefixedStorage(browserStorage()));
 });

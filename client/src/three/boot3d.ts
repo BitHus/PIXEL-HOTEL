@@ -1,45 +1,51 @@
-// FIRST LOAD (coder 20 Dec, docs/NOTES.md FIRST LOAD): the 3D page's start script. It loads only what the title needs, shows the title,
-// and fetches the game (main.ts and everything it wires) in the background while the player looks at the title. main.ts is unchanged:
-// it repeats the same start calls (each runs once) and its runTitle3d() gets the title already on screen. A phone sees the title
-// seconds sooner; the game code arrives during the title. Play tapped before the game code is in: the start-up look (three.html's
-// night blue + candle dots) shows under the title's warm fade until it is.
+// FIRST LOAD (coder 20 Dec, 2nd round 26 Dec, docs/NOTES.md FIRST LOAD): the 3D page's start script. three.html already shows a picture of the
+// title (no script needed); this loads only what the live title needs, shows it over that picture, and then fetches the sound, the error card
+// and the game (main.ts and everything it wires) while the player looks at the title. main.ts repeats the same start calls (each runs once)
+// and its runTitle3d() gets the title already on screen. Play tapped before the game code is in: the title stays, with the candle dots.
 import '../api/previewStorageInstall.ts';
 // The UI skin and its fonts first, as in main.ts: the title's Play button and line use the game font (var(--font), ui.css).
 import './styles3d.ts';
 import { browserStorage } from '../api/saveStorage.ts';
-import { audio3d } from './audio/audio3d.ts';
-import { showBootError, webglAvailable } from './core/bootError.ts';
 import { installButtonSpring } from './core/buttonSpring3d.ts';
 import { prefixedStorage } from './core/storage3d.ts';
+import { webglAvailable } from './core/webglCheck.ts';
 import { runTitle3d } from './title/title3d.ts';
+import { loadTitleSound } from './title/titleSound.ts';
 
-let gameIn = false;
-let waitDots: HTMLElement | null = null;
+let gameIn: () => void = () => {};
+const ready = new Promise<void>((ok) => (gameIn = ok));
+
+// Everything is asked for BEFORE the title is built: building it keeps a slow phone busy for a second, and the line would lie idle.
+// The error card first: it must be there when the big download fails.
+const card = import('./core/bootError.ts').catch(() => null);
+loadTitleSound().catch(() => undefined); // main.ts brings the same sound code: without it that load fails too and shows the card
+const game = import('./main.ts');
 
 if (webglAvailable()) {
-  // The same three calls as main.ts before its title (Play springs and buzzes; the title music wakes on the first tap).
-  installButtonSpring();
-  audio3d.start();
-  audio3d.setPlace('title');
-  runTitle3d()
-    .then(() => {
-      if (gameIn) return;
-      waitDots = document.createElement('div');
-      waitDots.id = 'boot-splash';
-      waitDots.setAttribute('aria-hidden', 'true');
-      waitDots.append(document.createElement('i'), document.createElement('i'), document.createElement('i'));
-      document.body.appendChild(waitDots);
-    })
-    // A title that cannot start: main.ts gets the same failed promise and shows its error card.
-    .catch(() => undefined);
+  installButtonSpring(); // Play springs and buzzes, as in main.ts
+  // A title that cannot start: main.ts gets the same failed promise and shows its error card.
+  runTitle3d(document.body, ready).catch(() => undefined);
 }
-import('./main.ts')
-  .then(() => {
-    gameIn = true;
-    waitDots?.remove();
-  })
-  .catch((e: unknown) => {
-    console.error('The game could not load', e);
-    waitDots?.remove();
-    showBootError(prefixedStorage(browserStorage()));
-  });
+game.then(gameIn).catch(async (e: unknown) => {
+  console.error('The game could not load', e);
+  const errors = await card;
+  if (errors) errors.showBootError(prefixedStorage(browserStorage()));
+  else plainCard();
+});
+
+/** The line dropped before even the error card was in: the plainest card, with nothing to load. The save is untouched. */
+function plainCard(): void {
+  const box = document.createElement('div');
+  box.id = 'boot-error';
+  box.setAttribute('role', 'alert');
+  box.style.cssText = 'position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;background:#181425;color:#ead4aa;font:16px/1.4 system-ui,sans-serif;text-align:center';
+  const p = document.createElement('p');
+  p.textContent = 'The game could not load. Check your connection and try again. Your save is safe.';
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = 'Try again';
+  b.style.cssText = 'min-height:48px;padding:8px 24px;border:2px solid #b86f50;border-radius:8px;background:#3e2731;color:#ead4aa;font:inherit';
+  b.addEventListener('click', () => location.reload());
+  box.append(p, b);
+  document.body.append(box);
+}

@@ -69,18 +69,6 @@ export function showBootError(storage: SaveStorage, parent: HTMLElement = docume
 export const NO_WEBGL_TITLE = 'This device cannot draw the game';
 export const NO_WEBGL_TEXT = 'The game needs WebGL, and this browser does not offer it right now. Your save is safe. Try another browser, turn on hardware acceleration, or try again.';
 
-/** True when a WebGL context can be made (a throwaway canvas). */
-export function webglAvailable(): boolean {
-  try {
-    const c = document.createElement('canvas');
-    const gl = c.getContext('webgl2') ?? c.getContext('webgl');
-    gl?.getExtension('WEBGL_lose_context')?.loseContext();
-    return gl !== null;
-  } catch {
-    return false;
-  }
-}
-
 export function showNoWebgl(parent: HTMLElement = document.body): void {
   const screen = document.createElement('div');
   screen.id = 'no-webgl';

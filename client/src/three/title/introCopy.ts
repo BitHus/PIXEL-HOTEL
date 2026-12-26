@@ -1,20 +1,8 @@
 // INTRO POLISH (ui 15 Dec): every word of the new-game path in one place (title -> character maker -> arrival; FH-S: no room step), short and
 // warm, plus the pure timings of the arrival (camera glide, welcome line at reading pace). No DOM, no rules: tested in introCopy.test.ts.
 import { readingMs } from '@pixel-hotel/shared';
+export { INTRO_TEXT } from './introText.ts';
 import regularsData from '../../../../shared/data/regulars.json';
-
-/** The words of the intro screens. Lines stay at most 8 words (FIRST HOUR rule), buttons at most 3. */
-export const INTRO_TEXT = {
-  titleTag: 'Your own cosy tavern awaits',
-  play: 'Play',
-  makerTitle: 'Make your character',
-  step1: 'Your tavern keeper',
-  nameLabel: 'Name',
-  namePlaceholder: 'Your name',
-  nameMissing: 'Pick a name first.',
-  keepHint: 'The top and legs you pick are yours.',
-  go: 'Open my tavern',
-} as const;
 
 /** The regular who says the first warm line in the tavern (the first of regulars.json: Hob Wicket, the miller). */
 export function welcomeSpeaker(): { name: string; role: string } {
