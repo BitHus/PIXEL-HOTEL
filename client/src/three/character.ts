@@ -9,7 +9,7 @@ import { U } from './kit.ts';
 import { prefersReducedMotion } from './core/drawer3d.ts';
 import { figureOf } from './people/figure3d.ts';
 import { bodyMesh, loadBody, onBody } from './people/body3d.ts';
-import { fistOf, HELD_REST, HELD_TIP, heldModel, HOLD_FIST, holdOf, isSword, ROD_CRANK, ROD_CRANK_GRIP, ROD_JOINT, ROD_SEGS, STRIKE_TOOLS, type ToolShapes } from './people/held3d.ts';
+import { fistOf, HELD_REST, HELD_TIP, heldModel, HOLD_FIST, holdOf, isSword, lowRestOf, ROD_CRANK, ROD_CRANK_GRIP, ROD_JOINT, ROD_SEGS, STRIKE_TOOLS, type ToolShapes } from './people/held3d.ts';
 /** Scratch for Character.bendHeld. */
 const BEND_V = new THREE.Vector3();
 const BEND_AXIS = new THREE.Vector3();
@@ -54,6 +54,9 @@ const SKIRT_Y = 0.02;
 const HEM_DROP = 0.33;
 const HEM_OUT = 0.31;
 
+/** Raising a rested tool (inside the wind-up of a blow) and lowering it again, seconds. */
+const LOW_UP_S = 0.1;
+const LOW_DOWN_S = 0.48;
 const LEVEL_Q = new THREE.Quaternion();
 const TURN_Q = new THREE.Quaternion();
 const TURN_E = new THREE.Euler();
@@ -121,6 +124,9 @@ export class Character {
   /** HAND 25 DEC: how the thing sits in the fist of a working arm, and 0..1 how much it hangs in its own rest turn instead (HELD_REST). */
   private readonly heldGrip = new THREE.Quaternion();
   private heldLevel = 1;
+  /** REST 27 DEC: 0 = up for work, 1 = lowered to its rest (held3d.ts lowRestOf); and until when it stays up (s). */
+  private low = 1;
+  private workUntil = 0;
   /** 0..1: the wardrobe's hand piece stands as WORN_HOLDS says (0 = the lute is being played). */
   private wornLevel = 1;
   private leftId: HeldId | null = null;
@@ -357,6 +363,8 @@ export class Character {
       this.bone('handR').add(this.heldObj);
       this.heldGrip.copy(this.heldObj.quaternion);
       this.heldLevel = 1;
+      this.low = 1;
+      this.workUntil = 0;
     }
     this.showHeld();
   }
@@ -372,8 +380,27 @@ export class Character {
     this.bone('handL').add(this.leftObj);
   }
 
+  /** REST 27 DEC: a blow raises the tool within its wind-up, the rest lowers it calmly once the work is done. Returns the eased 0..1. */
+  private lowHeld(dt: number, t: number): number {
+    const rest = lowRestOf(this.heldId);
+    if (!rest) return 0;
+    if (this.gest && usesHeld(this.gest)) this.workUntil = t + rest.stay;
+    this.low = Math.min(1, Math.max(0, this.low + (t < this.workUntil ? -dt / LOW_UP_S : dt / LOW_DOWN_S)));
+    return this.low * this.low * (3 - 2 * this.low);
+  }
+
   /** What is carried keeps its own turn (a mug never tips over), whatever the arm does; a broom or rod follows the arm while it works. */
-  private levelHeld(dt: number, lute: boolean): void {
+  private levelHeld(dt: number, lute: boolean, low: number): void {
+    const down = lowRestOf(this.heldId);
+    if (this.heldObj && down) {
+      // Two halves: rest to straight ahead, straight ahead to the working grip. So it always swings up in front, never through the body.
+      LEVEL_Q.copy(this.bone('hips').quaternion).multiply(this.bone('chest').quaternion);
+      LEVEL_Q.multiply(TURN_Q.setFromEuler(TURN_E.set(0, -this.bone('chest').rotation.y, 0))); // it turns with the body, but its lean does not tip it
+      LEVEL_Q.multiply(this.bone('armR').quaternion).multiply(this.bone('foreR').quaternion).multiply(this.bone('handR').quaternion).invert();
+      TURN_Q.copy(LEVEL_Q).multiply(down.via);
+      if (low <= 0.5) this.heldObj.quaternion.copy(this.heldGrip).slerp(TURN_Q, low * 2);
+      else this.heldObj.quaternion.copy(TURN_Q).slerp(LEVEL_Q.multiply(down.turn), low * 2 - 1);
+    }
     const rest = this.heldId && !this.heldBend ? HELD_REST[this.heldId] : undefined;
     if (this.heldObj && rest) {
       this.heldLevel += ((rest.stay || !this.gest || !usesHeld(this.gest, holdOf(this.heldId)) ? 1 : 0) - this.heldLevel) * Math.min(1, dt * (this.gest ? gestureBlend(this.gest) : 30));
@@ -538,7 +565,8 @@ export class Character {
     const lute = BLOCKY_CHARACTERS && this.look.hand === 'lute' && !this.heldId && this.state === 'idle' && !moving && !prefersReducedMotion();
     const full = this.handFull;
     this.showHeld();
-    const target = poseFor({ state: this.state, gesture: this.gest, carry: this.carrying, phase: this.phase, t, gt: t - this.gestAt, seed: this.seed, walkMix: this.walkMix * (1 - this.swimMix), swim: this.swimMix, stroke: this.walkMix, stride: this.stride, step: BLOCKY_CHARACTERS ? hemStep(this.look) : 1, st: t - this.satAt, tool: full && this.heldId !== null && STRIKE_TOOLS.includes(this.heldId), sword: full && isSword(this.heldId), hold: this.heldBend || !full ? undefined : holdOf(this.heldId), holdL: holdOf(this.leftId), worn: this.look.hand ?? undefined, lute, gdur: Number.isFinite(this.gestUntil) ? this.gestUntil - this.gestAt : undefined, amp: this.gestAmp, pull: this.pull, left: this.left, air: this.air });
+    const low = this.lowHeld(dt, t);
+    const target = poseFor({ low, state: this.state, gesture: this.gest, carry: this.carrying, phase: this.phase, t, gt: t - this.gestAt, seed: this.seed, walkMix: this.walkMix * (1 - this.swimMix), swim: this.swimMix, stroke: this.walkMix, stride: this.stride, step: BLOCKY_CHARACTERS ? hemStep(this.look) : 1, st: t - this.satAt, tool: full && this.heldId !== null && STRIKE_TOOLS.includes(this.heldId), sword: full && isSword(this.heldId), hold: this.heldBend || !full ? undefined : holdOf(this.heldId), holdL: holdOf(this.leftId), worn: this.look.hand ?? undefined, lute, gdur: Number.isFinite(this.gestUntil) ? this.gestUntil - this.gestAt : undefined, amp: this.gestAmp, pull: this.pull, left: this.left, air: this.air });
     if (BLOCKY_CHARACTERS && (BLOCKY.id === 'dA' || BLOCKY.soft)) {
       seatLegs(target.rot, this.state === 'sit', this.look.shoesStyle, k, this.bone('thighL'), this.bone('thighR'), hemStep(this.look) < 1);
     }
@@ -556,7 +584,7 @@ export class Character {
       a.z += (b.z - a.z) * q;
       this.bone(n as JointName).rotation.set(a.x, a.y, a.z);
     }
-    this.levelHeld(dt, lute);
+    this.levelHeld(dt, lute, low);
     // The soft body: pressed flat it grows wider. A seated skirt lies down over the lap.
     this.cur.squash += (target.squash - this.cur.squash) * k;
     this.cur.lap += (target.lap - this.cur.lap) * k;

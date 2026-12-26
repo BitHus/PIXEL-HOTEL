@@ -5,7 +5,7 @@ import { guestLook, HOTEL_WALK_SPEED } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { ISO_PITCH } from '../core/isoCamera.ts';
 import { lookOf, ramp4, type HeldId } from '../people/look3d.ts';
-import { isSword, STRIKE_TOOLS } from '../people/held3d.ts';
+import { isSword, lowTrial, STRIKE_TOOLS } from '../people/held3d.ts';
 import { strikeTiming } from '../people/strike.ts';
 import { Sheet, SPOT, tile, type LightId } from './shotKit.ts';
 
@@ -34,9 +34,13 @@ export function gripSheet(ids: readonly string[], light: LightId, size = 170): s
   const cols = 8;
   const high = 26 + yaws.length * size;
   const sheet = new Sheet(cols * size, ids.length * high);
-  ids.forEach((name, n) => {
+  ids.forEach((title, n) => {
     const y0 = n * high;
-    sheet.text(name, 6, y0 + 18, '#fff6e0', 16);
+    sheet.text(title, 6, y0 + 18, '#fff6e0', 16);
+    // 'low:axe' = the trial rest (held3d.ts lowTrial)
+    const name = title.replace(/^low:/, '');
+    lowTrial.clear();
+    if (name !== title) for (const k of ['sword', 'pickaxe', 'axe']) lowTrial.add(k);
     const worn = name.startsWith('worn:') ? name.slice(5) : null;
     const id = (worn ? 'mug' : name) as HeldId;
     // a fair skin and a dark coat: the fist stays apart from leather, wood and iron
@@ -73,5 +77,6 @@ export function gripSheet(ids: readonly string[], light: LightId, size = 170): s
     shot('wave', (c, run) => { c.gesture('wave'); run(0.6); });
     shot('sit', (c, run) => { c.sit(c.pos, 0, 0.45); run(1.5); });
   });
+  lowTrial.clear();
   return sheet.url();
 }

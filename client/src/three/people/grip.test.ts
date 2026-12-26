@@ -8,7 +8,7 @@ import { BlockyBuilder } from './blocky/builder.ts';
 import { PALM } from './blocky/attach.ts';
 import { buildBlocky } from './blocky/figure.ts';
 import { BLOCKY } from './blocky/proportions.ts';
-import { fistOf, GRIP, heldModel } from './held3d.ts';
+import { fistOf, GRIP, heldModel, lowTrial } from './held3d.ts';
 import { lookOf, type HeldId, type Look } from './look3d.ts';
 import { WORN_HOLDS, type Gesture } from './pose3d.ts';
 
@@ -134,6 +134,76 @@ describe('one grip point per thing, one hand anchor', () => {
       const long = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3()).y / tall;
       expect(long, id).toBeGreaterThan(0.5);
       expect(long, id).toBeLessThan(0.9);
+    }
+  });
+
+  /** Highest and lowest point of the thing (world), and how deep it is in the skirt and trunk (a box round the doll). */
+  const span = (d: Doll): { top: number; low: number; body: number } => {
+    const o = { top: -Infinity, low: Infinity, body: 0 };
+    const v = new THREE.Vector3();
+    const chest = d.c.root.getObjectByName('chest')!;
+    const hand = d.held.getWorldPosition(new THREE.Vector3());
+    d.held.traverse((m) => {
+      if (!(m instanceof THREE.Mesh)) return;
+      const at = (m.geometry as THREE.BufferGeometry).getAttribute('position');
+      for (let i = 0; i < at.count; i++) {
+        v.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld);
+        o.top = Math.max(o.top, v.y);
+        o.low = Math.min(o.low, v.y);
+        if (v.distanceTo(hand) < 0.16) continue;
+        chest.worldToLocal(v);
+        if (v.y < BLOCKY.torsoH && v.y > -0.6) o.body = Math.max(o.body, Math.min(BLOCKY.torsoW / 2 - Math.abs(v.x), BLOCKY.torsoD / 2 - Math.abs(v.z)));
+      }
+    });
+    return o;
+  };
+  const restsLow = (id: HeldId, move: Gesture): void => {
+    const d = doll(id);
+    const head = (): number => d.c.root.getObjectByName('head')!.getWorldPosition(new THREE.Vector3()).y;
+    const resting = (): void => {
+      const s = span(d);
+      expect(s.low, `${id} off the floor`).toBeGreaterThan(-0.02);
+      expect(s.low, `${id} by the feet`).toBeLessThan(move === 'slash1' ? 0.5 : 0.22);
+      expect(s.top, `${id} never up beside the face`).toBeLessThan(head() + BLOCKY.headH * 0.55);
+      expect(s.body, `${id} clear of the body`).toBeLessThan(0.02);
+    };
+    d.run(0.5, resting);
+    d.c.walk([{ x: 0, y: 0 }, { x: 0, y: 1e5 }]);
+    d.run(1.2, resting);
+    d.c.gesture('wave');
+    d.run(0.5);
+    resting();
+    // it comes up inside the wind-up, swings in front of the body, and goes down again without a jump
+    d.c.gesture(null);
+    d.c.stop();
+    d.run(0.5);
+    const tip = new THREE.Vector3();
+    let was: THREE.Vector3 | null = null;
+    let up = false;
+    d.c.gesture(move, 400);
+    d.run(0.4, () => { up ||= span(d).top > head() + 0.2; expect(span(d).low, `${id} through the floor on the way`).toBeGreaterThan(-0.03); });
+    expect(up, `${id} raised to work`).toBe(true);
+    let jump = 0;
+    d.run(3.5, () => {
+      d.held.localToWorld(tip.set(0, 0.7, 0));
+      if (was) jump = Math.max(jump, tip.distanceTo(was));
+      was = tip.clone();
+    });
+    expect(jump, `${id} lowered smoothly`).toBeLessThan(0.16);
+    resting();
+  };
+  it('REST 27 DEC (owner: the shovel was bad): a shovel at rest is a staff, blade by the feet; up only to dig', () => {
+    for (const id of ['shovel', 'shovel_copper', 'shovel_steel'] as const) restsLow(id, 'chop');
+  });
+  it('the trial rests (?rest=sword,pickaxe,axe) keep the same rules', () => {
+    const was = [...lowTrial];
+    for (const k of ['sword', 'pickaxe', 'axe']) lowTrial.add(k);
+    try {
+      for (const id of ['pickaxe', 'pickaxe_copper', 'pickaxe_iron', 'pickaxe_steel', 'axe', 'axe_copper', 'axe_iron', 'axe_steel'] as const) restsLow(id, 'chop');
+      for (const id of ['sword', 'fight_sword', 'fight_sword_copper', 'fight_sword_iron', 'fight_sword_mithril'] as const) restsLow(id, 'slash1');
+    } finally {
+      lowTrial.clear();
+      for (const k of was) lowTrial.add(k);
     }
   });
 

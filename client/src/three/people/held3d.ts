@@ -11,6 +11,7 @@ import { axeLean, axeParts, broomParts, bucketParts, canParts, eyeParts, ladleLe
 import type { HeldId } from './look3d.ts';
 import { HOLDS, type HoldId } from './pose3d.ts';
 import { PALM } from './blocky/attach.ts';
+import { pageSearch } from '../../api/pageQuery.ts';
 
 type Add = (geo: THREE.BufferGeometry, c: PaletteName | THREE.Material, x: number, y: number, z: number, rx?: number, rz?: number) => void;
 const metal = (c: PaletteName): THREE.Material => matLook(c, { rough: 0.45, metal: 0.45 });
@@ -335,6 +336,27 @@ export const HELD_REST: Partial<Record<HeldId, { readonly turn: THREE.Quaternion
   broom: { turn: turned(0, 0.5, -0.12) },
   ladle: { turn: turned(-0.45, -1.1, 0.1), stay: true },
   rod: { turn: turned(-0.2, 0.75, -0.32).multiply(turned(-ROD_TILT, 0, 0)) },
+};
+/** REST 27 DEC (owner: "the shovel is bad"): nobody stands about with a shovel up beside the face. A long tool at rest is carried like a walking staff,
+ *  its working end down by the feet, and only comes up to work (Character.lowHeld). `turn` = how it stands beside the doll (as HELD_REST), `via` = the
+ *  way up and down: out in front, clear of the head and the legs; `stay` = seconds it stays up after the last blow, so a row of blows never dips. */
+export interface LowRest { readonly turn: THREE.Quaternion; readonly via: THREE.Quaternion; readonly stay: number }
+const DOWN = new THREE.Vector3(0, -1, 0);
+/** A tool built along +y, turned so its end points along (x, y, z) and rolled by `roll` about its own length. */
+const along = (x: number, y: number, z: number, roll: number): THREE.Quaternion =>
+  new THREE.Quaternion().setFromUnitVectors(DOWN, new THREE.Vector3(x, y, z).normalize()).multiply(turned(0, 0, Math.PI)).multiply(turned(0, roll, 0));
+const STAFF_VIA = [0.55, 0, 1] as const;
+const LOW: Partial<Record<HeldId, LowRest>> = {
+  shovel: { turn: along(0.18, -1, 0.68, 0.35), via: along(...STAFF_VIA, 0.35), stay: 0.7 },
+  pickaxe: { turn: along(0.18, -1, 0.6, 0.9), via: along(...STAFF_VIA, 0.9), stay: 0.7 },
+  axe: { turn: along(0.18, -1, 0.6, -0.9), via: along(...STAFF_VIA, -0.9), stay: 0.7 },
+  sword: { turn: along(0.4, -1, 1.95, 1.2), via: along(...STAFF_VIA, 1.2), stay: 2.5 },
+};
+/** TRIAL (the owner chooses): the same low rest for these too. `?rest=sword,pickaxe,axe` on a local host. */
+export const lowTrial = new Set<string>((new URLSearchParams(pageSearch()).get('rest') ?? '').split(','));
+export const lowRestOf = (id: HeldId | null): LowRest | undefined => {
+  const base = isSword(id) ? 'sword' : id;
+  return base === 'shovel' || (base !== null && lowTrial.has(base)) ? LOW[base] : undefined;
 };
 /** The arm pose that goes with it. */
 export const holdOf = (id: HeldId | null): HoldId | undefined => (id === 'bucket_full' ? 'bucket' : id !== null && id in HOLDS ? (id as HoldId) : undefined);
