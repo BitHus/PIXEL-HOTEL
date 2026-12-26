@@ -19,7 +19,6 @@ import { cullDolls } from './squareQuadrants.ts';
 import { townCull } from './squareCull.ts';
 import { mergeDollShadows } from './dollShadows3d.ts';
 import { followTownBlock } from './townFade3d.ts';
-import { festivalSignPose } from './squareFestival3d.ts';
 import { AWNING_BACK, AWNING_EDGE, AWNING_FRONT } from './stallAwning3d.ts';
 import { booth, COUNTER_H, PLAIN_BOOTH, SELLER_STEP, SELLER_Z, SMALL_SIGN } from './stallBooths3d.ts';
 import { bakeStall } from './stallBake.ts';
@@ -311,12 +310,6 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
     if (front) add(APRON_BADGE.w, APRON_BADGE.h, 0, STALL_W / 2, front.y, front.z);
     add(APRON_BADGE.w, APRON_BADGE.h, Math.PI, STALL_W / 2, back.y, back.z);
   });
-  if (fest && !fest.stallOnly) {
-    const pose = festivalSignPose(fest);
-    const g = atlasPlane(pose.w, pose.h, atlas.word[0]!);
-    g.translate(pose.x, pose.y, pose.z);
-    planes.push(g);
-  }
   // BIG-ALL-6: the event stall wears the festival's word board on its canopy's front edge (the same atlas row: 0 new texture).
   if (ev) {
     const g = atlasPlane(1.6, 0.4, atlas.word[0]!);
