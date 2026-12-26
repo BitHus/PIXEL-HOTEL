@@ -113,11 +113,11 @@ export function openCrust(g: G, y: number, fill: C, a: C = 'sand', b: C = 'tan',
   put(g, new THREE.CircleGeometry(r * 0.86, 14), fill, 0, y + 0.036, 0, true).rotation.x = -Math.PI / 2;
 }
 // ---- the cut open dishes (sheet gerechten3d-1) ----
-const [GOLDEN, GOLDEN_DEEP, SEARED, CHARRED, PEEL, PEEL_DARK] = ['#efb653', '#e2a03f', '#cf7f2e', '#a1501f', '#7d3a78', '#6a3066'].map((c) => solid(c, 0.85)) as [C, C, C, C, C, C];
-/** Half a roasted turnip of radius `r`: the purple peel below, the cut face up (+y) with seared streaks and a charred edge. */
+const [GOLDEN, GOLDEN_DEEP, SEARED, CHARRED, PEEL_LIT, PEEL, PEEL_DARK] = ['#efb653', '#e2a03f', '#cf7f2e', '#a1501f', '#a24fa0', '#8f4190', '#7a357a'].map((c) => solid(c, 0.85)) as [C, C, C, C, C, C, C];
+/** Half a roasted turnip of radius `r`: the round purple peel below and as a broad lip round the cut face, the cut face up (+y) with seared streaks and a charred edge. */
 export function turnipHalf(g: G, r: number): THREE.Group {
-  return skin(group(g), ([[0, -0.86], [0.72, -0.6], [1, -0.06], [0.93, 0.12], [0.7, 0.15], [0, 0.17]] as const).map(([a, y]): Station => [a * r, y * r]), 12,
-    (b, k) => (b < 3 ? (b === 1 && k % 3 === 0 ? PEEL_DARK : PEEL) : b === 3 ? (k % 4 === 1 ? CHARRED : k % 4 === 2 ? SEARED : GOLDEN) : k % 6 === 4 ? GOLDEN_DEEP : GOLDEN), true);
+  return skin(group(g), ([[0, -0.95], [0.74, -0.68], [1, -0.08], [0.84, 0.17], [0.62, 0.19], [0, 0.2]] as const).map(([a, y]): Station => [a * r, y * r]), 12,
+    (b, k) => (b < 3 ? (b === 2 ? PEEL_LIT : b === 1 && k % 3 === 0 ? PEEL_DARK : PEEL) : b === 3 ? (k % 4 === 1 ? CHARRED : k % 4 === 2 ? SEARED : GOLDEN) : k % 6 === 4 ? GOLDEN_DEEP : GOLDEN), true);
 }
 /** A thick wedge of pumpkin pie on y = 0, its tip to -x: smooth filling on a thin base, a raised crust behind with a fat crimped edge. */
 export function pieWedge(g: G): THREE.Group {

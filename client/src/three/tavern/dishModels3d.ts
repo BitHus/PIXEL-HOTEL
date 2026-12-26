@@ -33,11 +33,11 @@ const DISHES: Readonly<Record<string, Dish>> = {
     // three cut halves in their own juice, the seared faces up to you, one sprig on top (sheet gerechten3d-1)
     plate(g);
     put(g, new THREE.CircleGeometry(0.118, 12), solid('#a5602b', 0.85), 0, Y + 0.002, 0.012, true).rotation.x = -FLAT;
-    set(turnipHalf(g, 0.083), -0.08, Y + 0.063, 0.042, -0.45, 0, 0.62);
-    set(turnipHalf(g, 0.083), 0.08, Y + 0.063, 0.042, 0.45, 0, 0.62);
-    set(turnipHalf(g, 0.083), 0, Y + 0.078, -0.07, 0, 0, 0.6);
+    set(turnipHalf(g, 0.083), -0.082, Y + 0.074, 0.04, -0.75, 0, 0.36);
+    set(turnipHalf(g, 0.083), 0.082, Y + 0.074, 0.04, 0.75, 0, 0.36);
+    set(turnipHalf(g, 0.083), 0, Y + 0.088, -0.075, 0, 0, 0.42);
     for (const [turn, lean, l, c] of [[0.35, 0.45, 0.05, 'green'], [2.8, 0.45, 0.05, 'green'], [1.55, 1.1, 0.046, 'lime'], [4.7, 0.3, 0.046, 'forest']] as const)
-      leaf(g, c, 0.034 * Math.cos(turn) * Math.cos(lean), Y + 0.092 + 0.034 * Math.sin(lean), 0.012 - 0.034 * Math.sin(turn) * Math.cos(lean), turn, lean, l, 0.68);
+      leaf(g, c, 0.034 * Math.cos(turn) * Math.cos(lean), Y + 0.1 + 0.034 * Math.sin(lean), 0.012 - 0.034 * Math.sin(turn) * Math.cos(lean), turn, lean, l, 0.68);
   },
   // ---- the kitchen chain (dough and raw krokets lie on the prep table until you collect them) ----
   dough: (g) => {
@@ -528,8 +528,8 @@ function rootRoast(g: G, id: Veg): void {
   const thin = ({ carrot: 0.036, leek: 0.024, honey_root: 0.05 } as Record<string, number>)[id];
   if (id === 'turnip') {
     // cut and seared like roasted_turnip, two halves
-    set(turnipHalf(g, 0.088), -0.075, Y + 0.066, -0.015, -0.35, 0, 0.55);
-    set(turnipHalf(g, 0.088), 0.085, Y + 0.066, -0.02, 0.4, 0, 0.55);
+    set(turnipHalf(g, 0.088), -0.088, Y + 0.078, -0.015, -0.6, 0, 0.36);
+    set(turnipHalf(g, 0.088), 0.092, Y + 0.078, -0.02, 0.6, 0, 0.36);
   } else if (thin) {
     set(veg(g, id, 0.2), -0.11, Y + thin, -0.07, 0.1, -FLAT);
     set(veg(g, id, 0.16), -0.1, Y + thin * 0.8, 0.045, -0.1, -FLAT);
