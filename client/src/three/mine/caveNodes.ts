@@ -36,7 +36,7 @@ const BODY: Readonly<Record<string, Tones>> = {
 const ORE: Readonly<Record<string, Tones>> = {
   coal: ['#0d0b14', '#262337', '#5a6078'],
   copper: ['#8c2c12', '#de5f22', '#ffab5c'],
-  iron: ['#484b5c', '#7b8096', '#c3c8d8'],
+  iron: ['#3a1b15', '#67382b', '#a06a52'],
   silver: ['#747e8c', '#bcc5d0', '#ffffff'],
   gold_rock: ['#a66a10', '#e2aa24', '#ffe38a'],
   cobalt: ['#1a37a8', '#3a66ea', '#9db8ff'],
@@ -46,7 +46,7 @@ const ORE: Readonly<Record<string, Tones>> = {
   diamond: ['#3f8fc0', '#93dcf2', '#ffffff'],
 };
 /** How far the ore shines by itself (a rarer one more), so it reads outside the lantern light. */
-const GLOW: Readonly<Record<string, number>> = { coal: 0.22, copper: 0.34, iron: 0.36, silver: 0.3, gold_rock: 0.3, cobalt: 0.36, mithril: 0.55, crystal: 0.75, gold_vein: 0.6, diamond: 0.6 };
+const GLOW: Readonly<Record<string, number>> = { coal: 0.22, copper: 0.34, iron: 0.2, silver: 0.3, gold_rock: 0.3, cobalt: 0.36, mithril: 0.55, crystal: 0.75, gold_vein: 0.6, diamond: 0.6 };
 
 function paint(parts: readonly RockPart[], tones: (tone: string) => Tones, glow: number): THREE.BufferGeometry {
   const n = parts.reduce((a, p) => a + p.tris.length * 3, 0);

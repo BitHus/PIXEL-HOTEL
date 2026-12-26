@@ -1,9 +1,8 @@
-// VEIN HEARTS, 3D side, pure (no three.js, tested): where the colour trail on the floor lies, the sign and the words of the choice, and the
+// VEIN HEARTS, 3D side, pure (no three.js, tested): where the colour trail on the floor lies, the words when it breaks, and the
 // order in which a vein crumbles. The rules are shared/src/dungeon/veinHeart.ts.
-import { getMineBlock, heartGuarded, type DungeonRun, type MineBlockId, type RunEvent } from '@pixel-hotel/shared';
+import { type DungeonRun, type MineBlockId, type RunEvent } from '@pixel-hotel/shared';
 import { itemName } from '../../ui/itemLinks.ts';
 import { cellHash } from './mineLayout.ts';
-import type { ForkSign } from './wallVeins.ts';
 
 /** One mark of the trail (world units): a stain in the rock floor, or a crumb of the ore itself. */
 export interface TrailMark {
@@ -20,7 +19,7 @@ export interface TrailMark {
 export const STAIN: Readonly<Partial<Record<MineBlockId, string>>> = {
   coal: '#0f0c16',
   copper: '#2fa884',
-  iron: '#b8481f',
+  iron: '#7a3a24',
   silver: '#c9d3e2',
   gold_rock: '#d99a1e',
   cobalt: '#d8568f',
@@ -47,22 +46,6 @@ function marksOn(cell: number, cols: number, kind: MineBlockId, near: number): T
 /** The marks of every heart that still stands (none for a taken one: the trail never leads to an empty spot). */
 export function trailMarks(run: DungeonRun): TrailMark[] {
   return (run.dig?.hearts ?? []).flatMap((h) => h.trail.flatMap((cell, i) => marksOn(cell, run.map.cols, h.kind, (i + 1) / h.trail.length)));
-}
-
-/** How close (world units) the sign over a heart shows. */
-const SIGN_NEAR = 2.6;
-
-/** The sign over the heart beside you while the rest of its vein stands and nothing was hit yet: what taking it now costs. Null = no sign. */
-export function heartSign(run: DungeonRun, seen: ReadonlySet<number>, ax: number, az: number): ForkSign[] | null {
-  const d = run.dig;
-  const cols = run.map.cols;
-  const far = (c: number): number => Math.hypot((c % cols) + 0.5 - ax, Math.floor(c / cols) + 0.5 - az);
-  const h = (d?.hearts ?? []).filter((x) => seen.has(x.cell) && !d!.hits[x.cell] && far(x.cell) <= SIGN_NEAR && heartGuarded(d, x.cell) > 0).sort((a, b) => far(a.cell) - far(b.cell))[0];
-  if (!h) return null;
-  const b = getMineBlock(h.kind);
-  if (b.hard && !run.player.minesMithril) return null; // the first blow says what it needs
-  const n = heartGuarded(d, h.cell);
-  return [{ cell: h.cell, item: b.drop!.item, title: 'Rich heart', line: `Dig it last, or ${n} crumble${n === 1 ? 's' : ''}`, risky: true }];
 }
 
 /** The line when a heart broke. */
