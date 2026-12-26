@@ -688,8 +688,6 @@ export interface DungeonRun {
   foeMoves?: true;
   /** SET PAIRS (duos.ts): set only on a run started with DUOS_ENABLED: every floor's packs are pairs that cover each other. */
   duos?: true;
-  /** EVERY RUN DIFFERENT (config/cryptVariety.ts): set only on a run started with it: shapes, finds and the full list of moods. */
-  varied?: true;
   /** C5 PACKS (fight2Packs.ts; fight2 life runs started with the switch): this floor's packs. Missing = none. */
   packs?: PackState[];
   /** D2 C3: this floor's breakables (life runs only). */
@@ -722,7 +720,8 @@ export interface DungeonRun {
   pockets?: true;
   /** TWO SHAFTS (mineShafts.ts): a cave visit started with them offers two shafts at every ladder (missing = none, as before). */
   shafts?: true;
-  /** EVERY RUN ANOTHER MINE (mineVariety.ts): a cave visit started with it has a mood, drawn floors and specials (missing = none, as before). */
+  /** EVERY RUN DIFFERENT, set only on a run started with it (missing = as before). A crypt run (config/cryptVariety.ts): shapes, finds, all moods.
+   *  A cave visit (mineVariety.ts): a mood, drawn floors and specials. */
   varied?: true;
   /** SURPRISE LADDER V3 (minePouch.ts): the loot pouches of a mine visit started with them (missing = none, as before). */
   pouches?: PouchState;
