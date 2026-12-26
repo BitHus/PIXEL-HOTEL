@@ -93,6 +93,8 @@ describe('the farm through the GameAPI', () => {
     expect((await again.getPlayer()).materials.potato_stew).toBe(1);
     const food = 'potato_stew';
     // Into the dungeon with the food in the lunch box; eat it to heal.
+    await again.forge('basic_sword');
+    await again.holdTool('weapon');
     const run = await again.dungeonStart([food]);
     expect(run?.player.food).toEqual([food]);
     expect((await again.getPlayer()).materials[food]).toBeUndefined();

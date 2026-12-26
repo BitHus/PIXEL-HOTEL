@@ -75,7 +75,7 @@ it('keeps weekly counter claims through a restart and rejects a stale exchange a
 
 it('fishes the sea only on the beach, for no gems', async () => {
   let at = 1_000;
-  const first = giveBasicTools({ ...createNewPlayer(undefined, 0), playerCreated: true });
+  const first = giveBasicTools({ ...createNewPlayer(undefined, 0), playerCreated: true }, 'rod');
   const storage = memoryStorage({ [saveKey()]: toSaveText(first, 0) });
   const api = LocalGameAPI.open(storage, () => at, seededRng(7)).api;
   const from = { x: 11.5 * 32, y: 34.5 * 32 };

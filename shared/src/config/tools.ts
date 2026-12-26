@@ -6,6 +6,7 @@
 export const TOOLS_REQUIRED = true;
 
 /** THE HAND (vault 03 Ontwerp 'Alles wat je draagt en gebruikt', package 1). true = fishing needs the rod IN THE HAND, chopping the axe, the
- *  mine door and woodland ore the pickaxe, the crypt door the sword (Player.equipped.hand; toolNeed.ts toolProblem). OFF until package 2
- *  brings the 'Hold rod' buttons and the sword at the crypt door; also the emergency brake afterwards. */
-export const HAND_REQUIRED: boolean = false;
+ *  mine door and woodland ore the pickaxe, the crypt door the sword (Player.equipped.hand; toolNeed.ts toolProblem). ON since 26 Dec
+ *  2026 (owner: 'je moet de tools gebruiken om hetgeen te doen wat je wil'); false is the emergency brake. The fist still breaks blocks and
+ *  harvests; a block goes faster only with the fitting tool in the hand (toolClass.ts kitInHand). */
+export const HAND_REQUIRED: boolean = true;

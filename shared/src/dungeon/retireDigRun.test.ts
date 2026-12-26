@@ -9,7 +9,7 @@ import { giveBasicTools } from '../toolNeed.ts';
 
 // MINE CAVES slice 3 (docs/PLAN-MINE-CAVES.md 2, R2): an OLD dig-mine visit found in a save ends safely on load, nothing lost.
 function level3(): GameState {
-  const s = giveBasicTools(createNewPlayer(undefined, 1000));
+  const s = giveBasicTools(createNewPlayer(undefined, 1000), 'pickaxe');
   return { ...s, player: { ...s.player, level: 3, xp: 200 } };
 }
 

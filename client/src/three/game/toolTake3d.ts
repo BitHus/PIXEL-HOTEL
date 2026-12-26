@@ -1,7 +1,8 @@
 // TOOLS 21 DEC (vault 03 Ontwerp 'Toolsysteem, spec' R4 + R6): fishing, chopping and the mine need the tool (shared/src/toolNeed.ts).
 // Without it a refused tap never dies silently: ONE toast says what is missing, with a 'Take it' button that takes the free basic tier on
-// the spot (api.forge of basic_rod / basic_axe / basic_pickaxe: no bars, no gems, no new GameAPI action). The rule stays the referee.
-import { BASIC_TOOL, hasTool, type GameAPI, type NeededTool } from '@pixel-hotel/shared';
+// the spot (api.forge of basic_rod / basic_axe / basic_pickaxe: no bars, no gems, no new GameAPI action). 26 DEC (owner: 'je moet de tools
+// gebruiken'): the tool must be IN THE HAND; one that is in the bag gets a 'Hold axe' button. The rule stays the referee.
+import { BASIC_TOOL, toolProblem, type GameAPI, type NeededTool } from '@pixel-hotel/shared';
 import type { Toast } from '../../ui/toast.ts';
 
 /** What the toast says when the tool is missing (one line, the place's own words). */
@@ -10,6 +11,14 @@ export const TOOL_NEED_TEXT: Readonly<Record<NeededTool, string>> = {
   axe: 'You need an axe. A spare one waits by the trees: take it, it is free.',
   pickaxe: 'You need a pickaxe. One stands in the rack at the mine door: take it, it is free.',
   weapon: 'You need a sword. An old one stands by the crypt door: take it, it is free.',
+};
+
+/** What the toast and its button say when the tool is yours but not in your hand. */
+export const TOOL_HOLD_TEXT: Readonly<Record<NeededTool, readonly [line: string, button: string]>> = {
+  rod: ['Your fishing rod is in your bag.', 'Hold rod'],
+  axe: ['Your axe is in your bag.', 'Hold axe'],
+  pickaxe: ['Your pickaxe is in your bag.', 'Hold pickaxe'],
+  weapon: ['Your sword is in your bag.', 'Hold sword'],
 };
 
 /** What the toast says once the tool is yours. */
@@ -27,10 +36,15 @@ export interface ToolTakeHooks {
   afterTake?(slot: NeededTool): void;
 }
 
-/** True when the player lacks the tool for `slot` (TOOLS_REQUIRED on and the slot empty). */
+let inHand: (slot: NeededTool) => Promise<boolean> = () => Promise.resolve(false);
+/** The bag tells once how a tool goes into the hand (main.ts, inventory3d.ts holdSlot). */
+export function setHandFor(hold: typeof inHand): void {
+  inHand = hold;
+}
+
+/** True when the tool for `slot` is not in the hand (or not owned at all): the action is refused. */
 export async function lacksTool(api: Pick<GameAPI, 'getPlayer'>, slot: NeededTool): Promise<boolean> {
-  const p = await api.getPlayer();
-  return !hasTool(p.gear, slot);
+  return toolProblem(await api.getPlayer(), slot) !== null;
 }
 
 /** The hint while it is still being read is not said again; within the repeat time a later try gets the short form (24 Dec: it kept coming back). */
@@ -45,54 +59,37 @@ export function offerForm(fullAt: number, lastAt: number, now: number): 'full' |
 }
 const offered = new Map<NeededTool, { full: number; last: number }>();
 
-/** The hint toast with its 'Take it' button. */
-export function offerTool(h: ToolTakeHooks, slot: NeededTool, now: number = performance.now()): void {
+/** The hint toast with its button: 'Take it' (you have none yet) or 'Hold axe' (it is in your bag). `always` = a door: every try is answered. */
+export function offerTool(h: ToolTakeHooks, slot: NeededTool, always = false, now: number = performance.now()): void {
   const was = offered.get(slot) ?? { full: -Infinity, last: -Infinity };
-  const form = offerForm(was.full, was.last, now);
+  const form = always ? 'full' : offerForm(was.full, was.last, now);
   if (!form) return;
   offered.set(slot, { full: form === 'full' ? now : was.full, last: now });
-  h.toast(form === 'full' ? TOOL_NEED_TEXT[slot] : TOOL_SHORT_TEXT[slot], {
-    label: 'Take it',
-    run() {
-      void (async () => {
-        const got = await h.api.forge(BASIC_TOOL[slot]);
-        if (!got && (await lacksTool(h.api, slot))) return h.toast('Could not take it. Try again.');
-        h.toast(TOOL_TAKEN_TEXT[slot]);
-        h.afterTake?.(slot);
-      })();
-    },
-  });
+  void (async () => {
+    const problem = toolProblem(await h.api.getPlayer(), slot);
+    if (!problem) return;
+    const [line, button] = TOOL_HOLD_TEXT[slot];
+    const text = problem === 'not_held' ? line : form === 'full' ? TOOL_NEED_TEXT[slot] : TOOL_SHORT_TEXT[slot];
+    h.toast(text, {
+      label: problem === 'not_held' ? button : 'Take it',
+      run() {
+        void (async () => {
+          const mine = async (): Promise<boolean> => toolProblem(await h.api.getPlayer(), slot) !== 'missing';
+          if (!(await mine())) await h.api.forge(BASIC_TOOL[slot]);
+          if (!(await mine())) return h.toast('Could not take it. Try again.');
+          offered.delete(slot);
+          await inHand(slot);
+          if (problem === 'missing') h.toast(TOOL_TAKEN_TEXT[slot]);
+          h.afterTake?.(slot);
+        })();
+      },
+    });
+  })();
 }
 
-/**
- * On the way in (the mine): the free tool is simply taken and the trip goes on (SPEELTEST 25 DEC: 'Go there' led nowhere but to a message
- * whose 'Take it' was gone after a few seconds). True = it could not be taken: the hint is shown and the caller stops.
- */
+/** On the way in (the mine, the crypt): true = the tool is not in the hand; the toast's button takes it and `afterTake` goes on. */
 export async function needsTool(h: ToolTakeHooks, slot: NeededTool): Promise<boolean> {
   if (!(await lacksTool(h.api, slot))) return false;
-  if ((await h.api.forge(BASIC_TOOL[slot])) || !(await lacksTool(h.api, slot))) {
-    h.toast(TOOL_TAKEN_TEXT[slot]);
-    return false;
-  }
-  offerTool(h, slot);
+  offerTool(h, slot, true);
   return true;
-}
-
-/** Device memory of how often the 'rod in hand' line was shown (spec R5: the first three times only). */
-export const PLACE_TOOL_NOTE_KEY = 'placeToolNotes';
-export const PLACE_TOOL_NOTE_TIMES = 3;
-export const PLACE_TOOL_NOTE = 'Fishing rod in hand. Tap water to cast.';
-
-/** The line to show after placeTool put the rod in the hand (`held`), or null: only the first PLACE_TOOL_NOTE_TIMES times per device. */
-export function placeToolNote(storage: { get(key: string): string | null; set(key: string, value: string): void }, held: boolean): string | null {
-  if (!held) return null;
-  let n = 0;
-  try {
-    n = Number(storage.get(PLACE_TOOL_NOTE_KEY) ?? 0) || 0;
-    if (n >= PLACE_TOOL_NOTE_TIMES) return null;
-    storage.set(PLACE_TOOL_NOTE_KEY, String(n + 1));
-  } catch {
-    /* a blocked storage only means the line may show again */
-  }
-  return PLACE_TOOL_NOTE;
 }

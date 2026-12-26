@@ -20,7 +20,7 @@ describe('a cast on the land', () => {
 describe('realmFish through the GameAPI', () => {
   it('every tapped water column of a wild world: walk once at most, then the bobber lies on the tap', async () => {
     let t = 1_000;
-    const n = giveBasicTools({ ...createNewPlayer(undefined, 0), playerCreated: true });
+    const n = giveBasicTools({ ...createNewPlayer(undefined, 0), playerCreated: true }, 'rod');
     const s = { ...n, realm: newRealm(41425, undefined, 2) };
     const { api } = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(s, 0) }), () => t, seededRng(7));
     api.worlds = true;

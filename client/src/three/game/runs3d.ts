@@ -5,6 +5,7 @@ import { createDoorPush } from '../core/doorPush3d.ts';
 import { PLACE_READY_MAX_MS, placeTitle } from '../core/placeBeat.ts';
 import { createTapPing } from '../core/tapPing3d.ts';
 import { nearRealmDoor } from './oneWorld.ts';
+import { needsTool } from './toolTake3d.ts';
 import { runBackTo } from './runBackTo.ts';
 import { lakeName } from '../square/parkFlag.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
@@ -46,6 +47,8 @@ export interface Runs3dHooks {
   blocks: BlockPlay3d;
   /** The bag, wallet and HUD follow (inventory3d refresh). */
   refresh(): Promise<void>;
+  /** Back from a run or your land: a tool with no use here leaves the hand. */
+  settleHand?(): void;
   pinHarvest(id: string): Promise<void>;
   visitKitchen(crop: CropId): void;
   showOpenSign(on: boolean): void;
@@ -91,6 +94,7 @@ export function setupRuns3d(h: Runs3dHooks) {
   const backTo = (): string => runBackTo(view.room.kind, lakeName());
   const done = async (): Promise<void> => {
     audio3d.setPlace(view.room.kind);
+    h.settleHand?.();
     places.beat.arrive(places.titleNow()); // P1: back from a run, the room's name
     await h.refresh();
   };
@@ -123,7 +127,9 @@ export function setupRuns3d(h: Runs3dHooks) {
       audio3d.setPlace('crypt');
     },
   });
-  places.registerRun('dungeon', { status: 'Fight, open chests, bring loot home', locked: () => null, go: () => void crypt.askEnter() });
+  /** 26 DEC: the crypt door asks for the sword in the hand, as the mine asks for the pickaxe. */
+  const goCrypt = (): void => void needsTool({ api, toast, afterTake: goCrypt }, 'weapon').then((no) => { if (!no) void crypt.askEnter(); });
+  places.registerRun('dungeon', { status: 'Fight, open chests, bring loot home', locked: () => null, go: goCrypt });
   // THE BLOCK REALM (realm/, B1 S3): its own scene and camera; the Worlds card "My realm" goes in, Worlds again comes back.
   const realm = setupRealm3d({
     api, ui, stage, me, toast, popups,
@@ -155,6 +161,7 @@ export function setupRuns3d(h: Runs3dHooks) {
       if (h.oneWorld) h.rig.zoomBy(realm.camera.zoom / h.rig.camera.zoom);
       h.rig.jumpTo({ x: me.pos.x / U, z: me.pos.y / U });
       await h.refresh();
+      h.settleHand?.();
     },
     roomZoom: () => Math.max(h.rig.camera.zoom, LAND_ZOOM_MIN),
     bagChanged: () => void h.refresh(),

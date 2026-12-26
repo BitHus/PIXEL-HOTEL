@@ -12,7 +12,7 @@ let t = 1000;
 const clock = (): number => t;
 
 function stateWith(gold: number, extra: Partial<GameState> = {}): GameState {
-  const s = giveBasicTools(createNewPlayer(undefined, 0));
+  const s = giveBasicTools(createNewPlayer(undefined, 0), 'weapon');
   return { ...s, playerCreated: true, player: { ...s.player, wallet: { ...s.player.wallet, gems: gold } }, ...extra };
 }
 

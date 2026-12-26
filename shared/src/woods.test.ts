@@ -12,7 +12,7 @@ import { WOODS, WOODS_NODES } from './woodsLayout.ts';
 
 const NOW = Date.UTC(2026, 11, 22, 12);
 const rng = (v = 0.99) => () => v;
-const start = () => giveBasicTools(createNewPlayer(undefined, NOW));
+const start = () => giveBasicTools(createNewPlayer(undefined, NOW), 'axe');
 const first = (kind: string) => WOODS_NODES.find((n) => n.kind === kind)!;
 const at = (n: { x: number; y: number }) => ({ x: n.x + BUILD_CELL, y: n.y });
 
@@ -40,7 +40,7 @@ describe('chopping, breaking, picking', () => {
 
   it('breaks a rock for coal and picks a patch for its crop', () => {
     const rock = first('rock');
-    let s = start();
+    let s = giveBasicTools(start(), 'pickaxe');
     let now = NOW;
     for (let i = 0; i < WOODS_ROCK_HITS; i++, now += WOODS_ROCK_COOLDOWN_MS) s = hitWoods(s, rock.id, at(rock), now, rng(0.2)).state;
     expect(s.player.materials.coal ?? 0).toBeGreaterThan(0);

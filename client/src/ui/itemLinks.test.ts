@@ -93,11 +93,11 @@ describe('itemLinks', () => {
     expect(packs('apron')).toEqual(['Common Clothes pack']);
     expect(packs('moonweave')).toEqual(['Rare Clothes pack']);
   });
-  it('explains manual land tools, automatic gear and the forge upgrade path', () => {
+  it('explains the tools you hold and the forge upgrade path', () => {
     for (const piece of GEAR_PIECES) expect(itemFacts(piece.id).line, piece.id).not.toBe('An item.');
     expect(itemFacts('bucket').line).toMatch(/fill.*pond/);
     expect(itemFacts('watering_can').line).toContain('young plant');
-    expect(itemFacts('iron_pickaxe').line).toContain('automatically');
+    expect(itemFacts('iron_pickaxe').line).toContain('hold it for the mine');
     expect(itemLinks('iron_pickaxe').madeFrom.some(l => l.id === 'copper_pickaxe')).toBe(true);
     expect(itemLinks('copper_pickaxe').usedIn.some(l => l.id === 'iron_pickaxe')).toBe(true);
   });
