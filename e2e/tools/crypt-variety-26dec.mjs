@@ -31,7 +31,7 @@ await page.getByLabel('Display name').fill('Tess', { timeout: 60000 });
 await page.getByText('Open my tavern', { exact: true }).click();
 await page.waitForFunction(() => window.__ph3d?.view.room.kind === 'shop', null, { timeout: 60000 });
 await page.waitForTimeout(1500);
-console.log('sword held:', await page.evaluate(() => window.__ph3d.api.holdTool('weapon')) !== null); // the crypt asks for the sword in the hand
+console.log('sword held:', await page.evaluate(async () => { const a = window.__ph3d.api; await a.forge('basic_sword'); return a.holdTool('weapon'); }) !== null); // the crypt asks for the sword in the hand
 await page.evaluate(() => void window.__ph3d.crypt.askEnter());
 for (let i = 0; i < 2; i++) { await page.waitForTimeout(900); const y = page.locator('[data-run="random"], .confirm-yes').first(); if (await y.count()) await y.dispatchEvent('click'); }
 await page.waitForFunction(() => window.__ph3d.crypt.active, null, { timeout: 20000 });
