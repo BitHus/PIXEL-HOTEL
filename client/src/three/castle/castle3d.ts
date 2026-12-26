@@ -118,13 +118,13 @@ export function setupCastle3d(h: Castle3dHooks) {
         const desk = castleFigureDesk(f.id);
         const front = desk ? castleFront(desk) : null;
         if (f.opens && front) out.push(frontCue(`hall:${f.id}`, front, at, 1.75, f.opens === 'quests' ? 'task' : 'talk', { x: at.x - U, y: at.y - U / 2, w: 2 * U, h: 2 * U }, { news: props?.ready(f.opens) ?? false }));
-        else out.push(personCue(`hall:${f.id}`, at));
+        else out.push(personCue(`hall:${f.id}`, at, 'talk', { quiet: true }));
       }
       for (const [id, o, act] of [['hall_board', 'board', 'read'], ['hall_errand_post', 'errand', 'task'], ['hall_lectern', 'book', 'book']] as const) {
         const front = castleFront(id);
         if (!front) continue;
         const over = { x: front.x, y: front.y - U };
-        out.push(frontCue(`hall:${id}`, front, over, id === 'hall_board' ? 1.9 : 1.6, act, { x: over.x - U / 2, y: over.y - U / 2, w: U, h: U }, { news: props?.ready(o) ?? false }));
+        out.push(frontCue(`hall:${id}`, front, over, id === 'hall_board' ? 1.9 : 1.6, act, { x: over.x - U / 2, y: over.y - U / 2, w: U, h: U }, { news: props?.ready(o) ?? false, quiet: !(props?.ready(o) ?? false) }));
       }
       return out;
     },

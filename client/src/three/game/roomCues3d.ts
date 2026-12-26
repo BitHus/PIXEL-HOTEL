@@ -1,7 +1,7 @@
 // NEAR CUE in the player's own rooms (tavern, kitchen, cellar, suite): every placed piece a tap can use, from the same table as the tap
 // forgiveness (tapForgive3d.ts state), so what lights up is exactly what a tap takes. Boxes are measured once per piece and place.
 import * as THREE from 'three';
-import { getFurnitureType, type FurnitureItem, type TavernView } from '@pixel-hotel/shared';
+import { getFurnitureType, type FurnitureItem, type InteractKind, type TavernView } from '@pixel-hotel/shared';
 import { furnitureIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
 import { readyProduct } from '../core/cueBubble.ts';
 import { personCue } from '../core/cueShapes.ts';
@@ -17,6 +17,9 @@ export interface RoomCuesHooks {
   forgive: Pick<TapForgive3d, 'state'>;
   tavern(): TavernView | null;
 }
+
+/** What matters when you walk past: where you brew, cook, pour and serve from. Seats, lamps, music, the bar and the till only answer a tap. */
+const STATIONS: ReadonlySet<InteractKind> = new Set(['stove', 'barrel', 'cask', 'taps', 'pour', 'stash']);
 
 /** The bubble hangs no higher than this: a tall cupboard's picture stays beside the doll, not off the screen. */
 const TOP_MAX = 1.9;
@@ -48,8 +51,8 @@ export function createRoomCues(h: RoomCuesHooks): () => Cue[] {
       const box = boxOf(item);
       if (!box) continue;
       const [x, z, hw, hd] = [(box.min.x + box.max.x) / 2, (box.min.z + box.max.z) / 2, (box.max.x - box.min.x) / 2, (box.max.z - box.min.z) / 2];
-      // Quiet = only a tap lights it: chairs and lamps (a room full of them), the bar itself, and what already carries a mark.
-      const quiet = ready === null && (carrying || state.kind === 'seat' || state.kind === 'bar' || state.kind === 'register' || type.use === 'toggle' || type.use === 'fire' || type.use === 'clock' || type.wall === true
+      // Only the work stations light up, and not when they already carry a mark.
+      const quiet = ready === null && (carrying || !STATIONS.has(state.kind)
         || placedMarkOf(markThing('item', item.uid)) !== null);
       const icon = act === 'pour' ? materialIconUrl('root_ale') : act === 'brew' ? furnitureIconUrl('cellar_cask') : undefined;
       // On a table or counter: the ring lies on that top.

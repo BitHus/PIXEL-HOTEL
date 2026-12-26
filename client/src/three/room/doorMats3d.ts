@@ -278,6 +278,18 @@ export function stepMat(place: DoorPlace, r: Rect, edge: 'up' | 'down'): DoorMat
     : { key: 'town', spec, x: (r.x + r.w / 2) / U, z: (r.y + r.h) / U, yaw: Math.PI };
 }
 
+/**
+ * A way out by road (26 Dec: the roads to the park, the fair, the beach and your land had no sign on the ground): the same three chevrons,
+ * pale and without the fan of light (nothing shines out of a road), pointing off the edge the road leaves by.
+ */
+export function roadMat(r: Rect, edge: 'up' | 'down' | 'left' | 'right', ground = 0): DoorMat {
+  const side = edge === 'left' || edge === 'right';
+  const spec: MatSpec = { w: (side ? r.h : r.w) / U, depth: 1.8, chevronStart: 0.3, chevronGap: 0.38, color: new THREE.Color(hex('cream')), fan: 0 };
+  const [mx, mz] = [(r.x + r.w / 2) / U, (r.y + r.h / 2) / U];
+  const at = { up: [mx, r.y / U, 0], down: [mx, (r.y + r.h) / U, Math.PI], left: [r.x / U, mz, Math.PI / 2], right: [(r.x + r.w) / U, mz, -Math.PI / 2] }[edge] as [number, number, number];
+  return { key: 'town', spec, ground, x: at[0], z: at[1], yaw: at[2] };
+}
+
 /** One mesh (one draw call) with these mats, null for none. */
 export function matsMesh(mats: readonly DoorMat[]): THREE.Mesh | null {
   if (mats.length === 0) return null;

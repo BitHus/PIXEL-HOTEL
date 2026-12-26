@@ -2,6 +2,9 @@
 //   far   = nothing, only a small '!' over somebody with something new;
 //   near  = a soft ring on the ground under the nearest thing and a small bubble over it with the picture of what a tap does;
 //   tap   = the ring flashes and stays on the chosen thing until the doll is there; then it is known and stays dark until you walk off.
+// ONLY WHAT MATTERS LIGHTS UP (owner 26 Dec: not everything you can click): shops, stations, somebody with something for you, things
+// ready to take. Folk, decor, seats, trees, water, blocks are `quiet`: a tap on them flashes, walking past shows nothing. Doors and ways
+// out have no bubble either: their mat of light on the ground says it (room/doorMats3d.ts).
 // Every place lists its things with Place3d.cues(); drawing: nearCue3d.ts. No game rules, no three.js, no DOM here.
 import type { InteractKind } from '@pixel-hotel/shared';
 import type { IconName } from '../../ui/pixelIcons.ts';
@@ -42,12 +45,10 @@ export interface Cue {
   body?: CueBox;
   /** Has something new: a small '!' from afar. */
   news?: boolean;
-  /** A name plate hangs over this head (people/nameplateWire3d.ts): the bubble sits on top of it. */
-  named?: boolean;
-  /** Never lit by walking past, only by a tap (chairs: a tavern full of them). */
+  /** Not important enough to light up: only a tap flashes it. */
   quiet?: boolean;
-  /** Only while you stand still (water along a whole bank, people who walk by). */
-  rest?: boolean;
+  /** Something else already says what it is (a name plate): only the ring shows. */
+  mute?: boolean;
   /** How far off it lights up (cells from its ring's edge). */
   reach?: number;
 }
@@ -68,6 +69,8 @@ export const CUE = {
   readyMax: 3,
   /** The guide's own mark this near = that is the one lit thing. */
   guideNear: 3.5,
+  /** So far a bubble steps aside for a HUD button (CSS px); more and it hides. */
+  asidePx: 26,
   /** A tap this close to a thing's box on screen (CSS px) is on it. */
   tapPx: 6,
   /** A chosen thing is let go after this long, even when the doll never got there (ms). */
@@ -79,11 +82,11 @@ export const cueDistance = (c: Pick<Cue, 'x' | 'z' | 'hw' | 'hd'>, me: { x: numb
   Math.hypot(Math.max(0, Math.abs(me.x - c.x) - c.hw), Math.max(0, Math.abs(me.z - c.z) - c.hd));
 
 /** The one thing to light: the nearest in reach, the one lit before unless another is clearly nearer. */
-export function pickCue(cues: readonly Cue[], me: { x: number; z: number }, lit: string | null, dark: ReadonlySet<string> = new Set(), walking = false): Cue | null {
+export function pickCue(cues: readonly Cue[], me: { x: number; z: number }, lit: string | null, dark: ReadonlySet<string> = new Set()): Cue | null {
   let best: Cue | null = null;
   let near = Infinity;
   for (const c of cues) {
-    if (c.quiet || dark.has(c.id) || (c.rest && walking)) continue;
+    if (c.quiet || dark.has(c.id)) continue;
     const d = cueDistance(c, me);
     if (d > (c.reach ?? CUE.reach) + (c.id === lit ? CUE.letGo : 0)) continue;
     // Beside two things: the one whose middle is nearer.
@@ -144,7 +147,7 @@ export function createCueState() {
         chosen = null;
         lit = null;
       }
-      const c = pickCue(cues, me, lit, dark, walking);
+      const c = pickCue(cues, me, lit, dark);
       if (!c) {
         lit = next = null;
         return { lit: null, chosen: false };
