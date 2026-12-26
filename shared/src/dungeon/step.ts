@@ -62,6 +62,7 @@ import { findPath, lineOfSight, type NavGrid } from '../nav.ts';
 import { rngInt } from '../rng.ts';
 import type { Rank, FoodId, Point, Rng } from '../types.ts';
 import { chestHasSpore } from './spore.ts';
+import { chestLocked, lockChest } from './floorFinds.ts';
 import { generateFloor, makeEnemy } from './generate.ts';
 import { guardianStep } from './caveGuardian.ts';
 import { digAfterWalk, digHazardTick, digInput, digWalkTarget, ropeUpBreak, ropeUpInput, ropeUpTick, type DigHooks } from './mineStep.ts';
@@ -339,7 +340,8 @@ function useInput(r: DungeonRun, rng: Rng): void {
   }
   const p = r.player;
   if (u.kind === 'chest') {
-    openChest(r, u.chest, rng);
+    if (chestLocked(r, u.chest)) r.events.push({ t: 'chest_shut', chestId: u.chest.id, left: r.enemies.filter((e) => e.hp > 0 && u.chest.guards!.includes(e.id)).length });
+    else openChest(r, u.chest, rng);
     return;
   }
   if (u.kind === 'pouch') {
@@ -883,7 +885,7 @@ function deeper(r: DungeonRun, shaft: MineShaft | null = null): void {
         : critters(withOreSizes(withVeinHearts(withShaft(caveFloor(r.seed, r.floor + 1, r.seam ?? null, r.pockets === true, r.varied === true, shaft !== null && !isCalmShaft(shaft.id)), r.seed, r.floor + 1, shaft), r.seed, r.floor + 1, r.dig.hearts !== undefined), r.seed, r.floor + 1, r.dig.sizes !== undefined))
       : generateDigMine(r.seed, r.floor + 1)
     : null;
-  let plan = digPlan ?? generateFloor(r.seed, r.floor + 1, r.round);
+  let plan = digPlan ?? generateFloor(r.seed, r.floor + 1, r.round, undefined, r.varied === true);
   // RT2 TODAY'S CRYPT: every floor of a daily run gets its twist.
   const twist = !digPlan && r.place === 'crypt' ? runTwist(r) : null;
   if (twist) plan = applyTwist(plan, twist, r.floor + 1);
@@ -941,7 +943,7 @@ function deeper(r: DungeonRun, shaft: MineShaft | null = null): void {
   r.floor += 1;
   r.map = plan.map;
   r.enemies = plan.enemies;
-  r.chests = plan.chests;
+  r.chests = r.varied && !digPlan ? lockChest(plan.map, plan.chests, plan.enemies) : plan.chests;
   r.pickups = [];
   const healed = Math.min(p.maxHp - p.hp, Math.round(p.maxHp * stairsHealShare(r)) + shaftHeal(shaft, p.maxHp)); // D23 'stair_heal'
   p.hp += healed;
@@ -1049,7 +1051,11 @@ function tick(r: DungeonRun, rng: Rng): void {
 
   // Chests open (or wake as a mimic) when walked onto.
   for (const c of [...r.chests]) {
-    if (c.opened || distance(p, c) > CHEST_OPEN_REACH) continue;
+    if (c.guards && !c.opened && !chestLocked(r, c)) {
+      delete c.guards;
+      r.events.push({ t: 'chest_unlocked', chestId: c.id });
+    }
+    if (c.opened || c.guards || distance(p, c) > CHEST_OPEN_REACH) continue;
     openChest(r, c, rng);
   }
 

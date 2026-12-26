@@ -45,6 +45,7 @@ import {
   PLAYER_ATTACK_REACH,
   distance,
   exitChoices,
+  chestLocked,
   getFurnitureType,
   getMaterialType,
   levelForXp,
@@ -132,16 +133,25 @@ function botInputs(run: DungeonRun, bot: BotState): DungeonInput[] {
   // Keep going to the chest already chosen until it is open (else the bot can swing between two).
   const open = run.chests.filter((c) => !c.opened);
   const chest = open.find((c) => bot.goal && c.x === bot.goal.x && c.y === bot.goal.y) ?? open.sort((a, b) => distance(a, p) - distance(b, p))[0];
+  // VARIED RUNS: a locked chest opens after its guards, so the bot goes for the nearest guard first (it stood waiting beside the chest).
+  if (chest && chestLocked(run, chest)) {
+    const guard = run.enemies.filter((e) => e.hp > 0 && chest.guards!.includes(e.id)).sort((a, b) => distance(a, p) - distance(b, p))[0]!;
+    if (p.targetEnemyId === guard.id && p.path.length > 0) return [];
+    bot.goal = { x: chest.x, y: chest.y };
+    return [{ t: 'click_enemy', id: guard.id }];
+  }
+  // The same for a breakable and a rune key: the one already chosen first (26 Dec: on winding floors the bot swung between two for ever).
+  const chosenFirst = <T extends { x: number; y: number }>(xs: readonly T[]): T | undefined => xs.find((o) => bot.goal && o.x === bot.goal.x && o.y === bot.goal.y) ?? xs.slice().sort((a, b) => distance(a, p) - distance(b, p))[0];
   const exit = { x: (run.map.exit.c + 0.5) * 32, y: (run.map.exit.r + 0.5) * 32 };
   // D11: in a life run the bot also breaks every breakable it has passed by (one of them may hold a carved chest's loot).
-  const box = chest ? null : (run.smash?.items ?? []).slice().sort((a, b) => distance(a, p) - distance(b, p))[0];
+  const box = chest ? null : chosenFirst(run.smash?.items ?? []);
   if (box) {
     if (bot.goal && bot.goal.x === box.x && bot.goal.y === box.y && p.path.length > 0) return [];
     bot.goal = { x: box.x, y: box.y };
     return [{ t: 'smash', id: box.id }];
   }
   // C5 RUNE GATE: then every rune key of the floor (walking over one takes it), the nearest first.
-  const key = chest ? null : (run.runes?.floor === run.floor ? run.runes.items : []).slice().sort((a, b) => distance(a, p) - distance(b, p))[0];
+  const key = chest ? null : chosenFirst(run.runes?.floor === run.floor ? run.runes.items : []);
   const goal = chest ? { x: chest.x, y: chest.y } : key ? { x: key.x, y: key.y } : exit;
   if (bot.goal && bot.goal.x === goal.x && bot.goal.y === goal.y && p.path.length > 0 && p.targetEnemyId === null) return [];
   bot.goal = goal;
@@ -706,11 +716,11 @@ if (FIGHT2_SIM) {
     return xp;
   };
   const LIVE = { mobs: true, life: true, runes: true, runeOneFloor: true, moodRules: true, elders: true };
-  const MODES = ['old', 'C1', 'C1+C5', '+C6 blind', '+C6', '+68', '+duos'] as const; // C6 blind = the bot never answers the new blows; C6 = it rolls out of them like out of an arrow; 68 = C6 with the Lid Warden and the Bell Keeper, live since 24 Dec; duos = 68 with the set pairs (duos.ts), the live setting since 26 Dec
+  const MODES = ['old', 'C1', 'C1+C5', '+C6 blind', '+C6', '+68', '+duos', '+varied'] as const; // C6 blind = the bot never answers the new blows; C6 = it rolls out of them like out of an arrow; 68 = C6 with the Lid Warden and the Bell Keeper, live since 24 Dec; duos = 68 with the set pairs (duos.ts), the live setting since 26 Dec
   const one = (seed: number, round: DungeonRoundId, xp: number, mode: number, button: boolean) => {
     const clickMs = 500;
     const rng = seededRng(seed * 7 + clickMs);
-    let run = newRun({ seed, round, xp, gear: [], potions: 0, dodge: true, ...LIVE, ...(mode > 0 ? { fight2: true, ...(mode === 1 ? { packs: false } : {}), ...(mode > 2 ? { foeMoves: true } : {}), ...(mode >= 5 ? { mobs2: true } : {}), ...(mode === 6 ? { duos: true } : {}) } : {}) });
+    let run = newRun({ seed, round, xp, gear: [], potions: 0, dodge: true, ...LIVE, ...(mode > 0 ? { fight2: true, ...(mode === 1 ? { packs: false } : {}), ...(mode > 2 ? { foeMoves: true } : {}), ...(mode >= 5 ? { mobs2: true } : {}), ...(mode >= 6 ? { duos: true } : {}), ...(mode === 7 ? { varied: true } : {}) } : {}) });
     const bot: BotState = { goal: null };
     const first = new Map<number, number>();
     const woke = new Map<string, number>();

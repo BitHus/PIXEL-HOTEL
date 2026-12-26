@@ -4,8 +4,8 @@ import { floorMoodOf, MOOD_SCATTER_MAX, type DungeonMap, type DungeonRun, type F
 import { cellHash, floorCells } from './cryptLayout.ts';
 
 /** The mood of the floor the run is on. */
-export function moodOf(run: Pick<DungeonRun, 'seed' | 'floor'>): FloorMood {
-  return floorMoodOf(run.seed, run.floor);
+export function moodOf(run: Pick<DungeonRun, 'seed' | 'floor'> & Partial<Pick<DungeonRun, 'varied'>>): FloorMood {
+  return floorMoodOf(run.seed, run.floor, run.varied === true);
 }
 
 /** The fog / background colour: the mood's, or half way to black under the dark twist ('#rrggbb'). */
@@ -54,5 +54,6 @@ export const MOTE_SPECS: Readonly<Record<MoteKind, MoteSpec>> = {
   drips: { count: 36, color: '#8bd5e8', size: 0.09, fall: 1.8, sway: 0, opacity: 0.6 },
   spores: { count: 48, color: '#63c74d', size: 0.14, fall: -0.08, sway: 0.15, opacity: 0.75 },
   snow: { count: 60, color: '#ffffff', size: 0.12, fall: 0.35, sway: 0.2, opacity: 0.7 },
+  sparks: { count: 52, color: '#e0b8ff', size: 0.13, fall: -0.06, sway: 0.06, opacity: 0.85 },
   embers: { count: 44, color: '#f77622', size: 0.12, fall: -0.45, sway: 0.12, opacity: 0.85 },
 };

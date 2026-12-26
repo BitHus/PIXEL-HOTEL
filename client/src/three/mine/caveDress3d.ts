@@ -201,6 +201,17 @@ function models(): Record<DressKind, [Part[], Part[]]> {
   };
 }
 
+const pieces = new Map<DressKind, { lit: THREE.BufferGeometry; glow: THREE.BufferGeometry | null }>();
+/** One dressing piece as two merged shapes with vertex colours (the crypt's moods stand the same crystals and mushrooms along their walls). */
+export function dressGeometry(kind: DressKind): { lit: THREE.BufferGeometry; glow: THREE.BufferGeometry | null } {
+  let g = pieces.get(kind);
+  if (!g) {
+    const [lit, shine] = models()[kind];
+    pieces.set(kind, (g = { lit: merge(lit), glow: shine.length > 0 ? merge(shine) : null }));
+  }
+  return g;
+}
+
 const KINDS: DressKind[] = ['stalagmite', 'mushroom', 'timber', 'shard', 'puddle', 'lantern', 'crate', 'campfire', 'track', 'buffer', 'brown_cap', 'glow_cap', 'ember', 'spring', 'bigcap', 'cluster', 'scaffold', 'orevein'];
 /** TWO SHAFTS: these glow parts take the shaft's own colour (white in the model). */
 const TINTED: ReadonlySet<DressKind> = new Set<DressKind>(['orevein']);

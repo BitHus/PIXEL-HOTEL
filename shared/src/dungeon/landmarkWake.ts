@@ -13,7 +13,7 @@ const LINES: Record<string, readonly string[]> = whisperData.lines;
 
 /** The floor's landmark (the first decor of a landmark kind), or null (none placed). */
 export function floorLandmark(map: Pick<DungeonMap, 'decor'>): DecorProp | null {
-  return (map.decor ?? []).find((d) => LANDMARK_KINDS.includes(d.kind)) ?? null;
+  return (map.decor ?? []).find((d) => LANDMARK_KINDS.includes(d.kind) || d.kind === 'camp_rest') ?? null;
 }
 
 /** True when the point (world px) is within LANDMARK_WAKE_BLOCKS of the landmark's centre (block units, centre to point). */

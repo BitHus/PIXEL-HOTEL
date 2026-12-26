@@ -60,6 +60,8 @@ import { floorTraps, type TrapKind, type TrapState } from './traps.ts';
 import { startCacheFloor, type CacheState } from './caches.ts';
 import type { MineShaft, ShaftId } from './mineShafts.ts';
 import { runeFloorOf, type GatePick, type GateState } from './gateChoice.ts';
+import { lockChest } from './floorFinds.ts';
+import type { CryptFind, FloorShape } from '../config/cryptVariety.ts';
 import { floorRunes, noRunes, type RuneState } from './runeGate.ts';
 import { withTally, type MineTally } from './mineTally.ts';
 import { withMetals } from './mineMetals.ts';
@@ -131,6 +133,10 @@ export interface DungeonMap {
   chestBlocks?: { c: number; r: number }[];
   /** Template and theme of every main room, same order as rooms. */
   roomInfo?: RoomInfo[];
+  // EVERY RUN DIFFERENT (26 Dec, only in a run started varied): the floor's shape, its gap (cells that are wall to the rules and open to the eye), its find room.
+  shape?: FloorShape;
+  pits?: number[];
+  find?: { kind: CryptFind; room: number };
   /** MG-3: the dig mine's cave (the blocks there are diggable: see DungeonRun.dig). */
   dig?: boolean;
   /** J5: the dig mine's cave type per room (mineCaves.json ids, same order as rooms; the client may light them). Old runs have none. */
@@ -366,6 +372,8 @@ export interface Chest {
   /** Looks like a wooden chest; turns into a skeleton when walked onto. */
   mimic: boolean;
   opened: boolean;
+  /** The locked chest of a find room (floorFinds.ts): shut while one of these foes stands. */
+  guards?: number[];
   x: number;
   y: number;
 }
@@ -546,6 +554,9 @@ export type RunEvent =
   | { t: 'drop'; id: number; item: string; qty: number; rank: Rank; x: number; y: number }
   | { t: 'drop_full'; id: number }
   | { t: 'chest'; chestId: number }
+  /** The locked chest: a try while guards stand (left), and the lock falling off when the last one fell. */
+  | { t: 'chest_shut'; chestId: number; left: number }
+  | { t: 'chest_unlocked'; chestId: number }
   | { t: 'mimic'; enemyId: number; chestId: number }
   | { t: 'potion'; healed: number }
   | { t: 'eat'; food: FoodId; healed: number; buff: FoodBuff | null }
@@ -709,7 +720,8 @@ export interface DungeonRun {
   pockets?: true;
   /** TWO SHAFTS (mineShafts.ts): a cave visit started with them offers two shafts at every ladder (missing = none, as before). */
   shafts?: true;
-  /** EVERY RUN ANOTHER MINE (mineVariety.ts): a cave visit started with it has a mood, drawn floors and specials (missing = none, as before). */
+  /** EVERY RUN DIFFERENT, set only on a run started with it (missing = as before). A crypt run (config/cryptVariety.ts): shapes, finds, all moods.
+   *  A cave visit (mineVariety.ts): a mood, drawn floors and specials. */
   varied?: true;
   /** SURPRISE LADDER V3 (minePouch.ts): the loot pouches of a mine visit started with them (missing = none, as before). */
   pouches?: PouchState;
@@ -852,6 +864,8 @@ export interface NewRunOptions {
   packs?: boolean;
   /** SET PAIRS (runs with packs): true = the packs become pairs (duos.ts; bank.ts startRun passes DUOS_ENABLED; missing = packs of chance). */
   duos?: boolean;
+  /** EVERY RUN DIFFERENT (crypt): true = shapes, finds and all moods (bank.ts startRun passes CRYPT_VARIETY_ENABLED; missing = as before). */
+  varied?: boolean;
 }
 
 /** A food buff (step 9b): +attack, +max hp, or a shorter attack cooldown, once per run each. */
@@ -866,7 +880,9 @@ export function newRun(o: NewRunOptions): DungeonRun {
   const round = o.round ?? DUNGEON_ROUND;
   // RT2: a daily run's floor gets its twist (no rng: the layout's rolls stay as they are).
   const twist = o.daily ? getDailyTwist(o.daily.twist) : null;
-  const twisted = twist ? applyTwist(generateFloor(o.seed, 1, round), twist, 1) : generateFloor(o.seed, 1, round);
+  const varied = o.varied === true;
+  const made = generateFloor(o.seed, 1, round, undefined, varied);
+  const twisted = twist ? applyTwist(made, twist, 1) : made;
   // D11 CRYPT 2: a life run's enemies keep clear of the spawn and spread over the fight rooms (moved, never added; no rng).
   const spread = o.life ? spreadFight(twisted, o.seed, 1) : twisted;
   // C5 PACKS: a fight2 life run gathers them into packs (moved again, never added; no rng).
@@ -880,7 +896,10 @@ export function newRun(o: NewRunOptions): DungeonRun {
     packs = d.packs;
     return d.plan;
   };
-  const packed = (run: DungeonRun): DungeonRun => (packs ? { ...run, packs: startPacks(packs), ...(o.duos ? { duos: true as const } : {}) } : run);
+  const packed = (run0: DungeonRun): DungeonRun => {
+    const run = varied ? { ...run0, chests: lockChest(run0.map, run0.chests, run0.enemies), varied: true as const } : run0;
+    return packs ? { ...run, packs: startPacks(packs), ...(o.duos ? { duos: true as const } : {}) } : run;
+  };
   // 3.2b NEW MONSTERS (?mobs=1): some enemies become Wicklings / Tomb Rams (own rng; the layout's rolls stay as they are).
   const mobbed = o.mobs ? applyNewMobs(plain, o.seed, 1) : plain;
   // C-C: the floor's elders (own rng; floor 1 holds none by config, the call keeps the rule in one place).

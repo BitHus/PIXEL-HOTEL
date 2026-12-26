@@ -35,7 +35,7 @@ export class CryptMotes3d {
     this.mat.color.set(s.color);
     this.mat.size = s.size;
     this.mat.opacity = s.opacity;
-    this.mat.blending = kind === 'embers' || kind === 'spores' ? THREE.AdditiveBlending : THREE.NormalBlending;
+    this.mat.blending = kind === 'embers' || kind === 'spores' || kind === 'sparks' ? THREE.AdditiveBlending : THREE.NormalBlending;
     this.mat.needsUpdate = true;
     for (let i = 0; i < this.count; i++) {
       // A fixed spread (golden-ratio steps): no Math.random, the same floor looks the same.

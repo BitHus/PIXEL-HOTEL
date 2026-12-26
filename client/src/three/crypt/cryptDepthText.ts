@@ -1,13 +1,23 @@
 // BIG-CRYPT-1 words for the crypt (pure, no DOM, no three): the floor card line with the mood's rule, the HUD's mood word, the rune
 // gate floor's intro and the gate's gift toasts. Rules: shared/src/dungeon/floorMood.ts (moodRuleOf) and gateChoice.ts.
-import { elderTypeOf, floorMoodOf, GATE_CARDS, moodLine, moodRuleLine, moodRuleOf, type DungeonRun, type DuoId, type EnemyKind, type GatePick } from '@pixel-hotel/shared';
+import { elderTypeOf, floorMoodOf, GATE_CARDS, moodLine, moodRuleLine, moodRuleOf, type CryptFind, type DungeonRun, type DuoId, type EnemyKind, type GatePick } from '@pixel-hotel/shared';
 
-type RunFacts = Pick<DungeonRun, 'seed' | 'floor' | 'place'> & Partial<Pick<DungeonRun, 'moodRules' | 'runes' | 'runeFloor'>>;
+type RunFacts = Pick<DungeonRun, 'seed' | 'floor' | 'place'> & Partial<Pick<DungeonRun, 'moodRules' | 'runes' | 'runeFloor' | 'varied'>> & { map?: Pick<DungeonRun['map'], 'find'> };
+
+/** EVERY RUN DIFFERENT (26 Dec): what a floor with a find room says instead of its mood's rule. You go and look for it yourself. */
+export const FIND_HINT: Readonly<Record<CryptFind, string>> = {
+  hoard: 'You smell old gold.',
+  camp: 'You smell a cooking fire.',
+  well: 'You hear water drip in a well.',
+  locked: 'Something golden is locked away here.',
+};
 
 /** The floor card (entry toast): with mood rules "Floor 2: The Drowned Ossuary. Damp: You wade slower, but more finds wash up.",
  *  else the old look line. */
 export function floorCardText(r: RunFacts, floor: number = r.floor): string {
-  const mood = floorMoodOf(r.seed, floor);
+  const mood = floorMoodOf(r.seed, floor, r.varied === true);
+  // One short line: the HUD already says which floor and the rule's word, the stairs card said the rule.
+  if (r.varied) return `${mood.name}. ${r.map?.find ? FIND_HINT[r.map.find.kind] : mood.line}`;
   if (!r.moodRules) return moodLine(mood, floor);
   return `Floor ${floor}: ${mood.name}. ${moodRuleLine(mood)}`;
 }

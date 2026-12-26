@@ -54,6 +54,7 @@ export * from './config/cryptLife.ts';
 export * from './config/foeMoves.ts';
 export * from './config/moreMobs.ts';
 export * from './config/duos.ts';
+export * from './config/cryptVariety.ts';
 
 
 // ---------- The tavern (step 9t) ----------

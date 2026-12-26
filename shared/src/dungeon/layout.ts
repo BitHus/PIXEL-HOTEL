@@ -33,17 +33,25 @@ import {
   ENEMIES_PER_ROOM_MIN,
   GOLDEN_CHEST_CHANCE,
   MIMIC_ONE_IN,
+  MOOD_PIECES_MAX,
   PACE_ENEMY_GAP_BLOCKS,
   PACE_NEAR_BLOCKS,
+  HOARD_CHESTS,
   ROUTE_LEN_MAX,
   ROUTE_LEN_MIN,
+  SHAPE_ATTEMPTS,
+  VARIED_FOES_MIN,
   WOODEN_CHESTS_MAX,
   WOODEN_CHESTS_MIN,
   type EnemyKind,
+  type FloorShape,
 } from '../config.ts';
 import { rngInt, rngPick } from '../rng.ts';
 import type { Rng } from '../types.ts';
 import { blockCenter, floorStaysConnected } from './grid.ts';
+import { floorFindOf } from './floorFinds.ts';
+import { floorMoodOf } from './floorMood.ts';
+import { floorShapeOf, pickPiece } from './floorShapes.ts';
 import { floorFn, propSpotOk } from './placement.ts';
 import { generateLegacyCrypt } from './legacyLayout.ts';
 import { blockDistances, chestSpotOk, floorRng, makeEnemy, type FloorPlan } from './layoutCommon.ts';
@@ -69,6 +77,8 @@ interface Placed {
   zc: number;
   zr: number;
   doors: Cell[];
+  /** A zone of a set piece: the one theme of the whole piece. */
+  theme?: string;
 }
 
 interface Structure {
@@ -76,6 +86,8 @@ interface Structure {
   blocks: DungeonBlock[];
   links: MapLink[];
   loops: number;
+  /** The gap of a set piece ('pit' in blocks until the floor is finished). */
+  pits?: Cell[];
 }
 
 const idx = (c: number, r: number): number => r * COLS + c;
@@ -310,6 +322,120 @@ function buildStructure(rng: Rng, roomCount: number, round: DungeonRoundId, boss
   return { rooms, blocks, links, loops };
 }
 
+/** While a floor is made its gap is neither floor nor wall, so nothing is dug into it; at the end it becomes wall (DungeonMap.pits). */
+const PIT = 'pit' as DungeonBlock;
+/** The small rooms of a floor of chambers. */
+const CHAMBERS: readonly RoomTemplate[] = [
+  { id: 'rect', mask: 'rect', weight: 0, w: [4, 5], h: [4, 5] },
+  { id: 'cutcorner', mask: 'cutcorner', weight: 0, w: [5, 5], h: [5, 5] },
+  { id: 'pillars', mask: 'pillars', weight: 0, w: [5, 5], h: [5, 5] },
+  { id: 'alcoves', mask: 'alcoves', weight: 0, w: [6, 6], h: [4, 4] },
+];
+
+/**
+ * EVERY RUN DIFFERENT (26 Dec): a floor round a hand-drawn set piece (floorShapes.ts), or one of small chambers. The arrival room and the other
+ * hand-made rooms join on with the same corridors as always. Room 0 = the arrival, then the zones, then the rest (the arena last).
+ */
+function buildShaped(rng: Rng, shape: FloorShape, roomCount: number, bossFloor: boolean, extra: number, stats?: LayoutStats): Structure | null {
+  const blocks: DungeonBlock[] = new Array<DungeonBlock>(COLS * ROWS).fill('wall');
+  const joined: { a: Placed; b: Placed; cells: Cell[] }[] = [];
+  const picked = pickPiece(rng, shape);
+  const zones: Placed[] = [];
+  const pits: Cell[] = [];
+  let loops = 0;
+  if (picked) {
+    const { piece, parts } = picked;
+    // Near the middle, so rooms fit on every side.
+    const ox = Math.floor((COLS - parts.w) / 2) + rngInt(rng, -4, 4);
+    const oy = Math.floor((ROWS - parts.h) / 2) + rngInt(rng, -4, 4);
+    const theme = rngPick(rng, piece.themes);
+    const at = (p: Cell): Cell => ({ c: p.c + ox, r: p.r + oy });
+    for (const z of parts.zones) zones.push({ rect: { ...z.rect, x: z.rect.x + ox, y: z.rect.y + oy }, mask: z.mask, template: piece.id, zc: 0, zr: 0, doors: [], theme });
+    for (const z of zones) carve(blocks, roomCells(z));
+    for (const p of parts.pits) pits.push(at(p));
+    for (const p of pits) blocks[key(p)] = PIT;
+    for (const b of parts.bridges) {
+      const cells = b.cells.map(at);
+      carve(blocks, cells);
+      for (const d of b.doors) zones[d.zone]!.doors.push(at(d));
+      joined.push({ a: zones[b.a]!, b: zones[b.b]!, cells });
+    }
+    for (const s of parts.seams) joined.push({ a: zones[s.a]!, b: zones[s.b]!, cells: [] });
+    loops = Math.max(0, joined.length - (zones.length - 1));
+  }
+
+  const rooms: Placed[] = [...zones];
+  /** Puts a room beside one of `to` with a straight corridor (false = no place found). */
+  const join = (room: Placed, to: readonly Placed[], gapMax: number): boolean => {
+    const { w, h } = room.rect;
+    for (let t = 0; t < 40; t++) {
+      if (stats) stats.placeRetries++;
+      const parent = rngPick(rng, to);
+      const p = parent.rect;
+      const dir = rngInt(rng, 0, 3);
+      const g = rngInt(rng, DUNGEON_LINK_GAP_MIN, gapMax);
+      const horizontal = dir === 0 || dir === 2;
+      room.rect.x = horizontal ? (dir === 0 ? p.x + p.w + g : p.x - g - w) : rngInt(rng, p.x - w + 2, p.x + p.w - 2);
+      room.rect.y = horizontal ? rngInt(rng, p.y - h + 2, p.y + p.h - 2) : dir === 1 ? p.y + p.h + g : p.y - g - h;
+      if (rooms.some((o) => overlaps(o.rect, room.rect)) || !cellsFree(blocks, roomCells(room))) continue;
+      const lo = dir < 2 ? parent : room;
+      const hi = lo === parent ? room : parent;
+      const plan = planLink(rng, lo, hi, horizontal, blocks, [...rooms, room]);
+      if (!plan) continue;
+      carve(blocks, roomCells(room));
+      carve(blocks, plan.cells);
+      lo.doors.push(...plan.lo);
+      hi.doors.push(...plan.hi);
+      joined.push({ a: parent, b: room, cells: plan.cells });
+      return true;
+    }
+    return false;
+  };
+  const counts = new Map<string, number>();
+  const small = zones.length === 0;
+  const draw = (): Placed => {
+    const t = small ? rngPick(rng, CHAMBERS) : pickTemplate(rng, counts);
+    counts.set(t.id, (counts.get(t.id) ?? 0) + 1);
+    return makeRoom(rng, t, 0, 0);
+  };
+  const start = draw();
+  if (small) {
+    start.rect.x = rngInt(rng, 6, COLS - 12);
+    start.rect.y = rngInt(rng, 6, ROWS - 12);
+    carve(blocks, roomCells(start));
+  } else if (!join(start, zones, DUNGEON_LINK_GAP_MAX)) return null;
+  rooms.unshift(start);
+  const total = Math.max(roomCount, small ? 7 : zones.length + 2 + extra);
+  while (rooms.length < total) {
+    const last = bossFloor && rooms.length === total - 1;
+    const room = last ? makeRoom(rng, getRoomTemplate('arena'), 0, 0) : draw();
+    // The arrival room leads to the piece, not past it.
+    if (!join(room, small ? rooms : rooms.slice(1), small ? 1 : DUNGEON_LINK_GAP_MAX)) return null;
+    rooms.push(room);
+  }
+
+  // Round and round: a piece that is no loop itself gets one, chambers get a second.
+  for (let want = small ? 2 : 1; loops < want; loops++) {
+    const found: { a: Placed; b: Placed; plan: LinkPlan }[] = [];
+    for (const a of rooms) {
+      for (const b of rooms) {
+        if (a === b || joined.some((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a))) continue;
+        for (const horizontal of [true, false]) {
+          const plan = planLink(rng, a, b, horizontal, blocks, rooms);
+          if (plan) found.push({ a, b, plan });
+        }
+      }
+    }
+    if (found.length === 0) break;
+    const f = rngPick(rng, found);
+    carve(blocks, f.plan.cells);
+    f.a.doors.push(...f.plan.lo);
+    f.b.doors.push(...f.plan.hi);
+    joined.push({ a: f.a, b: f.b, cells: f.plan.cells });
+  }
+  return { rooms, blocks, links: joined.map((l) => ({ a: rooms.indexOf(l.a), b: rooms.indexOf(l.b), cells: l.cells })), loops, pits };
+}
+
 interface Attach {
   c: number;
   r: number;
@@ -346,11 +472,14 @@ export interface LayoutStats {
   fallback: boolean;
 }
 
-export function generateCryptLayout(seed: number, n: number, round: DungeonRoundId, stats?: LayoutStats): FloorPlan {
+export function generateCryptLayout(seed: number, n: number, round: DungeonRoundId, stats?: LayoutStats, varied = false): FloorPlan {
   const rules = DUNGEON_ROUNDS[round];
   const rng = floorRng(seed, n);
   const bossFloor = rules.boss && n === BOSS_FLOOR;
   const roomCount = rngInt(rng, rules.roomsMin, rules.roomsMax);
+  // EVERY RUN DIFFERENT (26 Dec): only a varied run draws a shape and a find (hashes of their own); without it every draw below is as it was.
+  const shape = varied ? floorShapeOf(seed, n) : 'rooms';
+  const findKind = varied ? floorFindOf(seed, n, round) : null;
 
   let s: Structure | null = null;
   let spawn: Cell = { c: 0, r: 0 };
@@ -359,9 +488,9 @@ export function generateCryptLayout(seed: number, n: number, round: DungeonRound
   let route: Cell[] = [];
   let partial: DungeonMap | null = null;
   let fallback: { s: Structure; spawn: Cell; exit: Cell; exitRoom: number; route: Cell[]; partial: DungeonMap } | null = null;
-  for (let attempt = 0; attempt < DUNGEON_LAYOUT_ATTEMPTS; attempt++) {
+  for (let attempt = 0; attempt < (shape === 'rooms' ? DUNGEON_LAYOUT_ATTEMPTS : SHAPE_ATTEMPTS); attempt++) {
     if (stats) stats.attempts = attempt + 1;
-    const built = buildStructure(rng, roomCount, round, bossFloor, stats);
+    const built = shape === 'rooms' ? buildStructure(rng, roomCount, round, bossFloor, stats) : buildShaped(rng, shape, roomCount, bossFloor, findKind ? 1 : 0, stats);
     if (!built) continue;
     const r0 = built.rooms[0]!;
     // The spawn: the floor block of the spawn room nearest its middle.
@@ -548,12 +677,19 @@ export function generateCryptLayout(seed: number, n: number, round: DungeonRound
   }
 
   // 7. Themes: spawn = campfire, the boss floor's exit room = arena, the rest by weight (a calm room only on floors of 4 or more rooms, one per floor, so the enemy total holds).
+  // THE FIND: a room of its own, off the main way when there is one, never a zone of a set piece (its props would stand in a hall).
+  const onRoute = (ri: number): number => route.filter((p) => inRect(rooms[ri]!.rect, p.c, p.r)).length;
+  const findRooms = findKind ? mid.filter((i) => !rooms[i]!.theme && allRoomCells[i]!.length >= 14) : [];
+  const findRoom = findRooms.sort((a, b) => onRoute(a) - onRoute(b) || a - b)[0] ?? -1;
+  const find = findRoom >= 0 ? findKind : null;
   const themes: RoomTheme[] = [];
   rooms.forEach((room, i) => {
     if (i === 0) return void themes.push(getTheme('campfire'));
     if (bossFloor && i === rooms.length - 1) return void themes.push(getTheme('arena'));
+    if (i === findRoom) return void themes.push(getTheme(`find_${findKind}`));
+    if (room.theme) return void themes.push(getTheme(room.theme));
     let t = pickTheme(rng, round, room.template);
-    for (let tries = 0; t.enemies === 'none' && tries < 8 && (rooms.length < 4 || themes.some((x, j) => j > 0 && x.enemies === 'none')); tries++) t = pickTheme(rng, round, room.template);
+    for (let tries = 0; t.enemies === 'none' && tries < 8 && (rooms.length < 4 || themes.some((x, j) => j > 0 && x.enemies === 'none') || find === 'camp' || find === 'well'); tries++) t = pickTheme(rng, round, room.template);
     themes.push(t);
   });
   const propKinds = themes.map((t) => rollProps(rng, t));
@@ -562,8 +698,11 @@ export function generateCryptLayout(seed: number, n: number, round: DungeonRound
   const farFromSpawn = (p: Cell): boolean => cheb(p, spawn) >= 4;
   const freeCells = (ri: number, filter: (p: Cell) => boolean = () => true): Cell[] => allRoomCells[ri]!.filter((p) => !used.has(key(p)) && !isDoor(p) && filter(p));
   const landmarkRooms = rooms.map((_, i) => i).filter((i) => i !== 0 && !(bossFloor && i === rooms.length - 1));
-  const lmRoom = rngPick(rng, landmarkRooms.length > 0 ? landmarkRooms : [0]);
-  const lmKind = rngPick(rng, LANDMARK_KINDS);
+  const lmFind = find === 'camp' || find === 'well';
+  const lmDraw = rngPick(rng, landmarkRooms.length > 0 ? landmarkRooms : [0]);
+  const lmRoom = lmFind ? findRoom : lmDraw;
+  const lmPick = rngPick(rng, LANDMARK_KINDS);
+  const lmKind = find === 'camp' ? 'camp_rest' : find === 'well' ? 'fountain' : lmPick;
   {
     const room = rooms[lmRoom]!;
     const cx = room.rect.x + (room.rect.w - 1) / 2;
@@ -591,6 +730,8 @@ export function generateCryptLayout(seed: number, n: number, round: DungeonRound
     if (freeCells(exitRoom).length > 0) bossFor();
   }
   const counts = rooms.map((_, i) => (i === 0 ? 0 : rngInt(rng, ENEMIES_PER_ROOM_MIN, ENEMIES_PER_ROOM_MAX)));
+  // More rooms than the draw asked for never means more foes: only that many rooms (less the arrival) get theirs.
+  if (rooms.length > roomCount) for (const i of shuffle(rng, counts.map((_, i) => i).slice(1)).slice(roomCount - 1)) counts[i] = 0;
   themes.forEach((t, i) => {
     if (i === 0 || t.enemies !== 'none') return;
     let moved = counts[i]!;
@@ -601,6 +742,12 @@ export function generateCryptLayout(seed: number, n: number, round: DungeonRound
       counts[rngPick(rng, open)]!++;
     }
   });
+  // A varied floor is never empty of foes.
+  for (let sum = counts.reduce((a, b) => a + b, 0); varied && sum < VARIED_FOES_MIN; sum++) {
+    const open = rooms.map((_, j) => j).filter((j) => j !== 0 && themes[j]!.enemies !== 'none' && counts[j]! < ENEMIES_PER_ROOM_MAX);
+    if (open.length === 0) break;
+    counts[rngPick(rng, open)]!++;
+  }
   const pillarNeighbour = (ri: number, p: Cell): boolean => DIRS.some((d) => inRect(rooms[ri]!.rect, p.c + d.dc, p.r + d.dr) && !floorAt(rooms[ri]!, p.c + d.dc, p.r + d.dr));
   const nearDoor = (ri: number, p: Cell): boolean => rooms[ri]!.doors.some((d) => cheb(p, d) <= 2);
   rooms.forEach((_, ri) => {
@@ -617,11 +764,34 @@ export function generateCryptLayout(seed: number, n: number, round: DungeonRound
     }
   });
 
+  // THE FIND takes its chest first. The locked one is the floor's golden chest, or a wooden one made better.
+  let goldenLeft = goldenRoll;
+  const inFind = (gap: number): Cell | null => {
+    const free = freeCells(findRoom).filter((b) => cheb(b, exit) > 1 && chestBlocks.every((o) => cheb(o, b) >= gap));
+    const q = rooms[findRoom]!.rect;
+    const far = (p: Cell): number => Math.hypot(p.c - q.x - (q.w - 1) / 2, p.r - q.y - (q.h - 1) / 2);
+    return free.sort((a, b) => far(a) - far(b))[0] ?? null;
+  };
+  if (find === 'locked') {
+    const b = inFind(2);
+    if (b) {
+      if (goldenLeft) goldenLeft = false;
+      else woodenLeft--;
+      addChest('golden', b);
+    }
+  } else if (find === 'hoard' || find === 'camp') {
+    for (let k = find === 'hoard' ? HOARD_CHESTS : 1; k > 0 && woodenLeft > 0; k--) {
+      const b = inFind(2);
+      if (b) woodenChest(b);
+    }
+  }
+
   // Chests are spread: never close to the spawn room and never close together; the vault and the secrets take theirs first.
   const others = rooms.slice(1);
   if (vaultChestAt) {
-    if (goldenRoll) addChest('golden', vaultChestAt);
+    if (goldenLeft) addChest('golden', vaultChestAt);
     else if (woodenLeft > 0) woodenChest(vaultChestAt);
+    else if (find) addDecor('gem_pile', vaultChestAt); // its chest stands in the find
     else addChest('wooden', vaultChestAt);
   }
   for (const spot of secretSpots) {
@@ -645,7 +815,7 @@ export function generateCryptLayout(seed: number, n: number, round: DungeonRound
     if (!b) break;
     woodenChest(b);
   }
-  if (!bossFloor && goldenRoll && !vaultChestAt) {
+  if (!bossFloor && goldenLeft && !vaultChestAt) {
     const b = chestSpot();
     if (b) addChest('golden', b);
   }
@@ -683,7 +853,7 @@ export function generateCryptLayout(seed: number, n: number, round: DungeonRound
       if (e.kind === 'bone_king') return;
       let dest: Cell | null = null;
       rooms.forEach((_, ri) => {
-        if (ri === 0) return;
+        if (ri === 0 || (lmFind && ri === findRoom)) return; // nobody is led into the calm camp or well
         if (enemies.filter((o, j) => j !== k && roomIndexOf(o) === ri).length >= ENEMIES_PER_ROOM_MAX) return;
         for (const p of freeCells(ri, farFromSpawn)) if (!dest || cheb(p, tgt) < cheb(dest, tgt)) dest = p;
       });
@@ -739,10 +909,33 @@ export function generateCryptLayout(seed: number, n: number, round: DungeonRound
     }
   }
 
+  // 11. THE MOOD'S OWN PIECES (varied runs): crystals, great mushrooms, fallen stone or candles along the walls. They are really there: solid,
+  // so off the main way, off the doors and never two side by side. A hash per block, no draw.
+  const pieces = varied ? floorMoodOf(seed, n, true).scene?.pieces : undefined;
+  if (pieces) {
+    const spots = allRoomCells.flat()
+      .map((p) => ({ ...p, h: gateHash({ c: p.c + 40, r: p.r }) }))
+      .filter((p) => p.h * 1000 < pieces.perMille && cheb(p, spawn) > 2 && cheb(p, exit) > 1 && DIRS.some((d) => map.blocks[idx(p.c + d.dc, p.r + d.dr)] === 'wall'))
+      .sort((a, b) => a.h - b.h);
+    let left = MOOD_PIECES_MAX;
+    for (const p of spots) {
+      if (left <= 0) break;
+      if (used.has(key(p)) || decor.some((d) => d.solid && cheb(d, p) <= 1) || chestBlocks.some((b) => cheb(b, p) <= 1) || !canBeSolid(p)) continue;
+      addDecor(`mood_${pieces.kinds[Math.floor(p.h * 1e6) % pieces.kinds.length]!}`, { c: p.c, r: p.r });
+      left--;
+    }
+  }
+
   const enemyList: Enemy[] = enemies.map((e, i) => {
     const pos = blockCenter(e.c, e.r);
     return makeEnemy(i + 1, e.kind, e.kind === 'bone_king' && !BOSS_HP_FLOOR_SCALING ? 1 : n, pos.x, pos.y);
   });
+  if (s.pits?.length) {
+    map.pits = s.pits.map(key);
+    for (const k of map.pits) map.blocks[k] = 'wall';
+  }
+  if (varied) map.shape = shape;
+  if (find) map.find = { kind: find, room: findRoom };
   map.links = links;
   map.extras = extras;
   map.decor = decor;

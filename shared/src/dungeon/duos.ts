@@ -9,6 +9,7 @@
 import { DUO_BACK_BLOCKS, DUO_COUNT_PERCENT, DUO_FRONT_BLOCKS, FOE_DUOS, PACK_MAX, PACK_MAX_FLOOR1, TRIO_FROM_FLOOR, TRIO_PERCENT, type DuoId, type EnemyKind } from '../config.ts';
 import { lifeHash } from './cryptLife.ts';
 import { fixedEnemy, packGround, type FloorCell, type PackPlan } from './cryptFight.ts';
+import { guardRoomOf } from './floorFinds.ts';
 import { blockAt, blockCenter } from './grid.ts';
 import { blockDistances, type FloorPlan } from './layoutCommon.ts';
 import { isRangedKind } from './ranged.ts';
@@ -36,9 +37,11 @@ export function pairUp(plan: FloorPlan, packs: readonly PackPlan[], seed: number
   const ground = packGround(plan, h);
   const enemies = plan.enemies.map((e) => ({ ...e }));
   const packedBefore = new Set(packs.flatMap((p) => p.ids));
+  const guarded = guardRoomOf(map);
   const fixedCells = new Set(enemies.filter(fixedEnemy).map((e) => ground.key(blockAt(e))));
   const rooms = [...packs.map((p) => p.room), ...ground.bigRooms.filter((i) => !packs.some((p) => p.room === i)).sort((a, b) => h(a, 1) - h(b, 1) || a - b)]
-    .filter((i) => ground.spotsIn(i, fixedCells).length >= max);
+    .filter((i) => ground.spotsIn(i, fixedCells).length >= max)
+    .sort((a, b) => Number(b === guarded) - Number(a === guarded)); // the hoard and the locked chest get a group before any other room
   const pool = enemies.filter((e) => !fixedEnemy(e)).sort((a, b) => h(a.id, 2) - h(b.id, 2) || a.id - b.id);
   let left = packedBefore.size; // as many foes in packs as before, no more
   const groups: Group[] = [];
@@ -97,9 +100,16 @@ export function pairUp(plan: FloorPlan, packs: readonly PackPlan[], seed: number
   const freeRooms = ground.fightRooms.filter((i) => !packRooms.has(i)).sort((a, b) => h(a, 4) - h(b, 4) || a - b);
   const roomy = (i: number): boolean => i >= 0 && Math.min(map.rooms[i]!.w, map.rooms[i]!.h) >= ROOMY;
   const crowd = (i: number): number => pool.filter((e) => !homeless.includes(e) && ground.roomOf(blockAt(e)) === i).length;
+  // A find room without a group gets a loose one: whoever has no place yet, else one from the fullest room.
+  const bare = freeRooms.includes(guarded) && crowd(guarded) === 0;
+  if (bare && homeless.length === 0) {
+    const from = [...pool].filter((e) => !needsRoom(e) || roomy(guarded)).sort((a, b) => crowd(ground.roomOf(blockAt(b))) - crowd(ground.roomOf(blockAt(a))))[0];
+    if (from) homeless.push(from);
+  }
+  const rank = (i: number): number => (bare && i === guarded && crowd(i) === 0 ? -1 : crowd(i));
   while (homeless.length > 0) {
     const e = homeless[0]!;
-    const spot = [...freeRooms].sort((a, b) => crowd(a) - crowd(b)).filter((i) => !needsRoom(e) || roomy(i)).map((i) => ground.spotsIn(i, taken)[0]).find((p) => p)
+    const spot = [...freeRooms].sort((a, b) => rank(a) - rank(b)).filter((i) => !needsRoom(e) || roomy(i)).map((i) => ground.spotsIn(i, taken)[0]).find((p) => p)
       ?? groups.map((g) => ground.spotsIn(g.room, taken)[0]).find((p) => p);
     if (spot) put(e, spot);
     homeless.shift();

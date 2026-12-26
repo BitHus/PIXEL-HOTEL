@@ -1,8 +1,8 @@
 // MOBS + WORLD 22 DEC (PURE, no three.js): what KIND of place every cell of a crypt floor belongs to (from the rules' room themes), which
 // floor tile it shows, what stands against its walls and what small breakable clutter lies along them. LOOK ONLY: nothing here is read by
 // a rule, nothing is saved, the same map always gives the same picture.
-import type { DungeonMap } from '@pixel-hotel/shared';
-import { SIDES, cellHash, pillarCells, wallCells, type Cell } from './cryptLayout.ts';
+import type { DungeonMap, MoodSceneData } from '@pixel-hotel/shared';
+import { SIDES, cellHash, isPit, pillarCells, wallCells, type Cell } from './cryptLayout.ts';
 
 export type RoomKind = 'passage' | 'camp' | 'throne' | 'ossuary' | 'chapel' | 'tomb' | 'library' | 'guard' | 'flooded' | 'cellar';
 export const ROOM_KINDS: readonly RoomKind[] = ['passage', 'camp', 'throne', 'ossuary', 'chapel', 'tomb', 'library', 'guard', 'flooded', 'cellar'];
@@ -10,6 +10,7 @@ export const ROOM_KINDS: readonly RoomKind[] = ['passage', 'camp', 'throne', 'os
 /** The rules' room theme (dungeonThemes.json) as a place; an unknown theme is a plain passage. */
 const THEME_KIND: Readonly<Record<string, RoomKind>> = {
   campfire: 'camp', arena: 'throne', bone_hall: 'ossuary', crossroads: 'chapel', sarcophagus: 'tomb', library: 'library', guard_post: 'guard', crypt_garden: 'flooded', storeroom: 'cellar',
+  find_hoard: 'throne', find_camp: 'camp', find_well: 'flooded', find_locked: 'guard',
 };
 export const roomKindOf = (theme: string | undefined): RoomKind => THEME_KIND[theme ?? ''] ?? 'passage';
 
@@ -17,13 +18,23 @@ export interface RoomCell {
   kind: RoomKind;
   /** Index in map.rooms, -1 in a passage. */
   room: number;
+  /** The mood's water stands in this room (26 Dec, varied runs). */
+  wet?: true;
 }
 const PASSAGE: RoomCell = { kind: 'passage', room: -1 };
 
+/** What a mood does to a floor of a varied run (undefined = nothing, as before). */
+export type Scene = MoodSceneData | undefined;
+
 /** The place of every cell, row-major: a room's floor and the ring of wall round it (a wall shared by two rooms goes to the first). */
-export function roomCells(m: DungeonMap): RoomCell[] {
+export function roomCells(m: DungeonMap, scene?: Scene): RoomCell[] {
   const out: RoomCell[] = Array.from({ length: m.cols * m.rows }, () => PASSAGE);
-  const cells = m.rooms.map((_, i): RoomCell => ({ kind: roomKindOf(m.roomInfo?.[i]?.theme), room: i }));
+  const cells = m.rooms.map((_, i): RoomCell => {
+    const kind = roomKindOf(m.roomInfo?.[i]?.theme);
+    // Never the arrival room with its fire, nor the king's hall: you see dry land first.
+    const wet = scene?.flood !== undefined && kind !== 'camp' && kind !== 'throne' && cellHash(i, m.n, 75 + (m.seed % 997)) % 100 < scene.flood;
+    return { kind, room: i, ...(wet ? { wet: true as const } : {}) };
+  });
   const paint = (i: number, grow: number): void => {
     const q = m.rooms[i]!;
     for (let r = Math.max(0, q.y - grow); r < Math.min(m.rows, q.y + q.h + grow); r++) {
@@ -57,7 +68,27 @@ export function tileSpan(f: TileFamily): { at: number; n: number } {
 export const TILE_COUNT = TILE_FAMILIES.reduce((s, [, n]) => s + n, 0);
 
 /** Which tile a floor cell shows, and how far it lies below the walking floor (units: worn stones, the basin of the flooded room). */
-export function floorTile(m: DungeonMap, cells: readonly RoomCell[], c: number, r: number): { layer: number; sink: number } {
+export function floorTile(m: DungeonMap, cells: readonly RoomCell[], c: number, r: number, scene?: Scene): { layer: number; sink: number } {
+  if (onBridge(m, cells, c, r)) return { layer: tileSpan('plank').at + (cellHash(c, r, 71) % tileSpan('plank').n), sink: 0 };
+  const t = plainTile(m, cells, c, r);
+  const wet = cells[r * m.cols + c]?.wet;
+  const st = scene?.tile;
+  // In patches of a few blocks, not as salt and pepper: a coarse hash with a ragged edge.
+  if (st && cellHash((c + (cellHash(c, r, 76) % 2)) >> 1, (r + (cellHash(c, r, 77) % 2)) >> 1, 78) % 100 < st.percent) {
+    const f = tileSpan(st.family as TileFamily);
+    t.layer = f.at + (cellHash(c, r, 71) % f.n);
+  }
+  return wet ? { layer: t.layer, sink: 0.05 } : t;
+}
+
+/** A plank way over the gap: floor outside the rooms with the gap beside it. */
+export function onBridge(m: DungeonMap, cells: readonly RoomCell[], c: number, r: number): boolean {
+  if (!m.pits?.length || (cells[r * m.cols + c]?.room ?? -1) >= 0) return false;
+  for (let d = 1; d <= 2; d++) if (isPit(m, c - d, r) || isPit(m, c + d, r) || isPit(m, c, r - d) || isPit(m, c, r + d)) return true;
+  return false;
+}
+
+function plainTile(m: DungeonMap, cells: readonly RoomCell[], c: number, r: number): { layer: number; sink: number } {
   const cell = cells[r * m.cols + c] ?? PASSAGE;
   const q = cell.room >= 0 ? m.rooms[cell.room]! : null;
   const h = cellHash(c, r, 71);
@@ -171,11 +202,11 @@ const CLUTTER_OF: Readonly<Record<RoomKind, readonly ClutterKind[]>> = {
 /** Clutter along the walls: in the corner of a floor cell nearest a wall, one to three together. `skip` = cells that hold something. */
 export function clutterSpots(m: DungeonMap, cells: readonly RoomCell[], skip: ReadonlySet<number>): Clutter[] {
   const out: Clutter[] = [];
-  const wall = (c: number, r: number): boolean => c < 0 || r < 0 || c >= m.cols || r >= m.rows || m.blocks[r * m.cols + c] !== 'floor';
+  const wall = (c: number, r: number): boolean => c < 0 || r < 0 || c >= m.cols || r >= m.rows || (m.blocks[r * m.cols + c] !== 'floor' && !isPit(m, c, r));
   for (let r = 0; r < m.rows; r++) {
     for (let c = 0; c < m.cols; c++) {
       const cell = r * m.cols + c;
-      if (wall(c, r) || skip.has(cell) || out.length >= CLUTTER_MAX) continue;
+      if (wall(c, r) || isPit(m, c, r) || cells[cell]!.wet || skip.has(cell) || out.length >= CLUTTER_MAX) continue;
       const sx = wall(c - 1, r) ? -1 : wall(c + 1, r) ? 1 : 0;
       const sz = wall(c, r - 1) ? -1 : wall(c, r + 1) ? 1 : 0;
       if (!sx && !sz) continue;
@@ -206,7 +237,7 @@ export function waterCells(m: DungeonMap, cells: readonly RoomCell[]): Cell[] {
   const out: Cell[] = [];
   const solid = new Set((m.decor ?? []).filter((d) => d.solid).map((d) => d.r * m.cols + d.c));
   cells.forEach((q, k) => {
-    if (q.kind === 'flooded' && (m.blocks[k] === 'floor' || solid.has(k))) out.push({ c: k % m.cols, r: Math.floor(k / m.cols) });
+    if ((q.kind === 'flooded' || q.wet) && (m.blocks[k] === 'floor' || solid.has(k))) out.push({ c: k % m.cols, r: Math.floor(k / m.cols) });
   });
   return out;
 }

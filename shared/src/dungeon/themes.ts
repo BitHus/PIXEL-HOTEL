@@ -9,7 +9,7 @@ export type EnemyStyle = 'normal' | 'none' | 'ambush' | 'guard';
 
 export interface RoomTheme {
   id: string;
-  role: 'spawn' | 'exit' | 'any';
+  role: 'spawn' | 'exit' | 'any' | 'find';
   templates: string[];
   rounds: number[];
   weight: number;
