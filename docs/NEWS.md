@@ -1,4 +1,5 @@
 25 Dec 2026 (not live yet): crypt: monsters no longer stand inside each other, so you can see who is about to strike.
+- 26 Dec: LIVE 6d93aa92f (client only, SAVE 77): less yellow, playtest fixes, the catch wall and the night work.
 25 Dec 2026 (not live yet): the mine waits while you read a question, lamps and candles give calm light, trees in the park stay whole, heath and moss get grass and flowers.
 25 Dec 2026 (not live yet): your land: streams and ponds have a soft shore, wild stones are drawn, and no round hole in the water when you stand at the side.
 25 Dec 2026 (not live yet): true colours: no yellow wash over the beach, your land, the park, the town and the carnival; lamps are small and warm white.
