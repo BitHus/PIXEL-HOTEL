@@ -19,7 +19,7 @@ import { cullDolls } from './squareQuadrants.ts';
 import { townCull } from './squareCull.ts';
 import { mergeDollShadows } from './dollShadows3d.ts';
 import { followTownBlock } from './townFade3d.ts';
-import { AWNING_BACK, AWNING_EDGE, AWNING_FRONT } from './stallAwning3d.ts';
+import { AWNING_BACK } from './stallAwning3d.ts';
 import { booth, COUNTER_H, PLAIN_BOOTH, SELLER_STEP, SELLER_Z, SMALL_SIGN } from './stallBooths3d.ts';
 import { bakeStall } from './stallBake.ts';
 import { FIRE, flicker, inFire } from './stallMarks.ts';
@@ -69,7 +69,7 @@ function coveredTemplate(snow: boolean): THREE.Group {
   return t;
 }
 
-/** One WORD board of the sign atlas (CS7's festival board): its words, the colour band under them, and a small second line. */
+/** One WORD board of the sign atlas (the tavern's front): its words, the colour band under them, and a small second line. */
 interface SignBoard {
   sign: string;
   band: PaletteName;
@@ -83,9 +83,8 @@ const PX_PER = 4;
 const CELL_W = BADGE_W * PX_PER + 16;
 const CELL_H = BADGE_H * PX_PER + 16;
 const EMBLEM_COLS = 4;
-/** The apron badge (the same picture as the small sign) and the event stall's word board height. */
+/** The apron badge (the same picture as the small sign). */
 const APRON_BADGE = { w: 0.36, h: 0.4 } as const;
-const PLAQUE_Y = AWNING_FRONT + 0.5;
 /** A UV rectangle of the atlas (three's v: 0 = the canvas bottom). */
 interface UvRect {
   u0: number;
@@ -97,7 +96,7 @@ interface UvRect {
 /**
  * The sign atlas (ONE texture, ONE material, the signs merged into ONE mesh): first a grid of stall PLAQUES (stallSigns.ts: a plain
  * painted board in the stall's colour and shape; a covered stall gets a grey one), then the word boards under it (the
- * festival board: the page font, warm wood and gold letters, 256 x 64). Returns the texture and the UV rectangle of each plaque and board.
+ * tavern's boards: the page font, warm wood and gold letters, 256 x 64). Returns the texture and the UV rectangle of each plaque and board.
  */
 function signAtlas(plaques: readonly { id: StallId; ring: PaletteName; closed: boolean }[], words: readonly SignBoard[]): { tex: THREE.CanvasTexture; plaque: UvRect[]; word: UvRect[] } {
   const rows = Math.ceil(plaques.length / EMBLEM_COLS);
@@ -247,7 +246,7 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
       console.warn('stall seller look', s.seller.role, e);
     }
   }
-  // BIG-ALL-6 THE EVENT STALL: its booth is baked with the festival dressing (squareFestival3d.ts); here its seller, sign and tap box.
+  // BIG-ALL-6 THE EVENT STALL: its booth is baked with the festival dressing (squareFestival3d.ts); here its seller and tap box.
   const fest = view.festival;
   const ev = fest?.stall ?? null;
   let evSeller: Character | null = null;
@@ -277,8 +276,8 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
   // Signs: one atlas, one plane per stall standing on the awning's front edge, merged into one mesh.
   // PLAIN SIGNS (owner 24 Dec: no logos on things): a stall's sign is a plain board in its colour and shape (stallSigns.ts), not its name: the name stays in the stall
   // panel title, the town map label and the seller's nameplate. Same count of planes as the old word boards: 0 new triangles or calls.
-  // CS7: a festival adds its word board as one more atlas row (no extra draw call).
-  const words: SignBoard[] = fest ? [{ sign: fest.sign.text, band: fest.bulbs[1] ?? fest.bulbs[0] ?? 'crimson', sub: null }] : [];
+  // NO FESTIVAL WORDS (owner 26 Dec): the event stall is known by its crimson canopy, lights, lanterns and parcels (squareFestival3d.ts).
+  const words: SignBoard[] = [];
   // SQ5 YOUR TAVERN'S FRONT: the name plaque and the OPEN / CLOSED board are two more word rows (the wooden backs are in townHouses3d.ts).
   const tavernHouse = TOWN.buildings.find((b) => b.typeId === 'town_tavern') ?? null;
   const tavernWords = tavernFrontWords(view.tavern);
@@ -310,13 +309,6 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
     if (front) add(APRON_BADGE.w, APRON_BADGE.h, 0, STALL_W / 2, front.y, front.z);
     add(APRON_BADGE.w, APRON_BADGE.h, Math.PI, STALL_W / 2, back.y, back.z);
   });
-  // BIG-ALL-6: the event stall wears the festival's word board on its canopy's front edge (the same atlas row: 0 new texture).
-  if (ev) {
-    const g = atlasPlane(1.6, 0.4, atlas.word[0]!);
-    g.rotateX(-0.25);
-    g.translate(ev.col + STALL_W / 2, PLAQUE_Y - 0.1, ev.row + AWNING_EDGE + 0.06);
-    planes.push(g);
-  }
   // The tavern's two word boards are a mesh of their own: its house does not open round you, the whole block fades, and they with it.
   let unfollow = (): void => {};
   if (tavernHouse) {

@@ -20,8 +20,6 @@ export interface SquareFestival {
   /** The season of seasons.json this dressing belongs to. */
   season: SeasonId;
   name: string;
-  /** The words on the event stall's canopy (the board at the fountain is gone: owner 26 Dec). */
-  sign: { text: string };
   /** The pine greens: [dark, light] (the dressed pine, the stall's boughs, the map marks). */
   garland: readonly [PaletteName, PaletteName];
   /** The festival's light bulbs, in turn. */

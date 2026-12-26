@@ -33,11 +33,10 @@ describe('CS7 SQUARE EVENTS (festival dressing from the event calendar)', () => 
     expect(squareFestivalAt(day(2027, 6, 1), 'summer')).toBeNull();
   });
 
-  it('colours are palette names, the sign is short and the line has no hurry or end-time words', () => {
+  it('colours are palette names and the line has no hurry or end-time words', () => {
     for (const f of SQUARE_FESTIVALS) {
       for (const c of [...f.garland, ...f.bulbs, f.lantern]) expect(isPaletteName(c), c).toBe(true);
       expect(f.bulbs.length).toBeGreaterThan(0);
-      expect(f.sign.text.length).toBeLessThanOrEqual(20);
       expect(f.line).not.toMatch(/hurry|last chance|ends|only \d|left|limited|sale|discount|\d+ ?(h|hours|days|min)/i);
     }
   });
