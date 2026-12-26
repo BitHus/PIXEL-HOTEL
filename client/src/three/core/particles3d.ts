@@ -122,6 +122,8 @@ export interface Preset {
 
 export const PRESETS = {
   steam: { count: 3.5, life: [1.0, 1.5], speed: [0, 0.05], rise: [0.35, 0.55], gravity: -0.1, size: [0.1, 0.2], color: [0.62, 0.6, 0.56], spread: 0.1 },
+  /** A few small faint wisps off a served dish: they stay low, in front of the guest's chest, never over the face. */
+  wisp: { count: 3, life: [0.6, 0.95], speed: [0, 0.02], rise: [0.16, 0.26], gravity: 0, size: [0.022, 0.05], color: [0.3, 0.29, 0.27], spread: 0.07 },
   dust: { count: 6, life: [0.35, 0.55], speed: [0.35, 0.8], rise: [0.15, 0.45], gravity: 1.2, size: [0.12, 0.04], color: [0.6, 0.5, 0.36], spread: 0.25 },
   drip: { count: 14, life: [0.25, 0.4], speed: [0, 0.03], rise: [-0.9, -0.5], gravity: 0, size: [0.05, 0.04], color: [0.95, 0.62, 0.1], spread: 0.02 },
   foam: { count: 5, life: [0.4, 0.7], speed: [0.05, 0.2], rise: [0.15, 0.35], gravity: 0, size: [0.07, 0.12], color: [0.8, 0.75, 0.6], spread: 0.06 },
