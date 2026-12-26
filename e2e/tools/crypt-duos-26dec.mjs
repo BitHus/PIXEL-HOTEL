@@ -61,7 +61,7 @@ for (const duo of arg('only', 'cover,dive,shield,bell,ram').split(',')) {
   if (!got) continue;
   const shot = async (k) => {
     await page.screenshot({ path: `${out}/${duo}-${k}.png` });
-    console.log(' ', k, await page.evaluate(() => { const r = window.__ph3d.api.state.run, p = r.player; return `hp ${p.hp} ` + window.__pack.map((id) => { const e = r.enemies.find((x) => x.id === id); return e ? `${e.kind}${e.windupMs > 0 ? '*' : ''}@${Math.round(e.x - p.x)},${Math.round(e.y - p.y)}` : 'gone'; }).join(' '); }));
+    console.log(' ', k, await page.evaluate(() => { const r = window.__ph3d.api.state.run, p = r.player; return `hp ${p.hp} ` + window.__pack.map((id) => { const e = r.enemies.find((x) => x.id === id); const v = e && window.__ph3d.crypt.scene && window.__ph3d.crypt.camera; const q = v ? new v.position.constructor(e.x / 32, 0.6, e.y / 32).project(v) : null; return e ? `${q ? Math.round((q.x + 1) * 180) + 'px ' : ''}${e.kind}${e.windupMs > 0 ? '*' : ''}@${Math.round(e.x - p.x)},${Math.round(e.y - p.y)}` : 'gone'; }).join(' '); }));
   };
   await page.waitForTimeout(2600);
   await shot(0);

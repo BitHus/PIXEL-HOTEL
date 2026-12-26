@@ -65,7 +65,7 @@ import { boonToast } from './shrineCards.ts';
 import { FoeTells3d } from './foeTells3d.ts';
 import { WardFx3d } from './wardFx3d.ts';
 import { knockOffset, playSlash, playSwing, rollSquash, ROLL_ANIM_S } from './runFeel3d.ts';
-import { CAM_FOE_BLOCKS, CAM_ZOOM, CAM_ZOOM_PHONE, camK, FIGHT_CAM_OFF, fightOn, foeAsleep, foesNear, pairFar, stepFightCam } from './fightCam.ts';
+import { CAM_FOE_BLOCKS, CAM_ZOOM, CAM_ZOOM_PHONE, camK, FIGHT_CAM_OFF, fightOn, foeAsleep, foesNear, type Focus, easeFocus, framePair, pairNear, stepFightCam } from './fightCam.ts';
 import { PopupGate } from './popupGate.ts';
 import { setPropFade } from './propFade3d.ts';
 import { hitStopS, nextNudge, type Nudge, nudgeOffset, shakeAmp } from '../core/hitFeel.ts';
@@ -221,6 +221,11 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   const say = (text: string): void => gate.say(() => toast(text), performance.now());
   /** C2: the lean-in of the camera (fightCam.ts). */
   let cam = { ...FIGHT_CAM_OFF };
+  /** SET PAIRS: the eased extra of the pair's framing on top of the lean-in (zoom as a factor). */
+  let pairCam: Focus = { zoom: 1, x: 0, z: 0 };
+  /** The zoom last given to the rig's setFocus. */
+  let focusZoom = 1;
+  let focusAt = { x: 0, z: 0 };
   const wisps = new WispTrail3d(scene, hud.wisps);
   const wing = new BellWing3d(scene, hud.wing, () => active && !halted && !document.hidden && (h.steerOk?.() ?? true) ? run : null, wisps, toast);
   // Q9 + Q10: the Attack (hold repeats) and Dodge buttons, F / Space on a PC.
@@ -398,6 +403,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     me.setRunMode(true);
     gate.clear();
     cam = { ...FIGHT_CAM_OFF };
+    pairCam = { zoom: 1, x: 0, z: 0 };
     wing.clear();
     newFloor(r);
     // No floor card on arrival (owner 24 Dec; the HUD names floor and mood). The elder warning stays.
@@ -852,12 +858,18 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   /** SET PAIRS: the kinds of pair whose answer was said this session. */
   const duoSaid = new Set<DuoId>();
   const DUO_SAY_BLOCKS = 9;
+  /** From here and one step to each side: a door post right beside you hides nothing. */
+  const PEEK = [[0, 0], [0.9, 0], [-0.9, 0], [0, 0.9], [0, -0.9]] as const;
   let duoAt = 0;
 
   /** This foe is shown, near and with no wall between. */
   function inView(r: DungeonRun, id: number): boolean {
     const e = r.enemies.find((x) => x.id === id);
-    return !!e && mobs.shown(id) && Math.hypot(e.x - disp.x, e.y - disp.y) < DUO_SAY_BLOCKS * U && canSee(r.map, disp.x / U, disp.y / U, e.x / U, e.y / U);
+    return !!e && mobs.shown(id) && Math.hypot(e.x - disp.x, e.y - disp.y) < DUO_SAY_BLOCKS * U && PEEK.some(([dx, dz]) => {
+      const x = disp.x / U + dx;
+      const z = disp.y / U + dz;
+      return r.map.blocks[Math.floor(z) * r.map.cols + Math.floor(x)] === 'floor' && canSee(r.map, x, z, e.x / U, e.y / U);
+    });
   }
 
   /** SET PAIRS: a pair is explained from the door, while it still sleeps and the screen is calm; once per kind, one line at a time. */
@@ -1195,9 +1207,18 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       // C2 + C3: is a fight on? The camera leans in, the torch burns higher, what stands in the way sinks, messages wait.
       gate.update(performance.now(), fighting);
       const near = r.fight2 ? foesNear(r, seen, CAM_FOE_BLOCKS * U) : [];
-      cam = stepFightCam(cam, dt, r.player, near, prefersReducedMotion(), r.fight2 ? pairFar(r, seen) : []);
+      cam = stepFightCam(cam, dt, r.player, near, prefersReducedMotion());
       const lean = camK(cam);
-      rig.setFocus(1 + (innerWidth < innerHeight ? CAM_ZOOM_PHONE : CAM_ZOOM) * lean * (1 - cam.wide), cam.x * lean, cam.z * lean);
+      const base: Focus = { zoom: 1 + (innerWidth < innerHeight ? CAM_ZOOM_PHONE : CAM_ZOOM) * lean, x: cam.x * lean, z: cam.z * lean };
+      const g0 = rig.ground();
+      const half = (rig.camera.right * focusZoom) / rig.camera.zoom;
+      const right = { x: g0.z, z: -g0.x };
+      const own = new THREE.Vector3(ax, 0, az).project(rig.camera).x * (half / focusZoom) + (focusAt.x * right.x + focusAt.z * right.z);
+      const framed = framePair(base, pairNear(r, (id) => inView(r, id)).map((e) => ({ x: e.x / U - ax, z: e.y / U - az })), right, half, own);
+      pairCam = easeFocus(pairCam, { zoom: framed.zoom / base.zoom, x: framed.x - base.x, z: framed.z - base.z }, dt, prefersReducedMotion());
+      focusZoom = base.zoom * pairCam.zoom;
+      focusAt = { x: base.x + pairCam.x, z: base.z + pairCam.z };
+      rig.setFocus(focusZoom, focusAt.x, focusAt.z);
       const mid = near.length > 0 ? { x: near.reduce((a, e) => a + e.x, 0) / near.length / U, z: near.reduce((a, e) => a + e.y, 0) / near.length / U } : null;
       setPropFade(r.fight2 && fighting ? 1 : 0, { x: ax, z: az }, mid, g, dt);
       const calm = !gate.busy(performance.now());

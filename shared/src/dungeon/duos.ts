@@ -1,13 +1,12 @@
 // SET PAIRS (26 Dec; what each pair asks: config/duos.ts). Pure, no rng (hashes of seed, floor and id, cryptLife.ts lifeHash), called as the
 // LAST pass over a crypt floor's enemies: packFight gathered them before the bowmen, wardens, rams and keepers were made, so until now
 // who stood beside whom was chance. Enemies change place and pack, never kind, id, hp, number or loot.
-// - The floor's pairs come first, each in a pack room of its own: the front one a few steps from the door, the other behind it.
-// - The rest of the packed enemies stand two by two in the rooms left over, never two shooters together while there is a choice. One may
-//   join a pair when the room then still holds at most two kinds (floor 1: always two foes at most).
+// - LOOSER (owner 26 Dec): a floor has none, one or two set pairs, each in a pack room of its own: the front one a few steps from the
+//   door, the other behind it. Now and then three others stand together (never on floor 1); the rest stand alone, in the emptiest rooms.
 // - Nobody stands loose in a pack's room.
 // - THE BELL PAIR: see fight2Packs.ts (PackState.bell).
 
-import { DUNGEON_BLOCK, DUO_BACK_BLOCKS, DUO_FRONT_BLOCKS, FOE_DUOS, PACK_MAX, PACK_MAX_FLOOR1, type DuoId, type EnemyKind } from '../config.ts';
+import { DUO_BACK_BLOCKS, DUO_COUNT_PERCENT, DUO_FRONT_BLOCKS, FOE_DUOS, PACK_MAX, PACK_MAX_FLOOR1, TRIO_FROM_FLOOR, TRIO_PERCENT, type DuoId, type EnemyKind } from '../config.ts';
 import { lifeHash } from './cryptLife.ts';
 import { fixedEnemy, packGround, type FloorCell, type PackPlan } from './cryptFight.ts';
 import { blockAt, blockCenter } from './grid.ts';
@@ -56,13 +55,13 @@ export function pairUp(plan: FloorPlan, packs: readonly PackPlan[], seed: number
     groups.push({ room: rooms[groups.length]!, members, ...(duo ? { duo } : {}) });
   };
 
-  // 1. The set pairs.
-  const defs = FOE_DUOS.filter((d) => floor >= d.from);
-  const bell = defs.findIndex((d) => d.id === 'bell');
-  const ram = defs.findIndex((d) => d.id === 'ram');
-  if (bell >= 0 && ram >= 0 && h(3, 3) % 2 === 1) [defs[bell], defs[ram]] = [defs[ram]!, defs[bell]!];
-  for (const d of defs) {
-    if (left < 2 || groups.length >= rooms.length) break;
+  // 1. None, one or two set pairs, in an order of this floor's own.
+  const roll = h(3, 5) % 100;
+  let want = 0;
+  for (let sum = DUO_COUNT_PERCENT[0]!; roll >= sum && want < DUO_COUNT_PERCENT.length - 1; sum += DUO_COUNT_PERCENT[want]!) want += 1;
+  const defs = FOE_DUOS.map((d, i) => ({ d, i })).filter(({ d }) => floor >= d.from).sort((a, b) => h(a.i, 3) - h(b.i, 3) || a.i - b.i);
+  for (const { d } of defs) {
+    if (left < 2 || groups.length >= Math.min(want, rooms.length)) break;
     const back = pick(d.back);
     const front = back && pick(d.front, back);
     if (back && front) add([front, back], d.id);
@@ -74,26 +73,14 @@ export function pairUp(plan: FloorPlan, packs: readonly PackPlan[], seed: number
     bellRoom.members.push(...pool.splice(pool.indexOf(sleeper), 1));
     left -= 1;
   }
-  // 2. The others two by two.
-  while (left >= 2 && pool.length >= 2 && groups.length < rooms.length) {
-    const a = pool[0]!;
-    const b = pool.find((x) => x !== a && !(isRangedKind(a.kind) && isRangedKind(x.kind)));
-    if (b) add([a, b]);
-    else if (floor <= 1) break;
-    else add([a, pool[1]!]);
-  }
-  // 3. One more in a room that still holds two kinds with it (the smallest pack first).
-  for (const e of [...pool]) {
-    if (left <= 0) break;
-    const g = [...groups].sort((a, b) => a.members.length - b.members.length)
-      .find((x) => x.members.length < max && (x.members.some((m) => m.kind === e.kind && m.kind !== 'bell_keeper') || new Set(x.members.map((m) => m.kind)).size < 2));
-    if (!g) continue;
-    g.members.push(e);
-    pool.splice(pool.indexOf(e), 1);
-    left -= 1;
+  // 2. Now and then a group of three, with one shooter at most. Everyone else stands alone.
+  if (floor >= TRIO_FROM_FLOOR && left >= 3 && groups.length < rooms.length && (groups.length === 0 || h(5, 7) % 100 < TRIO_PERCENT)) {
+    const trio: Enemy[] = [];
+    for (const e of pool) if (trio.length < 3 && !(isRangedKind(e.kind) && trio.some((x) => isRangedKind(x.kind)))) trio.push(e);
+    if (trio.length === 3) add(trio);
   }
 
-  // Places. The loose ones first: whoever stood loose outside a pack's room stays; the others take a place a packed one left, or a free one.
+  // Places. The loose ones first: whoever stood loose outside a pack's room stays; the others go to the emptiest rooms.
   const packRooms = new Set(groups.map((g) => g.room));
   const taken = new Set(fixedCells);
   const put = (e: Enemy, p: FloorCell): void => {
@@ -108,13 +95,11 @@ export function pairUp(plan: FloorPlan, packs: readonly PackPlan[], seed: number
     else taken.add(ground.key(blockAt(e)));
   }
   const freeRooms = ground.fightRooms.filter((i) => !packRooms.has(i)).sort((a, b) => h(a, 4) - h(b, 4) || a - b);
-  const vacated = plan.enemies.filter((e) => !fixedEnemy(e) && !pool.some((x) => x.id === e.id)).map((e) => blockAt(e)).filter((p) => !packRooms.has(ground.roomOf(p)));
   const roomy = (i: number): boolean => i >= 0 && Math.min(map.rooms[i]!.w, map.rooms[i]!.h) >= ROOMY;
   const crowd = (i: number): number => pool.filter((e) => !homeless.includes(e) && ground.roomOf(blockAt(e)) === i).length;
   while (homeless.length > 0) {
     const e = homeless[0]!;
-    const spot = vacated.find((p) => !taken.has(ground.key(p)) && (!needsRoom(e) || roomy(ground.roomOf(p))))
-      ?? [...freeRooms].sort((a, b) => crowd(a) - crowd(b)).filter((i) => !needsRoom(e) || roomy(i)).map((i) => ground.spotsIn(i, taken)[0]).find((p) => p)
+    const spot = [...freeRooms].sort((a, b) => crowd(a) - crowd(b)).filter((i) => !needsRoom(e) || roomy(i)).map((i) => ground.spotsIn(i, taken)[0]).find((p) => p)
       ?? groups.map((g) => ground.spotsIn(g.room, taken)[0]).find((p) => p);
     if (spot) put(e, spot);
     homeless.shift();

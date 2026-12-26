@@ -16,10 +16,12 @@ export const CAM_HOLD_S = 1.5;
 export const CAM_SHIFT = 1 / 3;
 export const CAM_SHIFT_MAX = 0.9;
 const SHIFT_TAU_S = 0.28;
-/** SET PAIRS: while one of an awake pair is out of the close picture (CAM_FOE_BLOCKS to this far, blocks) the view stays wide and leans further, so you see both. */
-export const CAM_PAIR_BLOCKS = 6;
-export const CAM_PAIR_SHIFT_MAX = 1.6;
-const WIDE_TAU_S = 0.4;
+/** SET PAIRS: from this near (blocks) the view keeps both of a pair in the picture, also while they sleep: this much room beside their
+ *  middles (units), never wider than this zoom, and how fast it goes there (s). */
+export const CAM_PAIR_BLOCKS = 7;
+export const CAM_PAIR_MARGIN = 1;
+export const CAM_PAIR_ZOOM_MIN = 0.72;
+const PAIR_TAU_S = 0.2;
 
 /** True while this enemy sleeps: its pack has not woken, or it is a bat that still hangs (a life run). */
 export function foeAsleep(run: Pick<DungeonRun, 'packs' | 'life'>, e: Pick<Enemy, 'id' | 'kind' | 'awake'>): boolean {
@@ -31,11 +33,44 @@ export function foesNear(run: Pick<DungeonRun, 'packs' | 'life' | 'enemies' | 'p
   return run.enemies.filter((e) => e.hp > 0 && !foeAsleep(run, e) && Math.hypot(e.x - run.player.x, e.y - run.player.y) <= px && shown(e.id));
 }
 
-/** SET PAIRS: the awake ones of a set pair that stand outside the close picture but still near. */
-export function pairFar(run: Pick<DungeonRun, 'packs' | 'life' | 'enemies' | 'player'>, shown: (id: number) => boolean): Enemy[] {
-  const pairs = (run.packs ?? []).filter((p) => p.duo && !p.cleared);
-  if (pairs.length === 0) return [];
-  return foesNear(run, shown, CAM_PAIR_BLOCKS * DUNGEON_BLOCK).filter((e) => Math.hypot(e.x - run.player.x, e.y - run.player.y) > CAM_FOE_BLOCKS * DUNGEON_BLOCK && pairs.some((p) => p.ids.includes(e.id)));
+/** SET PAIRS: the living members of a set pair near the player, asleep or awake, once one of them is `inView` (drawn, no wall between): the
+ *  other may still stand behind the door post, and the view is then already on the place where it shows. */
+export function pairNear(run: Pick<DungeonRun, 'packs' | 'enemies' | 'player'>, inView: (id: number) => boolean): Enemy[] {
+  return (run.packs ?? []).filter((p) => p.duo && !p.cleared).flatMap((p) => {
+    const near = run.enemies.filter((e) => p.ids.includes(e.id) && e.hp > 0 && Math.hypot(e.x - run.player.x, e.y - run.player.y) <= CAM_PAIR_BLOCKS * DUNGEON_BLOCK);
+    return near.some((e) => inView(e.id)) ? near : [];
+  });
+}
+
+/** The view's focus: zoom and shift (units), as cameraRig setFocus takes them. */
+export interface Focus {
+  zoom: number;
+  x: number;
+  z: number;
+}
+
+/**
+ * The fight's own focus `f`, changed as little as needed so the player and every foe (units from the player) are inside the picture from left
+ * to right: first less zoom, then a shift. `right` = the screen's right on the ground, `half` = half the picture's width in units at zoom 1,
+ * `own` = how far right of the unshifted view's middle the player stands (the follow leaves some slack).
+ */
+export function framePair(f: Readonly<Focus>, foes: readonly { x: number; z: number }[], right: { x: number; z: number }, half: number, own = 0): Focus {
+  if (foes.length === 0) return { ...f };
+  const us = [own, ...foes.map((e) => own + e.x * right.x + e.z * right.z)];
+  const lo = Math.min(...us) - CAM_PAIR_MARGIN;
+  const hi = Math.max(...us) + CAM_PAIR_MARGIN;
+  const zoom = Math.max(CAM_PAIR_ZOOM_MIN, Math.min(f.zoom, (2 * half) / (hi - lo)));
+  const hw = half / zoom;
+  const now = f.x * right.x + f.z * right.z;
+  const want = hi - lo >= 2 * hw ? (hi + lo) / 2 : Math.max(hi - hw, Math.min(lo + hw, now));
+  return { zoom, x: f.x + (want - now) * right.x, z: f.z + (want - now) * right.z };
+}
+
+/** One frame of the way to a focus (reduced motion: the view stays where the player put it). */
+export function easeFocus(f: Readonly<Focus>, to: Readonly<Focus>, dtS: number, reduced: boolean): Focus {
+  if (reduced) return { zoom: 1, x: 0, z: 0 };
+  const k = 1 - Math.exp(-Math.max(0, dtS) / PAIR_TAU_S);
+  return { zoom: f.zoom + (to.zoom - f.zoom) * k, x: f.x + (to.x - f.x) * k, z: f.z + (to.z - f.z) * k };
 }
 
 /** A fight is on: an awake foe in sight within the chase range, or any blow on its way. */
@@ -51,23 +86,19 @@ export interface FightCam {
   /** The view's shift (world units). */
   x: number;
   z: number;
-  /** 0..1: how much of the lean-in is given back for a pair that does not fit in it. */
-  wide: number;
 }
 
-export const FIGHT_CAM_OFF: Readonly<FightCam> = { p: 0, quiet: CAM_HOLD_S, x: 0, z: 0, wide: 0 };
+export const FIGHT_CAM_OFF: Readonly<FightCam> = { p: 0, quiet: CAM_HOLD_S, x: 0, z: 0 };
 
 /** Eased 0..1. */
 export function camK(c: Pick<FightCam, 'p'>): number {
   return c.p * c.p * (3 - 2 * c.p);
 }
 
-/** One frame: `foes` = the px positions of the foes that count (foesNear with CAM_FOE_BLOCKS), avatar in px; `far` = pairFar. */
-export function stepFightCam(c: Readonly<FightCam>, dtS: number, avatar: { x: number; y: number }, close: readonly { x: number; y: number }[], reduced: boolean, far: readonly { x: number; y: number }[] = []): FightCam {
+/** One frame: `foes` = the px positions of the foes that count (foesNear with CAM_FOE_BLOCKS), avatar in px. */
+export function stepFightCam(c: Readonly<FightCam>, dtS: number, avatar: { x: number; y: number }, foes: readonly { x: number; y: number }[], reduced: boolean): FightCam {
   if (reduced) return { ...FIGHT_CAM_OFF };
   const dt = Math.max(0, dtS);
-  const foes = [...close, ...far];
-  const max = far.length > 0 ? CAM_PAIR_SHIFT_MAX : CAM_SHIFT_MAX;
   const quiet = foes.length > 0 ? 0 : c.quiet + dt;
   const on = quiet < CAM_HOLD_S;
   const p = Math.min(1, Math.max(0, c.p + (on ? dt / CAM_IN_S : -dt / CAM_OUT_S)));
@@ -78,11 +109,11 @@ export function stepFightCam(c: Readonly<FightCam>, dtS: number, avatar: { x: nu
     gx = (foes.reduce((a, f) => a + f.x, 0) / foes.length - avatar.x) * (CAM_SHIFT / DUNGEON_BLOCK);
     gz = (foes.reduce((a, f) => a + f.y, 0) / foes.length - avatar.y) * (CAM_SHIFT / DUNGEON_BLOCK);
     const d = Math.hypot(gx, gz);
-    if (d > max) {
-      gx *= max / d;
-      gz *= max / d;
+    if (d > CAM_SHIFT_MAX) {
+      gx *= CAM_SHIFT_MAX / d;
+      gz *= CAM_SHIFT_MAX / d;
     }
   }
   const f = 1 - Math.exp(-dt / SHIFT_TAU_S);
-  return { p, quiet, x: c.x + (gx - c.x) * f, z: c.z + (gz - c.z) * f, wide: c.wide + ((far.length > 0 ? 1 : 0) - c.wide) * (1 - Math.exp(-dt / WIDE_TAU_S)) };
+  return { p, quiet, x: c.x + (gx - c.x) * f, z: c.z + (gz - c.z) * f };
 }
