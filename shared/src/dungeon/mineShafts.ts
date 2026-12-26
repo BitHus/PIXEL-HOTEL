@@ -17,6 +17,8 @@ import { blockAt, blockCenter } from './grid.ts';
 import { floorRng, makeEnemy } from './layoutCommon.ts';
 import { getMineBlock, type MineBlockId } from './mineBlocks.ts';
 import { deepBandAt } from './mineBands.ts';
+import { MINE_SHAPE_WORDS, mineShapeOf } from './cavePlans.ts';
+import { runMood } from './mineVariety.ts';
 import { isHollowDepth } from './mineHollow.ts';
 import type { DigHazard, DigState, DungeonMap, DungeonRun, Enemy, RockFind } from './run.ts';
 
@@ -47,6 +49,12 @@ export function shaftsTo(seed: number, depth: number, minesMithril: boolean): [M
 export function shaftOffers(r: Pick<DungeonRun, 'seed' | 'floor' | 'maxFloors' | 'dig' | 'shafts' | 'player'>): [MineShaft, MineShaft] | null {
   if (!r.shafts || !r.dig?.cave || r.floor >= r.maxFloors || isHollowDepth(r.floor + 1)) return null;
   return shaftsTo(r.seed, r.floor + 1, r.player.minesMithril);
+}
+
+/** The maps the two shafts lead to, in words (null = a visit whose floors all come from the old roll). */
+export function shaftMaps(r: Pick<DungeonRun, 'seed' | 'floor' | 'varied'>): [string, string] | null {
+  const mood = runMood(r);
+  return mood && [MINE_SHAPE_WORDS[mineShapeOf(r.seed, r.floor + 1, mood)], MINE_SHAPE_WORDS[mineShapeOf(r.seed, r.floor + 1, mood, true)]];
 }
 
 type Kinds = (MineBlockId | '')[];

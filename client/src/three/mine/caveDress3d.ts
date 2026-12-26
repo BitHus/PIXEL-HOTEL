@@ -9,7 +9,9 @@ import { DRESS_MAX, dressPlan, type DressKind, type DressPiece } from './caveDre
 import { CAVE_DRESS } from './mineLooks.ts';
 import { bandDress, mineBandAt } from './mineBand.ts';
 import { mist } from './mineMist3d.ts';
-import { shaftLook, type ShaftLook } from './shaftLook.ts';
+import { glowTexture } from '../square/townNight3d.ts';
+import { floorLook } from './mineMood.ts';
+import type { ShaftLook } from './shaftLook.ts';
 
 type Part = THREE.BufferGeometry;
 
@@ -215,6 +217,8 @@ export class CaveDress3d {
   private shaft: ShaftLook | null = null;
   private readonly shaftLight = new THREE.PointLight(0xffffff, 0, 5, 1.4);
   private shaftShown: DressPiece[] = [];
+  /** The warm pools under the lanterns of a dark floor. */
+  private readonly pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(4.6, 4.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: hex('clay'), map: glowTexture(), transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }), DRESS_MAX);
   private readonly tint = new THREE.Color();
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
@@ -243,7 +247,9 @@ export class CaveDress3d {
       }
       this.meshes.set(kind, list);
     }
-    this.group.add(this.fireLight, this.shaftLight);
+    this.pools.count = 0;
+    this.pools.frustumCulled = false;
+    this.group.add(this.fireLight, this.shaftLight, this.pools);
   }
 
   /** A new floor: the plan of its dressing (nothing shows until seen). */
@@ -252,7 +258,8 @@ export class CaveDress3d {
     const band = mineBandAt(run.floor);
     this.plan = bandDress(dressPlan(run, CAVE_DRESS), band.id);
     this.stone.set(hex(band.host.light));
-    this.shaft = run.dig?.shaft ? shaftLook(run.dig.shaft) : null;
+    this.shaft = floorLook(run);
+    this.pools.visible = this.shaft?.dim !== undefined;
     this.shaftShown = [];
     this.shaftLight.intensity = 0;
     if (this.shaft) this.tint.set(hex(this.shaft.light));
@@ -292,6 +299,12 @@ export class CaveDress3d {
         mesh.count = pieces.length;
         mesh.instanceMatrix.needsUpdate = true;
       });
+    }
+    if (this.pools.visible) {
+      const lamps = by.get('lantern') ?? [];
+      lamps.forEach((p, i) => this.pools.setMatrixAt(i, this.m.makeTranslation(p.x, 0.005, p.z)));
+      this.pools.count = lamps.length;
+      this.pools.instanceMatrix.needsUpdate = true;
     }
     this.shaftShown = this.shaft ? (by.get(this.shaft.piece) ?? []) : [];
     this.fireShown = !!this.fire && seen.has(this.fire.cell);
