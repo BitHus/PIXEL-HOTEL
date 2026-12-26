@@ -22,6 +22,7 @@ function useOf(id: HeldId): readonly [Gesture, number, readonly number[]] | null
   }
   if (isSword(base)) return ['slash1', ACTION_MS.slash1, [45, 130]];
   if (base === 'rod') return ['cast', CAST_POSE_MS, [300, 500]];
+  if (id === 'hammer') return ['hammer', ACTION_MS.hammer, [strikeTiming(ACTION_MS.hammer).windup, strikeTiming(ACTION_MS.hammer).hitMs]];
   if (id === 'mug') return ['toast', 1600, [400, 700]];
   if (id === 'ladle') return ['stir', 1400, [200, 500]];
   if (id === 'knitting') return ['knit', 2000, [300, 700]];

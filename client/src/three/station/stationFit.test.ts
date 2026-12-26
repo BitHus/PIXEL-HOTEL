@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FORGE, getDrinkType, STASH_CAP, stashCards, tapCards, type Cask } from '@pixel-hotel/shared';
-import { fitCasks, fitForge, fitsFirst, fitStash, fitTaps } from './stationFit.ts';
+import { dropSlots, fitCasks, fitForge, fitsFirst, fitStash, fitTaps } from './stationFit.ts';
 
 const cards = (taps: { slot: number; drink: string; mugs: number }[]) => tapCards([7], taps.map((t) => ({ ...t, standUid: 7 })) as never, {}, 12);
 
@@ -52,6 +52,24 @@ describe('slot + bag: food counter', () => {
     expect(fitStash(cards([]), 'root_ale', 3).why).toMatch(/tap/);
     expect(fitStash(cards([]), 'turnip', 3).why).toMatch(/cooked/);
     expect(fitStash(cards([0, 1, 2, 3].map((slot) => ({ slot, dish: 'carrot_soup', plates: 1 }))), 'potato_stew', 3).why).toMatch(/Every slot/);
+  });
+});
+
+describe('slot + bag: dragging', () => {
+  const over = (taps: { slot: number; drink: string; mugs: number }[], id: string, have = 5) => dropSlots([0, 1], (picked) => fitTaps(cards(taps), id, have, false, picked));
+  it('every slot that takes the item lights up, and it goes into the one it is let go on', () => {
+    expect(over([], 'root_ale')).toEqual([0, 1]);
+    expect(over([{ slot: 0, drink: 'root_ale', mugs: 3 }], 'root_ale')).toEqual([0, 1]);
+    expect(over([{ slot: 0, drink: 'root_ale', mugs: 3 }, { slot: 1, drink: 'root_ale', mugs: 3 }], 'root_ale')).toEqual([0, 1]);
+    expect(fitTaps(cards([{ slot: 0, drink: 'root_ale', mugs: 3 }, { slot: 1, drink: 'root_ale', mugs: 3 }]), 'root_ale', 5, false, 1).puts).toEqual([{ slot: 1, qty: 5 }]);
+  });
+  it('a full slot, another drink and what does not belong here light nothing', () => {
+    expect(over([{ slot: 0, drink: 'root_ale', mugs: 12 }, { slot: 1, drink: 'sweetmead', mugs: 1 }], 'root_ale')).toEqual([]);
+    expect(over([], 'stone')).toEqual([]);
+    expect(over([], 'root_ale', 0)).toEqual([]);
+  });
+  it('ore goes on the ore side of the forge only', () => {
+    expect(dropSlots([0, 1], () => fitForge({ copper_ore: 9 }, 60, 'copper_ore'))).toEqual([0]);
   });
 });
 

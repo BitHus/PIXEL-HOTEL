@@ -273,13 +273,16 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     put: async (id, slot, qty) => {
       if (tapStand === null || !isDrinkId(id)) return false;
       const ok = await api.loadTap(tapStand, slot, id, qty);
-      if (ok) guideEvent('tap_loaded'); // FIRST HOUR A2: the guide's "Put the mugs on the tap" step
+      if (ok) {
+        guideEvent('tap_loaded'); // FIRST HOUR A2: the guide's "Put the mugs on the tap" step
+        h.atCounter?.(tapStand);
+      }
       await after();
       h.bagChanged?.();
       return ok;
     },
     take: async (slot) => {
-      if (tapStand !== null) await api.unloadTap(tapStand, slot, 'all');
+      if (tapStand !== null && (await api.unloadTap(tapStand, slot, 'all'))) h.atCounter?.(tapStand);
       await after();
       h.bagChanged?.();
     },
@@ -624,6 +627,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       tapEvent = false;
       taps.open(slot ?? null);
       panels.show('taps');
+      h.goToCounter?.(tapStand);
       void api.getMidwinter().then(v => {
         if (!v.open || request !== tapRequest || panels.open !== 'taps') return;
         tapEvent = true;

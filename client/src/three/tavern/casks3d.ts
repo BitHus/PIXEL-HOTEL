@@ -28,6 +28,8 @@ import { LedgerBoard3d } from './ledgerBoard3d.ts';
 import type { TavernStore } from './tavernStore.ts';
 
 /** One sip from the cask (R22-KITCHEN-2). */
+/** How long the hands are busy with one cask (ms). */
+const WORK_MS = 520;
 const TASTE_MS = 1_500;
 /** Bubbles that slip past a bung; dust that drifts in the cellar's lantern light. */
 const BUNG: Preset = { count: 0, life: [0.5, 0.9], speed: [0.02, 0.1], rise: [0.25, 0.45], gravity: -0.05, size: [0.07, 0.12], color: [0.75, 0.68, 0.5], spread: 0.05 };
@@ -95,6 +97,13 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
     h.popups.show(r.gains);
     return { name: getMaterialType(r.item).name, mugs: r.mugs };
   };
+  /** Your own hands do it, when you stand at it (the slate opens a rack from further off). */
+  const work = (uid: number): void => {
+    const c = h.room.centreOf(uid);
+    if (!c || h.me.c.walking || Math.hypot(h.me.pos.x - c.x, h.me.pos.y - c.y) > CASK_REACH_PX) return;
+    h.me.c.face(Math.atan2(c.x - h.me.pos.x, c.y - h.me.pos.y));
+    h.me.c.gesture('stir', WORK_MS);
+  };
   const bag = createStationBag(h.ui, {
     id: 'casks',
     title: () => (rack === null ? 'Casks' : typeOf(rack).name),
@@ -112,13 +121,14 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
       const ok = await api.fillCask(rack, slot, id, qty);
       if (ok) {
         audio3d.cask('fill');
+        work(rack);
         foam(rack, slot, id, 6);
       }
       await after();
       return ok;
     },
     take: async (slot) => {
-      if (rack !== null) await takeOut(rack, slot);
+      if (rack !== null && (await takeOut(rack, slot))) work(rack);
       await after();
     },
     hold: (slot) => rack !== null && taste(rack, slot),

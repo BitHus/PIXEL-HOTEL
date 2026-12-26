@@ -65,7 +65,7 @@ function dollClip(ref: AnimRef): Clip {
   const pace = move === 'stroll' ? CUSTOMER_WALK_SPEED : HOTEL_WALK_SPEED;
   const c = new Character(look, { x: 0, y: 0 }, pace, 1);
   const fight = move === 'swing' || move.startsWith('slash');
-  const tool = (ref.tool ?? (FISHING.includes(move) ? 'rod' : move === 'chop' ? 'pickaxe' : fight ? 'sword' : null)) as HeldId | null;
+  const tool = (ref.tool ?? (FISHING.includes(move) ? 'rod' : move === 'chop' ? 'pickaxe' : move === 'hammer' ? 'hammer' : fight ? 'sword' : null)) as HeldId | null;
   c.hold(tool, tool === 'rod');
   const tick = (t: number, dt: number): void => {
     // Like the own avatar (people/ownAvatar.ts): the soft start and stop.
