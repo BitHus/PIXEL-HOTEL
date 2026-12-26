@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CRYPT_FINDS, FLOOR_SHAPES } from '../config.ts';
+import { CRYPT_FINDS, FLOOR_SHAPES, VARIED_FOES_MIN } from '../config.ts';
 import { cellAt, reachableCells } from '../nav.ts';
 import { dailyCryptSeed } from './dailyTwists.ts';
 import { chestLocked, floorFindOf } from './floorFinds.ts';
@@ -102,6 +102,10 @@ describe('varied crypt floors', () => {
     }
   });
 
+  it('never an empty floor: at least VARIED_FOES_MIN foes besides the king', () => {
+    for (const seed of SEEDS) for (const n of [1, 2, 3]) expect(varied(seed, n).enemies.filter((e) => e.kind !== 'bone_king').length, `${seed} ${n}`).toBeGreaterThanOrEqual(VARIED_FOES_MIN);
+  });
+
   it('a run without the switch, and a saved one going deeper, keeps the old floors; the switch is remembered', () => {
     const old = newRun({ ...LIVE, seed: 77 });
     expect(old.varied).toBeUndefined();
@@ -186,7 +190,7 @@ describe('find rooms', () => {
       expect(free.events.some((e) => e.t === 'chest_unlocked')).toBe(true);
       expect(free.chests.find((c) => c.id === chest.id)!.opened).toBe(true);
     }
-    expect(guarded / tried).toBeGreaterThan(0.6);
+    expect(guarded / tried).toBeGreaterThan(0.9);
   });
 });
 

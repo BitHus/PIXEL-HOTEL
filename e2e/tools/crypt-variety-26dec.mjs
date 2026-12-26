@@ -57,7 +57,7 @@ for (const [name, want] of Object.entries(CASES).filter(([k]) => arg('only', Obj
       const mid = { c: q.x + q.w / 2, r: q.y + q.h / 2 };
       const pits = new Set(m.pits ?? []), solid = new Set(m.decor.filter((d) => d.solid).map((d) => d.r * C + d.c));
       let best = null, bd = 1e9;
-      m.blocks.forEach((b, k) => { if (b !== 'floor' || solid.has(k)) return; const c = k % C, y = (k - c) / C; const near = pits.size ? [1, -1, C, -C].some((d) => pits.has(k + d)) : true; const d = Math.hypot(c - mid.c, y - mid.r) + (near ? 0 : 20); if (d < bd) (bd = d), (best = { c, r: y }); });
+      m.blocks.forEach((b, k) => { if (b !== 'floor' || solid.has(k)) return; const c = k % C, y = (k - c) / C; const near = pits.size ? [1, -1, C, -C].some((d) => pits.has(k + d)) : true; const off = Math.hypot(c + 0.5 - mid.c, y + 0.5 - mid.r), d = (want.find ? Math.abs(off - 2.6) : off) + (near ? 0 : 20); if (d < bd) (bd = d), (best = { c, r: y }); });
       window.__ph3d.api.state.run = { ...r, seed, map: { ...m, n }, traps: undefined, enemies: r.enemies.map((e) => ({ ...e, awake: undefined })), player: { ...r0.player, hp: 200, maxHp: 200, path: [], targetEnemyId: null, attackReadyAt: 0, dodgeReadyAt: 0, x: (best.c + 0.5) * 32, y: (best.r + 0.5) * 32 } };
       return { seed, floor, shape: m.shape, find: m.find, mood: floorMoodOf(seed, floor, true).id, rooms: m.rooms.length, pieces: m.decor.filter((d) => d.kind.startsWith('mood_')).length };
     }
@@ -65,7 +65,7 @@ for (const [name, want] of Object.entries(CASES).filter(([k]) => arg('only', Obj
   }, { want, root, n: n++ });
   console.log(name, JSON.stringify(got));
   if (!got) continue;
-  await page.waitForTimeout(2600);
+  await page.waitForTimeout(4200);
   await page.screenshot({ path: `${out}/${name}.png` });
   console.log('   ', await page.evaluate(() => { const g = window.__ph3d, r = g.api.state.run, U = 32, C = r.map.cols, seen = g.crypt.seen(); const near = r.enemies.filter((e) => Math.hypot(e.x - r.player.x, e.y - r.player.y) < 320); return JSON.stringify({ calls: g.crypt.calls(), hp: r.player.hp, seen: seen.size, foes: near.map((e) => [e.kind, Math.round(Math.hypot(e.x - r.player.x, e.y - r.player.y) / U), seen.has(Math.floor(e.y / U) * C + Math.floor(e.x / U)), r.map.blocks[Math.floor(e.y / U) * C + Math.floor(e.x / U)]].join(':')) }); }));
 }

@@ -40,6 +40,7 @@ import {
   ROUTE_LEN_MAX,
   ROUTE_LEN_MIN,
   SHAPE_ATTEMPTS,
+  VARIED_FOES_MIN,
   WOODEN_CHESTS_MAX,
   WOODEN_CHESTS_MIN,
   type EnemyKind,
@@ -741,6 +742,12 @@ export function generateCryptLayout(seed: number, n: number, round: DungeonRound
       counts[rngPick(rng, open)]!++;
     }
   });
+  // A varied floor is never empty of foes.
+  for (let sum = counts.reduce((a, b) => a + b, 0); varied && sum < VARIED_FOES_MIN; sum++) {
+    const open = rooms.map((_, j) => j).filter((j) => j !== 0 && themes[j]!.enemies !== 'none' && counts[j]! < ENEMIES_PER_ROOM_MAX);
+    if (open.length === 0) break;
+    counts[rngPick(rng, open)]!++;
+  }
   const pillarNeighbour = (ri: number, p: Cell): boolean => DIRS.some((d) => inRect(rooms[ri]!.rect, p.c + d.dc, p.r + d.dr) && !floorAt(rooms[ri]!, p.c + d.dc, p.r + d.dr));
   const nearDoor = (ri: number, p: Cell): boolean => rooms[ri]!.doors.some((d) => cheb(p, d) <= 2);
   rooms.forEach((_, ri) => {

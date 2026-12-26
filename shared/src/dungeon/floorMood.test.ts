@@ -4,7 +4,7 @@ import { DEFAULT_MOOD_DRESSING, FLOOR_MOODS, floorMoodOf, getFloorMood, MOOD_SCA
 import { isPaletteName } from '../palette.ts';
 
 const HEX = /^#[0-9a-f]{6}$/;
-const MOTES = ['dust', 'drips', 'embers', 'spores', 'snow'];
+const MOTES = ['sparks', 'dust', 'drips', 'embers', 'spores', 'snow'];
 
 describe('RT4 floor moods', () => {
   it('the data is well formed: unique ids, colours, weights for 3 floors, short names', () => {

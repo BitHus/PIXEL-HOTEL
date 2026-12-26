@@ -83,7 +83,7 @@ describe('the lunch box (section 10b)', () => {
   it('food in the lunch box is lost on death; uneaten food comes home after leaving', () => {
     const s = withGoods({ potato_stew: 2 });
     const started = startRun(s, 5, 1, 1, ['potato_stew', 'potato_stew']);
-    let dead: DungeonRun = { ...started.run, player: { ...started.run.player, hp: 1 }, enemies: [enemyAt(1, started.run.player.x + 20, started.run.player.y, 'skeleton', 99)] };
+    let dead: DungeonRun = { ...started.run, player: { ...started.run.player, hp: 1 }, enemies: [enemyAt(1, started.run.player.x, started.run.player.y + 20, 'skeleton', 99)] };
     dead = step(dead, [], 3000, seededRng(1));
     expect(dead.status).toBe('dead');
     expect(dead.player.food).toEqual([]);

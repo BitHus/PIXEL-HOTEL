@@ -15,6 +15,8 @@ export const CRYPT_FINDS: readonly CryptFind[] = ['hoard', 'camp', 'well', 'lock
 export const FIND_PERCENT = 60;
 /** The hoard gathers at most this many of the floor's own wooden chests. */
 export const HOARD_CHESTS = 3;
+/** A varied floor has at least this many foes (the king not counted): the draw alone left 1 floor in 12 with two or fewer, some with none. */
+export const VARIED_FOES_MIN = 3;
 /** At most this many big mood pieces (crystals, mushrooms, fallen stone, candles) stand along the walls of a floor. */
 export const MOOD_PIECES_MAX = 22;
 /** More room for the draw than the old layout needs: a set piece fits less often. */

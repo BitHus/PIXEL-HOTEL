@@ -21,6 +21,11 @@ export function floorFindOf(seed: number, floor: number, round: DungeonRoundId):
   return has && at === floor && at < DUNGEON_ROUNDS[round].maxFloors ? kind : null;
 }
 
+/** The find room that must be guarded (its index in map.rooms), or -1: a hoard or a locked chest with nobody by it is no find. duos.ts fills it first. */
+export function guardRoomOf(map: Pick<DungeonMap, 'find'>): number {
+  return map.find && (map.find.kind === 'hoard' || map.find.kind === 'locked') ? map.find.room : -1;
+}
+
 /** Call once every foe has its last place: the foes in the locked chest's room become its guards. */
 export function lockChest(map: DungeonMap, chests: Chest[], enemies: readonly Enemy[]): Chest[] {
   if (map.find?.kind !== 'locked') return chests;
