@@ -1,10 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import type { StashSlot } from '@pixel-hotel/shared';
-import { applyChange, createNewPlayer, GUIDE_V2_NEW, getFoodType, loadStash, menuRows, setMenu, stashPieces, STASH_SLOTS, tickGuideV2, type FoodId, type Guest } from '@pixel-hotel/shared';
+import { applyChange, createNewPlayer, GUIDE_V2_NEW, getFoodType, loadStash, menuRows, setMenu, stashPieces, STASH_SLOTS, tickGuideV2, unloadStash, type FoodId, type Guest, type MenuRowView } from '@pixel-hotel/shared';
 import { createBrewingPanel } from '../../ui/brewingPanel.ts';
 import { createCookingPanel } from '../../ui/cookingPanel.ts';
 import { createMenuPanel } from '../../ui/menuPanel.ts';
-import { createStashPanel } from '../../ui/stashPanel.ts';
+import { createStationBag, type StationBagHooks } from '../station/stationBag3d.ts';
 import { stageOpen } from '../game/stageStore.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
@@ -19,25 +18,30 @@ vi.mock('../../ui/menuPanel.ts', () => ({ createMenuPanel: vi.fn(() => ({ el: { 
 vi.mock('../../ui/houseSlate.ts', () => ({ createHouseSlate: () => ({ el: {}, update: vi.fn() }) }));
 vi.mock('../../ui/ordersStrip.ts', () => ({ createOrdersStrip: () => ({}) }));
 vi.mock('../../ui/tapsPanel.ts', () => ({ noDrinkText: () => '' }));
-vi.mock('../station/stationBag3d.ts', () => ({ createStationBag: () => ({}) }));
+vi.mock('../station/stationBag3d.ts', () => ({ createStationBag: vi.fn(() => ({ open: vi.fn(), update: vi.fn(), frame: vi.fn() })) }));
 vi.mock('../../ui/stationPanel.ts', () => ({ createStationPanel: vi.fn(() => ({})), STATION_WORDS: {} }));
-vi.mock('../../ui/stashPanel.ts', () => ({ createStashPanel: vi.fn(() => ({})) }));
 vi.mock('../game/guideEvents3d.ts', () => ({ guideEvent: vi.fn() }));
 vi.mock('../game/stageStore.ts', () => ({ stageOpen: vi.fn() }));
 
+/** The hooks (and the drawn bag) of the last food counter made. */
+const counterHooks = (): StationBagHooks => vi.mocked(createStationBag).mock.calls.filter(([, h]) => h.id === 'stash').at(-1)![1];
+
 it('OW-2 completes the cooking step only if Refill all moved plates into the hatch', async () => {
+  const state = applyChange(createNewPlayer(), { reason: 'debug', materials: { potato_stew: 2 } }, 1)!;
+  const stash = [{ pieceUid: stashPieces(state.items, state.tavern.roomId)[0]!.uid, slot: 0, dish: 'potato_stew', plates: 1 }];
   const refillAll = vi.fn().mockResolvedValueOnce(0).mockResolvedValueOnce(2);
   createTavernPanels({} as HTMLElement, {
-    api: { refillAll }, store: { refresh: vi.fn(), skills: {} }, panels: { add: vi.fn() }, toast: vi.fn(),
+    api: { refillAll }, store: { refresh: vi.fn(), skills: {}, inv: { materials: state.player.materials }, view: { ...state.tavern, stash } }, panels: { add: vi.fn() }, toast: vi.fn(), items: () => state.items,
   } as unknown as TavernPanelHooks);
-  const hatch = vi.mocked(createStashPanel).mock.calls[0]![1];
-  hatch.refillAll();
+  const refill = counterHooks().extra!()!;
+  expect(refill.label).toBe('Refill all');
+  refill.run();
   await Promise.resolve();
   expect(refillAll).toHaveBeenCalledWith('stash');
   expect(guideEvent).not.toHaveBeenCalled();
   expect(audio3d.kitchenCue).not.toHaveBeenCalled();
 
-  hatch.refillAll();
+  refill.run();
   await Promise.resolve();
   expect(guideEvent).toHaveBeenCalledExactlyOnceWith('dish_stocked');
   expect(audio3d.kitchenCue).toHaveBeenCalledExactlyOnceWith('passBell');
@@ -45,115 +49,102 @@ it('OW-2 completes the cooking step only if Refill all moved plates into the hat
   expect(tickGuideV2(walked, vi.mocked(guideEvent).mock.calls[0]![0]).ticked).toContain('cook');
 });
 
-function hatchFixture() {
-  const { tavern, items } = createNewPlayer();
-  const stash: StashSlot[] = [];
-  const update = vi.fn();
-  const toast = vi.fn();
-  vi.mocked(createStashPanel).mockReturnValueOnce({ el: {} as HTMLElement, update });
-  const api = {
-    getMenu: vi.fn().mockImplementation(async () => [
-      { id: 'grilled_perch', on: false, stock: stash.length },
-      { id: 'potato_stew', on: true, stock: 1 },
-      { id: 'roasted_turnip', on: false, stock: 0 },
-    ]),
-    addToStash: vi.fn().mockResolvedValue(1),
-    setMenuEntry: vi.fn().mockResolvedValue([{ id: 'grilled_perch', on: true, stock: 2 }]),
-  };
-  const panel = createTavernPanels({} as HTMLElement, {
-    api, toast, items: () => items, panels: { open: 'stash', add: vi.fn(), show: vi.fn() },
-    store: { refresh: vi.fn(), view: { ...tavern, stash }, inv: { materials: {} } },
-  } as unknown as TavernPanelHooks);
-  const hatch = vi.mocked(createStashPanel).mock.calls.at(-1)![1];
-  const offMenu = () => update.mock.calls.at(-1)![5];
-  return { api, stash, hatch, panel, toast, offMenu };
-}
-
-function preparedHatch() {
-  let state = applyChange(createNewPlayer(), { reason: 'debug', materials: { potato_stew: 2, carrot_soup: 3 } }, 1)!;
+/** A real tavern state behind the food counter: potato stew x2 (off the menu) and carrot soup x3 in the bag. */
+function counterFixture() {
+  let state = applyChange(createNewPlayer(), { reason: 'debug', materials: { potato_stew: 2, carrot_soup: 3, root_ale: 4 } }, 1)!;
   state = setMenu(state, 'potato_stew', { on: false })!;
   const uid = stashPieces(state.items, state.tavern.roomId)[0]!.uid;
-  const update = vi.fn();
-  vi.mocked(createStashPanel).mockReturnValueOnce({ el: {} as HTMLElement, update });
-  const panels = { open: 'stash', add: vi.fn(), show: vi.fn() };
+  const panels = { open: null as string | null, add: vi.fn(), show: vi.fn((n: string) => { panels.open = n; }) };
+  const toast = vi.fn();
   const api = {
     loadStash: vi.fn(async (piece: number, slot: number, dish: FoodId, qty: number) => {
       const next = loadStash(state, piece, slot, dish, qty, 2);
-      if (!next) return false;
-      state = next;
-      return true;
+      if (next) state = next;
+      return next !== null;
+    }),
+    unloadStash: vi.fn(async (piece: number, slot: number) => {
+      const next = unloadStash(state, piece, slot, 'all', 3);
+      if (next) state = next;
+      return next !== null;
     }),
     getMenu: vi.fn(async () => menuRows(state)),
-    setMenuEntry: vi.fn(),
+    setMenuEntry: vi.fn(async (id: FoodId, change: { on?: boolean }): Promise<MenuRowView[] | null> => {
+      state = setMenu(state, id, change) ?? state;
+      return menuRows(state) as MenuRowView[];
+    }),
   };
+  const goToCounter = vi.fn(), atCounter = vi.fn();
   const panel = createTavernPanels({} as HTMLElement, {
-    api, panels, toast: vi.fn(), items: () => state.items,
-    store: { refresh: vi.fn(), get view() { return state.tavern; }, get inv() { return state.player; } },
+    api, panels, toast, goToCounter, atCounter, items: () => state.items,
+    store: { refresh: vi.fn(), get view() { return state.tavern; }, get inv() { return state.player; }, get player() { return state.player; } },
   } as unknown as TavernPanelHooks);
-  const target = () => update.mock.calls.at(-1)![6] as import('../../ui/stashPanel.ts').HatchTarget | undefined;
-  return { uid, panel, panels, api, update, target, state: () => state };
+  return { uid, panel, panels, api, toast, goToCounter, atCounter, bag: counterHooks(), state: () => state };
 }
+const settle = () => new Promise((done) => setTimeout(done, 0));
 
-it('stocks one selected plate once, leaving the other dish, the extra portion and the menu choice alone', async () => {
-  const { uid, panel, target, state, api, update } = preparedHatch();
-  panel.openStash('potato_stew');
-  const offer = target()!;
-  expect(offer.dish).toBe('potato_stew');
-  expect(api.loadStash).not.toHaveBeenCalled();
-  const done = offer.run!();
+it('SLOT + BAG: a tap on a dish puts it on the counter under the finger, by your own hands, and the guide step ends', async () => {
+  const f = counterFixture();
+  vi.mocked(guideEvent).mockClear();
+  f.panel.openStash(undefined, f.uid);
+  expect(f.panels.open).toBe('stash');
+  expect(f.goToCounter).toHaveBeenCalledExactlyOnceWith(f.uid);
+  expect(f.bag.slots()).toHaveLength(STASH_SLOTS);
+  const put = f.bag.fit('carrot_soup', 3, false, null).puts;
+  expect(put).toEqual([{ slot: 0, qty: 3 }]);
+  expect(await f.bag.put('carrot_soup', 0, 3)).toBe(true);
+  expect(f.atCounter).toHaveBeenCalledExactlyOnceWith(f.uid);
+  expect(guideEvent).toHaveBeenCalledExactlyOnceWith('dish_stocked');
+  expect(f.state().player.materials.carrot_soup ?? 0).toBe(0);
+  await f.bag.take(0);
+  expect(f.state().player.materials.carrot_soup).toBe(3);
+});
+
+it('names what a waiting guest wants before anything else, and leads with it', () => {
+  const f = counterFixture();
+  f.state().tavern.guests.push({ phase: 'order', order: { item: 'carrot_soup' } } as Guest);
+  f.panel.openStash();
+  expect(f.bag.first!()?.line).toMatch(/carrot soup/);
+  const bag = vi.mocked(createStationBag).mock.results.at(-1)!.value as { open: ReturnType<typeof vi.fn> };
+  expect(bag.open).toHaveBeenLastCalledWith(null, 'carrot_soup');
+  f.panel.openStash('potato_stew');
+  expect(bag.open).toHaveBeenLastCalledWith(null, 'potato_stew');
+});
+
+it('a dish off the menu stays off until the button is pressed; a failed change can be tried again', async () => {
+  const f = counterFixture();
+  f.panel.openStash();
+  await settle();
+  expect(f.bag.first!()).toBeNull();
+  await f.bag.put('potato_stew', 0, 2);
+  await settle();
+  expect(f.api.setMenuEntry).not.toHaveBeenCalled();
+  const offer = f.bag.first!()!;
+  expect(offer).toMatchObject({ line: 'Potato stew is off your menu.', label: 'Put on menu' });
+  f.api.setMenuEntry.mockResolvedValueOnce(null);
   offer.run!();
-  await done;
-  expect(api.loadStash).toHaveBeenCalledExactlyOnceWith(uid, 0, 'potato_stew', 1);
-  expect(state().player.materials).toMatchObject({ potato_stew: 1, carrot_soup: 3 });
-  expect(state().tavern.stash).toMatchObject([{ dish: 'potato_stew', plates: 1 }]);
-  expect(target()).toBeUndefined();
-  expect(api.setMenuEntry).not.toHaveBeenCalled();
-  expect(state().tavern.menu.potato_stew?.on).toBe(false);
-  expect(update.mock.calls.at(-1)![5]).toEqual(['potato_stew']);
+  offer.run!();
+  await settle();
+  expect(f.api.setMenuEntry).toHaveBeenCalledExactlyOnceWith('potato_stew', { on: true });
+  expect(f.toast).toHaveBeenCalledWith('Could not change the menu.');
+  f.bag.first!()!.run!();
+  await settle();
+  expect(f.state().tavern.menu.potato_stew?.on).toBe(true);
+  expect(f.bag.first!()).toBeNull();
 });
 
-it('drops the shortcut when closing or reopening normally, including an old click after the same dish is selected again', () => {
-  const { panel, panels, target, api } = preparedHatch();
-  panel.openStash('potato_stew');
-  const previous = target()!;
-  panels.open = 'menu';
-  previous.run!();
-  panels.open = 'stash';
-  panel.openStash();
-  expect(target()).toBeUndefined();
-  panel.openStash('potato_stew');
-  previous.run!();
-  expect(api.loadStash).not.toHaveBeenCalled();
-});
-
-it('cannot replace a changed slot, load from an empty bag or overfill the hatch', () => {
-  const { panel, target, state, uid, api } = preparedHatch();
-  panel.openStash('potato_stew');
-  const old = target()!;
-  state().tavern.stash.push({ pieceUid: uid, slot: 0, dish: 'carrot_soup', plates: 1 });
-  old.run!();
-  for (let slot = 1; slot < STASH_SLOTS; slot++) {
-    state().tavern.stash.push({ pieceUid: uid, slot, dish: 'carrot_soup', plates: 1 });
-  }
-  panel.openStash('potato_stew');
-  expect(target()).toEqual({ dish: 'potato_stew' });
-  state().tavern.stash.length = 0;
-  panel.openStash('potato_stew');
-  const gone = target()!;
-  state().player.materials.potato_stew = 0;
-  gone.run!();
-  expect(target()).toBeUndefined();
-  expect(api.loadStash).not.toHaveBeenCalled();
-});
-
-it('keeps waiting orders first and avoids a second stock action for the same dish', () => {
-  const { panel, target, state, update } = preparedHatch();
-  state().tavern.guests.push({ phase: 'order', order: { item: 'carrot_soup' } } as Guest);
-  panel.openStash('potato_stew');
-  expect(update.mock.calls.at(-1)![4]).toEqual([{ dish: 'carrot_soup', missing: 1 }]);
-  expect(target()?.dish).toBe('potato_stew');
-  panel.openStash('carrot_soup');
-  expect(target()).toBeUndefined();
+it('a delayed menu answer after reopening the counter changes nothing by itself', async () => {
+  const f = counterFixture();
+  f.panel.openStash();
+  await f.bag.put('potato_stew', 0, 2);
+  await settle();
+  let finish!: () => void;
+  f.api.setMenuEntry.mockImplementationOnce(() => new Promise((done) => { finish = () => done([]); }));
+  f.bag.first!()!.run!();
+  f.panel.openStash();
+  finish();
+  await settle();
+  expect(f.bag.first!()?.label).toBe('Put on menu');
+  expect(f.toast).not.toHaveBeenCalled();
 });
 
 it('an empty slot goes where its need is met: the garden with seeds, the stove without, and nowhere while serving', () => {
@@ -164,74 +155,25 @@ it('an empty slot goes where its need is met: the garden with seeds, the stove w
   const makeTrip = vi.fn(), walk = vi.fn(), toast = vi.fn();
   const panels = { open: 'stash' as string | null, add: vi.fn(), show: vi.fn(), close: vi.fn(() => { panels.open = null; }) };
   const host = createTavernPanels({} as HTMLElement, {
-    api: { addToStash: vi.fn().mockResolvedValue(1) }, toast, panels, items: () => items, room: () => rooms.find((r) => r.id === tavern.roomId)!, makeTrip,
+    api: { getMenu: vi.fn().mockResolvedValue([]) }, toast, panels, items: () => items, room: () => rooms.find((r) => r.id === tavern.roomId)!, makeTrip,
     store: { refresh: vi.fn(), view, inv: { materials }, player: { materials } },
   } as unknown as TavernPanelHooks);
-  const slot = () => vi.mocked(createStashPanel).mock.calls.at(-1)![1].emptySlot!(hatch, 0)!;
-  expect(slot()).toMatchObject({ name: 'Roasted turnip', line: 'Need 1 \u00d7 turnip', label: 'Recipe' });
+  const slot = () => counterHooks().need!()!;
+  host.openStash(undefined, hatch);
+  expect(slot()).toMatchObject({ line: 'Roasted turnip. Need 1 \u00d7 turnip.', label: 'Recipe' });
   host.setGardenWalk(() => true, walk);
   expect(slot().label).toBe('Garden');
   view.tray.push({});
-  slot().run();
+  slot().run!();
   expect(toast).toHaveBeenCalledExactlyOnceWith('Finish serving first.');
   expect(walk).not.toHaveBeenCalled();
   view.tray.length = 0;
-  slot().run();
+  slot().run!();
   expect(walk).toHaveBeenCalledTimes(1);
   expect(panels.close).toHaveBeenCalledTimes(1);
   materials.turnip = 1;
-  slot().run();
+  slot().run!();
   expect(makeTrip).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ item: 'roasted_turnip', state: 'make' }));
-});
-
-it('keeps a stocked dish off menu until explicitly enabled once, even across two slots', async () => {
-  const { api, stash, hatch, panel, toast, offMenu } = hatchFixture();
-  panel.openStash();
-  await Promise.resolve();
-  expect(offMenu()).toEqual([]);
-  stash.push({ pieceUid: 1, slot: 0, dish: 'grilled_perch', plates: 1 },
-    { pieceUid: 1, slot: 1, dish: 'grilled_perch', plates: 1 },
-    { pieceUid: 1, slot: 2, dish: 'potato_stew', plates: 1 });
-  hatch.put('grilled_perch');
-  await vi.waitFor(() => expect(toast).toHaveBeenCalledWith('1 x Grilled perch put out for guests. Off menu.'));
-  expect(api.setMenuEntry).not.toHaveBeenCalled();
-  expect(offMenu()).toEqual(['grilled_perch']);
-  hatch.putOnMenu!('grilled_perch');
-  hatch.putOnMenu!('grilled_perch');
-  await vi.waitFor(() => expect(toast).toHaveBeenCalledWith('Grilled perch is on the menu.'));
-  expect(api.setMenuEntry).toHaveBeenCalledExactlyOnceWith('grilled_perch', { on: true });
-  expect(offMenu()).toEqual([]);
-});
-
-it('ignores a delayed menu confirmation after reopening the hatch and changing the menu again', async () => {
-  const { api, stash, hatch, panel, toast, offMenu } = hatchFixture();
-  stash.push({ pieceUid: 1, slot: 0, dish: 'grilled_perch', plates: 1 });
-  panel.openStash();
-  await vi.waitFor(() => expect(offMenu()).toEqual(['grilled_perch']));
-  let finish!: () => void;
-  api.setMenuEntry.mockImplementationOnce(() => new Promise(resolve => {
-    finish = () => resolve([{ id: 'grilled_perch', on: true, stock: 1 }]);
-  }));
-  const pending = hatch.putOnMenu!('grilled_perch');
-  panel.openStash();
-  finish();
-  await pending;
-  expect(offMenu()).toEqual(['grilled_perch']);
-  expect(toast).not.toHaveBeenCalled();
-});
-
-it('hydrates on hatch open, keeps failed changes retryable and ignores a vanished plate', async () => {
-  const { api, stash, hatch, panel, toast, offMenu } = hatchFixture();
-  stash.push({ pieceUid: 1, slot: 0, dish: 'grilled_perch', plates: 1 });
-  panel.openStash();
-  await vi.waitFor(() => expect(offMenu()).toEqual(['grilled_perch']));
-  api.setMenuEntry.mockResolvedValueOnce(null);
-  await hatch.putOnMenu!('grilled_perch');
-  expect(toast).toHaveBeenCalledWith('Could not change the menu.');
-  expect(offMenu()).toEqual(['grilled_perch']);
-  stash.length = 0;
-  hatch.putOnMenu!('grilled_perch');
-  expect(api.setMenuEntry).toHaveBeenCalledTimes(1);
 });
 
 it('marks the active drink and dish after cravings unlock and follows the current week on refresh', () => {
