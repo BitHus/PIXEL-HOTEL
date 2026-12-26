@@ -9,7 +9,7 @@ import {
   type StartVariant,
 } from '@pixel-hotel/shared';
 import type { SaveStorage } from '../../api/saveStorage.ts';
-import { el } from '../../ui/dom.ts';
+import { el, setHidden } from '../../ui/dom.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -127,7 +127,7 @@ export function setupStartBar3d(h: StartBar3dHooks) {
 
   function draw(): void {
     const on = ev?.stage === 'evening';
-    chip.hidden = !on || !h.inTavern();
+    setHidden(chip, !on || !h.inTavern());
     if (!ev || !on) return;
     line.textContent = eveningLine(ev);
     count.textContent = eveningCount(ev);

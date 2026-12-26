@@ -4,7 +4,7 @@
 // pond. Every action goes through the GameAPI (woodsApi.ts); no rules here.
 import * as THREE from 'three';
 import {
-  AXE_COOLDOWN_MS, getMaterialType, isParkRoom, PARK_RESTS, PARK_SEAT_Y, RANK_NAMES, WOODS_CAST_REACH_PX, WOODS_NODES, WOODS_REACH_PX, WOODS_ROCK_COOLDOWN_MS, woodsCast,
+  AXE_COOLDOWN_MS, castToward, getMaterialType, isParkRoom, PARK_RESTS, PARK_SEAT_Y, RANK_NAMES, WOODS_CAST_REACH_PX, WOODS_NODES, WOODS_REACH_PX, WOODS_ROCK_COOLDOWN_MS, woodsCast,
   woodsExitRect, woodsGateAt, woodsStands, woodsTool, woodsWaterAt, type GameAPI, type MaterialId, type NeededTool, type ParkSeat, type Point, type Room, type WoodsNode,
 } from '@pixel-hotel/shared';
 import { HoldControl } from '../../input/holdControl.ts';
@@ -14,6 +14,7 @@ import { audio3d } from '../audio/audio3d.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { createDoorWatch, type DoorHere, OUT_RIGHT } from '../game/doorIntent.ts';
 import type { Lake3d } from '../game/lakePlay3d.ts';
+import { tapOnPlane } from '../game/tapPlane.ts';
 import { lacksTool, offerTool } from '../game/toolTake3d.ts';
 import { U } from '../kit.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
@@ -122,8 +123,8 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
   async function fish(target: Point): Promise<void> {
     const { pond } = lake;
     if (await lacksTool(api, 'rod')) return offerTool(takeHooks, 'rod');
-    const cast = woodsCast(me.pos, target, WOODS_CAST_REACH_PX);
-    if (!cast) return toast('Too far out. Tap the water nearer the bank.');
+    const cast = castToward(me.pos, target, (p) => woodsCast(me.pos, p, WOODS_CAST_REACH_PX))?.cast;
+    if (!cast) return toast('There is no way to that water.');
     const my = ++castGen;
     const go = async (): Promise<void> => {
       if (my !== castGen || !nodes) return;
@@ -227,8 +228,9 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
       void sitDown(seat);
       return true;
     }
-    if (ground && woodsWaterAt(ground)) {
-      void fish(ground);
+    const wet = tapOnPlane(ray, RIVER_Y);
+    if (wet && woodsWaterAt(wet)) {
+      void fish(wet);
       return true;
     }
     if (ground && woodsGateAt(ground, 24) === 'land') {

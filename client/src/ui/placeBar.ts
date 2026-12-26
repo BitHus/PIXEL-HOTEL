@@ -3,7 +3,7 @@
 
 import type { Rect } from '@pixel-hotel/shared';
 import { anchorAbove } from './anchorAbove.ts';
-import { typing } from './dom.ts';
+import { setHidden, typing } from './dom.ts';
 
 export interface PlaceBarHooks {
   onPlace(): void;
@@ -60,7 +60,7 @@ export function createPlaceBar(parent: HTMLElement, hooks: PlaceBarHooks): Place
   return {
     rotateButton: rotate,
     update(ghost, valid) {
-      bar.hidden = ghost === null;
+      setHidden(bar, ghost === null);
       if (!ghost) return;
       place.disabled = !valid;
       if (!hooks.docked) anchorAbove(bar, ghost);

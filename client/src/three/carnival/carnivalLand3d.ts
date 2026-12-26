@@ -161,7 +161,7 @@ function townBehind(p: P, snow: boolean, look: NatureLook): void {
     houseFacade(p, b, facadeLook(b, i), snow);
   });
   // Pines between and behind the roofs, already in the haze.
-  for (const [x, z, k] of [[-21.4, 9.6, 1.5], [-22, 3.4, 1.8], [-20.6, -2.6, 1.5], [-21.2, 16.2, 1.7], [-17.4, -9.6, 1.6], [-17.6, 23.6, 1.6]] as const) tree(p, 'pine', x, z, k, Math.round(z), { ...look, cover: 0.5 }, true);
+  for (const [x, z, k] of [[-21.4, 9.6, 1.5], [-22, 3.4, 1.8], [-20.6, -2.6, 1.5], [-21.2, 16.2, 1.7], [-17.4, -9.6, 1.6], [-17.6, 23.6, 1.6]] as const) tree(p, 'pine', x, z, k, Math.round(z), look, true);
 }
 
 /** The town in the west, the woods, bushes and stones. */

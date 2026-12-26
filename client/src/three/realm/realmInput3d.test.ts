@@ -6,7 +6,7 @@ import { AIM_LIFT_PX, AIM_MS, aimPoint, createRealmInput3d, REPEAT_MS, type Real
 vi.mock('../blocks/ghost3d.ts', () => ({ Ghost3d: class {}, GhostTag: class {} }));
 afterEach(() => { vi.unstubAllGlobals(); });
 
-function controls(planted: { kind: 'planted' } | null = null) {
+function controls(planted: { kind: 'planted' } | null = null, pond?: { fishing: boolean }) {
   vi.stubGlobal('addEventListener', vi.fn());
   vi.stubGlobal('innerWidth', 360);
   vi.stubGlobal('innerHeight', 640);
@@ -29,7 +29,7 @@ function controls(planted: { kind: 'planted' } | null = null) {
     realm: () => ({ plants }), fx: () => null, clock: () => time, bonus: () => 0,
     moveMode: () => 'both', harvest: { now: () => 5, pick: async () => { actions.push('pick'); } },
     stick: () => ({ x: 0, y: 0, m: 0 }), camera: look,
-    busy: () => false, hopPaused: () => false, moved() {}, stopped() {}, label() {},
+    busy: () => false, hopPaused: () => false, moved() {}, stopped() {}, label() {}, ...(pond ? { pond } : {}),
     act: async (kind: string) => { actions.push(kind); return kind === 'plant' ? planted : null; },
   } as unknown as RealmInputHooks);
   const tick = (ms: number) => { time += ms / 1000; input.frame(ms / 1000); };
@@ -45,6 +45,24 @@ it('ends a mining drag at a ripe crop and never repeats into its soil', () => {
   delete plants['5,3,4'];
   tick(REPEAT_MS + 1);
   expect(actions).toEqual(['punch']);
+});
+
+it('FISHING 26 DEC: with a line out Space and the action key are the rod\'s: no jump, no punch; after it they work again', () => {
+  const pond = { fishing: true };
+  const { input, actions, tick } = controls(null, pond);
+  input.action(true);
+  input.jump();
+  tick(REPEAT_MS + 1);
+  expect(actions).toEqual([]);
+  expect(input.airborne).toBe(false);
+  input.action(false);
+  pond.fishing = false;
+  input.action(true);
+  expect(actions).toEqual(['punch']);
+  input.action(false);
+  input.jump();
+  tick(16);
+  expect(input.airborne).toBe(true);
 });
 
 it.each(['action', 'press'] as const)('ends %s when a plant appears under a held punch', method => {

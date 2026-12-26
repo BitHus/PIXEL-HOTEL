@@ -53,6 +53,8 @@ export interface GuideV2Step {
   gift: number | null;
   /** The line of the hint button. */
   hint: string;
+  /** What the frog says the very first time (fishing: at the first line in the water, any place); at most FROG_LINE_MAX_WORDS words. */
+  say?: string;
   /** Step ids that must be done or skipped before this step can be done now. */
   needs: string[];
   /** The game event that ticks this step. */

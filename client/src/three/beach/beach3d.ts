@@ -6,13 +6,14 @@
 import type * as THREE from 'three';
 import {
   AXE_COOLDOWN_MS, BEACH_TIDE_MS, beachBarDist, beachCast, beachDay, beachEvent, beachEventReady, beachHint, beachIsland, beachLampLit, beachSea, beachSecretFound, beachSpotReady, beachSpotTool, beachStands,
-  beachTide, beachTideSpots, beachWaterAt, beyondTide, getFurnitureType, inBeachCave, onSouthBeachExit, SOUTH_BEACH, SOUTH_BEACH_CAST_PX, SOUTH_BEACH_HITS, SOUTH_BEACH_REACH, SOUTH_BEACH_STRONGBOX_HITS,
+  beachTide, beachTideSpots, beachWaterAt, beyondTide, castToward, getFurnitureType, inBeachCave, onSouthBeachExit, SOUTH_BEACH, SOUTH_BEACH_CAST_PX, SOUTH_BEACH_HITS, SOUTH_BEACH_REACH, SOUTH_BEACH_STRONGBOX_HITS,
   SOUTH_BEACH_TOWER_H, southBeachArrival, southBeachExit, southBeachGrid, southBeachScene, stickGoal, STICK_LOOK_PX, stormBottleProgress, walkPathSafe, woodsLookup,
   type BeachSecretId, type FurnitureItem, type GameAPI, type NavGrid, type Point, type Room, type SeenMap,
 } from '@pixel-hotel/shared';
 import { registerBeachGate } from '../../api/beachGate.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { HoldControl } from '../../input/holdControl.ts';
+import { tapOnPlane } from '../game/tapPlane.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
@@ -338,12 +339,13 @@ export function setupBeach3d(h: Beach3dHooks) {
     else me.c.gesture('punch', 340);
   }
 
-  async function fish(target: Point): Promise<void> {
+  async function fish(tapped: Point): Promise<void> {
     const pond = h.pond();
     if (!pond) return;
     if (await lacksTool(api, 'rod')) return offerTool(takeHooks, 'rod');
-    const spot = beachCast(me.pos, target, caveOpen);
-    if (!spot) return toast('Too far out. Tap the water nearer the shore or the pier.');
+    const aim = castToward(me.pos, tapped, (p) => beachCast(me.pos, p, caveOpen));
+    if (!aim) return toast('There is no way to that water.');
+    const { at: target, cast: spot } = aim;
     if (pond.fishing) pond.stop();
     const my = ++castGen;
     const go = async (): Promise<void> => {
@@ -474,8 +476,9 @@ export function setupBeach3d(h: Beach3dHooks) {
         toast(!s.low ? `The sea stands before the cave. Low water in ${minutes(s.turnsAt - Date.now())}.` : 'A cave behind the wreck, black as ink. If only the lighthouse shone on it.');
         return true;
       }
-      if (ground && beachWaterAt(ground)) {
-        void fish(ground);
+      const wet = tapOnPlane(ray, seaY(level));
+      if (wet && beachWaterAt(wet)) {
+        void fish(wet);
         return true;
       }
       if (ground && onSouthBeachExit(ground, 24)) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BITE_DROP, bobberPose, fishGlint, GLINT_EVERY_MS, NIBBLE_WEIGHT, NIBBLE_WOBBLE_MS, sagStep, waterRing, CATCH_LEAP_MS, fightLeapNow, openingMove, OPENING_MS, LEAP_GAP_MS, LEAP_GLOW, leapArc, lineHum, lineSag, ROD_MAX, ROD_MIN, rodKick, rodLoad, springStep, thrashSplash, type RodSpring,
+  BITE_DROP, bobberPose, biteRings, glide, DIVE_RATE, RING_MS, standAside, ASIDE, fishGlint, GLINT_EVERY_MS, NIBBLE_WEIGHT, NIBBLE_WOBBLE_MS, sagStep, waterRing, CATCH_LEAP_MS, fightLeapNow, openingMove, OPENING_MS, LEAP_GAP_MS, LEAP_GLOW, leapArc, lineHum, lineSag, ROD_MAX, ROD_MIN, rodKick, rodLoad, springStep, thrashSplash, type RodSpring,
 } from './fishFeel.ts';
 
 const settle = (target: number, ms = 3000): RodSpring => {
@@ -74,7 +74,7 @@ describe('R21-FISH-2 a nibble never looks like the bite', () => {
   it('the bobber stays afloat on a nibble and is gone at the bite, also without motion', () => {
     for (const still of [false, true])
       for (const a of ages) expect(bobberPose('nibble', a, 0, still).drop).toBeLessThan(BITE_DROP / 5);
-    // Gone from the first frame, stick and all (the model is 0.165 high), back up when the window closes.
+    // Gone, stick and all (the model is 0.165 high), back up when the window closes.
     expect(bobberPose('under', 1e9, 1).drop).toBeGreaterThan(0.165);
     expect(bobberPose('under', 1e9, 0).drop).toBe(0);
   });
@@ -108,16 +108,54 @@ describe('R21-FISH-2 a nibble never looks like the bite', () => {
   });
   it('the line eases into its belly and snaps tight on the bite', () => {
     expect(sagStep(0.2, 0.1, 'nibble', 16)).toBeGreaterThan(0.18);
-    expect(sagStep(0.2, 0.01, 'under', 100)).toBeLessThan(0.02);
+    expect(sagStep(0.2, 0.01, 'under', 200)).toBeLessThan(0.02);
     expect(sagStep(0.2, 0.1, 'float', 5000)).toBeCloseTo(0.1, 6);
   });
-  it('the nibble ring stays small and faint, the wide ring is wide and bright', () => {
-    for (let ms = 0; ms <= 700; ms += 20) {
-      expect(waterRing('small', ms).scale).toBeLessThanOrEqual(1.7);
-      expect(waterRing('small', ms).opacity).toBeLessThanOrEqual(waterRing('wide', ms).opacity);
+  it('the nibble ring stays small and faint, the wide ring is wide and bright, both fade out', () => {
+    const peak = (kind: 'small' | 'wide'): number => Math.max(...Array.from({ length: 60 }, (_, i) => waterRing(kind, i * 20).opacity));
+    for (let ms = 0; ms <= 1200; ms += 20) expect(waterRing('small', ms).scale).toBeLessThanOrEqual(1.7);
+    expect(peak('small')).toBeLessThan(peak('wide') * 0.6);
+    for (const kind of ['small', 'wide'] as const) for (const ms of [0, RING_MS[kind], 1e9]) expect(waterRing(kind, ms).opacity).toBe(0);
+    expect(waterRing('wide', 1e9).scale).toBe(5);
+  });
+});
+
+describe('SMOOTH 25 DEC', () => {
+  it('the dive has no jump: soft start, no overshoot, all the way under within 0.25 s', () => {
+    let s = { x: 0, v: 0 };
+    let worst = 0;
+    for (let ms = 0; ms < 250; ms += 16) {
+      const n = glide(s, BITE_DROP, 16, DIVE_RATE);
+      worst = Math.max(worst, n.x - s.x);
+      expect(n.x).toBeGreaterThanOrEqual(s.x);
+      expect(n.x).toBeLessThanOrEqual(BITE_DROP);
+      s = n;
     }
-    expect(waterRing('wide', 700)).toEqual({ scale: 4.5, opacity: 0 });
-    expect(waterRing('wide', 1e9).opacity).toBe(0);
+    expect(worst).toBeLessThan(BITE_DROP * 0.2);
+    expect(s.x).toBeGreaterThan(BITE_DROP * 0.95);
+  });
+  it('the same curve at 60 and at 15 pictures a second', () => {
+    let a = { x: 0, v: 0 };
+    for (let i = 0; i < 16; i++) a = glide(a, 1, 16, 10);
+    let b = { x: 0, v: 0 };
+    for (let i = 0; i < 4; i++) b = glide(b, 1, 64, 10);
+    expect(a.x).toBeCloseTo(b.x, 9);
+  });
+  it('the bite sends three rings, then one now and then, the same at every frame rate', () => {
+    const count = (step: number): number => {
+      let n = 0;
+      for (let ms = 0; ms < 1600; ms += step) n += biteRings(ms, ms + step);
+      return n;
+    };
+    expect(biteRings(0, 400)).toBe(3);
+    expect(count(16)).toBe(count(80));
+  });
+  it('the angler stands across the line only when it runs toward or away from the camera', () => {
+    expect(Math.abs(standAside(0, 0))).toBeCloseTo(ASIDE, 9);
+    expect(Math.abs(standAside(Math.PI, 0))).toBeCloseTo(ASIDE, 9);
+    expect(standAside(Math.PI / 2, 0)).toBeCloseTo(0, 9);
+    expect(standAside(0.3, 0)).toBeGreaterThan(0); // toward the side the line already leans to
+    expect(standAside(-0.3, 0)).toBeLessThan(0);
   });
 });
 

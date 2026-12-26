@@ -47,9 +47,9 @@ export function rodKick(t: 'nibble' | 'bite' | 'hooked' | 'tug' | 'caught' | 'es
     case 'nibble':
       return 1.5;
     case 'bite':
-      return 6;
+      return 4.8;
     case 'hooked':
-      return -17; // F1: the bite bends the rod deeper, so the strike whips harder
+      return -11; // 25 Dec: a strike, not a crack: the rod swings back and settles
     case 'tug':
       return 5;
     case 'caught':
@@ -70,25 +70,51 @@ export function lineSag(look: BobberLook, length: number, strain = 0): number {
   return 0.1;
 }
 
-/** R21-FISH-2: the drawn sag eases to its target instead of jumping (a jumping belly read as a loose line): the bite and the reel snap it
- *  tight, everything else settles softly. */
+/** R21-FISH-2: the drawn sag eases to its target instead of jumping (a jumping belly read as a loose line): the bite and the reel draw it
+ *  tight in about 0.15 s, everything else settles softly. */
 export function sagStep(sag: number, target: number, look: BobberLook, dtMs: number): number {
-  const tau = look === 'under' || look === 'reel' ? 25 : 110;
+  const tau = look === 'under' || look === 'reel' ? 60 : 110;
   return target + (sag - target) * Math.exp(-Math.max(0, dtMs) / tau);
 }
 
+/** SMOOTH 25 DEC: a critically damped follow (no overshoot, starts and ends soft): `s` goes to `target` in about 4.5 / `rate` seconds. Exact, so
+ *  every frame rate draws the same curve. */
+export interface Glide {
+  x: number;
+  v: number;
+}
+export function glide(s: Glide, target: number, dtMs: number, rate: number): Glide {
+  const dt = Math.max(0, dtMs) / 1000;
+  const e = Math.exp(-rate * dt);
+  const d = s.x - target;
+  const w = (s.v + rate * d) * dt;
+  return { x: target + (d + w) * e, v: (s.v - rate * w) * e };
+}
+/** How fast the bobber dives and comes back up (glide rates, 1/s): under in about 0.2 s, up in about 0.45 s. */
+export const DIVE_RATE = 24;
+export const RISE_RATE = 11;
+
 /** R21-FISH-2 READABLE BITE: what the bobber does on the water. A NIBBLE = it stays afloat and only wobbles (one small dip and a sway,
- *  back upright within NIBBLE_WOBBLE_MS); the BITE = it is gone, stick and all, and comes back up over the last quarter of the window.
+ *  back upright within NIBBLE_WOBBLE_MS); the BITE = it is pulled under, stick and all (25 Dec: the drawing glides there and back, `glide`),
+ *  and let go over the last part of the window.
  *  `drop` = how far it sinks (model units, times the bobber's scale), `tilt` = radians. `still` = reduced motion: one lean, no sway. */
-export const NIBBLE_WOBBLE_MS = 320;
-export const NIBBLE_DROP = 0.025;
-export const BITE_DROP = 0.2;
+export const NIBBLE_WOBBLE_MS = 420;
+export const NIBBLE_DROP = 0.03;
+export const BITE_DROP = 0.25;
 export function bobberPose(look: BobberLook, nibbleAgeMs: number, underFrac: number, still = false, weight = 1): { drop: number; tilt: number } {
-  if (look === 'under') return { drop: BITE_DROP * Math.min(1, Math.max(0, underFrac) * 4), tilt: 0 };
+  if (look === 'under') return { drop: underFrac > 0.22 ? BITE_DROP : 0, tilt: 0 };
   if (look === 'reel' || look === 'none' || nibbleAgeMs < 0 || nibbleAgeMs >= NIBBLE_WOBBLE_MS) return { drop: 0, tilt: 0 };
   const k = nibbleAgeMs / NIBBLE_WOBBLE_MS;
-  const hump = Math.sin(k * Math.PI);
-  return { drop: NIBBLE_DROP * hump * weight, tilt: (still ? 0.2 * hump : 0.4 * Math.sin(k * Math.PI * 2) * (1 - 0.4 * k)) * weight };
+  const hump = Math.sin(k * Math.PI) ** 2; // no corner at either end
+  return { drop: NIBBLE_DROP * hump * weight, tilt: (still ? 0.2 * hump : 0.4 * Math.sin(k * Math.PI * 2) * hump) * weight };
+}
+
+/** 25 DEC: the angler stands a little across the line, so the rod is seen from its side and not end-on: the extra turn (radians) for a line that
+ *  runs at `lineYaw` when the camera stands at `camYaw`; none when the line already runs across the picture. */
+export const ASIDE = 0.6;
+export function standAside(lineYaw: number, camYaw: number): number {
+  const d = lineYaw - camYaw;
+  return ASIDE * Math.cos(d) * (Math.sin(d) >= 0 ? 1 : -1);
 }
 
 /** RARE IN THE WATER (23 Dec): a rarer fish nibbles heavier: the bobber rocks and dips more (bobberPose `weight`), its ring is wider. Still
@@ -107,12 +133,22 @@ export function fishGlint(rank: Rank, ms: number, still = false): { at: number; 
   return k >= 1 ? { at: 0, size: 0 } : { at: -0.3 + 0.65 * k, size: Math.sin(k * Math.PI) };
 }
 
-/** R21-FISH-2: the ring on the water at `ageMs`: a nibble makes one small faint ring close to the bobber, the bite (and a landing) the
- *  wide bright one. */
+/** R21-FISH-2: a ring on the water at `ageMs`: a nibble makes one small faint ring close to the bobber, the bite (and a landing) wide bright ones.
+ *  25 Dec: it runs out fast and slows down, and fades in and out. */
+export const RING_MS = { small: 520, wide: 1100 } as const;
 export function waterRing(kind: 'small' | 'wide', ageMs: number): { scale: number; opacity: number } {
-  const ms = kind === 'small' ? 300 : 700;
-  const k = clamp01(ageMs / ms);
-  return kind === 'small' ? { scale: 1 + 0.7 * k, opacity: 0.4 * (1 - k) } : { scale: 1 + 3.5 * k, opacity: 0.8 * (1 - k) };
+  const k = clamp01(ageMs / RING_MS[kind]);
+  const out = 1 - (1 - k) ** 2;
+  const fade = Math.min(1, k * 8) * (1 - k) ** 1.5;
+  return kind === 'small' ? { scale: 1 + 0.7 * out, opacity: 0.45 * fade } : { scale: 1 + 4 * out, opacity: 0.95 * fade };
+}
+/** 25 DEC: when the bite sends out its rings (ms after the dip): three as the bobber goes, then one more every RING_EVERY_MS while it is under. */
+export const BITE_RINGS_MS = [0, 170, 360] as const;
+export const RING_EVERY_MS = 520;
+export function biteRings(wasMs: number, nowMs: number): number {
+  let n = BITE_RINGS_MS.filter((ms) => ms >= wasMs && ms < nowMs).length;
+  for (let ms = BITE_RINGS_MS[2] + RING_EVERY_MS; ms < nowMs; ms += RING_EVERY_MS) if (ms >= wasMs) n++;
+  return n;
 }
 
 /** The line's hum: a small sideways standing wave at point k (0 = rod tip, 1 = bobber) that grows with the strain; zero below HUM_FROM. */

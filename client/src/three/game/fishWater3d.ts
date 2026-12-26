@@ -1,5 +1,6 @@
 // FISHING 10 Dec: the water life of fishing (look only; the numbers are fishLook.ts, the rules shared/src/fishing.ts).
 //   createSplash: one instanced mesh of droplets thrown up where the bobber lands, the fish bites, is hooked or comes out (1 draw call).
+//   createRings: the rings that run out over the water.
 //   createFishWater: fish SHADOWS under the surface: a few that drift about the pond while no line is out (there are fish here), and THE
 //   one that comes for the bait: it closes in while the line waits, darts at each nibble, sits under the bobber at the bite and pulls
 //   the bobber side to side in the reel. Its length follows the catch (a big fish = a big shadow); ultra rare and legendary shimmer in
@@ -8,41 +9,48 @@
 //   is lost on deep water) and a glint that runs over its back: 2 more draw calls, only then.
 import * as THREE from 'three';
 import { fishLookOf } from '../fx/fishCharms3d.ts';
+import { RING_MS, waterRing } from './fishFeel.ts';
 import { shadowOutline } from './fishShape.ts';
 
-const DROPS = 16;
-const DROP_MS = 650;
+const DROPS = 48;
+const DROP_MS = 760;
 const GRAVITY = 7;
 
-/** Splash droplets: burst(at, power 0..1.5) throws some up; update(dtMs) moves them. */
+/** Splash droplets: burst(at, power 0..1.5) throws a crown of round drops up (a ring of tall ones, small ones between); update(dtMs) moves them. */
 export function createSplash() {
-  const geo = new THREE.BoxGeometry(0.05, 0.05, 0.05);
-  const mat = new THREE.MeshBasicMaterial({ color: 0xeaf6ff, transparent: true, opacity: 0.9, depthWrite: false });
+  const geo = new THREE.IcosahedronGeometry(0.032, 1);
+  const mat = new THREE.MeshBasicMaterial({ color: 0xf2fbff, transparent: true, opacity: 0.95, depthWrite: false });
   const mesh = new THREE.InstancedMesh(geo, mat, DROPS);
   mesh.frustumCulled = false;
+  mesh.renderOrder = 3;
   mesh.count = 0;
   const pos = Array.from({ length: DROPS }, () => new THREE.Vector3());
   const vel = Array.from({ length: DROPS }, () => new THREE.Vector3());
   const age = new Array<number>(DROPS).fill(DROP_MS);
+  const big = new Array<number>(DROPS).fill(1);
   const floorY = new Array<number>(DROPS).fill(0);
   const m4 = new THREE.Matrix4();
-  const one = new THREE.Vector3(1, 1, 1);
   const q = new THREE.Quaternion();
+  const up = new THREE.Vector3(0, 1, 0);
+  const way = new THREE.Vector3();
   const sc = new THREE.Vector3();
   let next = 0;
   let live = 0;
   return {
     mesh,
     burst(at: THREE.Vector3, power = 1): void {
-      const n = Math.max(3, Math.round(6 + 6 * power));
+      const n = Math.max(4, Math.round(6 + 14 * power));
+      const turn = Math.random() * Math.PI;
       for (let i = 0; i < n; i++) {
         const k = next;
         next = (next + 1) % DROPS;
-        const a = Math.random() * Math.PI * 2;
-        const r = (0.6 + Math.random() * 0.8) * (0.6 + power * 0.5);
-        pos[k]!.copy(at);
-        vel[k]!.set(Math.cos(a) * r, (1.6 + Math.random() * 1.4) * (0.7 + power * 0.4), Math.sin(a) * r);
+        const tall = i % 2 === 0;
+        const a = turn + (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.3;
+        const r = (tall ? 0.75 : 0.45) * (0.7 + power * 0.45) * (0.85 + Math.random() * 0.3);
+        pos[k]!.set(at.x + Math.cos(a) * 0.09, at.y, at.z + Math.sin(a) * 0.09);
+        vel[k]!.set(Math.cos(a) * r, (tall ? 2.5 : 1.7) * (0.65 + power * 0.35) * (0.85 + Math.random() * 0.3), Math.sin(a) * r);
         age[k] = 0;
+        big[k] = (tall ? 1.25 : 0.7) * (0.8 + Math.random() * 0.4);
         floorY[k] = at.y;
       }
       live = DROP_MS;
@@ -57,13 +65,16 @@ export function createSplash() {
       mesh.count = DROPS;
       for (let i = 0; i < DROPS; i++) {
         age[i]! += dtMs;
-        const alive = age[i]! < DROP_MS && pos[i]!.y >= floorY[i]! - 0.01;
+        const alive = age[i]! < DROP_MS && pos[i]!.y >= floorY[i]! - 0.02;
         if (alive) {
           vel[i]!.y -= GRAVITY * dt;
           pos[i]!.addScaledVector(vel[i]!, dt);
         }
-        const s = alive ? Math.max(0.2, 1 - age[i]! / DROP_MS) : 0.0001;
-        m4.compose(pos[i]!, q, sc.copy(one).multiplyScalar(s));
+        // Grows out of the water and shrinks away: nothing pops. A fast drop is drawn long along its way.
+        const s = alive ? big[i]! * Math.min(1, 0.35 + age[i]! / 90) * Math.sqrt(1 - age[i]! / DROP_MS) : 0;
+        const fast = vel[i]!.length();
+        if (s > 0) q.setFromUnitVectors(up, way.copy(vel[i]!).divideScalar(fast || 1));
+        m4.compose(pos[i]!, q, sc.set(s, s * (1 + 0.35 * Math.min(3, fast)), s));
         mesh.setMatrixAt(i, m4);
       }
       mesh.instanceMatrix.needsUpdate = true;
@@ -71,6 +82,42 @@ export function createSplash() {
     dispose(): void {
       geo.dispose();
       mat.dispose();
+    },
+  };
+}
+
+const RINGS = 7;
+/** The rings that run out over the water (one draw call each, only while seen). Timing and size: fishFeel.ts waterRing. */
+export function createRings() {
+  const geo = new THREE.RingGeometry(0.135, 0.16, 40).rotateX(-Math.PI / 2);
+  const group = new THREE.Group();
+  const rings = Array.from({ length: RINGS }, () => {
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
+    mesh.visible = false;
+    mesh.renderOrder = 2;
+    group.add(mesh);
+    return { mesh, kind: 'wide' as 'small' | 'wide', age: Infinity, k: 1 };
+  });
+  let next = 0;
+  return {
+    group,
+    /** A ring at `at` (on the water); `size` makes it wider. */
+    add(at: { x: number; y: number; z: number }, kind: 'small' | 'wide' = 'wide', color: THREE.ColorRepresentation = 0xffffff, size = 1): void {
+      const r = rings[next]!;
+      next = (next + 1) % RINGS;
+      Object.assign(r, { kind, age: 0, k: size });
+      r.mesh.position.set(at.x, at.y + 0.01, at.z);
+      r.mesh.material.color.set(color);
+    },
+    update(dtMs: number): void {
+      for (const r of rings) {
+        r.age += dtMs;
+        r.mesh.visible = r.age < RING_MS[r.kind];
+        if (!r.mesh.visible) continue;
+        const w = waterRing(r.kind, r.age);
+        r.mesh.scale.setScalar(w.scale * r.k);
+        r.mesh.material.opacity = w.opacity;
+      }
     },
   };
 }

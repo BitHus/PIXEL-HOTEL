@@ -1,6 +1,6 @@
 import { SQUARE_BUBBLE_TEXT_PX_MIN, TOWN_LINES } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
-import { bubbleGrow, BUBBLE_READ_PX, bubbleTurns, BUBBLE_GUIDE_BAND_PX, BUBBLE_LINE_CHARS, BUBBLE_TOP_BAR_PX, bubbleAnchorX, bubbleBandAlpha, bubbleOnScreen, bubbleTailX, bubbleDrop, BUBBLE_TEXT_UNITS, bubbleTextPx, bubbleZoomAlpha, wrapBubble } from './townBubbles3d.ts';
+import { bubbleGrow, BUBBLE_READ_PX, bubbleTurns, BUBBLE_GUIDE_BAND_PX, BUBBLE_LINE_CHARS, BUBBLE_TOP_BAR_PX, bubbleAnchorX, bubbleBandAlpha, bubbleOnScreen, bubbleTailX, bubbleDrop, BUBBLE_TEXT_UNITS, bubbleTextPx, bubbleZoomAlpha, wrapBubble, lineOutUntil } from './townBubbles3d.ts';
 
 describe('NB5 a bubble at the screen edge slides inward', () => {
   it('stays centred in the open and slides in at both edges', () => {
@@ -128,4 +128,10 @@ describe('CALM PLACES 20 DEC one bubble at a time', () => {
     expect(d).toEqual(line(800, true));
     expect(a!.from).toBeGreaterThan(900);
   });
+});
+
+it('FISHING 26 DEC: with a line out a bubble that is up fades at once, a waiting one never shows, an ending one is not kept longer', () => {
+  expect(lineOutUntil({ from: 0, until: 5000 }, 1000)).toBe(1180);
+  expect(lineOutUntil({ from: 1001, until: 5000 }, 1000)).toBe(1000);
+  expect(lineOutUntil({ from: 0, until: 1050 }, 1000)).toBe(1050);
 });

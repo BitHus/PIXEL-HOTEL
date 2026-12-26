@@ -334,6 +334,7 @@ async function start(): Promise<void> {
     enterRealm: async () => (realmRef ? realmRef.enter() : false),
     surprise: (r) => (showSurprise ? showSurprise(r) : void earlySurprises.push(r)), // V5: the chest on the fishing line
     castStarted: () => closeSurpriseCard?.(),
+    warm: (o, scene) => void stage.renderer.compileAsync(o, rig.camera, scene as THREE.Scene).catch(() => undefined),
     refresh: () => inventory.refresh(),
     placeTool: (kind, quiet) => {
       const held = inventory.placeTool(kind === 'lakeside' ? 'rod' : null);

@@ -1,7 +1,6 @@
-// FISHING IN THE WORLD (owner 24 Dec): no bar. The reel's rule (shared/src/fishing.ts: keep the box on the fish, holding pushes it, letting go
-// lets it fall back) is told by ONE thing the player sees on the rod: how TIGHT the line is. The box behind the fish = a slack line (hold), the
-// box past the fish, or the rule's own line tension = too tight (let go). Pure numbers, no rule is changed: fishCue.test.ts plays the real rule
-// by this cue alone. The angler's pose comes from the same few words (anglerPose), so another player's doll can be drawn from them too.
+// FISHING IN THE WORLD: what the doll and the line show of the reel (shared/src/fishing.ts). The body leans with where the box is (lineTight: behind
+// the fish = slack, past it = tight); the line goes red with the rule's own tension only, the same number as the panel's bar (25 Dec: the red
+// line used to say 'let go' while the bar was calm). Pure numbers, no rule. The angler's pose comes from the same few words (anglerPose), so another player's doll can be drawn from them too.
 import type { FishSession } from '@pixel-hotel/shared';
 import type { Gesture, Mood } from '../people/pose3d.ts';
 
@@ -9,9 +8,6 @@ type Reel = Pick<FishSession, 'boxPos' | 'boxVel' | 'boxSize' | 'fishPos' | 'fis
 
 /** The cue looks this far ahead (s): a thumb answers late. */
 export const CUE_LEAD_S = 0.5;
-/** Where the line counts as too tight, and where it may be reeled again (no flicker in between). */
-export const TIGHT_EASE = 0.62;
-export const TIGHT_REEL = 0.5;
 
 /** 0 = slack, about 0.5 = just right, 1 = too tight (about to snap when it is the rule's tension). */
 export function lineTight(s: Reel): number {
@@ -20,9 +16,10 @@ export function lineTight(s: Reel): number {
   return Math.max(0, Math.min(1, Math.max(place, (s.tension ?? 0) * 1.04)));
 }
 
-/** True = let go now. */
-export function easeNow(was: boolean, tight: number): boolean {
-  return was ? tight > TIGHT_REEL : tight >= TIGHT_EASE;
+/** How red the line is (0..1) at the rule's tension: calm first, then a soft run up. */
+export function lineRed(tension: number): number {
+  const k = Math.max(0, Math.min(1, (tension - 0.45) / 0.45));
+  return k * k * (3 - 2 * k);
 }
 
 export type AnglerPhase = 'ready' | 'cast' | 'wait' | 'bite' | 'reel' | 'land' | 'hold';

@@ -3,7 +3,7 @@
 // One small Lantern Dark card under the top bar / guide line; it fades by itself and never takes a tap (pointer-events none: play goes on under it). No button, no reward.
 import './deedCard3d.css';
 import { LAND_DEED_LINE, LAND_DEED_TITLE, TEXT_FADE_MS, landDeedMs } from '@pixel-hotel/shared';
-import { el } from '../../ui/dom.ts';
+import { el, setHidden } from '../../ui/dom.ts';
 
 export interface DeedCard3d {
   /** Shows the card for its reading time (a second call while it shows does nothing). */
@@ -29,7 +29,7 @@ export function createDeedCard3d(parent: HTMLElement): DeedCard3d {
     window.clearTimeout(stay);
     window.clearTimeout(gone);
     box.classList.remove('deed3d-on');
-    box.hidden = true;
+    setHidden(box, true);
   };
   return {
     show(): void {

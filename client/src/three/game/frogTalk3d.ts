@@ -18,7 +18,7 @@ export interface FrogTalkHooks {
 }
 
 export function createFrogTalk(h: FrogTalkHooks) {
-  let on: { id: string | null; lines: readonly string[]; i: number; from: number; until: number } | null = null;
+  let on: { id: string | null; lines: readonly string[]; i: number; from: number; until: number; anywhere: boolean } | null = null;
   /** His talk waits for a guest: since when nobody waits any more (null = a guest is still there). */
   let held: { calmFrom: number | null } | null = null;
   let waitFor: string | null = null;
@@ -34,8 +34,8 @@ export function createFrogTalk(h: FrogTalkHooks) {
     on.until = clock + readingMs(text) + TALK_SPARE_MS;
     h.show({ who: FROG_NAME, line: text, next: more ? 'Next' : 'Okay', more, onNext: next, onSkip: end });
   };
-  const start = (id: string | null, lines: readonly string[]): void => {
-    on = { id, lines, i: 0, from: 0, until: 0 };
+  const start = (id: string | null, lines: readonly string[], anywhere = false): void => {
+    on = { id, lines, i: 0, from: 0, until: 0, anywhere };
     waitFor = null;
     line();
   };
@@ -72,7 +72,7 @@ export function createFrogTalk(h: FrogTalkHooks) {
     tick(now: number, due: FrogBeat | null, calm: boolean, here: boolean, guest: 'waits' | 'serving' | null = null): void {
       clock = now;
       if (on) {
-        if (!here) end();
+        if (!here && !on.anywhere) end();
         else if (held) {
           if (guest || !calm) held.calmFrom = null;
           else if (now - (held.calmFrom ??= now) >= TALK_AFTER_MS) line();
@@ -96,9 +96,13 @@ export function createFrogTalk(h: FrogTalkHooks) {
     get beat(): string | null {
       return on?.id ?? null;
     },
-    /** A tap on the frog by the hearth. */
-    chat(lines: readonly string[]): void {
-      if (!on) start(null, lines);
+    /** A tap on the frog by the hearth; `anywhere` = a word on the way (the first line in the water): it does not need the tavern. */
+    chat(lines: readonly string[], anywhere = false): void {
+      if (!on) start(null, lines, anywhere);
+    },
+    /** That word is over (the line is in). */
+    hushAnywhere(): void {
+      if (on?.anywhere) end();
     },
     get talking(): boolean {
       return on !== null && !held;

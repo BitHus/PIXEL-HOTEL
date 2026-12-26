@@ -183,8 +183,8 @@ export function createParkLife(room: Room, day: number, opts: ParkLifeOpts = {})
   // ---------- PARK TALK: speech bubbles (the square's pool), a clock that runs on under reduced motion ----------
   const bubbles = createTownBubbles(group);
   let nowMs = 0;
-  /** Quiet while the fishing card shows: an idle bubble never sits over the bobber and the catch. */
-  const quiet = (): boolean => document.querySelector('#ui .fish-bar:not([hidden])') !== null;
+  /** Quiet while a line is out: an idle bubble never sits over the bobber and the catch. */
+  const quiet = (): boolean => document.querySelector('#ui:is(.fishing, .catch-on)') !== null;
   const idleTalk = (f: Folk, stop: 'pier' | 'bench' | 'stroll'): void => {
     const n = f.said++;
     let line = parkIdleLine(day, f.who, n, stop);

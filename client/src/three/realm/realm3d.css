@@ -315,13 +315,6 @@ body.thumbs-on.hand-left #ui .rl3d .rl3d-jump {
 
 #ui:has(.panel:not([hidden]):not(.panel-leaving)) :is(.rl3d-home, .deed3d) { display:none; }
 
-/* The waiting bar has no reel yet. Keep the cast hint below the player and above the two-line prompt. */
-@media (max-width: 680px) {
-  body.in-realm3d #ui:has(.fish-bar[data-phase='wait']:not([hidden])) .toast.toast.ui-hud:not([hidden]) {
-    --fish-bar-h: 84px;
-  }
-}
-
 /* PK1 course on your land: the run timer (tap = stop the run). ART POLISH 18 DEC: a Lantern Dark race clock, a gold stopwatch dot that
    ticks, the time in tabular digits, a small stop square at the end (the tap meaning); it sits under the stone hunt (and the guide card) when they show. */
 #ui .course-chip3d.btn {
