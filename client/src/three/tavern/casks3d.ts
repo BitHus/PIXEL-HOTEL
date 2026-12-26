@@ -98,6 +98,8 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
   const bag = createStationBag(h.ui, {
     id: 'casks',
     title: () => (rack === null ? 'Casks' : typeOf(rack).name),
+    hint: 'Tap a drink to fill up. Tap a slot to take it back.',
+    empty: 'Empty: tap a drink in your bag',
     inventory: () => store.inv,
     slots: () => (rack === null ? [] : views(rack).map((v) => v.cask ? {
       slot: v.slot, icon: caskIconUrl(v.cask.drink, v.tier), name: `${tierLabel(v.tier)} ${getMaterialType(v.cask.drink).name}`, count: v.cask.mugs,

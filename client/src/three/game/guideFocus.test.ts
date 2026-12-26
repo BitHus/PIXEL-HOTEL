@@ -57,7 +57,7 @@ describe('FH-B guide follows one cooked batch', () => {
     expect(marks('start')).toEqual(['.cooking-panel button.primary:not(:disabled)']);
     expect(marks('cooking')).toEqual([]);
     expect(marks('ready')).toEqual(['.cooking-panel .collect-btn:not(:disabled)', '.cooking-panel .panel-close']);
-    expect(marks('stock')).toEqual(['.stash-panel .stash-dish:not(:disabled)', '.cooking-panel .panel-close']);
+    expect(marks('stock')).toEqual(['.station-bag[data-station="stash"] .sb-item.fits', '.cooking-panel .panel-close']);
   });
   it('leaves a busy stove when another batch is ready, then follows Collect and Carry', () => {
     const batches = [{ stoveUid: 2, readyAt: 9000 }, { stoveUid: 3, readyAt: 5000 }];

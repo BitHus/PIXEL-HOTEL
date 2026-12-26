@@ -2,7 +2,7 @@
 // Food stash, the bar's Menu (Serve / Menu) and the orders strip with the tray. Every button goes through the GameAPI.
 import {
   barrels, brewOf, brewReady, brewMsNow, brewMugsOf, cookMs, cookOf, cookYield, getDrinkType, getFurnitureType, getMaterialType, hatchNeeds, isFoodId, isDrinkId, isCraved, ordersStrip, paletteColor, prepBonus, stashPieces, tapCapOf, tapStands,
-  CROP_TYPES, hatchFill, houseGlance, slateNeeds, slotNeeds, stashCards, stashStockFor, stoves, stationUids, tapCards, recalled, workMs, workOf, type StationKind, type SlotNeed, type DrinkId, type FoodId, type FurnitureItem, type GameAPI, type Guest, type MaterialId, type MenuRowView, type Room,
+  CROP_TYPES, houseGlance, slateNeeds, slotNeeds, stashCards, stashView, stashStockFor, stoves, stationUids, tapCards, recalled, workMs, workOf, type StationKind, type SlotNeed, type DrinkId, type FoodId, type FurnitureItem, type GameAPI, type Guest, type MaterialId, type MenuRowView, type Room,
 } from '@pixel-hotel/shared';
 import { createBrewingPanel } from '../../ui/brewingPanel.ts';
 import { cookTimeText, createCookingPanel } from '../../ui/cookingPanel.ts';
@@ -15,12 +15,11 @@ import type { Panels } from '../../ui/panels.ts';
 import { createAgainMemory } from '../../ui/againMemory.ts';
 import { slotNeedText, type EmptySlot } from '../../ui/slotNeedText.ts';
 import type { LastCook } from '../../ui/cookingPanel.ts';
-import { createStashPanel, type HatchTarget } from '../../ui/stashPanel.ts';
 import { createStationPanel } from '../../ui/stationPanel.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { noDrinkText } from '../../ui/tapsPanel.ts';
 import { createStationBag } from '../station/stationBag3d.ts';
-import { fitTaps } from '../station/stationFit.ts';
+import { fitStash, fitTaps } from '../station/stationFit.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
 import { hatchStocked } from './hatchStocked.ts';
@@ -29,7 +28,6 @@ import { stageOpen } from '../game/stageStore.ts';
 import { guestLook3dOf } from './regularLook3d.ts';
 import type { TavernStore } from './tavernStore.ts';
 import { showVarietyLine } from './varietyLine3d.ts';
-import { plateSpot } from './hatchCarry.ts';
 import { ingredientHint } from './kitchenText.ts';
 import { sharedGarden } from './sharedGarden.ts';
 
@@ -51,7 +49,9 @@ export interface TavernPanels {
   openTaps(uid?: number, slot?: number): void;
   /** Every frame. */
   frame(): void;
-  openStash(dish?: MaterialId): void;
+  /** The slots of a food counter with your bag under them; `uid` = the one you tapped, `dish` = what you came for (first in the bag).
+   *  Without a counter: the one that can use something from your bag. */
+  openStash(dish?: MaterialId, uid?: number): void;
   openMenu(): void;
   openRegulars(guestId: string, button: HTMLButtonElement): void;
   enableItem(id: MaterialId): void;
@@ -91,6 +91,10 @@ export interface TavernPanelHooks {
   chipRelease?(): void;
   /** A placed station on screen (CSS px, its top), or null. */
   stationAt?(uid: number): { x: number; y: number } | null;
+  /** The food counter opened: the doll walks to it. */
+  goToCounter?(uid: number): void;
+  /** A dish went onto it or came off: the doll's hands do it. */
+  atCounter?(uid: number): void;
   /** The bag changed: the hotbar redraws. */
   bagChanged?(): void;
 }
@@ -159,7 +163,6 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     run() {
       if (n.state === 'bag') {
         if (isDrinkId(n.item)) return tp.openTaps();
-        if (panels.open === 'stash') return putOut(n.item);
         return tp.openStash(n.item);
       }
       if (store.view.tray.length || store.view.serveQueue.length || store.view.toTap || pouring) return toast('Finish serving first.');
@@ -262,6 +265,8 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       const n = standUids().indexOf(tapStand ?? -1);
       return n > 0 || standUids().length > 1 ? `Taps ${n + 1}` : 'Taps';
     },
+    hint: 'Tap a drink to fill up. Tap a slot to take it back.',
+    empty: 'Empty: tap a drink in your bag',
     inventory: () => store.inv,
     slots: () => standCards().map((c) => ({ slot: c.slot, icon: c.drink ? materialIconUrl(c.drink) : null, name: c.drink ? getMaterialType(c.drink).name : '', count: c.mugs, progress: c.mugs / c.cap })),
     fit: (id, have, all, picked) => fitTaps(standCards(), id, have, all, picked),
@@ -310,61 +315,90 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     drawStash();
     return rows;
   };
-  const putOut = (dish: MaterialId): void =>
-    void api.addToStash(dish as FoodId).then(async (n) => {
-      if (n > 0) hatchStocked(dish);
-      await after();
-      if (!n) return toast('The food counter has no room for that.');
-      const rows = panels.open === 'stash' ? await readHatch() : [];
-      const row = rows.find(r => r.id === dish);
-      const status = !row ? '' : row.on ? ' On menu.' : ' Off menu.';
-      toast(n + ' x ' + getMaterialType(dish).name + ' put out for guests.' + status);
-    });
-  const stash = createStashPanel(ui, {
-    emptySlot: (uid, slot) => slotAt('stash', uid, slot),
-    putOnMenu: async (dish) => {
-      if (panels.open !== 'stash' || !offMenu().includes(dish)) return;
-      enabling.add(dish);
-      const started = hatchRead;
-      const rows = await api.setMenuEntry(dish, { on: true }).catch(() => null);
-      enabling.delete(dish);
-      const ok = rows?.some(r => r.id === dish && r.on);
-      if (started !== hatchRead) {
-        if (panels.open === 'stash') await readHatch();
-        return;
+  const putOnMenu = async (dish: MaterialId): Promise<void> => {
+    if (panels.open !== 'stash' || !offMenu().includes(dish)) return;
+    enabling.add(dish);
+    drawStash();
+    const started = hatchRead;
+    const rows = await api.setMenuEntry(dish, { on: true }).catch(() => null);
+    enabling.delete(dish);
+    const ok = rows?.some(r => r.id === dish && r.on);
+    if (started !== hatchRead) {
+      if (panels.open === 'stash') await readHatch();
+      return;
+    }
+    if (!ok) toast('Could not change the menu.');
+    if (panels.open !== 'stash') return;
+    if (rows) {
+      hatchRead++;
+      hatchRows = rows;
+      drawStash();
+    } else await readHatch();
+  };
+  // SLOT + BAG for food (27 Dec): the four slots of ONE counter with your own bag under them, the same hands as at the taps.
+  const hatchIds = () => stashPieces(h.items(), store.view.roomId).map(i => i.uid);
+  const isCounter = (uid: number): boolean => h.items().some(i => i.uid === uid && getFurnitureType(i.typeId).foodCounter === true);
+  let counter: number | null = null;
+  const counterCards = (uid = counter) => (uid === null ? [] : stashCards([uid], store.view.stash));
+  const fits = (uid: number, id: string): boolean => fitStash(counterCards(uid), id, store.inv.materials[id as MaterialId] ?? 0).puts.length > 0;
+  /** What a waiting guest wants and the bag holds. */
+  const wantedDish = (uid = counter): MaterialId | undefined => hatchNeeds(store.view).find(n => uid !== null && fits(uid, n.dish))?.dish;
+  const stash = createStationBag(ui, {
+    id: 'stash',
+    title: () => (counter === null || isCounter(counter) || !hatchIds().some(isCounter) ? 'Food counter' : 'Kitchen food counter'),
+    hint: 'Tap a dish to put it out. Tap a slot to take it back.',
+    empty: 'Empty: tap a dish in your bag',
+    inventory: () => store.inv,
+    slots: () => counterCards().map(c => ({ slot: c.slot, icon: c.dish ? materialIconUrl(c.dish) : null, name: c.dish ? getMaterialType(c.dish).name : '', count: c.plates, progress: c.plates / c.cap })),
+    fit: (id, have, all, picked) => fitStash(counterCards(), id, have, all, picked),
+    put: async (id, slot, qty) => {
+      if (counter === null || !isFoodId(id)) return false;
+      const uid = counter;
+      const ok = await api.loadStash(uid, slot, id, qty);
+      if (ok) {
+        hatchStocked(id); // the guide's cook step ends here
+        h.atCounter?.(uid);
       }
-      toast(ok ? getMaterialType(dish).name + ' is on the menu.' : 'Could not change the menu.');
-      if (panels.open !== 'stash') return;
-      if (rows) {
-        hatchRead++;
-        hatchRows = rows;
-        drawStash();
-      } else await readHatch();
+      await after();
+      h.bagChanged?.();
+      if (ok && panels.open === 'stash') void readHatch();
+      return ok;
     },
-    stock: (uid, slot, dish, qty) =>
-      void api.loadStash(uid, slot, dish as FoodId, qty).then(async (ok) => {
-        if (ok) hatchStocked(dish);
-        toast(ok ? `${qty} × ${getMaterialType(dish).name} ready. Tap the waiting order to serve.` : 'Stock changed. Check the food counter again.');
-        await after();
-        if (ok && panels.open === 'stash') await readHatch();
-      }),
-    put: (dish) => putOut(dish),
-    take: (pieceUid, slot) =>
-      void api.unloadStash(pieceUid, slot, 'all').then(async (ok) => {
-        if (ok) toast('The plates are back in your bag.');
-        await after();
-      }),
-    refillAll: () => {
-      const checkRefill = catchSupper.watchRefill(() => store.inv.materials);
-      void api.refillAll('stash').then(async (n) => {
-        if (n > 0) hatchStocked();
-        toast(n > 0 ? `Refilled: ${n} plate${n === 1 ? '' : 's'} into the food stash.` : 'Nothing to refill: cook more dishes first.');
-        await after();
-        checkRefill(n);
-        if (n > 0 && panels.open === 'stash') await readHatch();
-      });
+    take: async (slot) => {
+      if (counter === null) return;
+      if (await api.unloadStash(counter, slot, 'all')) h.atCounter?.(counter);
+      await after();
+      h.bagChanged?.();
     },
+    first: () => {
+      const wanted = wantedDish();
+      if (wanted) return { line: `A guest waits for ${getMaterialType(wanted).name.toLowerCase()}. Tap it in your bag.` };
+      const off = offMenu().find(d => counterCards().some(c => c.dish === d));
+      return off ? { line: `${getMaterialType(off).name} is off your menu.`, label: 'Put on menu', run: () => void putOnMenu(off) } : null;
+    },
+    need: () => {
+      const cards = counterCards();
+      const free = cards.find(c => c.dish === null);
+      if (!free) return { line: hatchIds().some(isCounter) ? 'Every slot is taken. Tap a slot to take it back.' : 'Every slot is taken. Hoop & Stave on the castle square sells a second counter for your bar.' };
+      const n = cards.map(c => c.dish === null ? slotAt('stash', c.pieceUid, c.slot) : undefined).find(x => x !== undefined);
+      return n ? { line: `${n.name}. ${n.line}.`, label: n.label, run: () => n.run() } : { line: 'No cooked dish in your bag. Cook one at the stove and take it.' };
+    },
+    extra: () => (stashView(hatchIds(), store.view.stash, store.view.lastLoaded, store.inv.materials).canRefill ? { label: 'Refill all', run: refillStash } : null),
+    anchor: () => (counter === null ? null : h.stationAt?.(counter) ?? null),
   });
+  function refillStash(): void {
+    const checkRefill = catchSupper.watchRefill(() => store.inv.materials);
+    void api.refillAll('stash').then(async (n) => {
+      if (n > 0) {
+        hatchStocked();
+        if (counter !== null) h.atCounter?.(counter);
+      }
+      await after();
+      h.bagChanged?.();
+      checkRefill(n);
+      if (n > 0 && panels.open === 'stash') await readHatch();
+    });
+  }
   panels.add('stash', stash.el);
 
   let menuRows: MenuRowView[] = [];
@@ -503,38 +537,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
   });
 
   const drawTaps = (): void => taps.update();
-  // Only a visit from Regulars offers a single plate. Opening the panel never moves food.
-  let choice: { dish: FoodId } | undefined;
-  const hatchIds = () => stashPieces(h.items(), store.view.roomId).map(i => i.uid);
-  const counterIds = () => stashPieces(h.items(), store.view.roomId).filter(i => getFurnitureType(i.typeId).foodCounter).map(i => i.uid);
-  const targetPlate = (): HatchTarget | undefined => {
-    const visit = choice;
-    if (!visit) return;
-    const { dish } = visit;
-    const plan = () => {
-      const have = store.inv.materials[dish] ?? 0;
-      if (!have || stashStockFor(store.view, dish) || hatchNeeds(store.view).some(n => n.dish === dish)) return;
-      return hatchFill(stashCards(hatchIds(), store.view.stash), dish, 1, have);
-    };
-    const fill = plan();
-    if (fill === undefined) return;
-    if (!fill) return { dish };
-    return { dish, async run() {
-      if (choice !== visit || panels.open !== 'stash') return;
-      const next = plan();
-      if (!next || next.pieceUid !== fill.pieceUid || next.slot !== fill.slot) {
-        drawStash();
-        return toast('Stock changed. Check the food counter again.');
-      }
-      choice = undefined;
-      const ok = await api.loadStash(fill.pieceUid, fill.slot, dish, 1);
-      if (ok) hatchStocked(dish);
-      await after();
-      if (panels.open === 'stash') await readHatch();
-      toast(ok ? '1 x ' + getMaterialType(dish).name + ' ' + plateSpot(h.items(), fill.pieceUid) + '.' : 'Stock changed. Check the food counter again.');
-    } };
-  };
-  const drawStash = (): void => stash.update(hatchIds(), store.view.stash, store.view.lastLoaded, store.inv.materials, hatchNeeds(store.view), offMenu(), targetPlate(), counterIds());
+  const drawStash = (): void => stash.update();
 
   const tp: TavernPanels = {
     enableItem(id) { void changeMenu(id, { on: true }); },
@@ -627,11 +630,17 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
         drawTaps();
       }).catch(() => {});
     },
-    openStash(dish) {
-      choice = dish && isFoodId(dish) ? { dish } : undefined;
+    openStash(dish, uid) {
+      const uids = hatchIds();
+      if (uids.length === 0) return toast('There is no food counter in your tavern. Place one (Bag or Catalog, Tavern) to serve dishes.');
+      const can = (u: number): boolean => Object.keys(store.inv.materials).some(id => fits(u, id));
+      const at = uid !== undefined && uids.includes(uid) ? uid
+        : (dish && uids.find(u => fits(u, dish))) || uids.find(u => wantedDish(u)) || uids.find(can) || uids.find(u => counterCards(u).some(c => c.dish === null)) || uids[0]!;
+      counter = at;
       hatchRows = [];
-      drawStash();
+      stash.open(null, dish ?? wantedDish() ?? null);
       panels.show('stash');
+      h.goToCounter?.(at);
       void readHatch();
     },
     openRegulars(id, button) {
@@ -666,6 +675,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     },
     frame() {
       if (panels.open === 'taps') taps.frame();
+      if (panels.open === 'stash') stash.frame();
     },
     tick() {
       if (panels.open === 'brewing') brewing.tick();

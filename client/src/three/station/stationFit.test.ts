@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { getDrinkType, tapCards, type Cask } from '@pixel-hotel/shared';
-import { fitCasks, fitsFirst, fitTaps } from './stationFit.ts';
+import { FORGE, getDrinkType, STASH_CAP, stashCards, tapCards, type Cask } from '@pixel-hotel/shared';
+import { fitCasks, fitForge, fitsFirst, fitStash, fitTaps } from './stationFit.ts';
 
 const cards = (taps: { slot: number; drink: string; mugs: number }[]) => tapCards([7], taps.map((t) => ({ ...t, standUid: 7 })) as never, {}, 12);
 
@@ -35,6 +35,38 @@ describe('slot + bag: casks', () => {
     expect(fitCasks([free(0)], 'root_ale_aged', 3).why).toMatch(/aged already/);
     expect(fitCasks([free(0)], 'stone', 3).why).toMatch(/fresh drinks/);
     expect(fitCasks([cask(0)], 'root_ale', 3).why).toMatch(/full/);
+  });
+});
+
+describe('slot + bag: food counter', () => {
+  const cards = (stash: { slot: number; dish: string; plates: number }[]) => stashCards([9], stash.map((s) => ({ ...s, pieceUid: 9 })) as never);
+  it('a dish joins its own slot first, then a free one; the empty slot you tapped wins', () => {
+    expect(fitStash(cards([]), 'potato_stew', 3).puts).toEqual([{ slot: 0, qty: 3 }]);
+    expect(fitStash(cards([{ slot: 2, dish: 'potato_stew', plates: 1 }]), 'potato_stew', 3).puts).toEqual([{ slot: 2, qty: Math.min(3, STASH_CAP - 1) }]);
+    expect(fitStash(cards([]), 'potato_stew', 3, false, 3).puts).toEqual([{ slot: 3, qty: 3 }]);
+  });
+  it('a hold goes on into the next slot', () => {
+    expect(fitStash(cards([]), 'potato_stew', STASH_CAP + 2, true).puts).toEqual([{ slot: 0, qty: STASH_CAP }, { slot: 1, qty: 2 }]);
+  });
+  it('drinks, raw things and full counters are refused with a reason', () => {
+    expect(fitStash(cards([]), 'root_ale', 3).why).toMatch(/tap/);
+    expect(fitStash(cards([]), 'turnip', 3).why).toMatch(/cooked/);
+    expect(fitStash(cards([0, 1, 2, 3].map((slot) => ({ slot, dish: 'carrot_soup', plates: 1 }))), 'potato_stew', 3).why).toMatch(/Every slot/);
+  });
+});
+
+describe('slot + bag: forge', () => {
+  const n = FORGE.orePerBar;
+  it('a tap is the ore of one bar, a hold every bar the ore and the gems pay for', () => {
+    expect(fitForge({ copper_ore: 3 * n + 1 }, 100, 'copper_ore').puts).toEqual([{ slot: 0, qty: n }]);
+    expect(fitForge({ copper_ore: 3 * n + 1 }, 100, 'copper_ore', true).puts).toEqual([{ slot: 0, qty: 3 * n }]);
+    expect(fitForge({ copper_ore: 3 * n }, 2 * FORGE.smelting[0]!.fee, 'copper_ore', true).puts).toEqual([{ slot: 0, qty: 2 * n }]);
+  });
+  it('too little ore, too few gems, a bar and anything else stay in the bag, with a reason', () => {
+    expect(fitForge({ copper_ore: n - 1 }, 100, 'copper_ore').why).toMatch(/You have 2/);
+    expect(fitForge({ copper_ore: n }, 0, 'copper_ore').why).toMatch(/gems/);
+    expect(fitForge({ copper_bar: 2 }, 100, 'copper_bar').why).toMatch(/bar already/);
+    expect(fitForge({ dirt: 9 }, 100, 'dirt').why).toMatch(/Only ore/);
   });
 });
 

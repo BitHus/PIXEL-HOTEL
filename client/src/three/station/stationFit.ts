@@ -1,6 +1,6 @@
 // SLOT + BAG (26 Dec), the pure part: what goes where when an item in the bag is tapped, and why not. The rules themselves stay in shared
 // (taps.ts, casks.ts); this only plans the calls. `full` = nothing, else one short line that says why the item stays in the bag.
-import { getDrinkType, isBaseDrinkId, isDrinkId, type BaseDrinkId, type Cask, type DrinkId, type TapCard } from '@pixel-hotel/shared';
+import { FORGE, getDrinkType, getMaterialType, isBaseDrinkId, isDrinkId, isFoodId, maxSmelts, type BaseDrinkId, type Cask, type DrinkId, type MaterialId, type StashCard, type TapCard } from '@pixel-hotel/shared';
 
 export interface Put { slot: number; qty: number }
 export type Fit = { puts: Put[]; why?: undefined } | { puts: []; why: string };
@@ -39,6 +39,37 @@ export function fitCasks(slots: readonly { slot: number; cask: Cask | null }[], 
     left -= qty;
   }
   return { puts };
+}
+
+/** One dish into a food counter: `picked` first when it is empty, then the slot that holds the dish, then a free one. `all` = every slot that takes it. */
+export function fitStash(cards: readonly StashCard[], id: string, have: number, all = false, picked: number | null = null): Fit {
+  if (isDrinkId(id)) return no('Drinks go on a tap, not on the food counter.');
+  if (!isFoodId(id)) return no('Only cooked dishes go on the food counter.');
+  if (have < 1) return no('None left in your bag.');
+  const same = cards.filter((c) => c.dish === id);
+  const free = cards.filter((c) => c.dish === null);
+  const room = [...free.filter((c) => c.slot === picked), ...same, ...free.filter((c) => c.slot !== picked)].filter((c) => c.plates < c.cap);
+  if (room.length === 0) return no(same.length > 0 ? 'No more of this dish fits here.' : 'Every slot is taken. Tap a slot to free it.');
+  let left = have;
+  const puts: Put[] = [];
+  for (const c of all ? room : room.slice(0, 1)) {
+    const qty = Math.min(left, c.cap - c.plates);
+    if (qty > 0) puts.push({ slot: c.slot, qty });
+    left -= qty;
+  }
+  return { puts };
+}
+
+/** The ore of one bar into the fire (slot 0); `all` = every bar the ore and the gems pay for. `qty` = ore. */
+export function fitForge(materials: Partial<Record<MaterialId, number>>, gems: number, id: string, all = false): Fit {
+  if (FORGE.smelting.some((r) => r.bar === id)) return no('This is a bar already. Tap Make gear to use it.');
+  const r = FORGE.smelting.find((x) => x.ore === id);
+  if (!r) return no('Only ore from the mine goes in the fire.');
+  const have = materials[r.ore] ?? 0;
+  if (have < FORGE.orePerBar) return no(`${FORGE.orePerBar} ${getMaterialType(r.ore).name.toLowerCase()} make a bar. You have ${have}.`);
+  const most = maxSmelts(materials, gems, r.bar);
+  if (most < 1) return no(`This bar costs ${r.fee} gems. You have ${gems}.`);
+  return { puts: [{ slot: 0, qty: (all ? most : 1) * FORGE.orePerBar }] };
 }
 
 /** What fits comes first; both halves keep the bag's own order. */

@@ -76,6 +76,7 @@ import { setupBedchamberLife3d } from './room/bedchamberLife3d.ts';
 import { setupInteractive3d } from './room/interactive3d.ts';
 import { StationWork3d, townSparks } from './room/stationWork3d.ts';
 import { REALM_DOOR_ID, WORLD_MODE_KEY, landDoorOn, worldModeOf } from './game/oneWorld.ts';
+import { setupForge3d } from './station/forge3d.ts';
 import { setupProgress3d, type Progress3d } from './game/progress3d.ts';
 import { setupRoomDrops3d } from './game/roomDrops3d.ts';
 import { setupRooms3d } from './game/rooms3d.ts';
@@ -294,6 +295,8 @@ async function start(): Promise<void> {
   let progress: Progress3d | null = null;
   /** The player level (the mine's Worlds card gate). */
   let level = 1;
+  /** SLOT + BAG at the smith's anvil (station/forge3d.ts), made after the progress screens. */
+  let forge: ReturnType<typeof setupForge3d> | null = null;
   // R21-HB-E SHOW ME (game/placedMark3d.ts): the bag's search points at a thing that stands in this room.
   const placedMark = setupPlacedMark3d({ scene: stage.scene, ui, view, rig, avatar: () => me.c.root.position, bagOwnsView: () => bagOwnsView(ui, rig) });
   // THE BAG AND THE CATALOG (game/bag3d.ts): hotbar, bag drawer, catalog.
@@ -350,12 +353,12 @@ async function start(): Promise<void> {
             buys: {
               ...catalog.buys,
               buySeeds: (seed: string) => catalog.buys.buySeeds(seed as Parameters<typeof catalog.buys.buySeeds>[0]),
-              openForge: () => progress?.openForge(),
+              openForge: () => void forge?.open(),
             },
             // CS4: each stall's buys go through GameAPI.buyAtStall (it refuses what that stall does not sell now; same rule, price, ledger).
             buysAt: (stall: StallId) => {
               const b = catalog.stallBuys(stall);
-              return { ...b, buySeeds: (seed: string) => b.buySeeds(seed as Parameters<typeof b.buySeeds>[0]), openForge: () => progress?.openForge() };
+              return { ...b, buySeeds: (seed: string) => b.buySeeds(seed as Parameters<typeof b.buySeeds>[0]), openForge: () => void forge?.open() };
             },
             // TM3: on the big town the sun's shadow box follows the avatar (core/sunFollow.ts); null = back to the room's middle.
             sunFollow: (at: { x: number; z: number } | null) => stage.sunFollow(at),
@@ -423,7 +426,7 @@ async function start(): Promise<void> {
   const names = setupNameplates3d({
     scene: stage.scene, camera: rig.camera, api, storage: storage3d, roomId: () => view.room.id,
     own: () => ({ x: me.c.root.position.x, z: me.c.root.position.z }),
-    away: () => mine.active || crypt.active || realm.active,
+    away: () => mine.active || crypt.active || realm.active || panels.open === 'forge' || panels.open === 'stash' || panels.open === 'taps' || panels.open === 'casks', // no name through a station's slots
     viewH: () => stage.canvas.clientHeight || innerHeight,
   });
   chatBus.on((l) => { if (l.who) names.plates.noteSaid(l.who, performance.now()); });
@@ -544,6 +547,16 @@ async function start(): Promise<void> {
       held: inventory.held === 'turnip_seed',
       open: inventory.drawer.isOpen,
     }),
+  });
+  forge = setupForge3d({
+    api, ui, panels, me, scene: stage.scene, toScreen,
+    here: () => (places.square()?.inSquare ?? false) && !places.away(),
+    sparks: (delays) => townSparks(particles, delays),
+    bagChanged: () => {
+      void inventory.refresh();
+      void tavern.store.refresh();
+    },
+    gear: () => progress?.openForge(),
   });
   const startBar = setupStartBar3d({
     api, ui, panels, toast, storage: storage3d, menu: hud.menu,
@@ -708,7 +721,7 @@ async function start(): Promise<void> {
     painting: () => paint.active,
     viewFocus: () => lake.focus(),
     fishShot: () => lake.shot(),
-    ticks: [bagLift, (now) => nearCue.update(now), (now) => dog?.tick(now), recipes.tick, (now) => first.serving(now, mugFor()), (now) => first.orders(now, tavern.store.view.guests.filter((g) => g.phase === 'order' && g.order !== null), !roomAway() && !tavern.pour.closeUp && !me.c.walking && !rig.freeLooking && !build.busy && panels.open === null), (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => stationWork.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
+    ticks: [bagLift, (now) => forge?.tick(now), (now) => nearCue.update(now), (now) => dog?.tick(now), recipes.tick, (now) => first.serving(now, mugFor()), (now) => first.orders(now, tavern.store.view.guests.filter((g) => g.phase === 'order' && g.order !== null), !roomAway() && !tavern.pour.closeUp && !me.c.walking && !rig.freeLooking && !build.busy && panels.open === null), (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => stationWork.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
   });
   requestAnimationFrame(() => requestAnimationFrame(titleGone)); // the first frame is drawn: the title's last picture goes
   // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).

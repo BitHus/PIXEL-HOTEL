@@ -11,7 +11,7 @@ import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import { RAMP_START_TOAST } from './renownText.ts';
 import {
   NO_GUEST, TRAY_MAX, tapCards, tapOf, OVEN_UID, BARREL_REACH_PX, barrels, stoves, type DrinkId, type FoodId, type CropId, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
-  tapCapOf, stashPieces, houseGlance, innDoorSpots, supplyGoal, supplyHint, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, firstGuestsPatient, secondTableOpen, tavernSeats, kitchenZone, type FurnitureItem, type GameAPI, type MaterialId, type MenuRowView, type Point, type Room,
+  tapCapOf, stashPieces, stashPoint, houseGlance, innDoorSpots, supplyGoal, supplyHint, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, firstGuestsPatient, secondTableOpen, tavernSeats, kitchenZone, type FurnitureItem, type GameAPI, type MaterialId, type MenuRowView, type Point, type Room,
   paletteColor,
 } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
@@ -108,6 +108,8 @@ import { mockOf } from './kitchenMock.ts';
 import { KitchenMock3d } from './kitchenMock3d.ts';
 
 /** 2.26 EUI9: the pay chip starts at this height over the table spot (world units) once the rising gems are up (ms). */
+/** How long the doll's hands are at the food counter for one dish (ms). */
+const PUT_MS = 520;
 const PAY_CHIP_Y = 1.4;
 /** G4: the paid gems vanish at your chest (world units above the floor). */
 const PAY_TO_Y = 0.8;
@@ -678,6 +680,21 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     },
     panels: h.panels,
     stationAt: (uid) => standAt(uid),
+    // SLOT + BAG for food (27 Dec): the bag is there at once; the doll walks to the counter meanwhile and its own hands put the dishes out.
+    goToCounter: (uid) => {
+      const piece = room.items.find((i) => i.uid === uid);
+      if (!piece || store.view.tray.length || store.view.serveQueue.length || store.view.toTap || pour.control.waiting) return;
+      const route = me.c.route;
+      void api.walk(stashPoint(room.items, piece)).then((path) => {
+        if (path && path.length > 1 && route === me.c.route && h.panels.open === 'stash') me.follow(path, () => faceItem(uid));
+        else if (path && !me.c.walking) faceItem(uid);
+      });
+    },
+    atCounter: (uid) => {
+      if (me.c.walking || store.view.tray.length) return;
+      faceItem(uid);
+      me.c.gesture('stir', PUT_MS);
+    },
     bagChanged: () => h.bagChanged?.(),
     decorateMenu,
     mixedTickets: night.mixedTickets,
@@ -697,6 +714,10 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     },
     chipRelease: () => pour.control.holdEnd(),
   });
+  const faceItem = (uid: number): void => {
+    const c = room.centreOf(uid);
+    if (c && Math.hypot(c.x - me.pos.x, c.y - me.pos.y) > 2) me.c.face(Math.atan2(c.x - me.pos.x, c.y - me.pos.y));
+  };
   const pour = createPour3d(h.ui, {
     api,
     store,
@@ -1446,7 +1467,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         const first = store.view.taps.find((t) => t.standUid === item.uid)?.slot ?? 0;
         tapStandAt(item.uid, Math.abs(side) < 3 ? first : side < 0 ? 0 : 1);
       }
-      else if (type.stash) panels.openStash();
+      else if (type.stash) panels.openStash(undefined, item.uid);
       else if (type.till || item.typeId === 'bar') panels.openMenu();
       else if (type.seats.length > 0) sitOn(item, ground);
       else return false;
