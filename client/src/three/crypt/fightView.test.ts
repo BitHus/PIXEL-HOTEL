@@ -1,6 +1,6 @@
 // C2 + C3 (22 Dec): the pure parts of 'see what you fight' and 'calm screen'.
 import { describe, expect, it } from 'vitest';
-import { CAM_HOLD_S, CAM_IN_S, CAM_SHIFT_MAX, camK, FIGHT_CAM_OFF, fightOn, foeAsleep, foesNear, pairFar, stepFightCam, type FightCam } from './fightCam.ts';
+import { CAM_HOLD_S, CAM_IN_S, CAM_SHIFT_MAX, camK, FIGHT_CAM_OFF, fightOn, foeAsleep, foesNear, CAM_PAIR_MARGIN, CAM_PAIR_ZOOM_MIN, easeFocus, framePair, pairNear, stepFightCam, type FightCam } from './fightCam.ts';
 import { CALM_MS, GATE_MAX, PopupGate, SPACE_MS } from './popupGate.ts';
 import { NOTCH_MAX, notchStep } from './foeBar3d.ts';
 import { floatLift } from './cryptHud3d.ts';
@@ -125,18 +125,38 @@ describe('C2 the mob light and sleep', () => {
 
 describe('SET PAIRS: the view holds both of a pair', () => {
   const at = (id: number, x: number) => ({ id, x, y: 0, hp: 5, kind: 'skeleton' }) as never;
-  it('one of an awake pair past the close picture is counted; a loose foe, a sleeper and one far off are not', () => {
-    const r = (o: object) => run([at(1, 60), at(2, 140), at(3, 150), at(4, 260)], { packs: [{ room: 1, ids: [1, 2, 4], duo: 'shield', woke: true, ...o }] });
-    expect(pairFar(r({}), () => true).map((e) => e.id)).toEqual([2]);
-    expect(pairFar(r({ woke: undefined }), () => true)).toEqual([]);
-    expect(pairFar(r({ duo: undefined }), () => true)).toEqual([]);
+  it('counts a pair that is near and in view, asleep too; not a loose foe, one far off or a cleared room', () => {
+    const r = (o: object) => run([at(1, 60), at(2, 200), at(3, 150), at(4, 400)], { packs: [{ room: 1, ids: [1, 2, 4], duo: 'shield', ...o }] });
+    expect(pairNear(r({}), () => true).map((e) => e.id)).toEqual([1, 2]);
+    expect(pairNear(r({}), (id) => id !== 2).map((e) => e.id)).toEqual([1, 2]);
+    expect(pairNear(r({}), () => false)).toEqual([]);
+    expect(pairNear(r({ duo: undefined }), () => true)).toEqual([]);
+    expect(pairNear(r({ cleared: true }), () => true)).toEqual([]);
   });
-  it('the view gives its lean-in back and shifts further while it lasts', () => {
-    let c: FightCam = { ...FIGHT_CAM_OFF };
-    for (let i = 0; i < 60; i++) c = stepFightCam(c, 1 / 30, { x: 0, y: 0 }, [{ x: 60, y: 0 }], false, [{ x: 400, y: 0 }]);
-    expect(c.wide).toBeGreaterThan(0.95);
-    expect(c.x).toBeGreaterThan(CAM_SHIFT_MAX);
-    for (let i = 0; i < 60; i++) c = stepFightCam(c, 1 / 30, { x: 0, y: 0 }, [{ x: 60, y: 0 }], false);
-    expect(c.wide).toBeLessThan(0.05);
+  it('player and pair fit from left to right from every side of the turn, and nothing moves that fits already', () => {
+    const half = 3.4;
+    for (let a = 0; a < 8; a++) {
+      const right = { x: Math.cos((a * Math.PI) / 4), z: -Math.sin((a * Math.PI) / 4) };
+      const foes = [{ x: -2, z: 1 }, { x: -4.5, z: 3 }];
+      const f = framePair({ zoom: 1.46, x: -0.5, z: 0.3 }, foes, right, half);
+      expect(f.zoom).toBeGreaterThanOrEqual(CAM_PAIR_ZOOM_MIN);
+      for (const p of [{ x: 0, z: 0 }, ...foes]) expect(Math.abs((p.x - f.x) * right.x + (p.z - f.z) * right.z)).toBeLessThanOrEqual(half / f.zoom - CAM_PAIR_MARGIN + 1e-9);
+    }
+    const near = { zoom: 1, x: 0.1, z: 0 };
+    expect(framePair(near, [{ x: 1, z: 0 }], { x: 1, z: 0 }, half)).toEqual(near);
+    expect(framePair(near, [], { x: 1, z: 0 }, half)).toEqual(near);
+  });
+  it('counts the slack of the follow: a player off the middle is still framed with both', () => {
+    const f = framePair({ zoom: 1, x: 0, z: 0 }, [{ x: 3, z: 0 }], { x: 1, z: 0 }, 3.4, 1.2);
+    expect(4.2 - f.x).toBeLessThanOrEqual(3.4 - CAM_PAIR_MARGIN + 1e-9);
+    expect(1.2 - f.x).toBeGreaterThan(-3.4 + CAM_PAIR_MARGIN - 1e-9);
+  });
+  it('goes there smoothly, and stays put with reduced motion', () => {
+    let f = { zoom: 1, x: 0, z: 0 };
+    f = easeFocus(f, { zoom: 0.8, x: 2, z: 0 }, 1 / 60, false);
+    expect(f.x).toBeLessThan(0.2);
+    for (let i = 0; i < 120; i++) f = easeFocus(f, { zoom: 0.8, x: 2, z: 0 }, 1 / 60, false);
+    expect(f.x).toBeCloseTo(2, 1);
+    expect(easeFocus(f, { zoom: 0.8, x: 2, z: 0 }, 1 / 60, true)).toEqual({ zoom: 1, x: 0, z: 0 });
   });
 });
