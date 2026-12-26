@@ -1,5 +1,5 @@
 """DISH PICTURES (24 Dec): puts the finished pictures (<food id>-32.png and -64.png, one drawn for every dish of food.json) in the game, as they are:
-no recolouring (owner: blue soup and green fish were not good enough), only moved to the middle of their square. The free-slot dishes (slotRecipes.json) have their own pictures: ../slotdishes-26dec/build.py.
+no recolouring (owner: blue soup and green fish were not good enough), only moved to the middle of their square. The free-slot dishes (slotRecipes.json) have their own pictures: ../dishes27-26dec/maak-pixels-27.py.
 python build.py [folder with the pictures]"""
 import json, os, sys
 from PIL import Image

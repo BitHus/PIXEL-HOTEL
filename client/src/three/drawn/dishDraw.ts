@@ -76,7 +76,7 @@ export const DISHES: Readonly<Record<string, readonly [Food, string, string, str
   sukerbole: ['cakes', '#c0562c', '#ffffff', '#ead4aa'],
   kroket: ['fritters', '#c8622a', '#f0a03c'],
 };
-/** In the pan a free-slot dish cooks like its base dish; its finished picture is its own (art-src/ui-icons/slotdishes-26dec/build.py). */
+/** In the pan a free-slot dish cooks like its base dish; its finished picture is its own (art-src/ui-icons/dishes27-26dec/maak-pixels-27.py). */
 const BASE: Readonly<Record<string, string>> = { root_pot: 'potato_stew', root_roast: 'roasted_turnip', fruit_glaze: 'honeyed_roots', fish_pie: 'eel_pie' };
 
 /** What lies in the pan: the kind and the colours of the finished picture. */
