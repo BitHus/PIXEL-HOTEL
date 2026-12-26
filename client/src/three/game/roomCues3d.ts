@@ -1,0 +1,65 @@
+// NEAR CUE in the player's own rooms (tavern, kitchen, cellar, suite): every placed piece a tap can use, from the same table as the tap
+// forgiveness (tapForgive3d.ts state), so what lights up is exactly what a tap takes. Boxes are measured once per piece and place.
+import * as THREE from 'three';
+import { getFurnitureType, type FurnitureItem, type TavernView } from '@pixel-hotel/shared';
+import { furnitureIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
+import { readyProduct } from '../core/cueBubble.ts';
+import { personCue } from '../core/cueShapes.ts';
+import { furnitureAct, type Cue } from '../core/nearCue.ts';
+import { placedMarkOf } from '../core/worldMarkStore.ts';
+import { markThing } from '../core/worldMarks.ts';
+import type { RoomView3d } from '../room/roomView.ts';
+import { guestPose } from '../tavern/guestPose.ts';
+import type { TapForgive3d } from './tapForgive3d.ts';
+
+export interface RoomCuesHooks {
+  view: Pick<RoomView3d, 'items' | 'model' | 'room'>;
+  forgive: Pick<TapForgive3d, 'state'>;
+  tavern(): TavernView | null;
+}
+
+/** The bubble hangs no higher than this: a tall cupboard's picture stays beside the doll, not off the screen. */
+const TOP_MAX = 1.9;
+
+export function createRoomCues(h: RoomCuesHooks): () => Cue[] {
+  const boxes = new Map<number, { key: string; model: THREE.Object3D; box: THREE.Box3 }>();
+  const boxOf = (item: FurnitureItem): THREE.Box3 | null => {
+    const model = h.view.model(item.uid);
+    if (!model || !model.visible) return null;
+    const key = `${item.x},${item.y},${item.facing},${item.roomId}`;
+    const old = boxes.get(item.uid);
+    if (old?.key === key && old.model === model) return old.box;
+    const box = new THREE.Box3().setFromObject(model);
+    if (box.isEmpty()) return null;
+    boxes.set(item.uid, { key, model, box });
+    return box;
+  };
+  return () => {
+    const out: Cue[] = [];
+    const tv = h.tavern();
+    // With a tray in the hands only the guests matter: their order marks say where to go.
+    const carrying = (tv?.tray.length ?? 0) > 0;
+    for (const item of h.view.items) {
+      const type = getFurnitureType(item.typeId);
+      const state = h.forgive.state(item);
+      const ready = readyProduct(item.uid);
+      const act = state && furnitureAct(state.kind, type.seats.length > 0);
+      if (!state || !act) continue;
+      const box = boxOf(item);
+      if (!box) continue;
+      const [x, z, hw, hd] = [(box.min.x + box.max.x) / 2, (box.min.z + box.max.z) / 2, (box.max.x - box.min.x) / 2, (box.max.z - box.min.z) / 2];
+      // Quiet = only a tap lights it: chairs and lamps (a room full of them), the bar itself, and what already carries a mark.
+      const quiet = ready === null && (carrying || state.kind === 'seat' || state.kind === 'bar' || state.kind === 'register' || type.use === 'toggle' || type.use === 'fire' || type.use === 'clock' || type.wall === true
+        || placedMarkOf(markThing('item', item.uid)) !== null);
+      const icon = act === 'pour' ? materialIconUrl('root_ale') : act === 'brew' ? furnitureIconUrl('cellar_cask') : undefined;
+      // On a table or counter: the ring lies on that top.
+      const y = item.onItemUid === null || box.min.y < 0.2 ? 0 : box.min.y;
+      out.push({ id: `item:${item.uid}`, x, z, y, hw, hd, top: Math.min(TOP_MAX, box.max.y) - y + 0.05, act, ...(icon ? { icon } : {}), ...(ready ? { ready } : {}), quiet, reach: 1.2 });
+    }
+    for (const g of tv?.guests ?? []) {
+      const pose = guestPose(g);
+      if (pose.kind !== 'walk') out.push(personCue(`guest:${g.id}`, pose.at, 'talk', { quiet: true }));
+    }
+    return out;
+  };
+}

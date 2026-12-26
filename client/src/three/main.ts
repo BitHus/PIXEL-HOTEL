@@ -6,7 +6,7 @@ import '../api/previewStorageInstall.ts';
 import './styles3d.ts';
 import * as THREE from 'three';
 import { setTavernName } from './room/shell/nameBoard.ts';
-import { BIG_SQUARE_SHAPE, defaultTavernName, LANTERN_GLASS_ENABLED, machineStates, MINE_UNLOCK_LEVEL, startsOnSquare, type FurnitureItem, type StallId } from '@pixel-hotel/shared';
+import { BIG_SQUARE_SHAPE, defaultTavernName, LANTERN_GLASS_ENABLED, machineStates, hasTool, MINE_UNLOCK_LEVEL, startsOnSquare, type FurnitureItem, type Player, type StallId } from '@pixel-hotel/shared';
 import type { LocalGameAPI } from '../api/localGameAPI.ts';
 import { loadPrefs } from '../api/prefs.ts';
 import { browserStorage } from '../api/saveStorage.ts';
@@ -87,6 +87,8 @@ import { addMenuExtras3d, addResetRow3d, addSettingsRows3d } from './game/settin
 import { setupPwa } from '../pwa/pwaClient.ts';
 import { beginBarStart, clearBarStart, setupStartBar3d, startChoice } from './game/startBar3d.ts';
 import { setupTapForgive3d } from './game/tapForgive3d.ts';
+import { createRoomCues } from './game/roomCues3d.ts';
+import { createNearCue3d } from './core/nearCue3d.ts';
 import { setupLanternGlass3d } from './tavern/lanternGlass3d.ts';
 import { setupTavernHud3d } from './game/tavernHud3d.ts';
 import { groundY } from './blocks/blockLayout.ts';
@@ -597,6 +599,27 @@ async function start(): Promise<void> {
   if (resetNote) toast(resetNote);
   api.onSaveTrouble(toast); // SAFE LOAD: a write that fails is told once
 
+  // NEAR CUE (core/nearCue3d.ts): the one usable thing beside you lights up; a tapped one flashes and stays lit until you are there.
+  const roomCues = createRoomCues({ view, forgive, tavern: () => (view.room.kind === 'shop' ? tavern.store.view : null) });
+  let gear: Player['gear'] | null = null;
+  let gearAt = -Infinity;
+  const nearCue = createNearCue3d({
+    ui,
+    stage: () => {
+      if (mine.active || crypt.active) return null; // the mine and the crypt name their action on its button
+      if (performance.now() - gearAt > 1000) (gearAt = performance.now()), void api.getPlayer().then((p) => (gear = p.gear));
+      if (realm.active) return realm.cueStage();
+      const at = me.c.root.position;
+      return {
+        key: `${view.room.id}:${view.room.kind}`, scene: stage.scene, toScreen, me: { x: at.x, z: at.z }, walking: me.c.walking,
+        cues: () => places.current.cues?.() ?? (places.own ? roomCues() : []),
+      };
+    },
+    busy: () => panels.open !== null || hud.menu.isOpen || inventory.drawer.isOpen || build.busy || paint.active || chat.isOpen || lake.fishing || tavern.pour.waiting || tavern.pour.closeUp || me.c.seated
+      || ui.querySelector('.stage3d:not([hidden]), .letter-card:not([hidden]), .deed3d:not([hidden])') !== null || document.querySelector('.confirm-shade') !== null,
+    has: (tool) => gear === null || hasTool(gear, tool),
+  });
+  const cueTap = (at: { x: number; y: number }): void => void (!lake.fishing && !build.busy && nearCue.tapped(at));
   // INPUT (core/inputRouter3d.ts): press, tap, hold, drag, pinch and the stick go to the run, the paint, the pour, building, the lake,
   // the blocks, the place or a walk. The guide's walking step names the active control.
   setGuideMoveMode(modes.moveMode);
@@ -615,10 +638,13 @@ async function start(): Promise<void> {
     mineOrCrypt: () => mine.active || crypt.active,
     fight: () => crypt.active,
     pour: tavern.pour.control,
+    slotsAt: (at) => tavern.slotsAt(at, rayAt(at)),
     answer: (at, thing) => {
       runs.tapPing(at);
       if (thing) audio3d.sfx('click');
+      cueTap(at);
     },
+    taken: cueTap,
     tapOrderDisc: tavern.tapOrderDisc,
     pourPass: (fn) => tavern.pour.setPassTap(fn),
     ...(glass ? { glass } : {}),
@@ -656,7 +682,7 @@ async function start(): Promise<void> {
   });
 
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).
-  if (new URLSearchParams(pageSearch()).has('e2e')) Object.assign(window, { __ph3d: { panels, toast, surprise, particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, doorPush: runs.push, cat, dog, usables, interactive, stationWork, showcase, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer, bigCatch, companion } });
+  if (new URLSearchParams(pageSearch()).has('e2e')) Object.assign(window, { __ph3d: { nearCue, panels, toast, surprise, particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, doorPush: runs.push, cat, dog, usables, interactive, stationWork, showcase, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer, bigCatch, companion } });
 
   // A4 OUT OF SUPPLY LINE (game/supplyHint3d.ts): one line in the tavern when nothing can be served ("Out of turnips: grow more on your land").
   const supply = setupSupplyHint3d({ api, ui,
@@ -682,8 +708,8 @@ async function start(): Promise<void> {
     controls: modes.controls,
     painting: () => paint.active,
     viewFocus: () => lake.focus(),
-    fishShot: () => lake.shot() ?? tavern.closeShot(),
-    ticks: [bagLift, (now) => dog?.tick(now), recipes.tick, (now) => first.serving(now, mugFor()), (now) => first.orders(now, tavern.store.view.guests.filter((g) => g.phase === 'order' && g.order !== null), !roomAway() && !tavern.pour.closeUp && !me.c.walking && !rig.freeLooking && !build.busy && panels.open === null), (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => stationWork.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
+    fishShot: () => lake.shot(),
+    ticks: [bagLift, (now) => nearCue.update(now), (now) => dog?.tick(now), recipes.tick, (now) => first.serving(now, mugFor()), (now) => first.orders(now, tavern.store.view.guests.filter((g) => g.phase === 'order' && g.order !== null), !roomAway() && !tavern.pour.closeUp && !me.c.walking && !rig.freeLooking && !build.busy && panels.open === null), (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => stationWork.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
   });
   // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).
   // CR2 (cold reader 8 Dec): a player who never served a guest stays in the tavern (renown 0); the square is a later guide step.

@@ -2,7 +2,7 @@
 // Food stash, the bar's Menu (Serve / Menu) and the orders strip with the tray. Every button goes through the GameAPI.
 import {
   barrels, brewOf, brewReady, brewMsNow, brewMugsOf, cookMs, cookOf, cookYield, getDrinkType, getFurnitureType, getMaterialType, hatchNeeds, isFoodId, isDrinkId, isCraved, ordersStrip, paletteColor, prepBonus, stashPieces, tapCapOf, tapStands,
-  CROP_TYPES, hatchFill, houseGlance, slateNeeds, slotNeeds, stashCards, stashStockFor, stoves, stationUids, workMs, workOf, type StationKind, type SlotNeed, type DrinkId, type FoodId, type FurnitureItem, type GameAPI, type Guest, type MaterialId, type MenuRowView, type Room,
+  CROP_TYPES, hatchFill, houseGlance, slateNeeds, slotNeeds, stashCards, stashStockFor, stoves, stationUids, tapCards, recalled, workMs, workOf, type StationKind, type SlotNeed, type DrinkId, type FoodId, type FurnitureItem, type GameAPI, type Guest, type MaterialId, type MenuRowView, type Room,
 } from '@pixel-hotel/shared';
 import { createBrewingPanel } from '../../ui/brewingPanel.ts';
 import { cookTimeText, createCookingPanel } from '../../ui/cookingPanel.ts';
@@ -17,7 +17,10 @@ import { slotNeedText, type EmptySlot } from '../../ui/slotNeedText.ts';
 import type { LastCook } from '../../ui/cookingPanel.ts';
 import { createStashPanel, type HatchTarget } from '../../ui/stashPanel.ts';
 import { createStationPanel } from '../../ui/stationPanel.ts';
-import { createTapsPanel } from '../../ui/tapsPanel.ts';
+import { materialIconUrl } from '../../ui/itemIcon.ts';
+import { noDrinkText } from '../../ui/tapsPanel.ts';
+import { createStationBag } from '../station/stationBag3d.ts';
+import { fitTaps } from '../station/stationFit.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
 import { hatchStocked } from './hatchStocked.ts';
@@ -44,7 +47,10 @@ export interface TavernPanels {
   setCellarWalk(walk: () => boolean): void;
   /** THE KITCHEN CHAIN: the mill, a prep table or the oven (`uid` OVEN_UID = the one in the wall). */
   openStation(uid: number, kind: StationKind, recipe?: string): void;
-  openTaps(): void;
+  /** The slots of a tap stand with your bag under them; `slot` = the empty tap under the finger. Without a stand: the one that needs you. */
+  openTaps(uid?: number, slot?: number): void;
+  /** Every frame. */
+  frame(): void;
   openStash(dish?: MaterialId): void;
   openMenu(): void;
   openRegulars(guestId: string, button: HTMLButtonElement): void;
@@ -83,6 +89,10 @@ export interface TavernPanelHooks {
   /** CR5: a press on an order chip; true = the pour took it (hold to pour on the card). chipRelease ends it. */
   chipPress?(guestId: number): boolean;
   chipRelease?(): void;
+  /** A placed station on screen (CSS px, its top), or null. */
+  stationAt?(uid: number): { x: number; y: number } | null;
+  /** The bag changed: the hotbar redraws. */
+  bagChanged?(): void;
 }
 
 export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): TavernPanels {
@@ -223,34 +233,65 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
   });
   panels.add('station', station.el);
 
+  // SLOT + BAG (26 Dec, station/stationBag3d.ts): the taps of ONE stand with your own bag under them. A tap on a drink fills up, a tap on a slot takes it back.
   let tapEvent = false;
   let tapRequest = 0;
-  const taps = createTapsPanel(ui, {
-    barrel: () => {
-      const now = Date.now();
-      const brews = barrels(h.items(), store.view.roomId).flatMap((b) => brewOf(store.view.brews, b.uid) ?? []);
-      const b = brews.find((x) => brewReady(x, now)) ?? brews[0];
-      return b ? { drink: b.drink, ready: brewReady(b, now) } : null;
+  let tapStand: number | null = null;
+  const standUids = (): number[] => tapStands(h.items(), store.view.roomId).map((i) => i.uid);
+  const cardsOf = (uids: readonly number[]) => tapCards(uids, store.view.taps, store.inv.materials, tapCapOf(store.skills));
+  const standCards = () => (tapStand === null ? [] : cardsOf([tapStand]));
+  const lastOn = (uid: number, slot: number): DrinkId | undefined => {
+    const id = recalled(store.view.lastLoaded, 'tap', uid, slot);
+    return id && isDrinkId(id) ? id : undefined;
+  };
+  const barrelNow = () => {
+    const now = Date.now();
+    const brews = barrels(h.items(), store.view.roomId).flatMap((b) => brewOf(store.view.brews, b.uid) ?? []);
+    const b = brews.find((x) => brewReady(x, now)) ?? brews[0];
+    return b ? { drink: b.drink, ready: brewReady(b, now) } : null;
+  };
+  const refillAll = (): void =>
+    void api.refillAll('taps').then(async (n) => {
+      if (n > 0) guideEvent('tap_loaded');
+      toast(n > 0 ? `Refilled: ${n} mug${n === 1 ? '' : 's'} on the taps.` : 'Nothing to refill: brew more first.');
+      await after();
+    });
+  const taps = createStationBag(ui, {
+    id: 'taps',
+    title: () => {
+      const n = standUids().indexOf(tapStand ?? -1);
+      return n > 0 || standUids().length > 1 ? `Taps ${n + 1}` : 'Taps';
     },
-    emptySlot: (uid, slot) => slotAt('tap', uid, slot),
-    emptyTap: (uid, slot, item) => h.emptyTap?.(uid, slot, item, tapEvent),
-    load: (standUid, slot, drink, qty) =>
-      void api.loadTap(standUid, slot, drink as DrinkId, qty).then(async (ok) => {
-        if (ok) guideEvent('tap_loaded'); // FIRST HOUR A2: the guide's "Put the mugs on the tap" step
-        toast(ok ? `${qty} x ${getMaterialType(drink).name} on the tap.` : 'That did not fit on the tap.');
-        await after();
-      }),
-    unload: (standUid, slot, qty) =>
-      void api.unloadTap(standUid, slot, qty).then(async (ok) => {
-        if (ok) toast('The mugs are back in your bag.');
-        await after();
-      }),
-    refillAll: () =>
-      void api.refillAll('taps').then(async (n) => {
-        if (n > 0) guideEvent('tap_loaded');
-        toast(n > 0 ? `Refilled: ${n} mug${n === 1 ? '' : 's'} on the taps.` : 'Nothing to refill: brew more first.');
-        await after();
-      }),
+    inventory: () => store.inv,
+    slots: () => standCards().map((c) => ({ slot: c.slot, icon: c.drink ? materialIconUrl(c.drink) : null, name: c.drink ? getMaterialType(c.drink).name : '', count: c.mugs, progress: c.mugs / c.cap })),
+    fit: (id, have, all, picked) => fitTaps(standCards(), id, have, all, picked),
+    put: async (id, slot, qty) => {
+      if (tapStand === null || !isDrinkId(id)) return false;
+      const ok = await api.loadTap(tapStand, slot, id, qty);
+      if (ok) guideEvent('tap_loaded'); // FIRST HOUR A2: the guide's "Put the mugs on the tap" step
+      await after();
+      h.bagChanged?.();
+      return ok;
+    },
+    take: async (slot) => {
+      if (tapStand !== null) await api.unloadTap(tapStand, slot, 'all');
+      await after();
+      h.bagChanged?.();
+    },
+    need: () => {
+      const c = standCards().find((x) => x.drink === null);
+      if (!c) return { line: standCards().every((x) => x.mugs >= x.cap) ? 'Both taps are full. Tap a slot to take it back.' : 'No more of these drinks in your bag.' };
+      const last = lastOn(c.standUid, c.slot);
+      const trip = last && h.emptyTap?.(c.standUid, c.slot, last, tapEvent);
+      if (trip) return { line: `No drink for the empty tap in your bag.`, label: trip.label, run: () => trip.run() };
+      const n = slotAt('tap', c.standUid, c.slot);
+      return n ? { line: `${n.name}. ${n.line}.`, label: n.label, run: () => n.run() } : { line: noDrinkText(barrelNow()) };
+    },
+    extra: () => {
+      const n = cardsOf(standUids()).filter((c) => c.options.some((o) => o.drink === (c.drink ?? lastOn(c.standUid, c.slot)))).length;
+      return n > 1 ? { label: 'Refill all', run: refillAll } : null;
+    },
+    anchor: () => (tapStand === null ? null : h.stationAt?.(tapStand) ?? null),
   });
   panels.add('taps', taps.el);
 
@@ -461,7 +502,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     if (event.t === 'served') strip.served(event.guestId, event.item);
   });
 
-  const drawTaps = (): void => taps.update(tapStands(h.items(), store.view.roomId).map((i) => i.uid), store.view.taps, store.inv.materials, tapCapOf(store.skills), store.view.lastLoaded);
+  const drawTaps = (): void => taps.update();
   // Only a visit from Regulars offers a single plate. Opening the panel never moves food.
   let choice: { dish: FoodId } | undefined;
   const hatchIds = () => stashPieces(h.items(), store.view.roomId).map(i => i.uid);
@@ -570,10 +611,15 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       station.open(uid, kind, recipe);
       panels.show('station');
     },
-    openTaps() {
+    openTaps(uid, slot) {
+      const uids = standUids();
+      if (uids.length === 0) return toast('There is no tap stand on your bar. Buy one in the catalog (Tavern) and put it on the bar.');
+      const cards = cardsOf(uids);
+      // Not from a tap in the room: the stand that can use something from the bag, else one with an empty tap.
+      tapStand = uid !== undefined && uids.includes(uid) ? uid : (cards.find((c) => c.options.length > 0) ?? cards.find((c) => c.drink === null) ?? cards[0]!).standUid;
       const request = ++tapRequest;
       tapEvent = false;
-      drawTaps();
+      taps.open(slot ?? null);
       panels.show('taps');
       void api.getMidwinter().then(v => {
         if (!v.open || request !== tapRequest || panels.open !== 'taps') return;
@@ -617,6 +663,9 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       if (panels.open === 'taps') drawTaps();
       if (panels.open === 'stash') drawStash();
       if (panels.open === 'menu') void refreshMenu();
+    },
+    frame() {
+      if (panels.open === 'taps') taps.frame();
     },
     tick() {
       if (panels.open === 'brewing') brewing.tick();

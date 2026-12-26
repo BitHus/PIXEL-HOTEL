@@ -38,7 +38,13 @@ export interface PourControlHooks {
    * CR5 (cold reader 8 Dec): true while the avatar is on its way to the taps for a pour. A press then is HELD for the pour (it never
    * walks away and cancels it); the fill starts only when the avatar stands at the tap (wait()) and the press is still down.
    */
-  coming?: () => boolean;
+  coming?: (screen?: Point) => boolean;
+  /** POUR AT THE TAP (26 Dec): nothing waits, but this press is on a filled tap the avatar stands at: pouring starts under the finger. */
+  atTap?: (screen: Point) => { standUid: number; slot: number } | null;
+  /** The press on that tap went down: the caller asks for the pour (GameAPI.pourAt); wait() then starts it if the finger is still down. */
+  reach?: (spot: { standUid: number; slot: number }) => void;
+  /** A quick tap never pours, also not on the stand itself (it says how: onTapAway). */
+  holdOnly?: boolean;
   /** CR5: a press went down while the avatar still walks to the tap (say 'Walking to the tap...'). Said once the press lasts POUR_AWAY_TAP_MS. */
   onEarly?: () => void;
   /**
@@ -53,7 +59,7 @@ export interface PourControlHooks {
 
 export function createPourControl(h: PourControlHooks) {
   const now = h.now ?? (() => performance.now());
-  let waiting: { standUid: number; item: string; helped: boolean } | null = null;
+  let waiting: { standUid: number; item: string; helped: boolean; slot: number | null; free: boolean } | null = null;
   let press: { startedAt: number; pick: { standUid: number; slot: number }; source: 'pointer' | 'key'; lastGlug: number; near: boolean; /** The first glass: the tap closes by itself in the green. */ helped: boolean; letGo: boolean } | null = null;
   let raf = 0;
   /** CR5: a press that went down while the avatar walked to the tap; the pour begins at wait() if it is still down. */
@@ -101,7 +107,7 @@ export function createPourControl(h: PourControlHooks) {
     press = null;
     cancelAnimationFrame(raf);
     // OB-1: a quick tap away from the stand is not a pour (no mug used); the wait goes on.
-    if (!p.near && ms < POUR_AWAY_TAP_MS) {
+    if ((!p.near || h.holdOnly) && ms < POUR_AWAY_TAP_MS) {
       h.onTapAway?.();
       return;
     }
@@ -110,7 +116,7 @@ export function createPourControl(h: PourControlHooks) {
 
   const begin = (standUid: number, side: number, source: 'pointer' | 'key', near = true): void => {
     if (!waiting || press) return;
-    const pick: PourPick = pickPourTap(h.taps(), standUid, waiting.item, side);
+    const pick: PourPick = pickPourTap(h.taps(), standUid, waiting.item, waiting.slot ?? side);
     if (!pick.ok) {
       h.toast(pick.why === 'other' ? `That tap pours ${h.drinkName(pick.drink)}, not ${h.drinkName(waiting.item)}.` : 'That tap is empty.');
       return;
@@ -142,9 +148,10 @@ export function createPourControl(h: PourControlHooks) {
   });
 
   return {
-    /** The avatar waits at the taps for this order; `helped` = the first glass of a new tavern, which always ends in the green. */
-    wait(standUid: number, item: string, helped = false): void {
-      waiting = { standUid, item, helped };
+    /** The avatar waits at the taps for this order; `helped` = the first glass of a new tavern, which always ends in the green. `slot` = the chosen
+     *  tap; `free` = for no guest: only a press on the stand is the pour's, so any other press walks on at once. */
+    wait(standUid: number, item: string, helped = false, slot: number | null = null, free = false): void {
+      waiting = { standUid, item, helped, slot, free };
       // CR5: the press that went down on the way is still held: the fill starts now, at the tap.
       const held = early;
       clearEarly();
@@ -158,17 +165,30 @@ export function createPourControl(h: PourControlHooks) {
       return press !== null;
     },
     /** OB-1: while a pour waits (and nothing else owns the pointer) a press ANYWHERE on the room belongs to it, like fishing. */
-    claims(_screen: Point): boolean {
-      return (waiting !== null || (h.coming?.() ?? false)) && !h.blocked();
+    claims(screen: Point): boolean {
+      if (h.blocked()) return false;
+      if (waiting) return !waiting.free || nearest(screen) !== null;
+      return (h.coming?.(screen) ?? false) || (h.atTap?.(screen) ?? null) !== null;
+    },
+    /** This press is on the stand itself (the walking stick leaves it alone). */
+    onStand(screen: Point): boolean {
+      if (h.blocked()) return false;
+      return waiting ? nearest(screen) !== null : (h.atTap?.(screen) ?? null) !== null;
     },
     /** The press went down at this point (call after claims() said yes): it pours at the waited stand; near it, the side picks the tap. */
     down(screen: Point): void {
       if (!waiting) {
         // CR5: on the way to the tap: keep the press, pour when the avatar arrives.
-        if (h.coming?.()) {
+        if (h.coming?.(screen)) {
           early = 'pointer';
           clearTimeout(earlyTimer);
           earlyTimer = setTimeout(() => early === 'pointer' && h.onEarly?.(), POUR_AWAY_TAP_MS);
+          return;
+        }
+        const spot = h.atTap?.(screen);
+        if (spot) {
+          early = 'pointer';
+          h.reach?.(spot);
         }
         return;
       }
