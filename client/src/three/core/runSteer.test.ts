@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NavGrid } from '@pixel-hotel/shared';
+import { stickVec } from './moveMode.ts';
 import { dirTurn, RUN_LOOK_PX, RUN_RESEND_MS, runSteerGoal, steerDue } from './runSteer.ts';
 
 // 6 x 3 cells of 16 px, a wall column at c = 4.
@@ -33,5 +34,13 @@ describe('runSteer', () => {
     const s = runSteerGoal(grid(), { x: 64 - 7, y: 24 }, { x: 1, y: 1 });
     expect(s).not.toBeNull();
     expect(s!.y).toBeGreaterThan(24);
+  });
+  it('S27-1: a thumb 8 degrees off the axis (snapped straight) rounds a corner that is 1 px in the way', () => {
+    // The tester's spot: free below row 5 and left of column 5; the body's right edge is 1.4 px past the corner at (80, 80).
+    const blocked = Array.from({ length: 100 }, (_, i) => i < 50 && i % 10 >= 5);
+    const from = { x: 75.4, y: 88.7 };
+    const a = ((-90 - 8) * Math.PI) / 180;
+    const goal = runSteerGoal({ cols: 10, rows: 10, cell: 16, blocked }, from, stickVec(Math.cos(a) * 60, Math.sin(a) * 60, 50));
+    expect(from.y - goal!.y).toBeGreaterThan(20);
   });
 });

@@ -51,7 +51,7 @@ import { createFishWater, createRings, createSplash } from './fishWater3d.ts';
 import type { OpenRequest } from '../fx/surpriseOpen3d.ts';
 import { type Carrier3d, createCarrier3d } from '../fx/surpriseCarrier3d.ts';
 import { CHEST_BEHIND, CHEST_DIP, CHEST_REEL_NOTE, CHEST_SHADOW, CHEST_SUNK, chestColor, chestLostText, chestRank, chestReelText } from './fishChestLook.ts';
-import { showThrough } from '../core/avatarXray3d.ts';
+import { showHeld, showThrough } from '../core/avatarXray3d.ts';
 import { createFishLeap } from './fishLeap3d.ts';
 import { createFishLine } from './fishLine3d.ts';
 import { biteRings, bobberPose, DIVE_RATE, glide, type Glide, RISE_RATE, standAside, fishGlint, NIBBLE_WEIGHT, fightLeapNow, lineHum, lineSag, openingMove, OPENING_LEAP_MS, rodKick, rodLoad, sagStep, springStep, thrashSplash, type RodSpring } from './fishFeel.ts';
@@ -70,6 +70,8 @@ import { sessionYaw } from '../core/cameraPrefs.ts';
 import { weighInCatchText } from './weighInText.ts';
 
 const SHAKE_MS = 220;
+/** The line behind a tree or a hedge: a thin thread, so it stays nearly solid. */
+const LINE_THROUGH = 0.95;
 const FALL_MS = 520;
 const CAST_MS = 420;
 /** The body's own fishing poses (people/pose3d.ts). */
@@ -365,7 +367,7 @@ export function setupLake3d(h: Lake3dHooks) {
   bobber.traverse((o) => {
     if (o.userData.xray) bobberGhosts.push(o);
   });
-  showThrough(line);
+  showHeld(line, LINE_THROUGH);
   // FISHING FEEL 17 DEC: the fish breaking the surface (fight leaps, the catch flying out to the angler) and the rod's bend spring.
   const leap = createFishLeap();
   fishGroup.add(leap.group);
@@ -595,7 +597,7 @@ export function setupLake3d(h: Lake3dHooks) {
    *  ready once per scene, in the background, as soon as the player is at the water (three compileAsync); the rod stays, so they are kept. */
   let warmFor: THREE.Object3D | null = null;
   const warmRod = heldModel('rod', true);
-  if (warmRod) showThrough(warmRod);
+  if (warmRod) showHeld(warmRod);
   function warmUp(): void {
     let top: THREE.Object3D = me.c.root;
     while (top.parent) top = top.parent;
@@ -619,7 +621,7 @@ export function setupLake3d(h: Lake3dHooks) {
     if (!h.warm || s.chest || type.kind !== 'fish') return;
     const was = fishReady;
     fishReady = buildFish3d(s.catchId, type.icon.colors);
-    showThrough(fishReady);
+    showHeld(fishReady);
     h.warm(fishReady, warmFor ?? h.scene);
     // Its own copies only: the fish's materials are shared (catchShow3d fishMat), the shapes never reached the card.
     was?.traverse((o) => {
@@ -649,7 +651,7 @@ export function setupLake3d(h: Lake3dHooks) {
     biteAge = -1;
     bar.show(true);
     me.c.hold('rod', true); // FISHING FEEL 17 DEC: the bendable rod
-    if (me.c.heldModel) showThrough(me.c.heldModel);
+    if (me.c.heldModel) showHeld(me.c.heldModel);
     audio3d.sfx('cast');
     return my;
   }
@@ -1294,6 +1296,8 @@ export function setupLake3d(h: Lake3dHooks) {
       release(): void;
       /** Per realm frame (dt s, t s). */
       update(dt: number, t: number): void;
+      /** The rod is out or the catch is held up there: the doll is drawn as in the park (showHeld). */
+      readonly inHand: boolean;
       /** Leaving the realm, the stick moved, Escape: the line comes in. */
       stop(): void;
     };
@@ -1302,6 +1306,9 @@ export function setupLake3d(h: Lake3dHooks) {
     pond: {
       get fishing() {
         return inPond && (session !== null || casting || nowShow().quiet);
+      },
+      get inHand() {
+        return inPond && (session !== null || casting || nowShow().busy);
       },
       tap: (o) => tapPond(o),
       bait: bagBait,

@@ -81,3 +81,13 @@ export function aheadDig(run: DungeonRun, seen: ReadonlySet<number>, from: { x: 
   }
   return best;
 }
+
+/** The events that answer a dig on their cell: a hit, or why nothing broke (too hard, a locked chest, a lantern, the guardian's ladder). */
+const DIG_ANSWERS: ReadonlySet<string> = new Set(['dig', 'dig_broken', 'dig_too_hard', 'hollow_lantern', 'hollow_locked', 'guardian_blocks']);
+
+/** What became of a dig sent at run time `at`: 'swung' = the block answered (also in the very update that took the tap: S27-3, the locked
+ *  chest beside you said "dig a way to it"), 'coming' = no tick yet, or still walking there, 'dropped' = the rule found no way. */
+export function digFate(run: Pick<DungeonRun, 'events' | 'timeMs' | 'player'>, want: { cell: number; at: number }): 'swung' | 'coming' | 'dropped' {
+  if (run.events.some((e) => DIG_ANSWERS.has(e.t) && 'cell' in e && e.cell === want.cell)) return 'swung';
+  return run.timeMs <= want.at || run.player.targetDig === want.cell ? 'coming' : 'dropped';
+}
