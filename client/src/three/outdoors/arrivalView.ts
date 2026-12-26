@@ -164,6 +164,23 @@ export function frameTavernDoor(rig: CameraRig, at: { x: number; y: number }, fr
   rig.pan(Math.min(room, Math.max(0, free.x + free.w / 2 - me.x)), 0, true);
 }
 
+/** S27-5: on a phone the doll's feet stay above this share of the height on the square: clear of the action button and the hotbar. */
+export const SQUARE_FEET_MAX = 0.8;
+/** The upright phone's free area on the square, ending at SQUARE_FEET_MAX. */
+export const squarePhoneFree = (free: FreeArea, height: number): FreeArea => ({ ...free, h: Math.min(free.h, height * SQUARE_FEET_MAX - free.y) });
+
+/** S27-5: how near the camera stands when the square opens on you alone (about the first view's own zoom on a phone). */
+export const SQUARE_SELF_ZOOM = 0.6;
+/**
+ * S27-5 (tester 27 Dec): with a turned camera, or out of a door, the fountain took the middle of a phone and you stood bottom right behind
+ * the action button until you walked. There you are the middle of the picture, where the camera keeps you when you walk.
+ */
+export function frameSquareSelf(rig: CameraRig, at: { x: number; y: number }, free: FreeArea): void {
+  const pts: THREE.Vector3[] = [];
+  corners(pts, at.x / U - AV_PAD, at.y / U - AV_PAD, 2 * AV_PAD, AV_H);
+  rig.frame(pts, free, SQUARE_SELF_ZOOM);
+}
+
 /**
  * Frames the arrival in `room` (the avatar at `at`, world px) on `rig` inside `free`; false = this room has no arrival frame. SQ2: when the
  * whole set does not fit at the zoom floor (a short phone on the square), the essential points (you + the fountain) are moved back into

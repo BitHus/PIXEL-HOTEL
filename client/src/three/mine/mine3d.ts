@@ -54,7 +54,7 @@ import { MineMap3d } from './mineMap3d.ts';
 import { mineBandAt } from './mineBand.ts';
 import { MineMobs3d } from './mineMobs3d.ts';
 import { createMoneyFly } from '../fx/moneyFly3d.ts';
-import { stepToward } from './mineReach.ts';
+import { digFate, stepToward } from './mineReach.ts';
 import { MineFx3d } from './mineFx3d.ts';
 import { CaveDress3d } from './caveDress3d.ts';
 import { OreCart3d } from './oreCart3d.ts';
@@ -468,13 +468,11 @@ export function setupMine3d(h: Mine3dHooks) {
   /** RUN 3D-3 #8: the rule dropped the last dig without a swing (no way to an open side): dig toward it, or say it cannot be reached. */
   function judgeDig(r: DungeonRun): void {
     const w = digWant;
-    if (!w || r.timeMs <= w.at) return; // judged only after the rule ran a tick with it
-    const swung = r.events.some((e) => (e.t === 'dig' || e.t === 'dig_broken' || e.t === 'dig_too_hard' || e.t === 'hollow_lantern' || e.t === 'hollow_locked') && e.cell === w.cell);
-    if (swung || r.player.targetDig === w.cell) {
-      if (swung) digWant = null;
-      return;
-    }
+    if (!w) return;
+    const fate = digFate(r, w);
+    if (fate === 'coming') return;
     digWant = null;
+    if (fate === 'swung') return;
     if (!r.dig?.kinds[w.cell] || r.status !== 'active') return;
     const step = stepToward(r, map.viewSeen(r, fog.seen, { x: disp.x / U, z: disp.y / U }), r.player, w.cell);
     if (step !== null) {

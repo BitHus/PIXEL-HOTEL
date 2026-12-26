@@ -53,7 +53,7 @@ export const THROUGH_OPACITY = 0.72;
 /** The doll drawn once more over everything, a little see-through: over itself that changes nothing, so only what a wall hides is seen.
  *  Its depth is squeezed into the very front of the range, so its own arms and body still cover each other in the right order;
  *  `depthOnly` = the first of the two draws, that settles that order without colour. */
-export function throughMaterials(src: THREE.Material | THREE.Material[], depthOnly: boolean): THREE.Material[] {
+export function throughMaterials(src: THREE.Material | THREE.Material[], depthOnly: boolean, strength = THROUGH_OPACITY): THREE.Material[] {
   return (Array.isArray(src) ? src : [src]).map((own) => {
     const c = own.clone();
     c.transparent = false; // CustomBlending: stays in the opaque pass, right after the doll
@@ -68,9 +68,9 @@ export function throughMaterials(src: THREE.Material | THREE.Material[], depthOn
     c.onBeforeCompile = (s, r) => {
       own.onBeforeCompile(s, r);
       s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z = gl_Position.z * 0.01 - 0.985 * gl_Position.w;');
-      s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>\ngl_FragColor.a = ${THROUGH_OPACITY.toFixed(2)};`);
+      s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>\ngl_FragColor.a = ${strength.toFixed(2)};`);
     };
-    c.customProgramCacheKey = () => `${own.customProgramCacheKey()}:through`;
+    c.customProgramCacheKey = () => `${own.customProgramCacheKey()}:through${strength}`;
     return c;
   });
 }
@@ -137,7 +137,7 @@ export function createAvatarXray(): AvatarXray {
         if (pit) pitMats = through ? throughMaterials(body.material, false) : pitMaterials(body.material);
         // The silhouette goes before the doll, the see-through doll after it.
         body.renderOrder = through ? 0 : 2;
-        ghost.renderOrder = through ? 4 : 1;
+        ghost.renderOrder = through ? THROUGH_COLOUR_ORDER : 1;
         ghost.receiveShadow = through && body.receiveShadow;
         if (through) {
           const mats = throughMaterials(body.material, true);
@@ -146,7 +146,7 @@ export function createAvatarXray(): AvatarXray {
           f.bindMode = body.bindMode;
           f.bind(body.skeleton, body.bindMatrix);
           f.frustumCulled = false;
-          f.renderOrder = 3;
+          f.renderOrder = THROUGH_DEPTH_ORDER;
           f.raycast = () => {};
           body.add(f);
           first = f;
@@ -157,15 +157,41 @@ export function createAvatarXray(): AvatarXray {
   };
 }
 
-/** 25 DEC (owner: no dots): a thing in or by the hand (the rod, the line, the bobber, the fish held up) keeps its shape where the scenery
- *  stands in front of it, a little see-through, instead of the scenery being cut open. A second mesh on the same geometry, hung under the
- *  first (it hides and moves with it), painted only where something nearer covers it. Calling it again adds nothing. */
-export function showThrough(root: THREE.Object3D): void {
+/** The see-through doll: first its depth (all of it), then its colours. What it holds goes in the same two draws (showHeld). */
+const THROUGH_DEPTH_ORDER = 3;
+const THROUGH_COLOUR_ORDER = 4;
+
+/** Hangs a copy of `m` with these materials under it: it hides, moves and bends along, and is never picked. */
+function copyUnder(m: THREE.Mesh, mats: THREE.Material[], order: number): void {
+  const mat = mats.length === 1 ? mats[0]! : mats;
+  let g: THREE.Mesh;
+  if (m instanceof THREE.SkinnedMesh) {
+    const skinned = new THREE.SkinnedMesh(m.geometry, mat);
+    skinned.bindMode = m.bindMode;
+    skinned.bind(m.skeleton, m.bindMatrix);
+    g = skinned;
+  } else g = new THREE.Mesh(m.geometry, mat);
+  g.userData.xray = true;
+  g.frustumCulled = false;
+  g.renderOrder = order;
+  g.raycast = () => {};
+  m.add(g);
+}
+
+/** The meshes under `root` that have no copy yet. */
+function uncopied(root: THREE.Object3D): THREE.Mesh[] {
   const found: THREE.Mesh[] = [];
   root.traverse((o) => {
     if (o instanceof THREE.Mesh && !o.userData.xray && !o.children.some((c) => c.userData.xray)) found.push(o);
   });
-  for (const m of found) {
+  return found;
+}
+
+/** 25 DEC (owner: no dots): the bobber on the water keeps its shape where the scenery stands in front of it, a little see-through, instead
+ *  of the scenery being cut open. A second mesh on the same geometry, hung under the first (it hides and moves with it), painted only where
+ *  something nearer covers it. Calling it again adds nothing. For what the doll holds: showHeld. */
+export function showThrough(root: THREE.Object3D): void {
+  for (const m of uncopied(root)) {
     const mats = throughMaterials(m.material, false).map((c) => {
       c.depthFunc = THREE.GreaterDepth;
       c.polygonOffsetFactor = -2;
@@ -179,18 +205,17 @@ export function showThrough(root: THREE.Object3D): void {
       c.customProgramCacheKey = () => `${own.customProgramCacheKey()}:shows`;
       return c;
     });
-    const mat = mats.length === 1 ? mats[0]! : mats;
-    let g: THREE.Mesh;
-    if (m instanceof THREE.SkinnedMesh) {
-      const skinned = new THREE.SkinnedMesh(m.geometry, mat);
-      skinned.bindMode = m.bindMode;
-      skinned.bind(m.skeleton, m.bindMatrix);
-      g = skinned;
-    } else g = new THREE.Mesh(m.geometry, mat);
-    g.userData.xray = true;
-    g.frustumCulled = false;
-    g.renderOrder = 1; // after the scenery, before the doll draws over it
-    g.raycast = () => {};
-    m.add(g);
+    copyUnder(m, mats, 1); // after the scenery, before the doll draws over it
+  }
+}
+
+/** S27-2 (tester 27 Dec): what the doll HOLDS (rod, line, the fish held up) joins the see-through doll's own two draws. As a separate copy it
+ *  only asked "is something nearer?", and the doll's own hand or the rod itself counted too: hands and rod rings looked like glass. In one
+ *  shared depth, hands cover the rod and the rod covers the belly as they should, and only scenery is shown through. The doll must be drawn
+ *  'through' while this shows. Calling it again adds nothing. */
+export function showHeld(root: THREE.Object3D, strength = THROUGH_OPACITY): void {
+  for (const m of uncopied(root)) {
+    copyUnder(m, throughMaterials(m.material, true, strength), THROUGH_DEPTH_ORDER);
+    copyUnder(m, throughMaterials(m.material, false, strength), THROUGH_COLOUR_ORDER);
   }
 }

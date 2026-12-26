@@ -70,6 +70,8 @@ export interface FrameLoop3dHooks {
   viewFocus?(): { x: number; z: number } | null;
   /** F1: the close fishing view (line out, catch held up), null = none (or switched off: viewFocus only). */
   fishShot?(): FishShot | null;
+  /** Your land: a line is out or a catch held up (the hidden doll and the rod in its hand are then drawn as one, avatarXray3d showHeld). */
+  pondHand?(): boolean;
 }
 
 export function startFrameLoop3d(h: FrameLoop3dHooks): void {
@@ -133,7 +135,7 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
       stick.frame();
       audio3d.frame(dt, realm.walking, panels.open !== null); // footsteps by surface, wind and birds on the land
       // Behind a block or a tree (and in a pit) the hidden part of the doll shows in its own colours, shaded.
-      xray.update(me.c.root, me.c.root.visible, true);
+      xray.update(me.c.root, me.c.root.visible, h.pondHand?.() ? 'through' : true);
       realm.frame(dt, t);
       return runTicks(now);
     }

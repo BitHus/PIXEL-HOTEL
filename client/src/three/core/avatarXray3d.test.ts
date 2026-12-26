@@ -1,6 +1,6 @@
 import { BoxGeometry, GreaterDepth, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Skeleton, SkinnedMesh } from 'three';
 import { expect, it } from 'vitest';
-import { createAvatarXray, PIT_SHADE, showThrough, THROUGH_OPACITY, XRAY_COLOR, XRAY_OPACITY } from './avatarXray3d.ts';
+import { createAvatarXray, PIT_SHADE, showHeld, showThrough, THROUGH_OPACITY, XRAY_COLOR, XRAY_OPACITY } from './avatarXray3d.ts';
 
 it('keeps one silhouette and drops it when it is not wanted', () => {
   const avatar = new Group();
@@ -72,4 +72,22 @@ it('the line and the bobber show through what stands in front of them, once', ()
   expect(ghost.geometry).toBe(ball.geometry);
   expect([m.depthFunc, m.depthWrite, m.color.getHex()]).toEqual([GreaterDepth, false, 0xe43b44]);
   expect(own.depthFunc).not.toBe(GreaterDepth);
+});
+
+it('S27-2: a held rod is drawn in the see-through doll\'s own two draws, so hands and rod cover each other', () => {
+  const avatar = new Group();
+  const body = new SkinnedMesh(undefined, new MeshStandardMaterial());
+  body.bind(new Skeleton([]));
+  const rod = new Mesh(new BoxGeometry(), new MeshStandardMaterial({ color: 0x733e39 }));
+  avatar.add(body, new Group().add(rod));
+  createAvatarXray().update(avatar, true, 'through');
+  showHeld(rod);
+  showHeld(rod);
+  const kids = (m: Mesh): [number, boolean, boolean, boolean][] =>
+    (m.children as Mesh[]).map((k): [number, boolean, boolean, boolean] => {
+      const mat = k.material as MeshStandardMaterial;
+      return [k.renderOrder, mat.colorWrite, mat.depthWrite, mat.depthFunc === GreaterDepth];
+    }).sort((a, b) => a[0] - b[0]);
+  expect(kids(rod)).toHaveLength(2);
+  expect(kids(rod)).toEqual(kids(body));
 });

@@ -90,4 +90,41 @@ describe('stickGoal (3D STICK IN ROOMS: free walking with wall slide)', () => {
     expect(path).not.toBeNull();
     expect(path![path!.length - 1]).toEqual(goal);
   });
+
+  // S27-1 (tester 27 Dec, mine seed 1427544808 depth 4): the stick stopped dead with the body 1 px behind a corner.
+  describe('corners', () => {
+    // Free on the left; a block whose lower left corner is at (64, 64).
+    const corner = grid(['..####', '..####', '......', '......', '......', '......']);
+    const from = { x: 64 - STICK_BODY_PX + 1.4, y: 72 };
+
+    it('goes round a corner that only catches 1 px of the body, straight or a little off either way', () => {
+      expect(bodyFits(corner, from, from)).toBe(true);
+      for (const x of [0, 0.14, -0.14, 0.4]) {
+        const g = stickGoal(corner, from, { x, y: -1 }, 48);
+        expect(from.y - g.y).toBeGreaterThan(20);
+        expect(g.x).toBeLessThanOrEqual(64 - STICK_BODY_PX);
+        expect(findPath(corner, from, g)!.at(-1)).toEqual(g);
+      }
+    });
+
+    it('the same on every side of a block', () => {
+      const block = grid(['.....', '.....', '..#..', '.....', '.....']);
+      const near = STICK_BODY_PX + 2;
+      const graze = STICK_BODY_PX - 1;
+      for (const [x, y, dx, dy] of [
+        [64 - graze, 64 - near, 0, 1], [96 + graze, 64 - near, 0, 1], [64 - graze, 96 + near, 0, -1], [96 + graze, 96 + near, 0, -1],
+        [64 - near, 64 - graze, 1, 0], [64 - near, 96 + graze, 1, 0], [96 + near, 64 - graze, -1, 0], [96 + near, 96 + graze, -1, 0],
+      ] as const) {
+        const g = stickGoal(block, { x, y }, { x: dx, y: dy }, 48);
+        expect((g.x - x) * dx + (g.y - y) * dy).toBeGreaterThan(30);
+      }
+    });
+
+    it('a push well along the wall slides, and a body with its middle behind the wall stands', () => {
+      const along = stickGoal(corner, from, { x: 1, y: -1 }, 40);
+      expect(along.x).toBeGreaterThan(from.x + 20);
+      const behind = { x: 64 + 1, y: 64 + STICK_BODY_PX + 0.5 };
+      expect(stickGoal(corner, behind, { x: 0, y: -1 }, 40).x).toBe(behind.x);
+    });
+  });
 });

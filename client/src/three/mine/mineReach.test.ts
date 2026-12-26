@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DUNGEON_BLOCK, type DungeonRun } from '@pixel-hotel/shared';
-import { aheadDig, stepToward } from './mineReach.ts';
+import { digCellCenter, DUNGEON_BLOCK, type DungeonRun, newCaveRun, seededRng, step } from '@pixel-hotel/shared';
+import { aheadDig, digFate, stepToward } from './mineReach.ts';
 
 /** A 5 x 5 cave: all stone except the avatar's cell (2, 2). */
 function cave(open: [number, number][] = []): DungeonRun {
@@ -67,5 +67,37 @@ describe('aheadDig (CONTROLS BY PLACE)', () => {
     const run = cave(floor.filter(([c, r]) => !(c === 3 && r === 3)));
     (run.dig!.kinds as string[])[3 * 5 + 3] = 'lantern_dark';
     expect(aheadDig(run, all, at, { x: -1, y: 0 })).toBeNull();
+  });
+});
+
+describe('digFate (S27-3: "dig a way to it first" while standing beside the locked chest)', () => {
+  const pocketRun = (): DungeonRun => {
+    for (let seed = 1; seed < 400; seed++) {
+      const r = newCaveRun({ seed, xp: 0, gear: [], potions: 0, depth: 2 });
+      if (r.dig?.hollow?.pocket) return { ...r, enemies: [], dig: { ...r.dig, hazards: [] } };
+    }
+    throw new Error('no pocket');
+  };
+  const beside = (r: DungeonRun, cell: number): DungeonRun => {
+    const { cols, blocks } = r.map;
+    const side = [cell + 1, cell - 1, cell + cols, cell - cols].find((i) => blocks[i] === 'floor')!;
+    return { ...r, player: { ...r.player, ...digCellCenter(side, cols), pickReadyAt: 0, path: [] } };
+  };
+  it('the chest and a lantern answer in the update that takes the tap (no tick yet)', () => {
+    const start = pocketRun();
+    const h = start.dig!.hollow!;
+    for (const cell of [h.chest, h.lanterns[0]!]) {
+      const r = beside(start, cell);
+      const want = { cell, at: r.timeMs };
+      const after = step(r, [{ t: 'click_dig', c: cell % r.map.cols, r: Math.floor(cell / r.map.cols), tap: true }], 0, seededRng(1));
+      expect(after.timeMs).toBe(want.at);
+      expect(digFate(after, want)).toBe('swung');
+    }
+  });
+  it('waits for a tick, waits while walking there, and says dropped when the rule let go', () => {
+    const run = (timeMs: number, targetDig: number | null) => ({ events: [], timeMs, player: { targetDig } }) as unknown as DungeonRun;
+    expect(digFate(run(100, null), { cell: 7, at: 100 })).toBe('coming');
+    expect(digFate(run(150, 7), { cell: 7, at: 100 })).toBe('coming');
+    expect(digFate(run(150, null), { cell: 7, at: 100 })).toBe('dropped');
   });
 });
