@@ -66,7 +66,7 @@ const EVENT_AWNING = 'gable' as const;
  * BIG-ALL-6: the festival's own stall (FestivalStall: cells, awning colour), in the stall's frame like stalls3d.ts (x 0..3 along the
  * counter, z 0 = the back), baked into the square's static mesh with the rest of the dressing: 0 draw calls. On the counter: little
  * lanterns (glow) and wrapped parcels; snow on the canopy in a snowy festival.
- * The seller doll, the sign word and the tap box are in stalls3d.ts. Code-built from the kit, no new art asset. About 1.2k triangles.
+ * The seller doll and the tap box are in stalls3d.ts; no words on it (owner 26 Dec). Code-built from the kit, no new art asset. About 1.2k triangles.
  */
 function eventStall(t: THREE.Object3D, f: SquareFestival, s: FestivalStall): void {
   const g = new THREE.Group();
