@@ -9,7 +9,7 @@ import { animalAt, type AnimalKind, type Detail, warmAnimals } from './animals3d
 export interface AnimalPose {
   /** The head's nod (radians, + = down). */
   head?: number;
-  /** The wings' beat (radians round the open wing). */
+  /** The wings' beat (radians round the open wing); for the dog: the ears swing out and back (+) or forward (-). */
   flap?: number;
   /** The legs' swing (radians; the legs of the other pair go the other way); for the curled cat: the head's slow look round. */
   step?: number;
@@ -27,6 +27,7 @@ vec3 herdBend(vec3 v) {
   if (aJoint.x < 1.5) { float a = aPose.x * aJoint.y; float c = cos(a), n = sin(a); return vec3(v.x, v.y * c - v.z * n, v.y * n + v.z * c); }
   if (aJoint.x < 2.5) { v.y *= 1.0 + 0.9 * aPose.w * aJoint.y; float a = s * (aPose.y + 1.45 * aPose.w) * aJoint.y; float c = cos(a), n = sin(a); return vec3(v.x * c - v.y * n, v.x * n + v.y * c, v.z); }
   if (aJoint.x < 3.5) { float a = aPose.z * aJoint.y; float c = cos(a), n = sin(a); return vec3(v.x, v.y * c - v.z * n, v.y * n + v.z * c); }
+  if (aJoint.x > 5.5) { float a = aPose.x; float c = cos(a), n = sin(a); vec3 q = vec3(v.x, v.y * c - v.z * n, v.y * n + v.z * c); float f = aPose.y * aJoint.y; return q + vec3(sign(v.x) * abs(f) * 0.8, abs(f * aPose.y) * 0.5, -f); }
   float a = (aJoint.x < 4.5 ? aPose.w : aPose.z) * aJoint.y; float c = cos(a), n = sin(a); return vec3(v.x * c + v.z * n, v.y, v.z * c - v.x * n);
 }
 `;

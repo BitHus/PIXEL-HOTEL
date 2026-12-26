@@ -31,9 +31,10 @@ const KNOWN_IDS_AT: Record<number, string> = {
   76: '924:b300ff56', // SILVER, GOLD, COBALT: six new bag ids and three mine rocks, no new repair ids
   77: '924:b300ff56', // THE BIG CELLAR: a shape bump (Room.plan, the 12 x 8 cellar), no new repair ids
   78: '925:792a60be', // + BIG CASKS: 1 furniture type (cellar_cask)
+  79: '925:792a60be', // THE DOG: a shape bump (Player.dog), no new repair ids
 };
 /** Bumps for a changed GameState shape only: these repeat the id list of the version before them. */
-const SHAPE_ONLY = [70, 72, 74, 76, 77];
+const SHAPE_ONLY = [70, 72, 74, 76, 77, 79];
 
 describe('old client guard', () => {
   it('the ids save repair keeps are pinned for this SAVE_VERSION (a new id needs a bump)', () => {

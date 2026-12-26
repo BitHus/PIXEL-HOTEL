@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import {
   barkLine, BUILD_CELL, canChat, carriesCrate, fountainRect, TOWN, SQUARE_BOARD_CELL, SQUARE_ERRAND_CELL, squareTavernArrival, squareTavernDoorRect, folkChat, folkIdleLine, folkNext, folkStops, guestLook, noticeStart, noticeStep, PLAZA_HOUR_CHECK_MS, TOWN_NOTICE_RANGE_PX,
   plazaFolkPool, plazaHourAt, plazaSpots, readingMs, rimSitter, squareFolk, squareGrid, squareHotelDoorRect, squarePath, TOWN_DAY_HOUR, TOWN_NIGHT_HOUR, type CrierNews, type NoticeState, type PlazaHour, type Point,
-  type SquareScene, type StallId, BIG_SQUARE_SHAPE,
+  type SquareScene, type StallId, BIG_SQUARE_SHAPE, DOG_CORNER_UID,
 } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { YAW } from '../core/facing.ts';
@@ -244,6 +244,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
   const critters = createTownCritters({
     roosts,
     stops: stops.map((s) => s.at),
+    dog: !scene.items.some((i) => i.uid === DOG_CORNER_UID),
     path: (a, b) => squarePath(scene, a, b, grid),
     cat: catBench ? { x: catBench.col + (catBench.w ?? 2) - 0.45, y: 0.43, z: catBench.row + 0.52, yaw: 0.3 } : null,
     beasts: townBeasts(),

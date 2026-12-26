@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { applyCatPose, buildCat } from '../cat/catModel.ts';
 import { bean } from '../models/softBake.ts';
+import { buildDog, buildDogSit } from './dogModel.ts';
 import { lighten } from './lighten.ts';
 import { blend, Clay, type Joint, setJoint, type Tone, toneOf, type V3 } from './clay.ts';
 
@@ -277,81 +278,17 @@ function crab(): THREE.BufferGeometry {
   return c.build();
 }
 
-/** The dog's head round `o` (its middle): a pale blaze and muzzle, a dark nose, a tongue, floppy ears. */
-function dogHead(c: Clay, o: V3, coat: THREE.Color, joint: Joint): void {
-  const [, y, z] = o;
-  c.blob(o, [0.102, 0.094, 0.092], coat);
-  c.bead(bean(0.052, 0.042, 0.062, 8, 6), PALE, [0, y - 0.03, z + 0.078], { joint });
-  c.bead(bean(0.021, 0.016, 0.014, 6, 4), INK, [0, y - 0.012, z + 0.137], { joint });
-  c.bead(bean(0.017, 0.028, 0.008, 6, 4), blend('rose', 'red', 0.25), [0, y - 0.07, z + 0.116], { rot: [-0.35, 0, 0], joint });
-  // A soft ear hanging from the crown's edge.
-  c.bead(bean(0.024, 0.066, 0.044, 7, 6).translate(0, -0.046, 0), blend(coat, 'walnut', 0.45), [0.078, y + 0.062, z - 0.012], { rot: [0.05, 0.2, 0.42], joint, pair: true });
-  eyes(c, [0.045, y + 0.02, z + 0.076], 0.0185, 0.4, joint);
-}
-const dogCoat = blend(blend('oak', 'walnut', 0.45), 'forest', 0.18); // chocolate
-/** The blaze between the eyes, and the pale chest. */
-const dogPaint = (y: number, z: number) => (p: THREE.Vector3, n: THREE.Vector3, col: THREE.Color): void => {
-  if (p.z > z && p.y > y - 0.02) col.lerp(PALE, step(0.026, 0.013, Math.abs(p.x)) * step(0.05, 0.3, n.z));
-};
-
-function dog(): THREE.BufferGeometry {
-  const hinge: V3 = [0, 0.27, 0.12];
-  const head: Joint = { kind: 'head', at: hinge, w: 1 };
-  const o: V3 = [0, 0.41, 0.2];
-  const c = new Clay(0.054, 0.055)
-    .limb([0, 0.235, -0.13], [0, 0.25, 0.09], 0.092, 0.1, dogCoat)
-    .blob([0, 0.245, 0.135], [0.082, 0.1, 0.062], PALE)
-    .limb([0, 0.29, 0.11], [0, 0.37, 0.17], 0.075, 0.068, dogCoat)
-    .limb([0, 0.28, -0.2], [0, 0.4, -0.27], 0.034, 0.042, dogCoat)
-    .limb([0, 0.4, -0.27], [0, 0.46, -0.24], 0.036, 0.014, PALE);
-  dogHead(c, o, dogCoat, head);
-  const tail: V3 = [0, 0.27, -0.19];
-  c.joints((p) => {
-    if (p.z < -0.19 && p.y > 0.2) return { kind: 'tail', at: tail, w: step(-0.19, -0.25, p.z) };
-    const w = step(0.29, 0.36, p.y) * step(0.02, 0.09, p.z);
-    return w > 0.01 ? { ...head, w } : null;
-  }).paint(dogPaint(o[1], o[2]));
-  legs(c, { x: 0.058, zs: [0.11, -0.145], top: 0.21, r0: 0.046, r1: 0.032, coat: dogCoat, foot: PALE, footAt: 0.075, paw: 0.04 });
-  return c.build();
-}
-
 /** Four round legs set into the body, each swinging round its own hip (diagonal pairs go together). */
-function legs(c: Clay, o: { x: number; zs: readonly [number, number]; top: number; r0: number; r1: number; coat: Tone; foot: Tone; footAt: number; paw?: number }): void {
+function legs(c: Clay, o: { x: number; zs: readonly [number, number]; top: number; r0: number; r1: number; coat: Tone; foot: Tone; footAt: number }): void {
   o.zs.forEach((z, i) => {
     for (const s of [-1, 1]) {
       const j: Joint = { kind: 'leg', at: [s * o.x, o.top, z], w: s * (i ? -1 : 1) };
       // Rounded at the hip, so no rim shows where it goes into the body.
       const line = [[o.r1 * 1.05, o.footAt], [o.r0 * 0.97, o.top - o.r0 * 0.4], [o.r0 * 0.78, o.top + o.r0 * 0.45], [0.001, o.top + o.r0 * 0.85]] as const;
       c.bead(new THREE.LatheGeometry(line.map(([x, y]) => new THREE.Vector2(x, y)), 8), o.coat, [s * o.x, 0, z], { joint: j });
-      if (o.paw) {
-        c.bead(new THREE.CylinderGeometry(o.r1 * 1.05, o.r1, o.footAt, 8, 1, true), o.foot, [s * o.x, o.footAt / 2, z], { joint: j });
-        c.bead(bean(o.paw, o.paw * 0.62, o.paw * 1.25, 7, 5), o.foot, [s * o.x, o.paw * 0.58, z + o.paw * 0.35], { joint: j });
-      } else c.bead(new THREE.CylinderGeometry(o.r1 * 1.12, o.r1 * 1.3, o.footAt, 8, 1), o.foot, [s * o.x, o.footAt / 2, z], { joint: j });
+      c.bead(new THREE.CylinderGeometry(o.r1 * 1.12, o.r1 * 1.3, o.footAt, 8, 1), o.foot, [s * o.x, o.footAt / 2, z], { joint: j });
     }
   });
-}
-
-function dogSit(): THREE.BufferGeometry {
-  const hinge: V3 = [0, 0.3, 0.02];
-  const head: Joint = { kind: 'head', at: hinge, w: 1 };
-  const o: V3 = [0, 0.44, 0.075];
-  const c = new Clay(0.054, 0.055)
-    .limb([0, 0.115, -0.09], [0, 0.29, 0.0], 0.108, 0.086, dogCoat)
-    .pair([0.085, 0.085, -0.065], [0.05, 0.078, 0.092], dogCoat)
-    .blob([0, 0.245, 0.062], [0.076, 0.115, 0.055], PALE)
-    .limb([0, 0.31, 0.01], [0, 0.39, 0.055], 0.078, 0.068, dogCoat)
-    .limbs([0.048, 0.2, 0.065], [0.052, 0.035, 0.1], 0.042, 0.031, PALE)
-    .limb([0, 0.05, -0.19], [0.05, 0.09, -0.27], 0.036, 0.042, dogCoat)
-    .limb([0.05, 0.09, -0.27], [0.08, 0.17, -0.28], 0.04, 0.013, PALE);
-  dogHead(c, o, dogCoat, head);
-  c.joints((p) => {
-    if (p.z < -0.19 && p.y < 0.22) return { kind: 'tail', at: [0, 0.06, -0.17], w: step(-0.19, -0.24, p.z) };
-    const w = step(0.31, 0.38, p.y);
-    return w > 0.01 ? { ...head, w } : null;
-  }).paint(dogPaint(o[1], o[2]));
-  c.bead(bean(0.04, 0.025, 0.05, 7, 5), PALE, [0.052, 0.023, 0.115], { pair: true });
-  c.bead(bean(0.038, 0.024, 0.062, 7, 5), PALE, [0.098, 0.022, 0.025], { rot: [0, 0.2, 0], pair: true });
-  return c.build();
 }
 
 interface HoofLook {
@@ -505,7 +442,7 @@ function catCurl(): THREE.BufferGeometry {
 }
 
 const BUILD: Readonly<Record<AnimalKind, () => THREE.BufferGeometry>> = {
-  rabbit, frog, bird: songbird, crow, pigeon, gull, duck, duckling, goose, crab, dog, dog_sit: dogSit, cat_curl: catCurl, goat, horse, donkey, turtle, seal,
+  rabbit, frog, bird: songbird, crow, pigeon, gull, duck, duckling, goose, crab, dog: buildDog, dog_sit: buildDogSit, cat_curl: catCurl, goat, horse, donkey, turtle, seal,
 };
 export const ANIMAL_KINDS = Object.keys(BUILD) as readonly AnimalKind[];
 

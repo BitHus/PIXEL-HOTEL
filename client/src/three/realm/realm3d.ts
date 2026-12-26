@@ -258,6 +258,8 @@ export const PROTECTED_TEXT: Record<ProtectedPlotName, string> = {
 };
 
 export interface Realm3dHooks {
+  /** YOUR DOG (dog/dog3d.ts): a press with an empty hand on the sitting dog pets it. */
+  petDog?(at: Screen, toScreen: (p: THREE.Vector3) => Screen): boolean;
   api: GameAPI;
   ui: HTMLElement;
   stage: Stage;
@@ -2035,7 +2037,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       const hit = input.pick(at);
       const onPlant = hit !== null && realm?.plants[realmKey(hit)] !== undefined;
       const feet = walker?.feet ?? { x: 0, z: 0 };
-      if (!onPlant && !input.tool && (landmarks.press(at, feet) || roadFolk.press(at, feet))) return true;
+      if (!onPlant && !input.tool && (h.petDog?.(at, (p) => cam.toScreen(p)) || landmarks.press(at, feet) || roadFolk.press(at, feet))) return true;
       return trees.press(at, hit) || input.press(at);
     },
     move: (at: Screen) => input.move(at),

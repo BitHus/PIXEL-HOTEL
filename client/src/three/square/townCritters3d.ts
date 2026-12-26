@@ -39,6 +39,8 @@ export interface CrittersInput {
   roosts: { x: number; z: number }[];
   /** The dog's rounds: points in px and a path finder (null = none). */
   stops: Point[];
+  /** The town dog roams (false = it sits at Maud's corner or lives with you: dog/dogCorner3d.ts). */
+  dog: boolean;
   path(a: Point, b: Point): Point[] | null;
   /** The cat's place: x, z in units, height of the seat, yaw. */
   cat: { x: number; y: number; z: number; yaw: number } | null;
@@ -140,7 +142,7 @@ export function createTownCritters(inp: CrittersInput): TownCritters {
   // Everybody stands in place before the first frame.
   herd.begin();
   pigeons.forEach((g, i) => herd.put('pigeon', g.at.x, 0, g.at.z, g.yaw, {}, 1, 0, i % 2 === 0));
-  herd.put('dog_sit', dog.p.x / BUILD_CELL, 0, dog.p.y / BUILD_CELL, 0, {}, 1.1);
+  if (inp.dog) herd.put('dog_sit', dog.p.x / BUILD_CELL, 0, dog.p.y / BUILD_CELL, 0, {}, 1.1);
   if (inp.cat) herd.put('cat_curl', inp.cat.x, inp.cat.y, inp.cat.z, inp.cat.yaw, {}, 0.75);
   settled(0, true);
   herd.end();
@@ -246,7 +248,8 @@ export function createTownCritters(inp: CrittersInput): TownCritters {
       });
       // Dog: trots along its path, sits a while at each stop, tail wagging.
       let moving = false;
-      if (dog.path.length > 0) {
+      if (!inp.dog) dog.path = [];
+      else if (dog.path.length > 0) {
         const to = dog.path[0]!;
         const dx = to.x - dog.p.x;
         const dy = to.y - dog.p.y;
@@ -264,13 +267,13 @@ export function createTownCritters(inp: CrittersInput): TownCritters {
         dog.wait -= dt;
         if (dog.wait <= 0) dogNext();
       }
-      {
+      if (inp.dog) {
         const x = dog.p.x / BUILD_CELL;
         const z = dog.p.y / BUILD_CELL;
         const bob = moving && !reduced ? Math.abs(Math.sin(t * 11)) * 0.045 : 0;
         const wag = reduced ? 0 : Math.sin(t * (moving ? 9 : 5)) * 0.5;
         // On its feet while it trots; at a stop it sits down and pants.
-        herd.put(moving ? 'dog' : 'dog_sit', x, bob, z, dog.yaw, { step: moving && !reduced ? Math.sin(t * 11) * 0.55 : 0, tail: wag, head: reduced ? 0 : moving ? Math.sin(t * 22) * 0.05 : Math.sin(t * 6) * 0.03 }, 1.1);
+        herd.put(moving ? 'dog' : 'dog_sit', x, bob, z, dog.yaw, { step: moving && !reduced ? Math.sin(t * 11) * 0.55 : 0, tail: wag, head: reduced ? 0 : moving ? Math.sin(t * 22) * 0.05 : Math.sin(t * 6) * 0.03, flap: reduced ? 0 : moving ? 0.3 + Math.sin(t * 22 - 0.9) * 0.22 : Math.sin(t * 1.3) * 0.05 }, 1.1);
       }
       // Cat: curled on its seat, the tail swaying, a slow look round.
       if (inp.cat) {

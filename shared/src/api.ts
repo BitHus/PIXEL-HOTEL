@@ -8,6 +8,7 @@ import type { SurveyBoard } from './realm/surveyor.ts';
 import type { PondCharm, PondRenownGain } from './realm/pondCharm.ts';
 import type { SkillsView } from './skills.ts';
 import type { StageView } from './staging.ts';
+import type { DogPlace, DogProblem, DogView } from './dog.ts';
 import type { BookTab } from './book.ts';
 import type { BarId, CropId, DrinkId, DrinkTier, FoodId, FurnitureItem, GearId, MaterialId, Player, Point, Facing, Rank, SeedId, StyleKind, HandSlot, Equipped } from './types.ts';
 import type { PlacedPlace } from './placedPlaces.ts';
@@ -849,6 +850,14 @@ export interface GameAPI extends RealmGameAPI {
   useItem(uid: number): Promise<UseResult | null>;
   /** Renames the adopted cat (letters, digits, spaces, at most PET_NAME_MAX). False = no cat or a bad name. */
   renamePet(name: string): Promise<boolean>;
+  /** THE DOG (dog.ts): Maud's corner at the castle square, its price, its name once it is yours, and whether it may dig now. */
+  getDog(): Promise<DogView>;
+  /** Takes the dog home under this name for DogView.price gems (ledger 'dog'). */
+  adoptDog(name: string): Promise<{ name: string } | { problem: DogProblem }>;
+  /** False = no dog or a bad name. */
+  renameDog(name: string): Promise<boolean>;
+  /** The dog digs outdoors: one common thing into the bag. Null = no dog, too soon, or enough for today. */
+  dogDig(place: DogPlace): Promise<MaterialId | null>;
   /** The emote playing now, or null. */
   currentEmote(): Promise<ActiveEmote | null>;
   /** Buys seeds from the catalog. Null = not for sale or not enough gold. */
