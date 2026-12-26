@@ -18,6 +18,8 @@ import {
   LADDER_HINT_NODES,
   LADDER_HINT_NODES_FIRST,
   LADDER_PITY_MS,
+  ORE_SIZE_BIG,
+  ORE_SIZE_SMALL,
   PORTAL_HINT_BLOCKS,
   PORTAL_PITY_MS,
   ROPE_UP_MS,
@@ -32,7 +34,8 @@ import { blockAt, blockCenter, isFloorBlock } from './grid.ts';
 import type { Loot } from './loot.ts';
 import { getMineBlock, type MineBlockId } from './mineBlocks.ts';
 import { rhythmMash, rhythmMult, rhythmTimed } from './pickRhythm.ts';
-import { findHits, geodeSwing, openFind } from './rockFinds.ts';
+import { geodeSwing, openFind } from './rockFinds.ts';
+import { nodeHits, oreSizeAt } from './oreSize.ts';
 import { deepBlockDrop } from './mineBands.ts';
 import { hollowChest, hollowTap } from './mineHollow.ts';
 import { pouchOnBreak } from './minePouch.ts';
@@ -230,12 +233,13 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
     const strong = (p.skill?.doubleStrikePct ?? 0) > 0 && rng() < (p.skill?.doubleStrikePct ?? 0) / 100; // Double strike
     const total = (d.hits[cell] ?? 0) + p.hitsPerSwing * (strong ? 2 : 1) * mult;
     d.rev += 1;
-    if (total < findHits(d, cell, b.hits, p.pickFit?.findHitsLess)) {
+    if (total < nodeHits(d, cell, p.pickFit?.findHitsLess)) {
       d.hits[cell] = total;
       r.events.push({ t: 'dig', cell, hits: total, ...(timed ? { timed: true as const } : {}) });
       return;
     }
   }
+  const size = oreSizeAt(d, cell); // ORE SIZES: asked while it still stands
   // Broken: the block becomes floor (a new kinds array and a new map: the old ones stay as they were).
   delete d.hits[cell];
   d.kinds = d.kinds.map((k, i) => (i === cell ? '' : k));
@@ -297,13 +301,17 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
     if (rng() < DIG_FILLER_DROP_CHANCE) hooks.addFiller({ item: b.drop.item, qty: 1 }, at);
     return;
   }
-  const qty = oreQtyOf(rngInt(rng, b.drop.min, b.drop.max), p.skill, rng);
+  // ORE SIZES: a big node is two nodes' worth (ore and gem rolls), a small one the least its kind pays (1 ore) and fewer gem rolls.
+  const rolls = size === 'big' ? ORE_SIZE_BIG.rolls : size === 'small' && rng() >= ORE_SIZE_SMALL.gems ? 0 : 1;
+  const ore = b.drop;
+  const base = size === 'small' ? ore.min : Array.from({ length: rolls }, () => rngInt(rng, ore.min, ore.max)).reduce((a, x) => a + x, 0);
+  const qty = oreQtyOf(base, p.skill, rng);
   const loot: (Loot & { rank?: Rank })[] = [{ item: b.drop.item, qty, ...(b.rank !== 'common' ? { rank: b.rank } : {}) }];
-  if (rng() < rockGemChanceOf(p.skill)) loot.push({ item: 'gem', qty: 1 });
+  for (let i = 0; i < rolls; i++) if (rng() < rockGemChanceOf(p.skill)) loot.push({ item: 'gem', qty: 1 });
   hooks.addLoot(loot, at);
   hooks.gainXp(b.rank === 'common' ? xpFor({ t: 'ore', qty }) : xpFor({ t: 'rare_block' }));
   // RT3: a TODAY'S SEAM node pays ore only, never a gem pile (the seam must not raise the gem income).
-  if (b.gemRank && !inSeam) hooks.dropGems(b.gemRank, at);
+  if (b.gemRank && !inSeam) for (let i = 0; i < rolls; i++) hooks.dropGems(b.gemRank, at);
 }
 
 /** One tick of the cave-in tiles. Returns true when the player was hurt (step.ts checks hp). */

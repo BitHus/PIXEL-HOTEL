@@ -1,6 +1,6 @@
 // VEIN HEARTS (26 Dec): a big vein as you meet it in the real game: the colour trail, the heart from four sides, taken first (the rest
 // crumbles, as a film strip) and dug last. Real floors (newCaveRun), real digs through the mine's own input.
-// node e2e/tools/mine-heart-26dec.mjs <port> <outdir> [--kinds=copper,iron] [--pc]
+// node e2e/tools/mine-heart-26dec.mjs <port> <outdir> [--kinds=copper,iron] [--sizes=coal,copper] [--dig=big|small] [--pc]
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 const port = process.argv[2] ?? '4889';
@@ -65,7 +65,48 @@ const dig = (cell) => page.evaluate(async (cell) => {
     await new Promise((ok) => setTimeout(ok, 40));
   }
 }, cell);
-for (const kind of arg('kinds', 'copper,iron').split(',')) {
+// --sizes=copper,coal,...: a real floor where a small, a normal and a big node of that ore stand close together, from four sides.
+for (const kind of arg('sizes', '').split(',').filter(Boolean)) {
+  await page.evaluate((w) => { window.__want = w; }, arg('dig', 'big'));
+  const got = await page.evaluate(async ({ kind, root, n }) => {
+    const { newCaveRun } = await import(/* @vite-ignore */ `/@fs/${root}/shared/src/dungeon/run.ts`);
+    const { oreSizeAt } = await import(/* @vite-ignore */ `/@fs/${root}/shared/src/dungeon/oreSize.ts`);
+    const r0 = window.__ph3d.api.state.run;
+    let best = null;
+    for (let seed = 1; seed < 400; seed++) for (const depth of [4, 6, 8]) {
+      const r = newCaveRun({ seed, xp: 0, gear: ['steel_pickaxe'], potions: 0, depth });
+      const C = r.map.cols, k = r.dig.kinds;
+      const mine = k.flatMap((x, i) => (x === kind && !r.dig.walls?.some((v) => v.trunk.includes(i)) ? [i] : []));
+      if (mine.length < 4) continue;
+      for (const c of mine) for (const at of [c - 1, c + 1, c - C, c + C]) {
+        if (k[at] !== '') continue;
+        const near = mine.filter((m) => Math.max(Math.abs((m % C) - (at % C)), Math.abs(Math.floor(m / C) - Math.floor(at / C))) <= 2);
+        const sizes = new Set(near.map((m) => (r.dig.hearts.some((h) => h.cell === m) ? 'heart' : oreSizeAt(r.dig, m))));
+        const score = sizes.size * 10 - near.length + ([at - 1, at + 1, at - C, at + C].some((m) => r.dig.sizes[m] === window.__want) ? 5 : 0);
+        if (!best || score > best.score) best = { score, seed, depth, at, sizes: [...sizes], r };
+      }
+    }
+    if (!best) return null;
+    const { r, at } = best, C = r.map.cols;
+    window.__ph3d.api.state.run = { ...r, enemies: [], dig: { ...r.dig, hazards: [], mobs: 0 }, map: { ...r.map, n }, player: { ...r0.player, minesMithril: true, pickReadyAt: 0, pendingDig: false, targetDig: null, path: [], x: (at % C + 0.5) * 32, y: (Math.floor(at / C) + 0.5) * 32 } };
+    window.__near = [at - 1, at + 1, at - C, at + C].filter((c) => r.dig.kinds[c] === kind).sort((a, b) => (r.dig.sizes[b] === window.__want ? 1 : 0) - (r.dig.sizes[a] === window.__want ? 1 : 0));
+    return { seed: best.seed, depth: best.depth, sizes: best.sizes, near: window.__near };
+  }, { kind, root, n: n++ });
+  console.log(kind, JSON.stringify(got));
+  await page.waitForTimeout(2600);
+  for (let i = 0; i < 4; i++) { await shot(`${kind}-sizes-${i * 90}`); await page.evaluate(() => window.__ph3d.mine.turn(1)); await page.waitForTimeout(900); }
+  // One node dug: its name on the label, and the hits it took.
+  if (got?.near.length) {
+    const hits = page.evaluate((c) => new Promise((ok) => { let n = 0; const t = setInterval(() => { const d = window.__ph3d.api.state.run.dig; n = Math.max(n, d.hits[c] ?? 0); if (!d.kinds[c]) { clearInterval(t); ok(n + 1); } }, 15); setTimeout(() => ok(-1), 15000); }), got.near[0]);
+    const done = dig(got.near[0]);
+    await page.waitForTimeout(650);
+    await shot(`${kind}-sizes-dig`);
+    await done;
+    console.log('hits', await hits);
+  }
+  console.log('calls', await page.evaluate(() => window.__ph3d.stage.renderer.info.render.calls), 'tris', await page.evaluate(() => window.__ph3d.stage.renderer.info.render.triangles));
+}
+for (const kind of arg('kinds', 'copper,iron').split(',').filter(Boolean)) {
   await floor(kind, 1, true);
   await page.waitForTimeout(2500);
   await shot(`${kind}-0-before`);

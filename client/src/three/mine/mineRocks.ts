@@ -33,6 +33,8 @@ interface Chunk {
   roll?: number;
   /** Its faces are drawn from their middle, so their pale worn edges show (more triangles). */
   fan?: boolean;
+  /** One big cut stone: more faces round it, and it narrows to its foot. */
+  gem?: boolean;
   tone?: string;
   glow?: boolean;
 }
@@ -54,14 +56,15 @@ function cutStone(k: Chunk): Solid {
     const n = cutNormal(cut);
     cuts.push([cut[0], cut[1], Math.hypot(n[0] * k.r[0], n[1] * k.r[1], n[2] * k.r[2]) * ((!k.few ? 0.83 : k.tone || k.block ? 0.87 : 0.81) + chip(i, k.s + 13) * 0.08)]);
   };
-  const [mid, up] = k.few ? [5, 3] : [6, k.fan ? 5 : 4];
+  const [mid, up] = k.gem ? [7, 5] : k.few ? [5, 3] : [6, k.fan ? 5 : 4];
   const turn = chip(1, k.s + 3) * 40;
-  for (let i = 0; i < mid; i++) add(turn + (i * 360) / mid, k.few ? 6 : 11, i);
+  for (let i = 0; i < mid; i++) add(turn + (i * 360) / mid, k.gem ? 14 : k.few ? 6 : 11, i);
   for (let i = 0; i < up; i++) add(turn + 30 + (i * 360) / up, 48, i + 10);
   add(turn, 84, 20);
   // Under it: the floor, or two slanting faces for a stone that sits higher up.
   const onFloor = !k.roll && k.c[1] - k.r[1] < 6;
-  if (!onFloor && !k.block) for (let i = 0; i < 3; i++) add(turn + 70 + i * 120, -42, i + 30);
+  const under = k.gem ? 5 : 3;
+  if (!onFloor && !k.block) for (let i = 0; i < under; i++) add(turn + 70 + (i * 360) / under, -42, i + 30);
   cuts.push([0, -90, onFloor ? k.c[1] : k.r[1] * 0.9]);
   const [lx, lz] = k.lean ?? [0, 0];
   const [sin, cos] = [Math.sin(((k.roll ?? 0) * Math.PI) / 180), Math.cos(((k.roll ?? 0) * Math.PI) / 180)];
@@ -242,18 +245,6 @@ const chunksOf = (kind: string, state: NodeState): Chunk[] => {
       return broken
         ? [ch(-20, 36, -8, 46, 40, 34, 22), ch(40, 22, 12, 36, 28, 28, 27), peb(-62, 26, 13, 5, { tone: 'pebble' }), peb(24, 46, 10, 7, { tone: 'pebble' }), peb(-12, 40, 9, 9)]
         : [ch(-4, 78, -10, 46, 38, 36, 22), ch(4, 28, 0, 70, 44, 46, 27), ch(42, 32, 14, 28, 38, 32, 25, { few: true }), peb(-58, 34, 15, 5, { tone: 'pebble' })];
-    case 'iron':
-      return broken
-        ? [ch(-14, 38, -14, 36, 46, 28, 31), ch(-52, 18, 4, 24, 26, 24, 33, { few: true }), ch(52, 18, 6, 24, 26, 22, 35, { few: true }), ore(20, 36, 12, 27, 38, 22, 41, { lean: [0.1, 0] }), ore(-28, 18, 28, 21, 20, 18, 44), ore(10, 30, -34, 22, 28, 16, 48), peb(74, 22, 8, 4), peb(-4, 42, 7, 2)]
-        : [ch(-4, 52, -12, 48, 60, 34, 31), ch(-56, 26, 2, 30, 32, 32, 33, { few: true }), ch(56, 26, 0, 30, 32, 32, 35, { few: true }), ch(28, 22, 24, 32, 28, 22, 37, { few: true }), ore(2, 46, 24, 29, 28, 20, 41), ore(46, 62, 4, 17, 28, 17, 44, { lean: [-0.1, 0] }), ore(-48, 58, 6, 17, 22, 17, 46), ore(-26, 72, -38, 17, 24, 14, 48)];
-    case 'copper':
-      return broken
-        ? [ch(-14, 38, -14, 38, 46, 28, 51), ch(-56, 22, 2, 25, 28, 24, 53, { few: true }), ch(40, 18, 20, 32, 22, 22, 55, { few: true }), ore(24, 58, 10, 22, 30, 19, 61, { lean: [0.25, 0] }), ore(-10, 26, 24, 24, 26, 17, 64, { lean: [0.25, 0] }), ore(60, 32, -14, 16, 22, 16, 66), peb(76, 26, 9, 4), peb(-34, 38, 10, 6), peb(8, 46, 7, 2)]
-        : [ch(-8, 54, -10, 46, 60, 36, 51), ch(-56, 28, 2, 28, 34, 32, 53, { few: true }), ch(50, 28, -2, 34, 38, 34, 55, { few: true }), ch(28, 22, 24, 34, 28, 24, 57, { few: true }), ore(36, 72, 14, 23, 34, 19, 61, { lean: [-0.15, 0] }), ore(-24, 34, 26, 25, 34, 18, 64, { lean: [0.3, 0] }), ore(8, 62, 24, 12, 13, 13, 67), ore(-52, 46, -20, 16, 20, 16, 66)];
-    case 'mithril':
-      return broken
-        ? [ch(-8, 36, -14, 38, 50, 28, 71, { lean: [0.25, 0] }), ch(-54, 20, 4, 22, 32, 22, 73, { few: true }), ch(48, 18, 12, 28, 26, 24, 75, { few: true }), ore(20, 34, 16, 18, 38, 15, 81, { lean: [0.5, 0] }), ore(-30, 24, 24, 13, 28, 13, 84, { lean: [0.55, 0] }), ore(6, 48, -32, 15, 30, 13, 86, { lean: [-0.3, 0] }), peb(76, 14, 9, 4), peb(-14, 42, 8, 6)]
-        : [ch(-2, 46, -14, 40, 72, 32, 71, { lean: [0.32, 0] }), ch(-42, 26, 0, 38, 42, 34, 73, { lean: [0.4, 0], few: true }), ch(50, 22, 0, 32, 36, 34, 75, { lean: [-0.2, 0], few: true }), ch(-10, 16, 28, 34, 24, 20, 77, { few: true }), ore(34, 66, 12, 22, 27, 16, 81, { lean: [0.35, 0] }), ore(-10, 46, 26, 16, 28, 14, 84, { lean: [0.6, 0] }), ore(-20, 70, -36, 15, 30, 13, 86, { lean: [-0.25, 0] }), ore(36, 34, -30, 13, 25, 13, 88, { lean: [-0.35, 0] })];
     case 'crystal': {
       const arc = (deg: number, r: number, size: number, s: number, z = 14): Chunk => {
         const a = (deg * Math.PI) / 180;
@@ -263,23 +254,6 @@ const chunksOf = (kind: string, state: NodeState): Chunk[] => {
         ? [ch(0, 38, -24, 58, 50, 24, 91, { few: true }), arc(-58, 46, 25, 93, 8), arc(0, 40, 26, 94, 2), arc(56, 46, 24, 95, 4), ch(-60, 16, 14, 24, 22, 24, 97, { few: true }), ch(66, 14, 8, 20, 18, 22, 98, { few: true }), peb(4, 46, 10, 5), peb(76, 30, 7, 4)]
         : [ch(0, 54, -24, 74, 68, 30, 91, { few: true }), arc(-106, 60, 27, 92), arc(-54, 60, 27, 93, 8), arc(-2, 58, 27, 94, 4), arc(51, 60, 27, 95, 8), arc(105, 60, 27, 96), ch(-2, 8, 30, 50, 13, 15, 98, { few: true })];
     }
-    // The three tiers between iron and mithril (sheet Bladen/baren.png): blocky silver, two fat lumps of gold, pointed cobalt.
-    case 'silver':
-      return broken
-        ? [ch(-14, 38, -14, 36, 46, 28, 131), ch(-54, 20, 2, 25, 28, 24, 133, { few: true }), ch(48, 18, 12, 28, 24, 24, 135, { few: true }), ore(18, 42, 14, 25, 34, 19, 141, { lean: [0.2, 0] }), ore(-28, 22, 26, 20, 22, 16, 144), ore(8, 36, -34, 22, 28, 15, 146), peb(74, 24, 8, 4), peb(-4, 42, 7, 2)]
-        : [ch(-6, 54, -12, 46, 60, 34, 131), ch(-56, 27, 2, 29, 33, 32, 133, { few: true }), ch(54, 26, -2, 32, 34, 34, 135, { few: true }), ch(24, 20, 26, 34, 26, 22, 137, { few: true }), ore(26, 70, 14, 25, 32, 19, 141, { lean: [0.15, 0] }), ore(-22, 42, 26, 22, 27, 17, 144, { lean: [0.2, 0] }), ore(-14, 66, -40, 24, 26, 14, 146), ore(56, 48, -22, 15, 18, 14, 148)];
-    case 'gold_rock':
-      return broken
-        ? [ch(-14, 38, -14, 38, 46, 28, 151), ch(-56, 20, 2, 25, 28, 24, 153, { few: true }), ch(44, 18, 16, 30, 24, 24, 155, { few: true }), ore(20, 44, 12, 30, 29, 20, 161), ore(-22, 24, 26, 25, 22, 17, 164), ore(12, 42, -32, 25, 24, 15, 166), peb(72, 26, 8, 4), peb(-2, 46, 7, 6)]
-        : [ch(-6, 54, -10, 48, 60, 36, 151), ch(-56, 28, 2, 28, 34, 32, 153, { few: true }), ch(52, 27, 0, 33, 37, 34, 155, { few: true }), ch(-4, 14, 32, 34, 18, 20, 157, { few: true }), ore(30, 72, 14, 29, 28, 21, 161), ore(-24, 48, 26, 28, 26, 19, 164), ore(26, 32, 34, 14, 13, 12, 167), ore(0, 66, -42, 30, 25, 14, 166)];
-    case 'cobalt':
-      return broken
-        ? [ch(-10, 36, -14, 38, 48, 28, 171, { lean: [0.15, 0] }), ch(-54, 20, 4, 24, 30, 24, 173, { few: true }), ch(48, 18, 10, 28, 26, 24, 175, { few: true }), ore(18, 38, 14, 22, 38, 17, 181, { lean: [0.4, 0] }), ore(-28, 24, 26, 18, 26, 15, 184, { lean: [0.4, 0] }), ore(6, 44, -32, 18, 30, 14, 186, { lean: [-0.25, 0] }), peb(76, 16, 9, 4), peb(-10, 42, 8, 6)]
-        : [ch(-4, 50, -12, 44, 66, 34, 171, { lean: [0.18, 0] }), ch(-52, 28, 0, 32, 38, 34, 173, { few: true }), ch(52, 24, 0, 32, 36, 34, 175, { few: true }), ore(28, 72, 14, 23, 36, 18, 181, { lean: [0.3, 0] }), ore(-20, 46, 26, 22, 28, 17, 184, { lean: [0.4, 0] }), ore(44, 34, 26, 13, 16, 12, 188, { lean: [0.3, 0] }), ore(-16, 68, -38, 20, 30, 14, 186, { lean: [-0.25, 0] })];
-    case 'coal':
-      return broken
-        ? [ch(-14, 34, -12, 38, 42, 28, 51), ch(46, 20, 6, 28, 28, 26, 55, { few: true }), ore(10, 40, 14, 26, 30, 20, 101), ore(-42, 20, 18, 24, 22, 20, 104), ore(20, 28, -30, 24, 24, 17, 107), peb(70, 24, 9, 4, { tone: 'ore' }), peb(-6, 42, 9, 6, { tone: 'ore' })]
-        : [ch(-6, 46, -10, 48, 52, 36, 51), ch(-54, 24, 2, 28, 30, 32, 53, { few: true }), ch(52, 26, 0, 32, 34, 34, 55, { few: true }), ore(8, 74, 6, 30, 28, 24, 101), ore(-28, 46, 24, 26, 26, 19, 104), ore(28, 32, 28, 27, 26, 18, 106), ore(-22, 56, -38, 24, 22, 16, 108), ore(42, 40, -26, 22, 24, 17, 109)];
     case 'gold_vein':
       return broken
         ? [ch(-14, 38, -14, 38, 46, 28, 51), ch(-54, 20, 2, 25, 28, 24, 53, { few: true }), ch(44, 18, 16, 30, 24, 24, 55, { few: true }), ore(16, 46, 14, 27, 27, 18, 111), ore(-20, 24, 26, 20, 20, 15, 114), ore(14, 44, -32, 22, 22, 14, 116), peb(70, 28, 8, 4, { tone: 'ore' }), peb(-2, 44, 7, 6)]
@@ -305,25 +279,55 @@ function brilliant(cx: number, y: number, cz: number, r: number): RockPart {
   return { tris, shade: s, tone: 'ore', glow: true };
 }
 
-/** 26 Dec THE HEART OF A VEIN (same family as the sheet): one big stone of pure ore, taller than any node round it, that has burst its shell; the
- *  shell's pieces lean at its foot and crumbs of ore lie before it. It reads from every side. Cobalt and mithril stand in points. */
-const heartChunks = (kind: string, state: NodeState): Chunk[] => {
-  const points = kind === 'cobalt' || kind === 'mithril';
-  const shell = [ch(-52, 24, 14, 27, 34, 28, 301, { few: true, lean: [-0.15, 0] }), ch(50, 22, 18, 27, 31, 26, 302, { few: true, lean: [0.15, 0] }), ch(4, 12, 44, 34, 18, 18, 303, { few: true }), ch(-30, 28, -34, 34, 38, 26, 304, { few: true })];
-  const crumbs = [peb(-34, 58, 11, 4, { tone: 'ore', glow: true })];
-  if (state === 2) {
-    return points
-      ? [ore(-4, 46, 0, 28, 60, 28, 311, { few: false, lean: [0.2, 0] }), ore(34, 28, 14, 17, 34, 16, 312, { lean: [0.4, 0] }), ...shell.slice(2), ch(-58, 16, 14, 24, 20, 22, 306, { few: true }), ...crumbs]
-      : [ore(-14, 40, 0, 34, 48, 34, 331, { few: false, lean: [-0.1, 0] }), ore(30, 26, 12, 27, 32, 25, 332, { lean: [0.25, 0] }), ...shell.slice(2), ch(-58, 16, 14, 24, 20, 22, 306, { few: true }), ...crumbs];
-  }
-  return points
-    ? [ore(-4, 76, -4, 28, 98, 28, 311, { few: false, lean: [0.12, 0] }), ore(-32, 52, 8, 21, 56, 19, 312, { lean: [-0.32, 0] }), ore(30, 56, 8, 21, 60, 20, 313, { lean: [0.35, 0] }), ore(4, 50, -34, 21, 47, 18, 314, { lean: [-0.15, -0.25] }), ...shell, ...crumbs]
-    : [ore(-10, 82, -6, 38, 70, 36, 331, { few: false, lean: [0.1, 0] }), ore(30, 53, 8, 34, 49, 31, 332, { lean: [0.12, 0] }), ore(-34, 41, 16, 27, 38, 24, 333, { lean: [-0.12, 0] }), ore(6, 47, -34, 32, 44, 22, 334), ...shell, ...crumbs];
+/** 26 Dec THE SEVEN ORES IN FOUR SIZES, after the owner's sheets Bladen/mijnmaten.png (Small, Normal, Big, Heart beside the doll) and mijnhart.png
+ *  row A: big cut lumps of ore in a collar of dark stones. MEASURED against the doll (1 = as tall as it), height x width: small 0.52 x 0.67, normal
+ *  0.85 x 0.95, big 1.07 x 1.39, heart 1.25 x 1.38. The doll stands about 0.95 unit here and a node keeps to its cell, so: small 74 x 96 px, normal
+ *  121 x 135, big 153 x 190, heart 178 x 192. The colours stay the game's own (on the sheet copper and iron look alike). */
+export type RockSize = 'small' | 'normal' | 'big' | 'heart';
+const SIZED: Readonly<Record<string, number>> = { coal: 7, copper: 1, iron: 2, silver: 3, gold_rock: 4, cobalt: 5, mithril: 6 };
+/** Slim ore stands a little taller, broad ore lies a little wider (iron, cobalt and mithril against coal and gold). */
+const SLIM: Readonly<Record<string, number>> = { coal: -0.01, gold_rock: -0.03, silver: -0.02, iron: 0.05, cobalt: 0.05, mithril: 0.1 };
+const few = { few: true } as const;
+const COLLAR: Readonly<Record<RockSize, Chunk[]>> = {
+  small: [ch(-29, 15, 12, 24, 19, 22, 401, few), ch(30, 17, 12, 25, 21, 22, 402, few), ch(2, 14, -22, 28, 20, 14, 403, few)],
+  normal: [ch(36, 27, 24, 34, 33, 26, 411, few), ch(52, 34, -14, 20, 40, 26, 412, few), ch(-52, 24, 0, 20, 28, 26, 413, few), ch(-40, 12, 38, 20, 16, 15, 414, few), ch(-6, 9, 44, 19, 12, 13, 415, few), ch(-6, 26, -32, 44, 32, 18, 416, few)],
+  big: [ch(-2, 34, 42, 28, 36, 20, 421, few), ch(-50, 17, 44, 30, 21, 20, 422, few), ch(50, 20, 42, 27, 25, 22, 423, few), ch(-72, 26, 0, 18, 32, 28, 424, few), ch(72, 30, -4, 18, 37, 30, 425, few), ch(25, 8, 60, 16, 11, 12, 426, few), ch(0, 32, -42, 66, 40, 20, 427, few)],
+  heart: [ch(66, 48, -8, 24, 54, 34, 431, few), ch(43, 28, 42, 38, 35, 25, 432, few), ch(-41, 21, 46, 33, 26, 23, 433, few), ch(-68, 36, 2, 22, 42, 34, 434, few), ch(2, 10, 62, 18, 13, 13, 435, few), ch(-30, 38, -46, 44, 47, 21, 436, few), ch(34, 31, -48, 38, 39, 20, 437, few)],
 };
-export function heartParts(kind: MineBlockId | string, state: NodeState): RockPart[] {
-  const body = build(heartChunks(kind, state));
+/** The lumps stand on the floor inside the collar: no gap shows between the stones. */
+const LUMPS: Readonly<Record<RockSize, Chunk[]>> = {
+  small: [ore(3, 41, -1, 28, 38, 23, 441, { lean: [0.2, -0.1] })],
+  normal: [ore(12, 65, -6, 33, 62, 29, 442, { few: false, lean: [0.18, -0.1] }), ore(-26, 47, 16, 25, 39, 22, 443, { lean: [-0.06, 0] })],
+  big: [ore(0, 82, -10, 40, 79, 33, 444, { lean: [0.1, -0.1] }), ore(-43, 62, 12, 36, 52, 29, 445, { lean: [-0.1, 0] }), ore(44, 65, 9, 36, 54, 30, 446, { lean: [0.12, 0] })],
+  heart: [ore(-4, 105, 0, 76, 90, 58, 447, { few: false, gem: true, lean: [0.14, -0.18] }), ch(0, 22, 0, 50, 24, 44, 448, few)],
+};
+/** Nearly broken: the lumps are knocked down to stumps that lean apart, the collar has sunk, crumbs of ore lie before it. */
+const fallen = (c: Chunk, i: number): Chunk => {
+  const down = c.glow ? 0.62 : 0.72;
+  const side = c.c[0] === 0 ? 1 : Math.sign(c.c[0]);
+  return { ...c, c: [c.c[0] + (c.glow ? side * 4 : 0), c.c[1] * down, c.c[2]], r: [c.r[0] * (c.glow ? 0.92 : 1), c.r[1] * down, c.r[2] * (c.glow ? 0.92 : 1)], s: c.s + (c.glow ? 40 + i : 0), ...(c.glow ? { lean: [(c.lean?.[0] ?? 0) + side * 0.12, c.lean?.[1] ?? 0] as const, fan: false } : {}) };
+};
+const CRUMBS: Readonly<Record<RockSize, Chunk[]>> = {
+  small: [peb(-4, 34, 9, 4, { tone: 'ore', glow: true })],
+  normal: [peb(-22, 58, 10, 4, { tone: 'ore', glow: true }), peb(64, 40, 8, 6, { tone: 'ore', glow: true })],
+  big: [peb(-20, 66, 12, 4, { tone: 'ore', glow: true })],
+  heart: [peb(-20, 72, 13, 4, { tone: 'ore', glow: true })],
+};
+const SHORT_CRACK: Line = [[-6, 116, 2.4], [8, 78, 4], [-6, 34, 2]];
+export const isSizedOre = (kind: string): boolean => SIZED[kind] !== undefined;
+/** One of the seven ores in a size: each ore has its own cut (seed) and build. */
+export function oreParts(kind: MineBlockId | string, size: RockSize, state: NodeState): RockPart[] {
+  const k = SIZED[kind] ?? 1;
+  const slim = SLIM[kind] ?? 0;
+  const lumps = LUMPS[size].map((c): Chunk => ({ ...c, s: c.s + k * 50, r: [c.r[0] * (1 - slim), c.r[1] * (1 + slim * 0.6), c.r[2] * (1 - slim)] }));
+  // The loose stone before a big one and a heart is kicked away by the first blow.
+  const chunks = [...lumps, ...COLLAR[size].filter((c) => state === 0 || (c.s !== 426 && c.s !== 435)).map((c) => ({ ...c, s: c.s + k * 50 }))];
+  const body = build(state === 2 ? [...chunks.map(fallen), ...CRUMBS[size]] : chunks);
   if (state !== 1) return body;
-  return [...body, cracks(body, FRONT_CRACK.slice(0, 1), false, ['rock', 'ore']), cracks(body, BACK_CRACK.slice(0, 1), true, ['rock', 'ore'])];
+  const h = { small: 0.6, normal: 0.95, big: 1.2, heart: 1.4 }[size];
+  const line = (l: Line): Line => l.map(([x, y, w]) => [x * h, y * h, w * Math.max(0.8, h)] as P3);
+  const on = ['rock', 'ore'];
+  return [...body, cracks(body, [line(SHORT_CRACK)], false, on), cracks(body, [line(SHORT_CRACK)], true, on)];
 }
 
 /** One crumb of ore that lies on the floor. */
@@ -331,6 +335,7 @@ export const oreCrumb = (): RockPart[] => build([ch(0, 8, 0, 15, 11, 13, 321, { 
 
 /** Everything one node is made of. */
 export function rockParts(kind: MineBlockId | string, state: NodeState): RockPart[] {
+  if (isSizedOre(kind)) return oreParts(kind, 'normal', state);
   const broken = state === 2;
   const body = build(chunksOf(kind, state));
   const extra: RockPart[] = [];
