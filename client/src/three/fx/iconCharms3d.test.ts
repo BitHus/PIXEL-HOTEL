@@ -137,11 +137,10 @@ describe('CROPS, ORES AND BARS AS PIXELS 24 DEC', () => {
 });
 
 describe('DISH PICTURES 24 DEC', () => {
-  it('every dish has a 64 px and a 32 px picture: hard pixels, Endesga 32, one piece, one dark rim; every fixed dish its own, a free-slot dish its base dish; the bake leaves them alone', () => {
+  it('every dish has a 64 px and a 32 px picture: hard pixels, Endesga 32, one piece, one dark rim; every dish its own, the free-slot dishes too; the bake leaves them alone', () => {
     const outs = new Set(list.map((i) => i.out));
     for (const [dir, n] of [['dishes', 64], ['icons', 32]] as const) {
       const seen = new Set<string>();
-      const slots: [string, string][] = [];
       for (const { id } of FOOD_TYPES) {
         const f = `sprites/${dir}/${id}.png`;
         expect(outs.has(f), f).toBe(false);
@@ -156,14 +155,9 @@ describe('DISH PICTURES 24 DEC', () => {
         const met = new Set(todo);
         while (todo.length) for (const [x, y] of near(todo.pop()!)) if (at(x!, y!) && !met.has(y! * n + x!)) { met.add(y! * n + x!); todo.push(y! * n + x!); }
         expect(met.size, `${f} loose specks`).toBe(full.length);
-        const slot = slotOfDish(id);
-        const key = data.toString('base64');
-        if (slot) slots.push([slot.template.id, key]);
-        else seen.add(key);
+        seen.add(data.toString('base64'));
       }
-      expect(seen.size).toBe(FOOD_TYPES.length - slots.length);
-      expect(new Set(slots.map((x) => x.join())).size).toBe(new Set(slots.map((x) => x[0])).size);
-      for (const [, key] of slots) expect(seen.has(key)).toBe(true);
+      expect(seen.size).toBe(FOOD_TYPES.length);
     }
   });
   it('every dish has its own food in the pan and its large picture', () => {
