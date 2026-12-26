@@ -5,24 +5,20 @@ import { PALETTE } from '@pixel-hotel/shared';
 import { MEDIEVAL_ICONS } from './pixelIconsMedieval.ts';
 import { CURRENCY_ICONS } from './pixelIconsCurrency.ts';
 import { UI_ICONS } from './pixelIconsUi.ts';
+import { sharpenSvg } from './smoothIcons.ts';
 import { gemCrystalUrl } from './gemCrystal.ts';
 
 // PixelLab 32 x 32 icons (docs/PLAN-PIXELLAB-ART.md, owner 19 Nov): client/src/assets/ui/icons/<icon name>.png wins over the code map of the same name.
 const ART_URLS = import.meta.glob('../assets/ui/icons/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+// 26 Dec: ui/pixel/icons wins over ui/icons (names the 3D bake list still writes at 64 px: the tools and two run actions). All made by
+// art-src/ui-icons/knoppen-26dec/build.py: 32 px, Endesga 32, one dark rim, like every bag picture.
+const PIXEL_URLS = import.meta.glob('../assets/ui/pixel/icons/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const ART: Record<string, string> = {};
-for (const [path, url] of Object.entries(ART_URLS)) ART[path.slice(path.lastIndexOf('/') + 1, -4)] = url;
+for (const [path, url] of [...Object.entries(ART_URLS), ...Object.entries(PIXEL_URLS)]) ART[path.slice(path.lastIndexOf('/') + 1, -4)] = url;
 const currencyGems = ['gem-small', 'payGem', 'gem', 'gems'];
 for (const name of currencyGems) ART[name] = gemCrystalUrl();
-/** ICON CHARMS R1 (3 Dec): these ui/icons PNGs are smooth 3D renders (fx/iconBakeList.ts TOOL_UI; HUD ICONS R13: the corner stack, fx/hudCharms3d.ts), drawn without pixelation. */
-const RENDERED: ReadonlySet<string> = new Set([...currencyGems, 'pickaxe', 'axe', 'sword', 'hammer', 'rod', 'shovel', 'worlds', 'catalog', 'build',
-  // HUD ICONS R14: the hotbar bag, the guide disc, Settings, Account and four Menu tiles (fx/hudCharms3d.ts)
-  'bag', 'firststeps', 'settings', 'account', 'quest', 'journal', 'workshop', 'house',
-  // HUD ICONS R15: the rest of the HUD, Menu, run and action glyphs and the emote wheel (fx/hudCharmsMenu3d.ts; 128 px bakes)
-  'packs', 'glass', 'fish', 'run_potion', 'run_food', 'run_leave', 'avatar', 'camera', 'smile', 'big_smile', 'sleep', 'heart', 'board',
-  'chat', 'map', 'help', 'sort', // the painted ones (art-src/ui-painted)
-  'lantern', 'sign_open', 'sign_shut', 'skills', 'punch', 'jump', 'dodge', 'more',
-  // SURPRISE LADDER V7: the Book's Finds tab
-  'surprise_chest_gold']);
+/** Only these are still smooth pictures, drawn without pixelation: the gem (owner: perfect as it is) and the large surprise chest. */
+const RENDERED: ReadonlySet<string> = new Set([...currencyGems, 'surprise_chest_gold']);
 
 type PixelMap = { rows: string[]; colors: Record<string, string> };
 
@@ -807,6 +803,7 @@ export function pixelIcon(name: IconName): SVGSVGElement {
     img.setAttribute('height', '32');
     img.setAttribute('style', smooth ? 'image-rendering:auto' : 'image-rendering:pixelated');
     svg.appendChild(img);
+    if (!smooth) sharpenSvg(svg);
     return svg;
   }
   const { rows, colors } = ICONS[name as keyof typeof ICONS] as PixelMap;

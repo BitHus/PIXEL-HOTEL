@@ -116,8 +116,9 @@ function charmMesh(p: THREE.Object3D, part: Part, m: THREE.Material, contents: b
 
 /** The vessel's own stuff on the table: the icon's palette colours become calm wood, brass and iron (WARE); the drink, foam and mark keep theirs. */
 const STUFF: Readonly<Partial<Record<DrinkVessel, Readonly<Record<string, string>>>>> = {
+  glass: { [CHARM.slate]: WARE.pewter },
   pint: { [CHARM.oak]: WARE.wood, [CHARM.walnut]: WARE.woodLit, [CHARM.slate]: WARE.iron },
-  goblet: { [CHARM.amber]: WARE.brass, [CHARM.butter]: WARE.brassLit, [CHARM.tan]: WARE.brassDark },
+  goblet: { [CHARM.sand]: WARE.brass, [CHARM.peach]: WARE.brassLit },
 };
 function drink(g: THREE.Group, item: MaterialId): void {
   const { vessel, mark, ramp } = drinkCharmOf(item);

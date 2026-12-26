@@ -42,7 +42,7 @@ export const C = {
  * In-between shades for 3D things; the table model and its bag icon use the same ones. */
 export const WARE = {
   brass: '#b88d3c', brassLit: '#d9b65c', brassDark: '#8a682c', wood: '#8f6440', woodLit: '#ad8054', woodDark: '#573a2a', iron: '#43596b',
-  china: '#f1efea', chinaShade: '#c6c5c4', chinaRim: '#7f94ad', crust: '#cf9850', crustDark: '#935d34',
+  china: '#f1efea', chinaShade: '#c6c5c4', chinaRim: '#7f94ad', chinaLine: '#4a6fae', crust: '#cf9850', crustDark: '#935d34', pewter: '#7c838e', pewterDark: '#5f6672',
 } as const;
 
 // ---- geometry helpers (fresh geometry per call; the bake page disposes them) ----
@@ -63,6 +63,22 @@ export function withCharmDetail<T>(k: number, make: () => T): T {
 export const rb = (w: number, h: number, d: number, r = Math.min(w, h, d) * 0.3): THREE.BufferGeometry =>
   detail === 1 ? new RoundedBoxGeometry(w, h, d, 3, r) : new THREE.BoxGeometry(w, h, d);
 export const cy = (rt: number, rbot: number, h: number, seg = 24): THREE.BufferGeometry => new THREE.CylinderGeometry(rt, rbot, h, segs(seg, 8));
+/** A body turned about +y through [radius, height] points, bottom to top on the outside (a way back down with a smaller radius = its inside). Never under 12 sides. */
+export function turnedBody(pts: readonly (readonly [number, number])[], seg = 32): THREE.BufferGeometry {
+  const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), segs(seg, 12));
+  // a point on the axis is one corner, not a ring: leave out the flat triangles there
+  const n = pts.length;
+  const all = [...g.index!.array];
+  const keep: number[] = [];
+  for (let i = 0; i < all.length; i += 3) {
+    const t = all.slice(i, i + 3);
+    if (t.filter((v) => pts[v % n]![0] === 0).length < 2) keep.push(...t);
+  }
+  g.setIndex(keep);
+  return g;
+}
+/** A flat hoop round a body of radius `r`, `h` high: only its outside. Never under 12 sides. */
+export const hoopBand = (r: number, h: number, seg = 32): THREE.BufferGeometry => new THREE.CylinderGeometry(r, r, h, segs(seg, 12), 1, true);
 export const sp = (r: number): THREE.BufferGeometry => new THREE.SphereGeometry(r, segs(24, 5), segs(16, 3));
 export const to = (R: number, t: number, arcLen = Math.PI * 2): THREE.BufferGeometry => new THREE.TorusGeometry(R, t, segs(12, 3), segs(32, 5), arcLen);
 export const co = (r: number, h: number, seg = 20): THREE.BufferGeometry => new THREE.ConeGeometry(r, h, segs(seg, 5));

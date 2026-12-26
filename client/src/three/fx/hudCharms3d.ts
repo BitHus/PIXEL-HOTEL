@@ -175,14 +175,14 @@ function cog(): Part[] {
   ];
 }
 
-// ACCOUNT: a blue shield with a plain doll bust (round head, no hair) on it.
-const SHIELD: readonly [number, number][] = [[0.72, 0.8], [-0.72, 0.8], [-0.72, 0.1], [-0.6, -0.38], [-0.32, -0.72], [0, -0.92], [0.32, -0.72], [0.6, -0.38], [0.72, 0.1]];
+// ACCOUNT: our own plain doll, head and shoulders (26 Dec: the shield with a figure on it was an emblem).
 function account(): Part[] {
   return [
-    { geo: ext(SHIELD, 0.14, 0.06), c: C.navy, p: [0, 0, -0.04] },
-    { geo: ext(xf(SHIELD, 0.84), 0.1, 0.04), c: C.sky, p: [0, 0.03, 0.06] },
-    { geo: sp(0.25), c: C.peach, p: [0, 0.3, 0.2], s: [1, 1, 0.6] },
-    { geo: sp(0.4), c: C.cream, p: [0, -0.34, 0.16], s: [1.05, 0.6, 0.45] },
+    { geo: rb(1.12, 1.0, 0.8, 0.3), c: C.cream, p: [0, 0.38, 0] },
+    { geo: rb(1.5, 0.66, 0.74, 0.24), c: C.sky, p: [0, -0.62, 0] },
+    { geo: rb(0.62, 0.14, 0.78, 0.05), c: C.navy, p: [0, -0.32, 0.02] },
+    { geo: sp(0.1), c: C.ink, p: [-0.24, 0.36, 0.4], s: [0.8, 1.4, 0.5] },
+    { geo: sp(0.1), c: C.ink, p: [0.24, 0.36, 0.4], s: [0.8, 1.4, 0.5] },
   ];
 }
 
@@ -202,8 +202,12 @@ export const HUD_SHAPES: Readonly<Record<string, Shape>> = {
 
 const IRON = R(C.slate, C.steel, C.silver);
 const NONE = R(C.walnut, C.oak, C.sand);
-/** HUD ICONS R15 (HI1): every HUD charm ships at 128 px (drawn at 24 to 36 CSS px with image-rendering auto: crisp on DPR 3 phones). */
-export const HUD_SIZE = 128;
+/** 26 Dec (owner: real pixel pictures in the whole UI): the HUD pictures ship as 32 px pixel art made from the 128 px bake (or the sheet) by
+ *  art-src/ui-icons/knoppen-26dec/build.py. Run that script after `icon-bake.mjs --set=hud --live`, or the smooth bake is back. */
+export const HUD_SIZE = 32;
+/** The letter and Quill (game/updateLetter3d.ts) are shown large and stay smooth bakes; the pickaxe's pixel picture is ui/pixel/icons/pickaxe.png
+ *  (iconBakeList.ts TOOL_UI writes the same file at this size). */
+const BAKE_SIZE = 128;
 /** One HUD bake item: a 128 px action charm. */
 const hud = (name: string, shape: string, ramp = NONE): BakeItem => ({ out: `ui/icons/${name}.png`, shape, ramp, size: HUD_SIZE, group: 'action' });
 /** The bake list of ?set=hud: the corner stack, the punch disc, the hotbar bag, the guide disc, the Menu tiles and the action buttons. */
@@ -211,7 +215,7 @@ export const HUD_BAKE: readonly BakeItem[] = [
   { out: 'ui/icons/worlds.png', shape: 'hud_globe', ramp: NONE, size: HUD_SIZE, group: 'action' },
   { out: 'ui/icons/catalog.png', shape: 'hud_catalog', ramp: NONE, size: HUD_SIZE, group: 'action' },
   { out: 'ui/icons/build.png', shape: 'hud_build', ramp: NONE, size: HUD_SIZE, group: 'action' },
-  { out: 'ui/icons/pickaxe.png', shape: 'pickaxe', ramp: IRON, size: HUD_SIZE, group: 'tool' },
+  { out: 'ui/icons/pickaxe.png', shape: 'pickaxe', ramp: IRON, size: BAKE_SIZE, group: 'tool' },
   // R14: the hotbar bag, the guide disc (+ the Try next tile), the Settings and Account tiles
   { out: 'ui/icons/bag.png', shape: 'hud_backpack', ramp: NONE, size: HUD_SIZE, group: 'action' },
   { out: 'ui/icons/firststeps.png', shape: 'hud_signpost', ramp: NONE, size: HUD_SIZE, group: 'action' },
@@ -231,7 +235,7 @@ export const HUD_BAKE: readonly BakeItem[] = [
   // R15: the rest of the emote wheel, so its five discs match the smile
   hud('big_smile', 'hud_big_smile'), hud('sleep', 'hud_moon'), hud('heart', TAB_CHARMS.heart![0], TAB_CHARMS.heart![1]),
   // MB-3 (13 Dec): Quill the post-pigeon (body + a separate flapping wing) and the sealed letter (game/updateLetter3d.ts)
-  hud('mail_bird', 'mail_bird'), hud('mail_wing', 'mail_wing'), hud('mail_letter', 'mail_letter'),
+  { ...hud('mail_bird', 'mail_bird'), size: BAKE_SIZE }, { ...hud('mail_wing', 'mail_wing'), size: BAKE_SIZE }, { ...hud('mail_letter', 'mail_letter'), size: BAKE_SIZE },
 ];
 /** R14 dev only (art-src, never shipped): the guide candidate that lost the 24 px silhouette test. */
 export const HUD_CANDIDATES: readonly BakeItem[] = [{ out: 'ui/icons/firststeps_steps.png', shape: 'hud_steps', ramp: NONE, size: 64, group: 'action' }];

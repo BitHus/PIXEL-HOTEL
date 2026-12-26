@@ -17,7 +17,7 @@ import { isBasicTool } from './toolNeed.ts';
 export const ALWAYS_OPEN = ['tavern', 'square', 'hotel', 'online'] as const;
 export type AlwaysOpenId = (typeof ALWAYS_OPEN)[number];
 
-export const STAGE_IDS = ['land', 'lake', 'crypt', 'mine', 'mill', 'worlds', 'commissions', 'workshop', 'quests', 'castle', 'tailor', 'book', 'cellar', 'cravings', 'skills', 'carnival', 'claw', 'photo', 'showcase', 'bench', 'trophies', 'bardsBeat', 'wishGroup'] as const;
+export const STAGE_IDS = ['land', 'lake', 'crypt', 'mine', 'dog', 'mill', 'worlds', 'commissions', 'workshop', 'quests', 'castle', 'tailor', 'book', 'cellar', 'cravings', 'skills', 'carnival', 'claw', 'photo', 'showcase', 'bench', 'trophies', 'bardsBeat', 'wishGroup'] as const;
 export type StageId = (typeof STAGE_IDS)[number];
 
 /**
@@ -101,6 +101,7 @@ export function stageFacts(state: GameState): StageFacts {
     const st = furnitureStage(i.typeId);
     if (st) used.push(st);
   }
+  if (p.dog) used.push('dog');
   if (p.cellarRoomId !== undefined && p.cellarRoomId !== null) used.push('cellar');
   if ((p.gear ?? []).some((g) => !isBasicTool(g))) used.push('workshop'); // TOOLS 21 DEC: a basic rod, axe or pickaxe is taken on the spot, not at the workshop
   if ((p.benchFound ?? []).length > 0) used.push('workshop', 'bench');

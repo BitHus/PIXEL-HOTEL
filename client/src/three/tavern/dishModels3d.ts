@@ -9,7 +9,7 @@ import { C as CHARM, taper, withCharmDetail } from '../fx/charmGeo.ts';
 import { CRUMB, cutBread, cutLoaf, doughHeap, kroketRoll, TONE } from './bakedFood3d.ts';
 import { cy, glassShell, put, skin, solid, sp, type C } from './carryKit.ts';
 import {
-  blob, board, BOARD_Y, boneIn, bowl, chunk, crust, CRUST_Y, curl, dome, fish, fishPicture, flecks, herb, hoop, leaf, lying, openCrust, PIE_Y, pieDish, plate, PLATE_Y, pot, set, SOUP_Y, sunk, veg, type Veg,
+  blob, board, BOARD_Y, boneIn, bowl, chunk, crust, CRUST_Y, curl, dome, ears, fish, fishPicture, flecks, herb, hoop, leaf, lying, openCrust, PIE_Y, pieDish, pieWedge, plate, PLATE_Y, pot, set, SOUP_Y, sunk, turnipHalf, veg, type Veg,
 } from './dishParts3d.ts';
 
 type G = THREE.Group;
@@ -30,11 +30,14 @@ const FLAT = Math.PI / 2;
 const DISHES: Readonly<Record<string, Dish>> = {
   // ---- the kitchen's first dishes ----
   roasted_turnip: (g) => {
+    // three cut halves in their own juice, the seared faces up to you, one sprig on top (sheet gerechten3d-1)
     plate(g);
-    set(veg(g, 'turnip', 0.15), -0.03, Y - 0.004, -0.02, 0.3, 0.12);
-    set(veg(g, 'turnip', 0.09, false), 0.095, Y - 0.002, 0.05, 1, 0.5);
-    dome(g, 0.045, 'orchid', -0.02, Y, 0.12, [1.1, 0.7, 0.8], 7, 2);
-    herb(g, -0.13, Y + 0.012, 0.07, 0.4);
+    put(g, new THREE.CircleGeometry(0.118, 12), solid('#a5602b', 0.85), 0, Y + 0.002, 0.012, true).rotation.x = -FLAT;
+    set(turnipHalf(g, 0.083), -0.082, Y + 0.074, 0.04, -0.75, 0, 0.36);
+    set(turnipHalf(g, 0.083), 0.082, Y + 0.074, 0.04, 0.75, 0, 0.36);
+    set(turnipHalf(g, 0.083), 0, Y + 0.088, -0.075, 0, 0, 0.42);
+    for (const [turn, lean, l, c] of [[0.35, 0.45, 0.05, 'green'], [2.8, 0.45, 0.05, 'green'], [1.55, 1.1, 0.046, 'lime'], [4.7, 0.3, 0.046, 'forest']] as const)
+      leaf(g, c, 0.034 * Math.cos(turn) * Math.cos(lean), Y + 0.1 + 0.034 * Math.sin(lean), 0.012 - 0.034 * Math.sin(turn) * Math.cos(lean), turn, lean, l, 0.68);
   },
   // ---- the kitchen chain (dough and raw krokets lie on the prep table until you collect them) ----
   dough: (g) => {
@@ -85,18 +88,20 @@ const DISHES: Readonly<Record<string, Dish>> = {
     curl(g, S + 0.02, 0.02, 0.0);
   },
   pumpkin_pie: (g) => {
-    pieDish(g);
-    openCrust(g, PIE_Y - 0.012, 'orange');
-    dome(g, 0.052, 'cream', 0, PIE_Y + 0.022, 0, [1, 0.7, 1], 8, 2);
-    put(g, new THREE.ConeGeometry(0.03, 0.05, 7), 'white', 0, PIE_Y + 0.075, 0, true);
-    curl(g, PIE_Y + 0.05, 0.07, -0.04);
+    // one thick slice, its tip to the front left (sheet gerechten3d-1)
+    plate(g);
+    set(pieWedge(g), 0, Y, 0, 0.62);
   },
   glowcap_broth: (g) => {
-    bowl(g, 'sky');
-    set(veg(g, 'glowcap', 0.11), -0.045, S - 0.02, -0.01, 0, 0.25);
-    set(veg(g, 'glowcap', 0.085), 0.06, S - 0.018, 0.035, 1, -0.3);
-    set(veg(g, 'glowcap', 0.06), 0.035, S - 0.014, -0.07, 1, 0.2);
-    curl(g, S + 0.03, 0, 0.05);
+    // a brown broth in a cup with two ears, three spotted glowcaps standing in it (sheet gerechten3d-1)
+    const cup = new THREE.Group();
+    g.add(cup);
+    bowl(cup, solid('#8a4f24', 0.85), undefined, undefined, 12);
+    ears(cup);
+    cup.scale.set(0.9, 1.12, 0.9);
+    set(veg(g, 'glowcap', 0.155), 0, S - 0.012, -0.04);
+    set(veg(g, 'glowcap', 0.115), -0.068, S - 0.008, 0.04, 1.1, 0.05);
+    set(veg(g, 'glowcap', 0.115), 0.068, S - 0.008, 0.044, 2.3, -0.05);
   },
   grilled_perch: (g) => {
     fishPlate(g, 'pebble_perch', 'tan');
@@ -482,7 +487,7 @@ const DISHES: Readonly<Record<string, Dish>> = {
   },
   lantern_feast: (g) => {
     plate(g, 'gold', 'navy', true);
-    for (const [x, z, a] of [[-0.1, -0.075, 0.5], [0.1, 0.07, 2.4]] as const) leaf(g, 'green', x, Y + 0.012, z, a, 0.1, 0.07, 0.6);
+    for (const [x, z, a] of [[-0.1, -0.075, 0.5], [0.1, 0.07, 2.4]] as const) leaf(g, 'green', x, Y + 0.014, z, a, 0.05, 0.052, 0.7);
     lying(g, 'lantern_carp', 0.33, 0, Y + 0.004, -0.02, 0.12);
     for (const [x, z, s] of [[-0.1, 0.085, 0.075], [0.0, 0.11, 0.08]] as const) set(veg(g, 'glowcap', s), x, Y - 0.002, z);
     flecks(g, Y + 0.14);
@@ -521,7 +526,11 @@ function rootRoast(g: G, id: Veg): void {
   plate(g, 'rust');
   const bit = ({ turnip: 'orchid', potato: 'tan', carrot: 'orange', onion: 'sand', beet: 'crimson', leek: 'green', honey_root: 'gold' } as Record<string, C>)[id] ?? 'clay';
   const thin = ({ carrot: 0.036, leek: 0.024, honey_root: 0.05 } as Record<string, number>)[id];
-  if (thin) {
+  if (id === 'turnip') {
+    // cut and seared like roasted_turnip, two halves
+    set(turnipHalf(g, 0.088), -0.088, Y + 0.078, -0.015, -0.6, 0, 0.36);
+    set(turnipHalf(g, 0.088), 0.092, Y + 0.078, -0.02, 0.6, 0, 0.36);
+  } else if (thin) {
     set(veg(g, id, 0.2), -0.11, Y + thin, -0.07, 0.1, -FLAT);
     set(veg(g, id, 0.16), -0.1, Y + thin * 0.8, 0.045, -0.1, -FLAT);
   } else {

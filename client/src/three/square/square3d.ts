@@ -20,6 +20,7 @@ import {
   ownedClothing,
   castleGateMid, castleGateRect, castleSquareArrival, onCastleGate, townTalkLine,
   wardrobeSpares,
+  dogCornerFront, withDogCorner,
   festivalStallFront, festivalOfVisit, withFestivalStall, type FestivalStall, doorstepTapWins,
   onRoadEnd, roadArrival, roadEndMid, roadEndRect, type Rect,
 } from '@pixel-hotel/shared';
@@ -38,6 +39,7 @@ import { createTodayPanel, TODAY_PANEL_ID, type TodayDoors } from './squareBoard
 import { createErrandPanel } from './errandPanel3d.ts';
 import { hitsPlazaSeat, seatTap } from './fountainSeats3d.ts';
 import { createWish3d } from './wish3d.ts';
+import { createDogCorner, DOG_YAW, type DogCorner3d } from '../dog/dogCorner3d.ts';
 import { createTownClock } from './townClock3d.ts';
 import { createSnowPlay3d } from './snow3d.ts';
 import { guardHail } from './joys2.ts';
@@ -144,6 +146,8 @@ export function setupSquare3d(h: Square3dHooks) {
   /** SQ10: the shut gate's line is said once per visit. */
   let gateSaid = false;
   let life: SquareLife3d | null = null;
+  /** THE DOG: Maud's corner (dog/dogCorner3d.ts), once its staged step is open. */
+  let dogCorner: DogCorner3d | null = null;
   /** TW-NPC: the last tavern reading (sign, guest timer, places) and when it was read (performance.now ms); polled every TW_POLL_MS. */
   let tavernSeen: { t: RoadTavern; at: number } | null = null;
   let tavernPollT = 0;
@@ -321,7 +325,7 @@ export function setupSquare3d(h: Square3dHooks) {
   let hail: string | null = null;
 
   const place: Place3d = {
-    claims: (ray) => !!scene && ((stalls?.pick(ray) ?? null) !== null || (stalls?.pickEvent(ray) ?? null) !== null || (life?.pick(ray) ?? null) !== null || (todayHit?.pick(ray) ?? false) || hitsPlazaSeat(ray, scene) || (life?.pickFolk(ray) ?? null) !== null || snowPlay.claims(ray) || secrets.claims(ray)),
+    claims: (ray) => !!scene && ((dogCorner?.pick(ray) ?? false) || (stalls?.pick(ray) ?? null) !== null || (stalls?.pickEvent(ray) ?? null) !== null || (life?.pick(ray) ?? null) !== null || (todayHit?.pick(ray) ?? false) || hitsPlazaSeat(ray, scene) || (life?.pickFolk(ray) ?? null) !== null || snowPlay.claims(ray) || secrets.claims(ray)),
     tap(ray: THREE.Raycaster, ground: Point | null): boolean {
       if (!scene) return false;
       const hit = stalls?.pick(ray) ?? null;
@@ -333,6 +337,13 @@ export function setupSquare3d(h: Square3dHooks) {
       const evHit = doorstepTapWins(ground) ? null : (stalls?.pickEvent(ray) ?? null);
       if (evHit) {
         talkEvent(evHit);
+        return true;
+      }
+      if (dogCorner?.pick(ray)) {
+        walkThen(dogCornerFront(), () => {
+          me.c.face(DOG_YAW);
+          void dogCorner?.meet();
+        });
         return true;
       }
       if (snowPlay.tap(ray)) return true; // D20: the snow pile / snowman
@@ -417,6 +428,7 @@ export function setupSquare3d(h: Square3dHooks) {
       if (!scene) return;
       stalls?.update(dt, t);
       life?.update(dt, t);
+      dogCorner?.update(dt, t);
       tavernPollT -= dt * 1000;
       if (tavernPollT <= 0) {
         tavernPollT = TW_POLL_MS;
@@ -467,6 +479,8 @@ export function setupSquare3d(h: Square3dHooks) {
       stalls = null;
       life?.dispose();
       life = null;
+      dogCorner?.dispose();
+      dogCorner = null;
       tavernSeen = null;
       tavernPollT = 0;
       todayHit?.dispose();
@@ -556,7 +570,8 @@ export function setupSquare3d(h: Square3dHooks) {
     const v = { ...v0, festival: festivalOfVisit(v0.festival, await api.getMidwinterStall().catch(() => null)) };
     setSquareFestival(v.festival);
     // The booth blocks walking like a stall piece (the guard's grid, the townsfolk and the snowballs read the scene).
-    const next = withFestivalStall(squareScene(big), v.festival);
+    const dogView = await api.getDog();
+    const next = withDogCorner(withFestivalStall(squareScene(big), v.festival), dogView.corner);
     const viewItems = squareViewItems(next);
     hail = await keeperHail();
     crierNews = { craving: v.board.cravingsOpen && v.board.weeks[0] ? { drink: v.board.weeks[0].drink, dish: v.board.weeks[0].dish } : null, festival: v0.festival?.name ?? null };
@@ -597,6 +612,8 @@ export function setupSquare3d(h: Square3dHooks) {
       }
     }
     life = buildSquareLife(parent, next, squareDayOf(Date.now()), await errandSeed(), townHooks);
+    dogCorner?.dispose();
+    dogCorner = dogView.corner ? createDogCorner({ api, ui: h.ui, toast, gems: h.gems, here: () => scene === next && !h.panels.open, changed: h.bagChanged }, parent, !!v.festival?.snow, dogView) : null;
     secrets.enter(next, Date.now());
     todayHit?.dispose();
     todayHit = todayBoardHit(parent);

@@ -21,7 +21,7 @@ import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { setOtherWorld, worldsLinks } from './worldsLinks.ts';
 import { setupWorldsPanel } from './worldsPanel3d.ts';
-import { setupRealm3d } from '../realm/realm3d.ts';
+import { setupRealm3d, type Realm3dHooks } from '../realm/realm3d.ts';
 import { createWayDownSlot } from '../realm/wayDown3d.ts';
 import { mineLockText } from './lockText.ts';
 import type { RoomView3d } from '../room/roomView.ts';
@@ -30,6 +30,8 @@ import type { Lake3d } from './lakePlay3d.ts';
 import type { Places3d } from './places3d.ts';
 
 export interface Runs3dHooks {
+  /** YOUR DOG: a press on it on the land (dog/dog3d.ts tapLand). */
+  petDog?: Realm3dHooks['petDog'];
   api: GameAPI;
   ui: HTMLElement;
   stage: Stage;
@@ -127,6 +129,7 @@ export function setupRuns3d(h: Runs3dHooks) {
     api, ui, stage, me, toast, popups,
     stick: h.stick,
     moveMode: h.moveMode,
+    ...(h.petDog ? { petDog: h.petDog } : {}),
     quickBreak: h.quickBreak,
     sweep: h.sweep,
     block: (kind, info) => audio3d.block(kind, info),

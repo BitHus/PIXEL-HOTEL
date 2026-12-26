@@ -549,6 +549,8 @@ export type LedgerReason =
   | 'world_return'
   // LEARNING RECIPES (recipes.ts): a recipe page bought from Morwen (gems only).
   | 'recipe'
+  // THE DOG (dog.ts): adopted for gems at the castle square, and the small common things it digs up.
+  | 'dog'
   | 'debug';
 
 export interface LedgerEntry {
@@ -637,6 +639,8 @@ export interface PlayerGifts {
   out: GiftOut[];
 }
 
+/** The adopted dog: its name, and when it last dug something up. */
+export interface PlayerDog { name: string; day: number; digs: number; at: number }
 export interface Player {
   id: number;
   name: string;
@@ -694,6 +698,8 @@ export interface Player {
   skills?: { ranks: Record<string, number>; respecs: number; tree?: 2; freeReset?: boolean };
   /** The adopted cat (step 9g-2, save 28): null until the pet basket is used. Only the name is saved; the cat's place is not. */
   pet: { name: string } | null;
+  /** THE DOG (SAVE 79, dog.ts): null until you adopt it at the castle square. day / digs = the UTC day of its last find and how many that day. */
+  dog: PlayerDog | null;
   /** LEARNING RECIPES (SAVE 74, recipeKnown.ts): the recipe ids this player can make. An older save keeps every recipe there was. */
   recipes: string[];
   /** The pages on the table of a renown step until one is taken (recipes.ts chooseRecipe). Missing = none. */

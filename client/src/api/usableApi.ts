@@ -1,6 +1,7 @@
 // LocalGameAPI helpers: usable furniture and the cat (step 9g-2). One area, like the other *Api files.
 
-import { renamePet, useItem, type UseResult } from '@pixel-hotel/shared';
+import { adoptDog, dogDig, dogView, renameDog, renamePet, useItem, type DogPlace, type DogProblem, type MaterialId, type UseResult } from '@pixel-hotel/shared';
+import { stagingOn } from './stageFlag.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 
 export const usableApi = {
@@ -19,4 +20,25 @@ export const usableApi = {
     h.commit(next);
     return true;
   },
+
+  // THE DOG (shared dog.ts).
+  async adoptDog(h: LocalGameAPI, name: string): Promise<{ name: string } | { problem: DogProblem }> {
+    const r = adoptDog(h.state, name, h.now(), stagingOn());
+    if ('problem' in r) return r;
+    h.commit(r.state);
+    return { name: r.name };
+  },
+  async renameDog(h: LocalGameAPI, name: string): Promise<boolean> {
+    const next = renameDog(h.state, name);
+    if (!next) return false;
+    h.commit(next);
+    return true;
+  },
+  async dogDig(h: LocalGameAPI, place: DogPlace): Promise<MaterialId | null> {
+    const r = dogDig(h.state, place, h.now(), h.rng);
+    if (!r) return null;
+    h.commit(r.state);
+    return r.item;
+  },
+  dogView: (h: LocalGameAPI) => dogView(h.state, h.now(), stagingOn()),
 };

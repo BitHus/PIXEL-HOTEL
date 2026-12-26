@@ -513,6 +513,9 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // 72 -> 73 (OWN WORLDS, 23 Dec): GameState.worlds, empty (worlds.ts). The home land stays GameState.realm, untouched. One block (world_lock,
   // no seed): an older build would drop it and the worlds (OLD CLIENT GUARD, saveIds.test.ts).
   72: (state) => (isObject(state) && state.worlds === undefined ? { ...state, worlds: emptyWorlds() } : state),
+  // 78 -> 79 (THE DOG, 26 Dec): Player.dog = null (nobody adopted yet; dog.ts). Nothing an older save holds changes; an older build would keep
+  // the field but not know the dog, so it must not save over it.
+  78: (state) => (isObject(state) && isObject(state.player) && state.player.dog === undefined ? { ...state, player: { ...state.player, dog: null } } : state),
   // 77 -> 78 (BIG CASKS, 25 Dec): no shape change. One furniture type (cellar_cask, a loose cask with one ripening place): an older build
   // would drop the piece (OLD CLIENT GUARD, saveIds.test.ts). Racks, their spot and what ripens in them (keyed by uid) stay exactly.
   77: (state) => state,

@@ -170,6 +170,8 @@ export interface InputRouter3dHooks {
   lake: Lake3d;
   places: Places3d;
   cat: Cat3d;
+  /** YOUR DOG (dog/dog3d.ts): a tap pets it. */
+  dog?: { tap(ray: THREE.Raycaster): boolean };
   /** STORY 23 DEC (game/progress3d.ts): a tap on the cold hearth or the resting frog; true = taken. */
   story?(at: Screen): boolean;
   usables: ItemUse3d;
@@ -295,7 +297,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       h.tapOrderDisc(guestId);
       return true;
     }
-    if (cat.tap(rayAt(at))) return true;
+    if (cat.tap(rayAt(at)) || h.dog?.tap(rayAt(at))) return true;
     // STORY 23 DEC: the cold hearth while its step is on, and the frog at home beside it.
     if (h.story?.(at)) return true;
     // F8: another player under the finger (exact ray, before the forgiveness aims at a usable thing).

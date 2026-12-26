@@ -3356,7 +3356,7 @@
     "appeal": 2,
     "w": 32,
     "d": 32,
-    "height": 36,
+    "height": 56,
     "blocks": true,
     "sittable": false,
     "surface": false,
@@ -3391,9 +3391,9 @@
           "dx": -15,
           "dy": 0,
           "w": 30,
-          "d": 30,
+          "d": 26,
           "z": 8,
-          "h": 28,
+          "h": 22,
           "color": 4
         }
       ]
@@ -3401,8 +3401,8 @@
     "icon": {
       "shape": "barrel",
       "colors": [
-        "walnut",
-        "silver"
+        "oak",
+        "slate"
       ]
     }
   },
