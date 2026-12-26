@@ -193,41 +193,6 @@ function heartwoodThrone(g: THREE.Group, w: number, d: number): void {
   for (const s of [-1, 1]) rb(g, 0.06, 0.9, 0.03, 'gold', s * w * 0.13, 0.7, -d * 0.3 + 0.14, 0.012);
 }
 
-/** Brass banister post: a fat oak plinth, a thick brass shaft with two collars and a big navy glass ball with a glint. */
-function brassPost(g: THREE.Group): void {
-  rb(g, 0.46, 0.14, 0.46, 'oak', 0, 0, 0, 0.05);
-  rb(g, 0.36, 0.05, 0.36, 'sand', 0, 0.13, 0, 0.02);
-  cy(g, 0.11, 0.15, 0.12, brass(), 0, 0.17, 0, 12);
-  cy(g, 0.085, 0.095, 0.54, brass(), 0, 0.29, 0, 12);
-  for (const y of [0.44, 0.66]) ring(g, 0.1, 0.03, brass(), 0, y, 0, 12);
-  cy(g, 0.13, 0.085, 0.07, brass(), 0, 0.82, 0, 12);
-  sph(g, 0.16, glass('navy', 0.88), 0, 1.02, 0);
-  dot(g, 0.04, glow('white', 1.3), -0.06, 1.1, 0.08);
-  dot(g, 0.028, glow('cyan', 1.2), 0.06, 0.96, 0.1);
-  // ICONS R12: a fat crimson rope swag hooked under the ball and sagging out to a brass clip (a post alone read as a lamp).
-  const pts: [number, number, number][] = [];
-  for (let i = 0; i <= 5; i++) {
-    const t = i / 5;
-    pts.push([0.1 + t * 0.26, 0.8 - Math.sin(t * Math.PI * 0.8) * 0.36, -0.02 - t * 0.3]);
-  }
-  for (let i = 0; i < 5; i++) rod(g, pts[i]!, pts[i + 1]!, 0.06, 'crimson', 6);
-  for (let i = 1; i < 5; i++) sph(g, 0.06, 'crimson', ...pts[i]!);
-  ring(g, 0.07, 0.028, brass(), 0.1, 0.82, -0.02, 8);
-  const end = pts[5]!;
-  sph(g, 0.065, brass(), end[0], end[1], end[2]);
-}
-
-/** Step block: two oak steps (0.3 and 0.6 high, as before) with rounded noses, a sand tread strip and a clay riser panel. */
-function stepBlock(g: THREE.Group): void {
-  rb(g, 0.94, 0.3, 0.94, 'oak', 0, 0, 0, 0.045);
-  rb(g, 0.94, 0.3, 0.47, 'oak', 0, 0.3, -0.235, 0.045);
-  for (const [y, z] of [[0.27, 0.44], [0.57, -0.03]] as const) {
-    rb(g, 0.98, 0.06, 0.1, 'sand', 0, y - 0.025, z, 0.025);
-    rb(g, 0.66, 0.15, 0.03, 'clay', 0, y - 0.21, z + 0.02, 0.012);
-  }
-  for (const s of [-1, 1]) bx(g, 0.03, 0.02, 0.9, 'walnut', s * 0.44, 0, 0, 0);
-}
-
 /** Round 3 (2 Dec): the rebuilt pieces by furniture type id. */
 export const CHUNKY3_MODELS: Record<string, Build> = {
   gumdrop_lamp: gumdropLamp,
@@ -237,6 +202,4 @@ export const CHUNKY3_MODELS: Record<string, Build> = {
   grand_jelly_throne: grandJellyThrone,
   brick_oven: (g, w) => brickOven(g, w),
   heartwood_throne: heartwoodThrone,
-  brass_post: brassPost,
-  step_block: stepBlock,
 };

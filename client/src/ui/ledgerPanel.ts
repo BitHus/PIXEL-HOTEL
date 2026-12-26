@@ -33,7 +33,7 @@ export function createLedgerPanel(parent: HTMLElement, hooks: { openRack(uid: nu
         b.addEventListener('click', () => hooks.openRack(r.rackUid, r.slot));
         slate.append(b);
       }
-      if (!l.rows.length) slate.append(el('div', 'ledger-empty', 'No cask is ripening. Fill one on the keg rack.'));
+      if (!l.rows.length) slate.append(el('div', 'ledger-empty', 'No cask is ripening. Fill one in the cellar.'));
       if (l.beds) slate.append(line(materialIconUrl('brown_cap'), bedsLine(l.beds)));
       const foot = el('div', 'ledger-foot');
       if (l.waiting) foot.append(el('span', '', waitingLine(l.waiting)));

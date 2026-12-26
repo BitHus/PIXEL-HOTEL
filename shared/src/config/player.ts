@@ -32,12 +32,12 @@ export const BAG_COLUMNS = 9;
 export const BAG_COLUMNS_PHONE = 6;
 /** Version of the save format. Bump it (and add a migration in save.ts) when GameState changes, AND when a new block, furniture, seed or
  *  tree id is added (an older build's save repair drops ids it does not know, then saves over the newer save: saveIds.test.ts). */
-export const SAVE_VERSION = 77;
+export const SAVE_VERSION = 78;
 /** CODE HEALTH 5: tavern-event saves are coalesced into one write per this window (ms); hide, pagehide, import, export and confirmStarted write at once. */
 export const SAVE_COALESCE_MS = 500;
 /**
  * CEL-1 (docs/PLAN-CELLAR.md; all PROPOSALS, the owner said use them): the cellar is built with gold at player level CELLAR_UNLOCK_LEVEL,
- * includes one free keg rack, upgrades cost CELLAR_UPGRADE_COST (level 2, 3), racks allowed per cellar level CELLAR_RACK_MAX_BY_LEVEL. Used from CEL-4.
+ * includes two free cellar casks (25 Dec; before: one keg rack), upgrades cost CELLAR_UPGRADE_COST (level 2, 3), racks allowed per cellar level CELLAR_RACK_MAX_BY_LEVEL. Used from CEL-4.
  */
 export const CELLAR_BUILD_COST = 300;
 export const CELLAR_UNLOCK_LEVEL = 2;

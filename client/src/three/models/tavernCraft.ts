@@ -43,11 +43,11 @@ function caskR(y: number): number {
  * A stave cask, 0.905 high at scale 1 (foot at 0): every stave its own tone, iron hoops with rivets, a boarded head sunk in the rim.
  * `slim` = fewer hoops and sides, for casks that lie in a stack.
  */
-export function caskOf(c: Craft, tone: Tone = 'oak', slim = false, hoops: readonly (readonly [number, number])[] = slim ? [[0.1, 0.19], [0.69, 0.78]] : [[0.05, 0.13], [0.27, 0.35], [0.55, 0.63], [0.76, 0.84]]): void {
+export function caskOf(c: Craft, tone: Tone = 'oak', slim = false, hoops: readonly (readonly [number, number])[] = slim ? [[0.1, 0.19], [0.69, 0.78]] : [[0.05, 0.13], [0.27, 0.35], [0.55, 0.63], [0.76, 0.84]], iron: Tone = 'petrol'): void {
   const n = slim ? 12 : 14;
   c.turn([[0, 0], ...belly, [0, 0.885]], n, tone, 0, 0, 0, { staves: true, boards: 4, tones: ['oak', ...belly.slice(1).map(() => tone), 'honey'] });
   c.turn([[0.336, 0.86], [0.352, 0.905], [0.3, 0.905], [0.296, 0.883]], n, 'chestnut', 0, 0, 0, { trim: true });
-  for (const [y0, y1] of hoops) c.band(caskR(y0) + 0.004, y0, y1, 0.014, n, 'petrol', 0, 0, 0, caskR(y1) + 0.004);
+  for (const [y0, y1] of hoops) c.band(caskR(y0) + 0.004, y0, y1, 0.014, n, iron, 0, 0, 0, caskR(y1) + 0.004);
   if (slim) return;
   for (const [y0, y1] of hoops.length > 2 ? hoops.slice(1, 3) : hoops) for (const a of [0.45, 2.7, 4.6]) {
     const y = (y0 + y1) / 2;
@@ -112,62 +112,98 @@ function lying(c: Craft, x: number, y: number, zf: number, s: number, tone: Tone
 }
 
 /**
- * THE KEG RACK (25 Dec, sheet meubelplaatjes-v2): a heavy post frame with iron corner blocks and iron feet, two big casks with taps in it. The rack
- * holds THREE casks (CASK_SLOTS), so the third lies on the top rails, a size smaller, and stays as readable as the other two. Centre, scale and front
- * head of [lower, upper, the skill's hand keg beside it]; tavern/caskHeads3d.ts puts the heads there.
+ * THE BIG CASKS (25 Dec, sheet grote-vaten; owner: "a cask comes almost to your chin"): 1.0 thick over the hoops (two stand side by side in two cells),
+ * 1.08 long, its top 1.1 above the floor beside a doll of 1.3. One loose on a trestle (cellar_cask), or three on the stand of the keg rack in the same two
+ * cells as ever, the third nested in the hollow of the two. The back stands at the wall, so the front looks 0.1 (its tap 0.25) over the cell's edge.
+ * Middle and front rim of every place; tavern/caskHeads3d.ts puts the stages there. `keg` = the small one of the 'Cellar racks' skill, in the
+ * hollow at the right of the upper cask.
  */
-export const RACK_CASKS = { lower: { x: 0.39, y: 0.755, s: 0.92, z: 0.4 }, upper: { x: 0, y: 1.555, s: 0.78, z: 0.38 }, keg: { x: 0.56, y: 1.485, s: 0.4, z: 0.3 } } as const;
-/** The top of the rails the upper casks lie on. */
-export const RACK_TOP = 1.28;
-/** A lying cask, its axis along z: boarded heads sunk in a rim at BOTH ends, two broad iron hoops, a stubby iron tap. */
-function rackCask(c: Craft, x: number, k: { y: number; s: number; z: number }): void {
-  const n = 12;
-  c.at([x, k.y, k.z - 0.905 * k.s], [Math.PI / 2, Math.PI / 2, 0], k.s, () => {
-    c.turn([[0, 0], ...belly, [0, 0.885]], n, 'oak', 0, 0, 0, { staves: true, boards: 4, tones: ['castleOak', ...belly.slice(1).map(() => 'oak' as const), 'castleOak'] });
-    c.turn([[0.336, 0.86], [0.352, 0.905], [0.274, 0.905], [0.27, 0.883]], n, 'vatOak', 0, 0, 0, { trim: true });
-    c.turn([[0.27, 0.002], [0.274, -0.022], [0.352, -0.022], [0.338, 0.03]], n, 'vatOak', 0, 0, 0, { trim: true });
-    for (const [y0, y1] of [[0.1, 0.21], [0.67, 0.78]] as const) c.band(caskR(y0) + 0.004, y0, y1, 0.018, n, 'castLit', 0, 0, 0, caskR(y1) + 0.004);
-    // The seams of the head boards, upright, on the back as on the front.
-    const seams = (): void => { for (const z of k === RACK_CASKS.lower ? [-0.155, 0, 0.155] : [-0.1, 0.1]) c.strip(z ? 0.44 : 0.54, 0.016, 'walnut', 0, 0.004, z); };
-    c.at([0, 0, 0], [Math.PI, 0, 0], 1, seams);
-    c.at([0, 0.885, 0], [0, 0, 0], 1, seams);
+export const BIG_CASK = { r: 0.5, front: 0.6, y: 0.6 } as const;
+const NEST = BIG_CASK.y + 2 * BIG_CASK.r * Math.sin(Math.PI / 3);
+export const RACK_CASKS = { lower: { x: 0.5, y: BIG_CASK.y }, upper: { x: 0, y: NEST }, keg: { x: 0.674, y: 1.278, s: 0.45, z: 0.5 } } as const;
+const BIG: readonly (readonly [number, number])[] = [[0.425, 0.01], [0.467, 0.27], [0.482, 0.53], [0.467, 0.79], [0.425, 1.05]];
+function bigR(y: number): number {
+  const i = Math.max(1, BIG.findIndex((p) => p[1] >= y));
+  const [a, b] = [BIG[i - 1]!, BIG[i]!];
+  return a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]);
+}
+/** One big cask on its side: boarded heads sunk in a thick raised rim at BOTH ends, four dark iron hoops, a bung on top, a pewter tap with a blank slate tag. */
+function bigCask(c: Craft, x: number, y: number, n: number, rivets: boolean): void {
+  c.at([x, y, BIG_CASK.front - 1.085], [Math.PI / 2, Math.PI / 2, 0], 1, () => {
+    // On the stand the belly is one flat run between the two middle hoops: the triangles pay for its mugs.
+    const belly = rivets ? BIG : BIG.filter((_, i) => i !== 2);
+    c.turn([[0, 0.01], ...belly, [0, 1.05]], n, 'oak', 0, 0, 0, { staves: true, boards: 6, tones: ['castleOak', ...belly.slice(1).map((): Tone => 'oak'), 'castleOak'] });
+    c.turn([[0.436, 1.0], [0.448, 1.085], [0.35, 1.085], [0.338, 1.05]], n, 'vatOak', 0, 0, 0, { trim: true });
+    c.turn([[0.35, 0], [0.448, 0], [0.436, 0.08]], n, 'vatOak', 0, 0, 0, { trim: true });
+    for (const [y0, y1] of [[0.12, 0.2], [0.33, 0.42], [0.65, 0.74], [0.87, 0.95]] as const) {
+      c.band(bigR(y0), y0, y1, 0.02, n, 'cast', 0, 0, 0, bigR(y1));
+      if (!rivets) continue;
+      for (let k = 0; k < n; k += 3) {
+        const a = ((k + 1) / n) * Math.PI * 2;
+        const m = (y0 + y1) / 2;
+        const r = (bigR(m) + 0.02) * Math.cos(Math.PI / n);
+        c.stud([Math.cos(a) * r, m, Math.sin(a) * r], [Math.cos(a), 0, Math.sin(a)], 0.022, 'castLit');
+      }
+    }
+    if (rivets) for (const [y0, turn] of [[0.01, Math.PI], [1.05, 0]] as const) {
+      // The seams of the head boards, front and back (on the stand the board tones alone do it).
+      c.at([0, y0, 0], [turn, 0, 0], 1, () => { for (const z of [-0.2, -0.07, 0.07, 0.2]) c.strip(2 * Math.sqrt(0.335 ** 2 - z * z), 0.012, 'walnut', 0, 0.004, z); });
+    }
   });
-  const t = 0.55 + 0.45 * (k.s / 0.92);
-  c.at([x, k.y - 0.24 * k.s, k.z - 0.02], [0, 0, 0], t, () => {
-    c.tube([[0, 0, 0], [0, 0, 0.085], [0, -0.035, 0.112], [0, -0.155, 0.112]], 0.052, 'castTop', 5);
-    c.board(0.056, 0.1, 0.05, 'castTop', 0, 0.02, 0.085, { edge: 0 });
-    c.board(0.25, 0.066, 0.07, 'castTop', 0, 0.105, 0.085, { edge: 0 });
+  c.turn([[0.075, 0], [0.068, 0.07], [0, 0.07]], rivets ? 8 : 6, 'vatOak', x, y + (rivets ? 0.475 : 0.45), 0.055);
+  // The tap, low on the head; its tag is a bare piece of slate on a cord.
+  c.at([x, y - 0.17, BIG_CASK.front - 0.045], [0, 0, 0], 1, () => {
+    c.tube([[0, 0, 0], [0, 0, 0.11], [0, -0.03, 0.14], [0, -0.12, 0.14]], 0.04, 'castTop', rivets ? 6 : 5);
+    c.board(0.045, 0.1, 0.045, 'castTop', 0, 0.02, 0.1, { edge: 0 });
+    c.board(0.2, 0.05, 0.055, 'castTop', 0, 0.1, 0.1, { edge: 0 });
+    c.beam([0.03, 0.02, 0.1], [0.12, -0.05, 0.075], 0.014, 0.014, 'sack', { edge: 0, trim: true });
+    c.board(0.1, 0.12, 0.022, 'cast', 0.13, -0.17, 0.07, { edge: 0 });
   });
 }
-function kegRack(g: THREE.Group, w: number): void {
+/** A sawn chock that keeps a cask from rolling: it follows the round of a cask at (x, 0.6), on the side `s`. */
+function chock(c: Craft, x: number, s: number, z: number, t: number, foot: number, edge = 0): void {
+  const at = (dx: number): readonly [number, number] => [x + s * dx, BIG_CASK.y - Math.sqrt(0.462 ** 2 - dx * dx)];
+  c.sawn([[x + s * 0.3, foot], [x + s * 0.5, foot], [x + s * 0.5, 0.4], at(0.43), at(0.36)], t, 'vatOak', 0, 0, z, { edge, grain: 'x' });
+}
+function cellarCask(g: THREE.Group): void {
+  const c = new Craft();
+  for (const s of [-1, 1]) {
+    for (const z of [-0.33, 0.4]) {
+      c.board(0.27, 0.15, 0.25, 'stone', s * 0.35, 0, z, { edge: 0.03, taper: [0.78, 0.82] });
+      chock(c, 0, s, z, 0.2, 0.24, 0.02);
+    }
+    c.board(0.17, 0.14, 1.0, 'castleOak', s * 0.38, 0.13, 0.03, { edge: 0.025 });
+    c.stud([s * 0.465, 0.2, 0.36], [s, 0, 0], 0.035, 'castLit');
+    c.stud([s * 0.465, 0.2, -0.3], [s, 0, 0], 0.035, 'castLit');
+  }
+  for (const z of [-0.36, 0.42]) c.board(0.66, 0.12, 0.13, 'castleOak', 0, 0.08, z, { edge: 0.02 });
+  bigCask(c, 0, BIG_CASK.y, 18, true);
+  plainMug(c, 0.02, 0, 0.7, 'oak', 0.95, -0.5);
+  c.band(0.088, 0.075, 0.115, 0.012, 8, 'cast', 0.02, 0, 0.7, 0.086);
+  c.finish(g);
+}
+function kegRack(g: THREE.Group): void {
   const c = new Craft();
   const { lower, upper } = RACK_CASKS;
-  const px = w / 2 - 0.135; // the posts' middle
-  const pz = 0.255;
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      c.board(0.36, 0.2, 0.33, 'castLit', sx * (px - 0.05), 0, sz * (pz - 0.005), { edge: 0.035, taper: [0.8, 0.84] });
-      // The wooden block the rails meet in, on the foot. (The posts and rails at the back have no cut edge: that pays for the blocks.)
-      c.board(0.25, 0.2, 0.24, 'chestnut', sx * px, 0.19, sz * pz, { edge: 0.03 });
-      c.board(0.19, 1.0, 0.18, 'chestnut', sx * px, 0.18, sz * pz, { edge: sz > 0 ? 0.025 : 0 });
-      c.board(0.26, 0.25, 0.25, 'castLit', sx * px, 1.115, sz * pz, { edge: 0.035 });
-      c.stud([sx * px, 1.24, sz * (pz + 0.124)], [0, 0, sz], 0.045, 'castTop');
-      c.stud([sx * (px + 0.129), 1.24, sz * pz], [sx, 0, 0], 0.045, 'castTop');
-      // The K of the side: from the corners to the middle of the back post.
-      c.beam([sx * (px + sz * 0.008), sz > 0 ? 1.08 : 0.42, 0.2], [sx * (px + sz * 0.008), 0.75, -0.2], 0.09, 0.09, 'oak', { edge: 0 });
+  for (const z of [-0.36, 0.42]) {
+    const front = z > 0;
+    c.board(1.96, 0.17, 0.16, 'castleOak', 0, 0.12, z, { edge: 0 });
+    for (const s of [-1, 1]) {
+      c.board(0.3, 0.14, 0.26, 'stone', s * 0.82, 0, z, { edge: front ? 0.03 : 0, taper: [0.8, 0.82] });
+      chock(c, s * lower.x, s, z, 0.17, 0.27);
+      // The wedges of the upper cask, in the hollow between it and the one below.
+      c.sawn([[s * 0.25, 1.03], [s * 0.53, 1.09], [s * 0.45, 1.25]], 0.14, 'vatOak', 0, 0, z * 0.7, { edge: 0, grain: 'x' });
     }
-    c.board(0.17, 0.16, 0.42, 'chestnut', sx * px, 0.2, 0, { edge: 0 });
-    c.board(0.16, 0.14, 0.4, 'chestnut', sx * px, 1.13, 0, { edge: 0 });
+    // One block between the two lower casks.
+    if (front) c.sawn([[-0.2, 0.27], [0.2, 0.27], [0.1, 0.38], [-0.1, 0.38]], 0.15, 'vatOak', 0, 0, z, { edge: 0, grain: 'x' });
   }
-  for (const z of [-pz, pz]) {
-    c.board(2 * px - 0.1, 0.18, 0.17, 'chestnut', 0, 0.2, z, { edge: z > 0 ? 0.025 : 0 });
-    c.board(2 * px - 0.1, 0.15, 0.17, 'chestnut', 0, RACK_TOP - 0.15, z, { edge: z > 0 ? 0.025 : 0 });
-    // The saddle the third cask lies in.
-    const bow = [-0.22, -0.11, 0, 0.11, 0.22].map((x) => [x, upper.y - Math.sqrt((0.375 * upper.s) ** 2 - x * x) - RACK_TOP + 0.012] as const);
-    c.sawn([[-0.29, -0.01], [0.29, -0.01], [0.26, bow[4]![1]], ...[...bow].reverse(), [-0.26, bow[0]![1]]], 0.11, 'oak', 0, RACK_TOP, z * 0.78, { edge: 0, grain: 'x' });
-  }
-  for (const s of [-1, 1]) rackCask(c, s * lower.x, lower);
-  rackCask(c, upper.x, upper);
+  for (const s of [-1, 1]) bigCask(c, s * lower.x, lower.y, 14, false);
+  bigCask(c, upper.x, upper.y, 14, false);
+  // A mug under each low tap (the sheet's third would hang in the air).
+  for (const s of [-1, 1]) c.at([s * lower.x + 0.02, 0, 0.7], [0, -0.5, 0], 1, () => {
+    c.turn([[0.095, 0], [0.091, 0.055], [0.085, 0.19], [0, 0.17]], 6, 'oak', 0, 0, 0, { tones: ['cast', 'oak', 'dark'] });
+    c.board(0.07, 0.11, 0.035, 'oak', 0.115, 0.045, 0, { edge: 0 });
+  });
   c.finish(g);
 }
 function kegStack(g: THREE.Group): void {
@@ -687,7 +723,8 @@ export const TAVERN_CRAFT_MODELS: Record<string, Build> = {
   bard_stool: bardStool,
   farm_barrel: farmBarrel,
   barrel_table: barrelTable,
-  keg_rack: (g, w) => kegRack(g, w),
+  keg_rack: kegRack,
+  cellar_cask: cellarCask,
   keg_stack: kegStack,
   bar: (g) => barRun(g, 1, 'bar'),
   counter: (g, w) => barRun(g, w, 'counter'),

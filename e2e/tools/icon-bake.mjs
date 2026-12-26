@@ -58,5 +58,6 @@ if (live) {
   if (rest.length) execFileSync('python', ['art-src/ui-icons/pixel-24dec/build.py', ...rest]);
   // The four tavern stations are drawn on the grid (25 Dec): put the drawing back over the bake.
   if (rest.some((i) => ['keg_rack', 'brewing_barrel', 'stove', 'bar'].includes(i))) execFileSync('python', ['art-src/ui-icons/stations-25dec/build.py']);
+  if (rest.some((i) => ['straw_bale', 'stair_runner'].includes(i))) execFileSync('python', ['art-src/ui-icons/shop-25dec/build.py']);
 }
 console.log(`${n} icons baked${live ? ' and shipped' : ''} -> ${DIR}`);

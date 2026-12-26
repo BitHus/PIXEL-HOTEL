@@ -39,6 +39,8 @@ export interface Stick3d {
   own(e: PointerEvent): boolean;
   /** The stick's screen vector now (m = 0 when nobody holds it). */
   readonly vec: StickVec;
+  /** TWIST OR WALK (gestures.ts pairVerdict): while true the stick neither walks nor shows; false = it goes on from where the thumb is. */
+  wait(on: boolean): void;
   /** Lets go (a panel opened, a run started, the phone was turned, the mode changed). */
   release(): void;
   /** Per frame: the faint resting ring shows where the thumb goes (touch seen, stick on, allowed). */
@@ -59,9 +61,10 @@ export function createStick3d(canvas: HTMLElement, ui: HTMLElement, h: Stick3dHo
   ui.append(rest, baseEl, thumbEl);
 
   let sawTouch = matchMedia('(pointer: coarse)').matches;
-  let held: { id: number; start: Screen; t: number; stamp: number; base: Screen; moved: boolean; shown: boolean; thumbs: ThumbCtx | null; lastPush: number } | null = null;
+  let held: { id: number; start: Screen; t: number; stamp: number; base: Screen; last: Screen; moved: boolean; shown: boolean; thumbs: ThumbCtx | null; lastPush: number } | null = null;
   let showTimer = 0;
   let vec: StickVec = NO_STICK;
+  let waiting = false;
   const put = (el: HTMLElement, p: Screen): void => {
     el.style.transform = `translate(${p.x}px, ${p.y}px)`;
   };
@@ -73,6 +76,7 @@ export function createStick3d(canvas: HTMLElement, ui: HTMLElement, h: Stick3dHo
   const release = (): void => {
     window.clearTimeout(showTimer);
     held = null;
+    waiting = false;
     vec = NO_STICK;
     show(null, null);
   };
@@ -91,7 +95,8 @@ export function createStick3d(canvas: HTMLElement, ui: HTMLElement, h: Stick3dHo
     const at = { x: e.clientX, y: e.clientY };
     if (Math.hypot(at.x - held.start.x, at.y - held.start.y) >= TAP_MOVE_PX) held.moved = true;
     // AUDIT 2 DEC: the stick only shows (and steers) once the thumb drags or holds; a quick tap never flashes a ring.
-    if (!held.moved && !held.shown) return;
+    held.last = at;
+    if (waiting || (!held.moved && !held.shown)) return;
     if (!held.shown) h.engaged?.();
     held.shown = true;
     push(at);
@@ -132,11 +137,11 @@ export function createStick3d(canvas: HTMLElement, ui: HTMLElement, h: Stick3dHo
       if (thumbs ? zoneOf(e.clientX, e.clientY, thumbs) !== 'move' : !inStickZone(e.clientX, e.clientY, innerWidth, innerHeight)) return false;
       const at = { x: e.clientX, y: e.clientY };
       const now = performance.now();
-      held = { id: e.pointerId, start: at, t: now, stamp: e.timeStamp, base: at, moved: false, shown: false, thumbs, lastPush: now };
+      held = { id: e.pointerId, start: at, t: now, stamp: e.timeStamp, base: at, last: at, moved: false, shown: false, thumbs, lastPush: now };
       const id = e.pointerId;
       // A still hold past the tap time shows the stick where the thumb rests (ready to drag).
       showTimer = window.setTimeout(() => {
-        if (!held || held.id !== id || held.shown) return;
+        if (!held || held.id !== id || held.shown || waiting) return;
         held.shown = true;
         h.engaged?.();
         show(held.base, held.base);
@@ -145,6 +150,18 @@ export function createStick3d(canvas: HTMLElement, ui: HTMLElement, h: Stick3dHo
     },
     get vec() {
       return vec;
+    },
+    wait(on) {
+      if (waiting === on || (on && !held)) return;
+      waiting = on;
+      if (on) {
+        vec = NO_STICK;
+        return show(null, null);
+      }
+      if (!held?.moved) return;
+      if (!held.shown) h.engaged?.();
+      held.shown = true;
+      push(held.last);
     },
     release,
     frame() {

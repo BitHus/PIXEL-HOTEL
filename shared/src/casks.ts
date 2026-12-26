@@ -1,11 +1,11 @@
-// Casks (step K2): the keg rack (FurnitureType.casks) holds CASK_SLOTS casks. A cask is a batch of FRESH mugs of one brewed drink put in from the bag; it
+// Casks (step K2): the keg rack (FurnitureType.casks) holds CASK_SLOTS casks, the loose cellar cask (25 Dec, FurnitureType.caskSlots) one. A cask is a batch of FRESH mugs of one brewed drink put in from the bag; it
 // ripens in REAL TIME (the time is passed in; a closed game counts) and becomes AGED, then VINTAGE (config RIPEN_AFTER_MIN by the rank of the plain
 // drink). Collecting gives the mugs at their CURRENT tier (fresh when too early) and frees the slot. Nothing is collected by itself. The tier items are
 // plain drink ids (`root_ale_aged`, materials.ts), so taps, the menu, the ledger and the Book work with them unchanged. Mugs move through applyChange
 // (ledger 'cask_fill' and 'cask_collect').
 
 import { RESERVE_MIN_CELLAR_LEVEL, RIPEN_AFTER_MIN } from './config.ts';
-import { bonusesOf, caskSlotsOf, ripenScaled } from './skillRules.ts';
+import { bonusesOf, caskSlotsOn, ripenScaled } from './skillRules.ts';
 import type { Bonuses } from './stats.ts';
 import { getFurnitureType } from './furniture.ts';
 import { cellarRoomIds, inRooms } from './workRooms.ts';
@@ -26,13 +26,19 @@ export interface Cask {
 
 export type CaskTier = 'fresh' | DrinkTier;
 
-/** The keg racks placed in the tavern, in uid order. */
+/** The keg racks and loose cellar casks placed in the tavern, in uid order. */
 export function kegRacks(items: readonly FurnitureItem[], roomId: number | readonly number[]): FurnitureItem[] {
   return items.filter((i) => inRooms(i.roomId, roomId) && getFurnitureType(i.typeId).casks === true).sort((a, b) => a.uid - b.uid);
 }
 
 function rackPlaced(state: GameState, uid: number): boolean {
   return kegRacks(state.items, cellarRoomIds(state)).some((i) => i.uid === uid);
+}
+
+/** The places of the placed or stored piece with this uid (0 = no such piece). */
+function slotsAt(state: GameState, uid: number): number {
+  const it = state.items.find((i) => i.uid === uid);
+  return it ? caskSlotsOn(getFurnitureType(it.typeId), bonusesOf(state.player)) : 0;
 }
 
 function withCasks(state: GameState, casks: Cask[]): GameState {
@@ -88,7 +94,7 @@ export function caskItem(cask: Cask, at: number, cap: CaskCap = 'reserve', b?: B
  * or the bag has fewer.
  */
 export function fillCask(state: GameState, rackUid: number, slot: number, drink: string, qty: number, at: number): GameState | null {
-  if (!isBaseDrinkId(drink) || !Number.isInteger(slot) || slot < 0 || slot >= caskSlotsOf(bonusesOf(state.player)) || !rackPlaced(state, rackUid)) return null;
+  if (!isBaseDrinkId(drink) || !Number.isInteger(slot) || slot < 0 || slot >= slotsAt(state, rackUid) || !rackPlaced(state, rackUid)) return null;
   if (!Number.isInteger(qty) || qty < 1 || qty > getDrinkType(drink).mugs || caskOf(state.tavern.casks, rackUid, slot)) return null;
   const paid = applyChange(state, { reason: 'cask_fill', materials: { [drink]: -qty }, note: `cask: ${qty} x ${drink}` }, at);
   return paid && withCasks(paid, [...paid.tavern.casks, { rackUid, slot, drink, mugs: qty, startedAt: at }]);
@@ -124,7 +130,7 @@ export interface CaskView {
 export function caskViews(state: GameState, at: number): CaskView[] {
   const out: CaskView[] = [];
   for (const rack of kegRacks(state.items, cellarRoomIds(state))) {
-    const slots = Math.max(caskSlotsOf(bonusesOf(state.player)), ...state.tavern.casks.filter((c) => c.rackUid === rack.uid).map((c) => c.slot + 1)); // a cask above the slots (after a respec) stays visible
+    const slots = Math.max(slotsAt(state, rack.uid), ...state.tavern.casks.filter((c) => c.rackUid === rack.uid).map((c) => c.slot + 1)); // a cask above the slots (after a respec) stays visible
     for (let slot = 0; slot < slots; slot++) {
       const cask = caskOf(state.tavern.casks, rack.uid, slot);
       const cap = rackTierCap(state, rack.uid);

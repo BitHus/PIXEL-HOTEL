@@ -171,6 +171,11 @@ export class YieldBatch {
     return this.ranges.filter((r) => items.some((b) => overlaps(r.box, b, 0.04))).length;
   }
 
+  /** True when an item of the last yieldTo folds the chunk at this point (world group space) away: what hangs live on it must go too. */
+  covered(p: { x: number; y: number }): boolean {
+    return this.ranges.some((r) => p.x > r.box.minX && p.x < r.box.maxX && p.y > r.box.minY && p.y < r.box.maxY && r.box.minZ < 0.6 && this.items.some((b) => overlaps(r.box, b, 0.04)));
+  }
+
   /** A wall cut away (S5): its chunks fold away with it instead of standing in the air; they come back when it rises. */
   setLowered(tag: string, low: boolean): void {
     if (low === this.lowered.has(tag)) return;

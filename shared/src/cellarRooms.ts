@@ -1,7 +1,7 @@
 // CEL-2/CEL-4 (docs/PLAN-CELLAR.md): the attached KITCHEN and CELLAR rooms. Pure.
 //
 // - The kitchen is NOT a room any more (owner 18 Nov): an open annex of the tavern floor (room.ts roomAnnex, kitchen.ts); dissolveKitchenRoom is migration 36 -> 37, moveKitchenToAnnex 38 -> 39, growKitchenAnnex 39 -> 40.
-// - The cellar is built with gold from player level CELLAR_UNLOCK_LEVEL (buildCellar, ledger 'build', 1 free keg rack); an old save that owns a
+// - The cellar is built with gold from player level CELLAR_UNLOCK_LEVEL (buildCellar, ledger 'build', 2 free cellar casks); an old save that owns a
 //   keg rack gets it free (migration), racks moved in. Racks allowed per level: CELLAR_RACK_MAX_BY_LEVEL (furniture.ts canPlace).
 // - Brews, cooks and casks are keyed by furniture uid, so moving a machine between rooms changes nothing about a batch in progress.
 
@@ -42,7 +42,10 @@ export function cellarProblem(state: GameState): CellarProblem | null {
   return cellarBuildProblem(state.player);
 }
 
-/** x of the free rack of a new cellar: just right of the stair door, under the ledger board (stores and stations fill the rest). */
+/** The free pieces of a new cellar (25 Dec, owner: loose casks first, the rack is the upgrade you buy). */
+export const CELLAR_START = ['cellar_cask', 'cellar_cask'] as const;
+
+/** x of the middle of the free casks of a new cellar (each stands half a cell beside it): just right of the stair door, under the ledger board (stores and stations fill the rest). */
 export function cellarRackSpot(room: Pick<Room, 'w'>): number {
   return Math.min(128, room.w / 2);
 }
@@ -137,17 +140,16 @@ export function addCellarForRacks(state: GameState): GameState {
 
 /**
  * Builds the cellar (CEL-4): needs player level CELLAR_UNLOCK_LEVEL and CELLAR_BUILD_COST gold (ledger 'build'). The new level 1 cellar comes with
- * one keg rack placed inside. Null when it cannot be built (see cellarProblem).
+ * two loose casks placed inside. Null when it cannot be built (see cellarProblem).
  */
 export function buildCellar(state: GameState, at: number): GameState | null {
   if (cellarProblem(state) !== null) return null;
-  const paid = applyChange(state, { reason: 'build', gems: -CELLAR_BUILD_COST, addFurniture: ['keg_rack'], note: 'the cellar' }, at);
+  const paid = applyChange(state, { reason: 'build', gems: -CELLAR_BUILD_COST, addFurniture: [...CELLAR_START], note: 'the cellar' }, at);
   if (!paid) return null;
-  const rack = paid.items[paid.items.length - 1]!;
   const room = createRoom(nextRoomId(paid.rooms), 'cellar', 1, paid.player.id);
   const next: GameState = { ...paid, rooms: [...paid.rooms, room], player: { ...paid.player, cellarRoomId: room.id } };
-  // Against the north wall just right of the door, with room for a second rack farther right.
-  const placed = moveInto(next, room, [{ ...rack, roomId: room.id }], { x: cellarRackSpot(room), y: BUILD_CELL / 2 });
+  // Against the north wall just right of the door, side by side, with room for a rack farther right.
+  const placed = paid.items.slice(-CELLAR_START.length).reduce((s, cask, i) => moveInto(s, room, [{ ...cask, roomId: room.id }], { x: cellarRackSpot(room) + (i - 0.5) * BUILD_CELL, y: BUILD_CELL / 2 }), next);
   return clearDoorSpots(placed, state.tavern.roomId, at).state;
 }
 

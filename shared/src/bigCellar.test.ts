@@ -16,6 +16,9 @@ function oldSave(level: Level): GameState {
   const rich = applyChange({ ...base, player: { ...base.player, level: 9 } }, { reason: 'debug', gems: 5000, materials: { root_ale: 9 } }, 1)!;
   let s = buildCellar(rich, 2)!;
   const id = s.player.cellarRoomId!;
+  // Back then a new cellar came with one keg rack (two loose casks since SAVE 78).
+  const free = s.items.filter((i) => i.roomId === id);
+  s = { ...s, items: s.items.filter((i) => i !== free[1]).map((i) => (i === free[0] ? { ...i, typeId: 'keg_rack', x: 128 } : i)) };
   const rack = s.items.find((i) => i.roomId === id)!;
   s = fillCask(fillCask(s, rack.uid, 0, 'root_ale', 3, 3)!, rack.uid, 1, 'root_ale', 2, 4)!;
   const [w, h] = OLD[level - 1]!;

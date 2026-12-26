@@ -191,3 +191,21 @@ describe('migration 25 -> 26 (step K2)', () => {
     expect(readSave(toSaveText(r.state, 9))).toMatchObject({ ok: true, migrated: false });
   });
 });
+
+describe('the loose cellar cask (25 Dec): one cask, one place', () => {
+  const skilled = (s: GameState): GameState => ({ ...s, player: { ...s.player, skills: { ranks: { cellar_racks: 1 }, respecs: 0 } } });
+  const withCask = (): GameState => withItem(withRack(), 71, 'cellar_cask', 176, 288);
+  it('holds one batch, ripens like the rack and gives it back', () => {
+    const s = fillCask(withCask(), 71, 0, 'root_ale', 7, 1000)!;
+    expect(s.tavern.casks).toEqual([{ rackUid: 71, slot: 0, drink: 'root_ale', mugs: 7, startedAt: 1000 }]);
+    expect(fillCask(withCask(), 71, 1, 'root_ale', 1, 1000)).toBeNull();
+    const aged = RIPEN_AFTER_MIN[getDrinkType('root_ale').rank].aged * MIN;
+    expect(collectCask(s, 71, 0, 1000 + aged)).toMatchObject({ item: 'root_ale_aged', mugs: 7 });
+  });
+  it("the 'Cellar racks' skill adds a place to the rack, never to the loose cask", () => {
+    const s = skilled(withCask());
+    expect(fillCask(s, 71, 1, 'root_ale', 1, 1000)).toBeNull();
+    expect(fillCask(s, 70, CASK_SLOTS, 'root_ale', 1, 1000)).not.toBeNull();
+    expect(caskViews(s, 0).map((v) => [v.rackUid, v.slot])).toEqual([[70, 0], [70, 1], [70, 2], [70, 3], [71, 0]]);
+  });
+});

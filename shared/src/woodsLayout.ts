@@ -79,22 +79,63 @@ export const WOODS_PATHS: readonly (readonly XY[])[] = WOODS.paths.map((pts) => 
   return out;
 });
 
-function lineDist(lines: readonly (readonly XY[])[], x: number, y: number): number {
-  let best = Infinity;
-  for (const line of lines) {
-    for (let i = 1; i < line.length; i++) {
-      const [ax, ay] = line[i - 1]!;
-      const [bx, by] = line[i]!;
-      const dx = bx - ax;
-      const dy = by - ay;
-      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
-      best = Math.min(best, Math.hypot(x - ax - dx * t, y - ay - dy * t));
-    }
+/** Segments that share one bounding box (one box test skips them all). */
+const DIST_CHUNK = 8;
+/**
+ * The distance to the nearest of these lines, as a quick question: the park's ground, grass and forest ask it tens of thousands of times on the
+ * way in (25 Dec 2026: it held the picture still for seconds). Flat numbers, the last nearest piece first, whole pieces skipped by their box.
+ * The answer is exactly the plain walk over every segment (woodsLayout.test.ts).
+ */
+export function lineDistTo(lines: readonly (readonly XY[])[]): (x: number, y: number) => number {
+  const segs = lines.flatMap((line) => line.slice(1).map((b, i) => [...line[i]!, ...b] as const));
+  const n = segs.length;
+  const [ax, ay, dx, dy, len] = [0, 1, 2, 3, 4].map(() => new Float64Array(n)) as [Float64Array, Float64Array, Float64Array, Float64Array, Float64Array];
+  segs.forEach(([x0, y0, x1, y1], i) => {
+    ax[i] = x0;
+    ay[i] = y0;
+    dx[i] = x1 - x0;
+    dy[i] = y1 - y0;
+    len[i] = dx[i]! * dx[i]! + dy[i]! * dy[i]! || 1;
+  });
+  const chunks = Math.ceil(n / DIST_CHUNK);
+  const box = new Float64Array(chunks * 4);
+  for (let k = 0; k < chunks; k++) {
+    const part = segs.slice(k * DIST_CHUNK, (k + 1) * DIST_CHUNK);
+    const xs = part.flatMap((s) => [s[0], s[2]]);
+    const ys = part.flatMap((s) => [s[1], s[3]]);
+    box.set([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], k * 4);
   }
-  return best;
+  /** Only where the search starts (neighbouring questions have neighbouring answers); it never changes the answer. */
+  let near = 0;
+  return (x, y) => {
+    let best = Infinity;
+    let limit = Infinity; // best squared, a hair wider: rounding never skips the true nearest
+    const first = near;
+    for (let j = 0; j < chunks; j++) {
+      const k = j === 0 ? first : j <= first ? j - 1 : j;
+      const b = k * 4;
+      const bx = Math.max(box[b]! - x, x - box[b + 2]!, 0);
+      const by = Math.max(box[b + 1]! - y, y - box[b + 3]!, 0);
+      if (bx * bx + by * by > limit) continue;
+      for (let i = k * DIST_CHUNK, end = Math.min(n, i + DIST_CHUNK); i < end; i++) {
+        const t = Math.max(0, Math.min(1, ((x - ax[i]!) * dx[i]! + (y - ay[i]!) * dy[i]!) / len[i]!));
+        const ex = x - ax[i]! - dx[i]! * t;
+        const ey = y - ay[i]! - dy[i]! * t;
+        const d2 = ex * ex + ey * ey;
+        if (d2 > limit) continue;
+        const d = Math.hypot(ex, ey);
+        if (d >= best) continue;
+        best = d;
+        limit = d2 * (1 + 1e-9) + 1e-18;
+        near = k;
+      }
+    }
+    return best;
+  };
 }
+const trailDist = lineDistTo(WOODS.trails);
 /** Cells to the middle of the nearest path. */
-export const pathDist = (x: number, y: number): number => lineDist(WOODS_PATHS, x, y);
+export const pathDist = lineDistTo(WOODS_PATHS);
 
 /** Cells to the edge of the pond's own ground (positive = inside the 18 x 12 cells of the saved room). */
 export const pondInside = (x: number, y: number): number => Math.min(x, y, WOODS.pond.w - x, WOODS.pond.h - y);
@@ -107,7 +148,7 @@ export function woodsOpenness(x: number, y: number): number {
   const ragged = 0.55 * Math.sin(x * 1.3 + old * 0.7) + 0.45 * Math.sin(old * 1.7 - x * 0.6 + 2);
   let open = WOODS.pathOpen - pathDist(x, y) + ragged * 0.4;
   open = Math.max(open, WOODS.bankOpen - riverEdge(x, y) + ragged * 0.5);
-  open = Math.max(open, pondInside(x, y) + 0.7, WOODS.trailOpen - lineDist(WOODS.trails, x, y) + ragged * 0.15);
+  open = Math.max(open, pondInside(x, y) + 0.7, WOODS.trailOpen - trailDist(x, y) + ragged * 0.15);
   for (const c of WOODS.clearings) open = Math.max(open, c.r - Math.hypot(x - c.x, y - c.y) + ragged);
   return open;
 }

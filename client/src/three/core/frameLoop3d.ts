@@ -79,7 +79,7 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
   const headAt = new THREE.Vector3();
   const head = { x: 0, y: 0 };
   const avatarAt = { x: 0, z: 0 };
-  const homeAt = { at: { x: 0, z: 0 }, hold: false };
+  const homeAt = { at: { x: 0, z: 0 }, hold: false, feet: { x: 0, z: 0 } };
   let last = performance.now();
   let t = 0;
   let frames = 0;
@@ -160,6 +160,8 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     // FREE LOOK (core/freeLook.ts): the rig always knows where the avatar stands, so a look around eases back onto it.
     homeAt.at.x = feetX;
     homeAt.at.z = feetZ;
+    homeAt.feet.x = me.c.root.position.x; // a turn goes round the avatar itself, not round the point behind it
+    homeAt.feet.z = me.c.root.position.z;
     homeAt.hold = build.busy || h.painting();
     h.input.buildView(dt);
     // FISHING 10 Dec: standing with a line out, the view eases to frame the angler AND the bobber (no slack: it centres on the pair).

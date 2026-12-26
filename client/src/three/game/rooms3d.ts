@@ -57,6 +57,8 @@ export interface Rooms3dHooks {
   hud: { showOpenSign(on: boolean): void; addToMenu(icon: string, label: string, title: string, open: () => void): void };
   worldMode: WorldMode;
   rayAt(s: Screen): THREE.Raycaster;
+  /** core/unseenSwap3d.ts: a switch to a place with many shaders. */
+  unseen?: Places3dHooks['unseen'];
   gold(): number;
   /** Window glass and the world's night pieces follow night and day (after every room redraw). */
   lightRoom(): void;
@@ -92,6 +94,7 @@ export function setupRooms3d(h: Rooms3dHooks) {
     // L2c THE CARNIVAL GROUNDS: only while the carnival is on for this page (CARNIVAL_ENABLED or ?carnival=1) and the town is there to leave from.
     ...(h.square && carnivalOn() ? { carnival: { popups: h.popups, bagChanged: () => void h.refresh() } } : {}),
     water: { popups: h.popups, pond: () => lakeRef?.pond ?? null },
+    ...(h.unseen ? { unseen: h.unseen } : {}),
     opened: async (state, next) => {
       paint.setRoom(state.room);
       blocks.setRoom(state.room);

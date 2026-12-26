@@ -1,5 +1,6 @@
 // THE CASKS ON THE RACK (24 Dec, build list 65; replaces the stage plates of R21-CELLAR-1a, which sank into the barrels and could not be seen):
-// every place of a keg rack IS one of its barrels, and the barrel itself says how it is. Empty = the head is off, you look into a dark cask.
+// every place of a cask or keg rack IS one of its barrels, and the barrel itself says how it is. Empty = its plain closed head, no hoop
+// (sheet grote-vaten, 25 Dec: a dark hole of 0.6 with a tap in it looked broken).
 // Filled = its head darkens with age and wears the hoop of its stage: fresh iron on pale wood, aged copper, vintage silver, reserve gold
 // on walnut. The head wood gets darker per stage, so it reads without colour too. No labels, marks, clock or words on a barrel (owner 24 Dec).
 // The parts hang on the rack's own model, so they are right for every facing.
@@ -8,7 +9,7 @@ import type { CaskTier, PaletteName } from '@pixel-hotel/shared';
 import { iron, cy } from '../models/common.ts';
 import { rb } from '../models/chunky.ts';
 import { Craft } from '../models/craft.ts';
-import { caskOf, RACK_CASKS, RACK_TOP } from '../models/tavernCraft.ts';
+import { BIG_CASK, caskOf, RACK_CASKS } from '../models/tavernCraft.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { mergeBaked } from './carryModels3d.ts';
 
@@ -27,10 +28,17 @@ export interface CaskSpot {
   belly: number;
 }
 
-/** The barrels of the keg rack (models/tavernCraft.ts kegRack, 2 cells wide): two in the frame, one on the top rails, and the small one the 'Cellar racks' skill adds beside it. */
-const spot = (x: number, k: { y: number; s: number; z: number }): CaskSpot => ({ x, y: k.y, z: k.z + 0.025 * k.s, r: 0.31 * k.s, belly: 0.435 * k.s });
+/** The barrels of the keg rack (models/tavernCraft.ts kegRack, 2 cells wide): two below, one nested above, and the small one the 'Cellar racks' skill adds beside it.
+ * The stage's hoop lies INSIDE the wooden rim of a big cask. */
+const big = (x: number, y: number): CaskSpot => ({ x, y, z: BIG_CASK.front - 0.024, r: 0.302, belly: BIG_CASK.r });
 const EXTRA = RACK_CASKS.keg;
-export const CASK_SPOTS: readonly CaskSpot[] = [spot(-RACK_CASKS.lower.x, RACK_CASKS.lower), spot(RACK_CASKS.lower.x, RACK_CASKS.lower), spot(RACK_CASKS.upper.x, RACK_CASKS.upper), spot(EXTRA.x, EXTRA)];
+export const CASK_SPOTS: readonly CaskSpot[] = [
+  big(-RACK_CASKS.lower.x, RACK_CASKS.lower.y), big(RACK_CASKS.lower.x, RACK_CASKS.lower.y), big(RACK_CASKS.upper.x, RACK_CASKS.upper.y),
+  { x: EXTRA.x, y: EXTRA.y, z: EXTRA.z + 0.025 * EXTRA.s, r: 0.31 * EXTRA.s, belly: 0.435 * EXTRA.s },
+];
+/** The loose cellar cask: one place. */
+const LOOSE_SPOTS: readonly CaskSpot[] = [big(0, BIG_CASK.y)];
+export const caskSpots = (typeId: string): readonly CaskSpot[] => (typeId === 'cellar_cask' ? LOOSE_SPOTS : CASK_SPOTS);
 
 export interface CaskLook {
   slot: number;
@@ -41,12 +49,12 @@ export interface CaskLook {
 }
 
 /** Pure: which place a ray (in the rack's space) points at; a near miss of a finger still counts. Null = the rack beside its casks. */
-export function caskUnder(ray: THREE.Ray, slots: number): number | null {
+export function caskUnder(ray: THREE.Ray, slots: number, spots: readonly CaskSpot[] = CASK_SPOTS): number | null {
   const at = new THREE.Vector3();
   const mid = new THREE.Vector3();
   let best: { slot: number; miss: number } | null = null;
-  for (let slot = 0; slot < Math.min(slots, CASK_SPOTS.length); slot++) {
-    const s = CASK_SPOTS[slot]!;
+  for (let slot = 0; slot < Math.min(slots, spots.length); slot++) {
+    const s = spots[slot]!;
     // The whole barrel counts, not only its head: from behind and from the side you point at its belly.
     for (const back of [0, 0.5, 1]) {
       mid.set(s.x, s.y, s.z * (1 - 2 * back));
@@ -57,51 +65,44 @@ export function caskUnder(ray: THREE.Ray, slots: number): number | null {
   return best?.slot ?? null;
 }
 
-function parts(look: CaskLook): THREE.Object3D[] {
-  const s = CASK_SPOTS[look.slot];
+function parts(look: CaskLook, spots: readonly CaskSpot[]): THREE.Object3D[] {
+  const s = spots[look.slot];
   if (!s) return [];
   const g = new THREE.Group();
-  const face = (r: number, d: number, c: PaletteName | THREE.Material, z: number, dy = 0, dx = 0, seg = 16): THREE.Mesh => {
-    const m = cy(g, r, r, d, c, 0, 0, 0, seg);
+  const face = (r: number, d: number, c: PaletteName | THREE.Material, z: number): THREE.Mesh => {
+    const m = cy(g, r, r, d, c, 0, 0, 0, 20);
     m.rotation.x = Math.PI / 2;
-    m.position.set(s.x + dx, s.y + dy, s.z + z);
+    m.position.set(s.x, s.y, s.z + z);
     return m;
   };
   if (look.slot === 3) {
     const k = new Craft(0);
-    k.at([EXTRA.x, EXTRA.y, EXTRA.z - 0.905 * EXTRA.s], [Math.PI / 2, 0, 0], EXTRA.s, () => caskOf(k, 'honey', true));
-    // Two bearers from rail to rail carry it.
-    for (const dx of [-0.1, 0.1]) k.board(0.06, 0.075, 0.66, 'oak', EXTRA.x + dx, RACK_TOP - 0.005, 0, { edge: 0.01 });
+    k.at([EXTRA.x, EXTRA.y, EXTRA.z - 0.905 * EXTRA.s], [Math.PI / 2, 0, 0], EXTRA.s, () => caskOf(k, 'oak', true, undefined, 'cast'));
+    // A chock on the big cask below keeps it in its hollow.
+    k.sawn([[0.66, 1.06], [0.9, 0.89], [0.86, 1.15]], 0.24, 'vatOak', 0, 0, EXTRA.z - 0.2, { edge: 0, grain: 'x' });
+    k.turn([[0.05, 0], [0.042, 0.05], [0, 0.05]], 8, 'vatOak', EXTRA.x, EXTRA.y + 0.18, 0.1);
     k.finish(g);
   }
-  if (look.tier === null) {
-    // The head is off: a dark inside, a lit crescent of the far staves low in it.
-    face(s.r * 1.04, 0.02, 'walnut', 0.004);
-    face(s.r * 0.9, 0.02, 'outline', 0.01);
-    const inside = face(s.r * 0.62, 0.02, 'walnut', 0.014, -s.r * 0.26);
-    inside.scale.set(1, 1, 0.42);
-    return [g];
-  }
+  if (look.tier === null) return look.slot === 3 ? [g] : [];
   const metal = CASK_LABEL_COLOR[look.tier];
-  face(s.r * 1.1, 0.03, look.tier === 'fresh' ? iron('steel') : metal, 0.004, 0, 0, 20);
-  face(s.r * 0.86, 0.03, HEAD_WOOD[look.tier], 0.012, 0, 0, 20);
+  face(s.r * 1.1, 0.03, look.tier === 'fresh' ? iron('steel') : metal, 0.004);
+  face(s.r * 0.86, 0.03, HEAD_WOOD[look.tier], 0.012);
   // Seams of the head boards.
   for (const dx of [-0.42, 0, 0.42]) {
     const h = 2 * Math.sqrt(0.86 ** 2 - dx * dx) * s.r * 0.94;
     rb(g, 0.012, h, 0.008, look.tier === 'reserve' ? 'outline' : 'walnut', s.x + dx * s.r, s.y - h / 2, s.z + 0.03, 0.003);
   }
-  // The bung on its belly: what is filled is shut.
-  cy(g, 0.05, 0.042, 0.08, look.tier === 'fresh' ? 'tan' : 'walnut', s.x, s.y + s.belly - 0.02, 0.0, 8);
   return [g];
 }
 
 /** What every rack of the room wears; rebuilt only when a look or the model under it changes. */
 export class CaskHeads3d {
-  private readonly shown = new Map<number, { key: string; group: THREE.Group }>();
+  private readonly shown = new Map<number, { key: string; group: THREE.Group; spots: readonly CaskSpot[] }>();
 
   constructor(private readonly room: Pick<RoomView3d, 'model'>) {}
 
-  sync(racks: ReadonlyMap<number, readonly CaskLook[]>): void {
+  /** `typeOf` = the furniture id of a piece (default: every one is a keg rack). */
+  sync(racks: ReadonlyMap<number, readonly CaskLook[]>, typeOf: (uid: number) => string = () => 'keg_rack'): void {
     for (const [uid, looks] of racks) {
       const model = this.room.model(uid);
       const key = looks.map((l) => `${l.slot}${l.tier ?? '-'}`).join();
@@ -112,7 +113,8 @@ export class CaskHeads3d {
       const group = new THREE.Group();
       group.userData.dynamic = true;
       group.name = 'cask-heads';
-      const made = looks.flatMap(parts);
+      const spots = caskSpots(typeOf(uid));
+      const made = looks.flatMap((l) => parts(l, spots));
       for (const p of made) {
         p.updateMatrixWorld();
         // Cylinders are indexed and rounded boxes are not: one kind, or the merge falls back to a mesh per part.
@@ -121,7 +123,7 @@ export class CaskHeads3d {
       mergeBaked(made, group);
       group.traverse((o) => { o.castShadow = false; });
       model.add(group);
-      this.shown.set(uid, { key, group });
+      this.shown.set(uid, { key, group, spots });
     }
     for (const uid of [...this.shown.keys()]) if (!racks.has(uid)) this.drop(uid);
   }
@@ -129,9 +131,9 @@ export class CaskHeads3d {
   /** A point of one barrel in the world: the top of its bung or the middle of its head. */
   at(uid: number, slot: number, part: 'bung' | 'head'): THREE.Vector3 | null {
     const model = this.room.model(uid);
-    const s = CASK_SPOTS[slot];
+    const s = (this.shown.get(uid)?.spots ?? CASK_SPOTS)[slot];
     if (!model || !s) return null;
-    return model.localToWorld(part === 'bung' ? new THREE.Vector3(s.x, s.y + s.belly + 0.05, 0) : new THREE.Vector3(s.x, s.y, s.z + 0.08));
+    return model.localToWorld(part === 'bung' ? new THREE.Vector3(s.x, s.y + s.belly + 0.05, 0.05) : new THREE.Vector3(s.x, s.y, s.z + 0.08));
   }
 
   /** The place under a world ray. */
@@ -139,7 +141,7 @@ export class CaskHeads3d {
     const model = this.room.model(uid);
     if (!model) return null;
     model.updateWorldMatrix(true, false);
-    return caskUnder(ray.clone().applyMatrix4(model.matrixWorld.clone().invert()), slots);
+    return caskUnder(ray.clone().applyMatrix4(model.matrixWorld.clone().invert()), slots, this.shown.get(uid)?.spots);
   }
 
   private drop(uid: number): void {

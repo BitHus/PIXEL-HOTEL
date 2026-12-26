@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { BUILD_CELL, cellarFixtures, footprintRect, getFurnitureType, rectsOverlap, hasOnOff, inStaffZone, isPublicRoomId, kitchenZone, staffZones, topRect, wallHookBlocked, wallRuns, WALL_SIDES, type AvatarLook, type FurnitureItem, type Point, type Rect, type Room, type WallRun, type WallSide } from '@pixel-hotel/shared';
 import { dropFlames, U } from '../kit.ts';
 import { cloneFinished } from '../models/finish.ts';
+import { BARE_TOP } from '../models/shopCraft.ts';
 import { furnitureModel, SURFACE_Y } from '../models.ts';
 import { outfitDummy3d } from '../people/outfitDummy3d.ts';
 import { YAW } from '../core/facing.ts';
@@ -285,12 +286,15 @@ export class RoomView3d {
       keep.add(item.uid);
       const under = item.onItemUid === null ? undefined : this.items.find((i) => i.uid === item.onItemUid);
       const rack = item.typeId === 'coat_rack' ? this.rackOutfits.get(item.uid) : undefined;
-      const key = `${item.typeId}:${item.x}:${item.y}:${item.facing}:${item.onItemUid ?? ''}:${under ? `${under.x}:${under.y}:${under.facing}` : ''}:${item.rot ?? 0}:${item.wallSide ?? ''}:${item.z ?? 0}${rack ? ':' + rack.key : ''}:${lifts.get(item.uid) ?? 0}`;
+      // SHOP SET 25 DEC: a stall dressed with goods clears them as soon as the player puts something on it.
+      const bare = BARE_TOP[item.typeId] !== undefined && this.items.some((i) => i.onItemUid === item.uid) ? BARE_TOP[item.typeId] : undefined;
+      const key = `${bare ?? item.typeId}:${item.x}:${item.y}:${item.facing}:${item.onItemUid ?? ''}:${under ? `${under.x}:${under.y}:${under.facing}` : ''}:${item.rot ?? 0}:${item.wallSide ?? ''}:${item.z ?? 0}${rack ? ':' + rack.key : ''}:${lifts.get(item.uid) ?? 0}`;
       const had = this.models.get(item.uid);
       if (had?.key === key) continue;
       if (had) this.dropModel(had.model);
       const type = getFurnitureType(item.typeId);
-      const model = rack ? outfitDummy3d(rack.look) : furnitureModel(item.typeId, type.w, type.d);
+      const model = rack ? outfitDummy3d(rack.look) : furnitureModel(bare ?? item.typeId, type.w, type.d);
+      if (bare) model.userData.typeId = item.typeId;
       const p = itemPose3d(this.room, item, type, under ? surfaceY(under.typeId) : null);
       model.position.set(p.x, p.y + (lifts.get(item.uid) ?? 0), p.z);
       const side = type.wall ? wallSideOf(item) : 'back';

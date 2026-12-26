@@ -102,6 +102,7 @@
             "tap_stand",
             "food_counter",
             "brewing_barrel",
+            "cellar_cask",
             "keg_rack",
             "stove",
             "prep_table",
@@ -121,6 +122,7 @@
         "stove",
         "register",
         "prep_table",
+        "cellar_cask",
         "keg_rack"
       ],
       "dress": {

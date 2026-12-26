@@ -47,6 +47,7 @@ import { startFrameLoop3d } from './core/frameLoop3d.ts';
 import { freeArea } from './core/freeArea.ts';
 import { bagLiftTick, bagOwnsView } from './core/bagLift3d.ts';
 import type { Screen } from './core/input.ts';
+import { unseenSwap } from './core/unseenSwap3d.ts';
 import { createMoveModes3d, setupInputRouter3d } from './core/inputRouter3d.ts';
 import { createStickHint3d } from './core/stickHint3d.ts';
 import { zoneOf } from './core/thumbs.ts';
@@ -324,6 +325,7 @@ async function start(): Promise<void> {
   const { places, paint, roomPanel, lake } = setupRooms3d({
     api, ui, panels, toast, popups, scene: stage.scene, view, me, first, build, blocks, roomDrops, tavern, hud, worldMode, rayAt, lightRoom,
     gold: () => gold,
+    unseen: (swap) => unseenSwap(stage.renderer, stage.scene, () => rig.camera, swap),
     storage: storage3d,
     guideOn: () => progress?.guideOn() ?? true,
     enterRealm: async () => (realmRef ? realmRef.enter() : false),
@@ -592,6 +594,7 @@ async function start(): Promise<void> {
     api, canvas: stage.canvas, ui, panels, menu: hud.menu, rig, view, me, modes, rayAt, runOn, realm, build, paint, blocks, lake, places, cat, story: (at) => progress?.storyTap(at, rayAt(at).ray) ?? false, usables, showcase: { tap: (r) => rackPanel.tap(r) || fishTanks.tap(r) || showcase.tap(r) }, interactive, forgive, inventory,
     walked: () => (first.walked = true),
     mineOrCrypt: () => mine.active || crypt.active,
+    fight: () => crypt.active,
     pour: tavern.pour.control,
     answer: (at, thing) => {
       runs.tapPing(at);

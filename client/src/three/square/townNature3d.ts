@@ -48,7 +48,7 @@ export function wheel(p: P, x: number, y: number, z: number, r: number): void {
 export function posyLeaves(p: P, x: number, y: number, z: number, r: number, seed: number, look: NatureLook, n = 3): void {
   const leaf = look.leaf && !look.snow ? look.leaf : (k: PaletteName): PaletteName => k;
   const out: Soup = { pos: [], nrm: [], col: [] };
-  crown(out, [{ x, y: y + r * 0.3, z, r, h: r * 0.62, rows: 1 }], leafTone(leaf('forest'), leaf('green'), leaf('lime')), { seed, open: true, snow: look.snow ? 0.85 : 0 });
+  crown(out, [{ x, y: y + r * 0.3, z, r, h: r * 0.62, rows: 1 }], leafTone(leaf('forest'), leaf('green'), leaf('lime')), { seed, open: true, snow: look.snow });
   addSoup(p, out);
   const B = look.snow ? (['red', 'crimson'] as const) : (look.blooms ?? SUMMER_BLOOMS);
   bloomsOn(p, x, y, z, r, seed, B, n);

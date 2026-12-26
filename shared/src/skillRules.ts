@@ -67,6 +67,8 @@ export const stoveBatchMaxOf = (b?: Bonuses): number => effective(STOVE_BATCH_MA
 export const tapCapOf = (b?: Bonuses): number => effective(TAP_CAP, 'tapCapPlus', b);
 /** Cellar racks: casks per keg rack. */
 export const caskSlotsOf = (b?: Bonuses): number => effective(CASK_SLOTS, 'caskSlotsPlus', b);
+/** The places of ONE piece that holds casks: the keg rack as above, a loose cellar cask always its own number. */
+export const caskSlotsOn = (type: { caskSlots?: number }, b?: Bonuses): number => type.caskSlots ?? caskSlotsOf(b);
 /** Deep pockets: bag slots. Never a limit on what the bag takes: it always grows (owner 24 Dec), so this skill (not live) needs another effect first. */
 export const bagSlotsOf = (b?: Bonuses): number => effective(BAG_SLOTS, 'bagSlotsPlus', b);
 /** Quick feet: the avatar's walk speed in a room (px/s) from the base speed. */

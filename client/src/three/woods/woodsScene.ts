@@ -13,7 +13,7 @@ import { createSkyBackdrop } from '../fx/skyDome3d.ts';
 import { readEffects } from '../core/particles3d.ts';
 import { buildPondGarden } from '../outdoors/lakeScene.ts';
 import { Fireflies, Flyers, instanced, placeAt } from '../outdoors/outdoorKit.ts';
-import { castWith, leafTexture, padUv } from '../nature/foliage.ts';
+import { castWith, LEAF_SNOW_GLSL, leafTexture, padUv } from '../nature/foliage.ts';
 import { addWood, EVERGREEN, type TriMesh, triGeometry } from '../outdoors/woodlandKit.ts';
 import { createSnowfall3d } from '../realm/snowfall3d.ts';
 import { mergeStatic } from '../room/mergeStatic.ts';
@@ -46,7 +46,7 @@ export function woodsMaterial(u: WoodsUniforms, o: { sway?: number; snow?: numbe
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: leafTexture(), roughness: 0.88 });
   const sway = o.sway ?? 0.035;
   const snow = o.snow;
-  m.customProgramCacheKey = () => `woods:${sway}:${snow}`;
+  m.customProgramCacheKey = () => `woods2:${sway}:${snow}`;
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uT = u.uT;
     sh.vertexShader = sh.vertexShader
@@ -64,8 +64,13 @@ export function woodsMaterial(u: WoodsUniforms, o: { sway?: number; snow?: numbe
     vWoods = wp.xyz;
 ${snow === undefined ? '' : '    vUp = aUp;\n'}  }`);
     if (snow !== undefined) sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vUp;\nvarying vec3 vWoods;\n${SNOW_CAP_GLSL}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, ${snowRgb()}, snowCap(vUp, vWoods, ${snow.toFixed(2)}));`);
+      .replace('#include <common>', `#include <common>\nvarying float vUp;\nvarying vec3 vWoods;\n${SNOW_CAP_GLSL}${LEAF_SNOW_GLSL}`)
+      // Crowns wear the pillows of their winter picture; plain pieces a cap on what faces up.
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  vec4 leafS = leafSnow(map, vMapUv);
+  diffuseColor.rgb = leafS.a < 0.0 ? mix(diffuseColor.rgb, ${snowRgb()}, snowCap(vUp, vWoods, ${snow.toFixed(2)})) : mix(diffuseColor.rgb, leafS.rgb * ${snowRgb()} * 1.08, leafS.a);
+}`);
   };
   return m;
 }

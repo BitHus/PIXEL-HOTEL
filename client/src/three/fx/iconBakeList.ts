@@ -204,9 +204,9 @@ export const FURNITURE_ICONS: readonly string[] = [
   'trophy_land_fish', 'trophy_forester', 'trophy_dyes', 'trophy_enemies', 'trophy_spoils', 'trophy_carpenter', 'trophy_market', 'trophy_claw',
   'trophy_splice_recipes', 'trophy_splice_seeds', 'trophy_hats', 'trophy_wardrobe', 'trophy_landmarks', 'trophy_lanterns',
   'trophy_barrel_bronze', 'trophy_barrel_silver', 'trophy_barrel_gold',
-  // TW0 market decor set (models/market6.ts; bake: --set=furniture --only=market_)
+  // TW0 market decor set (models/shopCraft.ts; bake: --set=furniture --only=market_)
   'market_stall', 'market_price_easel', 'market_crate_stack', 'market_scales', 'market_banner_pole', 'market_lantern_sign',
-  'market_trade_sign', 'market_barrel_seat',
+  'market_trade_sign', 'market_barrel_seat', 'food_counter',
   // C5 showcase pieces (models/showcase.ts; bake: --set=furniture --only=curio_shelf / best_catch_plaque)
   'curio_shelf', 'best_catch_plaque', 'jewel_plinth',
   // RG2 regulars' keepsakes (models/keepsakes.ts; bake: --set=furniture --only=keepsake_)
@@ -251,7 +251,7 @@ export const ICON_CROP_BOTTOM = (id: string): number => (id.startsWith('trophy_'
  *  0.45 = the +z face nearly square to the camera (yaw 45 deg - 0.33: anchor, coins, scarecrow arms); -0.45 = the +x face (swing sign board). */
 export const ICON_TURN: Readonly<Record<string, number>> = {
   anchor: 0.45, scarecrow: 0.45, coin_bronze: 0.45, coin_silver: 0.45, coin_gold: 0.45, renown_swing_sign: -0.45, bone_throne: 0.3,
-  skull_lamp: 0.45, skull_trophy: 0.45, market_trade_sign: 0.45, market_price_easel: 0.3, box_bed: 0.5, // MI-1: its open front (the bed inside) is the read, not the closed side
+  skull_lamp: 0.45, skull_trophy: 0.45, market_trade_sign: 0.45, market_price_easel: 0.3, market_stall: 0.3, claw_cabinet: 0.3, box_bed: 0.5, // MI-1: its open front (the bed inside) is the read, not the closed side
   register: 0.4, shelf: 0.42, pantry: 0.42, wine_rack: 0.42, linen_press: 0.42, display_case: 0.4, // 24 Dec: the front is the read at 32 px
 };
 /** ICON AUDIT R5: a furniture icon built by fx/objectCharms3d.ts instead of the bare world model (the model stays as it is): the

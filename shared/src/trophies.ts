@@ -119,6 +119,7 @@ export function trophyExcluded(id: string): boolean {
   if (id === WORLD_LOCK_ID) return true; // OWN WORLDS: a tool for keeping a world, not a thing to collect
   if (isNewKitchenItem(id)) return true; // LEARNING RECIPES: the recipe book is their completion; old sets never move
   if (id === 'grain_mill' || id === 'pressed_wheat') return true; // THE KITCHEN CHAIN: a later chapter's pieces; old sets never move
+  if (id === 'cellar_cask') return true; // BIG CASKS (SAVE 78): every new cellar comes with two; old sets never move
   if (id === 'silver_ore' || id === 'gold_ore' || id === 'cobalt_ore') return true; // the later metals (SAVE 76); old sets never move
   if (isWildFindId(id)) return true; // BIG-LAND-4: the wild finds live in the Land tab (no counters on the land); old sets never move
   if (setPieceOf(id)) return true; // SURPRISE LADDER V6: the ladder set pieces get their own completion (the set itself; Book Finds V7, a trophy per set V10); old sets never move

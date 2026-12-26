@@ -2,9 +2,11 @@
 // your land grow the same plants. CROWNS are sculpted and painted in Blender (art-src/blender/build_trees.py): soft clumps with a light scalloped
 // cap and dark gaps, painted into ONE atlas (assets/models/leaves.png) as a map seen from the crown's middle, on smooth low meshes in four levels
 // of detail (crownShapes.ts: about 300, 115, 50 and 25 triangles). A FIR is a stack of painted scalloped shelves, the BERRY BUSH a dome of painted
-// pointed leaves, TRUNKS carry painted bark (a sawn knot, the dashes of a birch). Everything goes into a plain triangle list (positions, normals,
+// pointed leaves, TRUNKS carry painted bark (grooves, the dashes of a birch; no knot). Everything goes into a plain triangle list (positions, normals,
 // linear vertex colours, atlas uv) in ONE static mesh; callers instance or bake it. The atlas is a share of the vertex colour (1 = the sunlit
-// leaf), so seasons and snow only change vertex colours. Its corner texel is white: a mesh without uv looks as it always did. Every material that
+// leaf), so seasons only change vertex colours. WINTER (25 Dec, sheet winterbomen) is the lower half of the same atlas: every tile again with
+// thick pillows of snow on the TOP of some clumps, at least 60% green, in its true colours (white vertex colours; same meshes, same shape). Builders take it with
+// `snow`; materials that snow at run time (land, park, wood) lay it over the summer crown with LEAF_SNOW_GLSL. The atlas' corner texel is white: a mesh without uv looks as it always did. Every material that
 // draws this kit needs `map: leafTexture()`. leafDome, the older cap of pointed leaves, stays for small crops and pots only.
 // Colours are clean neutral greens and grey-browns, each kind its own; the light of the place adds the warmth. Looks only, no Math.random.
 import * as THREE from 'three';
@@ -23,7 +25,7 @@ export interface Soup {
 }
 
 let atlas: THREE.Texture | null = null;
-/** The painted crowns, shelves and bark (one 1024 atlas, shared, never freed). White until the picture is in. */
+/** The painted crowns, shelves and bark (one atlas of 1024 x 1536, shared, never freed). White until the picture is in. */
 export function leafTexture(): THREE.Texture {
   if (atlas) return atlas;
   const t = (atlas = new THREE.Texture());
@@ -50,11 +52,21 @@ export function leafTexture(): THREE.Texture {
   return t;
 }
 const GRID = 4;
+/** Rows of the atlas: three of summer, three of winter. */
+const ROWS = 6;
+/** How much lower (in v) the same place lies under snow. */
+export const WINTER_V = 0.5;
+/** GLSL: leafSnow(map, uv) = the snow on this place of a crown (rgb) and whether it lies there (a: 0..1, bark never); a = -1 = no leaf picture here (plain colour). */
+export const LEAF_SNOW_GLSL = `
+vec4 leafSnow(sampler2D leaves, vec2 at) {
+  vec3 w = texture2D(leaves, at + vec2(0.0, ${WINTER_V.toFixed(1)})).rgb;
+  return vec4(w, at.x + at.y < 0.006 ? -1.0 : smoothstep(0.55, 0.85, w.b / max(w.g, 0.01)));
+}`;
 const MAP_R = 0.47;
 /** A place inside a tile (0..1 both ways). */
 function tileUv(tile: Tile, u: number, v: number): [number, number] {
   const i = TILES.indexOf(tile);
-  return [((i % GRID) + u) / GRID, (Math.floor(i / GRID) + v) / GRID];
+  return [((i % GRID) + u) / GRID, (Math.floor(i / GRID) + v) / ROWS];
 }
 /** Where a direction from the crown's middle lies on its painted map (the formula of build_trees.py tile_dirs). */
 function crownUv(tile: Tile, x: number, y: number, z: number): [number, number] {
@@ -230,33 +242,33 @@ export interface CanopyOpts {
   /** Where the trunk's foot is. */
   x?: number; y?: number; z?: number;
   s?: number; yaw?: number;
-  /** Snow on the tops (0..1). */
-  snow?: number;
+  /** Pillows of snow on the tops: the winter picture, in its own colours. */
+  snow?: boolean;
 }
 /** A whole painted crown over the foot of its trunk. */
 export function canopy(out: Soup, shape: CrownShape, lod: Lod, tone: LeafTone, o: CanopyOpts = {}): void {
-  put(out, shape, lod, tone.hi, o.x ?? 0, o.y ?? 0, o.z ?? 0, o.s ?? 1, o.s ?? 1, o.yaw ?? 0, o.snow ?? 0);
+  put(out, shape, lod, tone.hi, o.x ?? 0, o.y ?? 0, o.z ?? 0, o.s ?? 1, o.s ?? 1, o.yaw ?? 0, o.snow ?? false);
 }
-function put(out: Soup, shape: CrownShape, lod: Lod, tone: Tone, x: number, y: number, z: number, s: number, sy: number, yaw: number, snow: number, skip?: (p: V) => boolean): void {
+/** The place of the same leaf under snow. */
+const cold = (uv: readonly [number, number], snow: boolean): readonly [number, number] => (snow ? [uv[0], uv[1] + WINTER_V] : uv);
+function put(out: Soup, shape: CrownShape, lod: Lod, tone: Tone, x: number, y: number, z: number, s: number, sy: number, yaw: number, snow: boolean, skip?: (p: V) => boolean): void {
   const { v, tri } = lowMesh(shape, lod);
   const core = CORE[shape];
   const [c, n] = [Math.cos(yaw), Math.sin(yaw)];
-  const cold = snow > 0 ? tone.clone().lerp(WHITE, snow) : tone;
+  const c1 = snow ? WHITE : tone;
   const at: Corner[] = [];
   for (let i = 0; i < v.length; i += 6) {
     const [px, py, pz] = [v[i]!, v[i + 1]!, v[i + 2]!];
     const [nx, ny, nz] = [v[i + 3]! / s, v[i + 4]! / sy, v[i + 5]! / s];
     at.push({
       p: [x + (px * c + pz * n) * s, y + py * sy, z + (pz * c - px * n) * s], n: [nx * c + nz * n, ny, nz * c - nx * n],
-      c: tone, uv: crownUv(shape, px - core[0], py - core[1], pz - core[2]),
+      c: c1, uv: cold(crownUv(shape, px - core[0], py - core[1], pz - core[2]), snow),
     });
   }
   for (let i = 0; i < tri.length; i += 3) {
     const [a, b, d] = [at[tri[i]!]!, at[tri[i + 1]!]!, at[tri[i + 2]!]!];
     if (skip && skip(a.p) && skip(b.p) && skip(d.p)) continue;
-    // Snow lies plain on the top: the leaf picture would shine through it blue.
-    if (snow > 0 && v[tri[i]! * 6 + 4]! + v[tri[i + 1]! * 6 + 4]! + v[tri[i + 2]! * 6 + 4]! > 1.35) smooth(out, { ...a, c: cold, uv: [0, 0] }, { ...b, c: cold, uv: [0, 0] }, { ...d, c: cold, uv: [0, 0] });
-    else smooth(out, a, b, d);
+    smooth(out, a, b, d);
   }
 }
 
@@ -284,8 +296,8 @@ export interface CrownOpts {
   s?: number;
   /** Leave the undersides open (baked places whose camera never looks up). */
   open?: boolean;
-  /** Snow on the tops (0..1). */
-  snow?: number;
+  /** Pillows of snow on the tops. */
+  snow?: boolean;
 }
 /** `count` bunches in a ring of radius R round (0, y, 0), each a little different: one tier of a crown. */
 export function tier(count: number, R: number, y: number, r: number, h: number, turn = 0, rows: 1 | 2 = 2, n = 6): Bunch[] {
@@ -312,7 +324,7 @@ export function crown(out: Soup, list: readonly Bunch[], tone: LeafTone, o: Crow
     const level = y1 > y0 ? (b.y - y0) / (y1 - y0) : 1;
     const own = t.hi.clone().lerp(t.mid, Math.max(0, 0.42 * (1 - level) + (dent(i, seed, 4) - 0.5) * 0.3));
     const lod: Lod = (b.n ?? 6) >= 8 ? 1 : b.rows === 1 ? 3 : 2;
-    put(out, 'clump', lod, own, b.x * s, b.y * s, b.z * s, b.r * s, b.h * s, dent(i, seed, 9) * 6.28, o.snow ?? 0, (p) =>
+    put(out, 'clump', lod, own, b.x * s, b.y * s, b.z * s, b.r * s, b.h * s, dent(i, seed, 9) * 6.28, o.snow ?? false, (p) =>
       list.some((q) => q !== b && Math.hypot((p[0] / s - q.x) / q.r, (p[1] / s - q.y) / q.h, (p[2] / s - q.z) / q.r) < 0.82));
   });
 }
@@ -424,11 +436,11 @@ export interface TrunkOpts {
   /** Closes the top flat (a sawn or broken end). */
   cap?: boolean;
   seed?: number;
-  /** A bough (no knot in its bark). */
+  /** A bough. */
   arm?: boolean;
 }
 /** A trunk or thick bough along a bent line, smooth and round; its foot flares into roots. n x 2 triangles a piece (n for a closed top, or a
- *  tip of radius 0). Painted bark lies on it once, top to foot; `o.arm` = a bough: the plain part of the bark, without the knot. */
+ *  tip of radius 0). Painted bark lies on it once, top to foot; `o.arm` = a bough: its lighter middle part. */
 export function trunk(out: Soup, x: number, y: number, z: number, o: TrunkOpts, bark: BarkTone): void {
   const n = o.n ?? 6;
   const L = o.line;
@@ -482,62 +494,76 @@ const BOUGHS = 7;
 /** The place on the painted fir shelf: `a` round it, `rr` 0 = its middle .. 1 = the tips of the boughs. */
 export const firUv = (a: number, rr: number): readonly [number, number] => tileUv('fir', 0.5 + Math.cos(a) * rr * MAP_R * 0.985, 0.5 + Math.sin(a) * rr * MAP_R * 0.985);
 /**
- * One shelf of a fir, its rim at (x, y, z): 7 rounded boughs that hang a little, painted light on their backs, and a flat dark underside.
- * Triangles: 42 (open 21; `coarse` 28 / 14); `full` = close by: a bent shoulder and a thick rim, 126 (open 105).
+ * One shelf of a fir, its rim at (x, y, z): 7 rounded boughs that swell and then hang, painted light on their backs, and a flat dark underside.
+ * Under snow a thick quilt lies on it and the ends of the boughs stick out green.
+ * Triangles: 35 (`coarse` 14, its topmost shelf 7), the closed underside 21 (14) more; `full` = close by: a rounder shoulder and a thick rim, 105 and 21.
  */
-export function pineSkirt(out: Soup, x: number, y: number, z: number, r: number, h: number, turn: number, tone: LeafTone, o: { open?: boolean; snow?: number; full?: boolean; coarse?: boolean; /** The topmost shelf: no shade of another one above it. */ tip?: boolean } = {}): void {
+export function pineSkirt(out: Soup, x: number, y: number, z: number, r: number, h: number, turn: number, tone: LeafTone, o: { open?: boolean; snow?: boolean; full?: boolean; coarse?: boolean; /** The topmost shelf: no shade of another one above it. */ tip?: boolean } = {}): void {
   // Round a bough: the notch, then its broad end (one corner when coarse).
   const per = o.coarse ? 2 : 3;
   const n = BOUGHS * per;
-  const cold = o.snow ? tone.hi.clone().lerp(WHITE, o.snow) : tone.hi;
-  // Snow lies white on the shelf and lets the green tips show.
-  const edge = o.snow ? tone.mid : tone.hi;
+  const snow = o.snow ?? false;
+  const c = snow ? WHITE : tone.hi;
   const low = tone.lo;
-  const at = (k: number, rr: number, yy: number, up: number, c: Tone, flat = false): Corner => {
-    const part = ((k % per) + per) % per;
-    const a = ((Math.floor(k / per) + (per === 2 ? part / 2 : [0, 0.3, 0.7][part]!)) / BOUGHS) * Math.PI * 2;
-    const [cx, sz] = [Math.cos(a + turn), Math.sin(a + turn)];
-    return { p: [x + cx * rr * r, y + yy * h, z + sz * rr * r], n: [cx * (1 - up), flat ? -1 : up, sz * (1 - up)], c, uv: flat || o.snow ? [0, 0] : tileUv('fir', 0.5 + Math.cos(a) * on(rr), 0.5 + Math.sin(a) * on(rr)) };
+  const from = o.tip ? 0.4 : snow && o.coarse ? 0.25 : 0; // a far fir has fewer, barer shelves: less snow each
+  const on = (rr: number): number => from + (1 - from) * rr;
+  // Nothing hangs over the top shelf: its painted shade is lifted.
+  const lift = o.tip && !snow ? [tone.hi.clone().multiplyScalar(1.9), tone.hi.clone().multiplyScalar(1.35)] : [c, c];
+  /** The corner `a` boughs round, `rr` out, `yy` up; its normal looks `up`. */
+  const spot = (a: number, rr: number, yy: number, up: number): Corner => {
+    const t = (a / BOUGHS) * Math.PI * 2;
+    const [cx, sz] = [Math.cos(t + turn), Math.sin(t + turn)];
+    return { p: [x + cx * rr * r, y + yy * h, z + sz * rr * r], n: [cx * (1 - up), up, sz * (1 - up)], c, uv: cold(firUv(t, on(rr)), snow) };
   };
-  const on = (rr: number): number => MAP_R * 0.985 * (o.tip ? 0.4 + 0.6 * rr : rr);
   const tip = (k: number): boolean => k % per !== 0;
-  const rim = (k: number): Corner => (tip(k) ? at(k, 1, -0.05, 0.42, edge) : at(k, 0.86, 0.1, 0.5, edge));
-  const bend = (k: number): Corner => (tip(k) ? at(k, 0.6, 0.46, 0.62, cold) : at(k, 0.55, 0.42, 0.55, cold));
+  const angle = (k: number): number => Math.floor(k / per) + (per === 2 ? (k % 2) / 2 : [0, 0.29, 0.71][k % 3]!);
+  const rim = (k: number): Corner => (tip(k) ? spot(angle(k), 1, -0.05, 0.35) : spot(angle(k), 0.92, 0.05, 0.42));
   const lip = (k: number): Corner => {
-    const c = tip(k) ? at(k, 0.93, -0.17, -0.3, low, true) : at(k, 0.8, 0, -0.3, low, true);
-    return { ...c, n: [c.p[0] - x, -0.4 * r, c.p[2] - z] };
+    const e = tip(k) ? spot(angle(k), 0.92, -0.19, 0) : spot(angle(k), 0.8, -0.04, 0);
+    return { ...e, n: [e.p[0] - x, -0.4 * r, e.p[2] - z], c: snow ? c : tone.mid, uv: cold(firUv((angle(k) / BOUGHS) * Math.PI * 2, 1), snow) };
   };
   const heart: Corner = { p: [x, y + h * 0.06, z], n: [0, -1, 0], c: low, uv: [0, 0] };
-  for (let k = 0; k < n; k++) {
-    const top: Corner = { ...at(k, 0, 1, 0.7, cold), n: at(k, 0.1, 1, 0.55, cold).n };
-    if (o.full) {
-      smooth(out, top, bend(k), bend(k + 1));
+  const top = (a: number): Corner => ({ ...spot(a, 0, 1, 0.7), c: lift[0]!, n: spot(a, 0.1, 1, 0.55).n });
+  const down = (e: Corner): Corner => ({ ...e, n: heart.n, c: low, uv: [0, 0] });
+  if (o.coarse && o.tip) for (let b = 0; b < BOUGHS; b++) smooth(out, top(b + 1), spot(b + 0.5, 1, -0.05, 0.35), spot(b + 1.5, 1, -0.05, 0.35));
+  else if (o.coarse) for (let k = 0; k < n; k++) smooth(out, top(angle(k)), rim(k), rim(k + 1));
+  else if (o.full) {
+    const bend = (k: number): Corner => (tip(k) ? spot(angle(k), 0.66, 0.5, 0.62) : spot(angle(k), 0.6, 0.46, 0.55));
+    for (let k = 0; k < n; k++) {
+      smooth(out, top(angle(k)), bend(k), bend(k + 1));
       smooth(out, bend(k), rim(k), rim(k + 1));
       smooth(out, bend(k), rim(k + 1), bend(k + 1));
       smooth(out, rim(k), lip(k), lip(k + 1));
       smooth(out, rim(k), lip(k + 1), rim(k + 1));
-      if (!o.open) smooth(out, heart, { ...lip(k), n: heart.n }, { ...lip(k + 1), n: heart.n });
-    } else {
-      smooth(out, top, rim(k), rim(k + 1));
-      if (!o.open) smooth(out, heart, { ...rim(k), n: heart.n, c: low, uv: [0, 0] }, { ...rim(k + 1), n: heart.n, c: low, uv: [0, 0] });
     }
+  } else for (let b = 0; b < BOUGHS; b++) {
+    // One shoulder on the middle of every bough: the shelf swells before it hangs (the top one is a blunt cap).
+    const [sr, sy] = o.tip ? [0.64, 0.62] : [0.74, 0.48];
+    const [s0, s1] = [0.5, 1.5].map((e) => ({ ...spot(b + e, sr, sy, 0.6), c: lift[1]! })) as [Corner, Corner];
+    const [k0, k1, k2, k3] = [rim(b * 3), rim(b * 3 + 1), rim(b * 3 + 2), rim(b * 3 + 3)];
+    smooth(out, top(b + 1), s0, s1);
+    smooth(out, s0, k0, k1);
+    smooth(out, s0, k1, k2);
+    smooth(out, s0, k2, k3);
+    smooth(out, s0, k3, s1);
   }
+  if (!o.open) for (let k = 0; k < n; k++) smooth(out, heart, down(o.full ? lip(k) : rim(k)), down(o.full ? lip(k + 1) : rim(k + 1)));
 }
 
 /** The leafy dome of a berry bush: painted rows of pointed leaves on a round heap with a ragged rim. 50 triangles, `coarse` 24. Middle (x, y, z). */
-export function leafyDome(out: Soup, x: number, y: number, z: number, r: number, h: number, yaw: number, tone: LeafTone, coarse = false, snow = 0): void {
+export function leafyDome(out: Soup, x: number, y: number, z: number, r: number, h: number, yaw: number, tone: LeafTone, coarse = false, snow = false): void {
   const n = coarse ? 6 : 10;
-  const cold = snow ? tone.hi.clone().lerp(WHITE, snow) : tone.hi;
-  const at = (a: number, th: number, k: number, c = tone.hi): Corner => {
+  const c = snow ? WHITE : tone.hi;
+  const at = (a: number, th: number, k: number): Corner => {
     const d: V = [Math.sin(th) * Math.cos(a), Math.cos(th), Math.sin(th) * Math.sin(a)];
     const [ca, sa] = [Math.cos(yaw), Math.sin(yaw)];
-    return { p: [x + (d[0] * ca + d[2] * sa) * r * k, y + d[1] * h * k, z + (d[2] * ca - d[0] * sa) * r * k], n: [d[0] * ca + d[2] * sa, d[1] + 0.25, d[2] * ca - d[0] * sa], c, uv: crownUv('leafy', ...d) };
+    return { p: [x + (d[0] * ca + d[2] * sa) * r * k, y + d[1] * h * k, z + (d[2] * ca - d[0] * sa) * r * k], n: [d[0] * ca + d[2] * sa, d[1] + 0.25, d[2] * ca - d[0] * sa], c, uv: cold(crownUv('leafy', ...d), snow) };
   };
   const step = (Math.PI * 2) / n;
-  const top = at(0, 0.001, 1, cold);
+  const top = at(0, 0.001, 1);
   for (let i = 0; i < n; i++) {
     const a = i * step;
-    const [p, q] = [at(a, 0.72, 1.03, cold), at(a + step, 0.72, 1.03, cold)];
+    const [p, q] = [at(a, 0.72, 1.03), at(a + step, 0.72, 1.03)];
     // The leaf tips stand out over the row below.
     const [t0, m, t1] = [at(a, 1.55, 1.05), at(a + step / 2, 1.42, 1), at(a + step, 1.55, 1.05)];
     smooth(out, top, p, q);

@@ -6,7 +6,7 @@ import {
   tavernSeats, type Guest, STOVE_REACH_PX, BARREL_REACH_PX, CASK_REACH_PX, cookOf, cookReady, cookMs, getFoodType, footprintCenter,
   brewOf, brewReady, getDrinkType, type DrinkId, TAVERN_INTRO_OLD, type MenuRowView, type MaterialId,
   getMaterialType, isDrinkId, prepBonus, tapStands, registerPoint, worldToScreen, pourTip,
-  guestsTrayCanServe, ordersStrip as ordersStripData, nothingOrderable, caskSlotsOf, tapCapOf,
+  guestsTrayCanServe, ordersStrip as ordersStripData, nothingOrderable, caskSlotsOn, tapCapOf,
   BAR_GUESTS_ENABLED, BUILD_CELL, stashPieces, type FoodId, barSpots, barTopPoint, buildNavGrid, guestZones, npcGrid, roomBlockers,
 } from '@pixel-hotel/shared';
 import { createPourControl } from './pourControl.ts';
@@ -454,7 +454,7 @@ export async function setupTavernLife(g: G9) {
     },
   });
   panels.add('casks', casks.el);
-  const refreshCasks = (): void => casks.update(st.tavern.casks, st.inventory.materials, st.tavern.caskCaps, caskSlotsOf(st.skills));
+  const refreshCasks = (): void => casks.update(st.tavern.casks, st.inventory.materials, st.tavern.caskCaps, caskSlotsOn(getFurnitureType(st.items.find((i) => i.uid === casks.rackUid)?.typeId ?? 'keg_rack'), st.skills));
   /** The avatar is next to the keg rack: the Cask panel opens. */
   async function caskArrived(uid: number): Promise<void> {
     await refreshTavern();

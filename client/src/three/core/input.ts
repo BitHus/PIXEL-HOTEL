@@ -9,7 +9,7 @@
 
 import { classifyPress, pressMs, TAP_MOVE_PX, TAP_MS, wheelZoomFactor } from './mouseFeel.ts';
 import { angleDelta, TWIST_START, twistStep } from './yawCtl.ts';
-import { joinsTwist, turnKeyDir } from './gestures.ts';
+import { joinsTwist, PAIR_JOIN_MS, pairVerdict, turnKeyDir } from './gestures.ts';
 import { MID_PAN_START, midPanStep, midpoint } from './freeLook.ts';
 
 // A press is a tap only when it moved less than TAP_MOVE_PX (CSS px) and was shorter than TAP_MS (mouseFeel.ts classifyPress).
@@ -66,15 +66,21 @@ export interface InputHooks {
   ignore?(e: PointerEvent): boolean;
   /** TWO THUMBS: false = the two points lie in different zones (move / act): such fingers never join a pinch / twist. */
   sameSide?(a: Screen, b: Screen): boolean;
+  /** TWIST OR WALK: how long (ms) a touch press waits for a second finger before `press` is asked (0 = at once: a pour, the reel, a fight). */
+  pressWait?(at: Screen): number;
+  /** TWIST OR WALK (gestures.ts pairVerdict): how long the stick finger and this one may rest undecided; 0 = they never make a pair here. */
+  pairWait?(at: Screen): number;
+  /** The owner of the first finger waits (true) or goes on (false) while the two are undecided. */
+  undecided?(on: boolean): void;
 }
 
 export function attachInput(canvas: HTMLElement, h: InputHooks): void {
   const pointers = new Map<number, Screen>();
   /** Pointers owned by another module (hooks.own): ignored until they lift. */
-  const owned = new Map<number, { x: number; y: number; t: number; last: Screen }>();
+  const owned = new Map<number, { x: number; y: number; t: number; stamp: number; last: Screen }>();
   /** TWO THUMBS: pointers ignored until they lift (a palm). */
   const ignored = new Set<number>();
-  let down: { id: number; x: number; y: number; t: number; stamp: number; claimed: boolean; armed: boolean; holding: boolean; panning: boolean; last: Screen } | null = null;
+  let down: { id: number; x: number; y: number; t: number; stamp: number; claimed: boolean; waiting: boolean; armed: boolean; holding: boolean; panning: boolean; last: Screen } | null = null;
   /** The right mouse button is turning the room: its pointer id and last x (CSS px). */
   let turning: { id: number; x: number } | null = null;
   /** PC MOUSE: the middle button (bit 4) or SHIFT + left drag (bit 1, FREE LOOK 4 Dec) pans the view (pointer id, last point, its buttons bit). */
@@ -103,9 +109,82 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     twist = TWIST_START;
   };
   let holdTimer = 0;
+  const joinsPair = (ageMs: number, f: { x: number; y: number; last: Screen }): boolean =>
+    ageMs <= PAIR_JOIN_MS && Math.hypot(f.last.x - f.x, f.last.y - f.y) < TAP_MOVE_PX;
   const spread = (): number => {
     const [a, b] = [...pointers.values()];
     return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+  };
+
+  /** Two fingers are down: from here they pinch, twist and pan. */
+  const startPinch = (): void => {
+    // A second finger: the press is a pinch now (a claimed press ends first; a pan ends so its glide state is clean, REVIEW L6).
+    if (down?.claimed) h.release(down.last, false, true);
+    if (down?.panning) {
+      cursor('');
+      h.panEnd?.();
+    }
+    down = null;
+    window.clearTimeout(waitTimer);
+    window.clearTimeout(holdTimer);
+    pinch = spread();
+    pinchAngle = angle();
+    twist = TWIST_START;
+    const [p0, p1] = [...pointers.values()];
+    if (p0 && p1) pairMid = midpoint(p0, p1);
+    pairPan = MID_PAN_START;
+  };
+  /** The press acts: asked now (it waited for a second finger, or not at all). */
+  let waitTimer = 0;
+  const begin = (): void => {
+    window.clearTimeout(waitTimer);
+    if (!down?.waiting) return;
+    down.waiting = false;
+    down.claimed = !h.blocked() && h.press({ x: down.x, y: down.y });
+    if (down.claimed || h.blocked()) return;
+    down.armed = true;
+    window.clearTimeout(holdTimer);
+    holdTimer = window.setTimeout(() => {
+      if (!down || down.claimed || down.panning || h.canHold?.() === false) return;
+      down.holding = true;
+      h.hold(down.last);
+    }, Math.max(0, HOLD_WALK_MS - (performance.now() - down.t)));
+  };
+  /** TWIST OR WALK: the stick's finger and the pressing one, both still new and unmoved (gestures.ts pairVerdict decides). */
+  let pair: { stick: number; from: Screen; t: number; movedAt: number; wait: number; timer: number } | null = null;
+  const makePair = (stick: number, from: Screen, wait: number): void => {
+    window.clearTimeout(waitTimer);
+    window.clearTimeout(holdTimer);
+    pair = { stick, from, t: performance.now(), movedAt: 0, wait, timer: window.setInterval(judge, 16) };
+    h.undecided?.(true);
+  };
+  const dropPair = (): void => {
+    if (!pair) return;
+    window.clearInterval(pair.timer);
+    pair = null;
+    h.undecided?.(false);
+  };
+  /** Walk with one, act with the other. */
+  const splitPair = (): void => {
+    dropPair();
+    begin();
+  };
+  const judge = (): void => {
+    const o = pair && owned.get(pair.stick);
+    if (!pair || !o || !down) return splitPair();
+    const now = performance.now();
+    const stickPx = Math.hypot(o.last.x - o.x, o.last.y - o.y);
+    const otherPx = Math.hypot(down.last.x - pair.from.x, down.last.y - pair.from.y);
+    if (!pair.movedAt && Math.max(stickPx, otherPx) >= TAP_MOVE_PX) pair.movedAt = now;
+    const v = pairVerdict({ stickPx, otherPx, ageMs: now - pair.t, movedMs: pair.movedAt ? now - pair.movedAt : 0, wait: pair.wait });
+    if (v === 'wait') return;
+    if (v === 'apart') return splitPair();
+    const id = pair.stick;
+    h.disown?.(id);
+    dropPair();
+    owned.delete(id);
+    pointers.set(id, o.last);
+    startPinch();
   };
 
   // The canvas is a game, not a picture: the browser must never drag, select or open a menu on it or around it.
@@ -121,6 +200,10 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
       ignored.add(e.pointerId);
       return;
     }
+    if (pair) {
+      ignored.add(e.pointerId); // a third finger while two are undecided
+      return;
+    }
     canvas.setPointerCapture?.(e.pointerId);
     // FREE LOOK (PC): SHIFT + left drag pans the view even over a thing a press would take (a waiting pour, a block); no tap, no walk.
     if (e.pointerType === 'mouse' && e.button === 0 && e.shiftKey && !down && !turning && !midPan && !h.blocked()) {
@@ -130,21 +213,28 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     }
     const now = performance.now();
     const here = { x: e.clientX, y: e.clientY };
+    // TWIST OR WALK: where two fingers may wait undecided, they do (makePair); elsewhere they join at once, by time and place alone.
+    const pairs = (h.pairWait?.(here) ?? 0) > 0;
     // REVIEW M4: a plain press that just went down and has not moved + this finger = a two-finger twist, so the stick must not take this one.
     const joinPress =
       e.button === 0 &&
       down !== null &&
       !down.claimed &&
+      !pairs &&
       pointers.size === 1 &&
-      joinsTwist(now - down.t, Math.hypot(down.last.x - down.x, down.last.y - down.y), h.sameSide?.(down, here) ?? true);
+      joinsTwist(pressMs(down.stamp, e.timeStamp, down.t, now), Math.hypot(down.last.x - down.x, down.last.y - down.y), h.sameSide?.(down, here) ?? true);
     if (e.button === 0 && !joinPress && h.own?.(e)) {
-      owned.set(e.pointerId, { x: e.clientX, y: e.clientY, t: now, last: { x: e.clientX, y: e.clientY } });
+      owned.set(e.pointerId, { x: e.clientX, y: e.clientY, t: now, stamp: e.timeStamp, last: { x: e.clientX, y: e.clientY } });
+      if (down && !down.holding && !down.panning && pointers.size === 1 && !(down.claimed && h.keepsClaim?.())) {
+        const wait = h.pairWait?.(down) ?? 0;
+        if (wait > 0 && joinsPair(pressMs(down.stamp, e.timeStamp, down.t, now), down)) makePair(e.pointerId, down.last, wait);
+      }
       return;
     }
     // REVIEW M4: a stick finger that just went down and has not moved + this finger = a twist: the stick lets go, nobody walks.
-    if (e.button === 0 && pointers.size === 0 && h.disown) {
+    if (e.button === 0 && pointers.size === 0 && h.disown && !pairs) {
       for (const [id, o] of owned) {
-        if (!joinsTwist(now - o.t, Math.hypot(o.last.x - o.x, o.last.y - o.y), h.sameSide?.(o, here) ?? true)) continue;
+        if (!joinsTwist(pressMs(o.stamp, e.timeStamp, o.t, now), Math.hypot(o.last.x - o.x, o.last.y - o.y), h.sameSide?.(o, here) ?? true)) continue;
         h.disown(id);
         owned.delete(id);
         pointers.set(id, o.last);
@@ -155,20 +245,7 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     if (e.button === 0 && pointers.size === 1 && down?.claimed && h.keepsClaim?.()) return;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) {
-      // A second finger: the press is a pinch now (a claimed press ends first; a pan ends so its glide state is clean, REVIEW L6).
-      if (down?.claimed) h.release(down.last, false, true);
-      if (down?.panning) {
-        cursor('');
-        h.panEnd?.();
-      }
-      down = null;
-      window.clearTimeout(holdTimer);
-      pinch = spread();
-      pinchAngle = angle();
-      twist = TWIST_START;
-      const [p0, p1] = [...pointers.values()];
-      if (p0 && p1) pairMid = midpoint(p0, p1);
-      pairPan = MID_PAN_START;
+      startPinch();
       return;
     }
     if (pointers.size > 2) return;
@@ -183,23 +260,24 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
       return;
     }
     const at = { x: e.clientX, y: e.clientY };
-    const claimed = !h.blocked() && h.press(at);
-    down = { id: e.pointerId, ...at, t: performance.now(), stamp: e.timeStamp, claimed, armed: false, holding: false, panning: false, last: at };
+    down = { id: e.pointerId, ...at, t: now, stamp: e.timeStamp, claimed: false, waiting: true, armed: false, holding: false, panning: false, last: at };
     window.clearTimeout(holdTimer);
-    if (!claimed && !h.blocked()) {
-      down.armed = true;
-      holdTimer = window.setTimeout(() => {
-        if (!down || down.claimed || down.panning || h.canHold?.() === false) return;
-        down.holding = true;
-        h.hold(down.last);
-      }, HOLD_WALK_MS);
+    if (e.pointerType === 'mouse' || h.blocked()) return begin();
+    // TWIST OR WALK: the stick's finger went down just before and has not moved: these two may be a twist.
+    const pairMs = h.pairWait?.(at) ?? 0;
+    if (pairMs > 0) {
+      for (const [id, o] of owned) if (joinsPair(pressMs(o.stamp, e.timeStamp, o.t, now), o)) return makePair(id, at, pairMs);
     }
+    const ms = h.pressWait?.(at) ?? 0;
+    if (ms > 0) waitTimer = window.setTimeout(begin, ms);
+    else begin();
   });
 
   canvas.addEventListener('pointermove', (e) => {
     const o = owned.get(e.pointerId);
     if (o) {
       o.last = { x: e.clientX, y: e.clientY };
+      if (pair?.stick === e.pointerId) judge();
       return;
     }
     if (turning && turning.id === e.pointerId) {
@@ -246,6 +324,8 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     if (!down || down.id !== e.pointerId) return;
     const before = down.last;
     down.last = { x: e.clientX, y: e.clientY };
+    if (pair) return judge();
+    if (down.waiting && Math.hypot(down.last.x - down.x, down.last.y - down.y) >= TAP_MOVE_PX) begin(); // it slides: one finger, it acts now
     if (down.holding) return h.hold(down.last);
     if (down.claimed) return h.move(down.last);
     if (h.blocked()) return;
@@ -272,7 +352,10 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
   };
   const end = (e: PointerEvent, cancelled: boolean): void => {
     if (ignored.delete(e.pointerId)) return;
-    if (owned.delete(e.pointerId)) return;
+    if (owned.delete(e.pointerId)) {
+      if (pair?.stick === e.pointerId) splitPair();
+      return;
+    }
     if (turning && turning.id === e.pointerId && (cancelled || (e.buttons & 2) === 0)) return endTurn();
     if (midPan && midPan.id === e.pointerId && (cancelled || (e.buttons & midPan.bit) === 0)) return endMid();
     pointers.delete(e.pointerId);
@@ -282,8 +365,12 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
       endPairPan();
     }
     if (!down || down.id !== e.pointerId) return;
+    if (pair) dropPair();
+    if (down.waiting && !cancelled) begin(); // a quick tap: it acts now, at the lift
+    if (!down) return;
     const d = down;
     down = null;
+    window.clearTimeout(waitTimer);
     window.clearTimeout(holdTimer);
     // CR1: the press time comes from the events' own stamps (a long frame must not turn a quick tap into a hold).
     const ms = pressMs(d.stamp, e.timeStamp, d.t, performance.now());
@@ -326,6 +413,8 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
       cursor('');
       h.panEnd?.();
     }
+    dropPair();
+    window.clearTimeout(waitTimer);
     if (down?.claimed) h.release(down.last, false, true);
     down = null;
     pointers.clear();
