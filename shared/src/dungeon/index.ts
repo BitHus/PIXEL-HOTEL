@@ -37,6 +37,7 @@ export * from './placement.ts';
 export { isSolidProp, SOLID_PROPS } from './themes.ts';
 export { floorLandmark, landmarkNear, landmarkWhisper } from './landmarkWake.ts';
 export { applySmash, landmarkChoiceOpen, lifeHash, smashInReach } from './cryptLife.ts';
+export { pairUp } from './duos.ts';
 export { fixedEnemy, packFight, spreadFight, type PackPlan } from './cryptFight.ts';
 export { packAsleep, type PackState } from './fight2Packs.ts';
 export { foeMoveKind, foeMoveReaches, leapRadiusPx, type FoeMove, type FoeMoveKind } from './foeMoves.ts';

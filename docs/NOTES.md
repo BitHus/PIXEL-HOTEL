@@ -22001,3 +22001,6 @@ The earth band's floor is dark and cool under warm walls (mineBand.ts), so finds
 
 ## Bag and shop pictures are real pixels (24 Dec)
 Every `sprites/icons` picture: 32 px, Endesga 32, hard alpha, dark rim, one size (28 + rim). After a bake the icon-bake tools call `art-src/ui-icons/pixel-24dec/build.py` (tools and clothes: `gear-24dec`). `installSharpIcons` (ui/sharpIcon.ts) draws every 32 px img at whole screen pixels. Gems stay smooth.
+
+## Crypt: set pairs (26 Dec)
+shared/src/dungeon/duos.ts `pairUp` is the LAST pass over a crypt floor (newRun and step.ts deeper): any new pass that changes a kind or a place goes before it. Pairs and numbers: config/duos.ts. A bell pair (PackState.bell / seen) sleeps until its keeper rings or one of it is struck. Film: `node e2e/tools/crypt-duos-26dec.mjs <port> <outdir> [--yaw=2]`; before / after: `npm run simulate:dungeon -- 200 2 fight2-only 1,3,5,8 5,6`.

@@ -1,6 +1,6 @@
 // C2 + C3 (22 Dec): the pure parts of 'see what you fight' and 'calm screen'.
 import { describe, expect, it } from 'vitest';
-import { CAM_HOLD_S, CAM_IN_S, CAM_SHIFT_MAX, camK, FIGHT_CAM_OFF, fightOn, foeAsleep, foesNear, stepFightCam, type FightCam } from './fightCam.ts';
+import { CAM_HOLD_S, CAM_IN_S, CAM_SHIFT_MAX, camK, FIGHT_CAM_OFF, fightOn, foeAsleep, foesNear, pairFar, stepFightCam, type FightCam } from './fightCam.ts';
 import { CALM_MS, GATE_MAX, PopupGate, SPACE_MS } from './popupGate.ts';
 import { NOTCH_MAX, notchStep } from './foeBar3d.ts';
 import { floatLift } from './cryptHud3d.ts';
@@ -120,5 +120,23 @@ describe('C2 the mob light and sleep', () => {
       expect(snap(), kind).toEqual(up);
       m.dispose();
     }
+  });
+});
+
+describe('SET PAIRS: the view holds both of a pair', () => {
+  const at = (id: number, x: number) => ({ id, x, y: 0, hp: 5, kind: 'skeleton' }) as never;
+  it('one of an awake pair past the close picture is counted; a loose foe, a sleeper and one far off are not', () => {
+    const r = (o: object) => run([at(1, 60), at(2, 140), at(3, 150), at(4, 260)], { packs: [{ room: 1, ids: [1, 2, 4], duo: 'shield', woke: true, ...o }] });
+    expect(pairFar(r({}), () => true).map((e) => e.id)).toEqual([2]);
+    expect(pairFar(r({ woke: undefined }), () => true)).toEqual([]);
+    expect(pairFar(r({ duo: undefined }), () => true)).toEqual([]);
+  });
+  it('the view gives its lean-in back and shifts further while it lasts', () => {
+    let c: FightCam = { ...FIGHT_CAM_OFF };
+    for (let i = 0; i < 60; i++) c = stepFightCam(c, 1 / 30, { x: 0, y: 0 }, [{ x: 60, y: 0 }], false, [{ x: 400, y: 0 }]);
+    expect(c.wide).toBeGreaterThan(0.95);
+    expect(c.x).toBeGreaterThan(CAM_SHIFT_MAX);
+    for (let i = 0; i < 60; i++) c = stepFightCam(c, 1 / 30, { x: 0, y: 0 }, [{ x: 60, y: 0 }], false);
+    expect(c.wide).toBeLessThan(0.05);
   });
 });

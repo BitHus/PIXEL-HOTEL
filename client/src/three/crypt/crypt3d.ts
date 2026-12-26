@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import {
   ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, FINISHER_REACH, PLAYER_ATTACK_REACH, SWEEP_REACH_PX, steerCellChange,
-  dungeonNavGrid, stopPoint, firstSurprisePending, getSurpriseSource, runChestLine, runChestOdds, type RunSurprise, floorLandmark, landmarkNear, landmarkWhisper, runesSealed, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
+  dungeonNavGrid, stopPoint, firstSurprisePending, getSurpriseSource, runChestLine, runChestOdds, type RunSurprise, floorLandmark, landmarkNear, landmarkWhisper, runesSealed, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type DuoId, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
 } from '@pixel-hotel/shared';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { ActionAim, actionLabel } from './actionAim.ts';
@@ -42,7 +42,7 @@ import { calmLight, MOOD_LIGHT_KEEP } from './moodCalm.ts';
 import { CryptMotes3d } from './cryptMotes3d.ts';
 import { createFightButtons3d } from './fightButtons3d.ts';
 import { createSlashFx3d, FOE_BANDS } from './slashFx3d.ts';
-import { nearestOnScreen } from './cryptLayout.ts';
+import { canSee, nearestOnScreen } from './cryptLayout.ts';
 import { buildCoin } from './cryptModels.ts';
 import { CryptMap3d } from './cryptMap3d.ts';
 import { CryptMobs3d } from './cryptMobs3d.ts';
@@ -60,12 +60,12 @@ import { Boss3d } from './boss3d.ts';
 import { Traps3d } from './traps3d.ts';
 import { Runes3d } from './runes3d.ts';
 import { GateCard3d } from './gateCard3d.ts';
-import { elderFelledText, elderFloorText, floorCardText, gatePickText, moodHudWord, runesDoneText, runesIntro, wardKeptText } from './cryptDepthText.ts';
+import { DUO_TEXT, elderFelledText, elderFloorText, floorCardText, gatePickText, moodHudWord, runesDoneText, runesIntro, wardKeptText } from './cryptDepthText.ts';
 import { boonToast } from './shrineCards.ts';
 import { FoeTells3d } from './foeTells3d.ts';
 import { WardFx3d } from './wardFx3d.ts';
 import { knockOffset, playSlash, playSwing, rollSquash, ROLL_ANIM_S } from './runFeel3d.ts';
-import { CAM_FOE_BLOCKS, CAM_ZOOM, CAM_ZOOM_PHONE, camK, FIGHT_CAM_OFF, fightOn, foeAsleep, foesNear, stepFightCam } from './fightCam.ts';
+import { CAM_FOE_BLOCKS, CAM_ZOOM, CAM_ZOOM_PHONE, camK, FIGHT_CAM_OFF, fightOn, foeAsleep, foesNear, pairFar, stepFightCam } from './fightCam.ts';
 import { PopupGate } from './popupGate.ts';
 import { setPropFade } from './propFade3d.ts';
 import { hitStopS, nextNudge, type Nudge, nudgeOffset, shakeAmp } from '../core/hitFeel.ts';
@@ -660,6 +660,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
             h.sfx?.('break', 1);
           }
           life.headOn(e.enemyId);
+          if (r.packs?.some((p) => p.bell === e.enemyId && !p.woke)) hud.float('they sleep on', 'clear', enemyPoint(e.enemyId)); // SET PAIRS: felled before its bell
           mobs.kill(e.enemyId);
           hud.xp(e.xp);
           if (e.elder) { say(elderFelledText(e.kind)); audio3d.day('elderFelled'); } // C-C + 19 DEC SOUND
@@ -848,6 +849,26 @@ export function setupCrypt3d(h: Crypt3dHooks) {
 
   let lidSaid = false;
   let bellSaid = false;
+  /** SET PAIRS: the kinds of pair whose answer was said this session. */
+  const duoSaid = new Set<DuoId>();
+  const DUO_SAY_BLOCKS = 9;
+  let duoAt = 0;
+
+  /** This foe is shown, near and with no wall between. */
+  function inView(r: DungeonRun, id: number): boolean {
+    const e = r.enemies.find((x) => x.id === id);
+    return !!e && mobs.shown(id) && Math.hypot(e.x - disp.x, e.y - disp.y) < DUO_SAY_BLOCKS * U && canSee(r.map, disp.x / U, disp.y / U, e.x / U, e.y / U);
+  }
+
+  /** SET PAIRS: a pair is explained from the door, while it still sleeps and the screen is calm; once per kind, one line at a time. */
+  function sayDuo(r: DungeonRun): void {
+    if (gate.busy(performance.now()) || gate.waiting > 0) return;
+    const p = r.packs?.find((x) => x.duo && !x.woke && !x.seen && !duoSaid.has(x.duo) && x.ids.slice(0, 2).every((id) => inView(r, id)));
+    if (!p?.duo) return;
+    duoSaid.add(p.duo);
+    if (p.duo === 'shield') lidSaid = true;
+    toast(DUO_TEXT[p.duo]);
+  }
 
   /** D2 M2: the enemy is a slime kind (it squeaks). */
   function isSlimy(r: DungeonRun, id: number): boolean {
@@ -1174,9 +1195,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       // C2 + C3: is a fight on? The camera leans in, the torch burns higher, what stands in the way sinks, messages wait.
       gate.update(performance.now(), fighting);
       const near = r.fight2 ? foesNear(r, seen, CAM_FOE_BLOCKS * U) : [];
-      cam = stepFightCam(cam, dt, r.player, near, prefersReducedMotion());
+      cam = stepFightCam(cam, dt, r.player, near, prefersReducedMotion(), r.fight2 ? pairFar(r, seen) : []);
       const lean = camK(cam);
-      rig.setFocus(1 + (innerWidth < innerHeight ? CAM_ZOOM_PHONE : CAM_ZOOM) * lean, cam.x * lean, cam.z * lean);
+      rig.setFocus(1 + (innerWidth < innerHeight ? CAM_ZOOM_PHONE : CAM_ZOOM) * lean * (1 - cam.wide), cam.x * lean, cam.z * lean);
       const mid = near.length > 0 ? { x: near.reduce((a, e) => a + e.x, 0) / near.length / U, z: near.reduce((a, e) => a + e.y, 0) / near.length / U } : null;
       setPropFade(r.fight2 && fighting ? 1 : 0, { x: ax, z: az }, mid, g, dt);
       const calm = !gate.busy(performance.now());
@@ -1233,6 +1254,10 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       bossFx.update(dt, r, (id) => mobs.modelOf(id));
       traps.update(t, r, fog.seen, prefersReducedMotion());
       life.update(dt, t, r, fog.seen, woken, new Set(r.enemies.filter((x) => x.head).map((x) => x.id)), calm);
+      if (r.packs && t - duoAt > 0.3) {
+        duoAt = t;
+        sayDuo(r);
+      }
       // D2 M2 / C5: a sleeper in sight (a bat, a pack that has not woken) breathes a small 'z' now and then.
       if (r.life && !fighting && t - zzzAt > 1.6) {
         zzzAt = t;

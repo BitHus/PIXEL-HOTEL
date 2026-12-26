@@ -21,6 +21,7 @@ import {
   PLAYER_ATTACK_COOLDOWN_MS,
   PLAYER_BASE_ATTACK_MAX,
   PLAYER_BASE_ATTACK_MIN,
+  type DuoId,
   type EnemyKind,
   type RockKind,
 } from '../config.ts';
@@ -43,6 +44,7 @@ import { applyCryptMobs, applyMineMobs } from './moreMobs.ts';
 import { applyNewMobs } from './newMobs.ts';
 import { applySmash } from './cryptLife.ts';
 import { packFight, spreadFight } from './cryptFight.ts';
+import { pairUp } from './duos.ts';
 import { startPacks, type PackState } from './fight2Packs.ts';
 import type { FoeMove, FoeMoveKind } from './foeMoves.ts';
 import { floorShrine, type BoonId, type ShrineState } from './shrine.ts';
@@ -486,7 +488,7 @@ export type RunEvent =
   /** C4 (fight2): that roll opened the enemy: the next hit within ms is a finisher. C5 (fight2 packs): a pack woke (all at once);
    *  the last of a pack fell at (x, y): the room is clear and its held loot pops now. room = the index in map.rooms. */
   | { t: 'opened'; enemyId: number; ms: number; boss?: true } // boss: it is stuck for ms (openBoss)
-  | { t: 'room_wake'; room: number; ids: number[] }
+  | { t: 'room_wake'; room: number; ids: number[]; duo?: DuoId } // duo: the set pair that woke (duos.ts); 'bell' = only its keeper is up
   | { t: 'room_clear'; room: number; x: number; y: number; clean?: true }
   /** C6 (foeMoves): an enemy's own blow came down (at its place, along dx dy); hit = it hurt the player. */
   | { t: 'foe_land'; enemyId: number; move: FoeMoveKind; x: number; y: number; dx: number; dy: number; hit: boolean }
@@ -653,6 +655,8 @@ export interface DungeonRun {
   fight2?: true;
   /** C6 (foeMoves.ts): set only on a crypt run started with FOE_MOVES_ENABLED: every plain kind its own blow, and the clean room's ward. */
   foeMoves?: true;
+  /** SET PAIRS (duos.ts): set only on a run started with DUOS_ENABLED: every floor's packs are pairs that cover each other. */
+  duos?: true;
   /** C5 PACKS (fight2Packs.ts; fight2 life runs started with the switch): this floor's packs. Missing = none. */
   packs?: PackState[];
   /** D2 C3: this floor's breakables (life runs only). */
@@ -824,6 +828,8 @@ export interface NewRunOptions {
   foeMoves?: boolean;
   /** C5 PACKS (fight2 life runs): false = no packs for this run (missing = config FIGHT2_PACKS_ENABLED). The simulation's 'C1 only' column. */
   packs?: boolean;
+  /** SET PAIRS (runs with packs): true = the packs become pairs (duos.ts; bank.ts startRun passes DUOS_ENABLED; missing = packs of chance). */
+  duos?: boolean;
 }
 
 /** A food buff (step 9b): +attack, +max hp, or a shorter attack cooldown, once per run each. */
@@ -844,7 +850,15 @@ export function newRun(o: NewRunOptions): DungeonRun {
   // C5 PACKS: a fight2 life run gathers them into packs (moved again, never added; no rng).
   const pk = o.life && o.fight2 && FIGHT2_PACKS_ENABLED && o.packs !== false ? packFight(spread, o.seed, 1) : null;
   const plain = pk ? pk.plan : spread;
-  const packed = (run: DungeonRun): DungeonRun => (pk ? { ...run, packs: startPacks(pk.packs) } : run);
+  // SET PAIRS: once every kind of the floor is known (after the last pass below) the packs become pairs.
+  let packs = pk?.packs ?? null;
+  const paired = (p: typeof plain): typeof plain => {
+    if (!packs || !o.duos) return p;
+    const d = pairUp(p, packs, o.seed, 1);
+    packs = d.packs;
+    return d.plan;
+  };
+  const packed = (run: DungeonRun): DungeonRun => (packs ? { ...run, packs: startPacks(packs), ...(o.duos ? { duos: true as const } : {}) } : run);
   // 3.2b NEW MONSTERS (?mobs=1): some enemies become Wicklings / Tomb Rams (own rng; the layout's rolls stay as they are).
   const mobbed = o.mobs ? applyNewMobs(plain, o.seed, 1) : plain;
   // C-C: the floor's elders (own rng; floor 1 holds none by config, the call keeps the rule in one place).
@@ -853,7 +867,7 @@ export function newRun(o: NewRunOptions): DungeonRun {
   const more = o.mobs2 === true && o.fight2 === true;
   const elderOf1 = (p0: typeof mobbed): typeof mobbed => {
     const p = o.elders ? applyElders(p0, o.seed, 1, tier) : p0;
-    return more ? applyCryptMobs(p, o.seed, 1) : p;
+    return paired(more ? applyCryptMobs(p, o.seed, 1) : p);
   };
   const mobs = { ...(o.mobs ? { mobs: true as const } : {}), ...(o.elders ? { elders: true as const } : {}), ...(tier ? { elderTier: true as const } : {}), ...(more ? { mobs2: true as const } : {}) };
   const daily = o.daily && twist ? { daily: { day: o.daily.day, twist: twist.id } } : {};

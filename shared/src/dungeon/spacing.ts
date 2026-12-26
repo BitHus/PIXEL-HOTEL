@@ -11,6 +11,7 @@ import { lineOfSight, type NavGrid } from '../nav.ts';
 import type { Point } from '../types.ts';
 import { isFoe, slide } from './combat.ts';
 import { enemyStopPx } from './fight2.ts';
+import { packAsleep } from './fight2Packs.ts';
 import type { DungeonRun, Enemy } from './run.ts';
 
 const PASSES = 3;
@@ -26,7 +27,7 @@ function passes(e: Enemy): boolean {
 function stands(r: DungeonRun, e: Enemy): boolean {
   if (e.windupMs > 0 || e.kind === 'bone_king' || e.kind === 'laser_sentinel' || e.head) return true;
   if (r.life && e.kind === 'bat' && !e.awake) return true;
-  return r.packs?.some((p) => !p.woke && p.ids.includes(e.id)) === true;
+  return packAsleep(r, e);
 }
 
 /** The room two foes keep between their middles now (px). */

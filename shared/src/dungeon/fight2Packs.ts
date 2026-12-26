@@ -15,6 +15,8 @@ import type { DungeonRun, Enemy, GemPickup, RunEvent } from './run.ts';
 
 /** One pack of this floor. ids = its members (a split ooze's bits join). */
 export interface PackState extends PackPlan {
+  /** SET PAIRS, the bell pair: the player came in or hurt the keeper, so the keeper is up; the others sleep on until its bell or a blow. */
+  seen?: true;
   woke?: true;
   cleared?: true;
   /** C6: a blow landed on the player since it woke (the room can no longer be cleared clean). */
@@ -24,7 +26,7 @@ export interface PackState extends PackPlan {
 }
 
 export function startPacks(plans: readonly PackPlan[]): PackState[] {
-  return plans.map((p) => ({ room: p.room, ids: [...p.ids] }));
+  return plans.map((p) => ({ ...p, ids: [...p.ids] }));
 }
 
 export function clonePacks(packs: readonly PackState[]): PackState[] {
@@ -36,7 +38,7 @@ const packOf = (r: Pick<DungeonRun, 'packs'>, id: number): PackState | undefined
 /** True while this enemy's pack still sleeps (its tick does nothing). */
 export function packAsleep(r: Pick<DungeonRun, 'packs'>, e: Pick<Enemy, 'id'>): boolean {
   const p = packOf(r, e.id);
-  return !!p && !p.woke;
+  return !!p && !p.woke && !(p.bell === e.id && p.seen);
 }
 
 /** Each tick, before the enemies: a sleeping pack wakes when the player stands in its room, or a member was hurt or is gone. */
@@ -51,10 +53,18 @@ export function packWakeTick(r: DungeonRun): void {
     const rc = r.map.rooms[p.room];
     const inside = !!rc && c >= rc.x && c < rc.x + rc.w && row >= rc.y && row < rc.y + rc.h;
     const members = p.ids.map((id) => r.enemies.find((e) => e.id === id));
-    if (!inside && members.every((e) => e && e.hp >= e.maxHp)) continue;
+    if (p.bell !== undefined) {
+      // THE BELL PAIR: coming in wakes only the keeper; the sleepers wake by its bell (moreMobs.ts) or by a blow on one of them.
+      const keeper = r.enemies.find((e) => e.id === p.bell);
+      if (!p.seen && keeper && (inside || keeper.hp < keeper.maxHp)) {
+        p.seen = true;
+        r.events.push({ t: 'room_wake', room: p.room, ids: [keeper.id], duo: 'bell' });
+      }
+      if (members.every((e, i) => p.ids[i] === p.bell || (e && e.hp >= e.maxHp))) continue;
+    } else if (!inside && members.every((e) => e && e.hp >= e.maxHp)) continue;
     p.woke = true;
     for (const e of members) if (e && e.kind === 'bat') e.awake = true;
-    r.events.push({ t: 'room_wake', room: p.room, ids: members.filter((e): e is Enemy => !!e).map((e) => e.id) });
+    r.events.push({ t: 'room_wake', room: p.room, ids: members.filter((e): e is Enemy => !!e).map((e) => e.id), ...(p.duo && p.bell === undefined ? { duo: p.duo } : {}) });
   }
 }
 
@@ -70,6 +80,7 @@ export function packMark(r: DungeonRun): { pickups: number; drops: number; event
 export function packAfterKill(r: DungeonRun, e: Pick<Enemy, 'id' | 'x' | 'y'>, mark: ReturnType<typeof packMark>): void {
   const p = packOf(r, e.id);
   if (!p || p.cleared) return;
+  if (p.bell === e.id && !p.woke) return; // the keeper fell before its bell: the others sleep on, and what it dropped is yours
   if (!p.woke) {
     // Felled in one blow while asleep: the wake comes before the kill's own events.
     p.woke = true;
@@ -149,7 +160,7 @@ export function windupSlotFree(r: Pick<DungeonRun, 'fight2' | 'enemies'>): boole
 
 /** C6: a blow landed on the player (also one a ward ate): every woken room not cleared yet is no longer clean. */
 export function packTouched(r: DungeonRun): void {
-  for (const p of r.packs ?? []) if (p.woke && !p.cleared) p.touched = true;
+  for (const p of r.packs ?? []) if ((p.woke || p.seen) && !p.cleared) p.touched = true;
 }
 
 /** C4: the player rolled through enemy e's blow (C6: or stepped out of it): e reels a moment and the next hit within DODGE_OPEN_MS is a finisher. */
