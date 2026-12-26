@@ -2,18 +2,25 @@
 // kind), with their moving looks: a shake per hit, the fall away from the axe, a stump till it is back at full size (no mini tree: owner 24 Dec), rubble, an empty
 // bush, and a burst of chips or leaves. Shows what the GameAPI said (WoodsNodeView); no rules here.
 import * as THREE from 'three';
-import { WOODS, WOODS_NODES, woodsRegrowMs, type Point, type WoodsNode, type WoodsNodeView } from '@pixel-hotel/shared';
+import { WOODS_NODES, WOODS_TREES, woodsRegrowMs, type Point, type WoodsNode, type WoodsNodeView, type WoodsTreeKind } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 import { type WoodKind, woodGeometry, woodHash } from '../outdoors/woodlandKit.ts';
 import { SNOW_NODES, SNOW_TREES, woodsMaterial, type WoodsView } from './woodsScene.ts';
 import { seasonGreens, snowUps } from './woodsSeason.ts';
-import { chopTreeGeometry, herbGeometry, mushroomGeometry, oreRockGeometry, rubbleGeometry, stumpGeometry } from './woodsModels.ts';
+import { axeCutGeometry, chopTreeGeometry, firTreeGeometry, herbGeometry, mushroomGeometry, oreRockGeometry, rubbleGeometry, stumpGeometry } from './woodsModels.ts';
 
 const SHAKE_MS = 320;
-const FALL_MS = 950;
 const GROW_MS = 700;
 const CHIPS = 28;
-const TREE_KINDS = ['round', 'tall', 'birch', 'spruce'] as const satisfies readonly WoodKind[];
+/** How each kind looks and falls: its shape, its size, its stump, how long it falls (an oak comes down slowly), its trunk's radius at the cut. */
+const TREES: Readonly<Record<WoodsTreeKind, { wood: WoodKind; size: number; stump: number; fallMs: number; r: number }>> = {
+  oak: { wood: 'round', size: 1.2, stump: 1.4, fallMs: 1250, r: 0.25 },
+  birch: { wood: 'birch', size: 0.94, stump: 0.75, fallMs: 750, r: 0.165 },
+  fir: { wood: 'spruce', size: 1, stump: 1, fallMs: 950, r: 0.24 },
+  elm: { wood: 'tall', size: 1, stump: 1, fallMs: 950, r: 0.205 },
+};
+/** Where the axe cuts (cells above the ground, at size 1). */
+const CUT_Y = 0.42;
 /** How high and wide a thing is to a finger (cells): [half width, height]. */
 const REACH: Record<WoodsNode['kind'], readonly [number, number]> = { tree: [0.62, 2.7], rock: [0.62, 0.95], patch: [0.5, 0.8] };
 
@@ -31,6 +38,10 @@ interface Item {
   fall: number;
   fallDir: number;
   grow: number;
+  /** The axe's cut in a tree: 0 = none, 1 = through (hits of the hits it needs). */
+  cut: number;
+  /** Which way the cut looks (the side you stood on). */
+  cutYaw: number;
 }
 
 export interface WoodsNodes3d {
@@ -38,7 +49,8 @@ export interface WoodsNodes3d {
   /** The thing under the ray (its index in WOODS_NODES), or null. */
   pick(ray: THREE.Raycaster): number | null;
   ready(i: number): boolean;
-  hit(i: number, done: boolean, from: Point): void;
+  /** `cut` = how far through a tree is after this hit (0 to 1). */
+  hit(i: number, done: boolean, from: Point, cut?: number): void;
   update(dtMs: number): void;
   dispose(): void;
 }
@@ -53,8 +65,8 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
   const geos: THREE.BufferGeometry[] = [];
   /** A tree or bush in the town's season (spruces stay green). */
   const wood = (kind: WoodKind): THREE.BufferGeometry => {
+    if (kind === 'spruce') return firTreeGeometry();
     const g = kind === 'round' || kind === 'tall' ? chopTreeGeometry(kind) : woodGeometry(kind, 1);
-    if (kind === 'spruce') return g;
     const col = Array.from(g.getAttribute('color').array);
     seasonGreens(col, 0, view.dress);
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -69,10 +81,9 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
   };
   const keys = WOODS_NODES.map((n, i): [string, string] => {
     if (n.kind === 'tree') {
-      const north = n.y < WOODS.river.mid * 32;
-      const h = woodHash(i, 5, 2);
-      const kind = north ? (h < 0.45 ? 'spruce' : h < 0.75 ? 'tall' : 'birch') : h < 0.45 ? 'round' : h < 0.75 ? 'birch' : 'tall';
-      return [want(`tree-${kind}`, i, () => wood(kind as (typeof TREE_KINDS)[number]), leaves), want('stump', i, stumpGeometry, solid)];
+      const kind = TREES[n.tree!].wood;
+      const white = n.tree === 'birch';
+      return [want(`tree-${kind}`, i, () => wood(kind), leaves), want(white ? 'stump-birch' : 'stump', i, () => stumpGeometry(white), solid)];
     }
     if (n.kind === 'rock') return [want('rock', i, oreRockGeometry, solid), want('rubble', i, rubbleGeometry, solid)];
     if (n.forage === 'berry') return [want('berry', i, () => wood('berry'), leaves), want('bush', i, () => wood('bush'), leaves)];
@@ -95,9 +106,18 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
   const at = (key: string, i: number): { mesh: THREE.InstancedMesh; i: number } => ({ mesh: meshes.get(key)!, i: pool.get(key)!.nodes.indexOf(i) });
   const items: Item[] = WOODS_NODES.map((node, i) => ({
     node, whole: at(keys[i]![0], i), gone: at(keys[i]![1], i), yaw: woodHash(i, 1, 1) * 6.28,
-    size: node.kind === 'tree' ? 0.95 + woodHash(i, 2, 1) * 0.2 : node.kind === 'rock' ? 1 + woodHash(i, 2, 1) * 0.2 : node.forage === 'berry' ? 0.95 : 1.15,
-    look: 'whole', backAt: 0, shake: 0, fall: 0, fallDir: 0, grow: 0,
+    size: node.tree ? (0.95 + woodHash(i, 2, 1) * 0.2) * TREES[node.tree].size : node.kind === 'rock' ? 1 + woodHash(i, 2, 1) * 0.2 : node.forage === 'berry' ? 0.95 : 1.15,
+    look: 'whole', backAt: 0, shake: 0, fall: 0, fallDir: 0, grow: 0, cut: 0, cutYaw: 0,
   }));
+  const cutGeo = axeCutGeometry();
+  if (snow) cutGeo.setAttribute('aUp', new THREE.Float32BufferAttribute(new Float32Array(cutGeo.getAttribute('position').count), 1));
+  geos.push(cutGeo);
+  const trees = items.filter((it) => it.node.tree);
+  const cuts = new THREE.InstancedMesh(cutGeo, solid, trees.length);
+  cuts.name = 'woods-cuts';
+  cuts.receiveShadow = true;
+  cuts.frustumCulled = false;
+  group.add(cuts);
 
   const mx = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -113,14 +133,31 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
     slot.mesh.setMatrixAt(slot.i, mx.compose(v.set(it.node.x / 32, 0, it.node.y / 32), q, sc.setScalar(Math.max(0.0001, size))));
     slot.mesh.instanceMatrix.needsUpdate = true;
   };
+  /** The pale cut on the side you chop from: every hit makes it taller, so you see how far the tree is. It rocks with the trunk. */
+  const drawCut = (it: Item, tilt: number): void => {
+    if (!it.node.tree) return;
+    const on = it.look === 'whole' && it.fall === 0 && it.grow === 0 && it.cut > 0;
+    const r = TREES[it.node.tree].r * it.size;
+    turn.setFromAxisAngle(UP, it.cutYaw);
+    axis.set(Math.cos(it.fallDir), 0, -Math.sin(it.fallDir));
+    q.setFromAxisAngle(axis, tilt);
+    v.set(0, CUT_Y * it.size, 0).applyQuaternion(q);
+    q.multiply(turn);
+    v.x += it.node.x / 32;
+    v.z += it.node.y / 32;
+    cuts.setMatrixAt(trees.indexOf(it), mx.compose(v, q, on ? sc.set(r, 0.1 + 0.2 * it.cut, r) : sc.setScalar(0.0001)));
+    cuts.instanceMatrix.needsUpdate = true;
+  };
+  const stumpSize = (it: Item): number => (it.node.tree ? TREES[it.node.tree].stump : it.node.kind === 'patch' ? it.size : 1);
   const draw = (it: Item): void => {
     const s = it.size;
     if (it.fall > 0) {
-      const k = 1 - it.fall / FALL_MS;
+      const k = 1 - it.fall / TREES[it.node.tree!].fallMs;
       const down = Math.min(1, (k / 0.62) ** 2.4);
       const settle = k > 0.62 ? Math.sin(((k - 0.62) / 0.38) * Math.PI * 2) * 0.03 * (1 - k) * 4 : 0;
       put(it.whole, it, s * (k > 0.8 ? 1 - ((k - 0.8) / 0.2) ** 2 : 1), down * 1.46 + settle, it.fallDir);
-      put(it.gone, it, 1);
+      put(it.gone, it, stumpSize(it));
+      drawCut(it, 0);
       return;
     }
     const wobble = it.shake > 0 ? Math.sin((it.shake / SHAKE_MS) * Math.PI * 5) * 0.07 * (it.shake / SHAKE_MS) : 0;
@@ -130,8 +167,9 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
       put(it.gone, it, 0);
     } else {
       put(it.whole, it, 0);
-      put(it.gone, it, it.node.kind === 'patch' ? s : 1);
+      put(it.gone, it, stumpSize(it));
     }
+    drawCut(it, wobble);
   };
 
   // Chips, leaves and stone bits: one small instanced burst.
@@ -164,8 +202,9 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
     chips.visible = true;
   };
   // Under snow a hit shakes some of it off.
+  // The chips tell the kind: white bark from a birch, drops of resin from a fir.
   const colsOf = (n: WoodsNode): string[] =>
-    n.kind === 'tree' ? [...(snow ? [hex('white')] : []), hex('tan'), hex('oak'), hex('green'), hex('sand')] : n.kind === 'rock' ? [hex('steel'), hex('silver'), hex('slate'), hex('orange')] : [hex('green'), hex('lime'), n.forage === 'berry' ? hex('sky') : hex('sand')];
+    n.kind === 'tree' ? [...(snow ? [hex('white')] : []), hex('tan'), hex(n.tree === 'birch' ? 'white' : n.tree === 'fir' ? 'gold' : 'oak'), hex('green'), hex('sand')] : n.kind === 'rock' ? [hex('steel'), hex('silver'), hex('slate'), hex('orange')] : [hex('green'), hex('lime'), n.forage === 'berry' ? hex('sky') : hex('sand')];
 
   const lookNow = (it: Item): Look => {
     return it.backAt <= performance.now() ? 'whole' : 'gone';
@@ -178,8 +217,10 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
   const cull = (): void => {
     const c = view.centre;
     for (const m of meshes.values()) m.visible = false;
+    cuts.visible = false;
     for (const it of items) {
       if (Math.hypot(it.node.x / 32 - c.x, it.node.y / 32 - c.z) > c.r) continue;
+      if (it.cut > 0 && it.look === 'whole') cuts.visible = true;
       if (it.look !== 'gone' || it.fall > 0) it.whole.mesh.visible = true;
       if (it.look !== 'whole' || it.fall > 0) it.gone.mesh.visible = true;
     }
@@ -193,6 +234,7 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
         if (!it || it.node.id !== n.id) return;
         it.backAt = n.leftMs > 0 ? now + n.leftMs : 0;
         it.look = lookNow(it);
+        it.cut = n.tree ? Math.min(1, n.hits / WOODS_TREES[n.tree].hits) : 0;
         draw(it);
       });
     },
@@ -216,19 +258,21 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
       return best;
     },
     ready: (i) => items[i]?.look === 'whole' && items[i]?.fall === 0,
-    hit(i, done, from) {
+    hit(i, done, from, cut = 0) {
       const it = items[i];
       if (!it) return;
       it.fallDir = Math.atan2(it.node.x - from.x, it.node.y - from.y);
       const cols = colsOf(it.node);
+      it.cut = done ? 0 : cut;
+      it.cutYaw = it.fallDir + Math.PI;
       if (!done) {
         it.shake = SHAKE_MS;
-        burst(it, 5, cols.slice(0, it.node.kind === 'tree' ? 2 : 3), it.node.kind === 'tree' ? 0.45 : 0.35, 1.1);
+        burst(it, 5, cols.slice(0, it.node.kind === 'tree' ? (snow ? 3 : 2) : 3), it.node.kind === 'tree' ? 0.45 : 0.35, 1.1);
         return;
       }
       it.backAt = performance.now() + woodsRegrowMs(it.node.kind);
       it.look = lookNow(it);
-      if (it.node.kind === 'tree') it.fall = FALL_MS;
+      if (it.node.tree) it.fall = TREES[it.node.tree].fallMs;
       burst(it, it.node.kind === 'patch' ? 7 : 14, cols, it.node.kind === 'tree' ? 0.6 : 0.25, 1.6);
       draw(it);
     },
@@ -275,7 +319,7 @@ export function createWoodsNodes(view: WoodsView): WoodsNodes3d {
       group.removeFromParent();
       for (const g of [...geos, chipGeo]) g.dispose();
       for (const m of [leaves, solid, chipMat]) m.dispose();
-      for (const m of [...meshes.values(), chips]) m.dispose();
+      for (const m of [...meshes.values(), cuts, chips]) m.dispose();
     },
   };
 }

@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { AXE_COOLDOWN_MS, BUILD_CELL, TREE_HITS } from './config.ts';
-import { WOODS_FORAGE_REGROW_MS, WOODS_ROCK_COOLDOWN_MS, WOODS_ROCK_HITS, WOODS_ROCK_REGROW_MS, WOODS_TREE_REGROW_MS } from './config/woods.ts';
+import { AXE_COOLDOWN_MS, BUILD_CELL, RANK_WEIGHTS } from './config.ts';
+import { WOODS_FORAGE_REGROW_MS, WOODS_ROCK_COOLDOWN_MS, WOODS_ROCK_HITS, WOODS_ROCK_REGROW_MS, WOODS_TREE_REGROW_MS, WOODS_TREES, type WoodsTreeKind } from './config/woods.ts';
 import { lakesideWoodPerHour } from './balanceWorld.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { SAVE_VERSION } from './config.ts';
 import { readSave } from './save.ts';
 import { giveBasicTools } from './toolNeed.ts';
-import { enteredWoods, hitWoods, woodsState, woodsView } from './woods.ts';
+import { seededRng } from './rng.ts';
+import { enteredWoods, hitWoods, woodsState, woodsTreeLoot, woodsView } from './woods.ts';
 import { WOODS, WOODS_NODES } from './woodsLayout.ts';
 
 const NOW = Date.UTC(2026, 11, 22, 12);
@@ -16,13 +17,13 @@ const first = (kind: string) => WOODS_NODES.find((n) => n.kind === kind)!;
 const at = (n: { x: number; y: number }) => ({ x: n.x + BUILD_CELL, y: n.y });
 
 describe('chopping, breaking, picking', () => {
-  it('fells a tree in the lake hits, pays wood once, no gems, and grows it back', () => {
+  it('fells a tree in its own hits, pays wood once, no gems, and grows it back', () => {
     const t = first('tree');
     let s = start();
     const gems = s.player.wallet;
     const wood = s.player.materials.wood ?? 0;
     let now = NOW;
-    for (let i = 1; i < TREE_HITS; i++) {
+    for (let i = 1; i < WOODS_TREES[t.tree!].hits; i++) {
       const r = hitWoods(s, t.id, at(t), now, rng());
       expect(r.result).toMatchObject({ kind: 'hit', hits: i });
       expect(hitWoods(r.state, t.id, at(t), now + 1, rng()).result.kind).toBe('cooldown');
@@ -31,7 +32,7 @@ describe('chopping, breaking, picking', () => {
     }
     const done = hitWoods(s, t.id, at(t), now, rng());
     expect(done.result.kind).toBe('done');
-    expect(done.state.player.materials.wood).toBeGreaterThanOrEqual(wood + 2);
+    expect(done.state.player.materials.wood).toBeGreaterThanOrEqual(wood + WOODS_TREES[t.tree!].wood.min);
     expect(done.state.player.wallet).toEqual(gems);
     expect(hitWoods(done.state, t.id, at(t), now + WOODS_TREE_REGROW_MS - 1, rng()).result.kind).toBe('resting');
     expect(hitWoods(done.state, t.id, at(t), now + WOODS_TREE_REGROW_MS, rng()).result).toMatchObject({ kind: 'hit', hits: 1 });
@@ -71,6 +72,47 @@ describe('chopping, breaking, picking', () => {
   });
 });
 
+describe('each tree its own nature', () => {
+  const swings = (kind: WoodsTreeKind, gear: string[] = []) => {
+    const t = WOODS_NODES.find((n) => n.tree === kind)!;
+    let s = start();
+    if (gear.length) s = { ...s, player: { ...s.player, gear: gear as typeof s.player.gear } };
+    for (let i = 1, now = NOW; i < 20; i++, now += AXE_COOLDOWN_MS) {
+      const r = hitWoods(s, t.id, at(t), now, rng());
+      if (r.result.kind === 'done') return i;
+      s = r.state;
+    }
+    return 99;
+  };
+  it('birch falls fast and oak is a big job, with every axe', () => {
+    expect((['birch', 'fir', 'elm', 'oak'] as const).map((k) => swings(k))).toEqual([3, 5, 5, 7]);
+    expect((['birch', 'fir', 'oak'] as const).map((k) => swings(k, ['steel_axe']))).toEqual([2, 3, 4]);
+  });
+  it('gives its own wood and at most one extra; fir often resin, only an oak a golden acorn', () => {
+    const r = seededRng(26);
+    const N = 20_000;
+    const got = (kind: WoodsTreeKind) => {
+      const n: Record<string, number> = {};
+      for (let i = 0; i < N; i++) {
+        const loot = woodsTreeLoot(kind, r);
+        expect(loot.wood).toBeGreaterThanOrEqual(WOODS_TREES[kind].wood.min);
+        expect(loot.wood).toBeLessThanOrEqual(WOODS_TREES[kind].wood.max);
+        expect(Object.keys(loot).length).toBeLessThanOrEqual(2);
+        for (const id of Object.keys(loot)) n[id] = (n[id] ?? 0) + 1 / N;
+      }
+      return n;
+    };
+    expect(got('fir').resin).toBeCloseTo(0.5, 1);
+    expect(got('birch').brown_cap).toBeCloseTo(0.15, 1);
+    expect(got('oak').golden_acorn).toBeGreaterThan(0.02);
+    for (const k of ['birch', 'fir', 'elm'] as const) expect(got(k).golden_acorn).toBeUndefined();
+  });
+  it('a tree half chopped before the kinds existed simply goes on', () => {
+    const t = WOODS_NODES.find((n) => n.tree === 'birch')!;
+    expect(hitWoods({ ...start(), woods: { nodes: { [t.id]: { hits: 4 } } } }, t.id, at(t), NOW, rng()).result.kind).toBe('done');
+  });
+});
+
 describe('the save', () => {
   it('needs no bump: an older save without the field and one with it both read back whole', () => {
     const s = enteredWoods(start());
@@ -88,8 +130,15 @@ describe('the save', () => {
 
 describe('balance: a place to go to, not a faster lake', () => {
   it('gives less wood in an hour than the lake', () => {
-    const trees = WOODS.trees.length;
-    expect(trees * (3_600_000 / WOODS_TREE_REGROW_MS) * 2.5).toBeLessThan(lakesideWoodPerHour() * 0.6);
+    const perRound = WOODS.trees.reduce((a, t) => a + (WOODS_TREES[t.kind].wood.min + WOODS_TREES[t.kind].wood.max) / 2, 0);
+    expect(perRound).toBeLessThanOrEqual(WOODS.trees.length * 2.5); // not more than when every tree was the same
+    expect(perRound * (3_600_000 / WOODS_TREE_REGROW_MS)).toBeLessThan(lakesideWoodPerHour() * 0.6);
+  });
+  it('gives no more resin, amber or golden acorns than when every tree rolled the lake\'s ranks', () => {
+    const per = (id: 'resin' | 'amber' | 'golden_acorn') => WOODS.trees.reduce((a, t) => a + (WOODS_TREES[t.kind].extras[id] ?? 0), 0) / WOODS.trees.length;
+    expect(per('resin')).toBeLessThanOrEqual(RANK_WEIGHTS.rare / 100);
+    expect(per('amber')).toBeLessThanOrEqual(RANK_WEIGHTS.ultra_rare / 100);
+    expect(per('golden_acorn')).toBeLessThanOrEqual(RANK_WEIGHTS.legendary / 100);
   });
   it('gives little ore: under 20 coal and 6 ore an hour', () => {
     const rocks = WOODS.rocks.length * (3_600_000 / WOODS_ROCK_REGROW_MS);

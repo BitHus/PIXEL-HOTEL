@@ -3,9 +3,9 @@
 // tree finds as at the lake, coal and ore, the wild patches of the land.
 // Nothing here pays gems. What was used rests in GameState.woods (optional, SAVE 70) and grows back in real time.
 // Pure: the time and the rng are passed in; every item goes through applyChange (ledger 'chop' / 'pickup'). The look is client three/woods/.
-import { AXE_COOLDOWN_MS, BUILD_CELL, TREE_HITS } from './config.ts';
+import { AXE_COOLDOWN_MS, BUILD_CELL } from './config.ts';
 import {
-  WOODS_REACH_PX, WOODS_ROCK_COAL, WOODS_ROCK_COOLDOWN_MS, WOODS_ROCK_COPPER_CHANCE, WOODS_ROCK_HITS, WOODS_ROCK_IRON_CHANCE,
+  WOODS_REACH_PX, WOODS_ROCK_COAL, WOODS_ROCK_COOLDOWN_MS, WOODS_ROCK_COPPER_CHANCE, WOODS_ROCK_HITS, WOODS_ROCK_IRON_CHANCE, WOODS_TREES, type WoodsTreeKind,
 } from './config/woods.ts';
 import { getFurnitureType, poseAtCell, type FurnitureLookup } from './furniture.ts';
 import type { GameState } from './gameState.ts';
@@ -16,7 +16,6 @@ import { FORAGE_KINDS } from './realm/forage.ts';
 import { rngInt } from './rng.ts';
 import { treeHitsNeeded } from './sweep.ts';
 import { toolProblem } from './toolNeed.ts';
-import { fellRoll } from './woodcut.ts';
 import { inPondCell, riverEdge, WOODS, WOODS_NODES, woodsBlocked, woodsCell, woodsNode, woodsRegrowMs, woodsTool, type WoodsNode } from './woodsLayout.ts';
 import { grantXp } from './xp.ts';
 import type { Facing, FurnitureItem, FurnitureType, MaterialId, Point, Rng } from './types.ts';
@@ -84,6 +83,21 @@ export function rockLoot(rng: Rng): Partial<Record<MaterialId, number>> {
   return loot;
 }
 
+/** What a felled tree of this kind gives: its wood, and by one roll at most one extra. */
+export function woodsTreeLoot(kind: WoodsTreeKind, rng: Rng): Partial<Record<MaterialId, number>> {
+  const { wood, extras } = WOODS_TREES[kind];
+  const loot: Partial<Record<MaterialId, number>> = { wood: rngInt(rng, wood.min, wood.max) };
+  let r = rng();
+  for (const [id, chance] of Object.entries(extras) as [MaterialId, number][]) {
+    if (r < chance) {
+      pay(loot, id, 1);
+      break;
+    }
+    r -= chance;
+  }
+  return loot;
+}
+
 /** One swing at a tree or a rock, or one pick at a patch; `from` = where the avatar stands (px). Refusals change nothing. */
 export function hitWoods(state: GameState, id: string, from: Point, now: number, rng: Rng): { state: GameState; result: WoodsHitResult } {
   const no = (result: WoodsHitResult): { state: GameState; result: WoodsHitResult } => ({ state, result });
@@ -115,10 +129,10 @@ export function hitWoods(state: GameState, id: string, from: Point, now: number,
   const gear = state.player.gear;
   const before = w.nodes[id]?.at === undefined ? (w.nodes[id]?.hits ?? 0) : 0;
   const hits = before + ((n.kind === 'tree' ? ownedAxe(gear) : ownedPickaxe(gear))?.hitsPerSwing ?? 1);
-  const need = n.kind === 'tree' ? treeHitsNeeded(gear, TREE_HITS) : WOODS_ROCK_HITS;
+  const need = n.kind === 'tree' ? treeHitsNeeded(gear, WOODS_TREES[n.tree!].hits) : WOODS_ROCK_HITS;
   if (hits < need) return { state: withNode(state, { hits }), result: { kind: 'hit', hits, need } };
-  const loot = n.kind === 'tree' ? fellRoll(rng).loot : rockLoot(rng);
-  const paid = applyChange(state, { reason: n.kind === 'tree' ? 'chop' : 'pickup', materials: loot, note: `woods ${n.kind}` }, now);
+  const loot = n.kind === 'tree' ? woodsTreeLoot(n.tree!, rng) : rockLoot(rng);
+  const paid = applyChange(state, { reason: n.kind === 'tree' ? 'chop' : 'pickup', materials: loot, note: `woods ${n.tree ?? n.kind}` }, now);
   if (!paid) return no({ kind: 'refused', problem: 'bag' });
   const ore = (loot.copper_ore ?? 0) + (loot.iron_ore ?? 0) + (loot.coal ?? 0);
   const done = n.kind === 'tree' ? recordTreeFelled(grantXp(paid, { t: 'tree' }, now), now) : grantXp(paid, { t: 'ore', qty: ore }, now);

@@ -4,7 +4,7 @@
 // wide. Pure; the things you use are woods.ts, the pond is lakeLayout.ts, the look is client three/woods/. Numbers: shared/data/woods.json.
 import data from '../data/woods.json';
 import { BUILD_CELL } from './config.ts';
-import { WOODS_FORAGE_REGROW_MS, WOODS_ROCK_REGROW_MS, WOODS_TREE_REGROW_MS } from './config/woods.ts';
+import { WOODS_FORAGE_REGROW_MS, WOODS_ROCK_REGROW_MS, WOODS_TREE_REGROW_MS, type WoodsTreeKind } from './config/woods.ts';
 import { isPierCell, isWaterCell, lakeBlockers } from './lakeLayout.ts';
 import { benchSeats, type ParkSeat } from './parkSeats.ts';
 import type { ForageKind } from './realm/forage.ts';
@@ -41,7 +41,7 @@ interface WoodsData {
   trails: XY[][];
   solid: CellRect[];
   rests: { kind: 'log' | 'bench'; x: number; z: number; yaw: number }[];
-  trees: XY[];
+  trees: { at: XY; kind: WoodsTreeKind }[];
   rocks: XY[];
   patches: { at: XY; kind: ForageKind }[];
 }
@@ -199,12 +199,14 @@ export interface WoodsNode {
   y: number;
   /** A patch's plant. */
   forage?: ForageKind;
+  /** What kind of tree (WOODS_TREES). */
+  tree?: WoodsTreeKind;
 }
-const node = (kind: WoodsNodeKind, at: XY, forage?: ForageKind): WoodsNode => ({
-  id: `${kind[0]}${Math.floor(at[0])}_${Math.floor(at[1]) - WOODS.idShift}`, kind, x: at[0] * BUILD_CELL, y: at[1] * BUILD_CELL, ...(forage ? { forage } : {}),
+const node = (kind: WoodsNodeKind, at: XY, more: Pick<WoodsNode, 'forage' | 'tree'> = {}): WoodsNode => ({
+  id: `${kind[0]}${Math.floor(at[0])}_${Math.floor(at[1]) - WOODS.idShift}`, kind, x: at[0] * BUILD_CELL, y: at[1] * BUILD_CELL, ...more,
 });
 export const WOODS_NODES: readonly WoodsNode[] = [
-  ...WOODS.trees.map((t) => node('tree', t)), ...WOODS.rocks.map((t) => node('rock', t)), ...WOODS.patches.map((p) => node('patch', p.at, p.kind)),
+  ...WOODS.trees.map((t) => node('tree', t.at, { tree: t.kind })), ...WOODS.rocks.map((t) => node('rock', t)), ...WOODS.patches.map((p) => node('patch', p.at, { forage: p.kind })),
 ];
 export const woodsNode = (id: string): WoodsNode | null => WOODS_NODES.find((n) => n.id === id) ?? null;
 /** The tool a thing needs (patches: bare hands). */

@@ -1,5 +1,5 @@
 {
-  "_help": "THE TOWN PARK AND ITS WOOD, ONE PLACE (24 Dec 2026, was R22-PLACE THE WOODLAND; shared/src/woodsLayout.ts). Cells; y runs down (south = larger). pond = the 18 x 12 cells of the saved lakeside room, at the top left with its OWN cells (0, 0): pond, pier, benches, ducks and the server's live space 'park' use them, so it never moves. Everything the old woodland had lies 12 rows lower than it did; the ids of trees, rocks and patches are save keys and still use the OLD row (idShift). clearings: open ground (r in cells, the edge is ragged by code). paths: polylines, smoothed by code; the ground is open pathOpen cells beside them. trails: open ground without a painted path (the way to the hidden glade). river: its middle line is mid + a1 sin(c f1 + p1) + a2 sin(c f2 + p2), half = half its width, pool = the wide part. Everything not open is dense forest (blocked). solid: cells taken by something that stands there (hedges, the gazebo's posts, the fire, the crooked tree, the gate pillars); lamps: a post on its own cell. rests: places to sit (two seats each; yaw 0 = the sitter faces south).",
+  "_help": "THE TOWN PARK AND ITS WOOD, ONE PLACE (24 Dec 2026, was R22-PLACE THE WOODLAND; shared/src/woodsLayout.ts). Cells; y runs down (south = larger). pond = the 18 x 12 cells of the saved lakeside room, at the top left with its OWN cells (0, 0): pond, pier, benches, ducks and the server's live space 'park' use them, so it never moves. Everything the old woodland had lies 12 rows lower than it did; the ids of trees, rocks and patches are save keys and still use the OLD row (idShift). clearings: open ground (r in cells, the edge is ragged by code). paths: polylines, smoothed by code; the ground is open pathOpen cells beside them. trails: open ground without a painted path (the way to the hidden glade). river: its middle line is mid + a1 sin(c f1 + p1) + a2 sin(c f2 + p2), half = half its width, pool = the wide part. Everything not open is dense forest (blocked). solid: cells taken by something that stands there (hedges, the gazebo's posts, the fire, the crooked tree, the gate pillars); lamps: a post on its own cell. trees: kind = oak, birch, fir or elm (config/woods.ts WOODS_TREES: hits, wood, extras); a tree that changes kind changes its look too. rests: places to sit (two seats each; yaw 0 = the sitter faces south).",
   "w": 50, "h": 54, "idShift": 12,
   "pond": { "w": 18, "h": 12, "gateC": 8, "gateW": 2 },
   "arrival": { "x": 33, "y": 7.5 },
@@ -68,8 +68,28 @@
     { "kind": "bench", "x": 31, "z": 11.5, "yaw": 3.1416 }
   ],
   "trees": [
-    [19.5, 40.5], [29.5, 40.5], [20.5, 46.5], [28.5, 46.5], [16.5, 44.5], [8.5, 43.5], [7.5, 40.5], [33.5, 45.5], [36.5, 39.5], [42.5, 39.5], [41.5, 45.5],
-    [20.5, 21.5], [21.5, 17.5], [28.5, 18.5], [29.5, 22.5], [14.5, 25.5], [6.5, 24.5], [12.5, 18.5], [34.5, 26.5], [36.5, 19.5], [43.5, 25.5], [17.5, 19.5]
+    {"at": [19.5, 40.5], "kind": "birch"},
+    {"at": [29.5, 40.5], "kind": "birch"},
+    {"at": [20.5, 46.5], "kind": "oak"},
+    {"at": [28.5, 46.5], "kind": "elm"},
+    {"at": [16.5, 44.5], "kind": "elm"},
+    {"at": [8.5, 43.5], "kind": "elm"},
+    {"at": [7.5, 40.5], "kind": "elm"},
+    {"at": [33.5, 45.5], "kind": "birch"},
+    {"at": [36.5, 39.5], "kind": "birch"},
+    {"at": [42.5, 39.5], "kind": "oak"},
+    {"at": [41.5, 45.5], "kind": "elm"},
+    {"at": [20.5, 21.5], "kind": "fir"},
+    {"at": [21.5, 17.5], "kind": "elm"},
+    {"at": [28.5, 18.5], "kind": "birch"},
+    {"at": [29.5, 22.5], "kind": "elm"},
+    {"at": [14.5, 25.5], "kind": "fir"},
+    {"at": [6.5, 24.5], "kind": "elm"},
+    {"at": [12.5, 18.5], "kind": "fir"},
+    {"at": [34.5, 26.5], "kind": "fir"},
+    {"at": [36.5, 19.5], "kind": "fir"},
+    {"at": [43.5, 25.5], "kind": "fir"},
+    {"at": [17.5, 19.5], "kind": "elm"}
   ],
   "rocks": [[38.5, 19.5], [41.5, 18.5], [43.5, 21.5], [41.5, 24.5], [36.5, 25.5], [44.5, 43.5]],
   "patches": [
