@@ -7,7 +7,8 @@
 // Pieces stand on open floor that touches the bedrock rim (pushed toward it, so they hug the wall and never stand in the way);
 // never on the spawn cell or next to it, the ladder, the exit, a cave-in tile or a node. Hashed per cell, so a floor always looks the same.
 import { DUNGEON_BLOCK, type DungeonRun } from '@pixel-hotel/shared';
-import { cellHash } from './mineLayout.ts';
+import { cellHash, isRock } from './mineLayout.ts';
+import { floorLook, underLook } from './mineMood.ts';
 import { shaftPieces } from './shaftLook.ts';
 
 export type DressKind = 'stalagmite' | 'mushroom' | 'timber' | 'shard' | 'puddle' | 'lantern' | 'crate' | 'campfire' | 'track' | 'buffer' | 'brown_cap' | 'glow_cap' | 'ember'
@@ -38,7 +39,6 @@ export const TRACK_FLOOR_MAX = 18;
 /** True when the open cell (c, r) touches bedrock among its 4 neighbours; returns the push toward it (units) or null. */
 function rimPush(run: DungeonRun, c: number, r: number): { dx: number; dz: number } | null {
   const { cols, rows } = run.map;
-  const kinds = run.dig?.kinds ?? [];
   let dx = 0;
   let dz = 0;
   const dirs: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -46,7 +46,7 @@ function rimPush(run: DungeonRun, c: number, r: number): { dx: number; dz: numbe
     const cc = c + ox;
     const rr = r + oz;
     if (cc < 0 || rr < 0 || cc >= cols || rr >= rows) continue;
-    if (kinds[rr * cols + cc] === 'bedrock') {
+    if (isRock(run, rr * cols + cc)) {
       dx += ox;
       dz += oz;
     }
@@ -82,10 +82,32 @@ export function dressPlan(run: DungeonRun, table: DressTable): DressPiece[] {
     const yaw = faced ? Math.atan2(push.dx, push.dz) : cellHash(cell, 41) * Math.PI * 2;
     out.push({ kind, cell, x: c + 0.5 + (push?.dx ?? 0) * k, z: r + 0.5 + (push?.dz ?? 0) * k, yaw, scale: 0.8 + cellHash(cell, 42) * 0.4 });
   };
-  // TWO SHAFTS: the shaft's own pieces first, so they always have room.
-  for (const p of shaftPieces(run, free, (c, r) => rimPush(run, c, r))) {
-    used.add(p.cell);
-    out.push(p);
+  // EVERY RUN ANOTHER MINE: the abandoned camp (its fire, and what they left against the rock beside it) or the lantern by the nook's mouth.
+  const special = d.special?.cell;
+  if (special !== undefined) {
+    const beside = [1, -1, cols, -cols].map((o) => special + o).filter((c) => free(c));
+    if (d.special!.id === 'camp') {
+      put('campfire', special, rimPush(run, special % cols, Math.floor(special / cols)), 0.1);
+      const left: DressKind[] = ['scaffold', 'crate', 'lantern'];
+      for (const cell of [...beside, ...beside.flatMap((b) => [b + 1, b - 1, b + cols, b - cols]).filter((c) => free(c))]) {
+        const push = rimPush(run, cell % cols, Math.floor(cell / cols));
+        if (left.length === 0 || used.has(cell) || !push) continue;
+        put(left.shift()!, cell, push, 0.24);
+        const last = out[out.length - 1]!;
+        if (last.kind === 'scaffold') last.yaw = Math.atan2(-push.dx, -push.dz);
+      }
+    } else {
+      const at = beside.flatMap((b) => [b + 1, b - 1, b + cols, b - cols]).find((c) => free(c) && rimPush(run, c % cols, Math.floor(c / cols)));
+      if (at !== undefined) put('lantern', at, rimPush(run, at % cols, Math.floor(at / cols)), 0.25);
+    }
+  }
+  // TWO SHAFTS and the run's mood: the floor's own pieces first, so they always have room.
+  for (const look of [floorLook(run), underLook(run)]) {
+    if (!look) continue;
+    for (const p of shaftPieces(run, look, (c) => free(c) && !used.has(c), (c, r) => rimPush(run, c, r))) {
+      used.add(p.cell);
+      out.push(p);
+    }
   }
   (run.map.caveTypes ?? []).forEach((type, i) => {
     const room = run.map.rooms[i];
@@ -131,7 +153,7 @@ export function dressPlan(run: DungeonRun, table: DressTable): DressPiece[] {
   // and a crate on a rim cell beside it. Both hug the wall, so the walk never goes through them.
   const entry = (run.map.caveTypes ?? []).indexOf('entry');
   const room = entry >= 0 ? run.map.rooms[entry] : undefined;
-  if (room) {
+  if (room && d.special?.id !== 'camp') {
     let best = -1;
     let bestD = Infinity;
     for (let r = room.y; r < room.y + room.h; r++) {

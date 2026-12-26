@@ -17,6 +17,7 @@ import {
   MINE_HOLLOW_ENABLED,
   MINE_POCKET_ENABLED,
   MINE_SHAFTS_ENABLED,
+  MINE_VARIETY_ENABLED,
   ORE_SIZES_ENABLED,
   VEIN_HEARTS_ENABLED,
   MINE_LANTERN_MS,
@@ -36,7 +37,9 @@ import { attackCooldownOf, maxHpScaled, runBagSlotsOf } from '../skillRules.ts';
 import { effective, type Bonuses } from '../stats.ts';
 import type { Rank, FoodId, GearId, MaterialId, Point } from '../types.ts';
 import { generateFloor, generateMine, type FloorPlan } from './generate.ts';
-import { generateCaveFloor } from './caveGen.ts';
+import { generateCaveFloor, maskWater } from './caveGen.ts';
+import { mineSpecialOf, withSpecial, type MineDay, type MineSpecial } from './mineVariety.ts';
+import type { MineShape } from '../config/mine.ts';
 import { withPocket } from './minePocket.ts';
 import { withVeinHearts, type VeinHeart } from './veinHeart.ts';
 import { withOreSizes } from './oreSize.ts';
@@ -198,6 +201,12 @@ export interface DigState {
   hearts?: VeinHeart[];
   /** ORE SIZES (oreSize.ts): the small and big ore nodes by cell (not listed = normal); missing = a visit without them (older saved runs too). */
   sizes?: Record<number, 'small' | 'big'>;
+  /** EVERY RUN ANOTHER MINE (cavePlans.ts, mineVariety.ts): the floor's shape, how its ore lies, its special and its water ('bedrock' in kinds: a wall
+   *  to every rule, drawn as water). Missing = a rolled floor as before. */
+  shape?: MineShape;
+  day?: MineDay;
+  special?: MineSpecial;
+  water?: number[];
   /** TWO SHAFTS (mineShafts.ts): the shaft the player took down to this floor; missing = a plain floor. */
   shaft?: MineShaft;
 }
@@ -700,6 +709,8 @@ export interface DungeonRun {
   pockets?: true;
   /** TWO SHAFTS (mineShafts.ts): a cave visit started with them offers two shafts at every ladder (missing = none, as before). */
   shafts?: true;
+  /** EVERY RUN ANOTHER MINE (mineVariety.ts): a cave visit started with it has a mood, drawn floors and specials (missing = none, as before). */
+  varied?: true;
   /** SURPRISE LADDER V3 (minePouch.ts): the loot pouches of a mine visit started with them (missing = none, as before). */
   pouches?: PouchState;
   /** Gems on the floor of this floor (step BG4); gone when the floor is left. */
@@ -917,16 +928,22 @@ export function newDigRun(o: NewRunOptions): DungeonRun {
 }
 
 /** A cave floor as it is played: the cave, the metals in its coal, its puzzle pocket, the veins in its walls (M3) and its caps (M4), each with its own rng. */
-export function caveFloor(seed: number, depth: number, seam: DungeonRun['seam'] | null, pockets: boolean) {
-  return withCaps(withWallVeins(withPocket(withMetals(generateCaveFloor(seed, depth, seam), seed, depth), seed, depth, pockets), seed, depth), seed, depth);
+export function caveFloor(seed: number, depth: number, seam: DungeonRun['seam'] | null, pockets: boolean, varied = false, bold = false) {
+  const base = generateCaveFloor(seed, depth, seam, varied, bold);
+  const water = base.dig.water;
+  const wet = water ? { ...base, dig: { ...base.dig, kinds: maskWater(base.dig.kinds, water) } } : base; // rooms and veins are cut into rock, never into water
+  const plan = withCaps(withWallVeins(withPocket(withMetals(wet, seed, depth), seed, depth, pockets), seed, depth), seed, depth);
+  if (water) for (const i of water) plan.dig.kinds[i] = 'bedrock';
+  return varied ? withSpecial(plan, seed, depth, mineSpecialOf(seed, depth, bold)) : plan;
 }
 
 /** MINE CAVES: a new cave visit at `depth` (default 1; the lift of slice 4 starts deeper): cave floors down to DIG_DEPTH_MAX. */
-export function newCaveRun(o: NewRunOptions & { depth?: number; seam?: DungeonRun['seam'] | null; hollow?: boolean; pocket?: boolean; shafts?: boolean; hearts?: boolean; sizes?: boolean; pouches?: { first: boolean } }): DungeonRun {
+export function newCaveRun(o: NewRunOptions & { depth?: number; seam?: DungeonRun['seam'] | null; hollow?: boolean; pocket?: boolean; shafts?: boolean; hearts?: boolean; sizes?: boolean; varied?: boolean; pouches?: { first: boolean } }): DungeonRun {
   const depth = Math.max(1, Math.min(DIG_DEPTH_MAX, Math.floor(o.depth ?? 1)));
   // RT5 PUZZLE POCKET (minePocket.ts): laid after the floor is made (own rng); the run remembers it for the floors below.
   const pockets = MINE_POCKET_ENABLED && o.pocket !== false;
-  const hearted = withVeinHearts(caveFloor(o.seed, depth, o.seam ?? null, pockets), o.seed, depth, VEIN_HEARTS_ENABLED && o.hearts !== false);
+  const varied = MINE_VARIETY_ENABLED && o.varied !== false;
+  const hearted = withVeinHearts(caveFloor(o.seed, depth, o.seam ?? null, pockets, varied), o.seed, depth, VEIN_HEARTS_ENABLED && o.hearts !== false);
   const cave = withOreSizes(hearted, o.seed, depth, ORE_SIZES_ENABLED && o.sizes !== false);
   const plan = o.critters ? applyMineMobs(cave, o.seed, depth, ownedPickaxe(o.gear)?.minesMithril ?? false) : cave;
   const run = runFrom(o, plan, 1, 'mine');
@@ -934,7 +951,7 @@ export function newCaveRun(o: NewRunOptions & { depth?: number; seam?: DungeonRu
   const dig = MINE_TALLY_ENABLED && o.tally !== false ? withTally(plan.dig, plan.map.cols, run.player.minesMithril) : plan.dig;
   // BIG-MINE-1 THE LANTERN HOLLOW (mineHollow.ts): a visit started with it has one floor past DIG_DEPTH_MAX (step.ts deeper builds it).
   const maxFloors = MINE_HOLLOW_ENABLED && o.hollow !== false ? DIG_DEPTH_MAX + 1 : DIG_DEPTH_MAX;
-  return { ...run, floor: depth, maxFloors, lanternEndsAt: null, dig, ...(o.critters ? { critters: true as const } : {}), ...(o.seam ? { seam: o.seam } : {}), ...(pockets ? { pockets: true as const } : {}), ...(MINE_SHAFTS_ENABLED && o.shafts !== false ? { shafts: true as const } : {}), ...(o.pouches ? { pouches: startPouches(o.seed, depth, dig, o.pouches.first) } : {}) };
+  return { ...run, floor: depth, maxFloors, lanternEndsAt: null, dig, ...(o.critters ? { critters: true as const } : {}), ...(o.seam ? { seam: o.seam } : {}), ...(pockets ? { pockets: true as const } : {}), ...(MINE_SHAFTS_ENABLED && o.shafts !== false ? { shafts: true as const } : {}), ...(varied ? { varied: true as const } : {}), ...(o.pouches ? { pouches: startPouches(o.seed, depth, dig, o.pouches.first) } : {}) };
 }
 
 /** A new mine visit (step 9c): a fresh small layout from the seed; `visit` is its number (1 = first). */

@@ -24,7 +24,7 @@ export { seamArrivalLine, seamAt, seamBonus, seamBonusFor, seamCount, seamLabel,
 export { generateHollow, hollowChest, hollowLabel, hollowLit, hollowTap, isHollowDepth, ringFlip, ringSolve, ringStart, HOLLOW_NOTES, type MineHollow } from './mineHollow.ts';
 export { planPocket, pocketDepth, withPocket } from './minePocket.ts';
 export { isWallHeart, openForks, planWallVeins, wallCell, wallRichKind, wallVeinCells, wallVeinCount, withWallVeins, type WallBranch, type WallVein } from './wallVein.ts';
-export { isCalmShaft, shaftHeal, shaftName, shaftOffers, shaftsTo, shaftWords, withShaft, type LodeOre, type MineShaft, type ShaftId } from './mineShafts.ts';
+export { isCalmShaft, shaftHeal, shaftMaps, shaftName, shaftOffers, shaftsTo, shaftWords, withShaft, type LodeOre, type MineShaft, type ShaftId } from './mineShafts.ts';
 export { capLoot, capRolls, withCaps, type CapKind } from './caveCaps.ts';
 export { type GroundPouch, type PouchState, pouchInReach } from './minePouch.ts';
 export { rhythmMash, rhythmMult, rhythmTimed } from './pickRhythm.ts';
@@ -52,6 +52,7 @@ export { floorRunes, noRunes, planRunes, runeLabel, runesSealed, runeTick, type 
 export * from './gateChoice.ts';
 export * from './elders.ts';
 export { tallyBonus, tallyBonusFor, tallyCount, tallyLabel, type MineTally } from './mineTally.ts';
+export { MINE_MOODS, MINE_SPECIAL_LINES, mineMoodOf, runMood, type MineDay, type MineMoodId, type MineSpecial, type MineSpecialId } from './mineVariety.ts';
 export { nodeHits, oreSizeAt, type OreSize } from './oreSize.ts';
 export { heartGuarded, veinHeartAt, type VeinHeart } from './veinHeart.ts';
 export { bagThings, cartBanksHere, cartLabel, isCartDepth, nextCartDepth } from './oreCart.ts';

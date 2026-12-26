@@ -15,6 +15,8 @@ export interface ShaftLook {
   pull: number;
   /** Specks that float off the pieces (steam, spores, glitter). */
   speck: PaletteName | null;
+  /** How much of the cave's own light is left (missing = all of it). */
+  dim?: number;
 }
 
 const ORE_LIGHT: Record<string, PaletteName> = { copper: 'orange', iron: 'skin', mithril: 'cyan' };
@@ -32,21 +34,18 @@ export function shaftLook(s: MineShaft): ShaftLook {
 
 /** Where a shaft's pieces stand: `ok` = free floor a piece may take, `push` = the way to the rock beside a cell (null = none). A few near the
  *  spot where you come down, the rest all over; pools lie in the open, the rest hugs the rock. Hashed: a floor always looks the same. */
-export function shaftPieces(run: DungeonRun, ok: (cell: number) => boolean, push: (c: number, r: number) => { dx: number; dz: number } | null): DressPiece[] {
-  const s = run.dig?.shaft;
-  if (!s) return [];
-  const look = shaftLook(s);
+export function shaftPieces(run: DungeonRun, look: ShaftLook, ok: (cell: number) => boolean, push: (c: number, r: number) => { dx: number; dz: number } | null): DressPiece[] {
   const { cols } = run.map;
   const sc = Math.floor(run.map.spawn.x / DUNGEON_BLOCK);
   const sr = Math.floor(run.map.spawn.y / DUNGEON_BLOCK);
-  const pool = look.piece === 'spring';
+  const pool = look.piece === 'spring' || look.piece === 'puddle';
   const spots: { cell: number; d: number; h: number; p: { dx: number; dz: number } | null }[] = [];
   run.map.blocks.forEach((_, cell) => {
     if (!ok(cell)) return;
     const c = cell % cols;
     const r = Math.floor(cell / cols);
     const p = push(c, r);
-    if (pool ? ![1, -1, cols, -cols].every((o) => ok(cell + o)) : !p) return;
+    if (look.piece === 'spring' ? ![1, -1, cols, -cols].every((o) => ok(cell + o)) : !pool && !p) return;
     spots.push({ cell, d: Math.abs(c - sc) + Math.abs(r - sr), h: cellHash(cell, 61), p });
   });
   // Pools keep three cells between them, so they never run into each other.
@@ -63,6 +62,6 @@ export function shaftPieces(run: DungeonRun, ok: (cell: number) => boolean, push
     const k = pool ? 0 : look.piece === 'orevein' ? 0.3 : 0.24;
     // A scaffold and a vein face the room; the rest turns any way.
     const yaw = p && (look.piece === 'scaffold' || look.piece === 'orevein') ? Math.atan2(-p.dx, -p.dz) : cellHash(cell, 62) * Math.PI * 2;
-    return { kind: look.piece, cell, x: (cell % cols) + 0.5 + (p?.dx ?? 0) * k, z: Math.floor(cell / cols) + 0.5 + (p?.dz ?? 0) * k, yaw, scale: 0.85 + cellHash(cell, 63) * 0.4 };
+    return { kind: look.piece, cell, x: (cell % cols) + 0.5 + (p?.dx ?? 0) * k, z: Math.floor(cell / cols) + 0.5 + (p?.dz ?? 0) * k, yaw, scale: (look.piece === 'puddle' ? 1.7 : 0.85) + cellHash(cell, 63) * 0.4 };
   });
 }
