@@ -5,6 +5,7 @@ import { PALETTE } from '@pixel-hotel/shared';
 import { MEDIEVAL_ICONS } from './pixelIconsMedieval.ts';
 import { CURRENCY_ICONS } from './pixelIconsCurrency.ts';
 import { UI_ICONS } from './pixelIconsUi.ts';
+import { sharpenSvg } from './smoothIcons.ts';
 import { gemCrystalUrl } from './gemCrystal.ts';
 
 // PixelLab 32 x 32 icons (docs/PLAN-PIXELLAB-ART.md, owner 19 Nov): client/src/assets/ui/icons/<icon name>.png wins over the code map of the same name.
@@ -802,6 +803,7 @@ export function pixelIcon(name: IconName): SVGSVGElement {
     img.setAttribute('height', '32');
     img.setAttribute('style', smooth ? 'image-rendering:auto' : 'image-rendering:pixelated');
     svg.appendChild(img);
+    if (!smooth) sharpenSvg(svg);
     return svg;
   }
   const { rows, colors } = ICONS[name as keyof typeof ICONS] as PixelMap;
