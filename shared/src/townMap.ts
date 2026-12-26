@@ -477,8 +477,6 @@ export interface TownFestivalMarks {
   tree: { col: number; row: number } | null;
   garland: string[];
   bulbs: string[];
-  /** The festival board (cells) and its words. */
-  sign: { col: number; row: number; text: string } | null;
 }
 
 /** TM5: what the map shows while a festival dresses the square (squareFestivals.json through squareFestivalAt); null = the plain town.
@@ -494,6 +492,5 @@ export function townFestivalMarks(f: SquareFestival | null): TownFestivalMarks |
     tree: on(f.tree) ? { col: f.tree.col, row: f.tree.row } : null,
     garland: (f.garland ?? []).map((c) => paletteColor(c)),
     bulbs: (f.bulbs ?? []).map((c) => paletteColor(c)),
-    sign: on(f.sign) ? { col: f.sign.col, row: f.sign.row, text: f.sign.text } : null,
   };
 }

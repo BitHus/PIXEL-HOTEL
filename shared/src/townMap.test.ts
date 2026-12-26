@@ -450,7 +450,6 @@ describe('TM5: houses and festival marks', () => {
     }
     const mid = townFestivalMarks(SQUARE_FESTIVALS.find((f) => f.season === 'midwinter')!)!;
     expect(mid.tree).not.toBeNull();
-    expect(mid.sign?.text).toBe('Midwinter Lights');
     // A mark off the town is dropped, not drawn outside the board.
     expect(townFestivalMarks({ ...SQUARE_FESTIVALS[0]!, tree: { col: 99, row: 2 } })!.tree).toBeNull();
   });

@@ -1,8 +1,8 @@
 // CS7 SQUARE EVENTS in 3D (docs/PLAN-CASTLE-SQUARE.md 5.6): the festival dressing of the castle square, from SquareView.festival (shared
 // squareFestival.ts: the event calendar picks it; ?season=midwinter shows it any day). Looks only, no rules.
-// COST: the dressed pine and its bulbs, the snow caps and the festival board are kit meshes added to the square's static TEMPLATE
-// (squareWorld3d.ts), so they bake into its one solid + one glow mesh: 0 extra draw calls. The festival board's words are one more row of
-// the stalls' sign atlas (stalls3d.ts): 0 extra calls. Falling snow is the realm's Points object (realm/snowfall3d.ts): +1 call, only
+// NO BOARD AT THE FOUNTAIN (owner 26 Dec: 'that sign has to go'): the festival shows in its snow, pine, lamp cloths and its own stall.
+// COST: the dressed pine and its bulbs and the snow caps are kit meshes added to the square's static TEMPLATE
+// (squareWorld3d.ts), so they bake into its one solid + one glow mesh: 0 extra draw calls. Falling snow is the realm's Points object (realm/snowfall3d.ts): +1 call, only
 // with Effects Full and motion not reduced. About 2k baked triangles while a festival is on (squareTris.test.ts keeps the whole square under budget).
 // The square world is built by world.ts from the room alone, so square3d.ts sets the festival here BEFORE the room is shown.
 import * as THREE from 'three';
@@ -36,25 +36,6 @@ function pine(t: THREE.Object3D, f: SquareFestival, x: number, z: number): void 
     bakeHide(box(t, 0.08, 0.08, 0.08, mat(f.bulbs[k % f.bulbs.length] as PaletteName, 1.6), x + Math.cos(a) * r, y, z + Math.sin(a) * r, 0), 'down');
   }
   box(t, 0.16, 0.16, 0.06, mat('gold', 1.8), x, 1.6, z, 0);
-}
-
-/** SQ1: how far north of its data row the festival board stands (its posts land on the middle of the wide fountain's sit rim). */
-const SIGN_BACK = 0.6;
-
-/** MW7: the board stood on the FRONT rim, right across the statue from the camera; it now stands on the BACK rim (the data row mirrored
- * through the fountain's middle), so the statue stands in front of it and the words show above its head. No fountain = the old place. */
-function signZ(f: SquareFestival): number {
-  const front = f.sign.row - SIGN_BACK;
-  const fr = fountainRect();
-  return fr ? 2 * (fr.r + fr.h / 2) - front : front;
-}
-
-/** The festival board on the fountain's front rim (TOWN MAP slice 1; it hung on the well's roof before): two tall posts standing on the rim,
- * a board (its words are the stalls' sign atlas row). */
-function board(t: THREE.Object3D, x: number, z: number): void {
-  // SQ1: the posts stand on the wide sit rim, wide apart so the two rim seats between them stay free.
-  for (const sx of [-1.0, 1.0]) box(t, 0.07, 2.25, 0.07, 'walnut', x + sx, 0.46, z, 0);
-  box(t, 2.1, 0.5, 0.05, 'walnut', x, 2.72, z - 0.03, 0);
 }
 
 /** Snow caps on the tops the camera sees: the wall walk, the lamp heads, the notice board roof, the fountain's rim. */
@@ -118,13 +99,7 @@ export function dressSquare(t: THREE.Object3D, f: SquareFestival, w: number, wal
     return;
   }
   if (f.tree) pine(t, f, f.tree.col + 0.5, f.tree.row + 0.5);
-  board(t, f.sign.col, signZ(f));
   if (f.snow) snowCaps(t, w, wallH, lamps);
   // BIG-ALL-6: the event's stall (square3d.ts drops it from the festival while the event stall is closed: festivalWithStall).
   if (f.stall) eventStall(t, f, f.stall);
-}
-
-/** The festival board's plane: where the stalls' sign atlas row is drawn (stalls3d.ts). World units. */
-export function festivalSignPose(f: SquareFestival): { x: number; y: number; z: number; w: number; h: number } {
-  return { x: f.sign.col, y: 2.97, z: signZ(f) + 0.01, w: 1.5, h: 0.4 };
 }

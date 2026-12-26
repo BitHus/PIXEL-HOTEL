@@ -1,7 +1,7 @@
 // CS7 SQUARE EVENTS (docs/PLAN-CASTLE-SQUARE.md 5.6, ROADMAP CS7 / 3.11): the festival dressing of the castle square, DATA-DRIVEN from the
 // event calendar: the season of the day (seasons.ts seasonAt: dates, the ?season= override and the event kill switch) picks its entry in
 // shared/data/squareFestivals.json. Looks only: nothing here sells, pays, stores or counts (no SAVE bump, no ledger). Pure: time is passed in.
-// The 3D dressing (a dressed pine, snow caps, falling snow, the festival sign) is
+// The 3D dressing (a dressed pine, snow caps, falling snow, the event stall) is
 // client/src/three/square/squareFestival3d.ts.
 import data from '../data/squareFestivals.json';
 import { squareLookup, STALL_D, STALL_W, type SquareScene } from './square.ts';
@@ -20,8 +20,8 @@ export interface SquareFestival {
   /** The season of seasons.json this dressing belongs to. */
   season: SeasonId;
   name: string;
-  /** The festival board over the well: its text and cell. */
-  sign: FestivalCell & { text: string };
+  /** The words on the event stall's canopy (the board at the fountain is gone: owner 26 Dec). */
+  sign: { text: string };
   /** The pine greens: [dark, light] (the dressed pine, the stall's boughs, the map marks). */
   garland: readonly [PaletteName, PaletteName];
   /** The festival's light bulbs, in turn. */
@@ -39,7 +39,7 @@ export interface SquareFestival {
   /** BIG-ALL-6: the event's own stall on the square (a 3 x 2 booth facing down, like the trade stalls), shown only while its event's
    * stall is open (the client drops it otherwise, festivalWithStall). Absent = the festival brings no stall. */
   stall?: FestivalStall;
-  /** The festival is over and only its booth still stands (left-over tickets): no board, tree, snow or map marks. */
+  /** The festival is over and only its booth still stands (left-over tickets): no tree, snow or map marks. */
   stallOnly?: boolean;
 }
 

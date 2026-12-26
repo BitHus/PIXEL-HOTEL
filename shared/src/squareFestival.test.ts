@@ -42,7 +42,7 @@ describe('CS7 SQUARE EVENTS (festival dressing from the event calendar)', () => 
     }
   });
 
-  it('the sign hangs over the fountain and the dressed pine stands inside a blocking flower bed (walkers go round it)', () => {
+  it('the dressed pine stands inside a blocking flower bed (walkers go round it)', () => {
     const sq = stallData.square;
     const inside = (typeId: string, col: number, row: number): boolean =>
       sq.items.some((it) => {
@@ -51,8 +51,6 @@ describe('CS7 SQUARE EVENTS (festival dressing from the event calendar)', () => 
         return t.blocks && col >= it.col && col < it.col + t.w / BUILD_CELL && row >= it.row && row < it.row + t.d / BUILD_CELL;
       });
     for (const f of SQUARE_FESTIVALS) {
-      expect(onSquareCells(f.sign.col, f.sign.row)).toBe(true);
-      expect(inside('square_fountain', f.sign.col - 0.5, f.sign.row - 0.5), 'sign on the fountain').toBe(true);
       if (f.tree) expect(inside('square_bed_long', f.tree.col, f.tree.row) || inside('square_bed', f.tree.col, f.tree.row), 'tree in a bed').toBe(true);
     }
   });
