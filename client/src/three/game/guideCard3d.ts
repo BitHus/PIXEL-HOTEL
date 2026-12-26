@@ -249,14 +249,26 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     if (!visible) {
       if (talk) drawTalk(talk);
       else endTalk();
-      syncLane();
+      laneSoon();
       return;
     }
     drawCard(state, picked);
     // OWNER BUG 2 Dec ("opening Quests / First steps shifts everything down and it stays"): the lane was measured BEFORE the card
     // took its new size, so it always held the previous size (fold on a panel open kept the unfolded height; panels, chat and
     // toasts started that far down). Measure after the card is drawn; the ResizeObserver below catches later size changes.
-    syncLane();
+    laneSoon();
+  }
+
+  /** Measured once for all the redraws of a frame (each measure makes the browser lay the whole page out: 0.3 s at the start of a slow phone). */
+  let laneDue = false;
+  function laneSoon(): void {
+    if (typeof requestAnimationFrame === 'undefined') return syncLane();
+    if (laneDue) return;
+    laneDue = true;
+    requestAnimationFrame(() => {
+      laneDue = false;
+      syncLane();
+    });
   }
 
   /** Writes the guide lane (--ft-bottom: where panels, chat and toasts may start) from the card's CURRENT box. */
@@ -268,7 +280,7 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   // The hidden 2D first-steps card (ui/firstTenGuide.ts) can write 0px to the same #ui after us: while this card shows, it owns the lane.
   if (typeof MutationObserver !== 'undefined') {
     new MutationObserver(() => {
-      if (!card.hidden) syncLane();
+      if (!card.hidden) laneSoon();
     }).observe(ui, { attributes: true, attributeFilter: ['style'] });
   }
 

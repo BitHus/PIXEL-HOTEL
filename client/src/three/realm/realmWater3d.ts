@@ -31,9 +31,9 @@ import type { RealmFx } from './realmFx.ts';
 import type { RealmWalker } from './realmWalker.ts';
 import { WATER_TOP, type Water3d } from './water3d.ts';
 import { offerTool } from '../game/toolTake3d.ts';
+import { BUCKET_TOOL } from './realmTools.ts';
 
-/** The realm tool id of the bucket (never an item id: the realm input's tool string while the bucket is in hand). */
-export const BUCKET_TOOL = '@bucket';
+export { BUCKET_TOOL };
 
 /** Friendly words for every water refusal (and the realm ones a bucket can meet). '' = say nothing. */
 export const WATER_REFUSALS: Readonly<Record<string, string>> = {

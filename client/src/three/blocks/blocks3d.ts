@@ -22,7 +22,7 @@ import { findModel } from './findModels3d.ts';
 import { doorSwing, flameFlicker, toyBodyMaterial, toyFlameMaterial, toyModel, type ToyKind } from './toyModels3d.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { duskGlow } from '../fx/duskGlow.ts';
-import { townHour } from '../square/townNight3d.ts';
+import { townHour } from '../square/hourGrade.ts';
 
 /** At most this many real point lights from light blocks (lanterns, lava glass); the rest only glow. Always in the scene (a light that
  * comes and goes would recompile every shader), unused ones at intensity 0. */

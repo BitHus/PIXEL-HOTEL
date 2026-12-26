@@ -79,6 +79,7 @@ export function installCrashGuard(save: () => void): void {
 
 /** The game is running (the frame loop's second frame): from now on a real error raises the card. */
 export function markStarted(): void {
+  if (!started) performance.mark('pb-playable'); // tools/load-bench.mjs: the first frame is drawn, the game answers
   started = true;
 }
 

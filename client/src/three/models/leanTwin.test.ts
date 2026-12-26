@@ -48,6 +48,22 @@ describe('HOTEL 13 DEC lean twin (models/leanTwin.ts)', () => {
     expect(r.inside(new THREE.Vector3(0.3, 0.3, 0.3))).toBe(true);
   });
 
+  it('the quick no by box (FIRST LOAD 3) never changes an answer', () => {
+    const turned = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.4, 0.9, 0.2)).setPosition(0.2, 0.1, -0.1);
+    const parts = [new RoundedBoxGeometry(0.6, 0.4, 0.3, 2, 0.05), new THREE.CylinderGeometry(0.2, 0.3, 0.7, 9), new THREE.IcosahedronGeometry(0.35, 1)].map((g) => solidOf(g, turned, solid)!);
+    const boxless = parts.map(({ inv, inside }) => ({ inv, inside }));
+    const p = (i: number, k: number): number => (((i * 7919 + k * 104729) % 997) / 997 - 0.5) * 1.2;
+    let hits = 0;
+    for (let i = 0; i < 3000; i++) {
+      const a = new THREE.Vector3(p(i, 1), p(i, 2), p(i, 3));
+      const [b, c] = [a.clone().addScalar(0.03), a.clone().add(new THREE.Vector3(0.04, 0, 0))];
+      const got = hiddenIn(parts, a, b, c);
+      expect(got).toBe(hiddenIn(boxless, a, b, c));
+      if (got) hits++;
+    }
+    expect(hits).toBeGreaterThan(20);
+  });
+
   it('two balls sunk into each other: every facet taken is wholly inside the union (sampled finely), none of the outside goes', () => {
     const a = part(new THREE.SphereGeometry(0.3, 10, 7), at(-0.1, 0, 0));
     const b = part(new THREE.SphereGeometry(0.3, 10, 7), at(0.1, 0, 0));

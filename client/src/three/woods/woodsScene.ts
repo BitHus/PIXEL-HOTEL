@@ -18,7 +18,7 @@ import { addWood, EVERGREEN, type TriMesh, triGeometry } from '../outdoors/woodl
 import { createSnowfall3d } from '../realm/snowfall3d.ts';
 import { mergeStatic } from '../room/mergeStatic.ts';
 import { lanternPost, timberBench } from '../square/streetPieces3d.ts';
-import { asLight, createHourGrade, townHour } from '../square/townNight3d.ts';
+import { asLight, createHourGrade, townHour } from '../square/hourGrade.ts';
 import type { World } from '../world.ts';
 import { addCrookedTree, addParkPieces, GATE_TOP, gatePillars, roofDrift } from './parkPieces3d.ts';
 import { bankEdge, groundY, LAND_PAD, landField, RIVER_Y, riverBank, woodsScatter } from './woodsLand.ts';

@@ -262,6 +262,8 @@ export const PROTECTED_TEXT: Record<ProtectedPlotName, string> = {
 };
 
 export interface Realm3dHooks {
+  /** The land is set up late (game/lazyCode.ts): did the player switch the stage to night before that? */
+  nightChosen?(): boolean;
   /** YOUR DOG (dog/dog3d.ts): a press with an empty hand on the sitting dog pets it. */
   petDog?(at: Screen, toScreen: (p: THREE.Vector3) => Screen): boolean;
   api: GameAPI;
@@ -346,7 +348,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   // switched it after the page started (the stage starts at night, which is not a choice). ?hour=18.5 = a debug hour.
   const skyClock = lifeFlags().sky;
   const rain = createRainfall3d(scene);
-  let nightForced = false;
+  let nightForced = h.nightChosen?.() ?? false;
   let nightWas = h.stage.night;
   let skyLive = false;
   let skyHour: number | null = hourOverrideFrom(pageSearch());
