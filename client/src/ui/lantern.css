@@ -209,7 +209,7 @@
   box-shadow: 0 0 0 1px var(--ui-line), inset 0 -1px 0 var(--ui-accent);
 }
 
-/* ---------- UIR-4 toasts: an icon and one line of outline text; the tone is on the icon, no frame ---------- */
+/* ---------- UIR-4 toasts: an icon and one line of outline text; the tone is on the icon and the rim: red letters on brown read badly (play test 26 Dec) ---------- */
 .toast.ui-hud {
   padding: 4px 8px;
   font-size: var(--fs-md);
@@ -217,10 +217,6 @@
 
 .toast.ui-hud .toast-icon {
   filter: drop-shadow(0 1px 0 #181425) drop-shadow(0 0 1px #181425);
-}
-
-.toast.ui-hud.toast-warn .toast-text {
-  color: #f6757a;
 }
 
 .toast.ui-hud .toast-action {

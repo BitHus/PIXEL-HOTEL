@@ -29,6 +29,8 @@ export interface SlotTemplate {
   family: SlotFamilyId;
   /** Name rule: "{x}" is the chosen item's name (lower case after the first word, kept capital at the start). */
   name: string;
+  /** A member with its own dish name, where the rule would read like another dish ("Roast turnip" beside "Roasted turnip"). */
+  names?: Record<string, string>;
   /** How many of the chosen item go in. */
   slotQty: number;
   /** Fixed extra inputs. */
@@ -77,6 +79,8 @@ export function slotDishValue(t: SlotTemplate, member: string): number {
 
 /** The dish name: the template rule with the item's name (lower case unless it opens the name). */
 export function slotDishName(t: SlotTemplate, member: string): string {
+  const own = t.names?.[member];
+  if (own) return own;
   const item = ITEMS.get(member)!.name;
   const lower = item.charAt(0).toLowerCase() + item.slice(1);
   const name = t.name.replace('{x}', t.name.startsWith('{x}') ? item : lower);
