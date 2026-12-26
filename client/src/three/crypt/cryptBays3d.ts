@@ -1,7 +1,6 @@
 // MOBS + WORLD 22 DEC: what stands against the crypt's walls: a plinth and a cornice on every face, buttresses at a rhythm and per kind of
 // room its own thing (skull niches, stained lancets, burial shelves, bookcases, arms, casks, a stone spout, roots, royal hangings, candle
-// niches). Which face carries what: cryptRooms.wallBays. Drawn only on walls standing at full height whose face looks at the camera and
-// that are near you; one instanced draw call per kind of piece in view (and one more for the parts that glow). Local space of a piece:
+// niches). Which face carries what: cryptRooms.wallBays. It sinks with its wall and is gone on a low one; only what is outside the picture is left out. One instanced draw call per kind of piece in view (and one more for the parts that glow). Local space of a piece:
 // the wall face is z = 0, z out of the wall, y = 0 the floor, x -0.5 .. 0.5 along the wall; nothing comes further out than 0.24.
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
@@ -9,11 +8,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hex } from '../kit.ts';
 import { lumpGeo, tubeGeo } from '../mobs/mobKit.ts';
 import { fadeToFog, type FadeUniforms } from './cryptGround3d.ts';
-import { SIDES } from './cryptLayout.ts';
+import { hungDrop, SIDES } from './cryptLayout.ts';
 import type { Bay, BayPiece, RoomKind } from './cryptRooms.ts';
 
-/** Faces further from you than this (units) stay bare. */
-const BAY_REACH = 11.5;
 const BAY_CAP = 160;
 const TOP = 1.6;
 
@@ -288,22 +285,24 @@ export class CryptBays3d {
     for (const k of this.kinds.values()) for (const mesh of k.meshes) mesh.count = 0;
   }
 
-  /** After the cut-away: the faces that show now. `full` = this wall cell stands at full height. */
-  layout(seen: ReadonlySet<number>, cols: number, full: (cell: number) => boolean, avatar: { x: number; z: number }, g: { x: number; z: number }, tint: readonly [number, number, number]): void {
+  /** After the cut-away: the faces that show now. `up` = how far up a wall cell stands (0 = low, or not drawn); `lit` = how far a floor cell has come out of the dark. */
+  layout(seen: ReadonlySet<number>, cols: number, up: (cell: number) => number, shows: (x: number, z: number) => boolean, lit: (cell: number) => number, tint: readonly [number, number, number]): void {
     for (const k of this.kinds.values()) k.n = 0;
     for (const b of this.bays) {
       const [dc, dr] = SIDES[b.side]!;
-      if (dc * g.x + dr * g.z <= 0.05) continue; // the back of the wall
-      if (!seen.has((b.r + dr) * cols + b.c + dc) || !full(b.r * cols + b.c)) continue;
+      const at = (b.r + dr) * cols + b.c + dc;
+      const h = up(b.r * cols + b.c);
+      if (h <= 0 || !seen.has(at)) continue;
       const x = b.c + 0.5 + dc * 0.5;
       const z = b.r + 0.5 + dr * 0.5;
-      if (Math.hypot(x - avatar.x, z - avatar.z) > BAY_REACH) continue;
+      if (!shows(x, z)) continue;
       this.q.setFromAxisAngle(this.up, TURN[b.side]!);
-      this.m.compose(this.v.set(x, 0, z), this.q, this.one);
-      const t = TRIM_TINT[b.kind];
+      this.m.compose(this.v.set(x, -hungDrop(h), z), this.q, this.one);
+      const k = lit(at);
+      const t = TRIM_TINT[b.kind].map((v) => v * k) as [number, number, number];
       const stoneTint = b.piece === 'buttress' || b.piece === 'candles' || b.piece === null;
       this.add('trim', t, tint);
-      if (b.piece) this.add(b.piece, stoneTint ? t : [1, 1, 1], tint);
+      if (b.piece) this.add(b.piece, stoneTint ? t : [k, k, k], tint);
     }
     for (const k of this.kinds.values()) {
       for (const mesh of k.meshes) {

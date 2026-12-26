@@ -67,6 +67,7 @@ import { WardFx3d } from './wardFx3d.ts';
 import { knockOffset, playSlash, playSwing, rollSquash, ROLL_ANIM_S } from './runFeel3d.ts';
 import { CAM_FOE_BLOCKS, CAM_ZOOM, CAM_ZOOM_PHONE, camK, FIGHT_CAM_OFF, fightOn, foeAsleep, foesNear, type Focus, easeFocus, framePair, pairNear, stepFightCam } from './fightCam.ts';
 import { PopupGate } from './popupGate.ts';
+import { viewHalf } from '../core/riseFall.ts';
 import { setPropFade } from './propFade3d.ts';
 import { hitStopS, nextNudge, type Nudge, nudgeOffset, shakeAmp } from '../core/hitFeel.ts';
 import { haptic } from '../core/haptics3d.ts';
@@ -1233,9 +1234,10 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       const mid = near.length > 0 ? { x: near.reduce((a, e) => a + e.x, 0) / near.length / U, z: near.reduce((a, e) => a + e.y, 0) / near.length / U } : null;
       setPropFade(r.fight2 && fighting ? 1 : 0, { x: ax, z: az }, mid, g, dt);
       const calm = !gate.busy(performance.now());
-      map.refresh(r, fog.seen, { x: ax, z: az }, g);
+      const picture = viewHalf(rig.camera);
+      map.refresh(r, fog.seen, { x: ax, z: az }, g, picture);
       map.setCalm(r.fight2 ? lean : 0);
-      map.update(dt, t, fog.seen, { x: ax, z: az });
+      map.update(dt, t, fog.seen, { x: ax, z: az }, picture);
       // The small scenery bursts when you walk, roll or strike through it (look only: no loot, no rule).
       const broke = map.breakClutter({ x: ax, z: az }, swung, fog.seen);
       swung = null;

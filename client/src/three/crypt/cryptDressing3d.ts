@@ -9,7 +9,7 @@ import { DEFAULT_MOOD_DRESSING, isPaletteName, type DungeonMap, type MoodDressin
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hex, reducedMotion } from '../kit.ts';
 import { fadeToFog, type FadeUniforms } from './cryptGround3d.ts';
-import { CRYPT_CHAMFER, cellHash, SIDES } from './cryptLayout.ts';
+import { CRYPT_CHAMFER, cellHash, hungDrop, SIDES } from './cryptLayout.ts';
 import { CHAIN_CAP, SCONCE_CAP, WEB_CAP, dressingCells, rimEdges, rimWarmth, type Dressing, type RimEdge } from './cryptDressing.ts';
 
 /** A palette name from mood data as hex (an unknown name falls back). */
@@ -185,8 +185,8 @@ export class CryptDressing3d {
   /** BIG-CRYPT-1 19 Dec: the mood's sconce flame colour. */
   private flameHex = hex('butter');
   private dressing: Dressing = { chains: [], sconces: [], webs: [] };
-  /** Chains shown now: index into dressing.chains (for the sway). */
-  private shownChains: number[] = [];
+  /** Chains shown now: index into dressing.chains (for the sway) and how far they sank with their wall. */
+  private shownChains: { i: number; drop: number }[] = [];
   private cols = 1;
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
@@ -238,9 +238,9 @@ export class CryptDressing3d {
 
   /**
    * After the walls were laid out (cryptMap3d refresh, cut key): rims on the drawn walls' floor edges; chains, sconces and webs on
-   * seen walls that stand full height (heights = drawn wall cells, low = the ones drawn low).
+   * seen walls, sinking with them (heights = drawn wall cells, low = the ones drawn low, `up` = how far up a wall stands, 0 = none).
    */
-  layout(m: DungeonMap, heights: ReadonlyMap<number, number>, low: ReadonlySet<number>, seen: ReadonlySet<number>, solid: ReadonlySet<number>): void {
+  layout(m: DungeonMap, heights: ReadonlyMap<number, number>, low: ReadonlySet<number>, up: (cell: number) => number, seen: ReadonlySet<number>, solid: ReadonlySet<number>): void {
     const cols = this.cols;
     // WALLS 17 DEC: rims only on walls standing full height (on low walls the gold frame made every stub read as a tray), just under the
     // rounded top edge (CRYPT_CHAMFER).
@@ -256,26 +256,28 @@ export class CryptDressing3d {
     this.rims.count = this.edges.length;
     this.rims.instanceMatrix.needsUpdate = true;
     this.rimAt = { x: NaN, z: NaN };
-    const full = (k: number): boolean => heights.has(k) && !low.has(k);
     this.shownChains = [];
     this.dressing.chains.forEach((w, i) => {
-      if (seen.has((w.r + 1) * cols + w.c) && full(w.r * cols + w.c)) this.shownChains.push(i);
+      const h = up(w.r * cols + w.c);
+      if (h > 0 && seen.has((w.r + 1) * cols + w.c)) this.shownChains.push({ i, drop: hungDrop(h) });
     });
     let n = 0;
     for (const w of this.dressing.sconces) {
-      if (!seen.has((w.r + 1) * cols + w.c) || !full(w.r * cols + w.c)) continue;
+      const h = up(w.r * cols + w.c);
+      if (h <= 0 || !seen.has((w.r + 1) * cols + w.c)) continue;
       const off = ((cellHash(w.c, w.r, 18) % 5) - 2) * 0.08;
-      this.m.makeTranslation(w.c + 0.5 + off, 0, w.r + 1);
+      this.m.makeTranslation(w.c + 0.5 + off, -hungDrop(h), w.r + 1);
       this.sconces.setMatrixAt(n, this.m);
       this.sconceFlames.setMatrixAt(n++, this.m);
     }
     this.sconces.count = this.sconceFlames.count = n;
     let wn = 0;
     for (const w of this.dressing.webs) {
-      if (!seen.has(w.r * cols + w.c) || !full((w.r - 1) * cols + w.c) || !full(w.r * cols + w.c + w.side)) continue;
+      const h = Math.min(up((w.r - 1) * cols + w.c), up(w.r * cols + w.c + w.side));
+      if (h <= 0 || !seen.has(w.r * cols + w.c)) continue;
       // Corner at the cell's north-west (side -1) or north-east (side 1) top; the east web is the west one mirrored on x.
       const k = 0.85 + (cellHash(w.c, w.r, 22) % 4) * 0.08;
-      this.m.compose(this.v.set(w.c + (w.side < 0 ? 0 : 1), 0, w.r), this.q.identity(), this.s.set(w.side * k, 1, k));
+      this.m.compose(this.v.set(w.c + (w.side < 0 ? 0 : 1), -hungDrop(h), w.r), this.q.identity(), this.s.set(w.side * k, 1, k));
       this.webs.setMatrixAt(wn++, this.m);
     }
     this.webs.count = wn;
@@ -304,12 +306,12 @@ export class CryptDressing3d {
       if (this.rims.instanceColor) this.rims.instanceColor.needsUpdate = true;
     }
     let n = 0;
-    for (const i of this.shownChains) {
+    for (const { i, drop } of this.shownChains) {
       const w = this.dressing.chains[i]!;
       const sway = still ? 0 : Math.sin(t * 1.3 + i * 2.1) * 0.06;
       const off = ((cellHash(w.c, w.r, 19) % 5) - 2) * 0.09;
       const len = 0.8 + (cellHash(w.c, w.r, 20) % 3) * 0.12;
-      this.m.compose(this.v.set(w.c + 0.5 + off, 1.42, w.r + 1), this.q.setFromEuler(this.e.set(sway, 0, sway * 0.5)), this.s.set(1, len, 1));
+      this.m.compose(this.v.set(w.c + 0.5 + off, 1.42 - drop, w.r + 1), this.q.setFromEuler(this.e.set(sway, 0, sway * 0.5)), this.s.set(1, len, 1));
       this.chains.setMatrixAt(n++, this.m);
     }
     this.chains.count = n;

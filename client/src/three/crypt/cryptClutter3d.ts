@@ -15,8 +15,6 @@ import { CLUTTER_MAX, type Clutter, type ClutterKind } from './cryptRooms.ts';
 const WALK_REACH = 0.3;
 const SWING_REACH = 0.85;
 const SHARDS = 4;
-/** Drawn within this many units of you. */
-const REACH = 9.5;
 
 const paint = (g0: THREE.BufferGeometry, c: PaletteName): THREE.BufferGeometry => {
   const g = g0.index ? g0.toNonIndexed() : g0;
@@ -134,15 +132,15 @@ export class CryptClutter3d {
     return out;
   }
 
-  /** Shows the seen ones near you (rebuilt only when the seen set grew, something broke or you moved two units on). */
-  refresh(seen: ReadonlySet<number>, avatar: { x: number; z: number }): void {
-    const key = `${seen.size}|${Math.floor(avatar.x / 2)}|${Math.floor(avatar.z / 2)}`;
+  /** Shows the seen ones within `reach`, the farthest corner of the picture (rebuilt only when the seen set or the picture grew, something broke or you moved two units on). */
+  refresh(seen: ReadonlySet<number>, avatar: { x: number; z: number }, reach: number): void {
+    const key = `${Math.ceil(reach)}|${seen.size}|${Math.floor(avatar.x / 2)}|${Math.floor(avatar.z / 2)}`;
     if (key === this.key) return;
     this.key = key;
     const n = new Map<ClutterKind, number>();
     let sn = 0;
     for (const s of this.spots) {
-      if (!seen.has(s.cell) || Math.hypot(s.x - avatar.x, s.z - avatar.z) > REACH) continue;
+      if (!seen.has(s.cell) || Math.hypot(s.x - avatar.x, s.z - avatar.z) > Math.ceil(reach) + 3) continue;
       if (s.broken) {
         const b = BREAK[s.kind];
         for (let i = 0; i < SHARDS; i++) {
