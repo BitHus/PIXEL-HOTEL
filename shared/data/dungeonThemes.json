@@ -1,5 +1,5 @@
 {
-  "note": "Room themes of the crypt (DG1). templates = the room templates it may take ('*' = any); rounds = the rounds it appears in; role = spawn / exit / any; props = decor kinds placed in the room (count range); enemies = 'normal', 'none' (an enemy roll moves to another room), 'ambush' (enemies stand next to a pillar) or 'guard' (enemies stand near a door); weight = how often a free room takes it.",
+  "note": "Room themes of the crypt (DG1). templates = the room templates it may take ('*' = any); rounds = the rounds it appears in; role = spawn / exit / any; props = decor kinds placed in the room (count range); enemies = 'normal', 'none' (an enemy roll moves to another room), 'ambush' (enemies stand next to a pillar) or 'guard' (enemies stand near a door); weight = how often a free room takes it. role find = the special rooms of floorFinds.ts (never picked by weight).",
   "themes": [
     { "id": "campfire", "role": "spawn", "templates": ["*"], "rounds": [1, 2], "weight": 0, "props": [["campfire", 1, 1], ["crate", 0, 2]], "enemies": "none" },
     { "id": "arena", "role": "exit", "templates": ["arena"], "rounds": [2], "weight": 0, "props": [["banner", 2, 2], ["bones", 1, 3]], "enemies": "normal" },
@@ -9,9 +9,13 @@
     { "id": "library", "role": "any", "templates": ["split", "rect"], "rounds": [2], "weight": 3, "props": [["shelf", 2, 3], ["candle_stand", 1, 2]], "enemies": "normal" },
     { "id": "guard_post", "role": "any", "templates": ["hall", "rect", "cutcorner"], "rounds": [2], "weight": 4, "props": [["barrel", 1, 2], ["banner", 1, 1]], "enemies": "guard" },
     { "id": "crypt_garden", "role": "any", "templates": ["ring", "ell", "rect"], "rounds": [1, 2], "weight": 4, "props": [["root", 2, 3], ["glowcap", 2, 3]], "enemies": "none" },
+    { "id": "find_hoard", "role": "find", "templates": [], "rounds": [2], "weight": 0, "props": [["gem_pile", 2, 3], ["candle_stand", 2, 2]], "enemies": "guard" },
+    { "id": "find_camp", "role": "find", "templates": [], "rounds": [2], "weight": 0, "props": [["crate", 1, 2], ["barrel", 1, 1], ["banner", 1, 1], ["bones", 1, 1]], "enemies": "none" },
+    { "id": "find_well", "role": "find", "templates": [], "rounds": [2], "weight": 0, "props": [["candle_stand", 2, 2], ["glowcap", 2, 3]], "enemies": "none" },
+    { "id": "find_locked", "role": "find", "templates": [], "rounds": [2], "weight": 0, "props": [["brazier", 2, 2], ["banner", 1, 2]], "enemies": "guard" },
     { "id": "storeroom", "role": "any", "templates": ["*"], "rounds": [1, 2], "weight": 3, "props": [["barrel", 1, 3], ["crate", 1, 3], ["cobweb", 0, 2]], "enemies": "normal" }
   ],
   "landmarks": ["fountain", "statue", "brazier_big", "pillar_ring", "sarcophagus"],
-  "solidProps": ["barrel", "crate", "shelf", "library_shelf", "candle_stand", "statue", "brazier", "brazier_big", "pillar_ring", "sarcophagus", "sarcophagus_small", "fountain", "campfire", "guard_post", "torch_stand", "pillar", "pillar_variant", "vault_door"],
+  "solidProps": ["barrel", "crate", "shelf", "library_shelf", "candle_stand", "statue", "brazier", "brazier_big", "pillar_ring", "sarcophagus", "sarcophagus_small", "fountain", "campfire", "guard_post", "torch_stand", "pillar", "pillar_variant", "vault_door", "camp_rest", "mood_cluster", "mood_bigcap", "mood_heap", "mood_timber", "mood_candles"],
   "gates": { "kind": "gate_arch", "chance": 0.6, "max": 3 }
 }

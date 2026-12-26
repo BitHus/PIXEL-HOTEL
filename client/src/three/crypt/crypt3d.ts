@@ -406,7 +406,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     pairCam = { zoom: 1, x: 0, z: 0 };
     wing.clear();
     newFloor(r);
-    // No floor card on arrival (owner 24 Dec; the HUD names floor and mood). The elder warning stays.
+    // No floor card on arrival (owner 24 Dec), but one short line that names the place (manager 26 Dec: every run must feel different).
+    if (!paused && r.varied) say(floorCardText(r));
     if (!paused && elderFloorText(r.enemies) !== '') say(elderFloorText(r.enemies));
     if (!paused && elderFloorText(r.enemies) !== '') audio3d.day('elderRise'); // 19 DEC SOUND
     // C5 RUNE GATE: a floor with keys says once what the glowing stones are for (BIG-CRYPT-1: the one gate floor says so).
@@ -688,6 +689,16 @@ export function setupCrypt3d(h: Crypt3dHooks) {
             const banded = r.chests.find((x) => x.id === e.chestId)?.kind === 'golden';
             fx.pillar(c, banded ? '#fee761' : '#feae34', banded ? 1.6 : 1);
           }
+          break;
+        }
+        case 'chest_shut':
+          hud.float(e.left === 1 ? 'Locked: one guard left' : `Locked: ${e.left} guards left`, 'hurt', avatarAt(2.2));
+          break;
+        case 'chest_unlocked': {
+          h.sfx?.('door');
+          const c = map.chestAt(e.chestId);
+          if (c) fx.pillar(c, '#fee761', 1.6);
+          say('The lock falls off the golden chest.');
           break;
         }
         case 'mimic':

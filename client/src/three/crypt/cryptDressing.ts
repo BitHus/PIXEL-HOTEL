@@ -4,7 +4,7 @@
 // floor-facing top edge of a drawn wall gets a thin warm rim whose strength falls off with distance from the avatar's torch and the
 // wall fires, so the room's shape reads at the edge of the light. Look only: no rule, no rng (cellHash per cell).
 import { torchAllowed, type DungeonMap } from '@pixel-hotel/shared';
-import { cellHash, SIDES, type Cell } from './cryptLayout.ts';
+import { cellHash, isPit, SIDES, type Cell } from './cryptLayout.ts';
 
 const isFloor = (m: DungeonMap, c: number, r: number): boolean => c >= 0 && r >= 0 && c < m.cols && r < m.rows && m.blocks[r * m.cols + c] === 'floor';
 
@@ -45,15 +45,15 @@ export function dressingCells(m: DungeonMap, skip: ReadonlySet<number>, every: D
     for (let c = 0; c < m.cols; c++) {
       const k = r * m.cols + c;
       if (isFloor(m, c, r)) {
-        if (!isFloor(m, c, r - 1) && webs.length < WEB_CAP) {
-          const west = !isFloor(m, c - 1, r);
-          const east = !isFloor(m, c + 1, r);
+        if (!isFloor(m, c, r - 1) && !isPit(m, c, r - 1) && webs.length < WEB_CAP) {
+          const west = !isFloor(m, c - 1, r) && !isPit(m, c - 1, r);
+          const east = !isFloor(m, c + 1, r) && !isPit(m, c + 1, r);
           const h = cellHash(c, r, 21);
           if ((west || east) && we > 0 && h % we === 0) webs.push({ c, r, side: west && east ? (h % 2 ? -1 : 1) : west ? -1 : 1 });
         }
         continue;
       }
-      if (!isFloor(m, c, r + 1) || skip.has(k) || dressed.has(k - 1)) continue;
+      if (!isFloor(m, c, r + 1) || isPit(m, c, r) || skip.has(k) || dressed.has(k - 1)) continue;
       if (m.chestBlocks && !torchAllowed({ c, r: r + 1 }, m.chestBlocks)) continue;
       const h = cellHash(c, r, 17);
       if (ce > 0 && h % ce === 2 % ce && chains.length < CHAIN_CAP) {

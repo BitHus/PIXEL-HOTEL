@@ -19,8 +19,8 @@ import type { DungeonRoundId } from './run.ts';
 
 export { NO_EXIT, blockDistances, blocksFromRect, chestSpotOk, enemyHp, floorRng, makeEnemy, rollRockKind, type FloorPlan } from './layoutCommon.ts';
 
-export function generateFloor(seed: number, n: number, round: DungeonRoundId = DUNGEON_ROUND, stats?: LayoutStats): FloorPlan {
-  const plan = generateCryptLayout(seed, n, round, stats);
+export function generateFloor(seed: number, n: number, round: DungeonRoundId = DUNGEON_ROUND, stats?: LayoutStats, varied = false): FloorPlan {
+  const plan = generateCryptLayout(seed, n, round, stats, varied);
   plan.map.chestBlocks = plan.chests.map((c) => blockAt(c));
   return plan;
 }

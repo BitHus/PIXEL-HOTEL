@@ -5,16 +5,17 @@
 // the avatar (fixed count: no shader recompiles). Draws only: the rules are in shared/.
 import { calmTint, CANDLE_LIGHT, CANDLE_POOL, CANDLE_WHITE, FIRE_WHITE, MOOD_FIRE_KEEP, MOOD_FLOOR_KEEP, MOOD_WALL_KEEP } from './moodCalm.ts';
 import * as THREE from 'three';
-import { moodDressing, moodPropLook, type DecorProp, type MoodDressing, type DungeonRun, type FloorMood } from '@pixel-hotel/shared';
+import { moodDressing, moodPropLook, type DecorProp, type MoodDressing, type DungeonRun, type FloorMood, type MoodSceneData } from '@pixel-hotel/shared';
 import { hex, reducedMotion } from '../kit.ts';
 import { CryptPuddles3d } from './cryptPuddles3d.ts';
 import { flameInstanced } from '../fx/flame3d.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mergeInto, staticMeshes } from '../room/mergeStatic.ts';
-import { CRYPT_CHAMFER, CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, evenLowRuns, ghostCells, pillarCells, cellHash, frontWall, floorCells, gateAcrossX, lowWall, propBurns, propFloorCells, propLook, torchCells, SIDES, wallCells, wallCut, wallNorth, type Cell, type PropLook } from './cryptLayout.ts';
+import { isPit, pitCells, CRYPT_CHAMFER, CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, evenLowRuns, ghostCells, pillarCells, cellHash, frontWall, floorCells, gateAcrossX, lowWall, propBurns, propFloorCells, propLook, torchCells, SIDES, wallCells, wallCut, wallNorth, type Cell, type PropLook } from './cryptLayout.ts';
 import { moodOf, moodScatter } from './cryptMood.ts';
 import { buildChest, buildProp, buildStairs, gateMesh, type Fire } from './cryptModels.ts';
 import { fadeTwin, markProps } from './propFade3d.ts';
+import { CryptPit3d } from './cryptPit3d.ts';
 import { calmFloor, type CalmFloor } from './calmFloor3d.ts';
 import { CryptGround3d, fadeToFog, fadeUniforms } from './cryptGround3d.ts';
 import { CRYPT_LOOK, cryptLook, type CryptLook } from './cryptLook.ts';
@@ -157,12 +158,21 @@ interface FireSpot {
   out?: readonly [number, number];
   /** Candles: warm white and weak, whatever the mood's fire is. */
   candle?: true;
+  /** A crystal or a great mushroom: its own colour, no flame. */
+  tone?: THREE.Color;
 }
 
 /** The flooded room's water lies this high: just under the walking floor, over its sunken tiles. */
 const WATER_Y = -0.006;
 /** At most this many candle niches light up a floor pool. */
 const NICHE_FIRES = 14;
+/** How strong a crystal or mushroom lights the floor and the things round it. */
+const PIECE_POOL = 0.3;
+const PIECE_LIGHT = 0.9;
+const PIECE_TONE: Partial<Record<PropLook, THREE.Color>> = { cluster: new THREE.Color('#b55cff'), bigcap: new THREE.Color('#5fd66a') };
+/** VARIED RUNS (26 Dec): the mood sits stronger in the floor and the walls than before (moodCalm.ts keeps 0.6 and 0.4). */
+const SCENE_FLOOR_KEEP = 0.95;
+const SCENE_WALL_KEEP = 0.75;
 
 export class CryptMap3d {
   readonly group = new THREE.Group();
@@ -225,6 +235,9 @@ export class CryptMap3d {
   /** RT1 CRYPT NOT A VOID: the fade toward the fog around the avatar (ground + ghost rock share it), the ground, the dim rock. */
   private readonly fade = fadeUniforms();
   private readonly ground: CryptGround3d;
+  private readonly pit: CryptPit3d;
+  private keep = { floor: MOOD_FLOOR_KEEP, wall: MOOD_WALL_KEEP };
+  private scene: MoodSceneData | undefined;
   private readonly ghostMat: THREE.MeshLambertMaterial;
   private ghosts = instanced(wallGeo, new THREE.MeshBasicMaterial(), 1);
   private ghostAt: number[] = [];
@@ -251,6 +264,7 @@ export class CryptMap3d {
     const face = cryptStoneFace();
     const side = new THREE.MeshStandardMaterial({ roughness: 1 });
     this.ground = new CryptGround3d(this.group, this.fade);
+    this.pit = new CryptPit3d(this.group, face, this.fade);
     // RT1: the dim rock is ONE plain material (one draw call, no glowing caps): the wall's own stone, darker, fading into the fog.
     this.ghostMat = new THREE.MeshLambertMaterial({ map: face, color: '#6d6878' });
     fadeToFog(this.ghostMat, this.fade);
@@ -326,9 +340,18 @@ export class CryptMap3d {
       mesh.dispose();
     }
     this.layers.clear();
-    this.places = roomCells(m);
+    this.scene = run.varied ? mood.scene : undefined;
+    this.keep = run.varied ? { floor: SCENE_FLOOR_KEEP, wall: SCENE_WALL_KEEP } : { floor: MOOD_FLOOR_KEEP, wall: MOOD_WALL_KEEP };
+    // The candle floor: the far end sinks into the dark, the ground round you never does.
+    if (this.scene?.dim && !this.look.dark) {
+      this.dim.uRtNear.value = 4.5;
+      this.dim.uRtFar.value = 10;
+      this.dim.uRtMax.value = this.scene.dim;
+    }
+    this.places = roomCells(m, this.scene);
     this.puddles.setFloor(m, start, mood.puddles, (cell) => PUDDLE_ROOMS.has(this.places[cell]!.kind));
-    this.ground.setFloor(m.cols, m.rows);
+    this.ground.setFloor(m.cols, m.rows, pitCells(m));
+    this.pit.setFloor(m, this.scene?.pit ?? 'dark', mood.fog);
     this.ghostAt = [];
     this.floorsAt.length = 0;
     this.floorsAt.push(...floorCells(m), ...propFloorCells(m));
@@ -393,7 +416,9 @@ export class CryptMap3d {
       for (const o of dyn) o.traverse((x) => keep.delete(x));
       ch.props.push({ cell: d.r * m.cols + d.c, x: d.c + 0.5, z: d.r + 0.5, stat: [...keep] as THREE.Mesh[], dyn });
       // One soft light for a whole candlestick (its three flames each threw their own).
-      if (look === 'candles') this.fires.push({ x: d.c + 0.5, y: 1.3, z: d.r + 0.5, cell: d.r * m.cols + d.c, out: [0, 0], candle: true });
+      const tone = PIECE_TONE[look];
+      if (tone) this.fires.push({ x: d.c + 0.5, y: 0.9, z: d.r + 0.5, cell: d.r * m.cols + d.c, out: [0, 0], tone });
+      else if (look === 'candles') this.fires.push({ x: d.c + 0.5, y: 1.3, z: d.r + 0.5, cell: d.r * m.cols + d.c, out: [0, 0], candle: true });
       else if (propBurns(look)) {
         for (const f of fires) {
           const p = g.localToWorld(new THREE.Vector3(f.x, f.y, f.z));
@@ -515,18 +540,18 @@ export class CryptMap3d {
       for (const f of this.floorsAt) {
         if (!seen.has(f.r * this.cols + f.c)) continue;
         // MOBS + WORLD 22 DEC: the tile belongs to the kind of room (cryptRooms.floorTile); worn stones lie a little lower.
-        const tile = floorTile(run.map, this.places, f.c, f.r);
+        const tile = floorTile(run.map, this.places, f.c, f.r, this.scene);
         tiles.setX(n, tile.layer);
         this.m.makeTranslation(f.c + 0.5, -tile.sink, f.r + 0.5);
         this.floor.setMatrixAt(n, this.m);
         const h = 0.92 + (cellHash(f.c, f.r, 2) % 5) * 0.03;
-        const ft = calmTint(this.mood?.floorTint ?? [1, 1, 1], MOOD_FLOOR_KEEP);
+        const ft = calmTint(this.mood?.floorTint ?? [1, 1, 1], this.keep.floor);
         // WALLS 17 DEC round 2: a contact shadow at the foot of walls and pillars (walls and floor read apart, blocks sit ON the floor).
         const bl = run.map.blocks;
         let sides = 0;
         for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
           const k = (f.r + dr) * this.cols + f.c + dc;
-          if (f.c + dc >= 0 && f.c + dc < this.cols && bl[k] !== undefined && bl[k] !== 'floor') sides++;
+          if (f.c + dc >= 0 && f.c + dc < this.cols && bl[k] !== undefined && bl[k] !== 'floor' && !isPit(run.map, f.c + dc, f.r + dr)) sides++;
         }
         const ao = h * (1 - Math.min(2, sides) * FOOT_SHADE);
         this.floor.setColorAt(n, this.tint.setRGB(ao * ft[0], ao * ft[1], ao * ft[2]));
@@ -550,7 +575,7 @@ export class CryptMap3d {
         const r = (f.out ? 2.2 : wall ? 3 : 2.6) * this.look.pool; // 24 Dec: warm only near its own flame (was 3 / 4.2 / 3.4)
         this.m.compose(this.v.set(f.x + (f.out?.[0] ?? 0) * 0.45, 0.075, f.z + (wall ? (f.out ? f.out[1] * 0.45 : 0.55) : 0)), this.q, this.s.set(r, 1, r));
         this.pools.setMatrixAt(pn, this.m);
-        this.pools.setColorAt(pn++, (f.candle ? this.tint.copy(CANDLE_COLOR).multiplyScalar(CANDLE_POOL) : this.tint.copy(wall ? this.poolWall : this.poolFloor)).multiplyScalar(this.look.pool));
+        this.pools.setColorAt(pn++, (f.tone ? this.tint.copy(f.tone).multiplyScalar(PIECE_POOL) : f.candle ? this.tint.copy(CANDLE_COLOR).multiplyScalar(CANDLE_POOL) : this.tint.copy(wall ? this.poolWall : this.poolFloor)).multiplyScalar(this.look.pool));
       }
       this.pools.count = pn;
       this.pools.instanceMatrix.needsUpdate = true;
@@ -586,7 +611,7 @@ export class CryptMap3d {
       }
       // FIXLIST CX-9: a low run broken by one or two full blocks drops low as one piece (one continuous cap per run).
       const heights = evenLowRuns(raw, cols);
-      const wt = calmTint(this.mood?.floorTint ?? [1, 1, 1], MOOD_WALL_KEEP);
+      const wt = calmTint(this.mood?.floorTint ?? [1, 1, 1], this.keep.wall);
       let pn = 0;
       let sn = 0;
       for (const [k, h] of heights) {
@@ -641,7 +666,7 @@ export class CryptMap3d {
         const h = GHOST_H + (cellHash(c, r, 4) % 3) * 0.05;
         this.m.compose(this.v.set(x, 0, z), this.q, this.s.set(1, h, 1));
         this.ghosts.setMatrixAt(gn, this.m);
-        const gt = calmTint(this.mood?.floorTint ?? [1, 1, 1], MOOD_WALL_KEEP);
+        const gt = calmTint(this.mood?.floorTint ?? [1, 1, 1], this.keep.wall);
         const gs = 0.8 + (cellHash(c, r, 6) % 4) * 0.06;
         this.ghosts.setColorAt(gn++, this.tint.setRGB(gs * gt[0], gs * gt[1], gs * gt[2]));
       }
@@ -751,8 +776,8 @@ export class CryptMap3d {
         return;
       }
       l.position.set(f.x, f.y + 0.2, f.z);
-      l.color.copy(f.candle ? CANDLE_COLOR : this.fireLight);
-      l.intensity = (f.candle ? CANDLE_LIGHT : 1) * 2.6 * this.look.fireLight * (0.88 + Math.sin(t * 9 + i * 2) * 0.08 + Math.sin(t * 21 + i) * 0.04);
+      l.color.copy(f.tone ?? (f.candle ? CANDLE_COLOR : this.fireLight));
+      l.intensity = (f.tone ? PIECE_LIGHT : f.candle ? CANDLE_LIGHT : 1) * 2.6 * this.look.fireLight * (0.88 + Math.sin(t * 9 + i * 2) * 0.08 + Math.sin(t * 21 + i) * 0.04);
     });
     this.dressing.update(t, avatar, near);
     this.fade.uRtCenter.value.set(avatar.x, avatar.z);

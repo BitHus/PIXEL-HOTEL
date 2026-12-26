@@ -80,9 +80,9 @@ export function mineNews(r: Pick<DungeonRun, 'maxFloors' | 'seam' | 'player'>, d
 }
 
 /** One true line about a floor of the crypt. */
-export function cryptNews(r: Pick<DungeonRun, 'seed' | 'round' | 'runeFloor' | 'moodRules'>, floor: number): string {
+export function cryptNews(r: Pick<DungeonRun, 'seed' | 'round' | 'runeFloor' | 'moodRules' | 'varied'>, floor: number): string {
   if (DUNGEON_ROUNDS[r.round].boss && floor === BOSS_FLOOR) return 'The Bone King. Step out of the red, then strike';
-  const mood = floorMoodOf(r.seed, floor);
+  const mood = floorMoodOf(r.seed, floor, r.varied === true);
   if (r.runeFloor === floor) return `${mood.name}: rune keys, and a gift at the gate`;
   return `${mood.name}. ${r.moodRules ? mood.rule.note : mood.line}`;
 }

@@ -7,7 +7,7 @@
 
 import moodData from '../../data/floorMoods.json';
 
-export type MoteKind = 'dust' | 'drips' | 'embers' | 'spores' | 'snow';
+export type MoteKind = 'sparks' | 'dust' | 'drips' | 'embers' | 'spores' | 'snow';
 
 export interface FloorMood {
   id: string;
@@ -15,6 +15,11 @@ export interface FloorMood {
   line: string;
   /** Weight on floor 1, 2, 3 (deeper floors use the last); 0 = never on that floor. */
   weights: number[];
+  /** EVERY RUN DIFFERENT (26 Dec): the weights in a varied run (missing = `weights`). `since: 'varied'` = a mood only those runs have. */
+  variedWeights?: number[];
+  since?: 'varied';
+  /** How much of its own dressing the floor shows in a varied run (look only, the client's cryptMood.ts reads it). */
+  scene?: MoodSceneData;
   fog: string;
   sky: string;
   ground: string;
@@ -32,6 +37,20 @@ export interface FloorMood {
   rule: MoodRuleData;
   /** BIG-CRYPT-1 19 Dec: the wall dressing of this mood (missing = the Old Crypt's, LF18 as always). Look only. */
   dressing?: MoodDressingData;
+}
+
+/** The strong look of a mood in a varied run: water over the rooms, a floor tile family taking over, big pieces along the walls, the light. */
+export interface MoodSceneData {
+  /** Per hundred rooms: how many stand under a hand of water. */
+  flood?: number;
+  /** A tile family of cryptRooms.ts and how many of a hundred floor cells take it. */
+  tile?: { family: string; percent: number };
+  /** Big pieces along the walls (cryptScene3d.ts names) and how many of a thousand wall-side cells hold one. */
+  pieces?: { kinds: string[]; perMille: number };
+  /** How dark the far floor gets, 0 to 1 (never the floor near you). */
+  dim?: number;
+  /** What the bottom of a gap shows. */
+  pit?: 'dark' | 'water' | 'ember' | 'glow';
 }
 
 /** A mood's wall dressing as written in the data: how often chains / sconces / webs hang (1 in N spots; 0 = none) and their colours (palette names). */
@@ -116,6 +135,10 @@ function weightOn(m: FloorMood, floor: number): number {
   const i = Math.min(m.weights.length, Math.max(1, Math.floor(floor))) - 1;
   return m.weights[i] ?? 0;
 }
+function variedWeight(m: FloorMood, floor: number): number {
+  const w = m.variedWeights ?? m.weights;
+  return w[Math.min(w.length, Math.max(1, Math.floor(floor))) - 1] ?? 0;
+}
 
 /** A 32-bit hash of the run seed and the floor (its own salt: never the layout's rng). */
 export function moodHash(seed: number, floor: number): number {
@@ -124,9 +147,21 @@ export function moodHash(seed: number, floor: number): number {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
-/** The mood of floor `floor` of the run with this seed: by weight among the moods allowed on that floor. */
-export function floorMoodOf(seed: number, floor: number): FloorMood {
-  const fit = FLOOR_MOODS.filter((m) => weightOn(m, floor) > 0);
+/** The mood of floor `floor` of the run with this seed: by weight among the moods allowed on that floor. `varied` = a run started so: all
+ *  moods, and no mood twice in one run. */
+export function floorMoodOf(seed: number, floor: number, varied = false): FloorMood {
+  if (varied) {
+    const used: FloorMood[] = [];
+    for (let f = 1; ; f++) {
+      const open = FLOOR_MOODS.filter((m) => variedWeight(m, f) > 0 && !used.includes(m));
+      const fit = open.length > 0 ? open : FLOOR_MOODS;
+      let roll = (moodHash(seed, f) / 4294967296) * fit.reduce((a, m) => a + (variedWeight(m, f) || 1), 0);
+      const m = fit.find((x) => (roll -= variedWeight(x, f) || 1) < 0) ?? fit[fit.length - 1]!;
+      if (f >= floor) return m;
+      used.push(m);
+    }
+  }
+  const fit = FLOOR_MOODS.filter((m) => !m.since && weightOn(m, floor) > 0);
   const total = fit.reduce((a, m) => a + weightOn(m, floor), 0);
   let roll = (moodHash(seed, floor) / 4294967296) * total;
   for (const m of fit) {
@@ -163,9 +198,9 @@ export function moodRule(mood: Pick<FloorMood, 'id' | 'rule'>): MoodRule {
 }
 
 /** The rule in force on the run's current floor, or null (a run without moodRules, or not the crypt: as before). */
-export function moodRuleOf(r: { moodRules?: true; place: string; seed: number; floor: number }): MoodRule | null {
+export function moodRuleOf(r: { moodRules?: true; varied?: true; place: string; seed: number; floor: number }): MoodRule | null {
   if (!r.moodRules || r.place !== 'crypt') return null;
-  return moodRule(floorMoodOf(r.seed, r.floor));
+  return moodRule(floorMoodOf(r.seed, r.floor, r.varied === true));
 }
 
 /** The floor card's rule line: "Damp: You wade slower, but more finds wash up." */

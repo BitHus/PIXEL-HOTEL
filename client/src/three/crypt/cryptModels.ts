@@ -10,6 +10,8 @@ import { CHEST, CHEST_LOOKS, chestParts } from '../mobs/chestShape.ts';
 import { lumpGeo, MobKit } from '../mobs/mobKit.ts';
 import { flameMesh } from '../fx/flame3d.ts';
 import { bl, bx, cy, iron, glow, rod } from '../models/common.ts';
+import { dressGeometry } from '../mine/caveDress3d.ts';
+import { gemShapeGeometry } from '../fx/gemShapes.ts';
 import type { PropLook } from './cryptLayout.ts';
 
 export type Fire = { x: number; y: number; z: number; size: number };
@@ -34,6 +36,19 @@ function warmStone(): THREE.MeshStandardMaterial {
   }
   return warmSoft;
 }
+/** MOOD PIECES (26 Dec): the mine's crystals, great mushroom and timber, in two materials for the whole crypt. */
+const pieceLit = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9 });
+const pieceGlow = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.4, emissive: '#ffffff', emissiveIntensity: 0.22 });
+function dressPiece(g: THREE.Object3D, kind: 'cluster' | 'bigcap' | 'timber', scale: number): void {
+  const { lit, glow: shine } = dressGeometry(kind);
+  for (const [geo, m] of [[lit, pieceLit], [shine, pieceGlow]] as const) {
+    if (!geo) continue;
+    const mesh = new THREE.Mesh(geo, m);
+    mesh.scale.setScalar(scale);
+    g.add(mesh);
+  }
+}
+
 /** An old skull with sockets, looking along `yaw`. */
 function skullProp(g: THREE.Object3D, x: number, y: number, z: number, s: number, yaw: number): void {
   const k = new THREE.Group();
@@ -180,6 +195,7 @@ export function gateMesh(low: boolean): THREE.Mesh {
 }
 
 /** Builds one prop; returns the fire spots (local). `seed` varies small things. */
+let gemGeos: THREE.BufferGeometry[] | null = null;
 export function buildProp(g: THREE.Group, look: PropLook, seed: number, acrossX = true): Fire[] {
   const fires: Fire[] = [];
   const v = (seed % 7) / 7;
@@ -367,6 +383,47 @@ export function buildProp(g: THREE.Group, look: PropLook, seed: number, acrossX 
         b.rotation.y = i * 1.3 + seed;
       }
       break;
+    case 'cluster':
+      dressPiece(g, 'cluster', 1.15 + v * 0.35);
+      break;
+    case 'bigcap':
+      dressPiece(g, 'bigcap', 1.05 + v * 0.45);
+      break;
+    case 'timber':
+      dressPiece(g, 'timber', 1.1);
+      for (let i = 0; i < 4; i++) bx(g, 0.24, 0.16, 0.2, rock(i % 2 ? 'mid' : 'lit'), Math.cos(i * 1.7 + seed) * 0.26, 0, Math.sin(i * 1.7 + seed) * 0.26, 0.03).rotation.y = i * 1.3;
+      break;
+    case 'heap': {
+      // A piece of the roof that came down: big wall blocks tumbled over each other, a drum of a broken pillar on some.
+      const tones = ['deep', 'mid', 'lit', 'mid', 'deep', 'lit', 'mid'] as const;
+      tones.forEach((tone, i) => {
+        const up = i > 4;
+        const a = i * 2.4 + seed;
+        const d = up ? 0.09 : 0.24;
+        const w = up ? 0.34 : 0.36 + ((seed + i * 3) % 3) * 0.06;
+        const b = bx(g, w, w * 0.62, w * 0.78, rock(tone), Math.cos(a) * d, up ? 0.2 + (i - 5) * 0.16 : 0, Math.sin(a) * d, 0.035);
+        b.rotation.set(up ? 0.22 : (i % 3) * 0.07, a, up ? -0.18 : (i % 2) * 0.09);
+      });
+      if (seed % 2 === 0) {
+        const drum = cy(g, 0.17, 0.17, 0.46, rock('pale'), 0.2, 0.24, 0.14, 10);
+        drum.rotation.set(Math.PI / 2, 0, 0.7);
+      }
+      break;
+    }
+    case 'gems': {
+      // A little heap of the game's own gems.
+      if (!gemGeos) gemGeos = [[1, ['navy', 'blue', 'sky']], [5, ['forest', 'green', 'lime']], [10, ['crimson', 'red', 'rose']]].map(([d, ramp]) => gemShapeGeometry(d as 1 | 5 | 10, ramp as [PaletteName, PaletteName, PaletteName], new THREE.Vector3(-0.4, 1, 0.5)));
+      for (let i = 0; i < 9; i++) {
+        const m = new THREE.Mesh(gemGeos[(i + seed) % 3]!, pieceGlow);
+        const a = i * 2.4 + seed;
+        const top = i > 6;
+        m.scale.setScalar(0.1);
+        m.position.set(Math.cos(a) * (top ? 0.05 : 0.09 + i * 0.022), top ? 0.16 : 0.07, Math.sin(a) * (top ? 0.05 : 0.09 + i * 0.022));
+        m.rotation.set(i * 0.5, a, i * 0.3);
+        g.add(m);
+      }
+      break;
+    }
     case 'web': {
       const m = new THREE.MeshStandardMaterial({ color: PALETTE[19], transparent: true, opacity: 0.35, roughness: 1, side: THREE.DoubleSide, depthWrite: false });
       const web = new THREE.Mesh(new THREE.CircleGeometry(0.42, 6, 0, Math.PI / 2), m);

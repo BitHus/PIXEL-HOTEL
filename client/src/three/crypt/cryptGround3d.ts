@@ -66,19 +66,50 @@ function rubbleTexture(): THREE.CanvasTexture {
 
 export class CryptGround3d {
   readonly mesh: THREE.Mesh;
+  private readonly plain = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   private readonly tex = rubbleTexture();
 
   constructor(parent: THREE.Object3D, u: FadeUniforms) {
     const mat = new THREE.MeshLambertMaterial({ map: this.tex });
     fadeToFog(mat, u);
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat);
+    this.mesh = new THREE.Mesh(this.plain, mat);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = -1;
     parent.add(this.mesh);
   }
 
   /** A new floor: the ground covers the map plus GROUND_PAD on each side, one texture tile per 2 x 2 blocks. */
-  setFloor(cols: number, rows: number): void {
+  setFloor(cols: number, rows: number, pits: ReadonlySet<number> = new Set()): void {
+    if (this.mesh.geometry !== this.plain) this.mesh.geometry.dispose();
+    this.mesh.geometry = this.plain;
+    if (pits.size > 0) {
+      // A floor with a gap: the same ground with the gap's cells left out (long strips per row, so few triangles).
+      const pos: number[] = [];
+      const uv: number[] = [];
+      const quad = (x0: number, z0: number, x1: number, z1: number): void => {
+        for (const [x, z] of [[x0, z0], [x0, z1], [x1, z1], [x0, z0], [x1, z1], [x1, z0]] as const) (pos.push(x, 0, z), uv.push(x / 2, -z / 2));
+      };
+      quad(-GROUND_PAD, -GROUND_PAD, cols + GROUND_PAD, 0);
+      quad(-GROUND_PAD, rows, cols + GROUND_PAD, rows + GROUND_PAD);
+      for (let r = 0; r < rows; r++) {
+        let from = -GROUND_PAD;
+        for (let c = 0; c < cols; c++) {
+          if (!pits.has(r * cols + c)) continue;
+          if (c > from) quad(from, r, c, r + 1);
+          from = c + 1;
+        }
+        quad(from, r, cols + GROUND_PAD, r + 1);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+      this.mesh.geometry = g;
+      this.mesh.scale.set(1, 1, 1);
+      this.mesh.position.set(0, GROUND_Y, 0);
+      this.tex.repeat.set(1, 1);
+      return;
+    }
     const w = cols + GROUND_PAD * 2;
     const d = rows + GROUND_PAD * 2;
     this.mesh.scale.set(w, 1, d);

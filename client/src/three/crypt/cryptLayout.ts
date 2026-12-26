@@ -19,6 +19,15 @@ export const CRYPT_LINTEL_Y = 2.05;
 
 const isFloor = (m: DungeonMap, c: number, r: number): boolean => c >= 0 && r >= 0 && c < m.cols && r < m.rows && m.blocks[r * m.cols + c] === 'floor';
 
+const pitSets = new WeakMap<DungeonMap, ReadonlySet<number>>();
+/** The cells of the floor's gap (26 Dec: wall to the rules, but you look across it and down into it). */
+export function pitCells(m: DungeonMap): ReadonlySet<number> {
+  let s = pitSets.get(m);
+  if (!s) pitSets.set(m, (s = new Set(m.pits ?? [])));
+  return s;
+}
+export const isPit = (m: DungeonMap, c: number, r: number): boolean => c >= 0 && c < m.cols && pitCells(m).has(r * m.cols + c);
+
 /** A small integer hash (stable per cell). */
 export function cellHash(c: number, r: number, salt = 0): number {
   let h = (c * 374761393 + r * 668265263 + salt * 2246822519) | 0;
@@ -38,9 +47,9 @@ export function wallCells(m: DungeonMap): Cell[] {
   const out: Cell[] = [];
   for (let r = 0; r < m.rows; r++) {
     for (let c = 0; c < m.cols; c++) {
-      if (isFloor(m, c, r) || solid.has(r * m.cols + c)) continue;
+      if (isFloor(m, c, r) || solid.has(r * m.cols + c) || isPit(m, c, r)) continue;
       let near = false;
-      for (let dr = -1; dr <= 1 && !near; dr++) for (let dc = -1; dc <= 1 && !near; dc++) if (isFloor(m, c + dc, r + dr)) near = true;
+      for (let dr = -1; dr <= 1 && !near; dr++) for (let dc = -1; dc <= 1 && !near; dc++) if (isFloor(m, c + dc, r + dr) || isPit(m, c + dc, r + dr)) near = true;
       if (near) out.push({ c, r });
     }
   }
@@ -75,7 +84,7 @@ export function ghostCells(m: DungeonMap, seen: ReadonlySet<number>, drawn: Read
       for (let c = c0 - ring; c <= c0 + ring; c++) {
         if (c < 0 || c >= m.cols) continue;
         const i = r * m.cols + c;
-        if (out.has(i) || drawn.has(i) || seen.has(i) || solid.has(i) || isFloor(m, c, r)) continue;
+        if (out.has(i) || drawn.has(i) || seen.has(i) || solid.has(i) || isFloor(m, c, r) || isPit(m, c, r)) continue;
         out.add(i);
       }
     }
@@ -93,7 +102,7 @@ export function torchCells(m: DungeonMap): Cell[] {
   const out: Cell[] = [];
   for (let r = 0; r < m.rows; r++) {
     for (let c = 0; c < m.cols; c++) {
-      if (isFloor(m, c, r) || !isFloor(m, c, r + 1)) continue;
+      if (isFloor(m, c, r) || !isFloor(m, c, r + 1) || isPit(m, c, r)) continue;
       if (m.chestBlocks && !torchAllowed({ c, r: r + 1 }, m.chestBlocks)) continue;
       if (cellHash(c, r, 5) % 8 === 3) out.push({ c, r });
     }
@@ -119,12 +128,23 @@ export type PropLook =
   | 'fungus'
   | 'campfire'
   | 'door'
+  | 'cluster'
+  | 'bigcap'
+  | 'heap'
+  | 'timber'
+  | 'gems'
   | 'stone';
 
 /** The 3D look of a decor kind (dungeonThemes.json strings; a new kind falls back by keyword, else a plain stone). */
 export function propLook(kind: string): PropLook {
   const k = kind.toLowerCase();
   const rules: [RegExp, PropLook][] = [
+    [/^mood_cluster/, 'cluster'],
+    [/^mood_bigcap/, 'bigcap'],
+    [/^mood_heap/, 'heap'],
+    [/^mood_timber/, 'timber'],
+    [/^gem_pile/, 'gems'],
+    [/^camp_rest/, 'campfire'],
     [/arch|gate/, 'gate'],
     [/vault_door|door/, 'door'],
     [/barrel|keg/, 'barrel'],
@@ -178,7 +198,8 @@ export const CRYPT_WALL_FRONT = 0.42;
 export function frontWall(m: DungeonMap, c: number, r: number, g: { x: number; z: number }): boolean {
   const sx = Math.abs(g.x) > 0.2 ? Math.sign(g.x) : 0;
   const sz = Math.abs(g.z) > 0.2 ? Math.sign(g.z) : 0;
-  return (sx !== 0 && isFloor(m, c - sx, r)) || (sz !== 0 && isFloor(m, c, r - sz)) || (sx !== 0 && sz !== 0 && isFloor(m, c - sx, r - sz));
+  const open = (x: number, y: number): boolean => isFloor(m, x, y) || isPit(m, x, y);
+  return (sx !== 0 && open(c - sx, r)) || (sz !== 0 && open(c, r - sz)) || (sx !== 0 && sz !== 0 && open(c - sx, r - sz));
 }
 
 /** A wall drawn at this height or lower is a LOW wall (a cut stub or a front wall): its top gets the dark cut-away cap (RUN 3D-5 #10). */
@@ -241,7 +262,7 @@ export function evenLowRuns(heights: ReadonlyMap<number, number>, cols: number, 
 
 /** True when the block north of (c, r) is not floor (a wall banner hangs there, on the wall face seen from the room). */
 export function wallNorth(m: DungeonMap, c: number, r: number): boolean {
-  return !isFloor(m, c, r - 1);
+  return !isFloor(m, c, r - 1) && !isPit(m, c, r - 1);
 }
 
 /** Sampling step (units) of canSee. */
@@ -261,7 +282,7 @@ export function canSee(m: DungeonMap, ax: number, az: number, bx: number, bz: nu
     const c = Math.floor(ax + (bx - ax) * t);
     const r = Math.floor(az + (bz - az) * t);
     if ((c === ac && r === ar) || (c === bc && r === br)) continue;
-    if (!isFloor(m, c, r) && !solid?.has(r * m.cols + c)) return false;
+    if (!isFloor(m, c, r) && !isPit(m, c, r) && !solid?.has(r * m.cols + c)) return false;
   }
   return true;
 }

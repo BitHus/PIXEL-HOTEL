@@ -706,11 +706,11 @@ if (FIGHT2_SIM) {
     return xp;
   };
   const LIVE = { mobs: true, life: true, runes: true, runeOneFloor: true, moodRules: true, elders: true };
-  const MODES = ['old', 'C1', 'C1+C5', '+C6 blind', '+C6', '+68', '+duos'] as const; // C6 blind = the bot never answers the new blows; C6 = it rolls out of them like out of an arrow; 68 = C6 with the Lid Warden and the Bell Keeper, live since 24 Dec; duos = 68 with the set pairs (duos.ts), the live setting since 26 Dec
+  const MODES = ['old', 'C1', 'C1+C5', '+C6 blind', '+C6', '+68', '+duos', '+varied'] as const; // C6 blind = the bot never answers the new blows; C6 = it rolls out of them like out of an arrow; 68 = C6 with the Lid Warden and the Bell Keeper, live since 24 Dec; duos = 68 with the set pairs (duos.ts), the live setting since 26 Dec
   const one = (seed: number, round: DungeonRoundId, xp: number, mode: number, button: boolean) => {
     const clickMs = 500;
     const rng = seededRng(seed * 7 + clickMs);
-    let run = newRun({ seed, round, xp, gear: [], potions: 0, dodge: true, ...LIVE, ...(mode > 0 ? { fight2: true, ...(mode === 1 ? { packs: false } : {}), ...(mode > 2 ? { foeMoves: true } : {}), ...(mode >= 5 ? { mobs2: true } : {}), ...(mode === 6 ? { duos: true } : {}) } : {}) });
+    let run = newRun({ seed, round, xp, gear: [], potions: 0, dodge: true, ...LIVE, ...(mode > 0 ? { fight2: true, ...(mode === 1 ? { packs: false } : {}), ...(mode > 2 ? { foeMoves: true } : {}), ...(mode >= 5 ? { mobs2: true } : {}), ...(mode >= 6 ? { duos: true } : {}), ...(mode === 7 ? { varied: true } : {}) } : {}) });
     const bot: BotState = { goal: null };
     const first = new Map<number, number>();
     const woke = new Map<string, number>();
