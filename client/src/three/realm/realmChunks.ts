@@ -14,14 +14,15 @@ import { drawPattern } from '../blocks/blockTextures.ts';
 import { FACE_TILE, faceSheet, onFaceSheet, tileAt } from '../blocks/faceAtlas.ts';
 import { EXTRA_FACES, extraTile, faceTiles, FRAMED, GOLD_TILE, TURNED_TOPS } from '../blocks/faceVariants.ts';
 import { HAZE } from '../blocks/heightReads.ts';
-import { BANK_COLORS, groundOf, joinOf } from './realmLooks.ts';
+import { GROUND_LIP_GLSL } from './groundLip.ts';
+import { BANK_COLORS, groundOf, joinOf, layOf } from './realmLooks.ts';
 import { landModelOf } from './landModels.ts';
-import { ATLAS_INSET, ATLAS_PAIRS, ATLAS_ROWS, FORM_FENCE, FORM_MODEL, FRAME_N, PAINTED, buildPacked, COL_MAX, type LookTable, type PackedChunk, type PackedMesh, POS_Q } from './realmMeshCore.ts';
+import { ATLAS_INSET, ATLAS_PAIRS, ATLAS_ROWS, FORM_FENCE, FORM_MODEL, FRAME_N, MARK_BANK, MARK_HEM, PAINTED, buildPacked, COL_MAX, type LookTable, type PackedChunk, type PackedMesh, POS_Q } from './realmMeshCore.ts';
 import { CHUNK, chunkSlab, lookTable, type MeshLook, touchedChunks } from './realmMesher.ts';
 import { type MeshClient, meshClient } from './realmMeshPool.ts';
 import { addGemChunks, gemUniforms, type GemUniforms, updateGemUniforms } from './realmGems.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
-import { GROUND_PAINT_GLSL, PATH_BEND } from '../fx/groundPaint.ts';
+import { GROUND_PAINT_GLSL, PATH_BEND, PATH_HALF } from '../fx/groundPaint.ts';
 
 /** The cut-away tube radius (world units) and how far in front of the avatar it starts. */
 export const CUT_RADIUS = 1.35;
@@ -58,10 +59,12 @@ export function atlasTable(realm: Realm, look: MeshLook): LookTable {
   table.frame = new Float64Array(256 * FRAME_N);
   table.ground = new Uint8Array(256);
   table.bank = Float64Array.from(BANK_COLORS.flat());
+  table.lay = new Uint8Array(256);
   realm.palette.forEach((kind, i) => {
     const j = joinOf(kind);
     table.join![i] = j.join;
     table.ground![i] = groundOf(kind);
+    table.lay![i] = layOf(kind);
     table.trim!.set(j.trim, i * 3);
     // NO COPIES (blocks/faceVariants.ts)
     const id = atlasId(kind);
@@ -226,12 +229,76 @@ export function snowCover(c: readonly [number, number, number], snow: readonly [
  * R22-PLACE (22 Dec, "washed out", hard 3-cell squares): the patches are SOFT SHAPES of a smooth world noise now. Meadow: deep green, green
  * and sunny drifts with a crisp toon edge, the whole grass a step richer, and a winding dirt path with stones (fx/groundPaint.ts). Snow: a full white blanket with blue hollows, and
  * melted spots with a thin shaded lip where the deep grass shows. */
-/** `atlas` = the block atlas is on this material: its bottom left pair is the land's own ground, so a painted green block (a hedge) is never taken for grass. */
-const snowCoverGlsl = (roof: boolean, atlas: boolean): string => `{
+/** `atlas` = the block atlas is on this material: its bottom left pair is the land's own ground, so a painted green block (a hedge) is never taken
+ *  for grass; it also has the ground marks (realmMeshCore.ts groundMark), so only there turf, snow and earth lie over each other with a soft lip
+ *  (LAND GROUND 26 DEC, groundLip.ts). */
+const snowCoverGlsl = (roof: boolean, atlas: boolean, small = false): string => {
+  const own = atlas ? ` * step(vMapUv.y, ${(1 / ATLAS_ROWS).toFixed(6)}) * step(vMapUv.x, ${(1 / ATLAS_PAIRS).toFixed(6)})` : '';
+  return `{
     vec3 c0 = diffuseColor.rgb;
+    float up = smoothstep(0.55, 0.8, vUp);
+    ${
+      atlas
+        ? `int mk = int(vMark.x + 0.5);
+    int mk2 = int(vMark.y + 0.5);
+    float corner = vMark.z / 127.0;
+    float bareEarth = 0.0;
+    float hemIn = -1.0;
+    float bank = mk != ${MARK_HEM} && vMark.w > 5.0 ? max(0.0, vMark.w - ${MARK_BANK.toFixed(1)}) / 100.0 : -1.0;
+    float bankIn = 9.0; // shares of the turf left before its edge on the bank: 1 at the block's own edge, 0 where the wet earth starts
+    vec2 bankG = worldGrad(bank, vWPos.xz);
+    float turfIn = -1.0;
+    vec2 turfOut = vec2(0.0);
+    if (vUp > 0.5) {
+      vec2 cell = clamp(vWPos.xz - floor(vCell), 0.0, 1.0); // centroid: a point on the seam still knows its own block
+      float earthE = 0.5;
+      if (mk > 0) { // turf from beside it lies over this cell
+        vec3 d = layD(mk, cell);
+        turfIn = 0.16 + 0.24 * gNoise(vWPos.xz * 1.9 + 7.0) - d.x;
+        turfOut = -d.yz;
+        earthE = -turfIn;
+      }
+      if (bank < 0.0 && vMark.w > 0.5 && turfIn <= 0.0) { c0 = earthPaint(vWPos.xz, earthE, groundTilt) * corner; bareEarth = 1.0; }
+      else if (mk > 0) c0 *= 1.0 - 0.4 * smoothstep(-0.16, 0.0, turfIn);
+      if (turfIn > 0.0) c0 = turfColour(mk2 & 15) * corner * mix(0.72, 1.0, smoothstep(0.0, 0.12, turfIn));
+      int open = mk2 >> 4;
+      if (open > 0) { // the rim of a step is round
+        vec4 q = max(vec4(0.0), 1.0 - vec4(cell.yx, 1.0 - cell) / 0.17) * vec4(open & 1, (open >> 1) & 1, (open >> 2) & 1, (open >> 3) & 1);
+        q *= q;
+        groundTilt += vec3(q.z - q.y, 0.0, q.w - q.x) * 0.9;
+      }
+    } else if (mk == ${MARK_HEM}) { // turf hangs over the step in round lumps
+      float s = vWPos.x + vWPos.z;
+      float down = 1.0 - vMark.w / 255.0;
+      vec3 hm = hem(down, s);
+      hemIn = hm.x;
+      if (hemIn > 0.0) {
+        c0 = turfColour(mk2) * corner * 1.18 * mix(0.66, 1.0, smoothstep(0.0, 0.14, hemIn));
+        bool alongZ = fwidth(vWPos.x) < fwidth(vWPos.z);
+        groundTilt += vec3(alongZ ? 0.0 : hm.z, mix(-0.45, 1.25, pow(clamp(hemIn / hm.y, 0.0, 1.0), 1.4)), alongZ ? hm.z : 0.0);
+        up = 1.0;
+      } else c0 *= 1.0 - 0.5 * smoothstep(-0.17, 0.0, hemIn);
+    }
+    if (vUp <= 0.5 && mk > 0) sideLift = hemIn > 0.0 ? 0.45 : 1.0;`
+        : ''
+    }
+    ${
+      atlas
+        ? `if (bank >= 0.0) { // the ground beside still water: turf in a lip, a strip of wet earth, sand under water
+      float plant = step(0.02, max(c0.g - max(c0.r, c0.b), min(c0.r, c0.b) - c0.g));
+      float edge = 0.42 + 0.34 * gNoise(vWPos.xz * 2.1 + 3.0);
+      bankIn = plant > 0.5 ? 1.0 - bank / edge : 9.0;
+      vec3 wetC = ${BANK_WET};
+      if (bankIn < 0.0) { c0 = wetC * (1.0 - 0.45 * smoothstep(-0.6, 0.0, bankIn)); bareEarth = 1.0; }
+      else if (plant < 0.5) { c0 = mix(c0, wetC, smoothstep(0.45, 0.95, bank) * 0.55); }
+      c0 = mix(c0, ${BANK_SAND}, smoothstep(0.98, 1.5, bank));
+    }`
+        : ''
+    }
     float sBlue = smoothstep(0.02, 0.1, c0.b - max(c0.r, c0.g));
     float sGreen = smoothstep(0.0, 0.05, c0.g - max(c0.r, c0.b));
     float sPlant = max(sGreen, smoothstep(0.01, 0.05, min(c0.r, c0.b) - c0.g));
+    ${atlas ? 'float under = min(1.0, float(mk2 & 15)) * step(0.02, max(vColor.g - max(vColor.r, vColor.b), min(vColor.r, vColor.b) - vColor.g)); // turf over other turf' : ''}
     float sK = ${roof ? '1.0' : `(${SNOW_BARE.toFixed(3)} + ${(1 - SNOW_BARE).toFixed(3)} * sPlant) * (1.0 - ${(1 - SNOW_WATER_KEEP).toFixed(3)} * sBlue)`};
     vec3 snowTone = vec3(1.0);
     ${
@@ -241,66 +308,108 @@ const snowCoverGlsl = (roof: boolean, atlas: boolean): string => `{
     float h1 = fract(sin(dot(pc, vec2(12.9898, 78.233))) * 43758.5453);
     float n1 = gDrift(vWPos.xz);
     float n2 = gNoise(vWPos.xz * 0.23 + 41.0) * 0.65 + gNoise(vWPos.xz * 0.7 + 5.0) * 0.35;
-    float up = smoothstep(0.55, 0.8, vUp);
     float pd = min(windD(vWPos.xz, uPathA, ${PATH_BEND.toFixed(2)}), windD(vWPos.xz, uPathB, ${PATH_BEND.toFixed(2)}));
     // WARM LAND 23 DEC: round the arrival point and beside the path most of the snow has melted, farther out the blanket closes again
     float thaw = uThaw.w > 0.0 ? 1.0 - smoothstep(uThaw.z, uThaw.w, distance(vWPos.xz, uThaw.xy)) : 0.0;
     n2 += 0.13 * thaw + 0.10 * (1.0 - smoothstep(0.9, 2.6, pd));
-    float bare = smoothstep(0.645, 0.655, n2) * sPlant;
-    float lip = smoothstep(0.615, 0.635, n2) * (1.0 - bare) * sPlant;
-    float hollow = smoothstep(0.42, 0.5, n1);
-    sK = mix(sK, min(1.0, sK * 1.32), sPlant) * (1.0 - 0.94 * bare);
-    sK *= 1.0 + 0.3 * sPlant * (1.0 - sGreen); // the heath's snow is as blue as the grass's: no mauve shining through
-    snowTone = mix(vec3(1.0), vec3(0.72, 0.87, 1.10), hollow * 0.22) * (1.2 + 0.1 * lip); // the edge stands up white: a blue rim made every drift a pond
+    float lumps = gNoise(vWPos.xz * 1.75 + 13.0);
+    n2 += 0.06 * (lumps - 0.5);
+    // the blanket lies ON the grass: snowIn = blocks from its edge into the snow (below 0 = out on the grass), out of the slope of the very
+    // noise that draws it, so there is no geometry and no seam at a chunk or a dug block
+    vec2 snowG = worldGrad(n2, vWPos.xz);
+    float snowL = vUp > 0.5 ? max(length(snowG), 0.09) : 0.22;
+    float snowIn = (0.65 - n2) / snowL;
+    float bare = smoothstep(0.02, -0.02, snowIn) * sPlant;
+    float lipQ = clamp(snowIn / LIP_W, 0.0, 1.0);
+    float snowOn = min(1.0, uSnow * 1.5) * sPlant;
+    // the winding path is trodden grass: never over a placed block. Turf and snow end over it in the same lip
+    float pathE = pd + (gNoise(vWPos.xz * 1.7) - 0.5) * 0.5 - ${PATH_HALF.toFixed(2)};
+    float trod = step(0.5, sPlant) * smoothstep(0.55, 0.8, vUp)${own};
+    float pk = trod * step(pathE, 0.0);
+    ${small ? 'if (sPlant > 0.5 && up > 0.5 && pathE < 0.05) discard; // nothing grows on the trodden path' : ''}
+    sK *= (1.0 + sPlant) * (1.0 - bare); // full cover on plants: thin snow over green was the colour of water, over heath it was mauve
     // SURFACES 24 DEC: long low wind ridges, so it lies there as snow (two hard tones in round shapes read as clouds)
     float ridge = sin(vWPos.z * 2.6 + sin(vWPos.x * 0.55) * 1.7 + n2 * 5.0);
     float wind = smoothstep(0.5, 0.62, gNoise(vWPos.xz * 0.4 + 60.0));
-    snowTone *= mix(vec3(1.0), vec3(0.86, 0.92, 1.0), smoothstep(0.55, 0.9, ridge) * step(ridge, 0.97) * wind * 0.8);
-    float pk = dirtK(vWPos.xz, pd) * up * step(0.5, sPlant)${atlas ? ` * step(vMapUv.y, ${(1 / ATLAS_ROWS).toFixed(6)}) * step(vMapUv.x, ${(1 / ATLAS_PAIRS).toFixed(6)})` : ''}; // the path is trodden grass: never over a placed block
-    sK *= 1.0 - 0.75 * pk;
-    sK *= 1.0 + 0.6 * sGreen; // full cover: thin snow over green was the colour of water
-    c0 *= 1.0 - 0.3 * min(1.0, uSnow * 1.5) * bare * up * smoothstep(0.69, 0.655, n2); // and throws a small shade on the grass
+    float mound = gNoise(vWPos.xz * 0.62 + 23.0);
+    snowTone = mix(vec3(1.0), vec3(0.78, 0.9, 1.06), smoothstep(0.42, 0.5, n1) * 0.16) * 1.5;
+    snowTone *= mix(vec3(1.0), vec3(0.9, 0.94, 1.0), smoothstep(0.55, 0.9, ridge) * step(ridge, 0.97) * wind * 0.7);
+    float foot = min(lipQ, trod > 0.5 ? clamp(pathE / LIP_W, 0.0, 1.0) : 1.0);
+    ${atlas ? 'foot = min(foot, clamp(bankIn * 1.05, 0.0, 1.0));\n    float flatSnow = 1.0 - under * snowOn * (1.0 - bare); // one blanket over both\n    if (turfIn > 0.0) foot = min(foot, mix(1.0, clamp(turfIn / LIP_W, 0.0, 1.0), flatSnow));\n    if (hemIn > 0.0) foot = min(foot, clamp(hemIn / 0.2, 0.0, 1.0));' : ''}
+    snowTone *= mix(vec3(1.0), mix(vec3(0.62, 0.72, 0.9), vec3(1.0), smoothstep(0.0, 0.42, foot)), sPlant); // the foot of the lip lies in its own blue shade
+    ${
+      atlas
+        ? `if (vUp > 0.5 && sPlant > 0.5) {
+      vec2 out1 = snowG / max(length(snowG), 0.0001);
+      groundTilt += lipLean(snowIn, out1) * 1.2 * snowOn;
+      groundTilt += lipLean(turfIn, turfOut) * 0.9 * flatSnow;
+      groundTilt -= vec3(1.0, 0.0, 1.0) * worldGrad(smoothstep(0.35, 1.0, mound), vWPos.xz).xxy * 0.26 * snowOn * (1.0 - bare) * lipQ; // low round drifts
+      if (bank >= 0.0) groundTilt += lipLean(bankIn * LIP_W, bankG / max(length(bankG), 0.0001)) * mix(0.6, 1.1, snowOn * (1.0 - bare));
+      vec2 pg = worldGrad(pathE, vWPos.xz);
+      if (trod > 0.5) groundTilt += lipLean(pathE, -pg / max(length(pg), 0.0001)) * mix(0.6, 1.2, snowOn * (1.0 - bare));
+    }
+    if (bareEarth > 0.5) sK = 0.05;`
+        : ''
+    }
+    c0 *= 1.0 - 0.42 * snowOn * bare * up * smoothstep(-0.2, 0.0, snowIn); // and throws a soft shade on the grass
     // the winter heath is russet, not mauve: beside blue snow in evening light the mauve was the same grey
     c0 = mix(c0, c0 * vec3(1.12, 0.92, 0.62), up * min(1.0, uSnow * 1.4) * (1.0 - sGreen) * sPlant);
     c0 = mix(c0, c0 * mix(vec3(1.0), meadowTone(vWPos.xz) * (0.975 + 0.05 * h1), sGreen), up);
-    c0 = mix(c0, dirtPath(c0, vWPos.xz, pd), up * step(0.5, sPlant)${atlas ? ` * step(vMapUv.y, ${(1 / ATLAS_ROWS).toFixed(6)}) * step(vMapUv.x, ${(1 / ATLAS_PAIRS).toFixed(6)})` : ''});`
+    ${small ? 'sK *= 1.0 - smoothstep(0.05, 0.09, max(c0.r, max(c0.g, c0.b)) - min(c0.r, min(c0.g, c0.b))); trod = pk = 0.0;' : ''}
+    // heather grows in cushions: soft light and dark drifts, never one flat mauve carpet
+    float heath = up * (1.0 - sGreen) * sPlant;
+    if (heath > 0.0) c0 *= mix(1.0, (0.86 + 0.26 * smoothstep(0.36, 0.62, n1)) * (0.93 + 0.14 * gNoise(vWPos.xz * 2.6)), heath);
+    if (pk > 0.5) {
+      ${atlas ? 'groundTilt = vec3(0.0);\n      c0 = earthPaint(vWPos.xz, -pathE, groundTilt);' : 'vec3 noLean = vec3(0.0);\n      c0 = earthPaint(vWPos.xz, -pathE, noLean);'}
+      sK = 0.05;
+    }`
     }
-    diffuseColor.rgb = mix(c0, uSnowCol * ${SNOW_GAIN.toFixed(3)} * snowTone, min(1.0, uSnow * smoothstep(0.55, 0.8, vUp) * sK)) * uTint;
+    diffuseColor.rgb = mix(c0, uSnowCol * ${SNOW_GAIN.toFixed(3)} * snowTone, min(1.0, uSnow * up * sK)) * uTint;
   }`;
+};
+const lin = (c: readonly number[]): string => `vec3(${c.map((v) => (v * 0.855).toFixed(4)).join(', ')})`; // 0.855 = the plain ground tile
+const BANK_WET = lin(BANK_COLORS[0].map((v, i) => v * [0.62, 0.66, 0.66][i]!));
+const BANK_SAND = lin(BANK_COLORS[1]);
 const PATH_FN = `uniform vec4 uThaw;
 uniform float uWarm;
 uniform vec4 uPathA;
 uniform vec4 uPathB;
-${GROUND_PAINT_GLSL}`;
+${GROUND_PAINT_GLSL}${GROUND_LIP_GLSL}`;
 
 /**
  * The cut-away tube + depth haze on a realm material, and (season = true, the default) the season cover: top faces (world normal up)
- * lerp toward the snow colour by uSnow, every face is multiplied by uTint. Lava passes season = false (no snow on lava); roofs pass 'roof' (full cover, MED-3).
+ * lerp toward the snow colour by uSnow, every face is multiplied by uTint. Lava passes season = false (no snow on lava); roofs pass 'roof' (full cover, MED-3); the little
+ * plants and stones pass 'small' (no snow on leaves and petals, none on the path).
  */
-export function withCut(m: THREE.Material, u: CutUniforms, season: boolean | 'roof' = true, gem: GemUniforms | null = null): void {
+export function withCut(m: THREE.Material, u: CutUniforms, season: boolean | 'roof' | 'small' = true, gem: GemUniforms | null = null): void {
   // MED-3: the shader text depends on `season`, so the program cache key must too (the default key is the callback's source).
   // JEWEL HEARTS 19 DEC: and on the gem glow (only the solid atlas material has it)
   m.customProgramCacheKey = () => `realmCut:${season}${gem ? ':gem1' : ''}`;
+  const marks = season === true && gem !== null; // the solid blocks: they carry the ground marks
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     if (gem) addGemChunks(sh, gem);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWPos;${season ? '\nvarying float vUp;' : ''}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;${season ? '\nvUp = normalize(mat3(modelMatrix) * normal).y;' : ''}`);
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWPos;${season ? '\nvarying float vUp;' : ''}${marks ? '\nattribute vec4 aMark;\nvarying vec4 vMark;\ncentroid varying vec2 vCell;' : ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;${season ? '\nvUp = normalize(mat3(modelMatrix) * normal).y;' : ''}${marks ? '\nvMark = aMark;\nvCell = vWPos.xz;' : ''}`);
     if (season) {
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vUp;\n' + PATH_FN + '\nuniform float uSnow;\nuniform vec3 uSnowCol;\nuniform vec3 uTint;')
+        .replace('#include <common>', `#include <common>\nvarying float vUp;\n${marks ? 'varying vec4 vMark;\ncentroid varying vec2 vCell;\n' : ''}` + PATH_FN + '\nuniform float uSnow;\nuniform vec3 uSnowCol;\nuniform vec3 uTint;')
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-  ${snowCoverGlsl(season === 'roof', gem !== null)}`,
+  vec3 groundTilt = vec3(0.0); // which way (world) the soft lips lean, for the light
+  float sideLift = 0.0;
+  ${snowCoverGlsl(season === 'roof', marks, season === 'small')}`,
         )
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${marks ? '\n  normal = normalize(normal + (viewMatrix * vec4(groundTilt, 0.0)).xyz);' : ''}`)
         .replace(
           '#include <emissivemap_fragment>',
           `#include <emissivemap_fragment>
   {
     vec3 wd = vWPos - uCut;
     totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.86, 0.7) * uWarm * exp(-dot(wd, wd) / 11.0);
+    totalEmissiveRadiance += diffuseColor.rgb * sideLift * mix(0.3, 0.06, uWarm); // LAND GROUND 26 DEC: the wall of a pit stays earth, never a black hole
   }`,
         );
     }
@@ -430,6 +539,7 @@ export function createChunks(realm: Realm, look: MeshLook): ChunkView {
     g.setAttribute('position', new THREE.BufferAttribute(p.pos, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(p.nrm, 3, true));
     if (p.col) g.setAttribute('color', new THREE.BufferAttribute(p.col, 3, true));
+    if (p.mark) g.setAttribute('aMark', new THREE.BufferAttribute(p.mark, 4));
     g.setAttribute('uv', new THREE.BufferAttribute(p.uv, 2, true));
     g.setIndex(new THREE.BufferAttribute(p.idx, 1));
     g.computeBoundingSphere();

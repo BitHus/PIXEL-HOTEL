@@ -1,7 +1,7 @@
 // REALM MESH CORE (OW1, docs/RESEARCH-ONE-WORLD-TECH.md 9): the realm mesher's pure heart, free of three.js and of the shared barrel so
 // the mesh WORKER (realmMeshWorker.ts) bundles only this file and heightReads. It meshes one column chunk from a PADDED SLAB (the chunk's
 // cells plus a one-cell border, read through the grid's own window rules on the main thread, realmMesher.ts chunkSlab) with a LOOK TABLE
-// (colours, solid flags and stair facings per palette index, realmMesher.ts lookTable), then PACKS the vertices (19 bytes a vertex):
+// (colours, solid flags and stair facings per palette index, realmMesher.ts lookTable), then PACKS the vertices (23 bytes a vertex, 4 of them marks):
 //   position Uint16 x3 = (world - chunk origin) x POS_Q (the mesh is placed at the origin and scaled 1 / POS_Q; every corner the mesher
 //   makes is a multiple of 0.01, so the packed position is exact), normal Int8 x3 (normalized), colour Uint16 x3 normalized as
 //   colour / COL_MAX (the solid material's colour is COL_MAX, so vertex colours above 1 stay as bright as before), uv Uint16 x2 normalized.
@@ -78,6 +78,8 @@ export interface MeshArrays {
   col: number[];
   uv: number[];
   idx: number[];
+  /** LAND GROUND 26 DEC: vertex index, then its four mark bytes (groundMark), only for the vertices that have one. */
+  mark?: number[];
 }
 
 /** What the mesher knows per palette index (256 entries; index i at i, colours at i * 6: top rgb, side rgb). */
@@ -117,7 +119,20 @@ export interface LookTable {
   ground?: Uint8Array;
   /** The colours of the slope: wet earth at the waterline, sand under water (rgb, rgb). */
   bank?: Float64Array;
+  /** LAND GROUND 26 DEC: which ground lies over which (LAY_*, groundLip.ts): a higher one hangs over a lower one beside it; 0 = neither. */
+  lay?: Uint8Array;
 }
+export const LAY_LOW = 1;
+/** Bare earth: it is painted as trodden earth with stones. */
+export const LAY_EARTH = 2;
+export const LAY_HEATH = 3;
+export const LAY_MOSS = 4;
+export const LAY_GRASS = 5;
+/** The first mark byte of a side face: turf hangs over it / plain earth. */
+export const MARK_HEM = 1;
+export const MARK_EARTH = 2;
+/** The fourth byte from here on = a bank: hundredths of the way to the waterline. */
+export const MARK_BANK = 10;
 /** Ground whose own tile goes round it; with bare earth sides; with a turf fringe over the earth (like grass: moss and heath). */
 export const GROUND_OWN = 1;
 export const GROUND_EARTH = 2;
@@ -167,6 +182,8 @@ export interface PackedMesh {
   /** Null for lava (its material has no vertex colours). */
   col: Uint16Array | null;
   uv: Uint16Array;
+  /** LAND GROUND 26 DEC: four bytes a vertex (groundMark), 0 = nothing special. Only with colours. */
+  mark: Uint8Array | null;
   idx: Uint16Array | Uint32Array;
 }
 
@@ -390,6 +407,7 @@ function earthSide(m: MeshArrays, x: number, y: number, z: number, fi: number, s
       const k = (sh[s0]! + (sh[s1]! - sh[s0]!) * h) * EARTH_LIFT;
       atlasUv(m, 0, true, c[t1]!, 0.08 + (h > 0.5 ? 1 - h : h));
       m.col.push(k, k, k);
+      (m.mark ??= []).push(m.pos.length / 3 - 1, MARK_EARTH, 0, 0, 0);
     }
     m.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
@@ -428,8 +446,10 @@ function bankQuads(m: MeshArrays, bed: boolean, x: number, y: number, z: number,
       sum += w;
       for (let j = 0; j < 3; j++) c[j]! += top[j]! * w;
     });
-    const wet = bed ? 0 : Math.max(0, Math.min(1, (p.t / LINE_AT - 0.45) / 0.45));
-    const sand = bed ? 1 : Math.max(0, Math.min(1, (p.t / LINE_AT - 0.95) / 0.7));
+    // LAND GROUND 26 DEC: with marks the shader draws the turf's lip, the wet earth and the sand itself, point by point (realmChunks.ts)
+    const marked = !bed && t.lay !== undefined;
+    const wet = bed || marked ? 0 : Math.max(0, Math.min(1, (p.t / LINE_AT - 0.45) / 0.45));
+    const sand = bed ? 1 : marked ? 0 : Math.max(0, Math.min(1, (p.t / LINE_AT - 0.95) / 0.7));
     for (let j = 0; j < 3; j++) {
       let k = sum > 0 ? c[j]! / sum : bank[j + 3]!;
       k += (bank[j]! - k) * wet;
@@ -438,6 +458,7 @@ function bankQuads(m: MeshArrays, bed: boolean, x: number, y: number, z: number,
     m.pos.push(x + u, y + Math.round(p.h * POS_Q) / POS_Q, z + v);
     m.nrm.push(nx / len, 1 / len, nz / len);
     atlasUv(m, 0, false, 0.5, 0.5);
+    if (marked) (m.mark ??= []).push(m.pos.length / 3 - 1, 0, 0, 127, MARK_BANK + Math.round(Math.min(2.3, p.t / LINE_AT) * 100));
     return (slot[i] = m.pos.length / 3 - 1);
   };
   for (let r = 0; r + 1 < V.length; r++)
@@ -540,6 +561,19 @@ function roofQuads(m: MeshArrays, x: number, y: number, z: number, facing: numbe
     }
     m.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
+}
+
+/** LAND GROUND 26 DEC: what the shader needs to lay soft lips on the four vertices of a top face: which of the eight neighbours lie over this
+ *  cell (bits, order BANK_AROUND), the kind that does (low half) with the sides that drop (n, w, e, s in the high half), and 1 for bare earth.
+ *  The third byte, the shade of the corner, is the caller's. */
+function groundMark(x: number, y: number, z: number, id: number, t: LookTable, get: (x: number, y: number, z: number) => number, opaque: (i: number) => boolean, drop: (i: number) => boolean): [number, number, number] {
+  const lay = t.lay!;
+  const own = lay[id]!;
+  const near = BANK_AROUND.map(([dx, dz]) => { const n = get(x + dx, y, z + dz); return lay[n]! > own && lay[n]! >= LAY_HEATH && !opaque(get(x + dx, y + 1, z + dz)) ? lay[n]! : 0; });
+  const top = own ? Math.max(...near) : 0;
+  const over = top ? near.reduce((m, l, i) => (l === top ? m | (1 << i) : m), 0) : 0;
+  const open = [1, 3, 4, 6].reduce((m, i, b) => (drop(get(x + BANK_AROUND[i]![0], y, z + BANK_AROUND[i]![1])) ? m | (1 << b) : m), 0);
+  return [over, top | (open << 4), own === LAY_EARTH ? 1 : 0];
 }
 
 /** The faces of the slab's chunk in world coordinates: `solid` = every block (stairs too), `lava` = the lava, `glass` = the see-through
@@ -653,6 +687,7 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
           const faceUv = (a: number, b: number): void =>
             tileUv(m, tileNo, (upright && LEFTWARD[fi]) || (turned && (x & 1) === 1) ? 1 - a : a, turned && (z & 1) === 1 ? 1 - b : b);
           const sh: number[] = [];
+          const mark = t.lay && ground > 0 && !under && f.n[1] !== -1 && !isLava ? (upright ? [fringed ? MARK_HEM : MARK_EARTH, fringed ? t.lay[id]! : 0, 0] : groundMark(x, y, z, id, t, get, opaque, (i) => drop(i, ground))) : null;
           for (const c of f.c) {
             if (!framed && !earth) {
               m.pos.push(x + c[0], y + (c[1] === 1 ? lavaTop : 0), z + c[2]);
@@ -693,6 +728,7 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
             const shade = (under ? 1 : AO[n]!) * j * lip * (f.n[1] === -1 ? 0.6 : 1) * (own ? drift(x + c[0], y + c[1], z + c[2]) : 1) * (fringed && ground ? EARTH_LIFT : 1);
             if (framed || earth) { sh.push(shade); continue; }
             m.col.push(r0 * shade, r1 * shade, r2 * shade);
+            if (mark) (m.mark ??= []).push(m.pos.length / 3 - 1, mark[0]!, mark[1]!, Math.min(255, Math.round((fringed ? shade / EARTH_LIFT : shade) * 127)), mark[0] === MARK_HEM && upright ? c[1] * 255 : mark[2]!);
           }
           if (framed) {
             framedFace(m, x, y, z, fi, id, t, sh, faceUv, get, f.n[1] === 0 ? CHEEK_SIDE : CHEEK_TOP);
@@ -731,8 +767,10 @@ export function packMesh(a: MeshArrays, ox: number, oz: number, uvScale: number,
   }
   const uv = new Uint16Array(n * 2);
   for (let i = 0; i < n * 2; i++) uv[i] = q16(a.uv[i]! * uvScale);
+  const mark = color ? new Uint8Array(n * 4) : null;
+  if (mark && a.mark) for (let i = 0; i < a.mark.length; i += 5) mark.set(a.mark.slice(i + 1, i + 5), a.mark[i]! * 4);
   const idx = n > 65535 ? Uint32Array.from(a.idx) : Uint16Array.from(a.idx);
-  return { pos, nrm, col, uv, idx };
+  return { pos, nrm, col, uv, mark, idx };
 }
 
 /** One chunk, meshed and packed (the same call on the main thread and in the worker). */
@@ -746,7 +784,7 @@ export function buildPacked(s: ChunkSlab, t: LookTable): PackedChunk {
 /** The buffers of a packed chunk (to transfer them out of the worker). */
 export function packedBuffers(p: PackedChunk): ArrayBuffer[] {
   const out: ArrayBuffer[] = [];
-  for (const m of [p.solid, p.lava, p.glass]) if (m) for (const a of [m.pos, m.nrm, m.col, m.uv, m.idx]) if (a) out.push(a.buffer as ArrayBuffer);
+  for (const m of [p.solid, p.lava, p.glass]) if (m) for (const a of [m.pos, m.nrm, m.col, m.uv, m.mark, m.idx]) if (a) out.push(a.buffer as ArrayBuffer);
   return out;
 }
 

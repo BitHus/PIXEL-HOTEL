@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { decodeRealm, kindIndex, newGrid, newRealmTerrain, R_WATER, REALM_BASE_PALETTE_4, REALM_MAX, REALM_POND_WATER_TOP, setCell, type RealmGrid } from '@pixel-hotel/shared';
 import { atlasTable } from './realmChunks.ts';
 import { groundOf, meshLookOf } from './realmLooks.ts';
-import { BANK_WATER, GROUND_EARTH, meshSlab, PAINTED } from './realmMeshCore.ts';
+import { BANK_WATER, buildPacked, GROUND_EARTH, LAY_GRASS, MARK_BANK, MARK_EARTH, MARK_HEM, meshSlab, PAINTED } from './realmMeshCore.ts';
 import { chunkSlab } from './realmMesher.ts';
 import { BANK_AROUND, BANK_LINES, bankAt } from './landBank.ts';
 import { roofStandY } from './realmWalker.ts';
@@ -50,7 +50,7 @@ describe('land bank', () => {
       for (let z = 0; z < 40; z++) {
         for (const v of BANK_LINES) expect(bankAt(all, x, z, 0, v, 0.8).h).toBe(1);
         const mid = bankAt(all, x, z, 0.5, 0.5, 0.8);
-        expect(mid.out).toBeGreaterThan(0.08);
+        expect(mid.out).toBeGreaterThan(0.2); // more than the foam's width: blue water shows
         expect(mid.h).toBeLessThan(0.8);
       }
   });
@@ -104,5 +104,48 @@ describe('land bank', () => {
       expect(tris).toBeLessThan(50_000);
       expect(water).toBeLessThan(22_000);
     }
+  });
+});
+
+describe('ground marks (LAND GROUND 26 DEC)', () => {
+  /** The four mark bytes of every vertex of the first chunk whose spot passes. */
+  const marksAt = (g: RealmGrid, at: (x: number, y: number, z: number, up: number) => boolean): number[][] => {
+    const m = meshSlab(chunkSlab(g, 0, 0), tableOf(g)).solid;
+    const by = new Map<number, number[]>();
+    for (let i = 0; i < m.mark!.length; i += 5) by.set(m.mark![i]!, m.mark!.slice(i + 1, i + 5));
+    const out: number[][] = [];
+    for (let v = 0; v * 3 < m.pos.length; v++) if (at(m.pos[v * 3]!, m.pos[v * 3 + 1]!, m.pos[v * 3 + 2]!, m.nrm[v * 3 + 1]!)) out.push(by.get(v) ?? [0, 0, 0, 0]);
+    return out;
+  };
+
+  it('a grass neighbour lies over a lone earth cell from all eight sides, and nothing lies over grass', () => {
+    const g = pond('grass', []);
+    setCell(g, 6, 4, 6, kindIndex(g, 't:dirt'));
+    const own = marksAt(g, (x, y, z, up) => up === 1 && y === 5 && x >= 6 && x <= 7 && z >= 6 && z <= 7).filter((m) => m[3] === 1);
+    expect(own).toHaveLength(4);
+    for (const m of own) expect([m[0], m[1]]).toEqual([255, LAY_GRASS]);
+    for (const m of marksAt(g, (x, y, _z, up) => up === 1 && y === 5 && x >= 10 && x <= 12)) expect(m[0]).toBe(0);
+  });
+
+  it('a dug hole: turf hems on its grass walls, painted earth below, and the marks survive the packing', () => {
+    const g = pond('grass', []);
+    for (const y of [3, 4]) setCell(g, 6, y, 6, 0);
+    const wall = (at: number): Set<number | undefined> => new Set(marksAt(g, (x, y, z, up) => up === 0 && y === at && x >= 6 && x <= 7 && z >= 6 && z <= 7).map((m) => m[0]));
+    expect(wall(5)).toEqual(new Set([MARK_HEM]));
+    expect(wall(3)).toEqual(new Set([MARK_EARTH]));
+    const e = pond('t:dirt', []);
+    setCell(e, 6, 4, 6, 0);
+    expect(new Set(marksAt(e, (x, _y, z, up) => up === 0 && x >= 6 && x <= 7 && z >= 6 && z <= 7).map((m) => m[0]))).toEqual(new Set([MARK_EARTH]));
+    const t = tableOf(g);
+    const raw = meshSlab(chunkSlab(g, 0, 0), t).solid;
+    const packed = buildPacked(chunkSlab(g, 0, 0), t).solid!;
+    for (let i = 0; i < raw.mark!.length; i += 5) expect([...packed.mark!.slice(raw.mark![i]! * 4, raw.mark![i]! * 4 + 4)]).toEqual(raw.mark!.slice(i + 1, i + 5));
+  });
+
+  it('a bank tells how far it is to the waterline, from the land edge on', () => {
+    const bank = marksAt(pond('grass', [[6, 6], [7, 6]]), () => true).filter((m) => m[3]! >= MARK_BANK && m[3] !== 255);
+    expect(bank.length).toBeGreaterThan(8);
+    expect(Math.min(...bank.map((m) => m[3]!))).toBe(MARK_BANK);
+    expect(Math.max(...bank.map((m) => m[3]!))).toBeGreaterThan(MARK_BANK + 100);
   });
 });

@@ -39,6 +39,12 @@ describe('wild find models', () => {
     }
   });
 
+  it('LAND GROUND 26 DEC: the ice crystal stands in a stone foot and every crystal runs to a point', () => {
+    const m = WILD_MODELS['wild:ice_crystal'] ?? WILD_MODELS[WILD_FIND_DEFS.find((f) => f.name === 'Ice crystal')!.id]!;
+    expect(m.filter((pt) => pt.y === 0).every((pt) => ['steel', 'silver'].includes(pt.pal))).toBe(true);
+    expect(m.filter((pt) => pt.tip === 0)).toHaveLength(3);
+  });
+
   it('the budget: one draw call, the shown finds and the ring under the triangle cap', () => {
     expect(WILD_BUDGET.calls).toBe(1);
     expect(wildTris(999)).toBe((WILD_BUDGET.shown * WILD_PARTS_MAX + RING_MUSHROOMS_MAX * RING_MUSHROOM.length) * BOX_TRIS);

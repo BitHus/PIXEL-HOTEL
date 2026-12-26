@@ -8,7 +8,7 @@ import { REALM_TOY } from '../blocks/heightReads.ts';
 import type { BlockColors, MeshLook, Rgb } from './realmMesher.ts';
 import { JOIN_GLASS, JOIN_GROUND, JOIN_HEDGE, JOIN_PATH, JOIN_WAY } from './realmJoins.ts';
 import { placedFindModel } from './wildFindsPlan.ts';
-import { GROUND_EARTH, GROUND_OWN, GROUND_TURF } from './realmMeshCore.ts';
+import { GROUND_EARTH, GROUND_OWN, GROUND_TURF, LAY_EARTH, LAY_GRASS, LAY_HEATH, LAY_LOW, LAY_MOSS } from './realmMeshCore.ts';
 
 export function rgb(n: PaletteName): Rgb {
   // THREE.Color reads a hex as sRGB and stores it in the linear working space (what vertex colours need).
@@ -105,6 +105,11 @@ const BANK_KINDS: Readonly<Record<string, number>> = {
   grass: GROUND_EARTH, dirt: GROUND_OWN, 't:dirt': GROUND_EARTH, 't:path': GROUND_EARTH, 't:tilled': GROUND_EARTH, 't:moss': GROUND_TURF, 't:heath': GROUND_TURF,
   't:sand': GROUND_OWN, 't:clay': GROUND_OWN, 't:stone': GROUND_OWN,
 };
+/** LAND GROUND 26 DEC: the land's own ground in the order it lies over each other (groundLip.ts). Tilled soil keeps its straight beds. */
+const LAY: Readonly<Record<string, number>> = {
+  grass: LAY_GRASS, 't:moss': LAY_MOSS, 't:heath': LAY_HEATH, 't:path': LAY_EARTH, 't:dirt': LAY_EARTH, 't:sand': LAY_LOW, 't:clay': LAY_LOW, 't:stone': LAY_LOW, 't:cobble': LAY_LOW,
+};
+export const layOf = (kind: string): number => LAY[kind] ?? 0;
 export const groundOf = (kind: string): number => BANK_KINDS[kind] ?? 0;
 /** The slope's colours: wet earth at the waterline, sand under water. */
 export const BANK_COLORS: readonly [Rgb, Rgb] = [mix(mix(rgb('oak'), rgb('walnut'), 0.25), rgb('steel'), 0.2), mix(rgb('sand'), rgb('tan'), 0.35)];

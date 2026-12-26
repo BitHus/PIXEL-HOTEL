@@ -183,7 +183,7 @@ describe('OW1 packed vertices', () => {
       expect(out.reply).toMatchObject({ t: 'done', view: 1, k: cz * 4 + cx, seq: 9 });
       const here = buildPacked(chunkSlab(g, cx, cz), t);
       expect(out.reply.chunk).toEqual(here);
-      expect(out.transfer.length).toBe((here.solid ? 5 : 0) + (here.lava ? 4 : 0));
+      expect(out.transfer.length).toBe((here.solid ? 6 : 0) + (here.lava ? 4 : 0));
     }
     handleMeshMessage(tables, { t: 'drop', view: 1 }, clock);
     expect(tables.size).toBe(0);
