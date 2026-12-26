@@ -5,7 +5,7 @@
 // No new block or item, no saved shape: `dig.sizes` is a loose field of the run (missing = every node normal, as in a run saved before).
 // Laid after the hearts with its own rng (salt 14000 + depth): nothing else on the floor moves. Pure.
 
-import { ORE_SIZE_BIG, ORE_SIZE_SMALL } from '../config.ts';
+import { MINE_DAY_SIZES, ORE_SIZE_BIG, ORE_SIZE_SMALL } from '../config.ts';
 import { floorRng } from './layoutCommon.ts';
 import { getMineBlock } from './mineBlocks.ts';
 import { isVeinKind } from './mineTally.ts';
@@ -35,12 +35,13 @@ export function withOreSizes<P extends { map: Pick<DungeonMap, 'cols'>; dig: Dig
   const { dig } = plan;
   const rng = floorRng(seed, 14000 + depth);
   const keep = new Set([...(dig.hearts ?? []).map((h) => h.cell), ...(dig.walls ?? []).flatMap((v) => [...v.trunk, ...v.fork.flatMap((f) => f.cells)])]);
+  const share = MINE_DAY_SIZES[dig.day ?? 'even'] ?? { small: ORE_SIZE_SMALL.share, big: ORE_SIZE_BIG.share };
   const sizes: Record<number, 'small' | 'big'> = {};
   dig.kinds.forEach((k, cell) => {
     if (!isVeinKind(k, true) || keep.has(cell) || dig.finds?.[cell]) return;
     const roll = rng();
-    if (roll < ORE_SIZE_BIG.share) sizes[cell] = 'big';
-    else if (roll < ORE_SIZE_BIG.share + ORE_SIZE_SMALL.share) sizes[cell] = 'small';
+    if (roll < share.big) sizes[cell] = 'big';
+    else if (roll < share.big + share.small) sizes[cell] = 'small';
   });
   return { ...plan, dig: { ...dig, sizes } };
 }
