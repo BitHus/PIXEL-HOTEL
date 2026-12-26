@@ -680,13 +680,13 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     },
     panels: h.panels,
     stationAt: (uid) => standAt(uid),
-    // SLOT + BAG for food (27 Dec): the bag is there at once; the doll walks to the counter meanwhile and its own hands put the dishes out.
+    // SLOT + BAG for the food counter and the taps (27 Dec): the bag is there at once; the doll walks there meanwhile and its own hands do the work.
     goToCounter: (uid) => {
       const piece = room.items.find((i) => i.uid === uid);
       if (!piece || store.view.tray.length || store.view.serveQueue.length || store.view.toTap || pour.control.waiting) return;
       const route = me.c.route;
       void api.walk(stashPoint(room.items, piece)).then((path) => {
-        if (path && path.length > 1 && route === me.c.route && h.panels.open === 'stash') me.follow(path, () => faceItem(uid));
+        if (path && path.length > 1 && route === me.c.route && (h.panels.open === 'stash' || h.panels.open === 'taps')) me.follow(path, () => faceItem(uid));
         else if (path && !me.c.walking) faceItem(uid);
       });
     },

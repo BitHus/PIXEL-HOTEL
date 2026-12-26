@@ -4,15 +4,17 @@ import { FORGE, getDrinkType, getMaterialType, isBaseDrinkId, isDrinkId, isFoodI
 
 export interface Put { slot: number; qty: number }
 export type Fit = { puts: Put[]; why?: undefined } | { puts: []; why: string };
+/** The slot the player chose (an empty one tapped, or the one a drag ends on) goes first, when it is one of these. */
+const chosen = <T extends { slot: number }>(cards: readonly T[], picked: number | null): T[] => [...cards.filter((c) => c.slot === picked), ...cards.filter((c) => c.slot !== picked)];
 const no = (why: string): Fit => ({ puts: [], why });
 
-/** One drink onto a stand: `picked` (an empty tap the player tapped) first, then the tap that pours it, then a free one. `all` = every tap that takes it. */
+/** One drink onto a stand: `picked` (the tap the player chose) first, then the tap that pours it, then a free one. `all` = every tap that takes it. */
 export function fitTaps(cards: readonly TapCard[], id: string, have: number, all = false, picked: number | null = null): Fit {
   if (!isDrinkId(id)) return no('Only drinks go on a tap.');
   if (have < 1) return no('None left in your bag.');
   const same = cards.filter((c) => c.drink === id);
   const free = cards.filter((c) => c.drink === null);
-  const room = [...free.filter((c) => c.slot === picked), ...same, ...free.filter((c) => c.slot !== picked)].filter((c) => c.mugs < c.cap);
+  const room = chosen([...same, ...free], picked).filter((c) => c.mugs < c.cap);
   if (room.length === 0) return no(same.length > 0 ? 'That tap is full.' : 'Another drink is on the tap. Tap it to take it off.');
   let left = have;
   const puts: Put[] = [];
@@ -29,7 +31,7 @@ export function fitCasks(slots: readonly { slot: number; cask: Cask | null }[], 
   if (!isDrinkId(id)) return no('Only fresh drinks age in a cask.');
   if (!isBaseDrinkId(id)) return no('This one has aged already. Put it on a tap.');
   if (have < 1) return no('None left in your bag.');
-  const free = slots.filter((s) => !s.cask).sort((a, b) => Number(b.slot === picked) - Number(a.slot === picked));
+  const free = chosen(slots.filter((s) => !s.cask), picked);
   if (free.length === 0) return no(slots.length > 1 ? 'Every cask is full.' : 'This cask is full.');
   let left = have;
   const puts: Put[] = [];
@@ -41,14 +43,14 @@ export function fitCasks(slots: readonly { slot: number; cask: Cask | null }[], 
   return { puts };
 }
 
-/** One dish into a food counter: `picked` first when it is empty, then the slot that holds the dish, then a free one. `all` = every slot that takes it. */
+/** One dish into a food counter: `picked` first, then the slot that holds the dish, then a free one. `all` = every slot that takes it. */
 export function fitStash(cards: readonly StashCard[], id: string, have: number, all = false, picked: number | null = null): Fit {
   if (isDrinkId(id)) return no('Drinks go on a tap, not on the food counter.');
   if (!isFoodId(id)) return no('Only cooked dishes go on the food counter.');
   if (have < 1) return no('None left in your bag.');
   const same = cards.filter((c) => c.dish === id);
   const free = cards.filter((c) => c.dish === null);
-  const room = [...free.filter((c) => c.slot === picked), ...same, ...free.filter((c) => c.slot !== picked)].filter((c) => c.plates < c.cap);
+  const room = chosen([...same, ...free], picked).filter((c) => c.plates < c.cap);
   if (room.length === 0) return no(same.length > 0 ? 'No more of this dish fits here.' : 'Every slot is taken. Tap a slot to free it.');
   let left = have;
   const puts: Put[] = [];
@@ -70,6 +72,11 @@ export function fitForge(materials: Partial<Record<MaterialId, number>>, gems: n
   const most = maxSmelts(materials, gems, r.bar);
   if (most < 1) return no(`This bar costs ${r.fee} gems. You have ${gems}.`);
   return { puts: [{ slot: 0, qty: (all ? most : 1) * FORGE.orePerBar }] };
+}
+
+/** Dragging: the slots that take this item when it is let go on them. */
+export function dropSlots(slots: readonly number[], fit: (picked: number) => Fit): number[] {
+  return slots.filter((s) => fit(s).puts[0]?.slot === s);
 }
 
 /** What fits comes first; both halves keep the bag's own order. */

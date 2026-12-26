@@ -1,18 +1,20 @@
 // THE FORGE as SLOT + BAG (27 Dec, owner 26 Dec: "at a station the bag slides up, you tap an item and it goes in"): at the smith on the castle
 // square your bag slides up, a tap on ore puts three in the fire and the bar comes out into your bag; a hold smelts all of it. Your own doll
-// walks to the anvil and works there, the sparks fly, the new bar lies on it. Gear keeps the Workshop's Forge tab ('Make gear'). No rules
+// walks to the anvil with a hammer in the hand and beats the new bar there: two blows for each, the sparks and the sound on the blow. Gear keeps the Workshop's Forge tab ('Make gear'). No rules
 // here: stationFit.ts plans, GameAPI.smelt does (the same ore and fee as before).
 import * as THREE from 'three';
-import { BUILD_CELL, FORGE, getMaterialType, getStall, STALL_D, STALL_W, type BarId, type GameAPI, type Player } from '@pixel-hotel/shared';
+import { BUILD_CELL, FORGE, getMaterialType, getStall, type BarId, type GameAPI, type Player } from '@pixel-hotel/shared';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { audio3d } from '../audio/audio3d.ts';
+import { ACTION_MS } from '../people/pose3d.ts';
+import { strikeTiming } from '../people/strike.ts';
 import { itemColor } from '../core/itemColor.ts';
 import { reducedMotion } from '../kit.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { createStationBag } from './stationBag3d.ts';
 import { fitForge } from './stationFit.ts';
-import { ANVIL } from '../square/stallMarks.ts';
+import { ANVIL, STAND } from '../square/stallMarks.ts';
 
 export interface Forge3dHooks {
   api: GameAPI;
@@ -31,9 +33,14 @@ export interface Forge3dHooks {
   gear(): void;
 }
 
-/** How long the doll works on one bar (ms), and how long the bar takes to drop onto the anvil (s). */
-const WORK_MS = 620;
+/** Blows for one bar, and at most this many waiting (a hold that smelts everything, quick tapping). */
+const BLOWS = 2;
+const BLOWS_MAX = 6;
+const BLOW_MS = ACTION_MS.hammer;
+const HIT_MS = strikeTiming(BLOW_MS).hitMs;
+/** How long the bar takes to drop onto the anvil, and to spring back from a blow (s). */
 const DROP_S = 0.18;
+const FLAT_S = 0.16;
 
 export function setupForge3d(h: Forge3dHooks): { open(): Promise<void>; tick(now: number): void } {
   const { api, panels, me } = h;
@@ -57,7 +64,12 @@ export function setupForge3d(h: Forge3dHooks): { open(): Promise<void>; tick(now
   ingot.raycast = () => {};
   h.scene.add(ingot);
   let drop = DROP_S;
+  let flat = FLAT_S;
   let last = 0;
+  /** The blows still to come, and when the one going on started (0 = the hammer rests). */
+  let blows = 0;
+  let blowAt = 0;
+  let hit = false;
 
   const recipe = () => FORGE.smelting.find((r) => r.bar === bar);
   const bag = createStationBag(h.ui, {
@@ -108,22 +120,48 @@ export function setupForge3d(h: Forge3dHooks): { open(): Promise<void>; tick(now
       return at && h.toScreen(new THREE.Vector3(at.x, 1.8, at.z));
     },
   });
-  panels.add('forge', bag.el, undefined, () => (ingot.visible = false));
+  panels.add('forge', bag.el, undefined, () => {
+    ingot.visible = false;
+    blows = blowAt = 0;
+    if (me.c.gestureNow === 'hammer') me.c.gesture(null);
+    if (me.c.held === 'hammer') me.c.hold(null); // what you had in the hand comes back
+  });
 
   function work(b: BarId): void {
-    audio3d.sfx('chop');
-    if (!h.here()) return;
-    const at = spot();
-    if (at) {
-      ingot.material.color.set(itemColor(b));
-      ingot.position.set(at.x + 0.05, ANVIL.top + 0.04, at.z);
-      ingot.visible = panels.open === 'forge';
-      drop = reducedMotion() ? DROP_S : 0;
+    const at = h.here() ? spot() : null;
+    if (!at || panels.open !== 'forge') return audio3d.sfx('chop');
+    ingot.material.color.set(itemColor(b));
+    ingot.position.set(at.x + 0.05, ANVIL.top + 0.04, at.z);
+    ingot.visible = true;
+    drop = reducedMotion() ? DROP_S : 0;
+    blows = Math.min(BLOWS_MAX, blows + BLOWS);
+  }
+  /** One blow after the other while there are any; on the way to the anvil they wait. */
+  function hammer(now: number): void {
+    if (blowAt > 0 && !hit && now - blowAt >= HIT_MS) {
+      hit = true;
+      flat = reducedMotion() ? FLAT_S : 0;
+      audio3d.sfx('chop');
+      h.sparks([0]);
     }
-    h.sparks([0, 0.22]);
-    if (me.c.walking || !at) return;
-    faceAnvil(at);
-    me.c.gesture('stir', WORK_MS);
+    if (me.c.walking) {
+      if (blowAt > 0) me.c.gesture(null);
+      blowAt = 0;
+    } else if (blowAt === 0 ? blows > 0 : now - blowAt >= BLOW_MS) {
+      if (blowAt > 0) blows--;
+      const at = spot();
+      if (blows > 0 && at) {
+        if (blowAt === 0) {
+          faceAnvil(at);
+          me.c.gesture('hammer');
+        }
+        blowAt = blowAt === 0 ? now : blowAt + BLOW_MS;
+        hit = false;
+      } else {
+        blowAt = 0;
+        me.c.gesture(null);
+      }
+    }
   }
   function faceAnvil(at: { x: number; z: number }): void {
     me.c.face(Math.atan2(at.x * BUILD_CELL - me.pos.x, at.z * BUILD_CELL - me.pos.y));
@@ -137,11 +175,11 @@ export function setupForge3d(h: Forge3dHooks): { open(): Promise<void>; tick(now
       bag.open();
       panels.show('forge');
       const at = spot();
-      const s = getStall('square_anvil');
-      if (!at || !s || !h.here()) return;
-      // Beside the anvil, so you see it, the fire and the new bar; in front of it when something stands there.
-      const path = (await api.walk({ x: (s.cell.c + STALL_W + 0.5) * BUILD_CELL, y: (s.cell.r + STALL_D - 0.5) * BUILD_CELL }))
-        ?? (await api.walk({ x: at.x * BUILD_CELL, y: (s.cell.r + STALL_D + 0.5) * BUILD_CELL }));
+      if (!at || !h.here()) return;
+      me.c.hold('hammer');
+      // Right of the anvil, a hammer's reach from it and a little to the back: you see the doll's face, the blow, the bar and the fire.
+      const reach = (x: number, z: number) => api.walk({ x: (at.x + x) * BUILD_CELL, y: (at.z + z) * BUILD_CELL });
+      const path = (await reach(...STAND)) ?? (await reach(0.3, 0.6));
       if (!path || panels.open !== 'forge') return;
       me.follow(path, () => faceAnvil(at));
     },
@@ -150,9 +188,15 @@ export function setupForge3d(h: Forge3dHooks): { open(): Promise<void>; tick(now
       last = now;
       if (panels.open !== 'forge') return;
       bag.frame();
+      hammer(now);
       if (drop < DROP_S) {
         drop = Math.min(DROP_S, drop + dt);
         ingot.position.y = ANVIL.top + 0.04 + 0.3 * (1 - (drop / DROP_S) ** 2);
+      }
+      if (flat < FLAT_S) {
+        flat = Math.min(FLAT_S, flat + dt);
+        const k = 1 - flat / FLAT_S;
+        ingot.scale.set(1 + 0.18 * k, 1 - 0.4 * k, 1 + 0.18 * k);
       }
     },
   };

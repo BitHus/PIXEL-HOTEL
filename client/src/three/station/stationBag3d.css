@@ -90,6 +90,16 @@
 @keyframes sb-pop { 40% { transform: scale(1.16); } }
 #ui .sb-fly { position: fixed; left: 0; top: 0; z-index: 9; width: 44px; height: 44px; image-rendering: pixelated; pointer-events: none; }
 
+/* Carrying it yourself: the picture hangs on the finger, the slots that take it light up, the rest steps back. */
+#ui .sb-grid .sb-item.fits, #ui .sb-slot { touch-action: none; }
+@media (hover: hover) { #ui .sb-grid .sb-item.fits, #ui .sb-slot:not(.empty) { cursor: grab; } #ui .station-bag.dragging :is(.sb-slot, .sb-item) { cursor: grabbing; } }
+#ui .sb-drag { position: fixed; left: 0; top: 0; z-index: 10; width: 64px; height: 64px; image-rendering: pixelated; pointer-events: none; will-change: transform; filter: drop-shadow(0 6px 0 rgba(10, 8, 20, 0.35)); }
+#ui .station-bag.dragging .sb-slot:not(.can, .lifted) { opacity: 0.45; }
+#ui .slot.sb-slot.can { background: #4b3524; box-shadow: inset 0 0 0 3px var(--ui-accent, #feae34); }
+#ui .slot.sb-slot.can.over { background: #6b4a2c; box-shadow: inset 0 0 0 4px #fee761; transform: scale(1.12); transition: transform 0.08s ease-out; }
+#ui .station-bag .lifted > * { opacity: 0.35; }
+#ui .sb-sheet.over { box-shadow: 0 0 0 3px #fee761; }
+
 /* The bag is up: what lives at the bottom and the floating marks wait. */
 #ui:has(.station-bag:not([hidden])) :is(.orders-strip, .hotbar, .world-marks, .visitor-tags, .pour3d, .pour3d-grade, .hud3d-col, .st3d-rest, .g2.pinned, .toast.ui-hud:not(.toast-warn)) { visibility: hidden; }
 

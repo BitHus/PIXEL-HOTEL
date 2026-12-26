@@ -10,7 +10,9 @@ import { buildBlocky } from './blocky/figure.ts';
 import { BLOCKY } from './blocky/proportions.ts';
 import { fistOf, GRIP, heldModel, lowTrial } from './held3d.ts';
 import { lookOf, type HeldId, type Look } from './look3d.ts';
-import { WORN_HOLDS, type Gesture } from './pose3d.ts';
+import { strikeTiming } from './strike.ts';
+import { ACTION_MS, WORN_HOLDS, type Gesture } from './pose3d.ts';
+import { ANVIL, STAND } from '../square/stallMarks.ts';
 
 const DT = 1 / 60;
 const IDS = Object.keys(GRIP) as HeldId[];
@@ -204,6 +206,43 @@ describe('one grip point per thing, one hand anchor', () => {
     } finally {
       lowTrial.clear();
       for (const k of was) lowTrial.add(k);
+    }
+  });
+
+  it('THE FORGE 27 DEC: from where the doll stands every blow lands on the bar on the anvil, clear of the head; at rest the hammer hangs by the leg', () => {
+    const d = doll('hammer');
+    const s = span(d);
+    expect(s.low).toBeGreaterThan(0.02);
+    expect(s.top).toBeLessThan(d.c.root.getObjectByName('head')!.getWorldPosition(new THREE.Vector3()).y);
+    expect(s.body).toBeLessThan(0.02);
+    d.c.gesture('hammer');
+    let deep = 0;
+    let high = 0;
+    const lands: THREE.Vector3[] = [];
+    const v = new THREE.Vector3();
+    const watch = (): void => {
+      deep = Math.max(deep, inHead(d));
+      high = Math.max(high, span(d).top);
+    };
+    const hit = Math.ceil((strikeTiming(ACTION_MS.hammer).hitMs / 1000) * 60) / 60; // the frame it is seen on
+    for (let blow = 0; blow < 3; blow++) {
+      d.run(hit, watch);
+      // the head of the hammer only: the last third of it
+      let low = new THREE.Vector3(0, 9, 0);
+      d.held.traverse((m) => {
+        if (!(m instanceof THREE.Mesh)) return;
+        const at = (m.geometry as THREE.BufferGeometry).getAttribute('position');
+        for (let i = 0; i < at.count; i++) if (at.getY(i) > 0.2 && v.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld).y < low.y) low = v.clone();
+      });
+      lands.push(low);
+      d.run(ACTION_MS.hammer / 1000 - hit, watch);
+    }
+    expect(deep).toBeLessThan(0.06);
+    expect(high, 'raised as high as the head').toBeGreaterThan(1.2);
+    const far = Math.hypot(...STAND);
+    for (const p of lands) {
+      expect(Math.abs(p.y - ANVIL.top - 0.04), `lands at ${p.y.toFixed(2)}`).toBeLessThan(0.08);
+      expect(Math.hypot(p.x, p.z - far), `lands ${p.x.toFixed(2)} ${p.z.toFixed(2)}`).toBeLessThan(0.16);
     }
   });
 
