@@ -99,6 +99,12 @@ export function bubbleTurns(turns: readonly BubbleTurn[], now: number, hushed: b
   return out;
 }
 
+/** FISHING 26 DEC: a line goes out or a catch comes up: a bubble that is up fades at once and one still waiting never comes, so none hangs
+ *  over the doll and the bobber. When it ends. Pure. */
+export function lineOutUntil(b: { from: number; until: number }, now: number): number {
+  return b.from > now ? now : Math.min(b.until, now + FADE_MS);
+}
+
 /** CALM PLACES 20 DEC: the widest screen (CSS px) that counts as a phone for one bubble at a time (the HUD's phone width). */
 export const ONE_BUBBLE_MAX_W = 680;
 
@@ -313,7 +319,9 @@ export function createTownBubbles(parent: THREE.Object3D): TownBubbles {
     },
     talking: (target) => pool.some((b) => b.target === target && b.live),
     update(now) {
+      const away = pool.some((b) => b.live) && !!document.querySelector('#ui:is(.fishing, .catch-on)');
       for (const b of pool) {
+        if (away && b.live) b.until = lineOutUntil(b, now);
         if (b.live && now >= b.until) {
           b.live = false;
           b.sprite.visible = false;
