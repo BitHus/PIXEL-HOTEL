@@ -13,8 +13,7 @@ import type { BlockPlay3d } from './blockPlay3d.ts';
 import { setupCatalog3d } from './catalog3d.ts';
 import { setupInventory3d, type HotbarTool, type Inventory3dHooks } from './inventory3d.ts';
 import { bucketIconUrl, gearIconUrl } from '../../ui/itemIcon.ts';
-import { BUCKET_TOOL } from '../realm/realmWater3d.ts';
-import { CAN_TOOL } from '../realm/realmWatering3d.ts';
+import { BUCKET_TOOL, CAN_TOOL } from '../realm/realmTools.ts';
 
 export interface Bag3dHooks {
   holdTool(id: import('../people/look3d.ts').HeldId | null): void;

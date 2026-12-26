@@ -6,7 +6,7 @@ import '../api/previewStorageInstall.ts';
 import './styles3d.ts';
 import * as THREE from 'three';
 import { setTavernName } from './room/shell/nameBoard.ts';
-import { BIG_SQUARE_SHAPE, defaultTavernName, LANTERN_GLASS_ENABLED, machineStates, hasTool, MINE_UNLOCK_LEVEL, startsOnSquare, type FurnitureItem, type Player, type StallId } from '@pixel-hotel/shared';
+import { defaultTavernName, LANTERN_GLASS_ENABLED, machineStates, hasTool, MINE_UNLOCK_LEVEL, startsOnSquare, type FurnitureItem, type Player, type StallId } from '@pixel-hotel/shared';
 import type { LocalGameAPI } from '../api/localGameAPI.ts';
 import { loadPrefs } from '../api/prefs.ts';
 import { browserStorage } from '../api/saveStorage.ts';
@@ -82,7 +82,8 @@ import { setupRoomDrops3d } from './game/roomDrops3d.ts';
 import { setupRooms3d } from './game/rooms3d.ts';
 import { setHandFor } from './game/toolTake3d.ts';
 import { stageOpen } from './game/stageStore.ts';
-import { resumeRun3d, setupRuns3d } from './game/runs3d.ts';
+import { placeOfRun, resumeRun3d, setupRuns3d } from './game/runs3d.ts';
+import { fetchPlaces, placeCode } from './game/lazyCode.ts';
 import { setupSoundWire3d } from './game/soundWire3d.ts';
 import { apartZoneAt } from './tavern/apartZones3d.ts';
 import { addMenuExtras3d, addResetRow3d, addSettingsRows3d } from './game/settingsRows3d.ts';
@@ -109,7 +110,6 @@ import { registerShapeWorld, registerWorld } from './world.ts';
 import { askGoSquare, squareEnabled } from './square/squareFlag.ts';
 import { createHomeGo } from './game/homeGo3d.ts';
 import { setupNameplates3d } from './people/nameplateWire3d.ts';
-import { buildSquareWorld } from './square/squareWorld3d.ts';
 import { setupOnline3d } from './online/onlineTile3d.ts';
 import { setupBigCatch3d } from './outdoors/bigCatchWire3d.ts';
 import { setupSupplyHint3d } from './game/supplyHint3d.ts';
@@ -118,6 +118,11 @@ import { runWorldEpoch, takeResetNote } from '../api/epoch.ts';
 
 /** The open game, for the start-error path. */
 let opened: LocalGameAPI | null = null;
+
+const e2eAll = (): boolean => {
+  const q = new URLSearchParams(pageSearch());
+  return q.has('e2e') && !q.has('lazy');
+};
 
 async function start(): Promise<void> {
   const host = document.getElementById('game');
@@ -138,28 +143,38 @@ async function start(): Promise<void> {
   const storage3d = plateTrial ? sandboxStorage(prefixedStorage(browserStorage())) : prefixedStorage(browserStorage());
   runWorldEpoch(storage3d, pageSearch(), Date.now()); // GREAT RESET (api/epoch.ts): an old-world save moves to an archive key, then a new game
   startStepTimings(storage3d, performance.now()); // 2.1
+  performance.mark('pb-open');
   const game = await openGame3d(storage3d, Date.now, Math.random, () => { const made = runCharMaker3d(ui); titleGone(); return made; }, (a) => (opened = a), startChoice(storage3d));
   // START BEHIND YOUR BAR (trial, game/startBar3d.ts): a new bar-start game begins its guide at the tap and its first evening.
   if (game.fresh === 'bar') beginBarStart(storage3d);
   else if (game.fresh) clearBarStart(storage3d);
   const { api } = game;
   installCrashGuard(() => api.flushSave()); // AD4 NO SILENT CRASH: after the start a real error shows one calm Reload card (core/crashGuard3d.ts)
+  // FIRST LOAD 3 (game/lazyCode.ts): the tavern stands first, the other places' code comes after it; only the place this game opens on is asked
+  // for now, so it comes in while the tavern is being built (a saved run; the town for a player who has served before).
+  const runPlace = placeOfRun(await api.getRun());
+  if (runPlace) placeCode[runPlace]().catch(() => undefined);
+  // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).
+  // CR2 (cold reader 8 Dec): a player who never served a guest stays in the tavern (renown 0); the square is a later guide step.
+  const servedAny = game.fresh === null && squareEnabled() && (await api.getTavern()).renown.renown > 0;
+  let toSquare = startsOnSquare(game.fresh, squareEnabled(), servedAny);
+  if (toSquare) placeCode.town().catch(() => undefined);
   if (plateTrial) api.commit(plateTrialState(api.state)); // the plate replaces the realm in memory (sandbox: never on the device)
   api.startClock();
   setCameraSnap(loadPrefs(storage3d).cameraSnap); // FREE ROTATION: Free (default) / Snap to quarters, read before any camera exists
   api.pickupFilter = loadPrefs(storage3d).pickup; // PICKUP FILTER: the device setting (Settings: Pick up)
   const { room, items, avatars } = game.room;
 
+  performance.mark('pb-stage');
   const stage = createStage(host, new THREE.Vector3(room.w / U / 2, 0.6, room.h / U / 2));
   addLamps(stage, room.w / U, room.h / U);
   // Outdoor kinds build their own ground (no tavern building): the farm and the lakeside.
   registerWorld(['farm'], buildFarmWorld);
   registerShapeWorld(PARK_SHAPE, () => buildParkWorld());
-  registerShapeWorld(BIG_SQUARE_SHAPE, buildSquareWorld); // W1a BIG WORLD (?world=big): the same town, its room also holds the walked roads
-  registerShapeWorld('castle_square', buildSquareWorld); // CS1 THE CASTLE SQUARE (a data room, shown only while its flag is on)
   // TAVERN 22 DEC: the board over the tavern's hearth carries the tavern's own name (known before the first room is built).
   const own = await api.getPlayer();
   setTavernName(own.innName.trim() || defaultTavernName(own.name));
+  performance.mark('pb-room');
   const view = new RoomView3d(stage.scene, room, items);
   /** Window glass and the world's own night pieces follow night and day (also after every room redraw). */
   // The lit glass (lanterns, sconces, windows) wakes with the hall fire.
@@ -175,6 +190,7 @@ async function start(): Promise<void> {
   stage.onNight(lightRoom);
   stage.onWarmth(lightGlass);
   view.onWorldRebuilt = lightRoom; // T13C-1: the building is rebuilt round a wall item (the kitchen hearth gives way)
+  performance.mark('pb-room-done');
   const self = avatars[0]!;
   const me = new OwnAvatar3d(stage.scene, self.look, { x: self.x, y: self.y });
   /** CLAW 10 DEC: the room view is off screen (land, mine, crypt run): set once the runs exist (below). */
@@ -211,6 +227,7 @@ async function start(): Promise<void> {
     return ray;
   };
   const toScreen = (p: THREE.Vector3): { x: number; y: number } => rig.toScreen(p);
+  performance.mark('pb-hud');
   const { hud, toast, tavern, welcome, letter } = await setupTavernHud3d({
     api, ui, panels, popups, storage: storage3d, stage, view, me, particles, chatBus, toScreen,
     gems: (g) => {
@@ -221,6 +238,7 @@ async function start(): Promise<void> {
     bagChanged: () => void invRef?.refresh(),
   });
 
+  performance.mark('pb-hud-done');
   /** The GameAPI answered with new items: the room, the tavern, the bag follow. */
   const itemsChanged = (next: FurnitureItem[]): void => {
     view.setItems(next);
@@ -329,6 +347,7 @@ async function start(): Promise<void> {
   walletChanged = () => void inventory.refresh();
   await inventory.refresh();
 
+  performance.mark('pb-bag-done');
   const worldMode = worldModeOf(new URLSearchParams(pageSearch()).get('world'), storage3d.get(WORLD_MODE_KEY));
   if (worldMode === 'one') api.roomBlocks = false; // W4: new blocks and block seeds go on the land, not in rooms (device pref, not the save)
   // THE ROOMS (game/rooms3d.ts): the room switch and its Worlds cards, paint mode, the Room panel, the lakeside.
@@ -371,6 +390,7 @@ async function start(): Promise<void> {
         }
       : {}),
   });
+  performance.mark('pb-rooms-done');
   // THE RUNS (game/runs3d.ts): the dig mine, the crypt and the block realm, their Worlds cards; a saved run resumes.
   const modes = createMoveModes3d(storage3d, () => mine.active || crypt.active, () => realmRef?.active ?? false);
   // TWO THUMBS (?controls=thumbs): body classes for the run cluster + the first-time stick hint (core/stickHint3d.ts).
@@ -410,6 +430,7 @@ async function start(): Promise<void> {
     oneWorld: landDoorOn(worldMode), // FH-B: the garden door to the land (push-through, the land's door back) is on for everyone
     lake,
   });
+  performance.mark('pb-runs-done');
   const { mine, crypt, realm } = runs;
   realmRef = realm;
   roomAway = () => mine.active || crypt.active || realm.active;
@@ -441,7 +462,9 @@ async function start(): Promise<void> {
     quiet: () => !mine.active && !crypt.active && !realm.active && !tavern.pour.waiting && panels.open === null && !hud.menu.isOpen && !build.busy && !ui.querySelector('.letter-card:not([hidden])'),
     placeKey: () => (mine.active ? 'mine' : crypt.active ? 'crypt' : realm.active ? 'realm' : `room:${view.room.id}`),
   });
-  resumeRun3d(api, runs);
+  // The end-to-end tools read the places through __ph3d: every part is set up first (?e2e&lazy keeps the real way in).
+  if (e2eAll()) await Promise.all([runs.load('mine'), runs.load('crypt'), runs.load('land'), places.loadTown()]);
+  await resumeRun3d(api, runs); // a saved run opens in its own place: its code first, so the tavern never shows in between
   /** The run that owns the screen and the input (the mine, the crypt or the realm), or null in a room. */
   const runOn = () => (mine.active ? mine : crypt.active ? crypt : realm.active ? realm : null);
   // L2c THE CARNIVAL PET (pet/companion3d.ts): the pet you let out follows you in rooms and on the square; hidden in runs and the land.
@@ -723,11 +746,9 @@ async function start(): Promise<void> {
     fishShot: () => lake.shot(),
     ticks: [bagLift, (now) => forge?.tick(now), (now) => nearCue.update(now), (now) => dog?.tick(now), recipes.tick, (now) => first.serving(now, mugFor()), (now) => first.orders(now, tavern.store.view.guests.filter((g) => g.phase === 'order' && g.order !== null), !roomAway() && !tavern.pour.closeUp && !me.c.walking && !rig.freeLooking && !build.busy && panels.open === null), (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => stationWork.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
   });
-  requestAnimationFrame(() => requestAnimationFrame(titleGone)); // the first frame is drawn: the title's last picture goes
-  // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).
-  // CR2 (cold reader 8 Dec): a player who never served a guest stays in the tavern (renown 0); the square is a later guide step.
-  const servedAny = game.fresh === null && squareEnabled() && (await api.getTavern()).renown.renown > 0;
-  let toSquare = startsOnSquare(game.fresh, squareEnabled(), servedAny);
+  performance.mark('pb-wired');
+  // The first frame is drawn: the title's last picture goes, and the other places' code comes in behind the tavern.
+  requestAnimationFrame(() => requestAnimationFrame(() => (titleGone(), void fetchPlaces())));
   if (toSquare) askGoSquare();
   // COMING HOME (game/welcomeBack3d.ts, homeGo3d.ts): the frog's welcome comes at the first calm moment where the player stands.
   welcome.start(createHomeGo({

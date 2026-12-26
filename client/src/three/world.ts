@@ -501,8 +501,11 @@ export function shellPlanKey(plan: ShellPlan): string {
   return JSON.stringify(plan);
 }
 
+/** The builder of a room that brings its own ground (outdoors, the town), if it has one. */
+export const ownGround = (room: Room): ((room: Room) => World) | undefined => BY_SHAPE.get(room.shape) ?? OUTDOOR.get(room.kind);
+
 export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): World {
-  const outdoor = BY_SHAPE.get(room.shape) ?? OUTDOOR.get(room.kind);
+  const outdoor = ownGround(room);
   if (outdoor) return outdoor(room);
   const plan = shellPlan(room, wallItems);
   const group = new THREE.Group();

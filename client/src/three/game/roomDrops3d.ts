@@ -12,7 +12,7 @@ import { itemColor } from '../core/itemColor.ts';
 import { FLY_IN_S, flyCurve, followK, HOP_S, hopLift, magnetLift } from '../fx/gemLook.ts';
 import { GemLayer } from '../fx/gems3d.ts';
 import { audio3d } from '../audio/audio3d.ts';
-import { dropModel } from '../mine/mineMobs3d.ts';
+import { dropModel } from '../fx/dropShapes.ts';
 
 /** The glow ring colour by rank (common has none); legendary cycles the rainbow in update(). */
 const GLOW: Partial<Record<Rank, number>> = { rare: 0xd8dee9, ultra_rare: 0xffc83d, legendary: 0xff4fd8 };

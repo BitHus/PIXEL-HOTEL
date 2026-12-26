@@ -16,7 +16,7 @@ import { cone, disc, plate, shell, tint, type Tone, tube } from '../square/townP
 import { townProp } from '../square/townProps3d.ts';
 import { setTownSeason } from '../square/townSeason3d.ts';
 import { LANTERN_Y, lanternPost, STONE, STONE_LIGHT, WOOD_DARK } from '../square/streetPieces3d.ts';
-import { townHour, townTarget } from '../square/townNight3d.ts';
+import { townHour, townTarget } from '../square/hourGrade.ts';
 import { bake, bakeHide, freeTemplate } from '../square/squareBake.ts';
 import { woodsDress, type WoodsDress } from '../woods/woodsSeason.ts';
 import { outOf, planYard, roadGap, YARD_Y, type YardPlan, type YardRoom } from './yardPlan.ts';

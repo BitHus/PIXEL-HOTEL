@@ -9,7 +9,7 @@ import { MINER_SEAT_TOP } from '../models/minerLodge.ts';
 import { FISHER_LIE_TOP, FISHER_SEAT_TOP } from '../models/fishersRest.ts';
 import * as THREE from 'three';
 import {
-  CELLAR_BUILD_COST, farmPlaceShown, parkArrival, cellarCaskCap, CELLAR_UNLOCK_LEVEL, doorTapAt, doorWalkPoint, getFurnitureType, innDoorHint, innDoorWalkSpot, isPublicRoomId,
+  BIG_SQUARE_SHAPE, CELLAR_BUILD_COST, farmPlaceShown, parkArrival, cellarCaskCap, CELLAR_UNLOCK_LEVEL, doorTapAt, doorWalkPoint, getFurnitureType, innDoorHint, innDoorWalkSpot, isPublicRoomId,
   isMaterialId, suiteArrival, type AvatarLook, type FurnitureItem, type GameAPI, type Inventory, type Point, type PublicScene, type Room, type RoomKind, type RoomState, type StallId, SOUTH_BEACH_ROOM_ID,
 } from '@pixel-hotel/shared';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
@@ -26,23 +26,26 @@ import { YAW } from '../core/facing.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
-import { setupHotel3d, type Hotel3d } from '../hotel/hotel3d.ts';
+import type { Hotel3d } from '../hotel/hotel3d.ts';
 import type { DoorPush } from '../core/doorPush3d.ts';
 import { viewItemsOf } from '../hotel/publicGuard.ts';
-import { setupSquare3d, type Square3d } from '../square/square3d.ts';
+import type { Square3d } from '../square/square3d.ts';
 import { bindReception, onlineLinks } from '../online/onlineLinks.ts';
 import { bigCatchToday } from '../outdoors/bigCatchWire3d.ts';
 import type { StallBuys } from '../square/stallPanel3d.ts';
 import { SQUARE_GO_EVENT, squareGoFrom } from '../square/squareFlag.ts';
-import { setupCarnival3d, type Carnival3d } from '../carnival/carnival3d.ts';
-import { setupCastle3d, type Castle3d } from '../castle/castle3d.ts';
-import { setupBeach3d, type Beach3d } from '../beach/beach3d.ts';
+import type { Carnival3d } from '../carnival/carnival3d.ts';
+import type { Castle3d } from '../castle/castle3d.ts';
+import type { Beach3d } from '../beach/beach3d.ts';
 import type { Lake3d } from './lakePlay3d.ts';
 import { hallOn } from '../castle/hallFlag.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import { lakeName, parkOn } from '../square/parkFlag.ts';
 import { stageOpen } from './stageStore.ts';
 import { levelLock } from './lockText.ts';
+import { PLACE_LOAD_FAILED } from '../core/lazyPart.ts';
+import { placeCode } from './lazyCode.ts';
+import { registerShapeWorld } from '../world.ts';
 import { TRAVEL_ROOMS_EVENT } from './travelTabs.ts';
 import { worldsPanel } from '../square/worldsRoute.ts';
 
@@ -280,6 +283,7 @@ export function setupPlaces3d(h: Places3dHooks) {
     const p = await api.getPlayer();
     const id = kind === 'hotel' ? p.hotelRoomId : kind === 'shop' ? p.shopRoomId : kind === 'lakeside' ? p.lakesideRoomId : kind === 'farm' ? p.farmRoomId : p.cellarRoomId;
     if (id === undefined) return;
+    if (kind === 'hotel' && !(await townHere())) return; // your suite's door leads onto the Grand Hotel's landing: its code first
     // TESTER 19 DEC LIVE M3: from the Travel list the park opened with you ON its gate (half in the arch, the near edge of the park
     // under you, the lower third of the screen empty): every way into the park now stands you on the path, as the west road does.
     let spot = at;
@@ -364,8 +368,9 @@ export function setupPlaces3d(h: Places3dHooks) {
   const goGrand = (): void => {
     panels.close();
     const there = away();
-    if (there) return leaveThen(there, () => hotel?.enterLobby());
-    void hotel?.enterLobby();
+    const enter = async (): Promise<void> => void ((await townHere()) && (await hotel?.enterLobby()));
+    if (there) return leaveThen(there, enter);
+    void enter();
   };
   /** Onto the castle square by its south arch (leaves the realm first). */
   const goSquareFrom = (from: 'arch' | 'tavern', lookFor?: 'beach' | 'carnival'): void => {
@@ -373,6 +378,7 @@ export function setupPlaces3d(h: Places3dHooks) {
     const there = away();
     // On the way to the beach or the carnival: once in town, the town map shows the road there.
     const enter = async (): Promise<void> => {
+      if (!(await townHere())) return;
       await square?.enter(from);
       if (lookFor && square?.inSquare && panels.open === null) square.openTownMap(lookFor);
     };
@@ -401,22 +407,25 @@ export function setupPlaces3d(h: Places3dHooks) {
     visit: (id) => {
       panels.close();
       const there = away();
-      if (there) return leaveThen(there, () => hotel?.showDoor(id));
-      void hotel?.showDoor(id);
+      const show = async (): Promise<void> => void ((await townHere()) && (await hotel?.showDoor(id)));
+      if (there) return leaveThen(there, show);
+      void show();
     },
     grand: { status: () => hotel?.status() ?? '', here: () => (hotel?.inHotel ?? false) && away() === null, go: goGrand },
     ...(h.square ? { square: { status: () => square?.status() ?? '', here: () => (square?.inSquare ?? false) && away() === null, go: goSquare } } : {}),
-    ways: () => ({ ...(beach ? { beach: { here: beach.inBeach } } : {}), ...(carnival ? { carnival: { here: carnival.inGrounds } } : {}) }),
+    ways: () => ({ ...(h.square ? { beach: { here: beach?.inBeach ?? false } } : {}), ...(h.square && h.carnival ? { carnival: { here: carnival?.inGrounds ?? false } } : {}) }),
     // P4 ONE TRAVEL SHEET: on the square the Town tab swaps to the town map (square/worldsRoute.ts says where the player stands).
     wishes: () => wishLines,
     worlds: { shown: () => worldsLinks()?.shown() ?? false, hereName: () => worldsLinks()?.hereName() ?? null, open: () => worldsLinks()?.open() },
-    town: { here: () => worldsPanel() === 'townMap', open: (lookFor) => (square ? square.openTownMap(lookFor) : panels.show('townMap')) },
+    town: { here: () => worldsPanel() === 'townMap', open: (lookFor) => square?.openTownMap(lookFor) }, // only on the square, so it is there
   });
   bindReception(() => { if (panels.open === 'travel') travel.refreshVisits(); });
   // BIG-LAND-6 step 1 (owner 18 Dec): farming happens on your land; the old farm room keeps a pin only while plants still grow on it
   // (shared farmPlaceShown). Read when the sheet opens; the pin comes or goes with the answer.
   panels.add('travel', travel.el, () => {
     travel.refresh(cards());
+    // The Grand Hotel's rows come from the town's code: opened before that is in, the sheet fills up a moment later.
+    if (!townIn) loadTown().then(() => panels.open === 'travel' && travel.refresh(cards()), () => undefined);
     void api.getFarm().then((f) => {
       const shown = farmPlaceShown(f);
       if (shown === farmInUse) return;
@@ -489,85 +498,112 @@ export function setupPlaces3d(h: Places3dHooks) {
     const room = await api.getRoom(p.hotelRoomId);
     if (room) await openKind('hotel', true, suiteArrival(room));
   }
-  hotel = setupHotel3d({
-    api, ui: h.ui, toast, view, me, seats,
-    show: showPublic,
-    look: () => look,
-    openSuite,
-    showTravel: (rooms) => {
-      if (rooms) travel.showRooms();
-      panels.show('travel');
-    },
-    // CS2: with the square on, the lobby's front door opens onto it (the Grand Hotel pin still drops you in the lobby).
-    ...(h.square ? { outside: () => void square?.enter('hotel') } : {}),
-    playing: () => panels.open === null && !busy, // DOOR INTENT: no door button under a panel or during a switch
-  });
-  if (h.square) {
-    square = setupSquare3d({
-      api, ui: h.ui, panels, toast, view, me, seats,
-      show: showData,
-      bagChanged: h.bagChanged,
-      goHotel: () => void hotel?.enterLobby(),
-      goBeach: () => void enterBeach(),
-      // TOWN MAP slice 1: your tavern's facade door on the square opens your tavern (the Travel map's tavern pin, same entry).
-      goTavern: () => goPlace('shop'),
-      buys: h.square.buys,
-      ...(h.square.buysAt ? { buysAt: h.square.buysAt } : {}),
-      gems: h.gold,
-      hudForSquare: h.square.hudForSquare,
-      // JOB 6: the Today board's live lines (open doors, players around) from online (online/onlineLinks.ts; solo = none).
-      // L2e S3: + the big catch meter (outdoors/bigCatchWire3d.ts; flag off = nothing).
-      todayExtras: () => ({ ...(onlineLinks()?.todayExtras() ?? {}), ...bigCatchToday() }),
-      todayDoors: () => {
-        const l = onlineLinks();
-        return l ? { rows: l.doorRows(), visit: (name: string) => void l.visitDoor(name), all: () => l.openDoors() } : null;
-      },
-      ...(h.square.sunFollow ? { sunFollow: h.square.sunFollow } : {}),
-      // L2c: the town road that leads to the carnival grounds (only while the carnival is on for this page).
-      ...(h.carnival ? { goCarnival: () => void enterCarnival(), carnivalOpen: () => stageOpen('carnival') } : {}),
-      // SQ10: the castle gate walks into the great hall once its staged step is open (portcullis down before).
-      ...(hallOn() ? { castleOpen: () => stageOpen('castle'), goCastle: () => void enterCastle() } : {}),
-      // L2e TOWN PARK: the west road walks into the park (the lakeside room) once the lake is discovered (staged step 'lake').
-      ...(parkOn() ? { park: () => stageOpen('lake'), goPark: () => void enterPark() } : {}),
+  /** THE TOWN (square, great hall, carnival, beach, Grand Hotel) comes in when it is first needed (lazyCode.ts); until then they are null. */
+  let townIn = false;
+  let townComing: Promise<void> | null = null;
+  function loadTown(): Promise<void> {
+    townComing ??= placeCode.town().then(setupTown).catch((e: unknown) => {
+      console.error('The town could not load', e);
+      townComing = null;
+      throw e;
     });
-    if (hallOn()) {
-      castle = setupCastle3d({
-        api, panels, toast, view, me, seats,
-        show: showData,
-        goSquare: () => void square?.enter('castle'),
-        hudForPublic: h.square.hudForSquare,
-        openBoard: () => void square?.openBoard(),
-        openErrand: () => void square?.openErrand(),
-      });
-    }
-    if (h.carnival) {
-      const hud = h.square.hudForSquare;
-      carnival = setupCarnival3d({
-        api, ui: h.ui, panels, toast, view, me,
-        show: showData,
-        goTown: () => void square?.enter('carnival'),
-        hudForPublic: hud,
-        ...(h.square.sunFollow ? { sunFollow: h.square.sunFollow } : {}),
-        ...(h.carnival.popups ? { popups: h.carnival.popups } : {}),
-        ...(h.carnival.bagChanged ? { bagChanged: h.carnival.bagChanged } : {}),
-      });
+    return townComing;
+  }
+  /** The town is in (the first time under the dusk cover); false = no line, the player stays where he is. */
+  async function townHere(): Promise<boolean> {
+    if (townIn) return true;
+    try {
+      await beat.through(loadTown);
+      return true;
+    } catch {
+      toast(PLACE_LOAD_FAILED);
+      return false;
     }
   }
-  if (h.square) {
-    beach = setupBeach3d({
-      api, ui: h.ui, toast, view, me, show: showData,
-      pond: () => h.water?.pond() ?? null,
-      leave: () => void square?.enter('arch'),
-      goTavern: () => goPlace('shop'),
-      hudForPublic: h.square.hudForSquare,
-      ...(h.square.sunFollow ? { sunFollow: h.square.sunFollow } : {}),
-      ...(h.water?.popups ? { popups: h.water.popups } : {}),
-      bagChanged: h.bagChanged,
-      playing: () => panels.open === null && !busy,
+  function setupTown(code: Awaited<ReturnType<typeof placeCode.town>>): void {
+    registerShapeWorld(BIG_SQUARE_SHAPE, code.buildSquareWorld); // W1a BIG WORLD (?world=big): the same town, its room also holds the walked roads
+    registerShapeWorld('castle_square', code.buildSquareWorld); // CS1 THE CASTLE SQUARE (a data room, shown only while its flag is on)
+    hotel = code.setupHotel3d({
+      api, ui: h.ui, toast, view, me, seats,
+      show: showPublic,
+      look: () => look,
+      openSuite,
+      showTravel: (rooms) => {
+        if (rooms) travel.showRooms();
+        panels.show('travel');
+      },
+      // CS2: with the square on, the lobby's front door opens onto it (the Grand Hotel pin still drops you in the lobby).
+      ...(h.square ? { outside: () => void square?.enter('hotel') } : {}),
+      playing: () => panels.open === null && !busy, // DOOR INTENT: no door button under a panel or during a switch
     });
+    if (h.square) {
+      square = code.setupSquare3d({
+        api, ui: h.ui, panels, toast, view, me, seats,
+        show: showData,
+        bagChanged: h.bagChanged,
+        goHotel: () => void hotel?.enterLobby(),
+        goBeach: () => void enterBeach(),
+        // TOWN MAP slice 1: your tavern's facade door on the square opens your tavern (the Travel map's tavern pin, same entry).
+        goTavern: () => goPlace('shop'),
+        buys: h.square.buys,
+        ...(h.square.buysAt ? { buysAt: h.square.buysAt } : {}),
+        gems: h.gold,
+        hudForSquare: h.square.hudForSquare,
+        // JOB 6: the Today board's live lines (open doors, players around) from online (online/onlineLinks.ts; solo = none).
+        // L2e S3: + the big catch meter (outdoors/bigCatchWire3d.ts; flag off = nothing).
+        todayExtras: () => ({ ...(onlineLinks()?.todayExtras() ?? {}), ...bigCatchToday() }),
+        todayDoors: () => {
+          const l = onlineLinks();
+          return l ? { rows: l.doorRows(), visit: (name: string) => void l.visitDoor(name), all: () => l.openDoors() } : null;
+        },
+        ...(h.square.sunFollow ? { sunFollow: h.square.sunFollow } : {}),
+        // L2c: the town road that leads to the carnival grounds (only while the carnival is on for this page).
+        ...(h.carnival ? { goCarnival: () => void enterCarnival(), carnivalOpen: () => stageOpen('carnival') } : {}),
+        // SQ10: the castle gate walks into the great hall once its staged step is open (portcullis down before).
+        ...(hallOn() ? { castleOpen: () => stageOpen('castle'), goCastle: () => void enterCastle() } : {}),
+        // L2e TOWN PARK: the west road walks into the park (the lakeside room) once the lake is discovered (staged step 'lake').
+        ...(parkOn() ? { park: () => stageOpen('lake'), goPark: () => void enterPark() } : {}),
+      });
+      if (hallOn()) {
+        castle = code.setupCastle3d({
+          api, panels, toast, view, me, seats,
+          show: showData,
+          goSquare: () => void square?.enter('castle'),
+          hudForPublic: h.square.hudForSquare,
+          openBoard: () => void square?.openBoard(),
+          openErrand: () => void square?.openErrand(),
+        });
+      }
+      if (h.carnival) {
+        const hud = h.square.hudForSquare;
+        carnival = code.setupCarnival3d({
+          api, ui: h.ui, panels, toast, view, me,
+          show: showData,
+          goTown: () => void square?.enter('carnival'),
+          hudForPublic: hud,
+          ...(h.square.sunFollow ? { sunFollow: h.square.sunFollow } : {}),
+          ...(h.carnival.popups ? { popups: h.carnival.popups } : {}),
+          ...(h.carnival.bagChanged ? { bagChanged: h.carnival.bagChanged } : {}),
+        });
+      }
+    }
+    if (h.square) {
+      beach = code.setupBeach3d({
+        api, ui: h.ui, toast, view, me, show: showData,
+        pond: () => h.water?.pond() ?? null,
+        leave: () => void square?.enter('arch'),
+        goTavern: () => goPlace('shop'),
+        hudForPublic: h.square.hudForSquare,
+        ...(h.square.sunFollow ? { sunFollow: h.square.sunFollow } : {}),
+        ...(h.water?.popups ? { popups: h.water.popups } : {}),
+        bagChanged: h.bagChanged,
+        playing: () => panels.open === null && !busy,
+      });
+    }
+    townIn = true;
   }
   async function enterBeach(): Promise<void> {
-    if (!beach || busy || beach.inBeach) return;
+    if (busy || !(await townHere()) || !beach || beach.inBeach) return;
     exitDataPlaces();
     if (!(await beach.enter())) void square?.enter('arch');
   }
@@ -580,8 +616,10 @@ export function setupPlaces3d(h: Places3dHooks) {
   }
   /** L2e: out of the park by its town gate, back onto the square by the west road. */
   function leavePark(): void {
-    if (busy || !square) return;
-    void square.enter('park');
+    if (busy) return;
+    void townHere().then((ok) => {
+      if (ok) void square?.enter('park');
+    });
   }
   /** SQ10: from the square's castle gate into the great hall (the square's props go first: showData only swaps the room view). */
   async function enterCastle(): Promise<void> {
@@ -592,7 +630,7 @@ export function setupPlaces3d(h: Places3dHooks) {
   }
   /** L2c: from the town onto the carnival grounds. The square's props go first (showData only swaps the room view). */
   async function enterCarnival(): Promise<void> {
-    if (!carnival || busy) return;
+    if (busy || !(await townHere()) || !carnival) return;
     const wasSquare = square?.inSquare ?? false;
     if (wasSquare) square?.exit();
     if (!(await carnival.enter()) && wasSquare) void square?.enter('carnival');
@@ -670,6 +708,8 @@ export function setupPlaces3d(h: Places3dHooks) {
     /** L2e TOWN PARK (null while the park or the square is off): the park's gate back to the square; e2e walks the road with enterPark. */
     leavePark: (): (() => void) | null => (parkOn() && h.square ? leavePark : null),
     enterPark,
+    /** Sets the town up now (?e2e wants every part at once). */
+    loadTown,
     /** TESTER 7 DEC H1: a data place (square, carnival, Grand Hotel room, visit) is in now; e2e and tests read it. */
     dataPlaceIn,
     goLand,

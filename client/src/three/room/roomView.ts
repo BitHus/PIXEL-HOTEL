@@ -9,7 +9,7 @@ import { BARE_TOP } from '../models/shopCraft.ts';
 import { furnitureModel, SURFACE_Y } from '../models.ts';
 import { outfitDummy3d } from '../people/outfitDummy3d.ts';
 import { YAW } from '../core/facing.ts';
-import { buildWorld, shellPlan, shellPlanKey, type World } from '../world.ts';
+import { buildWorld, ownGround, shellPlan, shellPlanKey, type World } from '../world.ts';
 import { buildDoors, pickDoorId } from './doors3d.ts';
 import { contactShades, shadeSpotOf, type ShadeSpot, type ShadeWall } from './contactShade.ts';
 import { RoomBatch } from './roomBatch.ts';
@@ -102,6 +102,12 @@ function occluderPartsOf(model: THREE.Object3D): Box3u[] {
   });
   return occluderBoxes(parts);
 }
+
+/**
+ * FIRST LOAD 3 (27 Dec): the shell of an indoor room is laid out round its things (shellYield), so it is built once, when those stand: until
+ * then an empty one whose key fits no plan. Before, the tavern was built twice at every start and every way in.
+ */
+const firstWorld = (room: Room): World => (ownGround(room) ? buildWorld(room) : ({ group: new THREE.Group(), shellKey: '' } as unknown as World));
 
 export class RoomView3d {
   readonly group = new THREE.Group();
@@ -226,7 +232,7 @@ export class RoomView3d {
     public room: Room,
     items: readonly FurnitureItem[],
   ) {
-    this.world = buildWorld(room);
+    this.world = firstWorld(room);
     this.doors = buildDoors(room);
     this.group.add(this.world.group, this.doors, this.batchFloor, this.batchTall, ...Object.values(this.batchWall), this.still);
     scene.add(this.group);
@@ -254,7 +260,7 @@ export class RoomView3d {
     // A trial never follows into another room, and ends once the stored room wears it.
     if (this.trial && (!sameRoom || wearsTrial(room, this.trial))) this.trial = null;
     const worn = wornRoom(room, this.trial);
-    this.world = buildWorld(worn);
+    this.world = firstWorld(worn);
     this.doors = buildDoors(worn);
     this.group.add(this.world.group, this.doors);
     this.setItems(items);

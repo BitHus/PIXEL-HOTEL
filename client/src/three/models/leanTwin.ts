@@ -40,6 +40,8 @@ interface Shape {
 export interface Solid {
   inv: THREE.Matrix4;
   inside(p: THREE.Vector3): boolean;
+  /** Its box in model space: a point outside that is outside the part (a quick no). */
+  box?: THREE.Box3;
 }
 
 /** One part of a baked model as bake() saw it: its source geometry, its place in the model and its material. */
@@ -70,7 +72,8 @@ function planes(g: THREE.BufferGeometry): Planes {
   if (!g.boundingSphere) g.computeBoundingSphere();
   const centre = g.boundingSphere!.center.clone();
   const [a, b, c, ab, ac] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-  const seen = new Set<string>();
+  /** The planes found, rounded to 4 decimals (whole numbers: this runs for every part of every model the first time a room shows it). */
+  const seen: number[] = [];
   const out: number[] = [];
   for (let t = 0; t + 2 < count; t += 3) {
     a.fromBufferAttribute(pos, idx ? idx.getX(t) : t);
@@ -86,9 +89,11 @@ function planes(g: THREE.BufferGeometry): Planes {
       ab.negate();
       d = -d;
     }
-    const key = `${ab.x.toFixed(4)},${ab.y.toFixed(4)},${ab.z.toFixed(4)},${d.toFixed(4)}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
+    const [kx, ky, kz, kd] = [Math.round(ab.x * 1e4), Math.round(ab.y * 1e4), Math.round(ab.z * 1e4), Math.round(d * 1e4)];
+    let known = false;
+    for (let i = 0; i < seen.length && !known; i += 4) known = seen[i] === kx && seen[i + 1] === ky && seen[i + 2] === kz && seen[i + 3] === kd;
+    if (known) continue;
+    seen.push(kx, ky, kz, kd);
     out.push(ab.x, ab.y, ab.z, d);
   }
   const r = g.boundingSphere!.radius;
@@ -123,8 +128,10 @@ export function solidOf(geo: THREE.BufferGeometry, matrix: THREE.Matrix4, materi
   const pl = planes(geo);
   if (pl.n.length < 12) return null;
   const n = pl.n;
+  if (!geo.boundingBox) geo.computeBoundingBox();
   return {
     inv: matrix.clone().invert(),
+    box: geo.boundingBox!.clone().applyMatrix4(matrix),
     inside: (v) => {
       if (v.distanceToSquared(pl.centre) >= pl.r2) return false;
       for (let i = 0; i < n.length; i += 4) if (n[i]! * v.x + n[i + 1]! * v.y + n[i + 2]! * v.z - n[i + 3]! > -EPS) return false;
@@ -144,7 +151,7 @@ export function solidsOf(parts: readonly LeanPart[]): Solid[] {
 }
 
 const tmp = new THREE.Vector3();
-const insideOne = (s: Solid, p: THREE.Vector3): boolean => s.inside(tmp.copy(p).applyMatrix4(s.inv));
+const insideOne = (s: Solid, p: THREE.Vector3): boolean => (s.box === undefined || s.box.containsPoint(p)) && s.inside(tmp.copy(p).applyMatrix4(s.inv));
 /** True when all three corners lie inside the solid (a convex solid then holds the whole triangle). */
 export const insideAll = (s: Solid, a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3): boolean => insideOne(s, a) && insideOne(s, b) && insideOne(s, c);
 
@@ -158,9 +165,8 @@ const inSome = (solids: readonly Solid[], p: THREE.Vector3): boolean => solids.s
  * grid over it (SAMPLE_STEP apart, corners included) inside SOME solid (two bush balls sunk into each other). Exported for the tests.
  */
 export function hiddenIn(solids: readonly Solid[], a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3): boolean {
-  if (solids.length === 0) return false;
+  if (!inSome(solids, a) || !inSome(solids, b) || !inSome(solids, c)) return false; // most triangles: a corner in the open
   if (solids.some((s) => insideAll(s, a, b, c))) return true;
-  if (!inSome(solids, a) || !inSome(solids, b) || !inSome(solids, c)) return false;
   const n = Math.min(40, Math.max(2, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / SAMPLE_STEP)));
   for (let i = 0; i <= n; i++)
     for (let j = 0; j <= n - i; j++) {

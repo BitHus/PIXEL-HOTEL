@@ -7,7 +7,7 @@
 //   skill = ui/skills/<icon id>.png, 64 px: the 7 branch emblems (skill tabs), the hearth and the 92 node icons, one hue per branch
 //           + ONE accent per node (SKILL ICONS R2: every node its own shape, fx/skillCharms3d.ts).
 import { BRANCH_RAMPS, C, METALS, type Ramp } from './iconCharms3d.ts';
-import { drinkShapeId } from './drinkCharms3d.ts';
+import { DRINK_CHARMS, drinkShapeId } from './drinkCharms3d.ts';
 import { FISH_CHARMS, fishShapeId } from './fishCharms3d.ts';
 import { CLOTHING, FOOD_TYPES, MATERIAL_TYPES, SURPRISE_TIERS, type SurpriseCarrier } from '@pixel-hotel/shared';
 
@@ -336,36 +336,7 @@ export const NODE_CHARM: Readonly<Record<string, readonly [string, string]>> = {
   delver: ['sk_torch', C.orange], war_stories: ['sk_banner', C.red], hearth_home: ['sk_fireplace', C.orange],
 };
 
-/** DRINK ICONS R9: drink id -> [vessel, mark (fx/drinkCharms3d.ts), ramp: d the drink's deeper bottom tone (goblet: its surface; flask: cork
- *  and foot), m THE DRINK (the body), l the glass rim band, a the foam]. Vessel by family: ale / beer / stout / porter = glass mug (porter moved
- *  from the flask, critic round 2), cider = a wooden mug, 24 Dec, wine / mead = goblet, the bottled tonic = flask. ONE mark per drink. */
-export const DRINK_CHARMS: Readonly<Record<string, readonly [string, string, Ramp]>> = {
-  root_ale: ['glass', 'none', { d: C.orange, m: C.amber, l: C.butter, a: C.white }],
-  briar_beer: ['glass', 'berry', { d: C.wine, m: C.rust, l: C.clay, a: C.white }],
-  pumpkin_stout: ['glass', 'pumpkin', { d: C.walnut, m: C.walnut, l: C.oak, a: C.cream }],
-  ember_stout: ['glass', 'ember', { d: C.wine, m: C.wine, l: C.orange, a: C.cream }],
-  moonmilk_porter: ['glass', 'moon', { d: C.plum, m: C.plum, l: C.orchid, a: C.cream }],
-  carrot_cider: ['pint', 'carrot', { d: C.rust, m: C.orange, l: C.amber, a: C.white }],
-  frost_cider: ['pint', 'frost', { d: C.navy, m: C.sky, l: C.cyan, a: C.white }],
-  pinewarm_cider: ['pint', 'pine', { d: C.rust, m: C.clay, l: C.sand, a: C.cream }],
-  sweetmead: ['goblet', 'none', { d: C.orange, m: C.amber, l: C.butter }],
-  nettle_wine: ['goblet', 'leaf', { d: C.forest, m: C.green, l: C.lime }],
-  glowcap_tonic: ['flask', 'none', { d: C.walnut, m: C.cyan, l: C.white }],
-  // MI-8 FIELD AND CASK
-  barley_bitter: ['glass', 'grain', { d: C.clay, m: C.amber, l: C.butter, a: C.white }],
-  harvest_porter: ['glass', 'squash', { d: C.ink, m: C.walnut, l: C.oak, a: C.cream }],
-  plum_wine: ['goblet', 'plum', { d: C.plum, m: C.wine, l: C.rose }],
-  emberroot_toddy: ['pint', 'ember_root', { d: C.wine, m: C.red, l: C.orange, a: C.butter }],
-  // LEARNING RECIPES R4 (24 Dec): two commons, four rare, two ultra rare (the only glowing head and the only drinking horn)
-  hedgerow_ale: ['glass', 'hop', { d: C.green, m: C.lime, l: C.butter, a: C.white }],
-  riverbank_cordial: ['pint', 'mint', { d: C.lime, m: C.butter, l: C.white, a: C.white }],
-  tidewater_sour: ['glass', 'kelp', { d: C.navy, m: C.sky, l: C.cyan, a: C.white }],
-  lampblack_ale: ['glass', 'coal', { d: C.night, m: C.dusk, l: C.orange, a: C.sand }],
-  golden_hive_ale: ['glass', 'comb', { d: C.amber, m: C.butter, l: C.white, a: C.cream }],
-  bramble_hop: ['pint', 'bramble', { d: C.plum, m: C.orchid, l: C.rose, a: C.white }],
-  gravelight_stout: ['glass', 'gravecap', { d: C.black, m: C.night, l: C.cyan, a: C.cyan }],
-  kings_mead: ['horn', 'royal', { d: C.orange, m: C.amber, l: C.butter }],
-};
+export { DRINK_CHARMS };
 /** Every drink has the plain icon and the three cask tiers (<id>_aged | _vintage | _reserve). */
 export const DRINK_ICON_TIERS = ['fresh', 'aged', 'vintage', 'reserve'] as const;
 /** The sheet-first variants of the beer (dev only: three-icons.html?set=beer; written to art-src, never shipped). */

@@ -227,9 +227,7 @@ export function mergeInto(meshes: readonly THREE.Mesh[], into: THREE.Object3D, o
     nrm.crossVectors(ab.subVectors(b, a), ac.subVectors(c, a)).applyMatrix3(normals);
     const len = nrm.length();
     if (front && len >= 1e-12 && nrm.y / len < DOWN_CULL_NY) return false;
-    if (solids.length === 0) return true;
-    const near = solids.filter((x) => x.at.distanceToSquared(a) < x.r2 || x.at.distanceToSquared(b) < x.r2 || x.at.distanceToSquared(c) < x.r2).map((x) => x.solid);
-    return !hiddenIn(near, a, b, c);
+    return !hiddenIn(solids, a, b, c); // each solid knows its own box: a far one says no at once
   };
   const groups = new Map<string, { mat: THREE.Material; cast: boolean; receive: boolean; geos: THREE.BufferGeometry[]; tiles: string[] }>();
   const proxies = new Map<THREE.Side, THREE.BufferGeometry[]>();
@@ -326,19 +324,16 @@ export function mergeInto(meshes: readonly THREE.Mesh[], into: THREE.Object3D, o
   return out;
 }
 
-/** HOTEL 13 DEC lean: the loose (not baked) convex opaque parts of a batch, in the batch's space, with a bounding ball to skip far ones. */
-function looseSolids(meshes: readonly THREE.Mesh[], inv: THREE.Matrix4): { solid: Solid; at: THREE.Vector3; r2: number }[] {
-  const out: { solid: Solid; at: THREE.Vector3; r2: number }[] = [];
+/** HOTEL 13 DEC lean: the loose (not baked) convex opaque parts of a batch, in the batch's space. */
+function looseSolids(meshes: readonly THREE.Mesh[], inv: THREE.Matrix4): Solid[] {
+  const out: Solid[] = [];
   const m = new THREE.Matrix4();
   for (const o of meshes) {
     const g = o.geometry as THREE.BufferGeometry;
     if (hasLean(g)) continue;
     m.multiplyMatrices(inv, o.matrixWorld);
     const solid = solidOf(g, m, o.material as THREE.Material);
-    if (!solid) continue;
-    if (!g.boundingSphere) g.computeBoundingSphere();
-    const ball = g.boundingSphere!.clone().applyMatrix4(m);
-    out.push({ solid, at: ball.center, r2: ball.radius * ball.radius });
+    if (solid) out.push(solid);
   }
   return out;
 }

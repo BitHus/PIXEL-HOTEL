@@ -22,9 +22,9 @@ import {
 import type { Toast } from '../../ui/toast.ts';
 import type { RealmFx } from './realmFx.ts';
 import type { RealmWalker } from './realmWalker.ts';
+import { CAN_TOOL } from './realmTools.ts';
 
-/** The realm tool id of the watering can (never an item id: the realm input's tool string while the can is in hand). */
-export const CAN_TOOL = '@can';
+export { CAN_TOOL };
 
 /** While it rains, the realm asks the API to rain on the plants at most this often (a plant may reach its next stage meanwhile). */
 export const RAIN_POLL_MS = 20_000;
