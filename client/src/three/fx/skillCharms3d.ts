@@ -55,7 +55,6 @@ const TORSO: readonly Pt[] = [
   [-0.6, 0.75], [-0.3, 0.8], [0, 0.62], [0.3, 0.8], [0.6, 0.75], [0.7, 0.2], [0.55, -0.45], [0.3, -0.8], [-0.3, -0.8], [-0.55, -0.45], [-0.7, 0.2],
 ];
 const FEATHER: readonly Pt[] = [[0, -1], [0.1, -0.6], [0.38, -0.2], [0.42, 0.3], [0.25, 0.75], [0, 1.0], [-0.2, 0.7], [-0.32, 0.2], [-0.28, -0.3], [-0.08, -0.6]];
-const ZED: readonly Pt[] = [[-0.2, 0.2], [0.2, 0.2], [0.2, 0.1], [-0.06, -0.1], [0.2, -0.1], [0.2, -0.2], [-0.2, -0.2], [-0.2, -0.1], [0.06, 0.1], [-0.2, 0.1]];
 const BOLT: readonly Pt[] = [[0.15, 1.0], [-0.5, -0.05], [-0.02, -0.05], [-0.25, -1.0], [0.5, 0.15], [0.02, 0.15], [0.3, 1.0]];
 const TAIL: readonly Pt[] = [[-0.15, 0], [0.15, 0], [0.15, -0.9], [0, -0.74], [-0.15, -0.9]];
 const SPADE: readonly Pt[] = [[-0.3, 0], [0.3, 0], [0.32, 0.45], [0, 0.95], [-0.32, 0.45]];
@@ -68,7 +67,8 @@ const PICK_HEAD: readonly Pt[] = [
 /** A heater shield: flat-ish top, straight sides, curving to a point at the bottom. */
 const SHIELD: readonly Pt[] = [[-0.78, 0.85], [0, 0.95], [0.78, 0.85], [0.78, 0.1], ...arc(-0.62, 0.1, 1.4, 0, -1.11, 10), ...arc(0.62, 0.1, 1.4, PI + 1.11, PI, 10).slice(1)];
 const PICK_TIP: readonly Pt[] = [[0.66, 0.1], [1.08, -0.12], [0.64, -0.06]];
-const glint = (c: string, s: number, p: V3): Part => ({ geo: ext(star(4, 0.3 * s, 0.08 * s), 0.06, 0.02), c, p });
+/** A round spark (26 Dec, owner's hard rule: no stars, crosses, letters or emblems on a picture; the four-point glints are gone). */
+const spark = (c: string, s: number, p: V3): Part => ({ geo: sp(0.12 * s), c, p });
 
 /** A mug at (x, z) (body ramp m, band d, foam l, handle d). */
 function mugAt(k: Ramp, x: number, z: number, y = 0, s = 1): Part[] {
@@ -317,7 +317,7 @@ export const SKILL_SHAPES: Record<string, Shape> = {
     { geo: cy(0.5, 0.5, 0.45, 24), c: k.m, p: [0, -0.35, 0] },
     { geo: sp(0.4), c: k.l, p: [-0.3, 0.2, 0] }, { geo: sp(0.45), c: k.l, p: [0.15, 0.32, 0] }, { geo: sp(0.38), c: k.l, p: [0, 0.2, 0.3] },
     { geo: to(0.5, 0.06), c: k.d, p: [0, -0.55, 0], r: [PI / 2, 0, 0] },
-    { geo: ext(star(5, 0.2, 0.09), 0.06, 0.02), c: A(k), p: [0.33, -0.32, 0.4], r: [0, 0.7, 0] },
+    { geo: to(0.5, 0.05), c: A(k), p: [0, -0.2, 0], r: [PI / 2, 0, 0] },
   ] },
 
   // ---- farm ----
@@ -339,9 +339,9 @@ export const SKILL_SHAPES: Record<string, Shape> = {
     ...([[0.62, -0.62], [0.78, -0.4], [0.5, -0.82]] as const).map(([x, y], i): Part => ({ geo: sp(0.09), c: k.d, p: [x, y, 0.1], s: [0.8, 1.2, 0.6], r: [0, 0, i] })),
   ] },
   // SKILL ICONS R3 (owner 4 Dec): the old fist (a sand block with a green stick across) read as a hot dog in a bun. Now a FRONT-ON
-  // fist: four knuckles in a row, the thumb folded across them, a green sleeve cuff, and a cream impact burst behind it (a punch).
+  // fist: four knuckles in a row, the thumb folded across them, a green sleeve cuff, and three short cream knock lines above it (a punch).
   sk_fist: { pose: 'face', parts: (k) => [
-    { geo: ext(star(8, 1.15, 0.72), 0.08, 0.03), c: k.l, p: [0.05, 0.12, -0.45], r: [0, 0, 0.2] },
+    ...[-0.62, 0, 0.62].map((a): Part => ({ geo: rb(0.13, 0.34, 0.12, 0.05), c: k.l, p: [-Math.sin(a) * 1.05, 0.02 + Math.cos(a) * 1.05, 0], r: [0, 0, a] })),
     { geo: rb(1.04, 0.78, 0.6, 0.26), c: A(k), p: [0, -0.02, 0] },
     ...[-0.39, -0.13, 0.13, 0.39].map((x, i): Part => ({ geo: rb(0.25, 0.42, 0.62, 0.12), c: A(k), p: [x, 0.34 - (i === 0 || i === 3 ? 0.04 : 0), 0.06] })),
     ...[-0.26, 0, 0.26].map((x): Part => ({ geo: rb(0.025, 0.3, 0.05, 0.01), c: k.d, p: [x, 0.36, 0.38] })),
@@ -367,7 +367,10 @@ export const SKILL_SHAPES: Record<string, Shape> = {
     { geo: rb(0.05, 0.6, 0.05, 0.02), c: k.d, p: [-0.4, -0.2, 0.2], r: [0, 0, 0.45] },
     { geo: rb(0.05, 0.6, 0.05, 0.02), c: k.d, p: [0.4, -0.2, 0.2], r: [0, 0, -0.45] },
     { geo: sp(0.15), c: k.l, p: [-0.5, 0.02, 0.15], s: [0.7, 1, 0.4] },
-    { geo: ext(star(4, 0.36, 0.1), 0.1, 0.03), c: A(k), p: [0, 0.55, 0.1] },
+    // the new shoot the two seeds make together
+    { geo: rb(0.09, 0.7, 0.09, 0.03), c: k.d, p: [0, 0.3, 0] },
+    { geo: sp(0.24), c: A(k), p: [-0.2, 0.72, 0.05], s: [1.1, 0.6, 0.4], r: [0, 0, -0.6] },
+    { geo: sp(0.24), c: A(k), p: [0.2, 0.72, 0.05], s: [1.1, 0.6, 0.4], r: [0, 0, 0.6] },
   ] },
   sk_rake: { pose: 'face', parts: (k) => [
     ...line(-0.85, -0.85, 0.45, 0.45, 0.15, k.d),
@@ -380,14 +383,13 @@ export const SKILL_SHAPES: Record<string, Shape> = {
       return { geo: ext(xf(HEART, 0.42), 0.12, 0.06), c: i === 1 ? k.l : k.m, p: [Math.cos(a) * 0.36, Math.sin(a) * 0.36 + 0.12, 0], r: [0, 0, a - PI / 2] };
     }),
     { geo: rb(0.1, 0.7, 0.1, 0.04), c: k.d, p: [0.12, -0.6, 0], r: [0, 0, 0.3] },
-    glint(A(k), 1, [0.72, 0.72, 0.12]),
   ] },
   sk_leafbook: { pose: 'stand', turn: 0.5, parts: (k) => [
     { geo: rb(1.0, 1.3, 0.36, 0.07), c: k.m },
     { geo: rb(0.9, 1.18, 0.3, 0.03), c: k.l, p: [0.08, 0, 0] },
     { geo: rb(0.18, 1.34, 0.4, 0.07), c: k.d, p: [-0.46, 0, 0] },
-    { geo: sp(0.25), c: A(k), p: [0.06, 0.1, 0.19], s: [0.6, 1.15, 0.25], r: [0, 0, -0.5] },
-    { geo: rb(0.04, 0.42, 0.04, 0.01), c: k.d, p: [0.06, 0.08, 0.24], r: [0, 0, -0.5] },
+    // 26 Dec: a brass clasp instead of the leaf mark on the cover
+    { geo: rb(0.4, 0.16, 0.42, 0.04), c: A(k), p: [0.36, 0.08, 0.01] },
     { geo: rb(0.12, 0.4, 0.04, 0.02), c: k.d, p: [0.25, -0.75, 0.1] },
   ] },
   sk_picketfence: { pose: 'stand', parts: (k) => [
@@ -423,7 +425,7 @@ export const SKILL_SHAPES: Record<string, Shape> = {
     { geo: ext([...arc(0, -1.6, 1.6, 0.35, PI - 0.35, 20)], 0.3, 0.06), c: k.m, p: [0, 0, 0] },
     { geo: ext([...arc(0, -1.7, 1.2, 0.5, PI - 0.5, 14)], 0.3, 0.05), c: k.d, p: [-0.7, -0.05, -0.1] },
     { geo: ext(xf(MOON, 0.78), 0.16, 0.06), c: A(k), p: [0.25, 0.4, 0.05] },
-    glint(k.l, 0.6, [-0.7, 0.55, 0.05]), glint(k.l, 0.45, [-0.3, 0.9, 0.05]),
+    
   ] },
   sk_bobber: { pose: 'stand', parts: (k) => [
     { geo: cy(1.0, 1.0, 0.04, 32), c: k.m, p: [0, -0.3, 0] },
@@ -483,7 +485,6 @@ export const SKILL_SHAPES: Record<string, Shape> = {
     { geo: sp(0.2), c: k.d, p: [0, 0, 0.26], s: [1, 1, 0.4] },
     { geo: to(0.86, 0.07, PI), c: k.d, p: [0, -0.08, 0.05], s: [1, 0.62, 1] },
     ...[-0.45, 0, 0.45].map((x): Part => ({ geo: rb(0.07, 0.22, 0.06, 0.03), c: k.d, p: [x, 0.58 - Math.abs(x) * 0.18, 0.05], r: [0, 0, -x * 0.8] })),
-    glint(A(k), 1, [0.78, 0.6, 0.15]),
   ] },
   sk_trophy: { pose: 'stand', turn: 0.1, parts: (k) => [
     { geo: cy(0.6, 0.45, 0.5, 28), c: A(k), p: [0, 0.48, 0] },
@@ -538,7 +539,7 @@ export const SKILL_SHAPES: Record<string, Shape> = {
     ], -0.62),
     { geo: ic(0.5), c: k.d, p: [1.2, -0.62, -0.1], s: [1.35, 0.8, 1], flat: true },
     { geo: ic(0.26), c: k.m, p: [0.85, -0.78, 0.25], r: [1, 2, 0], flat: true },
-    glint(A(k), 1.25, [1.62, 0.12, 0.3]), glint(A(k), 0.85, [0.72, -0.12, 0.3]),
+    spark(A(k), 1.25, [1.62, 0.12, 0.3]), spark(A(k), 0.85, [0.72, -0.12, 0.3]),
   ] },
   sk_lantern: { pose: 'stand', parts: (k) => [
     { geo: rb(0.7, 0.8, 0.7, 0.1), c: A(k), p: [0, -0.15, 0] },
@@ -552,7 +553,6 @@ export const SKILL_SHAPES: Record<string, Shape> = {
     { geo: ic(0.75), c: k.m, s: [1.2, 0.8, 1], flat: true },
     { geo: ic(0.42), c: k.d, p: [-0.45, -0.25, -0.2], flat: true },
     ...([[0.3, 0.38, 0.3], [-0.25, 0.35, 0.35], [0.5, 0.0, 0.5], [-0.05, 0.05, 0.75]] as const).map(([x, y, z], i): Part => ({ geo: ic(i % 2 ? 0.17 : 0.22), c: A(k), p: [x, y, z], r: [i, i * 2, 0], flat: true })),
-    glint(k.l, 1.1, [0.55, 0.75, 0.3]), glint(k.l, 0.7, [-0.55, 0.65, 0.3]),
   ] },
   // ICONS R12 (critic: the long dark sole with a row of white dots read as a rail): a sole no longer than the foot, a heel, laces on the
   // shaft and hobnails as short silver SPIKES pointing down under sole and heel (a cleated boot, not a track).
@@ -585,7 +585,7 @@ export const SKILL_SHAPES: Record<string, Shape> = {
       { geo: rb(0.14, 0.54, 0.54, 0.05), c: k.l, p: [-0.44, 0.68, 0] },
       { geo: rb(0.14, 0.54, 0.54, 0.05), c: k.l, p: [0.44, 0.68, 0] },
     ], -0.785),
-    glint(A(k), 1.1, [0.95, 0.95, 0.1]), glint(A(k), 0.8, [-0.05, 1.05, 0.1]),
+    spark(A(k), 1.1, [0.95, 0.95, 0.1]), spark(A(k), 0.8, [-0.05, 1.05, 0.1]),
   ] },
   sk_goldpan: { pose: 'stand', turn: 0.2, parts: (k) => [
     { geo: cy(0.98, 0.62, 0.3, 32), c: k.m, p: [0, -0.2, 0] },
@@ -612,7 +612,7 @@ export const SKILL_SHAPES: Record<string, Shape> = {
     { geo: sp(0.68), c: k.d, p: [0, -0.15, 0] },
     { geo: cy(0.22, 0.24, 0.2, 16), c: k.m, p: [0, 0.55, 0] },
     { geo: cy(0.04, 0.04, 0.38, 6), c: k.l, p: [0.12, 0.78, 0], r: [0, 0, -0.5] },
-    { geo: ext(star(5, 0.26, 0.11), 0.08, 0.02), c: A(k), p: [0.24, 0.98, 0.05], r: [0, 0.6, 0] },
+    { geo: ext(xf(FLAME, 0.4), 0.12, 0.04), c: A(k), p: [0.24, 1.05, 0.05], r: [0, 0.6, 0] },
     { geo: sp(0.18), c: k.l, p: [-0.25, 0.1, 0.45], s: [1, 1, 0.5] },
   ] },
   sk_gemcut: { pose: 'stand', turn: 0.3, parts: (k) => [
@@ -674,7 +674,6 @@ export const SKILL_SHAPES: Record<string, Shape> = {
     { geo: cy(0.2, 0.17, 0.22, 16), c: k.d, p: [0, 0.72, 0] },
     { geo: to(0.21, 0.05), c: k.m, p: [0, 0.3, 0], r: [PI / 2, 0, 0] },
     { geo: sp(0.16), c: k.l, p: [-0.28, -0.08, 0.42], s: [0.8, 1.1, 0.5] },
-    { geo: ext(xf(HEART, 0.32), 0.08, 0.03), c: k.m, p: [0.08, -0.35, 0.6] },
   ] },
   sk_skull: { pose: 'stand', turn: 0.55, parts: (k) => [
     { geo: sp(0.62), c: k.l, p: [0, 0.15, 0] },
@@ -719,13 +718,13 @@ export const SKILL_SHAPES: Record<string, Shape> = {
     { geo: co(0.1, 0.3, 8), c: A(k), p: [0.35, 0.35, 0.48], r: [PI / 2, 0, 0] },
   ] },
   // SKILL ICONS R3 (4 Dec audit): the purple helm read as a bin at 36 px. Guardian (more max hp, a keystone) = a heater SHIELD: dark rim,
-  // orchid face, a red cross, a cream boss. Nothing else in the set is a shield.
+  // orchid face, a big round boss and four rivets (26 Dec: the cross is gone). Nothing else in the set is a shield.
   sk_helm: { pose: 'face', parts: (k) => [
     { geo: ext(SHIELD, 0.2, 0.06), c: k.d, p: [0, 0, -0.06] },
     { geo: ext(xf(SHIELD, 0.84, 0, 0.06), 0.2, 0.05), c: k.m, p: [0, 0, 0.04] },
-    { geo: rb(0.22, 1.5, 0.12, 0.05), c: A(k), p: [0, 0.0, 0.17] },
-    { geo: rb(1.06, 0.22, 0.12, 0.05), c: A(k), p: [0, 0.1, 0.17] },
-    { geo: sp(0.16), c: k.l, p: [0, 0.1, 0.24], s: [1, 1, 0.6] },
+    { geo: sp(0.36), c: k.l, p: [0, 0.14, 0.14], s: [1, 1, 0.5] },
+    { geo: sp(0.24), c: A(k), p: [0, 0.14, 0.28], s: [1, 1, 0.5] },
+    ...([[-0.48, 0.58], [0.48, 0.58], [-0.42, -0.24], [0.42, -0.24]] as const).map(([x, y]): Part => ({ geo: sp(0.09), c: k.l, p: [x, y, 0.17] })),
   ] },
   sk_brokenbone: { pose: 'face', parts: (k) => [
     { geo: rb(0.7, 0.26, 0.26, 0.12), c: k.l, p: [-0.45, -0.25, 0], r: [0, 0, 0.5] },
@@ -734,7 +733,7 @@ export const SKILL_SHAPES: Record<string, Shape> = {
     { geo: rb(0.7, 0.26, 0.26, 0.12), c: k.l, p: [0.45, 0.3, 0], r: [0, 0, 0.5] },
     { geo: sp(0.21), c: k.l, p: [0.82, 0.37, 0] }, { geo: sp(0.21), c: k.l, p: [0.68, 0.6, 0] },
     { geo: co(0.13, 0.2, 5), c: k.l, p: [0.12, 0.1, 0], r: [0, 0, 2.07] },
-    { geo: ext(star(6, 0.34, 0.14), 0.08, 0.02), c: A(k), p: [0, 0.03, -0.12] },
+    { geo: ic(0.1), c: A(k), p: [-0.22, 0.3, 0.1], flat: true }, { geo: ic(0.1), c: A(k), p: [0.24, -0.2, 0.1], flat: true },
     { geo: ic(0.07), c: k.m, p: [-0.05, 0.4, 0.1], flat: true }, { geo: ic(0.06), c: k.m, p: [0.15, -0.38, 0.1], flat: true },
   ] },
 
@@ -745,7 +744,7 @@ export const SKILL_SHAPES: Record<string, Shape> = {
     { geo: ext(star(16, 0.75, 0.6), 0.12, 0.03), c: k.m, p: [0, 0.2, 0] },
     { geo: to(0.5, 0.05), c: k.d, p: [0, 0.2, 0.1] },
     { geo: cy(0.46, 0.46, 0.14, 32), c: k.l, p: [0, 0.2, 0.06], r: [PI / 2, 0, 0] },
-    { geo: ext([[-0.22, -0.2], [0.22, -0.2], [0.22, 0.04], [0, 0.24], [-0.22, 0.04]], 0.06, 0.02), c: A(k), p: [0, 0.2, 0.16] },
+    { geo: sp(0.26), c: A(k), p: [0, 0.2, 0.12], s: [1, 1, 0.5] },
   ] },
   sk_basket: { pose: 'stand', turn: 0.3, parts: (k) => [
     { geo: rb(1.3, 0.6, 0.85, 0.14), c: k.m, p: [0, -0.42, 0] },
@@ -804,8 +803,7 @@ export const SKILL_SHAPES: Record<string, Shape> = {
     { geo: cy(0.08, 0.25, 0.7, 20), c: k.m, p: [0.28, 0.42, 0], r: [0, 0, -1.15] },
     { geo: to(0.42, 0.05), c: k.d, p: [0, -0.2, 0], r: [PI / 2, 0, 0] },
     { geo: sp(0.19), c: k.l, p: [0.66, 0.4, 0] },
-    { geo: ext(ZED, 0.08, 0.02), c: A(k), p: [-0.5, 0.55, 0.2] },
-    { geo: ext(xf(ZED, 0.65), 0.08, 0.02), c: A(k), p: [-0.2, 0.92, 0.2] },
+    { geo: to(0.36, 0.05), c: A(k), p: [0.02, 0.1, 0], r: [PI / 2, 0, 0] },
   ] },
   sk_glasses: { pose: 'face', parts: (k) => [
     ...[-0.46, 0.46].flatMap((x): Part[] => [
@@ -825,12 +823,13 @@ export const SKILL_SHAPES: Record<string, Shape> = {
     ...[[-0.5, -0.38], [0.5, -0.38], [-0.5, 0.38], [0.5, 0.38]].map(([x, z]): Part => ({ geo: sp(0.1), c: k.d, p: [x!, -0.72, z!] })),
   ] },
   sk_compassrose: { pose: 'face', parts: (k) => [
-    { geo: ext(star(4, 0.98, 0.24), 0.14, 0.04), c: k.m },
-    { geo: ext(star(4, 0.6, 0.18), 0.1, 0.03), c: k.d, p: [0, 0, -0.04], r: [0, 0, PI / 4] },
-    { geo: to(0.5, 0.05), c: k.l, p: [0, 0, 0.06] },
-    { geo: ext([[-0.16, 0], [0.16, 0], [0, 0.88]], 0.06, 0.02), c: A(k), p: [0, 0, 0.12] },
-    { geo: ext([[-0.16, 0], [0, -0.88], [0.16, 0]], 0.06, 0.02), c: k.l, p: [0, 0, 0.12] },
-    { geo: sp(0.1), c: k.d, p: [0, 0, 0.18] },
+    // 26 Dec: a pocket compass (case, cream dial, one needle); the pointed rose read as a star
+    { geo: cy(0.8, 0.8, 0.2, 32), c: k.d, p: [0, -0.08, -0.06], r: [PI / 2, 0, 0] },
+    { geo: to(0.72, 0.13), c: k.m, p: [0, -0.08, 0.04] },
+    { geo: cy(0.64, 0.64, 0.1, 32), c: k.l, p: [0, -0.08, 0.02], r: [PI / 2, 0, 0] },
+    { geo: to(0.16, 0.06), c: k.m, p: [0, 0.94, 0] },
+    { geo: ext([[-0.17, 0], [0.17, 0], [0, 0.56]], 0.06, 0.02), c: A(k), p: [0, -0.08, 0.12], r: [0, 0, -0.6] },
+    { geo: ext([[-0.17, 0], [0, -0.56], [0.17, 0]], 0.06, 0.02), c: C.slate, p: [0, -0.08, 0.12], r: [0, 0, -0.6] },
   ] },
   sk_parcel: { pose: 'stand', turn: 0.4, parts: (k) => [
     { geo: rb(1.0, 0.8, 1.0, 0.08), c: k.m, p: [0, -0.3, 0] },
@@ -886,7 +885,9 @@ export const SKILL_SHAPES: Record<string, Shape> = {
     { geo: rb(1.3, 0.08, 0.08, 0.03), c: k.d, p: [0.05, 0.88, 0] },
     { geo: ext(BANNER, 0.06, 0.02), c: A(k), p: [0, 0, 0.04] },
     { geo: rb(1.12, 0.1, 0.1, 0.03), c: k.m, p: [0.05, 0.8, 0.08] },
-    { geo: ext(star(5, 0.25, 0.1), 0.05, 0.02), c: k.l, p: [0.05, 0.3, 0.1] },
+    // 26 Dec: a plain cloth with a woven band, no star
+    { geo: rb(1.1, 0.16, 0.08, 0.02), c: k.l, p: [0.05, 0.42, 0.06] },
+    { geo: rb(1.1, 0.08, 0.08, 0.02), c: k.l, p: [0.05, 0.18, 0.06] },
   ] },
   sk_fireplace: { pose: 'stand', turn: 0.5, parts: (k) => [
     { geo: rb(1.5, 1.2, 0.5, 0.08), c: k.m, p: [0, -0.2, -0.1] },

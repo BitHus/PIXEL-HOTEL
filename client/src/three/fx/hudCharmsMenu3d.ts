@@ -3,7 +3,7 @@
 // black silhouette at 24 px: one big shape, at most one emblem on it. Also the R14 weak ones: the bag is now a tall BACKPACK (light body,
 // dark flap, two buckles, a pocket) instead of a low briefcase, the workshop anvil is silver on an oak stump with a glowing bar, the house
 // is taller and fills its tile.
-import { C, arc, co, cy, ext, rb, sp, star, to, xf, type Part, type Shape } from './charmGeo.ts';
+import { C, arc, co, cy, ext, rb, sp, to, xf, type Part, type Shape } from './charmGeo.ts';
 
 type P2 = readonly [number, number];
 
@@ -122,14 +122,12 @@ function bigSmile(): Part[] {
   ];
 }
 
-// EMOTE WHEEL (sleep): a butter crescent moon with two small stars.
+// EMOTE WHEEL (sleep): a plain butter crescent moon (26 Dec: no stars).
 const MOON: readonly P2[] = [...arc(0, 0, 0.82, Math.PI * 0.32, Math.PI * 1.68, 22), ...arc(0.36, 0.06, 0.62, Math.PI * 1.55, Math.PI * 0.45, 18).slice(1, -1)];
 function moon(): Part[] {
   return [
     { geo: ext(MOON, 0.26, 0.08), c: C.butter, p: [-0.12, 0, 0] },
-    { geo: ext(star(4, 0.26, 0.09), 0.1, 0.03), c: C.white, p: [0.56, 0.48, 0.05] },
-    { geo: ext(star(4, 0.17, 0.06), 0.1, 0.03), c: C.cream, p: [0.66, -0.2, 0.05] },
-    { geo: sp(0.06), c: C.cream, p: [0.3, 0.86, 0.05] },
+    ...([[-0.62, 0.22, 0.11], [-0.5, -0.36, 0.14], [-0.12, -0.6, 0.09]] as const).map(([x, y, r]): Part => ({ geo: sp(r), c: C.amber, p: [x - 0.12, y, 0.18], s: [1, 1, 0.4] })), // three dents
   ];
 }
 
@@ -162,7 +160,8 @@ function lantern(): Part[] {
   ];
 }
 
-// OPEN / SHUT: the hanging tavern sign (bar, two cords, a board); OPEN = green board with a foaming mug, SHUT = wine board with a padlock.
+// OPEN / SHUT: the hanging tavern sign (bar, two cords, a board); OPEN = a plain green board, SHUT = a wine board with a plank
+// nailed across (26 Dec, owner's hard rule: no emblems on a sign).
 function sign(open: boolean): Part[] {
   const out: Part[] = [
     { geo: cy(0.07, 0.07, 1.9, 10), c: C.walnut, p: [0, 0.78, -0.04], r: [0, 0, Math.PI / 2] },
@@ -173,23 +172,11 @@ function sign(open: boolean): Part[] {
     { geo: rb(1.8, 1.1, 0.16, 0.1), c: C.walnut, p: [0, -0.1, 0] },
     { geo: rb(1.56, 0.86, 0.06, 0.05), c: open ? C.green : C.wine, p: [0, -0.1, 0.08] },
   ];
-  if (open) {
+  if (!open) {
     out.push(
-      { geo: rb(0.44, 0.52, 0.12, 0.08), c: C.amber, p: [-0.04, -0.18, 0.16] },
-      { geo: to(0.15, 0.05, Math.PI), c: C.amber, p: [0.19, -0.16, 0.16], r: [0, 0, -Math.PI / 2] },
-      { geo: rb(0.44, 0.04, 0.13, 0.02), c: C.clay, p: [-0.04, -0.3, 0.17] },
-      { geo: sp(0.14), c: C.cream, p: [-0.16, 0.12, 0.18], s: [1, 0.8, 0.5] },
-      { geo: sp(0.15), c: C.cream, p: [0.04, 0.15, 0.18], s: [1, 0.8, 0.5] },
-      { geo: sp(0.11), c: C.white, p: [0.14, 0.1, 0.2], s: [1, 0.8, 0.5] },
-    );
-  } else {
-    out.push(
-      { geo: to(0.15, 0.06, Math.PI), c: C.silver, p: [0, 0.0, 0.14] },
-      { geo: cy(0.06, 0.06, 0.1, 8), c: C.silver, p: [-0.15, -0.04, 0.14] },
-      { geo: cy(0.06, 0.06, 0.1, 8), c: C.silver, p: [0.15, -0.04, 0.14] },
-      { geo: rb(0.5, 0.4, 0.14, 0.08), c: C.amber, p: [0, -0.26, 0.17] },
-      { geo: sp(0.05), c: C.ink, p: [0, -0.22, 0.25] },
-      { geo: rb(0.04, 0.1, 0.04, 0.01), c: C.ink, p: [0, -0.3, 0.25] },
+      { geo: rb(1.96, 0.32, 0.12, 0.05), c: C.oak, p: [0, -0.1, 0.2], r: [0, 0, 0.3] },
+      { geo: sp(0.06), c: C.silver, p: [-0.74, -0.32, 0.27] },
+      { geo: sp(0.06), c: C.silver, p: [0.74, 0.12, 0.27] },
     );
   }
   return out;

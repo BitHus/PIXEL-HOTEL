@@ -1,8 +1,8 @@
-// Skill icons (SK-7, artist batch of 20 Nov): 99 PixelLab pictures of 32 x 32 in client/src/assets/ui/skills/<icon id>.png
-// (one per node icon id in shared/data/skills.json, plus branch_<branch> emblems and hearth). Whole pixels, nearest-neighbour (the .slot-icon / .skill-emblem rules).
+// Skill icons: 99 real 32 px pixel pictures in client/src/assets/ui/pixel/skills/<icon id>.png (26 Dec, art-src/ui-icons/knoppen-26dec/build.py,
+// from the 3D charms of fx/skillCharms3d.ts): one per node icon id in shared/data/skills.json, plus branch_<branch> and hearth.
 // A node without a picture here falls back to an existing pixel icon in skillsPanel.ts.
 
-const URLS = import.meta.glob('../assets/ui/skills/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const URLS = import.meta.glob('../assets/ui/pixel/skills/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const ART: Record<string, string> = {};
 for (const [path, url] of Object.entries(URLS)) ART[path.slice(path.lastIndexOf('/') + 1, -4)] = url;
 

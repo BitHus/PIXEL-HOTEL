@@ -20,3 +20,6 @@
 }
 @keyframes b0-rainbow { to { background-position: 300% 300%; } }
 @media (prefers-reduced-motion: reduce) { #ui .slot.rank-legendary::before { animation: none; } }
+
+/* 26 Dec: the skill pictures and branch emblems are real 32 px pixels now (ui/skillIcons.ts), never blurred. */
+#ui .skill-emblem, #ui .skills-panel .slot-icon { image-rendering: pixelated !important; }
