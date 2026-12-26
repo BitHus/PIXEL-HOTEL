@@ -326,9 +326,9 @@ export const HELD_REST: Partial<Record<HeldId, { readonly turn: THREE.Quaternion
   mug: { turn: turned(0, -0.42, 0), stay: true },
   plate: { turn: turned(0, -0.1, 0), stay: true },
   can: { turn: turned(0, -1.95, 0) },
-  bucket: { turn: turned(0, -Math.PI / 2, 0) },
-  bucket_full: { turn: turned(0, -Math.PI / 2, 0) },
-  lantern: { turn: turned(0, -Math.PI / 2 + 0.4, 0) },
+  bucket: { turn: turned(0, -0.75, 0) },
+  bucket_full: { turn: turned(0, -0.75, 0) },
+  lantern: { turn: turned(0, -0.75, 0) },
   helmet: { turn: turned(0, -0.3, 0), stay: true },
   lute: { turn: turned(0, -0.3, -0.12) },
   knitting: { turn: turned(0, -0.45, 0), stay: true },
@@ -345,8 +345,11 @@ export const TOOL_FIST = 1.52;
 export const ROD_FIST = 1.35;
 export const HOLD_FIST = 1.35;
 export const SWORD_FIST = 1.25;
+/** Things that hang by a thin bar, or lie on the open hand: the hand keeps its own size (grown, it swallowed the handle and read as a ball on the lantern). */
+const BAR_FIST = 1.05;
+const BAR_HELD: readonly HoldId[] = ['lantern', 'bucket', 'can', 'helmet'];
 /** How big the mitten closes round this thing. */
-export const fistOf = (id: HeldId | null): number => (id === null ? 1 : STRIKE_TOOLS.includes(id) ? TOOL_FIST : isSword(id) ? SWORD_FIST : id === 'rod' ? ROD_FIST : holdOf(id) ? HOLD_FIST : 1);
+export const fistOf = (id: HeldId | null): number => (id === null ? 1 : STRIKE_TOOLS.includes(id) ? TOOL_FIST : isSword(id) ? SWORD_FIST : id === 'rod' ? ROD_FIST : BAR_HELD.includes(holdOf(id)!) ? BAR_FIST : holdOf(id) ? HOLD_FIST : 1);
 
 /** The name of the tip marker inside a held model (Object3D.getObjectByName). */
 export const HELD_TIP = 'heldTip';
