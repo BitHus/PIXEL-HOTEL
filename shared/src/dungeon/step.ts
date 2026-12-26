@@ -880,7 +880,7 @@ function deeper(r: DungeonRun, shaft: MineShaft | null = null): void {
     ? r.dig.cave
       ? isHollowDepth(r.floor + 1)
         ? generateHollow(r.seed, r.floor + 1)
-        : critters(withOreSizes(withVeinHearts(withShaft(caveFloor(r.seed, r.floor + 1, r.seam ?? null, r.pockets === true), r.seed, r.floor + 1, shaft), r.seed, r.floor + 1, r.dig.hearts !== undefined), r.seed, r.floor + 1, r.dig.sizes !== undefined))
+        : critters(withOreSizes(withVeinHearts(withShaft(caveFloor(r.seed, r.floor + 1, r.seam ?? null, r.pockets === true, r.varied === true), r.seed, r.floor + 1, shaft), r.seed, r.floor + 1, r.dig.hearts !== undefined), r.seed, r.floor + 1, r.dig.sizes !== undefined))
       : generateDigMine(r.seed, r.floor + 1)
     : null;
   let plan = digPlan ?? generateFloor(r.seed, r.floor + 1, r.round);

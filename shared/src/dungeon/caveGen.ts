@@ -43,6 +43,9 @@ import {
   MINE_SEAM_NODES_MIN,
   MINE_SEAM_TRIES,
 } from '../config.ts';
+import { MINE_DAY_ONE_MULT, MINE_DAY_VEIN, MINE_PLAN_CELLS } from '../config/mine.ts';
+import { mineShapeOf, planCaves } from './cavePlans.ts';
+import { mineDayOf, mineMoodOf } from './mineVariety.ts';
 import type { MineSeam } from './mineSeam.ts';
 import { rngInt, rngPick } from '../rng.ts';
 import type { Rng } from '../types.ts';
@@ -88,6 +91,13 @@ export const caveOreShare = (depth: number): number => Math.min(CAVE_ORE_SHARE_M
 
 /** A ROCK node (may hide the ladder): a filler kind (stone, dirt, clay), never hard, ore or rare. */
 export const isRockKind = (kind: MineBlockId | ''): boolean => kind !== '' && getMineBlock(kind).filler === true && !getMineBlock(kind).hard;
+
+/** Water is 'bedrock' to every rule; while rooms and veins are cut into the ROCK it counts as something no one digs. */
+export const maskWater = (kinds: readonly (MineBlockId | '')[], water: readonly number[] | undefined): (MineBlockId | '')[] => {
+  const out = kinds.slice();
+  for (const i of water ?? []) out[i] = 'hollow_chest';
+  return out;
+};
 
 function shuffled<T>(rng: Rng, list: readonly T[]): T[] {
   const a = list.slice();
@@ -245,20 +255,26 @@ function hasFreeNeighbour(layer: NodeLayer, cell: number): boolean {
   });
 }
 
-/** `seam` (RT3, mineSeam.ts): the day's seam; it changes only the floor of its own depth. */
-export function generateCaveFloor(seed: number, depth: number, seam: Pick<MineSeam, 'depth' | 'kind'> | null = null): CavePlan {
+/** `seam` (RT3, mineSeam.ts): the day's seam; it changes only the floor of its own depth. `varied`: a drawn shape and the floor's own ore day
+ *  (mineVariety.ts); without it the rolled caves, as before. */
+export function generateCaveFloor(seed: number, depth: number, seam: Pick<MineSeam, 'depth' | 'kind'> | null = null, varied = false): CavePlan {
   const g = CAVE_GEOM;
   const rng = floorRng(seed, 2000 + depth);
 
   // (a) the caves; every other cell is the bedrock rim.
-  const rolled = rollCaves(rng, depth, g);
+  const mood = mineMoodOf(seed);
+  const shape = varied ? mineShapeOf(seed, depth, mood) : 'mixed';
+  const day = varied ? mineDayOf(seed, depth) : 'even';
+  const drawn = shape === 'mixed' ? null : planCaves(rng, depth, shape, mood, g);
+  const rolled = drawn ?? rollCaves(rng, depth, g);
   const caves: DigCave[] = rolled.caves.map((cv) => ({ ...cv, cells: [...cv.cells] }));
   const spawn = rolled.sr * g.cols + rolled.sc;
   const open = new Uint8Array(g.cols * g.rows);
   for (const cave of caves) for (const cell of cave.cells) open[cell] = 1;
 
   // (b) open tunnels: every cave is walkable from the spawn.
-  const tunnel = openTunnels(rng, open, caves);
+  const tunnel = drawn?.tunnel ?? openTunnels(rng, open, caves);
+  if (drawn) tunnel.forEach((t, k) => t && (open[k] = 1));
   const inSpawnCave = new Uint8Array(open.length);
   for (const cell of caves[0]!.cells) inSpawnCave[cell] = 1;
 
@@ -291,6 +307,7 @@ export function generateCaveFloor(seed: number, depth: number, seam: Pick<MineSe
           const k = r * g.cols + c;
           open[k] = 1;
           tunnel[k] = 0;
+          if (drawn) drawn.water[k] = 0;
           if (!inSpawnCave[k]) caves[0]!.cells.push(k);
           inSpawnCave[k] = 1;
         }
@@ -305,7 +322,7 @@ export function generateCaveFloor(seed: number, depth: number, seam: Pick<MineSe
   // (c2) the node budget for this depth.
   let floorCells = 0;
   for (const o of open) floorCells += o;
-  const total = Math.round(caveNodeFill(depth) * floorCells);
+  const total = Math.round(caveNodeFill(depth) * (drawn ? MINE_PLAN_CELLS.base + MINE_PLAN_CELLS.share * floorCells : floorCells));
   const oreWanted = Math.round(total * caveOreShare(depth));
   const anywhere = (): boolean => true;
   let placed = firstOre;
@@ -345,7 +362,8 @@ export function generateCaveFloor(seed: number, depth: number, seam: Pick<MineSe
 
   // (c3s) RT3 TODAY'S SEAM (mineSeam.ts): on the day's seam depth one extra vein of the seam ore, OUT OF the same ore budget
   // (no extra ore per floor). Only on that depth: every other floor's rolls stay as they were.
-  const veins = veinWeights(depth);
+  const one = day === 'one' ? pickWeighted(rng, veinWeights(depth).filter((v) => !getMineBlock(v.id).hard)).id : null;
+  const veins = veinWeights(depth).map((v) => (v.id === one ? { ...v, weight: v.weight * MINE_DAY_ONE_MULT } : v));
   const lodes: number[][] = [];
   let seamCells: number[] | null = null;
   if (seam && seam.depth === depth && veins.some((v) => v.id === seam.kind) && ore < oreWanted) {
@@ -366,10 +384,10 @@ export function generateCaveFloor(seed: number, depth: number, seam: Pick<MineSe
   }
 
   // (c3a) GP3-8 lode veins: connected ore nodes of one kind (5 to 8), counted in the ore budget so the ore per floor stays the same.
-  const lodeCount = depth < CAVE_LODE_FROM_DEPTH ? 0 : depth >= CAVE_LODE_TWO_FROM ? 2 : 1;
+  const lodeCount = depth < CAVE_LODE_FROM_DEPTH || day === 'scatter' ? 0 : day === 'vein' ? 1 : depth >= CAVE_LODE_TWO_FROM ? 2 : 1;
   for (let k = 0; k < lodeCount && veins.length > 0 && ore < oreWanted; k++) {
     const kind = pickWeighted(rng, veins).id;
-    const want = Math.min(rngInt(rng, CAVE_LODE_MIN, CAVE_LODE_MAX), oreWanted - ore);
+    const want = Math.min(day === 'vein' ? rngInt(rng, ...MINE_DAY_VEIN) : rngInt(rng, CAVE_LODE_MIN, CAVE_LODE_MAX), oreWanted - ore);
     const vein = growVein(kind, want);
     if (!vein) continue;
     if (vein.length >= CAVE_LODE_MIN) lodes.push(vein.sort((a, b) => a - b));
@@ -381,7 +399,8 @@ export function generateCaveFloor(seed: number, depth: number, seam: Pick<MineSe
   while (ore < oreWanted && veins.length > 0) {
     const cell = nextCell();
     if (cell === null) break;
-    const n = layer.putClump(rng, cell, pickWeighted(rng, veins).id, anywhere);
+    const kind = pickWeighted(rng, veins).id;
+    const n = day === 'scatter' ? Number(layer.put(cell, kind)) : layer.putClump(rng, cell, kind, anywhere);
     ore += n;
     placed += n;
   }
@@ -499,7 +518,8 @@ export function generateCaveFloor(seed: number, depth: number, seam: Pick<MineSe
   const found = placeRockFinds(seed, depth, { kinds, cols: g.cols, rare, ladder, veins: [...lodes.flat(), ...(seamCells ?? [])], spawn });
   for (let i = 0; i < kinds.length; i++) kinds[i] = found.kinds[i]!;
   // (h) D12 M4: a cracked wall in a bedrock notch hiding a 2 x 2 vault (mineBands.ts, own rng; nothing above moves).
-  const vault = planVault(seed, depth, kinds, g.cols, g.rows, spawn, FINDS_SPAWN_CLEAR);
+  const water = drawn ? Array.from(drawn.water).flatMap((w, i) => (w && kinds[i] === 'bedrock' ? [i] : [])) : [];
+  const vault = planVault(seed, depth, maskWater(kinds, water), g.cols, g.rows, spawn, FINDS_SPAWN_CLEAR);
   if (vault) {
     kinds[vault.wall] = 'stone';
     found.finds[vault.wall] = { kind: 'vault', cells: vault.cells };
@@ -530,7 +550,7 @@ export function generateCaveFloor(seed: number, depth: number, seam: Pick<MineSe
     enemies,
     chests: [],
     rocks: [],
-    dig: { depth, kinds, hits: {}, hazards, rare, rev: 0, cave: true, ladder, broken: 0, mobs: enemies.length, lodes, ...(guardian ? { guardian } : {}), ...(seamCells ? { seam: seamCells } : {}), ...(finds ? { finds } : {}) },
+    dig: { depth, kinds, hits: {}, hazards, rare, rev: 0, cave: true, ...(varied ? { shape, day } : {}), ...(water.length > 0 ? { water } : {}), ladder, broken: 0, mobs: enemies.length, lodes, ...(guardian ? { guardian } : {}), ...(seamCells ? { seam: seamCells } : {}), ...(finds ? { finds } : {}) },
     route,
     pockets,
     caves,

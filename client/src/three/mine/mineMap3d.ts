@@ -22,11 +22,12 @@ import { boulderGeometry, rockPropGeometry, wallStoneGeometry } from './rockShap
 import { HurtNodes3d } from './hurtNodes3d.ts';
 import { mineBandAt, toneHex, type MineBandLook } from './mineBand.ts';
 import { mist, setMistView, worldRock } from './mineMist3d.ts';
-import { CUT_H, ROCK_H, boulders, dollCeiling, caveFloorCells, cellHash, cutsView, isCaveRun, kindCounts, ladderOpen, MASS_ACROSS, MASS_ALONG, massCells, clearHeight, nodeCells, nodeCounts, nodeLook, nodeState, rimCells, rockFace, rockHeight, rockTimber, seenCells, viewCells, WALL_H, ROCK_PROP_H, rockFeatures, type RockPropKind } from './mineLayout.ts';
+import { CUT_H, ROCK_H, boulders, dollCeiling, caveFloorCells, cellHash, cutsView, isCaveRun, isRock, waterCells, kindCounts, ladderOpen, MASS_ACROSS, MASS_ALONG, massCells, clearHeight, nodeCells, nodeCounts, nodeLook, nodeState, rimCells, rockFace, rockHeight, rockTimber, seenCells, viewCells, WALL_H, ROCK_PROP_H, rockFeatures, type RockPropKind } from './mineLayout.ts';
 import { ladderHintAfterGuardian, lodeGlowCells, seamGlintCells } from './mineGuardian.ts';
 import { caveLightLook, mineBlockLook } from './mineLooks.ts';
 import { wallNodes, type WallNode } from './wallVeins.ts';
 import { HeartTrail3d } from './heartTrail3d.ts';
+import { MineWater3d, WATER_BED } from './mineWater3d.ts';
 import { isPocketProp, pocketGeometry, pocketMaterials, pocketPropH } from './pocketModels.ts';
 
 /** Real point lights for the caves near the avatar (always in the scene, unused at 0: no shader recompiles). */
@@ -141,6 +142,8 @@ export class MineMap3d {
   /** ORE SIZES and VEIN HEARTS: the cells this floor started with that are not normal, the hearts' colour trails, and crumbled nodes that still look like ore until their turn. */
   private readonly sizes = new Map<number, 'small' | 'big' | 'heart'>();
   private readonly trail: HeartTrail3d;
+  /** EVERY RUN ANOTHER MINE: the lakes of a floor. */
+  private readonly water: MineWater3d;
   private readonly ghosts = new Map<number, MineBlockId>();
   private floor: THREE.InstancedMesh;
   private readonly cracks: THREE.InstancedMesh[] = [];
@@ -237,6 +240,7 @@ export class MineMap3d {
     this.lodes = instanced(lodeGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, map: glowTexture(), transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }), MAX_LODE_GLOW + MAX_RING_GLOW);
     this.looseTiles = instanced(tellGeo, new THREE.MeshBasicMaterial({ map: crackTexture(3), transparent: true, depthWrite: false }), MAX_HAZARDS);
     this.trail = new HeartTrail3d(this.group);
+    this.water = new MineWater3d(this.group);
     this.group.add(this.glints, this.tells, this.looseTiles, this.rubble, this.lodes);
     for (let i = 0; i < CAVE_LIGHTS; i++) {
       const l = new THREE.PointLight(0xffffff, 0, 8, 1.4);
@@ -349,6 +353,7 @@ export class MineMap3d {
       this.group.add(mesh);
     }
     this.trail.setFloor(run);
+    this.water.setFloor(run, this.band);
     const counts = this.cave ? nodeCounts(run) : kindCounts(run);
     // MINE LANTERN 20 DEC: a tap flips lanterns between dark and lit, so both kinds get room for the whole ring from the start
     // (sized by the floor's first counts, a kind missing at the start had no mesh and a lit lantern never showed).
@@ -469,6 +474,7 @@ export class MineMap3d {
         }
       }
       this.trail.show(run, seen);
+      this.water.show(run, seen);
       // MINE LANTERN 20 DEC: the miners' chest throws its lid back once every lantern burned.
       const chest = this.kinds.get('hollow_chest');
       if (chest) chest.mesh.geometry = pocketGeometry('hollow_chest', run.dig?.hollow?.open === true);
@@ -497,10 +503,10 @@ export class MineMap3d {
     }
     // M1: the way on past the shown cave: dark floor that sinks into the mist.
     const shownFloor = open.length;
-    if (cave) for (const c of this.hint) if (!seen.has(c)) open.push(c);
+    if (cave) for (const c of this.hint) if (!seen.has(c) && !waterCells(run).has(c)) open.push(c);
     // Dug floor: darker where rock stands next to it (soft ambient occlusion at the foot of the walls), a little tone per cell.
     // (A cave floor: only the bedrock rim darkens it; nodes are small.)
-    const wallAt = (i: number): boolean => (cave ? kinds[i] === 'bedrock' : !!kinds[i]);
+    const wallAt = (i: number): boolean => (cave ? isRock(run, i) : !!kinds[i]);
     open.forEach((cell, i) => {
       this.place(this.floor, i, cell, cols, 1);
       const c = cell % cols;
@@ -622,7 +628,7 @@ export class MineMap3d {
     const hinted = new Set(this.hint);
     const isCave = (c: number, r: number): boolean => {
       const i = cellOf(c, r);
-      return i >= 0 && kinds[i] !== 'bedrock' && (seen.has(i) || hinted.has(i));
+      return i >= 0 && !isRock(run, i) && (seen.has(i) || hinted.has(i));
     };
     const cellsOut = massCells(avatar.x, avatar.z, g, (c, r) => isCave(c, r) || rims.has(cellOf(c, r)), isCave);
     let k = 0;
@@ -659,7 +665,7 @@ export class MineMap3d {
       }
     }
     this.mass.count = k;
-    this.crevice.position.set(avatar.x, -0.06, avatar.z);
+    this.crevice.position.set(avatar.x, run.dig?.water ? WATER_BED : -0.06, avatar.z);
     this.props.forEach((mesh, i) => {
       mesh.count = counts[i]!;
       mesh.instanceMatrix.needsUpdate = true;
@@ -673,7 +679,7 @@ export class MineMap3d {
       const r = Math.floor(cell / cols);
       for (const [dc, dr, yaw] of [[0, -1, 0], [0, 1, Math.PI], [-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2]] as const) {
         const wall = cellOf(c + dc, r + dr);
-        if (f >= MAX_FLECKS || wall < 0 || kinds[wall] !== 'bedrock' || rockHeight(run, wall, avatar.x, avatar.z, g) < ROCK_H * 0.8) continue;
+        if (f >= MAX_FLECKS || wall < 0 || !isRock(run, wall) || rockHeight(run, wall, avatar.x, avatar.z, g) < ROCK_H * 0.8) continue;
         this.q.setFromAxisAngle(UP, yaw);
         this.m.compose(this.v.set(c + dc + 0.5, 0.35, r + dr + 0.5), this.q, this.s.set(1.2, 1.3, 1));
         this.flecks.setMatrixAt(f, this.m);

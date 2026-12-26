@@ -409,3 +409,39 @@ export const SHAFT_RIFT_ORE_LESS = 0.2;
 export const SHAFT_WORKS_CRATES = 2;
 export const SHAFT_WORKS_HOLDS = 4;
 export const SHAFT_WORKS_SKELETONS = 2;
+
+// ---------- EVERY RUN ANOTHER MINE (26 Dec, owner; shared/src/dungeon/mineVariety.ts and cavePlans.ts). Held by the caveSim gate in mineVariety.test.ts. ----------
+/** Kill switch: false = the rolled caves on every floor, as before (a visit started with variety keeps it). */
+export const MINE_VARIETY_ENABLED = true;
+/** The shapes of a cave floor, their weight, and the run mood that sees them twice as often. */
+export type MineShape = 'mixed' | 'cavern' | 'warren' | 'isles' | 'gallery' | 'ring';
+export const MINE_SHAPE_WEIGHTS: Readonly<Record<MineShape, { weight: number; mood?: 'flooded' | 'mushroom' | 'crystal' | 'works' | 'dark' }>> = {
+  mixed: { weight: 2, mood: 'crystal' },
+  cavern: { weight: 2, mood: 'mushroom' },
+  warren: { weight: 2, mood: 'dark' },
+  isles: { weight: 2, mood: 'flooded' },
+  gallery: { weight: 2, mood: 'works' },
+  ring: { weight: 2 },
+};
+/** A drawn plan's rock pillars and middles are water with this chance (always in a flooded run). */
+export const MINE_WET_CHANCE = 0.2;
+/** How often a corner of a drawn cave is rounded off, and rock beside it opened (per open side). */
+export const MINE_PLAN_ROUND_OFF = 0.55;
+export const MINE_PLAN_WIDEN = 0.16;
+/** The node budget of a drawn floor counts its cells as this many plus a share of its own size: a wide cavern is roomy, not richer. */
+export const MINE_PLAN_CELLS = { base: 300, share: 0.35 } as const;
+/** How a floor's ore lies: weights. 'vein' and 'scatter' weigh the same, so big and small ore level out. */
+export const MINE_DAY_WEIGHTS = { even: 4, vein: 2, scatter: 2, one: 2 } as const;
+/** 'vein': the one great vein (nodes); 'one': how much more its ore weighs. */
+export const MINE_DAY_VEIN: readonly [number, number] = [10, 13];
+export const MINE_DAY_ONE_MULT = 6;
+/** The shares of small and big ore on those days (other days: ORE_SIZE_SMALL and ORE_SIZE_BIG). */
+export const MINE_DAY_SIZES: Readonly<Partial<Record<'even' | 'vein' | 'scatter' | 'one', { small: number; big: number }>>> = { vein: { small: 0.2, big: 0.25 }, scatter: { small: 0.7, big: 0.05 } };
+/** A special floor: from this depth, with this chance, by these weights. */
+export const MINE_SPECIAL_FROM_DEPTH = 2;
+export const MINE_SPECIAL_CHANCE = 0.22;
+export const MINE_SPECIAL_WEIGHTS = { camp: 3, nook: 3, caps: 2, dark: 2 } as const;
+/** The mushroom floor: caps to pick, and the ore nodes that give way to them. The nook: how many of the floor's ore nodes move into it. */
+export const MINE_SPECIAL_CAPS = 4;
+export const MINE_SPECIAL_CAPS_ORE_LESS = 2;
+export const MINE_SPECIAL_NOOK_ORE = 4;
