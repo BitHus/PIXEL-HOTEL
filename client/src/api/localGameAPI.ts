@@ -54,6 +54,7 @@ import type { GoldExchangeView, UndoCell } from '@pixel-hotel/shared';
 import type { SignatureView } from '@pixel-hotel/shared';
 import { progressApi } from './progressApi.ts';
 import { surveyApi } from './surveyApi.ts';
+import type { DogPlace, DogProblem, DogView } from '@pixel-hotel/shared';
 import { setCompanion, startOldHand, undoOldHand, stageView, townTalkFacts, townToday, unlocked, type StageView, type TodayExtras, type TownTalkFacts, type TownToday } from '@pixel-hotel/shared';
 import { stagingOn } from './stageFlag.ts';
 import { recipesApi } from './recipesApi.ts';
@@ -431,6 +432,10 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async currentEmote(): Promise<ActiveEmote | null> { return roomsApi.currentEmote(this); }
   async useItem(uid: number): Promise<UseResult | null> { return usableApi.useItem(this, uid); }
   async renamePet(name: string): Promise<boolean> { return usableApi.renamePet(this, name); }
+  async getDog(): Promise<DogView> { return usableApi.dogView(this); }
+  async adoptDog(name: string): Promise<{ name: string } | { problem: DogProblem }> { return usableApi.adoptDog(this, name); }
+  async renameDog(name: string): Promise<boolean> { return usableApi.renameDog(this, name); }
+  async dogDig(place: DogPlace): Promise<MaterialId | null> { return usableApi.dogDig(this, place); }
   async buySeeds(seed: SeedId, qty: number): Promise<GainList | null> { return blocksFarmApi.buySeeds(this, seed, qty); }
 
   // ---------- The tavern (step 9t) ----------

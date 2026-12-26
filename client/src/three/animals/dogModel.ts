@@ -198,8 +198,8 @@ export function buildDog(): THREE.BufferGeometry {
   leg(c, -0.058, 0.155, 0.235, 0.05, 0.036, -1, 0.15);
   leg(c, 0.06, -0.175, 0.24, 0.062, 0.035, -1, 0.14);
   leg(c, -0.06, -0.175, 0.24, 0.062, 0.035, 1, 0.14);
-  // The belly's fringe.
-  for (const [z, k] of [[0.07, 1], [0, 0.9], [-0.07, 0.75]] as const) c.bead(drop(0.05, 0.09 * k, 0.022), CREAM, [0.05, 0.225, z], { rot: [0.1, 0, -0.1], pair: true });
+  // The belly's fringe: ONE low curtain of hair along the keel, longest at the chest (loose tufts in a row read as something else).
+  c.bead(lock([{ at: [0, 0.03, 0], w: 0.13, d: 0.05 }, { at: [0, -0.02, 0.005], w: 0.125, d: 0.04 }, { at: [0, -0.06, 0.03], w: 0.075, d: 0.018 }], 8, CREAM), CREAM, [0, 0.225, 0], {});
   // The tail hangs back in a feathered curve.
   const T = (y: number, z: number, w: number, d: number): Oval => ({ at: [0, y, z], w, d });
   const tail = lock([T(0.02, 0.03, 0.02, 0.02), T(-0.015, -0.03, 0.028, 0.024), T(-0.07, -0.075, 0.042, 0.028), T(-0.14, -0.12, 0.052, 0.03), T(-0.19, -0.16, 0.028, 0.018)], 6, HONEY, 0.12);

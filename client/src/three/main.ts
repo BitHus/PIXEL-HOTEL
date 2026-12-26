@@ -23,6 +23,7 @@ import { createPanels } from '../ui/panels.ts';
 import { audio3d } from './audio/audio3d.ts';
 import { setupBuild3d } from './build/build3d.ts';
 import { setupCat3d } from './cat/cat3d.ts';
+import { setupDog3d, type Dog3d } from './dog/dog3d.ts';
 import { setupCompanion3d, type Companion3d } from './pet/companion3d.ts';
 import { setupAvatar3d } from './charMaker/avatar3d.ts';
 import { setupPhoto3d } from './photo/photo3d.ts';
@@ -91,7 +92,7 @@ import { setupTavernHud3d } from './game/tavernHud3d.ts';
 import { groundY } from './blocks/blockLayout.ts';
 import { U } from './kit.ts';
 import { buildFarmWorld } from './outdoors/farmScene.ts';
-import { PARK_SHAPE } from '@pixel-hotel/shared';
+import { PARK_SHAPE, standable } from '@pixel-hotel/shared';
 import { buildParkWorld } from './woods/woodsScene.ts';
 import { OwnAvatar3d } from './people/ownAvatar.ts';
 import type { Realm3d } from './realm/realm3d.ts';
@@ -285,6 +286,8 @@ async function start(): Promise<void> {
   let invRef: Inventory3d | null = null;
   /** L2c THE CARNIVAL PET that follows you (pet/companion3d.ts; set up after the runs, the bag reaches it late). */
   let companion: Companion3d | null = null;
+  /** YOUR DOG (dog/dog3d.ts; set up beside the cat, the bag reaches it late). */
+  let dog: Dog3d | null = null;
   let progress: Progress3d | null = null;
   /** The player level (the mine's Worlds card gate). */
   let level = 1;
@@ -311,7 +314,7 @@ async function start(): Promise<void> {
       gold = p.wallet.gems;
       hud.setGold(gold);
     },
-    onPlayer: (p) => { me.c.setToolShapes(toolShapesOf(p.gear)); rackPanel.onPlayer(p); progress?.onPlayer(p, inventory.inventory.furniture); companion?.onPlayer(p); },
+    onPlayer: (p) => { me.c.setToolShapes(toolShapesOf(p.gear)); rackPanel.onPlayer(p); progress?.onPlayer(p, inventory.inventory.furniture); companion?.onPlayer(p); dog?.onPlayer(p); },
     roomRedrawn: lightRoom,
     companion: { out: () => companion?.out() ?? null, toggle: async (id) => companion?.toggle(id) },
   });
@@ -396,6 +399,7 @@ async function start(): Promise<void> {
     stick: () => input.stick.vec,
     releaseStick: () => input.stick.release(),
     moveMode: modes.moveMode,
+    petDog: (at, toScreen) => dog?.tapLand(at, toScreen) ?? false,
     quickBreak: () => rows.quickBreak(),
     sweep: () => rows.sweep(),
     oneWorld: landDoorOn(worldMode), // FH-B: the garden door to the land (push-through, the land's door back) is on for everyone
@@ -441,6 +445,21 @@ async function start(): Promise<void> {
   // The cat and the usable pieces (lamps, music box, the bard's stool, the pet basket): their own modules.
   const cat = setupCat3d({ api, scene: stage.scene, view, me, ui, toast, sfx: (n) => audio3d.sfx(n),
     guestSeats: () => tavern.store.view.guests.flatMap((g) => (g.seat ? [g.seat] : [])), guestUnder: (ray) => view.room.kind === 'shop' && tavern.guestUnder(ray) });
+  // YOUR DOG (dog/dog3d.ts): once adopted at the castle square it walks with you everywhere but the mine and the crypt.
+  dog = setupDog3d({
+    api, ui, me, view, toast, sfx: (n) => audio3d.sfx(n),
+    away: () => mine.active || crypt.active,
+    onLand: () => realm.active,
+    place: () => (realm.active ? 'land' : places.beach()?.inBeach ? 'beach' : view.room.kind === 'lakeside' ? 'woods' : null),
+    busy: () => panels.open !== null || hud.menu.isOpen || build.busy || paint.active || lake.fishing || lake.pond.fishing,
+    cat: () => cat.spot,
+    pet: () => companion?.shown ?? null,
+    guestUnder: (ray) => view.room.kind === 'shop' && tavern.guestUnder(ray),
+    yaw: () => (realm.active ? realm.yaw : rig.yaw),
+    landFree: (x, y, z) => { const g = realm.e2e.grid; return !!g && standable(g, Math.floor(x), Math.round(y), Math.floor(z)); },
+    found: () => void inventory.refresh(),
+  });
+  dog.onPlayer(await api.getPlayer());
   const usables = setupItemUse3d({ api, scene: stage.scene, view, panels, toast, sfx: (n) => audio3d.sfx(n), tune: (n) => audio3d.tune(n), itemsChanged, night: () => stage.night, petAdopted: (n) => cat.setPet(n), renamePet: () => void cat.rename(),
     rehearsalOwner: () => {
       const p = tavern.store.player;
@@ -590,7 +609,7 @@ async function start(): Promise<void> {
   }) : null;
   if (glass) hud.addSignButton(glass.button);
   const input = setupInputRouter3d({
-    api, canvas: stage.canvas, ui, panels, menu: hud.menu, rig, view, me, modes, rayAt, runOn, realm, build, paint, blocks, lake, places, cat, story: (at) => progress?.storyTap(at, rayAt(at).ray) ?? false, usables, showcase: { tap: (r) => rackPanel.tap(r) || fishTanks.tap(r) || showcase.tap(r) }, interactive, forgive, inventory,
+    api, canvas: stage.canvas, ui, panels, menu: hud.menu, rig, view, me, modes, rayAt, runOn, realm, build, paint, blocks, lake, places, cat, dog, story: (at) => progress?.storyTap(at, rayAt(at).ray) ?? false, usables, showcase: { tap: (r) => rackPanel.tap(r) || fishTanks.tap(r) || showcase.tap(r) }, interactive, forgive, inventory,
     walked: () => (first.walked = true),
     mineOrCrypt: () => mine.active || crypt.active,
     fight: () => crypt.active,
@@ -636,7 +655,7 @@ async function start(): Promise<void> {
   });
 
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).
-  if (new URLSearchParams(pageSearch()).has('e2e')) Object.assign(window, { __ph3d: { panels, toast, surprise, particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, doorPush: runs.push, cat, usables, interactive, stationWork, showcase, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer, bigCatch, companion } });
+  if (new URLSearchParams(pageSearch()).has('e2e')) Object.assign(window, { __ph3d: { panels, toast, surprise, particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, doorPush: runs.push, cat, dog, usables, interactive, stationWork, showcase, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer, bigCatch, companion } });
 
   // A4 OUT OF SUPPLY LINE (game/supplyHint3d.ts): one line in the tavern when nothing can be served ("Out of turnips: grow more on your land").
   const supply = setupSupplyHint3d({ api, ui,
@@ -663,7 +682,7 @@ async function start(): Promise<void> {
     painting: () => paint.active,
     viewFocus: () => lake.focus(),
     fishShot: () => lake.shot() ?? tavern.closeShot(),
-    ticks: [bagLift, recipes.tick, (now) => first.serving(now, mugFor()), (now) => first.orders(now, tavern.store.view.guests.filter((g) => g.phase === 'order' && g.order !== null), !roomAway() && !tavern.pour.closeUp && !me.c.walking && !rig.freeLooking && !build.busy && panels.open === null), (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => stationWork.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
+    ticks: [bagLift, (now) => dog?.tick(now), recipes.tick, (now) => first.serving(now, mugFor()), (now) => first.orders(now, tavern.store.view.guests.filter((g) => g.phase === 'order' && g.order !== null), !roomAway() && !tavern.pour.closeUp && !me.c.walking && !rig.freeLooking && !build.busy && panels.open === null), (now) => placedMark.update(now), usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => stationWork.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now), (now) => dowsing.tick(now), (now) => surprise.update(now)],
   });
   // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).
   // CR2 (cold reader 8 Dec): a player who never served a guest stays in the tavern (renown 0); the square is a later guide step.

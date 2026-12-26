@@ -264,6 +264,7 @@ export * from './minigameBests.ts';
 export * from './bardBeat.ts';
 export * from './bardVisit.ts';
 export * from './pet.ts';
+export * from './dog.ts';
 export * from './roomScore.ts';
 export * from './roomThemes.ts';
 export * from './petWorld.ts';
