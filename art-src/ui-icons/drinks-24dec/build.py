@@ -179,11 +179,16 @@ def horn(pic, tone, _):
     pic.ring()
 
 
-SEAL = ['..ooooo..', '.ohhwwwo.', 'ohwwswwwo', 'ohwsssswo', 'owwsssswo', 'owwwswwwo', '.owwwwwo.', '..ooooo..']
+# The cask tier is a plain blob of wax: its own SHAPE and colour per tier, never a mark in it (owner 24 Dec: no symbols on anything).
+SEAL = {
+    'aged': ['..oooo..', '.ohhwwo.', 'ohhwwwwo', 'ohwwwwso', 'owwwwwso', 'owwwwsso', '.owssso.', '..oooo..'],
+    'vintage': ['oooooooo', 'ohhhhhwo', 'ohwwwwso', 'ohwwwwso', 'ohwwwwso', 'ohwwwwso', 'owssssso', 'oooooooo'],
+    'reserve': ['...oo...', '..ohho..', '.ohhwwo.', 'ohhwwwso', 'owwwwsso', '.owwsso.', '..osso..', '...oo...'],
+}
 TIERS = {
-    'aged': dict(o='walnut', w='sand', h='white', s='clay'),
-    'vintage': dict(o='outline', w='crimson', h='rose', s='cream'),
-    'reserve': dict(o='ink', w='plum', h='rose', s='gold'),
+    'aged': dict(o='outline', w='sand', h='cream', s='clay'),
+    'vintage': dict(o='outline', w='red', h='rose', s='crimson'),
+    'reserve': dict(o='ink', w='orchid', h='rose', s='plum'),
 }
 
 
@@ -201,7 +206,7 @@ def draw(id_, tier=None):
     pic.p = {(x + dx, y + dy): c for (x, y), c in pic.p.items()}
     if tier:
         c = TIERS[tier]
-        for y, row in enumerate(SEAL):
+        for y, row in enumerate(SEAL[tier]):
             for x, ch in enumerate(row):
                 if ch != '.': pic.dot(22 + x, 23 + y, c[ch])
     im = Image.new('RGBA', (32, 32), (0, 0, 0, 0))

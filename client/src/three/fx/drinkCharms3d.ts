@@ -3,7 +3,8 @@
 // the bake fits each model to its visible box, so every icon is centred with the same margin (iconCharms3d.test.ts checks the PNGs).
 // Ramp: d = the vessel's dark (foot, handle), m = the DRINK (the body colour), l = the ONE highlight, a = the foam (white for pale drinks,
 // cream for dark ones). The handle sits on the screen's right, the highlight on the lit front-left, so all mugs read the same way.
-import { C, ca, co, cy, ic, rb, sp, taper, to, type Part, type Ramp, type Shape, type V3 } from './charmGeo.ts';
+import * as THREE from 'three';
+import { C, ca, co, cy, hoopBand, ic, rb, sp, taper, to, turnedBody, type Part, type Ramp, type Shape, type V3 } from './charmGeo.ts';
 
 /** The bake turns a 'stand' model by -0.12 rad about y; world angle a (x = cos a, z = -sin a): screen right = PI/4, camera = -PI/4. */
 const LOCAL = (worldAngle: number): number => worldAngle + 0.12;
@@ -11,27 +12,40 @@ const HANDLE = LOCAL(Math.PI / 4 - 0.15);
 const LIT = LOCAL(-1.6);
 const at = (a: number, r: number, y: number): V3 => [r * Math.cos(a), y, -r * Math.sin(a)];
 
-/** A mug handle: a fat half ring on the screen-right side of a body of radius `r`, centred at height y. */
-function mugHandle(r: number, y: number, R: number, t: number, c: string): Part {
-  return { geo: to(R, t, Math.PI), c, p: at(HANDLE, r - 0.02, y), r: [0, HANDLE, -Math.PI / 2] };
-}
-
-/** Neutral GLASS for every handle, foot and rim (critic R9 round 2: a handle in the drink colour read as painted ceramic). */
+/** The tankard's own metal (carryModels3d.ts STUFF turns it into pewter on the table) and its clear glass. */
+const METAL = C.slate;
 const GLASS = C.silver;
 
-/** A foam head (critic R9: no hard band, it must bulge over the rim and join the drink): a cool silver underside ring where it
- *  meets the drink, a wide soft cushion past the rim, three puffs (the big one back-left). The drip is OFF (round 3: a white pill on
- *  the glass read as an AI-style blob, playbook rule 5); the overhang alone joins foam and drink. */
-function foamHead(r: number, top: number, c: string, drip = false): Part[] {
-  const out: Part[] = [
-    { geo: to(r + 0.02, 0.07), c: C.silver, p: [0, top - 0.02, 0], r: [Math.PI / 2, 0, 0] },
-    { geo: sp(r + 0.09), c, p: [0, top + 0.07, 0], s: [1, 0.3, 1] },
-    { geo: sp(r * 0.56), c, p: [-r * 0.22, top + 0.2, -r * 0.25], s: [1, 0.62, 1] },
-    { geo: sp(r * 0.44), c, p: [r * 0.36, top + 0.16, -r * 0.05], s: [1, 0.62, 1] },
-    { geo: sp(r * 0.38), c, p: [-r * 0.05, top + 0.15, r * 0.4], s: [1, 0.62, 1] },
-  ];
-  if (drip) out.push({ geo: ca(0.085, 0.3), c, p: at(LOCAL(-1.15), r + 0.02, top - 0.2) }, { geo: sp(0.11), c, p: at(LOCAL(-1.15), r + 0.03, top - 0.36) });
-  return out;
+/** A tankard's handle: a fat closed loop on the screen-right side, both ends inside the wall. */
+function mugHandle(r: number, y: number, R: number, t: number, c: string): Part {
+  const ring = Array.from({ length: 9 }, (_, i) => -Math.PI * 0.62 + (i / 8) * Math.PI * 1.24);
+  return { geo: taper(ring.map((a) => [r + 0.03 + R * 0.72 * Math.cos(a), y + R * Math.sin(a), 0, t] as const), 40, 25), c, r: [0, HANDLE, 0] };
+}
+
+/** The foam (sheet gerechten3d-1): ONE thick cap of round lobes that hangs over the rim, two of them as drips. */
+function foamHead(r: number, top: number, c: string): Part[] {
+  const n = 14;
+  // [radius, height, how far the lobes bulge, how far the drips hang]
+  const rings = [[r + 0.02, -0.07, 0.03, 1], [r + 0.1, 0.02, 0.07, 0.55], [r + 0.09, 0.17, 0.08, 0], [r * 0.82, 0.31, -0.1, 0], [r * 0.4, 0.37, 0.12, 0]] as const;
+  const drip = (k: number): number => ([2, 10].includes(k) ? 0.24 : [1, 3, 9, 11].includes(k) ? 0.08 : 0);
+  const pos: number[] = [];
+  for (const [rad, y, bulge, hang] of rings) for (let k = 0; k < n; k++) {
+    const a = (k / n) * Math.PI * 2;
+    const w = k % 2 ? -1 : 1;
+    pos.push(rad * (1 + w * bulge) * Math.cos(a), top + y - hang * drip(k) + (hang ? 0 : w * bulge * 0.35), -rad * (1 + w * bulge) * Math.sin(a));
+  }
+  pos.push(0, top + 0.42, 0);
+  const idx: number[] = [];
+  for (let b = 0; b + 1 < rings.length; b++) for (let k = 0; k < n; k++) {
+    const [p, q] = [b * n + k, b * n + ((k + 1) % n)];
+    idx.push(p, q, q + n, p, q + n, p + n);
+  }
+  for (let k = 0; k < n; k++) idx.push(4 * n + k, 4 * n + ((k + 1) % n), 5 * n);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return [{ geo, c }];
 }
 
 /** A vessel: its parts, where cask-tier bands go ([y, body radius there]) and where a drink's mark sits ([x, y, z] on the head). */
@@ -43,22 +57,32 @@ interface Vessel {
   readonly band?: string;
 }
 
-/** ALE / BEER / STOUT / PORTER (root ale = THE beer, critic pick A): a chunky glass mug, the drink IS the body (a deeper tone in the
- *  bottom third), a glass foot, rim band and fat glass handle, one white highlight down the lit front-left, a foam head with a drip. */
+/** ALE / BEER / STOUT / PORTER (26 Dec, sheet gerechten3d-1): a clear glass tankard on a heavy pewter foot. The drink IS the body, twelve flat
+ *  panes with a pale glass rib at every second corner and thick glass at the bottom; a fat pewter handle, a lobed foam head with two drips. */
 function glassMug(k: Ramp): Vessel {
   const r = 0.5;
+  const [lo, hi] = [-0.42, 0.56];
+  const at12 = (i: number, rad: number, y: number): V3 => [rad * Math.cos((i / 12) * Math.PI * 2), y, -rad * Math.sin((i / 12) * Math.PI * 2)];
+  const ribs: number[] = [];
+  for (let i = 0; i < 12; i += 2) {
+    const a = 0.055;
+    const [p, q, m] = [at12(i - a * 4, r + 0.004, 0), at12(i + a * 4, r + 0.004, 0), at12(i, r + 0.03, 0)];
+    for (const [u, v] of [[p, m], [m, q]] as const) ribs.push(u[0], lo, u[2], v[0], lo, v[2], v[0], hi, v[2], u[0], lo, u[2], v[0], hi, v[2], u[0], hi, u[2]);
+  }
+  const rib = new THREE.BufferGeometry();
+  rib.setAttribute('position', new THREE.Float32BufferAttribute(ribs, 3));
+  rib.computeVertexNormals();
   return {
     parts: [
-      { geo: cy(r + 0.04, r + 0.06, 0.16, 32), c: GLASS, p: [0, -0.62, 0] },
-      { geo: cy(r, r, 0.38, 32), c: k.d, p: [0, -0.35, 0] },
-      { geo: cy(r, r, 0.7, 32), c: k.m, p: [0, 0.19, 0] },
-      { geo: cy(r + 0.012, r + 0.012, 0.09, 32), c: k.l, p: [0, 0.36, 0] },
-      { geo: ca(0.06, 0.5), c: C.white, p: at(LIT, r - 0.025, 0.02), s: [0.5, 1, 1], r: [0, LIT, 0] },
-      mugHandle(r, -0.04, 0.34, 0.15, GLASS),
-      ...foamHead(r, 0.48, k.a ?? C.white),
+      { geo: turnedBody([[0.6, -0.72], [0.615, -0.58], [0.5, -0.45], [0, -0.45]], 32), c: METAL },
+      { geo: hoopBand(r + 0.012, 0.09), c: GLASS, p: [0, -0.4, 0] },
+      { geo: new THREE.CylinderGeometry(r, r, hi - lo, 12, 1, true).rotateY(Math.PI / 2), c: k.m, p: [0, (lo + hi) / 2, 0] },
+      { geo: rib, c: GLASS },
+      mugHandle(r, 0.02, 0.34, 0.11, METAL),
+      ...foamHead(r, hi - 0.04, k.a ?? C.white),
     ],
-    bands: [[-0.36, r], [0.1, r]],
-    top: [0.12, 0.78, 0.18],
+    bands: [[-0.28, r + 0.02], [-0.1, r + 0.02]],
+    top: [0.12, 0.86, 0.18],
   };
 }
 
@@ -71,31 +95,30 @@ function woodMug(k: Ramp): Vessel {
   const bar = (r: number, y: number, h: number, w: number): Part => ({ geo: rb(w, h, 0.17, 0.05), c: C.walnut, p: at(HANDLE, r, y), r: [0, HANDLE, 0] });
   return {
     parts: [
-      { geo: cy(top, foot, 1.2, 12), c: C.oak, p: [0, -0.08, 0] },
-      { geo: cy(rAt(-0.34) + 0.03, rAt(-0.52) + 0.03, 0.18, 24), c: C.slate, p: [0, -0.43, 0] },
-      { geo: cy(rAt(0.34) + 0.03, rAt(0.16) + 0.03, 0.18, 24), c: C.slate, p: [0, 0.25, 0] },
-      { geo: cy(top - 0.02, top + 0.05, 0.16, 24), c: k.m, p: [0, 0.58, 0] },
+      { geo: turnedBody([[foot, -0.6], [top, 0.6], [0, 0.6]], 12), c: C.oak, p: [0, -0.08, 0] },
+      { geo: turnedBody([[rAt(-0.52), -0.09], [rAt(-0.52) + 0.03, -0.09], [rAt(-0.34) + 0.03, 0.09], [rAt(-0.34), 0.09]], 24), c: C.slate, p: [0, -0.43, 0] },
+      { geo: turnedBody([[rAt(0.16), -0.09], [rAt(0.16) + 0.03, -0.09], [rAt(0.34) + 0.03, 0.09], [rAt(0.34), 0.09]], 24), c: C.slate, p: [0, 0.25, 0] },
+      { geo: turnedBody([[top + 0.05, -0.08], [top - 0.02, 0.08], [0, 0.08]], 24), c: k.m, p: [0, 0.58, 0] },
       { geo: sp(top * 0.6), c: k.a ?? C.white, p: [-0.06, 0.68, -0.06], s: [1, 0.42, 1] },
       { geo: sp(top * 0.34), c: k.a ?? C.white, p: [0.2, 0.68, 0.1], s: [1, 0.5, 1] },
       bar(top + 0.13, 0.25, 0.15, 0.3), bar(top + 0.15, -0.35, 0.15, 0.3), bar(top + 0.27, -0.05, 0.72, 0.15),
     ],
     bands: [[-0.1, rAt(-0.1)], [0.06, rAt(0.06)]],
-    top: [0.1, 0.88, 0.16],
+    top: [0.1, 0.81, 0.16],
   };
 }
 
-/** WINE / MEAD: a goblet, brass foot + stem + knop + lower cup (24 Dec, owner's sheet), the drink above it, a brass rim, one highlight. */
+/** WINE / MEAD: a goblet, brass foot + stem + knop + lower cup (24 Dec, owner's sheet), the drink above it, a brass rim, one highlight.
+ *  Its brass is the ramp's sand / peach, which no drink has: the mead's amber used to turn the foot into drink. */
 function goblet(k: Ramp): Vessel {
   return {
     parts: [
-      { geo: cy(0.42, 0.5, 0.12, 32), c: C.amber, p: [0, -0.86, 0] },
-      { geo: cy(0.1, 0.14, 0.42, 16), c: C.tan, p: [0, -0.6, 0] },
-      { geo: sp(0.16), c: C.butter, p: [0, -0.5, 0], s: [1, 0.7, 1] },
-      { geo: sp(0.36), c: C.amber, p: [0, -0.16, 0], s: [1, 0.6, 1] },
-      { geo: cy(0.49, 0.36, 0.27, 32), c: C.amber, p: [0, -0.025, 0] },
-      { geo: cy(0.68, 0.49, 0.38, 32), c: k.m, p: [0, 0.3, 0] },
-      { geo: to(0.68, 0.065), c: C.butter, p: [0, 0.49, 0], r: [Math.PI / 2, 0, 0] },
-      { geo: cy(0.64, 0.64, 0.03, 32), c: k.d, p: [0, 0.495, 0] },
+      { geo: turnedBody([[0.5, -0.92], [0.46, -0.82], [0.13, -0.72], [0.11, -0.6]], 32), c: C.sand },
+      { geo: turnedBody([[0.11, -0.6], [0.18, -0.5], [0.11, -0.4]], 24), c: C.peach },
+      { geo: turnedBody([[0.11, -0.4], [0.33, -0.28], [0.47, -0.04], [0.52, 0.11]], 32), c: C.sand },
+      { geo: turnedBody([[0.51, 0.09], [0.68, 0.46]], 32), c: k.m },
+      { geo: turnedBody([[0.68, 0.42], [0.74, 0.48], [0.71, 0.55], [0.63, 0.5]], 32), c: C.peach },
+      { geo: turnedBody([[0.65, 0.51], [0, 0.51]], 32), c: k.d },
       { geo: ca(0.07, 0.2), c: C.white, p: at(LIT, 0.47, 0.12), s: [0.6, 1, 1], r: [0, LIT, 0] },
     ],
     bands: [[-0.08, 0.42], [0.22, 0.56]],
@@ -108,15 +131,15 @@ function goblet(k: Ramp): Vessel {
 function flask(k: Ramp): Vessel {
   return {
     parts: [
-      { geo: cy(0.36, 0.42, 0.12, 32), c: k.d, p: [0, -0.84, 0] },
-      { geo: sp(0.66), c: k.m, p: [0, -0.2, 0] },
-      { geo: cy(0.2, 0.26, 0.42, 20), c: C.cream, p: [0, 0.6, 0] },
-      { geo: to(0.21, 0.05), c: C.tan, p: [0, 0.8, 0], r: [Math.PI / 2, 0, 0] },
+      { geo: turnedBody([[0.42, -0.9], [0.4, -0.78], [0.34, -0.76]], 32), c: k.d },
+      { geo: turnedBody([[0.38, -0.78], [0.6, -0.52], [0.66, -0.22], [0.56, 0.14], [0.26, 0.42]], 32), c: k.m },
+      { geo: turnedBody([[0.26, -0.21], [0.2, 0.21]], 20), c: C.cream, p: [0, 0.6, 0] },
+      { geo: turnedBody([[0.2, 0.74], [0.27, 0.78], [0.25, 0.85], [0.17, 0.85]], 24), c: C.tan },
       { geo: cy(0.17, 0.14, 0.26, 16), c: k.d, p: [0, 0.94, 0] },
-      { geo: sp(0.13), c: k.l, p: at(LIT, 0.55, 0.02), s: [0.6, 1.3, 0.6] },
-      { geo: sp(0.1), c: C.white, p: at(LIT + 0.3, 0.5, 0.18) },
+      { geo: sp(0.13), c: k.l, p: at(LIT, 0.54, 0.02), s: [0.6, 1.3, 0.6] },
+      { geo: sp(0.1), c: C.white, p: at(LIT + 0.3, 0.45, 0.18) },
     ],
-    bands: [[-0.2, 0.665]],
+    bands: [[-0.3, 0.645], [-0.1, 0.635]],
     top: [0.25, 0.1, 0.4],
   };
 }
@@ -128,9 +151,9 @@ function horn(k: Ramp): Vessel {
   return {
     parts: [
       { geo: taper([[0, 0.62, 0, 0.56], [0, 0.3, 0, 0.5], [0.03, -0.02, 0, 0.42], [0.14, -0.32, 0, 0.33], [0.36, -0.54, 0, 0.25], [0.66, -0.58, 0, 0.18], [0.92, -0.4, 0, 0.12], [1.04, -0.12, 0, 0.07]], 28, 30), c: C.cream, r: turn },
-      { geo: cy(0.56, 0.54, 0.2, 32), c: C.butter, p: [0, 0.54, 0] },
-      { geo: cy(0.48, 0.48, 0.02, 28), c: C.walnut, p: [0, 0.642, 0] }, // the inside, seen when it is empty
-      { geo: cy(0.5, 0.5, 0.04, 28), c: k.m, p: [0, 0.65, 0] },
+      { geo: turnedBody([[0.52, 0.44], [0.57, 0.46], [0.58, 0.64], [0.5, 0.64]], 32), c: C.butter },
+      { geo: new THREE.CircleGeometry(0.51, 12).rotateX(-Math.PI / 2), c: C.walnut, p: [0, 0.625, 0] }, // the inside, seen when it is empty
+      { geo: turnedBody([[0.51, 0.64], [0.44, 0.67], [0, 0.67]], 28), c: k.m },
       { geo: sp(0.11), c: C.butter, p: at(HANDLE, 1.05, -0.06) },
       { geo: sp(0.13), c: C.red, p: at(LOCAL(-Math.PI / 4), 0.55, 0.54) },
       { geo: cy(0.36, 0.46, 0.14, 24), c: C.walnut, p: at(HANDLE, 0.2, -0.94) },
@@ -169,7 +192,7 @@ const MARKS: Record<string, (t: V3) => Part[]> = {
   ],
   carrot: ([x, y, z]) => [
     { geo: co(0.09, 0.36, 10), c: C.orange, p: [x, y + 0.02, z], r: [0, 0, 2.6] },
-    { geo: sp(0.08), c: C.green, p: [x - 0.12, y + 0.18, z], s: [0.6, 1.3, 0.6] },
+    { geo: sp(0.08), c: C.green, p: [x + 0.11, y + 0.2, z], s: [0.6, 1.3, 0.6] },
   ],
   moon: ([x, y, z]) => [{ geo: to(0.25, 0.11, Math.PI * 1.3), c: C.butter, p: [x, y + 0.1, z + 0.04], r: [0, -0.4, 0.6] }],
   leaf: ([x, y, z]) => [
@@ -239,7 +262,7 @@ const MARKS: Record<string, (t: V3) => Part[]> = {
   ],
 };
 
-/** Cask tiers (aged / vintage / reserve, ui/itemIcon.ts caskIconUrl): aged = ONE brass band, vintage = two, reserve = two + a red wax seal. */
+/** Cask tiers (aged / vintage / reserve, ui/itemIcon.ts caskIconUrl): aged = ONE brass band, vintage = two, reserve = two + a plain blob of wine-red wax (no mark in it, owner 24 Dec). */
 export type DrinkTier = 'fresh' | 'aged' | 'vintage' | 'reserve';
 function withTier(v: Vessel, tier: DrinkTier, k: Ramp, mark: string): Part[] {
   return [...v.parts, ...MARKS[mark]!(v.top), ...tierParts(v, tier, k)];
@@ -251,13 +274,12 @@ function tierParts(v: Vessel, tier: DrinkTier, k: Ramp): Part[] {
   if (tier === 'fresh') return out;
   const bands = tier === 'aged' ? v.bands.slice(0, 1) : v.bands.length > 1 ? v.bands : [v.bands[0]!, [v.bands[0]![0] + 0.2, v.bands[0]![1]] as const];
   // ICONS R11: bands 0.065 -> 0.09 thick so 1 vs 2 reads at 32 px
-  for (const [y, r] of bands) out.push({ geo: to(r + 0.015, v.band ? 0.12 : 0.09), c: band, p: [0, y, 0], r: [Math.PI / 2, 0, 0] });
+  for (const [y, r] of bands) out.push({ geo: hoopBand(r + 0.03, v.band ? 0.12 : 0.09), c: band, p: [0, y, 0] });
   if (tier === 'reserve') {
     const [y, r] = bands[0]!;
     const a = LOCAL(-Math.PI / 4 - 0.1);
     // ICONS R11 (critic): the seal ~1.35x so reserve reads apart from vintage at 32 px
-    out.push({ geo: sp(0.28), c: C.wine, p: at(a, r + 0.04, y + 0.14), s: [0.45, 1, 1], r: [0, a, 0] });
-    out.push({ geo: sp(0.1), c: C.red, p: at(a, r + 0.11, y + 0.17) });
+    out.push({ geo: turnedBody([[0.2, 0], [0.16, 0.1], [0, 0.12]], 12), c: C.wine, p: at(a, r + 0.02, y + 0.12), r: [0, a, -Math.PI / 2] });
   }
   return out;
 }
