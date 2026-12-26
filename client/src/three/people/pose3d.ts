@@ -221,10 +221,10 @@ export const TOOL_HOLD = { armR: [-0.7, 0, 0.9], foreR: [-0.7, 0, 0], handR: [-0
 export const HOLDS = {
   mug: { arm: [-0.5, 0, 0.72], fore: [-0.6, 0, 0] },
   plate: { arm: [-0.5, 0, 0.7], fore: [-0.75, 0, 0] },
-  helmet: { arm: [-0.5, 0, 0.85], fore: [-0.75, 0, 0] },
-  can: { arm: [-0.35, 0, 0.65], fore: [-0.9, 0, 0] },
+  helmet: { arm: [-0.5, 0, 0.92], fore: [-0.75, 0, 0] },
+  can: { arm: [-0.3, 0, 0.75], fore: [-0.4, 0, 0] },
   bucket: { arm: [-0.12, 0, 0.55], fore: [-0.2, 0, 0] },
-  lantern: { arm: [-0.6, 0, 0.6], fore: [-0.8, 0, 0] },
+  lantern: { arm: [-0.3, 0, 0.85], fore: [-0.35, 0, 0] },
   broom: { arm: [-1.0, 0, 0.75], fore: [-0.9, 0, 0] },
   ladle: { arm: [-0.55, 0, 0.65], fore: [-0.6, 0, 0] },
   lute: { arm: [-0.45, 0, 0.6], fore: [-0.7, 0, 0] },
