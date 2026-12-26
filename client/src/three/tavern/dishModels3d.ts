@@ -540,12 +540,17 @@ function rootRoast(g: G, id: Veg): void {
   for (const [x, z, a] of [[-0.055, 0.128, 0.3], [0.03, 0.122, 1]] as const) chunk(g, 0.042, bit, x, Y + 0.018, z, a, 0.12);
   herb(g, 0.115, Y + 0.012, -0.06, 0.4);
 }
+/** A bent piece of fruit: a torus arc with both ends closed (an open tube shows its inside from the side). */
+function bentPiece(r: number, t: number, len: number): THREE.BufferGeometry {
+  const cap = (end: number): THREE.BufferGeometry => new THREE.CircleGeometry(t, 4).rotateX(end === 0 ? Math.PI / 2 : -Math.PI / 2).translate(r, 0, 0).rotateZ(end);
+  return mergeGeometries([new THREE.TorusGeometry(r, t, 4, 3, len), cap(0), cap(len)], false)!;
+}
 /** A long oven dish with two ears and a painted line, full of glazed fruit: the dish of the bag picture (26 Dec; it was a whole fruit on a
  *  round plate). The fill differs per fruit: berries in a heap, strips of pepper, pumpkin wedges, melon slices with their rind. */
 function fruitGlaze(g: G, id: Veg): void {
   ovenDish(g, solid(id === 'berry' ? '#4a1c3a' : '#8a3416', 0.4));
   const arc = (r: number, t: number, len: number, c: C, x: number, y: number, z: number, turn: number, lean = 0): void =>
-    void put(g, new THREE.TorusGeometry(r, t, 4, 4, len), c, x, y, z, true).rotation.set(-FLAT + lean, 0, turn);
+    void put(g, bentPiece(r, t, len), c, x, y, z, true).rotation.set(-FLAT + lean, 0, turn);
   const T = OVEN_Y + (id === 'berry' ? 0 : 0.01);
   if (id === 'berry')
     for (const [x, z, y, c] of [[-0.115, 0.02, 0, 'navy'], [-0.07, -0.045, 0, 'crimson'], [-0.062, 0.05, 0, 'plum'], [-0.01, -0.052, 0, 'navy'], [0, 0.055, 0, 'crimson'], [0.055, -0.045, 0, 'plum'], [0.065, 0.045, 0, 'navy'], [0.118, 0, 0, 'red'], [-0.06, 0.002, 0.03, 'red'], [-0.002, 0.004, 0.036, 'plum'], [0.056, 0.002, 0.03, 'navy']] as const)
