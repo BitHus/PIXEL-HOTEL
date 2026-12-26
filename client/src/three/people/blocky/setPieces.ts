@@ -133,8 +133,8 @@ const geode_pauldrons: Piece = (f, a, b) => {
 /** diamond (steel + cyan): the STARSEAM LANTERN, a shape no other piece has: a tall steel crook, and hanging from it a caged STAR
  *  as big as the doll's head, a white core in eight glowing rays, a streamer of small stars under it, motes rising off the light. */
 const starseam_lantern: Piece = (f, a, b) => {
-  const lean = 0.1;
-  const at = (h: number): [number, number] => [-0.1 - Math.sin(lean) * h, Math.cos(lean) * h];
+  const lean = 0.32;
+  const at = (h: number): [number, number] => [-Math.sin(lean) * h, Math.cos(lean) * h];
   const [mx, my] = at(0.33);
   f.box('handL', 0.055, 1.34, 0.055, a, mx, my, 0.02, { s: 0, rz: lean, kind: 'metal' });
   const [tx, ty] = at(1.0);

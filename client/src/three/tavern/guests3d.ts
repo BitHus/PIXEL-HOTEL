@@ -86,8 +86,8 @@ export const NOTICE_TALK_MS = 1800;
 /** D6 KNIGHT: where the helmet lies: this far in front of the seat and this far to the side of the plate (world units). */
 const HELMET_REACH = 0.62;
 const HELMET_SIDE = 0.3;
-/** The helmet model hangs below the fist (held3d.ts): lift it by this to stand on a surface (units). */
-const HELMET_LIFT = 0.3;
+/** The helmet stands this far over the palm (held3d.ts GRIP): on a surface it goes down by it (units). */
+const HELMET_LIFT = -0.07;
 
 /** D6: the waiting posture with the patience the view counted down since the last game update (`runs` = the game counts it now). */
 export function postureNow(g: Guest, sinceS: number, runs: boolean): WaitPosture | null {

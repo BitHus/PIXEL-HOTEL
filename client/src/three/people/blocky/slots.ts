@@ -66,9 +66,9 @@ function hangTool(f: F, id: string, parts: () => ToolPart[], o: Hang): void {
   }
   for (const q of list) f.add('handL', q.geo, q.color, o.x ?? 0, o.y, 0, { rx: o.rx ?? 0, ry: o.ry ?? 0, rz: o.rz ?? 0, kind: q.glow ? 'glow' : q.color === o.sheen ? 'sheen' : 'matte' });
 }
-const LANTERN_HANG: Hang = { k: 0.185, y: -0.03, ry: PI / 2, sheen: 'gold' };
-const LADLE_HANG: Hang = { k: 0.34, x: -0.05, y: -0.03, rx: 0.4, ry: -PI / 2, rz: -0.25 };
-const BROOM_HANG: Hang = { k: 0.46, up: 0, x: -0.03, y: -0.03, rx: 0.72, rz: -0.12 };
+const LANTERN_HANG: Hang = { k: 0.21, y: -0.03, ry: PI / 2, sheen: 'gold' };
+const LADLE_HANG: Hang = { k: 0.34, up: -0.17 * 0.34, y: -0.03, rx: 0.4, ry: -PI / 2, rz: -0.25 };
+const BROOM_HANG: Hang = { k: 0.46, up: -0.3 * 0.46, y: -0.03, rx: 0.72 };
 /** The bag icons of these three show the full tool, turned to its best side (fx/garmentCharms3d.ts); the doll wears the light one. */
 export const HAND_ICON: Record<string, Piece> = {
   hand_lantern: (f) => hangTool(f, 'icon:hand_lantern', () => lanternParts(C.amber, C.amber), { k: 0.3, y: 0, ry: 0.45, sheen: 'gold' }),
@@ -76,8 +76,8 @@ export const HAND_ICON: Record<string, Piece> = {
   broom: (f) => hangTool(f, 'icon:broom', () => broomParts(), { k: 0.3, y: 0, ry: PI / 4, rz: -0.7 }),
 };
 
-/** HAND: held in the LEFT hand (hand bone space: the hand hangs down along -y, the figure faces +z; the fist is at y -0.03). The
- *  piece sits OUTSIDE the fist (-x), so it hangs clear of the body. */
+/** HAND: held in the LEFT hand (hand bone space: the hand hangs down along -y, the figure faces +z; the fist is at PALM, y -0.03). GRIP
+ *  27 DEC: a handle goes THROUGH the fist (they stood 0.04 to 0.1 beside it); WORN_HOLDS (pose3d.ts) holds the arm and the piece clear of the body. */
 export const HAND: Record<string, Piece> = {
   // SURPRISE LADDER V6 (setPieces.ts): mooring net, starseam lantern, tallow lantern
   ...SET_HAND,
@@ -105,7 +105,7 @@ export const HAND: Record<string, Piece> = {
     const o: PartOpts = { rz: lean };
     const top = 1.02;
     // points along the leaning staff (rz turns +y toward -x, outward for the left hand: it passes the head)
-    const at = (h: number): [number, number] => [-0.03 - Math.sin(lean) * h, Math.cos(lean) * h];
+    const at = (h: number): [number, number] => [-Math.sin(lean) * h, Math.cos(lean) * h];
     const [mx, my] = at(0.36);
     f.box('handL', 0.05, 1.32, 0.05, b, mx, my, 0.02, { s: 0, ...o });
     for (const h of [0.9]) {
@@ -127,8 +127,8 @@ export const HAND: Record<string, Piece> = {
   // rare (oak + cream): a LANDING NET: a long oak pole leaning out, a big round hoop (SHEEN rim) with a cream net bag hanging
   // from it, a knot of green weed in the bag (it has seen water).
   landing_net: (f, a, b) => {
-    const lean = 0.37;
-    const at = (h: number): [number, number] => [-0.04 - Math.sin(lean) * h, Math.cos(lean) * h];
+    const lean = 0.43;
+    const at = (h: number): [number, number] => [-Math.sin(lean) * h, Math.cos(lean) * h];
     const [mx, my] = at(0.25);
     f.box('handL', 0.045, 0.78, 0.045, a, mx, my, 0.02, { s: 0, rz: lean });
     const [cx, cy] = at(0.78);
@@ -139,8 +139,8 @@ export const HAND: Record<string, Piece> = {
   // rare (rose + green): a BOUQUET held up at the chest: green stems in a cream paper cone tied with a gold SHEEN ribbon, a fat
   // dome of rose, orchid, butter and white blooms with green leaves poking out.
   bouquet: (f, a, b) => {
-    const x = -0.13;
-    const y = 0.1;
+    const x = -0.01;
+    const y = 0.02;
     f.spike('handL', 0.17, 0.26, 0.12, 'cream', x, y + 0.12, 0.05, { rz: PI });
     f.box('handL', 0.13, 0.04, 0.1, 'gold', x, y - 0.03, 0.05, { s: 0, kind: 'sheen' });
     f.ball('handL', 0.04, 'gold', x + 0.06, y - 0.06, 0.1, 1, 1.4, 1, 1, { kind: 'sheen' });
@@ -151,8 +151,8 @@ export const HAND: Record<string, Piece> = {
   // ultra rare (orange + walnut): an EMBER TORCH raised beside the head: a walnut haft, an iron cup bound with straps, a tall
   // three-tongue flame (orange round a butter core, self-lit) and three white glints dancing round it.
   ember_torch: (f, a, b) => {
-    const lean = 0.24;
-    const at = (h: number): [number, number] => [-0.1 - Math.sin(lean) * h, Math.cos(lean) * h];
+    const lean = 0.42;
+    const at = (h: number): [number, number] => [-Math.sin(lean) * h, Math.cos(lean) * h];
     const [mx, my] = at(0.2);
     f.box('handL', 0.06, 0.62, 0.06, b, mx, my, 0.02, { s: 0, rz: lean });
     const [cx, cy] = at(0.52);
@@ -220,7 +220,7 @@ export function buildNewSlots(f: F, L: Look, fixed: (id: string) => [PaletteName
 // and out past the hip: an oak haft with a dark leather grip wrap, a broad steel head (a wedge flaring to a tall blade, the outline) on a dark collar, the bright cutting edge the one sheen accent.
 HAND.hatchet = (f, a, b) => {
   const lean = 0.42;
-  const at = (h: number): [number, number] => [-0.08 - Math.sin(lean) * h, Math.cos(lean) * h];
+  const at = (h: number): [number, number] => [-Math.sin(lean) * h, Math.cos(lean) * h];
   const [mx, my] = at(0.12);
   f.box('handL', 0.055, 0.56, 0.055, b, mx, my, 0.03, { s: 0, rz: lean });
   const [gx, gy] = at(-0.06);
@@ -248,7 +248,7 @@ HAND.hatchet = (f, a, b) => {
 // prongs with a toasted slice of bread on them (the tan crust, a butter face), so it reads as supper by the fire.
 HAND.toasting_fork = (f, a, b) => {
   const lean = 0.5;
-  const at = (h: number): [number, number] => [-0.08 - Math.sin(lean) * h, Math.cos(lean) * h];
+  const at = (h: number): [number, number] => [-Math.sin(lean) * h, Math.cos(lean) * h];
   const [hx, hy] = at(0.04);
   f.box('handL', 0.06, 0.24, 0.06, b, hx, hy, 0.03, { r: 0.02, s: 0, rz: lean });
   const [sx, sy] = at(0.36);
@@ -264,7 +264,7 @@ HAND.toasting_fork = (f, a, b) => {
 // broad pointed steel blade with a grey dab of mortar on it.
 HAND.mason_trowel = (f, a, b) => {
   const lean = 0.55;
-  const at = (h: number): [number, number] => [-0.08 - Math.sin(lean) * h, Math.cos(lean) * h];
+  const at = (h: number): [number, number] => [-Math.sin(lean) * h, Math.cos(lean) * h];
   const [hx, hy] = at(0.03);
   f.box('handL', 0.06, 0.2, 0.06, b, hx, hy, 0.03, { r: 0.02, s: 0, rz: lean });
   const [fx, fy] = at(0.15);

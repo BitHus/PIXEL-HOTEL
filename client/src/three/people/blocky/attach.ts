@@ -3,7 +3,10 @@
 import type { BoneName } from '../rig3d.ts';
 import { BLOCKY, faceLines, HEAD_BOTTOM, type Proportions } from './proportions.ts';
 
-export const ATTACH_NAMES = ['neck', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'handL', 'handR', 'waist', 'hipL', 'hipR', 'kneeL', 'kneeR', 'footL', 'footR', 'back', 'chest', 'headTop', 'face'] as const;
+export const ATTACH_NAMES = ['neck', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'handL', 'handR', 'palmL', 'palmR', 'waist', 'hipL', 'hipR', 'kneeL', 'kneeR', 'footL', 'footR', 'back', 'chest', 'headTop', 'face'] as const;
+/** GRIP 27 DEC, THE ONE HAND ANCHOR: the middle of the closed mitten, in the hand bone's space (blocky/body.ts buildHands). Everything that is held is
+ *  put on it by its own grip point (held3d.ts GRIP), in every place of the game; never move a tool with an offset where it is used. */
+export const PALM = [0, -0.031, 0.003] as const;
 export type AttachName = (typeof ATTACH_NAMES)[number];
 export interface AttachPoint {
   bone: BoneName;
@@ -23,6 +26,8 @@ export function attachPoints(P: Proportions = BLOCKY): Record<AttachName, Attach
     elbowR: joint('foreR'),
     handL: joint('handL'),
     handR: joint('handR'),
+    palmL: { bone: 'handL', at: PALM },
+    palmR: { bone: 'handR', at: PALM },
     waist: { bone: 'hips', at: [0, 0.02, 0] },
     hipL: joint('thighL'),
     hipR: joint('thighR'),

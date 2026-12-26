@@ -9,7 +9,7 @@ import { U } from './kit.ts';
 import { prefersReducedMotion } from './core/drawer3d.ts';
 import { figureOf } from './people/figure3d.ts';
 import { bodyMesh, loadBody, onBody } from './people/body3d.ts';
-import { HELD_REST, HELD_TIP, heldModel, HOLD_FIST, holdOf, isSword, ROD_CRANK, ROD_CRANK_GRIP, ROD_FIST, ROD_JOINT, ROD_SEGS, STRIKE_TOOLS, TOOL_FIST, type ToolShapes } from './people/held3d.ts';
+import { fistOf, HELD_REST, HELD_TIP, heldModel, HOLD_FIST, holdOf, isSword, ROD_CRANK, ROD_CRANK_GRIP, ROD_JOINT, ROD_SEGS, STRIKE_TOOLS, type ToolShapes } from './people/held3d.ts';
 /** Scratch for Character.bendHeld. */
 const BEND_V = new THREE.Vector3();
 const BEND_AXIS = new THREE.Vector3();
@@ -24,7 +24,7 @@ const REACH_Q2 = new THREE.Quaternion();
 const ROD_GESTURES: ReadonlySet<Gesture> = new Set<Gesture>(['cast', 'angle', 'bite', 'reel', 'land']);
 import { STRIKE_NUDGE_AMP, STRIKE_NUDGE_MS, strikeTiming } from './people/strike.ts';
 import type { HeldId, Look } from './people/look3d.ts';
-import { faceFor, gestureBlend, JOINTS, poseFor, type BodyState, type Gesture, type JointName, type Mood, type Pose } from './people/pose3d.ts';
+import { faceFor, gestureBlend, JOINTS, poseFor, putsAway, usesHeld, WORN_HOLDS, type BodyState, type Gesture, type JointName, type Mood, type Pose } from './people/pose3d.ts';
 import { BONE_INDEX, HIP_Y, skinnedFigure, type BoneName } from './people/rig3d.ts';
 import { BLOCKY_BROW_Y, BLOCKY_HIP_Y, hemStep, acquireBlockyFigure, blockySkinnedFigure } from './people/blocky/figure.ts';
 import { attachPoints, type AttachName } from './people/blocky/attach.ts';
@@ -55,6 +55,8 @@ const HEM_DROP = 0.33;
 const HEM_OUT = 0.31;
 
 const LEVEL_Q = new THREE.Quaternion();
+const TURN_Q = new THREE.Quaternion();
+const TURN_E = new THREE.Euler();
 /** Out of the hand; the angler's rod has a skeleton of its own (held3d.ts ownRod). */
 function dropHeld(o: THREE.Object3D): void {
   o.removeFromParent();
@@ -119,6 +121,8 @@ export class Character {
   /** HAND 25 DEC: how the thing sits in the fist of a working arm, and 0..1 how much it hangs in its own rest turn instead (HELD_REST). */
   private readonly heldGrip = new THREE.Quaternion();
   private heldLevel = 1;
+  /** 0..1: the wardrobe's hand piece stands as WORN_HOLDS says (0 = the lute is being played). */
+  private wornLevel = 1;
   private leftId: HeldId | null = null;
   private leftObj: THREE.Object3D | null = null;
   private now = 0;
@@ -292,8 +296,8 @@ export class Character {
 
   /** Plays a gesture (null stops it); `ms` = how long, else until stopped. */
   gesture(g: Gesture | null, ms?: number): void {
-    if (this.heldObj) this.heldObj.visible = g !== 'holdup' && !(g === 'cheer' && this.heldBend); // F2: both hands hold the fish (or cheer over a find), the angler's rod waits
     this.gest = g;
+    this.showHeld();
     this.gestAt = this.now;
     this.gestUntil = g && ms !== undefined ? this.now + ms / 1000 : Infinity;
     this.gestAmp = 1;
@@ -326,6 +330,17 @@ export class Character {
     return this.heldId === this.bagTool ? this.bagTool : null;
   }
 
+  /** GRIP 27 DEC: the thing in the hand is there, and the fist closed round it, unless the hands are needed (the tray, the tap, a pan, a fish held up,
+   *  sleep; F2: the angler's rod also waits while he cheers). */
+  private showHeld(): void {
+    const on = this.handFull;
+    if (this.heldObj) this.heldObj.visible = on;
+    this.bone('handR').scale.setScalar(on ? fistOf(this.heldId) : 1);
+  }
+  private get handFull(): boolean {
+    return this.heldId !== null && !this.carrying && this.state !== 'lie' && !putsAway(this.gest, holdOf(this.heldId)) && !(this.gest === 'cheer' && this.heldBend);
+  }
+
   /** Something in the right hand (null = empty). */
   /** `bendable` (FISHING FEEL 17 DEC, the rod only): the jointed rod that bendHeld can bend; else the cheap merged model. */
   hold(id: HeldId | null, bendable = false): void {
@@ -337,14 +352,13 @@ export class Character {
     this.heldId = id;
     this.heldBend = bend;
     // TOOLS 24 DEC: a thick haft vanished the mitten; round a tool the fist closes bigger, as on the design sheet (the tool keeps its own size)
-    const fist = id && STRIKE_TOOLS.includes(id) ? TOOL_FIST : id === 'rod' ? ROD_FIST : holdOf(id) ? HOLD_FIST : 1;
-    this.bone('handR').scale.setScalar(fist);
     if (this.heldObj) {
-      this.heldObj.scale.setScalar(1 / fist);
+      this.heldObj.scale.setScalar(1 / fistOf(id));
       this.bone('handR').add(this.heldObj);
       this.heldGrip.copy(this.heldObj.quaternion);
       this.heldLevel = 1;
     }
+    this.showHeld();
   }
 
   /** HAND 25 DEC: a thing in the LEFT hand too, mirrored (the title's keeper raises a mug there while the right hand waves). */
@@ -359,10 +373,10 @@ export class Character {
   }
 
   /** What is carried keeps its own turn (a mug never tips over), whatever the arm does; a broom or rod follows the arm while it works. */
-  private levelHeld(dt: number): void {
+  private levelHeld(dt: number, lute: boolean): void {
     const rest = this.heldId && !this.heldBend ? HELD_REST[this.heldId] : undefined;
     if (this.heldObj && rest) {
-      this.heldLevel += ((rest.stay || !this.gest ? 1 : 0) - this.heldLevel) * Math.min(1, dt * (this.gest ? gestureBlend(this.gest) : 30));
+      this.heldLevel += ((rest.stay || !this.gest || !usesHeld(this.gest, holdOf(this.heldId)) ? 1 : 0) - this.heldLevel) * Math.min(1, dt * (this.gest ? gestureBlend(this.gest) : 30));
       LEVEL_Q.copy(this.bone('armR').quaternion).multiply(this.bone('foreR').quaternion).multiply(this.bone('handR').quaternion).invert().multiply(rest.turn);
       this.heldObj.quaternion.copy(this.heldGrip).slerp(LEVEL_Q, this.heldLevel);
     }
@@ -370,7 +384,15 @@ export class Character {
     if (this.leftObj && left) {
       const { x, y, z, w } = left.turn;
       LEVEL_Q.copy(this.bone('armL').quaternion).multiply(this.bone('foreL').quaternion).multiply(this.bone('handL').quaternion).invert();
-      this.leftObj.quaternion.copy(LEVEL_Q).multiply(LEVEL_Q.set(x, -y, -z, w));
+      this.leftObj.quaternion.copy(LEVEL_Q).multiply(TURN_Q.set(x, -y, -z, w));
+    }
+    // The wardrobe's hand piece is part of the doll: the hand turns with it.
+    const worn = this.look.hand && !this.leftId && !lute ? WORN_HOLDS[this.look.hand] : undefined;
+    this.wornLevel += ((worn ? 1 : 0) - this.wornLevel) * Math.min(1, dt * 12);
+    const turn = this.look.hand ? WORN_HOLDS[this.look.hand]?.turn : undefined;
+    if (turn && this.wornLevel > 0.001) {
+      LEVEL_Q.copy(this.bone('armL').quaternion).multiply(this.bone('foreL').quaternion).invert().multiply(TURN_Q.setFromEuler(TURN_E.set(turn[0], turn[1], turn[2])));
+      this.bone('handL').quaternion.slerp(LEVEL_Q, this.wornLevel);
     }
   }
 
@@ -513,8 +535,10 @@ export class Character {
     this.swimMix += ((this.swim ? 1 : 0) - this.swimMix) * Math.min(1, dt * 8);
     if (!this.swim && this.swimMix < 0.02) this.swimMix = 0;
 
-    const lute = BLOCKY_CHARACTERS && this.look.hand === 'lute' && !this.heldId && !moving && !prefersReducedMotion();
-    const target = poseFor({ state: this.state, gesture: this.gest, carry: this.carrying, phase: this.phase, t, gt: t - this.gestAt, seed: this.seed, walkMix: this.walkMix * (1 - this.swimMix), swim: this.swimMix, stroke: this.walkMix, stride: this.stride, step: BLOCKY_CHARACTERS ? hemStep(this.look) : 1, st: t - this.satAt, tool: this.heldId !== null && STRIKE_TOOLS.includes(this.heldId), sword: isSword(this.heldId), hold: this.heldBend ? undefined : holdOf(this.heldId), holdL: holdOf(this.leftId), worn: this.look.hand ?? undefined, lute, gdur: Number.isFinite(this.gestUntil) ? this.gestUntil - this.gestAt : undefined, amp: this.gestAmp, pull: this.pull, left: this.left, air: this.air });
+    const lute = BLOCKY_CHARACTERS && this.look.hand === 'lute' && !this.heldId && this.state === 'idle' && !moving && !prefersReducedMotion();
+    const full = this.handFull;
+    this.showHeld();
+    const target = poseFor({ state: this.state, gesture: this.gest, carry: this.carrying, phase: this.phase, t, gt: t - this.gestAt, seed: this.seed, walkMix: this.walkMix * (1 - this.swimMix), swim: this.swimMix, stroke: this.walkMix, stride: this.stride, step: BLOCKY_CHARACTERS ? hemStep(this.look) : 1, st: t - this.satAt, tool: full && this.heldId !== null && STRIKE_TOOLS.includes(this.heldId), sword: full && isSword(this.heldId), hold: this.heldBend || !full ? undefined : holdOf(this.heldId), holdL: holdOf(this.leftId), worn: this.look.hand ?? undefined, lute, gdur: Number.isFinite(this.gestUntil) ? this.gestUntil - this.gestAt : undefined, amp: this.gestAmp, pull: this.pull, left: this.left, air: this.air });
     if (BLOCKY_CHARACTERS && (BLOCKY.id === 'dA' || BLOCKY.soft)) {
       seatLegs(target.rot, this.state === 'sit', this.look.shoesStyle, k, this.bone('thighL'), this.bone('thighR'), hemStep(this.look) < 1);
     }
@@ -532,7 +556,7 @@ export class Character {
       a.z += (b.z - a.z) * q;
       this.bone(n as JointName).rotation.set(a.x, a.y, a.z);
     }
-    this.levelHeld(dt);
+    this.levelHeld(dt, lute);
     // The soft body: pressed flat it grows wider. A seated skirt lies down over the lap.
     this.cur.squash += (target.squash - this.cur.squash) * k;
     this.cur.lap += (target.lap - this.cur.lap) * k;

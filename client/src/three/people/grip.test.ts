@@ -1,0 +1,181 @@
+// GRIP 27 DEC (owner: "none of the tools are held properly"): everything a hand can hold has ONE grip point (held3d.ts GRIP) and there is ONE hand
+// anchor (blocky/attach.ts PALM). This holds them together, for every thing and every tier, in everything a doll does with it.
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { CLOTHING, guestLook } from '@pixel-hotel/shared';
+import { Character } from '../character.ts';
+import { BlockyBuilder } from './blocky/builder.ts';
+import { PALM } from './blocky/attach.ts';
+import { buildBlocky } from './blocky/figure.ts';
+import { BLOCKY } from './blocky/proportions.ts';
+import { fistOf, GRIP, heldModel } from './held3d.ts';
+import { lookOf, type HeldId, type Look } from './look3d.ts';
+import { WORN_HOLDS, type Gesture } from './pose3d.ts';
+
+const DT = 1 / 60;
+const IDS = Object.keys(GRIP) as HeldId[];
+const palm = new THREE.Vector3(...PALM);
+/** The round of a closed mitten: a handle's skin lies inside it. */
+const FIST_R = 0.1;
+
+/** How far the nearest skin of a mesh is from the palm. */
+function reach(geo: THREE.BufferGeometry, m: THREE.Matrix4, at: THREE.Vector3): number {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  const pos = g.getAttribute('position');
+  const tri = new THREE.Triangle();
+  const p = new THREE.Vector3();
+  let best = Infinity;
+  for (let i = 0; i + 2 < pos.count; i += 3) {
+    tri.a.fromBufferAttribute(pos, i).applyMatrix4(m);
+    tri.b.fromBufferAttribute(pos, i + 1).applyMatrix4(m);
+    tri.c.fromBufferAttribute(pos, i + 2).applyMatrix4(m);
+    best = Math.min(best, tri.closestPointToPoint(at, p).distanceTo(at));
+  }
+  return best;
+}
+function modelReach(o: THREE.Object3D): number {
+  o.updateMatrixWorld(true);
+  let best = Infinity;
+  o.traverse((c) => { if (c instanceof THREE.Mesh) best = Math.min(best, reach(c.geometry as THREE.BufferGeometry, c.matrixWorld, palm)); });
+  return best;
+}
+const plainLook = (): Look => {
+  const look = lookOf(guestLook(3));
+  delete look.hat;
+  delete look.held;
+  delete look.hand;
+  return look;
+};
+interface Doll { c: Character; held: THREE.Object3D; run: (s: number, each?: () => void) => void }
+function doll(id: HeldId): Doll {
+  const c = new Character(plainLook(), { x: 0, y: 0 }, 100, 1);
+  // the hand holds 'pickaxe'; the steel one is only its shape, as in the game
+  const base = /^(pickaxe|axe|shovel|rod|ladle|lantern)_/.exec(id)?.[1] as HeldId | undefined;
+  if (base) c.setToolShapes({ [base]: id });
+  c.hold(base ?? id);
+  let t = 1;
+  const run = (s: number, each?: () => void): void => {
+    for (let i = 0; i < s * 60; i++) {
+      c.update(DT, (t += DT));
+      c.root.updateMatrixWorld(true);
+      each?.();
+    }
+  };
+  run(1);
+  return { c, held: c.root.getObjectByName('handR')!.children.find((o) => !(o instanceof THREE.Bone))!, run };
+}
+/** How deep the thing sits in the rounded head (0 = beside it). */
+function inHead({ c, held }: Doll): number {
+  const head = c.root.getObjectByName('head')!;
+  const r = BLOCKY.headR;
+  const v = new THREE.Vector3();
+  let deep = 0;
+  held.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const at = (o.geometry as THREE.BufferGeometry).getAttribute('position');
+    for (let i = 0; i < at.count; i++) {
+      head.worldToLocal(v.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld));
+      const q = [Math.abs(v.x) - BLOCKY.headW / 2 + r, Math.abs(v.y - BLOCKY.headH / 2) - BLOCKY.headH / 2 + r, Math.abs(v.z) - BLOCKY.headD / 2 + r];
+      deep = Math.max(deep, r - Math.hypot(...q.map((k) => Math.max(0, k))) - Math.min(0, Math.max(...q)));
+    }
+  });
+  return deep;
+}
+
+describe('one grip point per thing, one hand anchor', () => {
+  it('the fist closes round the thing itself, not beside it', () => {
+    const bad = IDS.map((id) => [id, modelReach(heldModel(id))] as const).filter(([, d]) => d > FIST_R).map(([id, d]) => `${id} ${d.toFixed(3)}`);
+    expect(bad).toEqual([]);
+  });
+
+  it('nothing moves the thing off the palm: standing, walking, waving, seated', () => {
+    for (const id of IDS) {
+      const d = doll(id);
+      const hand = d.c.root.getObjectByName('handR')!;
+      const a = new THREE.Vector3();
+      const on = (): void => {
+        expect(hand.worldToLocal(d.held.getWorldPosition(a)).distanceTo(palm), id).toBeLessThan(1e-4);
+        expect(hand.scale.x * d.held.scale.x, id).toBeCloseTo(1, 4);
+        expect(hand.scale.x, id).toBeCloseTo(fistOf(d.c.held), 4);
+      };
+      on();
+      for (const g of ['wave', 'punch', 'talk'] as const) {
+        d.c.gesture(g);
+        d.run(0.5, on);
+      }
+      d.c.gesture(null);
+      d.c.walk([{ x: 0, y: 0 }, { x: 0, y: 1e5 }]);
+      d.run(0.6, on);
+      d.c.sit(d.c.pos, 0, 0.45);
+      d.run(1, () => { on(); if (id !== 'knitting') expect(inHead(d), `${id} seated`).toBeLessThan(0.06); });
+    }
+  });
+
+  it('a full hand keeps its hold and stays out of the head, whatever the other hand does', () => {
+    const bad: string[] = [];
+    for (const id of IDS) {
+      if (id === 'knitting') continue; // small, in the lap; no arm of its own
+      const d = doll(id);
+      for (const g of [null, 'wave', 'punch', 'talk', 'point', 'call'] as (Gesture | null)[]) {
+        d.c.gesture(g);
+        let deep = 0;
+        d.run(0.7, () => { deep = Math.max(deep, inHead(d)); });
+        if (deep > 0.06) bad.push(`${id} ${g} ${deep.toFixed(3)}`);
+      }
+    }
+    expect(bad).toEqual([]);
+  }, 60_000);
+
+  it('the hafted tools are about three quarters of the doll', () => {
+    const tall = BLOCKY.hipY + BLOCKY.torsoH + BLOCKY.headH;
+    for (const id of IDS.filter((i) => /^(pickaxe|axe|shovel)/.test(i))) {
+      const m = heldModel(id);
+      m.rotation.set(0, 0, 0);
+      const long = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3()).y / tall;
+      expect(long, id).toBeGreaterThan(0.5);
+      expect(long, id).toBeLessThan(0.9);
+    }
+  });
+
+  it('hands needed elsewhere: the tool is out of sight at the tap, at the stove and with the tray, and comes back', () => {
+    const d = doll('pickaxe');
+    for (const g of ['pour', 'stir', 'holdup'] as const) {
+      d.c.gesture(g);
+      expect(d.held.visible, g).toBe(false);
+      d.c.gesture(null);
+      expect(d.held.visible, g).toBe(true);
+    }
+    const ladle = doll('ladle');
+    ladle.c.gesture('stir');
+    expect(ladle.held.visible).toBe(true);
+  });
+
+  it('the hand pieces of the wardrobe: each has a stance, goes through the left fist and stands still in it while the arm moves', () => {
+    const ids = CLOTHING.filter((c) => c.slot === 'hand').map((c) => c.id);
+    expect(ids.filter((id) => !WORN_HOLDS[id])).toEqual([]);
+    const plain = new BlockyBuilder(BLOCKY);
+    buildBlocky(plain, plainLook());
+    const far: string[] = [];
+    for (const id of ids) {
+      const f = new BlockyBuilder(BLOCKY);
+      buildBlocky(f, { ...plainLook(), hand: id });
+      const own = f.pieces.slice(plain.pieces.length).filter((p) => p.bone === 'handL');
+      const near = Math.min(...own.map((p) => reach(p.geo, p.m, palm)));
+      if (near > 0.075) far.push(`${id} ${near.toFixed(3)}`);
+      const c = new Character({ ...plainLook(), hand: id }, { x: 0, y: 0 }, 100, 1);
+      let t = 1;
+      const hand = c.root.getObjectByName('handL')!;
+      const chest = c.root.getObjectByName('chest')!;
+      const want = new THREE.Quaternion().setFromEuler(new THREE.Euler(...WORN_HOLDS[id]!.turn));
+      const [q, p] = [new THREE.Quaternion(), new THREE.Quaternion()];
+      c.walk([{ x: 0, y: 0 }, { x: 0, y: 1e5 }]);
+      for (let i = 0; i < 90; i++) {
+        if (i === 60) c.gesture('wave');
+        c.update(DT, (t += DT));
+        c.root.updateMatrixWorld(true);
+        expect(chest.getWorldQuaternion(p).invert().multiply(hand.getWorldQuaternion(q)).angleTo(want), id).toBeLessThan(0.05);
+      }
+    }
+    expect(far).toEqual([]);
+  });
+});
