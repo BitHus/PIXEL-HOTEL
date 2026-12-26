@@ -149,6 +149,9 @@ export function shoreStonesForChunk(g: RealmGrid, cx: number, cz: number): Decal
         const near = BANK_AROUND.map(([dx, dz]) => kinds[getCell(g, x + dx, y, z + dz)] ?? 0);
         if (!near.some(Boolean)) continue;
         const land = near.map(Boolean);
+        const at4 = (dx: number, dz: number): boolean => land[BANK_AROUND.findIndex(([p, q]) => p === dx && q === dz)]!;
+        /** A ditch one block wide: small stones with gaps, or the two rows would hide the water. */
+        const tight = (at4(1, 0) && at4(-1, 0)) || (at4(0, 1) && at4(0, -1));
         /** A stone on the way from the point (u, v) at the land's edge, along (du, dv), where the bank meets the water. */
         const put = (u: number, v: number, du: number, dv: number, salt: number, r: number): void => {
           for (let d = 0.02; d < 0.62; d += 0.03) {
@@ -164,8 +167,7 @@ export function shoreStonesForChunk(g: RealmGrid, cx: number, cz: number): Decal
           const beach = near[i] === 1;
           if (dx && dz) {
             // a corner of the land sticks out into this cell
-            const [a, b] = [BANK_AROUND.findIndex(([p, q]) => p === dx && q === 0), BANK_AROUND.findIndex(([p, q]) => p === 0 && q === dz)];
-            if (!land[a] && !land[b] && !beach) put(dx > 0 ? 1 : 0, dz > 0 ? 1 : 0, -dx * 0.707, -dz * 0.707, 101 + i * 20, 0.15 + 0.05 * h(9));
+            if (!at4(dx, 0) && !at4(0, dz) && !beach) put(dx > 0 ? 1 : 0, dz > 0 ? 1 : 0, -dx * 0.707, -dz * 0.707, 101 + i * 20, 0.15 + 0.05 * h(9));
             return;
           }
           if (beach) {
@@ -174,10 +176,10 @@ export function shoreStonesForChunk(g: RealmGrid, cx: number, cz: number): Decal
           }
           let at = 0.02 + 0.08 * h(3);
           for (let n = 0; n < 4; n++) {
-            const r = 0.1 + 0.1 * h(4 + n);
+            const r = (0.1 + 0.1 * h(4 + n)) * (tight ? 0.55 : 1);
             at += r * 0.9;
             if (at > 0.98) break;
-            if (h(12 + n) > 0.1) put(dx ? (dx > 0 ? 1 : 0) : at, dz ? (dz > 0 ? 1 : 0) : at, -dx, -dz, 104 + i * 20 + n * 4, r);
+            if (h(12 + n) > (tight ? 0.45 : 0.1)) put(dx ? (dx > 0 ? 1 : 0) : at, dz ? (dz > 0 ? 1 : 0) : at, -dx, -dz, 104 + i * 20 + n * 4, r);
             at += r * 0.9;
           }
         });
