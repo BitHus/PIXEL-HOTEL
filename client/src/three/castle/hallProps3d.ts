@@ -1,11 +1,11 @@
 // SQ10 THE GREAT HALL's pieces in the scene (docs/PLAN-SQUARE-POLISH.md SQ10b): every hall-only piece of the scene (hallModels.ts), the
 // wall behind the dais (it hides with the cut-away back wall), the crimson runner up the aisle, the feast on the long tables (candelabra,
-// mugs, loaves, a roast) and the READY marks (a small gold mark over the steward, the board, the errand post and the herald when they have
+// mugs, loaves, a roast) and the READY marks, the board, the errand post and the herald when they have
 // something for you: castleView). Merged lite into one mesh per material (room/mergeStatic.ts); invisible boxes are the tap targets.
 // The registered tables and benches are drawn by the room view. No rules here.
 import * as THREE from 'three';
 import { castleLookup, castleOpensOf, isCastleType, type CastleOpens, type CastleScene, type CastleView } from '@pixel-hotel/shared';
-import { dropFlames, mat, reducedMotion, U } from '../kit.ts';
+import { dropFlames, mat, U } from '../kit.ts';
 import { YAW } from '../core/facing.ts';
 import { bl, brass, bx, cy, glow, instance, iron, mug } from '../models/common.ts';
 import { mergeStatic } from '../room/mergeStatic.ts';
@@ -31,8 +31,10 @@ export interface HallProps {
   pick(ray: THREE.Raycaster): HallHit | null;
   /** The ready marks (from castleView): which of steward / board / errand / herald show one. */
   setReady(v: CastleView): void;
-  /** Per frame: the wall dressing hides while the back wall is cut away; the ready marks bob. */
-  update(backWallsShow: boolean, t: number): void;
+  /** NEAR CUE (26 Dec): who has something new now; the shared '!' (core/nearCue3d.ts) shows it, the turning gold stone is gone. */
+  ready(o: CastleOpens): boolean;
+  /** Per frame: the wall dressing hides while the back wall is cut away; nothing else moves here. */
+  update(backWallsShow: boolean): void;
   dispose(): void;
 }
 
@@ -79,8 +81,7 @@ export function buildHallProps(parent: THREE.Object3D, scene: CastleScene, winte
   const floor = new THREE.Group();
   const wall = new THREE.Group();
   const hits = new THREE.Group();
-  const marks = new THREE.Group();
-  group.add(floor, wall, hits, marks);
+  group.add(floor, wall, hits);
   const owned: { dispose(): void }[] = [];
   const addHit = (hit: HallHit, box: THREE.Box3): void => {
     const size = box.getSize(new THREE.Vector3());
@@ -93,7 +94,7 @@ export function buildHallProps(parent: THREE.Object3D, scene: CastleScene, winte
     hits.add(m);
   };
   /** Where each opener stands (world units), for its ready mark. */
-  const markAt = new Map<CastleOpens, THREE.Vector3>();
+  const ready = new Map<CastleOpens, boolean>();
 
   for (const item of scene.items) {
     if (!isCastleType(item.typeId)) continue;
@@ -125,7 +126,6 @@ export function buildHallProps(parent: THREE.Object3D, scene: CastleScene, winte
     const box = new THREE.Box3().setFromObject(model);
     const opens = castleOpensOf(item.typeId);
     if (item.typeId !== 'hall_pillar' && item.typeId !== 'hall_table') addHit({ typeId: item.typeId, uid: item.uid, opens }, box);
-    if (opens && opens !== 'book') markAt.set(opens, new THREE.Vector3(p.x, Math.max(Math.min(box.max.y, 2.4), 2.05) + 0.4, p.z));
   }
   // The runner up the aisle: from the door to the dais step.
   const room = scene.room;
@@ -139,23 +139,6 @@ export function buildHallProps(parent: THREE.Object3D, scene: CastleScene, winte
     dress.traverse((o) => {
       if (o instanceof THREE.Mesh) o.castShadow = false;
     });
-  }
-
-  // The ready marks: a small gold gem that bobs (one mesh each, drawn only while shown; nothing counts down).
-  const markGeo = new THREE.OctahedronGeometry(0.14, 0);
-  const markMat = mat('gold', 2.2);
-  owned.push(markGeo);
-  const markMeshes = new Map<CastleOpens, THREE.Mesh>();
-  for (const [k, at] of markAt) {
-    const m = new THREE.Mesh(markGeo, markMat);
-    m.position.copy(at);
-    m.userData.baseY = at.y;
-    m.userData.dynamic = true;
-    m.castShadow = false;
-    m.visible = false;
-    m.raycast = () => {};
-    marks.add(m);
-    markMeshes.set(k, m);
   }
 
   parent.add(group);
@@ -176,16 +159,11 @@ export function buildHallProps(parent: THREE.Object3D, scene: CastleScene, winte
     },
     setReady(v) {
       const on: Record<CastleOpens, boolean> = { quests: v.steward.ready, board: v.board.ready, errand: v.errand.ready, herald: v.herald.ready, book: false };
-      for (const [k, m] of markMeshes) m.visible = on[k];
+      for (const k of Object.keys(on) as CastleOpens[]) ready.set(k, on[k]);
     },
-    update(show, t) {
+    ready: (o) => ready.get(o) ?? false,
+    update(show) {
       wall.visible = show;
-      const still = reducedMotion();
-      for (const m of markMeshes.values()) {
-        if (!m.visible) continue;
-        m.position.y = (m.userData.baseY as number) + (still ? 0 : Math.sin(t * 2.4) * 0.06);
-        m.rotation.y = still ? 0 : t * 1.6;
-      }
     },
     dispose() {
       group.removeFromParent();

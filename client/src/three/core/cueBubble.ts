@@ -1,0 +1,42 @@
+// THE ONE BUBBLE of the game (26 Dec, the manager: "the only bubble style"): a cream disc with an ink rim and a tail, holding any 32 px
+// picture. nearCue3d.ts places it over things; a station that is done says so with setReadyProduct (below) and needs nothing else.
+import { setSmallIcon } from '../../ui/sharpIcon.ts';
+import './nearCue.css';
+
+export interface CueBubble {
+  readonly el: HTMLElement;
+  /** Shows this picture (materialIconUrl, furnitureIconUrl, pixelIconUrl, ...); `lacks` = the amber rim of a missing tool. */
+  set(icon: string, lacks?: boolean): void;
+  show(on: boolean): void;
+}
+
+/** The disc's size (CSS px); the tail adds BUBBLE_TAIL under it. */
+export const BUBBLE_PX = 36;
+export const BUBBLE_TAIL = 8;
+
+export function createCueBubble(parent: HTMLElement): CueBubble {
+  const el = document.createElement('div');
+  el.className = 'nc-bubble';
+  const img = document.createElement('img');
+  img.alt = '';
+  el.append(img);
+  parent.append(el);
+  let shown = '';
+  return {
+    el,
+    set(icon, lacks = false) {
+      if (icon !== shown) setSmallIcon(img, (shown = icon), 24);
+      el.classList.toggle('lacks', lacks);
+    },
+    show: (on) => void el.classList.toggle('on', on),
+  };
+}
+
+/** READY STATIONS: the finished product of a placed piece (furniture uid -> picture url). Plain module state like worldMarkStore.ts. */
+const ready = new Map<number, string>();
+/** The piece `uid` has something to take: its product hangs over it in the bubble, also from afar; null = taken or empty. */
+export function setReadyProduct(uid: number, icon: string | null): void {
+  if (icon === null) ready.delete(uid);
+  else ready.set(uid, icon);
+}
+export const readyProduct = (uid: number): string | null => ready.get(uid) ?? null;
