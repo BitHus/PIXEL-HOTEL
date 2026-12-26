@@ -14,6 +14,7 @@
   <meta name="apple-mobile-web-app-title" content="PocketBarrel">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>PocketBarrel 3D</title>
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="./src/fonts/pixelify-sans-latin-400-normal.woff2">
   <link rel="stylesheet" href="./src/style.css" />
   <style>
     html, body, #game, #game canvas { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
@@ -27,21 +28,35 @@
     #ui.away-from-tavern .orders-strip { display: none !important; }
     :root[data-size='phone'] #ui .orders-strip[class][class] { max-width: calc(100vw - 2 * var(--edge) - 64px); overflow-x: auto; }
     :root[data-size='phone'] #ui .orders-strip[class][class] > * { flex: 0 0 auto; min-width: max-content; }
-    /* L9 (b) START-UP LOOK (ui 18 Dec): while the game's code loads, the screen is already the title's night blue with three candle
-       dots breathing (it was a bare ink page); title3d.ts takes it away when the title (or the game) starts. Reduced motion: still dots. */
+    /* THE START PICTURE (26 Dec, owner: "you must see something immediately"): the title's own scene as a picture INSIDE this page, on screen
+       before any script, style or font has come in; title3d.ts fades the live title in on the same spot. The pictures and the places of
+       .start-pic come from tools/title-poster.mjs, put in by posterPage() in vite.config.ts. Below them: three candle dots where Play will be. */
     html { background: #141a33; }
-    #boot-splash { position: fixed; inset: 0; z-index: 150; display: flex; align-items: center; justify-content: center; gap: 12px; background: #141a33; pointer-events: none; }
-    #boot-splash i { width: 12px; height: 12px; border-radius: 50%; background: #feae34; box-shadow: 0 0 0 2px #181425, 0 0 14px rgba(254, 174, 52, 0.45); opacity: 0.35; animation: boot-dot 1.2s ease-in-out infinite; }
-    #boot-splash i:nth-child(2) { animation-delay: 0.2s; }
-    #boot-splash i:nth-child(3) { animation-delay: 0.4s; }
+    #boot-splash { position: fixed; inset: 0; z-index: 150; overflow: hidden; background: #141a33 var(--title-night) 50% 0 / cover no-repeat; pointer-events: none; }
+    .start-pic { position: absolute; background: var(--stage) 0 0 / 100% 100% no-repeat; }
+    .title3d-dots { position: absolute; left: 50%; bottom: max(64px, 11vh); height: 64px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; }
+    .title3d-dots i { width: 12px; height: 12px; border-radius: 50%; background: #feae34; box-shadow: 0 0 0 2px #181425, 0 0 14px rgba(254, 174, 52, 0.45); opacity: 0.35; animation: boot-dot 1.2s ease-in-out infinite; }
+    .title3d-dots i:nth-child(2) { animation-delay: 0.2s; }
+    .title3d-dots i:nth-child(3) { animation-delay: 0.4s; }
+    @media (min-width: 760px) { .title3d-dots { bottom: max(40px, 6vh); } }
+    /* The wide title (WIDE_ASPECT 1.25 in title3d.ts): Play stands under the logo on the left. */
+    @media (min-aspect-ratio: 5/4) {
+      #boot-splash { background: #141a33; }
+      /* The small picture is in the page; the sharp one is a file and takes over when it is in. */
+      .start-pic { background-image: url('./src/assets/title/poster_wide.webp'), var(--wide-small); }
+      .snow-month .start-pic { background-image: url('./src/assets/title/poster_wide_snow.webp'), var(--wide-small); }
+      .title3d-dots { left: var(--title-x); top: calc(var(--title-y) + clamp(58px, 14vh, 170px)); bottom: auto; height: clamp(64px, 10vh, 108px); }
+    }
     @keyframes boot-dot { 40% { opacity: 1; transform: translateY(-4px); } }
-    @media (prefers-reduced-motion: reduce) { #boot-splash i { animation: none; opacity: 0.8; } }
+    @media (prefers-reduced-motion: reduce) { .title3d-dots i { animation: none; opacity: 0.8; } }
   </style>
 </head>
 <body>
+  <!--start-picture-->
+  <div id="boot-splash" aria-hidden="true"><div class="start-pic"></div><div class="title3d-dots"><i></i><i></i><i></i></div></div>
+  <!--start-picture-wide-->
   <div id="game"></div>
   <div id="ui"></div>
-  <div id="boot-splash" aria-hidden="true"><i></i><i></i><i></i></div>
   <script type="module" src="./src/three/boot3d.ts"></script>
 </body>
 </html>

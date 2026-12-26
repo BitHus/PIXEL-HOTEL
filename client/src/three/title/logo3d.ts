@@ -23,6 +23,8 @@ export interface Logo3d {
   update(t: number): void;
   /** Jump the drop-in to its end. */
   finish(): void;
+  /** The logo already stands (the start picture showed it): no drop-in, one small wave through the letters instead. */
+  settle(): void;
   dispose(): void;
 }
 
@@ -84,6 +86,7 @@ export function createLogo3d(size: number): Logo3d {
   const sc = new THREE.Vector3(1, 1, 1);
   const p = new THREE.Vector3();
   let done = false;
+  let wave = false;
   const DROP = 0.09; // s between letters
   const FALL = 0.45;
 
@@ -93,7 +96,8 @@ export function createLogo3d(size: number): Logo3d {
       const k = Math.min(1, Math.max(0, lt / FALL));
       // Ease out with one small bounce.
       const fall = k < 1 ? (1 - k) ** 2 * 3 - Math.sin(k * Math.PI) * 0.15 : 0;
-      const bob = Math.sin(t * 2 + v.letter * 0.6) * 0.04;
+      const w = wave ? (t - 0.5 - v.letter * DROP) / FALL : 0;
+      const bob = Math.sin(t * 2 + v.letter * 0.6) * 0.04 + (w > 0 && w < 1 ? Math.sin(w * Math.PI) * 0.16 : 0);
       p.set((v.x - ox) * size, (oy - v.y) * size + fall * 2 + bob, 0);
       e.set(0, 0, k < 1 ? (1 - k) * (v.letter % 2 ? 0.6 : -0.6) : Math.sin(t * 1.3 + v.letter) * 0.015);
       q.setFromEuler(e);
@@ -115,6 +119,9 @@ export function createLogo3d(size: number): Logo3d {
     update: place,
     finish: () => {
       done = true;
+    },
+    settle: () => {
+      done = wave = true;
     },
     dispose: () => {
       geo.dispose();

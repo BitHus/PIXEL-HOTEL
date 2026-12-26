@@ -1,6 +1,7 @@
 import { build, defineConfig, type Plugin } from 'vite';
 import { resolve } from 'node:path';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { posterHtml, stylesAfterPicture } from './startPicture.ts';
 import { VERSION_FILE, buildIdOf, versionInfoOf } from './src/pwa/pwaRules.ts';
 
 // Owner 29 Nov: the 3D game replaces the 2D one. The build serves three.html as the start page
@@ -19,6 +20,18 @@ function threeIsHome(): Plugin {
       if (!existsSync(two) || !existsSync(three)) return;
       renameSync(two, resolve(dir, TEAM_2D_PAGE));
       renameSync(three, two);
+    },
+  };
+}
+
+// THE START PICTURE (26 Dec): three.html carries a picture of the title inside itself and the style sheets come after it, so the browser
+// paints it as soon as the page itself is in (startPicture.ts).
+function posterPage(): Plugin {
+  return {
+    name: 'poster-page',
+    transformIndexHtml: {
+      order: 'post',
+      handler: (html, ctx) => (ctx.filename.replace(/\\/g, '/').endsWith('/three.html') ? stylesAfterPicture(posterHtml(html, resolve(__dirname, 'src/assets'))) : html),
     },
   };
 }
@@ -85,7 +98,7 @@ export default defineConfig({
   // Relative asset paths so the build runs on any web address.
   base: './',
   server: { host: true },
-  plugins: [threeIsHome(), pwaWorker()],
+  plugins: [posterPage(), threeIsHome(), pwaWorker()],
   // Sprite PNGs stay real files in dist (no data: URLs): docs/PLAN-SPRITES.md.
   build: {
     assetsInlineLimit: 0,

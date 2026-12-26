@@ -1,6 +1,6 @@
 // THE LEAF KIT (24 Dec, model sheet v3-bomen): the shapes every tree, bush and stump of the game is made of, so the town, the woodland and
 // your land grow the same plants. CROWNS are sculpted and painted in Blender (art-src/blender/build_trees.py): soft clumps with a light scalloped
-// cap and dark gaps, painted into ONE atlas (assets/models/leaves.png) as a map seen from the crown's middle, on smooth low meshes in four levels
+// cap and dark gaps, painted into ONE atlas (assets/models/leaves.webp) as a map seen from the crown's middle, on smooth low meshes in four levels
 // of detail (crownShapes.ts: about 300, 115, 50 and 25 triangles). A FIR is a stack of painted scalloped shelves, the BERRY BUSH a dome of painted
 // pointed leaves, TRUNKS carry painted bark (grooves, the dashes of a birch; no knot). Everything goes into a plain triangle list (positions, normals,
 // linear vertex colours, atlas uv) in ONE static mesh; callers instance or bake it. The atlas is a share of the vertex colour (1 = the sunlit
@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
-import leavesUrl from '../../assets/models/leaves.png';
+import leavesUrl from '../../assets/models/leaves.webp'; // lossless: the PNG of build_trees.py, pixel for pixel, a quarter smaller
 import { CORE, type CrownShape, MESHES, type Tile, TILES } from './crownShapes.ts';
 
 /** Non-indexed triangles: positions, normals, linear colours (the same shape as woodlandKit's TriMesh). */
