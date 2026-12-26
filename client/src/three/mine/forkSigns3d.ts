@@ -45,12 +45,6 @@ export function createForkSigns3d(ui: HTMLElement): ForkSigns3d {
       }
       if (!signs) return;
       const p = signs.map((s) => at(s.cell));
-      if (signs.length === 1) {
-        const t = tags[0]!; // VEIN HEARTS: one sign, over the heart
-        const x = Math.max(t.w / 2 + 6, Math.min(innerWidth - t.w / 2 - 6, p[0]!.x));
-        t.box.style.transform = `translate(${Math.round(x - t.w / 2)}px, ${Math.round(Math.max(64, p[0]!.y - t.h - 10))}px)`;
-        return;
-      }
       const [a, b] = [p[0]!, p[1]!];
       const left = a.x <= b.x ? 0 : 1;
       const [l, r] = [tags[left]!, tags[1 - left]!];

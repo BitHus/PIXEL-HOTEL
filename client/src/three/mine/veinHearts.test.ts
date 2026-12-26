@@ -5,7 +5,7 @@ import { mineBandAt } from './mineBand.ts';
 import type { RockSize } from './mineRocks.ts';
 import { nodeCounts } from './mineLayout.ts';
 import { aheadDig } from './mineReach.ts';
-import { crumbleOrder, heartSign, heartWords, STAIN, trailMarks } from './veinHearts.ts';
+import { crumbleOrder, heartWords, STAIN, trailMarks } from './veinHearts.ts';
 
 const run = ((): DungeonRun => {
   for (let seed = 1; ; seed++) {
@@ -15,10 +15,6 @@ const run = ((): DungeonRun => {
 })();
 const heart = run.dig!.hearts![0]!;
 const cols = run.map.cols;
-const all = new Set(run.dig!.kinds.map((_, i) => i));
-const mid = (c: number): [number, number] => [(c % cols) + 0.5, Math.floor(c / cols) + 0.5];
-/** The same floor with these cells dug. */
-const dug = (cells: readonly number[]): DungeonRun => ({ ...run, dig: { ...run.dig!, kinds: run.dig!.kinds.map((k, i) => (cells.includes(i) ? '' : k)) } });
 const rest = heart.vein.filter((c) => c !== heart.cell);
 
 describe('vein hearts in 3D', () => {
@@ -32,16 +28,6 @@ describe('vein hearts in 3D', () => {
     for (const m of marks) expect(Math.floor(m.z) * cols + Math.floor(m.x)).toBe(m.cell);
     expect(STAIN[heart.kind]).toBeDefined();
     expect(trailMarks({ ...run, dig: { ...run.dig!, hearts: [] } })).toEqual([]);
-  });
-
-  it('the sign shows beside the heart while the vein stands, and goes when it is hit or the rest is dug', () => {
-    const [x, z] = mid(heart.cell);
-    expect(heartSign(run, all, x + 1, z)).toMatchObject([{ cell: heart.cell, line: `Dig it last, or ${rest.length} crumble`, risky: true }]);
-    expect(heartSign(run, all, x + 4, z)).toBeNull();
-    expect(heartSign(run, new Set(), x + 1, z)).toBeNull();
-    expect(heartSign({ ...run, dig: { ...run.dig!, hits: { [heart.cell]: 1 } } }, all, x + 1, z)).toBeNull();
-    expect(heartSign(dug(rest), all, x + 1, z)).toBeNull();
-    expect(heartSign(dug(rest.slice(1)), all, x + 1, z)![0]!.line).toBe('Dig it last, or 1 crumbles');
   });
 
   it('the words say what you got and what it cost', () => {
