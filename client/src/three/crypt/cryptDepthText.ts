@@ -1,6 +1,6 @@
 // BIG-CRYPT-1 words for the crypt (pure, no DOM, no three): the floor card line with the mood's rule, the HUD's mood word, the rune
 // gate floor's intro and the gate's gift toasts. Rules: shared/src/dungeon/floorMood.ts (moodRuleOf) and gateChoice.ts.
-import { elderTypeOf, floorMoodOf, GATE_CARDS, moodLine, moodRuleLine, moodRuleOf, type DungeonRun, type EnemyKind, type GatePick } from '@pixel-hotel/shared';
+import { elderTypeOf, floorMoodOf, GATE_CARDS, moodLine, moodRuleLine, moodRuleOf, type DungeonRun, type DuoId, type EnemyKind, type GatePick } from '@pixel-hotel/shared';
 
 type RunFacts = Pick<DungeonRun, 'seed' | 'floor' | 'place'> & Partial<Pick<DungeonRun, 'moodRules' | 'runes' | 'runeFloor'>>;
 
@@ -62,3 +62,12 @@ export function elderFelledText(kind: EnemyKind): string {
   const t = elderTypeOf(kind);
   return t ? `You felled the ${t.name}! It always leaves a find.` : '';
 }
+
+/** SET PAIRS (shared duos.ts): what each pair asks, one line said from the door while it still sleeps. */
+export const DUO_TEXT: Record<DuoId, string> = {
+  shield: 'A shield before a shooter: roll past the lid, or get to the shooter first.',
+  bell: 'They sleep. Fell the Bell Keeper before the bell wakes them!',
+  ram: 'A ram: stand before a wall, step aside when it charges, then strike.',
+  cover: 'A shooter behind another foe: walk round and strike it up close.',
+  dive: 'One hops, one dives: keep moving and step out of the line.',
+};

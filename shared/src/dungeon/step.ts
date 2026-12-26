@@ -21,7 +21,6 @@
 
 import {
   ATTACK_REACH,
-  BELL_RING_MS,
   CAVE_GUARDIAN_WINDUP_PLUS_MS,
   CHEST_OPEN_REACH,
   DEATH_GOLD_LOSS,
@@ -74,10 +73,11 @@ import { addToBag, bagLoot } from './runBag.ts';
 import { applyDodge } from './dodgeSpawn.ts';
 import { applyElders, elderHit, elderOf, elderRestMs, elderSpeedMult, elderWander, elderXp } from './elders.ts';
 import { applyNewMobs, isNewMobKind, newMobTick } from './newMobs.ts';
-import { applyCryptMobs, applyMineMobs, breakLid, lidGuards, miteLoot, moreMobTick } from './moreMobs.ts';
+import { applyCryptMobs, applyMineMobs, bellRingMs, breakLid, lidGuards, miteLoot, moreMobTick } from './moreMobs.ts';
 import { applyTwist, extraChestRolls, runTwist } from './dailyTwists.ts';
 import { isRangedKind, rangedEnemyTick, rangedWindupOf, resetDodge, tickDodge } from './ranged.ts';
-import { packFight, spreadFight } from './cryptFight.ts';
+import { packFight, spreadFight, type PackPlan } from './cryptFight.ts';
+import { pairUp } from './duos.ts';
 import { foeMoveKind, foeMoveTick } from './foeMoves.ts';
 import { clonePacks, openBoss, openFoe, packAfterKill, packFlush, packAsleep, packMark, packTouched, packWakeTick, startPacks, windupSlotFree } from './fight2Packs.ts';
 import { firstStrikePlus, floorShrine, ironSkinCut, shrineInput, stairsHealShare } from './shrine.ts';
@@ -119,8 +119,8 @@ export function enemyTypeOf(e: Pick<Enemy, 'kind' | 'mimic'>): EnemyTableId {
 }
 
 /** PER-ENEMY WIND-UP: the full wind-up of this enemy in this run (its kind + the player's Parry), ms. */
-export function windupTotalOf(r: Pick<DungeonRun, 'player' | 'dodge'> & Partial<Pick<DungeonRun, 'moodRules' | 'place' | 'seed' | 'floor' | 'dig'>>, e: Partial<Pick<Enemy, 'id' | 'ringing'>> & Pick<Enemy, 'kind' | 'boss'>): number {
-  if (e.ringing) return BELL_RING_MS;
+export function windupTotalOf(r: Pick<DungeonRun, 'player' | 'dodge'> & Partial<Pick<DungeonRun, 'moodRules' | 'place' | 'seed' | 'floor' | 'dig' | 'packs'>>, e: Partial<Pick<Enemy, 'id' | 'ringing'>> & Pick<Enemy, 'kind' | 'boss'>): number {
+  if (e.ringing) return bellRingMs(r, e);
   if (e.boss?.move) return bossMoveWindup(r, e.boss.move); // D17: the king's phase moves
   if (isRangedKind(e.kind)) return rangedWindupOf(r, e.kind);
   // BIG-CRYPT-1 'Echoing': the plain melee wind-up (not the new monsters' own) rings longer.
@@ -130,7 +130,7 @@ export function windupTotalOf(r: Pick<DungeonRun, 'player' | 'dodge'> & Partial<
 }
 
 /** How far this enemy's wind-up is, 0 (just started or none) to 1 (the hit lands); for the client tell. */
-export function windupProgressOf(r: Pick<DungeonRun, 'player' | 'dodge'> & Partial<Pick<DungeonRun, 'moodRules' | 'place' | 'seed' | 'floor' | 'dig'>>, e: Partial<Pick<Enemy, 'id' | 'ringing'>> & Pick<Enemy, 'kind' | 'windupMs' | 'boss'>): number {
+export function windupProgressOf(r: Pick<DungeonRun, 'player' | 'dodge'> & Partial<Pick<DungeonRun, 'moodRules' | 'place' | 'seed' | 'floor' | 'dig' | 'packs'>>, e: Partial<Pick<Enemy, 'id' | 'ringing'>> & Pick<Enemy, 'kind' | 'windupMs' | 'boss'>): number {
   if (e.windupMs <= 0) return 0;
   const total = windupTotalOf(r, e);
   return Math.min(1, Math.max(0, 1 - e.windupMs / total));
@@ -889,11 +889,12 @@ function deeper(r: DungeonRun, shaft: MineShaft | null = null): void {
   if (r.life && !digPlan && r.place === 'crypt') plan = spreadFight(plan, r.seed, r.floor + 1);
   // C5 PACKS: a run that started with packs packs every floor.
   const hadPacks = r.packs !== undefined;
+  let packs: PackPlan[] | null = null;
   delete r.packs;
   if (hadPacks && r.life && !digPlan && r.place === 'crypt') {
     const pk = packFight(plan, r.seed, r.floor + 1);
     plan = pk.plan;
-    r.packs = startPacks(pk.packs);
+    packs = pk.packs;
   }
   if (r.dodge && !digPlan && r.place === 'crypt') {
     // L7: the next floor's bowmen, sentinels and laser room; nothing of this floor flies on.
@@ -906,6 +907,9 @@ function deeper(r: DungeonRun, shaft: MineShaft | null = null): void {
   // C-C: the next floor's elders (own rng; a run started with them).
   if (r.elders && !digPlan && r.place === 'crypt') plan = applyElders(plan, r.seed, r.floor + 1, r.elderTier === true); // THE ELDER CRYPT: every one
   if (r.mobs2 && !digPlan && r.place === 'crypt') plan = applyCryptMobs(plan, r.seed, r.floor + 1);
+  // SET PAIRS: every kind is known now, so the packs become pairs (a run started with them).
+  if (packs && r.duos) ({ plan, packs } = pairUp(plan, packs, r.seed, r.floor + 1));
+  if (packs) r.packs = startPacks(packs);
   // D2 C3: the next floor's breakables (one wooden chest carved into them); the landmark's ward ends with the floor.
   if (r.life && !digPlan && r.place === 'crypt') {
     const s = applySmash(plan, r.seed, r.floor + 1);

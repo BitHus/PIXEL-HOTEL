@@ -3,7 +3,7 @@
 // turns into a warden or a bell keeper, which drop and count in the Book as a skeleton.
 
 import {
-  BEETLE_CHANCE, BEETLE_FROM_DEPTH, BEETLE_LEAD_PX, BELL_HEAR_PX, BELL_KEEPERS_PER_FLOOR, BELL_RETRY_MS, BELL_RING_MS, BELL_SEE_PX, DUNGEON_TICK_MS, ENEMIES, ENEMY_REPATH_MS, LID_BROKEN_MS,
+  BEETLE_CHANCE, BEETLE_FROM_DEPTH, BEETLE_LEAD_PX, BELL_DUO_RING_MS, BELL_HEAR_PX, BELL_KEEPERS_PER_FLOOR, BELL_RETRY_MS, BELL_RING_MS, BELL_SEE_PX, DUNGEON_TICK_MS, ENEMIES, ENEMY_REPATH_MS, LID_BROKEN_MS,
   LID_GUARD_ARC_DEG, LID_TURN_DEG_S, LID_WARDENS_PER_FLOOR, MINE_MORE_MOBS_SHARE, MITE_FROM_DEPTH, MITE_IRON_FROM_DEPTH, MITE_RUN_MS, MITE_WAKE_PX, WORM_FROM_DEPTH, WORM_HIT_PX, WORM_SETTLE_MS,
   WORM_STRIKE_PX, WORM_UP_MISS_MS, WORM_UP_MS, type EnemyKind,
 } from '../config.ts';
@@ -262,7 +262,8 @@ function bellPack(r: DungeonRun, e: Enemy): { room: number; members: Enemy[] } |
   let bestD = BELL_HEAR_PX;
   for (const p of r.packs ?? []) {
     if (p.woke) continue;
-    const members = p.ids.flatMap((id) => r.enemies.find((x) => x.id === id) ?? []);
+    const members = p.ids.flatMap((id) => (id === e.id ? [] : (r.enemies.find((x) => x.id === id) ?? [])));
+    if (p.bell === e.id && members.length > 0) return { room: p.room, members }; // SET PAIRS: its own sleepers
     if (members.length === 0 || members.some((x) => x.kind === 'bone_king')) continue;
     const d = Math.min(...members.map((x) => dist(x, e)));
     if (d <= bestD) {
@@ -271,6 +272,11 @@ function bellPack(r: DungeonRun, e: Enemy): { room: number; members: Enemy[] } |
     }
   }
   return best;
+}
+
+/** How long this keeper rings: longer in a bell pair, where you have to cross its room. */
+export function bellRingMs(r: Partial<Pick<DungeonRun, 'packs'>>, e: Partial<Pick<Enemy, 'id'>>): number {
+  return r.packs?.some((p) => p.bell !== undefined && p.bell === e.id) ? BELL_DUO_RING_MS : BELL_RING_MS;
 }
 
 /** True = it is busy with its bell; false = the usual fight (step.ts). */
@@ -304,11 +310,14 @@ function bellTick(r: DungeonRun, e: Enemy, grid: NavGrid): boolean {
     e.bellWaitMs = Math.max(0, e.bellWaitMs! - TICK);
     return false;
   }
-  if (dist(e, r.player) > BELL_SEE_PX || !lineOfSight(grid, e, r.player) || !windupSlotFree(r) || !bellPack(r, e)) return false;
+  // SET PAIRS: over its own sleepers it rings the moment you step into the room (no prop hides you), and it stays by its bell until it rang.
+  const own = r.packs?.some((p) => p.bell === e.id && !p.woke && p.ids.some((id) => id !== e.id && r.enemies.some((x) => x.id === id))) === true;
+  if (!own && (dist(e, r.player) > BELL_SEE_PX || !lineOfSight(grid, e, r.player))) return false;
+  if (!windupSlotFree(r) || !bellPack(r, e)) return own;
   e.ringing = true;
-  e.windupMs = BELL_RING_MS;
+  e.windupMs = bellRingMs(r, e);
   e.path = [];
-  r.events.push({ t: 'windup', enemyId: e.id, ms: BELL_RING_MS });
+  r.events.push({ t: 'windup', enemyId: e.id, ms: e.windupMs });
   return true;
 }
 

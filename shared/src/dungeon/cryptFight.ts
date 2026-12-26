@@ -7,7 +7,7 @@
 // - SPREAD: about a third of the fight rooms of a layout had no enemy while others had two. A fight room (not the spawn room, not a
 //   calm room, not the Bone King's arena) with none takes one from a room with two or more, so most rooms hold a fight.
 
-import { CRYPT_SPAWN_SAFE_BLOCKS, CRYPT_SPREAD_ENABLED, DUNGEON_BLOCK, PACK_MAX, PACK_MAX_FLOOR1, PACK_MIN, PACK_ROOM_MIN_BLOCKS } from '../config.ts';
+import { CRYPT_SPAWN_SAFE_BLOCKS, CRYPT_SPREAD_ENABLED, DUNGEON_BLOCK, PACK_MAX, PACK_MAX_FLOOR1, PACK_MIN, PACK_ROOM_MIN_BLOCKS, type DuoId } from '../config.ts';
 import type { Point } from '../types.ts';
 import { lifeHash } from './cryptLife.ts';
 import type { FloorPlan } from './layoutCommon.ts';
@@ -18,10 +18,7 @@ const U = DUNGEON_BLOCK;
 /** lifeHash salt of this file (the breakables use the plain floor number). */
 const SALT = 7001;
 
-interface Cell {
-  c: number;
-  r: number;
-}
+type Cell = FloorCell;
 
 const cellOf = (p: Point): Cell => ({ c: Math.floor(p.x / U), r: Math.floor(p.y / U) });
 const cheb = (a: Cell, b: Cell): number => Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r));
@@ -32,7 +29,7 @@ export function fixedEnemy(e: Pick<Enemy, 'kind' | 'mimic'>): boolean {
   return e.kind === 'bone_king' || e.mimic;
 }
 
-function calmRoom(theme: string | undefined): boolean {
+export function calmRoom(theme: string | undefined): boolean {
   if (!theme) return false;
   try {
     return getTheme(theme).enemies === 'none';
@@ -132,6 +129,55 @@ export function spreadFight(plan: FloorPlan, seed: number, floor: number): Floor
 export interface PackPlan {
   room: number;
   ids: number[];
+  /** SET PAIRS (duos.ts): which pair this is, and for the bell pair the id of its Bell Keeper (the others sleep until the bell). */
+  duo?: DuoId;
+  bell?: number;
+}
+
+/** A cell of a floor (blocks). */
+export interface FloorCell {
+  c: number;
+  r: number;
+}
+
+/** Where a pack may stand on this floor (packFight and duos.ts): never the spawn room, a calm room or the king's arena. */
+export interface PackGround {
+  key: (c: FloorCell) => number;
+  roomOf: (p: FloorCell) => number;
+  /** Every room with fights (index in map.rooms), and those of at least PACK_ROOM_MIN_BLOCKS a side, in map order. */
+  fightRooms: number[];
+  bigRooms: number[];
+  /** The free blocks of a room (no prop, chest, spawn or exit, spawn safe, not in `taken`), the nearest to its middle first. */
+  spotsIn: (i: number, taken: ReadonlySet<number>) => FloorCell[];
+}
+
+export function packGround(plan: FloorPlan, h: (a: number, b: number) => number): PackGround {
+  const map = plan.map;
+  const cols = map.cols;
+  const spawn = cellOf(map.spawn);
+  const key = (c: Cell): number => c.r * cols + c.c;
+  const isFloor = (c: Cell): boolean => c.c >= 0 && c.r >= 0 && c.c < cols && c.r < map.rows && map.blocks[c.r * cols + c.c] === 'floor';
+  const blocked = new Set<number>([key(spawn), key(map.exit)]);
+  for (const d of map.decor ?? []) blocked.add(d.r * cols + d.c);
+  for (const b of map.chestBlocks ?? []) blocked.add(key(b));
+  for (const ch of plan.chests) blocked.add(key(cellOf(ch)));
+  const roomOf = (p: Cell): number => map.rooms.findIndex((rc) => inRect(p, rc));
+  const boss = new Set(plan.enemies.filter((e) => e.kind === 'bone_king').map((e) => roomOf(cellOf(e))));
+  const spotsIn = (i: number, taken: ReadonlySet<number>): Cell[] => {
+    const rc = map.rooms[i]!;
+    const mid = { c: rc.x + (rc.w - 1) / 2, r: rc.y + (rc.h - 1) / 2 };
+    const out: Cell[] = [];
+    for (let r = rc.y; r < rc.y + rc.h; r++) {
+      for (let c = rc.x; c < rc.x + rc.w; c++) {
+        const p = { c, r };
+        if (isFloor(p) && !blocked.has(key(p)) && !taken.has(key(p)) && cheb(p, spawn) >= CRYPT_SPAWN_SAFE_BLOCKS) out.push(p);
+      }
+    }
+    return out.sort((a, b) => Math.hypot(a.c - mid.c, a.r - mid.r) - Math.hypot(b.c - mid.c, b.r - mid.r) || h(a.c, a.r) - h(b.c, b.r));
+  };
+  const fightRooms = map.rooms.map((_, i) => i).filter((i) => i > 0 && !boss.has(i) && !calmRoom(map.roomInfo?.[i]?.theme));
+  const bigRooms = fightRooms.filter((i) => map.rooms[i]!.w >= PACK_ROOM_MIN_BLOCKS && map.rooms[i]!.h >= PACK_ROOM_MIN_BLOCKS);
+  return { key, roomOf, fightRooms, bigRooms, spotsIn };
 }
 
 /** lifeHash salt of the packs (never the spread's). */
@@ -145,44 +191,15 @@ const PACK_SALT = 7107;
  * spawn. Pure, no rng (hashes of seed, floor and block). No room that fits = no packs (the spread stays).
  */
 export function packFight(plan: FloorPlan, seed: number, floor: number): { plan: FloorPlan; packs: PackPlan[] } {
-  const map = plan.map;
-  const cols = map.cols;
   const max = floor <= 1 ? PACK_MAX_FLOOR1 : PACK_MAX;
-  const spawn = cellOf(map.spawn);
-  const key = (c: Cell): number => c.r * cols + c.c;
-  const isFloor = (c: Cell): boolean => c.c >= 0 && c.r >= 0 && c.c < cols && c.r < map.rows && map.blocks[c.r * cols + c.c] === 'floor';
-  const blocked = new Set<number>([key(spawn), key(map.exit)]);
-  for (const d of map.decor ?? []) blocked.add(d.r * cols + d.c);
-  for (const b of map.chestBlocks ?? []) blocked.add(key(b));
-  for (const ch of plan.chests) blocked.add(key(cellOf(ch)));
   const enemies = plan.enemies.map((e) => ({ ...e }));
-  const roomOf = (p: Cell): number => map.rooms.findIndex((rc) => inRect(p, rc));
-  const boss = new Set(enemies.filter((e) => e.kind === 'bone_king').map((e) => roomOf(cellOf(e))));
   const h = (a: number, b: number): number => lifeHash(seed, floor + PACK_SALT, a, b);
-  // The free blocks of a room, the nearest to its middle first.
-  const spotsIn = (i: number, taken: Set<number>): Cell[] => {
-    const rc = map.rooms[i]!;
-    const mid = { c: rc.x + (rc.w - 1) / 2, r: rc.y + (rc.h - 1) / 2 };
-    const out: Cell[] = [];
-    for (let r = rc.y; r < rc.y + rc.h; r++) {
-      for (let c = rc.x; c < rc.x + rc.w; c++) {
-        const p = { c, r };
-        if (isFloor(p) && !blocked.has(key(p)) && !taken.has(key(p)) && cheb(p, spawn) >= CRYPT_SPAWN_SAFE_BLOCKS) out.push(p);
-      }
-    }
-    return out.sort((a, b) => Math.hypot(a.c - mid.c, a.r - mid.r) - Math.hypot(b.c - mid.c, b.r - mid.r) || h(a.c, a.r) - h(b.c, b.r));
-  };
+  const { key, fightRooms, bigRooms, spotsIn } = packGround(plan, h);
   const fixedCells = new Set<number>(enemies.filter(fixedEnemy).map((e) => key(cellOf(e))));
-  const rooms = map.rooms
-    .map((rc, i) => ({ rc, i }))
-    .filter(({ rc, i }) => i > 0 && !boss.has(i) && !calmRoom(map.roomInfo?.[i]?.theme) && rc.w >= PACK_ROOM_MIN_BLOCKS && rc.h >= PACK_ROOM_MIN_BLOCKS)
-    .filter(({ i }) => spotsIn(i, fixedCells).length >= max)
-    .map(({ i }) => i)
-    .sort((a, b) => h(a, 11) - h(b, 11) || a - b);
-  const fightRooms = map.rooms.filter((_, i) => i > 0 && !boss.has(i) && !calmRoom(map.roomInfo?.[i]?.theme)).length;
+  const rooms = bigRooms.filter((i) => spotsIn(i, fixedCells).length >= max).sort((a, b) => h(a, 11) - h(b, 11) || a - b);
   const pool = enemies.filter((e) => !fixedEnemy(e)).sort((a, b) => h(a.id, 12) - h(b.id, 12) || a.id - b.id);
   const packs: PackPlan[] = [];
-  const want = Math.min(rooms.length, Math.max(1, Math.ceil(fightRooms / 2)));
+  const want = Math.min(rooms.length, Math.max(1, Math.ceil(fightRooms.length / 2)));
   for (let n = 0; n < want && pool.length >= PACK_MIN; n++) {
     const room = rooms[n]!;
     // The size: a hash pick in PACK_MIN..max, but never one that leaves a lone enemy for the last pack.
