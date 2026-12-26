@@ -1,3 +1,4 @@
+- 26 Dec (bundle, not live): tools, mugs, lanterns and buckets sit properly in your hand, and you wave with your free one.
 - 26 Dec (bundle, not live): every crypt run is different (six floor shapes, stronger moods, sometimes a find; foes stay hidden in the dark).
 - 26 Dec (bundle, not live): the title picture shows at once; the Midwinter board at the fountain is gone.
 - 26 Dec (bundle, not live): every mine run is different (five moods, six floor shapes, special floors, two shafts to two maps).
