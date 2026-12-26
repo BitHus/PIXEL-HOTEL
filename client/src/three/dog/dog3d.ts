@@ -10,7 +10,7 @@ import type { Sfx3d } from '../audio/audioMap3d.ts';
 import { napRugs } from '../cat/catNap.ts';
 import { reducedMotion, U } from '../kit.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
-import { easeToward, FOLLOW_GAP, pushTrail, trailPoint, type TrailPoint } from '../pet/companionTrail.ts';
+import { easeToward, pushTrail, trailPoint, type TrailPoint } from '../pet/companionTrail.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { DogBody, type DogMode } from './dogBody3d.ts';
 import { dogStart } from './dogCorner3d.ts';
@@ -22,12 +22,14 @@ const FOLLOW_RATE = 6;
 const TURN_RATE = 9;
 /** Once you stand still (s) it comes and sits beside you, on the screen's left or right (units): never hidden behind your doll. */
 const BESIDE_AFTER_S = 0.45;
-const BESIDE = 0.85;
+const BESIDE = 0.95;
 /** Speed (units a second) of a full trot, and of its own walk to the fire. */
 const FULL_SPEED = 3;
 const WALK_SPEED = 1.7;
 /** It keeps this far from you, the cat and a carnival pet (units). */
-const ELBOW = 0.62;
+const ELBOW = 0.74;
+/** How far behind you it walks along your footsteps (units): its nose stays off your heels. */
+const GAP = 1.2;
 /** With a carnival pet out it walks behind that one. */
 const GAP_WITH_PET = 1.75;
 /** It sits down after standing this long (s). */
@@ -229,7 +231,7 @@ export function setupDog3d(h: Dog3dHooks) {
     else if (home) toFire(dt);
     else {
       digT = -1;
-      const goal = trailPoint(trail, h.pet() ? GAP_WITH_PET : FOLLOW_GAP)!;
+      const goal = trailPoint(trail, h.pet() ? GAP_WITH_PET : GAP)!;
       meStood = Math.hypot(me.position.x - meWas.x, me.position.z - meWas.z) > 0.002 ? 0 : meStood + dt;
       meWas.x = me.position.x;
       meWas.z = me.position.z;

@@ -7,7 +7,9 @@ import { footprintRect, kitchenZone, tavernSeats, type FurnitureItem, type Guest
 import { YAW } from '../core/facing.ts';
 import { U } from '../kit.ts';
 import { surfaceY } from '../room/roomView.ts';
+import { steam } from './carryKit.ts';
 import { bakedCarryModel, mergeBaked } from './carryModels3d.ts';
+import { DishSteam3d } from './dishSteam3d.ts';
 import { servedItem } from './guestPose.ts';
 import { spreadPlates, type PlateSlot } from './plateSpacing.ts';
 
@@ -72,6 +74,8 @@ export class LivingTables3d {
    */
   private readonly hold = new THREE.Group();
   private readonly batch = new THREE.Group();
+  /** The steam over every hot dish that is being eaten. */
+  private readonly vapour = new DishSteam3d(this.root);
   private batchSig = '';
   private readonly templates = new Map<string, THREE.Group>();
   private readonly free = new Map<string, THREE.Group[]>();
@@ -206,7 +210,18 @@ export class LivingTables3d {
       s.m.rotation.y = w.spin;
       s.m.visible = !(k.startsWith('g') && this.lifted.has(Number(k.slice(1))));
     }
+    this.vapour.set([...want.values()].filter((w) => !w.empty && this.hot(w.item)));
     this.rebatch();
+  }
+
+  /** A dish whose model carries a curl of steam (dishParts3d.ts curl). */
+  private hot(item: MaterialId): boolean {
+    return this.template(item, false).children.some((c) => (c as THREE.Mesh).material === steam());
+  }
+
+  /** Hot dishes that steam now. */
+  get steaming(): number {
+    return this.vapour.count;
   }
 
   /** TAVERN 10 DEC: guest `id` lifts the mug off the table for a toast (up) or puts it back. */

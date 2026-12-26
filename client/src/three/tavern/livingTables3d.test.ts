@@ -20,6 +20,15 @@ describe('LivingTables3d', () => {
     expect(t.count).toBe(0);
   });
 
+  it('steam: over a hot dish while it is eaten; not over a mug or an empty plate', () => {
+    const t = new LivingTables3d(new THREE.Scene());
+    const stew = (id: number): Guest => ({ ...guest(id, 'eat'), order: { item: 'potato_stew' } }) as unknown as Guest;
+    t.sync([stew(1), guest(2, 'eat')], [{ ...leftover(5), dish: 'potato_stew' }]);
+    expect(t.steaming).toBe(1);
+    t.sync([], [{ ...leftover(5), dish: 'potato_stew' }]);
+    expect(t.steaming).toBe(0);
+  });
+
   it('pools: the same model object comes back, and nothing is pickable', () => {
     const scene = new THREE.Scene();
     const t = new LivingTables3d(scene);

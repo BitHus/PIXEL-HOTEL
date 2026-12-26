@@ -6,10 +6,11 @@ import { heartMesh } from '../cat/catModel.ts';
 import { matLook } from '../kit.ts';
 import { contactShadow } from '../people/contactShadow.ts';
 
-export const DOG_SCALE = 1.1;
+/** Its size beside the doll (27 Dec: 1.1 was a dot on a phone): sitting it reaches the doll's chin, as a cocker beside a big-headed doll. */
+export const DOG_SCALE = 1.5;
 /** How far from the middle of its body a tap still means the dog (units), and that middle's height. */
-const TAP_R = 0.48;
-const TAP_Y = 0.36;
+const TAP_R = 0.6;
+const TAP_Y = 0.48;
 const HEART_S = 1.2;
 const CLODS = 8;
 
@@ -22,11 +23,13 @@ export interface DogDraw {
   /** 0 = still, 1 = a full trot. */
   speed: number;
   mode: DogMode;
+  /** It sees somebody it likes: a quick tail. */
+  eager?: boolean;
 }
 
 export class DogBody {
   readonly group = new THREE.Group();
-  private readonly herd = new AnimalHerd(this.group, 1, 'own-dog', Infinity, true);
+  private readonly herd = new AnimalHerd(this.group, 1, 'own-dog', Infinity, true, true);
   private readonly shadow = contactShadow();
   private readonly clods: THREE.InstancedMesh;
   private readonly hearts: { m: THREE.Mesh; age: number; x: number; y: number }[] = [];
@@ -41,9 +44,9 @@ export class DogBody {
   constructor(sitting = false) {
     this.sit = sitting ? 1 : 0;
     // A dark pool under it: the sandy dog must not get lost on the sandy square (play test 26 Dec; its own colours are approved).
-    this.shadow.scale.setScalar(0.72);
+    this.shadow.scale.setScalar(0.95);
     const core = contactShadow();
-    core.scale.setScalar(0.6);
+    core.scale.setScalar(0.5);
     this.shadow.add(core);
     this.clods = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.06, 0.07), matLook('walnut', { rough: 1 }), CLODS);
     this.clods.frustumCulled = false;
@@ -77,10 +80,11 @@ export class DogBody {
     this.sit = still ? down : this.sit + Math.max(-dt / 0.22, Math.min(dt / 0.22, down - this.sit));
     this.gait += dt * (6 + 7 * d.speed);
     const busy = d.mode === 'sniff' || d.mode === 'dig';
+    const keen = busy || d.eager === true;
     const moving = d.speed > 0.06 && !busy;
     const legs = still ? 0 : d.mode === 'dig' ? Math.sin(t * 24) * 0.6 : moving ? Math.sin(this.gait) * 0.55 * Math.min(1, d.speed + 0.25) : 0;
     const nose = d.mode === 'sniff' ? 0.62 + (still ? 0 : Math.sin(t * 13) * 0.1) : d.mode === 'dig' ? 0.55 : still ? 0 : moving ? Math.sin(this.gait * 2) * 0.05 : glad ? -0.12 : Math.sin(t * 2.1) * 0.05;
-    const wag = still ? 0 : Math.sin(t * (glad ? 17 : moving || busy ? 10 : 4)) * (glad ? 0.65 : moving || busy ? 0.45 : 0.22);
+    const wag = still ? 0 : Math.sin(t * (glad ? 17 : moving || keen ? 10 : 4)) * (glad ? 0.65 : moving || keen ? 0.45 : 0.22);
     const ears = still ? 0 : glad ? Math.sin(t * 12) * 0.22 : moving ? Math.sin(this.gait * 2) * 0.2 * d.speed : 0;
     const bob = still ? 0 : moving ? Math.abs(Math.sin(this.gait)) * 0.04 : glad && down === 0 ? Math.abs(Math.sin(t * 9)) * 0.05 : 0;
     const seated = this.sit > 0.5;
@@ -118,7 +122,7 @@ export class DogBody {
       this.heartT = 0.5;
       const m = heartMesh();
       this.group.add(m);
-      this.hearts.push({ m, age: 0, x: (Math.random() - 0.5) * 0.3, y: 0.85 });
+      this.hearts.push({ m, age: 0, x: (Math.random() - 0.5) * 0.3, y: 1.05 });
     }
     for (let i = this.hearts.length - 1; i >= 0; i--) {
       const h = this.hearts[i]!;

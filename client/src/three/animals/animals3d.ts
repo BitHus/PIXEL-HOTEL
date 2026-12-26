@@ -480,12 +480,25 @@ export function animalAt(kind: AnimalKind, detail: Detail): THREE.BufferGeometry
   }
   return g;
 }
+/** Between the finest and the middle skin: one animal that matters, seen in the wide view of the square (the dog: ears, muzzle and harness stay). */
+const FINE_TRIS = 820;
+export function animalFine(kind: AnimalKind): THREE.BufferGeometry {
+  const k = `${kind}fine`;
+  let g = light.get(k);
+  if (!g) {
+    g = lighten(animalGeometry(kind), FINE_TRIS);
+    g.translate(0, animalGeometry(kind).boundingBox!.min.y - g.boundingBox!.min.y, 0);
+    light.set(k, g);
+  }
+  return g;
+}
 /** The most triangles detail 2 of a kind has (the life budgets count with it). */
 export const farTris = (kind: AnimalKind): number => LIGHT[kind][1];
 
 /** Builds every skin ahead of time, one small step per quiet moment, so walking into the town or onto the land never waits for them. */
 export function warmAnimals(): void {
   const steps = ANIMAL_KINDS.flatMap((k) => ([0, 1, 2] as const).map((d) => () => void animalAt(k, d)));
+  steps.push(() => void animalFine('dog'), () => void animalFine('dog_sit'));
   const quiet = (f: () => void): void => {
     if (typeof requestIdleCallback === 'function') requestIdleCallback(f, { timeout: 4000 });
     else setTimeout(f, 60);
