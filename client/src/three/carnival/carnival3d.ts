@@ -7,7 +7,7 @@
 // The read-only guard (hotel/publicGuard.ts) shadows the api while you are here. No rules here: carnivalGames.ts has them all.
 import type * as THREE from 'three';
 import {
-  CARNIVAL_BOOTHS, carnivalArrival, carnivalBoothFront, carnivalExitRect, carnivalGateFront, carnivalLookup, carnivalProblemLine, carnivalScene,
+  CARNIVAL_BOOTHS, carnivalArrival, carnivalBoothFront, carnivalBoothRect, carnivalExitRect, carnivalGateFront, carnivalLookup, carnivalProblemLine, carnivalScene,
   carnivalViewItems, getCarnivalBooth, insideCarnival, onCarnivalExit, CARNIVAL_PRIZE_BOOTH_ID,
   type CarnivalGameId, type CarnivalScene, type FurnitureItem, type GameAPI, type Point, type Room,
 } from '@pixel-hotel/shared';
@@ -16,6 +16,8 @@ import { browserStorage } from '../../api/saveStorage.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { PanelName, Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
+import { frontCue } from '../core/cueShapes.ts';
+import type { Cue } from '../core/nearCue.ts';
 import { YAW } from '../core/facing.ts';
 import { U } from '../kit.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
@@ -176,6 +178,21 @@ export function setupCarnival3d(h: Carnival3dHooks) {
 
   const place: Place3d = {
     claims: (ray) => !!scene && (hits?.pick(ray) ?? null) !== null,
+    cues() {
+      if (!scene) return [];
+      const out: Cue[] = [];
+      const gate = carnivalGateFront();
+      if (!scene.open) {
+        out.push(frontCue('gate', gate, { x: gate.x + U, y: gate.y }, 2, 'look', { x: gate.x + U / 2, y: gate.y - 1.2 * U, w: U, h: 2.4 * U }));
+        if (!insideCarnival(me.pos)) return out;
+      }
+      for (const id of [...CARNIVAL_BOOTHS.map((b) => b.id), CARNIVAL_PRIZE_BOOTH_ID]) {
+        const [front, rect] = [carnivalBoothFront(id), carnivalBoothRect(id)];
+        if (front && rect) out.push(frontCue(`booth:${id}`, front, { x: front.x, y: front.y - U }, 1.9, id === CARNIVAL_PRIZE_BOOTH_ID ? 'shop' : 'play', rect));
+      }
+      out.push(frontCue('tent', TENT_FRONT, { x: TENT_FRONT.x + U, y: TENT_FRONT.y }, 1.9, 'look', { x: (BIG_TENT.x - BIG_TENT.r) * U, y: (BIG_TENT.z - BIG_TENT.r) * U, w: 2 * BIG_TENT.r * U, h: 2 * BIG_TENT.r * U }));
+      return out;
+    },
     tap(ray: THREE.Raycaster, ground: Point | null): boolean {
       if (!scene) return false;
       const spot = hits?.pick(ray) ?? null;

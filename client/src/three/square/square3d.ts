@@ -12,16 +12,18 @@ import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { readEffects } from '../core/particles3d.ts';
 import { U } from '../kit.ts';
 import { claimSeason, seasonRun, seasonShown } from '../core/seasonOnce.ts';
+import { frontCue, personCue } from '../core/cueShapes.ts';
+import type { Cue } from '../core/nearCue.ts';
 import { matsMesh, stepMat } from '../room/doorMats3d.ts';
 import { createSnowfall3d } from '../realm/snowfall3d.ts';
 import {
-  carnivalTownArrival, onCarnivalTownExit, onParkTownExit, parkTownArrival, getStall, onSquareArch, onSquareHotelDoor, onSquareTavernDoor, squareArchRect, squareArrival, squareHotelDoorRect, squareTavernDoorRect, townExitWalk, squareDayOf, squareHotelArrival, squareLookup, squareTavernArrival, squareScene, squareViewItems, stallFront,
+  carnivalTownArrival, onCarnivalTownExit, onParkTownExit, parkTownArrival, getStall, onSquareArch, onSquareHotelDoor, onSquareTavernDoor, squareArchRect, squareArrival, squareHotelDoorRect, squareTavernDoorRect, townExitWalk, squareDayOf, squareHotelArrival, squareLookup, squareTavernArrival, squareScene, squareViewItems, stallFront, stallRect,
   type FurnitureItem, type GameAPI, type Point, type TodayExtras, type Room, type SquareScene, type StageId, type StallId, type TownPin,
   ownedClothing,
   castleGateMid, castleGateRect, castleSquareArrival, onCastleGate, townTalkLine,
   wardrobeSpares,
   dogCornerFront, withDogCorner,
-  festivalStallFront, festivalOfVisit, withFestivalStall, type FestivalStall, doorstepTapWins,
+  festivalStallFront, festivalStallRect, festivalOfVisit, withFestivalStall, type FestivalStall, doorstepTapWins,
   onRoadEnd, roadArrival, roadEndMid, roadEndRect, type Rect,
 } from '@pixel-hotel/shared';
 import type { CrierNews } from '@pixel-hotel/shared';
@@ -326,6 +328,29 @@ export function setupSquare3d(h: Square3dHooks) {
 
   const place: Place3d = {
     claims: (ray) => !!scene && ((dogCorner?.pick(ray) ?? false) || (stalls?.pick(ray) ?? null) !== null || (stalls?.pickEvent(ray) ?? null) !== null || (life?.pick(ray) ?? null) !== null || (todayHit?.pick(ray) ?? false) || hitsPlazaSeat(ray, scene) || (life?.pickFolk(ray) ?? null) !== null || snowPlay.claims(ray) || secrets.claims(ray)),
+    cues() {
+      if (!scene) return [];
+      const out: Cue[] = [];
+      for (const s of stalls?.sellers() ?? []) {
+        const [front, rect] = [stallFront(s.id), stallRect(s.id)];
+        // While the seller calls out, the words have the place over the head.
+        if (front && rect) out.push(frontCue(`stall:${s.id}`, front, s.at, 1.75, 'shop', rect, { quiet: life?.talking(s.root) ?? false, named: true }));
+      }
+      if (eventStall) {
+        const front = festivalStallFront(eventStall);
+        out.push(frontCue('event-stall', front, { x: front.x, y: front.y - 1.5 * U }, 1.75, 'open', festivalStallRect(eventStall)));
+      }
+      if (todayHit) {
+        const m = todayBoardMid(); // cells
+        const mid = { x: m.x * U, y: m.z * U };
+        out.push(frontCue('today', todayBoardFront(), mid, 1.9, 'read', { x: mid.x - U, y: mid.y - U / 2, w: 2 * U, h: U }));
+      }
+      const b = boardFront();
+      out.push(frontCue('board', b, { x: b.x, y: b.y - U }, 1.9, 'read', { x: b.x - 1.2 * U, y: b.y - 1.4 * U, w: 2.4 * U, h: 0.8 * U }));
+      if (life?.errandAt) out.push(personCue('errand', life.errandAt, 'task', { news: true }));
+      life?.folkAt().forEach((p, i) => out.push(personCue(`folk:${i}`, p, 'talk', { reach: 0.9, rest: true })));
+      return out;
+    },
     tap(ray: THREE.Raycaster, ground: Point | null): boolean {
       if (!scene) return false;
       const hit = stalls?.pick(ray) ?? null;

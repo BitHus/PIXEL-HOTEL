@@ -12,6 +12,8 @@ import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
+import { thingCue, waterCue } from '../core/cueShapes.ts';
+import { WATER_Y } from '../outdoors/lakeScene.ts';
 import { createDoorWatch, type DoorHere, OUT_RIGHT } from '../game/doorIntent.ts';
 import type { Lake3d } from '../game/lakePlay3d.ts';
 import { tapOnPlane } from '../game/tapPlane.ts';
@@ -50,7 +52,7 @@ const yawTo = (a: Point, b: Point): number => Math.atan2(b.x - a.x, b.y - a.y);
 
 export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
   const { api, toast, me } = h;
-  const base = { press: lake.press, move: lake.move, release: lake.release, tap: lake.tap, update: lake.update, waterAt: lake.waterAt, walkedAway: lake.walkedAway, enter: lake.enter, leave: lake.leave };
+  const base = { press: lake.press, move: lake.move, release: lake.release, tap: lake.tap, cues: lake.cues, update: lake.update, waterAt: lake.waterAt, walkedAway: lake.walkedAway, enter: lake.enter, leave: lake.leave };
   let world: WoodsView | null = null;
   let nodes: WoodsNodes3d | null = null;
   let ball: ParkBall | null = null;
@@ -244,6 +246,17 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
     const r = rest;
     rest = null;
     if (r.sat && me.c.seated) me.c.walk([{ ...me.pos }, standPx(r.seat)]);
+  };
+  lake.cues = () => {
+    if (!nodes) return base.cues?.() ?? [];
+    const out = (base.cues?.() ?? []).filter((c) => !c.id.startsWith('water:'));
+    WOODS_NODES.forEach((n, i) => {
+      if (!nodes?.ready(i)) return;
+      const act = n.kind === 'tree' ? 'axe' : n.kind === 'rock' ? 'pickaxe' : 'pick';
+      out.push(thingCue(`wood:${n.id}`, n.x / U, n.y / U, 0.5, n.kind === 'tree' ? 1.7 : 1, act, { reach: 1.1 }));
+    });
+    const wet = waterCue(me.pos, woodsWaterAt, RIVER_Y) ?? waterCue(me.pos, base.waterAt, WATER_Y);
+    return wet ? [...out, wet] : out;
   };
   lake.tap = (ray, ground) => {
     if (!nodes || lake.fishing) return base.tap(ray, ground);

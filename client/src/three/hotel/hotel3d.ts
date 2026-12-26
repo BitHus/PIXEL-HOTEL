@@ -10,7 +10,10 @@ import {
   type PublicScene, type PublicSpot, PALETTE_NAMES, roomScore, type AvatarLook, type OwnDoor,
 } from '@pixel-hotel/shared';
 import type { Toast } from '../../ui/toast.ts';
+import { personCue, thingCue } from '../core/cueShapes.ts';
+import type { Cue, CueAct } from '../core/nearCue.ts';
 import type { Place3d } from '../game/places3d.ts';
+import { U } from '../kit.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { localHotelSource, type HotelSource } from './hotelSource.ts';
@@ -42,6 +45,13 @@ export interface Hotel3dHooks {
   /** DOOR INTENT: false while a panel covers play (no door button, no push through a door). Absent = always. */
   playing?(): boolean;
 }
+
+/** NEAR CUE: what each lobby piece is for (the ones that share the desk's walk stay quiet: one thing lit there). */
+const HOTEL_CUES: Readonly<Record<string, { act: CueAct; quiet?: boolean }>> = {
+  hotel_desk: { act: 'book' }, guest_ledger: { act: 'book', quiet: true }, key_pigeonholes: { act: 'book', quiet: true }, desk_bell: { act: 'talk', quiet: true },
+  lift_gate: { act: 'down' }, grand_stair: { act: 'down', quiet: true }, upper_arch: { act: 'down', quiet: true }, fire_bowl: { act: 'light', quiet: true },
+  hotel_notice_board: { act: 'read' }, portrait_frame: { act: 'look' }, welcome_chest: { act: 'open' }, welcome_lectern: { act: 'book' },
+};
 
 const spotKey = (s: PublicSpot): string => (s ? (s.at === 'landingDoor' ? `door:${s.slot}` : s.at) : '');
 
@@ -143,6 +153,31 @@ export function setupHotel3d(h: Hotel3dHooks) {
       me.follow(path, then, true);
     });
   }
+  /** TAPPABLE 26 DEC: first walk up to it (the nearest free spot beside it that a path reaches), then use it. Near already = at once. */
+  async function walkUp(at: Point, sides: readonly Point[], then: () => void): Promise<void> {
+    if (Math.hypot(at.x - me.pos.x, at.y - me.pos.y) <= 1.9 * U) return then();
+    const here = scene;
+    for (const p of sides) {
+      const path = await api.walk(p);
+      if (here !== scene) return;
+      if (path) return void me.follow(path, then, true);
+    }
+    then(); // no way beside it: it answers from here, as before
+  }
+  const around = (at: Point, r = 1.4 * U): Point[] =>
+    [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1]].map(([x, y]) => ({ x: at.x + x! * r, y: at.y + y! * r }))
+      .sort((a, b) => Math.hypot(a.x - me.pos.x, a.y - me.pos.y) - Math.hypot(b.x - me.pos.x, b.y - me.pos.y));
+  /** Up to the front of a piece on the wall or the floor. */
+  function upTo(uid: number, then: () => void): void {
+    const t = props?.things().find((x) => x.hit.kind === 'piece' && x.hit.uid === uid);
+    if (!t) return then();
+    const at = { x: t.x * U, y: t.z * U };
+    const front = { x: at.x, y: (t.z + t.hd + 0.55) * U };
+    void walkUp(at, [front, ...around(at)], () => {
+      me.c.face(Math.atan2(at.x - me.pos.x, at.y - me.pos.y));
+      then();
+    });
+  }
   const centre = (r: { x: number; y: number; w: number; h: number }): Point => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
   /** Walks onto a spot (stepping onto it acts, in update()); standing on it already = it acts now. */
   function goSpot(to: Point, s: Exclude<PublicSpot, null>): void {
@@ -189,22 +224,24 @@ export function setupHotel3d(h: Hotel3dHooks) {
         return walkThen({ x: 9 * 32, y: 2 * 32 + 16 }, () => h.showTravel(true));
       case 'fire_bowl':
         // GH-NEXT lobby life: the fire pops a burst of sparks and the hearth teller looks up with her next line.
-        props?.sparks();
-        life?.talk('teller', me.pos);
-        return;
+        return upTo(hit.uid, () => {
+          props?.sparks();
+          life?.talk('teller', me.pos);
+        });
       case 'hotel_notice_board':
         // JOB 6: online with the list on, the board is the OPEN DOORS list (rooms open now, tap one to walk in).
-        if (onlineLinks()?.openDoors()) return;
-        return toast('House rules: be kind, wave back, no selling.');
+        return upTo(hit.uid, () => {
+          if (!onlineLinks()?.openDoors()) toast('House rules: be kind, wave back, no selling.');
+        });
       case 'portrait_frame': {
         const ids = source.portraits(Math.floor(Date.now() / 86_400_000));
         const n = neighbourById(ids[0] ?? '');
-        return toast(n ? `Rooms worth seeing: ${ids.map((id) => neighbourById(id)?.name ?? '').filter(Boolean).join(', ')}. Visits open soon.` : 'Rooms worth seeing hang here.');
+        return upTo(hit.uid, () => toast(n ? `Rooms worth seeing: ${ids.map((id) => neighbourById(id)?.name ?? '').filter(Boolean).join(', ')}. Visits open soon.` : 'Rooms worth seeing hang here.'));
       }
       case 'welcome_chest':
-        return toast('A welcome gift: opens soon.');
+        return upTo(hit.uid, () => toast('A welcome gift: opens soon.'));
       case 'welcome_lectern':
-        return toast('Rooms worth seeing. Rules are on the board.');
+        return upTo(hit.uid, () => toast('Rooms worth seeing. Rules are on the board.'));
       default:
         return;
     }
@@ -212,6 +249,17 @@ export function setupHotel3d(h: Hotel3dHooks) {
 
   /** The hotel's place (taps, walk-on spots): current while a public room is shown. */
   const place: Place3d = {
+    cues() {
+      if (!scene) return [];
+      const out: Cue[] = [];
+      for (const t of props?.things() ?? []) {
+        if (t.hit.kind === 'door') continue; // doors have their mats and their button (game/doorIntent.ts)
+        const act = HOTEL_CUES[t.hit.typeId];
+        if (act) out.push(thingCue(`hotel:${t.hit.uid}`, t.x, t.z, 0.4, Math.min(1.9, t.h), act.act, { hw: t.hw, hd: t.hd, ...(act.quiet ? { quiet: true } : {}) }));
+      }
+      for (const p of life?.people() ?? []) out.push(personCue(`lobby:${p.id}`, p.at, 'talk', { quiet: p.talking, reach: 1, ...(p.stands ? {} : { rest: true }) }));
+      return out;
+    },
     tap(ray: THREE.Raycaster, ground: Point | null): boolean {
       if (!scene) return false;
       if (lift.isOpen) {
@@ -220,7 +268,9 @@ export function setupHotel3d(h: Hotel3dHooks) {
       }
       const who = life?.pick(ray) ?? null;
       if (who) {
-        life?.talk(who, me.pos);
+        const p = life?.people().find((x) => x.id === who);
+        if (p?.stands) void walkUp(p.at, around(p.at), () => life?.talk(who, me.pos));
+        else life?.talk(who, me.pos);
         return true;
       }
       const hit = props?.pick(ray) ?? null;

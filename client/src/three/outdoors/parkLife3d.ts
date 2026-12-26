@@ -54,7 +54,7 @@ export interface ParkLife3d {
    *  it to `me` (unless it sits) and shows a bubble over its head; a staying figure lingers while it talks. */
   pickFolk(ray: THREE.Raycaster, me: Point | null): { say(text: string): void } | null;
   /** PARK TALK (e2e): the feet of the strollers that can be tapped now (px). */
-  folkAt(): Point[];
+  folkAt(): (Point & { who: number; talking: boolean })[];
 }
 
 /** PARK TALK: tap forgiveness round a stroller's body (units) and the heights checked along it (as the square's townsfolk). */
@@ -333,7 +333,7 @@ export function createParkLife(room: Room, day: number, opts: ParkLifeOpts = {})
       }
     },
     ducks: () => swim.map((s) => ({ x: s.x, z: s.z })),
-    folkAt: () => folk.filter((f) => f.phase !== 'hidden' && f.c.root.visible).map((f) => ({ x: f.c.pos.x, y: f.c.pos.y })),
+    folkAt: () => folk.filter((f) => f.phase !== 'hidden' && f.c.root.visible).map((f) => ({ x: f.c.pos.x, y: f.c.pos.y, who: f.who, talking: bubbles.talking(f.c.root) })),
     pickFolk(ray, me) {
       let best: Folk | null = null;
       let bestD = Infinity;

@@ -1,0 +1,97 @@
+/* NEAR CUE (core/nearCue3d.ts): the one bubble over the thing beside you, and the small '!' from afar. Same family as worldMarks.css:
+   cream disc, ink rim, no glow. pointer-events none: a tap goes to the world. */
+.near-cues {
+  position: absolute;
+  inset: 0;
+  z-index: 11; /* under the order marks (12) */
+  pointer-events: none;
+  overflow: hidden;
+}
+.nc-bubble,
+.nc-news {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  visibility: hidden;
+}
+.nc-bubble.on,
+.nc-news.on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.14s linear;
+}
+.nc-bubble {
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
+  border: 2px solid #181425;
+  border-radius: 50%;
+  background: #ead4aa;
+  box-shadow: 0 2px 0 rgba(24, 20, 37, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* The tail that points at the thing. */
+.nc-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 8px;
+  height: 8px;
+  margin-left: -5px;
+  background: #ead4aa;
+  border: solid #181425;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.nc-bubble img {
+  position: relative;
+  z-index: 1;
+  flex: none;
+}
+/* You need this tool and do not have it: an amber rim (the picture itself names the tool). */
+.nc-bubble.lacks {
+  background: #feae34;
+}
+.nc-bubble.lacks::after {
+  background: #feae34;
+}
+.nc-news {
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  box-sizing: border-box;
+  border: 2px solid #181425;
+  border-radius: 50%;
+  background: #feae34;
+  color: #181425;
+  font: 700 15px/18px var(--font);
+  text-align: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nc-bubble.on img {
+    animation: nc-bob 1.6s ease-in-out infinite;
+  }
+}
+@keyframes nc-bob {
+  50% {
+    transform: translateY(-1.5px);
+  }
+}
+/* Dialogs, cards, drawers and building: nothing lit (the module checks too; this covers the frame in between). */
+body:has(.confirm-shade) #ui .near-cues,
+#ui.building .near-cues,
+#ui.inv3d-on .near-cues,
+#ui.ch3d-on .near-cues,
+#ui:has(.panel:not([hidden]):not(.panel-leaving)) .near-cues,
+#ui:has(.stage3d:not([hidden])) .near-cues {
+  visibility: hidden;
+}
+#ui:has(.panel:not([hidden]):not(.panel-leaving)) .near-cues *,
+body:has(.confirm-shade) #ui .near-cues * {
+  visibility: hidden;
+}

@@ -183,6 +183,8 @@ export interface InputRouter3dHooks {
   tapOrderDisc(guestId: number): void;
   /** EVERY TAP ANSWERS AT ONCE: a small ring under the finger, with a soft tick on a thing (`thing`; the walk there comes after). */
   answer?(at: Screen, thing: boolean): void;
+  /** A press a place took for itself (hold to chop, to dig): no tap follows, the near cue still answers it. */
+  taken?(at: Screen): void;
   inventory: Inventory3d;
   /** The tavern's pour (a press anywhere in the tavern while a pour waits). */
   pour: { claims(at: Screen): boolean; down(at: Screen): void; up(tapAt?: Screen): void };
@@ -358,11 +360,11 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       else if (view.room.kind === 'lakeside') {
         const r = rayAt(at);
         // L2e S2 ONLINE: a press on another player (the park is live) is theirs (the card on the tap), never the tree behind them.
-        if (!h.people?.under?.(r.ray) && lake.press(at, r, view.groundPoint(r))) owner = 'lake';
+        if (!h.people?.under?.(r.ray) && lake.press(at, r, view.groundPoint(r))) (owner = 'lake'), h.taken?.(at);
       } else if (places.current.hands) {
         // R22-PLACE THE WOODLAND: the place owns its things (hold to chop) and the reel; nothing to punch here otherwise.
         const r = rayAt(at);
-        if (places.current.hands.press(r, view.groundPoint(r))) owner = 'place';
+        if (places.current.hands.press(r, view.groundPoint(r))) (owner = 'place'), h.taken?.(at);
       } else if (blocks.press(at)) owner = 'blocks';
       // FREE LOOK: pouring, punching or fishing is acting: a look around eases back onto the avatar (building keeps the view).
       if (owner !== null && owner !== 'build') rig.acted();
@@ -387,7 +389,10 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
     release: (at, tap, cancelled) => {
       dragFrom = dragAt = null;
       const rn = h.runOn();
-      if (rn) return rn.release(at, tap);
+      if (rn) {
+        if (tap) h.taken?.(at);
+        return rn.release(at, tap);
+      }
       if (owner === 'pour') h.pour.up(tap ? at : undefined);
       if (owner === 'paint') cancelled ? paint.cancel() : paint.release(at, tap);
       if (owner === 'build') build.release(at, tap, cancelled);
