@@ -75,6 +75,8 @@ export interface PoseIn {
   tool?: boolean;
   /** FIXLIST S-4: a sword is in the right hand: carried upright at the side (SWORD_HOLD), the blade never drags on the floor. */
   sword?: boolean;
+  /** REST 27 DEC: 0..1 how far the tool or sword is lowered to its rest (held3d.ts lowRestOf). */
+  low?: number;
   /** HAND 25 DEC: a thing carried up and out beside the body (HOLDS), so it is seen from the game's camera. */
   hold?: HoldId | undefined;
   /** The same in the left hand (the mug of the title's keeper), also while the right hand waves. */
@@ -467,6 +469,22 @@ export const usesHeld = (g: Gesture, id?: HoldId): boolean => WITH_HELD.has(g) |
 /** The thing in the hand is out of sight during this gesture. */
 export const putsAway = (g: Gesture | null, id?: HoldId): boolean => g !== null && EMPTY_HANDS.has(g) && !(g === 'stir' && id === 'ladle');
 
+/** REST 27 DEC: the arm with a lowered tool (the fist high on the staff) and a lowered sword (the arm hanging, the blade along the leg). */
+export const LOW_HOLD = {
+  tool: { armR: [-1.0, 0, 1.05], foreR: [-0.8, 0, 0] },
+  sword: { armR: [-0.3, 0, 0.7], foreR: [-0.75, 0, 0] },
+} as const;
+/** Lowers (or, while a blow starts, still raises) the arm by p.low. */
+function lowArm(r: Pose['rot'], p: PoseIn, w: number): void {
+  const k = p.low ?? 0;
+  if (k <= 0 || !(p.tool || p.sword)) return;
+  const L = p.sword ? LOW_HOLD.sword : LOW_HOLD.tool;
+  const s = w > 0 ? Math.sin(p.phase) * w : 0;
+  const mix = (a: Joint, x: number, y: number, z: number): Joint => j(a.x + (x - a.x) * k, a.y + (y - a.y) * k, a.z + (z - a.z) * k);
+  r.armR = mix(r.armR, L.armR[0] - s * 0.05, L.armR[1], L.armR[2]);
+  r.foreR = mix(r.foreR, L.foreR[0], L.foreR[1], L.foreR[2]);
+}
+
 /** The arms round what they hold, standing, walking or seated. */
 function holdPose(r: Pose['rot'], p: PoseIn): void {
   const w = p.state === 'idle' ? p.walkMix : 0;
@@ -477,6 +495,7 @@ function holdPose(r: Pose['rot'], p: PoseIn): void {
     r.armR = j(H.armR[0] - s * 0.1, H.armR[1], H.armR[2]);
     r.foreR = j(H.foreR[0] + Math.cos(2 * p.phase - 3.2) * 0.07 * w, H.foreR[1], H.foreR[2]);
     r.handR = j(...H.handR);
+    lowArm(r, p, w);
   }
   // HAND 25 DEC: the arm out with what it carries, rocking a little with the stride.
   for (const side of ['R', 'L'] as const) {
@@ -872,6 +891,7 @@ export function poseFor(p: PoseIn): Pose {
       if (isEmoteGesture(p.gesture) && p.state !== 'lie') applyEmote(o, p.gesture, p.gt ?? 0, p.state === 'sit');
       break;
   }
+  if (!kept && holding && p.gesture) lowArm(r, p, 0);
   if (kept) {
     // GRIP 27 DEC: a full hand keeps its hold; the free one waves, points and eats (a waved pickaxe went through the head).
     if (RIGHT_HANDED.has(p.gesture!)) {

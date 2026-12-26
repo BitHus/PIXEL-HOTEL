@@ -14,7 +14,7 @@ import { EMOTE_GESTURES, EMOTE_PERIOD_S, type EmoteGesture } from '../people/emo
 import { routeLeft, stepGait } from '../people/gait.ts';
 import { HELD_IDS, lookOf, type HeldId } from '../people/look3d.ts';
 import { ACTION_MS, CAST_POSE_MS, type ActionGesture } from '../people/pose3d.ts';
-import { STRIKE_TOOLS } from '../people/held3d.ts';
+import { lowRestOf, STRIKE_TOOLS } from '../people/held3d.ts';
 import { strikeTiming } from '../people/strike.ts';
 import { strideOf } from '../people/stride.ts';
 import { BAD, canvas, GOOD, PHONE_PPU, Sheet, SPOT, tile, WARN, type LightId, type Line, type View } from './shotKit.ts';
@@ -117,7 +117,7 @@ function dollClip(ref: AnimRef): Clip {
     if (move === 'chop' || move === 'punch') {
       const s = strikeTiming(ms);
       if (move === 'chop' && tool && !STRIKE_TOOLS.includes(tool)) throw new Error(`chop needs one of: ${STRIKE_TOOLS.join(' ')}`);
-      return once(() => c.strike(ms, { tool: move === 'punch' ? null : tool }), { dur: (ms + 200) / 1000, loop: false, windup: s.windup, hit: s.hitMs, back: s.total });
+      return once(() => c.strike(ms, { tool: move === 'punch' ? null : tool }), { dur: (ms + (lowRestOf(c.held) ? 1300 : 200)) / 1000, loop: false, windup: s.windup, hit: s.hitMs, back: s.total });
     }
     return once(() => c.gesture(move as Gesture, ms), { dur: (ms + 250) / 1000, loop: false });
   }
