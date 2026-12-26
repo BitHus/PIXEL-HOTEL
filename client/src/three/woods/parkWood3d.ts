@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import {
   AXE_COOLDOWN_MS, castToward, getMaterialType, isParkRoom, PARK_RESTS, PARK_SEAT_Y, RANK_NAMES, WOODS_CAST_REACH_PX, WOODS_NODES, WOODS_REACH_PX, WOODS_ROCK_COOLDOWN_MS, woodsCast,
-  woodsExitRect, woodsGateAt, woodsStands, woodsTool, woodsWaterAt, type GameAPI, type MaterialId, type NeededTool, type ParkSeat, type Point, type Room, type WoodsNode,
+  woodsExitRect, woodsGateAt, woodsStands, woodsTool, woodsWaterAt, type GameAPI, type MaterialId, type NeededTool, type ParkSeat, type Point, type Room, type WoodsNode, type WoodsTreeKind,
 } from '@pixel-hotel/shared';
 import { HoldControl } from '../../input/holdControl.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
@@ -38,6 +38,14 @@ export interface ParkWoodHooks {
   playing(): boolean;
 }
 
+/** What a kind of tree is like, told once a visit when you first go for one. */
+const TREE_LINE: Readonly<Record<WoodsTreeKind, string>> = {
+  oak: 'Oak: a big job, a lot of wood.',
+  birch: 'Birch: falls fast, little wood.',
+  fir: 'Fir: often sticky with resin.',
+  elm: 'Elm: a fair bit of wood.',
+};
+
 const yawTo = (a: Point, b: Point): number => Math.atan2(b.x - a.x, b.y - a.y);
 
 export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
@@ -53,6 +61,18 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
   let rest: { seat: ParkSeat; sat: boolean } | null = null;
   /** On the way to your land: the road's button stays away until you step off the road's end. */
   let going = false;
+  const told = new Set<WoodsTreeKind>();
+  let line: readonly [string] | null = null;
+  const tellKind = (kind: WoodsTreeKind | undefined): void => {
+    if (!kind || told.has(kind)) return;
+    told.add(kind);
+    toast((line = [TREE_LINE[kind]]));
+  };
+  /** One text at a time: the kind's line leaves when the tree falls or something else has to be said. */
+  const hushKind = (): void => {
+    if (line) toast.clear?.(line);
+    line = null;
+  };
   const watch = createDoorWatch();
   const landDoor: DoorHere = { key: 'park-land', out: OUT_RIGHT, label: 'To your land', go: () => { going = true; h.toLand(); } };
 
@@ -80,7 +100,10 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
     const my = visit;
     if (!n || !nodes?.ready(i)) return 'stop';
     if (!near(n)) {
-      if (await walkBeside(n)) return 'walk';
+      if (await walkBeside(n)) {
+        tellKind(n.tree);
+        return 'walk';
+      }
       toast('There is no way there.');
       return 'stop';
     }
@@ -90,11 +113,16 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
     if (r.kind === 'cooldown') return 'go';
     if (r.kind === 'resting') return 'stop';
     if (r.kind === 'refused') {
-      if (r.problem === 'tool') offerTool(takeHooks, woodsTool(n) as NeededTool);
+      hushKind();
+      if (r.problem === 'tool') {
+        if (n.tree) told.delete(n.tree); // told again with the axe in hand
+        offerTool(takeHooks, woodsTool(n) as NeededTool);
+      }
       else if (r.problem === 'reach') return (await walkBeside(n)) ? 'walk' : 'stop';
       else if (r.problem === 'bag') toast('Your bag cannot take that now.');
       return 'stop';
     }
+    if (r.kind === 'hit') tellKind(n.tree);
     me.c.face(yawTo(from, n));
     if (n.kind !== 'patch') {
       const tool = n.kind === 'tree' ? 'axe' : 'pickaxe';
@@ -104,13 +132,15 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
       if (my !== visit || !nodes) return 'stop';
     }
     const done = r.kind === 'done';
-    nodes.hit(i, done, from);
+    nodes.hit(i, done, from, r.kind === 'hit' ? r.hits / r.need : 0);
     audio3d.sfx(n.kind === 'tree' ? (done ? 'treeFall' : 'chop') : n.kind === 'rock' ? (done ? 'break' : 'punch') : 'harvest');
     if (!done) return 'go';
+    hushKind();
     if (gains.length > 0) h.popups.show(gains);
     for (const id of Object.keys(r.loot) as MaterialId[]) {
       const m = getMaterialType(id);
-      if (n.kind === 'tree' && m.rank !== 'common') toast([{ name: m.name, rank: m.rank }, `! (${RANK_NAMES[m.rank]})`]);
+      // Resin is a fir's everyday extra: its chip over your head says enough.
+      if (n.kind === 'tree' && m.rank !== 'common' && id !== 'resin') toast([{ name: m.name, rank: m.rank }, `! (${RANK_NAMES[m.rank]})`]);
     }
     h.bagChanged();
     return 'stop';
@@ -266,6 +296,7 @@ export function addParkWood(lake: Lake3d, h: ParkWoodHooks) {
   lake.enter = async (room: Room) => {
     if (isParkRoom(room)) {
       visit++;
+      told.clear();
       going = false;
       watch.reset();
       rest = null;

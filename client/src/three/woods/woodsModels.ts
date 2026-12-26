@@ -96,10 +96,53 @@ export function rubbleGeometry(): THREE.BufferGeometry {
 
 const LOG = mixCol('walnut', 'oak', 0.4);
 const CUT = mixCol('tan', 'sand', 0.4);
-/** What is left of a tree you chopped: roots in the ground, a pale cut with rings, moss at its foot. */
-export function stumpGeometry(): THREE.BufferGeometry {
+/** What is left of a tree you chopped: roots in the ground, a pale cut with rings, moss at its foot (a birch: white bark). */
+export function stumpGeometry(birch = false): THREE.BufferGeometry {
   const t = emptyTri();
-  stump(t, 0, -0.02, 0, { r: 0.23, h: 0.34, n: 8, seed: 2, moss: true }, BARK.oak);
+  stump(t, 0, -0.02, 0, { r: 0.23, h: 0.34, n: 8, seed: 2, moss: true }, birch ? BARK.birch : BARK.oak);
+  return triGeometry(t);
+}
+
+/** The cut an axe makes, for a trunk of radius 1 at y 0, looking to +z: two pale slopes that meet in a dark line. Height 1: scaled per hit. */
+export function axeCutGeometry(): THREE.BufferGeometry {
+  const t = emptyTri();
+  const pale = mixTone('tan', 'cream', 0.65);
+  const low = mixTone('tan', 'cream', 0.3);
+  const deep = mixTone('walnut', 'oak', 0.3);
+  const n = 6;
+  const at = (k: number, r: number, y: number): readonly [number, number, number] => {
+    const a = (k / n - 0.5) * 2.3;
+    return [Math.sin(a) * r, y, Math.cos(a) * r];
+  };
+  // Pointed at both ends, widest in the middle.
+  const tall = (k: number): number => 0.5 * Math.sin((k / n) * Math.PI);
+  for (let k = 0; k < n; k++) for (const [s, c] of [[1, low], [-1, pale]] as const) {
+    const [a, b] = [at(k, 1.05, 0), at(k + 1, 1.05, 0)];
+    const [d, e] = [at(k, 1.16, s * tall(k)), at(k + 1, 1.16, s * tall(k + 1))];
+    facet(t, a, b, e, deep, deep, c, [0, 0, 0], 0.2);
+    facet(t, a, e, d, deep, c, c, [0, 0, 0], 0.2);
+  }
+  return triGeometry(t);
+}
+
+/** The fir you chop: the wood's own shape with drops of resin that hang from its boughs and run down the trunk. */
+export function firTreeGeometry(): THREE.BufferGeometry {
+  const t = emptyTri();
+  addWood(t, 'spruce', 1, 0, 0, 0);
+  const [light, dark] = [mixTone('gold', 'orange', 0.35), mixTone('orange', 'clay', 0.35)];
+  const drop = (x: number, y: number, z: number, r: number): void => {
+    for (let k = 0; k < 4; k++) {
+      const p = (j: number): readonly [number, number, number] => [x + Math.cos(j * Math.PI / 2) * r, y, z + Math.sin(j * Math.PI / 2) * r];
+      facet(t, [x, y + r * 2.4, z], p(k), p(k + 1), light, light, light, [x, y, z]);
+      facet(t, [x, y - r, z], p(k), p(k + 1), dark, light, light, [x, y, z]);
+    }
+  };
+  // [height, how far out, how many] on the rims of the three lower shelves (woodlandKit FIR).
+  for (const [y, r, n] of [[0.66, 0.98, 5], [1.22, 0.78, 4], [1.75, 0.58, 3]] as const) for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + y * 3;
+    drop(Math.cos(a) * r, y, Math.sin(a) * r, 0.055);
+  }
+  for (const [a, y] of [[0.6, 0.5], [2.4, 0.34], [4.3, 0.46]] as const) drop(Math.cos(a) * 0.24, y, Math.sin(a) * 0.24, 0.05);
   return triGeometry(t);
 }
 
