@@ -6,13 +6,11 @@ import { perfectPour } from '../../api/tablePayment.ts';
 import { ticketLine } from '../../api/midwinterServe.ts';
 import { tableStops } from '../../api/tableStops.ts';
 import { queueMaxOf, showTray } from './pitcher3d.ts';
-import type { FishShot } from '../game/fishShot.ts';
 import { bakedCarryModel } from './carryModels3d.ts';
-import { pourShot } from './pourShot.ts';
 import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import { RAMP_START_TOAST } from './renownText.ts';
 import {
-  OVEN_UID, BARREL_REACH_PX, barrels, stoves, type DrinkId, type FoodId, type CropId, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
+  NO_GUEST, TRAY_MAX, tapCards, tapOf, OVEN_UID, BARREL_REACH_PX, barrels, stoves, type DrinkId, type FoodId, type CropId, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
   tapCapOf, stashPieces, houseGlance, innDoorSpots, supplyGoal, supplyHint, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, firstGuestsPatient, secondTableOpen, tavernSeats, kitchenZone, type FurnitureItem, type GameAPI, type MaterialId, type MenuRowView, type Point, type Room,
   paletteColor,
 } from '@pixel-hotel/shared';
@@ -121,6 +119,8 @@ const SERVED_FOAM_Y = 0.95;
 const CELLAR_DOOR_TOP = 2.2;
 /** The tap stand's height (models/chunky.ts tapStand): the pour glass stands on its foot. */
 const TAP_STAND_H = 1.04;
+/** Standing this near (px) to a stand's middle, a press on its tap pours at once (the press never walks). */
+const AT_TAP_PX = 72;
 const [LEVER, SIDE] = [new THREE.Vector3(), new THREE.Vector3()];
 /** TAVERN 10 DEC: how high over the table the toasting mugs meet (world units). */
 const TOAST_MEET_Y = 1.35;
@@ -677,6 +677,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       }, true, item);
     },
     panels: h.panels,
+    stationAt: (uid) => standAt(uid),
+    bagChanged: () => h.bagChanged?.(),
     decorateMenu,
     mixedTickets: night.mixedTickets,
     // CR5 (cold reader 8 Dec): holding the order card pours (the card says 'Hold anywhere to pour'); a quick tap pours nothing.
@@ -696,40 +698,72 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     chipRelease: () => pour.control.holdEnd(),
   });
   const pour = createPour3d(h.ui, {
-    look: () => me.c.look,
     api,
     store,
     toast,
     blocked: () => panels.panels.open !== null,
-    // SERVE 17 DEC: a pour the API armed while the avatar on screen still walks counts as coming (the press is kept for it).
-    coming: () => (store.view.toTap === true && me.c.walking) || pourReady !== null,
-    standScreen: (uid) => {
-      const top = room.topOf(uid);
-      if (!top) return null;
-      const at = h.toScreen(top);
-      return { x: at.x, y: at.y, foot: h.toScreen(guestSpot.set(top.x, top.y - TAP_STAND_H, top.z)).y };
+    atTap: (at) => {
+      if (me.c.walking || store.view.toTap || roomNow().id !== store.view.roomId || store.view.tray.length >= (store.view.trayMax ?? TRAY_MAX)) return null;
+      const spot = tapAt(at);
+      const c = spot && room.centreOf(spot.standUid);
+      return spot && c && Math.hypot(me.pos.x - c.x, me.pos.y - c.y) <= AT_TAP_PX && tapOf(store.view.taps, spot.standUid, spot.slot) ? spot : null;
     },
+    reach: (spot) => void pourAt(spot.standUid, spot.slot),
+    slots: (uid) => panels.openTaps(uid),
+    // SERVE 17 DEC: a pour the API armed while the avatar on screen still walks counts as coming (the press is kept for it).
+    coming: (at) => ((store.view.toTap === true && me.c.walking) || pourReady !== null) && (!goingFree() || !at || tapAt(at) !== null),
+    standScreen: standAt,
   });
-  /** The close view while you pour (tavern/pourShot.ts), null = none. */
-  let shotGuest = 0;
+  // POUR AT THE TAP (26 Dec): a tap on a filled tap goes there and pours; on an empty one it opens the slots with your bag under them.
+  function standAt(uid: number, slot?: number): { x: number; y: number; foot: number } | null {
+    const top = room.topOf(uid);
+    if (!top) return null;
+    const stand = slot === undefined ? undefined : room.model(uid);
+    const over = stand ? stand.localToWorld(LEVER.set(TAP.mug.x[slot === 0 ? 0 : 1], 0, TAP.mug.z)) : top;
+    const [x, z] = [over.x, over.z];
+    const at = h.toScreen(guestSpot.set(x, top.y, z));
+    return { x: at.x, y: at.y, foot: h.toScreen(guestSpot.set(x, top.y - TAP_STAND_H, z)).y };
+  }
+  /** The tap under a finger: the nearest stand within a thumb's reach, and the side of it. */
+  function tapAt(at: { x: number; y: number }): { standUid: number; slot: number } | null {
+    let best: { standUid: number; slot: number; d: number } | null = null;
+    for (const uid of tapStands) {
+      const s = standAt(uid);
+      if (!s) continue;
+      const d = Math.hypot(at.x - s.x, at.y - (s.y + s.foot) / 2);
+      if (d > Math.max(40, (s.foot - s.y) * 0.8) || (best && d >= best.d)) continue;
+      const [a, b] = [standAt(uid, 0)!, standAt(uid, 1)!];
+      best = { standUid: uid, slot: Math.hypot(at.x - a.x, at.y - (a.y + a.foot) / 2) <= Math.hypot(at.x - b.x, at.y - (b.y + b.foot) / 2) ? 0 : 1, d };
+    }
+    return best && { standUid: best.standUid, slot: best.slot };
+  }
+  let freeTrip = false;
+  const goingFree = (): boolean => (pourReady ? pourReady.guestId === NO_GUEST : freeTrip);
+  async function pourAt(uid: number, slot: number): Promise<void> {
+    if (store.view.tray.length >= (store.view.trayMax ?? TRAY_MAX)) return void toast('Your tray is full. Serve a guest first.');
+    freeTrip = store.view.serveQueue.length === 0;
+    if (!(await api.pourAt(uid, slot)) && !store.view.toTap && !pour.waiting) toast('Finish serving first.');
+  }
+  function tapStandAt(uid: number, slot: number): void {
+    const taps = store.view.taps;
+    const has = (s: number): boolean => tapOf(taps, uid, s) !== undefined;
+    if (guideStation() === uid && tapCards([uid], taps, store.inv.materials, tapCapOf(store.skills)).some((c) => c.options.length > 0)) return panels.openTaps(uid);
+    if (has(slot)) return void pourAt(uid, slot);
+    // The other tap pours and the bag has nothing for this one: a near miss, not a wish to fill it.
+    const fills = tapCards([uid], taps, store.inv.materials, tapCapOf(store.skills)).some((c) => c.slot === slot && c.options.length > 0);
+    if (has(1 - slot) && !fills) return void pourAt(uid, 1 - slot);
+    panels.openTaps(uid, slot);
+  }
+
   /** 24 DEC: the mug under the spout while a pour waits or runs. */
   let tapMug: { item: MaterialId; mug: THREE.Group; fill: MugFill } | null = null;
-  const closeShot = (): FishShot | null => {
-    const tap = pour.closeUp && pour.lastStand !== null && panels.panels.open === null ? room.topOf(pour.lastStand) : null;
-    if (!tap) return null;
-    // The drawn tap fills a phone's screen: the room stays as it is behind it.
-    const beside = pour.besideX;
-    if (beside === null) return null;
-    shotGuest = pour.guestId ?? shotGuest;
-    return pourShot({ key: shotGuest, me: me.c.root.position, tap, guest: guests.headOf(shotGuest), w: beside, h: innerHeight, cut: reducedMotion() });
-  };
   /** SERVE 17 DEC: the API's 'pour_ready' waiting for the avatar on screen to reach the tap (null = none). */
-  let pourReady: { standUid: number; item: MaterialId; guestId: number; since: number } | null = null;
+  let pourReady: { standUid: number; slot: number; item: MaterialId; guestId: number; since: number } | null = null;
   function armPour(): void {
     if (!pourReady || !pourArrived(pourReady.since, me.c.walking, performance.now())) return;
     const p = pourReady;
     pourReady = null;
-    pour.wait(p.standUid, p.item, p.guestId);
+    pour.wait(p.standUid, p.item, p.guestId, p.slot);
     panels.sync(pour.guestId); // the order card says 'Hold anywhere to pour' from now on
   }
 
@@ -760,7 +794,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   }
 
   // The keg racks (tavern and cellar): walk over, then the Cask panel (casks3d.ts).
-  const casks = setupCasks3d({ api, ui: h.ui, panels: h.panels, store, toast, popups: h.popups, room, me, particles: h.particles, bagChanged: () => h.bagChanged?.() });
+  const casks = setupCasks3d({ api, ui: h.ui, panels: h.panels, store, toast, popups: h.popups, room, me, particles: h.particles, toScreen: h.toScreen, bagChanged: () => h.bagChanged?.() });
 
   // D-TR9 LANTERN EYE: dims the room and lights what needs you (lanternEye.ts picks, lanternEye3d.ts draws; taps fall through to the world).
   const lantern = LANTERN_EYE_BUTTON_ENABLED ? setupLanternEye3d({
@@ -1004,14 +1038,14 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         break;
       case 'pour_ready':
         // SERVE 17 DEC: the gauge waits until the avatar on screen stands at the tap (pourArrive.ts; armed in update()).
-        pourReady = { standUid: e.standUid, item: e.item, guestId: e.guestId, since: performance.now() };
+        pourReady = { standUid: e.standUid, slot: e.slot, item: e.item, guestId: e.guestId, since: performance.now() };
         armPour();
         if (panels.panels.open === 'menu') panels.panels.close();
         void store.refresh();
         break;
       case 'pour_cancel':
         pourReady = null;
-        if (pour.waiting) toast('Pour cancelled. The order stays open.');
+        if (pour.waiting && pour.guestId !== NO_GUEST) toast('Pour cancelled. The order stays open.');
         pour.stop();
         break;
       case 'poured': {
@@ -1020,8 +1054,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         const top = e.grade === 'perfect' && pour.lastStand !== null ? room.topOf(pour.lastStand) : null;
         if (top) h.particles?.confetti(top.x, top.y + 0.25, top.z, 10, PERFECT_FLECKS);
         const gid = pour.guestId;
-        if (gid !== null && autoCarry()) pouredFor = { guestId: gid, perfect: e.grade === 'perfect' };
-        else toast(pouredText(e.grade === 'perfect', false), undefined, 'echo'); // FIRST MINUTES 20 DEC: the grade + the order card say it
+        if (gid !== null && gid !== NO_GUEST && autoCarry()) pouredFor = { guestId: gid, perfect: e.grade === 'perfect' };
+        else if (gid !== NO_GUEST || panels.readyGuests.length > 0) toast(pouredText(e.grade === 'perfect', false), undefined, 'echo'); // FIRST MINUTES 20 DEC: the grade + the order card say it
         break;
       }
       case 'served':
@@ -1181,7 +1215,17 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     pour,
     /** The chopping tables that help a cooking stove now (room/stationWork3d.ts). */
     prepping: (): ReadonlySet<number> => new Set([...(prep ?? [])].filter(([, l]) => l.mark).map(([uid]) => uid)),
-    closeShot,
+    /** SLOT + BAG: a hold or right-click on a station (tap stand, casks) opens its slots. */
+    slotsAt(at: { x: number; y: number }, ray: THREE.Raycaster): boolean {
+      if (roomNow().id === store.view.roomId && !h.ui.classList.contains('away-from-tavern')) {
+        const spot = tapAt(at);
+        if (spot) {
+          panels.openTaps(spot.standUid, tapOf(store.view.taps, spot.standUid, spot.slot) ? undefined : spot.slot);
+          return true;
+        }
+      }
+      return casks.openSlots(room.pick(ray), ray);
+    },
     /** A GROUP WITH A WISH (main.ts gives it build mode's startPlacing). */
     wish,
     /** TAVERN 19 DEC C: the regulars' name tags (e2e looks call say()). */
@@ -1392,7 +1436,15 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         else toast('Place this table beside a stove in the kitchen for an extra dish.');
         return true;
       }
-      if (type.taps) panels.openTaps();
+      if (type.taps) {
+        const [a, b] = [standAt(item.uid, 0), standAt(item.uid, 1)];
+        const at = h.toScreen(ray.ray.at(1, new THREE.Vector3()));
+        const far = (p: typeof a): number => (p ? Math.hypot(at.x - p.x, at.y - (p.y + p.foot) / 2) : 0);
+        const side = far(a) - far(b);
+        // Aimed at its middle by the near-miss help: the tap that pours.
+        const first = store.view.taps.find((t) => t.standUid === item.uid)?.slot ?? 0;
+        tapStandAt(item.uid, Math.abs(side) < 3 ? first : side < 0 ? 0 : 1);
+      }
       else if (type.stash) panels.openStash();
       else if (type.till || item.typeId === 'bar') panels.openMenu();
       else if (type.seats.length > 0) sitOn(item, ground);
@@ -1415,6 +1467,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       lantern?.update(t, innerWidth, innerHeight);
       armPour();
       pour.update();
+      panels.frame();
       stir.update();
       drawMarks();
       const ps = pour.state;
@@ -1442,6 +1495,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         me.c.left = stand.localToWorld(LEVER.set(TAP.lever.x[ps.slot === 0 ? 0 : 1], 0, 0)).sub(at).dot(SIDE.set(1, 0, 0).applyQuaternion(me.c.root.quaternion)) < 0;
         me.c.pull = ps.pressing ? 1 : 0;
         if (me.c.gestureNow === null) me.c.gesture('pour');
+        // The other hand holds the mug under the spout.
+        const mug = stand.localToWorld(new THREE.Vector3(TAP.mug.x[ps.slot === 0 ? 0 : 1], TAP.mug.y + 0.12, TAP.mug.z));
+        me.c.reachTo(me.c.left ? 'R' : 'L', mug, 1, 0.5);
       } else if (!ps && me.c.gestureNow === 'pour') me.c.gesture(null);
       const top = ps?.pressing && stand ? stand.localToWorld(new THREE.Vector3(TAP.mug.x[ps.slot === 0 ? 0 : 1], TAP.spout, TAP.mug.z)) : null;
       if (room.room.kind !== 'cellar') casks.update(dt);

@@ -7,12 +7,15 @@
 // you back out onto the square. The read-only guard (hotel/publicGuard.ts) shadows the api while you are here. No rules here.
 import type * as THREE from 'three';
 import {
-  CASTLE_LINES, castleArrival, castleExitRect, castleFigure, castleFigureDesk, castleFront, castleLookup, castleScene, castleViewItems, onCastleExit,
+  CASTLE_FIGURES, CASTLE_LINES, castleArrival, castleExitRect, castleFigure, castleFigureAt, castleFigureDesk, castleFront, castleLookup, castleScene, castleViewItems, onCastleExit,
   type CastleOpens, type CastleScene, type FurnitureItem, type GameAPI, type Point, type Room,
 } from '@pixel-hotel/shared';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
+import { frontCue, personCue } from '../core/cueShapes.ts';
+import type { Cue } from '../core/nearCue.ts';
 import { YAW } from '../core/facing.ts';
+import { U } from '../kit.ts';
 import { createDoorWatch, matMiddle, OUT_DOWN, tapsDoorway, type DoorHere } from '../game/doorIntent.ts';
 import type { Place3d } from '../game/places3d.ts';
 import { stageLockLine, stageViewNow } from '../game/stageStore.ts';
@@ -106,6 +109,25 @@ export function setupCastle3d(h: Castle3dHooks) {
 
   const place: Place3d = {
     claims: (ray) => !!scene && ((props?.pick(ray) ?? null) !== null || (life?.pick(ray) ?? null) !== null),
+    cues() {
+      if (!scene) return [];
+      const out: Cue[] = [];
+      // The two who open something stand at their desks: one thing, the ring in front of the desk, the bubble over the person.
+      for (const f of CASTLE_FIGURES) {
+        const at = castleFigureAt(f);
+        const desk = castleFigureDesk(f.id);
+        const front = desk ? castleFront(desk) : null;
+        if (f.opens && front) out.push(frontCue(`hall:${f.id}`, front, at, 1.75, f.opens === 'quests' ? 'task' : 'talk', { x: at.x - U, y: at.y - U / 2, w: 2 * U, h: 2 * U }, { news: props?.ready(f.opens) ?? false }));
+        else out.push(personCue(`hall:${f.id}`, at));
+      }
+      for (const [id, o, act] of [['hall_board', 'board', 'read'], ['hall_errand_post', 'errand', 'task'], ['hall_lectern', 'book', 'book']] as const) {
+        const front = castleFront(id);
+        if (!front) continue;
+        const over = { x: front.x, y: front.y - U };
+        out.push(frontCue(`hall:${id}`, front, over, id === 'hall_board' ? 1.9 : 1.6, act, { x: over.x - U / 2, y: over.y - U / 2, w: U, h: U }, { news: props?.ready(o) ?? false }));
+      }
+      return out;
+    },
     tap(ray: THREE.Raycaster, ground: Point | null): boolean {
       if (!scene) return false;
       const who = life?.pick(ray) ?? null;
@@ -150,7 +172,7 @@ export function setupCastle3d(h: Castle3dHooks) {
     update(dt, t) {
       if (!scene) return;
       clock += dt;
-      props?.update(view.backWallsShow, clock);
+      props?.update(view.backWallsShow);
       life?.update(dt, t, me.pos);
       exitWatch.frame(onCastleExit(me.pos) ? EXIT : null, me.c.walking, dt, panels.open === null);
       sinceCheck += dt;

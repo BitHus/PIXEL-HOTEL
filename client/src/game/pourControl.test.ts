@@ -169,3 +169,38 @@ describe('the first glass always ends in the green', () => {
     expect(log).toEqual(['start', 'away']);
   });
 });
+
+describe('POUR AT THE TAP (26 Dec)', () => {
+  async function atTap() {
+    const { createPourControl } = await import('./pourControl.ts');
+    let t = 0;
+    const log: string[] = [];
+    const c = createPourControl({
+      stands: () => [{ standUid: 7, screen: { x: 100, y: 100 }, zoom: 1 }],
+      taps: () => [{ standUid: 7, slot: 0, drink: 'root_ale', mugs: 5 }, { standUid: 7, slot: 1, drink: 'root_ale', mugs: 5 }],
+      drinkName: (id) => id, blocked: () => false, onFill: () => {}, glug: () => {}, toast: () => {},
+      onStart: (_uid, slot) => log.push(`start ${slot}`), onEnd: (ms) => log.push(`end ${ms}`), onTapAway: () => log.push('away'),
+      atTap: (s) => (s.x < 200 ? { standUid: 7, slot: 1 } : null), reach: (s) => log.push(`reach ${s.slot}`), holdOnly: true, now: () => t,
+    });
+    return { c, log, at: (ms: number) => (t = ms) };
+  }
+  it('a press on the tap you stand at asks for the pour and it runs under the same finger, from the chosen tap', async () => {
+    const { c, log, at } = await atTap();
+    expect(c.claims({ x: 400, y: 100 })).toBe(false);
+    expect(c.claims({ x: 100, y: 100 })).toBe(true);
+    c.down({ x: 100, y: 100 });
+    c.wait(7, 'root_ale', false, 1, true);
+    at(1000);
+    c.up();
+    expect(log).toEqual(['reach 1', 'start 1', 'end 1000']);
+  });
+  it('waiting for nobody claims only the stand, so any other press walks on; a quick tap pours nothing', async () => {
+    const { c, log, at } = await atTap();
+    c.wait(7, 'root_ale', false, 1, true);
+    expect(c.claims({ x: 400, y: 600 })).toBe(false);
+    c.down({ x: 100, y: 100 });
+    at(90);
+    c.up({ x: 100, y: 100 });
+    expect(log).toEqual(['start 1', 'away']);
+  });
+});

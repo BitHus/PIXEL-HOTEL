@@ -134,9 +134,11 @@ export function barOf(state: GameState): FurnitureItem | undefined {
   return state.items.find((i) => i.roomId === state.tavern.roomId && getFurnitureType(i.typeId).servedFromBehind === true);
 }
 
-/** The stand the next pour for a drink comes from, with its pour point; null when no tap holds the drink or the stand is not on a bar. */
-export function pourStop(state: GameState, drink: string): { tap: Tap; stand: FurnitureItem; at: Point } | null {
-  const tap = tapFor(state.tavern.taps, drink);
+/** The stand the next pour for a drink comes from, with its pour point; null when no tap holds the drink or the stand is not on a bar.
+ *  `prefer` = the tap the player chose: used when it holds the drink. */
+export function pourStop(state: GameState, drink: string, prefer?: { standUid: number; slot: number }): { tap: Tap; stand: FurnitureItem; at: Point } | null {
+  const chosen = prefer && tapOf(state.tavern.taps, prefer.standUid, prefer.slot);
+  const tap = chosen?.drink === drink && chosen.mugs > 0 ? chosen : tapFor(state.tavern.taps, drink);
   const stand = tap ? tapStands(state.items, state.tavern.roomId).find((i) => i.uid === tap.standUid) : undefined;
   // MODULAR BAR: the piece the stand stands on (its own staff side), else any piece.
   const bar = state.items.find((i) => i.uid === stand?.onItemUid && getFurnitureType(i.typeId).servedFromBehind === true) ?? barOf(state);
