@@ -90,6 +90,7 @@ import { unstuckInput } from './unstuck.ts';
 import { openCache, splitOnDeath, startCacheFloor } from './caches.ts';
 import { floorRunes, noRunes, runeTick, runesSealed } from './runeGate.ts';
 import { withVeinHearts } from './veinHeart.ts';
+import { withOreSizes } from './oreSize.ts';
 import { shaftHeal, shaftOffers, withShaft, type MineShaft } from './mineShafts.ts';
 import { gateInput, hasWard, wardPicks } from './gateChoice.ts';
 import { moodRuleOf } from './floorMood.ts';
@@ -879,7 +880,7 @@ function deeper(r: DungeonRun, shaft: MineShaft | null = null): void {
     ? r.dig.cave
       ? isHollowDepth(r.floor + 1)
         ? generateHollow(r.seed, r.floor + 1)
-        : critters(withVeinHearts(withShaft(caveFloor(r.seed, r.floor + 1, r.seam ?? null, r.pockets === true), r.seed, r.floor + 1, shaft), r.seed, r.floor + 1, r.dig.hearts !== undefined))
+        : critters(withOreSizes(withVeinHearts(withShaft(caveFloor(r.seed, r.floor + 1, r.seam ?? null, r.pockets === true), r.seed, r.floor + 1, shaft), r.seed, r.floor + 1, r.dig.hearts !== undefined), r.seed, r.floor + 1, r.dig.sizes !== undefined))
       : generateDigMine(r.seed, r.floor + 1)
     : null;
   let plan = digPlan ?? generateFloor(r.seed, r.floor + 1, r.round);

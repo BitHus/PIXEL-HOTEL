@@ -629,6 +629,18 @@ export function pourOrder(state: GameState, pick?: { standUid: number; slot: num
   return { empty: false, state: withTavern(noted, { ...tripOnLoad(state.tavern), taps, serveQueue: n.queue.slice(1), tray: [...state.tavern.tray, { item: n.item }] }), guestId: n.guestId, item: n.item, standUid: tap.standUid, slot: tap.slot };
 }
 
+/** The guestId of a pour nobody is queued for (guests have ids below 0). */
+export const NO_GUEST = 0;
+
+/** POUR AT THE TAP (26 Dec): one mug off the tap the player chose, onto the tray, with nobody queued. Null = that tap is empty or the tray is full. */
+export function pourAhead(state: GameState, standUid: number, slot: number): (PourResult & { empty: false }) | null {
+  const tap = tapOf(state.tavern.taps, standUid, slot);
+  if (!tap || tap.mugs < 1 || state.tavern.tray.length >= trayMaxFor(state)) return null;
+  const taps = setTap(state.tavern.taps, { ...tap, mugs: tap.mugs - 1 });
+  const noted = mugsOnTaps(taps, tap.drink) <= 0 ? { ...state, tavern: noteNightRanOut(state.tavern, tap.drink, 'tap') } : state;
+  return { empty: false, state: withTavern(noted, { ...tripOnLoad(state.tavern), taps, tray: [...state.tavern.tray, { item: tap.drink }] }), guestId: NO_GUEST, item: tap.drink, standUid, slot };
+}
+
 /** Forgets the serve queue (the orders stay open). Mugs already on the tray stay there (tray.ts returnTray puts them back). */
 export function cancelServe(state: GameState): GameState {
   return withTavern(state, { serveQueue: [] });

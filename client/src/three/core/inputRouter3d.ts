@@ -187,7 +187,9 @@ export interface InputRouter3dHooks {
   taken?(at: Screen): void;
   inventory: Inventory3d;
   /** The tavern's pour (a press anywhere in the tavern while a pour waits). */
-  pour: { claims(at: Screen): boolean; down(at: Screen): void; up(tapAt?: Screen): void };
+  pour: { claims(at: Screen): boolean; onStand?(at: Screen): boolean; down(at: Screen): void; up(tapAt?: Screen): void };
+  /** SLOT + BAG (26 Dec): a hold or a right-click on a station opens its slots; true = it was one. */
+  slotsAt?(at: Screen): boolean;
   /** COLD READER round 2: hands the pour a pass-through, so a quick tap on a clear target acts as a room tap (tavern/pourPass.ts). */
   pourPass?: (fn: (at: Screen, waitedGuest: number | null) => boolean) => void;
   /** C1 Lantern Glass: while on, a tap shows an info card and a press never punches or walks. */
@@ -214,6 +216,8 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
   const thumbPlace = (): ThumbPlace => (fishingNow() ? 'fishing' : realm.active ? 'realm' : h.mineOrCrypt() ? 'run' : 'room');
   const thumbsNow = (): ThumbCtx | null => (modes.thumbs() ? modes.thumbCtx(thumbPlace()) : null);
   let holdCell = '';
+  /** This press has not held on anything yet. */
+  let holdFresh = false;
   // O18 NEVER STUCK ON A SEAT: seated or lying, a tap on your own figure stands up (GameAPI.walk to where you are: the rule picks the
   // nearest cell the door reaches, never a shut pocket), and in Joystick mode a floor tap stands up too instead of only the ring.
   const seatedNow = (): boolean => me.c.seated || me.c.lying;
@@ -346,6 +350,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       const rn = h.runOn();
       if (rn) return rn.press(at);
       owner = null;
+      holdFresh = true;
       blocks.pressEnded();
       if (h.glass?.on()) return false;
       if (paint.press(at)) {
@@ -402,7 +407,8 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       owner = null;
     },
     blocked: () => panels.open !== null,
-    own: (e) => stick.own(e),
+    own: (e) => !(panels.open === null && !h.runOn() && !build.busy && view.room.kind === 'shop' && h.pour.onStand?.({ x: e.clientX, y: e.clientY })) && stick.own(e),
+    alt: (at) => void (panels.open === null && !h.runOn() && !build.busy && !h.glass?.on() && h.slotsAt?.(at)),
     // REVIEW M4: two thumbs that land together twist / pinch: the stick lets go of the first one (nobody walks).
     disown: () => stick.release(),
     // REVIEW M5: a second finger never places a dragged piece at the half-way cell, nor ends a held pour (gestures.ts).
@@ -427,7 +433,10 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
     }),
     canHold: () => !build.busy,
     hold: (at) => {
-      if (build.busy || h.glass?.on()) return;
+      if (build.busy || h.glass?.on() || panels.open !== null) return;
+      const fresh = holdFresh;
+      holdFresh = false;
+      if (fresh && !h.runOn() && h.slotsAt?.(at)) return;
       // A press on the pond never hold-walks (a tap casts); with a block selected a hold places a line.
       if (view.room.kind === 'lakeside' && lake.waterAt(view.groundPoint(rayAt(at)))) return;
       if (places.current.hands?.holdBlocked(view.groundPoint(rayAt(at)))) return;

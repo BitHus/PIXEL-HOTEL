@@ -224,7 +224,7 @@ export const realmApi = {
     if (!h.inRealm) return null;
     const g = realmApi.walkGrid(h);
     const from = standCell(g, realmApi.body(h));
-    const res = findRealmPath(g, from, (c) => sameCell(c, to), to);
+    const res = findRealmPath(g, from, (c) => sameCell(c, to), to, true);
     if (res.path.length === 0) return null;
     realmApi.arrive(h, res.path);
     return res;
@@ -241,7 +241,7 @@ export const realmApi = {
     const g = realmApi.walkGrid(h);
     const bonus = realmReachBonus(h.land.player);
     const from = standCell(g, realmApi.body(h));
-    const res = findRealmPath(g, from, (c) => inRealmReach(c, target, bonus) && !(c.x === target.x && c.z === target.z), target);
+    const res = findRealmPath(g, from, (c) => inRealmReach(c, target, bonus) && !(c.x === target.x && c.z === target.z), target, true);
     if (!res.reached || res.path.length === 0) return { kind: 'refused', problem: 'reach' };
     realmApi.arrive(h, res.path);
     return { kind: 'walk', path: res.path };

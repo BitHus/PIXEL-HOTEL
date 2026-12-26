@@ -100,7 +100,7 @@ const PATH_BLOCKS = new Set(['pale_gravel', 'cobblestone', 'grit']);
 const WAY_KINDS = new Set(['t:path', 't:cobble']);
 const GROUND_KINDS = new Set(['grass', 'dirt', 't:dirt', 't:sand', 't:moss', 't:heath', 't:tilled']);
 
-/** LAND BANK 25 DEC: the natural ground kinds (they slope into still water, landBank.ts) and what their sides show. */
+/** LAND BANK 25 DEC: the natural ground kinds and what their sides show. */
 const BANK_KINDS: Readonly<Record<string, number>> = {
   grass: GROUND_EARTH, dirt: GROUND_OWN, 't:dirt': GROUND_EARTH, 't:path': GROUND_EARTH, 't:tilled': GROUND_EARTH, 't:moss': GROUND_TURF, 't:heath': GROUND_TURF,
   't:sand': GROUND_OWN, 't:clay': GROUND_OWN, 't:stone': GROUND_OWN,
@@ -111,8 +111,8 @@ const LAY: Readonly<Record<string, number>> = {
 };
 export const layOf = (kind: string): number => LAY[kind] ?? 0;
 export const groundOf = (kind: string): number => BANK_KINDS[kind] ?? 0;
-/** The slope's colours: wet earth at the waterline, sand under water. */
-export const BANK_COLORS: readonly [Rgb, Rgb] = [mix(mix(rgb('oak'), rgb('walnut'), 0.25), rgb('steel'), 0.2), mix(rgb('sand'), rgb('tan'), 0.35)];
+/** The sand under water. */
+export const BED_COLOR: Rgb = mix(rgb('sand'), rgb('tan'), 0.35);
 
 /** The frame round a pane: clear glass and ice in pale cut glass, stained glass in lead, a window in its own wood (like their painted faces). */
 function glassFrame(id: string): Rgb {

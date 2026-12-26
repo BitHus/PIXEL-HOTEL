@@ -10,7 +10,7 @@ import {
   ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, runLadderHint, steerCellChange,
   dungeonNavGrid, type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type Player, type RunResult, type RunUpdate,
   PICKAXE_COOLDOWN_MS, useTarget, deepBandAt, getBlockType, tallyCount, PALETTE, RANK_COLORS, cartBanksHere, DIG_DEPTH_MAX,
-  helmGlintCells, heartGuarded, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, type GearId, pickTripGoal, type TripGoal, seamArrivalLine, seamTomorrowLine, shaftName, shaftOffers, stopPoint, type ShaftId,
+  helmGlintCells, heartGuarded, nodeHits, oreSizeAt, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, type GearId, pickTripGoal, type TripGoal, seamArrivalLine, seamTomorrowLine, shaftName, shaftOffers, stopPoint, type ShaftId,
 } from '@pixel-hotel/shared';
 import { gearLine, gearMoment } from './mineGearWords.ts';
 import { chipCount } from './digFeel.ts';
@@ -72,7 +72,7 @@ import { stageOpen } from '../game/stageStore.ts';
 import { mineLockText } from '../game/lockText.ts';
 import { fallenSince, fallShake, newRareSightings, oreSparkle, sightingLine } from './mineMoments.ts';
 import { forkSigns, goalOre, wallNodes } from './wallVeins.ts';
-import { crumbleOrder, heartSign, heartWords } from './veinHearts.ts';
+import { crumbleOrder, heartWords } from './veinHearts.ts';
 import { askShaft } from './shaftCard3d.ts';
 import { shaftLook } from './shaftLook.ts';
 import { calmLight } from '../crypt/moodCalm.ts';
@@ -545,7 +545,9 @@ export function setupMine3d(h: Mine3dHooks) {
       planName.textContent = forGear?.name ?? 'Lantern block';
       steps.textContent = line;
     }
-    label.show(String(cell), mb.name, r.dig?.hits[cell] ?? 0, mb.hits, performance.now());
+    const size = oreSizeAt(r.dig, cell);
+    const name = size === 'normal' ? mb.name : `${size === 'big' ? 'Big' : 'Small'} ${mb.name.toLowerCase()}`;
+    label.show(String(cell), name, r.dig?.hits[cell] ?? 0, nodeHits(r.dig!, cell), performance.now());
     labelCell = cell;
   }
 
@@ -561,8 +563,6 @@ export function setupMine3d(h: Mine3dHooks) {
   }
   /** When the pickaxe of the last break lands (its strike's impact, ms). */
   let brokeMs = 0;
-  /** When the last node broke (performance.now): its loot pops have the air over your head first, then a heart's sign may show. */
-  let brokeAt = -1e9;
   function effects(r: DungeonRun): void {
     const tally = tallyCount(r.dig);
     if (tally && tally.total > 0) {
@@ -601,7 +601,6 @@ export function setupMine3d(h: Mine3dHooks) {
         // O20 + MINE 10 Dec: the rock stays standing until the pickaxe lands, THEN it bursts (sound, chunks, dust, the nudge).
         const hitMs = me.c.strike(PICKAXE_COOLDOWN_MS, { tool: 'pickaxe', reduced: prefersReducedMotion() });
         brokeMs = hitMs;
-        brokeAt = performance.now();
         const cave = !!r.dig?.cave;
         if (cave) map.linger(e.cell, e.kind);
         faceCell(e.cell);
@@ -861,7 +860,7 @@ export function setupMine3d(h: Mine3dHooks) {
   /** Hits done over the hardness of the node (0..1) for the block voice pitch. */
   function blockProgress(r: DungeonRun, cell: number): number {
     const kind = r.dig?.kinds[cell];
-    return kind ? Math.min(1, (r.dig?.hits[cell] ?? 0) / Math.max(1, getMineBlock(kind).hits)) : 0;
+    return kind ? Math.min(1, (r.dig?.hits[cell] ?? 0) / Math.max(1, nodeHits(r.dig!, cell))) : 0;
   }
 
   function faceCell(cell: number): void {
@@ -1371,12 +1370,8 @@ export function setupMine3d(h: Mine3dHooks) {
         label.place(lp.x, lp.y, performance.now());
       }
       // M3: the choice at a fork, over its two ores, while you stand near.
-      // VEIN HEARTS: else what taking the heart beside you now would cost (never while you dig: the hit bar is there then).
-      const fork = halted ? null : (forkSigns(r, fog.lit) ?? (label.key === null && performance.now() - brokeAt > 2200 ? heartSign(r, fog.lit, ax, az) : null));
-      signs.show(fork, (cell) => {
-        const p = rig.toScreen(new THREE.Vector3((cell % r.map.cols) + 0.5, 1.1, Math.floor(cell / r.map.cols) + 0.5));
-        return fork?.length === 1 ? { x: p.x, y: Math.min(p.y - 14, head.y - 6) } : p; // a heart is tall, and you may stand behind it: never over your doll
-      });
+      const fork = halted ? null : forkSigns(r, fog.lit);
+      signs.show(fork, (cell) => rig.toScreen(new THREE.Vector3((cell % r.map.cols) + 0.5, 1.1, Math.floor(cell / r.map.cols) + 0.5)));
       const portal = rig.toScreen(new THREE.Vector3(r.map.exit.c + 0.5, 0.6, r.map.exit.r + 0.5));
       const from = rig.toScreen(new THREE.Vector3(ax, 0.8, az));
       hud.arrow(hint, from, portal, t);

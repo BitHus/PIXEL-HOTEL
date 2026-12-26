@@ -6,7 +6,7 @@ import { CRYSTAL_VIOLET, type MineBlockId } from '@pixel-hotel/shared';
 import { hex, mat } from '../kit.ts';
 import { mergeInto } from '../room/mergeStatic.ts';
 import type { MineBandLook } from './mineBand.ts';
-import { heartParts, oreCrumb, rockParts, SHEET_PX, wallLumps, wallRib, type NodeState, type RockPart } from './mineRocks.ts';
+import { isSizedOre, oreCrumb, oreParts, rockParts, SHEET_PX, wallLumps, wallRib, type NodeState, type RockPart, type RockSize } from './mineRocks.ts';
 import { mist, patchMaterial } from './mineMist3d.ts';
 
 /** Kinds that are plain rock or clods (no ore on them). */
@@ -36,7 +36,7 @@ const BODY: Readonly<Record<string, Tones>> = {
 const ORE: Readonly<Record<string, Tones>> = {
   coal: ['#0d0b14', '#262337', '#5a6078'],
   copper: ['#8c2c12', '#de5f22', '#ffab5c'],
-  iron: ['#484b5c', '#7b8096', '#c3c8d8'],
+  iron: ['#3a1b15', '#67382b', '#a06a52'],
   silver: ['#747e8c', '#bcc5d0', '#ffffff'],
   gold_rock: ['#a66a10', '#e2aa24', '#ffe38a'],
   cobalt: ['#1a37a8', '#3a66ea', '#9db8ff'],
@@ -46,7 +46,7 @@ const ORE: Readonly<Record<string, Tones>> = {
   diamond: ['#3f8fc0', '#93dcf2', '#ffffff'],
 };
 /** How far the ore shines by itself (a rarer one more), so it reads outside the lantern light. */
-const GLOW: Readonly<Record<string, number>> = { coal: 0.22, copper: 0.34, iron: 0.36, silver: 0.3, gold_rock: 0.3, cobalt: 0.36, mithril: 0.55, crystal: 0.75, gold_vein: 0.6, diamond: 0.6 };
+const GLOW: Readonly<Record<string, number>> = { coal: 0.22, copper: 0.34, iron: 0.2, silver: 0.3, gold_rock: 0.3, cobalt: 0.36, mithril: 0.55, crystal: 0.75, gold_vein: 0.6, diamond: 0.6 };
 
 function paint(parts: readonly RockPart[], tones: (tone: string) => Tones, glow: number): THREE.BufferGeometry {
   const n = parts.reduce((a, p) => a + p.tris.length * 3, 0);
@@ -73,24 +73,22 @@ function paint(parts: readonly RockPart[], tones: (tone: string) => Tones, glow:
 const geos = new Map<string, THREE.BufferGeometry>();
 
 /** The geometry of a node kind in a band and a state (cached; true size, floor at y 0, front to +z): the sheet's rock, with a hint of the band's own colour. */
-export function nodeGeometry(kind: MineBlockId, band: MineBandLook, state: NodeState = 0, heart = false): THREE.BufferGeometry {
-  const key = `${kind}|${band.id}|${state}|${heart}`;
+export function nodeGeometry(kind: MineBlockId, band: MineBandLook, state: NodeState = 0, size: RockSize = 'normal'): THREE.BufferGeometry {
+  const key = `${kind}|${band.id}|${state}|${size}`;
   let g = geos.get(key);
   if (g) return g;
   const own = 0.1; // a hint of the band, not its brown
   const host = [band.host.dark, band.host.base, band.host.light];
   const body = (BODY[kind] ?? ROCK).map((t, i) => `#${new THREE.Color(t).lerp(new THREE.Color(hex(host[i]!)), own).getHexString()}`) as unknown as Tones;
   const ore = ORE[kind] ?? ORE.iron!;
-  // The heart of a vein: the same ore, a touch lighter and brighter (never so much that copper reads as gold or iron as silver).
-  const rich = ore.map((t, i) => `#${new THREE.Color(t).lerp(new THREE.Color(ore[2]), i < 2 ? 0.08 : 0).getHexString()}`) as unknown as Tones;
-  g = paint(heart ? heartParts(kind, state) : rockParts(kind, state), (tone) => (tone === 'rock' ? body : tone === 'ore' ? (heart ? rich : ore) : TONES[tone]!), (GLOW[kind] ?? 0.3) * (heart ? 1.1 : 1));
+  g = paint(isSizedOre(kind) ? oreParts(kind, size, state) : rockParts(kind, state), (tone) => (tone === 'rock' ? body : tone === 'ore' ? ore : TONES[tone]!), GLOW[kind] ?? 0.3);
   geos.set(key, g);
   return g;
 }
 
 /** How high a whole node stands (world units, before its own size). */
-export function nodeHeight(kind: MineBlockId, band: MineBandLook, heart = false): number {
-  const g = nodeGeometry(kind, band, 0, heart);
+export function nodeHeight(kind: MineBlockId, band: MineBandLook, size: RockSize = 'normal'): number {
+  const g = nodeGeometry(kind, band, 0, size);
   if (!g.boundingBox) g.computeBoundingBox();
   return g.boundingBox!.max.y;
 }

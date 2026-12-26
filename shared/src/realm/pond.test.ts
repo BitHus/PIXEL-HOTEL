@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { REALM_BODY_R, REALM_POND_CAST_REACH, REALM_POND_PLOT, REALM_POND_RIM, REALM_POND_WAIT_MULT, REALM_START_SIZE } from '../config/realm.ts';
+import { REALM_POND_CAST_REACH, REALM_POND_PLOT, REALM_POND_RIM, REALM_POND_WAIT_MULT, REALM_START_SIZE } from '../config/realm.ts';
 import { seededRng } from '../rng.ts';
 import { decodeRealm, newRealmTerrain, REALM_CHUNKS_PER_SIDE, encodeChunk, storeChunk } from './codec.ts';
 import { getCell, isRealmWater, kindIndex, kindOf, R_AIR, R_WATER, setCell, topSolid } from './grid.ts';
@@ -64,25 +64,23 @@ describe('pond (W6): the water kind on the pond plot', () => {
     expect(t.palette.includes('water')).toBe(false);
     expect(pondBaseChunk(1, 5, REALM_START_SIZE, cx, cz).includes(R_WATER)).toBe(true);
   });
-  it('is not walkable: no stand spot, no body fit, the stick stops at the bank and paths go round it', () => {
+  it('SWIM 26 DEC: no stand spot, but the body swims it bank to bank; a dry path still goes round', () => {
     for (const seed of seeds.slice(0, 30)) {
       const g = decodeRealm(newRealmTerrain(seed));
       const p = pondOf(g);
       for (const c of pondWaterCells(g)) {
         for (let y = p.level; y < p.level + 3; y++) expect(standable(g, c.x, y, c.z)).toBe(false);
-        expect(fits(g, c.x + 0.5, c.z + 0.5, p.level)).toBe(false);
+        expect(fits(g, c.x + 0.5, c.z + 0.5, p.level)).toBe(true);
       }
       const spots = pondCastSpots(g);
-      // Walk west into the water from a cast cell on the east bank: the body never gets over a water column.
       const east = spots.find((s) => s.x === p.x0 + p.w);
       if (east) {
         let b = { x: east.x + 0.5, y: east.y, z: east.z + 0.5 };
-        for (let i = 0; i < 40; i++) b = moveStep(g, b, -0.1, 0);
-        // The body may hang over the bank's edge like over any ledge (its middle at most REALM_BODY_R out), never drop in.
-        expect(b.x).toBeGreaterThan(p.x0 + p.w - REALM_BODY_R);
-        expect(b.y).toBe(east.y);
+        for (let i = 0; i < 10; i++) b = moveStep(g, b, -0.1, 0);
+        expect(b.y).toBe(p.level); // in the water
+        for (let i = 0; i < 10; i++) b = moveStep(g, b, 0.1, 0);
+        expect(b.y).toBe(east.y); // and out where it came in
       }
-      // A path across: from the west bank to the east bank never stands on a water column.
       const west = spots.find((s) => s.x === p.x0 - 1);
       if (east && west) {
         const r = findRealmPath(g, west, (c) => c.x === east.x && c.z === east.z, east);

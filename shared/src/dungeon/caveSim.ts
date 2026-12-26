@@ -52,6 +52,8 @@ export interface MineSimOptions {
   /** VEIN HEARTS: 'last' (default) = the bot digs a big vein neatly, its heart last (the upper bound); 'first' = it takes every heart first;
    *  'off' = visits without hearts (the 'before' column). */
   hearts?: 'last' | 'first' | 'off';
+  /** ORE SIZES: false = visits with only normal ore (the 'before' column); missing = the config switch. */
+  sizes?: boolean;
 }
 
 export interface MineSimResult {
@@ -91,9 +93,9 @@ const MINE_SIM_STALL_MS = 20_000;
 const PUZZLE_KINDS: ReadonlySet<MineBlockId | ''> = new Set<MineBlockId>(['lantern_dark', 'lantern_lit', 'hollow_chest']);
 const ORE_ITEMS: ReadonlySet<MaterialId> = new Set(MINE_BLOCKS.filter((b) => b.drop && !b.filler).map((b) => b.drop!.item));
 
-function startVisit(mode: MineSimMode, seed: number, gear: readonly GearId[], seam: DungeonRun['seam'] | null = null, tally?: boolean, worn: readonly string[] = [], pocket?: boolean, hearts?: MineSimOptions['hearts']): DungeonRun {
+function startVisit(mode: MineSimMode, seed: number, gear: readonly GearId[], seam: DungeonRun['seam'] | null = null, tally?: boolean, worn: readonly string[] = [], pocket?: boolean, hearts?: MineSimOptions['hearts'], sizes?: boolean): DungeonRun {
   const o = { seed, xp: 0, gear, potions: 0, worn };
-  return mode === 'cave' ? newCaveRun({ ...o, seam, hollow: false, ...(tally === false ? { tally: false } : {}), ...(pocket === false ? { pocket: false } : {}), ...(hearts === 'off' ? { hearts: false } : {}) }) : newDigRun(o);
+  return mode === 'cave' ? newCaveRun({ ...o, seam, hollow: false, ...(tally === false ? { tally: false } : {}), ...(pocket === false ? { pocket: false } : {}), ...(hearts === 'off' ? { hearts: false } : {}), ...(sizes === false ? { sizes: false } : {}) }) : newDigRun(o);
 }
 
 /** No fights in the probe: the depth's enemies and cave-in tiles go (D4: gas pockets too; they hold nothing). */
@@ -175,14 +177,14 @@ export function simulateMine(o: MineSimOptions): MineSimResult {
   const detourMax = o.detourMax ?? MINE_SIM_DETOUR;
   const rng = seededRng(o.seed);
   const out: MineSimResult = { mode: o.mode, seed: o.seed, hours: ms / 3_600_000, ore: 0, gemDrops: 0, oreGems: 0, rocks: 0, oreNodes: 0, xp: 0, depths: 0, visits: 1, stalls: 0, value: 0, tallyBonuses: 0, tallyValue: 0, items: {}, pockets: 0 };
-  let run = calm(startVisit(o.mode, o.seed, gear, o.seam, o.tally, o.worn, o.pocket, o.hearts));
+  let run = calm(startVisit(o.mode, o.seed, gear, o.seam, o.tally, o.worn, o.pocket, o.hearts, o.sizes));
   let floor = run.floor;
   let banned = new Set<number>();
   let lastProgress = 0;
   let t = 0;
   const nextVisit = (): void => {
     out.xp += run.xpGained;
-    run = calm(startVisit(o.mode, o.seed + out.visits * 7919, gear, o.seam, o.tally, o.worn, o.pocket, o.hearts));
+    run = calm(startVisit(o.mode, o.seed + out.visits * 7919, gear, o.seam, o.tally, o.worn, o.pocket, o.hearts, o.sizes));
     out.visits += 1;
     floor = run.floor;
     banned = new Set();

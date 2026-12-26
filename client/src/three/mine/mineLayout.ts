@@ -82,7 +82,8 @@ export function cellHash(cell: number, salt = 0): number {
 export function nodeLook(cell: number, ore = false, side?: { dc: number; dr: number }): { yaw: number; scale: number } {
   const turn = cellHash(cell, 1);
   const yaw = side ? Math.atan2(side.dc, side.dr) : Math.PI / 4 + (turn - 0.5) * 1.4 + (!ore && cellHash(cell, 6) < 0.5 ? Math.PI : 0);
-  return { yaw, scale: 0.86 + cellHash(cell, 2) * 0.2 };
+  // ORE SIZES: ore varies a little less, so a small, a normal and a big one never look alike.
+  return { yaw, scale: ore ? 0.92 + cellHash(cell, 2) * 0.12 : 0.86 + cellHash(cell, 2) * 0.2 };
 }
 
 /** Where a mark on a node floats (world units): about the middle height of the rocks. */
