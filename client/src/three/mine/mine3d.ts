@@ -72,7 +72,7 @@ import { stageOpen } from '../game/stageStore.ts';
 import { mineLockText } from '../game/lockText.ts';
 import { fallenSince, fallShake, newRareSightings, oreSparkle, sightingLine } from './mineMoments.ts';
 import { forkSigns, goalOre, wallNodes } from './wallVeins.ts';
-import { crumbleOrder, heartSign, heartWords } from './veinHearts.ts';
+import { crumbleOrder, heartWords } from './veinHearts.ts';
 import { askShaft } from './shaftCard3d.ts';
 import { shaftLook } from './shaftLook.ts';
 import { calmLight } from '../crypt/moodCalm.ts';
@@ -563,8 +563,6 @@ export function setupMine3d(h: Mine3dHooks) {
   }
   /** When the pickaxe of the last break lands (its strike's impact, ms). */
   let brokeMs = 0;
-  /** When the last node broke (performance.now): its loot pops have the air over your head first, then a heart's sign may show. */
-  let brokeAt = -1e9;
   function effects(r: DungeonRun): void {
     const tally = tallyCount(r.dig);
     if (tally && tally.total > 0) {
@@ -603,7 +601,6 @@ export function setupMine3d(h: Mine3dHooks) {
         // O20 + MINE 10 Dec: the rock stays standing until the pickaxe lands, THEN it bursts (sound, chunks, dust, the nudge).
         const hitMs = me.c.strike(PICKAXE_COOLDOWN_MS, { tool: 'pickaxe', reduced: prefersReducedMotion() });
         brokeMs = hitMs;
-        brokeAt = performance.now();
         const cave = !!r.dig?.cave;
         if (cave) map.linger(e.cell, e.kind);
         faceCell(e.cell);
@@ -1373,12 +1370,8 @@ export function setupMine3d(h: Mine3dHooks) {
         label.place(lp.x, lp.y, performance.now());
       }
       // M3: the choice at a fork, over its two ores, while you stand near.
-      // VEIN HEARTS: else what taking the heart beside you now would cost (never while you dig: the hit bar is there then).
-      const fork = halted ? null : (forkSigns(r, fog.lit) ?? (label.key === null && performance.now() - brokeAt > 2200 ? heartSign(r, fog.lit, ax, az) : null));
-      signs.show(fork, (cell) => {
-        const p = rig.toScreen(new THREE.Vector3((cell % r.map.cols) + 0.5, 1.1, Math.floor(cell / r.map.cols) + 0.5));
-        return fork?.length === 1 ? { x: p.x, y: Math.min(p.y - 14, head.y - 6) } : p; // a heart is tall, and you may stand behind it: never over your doll
-      });
+      const fork = halted ? null : forkSigns(r, fog.lit);
+      signs.show(fork, (cell) => rig.toScreen(new THREE.Vector3((cell % r.map.cols) + 0.5, 1.1, Math.floor(cell / r.map.cols) + 0.5)));
       const portal = rig.toScreen(new THREE.Vector3(r.map.exit.c + 0.5, 0.6, r.map.exit.r + 0.5));
       const from = rig.toScreen(new THREE.Vector3(ax, 0.8, az));
       hud.arrow(hint, from, portal, t);
