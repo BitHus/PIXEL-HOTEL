@@ -35,6 +35,8 @@ export interface PlayerCardDeps {
   visit?: (name: string) => Promise<boolean>;
   /** L20 GIFTS: send this player (public name) one common thing (online/gifts3d.ts); absent = no Gift button. */
   gift?: (name: string) => void;
+  /** SEND OUT (online/sendOut3d.ts): shown only while the card's player is a visitor in the own room; absent = never. */
+  sendOut?: { here(): boolean; ask(name: string): void };
   toast(text: string): void;
 }
 
@@ -77,7 +79,7 @@ export function createPlayerCard3d(d: PlayerCardDeps): PlayerCard3d {
   const reported = new Set<number>();
   /** The last chat line id per member (a report carries it). */
   const lastLine = new Map<number, number>();
-  let parts: { name: HTMLElement; ptitle: HTMLElement; title: HTMLElement; worn: HTMLElement; feats: HTMLElement; visit: HTMLButtonElement; mute: HTMLButtonElement; report: HTMLButtonElement; kinds: HTMLElement } | null = null;
+  let parts: { name: HTMLElement; ptitle: HTMLElement; title: HTMLElement; worn: HTMLElement; feats: HTMLElement; visit: HTMLButtonElement; mute: HTMLButtonElement; out: HTMLButtonElement; report: HTMLButtonElement; kinds: HTMLElement } | null = null;
 
   const memberOf = (sid: number): { name: string; look: AvatarLook } | null =>
     d.store.avatars(performance.now()).find((a) => a.sid === sid && !a.self) ?? null;
@@ -130,6 +132,7 @@ export function createPlayerCard3d(d: PlayerCardDeps): PlayerCard3d {
     parts.visit.textContent = v.text;
     parts.visit.disabled = !v.enabled;
     parts.mute.textContent = muted.has(shown) ? 'Unmute' : 'Mute';
+    parts.out.hidden = !d.sendOut?.here();
     parts.report.textContent = reported.has(shown) ? 'Reported' : 'Report';
     parts.report.disabled = reported.has(shown);
     // The doll is rebuilt only when the look really changed (every walk of anyone sends a message).
@@ -204,13 +207,19 @@ export function createPlayerCard3d(d: PlayerCardDeps): PlayerCard3d {
     acts.append(wave);
     if (d.visit) acts.append(visit);
     if (d.gift) acts.append(gift);
-    acts.append(mute, report);
+    const out = textButton('Send out', () => {
+      const m = shown === null ? null : memberOf(shown);
+      if (!m || !d.sendOut) return;
+      close();
+      d.sendOut.ask(m.name);
+    }, 'pc3d-out');
+    acts.append(mute, out, report);
     const kinds = el('div', 'pc3d-kinds');
     box.append(top, feats, acts, kinds);
     // A tap inside the card never reaches the room.
     for (const ev of ['pointerdown', 'pointerup', 'click', 'wheel'] as const) box.addEventListener(ev, (e) => e.stopPropagation());
     d.ui.append(box);
-    parts = { name, ptitle, title, worn, feats, visit, mute, report, kinds };
+    parts = { name, ptitle, title, worn, feats, visit, mute, out, report, kinds };
     window.addEventListener('keydown', onKey, true);
   }
 

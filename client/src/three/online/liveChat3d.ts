@@ -29,6 +29,8 @@ export interface LiveChat3dDeps {
   /** Only a currently listed player present here can be visited from this row. */
   listedHere?(person: { sid: number; name: string }, people: readonly RemoteAvatar[]): boolean;
   visitHere?(name: string, stillListed: () => boolean): Promise<void>;
+  /** SEND OUT (online/sendOut3d.ts): in the own room each visitor's row (also who left a moment ago) can be sent out. */
+  sendOut?: { here(): boolean; isOut(name: string): boolean; ask(name: string): void };
   /** O3: a space is joined (true also while its connection is away); absent = no 'not sent' marking. */
   joined?(): boolean;
 }
@@ -224,6 +226,16 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
       report.textContent = model.reported(a.sid) ? 'Reported' : 'Report';
       report.addEventListener('click', () => askKind(row, a.sid));
       row.append(mute, report);
+    }
+    if (d.sendOut?.here()) {
+      const isOut = d.sendOut.isOut(a.name);
+      const out = document.createElement('button');
+      out.type = 'button';
+      out.className = 'online-people-out';
+      out.textContent = isOut ? 'Kept out' : 'Send out';
+      out.disabled = isOut;
+      out.addEventListener('click', () => d.sendOut?.ask(a.name));
+      row.append(out);
     }
     return row;
   }
