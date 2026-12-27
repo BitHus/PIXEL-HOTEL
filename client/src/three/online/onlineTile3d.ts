@@ -706,7 +706,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
       if (send) socket.walk(send.x, send.y);
     }
     const others = drawn.filter((a) => !a.self).length;
-    if (watchOfferDue({ watching: true, others, offered: offer.offered })) offer.show(seen);
+    if (watchOfferDue({ watching: true, busy: d.visits?.ui.classList.contains('g2-lead') === true || d.visits?.panels.open != null, others, offered: offer.offered })) offer.show(seen);
   }
 
   // The Online card: status, public name, visit a room by public name, leave, open or close your own door.

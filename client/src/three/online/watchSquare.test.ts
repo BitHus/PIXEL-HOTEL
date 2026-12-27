@@ -84,6 +84,7 @@ describe('watchWanted', () => {
     expect(watchOfferDue({ watching: true, others: 0, offered: false })).toBe(false);
     expect(watchOfferDue({ watching: true, others: 3, offered: true })).toBe(false);
     expect(watchOfferDue({ watching: false, others: 3, offered: false })).toBe(false);
+    expect(watchOfferDue({ watching: true, busy: true, others: 1, offered: false })).toBe(false);
   });
 });
 
