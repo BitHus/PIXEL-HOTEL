@@ -8,6 +8,7 @@ import { gunzipSync } from 'node:zlib';
 import type { Db } from '../db.ts';
 import { isBlocked, isVisitableKind, loadState } from '../rooms.ts';
 import { buildRoomView } from '../roomView.ts';
+import { getSaveMeta } from '../saves.ts';
 
 type Access = { host: number; role: 'host' | 'visitor' } | null;
 
@@ -38,11 +39,30 @@ export function roomSpaceView(db: Db, id: LiveSpaceId, accountId: number): RoomV
   return view && isVisitableKind(view.room?.kind) ? view : null;
 }
 
-/** LiveHubDeps.roomSpace: the live space of a visited room for this account, or null. */
+/** At most this many own rooms stay built (a full cache is emptied). */
+const CACHE_MAX = 100;
+
+/**
+ * LiveHubDeps.roomSpace: the live space of a visited room for this account, or null. D2: a host's room with the door closed has no stored
+ * view, so it is built from the whole save; that is kept per save revision (going in and out read the save every time).
+ */
 export function roomSpaceFor(db: Db): (id: LiveSpaceId, accountId: number) => LiveSpaceDef | null {
-  return (id, accountId) => {
+  const built = new Map<number, { id: LiveSpaceId; revision: number; def: LiveSpaceDef | null }>();
+  const build = (id: LiveSpaceId, accountId: number): LiveSpaceDef | null => {
     const view = roomSpaceView(db, id, accountId);
     return view ? roomViewSpace(id, view) : null;
+  };
+  return (id, accountId) => {
+    const a = roomAccess(db, id, accountId);
+    if (!a) return null;
+    const meta = a.role === 'host' && !db.prepare(OPEN_SHARE).get(a.host) ? getSaveMeta(db, a.host) : null;
+    if (!meta) return build(id, accountId);
+    const hit = built.get(a.host);
+    if (hit && hit.id === id && hit.revision === meta.revision) return hit.def;
+    const def = build(id, accountId);
+    if (built.size >= CACHE_MAX) built.clear();
+    built.set(a.host, { id, revision: meta.revision, def });
+    return def;
   };
 }
 

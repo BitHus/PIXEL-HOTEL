@@ -55,6 +55,10 @@ export const LIVE_SWEEP_MS = 5_000;
 /** The chat log prune runs this often (inside the sweep). */
 export const LIVE_PRUNE_MS = 3_600_000;
 
+/** D2: joins per account (not per socket): 10 in 10 s. Walking through doors is one every few seconds at most. */
+export const LIVE_JOINS_MAX = 10;
+export const LIVE_JOINS_MS = 10_000;
+
 /** D3: text that may wait for one slow client. A full place is some 15 kB, so only a client that does not read at all gets here. */
 export const LIVE_WAITING_MAX = 1_000_000;
 
@@ -133,6 +137,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
   let nextSid = 1;
   let lastPrune = 0;
   const upgradesPerIp = new RateLimiter(config.wsUpgradesPerIpMin, 60_000);
+  const joinsPerAccount = new RateLimiter(LIVE_JOINS_MAX, LIVE_JOINS_MS);
   clearOnline(db); // nobody is online at start
   const chat = createLiveChat({ db, chatOn: () => on('PB_CHAT'), conns: () => conns, send: (c, m) => send(c as Conn, m) });
 
@@ -332,6 +337,8 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
       case 'join': {
         if (!on('PB_PRESENCE') || (m.space === 'park' && !on('PB_PARK'))) return send(c, { t: 'error', code: 'space_closed' });
         leaveSpace(c);
+        // D2: 'no_space' and not 'busy': the client asks again by itself after it (liveSocket.ts JOIN_RETRY).
+        if (!joinsPerAccount.take(String(c.accountId), t)) return send(c, { t: 'error', code: 'no_space' });
         const s = spaceFor(m.space, c.accountId);
         if (!s) return send(c, { t: 'error', code: 'no_space' });
         const r = s.join({ sid: c.sid, accountId: c.accountId, name: c.name, look: looks.forAccount(c.accountId, m.look) }, t);
@@ -470,6 +477,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
       safely('prune chat', () => pruneChat(db, t));
       safely('prune reports', () => pruneReports(db, t));
       upgradesPerIp.sweep(t);
+      joinsPerAccount.sweep(t);
       chat.sweep(t); // AU-11: the chat report limiter
     }
     for (const c of [...conns]) safely('sweep socket', () => {
