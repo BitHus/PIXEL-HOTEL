@@ -10,7 +10,7 @@ export type SetPasswordResult = { ok: true } | { ok: false; error: 'no_such_user
 /** Replaces the hash and ends every session of that user (all devices must log in again). */
 export async function setPassword(db: Db, username: unknown, password: unknown, cost: number): Promise<SetPasswordResult> {
   if (typeof username !== 'string' || username.length === 0 || username.length > 64) return { ok: false, error: 'username_type' };
-  const pp = passwordProblem(password);
+  const pp = passwordProblem(password, username);
   if (pp) return { ok: false, error: pp };
   // A guest has no password until it upgrades (a password on a 'guest:' id could never be typed at login anyway).
   const row = db.prepare('SELECT id FROM accounts WHERE username = ? AND is_guest = 0').get(username) as { id: number } | undefined;

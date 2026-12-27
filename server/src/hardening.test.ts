@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createNewPlayer, passwordProblem as sharedPasswordProblem, toSaveText, usernameProblem as sharedUsernameProblem } from '@pixel-hotel/shared';
@@ -48,6 +49,26 @@ describe('account rules are the shared ones', () => {
   it('the server uses the exact functions of shared/src/net/protocol.ts', () => {
     expect(usernameProblem).toBe(sharedUsernameProblem);
     expect(passwordProblem).toBe(sharedPasswordProblem);
+  });
+});
+
+describe('S7: weak passwords', () => {
+  it('a new account cannot take one of the first guesses or its own name', async () => {
+    const db = openDb(':memory:');
+    for (const password of ['123456789', 'Password123', 'QWERTY123', 'wachtwoord', 'minecraft', 'MiraMira1']) {
+      expect(await registerAccount(db, { username: 'MiraMira1', password, age13: true }, 4, 0), password).toEqual({ ok: false, error: 'password_common' });
+    }
+    for (const password of ['long-enough-pw', 'correct horse', 'miramira12', 'mijn kat eet vis']) expect(sharedPasswordProblem(password, 'MiraMira1'), password).toBeNull();
+    db.close();
+  });
+  it('an account that already has one logs in as before', async () => {
+    const db = openDb(':memory:');
+    const add = db.prepare('INSERT INTO accounts (username, pw_hash, created_at, age_ok, age_ok_at) VALUES (?, ?, 0, 1, 0)');
+    add.run('Oldtimer', bcrypt.hashSync('qwerty123', 4));
+    add.run('Oldtimer2', bcrypt.hashSync('oldtimer2', 4));
+    expect((await checkLogin(db, 'Oldtimer', 'qwerty123', 4, 0)).ok).toBe(true);
+    expect((await checkLogin(db, 'Oldtimer2', 'oldtimer2', 4, 0)).ok).toBe(true);
+    db.close();
   });
 });
 

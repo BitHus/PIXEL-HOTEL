@@ -64,7 +64,7 @@ export async function upgradeGuest(db: Db, accountId: number, input: { username:
   if (input.age13 !== true) return { ok: false, error: 'age_required' };
   const up = usernameProblem(input.username);
   if (up) return { ok: false, error: up };
-  const pp = passwordProblem(input.password);
+  const pp = passwordProblem(input.password, input.username);
   if (pp) return { ok: false, error: pp };
   const username = input.username as string;
   if (db.prepare('SELECT 1 FROM accounts WHERE username = ?').get(username)) return { ok: false, error: 'username_taken' };
@@ -93,7 +93,7 @@ const DUMMY_HASH = sha256(randomBytes(16).toString('hex'));
  * wrong code. On success the code is used up, a NEW one is answered, and every session of the account ends.
  */
 export async function recoverAccount(db: Db, input: { username: unknown; code: unknown; password: unknown }, cost: number, now: number): Promise<RecoverResult> {
-  const pp = passwordProblem(input.password);
+  const pp = passwordProblem(input.password, input.username);
   if (pp) return { ok: false, error: pp };
   const code = normalizeRecoveryCode(input.code);
   const row =
