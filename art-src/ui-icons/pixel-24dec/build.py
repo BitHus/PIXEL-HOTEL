@@ -17,6 +17,7 @@ DARK = (0x18, 0x14, 0x25)
 # Dark oak and iron that sank into the dark bag slot: baked a step lighter (the hues stay).
 LIFT = {i: 1.16 for i in ('market_stall market_crate_stack market_price_easel market_scales market_trade_sign market_barrel_seat market_banner_pole '
                          'market_lantern_sign step_block claw_cabinet scarecrow brass_post').split()}
+LIFT['starcanopy_bed'] = 1.3  # its night-blue cloth sank into the dark slot
 KEEP = {'gem', 'gems'}  # owner: the gem icon stays
 N4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
 N8 = N4 + ((1, 1), (-1, -1), (1, -1), (-1, 1))

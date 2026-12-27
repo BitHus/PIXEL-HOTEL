@@ -231,7 +231,7 @@ export function lanternPostCraft(g: THREE.Group, winter = false): void {
     c.board(0.075, 0.09, 0.09, 'oxblood', 0, by - 0.04, post + 0.15, { edge: 0.022 });
   }
   c.finish(g);
-  rb(g, 0.27, 0.35, 0.27, matLook('cream', { rough: 0.2, opacity: 0.3, glow: 0.6 }), 0, y - 0.125, z, 0.01);
+  rb(g, 0.27, 0.35, 0.27, matLook('butter', { rough: 0.2, opacity: 0.62, glow: 0.95 }), 0, y - 0.125, z, 0.01);
   fire(g, 0, y + 0.005, z, 0.06, 2.2, 4.5);
 }
 
