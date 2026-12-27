@@ -7,6 +7,7 @@ import { DUNGEON_BLOCK, landmarkChoiceOpen, type Breakable, type DungeonRun, typ
 import { el, textButton } from '../../ui/dom.ts';
 import { pixelIcon } from '../../ui/pixelIcons.ts';
 import { hex } from '../kit.ts';
+import { skullEyes, skullGeo, skullMat } from '../models/skull.ts';
 import type { BurstStyle } from './cryptFx3d.ts';
 import { propSink } from './propFade3d.ts';
 import './cryptLife3d.css';
@@ -56,7 +57,7 @@ const GEO = {
   rim: new THREE.CylinderGeometry(0.12, 0.11, 0.05, 8),
   mouth: new THREE.CylinderGeometry(0.085, 0.085, 0.004, 8),
   band: new THREE.CylinderGeometry(0.205, 0.205, 0.035, 8, 1, true),
-  skull: new THREE.SphereGeometry(0.12, 7, 5),
+  skull: skullGeo('far', 0.12).translate(0, -0.12, 0),
   bone: new THREE.CylinderGeometry(0.025, 0.025, 0.34, 5),
   knob: new THREE.SphereGeometry(0.04, 5, 3),
   blob: new THREE.SphereGeometry(0.16, 8, 6),
@@ -124,11 +125,9 @@ function crack(g: THREE.Object3D, x1: number, y1: number, x2: number, y2: number
 
 function skull(glow = false): THREE.Group {
   const g = new THREE.Group();
-  const s = new THREE.Mesh(GEO.skull, MATS.bone);
-  s.scale.set(1, 0.9, 1.05);
+  const s = new THREE.Mesh(GEO.skull, skullMat);
   g.add(s);
-  box(g, MATS.bone, 0.13, 0.05, 0.08, 0, -0.1, 0.05); // the jaw
-  for (const x of [-0.045, 0.045]) box(g, glow ? MATS.glow : MATS.hole, 0.04, 0.035, 0.02, x, 0.01, 0.112);
+  if (glow) skullEyes(g, 0, -0.12, 0, 0.12, MATS.glow);
   return g;
 }
 

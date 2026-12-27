@@ -5,6 +5,7 @@
 // parts (nothing under 2 px at 32 px). 'face' = a flat thing turned to the camera (roll = its lean); 'stand' = a solid thing upright.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { skullGeo } from '../models/skull.ts';
 import { C, ca, co, cy, ext, line, rb, sp, to, xf, type Part, type Ramp, type Shape, type V3 } from './charmGeo.ts';
 
 const PI = Math.PI;
@@ -193,19 +194,20 @@ function graveRing(k: Ramp): Part[] {
   ];
 }
 
-/** ANCIENT SKULL: a cream skull (k.m) with ink eye sockets and nose (k.d), white brow shine (k.l), moss on the crown (accent). */
+/** ANCIENT SKULL: the shared skull (models/skull.ts): bone (k.m), dark hollows (k.d), pale teeth (k.l), moss on the crown (accent). */
 function ancientSkull(k: Ramp): Part[] {
+  const net = skullGeo('big', 0.78, { bone: '#ff0000', hollow: '#00ff00', tooth: '#0000ff' });
+  const [pos, nor, col] = ['position', 'normal', 'color'].map((n) => net.attributes[n]!.array) as unknown as [ArrayLike<number>, ArrayLike<number>, ArrayLike<number>];
+  const only = (ch: number): THREE.BufferGeometry => {
+    const at = Array.from({ length: pos.length / 9 }, (_, t) => t).filter((t) => col[t * 9 + ch]! > 0);
+    const g = new THREE.BufferGeometry();
+    for (const [name, a] of [['position', pos], ['normal', nor]] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(at.flatMap((t) => Array.from({ length: 9 }, (_, i) => a[t * 9 + i]!)), 3));
+    return g;
+  };
   return [
-    { geo: sp(0.62), c: k.m, p: [0, 0.16, -0.05], s: [1, 0.95, 1.05] },
-    { geo: rb(0.82, 0.42, 0.7, 0.16), c: k.m, p: [0, -0.32, 0.12] },
-    { geo: rb(0.6, 0.2, 0.5, 0.08), c: k.m, p: [0, -0.6, 0.08] },
-    { geo: sp(0.17), c: k.d, p: [-0.22, -0.02, 0.5], s: [1, 1.1, 0.5] },
-    { geo: sp(0.17), c: k.d, p: [0.22, -0.02, 0.5], s: [1, 1.1, 0.5] },
-    { geo: co(0.08, 0.16, 3), c: k.d, p: [0, -0.24, 0.55], r: [PI, 0, 0] },
-    ...[-0.18, -0.06, 0.06, 0.18].map((x): Part => ({ geo: rb(0.08, 0.12, 0.06, 0.02), c: k.l, p: [x, -0.48, 0.47] })),
-    { geo: sp(0.2), c: k.l, p: [-0.22, 0.42, 0.38], s: [1.4, 0.6, 0.6] },
-    { geo: sp(0.24), c: k.a ?? C.green, p: [0.28, 0.66, 0.0], s: [1.3, 0.5, 1.1] },
-    { geo: sp(0.15), c: k.a ?? C.green, p: [0.5, 0.4, 0.2], s: [1, 0.6, 1] },
+    ...([k.m, k.d, k.l] as const).map((c, i): Part => ({ geo: only(i), c, p: [0, -0.8, 0] })),
+    { geo: sp(0.24), c: k.a ?? C.green, p: [0.3, 0.68, -0.05], s: [1.3, 0.5, 1.1] },
+    { geo: sp(0.15), c: k.a ?? C.green, p: [0.58, 0.44, 0.1], s: [1, 0.6, 1] },
   ];
 }
 

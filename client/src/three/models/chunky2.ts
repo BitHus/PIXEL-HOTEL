@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { mat } from '../kit.ts';
+import { Craft } from './craft.ts';
+import { skullEyes, skullOn } from './skull.ts';
 import { brass, bx, cy, fire, glass, glow, iron, ring, rod, type Build, type C } from './common.ts';
 import { boneChairCraft, boneThroneCraft, coffinTableCraft, driftwoodBenchCraft, sunkenThroneCraft } from './boneCraft.ts';
 import { stallTableCraft } from './hearthCraft.ts';
@@ -186,21 +188,15 @@ function emberLamp(g: THREE.Group): void {
   fire(g, 0, 0.18, 0, 0.04, 1.8, 3.2);
 }
 
-/** A fat skull: round dome, jaw block, glowing or dark sockets. y = its bottom. */
-export function skull(g: THREE.Group, x: number, y: number, z: number, r: number, eye: C = 'night'): void {
-  sph(g, r, 'cream', x, y + r * 1.05, z).scale.set(1, 0.95, 1);
-  rb(g, r * 1.15, r * 0.6, r * 1.0, 'cream', x, y, z + r * 0.18, r * 0.2);
-  // ICONS R12: big dark sockets set into the face (they were pin dots inside the ball), a nose dot and a wide tooth line: a skull at 32 px.
-  for (const s of [-1, 1]) dot(g, r * 0.3, eye, x + s * r * 0.38, y + r * 0.98, z + r * 0.9).scale.set(1, 1.1, 0.55);
-  dot(g, r * 0.11, eye, x, y + r * 0.66, z + r * 0.94).scale.set(1, 1, 0.5);
-  rb(g, r * 0.62, r * 0.12, 0.03, 'tan', x, y + r * 0.3, z + r * 0.69, 0.01);
-}
-
 function skullLamp(g: THREE.Group): void {
-  cy(g, 0.24, 0.27, 0.06, iron('dusk'), 0, 0, 0, 10);
-  skull(g, 0, 0.06, 0, 0.22, glow('orange', 2));
-  cy(g, 0.055, 0.06, 0.12, 'cream', 0, 0.48, -0.02, 8);
-  fire(g, 0, 0.6, -0.02, 0.06, 1.6, 3);
+  // 27 Dec: the shared skull (models/skull.ts) on a riveted iron plate, a stump of candle in wax on its crown, the embers deep in the sockets.
+  const c = new Craft(0.08);
+  c.turn([[0, 0], [0.26, 0], [0.27, 0.035], [0.235, 0.065], [0, 0.065]], 14, 'setIron');
+  skullOn(c, 0, 0.06, 0, 0.25, 'big');
+  c.turn([[0, 0], [0.115, -0.03], [0.1, 0.012], [0.07, 0.03], [0.058, 0.13], [0, 0.13]], 10, 'wax', 0, 0.55, -0.02);
+  c.finish(g);
+  skullEyes(g, 0, 0.06, 0, 0.25, glow('orange', 1.6));
+  fire(g, 0, 0.68, -0.02, 0.06, 1.6, 3);
 }
 
 /** ICONS R12: a standing scallop shell facing +z: a fan with a scalloped rim (hinge at the bottom), raised ribs, two ear tabs. */

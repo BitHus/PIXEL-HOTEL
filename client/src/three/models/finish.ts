@@ -28,9 +28,10 @@
 // - `budget` = the most triangles after cutting. Look at the model at phone size too: detail that only sparkles must go (mat 'plain').
 // No rules here, no Math.random: the same model always looks the same.
 import * as THREE from 'three';
+import { SHINE, SHINE_GLSL } from './shineGlsl.ts';
 
-/** What a part is made of = its layer in the pattern. */
-export const FINISH_MATS = { plain: 0, wood: 1, end: 2, iron: 3, brass: 4, wax: 5, cork: 6, stone: 7 } as const;
+/** What a part is made of = its layer in the pattern (8 and up: the polished ones, models/shine.ts: pearl, gold, silver, glass, gem). */
+export const FINISH_MATS = { plain: 0, wood: 1, end: 2, iron: 3, brass: 4, wax: 5, cork: 6, stone: 7, ...SHINE } as const;
 export type FinishMat = keyof typeof FINISH_MATS;
 type V3 = readonly [number, number, number];
 
@@ -516,7 +517,7 @@ export function finishParts(parts: readonly FinishPart[], o: FinishOpts = {}): v
         else if (x >= z) { u.set(0, 0, 1); v.set(0, 1, 0); }
         else { u.set(1, 0, 0); v.set(0, 1, 0); }
       }
-      const [tu, tv] = TILE[layer]!;
+      const [tu, tv] = TILE[layer] ?? TILE[FINISH_MATS.brass]!;
       const [su, sv] = [rnd(seed, 1), rnd(seed, 2)];
       const own = 1 + (rnd(seed, 3) - 0.5) * 2 * (p.vary ?? 0.12);
       const warm = 1 + (rnd(seed, 4) - 0.5) * 0.6 * (p.vary ?? 0.12);
@@ -710,11 +711,13 @@ export function finishHook(sh: { uniforms: Record<string, { value: unknown }>; v
       varying vec4 vCoat;
       varying vec3 vLamp;
       float finL;
-      float finWorn;`)
+      float finWorn;
+${SHINE_GLSL}`)
     .replace('#include <color_fragment>', `#include <color_fragment>
       {
         finL = floor(vFin.z + 0.03);
-        vec2 finT = texture(uFin, vec3(vFin.xy, finL)).rg;
+        vec2 finT = texture(uFin, vec3(vFin.xy, finL < 7.5 ? finL : (finL == 9.0 || finL == 10.0) ? 4.0 : 0.0)).rg;
+        if (finL > 7.5) finT.r = mix(0.5, finT.r, 0.3); // polished: only a breath of the brass pattern
         float finMetal = (finL == 3.0 || finL == 4.0) ? 1.0 : 0.0;
         vec3 finC = mix(diffuseColor.rgb, vCoat.rgb, smoothstep(0.44, 0.56, vCoat.a + (finT.g - 0.5) * 1.1 * step(0.001, vCoat.a)));
         finC *= finT.r * 2.0;
@@ -728,7 +731,7 @@ export function finishHook(sh: { uniforms: Record<string, { value: unknown }>; v
         float finDo = min(min(finO.x, finO.y), min(finO.z, finO.w));
         float finDh = min(min(finH.x, finH.y), min(finH.z, finH.w));
         float finPx = max(1e-4, 0.5 * (length(dFdx(vViewPosition)) + length(dFdy(vViewPosition))));
-        float finW = finL == 5.0 || finL == 0.0 ? 0.0 : 0.005 + 0.03 * max(0.0, finT.g * 3.0 - 1.75);
+        float finW = finL == 5.0 || finL == 0.0 || finL == 8.0 || finL > 10.5 ? 0.0 : 0.005 + 0.03 * max(0.0, finT.g * 3.0 - 1.75);
         finWorn = clamp((finW - finDo) / finPx + 0.5, 0.0, 1.0) * min(1.0, finW * 1.6 / finPx) * (1.0 - 0.6 * finD) * mix(0.3, 1.0, smoothstep(0.36, 0.6, finT.g));
         float finIn = (1.0 - smoothstep(0.0, 0.075, finDo)) * (1.0 - finWorn);
         finC *= 1.0 - 0.3 * finIn * step(0.001, finW);
@@ -736,7 +739,7 @@ export function finishHook(sh: { uniforms: Record<string, { value: unknown }>; v
         finC = mix(finC, finC * (finL == 3.0 ? 2.1 : 1.85) + vec3(0.035, 0.026, 0.019), finWorn * 0.62);
         diffuseColor.rgb = finC;
       }`)
-    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n      roughnessFactor = finL == 3.0 ? 0.5 : finL == 4.0 ? 0.34 : finL == 5.0 ? 0.32 : max(roughnessFactor, 0.82);')
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n      roughnessFactor = finL == 3.0 ? 0.5 : finL == 4.0 ? 0.34 : finL == 5.0 ? 0.32 : finL > 7.5 ? 0.6 : max(roughnessFactor, 0.82);')
     .replace('#include <opaque_fragment>', `if (finL == 3.0 || finL == 4.0) {
         // Metal: a soft sky above and a dark band at the horizon of what it mirrors.
         vec3 finR = reflect(-normalize(vViewPosition), normalize(vNormal));
@@ -747,6 +750,7 @@ export function finishHook(sh: { uniforms: Record<string, { value: unknown }>; v
         outgoingLight *= 1.0 + finK * (1.5 * finS * finS - 0.6 * finB);
         outgoingLight += finK * 0.1 * finS * finS * vec3(1.0, 0.84, 0.6) * diffuseColor.rgb;
       }
+      if (finL > 7.5) outgoingLight = finShine(finL, outgoingLight, diffuseColor.rgb, normalize(vNormal), normalize(vViewPosition), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
       if (finL == 5.0) {
         // Wax: light goes through it, so it is amber where you look along its side, and shines in a soft streak.
         float finV = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0);
@@ -792,7 +796,7 @@ export function finishMaterial(): THREE.MeshStandardMaterial {
   if (shared) return shared;
   shared = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0 });
   shared.onBeforeCompile = (sh) => finishHook(sh);
-  shared.customProgramCacheKey = () => 'finish1';
+  shared.customProgramCacheKey = () => 'finish2';
   return shared;
 }
 
@@ -810,7 +814,7 @@ export function finishMaterialLean(): THREE.MeshStandardMaterial {
 }
 const hookOf = (m: THREE.Material): void => {
   m.onBeforeCompile = (sh) => finishHook(sh, undefined, true);
-  m.customProgramCacheKey = () => 'finishLean1';
+  m.customProgramCacheKey = () => 'finishLean2';
 };
 /** A copy of a material (a see-through one, say) that keeps the finish: three's clone() forgets the shader hook. */
 export function cloneFinished(m: THREE.Material): THREE.Material {

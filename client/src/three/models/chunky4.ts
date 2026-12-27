@@ -3,6 +3,10 @@
 // fat parts (>= 0.12 structure), rounded, 3 tones, no black, ids / footprints / fire spots / seat height unchanged.
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
+import { ball } from './boneCraft.ts';
+import { Craft } from './craft.ts';
+import { pearlBall } from './shine.ts';
+import { skullOn } from './skull.ts';
 import { brass, bx, cy, fire, glass, glow, iron, ring, rod, type Build } from './common.ts';
 import { rb, sph } from './chunky.ts';
 import { cyX, dot, ex } from './chunky2.ts';
@@ -115,7 +119,7 @@ function pearlChandelier(g: THREE.Group): void {
     const a = (i / 6) * Math.PI * 2;
     const x = Math.cos(a) * 0.27, y = 1.0 - (i % 2) * 0.1, z = 0.32 + Math.sin(a) * 0.27;
     rod(g, [x, 1.19, z], [x, y, z], 0.012, brass(), 3); // every pearl hangs on its own thread
-    dot(g, 0.07, 'white', x, y, z);
+    pearlBall(g, 0.078, x, y, z, 12);
   }
   sph(g, 0.1, glow('white', 1.2), 0, 1.06, 0.32);
   fire(g, 0, 1.08, 0.32, 0.05, 1.8, 3.5);
@@ -123,18 +127,16 @@ function pearlChandelier(g: THREE.Group): void {
 
 /** Skull trophy: a fat slate plinth with a steel cap, a big skull with two thick horns. */
 function skullTrophy(g: THREE.Group): void {
-  rb(g, 0.56, 0.32, 0.56, 'slate', 0, 0, 0, 0.08);
-  rb(g, 0.64, 0.08, 0.64, 'steel', 0, 0.32, 0, 0.04);
-  sph(g, 0.24, 'cream', 0, 0.66, 0).scale.set(1, 0.95, 1);
-  rb(g, 0.28, 0.2, 0.24, 'cream', 0, 0.385, 0.1, 0.05);
-  // ICONS R12: deep sockets set into the face, a nose, and BULL horns that sweep OUT then up in three tapering tan segments (the two
-  // straight rods up read as rabbit ears).
+  // 27 Dec: the shared skull (models/skull.ts), the plinth in dressed stone under a steel cap; the horns sweep out, then up.
+  const c = new Craft();
+  c.board(0.58, 0.32, 0.58, 'field', 0, 0, 0, { edge: 0.035 });
+  c.board(0.66, 0.09, 0.66, 'setIron', 0, 0.31, 0, { edge: 0.024 });
+  skullOn(c, 0, 0.395, 0.02, 0.25, 'big');
   for (const s of [-1, 1]) {
-    dot(g, 0.085, 'night', s * 0.1, 0.68, 0.225).scale.set(1, 1.1, 0.55);
-    const hp: [number, number, number][] = [[s * 0.18, 0.74, 0], [s * 0.33, 0.77, 0.02], [s * 0.43, 0.88, 0.02], [s * 0.45, 1.05, -0.02]];
-    hp.slice(1).forEach((p, i) => { rod(g, hp[i]!, p, 0.075 - i * 0.017, i === 2 ? 'sand' : 'tan', 6); sph(g, 0.075 - i * 0.017, i === 2 ? 'sand' : 'tan', ...p); });
+    const hp: [number, number, number][] = [[s * 0.18, 0.76, 0], [s * 0.33, 0.79, 0.02], [s * 0.43, 0.9, 0.02], [s * 0.45, 1.07, -0.02]];
+    hp.slice(1).forEach((p, i) => { c.tube([hp[i]!, p], 0.07 - i * 0.017, i === 2 ? 'reedPale' : 'reedGrey', 7); ball(c, ...p, 0.07 - i * 0.017, i === 2 ? 'reedPale' : 'reedGrey'); });
   }
-  dot(g, 0.04, 'night', 0, 0.57, 0.24).scale.set(1, 1, 0.5);
+  c.finish(g);
 }
 
 /** Stone planter: a fat slate tub with a steel rim, soil and a round bush with butter flowers. */
