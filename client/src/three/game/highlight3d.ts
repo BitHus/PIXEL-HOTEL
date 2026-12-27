@@ -4,7 +4,7 @@
 // claimed it: the family's small pointer replaces the station's own mark (core/worldMarkStore.ts); the cell / block mark here is 60% of the old size. No rules: shared/src/guideV2.ts says WHICH step; this file only finds it on screen and draws it.
 import * as THREE from 'three';
 import {
-  BUILD_CELL, blockList, blockStack, buildNavGrid, doorZoneRect, innDoorSpots, isCellFree, LAND_DOOR_TARGET, rectsOverlap, roomBlockers, SQUARE_TAVERN_DOOR_TARGET, squareTavernDoorSpot, type FurnitureItem, type GuideV2Target, type Room,
+  BUILD_CELL, blockList, blockStack, buildNavGrid, doorZoneRect, innDoorSpots, isCellFree, isFrontDoorTarget, LAND_DOOR_TARGET, rectsOverlap, roomBlockers, SQUARE_TAVERN_DOOR_TARGET, squareTavernDoorSpot, type FurnitureItem, type GuideV2Target, type Room,
 } from '@pixel-hotel/shared';
 import { disposeOwn } from '../core/disposeTree.ts';
 import { BLOCK_H, cellTop } from '../blocks/blockLayout.ts';
@@ -165,6 +165,14 @@ export function findTarget(t: GuideV2Target, ctx: HighlightCtx): HighlightSpot |
         // F7: on the castle square, your tavern's door (shared squareStart.ts): a ring + arrow on the doorstep; a tap on the door or the door button there enters (DOOR INTENT).
         const d = squareTavernDoorSpot();
         return { kind: 'world', x: d.x, y: cellTop(ctx.room, Math.floor(d.x), Math.floor(d.z)), z: d.z, box: false };
+      }
+      if (isFrontDoorTarget(t)) {
+        // FIRST HOUR 27 DEC: the tavern's front door: a ring on its mat.
+        if (ctx.room.kind !== 'shop') return null;
+        const d = doorZoneRect(ctx.room);
+        const x = (d.x + d.w / 2) / BUILD_CELL;
+        const z = (d.y + d.h / 2) / BUILD_CELL;
+        return { kind: 'world', x, y: cellTop(ctx.room, Math.floor(x), Math.floor(z)), z, box: false };
       }
       if (t.where === 'cellar_stairs') {
         // R21-LAYOUT-1a: the cellar door of this room (the stair arch behind the bar; the side door on a tavern that kept it): a ring on its foot.

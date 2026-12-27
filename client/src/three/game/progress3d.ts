@@ -17,11 +17,11 @@ import './progress3d.css';
 import '../../ui/surveyCard.css';
 import * as THREE from 'three';
 import {
-  CATCH_TYPES, tapCards, LAND_DOOR_TARGET, FIRST_TEN_STEPS, GEMS_GAIN_ID, GUIDE_V2_KEY, bonusGuideV2, guideV2Current, guideV2ForPlayer, guideV2Forced, guideV2Step, parseGuideV2, serializeGuideV2, skipGuideV2, skipGuideV2Forced, skipGuideV2All,
+  CATCH_TYPES, tapCards, LAND_DOOR_TARGET, FIRST_TEN_STEPS, GEMS_GAIN_ID, GUIDE_V2_KEY, bonusGuideV2, guideV2Current, guideV2ForPlayer, guideV2Resolved, TOWN_DOOR_STOCKED_LINE, guideV2Forced, guideV2Step, parseGuideV2, serializeGuideV2, skipGuideV2, skipGuideV2Forced, skipGuideV2All,
   starterSeedsFor, tickGuideV2, replayGuideV2, guideV2Finished, brewCards, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, isBasicTool, getMaterialType, rodUpgradeCost, pickUpgradeCost, mineGearCost, mineGearName, surveyUnlocked, guestsTrayCanServe, guidePointerKind,
   guideAutoEvents, guideBrewWait, brewWaitPoints, type BrewWait, guideStock, guideWaiting, newEntries, pointsFree, travelGuide, squarePointerAt, xpForNextLevel,
   barrelStateEvents, barrelStepsAside, BREW_STILL_LINE, brewClock, GUIDE_COLLECT_STEP, guideV2CurrentAside, LAND_DEED_KEY, GUIDE_TURN_STEP, skipTurnStep, turnAdd, turnedEnough, turnStepLapses, guideV2CanDoNow, landDeedDue, onOwnLand, isDrinkId, isFoodId,
-  GUIDE_FIRST_SEED_KEY, GUIDE_END_TRYNEXT_MS, GUIDE_FROG_MS, GUIDE_STUCK_MS, GUIDE_V2_SEED_STEP, firstSeedPityStep, firstSeedPityUndo, isSeedId, parseFirstSeedPity, serializeFirstSeedPity,
+  GUIDE_FIRST_SEED_KEY, GUIDE_FROG_MS, GUIDE_STUCK_MS, GUIDE_V2_SEED_STEP, firstSeedPityStep, firstSeedPityUndo, isSeedId, parseFirstSeedPity, serializeFirstSeedPity,
   FROG_BEAT_IDS, GUIDE_HEARTH_STEP, GUIDE_V2_IDS, frogBeatDue, frogBeatOver, frogChat, hearthCold, tellFrogBeat,
   bookLandOn, guideTaught, landFacts, withoutHintRows,
   type FirstTenStep, type GainList, type SurpriseTier, type FurnitureItem, type GameAPI, type GuideStock, type Player, type Room, type RoomKind, type TavernView,
@@ -60,7 +60,7 @@ import { madeMoment } from '../../ui/packBoxesPlan.ts';
 import { gainIconUrl } from '../../ui/itemIcon.ts';
 import { decorateAway, decorateLine, decoratePhase, decorateTarget, decorPieceInBag, tavernPieceCount } from './decorateTarget.ts';
 import { createGuideWay } from '../square/townWay.ts';
-import { orderLeads, BACK_TO_TAVERN_LINE, restockStep, SERVE_FIRST_LINE, cropGrowingLine, cropReadyAt, gardenStepsAside, goodsInHand, keptStep, stepStarted, cellarReturn, cheerWord, guideCovered, guideTeaching, type CookGarden, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, type CookPhase, panelMarkSelectors, recoverCookStep, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
+import { orderLeads, BACK_TO_TAVERN_LINE, restockStep, SERVE_FIRST_LINE, cropGrowingLine, cropReadyAt, gardenStepsAside, goodsInHand, keptStep, stepStarted, cellarReturn, cheerWord, guideCovered, guideEndStep, guideTeaching, type CookGarden, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, type CookPhase, panelMarkSelectors, recoverCookStep, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
 import { hudColumnLeft, PEEK_IDLE, PEEK_WINDOW_MS, peekEase, peekSafeRect, peekShift, peekStep, peekZoom, peekZoomDoor } from './guidePeek.ts';
 import { type FirstGuestView, firstGuestHint } from './firstGuestWait.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
@@ -820,17 +820,29 @@ export function setupProgress3d(h: Progress3dHooks) {
       });
     }
     if (before.active && guideV2Finished(next)) {
-      // FIRST HOUR A5: the end of the guide is no cliff: Try next opens (tryNext3d.ts hears 'trynext-open'), unless a panel is up; the toast keeps the way in.
-      const tryNext = (): void => void window.dispatchEvent(new CustomEvent('trynext-open'));
-      toast('You run a tavern now! See what to try next.', { label: 'Try next', run: tryNext });
-      window.setTimeout(() => {
-        if (panels.open === null && !h.menuOpen()) tryNext();
-      }, GUIDE_END_TRYNEXT_MS);
+      // FIRST HOUR A5: the end of the guide is no cliff: Try next opens (tryNext3d.ts hears 'trynext-open') and says it.
+      // 27 DEC (the new place, a toast and the panel came within 2 seconds): first a look around, then the panel alone, while nothing else is
+      // up and the player stands still (guideEndStep, called every frame).
+      endAt = performance.now();
       // Cold reader round 3: the old first-steps card ('Pinch with two fingers to zoom 10/21') came up on the square right after the
       // new guide finished; a finished V2 guide ends the old one too (as guideVeteran does).
       if (guide.state.active) guide.skip();
     }
   }
+  /** The guide just ended and Try next still has to open (performance.now() of the end); null = nothing to do. */
+  let endAt: number | null = null;
+  const guideEndFrame = (now: number): void => {
+    // #ui.g2-lead: the guide leads, its end included; the tavern's 'Next goal' toast waits (tavernLife3d.ts).
+    ui.classList.toggle('g2-lead', v2On() || endAt !== null);
+    if (endAt === null) return;
+    const busy = document.hidden || panels.open !== null || h.menuOpen() || h.buildOn() || h.runOn() !== null || h.walking() || talk.talking || ui.querySelector('.confirm-shade') !== null;
+    const step = guideEndStep(now - endAt, busy);
+    if (step === 'wait') return;
+    endAt = null;
+    const tryNext = (): void => void window.dispatchEvent(new CustomEvent('trynext-open', { detail: { guideEnd: true } }));
+    if (step === 'open') tryNext();
+    else toast('You run a tavern now! See what to try next.', { label: 'Try next', run: tryNext });
+  };
   /** A game event by its name in guideV2.json: ticks the step, then the bonus event inside the current step (the thirsty traveller). */
   function v2Event(name: string, cell?: { c: number; r: number }): void {
     if (cell && (name === 'block_punched' || name === 'block_placed')) v2Cell = cell;
@@ -913,6 +925,8 @@ export function setupProgress3d(h: Progress3dHooks) {
   let v2BrewAts: number[] = [];
   /** LAND MARKS: a seed is in the bag (the plant step's mark needs one; polled). */
   let v2HasSeed = false;
+  /** A potato or its seed is in the bag (the last step's reason to go to the town is gone then; polled). */
+  let v2HasPotato = false;
   /** Cold reader round 3: a wall piece waits in the bag (the decorate step then points at the Bag, else at the Catalog; polled). */
   let v2BagWall = false;
   /** FIRST HOUR 18 DEC: a seated guest waits for a drink that is on a tap (polled; guideFocus.ts servableDrinkWaiting). */
@@ -1002,6 +1016,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     v2Last.fish = fish;
     // A state, not a moment: a seed that dropped BEFORE the first_seed step opened (during the punch / pick-up steps) counts.
     v2HasSeed = hasSeed(inv.materials);
+    v2HasPotato = (inv.materials.potato ?? 0) > 0 || (inv.materials.potato_seed ?? 0) > 0;
     v2WallId = decorPieceInBag(inv.furniture.map((f) => f.typeId), (id) => getFurnitureType(id));
     v2BagWall = v2WallId !== null;
     v2Dish = Object.entries(inv.materials as Record<string, number | undefined>).some(([id, n]) => (n ?? 0) > 0 && isFoodId(id) && !isDrinkId(id));
@@ -1280,7 +1295,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     // W8 "YOUR LAND": the same travel hint off the square: indoors a land step points at the tavern's garden door (FH-B; without the land
     // door: Worlds and the Your land pin), never in a run.
     const inRealm = h.inRealm?.() ?? false;
-    const there = h.runOn() !== null ? null : travelGuide(step ?? waitStep, { onSquare, inRealm, inPark: roaming() }, h.oneWorld ?? false);
+    const there = h.runOn() !== null ? null : travelGuide(step ?? waitStep, { onSquare, inRealm, inPark: roaming(), inTavern: h.roomKind() === 'shop' }, h.oneWorld ?? false);
     // TESTER 19 DEC R3 M2: the 'square' step ("Tap Worlds, then the castle square") pulses the Castle Square pin and its Go there off the square too.
     const squarePin = step?.id === 'square' && !onSquare && !inRealm && h.runOn() === null ? 'square' : null;
     setGuidePin(there?.pin ?? squarePin);
@@ -1307,13 +1322,14 @@ export function setupProgress3d(h: Progress3dHooks) {
     const fgWait = firstGuestHint(step?.id ?? null, inTavernNow, fgView);
     // TURN STEP (owner 13 Dec): right after the walk the guide asks for a real turn of the view (about 30 degrees, any way: twist, right-
     // drag, Z / C). It never blocks: it gives way (skipped, no gift) when a guest waits, away from the tavern, or after GUIDE_TURN_LAPSE_MS.
-    if (v2On() && guideV2CanDoNow(v2, GUIDE_TURN_STEP)) {
+    // 27 DEC: the step comes after the first brew (the garden door is in the back wall). Who turned the view before that knows how: it counts.
+    if (v2On() && !guideV2Resolved(v2, GUIDE_TURN_STEP)) {
       const yaw = h.yaw?.();
       if (yaw !== undefined) {
         if (turnYaw !== null) turnAcc = turnAdd(turnAcc, turnYaw, yaw);
         turnYaw = yaw;
       }
-      if (!covered && !talk.talking) turnShownMs += dt;
+      if (!covered && !talk.talking && step?.id === GUIDE_TURN_STEP) turnShownMs += dt;
       const guestWaiting = ui.querySelector('.orders-strip:not([hidden]) .orders-chip') !== null;
       // FIRST HOUR 18 DEC (tester: 'Twist to turn' on the pill while 'Hold anywhere to pour' was the thing to do): once the player
       // serves (an order chip past 'waiting': queued, pouring or ready) the turn step gives way at once, like away from the tavern.
@@ -1375,7 +1391,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     const mugReady = step?.id === 'pour' && inTavernNow && ui.querySelector('.orders-strip:not([hidden]) .orders-chip[data-state="ready"]') !== null;
     // FIRST MINUTES 20 DEC: ONE sentence for the card and the pill (the brew wait keeps its clock in the sentence).
     v2Card.setOverride(
-      upstairs ? 'Take the stairs back to the tavern' : elsewhere ? BACK_TO_TAVERN_LINE : fgWait ? fgWait.line : v2ServeFirst ? SERVE_FIRST_LINE : decNow ? decNow.line : stillBrewing ? `${BREW_STILL_LINE}: ${wait.clock}` : harvestWaits ? cropGrowingLine(brewClock(cropLeft)) : mugReady ? POUR_SERVE_LINE : restockLine ? restockLine : (cookNow?.line ?? null),
+      upstairs ? 'Take the stairs back to the tavern' : elsewhere ? BACK_TO_TAVERN_LINE : fgWait ? fgWait.line : v2ServeFirst ? SERVE_FIRST_LINE : decNow ? decNow.line : stillBrewing ? `${BREW_STILL_LINE}: ${wait.clock}` : harvestWaits ? cropGrowingLine(brewClock(cropLeft)) : mugReady ? POUR_SERVE_LINE : restockLine ? restockLine : step?.id === 'square' && inTavernNow && v2HasPotato ? TOWN_DOOR_STOCKED_LINE.text : (cookNow?.line ?? null),
     );
     // FIRST MINUTES 20 DEC: while the guide teaches a hands-on step here and now, chatter, banners and 'chatter' toasts wait (#ui.g2-teach:
     // regulars3d.ts, eventPennant3d.ts, ui/toastSource.ts).
@@ -1562,7 +1578,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     return kind === 'lakeside' ? 'lake' : kind === 'cellar' ? 'cellar' : null;
   };
   // FH-B: the guide's land chapter teaches the land itself: no "Your land" New card while it runs or once its land_walk step was done.
-  const staging = setupStaging3d({ api, ui, store: v2Store, busy: () => panels.open !== null || h.menuOpen() || h.runOn() !== null || deed.shown, guideOn: () => v2On(), guideStepAgeMs: () => v2StuckMs, guideStepActive: () => v2StepOn, placeNow: stagePlaceNow, worldsShown: () => !ui.classList.contains('g2-hide-worlds'), taught: () => guideTaught(v2) }); // T14-3
+  const staging = setupStaging3d({ api, ui, store: v2Store, busy: () => panels.open !== null || h.menuOpen() || h.runOn() !== null || deed.shown, guideOn: () => v2On() || endAt !== null, guideStepAgeMs: () => v2StuckMs, guideStepActive: () => v2StepOn, placeNow: stagePlaceNow, worldsShown: () => !ui.classList.contains('g2-hide-worlds'), taught: () => guideTaught(v2) }); // T14-3
   /**
    * One step of the guides, called by the one frame loop (core/frameLoop3d.ts) every frame, also during a run (code health 8: was two
    * permanent requestAnimationFrame loops and three setIntervals): the pointer + peek, the V2 mark, the polls at 250 / 400 / 5000 ms.
@@ -1570,6 +1586,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   const tick = (now: number): void => {
     frame(now);
     v2Frame(now);
+    guideEndFrame(now);
     staging.tick(now);
     if (notice && (performance.now() >= notice.until || notice.place !== placeKey() || !canShowMix())) clearMix();
     if (pollDue(now)) void poll();

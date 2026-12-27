@@ -6,7 +6,7 @@
 // - PANEL MARKS: inside the panel a step opens (barrel, stove, food stash, bar menu, bag) the control to press glows, not the panel.
 // - CHEER: a finished step gets a short happy word on the guide pill before the next step slides in.
 import { recipeViewer } from '../../api/recipeViewer.ts';
-import { innDoorSpots, type Room, canCookWith, FOOD_TYPES, guideV2CanDoNow, slotShadowed, type GuideV2State, type GuideV2Target, type MaterialId, type StashSlot, knowsRecipe } from '@pixel-hotel/shared';
+import { GUIDE_END_GIVE_UP_MS, GUIDE_END_TRYNEXT_MS, innDoorSpots, type Room, canCookWith, FOOD_TYPES, guideV2CanDoNow, slotShadowed, type GuideV2State, type GuideV2Target, type MaterialId, type StashSlot, knowsRecipe } from '@pixel-hotel/shared';
 
 /** FIRST MINUTES 20 DEC: every guide line is a short full sentence: what to do and with which control (the pill shows it too). */
 export const SERVE_FIRST_LINE = 'Serve your guests: tap the glowing order card';
@@ -277,6 +277,16 @@ export function guideTeaching(o: { on: boolean; stepId: string | null; canDoNow:
   if (!o.on) return false;
   if (o.serving) return true; // the order card is the lesson: serve first
   return o.stepId !== null && HANDS_ON_STEPS.includes(o.stepId) && o.canDoNow && !o.waiting && !o.travelling;
+}
+
+/**
+ * FIRST HOUR 27 DEC: the guide's end, `ms` after its last step (the first look at the castle square): 'wait' = look around first, and as long as
+ * the player walks or something is open; 'open' = Try next opens; 'toast' = it never got quiet, so a toast offers the panel instead.
+ */
+export function guideEndStep(ms: number, busy: boolean): 'wait' | 'open' | 'toast' {
+  if (ms < GUIDE_END_TRYNEXT_MS) return 'wait';
+  if (!busy) return 'open';
+  return ms < GUIDE_END_GIVE_UP_MS ? 'wait' : 'toast';
 }
 
 /** A few happy words for a finished step (picked by how many are done, so a row of steps does not repeat one word). */

@@ -48,13 +48,11 @@ describe('tutorial reachability in the 3D client', () => {
     expect(guideV2Percent(s)).toBe(100);
     expect([...seen].sort()).toEqual(GUIDE_V2_STEPS.filter(guideV2Shown).map((x) => x.id).sort());
   });
-  it('the first guest comes right after the forced steps, the turn step and the hearth (the realm seed steps wait for it)', () => {
+  it('the first guest comes right after the forced steps and the hearth (the realm seed steps wait for it)', () => {
     const s = tickGuideV2(GUIDE_V2_NEW, 'walk').state;
-    expect(guideV2Current(s)?.id).toBe('turn'); // TURN STEP (13 Dec): it gives way by itself once a guest waits (turnStepLapses)
-    const turned = tickGuideV2(s, 'view_turned').state;
-    expect(guideV2Current(turned)?.id).toBe('light_hearth'); // STORY 23 DEC: one tap; skipped in a house without a hearth, and a pour ticks meanwhile
-    expect(guideV2Current(tickGuideV2(turned, 'hearth_lit').state)?.id).toBe('pour');
-    expect(tickGuideV2(turned, 'guest_served').ticked).toContain('pour');
+    expect(guideV2Current(s)?.id).toBe('light_hearth'); // STORY 23 DEC: one tap; skipped in a house without a hearth, and a pour ticks meanwhile
+    expect(guideV2Current(tickGuideV2(s, 'hearth_lit').state)?.id).toBe('pour');
+    expect(tickGuideV2(s, 'guest_served').ticked).toContain('pour');
   });
   it('FH-B LAND CHAPTER: the shown land steps have senders; the old seed steps stay hidden with their senders kept', () => {
     for (const id of ['land_walk', 'plant_turnip', 'punch', 'harvest_land']) {
