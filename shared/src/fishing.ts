@@ -120,6 +120,8 @@ export interface FishSession {
   /** MG-7: Sharp eye (ms added to the strike window) and Reel master (the fill drains by this factor; absent = 1). */
   strikeBonusMs?: number;
   drainScale?: number;
+  /** FISHING LADDER: the rod's line holds this many times as long under strain (gear.ts RodType; absent = 1). */
+  lineHold?: number;
   held: boolean;
   /** F2 (fishSpots.ts, FISH_DEPTH_ENABLED): a hook within this many ms of the dip is PERFECT (the bar starts at perfectStart); absent = no
    *  perfect strike (the realm's and old sessions). Set by the API at the cast. */
@@ -214,6 +216,7 @@ export function newFishSession(rng: Rng, gear: readonly string[] = [], skill?: B
     boxVel: 0,
     boxSize,
     gravityScale: (rod?.gravityScale ?? 1) * fit.gravityScale,
+    ...(rod && rod.lineHold !== 1 ? { lineHold: rod.lineHold } : {}),
     ...(skill ? { strikeBonusMs: effective(0, 'strikeWindowMs', skill), drainScale: effective(1, 'tensionRisePct', skill) } : {}),
     ...(fit.strikeMs > 0 ? { strikeBonusMs: (skill ? effective(0, 'strikeWindowMs', skill) : 0) + fit.strikeMs } : {}),
     held: false,
@@ -265,6 +268,9 @@ function hook(s: FishSession): void {
   s.events.push(perfect ? { t: 'hooked', perfect: true } : { t: 'hooked' });
 }
 
+/** How fast the line strains: Reel master and the rod's own line. */
+const strainScale = (s: FishSession): number => (s.drainScale ?? 1) / (s.lineHold ?? 1);
+
 function applyInput(s: FishSession, input: FishInput): void {
   if (s.phase === 'done') return;
   if (input.t === 'cancel') {
@@ -283,7 +289,7 @@ function applyInput(s: FishSession, input: FishInput): void {
     if (input.t === 'press') s.held = true;
     else {
       s.boxVel = Math.min(FISH_BOX_MAX_SPEED, s.boxVel + FISH_TAP_KICK);
-      if (s.fight) s.tension = tensionTap(s.tension ?? 0, { style: s.fight, rank: s.rank, mood: s.fishMood, power: s.fishPower ?? 1, scale: s.drainScale ?? 1 });
+      if (s.fight) s.tension = tensionTap(s.tension ?? 0, { style: s.fight, rank: s.rank, mood: s.fishMood, power: s.fishPower ?? 1, scale: strainScale(s) });
     }
   } else if (s.phase === 'wait') {
     // J10: a tap or press while the bobber still floats (nibbles included) pulls the line up: 'early' (nothing lost).
@@ -468,7 +474,7 @@ function tick(s: FishSession, rng: Rng): void {
     moveBox(s, dtS);
     const r = FISH_REEL[s.rank];
     s.fill += (fishInBox(s) ? r.gain : -r.drain * (s.fishPower ?? 1) * (s.drainScale ?? 1) * slackDrain(s.fight, s.fishMood, s.held)) * dtS;
-    if (s.fight) s.tension = tensionStep(s.tension ?? 0, { style: s.fight, rank: s.rank, mood: s.fishMood, held: s.held, power: s.fishPower ?? 1, scale: s.drainScale ?? 1 }, dtS);
+    if (s.fight) s.tension = tensionStep(s.tension ?? 0, { style: s.fight, rank: s.rank, mood: s.fishMood, held: s.held, power: s.fishPower ?? 1, scale: strainScale(s) }, dtS);
     if (s.fight && (s.tension ?? 0) >= 1 && s.fill < FISH_REEL_FULL) {
       // D3: held through the fish's strain move too long: the line snaps.
       s.tension = 1;

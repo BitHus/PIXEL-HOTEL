@@ -28,9 +28,9 @@
     {"id": "iron_shovel", "name": "Iron shovel", "slot": "shovel", "needs": "copper_shovel", "bars": {"iron_bar": 2}, "icon": {"shape": "pickaxe", "colors": ["silver", "walnut"]}},
     {"id": "steel_shovel", "name": "Steel shovel", "slot": "shovel", "needs": "iron_shovel", "bars": {"iron_bar": 4, "copper_bar": 1}, "icon": {"shape": "pickaxe", "colors": ["steel", "walnut"]}},
     {"id": "wide_hoe", "name": "Wide hoe", "slot": "hoe", "needs": null, "bars": {"copper_bar": 2, "iron_bar": 2}, "icon": {"shape": "pickaxe", "colors": ["silver", "orange"]}},
-    {"id": "basic_rod", "name": "Fishing rod", "slot": "rod", "needs": null, "bars": {}, "rankMultiplier": {}, "boxBonus": 0, "gravityScale": 1, "icon": {"shape": "rod", "colors": ["oak", "walnut"]}},
-    {"id": "copper_reel_rod", "name": "Copper-reel rod", "slot": "rod", "needs": "basic_rod", "bars": {"copper_bar": 4}, "rankMultiplier": {"common": 0.85, "rare": 1.5, "ultra_rare": 1.5, "legendary": 1.5}, "boxBonus": 6, "gravityScale": 0.85, "icon": {"shape": "rod", "colors": ["orange", "oak"]}},
-    {"id": "mithril_rod", "name": "Mithril rod", "slot": "rod", "needs": "copper_reel_rod", "bars": {"mithril_bar": 4}, "rankMultiplier": {"common": 0.65, "rare": 2, "ultra_rare": 2.5, "legendary": 3}, "boxBonus": 12, "gravityScale": 0.7, "icon": {"shape": "rod", "colors": ["cyan", "oak"]}},
+    {"id": "basic_rod", "name": "Fishing rod", "slot": "rod", "needs": null, "bars": {}, "rankMultiplier": {}, "boxBonus": 0, "gravityScale": 1, "lineHold": 1, "icon": {"shape": "rod", "colors": ["oak", "walnut"]}},
+    {"id": "copper_reel_rod", "name": "Copper-reel rod", "slot": "rod", "needs": "basic_rod", "bars": {"copper_bar": 4}, "rankMultiplier": {"common": 0.85, "rare": 1.5, "ultra_rare": 1.5, "legendary": 1.5}, "boxBonus": 5, "gravityScale": 0.85, "lineHold": 1.2, "icon": {"shape": "rod", "colors": ["orange", "oak"]}},
+    {"id": "mithril_rod", "name": "Mithril rod", "slot": "rod", "needs": "copper_reel_rod", "bars": {"mithril_bar": 4}, "rankMultiplier": {"common": 0.65, "rare": 2, "ultra_rare": 2.5, "legendary": 3}, "boxBonus": 10, "gravityScale": 0.7, "lineHold": 1.4, "icon": {"shape": "rod", "colors": ["cyan", "oak"]}},
     {"id": "bucket", "name": "Bucket", "slot": "bucket", "needs": null, "bars": {"copper_bar": 2}, "icon": {"shape": "jar", "colors": ["orange", "oak"]}},
     {"id": "watering_can", "name": "Watering can", "slot": "can", "needs": null, "bars": {"copper_bar": 2}, "icon": {"shape": "jar", "colors": ["orange", "sky"]}}
   ]

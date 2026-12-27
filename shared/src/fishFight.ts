@@ -51,6 +51,9 @@ export function tensionRise(style: FightStyle, rank: Rank, power = 1, scale = 1)
   return FISH_FIGHT[style].rise * FISH_TENSION_RANK[rank] * power * scale;
 }
 
+/** FISHING LADDER: how long (s) the line holds while you keep holding through a rare fish's long pull; `lineHold` = the rod's (gear.ts). */
+export const pullHoldS = (lineHold = 1): number => lineHold / tensionRise('heavy', 'rare');
+
 /** One tick of the line tension (0..1): up while held through a strain move, down otherwise (faster when let go). */
 export function tensionStep(tension: number, o: { style: FightStyle; rank: Rank; mood: string | undefined; held: boolean; power?: number; scale?: number }, dtS: number): number {
   const up = o.held && straining(o.style, o.mood);

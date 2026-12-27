@@ -1511,6 +1511,7 @@ types, with round 2), 9i (questline), then step 6 (art), then step 10.
     every 0.1 / 0.25 / 0.4 s: a common fish is landed by everyone, a legendary one with the basic
     rod by about 40% of sharp players and almost nobody slow; the mithril rod makes a legendary
     about as easy as an ultra rare one with the basic rod (tested).
+  - FISHING LADDER (27 Dec): nextRod.ts = the next rod, then the mithril rod's fittings, in one line (rod's item card; once a park visit on a catch card). forge.json lineHold 1 / 1.2 / 1.4 (tension rises that much slower), boxBonus 6 -> 5 and 12 -> 10 to hold the win bands. Feel per rod: client game/rodFeel.ts (bend spring, reel clicks, line, float ring); see-through copies share their part's colour (sameColour), else a colour change does not show.
   - GameAPI: getLakeside, chopTree (the avatar must stand within CHOP_REACH_PX), castAt (the cast
     plan: path, spot, bobber), fishStart, fishStep(inputs, dtMs) (a catch is banked at once),
     fishStop. A cast line is not saved (a reload loses it, nothing is lost with it).
