@@ -717,7 +717,7 @@ FurnitureItem: { uid, typeId, ownerId, roomId (null = in inventory), x, y, facin
   lospec.com/palette-list/endesga-32. The hex list lives in shared/palette.ts and nowhere
   else, so switching to a bigger warm palette (for example Resurrect 64) later means
   changing one file. If you cannot download the list, ask me to paste it. Final sprites use
-  only the palette.
+  only the palette. Exception: bag and shop pictures baked from a 3D model may use the model's own true colours, at most 20; hand-drawn icons stay Endesga 32 (owner 27 Dec).
 - ITEM ICONS (step BG2): every item (materials, ore, bars, crops, seeds, food, drinks, fish and
   fished-up things, gear and forge pieces, clothing, furniture) has icon: { shape, colors[] } in
   its data file: a shape from the fixed ICON_SHAPES list (shared/src/icons.ts) and 1 to 3 Endesga

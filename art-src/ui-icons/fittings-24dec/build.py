@@ -1,3 +1,4 @@
+# SUPERSEDED 27 Dec by ../pixel-24dec/build.py (own colours, at most 20). Do not run: it would write the old look back.
 # The 32 px pictures of the tavern's fittings (24 Dec): the 128 px bake at a size that leaves 2 px round the rim, real pixels by gear-24dec/build.py,
 # then hand touches: the till's bell and scales, the dresser's doors and two mug hooks were lost at 32 px. Endesga 32 only.
 # First: node e2e/tools/icon-bake.mjs --set=furnall --ids=<IDS with commas> <port>   then: python art-src/ui-icons/fittings-24dec/build.py

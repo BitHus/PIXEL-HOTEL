@@ -19,7 +19,7 @@ import { HUB_BAKE, HUB_SHAPES } from './hubCharms3d.ts';
 import { cropProduce } from '../blocks/cropModels3d.ts';
 import { seedSack } from './seedSackCharm3d.ts';
 import { objectModel } from './objectCharms3d.ts';
-import { ICON_CROP_BOTTOM, ICON_TURN, bakeList, beerVariants, furnitureReview, surpriseOpenReview, type BakeItem } from './iconBakeList.ts';
+import { ICON_CROP_BOTTOM, ICON_FRONT, ICON_TURN, bakeList, beerVariants, furnitureReview, iconPitch, surpriseOpenReview, type BakeItem } from './iconBakeList.ts';
 
 const q = new URLSearchParams(location.search);
 const ONLY = q.get('only');
@@ -45,10 +45,14 @@ const fill = new THREE.DirectionalLight('#d8e4ff', 0.5);
 fill.position.set(Math.cos(yaw) * 2, 0.5, -Math.sin(yaw) * 2 + 1);
 scene.add(fill, fill.target);
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
-const off = cameraOffset(ISO_YAW0, 20, ISO_PITCH);
-camera.position.set(off.x, off.y, off.z);
-camera.lookAt(0, 0, 0);
-camera.updateMatrixWorld(true);
+/** The game's own pitch; a model whose top is the read (tables, tubs) is seen from a little higher, a face from lower (iconBakeList ICON_PITCH). */
+function aim(pitch: number): void {
+  const off = cameraOffset(ISO_YAW0, 20, pitch);
+  camera.position.set(off.x, off.y, off.z);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld(true);
+}
+aim(ISO_PITCH);
 
 const mats = new Map<string, THREE.Material>();
 const matOf = (c: string, flat: boolean, shaded = false): THREE.Material => {
@@ -87,7 +91,7 @@ function build(item: BakeItem): THREE.Group {
     // R10: furniture pictures, seat badges and the favicon are the REAL world model (models.ts), same rig and the same small turn as 'stand'.
     // 'barrel_mark' (FAVICON F6) = the world barrel's own body (chunky.ts fatBarrel) without the tankard on its lid: one bold shape at 16 px.
     let m: THREE.Object3D;
-    let turn = -0.12;
+    let turn = ICON_FRONT;
     let flat = false;
     if (item.model === 'barrel_mark') {
       m = new THREE.Group();
@@ -98,10 +102,10 @@ function build(item: BakeItem): THREE.Group {
       // ICONS R11: a WALL piece (banner, clock, mirror, sign) is turned most of the way to the camera, so its painted face reads at 32 px
       // instead of a thin 45-degree sliver (a small side stays, like the stand pieces).
       if (t.wall) turn = ISO_YAW0 - 0.3;
-      // critic R11: a LONG piece (2:1 or more, benches, long tables) ran across the screen as a thin sliver: its long side is turned
-      // into depth, so the fit makes it taller; a FLAT piece (rugs) is tipped toward the camera so its pattern shows.
-      else if (t.w >= 2 * t.d && t.height < 40) turn = -0.3; // only LOW long pieces: a tall shelf keeps its front to the camera
-      if (!t.wall && (t.height ?? 99) <= 6) flat = true;
+      if (!t.wall && (t.height ?? 99) <= 6) {
+        flat = true;
+        turn = t.w >= 2 * t.d ? -0.3 : -0.12; // a long rug runs into depth
+      }
       // ICONS R12: a piece whose identifying side is not its +z front (swing sign board, anchor, coins, scarecrow) names its own turn.
       const own = ICON_TURN[item.model];
       if (own !== undefined) turn = own;
@@ -185,6 +189,7 @@ function bake(item: BakeItem): Record<number, string> {
   const white = NEUTRAL.has(item.group);
   sky.color.set(white ? '#f8f8fa' : '#fff4e0');
   key.color.set(white ? '#fbf8f4' : '#fff0d8');
+  aim(item.model && item.out.startsWith('sprites/icons/') ? iconPitch(item.model) : ISO_PITCH);
   const g = build(item);
   scene.add(g);
   g.updateMatrixWorld(true);

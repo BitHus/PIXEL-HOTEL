@@ -3,7 +3,7 @@
 // Usage: node e2e/tools/block-icon-bake.mjs [--live] [--ids=a,b] [--dir=folder] [--nosheet] [port]   (needs `npx vite --port <port>` in client/; default 5393)
 //   always: <dir>/<id>-{32,48,64,96,128}.png (default tools/out/block-icons, not in git)
 //   --live: 25 Dec: cubes, stairs, slabs, posts, fences and panes are DRAWN pixels (art-src/ui-icons/blocks-25dec/build.py, no browser needed);
-//           only the wild finds, the toys, the bell, the cushion and the lock ship from this 3D bake (out.models), made pixel by pixel-24dec.
+//           only the wild finds, the toys, the bell, the cushion and the lock ship from this 3D bake (out.models), through the pixel filter (pixel-24dec).
 import fs from 'fs';
 import { execFileSync } from 'child_process';
 import { chromium } from 'playwright';
@@ -16,7 +16,6 @@ const SHEET = (args.find((a) => a.startsWith('--sheet=')) ?? '--sheet=docs/art-s
 const [port = '5393'] = args.filter((a) => !a.startsWith('--'));
 const DIR = (args.find((a) => a.startsWith("--dir=")) ?? "--dir=tools/out/block-icons").slice(6);
 const OLD = 'art-src/ui-icons/old/r13';
-const ICONS = 'client/src/assets/sprites/icons';
 fs.mkdirSync(DIR, { recursive: true });
 fs.mkdirSync(OLD, { recursive: true });
 
@@ -36,10 +35,14 @@ const save = (f, url) => fs.writeFileSync(f, Buffer.from(url.split(',')[1], 'bas
 for (const id of out.ids) {
   for (const [s, url] of Object.entries(out.png[id])) save(`${DIR}/${id}-${s}.png`, url);
   // the door, ball and campfire pictures belong to the charm bake (fx/iconBakeList.ts, e2e/tools/icon-bake.mjs): never shipped from here
-  if (live && out.models.includes(id) && !['toy_door', 'kick_ball', 'campfire_block'].includes(id)) fs.copyFileSync(`${DIR}/${id}-${SHIP}.png`, `${ICONS}/${id}.png`);
 }
-// real pixels like every other bag picture (24 Dec)
-if (live && out.models.length) execFileSync('python', ['art-src/ui-icons/pixel-24dec/build.py', ...out.models]);
+// the pixel filter over the model, like every other model picture (27 Dec). The door, ball and campfire pictures belong to the charm bake
+// (fx/iconBakeList.ts, e2e/tools/icon-bake.mjs): never shipped from here
+const models = out.models.filter((id) => out.ids.includes(id) && !['toy_door', 'kick_ball', 'campfire_block'].includes(id));
+if (live && models.length) {
+  for (const id of models) fs.copyFileSync(`${DIR}/${id}-128.png`, `art-src/ui-icons/charms-r1/sprites__icons__${id}-128.png`);
+  execFileSync('python', ['art-src/ui-icons/pixel-24dec/build.py', ...models]);
+}
 const drawn = out.ids.filter((id) => !out.models.includes(id));
 if (live && drawn.length) execFileSync('python', ['art-src/ui-icons/blocks-25dec/build.py', ...drawn]);
 console.log(`baked ${out.ids.length} blocks${live ? ', live -> sprites/icons' : ''}`);

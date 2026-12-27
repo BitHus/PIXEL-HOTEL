@@ -23,8 +23,8 @@ const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-await page.goto(`http://localhost:${port}/three-icons.html?${only ? `only=${encodeURIComponent(only)}&` : ''}${set ? `set=${set}` : ''}${ids ? `&ids=${ids}` : ''}`);
-await page.waitForFunction(() => globalThis.__icons, null, { timeout: 180000 });
+await page.goto(`http://localhost:${port}/three-icons.html?${only ? `only=${encodeURIComponent(only)}&` : ''}${set ? `set=${set}` : ''}${ids ? `&ids=${ids}` : ''}`, { waitUntil: 'commit' }); // the page bakes while it loads
+await page.waitForFunction(() => globalThis.__icons, null, { timeout: 420000 });
 const icons = await page.evaluate(() => globalThis.__icons);
 await browser.close();
 if (errors.length) console.log('page errors', errors.slice(0, 3).join(' | '));
@@ -33,7 +33,7 @@ let n = 0;
 for (const [out, bySize] of Object.entries(icons)) {
   const flat = out.replace(/\//g, '__').replace(/\.png$/, '');
   for (const [s, url] of Object.entries(bySize)) save(`${DIR}/${flat}-${s}.png`, url);
-  if (live) {
+  if (live && !out.startsWith('sprites/icons/')) { // bag pictures: below, through the pixel filter
     const dest = path.join(ASSETS, out);
     const keep = path.join(OLD, out);
     // only the COMMITTED picture is the 'old' one: a file this session already baked (untracked or changed) is not backed up
@@ -48,17 +48,11 @@ for (const [out, bySize] of Object.entries(icons)) {
   }
   n++;
 }
-// Tools and clothes are shipped as real pixels (24 Dec): turn what was just written into pixel pictures again.
+// Every bag / shop picture goes through ONE pixel filter over the model (27 Dec, owner chose B): own colours, at most 20, a dark rim.
+// The hand-drawn ones (HAND in that script: stove, keg rack, brewing tub, bar, straw bale, stair runner, gem) are left alone.
 if (live) {
-  const pixel = new Set(fs.readFileSync('art-src/ui-icons/gear-24dec/ids.txt', 'utf8').split(/\s+/));
-  const redo = Object.keys(icons).map((o) => /^sprites\/icons\/(\w+)\.png$/.exec(o)?.[1]).filter((i) => i && pixel.has(i));
-  if (redo.length) execFileSync('python', ['art-src/ui-icons/gear-24dec/build.py', ...redo]);
-  // ...and every other item picture too (24 Dec, owner: the whole bag is one pixel style); pixel ones are left alone.
-  const rest = Object.keys(icons).map((o) => /^sprites\/icons\/(\w+)\.png$/.exec(o)?.[1]).filter((i) => i && !pixel.has(i));
-  if (rest.length) execFileSync('python', ['art-src/ui-icons/pixel-24dec/build.py', ...rest]);
-  // The four tavern stations are drawn on the grid (25 Dec): put the drawing back over the bake.
-  if (rest.some((i) => ['keg_rack', 'brewing_barrel', 'stove', 'bar'].includes(i))) execFileSync('python', ['art-src/ui-icons/stations-25dec/build.py']);
-  if (rest.some((i) => ['straw_bale', 'stair_runner'].includes(i))) execFileSync('python', ['art-src/ui-icons/shop-25dec/build.py']);
+  const bag = Object.keys(icons).map((o) => /^sprites\/icons\/(\w+)\.png$/.exec(o)?.[1]).filter(Boolean);
+  if (bag.length) execFileSync('python', ['art-src/ui-icons/pixel-24dec/build.py', ...bag]);
   // Menu, button, tab and skill pictures are pixel art (26 Dec): put them back over any smooth bake.
   if (Object.keys(icons).some((o) => !o.startsWith('sprites/icons/'))) execFileSync('python', ['art-src/ui-icons/knoppen-26dec/build.py']);
 }

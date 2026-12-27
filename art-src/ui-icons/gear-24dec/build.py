@@ -1,3 +1,4 @@
+# SUPERSEDED 27 Dec by ../pixel-24dec/build.py (own colours, at most 20). Do not run: it would write the old look back.
 # Bag pictures of tools and clothes as REAL pixels (24 Dec, FIXLIST 10): the soft 3D bakes read blurry next to the pixel icons.
 # Takes a 32 px bake, hard alpha, Endesga 32, one dark rim. e2e/tools/icon-bake.mjs runs it on the ids of ids.txt it just wrote.
 # python art-src/ui-icons/gear-24dec/build.py [id ...]   (no ids: every id in ids.txt)
