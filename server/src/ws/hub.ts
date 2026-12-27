@@ -55,6 +55,16 @@ export const LIVE_SWEEP_MS = 5_000;
 /** The chat log prune runs this often (inside the sweep). */
 export const LIVE_PRUNE_MS = 3_600_000;
 
+/** D3: text that may wait for one slow client. A full place is some 15 kB, so only a client that does not read at all gets here. */
+export const LIVE_WAITING_MAX = 1_000_000;
+
+/** Sends, or cuts off a client that does not read (else the server's memory holds everything it never took). */
+export function sendOrCut(ws: Pick<WebSocket, 'readyState' | 'OPEN' | 'bufferedAmount' | 'send' | 'terminate'>, text: string): void {
+  if (ws.readyState !== ws.OPEN) return;
+  if (ws.bufferedAmount > LIVE_WAITING_MAX) ws.terminate();
+  else ws.send(text);
+}
+
 export interface LiveHubDeps {
   config: ServerConfig;
   db: Db;
@@ -133,7 +143,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
 
   const on = (f: 'PB_WS' | 'PB_PRESENCE' | 'PB_CHAT' | 'PB_WATCH' | 'PB_DOORS' | 'PB_PARK' | 'PB_NEWCOMERS'): boolean => isOn(db, config.flagEnv, f);
   const send = (c: Conn, m: LiveServerMessage): void => {
-    if (c.ws.readyState === c.ws.OPEN) c.ws.send(JSON.stringify(m));
+    sendOrCut(c.ws, JSON.stringify(m));
   };
   const broadcast = (space: LiveSpace, m: LiveServerMessage, except: number | null = null): void => {
     let forWatch: LiveServerMessage | null | undefined;

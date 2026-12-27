@@ -11,7 +11,7 @@ import { createApiServer, createApp, liveHubOf } from '../http.ts';
 import { claimPublicName, setBlock, setShare } from '../rooms.ts';
 import { putSave } from '../saves.ts';
 import { setTester } from '../testers.ts';
-import type { LiveHub } from './hub.ts';
+import { LIVE_WAITING_MAX, sendOrCut, type LiveHub } from './hub.ts';
 
 const ORIGIN = 'https://pocketbarrel.com';
 let now = 1_800_000_000_000;
@@ -468,5 +468,20 @@ describe('D5: a database that cannot be written never ends the server', () => {
     expect(() => app.sweep()).not.toThrow();
     expect(db.prepare('SELECT 1 FROM sessions').get()).toBeUndefined(); // the expired ones went all the same
     a.c.ws.close();
+  });
+});
+
+describe('D3: a client that does not read', () => {
+  it('is cut off once 1 MB waits for it; a slow one keeps its messages', () => {
+    const did: string[] = [];
+    const ws = { readyState: 1, OPEN: 1, bufferedAmount: 0, send: (t: string) => void did.push(t), terminate: () => void did.push('cut') } as unknown as Parameters<typeof sendOrCut>[0] & { bufferedAmount: number; readyState: number };
+    sendOrCut(ws, 'a');
+    ws.bufferedAmount = LIVE_WAITING_MAX;
+    sendOrCut(ws, 'b');
+    ws.bufferedAmount++;
+    sendOrCut(ws, 'c');
+    ws.readyState = 2;
+    sendOrCut(ws, 'd');
+    expect(did).toEqual(['a', 'b', 'cut']);
   });
 });
