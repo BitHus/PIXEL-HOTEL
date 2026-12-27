@@ -11,6 +11,7 @@
 // Every lie seat's mattress top is in BED_TOP (the avatar lies on it).
 import { nightstandCraft } from './homeCraft.ts';
 import { blanketChestCraft, linenPressCraft, washstandCraft } from './homeCraft2.ts';
+import { boxBedCraft } from './setCraft.ts';
 import * as THREE from 'three';
 import { matLook } from '../kit.ts';
 import { brass, bx, cy, fire, glass, glow, iron, rod, type Build } from './common.ts';
@@ -174,40 +175,9 @@ function warmingPan(g: THREE.Group): void {
   dot(g, 0.027, iron('gold'), 0, 0.98, WALL + 0.21);
 }
 
-// ---- BOX BED (rare): a carved oak cupboard bed (walnut roof and plinth): closed back, sides and roof, the two sliding doors pushed open at the front
-// (heart cut-outs), a cosy mattress, a crimson quilt and a pillow inside, a little shelf with a candle, gilded corner knobs and a sky
-// trim along the plinth. ----
-function boxBed(g: THREE.Group, w: number, d: number): void {
-  const back = -d / 2;
-  const H = 2.62;
-  rb(g, w * 0.97, 0.3, d * 0.95, 'walnut', 0, 0, 0, 0.05);
-  bx(g, w * 1.0, 0.05, d * 0.975, SKY_TRIM, 0, 0.06, 0, 0.01);
-  rb(g, w * 0.98, H, 0.14, 'oak', 0, 0, back + 0.08, 0.05); // back
-  for (const s of [-1, 1]) rb(g, 0.14, H, d * 0.96, 'oak', s * (w / 2 - 0.08), 0, 0, 0.05); // sides
-  // T13-2: the roof, its front valance and the corner knobs are ONE live part (lid): room/bedchamberLife3d.ts hides it while the own
-  // avatar lies inside, so the sleeper shows from the tilted camera (the roof covered all of it; only the blanket's edge showed).
-  const lid = live(g, 0, 0, 0, 'lid');
-  rb(lid, w * 0.98, 0.18, d * 0.98, 'walnut', 0, H, 0, 0.06); // roof
-  rb(lid, w * 0.96, 0.16, 0.06, 'walnut', 0, H - 0.18, d / 2 - 0.06, 0.03); // carved valance under the roof front
-  for (const s of [-1, 1]) for (const z of [back + 0.08, d / 2 - 0.08]) dot(lid, 0.07, brass(), s * (w / 2 - 0.08), H + 0.22, z); // gilded knobs
-  // The bed inside.
-  rb(g, w * 0.82, 0.18, d * 0.86, 'cream', 0, 0.3, 0.02, 0.07);
-  rb(g, w * 0.84, 0.1, d * 0.5, 'crimson', 0, 0.46, d * 0.18, 0.05);
-  rb(g, w * 0.84, 0.04, 0.1, 'cream', 0, 0.52, d * 0.18 - d * 0.25, 0.02); // T13-2: cream like the sheet (the lid's own draw call stays inside 10)
-  rb(g, w * 0.5, 0.14, 0.4, 'white', 0, 0.46, back + 0.45, 0.07);
-  // A small shelf on the back wall with a candle (no light of its own).
-  bx(g, w * 0.4, 0.05, 0.18, 'oak', w * 0.18, 1.4, back + 0.22, 0.01);
-  cy(g, 0.04, 0.045, 0.14, 'cream', w * 0.25, 1.45, back + 0.22, 6);
-  dot(g, 0.03, glow('butter', 1.4), w * 0.25, 1.63, back + 0.22);
-  // The two sliding doors pushed to the front corners, each with a cream rail across the panel.
-  for (const s of [-1, 1]) {
-    rb(g, w * 0.26, H - 0.5, 0.07, 'sand', s * (w / 2 - w * 0.17), 0.32, d / 2 - 0.08, 0.03);
-    rb(g, w * 0.2, H - 0.9, 0.03, 'walnut', s * (w / 2 - w * 0.17), 0.52, d / 2 - 0.04, 0.015);
-    bx(g, w * 0.2, 0.07, 0.02, 'cream', s * (w / 2 - w * 0.17), 1.7, d / 2 - 0.022, 0);
-  }
-  // A round peep window in each side panel (you can peek in from the side too).
-  for (const s of [-1, 1]) disc(g, 0.13, 0.02, 'crimson', s * (w / 2 - 0.03), 1.7, 0.1, 14).rotation.z = Math.PI / 2;
-}
+// ---- BOX BED (rare): the cupboard bed of the sheet setmeubels (models/setCraft.ts). T13-2: the roof and its front board are ONE live part (lid):
+// room/bedchamberLife3d.ts hides it while the own avatar lies inside, so the sleeper shows from the tilted camera. ----
+const boxBed = (g: THREE.Group): void => boxBedCraft(g, live(g, 0, 0, 0, 'lid'));
 
 // ---- STARCANOPY BED (ultra rare): a moon-silver bed with white sheets and a buttoned quilt, four gilded posts with bead finials, a
 // navy canopy with gold buttons, orchid drapes tied at the posts, a soft glow pool, and five little lights that DRIFT in a slow ring
