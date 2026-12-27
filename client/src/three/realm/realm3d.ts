@@ -2029,6 +2029,10 @@ export function setupRealm3d(h: Realm3dHooks) {
       const c = walker.cell;
       return { gen: grid.gen, seed: grid.seed, x: c.x, z: c.z };
     },
+    /** How dark the land's sky is now, 0..1 (soundWire3d: birds or crickets), null when not here or without the sky clock. */
+    skyDark(): number | null {
+      return active && skyNow ? skyNow.look.dark : null;
+    },
     /** RB6 DOWSING: the live land grid and the avatar's cell while on the land (game/dowsing3d.ts reads it, never writes), else null. */
     dowseProbe(): { grid: RealmGrid; cell: { x: number; y: number; z: number } } | null {
       if (!active || !grid || !walker) return null;

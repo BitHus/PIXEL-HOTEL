@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { TRACKS } from './musicData.ts';
 import { makeImpulse, pulseCoeffs } from './musicFx.ts';
-import { FORM_BARS, accentFor, arcLevel, arpEvents, chordNotes, dottedEighth, dropout, humanize, jitterMs, leadTranspose, mulberry32, padEvents, parseChords, sectionOf, swingDelay } from './musicForm.ts';
-import { loopSteps, noteHz, parseTrack } from './sequencer.ts';
+import { FORM_BARS, accentFor, arcLevel, arpEvents, chordNotes, dottedEighth, dropout, humanize, jitterMs, leadLift, leadTranspose, mulberry32, padEvents, parseChords, roleLevel, sectionOf, swingDelay } from './musicForm.ts';
+import { eventsBetween, loopSteps, noteHz, parseTrack } from './sequencer.ts';
 
 describe('chords', () => {
   it('builds triads and sevenths with the root in the octave', () => {
@@ -133,5 +133,41 @@ describe('effects data', () => {
     expect(real).toHaveLength(9);
     expect(imag[1]).toBeCloseTo((2 / Math.PI) * Math.sin(Math.PI * 0.25));
     expect(imag[4]).toBeCloseTo(0); // sin(pi) = 0
+  });
+});
+
+describe('the tavern set does not wear out', () => {
+  const t = TRACKS.tavern;
+  /** Every note of four bars as they sound: role, step, pitch, level, lift. */
+  const four = (n: number): string => {
+    const len = t.stepsPerBar * 4;
+    return parseTrack('tavern').voices.flatMap((v) => eventsBetween(v.events, loopSteps(t), n * len, (n + 1) * len).map(({ event, at }) => `${v.role} ${at % len} ${event.note} ${roleLevel(t, v.role, at)} ${v.role === 'lead' ? leadLift(t, at) : 0}`))
+      .filter((s) => !/ 0 0$/.test(s) && !/ 0 12$/.test(s)).join('|');
+  };
+  it('goes on for more than three and a half minutes before it repeats', () => {
+    const fourS = (t.stepsPerBar * 4 * 60) / t.bpm / t.stepsPerBeat;
+    const n = Math.round(230 / fourS);
+    const all = Array.from({ length: n * 2 }, (_, i) => four(i));
+    for (let shift = 1; shift < n; shift++) expect(all.slice(0, n).every((x, i) => x === all[i + shift]), `after ${shift * fourS} s`).toBe(false);
+    expect(all.slice(0, n)).toEqual(all.slice(n));
+    expect(n * fourS).toBeGreaterThan(210);
+  });
+  it('the plan holds whole rounds of the tune', () => {
+    expect((t.plan!.length * 4) % t.bars).toBe(0);
+  });
+  it('every tune note on a beat is in its chord or one step away', () => {
+    const lead = parseTrack('tavern').voices.find((v) => v.role === 'lead')!;
+    const chords = padEvents(t);
+    for (const e of lead.events.filter((x) => x.step % t.stepsPerBar === 0)) {
+      const c = chords.find((p) => e.step >= p.step && e.step < p.step + p.len)!;
+      const pc = (n: string): number => Math.round(12 * Math.log2(noteHz(n)! / 440) + 120) % 12;
+      const near = Math.min(...chordNotes(c.note, 4).map((n) => { const d = Math.abs(pc(n) - pc(e.note)); return Math.min(d, 12 - d); }));
+      expect(near, `${e.note} over ${c.note} at bar ${e.step / t.stepsPerBar + 1}`).toBeLessThanOrEqual(2);
+    }
+  });
+  it('a track without a plan keeps its 16-bar build-up', () => {
+    expect(roleLevel(TRACKS.farm, 'lead', 0)).toBe(0);
+    expect(roleLevel(TRACKS.farm, 'lead', 4 * 8)).toBeGreaterThan(0);
+    expect(leadLift(TRACKS.farm, 8 * 8)).toBe(12);
   });
 });

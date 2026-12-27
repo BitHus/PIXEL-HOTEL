@@ -59,8 +59,8 @@ export function fightCue(kind: FightCue, step = 1): CuePart[] {
   if (kind === 'wake') {
     return [
       { t: 'tone', wave: 'sine', f0: 90, f1: 140, s: 0.3, g: 0.06 },
-      { t: 'hiss', s: 0.1, g: 0.035, filter: 'bandpass', freq: 2200, at: 0.12 },
-      { t: 'tone', wave: 'triangle', f0: 330, f1: 311, s: 0.22, g: 0.035, delay: 0.12 },
+      { t: 'hiss', s: 0.1, g: 0.06, filter: 'bandpass', freq: 2200, at: 0.12 },
+      { t: 'tone', wave: 'triangle', f0: 330, f1: 311, s: 0.22, g: 0.07, delay: 0.12 },
     ];
   }
   if (kind === 'clear') {
@@ -106,17 +106,18 @@ export function fightCue(kind: FightCue, step = 1): CuePart[] {
     return [
       { t: 'tone', wave: 'triangle', f0: 587, f1: 580, s: 0.55, g: 0.055 },
       { t: 'tone', wave: 'sine', f0: 1420, f1: 1390, s: 0.3, g: 0.022 },
-      { t: 'hiss', s: 0.4, g: 0.035, filter: 'bandpass', freq: 1100 },
+      { t: 'hiss', s: 0.4, g: 0.045, filter: 'bandpass', freq: 1100, a: 0.12 },
     ];
   }
-  // Something digs through the ground: a low grind.
+  // Something digs through the ground: a low grind (the 300 to 700 Hz part is what a phone lets you hear of it).
   if (kind === 'burrow') {
     return [
-      { t: 'hiss', s: 0.35, g: 0.06, filter: 'lowpass', freq: 420 },
+      { t: 'hiss', s: 0.35, g: 0.09, filter: 'bandpass', freq: 520, a: 0.08 },
+      { t: 'tone', wave: 'sawtooth', f0: 110, f1: 150, s: 0.3, g: 0.035, a: 0.06 },
       { t: 'tone', wave: 'sine', f0: 70, f1: 95, s: 0.3, g: 0.05 },
     ];
   }
-  if (kind === 'swing') return [{ t: 'hiss', s: 0.09, g: 0.03, filter: 'bandpass', freq: 1700 * k }];
+  if (kind === 'swing') return [{ t: 'hiss', s: 0.11, g: 0.085, filter: 'bandpass', freq: 1700 * k, a: 0.03 }];
   if (kind === 'hit') {
     return [
       { t: 'hiss', s: 0.05, g: 0.05, filter: 'highpass', freq: 2400 },
@@ -143,8 +144,8 @@ export function fightCue(kind: FightCue, step = 1): CuePart[] {
 /** A precious block lands: one clear bell-like tone with a soft air swell under it. */
 export function ceremonyTone(): CuePart[] {
   return [
-    { t: 'hiss', s: 0.5, g: 0.02, filter: 'bandpass', freq: 2400 },
-    { t: 'tone', wave: 'sine', f0: 1046, f1: 1046, s: 1.1, g: 0.05, delay: 0.32 },
+    { t: 'hiss', s: 0.5, g: 0.02, filter: 'bandpass', freq: 2400, a: 0.3 },
+    { t: 'tone', wave: 'sine', f0: 1046, f1: 1046, s: 1.1, g: 0.045, delay: 0.32 },
     { t: 'tone', wave: 'sine', f0: 2093, f1: 2093, s: 0.5, g: 0.015, delay: 0.32 },
   ];
 }

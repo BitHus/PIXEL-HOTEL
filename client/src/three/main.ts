@@ -109,6 +109,7 @@ import { RoomView3d } from './room/roomView.ts';
 import { runTitle3d, titleGone, titleStay } from './title/title3d.ts';
 import { playArrival3d } from './title/arrival3d.ts';
 import { registerShapeWorld, registerWorld } from './world.ts';
+import { townDark } from './square/hourGrade.ts';
 import { askGoSquare, squareEnabled } from './square/squareFlag.ts';
 import { createHomeGo } from './game/homeGo3d.ts';
 import { setupNameplates3d } from './people/nameplateWire3d.ts';
@@ -465,8 +466,8 @@ async function start(): Promise<void> {
   realm.onActive((on) => {
     respawnTile.style.display = on ? '' : 'none';
   });
-  // THE LIVING TAVERN SOUND (game/soundWire3d.ts): night for birds / crickets, the realm block under the feet for footsteps.
-  setupSoundWire3d({ night: () => stage.night, blockUnderFeet: () => realm.blockUnderFeet(), areaProbe: () => realm.areaProbe() });
+  // THE LIVING TAVERN SOUND (game/soundWire3d.ts): the hour's darkness for birds / crickets, the realm block under the feet for footsteps.
+  setupSoundWire3d({ dark: () => realm.skyDark() ?? townDark(stage.night), blockUnderFeet: () => realm.blockUnderFeet(), areaProbe: () => realm.areaProbe() });
   // KITCHEN APART step 2 (tavern/apartZones3d.ts): the brewhouse / kitchen / hall sound bed by where the avatar stands (D19 zone beds).
   audio3d.setIndoorSource(() => (roomAway() ? null : apartZoneAt(view.room, me.c.root.position.x, me.c.root.position.z)));
   // ST3-3 NAMEPLATES: depth-tested plates over named people (people/nameplateWire3d.ts); the own avatar never has one.

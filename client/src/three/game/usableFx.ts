@@ -33,11 +33,11 @@ export function feedbackOf(r: UseResult): UseFeedback {
     case 'mirror':
       return { ...base, sfx: null, fx: 'sparkle', panel: 'avatar' };
     case 'darts':
-      return { ...base, sfx: r.score >= 50 ? 'catch' : 'order', fx: 'dart' };
+      return { ...base, sfx: r.score >= 50 ? 'catch' : 'place', fx: 'dart' };
     case 'dice':
       return { ...base, sfx: 'poured', fx: 'dice' };
     case 'pet':
-      return { sfx: r.adopted ? 'perfect' : 'order', fx: 'hearts', panel: null, rename: true };
+      return { sfx: r.adopted ? 'perfect' : 'purr', fx: 'hearts', panel: null, rename: true };
   }
 }
 

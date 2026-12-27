@@ -237,7 +237,7 @@ export function setupCat3d(h: Cat3dHooks) {
     // The brain runs on the frame clock (update's t * 1000), so the tap uses the same clock.
     cat.brain = petTap(cat.brain, clockMs(), Math.random);
     cat.perch = petPerch(cat.perch, clockMs());
-    h.sfx('order');
+    h.sfx('purr');
     h.toast(`${name || 'The cat'} purrs.`, { label: 'Rename', run: () => void rename() });
     return true;
   }

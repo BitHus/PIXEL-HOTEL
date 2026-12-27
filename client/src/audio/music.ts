@@ -5,7 +5,7 @@
 
 import { TRACKS, type Track, type TrackId, type VoiceRole } from './musicData.ts';
 import { makeImpulse, pulseCoeffs } from './musicFx.ts';
-import { accentFor, arcLevel, chordNotes, dottedEighth, dropout, humanize, leadTranspose, mulberry32, sectionOf, swingDelay } from './musicForm.ts';
+import { accentFor, chordNotes, dottedEighth, dropout, humanize, leadLift, mulberry32, roleLevel, swingDelay } from './musicForm.ts';
 import { NOTE_PEAK, playBass, playBell, playDrone, playDrum, playLead, playPad, playPluck, type VoiceEnv } from './musicVoices.ts';
 import { crossfadeGains, eventsBetween, fadePlan, loopSteps, noteHz, parseTrack, stepSeconds, volumeGain, type NoteEvent, type ParsedVoice } from './sequencer.ts';
 
@@ -268,12 +268,12 @@ export class Music {
     return g;
   }
 
-  /** One event: the arc (what plays in this part of the 16-bar form), dropouts, swing, then the humanised voice. */
+  /** One event: the plan or the arc (what plays in these four bars), dropouts, swing, then the humanised voice. */
   private note(l: Live, v: ParsedVoice, ev: NoteEvent, abs: number): void {
     const e = this.env;
     if (!e) return;
     const tr = l.track;
-    const level = arcLevel(v.role, sectionOf(abs, tr.stepsPerBar));
+    const level = roleLevel(tr, v.role, abs);
     if (level <= 0 || dropout(v.role, ev.note, abs, tr.stepsPerBar)) return;
     const h = humanize(this.rng, v.role, ev.note, accentFor(abs % tr.stepsPerBar, tr.stepsPerBeat));
     const t = Math.max(this.ctx!.currentTime, l.t0 + abs * l.stepS + swingDelay(abs, tr.stepsPerBeat, tr.swing, l.stepS) + h.dt);
@@ -291,7 +291,7 @@ export class Music {
     let hz = noteHz(ev.note);
     if (hz === null) return;
     if (v.role === 'lead') {
-      hz *= 2 ** (leadTranspose(Math.floor(abs / l.loopLen)) / 12);
+      hz *= 2 ** (leadLift(tr, abs) / 12);
       playLead(e, out, v.wave, hz, t, dur, peak, h.cents);
     } else if (v.role === 'bass') playBass(e, out, hz, t, dur, peak);
     else if (v.role === 'bell') playBell(e, out, hz, t, peak);

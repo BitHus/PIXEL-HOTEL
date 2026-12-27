@@ -21,9 +21,9 @@ export function fitSeat(): CuePart[] {
 /** An ELDER rises: a low swelling drone with a slow fifth, felt more than heard. */
 export function elderRise(): CuePart[] {
   return [
-    { t: 'tone', wave: 'sine', f0: 82, f1: 98, s: 0.9, g: 0.05 },
-    { t: 'tone', wave: 'triangle', f0: 123, f1: 147, s: 0.8, g: 0.02, delay: 0.1 },
-    { t: 'hiss', s: 0.6, g: 0.012, filter: 'lowpass', freq: 500 },
+    { t: 'tone', wave: 'sine', f0: 82, f1: 98, s: 0.9, g: 0.05, a: 0.3 },
+    { t: 'tone', wave: 'triangle', f0: 123, f1: 147, s: 0.8, g: 0.04, delay: 0.1, a: 0.3 },
+    { t: 'hiss', s: 0.6, g: 0.02, filter: 'lowpass', freq: 500, a: 0.25 },
   ];
 }
 
@@ -48,7 +48,7 @@ export function weighInMark(mark: 'bronze' | 'silver' | 'gold'): CuePart[] {
 export function streamRecede(rng: Rng): CuePart[] {
   const hz = 900 + rng() * 200;
   return [
-    { t: 'hiss', s: 0.7, g: 0.02, filter: 'bandpass', freq: 1400 },
+    { t: 'hiss', s: 0.7, g: 0.02, filter: 'bandpass', freq: 1400, a: 0.12 },
     { t: 'tone', wave: 'sine', f0: hz, f1: hz * 0.5, s: 0.09, g: 0.02, delay: 0.1 },
     { t: 'tone', wave: 'sine', f0: hz * 0.8, f1: hz * 0.4, s: 0.08, g: 0.014, delay: 0.32 },
   ];

@@ -18,14 +18,14 @@ interface StepSpec {
 
 /** The step sound per surface. */
 export const STEP_SOUND: Record<Surface, StepSpec> = {
-  grass: { filter: 'highpass', hz: 2600, flip: 400, s: 0.07, g: 0.05, knockHz: 0 },
+  grass: { filter: 'highpass', hz: 2600, flip: 400, s: 0.07, g: 0.032, knockHz: 0 },
   stone: { filter: 'bandpass', hz: 1500, flip: 200, s: 0.035, g: 0.08, knockHz: 240 },
-  wood: { filter: 'lowpass', hz: 700, flip: 120, s: 0.05, g: 0.09, knockHz: 150 },
-  dirt: { filter: 'lowpass', hz: 420, flip: 100, s: 0.06, g: 0.1, knockHz: 0 },
+  wood: { filter: 'lowpass', hz: 1000, flip: 140, s: 0.05, g: 0.1, knockHz: 230 },
+  dirt: { filter: 'lowpass', hz: 900, flip: 120, s: 0.06, g: 0.12, knockHz: 0 },
   // SQ8: the straw of the town's gate yard: a dry, brighter crunch.
   straw: { filter: 'bandpass', hz: 3600, flip: 500, s: 0.09, g: 0.06, knockHz: 0 },
   // The beach: a dry, low scuff that gives way, no knock.
-  sand: { filter: 'bandpass', hz: 620, flip: 140, s: 0.08, g: 0.09, knockHz: 0 },
+  sand: { filter: 'bandpass', hz: 760, flip: 140, s: 0.08, g: 0.11, knockHz: 0 },
 };
 
 /** The surface of a place: a room kind, 'title', 'mine', 'crypt', 'dungeon'. The realm uses 'farm' (grass) unless a block says otherwise. */

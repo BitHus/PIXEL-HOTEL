@@ -80,9 +80,9 @@ export function stoveReady(): CuePart[] {
 /** A BREW is done: two wooden knocks on the barrel and a round bubble that rises. */
 export function barrelReady(): CuePart[] {
   return [
-    { t: 'tone', wave: 'sine', f0: 210, f1: 125, s: 0.09, g: 0.07 },
-    { t: 'tone', wave: 'sine', f0: 230, f1: 135, s: 0.09, g: 0.06, delay: 0.13 },
-    { t: 'tone', wave: 'sine', f0: 170, f1: 340, s: 0.09, g: 0.035, delay: 0.3 },
+    { t: 'tone', wave: 'sine', f0: 210, f1: 125, s: 0.09, g: 0.09 },
+    { t: 'tone', wave: 'sine', f0: 230, f1: 135, s: 0.09, g: 0.085, delay: 0.13 },
+    { t: 'tone', wave: 'sine', f0: 170, f1: 340, s: 0.09, g: 0.06, delay: 0.3 },
   ];
 }
 
@@ -142,7 +142,7 @@ export function cropPluck(size: PluckSize, step: number): CuePart[] {
   return [
     { t: 'tone', wave: 'sine', f0: 95, f1: 48, s: 0.22, g: 0.08 },
     { t: 'tone', wave: 'sine', f0: 150, f1: 300, s: 0.16, g: 0.06, delay: 0.06 },
-    { t: 'hiss', s: 0.35, g: 0.03, filter: 'bandpass', freq: 900, at: 0.04 },
+    { t: 'hiss', s: 0.35, g: 0.03, filter: 'bandpass', freq: 900, at: 0.04, a: 0.08 },
   ];
 }
 
@@ -200,7 +200,7 @@ export function woodCreak(rng: Rng): CuePart[] {
   const hz = 120 + rng() * 40;
   return [
     { t: 'tone', wave: 'sawtooth', f0: hz * 1.4, f1: hz, s: 0.4, g: 0.007 },
-    { t: 'hiss', s: 0.3, g: 0.007, filter: 'bandpass', freq: 800 + rng() * 300 },
+    { t: 'hiss', s: 0.3, g: 0.007, filter: 'bandpass', freq: 800 + rng() * 300, a: 0.1 },
   ];
 }
 

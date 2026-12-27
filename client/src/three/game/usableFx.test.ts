@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getFurnitureType, isUsable, TUNES, type UseResult } from '@pixel-hotel/shared';
-import { SFX3D } from '../audio/audioMap3d.ts';
+import { CUE_SFX, SFX3D } from '../audio/audioMap3d.ts';
 import { DART_BOARD_R, dartSpot, fadeStep, feedbackOf, tuneSeconds, USE_FADE_S } from './usableFx.ts';
 
 const RESULTS: UseResult[] = [
@@ -21,7 +21,7 @@ describe('3D usable pieces feedback', () => {
   it('every use result gets a real sound (or a tune) and an effect', () => {
     for (const r of RESULTS) {
       const f = feedbackOf(r);
-      if (f.sfx) expect(SFX3D[f.sfx], r.kind).toBeDefined();
+      if (f.sfx) expect([...CUE_SFX, ...Object.keys(SFX3D)], r.kind).toContain(f.sfx);
       else expect(['music', 'mirror']).toContain(r.kind);
       expect(f.fx).toBeTruthy();
     }
