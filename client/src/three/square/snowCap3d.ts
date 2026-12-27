@@ -180,9 +180,9 @@ export function pillow(p: P, w: number, d: number, h: number, x: number, y: numb
   const ring = (k: number, up: (i: number) => number, shade: number): Dot[] =>
     Array.from({ length: n + 1 }, (_v, j) => {
       const i = j % n;
-      const a = (i / n) * Math.PI * 2 + Math.PI / n;
+      const a = (i / n) * Math.PI * 2;
       // Between a circle and the box: soft corners.
-      const q = 1 / Math.pow(Math.abs(Math.cos(a)) ** 4 + Math.abs(Math.sin(a)) ** 4, 0.25);
+      const q = 1 / Math.pow(Math.abs(Math.cos(a)) ** 7 + Math.abs(Math.sin(a)) ** 7, 1 / 7);
       return { t: j / n, x: x + Math.cos(a) * q * (w / 2) * k, y: y + up(i), z: z + Math.sin(a) * q * (d / 2) * k, shade };
     });
   const lip = ring(1.03, (i) => -h * (0.12 + 0.5 * hash2(i, seed, 5)), 0.8);

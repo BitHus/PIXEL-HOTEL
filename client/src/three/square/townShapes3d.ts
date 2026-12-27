@@ -152,8 +152,12 @@ function cornerShop(g: P, b: TownBuilding, h: HouseDims, look: FacadeLook, snow:
   const c = chimneyLocal(h, look.chimneyKind);
   painted(shell(g, 0.74, 1.1, 0.7, stone, c.x, wallH + 0.1, c.z), 'stone');
   painted(shell(g, 0.54, c.y - wallH - 1.32, 0.52, stone, c.x, wallH + 1.2, c.z), 'stone');
-  shell(g, 0.72, 0.13, 0.68, 'silver', c.x, c.y - 0.13, c.z);
-  if (snow) pillow(g, 0.82, 0.78, 0.26, c.x, c.y, c.z);
+  if (!snow) shell(g, 0.72, 0.13, 0.68, 'silver', c.x, c.y - 0.13, c.z);
+  else {
+    pillow(g, 0.82, 0.78, 0.26, c.x, c.y - 0.13, c.z);
+    tube(g, 0.1, 0.12, 0.2, 'clay', c.x, c.y, c.z);
+    plate(g, 0.13, 0.13, 'outline', c.x, c.y + 0.19, c.z, 'y');
+  }
   const z = D / 2 + 0.03;
   // The porch.
   const px = -W / 4;

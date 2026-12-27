@@ -1,7 +1,7 @@
 ## STAND 27 DEC (nakijk op code en git log, niets gespeeld; bundel f5eb72c99)
 Nieuwere speeltestlijsten staan buiten de repo (C:\Users\ajren\pixel-hotel-team). Volgens git log gerepareerd: SPEELTEST3-25dec 1, 2, 3, 5, 6, 9 (5be888876); FIXLIST-24dec-avond 1, 2, 3, 5 (e330068e6, b201e061d, 4b28b2e4d, cfe206c8a); SPEELTEST-26dec 1, 3, 4 (345434fd6, 6544b2245, 01b433f84). Niet opnieuw gespeeld.
 Open, het meest zichtbaar voor de speler:
-1. Midwinter: de grond rond de herberg is nog groen (ROADMAP EVENTS; niet in beeld nagekeken). Moet voor 5 januari live.
+1. Midwinter: de grond rond de herberg is nog groen (ROADMAP EVENTS; niet in beeld nagekeken). Moet voor 5 januari live. FIXED 27 dec (claude/sneeuwdak-27dec: witte sneeuwgrond, wintertuin, heg; in beeld nagekeken op 360 x 780; nog niet live).
 2. Smidse van dichtbij en gereedschap in rust: tweede ronde net in de bundel (f5eb72c99, 941582b5d), niet live en nog niet goedgekeurd.
 3. Herladen in mijn of crypte laadt het plein onder de run (main.ts, squareFirst / runPlace; tak claude/runherlaad-27dec bestaat).
 4. Vuurtoren: op de rand van het bordes zakt de pop naar de grond en staat in de toren (SPEELTEST3-25dec 4; southBeach.ts sinds 24 dec niet veranderd). FIXED 27 dec (claude/klein2-27dec, beachHeight gaat per vak; test, niet gespeeld).

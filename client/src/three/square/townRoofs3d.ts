@@ -223,21 +223,26 @@ export function chimney(p: THREE.Object3D, h: HouseDims, kind: ChimneyKind, snow
     tube(p, 0.07, 0.085, 0.18, 'clay', c.x + dx, y, c.z, 4);
     plate(p, 0.1, 0.1, 'outline', c.x + dx, y + 0.17, c.z, 'y');
   };
+  // Under snow: a pillow in the cap stone's place, melted open round one warm pot.
+  const cosy = (w: number, cap: number): void => {
+    pillow(p, w, w, 0.22, c.x, c.y - cap, c.z);
+    pot(0, c.y - cap + 0.12);
+  };
   if (kind === 'brick') {
     painted(boxFaces(p, 0.46, c.y - 0.1 - base, 0.46, tint('rust', 'oak', 0.4), c.x, base, c.z, [0, 1, 4, 5]), 'brick');
-    boxFaces(p, 0.54, 0.1, 0.54, 'clay', c.x, c.y - 0.1, c.z, snow ? [0, 1, 4, 5] : [0, 1, 2, 4, 5]);
-    if (snow) return void pillow(p, 0.64, 0.64, 0.24, c.x, c.y, c.z);
+    if (!snow) shell(p, 0.54, 0.1, 0.54, 'clay', c.x, c.y - 0.1, c.z);
+    if (snow) return void cosy(0.66, 0.1);
     pot(-0.11, c.y);
     pot(0.11, c.y);
   } else if (kind === 'stone') {
     boxFaces(p, 0.52, c.y - 0.07 - base, 0.52, 'silver', c.x, base, c.z, [0, 1, 4, 5]);
-    boxFaces(p, 0.64, 0.07, 0.64, capTone, c.x, c.y - 0.07, c.z, snow ? [0, 1, 4, 5] : [0, 1, 2, 4, 5]);
-    if (snow) return void pillow(p, 0.74, 0.74, 0.26, c.x, c.y, c.z);
+    if (!snow) shell(p, 0.64, 0.07, 0.64, capTone, c.x, c.y - 0.07, c.z);
+    if (snow) return void cosy(0.74, 0.07);
     pot(0, c.y);
   } else {
     painted(boxFaces(p, 0.32, c.y - 0.08 - base, 0.32, tint('clay', 'rust', 0.45), c.x, base, c.z, [0, 1, 4, 5]), 'brick');
-    boxFaces(p, 0.42, 0.08, 0.42, capTone, c.x, c.y - 0.08, c.z, snow ? [0, 1, 4, 5] : [0, 1, 2, 4, 5]);
-    if (snow) return void pillow(p, 0.5, 0.5, 0.2, c.x, c.y, c.z);
+    if (!snow) shell(p, 0.42, 0.08, 0.42, capTone, c.x, c.y - 0.08, c.z);
+    if (snow) return void cosy(0.5, 0.08);
     pot(0, c.y);
   }
 }
