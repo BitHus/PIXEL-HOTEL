@@ -29,6 +29,7 @@ import {
 } from '../config.ts';
 import type { Point, Rng } from '../types.ts';
 import { isDodgeSafe } from './combat.ts';
+import { tierTraps } from './cryptTiers.ts';
 import { floorLandmark } from './landmarkWake.ts';
 import { floorRng, type FloorPlan } from './layoutCommon.ts';
 import type { DungeonRun, SmashState } from './run.ts';
@@ -130,7 +131,7 @@ const perFloor = (list: readonly number[], floor: number): number => list[Math.m
 /**
  * The floor's traps (empty when switched off). Pure: the same plan, breakables, shrine and rng give the same traps.
  */
-export function planTraps(plan: FloorPlan, smash: SmashState | undefined, shrine: ShrineState | undefined, floor: number, rng: Rng): TrapState {
+export function planTraps(plan: FloorPlan, smash: SmashState | undefined, shrine: ShrineState | undefined, floor: number, rng: Rng, more = { spikes: 0, darts: 0 }): TrapState {
   const out: TrapState = { floor, items: [] };
   if (!TRAPS_ENABLED) return out;
   const map = plan.map;
@@ -187,7 +188,7 @@ export function planTraps(plan: FloorPlan, smash: SmashState | undefined, shrine
       darts.push(t);
     }
   });
-  for (let n = perFloor(TRAP_DARTS_PER_FLOOR, floor); n > 0 && darts.length > 0; n--) {
+  for (let n = perFloor(TRAP_DARTS_PER_FLOOR, floor) + more.darts; n > 0 && darts.length > 0; n--) {
     const i = Math.floor(rng() * darts.length);
     const t = darts.splice(i, 1)[0]!;
     if (!clear(trapCells(t))) {
@@ -205,7 +206,7 @@ export function planTraps(plan: FloorPlan, smash: SmashState | undefined, shrine
   map.rooms.forEach((rc) => {
     for (let r = rc.y; r < rc.y + rc.h; r++) for (let c = rc.x; c < rc.x + rc.w; c++) if (ok(c, r)) room.push({ c, r });
   });
-  for (let n = perFloor(TRAP_SPIKES_PER_FLOOR, floor); n > 0; n--) {
+  for (let n = perFloor(TRAP_SPIKES_PER_FLOOR, floor) + more.spikes; n > 0; n--) {
     const pool = corridor.filter((x) => clear([x]));
     const from = pool.length > 0 ? pool : room.filter((x) => clear([x]));
     if (from.length === 0) break;
@@ -217,8 +218,8 @@ export function planTraps(plan: FloorPlan, smash: SmashState | undefined, shrine
 }
 
 /** The traps of floor `floor` of a run (its own rng from the run seed and the floor; run.ts / step.ts call this). */
-export function floorTraps(seed: number, floor: number, plan: FloorPlan, smash: SmashState | undefined, shrine: ShrineState | undefined): TrapState {
-  return planTraps(plan, smash, shrine, floor, floorRng((seed ^ SALT) >>> 0, 7000 + floor));
+export function floorTraps(seed: number, floor: number, plan: FloorPlan, smash: SmashState | undefined, shrine: ShrineState | undefined, tier = 0): TrapState {
+  return planTraps(plan, smash, shrine, floor, floorRng((seed ^ SALT) >>> 0, 7000 + floor), tierTraps(tier));
 }
 
 /** One tick (ending at r.timeMs) of this floor's traps: a firing trap hurts the player it reaches (event 'trap_fire'; a roll = 'dodged'). */

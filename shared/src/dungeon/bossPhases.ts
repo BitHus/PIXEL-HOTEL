@@ -33,10 +33,11 @@ import {
   type BossMoveId,
 } from '../config.ts';
 import { lineOfSight, type NavGrid } from '../nav.ts';
-import { rngInt } from '../rng.ts';
+import { rngInt, seededRng } from '../rng.ts';
 import { enemyWindupOf } from '../skillRules.ts';
 import type { Point, Rng } from '../types.ts';
 import { isDodgeSafe } from './combat.ts';
+import { kingMixSeed } from './cryptTiers.ts';
 import { openBoss } from './fight2Packs.ts';
 import { onFloor } from './grid.ts';
 import type { DungeonRun, Enemy } from './run.ts';
@@ -80,9 +81,17 @@ export function bossPhaseOf(hp: number, maxHp: number): BossPhase {
   return 1;
 }
 
-/** The move he makes next in his phase (phase 1: the old blow). */
-export function bossNextMove(b: BossState | undefined): BossMoveId {
+const MIX: readonly BossMoveId[] = ['slam', 'rain', 'melee'];
+
+/** The move he makes next in his phase (phase 1: the old blow). `mixSeed` (crypt tier IV and up): any of his blows, never one twice in a row. */
+export function bossNextMove(b: BossState | undefined, mixSeed?: number): BossMoveId {
   if (!b || b.phase === 1) return 'melee';
+  if (mixSeed !== undefined) {
+    const rng = seededRng((mixSeed ^ (b.phase * 0x51ed27)) >>> 0);
+    let i = Math.floor(rng() * MIX.length);
+    for (let k = 0; k < b.n; k++) i = (i + 1 + Math.floor(rng() * (MIX.length - 1))) % MIX.length;
+    return MIX[i]!;
+  }
   const list = BOSS_PATTERN[b.phase];
   return list[b.n % list.length]!;
 }
@@ -184,7 +193,7 @@ export function bossTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng, hooks
   e.cooldownMs = Math.max(0, e.cooldownMs - TICK);
   const p = r.player;
   const d = Math.hypot(e.x - p.x, e.y - p.y);
-  const next = bossNextMove(b);
+  const next = bossNextMove(b, kingMixSeed(r));
   if (e.cooldownMs === 0) {
     if (next === 'rain' ? d <= BOSS_RAIN_REACH_PX && lineOfSight(grid, e, p) : d <= ATTACK_REACH) {
       startMove(r, e, b, next, rng);

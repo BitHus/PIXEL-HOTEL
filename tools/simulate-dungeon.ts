@@ -71,7 +71,9 @@ import {
 const RUNS = Number(process.argv[2] ?? 1000);
 const ROUNDS: DungeonRoundId[] = process.argv[3] ? [Number(process.argv[3]) as DungeonRoundId] : [1, 2];
 /** L7: `dodge-only` as the third argument prints just the L7 table. */
-const ONLY_DODGE = process.argv[4] === 'dodge-only' || process.argv[4] === 'crypt2-only' || process.argv[4] === 'crypt3-only' || process.argv[4] === 'caches-only' || process.argv[4] === 'runes-only' || process.argv[4] === 'depth-only' || process.argv[4] === 'elders-only' || process.argv[4] === 'elder-tier-only' || process.argv[4] === 'fight2-only';
+const ONLY_DODGE = process.argv[4] === 'dodge-only' || process.argv[4] === 'crypt2-only' || process.argv[4] === 'crypt3-only' || process.argv[4] === 'caches-only' || process.argv[4] === 'runes-only' || process.argv[4] === 'depth-only' || process.argv[4] === 'elders-only' || process.argv[4] === 'elder-tier-only' || process.argv[4] === 'fight2-only' || process.argv[4] === 'tiers-only';
+/** CRYPT TIERS: `tiers` / `tiers-only` adds the ordinary crypt against tier I to V section. */
+const TIERS_SIM = process.argv[4] === 'tiers' || process.argv[4] === 'tiers-only';
 /** C-C ELDERS: `elders` / `elders-only` adds the without / with elders section. */
 const ELDERS_SIM = process.argv[4] === 'elders' || process.argv[4] === 'elders-only';
 /** THE ELDER CRYPT (19 Dec C): `elder-tier` / `elder-tier-only` adds the normal (with elders) vs all-elder tier section. */
@@ -702,6 +704,54 @@ if (ELDER_TIER_SIM) {
       const off = cell(false);
       const on = cell(true);
       console.log(`${String(level).padEnd(8)}${pct(off.dead).padStart(12)} ${pct(on.dead).padStart(5)}   ${num(off.value).padStart(17)} ${num(on.value).padStart(6)}   ${(on.value / Math.max(1, off.value)).toFixed(3).padStart(5)}   ${on.felled.toFixed(2).padStart(17)}   ${off.xp.toFixed(0).padStart(13)} ${on.xp.toFixed(0).padStart(4)}`);
+    }
+  }
+}
+
+// ---------- CRYPT TIERS (argument `tiers`): the LIVE crypt run (bank.ts startRun's switches) ordinary vs tier I to V, for players who can
+// reach them, 500 ms bot that rolls out of every blow and one that never rolls. A fourth argument picks the levels. Gate: gems per run <= 1.15x the ordinary run (a tier never pays by the gem). ----------
+if (TIERS_SIM) {
+  const xpOfLevel = (level: number): number => {
+    let xp = 0;
+    while (levelForXp(xp) < level) xp += 5;
+    return xp;
+  };
+  const GEAR: [string, number, GearId[]][] = [['L5 iron', 5, ['iron_sword', 'iron_armor']], ['L8 iron', 8, ['iron_sword', 'iron_armor']], ['L12 iron', 12, ['iron_sword', 'iron_armor']], ['L20 mithril', 20, ['mithril_sword', 'mithril_armor']]];
+  for (const round of ROUNDS) {
+    console.log(`\n=== CRYPT TIERS, round ${round}: live crypt, no potions, no food, 500 ms bots, ${RUNS} runs per cell ===`);
+    console.log('player       bot   tier   dead   king felled   gems/run  ratio   value/run  ratio   minutes   lowest hp');
+    for (const [name, level, gear] of GEAR.filter((g) => !process.argv[5] || process.argv[5].split(',').includes(String(g[1])))) {
+     for (const rolls of [true, false]) {
+      let base = { gems: 1, value: 1 };
+      for (let tier = 0; tier <= 5; tier++) {
+        let dead = 0;
+        let king = 0;
+        let gems = 0;
+        let value = 0;
+        let ms = 0;
+        let low = 0;
+        for (let i = 0; i < RUNS; i++) {
+          let lowest = 1;
+          const rng = seededRng((i + 1) * 7 + 500);
+          let run = newRun({ seed: i + 1, round, xp: xpOfLevel(level), gear, potions: 0, dodge: true, mobs: true, life: true, runes: true, runeOneFloor: true, moodRules: true, elders: true, fight2: true, mobs2: true, duos: true, foeMoves: true, varied: true, ...(tier > 0 ? { elderTier: true, tier } : {}) });
+          const bot: BotState = { goal: null };
+          while ((run.status === 'active' || run.status === 'exit_choice') && run.timeMs < MAX_RUN_MS) {
+            const roll = rolls ? (dodgeInput(run, 500) ?? moveDodge(run, 500)) : null;
+            if (roll) bot.goal = null;
+            run = step(run, roll ? [roll] : botInputs(run, bot), 500, rng);
+            lowest = Math.min(lowest, run.player.hp / run.player.maxHp);
+          }
+          low += lowest;
+          if (run.status === 'dead') dead++;
+          if (run.bossDefeated) king++;
+          gems += run.banked.gems + run.banked.gold;
+          value += bagValue(run.banked);
+          ms += run.timeMs;
+        }
+        if (tier === 0) base = { gems: gems || 1, value: value || 1 };
+        console.log(`${name.padEnd(13)}${(rolls ? 'rolls' : 'never').padEnd(6)}${(tier === 0 ? '-' : String(tier)).padStart(3)}  ${pct(dead / RUNS)}   ${pct(king / RUNS).padStart(11)}   ${(gems / RUNS).toFixed(1).padStart(8)}  ${(gems / base.gems).toFixed(2)}   ${num(value / RUNS).padStart(9)}  ${(value / base.value).toFixed(2)}   ${(ms / RUNS / 60000).toFixed(1).padStart(7)}   ${pct(low / RUNS)}`);
+      }
+     }
     }
   }
 }

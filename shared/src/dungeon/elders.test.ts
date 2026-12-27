@@ -258,13 +258,13 @@ describe('THE ELDER CRYPT (19 Dec C): the all-elder tier', () => {
 
   it('startRun honours the ask only while the tier is open; the run keeps the mark and floor 1 is all elders', () => {
     const s = createNewPlayer();
-    const closed = startRun(s, 7, 1, undefined, [], undefined, undefined, true, true).run;
+    const closed = startRun(s, 7, 1, undefined, [], undefined, undefined, true, 1).run;
     expect(closed.elderTier).toBeUndefined();
     expect(closed.enemies.some((e) => e.elder)).toBe(false);
     const open = { ...s, player: { ...s.player, seen: addSeen(s.player.seen, enemyKey('bone_king'), 1, 1) } };
     const plain = startRun(open, 7, 1, undefined, [], undefined, undefined, true).run;
     expect(plain.elderTier).toBeUndefined();
-    const tier = startRun(open, 7, 1, undefined, [], undefined, undefined, true, true).run;
+    const tier = startRun(open, 7, 1, undefined, [], undefined, undefined, true, 1).run;
     expect(tier.elderTier).toBe(true);
     const pool = tier.enemies.filter((e) => !e.mimic && elderTypeOf(e.kind) !== null);
     expect(pool.length).toBeGreaterThan(0);
