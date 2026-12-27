@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyGains, emptyMeta, isFavourite, isNew, markSeen, nextSort, parseMeta, sortEntries, toggleFavourite, withoutFavourites } from './inventoryMeta3d.ts';
+import { applyGains, emptyMeta, isFavourite, isNew, markSeen, newIds, NEW_MAX, nextSort, parseMeta, sortEntries, toggleFavourite, withoutFavourites } from './inventoryMeta3d.ts';
 import type { InvEntry } from './inventoryModel3d.ts';
 
 const e = (id: string, count: number, over: Partial<InvEntry> = {}): InvEntry => ({ id, kind: 'material', tab: 'blocks', name: id, rank: 'common', count, hotbar: null, bagSlot: null, ...over });
@@ -54,6 +54,18 @@ describe('favourites', () => {
     expect(withoutFavourites(['dirt', 'wood'], m)).toEqual(['wood']);
     m = toggleFavourite(m, 'dirt');
     expect(withoutFavourites(['dirt', 'wood'], m)).toEqual(['dirt', 'wood']);
+  });
+});
+
+describe('HUD 27 DEC: few NEW words', () => {
+  it('only the latest new kinds say so, the next ones never come up later once the bag was seen', () => {
+    let m = applyGains(emptyMeta(), [e('dirt', 1)], true);
+    const bag = ['dirt', 'a', 'b', 'c', 'd', 'e'].map((id) => e(id, 1));
+    for (let i = 2; i <= bag.length; i++) m = applyGains(m, bag.slice(0, i));
+    expect([...newIds(m, bag)]).toEqual(['e', 'd', 'c']);
+    expect(newIds(m, bag).size).toBe(NEW_MAX);
+    for (const x of bag) m = markSeen(m, x);
+    expect(newIds(m, bag).size).toBe(0);
   });
 });
 

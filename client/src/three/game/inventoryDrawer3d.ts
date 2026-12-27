@@ -17,7 +17,7 @@ import { rarityNameEl } from '../../ui/rarityName.ts';
 import { createDrawer, inventorySpan, type Drawer } from '../core/drawer3d.ts';
 import { bagGrid, eligibleBaitFamily, type InvEntry } from './inventoryModel3d.ts';
 import {
-  applyGains, isFavourite, isNew, markSeen, META_KEY, nextSort, parseMeta, SORT_LABEL, sortEntries, toggleFavourite, type BagMeta,
+  applyGains, isFavourite, isNew, markSeen, newIds, META_KEY, nextSort, parseMeta, SORT_LABEL, sortEntries, toggleFavourite, type BagMeta,
 } from './inventoryMeta3d.ts';
 import './inventoryDrawer3d.css';
 import { EMPTY_LINES } from '../../ui/emptyLines.ts';
@@ -249,11 +249,11 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     saveMeta();
   };
 
-  /** A ribbon goes once its item was in view with the bag open: cells in the grid's window are noted, and counted as seen on close. */
+  /** NEW goes once its item was in view with the bag open: cells in the grid's window are noted, and counted as seen on close. */
   const viewed = new Set<string>();
   const noteViewed = (): void => {
     const box = grid.getBoundingClientRect();
-    for (const c of grid.querySelectorAll<HTMLElement>('.inv3d-cell.is-new')) {
+    for (const c of grid.querySelectorAll<HTMLElement>('.inv3d-cell')) {
       const r = c.getBoundingClientRect();
       const mid = (r.top + r.bottom) / 2;
       if (c.dataset.id && mid > box.top && mid < box.bottom) viewed.add(c.dataset.id);
@@ -373,8 +373,9 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     hook.setAttribute('aria-expanded', String(fishing));
     hook.classList.toggle('on', fishing || !!bagBait());
     if (picked !== null && !visible.some(e => e.id === picked)) picked = null;
+    const fresh = newIds(meta, entries);
     const cell = (e: InvEntry): HTMLElement => {
-      // SH2: a ribbon for new things, a heart for favourites, a check for what is held or worn.
+      // SH2: 'new' on the latest new things, a heart for favourites, a check for what is held or worn.
       const marks: HTMLElement[] = [];
       if (isFavourite(meta, e.id)) marks.push(badgeIcon('heart', 'Favourite'));
       if (h.equipped(e.id) || e.id === bagBait()?.dish) marks.push(badgeIcon('check', 'In use'));
@@ -386,7 +387,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       c.dataset.id = e.id;
       tipItem(c, e.id); // 3.15b: hold a cell = item card
       c.title = `${e.name} (${e.count})`;
-      if (isNew(meta, e)) {
+      if (fresh.has(e.id)) {
         c.append(el('span', 'inv3d-new', 'new'));
         c.classList.add('is-new');
       }

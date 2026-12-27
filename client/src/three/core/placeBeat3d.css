@@ -15,13 +15,14 @@
   pointer-events: auto;
 }
 
-/* The ribbon: bottom centre above the hotbar (the top belongs to the guide card and the land's arrival card), never takes taps. */
+/* The ribbon: top centre, under the guide's row (placeBeat3d.ts moves it lower under a taller card), never takes taps. HUD 27 DEC (S27b-5): at the
+   bottom it lay over your doll on the square. */
 .place-ribbon {
   position: absolute;
   left: 50%;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 132px);
+  top: calc(env(safe-area-inset-top, 0px) + 112px);
   z-index: 21;
-  transform: translate(-50%, 8px);
+  transform: translate(-50%, -8px);
   opacity: 0;
   pointer-events: none;
   transition:
@@ -29,11 +30,17 @@
     transform 220ms ease-out;
 }
 
-/* DB-4: a toast (phone: above the hotbar) never sits under the ribbon: the ribbon rides above its height. */
-@media (max-width: 680px) {
-  #ui.toast-lane .place-ribbon {
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 172px + var(--toast-lane-h, 0px)); /* CALM UI 17 Dec: the toast stands about 156 px up (it overlapped) */
+/* A wide screen has its toasts at the top centre: the name hangs under them. */
+@media (min-width: 681px) {
+  .place-ribbon {
+    top: 168px;
   }
+}
+
+/* A saved run opens over the town: its own bar says where you are. The land's 'This land is yours' card says it there. */
+body:is(.in-mine3d, .in-crypt3d) .place-ribbon,
+#ui:has(.deed3d.deed3d-on:not([hidden])) .place-ribbon {
+  visibility: hidden;
 }
 
 .place-ribbon.on {

@@ -6,7 +6,9 @@
 import * as THREE from 'three';
 import { reducedMotion } from '../kit.ts';
 import { Craft } from '../models/craft.ts';
-import { BOARD_Z, CASK, drinkY, easeGlide, foamT, glide, GRIP, INNER_H, MUG, NOZZLE_Y, overOf, STEP, type Sway, swayStep, viewOf } from './pourShot.ts';
+import { CloseLook3d, END, shader, UP } from './closeLook3d.ts';
+import { easeGlide } from './closeShot.ts';
+import { BOARD_Z, CASK, drinkY, foamT, GRIP, INNER_H, MUG, NOZZLE_Y, overOf, STEP, type Sway, swayStep, viewOf } from './pourShot.ts';
 
 export interface PourPicture {
   /** The close look is wanted. */
@@ -24,29 +26,7 @@ export interface PourPicture {
 }
 
 const V = new THREE.Vector3();
-const [EYE, LOOK, UP, FWD] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(0, 1, 0), new THREE.Vector3()];
-const [Q0, Q1] = [new THREE.Quaternion(), new THREE.Quaternion()];
 const M = new THREE.Matrix4();
-const START_FOV = 5;
-const [CANDLE, SKY] = [new THREE.Color('#fff3e6'), new THREE.Color('#dcdce2')];
-
-/** The colours below are the ones you see: no tone mapping, no lamp. */
-const END = '#include <colorspace_fragment>';
-const VERT = `varying vec3 vN; varying vec3 vP; varying vec2 vUv;
-uniform float uTilt; uniform float uH;
-void main() {
-  vUv = uv; vP = position;
-  vec3 p = position;
-  p.y += uTilt * p.x * step(0.5, uv.y) / max(uH, 0.02);
-  #ifdef USE_INSTANCING
-    vec4 w = instanceMatrix * vec4(p, 1.0); vN = normalize(normalMatrix * mat3(instanceMatrix) * normal);
-  #else
-    vec4 w = vec4(p, 1.0); vN = normalize(normalMatrix * normal);
-  #endif
-  gl_Position = projectionMatrix * modelViewMatrix * w;
-}`;
-const shader = (uniforms: Record<string, THREE.IUniform>, frag: string, o: THREE.ShaderMaterialParameters = {}): THREE.ShaderMaterial =>
-  new THREE.ShaderMaterial({ uniforms: { uTilt: { value: 0 }, uH: { value: 1 }, ...uniforms }, vertexShader: VERT, fragmentShader: `varying vec3 vN; varying vec3 vP; varying vec2 vUv;\n${frag}`, ...o });
 
 function tapAndCask(): THREE.Group {
   const g = new THREE.Group();
@@ -112,9 +92,7 @@ const PUFFS = Array.from({ length: 34 }, (_, i) => {
 const RUNS = [[1.25, 0.62, 1], [0.55, 0.36, 0.8], [2.05, 0.44, 0.7], [2.9, 0.3, 0.6], [-0.2, 0.34, 0.75]] as const;
 const DROPS = 8;
 
-export class PourScene3d {
-  readonly camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
-  readonly root = new THREE.Group();
+export class PourScene3d extends CloseLook3d {
   private readonly mug = new THREE.Group();
   private readonly handle = lever();
   private readonly drink: THREE.Mesh<THREE.CylinderGeometry, THREE.ShaderMaterial>;
@@ -125,10 +103,6 @@ export class PourScene3d {
   private readonly stream: THREE.Mesh<THREE.CylinderGeometry, THREE.ShaderMaterial>;
   private readonly green: THREE.Mesh<THREE.CylinderGeometry, THREE.ShaderMaterial>;
   private readonly sway: Sway = { a: 0, v: 0 };
-  /** 0..1 the glide. */
-  private k = 0;
-  private yaw = 0;
-  private t = 0;
   /** The stream's upper and lower end (heights in the set), and how long the tap is open or shut. */
   private flow = { top: NOZZLE_Y, foot: NOZZLE_Y, on: false, s: 0 };
   private spill = 0;
@@ -138,8 +112,7 @@ export class PourScene3d {
   private hot = 0;
 
   constructor(scene: THREE.Scene) {
-    this.root.name = 'pourSet';
-    this.root.visible = false;
+    super('pourSet', viewOf, 1.65);
     const { r, h, foot } = MUG;
     const col = { value: new THREE.Color('#e0932b') };
     const time = { value: 0 };
@@ -234,14 +207,6 @@ export class PourScene3d {
     scene.add(this.root);
   }
 
-  /** The close look is (partly) on screen: draw with `camera`. */
-  get on(): boolean {
-    return this.k > 0;
-  }
-  /** It has the whole screen. */
-  get full(): boolean {
-    return this.k >= 1;
-  }
   /** The point the hand holds the mug by, and where the other hand rests on the bar (world). */
   grip(out: THREE.Vector3): THREE.Vector3 {
     const a = Math.PI / 2 - GRIP.turn;
@@ -259,64 +224,26 @@ export class PourScene3d {
   rim(out: THREE.Vector3): THREE.Vector3 {
     return this.root.localToWorld(out.set(MUG.x, MUG.h, MUG.z));
   }
-  /** From the bar to the eye, on the ground (which walls are cut away). */
-  ground(): { x: number; z: number } {
-    return { x: Math.sin(this.yaw), z: Math.cos(this.yaw) };
-  }
-
   /** Where the doll stands while the view is close: a step back and aside (world), eased with the glide. */
   step(out: THREE.Vector3): THREE.Vector3 {
     return out.set(STEP.x, 0, STEP.z).applyAxisAngle(UP, this.yaw).multiplyScalar(easeGlide(this.k));
-  }
-
-  /** Draws with the room's candles whiter and softer (owner: no yellow cast): so near, their amber painted wood and skin one orange. Only colours and powers
-   *  of the lights that are there change, for this one draw; their number never does (that would build every material again). */
-  draw(scene: THREE.Scene, render: () => void): void {
-    const e = easeGlide(this.k);
-    const was: [THREE.Light, number, THREE.Color][] = [];
-    const signs: THREE.Object3D[] = [];
-    scene.traverse((o) => {
-      // The words on the doors hang for the room's view: so near they would be half a word behind the cask.
-      if (o.name === 'wordSign' && o.visible) signs.push(o);
-      if (!(o instanceof THREE.Light) || o.intensity === 0) return;
-      was.push([o, o.intensity, o.color.clone()]);
-      if (o instanceof THREE.PointLight) {
-        o.color.lerp(CANDLE, 0.8 * e);
-        o.intensity *= 1 - 0.5 * e;
-      } else if (o instanceof THREE.HemisphereLight) {
-        o.color.lerp(SKY, 0.75 * e);
-        o.intensity *= 1 + 0.25 * e;
-      }
-    });
-    for (const o of signs) o.visible = false;
-    render();
-    for (const o of signs) o.visible = true;
-    for (const [l, i, c] of was) {
-      l.intensity = i;
-      l.color.copy(c);
-    }
   }
 
   /** Puts the set on the bar at `at`, with its front to the doll. */
   place(at: THREE.Vector3, doll: THREE.Vector3): void {
     const [dx, dz] = [doll.x - at.x, doll.z - at.z];
     this.yaw = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? Math.PI / 2 : -Math.PI / 2) : dz > 0 ? 0 : Math.PI;
-    this.root.position.copy(at);
-    this.root.rotation.y = this.yaw;
-    this.root.updateMatrixWorld(true);
+    this.put(at);
   }
 
   /** One frame: what the pour looks like now. */
   update(dt: number, p: PourPicture): void {
     const still = reducedMotion();
-    this.k = glide(this.k, p.open, dt, still);
-    this.root.visible = this.k > 0;
-    this.root.scale.setScalar(Math.min(1, 0.6 + this.k * 1.6));
+    this.glideTo(p.open, dt, still);
     if (!this.on) {
       this.shownMug = -1;
       return;
     }
-    this.t += dt;
     if (p.mug !== this.shownMug) {
       // The full one is on your tray, an empty glass comes under the tap.
       this.fresh = this.shownMug === -1 || still ? 1 : 0;
@@ -433,35 +360,5 @@ export class PourScene3d {
     g.material.uniforms.uHot!.value = this.hot;
     this.pull += ((p.running ? 1 : 0) - this.pull) * (still ? 1 : Math.min(1, dt * 24));
     this.handle.rotation.set(0.95 * this.pull, 0, 0);
-  }
-
-  /** After the room's camera moved: the lens between its view and the close one. */
-  aim(from: THREE.OrthographicCamera, w: number, h: number): void {
-    const cam = this.camera;
-    const e = easeGlide(this.k);
-    const v = viewOf(w, h);
-    this.root.localToWorld(EYE.set(...v.eye));
-    this.root.localToWorld(LOOK.set(...v.look));
-    const dist1 = EYE.distanceTo(LOOK);
-    Q1.setFromRotationMatrix(M.lookAt(EYE, LOOK, UP));
-    // The room's view has no perspective: a very long lens from far away looks the same, and from there it flies in.
-    from.updateMatrixWorld();
-    Q0.setFromRotationMatrix(from.matrixWorld);
-    FWD.set(0, 0, -1).applyQuaternion(Q0);
-    const [from0, axis] = [V.setFromMatrixPosition(from.matrixWorld), FWD];
-    const start = from0.addScaledVector(axis, LOOK.clone().sub(from0).dot(axis)).addScaledVector(UP.clone().applyQuaternion(Q0), (from.top + from.bottom) / 2 / from.zoom);
-    const rad = Math.PI / 180;
-    const h0 = (from.top - from.bottom) / from.zoom;
-    const h1 = 2 * dist1 * Math.tan((v.fov / 2) * rad);
-    cam.fov = START_FOV + (v.fov - START_FOV) * e;
-    cam.aspect = w / h;
-    const dist = (h0 * (h1 / h0) ** e) / (2 * Math.tan((cam.fov / 2) * rad));
-    cam.quaternion.slerpQuaternions(Q0, Q1, e);
-    cam.position.copy(start.lerp(LOOK, e)).addScaledVector(FWD.set(0, 0, -1).applyQuaternion(cam.quaternion), -dist);
-    // What stands behind the doll (a wall, the shelves) never comes between.
-    cam.near = Math.max(0.62, dist - 45 * (1 - e) - 1.65);
-    cam.far = dist + 60;
-    cam.updateProjectionMatrix();
-    cam.updateMatrixWorld();
   }
 }

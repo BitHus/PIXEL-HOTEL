@@ -75,6 +75,13 @@ export function isNew(meta: Pick<BagMeta, 'seen'>, e: Pick<InvEntry, 'id' | 'cou
   return e.count > 0 && meta.seen[e.id] === 0;
 }
 
+/** HUD 27 DEC (tester: after one evening nearly every cell wore a ribbon): only the latest few new kinds say so. */
+export const NEW_MAX = 3;
+export function newIds(meta: Pick<BagMeta, 'seen' | 'stamp'>, entries: readonly Pick<InvEntry, 'id' | 'count'>[]): Set<string> {
+  const fresh = entries.filter((e) => isNew(meta, e)).sort((a, b) => (meta.stamp[b.id] ?? 0) - (meta.stamp[a.id] ?? 0));
+  return new Set(fresh.slice(0, NEW_MAX).map((e) => e.id));
+}
+
 /** The item was looked at: it is no longer new. */
 export function markSeen(meta: BagMeta, e: Pick<InvEntry, 'id' | 'count'>): BagMeta {
   if (meta.seen[e.id] === e.count) return meta;

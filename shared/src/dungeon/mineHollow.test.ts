@@ -92,11 +92,14 @@ describe('BIG-MINE-1 LANTERN HOLLOW: the floor', () => {
       for (const cell of [...hollow.lanterns, hollow.chest, h.ladder]) expect(touches(open, cell, h.map.cols), `seed ${seed} cell ${cell}`).toBe(true);
     }
   });
-  it('the HUD word counts lit lanterns, then says the chest is open', () => {
+  it('the HUD word counts lit lanterns, then what to do with the open chest', () => {
     const d = generateHollow(5).dig;
     const n = d.hollow!.lanterns.length;
     expect(hollowLabel(d)).toBe(`lanterns ${hollowLit(d).filter(Boolean).length}/${n}`);
-    expect(hollowLabel({ ...d, hollow: { ...d.hollow!, open: true } })).toBe('chest open');
+    expect(hollowLabel({ ...d, hollow: { ...d.hollow!, open: true } })).toBe('dig the chest');
+    const taken = d.kinds.slice();
+    taken[d.hollow!.chest] = '';
+    expect(hollowLabel({ kinds: taken, hollow: { ...d.hollow!, open: true } })).toBe('chest empty');
     expect(hollowLabel(undefined)).toBeNull();
     expect(hollowTap(d, d.hollow!.chest)).toBeNull();
   });

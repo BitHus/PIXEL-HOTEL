@@ -33,6 +33,20 @@ export function frogSeat(target: XZ, player: XZ, gap: number = FROG_SEAT_GAP): X
   return { x: target.x + dx * k, z: target.z + dz * k };
 }
 
+/** On screen the frog covers a doll, or sits hidden behind it, this near sideways and this far in front of or behind it (units). */
+export const FROG_CROWD_SIDE = 0.95;
+export const FROG_CROWD_FRONT = 1.6;
+export const FROG_CROWD_BACK = 1.9;
+
+/** HUD 27 DEC (tester: he sat on or behind the doll and in front of guests): true when a frog at `p` and a doll at `who` overlap in the
+ *  picture. `cam` = the direction on the floor from the room to the camera (length 1). */
+export function frogCrowds(p: XZ, who: XZ, cam: XZ): boolean {
+  const dx = p.x - who.x;
+  const dz = p.z - who.z;
+  const front = dx * cam.x + dz * cam.z;
+  return Math.abs(dx * cam.z - dz * cam.x) < FROG_CROWD_SIDE && front < FROG_CROWD_FRONT && front > -FROG_CROWD_BACK;
+}
+
 /** Where it pops up: beside the player, a little toward the target (so the first hop already goes the right way). */
 export function frogStart(player: XZ, seat: XZ): XZ {
   const dx = seat.x - player.x;

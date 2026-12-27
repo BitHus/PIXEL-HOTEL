@@ -58,6 +58,7 @@ import { setupWishGroup3d } from './wishGroup3d.ts';
 import { createPour3d } from './pour3d.ts';
 import { TAP } from '../models/stations.ts';
 import { LINEN } from '../people/look3d.ts';
+import type { CloseLook3d } from './closeLook3d.ts';
 import { PourScene3d } from './pourScene3d.ts';
 import { drawnWorld } from '../drawn/scene.ts';
 import { outsideNow } from '../game/outsideNow.ts';
@@ -742,6 +743,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   /** The close look over the doll's shoulder (27 Dec); its materials are made ready while nothing happens yet. */
   const pourScene = new PourScene3d(h.scene);
   let pourStand: THREE.Object3D | null = null;
+  const closeLook = (): CloseLook3d | null => (pourScene.on ? pourScene : stir.scene.on ? stir.scene : null);
   // POUR AT THE TAP (26 Dec): a tap on a filled tap goes there and pours; on an empty one it opens the slots with your bag under them.
   function standAt(uid: number, slot?: number): { x: number; y: number; foot: number } | null {
     const top = room.topOf(uid);
@@ -914,7 +916,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     return { skin: paletteColor(l.skin[0]), shirt: l.top === LINEN ? '#e8dcc0' : paletteColor(l.topColor[0]) };
   };
   const stir = setupStir3d({
-    api, ui: h.ui, store, room, me, particles: h.particles, storage: h.storage, toScreen: h.toScreen,
+    api, ui: h.ui, scene: h.scene, store, room, me, storage: h.storage, toScreen: h.toScreen,
     busy: () => h.panels.open !== null || pour.waiting || roomNow().id !== store.view.roomId
       || h.ui.classList.contains('away-from-tavern') || document.body.classList.contains('in-realm3d'),
     walkTo: (stove, arrived) => walkNear(stove, STOVE_REACH_PX, 'stove', arrived),
@@ -1243,16 +1245,23 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     /** The chopping tables that help a cooking stove now (room/stationWork3d.ts). */
     prepping: (): ReadonlySet<number> => new Set([...(prep ?? [])].filter(([, l]) => l.mark).map(([uid]) => uid)),
     /** SLOT + BAG: a hold or right-click on a station (tap stand, casks) opens its slots. */
-    /** The close look at the tap: its camera while it is (partly) on screen, after the room's camera moved this frame. */
+    /** The close look (at the tap or the pan): its camera while it is (partly) on screen, after the room's camera moved this frame. */
     eye(from: THREE.OrthographicCamera): THREE.Camera | null {
-      if (!pourScene.on || room.room.id !== store.view.roomId) return null;
-      pourScene.aim(from, innerWidth, innerHeight);
-      return pourScene.camera;
+      const look = closeLook();
+      if (!look || room.room.id !== store.view.roomId) return null;
+      look.aim(from, innerWidth, innerHeight);
+      return look.camera;
     },
-    eyeGround: () => (pourScene.on ? pourScene.ground() : null),
-    drawEye: (render: () => void) => pourScene.draw(h.scene, render),
-    /** Everything the close look needs is on the graphics card before the first pour. */
-    warmPour: (warm: (o: THREE.Object3D) => void) => warm(pourScene.root),
+    eyeGround: () => closeLook()?.ground() ?? null,
+    drawEye: (render: () => void) => (closeLook() ? closeLook()!.draw(h.scene, render) : render()),
+    /** Everything the close looks need is on the graphics card before the first pour or stir. */
+    warmPour: (warm: (o: THREE.Object3D) => void) => [pourScene, stir.scene].forEach((s) => warm(s.root)),
+    /** A close look has the screen: the tap or the pan. */
+    get closeUp(): boolean {
+      return pour.closeUp || stir.close;
+    },
+    /** The range you stir at close by (room/stationWork3d.ts). */
+    stirring: () => stir.panOn,
     slotsAt(at: { x: number; y: number }, ray: THREE.Raycaster): boolean {
       if (roomNow().id === store.view.roomId && !h.ui.classList.contains('away-from-tavern')) {
         const spot = tapAt(at);
@@ -1364,6 +1373,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     tapOrderDisc(id: number): void {
       if (guests.shown && room.room.kind === 'shop') tapGuest(id, true);
     },
+    guestSpots: () => guests.spots(),
     /** Head of the guest the first-steps pointer means: one the tray can serve, else one with an open order (null = none). */
     guideGuest(): THREE.Vector3 | null {
       const ready = panels.readyGuests[0];
@@ -1505,7 +1515,6 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       armPour();
       pour.update();
       panels.frame();
-      stir.update();
       drawMarks();
       const ps = pour.state;
       const stand = ps ? room.model(ps.standUid) : undefined;
@@ -1529,6 +1538,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         const down = pourScene.tray(LEVER);
         me.trayGroup.position.lerp(me.c.root.worldToLocal(LEVER), down);
       } else if (!pourScene.on && me.c.gestureNow === 'pour') me.c.gesture(null);
+      stir.update(dt);
       if (room.room.kind !== 'cellar') casks.update(dt);
       fx.update(dt, t, null);
       night.update(dt);

@@ -309,26 +309,19 @@
   font-size: 13px;
 }
 
-/* SH2: slot badges. Top-left = hotbar key, bottom-right = count, top-right = NEW ribbon, bottom-left = heart / check. */
+/* SH2: slot badges. Top-left = hotbar key, bottom-right = count, bottom-left = the word 'new' (the latest three). */
 #ui .inv3d-cell {
   overflow: hidden;
 }
 #ui .inv3d-new {
   position: absolute;
-  top: 6px;
-  right: -14px;
-  width: 44px;
-  padding: 1px 0;
-  transform: rotate(45deg);
-  background: #e43b44;
-  color: #fff;
+  left: 3px;
+  bottom: 3px;
+  color: var(--ui-accent, #feae34);
   font-family: var(--font), sans-serif;
-  font-size: 9px;
-  line-height: 10px;
-  letter-spacing: 0.5px;
-  text-align: center;
-  text-transform: uppercase;
-  box-shadow: 0 1px 0 #181425;
+  font-size: var(--fs-2xs);
+  line-height: 1;
+  text-shadow: var(--ui-hud-text-shadow, 0 1px 0 #181425, 1px 0 0 #181425, 0 -1px 0 #181425, -1px 0 0 #181425);
   pointer-events: none;
 }
 #ui .inv3d-badge {

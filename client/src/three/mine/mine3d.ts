@@ -747,7 +747,7 @@ export function setupMine3d(h: Mine3dHooks) {
         haptic('break');
         const h = r.dig?.hollow;
         if (h) fx.sparkle((h.chest % r.map.cols) + 0.5, 0.6, Math.floor(h.chest / r.map.cols) + 0.5, hex('gold'), 24, 1.2);
-        toast("Every lantern burns! The miners' chest clicks open.");
+        toast('Every lantern burns, the chest is open! Dig it to take what is inside.');
       } else if (e.t === 'hollow_locked') {
         faceCell(e.cell);
         toast("The miners' chest is locked. Light every lantern first.");

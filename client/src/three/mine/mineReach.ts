@@ -65,7 +65,7 @@ export function aheadDig(run: DungeonRun, seen: ReadonlySet<number>, from: { x: 
       const cell = diggableCell(run, r * run.map.cols + c, seen);
       if (cell === null) continue;
       const kind = run.dig!.kinds[cell]!;
-      if (kind === 'lantern_dark' || kind === 'lantern_lit' || kind === 'hollow_chest' || (kind !== '' && getMineBlock(kind).hard && !run.player?.minesMithril)) continue;
+      if (kind === 'lantern_dark' || kind === 'lantern_lit' || (kind === 'hollow_chest' && !run.dig!.hollow?.open) || (kind !== '' && getMineBlock(kind).hard && !run.player?.minesMithril)) continue;
       const x = (c + 0.5) * DUNGEON_BLOCK - from.x;
       const y = (r + 0.5) * DUNGEON_BLOCK - from.y;
       const far = Math.hypot(x, y);
