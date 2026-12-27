@@ -729,7 +729,8 @@ function kill(r: DungeonRun, e: Enemy, rng: Rng): void {
   if (e.elder) noteElder(r, e.kind, true); // BOOK ELDERS: felled
   gainRunXp(r, xp);
   if (e.mimic) addLoot(r, rollLoot(getLootTable('golden_chest'), rng));
-  if (e.kind === 'bone_king') addLoot(r, rollLoot(getLootTable('boss'), rng));
+  // Both boss rolls are banked immediately below, even when the carried bag is full.
+  if (e.kind === 'bone_king') putIn(r, rollLoot(getLootTable('boss'), rng), Infinity);
   // The enemy's own drop table (step 9e): RARE_DROP_CHANCE per kill, and the table decides the
   // rank. The Bone King always drops. No such drops in the mine (step 9c): there only the M-G mine find below.
   // OB-8: it lands on the ground at the enemy (the boss's goes in at once: its bag is banked in this step).
@@ -738,7 +739,7 @@ function kill(r: DungeonRun, e: Enemy, rng: Rng): void {
   // C-C: an elder always drops a find from its kind's table (items only; its gem roll below is the kind's usual one).
   if (!bit && r.place === 'crypt' && (e.kind === 'bone_king' || elderOf(e) !== null || rng() < RARE_DROP_CHANCE + (moodRuleOf(r)?.dropChancePlus ?? 0))) {
     const drop = rollLoot(getLootTable(type), rng);
-    if (e.kind === 'bone_king') addLoot(r, drop);
+    if (e.kind === 'bone_king') putIn(r, drop, Infinity);
     else dropLoot(r, drop, e);
   }
   // M-G: a mine critter may drop ONE mine find (bone, crystal, the band's block) on the ground; a hash roll, no rng drawn.

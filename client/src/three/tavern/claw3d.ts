@@ -8,6 +8,7 @@
 // Closing the panel mid-try plays the try at the times reached (no free practice). A tap skips the motion. Rendering only, no rules.
 import * as THREE from 'three';
 import { DOLL_LIGHT } from '../core/dollLight.ts';
+import { disposeOwn } from '../core/disposeTree.ts';
 import {
   clawRailX,
   clawRailZ,
@@ -44,6 +45,19 @@ export interface Claw3dHooks {
   popups: GainPopups;
   /** The bag changed (a prize came in). */
   bagChanged?(): void;
+}
+
+/** Only the rings and filler buffers belong to this pile. Furniture models and filler materials are shared. */
+export function clearPile(pile: THREE.Group, rings: THREE.Mesh[]): void {
+  rings.forEach(disposeOwn);
+  rings.length = 0;
+  for (const o of pile.children) {
+    if (o instanceof THREE.InstancedMesh) {
+      o.dispose();
+      o.geometry.dispose();
+    }
+  }
+  pile.clear();
 }
 
 /** Units per case cell in the close-up scene. */
@@ -108,6 +122,7 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 40);
   const pile = new THREE.Group();
+  const rings: THREE.Mesh[] = [];
   const claw = new THREE.Group();
   let head = clawHead(matLook('silver', { rough: 0.3, metal: 0.6 }));
   const steel = matLook('steel', { rough: 0.4, metal: 0.6 });
@@ -322,12 +337,12 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
     const m = new THREE.Mesh(new THREE.RingGeometry(Math.max(0.001, r * S - width), Math.max(0.002, r * S), 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
     m.rotation.x = -Math.PI / 2;
     m.position.y = 0.006;
+    rings.push(m);
     return m;
   };
 
   function buildPile(): void {
-    for (const o of pile.children) if (o instanceof THREE.InstancedMesh) o.geometry.dispose();
-    pile.clear();
+    clearPile(pile, rings);
     prizeObjs.clear();
     if (!v) return;
     // A plump pile (decor, never a prize): bright filler balls everywhere EXCEPT inside a prize's reach ring and the chute,

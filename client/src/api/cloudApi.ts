@@ -16,6 +16,7 @@ export type CloudApiResult<T> = { ok: true; value: T } | { ok: false; error: Clo
 export interface CloudApi {
   /** True when a session is stored (signed in through the Account section). */
   signedIn(): boolean;
+  giftAccount(): Promise<{ tag: string; current(): boolean } | null>;
   myRooms(): Promise<CloudApiResult<ShareRow[]>>;
   share(req: ShareRequest): Promise<CloudApiResult<ShareRow>>;
   publicRooms(page: number, sort: 'new' | 'stars'): Promise<CloudApiResult<PublicRoomsPage>>;
@@ -90,6 +91,21 @@ export function createCloudApi(cfg: CloudConfig, storage: SaveStorage, fetchFn: 
 
   return {
     signedIn: () => token() !== null,
+    async giftAccount() {
+      try {
+        const raw = storage.get(CLOUD_SESSION_KEY);
+        if (!raw) return null;
+        const s = JSON.parse(raw);
+        if (s.guest || typeof s.token !== 'string' || !s.token || typeof s.username !== 'string' || !s.username) return null;
+        // Keep both the login name and session token out of the game save.
+        const bytes = new TextEncoder().encode('gift:' + s.username.toLowerCase());
+        const digest = await crypto.subtle.digest('SHA-256', bytes);
+        const tag = Array.from(new Uint8Array(digest, 0, 12), n => n.toString(16).padStart(2, '0')).join('');
+        return { tag, current: () => token() === s.token };
+      } catch {
+        return null;
+      }
+    },
     async myRooms() {
       const r = await call(API_PATHS.roomsMine, 'GET', undefined, (b): b is { rooms: ShareRow[] } => isObj(b) && Array.isArray(b.rooms) && b.rooms.every(isShareRow));
       return r.ok ? { ok: true, value: r.value.rooms } : r;

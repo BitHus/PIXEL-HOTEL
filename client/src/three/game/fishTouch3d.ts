@@ -106,7 +106,9 @@ export function createFishTouch(ui: HTMLElement, h: { onHold(on: boolean): void;
   let sayTimer = 0;
   let hideTimer = 0;
   let calmTimer = 0;
-  let holding = false;
+  let grip: number | null = null;
+  let spaceHeld = false;
+  let waterHeld = false;
   /** Pressed anywhere (the panel, the water, Space): what the reel shows. */
   let pressed = false;
   let angle = 0;
@@ -148,33 +150,42 @@ export function createFishTouch(ui: HTMLElement, h: { onHold(on: boolean): void;
     } else hideTimer = window.setTimeout(() => (root.hidden = true), SLIDE_MS);
     root.classList.toggle('up', on);
   };
-  const press = (on: boolean): void => {
+  const syncHold = (): void => {
+    const on = grip !== null || spaceHeld || waterHeld;
+    if (pressed === on) return;
     pressed = on;
     root.classList.toggle('held', on);
-  };
-  const hold = (on: boolean): void => {
-    if (on === holding || (on && phase !== 'bite' && phase !== 'reel')) return;
-    holding = on;
-    press(on);
     h.onHold(on);
+  };
+  const reset = (): void => {
+    grip = null;
+    spaceHeld = waterHeld = false;
+    syncHold();
   };
   // The whole panel is the reel's: a thumb beside the drum counts too.
   root.addEventListener('pointerdown', (e) => {
-    if (stop.contains(e.target as Node)) return;
+    if (grip !== null || (phase !== 'bite' && phase !== 'reel') || stop.contains(e.target as Node)) return;
     e.preventDefault();
     root.setPointerCapture?.(e.pointerId);
-    hold(true);
+    grip = e.pointerId;
+    syncHold();
   });
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) root.addEventListener(type, () => hold(false));
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) root.addEventListener(type, (e) => {
+    if (e.pointerId !== grip) return;
+    grip = null;
+    syncHold();
+  });
   root.addEventListener('contextmenu', (e) => e.preventDefault());
   const key = (e: KeyboardEvent, on: boolean): void => {
-    if (!up || e.key !== ' ' || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
-    if (!e.repeat) hold(on);
+    if (e.key !== ' ' || (on ? !up || e.ctrlKey || e.metaKey || e.altKey || typing(e) : !spaceHeld)) return;
     e.preventDefault();
+    if (e.repeat) return;
+    spaceHeld = on;
+    syncHold();
   };
   window.addEventListener('keydown', (e) => key(e, true));
   window.addEventListener('keyup', (e) => key(e, false));
-  window.addEventListener('blur', () => hold(false));
+  window.addEventListener('blur', reset);
   drawSpool();
 
   return {
@@ -182,6 +193,7 @@ export function createFishTouch(ui: HTMLElement, h: { onHold(on: boolean): void;
     /** A line is out (the HUD steps aside, no panel yet) or in; `landed` = the catch card comes next, the HUD waits for it. */
     show(on: boolean, landed = false): void {
       window.clearTimeout(calmTimer);
+      reset();
       if (on) {
         ui.classList.add('fishing');
         prepare();
@@ -191,8 +203,6 @@ export function createFishTouch(ui: HTMLElement, h: { onHold(on: boolean): void;
         root.classList.remove('landed');
         return;
       }
-      hold(false);
-      press(false);
       speak('');
       phase = 'done';
       root.classList.toggle('landed', landed);
@@ -230,7 +240,13 @@ export function createFishTouch(ui: HTMLElement, h: { onHold(on: boolean): void;
       fish.classList.toggle('chest', tier !== null);
     },
     /** A press on the water turns the reel too. */
-    pressed: press,
+    water(on: boolean): void {
+      waterHeld = on;
+      syncHold();
+    },
+    get pressed(): boolean {
+      return pressed;
+    },
     /** One frame of the lane and the bars (positions in bar units). */
     reel(r: ReelLook): void {
       if (laneW <= 0) measure();

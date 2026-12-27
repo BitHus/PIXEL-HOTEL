@@ -13,7 +13,26 @@ const SIZE = 96;
 let sizeNow = SIZE;
 
 let r: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.OrthographicCamera } | null = null;
-const cache = new Map<string, string>();
+
+/** Map iteration starts with the least recently viewed picture. Images already on screen keep their own src. */
+export class ThumbCache {
+  private readonly urls = new Map<string, string>();
+  constructor(private readonly limit: number) {}
+
+  get(key: string): string | undefined {
+    const url = this.urls.get(key);
+    if (url !== undefined) this.set(key, url);
+    return url;
+  }
+
+  set(key: string, url: string): void {
+    this.urls.delete(key);
+    this.urls.set(key, url);
+    if (this.urls.size > this.limit) this.urls.delete(this.urls.keys().next().value!);
+  }
+}
+
+const cache = new ThumbCache(200);
 
 function setup(): NonNullable<typeof r> {
   if (r) return r;

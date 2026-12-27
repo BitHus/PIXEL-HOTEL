@@ -50,6 +50,12 @@ export function parseGiftItem(v: unknown): GiftItem | null {
 
 export const isGiftKey = (v: unknown): v is string => typeof v === 'string' && KEY_RE.test(v);
 
+// New keys prefix the original 16 random characters with a 24-character account tag.
+// Older saves have no sender information and retain their original retry and cap behaviour.
+export function giftForAccount(key: string, tag: string): boolean {
+  return key.length !== 40 || key.startsWith(tag);
+}
+
 /** The rank and name of a gift item. */
 export function giftFacts(item: GiftItem): { name: string; rank: Rank } | null {
   try {
@@ -111,7 +117,8 @@ export function giftsSentToday(state: GameState, at: number): number {
 export function takeGift(state: GameState, item: GiftItem, to: string, key: string, at: number): GameState | null {
   if (giftBlocked(item) || !isGiftKey(key) || typeof to !== 'string' || to.length === 0 || to.length > 24) return null;
   const g = giftsOf(state);
-  if (g.out.some((o) => o.key === key) || g.out.length >= GIFT_DAILY_MAX) return null;
+  const tag = key.length === 40 ? key.slice(0, 24) : '';
+  if (g.out.some((o) => o.key === key) || g.out.filter(o => giftForAccount(o.key, tag)).length >= GIFT_DAILY_MAX) return null;
   let next: GameState | null;
   if (item.kind === 'material') next = applyChange(state, { reason: 'gift', materials: { [item.id]: -1 }, note: 'gift_out' }, at);
   else {

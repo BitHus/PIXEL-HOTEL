@@ -1129,7 +1129,8 @@ export function catchUpTavern(state: GameState, w: TavernWorld, at: number, rng:
   }
   s = withTavern(s, { guests: kept });
   const gap = Math.max(0, at - state.tavern.updatedAt);
-  const span = state.tavern.closed === true ? 0 : Math.min(gap, offlineMaxMsOf(bonusesOf(state.player))); // OA-14: closed = nobody came while away
+  const closed = state.tavern.closed === true;
+  const span = closed ? 0 : Math.min(gap, offlineMaxMsOf(bonusesOf(state.player)));
   const ramp = rampOf(state);
   const rampOn = w.guestRamp ?? GUEST_RAMP_ENABLED;
   const interval = guestIntervalScaled(guestIntervalMs(tavernAppeal(w.room, w.items, w.attached, bonusesOf(state.player), gardenAppeal(state.realm)), rampIntervalBase(ramp.renown, rampOn)), bonusesOf(state.player));
@@ -1143,7 +1144,8 @@ export function catchUpTavern(state: GameState, w: TavernWorld, at: number, rng:
   let arrived = 0;
   let id = s.tavern.nextGuestId;
   const waitsForMenu = w.waitForMenu ?? GUESTS_WAIT_FOR_MENU;
-  while (t + wait <= span) {
+  // A guest may already be due at t = 0 when the sign closes.
+  while (!closed && t + wait <= span) {
     // Owner 4 Dec: nothing can be ordered (nothing restocks while away): nobody more comes, the clock waits at 0 (serveReady.ts).
     if (waitsForMenu && menuOffers(s).length === 0) {
       t = span;

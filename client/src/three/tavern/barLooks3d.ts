@@ -3,6 +3,7 @@
 // menu rows; the meshes follow the stand and bar pieces (position, facing) and are rebuilt when those move or the numbers change.
 import * as THREE from 'three';
 import { isDrinkId, TAP_SLOTS, type FurnitureItem, type MaterialId, type MenuRowView, type TavernView } from '@pixel-hotel/shared';
+import { disposeGeometry } from '../core/disposeTree.ts';
 import { YAW } from '../core/facing.ts';
 import { itemColor } from '../core/itemColor.ts';
 import { mat, U } from '../kit.ts';
@@ -52,6 +53,7 @@ export class BarLooks3d {
   }
 
   clear(): void {
+    disposeGeometry(this.group);
     this.group.clear();
     this.key = '';
   }
@@ -68,8 +70,8 @@ export class BarLooks3d {
       bottles,
     ]);
     if (key === this.key) return;
+    this.clear();
     this.key = key;
-    this.group.clear();
     for (const s of stands) this.addGauges(s, view);
     this.addBottles(bars, bottles);
   }

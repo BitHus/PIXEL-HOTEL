@@ -7,7 +7,7 @@
 // HOOK (artist / ui): Lantern Dark .ui-panel + classes gf3d-* (gifts3d.css); a gift line carries data-rank.
 import './onlineCards3d.css';
 import './gifts3d.css';
-import { giftErrorText, giftFacts, newGiftKey, type GameAPI, type GiftItem, type GiftView } from '@pixel-hotel/shared';
+import { giftErrorText, giftFacts, giftForAccount, newGiftKey, type GameAPI, type GiftItem, type GiftView } from '@pixel-hotel/shared';
 import type { CloudApi } from '../../api/cloudApi.ts';
 import { el, textButton } from '../../ui/dom.ts';
 import { furnitureIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
@@ -120,26 +120,38 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
 
   /** Sends one pending gift (first time or again); settles it on a final answer. */
   async function deliver(key: string, to: string, item: GiftItem, first: boolean): Promise<void> {
+    const mine = account;
+    const sender = await d.cloud.giftAccount();
+    if (mine !== account || !sender || !giftForAccount(key, sender.tag) || !sender.current()) return;
     const r = await d.cloud.giftSend(to, item, key);
     if (r.ok) {
       await d.api.giftSettle(key, true);
+      if (mine !== account || !sender.current()) return;
       sentToday++;
       if (first) d.toast(`Your gift is on its way to ${to}`);
       return;
     }
     if (sendOutcome(r.error) === 'retry') {
-      if (first) d.toast('No connection: the gift goes out later.');
+      if (first && mine === account && sender.current()) d.toast('No connection: the gift goes out later.');
       return;
     }
     await d.api.giftSettle(key, false);
+    if (mine !== account || !sender.current()) return;
     d.toast(`${giftErrorText(r.error)}. ${giftName(item)} is back in your bag`);
   }
 
   async function pickFor(name: string): Promise<void> {
+    const mine = account;
     await refresh(performance.now());
+    if (mine !== account) return;
     if (!serverOn) return d.toast(giftErrorText('off'));
-    if (sentToday >= 1 || (await d.api.giftsOut()).length > 0) return d.toast(giftErrorText('daily_cap'));
+    const sender = await d.cloud.giftAccount();
+    const pending = await d.api.giftsOut();
+    if (mine !== account) return;
+    if (!sender?.current()) return d.toast(giftErrorText('blocked'));
+    if (sentToday >= 1 || pending.some(o => giftForAccount(o.key, sender.tag))) return d.toast(giftErrorText('daily_cap'));
     const items = await d.api.giftable();
+    if (mine !== account || !sender.current()) return;
     const p = frame(`A gift for ${name}`);
     p.append(el('div', 'gf3d-note', 'One common thing from your bag. One gift a day. They open it or send it back.'));
     if (items.length === 0) p.append(el('div', 'gf3d-note', 'Nothing in your bag can be a gift yet (common things only).'));
@@ -148,7 +160,9 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
       // A tile: the bag icon in its rank frame over the name (the accessible name stays the thing's name).
       const b = el('button', 'btn gf3d-pick');
       b.type = 'button';
-      b.addEventListener('click', () => confirm(name, item));
+      b.addEventListener('click', () => {
+        if (mine === account && sender.current()) confirm(name, item, sender.tag);
+      });
       b.dataset.rank = giftFacts(item)?.rank ?? 'common';
       b.setAttribute('aria-label', giftName(item));
       b.append(giftIcon(item), el('span', 'gf3d-pick-name', giftName(item)));
@@ -157,7 +171,8 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
     p.append(list);
   }
 
-  function confirm(name: string, item: GiftItem): void {
+  function confirm(name: string, item: GiftItem, tag: string): void {
+    const mine = account;
     const p = frame('Send this gift?');
     p.append(line(item, `${giftName(item)} to ${name}`));
     const acts = el('div', 'gf3d-acts');
@@ -166,7 +181,9 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
         if (busy) return;
         busy = true;
         try {
-          const key = newGiftKey(Math.random);
+          const sender = await d.cloud.giftAccount();
+          if (mine !== account || sender?.tag !== tag || !sender.current()) return;
+          const key = tag + newGiftKey(Math.random);
           if (!(await d.api.giftTake(item, name, key))) return d.toast(giftErrorText('blocked'));
           close();
           await deliver(key, name, item, true);

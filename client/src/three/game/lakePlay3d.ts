@@ -21,6 +21,7 @@ import { topMark } from '../audio/dayCues3d.ts';
 import { HoldControl } from '../../input/holdControl.ts';
 import { fishNeed, fishSupper } from '../../ui/fishSupper.ts';
 import { createFishTouch } from './fishTouch3d.ts';
+import { createLakeClock } from './lakeClock.ts';
 import { tapOnPlane } from './tapPlane.ts';
 import { createReelTrack, type ReelLook } from './fishReel.ts';
 import { anglerPose, lineRed, lineTight, type AnglerPhase } from './fishCue.ts';
@@ -167,7 +168,7 @@ export function setupLake3d(h: Lake3dHooks) {
   const makeShow = (scene: THREE.Object3D) => setupCatchShow3d({ scene, ui: h.ui, anchor: () => me.c.root.position, headTop: () => me.c.headTopY(), hand: () => me.c.socket('handL').getWorldPosition(HAND_AT) });
   const show = makeShow(h.scene);
   let lake: LakesideView | null = null;
-  let readAt = 0;
+  const clock = createLakeClock();
   let active = false;
 
   // ---------- Trees ----------
@@ -219,26 +220,18 @@ export function setupLake3d(h: Lake3dHooks) {
     if (target) at.push({ x: target.x, y: target.y + 0.1, z: target.z }, { x: (p.x + target.x) / 2, y: 0.4, z: (p.z + target.z) / 2 });
     return at.some((q) => crownHides(crown, CROWN_R * tr.size, q, yaw, ISO_PITCH));
   };
-  const regrowLeft = (i: number): number | null => {
-    const t = lake?.trees[i];
-    if (!t || t.regrowInMs === null) return null;
-    const left = t.regrowInMs - (performance.now() - readAt);
-    return left > 0 ? left : null;
-  };
+  const regrowLeft = (i: number): number | null => clock.regrowLeft(lake?.trees[i]?.regrowInMs ?? null);
   const lookOf = (i: number): TreeLook => {
     const left = regrowLeft(i);
     return left === null ? 'tree' : 'stump'; // no mini tree while it grows back (owner 24 Dec)
   };
   /** WHAT BITES NOW: the small row of shapes while the player stands at the jetty (biteTray3d.ts). */
   const tray = createBiteTray(h.ui);
-  /** F1: when the hot spots move on (performance.now() time; the view is read again then). */
-  let spotsEnd = Infinity;
   const setLake = (v: LakesideView): void => {
     lake = v;
-    readAt = performance.now();
+    clock.read(v.fishSpots?.endsInMs);
     spots3d.set(v.fishSpots?.spots);
     tray.set(v.bites ?? []);
-    spotsEnd = v.fishSpots ? readAt + v.fishSpots.endsInMs + 50 : Infinity;
   };
   const pickTree = (ray: THREE.Raycaster, ground: Point | null): number | null => {
     // L2e check 9 Dec: three.js rays also hit HIDDEN meshes: a felled tree's hidden crown stood over the water and ate the cast tap
@@ -321,7 +314,12 @@ export function setupLake3d(h: Lake3dHooks) {
   });
 
   // ---------- Fishing ----------
-  const bar = createFishTouch(h.ui, { onHold: (on) => push(on ? 'press' : 'release'), onStop: () => stopFishing() });
+  const bar = createFishTouch(h.ui, {
+    onHold(on) {
+      if (session) queue.push({ t: on ? 'press' : 'release' });
+    },
+    onStop: () => stopFishing(),
+  });
   const bobber = new THREE.Group();
   // A real float (25 Dec): white under water, red on top and a short red stick.
   const belly = new THREE.Mesh(new THREE.SphereGeometry(0.07, 18, 10, 0, Math.PI * 2, Math.PI * 0.44, Math.PI * 0.56), mat('white')); // never inside the cap: their see-through copies fought
@@ -417,7 +415,6 @@ export function setupLake3d(h: Lake3dHooks) {
   /** How tight the line is (fishCue.ts lineTight: the body's lean, eased for the eye), how red the line is (the rule's tension, as on the panel), and the held press. */
   let tight = 0;
   let red = 0;
-  let pressing = false;
   /** How far the fish is in (0..1 between the hook and the hands; below 0 it takes line), eased. */
   let inFrac = 0;
   /** The catch is in the air to the hand: the rod stays up and the line still holds it. */
@@ -492,11 +489,6 @@ export function setupLake3d(h: Lake3dHooks) {
   let bestCm: Record<string, number> = {};
   let pondFound: { found: number; total: number } | null = null;
 
-  function push(t: 'press' | 'release' | 'tap'): void {
-    if (session) queue.push({ t });
-    pressing = t === 'press' && session !== null; // a press anywhere turns the crank
-    bar.pressed(pressing);
-  }
   /** `first` = the first of its kind since the page opened: with nothing to cook now the card says what it is for (ui/findUse.ts). */
   type SupperCard = { id: string; first: boolean; add: (recipe: string, lead?: string) => void };
   function retryAction(round: ThreeCastRound | null) {
@@ -555,7 +547,6 @@ export function setupLake3d(h: Lake3dHooks) {
     water.place(null, 0, 0, 0);
     bar.note('');
     prevMood = undefined;
-    pressing = false;
     red = 0;
     bead.visible = false;
     dropChest();
@@ -1157,7 +1148,7 @@ export function setupLake3d(h: Lake3dHooks) {
       tight += (lineTight(s) - tight) * (1 - Math.exp(-dtMs / 70));
       red += (lineRed(r?.tension ?? 0) - red) * (1 - Math.exp(-dtMs / 90));
       strain = tight;
-      const winding = pressing && !reducedMotion();
+      const winding = bar.pressed && !reducedMotion();
       const wound = me.c.wind;
       me.c.wind += (dtMs / 1000) * (winding ? WIND_RATE * (1 - 0.65 * tight) : reducedMotion() ? 0 : -WIND_RATE * 0.3 * Math.min(1, Math.abs(s.fishVel) / 40));
       if (reelClicks(wound, me.c.wind, feel.clickEvery) > 0) audio3d.rodClick(tier);
@@ -1361,11 +1352,11 @@ export function setupLake3d(h: Lake3dHooks) {
       press() {
         if (inPond && nowShow().quiet) return true; // F2: still the reeling thumb
         if (!inPond || !session) return false;
-        push('press');
+        bar.water(true);
         return true;
       },
       release() {
-        if (inPond && session) push('release');
+        if (inPond && session) bar.water(false);
       },
       update(dt, t) {
         if (!realmOn) { realmOn = true; void refreshBait(); }
@@ -1453,7 +1444,7 @@ export function setupLake3d(h: Lake3dHooks) {
       if (!active) return false;
       if (show.quiet) return true; // F2: the reeling thumb after the catch does nothing yet
       if (session) {
-        push('press');
+        bar.water(true);
         return true;
       }
       if (casting) return false;
@@ -1468,7 +1459,7 @@ export function setupLake3d(h: Lake3dHooks) {
       if (i !== null && regrowLeft(i) === null) hold.retarget({ kind: 'tree', index: i });
     },
     release() {
-      if (session) push('release');
+      if (session) bar.water(false);
       hold.stop();
     },
     cues() {
@@ -1542,8 +1533,7 @@ export function setupLake3d(h: Lake3dHooks) {
         leaveBench();
       }
       // F1: the hot spots move on the clock: read the view again when they do.
-      if (performance.now() > spotsEnd) {
-        spotsEnd = Infinity;
+      if (clock.spotsDue()) {
         void api.getLakeside().then((v) => {
           if (active) setLake(v);
         });

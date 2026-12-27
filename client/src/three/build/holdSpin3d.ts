@@ -12,21 +12,26 @@ export function holdSpin(button: HTMLButtonElement, canSpin: () => boolean, step
     timer = null;
   };
   button.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || !canSpin()) return;
+    if (e.button !== 0) return;
     stop();
+    spun = false;
+    if (!canSpin()) return;
     downAt = performance.now();
     done = 0;
-    spun = false;
     timer = setInterval(() => {
       const due = spinSteps(performance.now() - downAt);
-      while (done < due) {
-        done++;
+      if (done < due) {
+        done = due;
         spun = true;
         step();
       }
     }, Math.min(SPIN_EVERY_MS, SPIN_HOLD_MS) / 2);
   });
-  for (const ev of ['pointerup', 'pointerleave', 'pointercancel'] as const) button.addEventListener(ev, stop);
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel', 'lostpointercapture'] as const) button.addEventListener(ev, stop);
+  window.addEventListener('blur', stop);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stop();
+  });
   // The click that ends a spin is not one more step.
   button.addEventListener(
     'click',
