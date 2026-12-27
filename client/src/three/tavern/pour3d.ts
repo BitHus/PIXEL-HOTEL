@@ -25,7 +25,7 @@ import { buildSlot } from '../../ui/slot.ts';
 import { nextStreak, streakLabel } from './serveLoop.ts';
 import type { TavernStore } from './tavernStore.ts';
 import { feelBlink } from '../fx/feelBlink3d.ts';
-import './pour3d.css';
+import { createClosePanel } from './closePanel.ts';
 
 /** How long the grade word shows (ms; its CSS animation has the same length). */
 const GRADE_SHOW_MS = 1100;
@@ -82,40 +82,15 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
   let lingerUntil = 0;
   /** COLD READER round 2: the room tap a quick tap may go through to (set by the input router: setPassTap). */
   let passTap: ((at: { x: number; y: number }, waitedGuest: number | null) => boolean) | null = null;
-  const box = document.createElement('div');
-  box.className = 'pour3d';
-  box.hidden = true;
-  box.setAttribute('aria-hidden', 'true');
-  const cue = document.createElement('div');
-  cue.className = 'pour3d-cue';
-  const panel = document.createElement('div');
-  panel.className = 'pour3d-panel';
-  // Buttons that never take the keyboard's focus: Space keeps pouring.
-  const button = (cls: string, label: string): HTMLButtonElement => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = cls;
-    b.tabIndex = -1;
-    b.setAttribute('aria-label', label);
-    b.addEventListener('contextmenu', (e) => e.preventDefault());
-    return b;
-  };
-  const hold = button('pour3d-hold', 'Hold to pour');
-  const holdWord = document.createElement('span');
-  holdWord.textContent = 'Hold';
-  hold.append(holdWord);
-  hold.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    if (e.button !== 0) return;
-    hold.setPointerCapture(e.pointerId);
-    control.holdStart();
+  const close = createClosePanel(ui, {
+    word: 'Hold', label: 'Hold to pour',
+    press: () => control.holdStart(), release: () => control.holdEnd(), lost: () => control.holdEnd(),
+    leave: () => {
+      lingerUntil = resultUntil = 0;
+      h.leave();
+    },
   });
-  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) hold.addEventListener(t, () => control.holdEnd());
-  const back = button('pour3d-back', 'Back to the room');
-  back.addEventListener('click', () => {
-    lingerUntil = resultUntil = 0;
-    h.leave();
-  });
+  const { box, cue, panel, hold, back, slot: chip } = close;
   const kegNow = () => (waitFor ? kegLook(h.store.view.taps, waitFor.standUid, waitFor.item, tapCapOf(h.store.skills), waitFor.slot) : null);
   const setLevel = (frac: number): void => void (level = frac);
   /** An empty glass under the tap. */
@@ -126,8 +101,6 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
     delete box.dataset.result;
   };
   /** The tap's own slot beside the Hold button: what is on it and how much is left. */
-  const chip = document.createElement('div');
-  chip.className = 'pour3d-slot';
   chip.addEventListener('click', () => waitFor && !control.pressing && h.slots(waitFor.standUid));
   let chipKey = '';
   const drawChip = (): void => {
@@ -156,12 +129,11 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
   const streakEl = document.createElement('div');
   streakEl.className = 'pour3d-streak';
   streakEl.hidden = true;
-  panel.append(cue, back, hold, chip);
   /** What hangs at the glass. */
   const at = document.createElement('div');
   at.className = 'pour3d-at';
   at.append(flecks, streakEl);
-  box.append(at, panel);
+  box.prepend(at);
   let running = false;
   let streak = 0;
   const grade = document.createElement('div');
@@ -171,7 +143,7 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
   const gradeWord = document.createElement('b');
   const gradeSub = document.createElement('span');
   grade.append(gradeWord, gradeSub);
-  ui.append(box, grade);
+  ui.append(grade);
   let gradeTimer = 0;
 
   const setPhase = (p: PourPhase): void => {
@@ -335,7 +307,7 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
       resultUntil = performance.now() + RESULT_MS;
       lingerUntil = resultUntil + LINGER_MS;
       box.dataset.result = g;
-      box.hidden = false;
+      close.show(true);
       void box.offsetWidth; // restart the CSS animations on a quick second pour
       window.clearTimeout(resultTimer);
       resultTimer = window.setTimeout(nextMug, RESULT_MS);
@@ -373,10 +345,7 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
       }
       const show = shown !== null && !h.blocked() && !h.walking();
       if (!show && waitFor === null) shown = null;
-      if (box.hidden === show) {
-        box.hidden = !show;
-        ui.classList.toggle('pour-close', show);
-      }
+      close.show(show);
       if (!show) return;
       hold.classList.toggle('down', control.pressing);
       chip.classList.toggle('off', !waitFor || control.pressing);

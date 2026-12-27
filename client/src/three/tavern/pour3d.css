@@ -1,33 +1,6 @@
 /* POURING OVER YOUR OWN SHOULDER (owner 27 Dec, sheet tapscherm.png B): the picture is the world itself (pourScene3d.ts); here are the low panel under it
    (one line, the Hold button in the taupe wood of the other buttons, what is left on the tap, a way back), the grade word, the foam flecks and the
-   streak at the glass. .pour3d-view is the drawn stove of the stirring (stirPicture.ts). */
-#ui .pour3d-view {
-  position: fixed;
-  z-index: 0;
-  pointer-events: none;
-  animation: pour3d-in 0.16s ease-out both;
-}
-#ui .pour3d-view[hidden] {
-  display: none;
-}
-#ui .pour3d-view.framed {
-  box-sizing: content-box;
-  margin: -6px;
-  border: 6px solid #75533d;
-  border-radius: 20px;
-  background: #d2ccc3;
-  box-shadow: 0 0 0 3px #26150c, inset 0 0 0 2px #26150c, 0 10px 26px rgba(10, 8, 20, 0.5);
-}
-@keyframes pour3d-in {
-  from {
-    opacity: 0;
-    transform: scale(1.03);
-  }
-}
-/* What belongs to the room behind the picture waits until it is gone. */
-#ui:has(.pour3d-view:not([hidden]):not(.framed)) :is(.world-marks, .visitor-tags, .popup-layer) {
-  visibility: hidden;
-}
+   streak at the glass. The panel and the grade word serve every close look (closePanel.ts): also the pan (stir3d.ts, panScene3d.ts). */
 #ui .pour3d {
   position: fixed;
   inset: 0;
@@ -155,10 +128,10 @@
 }
 /* RG2 fix (9 Dec): the gauge ('Hold anywhere to pour') sat at z-index 30 over an open Book or any side panel; a press there goes to the
    panel anyway (pour3d blocked()), so the gauge and the grade word hide while a panel is open, like the 2D .pour-hint (skin.css). */
-#ui:has(.panel:not([hidden]):not(.panel-leaving)) :is(.pour3d, .pour3d-view),
+#ui:has(.panel:not([hidden]):not(.panel-leaving)) .pour3d,
 #ui:has(.panel:not([hidden]):not(.panel-leaving)) .pour3d-grade,
 /* FIRST HOUR 18 DEC: the same while the Menu popup (Settings is a page in it) is open: the gauge drew over Settings at 360. */
-#ui:has(.gm3d-back:not([hidden])) :is(.pour3d, .pour3d-view),
+#ui:has(.gm3d-back:not([hidden])) .pour3d,
 #ui:has(.gm3d-back:not([hidden])) .pour3d-grade,
 /* FIRST HOUR 18 DEC: the singer's Join / Hush circles and the visitor name tags (visitors3d.ts, z-index 12) sat on the Travel map. */
 #ui:has(.panel:not([hidden]):not(.panel-leaving)) .visitor-tags,
@@ -257,7 +230,6 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #ui .pour3d-view,
   #ui .pour3d-panel,
   #ui .pour3d-cue.nudge {
     animation: none;

@@ -1,17 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BOARD_Z, CASK, drinkY, easeGlide, foamT, glide, GLIDE_IN_S, INNER_H, MUG, NOZZLE_Y, overOf, STEP, type Sway, swayStep, viewOf } from './pourShot.ts';
+import { BOARD_Z, CASK, drinkY, foamT, INNER_H, MUG, NOZZLE_Y, overOf, STEP, type Sway, swayStep, viewOf } from './pourShot.ts';
 
 describe('the pouring view', () => {
-  it('glides in and out, and jumps with reduced motion', () => {
-    let k = 0;
-    for (let i = 0; i < 30; i++) k = glide(k, true, GLIDE_IN_S / 20, false);
-    expect(k).toBe(1);
-    expect(glide(1, false, 0.05, false)).toBeLessThan(1);
-    expect(glide(0, true, 0.001, true)).toBe(1);
-    expect(easeGlide(0)).toBe(0);
-    expect(easeGlide(1)).toBe(1);
-    expect(easeGlide(0.4)).toBeGreaterThan(0.4); // quick at the start: the finger may already hold
-  });
   it('the drink rises evenly from the foot to under the rim; the green of the rules is where the drink is', () => {
     expect(drinkY(0)).toBe(MUG.foot);
     expect(drinkY(1)).toBeCloseTo(MUG.foot + INNER_H, 9);

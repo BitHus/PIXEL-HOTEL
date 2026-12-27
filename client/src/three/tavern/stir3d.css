@@ -15,8 +15,6 @@
   touch-action: none;
   user-select: none;
   -webkit-touch-callout: none;
-  --turn: 0deg;
-  --spoon: 0deg;
 }
 #ui .stir3d[hidden],
 #ui .stir3d-cue[hidden] { display: none; }
@@ -25,15 +23,8 @@
   inset: 4px;
   border-radius: 50%;
   background:
-    conic-gradient(#fee761 0 var(--turn), transparent var(--turn)),
     conic-gradient(#3a4466 0 var(--g0), #3e8948 var(--g0) var(--g1), #3a4466 var(--g1));
   box-shadow: 0 0 0 2px #181425, var(--ui-drop);
-}
-#ui .stir3d.green .stir3d-ring {
-  background: conic-gradient(#63c74d 0 var(--turn), transparent var(--turn)), conic-gradient(#3a4466 0 var(--g0), #3e8948 var(--g0) var(--g1), #3a4466 var(--g1));
-}
-#ui .stir3d.over .stir3d-ring {
-  background: conic-gradient(#f6757a 0 var(--turn), #3a4466 var(--turn));
 }
 /* The pot: iron rim, broth, and the spoon that goes round with the hand. */
 #ui .stir3d-pot {
@@ -42,7 +33,6 @@
   border-radius: 50%;
   background: radial-gradient(circle at 42% 38%, #feae34 0 34%, #d77643 62%, #733e39 63% 66%, #262b44 67%);
   box-shadow: 0 0 0 2px #181425;
-  rotate: var(--spoon);
 }
 #ui .stir3d-pot i {
   position: absolute;
@@ -70,9 +60,20 @@
   white-space: nowrap;
 }
 #ui .stir3d.holding .stir3d-cue { visibility: hidden; }
-/* The close look has the dial: the button itself waits under the finger, out of sight. */
-#ui:has(.stir3d-view:not([hidden])) .stir3d { opacity: 0; }
-#ui:has(.stir3d-view:not([hidden]):not(.framed)) .orders-strip { visibility: hidden; }
+/* The close look over the shoulder (panScene3d.ts) has the dial: the button itself waits under the finger, out of sight. */
+#ui.pour-close .stir3d { opacity: 0; }
+/* The whole picture takes the press; it lies under everything else of the screen. */
+#ui .stir3d-field {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+#ui .stir3d-field[hidden] { display: none; }
+#ui .stir3d-look .pour3d-slot { pointer-events: none; }
 #ui .stir3d:not(.holding) .stir3d-pot { animation: stir3d-nudge 2.4s ease-in-out infinite; }
 #ui .stir3d:focus-visible .stir3d-ring { outline: 2px solid var(--butter); outline-offset: 2px; }
 @keyframes stir3d-nudge {
