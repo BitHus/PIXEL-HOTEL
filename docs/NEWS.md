@@ -1,3 +1,4 @@
+- 27 Dec (bundle, not live yet): reach level 2 and you get your own prep table, and you can chop vegetables on it (or skip).
 - 27 Dec (bundle, not live yet): every level from 2 to 100 now gives a gift (tap your level); finishing the three Midwinter tasks leaves a gold chest beside the Midwinter stall.
 - 27 Dec (bundle, not live yet): new sounds (getting hit, mine fights, jumping, beach, carnival, caves) and 25 old furniture pieces made again in real wood, stone and metal.
 - 27 Dec (bundle, not live yet): the doll is large in the wardrobe, a first find says what it is for, empty taps now tell you so, the beach opens on the sea, and clothes in your bag show your own colours.
