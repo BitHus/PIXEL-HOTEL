@@ -8,7 +8,7 @@ Open, het meest zichtbaar voor de speler:
 5. OPGELOST op tak claude/vijanden-27dec (nog niet in een browser gezien): slijm, skelet en vleermuis hadden al een eigen aanval; de dubbele slijm, de kistmimiek, de schilddrager en de klokkenluider nu ook (R22-FIGHT-6).
 
 ## TESTER RUN 27 DEC VIJANDEN (LOCAL production build of 45e0a1665, own preview; headless Chromium touch emulation 360x780, no real phone, not live; duels placed with the ?e2e state hook; shots pixel-hotel-team/speeltest-27dec-vijanden)
-- [ ] S27v-1 (MEDIUM) Double slime and mimic: stopping after the first dodge = the next hop hits (4 of 4 tries). Mimic bites 2 and 3: 500 ms, 30 px to walk at about 72 px/s = about 0.42 s. Never letting go of the stick works (2 of 2, just outside the circle). 360-mimic-early.png, 360-mimic-turn.png, 360-twin_ooze-early.png.
+- [ ] S27v-1 (MEDIUM) Double slime and mimic: stopping after the first dodge = the next hop hits (one try each, both hit). Mimic bites 2 and 3: 500 ms, 30 px to walk at about 72 px/s = about 0.42 s. Never letting go of the stick works on open floor (one try each, all hops missed, just outside the circle); in a 3 x 3 spot the script ran into a wall and was hit (3 of 3 rows). 360-mimic-early.png, 360-mimic-turn.png, 360-twin_ooze-early.png.
 - [ ] S27v-2 (MEDIUM, sound not heard, read from code) The keeper's call and both beats of its blow play the same cue (crypt3d.ts, fight('bell')), itself two strokes: beat one already sounds like ding-dong. The wind-up of the blow has no sound. 360-bell-call.png.
 - [ ] S27v-3 (SMALL) Lid Warden: no crack is seen, only a white lane for about 0.1 s and two or three grey puffs. 360-warden-after.png.
 
