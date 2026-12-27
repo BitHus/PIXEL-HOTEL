@@ -314,7 +314,7 @@ async function start(): Promise<void> {
   const avatarAt = (): { x: number; y: number; z: number } => ({ x: me.c.root.position.x, y: me.c.root.position.y, z: me.c.root.position.z });
   const roomDrops = setupRoomDrops3d({ api, parent: stage.scene, toast, popups, avatar: avatarAt, stepY: p => view.barStepY(p), bagChanged: () => void invRef?.refresh(), active: () => !mine.active && !crypt.active && !realm.active });
   const rackPanel = setupRackPanel3d({ api, ui, panels, toast, view });
-  const bagOutfit = setupAvatar3d({ api, ui, panels, me, look: self.look, addEntry: (open) => hud.addToMenu('avatar', 'Avatar', 'Avatar: your look', open), portrait: (url) => hud.setPortrait(url), addWardrobeEntry: (open) => hud.addToMenu('wardrobe', 'Wardrobe', 'Wardrobe: your clothes, saved outfits and sets', open) });
+  const bagOutfit = setupAvatar3d({ api, ui, panels, me, look: self.look, addEntry: (open) => hud.addToMenu('avatar', 'Avatar', 'Avatar: your look', open), portrait: (url) => hud.setPortrait(url), dyed: () => void invRef?.refresh(), addWardrobeEntry: (open) => hud.addToMenu('wardrobe', 'Wardrobe', 'Wardrobe: your clothes, saved outfits and sets', open) });
   // I4 PHOTO MODE: a Menu tile; the overlay hides the HUD while it is open (photo/photo3d.ts).
   setupPhoto3d({ api, ui, panels, toast, renderer: stage.renderer, pixel: () => stage.pixel, addToMenu: hud.addToMenu });
 
@@ -758,6 +758,7 @@ async function start(): Promise<void> {
   const supply = setupSupplyHint3d({ api, ui,
     inTavern: () => view.room.kind === 'shop' && runOn() === null && !(places.square()?.inSquare ?? false),
     busy: () => panels.open !== null || hud.menu.isOpen || inventory.drawer.isOpen || build.busy || paint.active,
+    restock: (kind) => (kind === 'tap' ? tavern.panels.openTaps() : tavern.panels.openStash()),
     seedWalk: () => places.seedAtEntrance(inventory.inventory.materials) && places.realmDoorSpot() !== null ? walkToGarden : null,
   });
   function walkToGarden(): void { places.walkToDoor(REALM_DOOR_ID); }

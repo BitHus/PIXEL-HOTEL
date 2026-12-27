@@ -36,7 +36,3 @@
 #ui .lvl-row.taken { opacity: 0.6; }
 #ui .lvl-stamp { flex: none; font-size: 13px; }
 #ui .lvl-more { width: 100%; margin: 6px 0 4px; }
-/* The Open button of the level-up message: the panels' gold button (woodwork.css shape), only as wide as its word. */
-#ui .toast.toast.ui-hud .toast-gold { justify-self: start; margin: 4px 0 8px; min-width: 96px; min-height: 44px; padding: 0 20px; border-radius: 9px; background: var(--btn-gold); box-shadow: var(--btn-gold-sh); color: #3a1a0c; text-shadow: 0 1px 0 rgba(255, 240, 190, 0.55); }
-#ui .toast.toast.ui-hud .toast-gold:active { background: var(--btn-gold-down); }
-@supports (corner-shape: bevel) { #ui .toast.toast.ui-hud .toast-gold { corner-shape: bevel; } }

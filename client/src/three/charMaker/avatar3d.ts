@@ -6,6 +6,7 @@ import type { LocalGameAPI } from '../../api/localGameAPI.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { createAvatarPanel3d } from './avatarPanel3d.ts';
+import { dyeClothes, dyeKey } from './clothingDye.ts';
 import { createWardrobePanel3d } from './wardrobePanel3d.ts';
 import { OUTFITS_KEY, togglePiece, parseOutfits, storeOutfits } from './wardrobeModel3d.ts';
 import { disposeThumbs, thumbOf } from './thumbs3d.ts';
@@ -21,6 +22,8 @@ export interface Avatar3dDeps {
   addEntry(open: () => void): void;
   /** The head picture of the look (a data URL) for the player chip: at the start and after the panel closes. */
   portrait(url: string): void;
+  /** The clothes' pictures changed colour with the look (clothingDye.ts): the bag draws them again. */
+  dyed?(): void;
   /** D24 EI-U1: hands the HUD the opener of the Wardrobe panel (the Menu tile 'Wardrobe'). Missing = no wardrobe entry. */
   addWardrobeEntry?(open: () => void): void;
 }
@@ -32,10 +35,15 @@ export interface BagOutfit {
 
 export function setupAvatar3d(d: Avatar3dDeps): BagOutfit {
   let look: AvatarLook = { ...d.look };
+  const dye = (): void => {
+    const key = dyeKey();
+    void dyeClothes(look).then(() => { if (key !== dyeKey()) d.dyed?.(); });
+  };
   // One render of the head, then the small renderer is freed (thumbs3d.ts).
   const portrait = (): void => {
     d.portrait(thumbOf(look, 'head'));
     disposeThumbs();
+    dye();
   };
   const panel = createAvatarPanel3d(d.ui, (next) => {
     look = next;

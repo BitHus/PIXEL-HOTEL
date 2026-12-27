@@ -11,6 +11,7 @@
   },
   "_landDoor": "W8 YOUR LAND + FH-B LAND CHAPTER (15 Dec): the land is reached by the tavern's garden door (in the kitchen's back wall; for everyone while LAND_DOOR_ENABLED): the card line + hint of a land step while the player is indoors (the guide mark stands on that door). text at most 8 words.",
   "landDoor": {"text":"Walk through the garden door in the kitchen","hint":"The garden door is the wooden gate in the kitchen's back wall: walk through it, your land is right outside."},
+  "landDoorWhy": {"plant_turnip":"Garden door: plant your turnip seeds","punch":"Garden door: punch a block on your land","harvest_land":"Garden door: harvest your grown plant"},
   "_landPark": "TESTER 21 DEC: a land step while the player stands in the town park (no garden door there). text at most 8 words.",
   "landPark": {"text":"Go back to the square, then your tavern","hint":"Walk out by the stone gate in the east and into your tavern, or tap Worlds and pick Your tavern. The garden door to your land is in its kitchen."},
   "steps": [

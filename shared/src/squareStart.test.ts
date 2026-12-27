@@ -159,8 +159,12 @@ describe('START IN THE TOWN (square start)', () => {
   });
 
   it('W8 + FH-B travelGuide: with the land door indoors the card names the garden door and the mark stands on it (no Worlds glow)', () => {
-    const g = travelGuide(guideV2Step('punch')!, { onSquare: false, inRealm: false }, true);
+    const g = travelGuide(guideV2Step('land_walk')!, { onSquare: false, inRealm: false }, true);
     expect(g).toEqual({ target: LAND_DOOR_TARGET, pin: null, line: LAND_DOOR_LINE });
+    // 27 Dec: every other land step says why you go out, never the same sentence again.
+    const lines = ['land_walk', 'plant_turnip', 'punch', 'harvest_land'].map((id) => travelGuide(guideV2Step(id)!, { onSquare: false, inRealm: false }, true)!.line!.text);
+    expect(new Set(lines).size).toBe(4);
+    for (const l of lines) expect(l).toMatch(/garden door/i);
     expect(LAND_DOOR_LINE.text).toMatch(/garden door/i);
     expect(squarePointerAt(g, null)).toBeNull();
     expect(LAND_DOOR_LINE.text.split(/\s+/).length).toBeLessThanOrEqual(8);
