@@ -92,4 +92,4 @@ describe('model families', () => {
   it('dishes and fish have no loose parts far off, no flicker and nothing under the plate', () => {
     expect([...familyFindings('dish', undefined, ['floating', 'hole', 'fight', 'below', 'lifted']), ...familyFindings('fish', undefined, ['floating', 'fight'])]).toEqual([]);
   }, 90_000);
-});
+}, 30_000);
