@@ -70,9 +70,15 @@ export function setupTryNext3d(h: TryNext3dHooks) {
   const list = el('div', 'tn-list');
   shell.body.append(intro, list);
   panels.add('trynext', shell.el);
-  h.addToMenu('tryNext', 'Try next', 'Try next: three things you could do now', () => open());
+  h.addToMenu('tryNext', 'Try next', 'Try next: three things you could do now', () => {
+    guideEnd = false;
+    open();
+  });
   // LF6: while the guide shows, Try next is a button inside the guide card (game/guideCard3d.ts); its Menu tile steps aside.
-  window.addEventListener('trynext-open', () => open());
+  window.addEventListener('trynext-open', (e) => {
+    guideEnd = (e as CustomEvent<{ guideEnd?: boolean } | null>).detail?.guideEnd === true;
+    open();
+  });
   // LF6: 'First steps' left the Menu; the replay is a quiet button at the foot of this card (progress3d.ts hears 'guide-replay').
   const replay = el('button', 'btn small tn-replay', 'Replay guide');
   replay.type = 'button';
@@ -82,6 +88,8 @@ export function setupTryNext3d(h: TryNext3dHooks) {
   });
   shell.strip.append(replay);
 
+  /** Opened by the end of the first steps: the panel says so itself (no toast beside it). */
+  let guideEnd = false;
   const landDoor = (): boolean => !!(h.landDoor || h.oneWorld);
   const go = (g: TryNextGoal): void => {
     if (g.go === 'commissions') h.openCommissions();
@@ -131,7 +139,7 @@ export function setupTryNext3d(h: TryNext3dHooks) {
       open: stage.staged ? stage.open : undefined,
     });
     // Staging can leave fewer than three suggestions.
-    intro.textContent = goals.length === 1 ? 'One thing to try now.' : 'Pick what to do next.';
+    intro.textContent = (guideEnd ? 'You run a tavern now! ' : '') + (goals.length === 1 ? 'One thing to try now.' : 'Pick what to do next.');
     intro.hidden = goals.length === 0;
     if (goals.length === 0) {
       list.replaceChildren(el('div', 'catalog-sub', 'No goals yet. Explore, plant a seed or pour a drink to get started.'));

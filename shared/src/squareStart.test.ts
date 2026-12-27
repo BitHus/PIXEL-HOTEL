@@ -6,7 +6,7 @@ import { BUILD_CELL } from './config.ts';
 import { onSquareTavernDoor } from './square.ts';
 import { festivalStallFront, festivalStallRect, SQUARE_FESTIVALS } from './squareFestival.ts';
 import {
-  doorstepTapWins, isLandStep, LAND_DOOR_LINE, LAND_DOOR_TARGET, LAND_PARK_LINE, SQUARE_TAVERN_DOOR_TARGET, SQUARE_TRAVEL, squareGuide, squareGuideTarget, squarePointerAt, squareTavernDoorSpot, startsOnSquare, travelGuide, validateSquareTravel, WORLDS_TARGET,
+  doorstepTapWins, isFrontDoorTarget, isLandStep, TOWN_DOOR_AWAY_LINE, LAND_DOOR_LINE, LAND_DOOR_TARGET, LAND_PARK_LINE, SQUARE_TAVERN_DOOR_TARGET, SQUARE_TRAVEL, squareGuide, squareGuideTarget, squarePointerAt, squareTavernDoorSpot, startsOnSquare, travelGuide, validateSquareTravel, WORLDS_TARGET,
 } from './squareStart.ts';
 
 describe('START IN THE TOWN (square start)', () => {
@@ -50,7 +50,8 @@ describe('START IN THE TOWN (square start)', () => {
         if (t === SQUARE_TAVERN_DOOR_TARGET) expect(pin, st.id).toBe('tavern');
         expect(ok, st.id).toBe(true);
         // a step sent to the Worlds button always names the pin to tap there; one-world mode never needs the realm pin
-        if (t === WORLDS_TARGET) expect(pin, st.id).not.toBeNull();
+        // (the front door step is over the moment you stand on the square)
+        if (t === WORLDS_TARGET && !isFrontDoorTarget(st.target)) expect(pin, st.id).not.toBeNull();
         if (oneWorld) expect(pin, st.id).not.toBe('realm');
       }
     }
@@ -144,11 +145,20 @@ describe('START IN THE TOWN (square start)', () => {
   });
 
   it('W8 travelGuide: on the land a land step is as it is; a step that is not a land step is never re-pointed off the square', () => {
-    for (const st of GUIDE_V2_STEPS) {
+    for (const st of GUIDE_V2_STEPS.filter((s) => !isFrontDoorTarget(s.target))) {
       expect(travelGuide(st, { onSquare: false, inRealm: true }, false), st.id).toBeNull();
       expect(travelGuide(st, { onSquare: false, inRealm: true }, true), st.id).toBeNull();
       if (!isLandStep(st)) expect(travelGuide(st, { onSquare: false, inRealm: false }, false), st.id).toBeNull();
     }
+  });
+
+  it('27 DEC: the last step is the front door in the tavern, and Worlds anywhere else', () => {
+    const st = guideV2Step('square')!;
+    expect(isFrontDoorTarget(st.target)).toBe(true);
+    expect(isLandStep(st)).toBe(false);
+    expect(travelGuide(st, { onSquare: false, inRealm: false, inTavern: true }, true)).toBeNull();
+    for (const inRealm of [false, true]) expect(travelGuide(st, { onSquare: false, inRealm }, true)).toEqual({ target: WORLDS_TARGET, pin: null, line: TOWN_DOOR_AWAY_LINE });
+    expect(squarePointerAt(travelGuide(st, { onSquare: false, inRealm: true }, true), null)).toBeNull(); // the button itself is the target
   });
 
   it('in the town park a land step names the way back to the tavern, never the garden door that is not there (tester 21 Dec)', () => {
@@ -172,14 +182,14 @@ describe('START IN THE TOWN (square start)', () => {
   });
 
   it('after the tavern loop and the land chapter a player in the tavern goes on to the wall piece (no price step: owner 13 Dec)', () => {
-    const s = ['walk', 'view_turned', 'hearth_lit', 'guest_served', 'brew_started', 'land_entered', 'turnip_planted', 'block_punched', 'plant_harvested', 'brew_collected', 'tap_loaded', 'dish_stocked'].reduce((st, e) => tickGuideV2(st, e).state, GUIDE_V2_NEW);
+    const s = ['walk', 'hearth_lit', 'guest_served', 'brew_started', 'view_turned', 'land_entered', 'turnip_planted', 'block_punched', 'plant_harvested', 'brew_collected', 'tap_loaded'].reduce((st, e) => tickGuideV2(st, e).state, GUIDE_V2_NEW);
     const step = guideV2Current(s);
     expect(step?.id).toBe('decorate');
     expect(travelGuide(step, { onSquare: false, inRealm: false }, false)).toBeNull();
   });
 
   it('FH-B: right after the brew the guide sends a player in the tavern out through the garden door (mark on it), from the square to the tavern door', () => {
-    const s = ['walk', 'view_turned', 'hearth_lit', 'guest_served', 'brew_started'].reduce((st, e) => tickGuideV2(st, e).state, GUIDE_V2_NEW);
+    const s = ['walk', 'hearth_lit', 'guest_served', 'brew_started', 'view_turned'].reduce((st, e) => tickGuideV2(st, e).state, GUIDE_V2_NEW);
     const step = guideV2Current(s);
     expect(step?.id).toBe('land_walk');
     expect(travelGuide(step, { onSquare: false, inRealm: false }, true)).toEqual({ target: LAND_DOOR_TARGET, pin: null, line: LAND_DOOR_LINE });

@@ -3,7 +3,7 @@
 // what to press next: no wall piece in the bag = the Catalog button (Furniture, On the wall); one in the bag = the Bag. Pure.
 // T13B-1 (tester 13 Dec B): a first buy drops straight into placing (build mode, bag and hotbar hidden) and the card still said "Open
 // your bag". The step now has a phase per sub-state (decoratePhase) with its own words and mark, right again after Cancel.
-import type { GuideV2Target } from '@pixel-hotel/shared';
+import { isKitchenPiece, type GuideV2Target } from '@pixel-hotel/shared';
 
 // CALM SCREEN 20 DEC: the Catalog disc left the right column; the gem pill (coins) opens the catalog, so the buy phase marks it.
 const CATALOG: GuideV2Target = { kind: 'hudButton', button: 'gems' };
@@ -40,18 +40,19 @@ interface DecorType {
   placeIn: string;
 }
 
-/** T15B-1: the bag piece the decorate step points at: a wall piece first, else any piece that may stand in the tavern; null = none. */
+/** T15B-1: the bag piece the decorate step points at: a wall piece first, else any piece that may stand in the tavern; null = none.
+ *  FIRST HOUR 27 DEC: never a kitchen station (the level 2 gift is a prep table: placing it ended the step and nobody learned to buy a chair). */
 export function decorPieceInBag(typeIds: readonly string[], type: (id: string) => DecorType): string | null {
   const fits = typeIds.filter((id) => {
     const p = type(id).placeIn;
-    return p === 'shop' || p === 'both';
+    return !isKitchenPiece(id) && (p === 'shop' || p === 'both');
   });
   return fits.find((id) => type(id).wall === true) ?? fits[0] ?? null;
 }
 
-/** T15B-1: the count whose rise ticks the decorate step: in the tavern ('shop') every placed piece, elsewhere only wall pieces. */
+/** T15B-1: the count whose rise ticks the decorate step: in the tavern ('shop') every placed piece but the kitchen stations, elsewhere only wall pieces. */
 export function tavernPieceCount(roomKind: string, items: readonly { typeId: string }[], isWall: (typeId: string) => boolean): number {
-  return roomKind === 'shop' ? items.length : items.filter((i) => isWall(i.typeId)).length;
+  return roomKind === 'shop' ? items.filter((i) => !isKitchenPiece(i.typeId)).length : items.filter((i) => isWall(i.typeId)).length;
 }
 
 /** T13C-2: the line while the piece waits in the bag but the player is not in the tavern (it only goes up there). */

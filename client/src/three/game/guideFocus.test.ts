@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { addToStash, BREW_STILL_LINE, collectCook, createRoom, createNewPlayer, GUIDE_V2_NEW, GUIDE_V2_STEPS, guideV2CurrentAside, replayGuideV2, startCook, tickGuideV2, tutorialCookSupplies } from '@pixel-hotel/shared';
+import { addToStash, BREW_STILL_LINE, collectCook, createRoom, createNewPlayer, GUIDE_END_GIVE_UP_MS, GUIDE_END_TRYNEXT_MS, GUIDE_V2_NEW, GUIDE_V2_STEPS, guideV2CurrentAside, replayGuideV2, startCook, tickGuideV2, tutorialCookSupplies } from '@pixel-hotel/shared';
 import { DECORATE_AWAY, DECORATE_BUY, decorateLine } from './decorateTarget.ts';
 import { FIRST_GUEST_WAIT_LINE, firstGuestHint } from './firstGuestWait.ts';
-import { restockStep, orderLeads, asideLine, cropGrowingLine, cropReadyAt, gardenStepsAside, goodsInHand, keptStep, stepStarted, BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cellarReturn, cheerWord, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, guideCovered, guideTeaching, HANDS_ON_STEPS, turnipPrompt, LIST_ASIDE_LINE, listRow, panelMarkSelectors, recoverCookStep, SERVE_BEFORE_LEAVING_STEPS, SERVE_FIRST_HOLD_MS, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
+import { guideEndStep, restockStep, orderLeads, asideLine, cropGrowingLine, cropReadyAt, gardenStepsAside, goodsInHand, keptStep, stepStarted, BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cellarReturn, cheerWord, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, guideCovered, guideTeaching, HANDS_ON_STEPS, turnipPrompt, LIST_ASIDE_LINE, listRow, panelMarkSelectors, recoverCookStep, SERVE_BEFORE_LEAVING_STEPS, SERVE_FIRST_HOLD_MS, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
 
 describe('tutorial 10 Dec guide focus', () => {
   it('points upstairs only for work that needs the tavern', () => {
@@ -219,7 +219,7 @@ describe('guide audit 19 Dec: a dialog covers the guide', () => {
 
 describe('FIRST MINUTES 20 DEC: one clear sentence, one lesson at a time', () => {
   /** A short full sentence that starts with what to do (an imperative verb) or says it waits, at most 8 words. */
-  const VERB = /^(Tap|Press|Walk|Twist|Right-drag|Drag|Wait|Go|Open|Close|Clear|Buy|Take|Serve|Cook|Put|Done|It cooks|Your ale)\b/;
+  const VERB = /^(Tap|Press|Walk|Twist|Punch|Right-drag|Drag|Wait|Go|Open|Close|Clear|Buy|Take|Serve|Cook|Put|Done|It cooks|Your ale)\b/;
   const lines = (): string[] => {
     const shown = GUIDE_V2_STEPS.filter((s) => s.available !== false && s.movedTo === undefined && !['enter_tavern'].includes(s.id));
     const now = 1000;
@@ -251,7 +251,7 @@ describe('FIRST MINUTES 20 DEC: one clear sentence, one lesson at a time', () =>
     expect(cookGardenHint('start', 'harvest', false, true)?.line).toMatch(/Punch/);
     expect(t('land_walk')).toMatch(/garden door/);
     expect(t('brew')).toMatch(/barrel.*root ale/);
-    expect(t('load_tap')).toMatch(/tap stand.*ale/);
+    expect(t('load_tap')).toMatch(/ale.*beer tap/);
   });
   it('teaching (chatter waits) only while a hands-on step can be done here and now', () => {
     const base = { on: true, stepId: 'brew', canDoNow: true, waiting: false, travelling: false, serving: false };
@@ -275,7 +275,7 @@ describe('FIRST HOUR 23 DEC: a growing crop and a started step', () => {
     expect(cropReadyAt([{ readyAt: 90 }, { readyAt: 40 }])).toBe(40);
     const aside = gardenStepsAside(at(...grown), true, false);
     expect(aside).toEqual(['harvest_land']);
-    expect(guideV2CurrentAside(at(...grown), [...aside, 'collect_brew'])?.id).toBe('cook');
+    expect(guideV2CurrentAside(at(...grown), [...aside, 'collect_brew'])?.id).toBe('decorate'); // 27 Dec: the chair before the cooking
     // no turnips to cook with either: the decorating leads
     const both = gardenStepsAside(at(...grown), true, true);
     expect(guideV2CurrentAside(at(...grown), [...both, 'collect_brew'])?.id).toBe('decorate');
@@ -293,6 +293,13 @@ describe('FIRST HOUR 23 DEC: a growing crop and a started step', () => {
     expect(stepStarted('cook', { ...here, inTavern: false })).toBe(false);
     expect(stepStarted('decorate', here)).toBe(false);
     expect(stepStarted('square', here)).toBe(false);
+  });
+  it('27 DEC: the end of the guide lets the player look round, waits for a quiet moment, and never drops the way in', () => {
+    expect(guideEndStep(GUIDE_END_TRYNEXT_MS - 1, false)).toBe('wait');
+    expect(guideEndStep(GUIDE_END_TRYNEXT_MS, false)).toBe('open');
+    expect(guideEndStep(GUIDE_END_TRYNEXT_MS, true)).toBe('wait');
+    expect(guideEndStep(GUIDE_END_GIVE_UP_MS, true)).toBe('toast');
+    expect(guideEndStep(GUIDE_END_GIVE_UP_MS, false)).toBe('open');
   });
   it('a finished dish or mugs in hand go before a waiting order', () => {
     expect(goodsInHand('cook', 'stock')).toBe(true);
