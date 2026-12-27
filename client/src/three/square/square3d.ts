@@ -51,6 +51,7 @@ import { roadTavernOf } from '../realm/realmRoadFolk3d.ts';
 import type { RoadTavern } from '../realm/roadFolkPlan.ts';
 import { TW_POLL_MS } from './tavernWalk.ts';
 import { boardFront, buildSquareLife, errandFront, type SquareLife3d, type TownLifeHooks } from './squareLife3d.ts';
+import { ANVIL, STAND } from './stallMarks.ts';
 import { createStallPanel, type StallBuys } from './stallPanel3d.ts';
 import { tavernDoorTarget, walkFromSeeds } from './seedReturn.ts';
 import { buildStalls, type Stalls3d } from './stalls3d.ts';
@@ -273,6 +274,13 @@ export function setupSquare3d(h: Square3dHooks) {
     }, seed ? current : undefined);
   }
 
+  /** 27 DEC: a tap on the anvil or the forge itself: walk up to it and it opens with its slots, without the stall's panel between. */
+  async function toForge(): Promise<void> {
+    const s = getStall('square_anvil');
+    if (!s || !(await api.getSquare()).stalls.find((x) => x.id === s.id)?.open) return talk('square_anvil');
+    walkThen({ x: (s.cell.c + ANVIL.x + STAND[0]) * U, y: (s.cell.r + ANVIL.z + STAND[1]) * U }, () => (h.buysAt?.('square_anvil') ?? h.buys).openForge());
+  }
+
   /** BIG-ALL-6 THE EVENT STALL (the festival's own booth while its event stall is open): the booth of this visit, null = none. */
   let eventStall: FestivalStall | null = null;
   /** Walk to the event stall's front, its seller waves, then the event's card opens (the Catalog hub's event route: 'pb-hub-event',
@@ -356,7 +364,7 @@ export function setupSquare3d(h: Square3dHooks) {
       if (!scene) return false;
       const hit = stalls?.pick(ray) ?? null;
       if (hit) {
-        void talk(hit);
+        void (hit === 'square_anvil' && stalls?.pickForge(ray) ? toForge() : talk(hit));
         return true;
       }
       // GUIDE AUDIT 19 DEC: the booth's tap box reaches over the tavern's doorstep (the guide's lit door mark): a doorstep tap is the door's.

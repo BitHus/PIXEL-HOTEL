@@ -14,7 +14,7 @@ import { reducedMotion } from '../kit.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { createStationBag } from './stationBag3d.ts';
 import { fitForge } from './stationFit.ts';
-import { ANVIL, STAND } from '../square/stallMarks.ts';
+import { ANVIL, STAND, STAND_YAW } from '../square/stallMarks.ts';
 
 export interface Forge3dHooks {
   api: GameAPI;
@@ -37,6 +37,8 @@ export interface Forge3dHooks {
 const BLOWS = 2;
 const BLOWS_MAX = 6;
 const BLOW_MS = ACTION_MS.hammer;
+/** From looking straight at the anvil to looking past it: it lies before the hammer's shoulder. */
+const AIM = STAND_YAW - Math.atan2(-STAND[0], -STAND[1]);
 const HIT_MS = strikeTiming(BLOW_MS).hitMs;
 /** How long the bar takes to drop onto the anvil, and to spring back from a blow (s). */
 const DROP_S = 0.18;
@@ -164,7 +166,7 @@ export function setupForge3d(h: Forge3dHooks): { open(): Promise<void>; tick(now
     }
   }
   function faceAnvil(at: { x: number; z: number }): void {
-    me.c.face(Math.atan2(at.x * BUILD_CELL - me.pos.x, at.z * BUILD_CELL - me.pos.y));
+    me.c.face(Math.atan2(at.x * BUILD_CELL - me.pos.x, at.z * BUILD_CELL - me.pos.y) + AIM);
   }
 
   return {
@@ -177,7 +179,7 @@ export function setupForge3d(h: Forge3dHooks): { open(): Promise<void>; tick(now
       const at = spot();
       if (!at || !h.here()) return;
       me.c.hold('hammer');
-      // Right of the anvil, a hammer's reach from it and a little to the back: you see the doll's face, the blow, the bar and the fire.
+      // Right of the anvil, a hammer's reach from it and to the back: the blow lands on the camera's side of the doll, clear of its head.
       const reach = (x: number, z: number) => api.walk({ x: (at.x + x) * BUILD_CELL, y: (at.z + z) * BUILD_CELL });
       const path = (await reach(...STAND)) ?? (await reach(0.3, 0.6));
       if (!path || panels.open !== 'forge') return;

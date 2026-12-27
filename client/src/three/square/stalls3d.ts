@@ -22,7 +22,7 @@ import { followTownBlock } from './townFade3d.ts';
 import { AWNING_BACK } from './stallAwning3d.ts';
 import { booth, COUNTER_H, PLAIN_BOOTH, SELLER_STEP, SELLER_Z, SMALL_SIGN } from './stallBooths3d.ts';
 import { bakeStall } from './stallBake.ts';
-import { FIRE, flicker, inFire } from './stallMarks.ts';
+import { FIRE, FORGE_BOX, flicker, inFire } from './stallMarks.ts';
 import { stallRoof } from './stallModels3d.ts';
 import { roofLook, type RoofLook } from './stallRoofs3d.ts';
 import { STALL_SIGN } from './stallKit3d.ts';
@@ -35,6 +35,8 @@ export interface Stalls3d {
   readonly group: THREE.Group;
   /** The stall under a ray (its counter, awning, sign or seller), or null. */
   pick(ray: THREE.Raycaster): StallId | null;
+  /** 27 DEC: is the smith's anvil or its forge under this ray? (Ask after pick: it lies inside that stall's box.) */
+  pickForge(ray: THREE.Raycaster): boolean;
   /** BIG-ALL-6: the event whose festival stall is under a ray (the nearest hit), or null. */
   pickEvent(ray: THREE.Raycaster): string | null;
   /** The seller of a stall turns to the player and nods. */
@@ -341,6 +343,8 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
     m.userData.stall = s.id;
     hits.add(m);
   }
+  const smith = STALLS.find((s) => s.id === 'square_anvil');
+  const forge = smith && FORGE_BOX.clone().translate(new THREE.Vector3(at(smith).x, 0, at(smith).z));
   if (ev) {
     const geo = new THREE.BoxGeometry(STALL_W, hitH, STALL_D + 0.1);
     owned.push(geo);
@@ -359,6 +363,7 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
       const hit = ray.intersectObjects(hits.children, false)[0];
       return (hit?.object.userData.stall as StallId | undefined) ?? null;
     },
+    pickForge: (ray) => !!forge && ray.ray.intersectsBox(forge),
     pickEvent(ray) {
       const hit = ray.intersectObjects(hits.children, false)[0];
       return (hit?.object.userData.event as string | undefined) ?? null;

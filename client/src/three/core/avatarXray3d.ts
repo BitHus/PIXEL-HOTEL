@@ -60,6 +60,9 @@ export function throughMaterials(src: THREE.Material | THREE.Material[], depthOn
     c.blending = THREE.CustomBlending;
     c.blendSrc = THREE.SrcAlphaFactor;
     c.blendDst = THREE.OneMinusSrcAlphaFactor;
+    // 27 DEC: the picture's own alpha stays whole; it went down to 0.8 here and the page shone through: a doll with a white glowing head.
+    c.blendSrcAlpha = THREE.ZeroFactor;
+    c.blendDstAlpha = THREE.OneFactor;
     c.colorWrite = !depthOnly;
     c.depthWrite = depthOnly;
     c.polygonOffset = !depthOnly;
@@ -81,7 +84,49 @@ export interface AvatarXray {
   update(root: THREE.Object3D, on: boolean, pit?: boolean | 'through'): void;
 }
 
+/** 27 DEC: what is in the hands goes along with the see-through doll. Without it the doll was painted over its own tool: a hammer or a sword before
+ *  the body was a pale smudge. Same two draws, same squeezed depth, so tool and body cover each other as they really do. */
+function createHeldThrough(): { follow(body: THREE.SkinnedMesh | null): void } {
+  const mats = new Map<THREE.Material, readonly [THREE.Material, THREE.Material]>(); // held things share their materials: a handful for the whole game
+  const matOf = (m: THREE.Material): readonly [THREE.Material, THREE.Material] => {
+    let two = mats.get(m);
+    if (!two) mats.set(m, (two = [throughMaterials(m, true)[0]!, throughMaterials(m, false)[0]!]));
+    return two;
+  };
+  const on = new Map<THREE.Object3D, THREE.Mesh[]>();
+  const add = (thing: THREE.Object3D): THREE.Mesh[] => {
+    const found: THREE.Mesh[] = [];
+    let own = false;
+    thing.traverse((o) => {
+      if (o.userData.xray) own = true; // the angler's rod has its own way (showThrough)
+      else if (o instanceof THREE.Mesh && !(o instanceof THREE.SkinnedMesh)) found.push(o);
+    });
+    if (own) return [];
+    return found.flatMap((m) => [0, 1].map((k) => {
+      const c = new THREE.Mesh(m.geometry, Array.isArray(m.material) ? m.material.map((x: THREE.Material) => matOf(x)[k]!) : matOf(m.material)[k]!);
+      c.userData.xray = c.userData.held = true;
+      c.renderOrder = 3 + k; // with the doll's own two draws
+      c.receiveShadow = m.receiveShadow;
+      c.raycast = () => {};
+      m.add(c);
+      return c;
+    }));
+  };
+  return {
+    follow(body) {
+      const now = body ? body.skeleton.bones.filter((b) => b.name === 'handR' || b.name === 'handL').flatMap((b) => b.children) : [];
+      for (const [thing, copies] of on) {
+        if (now.includes(thing)) continue;
+        for (const c of copies) c.removeFromParent();
+        on.delete(thing);
+      }
+      for (const thing of now) if (!on.has(thing)) on.set(thing, add(thing));
+    },
+  };
+}
+
 export function createAvatarXray(): AvatarXray {
+  const held = createHeldThrough();
   const material = xrayMaterial();
   let body: THREE.SkinnedMesh | null = null;
   let ghost: THREE.SkinnedMesh | null = null;
@@ -113,7 +158,7 @@ export function createAvatarXray(): AvatarXray {
       const b = on ? findBody(root) : null;
       if (b !== body) {
         drop(); // a new look built a new mesh (setLook): follow it
-        if (!b) return;
+        if (!b) return held.follow(null);
         body = b;
         // Same geometry and skeleton: it bends with every pose. A child of the body with no offset = the same world matrix.
         const g = new THREE.SkinnedMesh(b.geometry, material);
@@ -153,6 +198,7 @@ export function createAvatarXray(): AvatarXray {
         }
         ghost.material = pit && pitMats ? (pitMats.length === 1 ? pitMats[0]! : pitMats) : material;
       }
+      held.follow(pitOn === 'through' ? body : null);
     },
   };
 }
@@ -163,7 +209,7 @@ export function createAvatarXray(): AvatarXray {
 export function showThrough(root: THREE.Object3D): void {
   const found: THREE.Mesh[] = [];
   root.traverse((o) => {
-    if (o instanceof THREE.Mesh && !o.userData.xray && !o.children.some((c) => c.userData.xray)) found.push(o);
+    if (o instanceof THREE.Mesh && !o.userData.xray && !o.children.some((c) => c.userData.xray && !c.userData.held)) found.push(o);
   });
   for (const m of found) {
     const mats = throughMaterials(m.material, false).map((c) => {

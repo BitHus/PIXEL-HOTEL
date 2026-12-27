@@ -74,7 +74,7 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
   broom: (a) => placed(a, broomParts(undefined, undefined, 1.5), BROOM_K),
   ladle: (a) => placed(a, ladleParts(undefined, undefined, 1.35), LADLE_K),
   // 27 DEC the smith's hammer, the same parts as its picture; only in the hand at the forge (station/forge3d.ts).
-  hammer: (a) => placed(a, hammerParts(TOOL_METAL.iron), HAMMER_K),
+  hammer: (a) => placed(a, hammerParts({ ...TOOL_METAL.iron, m: TOOL_METAL.iron.d }), HAMMER_K),
   // The townsfolk's light copies (TOWN_TOOLS).
   pickaxe_lite: (a) => placed(a, pickLean(), HAFT_K),
   axe_lite: (a) => placed(a, axeLean(), HAFT_K),
@@ -106,8 +106,8 @@ const LANTERN_K = 0.27;
 const BUCKET_K = 0.25;
 const BROOM_K = 0.47;
 const LADLE_K = 0.36;
-/** A one-hand hammer: under half the doll long. */
-const HAMMER_K = 0.26;
+/** A one-hand hammer: under half the doll long, its head big enough to read on a phone. */
+const HAMMER_K = 0.31;
 const blade = (a: Add, tier: SwordTier): void => placed(a, swordParts(tier), SWORD_K);
 /** The hafted tools (pickaxe, axe, shovel): big enough to read on a phone. */
 const HAFT_K = 0.44;
@@ -342,7 +342,7 @@ export const HELD_REST: Partial<Record<HeldId, { readonly turn: THREE.Quaternion
   broom: { turn: turned(0, 0.5, -0.12) },
   ladle: { turn: turned(-0.45, -1.1, 0.1), stay: true },
   // The head hangs ahead of the leg.
-  hammer: { turn: turned(2.3, 0, 0).multiply(turned(0, Math.PI / 2, 0)) },
+  hammer: { turn: turned(2.0, 0, 0).multiply(turned(0, Math.PI / 2, 0)) },
   rod: { turn: turned(-0.2, 0.75, -0.32).multiply(turned(-ROD_TILT, 0, 0)) },
 };
 /** REST 27 DEC (owner: "the shovel is bad"): nobody stands about with a shovel up beside the face. A long tool at rest is carried like a walking staff,

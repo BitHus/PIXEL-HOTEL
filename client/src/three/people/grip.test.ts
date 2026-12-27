@@ -12,7 +12,7 @@ import { fistOf, GRIP, heldModel, lowTrial } from './held3d.ts';
 import { lookOf, type HeldId, type Look } from './look3d.ts';
 import { strikeTiming } from './strike.ts';
 import { ACTION_MS, WORN_HOLDS, type Gesture } from './pose3d.ts';
-import { ANVIL, STAND } from '../square/stallMarks.ts';
+import { ANVIL, STAND, STAND_YAW } from '../square/stallMarks.ts';
 
 const DT = 1 / 60;
 const IDS = Object.keys(GRIP) as HeldId[];
@@ -239,10 +239,11 @@ describe('one grip point per thing, one hand anchor', () => {
     }
     expect(deep).toBeLessThan(0.06);
     expect(high, 'raised as high as the head').toBeGreaterThan(1.2);
-    const far = Math.hypot(...STAND);
+    // seen from the doll, looking along STAND_YAW: how far ahead and how far to the hammer's side the anvil lies
+    const bar = new THREE.Vector3(-STAND[0], 0, -STAND[1]).applyAxisAngle(new THREE.Vector3(0, 1, 0), -STAND_YAW);
     for (const p of lands) {
       expect(Math.abs(p.y - ANVIL.top - 0.04), `lands at ${p.y.toFixed(2)}`).toBeLessThan(0.08);
-      expect(Math.hypot(p.x, p.z - far), `lands ${p.x.toFixed(2)} ${p.z.toFixed(2)}`).toBeLessThan(0.16);
+      expect(Math.hypot(p.x - bar.x, p.z - bar.z), `lands ${p.x.toFixed(2)} ${p.z.toFixed(2)}, the bar is at ${bar.x.toFixed(2)} ${bar.z.toFixed(2)}`).toBeLessThan(0.16);
     }
   });
 
