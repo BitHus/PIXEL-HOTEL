@@ -1,5 +1,5 @@
 // SEEDS MADE OF THEIR BLOCK (27 Dec, the owner chose style A; before that SEED PIPS 9 DEC, two colours + a pattern): every block / splice seed
-// is a plump seed with a two-leaf sprout whose body is the material and the shape of what it grows (fx/seedSkin3d.ts). RARER SEEDS LOOK RARER
+// is a plump seed with a two-leaf sprout whose body is the material of what it grows, with a small cue for stairs, slabs and posts (fx/seedSkin3d.ts). RARER SEEDS LOOK RARER
 // (seedRankMarks). In Node (tests, no canvas) the body is the old pattern pip. The 13 FOOD seeds keep their FV4 burlap sacks (SEED_SACKS),
 // so the two kinds differ at a glance. Saplings keep their small tree in a root ball. Nothing here is copied from any game.
 // Parts are built in PICTURE space (x right, y up, z toward the camera) and turned once to face the bake camera.
@@ -10,7 +10,7 @@ import { ISO_YAW0 } from '../core/isoCamera.ts';
 import { C, ca, co, cy, ext, sp, star, to, type Part, type V3 } from './charmGeo.ts';
 import { seedLook, type SeedLook } from './seedLooks.ts';
 import { patternTexture, pipGeometry } from './seedPip3d.ts';
-import { CROWN, seedSkin, skinBody } from './seedSkin3d.ts';
+import { CROWN, skinBody } from './seedSkin3d.ts';
 import { meshes } from './dishCharms3d.ts';
 
 const PI = Math.PI;
@@ -111,7 +111,7 @@ export function seedPipModel(id: string, rank: Rank, colors: readonly string[] =
   const look = seedLook(id, colors);
   if (typeof document !== 'undefined') { // the bake: a seed made of its block (seedSkin3d.ts)
     const kind = seedKind(id), grown = id.replace(/_seed$/, '');
-    const g = meshes(seedParts(id, rank, CROWN[seedSkin(grown, kind === 'block').form ?? 'egg']));
+    const g = meshes(seedParts(id, rank, CROWN));
     const skin = skinBody(grown, kind === 'block', seedRankMarks(rank).halo);
     skin.position.set(...rot([0, BODY_Y, 0], LEAN));
     skin.rotation.z = LEAN;

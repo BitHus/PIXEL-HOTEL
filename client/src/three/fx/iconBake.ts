@@ -8,7 +8,8 @@ import skillsData from '../../../../shared/data/skills.json';
 import { cameraOffset, ISO_PITCH, ISO_YAW0 } from '../core/isoCamera.ts';
 import { onFaceSheet } from '../blocks/faceAtlas.ts';
 import { fitSquare } from '../thumbs/thumbCache.ts';
-import { FURNITURE_TYPES, getFurnitureType } from '@pixel-hotel/shared';
+import { loadBlockTones } from './seedSkin3d.ts';
+import { BLOCK_TYPES, FURNITURE_TYPES, getFurnitureType } from '@pixel-hotel/shared';
 import { furnitureModel } from '../models.ts';
 import { fatBarrel } from '../models/chunky.ts';
 import { iron } from '../models/common.ts';
@@ -252,6 +253,7 @@ const SET = q.get('set');
 const IDS = q.get('ids')?.split(',');
 const list = (SET === 'surpriseopen' ? surpriseOpenReview() : SET === 'beer' ? beerVariants() : SET === 'hud' ? [...HUD_BAKE] : SET === 'hudcand' ? [...HUD_CANDIDATES] : SET === 'packs' ? [...PACK_BAKE] : SET === 'hub' ? [...HUB_BAKE] : SET === 'furnall' ? furnitureReview(FURNITURE_TYPES.map((t) => t.id).filter((id) => !IDS || IDS.includes(id))) : bakeList(nodeBranch).filter((it) => !SET || it.group === SET)).filter((it) => !ONLY || it.out.includes(ONLY)).filter((it) => !IDS || SET === 'furnall' || IDS.some((id) => it.out.endsWith('/' + id + '.png'))); // MI: --ids also picks icons of the other sets
 await new Promise<void>((ok) => onFaceSheet(ok)); // the seeds wear the faces of their blocks
+await loadBlockTones(BLOCK_TYPES.map((b) => b.id));
 const result: Record<string, Record<number, string>> = {};
 for (const it of list) result[it.out] = bake(it);
 const show = document.getElementById('show')!;

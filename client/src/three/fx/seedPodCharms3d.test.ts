@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { SEED_POD_ICONS } from './iconBakeList.ts';
-import { OTHER, seedGeometry, seedSkin } from './seedSkin3d.ts';
+import { OTHER, seedGeometry, seedSkin, skinPart } from './seedSkin3d.ts';
 import { seedKind, seedParts, seedPodModel, seedRankMarks } from './seedPodCharms3d.ts';
 
 const seeds = SEED_POD_ICONS.filter((id) => seedKind(id) !== 'sapling');
@@ -27,23 +27,23 @@ describe('seed pips 9 Dec (owner: one really good seed, different colours and pa
     expect(n('ultra_rare')).toBeGreaterThan(n('rare'));
     expect(n('legendary')).toBeGreaterThan(n('ultra_rare'));
   });
-  it('27 Dec: every seed is made of its own thing: a shape for stairs, slabs and posts, a line in OTHER for what is no block', () => {
+  it('27 Dec: every seed is made of its own thing: a cue for stairs, slabs and posts, a line in OTHER for what is no block', () => {
     for (const id of seeds) {
       const kind = seedKind(id), grown = id.replace(/_seed$/, '');
       if (kind !== 'block') expect(OTHER[grown], id).toBeDefined();
-      else if (/_(stairs|slab|post)$/.test(grown)) expect(grown.endsWith(seedSkin(grown, true).form!), id).toBe(true);
+      else if (/_(stairs|slab|post)$/.test(grown)) expect(grown.endsWith(seedSkin(grown, true).cue!), id).toBe(true);
     }
     const looks = seeds.map((id) => JSON.stringify(seedSkin(id.replace(/_seed$/, ''), seedKind(id) === 'block')));
     expect(new Set(looks).size).toBe(looks.length);
   });
-  it('the seed bodies are closed shapes of the seed size', () => {
-    for (const f of ['egg', 'cut', 'stairs', 'slab', 'post'] as const) {
-      const g = seedGeometry(f);
-      g.computeBoundingBox();
-      const s = g.boundingBox!.getSize(new THREE.Vector3());
-      expect(Math.max(s.x, s.y), f).toBeGreaterThan(0.9);
-      expect(Math.max(s.x, s.y), f).toBeLessThan(1.3);
-      expect([...(g.getAttribute('position').array as Float32Array)].every(Number.isFinite), f).toBe(true);
+  it('every seed has the same outline: a cut one and a raised cue stay within the thickness of a pixel', () => {
+    const size = (g: THREE.BufferGeometry): THREE.Vector3 => { g.computeBoundingBox(); return g.boundingBox!.getSize(new THREE.Vector3()); };
+    const egg = size(seedGeometry('egg'));
+    const px = Math.max(egg.x, egg.y) / 24;
+    for (const g of [seedGeometry('cut'), skinPart(() => true, 0.025)]) {
+      const s = size(g);
+      expect(Math.abs(s.x - egg.x) / 2).toBeLessThan(px);
+      expect(Math.abs(s.y - egg.y) / 2).toBeLessThan(px);
     }
   });
 });
