@@ -6,6 +6,7 @@ import type { PaletteName } from '@pixel-hotel/shared';
 import { mat } from '../kit.ts';
 import { brass, bx, cy, fire, glass, glow, iron, ring, rod, type Build, type C } from './common.ts';
 import { boneChairCraft, boneThroneCraft, coffinTableCraft, driftwoodBenchCraft, sunkenThroneCraft } from './boneCraft.ts';
+import { honeyTableCraft, huntersTableCraft, vineBenchCraft } from './preciousCraft.ts';
 import { stallTableCraft } from './hearthCraft.ts';
 import { copperStillCraft, gildedCaskCraft } from './rewardCraft.ts';
 import { fatBarrel, fatCandle, legs, rb, sph, tankard } from './chunky.ts';
@@ -84,31 +85,6 @@ function jar(p: THREE.Object3D, x: number, y: number, z: number, fill: PaletteNa
 
 // ---------- 2. tables ----------
 
-function huntersTable(g: THREE.Group, w: number, d: number): void {
-  rb(g, w * 0.98, 0.16, d * 0.94, 'oak', 0, 0.7, 0, 0.06, 2);
-  for (const x of [-w / 2 + 0.22, w / 2 - 0.22]) for (const s of [-1, 1]) cy(g, 0.11, 0.085, 0.72, 'walnut', x, 0, s * (d / 2 - 0.19), 8);
-  // The long stretcher runs into a cross piece between each pair of legs.
-  rb(g, w - 0.44, 0.1, 0.1, 'walnut', 0, 0.24, 0, 0.03);
-  for (const x of [-w / 2 + 0.22, w / 2 - 0.22]) rb(g, 0.1, 0.12, d - 0.4, 'walnut', x, 0.23, 0, 0.03);
-  // A green cloth over the middle, a loaf and a tankard.
-  bx(g, 0.56, 0.014, d * 0.95, 'forest', 0, 0.86, 0, 0);
-  // Keep the hanging cloth and its raised trim clear of a bench end in the next cell.
-  rb(g, 0.56, 0.22, 0.03, 'forest', 0, 0.65, d * 0.47 + 0.003, 0.014);
-  bx(g, 0.6, 0.04, 0.025, 'gold', 0, 0.68, d * 0.47 + 0.012, 0);
-  sph(g, 0.15, 'clay', -w / 2 + 0.5, 0.95, 0).scale.set(1.2, 0.75, 0.95);
-  tankard(g, w / 2 - 0.45, 0.86, 0.05);
-  // ICONS R12: the hunter's trophy in the middle of the cloth: a tan stag skull plate with two BIG cream antler racks (the bag icon).
-  sph(g, 0.17, 'tan', 0, 0.97, -0.02).scale.set(0.9, 0.8, 1.1);
-  const A = (x: number, y: number, z: number): [number, number, number] => [x * 1.4, 0.96 + (y - 0.96) * 1.4, z];
-  for (const s of [-1, 1]) {
-    rod(g, A(s * 0.07, 1.0, -0.04), A(s * 0.3, 1.3, -0.08), 0.06, 'cream', 6);
-    rod(g, A(s * 0.3, 1.3, -0.08), A(s * 0.38, 1.58, -0.06), 0.052, 'cream', 6);
-    rod(g, A(s * 0.2, 1.17, -0.06), A(s * 0.14, 1.42, -0.02), 0.045, 'cream', 6);
-    rod(g, A(s * 0.32, 1.34, -0.08), A(s * 0.52, 1.42, -0.08), 0.045, 'cream', 6);
-    for (const [x, y] of [[0.38, 1.58], [0.14, 1.42], [0.52, 1.42]] as const) dot(g, 0.055, 'cream', ...A(s * x, y, -0.06));
-  }
-}
-
 function feastTable(g: THREE.Group, w: number, d: number): void {
   rb(g, w * 0.98, 0.15, d * 0.94, 'oak', 0, 0.71, 0, 0.06, 2);
   legs(g, w * 0.94, d * 0.9, 0.72, 0.2, 'walnut', 0.02);
@@ -129,45 +105,7 @@ function feastTable(g: THREE.Group, w: number, d: number): void {
   }
 }
 
-/** BIG-TAV-0 slice C (20 Dec): a honey-coloured oak table (tan top, oak apron and legs on walnut feet) with a gilt band round the top,
- *  not a solid butter-yellow slab. The honey pot stays. */
-function honeyTable(g: THREE.Group, w: number, d: number): void {
-  rb(g, w * 0.96, 0.14, d * 0.9, 'tan', 0, 0.6, 0, 0.07, 2);
-  rb(g, w * 0.97, 0.04, d * 0.91, 'gold', 0, 0.62, 0, 0.02);
-  rb(g, w * 0.82, 0.1, d * 0.7, 'oak', 0, 0.52, 0, 0.03);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    cy(g, 0.085, 0.11, 0.56, 'oak', sx * (w / 2 - 0.2), 0, sz * (d / 2 - 0.18), 10);
-    cy(g, 0.12, 0.12, 0.06, 'walnut', sx * (w / 2 - 0.2), 0, sz * (d / 2 - 0.18), 10);
-  }
-  // A fat honey pot with a dipper.
-  cy(g, 0.15, 0.13, 0.08, 'clay', 0.4, 0.74, 0, 12);
-  cy(g, 0.17, 0.15, 0.08, 'clay', 0.4, 0.81, 0, 12);
-  cy(g, 0.13, 0.17, 0.06, 'clay', 0.4, 0.88, 0, 12);
-  cy(g, 0.11, 0.11, 0.02, 'gold', 0.4, 0.935, 0, 12);
-  rod(g, [0.42, 0.93, 0], [0.56, 1.14, 0.04], 0.028, 'oak', 6);
-  dot(g, 0.05, 'gold', 0.42, 0.95, 0);
-}
-
-
-
 // ---------- 3. benches ----------
-
-function vineBench(g: THREE.Group, w: number): void {
-  // ICONS R12: a real oak bench (seat, two slab ends, a low back; it read as a green caterpillar) with the vine growing ALONG the back
-  // rail and down one end, leaves and three rose blooms. Seat top 0.4 as before.
-  rb(g, w * 0.96, 0.14, 0.54, 'oak', 0, 0.26, 0.02, 0.06, 2);
-  for (const x of [-w / 2 + 0.25, w / 2 - 0.25]) rb(g, 0.17, 0.28, 0.44, 'walnut', x, 0, 0.02, 0.06);
-  for (const x of [-w / 2 + 0.12, w / 2 - 0.12]) rb(g, 0.13, 0.5, 0.13, 'walnut', x, 0.38, -0.2, 0.05);
-  rb(g, w * 0.96, 0.24, 0.12, 'tan', 0, 0.66, -0.2, 0.06, 2);
-  cyX(g, 0.045, w * 0.92, 'forest', 0, 0.92, -0.16, 6);
-  for (let i = 0; i < 7; i++) {
-    const x = -w * 0.44 + (i * w * 0.88) / 6;
-    sph(g, 0.1 + (i % 3) * 0.02, i % 2 ? 'lime' : 'green', x, 0.93 + (i % 2) * 0.04, -0.14).scale.set(1, 0.75, 0.8);
-  }
-  for (const y of [0.5, 0.68]) sph(g, 0.09, 'green', w / 2 - 0.12, y, -0.08).scale.set(0.8, 1, 0.8);
-  for (const x of [-0.62, 0.12, 0.7]) sph(g, 0.075, 'rose', x * w / 2, 1.02, -0.06);
-}
-
 
 // ---------- 4. small surface props (one fat shape each) ----------
 
@@ -562,12 +500,12 @@ function anvil(g: THREE.Group): void {
 
 /** Round 2 (2 Dec): the rebuilt pieces by furniture type id. */
 export const CHUNKY2_MODELS: Record<string, Build> = {
-  hunters_table: huntersTable,
+  hunters_table: huntersTableCraft,
   feast_table: feastTable,
-  honey_table: honeyTable,
+  honey_table: honeyTableCraft,
   coffin_table: (g) => coffinTableCraft(g),
   stall_table: (g, w) => stallTableCraft(g, w),
-  vine_bench: (g, w) => vineBench(g, w),
+  vine_bench: vineBenchCraft,
   driftwood_bench: (g) => driftwoodBenchCraft(g),
   ember_lamp: emberLamp,
   skull_lamp: skullLamp,

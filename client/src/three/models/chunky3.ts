@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { cy, glow, rod, type Build } from './common.ts';
 import { rb, sph } from './chunky.ts';
+import { heartwoodThroneCraft } from './preciousCraft.ts';
 import { sweetShelfCraft } from './setCraft.ts';
 import { doubleLanternCraft, gumdropLampCraft, jellyThroneCraft, sugarVaseCraft } from './setSweets.ts';
 import { disc, dot } from './chunky2.ts';
@@ -42,24 +43,6 @@ function brickOven(g: THREE.Group, w: number): void {
   sph(g, 0.1, 'sand', 0.56, 0.63, 0.5).scale.set(1.2, 0.7, 1);
 }
 
-/** Heartwood throne (1 cell): gold plinth, a fat oak seat and tall rounded back, crimson cushions, gold finials and gold trim. */
-function heartwoodThrone(g: THREE.Group, w: number, d: number): void {
-  rb(g, w * 0.92, 0.14, d * 0.92, 'gold', 0, 0, 0, 0.05);
-  rb(g, w * 0.72, 0.38, d * 0.62, 'oak', 0, 0.12, 0.03, 0.08, 2);
-  rb(g, w * 0.54, 0.11, d * 0.48, 'crimson', 0, 0.46, 0.07, 0.05);
-  rb(g, w * 0.76, 1.72, 0.2, 'oak', 0, 0.12, -d * 0.3, 0.12, 2);
-  rb(g, w * 0.5, 1.02, 0.06, 'crimson', 0, 0.64, -d * 0.3 + 0.1, 0.05);
-  for (const s of [-1, 1]) {
-    rb(g, 0.16, 0.34, d * 0.6, 'walnut', s * w * 0.34, 0.46, 0.02, 0.06);
-    sph(g, 0.09, 'gold', s * w * 0.34, 0.83, d * 0.28);
-    cy(g, 0.07, 0.09, 0.24, 'gold', s * w * 0.28, 1.8, -d * 0.3, 8);
-    sph(g, 0.1, 'gold', s * w * 0.28, 2.1, -d * 0.3);
-  }
-  // Plain trim (owner: no symbols): a gold top rail and two gold stripes on the red back panel.
-  rb(g, w * 0.46, 0.08, 0.05, 'gold', 0, 1.86, -d * 0.3 + 0.11, 0.025);
-  for (const s of [-1, 1]) rb(g, 0.06, 0.9, 0.03, 'gold', s * w * 0.13, 0.7, -d * 0.3 + 0.14, 0.012);
-}
-
 /** Round 3 (2 Dec): the rebuilt pieces by furniture type id. */
 export const CHUNKY3_MODELS: Record<string, Build> = {
   gumdrop_lamp: gumdropLampCraft,
@@ -68,5 +51,5 @@ export const CHUNKY3_MODELS: Record<string, Build> = {
   bonbon_shelf: sweetShelfCraft,
   grand_jelly_throne: jellyThroneCraft,
   brick_oven: (g, w) => brickOven(g, w),
-  heartwood_throne: heartwoodThrone,
+  heartwood_throne: heartwoodThroneCraft,
 };
