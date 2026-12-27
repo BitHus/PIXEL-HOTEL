@@ -3,6 +3,7 @@
 // the wall that really stands behind the range, and only where that wall is bare (WallScout): never over a door, a window or a piece the player hung there.
 import * as THREE from 'three';
 import { Craft, type Tone } from '../models/craft.ts';
+import { mergeStatic } from '../room/mergeStatic.ts';
 import { END, shader } from './closeLook3d.ts';
 
 /** Its size on the wall (cells from the range's middle and from the floor): the boards, the rail on them and the shelf. */
@@ -43,6 +44,7 @@ export function panWall(time: THREE.IUniform<number>): THREE.Group {
   c.turn([[0, 0], [0.05, 0], [0.082, 0.022], [0.074, 0.026], [0.04, 0.012], [0, 0.012]], 14, 'cast', candle.x, candle.y, 0.15);
   c.turn([[0, 0], [0.037, 0], [0.034, 0.1], [0.028, 0.11], [0, 0.104]], 12, 'wax', candle.x, candle.y + 0.012, 0.15);
   c.finish(g);
+  mergeStatic(g); // a set stands outside the room's batches: every loose board would be a draw call
   // The dark of the evening on the wall, open round the candle; it fades out at its edges, so it has no border.
   const [w, h] = [3.6, 1.9];
   const air = new THREE.Mesh(new THREE.PlaneGeometry(w, h), shader({ uTime: time, uAt: { value: new THREE.Vector2(candle.x, candle.y + 0.16 - (foot + h / 2)) } }, `

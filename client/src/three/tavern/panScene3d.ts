@@ -9,6 +9,7 @@ import type { Cook } from '@pixel-hotel/shared';
 import { dishArt, isWet, type Food } from '../drawn/dishDraw.ts';
 import { reducedMotion } from '../kit.ts';
 import { Craft } from '../models/craft.ts';
+import { mergeStatic } from '../room/mergeStatic.ts';
 import { CloseLook3d, END, shader } from './closeLook3d.ts';
 import { easeGlide } from './closeShot.ts';
 import { ARMS, COOK, EARS, fistAt, PAN, panDeg, panPoint, panView, SPOON_LONG, SPOON_R, spoonHome } from './panShot.ts';
@@ -56,6 +57,7 @@ function panAndStep(): THREE.Group {
   for (const [i, s] of [-1, 1].entries()) c.board(0.62, 0.05, 0.2, i ? 'castleOak' : 'chestnut', COOK.x, COOK.step - 0.05, COOK.z + s * 0.104, { edge: 0.014, grain: 'x', streaks: 2 });
   c.board(0.44, 0.07, 0.035, 'castleOak', COOK.x, 0.14, COOK.z, { edge: 0.01, grain: 'x' });
   c.finish(g);
+  mergeStatic(g); // a set stands outside the room's batches: every loose board would be a draw call
   return g;
 }
 /** The spoon, its foot at 0 and the handle up: the ladle's round end lies in the food. */
