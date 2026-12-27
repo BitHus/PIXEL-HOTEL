@@ -486,14 +486,15 @@ export class Character {
     const out = side === 'L' ? -0.7 : 0.7;
     const to = arm.parent!.worldToLocal(at).sub(arm.position);
     const half = BLOCKY.hand * 0.5 * girth;
-    const long = Math.max(1, Math.min(stretch, (to.length() + 0.012 - half) / ((BLOCKY.upper + BLOCKY.fore) * girth)));
+    // All of it grows above the elbow, where the sleeve bends with the arm: the cuff and the mitten stay together.
+    const whole = (BLOCKY.upper + BLOCKY.fore) * girth;
+    const long = 1 + ((Math.max(1, Math.min(stretch, (to.length() + 0.012 - half) / whole)) - 1) * whole) / (BLOCKY.upper * girth);
     if (long > 1 || girth > 1 || this.longArms) {
       this.longArms = true;
       arm.scale.setScalar(girth);
       fore.position.y = -BLOCKY.upper * long;
-      hand.position.y = -BLOCKY.fore * long;
     }
-    const [up, low] = [BLOCKY.upper * long * girth, BLOCKY.fore * long * girth + half];
+    const [up, low] = [BLOCKY.upper * long * girth, BLOCKY.fore * girth + half];
     const over = to.length() - up - low;
     const hold = share * Math.max(0, Math.min(1, 1 - over / slack));
     const far = Math.min(up + low - 0.004, Math.max(Math.abs(up - low) + 0.01, to.length()));
@@ -534,7 +535,6 @@ export class Character {
       for (const s of ['L', 'R'] as const) {
         this.bone(`arm${s}`).scale.setScalar(1);
         this.bone(`fore${s}`).position.y = -BLOCKY.upper;
-        this.bone(`hand${s}`).position.y = -BLOCKY.fore;
       }
     }
     const walking = this.path.length > 0;
