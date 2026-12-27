@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DUNGEON_BLOCKS_H, DUNGEON_BLOCKS_W, DUNGEON_CORRIDOR_MAX, ENEMIES_PER_ROOM_MAX, PACE_ENEMY_GAP_BLOCKS, PACE_GAP_BLOCKS, PACE_NEAR_BLOCKS, ROUTE_LEN_MAX, ROUTE_LEN_MIN } from '../config.ts';
 import { blockDistances, generateFloor } from './generate.ts';
-import type { LayoutStats } from './layout.ts';
 import { blockAt, dungeonNavGrid, floorStaysConnected, isFloorBlock } from './grid.ts';
 import { isCellFree, cellAt, reachableCells } from '../nav.ts';
 import { GATES, isSolidProp } from './themes.ts';
@@ -10,6 +9,7 @@ import { longestStretchWithout, routeBetween, worstBeatDistance } from './pacing
 import { ROOM_TEMPLATES, maskConnected, roomMask } from './rooms.ts';
 import { newRun, type DungeonMap } from './run.ts';
 import type { FloorPlan } from './layoutCommon.ts';
+import { floorOf, floorWork } from './testFloors.ts';
 
 const inRect = (r: { x: number; y: number; w: number; h: number }, c: number, rr: number) => c >= r.x && rr >= r.y && c < r.x + r.w && rr < r.y + r.h;
 
@@ -33,14 +33,14 @@ function hashPlan(plan: FloorPlan): string {
 }
 
 const seeds = (n: number): number[] => Array.from({ length: n }, (_, i) => i * 7919 + 13);
-const floors = (round: 1 | 2, count: number): FloorPlan[] => seeds(count).flatMap((s) => (round === 1 ? [generateFloor(s, 1, 1)] : [1, 2, 3].map((n) => generateFloor(s, n, 2))));
+const floors = (round: 1 | 2, count: number): FloorPlan[] => seeds(count).flatMap((s) => (round === 1 ? [floorOf(s, 1, 1)] : [1, 2, 3].map((n) => floorOf(s, n, 2))));
 
 describe('crypt layout (DG1, section 10 LAYOUT)', () => {
   it('is deterministic and a reshuffle shows: golden hash of seeds 1..20 x floors 1..3 (round 2)', () => {
     let all = '';
     for (let seed = 1; seed <= 20; seed++) {
       for (let n = 1; n <= 3; n++) {
-        const a = generateFloor(seed, n, 2);
+        const a = floorOf(seed, n, 2);
         expect(hashPlan(a)).toBe(hashPlan(generateFloor(seed, n, 2)));
         all += hashPlan(a) + ',';
       }
@@ -75,7 +75,7 @@ describe('crypt layout (DG1, section 10 LAYOUT)', () => {
         const s = blockAt(map.spawn);
         const dist = blockDistances(map, s.c, s.r);
         map.blocks.forEach((b, i) => {
-          if (b === 'floor') expect(dist[i]).toBeGreaterThanOrEqual(0);
+          if (b === 'floor' && !(dist[i]! >= 0)) expect(dist[i]).toBeGreaterThanOrEqual(0); // an expect only for a wrong block: they are slow
         });
       }
     }
@@ -99,7 +99,7 @@ describe('crypt layout (DG1, section 10 LAYOUT)', () => {
   it('no corridor is longer than DUNGEON_CORRIDOR_MAX blocks (300 seeds, both rounds)', () => {
     for (const round of [1, 2] as const) {
       for (let seed = 1; seed <= 300; seed++) {
-        const { map } = generateFloor(seed, 1, round);
+        const { map } = floorOf(seed, 1, round);
         for (const l of map.links ?? []) {
           const cs = l.cells.map((p) => p.c);
           const rs = l.cells.map((p) => p.r);
@@ -113,7 +113,7 @@ describe('crypt layout (DG1, section 10 LAYOUT)', () => {
   it('the link graph is connected and has a cycle when there are 4 or more rooms', () => {
     for (const round of [1, 2] as const) {
       for (let seed = 1; seed <= 300; seed++) {
-        const { map } = generateFloor(seed, 1, round);
+        const { map } = floorOf(seed, 1, round);
         const links = map.links ?? [];
         expect(links.length).toBeGreaterThanOrEqual(map.rooms.length - 1);
         if (map.rooms.length >= 4) expect(links.length).toBeGreaterThanOrEqual(map.rooms.length);
@@ -169,7 +169,7 @@ describe('crypt layout (DG1, section 10 LAYOUT)', () => {
       let nuChests = 0;
       let oldChests = 0;
       for (let seed = 1; seed <= 200; seed++) {
-        const a = generateFloor(seed, 1, round);
+        const a = floorOf(seed, 1, round);
         const b = generateLegacyCrypt(seed, 1, round);
         nu += a.enemies.length;
         old += b.enemies.length;
@@ -234,13 +234,13 @@ describe('crypt layout (DG1, section 10 LAYOUT)', () => {
 
   it('the boss floor has the arena as its exit room, the Bone King in it and a golden chest next to the exit; mimics only in round 2', () => {
     for (const seed of seeds(60)) {
-      const boss = generateFloor(seed, 3, 2);
+      const boss = floorOf(seed, 3, 2);
       const room = boss.map.rooms.findIndex((r) => inRect(r, boss.map.exit.c, boss.map.exit.r));
       expect(boss.map.roomInfo![room]!.template).toBe('arena');
       expect(boss.map.roomInfo![room]!.theme).toBe('arena');
       expect(boss.enemies.filter((e) => e.kind === 'bone_king')).toHaveLength(1);
       expect(boss.chests.filter((c) => c.kind === 'golden')).toHaveLength(1);
-      for (const c of generateFloor(seed, 1, 1).chests) expect(c.mimic).toBe(false);
+      for (const c of floorOf(seed, 1, 1).chests) expect(c.mimic).toBe(false);
     }
   });
 
@@ -262,8 +262,7 @@ describe('crypt layout (DG1, section 10 LAYOUT)', () => {
     let worstAttempts = 0;
     let worstRetries = 0;
     for (let seed = 1; seed <= 300; seed++) {
-      const stats: LayoutStats = { attempts: 0, placeRetries: 0, legacy: false, fallback: false };
-      generateFloor(seed, 1 + (seed % 3), 2, stats);
+      const { stats } = floorWork(seed, 1 + (seed % 3), 2);
       expect(stats.legacy, `seed ${seed} fell back to the legacy layout`).toBe(false);
       expect(stats.fallback, `seed ${seed} took a partial draw`).toBe(false);
       attempts += stats.attempts;

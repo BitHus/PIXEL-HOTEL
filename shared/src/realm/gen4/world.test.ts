@@ -33,6 +33,24 @@ import { GEN4_FIND, GEN4_FIND_MIN, WORLD_KINDS, type WorldKind } from './config.
 import { type World4, world4, worldFindOf, worldKindOf } from './world.ts';
 
 const SEEDS = Array.from({ length: 250 }, (_, i) => (i * 7919 + 3) >>> 0);
+/** The world of a seed and the blocks at and round its find (baseCell), made once for all tests here (world4 itself keeps only the last few). Read only. */
+interface Kept {
+  w: World4;
+  find: number;
+  cap: number;
+  ring: number[];
+}
+const kept = new Map<number, Kept>();
+const keptAt = (s: number): Kept => {
+  let k = kept.get(s);
+  if (!k) {
+    const w = world4(s);
+    const f = w.find;
+    k = { w, find: baseCell(4, s, f.x, f.y, f.z), cap: baseCell(4, s, f.x, f.y + 1, f.z), ring: ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).map(([dx, dz]) => baseCell(4, s, f.x + dx, f.y, f.z + dz)) };
+    kept.set(s, k);
+  }
+  return k;
+};
 const firstOf = (k: WorldKind): number => {
   for (let s = 1; ; s++) if (worldKindOf(s) === k) return s;
 };
@@ -92,7 +110,7 @@ describe('gen 4: the wild worlds', { timeout: 240_000 }, () => {
   it('250 seeds: the check pass holds, a safe arrival, the landmark in the first view, no lava, every bank closed', () => {
     const least = new Map<WorldKind, number>();
     for (const s of SEEDS) {
-      const w = world4(s);
+      const { w } = keptAt(s);
       const name = `${w.kind} ${s}`;
       expect(w.check, name).toEqual({ unreachable: [], lavaNearHome: false });
       const y = w.top[w.door.z * w.w + w.door.x]!;
@@ -113,14 +131,15 @@ describe('gen 4: the wild worlds', { timeout: 240_000 }, () => {
 
   it('250 seeds: the find is far, hidden, and you can walk there and back; the landmark too', () => {
     for (const s of SEEDS) {
-      const w = world4(s);
+      const { w, find, cap, ring } = keptAt(s);
       const name = `${w.kind} ${s}`;
       const f = w.find;
       expect(Math.hypot(f.x - w.door.x, f.z - w.door.z), name).toBeGreaterThanOrEqual(GEN4_FIND_MIN);
-      expect(basePaletteOf(4)[baseCell(4, s, f.x, f.y, f.z)], name).toBe(GEN4_FIND[w.kind].kind);
+      expect(basePaletteOf(4)[find], name).toBe(GEN4_FIND[w.kind].kind);
       // Hidden: a loose block on top and ground of another kind on every side.
-      expect(basePaletteOf(4)[baseCell(4, s, f.x, f.y + 1, f.z)], name).toBe(GEN4_FIND[w.kind].cap);
-      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) expect(basePaletteOf(4)[baseCell(4, s, f.x + dx, f.y, f.z + dz)], name).toBe(GEN4_FIND[w.kind].ring);
+      expect(basePaletteOf(4)[cap], name).toBe(GEN4_FIND[w.kind].cap);
+      expect(ring).toHaveLength(4);
+      for (const side of ring) expect(basePaletteOf(4)[side], name).toBe(GEN4_FIND[w.kind].ring);
     }
   });
 
@@ -145,7 +164,7 @@ describe('gen 4: the wild worlds', { timeout: 240_000 }, () => {
   });
 
   it('the kinds differ in shape and water, not only in colour', () => {
-    const of = (k: WorldKind): World4[] => SEEDS.filter((s) => worldKindOf(s) === k).slice(0, 20).map(world4);
+    const of = (k: WorldKind): World4[] => SEEDS.filter((s) => worldKindOf(s) === k).slice(0, 20).map((s) => keptAt(s).w);
     const share = (w: World4, f: (i: number) => boolean): number => w.top.reduce((a, _, i) => a + (f(i) ? 1 : 0), 0) / w.top.length;
     const land = (w: World4): number => share(w, (i) => w.surface[i] === 1);
     const fresh = (w: World4): number => share(w, (i) => w.surface[i]! >= 2);

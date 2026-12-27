@@ -12,9 +12,16 @@ import { baseCell, findSpawn, groundAt } from '../terrain.ts';
 import { findRealmPath } from '../walk.ts';
 import { DOOR, LAYOUT_TEMPLATES, pickLayout } from './layout.ts';
 import { ihash, inoise, isqrt } from './imath.ts';
-import { cell2, world2 } from './world.ts';
+import { cell2, type World2, world2 } from './world.ts';
 
 const seeds = Array.from({ length: 200 }, (_, i) => i * 7919 + 3);
+/** The world of a seed, made once for all tests here (world2 itself keeps only the last few). Read only. */
+const kept = new Map<number, World2>();
+const worldAt = (s: number): World2 => {
+  const w = kept.get(s) ?? world2(s);
+  kept.set(s, w);
+  return w;
+};
 const W = REALM_ISLAND_W;
 const D = REALM_ISLAND_H;
 
@@ -54,10 +61,10 @@ describe('gen 2: the designed island', () => {
     expect(islandHash(4242)).not.toBe(islandHash(4243));
   });
   it('picks one of the 5 templates and only mirrors it (the tavern always stands north of its door at the centre)', () => {
-    const ids = new Set(seeds.map((s) => world2(s).template));
+    const ids = new Set(seeds.map((s) => worldAt(s).template));
     expect(ids.size).toBe(LAYOUT_TEMPLATES.length);
     for (const s of seeds.slice(0, 40)) {
-      const w = world2(s);
+      const w = worldAt(s);
       expect(w.door).toEqual(DOOR);
       expect(w.tavern).toEqual({ x0: DOOR.x - 4, z0: DOOR.z - 5, w: 9, d: 5 });
       // The homestead is the same stamp, mirrored: the pond sits west of the door or east of it.
@@ -70,20 +77,20 @@ describe('gen 2: the designed island', () => {
 describe('gen 2 property tests over 200 seeds', () => {
   it('the check pass holds: every place reachable on foot with 1-block steps, no lava within 16 of the door', () => {
     for (const s of seeds) {
-      const w = world2(s);
+      const w = worldAt(s);
       expect(w.check, `seed ${s}`).toEqual({ unreachable: [], lavaNearHome: false });
     }
   });
   it('an island: a sea ring at the edge, about two thirds land, a lake of 60-120 water columns, a river', () => {
     for (const s of seeds) {
-      const w = world2(s);
+      const w = worldAt(s);
       let land = 0;
       let lake = 0;
       let river = 0;
       for (let z = 0; z < D; z++)
         for (let x = 0; x < W; x++) {
           const k = w.surface[z * W + x]!;
-          if (x < REALM_ISLAND_SEA || z < REALM_ISLAND_SEA || x >= W - REALM_ISLAND_SEA || z >= D - REALM_ISLAND_SEA) expect(k).toBe(0);
+          if (x < REALM_ISLAND_SEA || z < REALM_ISLAND_SEA || x >= W - REALM_ISLAND_SEA || z >= D - REALM_ISLAND_SEA) if (k !== 0) expect(k, `seed ${s} at ${x},${z}`).toBe(0); // an expect only for a wrong cell: a million of them take seconds
           if (k !== 0) land++;
           if (k === 2) lake++;
           if (k === 3) river++;
@@ -97,7 +104,7 @@ describe('gen 2 property tests over 200 seeds', () => {
   });
   it('nothing on the tavern plot: flat ground, no water, no tree, no block, no path; the pond plot is flat too', () => {
     for (const s of seeds) {
-      const w = world2(s);
+      const w = worldAt(s);
       for (const p of [w.tavern, w.pond, w.shaft])
         for (let z = p.z0; z < p.z0 + p.d; z++)
           for (let x = p.x0; x < p.x0 + p.w; x++) {
@@ -105,14 +112,14 @@ describe('gen 2 property tests over 200 seeds', () => {
             expect(w.surface[i]).toBe(1);
             if (p === w.tavern || p === w.pond) expect(w.top[i]).toBe(GY);
             expect(w.path[i]).toBe(0);
-            for (let y = w.top[i]! + 1; y < REALM_H; y++) expect(cell2(w, x, y, z)).toBe(R_AIR);
+            for (let y = w.top[i]! + 1; y < REALM_H; y++) if (cell2(w, x, y, z) !== R_AIR) expect(cell2(w, x, y, z), `seed ${s} at ${x},${y},${z}`).toBe(R_AIR);
           }
       expect(w.trees.some((t) => inPlot(w.tavern, t.x, t.z) || inPlot(w.pond, t.x, t.z) || inPlot(w.shaft, t.x, t.z))).toBe(false);
     }
   });
   it('trees are spots in groves: 30-160, none within the door gap or on a path or water, never side by side, two old giants', () => {
     for (const s of seeds) {
-      const w = world2(s);
+      const w = worldAt(s);
       expect(w.trees.length).toBeGreaterThanOrEqual(30);
       expect(w.trees.length).toBeLessThanOrEqual(160);
       expect(w.trees.filter((t) => t.giant).length).toBe(2);
@@ -136,7 +143,7 @@ describe('gen 2 property tests over 200 seeds', () => {
   });
   it('one landmark per region (3), spaced at least 10 apart and 20 from the door; way down, gate, dock, well and the far lava vent', () => {
     for (const s of seeds) {
-      const w = world2(s);
+      const w = worldAt(s);
       const marks = w.sites.filter((x) => x.theme);
       expect(marks.length).toBe(3);
       expect(new Set(marks.map((m) => m.theme)).size).toBe(3);
@@ -153,7 +160,7 @@ describe('gen 2 property tests over 200 seeds', () => {
   });
   it('the start claim (40 x 40 round the door) holds at least 500 flat buildable columns', () => {
     for (const s of seeds) {
-      const w = world2(s);
+      const w = worldAt(s);
       const trees = new Set(w.trees.map((t) => t.z * W + t.x));
       let flat = 0;
       for (let z = DOOR.z - 20; z < DOOR.z + 20; z++)
@@ -174,13 +181,13 @@ describe('gen 2 property tests over 200 seeds', () => {
   });
   it('every land step is at most 1 block (terraces with walkable ramps), hills at most +2 within 16 of the door', () => {
     for (const s of seeds.slice(0, 60)) {
-      const w = world2(s);
+      const w = worldAt(s);
       for (let z = 1; z < D - 1; z++)
         for (let x = 1; x < W - 1; x++) {
           const i = z * W + x;
           if (w.surface[i] !== 1) continue;
-          if ((x - DOOR.x) ** 2 + (z - DOOR.z) ** 2 <= 256) expect(w.top[i]! - GY).toBeLessThanOrEqual(2);
-          for (const j of [i + 1, i + W]) if (w.surface[j] === 1) expect(Math.abs(w.top[i]! - w.top[j]!)).toBeLessThanOrEqual(1);
+          if ((x - DOOR.x) ** 2 + (z - DOOR.z) ** 2 <= 256 && !(w.top[i]! - GY <= 2)) expect(w.top[i]! - GY, `seed ${s} at ${x},${z}`).toBeLessThanOrEqual(2);
+          for (const j of [i + 1, i + W]) if (w.surface[j] === 1 && !(Math.abs(w.top[i]! - w.top[j]!) <= 1)) expect(Math.abs(w.top[i]! - w.top[j]!), `seed ${s} at ${x},${z}`).toBeLessThanOrEqual(1);
         }
     }
   });
@@ -231,7 +238,7 @@ describe('gen 2 in the realm rules', () => {
   });
   it('lava only at the far vent; water is the realm water kind; base kinds come from the gen 2 palette', () => {
     for (const s of seeds.slice(0, 6)) {
-      const w = world2(s);
+      const w = worldAt(s);
       for (let z = 0; z < D; z++)
         for (let x = 0; x < W; x++)
           for (let y = 0; y < REALM_H; y++) {
