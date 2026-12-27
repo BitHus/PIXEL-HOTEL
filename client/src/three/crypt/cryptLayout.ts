@@ -10,8 +10,9 @@ export interface Cell {
 
 /** Wall height (units): taller than the avatar, cut away near the camera. */
 export const CRYPT_WALL_H = 1.6;
-/** A cut wall drops to this stub. */
-export const CRYPT_WALL_STUB = 0.18;
+/** What still stands of a wall that is out of the way: one height for every low wall (27 Dec: it was 0.18 near you and 0.42 further off, a step that
+ *  walked along with you), low enough to see your shoes behind it. */
+export const CRYPT_WALL_LOW = 0.3;
 /** WALLS 17 DEC: the wall block's top chamfer drop (fraction of its height): the rounded top edge; rims sit just under it. */
 export const CRYPT_CHAMFER = 0.04;
 /** Gate lintels sit above this height (the avatar walks under them). */
@@ -180,9 +181,9 @@ export function gateAcrossX(m: DungeonMap, p: DecorProp): boolean {
 /**
  * The wall cut-away: a wall cell (centre, units) is cut when it stands between the camera and the avatar: ahead of the avatar
  * toward the camera (ground direction g, unit vector from the target to the camera) by up to `ahead` units and within `side`
- * units of that line.
+ * units of that line. (27 Dec: 4.5 and 2.6 before; a full wall hides 2.8 units behind it, and a whole wall goes now, so only one really in the way.)
  */
-export function wallCut(cx: number, cz: number, ax: number, az: number, g: { x: number; z: number }, ahead = 4.5, side = 2.6): boolean {
+export function wallCut(cx: number, cz: number, ax: number, az: number, g: { x: number; z: number }, ahead = 3.4, side = 1.7): boolean {
   const dx = cx - ax;
   const dz = cz - az;
   const along = dx * g.x + dz * g.z;
@@ -191,10 +192,7 @@ export function wallCut(cx: number, cz: number, ax: number, az: number, g: { x: 
   return lat < side;
 }
 
-/** Low wall height for FRONT walls (a wall whose far side, seen from the camera, is floor: it would hide that floor). */
-export const CRYPT_WALL_FRONT = 0.42;
-
-/** A front wall: the block one step away from the camera (ground direction g, target to camera) on x or z is floor. */
+/** A front wall (its far side, seen from the camera, is floor: it would hide that floor): the block one step away from the camera (ground direction g, target to camera) on x or z is floor. */
 export function frontWall(m: DungeonMap, c: number, r: number, g: { x: number; z: number }): boolean {
   const sx = Math.abs(g.x) > 0.2 ? Math.sign(g.x) : 0;
   const sz = Math.abs(g.z) > 0.2 ? Math.sign(g.z) : 0;
@@ -202,10 +200,10 @@ export function frontWall(m: DungeonMap, c: number, r: number, g: { x: number; z
   return (sx !== 0 && open(c - sx, r)) || (sz !== 0 && open(c, r - sz)) || (sx !== 0 && sz !== 0 && open(c - sx, r - sz));
 }
 
-/** A wall drawn at this height or lower is a LOW wall (a cut stub or a front wall): its top gets the dark cut-away cap (RUN 3D-5 #10). */
-export function lowWall(h: number): boolean {
-  return h <= CRYPT_WALL_FRONT + 1e-6;
-}
+/** How far a wall hangs under its full height when it stands `up` (0..1), and with it all that hangs on it (torch, banner, niche, chain): they sink
+ *  along, and the last bit deeper, so nothing of it is left on the low wall. */
+export const wallDrop = (up: number): number => (1 - up) * (CRYPT_WALL_H - CRYPT_WALL_LOW);
+export const hungDrop = (up: number): number => wallDrop(up) + 0.45 * (1 - up) ** 2;
 
 /** FIXLIST S-2: the four sides of a cell in the order the lip mesh uses them: north (r - 1), south (r + 1), west (c - 1), east (c + 1). */
 export const SIDES: readonly (readonly [number, number])[] = [
@@ -215,49 +213,81 @@ export const SIDES: readonly (readonly [number, number])[] = [
   [1, 0],
 ];
 
-/**
- * FIXLIST S-2 (owner: rooms looked like a grid of holes): which sides of a LOW wall's cap get the pale stone LIP. A neighbour on that
- * side is 'floor', a drawn wall of height h, or null (solid rock, never drawn). Only the edge a step DOWN shows a lip: toward the floor
- * or toward a lower wall. Low walls side by side share one plain cap (no lip between them), so a wall run reads as ONE low wall.
- */
-export function capLips(h: number, next: readonly ('floor' | number | null)[]): boolean[] {
-  return next.map((n) => n === 'floor' || (typeof n === 'number' && n < h - 0.01));
-}
-
 /** CX-9: the longest stretch of full walls between two low walls of one straight run that drops low too. */
 export const LOW_GAP_MAX = 2;
 
 /**
- * FIXLIST CX-9: a run of low walls broken by one or two full-height blocks read as many separate slabs on the far side of the screen.
- * Along each straight run (x and z), a gap of at most LOW_GAP_MAX drawn full walls with a low wall on BOTH ends drops to the lower of
- * the two ends, so the run gets ONE continuous cap. Only ever lowers a wall (never hides more). `heights` = drawn wall height by
- * row-major cell index; a new map is returned. Pure.
+ * FIXLIST CX-9: along each straight run (x and z) at most LOW_GAP_MAX drawn full walls with a low wall on BOTH ends go low too, so the run is ONE
+ * low wall. Only ever lowers. `low` grows in place.
  */
-export function evenLowRuns(heights: ReadonlyMap<number, number>, cols: number, maxGap = LOW_GAP_MAX): Map<number, number> {
-  const out = new Map(heights);
-  for (const [k, h] of heights) {
-    if (!lowWall(h)) continue;
+export function evenLowRuns(low: Set<number>, drawn: ReadonlySet<number>, cols: number, maxGap = LOW_GAP_MAX): void {
+  for (const k of [...low]) {
     const c = k % cols;
-    for (const [dc, dr] of [
-      [1, 0],
-      [0, 1],
-    ] as const) {
+    for (const [dc, dr] of [[1, 0], [0, 1]] as const) {
       const gap: number[] = [];
-      for (let i = 1; i <= maxGap + 1; i++) {
-        const nc = c + dc * i;
-        if (nc >= cols) break;
+      for (let i = 1; i <= maxGap + 1 && c + dc * i < cols; i++) {
         const nk = k + (dr * cols + dc) * i;
-        const nh = heights.get(nk);
-        if (nh === undefined) break; // floor, rock or an undrawn wall ends the run
-        if (lowWall(nh)) {
-          if (gap.length > 0) for (const g of gap) out.set(g, Math.min(out.get(g) ?? nh, h, nh));
+        if (!drawn.has(nk)) break; // floor, rock or an undrawn wall ends the run
+        if (low.has(nk)) {
+          for (const g of gap) low.add(g);
           break;
         }
         gap.push(nk);
       }
     }
   }
-  return out;
+}
+
+/** Closes the gaps in what is low (evenLowRuns), and leaves no block standing alone between low ones (also the mine's rock, mineLayout.ts lowRocks). */
+export function joinLow(low: Set<number>, drawn: ReadonlySet<number>, cols: number): void {
+  evenLowRuns(low, drawn, cols);
+  // The corner between two low walls, or the last block of one: never a lone tower.
+  for (const k of drawn) {
+    if (low.has(k)) continue;
+    const next = [k - cols, k + cols, k - 1, k + 1].filter((n) => drawn.has(n));
+    if (next.length > 0 && next.every((n) => low.has(n))) low.add(k);
+  }
+}
+
+/**
+ * Which drawn walls are out of the way now (27 Dec, owner: walls came up half): every front wall, every wall between the camera and the avatar
+ * (wallCut), and then WHOLE walls: when one block of a straight wall face goes, the face goes with it from corner to corner, and no block is left
+ * standing alone between low ones.
+ */
+export function lowWalls(m: DungeonMap, drawn: ReadonlySet<number>, avatar: { x: number; z: number }, g: { x: number; z: number }): Set<number> {
+  const cols = m.cols;
+  const low = new Set<number>();
+  const cut: number[] = [];
+  for (const k of drawn) {
+    const c = k % cols;
+    const r = (k - c) / cols;
+    if (frontWall(m, c, r, g)) low.add(k);
+    else if (wallCut(c + 0.5, r + 0.5, avatar.x, avatar.z, g)) cut.push(k);
+  }
+  const front = new Set(low);
+  const open = (c: number, r: number): boolean => isFloor(m, c, r) || isPit(m, c, r);
+  const sx = Math.sign(g.x);
+  const sz = Math.sign(g.z);
+  for (const k of cut) {
+    low.add(k);
+    const c = k % cols;
+    const r = (k - c) / cols;
+    // The two faces you can see: toward the camera on z (the wall runs along x) and on x (it runs along z).
+    for (const [fc, fr, dc, dr] of [[0, sz, 1, 0], [sx, 0, 0, 1]] as const) {
+      if ((fc === 0 && fr === 0) || !open(c + fc, r + fr)) continue;
+      for (const way of [1, -1]) {
+        for (let i = way; ; i += way) {
+          const nc = c + dc * i;
+          const nr = r + dr * i;
+          const nk = nr * cols + nc;
+          if (nc < 0 || nc >= cols || !drawn.has(nk) || front.has(nk) || !open(nc + fc, nr + fr)) break;
+          low.add(nk);
+        }
+      }
+    }
+  }
+  joinLow(low, drawn, cols);
+  return low;
 }
 
 /** True when the block north of (c, r) is not floor (a wall banner hangs there, on the wall face seen from the room). */

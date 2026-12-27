@@ -4,6 +4,7 @@
 // bottom, two units high, at world scale on walls of any height. Greys are warm and a little worn; the mood's tint lies over them.
 import * as THREE from 'three';
 import { cobbleField, type FieldTone, paintField, planksField } from '../fx/surfaceTiles.ts';
+import { CRYPT_WALL_H } from './cryptLayout.ts';
 import { ROOM_KINDS, TILE_COUNT, TILE_FAMILIES, WALL_VARIANTS, type RoomKind, type TileFamily } from './cryptRooms.ts';
 
 const S = 32;
@@ -371,7 +372,7 @@ export function layered(mat: THREE.Material, tiles: THREE.DataArrayTexture, wall
     sh.uniforms.uTiles = { value: tiles };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aLayer;\nvarying vec2 vTileUv;\nflat varying float vLayer;')
-      .replace('#include <uv_vertex>', `#include <uv_vertex>\n  vLayer = aLayer;\n  vTileUv = uv;${wall ? '\n  vTileUv.y *= length(instanceMatrix[1].xyz) * 0.5;' : ''}`);
+      .replace('#include <uv_vertex>', `#include <uv_vertex>\n  vLayer = aLayer;\n  vTileUv = uv;${wall ? '\n  float wallH = length(instanceMatrix[1].xyz);\n  // A wall going down slides into the floor: its stones go down with its top.\n  vTileUv.y = (vTileUv.y * wallH + max(0.0, ' + CRYPT_WALL_H.toFixed(1) + ' - wallH)) * 0.5;' : ''}`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform mediump sampler2DArray uTiles;\nvarying vec2 vTileUv;\nflat varying float vLayer;')
       .replace('#include <map_fragment>', 'diffuseColor *= texture(uTiles, vec3(vTileUv, floor(vLayer + 0.5)));');

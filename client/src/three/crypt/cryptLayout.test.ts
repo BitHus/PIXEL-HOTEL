@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateFloor, type DungeonMap } from '@pixel-hotel/shared';
-import { CRYPT_GHOST_RING, CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, SIDES, ghostCells, canSee, capLips, easeToward, evenLowRuns, floorCells, lowWall, gateAcrossX, nearestOnScreen, pillarCells, propLook, torchCells, wallCells, wallCut, wallNorth } from './cryptLayout.ts';
+import { CRYPT_GHOST_RING, CRYPT_WALL_H, CRYPT_WALL_LOW, frontWall, hungDrop, lowWalls, wallDrop, ghostCells, canSee, easeToward, evenLowRuns, floorCells, gateAcrossX, nearestOnScreen, pillarCells, propLook, torchCells, wallCells, wallCut, wallNorth } from './cryptLayout.ts';
 
 describe('crypt 3D layout', () => {
   const plan = generateFloor(1234, 1, 1);
@@ -86,40 +86,58 @@ describe('crypt 3D layout', () => {
     expect(canSee(map, 3.5, 1.5, 4.5, 1.5)).toBe(true);
   });
 
-  it('RUN 3D-5 #10: stubs and front walls are low (dark cap), full walls are not', () => {
-    expect(lowWall(CRYPT_WALL_STUB)).toBe(true);
-    expect(lowWall(CRYPT_WALL_FRONT)).toBe(true);
-    expect(lowWall(CRYPT_WALL_H)).toBe(false);
-  });
-
-  it('FIXLIST S-2: a low cap has a lip only where it steps down (floor or a lower wall), never between equal low walls', () => {
-    expect(capLips(CRYPT_WALL_FRONT, ['floor', CRYPT_WALL_FRONT, null, CRYPT_WALL_H])).toEqual([true, false, false, false]);
-    expect(capLips(CRYPT_WALL_FRONT, [CRYPT_WALL_STUB, 'floor', 'floor', CRYPT_WALL_FRONT])).toEqual([true, true, true, false]);
-    expect(capLips(CRYPT_WALL_STUB, [CRYPT_WALL_FRONT, CRYPT_WALL_STUB, null, 'floor'])).toEqual([false, false, false, true]);
-    expect(SIDES).toHaveLength(4);
-  });
-
   it('FIXLIST CX-9: a gap of one or two full walls inside a low run drops low (one cap); longer gaps, open ends and floor stay', () => {
-    const F = CRYPT_WALL_H;
-    const L = CRYPT_WALL_FRONT;
-    const S = CRYPT_WALL_STUB;
-    const cols = 10;
+    const even = (drawn: number[], low: number[]): number[] => {
+      const out = new Set(low);
+      evenLowRuns(out, new Set(drawn), 10);
+      return [...out].sort((a, b) => a - b);
+    };
     // Row 0: L F L F F L F F F L (gaps of 1, 2, then 3). Index = column.
-    const row = [L, F, L, F, F, L, F, F, F, L];
-    const out = evenLowRuns(new Map(row.map((h, c) => [c, h])), cols);
-    expect([...out.values()]).toEqual([L, L, L, L, L, L, F, F, F, L]);
-    // The lower end wins (a stub end keeps the gap at stub height: never taller than either end).
-    expect(evenLowRuns(new Map([[0, S], [10, F], [20, L]]), cols).get(10)).toBe(S);
-    // A missing cell (floor or rock) breaks the run; a full wall with low on one side only stays full.
-    expect(evenLowRuns(new Map([[0, L], [1, F], [3, L]]), cols).get(1)).toBe(F);
-    expect(evenLowRuns(new Map([[0, L], [1, F]]), cols).get(1)).toBe(F);
-    // Never wraps a row end.
-    expect(evenLowRuns(new Map([[9, L], [10, F], [11, L]]), cols).get(10)).toBe(F);
+    expect(even([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [0, 2, 5, 9])).toEqual([0, 1, 2, 3, 4, 5, 9]);
+    // A missing cell (floor or rock) breaks the run; a full wall with low on one side only stays full; never wraps a row end.
+    expect(even([0, 1, 3], [0, 3])).toEqual([0, 3]);
+    expect(even([0, 1], [0])).toEqual([0]);
+    expect(even([9, 10, 11], [9, 11])).toEqual([9, 11]);
     // A vertical run (one column, rows 0..2) evens too.
-    expect(evenLowRuns(new Map([[3, L], [13, F], [23, L]]), cols).get(13)).toBe(L);
-    expect(evenLowRuns(new Map([[8, L], [9, F], [10, L]]), cols).get(9)).toBe(F);
-    // Never raises a wall.
-    for (const [k, h] of out) expect(h).toBeLessThanOrEqual(row[k]!);
+    expect(even([3, 13, 23], [3, 23])).toEqual([3, 13, 23]);
+  });
+
+  it('27 Dec: a wall gets out of the way as a WHOLE face, never a few blocks of it, at every angle and place', () => {
+    const drawn = new Set(wallCells(m).map((w) => w.r * m.cols + w.c));
+    const floor = (c: number, r: number): boolean => m.blocks[r * m.cols + c] === 'floor';
+    let faces = 0;
+    let alone = 0;
+    for (const at of floorCells(m).filter((_, i) => i % 5 === 0)) {
+      for (let a = 0.05; a < 6.28; a += 0.7) {
+        const g = { x: Math.sin(a), z: Math.cos(a) };
+        const low = lowWalls(m, drawn, { x: at.c + 0.5, z: at.r + 0.5 }, g);
+        for (const k of drawn) {
+          const c = k % m.cols;
+          const r = (k - c) / m.cols;
+          // Everything that hides floor or the avatar is low.
+          if (frontWall(m, c, r, g) || wallCut(c + 0.5, r + 0.5, at.c + 0.5, at.r + 0.5, g)) expect(low.has(k)).toBe(true);
+          const next = [k - 1, k + 1, k - m.cols, k + m.cols].filter((n) => drawn.has(n));
+          if (next.length > 0 && next.every((n) => low.has(n))) alone += low.has(k) ? 0 : 1;
+          // Two blocks side by side in one face you look at, neither hiding floor: both or none (a corner that closes a gap aside).
+          const sz = Math.sign(g.z);
+          if (!drawn.has(k + 1) || !floor(c, r + sz) || !floor(c + 1, r + sz) || frontWall(m, c, r, g) || frontWall(m, c + 1, r, g)) continue;
+          if (wallCut(c + 0.5, r + 0.5, at.c + 0.5, at.r + 0.5, g)) {
+            faces++;
+            expect(low.has(k + 1)).toBe(true);
+          }
+        }
+      }
+    }
+    expect(faces).toBeGreaterThan(20);
+    expect(alone).toBe(0);
+  });
+
+  it('27 Dec: what hangs on a wall sinks with it and is under the floor once the wall is low', () => {
+    expect(wallDrop(1)).toBe(0);
+    expect(hungDrop(1)).toBe(0);
+    expect(CRYPT_WALL_H - wallDrop(0)).toBeCloseTo(CRYPT_WALL_LOW);
+    expect(CRYPT_WALL_H + 0.05 - hungDrop(0)).toBeLessThan(0);
+    for (let u = 0; u < 1; u += 0.1) expect(hungDrop(u)).toBeGreaterThanOrEqual(wallDrop(u));
   });
 
   it('FIXLIST S-11: a banner hangs on a wall only when the block north of it is not floor', () => {
