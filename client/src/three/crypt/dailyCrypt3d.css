@@ -23,6 +23,23 @@
   flex: none;
 }
 
+/* The next prize: a quiet line above the choice, no frame, so it never looks like a button. */
+.crypt-next {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  text-align: left;
+}
+
+.crypt-next-pic {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
 .crypt-runs {
   display: flex;
   flex-direction: column;

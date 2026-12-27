@@ -1,10 +1,10 @@
 // THE CRYPT DOOR (owner 24 Dec: no second yes). One open run and no food to take = straight in, no card. Else only the choice: one button
 // per run (the crypt / today's crypt / the Elder crypt) with one short line and its price, a tap on it goes in; "Pack food" waits under it
 // when you carry food. The start goes through GameAPI dungeonStart(lunch, { daily }). Used by crypt3d askEnter and the land's crypt steps.
-import { DUNGEON_KEY_COST, FOOD_TYPES, bonusesOf, elderTierOpen, lunchBoxMaxOf, type DungeonRun, type FoodId, type GameAPI } from '@pixel-hotel/shared';
+import { DUNGEON_KEY_COST, FOOD_TYPES, bonusesOf, cryptPrizeLine, elderTierOpen, lunchBoxMaxOf, nextCryptPrize, type CryptPrize, type DungeonRun, type FoodId, type GameAPI } from '@pixel-hotel/shared';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { el, textButton } from '../../ui/dom.ts';
-import { materialIconUrl } from '../../ui/itemIcon.ts';
+import { clothingIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
 import { createLunchPicker } from '../../ui/lunchPicker.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
 import { ELDER_TIER_TITLE, dailyRowLine, defaultRun, elderTierShort, keyPrice, type RunKind } from './entryLines.ts';
@@ -16,6 +16,19 @@ interface RunRow {
   line: string;
   /** A picture of the extra prize (today's shard while it is still to earn). */
   prize?: string;
+}
+
+/** What you play for: the next wearable, its picture and what it still asks. Words only, no button. */
+function prizeRow(next: CryptPrize): HTMLElement {
+  const row = el('div', 'crypt-next');
+  const img = el('img', 'crypt-next-pic');
+  img.src = clothingIconUrl(next.id);
+  img.alt = '';
+  img.draggable = false;
+  const words = el('span', 'crypt-run-words');
+  words.append(el('span', 'crypt-run-name', `Next prize: ${next.name}`), el('span', 'crypt-run-line', cryptPrizeLine(next)));
+  row.append(img, words);
+  return row;
 }
 
 /** One button per run; a tap goes in. */
@@ -67,6 +80,8 @@ export async function askCryptRun(api: GameAPI, ui: HTMLElement, say: (line: str
       yes();
     });
     const extra = el('div', 'crypt-entry-body');
+    const next = nextCryptPrize(p);
+    if (next) extra.append(prizeRow(next));
     extra.append(choice);
     if (hasFood) {
       lunch.el.hidden = true;
