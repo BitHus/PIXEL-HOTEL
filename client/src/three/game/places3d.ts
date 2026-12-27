@@ -95,7 +95,10 @@ export interface VisitPlace3d {
 export interface RunPlace3d {
   status: string;
   locked(): string | null;
-  go(): void;
+  /** `leave` = out of the land the player stands on: a run calls it once its questions are answered. A land answers whether you are in. */
+  go(leave?: () => Promise<void>): unknown;
+  /** The land: its code is in (false = no line, already said). Asked before the place the player stands in ends. */
+  ready?(): Promise<boolean>;
   /** True while the player is there (the realm): its card says Here, and every room card opens (also the room the player left). */
   here?(): boolean;
   /** OWN WORLDS: the card's own Here when that is less than here() (Your land while the player is in another world: Go there goes home). */
@@ -144,6 +147,8 @@ export function setupPlaces3d(h: Places3dHooks) {
   /** Worlds cards that start a run instead of opening a room (the mine; later the dungeon). */
   const runs = new Map<Place, RunPlace3d>();
   let busy = false;
+  /** Counts the choices of a place: a town that was slow to load comes in only for the last one. */
+  let townAsk = 0;
   /** WG3: the push-through for the land door (set by runs3d once the stage's renderer is known); null = the old black fade. */
   let push: DoorPush | null = null;
   /** The door hint shows once per visit to the page. */
@@ -229,8 +234,42 @@ export function setupPlaces3d(h: Places3dHooks) {
     if (emptied) await openKind('shop', true);
   }
 
+  /** Into a land. In this order under one cover: `ready` (its code, the world itself), then the data place you stand in ends, then `go`. A no
+   *  before that changes nothing; a no after it brings the castle square back, so nobody is left in an emptied place. */
+  async function intoLand(ready: () => Promise<boolean>, go: () => unknown): Promise<void> {
+    if (busy) return;
+    busy = true;
+    townAsk++;
+    try {
+      await beat.through(async () => {
+        if (!(await ready())) return;
+        if (away() === null && dataPlaceIn()) emptyDataPlace();
+        try {
+          await go();
+        } finally {
+          if (emptied && away() === null) {
+            busy = false; // the square comes in by its own switch
+            await groundUnder();
+          }
+        }
+      });
+    } catch (e) {
+      console.error('The land could not be entered', e);
+      toast(PLACE_LOAD_FAILED);
+    } finally {
+      busy = false;
+    }
+  }
+  /** Out of the land for a run it leads to (the way down, the Travel map), under the cover: afterwards a real place stands under the run. */
+  async function leaveForRun(leave: () => Promise<void>): Promise<void> {
+    await beat.dark();
+    await leave();
+    await groundUnder();
+  }
+
   /** Opens a room: the view, the avatar where the API put it, the place's enter. */
   async function open(roomId: number, arrived?: RoomState, at?: Point): Promise<void> {
+    townAsk++;
     const seed = square?.seedAtDoor();
     seedArrival = null;
     // Out of a Grand Hotel public room first: its props go and the api is the real one again (before the api is asked anything).
@@ -365,53 +404,42 @@ export function setupPlaces3d(h: Places3dHooks) {
     const there = away();
     if (run && !run.locked()) {
       panels.close();
-      if (there && there !== run) return void (emptied ? leaveThen(there, groundUnder) : (there.leave?.() ?? Promise.resolve())).then(() => run.go());
+      if (busy) return;
       // TESTER 7 DEC H1: the land is entered from a data place (the castle square, the carnival, a Grand Hotel room, a visit): that place
       // ENDS first, under the dusk cover (before, the square stayed 'in': Worlds showed the town map on the land and a stall pin sold).
-      if (run.here && there === null && dataPlaceIn()) {
-        return void beat
-          .dark()
-          .then(emptyDataPlace)
-          .then(() => run.go());
-      }
-      return run.go();
+      if (run.here) return void intoLand(run.ready ?? (async () => true), () => run.go());
+      townAsk++;
+      // From the land: the run asks first (its tool, its entry), only then the land is left.
+      return void run.go(there ? async () => void (there.here?.() && (await leaveForRun(async () => void (await there.leave?.())))) : undefined);
     }
     if (!kind) return;
     panels.close();
     if (there) return void openKind(kind, true, undefined, async () => void (await there.leave?.()));
     void openKind(kind);
   };
-  /** OWN WORLDS: to a land from anywhere: a data place (the square, the hotel, a visit) ends first, under the dusk cover, as in goPlace. */
-  const goLand = (go: () => unknown): void => {
+  /** OWN WORLDS: to a land from anywhere (intoLand says in which order). */
+  const goLand = (ready: () => Promise<boolean>, go: () => unknown): void => {
     if (busy) return;
     panels.close();
-    if (away() || !dataPlaceIn()) return void go();
-    void beat
-      .dark()
-      .then(emptyDataPlace)
-      .then(go);
+    void intoLand(ready, go);
+  };
+  /** Into the town: its code first, so that no line leaves you where you are; then out of the land, if you are on it. */
+  const toTown = async (next: () => unknown): Promise<void> => {
+    panels.close();
+    if (!(await townHere())) return;
+    const there = away();
+    await (there ? leaveThen(there, next) : next());
   };
   // H1: the Worlds panel is the TRAVEL map (pins + Rooms tab); the plain card list stays in the 2D game (ui/travelPanel.ts).
   /** Into the Grand Hotel lobby by its front door (leaves the realm first). */
-  const goGrand = (): void => {
-    panels.close();
-    const there = away();
-    const enter = async (): Promise<void> => void ((await townHere()) && (await hotel?.enterLobby()));
-    if (there) return void leaveThen(there, enter);
-    void enter();
-  };
+  const goGrand = (): void => void toTown(() => hotel?.enterLobby());
   /** Onto the castle square by its south arch (leaves the realm first). */
-  const goSquareFrom = async (from: 'arch' | 'tavern', lookFor?: 'beach' | 'carnival'): Promise<void> => {
-    panels.close();
-    const there = away();
-    // On the way to the beach or the carnival: once in town, the town map shows the road there.
-    const enter = async (): Promise<void> => {
-      if (!(await townHere())) return;
+  const goSquareFrom = (from: 'arch' | 'tavern', lookFor?: 'beach' | 'carnival'): Promise<void> =>
+    toTown(async () => {
       await square?.enter(from);
+      // On the way to the beach or the carnival: once in town, the town map shows the road there.
       if (lookFor && square?.inSquare && panels.open === null) square.openTownMap(lookFor);
-    };
-    await (there ? leaveThen(there, enter) : enter());
-  };
+    });
   const goSquare = (lookFor?: 'beach' | 'carnival'): void => void goSquareFrom('arch', lookFor);
   // CS4: Find it in the Shop and the Build pieces list ask for the square (squareFlag askGoSquare); R3-7: the tavern front door arrives at the facade.
   if (h.square) globalThis.addEventListener?.(SQUARE_GO_EVENT, (e) => void goSquareFrom(squareGoFrom(e)));
@@ -431,13 +459,7 @@ export function setupPlaces3d(h: Places3dHooks) {
       panels.close();
       return links.revisit(name);
     },
-    visit: (id) => {
-      panels.close();
-      const there = away();
-      const show = async (): Promise<void> => void ((await townHere()) && (await hotel?.visitRoom(id)));
-      if (there) return void leaveThen(there, show);
-      void show();
-    },
+    visit: (id) => void toTown(() => hotel?.visitRoom(id)),
     grand: { status: () => hotel?.status() ?? '', here: () => (hotel?.inHotel ?? false) && away() === null, go: goGrand },
     ...(h.square ? { square: { status: () => square?.status() ?? '', here: () => (square?.inSquare ?? false) && away() === null, go: goSquare } } : {}),
     ways: () => ({ ...(h.square ? { beach: { here: beach?.inBeach ?? false } } : {}), ...(h.square && h.carnival ? { carnival: { here: carnival?.inGrounds ?? false } } : {}) }),
@@ -475,16 +497,19 @@ export function setupPlaces3d(h: Places3dHooks) {
     travel.showRooms();
   });
   /** Shows a public room of the Grand Hotel (no api room switch: it is data): fade, the view, the avatar, the room hooks. */
-  const showPublic = (scene: PublicScene, at: Point): Promise<boolean> => showData(scene.room, viewItemsOf(scene), at);
-  /** Shows a data room (the hotel's public rooms, the castle square): `items` are the pieces the room view draws. */
-  async function showData(room: Room, items: FurnitureItem[], at: Point): Promise<boolean> {
+  const showPublic = (scene: PublicScene, at: Point, swapped?: () => void): Promise<boolean> => showData(scene.room, viewItemsOf(scene), at, swapped);
+  /** Shows a data room (the hotel's public rooms, the castle square): `items` are the pieces the room view draws.
+   *  The old place ends in the dark, its rules with it; then `swapped` puts the new place's rules on. A refused switch touches neither. */
+  async function showData(room: Room, items: FurnitureItem[], at: Point, swapped?: () => void): Promise<boolean> {
     if (busy) return false;
     busy = true;
     try {
       return await beat.through(async () => {
         // The same place drawn again (the fair's gate opening) stands you where you were: that is no entrance.
         if (!dataEntrance || room.id !== view.room.id) dataEntrance = { ...at };
-        current().leave?.();
+        if (dataPlaceIn()) exitDataPlaces();
+        else current().leave?.();
+        swapped?.();
         view.setRoom(room, items);
         emptied = false;
         me.c.walk([{ ...at }]);
@@ -537,14 +562,15 @@ export function setupPlaces3d(h: Places3dHooks) {
     });
     return townComing;
   }
-  /** The town is in (the first time under the dusk cover); false = no line, the player stays where he is. */
+  /** The town is in (the first time under the dusk cover); false = no line, or the player chose something else while it loaded: he stays. */
   async function townHere(): Promise<boolean> {
+    const ask = ++townAsk;
     if (townIn) return true;
     try {
       await beat.through(loadTown);
-      return true;
+      return ask === townAsk;
     } catch {
-      toast(PLACE_LOAD_FAILED);
+      if (ask === townAsk) toast(PLACE_LOAD_FAILED);
       return false;
     }
   }
@@ -633,8 +659,8 @@ export function setupPlaces3d(h: Places3dHooks) {
   }
   async function enterBeach(): Promise<void> {
     if (busy || !(await townHere()) || !beach || beach.inBeach) return;
-    exitDataPlaces();
-    if (!(await beach.enter())) void square?.enter('arch');
+    // The view went over but the beach did not come in: back to the square.
+    if (!(await beach.enter()) && view.room.id === SOUTH_BEACH_ROOM_ID) void square?.enter('arch');
   }
   /** L2e TOWN PARK: from the square's west road into the park = the lakeside room (the square's props go inside open()). */
   async function enterPark(): Promise<void> {
@@ -650,19 +676,15 @@ export function setupPlaces3d(h: Places3dHooks) {
       if (ok) void square?.enter('park');
     });
   }
-  /** SQ10: from the square's castle gate into the great hall (the square's props go first: showData only swaps the room view). */
+  /** SQ10: from the square's castle gate into the great hall. */
   async function enterCastle(): Promise<void> {
     if (!castle || busy) return;
-    const wasSquare = square?.inSquare ?? false;
-    if (wasSquare) square?.exit();
-    if (!(await castle.enter()) && wasSquare) void square?.enter('castle');
+    await castle.enter();
   }
-  /** L2c: from the town onto the carnival grounds. The square's props go first (showData only swaps the room view). */
+  /** L2c: from the town onto the carnival grounds. */
   async function enterCarnival(): Promise<void> {
     if (busy || !(await townHere()) || !carnival) return;
-    const wasSquare = square?.inSquare ?? false;
-    if (wasSquare) square?.exit();
-    if (!(await carnival.enter()) && wasSquare) void square?.enter('carnival');
+    await carnival.enter();
   }
   const cards = (): PlaceCard[] =>
     (['realm', 'hotel', 'shop', 'farm', 'lakeside', 'mine', 'dungeon'] as const).flatMap((place): PlaceCard[] => {
@@ -719,12 +741,7 @@ export function setupPlaces3d(h: Places3dHooks) {
     /** The place the view shows now (what a run's 'Back to the ...' names). */
     keyNow,
     /** Leaves the land for a run it leads to (the way down): afterwards a real place stands under the run. */
-    async leaveForRun(leave: () => Promise<void>): Promise<void> {
-      if (!emptied) return leave();
-      await beat.dark();
-      await leave();
-      await groundUnder();
-    },
+    leaveForRun,
     /** WG3 SEAMLESS DOOR: the land door uses this push-through instead of the black fade. */
     setPush(p: DoorPush): void {
       push = p;
@@ -750,6 +767,10 @@ export function setupPlaces3d(h: Places3dHooks) {
     async startOnSquare(): Promise<boolean> {
       await goSquareFrom('arch');
       return square?.inSquare ?? false;
+    },
+    /** The wait for the town is over: it no longer comes in by itself when its code is there at last. */
+    dropTown(): void {
+      townAsk++;
     },
     /** Sets the town up now (?e2e wants every part at once). */
     loadTown,

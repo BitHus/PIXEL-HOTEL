@@ -111,4 +111,20 @@ describe('public room guard', () => {
     guard.exit();
     expect((await api.getShowcase(own.uid))?.kind).toBe('items');
   });
+
+  it('the end of one guard leaves the rules of another place alone; its own later changes do go', async () => {
+    const { api } = open();
+    const old = createPublicGuard(api);
+    const next = createPublicGuard(api);
+    old.enter(lobbyScene(), () => publicArrival('lobby', 'door'));
+    next.enter(landingScene(1), () => publicArrival({ landing: 1 }, 'lift'));
+    old.exit();
+    expect(old.on).toBe(false);
+    expect(await api.getItems()).toEqual(viewItemsOf(landingScene(1)));
+    expect(await api.useDoor('suite_to_tavern')).toBeNull();
+    next.replace('walk', async () => null);
+    expect(await api.walk({ x: 40, y: 40 })).toBeNull();
+    next.exit();
+    for (const n of ['walk', 'getItems', 'useDoor']) expect(Object.prototype.hasOwnProperty.call(api, n)).toBe(false);
+  });
 });

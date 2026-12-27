@@ -2,8 +2,14 @@
 // (preventDefault lets the browser restore it); a calm card shows while it is gone. three re-uploads its own resources on restore,
 // so the card then only needs a tap. If the context does not come back, the same tap reloads the page (the save is already stored).
 
+import { questionOpen } from '../../ui/confirmBuy.ts';
+
 export const GRAPHICS_PAUSED_TITLE = 'Graphics paused';
 export const GRAPHICS_PAUSED_TEXT = 'The screen lost its graphics for a moment (this happens on phones when memory is short). Your game is saved.';
+
+let paused = false;
+/** A run in the mine or the crypt stands still: a question is over it, or this card is up and nothing is drawn. */
+export const runWaits = (): boolean => paused || questionOpen();
 
 export function watchContextLoss3d(canvas: HTMLCanvasElement, parent: HTMLElement = document.body): void {
   let card: HTMLElement | null = null;
@@ -11,10 +17,12 @@ export function watchContextLoss3d(canvas: HTMLCanvasElement, parent: HTMLElemen
   const hide = (): void => {
     card?.remove();
     card = null;
+    paused = false;
   };
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     restored = false;
+    paused = true;
     if (card) return;
     card = document.createElement('div');
     card.id = 'graphics-paused';

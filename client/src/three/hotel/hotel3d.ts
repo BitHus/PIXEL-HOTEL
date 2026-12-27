@@ -36,7 +36,8 @@ export interface Hotel3dHooks {
   /** The seats place (sit / lie through the api: the guard plans it on the public grid). */
   seats: Place3d;
   /** Shows a public room: fade, the view, the avatar at `at`, the camera (places3d.ts). False = busy, nothing changed. */
-  show(scene: PublicScene, at: Point): Promise<boolean>;
+  /** `swapped` runs in the dark, once the old place has ended: only then this place's rules go on (a refused switch changes nothing). */
+  show(scene: PublicScene, at: Point, swapped?: () => void): Promise<boolean>;
   /** Opens the player's own suite with the avatar at its main door (places3d.ts). */
   openSuite(): Promise<void>;
   /** The Travel map (rooms = on its Rooms tab). */
@@ -101,15 +102,9 @@ export function setupHotel3d(h: Hotel3dHooks) {
     lift.close();
     const visit = isHome(next) ? next : null;
     const nextDoors = next.place === 'lobby' || visit ? [] : landingOf(floorOf(next) as HotelFloor, source.neighbours(), ownDoor());
-    const guarded = (s: PublicScene, anchor?: Point): void => guard.enter(s, () => me.pos, { ...(anchor ? { anchor } : {}), ...(isHome(s) ? { showcases: s.showcases } : {}) });
-    guarded(next, at);
-    if (!(await h.show(next, at))) {
-      // Busy (another switch runs): the room on screen keeps its own guard state.
-      if (scene) guarded(scene);
-      else guard.exit();
-      return;
-    }
-    // show() ran leave() of the place before (the props of an earlier public room are gone; the guard stays on): build this one's.
+    const rules = (): void => guard.enter(next, () => me.pos, { anchor: at, ...(isHome(next) ? { showcases: next.showcases } : {}) });
+    if (!(await h.show(next, at, rules))) return; // busy (another switch runs): nothing changed
+    // show() ended the place before (the props of an earlier public room are gone): build this one's.
     scene = next;
     doors = nextDoors;
     props = buildHotelProps(view.group.parent ?? view.group, next, doors);

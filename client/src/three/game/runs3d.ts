@@ -144,7 +144,7 @@ export function setupRuns3d(h: Runs3dHooks) {
     run: null,
     bar: undefined, // the hotbar asks on the first frame, before this place's code is in
     enter: async (...a) => void ((await here(minePart)) && (await mine.enter(...a))),
-    askEnter: async () => void ((await here(minePart)) && (await mine.askEnter())),
+    askEnter: async (...a) => void ((await here(minePart)) && (await mine.askEnter(...a))),
   }, async () => softened((await placeCode.mine()).setupMine3d({
     api, ui, stage, me, toast, popups, backTo, done, arrive,
     hand: () => h.hand?.() ?? null,
@@ -161,14 +161,14 @@ export function setupRuns3d(h: Runs3dHooks) {
     },
   })));
   const mine = minePart.part;
-  places.registerRun('mine', { status: 'Mine ore for the forge', locked: () => mineLockText(h.level()), go: () => void mine.askEnter() });
+  places.registerRun('mine', { status: 'Mine ore for the forge', locked: () => mineLockText(h.level()), go: (leave) => void mine.askEnter(leave) });
   // THE CRYPT (crypt/): the dungeon run with its own scene and camera; the Worlds card asks (PLAN-3D-UI: no Dungeon button), a saved run resumes.
   const cryptPart: LazyPart<Crypt3d> = lazyPart<Crypt3d>({
     active: false,
     run: null,
     bar: undefined, // the hotbar asks on the first frame, before this place's code is in
     enter: async (...a) => void ((await here(cryptPart)) && (await crypt.enter(...a))),
-    askEnter: async () => void ((await here(cryptPart)) && (await crypt.askEnter())),
+    askEnter: async (...a) => void ((await here(cryptPart)) && (await crypt.askEnter(...a))),
   }, async () => softened((await placeCode.crypt()).setupCrypt3d({
     api, ui, stage, me, toast, popups, backTo, done,
     hand: () => h.hand?.() ?? null,
@@ -187,7 +187,7 @@ export function setupRuns3d(h: Runs3dHooks) {
   })));
   const crypt = cryptPart.part;
   /** 26 DEC: the crypt door asks for the sword in the hand, as the mine asks for the pickaxe. */
-  const goCrypt = (): void => void needsTool({ api, toast, afterTake: goCrypt }, 'weapon').then((no) => { if (!no) void crypt.askEnter(); });
+  const goCrypt = (leave?: () => Promise<void>): void => void needsTool({ api, toast, afterTake: () => goCrypt(leave) }, 'weapon').then((no) => { if (!no) void crypt.askEnter(leave); });
   places.registerRun('dungeon', { status: 'Fight, open chests, bring loot home', locked: () => null, go: goCrypt });
   // THE BLOCK REALM (realm/, B1 S3): its own scene and camera; the Worlds card "My realm" goes in, Worlds again comes back.
   /** A night the player switched on before the land was set up counts there too (realm3d nightForced). */
@@ -288,17 +288,14 @@ export function setupRuns3d(h: Runs3dHooks) {
   // P1 + P3: the Worlds card goes in under the dusk cover, held until the land's chunk meshes and shaders are built (realm.ready, capped:
   // never hangs), so the land never pops in out of a navy void.
   // OWN WORLDS: the same way in for every land (0 = home); from one land to another the first is left under the same cover.
-  const goRealm = (world = 0): Promise<unknown> => places.beat.through(() => realm.goTo(world, PLACE_READY_MAX_MS));
-  places.registerRun('realm', { status: 'Build, grow crops and divert water', locked: () => null, go: () => void goRealm(), here: () => realm.active, pinHere: () => realm.world === 0, leave: () => realm.leave() });
+  const goRealm = (world = 0): Promise<boolean> => realm.goTo(world, PLACE_READY_MAX_MS);
+  places.registerRun('realm', { status: 'Build, grow crops and divert water', locked: () => null, ready: () => here(realmPart), go: () => goRealm(), here: () => realm.active, pinHere: () => realm.world === 0, leave: () => realm.leave() });
   setupWorldsPanel({
     api, ui, panels: h.panels, toast,
-    go: (first) =>
-      places.goLand(() =>
-        places.beat.through(async () => {
-          const id = await first();
-          return id === null ? false : realm.goTo(id, PLACE_READY_MAX_MS);
-        }),
-      ),
+    go: (first) => {
+      let id: number | null = null;
+      places.goLand(async () => (await here(realmPart)) && (id = await first()) !== null, () => goRealm(id ?? 0));
+    },
   });
   /** Every frame (main.ts ticks): near the land door, the land is prepared (meshes + shaders) before the step through. */
   const doorTick = (): void => {

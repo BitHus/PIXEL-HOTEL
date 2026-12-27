@@ -22,8 +22,10 @@ export interface Visit3dDeps {
   shownRoom(): Room;
   /** The default seats place (sit / lie through the guarded api). */
   seats: Place3d;
-  /** places3d.showData: fade, the view, the avatar at `at`. False = busy. */
-  show(room: Room, items: FurnitureItem[], at: Point): Promise<boolean>;
+  /** places3d.showData: fade, the view, the avatar at `at`; `swapped` runs in the dark once the old place ended. False = busy. */
+  show(room: Room, items: FurnitureItem[], at: Point, swapped?: () => void): Promise<boolean>;
+  /** False while a panel is open or a switch runs: no door button then. */
+  playing?(): boolean;
   /** Back to the own suite (places3d.openSuite). */
   openSuite(): Promise<void>;
   /** places3d.attachVisit. */
@@ -79,7 +81,7 @@ export function createVisit3d(d: Visit3dDeps): Visit3d {
     },
     update(dt) {
       if (!key) return;
-      doorWatch.frame(onMainDoor(d.shownRoom(), d.me.pos) ? DOOR : null, d.me.c.walking, dt);
+      doorWatch.frame(onMainDoor(d.shownRoom(), d.me.pos) ? DOOR : null, d.me.c.walking, dt, d.playing?.() ?? true);
     },
     leave() {
       // Another data room took the screen (its own guard is on now): only the visit state goes.
@@ -112,11 +114,8 @@ export function createVisit3d(d: Visit3dDeps): Visit3d {
         return false;
       }
       const at = roomArrival(made.room);
-      guard.enter(made, () => d.me.pos, { lookup: getFurnitureType, viewItems: made.items, anchor: at, showcases: visitShowcases(r.value.view, made.items) });
-      if (!(await d.show(made.room, made.items, at))) {
-        guard.exit();
-        return false;
-      }
+      const rules = (): void => guard.enter(made, () => d.me.pos, { lookup: getFurnitureType, viewItems: made.items, anchor: at, showcases: visitShowcases(r.value.view, made.items) });
+      if (!(await d.show(made.room, made.items, at, rules))) return false;
       key = liveRoomKey(typed);
       owner = r.value.view.owner.name;
       // A sign-out during the request or the fade must not restore the previous account's visit.

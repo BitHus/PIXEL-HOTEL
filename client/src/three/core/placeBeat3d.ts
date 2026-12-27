@@ -40,8 +40,8 @@ export function createPlaceBeat(ui: HTMLElement): PlaceBeat {
   let covered = false;
   let watchdog = 0;
   let ribbonTimer = 0;
-  /** How many switches hold the cover now (a dark() followed by a through() is one hand-over). */
-  let holders = 0;
+  /** The switches that hold the cover now, each by its own token (a dark() followed by a through() is one hand-over). */
+  const holders = new Set<object>();
 
   /** The arrival is over (the ribbon went, or a switch ended without one): the guide card may unfold again. */
   const settle = (): void => {
@@ -53,7 +53,7 @@ export function createPlaceBeat(ui: HTMLElement): PlaceBeat {
   };
   const lift = (ms: number): void => {
     window.clearTimeout(watchdog);
-    holders = 0;
+    holders.clear();
     covered = false;
     cover.style.transitionDuration = `${ms}ms`;
     cover.classList.remove('on');
@@ -89,16 +89,18 @@ export function createPlaceBeat(ui: HTMLElement): PlaceBeat {
     ribbonTimer = window.setTimeout(settle, beatTimes(reducedMotion()).ribbon);
   }
   async function through<T>(swap: () => Promise<T>, name?: (result: T | undefined) => string | null): Promise<T> {
-    holders++;
+    const mine = {};
+    holders.add(mine);
     await dark();
     let result: T | undefined;
     try {
       result = await swap();
       return result;
     } finally {
-      holders--;
-      if (holders <= 0) {
-        lift(beatTimes(reducedMotion()).in);
+      // Slower than the watchdog: its hold is gone, and a cover that is on now belongs to a later switch.
+      const held = holders.delete(mine);
+      if (holders.size === 0 && (held || !covered)) {
+        if (held) lift(beatTimes(reducedMotion()).in);
         // The name is read one task later: a place marks itself 'in' right after its show() resolved (the square, the carnival).
         window.setTimeout(() => {
           const n = name?.(result) ?? null;

@@ -21,7 +21,7 @@ import { ActionRing3d } from '../crypt/actionRing3d.ts';
 import { FogMemory } from '../../dungeon/fog.ts';
 import { containerTitle } from '../../ui/surpriseCardText.ts';
 import { askMineEntry } from './mineLift3d.ts';
-import { questionOpen } from '../../ui/confirmBuy.ts';
+import { runWaits } from '../core/contextLoss3d.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import { flashScreen, showExitChoice, showResume, showRunResult } from '../../ui/runScreens.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -356,7 +356,7 @@ export function setupMine3d(h: Mine3dHooks) {
   };
 
   function input(i: DungeonInput): void {
-    if (!run || halted || questionOpen()) return;
+    if (!run || halted || runWaits()) return;
     void api.dungeonInput(i).then((u) => u && handle(u));
   }
 
@@ -1217,17 +1217,18 @@ export function setupMine3d(h: Mine3dHooks) {
     scene,
     /** e2e look scripts (RT5 pocket): one input sent as a tap sends it (its events reach the toasts). */
     e2eInput: (i: DungeonInput): void => input(i),
-    /** The Worlds card: the level gate, a question, then in. */
-    askEnter: async function askEnter(): Promise<void> {
+    /** The Worlds card: the level gate, a question, then in. `leave` = out of the land you stand on, only once the answer is yes. */
+    askEnter: async function askEnter(leave?: () => Promise<void>): Promise<void> {
       if (active || asking) return;
       const p = await api.getPlayer();
       const shut = mineLockText(p.level);
       if (shut) return toast(`The mine: ${shut}`);
-      if (await needsTool({ api, toast, afterTake: () => void askEnter() }, 'pickaxe')) return; // TOOLS 21 DEC: the free pickaxe first ('Take it'), then this question
+      if (await needsTool({ api, toast, afterTake: () => void askEnter(leave) }, 'pickaxe')) return; // TOOLS 21 DEC: the free pickaxe first ('Take it'), then this question
       asking = true; // no card to take a second tap: one start at a time
       try {
         const depth = await askMineEntry(h.ui, p);
         if (depth === null) return;
+        await leave?.();
         const r = await api.mineStart(depth);
         if (!r) return toast('The mine cannot be entered now.');
         await enter(r, false);
@@ -1360,7 +1361,7 @@ export function setupMine3d(h: Mine3dHooks) {
       const realMs = lastFrameAt === null ? dt * 1000 : Math.min(RUN_GAP_MAX_MS, nowMs - lastFrameAt);
       lastFrameAt = nowMs;
       // A question over the run ('Are you stuck?') stops its clock, as in the crypt: nothing hits you while you read.
-      const asked = questionOpen();
+      const asked = runWaits();
       if (!halted && !asked) {
         pendingMs += realMs;
         if (!busy) {

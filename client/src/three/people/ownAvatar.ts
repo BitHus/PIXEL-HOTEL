@@ -149,6 +149,7 @@ export class OwnAvatar3d {
     if (on) this.delivery = null;
     this.c.gait = 1; // the land updates the figure without update() below
     this.runMode = on;
+    if (on) this.c.groundY = 0;
     this.applyTray();
   }
 
@@ -161,7 +162,8 @@ export class OwnAvatar3d {
     // A replacement path or a stop cancels the arrival callback.
     if (this.delivery && this.c.route !== this.delivery.route) this.endDelivery();
     // The figure rises onto block stacks and walks up stair ramps; a full-block step eases instead of jumping.
-    const target = this.c.seated || this.c.lying ? 0 : (this.ground?.(this.c.pos) || this.stepY?.(this.c.pos) || 0);
+    // The mine and the crypt have a flat floor of their own: the heights of the place outside do not count there.
+    const target = this.runMode || this.c.seated || this.c.lying ? 0 : (this.ground?.(this.c.pos) || this.stepY?.(this.c.pos) || 0);
     const k = 1 - Math.exp(-(dt * 1000) / LEVEL_LIFT_TAU_MS);
     const y = this.c.groundY + (target - this.c.groundY) * k;
     this.c.groundY = Math.abs(target - y) < 0.002 ? target : y;

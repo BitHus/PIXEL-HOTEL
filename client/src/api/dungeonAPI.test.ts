@@ -371,3 +371,15 @@ describe('opening a save with an old dig-mine visit', () => {
     expect(kept.notice ?? '').not.toContain(DIG_RUN_RETIRED_NOTICE);
   });
 });
+
+describe('a run and a phone that closes the game (audit 27 Dec)', () => {
+  it('pausing keeps the quiet steps since the last save', async () => {
+    const { api, storage } = open(stateWith(100, { run: handRun() }));
+    await api.dungeonResume();
+    await api.dungeonAdvance(300);
+    await api.dungeonAdvance(300);
+    const now = (await api.getRun())!.run.timeMs;
+    await api.dungeonPause();
+    expect((await LocalGameAPI.open(storage, clock, seededRng(9)).api.getRun())!.run.timeMs).toBe(now);
+  });
+});

@@ -112,7 +112,8 @@ export interface Online3dDeps {
     api: GameAPI;
     ui: HTMLElement;
     seats: Place3d;
-    show(room: Room, items: FurnitureItem[], at: Point): Promise<boolean>;
+    show(room: Room, items: FurnitureItem[], at: Point, swapped?: () => void): Promise<boolean>;
+    playing?(): boolean;
     openSuite(): Promise<void>;
     attach(v: VisitPlace3d): void;
   };
@@ -227,7 +228,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
   // Session polling runs every 500 ms. Check the stored session too on a visit or a shortcut tap.
   const member = (): string | null => gate() === 'ready' && sessionToken(d.storage) === session.token ? ownName : null;
   const visit = v
-    ? createVisit3d({ api: v.api, cloud, me: d.me, shownRoom: () => d.shown().room, seats: v.seats, show: v.show, openSuite: v.openSuite, attach: v.attach, toast: d.toast, member })
+    ? createVisit3d({ api: v.api, cloud, me: d.me, shownRoom: () => d.shown().room, seats: v.seats, show: v.show, ...(v.playing ? { playing: v.playing } : {}), openSuite: v.openSuite, attach: v.attach, toast: d.toast, member })
     : null;
   /** The space def a room space draws and seats against: built from the room shown now (the visited view or the own live suite). */
   let roomDef: { room: Room; items: readonly FurnitureItem[]; def: LiveSpaceDef } | null = null;

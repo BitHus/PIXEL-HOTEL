@@ -50,23 +50,26 @@ export interface PublicGuard {
     from: () => Point,
     opts?: { lookup?: FurnitureLookup; viewItems?: FurnitureItem[]; anchor?: Point; showcases?: ReadonlyMap<number, ShowcaseView> },
   ): void;
-  /** Takes every shadow off. */
+  /** Another answer to one call for the rest of this visit (the beach's own way of walking). */
+  replace(name: keyof GameAPI, fn: (...a: never[]) => unknown): void;
+  /** Takes every shadow of THIS guard off (one that another place has put its own over stays). */
   exit(): void;
 }
 
 export function createPublicGuard(api: GameAPI): PublicGuard {
   const target = api as unknown as Record<string, unknown>;
-  const shadowed: string[] = [];
+  const shadowed = new Map<string, unknown>();
   const shadow = (name: string, fn: (...a: never[]) => unknown): void => {
     Object.defineProperty(target, name, { value: fn, configurable: true, writable: true, enumerable: false });
-    shadowed.push(name);
+    shadowed.set(name, fn);
   };
   const exit = (): void => {
-    for (const n of shadowed.splice(0)) delete target[n];
+    for (const [n, fn] of shadowed) if (target[n] === fn) delete target[n];
+    shadowed.clear();
   };
   return {
     get on() {
-      return shadowed.length > 0;
+      return shadowed.size > 0;
     },
     enter(scene, from, opts) {
       exit();
@@ -103,6 +106,7 @@ export function createPublicGuard(api: GameAPI): PublicGuard {
         shadow(n, async () => (reply && typeof reply === 'object' ? { ...reply } : reply));
       }
     },
+    replace: shadow,
     exit,
   };
 }

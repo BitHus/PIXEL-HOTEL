@@ -35,7 +35,8 @@ export interface Castle3dHooks {
   /** The seats place (the benches: sit through the api, the guard plans it on the hall's grid). */
   seats: Place3d;
   /** Shows a data room: fade, the view with these pieces, the avatar at `at`, the camera (places3d.ts). False = busy, nothing changed. */
-  show(room: Room, items: FurnitureItem[], at: Point): Promise<boolean>;
+  /** `swapped` runs in the dark, once the old place has ended: only then this place's rules go on (a refused switch changes nothing). */
+  show(room: Room, items: FurnitureItem[], at: Point, swapped?: () => void): Promise<boolean>;
   /** Back out onto the square, in front of the castle gate. */
   goSquare(): void;
   /** The hall hides the hotbar and the Build button (nothing to place or punch here), like the square. */
@@ -200,11 +201,7 @@ export function setupCastle3d(h: Castle3dHooks) {
     const at = castleArrival();
     // MW7: dressed for Midwinter while the season look is on (the tavern's garland and the square's festival read the same switch).
     const winter = (await api.getSeason().catch(() => null)) !== null;
-    guard.enter(next, () => me.pos, { lookup: castleLookup, viewItems: items, anchor: at });
-    if (!(await h.show(next.room, items, at))) {
-      if (!scene) guard.exit();
-      return false;
-    }
+    if (!(await h.show(next.room, items, at, () => guard.enter(next, () => me.pos, { lookup: castleLookup, viewItems: items, anchor: at })))) return false;
     scene = next;
     exitWatch.reset();
     sinceCheck = 0;

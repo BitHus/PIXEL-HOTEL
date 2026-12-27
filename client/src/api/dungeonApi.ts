@@ -100,7 +100,11 @@ export const dungeonApi = {
   },
 
   async dungeonPause(h: LocalGameAPI): Promise<void> {
-    if (h.state.run) h.runPaused = true;
+    if (!h.state.run) return;
+    h.runPaused = true;
+    // The phone may close the game now: the quiet steps since the last save go with it.
+    h.saveSoon();
+    h.flushSave();
   },
 
   async dungeonResume(h: LocalGameAPI): Promise<void> {

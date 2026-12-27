@@ -45,7 +45,8 @@ export interface Carnival3dHooks {
   view: RoomView3d;
   me: OwnAvatar3d;
   /** Shows a data room: fade, the view with these pieces, the avatar at `at`, the camera (places3d.ts). False = busy, nothing changed. */
-  show(room: Room, items: FurnitureItem[], at: Point): Promise<boolean>;
+  /** `swapped` runs in the dark, once the old place has ended: only then this place's rules go on (a refused switch changes nothing). */
+  show(room: Room, items: FurnitureItem[], at: Point, swapped?: () => void): Promise<boolean>;
   /** Back to the town, arriving by the road that leads here. */
   goTown(): void;
   /** The grounds hide the hotbar and the Build button (nothing to place or punch here), like the square. */
@@ -306,11 +307,7 @@ export function setupCarnival3d(h: Carnival3dHooks) {
     const next = carnivalScene(v.gate.open);
     setCarnivalLook({ open: v.gate.open, sign: v.gate.sign });
     const items = carnivalViewItems(next);
-    guard.enter(next, () => me.pos, { lookup: carnivalLookup, viewItems: items, anchor: carnivalArrival() });
-    if (!(await h.show(next.room, items, at))) {
-      if (!scene) guard.exit();
-      return false;
-    }
+    if (!(await h.show(next.room, items, at, () => guard.enter(next, () => me.pos, { lookup: carnivalLookup, viewItems: items, anchor: carnivalArrival() })))) return false;
     const first = scene === null;
     scene = next;
     exitArmed = false;

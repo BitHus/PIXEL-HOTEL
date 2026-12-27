@@ -23,7 +23,7 @@ import { cryptLootLines, cryptTripBag } from './cryptLoot.ts';
 import { newCryptWearables, skullTrophyHint } from './cryptRewards.ts';
 import { FogMemory } from '../../dungeon/fog.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
-import { questionOpen } from '../../ui/confirmBuy.ts';
+import { runWaits } from '../core/contextLoss3d.ts';
 import { flashScreen, showExitChoice, showResume, showRunResult } from '../../ui/runScreens.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { createCameraRig } from '../core/cameraRig.ts';
@@ -371,7 +371,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   }
 
   function input(i: DungeonInput): void {
-    if (!run || halted || questionOpen()) return;
+    if (!run || halted || runWaits()) return;
     void api.dungeonInput(i).then((u) => u && handle(u));
   }
 
@@ -1123,13 +1123,14 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     },
     camera: rig.camera,
     scene,
-    /** The crypt door: straight in, or only the choice of run and food (dailyCryptCard.ts); the key costs 10 gems, free under 10. */
-    async askEnter(): Promise<void> {
+    /** The crypt door: straight in, or only the choice of run and food (dailyCryptCard.ts); the key costs 10 gems, free under 10.
+     *  `leave` = out of the land you stand on, only once you chose to go in. */
+    async askEnter(leave?: () => Promise<void>): Promise<void> {
       if (active || asking) return;
       if (h.busy?.()) return toast('Finish this run first.');
       asking = true; // no card may show: one start at a time
       try {
-        const asked = await askCryptRun(api, h.ui, toast);
+        const asked = await askCryptRun(api, h.ui, toast, leave);
         if (!asked) return;
         if (!asked.run) return toast('The crypt cannot be entered now.');
         await enter(asked.run, false);
@@ -1257,7 +1258,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       const realMs = lastNow > 0 ? Math.min(RUN_CATCHUP_MS, now - lastNow) : dt * 1000;
       lastNow = now;
       // A question over the run ("Abandon run?", "Are you stuck?") stops its clock: nothing hits you while you read.
-      if (!halted && !document.hidden && !questionOpen()) {
+      if (!halted && !document.hidden && !runWaits()) {
         pendingMs += realMs;
         if (!busy) {
           const take = pendingMs;
@@ -1270,7 +1271,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         }
       }
       // RUN 3D-3 #5: draw one tick behind the run clock, interpolated between the two tick positions around it (constant speed).
-      const rt = renderClock.step(questionOpen() ? 0 : realMs, r.timeMs, r.carryMs, DUNGEON_TICK_MS);
+      const rt = renderClock.step(runWaits() ? 0 : realMs, r.timeMs, r.carryMs, DUNGEON_TICK_MS);
       const lp = trail.at(rt) ?? r.player;
       disp = { x: lp.x, y: lp.y };
       const kb = knockOffset(hurtAt, hurtDir.x, hurtDir.z, t);
