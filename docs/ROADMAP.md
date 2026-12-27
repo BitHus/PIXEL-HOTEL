@@ -91,7 +91,7 @@ Source of order: Game vault `06 Team/Bouwlijst.md` (kept by the manager; grows a
   - [ ] Mine spores in the cellar: caps give them and they grow there; left is saying so on the cards. S. R22-KITCHEN-4. (part done: spores drop and grow, shared/src/dungeon/caveCaps.ts; no card says so)
 - CRYPT
   - [x] Each enemy its own attack with a sign you can learn. L. R22-FIGHT-6. (built: leap, sweep, dive and the special kinds, shared/src/dungeon/foeMoves.ts, FOE_MOVES_ENABLED on)
-  - [ ] Rare loot stands in a pillar of light; chest, stairs and end cards look alike. M. R22-FIGHT-7. (part done: light pillars for chests and landmarks, client/src/three/crypt/cryptFx3d.ts; not for rare drops)
+  - [x] Rare loot stands in a pillar of light; chest, stairs and end cards look alike. M. R22-FIGHT-7. (client/src/three/crypt/cryptFx3d.ts, client/src/ui/runCard.ts)
   - [ ] The Bone King as a fight in eight beats (three phases are built). M. After FIGHT-6. R22-FIGHT-8. (part done: three phases, shared/src/config/crypt3.ts)
   - [ ] A side room that pays: extra chest or early way out. S-M. Crawler idea 22 Dec, part of the crypt gameplay round.
   - [ ] At Leave you read what stays safe (the stairs already say it). S. R21-CRYPT-1.
@@ -190,7 +190,7 @@ NOT CERTAIN: grey squares on ore (OP-5; the ore was redrawn since, nobody noted 
   - [x] R22-FIGHT-4 (C4, LIVE 22 Dec) ROLL AND HIT BACK: a well-timed roll opens the enemy, the next hit is a finisher. S-M. shared+three. After C1.
   - [x] R22-FIGHT-5 (C5, LIVE 22 Dec) GROUPS AND A ROOM WITH AN END: packs of 2 to 4 (at most 2 on floor 1), wake per room, loot bursts out when the last one falls. Same enemies, xp and loot per floor. M. shared+three.
   - [x] R22-FIGHT-6 (C6) EACH KIND ITS OWN ATTACK: slime leap (circle), skeleton sweep (cone), bat dive (line). L, one kind at a time. Teach the simulate bot to step out first. (built: shared/src/dungeon/foeMoves.ts, client/src/three/crypt/foeTells3d.ts; the sim bot reads foeMoveReaches)
-  - [ ] R22-FIGHT-7 (C7) LOOT AND CARDS: xp sparks, a light pillar on rare drops, chest / stairs / end cards in one layout. M. ui+art. (part done: chest and landmark light pillars, cryptFx3d.ts; not rare drops)
+  - [ ] R22-FIGHT-7 (C7) LOOT AND CARDS: xp sparks, a light pillar on rare drops, chest / stairs / end cards in one layout. M. ui+art. (done: pillars cryptFx3d.ts, cards ui/runCard.ts; open: xp sparks that fly to you)
   - [ ] R22-FIGHT-8 (C8) THE BONE KING IN EIGHT BEATS: look first, then build; keeps 60 health. M. After C6. (part done: three phases, shared/src/config/crypt3.ts)
   - [ ] R22-FIGHT-9 (C9) AUTO-SWING, a trial setting, default off. S. After C4 and C5.
 - MARKET, spec 'Markt opnieuw'. Budget: at or under today's phone total.

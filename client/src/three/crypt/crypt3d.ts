@@ -971,13 +971,13 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     toast.clear?.();
     // RUN 3D-3 #15: the same number as the run HUD's one money counter (coins + gems found).
     const bagLines = cryptLootLines(r);
-    const notes = trip?.exitNotes(cryptTripBag(r), !!bagLines) ?? [];
+    const notes = trip?.exitNotes(cryptTripBag(r), !!bagLines, true) ?? [];
     const best = wispFloorNote(r.floor, wisps.bestMs);
     if (best) notes.push(best);
     // SURPRISE LADDER V4: the chest that waits at the end, with its odds now and after a fall further down.
     const chest = runChestLine(r, entryPlayer !== null && firstSurprisePending(entryPlayer.seen, 'crypt'), r.floor < r.maxFloors && !runesSealed(r));
     if (chest) notes.push(chest);
-    void showExitChoice(h.ui, { floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold + r.bag.gems, notes, stop: { point: stopPoint(r, runesSealed(r)), hp: r.player.hp, maxHp: r.player.maxHp }, ...(runesSealed(r) && r.runes ? { sealed: { got: r.runes.got, need: r.runes.need } } : {}) }).then((choice) => {
+    void showExitChoice(h.ui, { floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold + r.bag.gems, notes, card: { bag: r.bag, safe: !!bagLines, goal: trip?.goal(cryptTripBag(r)) ?? null }, stop: { point: stopPoint(r, runesSealed(r)), hp: r.player.hp, maxHp: r.player.maxHp }, ...(runesSealed(r) && r.runes ? { sealed: { got: r.runes.got, need: r.runes.need } } : {}) }).then((choice) => {
       // CRYPT 10 DEC STAIRS VEIL: going deeper fades to dark first; the new floor fades in under its name (newFloor).
       const go = (): void => {
         halted = false;
@@ -1013,7 +1013,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     }
     gate.clear();
     toast.clear?.();
-    const notes = trip?.resultNotes(result) ?? [];
+    const notes = trip?.resultNotes(result, true) ?? [];
     const best = wispFloorNote(result.floor, wisps.bestMs);
     if (best) notes.push(best);
     const player = await api.getPlayer().catch(() => null);
@@ -1024,7 +1024,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     // TESTER 19 DEC LIVE L5: an Abandon ends the run as a death (shared step die), so the HUD behind the card read 'hp 0 / 36' as if
     // you died; the run HUD goes before the card on an Abandon.
     if (abandoned) hud.show(false);
-    await showRunResult(h.ui, result, h.backTo(), abandoned && result.status === 'dead', notes, wearables);
+    await showRunResult(h.ui, result, h.backTo(), abandoned && result.status === 'dead', notes, wearables, { goal: trip?.goal(result.banked) ?? null });
     entryPlayer = null;
     abandoned = false;
     trip = null;
@@ -1342,6 +1342,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         haptic('hurt');
       }
       hud.boss(bossSeen ? bossBar(r, () => true) : null);
+      fx.loot(mobs.rareDrops(t, prefersReducedMotion()));
       fx.update(dt);
       slash.update(t, ax, az);
       tells.update(dt, t, r, (id) => mobs.shown(id), (id) => mobTrails.at(id, rt), prefersReducedMotion());

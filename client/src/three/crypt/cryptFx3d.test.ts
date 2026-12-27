@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { CryptFx3d, SHARD_TONES, shardAt } from './cryptFx3d.ts';
+import { CryptFx3d, lootLightLook, SHARD_TONES, shardAt } from './cryptFx3d.ts';
 
 describe('crypt kill shards and light pillars (look only)', () => {
   it('a shard starts at its origin, never goes under the floor and is gone at the end of its life', () => {
@@ -29,5 +29,20 @@ describe('crypt kill shards and light pillars (look only)', () => {
     expect(inst.count).toBe(0);
     expect(g.children.length).toBe(before);
     expect(g.children.filter((c) => c.visible && !(c instanceof THREE.InstancedMesh)).length).toBe(0);
+  });
+
+  it('a drop above common stands in light, rarer = taller, low in a fight; all pillars are one mesh, hidden without drops', () => {
+    expect(lootLightLook('common', 1, false).h).toBe(0);
+    const h = (['rare', 'ultra_rare', 'legendary'] as const).map((r) => lootLightLook(r, 1, false).h);
+    expect(h[0]! < h[1]! && h[1]! < h[2]!).toBe(true);
+    expect(lootLightLook('legendary', 1, true).h).toBeLessThan(h[0]!);
+    const g = new THREE.Group();
+    const fx = new CryptFx3d(g);
+    const shown = (): THREE.InstancedMesh[] => g.children.filter((c) => c.visible && c instanceof THREE.InstancedMesh && c.count > 0) as THREE.InstancedMesh[];
+    fx.loot(Array.from({ length: 20 }, (_, i) => ({ x: i, z: 0, rank: 'rare' as const, up: 1 })));
+    expect(shown()).toHaveLength(1);
+    expect(shown()[0]!.count).toBe(12);
+    fx.clear();
+    expect(shown()).toHaveLength(0);
   });
 });

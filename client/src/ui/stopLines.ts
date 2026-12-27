@@ -14,12 +14,13 @@ export function hpBar(hp: number, maxHp: number, heal = 0): HTMLElement {
   return bar;
 }
 
-export function stopLines(s: StopPoint, place: 'mine' | 'crypt'): HTMLElement {
+/** `carry` false = the card already shows the bag as pictures. */
+export function stopLines(s: StopPoint, place: 'mine' | 'crypt', carry = true): HTMLElement {
   const box = el('dl', 'stop-lines');
   const line = (kind: string, label: string, text: string): void => {
     box.append(el('dt', '', label), el('dd', kind, text));
   };
-  line('carry', 'You carry', s.carry);
+  if (carry) line('carry', 'You carry', s.carry);
   if (s.risk) line(s.risk.calm ? 'calm' : 'risk', 'If you fall', s.risk.text);
   if (s.deeper) line('news', `${place === 'mine' ? 'Depth' : 'Floor'} ${s.deeper.floor}`, s.deeper.text);
   return box;
