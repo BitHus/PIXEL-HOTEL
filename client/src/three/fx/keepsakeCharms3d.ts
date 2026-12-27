@@ -371,8 +371,10 @@ function pearl(k: Ramp): Part[] {
     { geo: sp(0.9), c: k.m, p: [0, -0.52, 0.05], s: [1, 0.3, 0.75] },
     { geo: sp(0.76), c: k.l, p: [0, -0.44, 0.05], s: [1, 0.18, 0.66] },
     ...[-0.5, -0.25, 0, 0.25, 0.5].map((x): Part => ({ geo: sp(0.09), c: k.d, p: [x, -0.6, 0.62 - Math.abs(x) * 0.3], s: [1, 0.8, 0.6] })),
-    { geo: sp(0.36), c: A(k, C.white), p: [0, -0.18, 0.12] },
-    { geo: sp(0.11), c: C.white, p: [-0.13, -0.04, 0.36], s: [1, 0.8, 0.5] },
+    // the pearl (27 Dec: the look of models/shine.ts in flat steps): a blue-grey shadow side, a silver body, a white lit side, one glint
+    { geo: sp(0.4), c: C.steel, p: [0, -0.14, 0.12] },
+    { geo: sp(0.385), c: C.silver, p: [-0.03, -0.11, 0.145] },
+    { geo: sp(0.345), c: A(k, C.white), p: [-0.075, -0.06, 0.2] },
   ];
 }
 /** SUNKEN CROWN: a gold crown band with five points and ball tips, a red gem, white barnacles and seaweed (accent) hanging off it. */

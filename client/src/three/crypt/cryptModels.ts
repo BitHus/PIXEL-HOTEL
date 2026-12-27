@@ -9,6 +9,7 @@ import { mergeStatic } from '../room/mergeStatic.ts';
 import { CHEST, CHEST_LOOKS, chestParts } from '../mobs/chestShape.ts';
 import { lumpGeo, MobKit } from '../mobs/mobKit.ts';
 import { flameMesh } from '../fx/flame3d.ts';
+import { skullGeo, skullMat } from '../models/skull.ts';
 import { bl, bx, cy, iron, glow, rod } from '../models/common.ts';
 import { dressGeometry } from '../mine/caveDress3d.ts';
 import { gemShapeGeometry } from '../fx/gemShapes.ts';
@@ -54,9 +55,7 @@ function skullProp(g: THREE.Object3D, x: number, y: number, z: number, s: number
   const k = new THREE.Group();
   k.position.set(x, y, z);
   k.rotation.y = yaw;
-  k.add(new THREE.Mesh(lumpGeo(0.24 * s, 0.21 * s, 0.23 * s, 2.7, 7, 4).translate(0, 0.13 * s, 0), mat('cream')));
-  bx(k, 0.14 * s, 0.08 * s, 0.1 * s, 'sand', 0, 0, 0.05 * s, 0);
-  for (const e of [-1, 1]) bx(k, 0.06 * s, 0.065 * s, 0.03 * s, 'outline', e * 0.052 * s, 0.09 * s, 0.105 * s, 0);
+  k.add(new THREE.Mesh(skullGeo('far', 0.12 * s), skullMat));
   g.add(k);
 }
 

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import type { Build } from './common.ts';
 import { Craft, TONE, type Tone } from './craft.ts';
-import { finishMaterialLean, finishParts } from './finish.ts';
+import { type FinishMat, finishMaterialLean, finishParts } from './finish.ts';
 import { jarOf, planks, sackOf } from './homeCraft.ts';
 
 type V3 = readonly [number, number, number];
@@ -45,6 +45,8 @@ export interface SkinOpts {
   thick?: number;
   /** A share of the tone at a corner of the sheet (hollows between bundles, a worn end). */
   shade?: (i: number, j: number) => number;
+  /** What it is made of (default 'plain': cloth, leaves). */
+  mat?: FinishMat;
 }
 /** A bent sheet through at(u, v), `cols` x `rows` pieces, a colour per column, shaded round. The front looks along du x dv. */
 export function skin(g: THREE.Object3D, at: (u: number, v: number) => V3, cols: number, rows: number, tone: (u: number) => Tone, o: SkinOpts = {}): void {
@@ -86,7 +88,7 @@ export function skin(g: THREE.Object3D, at: (u: number, v: number) => V3, cols: 
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  finishParts([{ geo, mat: 'plain' }], { foot: 0, ao: 0, budget: 0, lean: true });
+  finishParts([{ geo, mat: o.mat ?? 'plain' }], { foot: 0, ao: 0, budget: 0, lean: true });
   g.add(new THREE.Mesh(geo, finishMaterialLean()));
 }
 export const cloth = (g: THREE.Object3D, at: (u: number, v: number) => V3, cols: number, rows: number, tone: (u: number) => Tone, thick = 0.014): void => skin(g, at, cols, rows, tone, { thick });

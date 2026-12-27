@@ -3,18 +3,20 @@
 // weathered planks in iron, bleached driftwood, wet sea stone under one great shell. Straight and turned work, so built in code; what is stuffed or
 // grown is one bent skin. Ids, footprints, seat heights and the table top are the old ones. No marks on any piece.
 import * as THREE from 'three';
-import { dot } from './chunky2.ts';
 import { glow } from './common.ts';
 import { Craft, type Tone } from './craft.ts';
 import { clip, type P2 } from './hearthCraft.ts';
 import { shoe, TAU, type V3 } from './setCraft.ts';
+import { pearlOn } from './shine.ts';
 import { cloth, skin } from './shopCraft.ts';
+import { skullEyes, skullOn } from './skull.ts';
 
 // ---------- parts ----------
 
 /** A soft ball, wider or flatter by `h` (half its height). */
 export function ball(c: Craft, x: number, y: number, z: number, r: number, tone: Tone, sides = 7, h = r): void {
-  c.turn([[0, -h], [r * 0.588, -h * 0.809], [r * 0.951, -h * 0.309], [r * 0.951, h * 0.309], [r * 0.588, h * 0.809], [0, h]], sides, tone, x, y, z);
+  const ring: readonly (readonly [number, number])[] = sides > 6 ? [[0.588, 0.809], [0.951, 0.309]] : [[0.8, 0.62]]; // the cheap one: one ring less
+  c.turn([[0, -h], ...ring.map(([a, b]) => [r * a, -h * b] as const), ...(sides > 6 ? [] : [[r, 0] as const]), ...[...ring].reverse().map(([a, b]) => [r * a, h * b] as const), [0, h]], sides, tone, x, y, z);
 }
 
 /** A bone from a to b: a waisted shaft, two knuckles on the ends that show ('a', 'b' or both). r = the shaft. */
@@ -23,24 +25,10 @@ export function bone(c: Craft, a: V3, b: V3, r: number, ends: 'a' | 'b' | 'ab' |
   const len = va.distanceTo(vb);
   const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), vb.sub(va).normalize()));
   c.at(a, [e.x, e.y, e.z], 1, () => {
-    c.turn([[0, -r * 0.5], [r * 1.3, 0], [r * 0.94, len * 0.5], [r * 1.3, len], [0, len + r * 0.5]], sides, 'bone');
+    const waist = sides > 6 ? [[r * 0.94, len * 0.5] as const] : []; // the cheap one is straight
+    c.turn([...(ends === 'b' ? [] : [[0, -r * 0.5] as const]), [r * (waist.length ? 1.3 : 1.05), 0], ...waist, [r * (waist.length ? 1.3 : 1.12), len], [0, len + r * 0.5]], sides, 'bone');
     for (const [k, y] of [['a', 0], ['b', len]] as const) if (ends.includes(k)) for (const s of [-1, 1]) ball(c, s * r * 0.95, y, 0, r * 1.32, 'bone', sides);
   });
-}
-
-/** A round friendly skull looking along +z, its chin at y. `eyes` = a glowing pair instead of dark hollows. */
-export function skullOf(c: Craft, g: THREE.Object3D, x: number, y: number, z: number, r: number, eyes = false): void {
-  const m = y + r * 1.2;
-  ball(c, x, m, z, r, 'bone', r > 0.15 ? 10 : 8);
-  c.board(r * 1.12, r * 0.6, r * 1.02, 'bone', x, y, z + r * 0.24, { edge: r * 0.16, grain: 'x' });
-  for (const s of [-1, 1]) {
-    const d = new THREE.Vector3(s * 0.4, -0.08, 0.91).normalize();
-    const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d));
-    c.at([x + d.x * r, m + d.y * r, z + d.z * r], [e.x, e.y, e.z], 1, () => c.turn([[r * 0.33, -r * 0.09], [r * 0.29, r * 0.035], [0, r * 0.012]], 8, 'dark', 0, 0, 0, { trim: true, tones: ['boneShade', 'dark'] }));
-    if (eyes) dot(g, r * 0.19, glow('cyan', 1.3), x + d.x * r * 1.0, m + d.y * r, z + d.z * r * 1.0);
-  }
-  c.board(r * 0.15, r * 0.2, r * 0.05, 'dark', x, m - r * 0.55, z + r * 0.8, { edge: 0, trim: true, taper: [0.4, 1], rot: [-0.18, 0, 0] });
-  for (const k of [-1, 0, 1]) c.board(r * 0.05, r * 0.2, r * 0.04, 'boneShade', x + k * r * 0.24, y + r * 0.07, z + r * 0.745, { edge: 0, trim: true });
 }
 
 /** A stuffed cushion on (x, z), its round sides down to `low`; `buttons` = the grid corners (column, row) that are pulled in. */
@@ -75,7 +63,7 @@ export function boneChairCraft(g: THREE.Group): void {
     bone(c, [sx * 0.23, 0.66, pz - sx * 0.028], [-sx * 0.23, 1.13, pz - sx * 0.028], 0.04, '');
   }
   bone(c, [-0.29, 1.24, pz], [0.29, 1.24, pz], 0.066);
-  skullOf(c, g, 0, 1.2, pz + 0.05, 0.17);
+  skullOn(c, 0, 1.17, pz + 0.07, 0.195, 'big');
   // The seat: four dark rails, hide laced over them.
   for (const s of [-1, 1]) {
     c.board(0.74, 0.12, 0.11, 'setOakDark', 0, 0.335, 0.01 + s * 0.295, { edge: 0.016 });
@@ -137,7 +125,7 @@ export function boneThroneCraft(g: THREE.Group): void {
   // Two steps of dressed stone, the seat block, a pointed back slab.
   c.board(1.84, 0.17, 1.84, 'fieldDark', 0, 0, 0, { edge: 0.035 });
   c.board(1.56, 0.16, 1.5, 'field', 0, 0.16, -0.06, { edge: 0.032 });
-  c.board(1.0, 0.25, 1.0, 'fieldDark', 0, 0.31, 0.0, { edge: 0.03 });
+  c.board(1.0, 0.25, 1.0, 'fieldDark', 0, 0.31, 0.0, { edge: 0 });
   c.sawn([[-0.64, 0.3], [0.64, 0.3], [0.64, 1.28], [0.36, 1.68], [0, 1.88], [-0.36, 1.68], [-0.64, 1.28]], 0.2, 'field', 0, 0, -0.66, { edge: 0.035 });
   // The fan of seven bones, longest in the middle.
   const [py, bz] = [0.2, -0.47];
@@ -152,16 +140,17 @@ export function boneThroneCraft(g: THREE.Group): void {
     const a = (i - 2.5) * 0.18;
     c.at([Math.sin(a) * 1.2, py + Math.cos(a) * 1.2, bz + 0.115 + (i % 2) * 0.005], [0, 0, -a], 1, () => {
       c.board(0.235, 0.15, 0.05, 'setIron', 0, -0.075, 0, { edge: 0 });
-      c.stud([0, 0, 0.025], [0, 0, 1], 0.032, 'setIronLit');
+      if (i % 2) c.stud([0, 0, 0.025], [0, 0, 1], 0.036, 'setIronLit');
     });
   }
-  skullOf(c, g, 0, 1.2, bz + 0.18, 0.21, true);
+  skullOn(c, 0, 1.2, bz + 0.2, 0.25, 'big');
+  skullEyes(g, 0, 1.2, bz + 0.2, 0.25, glow('cyan', 0.9));
   // The arms: a standing bone in front, two ribs that sweep back from it, a small skull on the end.
   for (const s of [-1, 1]) {
     const x = s * 0.6;
     bone(c, [x, 0.4, 0.5], [x, 0.76, 0.5], 0.07, 'a', 6);
-    for (const [y, r, back] of [[0.98, 0.066, 0.86], [0.7, 0.05, 0.6]] as const) c.tube([[x, y - 0.14, 0.52], [x, y - 0.02, 0.42], [x, y + 0.03, 0.2], [x, y, -0.14], [x, back, -0.44], [s * 0.57, back - 0.06, -0.6]], r, 'bone', 5);
-    skullOf(c, g, x, 0.74, 0.5, 0.14);
+    for (const [y, r, back] of [[0.98, 0.066, 0.86], [0.7, 0.05, 0.6]] as const) c.tube([[x, y - 0.14, 0.52], [x, y - 0.02, 0.42], ...(r > 0.06 ? [[x, y + 0.03, 0.2] as const] : []), [x, y, r > 0.06 ? -0.14 : 0.05], [x, back, -0.44], [s * 0.57, back - 0.06, -0.6]], r, 'bone', r > 0.06 ? 5 : 4);
+    skullOn(c, x, 0.76, 0.5, 0.165);
   }
   c.finish(g);
   // Plum velvet: the seat keeps its height (0.64), the back pad leans on the bones.
@@ -214,11 +203,11 @@ export function sunkenThroneCraft(g: THREE.Group): void {
   for (const s of [-1, 1]) {
     for (const [y, h, d, t] of [[0.11, 0.24, 0.72, 'sea'], [0.35, 0.2, 0.7, 'seaPale'], [0.55, 0.19, 0.68, 'sea']] as const) c.board(0.18, h, d, t, s * 0.355, y, -0.01, { edge: 0.018 });
     c.turn([[0, 0], [0.085, 0], [0.105, 0.035], [0.1, 0.06], [0.07, 0.05], [0, 0.05]], 9, 'moss', s * 0.355, 0.73, 0.23, { tones: ['moss', 'moss', 'leafPale', 'moss', 'moss'] });
-    ball(c, s * 0.355, 0.855, 0.23, 0.095, 'pearl', 10);
+    pearlOn(c, 0.1, s * 0.355, 0.86, 0.23, 13);
   }
   for (const [y, h, w, t] of [[0.11, 0.26, 0.9, 'seaPale'], [0.37, 0.24, 0.88, 'sea'], [0.61, 0.22, 0.86, 'seaPale']] as const) c.board(w, h, 0.15, t, 0, y, -0.35, { edge: 0.018 });
   // What grew on it: barnacles and a starfish on the step.
-  for (const [x, y, z, r, turn] of [[-0.31, 0.24, 0.35, 0.052, 0], [-0.39, 0.3, 0.35, 0.04, 0], [-0.32, 0.335, 0.345, 0.034, 0], [0.37, 0.22, 0.35, 0.048, 0], [0.32, 0.3, 0.35, 0.036, 0], [0.3, 0.22, -0.425, 0.05, Math.PI], [0.22, 0.28, -0.425, 0.036, Math.PI]] as const) {
+  for (const [x, y, z, r, turn] of [[-0.31, 0.24, 0.35, 0.052, 0], [-0.39, 0.3, 0.35, 0.04, 0], [-0.32, 0.335, 0.345, 0.034, 0], [0.37, 0.22, 0.35, 0.048, 0], [0.32, 0.3, 0.35, 0.036, 0], [0.3, 0.22, -0.425, 0.05, Math.PI]] as const) {
     c.turn([[r, -0.01], [r * 0.6, r * 0.75], [r * 0.34, r * 0.6], [0, r * 0.35]], 6, 'bone', x, y, z, { rot: [turn ? -Math.PI / 2 : Math.PI / 2, 0, 0], trim: true, tones: ['bone', 'boneShade', 'dark'] });
   }
   c.at([0.12, 0.236, 0.34], [0.12, 0.5, 0], 1, () => { for (let i = 0; i < 5; i++) c.at([0, 0, 0], [0, (i / 5) * TAU, 0], 1, () => c.board(0.055, 0.03 + i * 0.002, 0.1, 'starfish', 0, 0, 0.04, { edge: 0.01, trim: true, grain: 'z' })); });
@@ -242,7 +231,7 @@ export function sunkenThroneCraft(g: THREE.Group): void {
   };
   skin(g, at, ribs * 3, 3, () => 'shell', { thick: 0.045, shade: (i, j) => [0.9, 0.98, 1.08, 1.16][j]! * (i % 3 ? 1.04 : 0.8) });
   const k = new Craft(0, 0);
-  k.tube(Array.from({ length: ribs * 3 + 1 }, (_, i): V3 => { const p = at(i / (ribs * 3), 1); return [p[0], p[1], p[2] - 0.022]; }), 0.026, 'shellPale', 5);
+  k.tube(Array.from({ length: ribs * 3 + 1 }, (_, i): V3 => { const p = at(i / (ribs * 3), 1); return [p[0], p[1], p[2] - 0.022]; }), 0.026, 'shellPale', 4);
   k.finish(g);
   // Kelp up both sides.
   for (const s of [-1, 1]) for (const [z, h, n] of [[-0.2, 0.86, 0], [-0.34, 1.02, 2]] as const) {

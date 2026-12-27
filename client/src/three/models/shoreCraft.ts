@@ -3,11 +3,11 @@
 // staves in iron. Built in code: straight logs and turned work. Ids, footprints, the lie height, the table top and the live parts are the old ones.
 import * as THREE from 'three';
 import { pad } from './boneCraft.ts';
-import { glow } from './common.ts';
 import { Craft, type Tone } from './craft.ts';
 import { fieldStones } from './hearthCraft.ts';
 import { TAU, type V3 } from './setCraft.ts';
-import { cloth } from './shopCraft.ts';
+import { pearlBall } from './shine.ts';
+import { cloth, skin } from './shopCraft.ts';
 
 /** A bleached log from a to b with a pale sawn end. */
 function log(c: Craft, a: V3, b: V3, r: number, tone: Tone = 'drift', sides = 7): void {
@@ -94,19 +94,30 @@ export function pearlTableCraft(g: THREE.Group): void {
   const rounded = (hx: number, hz: number, r: number): (readonly [number, number])[] => [[1, 1], [-1, 1], [-1, -1], [1, -1]].flatMap(([sx, sz], q) => [0, 1, 2, 3].map((i) => { const a = ((q + i / 3) * Math.PI) / 2; return [sx! * (hx - r) + Math.cos(a) * r, sz! * (hz - r) + Math.sin(a) * r] as const; }));
   const flat = { rot: [-Math.PI / 2, 0, 0] as V3 };
   c.sawn(rounded(0.9, 0.39, 0.15), 0.06, 'driftDark', 0, 0.755, 0, { ...flat, grain: 'x', edge: 0 });
-  c.sawn(rounded(0.94, 0.43, 0.17), 0.095, 'brass', 0, 0.825, 0, { ...flat, grain: 'x', edge: 0.022 });
+  c.sawn(rounded(0.94, 0.43, 0.17), 0.095, 'gold', 0, 0.825, 0, { ...flat, grain: 'x', edge: 0.022 });
   c.sawn(rounded(0.91, 0.4, 0.15), 0.012, 'silver', 0, 0.8715, 0, { ...flat, grain: 'x', edge: 0, trim: true });
   c.at([0, 0.8765, 0], [-Math.PI / 2, 0, 0], 1, () => c.at([0, -0.375, 0], [0, 0, 0], 1, () => fieldStones(c, 1.76, 0.75, 7, 3, 12, undefined, { tones: ['nacre', 'nacreBlue', 'nacre', 'nacrePink', 'nacre', 'nacreGreen', 'nacreBlue'], proud: 0.009, gap: 0.008 })));
-  // The cup: an open brass shell with six lobes.
-  for (let i = 0; i < 6; i++) c.at([0, 0.886, 0], [0, (i / 6) * TAU, 0], 1, () => c.board(0.075, 0.075, 0.018, 'brass', 0, 0, 0.055, { edge: 0.006, rot: [0.55, 0, 0], taper: [1.25, 1], trim: true }));
-  c.turn([[0, 0], [0.055, 0], [0.07, 0.03], [0, 0.026]], 9, 'brass', 0, 0.88, 0);
+  // The dish: an open shell, ten scallops, deep sea blue inside under a thick gold rim, so the white pearl stands out on the pale top.
+  // (On a bench of its own: its shadow would crease the inlay under it.)
   c.finish(g);
+  const d = new Craft(0, 0);
+  d.turn([[0, 0], [0.105, 0], [0.09, 0.012], [0, 0.012]], 12, 'gold', 0, 0.872, 0);
+  const lobes = 10;
+  const cols = lobes * 3;
+  const dish = (i: number, k: number): V3 => {
+    const a = (i / cols) * TAU;
+    const deep = i % 3 ? 1 : 0.88; // the groove between two scallops
+    const r = [0, 0.155, 0.262][k]! * (k === 2 ? deep : 1);
+    return [Math.cos(a) * r, 0.884 + [0.006, 0.02, 0.1][k]! - (k === 1 && i % 3 === 0 ? -0.008 : 0), Math.sin(a) * r];
+  };
+  d.tube(Array.from({ length: cols }, (_, i) => dish(i, 2)), 0.02, 'gold', 4, true);
+  d.finish(g);
+  const at = (rows: readonly number[], low: number) => (u: number, v: number): V3 => { const p = dish(Math.round(u * cols) % cols, rows[Math.round(v * (rows.length - 1))]!); return [p[0], p[1] - low, p[2]]; };
+  skin(g, at([0, 1, 2], 0), cols, 2, () => 'tide', { shade: (i, j) => [0.6, 0.85, 1.25][j]! * (i % 3 ? 1.08 : 0.75) });
+  skin(g, at([2, 1], 0.012), cols, 1, () => 'gold', { mat: 'gold', shade: (i) => (i % 3 ? 1 : 0.8) });
 }
-/** The great pearl that breathes in its cup: soft white, lit a little from within. */
-export const pearlOf = (p: THREE.Object3D): void => {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(0.066, 14, 9), glow('white', 0.55));
-  p.add(m);
-};
+/** The great pearl that breathes in its dish. */
+export const pearlOf = (p: THREE.Object3D): void => pearlBall(p, 0.136, 0, 0, 0, 19);
 
 // ---------- 3. the bait barrel (1 x 1) ----------
 

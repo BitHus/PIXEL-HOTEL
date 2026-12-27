@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hex } from '../kit.ts';
-import { lumpGeo } from '../mobs/mobKit.ts';
+import { skullGeo } from '../models/skull.ts';
 import type { BurstStyle } from './cryptFx3d.ts';
 import { fadeToFog, type FadeUniforms } from './cryptGround3d.ts';
 import { CLUTTER_MAX, type Clutter, type ClutterKind } from './cryptRooms.ts';
@@ -40,12 +40,7 @@ const SHAPES: Readonly<Record<ClutterKind, () => THREE.BufferGeometry>> = {
       paint(turn([[0.158, 0.1], [0.146, 0.16]], 7), 'sand'),
       paint(new THREE.CircleGeometry(0.1, 7).rotateX(-Math.PI / 2).translate(0, 0.302, 0), 'outline'),
     ])!,
-  skull: () =>
-    mergeGeometries([
-      paint(lumpGeo(0.24, 0.21, 0.23, 2.7, 8, 5).translate(0, 0.14, 0), 'cream'),
-      paint(box(0.14, 0.07, 0.1, 0, 0.04, 0.05), 'sand'),
-      ...[-1, 1].map((s) => paint(box(0.06, 0.065, 0.03, s * 0.052, 0.13, 0.105), 'outline')),
-    ])!,
+  skull: () => skullGeo('far', 0.125),
   books: () =>
     mergeGeometries([
       ...([['crimson', 0.3, 0.035, 0.2], ['navy', 0.27, 0.1, -0.15], ['forest', 0.24, 0.16, 0.4]] as const).flatMap(([c, w, y, r]) => [paint(box(w, 0.055, w * 0.72, 0, y, 0, r), c), paint(box(w * 0.9, 0.035, w * 0.74, 0.01, y, 0.008, r), 'cream')]),
