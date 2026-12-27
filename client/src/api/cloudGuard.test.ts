@@ -1,10 +1,12 @@
 // BUG HUNT ONLINE 27 DEC (audit points 2, 3, 7, 8, 12, 13, 19, 20, 24): the ways one save could be written over another one without a
 // question. Real CloudSave / CloudApi / autosync on memory storage against a small server that knows accounts (no network).
-import { SAVE_VERSION } from '@pixel-hotel/shared';
+import { applyChange, createNewPlayer, SAVE_VERSION, saveKey, toSaveText } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import { createCloudApi } from './cloudApi.ts';
 import { createCloudAutoSync, CLOUD_AUTOSYNC_MS, CLOUD_AUTOSYNC_RETRY_MS } from './cloudAutoSync.ts';
 import { CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_OWNER_KEY, CLOUD_SESSION_KEY, createCloudSave } from './cloudSave.ts';
+import { createCloudPull, type PullSides } from './cloudPull.ts';
+import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
 
 const cfg = { baseUrl: 'https://server.test' };
@@ -296,5 +298,74 @@ describe('7, 23, 24: the player hears that nothing is saved online', () => {
     action = 'uploaded';
     await a.flush();
     expect(seen).toEqual(['behind', null]);
+  });
+});
+
+// REVIEW SAVE 81 (27 Dec), point 3: the live 79 client notes 'in sync' BEFORE the import, so a refused newer save still counts as loaded.
+describe('a device that updates after its old version refused the newer cloud save', () => {
+  const T = 1_800_000_000_000;
+  const OLD = SAVE_VERSION - 1;
+  const game = (savedAt: number, version: number, turnip: number): string => {
+    const s = applyChange({ ...createNewPlayer(undefined, 0), playerCreated: true }, { reason: 'debug', materials: { turnip } }, 1)!;
+    return JSON.stringify({ ...(JSON.parse(toSaveText(s, savedAt)) as object), version });
+  };
+  /** The phone: its old save, played at `playedAt`, with a last sync at `syncedAt`; the cloud holds `cloud`. */
+  const phone = (playedAt: number, syncedAt: number, cloud: string, base = true) => {
+    const w = world({ base });
+    w.saves.T = cloud;
+    const st = memoryStorage({ [CLOUD_SESSION_KEY]: JSON.stringify({ token: 'T', username: 'Ann' }), [CLOUD_LASTSYNC_KEY]: String(syncedAt), [CLOUD_LASTSYNC_USER_KEY]: 'ann', [CLOUD_OWNER_KEY]: 'Ann', [saveKey(OLD)]: game(playedAt, OLD, 1) });
+    let t = T + 100_000;
+    const asked: { load: PullSides[]; choose: PullSides[] } = { load: [], choose: [] };
+    const open = () => {
+      t += 10_000;
+      const api = LocalGameAPI.open(st, () => t, () => 0.5).api;
+      const cloudSave = createCloudSave(cfg, st, w.fetch);
+      const pull = createCloudPull({
+        cloud: cloudSave, localText: () => st.get(saveKey()), bootLocalAt: api.openedSavedAt, now: () => t,
+        offerLoad: async (s) => (asked.load.push(s), false), chooseSide: async (s) => (asked.choose.push(s), null),
+        importSave: () => {}, tooNew: () => {}, keepLocal: () => {}, say: () => {},
+      });
+      return { api, cloud: cloudSave, pull, text: () => st.get(saveKey())! };
+    };
+    return { w, st, asked, open };
+  };
+
+  it.each([true, false])('the five steps: the player gets the two-sided question, the PC game stays (server compares: %s)', async (base) => {
+    const pc = game(T, SAVE_VERSION, 90); // 1. the PC uploaded with the new version
+    const p = phone(T + 5000, T, pc, base); // 2, 3. the old phone said yes, refused it, noted T as synced and played on
+    const old = createCloudSave(cfg, p.st, p.w.fetch);
+    expect(await old.uploadLocal(game(T + 5000, OLD, 1))).toEqual({ ok: false, error: 'newer_on_server' }); // 4. refused while it is old
+    let g = p.open(); // 5. the phone updates
+    expect(await g.cloud.pushIfAhead(g.text())).toEqual({ ok: true, action: 'behind' }); // autosync faster than the card
+    expect(await g.pull.start()).toBe('declined');
+    expect([p.asked.load.length, p.asked.choose.length]).toEqual([0, 1]);
+    expect(await g.cloud.syncNow(g.text())).toMatchObject({ ok: true, action: 'conflict' });
+    g = p.open(); // 'later' and a reload: its own save has the new version now, the question stays
+    expect(await g.cloud.pushIfAhead(g.text())).toEqual({ ok: true, action: 'behind' });
+    expect(await g.pull.start()).toBe('declined');
+    expect(p.asked.choose).toHaveLength(2);
+    expect(p.w.saves.T).toBe(pc);
+    // The player's own choice still works, and afterwards everything goes up by itself again.
+    expect(await g.cloud.resolve('local', g.text(), T + 200_000)).toMatchObject({ ok: true, action: 'kept' });
+    expect(await g.cloud.pushIfAhead(game(T + 300_000, SAVE_VERSION, 2))).toEqual({ ok: true, action: 'uploaded' });
+  });
+  it('also when the first new session is offline: the reload after it still asks', async () => {
+    const pc = game(T, SAVE_VERSION, 90);
+    const p = phone(T + 5000, T, pc);
+    p.open();
+    const g = p.open();
+    expect(await g.cloud.pushIfAhead(g.text())).toEqual({ ok: true, action: 'behind' });
+    expect(p.w.saves.T).toBe(pc);
+  });
+  it('a normal update asks nothing extra: its own old cloud save is replaced, a game played on elsewhere is one offer to load', async () => {
+    const own = phone(T, T, game(T, OLD, 1));
+    const a = own.open();
+    expect(await a.pull.start()).toBe('none');
+    expect(await a.cloud.pushIfAhead(a.text())).toEqual({ ok: true, action: 'uploaded' });
+    const b = own.open();
+    expect(await b.pull.start()).toBe('none');
+    const away = phone(T, T, game(T + 5000, SAVE_VERSION, 90));
+    expect(await away.open().pull.start()).toBe('declined');
+    expect([away.asked.load.length, away.asked.choose.length]).toEqual([1, 0]);
   });
 });

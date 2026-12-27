@@ -102,7 +102,7 @@ describe('level gifts: taking them', () => {
     expect(card.rows.find((r) => r.level === 30)!.state).toBe('taken');
     expect(got.quests.claimed).toContain(levelGiftClaimId(30));
     expect(got.player.wardrobe.hearthkeeper_boots).toBe(1);
-    expect(got.player.look).toEqual(s.player.look); // nothing is put on for you
+    expect(got.look).toEqual(s.look); // nothing is put on for you
     expect(got.items.filter((i) => s.items.some((o) => o.uid === i.uid))).toHaveLength(s.items.length); // nobody loses anything
   });
   it('a choice gives one of its three, once, and only when reached', () => {

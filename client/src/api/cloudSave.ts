@@ -15,6 +15,11 @@ export const CLOUD_LASTSYNC_USER_KEY = 'pixel-hotel-cloud-lastsync-user';
 export const CLOUD_OWNER_KEY = 'pixel-hotel-cloud-owner';
 /** The savedAt of the last upload that was SENT: when its answer got lost (a closed page, a dead network) the cloud holding exactly that save is still our own. */
 export const CLOUD_SENT_KEY = 'pixel-hotel-cloud-sent';
+/**
+ * The version of the older save this device opened, until its next real sync. Builds up to SAVE 79 noted 'in sync' before the import, so a
+ * newer cloud save they refused still counts as loaded: a cloud save of a HIGHER version than this was never on this device (readMeta).
+ */
+export const CLOUD_OPENED_VERSION_KEY = 'pixel-hotel-cloud-opened-version';
 /** The account whose session the server ended (expired, a password reset, too many devices): the player is told until the next sign in. */
 export const CLOUD_ENDED_KEY = 'pixel-hotel-cloud-ended';
 /** Every request gives up after this long (ms); the save itself (up to 1 MB on a slow phone) gets longer. */
@@ -167,7 +172,15 @@ interface Session {
 export function forgetCloudSync(storage: SaveStorage): void {
   const u = storage.get(CLOUD_LASTSYNC_USER_KEY);
   if (storage.get(CLOUD_OWNER_KEY) === null && u !== null && u !== GUEST_SYNC_USER) storage.set(CLOUD_OWNER_KEY, u);
-  for (const k of [CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_SENT_KEY]) storage.remove(k);
+  for (const k of [CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_SENT_KEY, CLOUD_OPENED_VERSION_KEY]) storage.remove(k);
+}
+
+/** The game opened from this save text of an older version (before anything is written). The lowest one counts until the next sync. */
+export function noteOpenedVersion(storage: SaveStorage, text: string): void {
+  if (storage.get(CLOUD_LASTSYNC_KEY) === null) return;
+  const { version } = JSON.parse(text) as { version: number };
+  const known = storage.get(CLOUD_OPENED_VERSION_KEY);
+  if (known === null || version < Number(known)) storage.set(CLOUD_OPENED_VERSION_KEY, String(version));
 }
 
 const cryptoBytes = (n: number): Uint8Array => globalThis.crypto.getRandomValues(new Uint8Array(n));
@@ -231,6 +244,7 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     if (!s || s.token !== by?.token) return;
     storage.set(CLOUD_LASTSYNC_KEY, String(at));
     storage.remove(CLOUD_SENT_KEY);
+    storage.remove(CLOUD_OPENED_VERSION_KEY);
     if (s.guest) storage.set(CLOUD_LASTSYNC_USER_KEY, GUEST_SYNC_USER);
     else if (s.username) {
       storage.set(CLOUD_LASTSYNC_USER_KEY, s.username.toLowerCase());
@@ -253,6 +267,10 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     if (r?.status !== 200 || typeof at !== 'number') return { ok: false, error: errorOf(r) };
     comparing = r.body.base === true;
     if (storage.get(CLOUD_SENT_KEY) === String(at)) writeLast(at, s);
+    // 'In sync' with a save this device could not open is not true: without a shared past the player gets the two-sided question.
+    const opened = storage.get(CLOUD_OPENED_VERSION_KEY);
+    const last = readLast();
+    if (opened !== null && last !== null && at <= last && typeof r.body.version === 'number' && r.body.version > Number(opened) && readSession()?.token === s?.token) forgetSync();
     return { ok: true, remoteAt: at, tooNew: typeof r.body.version === 'number' && r.body.version > SAVE_VERSION };
   }
   /** The server compares the ?base= of an upload itself (27 Dec; read from its answers): no time check needed first. */

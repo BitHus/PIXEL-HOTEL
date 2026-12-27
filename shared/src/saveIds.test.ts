@@ -64,10 +64,10 @@ describe('old client guard', () => {
     const got = claimLevelGifts(r.state, 3_000)!;
     for (const id of Object.values(SET)) expect(got.player.wardrobe[id], id).toBe(1);
     expect(claimLevelGifts(got, 4_000)).toBeNull();
-    const worn = { ...got, player: { ...got.player, look: { ...got.player.look, ...SET } } };
+    const worn = { ...got, look: { ...got.look, ...SET } };
     const again = readSave(toSaveText(worn, 5_000));
     expect(again).toMatchObject({ ok: true, migrated: false, dropped: 0 });
-    expect(again.ok && [again.state.player.look, again.state.player.wardrobe]).toEqual([worn.player.look, worn.player.wardrobe]);
+    expect(again.ok && [again.state.look, again.state.player.wardrobe]).toEqual([worn.look, worn.player.wardrobe]);
   });
 
   it('THE GREAT HEARTH: a SAVE 79 save past level 75 loads at 80 unchanged, its gift waits, and the piece survives repair', () => {

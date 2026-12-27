@@ -123,6 +123,7 @@ export function trophyExcluded(id: string): boolean {
   if (id === 'silver_ore' || id === 'gold_ore' || id === 'cobalt_ore') return true; // the later metals (SAVE 76); old sets never move
   if (isWildFindId(id)) return true; // BIG-LAND-4: the wild finds live in the Land tab (no counters on the land); old sets never move
   if (setPieceOf(id)) return true; // SURPRISE LADDER V6: the ladder set pieces get their own completion (the set itself; Book Finds V7, a trophy per set V10); old sets never move
+  if (CLOTHING.some((c) => c.id === id && c.source === 'level')) return true; // THE HEARTHKEEPER SET (SAVE 81): gifts of level 30 to 100; old sets never move
   const src = sourceOf(id);
   if (src.includes(midwinterData.label) || /carnival/i.test(src)) return true;
   // A ripened tier of an event-only drink (pinewarm_cider_aged ...) is event-only too.
