@@ -503,19 +503,19 @@
 /* ---- motion ---- */
 @keyframes orders-card-in {
   0% { width: 0; margin-right: 0; opacity: 0; transform: translateY(18px) scale(0.4); }
-  55% { width: 50px; margin-right: 6px; opacity: 1; transform: translateY(-5px) scale(1.08); }
-  100% { width: 50px; margin-right: 6px; opacity: 1; transform: none; }
+  55% { width: var(--card-w, 50px); margin-right: 6px; opacity: 1; transform: translateY(-5px) scale(1.08); }
+  100% { width: var(--card-w, 50px); margin-right: 6px; opacity: 1; transform: none; }
 }
 @keyframes orders-card-gone {
-  0% { width: 50px; margin-right: 6px; opacity: 1; transform: none; filter: none; }
-  55% { width: 50px; margin-right: 6px; opacity: 0.35; transform: translateY(8px) scale(0.88); filter: grayscale(1) brightness(0.8); }
+  0% { width: var(--card-w, 50px); margin-right: 6px; opacity: 1; transform: none; filter: none; }
+  55% { width: var(--card-w, 50px); margin-right: 6px; opacity: 0.35; transform: translateY(8px) scale(0.88); filter: grayscale(1) brightness(0.8); }
   100% { width: 0; margin-right: 0; opacity: 0; transform: translateY(12px) scale(0.6); filter: grayscale(1); }
 }
 @keyframes orders-card-served {
-  0% { width: 50px; margin-right: 6px; transform: none; filter: brightness(1); }
+  0% { width: var(--card-w, 50px); margin-right: 6px; transform: none; filter: brightness(1); }
   14% { transform: translateY(-3px) scale(1.14); filter: brightness(1.45); }
-  40% { width: 50px; margin-right: 6px; transform: translateY(-6px) scale(1.06); opacity: 1; filter: brightness(1.1); }
-  72% { width: 50px; margin-right: 6px; opacity: 0; transform: translateY(-16px) scale(0.85); }
+  40% { width: var(--card-w, 50px); margin-right: 6px; transform: translateY(-6px) scale(1.06); opacity: 1; filter: brightness(1.1); }
+  72% { width: var(--card-w, 50px); margin-right: 6px; opacity: 0; transform: translateY(-16px) scale(0.85); }
   100% { width: 0; margin-right: 0; opacity: 0; transform: translateY(-16px) scale(0.6); }
 }
 @keyframes orders-served-icon {
@@ -618,3 +618,28 @@
   background: #ffd37a;
   z-index: 3;
 }
+
+/* THE INGREDIENTS (owner 27 Dec): the card of an order that runs out grows to the right: what the next batch takes, have/need as on the brew
+   row (three/station/brewRow3d.css), in a dark well so green and red read on every card colour. */
+.orders-needs { display: none; }
+#ui .orders-strip.ev .orders-chip.has-needs { --card-w: calc(58px + var(--needs, 1) * 30px); width: var(--card-w); }
+#ui .orders-strip.ev .orders-chip.has-needs[data-where] .orders-where { left: 28px; right: auto; }
+#ui .orders-strip.ev .orders-chip.has-needs .orders-needs {
+  display: flex;
+  position: absolute;
+  left: 50px;
+  right: 4px;
+  top: 6px;
+  bottom: 6px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: #1d1420;
+  box-shadow: inset 0 0 0 1px rgba(255, 228, 190, 0.16);
+  pointer-events: none;
+}
+#ui .orders-strip.ev .orders-needs .need { display: flex; flex-direction: column; align-items: center; width: 30px; font: 13px/15px var(--font), sans-serif; color: #c9e8b4; }
+#ui .orders-strip.ev .orders-needs .need.short { color: #ff9a8c; }
+#ui .orders-strip.ev .orders-needs .need-icon { width: 24px; height: 24px; object-fit: contain; image-rendering: pixelated; }
+#ui .orders-strip.ev .orders-needs .need.short .need-icon { opacity: 0.6; }
+#ui .orders-strip.ev .orders-chip.leaving .orders-needs { display: none; }

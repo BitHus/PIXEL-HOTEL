@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OrderChip } from '@pixel-hotel/shared';
-import { CARD_PITCH, MORE_BADGE_W, ORDERS_LEARN_RENOWN, trayBlockWidth, bestGuestForTrayItem, cardsThatFit, chipLeadWord, chipMood, chipShort, leadChip, grabAllSay, chipTitle, needsTapRefill, followingGuest, matchingOrder, perfectReady, chipVerb, ordersLearning, showGrabAll, showServeAll, visibleOrders } from './ordersStripLogic.ts';
+import { CARD_PITCH, MORE_BADGE_W, ORDERS_LEARN_RENOWN, trayBlockWidth, bestGuestForTrayItem, cardsThatFit, chipLeadWord, chipMood, chipShort, leadChip, grabAllSay, chipTitle, needsTapRefill, orderMakes, followingGuest, matchingOrder, perfectReady, chipVerb, ordersLearning, showGrabAll, showServeAll, visibleOrders } from './ordersStripLogic.ts';
 
 const chip = (guestId: number, item: string, state: OrderChip['state'], where: OrderChip['where'] = 'table'): OrderChip =>
   ({ guestId, item: item as OrderChip['item'], patience: 0.5, urgent: false, state, where });
@@ -227,4 +227,37 @@ it('only suggests refilling an uncovered drink order with known empty taps', () 
   expect(needsTapRefill({ ...c, state: 'pouring' }, [c], [])).toBe(false);
   expect(needsTapRefill(chip(-3, 'potato_stew', 'waiting'), [c], [])).toBe(false);
   expect(chipVerb(c, 'Root ale', [c, chip(-4, 'root_ale', 'waiting')], true)).toBe('Bar · Refill');
+});
+
+describe('orderMakes: the card shows the ingredients (27 Dec)', () => {
+  type View = Parameters<typeof orderMakes>[1];
+  const view = (o: Partial<View> = {}): View => ({ taps: [], stash: [], tray: [], brews: [], cooks: [], works: [], ...o });
+  const ale = (mugs: number): View['taps'] => [{ standUid: 1, slot: 0, drink: 'root_ale', mugs }];
+  const ids = (chips: OrderChip[], v: View, bag = {}): number[] => orderMakes(chips, v, bag).map((m) => m.guestId);
+
+  it('is quiet while more stands ready, lies in the bag or is being made', () => {
+    const c = [chip(1, 'root_ale', 'waiting')];
+    expect(ids(c, view({ taps: ale(2) }))).toEqual([]);
+    expect(ids(c, view({ taps: ale(1) }))).toEqual([1]);
+    expect(ids(c, view({ taps: ale(1) }), { root_ale: 1 })).toEqual([]);
+    expect(ids(c, view({ taps: ale(1), brews: [{ barrelUid: 9, drink: 'root_ale', readyAt: 5 }] as View['brews'] }))).toEqual([]);
+  });
+
+  it('gives every ingredient with have and need', () => {
+    const [m] = orderMakes([chip(1, 'potato_stew', 'waiting')], view(), { potato: 1 });
+    expect(m!.inputs.length).toBeGreaterThan(0);
+    expect(m!.inputs.find((i) => i.id === 'potato')).toMatchObject({ have: 1 });
+    expect(m!.inputs.every((i) => i.need > 0)).toBe(true);
+  });
+
+  it('puts what is not there at all before what runs out', () => {
+    expect(ids([chip(1, 'root_ale', 'waiting'), chip(2, 'potato_stew', 'waiting')], view({ taps: ale(1) }))).toEqual([2, 1]);
+  });
+
+  it('keeps a riddle secret, also in the counting, and skips ripened drinks', () => {
+    const riddle = { ...chip(1, 'root_ale', 'waiting'), riddle: 'Which?' };
+    expect(ids([riddle], view())).toEqual([]);
+    expect(ids([riddle, chip(2, 'root_ale', 'waiting')], view({ taps: ale(2) }))).toEqual([]);
+    expect(ids([chip(3, 'root_ale_aged', 'waiting')], view())).toEqual([]);
+  });
 });
