@@ -1,6 +1,6 @@
 // TF-7: the pure choices of the orders strip (which buttons show, which guest a tray icon serves). No DOM here.
 
-import { TRAY_MAX, isFoodId, isDrinkId, tapFor, type Tap, type MaterialId, type OrderChip } from '@pixel-hotel/shared';
+import { TRAY_MAX, getDrinkType, getFoodType, isBaseDrinkId, isFoodId, isDrinkId, knowsRecipe, tapFor, type RecipeKnower, type Tap, type TavernView, type MaterialId, type OrderChip } from '@pixel-hotel/shared';
 
 /** Keep the remaining Mixed round guests visible even under the two-card phone cap.
  * Fill spare slots by patience, retaining the original order for tray actions. */
@@ -57,6 +57,36 @@ export function matchingOrder(c: ChipAction, visible: readonly ChipAction[]): bo
 export function needsTapRefill(c: ChipAction, chips: readonly OrderChip[], taps?: readonly Tap[]): boolean {
   return c.state === 'waiting' && c.riddle === undefined && isDrinkId(c.item) &&
     taps !== undefined && !tapFor(taps, c.item) && !chips.some(o => o.item === c.item && o.state === 'ready');
+}
+
+/** What one order takes to make again: its ingredients with what the bag holds. */
+export interface OrderMake {
+  guestId: number;
+  inputs: { id: MaterialId; have: number; need: number }[];
+}
+
+/**
+ * THE ORDER CARD SHOWS THE INGREDIENTS (owner 27 Dec): the orders whose drink or dish is not there (first), or runs out with the orders that wait
+ * now. Nothing while more of it stands ready, lies in the bag or is being made: then there is nothing to gather. Riddles stay secret, also in the
+ * counting; a ripened drink and a recipe the player does not know have no ingredients to show.
+ */
+export function orderMakes(chips: readonly OrderChip[], view: Pick<TavernView, 'taps' | 'stash' | 'tray' | 'brews' | 'cooks' | 'works'>, bag: Partial<Record<MaterialId, number>>, who?: RecipeKnower): OrderMake[] {
+  const open = chips.filter((c) => c.riddle === undefined);
+  const left = new Map<MaterialId, number>();
+  const add = (id: MaterialId, n: number): void => void left.set(id, (left.get(id) ?? 0) + n);
+  for (const t of view.taps) add(t.drink, t.mugs);
+  for (const s of view.stash) add(s.dish, s.plates);
+  for (const m of view.tray) add(m.item, 1);
+  for (const c of open) add(c.item, -1);
+  const making = new Set<string>([...view.brews.map((b) => b.drink), ...view.cooks.map((c) => c.food), ...(view.works ?? []).map((w) => w.recipe)]);
+  const out = open.flatMap((c): (OrderMake & { left: number })[] => {
+    const n = left.get(c.item) ?? 0;
+    if (n > 0 || (bag[c.item] ?? 0) > 0 || making.has(c.item) || !knowsRecipe(who, c.item)) return [];
+    const from = isFoodId(c.item) ? getFoodType(c.item).inputs : isBaseDrinkId(c.item) ? getDrinkType(c.item).inputs : {};
+    const inputs = (Object.entries(from) as [MaterialId, number][]).map(([id, need]) => ({ id, need, have: bag[id] ?? 0 }));
+    return inputs.length ? [{ guestId: c.guestId, inputs, left: n }] : [];
+  });
+  return [...out.filter((m) => m.left < 0), ...out.filter((m) => m.left >= 0)].map(({ guestId, inputs }) => ({ guestId, inputs }));
 }
 
 /** The chip's hover text. Keep the type of a mystery order hidden too. */

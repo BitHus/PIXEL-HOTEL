@@ -1,114 +1,11 @@
 // 3D furniture ROUND 3 (artist 2 Dec, docs/ART-FURNITURE-3D.md): the candy line's thin pieces, the brick oven, the heartwood throne
 // and the stair set. Same rules as rounds 1 and 2: fat rounded parts, 3 tones, no black surfaces. Ids, footprints, fire spots unchanged.
 import * as THREE from 'three';
-import type { PaletteName } from '@pixel-hotel/shared';
-import { mat, matLook } from '../kit.ts';
-import { brass, bx, cy, fire, glass, glow, ring, rod, type Build } from './common.ts';
+import { cy, glow, rod, type Build } from './common.ts';
 import { rb, sph } from './chunky.ts';
 import { sweetShelfCraft } from './setCraft.ts';
-import { cyX, disc, dot, ex } from './chunky2.ts';
-
-
-
-// Warm sugar glass and frosted foliage keep their original transmission and lamp strength.
-const sugarGlass = (c: PaletteName, opacity: number, glow: number): THREE.Material => matLook(c, { rough: 0.8, opacity, glow });
-const gilt = (): THREE.Material => matLook('gold', { rough: 0.55, metal: 0.4 });
-const pewter = (): THREE.Material => matLook('steel', { rough: 0.65, metal: 0.3 });
-
-/** A small faceted sugar crystal. */
-function crystal(p: THREE.Object3D, size: number, finish: THREE.Material, x: number, y: number, z: number): void {
-  const bead = new THREE.Mesh(new THREE.OctahedronGeometry(size), finish);
-  bead.position.set(x, y, z);
-  p.add(bead);
-}
-
-/** A mid-poly ball (42 triangles) for the many sweets on a shelf. */
-function mid(p: THREE.Object3D, r: number, c: THREE.Material, x: number, y: number, z: number): THREE.Mesh {
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 7, 4), c);
-  mesh.position.set(x, y, z);
-  p.add(mesh);
-  return mesh;
-}
-
-// ---------- candy line ----------
-
-/** Honey-coloured sugar glass under a coat of six sugar crystals. */
-function gumdropLamp(g: THREE.Group): void {
-  cy(g, 0.24, 0.26, 0.06, 'oak', 0, 0, 0, 10);
-  const honey = sugarGlass('gold', 0.75, 0.6);
-  cy(g, 0.15, 0.22, 0.26, honey, 0, 0.06, 0, 10);
-  mid(g, 0.15, honey, 0, 0.32, 0).scale.y = 0.7;
-  for (const [x, y, z] of [[0.14, 0.14, 0.13], [-0.1, 0.24, 0.13], [0.03, 0.1, -0.2], [-0.18, 0.13, -0.03], [0.1, 0.3, -0.1], [0.02, 0.4, 0.06]] as const) {
-    crystal(g, 0.042, mat('cream'), x, y, z);
-  }
-  disc(g, 0.038, 0.02, pewter(), 0, 0.04, 0.245, 8);
-  crystal(g, 0.032, gilt(), 0, 0.04, 0.256);
-  fire(g, 0, 0.08, 0, 0.045, 1.3, 3);
-}
-
-/** A sea-glass vase on a pewter foot with three marzipan flowers. */
-function sugarglassVase(g: THREE.Group): void {
-  const bottle = sugarGlass('forest', 0.65, 0.25);
-  cy(g, 0.072, 0.1, 0.05, matLook('silver', { rough: 0.65, metal: 0.3 }), 0, 0, 0, 10);
-  sph(g, 0.2, bottle, 0, 0.215, 0);
-  cy(g, 0.09, 0.12, 0.14, bottle, 0, 0.36, 0, 10);
-  cy(g, 0.12, 0.095, 0.045, gilt(), 0, 0.49, 0, 10);
-  const heads: [number, number, PaletteName][] = [[0.13, 0.05, 'crimson'], [-0.09, 0.09, 'cream'], [0.0, -0.12, 'tan']];
-  for (const [x, z, c] of heads) {
-    rod(g, [0, 0.48, 0], [x, 0.74, z], 0.028, 'forest', 5);
-    mid(g, 0.085, mat(c), x, 0.78, z);
-    crystal(g, 0.035, mat('sand'), x, 0.8, z + 0.07);
-  }
-}
-
-/** Two butter-glass lamps on one turned yoke. The left bulb carries the real light. */
-function twinLanterns(g: THREE.Group): void {
-  rb(g, 0.56, 0.12, 0.56, 'oak', 0, 0, 0, 0.05);
-  for (let i = 0; i < 6; i++) cy(g, 0.075, 0.075, 0.22, i % 2 ? 'tan' : 'oak', 0, 0.12 + i * 0.22, 0, 10);
-  dot(g, 0.11, 'tan', 0, 1.52, 0);
-  cyX(g, 0.055, 0.8, 'walnut', 0, 1.38, 0, 8);
-  for (const s of [-1, 1]) {
-    const x = s * 0.3;
-    dot(g, 0.07, gilt(), s * 0.4, 1.38, 0);
-    cy(g, 0.03, 0.03, 0.12, pewter(), x, 1.26, 0, 6);
-    cy(g, 0.08, 0.17, 0.08, 'walnut', x, 1.18, 0, 12);
-    cy(g, 0.16, 0.14, 0.32, sugarGlass('butter', 0.8, 0.7), x, 0.86, 0, 12);
-    cy(g, 0.12, 0.15, 0.06, 'walnut', x, 0.8, 0, 12);
-    crystal(g, 0.062, mat('crimson'), x, 1.03, 0.15);
-    fire(g, x, 0.96, 0, 0.04, s < 0 ? 1.4 : 0, 3.2);
-  }
-}
-
-/** Oak dais, carved arms and a high padded back with three piped stripes. */
-function grandJellyThrone(g: THREE.Group, w: number, d: number): void {
-  const W = w * 0.9, D = d * 0.9;
-  rb(g, W, 0.16, D, 'oak', 0, 0, 0, 0.07);
-  for (let i = 0; i < 6; i++) {
-    dot(g, 0.07, 'sand', -W * 0.42 + (i * W * 0.84) / 5, 0.093, D / 2 - 0.01).scale.set(0.9, 0.8 + (i % 3) * 0.25, 0.7);
-  }
-  rb(g, W * 0.8, 0.12, D * 0.34, 'oak', 0, 0.16, D * 0.27, 0.05);
-  rb(g, W * 0.62, 0.44, D * 0.52, 'crimson', 0, 0.16, -0.04, 0.12, 2);
-  rb(g, W * 0.74, 1.44, 0.32, 'oak', 0, 0.16, -D * 0.32, 0.14, 2);
-  rb(g, W * 0.51, 0.82, 0.06, 'crimson', 0, 0.68, -D * 0.32 + 0.16, 0.03);
-  for (const x of [-0.14, 0, 0.14]) rb(g, 0.05, 0.62, 0.03, 'cream', x, 0.78, -D * 0.32 + 0.19, 0.012);
-  for (const s of [-1, 1]) {
-    rb(g, 0.26, 0.52, D * 0.56, 'tan', s * W * 0.36, 0.16, -0.04, 0.1);
-    cy(g, 0.08, 0.15, 0.2, 'walnut', s * W * 0.36, 0.68, D * 0.16, 10);
-    dot(g, 0.08, gilt(), s * W * 0.36, 0.88, D * 0.16).scale.y = 0.7;
-  }
-  const top = 1.6, crownZ = -D * 0.29;
-  cy(g, 0.46, 0.44, 0.16, gilt(), 0, top, crownZ, 14);
-  for (let i = 0; i < 5; i++) {
-    const x = -0.36 + i * 0.18;
-    cy(g, 0, 0.09, 0.3, gilt(), x, top + 0.16, crownZ + 0.12, 6);
-    dot(g, 0.07, i % 2 ? 'crimson' : 'cream', x, top + 0.49, crownZ + 0.12);
-  }
-  const jewel = new THREE.Group();
-  jewel.position.set(0, top + 0.08, crownZ + 0.45);
-  jewel.userData = { live: true, beat: 0.8 };
-  g.add(jewel);
-  crystal(jewel, 0.09, glow('crimson', 0.35), 0, 0, 0);
-}
+import { doubleLanternCraft, gumdropLampCraft, jellyThroneCraft, sugarVaseCraft } from './setSweets.ts';
+import { disc, dot } from './chunky2.ts';
 
 // ---------- brick oven, heartwood throne, stair set ----------
 
@@ -165,11 +62,11 @@ function heartwoodThrone(g: THREE.Group, w: number, d: number): void {
 
 /** Round 3 (2 Dec): the rebuilt pieces by furniture type id. */
 export const CHUNKY3_MODELS: Record<string, Build> = {
-  gumdrop_lamp: gumdropLamp,
-  sugarglass_vase: sugarglassVase,
-  twin_lanterns: twinLanterns,
+  gumdrop_lamp: gumdropLampCraft,
+  sugarglass_vase: sugarVaseCraft,
+  twin_lanterns: doubleLanternCraft,
   bonbon_shelf: sweetShelfCraft,
-  grand_jelly_throne: grandJellyThrone,
+  grand_jelly_throne: jellyThroneCraft,
   brick_oven: (g, w) => brickOven(g, w),
   heartwood_throne: heartwoodThrone,
 };
