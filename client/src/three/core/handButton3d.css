@@ -115,6 +115,13 @@ body.thumbs-on.hand-left #ui .hb3d > .hb3d-second {
 #ui .hb3d-second > .hb3d-word {
   display: none;
 }
+/* Only Roll says its word: its round arrow alone reads as 'refresh' (FIXLIST M-2, S27b-8). */
+#ui .hb3d > .fb3d-dodge {
+  padding-bottom: 17px;
+}
+#ui .hb3d > .fb3d-dodge > .hb3d-word {
+  display: block;
+}
 #ui .hb3d-word[hidden] {
   display: none;
 }

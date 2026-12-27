@@ -6,6 +6,8 @@
 // the Attack button / F hits the nearest enemy in reach, holding repeats; Dodge / Space rolls. Two fingers zoom
 // and turn. The exit choice and the result use the 2D run screens. No rule here: the run is only drawn and fed inputs.
 import * as THREE from 'three';
+import { worldCovered } from '../drawn/cover.ts';
+import type { RunArrive } from '../core/unseenSwap3d.ts';
 import {
   ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, RUN_BAG_SLOTS, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, steerCellChange,
   dungeonNavGrid, type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type Player, type RunResult, type RunUpdate,
@@ -126,6 +128,8 @@ export interface Mine3dHooks {
   barChanged?(): void;
   /** The result button reads "Back to the <this>" (e.g. 'tavern'). */
   backTo(): string;
+  /** S27b-4: the way in under the dusk cover (absent = a plain cut). */
+  arrive?: RunArrive;
   /** A sound (audio/audio3d.ts sfx). */
   sfx?(name: 'punch' | 'break' | 'coins'): void;
   /** MINE CAVES (B5 block voices): a node hit or broken, in the voice of its material (audio3d.block); progress 0..1 = hits done / hardness. */
@@ -424,6 +428,33 @@ export function setupMine3d(h: Mine3dHooks) {
   }
 
   async function enter(r: DungeonRun, paused: boolean): Promise<void> {
+    // As in the crypt (crypt3d.ts enter): a saved visit comes in at once, a new one under the dusk cover with its clock still.
+    if (paused || !h.arrive) {
+      build(r);
+      show(r);
+    } else {
+      halted = true;
+      try {
+        await h.arrive(scene, () => rig.camera, () => build(r), () => show(r));
+      } finally {
+        halted = false;
+        pendingMs = 0;
+      }
+    }
+    if (paused) {
+      halted = true;
+      const resumed = showResume(h.ui, 'Your mine visit was saved. Tap Resume to go on.');
+      skinPanels(h.ui);
+      await resumed;
+      await api.dungeonResume();
+      halted = false;
+      pendingMs = 0;
+    }
+    checkStatus();
+  }
+
+  /** The mine with you in it; nothing of the HUD yet. */
+  function build(r: DungeonRun): void {
     active = true;
     run = r;
     exitModeSent = null;
@@ -451,6 +482,9 @@ export function setupMine3d(h: Mine3dHooks) {
     const wantZoom = r.dig?.cave ? CAVE_ZOOM : MINE_ZOOM;
     if (wantZoom !== appliedZoom) rig.zoomBy(wantZoom / appliedZoom);
     appliedZoom = wantZoom;
+  }
+
+  function show(r: DungeonRun): void {
     hud.show(true);
     trip = null;
     hud.trip(null);
@@ -468,16 +502,6 @@ export function setupMine3d(h: Mine3dHooks) {
     hud.refresh(r);
     fight.refresh(r);
     h.barChanged?.();
-    if (paused) {
-      halted = true;
-      const resumed = showResume(h.ui, 'Your mine visit was saved. Tap Resume to go on.');
-      skinPanels(h.ui);
-      await resumed;
-      await api.dungeonResume();
-      halted = false;
-      pendingMs = 0;
-    }
-    checkStatus();
   }
 
   function sample(r: DungeonRun): void {
@@ -1417,7 +1441,7 @@ export function setupMine3d(h: Mine3dHooks) {
       hud.prospectHint(r, fog.lit, fog.seen, rig, from, t);
       const ropeAt = r.player.ropeUpAt;
       hud.rope(ropeAt != null ? Math.max(0, Math.min(1, 1 - (ropeAt - r.timeMs) / ROPE_UP_MS)) : null);
-      h.stage.renderer.render(scene, rig.camera);
+      if (!worldCovered()) h.stage.renderer.render(scene, rig.camera);
     },
     /** Draw calls of the last frame (perf check). */
     calls: () => h.stage.renderer.info.render.calls,

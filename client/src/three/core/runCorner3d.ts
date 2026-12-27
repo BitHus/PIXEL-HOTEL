@@ -5,7 +5,7 @@
 import type { DungeonRun } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { pixelIcon } from '../../ui/pixelIcons.ts';
-import { HUD_ICON, type HudIcon } from './hudIcons.ts';
+import { HUD_ICON } from './hudIcons.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
 
 /** P24-4 (24 Dec): everything the run bar, its corner discs and the money pill draw, as one word. The HUD is asked every frame; writing the
@@ -17,64 +17,25 @@ export function runBarKey(run: DungeonRun): string {
   return [run.place, run.status, slots, run.bag.gold, run.bag.gems, p.bagSlots ?? '', p.potions, p.hp >= p.maxHp, p.food.join(',')].join('|');
 }
 
+/** Takes the way out (Leave, Climb out, Abandon) out of the bar into the corner. Potion and Food go: they are slots of the bar now
+ *  (S27b-1: hidden by CSS only, their old discs came back loose in the top left corner). */
 export function dockRunButtons(ui: HTMLElement, bar: HTMLElement, place: 'crypt' | 'mine'): HTMLElement {
   const stack = el('div', `side-buttons hud3d-col run3d-corner run3d-${place}`);
   const moved = bar.querySelector<HTMLElement>('.run-buttons');
   if (!moved) return stack;
-  const pick = (b: HTMLElement): HudIcon => (b.classList.contains('food-btn') ? 'food' : b.classList.contains('potion-btn') ? 'potion' : 'leave');
-  for (const b of [...moved.children] as HTMLElement[]) {
-    const icon = pick(b);
-    if (icon === 'leave') {
-      // A text button (Leave, Rope up, Abandon) becomes a disc: its word goes to the tooltip and the aria-label.
-      const word = b.textContent?.trim() ?? 'Leave';
-      b.textContent = '';
-      b.classList.add('icon-btn');
-      b.setAttribute('aria-label', `${word}: ${b.title}`);
-      b.dataset.word = word;
-      // 27 DEC: the way out has its word on it, at one place in both runs (crypt/fightButtons3d.css).
-      b.append(pixelIcon(HUD_ICON.leave), el('span', 'run3d-out', word === 'Abandon' ? 'Leave' : word));
-    } else {
-      b.querySelector('.pixel-icon')?.replaceWith(pixelIcon(HUD_ICON[icon]));
-    }
+  for (const b of moved.querySelectorAll<HTMLElement>('.run-leave')) {
+    const word = b.textContent?.trim() ?? 'Leave';
+    b.textContent = '';
+    b.classList.add('icon-btn');
+    b.setAttribute('aria-label', `${word}: ${b.title}`);
+    b.dataset.word = word;
+    // 27 DEC: the way out has its word on it, at one place in both runs (crypt/fightButtons3d.css).
+    b.append(pixelIcon(HUD_ICON.leave), el('span', 'run3d-out', word === 'Abandon' ? 'Leave' : word));
     stack.append(b);
   }
   moved.remove();
   ui.append(stack);
   return stack;
-}
-
-/**
- * RUN 3D-3 #13: Potion and Food at 0 look greyed (grayscale, dim) but stay tappable, and a tap says where to get them (`say` = the
- * toast). Call the returned function after runBar.refresh (it undoes the bar's `disabled` only for the 0-stock case).
- */
-export function emptyRunButtons(stack: HTMLElement, say: (text: string) => void, hide = false): (run: DungeonRun) => void {
-  const why = (b: HTMLElement): string =>
-    b.classList.contains('food-btn') ? 'Lunch box empty: pack food at the tavern door.' : 'No potions: buy them at the Blacksmith.';
-  stack.addEventListener(
-    'click',
-    (e) => {
-      const b = (e.target as HTMLElement | null)?.closest<HTMLElement>('.run3d-empty');
-      if (!b) return;
-      e.stopPropagation();
-      e.preventDefault();
-      say(why(b));
-    },
-    true,
-  );
-  return (run) => {
-    for (const b of stack.querySelectorAll<HTMLButtonElement>('.potion-btn')) {
-      const n = b.classList.contains('food-btn') ? run.player.food.length : run.player.potions;
-      const empty = n <= 0 && run.status === 'active';
-      if (hide) b.hidden = n <= 0; // C3 (the crypt): no disc for what you do not have
-      b.classList.toggle('run3d-empty', empty);
-      b.style.filter = empty ? 'grayscale(1)' : '';
-      b.style.opacity = empty ? '0.4' : '';
-      if (empty) {
-        b.disabled = false;
-        b.setAttribute('aria-disabled', 'true');
-      } else b.removeAttribute('aria-disabled');
-    }
-  };
 }
 
 /** How far (CSS px) round a corner disc a chest still counts as under it. */

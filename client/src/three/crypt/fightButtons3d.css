@@ -1,13 +1,10 @@
 /* The runs' corner (core/runCorner3d.ts). The hand button and Roll have their look, size and place in core/handButton3d.css.
-   27 DEC: Potion and Food are slots of the bar now (game/runSlots.ts); their old discs stay only as what those slots press.
+   27 DEC: Potion and Food are slots of the bar now (game/runSlots.ts); their old discs are gone.
    The way out is ONE button with its word in one place in both runs: top right. */
 body:is(.in-crypt3d, .in-mine3d) #ui .hud3d-col.run3d-corner {
   inset: 0;
   width: auto;
   pointer-events: none;
-}
-#ui .run3d-corner .potion-btn {
-  display: none;
 }
 body:is(.in-crypt3d, .in-mine3d) #ui .run3d-corner .run-leave.run-leave {
   position: absolute;

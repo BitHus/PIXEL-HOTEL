@@ -39,6 +39,8 @@ export interface DoorPush {
   readonly busy: boolean;
   /** SOFT CUTS: a plain cut between these scenes (the room, the mine, the crypt) dissolves too: the old view melts into the new one. */
   soften(scenes: readonly THREE.Object3D[]): void;
+  /** The next cut is hidden already (the dusk cover is on): no old view melts through it. */
+  plainCut(): void;
   /** ?e2e: start / stop sampling every drawn frame (9 pixels) and read the frames. */
   probe: { on(): void; off(): PushProbeFrame[]; readonly pushes: number };
 }
@@ -235,6 +237,9 @@ export function createDoorPush(renderer: THREE.WebGLRenderer, reduced: () => boo
     },
     soften(scenes) {
       soft = new Set(scenes);
+    },
+    plainCut() {
+      lastSoft = null;
     },
     probe: {
       on() {

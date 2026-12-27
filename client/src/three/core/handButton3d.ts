@@ -28,9 +28,13 @@ export const handPicture = (): HandPicture | null => held;
 /** The word on the button: a block is dug, chopped or punched by what you hold. Pure. */
 export const handWord = (word: string, p: Pick<HandPicture, 'verb'> | null): string => (word === 'Punch' ? (p?.verb ?? word) : word);
 
+/** An icon, or the picture of a thing (a mug, a dish). */
+export type OwnPicture = IconName | { url: string };
+const pictureKey = (p: OwnPicture | null): string | null => (p && typeof p === 'object' ? p.url : p);
+
 export interface HandFace {
   /** The word under the picture ('' = none) and, when the button does something else than use the hand, its own picture. */
-  set(word: string, icon?: IconName | null): void;
+  set(word: string, icon?: OwnPicture | null): void;
 }
 
 /** The face of a hand button: the picture of the hand and one word. `bare` = the picture of an empty hand. */
@@ -40,28 +44,29 @@ export function handFace(btn: HTMLElement, word: string, bare: IconName = 'punch
   const text = el('span', 'hb3d-word');
   btn.append(pic, text);
   let now = word;
-  let own: IconName | null = null;
+  let own: OwnPicture | null = null;
   let drawn = '';
   const draw = (): void => {
     const w = handWord(now, held);
     if (text.textContent !== w) text.textContent = w;
     text.hidden = w === '';
-    const key = own ?? held?.url ?? bare;
+    const key = pictureKey(own) ?? held?.url ?? bare;
     if (key === drawn) return;
     drawn = key;
-    if (!own && held) {
+    const url = own ? (typeof own === 'object' ? own.url : null) : held?.url;
+    if (url) {
       const img = el('img');
-      img.src = held.url;
+      img.src = url;
       img.alt = '';
       img.draggable = false;
       pic.replaceChildren(img);
-    } else pic.replaceChildren(pixelIcon(own ?? bare));
+    } else pic.replaceChildren(pixelIcon((own as IconName | null) ?? bare));
   };
   faces.add(draw);
   draw();
   return {
     set(w, icon = null) {
-      if (w === now && icon === own) return;
+      if (w === now && pictureKey(icon) === pictureKey(own)) return;
       now = w;
       own = icon;
       draw();
@@ -81,7 +86,7 @@ export function secondFace(btn: HTMLElement, icon: IconName, word: string): SVGS
 
 export interface RoomHandHooks {
   /** What the button does here: the word and picture (null = what you hold) of the lit thing beside you, or null (no button). */
-  use(): { word: string; icon: IconName | null } | null;
+  use(): { word: string; icon: OwnPicture | null } | null;
   /** Down and up on the button = a finger on that thing (holding repeats where the thing takes a hold). */
   down(): void;
   up(): void;
@@ -142,8 +147,9 @@ export function createRoomHand(ui: HTMLElement, h: RoomHandHooks): { update(): v
       if (pointer !== null || key) return;
       const use = h.use();
       const w = use?.word ?? null;
-      if (w === shown) return;
-      shown = w;
+      const now = use && `${use.word}|${pictureKey(use.icon) ?? ''}`; // two things may share a word ('Take')
+      if (now === shown) return;
+      shown = now;
       wrap.hidden = w === null;
       document.body.classList.toggle('room-hand', w !== null);
       if (!use || w === null) return;

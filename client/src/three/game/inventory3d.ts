@@ -280,8 +280,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       waterLive = true;
       h.pickTool?.(toolHeld);
     }
-    paintBar();
-    select([...toolAt].find(([, v]) => v === toolHeld)?.[0] ?? quickSlot);
+    paintBar(); // marks its slot too, also on the bar of a run (S27b-2: a second look here knew only the bar outside a run)
   }
   const toolKey = (id: string): string => id === 'bucket' ? '@bucket' : id === 'watering_can' ? '@can' : id;
   const gearId = (id: string): string => id === '@bucket' ? 'bucket' : id === '@can' ? 'watering_can' : id;
