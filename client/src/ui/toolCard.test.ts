@@ -18,6 +18,10 @@ describe('where a tool works', () => {
     expect(toolReadyText('starter_axe', 'Basic axe', 'lakeside')).toContain('Tap a tree');
     expect(toolReadyText('starter_rod', 'Fishing rod', 'land')).toContain('Tap water');
     expect(toolReadyText('starter_axe', 'Basic axe', 'hotel')).toContain('matching block');
+    // S27c-1: held where it does no work, the line says where it does.
+    expect(toolReadyText('starter_axe', 'Basic axe', 'town')).toBe('Basic axe in hand. Use it in the park.');
+    expect(toolReadyText('copper_shovel', 'Copper shovel', 'town')).toBe('Copper shovel in hand. Use it on your land.');
+    expect(toolReadyText('starter_pickaxe', 'Basic pickaxe', 'town')).toBe('Basic pickaxe in hand. Use it in the mine.');
   });
 });
 

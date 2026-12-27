@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barTakesHand, handTool, hotbarToolTaps, slotToGive, toolNow } from './inventory3d.ts';
+import { barTakesHand, handTool, holdableTool, hotbarToolTaps, slotToGive, toolNow } from './inventory3d.ts';
 
 describe('tools in hand', () => {
   it.each([
@@ -16,6 +16,11 @@ describe('tools in hand', () => {
     expect(handTool('starter_shovel')).toBeNull();
     expect(handTool('copper_shovel')).toEqual({ model: 'shovel', punch: true });
     expect(handTool('leather_armor')).toBeNull();
+  });
+
+  it('every tool with a hand model is taken by a bar tap; armour keeps its card (S27c-1)', () => {
+    for (const id of ['starter_rod', 'starter_axe', 'starter_pickaxe', 'starter_sword', 'copper_shovel', 'bucket', 'watering_can']) expect(holdableTool(id)).toBe(true);
+    expect(holdableTool('leather_armor')).toBe(false);
   });
 
   it.each(['@can', '@bucket'])('uses %s on one tap without putting it away on the second', id => {

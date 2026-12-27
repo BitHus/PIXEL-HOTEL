@@ -48,6 +48,8 @@ export function toolUse(id: string): ToolUse | null {
 /** What the toast says when the player puts a tool in the hand. */
 export function toolReadyText(id: string, name: string, spot: ToolSpot): string {
   const slot = toolSlotOf(id);
+  const use = toolUse(id);
+  if (use && !toolWorksAt(id, spot)) return `${name} in hand. Use it ${use.home === 'realm' ? 'on your land' : `in the ${HOME_NAME[use.home]}`}.`;
   if (slot === 'rod') return `${name} in hand. Tap water to cast.`;
   if (slot === 'axe' && (spot === 'lakeside' || spot === 'land')) return `${name} in hand. Tap a tree to chop it.`;
   if (slot === 'pickaxe' && (spot === 'lakeside' || spot === 'beach')) return `${name} in hand. Tap a rock to break it.`;
