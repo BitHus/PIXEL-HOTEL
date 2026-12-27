@@ -1558,7 +1558,7 @@
     "category": "crypt_furniture",
     "theme": "crypt",
     "placeIn": "both",
-    "appeal": 2,
+    "appeal": 5,
     "w": 32,
     "d": 32,
     "height": 60,
@@ -1584,7 +1584,7 @@
         "pose": "sit"
       }
     ],
-    "baseValue": 20,
+    "baseValue": 70,
     "rank": "ultra_rare",
     "inCatalog": false,
     "art": {
@@ -1637,7 +1637,7 @@
     "category": "crypt_furniture",
     "theme": "crypt",
     "placeIn": "both",
-    "appeal": 4,
+    "appeal": 5,
     "w": 32,
     "d": 32,
     "height": 38,
@@ -1656,7 +1656,7 @@
       "dy": 24
     },
     "seats": [],
-    "baseValue": 25,
+    "baseValue": 75,
     "rank": "ultra_rare",
     "inCatalog": false,
     "art": {
@@ -1723,7 +1723,7 @@
       "dy": 24
     },
     "seats": [],
-    "baseValue": 40,
+    "baseValue": 80,
     "rank": "ultra_rare",
     "inCatalog": false,
     "art": {
@@ -1785,7 +1785,7 @@
       "dy": 24
     },
     "seats": [],
-    "baseValue": 15,
+    "baseValue": 70,
     "rank": "ultra_rare",
     "inCatalog": false,
     "art": {
@@ -1868,7 +1868,7 @@
         "pose": "sit"
       }
     ],
-    "baseValue": 120,
+    "baseValue": 300,
     "rank": "legendary",
     "inCatalog": false,
     "art": {
