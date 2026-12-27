@@ -81,6 +81,16 @@ const RAY = new THREE.Raycaster();
 const [FROM, INTO] = [new THREE.Vector3(), new THREE.Vector3()];
 const [XS, YS] = [[-0.92, -0.46, 0.02, 0.48, 0.94], [1.45, 1.85, 2.15]] as const;
 
+/** Keeps one look per range, and only as long as the room's items are the same list: building hands out a new one (roomView.setItems),
+ *  and then what hangs behind the range may have changed. */
+export class ScoutCache {
+  private kept: { uid: number; items: object; wall: WallScout } | null = null;
+  at(uid: number, items: object, look: () => WallScout): WallScout {
+    if (this.kept?.uid !== uid || this.kept.items !== items) this.kept = { uid, items, wall: look() };
+    return this.kept.wall;
+  }
+}
+
 /** Looks for a bare wall behind the range at `at` (its front looks to `front`), one look per step(): a whole look costs 25 ms on a PC, too much for the frame
  *  of a press, so stir3d.ts lets it look while the spoon button waits. */
 export class WallScout {
