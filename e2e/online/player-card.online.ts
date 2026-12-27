@@ -218,7 +218,7 @@ test('player card: tap the other player on the square; doll, name, rank, worn, a
   await menuTile(a, /^Online: meet other players/);
   await a.locator('.online-visit [data-door="open"]').click();
   await expect(a.locator('.online-visit-door-now')).toHaveText('(open now)', { timeout: 10_000 });
-  await a.locator('.online-visit-x').click();
+  await a.locator('.online-visit .panel-close').click();
   await toSquare(a);
   await expect.poll(() => drawnOf(b), { timeout: 15_000 }).toBe(1);
   await stepAside(a, -64);

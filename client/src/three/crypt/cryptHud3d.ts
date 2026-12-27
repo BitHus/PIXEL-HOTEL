@@ -1,7 +1,7 @@
 // 3D crypt HUD (HTML over the canvas, no frames on the permanent HUD): hp and floor in the top bar, the 2D run bar (ui/runBar.ts: bag,
 // one gem counter: run coins are gems) at the bottom, the way out top right (core/runCorner3d.ts), and floating damage text that follows its world point. Buttons only call hooks.
 import './crypt3d.css';
-import { cacheLabel, runeLabel, type DungeonRun } from '@pixel-hotel/shared';
+import { cacheLabel, readingMs, runeLabel, type DungeonRun } from '@pixel-hotel/shared';
 import { moodHudWord } from './cryptDepthText.ts';
 import { cryptLootLines, stairHint } from './cryptLoot.ts';
 import { el } from '../../ui/dom.ts';
@@ -45,7 +45,7 @@ export interface CryptHud3d {
   hurt(): void;
   /** C3: xp from a kill: a short '+5 xp' beside the hp bar (kills in quick succession add up), never in the stack over the enemy. */
   xp(n: number): void;
-  /** C3: one short line under the boss's bar for BOSS_HINT_MS (what to watch for in his new phase). */
+  /** C3: one short line under the boss's bar for its reading time, at least BOSS_HINT_MS (what to watch for in his new phase). */
   bossHint(text: string): void;
   /** CRYPT 10 DEC: the boss bar (name + hp share) under the hp while the boss was seen and lives; null = hidden. */
   boss(b: { name: string; frac: number } | null): void;
@@ -259,7 +259,7 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
       bossLine.textContent = text;
       bossLine.hidden = false;
       window.clearTimeout(bossTimer);
-      bossTimer = window.setTimeout(() => (bossLine.hidden = true), BOSS_HINT_MS);
+      bossTimer = window.setTimeout(() => (bossLine.hidden = true), readingMs(text, BOSS_HINT_MS));
     },
     boss(b) {
       if (bossBox.hidden !== !b) bossBox.hidden = !b;

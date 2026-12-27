@@ -50,6 +50,8 @@ export interface PwaDeps {
   /** import.meta.env.PROD. */
   prod: boolean;
   saveBeforeReload(): boolean;
+  /** The first place is on the screen: only then the worker is registered (its install fetches the whole game). Default: at once. */
+  firstShown?: Promise<unknown>;
   /** U1: false while the player is busy (a run, a pour, an open panel or the menu): the chip waits. Default: always quiet. */
   quiet?: () => boolean;
   /** U1: where the player is (room id / run); a change brings the chip back after Later (at most once an hour). */
@@ -280,7 +282,7 @@ function setupUpdates(d: PwaDeps, build: string): void {
     if (accepted) reload();
     else void check(); // another tab activated a worker. This tab can only offer an update.
   });
-  void sw.register('./sw.js', { scope: './', updateViaCache: 'none' }).then((registration) => {
+  void Promise.resolve(d.firstShown).then(() => sw.register('./sw.js', { scope: './', updateViaCache: 'none' })).then((registration) => {
     reg = registration;
   }).catch(() => undefined);
 }

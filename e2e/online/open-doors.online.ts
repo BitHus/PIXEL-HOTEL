@@ -188,7 +188,7 @@ test('open doors: a listed room shows on the Today board and the Grand Hotel lis
   await menuTile(a, /^Online: meet other players/);
   await a.getByRole('button', { name: 'Open, name only' }).click();
   await expect(a.locator('.online-visit-door-now')).toHaveText('(open, name only)', { timeout: 10_000 });
-  await a.locator('.online-visit-x').click();
+  await a.locator('.online-visit .panel-close').click();
   await toSquare(a);
   await toSquare(b);
   await b.waitForTimeout(6000);
@@ -197,13 +197,20 @@ test('open doors: a listed room shows on the Today board and the Grand Hotel lis
   await expect.poll(() => doorsOf(b), { timeout: 15_000 }).toEqual([]);
   await expect(b.locator('.od3d-note')).toContainText('No doors on the list');
   await b.screenshot({ path: join(SHOTS, 'doors-empty-b-360x780.png') });
-  await b.locator('.od3d-x').click();
+  // A side panel like the others: Escape closes it, and the Menu never lies under it.
+  await b.keyboard.press('Escape');
+  await expect(b.locator('.od3d')).toBeHidden();
+  await b.evaluate(() => (window as unknown as { __phOnline: DoorsHook }).__phOnline.openDoors());
+  await b.keyboard.press('m');
+  await expect(b.locator('.gm3d')).toBeVisible();
+  await expect(b.locator('.od3d')).toBeHidden();
+  await b.keyboard.press('m');
   // A puts the door on the list and goes home (the host is inside).
   await menuTile(a, /^Online: meet other players/);
   await a.getByRole('button', { name: 'Open, on the list' }).click();
   await expect(a.locator('.online-visit-door-now')).toHaveText('(open, on the list)', { timeout: 10_000 });
   await a.screenshot({ path: join(SHOTS, 'doors-card-a-412x915.png') });
-  await a.locator('.online-visit-x').click();
+  await a.locator('.online-visit .panel-close').click();
   await a.evaluate(async () => (window as unknown as { __ph3d: Ph3dHook }).__ph3d.places.openSuite());
   await expect.poll(() => joinedOf(a), { timeout: 30_000 }).toBe('room:annie inn');
   // B: the list (asked again when the card opens) has Annie Inn with 1 inside; the Today board shows the line and a row.
@@ -211,7 +218,7 @@ test('open doors: a listed room shows on the Today board and the Grand Hotel lis
   await expect.poll(() => doorsOf(b), { timeout: 20_000 }).toEqual([{ name: 'Annie Inn', inside: 1 }]);
   await expect(b.locator('.od3d-row')).toHaveText('Annie Inn (1 inside)');
   await b.screenshot({ path: join(SHOTS, 'doors-list-b-360x780.png') });
-  await b.locator('.od3d-x').click();
+  await b.locator('.od3d .panel-close').click();
   // Nothing private in what B holds: only the public name and the count.
   const raw = JSON.stringify(await doorsOf(b));
   expect(raw).not.toMatch(/"Annie"|username|tavern|"sid"/i);

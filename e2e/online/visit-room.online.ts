@@ -261,7 +261,7 @@ test('SEND OUT: the host puts a visitor out from the player card, keeps them out
   await a.screenshot({ path: join(SHOTS, '4-list-360x780.png') });
   await back.click();
   await expect(a.locator('.online-out-row')).toHaveCount(0);
-  await a.locator('.online-visit-x').click();
+  await a.locator('.online-visit .panel-close').click();
   expect(await visit()).toBe(true);
   await expect.poll(() => joinedOf(b), { timeout: 20_000 }).toBe('room:carla inn');
 });

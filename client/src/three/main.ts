@@ -480,11 +480,15 @@ async function start(): Promise<void> {
   const rows = addSettingsRows3d({ stuck: () => void (realm.active ? realm.respawn() : places.toEntrance().then((ok) => ok || toast('One moment, then try again.'))), names, menu: hud.menu, storage: storage3d, toast, particles, welcome, letter, worldMode, modes, releaseStick: () => input.stick.release(), thumbsChanged: () => stickHint.sync(), snapNow: () => rig.snapNow() });
   // F5-10 OLD-HAND START: Settings > Controls 'First-hour guide' (skip / bring back). Owner 18 Dec: a new game always starts the guide, no question.
   addOldHandSetting({ api, menu: hud.menu, ui, toast });
+  let placesIn = (): void => {};
+  /** The first place stands and the other places' code is in: the offline worker may fetch the whole game now. */
+  const firstShown = new Promise<void>((done) => (placesIn = done));
   // A1 INSTALLABLE APP (pwa/pwaClient.ts): the service worker (production only), the 'New version' chip, Settings > App rows.
   // U1: the chip names the new Quill letter and waits while the player is busy (a run, a pour, a panel, the menu, building).
   setupPwa({
     ui, menu: hud.menu, toast, prod: import.meta.env.PROD && !plateTrial,
     saveBeforeReload: () => api.save(),
+    firstShown,
     quiet: () => !mine.active && !crypt.active && !realm.active && !tavern.pour.waiting && !tavern.closeUp && panels.open === null && !hud.menu.isOpen && !build.busy && !ui.querySelector('.letter-card:not([hidden])'),
     placeKey: () => (mine.active ? 'mine' : crypt.active ? 'crypt' : realm.active ? 'realm' : `room:${view.room.id}`),
   });
@@ -647,7 +651,7 @@ async function start(): Promise<void> {
     shown: () => ({ room: view.room, items: view.items }),
     wave: () => emotes.play('wave'),
     sparkle: (x, y, z) => particles.burst('dust', x, y, z, 14, [1, 0.83, 0.35]),
-    visits: { api, ui, seats: places.seats, show: places.showData, openSuite: places.openSuite, attach: places.attachVisit },
+    visits: { api, ui, panels, seats: places.seats, show: places.showData, openSuite: places.openSuite, attach: places.attachVisit },
   });
   if (online) chatLive.on = () => online.chatOn;
   // L2e S3 THE BIG CATCH (outdoors/bigCatchWire3d.ts; flag OFF, ?bigcatch=1): the park card, the Old One in the pond, the Today board line.
@@ -797,7 +801,7 @@ async function start(): Promise<void> {
   // The first frame is drawn: the title's last picture goes, and the other places' code comes in behind the tavern.
   const showFirst = (): void => void requestAnimationFrame(() => requestAnimationFrame(() => {
     titleGone();
-    void fetchPlaces();
+    void fetchPlaces().finally(placesIn);
     const warm = (o: THREE.Object3D): void => void stage.renderer.compileAsync(o, rig.camera, stage.scene).catch(() => undefined);
     tavern.warmPour(warm);
     if (forge) warm(forge.scene.root);
