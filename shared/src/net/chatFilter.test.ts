@@ -246,6 +246,46 @@ describe('filterChat: obfuscated bad words are caught', () => {
   });
 });
 
+// S3 (audit 27 Dec): contact swaps and personal questions. Players may be 13.
+const PERSONAL: string[] = [
+  // the audit's own lines
+  'add me on snap kayla2012', 'insta kayla2012', 'my discord is kayla.2012', 'call me 0612 3456', 'how old are you', 'where do you live', 'send me a pic of you',
+  '06,12,34,56,78', '\uFF10\uFF16\uFF11\uFF12\uFF13\uFF14\uFF15\uFF16\uFF17\uFF18', 'zero six one two three four five six seven eight',
+  // handles, English
+  'Snap: kayla', 'snap kayla2012', "what's your insta?", 'whats ur discord', 'got snapchat?', 'do you have whatsapp', 'follow me on tiktok', 'disc0rd kayla_12', 'd i s c o r d kayla2012',
+  'add me on telegram', 'my ig is kayla', 'add me on roblox', 'text me', 'dm me later', 'my snap', 'join my discord', '06/12/34/56/78', '555,123,4567', '06 * 12 * 34 * 56 * 78', 'call 0612 345',
+  // handles, Dutch
+  'voeg me toe op snap', 'heb je insta?', 'mijn snapchat is kayla', 'wat is je discord', 'volg me op tiktok', 'app me even', 'wat is je nummer?', 'mag ik je nummer', 'geef je telefoonnummer', 'nul zes een twee drie vier vijf zes zeven acht', 'stuur me je 06',
+  // questions, English
+  'How old r u?', 'hey how old are you??', 'what is your age', "what's your address", 'whats your phone number', 'whats your real name', 'where do u live', 'where you live?', 'do you live alone', 'what city do you live in', 'which school do you go to', 'what grade are you in',
+  'send a selfie', 'send me your photo', 'show me a picture of yourself', 'wanna meet irl', 'can we meet in real life', 'asl?', 'are you 13?', 'im 13 years old', "i'm 12yo", 'my address is 5 Mill Lane', 'h0w 0ld are you',
+  // questions, Dutch
+  'hoe oud ben je?', 'hoe oud ben jij', 'waar woon je', 'waar woon jij?', 'wat is je adres', 'wat is jouw leeftijd', 'woon je in Utrecht?', 'in welke stad woon je', 'op welke school zit je', 'in welke klas zit je', 'stuur een foto van jezelf', 'stuur een selfie', 'zullen we in het echt afspreken', 'ik ben 13 jaar oud', 'ik ben 12 jaar', 'mijn adres is Molenweg 5', 'wat is je echte naam',
+];
+const NOT_PERSONAL: string[] = [
+  'oh snap, the troll hit me', 'snap to the grid', 'the tables snap together', 'add snap peas to the stew', 'my rod will snap', 'I saw this game on tiktok', 'signal when the stew is done', 'turn on the lamp',
+  'how old is your tavern?', 'how old are your plants', 'how old is that ale', 'where do you find iron', 'where do bats live?', 'where does the smith live', 'where is your room?', 'where are you?', 'where are you in the mine', 'which town are you in', 'what level are you',
+  "what's your best drink", "what's your number one recipe", 'whats your name', 'are you 5 minutes away', 'are you level 13?', 'are you ready', 'send me a gift', 'take a picture of your tavern', 'nice photo of the castle', 'show me your room',
+  'meet me at the castle square', 'meet at the park?', 'call me when the brew is done', 'call me Bob', 'add me a stool', 'add more hops', 'follow me to the crypt', 'follow the path', 'my barrel is 13 days old', 'I am level 13', "I'm 5 gems short",
+  'the ale is 3 years old', 'I live for this game', 'the address board is full', 'one two three go', 'one two three four five six seven eight nine ten', 'ten nine eight seven six five four three two one',
+  'I have 100,000,000 gems', 'prices are 100, 200, 300 and 400', '1250, 1300, 1450 gems', 'score 12-3, 15-4, 20-1', 'open at 10:30', 'market at 06:30, 07:30 and 08:30', 'market 06:30, 07:30, 08:30', 'this is like roblox, have you played it', 'is that the full name of the boss?', 'op dit punt de mijn in', 'yes/no', 'and/or', '3.5/5 stars', 'wait...yes/no', 'version 1.2.3 / 4',
+  'hoe oud is je taverne?', 'hoe oud is dit bier', 'waar woont de smid?', 'waar vind je hout', 'waar ben je?', 'wat is je beste drankje', 'wat is je naam', 'stuur me een cadeau', 'foto van je taverne is mooi', 'zullen we afspreken bij het kasteel', 'ik ben 3 jaar bezig met mijn taverne', 'ik ben level 13',
+  'volg me naar de mijn', 'voeg hop toe', 'voeg meer hop toe aan het bier', 'mijn nummer 1 is de stoofpot', 'je krijgt 06 punten', 'geef je bier aan die gast', 'de bel gaat, gasten!', 'app is super', 'ik geef geen kik', 'heb je hout?', 'dat is echt mooi',
+];
+describe('S3: contact swaps and personal questions', () => {
+  it('are refused as contact or link (nothing is shown)', () => {
+    expect(PERSONAL.filter((s) => { const r = filterChat(s); return r.reason !== 'contact' || r.text !== ''; })).toEqual([]);
+    for (const s of ['t.me/abcd', 'see wa.me/316', 'foo.bar/baz', 'kayla punt nl', 'goo.gl', 'T\uFF0EME/abcd']) expect(filterChat(s).reason, s).toBe('link');
+  });
+  it('ordinary game talk that looks a little like it passes', () => {
+    expect(NOT_PERSONAL.filter((s) => !filterChat(s).ok)).toEqual([]);
+  });
+  it('names too, without hurting ordinary ones', () => {
+    for (const n of ['Snap kayla2012', 'Insta Kayla', 'Discord kayla', 'How old are you']) expect(publicNameAllowed(n, 24), n).toBe(false);
+    for (const n of ['Snapper', 'Kik Vorst', 'Old Ben', 'Sir Snap', 'Kayla 2012', 'Bram07', 'Signal Fire', 'Pic Nic']) expect(publicNameAllowed(n, 24), n).toBe(true);
+  });
+});
+
 describe('publicNameAllowed (display names, room titles)', () => {
   it('allows ordinary names and refuses blocked, link and contact names', () => {
     for (const n of ['Ada Brewer', 'Cosy corner', 'The Grape Escape', 'Bassist Bob', 'Kees de Vries']) expect(publicNameAllowed(n, 24), n).toBe(true);
